@@ -1,10 +1,10 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v21.0.1 ONLINE):
-// GTA-Oblast Edition — Aviation, Soviet Militsiya Pursuits, Ranks & 42 Achievements
+// js/config.js — KRASNO-KAMENKA OBLAST (v22.0 ONLINE):
+// GTA-Oblast Edition — Aviation, Bastion-140 AI Fortress, Modular Damage & 100 Achievements
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v21.0.1";
-KK.VERSION_FULL = "v21.0.1 ONLINE";
+KK.VERSION = "v22.0";
+KK.VERSION_FULL = "v22.0 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -22,8 +22,19 @@ KK.ISLANDS = [
   { id: 6, name: "Pulau Rempah",            cx:  91200, cz:  57500, rx:  4400, rz:  3600, biome: "tropical",      peakH: 68,  labelColor: "#34d399" },
   { id: 7, name: "Pulau Batu Api",          cx:  64800, cz:  86200, rx:  7200, rz:  6000, biome: "tropical",      peakH: 145, labelColor: "#10b981" },
   { id: 8, name: "Pulau Kelapa Barat",      cx:  47500, cz:  74800, rx:  5200, rz:  4400, biome: "tropical",      peakH: 74,  labelColor: "#6ee7b7" },
-  { id: 9, name: "Pulau Naga Utara",        cx:  77800, cz:  41200, rx:  3800, rz:  3200, biome: "tropical",      peakH: 52,  labelColor: "#5eead4" }
+  { id: 9, name: "Pulau Naga Utara",        cx:  77800, cz:  41200, rx:  3800, rz:  3200, biome: "tropical",      peakH: 52,  labelColor: "#5eead4" },
+  // v21.2 ROGUE AI FORTRESS ISLAND (~2.1km radius between Severnyy Proving Ground & Site-140 Black Rock!)
+  { id: 10, name: "Bastion-140 (AI Fortress)", cx: 2000, cz: -67500, rx: 2150, rz: 2050, biome: "radioactive",   peakH: 72,  labelColor: "#ff3b5c", isFortress: true }
 ];
+
+KK.AI_FORTRESS = {
+  cx: 2000,
+  cz: -67500,
+  radius: 2100,
+  plateauY: 22.0,    // Flat central vault / landing plateau elevation
+  wallRadius: 1520,  // Towering perimeter fortress curtain wall radius
+  rewardCash: 5000000
+};
 
 KK.AIRSTRIPS = [
   { id: "hq_strip",       name: "Kamenka Mainland Airstrip",       x:   1950, z:  -1150, len: 520, width: 28, yaw: 0.0,  surface: "asphalt", isInternational: false },
@@ -1770,9 +1781,25 @@ KK.WEAPONS = {
     damage: 48, fireInterval: 0.095, magSize: 100, reloadTime: 3.4, range: 260, spread: 0.032, pellets: 1, auto: true,
     caliber: "7.62×54mmR Belt", color: "#262b30",
     desc: "100-round belt-fed general-purpose machine gun. Turns lone couriers into a mobile suppression squad!"
+  },
+  igla_manpads: {
+    id: "igla_manpads", name: "9K38 Igla-S MANPADS", category: "Shoulder-Fired Anti-Air Missile",
+    price: 24000, starterAmmo: 4, ammoPack: 3, ammoPrice: 2800,
+    damage: 240, fireInterval: 1.4, magSize: 1, reloadTime: 3.1, range: 2400, spread: 0.002, pellets: 1, auto: false,
+    isLauncher: true, missileKind: "AAM",
+    caliber: "72mm IR-Seeker SAM", color: "#3d4d32",
+    desc: "Infrared homing shoulder-launched MANPADS. Aim at Patrol Jets, enemy aircraft, or Kaiju and fire — tracks heat signatures automatically!"
+  },
+  kornet_atgm: {
+    id: "kornet_atgm", name: "9M133 Kornet ATGM", category: "Anti-Tank Guided Missile Launcher",
+    price: 28500, starterAmmo: 4, ammoPack: 3, ammoPrice: 3200,
+    damage: 320, fireInterval: 1.6, magSize: 1, reloadTime: 3.4, range: 2200, spread: 0.001, pellets: 1, auto: false,
+    isLauncher: true, missileKind: "AGM",
+    caliber: "152mm Tandem-HEAT ATGM", color: "#434c3a",
+    desc: "Heavy 152mm tandem-warhead Anti-Tank Guided Missile. Locks onto armor, Militsiya tanks/BTRs, Savanna Mechas & Cryptids with devastating armor penetration!"
   }
 };
-KK.WEAPON_ORDER = ["mosin", "makarov", "toz34", "ak74", "ss2_pindad", "svd", "pkm"];
+KK.WEAPON_ORDER = ["mosin", "makarov", "toz34", "ak74", "ss2_pindad", "svd", "pkm", "igla_manpads", "kornet_atgm"];
 
 // ============================================================================
 // v19.0 AIRCRAFT FLEET (3 CIVILIAN + 3 MILITARY, SPAWNED AT AIRSTRIPS ONLY!)
@@ -1794,7 +1821,7 @@ KK.PLANES = {
     military: false, engineType: "prop", price: 18000,
     maxKmh: 245, cruiseKmh: 195, stallKmh: 58, takeoffKmh: 76, accel: 16,
     turnRate: 1.05, pitchRate: 1.35, rollRate: 1.95,
-    amphibious: false, retractableGear: false, vtol: false, isTaildragger: true, groundPitchRad: -0.155,
+    amphibious: false, retractableGear: false, vtol: false, isTaildragger: true, groundPitchRad: -0.184,
     wingspan: 18.2, length: 12.7, gearHeight: 2.35, passengerSeats: 12,
     fuelCapacity: 1200, fuelBurnPerSec: 0.75, maxHp: 80,
     bodyColor: "#d9e2ec", accentColor: "#2e7d32",
@@ -1974,7 +2001,78 @@ KK.ACHIEVEMENTS = [
   { id: "shell_shocked",    cat: "Survival",    name: "Ears Still Ringing",    icon: "🔔", xp: 150, cash: 3000,  desc: "Survive a close-range blast or bullet crack with tinnitus shell shock." },
   { id: "wasted_first",     cat: "Survival",    name: "Clinic Regular",        icon: "🏥", xp: 100, cash: 1500,  desc: "Experience your first WASTED ragdoll recovery at an Oblast Garage." },
   { id: "busted_first",     cat: "Survival",    name: "Hands Behind Your Back",icon: "⛓️", xp: 100, cash: 1500,  desc: "Get cornered and BUSTED by the Soviet Militsiya." },
-  { id: "self_sabotage",    cat: "Survival",    name: "Check Your Safety!",    icon: "🛞", xp: 140, cash: 2500,  desc: "Accidentally shoot out a tire on your own parked vehicle." }
+  { id: "self_sabotage",    cat: "Survival",    name: "Check Your Safety!",    icon: "🛞", xp: 140, cash: 2500,  desc: "Accidentally shoot out a tire on your own parked vehicle." },
+
+  // v21.2 EXPANDED ACHIEVEMENTS COLLECTION (+58 NEW ACHIEVEMENTS -> 100 TOTAL!)
+  // Aviation Stunts, Close Shaves & Module Survival
+  { id: "close_shave",      cat: "Aviation",    name: "Cheating Gravity",      icon: "😰", xp: 280, cash: 9500,  desc: "Dive below 18m AGL at 260+ km/h and pull back up cleanly without crashing!" },
+  { id: "tree_trimmer",     cat: "Aviation",    name: "Lawnmower Pilot",       icon: "🌲", xp: 340, cash: 12000, desc: "Buzz below 14m AGL at 400+ km/h — hope you dodged the pine trees!" },
+  { id: "plane_hit_first",  cat: "Aviation",    name: "Taking Flak!",          icon: "🔥", xp: 160, cash: 4000,  desc: "Survive your first direct enemy hit to an aircraft module." },
+  { id: "plane_repaired",   cat: "Aviation",    name: "Hangar Wrench",         icon: "🔧", xp: 180, cash: 5000,  desc: "Repair a battle-damaged aircraft back to 100% at an Airstrip Hangar." },
+  { id: "one_wing_wonder",  cat: "Aviation",    name: "One-Wing Wonder",       icon: "🪽", xp: 480, cash: 22000, desc: "Stay airborne for 8+ seconds after having a wing torn off!" },
+  { id: "wing_miracle",     cat: "Aviation",    name: "Limp It Home",          icon: "🏅", xp: 620, cash: 35000, desc: "Touch down safely on land or runway with a missing wing or dead engine!" },
+  { id: "fuel_leaker",      cat: "Aviation",    name: "Running on Fumes",      icon: "⛽", xp: 280, cash: 9000,  desc: "Land safely with under 15% fuel or a punctured leaking fuel tank." },
+  { id: "g_monster",        cat: "Aviation",    name: "Blackout Pull",         icon: "💫", xp: 240, cash: 7500,  desc: "Pull a crushing 7.5G+ high-G maneuver in flight." },
+  { id: "stratosphere",     cat: "Aviation",    name: "Edge of Space",         icon: "🌌", xp: 320, cash: 12000, desc: "Climb past 1,200m altitude in any aircraft." },
+  { id: "cloud_surfer",     cat: "Aviation",    name: "Cloud Surfer",          icon: "☁️", xp: 150, cash: 3500,  desc: "Climb through the upper cloud decks above 550m altitude." },
+  { id: "night_hawk",       cat: "Aviation",    name: "Night Owl Aviator",     icon: "🌙", xp: 200, cash: 6000,  desc: "Fly above 100m altitude at night with Navigation Lights [L] ON." },
+  { id: "inverted_ace",     cat: "Aviation",    name: "Because I Was Inverted",icon: "🙃", xp: 340, cash: 11000, desc: "Fly completely upside-down for 3+ seconds above 80m AGL!" },
+  { id: "mach_two",         cat: "Aviation",    name: "Hypersonic Thunder",    icon: "☄️", xp: 520, cash: 24000, desc: "Blast past Mach 1.8 (2,200+ km/h) in a supersonic warplane." },
+  { id: "xray_engineer",    cat: "Aviation",    name: "Internal Medicine",     icon: "🩻", xp: 120, cash: 2500,  desc: "Inspect live internal aircraft modules using X-Ray View [X]." },
+  { id: "cockpit_pilot",    cat: "Aviation",    name: "Eyes on the Gauges",    icon: "🎛️", xp: 150, cash: 3500,  desc: "Pilot an aircraft above 60m AGL from 1st-person Cockpit View [C]." },
+  { id: "splash_patrol",    cat: "Aviation",    name: "Splash One!",           icon: "💥", xp: 420, cash: 16000, desc: "Shoot down an Oblast Patrol Jet with guns, AAMs, Shilka, or MANPADS." },
+
+  // Bastion-140 Rogue AI Fortress Raid
+  { id: "fortress_sight",   cat: "Fortress",    name: "Into the Hornet's Nest",icon: "☠️", xp: 220, cash: 6000,  desc: "Enter the contested airspace or waters of Bastion-140 AI Fortress." },
+  { id: "fortress_sam",     cat: "Fortress",    name: "Wild Weasel",           icon: "🚀", xp: 380, cash: 14000, desc: "Destroy a Bastion-140 SAM Missile Battery." },
+  { id: "fortress_aa",      cat: "Fortress",    name: "Flak Suppressor",       icon: "🔫", xp: 300, cash: 10000, desc: "Destroy a Bastion-140 AA Autocannon Tower." },
+  { id: "fortress_coast",   cat: "Fortress",    name: "Shore Bombardment",     icon: "💣", xp: 360, cash: 12500, desc: "Destroy a Bastion-140 Heavy Coastal Artillery Gun." },
+  { id: "fortress_drone",   cat: "Fortress",    name: "Drone Swatter",         icon: "🛸", xp: 340, cash: 12000, desc: "Shoot down a patrolling Bastion-140 AI UCAV Combat Drone." },
+  { id: "fortress_clear",   cat: "Fortress",    name: "Citadel Breaker",       icon: "🏰", xp: 900, cash: 65000, desc: "Neutralize all 15 defense installations on Bastion-140!" },
+  { id: "fortress_gold",    cat: "Fortress",    name: "Five Million in Gold",  icon: "🏆", xp: 1500, cash: 100000, desc: "Extract the $5,000,000 Gold Bullion Vault from Bastion-140!" },
+
+  // Driving, Off-Road & Stunts
+  { id: "speed_300",        cat: "Driving",     name: "Land Rocket",           icon: "⚡", xp: 420, cash: 16000, desc: "Push a ground vehicle past 300 km/h!" },
+  { id: "mega_bridge_run",  cat: "Driving",     name: "Ocean Highway Express", icon: "🌉", xp: 240, cash: 7500,  desc: "Drive or fly across the 6-Lane Savanna Mega-Bridge." },
+  { id: "airtime_car",      cat: "Driving",     name: "Dukes of Kamenka",      icon: "🦅", xp: 240, cash: 7000,  desc: "Catch 2.0+ seconds of pure airtime in a land vehicle." },
+  { id: "flat_tire_hero",   cat: "Driving",     name: "Rim Runner",            icon: "🛞", xp: 180, cash: 4500,  desc: "Keep driving at 50+ km/h with at least one blown tire." },
+  { id: "night_driver",     cat: "Driving",     name: "Taiga Midnight Run",    icon: "🔦", xp: 160, cash: 4000,  desc: "Cruise at 60+ km/h during the night with headlights ON." },
+  { id: "storm_runner",     cat: "Survival",    name: "Eye of the Storm",      icon: "⛈️", xp: 220, cash: 6500,  desc: "Brave an active storm, blizzard, or hurricane at 50+ km/h." },
+  { id: "azs_pitstop",      cat: "Driving",     name: "Full Tank, Comrade",    icon: "⛽", xp: 110, cash: 2000,  desc: "Refuel your vehicle or aircraft at an AZS Gas Station." },
+  { id: "field_mechanic",   cat: "Driving",     name: "Roadside Wrench",       icon: "🔧", xp: 140, cash: 3000,  desc: "Perform a field repair on your vehicle out in the Oblast." },
+  { id: "haul_10",          cat: "Driving",     name: "King of the Road",      icon: "🚚", xp: 750, cash: 40000, desc: "Complete 10 cargo delivery contracts." },
+  { id: "offroad_climber",  cat: "Driving",     name: "Alpine Sherpa",         icon: "🏔️", xp: 260, cash: 8000,  desc: "Drive a ground vehicle above 220m mountain elevation." },
+  { id: "bridge_crosser",   cat: "Driving",     name: "Timber & Prayers",      icon: "🪵", xp: 150, cash: 3500,  desc: "Drive across a weathered river bridge in the Oblast." },
+
+  // Combat & Heavy Arsenal
+  { id: "manpads_fired",    cat: "Combat",      name: "Shoulder SAM Operator", icon: "🎯", xp: 260, cash: 8500,  desc: "Fire the 9K38 Igla-S MANPADS missile launcher from the Gun Shop." },
+  { id: "atgm_fired",       cat: "Combat",      name: "Tank Hunter",           icon: "🚀", xp: 280, cash: 9500,  desc: "Fire the 9M133 Kornet Anti-Tank Guided Missile launcher." },
+  { id: "full_arsenal",     cat: "Combat",      name: "Walking Armory",        icon: "🎖️", xp: 450, cash: 18000, desc: "Own 6 or more weapons from the Town Gun Shop." },
+  { id: "master_arsenal",   cat: "Combat",      name: "Gunrunner Supreme",     icon: "👑", xp: 750, cash: 38000, desc: "Own all 9 weapons from the Town Gun Shop (including MANPADS & ATGM)!" },
+  { id: "armor_up",         cat: "Combat",      name: "Kevlar Ready",          icon: "🦺", xp: 110, cash: 2000,  desc: "Buy a Kevlar Body Armor vest at the Town Gun Shop." },
+  { id: "heavy_caliber",    cat: "Combat",      name: "Steel Rain",            icon: "💥", xp: 240, cash: 7500,  desc: "Fire a 105mm, 125mm, or 140mm Tank Main Cannon!" },
+  { id: "flak_truck",       cat: "Combat",      name: "Sky Sweeper",           icon: "📡", xp: 240, cash: 7500,  desc: "Open fire with the ZSU-23-4 Shilka's quad 23mm cannons." },
+  { id: "patrol_slayer_5",  cat: "Outlaw",      name: "Enemy of the State",    icon: "🔥", xp: 520, cash: 24000, desc: "Disable 5 pursuing Soviet Militsiya patrols." },
+
+  // Cryptids & Titans
+  { id: "godzilla_spotter", cat: "Cryptids",    name: "King of the Monsters",  icon: "🦖", xp: 340, cash: 14000, desc: "Come within 450m of the roaming Godzilla Kaiju and live!" },
+  { id: "godzilla_stagger", cat: "Cryptids",    name: "Kaiju Challenger",      icon: "☢️", xp: 580, cash: 28000, desc: "Stagger Godzilla with heavy cannon, missile, or ATGM fire!" },
+  { id: "yeti_encounter",   cat: "Cryptids",    name: "Abominable Sighting",   icon: "❄️", xp: 220, cash: 6500,  desc: "Come face-to-face with the Yeti or Abominable Snowman." },
+  { id: "sandworm_dodge",   cat: "Cryptids",    name: "Walk Without Rhythm",   icon: "🪱", xp: 240, cash: 7500,  desc: "Survive an encounter with the Desert Sandworm." },
+  { id: "siren_survivor",   cat: "Cryptids",    name: "Static in the Pines",   icon: "📻", xp: 220, cash: 6500,  desc: "Survive Siren Head's eerie broadcasts in the Taiga." },
+  { id: "sea_monster",      cat: "Cryptids",    name: "Thalassophobia",        icon: "🦈", xp: 320, cash: 12000, desc: "Spot Megalodon, The Bloop, or Ghost Yamato on the open ocean." },
+  { id: "mecha_witness",    cat: "Cryptids",    name: "Colossus of Savanna",   icon: "🤖", xp: 280, cash: 10000, desc: "Approach within 300m of the 68m EINHEIT-03 Coastal Mecha." },
+
+  // Exploration, Naval & Wealth
+  { id: "visit_tropika",    cat: "Exploration", name: "Volcano Archipelago",   icon: "🌋", xp: 220, cash: 7000,  desc: "Reach the tropical volcanic shores of Ostrov Tropika." },
+  { id: "visit_severnyy",   cat: "Exploration", name: "Polar Proving Ground",  icon: "🧊", xp: 260, cash: 8500,  desc: "Reach the frozen Severnyy Proving Ground in the far northwest." },
+  { id: "visit_site140",    cat: "Exploration", name: "Directive 140",         icon: "☢️", xp: 340, cash: 14000, desc: "Reach the radioactive black cliffs of Site-140 Black Rock." },
+  { id: "visit_coral_cay",  cat: "Exploration", name: "Smuggler's Paradise",   icon: "🏝️", xp: 220, cash: 7000,  desc: "Discover Coral Smuggler's Cay in the eastern sea." },
+  { id: "visit_clarkson",   cat: "Exploration", name: "Diddly Squat Oblast",   icon: "🚜", xp: 160, cash: 4000,  desc: "Visit Jeremy Clarkson's Farm Sanctuary." },
+  { id: "visit_hammond",    cat: "Exploration", name: "Hamster's Mesa",        icon: "🏜️", xp: 160, cash: 4000,  desc: "Visit Richard Hammond's Desert Mesa." },
+  { id: "visit_may_bar",    cat: "Exploration", name: "Cheese & Vodka",        icon: "🍺", xp: 160, cash: 4000,  desc: "Visit James May's Roadside Bar." },
+  { id: "high_seas_knot",   cat: "Naval",       name: "Full Steam Ahead",      icon: "🚤", xp: 240, cash: 8000,  desc: "Push any boat or hovercraft past 70 km/h across open water." },
+  { id: "oblast_oligarch",  cat: "Wealth",      name: "Oblast Oligarch",       icon: "💰", xp: 1200, cash: 150000, desc: "Amass $5,000,000 or more in cash!" }
 ];
 
 // ============================================================================

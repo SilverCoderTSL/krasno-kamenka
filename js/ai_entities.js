@@ -431,8 +431,19 @@ KK.EntityManager = class EntityManager {
     return null;
   }
 
-  update(dt, vehicle, weatherSys, onDeerImpact, sirenPos, seaFocus = null) {
+  update(dt, vehicle, weatherSys, onDeerImpact, sirenPos, seaFocus = null, highFlight = false) {
+    this._aiFrame = ((this._aiFrame || 0) + 1) % 3;
     const px = seaFocus ? seaFocus.x : vehicle.pos.x, pz = seaFocus ? seaFocus.z : vehicle.pos.z;
+    if (highFlight) {
+      if (!this._groundWildHidden) {
+        this._groundWildHidden = true;
+        for (const arr of [this.deers, this.goats, this.camels]) {
+          if (arr) for (let i = 0; i < arr.length; i++) if (arr[i] && arr[i].mesh) arr[i].mesh.visible = false;
+        }
+      }
+      return;
+    }
+    this._groundWildHidden = false;
     const playerBiomes = this.world.getBiomeWeights(px, pz);
     const isDuskOrNight = (weatherSys.timeOfDay > 17.5 || weatherSys.timeOfDay < 6.5);
 
@@ -468,9 +479,12 @@ KK.EntityManager = class EntityManager {
         const deerHitRad = Math.max(2.55, Math.max(vehicle.spec.bodyWidth, vehicle.spec.bodyLen * 0.56) * 0.54 + 0.75);
         if (distToPlayer < deerHitRad && vehicle.speedKmh > 10 && Math.abs(d.gy - vehicle.pos.y) < 2.8) { d.stunTimer = 6.0; if (onDeerImpact) onDeerImpact("deer", vehicle.speedKmh, d.gx, d.gz); }
       }
-      const ti = this.world.getTerrainInfo(d.gx, d.gz, false);
-      d.gy = ti.height; this.world.toLocal(d.gx, d.gy, d.gz, d.mesh.position);
-      d.mesh.rotation.y = d.yaw; d.mesh.visible = distToPlayer < 290 && ti.waterDepth < 0.3;
+      if (this._aiFrame === 0 || d.gy === undefined) {
+        const ti = this.world.getTerrainInfo(d.gx, d.gz, false);
+        d.gy = ti.height; d._wet = ti.waterDepth >= 0.3;
+      }
+      this.world.toLocal(d.gx, d.gy, d.gz, d.mesh.position);
+      d.mesh.rotation.y = d.yaw; d.mesh.visible = distToPlayer < 290 && !d._wet;
     }
 
     // 2. SNOWY MOUNTAIN GOATS

@@ -174,6 +174,9 @@ KK.CryptidManager = class CryptidManager {
             c.staggerTimer = 0;
           }
           if (audio) audio.playCryptidSound("godzilla");
+          if (typeof window !== "undefined" && window.__GAME__ && window.__GAME__.progression) {
+            window.__GAME__.progression.unlock("godzilla_stagger");
+          }
           return { hit: true, kind: "godzilla", staggered: true, stunSec };
         }
         if (c.kind === "sirenhead") {
@@ -869,13 +872,31 @@ KK.CryptidManager = class CryptidManager {
     };
     const legL = makeLeg(-1), legR = makeLeg(1);
 
+    // v21.2 GRAND MAINLAND ROAMING CIRCUIT (Like EINHEIT-03 Mecha, Godzilla physically marches across the Oblast — HIDDEN from the [M] World Map!)
+    const gzWaypoints = [
+      [ -9500, -19500], // Northern Snow Ridge West
+      [  2200, -23800], // Severny Glacier Basin
+      [ 14800, -17200], // Northeast Taiga Valley
+      [ 22400,  -4800], // Vostochny Eastern Ridge
+      [ 18600,  11200], // Southeast Steppe Foothills
+      [  6400,  21800], // Yuzhny Desert Rim
+      [ -8800,  19600], // Southwest Steppe Canyon
+      [-19400,   6800], // Zapadny Western Taiga
+      [-21200,  -8400], // Northwest Pine Highlands
+      [-15600, -15800]  // Northern Foothill Pass
+    ];
+    const startWp = Math.floor(Math.random() * gzWaypoints.length);
+    const sGx = gzWaypoints[startWp][0], sGz = gzWaypoints[startWp][1];
+    const sGy = this.world.getTerrainInfo(sGx, sGz, false).height;
+
     this.scene.add(grp);
     return {
-      kind: "godzilla", gx: -12500, gy: 240, gz: -22500, tx: -12500, ty: 240, tz: -22500,
+      kind: "godzilla", gx: sGx, gy: sGy, gz: sGz, tx: sGx, ty: sGy, tz: sGz,
       yaw: 0.4, tyaw: 0.4, phase: 0, state: "prowl",
+      patrolWaypoints: gzWaypoints, patrolIdx: (startWp + 1) % gzWaypoints.length,
       stageTimer: 0, cueCd: 0, attackCd: 0, empCd: 0, stompCd: 0, flashTimer: 0, staggerTimer: 0,
       adaptedToMil: false, adaptTimer: 0, beamTimer: 0, beamCd: 11.0, tailWhipTimer: 0, tailWindup: 0, tailHitDone: false, kickTimer: 0, combatFatigue: 0, restTimer: 0, stalkAfarTimer: 16.0,
-      beamTargetX: -12500, beamTargetY: 240, beamTargetZ: -22400,
+      beamTargetX: sGx, beamTargetY: sGy, beamTargetZ: sGz + 80,
       mesh: grp, bodyPivot, headGrp, tailPivot, jawPivot, armL, armR, legL, legR,
       dorsalFins, matSpine: dorsalFins[dorsalFins.length - 1], matThroat,
       beamGroup, beamCore, beamHalo, beamImpact
@@ -1080,7 +1101,7 @@ KK.CryptidManager = class CryptidManager {
       this.world.toLocal(pr.gx, pr.gy, pr.gz, pr.mesh.position);
       const dHit = Math.hypot(pr.gx - px, pr.gz - pz);
       const groundH = this.world.getTerrainInfo(pr.gx, pr.gz, false).height;
-      if (dHit < 2.9 && Math.abs(pr.gy - (py + 1.0)) < 2.4) {
+      if (!apNow && dHit < 2.9 && Math.abs(pr.gy - (py + 1.0)) < 2.4) {
         audio.playImpact(0.82);
         vehicle.applyExternalImpulse(pr.vx * 0.45, 5.5, pr.vz * 0.45, (Math.random() - 0.5) * 3.0);
         particles.emitCrashBurst(pr.gx, pr.gy, pr.gz, 0.7, pr.kind === "ice" ? "snow" : "gravel", weatherSys.weather);
@@ -1190,12 +1211,12 @@ KK.CryptidManager = class CryptidManager {
     if (sh.state !== "dormant" && !this._isLandSafe(sh.gx, sh.gz, 8.0, 14.0, true)) { sh.state = "dormant"; sh.dormantCd = 60.0; sh.gx = 6500; sh.gz = -2500; }
     sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
 
-    // 2. FOREST YETI
+    // 2. FOREST YETI (Never targets players flying aircraft!)
     const yt = this.yeti;
     if (yt.throwCd > 0) yt.throwCd -= dt;
     if (yt.dormantCd > 0) yt.dormantCd -= dt;
     const dYetiToSiren = (sh.state !== "dormant") ? Math.hypot(yt.gx - sh.gx, yt.gz - sh.gz) : 9999;
-    const ytPick = this._nearestPlayerIn(players, yt.gx, yt.gz, (p) => this.world.getBiomeWeights(p.x, p.z).taiga > 0.42 && this._isLandSafe(p.x, p.z, 10.0, 16.0, true));
+    const ytPick = this._nearestPlayerIn(players, yt.gx, yt.gz, (p) => !p.isPlane && this.world.getBiomeWeights(p.x, p.z).taiga > 0.42 && this._isLandSafe(p.x, p.z, 10.0, 16.0, true));
 
     if (dYetiToSiren < 230 || this._inSanctuary(yt.gx, yt.gz, 35)) {
       yt.state = "flee"; yt.fleeTimer = 12;
@@ -1210,7 +1231,7 @@ KK.CryptidManager = class CryptidManager {
       if (yt.fleeTimer <= 0) { yt.state = "prowl"; yt.dormantCd = 85.0; yt.counterAccum = 0; }
     } else if (yt.dormantCd <= 0 && ytPick.player && ytPick.dist > 360) {
       if (Math.random() < dt * 0.04) {
-        const tgt = this._randomPlayerIn(players, (p) => this.world.getBiomeWeights(p.x, p.z).taiga > 0.42 && this._isLandSafe(p.x, p.z, 10.0, 16.0, true)) || ytPick.player;
+        const tgt = this._randomPlayerIn(players, (p) => !p.isPlane && this.world.getBiomeWeights(p.x, p.z).taiga > 0.42 && this._isLandSafe(p.x, p.z, 10.0, 16.0, true)) || ytPick.player;
         const ang = Math.random() * Math.PI * 2;
         const nx = tgt.x + Math.cos(ang) * 165, nz = tgt.z + Math.sin(ang) * 165;
         if (this.world.getBiomeWeights(nx, nz).taiga > 0.42 && !this._inSanctuary(nx, nz, 45) && this._isLandSafe(nx, nz, 8.0, 18.0)) { yt.gx = nx; yt.gz = nz; }
@@ -1240,11 +1261,11 @@ KK.CryptidManager = class CryptidManager {
     if (!this._isLandSafe(yt.gx, yt.gz, 8.0, 14.0, true)) { yt.state = "prowl"; yt.dormantCd = 45.0; yt.gx = 5200; yt.gz = -1800; }
     yt.gy = this.world.getTerrainInfo(yt.gx, yt.gz, false).height;
 
-    // 3. ABOMINABLE SNOWMAN
+    // 3. ABOMINABLE SNOWMAN (Strictly ground-only — NEVER targets or chases players in aircraft!)
     const sn = this.snowman;
     if (sn.throwCd > 0) sn.throwCd -= dt;
     if (sn.dormantCd > 0) sn.dormantCd -= dt;
-    const isSnowArea = (p) => (p.y > 155 || weatherSys.weather === "snow");
+    const isSnowArea = (p) => !p.isPlane && (p.y > 155 || weatherSys.weather === "snow");
     const snPick = this._nearestPlayerIn(players, sn.gx, sn.gz, isSnowArea);
 
     const dSnowToGz = Math.hypot(sn.gx - this.godzilla.gx, sn.gz - this.godzilla.gz);
@@ -1448,22 +1469,21 @@ KK.CryptidManager = class CryptidManager {
       gz.combatFatigue = Math.max(0, gz.combatFatigue - dt * 0.45);
     }
 
-    // 3-MINUTE REST PHASE AFTER PLAYERS FIGHT HIM WELL (180s of peace for snow deliveries!)
+    // 3-MINUTE REST PHASE AFTER PLAYERS FIGHT HIM WELL (180s of peace before resuming roam!)
     if (gz.state === "resting") {
       gz.restTimer = (gz.restTimer || 0) - dt;
       gz.beamTimer = 0;
-      const isSnowyN = (p) => (p.z < -7500);
-      const nearP = this._nearestPlayerIn(players, gz.gx, gz.gz, isSnowyN);
+      const nearP = this._nearestPlayerIn(players, gz.gx, gz.gz, () => true);
       if (nearP.player && nearP.dist < 420) {
         const awayAng = Math.atan2(gz.gx - nearP.player.x, gz.gz - nearP.player.z);
         gz.yaw = awayAng;
-        gz.gx += Math.sin(awayAng) * 8.0 * dt;
-        gz.gz = Math.min(-9200, gz.gz + Math.cos(awayAng) * 8.0 * dt);
+        gz.gx += Math.sin(awayAng) * 9.0 * dt;
+        gz.gz += Math.cos(awayAng) * 9.0 * dt;
         gz.phase += dt * 1.6;
       }
-      gz.gy = this.world.getTerrainInfo(gz.gx, gz.gz, false).height;
+      gz.gy = Math.max(KK.SEA_LEVEL - 10, this.world.getTerrainInfo(gz.gx, gz.gz, false).height);
       if (gz.restTimer <= 0) {
-        gz.state = "stalk_afar";
+        gz.state = "prowl";
         gz.stalkAfarTimer = 28.0;
         gz.adaptedToMil = false;
       }
@@ -1476,14 +1496,15 @@ KK.CryptidManager = class CryptidManager {
       gz.beamTimer = 0;
       gz.tailWindup = 0;
       gz.gx -= Math.sin(gz.yaw) * 3.8 * dt;
-      gz.gz = Math.min(-8200, gz.gz - Math.cos(gz.yaw) * 3.8 * dt);
+      gz.gz -= Math.cos(gz.yaw) * 3.8 * dt;
       gz.phase += dt * 0.8;
-      gz.gy = this.world.getTerrainInfo(gz.gx, gz.gz, false).height;
+      gz.gy = Math.max(KK.SEA_LEVEL - 10, this.world.getTerrainInfo(gz.gx, gz.gz, false).height);
       return;
     }
 
-    const isSnowyNorth = (p) => (p.z < -7200 && (p.isPlane ? (p.y < 1400) : (p.y > 120 || this.world.getBiomeWeights(p.x, p.z).mountains > 0.38)));
-    const gzPick = this._nearestPlayerIn(players, gz.gx, gz.gz, isSnowyNorth);
+    // v21.2 TRUE PHYSICAL WORLD-ROAMING KAIJU (NO teleporting! Engages ANY player who crosses his path anywhere on the Mainland!)
+    const canSeePlayer = (p) => (!p.isPlane || p.y < 1400);
+    const gzPick = this._nearestPlayerIn(players, gz.gx, gz.gz, canSeePlayer);
 
     if (gz.state === "beam_charge" || gz.state === "beam_fire") {
       gz.beamTimer -= dt;
@@ -1532,16 +1553,7 @@ KK.CryptidManager = class CryptidManager {
           gz.attackCd = 5.5;
         }
       }
-    } else if (gzPick.player && gzPick.dist > 780) {
-      if (Math.random() < dt * 0.035) {
-        const tgt = this._randomPlayerIn(players, isSnowyNorth) || gzPick.player;
-        const ang = Math.random() * Math.PI * 2;
-        gz.gx = tgt.x + Math.cos(ang) * 310;
-        gz.gz = Math.min(-8800, tgt.z + Math.sin(ang) * 310);
-        gz.state = "stalk_afar";
-        gz.stalkAfarTimer = 24.0;
-      }
-    } else if (gzPick.player && gzPick.dist < (gzPick.player.isPlane ? 720 : 520)) {
+    } else if (gzPick.player && gzPick.dist < (gzPick.player.isPlane ? 760 : 580)) {
       const tp = gzPick.player;
       const cAng = Math.atan2(tp.x - gz.gx, tp.z - gz.gz);
       let dy = cAng - gz.yaw;
@@ -1550,15 +1562,15 @@ KK.CryptidManager = class CryptidManager {
 
       // Fair Pacing: Aircraft buzzing overhead (<560m & <480m AGL) provoke Godzilla's Anti-Air Atomic Breath!
       const planeAgl = tp.isPlane ? (tp.y - gz.gy) : 0;
-      const provoked = gz.adaptedToMil || (tp.isPlane ? (gzPick.dist < 560 && planeAgl < 480) : (gzPick.dist < 145 || (gzPick.dist < 220 && tp.speedKmh > 65)));
+      const provoked = gz.adaptedToMil || (tp.isPlane ? (gzPick.dist < 560 && planeAgl < 480) : (gzPick.dist < 165 || (gzPick.dist < 260 && tp.speedKmh > 65)));
       if (!provoked && gz.state !== "charge") {
         gz.state = "stalk_afar";
         if (gz.stalkAfarTimer > 0) gz.stalkAfarTimer -= dt;
         // Slowly pace along ridge maintaining ~220-280m looming distance
         if (gzPick.dist > 280) {
-          gz.gx += Math.sin(gz.yaw) * 4.5 * dt;
-          gz.gz = Math.min(-8400, gz.gz + Math.cos(gz.yaw) * 4.5 * dt);
-          gz.phase += dt * 1.4;
+          gz.gx += Math.sin(gz.yaw) * 6.5 * dt;
+          gz.gz += Math.cos(gz.yaw) * 6.5 * dt;
+          gz.phase += dt * 1.5;
         }
       } else {
         // Active Combat Engagement (Ground & Anti-Air!)
@@ -1577,9 +1589,9 @@ KK.CryptidManager = class CryptidManager {
           gz.state = "charge";
           // HARD STANDOFF CLAMP (< 28m): Stops walking forward so his legs NEVER clip through your tank roof!
           if (gzPick.dist > 28.0) {
-            const spd = gz.adaptedToMil ? 15.5 : 12.5;
+            const spd = gz.adaptedToMil ? 16.5 : 13.5;
             gz.gx += Math.sin(gz.yaw) * spd * dt;
-            gz.gz = Math.min(-8200, gz.gz + Math.cos(gz.yaw) * spd * dt);
+            gz.gz += Math.cos(gz.yaw) * spd * dt;
             gz.phase += dt * 3.4;
           } else {
             gz.phase += dt * 1.2;
@@ -1587,15 +1599,29 @@ KK.CryptidManager = class CryptidManager {
         }
       }
     } else {
+      // PHYSICAL CROSS-OBLAST TITAN MARCH (Continuous waypoint patrol, never teleports!)
       gz.state = "prowl";
-      gz.yaw += Math.sin(performance.now() * 0.0002) * dt * 0.35;
-      const nx = gz.gx + Math.sin(gz.yaw) * 6.0 * dt, nz = gz.gz + Math.cos(gz.yaw) * 6.0 * dt;
-      if (nz < -9000 && nz > -40000 && Math.abs(nx) < 34000 && this._isLandSafe(nx, nz, 10.0, 8.0)) { gz.gx = nx; gz.gz = nz; }
-      else gz.yaw += Math.PI * 0.65;
-      gz.phase += dt * 1.8;
+      const wps = gz.patrolWaypoints;
+      if (wps && wps.length > 0) {
+        const tgtWp = wps[gz.patrolIdx % wps.length];
+        const dxW = tgtWp[0] - gz.gx, dzW = tgtWp[1] - gz.gz;
+        const distW = Math.hypot(dxW, dzW);
+        if (distW < 260) {
+          gz.patrolIdx = (gz.patrolIdx + 1) % wps.length;
+        } else {
+          const wantYaw = Math.atan2(dxW, dzW);
+          let dyW = wantYaw - gz.yaw;
+          while (dyW > Math.PI) dyW -= Math.PI * 2;
+          while (dyW < -Math.PI) dyW += Math.PI * 2;
+          gz.yaw += dyW * Math.min(1, dt * 0.85);
+        }
+      }
+      const walkSpd = 15.5;
+      gz.gx += Math.sin(gz.yaw) * walkSpd * dt;
+      gz.gz += Math.cos(gz.yaw) * walkSpd * dt;
+      gz.phase += dt * 2.15;
     }
-    if (!this._isLandSafe(gz.gx, gz.gz, 10.0, 10.0, true)) { gz.state = "prowl"; gz.gx = -4200; gz.gz = -18500; }
-    gz.gy = this.world.getTerrainInfo(gz.gx, gz.gz, false).height;
+    gz.gy = Math.max(KK.SEA_LEVEL - 10, this.world.getTerrainInfo(gz.gx, gz.gz, false).height);
   }
 
   _stepLocalEffectsAndVisuals(dt, vehicle, weatherSys, particles, audio, network, isAuthoritative, planesSys = null, ui = null) {
@@ -1733,7 +1759,7 @@ KK.CryptidManager = class CryptidManager {
       yt.armL.rotation.x = yt.state === "flee" ? -2.4 : -sw * 0.9;
       yt.armR.rotation.x = yt.state === "flee" ? -2.4 : sw * 0.9;
     }
-    if ((yt.state === "stalk" || yt.state === "chase") && dYeti < 160) {
+    if (!ap && (yt.state === "stalk" || yt.state === "chase") && dYeti < 160) {
       this.anyThreatNear = true;
       if (yt.cueCd <= 0) {
         if (yt.state === "chase") { audio.playCryptidSound("yeti"); yt.cueCd = 7.0; }
@@ -1763,7 +1789,7 @@ KK.CryptidManager = class CryptidManager {
       sn.legL.rotation.x = sw; sn.legR.rotation.x = -sw;
       sn.armL.rotation.x = -sw * 0.85; sn.armR.rotation.x = sw * 0.85;
     }
-    if ((sn.state === "stalk" || sn.state === "chase") && dSnow < 160) {
+    if (!ap && (sn.state === "stalk" || sn.state === "chase") && dSnow < 160) {
       this.anyThreatNear = true;
       this.iceAuraStrength = Math.max(0.22, Math.min(0.82, 1.0 - dSnow / 160));
       if (Math.random() < 0.25) particles.emitFrostOrSand(px, py + 0.5, pz, true, 2);
@@ -1812,7 +1838,7 @@ KK.CryptidManager = class CryptidManager {
       this.cameraShakeOut = Math.max(this.cameraShakeOut, Math.max(0, 1 - dWorm / 260) * 0.95);
       if (Math.random() < 0.75) particles.emitFrostOrSand(swm.gx, groundH + 2.0, swm.gz, false, 6);
 
-      if (dWorm < 28.0 && altAboveGround < 8.0 && swm.attackCd <= 0) {
+      if (!ap && dWorm < 28.0 && altAboveGround < 8.0 && swm.attackCd <= 0) {
         swm.attackCd = 8.0;
         audio.playCryptidSound("sandworm"); audio.playImpact(1.0);
         const yeetAng = Math.random() * Math.PI * 2;
@@ -1982,7 +2008,7 @@ KK.CryptidManager = class CryptidManager {
           }
         }
         const hitRad = 5.4 * br.scale;
-        if (dBr < hitRad && Math.abs(br.gy - py) < 9.0 && br.kickCd <= 0) {
+        if (!ap && dBr < hitRad && Math.abs(br.gy - py) < 9.0 && br.kickCd <= 0) {
           br.kickCd = 2.6;
           const pushX = (px - br.gx) / Math.max(0.5, dBr);
           const pushZ = (pz - br.gz) / Math.max(0.5, dBr);
@@ -2003,7 +2029,7 @@ KK.CryptidManager = class CryptidManager {
     const dGz = Math.hypot(gz.gx - px, gz.gz - pz);
     this.world.toLocal(gz.gx, gz.gy, gz.gz, gz.mesh.position);
     gz.mesh.rotation.y = gz.yaw;
-    gz.mesh.visible = dGz < (ap ? 1850 : 960);
+    gz.mesh.visible = dGz < (ap ? 3400 : 1950);
 
     if (gz.mesh.visible) {
       const ph = gz.phase, sw = Math.sin(ph) * 0.42;
@@ -2089,14 +2115,19 @@ KK.CryptidManager = class CryptidManager {
             gz.empCd = 1.15;
             this.cameraShakeOut = Math.max(this.cameraShakeOut, 1.35);
             this.empTrigger = { dur: 4.2, kind: "radiation" };
-            ap.hp = Math.max(0, (ap.hp || 100) - 24);
             ap.throttle = Math.max(0.22, (ap.throttle || 0.6) - 0.35);
-            ap.rollRate = (ap.rollRate || 0) + (Math.random() > 0.5 ? 1 : -1) * 2.4;
-            ap.pitchRate = (ap.pitchRate || 0) + (Math.random() - 0.4) * 1.4;
+            ap.angRoll = (ap.angRoll || 0) + (Math.random() > 0.5 ? 1 : -1) * 1.6;
+            ap.angPitch = (ap.angPitch || 0) + (Math.random() - 0.4) * 0.9;
             if (particles) particles.emitCrashBurst(px, py, pz, 1.8, "rock", weatherSys ? weatherSys.weather : "clear");
             if (audio) audio.playImpact(0.95);
-            if (ui) ui.toast(`☢ GODZILLA ATOMIC BREATH HIT! Airframe ${Math.round(ap.hp)}% — Evade & pop flares [B]!`, true);
-            if (ap.hp <= 0) this.planeCrashReason = "GODZILLA ATOMIC BREATH";
+            const gRef = (typeof window !== "undefined") ? window.__GAME__ : null;
+            if (planesSys && planesSys.damageLocalPlane) {
+              planesSys.damageLocalPlane(34, "GODZILLA ATOMIC BREATH", gRef);
+            } else {
+              ap.hp = Math.max(0, (ap.hp || 100) - 24);
+              if (ui) ui.toast(`☢ GODZILLA ATOMIC BREATH HIT! Airframe ${Math.round(ap.hp)}% — Evade & pop flares [B]!`, true);
+              if (ap.hp <= 0) this.planeCrashReason = "GODZILLA ATOMIC BREATH";
+            }
           }
         } else {
           const dBeamToPlayer = Math.hypot(gz.beamTargetX - px, gz.beamTargetZ - pz);
@@ -2162,15 +2193,21 @@ KK.CryptidManager = class CryptidManager {
         gz.tailWhipTimer = 1.0;
         audio.playCryptidSound("godzilla"); audio.playImpact(1.0);
         this.cameraShakeOut = Math.max(this.cameraShakeOut, 1.45);
-        ap.hp = Math.max(0, (ap.hp || 100) - 36);
         const sAng = Math.atan2(px - gz.gx, pz - gz.gz);
         ap.vx = (ap.vx || 0) + Math.sin(sAng) * 34;
         ap.vy = (ap.vy || 0) + 18;
         ap.vz = (ap.vz || 0) + Math.cos(sAng) * 34;
-        ap.rollRate = (ap.rollRate || 0) + (Math.random() > 0.5 ? 1 : -1) * 3.8;
+        ap.angRoll = (ap.angRoll || 0) + (Math.random() > 0.5 ? 1 : -1) * 2.4;
         if (particles) particles.emitCrashBurst(px, py, pz, 2.2, "rock", weatherSys ? weatherSys.weather : "clear");
-        if (ui) ui.toast(`🦖 GODZILLA SWATTED YOUR AIRCRAFT! Hull ${Math.round(ap.hp)}% — Pull UP!`, true);
-        if (ap.hp <= 0) this.planeCrashReason = "GODZILLA KAIJU SWAT";
+        const gRef = (typeof window !== "undefined") ? window.__GAME__ : null;
+        if (planesSys && planesSys.damageLocalPlane) {
+          const swatTarget = Math.random() < 0.62 ? (Math.random() < 0.5 ? "wingL" : "wingR") : null;
+          planesSys.damageLocalPlane(58, "GODZILLA KAIJU SWAT", gRef, swatTarget);
+        } else {
+          ap.hp = Math.max(0, (ap.hp || 100) - 36);
+          if (ui) ui.toast(`🦖 GODZILLA SWATTED YOUR AIRCRAFT! Hull ${Math.round(ap.hp)}% — Pull UP!`, true);
+          if (ap.hp <= 0) this.planeCrashReason = "GODZILLA KAIJU SWAT";
+        }
       }
 
       // v14.2 REVAMPED STANDOFF TAIL WHIP HIT (Triggers mid-swing at 20m - 58m, packs REAL Kaiju punch even vs 68T tanks!)

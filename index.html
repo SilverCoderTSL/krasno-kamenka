@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krasno-Kamenka Oblast v21.0.1 ONLINE — GTA-Oblast Edition</title>
-  <link rel="stylesheet" href="css/style.css?v=19.0" />
+  <title>Krasno-Kamenka Oblast v22.0 ONLINE — GTA-Oblast Edition</title>
+  <link rel="stylesheet" href="css/style.css?v=22.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
           onerror="this.onerror=null;this.src='https://unpkg.com/three@0.128.0/build/three.min.js';"></script>
 </head>
@@ -16,8 +16,8 @@
     <div class="start-menu-shell">
       <div class="sm-header">
         <div>
-          <div class="sm-kicker">OPEN-WORLD SANDBOX • v21.0.1 ONLINE</div>
-          <h1 class="sm-title">KRASNO-KAMENKA OBLAST <span class="sm-ver-badge">v21.0.1 ONLINE</span></h1>
+          <div class="sm-kicker">OPEN-WORLD SANDBOX • v22.0 ONLINE</div>
+          <h1 class="sm-title">KRASNO-KAMENKA OBLAST <span class="sm-ver-badge">v22.0 ONLINE</span></h1>
         </div>
         <div class="sm-header-pills">
           <span id="sm-header-balance" class="cash-badge">$18,000</span>
@@ -37,8 +37,8 @@
 
   <canvas id="windshield-canvas" class="windshield-canvas hidden"></canvas>
   <div id="underwater-overlay" class="underwater-overlay"><span>SUBMERGED</span></div>
-  <div id="shellshock-overlay" style="position:fixed;inset:0;z-index:82;pointer-events:none;opacity:0;backdrop-filter:blur(3px) saturate(0.35) contrast(1.18);background:radial-gradient(circle,rgba(255,245,210,0.06) 35%,rgba(120,24,18,0.52) 100%);transition:opacity 0.08s linear;"></div>
-  <div id="blood-vignette" style="position:fixed;inset:0;z-index:83;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 48%,rgba(190,12,24,0.72) 100%);transition:opacity 0.10s linear;"></div>
+  <div id="shellshock-overlay" style="display:none;position:fixed;inset:0;z-index:82;pointer-events:none;opacity:0;backdrop-filter:blur(3px) saturate(0.35) contrast(1.18);background:radial-gradient(circle,rgba(255,245,210,0.06) 35%,rgba(120,24,18,0.52) 100%);transition:opacity 0.08s linear;"></div>
+  <div id="blood-vignette" style="display:none;position:fixed;inset:0;z-index:83;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 48%,rgba(190,12,24,0.72) 100%);transition:opacity 0.10s linear;"></div>
   <div id="gta-status-overlay" class="hidden" style="position:fixed;inset:0;z-index:85;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(10,12,18,0.45),rgba(0,0,0,0.88));transition:opacity 0.35s;">
     <div id="gta-status-title" style="font-family:Impact,sans-serif;font-size:84px;letter-spacing:10px;color:#ff3b5c;text-shadow:0 4px 28px rgba(0,0,0,0.95);border-top:3px solid rgba(255,255,255,0.22);border-bottom:3px solid rgba(255,255,255,0.22);padding:10px 44px;background:rgba(0,0,0,0.58);">WASTED</div>
     <div id="gta-status-sub" style="margin-top:14px;font-family:monospace;font-size:15px;color:#e2e8f0;letter-spacing:1.2px;text-shadow:0 2px 10px #000;">Recovering at nearest Oblast clinic...</div>
@@ -47,8 +47,10 @@
   <div id="thermal-overlay" class="thermal-overlay"></div>
   <div id="skinwalker-overlay" class="skinwalker-overlay"></div>
   <div id="sea-dread-vignette" class="sea-dread-vignette"></div>
-  <div id="shilka-radar-wrap" class="shilka-radar-wrap hidden" style="position:fixed; right:18px; bottom:375px; z-index:20;">
+  <div id="shilka-radar-wrap" class="shilka-radar-wrap hidden">
+    <div id="shilka-radar-hdr" class="shilka-radar-hdr">RADAR</div>
     <canvas id="shilka-radar-canvas" width="186" height="186"></canvas>
+    <div id="shilka-radar-ftr" class="shilka-radar-ftr">0 CONTACTS</div>
   </div>
   <!-- v19.2 3D-TO-2D TRACKING RADAR HUD OVERLAY (Military Warplanes + ZSU-23-4 Shilka AA!) -->
   <div id="radar-hud-overlay" class="radar-hud-overlay hidden">
@@ -114,9 +116,9 @@
   <div id="hud-top">
     <div class="hud-panel hud-top-left">
       <div class="title-line">
-        <span>KRASNO-KAMENKA v21.0.1 ONLINE</span>
+        <span>KRASNO-KAMENKA v22.0 ONLINE</span>
         <span id="hud-cash" class="cash-badge">$18,000</span>
-        <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 42 Achievements">🥉 LV.1</button>
+        <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 100 Achievements">🥉 LV.1</button>
         <button id="btn-open-account" class="acc-pill" title="Login / Register Server Account & Leaderboard [O]"><span id="hud-account-pill">👤 GUEST (LOGIN)</span></button>
       </div>
       <div class="env-strip"><span id="hud-time">08:30</span><span id="hud-weather">CLEAR</span><span id="hud-biome">The Rust Basin</span></div>
@@ -423,37 +425,38 @@
   <div id="armor-viewer-tooltip" class="hidden"></div>
   <div id="lwr-fcs-banner" class="hidden"></div>
 
-  <script src="js/config.js"></script>
-  <script src="js/settlements.js"></script>
-  <script src="js/town_npcs.js"></script>
-  <script src="js/gas_stations.js"></script>
-  <script src="js/world.js"></script>
-  <script src="js/weather.js"></script>
-  <script src="js/audio.js"></script>
-  <script src="js/particles.js"></script>
-  <script src="js/cockpit.js"></script>
-  <script src="js/vehicle_builder.js"></script>
-  <script src="js/trailer.js"></script>
-  <script src="js/boats.js"></script>
-  <script src="js/planes.js"></script>
-  <script src="js/progression.js"></script>
-  <script src="js/physics.js"></script>
-  <script src="js/ai_entities.js"></script>
-  <script src="js/hazards.js"></script>
-  <script src="js/clarkson_farm.js"></script>
-  <script src="js/james_may_bar.js"></script>
-  <script src="js/hammond_mesa.js"></script>
-  <script src="js/military_camp.js"></script>
-  <script src="js/skinwalker.js"></script>
-  <script src="js/cryptids.js"></script>
-  <script src="js/ocean_cryptids.js"></script>
-  <script src="js/savanna_mechas.js"></script>
-  <script src="js/network.js"></script>
-  <script src="js/garage_blueprint.js"></script>
-  <script src="js/map_ui.js"></script>
-  <script src="js/start_menu.js"></script>
-  <script src="js/ui.js"></script>
-  <script src="js/main.js"></script>
+  <script src="js/config.js?v=22.0"></script>
+  <script src="js/settlements.js?v=22.0"></script>
+  <script src="js/town_npcs.js?v=22.0"></script>
+  <script src="js/gas_stations.js?v=22.0"></script>
+  <script src="js/world.js?v=22.0"></script>
+  <script src="js/weather.js?v=22.0"></script>
+  <script src="js/audio.js?v=22.0"></script>
+  <script src="js/particles.js?v=22.0"></script>
+  <script src="js/cockpit.js?v=22.0"></script>
+  <script src="js/vehicle_builder.js?v=22.0"></script>
+  <script src="js/trailer.js?v=22.0"></script>
+  <script src="js/boats.js?v=22.0"></script>
+  <script src="js/planes.js?v=22.0"></script>
+  <script src="js/progression.js?v=22.0"></script>
+  <script src="js/physics.js?v=22.0"></script>
+  <script src="js/ai_entities.js?v=22.0"></script>
+  <script src="js/hazards.js?v=22.0"></script>
+  <script src="js/clarkson_farm.js?v=22.0"></script>
+  <script src="js/james_may_bar.js?v=22.0"></script>
+  <script src="js/hammond_mesa.js?v=22.0"></script>
+  <script src="js/military_camp.js?v=22.0"></script>
+  <script src="js/skinwalker.js?v=22.0"></script>
+  <script src="js/cryptids.js?v=22.0"></script>
+  <script src="js/ocean_cryptids.js?v=22.0"></script>
+  <script src="js/savanna_mechas.js?v=22.0"></script>
+  <script src="js/ai_fortress.js?v=22.0"></script>
+  <script src="js/network.js?v=22.0"></script>
+  <script src="js/garage_blueprint.js?v=22.0"></script>
+  <script src="js/map_ui.js?v=22.0"></script>
+  <script src="js/start_menu.js?v=22.0"></script>
+  <script src="js/ui.js?v=22.0"></script>
+  <script src="js/main.js?v=22.0"></script>
 
 </body>
 </html>

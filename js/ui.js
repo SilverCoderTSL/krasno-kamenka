@@ -337,7 +337,7 @@ KK.UIManager = class UIManager {
 
     const cv = this._getEl("compass-canvas");
     if (cv) {
-      const ctx = cv.getContext("2d"), W = cv.width, H = cv.height;
+      const ctx = this._compassCtx || (this._compassCtx = cv.getContext("2d")), W = cv.width, H = cv.height;
       ctx.clearRect(0, 0, W, H);
       ctx.fillStyle = "rgba(10, 16, 24, 0.84)";
       ctx.fillRect(0, 0, W, H);
@@ -427,7 +427,7 @@ KK.UIManager = class UIManager {
 
     const rcv = this._getEl("mini-radar-canvas");
     if (rcv) {
-      const rctx = rcv.getContext("2d"), RW = rcv.width, RH = rcv.height;
+      const rctx = this._miniRadarCtx || (this._miniRadarCtx = rcv.getContext("2d")), RW = rcv.width, RH = rcv.height;
       const cx = RW * 0.5, cy = RH * 0.5, R = RW * 0.46, radarRange = 1600, headRad = (headingDeg * Math.PI) / 180;
       rctx.clearRect(0, 0, RW, RH); rctx.save();
       rctx.beginPath(); rctx.arc(cx, cy, R, 0, Math.PI * 2); rctx.clip();
@@ -445,8 +445,11 @@ KK.UIManager = class UIManager {
         rctx.lineWidth = 5.5;
         rctx.lineCap = "round";
         rctx.beginPath();
-        for (const rs of game.world.riverSegments) {
-          if (Math.hypot(rs.x0 - px, rs.z0 - pz) > radarRange + 1200 && Math.hypot(rs.x1 - px, rs.z1 - pz) > radarRange + 1200) continue;
+        const rivLim = radarRange + 1200;
+        for (let ri = 0; ri < game.world.riverSegments.length; ri++) {
+          const rs = game.world.riverSegments[ri];
+          if (Math.abs(rs.x0 - px) > rivLim && Math.abs(rs.x1 - px) > rivLim) continue;
+          if (Math.abs(rs.z0 - pz) > rivLim && Math.abs(rs.z1 - pz) > rivLim) continue;
           const [x0, y0] = worldToRadar(rs.x0, rs.z0), [x1, y1] = worldToRadar(rs.x1, rs.z1);
           rctx.moveTo(x0, y0); rctx.lineTo(x1, y1);
         }
@@ -459,8 +462,11 @@ KK.UIManager = class UIManager {
         rctx.beginPath(); rctx.arc(rx, ry, Math.max(4, (rv.rx / radarRange) * R), 0, Math.PI * 2); rctx.fill();
       }
       rctx.strokeStyle = "#b89f78"; rctx.lineWidth = 2.4; rctx.beginPath();
-      for (const seg of game.world.roadSegments) {
-        if (Math.hypot(seg.x0 - px, seg.z0 - pz) > radarRange + 1000 && Math.hypot(seg.x1 - px, seg.z1 - pz) > radarRange + 1000) continue;
+      const rdLim = radarRange + 1000;
+      for (let si = 0; si < game.world.roadSegments.length; si++) {
+        const seg = game.world.roadSegments[si];
+        if (Math.abs(seg.x0 - px) > rdLim && Math.abs(seg.x1 - px) > rdLim) continue;
+        if (Math.abs(seg.z0 - pz) > rdLim && Math.abs(seg.z1 - pz) > rdLim) continue;
         const [x0, y0] = worldToRadar(seg.x0, seg.z0), [x1, y1] = worldToRadar(seg.x1, seg.z1);
         rctx.moveTo(x0, y0); rctx.lineTo(x1, y1);
       }
@@ -812,7 +818,7 @@ KK.UIManager = class UIManager {
             <div class="gun-card-head">
               <div>
                 <b style="color:${isEq ? "#2de08b" : "#f8fafc"};font-size:14px;">${w.name}</b>
-                <div class="small muted">${w.category} • ${w.caliber} • ${w.auto ? "FULL-AUTO" : "SEMI / BOLT"}</div>
+                <div class="small muted">${w.category} • ${w.caliber} • ${w.isLauncher ? (w.missileKind === "AAM" ? "IR HOMING SAM" : "GUIDED ATGM") : (w.auto ? "FULL-AUTO" : "SEMI / BOLT")}</div>
               </div>
               <span class="badge" style="border-color:#ffd166;color:#ffd166;">${isEq ? "EQUIPPED" : (isOwned ? `${st.mag}/${st.reserve} RDS` : (w.price > 0 ? "$" + w.price.toLocaleString() : "STARTER"))}</span>
             </div>
@@ -835,7 +841,7 @@ KK.UIManager = class UIManager {
       }).join("");
       body.innerHTML = `
         <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div><b>🔫 OBLAST TOWN ARMORY &amp; GUN SHOP</b> — All 7 frontier firearms, ammo, Kevlar body armor &amp; medkits available at every village. Press <b>[E]</b> on foot to equip (<b>[LMB]</b> Fire • <b>[RMB]</b> Aim • <b>[R]</b> Reload).</div>
+          <div><b>🔫 OBLAST TOWN ARMORY &amp; GUN SHOP</b> — Frontier firearms, <b>9K38 Igla MANPADS</b> &amp; <b>9M133 Kornet ATGM</b> launchers, ammo, Kevlar armor &amp; medkits available at every village. Press <b>[E]</b> on foot to equip (<b>[LMB]</b> Fire • <b>[RMB]</b> Aim • <b>[R]</b> Reload).</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
             <button class="btn primary small" onclick="window.__GAME__.buyBodyArmor()">🛡️ KEVLAR VEST (+100 AP • $650)</button>
             <button class="btn accent small" onclick="window.__GAME__.buyMedkit()">🩹 MEDKIT (FULL HP • $150)</button>
@@ -1864,8 +1870,9 @@ KK.UIManager = class UIManager {
               <div><span>PARTICLES</span><b>${ps.activeCount}/${ps.budget}</b></div>
               <div><span>CHUNKS</span><b>${g.world.chunks.size}</b></div>
             </div>
-            <div class="small muted" style="margin:8px 0 5px 0;"><b>Quality Preset:</b></div>
+            <div class="small muted" style="margin:8px 0 5px 0;"><b>Quality Preset:</b> ${g.hwProfile ? `<span style="color:#8ecae6;">(Detected: ${g.hwProfile.cores}T${g.hwProfile.memGb ? " • " + g.hwProfile.memGb + "GB" : ""} • ${g.hwProfile.shortGpu} → ${g.hwProfile.preset.toUpperCase()})</span>` : ""}</div>
             <div class="btn-row" style="margin-bottom:8px;">
+              <button class="btn small" onclick="window.__GAME__.autoDetectGraphics(false)">⚙ AUTO</button>
               <button class="btn small ${g.gfxPreset === 'potato' ? 'accent' : ''}" onclick="window.__GAME__.setGraphicsPreset('potato')">POTATO</button>
               <button class="btn small ${g.gfxPreset === 'low' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('low')">LOW</button>
               <button class="btn small ${g.gfxPreset === 'med' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('med')">MED</button>
@@ -2112,7 +2119,7 @@ KK.UIManager = class UIManager {
     } else if (tab === "lore") {
       bodyHtml = `
         <div class="admin-card" style="border-color:rgba(255,209,102,0.45);max-height:430px;overflow-y:auto;">
-          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v21.0.1</div>
+          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v22.0</div>
           <p class="small" style="line-height:1.5;color:#cbd5e1;margin-top:0;">
             <b>Geography Drives Politics:</b> The southern hemisphere inherited the oil and farmland; the northern hemisphere got ice, iron, and desperation. Before the war, <b>Krasno-Kamenka Mainland</b> was the booming neutral <i>Central Clearinghouse</i> where all four outer island nations met to trade.
           </p>
@@ -2364,7 +2371,7 @@ KK.UIManager = class UIManager {
 
       const hpPct = Math.round(((activePlane.hp !== undefined ? activePlane.hp : activePlane.maxHp || 100) / Math.max(1, activePlane.maxHp || 100)) * 100);
       const fuelPct = Math.round(((activePlane.fuel !== undefined ? activePlane.fuel : 100) / Math.max(1, activePlane.fuelCapacity || 100)) * 100);
-      setTxt("flt-name", `✈ ${sp.name.toUpperCase()} (${hpPct}% HP)`);
+      setTxt("flt-name", `✈ ${sp.name.toUpperCase()} (${hpPct}% SYS)`);
       setTxt("flt-mode", activePlane.fuel <= 0 ? "FLAMEOUT!" : (activePlane.airbraking ? "AIRBRAKE" : (activePlane.groundBraking ? "WHEEL BRK" : fltState)));
       setTxt("flt-kmh", String(Math.round(activePlane.speedKmh || 0)));
       setTxt("flt-alt", `ALT ${Math.round(activePlane.agl || 0)}m`);
@@ -2402,7 +2409,24 @@ KK.UIManager = class UIManager {
       } else {
         setCls("hud-waypoint", "hidden", true);
       }
-      setTxt("hud-warnings", isStall ? "⚠ STALL WARNING — INCREASE THROTTLE [W] OR PITCH DOWN!" : "");
+      const fltWarns = [];
+      if (isStall) fltWarns.push("⚠ STALL WARNING — ADD THROTTLE [W] OR PITCH DOWN!");
+      if (activePlane.modules) {
+        for (const mk in activePlane.modules) {
+          const m = activePlane.modules[mk];
+          if (m.hp <= 0) {
+            fltWarns.push(`💥 ${m.label.toUpperCase()} DESTROYED!`);
+          } else if (m.hp < 65) {
+            const extra = (mk === "fuelTank") ? " LEAKING" : "";
+            fltWarns.push(`⚠ ${m.label.toUpperCase()}${extra} ${Math.round(m.hp)}%`);
+          }
+        }
+      }
+      if (game.aiFortress && game.aiFortress.getVaultPrompt) {
+        const vp = game.aiFortress.getVaultPrompt(activePlane.gx, activePlane.gy, activePlane.gz);
+        if (vp) fltWarns.unshift(vp.label);
+      }
+      setTxt("hud-warnings", fltWarns.slice(0, 4).join(" • "));
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activePlane.gx, activePlane.gz);
       this.drawCompassAndRadar(game);
       this.drawShilkaRadar(game);
@@ -2676,6 +2700,13 @@ KK.UIManager = class UIManager {
       }
       setHtml("hud-military-panel", htmlM);
     }
+    if (game.aiFortress && game.aiFortress.getVaultPrompt) {
+      const gxP = game.onFoot ? game.playerFoot.x : game.vehicle.pos.x;
+      const gyP = game.onFoot ? game.playerFoot.y : game.vehicle.pos.y;
+      const gzP = game.onFoot ? game.playerFoot.z : game.vehicle.pos.z;
+      const vpG = game.aiFortress.getVaultPrompt(gxP, gyP, gzP);
+      if (vpG) warns.unshift(vpG.label);
+    }
     setTxt("hud-warnings", warns.join("  •  "));
 
     // v19.8 MINI-GTA V WANTED STARS & RADIO HUD!
@@ -2736,13 +2767,15 @@ KK.UIManager = class UIManager {
       wrap.classList.toggle("hidden", !show);
     }
     if (!show) return;
-    const wantBottom = isWarplane ? "245px" : "375px";
+    const wantBottom = isWarplane ? "238px" : "320px";
     if (this._hudLastVal["shilka-radar-wrap:b"] !== wantBottom) {
       this._hudLastVal["shilka-radar-wrap:b"] = wantBottom;
       wrap.style.bottom = wantBottom;
     }
 
-    const ctx = cv.getContext("2d");
+    this._ppiTick = ((this._ppiTick || 0) + 1) & 1;
+    if (this._ppiTick !== 0) return;
+    const ctx = this._shilkaCtx || (this._shilkaCtx = cv.getContext("2d"));
     const W = cv.width, H = cv.height, cx = W * 0.5, cy = H * 0.5, R = W * 0.44;
     const rangeM = isWarplane ? (ap.spec.radarRange || 4800) : 1200;
     const blindspots = isWarplane ? (ap.spec.radarBlindspots || []) : [];
@@ -2752,7 +2785,7 @@ KK.UIManager = class UIManager {
     ctx.fillStyle = "#04130a";
     ctx.fillRect(0, 0, W, H);
 
-    // v21.0.1 BROWN RADAR BLINDSPOT SECTORS (0° = straight up / aircraft nose, clockwise!)
+    // v21.1 BROWN RADAR BLINDSPOT SECTORS (0° = straight up / aircraft nose, clockwise!)
     if (blindspots.length > 0) {
       ctx.save();
       ctx.fillStyle = "rgba(128, 72, 28, 0.52)";
@@ -2866,17 +2899,25 @@ KK.UIManager = class UIManager {
       }
     }
 
-    // Header & footer telemetry on radar bezel
-    ctx.fillStyle = "#63ff9f";
+    // Cardinal nose marker ("N" / "^") cleanly inside top of circle
+    ctx.fillStyle = "rgba(99, 255, 159, 0.85)";
     ctx.font = "bold 9px monospace";
-    ctx.fillText(`${radarLabel} • ${(rangeM / 1000).toFixed(1)}KM`, 7, 13);
-    if (isWarplane && blindspots.length > 0) {
-      ctx.fillStyle = "#e08e45";
-      ctx.font = "bold 8px monospace";
-      ctx.fillText("■ BLIND", W - 46, 13);
+    ctx.textAlign = "center";
+    ctx.fillText("FWD", cx, 13);
+    ctx.textAlign = "left";
+
+    // Crisp unclipped header & footer pills above/below the circular radar scope!
+    const hdrEl = this._getEl("shilka-radar-hdr");
+    const ftrEl = this._getEl("shilka-radar-ftr");
+    const hdrTxt = `${radarLabel} • ${(rangeM / 1000).toFixed(1)}KM${(isWarplane && blindspots.length > 0) ? " • 🟫BLIND" : ""}`;
+    const ftrTxt = isWarplane ? `${hits} TGT • ▲AIR ■GND ◆KAIJU` : `${hits} CONTACTS • 360°`;
+    if (hdrEl && this._hudLastVal["shilka-radar-hdr:t"] !== hdrTxt) {
+      this._hudLastVal["shilka-radar-hdr:t"] = hdrTxt;
+      hdrEl.textContent = hdrTxt;
     }
-    ctx.fillStyle = "#63ff9f";
-    ctx.font = "bold 9px monospace";
-    ctx.fillText(`${hits} CONTACTS • ▲AIR ■GND`, 7, H - 6);
+    if (ftrEl && this._hudLastVal["shilka-radar-ftr:t"] !== ftrTxt) {
+      this._hudLastVal["shilka-radar-ftr:t"] = ftrTxt;
+      ftrEl.textContent = ftrTxt;
+    }
   }
 };

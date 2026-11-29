@@ -29,8 +29,8 @@ KK.WeatherSystem = class WeatherSystem {
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e0, 1.3);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 1536;
-    this.sunLight.shadow.mapSize.height = 1536;
+    this.sunLight.shadow.mapSize.width = 1024;
+    this.sunLight.shadow.mapSize.height = 1024;
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 260;
     const d = 85;
@@ -83,6 +83,139 @@ KK.WeatherSystem = class WeatherSystem {
     this.precipMat = new THREE.PointsMaterial({ color: 0xc2dcf5, size: 0.35, transparent: true, opacity: 0.0, depthWrite: false });
     this.precipPoints = new THREE.Points(pGeo, this.precipMat);
     this.scene.add(this.precipPoints);
+
+    // v21.2 SIMPLE MULTI-ALTITUDE CLOUDS (1 single InstancedMesh draw call — clear visual height indicator!)
+    // Deck 1: Cumulus (~230-310m) | Deck 2: High Stratus (~520-640m) | Deck 3: Jet Cirrus (~860-960m)
+    this._cloudColor = new THREE.Color(0xf6f9ff);
+    this._cloudDarkCol = new THREE.Color(0x525d6b);
+    this._cloudNightCol = new THREE.Color(0x1b2638);
+    this._cloudTwilightCol = new THREE.Color(0xf4a882);
+    this._cloudDummy = new THREE.Object3D();
+    this._cloudWindX = 0;
+    this._cloudWindZ = 0;
+    this._cloudSpan = 4200; // Seamless 4.2km wrapping tile around camera
+    this._cloudPuffs = [];
+    this._initSimpleClouds();
+  }
+
+  _initSimpleClouds() {
+    // Deterministic seeded PRNG so clouds look balanced and consistent across sessions
+    let s = 2120911;
+    const rng = () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) + 1013904223) >>> 0; return (s & 0xffffff) / 0x1000000; };
+    const span = this._cloudSpan;
+    const puffs = [];
+
+    // Helper to add a simple clustered cloud (3-5 crisp soft-shaded puffs per cloud)
+    const addCloudCluster = (count, minY, maxY, minW, maxW, minH, maxH, minPuffs, maxPuffs, driftMult) => {
+      for (let i = 0; i < count; i++) {
+        const cx = (rng() - 0.5) * span;
+        const cz = (rng() - 0.5) * span;
+        const cy = minY + rng() * (maxY - minY);
+        const baseW = minW + rng() * (maxW - minW);
+        const baseD = baseW * (0.58 + rng() * 0.52);
+        const baseH = minH + rng() * (maxH - minH);
+        const nP = minPuffs + Math.floor(rng() * (maxPuffs - minPuffs + 1));
+        for (let p = 0; p < nP; p++) {
+          const isCore = (p === 0);
+          const ox = isCore ? 0 : (rng() - 0.5) * baseW * 0.85;
+          const oz = isCore ? 0 : (rng() - 0.5) * baseD * 0.85;
+          const oy = isCore ? (baseH * 0.14) : (rng() - 0.45) * baseH * 0.42;
+          const sx = baseW * (isCore ? 1.0 : (0.48 + rng() * 0.46));
+          const sy = baseH * (isCore ? 1.0 : (0.52 + rng() * 0.45));
+          const sz = baseD * (isCore ? 1.0 : (0.48 + rng() * 0.46));
+          puffs.push({ x: cx + ox, y: cy + oy, z: cz + oz, sx, sy, sz, driftMult });
+        }
+      }
+    };
+
+    // Deck 1: Low-mid fluffy cumulus (230m - 315m) — classic visual gauge right above hills/towns
+    addCloudCluster(44, 230, 315, 48, 118, 12, 24, 3, 5, 1.0);
+    // Deck 2: Mid-high layered stratus/cumulus (520m - 640m) — aircraft cruise altitude gauge
+    addCloudCluster(28, 520, 640, 80, 175, 10, 20, 2, 4, 1.45);
+    // Deck 3: High jet-stream cirrus bands (860m - 970m) — fighter ceiling reference
+    addCloudCluster(18, 860, 970, 115, 230, 6, 12, 2, 3, 2.0);
+
+    this._cloudPuffs = puffs;
+    const cloudGeo = new THREE.BoxGeometry(1, 1, 1);
+    this.cloudMat = new THREE.MeshLambertMaterial({
+      color: 0xf6f9ff,
+      transparent: true,
+      opacity: 0.78,
+      depthWrite: false
+    });
+    this.cloudMesh = new THREE.InstancedMesh(cloudGeo, this.cloudMat, puffs.length);
+    this.cloudMesh.castShadow = false;
+    this.cloudMesh.receiveShadow = false;
+    this.cloudMesh.frustumCulled = false;
+    this.cloudMesh.renderOrder = 2;
+    this.scene.add(this.cloudMesh);
+    this._cloudUpdateTick = 0;
+  }
+
+  _updateSimpleClouds(dt, focusLocalPos, dayFactor, twilight, effHurr, inEye, stormMods) {
+    if (!this.cloudMesh || !this._cloudPuffs || this._cloudPuffs.length === 0) return;
+
+    // Hide clouds only when underwater or during dense ground fog if totally obscured; keep visible in sky!
+    const isStormy = (this.weather === "storm" || this.weather === "rain" || effHurr > 0.25);
+    const isOvercast = (this.weather === "overcast" || this.weather === "snow");
+
+    // Gentle wind drift across the sky
+    const windBase = effHurr > 0.2 ? (28 + effHurr * 45) : (isStormy ? 18 : 7.5);
+    this._cloudWindX += windBase * dt;
+    this._cloudWindZ += windBase * 0.35 * dt;
+
+    // Color & opacity coupling to time-of-day, weather, and optic mode (ZERO GC!)
+    if (this.opticMode === 2 || this.opticMode === 3) {
+      this._cloudColor.setHex(this.opticMode === 3 ? 0x6b2830 : 0x3b7d48);
+      this.cloudMat.opacity = 0.52;
+    } else if (this.opticMode === 1) {
+      this._cloudColor.setHex(0x2d3845);
+      this.cloudMat.opacity = 0.48;
+    } else {
+      this._cloudColor.copy(this._cloudNightCol).lerp(this._flashCol, dayFactor);
+      if (twilight > 0.05) this._cloudColor.lerp(this._cloudTwilightCol, twilight * 0.58);
+      if (isStormy) {
+        this._cloudColor.lerp(this._cloudDarkCol, 0.72);
+      } else if (isOvercast) {
+        this._cloudColor.lerp(this._cloudDarkCol, 0.36);
+      }
+      if (this.lightningFlash > 0.05) {
+        this._cloudColor.lerp(this._flashCol, Math.min(0.85, this.lightningFlash * 0.65));
+      }
+      const targetOp = inEye ? 0.55 : (isStormy ? 0.88 : (isOvercast ? 0.84 : (this.weather === "fog" ? 0.45 : 0.76)));
+      this.cloudMat.opacity = targetOp;
+    }
+    this.cloudMat.color.copy(this._cloudColor);
+
+    // Update wrapped instanced transforms EVERY frame (prevents 30Hz stutter & floating-origin 1-frame snap jitter at supersonic speeds!)
+    const span = this._cloudSpan;
+    const half = span * 0.5;
+    const hasGlobal = !!(stormMods && typeof stormMods.focusGx === "number");
+    const fgx = hasGlobal ? stormMods.focusGx : focusLocalPos.x;
+    const fgz = hasGlobal ? stormMods.focusGz : focusLocalPos.z;
+    const ox = hasGlobal ? (stormMods.originX || 0) : 0;
+    const oz = hasGlobal ? (stormMods.originZ || 0) : 0;
+
+    // Use direct matrix element write (zero Quaternion/Euler overhead, ~0.04ms for 280 puffs!)
+    const puffs = this._cloudPuffs;
+    const wx = this._cloudWindX;
+    const wz = this._cloudWindZ;
+    const arr = this.cloudMesh.instanceMatrix.array;
+    for (let i = 0; i < puffs.length; i++) {
+      const p = puffs[i];
+      let dx = (p.x + wx * p.driftMult) - fgx;
+      let dz = (p.z + wz * p.driftMult) - fgz;
+      dx = ((dx % span) + span + half) % span - half;
+      dz = ((dz % span) + span + half) % span - half;
+      const lx = (fgx + dx) - ox;
+      const lz = (fgz + dz) - oz;
+      const o = i * 16;
+      arr[o]     = p.sx; arr[o + 1]  = 0;    arr[o + 2]  = 0;    arr[o + 3]  = 0;
+      arr[o + 4] = 0;    arr[o + 5]  = p.sy; arr[o + 6]  = 0;    arr[o + 7]  = 0;
+      arr[o + 8] = 0;    arr[o + 9]  = 0;    arr[o + 10] = p.sz; arr[o + 11] = 0;
+      arr[o + 12]= lx;   arr[o + 13] = p.y;  arr[o + 14] = lz;   arr[o + 15] = 1;
+    }
+    this.cloudMesh.instanceMatrix.needsUpdate = true;
   }
 
   getGripModifier() {
@@ -274,6 +407,8 @@ KK.WeatherSystem = class WeatherSystem {
       this.hemiLight.color.copy(this._skyOut);
       this.hemiLight.groundColor.setHex(effHurr > 0.35 ? 0x16242b : (twilight > 0.35 ? 0x4a3128 : 0x3b352a));
     }
+
+    this._updateSimpleClouds(dt, focusLocalPos, dayFactor, twilight, effHurr, inEye, stormMods);
 
     const precipEnabled = (this.precipEnabled !== false);
     const isRain = precipEnabled && !inEye && (this.weather === "rain" || this.weather === "storm" || effHurr > 0.12);

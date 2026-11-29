@@ -1042,8 +1042,9 @@ KK.StartMenu = class StartMenu {
       body.innerHTML = `
         <div class="sm-grid-2">
           <div class="sm-acc-box">
-            <label class="sm-lbl">GRAPHICS PRESET (WEAK PC FRIENDLY)</label>
+            <label class="sm-lbl">GRAPHICS PRESET ${g.hwProfile ? `(AUTO: ${g.hwProfile.preset.toUpperCase()} • ${g.hwProfile.cores}T)` : "(WEAK PC FRIENDLY)"}</label>
             <div class="btn-row" style="margin-top:6px;">
+              <button class="btn small" onclick="window.__GAME__.autoDetectGraphics(false); window.__GAME__.startMenu.renderTab();">⚙ AUTO</button>
               <button class="btn small ${g.gfxPreset === 'potato' ? 'accent' : ''}" onclick="window.__GAME__.setGraphicsPreset('potato'); window.__GAME__.startMenu.renderTab();">POTATO</button>
               <button class="btn small ${g.gfxPreset === 'low' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('low'); window.__GAME__.startMenu.renderTab();">LOW</button>
               <button class="btn small ${g.gfxPreset === 'med' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('med'); window.__GAME__.startMenu.renderTab();">MED</button>
@@ -1063,7 +1064,7 @@ KK.StartMenu = class StartMenu {
             </div>
           </div>
           <div class="sm-acc-box small" style="line-height:1.5;">
-            <label class="sm-lbl">v21.0.1 ONLINE KEYBIND SUMMARY (FULL LIST IN [O] OPTIONS)</label>
+            <label class="sm-lbl">v22.0 ONLINE KEYBIND SUMMARY (FULL LIST IN [O] OPTIONS)</label>
             <b>[F]</b> Universal Interact (Garage, Harbor, Airstrip Hangar, Enter/Exit) • <b>Shift+F</b> Force Exit / Parachute Eject<br/>
             <b>[PLANES — SPAWN AT ANY AIRSTRIP [F]]</b> <b>[W/S]</b> Throttle • <b>[←/→]</b> Roll • <b>[↑/↓]</b> Pitch • <b>[A/D]</b> Rudder • <b>[Space]</b> Air/Wheel Brakes • <b>[G]</b> Gear • <b>[B]</b> 5-Flares • <b>[L]</b> Lights • <b>[,]</b> Smoke • <b>[X]</b> X-Ray • <b>[LMB/RMB]</b> Weapons<br/>
             <b>[ON FOOT]</b> <b>[RMB Unarmed]</b> Radial Emotes • <b>[E]</b> Inventory (Equip Mosin &amp; Guns) • <b>[LMB/RMB Armed]</b> Fire / Aim • <b>[R]</b> Reload<br/>

@@ -73,11 +73,15 @@ KK.JamesMayBar = class JamesMayBar {
     const sign = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.5, 0.24), [matTimber, matTimber, matTimber, matTimber, signMat, signMat]);
     sign.position.set(px, 4.6, pz + 6.45); grp.add(sign);
 
-    const porchLight = new THREE.PointLight(0xffb84d, 0, 28, 1.5);
-    porchLight.position.set(px, 4.2, pz + 8.5);
-    porchLight.visible = true; // v20.1 Keep visible=true (intensity=0 when far) to prevent shader-recompile stutter!
-    grp.add(porchLight);
-    this.porchLight = porchLight;
+    // v21.2 Warm glowing porch lantern mesh + additive halo (replaces global PointLight to boost FPS across entire world!)
+    const lanternBulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 8, 6), new THREE.MeshBasicMaterial({ color: 0xffd27d }));
+    lanternBulb.position.set(px, 4.2, pz + 6.65);
+    grp.add(lanternBulb);
+    const lanternHaloMat = new THREE.MeshBasicMaterial({ color: 0xffb84d, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false });
+    const lanternHalo = new THREE.Mesh(new THREE.SphereGeometry(1.55, 10, 8), lanternHaloMat);
+    lanternHalo.position.set(px, 4.2, pz + 6.65);
+    grp.add(lanternHalo);
+    this.porchLight = { intensity: 0, _haloMat: lanternHaloMat };
 
     for (const tx of [-12, 12]) {
       const tbl = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 1.6), matTimber);

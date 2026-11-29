@@ -836,7 +836,51 @@ KK.VehicleBuilder = {
     let muzzleY = 0.05;
     let ejectPos = [-0.032, 0.068, 0.12];
 
-    if (weaponId === "makarov") {
+    if (weaponId === "igla_manpads") {
+      muzzleZ = 0.86; muzzleY = 0.14; ejectPos = [0, 0.14, -0.78];
+      const matOlive = new THREE.MeshStandardMaterial({ color: 0x3b4d32, roughness: 0.62, metalness: 0.22 });
+      const matBcu   = new THREE.MeshStandardMaterial({ color: 0x2b3626, roughness: 0.45, metalness: 0.55 });
+      const matWarn  = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.48, metalness: 0.18 });
+      // Long 9K38 Igla fiberglass launch tube resting over shoulder
+      addCyl(gunBody, 0.044, 0.044, 1.48, 12, matOlive, 0, 0.14, 0.08);
+      // Front protective rubber bumper & flare collar
+      addCyl(gunBody, 0.056, 0.050, 0.12, 12, matGun, 0, 0.14, 0.78);
+      addCyl(gunBody, 0.047, 0.047, 0.05, 10, matWarn, 0, 0.14, 0.56);
+      // Rear exhaust venturi cone
+      addCyl(gunBody, 0.046, 0.062, 0.16, 12, matGun, 0, 0.14, -0.68);
+      // Iconic round nitrogen BCU seeker-coolant sphere hanging under front!
+      const bcu = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), matBcu);
+      bcu.position.set(0.0, 0.048, 0.34); gunBody.add(bcu);
+      // Gripstock + trigger housing + flip-up IFF sight frame
+      addBox(gunBody, 0.046, 0.14, 0.08, matGun, 0, 0.02, 0.14, 0.16);
+      addBox(gunBody, 0.038, 0.065, 0.22, matGunLt, 0, 0.082, 0.22);
+      addBox(gunBody, 0.012, 0.085, 0.09, matGunLt, -0.055, 0.18, 0.28);
+      addBox(gunBody, 0.028, 0.028, 0.07, matLens, -0.058, 0.21, 0.28);
+      // Shoulder cradle pad
+      addBox(gunBody, 0.075, 0.04, 0.18, matPoly, 0, 0.088, -0.08);
+
+    } else if (weaponId === "kornet_atgm") {
+      muzzleZ = 0.82; muzzleY = 0.14; ejectPos = [0, 0.14, -0.76];
+      const matTube = new THREE.MeshStandardMaterial({ color: 0x454f3c, roughness: 0.58, metalness: 0.28 });
+      const matBand = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42, metalness: 0.20 });
+      // Heavy 152mm Tandem-HEAT ATGM launch canister
+      addCyl(gunBody, 0.068, 0.068, 1.38, 14, matTube, 0, 0.14, 0.06);
+      // Ribbed protective front & rear rubber shock caps
+      addCyl(gunBody, 0.084, 0.078, 0.14, 12, matGun, 0, 0.14, 0.72);
+      addCyl(gunBody, 0.076, 0.086, 0.15, 12, matGun, 0, 0.14, -0.62);
+      // Tandem-HEAT warning stripes
+      addCyl(gunBody, 0.071, 0.071, 0.055, 12, matBand, 0, 0.14, 0.44);
+      addCyl(gunBody, 0.071, 0.071, 0.032, 12, matBand, 0, 0.14, 0.34);
+      // Side Thermal / Laser Command Launch Unit (CLU) optic pod!
+      addBox(gunBody, 0.095, 0.115, 0.26, matGunLt, -0.095, 0.12, 0.18);
+      addCyl(gunBody, 0.032, 0.032, 0.04, 10, matLens, -0.105, 0.135, 0.315);
+      addCyl(gunBody, 0.018, 0.018, 0.04, 8, matRedSh, -0.072, 0.095, 0.315);
+      // Twin firing handles + padded shoulder rest
+      addBox(gunBody, 0.048, 0.14, 0.07, matGun, 0.02, 0.015, 0.14, 0.18);
+      addBox(gunBody, 0.042, 0.13, 0.065, matGun, -0.09, 0.01, 0.16, 0.18);
+      addBox(gunBody, 0.095, 0.045, 0.20, matPoly, 0, 0.068, -0.10);
+
+    } else if (weaponId === "makarov") {
       muzzleZ = 0.31; muzzleY = 0.052; ejectPos = [-0.024, 0.068, 0.12];
       // Lower steel frame + dust cover + rounded trigger guard + trigger + hammer
       addBox(gunBody, 0.036, 0.036, 0.24, matGun, 0, 0.020, 0.12);
@@ -5309,15 +5353,11 @@ KK.VehicleBuilder = {
     let spotL = null, spotR = null, ledSpot = null, remoteHeadLight = null;
     if (!isStaticProp) {
       if (isLocal) {
-        spotL = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
-        spotL.position.set(-hlSpread, hlY + 0.12, hlZ + 0.2);
-        spotL.target.position.set(-hlSpread, -1.4, hlZ + 28);
+        // v21.2 PERF: Single wide centered headlight SpotLight (replaces twin SpotLights — saves 1 full SpotLight per pixel across entire scene!)
+        spotL = new THREE.SpotLight(0xfff4d6, 0, 118, Math.PI / 3.3, 0.50, 1.05);
+        spotL.position.set(0, hlY + 0.16, hlZ + 0.25);
+        spotL.target.position.set(0, -1.4, hlZ + 30);
         chassis.add(spotL); chassis.add(spotL.target);
-
-        spotR = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
-        spotR.position.set(hlSpread, hlY + 0.12, hlZ + 0.2);
-        spotR.target.position.set(hlSpread, -1.4, hlZ + 28);
-        chassis.add(spotR); chassis.add(spotR.target);
 
         if (isTurretSearchlight) {
           const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
@@ -5332,22 +5372,10 @@ KK.VehicleBuilder = {
           chassis.add(ledSpot); chassis.add(ledSpot.target);
         }
       } else {
-        remoteHeadLight = new THREE.PointLight(0xfff2cc, 0, 42, 1.3);
+        // Remote players use 1 compact PointLight (no redundant 2nd SpotLight per peer!)
+        remoteHeadLight = new THREE.PointLight(0xfff2cc, 0, 48, 1.25);
         remoteHeadLight.position.set(0, hlY + 0.4, hlZ + 3.2);
         chassis.add(remoteHeadLight);
-
-        if (isTurretSearchlight) {
-          const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
-          ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 195, Math.PI / 5.0, 0.38, 0.90);
-          ledSpot.position.set(sx, sy, sz);
-          ledSpot.target.position.set(sx, sy - 2.4, sz + 58);
-          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
-        } else {
-          ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 145, Math.PI / 3.0, 0.42, 0.95);
-          ledSpot.position.set(0, spec.bodyHeight + 0.24, halfLen * 0.25);
-          ledSpot.target.position.set(0, -1.2, halfLen + 45);
-          chassis.add(ledSpot); chassis.add(ledSpot.target);
-        }
       }
     }
 
@@ -6666,7 +6694,11 @@ KK.VehicleBuilder = {
         if (hlGlows[1]) hlGlows[1].visible = hlActiveR;
         ledGlow.visible = lbOn;
         if (tankSearchBeam) tankSearchBeam.visible = lbOn;
-        if (spotL) { const iL = hlOn ? (2.8 * flickL) : 0; spotL.intensity = iL; }
+        if (spotL) {
+          const iMain = hlOn ? (2.15 * (flickL + flickR)) : 0;
+          spotL.intensity = iMain;
+          spotL.target.position.x = (flickR - flickL) * 2.2;
+        }
         if (spotR) { const iR = hlOn ? (2.8 * flickR) : 0; spotR.intensity = iR; }
         if (ledSpot) { const iB = lbOn ? (isTurretSearchlight ? (isLocal ? 6.8 : 5.6) : (isLocal ? 5.2 : 4.6)) : 0; ledSpot.intensity = iB; }
         if (remoteHeadLight) { const iH = lbOn ? 3.2 : (hlOn ? ((flickL + flickR) * 1.15) : 0); remoteHeadLight.intensity = iH; }

@@ -687,7 +687,8 @@ KK.HazardManager = class HazardManager {
       const gh = this.world.getTerrainInfo(rk.gx, rk.gz, false).height + rk.radius * 0.5;
       if (rk.gy < gh) { rk.gy = gh; rk.vy = Math.abs(rk.vy) * 0.45 + 1.5; }
       this.world.toLocal(rk.gx, rk.gy, rk.gz, rk.mesh.position);
-      if (Math.hypot(rk.gx - px, rk.gz - pz) < rk.radius + 2.2 && Math.abs(rk.gy - (py + 1.0)) < 2.6) {
+      const inActivePlane = !!(window.__GAME__ && window.__GAME__.planes && window.__GAME__.planes.activePlane);
+      if (!inActivePlane && Math.hypot(rk.gx - px, rk.gz - pz) < rk.radius + 2.2 && Math.abs(rk.gy - (py + 1.0)) < 2.6) {
         audio.playImpact(0.95);
         const rkArmor = vehicle.spec.isSchreckensfurst ? 0.14 : (vehicle.spec.isTracked ? 0.24 : 1.0);
         vehicle.applyExternalImpulse(rk.vx * 0.8 * rkArmor, 5.0 * rkArmor, rk.vz * 0.8 * rkArmor, (Math.random() - 0.5) * 4.0 * rkArmor);

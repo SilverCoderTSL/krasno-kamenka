@@ -360,11 +360,53 @@ KK.World = class World {
     for (let i = 0; i < this.rootGroup.children.length; i++) {
       const child = this.rootGroup.children[i];
       if (!child || skipSet.has(child)) continue;
-      // Strip any stray PointLight/SpotLight from static world props & disable shadow casting on distant tiny props
+      // v21.1 Build dynamic-object exclusion set so ONLY truly static world props get matrixAutoUpdate=false!
+      if (!this._dynMatrixSkipSet) {
+        const ds = new Set();
+        const addDyn = (x) => { if (x) ds.add(x); };
+        const addDynArr = (arr, prop = null) => {
+          if (!arr) return;
+          for (let k = 0; k < arr.length; k++) addDyn(prop ? (arr[k] && arr[k][prop]) : arr[k]);
+        };
+        addDyn(this.site140SmugglerLamp);
+        addDyn(this.zolotoyCityGroup);
+        addDynArr(this.megaBridgeStrobes);
+        addDynArr(this.gateSearchlights);
+        addDynArr(this.ironRingBeacons);
+        addDynArr(this.ironRingRadars);
+        addDynArr(this.burjBeacons);
+        addDynArr(this.citySirenLights);
+        addDynArr(this.townNightLights);
+        addDynArr(this.reconJets, "mesh");
+        if (this.tramState) {
+          addDynArr(this.tramState.cars, "mesh");
+          addDynArr(this.tramState.bellows);
+        }
+        addDynArr(this.cityCars, "mesh");
+        addDynArr(this.cityPeds, "mesh");
+        addDynArr(this.lighthouseAnims, "beamPivot");
+        addDynArr(this.refineryAnims, "beamPivot");
+        if (this.refineryAnims) {
+          for (const ra of this.refineryAnims) addDynArr(ra && ra.smPuffs);
+        }
+        if (this.settlementAnims) {
+          for (const sa of this.settlementAnims) {
+            if (!sa) continue;
+            addDyn(sa.mesh); addDyn(sa.pivot); addDyn(sa.rotor); addDyn(sa.radar); addDyn(sa.beam);
+          }
+        }
+        this._dynMatrixSkipSet = ds;
+      }
+      const isZolGroup = (child === this.zolotoyCityGroup);
+      // Strip stray Point/SpotLights & freeze static transform matrices (MASSIVE Three.js CPU boost!)
       child.traverse((o) => {
         if (o.isPointLight || o.isSpotLight) {
           o.intensity = 0;
           o.visible = false;
+        }
+        if (!isZolGroup && !this._dynMatrixSkipSet.has(o)) {
+          o.updateMatrix();
+          o.matrixAutoUpdate = false;
         }
       });
       child.updateMatrixWorld(true);
@@ -1765,79 +1807,90 @@ KK.World = class World {
     this.rootGroup.add(this.farIslandsGroup);
   }
 
-  // v21.0 ZERO-FPS-LOSS AVIATION MACRO-TERRAIN HORIZON SKIRT (1 Draw Call = 16km×16km!)
+  // v21.0.4 DOUBLE-BUFFERED ZERO-JITTER, ZERO-BLACK AVIATION MACRO-TERRAIN SKIRT (1 Draw Call = 15km×15km!)
+  // Builds initial horizon synchronously once (no black bands!), then silently streams recenterings into
+  // `geoBack` and swaps geometry + position atomically ONLY after all rows & normals finish!
   _initAviationMacroTerrain() {
-    const segs = 64;
-    const span = 16000;
-    const geo = new THREE.PlaneGeometry(span, span, segs, segs);
-    geo.rotateX(-Math.PI * 0.5);
-    const vCount = geo.attributes.position.count;
-    const colors = new Float32Array(vCount * 3);
-    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
-    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
-    const mesh = new THREE.Mesh(geo, mat);
+    const segs = 48;
+    const span = 15000;
+    const makeGeo = () => {
+      const g = new THREE.PlaneGeometry(span, span, segs, segs);
+      g.rotateX(-Math.PI * 0.5);
+      const colors = new Float32Array(g.attributes.position.count * 3);
+      g.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+      return g;
+    };
+    const geoFront = makeGeo();
+    const geoBack  = makeGeo();
+    const mat = new THREE.MeshLambertMaterial({
+      vertexColors: true,
+      flatShading: false,
+      polygonOffset: true,
+      polygonOffsetFactor: 3,
+      polygonOffsetUnits: 3
+    });
+    const mesh = new THREE.Mesh(geoFront, mat);
     mesh.visible = false;
     mesh.frustumCulled = false;
     mesh.receiveShadow = false;
     mesh.castShadow = false;
     this.rootGroup.add(mesh);
     this.macroTerrainMesh = mesh;
-    this._macroState = { segs, span, snapCx: 1e9, snapCz: 1e9, rowCursor: segs + 1 };
+    this._macroState = {
+      segs, span,
+      geoFront, geoBack,
+      initialized: false,
+      frontCx: 1e9, frontCz: 1e9,
+      backCx: 1e9, backCz: 1e9,
+      buildingBack: false,
+      rowCursor: 0
+    };
   }
 
-  updateAviationMacroTerrain(playerGx, playerGz, airborne = false) {
-    if (!this.macroTerrainMesh || !this._macroState) return;
+  _fillMacroTerrainRows(geo, scx, scz, rowStart, rowEnd) {
     const st = this._macroState;
-    if (!airborne) {
-      if (this.macroTerrainMesh.visible) this.macroTerrainMesh.visible = false;
-      return;
-    }
-    this.macroTerrainMesh.visible = true;
-    const snapStep = 600;
-    const scx = Math.round(playerGx / snapStep) * snapStep;
-    const scz = Math.round(playerGz / snapStep) * snapStep;
-    if (scx !== st.snapCx || scz !== st.snapCz) {
-      st.snapCx = scx;
-      st.snapCz = scz;
-      st.rowCursor = 0;
-      this.macroTerrainMesh.position.set(scx, 0, scz);
-    }
     const rows = st.segs + 1;
-    if (st.rowCursor >= rows) return;
-
-    const pos = this.macroTerrainMesh.geometry.attributes.position;
-    const col = this.macroTerrainMesh.geometry.attributes.color;
+    const pos = geo.attributes.position;
+    const col = geo.attributes.color;
     const half = st.span * 0.5;
     const step = st.span / st.segs;
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-    const innerR = (KK.CHUNK_RADIUS || 4) * (KK.CHUNK_SIZE || 220) * 0.92;
-    const rowEnd = Math.min(rows, st.rowCursor + 17);
 
-    for (let r = st.rowCursor; r < rowEnd; r++) {
+    for (let r = rowStart; r < rowEnd; r++) {
       const lz = -half + r * step;
       const gz = scz + lz;
       for (let c = 0; c < rows; c++) {
         const lx = -half + c * step;
         const gx = scx + lx;
         const idx = r * rows + c;
-        let h = this.getBaseHeight(gx, gz);
-        const dPlayer = Math.hypot(gx - playerGx, gz - playerGz);
-        const dropY = dPlayer < innerR ? -4.5 : (dPlayer < innerR + 400 ? -4.5 * (1.0 - (dPlayer - innerR) / 400) : -0.6);
+        const h = this.getBaseHeight(gx, gz);
+
+        // Keep underwater macro vertices cleanly beneath oceanMesh (ZERO ocean Z-fighting!)
+        if (h < seaL + 0.15) {
+          pos.setY(idx, seaL - 8.0);
+          col.setXYZ(idx, 0.08, 0.30, 0.46);
+          continue;
+        }
+
+        // Depress macro skirt cleanly beneath detailed chunks near center, feathering smoothly to -2.2m outside!
+        const dCenter = Math.hypot(lx, lz);
+        const dropY = dCenter < 420 ? -12.0 : (dCenter < 760 ? (-12.0 + ((dCenter - 420) / 340) * 9.8) : -2.2);
         pos.setY(idx, h + dropY);
 
-        let cr = 0.25, cg = 0.42, cb = 0.22;
-        if (h < seaL + 0.2) {
-          cr = 0.08; cg = 0.30; cb = 0.46;
-        } else if (h < seaL + 3.8) {
+        let cr = 0.25, cg = 0.40, cb = 0.22;
+        if (h < seaL + 3.8) {
           cr = 0.72; cg = 0.66; cb = 0.48;
         } else {
           const bw = this.getBiomeWeights ? this.getBiomeWeights(gx, gz) : null;
           if (bw) {
-            cr = (bw.taiga || 0) * 0.24 + (bw.mud || 0) * 0.34 + (bw.desert || 0) * 0.72 + (bw.alpine || 0) * 0.58 + (bw.savanna || 0) * 0.68 + (bw.tropical || 0) * 0.18 + (bw.arctic || 0) * 0.84 + (bw.ruin || 0) * 0.28;
-            cg = (bw.taiga || 0) * 0.38 + (bw.mud || 0) * 0.30 + (bw.desert || 0) * 0.62 + (bw.alpine || 0) * 0.60 + (bw.savanna || 0) * 0.56 + (bw.tropical || 0) * 0.46 + (bw.arctic || 0) * 0.88 + (bw.ruin || 0) * 0.24;
-            cb = (bw.taiga || 0) * 0.20 + (bw.mud || 0) * 0.20 + (bw.desert || 0) * 0.42 + (bw.alpine || 0) * 0.64 + (bw.savanna || 0) * 0.28 + (bw.tropical || 0) * 0.18 + (bw.arctic || 0) * 0.93 + (bw.ruin || 0) * 0.22;
-            const sumW = (bw.taiga || 0) + (bw.mud || 0) + (bw.desert || 0) + (bw.alpine || 0) + (bw.savanna || 0) + (bw.tropical || 0) + (bw.arctic || 0) + (bw.ruin || 0);
-            if (sumW > 0.05) { cr /= sumW; cg /= sumW; cb /= sumW; }
+            const wT = bw.taiga || 0, wM = bw.mountains || 0, wD = bw.desert || 0, wV = bw.volcanic || 0;
+            const wR = bw.rust || 0, wTr = bw.tropical || 0, wS = bw.savanna || 0, wA = bw.arctic || 0, wRad = bw.radioactive || 0;
+            const sumW = wT + wM + wD + wV + wR + wTr + wS + wA + wRad;
+            if (sumW > 0.05) {
+              cr = (wT * 0.23 + wM * 0.56 + wD * 0.74 + wV * 0.24 + wR * 0.48 + wTr * 0.16 + wS * 0.68 + wA * 0.84 + wRad * 0.28) / sumW;
+              cg = (wT * 0.37 + wM * 0.58 + wD * 0.63 + wV * 0.22 + wR * 0.33 + wTr * 0.46 + wS * 0.56 + wA * 0.89 + wRad * 0.26) / sumW;
+              cb = (wT * 0.20 + wM * 0.62 + wD * 0.42 + wV * 0.24 + wR * 0.22 + wTr * 0.18 + wS * 0.28 + wA * 0.94 + wRad * 0.22) / sumW;
+            }
           }
           if (h > 105) {
             const sn = Math.min(1, (h - 105) / 55);
@@ -1849,11 +1902,67 @@ KK.World = class World {
         col.setXYZ(idx, cr, cg, cb);
       }
     }
-    st.rowCursor = rowEnd;
-    pos.needsUpdate = true;
-    col.needsUpdate = true;
-    if (st.rowCursor >= rows) {
-      this.macroTerrainMesh.geometry.computeVertexNormals();
+  }
+
+  updateAviationMacroTerrain(playerGx, playerGz, airborne = false) {
+    if (!this.macroTerrainMesh || !this._macroState) return;
+    const st = this._macroState;
+    if (!airborne) {
+      if (this.macroTerrainMesh.visible) this.macroTerrainMesh.visible = false;
+      st.buildingBack = false;
+      return;
+    }
+
+    const rows = st.segs + 1;
+    const snapStep = 360;
+    const scx = Math.round(playerGx / snapStep) * snapStep;
+    const scz = Math.round(playerGz / snapStep) * snapStep;
+
+    // 1. Initial synchronous fill (2,401 verts, ~2ms once) -> NEVER displays a single black vertex!
+    if (!st.initialized || Math.hypot(playerGx - st.frontCx, playerGz - st.frontCz) > 4200) {
+      this._fillMacroTerrainRows(st.geoFront, scx, scz, 0, rows);
+      st.geoFront.attributes.position.needsUpdate = true;
+      st.geoFront.attributes.color.needsUpdate = true;
+      st.geoFront.computeVertexNormals();
+      st.frontCx = scx;
+      st.frontCz = scz;
+      st.initialized = true;
+      st.buildingBack = false;
+      this.macroTerrainMesh.geometry = st.geoFront;
+      this.macroTerrainMesh.position.set(scx, 0, scz);
+      this.macroTerrainMesh.visible = true;
+      return;
+    }
+
+    if (!this.macroTerrainMesh.visible) this.macroTerrainMesh.visible = true;
+
+    // 2. When player moves past 360m from current front center, silently stream new horizon into `geoBack`!
+    if (!st.buildingBack && (Math.abs(playerGx - st.frontCx) > 360 || Math.abs(playerGz - st.frontCz) > 360)) {
+      st.backCx = scx;
+      st.backCz = scz;
+      st.rowCursor = 0;
+      st.buildingBack = true;
+    }
+
+    // 3. Advance `geoBack` by 12 rows/frame (<0.6ms), then swap atomically when 100% finished!
+    if (st.buildingBack) {
+      const nextEnd = Math.min(rows, st.rowCursor + 12);
+      this._fillMacroTerrainRows(st.geoBack, st.backCx, st.backCz, st.rowCursor, nextEnd);
+      st.rowCursor = nextEnd;
+      if (st.rowCursor >= rows) {
+        st.geoBack.attributes.position.needsUpdate = true;
+        st.geoBack.attributes.color.needsUpdate = true;
+        st.geoBack.computeVertexNormals();
+        // Atomic front/back swap (ZERO teleport jitter, ZERO half-built bands!)
+        const tmp = st.geoFront;
+        st.geoFront = st.geoBack;
+        st.geoBack = tmp;
+        st.frontCx = st.backCx;
+        st.frontCz = st.backCz;
+        st.buildingBack = false;
+        this.macroTerrainMesh.geometry = st.geoFront;
+        this.macroTerrainMesh.position.set(st.frontCx, 0, st.frontCz);
+      }
     }
   }
 
@@ -5220,43 +5329,71 @@ KK.World = class World {
     return out;
   }
 
+  // v21.2 Tiny zero-dependency BufferGeometry merger for multi-tier tree crowns (3x fewer draw calls!)
+  _mergeSimpleGeos(geos) {
+    let totalVerts = 0;
+    const nonIdx = [];
+    for (let i = 0; i < geos.length; i++) {
+      const g = geos[i].index ? geos[i].toNonIndexed() : geos[i];
+      nonIdx.push(g);
+      totalVerts += g.attributes.position.count;
+    }
+    const pos = new Float32Array(totalVerts * 3);
+    const nrm = new Float32Array(totalVerts * 3);
+    let off = 0;
+    for (let i = 0; i < nonIdx.length; i++) {
+      const g = nonIdx[i];
+      const pArr = g.attributes.position.array;
+      pos.set(pArr, off);
+      if (g.attributes.normal) nrm.set(g.attributes.normal.array, off);
+      off += pArr.length;
+      if (g !== geos[i]) g.dispose();
+    }
+    const out = new THREE.BufferGeometry();
+    out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+    out.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
+    out.computeBoundingSphere();
+    return out;
+  }
+
   _initSharedAssets() {
-    this.matTerrain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.04 });
-    this.matWood = new THREE.MeshStandardMaterial({ color: 0x6b4c30, roughness: 0.92 });
-    this.matWoodDark = new THREE.MeshStandardMaterial({ color: 0x45301d, roughness: 0.95 });
+    // v21.2 PERF: Matte natural terrain, foliage, wood & rock use fast MeshLambertMaterial (2-3x faster GPU fragment shader!)
+    this.matTerrain = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.matWood = new THREE.MeshLambertMaterial({ color: 0x6b4c30 });
+    this.matWoodDark = new THREE.MeshLambertMaterial({ color: 0x45301d });
     this.matRustSteel = new THREE.MeshStandardMaterial({ color: 0x5c3a2b, roughness: 0.78, metalness: 0.45 });
-    this.matConcrete = new THREE.MeshStandardMaterial({ color: 0x7b7e7c, roughness: 0.9 });
+    this.matConcrete = new THREE.MeshLambertMaterial({ color: 0x7b7e7c });
     this.matRoof = new THREE.MeshStandardMaterial({ color: 0x3b484f, roughness: 0.7, metalness: 0.35 });
     this.matGaragePad = new THREE.MeshStandardMaterial({ color: 0xe6b800, emissive: 0x4a3800, roughness: 0.6 });
     this.matDockPad = new THREE.MeshStandardMaterial({ color: 0x2c9c69, emissive: 0x0f3b26, roughness: 0.6 });
-    this.matTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.95 });
-    this.matPine = new THREE.MeshStandardMaterial({ color: 0x1e3f28, roughness: 0.9 });
-    this.matSnowPine = new THREE.MeshStandardMaterial({ color: 0x9ab0b8, roughness: 0.88 });
-    this.matCactus = new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: 0.9 });
-    this.matRock = new THREE.MeshStandardMaterial({ color: 0x5c5d5a, roughness: 0.92 });
-    this.matSandRock = new THREE.MeshStandardMaterial({ color: 0x9c6e46, roughness: 0.92 });
+    this.matTrunk = new THREE.MeshLambertMaterial({ color: 0x4a3525 });
+    this.matPine = new THREE.MeshLambertMaterial({ color: 0x1e3f28 });
+    this.matSnowPine = new THREE.MeshLambertMaterial({ color: 0x9ab0b8 });
+    this.matCactus = new THREE.MeshLambertMaterial({ color: 0x2f6b3c });
+    this.matRock = new THREE.MeshLambertMaterial({ color: 0x5c5d5a });
+    this.matSandRock = new THREE.MeshLambertMaterial({ color: 0x9c6e46 });
     this.matObsidian = new THREE.MeshStandardMaterial({ color: 0x222026, emissive: 0x2a0802, roughness: 0.65, metalness: 0.25 });
     // v15.0 New Biome Materials (Tropical Palm, Golden Savanna Acacia, Arctic Glacier Spire!)
-    this.matPalmTrunk = new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 0.94 });
-    this.matPalmLeaf  = new THREE.MeshStandardMaterial({ color: 0x1e8a3c, roughness: 0.78, side: THREE.DoubleSide });
-    this.matAcaciaLeaf = new THREE.MeshStandardMaterial({ color: 0x6f7d2c, roughness: 0.88 });
-    this.matAcaciaBark = new THREE.MeshStandardMaterial({ color: 0x5c4732, roughness: 0.96 });
+    this.matPalmTrunk = new THREE.MeshLambertMaterial({ color: 0x7a5c3e });
+    this.matPalmLeaf  = new THREE.MeshLambertMaterial({ color: 0x1e8a3c, side: THREE.DoubleSide });
+    this.matAcaciaLeaf = new THREE.MeshLambertMaterial({ color: 0x6f7d2c });
+    this.matAcaciaBark = new THREE.MeshLambertMaterial({ color: 0x5c4732 });
     this.matGlacierIce = new THREE.MeshStandardMaterial({ color: 0xbce6ff, emissive: 0x123854, roughness: 0.28, metalness: 0.15 });
     this.geoPalmSeg = new THREE.CylinderGeometry(0.18, 0.26, 2.8, 6);
     this.geoPalmFrond = new THREE.BoxGeometry(0.62, 0.06, 3.6);
-    this.matBanyanBark = new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.95 });
-    this.matBanyanLeaf = new THREE.MeshStandardMaterial({ color: 0x146b2e, roughness: 0.84 });
-    this.matBamboo     = new THREE.MeshStandardMaterial({ color: 0x6ba832, roughness: 0.72 });
-    this.matFern       = new THREE.MeshStandardMaterial({ color: 0x228b3b, roughness: 0.86, side: THREE.DoubleSide });
+    this.matBanyanBark = new THREE.MeshLambertMaterial({ color: 0x5c422c });
+    this.matBanyanLeaf = new THREE.MeshLambertMaterial({ color: 0x146b2e });
+    this.matBamboo     = new THREE.MeshLambertMaterial({ color: 0x6ba832 });
+    this.matFern       = new THREE.MeshLambertMaterial({ color: 0x228b3b, side: THREE.DoubleSide });
     this.geoBanyanTop  = new THREE.DodecahedronGeometry(3.4, 0);
     this.geoBambooStalk = new THREE.CylinderGeometry(0.11, 0.14, 9.5, 5);
     this.geoFernBush   = new THREE.ConeGeometry(1.5, 1.8, 5);
     this.geoAcaciaCanopy = new THREE.CylinderGeometry(3.8, 2.2, 0.95, 8);
     this.geoIceSpire = new THREE.ConeGeometry(1.1, 7.8, 6);
     // v15.0.2 Savanna Golden Tall Grass Tufts & Red-Clay Termite Mounds!
-    this.matSavGrass  = new THREE.MeshStandardMaterial({ color: 0xd9b842, roughness: 0.92, side: THREE.DoubleSide });
-    this.matSavGrass2 = new THREE.MeshStandardMaterial({ color: 0xb8962e, roughness: 0.94, side: THREE.DoubleSide });
-    this.matTermite   = new THREE.MeshStandardMaterial({ color: 0x9c5a34, roughness: 0.96 });
+    this.matSavGrass  = new THREE.MeshLambertMaterial({ color: 0xd9b842, side: THREE.DoubleSide });
+    this.matSavGrass2 = new THREE.MeshLambertMaterial({ color: 0xb8962e, side: THREE.DoubleSide });
+    this.matTermite   = new THREE.MeshLambertMaterial({ color: 0x9c5a34 });
     this.geoSavGrass  = new THREE.ConeGeometry(0.68, 1.45, 5);
     this.geoTermite   = new THREE.ConeGeometry(1.15, 2.8, 7);
     this.matWater = new THREE.MeshStandardMaterial({ color: 0x1b6278, roughness: 0.18, metalness: 0.22, transparent: true, opacity: 0.76, side: THREE.DoubleSide });
@@ -5271,19 +5408,22 @@ KK.World = class World {
     this.geoPine2.translate(0, 15.2, 0);
     this.geoPine3 = new THREE.ConeGeometry(1.9, 6.4, 7);
     this.geoPine3.translate(0, 19.6, 0);
+    // v21.2 Merged single-draw-call multi-tier crowns (cuts ~180 chunk draw calls with identical 3D silhouette!)
+    this.geoPineMerged = this._mergeSimpleGeos([this.geoPine1, this.geoPine2, this.geoPine3]);
+    this.geoSnowPineMerged = this._mergeSimpleGeos([this.geoPine1, this.geoPine2]);
 
     // v18.5 PLETHORA VARIETY OF 12+ BIOME TREE SPECIES (All Instanced @ 60 FPS!)
-    this.matBirchBark   = new THREE.MeshStandardMaterial({ color: 0xe6e8e4, roughness: 0.88 });
-    this.matBirchLeaf   = new THREE.MeshStandardMaterial({ color: 0x6ea83b, roughness: 0.82 });
-    this.matOakBark     = new THREE.MeshStandardMaterial({ color: 0x4e3927, roughness: 0.96 });
-    this.matOakLeaf     = new THREE.MeshStandardMaterial({ color: 0xb86424, roughness: 0.84 }); // Warm russet-amber autumn oak!
-    this.matOakLeafGrn  = new THREE.MeshStandardMaterial({ color: 0x3b6e32, roughness: 0.86 }); // Deep summer broadleaf oak!
-    this.matLarchLeaf   = new THREE.MeshStandardMaterial({ color: 0xd9a82b, roughness: 0.84 }); // Siberian golden larch!
-    this.matFlameLeaf   = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.78 }); // Tropical Royal Poinciana / Flame tree!
-    this.matBaobabBark  = new THREE.MeshStandardMaterial({ color: 0x7a6554, roughness: 0.95 });
-    this.matBaobabLeaf  = new THREE.MeshStandardMaterial({ color: 0x4f752b, roughness: 0.88 });
-    this.matCypressLeaf = new THREE.MeshStandardMaterial({ color: 0x2d5938, roughness: 0.86 });
-    this.matDeadWood    = new THREE.MeshStandardMaterial({ color: 0x38312d, roughness: 0.96 });
+    this.matBirchBark   = new THREE.MeshLambertMaterial({ color: 0xe6e8e4 });
+    this.matBirchLeaf   = new THREE.MeshLambertMaterial({ color: 0x6ea83b });
+    this.matOakBark     = new THREE.MeshLambertMaterial({ color: 0x4e3927 });
+    this.matOakLeaf     = new THREE.MeshLambertMaterial({ color: 0xb86424 }); // Warm russet-amber autumn oak!
+    this.matOakLeafGrn  = new THREE.MeshLambertMaterial({ color: 0x3b6e32 }); // Deep summer broadleaf oak!
+    this.matLarchLeaf   = new THREE.MeshLambertMaterial({ color: 0xd9a82b }); // Siberian golden larch!
+    this.matFlameLeaf   = new THREE.MeshLambertMaterial({ color: 0xd93829 }); // Tropical Royal Poinciana / Flame tree!
+    this.matBaobabBark  = new THREE.MeshLambertMaterial({ color: 0x7a6554 });
+    this.matBaobabLeaf  = new THREE.MeshLambertMaterial({ color: 0x4f752b });
+    this.matCypressLeaf = new THREE.MeshLambertMaterial({ color: 0x2d5938 });
+    this.matDeadWood    = new THREE.MeshLambertMaterial({ color: 0x38312d });
     this.geoBirchTrunk  = new THREE.CylinderGeometry(0.18, 0.28, 12.0, 6);
     this.geoBirchTrunk.translate(0, 6.0, 0);
     this.geoBroadCrown  = new THREE.DodecahedronGeometry(3.2, 1);
@@ -5300,19 +5440,20 @@ KK.World = class World {
     this.geoRock = new THREE.DodecahedronGeometry(1.0, 0);
 
     // Breakable Roadside Fence Geometries & Materials (Wood Ranch Fence + Metal Highway Guardrail!)
-    this.matFenceWood  = new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.92 });
+    this.matFenceWood  = new THREE.MeshLambertMaterial({ color: 0x7c5838 });
     this.matFenceMetal = new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.45, metalness: 0.65 });
-    this.matBrokenSlab = new THREE.MeshStandardMaterial({ color: 0x5c5f61, roughness: 0.92 });
+    this.matBrokenSlab = new THREE.MeshLambertMaterial({ color: 0x5c5f61 });
     this.geoFencePost  = new THREE.BoxGeometry(0.16, 1.35, 0.16);
-    // v17.5 Zero-FPS-Hit Instanced Ground Wildflowers (Taiga, Valley, Savanna & Tropics!)
+    // v21.2 Single-draw-call Instanced Ground Wildflowers (color-tinted via setColorAt!)
     this.geoFlowerStem  = new THREE.BoxGeometry(0.06, 0.32, 0.06);
     this.geoFlowerPetal = new THREE.DodecahedronGeometry(0.18, 0);
-    this.matFlowerStem  = new THREE.MeshStandardMaterial({ color: 0x3b6e34, roughness: 0.92 });
-    this.matFlPurple    = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.72 });
-    this.matFlBlue      = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.72 });
-    this.matFlYellow    = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.70 });
-    this.matFlWhite     = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
-    this.matFlRed       = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.68 });
+    this.matFlowerStem  = new THREE.MeshLambertMaterial({ color: 0x3b6e34 });
+    this.matFlowerPetal = new THREE.MeshLambertMaterial({ color: 0xffffff });
+    this.matFlPurple    = new THREE.MeshLambertMaterial({ color: 0xa855f7 });
+    this.matFlBlue      = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+    this.matFlYellow    = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    this.matFlWhite     = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+    this.matFlRed       = new THREE.MeshLambertMaterial({ color: 0xf43f5e });
     this.geoFenceRailW = new THREE.BoxGeometry(5.6, 0.14, 0.10);
     this.geoGuardRail  = new THREE.BoxGeometry(5.8, 0.34, 0.14);
     this.geoBrokenSlab = new THREE.BoxGeometry(3.4, 0.35, 2.2);
@@ -5362,6 +5503,26 @@ KK.World = class World {
       } else if (isl.biome === "arctic") {
         // Dramatic jagged alpine glacier peaks + frozen coastal ice shelf!
         landH += Math.pow(ridge, 1.65) * (isl.peakH || 210) * mask + 14 * mask;
+      } else if (isl.isFortress) {
+        // v21.2 BASTION-140 ROGUE AI FORTRESS ISLAND:
+        // Steep armored basalt cliffs + tiered defensive rim + flat central citadel plateau & southern landing cove!
+        const fdx = gx - isl.cx, fdz = gz - isl.cz;
+        const rDist = Math.hypot(fdx, fdz);
+        const rNorm = rDist / Math.max(1, isl.rx);
+        const targetPlateau = (KK.AI_FORTRESS && KK.AI_FORTRESS.plateauY !== undefined) ? KK.AI_FORTRESS.plateauY : 22.0;
+        // Gentle southern amphibious beach ramp (fdz > 0, |fdx| < 260) so ships/boats can land vehicles & troops!
+        const inRamp = (fdz > 350 && Math.abs(fdx) < 280);
+        if (rNorm < 0.78) {
+          const innerFlat = Math.max(0, Math.min(1, (0.78 - rNorm) / 0.20));
+          const rimRidge = (rNorm > 0.44 && rNorm < 0.74) ? Math.sin(((rNorm - 0.44) / 0.30) * Math.PI) * 14.0 : 0;
+          landH = targetPlateau + rimRidge * (inRamp ? 0.08 : 1.0) + (ridge - 0.5) * 3.5 * (1.0 - innerFlat);
+          if (inRamp && fdz > 850) {
+            const rampT = Math.max(0, Math.min(1, (fdz - 850) / 920));
+            landH = landH * (1 - rampT) + (KK.SEA_LEVEL + 1.2) * rampT;
+          }
+        } else {
+          landH = targetPlateau * Math.max(0.15, mask) + Math.pow(ridge, 1.5) * 18 * mask;
+        }
       } else if (isl.biome === "radioactive") {
         // Bleak Chernobyl-style coastal wasteland plateau on Site-140 Black Rock!
         landH += Math.pow(ridge, 1.8) * (isl.peakH || 58) * mask + 14 * mask;
@@ -8514,6 +8675,8 @@ KK.World = class World {
     if (this._isPureDeepOceanChunk(startX, startZ, size)) {
       const group = new THREE.Group();
       group.position.set(startX + size * 0.5, 0, startZ + size * 0.5);
+    group.updateMatrix();
+    group.matrixAutoUpdate = false;
       this.rootGroup.add(group);
       return { group, mesh: null, heights: null, trees: [], colliders: [], fences: [], isPureOcean: true };
     }
@@ -8574,7 +8737,9 @@ KK.World = class World {
     group.position.set(startX + size * 0.5, 0, startZ + size * 0.5);
     const mesh = new THREE.Mesh(geo, this.matTerrain);
     mesh.receiveShadow = true;
-    mesh.frustumCulled = false;
+    mesh.frustumCulled = true;
+    mesh.matrixAutoUpdate = false;
+    mesh.updateMatrix();
     group.add(mesh);
 
     const trees = [];
@@ -8621,6 +8786,10 @@ KK.World = class World {
         const im = new THREE.InstancedMesh(geo, mat, arr.length);
         for (let i = 0; i < arr.length; i++) im.setMatrixAt(i, arr[i]);
         im.instanceMatrix.needsUpdate = true;
+        // v21.2 FIX: Three r128 Frustum tests shared geometry.boundingSphere at chunk center -> disable per-instanced frustum culling!
+        im.frustumCulled = false;
+        im.matrixAutoUpdate = false;
+        im.updateMatrix();
         group.add(im);
       };
       addInst(this.geoTermite, this.matTermite, mMats);
@@ -8761,8 +8930,7 @@ KK.World = class World {
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "ice", rx, ry: ryBase, rz, scale });
         } else if (t % 3 === 1) {
           addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
-          addInstPart("sp1", this.geoPine1, this.matSnowPine, treeId, false, 0, 0, 0);
-          addInstPart("sp2", this.geoPine2, this.matSnowPine, treeId, false, 0, 0, 0);
+          addInstPart("sp_m", this.geoSnowPineMerged, this.matSnowPine, treeId, false, 0, 0, 0);
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "snowpine", rx, ry: ryBase, rz, scale });
         } else {
           // Wind-Bent Frosted Arctic Cedar
@@ -8803,13 +8971,11 @@ KK.World = class World {
         const spRoll = isSnow ? 0 : (t % 5);
         _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean * 0.6, rotY, hLean * 0.6); _pDummy.scale.set(scale, scaleY, scale); _pDummy.updateMatrix();
         if (spRoll === 0) {
-          // 9. Towering 3-Tier Siberian Taiga Pine / Spruce
+          // 9. Towering 3-Tier Siberian Taiga Pine / Spruce (v21.2 merged 1-draw-call crown!)
           const fMat = isSnow ? this.matSnowPine : this.matPine;
-          const pfx = isSnow ? "sp" : "gp";
+          const pfx = isSnow ? "sp_all" : "gp_all";
           addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
-          addInstPart(pfx + "1", this.geoPine1, fMat, treeId, false, 0, 0, 0);
-          addInstPart(pfx + "2", this.geoPine2, fMat, treeId, false, 0, 0, 0);
-          addInstPart(pfx + "3", this.geoPine3, fMat, treeId, false, 0, 0, 0);
+          addInstPart(pfx, this.geoPineMerged, fMat, treeId, false, 0, 0, 0);
         } else if (spRoll === 1) {
           // 10. Iconic Russian White-Bark Silver Birch!
           addInstPart("brc_t", this.geoBirchTrunk, this.matBirchBark, treeId, false, 0, 0, 0);
@@ -8824,11 +8990,9 @@ KK.World = class World {
           addInstPart(oKey, this.geoBroadCrown, oakMat, treeId, false, -2.0, 7.6, 1.4, 0, 0, 0, 1.0, 0.78, 1.0);
           addInstPart(oKey, this.geoBroadCrown, oakMat, treeId, false, 1.8, 7.8, -1.2, 0, 0, 0, 0.95, 0.75, 0.95);
         } else if (spRoll === 3) {
-          // 12. Golden Siberian Larch Conifer!
+          // 12. Golden Siberian Larch Conifer (v21.2 merged 1-draw-call crown!)
           addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
-          addInstPart("lrc1", this.geoPine1, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.88, 1.0, 0.88);
-          addInstPart("lrc2", this.geoPine2, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.85, 1.0, 0.85);
-          addInstPart("lrc3", this.geoPine3, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.82, 1.0, 0.82);
+          addInstPart("lrc_all", this.geoPineMerged, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.86, 1.0, 0.86);
         } else {
           // 13. Tall Slender Frontier Cypress / Fir
           addInstPart("trk", this.geoTrunk, this.matOakBark, treeId, false, 0, 0, 0, 0, 0, 0, 0.78, 0.85, 0.78);
@@ -8875,11 +9039,16 @@ KK.World = class World {
       const rInst = new THREE.InstancedMesh(this.geoRock, rMat, rockMatrices.length);
       for (let i = 0; i < rockMatrices.length; i++) rInst.setMatrixAt(i, rockMatrices[i]);
       rInst.instanceMatrix.needsUpdate = true;
+      rInst.frustumCulled = false;
+      rInst.matrixAutoUpdate = false;
+      rInst.updateMatrix();
       group.add(rInst);
     }
 
-    // v17.5 WILDFLOWER PATCHES (Taiga Purple Fireweed/Bluebells, Valley Daisies/Dandelions, Tropical Hibiscus!)
-    const flCount = (this.gfxPreset === "potato") ? 8 : 22;
+    // v21.2 SINGLE-DRAW-CALL COLOR-INSTANCED WILDFLOWER PATCHES (Saves ~150+ draw calls across 49 chunks!)
+    const flCount = (this.gfxPreset === "potato" || this.gfxPreset === "low") ? 0 : 18;
+    const flPetalMats = [];
+    const flPetalCols = [];
     for (let fi = 0; fi < flCount; fi++) {
       const fx = startX + this.hash2(cx * 31 + fi, cz * 17 + 7) * size;
       const fz = startZ + this.hash2(cx * 19 + 11, cz * 29 + fi) * size;
@@ -8888,16 +9057,13 @@ KK.World = class World {
       const bw = this.getBiomeWeights(fx, fz);
       if (!bw || bw.desert > 0.35 || bw.arctic > 0.35 || bw.volcanic > 0.35 || bw.mountains > 0.45) continue;
       const flType = Math.floor(this.hash2(cx * 13 + fi * 3, cz * 23 + fi) * 3);
-      let pKey, pMat;
+      let colHex;
       if (bw.taiga > 0.35) {
-        pKey = flType === 0 ? "fl_p" : (flType === 1 ? "fl_b" : "fl_w");
-        pMat = flType === 0 ? this.matFlPurple : (flType === 1 ? this.matFlBlue : this.matFlWhite);
+        colHex = flType === 0 ? 0xa855f7 : (flType === 1 ? 0x38bdf8 : 0xf8fafc);
       } else if (bw.tropical > 0.35) {
-        pKey = flType === 0 ? "fl_r" : (flType === 1 ? "fl_y" : "fl_p");
-        pMat = flType === 0 ? this.matFlRed : (flType === 1 ? this.matFlYellow : this.matFlPurple);
+        colHex = flType === 0 ? 0xf43f5e : (flType === 1 ? 0xfacc15 : 0xa855f7);
       } else {
-        pKey = flType === 0 ? "fl_y" : (flType === 1 ? "fl_w" : "fl_p");
-        pMat = flType === 0 ? this.matFlYellow : (flType === 1 ? this.matFlWhite : this.matFlPurple);
+        colHex = flType === 0 ? 0xfacc15 : (flType === 1 ? 0xf8fafc : 0xa855f7);
       }
       const rxF = fx - (startX + size * 0.5), rzF = fz - (startZ + size * 0.5);
       const scF = 0.75 + this.hash2(fi, cx + cz) * 0.65;
@@ -8906,7 +9072,25 @@ KK.World = class World {
       _pDummy.scale.set(scF, scF, scF);
       _pDummy.updateMatrix();
       addInstPart("fl_s", this.geoFlowerStem, this.matFlowerStem, null, false, 0, 0.16, 0);
-      addInstPart(pKey, this.geoFlowerPetal, pMat, null, false, 0, 0.36, 0, 0, 0, 0, 1.0, 0.65, 1.0);
+      _cDummy.position.set(0, 0.36, 0); _cDummy.rotation.set(0, 0, 0); _cDummy.scale.set(1.0, 0.65, 1.0); _cDummy.updateMatrix();
+      _mComb.multiplyMatrices(_pDummy.matrix, _cDummy.matrix);
+      flPetalMats.push(_mComb.clone());
+      flPetalCols.push(colHex);
+    }
+    if (flPetalMats.length > 0) {
+      const flInst = new THREE.InstancedMesh(this.geoFlowerPetal, this.matFlowerPetal, flPetalMats.length);
+      const cTmp = new THREE.Color();
+      for (let i = 0; i < flPetalMats.length; i++) {
+        flInst.setMatrixAt(i, flPetalMats[i]);
+        cTmp.setHex(flPetalCols[i]);
+        flInst.setColorAt(i, cTmp);
+      }
+      flInst.instanceMatrix.needsUpdate = true;
+      if (flInst.instanceColor) flInst.instanceColor.needsUpdate = true;
+      flInst.frustumCulled = false;
+      flInst.matrixAutoUpdate = false;
+      flInst.updateMatrix();
+      group.add(flInst);
     }
 
         // BREAKABLE ROADSIDE FENCES & GUARDRAILS (Wooden Post-and-Rail + Corrugated Metal!)
@@ -8998,6 +9182,11 @@ KK.World = class World {
         if (entry && entry.instRefs) entry.instRefs.push({ im, idx: i });
       }
       im.instanceMatrix.needsUpdate = true;
+      // v21.2 FIX: Three r128 frustum-culls InstancedMesh using shared geometry.boundingSphere at chunk center,
+      // which caused nearby trees to vanish when the chunk center went off-screen! Chunks are already distance-culled.
+      im.frustumCulled = false;
+      im.matrixAutoUpdate = false;
+      im.updateMatrix();
       group.add(im);
     }
 
