@@ -308,9 +308,9 @@ KK.CockpitBuilder = {
       group.add(fHeader);
 
       // v15.6 FORM-FITTING TRAPEZOIDAL SIDE WINDOWS, WINDSHIELD & REAR GLASS!
-      if (!this._matFormGlass) {
-        this._matFormGlass = new THREE.MeshBasicMaterial({ color: 0x4c7c9c, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
-      }
+      // Per-vehicle glass material (fixes multiplayer shared-material shader-recompile stall & allows 1st-person overdraw culling!)
+      const matFormGlass = new THREE.MeshBasicMaterial({ color: 0x4c7c9c, transparent: true, opacity: 0.28, side: THREE.DoubleSide, depthWrite: false });
+      const glassMeshes = [];
       const makeQuad = (p0, p1, p2, p3) => {
         const g = new THREE.BufferGeometry();
         g.setAttribute("position", new THREE.Float32BufferAttribute([
@@ -322,7 +322,12 @@ KK.CockpitBuilder = {
           0, 0, 1, 1, 0, 1
         ], 2));
         g.computeVertexNormals();
-        return new THREE.Mesh(g, this._matFormGlass);
+        const qm = new THREE.Mesh(g, matFormGlass);
+        qm.castShadow = false;
+        qm.receiveShadow = false;
+        qm.userData._isFormGlass = true;
+        glassMeshes.push(qm);
+        return qm;
       };
       const yB = beltY - 0.01, yT = roofY - 0.05;
       const hwG = halfW - 0.015;
@@ -341,6 +346,8 @@ KK.CockpitBuilder = {
         [-hwG, yB, zRearBot], [hwG, yB, zRearBot],
         [ hwG, yT, zRearTop], [-hwG, yT, zRearTop]
       ));
+      group.userData._matFormGlass = matFormGlass;
+      group.userData._glassMeshes = glassMeshes;
     }
     return group;
   },
@@ -350,6 +357,7 @@ KK.CockpitBuilder = {
     cv.width = 256; cv.height = 96;
     const ctx = cv.getContext("2d");
     const tex = new THREE.CanvasTexture(cv);
+    tex.generateMipmaps = false;
     tex.minFilter = THREE.LinearFilter;
 
     const palette = {
@@ -433,11 +441,13 @@ KK.CockpitBuilder = {
     return { tex, draw };
   },
 
-  _createTankGaugeCanvas() {
+  _createTankGaugeCanvas(vehicleId = "t72") {
     const cv = document.createElement("canvas");
     cv.width = 320; cv.height = 128;
     const ctx = cv.getContext("2d");
     const tex = new THREE.CanvasTexture(cv);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
 
     const drawDial = (cx, cy, r, frac, valTxt, subTxt, col = "#63ff85") => {
       ctx.beginPath(); ctx.arc(cx, cy, r, Math.PI * 0.75, Math.PI * 2.25);
@@ -471,17 +481,33 @@ KK.CockpitBuilder = {
 
       const rpmNorm = Math.max(0, Math.min(1, (st.rpm || 600) / (st.redlineRpm || 2250)));
       const spdKmh = Math.round(st.speedKmh || 0);
-      drawDial(54, 48, 34, rpmNorm, String(Math.round(st.rpm || 600)), "V-84 RPM", "#63ff85");
+      const is140 = !!st.isSchreckensfurst || vehicleId === "pzkpfw_140a4";
+      const isHarimau = vehicleId === "harimau";
+      const engLbl = is140 ? "MDV-16 RPM" : (isHarimau ? "CAT C13 RPM" : "V-84 RPM");
+      drawDial(54, 48, 34, rpmNorm, String(Math.round(st.rpm || 600)), engLbl, "#63ff85");
       drawDial(266, 48, 34, Math.min(1, spdKmh / 85), String(spdKmh), "KM/H", "#ffd166");
 
       const gTxt = st.gear === -1 ? "R" : (st.gear === 0 ? "N" : String(st.gear || 1));
       ctx.fillStyle = "#ffd166"; ctx.font = "bold 20px monospace"; ctx.textAlign = "center";
       ctx.fillText(`GEAR ${gTxt}`, 160, 26);
 
-      const shLbl = st.t72ShellType === "therm" ? "3BK-THERM" : (st.t72ShellType === "ap" ? "3BM42 APFSDS" : "3OF26 HE-FRAG");
-      ctx.fillStyle = st.t72ShellType === "therm" ? "#ff7b1c" : (st.t72ShellType === "ap" ? "#00f5ff" : "#ffd166");
+      let gunTxt = "125mm: 3OF26 HE-FRAG";
+      let gunCol = "#ffd166";
+      if (is140) {
+        const psh = st.p140ShellType || "ap140";
+        gunTxt = psh === "ap140" ? "140mm: PzFz-140 AP" : (psh === "hesh140" ? "140mm: HESH-140" : (psh === "therm140" ? "140mm: THERMO-140" : "140mm: RLG-140K"));
+        gunCol = psh === "ap140" ? "#00f5ff" : (psh === "therm140" ? "#ff7b1c" : "#ffd166");
+      } else if (isHarimau) {
+        gunTxt = st.t72ShellType === "ap" ? "105mm: M1060 APFSDS" : "105mm: M393 HE-FRAG";
+        gunCol = st.t72ShellType === "ap" ? "#00f5ff" : "#ffd166";
+      } else {
+        const shLbl = st.t72ShellType === "therm" ? "3BK-THERM" : (st.t72ShellType === "ap" ? "3BM42 APFSDS" : "3OF26 HE-FRAG");
+        gunTxt = `125mm: ${shLbl}`;
+        gunCol = st.t72ShellType === "therm" ? "#ff7b1c" : (st.t72ShellType === "ap" ? "#00f5ff" : "#ffd166");
+      }
+      ctx.fillStyle = gunCol;
       ctx.font = "bold 11px monospace";
-      ctx.fillText(`125mm: ${shLbl}`, 160, 44);
+      ctx.fillText(gunTxt, 160, 44);
 
       const rRem = st.t72ReloadTimer || 0;
       const rTot = st.t72ReloadTotal || 6.5;
@@ -493,7 +519,8 @@ KK.CockpitBuilder = {
       ctx.fillText(rRem > 0 ? `AUTOLOADER ${rRem.toFixed(1)}s` : "BREECH READY", 160, 60);
 
       ctx.fillStyle = "#9ec4a8"; ctx.font = "bold 9.5px monospace";
-      ctx.fillText(`14.5mm: ${st.t72CoaxAmmo || 0}  |  ${Math.round(st.coolantTemp || 84)}°C`, 160, 78);
+      const secTxt = is140 ? `40mm: ${st.p140AutoAmmo || 0}` : (isHarimau ? `7.62mm: ${st.t72CoaxAmmo || 0}` : `14.5mm: ${st.t72CoaxAmmo || 0}`);
+      ctx.fillText(`${secTxt}  |  ${Math.round(st.coolantTemp || 84)}°C`, 160, 78);
 
       const fuelF = Math.max(0, Math.min(1, st.fuelFrac !== undefined ? st.fuelFrac : 1));
       ctx.fillStyle = "#16241b"; ctx.fillRect(24, 94, 120, 8);
@@ -507,7 +534,7 @@ KK.CockpitBuilder = {
         ctx.fillStyle = st.hasT72Snorkel ? "#00e5ff" : "#ff3b5c";
         ctx.fillText(st.hasT72Snorkel ? `OPVT WADING ${depth.toFixed(1)}m` : `FLOOD RISK ${depth.toFixed(1)}m!`, 296, 114);
       } else {
-        const thTxt = st.isSchreckensfurst ? ["DAY OPTIC", "TRI-BAND FLIR", "CRIMSON RED NVD"][st.thermalMode || 0] : ["DAY OPTIC", "FLIR THERMAL", "1PN51 NVG"][st.thermalMode || 0];
+        const thTxt = is140 ? ["DAY OPTIC", "TRI-BAND FLIR", "CRIMSON RED NVD"][st.thermalMode || 0] : ["DAY OPTIC", "FLIR THERMAL", "1PN51 NVG"][st.thermalMode || 0];
         ctx.fillStyle = st.thermalMode > 0 ? "#63ff85" : "#8fb399";
         ctx.fillText(thTxt, 296, 114);
       }
@@ -518,17 +545,18 @@ KK.CockpitBuilder = {
     return { tex, draw };
   },
 
-  _buildTankDriverCockpit(chassis, spec, isLocal) {
-    const cfg = this.getConfig("t72");
+  _buildTankDriverCockpit(chassis, spec, isLocal, vehicleId = "t72") {
+    const cfg = this.getConfig(vehicleId || "t72");
     const bay = new THREE.Group();
     bay.visible = false;
     chassis.add(bay);
 
-    const matSeaGreen = new THREE.MeshStandardMaterial({ color: 0x263930, roughness: 0.78, metalness: 0.32 });
-    const matDarkSteel = new THREE.MeshStandardMaterial({ color: 0x171d1a, roughness: 0.72, metalness: 0.55 });
-    const matPad = new THREE.MeshStandardMaterial({ color: 0x1d1a18, roughness: 0.94 });
-    const matBrass = new THREE.MeshStandardMaterial({ color: 0x8f7540, roughness: 0.45, metalness: 0.65 });
-    const matPrismGlass = new THREE.MeshStandardMaterial({ color: 0x9ad8b8, transparent: true, opacity: 0.14, roughness: 0.08, side: THREE.DoubleSide });
+    // Lightweight MeshLambertMaterial + MeshBasicMaterial prism glass: keeps 1st-person tank POV locked at 60 FPS!
+    const matSeaGreen = new THREE.MeshLambertMaterial({ color: 0x263930 });
+    const matDarkSteel = new THREE.MeshLambertMaterial({ color: 0x171d1a });
+    const matPad = new THREE.MeshLambertMaterial({ color: 0x1d1a18 });
+    const matBrass = new THREE.MeshLambertMaterial({ color: 0x8f7540 });
+    const matPrismGlass = new THREE.MeshBasicMaterial({ color: 0x9ad8b8, transparent: true, opacity: 0.10, depthWrite: false, side: THREE.BackSide });
     const matGlowGrn = new THREE.MeshBasicMaterial({ color: 0x45ff7a });
     const matGlowAmb = new THREE.MeshBasicMaterial({ color: 0xffb703 });
 
@@ -577,7 +605,7 @@ KK.CockpitBuilder = {
     // 3. LIVE ARMORED SOVIET TANK TELEMETRY BINNACLE
     let gaugeSys = null;
     if (isLocal) {
-      gaugeSys = this._createTankGaugeCanvas();
+      gaugeSys = this._createTankGaugeCanvas(vehicleId);
       const binnacleBox = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.23, 0.12), matDarkSteel);
       binnacleBox.position.set(cx, cy - 0.20, cz + 0.36); binnacleBox.rotation.x = -0.32; bay.add(binnacleBox);
       const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.48, 0.19), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
@@ -609,10 +637,12 @@ KK.CockpitBuilder = {
 
     // v15.3.6: Removed dynamic cockpit PointLight to keep 1st-person locked at 60 FPS!
 
+    // Disable shadow maps on tank cockpit bay so 1st-person stays locked at 60 FPS!
+    bay.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     const eyeLocal = new THREE.Vector3(cx, cy + 0.10, cz - 0.04);
 
     return {
-      cfg, cockpitGrp: bay, eyeLocal, gaugeSys, gaugeAccum: 0,
+      cfg, cockpitGrp: bay, eyeLocal, gaugeSys, gaugeAccum: 0, _lastTankSig: "",
       update(dt, state) {
         const show = !!state.inCockpitCam;
         bay.visible = show;
@@ -622,7 +652,14 @@ KK.CockpitBuilder = {
           leverR.rotation.x = -0.18 - Math.max(0, -st) * 0.85;
           if (gaugeSys) {
             this.gaugeAccum += dt;
-            if (this.gaugeAccum >= 0.45) { this.gaugeAccum = 0; gaugeSys.draw(state); }
+            if (this.gaugeAccum >= 0.45) {
+              this.gaugeAccum = 0;
+              const tSig = `${Math.round(state.speedKmh || 0)}_${Math.round((state.rpm || 0) / 50)}_${state.gear || 0}_${state.t72ShellType || ""}_${state.p140ShellType || ""}_${Math.ceil((state.t72ReloadTimer || 0) * 5)}_${state.thermalMode || 0}_${state.empGlitch > 0 ? 1 : 0}`;
+              if (tSig !== this._lastTankSig || state.empGlitch > 0) {
+                this._lastTankSig = tSig;
+                gaugeSys.draw(state);
+              }
+            }
           }
         }
       }
@@ -656,7 +693,7 @@ KK.CockpitBuilder = {
   buildCockpit(chassis, vehicleId, spec, isLocal, hasRearBench = false) {
     const cfg = this.getConfig(vehicleId);
     if (cfg.special === "t72_periscope") {
-      return this._buildTankDriverCockpit(chassis, spec, isLocal);
+      return this._buildTankDriverCockpit(chassis, spec, isLocal, vehicleId);
     }
     const arch = cfg.arch, zC = cfg.seatZ, yF = cfg.yFloor, w = cfg.cabW;
     const drvX = (cfg.special === "t72_periscope") ? 0 : ((cfg.rhd ? -1 : 1) * (w * 0.25));
@@ -665,24 +702,21 @@ KK.CockpitBuilder = {
     const cockpitGrp = new THREE.Group();
     chassis.add(cockpitGrp);
 
-    const matDash = new THREE.MeshStandardMaterial({
-      color: arch === "soviet" ? 0x3b453e : (cfg.special === "sandero" ? 0x697078 : (arch === "military" ? 0x2b3026 : 0x1b1e24)),
-      roughness: arch === "soviet" ? 0.65 : 0.85, metalness: arch === "soviet" ? 0.35 : 0.12
+    // Lightweight MeshLambertMaterial for all interior cockpit parts (eliminates heavy PBR fragment fillrate bottleneck in 1st-person POV!)
+    const matDash = new THREE.MeshLambertMaterial({
+      color: arch === "soviet" ? 0x3b453e : (cfg.special === "sandero" ? 0x697078 : (arch === "military" ? 0x2b3026 : 0x1b1e24))
     });
-    const matTrim = new THREE.MeshStandardMaterial({
-      color: cfg.special === "wood_trim" ? 0x6b3e1e : (arch === "jdm" ? 0x242830 : 0x2c3036),
-      roughness: cfg.special === "wood_trim" ? 0.35 : 0.78
+    const matTrim = new THREE.MeshLambertMaterial({
+      color: cfg.special === "wood_trim" ? 0x6b3e1e : (arch === "jdm" ? 0x242830 : 0x2c3036)
     });
-    const matSeat = new THREE.MeshStandardMaterial({
-      color: arch === "jdm" ? 0x1e2128 : (cfg.special === "wood_trim" ? 0xc9b38c : (arch === "soviet" ? 0x453428 : 0x2a2e33)),
-      roughness: 0.90
+    const matSeat = new THREE.MeshLambertMaterial({
+      color: arch === "jdm" ? 0x1e2128 : (cfg.special === "wood_trim" ? 0xc9b38c : (arch === "soviet" ? 0x453428 : 0x2a2e33))
     });
-    const matAccent = new THREE.MeshStandardMaterial({
-      color: arch === "jdm" ? 0xd91e26 : (cfg.special === "tractor" ? 0xff7b1c : 0x38b000),
-      roughness: 0.55
+    const matAccent = new THREE.MeshLambertMaterial({
+      color: arch === "jdm" ? 0xd91e26 : (cfg.special === "tractor" ? 0xff7b1c : 0x38b000)
     });
-    const matWheelRim = new THREE.MeshStandardMaterial({ color: 0x15171a, roughness: 0.78 });
-    const matSpoke = new THREE.MeshStandardMaterial({ color: arch === "jdm" ? 0x9aa4ae : 0x3b4046, metalness: 0.55, roughness: 0.42 });
+    const matWheelRim = new THREE.MeshLambertMaterial({ color: 0x15171a });
+    const matSpoke = new THREE.MeshLambertMaterial({ color: arch === "jdm" ? 0x9aa4ae : 0x3b4046 });
 
     const floorPan = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.08, 1.55), matDash);
     floorPan.position.set(0, yF - 0.02, zC - 0.05); cockpitGrp.add(floorPan);
@@ -736,7 +770,7 @@ KK.CockpitBuilder = {
         sw.position.set(-0.07 + s * 0.07, dashY + 0.06, dashZ - 0.215); cockpitGrp.add(sw);
       }
       if (cfg.special === "rollbar") {
-        const matBar = new THREE.MeshStandardMaterial({ color: 0x16181c, roughness: 0.65 });
+        const matBar = new THREE.MeshLambertMaterial({ color: 0x16181c });
         const crossBar = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, w * 0.90, 8), matBar);
         crossBar.rotation.z = Math.PI / 2; crossBar.position.set(0, cfg.roofY - 0.14, zC - 0.25); cockpitGrp.add(crossBar);
         for (const sx of [-w * 0.42, w * 0.42]) {
@@ -757,7 +791,7 @@ KK.CockpitBuilder = {
         }
       }
       if (cfg.special === "btr_visor") {
-        const matArmorIn = new THREE.MeshStandardMaterial({ color: 0x262e24, roughness: 0.88 });
+        const matArmorIn = new THREE.MeshLambertMaterial({ color: 0x262e24 });
         const topSlit = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.14, 0.16), matArmorIn);
         topSlit.position.set(0, cfg.roofY - 0.06, dashZ + 0.14); cockpitGrp.add(topSlit);
         const midDiv = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.45, 0.16), matArmorIn);
@@ -772,7 +806,7 @@ KK.CockpitBuilder = {
           tip.position.set(drvX - 0.48, yF + 0.62, zC + 0.12 + l * 0.10); cockpitGrp.add(tip);
         }
       } else if (cfg.special === "sandero") {
-        const radio = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.12, 0.04), new THREE.MeshStandardMaterial({ color: 0x202428 }));
+        const radio = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.12, 0.04), new THREE.MeshLambertMaterial({ color: 0x202428 }));
         radio.position.set(0, dashY + 0.03, dashZ - 0.215); cockpitGrp.add(radio);
         const lcd = new THREE.Mesh(new THREE.PlaneGeometry(0.16, 0.045), new THREE.MeshBasicMaterial({ color: 0x8cb369 }));
         lcd.rotation.y = Math.PI; lcd.position.set(0, dashY + 0.05, dashZ - 0.238); cockpitGrp.add(lcd);
@@ -825,9 +859,9 @@ KK.CockpitBuilder = {
     // SEATED 3D DRIVER (Visible through see-through windows from outside! Auto-hides in Cockpit Cam!)
     const driverGroup = new THREE.Group();
     driverGroup.position.set(drvX, yF + 0.22, zC - 0.04);
-    const matJacket = new THREE.MeshStandardMaterial({ color: isLocal ? 0x26547c : 0x8f3926, roughness: 0.88 });
-    const matHead   = new THREE.MeshStandardMaterial({ color: 0xe2b490, roughness: 0.78 });
-    const matCap    = new THREE.MeshStandardMaterial({ color: 0x1d232a, roughness: 0.85 });
+    const matJacket = new THREE.MeshLambertMaterial({ color: isLocal ? 0x26547c : 0x8f3926 });
+    const matHead   = new THREE.MeshLambertMaterial({ color: 0xe2b490 });
+    const matCap    = new THREE.MeshLambertMaterial({ color: 0x1d232a });
     const dTorso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.48, 0.22), matJacket); dTorso.position.y = 0.24; driverGroup.add(dTorso);
     const dHead = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.22), matHead); dHead.position.set(0, 0.62, 0.02); driverGroup.add(dHead);
     const dCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.26), matCap); dCap.position.set(0, 0.74, 0.04); driverGroup.add(dCap);
@@ -839,13 +873,13 @@ KK.CockpitBuilder = {
     // v18.3 MULTI-SEAT SOLID SEATED PASSENGER AVATARS (Fits every seat in the car/van/bus — up to 12 in Toyota Coaster!)
     const seatDefs = this.getPassengerSeats(vehicleId);
     const jacketPalette = [0xd97706, 0x2563eb, 0x16a34a, 0xdc2626, 0x9333ea, 0x0891b2, 0xea580c, 0x4f46e5, 0x059669, 0xbe123c, 0xca8a04, 0x0284c7];
-    const matPasPants = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.90 });
+    const matPasPants = new THREE.MeshLambertMaterial({ color: 0x1e293b });
     const passengerGroups = [];
     for (let si = 0; si < seatDefs.length; si++) {
       const sd = seatDefs[si];
       const pg = new THREE.Group();
       pg.position.set(sd.x, sd.y, sd.z);
-      const matPasJkt = new THREE.MeshStandardMaterial({ color: jacketPalette[si % jacketPalette.length], roughness: 0.86 });
+      const matPasJkt = new THREE.MeshLambertMaterial({ color: jacketPalette[si % jacketPalette.length] });
       const pTorso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.22), matPasJkt); pTorso.position.y = 0.23; pg.add(pTorso);
       const pHead  = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.22), matHead); pHead.position.set(0, 0.59, 0.02); pg.add(pHead);
       const pCap   = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.09, 0.25), matCap); pCap.position.set(0, 0.71, 0.04); pg.add(pCap);
@@ -867,7 +901,7 @@ KK.CockpitBuilder = {
     wiperGroup.position.set(0, cfg.beltY + 0.04, cfg.windZ + 0.10);
     wiperGroup.rotation.x = cfg.windTilt;
     chassis.add(wiperGroup);
-    const matWiper = new THREE.MeshStandardMaterial({ color: 0x14171a, roughness: 0.75 });
+    const matWiper = new THREE.MeshLambertMaterial({ color: 0x14171a });
     const wiperSpan = Math.min(0.56, w * 0.32);
     const makeWiper = (px) => {
       const piv = new THREE.Group(); piv.position.set(px, 0, 0.04);
@@ -876,8 +910,19 @@ KK.CockpitBuilder = {
     };
     const wiperL = makeWiper(w * 0.22), wiperR = makeWiper(-w * 0.22);
 
-    // v16.7 Disable shadow maps on interior cockpit meshes to keep 1st-person POV locked at 60 FPS on UHD 630!
+    // Find per-vehicle form-fitting glass material & meshes attached to chassis hollow body (no shared global mutation!)
+    let localFormGlassMat = null;
+    let localFormGlassMeshes = [];
+    chassis.traverse((o) => {
+      if (o && o.userData && o.userData._matFormGlass) {
+        localFormGlassMat = o.userData._matFormGlass;
+        if (Array.isArray(o.userData._glassMeshes)) localFormGlassMeshes = localFormGlassMeshes.concat(o.userData._glassMeshes);
+      }
+    });
+
+    // Disable shadow maps on interior cockpit & wipers to keep 1st-person POV locked at 60 FPS!
     cockpitGrp.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    wiperGroup.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     const eyeLocal = new THREE.Vector3(drvX, Math.min(cfg.roofY - 0.15, cfg.beltY + 0.32), zC - 0.04);
 
     return {
@@ -898,15 +943,20 @@ KK.CockpitBuilder = {
         for (let pi = 0; pi < passengerGroups.length; pi++) {
           passengerGroups[pi].visible = (pi < pCount);
         }
-        if (KK.CockpitBuilder && KK.CockpitBuilder._matFormGlass && typeof state.glassHp === "number") {
+        if (localFormGlassMat && typeof state.glassHp === "number") {
           const wantCrack = state.glassHp < 55;
-          const mFG = KK.CockpitBuilder._matFormGlass;
           const wMud = Math.max(0, Math.min(1, state.windshieldMud || 0));
-          if (wantCrack && !mFG.map) { mFG.map = KK.CockpitBuilder._getCrackedGlassTex(); mFG.needsUpdate = true; }
-          else if (!wantCrack && mFG.map) { mFG.map = null; mFG.needsUpdate = true; }
-          // Blend 3D windshield glass color & opacity with mud strictly on the 3D window!
-          mFG.color.setRGB(0.30 + wMud * 0.14, 0.49 - wMud * 0.17, 0.61 - wMud * 0.41);
-          mFG.opacity = (wantCrack ? 0.56 : 0.34) + wMud * 0.28;
+          // In 1st-person POV, hide clean transparent window quads to eliminate 100% of full-screen alpha overdraw!
+          const hideCleanGlass = !!state.inCockpitCam && !wantCrack && wMud < 0.03;
+          for (let gi = 0; gi < localFormGlassMeshes.length; gi++) {
+            localFormGlassMeshes[gi].visible = !hideCleanGlass;
+          }
+          if (!hideCleanGlass) {
+            if (wantCrack && !localFormGlassMat.map) { localFormGlassMat.map = KK.CockpitBuilder._getCrackedGlassTex(); localFormGlassMat.needsUpdate = true; }
+            else if (!wantCrack && localFormGlassMat.map) { localFormGlassMat.map = null; localFormGlassMat.needsUpdate = true; }
+            localFormGlassMat.color.setRGB(0.30 + wMud * 0.14, 0.49 - wMud * 0.17, 0.61 - wMud * 0.41);
+            localFormGlassMat.opacity = (wantCrack ? 0.52 : 0.28) + wMud * 0.28;
+          }
         }
         if (state.wipersOn) this.wiperPhase += dt * 4.2;
         else this.wiperPhase += (0 - (this.wiperPhase % (Math.PI * 2))) * Math.min(1, dt * 6);

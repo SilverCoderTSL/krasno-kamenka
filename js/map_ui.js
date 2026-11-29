@@ -24,6 +24,7 @@ KK.MapController = class MapController {
     this.layers = {
       biomes: true,
       towns: true,
+      airstrips: true,
       bridges: true,
       fords: true,
       zones: true,
@@ -211,7 +212,10 @@ KK.MapController = class MapController {
     cv.addEventListener("contextmenu", setPinAtEvent);
 
     const q = (id) => document.getElementById(id);
-    if (q("btn-map-center")) q("btn-map-center").onclick = () => { this.focusOn(this.game.vehicle.pos.x, this.game.vehicle.pos.z, Math.max(this.zoom, 4.0)); };
+    if (q("btn-map-center")) q("btn-map-center").onclick = () => {
+      const lp = this.game._getLiveListenerPos ? this.game._getLiveListenerPos() : this.game.vehicle.pos;
+      this.focusOn(lp.x, lp.z, Math.max(this.zoom, 4.0));
+    };
     if (q("btn-map-fit")) q("btn-map-fit").onclick = () => { this.panX = 0; this.panZ = 0; this.zoom = 1.05; this.render(); };
     if (q("btn-map-clear-wp")) q("btn-map-clear-wp").onclick = () => { this.game.waypoint = null; this.ui.toast("GPS Waypoint cleared."); this.render(); };
     if (q("btn-map-zoom-in")) q("btn-map-zoom-in").onclick = () => { this.zoom = Math.min(38, this.zoom * 1.45); this.render(); };
@@ -261,8 +265,9 @@ KK.MapController = class MapController {
 
   open() {
     this._ensureBiomeCache();
-    this.panX = this.game.vehicle.pos.x;
-    this.panZ = this.game.vehicle.pos.z;
+    const lp = this.game._getLiveListenerPos ? this.game._getLiveListenerPos() : this.game.vehicle.pos;
+    this.panX = lp.x;
+    this.panZ = lp.z;
     if (this.zoom < 1.2) this.zoom = 2.4;
     this.renderSidebar();
     this.render();
@@ -341,14 +346,34 @@ KK.MapController = class MapController {
           type: "town",
           priority: isZolotoyMetro ? 105 : 100,
           x: tw.x, z: tw.z,
-          name: isZolotoyMetro ? "Zolotoy City Metropolis" : tw.name,
+          name: isZolotoyMetro ? "Zolotoy City Metropolis (828m Burj Mahiba)" : tw.name,
           sub: isZolotoyMetro
-            ? "Savanna 6x6 Metropolis • Monument Plaza, Overpasses, Live Electric Tram & AI Traffic"
+            ? "Dense 400% Expanded Megacity • 828m Burj Mahiba, Mahiba Mall, Curved Ring Hwy & Articulated Tram"
             : tw.desc,
           color: isZolotoyMetro ? "#ffd166" : "#2de08b",
           icon: isZolotoyMetro ? "🏙" : "●",
           pinX: tw.dockX !== undefined ? tw.dockX : tw.x,
           pinZ: tw.dockZ !== undefined ? tw.dockZ : tw.z
+        });
+      }
+    }
+    if (this.layers.airstrips && KK.AIRSTRIPS) {
+      for (const a of KK.AIRSTRIPS) {
+        const cY = Math.cos(a.yaw || 0), sY = Math.sin(a.yaw || 0);
+        const sideOff = a.isInternational ? 58 : 34;
+        list.push({
+          type: "airstrip",
+          priority: a.isInternational ? 106 : 102,
+          x: a.x, z: a.z,
+          len: a.len, width: a.width, yaw: a.yaw || 0, isInternational: !!a.isInternational,
+          name: (a.isInternational ? "🛫 " : "✈ ") + a.name,
+          sub: a.isInternational
+            ? `HUGE International Airport (${a.len}m Runway • Terminal 1 • 74m ATC Tower) • Press [F] at Cyan Pad to Fly!`
+            : `Regional Airstrip (${a.len}m ${a.surface}) • Press [F] at Cyan Hangar Pad to Unlock & Summon Planes!`,
+          color: a.isInternational ? "#ffd166" : "#00f0ff",
+          icon: "✈",
+          pinX: a.x + cY * sideOff,
+          pinZ: a.z - sY * sideOff
         });
       }
     }
@@ -402,6 +427,50 @@ KK.MapController = class MapController {
       }
       for (const pf of (KK.TROPIKA_PADDYFIELDS || [])) {
         list.push({ type: "zone", priority: 85, x: pf.x, z: pf.z, name: pf.name, sub: "Ostrov Tropika Terraced Rice Paddyfields (Sawah)", color: "#84cc16", icon: "🌾" });
+      }
+      // v18.5 Environmental Storytelling Lore Sites!
+      const tRuins = (this.game.world && this.game.world.tropikaBridgeRuins) || null;
+      if (tRuins && tRuins.tropEnd) {
+        list.push({ type: "zone", priority: 88, x: tRuins.tropEnd.x, z: tRuins.tropEnd.z, name: "Incomplete Tropika Causeway (Tropika NW)", sub: "Halted mid-construction after the White Flash (Directive 140) — snapped piers & abandoned crane", color: "#f59e0b", icon: "🚧" });
+        list.push({ type: "zone", priority: 87, x: tRuins.mainEnd.x, z: tRuins.mainEnd.z, name: "Incomplete Tropika Causeway (Mainland SE)", sub: "Broken Mainland SE bridgehead piers stretching toward Ostrov Tropika", color: "#f59e0b", icon: "🚧" });
+      }
+      if (KK.LORE_SITES && KK.LORE_SITES.ghostCities) {
+        for (const gc of KK.LORE_SITES.ghostCities) {
+          list.push({ type: "zone", priority: 84, x: gc.x, z: gc.z, name: gc.name, sub: gc.desc, color: "#94a3b8", icon: "🏚" });
+        }
+      }
+      if (KK.LORE_SITES && KK.LORE_SITES.site140SmugglerDock) {
+        const sd = KK.LORE_SITES.site140SmugglerDock;
+        list.push({ type: "zone", priority: 86, x: sd.x, z: sd.z, name: sd.name, sub: sd.desc, color: "#ff4d4d", icon: "☢" });
+      }
+      if (this.game.world && this.game.world.einheitDrydock) {
+        const ed = this.game.world.einheitDrydock;
+        list.push({ type: "zone", priority: 93, x: ed.x, z: ed.z, name: ed.name, sub: "85m Open-Air Titan Maintenance Gantry, Blast Doors & Ammo Elevators for EINHEIT-03", color: "#00f0ff", icon: "🤖" });
+      }
+      if (this.game.world && this.game.world.coastalCasemates) {
+        for (const cm of this.game.world.coastalCasemates) {
+          list.push({ type: "zone", priority: 83, x: cm.x, z: cm.z, name: cm.name, sub: "Savanna Coastal Iron Ring — Brutalist Dual-Barrel Naval Artillery Bunker & Radar", color: "#fbbf24", icon: "🛡" });
+        }
+      }
+      if (this.game.world && this.game.world.pindadFactory) {
+        const pf = this.game.world.pindadFactory;
+        list.push({ type: "zone", priority: 92, x: pf.x, z: pf.z, name: pf.name, sub: "PT Pindad Harimau & Komodo Assembly Factory, Barracks & Mechanized Battalion Base", color: "#4ade80", icon: "🏭" });
+      }
+      if (this.game.world && this.game.world.tropikaGeothermal) {
+        const tg = this.game.world.tropikaGeothermal;
+        list.push({ type: "zone", priority: 87, x: tg.x, z: tg.z, name: tg.name, sub: "Volcanic Steam Turbine Station — Zero-Oil Power for Ostrov Tropika", color: "#38bdf8", icon: "⚡" });
+      }
+      if (this.game.world && this.game.world.tropikaRubberWorks) {
+        const tr = this.game.world.tropikaRubberWorks;
+        list.push({ type: "zone", priority: 87, x: tr.x, z: tr.z, name: tr.name, sub: "Palma Bay Rubber Plantation & Vulcanizing Factory — Tires & Tank Track Pads", color: "#84cc16", icon: "🛞" });
+      }
+      if (this.game.world && this.game.world.tropikaHillclimb && this.game.world.tropikaHillclimb.points) {
+        const hs = this.game.world.tropikaHillclimb.points[0];
+        list.push({ type: "tarmac", priority: 94, x: hs.x, z: hs.z, name: "🏁 Gunung Api Volcano Hillclimb (Start)", sub: "Timed Rally Climb: Palma Bay -> Desa Kabut -> Lereng Api -> Danau Merah Crater Lake!", color: "#22ff66", icon: "🌋" });
+      }
+      if (this.game.world && this.game.world.nagaPatrolBase) {
+        const np = this.game.world.nagaPatrolBase;
+        list.push({ type: "zone", priority: 86, x: np.x, z: np.z, name: np.name, sub: "Pulau Naga Utara Anti-Smuggler Naval Garrison watching Coral Smuggler's Cay", color: "#5eead4", icon: "⚓" });
       }
             for (const bz of (KK.BAD_ROAD_ZONES || [])) {
         list.push({ type: "badroad", priority: 82, x: bz.x, z: bz.z, name: bz.name.split("(")[0].trim(), sub: bz.desc, color: "#ff5c77", icon: "⚠", r: bz.radius });
@@ -484,7 +553,7 @@ KK.MapController = class MapController {
     const layerEl = document.getElementById("map-layer-chips");
     if (layerEl) {
       const defs = [
-        ["biomes", "Biomes"], ["towns", "Towns"], ["zones", "Zones"],
+        ["biomes", "Biomes"], ["towns", "Towns"], ["airstrips", "✈ Airstrips"], ["zones", "Zones"],
         ["landmarks", "Stashes"], ["bridges", "Bridges"], ["fords", "Fords"]
       ];
       layerEl.innerHTML = defs.map(([k, lbl]) =>
@@ -504,7 +573,7 @@ KK.MapController = class MapController {
       const px = it.pinX !== undefined ? it.pinX : it.x;
       const pz = it.pinZ !== undefined ? it.pinZ : it.z;
       const safeName = it.name.split("'").join("");
-      const focusZ = it.type === "megabridge" ? 3.2 : (it.type === "mecha_patrol" || it.type === "mecha_dormant" ? 6.5 : (it.type === "gp_garage" ? 12 : (it.type === "town" ? 8 : 11)));
+      const focusZ = it.type === "megabridge" ? 3.2 : (it.type === "airstrip" ? 8.5 : (it.type === "mecha_patrol" || it.type === "mecha_dormant" ? 6.5 : (it.type === "gp_garage" ? 12 : (it.type === "town" ? 8 : 11))));
       const prefix = (it.type === "megabridge" || it.type === "tarmac" || it.type === "gp_garage" || it.type === "mecha_patrol" || it.type === "mecha_dormant" || it.icon === "🏙") ? (it.icon + " ") : "";
       const rowClick = (it.type === "mecha_patrol" || it.type === "mecha_dormant")
         ? `window.__GAME__.ui.mapCtrl.focusLiveMecha('${it.mechaId}')`
@@ -615,6 +684,20 @@ KK.MapController = class MapController {
     }
 
     // 6-Lane Savanna Mega-Bridge Ocean Span (Mainland ↔ Zolotoy Savanna)
+    const tRuinsMap = (this.game && this.game.world && this.game.world.tropikaBridgeRuins) || null;
+    if (tRuinsMap && this.layers.bridges && tRuinsMap.mainEnd && tRuinsMap.tropEnd) {
+      const [m0x, m0y] = this._toPx(tRuinsMap.mainEnd.x, tRuinsMap.mainEnd.z, W, H);
+      const [t0x, t0y] = this._toPx(tRuinsMap.tropEnd.x, tRuinsMap.tropEnd.z, W, H);
+      ctx.save();
+      ctx.setLineDash([6, 6]);
+      ctx.strokeStyle = "rgba(245, 158, 11, 0.72)";
+      ctx.lineWidth = 2.4;
+      ctx.beginPath();
+      ctx.moveTo(m0x, m0y); ctx.lineTo(m0x + (t0x - m0x) * 0.22, m0y + (t0y - m0y) * 0.22);
+      ctx.moveTo(t0x, t0y); ctx.lineTo(t0x + (m0x - t0x) * 0.22, t0y + (m0y - t0y) * 0.22);
+      ctx.stroke();
+      ctx.restore();
+    }
     const mb = this._getMegaBridge();
     if (mb && this.layers.bridges) {
       const [sx, sy] = this._toPx(mb.startX, mb.startZ, W, H);
@@ -845,6 +928,25 @@ KK.MapController = class MapController {
         ctx.fill(); ctx.stroke();
         ctx.fillStyle = "#0f172a";
         ctx.fillRect(px - rD * 0.52, py - 0.6, rD * 1.04, 2.2);
+      } else if (item.type === "airstrip") {
+        // Scaled runway strip + high-visibility Gold/Cyan Airport Badge!
+        const sY = Math.sin(item.yaw || 0), cY = Math.cos(item.yaw || 0);
+        const hL = (item.len || 500) * 0.5;
+        const [rx0, ry0] = this._toPx(item.x - sY * hL, item.z - cY * hL, W, H);
+        const [rx1, ry1] = this._toPx(item.x + sY * hL, item.z + cY * hL, W, H);
+        ctx.save();
+        ctx.strokeStyle = "#08121d"; ctx.lineWidth = Math.max(5.5, Math.min(11, this.zoom * 1.4)); ctx.lineCap = "round";
+        ctx.beginPath(); ctx.moveTo(rx0, ry0); ctx.lineTo(rx1, ry1); ctx.stroke();
+        ctx.strokeStyle = item.isInternational ? "#ffd166" : "#00f0ff"; ctx.lineWidth = Math.max(2.6, Math.min(6, this.zoom * 0.7));
+        ctx.beginPath(); ctx.moveTo(rx0, ry0); ctx.lineTo(rx1, ry1); ctx.stroke();
+        const rA = isHov ? 10.5 : (item.isInternational ? 9.0 : 7.5);
+        ctx.fillStyle = item.isInternational ? "#ffd166" : "#00f0ff";
+        ctx.strokeStyle = "#06101a"; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.arc(px, py, rA, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#06101a"; ctx.font = "900 10px monospace"; ctx.textAlign = "center";
+        ctx.fillText("✈", px, py + 3.5);
+        ctx.textAlign = "left";
+        ctx.restore();
       } else if (item.type === "gp_garage") {
         // Bright gold/cyan GP Circuit Paddock Garage & Car Wash badge!
         const szG = isHov ? 8.0 : 6.4;
@@ -869,7 +971,7 @@ KK.MapController = class MapController {
         ctx.beginPath(); ctx.arc(px, py, 10, 0, Math.PI * 2); ctx.stroke();
       }
 
-      const showLabel = isHov || item.type === "town" || item.type === "friend"
+      const showLabel = isHov || item.type === "town" || item.type === "friend" || item.type === "airstrip"
         || (item.type === "mecha_patrol" && this.zoom >= 1.05)
         || (item.type === "mecha_dormant" && this.zoom >= 1.45)
         || (item.type === "gp_garage" && this.zoom >= 1.8)
@@ -891,7 +993,11 @@ KK.MapController = class MapController {
       }
     }
 
-    const [vx, vy] = this._toPx(this.game.vehicle.pos.x, this.game.vehicle.pos.z, W, H);
+    const apMap = this.game.planes && this.game.planes.activePlane;
+    const abMap = this.game.boats && this.game.boats.activeBoat;
+    const curPx = apMap ? apMap.gx : (abMap ? abMap.gx : this.game.vehicle.pos.x);
+    const curPz = apMap ? apMap.gz : (abMap ? abMap.gz : this.game.vehicle.pos.z);
+    const [vx, vy] = this._toPx(curPx, curPz, W, H);
     if (this.game.waypoint) {
       const [wx, wy] = this._toPx(this.game.waypoint.x, this.game.waypoint.z, W, H);
       ctx.strokeStyle = "rgba(0, 245, 212, 0.55)"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
@@ -901,8 +1007,14 @@ KK.MapController = class MapController {
       ctx.beginPath(); ctx.arc(wx, wy, 9.5, 0, Math.PI * 2); ctx.stroke();
     }
 
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.game.vehicle.quat);
-    const headAng = Math.atan2(fwd.x, fwd.z);
+    let headAng = 0;
+    if (apMap) headAng = apMap.yaw || 0;
+    else if (abMap) headAng = abMap.yaw || 0;
+    else if (this.game.onFoot) headAng = (this.game.playerFoot && this.game.playerFoot.yaw) || 0;
+    else {
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.game.vehicle.quat);
+      headAng = Math.atan2(fwd.x, fwd.z);
+    }
     ctx.save();
     ctx.translate(vx, vy);
     ctx.rotate(-headAng + Math.PI);
@@ -910,6 +1022,38 @@ KK.MapController = class MapController {
     ctx.beginPath(); ctx.moveTo(0, -9); ctx.lineTo(6.5, 7); ctx.lineTo(0, 3.5); ctx.lineTo(-6.5, 7); ctx.closePath();
     ctx.fill(); ctx.stroke();
     ctx.restore();
+
+    // v20.0 GTA-V POLICE PATROLS & ROADBLOCKS ON 100KM MAP (Local + MP-Synced Remote Patrols!)
+    const blinkPol = Math.floor(performance.now() / 220) % 2 === 0;
+    const drawPolBlip = (gx, gz, yaw, isHeavy, isTank) => {
+      const [pxM, pyM] = this._toPx(gx, gz, W, H);
+      if (pxM < -14 || pxM > W + 14 || pyM < -14 || pyM > H + 14) return;
+      ctx.save();
+      ctx.translate(pxM, pyM);
+      // Vision cone
+      ctx.rotate(-(yaw || 0) + Math.PI);
+      ctx.fillStyle = blinkPol ? "rgba(255, 45, 75, 0.22)" : "rgba(30, 168, 255, 0.22)";
+      ctx.beginPath(); ctx.moveTo(0, 0); ctx.arc(0, 0, isTank ? 24 : 18, -Math.PI * 0.5 - 0.36, -Math.PI * 0.5 + 0.36); ctx.closePath(); ctx.fill();
+      ctx.fillStyle = blinkPol ? "#ff2a48" : "#1ea8ff";
+      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 1.3;
+      ctx.beginPath(); ctx.arc(0, 0, isTank ? 5.2 : (isHeavy ? 4.4 : 3.6), 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.restore();
+    };
+    if (this.game.militiaPatrols) {
+      for (const p of this.game.militiaPatrols) if (!p.dead) drawPolBlip(p.gx, p.gz, p.yaw, p.isHeavy, p.isTank);
+    }
+    if (this.game.remotePolicePatrols) {
+      for (const arr of this.game.remotePolicePatrols.values()) {
+        for (const p of arr) if (!p.dead) drawPolBlip(p.gx, p.gz, p.yaw, p.isHeavy, p.isTank);
+      }
+    }
+    if (this.game.policeRoadblocks) {
+      for (const rb of this.game.policeRoadblocks) {
+        const [rxM, ryM] = this._toPx(rb.gx, rb.gz, W, H);
+        ctx.fillStyle = "#ff5722"; ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 1.4;
+        ctx.fillRect(rxM - 5, ryM - 3, 10, 6); ctx.strokeRect(rxM - 5, ryM - 3, 10, 6);
+      }
+    }
 
     // SECRET 6-SECOND CLASSIFIED RADAR INTERCEPT — Reveals ALL 3 Hidden Soviet Relics (T-72B, BM-21 Grad, ZSU-23-4 Shilka)!
     const nowMs = performance.now();

@@ -1,7 +1,7 @@
 // ============================================================================
-// js/town_npcs.js (v14.0A) — Lively Strolling Town Pedestrians Across All 10
-// Towns! Rammable with Spinning Ragdoll Launch Physics, -$350 Militia Fine,
-// & 65m Town Panic Fleeing!
+// js/town_npcs.js (v19.6) — Lively Player-Style Randomized Town Citizens Across
+// All Towns! Uses Full Human Avatar Builder w/ Randomized Gender, Faces, Hair,
+// Outfits, Hats & Proportions + Ragdoll Launch Physics & Town Panic Fleeing!
 // ============================================================================
 window.KK = window.KK || {};
 
@@ -11,13 +11,7 @@ KK.TownNPCManager = class TownNPCManager {
     this.world = world;
     this.npcs = [];
     this.fineCooldown = 0;
-
-    const coatColors = [0x3d4c5c, 0x6b3a2e, 0x3b4f3a, 0x595248, 0x2c3645, 0x7a5c38, 0x4e3b52];
-    const hatColors  = [0x1c1e22, 0x453528, 0x2a323b, 0x612824];
-    this.matSkin = new THREE.MeshStandardMaterial({ color: 0xe6b995, roughness: 0.78 });
-    this.matPant = new THREE.MeshStandardMaterial({ color: 0x22272e, roughness: 0.92 });
-    this.coatMats = coatColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.88 }));
-    this.hatMats  = hatColors.map((c) => new THREE.MeshStandardMaterial({ color: c, roughness: 0.90 }));
+    this._thermalMats = [];
 
     for (const town of KK.TOWNS) {
       for (let i = 0; i < 7; i++) {
@@ -26,9 +20,12 @@ KK.TownNPCManager = class TownNPCManager {
         const gx = town.x + Math.cos(ang) * rad;
         const gz = town.z + Math.sin(ang) * rad;
         const gy = this.world.getTerrainInfo(gx, gz, false).height;
-        const mesh = this._buildPedestrianMesh(town.id * 7 + i);
+        const mesh = this._buildPedestrianMesh(town.id * 17 + i * 7 + 3);
         mesh.visible = false;
         this.scene.add(mesh);
+        if (mesh.userData && Array.isArray(mesh.userData.thermalMats)) {
+          for (const m of mesh.userData.thermalMats) this._thermalMats.push(m);
+        }
         this.npcs.push({
           townId: town.id,
           homeX: town.x, homeZ: town.z,
@@ -46,27 +43,42 @@ KK.TownNPCManager = class TownNPCManager {
   }
 
   _buildPedestrianMesh(seedIdx) {
-    const grp = new THREE.Group();
-    const matCoat = this.coatMats[seedIdx % this.coatMats.length];
-    const matHat  = this.hatMats[seedIdx % this.hatMats.length];
+    // Deterministic seeded PRNG so every citizen in every town has a distinct, player-grade randomized look!
+    let s = (seedIdx * 2654435761) >>> 0;
+    const rng = () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) + 1013904223) >>> 0; return (s & 0xffffff) / 0x1000000; };
+    const pick = (arr) => arr[Math.floor(rng() * arr.length)];
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.66, 0.28), matCoat);
-    torso.position.y = 1.12; torso.castShadow = true; grp.add(torso);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.30, 0.30), this.matSkin);
-    head.position.y = 1.62; grp.add(head);
-    const hat = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.16, 0.33), matHat);
-    hat.position.y = 1.80; grp.add(hat);
+    const gender = rng() < 0.48 ? "female" : "male";
+    const allFaces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === gender);
+    const faceId = allFaces.length ? pick(allFaces).id : (gender === "female" ? "f_smile" : "m_smirk");
+    const shirts = ["#d96b27", "#2b59c3", "#2a9d8f", "#c1121f", "#5a4d41", "#7209b7", "#e9c46a", "#3a5a40", "#455a64", "#8d5524", "#6d3b47", "#3d5a80"];
+    const pants  = ["#1f2937", "#2b3a4a", "#3d342c", "#1e3a5f", "#2f3e46", "#374151", "#2c2a29"];
+    const hairs  = ["#1f1510", "#3b2314", "#6b3e26", "#c49a52", "#9e3b24", "#1b1d24", "#b8c0cc", "#52321e"];
+    const skins  = ["#f4ceb6", "#e6b89c", "#d49b76", "#b57c56", "#8c593b"];
+    const hats   = ["none", "none", "none", "ushanka", "cap", "beanie"];
+    const hatCols = ["#1c1e22", "#453528", "#2a323b", "#612824", "#3b4f3a", "#5c4d3c"];
 
-    const makeLimb = (w, h, d, mat, px, py) => {
-      const piv = new THREE.Group(); piv.position.set(px, py, 0);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.y = -h * 0.5; m.castShadow = true; piv.add(m); grp.add(piv); return piv;
+    const randProf = {
+      gender,
+      faceId,
+      shirtColor: pick(shirts),
+      pantsColor: pick(pants),
+      hairColor: pick(hairs),
+      skinColor: pick(skins),
+      height: +(0.88 + rng() * 0.24).toFixed(2),
+      width:  +(0.86 + rng() * 0.26).toFixed(2),
+      hatStyle: pick(hats),
+      hatColor: pick(hatCols)
     };
-    const armL = makeLimb(0.14, 0.56, 0.14, matCoat, -0.32, 1.38);
-    const armR = makeLimb(0.14, 0.56, 0.14, matCoat,  0.32, 1.38);
-    const legL = makeLimb(0.16, 0.78, 0.16, this.matPant, -0.13, 0.78);
-    const legR = makeLimb(0.16, 0.78, 0.16, this.matPant,  0.13, 0.78);
-    grp.userData = { armL, armR, legL, legR };
+
+    if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
+      const av = KK.VehicleBuilder.buildHumanAvatar("", null, randProf, { hideTag: true, isNpc: true });
+      // v20.0 PERF: Disable expensive per-limb shadow casting on 200+ background town NPCs (saves hundreds of shadow passes!)
+      av.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      return av;
+    }
+    const grp = new THREE.Group();
+    grp.userData = { armL: new THREE.Group(), armR: new THREE.Group(), legL: new THREE.Group(), legR: new THREE.Group() };
     return grp;
   }
 
@@ -81,11 +93,90 @@ KK.TownNPCManager = class TownNPCManager {
     }
   }
 
+  // v19.8 SHOOTABLE TOWN NPCS (Handheld Firearms, Tank Coax, Autocannons & Plane Cannons!)
+  applyBulletHit(ox, oy, oz, rx, ry, rz, maxDist, dmg, audio, particles, ui, game, sourceLabel = "firearm") {
+    let bestT = maxDist || 280;
+    let hitNpc = null;
+    for (const n of this.npcs) {
+      if (n.state === "ragdoll" || n.state === "down") continue;
+      const cx = n.gx, cy = n.gy + 0.98, cz = n.gz;
+      const vx = cx - ox, vy = cy - oy, vz = cz - oz;
+      const proj = vx * rx + vy * ry + vz * rz;
+      if (proj < 0.4 || proj > bestT) continue;
+      const dx = vx - rx * proj, dy = vy - ry * proj, dz = vz - rz * proj;
+      const lat2 = dx * dx + dz * dz;
+      if (lat2 < 0.52 * 0.52 && Math.abs(dy) < 0.98) {
+        bestT = proj;
+        hitNpc = n;
+      }
+    }
+    if (!hitNpc) return null;
+
+    const hx = ox + rx * bestT, hy = oy + ry * bestT, hz = oz + rz * bestT;
+    const kick = Math.min(18, 6.0 + (dmg || 35) * 0.14);
+    hitNpc.state = "ragdoll";
+    hitNpc.vx = rx * kick + (Math.random() - 0.5) * 2.5;
+    hitNpc.vz = rz * kick + (Math.random() - 0.5) * 2.5;
+    hitNpc.vy = 4.5 + Math.random() * 3.5;
+    hitNpc.spinX = (Math.random() > 0.5 ? 1 : -1) * (8 + Math.random() * 7);
+    hitNpc.spinZ = (Math.random() - 0.5) * 9;
+
+    if (audio && audio.playNpcRam) audio.playNpcRam();
+    if (particles) particles.emitCrashBurst(hx, hy, hz, 0.42, "dirt", (game && game.weather) ? game.weather.weather : "clear");
+    this.triggerTownPanic(hitNpc.gx, hitNpc.gz, 75);
+
+    if (game) {
+      if (this.fineCooldown <= 0) {
+        this.fineCooldown = 1.6;
+        const fine = Math.min(game.money || 0, 500);
+        game.money = Math.max(0, (game.money || 0) - fine);
+        if (ui) ui.toast(`🚨 CIVILIAN SHOT (${sourceLabel})! -$${fine} Militia Fine & Wanted Level Increased!`, true);
+      }
+      if (game.addWantedStars) game.addWantedStars(1, `Shooting Civilian (${sourceLabel})`);
+    }
+    return { hit: true, t: bestT, hx, hy, hz, npc: hitNpc };
+  }
+
+  // v19.8 EXPLOSIVE / TANK / ROCKET / MISSILE / AIRSTRIKE BLAST VS TOWN NPCS!
+  applyExplosionBlast(gx, gy, gz, radius = 16, power = 1.0, audio, particles, ui, game, sourceLabel = "ordnance") {
+    let hitCount = 0;
+    const rad = Math.max(4, radius || 16);
+    for (const n of this.npcs) {
+      if (n.state === "ragdoll" || n.state === "down") continue;
+      const d = Math.hypot(n.gx - gx, n.gz - gz);
+      if (d > rad || Math.abs(n.gy - gy) > rad * 0.9 + 5) continue;
+      const falloff = Math.max(0.28, 1.0 - d / rad);
+      const ang = Math.atan2(n.gx - gx, n.gz - gz) + (Math.random() - 0.5) * 0.3;
+      const kick = Math.min(30, (12 + 14 * power) * falloff);
+      n.state = "ragdoll";
+      n.vx = Math.sin(ang) * kick;
+      n.vz = Math.cos(ang) * kick;
+      n.vy = Math.min(18, (7.5 + 8.5 * power) * falloff);
+      n.spinX = (Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 8);
+      n.spinZ = (Math.random() - 0.5) * 12;
+      hitCount++;
+    }
+    if (hitCount > 0) {
+      if (audio && audio.playNpcRam) audio.playNpcRam();
+      this.triggerTownPanic(gx, gz, Math.max(90, rad * 4.5));
+      if (game) {
+        const rawFine = Math.min(3000, hitCount * 750);
+        const fine = Math.min(game.money || 0, rawFine);
+        game.money = Math.max(0, (game.money || 0) - fine);
+        if (ui) ui.toast(`🚨 MILITIA COLLATERAL FINE (${sourceLabel}): ${hitCount} townsfolk hit! -$${fine.toLocaleString()}!`, true);
+        if (game.addWantedStars) game.addWantedStars(hitCount >= 2 ? 2 : 1, `Heavy Ordnance in Town (${sourceLabel})`);
+      }
+    } else {
+      // Even a near-miss tank shell/missile inside town triggers town panic!
+      this.triggerTownPanic(gx, gz, Math.max(70, rad * 3.2));
+    }
+    return hitCount;
+  }
+
   setThermalMode(isFlir) {
     if (this._thermalOn === isFlir) return;
     this._thermalOn = isFlir;
-    const allMats = [this.matSkin, ...this.coatMats];
-    for (const m of allMats) {
+    for (const m of this._thermalMats) {
       if (!m || !m.emissive) continue;
       if (isFlir) { m.emissive.setHex(0xffffff); m.emissiveIntensity = 1.35; }
       else { m.emissive.setHex(0x000000); m.emissiveIntensity = 0; }
@@ -94,15 +185,19 @@ KK.TownNPCManager = class TownNPCManager {
 
   update(dt, vehicle, particles, audio, ui, game) {
     if (this.fineCooldown > 0) this.fineCooldown = Math.max(0, this.fineCooldown - dt);
+    const livePos = (game && game._getLiveListenerPos) ? game._getLiveListenerPos() : { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z };
+    const fx = livePos.x, fz = livePos.z;
     const px = vehicle.pos.x, py = vehicle.pos.y, pz = vehicle.pos.z;
-    const vehSpd = vehicle.vel.length();
+    const isDrivingCar = !(game && (game.onFoot || (game.planes && game.planes.activePlane) || (game.boats && game.boats.activeBoat)));
+    const vehSpd = isDrivingCar ? vehicle.vel.length() : 0;
     const vehRad = Math.max(1.5, vehicle.spec.bodyWidth * 0.58 + 0.55);
 
     for (const n of this.npcs) {
-      const dTown = Math.hypot(n.homeX - px, n.homeZ - pz);
+      const dTown = Math.hypot(n.homeX - fx, n.homeZ - fz);
       if (dTown > 340) { n.mesh.visible = false; continue; }
 
       const limbs = n.mesh.userData;
+      const dFocus = Math.hypot(n.gx - fx, n.gz - fz);
       const dP = Math.hypot(n.gx - px, n.gz - pz);
 
       if (n.state === "ragdoll") {
@@ -118,7 +213,7 @@ KK.TownNPCManager = class TownNPCManager {
         }
         this.world.toLocal(n.gx, n.gy, n.gz, n.mesh.position);
         n.mesh.rotation.set(n.rotX, n.yaw, n.rotZ);
-        n.mesh.visible = dP < 310;
+        n.mesh.visible = dFocus < 310;
         continue;
       }
 
@@ -127,15 +222,15 @@ KK.TownNPCManager = class TownNPCManager {
         if (n.timer <= 0) {
           n.state = "panic"; n.timer = 7.0;
           n.rotX = 0; n.rotZ = 0;
-          n.yaw = Math.atan2(n.gx - px, n.gz - pz);
+          n.yaw = Math.atan2(n.gx - fx, n.gz - fz);
         }
         this.world.toLocal(n.gx, n.gy, n.gz, n.mesh.position);
         n.mesh.rotation.set(n.rotX, n.yaw, n.rotZ);
-        n.mesh.visible = dP < 310;
+        n.mesh.visible = dFocus < 310;
         continue;
       }
 
-      if (dP < vehRad && vehSpd > 2.4 && Math.abs(n.gy - py) < 2.6) {
+      if (isDrivingCar && dP < vehRad && vehSpd > 2.4 && Math.abs(n.gy - py) < 2.6) {
         const launchAng = Math.atan2(n.gx - px, n.gz - pz) + (Math.random() - 0.5) * 0.35;
         const kick = Math.min(26, 7.5 + vehSpd * 1.15);
         n.state = "ragdoll";
@@ -154,6 +249,7 @@ KK.TownNPCManager = class TownNPCManager {
           const fine = Math.min(game.money, 350);
           game.money = Math.max(0, game.money - fine);
           if (ui) ui.toast(`WHOA! You rammed a local townsfolk! -$${fine} Militia Fine — locals are fleeing!`, true);
+          if (game.addWantedStars) game.addWantedStars(1, "Vehicular Assault");
         }
         continue;
       }
@@ -197,10 +293,14 @@ KK.TownNPCManager = class TownNPCManager {
         }
       }
 
-      n.gy = this.world.getTerrainInfo(n.gx, n.gz, false).height;
+      if (dFocus > 220) { n.mesh.visible = false; continue; }
+      n._terrTick = ((n._terrTick || 0) + 1) & 3;
+      if (n._terrTick === 0 || dFocus < 55) {
+        n.gy = this.world.getTerrainInfo(n.gx, n.gz, false).height;
+      }
       this.world.toLocal(n.gx, n.gy, n.gz, n.mesh.position);
       n.mesh.rotation.set(0, n.yaw, 0);
-      n.mesh.visible = dP < 310;
+      n.mesh.visible = true;
     }
   }
 };

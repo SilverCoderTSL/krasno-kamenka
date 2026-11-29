@@ -73,8 +73,11 @@ KK.JamesMayBar = class JamesMayBar {
     const sign = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.5, 0.24), [matTimber, matTimber, matTimber, matTimber, signMat, signMat]);
     sign.position.set(px, 4.6, pz + 6.45); grp.add(sign);
 
-    const porchLight = new THREE.PointLight(0xffb84d, 2.2, 28, 1.5);
-    porchLight.position.set(px, 4.2, pz + 8.5); grp.add(porchLight);
+    const porchLight = new THREE.PointLight(0xffb84d, 0, 28, 1.5);
+    porchLight.position.set(px, 4.2, pz + 8.5);
+    porchLight.visible = true; // v20.1 Keep visible=true (intensity=0 when far) to prevent shader-recompile stutter!
+    grp.add(porchLight);
+    this.porchLight = porchLight;
 
     for (const tx of [-12, 12]) {
       const tbl = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 1.6), matTimber);
@@ -131,7 +134,7 @@ KK.JamesMayBar = class JamesMayBar {
   _buildParkedSandero() {
     if (!KK.VehicleBuilder) return;
     const st = KK.createDefaultVehicleState("dacia_sandero");
-    const rig = KK.VehicleBuilder.buildVehicle("dacia_sandero", st, false);
+    const rig = KK.VehicleBuilder.buildVehicle("dacia_sandero", st, false, true);
     const sy = this.world.getTerrainInfo(this.cfg.sanderoX, this.cfg.sanderoZ, false).height + 0.52;
     rig.root.position.set(this.cfg.sanderoX, sy, this.cfg.sanderoZ); rig.root.rotation.y = 0.55;
     const tag = KK.VehicleBuilder.createNameSprite("JAMES'S DACIA SANDERO", "#8ecae6");
@@ -316,9 +319,16 @@ KK.JamesMayBar = class JamesMayBar {
     }
   }
 
-  update(dt, vehicle, game = null) {
-    const px = vehicle.pos.x, py = vehicle.pos.y, pz = vehicle.pos.z;
+  update(dt, vehicle, game = null, focusGx, focusGz) {
+    const px = (typeof focusGx === "number") ? focusGx : vehicle.pos.x;
+    const py = vehicle.pos.y;
+    const pz = (typeof focusGz === "number") ? focusGz : vehicle.pos.z;
     const d = Math.hypot(this.james.gx - px, this.james.gz - pz);
+    if (this.porchLight) this.porchLight.intensity = (d < 120) ? 2.2 : 0;
+    if (d >= 380 && this.molotovs.length === 0 && this.firePools.length === 0) {
+      if (this.james.mesh.visible) this.james.mesh.visible = false;
+      return;
+    }
     this.james.gy = this.world.getTerrainInfo(this.james.gx, this.james.gz, false).height;
     this.world.toLocal(this.james.gx, this.james.gy, this.james.gz, this.james.mesh.position);
     this.james.mesh.visible = d < 380;

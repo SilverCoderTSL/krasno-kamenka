@@ -3,21 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krasno-Kamenka Oblast v18.3 ONLINE — Off-Road &amp; Abyssal Sandbox</title>
-  <link rel="stylesheet" href="css/style.css?v=18.3" />
+  <title>Krasno-Kamenka Oblast v20.5 ONLINE — GTA-Oblast Edition</title>
+  <link rel="stylesheet" href="css/style.css?v=19.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
           onerror="this.onerror=null;this.src='https://unpkg.com/three@0.128.0/build/three.min.js';"></script>
 </head>
 <body>
   <canvas id="game-canvas"></canvas>
-  <!-- v18.3 ONLINE ATMOSPHERIC STARTING MENU & PRE-GAME COMMAND HUB -->
+  <!-- v18.5 ONLINE ATMOSPHERIC STARTING MENU & PRE-GAME COMMAND HUB -->
   <div id="start-menu-overlay" class="start-menu-overlay">
     <canvas id="start-menu-canvas" class="start-menu-canvas"></canvas>
     <div class="start-menu-shell">
       <div class="sm-header">
         <div>
-          <div class="sm-kicker">SIBERIAN FRONTIER VEHICULAR HORROR SANDBOX • v18.3 ONLINE</div>
-          <h1 class="sm-title">KRASNO-KAMENKA OBLAST <span class="sm-ver-badge">v18.3 ONLINE</span></h1>
+          <div class="sm-kicker">OPEN-WORLD SANDBOX • v20.5 ONLINE</div>
+          <h1 class="sm-title">KRASNO-KAMENKA OBLAST <span class="sm-ver-badge">v20.5 ONLINE</span></h1>
         </div>
         <div class="sm-header-pills">
           <span id="sm-header-balance" class="cash-badge">$18,000</span>
@@ -25,9 +25,10 @@
         </div>
       </div>
       <div class="sm-tabs">
-        <button class="sm-tab-btn active" data-smtab="deploy">1. 🚛 DEPLOY &amp; LOADOUT</button>
-        <button class="sm-tab-btn" data-smtab="account">2. 👤 ACCOUNT &amp; FLEET</button>
-        <button class="sm-tab-btn" data-smtab="settings">3. ⚙ SETTINGS &amp; KEYBINDS</button>
+        <button class="sm-tab-btn active" data-smtab="character">1. 🧑 CHARACTER</button>
+        <button class="sm-tab-btn" data-smtab="identity">2. 🔐 IDENTITY</button>
+        <button class="sm-tab-btn" data-smtab="deploy">3. 🚗 GARAGE &amp; DEPLOY</button>
+        <button class="sm-tab-btn" data-smtab="settings">4. ⚙ SETTINGS</button>
       </div>
       <div id="sm-tab-body" class="sm-tab-body"></div>
       <div id="sm-biome-caption" class="sm-biome-caption">SECTOR 01 // BLACK TIMBER TAIGA</div>
@@ -36,6 +37,12 @@
 
   <canvas id="windshield-canvas" class="windshield-canvas hidden"></canvas>
   <div id="underwater-overlay" class="underwater-overlay"><span>SUBMERGED</span></div>
+  <div id="shellshock-overlay" style="position:fixed;inset:0;z-index:82;pointer-events:none;opacity:0;backdrop-filter:blur(3px) saturate(0.35) contrast(1.18);background:radial-gradient(circle,rgba(255,245,210,0.06) 35%,rgba(120,24,18,0.52) 100%);transition:opacity 0.08s linear;"></div>
+  <div id="blood-vignette" style="position:fixed;inset:0;z-index:83;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 48%,rgba(190,12,24,0.72) 100%);transition:opacity 0.10s linear;"></div>
+  <div id="gta-status-overlay" class="hidden" style="position:fixed;inset:0;z-index:85;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(10,12,18,0.45),rgba(0,0,0,0.88));transition:opacity 0.35s;">
+    <div id="gta-status-title" style="font-family:Impact,sans-serif;font-size:84px;letter-spacing:10px;color:#ff3b5c;text-shadow:0 4px 28px rgba(0,0,0,0.95);border-top:3px solid rgba(255,255,255,0.22);border-bottom:3px solid rgba(255,255,255,0.22);padding:10px 44px;background:rgba(0,0,0,0.58);">WASTED</div>
+    <div id="gta-status-sub" style="margin-top:14px;font-family:monospace;font-size:15px;color:#e2e8f0;letter-spacing:1.2px;text-shadow:0 2px 10px #000;">Recovering at nearest Oblast clinic...</div>
+  </div>
   <div id="emp-overlay" class="emp-overlay"></div>
   <div id="thermal-overlay" class="thermal-overlay"></div>
   <div id="skinwalker-overlay" class="skinwalker-overlay"></div>
@@ -43,7 +50,32 @@
   <div id="shilka-radar-wrap" class="shilka-radar-wrap hidden" style="position:fixed; right:18px; bottom:375px; z-index:20;">
     <canvas id="shilka-radar-canvas" width="186" height="186"></canvas>
   </div>
+  <!-- v19.2 3D-TO-2D TRACKING RADAR HUD OVERLAY (Military Warplanes + ZSU-23-4 Shilka AA!) -->
+  <div id="radar-hud-overlay" class="radar-hud-overlay hidden">
+    <div id="radar-lock-box" class="radar-lock-box hidden"></div>
+    <div id="radar-lead-pip" class="radar-lead-pip hidden" title="Dynamic Ballistic Lead Point">◎</div>
+    <div id="radar-offscreen-arrow" class="radar-offscreen-arrow hidden">▲</div>
+    <div id="radar-rwr-banner" class="radar-rwr-banner hidden">⚠ RWR: MISSILE LOCK / INCOMING — DEPLOY FLARES [B]!</div>
+  </div>
   <div id="aim-reticle" class="aim-reticle hidden" title="Aim Winch [T]"></div>
+  <!-- ON-FOOT RADIAL EMOTE WHEEL (Right-Click Unarmed on Foot) -->
+  <div id="radial-emote-wheel" class="radial-emote-wheel hidden">
+    <div class="radial-ring"></div>
+    <button class="radial-item radial-top" onclick="window.__GAME__.selectRadialEmote('wave')"><span>👋</span><b>WAVE</b></button>
+    <button class="radial-item radial-right" onclick="window.__GAME__.selectRadialEmote('salute')"><span>🫡</span><b>SALUTE</b></button>
+    <button class="radial-item radial-bottom" onclick="window.__GAME__.selectRadialEmote('kick')"><span>🦵</span><b>KICK</b></button>
+    <button class="radial-item radial-left" onclick="window.__GAME__.selectRadialEmote('dance')"><span>🕺</span><b>DANCE</b></button>
+    <button id="radial-center-btn" class="radial-center" onclick="window.__GAME__.selectRadialEmote('close')"><span>✕</span><small>CLOSE</small></button>
+  </div>
+  <div id="combat-hitmarker" class="combat-hitmarker hidden">
+    <svg viewBox="0 0 48 48" width="44" height="44">
+      <line x1="8" y1="8" x2="18" y2="18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <line x1="40" y1="8" x2="30" y2="18" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <line x1="8" y1="40" x2="18" y2="30" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+      <line x1="40" y1="40" x2="30" y2="30" stroke="currentColor" stroke-width="3" stroke-linecap="round"/>
+    </svg>
+    <div id="combat-hitmarker-tag" class="combat-hitmarker-tag"></div>
+  </div>
   <div id="gunner-sight-overlay" class="gunner-sight hidden">
     <!-- ANALOG SOVIET STADIAMETRIC RETICLE (T-72B / Shilka / BTR / Komodo) -->
     <svg id="reticle-analog-soviet" viewBox="0 0 400 400" class="gunner-reticle-svg">
@@ -82,8 +114,9 @@
   <div id="hud-top">
     <div class="hud-panel hud-top-left">
       <div class="title-line">
-        <span>KRASNO-KAMENKA v18.3 ONLINE</span>
+        <span>KRASNO-KAMENKA v20.5 ONLINE</span>
         <span id="hud-cash" class="cash-badge">$18,000</span>
+        <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 42 Achievements">🥉 LV.1</button>
         <button id="btn-open-account" class="acc-pill" title="Login / Register Server Account & Leaderboard [O]"><span id="hud-account-pill">👤 GUEST (LOGIN)</span></button>
       </div>
       <div class="env-strip"><span id="hud-time">08:30</span><span id="hud-weather">CLEAR</span><span id="hud-biome">The Rust Basin</span></div>
@@ -105,6 +138,9 @@
         <button id="btn-open-map" class="btn">[M] 100KM MAP</button>
         <button id="btn-open-env" class="btn btn-opt-gleam" title="Options, Controls &amp; World Settings [O]">[O] OPTIONS</button>
       </div>
+      <div id="hud-wanted" class="hud-panel hidden" style="display:flex;align-items:center;justify-content:space-between;gap:10px;padding:6px 11px;border-color:rgba(255,59,92,0.75);background:rgba(24,8,14,0.88);font-family:monospace;"></div>
+      <div id="hud-vitals" class="hud-panel hidden" style="display:flex;gap:8px;align-items:center;padding:5px 10px;font-family:monospace;font-size:11px;border-color:rgba(45,224,139,0.45);background:rgba(8,16,24,0.84);"></div>
+      <div id="hud-radio" class="hud-panel hidden" style="padding:4px 10px;font-size:11px;font-family:monospace;border-color:rgba(56,189,248,0.5);background:rgba(10,18,32,0.82);color:#bae6fd;"></div>
       <div id="lan-box" class="hud-panel lan-box collapsed">
         <div class="lan-header-row">
           <button id="btn-lan-toggle" class="btn small lan-toggle-btn" title="Expand / Collapse Online &amp; LAN Multiplayer Controls">🌐 ONLINE / LAN <span id="lan-toggle-caret">▾</span></button>
@@ -130,6 +166,7 @@
   </div>
 
   <div id="toast-banner" class="toast-banner"></div>
+  <div id="achievement-banner" class="achievement-banner"></div>
   <div id="context-prompt" class="hidden"></div>
   <div id="boat-deck-bar" class="boat-deck-bar hidden"></div>
   <div id="xray-hud-panel" class="xray-hud hidden"></div>
@@ -239,6 +276,39 @@
     </div>
   </div>
 
+  <!-- v19.0 DEDICATED AVIATION FLIGHT HUD (Replaces Car Dash When Flying Any Plane!) -->
+  <div id="hud-flight" class="hidden">
+    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
+      <span id="flt-name" style="color:#ffd166;font-weight:900;font-size:12px;letter-spacing:0.6px;">✈ AIRCRAFT</span>
+      <span id="flt-mode" class="helm-pill" style="border-color:#ffd166;color:#ffd166;">RUNWAY</span>
+    </div>
+    <div class="dash-main">
+      <div><span id="flt-kmh" class="speed-val" style="color:#80faff;">0</span><span class="speed-unit">KM/H</span></div>
+      <div style="text-align:right;">
+        <div id="flt-alt" style="font-size:15px;font-weight:800;color:#2de08b;">ALT 0m</div>
+        <div id="flt-hdg" style="font-size:11px;color:#ffd166;">HDG 000° • THR 0%</div>
+      </div>
+    </div>
+    <div class="dash-gauges" style="margin-top:6px;">
+      <div class="gauge-cell"><small>FUEL</small><b id="flt-fuel" style="color:#2de08b;">100%</b></div>
+      <div class="gauge-cell"><small>G-LOAD</small><b id="flt-gload">1.0G</b></div>
+      <div class="gauge-cell"><small>GEAR [G]</small><b id="flt-gear" style="color:#2de08b;">DOWN</b></div>
+      <div class="gauge-cell"><small>WEAPONS</small><b id="flt-ammo">--</b></div>
+    </div>
+    <div class="helm-badges" style="display:flex;gap:5px;margin-top:7px;flex-wrap:wrap;font-size:10px;">
+      <span id="flt-badge-brk" class="helm-tag">BRAKE [SPACE]</span>
+      <span id="flt-badge-xray" class="helm-tag">X-RAY [X]</span>
+      <span id="flt-badge-msl" class="helm-tag" style="cursor:pointer;" onclick="window.__GAME__.planes && window.__GAME__.planes.cycleMissileMode(window.__GAME__.planes.activePlane, window.__GAME__.ui, window.__GAME__.audio)">MSL: AUTO [1/2/3]</span>
+      <span id="flt-badge-tgt" class="helm-tag">TGT [SHIFT]</span>
+      <span id="flt-badge-lights" class="helm-tag">LIGHTS [L]</span>
+      <span id="flt-badge-smoke" class="helm-tag">SMOKE [,]</span>
+      <span id="flt-badge-flares" class="helm-tag">FLARES [B]</span>
+      <span id="flt-badge-armor" class="helm-tag">ARMOR [;]</span>
+      <span id="flt-badge-vtol" class="helm-tag">VTOL [V]</span>
+      <span class="helm-tag">CAM [C]</span>
+    </div>
+  </div>
+
   <!-- v18.3 COMPACT ON-SCREEN CONTROLS PILL & QUICK VEHICLE SYSTEMS BAR -->
   <div id="quick-controls-popover" class="quick-controls-popover hidden">
     <div class="qpop-head">
@@ -283,6 +353,7 @@
             <button class="garage-tab-btn active" data-tab="fleet">1. 🏢 DEALERSHIP &amp; FLEET</button>
             <button class="garage-tab-btn" data-tab="blueprint">2. 🔧 2D CAR BLUEPRINT &amp; PARTS</button>
             <button class="garage-tab-btn" data-tab="tuning">3. ⚙ DYNO, TUNING &amp; PRESETS</button>
+            <button class="garage-tab-btn" data-tab="gunshop">4. 🔫 GUN SHOP</button>
             <span id="garage-cash" class="garage-cash-pill">$18,000</span>
           </div>
           <div id="garage-content"></div>
@@ -324,6 +395,7 @@
         <div id="pane-account" class="modal-pane hidden"><div id="account-content"></div></div>
         <div id="pane-inventory" class="modal-pane hidden"><div id="inventory-content"></div></div>
         <div id="pane-harbor" class="modal-pane hidden"><div id="harbor-content"></div></div>
+        <div id="pane-hangar" class="modal-pane hidden"><div id="hangar-content"></div></div>
         <div id="pane-players" class="modal-pane hidden"><div id="players-content"></div></div>
       </div>
     </div>
@@ -363,6 +435,8 @@
   <script src="js/vehicle_builder.js"></script>
   <script src="js/trailer.js"></script>
   <script src="js/boats.js"></script>
+  <script src="js/planes.js"></script>
+  <script src="js/progression.js"></script>
   <script src="js/physics.js"></script>
   <script src="js/ai_entities.js"></script>
   <script src="js/hazards.js"></script>

@@ -29,8 +29,8 @@ KK.WeatherSystem = class WeatherSystem {
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e0, 1.3);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.mapSize.width = 1536;
+    this.sunLight.shadow.mapSize.height = 1536;
     this.sunLight.shadow.camera.near = 5;
     this.sunLight.shadow.camera.far = 260;
     const d = 85;
@@ -46,6 +46,7 @@ KK.WeatherSystem = class WeatherSystem {
     this.scene.add(this.hemiLight);
     this.opticMode = 0; // 0 = Day, 1 = FLIR Thermal, 2 = Green NVG, 3 = Crimson Red NVD
     this.nvgLight = new THREE.PointLight(0xffffff, 0, 260, 0.55);
+    this.nvgLight.visible = true; // v20.1 Keep visible=true (intensity=0 when off) to avoid GLSL shader recompile freeze!
     this.scene.add(this.nvgLight);
     this.scene.background = this._skyOut;
     this.scene.fog = new THREE.FogExp2(0xa5bed4, 0.0014);
@@ -124,12 +125,16 @@ KK.WeatherSystem = class WeatherSystem {
     const isHurricaneWeather = (this.weather === "hurricane");
     const effHurr = inEye ? 0 : Math.max(isHurricaneWeather ? 0.78 : 0, hIntensity);
 
-    this.sunLight.target.position.copy(focusLocalPos);
+    // Snap sun shadow frustum to texel grid (~0.5m) to eliminate shadow swimming & keep 30Hz shadow updates rock-solid!
+    const snapX = Math.round(focusLocalPos.x * 2) * 0.5;
+    const snapY = Math.round(focusLocalPos.y * 2) * 0.5;
+    const snapZ = Math.round(focusLocalPos.z * 2) * 0.5;
+    this.sunLight.target.position.set(snapX, snapY, snapZ);
     const orbitDist = 115;
     if (sunY >= -0.05) {
-      this.sunLight.position.set(focusLocalPos.x + sunX * orbitDist, focusLocalPos.y + Math.max(8, sunY * orbitDist), focusLocalPos.z + sunZ * orbitDist);
+      this.sunLight.position.set(snapX + sunX * orbitDist, snapY + Math.max(8, sunY * orbitDist), snapZ + sunZ * orbitDist);
     } else {
-      this.sunLight.position.set(focusLocalPos.x - sunX * orbitDist, focusLocalPos.y + Math.max(12, -sunY * orbitDist), focusLocalPos.z - sunZ * orbitDist);
+      this.sunLight.position.set(snapX - sunX * orbitDist, snapY + Math.max(12, -sunY * orbitDist), snapZ - sunZ * orbitDist);
     }
 
     const skyBlocked = !inEye && (this.weather === "storm" || this.weather === "fog" || effHurr > 0.35);
@@ -247,19 +252,26 @@ KK.WeatherSystem = class WeatherSystem {
       this.hemiLight.groundColor.setHex(0x3a424d);
       this.nvgLight.intensity = 0;
     } else {
+      this.nvgLight.intensity = 0;
       this.scene.background = this._skyOut;
       this.scene.fog.color.copy(this._skyOut);
-      this.scene.fog.density = fogDensity;
+      // Smooth exponential fog transition (eliminates jarring snaps when weather/biomes change!)
+      if (this._fogSmooth === undefined) this._fogSmooth = fogDensity;
+      this._fogSmooth += (fogDensity - this._fogSmooth) * Math.min(1, dt * 1.6);
+      this.scene.fog.density = this._fogSmooth;
       this.sunLight.intensity = sunInt + this.lightningFlash * 2.2;
-      this.sunLight.color.setHex(sunY > 0.1 ? 0xfff5e4 : (sunY > -0.05 ? 0xff9e66 : 0x5c7ca8));
+      // Richer golden-hour sunset/sunrise directional warmth & twilight bounce!
+      const goldenHex = sunY > 0.20 ? 0xfff5e4 : (sunY > 0.03 ? 0xffb870 : (sunY > -0.06 ? 0xff7e4a : 0x5c7ca8));
+      this.sunLight.color.setHex(goldenHex);
       this.hemiLight.intensity = (0.10 + dayFactor * 0.55) * lightMult + this.lightningFlash * 0.6;
       this.hemiLight.color.copy(this._skyOut);
-      this.hemiLight.groundColor.setHex(effHurr > 0.35 ? 0x16242b : 0x3b352a);
-      this.nvgLight.intensity = 0;
+      this.hemiLight.groundColor.setHex(effHurr > 0.35 ? 0x16242b : (twilight > 0.35 ? 0x4a3128 : 0x3b352a));
     }
 
-    const isRain = !inEye && (this.weather === "rain" || this.weather === "storm" || effHurr > 0.12);
-    const isSnow = !inEye && (this.weather === "snow") && effHurr <= 0.12;
+    const precipEnabled = (this.precipEnabled !== false);
+    const isRain = precipEnabled && !inEye && (this.weather === "rain" || this.weather === "storm" || effHurr > 0.12);
+    const isSnow = precipEnabled && !inEye && (this.weather === "snow") && effHurr <= 0.12;
+    if (this.precipPoints) this.precipPoints.visible = (isRain || isSnow);
     if (isRain || isSnow) {
       if (isRain) {
         const baseOp = this.weather === "storm" ? 0.72 : (this.weather === "rain" ? 0.52 : 0.25);

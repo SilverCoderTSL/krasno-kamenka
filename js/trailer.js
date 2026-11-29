@@ -291,7 +291,7 @@ KK.TrailerBuilder = {
         }
         const fakeSt = KK.createDefaultVehicleState(carInfo.vid);
         fakeSt.paintColor = carInfo.col || fakeSt.paintColor;
-        const carRig = KK.VehicleBuilder.buildVehicle(carInfo.vid, fakeSt, false);
+        const carRig = KK.VehicleBuilder.buildVehicle(carInfo.vid, fakeSt, false, true);
         const s = (carInfo.vid === "kamaz" || carInfo.vid === "btr80" || carInfo.vid === "maz537" || carInfo.vid === "t72" || carInfo.vid === "bm21" || carInfo.vid === "shilka") ? 0.68 : 0.94;
         carRig.root.scale.set(s, s, s);
         carRig.root.position.set(0, 1.12, -0.15);

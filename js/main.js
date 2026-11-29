@@ -42,14 +42,32 @@ KK.Game = class Game {
     this._loadProgress();
 
     this.canvas = document.getElementById("game-canvas");
-    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true });
+    this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: true, powerPreference: "high-performance" });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.needsUpdate = true;
+    this._shadowFrame = 0;
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.2, 2600);
+    this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.25, 4800);
+    // Zero-GC scratch math objects for hot loops
+    this._tmpQ1 = new THREE.Quaternion();
+    this._tmpQ2 = new THREE.Quaternion();
+    this._tmpEuler = new THREE.Euler(0, 0, 0, "YXZ");
+    this._tmpLeadW = new THREE.Vector3();
+    this._tmpRpOff = new THREE.Vector3();
+    this._tmpRpRel = new THREE.Vector3();
+    this._tmpRpNorm = new THREE.Vector3();
+    this._tmpBoatEye = new THREE.Vector3();
+    this._tmpLookLocal = new THREE.Vector3();
+    this._tmpMuzzle = new THREE.Vector3();
+    this._tmpBarrelDir = new THREE.Vector3();
+    this._shadowStride = 2;
+    this._gunRecoilKick = 0;
+    this._driveSwayX = 0;
 
     this.world = new KK.World(this.scene, 404911);
     this.weather = new KK.WeatherSystem(this.scene);
@@ -65,7 +83,62 @@ KK.Game = class Game {
 
     this.onFoot = false;
     this.playerFoot = { x: 0, y: spawnY, z: 3, yaw: 0, walkPhase: 0, carryingCrate: null, repairingTimer: 0 };
-    this.localAvatar = KK.VehicleBuilder.buildHumanAvatar("YOU", 0xe07a24);
+    this.characterProfile = Object.assign({}, KK.DEFAULT_CHARACTER || {
+      gender: "male", faceId: "m_stoic", shirtColor: "#d96b27", pantsColor: "#24303c",
+      hairColor: "#2a1d15", skinColor: "#e6b89c", height: 1.0, width: 1.0
+    });
+    try {
+      const savedChar = localStorage.getItem("kk_char_profile_v1");
+      if (savedChar) Object.assign(this.characterProfile, JSON.parse(savedChar));
+    } catch (_) {}
+    if (!this.ownedWeapons || !this.ownedWeapons.mosin) {
+      this.ownedWeapons = Object.assign({ mosin: { mag: 5, reserve: 30 } }, this.ownedWeapons || {});
+    }
+    this.equippedWeaponId = null;
+    this.footAiming = false;
+    this.footAimPitch = 0;
+    this.footFireHeld = false;
+    this._footJumpY = 0;
+    this._footJumpVy = 0;
+    this._gunFireCd = 0;
+    this._gunReloadTimer = 0;
+    this._gunReloadTotal = 0;
+    this._gunReloadStage = 0;
+    this._gunBoltTimer = 0;
+    this._gunBoltTotal = 0;
+    this._gunBoltStage = 0;
+    this.playerParachute = null;
+    this.wantedStars = 0;
+    this.wantedDecayTimer = 0;
+    this.bustedTimer = 0;
+    this.militiaPatrols = [];
+    this.remotePolicePatrols = new Map(); // peerId -> synced police rigs
+    this.policeRoadblocks = [];
+    this.cashDrops = [];
+    this.activeHeist = null;
+    this._nextPatrolId = 1;
+    this._policeSyncAccum = 0;
+    this._militiaSirenCd = 0;
+    this.playerHp = 100;
+    this.playerArmor = 0;
+    this.playerBounty = 0;
+    this.playerDead = false;
+    this._ragdollState = null;
+    this._wastedTimer = 0;
+    this._shellShockTimer = 0;
+    this._shellShockPower = 0;
+    this._bloodFlashTimer = 0;
+    this._footFallStartY = null;
+    this._footWasAirborne = false;
+    this._monsterDmgCd = 0;
+    this._heistCount = 0;
+    this._policeRigPool = { jimny: [], btr80: [], t72: [] };
+    this._militsiyaDecalCache = {};
+    this._armoryAimHold = 0;
+    this.radioStation = 0;
+    this._airStartPos = null;
+    this._radialWheelOpen = false;
+    this.localAvatar = KK.VehicleBuilder.buildHumanAvatar("YOU", null, this.characterProfile);
     this.localAvatar.visible = false;
     this.scene.add(this.localAvatar);
 
@@ -74,6 +147,12 @@ KK.Game = class Game {
     if (this.world) this.world.boatsRef = this.boats;
     this.ownedBoats = { patrol: false, strela: false, serna: false, zubr: false };
     this.activeHarborPort = null;
+    this.planes = KK.PlaneManager ? new KK.PlaneManager(this.scene, this.world) : null;
+    this.ownedPlanes = this.ownedPlanes || { an2: false, pelikan: false, sokol700: false, su25: false, f15e: false, falke140: false };
+    this.activeHangarStrip = null;
+    this.planeCamMode = 0;
+    this._planeCannonHeld = false;
+    this.progression = KK.ProgressionManager ? new KK.ProgressionManager(this) : null;
     this._winchPullNetCd = 0;
     this.walkingOnBoat = null;    // { boat, isRemote, ownerPeerId, lx, lz } — walkable moving deck!
     this.remoteBoatMount = null;  // { ownerPeerId, boatId, bayIdx, bx, bz, deckY } — car mounted on friend's ship!
@@ -112,6 +191,11 @@ KK.Game = class Game {
     this._hudAccum = 0;
     this.gfxPreset = "high";
     try { const gp = localStorage.getItem("kk_gfx_preset"); if (gp && ["potato", "low", "med", "high"].includes(gp)) this.gfxPreset = gp; } catch (e) {}
+    this.perfOpts = { resScale: 1.5, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true, ambience: true };
+    try {
+      const sp = localStorage.getItem("kk_perf_opts_v1");
+      if (sp) Object.assign(this.perfOpts, JSON.parse(sp));
+    } catch (e) {}
     this.friendsList = {};
     try { this.friendsList = JSON.parse(localStorage.getItem("kk_friends_v1") || "{}") || {}; } catch (e) { this.friendsList = {}; }
     this.pendingScreenshot = false;
@@ -157,6 +241,8 @@ KK.Game = class Game {
     this.lastLaserDist = "---";
     this.tracers = [];
     this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.passengerPlaneCamMode = 0;
     this.timedWork = null;
     this.wipersOn = false;
     this.gpLapStartMs = 0; this.gpNextCheckpoint = 0;
@@ -283,6 +369,14 @@ KK.Game = class Game {
         if (snap.cryptids && !this.network.isHost) {
           this.cryptids.applySyncState(snap.cryptids);
         }
+        if (snap.oceanCryptids && !this.network.isHost && this.oceanCryptids) {
+          this.oceanCryptids.applySyncState(snap.oceanCryptids);
+        }
+        if (snap.mecha && !this.network.isHost && this.savannaMechas) {
+          const px = this.vehicle ? this.vehicle.pos.x : 0;
+          const pz = this.vehicle ? this.vehicle.pos.z : 0;
+          this.savannaMechas.applySyncState(snap.mecha, this.audio, this.particles, this.ui, px, pz);
+        }
         if ((snap.tornado || snap.hurricane !== undefined) && !this.network.isHost && this.hazards) {
           this.hazards.applySyncState(snap.tornado || null, snap.hurricane);
         }
@@ -301,6 +395,17 @@ KK.Game = class Game {
       },
       onOceanCryptidHit: (msg) => {
         if (this.network.isHost && this.oceanCryptids) this.oceanCryptids.applyRemoteHit(msg, this.audio, this.ui);
+      },
+      onMechaSync: (msg) => {
+        if (!this.network.isHost && msg.data && this.savannaMechas) {
+          const ab = this.boats ? this.boats.activeBoat : null;
+          const px = ab ? ab.gx : (this.vehicle ? this.vehicle.pos.x : 0);
+          const pz = ab ? ab.gz : (this.vehicle ? this.vehicle.pos.z : 0);
+          this.savannaMechas.applySyncState(msg.data, this.audio, this.particles, this.ui, px, pz);
+        }
+      },
+      onArmorHitAck: (msg) => {
+        this._onArmorHitAck(msg);
       },
       onFlareThrow: (msg) => {
         if (this.hazards) this.hazards.spawnFlare(msg.x, msg.y, msg.z, msg.vx, msg.vy, msg.vz, true);
@@ -409,17 +514,45 @@ KK.Game = class Game {
         if (msg.peerId && this.network && msg.peerId === this.network.peerId) return;
         const cal = msg.cal || 14.5;
         this._spawnTracerBeam(msg.x0, msg.y0, msg.z0, msg.x1, msg.y1, msg.z1, cal >= 35 ? 0xff9f1c : 0xffd166, cal >= 35 ? 0.11 : 0.05);
-        const d = Math.hypot((msg.x0 || 0) - this.vehicle.pos.x, (msg.z0 || 0) - this.vehicle.pos.z);
-        if (d < 420) {
+        const lp = this._getLiveListenerPos();
+        const d = Math.hypot((msg.x0 || 0) - lp.x, (msg.z0 || 0) - lp.z);
+        if (d < 820) {
           if (cal >= 35 && this.audio.play40mmAutoKanone) this.audio.play40mmAutoKanone();
           else if (cal >= 20 && this.audio.playShilka23mm) this.audio.playShilka23mm();
+          else if (this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(cal, d);
           else this.audio.playKPVTShot(cal);
+        }
+        if (msg.peerId && this.network && this.network.remotePlayers) {
+          const shooterRp = this.network.remotePlayers.get(msg.peerId);
+          if (shooterRp && shooterRp.onFoot && shooterRp.avatar && shooterRp.avatar.userData && shooterRp.avatar.userData.triggerWeaponFlash) {
+            shooterRp.avatar.userData.triggerWeaponFlash();
+          }
+          // v20.0 MP PvP ON-FOOT HIT & NEAR-MISS SHELL SHOCK (Zero player HP dmg inside cars!)
+          if (this.onFoot && !this.playerDead && !this.ridingWithPeerId && !this.ridingPlanePeerId) {
+            const sx = (msg.x1 || 0) - (msg.x0 || 0), sy = (msg.y1 || 0) - (msg.y0 || 0), sz = (msg.z1 || 0) - (msg.z0 || 0);
+            const sLen = Math.hypot(sx, sy, sz) || 1;
+            const rdx = sx / sLen, rdy = sy / sLen, rdz = sz / sLen;
+            const vx = this.playerFoot.x - (msg.x0 || 0), vy = (this.playerFoot.y + 1.0) - (msg.y0 || 0), vz = this.playerFoot.z - (msg.z0 || 0);
+            const proj = vx * rdx + vy * rdy + vz * rdz;
+            if (proj > 0.5 && proj < sLen + 2.0) {
+              const px = vx - rdx * proj, py = vy - rdy * proj, pz = vz - rdz * proj;
+              const perp = Math.hypot(px, py, pz);
+              if (perp < 0.92) {
+                const pvpDmg = Math.min(85, Math.max(18, cal * 4.5));
+                const sName = (shooterRp && shooterRp.callsign) ? shooterRp.callsign : "Another Player";
+                this.damageLocalPlayer(pvpDmg, sName, { x: rdx * 5.5, y: 2.2, z: rdz * 5.5 });
+              } else if (perp < 5.5) {
+                this.triggerShellShock(perp < 2.2 ? 0.72 : 0.35, perp < 2.2);
+              }
+            }
+          }
         }
         const shellKind = cal >= 35 ? "auto40" : (cal >= 28 ? "auto30" : (cal >= 20 ? "auto23" : "mg"));
         const ox = msg.ox !== undefined ? msg.ox : msg.x0;
         const oy = msg.oy !== undefined ? msg.oy : msg.y0;
         const oz = msg.oz !== undefined ? msg.oz : msg.z0;
-        this._applyIncomingOrdnanceDamage(msg.x1, msg.y1, msg.z1, shellKind, cal, false, ox, oy, oz, msg.peerId || null);
+        const hitInfo = msg.hp ? { hitPeerId: msg.hp, lx: msg.hlx, ly: msg.hly, lz: msg.hlz, part: msg.hpart, nx: msg.hnx, ny: msg.hny, nz: msg.hnz } : null;
+        this._applyIncomingOrdnanceDamage(msg.x1, msg.y1, msg.z1, shellKind, cal, false, ox, oy, oz, msg.peerId || null, hitInfo);
         if (this.network.isHost || this.network.mode === "offline") {
           this.cryptids.applyBulletHit(msg.x1, msg.y1, msg.z1, this.audio, cal >= 35, cal);
         }
@@ -431,13 +564,14 @@ KK.Game = class Game {
         const isAp = (sh === "ap" || sh === "ap140");
         const col = isAp ? 0x7df9ff : ((sh === "therm" || sh === "therm140") ? 0xff4500 : 0xff7b1c);
         this._spawnTracerBeam(msg.x0, msg.y0, msg.z0, msg.x1, msg.y1, msg.z1, col, cal >= 140 ? 0.22 : 0.14);
-        const d = Math.hypot((msg.x0 || 0) - this.vehicle.pos.x, (msg.z0 || 0) - this.vehicle.pos.z);
-        if (d < 720) {
+        const lp = this._getLiveListenerPos();
+        const d = Math.hypot((msg.x0 || 0) - lp.x, (msg.z0 || 0) - lp.z);
+        if (d < 1200) {
           if (cal >= 140 && this.audio.play140mmEtcBlast) this.audio.play140mmEtcBlast();
           else this.audio.playTank125mmBlast(cal);
-          const dImp = Math.hypot((msg.x1 || 0) - this.vehicle.pos.x, (msg.z1 || 0) - this.vehicle.pos.z);
-          if (dImp < 120 && this.audio.playShellWhistle) this.audio.playShellWhistle(cal);
-          this.cameraShake = Math.max(this.cameraShake, Math.max(0, 1 - d / 360) * 0.65);
+          const dImp = Math.hypot((msg.x1 || 0) - lp.x, (msg.z1 || 0) - lp.z);
+          if (dImp < 160 && this.audio.playShellWhistle) this.audio.playShellWhistle(cal);
+          this.cameraShake = Math.max(this.cameraShake, Math.max(0, 1 - d / 420) * 0.65);
         }
         this.particles.emitCrashBurst(msg.x1, msg.y1 + 0.8, msg.z1, isAp ? 0.75 : 2.2, "rock", this.weather.weather);
         if (d < 380) {
@@ -447,14 +581,16 @@ KK.Game = class Game {
         const ox = msg.ox !== undefined ? msg.ox : msg.x0;
         const oy = msg.oy !== undefined ? msg.oy : msg.y0;
         const oz = msg.oz !== undefined ? msg.oz : msg.z0;
-        this._applyIncomingOrdnanceDamage(msg.x1, msg.y1, msg.z1, sh, cal, false, ox, oy, oz, msg.peerId || null);
+        const hitInfo = msg.hp ? { hitPeerId: msg.hp, lx: msg.hlx, ly: msg.hly, lz: msg.hlz, part: msg.hpart, nx: msg.hnx, ny: msg.hny, nz: msg.hnz } : null;
+        this._applyIncomingOrdnanceDamage(msg.x1, msg.y1, msg.z1, sh, cal, false, ox, oy, oz, msg.peerId || null, hitInfo);
         if (this.network.isHost || this.network.mode === "offline") {
           this.cryptids.applyCannonHit(msg.x1, msg.y1, msg.z1, sh, this.audio, cal);
         }
       },
       onSmokePop: (msg) => {
         this._spawnSmokeScreenAt(msg.x, msg.y, msg.z, msg.yaw || 0);
-        if (Math.hypot((msg.x || 0) - this.vehicle.pos.x, (msg.z || 0) - this.vehicle.pos.z) < 280) this.audio.playSmokePop();
+        const lp = this._getLiveListenerPos();
+        if (Math.hypot((msg.x || 0) - lp.x, (msg.z || 0) - lp.z) < 280) this.audio.playSmokePop();
       },
       onCraterAdd: (msg) => {
         this.world.addCrater(msg.x, msg.z, msg.r || 6.0, msg.d || 1.8);
@@ -462,11 +598,39 @@ KK.Game = class Game {
       onGasExplode: (msg) => {
         if (this.gasStations) this.gasStations.detonateStation(msg.townId, this, true);
       },
+      onPlaneFlare: (msg) => {
+        if (this.planes && this.planes.spawnRemoteFlare) this.planes.spawnRemoteFlare(msg, this);
+      },
+      onPlaneCrash: (msg) => {
+        if (this.planes && this.planes.spawnRemoteCrash) this.planes.spawnRemoteCrash(msg, this);
+      },
+      onPoliceSync: (msg) => {
+        if (this._applyRemotePoliceSync) this._applyRemotePoliceSync(msg);
+      },
+      onPoliceHit: (msg) => {
+        if (this._applyRemotePoliceHit) this._applyRemotePoliceHit(msg);
+      },
+      onBountyEvent: (msg) => {
+        if (this._applyBountyEvent) this._applyBountyEvent(msg);
+      },
+      onHeistAlert: (msg) => {
+        const who = msg.callsign || "A driver";
+        const where = msg.townName || "an Oblast Armory";
+        if (this.ui) {
+          this.ui.toast(`🚨 DISPATCH: ${who} is holding up ${where} Armory!`, true);
+          this.ui.addChatLine("DISPATCH", `🚨 ${who} triggered an armed robbery at ${where}!`, true);
+        }
+      },
       onRocketFire: (msg) => {
         if (msg.peerId && this.network && msg.peerId === this.network.peerId) return;
+        if ((msg.kind === "AAM" || msg.kind === "AGM") && this.planes && this.planes.spawnRemoteMissile) {
+          this.planes.spawnRemoteMissile(msg, this);
+          return;
+        }
         this._spawnBallisticRocket(msg.x, msg.y, msg.z, msg.vx, msg.vy, msg.vz, false, msg.peerId || null);
-        if (Math.hypot((msg.x || 0) - this.vehicle.pos.x, (msg.z || 0) - this.vehicle.pos.z) < 420) this.audio.playKatyushaRocket();
-        if (Math.hypot((msg.x || 0) - this.vehicle.pos.x, (msg.z || 0) - this.vehicle.pos.z) < 280) {
+        const lp = this._getLiveListenerPos();
+        if (Math.hypot((msg.x || 0) - lp.x, (msg.z || 0) - lp.z) < 550) this.audio.playKatyushaRocket();
+        if (Math.hypot((msg.x || 0) - lp.x, (msg.z || 0) - lp.z) < 280) {
           const rkDir = new THREE.Vector3(msg.vx || 0, msg.vy || 0, msg.vz || 1).normalize();
           this.particles.emitMuzzleShockwave(new THREE.Vector3(msg.x || 0, msg.y || 0, msg.z || 0), rkDir, this.world, this.weather.weather, 0.95, true);
         }
@@ -493,10 +657,15 @@ KK.Game = class Game {
       onRemoteVehicleChange: (rp) => this._rebuildRemoteRig(rp),
       onPeerLeft: (pid, cs) => {
         const rp = this.network.remotePlayers.get(pid);
-        if (rp) { if (rp.rig) this.scene.remove(rp.rig.root); if (rp.avatar) this.scene.remove(rp.avatar); if (rp.trailerRig) this.scene.remove(rp.trailerRig.root); }
+        if (rp) {
+          if (rp.rig) { this.scene.remove(rp.rig.root); this._disposeObject3D(rp.rig.root); }
+          if (rp.avatar) { this.scene.remove(rp.avatar); this._disposeObject3D(rp.avatar); }
+          if (rp.trailerRig) { this.scene.remove(rp.trailerRig.root); this._disposeObject3D(rp.trailerRig.root); }
+        }
         if (this.entities && this.entities.removeRemoteWinch) this.entities.removeRemoteWinch(pid);
         if (this.boats && this.boats.removeRemoteBoat) this.boats.removeRemoteBoat(pid);
         if (this.skinwalker && this.skinwalker.removeRemote) this.skinwalker.removeRemote(pid);
+        if (this._clearRemotePoliceForPeer) this._clearRemotePoliceForPeer(pid);
         this.ui.addChatLine("DISPATCH", `${cs || pid} left the Oblast.`, true);
       },
       onConvoys: (convoys, evMsg) => {
@@ -504,18 +673,6 @@ KK.Game = class Game {
         if (this.ui.activeModal === "contracts") this.ui.renderContracts();
       }
     });
-
-    // Hook armor_hit_ack LAN feedback without modifying network.js
-    if (this.network && typeof this.network._handleMessage === "function") {
-      const _origHandleNetMsg = this.network._handleMessage.bind(this.network);
-      this.network._handleMessage = (msg) => {
-        if (msg && msg.type === "armor_hit_ack" && msg.targetPeerId === this.network.peerId) {
-          this._onArmorHitAck(msg);
-          return;
-        }
-        return _origHandleNetMsg(msg);
-      };
-    }
 
     if (this.account && this.account.username) this.network.callsign = this.account.username;
     const hostInput = document.getElementById("lan-host-input"), csInput = document.getElementById("lan-callsign-input");
@@ -542,13 +699,24 @@ KK.Game = class Game {
 
     window.__GAME__ = this;
     this.startMenu = new KK.StartMenu(this);
-    if (this.gfxPreset && this.gfxPreset !== 'high') this.setGraphicsPreset(this.gfxPreset, true);
+    let hasCustomPerf = false;
+    try { hasCustomPerf = !!localStorage.getItem("kk_perf_opts_v1"); } catch (_) {}
+    if (hasCustomPerf) {
+      if (this.gfxPreset === "potato") { KK.CHUNK_RADIUS = 1; this._shadowStride = 4; }
+      else if (this.gfxPreset === "low") { KK.CHUNK_RADIUS = 2; this._shadowStride = 4; }
+      else if (this.gfxPreset === "med") { KK.CHUNK_RADIUS = 3; this._shadowStride = 4; }
+      this._applyPerfOpts(true);
+    } else if (this.gfxPreset && this.gfxPreset !== "high") {
+      this.setGraphicsPreset(this.gfxPreset, true);
+    } else {
+      this._applyPerfOpts(true);
+    }
     this.lastTime = performance.now();
     this._loop = this._loop.bind(this);
     requestAnimationFrame(this._loop);
 
     setTimeout(() => {
-      this.ui.toast('Welcome to v18.3 ONLINE! 300 km/h Smooth Chunk Streaming, Opaque Wave Ocean, Pooled Searchlight, 4-Mode Boat Camera [C] & Museum-Grade Detailed Ships!');
+      this.ui.toast("Krasno-Kamenka Oblast v20.5 ONLINE — Press [O] for Options & Weak-PC Performance Tuning.");
     }, 650);
   }
 
@@ -754,6 +922,10 @@ KK.Game = class Game {
       claimedLandmarks: this.claimedLandmarks,
       ownedTrailers: this.ownedTrailers,
       ownedBoats: this.ownedBoats,
+      ownedPlanes: this.ownedPlanes || {},
+      ownedWeapons: this.ownedWeapons || { mosin: { mag: 5, reserve: 30 } },
+      characterProfile: this.characterProfile || KK.DEFAULT_CHARACTER,
+      progression: this.progression ? this.progression.exportSave() : null,
       tutorialV17Done: !!this.tutorialComplete
     };
   }
@@ -780,6 +952,22 @@ KK.Game = class Game {
     }
     if (d.ownedBoats && typeof d.ownedBoats === "object") {
       this.ownedBoats = Object.assign({ patrol: false, strela: false, serna: false, zubr: false }, d.ownedBoats);
+    }
+    if (d.ownedPlanes && typeof d.ownedPlanes === "object") {
+      this.ownedPlanes = Object.assign({ an2: false, pelikan: false, sokol700: false, su25: false, f15e: false, falke140: false }, d.ownedPlanes);
+    }
+    if (d.progression && this.progression) {
+      this.progression.loadSave(d.progression);
+    }
+    if (d.ownedWeapons && typeof d.ownedWeapons === "object") {
+      this.ownedWeapons = Object.assign({ mosin: { mag: 5, reserve: 30 } }, d.ownedWeapons);
+    } else if (!this.ownedWeapons || !this.ownedWeapons.mosin) {
+      this.ownedWeapons = Object.assign({ mosin: { mag: 5, reserve: 30 } }, this.ownedWeapons || {});
+    }
+    if (d.characterProfile && typeof d.characterProfile === "object") {
+      this.characterProfile = Object.assign({}, KK.DEFAULT_CHARACTER || {}, this.characterProfile || {}, d.characterProfile);
+      try { localStorage.setItem("kk_char_profile_v1", JSON.stringify(this.characterProfile)); } catch (_) {}
+      if (this.localAvatar && this.scene) this.rebuildLocalAvatar();
     }
     if (d.ownedVehicles && typeof d.ownedVehicles === "object") {
       const nextOwned = {};
@@ -966,6 +1154,437 @@ KK.Game = class Game {
     this.ui.renderAccountModal();
   }
 
+  // ==========================================================================
+  // v18.5 CHARACTER CUSTOMIZATION, HANDHELD FIREARMS & RADIAL INTERACTION WHEEL
+  // ==========================================================================
+  rebuildLocalAvatar() {
+    if (!this.scene) return;
+    const prevVis = this.localAvatar ? this.localAvatar.visible : false;
+    const prevPos = this.localAvatar ? this.localAvatar.position.clone() : new THREE.Vector3();
+    const prevRotY = this.localAvatar ? this.localAvatar.rotation.y : 0;
+    if (this.localAvatar) {
+      this.scene.remove(this.localAvatar);
+      if (this._disposeObject3D) this._disposeObject3D(this.localAvatar);
+    }
+    const cs = (this.network && this.network.callsign) ? this.network.callsign : "YOU";
+    this.localAvatar = KK.VehicleBuilder.buildHumanAvatar(cs, null, this.characterProfile);
+    this.localAvatar.position.copy(prevPos);
+    this.localAvatar.rotation.y = prevRotY;
+    this.localAvatar.visible = prevVis;
+    if (this.equippedWeaponId && this.localAvatar.userData && this.localAvatar.userData.setEquippedWeapon) {
+      this.localAvatar.userData.setEquippedWeapon(this.equippedWeaponId);
+    }
+    this.scene.add(this.localAvatar);
+  }
+
+  applyCharacterProfile(partial) {
+    if (!this.characterProfile) this.characterProfile = Object.assign({}, KK.DEFAULT_CHARACTER || {});
+    Object.assign(this.characterProfile, partial || {});
+    // Keep face expression matched to selected gender if gender toggled
+    const faces = KK.CHARACTER_FACES || [];
+    const curFace = faces.find((f) => f.id === this.characterProfile.faceId);
+    if (!curFace || curFace.gender !== this.characterProfile.gender) {
+      const firstMatch = faces.find((f) => f.gender === this.characterProfile.gender);
+      if (firstMatch) this.characterProfile.faceId = firstMatch.id;
+    }
+    try { localStorage.setItem("kk_char_profile_v1", JSON.stringify(this.characterProfile)); } catch (_) {}
+    this.rebuildLocalAvatar();
+    this._saveProgress(false);
+    this._forceCharSync = true;
+  }
+
+  buyWeapon(wid) {
+    const w = KK.WEAPONS && KK.WEAPONS[wid];
+    if (!w) return;
+    if (!this.ownedWeapons) this.ownedWeapons = { mosin: { mag: 5, reserve: 30 } };
+    if (this.ownedWeapons[wid]) {
+      this.equipWeapon(wid);
+      return;
+    }
+    if (this.money < w.price) {
+      this.ui.toast(`Need $${w.price.toLocaleString()} to buy ${w.name}!`, true);
+      return;
+    }
+    this.money -= w.price;
+    const initReserve = Math.max(0, (w.starterAmmo || (w.magSize * 2)) - w.magSize);
+    this.ownedWeapons[wid] = { mag: w.magSize, reserve: initReserve };
+    if (this.audio) this.audio.playCash();
+    this._saveProgress(true);
+    this.ui.toast(`🔫 Purchased ${w.name} (+${w.magSize + initReserve} rds)! Equip anytime from [E] Inventory.`);
+    if (this.ui.activeModal === "garage") this.ui.renderGarage();
+    if (this.ui.activeModal === "inventory") this.ui.renderInventory();
+  }
+
+  buyWeaponAmmo(wid) {
+    const w = KK.WEAPONS && KK.WEAPONS[wid];
+    if (!w) return;
+    if (!this.ownedWeapons || !this.ownedWeapons[wid]) {
+      this.ui.toast(`Buy ${w.name} first!`, true);
+      return;
+    }
+    const packPrice = w.ammoPrice || 200;
+    const packQty = w.ammoPack || 20;
+    if (this.money < packPrice) {
+      this.ui.toast(`Need $${packPrice.toLocaleString()} for ${w.caliber} ammo pack!`, true);
+      return;
+    }
+    this.money -= packPrice;
+    this.ownedWeapons[wid].reserve = (this.ownedWeapons[wid].reserve || 0) + packQty;
+    if (this.audio) this.audio.playCash();
+    this._saveProgress(true);
+    this.ui.toast(`📦 Bought +${packQty} rds for ${w.name} (${this.ownedWeapons[wid].reserve} reserve)!`);
+    if (this.ui.activeModal === "garage") this.ui.renderGarage();
+    if (this.ui.activeModal === "inventory") this.ui.renderInventory();
+  }
+
+  equipWeapon(wid) {
+    if (!wid) {
+      this.equippedWeaponId = null;
+      this.footAiming = false;
+      this.footFireHeld = false;
+      this._gunReloadTimer = 0;
+      this.mouseFireHeld = false;
+      if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.setEquippedWeapon) {
+        this.localAvatar.userData.setEquippedWeapon(null);
+      }
+      this.ui.toast("✋ Weapon holstered — Right-Click opens Radial Interaction Circle!");
+      if (this.ui.activeModal === "inventory") this.ui.renderInventory();
+      if (this.ui.activeModal === "garage") this.ui.renderGarage();
+      return;
+    }
+    if (!this.ownedWeapons || !this.ownedWeapons[wid] || !KK.WEAPONS[wid]) {
+      this.ui.toast("You do not own this firearm yet! Visit any Town Garage → Gun Shop.", true);
+      return;
+    }
+    this.equippedWeaponId = wid;
+    this.footAiming = false;
+    this.footFireHeld = false;
+    this._gunReloadTimer = 0;
+    this.closeRadialEmoteWheel();
+    if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.setEquippedWeapon) {
+      this.localAvatar.userData.setEquippedWeapon(wid);
+    }
+    if (this.audio && this.audio.playWrench) this.audio.playWrench();
+    const w = KK.WEAPONS[wid];
+    const st = this.ownedWeapons[wid];
+    if (this.ui.activeModal === "inventory") this.ui.closeModal();
+    else if (this.ui.activeModal === "garage") this.ui.renderGarage();
+    this.ui.toast(`🔫 Equipped ${w.name} (${st.mag}/${st.reserve}) — [LMB] Fire • [RMB] Aim • [R] Reload`);
+  }
+
+  reloadEquippedWeapon() {
+    if (this.playerDead || !this.onFoot || !this.equippedWeaponId || (this.playerParachute && this.playerParachute.active)) return;
+    const w = KK.WEAPONS && KK.WEAPONS[this.equippedWeaponId];
+    const st = this.ownedWeapons && this.ownedWeapons[this.equippedWeaponId];
+    if (!w || !st) return;
+    if (this._gunReloadTimer > 0) return;
+    if (st.mag >= w.magSize) { this.ui.toast(`${w.name} magazine is already full!`); return; }
+    if ((st.reserve || 0) <= 0) { this.ui.toast(`Out of ${w.caliber} ammo! Buy ammo at any Town Gun Shop.`, true); return; }
+    this._gunReloadTotal = w.reloadTime || 2.0;
+    this._gunReloadTimer = this._gunReloadTotal;
+    this._gunReloadStage = 0;
+    this._gunBoltTimer = 0;
+    if (this.audio) {
+      if (this.audio.playGunMechClick) this.audio.playGunMechClick(this.equippedWeaponId === "mosin" ? "bolt_open" : "mag_out");
+      else if (this.audio.playWrench) this.audio.playWrench();
+    }
+    this.ui.toast(`🔄 Reloading ${w.name} (${this._gunReloadTotal.toFixed(1)}s)...`);
+  }
+
+  fireEquippedWeapon() {
+    if (this.playerDead || !this.onFoot || this.ridingWithPeerId || this.ridingPlanePeerId || !this.equippedWeaponId || (this.playerParachute && this.playerParachute.active)) return;
+    const w = KK.WEAPONS && KK.WEAPONS[this.equippedWeaponId];
+    const st = this.ownedWeapons && this.ownedWeapons[this.equippedWeaponId];
+    if (!w || !st) return;
+    if (this._gunReloadTimer > 0 || this._gunFireCd > 0) return;
+    if ((st.mag || 0) <= 0) {
+      if ((st.reserve || 0) > 0) this.reloadEquippedWeapon();
+      else {
+        this._gunFireCd = 0.35;
+        this.ui.toast(`*CLICK* ${w.name} empty! Restock at any Town Gun Shop.`, true);
+      }
+      return;
+    }
+
+    st.mag--;
+    this._gunFireCd = w.fireInterval || 0.25;
+    this._gunBoltTotal = (this.equippedWeaponId === "mosin") ? 0.82 : (this.equippedWeaponId === "toz34" ? 0.12 : 0.20);
+    this._gunBoltTimer = this._gunBoltTotal;
+    this._gunBoltStage = 0;
+    if (this.progression) this.progression.unlock("mosin_shot");
+    const dmgVal = w.damage || 35;
+    const calMm = parseFloat(String(w.caliber || "7.62")) || 7.62;
+    const recoilAmt = dmgVal >= 70 ? 0.055 : (w.pellets > 1 ? 0.065 : (w.auto ? 0.022 : 0.032));
+
+    // v19.8 PHYSICALLY HONEST BARREL-LINE BALLISTICS (Zero Magic Bullets!):
+    // If aiming (ADS), align character facing & vertical barrel pitch to crosshair first;
+    // then extract the EXACT 3D world muzzle tip & barrel forward vector!
+    if (this.footAiming) {
+      this.playerFoot.yaw = this.camOrbitYaw;
+      this.footAimPitch = Math.max(-1.05, Math.min(1.15, -this.camOrbitPitch));
+    } else {
+      this.footAimPitch = Math.max(-1.05, Math.min(1.15, -this.camOrbitPitch));
+    }
+    if (this.localAvatar && this.localAvatar.userData) {
+      this.world.toLocal(this.playerFoot.x, this.playerFoot.y, this.playerFoot.z, this.localAvatar.position);
+      this.localAvatar.rotation.y = this.playerFoot.yaw;
+      if (this.localAvatar.userData.animate) {
+        this.localAvatar.userData.animate(this.playerFoot.walkPhase || 0, false, false, false, false, this.equippedWeaponId, {
+          isAiming: this.footAiming, aimPitch: this.footAimPitch, isJumping: this._footJumpY > 0.08
+        });
+      }
+    }
+
+    const muzzleLocal = this._tmpMuzzle.set(0, 0, 0);
+    const barrelDir = this._tmpBarrelDir.set(0, 0, 1);
+    let ox, oy, oz;
+    if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.getMuzzleWorldRay &&
+        this.localAvatar.userData.getMuzzleWorldRay(muzzleLocal, barrelDir)) {
+      ox = muzzleLocal.x + this.world.originX;
+      oy = muzzleLocal.y;
+      oz = muzzleLocal.z + this.world.originZ;
+    } else {
+      const sinY = Math.sin(this.playerFoot.yaw), cosY = Math.cos(this.playerFoot.yaw);
+      const cp = Math.cos(this.footAimPitch || 0), sp = Math.sin(this.footAimPitch || 0);
+      barrelDir.set(sinY * cp, sp, cosY * cp).normalize();
+      ox = this.playerFoot.x + sinY * 0.65 - cosY * 0.24;
+      oy = this.playerFoot.y + 1.38;
+      oz = this.playerFoot.z + cosY * 0.65 + sinY * 0.24;
+    }
+
+    if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.triggerWeaponFlash) {
+      this.localAvatar.userData.triggerWeaponFlash();
+    }
+    // Eject golden brass shell casing arc to the right of the breech (toggleable via FX Trails!)
+    if (this.particles && (!this.perfOpts || this.perfOpts.fxTrails !== false)) {
+      const rX = -Math.cos(this.playerFoot.yaw), rZ = Math.sin(this.playerFoot.yaw);
+      this.particles.emitRGB(
+        ox - barrelDir.x * 0.28 + rX * 0.08, oy + 0.03, oz - barrelDir.z * 0.28 + rZ * 0.08,
+        rX * (1.8 + Math.random() * 1.1), 1.6 + Math.random() * 0.9, rZ * (1.8 + Math.random() * 1.1),
+        0.98, 0.80, 0.24, 0.42, -9.8, 0.35
+      );
+    }
+    if (this.audio) {
+      if (this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(calMm, 0);
+      else if (this.audio.playKPVTShot) this.audio.playKPVTShot(Math.min(18, Math.max(6.5, calMm * 1.15)));
+    }
+    if (!this.perfOpts || this.perfOpts.screenShake !== false) {
+      this.cameraShake = Math.max(this.cameraShake || 0, recoilAmt * 2.4);
+    }
+    this._gunRecoilKick = Math.min(0.14, (this._gunRecoilKick || 0) + recoilAmt * 0.65);
+    this.camOrbitPitch = Math.max(-0.85, this.camOrbitPitch - recoilAmt * 0.32);
+
+    const pellets = w.pellets || 1;
+    const range = w.range || 180;
+    const spread = (w.spread || 0.01) * (this.footAiming ? 0.35 : 1.0);
+    let bestHitTag = null;
+    let bestHitKind = null;
+
+    for (let p = 0; p < pellets; p++) {
+      const dx = barrelDir.x + (Math.random() - 0.5) * spread * 2;
+      const dy = barrelDir.y + (Math.random() - 0.5) * spread * 2;
+      const dz = barrelDir.z + (Math.random() - 0.5) * spread * 2;
+      const dl = Math.hypot(dx, dy, dz) || 1;
+      const rx = dx / dl, ry = dy / dl, rz = dz / dl;
+
+      let bestT = range;
+      let hitEntity = null;
+
+      // 1. Check Cryptid hits along barrel ray
+      if (this.cryptids && this.cryptids.allList) {
+        for (const c of this.cryptids.allList) {
+          if (c.state === "dormant") continue;
+          const cx = c.gx, cy = (c.gy || 0) + (c.hitH || 2.8), cz = c.gz;
+          const vx = cx - ox, vy = cy - oy, vz = cz - oz;
+          const proj = vx * rx + vy * ry + vz * rz;
+          if (proj < 0.8 || proj > bestT) continue;
+          const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+          const rad = c.kind === "godzilla" ? 12.0 : (c.kind === "sandworm" ? 6.5 : 3.2);
+          if (perp2 < rad * rad) {
+            bestT = proj;
+            hitEntity = { kind: "cryptid", obj: c };
+          }
+        }
+      }
+
+      // 2. Check Remote Player hits along barrel ray
+      if (this.network && this.network.remotePlayers) {
+        for (const [pid, rp] of this.network.remotePlayers.entries()) {
+          const tx = rp.onFoot ? (rp.footX || rp.gx) : rp.gx;
+          const ty = (rp.onFoot ? (rp.footY || rp.gy) : rp.gy) + 1.1;
+          const tz = rp.onFoot ? (rp.footZ || rp.gz) : rp.gz;
+          const vx = tx - ox, vy = ty - oy, vz = tz - oz;
+          const proj = vx * rx + vy * ry + vz * rz;
+          if (proj < 0.8 || proj > bestT) continue;
+          const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+          const rad = rp.onFoot ? 1.1 : 2.5;
+          if (perp2 < rad * rad) {
+            bestT = proj;
+            hitEntity = { kind: "remote", pid, rp };
+          }
+        }
+      }
+
+      // 2B. Check Militia Patrol Vehicles along barrel ray!
+      if (this.militiaPatrols && this.militiaPatrols.length > 0) {
+        for (const pat of this.militiaPatrols) {
+          if (pat.dead) continue;
+          const vx = pat.gx - ox, vy = (pat.gy + 1.1) - oy, vz = pat.gz - oz;
+          const proj = vx * rx + vy * ry + vz * rz;
+          if (proj < 0.8 || proj > bestT) continue;
+          const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+          if (perp2 < 2.2 * 2.2) {
+            bestT = proj;
+            hitEntity = { kind: "patrol", pat };
+          }
+        }
+      }
+
+      // 2C. Check Town NPCs along barrel ray (Shootable with Militia Fines + Wanted Level!)
+      let npcHit = null;
+      if (this.townNpcs && this.townNpcs.applyBulletHit) {
+        npcHit = this.townNpcs.applyBulletHit(ox, oy, oz, rx, ry, rz, bestT, dmgVal, this.audio, this.particles, this.ui, this, w.name);
+        if (npcHit && npcHit.hit) {
+          bestT = npcHit.t;
+          hitEntity = { kind: "npc", npcHit };
+        }
+      }
+
+      // 2D. Check Own Vehicle hits along barrel ray (Shoot out your own tires, glass, headlights, engine & body!)
+      if (this.vehicle && this._raycastLocalVehicle) {
+        const ownHit = this._raycastLocalVehicle(ox, oy, oz, rx, ry, rz, bestT);
+        if (ownHit && ownHit.t < bestT) {
+          bestT = ownHit.t;
+          hitEntity = { kind: "own_car", ownHit };
+        }
+      }
+
+      // 3. Check Terrain intersection
+      const steps = 16;
+      for (let s = 1; s <= steps; s++) {
+        const tS = (s / steps) * bestT;
+        const px = ox + rx * tS, py = oy + ry * tS, pz = oz + rz * tS;
+        const th = this.world.getTerrainInfo(px, pz, false).height;
+        if (py <= th) {
+          bestT = tS;
+          hitEntity = { kind: "terrain" };
+          break;
+        }
+      }
+
+      const hx = ox + rx * bestT, hy = oy + ry * bestT, hz = oz + rz * bestT;
+      if (this._spawnTracerBeam) {
+        this._spawnTracerBeam(ox, oy, oz, hx, hy, hz, dmgVal >= 70 ? 0xffd166 : 0xffe89e, pellets > 1 ? 0.025 : 0.036);
+      }
+
+      if (hitEntity && hitEntity.kind === "cryptid") {
+        if (this.cryptids && this.cryptids.applyBulletHit) {
+          this.cryptids.applyBulletHit(hx, hy, hz, this.audio, dmgVal >= 65, Math.max(calMm, dmgVal * 0.28));
+        }
+        bestHitKind = dmgVal >= 70 ? "crit" : "pen";
+        bestHitTag = `HIT -${dmgVal}`;
+      } else if (hitEntity && hitEntity.kind === "own_car") {
+        const resC = this._applyGunHitToLocalVehicle(hx, hy, hz, rx, ry, rz, dmgVal, calMm, hitEntity.ownHit, w.name);
+        bestHitKind = resC.ricochet ? "ricochet" : (resC.crit ? "crit" : "pen");
+        bestHitTag = resC.tag;
+      } else if (hitEntity && hitEntity.kind === "npc") {
+        bestHitKind = "crit";
+        bestHitTag = `NPC HIT (FINE!)`;
+      } else if (hitEntity && hitEntity.kind === "patrol") {
+        this._damageMilitiaPatrolsAt(hx, hy, hz, 3.2, dmgVal);
+        bestHitKind = "pen";
+        bestHitTag = `MILITIA -${dmgVal}`;
+      } else if (hitEntity && hitEntity.kind === "remote") {
+        if (this.network && this.network.sendCarBump) {
+          this.network.sendCarBump(hitEntity.pid, rx * 3.5, 1.8, rz * 3.5, 0.8);
+        }
+        if (hitEntity.rp && hitEntity.rp.bounty > 0 && this.network && this.network.send) {
+          this.network.send({ type: "bounty_event", action: "claim", targetPeerId: hitEntity.pid, hunterPeerId: this.network.peerId, hunterCallsign: this.network.callsign, amount: hitEntity.rp.bounty });
+        }
+        bestHitKind = "pen";
+        bestHitTag = `TAGGED ${hitEntity.rp.callsign || "PLAYER"}`;
+      } else if (this.particles) {
+        this.particles.emitCrashBurst(hx, hy + 0.1, hz, 0.25, "rock", this.weather ? this.weather.weather : "clear");
+      }
+    }
+
+    if (bestHitTag && this.showCombatHitmarker) {
+      this.showCombatHitmarker(bestHitKind || "pen", bestHitTag);
+    }
+    // Broadcast firearm shot over multiplayer
+    if (this.network && this.network.send) {
+      const ex = ox + barrelDir.x * Math.min(range, 140);
+      const ey = oy + barrelDir.y * Math.min(range, 140);
+      const ez = oz + barrelDir.z * Math.min(range, 140);
+      this.network.send({ type: "weapon_fire", x0: ox, y0: oy, z0: oz, x1: ex, y1: ey, z1: ez, cal: calMm });
+    }
+    if (st.mag <= 0 && (st.reserve || 0) > 0) {
+      this.reloadEquippedWeapon();
+    }
+  }
+
+  openRadialEmoteWheel(screenX, screenY) {
+    const el = document.getElementById("radial-emote-wheel");
+    if (!el) return;
+    if (document.pointerLockElement && document.exitPointerLock) {
+      try { document.exitPointerLock(); } catch (_) {}
+    }
+    this._radialWheelOpen = true;
+    const cx = Math.max(135, Math.min(window.innerWidth - 135, screenX || window.innerWidth * 0.5));
+    const cy = Math.max(135, Math.min(window.innerHeight - 135, screenY || window.innerHeight * 0.5));
+    el.style.left = cx + "px";
+    el.style.top = cy + "px";
+    const centerBtn = document.getElementById("radial-center-btn");
+    if (centerBtn) {
+      centerBtn.innerHTML = "<span>✕</span><small>CLOSE</small>";
+    }
+    el.classList.remove("hidden");
+  }
+
+  closeRadialEmoteWheel() {
+    this._radialWheelOpen = false;
+    const el = document.getElementById("radial-emote-wheel");
+    if (el) el.classList.add("hidden");
+  }
+
+  selectRadialEmote(action) {
+    this.closeRadialEmoteWheel();
+    if (!this.onFoot || action === "close") return;
+    if (this.progression) this.progression.unlock("social_emote");
+    if (action === "wave") {
+      this.onFootEmote = "wave"; this.onFootEmoteTimer = 2.4;
+      this.ui.toast("👋 Waving!");
+    } else if (action === "salute") {
+      this.onFootEmote = "salute"; this.onFootEmoteTimer = 2.6;
+      this.ui.toast("🫡 Military Salute!");
+    } else if (action === "kick") {
+      this.onFootEmote = "kick"; this.onFootEmoteTimer = 0.78;
+      let kickedName = null;
+      if (this.network && this.network.remotePlayers) {
+        for (const [pid, rp] of this.network.remotePlayers.entries()) {
+          if (!rp.onFoot || rp.ridingWithPeerId) continue;
+          const dK = Math.hypot((rp.gx || 0) - this.playerFoot.x, (rp.gz || 0) - this.playerFoot.z);
+          if (dK < 3.0) {
+            kickedName = rp.callsign || "a friend";
+            const kx = ((rp.gx || 0) - this.playerFoot.x) / Math.max(0.2, dK);
+            const kz = ((rp.gz || 0) - this.playerFoot.z) / Math.max(0.2, dK);
+            if (this.network.sendCarBump) this.network.sendCarBump(pid, kx * 10.5, 5.5, kz * 10.5, 2.5);
+            if (this.audio) this.audio.playImpact(0.45);
+            break;
+          }
+        }
+      }
+      this.ui.toast(kickedName ? `🦵 Kicked ${kickedName}!` : "🦵 High Kick!");
+    } else if (action === "dance") {
+      this.onFootEmote = "dance"; this.onFootEmoteTimer = 4.8;
+      this.ui.toast("🕺 Oblast Dance!");
+    } else if (action === "squat") {
+      this.onFootEmote = (this.onFootEmote === "squat" && this.onFootEmoteTimer > 0) ? null : "squat";
+      this.onFootEmoteTimer = this.onFootEmote ? 8.0 : 0;
+      this.ui.toast(this.onFootEmote ? "🇷🇺 Slav Squat (Heels on Ground!)" : "Stood up.");
+    }
+  }
+
   _bindInputs() {
     window.addEventListener("resize", () => {
       this.camera.aspect = window.innerWidth / window.innerHeight;
@@ -973,20 +1592,71 @@ KK.Game = class Game {
       this.renderer.setSize(window.innerWidth, window.innerHeight);
     });
     this.canvas.addEventListener("contextmenu", (e) => e.preventDefault());
+    this.canvas.addEventListener("dblclick", (e) => {
+      if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
+      this.camOrbitYaw = 0;
+      this.camOrbitPitch = 0;
+      this.camZoom = 1.0;
+    });
     this.canvas.addEventListener("mousedown", (e) => {
       this.audio.init();
-      if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
+      if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen) || this.playerDead) return;
       const vid = this.vehicle ? this.vehicle.vState.vehicleId : "";
-      const isP140 = (!this.onFoot && !this.ridingWithPeerId && vid === "pzkpfw_140a4");
-      const isT72 = (!this.onFoot && !this.ridingWithPeerId && (vid === "t72" || vid === "harimau" || isP140));
-      const isBm21 = (!this.onFoot && !this.ridingWithPeerId && vid === "bm21");
-      const isShilka = (!this.onFoot && !this.ridingWithPeerId && vid === "shilka");
-      const isArmedBtr = (!this.onFoot && !this.ridingWithPeerId && (vid === "komodo_turret" || vid === "komodo_std" || (vid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
+      const inGroundVeh = !this.onFoot && !this.ridingWithPeerId && !(this.planes && this.planes.activePlane) && !(this.boats && this.boats.activeBoat);
+      const isP140 = (inGroundVeh && vid === "pzkpfw_140a4");
+      const isT72 = (inGroundVeh && (vid === "t72" || vid === "harimau" || isP140));
+      const isBm21 = (inGroundVeh && vid === "bm21");
+      const isShilka = (inGroundVeh && vid === "shilka");
+      const isArmedBtr = (inGroundVeh && (vid === "komodo_turret" || vid === "komodo_std" || (vid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
       const isArmed = isT72 || isBm21 || isShilka || isArmedBtr;
 
-      if (e.button === 0) {
+      const requestLock = () => {
         if (!this.pointerLocked && this.canvas.requestPointerLock) {
           try { const pl = this.canvas.requestPointerLock(); if (pl && typeof pl.catch === "function") pl.catch(() => {}); } catch (err) {}
+        }
+      };
+
+      if (e.button === 0) {
+        // UNIVERSAL MOUSE LOCK IN PLANES: Clicking LMB locks pointer for effortless 360° orbit / cockpit head-look!
+        if (this.planes && this.planes.activePlane) {
+          requestLock();
+          if (this.planes.activePlane.spec.military) {
+            this._planeCannonHeld = true;
+            this.planes.fireCannon(this.planes.activePlane, this);
+          } else {
+            this.isDraggingMouse = true;
+          }
+          return;
+        }
+        // UNIVERSAL MOUSE LOCK IN BOATS: Clicking LMB locks pointer for smooth helm / ship orbit!
+        if (this.boats && this.boats.activeBoat) {
+          requestLock();
+          this.isDraggingMouse = true;
+          return;
+        }
+        // UNIVERSAL MOUSE LOCK ON FOOT (OUTSIDE CAR, UNARMED, ARMED & PARACHUTING!):
+        if (this.onFoot && !this.ridingWithPeerId && !this.ridingPlanePeerId) {
+          if (this._radialWheelOpen) {
+            this.closeRadialEmoteWheel();
+            requestLock();
+            return;
+          }
+          requestLock();
+          if (this.playerParachute && this.playerParachute.active) {
+            this.isDraggingMouse = true;
+            return;
+          }
+          if (this.equippedWeaponId) {
+            const wDef = KK.WEAPONS && KK.WEAPONS[this.equippedWeaponId];
+            if (wDef && wDef.auto) this.footFireHeld = true;
+            this.fireEquippedWeapon();
+            return;
+          }
+          this.isDraggingMouse = true;
+          return;
+        }
+        if (!this.pointerLocked && this.canvas.requestPointerLock) {
+          requestLock();
           if (!isArmed) this.isDraggingMouse = true;
           return;
         }
@@ -1008,28 +1678,70 @@ KK.Game = class Game {
         e.preventDefault();
         if (isArmed) this.toggleTurretFreeze();
       } else if (e.button === 2) {
+        // AVIATION ORDNANCE + MOUSE LOCK: RMB fires rockets/missiles on military warplanes, or locks mouse on civil planes!
+        if (this.planes && this.planes.activePlane) {
+          requestLock();
+          if (this.planes.activePlane.spec.military) {
+            this.planes.fireOrdnance(this.planes.activePlane, this);
+          } else {
+            this.isDraggingMouse = true;
+          }
+          return;
+        }
+        // BOAT MODE RMB: Also locks pointer for helm / orbit view!
+        if (this.boats && this.boats.activeBoat) {
+          requestLock();
+          this.isDraggingMouse = true;
+          return;
+        }
+        // ON-FOOT RIGHT-CLICK:
+        // - Armed: toggles Aim Down Sights (ADS) & locks pointer!
+        // - Unarmed: opens / toggles Radial Emote Wheel (exiting pointer lock cleanly so you can click emotes)!
+        if (this.onFoot && !this.ridingWithPeerId && !this.ridingPlanePeerId) {
+          if (this.playerParachute && this.playerParachute.active) {
+            requestLock();
+            this.isDraggingMouse = true;
+            return;
+          }
+          if (this.equippedWeaponId) {
+            this.footAiming = !this.footAiming;
+            if (this.footAiming) requestLock();
+            if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+            return;
+          }
+          if (this._radialWheelOpen) {
+            this.closeRadialEmoteWheel();
+            requestLock();
+            return;
+          }
+          this.openRadialEmoteWheel(e.clientX, e.clientY);
+          return;
+        }
         if (isArmed) {
           // v15.1 TOGGLE SCOPE: Click Right-Mouse once to aim, click again to exit!
           this.mouseAimHeld = !this.mouseAimHeld;
-          if (this.mouseAimHeld && !this.pointerLocked && this.canvas.requestPointerLock) {
-            try { const pl = this.canvas.requestPointerLock(); if (pl && typeof pl.catch === "function") pl.catch(() => {}); } catch (err) {}
-          }
+          if (this.mouseAimHeld) requestLock();
         } else {
+          requestLock();
           this.isDraggingMouse = true;
         }
       }
     });
     document.addEventListener("pointerlockchange", () => {
       this.pointerLocked = (document.pointerLockElement === this.canvas);
-      if (!this.pointerLocked) { this.mouseFireHeld = false; this.mouseAimHeld = false; this.coaxFireHeld = false; }
+      if (!this.pointerLocked) { this.mouseFireHeld = false; this.mouseAimHeld = false; this.coaxFireHeld = false; this.footFireHeld = false; this.footAiming = false; }
       const ret = document.getElementById("aim-reticle");
-      if (ret) ret.classList.toggle("hidden", !this.pointerLocked);
+      if (ret) {
+        const inPlaneOrBoat = !!(this.ridingPlanePeerId || (this.planes && this.planes.activePlane) || (this.boats && this.boats.activeBoat));
+        const showRet = !inPlaneOrBoat && (this.footAiming || (this.pointerLocked && (!this.onFoot || !!this.equippedWeaponId)));
+        ret.classList.toggle("hidden", !showRet);
+      }
     });
     window.addEventListener("mouseup", (e) => {
-      if (e.button === 0) this.mouseFireHeld = false;
+      if (e.button === 0) { this.mouseFireHeld = false; this._planeCannonHeld = false; this.footFireHeld = false; }
       this.isDraggingMouse = false;
     });
-    window.addEventListener("blur", () => { this.mouseFireHeld = false; this.mouseAimHeld = false; this.coaxFireHeld = false; this.isDraggingMouse = false; });
+    window.addEventListener("blur", () => { this.mouseFireHeld = false; this._planeCannonHeld = false; this.mouseAimHeld = false; this.coaxFireHeld = false; this.footFireHeld = false; this.footAiming = false; this.isDraggingMouse = false; });
     this.canvas.addEventListener("wheel", (e) => {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
       if (this.mouseAimHeld || (this.camMode === 3 && !this.onFoot && !this.ridingWithPeerId)) return;
@@ -1038,17 +1750,22 @@ KK.Game = class Game {
     }, { passive: false });
     window.addEventListener("mousemove", (e) => {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
-      if (!this.pointerLocked && !this.isDraggingMouse && !this.mouseAimHeld) return;
-      const sens = this.mouseAimHeld ? 0.55 : 1.0;
+      const inPlane = !!(this.ridingPlanePeerId || (this.planes && this.planes.activePlane));
+      const armedOnFoot = !!(this.onFoot && this.equippedWeaponId && !this._radialWheelOpen && !this.ridingWithPeerId && !this.ridingPlanePeerId && !(this.playerParachute && this.playerParachute.active));
+      // In planes OR holding a firearm on foot, moving the mouse freely aims/pitches up & down even without dragging!
+      if (!inPlane && !armedOnFoot && !this.pointerLocked && !this.isDraggingMouse && !this.mouseAimHeld) return;
+      const sens = this.mouseAimHeld ? 0.55 : ((inPlane || armedOnFoot) && !this.pointerLocked && !this.isDraggingMouse ? 0.72 : 1.0);
       this.camOrbitYaw -= e.movementX * 0.0048 * sens;
       if (this.mouseAimHeld) {
         const mvId = this.vehicle ? this.vehicle.vState.vehicleId : "";
         const isTankLim = (mvId === "t72" || mvId === "harimau" || mvId === "pzkpfw_140a4");
         const minEl = isTankLim ? -0.12 : -0.14;
-        const maxEl = (mvId === "bm21" || mvId === "shilka") ? 0.78 : (isTankLim ? 0.32 : 0.55);
+        const maxEl = (mvId === "shilka") ? 1.48 : (mvId === "bm21" ? 0.78 : (isTankLim ? 0.32 : 0.55));
         this.btrAimPitch = Math.max(minEl, Math.min(maxEl, this.btrAimPitch - e.movementY * 0.0036 * sens));
       } else {
-        this.camOrbitPitch = Math.max(-0.85, Math.min(1.05, this.camOrbitPitch + e.movementY * 0.0042 * sens));
+        const minP = inPlane ? -1.25 : (armedOnFoot ? -1.10 : -0.85);
+        const maxP = inPlane ?  1.32 : (armedOnFoot ?  1.05 :  1.05);
+        this.camOrbitPitch = Math.max(minP, Math.min(maxP, this.camOrbitPitch + e.movementY * 0.0042 * sens));
       }
     });
 
@@ -1060,7 +1777,20 @@ KK.Game = class Game {
     });
     window.addEventListener("keydown", (e) => {
       if (e.code === "Semicolon" && !this.ui.activeModal && !(this.startMenu && this.startMenu.isOpen)) {
-        e.preventDefault(); this.toggleArmorViewer(); return;
+        e.preventDefault();
+        if (this.planes && this.planes.activePlane) {
+          this.planes.toggleArmorViewer(this.planes.activePlane, this);
+          return;
+        }
+        if (this.progression) this.progression.unlock("armor_inspector");
+        this.toggleArmorViewer(); return;
+      }
+      if (e.code === "Comma" && !this.ui.activeModal && !(this.startMenu && this.startMenu.isOpen)) {
+        if (this.planes && this.planes.activePlane) {
+          e.preventDefault();
+          this.planes.toggleAerobaticSmoke(this.planes.activePlane, this);
+          return;
+        }
       }
       if (e.code === "Backquote" && !this.ui.activeModal && !(this.startMenu && this.startMenu.isOpen)) {
         e.preventDefault(); this.toggleFcsLaser(); return;
@@ -1090,11 +1820,42 @@ KK.Game = class Game {
       }
       if (this.ui.activeModal) { if (code === "KeyE" && this.ui.activeModal === "inventory") this.ui.closeModal(); else if (code === "Tab" && this.ui.activeModal === "players") { e.preventDefault(); this.ui.closeModal(); } return; }
 
-      // 1. UNIVERSAL INTERACT [F] (Shift+F always force-exits/enters vehicle!)
+      // 1. UNIVERSAL INTERACT [F] (In flight: exit / parachute eject; Shift+F always force-exits!)
       if (code === "KeyF") {
+        if (this.planes && this.planes.activePlane) {
+          this.exitPlane(e.shiftKey);
+          return;
+        }
         if (e.shiftKey) { this.toggleOnFoot(); return; }
         const acted = this.handleContextInteract();
         if (!acted) this.toggleOnFoot();
+      }
+      // 2. DEDICATED FLIGHT KEYBINDS (Q/E BLANK | Space = Airbrake/Wheel Brake | G = Gear | B = 5-Flare Salvo | L = Lights | V = VTOL | C = Cam | Shift = Target | 1/2/3 = AAM/AGM!)
+      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyV" || code === "KeyC" || code === "KeyE" || code === "KeyQ" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3")) {
+        const apK = this.planes.activePlane;
+        if (code === "Space") { e.preventDefault(); return; }
+        if (code === "KeyQ" || code === "KeyE") return; // Intentionally blank in flight!
+        if (code === "KeyG" && !e.repeat) this.planes.toggleLandingGear(apK, this.ui, this.audio);
+        else if (code === "KeyB" && !e.repeat) this.planes.deployFlares(apK, this);
+        else if (code === "KeyL" && !e.repeat) this.planes.toggleLights(apK, this.ui, this.audio);
+        else if (code === "KeyV" && !e.repeat) this.planes.toggleVtol(apK, this);
+        else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && apK.spec.military) {
+          this.planes.cycleRadarTarget(this, false);
+        }
+        else if (code === "Digit1" && !e.repeat && apK.spec.military) this.planes.cycleMissileMode(apK, this.ui, this.audio, "AUTO");
+        else if (code === "Digit2" && !e.repeat && apK.spec.military) this.planes.cycleMissileMode(apK, this.ui, this.audio, "AAM");
+        else if (code === "Digit3" && !e.repeat && apK.spec.military) this.planes.cycleMissileMode(apK, this.ui, this.audio, "AGM");
+        else if (code === "KeyC" && !e.repeat) {
+          this.planeCamMode = (this.planeCamMode + 1) % 4;
+          this.camOrbitYaw = 0; this.camOrbitPitch = 0;
+          this.ui.toast("Aviation Camera [C]: " + ["Wide Flight Chase (Mouse Orbit)", "Detailed Pilot Cockpit View", "Wingman Cinematic Cam", "Low Flyby / Belly Cam"][this.planeCamMode]);
+        }
+        return;
+      }
+      // 2B. ZSU-23-4 SHILKA AA RADAR TARGET CYCLING [SHIFT]
+      else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && !this.onFoot && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat) && this.vehicle && this.vehicle.vState.vehicleId === "shilka" && this.planes) {
+        this.planes.cycleRadarTarget(this, true);
+        return;
       }
       // 2. ON-FOOT INVENTORY [E] | IN-CAR MANUAL GEAR UP [E] (ONLY when in Manual mode!)
       else if (code === "KeyE") {
@@ -1164,39 +1925,23 @@ KK.Game = class Game {
           this.throwRoadFlare();
         }
       }
-      // 4. ON-FOOT PLAYER ACTIONS [1-5] & STRICTLY IN-VEHICLE GATE!
+      // 4. ON-FOOT PLAYER ACTIONS: Reload [R], Jump [Space], Parachute Pull [Space], Radio [.]
+      else if (code === "Period" && !e.repeat) {
+        this.cycleRadioStation();
+        return;
+      }
       else if (this.onFoot) {
-        if (code === "Digit1") {
-          this.onFootEmote = "wave"; this.onFootEmoteTimer = 2.2;
-          this.ui.toast("👋 Waving!");
-        } else if (code === "Digit2") {
-          this.onFootEmote = "kick"; this.onFootEmoteTimer = 0.75;
-          let kickedName = null;
-          if (this.network && this.network.remotePlayers) {
-            for (const [pid, rp] of this.network.remotePlayers.entries()) {
-              if (!rp.onFoot || rp.ridingWithPeerId) continue;
-              const dK = Math.hypot((rp.gx || 0) - this.playerFoot.x, (rp.gz || 0) - this.playerFoot.z);
-              if (dK < 2.8) {
-                kickedName = rp.callsign || "a friend";
-                const kx = ((rp.gx || 0) - this.playerFoot.x) / Math.max(0.2, dK);
-                const kz = ((rp.gz || 0) - this.playerFoot.z) / Math.max(0.2, dK);
-                if (this.network.sendCarBump) this.network.sendCarBump(pid, kx * 10.5, 5.5, kz * 10.5, 2.5);
-                if (this.audio) this.audio.playImpact(0.45);
-                break;
-              }
-            }
+        if (code === "KeyR") this.reloadEquippedWeapon();
+        else if (code === "KeyH" && !e.repeat) this.startArmoryHoldup();
+        else if (code === "Space" && !e.repeat) {
+          if (this.playerParachute && this.playerParachute.active && !this.playerParachute.deployed) {
+            this.playerParachute.deployed = true;
+            this.playerParachute.deployTimer = 0;
+            if (this.audio && this.audio.playParachutePop) this.audio.playParachutePop();
+            this.ui.toast("🪂 Canopy OPEN! Steer with [WASD] • [S / Space] Flare!");
+          } else if (!(this.playerParachute && this.playerParachute.active) && !this.ridingWithPeerId && !this.ridingPlanePeerId && this._footJumpY <= 0.02) {
+            this._footJumpVy = 7.4;
           }
-          this.ui.toast(kickedName ? `🦵 Kicked ${kickedName}!` : "🦵 Kick!");
-        } else if (code === "Digit3") {
-          this.onFootEmote = (this.onFootEmote === "squat" && this.onFootEmoteTimer > 0) ? null : "squat";
-          this.onFootEmoteTimer = this.onFootEmote ? 8.0 : 0;
-          this.ui.toast(this.onFootEmote ? "🇷🇺 Slav Squat (Heels on Ground!)" : "Stood up.");
-        } else if (code === "Digit4") {
-          this.onFootEmote = "dance"; this.onFootEmoteTimer = 4.5;
-          this.ui.toast("🕺 Oblast Dance!");
-        } else if (code === "Digit5") {
-          this.onFootEmote = "salute"; this.onFootEmoteTimer = 2.5;
-          this.ui.toast("🫡 Military Salute!");
         }
         return;
       }
@@ -1302,7 +2047,220 @@ KK.Game = class Game {
     return best;
   }
 
+  getLocalProfileSummary() {
+    const vehIds = Object.keys(this.ownedVehicles || {});
+    const planeIds = Object.keys(this.ownedPlanes || {}).filter((k) => !!this.ownedPlanes[k]);
+    const boatIds = Object.keys(this.ownedBoats || {}).filter((k) => !!this.ownedBoats[k]);
+    const gunIds = Object.keys(this.ownedWeapons || { mosin: 1 });
+    let assetVal = 0;
+    for (const v of vehIds) assetVal += (KK.VEHICLES && KK.VEHICLES[v] && KK.VEHICLES[v].price) ? KK.VEHICLES[v].price : 0;
+    for (const p of planeIds) assetVal += (KK.PLANES && KK.PLANES[p] && KK.PLANES[p].price) ? KK.PLANES[p].price : 0;
+    for (const b of boatIds) assetVal += (KK.BOATS && KK.BOATS[b] && KK.BOATS[b].price) ? KK.BOATS[b].price : 0;
+    for (const w of gunIds) assetVal += (KK.WEAPONS && KK.WEAPONS[w] && KK.WEAPONS[w].price) ? KK.WEAPONS[w].price : 0;
+    const cash = Math.floor(this.money || 0);
+    const ri = this.progression ? this.progression.getRankInfo() : { level: 1, xp: 0 };
+    const cp = this.characterProfile || KK.DEFAULT_CHARACTER || {};
+    return {
+      cash,
+      nw: cash + assetVal,
+      del: (this.stats && this.stats.deliveries) || 0,
+      km: +(((this.stats && this.stats.distanceKm) || 0).toFixed(1)),
+      lv: ri.level,
+      xp: ri.xp,
+      ach: this.progression ? Object.keys(this.progression.unlocked || {}) : [],
+      vehs: vehIds,
+      pls: planeIds,
+      bts: boatIds,
+      guns: gunIds,
+      face: cp.faceId || "m_stoic",
+      skin: cp.skinColor || "#e6b89c",
+      gen: cp.gender || "male"
+    };
+  }
+
+  // ==========================================================================
+  // v19.0 HANGAR & AIRCRAFT BOARDING / BUY / SMOKE / PARACHUTE EJECT!
+  // ==========================================================================
+  buyPlane(planeId) {
+    const sp = KK.PLANES && KK.PLANES[planeId];
+    if (!sp) return;
+    if (!this.ownedPlanes) this.ownedPlanes = {};
+    if (this.ownedPlanes[planeId]) { this.summonPlaneFromHangar(planeId, true); return; }
+    const disc = (this.progression && this.progression.getCostDiscountMult) ? this.progression.getCostDiscountMult() : 1.0;
+    const price = Math.round(sp.price * disc);
+    if (this.money < price) {
+      this.ui.toast(`Need $${price.toLocaleString()} to unlock ${sp.name}!`, true);
+      return;
+    }
+    this.money -= price;
+    this.ownedPlanes[planeId] = true;
+    if (this.audio) this.audio.playCash();
+    if (this.progression) this.progression.addXp(220, "Unlocked " + sp.name);
+    this._saveProgress(true);
+    this.ui.renderHangar();
+    this.ui.toast(`✈ Unlocked ${sp.name}! Click SUMMON & FLY to roll onto the runway!`);
+  }
+
+  setPlaneSmokeColor(colorId) {
+    if (!this.planes) return;
+    this.planes.setSmokeColor(colorId);
+    if (this.ui.activeModal === "hangar") this.ui.renderHangar();
+  }
+
+  summonPlaneFromHangar(planeId, boardNow = true) {
+    if (!this.planes || !this.ownedPlanes || !this.ownedPlanes[planeId]) return;
+    const strip = (this.activeHangarStrip && this.activeHangarStrip.strip) || (KK.AIRSTRIPS && KK.AIRSTRIPS[0]);
+    const plane = this.planes.spawnPlaneAtAirstrip(planeId, strip, this.ui, this.audio);
+    if (!plane) return;
+    if (boardNow) {
+      this.ui.closeModal();
+      this.boardPlane(plane);
+    } else {
+      this.ui.renderHangar();
+    }
+  }
+
+  boardPlane(plane) {
+    if (!plane || !this.planes) return;
+    if (this.boats && this.boats.activeBoat) this.boats.activeBoat = null;
+    this.planes.activePlane = plane;
+    this.onFoot = false;
+    this.playerParachute = null;
+    this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.passengerPlaneCamMode = 0;
+    this.walkingOnBoat = null;
+    // Completely isolate plane from ground tank turret/optics/weapon state!
+    this.mouseAimHeld = false;
+    this.mouseFireHeld = false;
+    this.coaxFireHeld = false;
+    this.turretFrozen = false;
+    if (this.thermalMode !== 0) { this.thermalMode = 0; this._applyThermalVisuals(); }
+    if (this.armorViewerActive) this.toggleArmorViewer();
+    if (this.localAvatar) this.localAvatar.visible = false;
+    this.planeCamMode = 0;
+    this.camOrbitYaw = 0; this.camOrbitPitch = 0;
+    this.ui.toast(`✈ Piloting ${plane.spec.name}! [W/S] Thr • [←/→] Roll • [↑/↓] Pitch • [A/D] Rudder • [Space] Air/Wheel Brakes • [X] X-Ray • [G] Gear • [B] 5-Flares • [L] Lights`);
+  }
+
+  _startParachuteJump(x, y, z, vx = 0, vy = 4.5, vz = 0, yaw = 0, toastMsg = null) {
+    this.onFoot = true;
+    this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.walkingOnBoat = null;
+    this.footAiming = false;
+    this.footFireHeld = false;
+    this._gunReloadTimer = 0;
+    this.playerFoot.x = x;
+    this.playerFoot.y = y;
+    this.playerFoot.z = z;
+    this.playerFoot.yaw = yaw || 0;
+    this.playerParachute = {
+      active: true,
+      deployed: false,
+      deployTimer: 0.72,
+      inflate: 0,
+      vx: Number(vx) || 0,
+      vy: Number(vy) || 0,
+      vz: Number(vz) || 0,
+      swayPhase: 0,
+      glideFwd: 0,
+      glideSide: 0
+    };
+    if (this.localAvatar) {
+      this.localAvatar.visible = true;
+      this.world.toLocal(x, y, z, this.localAvatar.position);
+      this.localAvatar.rotation.y = this.playerFoot.yaw;
+    }
+    this.camOrbitYaw = this.playerFoot.yaw;
+    this.camOrbitPitch = 0.22;
+    this.ui.toast(toastMsg || "🪂 EJECTED! Freefalling — parachute auto-deploying ([Space] pull early)!");
+  }
+
+  exitPlane(isEject = false) {
+    const ap = this.planes && this.planes.activePlane;
+    if (!ap) return;
+    const sY = Math.sin(ap.yaw), cY = Math.cos(ap.yaw);
+    const ex = ap.gx + cY * 4.5;
+    const ez = ap.gz - sY * 4.5;
+    const groundY = Math.max(KK.SEA_LEVEL || -32, this.world.getTerrainInfo(ex, ez, false).height);
+    const aglReal = ap.gy - groundY;
+    const midAir = (!ap.onGround && aglReal > 8.0);
+    this.planes.activePlane = null;
+    this._planeCannonHeld = false;
+    if (this.audio && this.audio.updatePlaneEngine) this.audio.updatePlaneEngine(null, 0, 0.016);
+    if (midAir) {
+      // REAL MID-AIR EJECTION & PARACHUTE DESCENT from actual aircraft altitude!
+      this._startParachuteJump(
+        ap.gx + cY * 2.4,
+        ap.gy + 2.2,
+        ap.gz - sY * 2.4,
+        (ap.vx || 0) * 0.42,
+        Math.max(6.8, (ap.vy || 0) * 0.35 + 7.5),
+        (ap.vz || 0) * 0.42,
+        ap.yaw,
+        `🪂 EJECTED from ${ap.spec.name} at ${Math.round(aglReal)}m AGL! Canopy deploying — [WASD] steer!`
+      );
+      return;
+    }
+    this.onFoot = true;
+    this.playerParachute = null;
+    this.playerFoot.x = ex;
+    this.playerFoot.z = ez;
+    this.playerFoot.y = groundY;
+    this.playerFoot.yaw = ap.yaw;
+    if (this.localAvatar) {
+      this.localAvatar.visible = true;
+      this.world.toLocal(ex, groundY, ez, this.localAvatar.position);
+    }
+    this.ui.toast(`🚶 Stepped out of ${ap.spec.name}.`);
+  }
+
+  _getLiveListenerPos() {
+    if (this.planes && this.planes.activePlane) {
+      return { x: this.planes.activePlane.gx, y: this.planes.activePlane.gy, z: this.planes.activePlane.gz };
+    }
+    if (this.ridingPlanePeerId && this.planes && this.planes.remotePlanes.has(this.ridingPlanePeerId)) {
+      const rp = this.planes.remotePlanes.get(this.ridingPlanePeerId);
+      return { x: rp.gx, y: rp.gy, z: rp.gz };
+    }
+    if (this.boats && this.boats.activeBoat) {
+      return { x: this.boats.activeBoat.gx, y: this.boats.activeBoat.gy, z: this.boats.activeBoat.gz };
+    }
+    if (this.onFoot) return { x: this.playerFoot.x, y: this.playerFoot.y, z: this.playerFoot.z };
+    return { x: this.vehicle.pos.x, y: this.vehicle.pos.y, z: this.vehicle.pos.z };
+  }
+
   toggleOnFoot() {
+    if (this.playerDead) return;
+    if (this.ridingPlanePeerId) {
+      const rEntry = this.planes && this.planes.remotePlanes.get(this.ridingPlanePeerId);
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      const ex = rEntry ? (rEntry.gx + 4.5) : this.playerFoot.x;
+      const ez = rEntry ? (rEntry.gz + 4.5) : this.playerFoot.z;
+      const gy = Math.max(seaL, this.world.getTerrainInfo(ex, ez, false).height);
+      const aglReal = rEntry ? (rEntry.gy - gy) : 0;
+      this.ridingPlanePeerId = null;
+      if (rEntry && aglReal > 8.0) {
+        this._startParachuteJump(
+          rEntry.gx + 2.5,
+          rEntry.gy - 1.4,
+          rEntry.gz + 2.5,
+          (rEntry.vx || 0) * 0.42,
+          -1.2,
+          (rEntry.vz || 0) * 0.42,
+          rEntry.yaw || 0,
+          `🪂 Bailed out at ${Math.round(aglReal)}m AGL! Canopy deploying — [WASD] steer!`
+        );
+        return;
+      }
+      this.onFoot = true;
+      this.playerParachute = null;
+      this.playerFoot.x = ex; this.playerFoot.z = ez; this.playerFoot.y = gy;
+      if (this.localAvatar) { this.localAvatar.visible = true; this.world.toLocal(ex, gy, ez, this.localAvatar.position); }
+      this.ui.toast("🚶 Stepped off passenger aircraft!");
+      return;
+    }
     if (this.carriedByPeerId) {
       this.carriedByPeerId = null;
       this.vehicle.pos.y += 0.6;
@@ -1318,6 +2276,8 @@ KK.Game = class Game {
         this.playerFoot.y = this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, true).height;
       }
       this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.passengerPlaneCamMode = 0;
       this.onFoot = true;
       this.localAvatar.visible = true;
       this.ui.toast("Hopped out of passenger seat!");
@@ -1334,6 +2294,28 @@ KK.Game = class Game {
       this.localAvatar.visible = true;
       this.ui.toast("On Foot! Press [F] near Hood, Flat Wheel, NPC, or Rig to interact.");
     } else {
+      // Check boarding a friend's multi-seat / passenger plane FIRST!
+      if (this.planes && this.planes.findNearbyRemotePlane) {
+        const nearRpPl = this.planes.findNearbyRemotePlane(this.playerFoot.x, this.playerFoot.y, this.playerFoot.z, 26);
+        if (nearRpPl) {
+          const cap = nearRpPl.spec.passengerSeats || 0;
+          let occ = 0;
+          for (const other of this.network.remotePlayers.values()) {
+            if (other.ridingPlanePeerId === nearRpPl.peerId) occ++;
+          }
+          if (occ >= cap) {
+            this.ui.toast(`🚫 ${nearRpPl.entry.callsign}'s ${nearRpPl.spec.name} cabin is FULL (${occ}/${cap})!`, true);
+            return;
+          }
+          this.ridingPlanePeerId = nearRpPl.peerId;
+          this.ridingWithPeerId = null;
+          this.onFoot = true;
+          this.localAvatar.visible = false;
+          this.passengerPlaneCamMode = 0;
+          this.ui.toast(`✈ Boarded ${nearRpPl.entry.callsign}'s ${nearRpPl.spec.name} (Passenger ${occ + 1}/${cap})! [C] Cabin/Chase Cam • [F] Disembark / Parachute Skydive!`);
+          return;
+        }
+      }
       const dOwn = Math.hypot(this.playerFoot.x - this.vehicle.pos.x, this.playerFoot.z - this.vehicle.pos.z);
       const nearFriend = this.findNearbyRemoteCar(this.playerFoot.x, this.playerFoot.z, 6.8);
       if (nearFriend && (dOwn > 5.0 || Math.hypot(nearFriend.gx - this.playerFoot.x, nearFriend.gz - this.playerFoot.z) < dOwn)) {
@@ -1363,7 +2345,7 @@ KK.Game = class Game {
     const px = this.onFoot ? this.playerFoot.x : this.vehicle.pos.x;
     const pz = this.onFoot ? this.playerFoot.z : this.vehicle.pos.z;
     const near = this.world.getNearbyTownInteraction(px, pz);
-    if (near && near.type === "garage") return true;
+    if (near && (near.type === "garage" || near.type === "armory")) return true;
     for (const t of KK.TOWNS) {
       const gxT = (t.garageX !== undefined) ? t.garageX : t.x, gzT = (t.garageZ !== undefined) ? t.garageZ : t.z;
       if (t.hasGarage && Math.hypot(gxT - px, gzT - pz) < 34) return true;
@@ -1544,6 +2526,7 @@ KK.Game = class Game {
   }
 
   handleContextInteract() {
+    if (this.playerDead) return true;
     if (this.boats && this.boats.activeBoat) {
       this.stepOntoBoatDeckOrDisembark();
       return true;
@@ -1626,6 +2609,19 @@ KK.Game = class Game {
 
     const ix = this.onFoot ? this.playerFoot.x : this.vehicle.pos.x;
     const iz = this.onFoot ? this.playerFoot.z : this.vehicle.pos.z;
+    if (this.planes) {
+      const nearPlane = this.planes.findNearbyPlane(ix, iz, 20);
+      if (nearPlane) {
+        this.boardPlane(nearPlane.plane);
+        return true;
+      }
+      const nearStrip = this.planes.findNearbyAirstrip(ix, iz, 72);
+      if (nearStrip) {
+        this.activeHangarStrip = nearStrip;
+        this.ui.openModal("hangar");
+        return true;
+      }
+    }
     if (this.boats) {
       const nearBoat = this.boats.findNearbyBoat(ix, iz, 34, true);
       if (nearBoat) {
@@ -1675,10 +2671,33 @@ KK.Game = class Game {
       if (nearSup) { this.serviceAtSupportTrailer(nearSup.owner); return true; }
       const nearGas = this.gasStations ? this.gasStations.getNearbyStation(px, pz, 11.5) : null;
       if (nearGas) { this.gasStations.refuelAtStation(nearGas, this); return true; }
+      // v18.5 INTERACTIVE LANTERN-LIT TROPIKA WARUNG PIT STOPS (Fuel Top-Up + Mud/Radiator Scrub + Radio Chatter!)
+      if (this.world && this.world.tropikaWarungs) {
+        for (const wr of this.world.tropikaWarungs) {
+          if (Math.hypot(px - wr.x, pz - wr.z) < 13.5) {
+            const vs = this.vehicle.vState;
+            vs.fuel = Math.min(this.vehicle.spec.fuelCapacity, (vs.fuel || 0) + this.vehicle.spec.fuelCapacity * 0.45);
+            vs.dirtLevel = 0;
+            if (vs.health) vs.health.mudClog = 0;
+            if (vs.parts && vs.parts.radiator) vs.parts.radiator.hp = Math.min(100, Math.max(vs.parts.radiator.hp, 88));
+            if (this.vehicle.engineTemp !== undefined) this.vehicle.engineTemp = Math.min(this.vehicle.engineTemp, 82);
+            const chatter = [
+              "☕ Kopi & Solar topped off! Local radio: 'Careful on Gunung Api hairpins—sulfur mist ahead!'",
+              "☕ Radiator scrubbed clean of volcanic mud! Warung owner: 'Pelan-pelan asal selamat, boss!'",
+              "☕ Diesel topped off! Harbor radio: 'Menara Pantau spotted Coral Cay runners near Pulau Naga tonight...'",
+              "☕ Mud washed & tank topped up! Trucker chatter: 'PT Pindad just rolled fresh Harimaus out on Pulau Batu Api!'"
+            ];
+            if (this.audio && this.audio.playImpact) this.audio.playImpact(0.18);
+            this.ui.toast(`${wr.name}: ${chatter[Math.floor(Math.random() * chatter.length)]}`);
+            return true;
+          }
+        }
+      }
       const nearLm = this.world.getNearbyLandmark(px, pz);
       if (nearLm && !this.claimedLandmarks[nearLm.landmark.id]) { this.claimLandmarkCash(nearLm.landmark); return true; }
 
       const near = this.world.getNearbyTownInteraction(px, pz);
+      if (near && near.type === "armory") { this.ui.garageTab = "gunshop"; this.ui.openModal("garage"); return true; }
       if (near && near.type === "garage") { this.ui.openModal("garage"); return true; }
       if (near && near.type === "dock") {
         if (this.activeContract && !this.activeContract.pickedUp && near.town.id === this.activeContract.fromTown) {
@@ -1751,6 +2770,7 @@ KK.Game = class Game {
     if (nearLmFoot && !this.claimedLandmarks[nearLmFoot.landmark.id]) { this.claimLandmarkCash(nearLmFoot.landmark); return true; }
 
     const nearTown = this.world.getNearbyTownInteraction(fx, fz);
+    if (nearTown && nearTown.type === "armory") { this.ui.garageTab = "gunshop"; this.ui.openModal("garage"); return true; }
     if (nearTown && nearTown.type === "garage") { this.ui.openModal("garage"); return true; }
     if (nearTown && nearTown.type === "dock") {
       if (this.activeContract && !this.activeContract.pickedUp && nearTown.town.id === this.activeContract.fromTown) {
@@ -2003,13 +3023,48 @@ KK.Game = class Game {
     this._eraCharges = { front: 2, left: 2, right: 2 };
   }
 
+  _disposeObject3D(root) {
+    if (!root) return;
+    const sharedTex = new Set([
+      KK.VehicleBuilder && KK.VehicleBuilder._glowTexWarm,
+      KK.VehicleBuilder && KK.VehicleBuilder._glowTexCool,
+      KK.VehicleBuilder && KK.VehicleBuilder._groundGlowTex,
+      KK.VehicleBuilder && KK.VehicleBuilder._mudSplotchTex,
+      KK.CockpitBuilder && KK.CockpitBuilder._crackedGlassTex,
+      ...(this._militsiyaDecalCache ? Object.values(this._militsiyaDecalCache) : [])
+    ].filter(Boolean));
+    const sharedMats = new Set([
+      KK.VehicleBuilder && KK.VehicleBuilder._matWellDark,
+      KK.CockpitBuilder && KK.CockpitBuilder._matBayDark,
+      ...(KK.VehicleBuilder && KK.VehicleBuilder._tireBrandMatCache ? Object.values(KK.VehicleBuilder._tireBrandMatCache) : []),
+      ...(this._militsiyaSharedMats ? Object.values(this._militsiyaSharedMats) : [])
+    ].filter(Boolean));
+    const disposedGeos = new Set();
+    const disposedMats = new Set();
+    root.traverse((obj) => {
+      if (obj.geometry && !disposedGeos.has(obj.geometry)) {
+        disposedGeos.add(obj.geometry);
+        obj.geometry.dispose();
+      }
+      if (obj.material) {
+        const mats = Array.isArray(obj.material) ? obj.material : [obj.material];
+        for (const m of mats) {
+          if (!m || sharedMats.has(m) || disposedMats.has(m)) continue;
+          disposedMats.add(m);
+          if (m.map && !sharedTex.has(m.map)) m.map.dispose();
+          m.dispose();
+        }
+      }
+    });
+  }
+
   switchVehicle(vid, silent = false) {
     if (!this.ownedVehicles[vid]) return;
     this.activeVehicleId = vid;
     this._resetEraCharges();
     this._resetTankCombatState(true);
     if (this._megaBridgeGhost) this._disposeMegaBridgeGhost();
-    this.scene.remove(this.vehicleRig.root);
+    if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
     this.vehicle.swapVehicleState(this.ownedVehicles[vid], true);
     this.vehicleRig = KK.VehicleBuilder.buildVehicle(vid, this.vehicle.vState, true);
     this.vehicleRig.setCargoVisual(this.vehicle.cargoCount, this.vehicle.cargoType, this.vehicle.cargoStrapped);
@@ -2100,7 +3155,7 @@ KK.Game = class Game {
   }
 
   _rebuildActiveVehicleMesh() {
-    if (this.vehicleRig) this.scene.remove(this.vehicleRig.root);
+    if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
     this.vehicleRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, this.vehicle.vState, true);
     this.vehicleRig.setCargoVisual(this.vehicle.cargoCount, this.vehicle.cargoType, this.vehicle.cargoStrapped);
     this.scene.add(this.vehicleRig.root);
@@ -2126,7 +3181,1299 @@ KK.Game = class Game {
     this.ui.toast(`Installed Rims: ${KK.RIM_STYLES[rimId].name}!`);
   }
 
-  setPaintColor(hex) { this.vehicle.vState.paintColor = hex; this.vehicleRig.applyUpgrades(this.vehicle.vState); this._saveProgress(); }
+  setPaintColor(hex) {
+    this.vehicle.vState.paintColor = hex;
+    this.vehicleRig.applyUpgrades(this.vehicle.vState);
+    if (this.wantedStars > 0) {
+      if (this.progression) this.progression.unlock("pay_n_spray");
+      this.clearWantedLevel("🎨 PAY 'N' SPRAY! Fresh paint fooled the Militia — Wanted Level CLEARED!");
+    }
+    this._saveProgress();
+  }
+
+  // ==========================================================================
+  // v19.9 SELF & ENEMY GUN DAMAGE TO LOCAL VEHICLE (Tires, Glass, Engine, Body)
+  // ==========================================================================
+  _raycastLocalVehicle(ox, oy, oz, rx, ry, rz, maxDist = 260) {
+    if (!this.vehicle || !this.vehicle.spec) return null;
+    const v = this.vehicle, sp = v.spec;
+    const invQ = this._tmpQ1.copy(v.quat).invert();
+    const relO = new THREE.Vector3(ox - v.pos.x, oy - v.pos.y, oz - v.pos.z).applyQuaternion(invQ);
+    const relD = new THREE.Vector3(rx, ry, rz).applyQuaternion(invQ).normalize();
+
+    // 1. Check individual tires/wheels first so players can snipe out tires!
+    if (!sp.isTracked && Array.isArray(sp.wheels)) {
+      let bestW = null;
+      const wRad = (sp.wheelRadius || 0.42) + 0.14;
+      for (let wi = 0; wi < sp.wheels.length; wi++) {
+        const w = sp.wheels[wi];
+        const wy = (v.wheels && v.wheels[wi] ? v.wheels[wi].visualOffsetY : w.y);
+        const vx = w.x - relO.x, vy = wy - relO.y, vz = w.z - relO.z;
+        const proj = vx * relD.x + vy * relD.y + vz * relD.z;
+        if (proj < 0.35 || proj > maxDist) continue;
+        const perp2 = (vx - relD.x * proj) ** 2 + (vy - relD.y * proj) ** 2 + (vz - relD.z * proj) ** 2;
+        if (perp2 < wRad * wRad && (!bestW || proj < bestW.t)) {
+          bestW = { t: proj, part: "wheel", wheelIdx: wi, lx: relO.x + relD.x * proj, ly: relO.y + relD.y * proj, lz: relO.z + relD.z * proj };
+        }
+      }
+      if (bestW) return bestW;
+    }
+
+    // 2. OBB slab raycast against chassis hull
+    const hw = (sp.bodyWidth || 2.0) * 0.52;
+    const hh = (sp.bodyHeight || 1.7) * 0.58;
+    const hl = (sp.bodyLen || 4.4) * 0.52;
+    const minY = -0.15, maxY = hh * 2.0 + 0.15;
+    let tMin = 0.35, tMax = maxDist;
+    const checkAxis = (o, d, bMin, bMax) => {
+      if (Math.abs(d) < 1e-6) return (o >= bMin && o <= bMax);
+      let t1 = (bMin - o) / d, t2 = (bMax - o) / d;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+      tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
+      return tMin <= tMax;
+    };
+    if (!checkAxis(relO.x, relD.x, -hw, hw)) return null;
+    if (!checkAxis(relO.y, relD.y, minY, maxY)) return null;
+    if (!checkAxis(relO.z, relD.z, -hl, hl)) return null;
+    if (tMin < 0.35 || tMin > maxDist) return null;
+
+    const lx = relO.x + relD.x * tMin;
+    const ly = relO.y + relD.y * tMin;
+    const lz = relO.z + relD.z * tMin;
+    let part = "body";
+    if (ly > hh * 1.15 && Math.abs(lz) < hl * 0.65) part = "glass";
+    else if (lz > hl * 0.72 && ly < hh * 1.15 && Math.abs(lx) > hw * 0.45) part = (lx < 0 ? "headlightR" : "headlightL");
+    else if (sp.rearEngine ? (lz < -hl * 0.35) : (lz > hl * 0.35)) part = "engine";
+    return { t: tMin, part, wheelIdx: -1, lx, ly, lz };
+  }
+
+  _applyGunHitToLocalVehicle(hx, hy, hz, rx, ry, rz, dmg = 30, calMm = 7.62, hitMeta = null, sourceLabel = "gunfire") {
+    if (!this.vehicle || !this.vehicle.vState) return { tag: "HIT", crit: false, ricochet: false };
+    const v = this.vehicle, vs = v.vState, sp = v.spec;
+    // v20.0 TRUE ARMOR ENGINE INTEGRATION (PzKpfw 140A4 Near-Invulnerable Fortress, MBTs Immune to Small Arms/14.5mm!)
+    const is140 = !!(sp.isSchreckensfurst || sp.id === "pzkpfw_140a4");
+    const isMbt = !!(sp.id === "t72" || sp.id === "harimau");
+    const isApc = !!(sp.id === "btr80" || sp.id === "komodo_std" || sp.id === "komodo_turret" || sp.id === "shilka" || sp.id === "bm21");
+
+    if (is140 && calMm < 45) {
+      if (this.particles) this.particles.emitCrashBurst(hx, hy, hz, 0.30, "rock", this.weather ? this.weather.weather : "clear");
+      if (this.audio && this.audio.playImpact) this.audio.playImpact(0.28);
+      return { tag: "RICOCHET • 140A4 ARMOR", crit: false, ricochet: true };
+    }
+    if (isMbt && calMm < 20) {
+      if (this.particles) this.particles.emitCrashBurst(hx, hy, hz, 0.30, "rock", this.weather ? this.weather.weather : "clear");
+      if (this.audio && this.audio.playImpact) this.audio.playImpact(0.30);
+      return { tag: "RICOCHET • MBT ARMOR", crit: false, ricochet: true };
+    }
+    if (isApc && calMm < 12.7) {
+      if (this.particles) this.particles.emitCrashBurst(hx, hy, hz, 0.28, "rock", this.weather ? this.weather.weather : "clear");
+      if (this.audio && this.audio.playImpact) this.audio.playImpact(0.28);
+      return { tag: "RICOCHET • APC ARMOR", crit: false, ricochet: true };
+    }
+
+    const hasK5 = (sp.id === "t72" && !!(vs.upgrades && vs.upgrades.t72Kontakt5));
+    const mult = is140 ? 0.08 : (isMbt ? (hasK5 ? 0.20 : 0.36) : (isApc ? (calMm < 35 ? 0.24 : 0.65) : 1.0));
+    const part = (hitMeta && hitMeta.part) ? hitMeta.part : "body";
+    if (this.particles) this.particles.emitCrashBurst(hx, hy, hz, 0.48, "rock", this.weather ? this.weather.weather : "clear");
+    if (this.audio && this.audio.playImpact) this.audio.playImpact(Math.min(0.85, 0.30 + calMm * 0.025));
+
+    let tag = is140 ? "140A4 COMPOSITE HELD (-3%)" : `CAR BODY -${Math.round(dmg * 0.35 * mult)}`;
+    let crit = false;
+    if (part === "wheel" && hitMeta && hitMeta.wheelIdx >= 0 && !sp.isTracked && !isApc) {
+      if (!vs.blownTires) vs.blownTires = sp.wheels.map(() => false);
+      if (!vs.blownTires[hitMeta.wheelIdx]) {
+        vs.blownTires[hitMeta.wheelIdx] = true;
+        if (this.audio && this.audio.playTirePop) this.audio.playTirePop();
+        const wLbl = (sp.wheels[hitMeta.wheelIdx] && sp.wheels[hitMeta.wheelIdx].id) || "TIRE";
+        this.ui.toast(`🛞 ${wLbl} TIRE SHOT OUT (${sourceLabel})!`, true);
+        if (this.onFoot && this.progression) this.progression.unlock("self_sabotage");
+        tag = `${wLbl} TIRE BLOWN!`; crit = true;
+      } else {
+        tag = "FLAT TIRE HIT";
+      }
+    } else if (part === "glass" && !is140 && !isMbt) {
+      vs.health.glass = Math.max(0, (vs.health.glass !== undefined ? vs.health.glass : 100) - dmg * 0.75 * mult);
+      tag = `GLASS ${Math.round(vs.health.glass)}%`; crit = true;
+    } else if ((part === "headlightL" || part === "headlightR") && !is140 && !isMbt) {
+      vs.health[part] = Math.max(0, (vs.health[part] !== undefined ? vs.health[part] : 100) - dmg * 1.4 * mult);
+      tag = `HEADLIGHT SMASHED!`; crit = true;
+    } else if (part === "engine") {
+      const eDmg = dmg * 0.32 * mult;
+      if (vs.parts && vs.parts.radiator) vs.parts.radiator.hp = Math.max(is140 ? 60 : 0, vs.parts.radiator.hp - eDmg * 1.15);
+      if (vs.parts && vs.parts.pistons) vs.parts.pistons.hp = Math.max(is140 ? 65 : 0, vs.parts.pistons.hp - eDmg * 0.85);
+      vs.health.body = Math.max(is140 ? 50 : 5, (vs.health.body || 100) - eDmg * 0.65);
+      tag = is140 ? "140A4 ARMOR SCRATCH" : `ENGINE / RAD HIT!`; crit = !is140;
+    } else {
+      const bDmg = dmg * 0.35 * mult;
+      vs.health.body = Math.max(is140 ? 50 : 5, (vs.health.body || 100) - bDmg);
+      if (!is140 && vs.parts && vs.parts.radiator && Math.random() < 0.25) vs.parts.radiator.hp = Math.max(0, vs.parts.radiator.hp - bDmg * 0.5);
+    }
+    if (v.applyExternalImpulse) {
+      const imp = Math.min(2.4, (0.35 + calMm * 0.08) * (is140 ? 0.12 : (isMbt ? 0.30 : 1.0)));
+      v.applyExternalImpulse(rx * imp, 0.15 * mult, rz * imp, (Math.random() - 0.5) * 0.3 * mult);
+    }
+    if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(vs);
+    return { tag, crit, ricochet: false };
+  }
+
+  // ==========================================================================
+  // v20.0 MINI-GTA V: HEALTH/ARMOR, WASTED/BUSTED, HOLDUPS, BOUNTIES & MP POLICE!
+  // ==========================================================================
+  buyBodyArmor() {
+    if ((this.playerArmor || 0) >= 100) { this.ui.toast("🛡️ Kevlar Body Armor is already 100%!"); return; }
+    if (this.money < 650) { this.ui.toast("Need $650 for Kevlar Body Armor Vest!", true); return; }
+    this.money -= 650;
+    this.playerArmor = 100;
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+    this._saveProgress();
+    this.ui.toast("🛡️ Equipped Kevlar Body Armor Vest (+100 AP)!");
+  }
+
+  buyMedkit() {
+    if ((this.playerHp || 100) >= 100) { this.ui.toast("🩹 Health is already 100%!"); return; }
+    if (this.money < 150) { this.ui.toast("Need $150 for Field Medkit!", true); return; }
+    this.money -= 150;
+    this.playerHp = 100;
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+    this._saveProgress();
+    this.ui.toast("🩹 Used Field Medkit — Health restored to 100%!");
+  }
+
+  triggerShellShock(intensity = 0.65, veryClose = false) {
+    const pwr = Math.max(0.25, Math.min(1.0, Number(intensity) || 0.6));
+    this._shellShockPower = Math.max(this._shellShockPower || 0, pwr);
+    this._shellShockTimer = Math.max(this._shellShockTimer || 0, veryClose ? 3.2 : 1.5);
+    if (this.audio && this.audio.playBulletCrack) this.audio.playBulletCrack(veryClose);
+    if (veryClose) {
+      if (this.audio && this.audio.playTinnitusRing) this.audio.playTinnitusRing(pwr);
+      if (this.progression) this.progression.unlock("shell_shocked");
+    }
+  }
+
+  damageLocalPlayer(dmg = 15, sourceLabel = "gunfire", knockVec = null) {
+    // STRICT RULE: If inside ANY car/truck/tank/boat/plane, player HP takes ZERO damage!
+    const inAnyVeh = !this.onFoot || !!this.ridingWithPeerId || !!this.ridingPlanePeerId || !!(this.planes && this.planes.activePlane) || !!(this.boats && this.boats.activeBoat);
+    if (inAnyVeh || this.playerDead || this._wastedTimer > 0) return;
+
+    let rem = Math.max(2, Number(dmg) || 12);
+    if ((this.playerArmor || 0) > 0) {
+      const absorb = Math.min(this.playerArmor, rem);
+      this.playerArmor = Math.max(0, this.playerArmor - absorb);
+      rem = Math.max(0, rem - absorb);
+    }
+    if (rem > 0) {
+      this.playerHp = Math.max(0, (this.playerHp !== undefined ? this.playerHp : 100) - rem);
+    }
+    this._lastPlayerDmgAt = performance.now();
+    this._bloodFlashTimer = Math.min(0.85, (this._bloodFlashTimer || 0) + 0.42);
+    this.cameraShake = Math.max(this.cameraShake || 0, Math.min(0.85, 0.22 + (dmg || 15) * 0.012));
+    this.triggerShellShock(Math.min(1.0, 0.45 + (dmg || 15) * 0.012), (dmg || 15) >= 22);
+    if (knockVec) {
+      this._footKnock = { vx: knockVec.x || 0, vy: knockVec.y || 2.0, vz: knockVec.z || 0, yOff: Math.max(0.05, this._footKnock ? this._footKnock.yOff : 0.05) };
+    }
+    if (this.playerHp <= 0) {
+      this._triggerGtaStatus("WASTED", `Killed by ${sourceLabel} — Recovering at nearest Garage (-$400)`, 400, knockVec);
+    }
+  }
+
+  _respawnAtNearestGarage() {
+    const liveP = this._getLiveListenerPos();
+    let bestTown = KK.TOWNS[0], bestD = Infinity;
+    for (const tw of KK.TOWNS) {
+      const gxT = tw.garageX !== undefined ? tw.garageX : tw.x;
+      const gzT = tw.garageZ !== undefined ? tw.garageZ : tw.z;
+      const d = Math.hypot(gxT - liveP.x, gzT - liveP.z);
+      if (d < bestD) { bestD = d; bestTown = tw; }
+    }
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const gPadX = bestTown.garageX !== undefined ? bestTown.garageX : bestTown.x;
+    const gPadZ = bestTown.garageZ !== undefined ? bestTown.garageZ : bestTown.z;
+
+    // v20.1 RESPAWN OUTSIDE GARAGE TRIGGER ZONE!
+    // Place player & recovered vehicle in the open yard ~22–28m away from Garage/Dock/Armory pads
+    // so pressing [F] boards your vehicle cleanly instead of opening the Garage Menu!
+    let rx = bestTown.isMetro ? (gPadX + 4.5) : (bestTown.x + 8.0);
+    let rz = bestTown.isMetro ? (gPadZ + 22.0) : (bestTown.z + 18.0);
+    let cx = bestTown.isMetro ? (gPadX - 1.5) : (bestTown.x + 2.5);
+    let cz = rz;
+    const isSpotClear = (px, pz) => {
+      const h = this.world.getTerrainInfo(px, pz, false).height;
+      if (h < seaL + 0.5) return false;
+      if (Math.hypot(px - gPadX, pz - gPadZ) < 16.5) return false;
+      if (this.world.getNearbyTownInteraction && this.world.getNearbyTownInteraction(px, pz)) return false;
+      return true;
+    };
+    if (!isSpotClear(rx, rz) || !isSpotClear(cx, cz)) {
+      for (let k = 0; k < 12; k++) {
+        const ang = (k / 12) * Math.PI * 2;
+        const tx = gPadX + Math.cos(ang) * 23.0;
+        const tz = gPadZ + Math.sin(ang) * 23.0;
+        const vtx = tx - Math.sin(ang) * 5.2;
+        const vtz = tz + Math.cos(ang) * 5.2;
+        if (isSpotClear(tx, tz) && isSpotClear(vtx, vtz)) {
+          rx = tx; rz = tz; cx = vtx; cz = vtz;
+          break;
+        }
+      }
+    }
+    const ry = Math.max(seaL, this.world.getTerrainInfo(rx, rz, false).height);
+
+    this.playerDead = false;
+    this._ragdollState = null;
+    this.playerHp = 100;
+    this.playerArmor = 0;
+    this.playerParachute = null;
+    this._footJumpY = 0; this._footJumpVy = 0;
+    this._footFallStartY = null; this._footWasAirborne = false;
+    this._footKnock = null;
+    this.onFoot = true;
+    this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.walkingOnBoat = null;
+    this.playerFoot.x = rx;
+    this.playerFoot.y = ry;
+    this.playerFoot.z = rz;
+    if (this.localAvatar) {
+      this.localAvatar.visible = true;
+      this.localAvatar.rotation.set(0, this.playerFoot.yaw || 0, 0);
+      this.world.toLocal(rx, ry, rz, this.localAvatar.position);
+    }
+    // Pull parked vehicle neatly onto the open yard beside you if stranded far away OR sitting inside a Garage/Dock/Armory trigger pad!
+    if (this.vehicle) {
+      const vehDist = Math.hypot(this.vehicle.pos.x - rx, this.vehicle.pos.z - rz);
+      const vehInPad = (Math.hypot(this.vehicle.pos.x - gPadX, this.vehicle.pos.z - gPadZ) < 15.5) ||
+        !!(this.world.getNearbyTownInteraction && this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z));
+      if (vehDist > 65 || vehInPad) {
+        const cy = Math.max(seaL, this.world.getTerrainInfo(cx, cz, false).height) + 0.9;
+        this.vehicle.pos.set(cx, cy, cz);
+        this.vehicle.vel.set(0, 0, 0);
+        this.vehicle.angVel.set(0, 0, 0);
+        this.vehicle.quat.identity();
+      }
+    }
+    this.ui.toast(`🏥 Discharged near ${bestTown.name} Garage! Full health restored — press [F] beside your vehicle to board.`);
+  }
+
+  _triggerGtaStatus(kind = "WASTED", subtitle = "", fee = 400, knockVec = null) {
+    if (this._wastedTimer > 0) return;
+    this._wastedTimer = 3.1;
+    this._pendingGarageRespawn = (kind === "WASTED");
+    const paid = Math.min(this.money || 0, fee || 0);
+    this.money = Math.max(0, (this.money || 0) - paid);
+    if (this.activeHeist) this.activeHeist = null;
+    this.clearWantedLevel();
+    this.footAiming = false;
+    this.footFireHeld = false;
+    this.mouseFireHeld = false;
+    this.closeRadialEmoteWheel();
+    if (document.pointerLockElement && document.exitPointerLock) {
+      try { document.exitPointerLock(); } catch (_) {}
+    }
+    this.playerDead = (kind === "WASTED");
+    if (this.playerDead) {
+      this._ragdollState = {
+        vx: (knockVec && knockVec.x) ? knockVec.x : (Math.random() - 0.5) * 4,
+        vy: (knockVec && knockVec.y) ? Math.max(2.5, knockVec.y) : 3.2,
+        vz: (knockVec && knockVec.z) ? knockVec.z : (Math.random() - 0.5) * 4,
+        rotX: 0, rotZ: 0,
+        spinX: 4.5 + Math.random() * 3,
+        spinZ: (Math.random() - 0.5) * 5
+      };
+      if (this.progression) this.progression.unlock("wasted_first");
+    } else if (kind === "BUSTED") {
+      if (!this.onFoot && this.vehicle) this.vehicle.vel.multiplyScalar(0.15);
+      if (this.progression) this.progression.unlock("busted_first");
+    }
+    const ov = document.getElementById("gta-status-overlay");
+    const ttl = document.getElementById("gta-status-title");
+    const sub = document.getElementById("gta-status-sub");
+    if (ttl) {
+      ttl.textContent = kind;
+      ttl.style.color = kind === "BUSTED" ? "#38bdf8" : "#ff3b5c";
+    }
+    if (sub) sub.textContent = subtitle || (kind === "BUSTED" ? `Paid $${paid.toLocaleString()} bail & released` : `Hospital bill $${paid.toLocaleString()}`);
+    if (ov) ov.classList.remove("hidden");
+    if (this.audio && this.audio.playWastedSting) this.audio.playWastedSting();
+    else if (this.audio && this.audio.playImpact) this.audio.playImpact(0.85);
+    this._saveProgress();
+  }
+
+  placeBountyOnPeer(peerId, callsign, amount = 2500) {
+    if (!peerId || !this.network || this.network.mode === "offline") {
+      this.ui.toast("Connect to Online/LAN room to place bounties on other players!", true);
+      return;
+    }
+    const amt = Math.max(500, Math.round(Number(amount) || 2500));
+    if (this.money < amt) { this.ui.toast(`Need $${amt.toLocaleString()} to place a bounty!`, true); return; }
+    this.money -= amt;
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+    this.network.send({ type: "bounty_event", action: "set", targetPeerId: peerId, targetCallsign: callsign, setterCallsign: this.network.callsign, amount: amt });
+    this.ui.toast(`🎯 Placed a $${amt.toLocaleString()} BOUNTY on ${callsign}!`);
+    if (this.ui.activeModal === "players") this.ui.renderOnlinePlayers();
+  }
+
+  _applyBountyEvent(msg) {
+    if (!msg) return;
+    if (msg.action === "set") {
+      if (msg.targetPeerId === this.network.peerId) {
+        this.playerBounty = (this.playerBounty || 0) + (msg.amount || 2500);
+        this.ui.toast(`🎯 ${msg.setterCallsign || "Someone"} placed a $${this.playerBounty.toLocaleString()} BOUNTY on YOUR head! Watch out!`, true);
+      } else {
+        const rp = this.network.remotePlayers.get(msg.targetPeerId);
+        if (rp) rp.bounty = (rp.bounty || 0) + (msg.amount || 2500);
+        this.ui.toast(`🎯 BOUNTY ALERT: $${(msg.amount || 2500).toLocaleString()} on ${msg.targetCallsign || "a player"}! Tag them to collect!`);
+      }
+    } else if (msg.action === "claim") {
+      if (msg.targetPeerId === this.network.peerId && this.playerBounty > 0) {
+        this.playerBounty = 0;
+        this.ui.toast(`💀 ${msg.hunterCallsign || "A hunter"} claimed the bounty on your head!`, true);
+      }
+      if (msg.hunterPeerId === this.network.peerId) {
+        const reward = Math.max(500, Number(msg.amount) || 2500);
+        this.money += reward;
+        if (this.audio && this.audio.playCash) this.audio.playCash();
+        if (this.progression) { this.progression.addXp(180, "Bounty Hunter Claim"); this.progression.unlock("bounty_hunter"); }
+        this.ui.toast(`💰 BOUNTY CLAIMED! Collected +$${reward.toLocaleString()}!`);
+        this._saveProgress();
+      }
+      const rp = this.network.remotePlayers.get(msg.targetPeerId);
+      if (rp) rp.bounty = 0;
+    }
+  }
+
+  startArmoryHoldup() {
+    if (!this.onFoot || this.ridingWithPeerId || this.ridingPlanePeerId) return;
+    if (!this.equippedWeaponId) { this.ui.toast("🔫 Equip a firearm [E] before attempting a holdup!", true); return; }
+    if (this.activeHeist && this.activeHeist.active) { this.ui.toast("Holdout already in progress — stay near the vault!", true); return; }
+    const near = this.world.getNearbyTownInteraction(this.playerFoot.x, this.playerFoot.z);
+    if (!near || (near.type !== "armory" && near.type !== "garage")) {
+      this.ui.toast("Walk up to any village Gun Shop / Armory [F] pad to hold up the register!", true);
+      return;
+    }
+    const nowMs = performance.now();
+    this._heistCooldowns = this._heistCooldowns || {};
+    if ((this._heistCooldowns[near.town.id] || 0) > nowMs) {
+      this.ui.toast(`Vault at ${near.town.name} is empty — try another village!`, true);
+      return;
+    }
+    this._heistCooldowns[near.town.id] = nowMs + 120000;
+    const payout = 4500 + Math.floor(Math.random() * 4000);
+    this.activeHeist = {
+      active: true,
+      townId: near.town.id,
+      townName: near.town.name,
+      gx: this.playerFoot.x,
+      gz: this.playerFoot.z,
+      timer: 12.0,
+      payout
+    };
+    this.addWantedStars(3, `Armed Holdup at ${near.town.name}`);
+    if (this.network && this.network.send) {
+      this.network.send({ type: "heist_alert", townName: near.town.name, callsign: this.network.callsign });
+    }
+    this.ui.toast(`💰 HOLDUP STARTED at ${near.town.name}! Hold ground for 12s to grab $${payout.toLocaleString()} — OMON incoming!`, true);
+  }
+
+  _spawnCashDrop(gx, gy, gz, amount = 450) {
+    const grp = new THREE.Group();
+    const matCash = new THREE.MeshStandardMaterial({ color: 0x22c55e, emissive: 0x0f5132, emissiveIntensity: 0.65, roughness: 0.5 });
+    const stack = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.24, 0.34), matCash);
+    stack.position.y = 0.45; grp.add(stack);
+    const band = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.26, 0.36), new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.4 }));
+    band.position.y = 0.45; grp.add(band);
+    this.world.toLocal(gx, gy, gz, grp.position);
+    this.scene.add(grp);
+    this.cashDrops.push({ gx, gy, gz, amount, timer: 45, mesh: grp });
+  }
+
+  _updateCashDropsAndHeist(dt, focusGx, focusGy, focusGz) {
+    // 1. Wasted/Busted Ragdoll + Cinematic Overlay Countdown -> Respawn at Nearest Garage!
+    if (this._wastedTimer > 0) {
+      this._wastedTimer = Math.max(0, this._wastedTimer - dt);
+      if (this.playerDead && this._ragdollState && this.localAvatar) {
+        const rg = this._ragdollState;
+        rg.vy -= 18.5 * dt;
+        this.playerFoot.x += rg.vx * dt;
+        this.playerFoot.y += rg.vy * dt;
+        this.playerFoot.z += rg.vz * dt;
+        const ghR = Math.max(KK.SEA_LEVEL || -32, this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, false).height);
+        if (this.playerFoot.y <= ghR + 0.15) {
+          this.playerFoot.y = ghR + 0.15;
+          rg.vy = 0; rg.vx *= Math.exp(-6 * dt); rg.vz *= Math.exp(-6 * dt);
+          rg.spinX *= Math.exp(-6 * dt); rg.spinZ *= Math.exp(-6 * dt);
+        }
+        rg.rotX = Math.min(Math.PI * 0.48, rg.rotX + rg.spinX * dt);
+        rg.rotZ += rg.spinZ * dt;
+        this.world.toLocal(this.playerFoot.x, this.playerFoot.y, this.playerFoot.z, this.localAvatar.position);
+        this.localAvatar.rotation.set(rg.rotX, this.playerFoot.yaw || 0, rg.rotZ);
+        if (this.localAvatar.userData && this.localAvatar.userData.animate) {
+          this.localAvatar.userData.animate(0, false, false, false, false, null, { isDead: true });
+        }
+      }
+      if (this._wastedTimer <= 0) {
+        const ov = document.getElementById("gta-status-overlay");
+        if (ov) ov.classList.add("hidden");
+        if (this._pendingGarageRespawn) {
+          this._pendingGarageRespawn = false;
+          this._respawnAtNearestGarage();
+        } else {
+          this.ui.toast("🚔 Bail posted! Wanted level cleared — you are free to go.");
+        }
+      }
+    }
+
+    // 1B. Shell-Shock Vision Blur/Vignette & Blood Flash Decay!
+    const ssEl = this._elShellShock || (this._elShellShock = document.getElementById("shellshock-overlay"));
+    if (this._shellShockTimer > 0) {
+      this._shellShockTimer = Math.max(0, this._shellShockTimer - dt);
+      const op = Math.min(0.88, (this._shellShockPower || 0.5) * Math.min(1.0, this._shellShockTimer / 1.1));
+      if (ssEl) ssEl.style.opacity = op.toFixed(2);
+      if (this._shellShockTimer <= 0) this._shellShockPower = 0;
+    } else if (ssEl && ssEl.style.opacity !== "0") {
+      ssEl.style.opacity = "0";
+    }
+    const blEl = this._elBloodVig || (this._elBloodVig = document.getElementById("blood-vignette"));
+    if (this._bloodFlashTimer > 0) {
+      this._bloodFlashTimer = Math.max(0, this._bloodFlashTimer - dt * 1.4);
+      if (blEl) blEl.style.opacity = Math.min(0.85, this._bloodFlashTimer * 1.25).toFixed(2);
+    } else if (blEl && blEl.style.opacity !== "0") {
+      blEl.style.opacity = "0";
+    }
+
+    // 1C. On-Foot Monster / Cryptid & Skinwalker Lethality (STRICTLY ZERO player HP dmg inside any vehicle!)
+    if (this._monsterDmgCd > 0) this._monsterDmgCd = Math.max(0, this._monsterDmgCd - dt);
+    if (this.onFoot && !this.playerDead && !this.ridingWithPeerId && !this.ridingPlanePeerId && this._monsterDmgCd <= 0) {
+      const fx = this.playerFoot.x, fy = this.playerFoot.y, fz = this.playerFoot.z;
+      if (this.cryptids && this.cryptids.allList) {
+        for (const c of this.cryptids.allList) {
+          if (!c || c.state === "dormant") continue;
+          const dC = Math.hypot((c.gx || 0) - fx, (c.gz || 0) - fz);
+          const hitR = (c.kind === "godzilla") ? 11.5 : ((c.kind === "trex" || c.kind === "sandworm") ? 5.2 : 3.0);
+          if (dC < hitR && Math.abs((c.gy || 0) - fy) < 7.0) {
+            this._monsterDmgCd = 1.65;
+            const lethal = (c.kind === "godzilla" || c.kind === "trex" || c.kind === "sandworm");
+            const kAng = Math.atan2(fx - (c.gx || 0), fz - (c.gz || 0));
+            this.damageLocalPlayer(lethal ? 120 : 42, (c.name || c.kind || "Cryptid").toUpperCase(), { x: Math.sin(kAng) * 14, y: 7.5, z: Math.cos(kAng) * 14 });
+            break;
+          }
+        }
+      }
+      if (this._monsterDmgCd <= 0 && this.skinwalker && this.skinwalker.active) {
+        const dSw = Math.hypot((this.skinwalker.gx || 0) - fx, (this.skinwalker.gz || 0) - fz);
+        if (dSw < 2.8 && Math.abs((this.skinwalker.gy || 0) - fy) < 3.5) {
+          this._monsterDmgCd = 1.65;
+          const kAng = Math.atan2(fx - this.skinwalker.gx, fz - this.skinwalker.gz);
+          this.damageLocalPlayer(48, "SKINWALKER", { x: Math.sin(kAng) * 9, y: 4.5, z: Math.cos(kAng) * 9 });
+        }
+      }
+    }
+
+    // 2. Passive out-of-combat health regeneration up to 50 HP
+    if (!this.playerDead && (this.playerHp || 100) < 50 && (performance.now() - (this._lastPlayerDmgAt || 0)) > 6500) {
+      this.playerHp = Math.min(50, this.playerHp + dt * 5.0);
+    }
+    // 3. Auto-trigger Armory Holdup if aiming gun directly at Armory pad for 1.4s!
+    if (this.onFoot && !this.playerDead && this.footAiming && this.equippedWeaponId && !(this.activeHeist && this.activeHeist.active)) {
+      const nearA = this.world.getNearbyTownInteraction(this.playerFoot.x, this.playerFoot.z);
+      if (nearA && nearA.type === "armory") {
+        this._armoryAimHold = (this._armoryAimHold || 0) + dt;
+        if (this._armoryAimHold >= 1.4) { this._armoryAimHold = 0; this.startArmoryHoldup(); }
+      } else { this._armoryAimHold = 0; }
+    } else { this._armoryAimHold = 0; }
+
+    // 4. Active Village Armory / Vault Holdup holdout timer
+    if (this.activeHeist && this.activeHeist.active) {
+      const h = this.activeHeist;
+      const dH = Math.hypot(focusGx - h.gx, focusGz - h.gz);
+      if (dH > 32) {
+        this.activeHeist = null;
+        this.ui.toast(`❌ Fled ${h.townName} before clearing the vault — Holdup aborted!`, true);
+      } else {
+        h.timer -= dt;
+        if (h.timer <= 0) {
+          this.money += h.payout;
+          this._heistCount = (this._heistCount || 0) + 1;
+          if (this.audio && this.audio.playAchievementChime) this.audio.playAchievementChime(true);
+          if (this.progression) {
+            this.progression.addXp(240, `Armory Holdup (${h.townName})`);
+            this.progression.unlock("first_holdup");
+            if (this._heistCount >= 3) this.progression.unlock("heist_master");
+          }
+          this.ui.toast(`💰 VAULT CLEARED! Bagged +$${h.payout.toLocaleString()} at ${h.townName}! ESCAPE THE MILITSIYA!`);
+          this.activeHeist = null;
+          this._saveProgress();
+        }
+      }
+    }
+
+    // 5. Spinning collectible cash drops!
+    for (let i = this.cashDrops.length - 1; i >= 0; i--) {
+      const cd = this.cashDrops[i];
+      cd.timer -= dt;
+      if (cd.mesh) {
+        this.world.toLocal(cd.gx, cd.gy, cd.gz, cd.mesh.position);
+        cd.mesh.rotation.y += dt * 2.8;
+      }
+      const dC = Math.hypot(cd.gx - focusGx, cd.gz - focusGz);
+      if (dC < 3.6 && Math.abs(cd.gy - focusGy) < 3.5) {
+        this.money += cd.amount;
+        if (this.audio && this.audio.playCash) this.audio.playCash();
+        this.ui.toast(`💵 Picked up $${cd.amount.toLocaleString()} cash stack!`);
+        if (cd.mesh) { this.scene.remove(cd.mesh); if (this._disposeObject3D) this._disposeObject3D(cd.mesh); }
+        this.cashDrops.splice(i, 1);
+      } else if (cd.timer <= 0) {
+        if (cd.mesh) { this.scene.remove(cd.mesh); if (this._disposeObject3D) this._disposeObject3D(cd.mesh); }
+        this.cashDrops.splice(i, 1);
+      }
+    }
+  }
+
+  _clearPoliceRoadblocks() {
+    for (const rb of this.policeRoadblocks) {
+      if (rb.lights) {
+        for (const lc of rb.lights) {
+          if (lc && lc.rig && lc.rig.root) {
+            if (rb.group) rb.group.remove(lc.rig.root);
+            this.scene.add(lc.rig.root);
+            this._releasePoliceRig("jimny", lc);
+          }
+        }
+      }
+      if (rb.group) { this.scene.remove(rb.group); if (this._disposeObject3D) this._disposeObject3D(rb.group); }
+    }
+    this.policeRoadblocks = [];
+  }
+
+  _spawnPoliceRoadblock(focusGx, focusGz, dirYaw) {
+    if (this.policeRoadblocks.length >= 2) return;
+    const dist = 115 + Math.random() * 45;
+    const gx = focusGx + Math.sin(dirYaw) * dist;
+    const gz = focusGz + Math.cos(dirYaw) * dist;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const gy = this.world.getTerrainInfo(gx, gz, false).height;
+    if (gy < seaL + 1.0) return;
+
+    const grp = new THREE.Group();
+    const perpYaw = dirYaw + Math.PI * 0.5;
+    const c1 = this._buildMilitiaPatrolRig("jimny");
+    c1.rig.root.position.set(-4.8, 0.52, 0);
+    c1.rig.root.rotation.y = 0.25;
+    grp.add(c1.rig.root);
+    const c2 = this._buildMilitiaPatrolRig("jimny");
+    c2.rig.root.position.set(4.8, 0.52, 0);
+    c2.rig.root.rotation.y = -0.25;
+    grp.add(c2.rig.root);
+
+    // Striped barrier + glowing red road flares + 4★+ TIRE-POPPING SPIKE STRIP across center gap!
+    const hasSpikes = (this.wantedStars >= 4);
+    const barMat = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.7 });
+    const bar = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.9, 0.25), barMat);
+    bar.position.set(0, 0.55, 0); grp.add(bar);
+    let spikeMesh = null;
+    if (hasSpikes) {
+      spikeMesh = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.12, 0.55), new THREE.MeshStandardMaterial({ color: 0x1e2226, metalness: 0.85, roughness: 0.35 }));
+      spikeMesh.position.set(0, 0.08, 1.4); grp.add(spikeMesh);
+    }
+    const flareMat = new THREE.MeshBasicMaterial({ color: 0xff2233 });
+    for (const fx of [-3.2, 0, 3.2]) {
+      const fl = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), flareMat);
+      fl.position.set(fx, 0.22, 2.2); grp.add(fl);
+    }
+
+    this.world.toLocal(gx, gy, gz, grp.position);
+    grp.rotation.y = dirYaw;
+    this.scene.add(grp);
+    this.policeRoadblocks.push({ gx, gy, gz, yaw: dirYaw, hasSpikes, spikesUsed: false, group: grp, lights: [c1, c2] });
+    this.ui.toast(hasSpikes ? "🚧 MILITSIYA SPIKE-STRIP ROADBLOCK AHEAD! Swerve around or lose your tires!" : "🚧 MILITSIYA ROADBLOCK AHEAD!", true);
+  }
+
+  cycleRadioStation() {
+    this.radioStation = ((this.radioStation || 0) + 1) % 4;
+    const names = ["🔇 Radio OFF", "📻 OBLAST SYNTH FM", "📻 ZOLOTOY HARDBASS 104.5", "📻 TAIGA NIGHT LO-FI"];
+    if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+    this.ui.toast(`Radio [.]: ${names[this.radioStation]}`);
+  }
+
+  addWantedStars(delta = 1, reason = "Crime") {
+    const prev = this.wantedStars || 0;
+    this.wantedStars = Math.min(5, Math.max(prev, prev + (delta || 1)));
+    this.wantedDecayTimer = 38 + this.wantedStars * 8;
+    this.bustedTimer = 0;
+    if (this.progression) {
+      if (this.wantedStars >= 1) this.progression.unlock("wanted_1");
+      if (this.wantedStars >= 3) this.progression.unlock("wanted_3");
+      if (this.wantedStars >= 5) this.progression.unlock("wanted_5");
+    }
+    if (this.wantedStars > prev && this.ui) {
+      const starsStr = "★".repeat(this.wantedStars) + "☆".repeat(5 - this.wantedStars);
+      this.ui.toast(`🚨 WANTED ${starsStr} (${reason}) — Evade Soviet Militsiya or Respray at a Garage!`, true);
+    }
+    if (this.audio && this.audio.playMilitiaSirenPulse) this.audio.playMilitiaSirenPulse(0.65, 1.0, this.wantedStars >= 3);
+  }
+
+  _releasePoliceRig(tier, builtObj) {
+    if (!builtObj || !builtObj.rig || !builtObj.rig.root) return;
+    builtObj.rig.root.visible = false;
+    const pool = this._policeRigPool[tier];
+    if (pool && pool.length < 5) {
+      pool.push(builtObj);
+    } else {
+      this.scene.remove(builtObj.rig.root);
+      if (this._disposeObject3D) this._disposeObject3D(builtObj.rig.root);
+    }
+  }
+
+  clearWantedLevel(toastMsg = null) {
+    this.wantedStars = 0;
+    this.wantedDecayTimer = 0;
+    this.bustedTimer = 0;
+    for (const p of this.militiaPatrols) {
+      if (p._built) this._releasePoliceRig(p.tier || "jimny", p._built);
+      else if (p.rig && p.rig.root) { this.scene.remove(p.rig.root); if (this._disposeObject3D) this._disposeObject3D(p.rig.root); }
+    }
+    this.militiaPatrols = [];
+    this._clearPoliceRoadblocks();
+    if (this.network && this.network.mode !== "offline" && this.network.send) {
+      this.network.send({ type: "police_sync", patrols: [] });
+    }
+    if (toastMsg && this.ui) this.ui.toast(toastMsg);
+  }
+
+  _buildMilitiaPatrolRig(tier = "jimny") {
+    // v20.0 POOLED & GPU-OPTIMIZED REAL IN-GAME VEHICLE MODELS (0 Dynamic SpotLights, 0 EngineBay Bloat, 0 Shadow Overhead!):
+    const vid = (tier === true) ? "btr80" : ((tier === false) ? "jimny" : tier);
+    const pool = this._policeRigPool && this._policeRigPool[vid];
+    if (pool && pool.length > 0) {
+      const reused = pool.pop();
+      reused.rig.root.position.set(0, 0, 0);
+      reused.rig.root.rotation.set(0, 0, 0);
+      reused.rig.root.visible = true;
+      return reused;
+    }
+    const isHeavy = (vid === "btr80");
+    const isTank  = (vid === "t72");
+    const fakeState = KK.createDefaultVehicleState(vid);
+    fakeState.paintColor = isTank ? "#1f2822" : (isHeavy ? "#2e3d2e" : "#e8b923");
+    fakeState.upgrades.ledLightbar = false;
+    if (isHeavy) fakeState.upgrades.btrTurret = true;
+
+    // 4th arg isStaticProp = true skips heavy PointLight/SpotLight & hidden EngineBay meshes (80% faster!)
+    const rig = KK.VehicleBuilder.buildVehicle(vid, fakeState, false, true);
+    rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+
+    const parentTarget = rig.chassis || rig.root;
+    if (!this._militsiyaSharedMats) {
+      this._militsiyaSharedMats = {
+        blue: new THREE.MeshStandardMaterial({ color: 0x154c9e, roughness: 0.42, metalness: 0.18 }),
+        bar:  new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.55, metalness: 0.65 })
+      };
+    }
+    const matBlue   = this._militsiyaSharedMats.blue;
+    const matBar    = this._militsiyaSharedMats.bar;
+    const matLightB = new THREE.MeshBasicMaterial({ color: 0x1ea8ff });
+    const matLightR = new THREE.MeshBasicMaterial({ color: 0xff2233 });
+
+    if (!this._militsiyaDecalCache[vid]) {
+      const dCv = document.createElement("canvas");
+      dCv.width = 256; dCv.height = 64;
+      const dCtx = dCv.getContext("2d");
+      dCtx.fillStyle = isTank ? "#7f1d1d" : "#154c9e"; dCtx.fillRect(0, 0, 256, 64);
+      dCtx.fillStyle = "#ffffff"; dCtx.font = "bold 34px sans-serif"; dCtx.textAlign = "center"; dCtx.textBaseline = "middle";
+      dCtx.fillText(isTank ? "СПЕЦНАЗ • Т-72Б" : (isHeavy ? "ОМОН • МИЛИЦИЯ" : "МИЛИЦИЯ  02"), 128, 34);
+      this._militsiyaDecalCache[vid] = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(dCv), roughness: 0.45 });
+    }
+    const decalMat = this._militsiyaDecalCache[vid];
+
+    if (vid === "jimny") {
+      for (const sx of [-0.85, 0.85]) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 3.10), matBlue);
+        stripe.position.set(sx, 0.72, -0.02); parentTarget.add(stripe);
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.38, 0.30), decalMat);
+        sign.position.set(sx + (sx > 0 ? 0.02 : -0.02), 0.72, 0.05);
+        sign.rotation.y = sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        parentTarget.add(sign);
+      }
+      const hoodStr = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.03, 0.42), matBlue);
+      hoodStr.position.set(0, 1.07, 1.18); parentTarget.add(hoodStr);
+      const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 0.26), matBar);
+      barBase.position.set(0, 1.88, 0.08); parentTarget.add(barBase);
+      const bulbL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.17, 0.24), matLightB);
+      bulbL.position.set(-0.36, 1.97, 0.08); parentTarget.add(bulbL);
+      const bulbR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.17, 0.24), matLightR);
+      bulbR.position.set(0.36, 1.97, 0.08); parentTarget.add(bulbR);
+      const speaker = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.22), matBar);
+      speaker.position.set(0, 1.95, 0.10); parentTarget.add(speaker);
+    } else if (isHeavy) {
+      for (const sx of [-1.46, 1.46]) {
+        const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 0.44), decalMat);
+        sign.position.set(sx, 1.28, -0.2);
+        sign.rotation.y = sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        parentTarget.add(sign);
+      }
+      const bulbB = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.22, 8), matLightB);
+      bulbB.position.set(-0.78, 2.16, 1.45); parentTarget.add(bulbB);
+      const bulbR = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.22, 8), matLightR);
+      bulbR.position.set(0.78, 2.16, 1.45); parentTarget.add(bulbR);
+    } else if (isTank) {
+      const bulbB = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.28, 8), matLightB);
+      bulbB.position.set(-0.95, 2.48, -0.9); parentTarget.add(bulbB);
+      const bulbR = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.28, 8), matLightR);
+      bulbR.position.set(0.95, 2.48, -0.9); parentTarget.add(bulbR);
+    }
+
+    const tagLbl = isTank ? "★★★★★ SPETSNAZ T-72B" : (isHeavy ? "OMON BTR-80" : "МИЛИЦИЯ 02");
+    const tag = KK.VehicleBuilder.createNameSprite(tagLbl, isTank ? "#ff2a48" : (isHeavy ? "#ff9f1c" : "#60a5fa"));
+    tag.position.set(0, isTank ? 3.8 : (isHeavy ? 3.45 : 2.65), 0);
+    rig.root.add(tag);
+    this.scene.add(rig.root);
+
+    return { rig, matLightB, matLightR, spec: KK.VEHICLES[vid], vid };
+  }
+
+  _spawnMilitiaPatrol(focusGx, focusGz) {
+    let tier = "jimny";
+    if (this.wantedStars >= 5 && !this.militiaPatrols.some((p) => p.isTank && !p.dead)) tier = "t72";
+    else if (this.wantedStars >= 3 && Math.random() < 0.62) tier = "btr80";
+    const isHeavy = (tier === "btr80");
+    const isTank  = (tier === "t72");
+    const ang = Math.random() * Math.PI * 2;
+    const dist = 78 + Math.random() * 54;
+    const gx = focusGx + Math.cos(ang) * dist;
+    const gz = focusGz + Math.sin(ang) * dist;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const gy = this.world.getTerrainInfo(gx, gz, false).height;
+    if (gy < seaL + 0.8) return;
+    const built = this._buildMilitiaPatrolRig(tier);
+    this.world.toLocal(gx, gy + 0.55, gz, built.rig.root.position);
+    const wCnt = (built.spec && built.spec.wheels) ? built.spec.wheels.length : 4;
+    this.militiaPatrols.push({
+      id: this._nextPatrolId++,
+      _built: built,
+      tier, isHeavy, isTank,
+      rig: built.rig,
+      spec: built.spec,
+      matLightB: built.matLightB,
+      matLightR: built.matLightR,
+      gx, gy, gz,
+      vx: 0, vz: 0, spd: 0,
+      yaw: Math.atan2(focusGx - gx, focusGz - gz),
+      pitch: 0, roll: 0, desPitch: 0, desRoll: 0,
+      slopeTick: 0,
+      steerAngle: 0,
+      wheelSpin: 0,
+      wheelOffsets: new Array(wCnt).fill(-0.22),
+      wheelSpins: new Array(wCnt).fill(0),
+      turretYaw: 0,
+      gunPitch: 0,
+      fireCd: 1.4 + Math.random() * 1.1,
+      burstLeft: 0,
+      flankSide: Math.random() < 0.5 ? -1 : 1,
+      hp: isTank ? 650 : (isHeavy ? 320 : 120),
+      maxSpd: isTank ? 18 : (isHeavy ? 25 : 34),
+      dead: false, deadTimer: 0
+    });
+  }
+
+  _damageMilitiaPatrolsAt(gx, gy, gz, radius = 8, dmg = 50) {
+    if (this.militiaPatrols && this.militiaPatrols.length > 0) {
+      for (const pat of this.militiaPatrols) {
+        if (pat.dead) continue;
+        const d = Math.hypot(pat.gx - gx, pat.gz - gz);
+        if (d > radius + 3.0 || Math.abs(pat.gy - gy) > radius + 5) continue;
+        pat.hp -= dmg * Math.max(0.35, 1.0 - d / (radius + 3.4));
+        if (pat.hp <= 0) {
+          pat.dead = true;
+          pat.deadTimer = 7.5;
+          if (this.particles) this.particles.emitCrashBurst(pat.gx, pat.gy + 1.5, pat.gz, pat.isTank ? 3.2 : 2.4, "rock", this.weather ? this.weather.weather : "clear");
+          if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(pat.isTank ? 125 : 95);
+          this._spawnCashDrop(pat.gx, pat.gy, pat.gz, pat.isTank ? 1200 : (pat.isHeavy ? 650 : 350));
+          if (this.progression) {
+            if (pat.isTank) this.progression.unlock("tank_duelist");
+            else if (pat.isHeavy) this.progression.unlock("btr_killer");
+            else this.progression.unlock("cop_breaker");
+          }
+          this.addWantedStars(1, `Destroyed ${pat.isTank ? "Spetsnaz T-72B" : (pat.isHeavy ? "OMON BTR-80" : "Militsiya Jimny")}`);
+          this.ui.toast(`💥 ${pat.isTank ? "SPETSNAZ T-72B" : (pat.isHeavy ? "OMON BTR-80" : "MILITSIYA JIMNY")} DISABLED! Grab the cash drop!`, true);
+        }
+      }
+    }
+    if (this.remotePolicePatrols && this.remotePolicePatrols.size > 0 && this.network && this.network.send) {
+      for (const [ownerPid, arr] of this.remotePolicePatrols.entries()) {
+        for (const rp of arr) {
+          if (rp.dead) continue;
+          const d = Math.hypot(rp.gx - gx, rp.gz - gz);
+          if (d <= radius + 3.0 && Math.abs(rp.gy - gy) <= radius + 5) {
+            this.network.send({ type: "police_hit", ownerPeerId: ownerPid, patrolId: rp.id, dmg: Math.round(dmg) });
+          }
+        }
+      }
+    }
+  }
+
+  _applyRemotePoliceHit(msg) {
+    if (!msg || !this.militiaPatrols) return;
+    const pat = this.militiaPatrols.find((p) => p.id === msg.patrolId && !p.dead);
+    if (!pat) return;
+    pat.hp -= (Number(msg.dmg) || 40);
+    if (pat.hp <= 0) {
+      pat.dead = true; pat.deadTimer = 7.5;
+      if (this.particles) this.particles.emitCrashBurst(pat.gx, pat.gy + 1.5, pat.gz, 2.5, "rock", this.weather ? this.weather.weather : "clear");
+      if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(95);
+      this._spawnCashDrop(pat.gx, pat.gy, pat.gz, pat.isTank ? 1200 : (pat.isHeavy ? 650 : 350));
+      this.ui.toast(`💥 Ally disabled your pursuing ${pat.isTank ? "T-72B" : (pat.isHeavy ? "OMON BTR-80" : "Militsiya Jimny")}!`);
+    }
+  }
+
+  _clearRemotePoliceForPeer(peerId) {
+    const arr = this.remotePolicePatrols.get(peerId);
+    if (arr) {
+      for (const p of arr) {
+        if (p.rig && p.rig.root) { this.scene.remove(p.rig.root); if (this._disposeObject3D) this._disposeObject3D(p.rig.root); }
+      }
+      this.remotePolicePatrols.delete(peerId);
+    }
+  }
+
+  _applyRemotePoliceSync(msg) {
+    if (!msg || !msg.peerId || !Array.isArray(msg.patrols)) return;
+    const pid = msg.peerId;
+    if (msg.patrols.length === 0) { this._clearRemotePoliceForPeer(pid); return; }
+    let arr = this.remotePolicePatrols.get(pid) || [];
+    const seen = new Set();
+    for (const d of msg.patrols) {
+      seen.add(d.id);
+      let entry = arr.find((x) => x.id === d.id);
+      if (!entry || entry.tier !== d.t) {
+        if (entry && entry.rig && entry.rig.root) { this.scene.remove(entry.rig.root); if (this._disposeObject3D) this._disposeObject3D(entry.rig.root); }
+        const built = this._buildMilitiaPatrolRig(d.t || "jimny");
+        this.scene.add(built.rig.root);
+        const wCnt = (built.spec && built.spec.wheels) ? built.spec.wheels.length : 4;
+        const fresh = {
+          id: d.id, tier: d.t || "jimny", isHeavy: d.t === "btr80", isTank: d.t === "t72",
+          rig: built.rig, spec: built.spec, matLightB: built.matLightB, matLightR: built.matLightR,
+          gx: d.x, gy: d.y, gz: d.z, tx: d.x, ty: d.y, tz: d.z,
+          yaw: d.yw || 0, pitch: d.pt || 0, roll: d.rl || 0, spd: d.sp || 0,
+          turretYaw: d.ty || 0, gunPitch: d.gp || 0, dead: !!d.dd,
+          wheelSpin: 0, wheelOffsets: new Array(wCnt).fill(-0.22), wheelSpins: new Array(wCnt).fill(0),
+          lastSeen: performance.now()
+        };
+        if (entry) arr[arr.indexOf(entry)] = fresh; else arr.push(fresh);
+      } else {
+        entry.tx = d.x; entry.ty = d.y; entry.tz = d.z;
+        entry.yaw = d.yw || 0; entry.pitch = d.pt || 0; entry.roll = d.rl || 0;
+        entry.spd = d.sp || 0; entry.turretYaw = d.ty || 0; entry.gunPitch = d.gp || 0;
+        entry.dead = !!d.dd; entry.lastSeen = performance.now();
+      }
+    }
+    for (let i = arr.length - 1; i >= 0; i--) {
+      if (!seen.has(arr[i].id)) {
+        if (arr[i].rig && arr[i].rig.root) { this.scene.remove(arr[i].rig.root); if (this._disposeObject3D) this._disposeObject3D(arr[i].rig.root); }
+        arr.splice(i, 1);
+      }
+    }
+    this.remotePolicePatrols.set(pid, arr);
+  }
+
+  _updateRemotePolicePatrols(dt) {
+    if (!this.remotePolicePatrols || this.remotePolicePatrols.size === 0) return;
+    const nowMs = performance.now();
+    const blinkPhase = Math.floor(nowMs / 155) % 2;
+    const fLerp = Math.min(1, dt * 10);
+    for (const [pid, arr] of Array.from(this.remotePolicePatrols.entries())) {
+      for (let i = arr.length - 1; i >= 0; i--) {
+        const p = arr[i];
+        if (nowMs - (p.lastSeen || 0) > 6500) {
+          if (p.rig && p.rig.root) { this.scene.remove(p.rig.root); if (this._disposeObject3D) this._disposeObject3D(p.rig.root); }
+          arr.splice(i, 1);
+          continue;
+        }
+        p.gx += (p.tx - p.gx) * fLerp;
+        p.gy += (p.ty - p.gy) * fLerp;
+        p.gz += (p.tz - p.gz) * fLerp;
+        p.wheelSpin += (p.spd / 0.44) * dt;
+        for (let wi = 0; wi < p.wheelSpins.length; wi++) p.wheelSpins[wi] = p.wheelSpin;
+        if (p.rig) {
+          this.world.toLocal(p.gx, p.gy + (p.isTank ? 0.65 : (p.isHeavy ? 0.62 : 0.56)), p.gz, p.rig.root.position);
+          p.rig.root.rotation.order = "YXZ";
+          p.rig.root.rotation.set(p.pitch, p.yaw, p.roll);
+          if (p.rig.updateVisuals) {
+            p.rig.updateVisuals(dt, {
+              wheelOffsets: p.wheelOffsets, wheelSpins: p.wheelSpins, blownTires: [], steerAngle: 0,
+              camberDeg: 0, toeDeg: 0, headlights: true, glassHp: 100, lightbar: false, hasLightbar: false,
+              headlightL: 100, headlightR: 100, wipersOn: false, inCockpitCam: false, isEmpty: false,
+              hasPassenger: true, passengerCount: 1, hasBtrTurret: p.isHeavy || p.isTank, turretYaw: p.turretYaw, gunPitch: p.gunPitch,
+              braking: false, reversing: false, hazards: false, hoodOpen: false, smokeLevel: p.dead ? 1.0 : 0,
+              dirtLevel: 0.2, snowLevel: 0, backfireTimer: 0, cargoTilt: 0, rideHeight: 0,
+              thermalMode: this.thermalMode || 0, coolantTemp: 88, egtTemp: 380, barrelHeat: 0, speedKmh: p.spd * 3.6
+            });
+          }
+          if (p.matLightB && p.matLightR) {
+            p.matLightB.color.setHex(blinkPhase === 0 ? 0x1ea8ff : 0x091d3b);
+            p.matLightR.color.setHex(blinkPhase === 1 ? 0xff1e38 : 0x3b0a12);
+          }
+        }
+      }
+      if (arr.length === 0) this.remotePolicePatrols.delete(pid);
+    }
+  }
+
+  _updateWantedAndPatrols(dt, focusGx, focusGy, focusGz) {
+    if (this.wantedStars <= 0) return;
+    const inPlane = !!(this.planes && this.planes.activePlane);
+    const inBoat  = !!(this.boats && this.boats.activeBoat);
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+
+    // 1. Spawn up to 1–3 pursuing real Soviet Militsiya Jimnys / OMON BTR-80s / 5★ Spetsnaz T-72B!
+    const maxPatrols = Math.min(3, Math.ceil(this.wantedStars * 0.7));
+    const alivePatrols = this.militiaPatrols.filter((p) => !p.dead);
+    if (!inPlane && !inBoat && alivePatrols.length < maxPatrols && Math.random() < dt * 0.45) {
+      this._spawnMilitiaPatrol(focusGx, focusGz);
+    }
+    // Spawn 3★+ Police Roadblocks (with 4★+ Spike Strips!) ahead of moving vehicle
+    if (this.wantedStars >= 3 && !this.onFoot && !inPlane && !inBoat && this.vehicle && (this.vehicle.speedKmh || 0) > 35 && this.policeRoadblocks.length < 1 && Math.random() < dt * 0.14) {
+      const fwdV = new THREE.Vector3(0, 0, 1).applyQuaternion(this.vehicle.quat);
+      this._spawnPoliceRoadblock(focusGx, focusGz, Math.atan2(fwdV.x, fwdV.z));
+    }
+
+    // Update roadblocks (lights, spike-strip tire pop & cleanup when far behind)
+    const blinkPhase = Math.floor(performance.now() / 155) % 2;
+    for (let ri = this.policeRoadblocks.length - 1; ri >= 0; ri--) {
+      const rb = this.policeRoadblocks[ri];
+      const dRb = Math.hypot(rb.gx - focusGx, rb.gz - focusGz);
+      if (dRb > 340) {
+        if (rb.group) { this.scene.remove(rb.group); if (this._disposeObject3D) this._disposeObject3D(rb.group); }
+        this.policeRoadblocks.splice(ri, 1);
+        continue;
+      }
+      if (rb.group) this.world.toLocal(rb.gx, rb.gy, rb.gz, rb.group.position);
+      for (const lc of rb.lights) {
+        if (lc.matLightB && lc.matLightR) {
+          lc.matLightB.color.setHex(blinkPhase === 0 ? 0x1ea8ff : 0x091d3b);
+          lc.matLightR.color.setHex(blinkPhase === 1 ? 0xff1e38 : 0x3b0a12);
+        }
+      }
+      if (rb.hasSpikes && !rb.spikesUsed && !this.onFoot && !inPlane && !inBoat && this.vehicle && !this.vehicle.spec.isTracked && dRb < 4.2) {
+        rb.spikesUsed = true;
+        if (!this.vehicle.vState.blownTires) this.vehicle.vState.blownTires = this.vehicle.spec.wheels.map(() => false);
+        this.vehicle.vState.blownTires[0] = true;
+        if (this.vehicle.vState.blownTires.length > 1) this.vehicle.vState.blownTires[1] = true;
+        if (this.audio && this.audio.playTirePop) this.audio.playTirePop();
+        this.ui.toast("🛞 HIT MILITSIYA SPIKE STRIP! Front tires shredded!", true);
+      }
+    }
+
+    // 2. Realistic driving physics, terrain slope alignment, PIT flanking & live BTR-80 / T-72B combat!
+    let closestDist = 9999;
+    const tgtVx = (!this.onFoot && !inPlane && !inBoat && this.vehicle) ? (this.vehicle.vel.x || 0) : 0;
+    const tgtVz = (!this.onFoot && !inPlane && !inBoat && this.vehicle) ? (this.vehicle.vel.z || 0) : 0;
+
+    for (let i = this.militiaPatrols.length - 1; i >= 0; i--) {
+      const p = this.militiaPatrols[i];
+      const rootObj = p.rig ? p.rig.root : null;
+      if (p.dead) {
+        p.deadTimer -= dt;
+        p.spd *= Math.exp(-3.5 * dt);
+        if (this.particles && Math.random() < dt * 9) {
+          this.particles.emitRGB(p.gx, p.gy + 1.4, p.gz, (Math.random() - 0.5) * 1.4, 4.2, (Math.random() - 0.5) * 1.4, 0.22, 0.22, 0.22, 0.65, 1.4, 1.3);
+        }
+        if (p.deadTimer <= 0) {
+          if (rootObj) { this.scene.remove(rootObj); if (this._disposeObject3D) this._disposeObject3D(rootObj); }
+          this.militiaPatrols.splice(i, 1);
+        }
+        continue;
+      }
+
+      const rawDx = focusGx - p.gx, rawDz = focusGz - p.gz;
+      const dist = Math.hypot(rawDx, rawDz);
+      if (dist > 380) {
+        if (rootObj) { this.scene.remove(rootObj); if (this._disposeObject3D) this._disposeObject3D(rootObj); }
+        this.militiaPatrols.splice(i, 1);
+        continue;
+      }
+      if (dist < closestDist) closestDist = dist;
+
+      const leadT = Math.min(1.4, dist / 32);
+      let goalX = focusGx + tgtVx * leadT;
+      let goalZ = focusGz + tgtVz * leadT;
+      if (!p.isHeavy && !p.isTank && dist < 24 && dist > 6) {
+        const perpX = -rawDz / Math.max(1, dist), perpZ = rawDx / Math.max(1, dist);
+        goalX += perpX * p.flankSide * 3.8;
+        goalZ += perpZ * p.flankSide * 3.8;
+      }
+
+      const gDx = goalX - p.gx, gDz = goalZ - p.gz;
+      const desYaw = Math.atan2(gDx, gDz);
+      let dy = desYaw - p.yaw;
+      while (dy > Math.PI) dy -= Math.PI * 2;
+      while (dy < -Math.PI) dy += Math.PI * 2;
+      const maxTurnRate = p.isTank ? 1.10 : (p.isHeavy ? 1.45 : 2.35);
+      const turnAmt = Math.max(-maxTurnRate * dt, Math.min(maxTurnRate * dt, dy));
+      p.steerAngle = Math.max(-0.55, Math.min(0.55, dy * 0.9));
+      if (p.spd > 0.6 || p.isTank) p.yaw += turnAmt * (p.isTank ? 1.0 : Math.min(1.0, p.spd / 4.5));
+
+      const standOff = p.isTank ? 36.0 : (p.isHeavy ? 22.0 : 8.5);
+      const desiredSpd = dist < standOff
+        ? Math.max(0, Math.hypot(tgtVx, tgtVz) * 0.95)
+        : Math.min(p.maxSpd, 10 + (dist - standOff) * 0.45 + this.wantedStars * 2.0);
+      const sharpTurnSlow = Math.max(0.45, 1.0 - Math.abs(dy) * 0.42);
+      const tgtSpd = desiredSpd * sharpTurnSlow;
+      const braking = (tgtSpd < p.spd - 1.5);
+      const accelRate = braking ? 18.0 : (p.isTank ? 6.5 : (p.isHeavy ? 8.5 : 13.5));
+      p.spd += (tgtSpd - p.spd) * Math.min(1, dt * (accelRate / Math.max(6, p.maxSpd)) * 3.5);
+
+      const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
+      const nx = p.gx + fx * p.spd * dt;
+      const nz = p.gz + fz * p.spd * dt;
+      const nTerr = this.world.getTerrainInfo(nx, nz, false).height;
+      if (p.isHeavy || nTerr > seaL + 0.35) {
+        p.gx = nx; p.gz = nz;
+        p.gy = p.isHeavy ? Math.max(seaL + 0.15, nTerr) : nTerr;
+      } else {
+        p.spd *= 0.4;
+        p.yaw += 1.8 * dt * p.flankSide;
+      }
+      p.vx = fx * p.spd; p.vz = fz * p.spd;
+
+      const hLen = (p.isHeavy || p.isTank) ? 2.6 : 1.35;
+      const hWid = (p.isHeavy || p.isTank) ? 1.25 : 0.82;
+      // v20.0 PERF: Sample 4-point terrain slope at 20Hz (every 3rd frame) and smoothly lerp at 60Hz!
+      p.slopeTick = ((p.slopeTick || 0) + 1) % 3;
+      if (p.slopeTick === 0) {
+        const rxS = Math.cos(p.yaw), rzS = -Math.sin(p.yaw);
+        const hFwd  = Math.max(seaL, this.world.getTerrainInfo(p.gx + fx * hLen, p.gz + fz * hLen, false).height);
+        const hRear = Math.max(seaL, this.world.getTerrainInfo(p.gx - fx * hLen, p.gz - fz * hLen, false).height);
+        const hLft  = Math.max(seaL, this.world.getTerrainInfo(p.gx + rxS * hWid, p.gz + rzS * hWid, false).height);
+        const hRgt  = Math.max(seaL, this.world.getTerrainInfo(p.gx - rxS * hWid, p.gz - rzS * hWid, false).height);
+        p.desPitch = Math.max(-0.48, Math.min(0.48, -Math.atan2(hFwd - hRear, hLen * 2)));
+        p.desRoll  = Math.max(-0.42, Math.min(0.42,  Math.atan2(hLft - hRgt, hWid * 2)));
+      }
+      p.pitch += ((p.desPitch || 0) - p.pitch) * Math.min(1, dt * 8);
+      p.roll  += ((p.desRoll  || 0) - p.roll)  * Math.min(1, dt * 8);
+
+      const colRad = p.isTank ? 6.2 : (p.isHeavy ? 5.6 : 4.2);
+      if (!this.onFoot && !inPlane && !inBoat && this.vehicle && dist < colRad && Math.abs(p.gy - focusGy) < 3.2) {
+        const pushX = rawDx / Math.max(0.5, dist), pushZ = rawDz / Math.max(0.5, dist);
+        const relSpd = Math.hypot(tgtVx - p.vx, tgtVz - p.vz);
+        if (relSpd > 6.5) {
+          this._damageMilitiaPatrolsAt(p.gx, p.gy, p.gz, 4.5, relSpd * 2.2);
+          if (this.audio && this.audio.playImpact) this.audio.playImpact(Math.min(0.9, relSpd * 0.04));
+          if (this.particles) this.particles.emitCrashBurst((p.gx + focusGx) * 0.5, focusGy + 1.0, (p.gz + focusGz) * 0.5, 0.7, "rock", this.weather ? this.weather.weather : "clear");
+        }
+        const pushF = p.isTank ? 16.0 : (p.isHeavy ? 10.5 : 5.5);
+        this.vehicle.vel.x += pushX * pushF * dt;
+        this.vehicle.vel.z += pushZ * pushF * dt;
+        const sep = (colRad - dist) * 0.55;
+        p.gx -= pushX * sep; p.gz -= pushZ * sep;
+      }
+
+      // LIVE BTR-80 14.5mm KPVT & 5★ T-72B 125mm CANNON + JIMNY OFFICER GUNFIRE!
+      const aimWorldYaw = Math.atan2(rawDx, rawDz);
+      let relTurYaw = aimWorldYaw - p.yaw;
+      while (relTurYaw > Math.PI) relTurYaw -= Math.PI * 2;
+      while (relTurYaw < -Math.PI) relTurYaw += Math.PI * 2;
+      let tDiff = relTurYaw - p.turretYaw;
+      while (tDiff > Math.PI) tDiff -= Math.PI * 2;
+      while (tDiff < -Math.PI) tDiff += Math.PI * 2;
+      p.turretYaw += Math.max(-(p.isTank ? 1.2 : 1.8) * dt, Math.min((p.isTank ? 1.2 : 1.8) * dt, tDiff));
+      const dElev = Math.atan2((focusGy + 1.1) - (p.gy + 2.35), Math.max(4, dist));
+      p.gunPitch = Math.max(-0.12, Math.min(0.45, dElev));
+
+      p.fireCd -= dt;
+      const canShoot = !this.playerDead && ((p.isTank && dist < 195 && Math.abs(tDiff) < 0.22) || (p.isHeavy && dist < 145 && Math.abs(tDiff) < 0.25) || (!p.isHeavy && !p.isTank && this.wantedStars >= 2 && dist < 68));
+      if (canShoot && p.fireCd <= 0) {
+        if (p.isTank) {
+          p.fireCd = 4.4 + Math.random() * 1.4;
+        } else if (p.isHeavy) {
+          if (p.burstLeft <= 0) p.burstLeft = 3;
+          p.burstLeft--;
+          p.fireCd = p.burstLeft > 0 ? 0.16 : (1.50 + Math.random() * 0.8);
+        } else {
+          p.fireCd = 1.8 + Math.random() * 1.0;
+        }
+        const mOx = p.gx + Math.sin(aimWorldYaw) * (p.isTank ? 3.2 : (p.isHeavy ? 1.8 : 0.8));
+        const mOy = p.gy + (p.isTank ? 2.25 : (p.isHeavy ? 2.42 : 1.55));
+        const mOz = p.gz + Math.cos(aimWorldYaw) * (p.isTank ? 3.2 : (p.isHeavy ? 1.8 : 0.8));
+        const spreadA = p.isTank ? 0.048 : (p.isHeavy ? 0.036 : 0.068);
+        const aimTgtY = focusGy + (this.onFoot ? 1.02 : 1.15);
+        const toX = focusGx - mOx, toY = aimTgtY - mOy, toZ = focusGz - mOz;
+        const toL = Math.hypot(toX, toY, toZ) || 1;
+        const dirX = toX / toL + (Math.random() - 0.5) * spreadA;
+        const dirY = toY / toL + (Math.random() - 0.5) * spreadA * 0.5;
+        const dirZ = toZ / toL + (Math.random() - 0.5) * spreadA;
+        const dLen = Math.hypot(dirX, dirY, dirZ) || 1;
+        const rxB = dirX / dLen, ryB = dirY / dLen, rzB = dirZ / dLen;
+        const calB = p.isTank ? 125 : (p.isHeavy ? 14.5 : 9.0);
+        const dmgB = p.isTank ? 72 : (p.isHeavy ? 28 : 14);
+
+        let hitT = Math.min(220, dist + 14);
+        let hitCar = null;
+        let hitFootDirect = false;
+        let footPerp = 999;
+
+        if (!this.onFoot && !inPlane && !inBoat && this.vehicle && this._raycastLocalVehicle) {
+          hitCar = this._raycastLocalVehicle(mOx, mOy, mOz, rxB, ryB, rzB, hitT);
+          if (hitCar) hitT = hitCar.t;
+        } else if (this.onFoot && !inPlane && !inBoat && !this.playerDead) {
+          // EXACT RAY-TO-PLAYER-CYLINDER HIT & NEAR-MISS CHECK (Fixes HP not going down!)
+          const vxF = this.playerFoot.x - mOx, vyF = (this.playerFoot.y + 1.0) - mOy, vzF = this.playerFoot.z - mOz;
+          const projF = vxF * rxB + vyF * ryB + vzF * rzB;
+          if (projF > 0.4 && projF < hitT) {
+            const dxF = vxF - rxB * projF, dyF = vyF - ryB * projF, dzF = vzF - rzB * projF;
+            footPerp = Math.hypot(dxF, dyF, dzF);
+            const hitRadF = p.isTank ? 4.8 : (p.isHeavy ? 1.15 : 0.95);
+            if (footPerp < hitRadF) {
+              hitFootDirect = true;
+              hitT = projF;
+            }
+          }
+        }
+        const hxB = mOx + rxB * hitT, hyB = mOy + ryB * hitT, hzB = mOz + rzB * hitT;
+        if (this._spawnTracerBeam) this._spawnTracerBeam(mOx, mOy, mOz, hxB, hyB, hzB, p.isTank ? 0xff4500 : (p.isHeavy ? 0xff9f1c : 0xffe89e), p.isTank ? 0.14 : (p.isHeavy ? 0.055 : 0.028));
+        if (p.isTank && this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(125);
+        else if (this.audio && this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(calB, dist);
+        else if (this.audio && this.audio.playKPVTShot) this.audio.playKPVTShot(calB);
+        if (p.isHeavy && p.rig && p.rig.triggerBtrFlash) p.rig.triggerBtrFlash();
+
+        if (hitCar) {
+          const resH = this._applyGunHitToLocalVehicle(hxB, hyB, hzB, rxB, ryB, rzB, dmgB, calB, hitCar, p.isTank ? "Spetsnaz T-72B 125mm" : (p.isHeavy ? "OMON BTR-80 14.5mm" : "Militsiya Cruiser"));
+          if (p.isTank && this.particles) this.particles.emitCrashBurst(hxB, hyB + 0.5, hzB, 2.0, "rock", this.weather ? this.weather.weather : "clear");
+          this.cameraShake = Math.max(this.cameraShake || 0, p.isTank ? 0.55 : (p.isHeavy ? 0.24 : 0.08));
+          if (p.isTank) this.triggerShellShock(0.62, false);
+          if (resH.crit && !this._btrWarnCd) {
+            this._btrWarnCd = 2.5;
+            this.ui.toast(`💥 ${p.isTank ? "SPETSNAZ T-72B 125mm" : (p.isHeavy ? "OMON BTR-80 14.5mm" : "MILITSIYA")} HIT YOUR RIG (${resH.tag})!`, true);
+          }
+        } else if (hitFootDirect) {
+          if (p.isTank && this.particles) this.particles.emitCrashBurst(hxB, hyB + 0.4, hzB, 2.0, "rock", this.weather ? this.weather.weather : "clear");
+          this.damageLocalPlayer(
+            dmgB,
+            p.isTank ? "Spetsnaz T-72B 125mm" : (p.isHeavy ? "OMON BTR-80 14.5mm" : "Militsiya Cruiser"),
+            { x: rxB * (p.isTank ? 12 : 6), y: p.isTank ? 5.5 : 2.2, z: rzB * (p.isTank ? 12 : 6) }
+          );
+        } else {
+          // Near-miss shell shock & tinnitus when bullets crack past your head!
+          if (this.onFoot && footPerp < 5.5) {
+            this.triggerShellShock(footPerp < 2.2 ? 0.78 : 0.38, footPerp < 2.2);
+          }
+          if (this.particles) {
+            this.particles.emitCrashBurst(hxB, hyB + 0.15, hzB, p.isTank ? 1.8 : 0.35, "rock", this.weather ? this.weather.weather : "clear");
+          }
+        }
+      }
+
+      const wRad = (p.spec && p.spec.wheelRadius) ? p.spec.wheelRadius : 0.42;
+      p.wheelSpin += (p.spd / Math.max(0.25, wRad)) * dt;
+      for (let wi = 0; wi < p.wheelSpins.length; wi++) {
+        p.wheelSpins[wi] = p.wheelSpin;
+        p.wheelOffsets[wi] = -0.22 + Math.sin(p.wheelSpin * 2 + wi) * 0.03;
+      }
+      if (p.rig) {
+        this.world.toLocal(p.gx, p.gy + (p.isTank ? 0.65 : (p.isHeavy ? 0.62 : 0.56)), p.gz, p.rig.root.position);
+        p.rig.root.rotation.order = "YXZ";
+        p.rig.root.rotation.set(p.pitch, p.yaw, p.roll);
+        if (p.rig.updateVisuals) {
+          p.rig.updateVisuals(dt, {
+            wheelOffsets: p.wheelOffsets, wheelSpins: p.wheelSpins, blownTires: [], steerAngle: p.steerAngle,
+            camberDeg: 0, toeDeg: 0, headlights: true, glassHp: 100, lightbar: false, hasLightbar: false,
+            headlightL: 100, headlightR: 100, wipersOn: false, inCockpitCam: false, isEmpty: false,
+            hasPassenger: true, passengerCount: 1, hasBtrTurret: p.isHeavy || p.isTank, turretYaw: p.turretYaw, gunPitch: p.gunPitch,
+            braking, reversing: false, hazards: false, hoodOpen: false, smokeLevel: p.hp < 45 ? 0.75 : 0,
+            dirtLevel: 0.18, snowLevel: 0, backfireTimer: 0, cargoTilt: 0, rideHeight: 0,
+            thermalMode: this.thermalMode || 0, coolantTemp: 88, egtTemp: 380, barrelHeat: 0, speedKmh: p.spd * 3.6
+          });
+        }
+        if (p.matLightB && p.matLightR) {
+          p.matLightB.color.setHex(blinkPhase === 0 ? 0x1ea8ff : 0x091d3b);
+          p.matLightR.color.setHex(blinkPhase === 1 ? 0xff1e38 : 0x3b0a12);
+        }
+      }
+      if (this.particles && p.spd > 8 && Math.random() < dt * 10) {
+        this.particles.emitCrashBurst(p.gx - fx * 1.4, p.gy + 0.25, p.gz - fz * 1.4, 0.22, "dirt", this.weather ? this.weather.weather : "clear");
+      }
+    }
+    if (this._btrWarnCd > 0) this._btrWarnCd = Math.max(0, this._btrWarnCd - dt);
+
+    // 2B. v20.0 SOLID POLICE-TO-POLICE CRASH COLLISIONS (Zero Phasing — Realistic GTA Chase Pileups!)
+    for (let a = 0; a < this.militiaPatrols.length; a++) {
+      const pa = this.militiaPatrols[a];
+      for (let b = a + 1; b < this.militiaPatrols.length; b++) {
+        const pb = this.militiaPatrols[b];
+        const dxP = pb.gx - pa.gx, dzP = pb.gz - pa.gz;
+        const minSep = (pa.isTank || pb.isTank) ? 6.4 : ((pa.isHeavy || pb.isHeavy) ? 5.2 : 3.9);
+        const d2 = dxP * dxP + dzP * dzP;
+        if (d2 < minSep * minSep && d2 > 1e-4) {
+          const dP = Math.sqrt(d2);
+          const nx = dxP / dP, nz = dzP / dP;
+          const overlap = (minSep - dP) * 0.55;
+          pa.gx -= nx * overlap; pa.gz -= nz * overlap;
+          pb.gx += nx * overlap; pb.gz += nz * overlap;
+          const relS = Math.hypot((pa.vx || 0) - (pb.vx || 0), (pa.vz || 0) - (pb.vz || 0));
+          pa.spd *= 0.72; pb.spd *= 0.72;
+          pa.yaw -= 0.18; pb.yaw += 0.18;
+          if (relS > 7.5 && (!pa._colCd || performance.now() > pa._colCd)) {
+            pa._colCd = performance.now() + 700;
+            if (this.audio && this.audio.playImpact && closestDist < 120) this.audio.playImpact(Math.min(0.65, relS * 0.03));
+            if (this.particles) this.particles.emitCrashBurst((pa.gx + pb.gx) * 0.5, pa.gy + 1.0, (pa.gz + pb.gz) * 0.5, 0.55, "rock", this.weather ? this.weather.weather : "clear");
+            if (!pa.dead && !pa.isTank) pa.hp -= relS * 0.8;
+            if (!pb.dead && !pb.isTank) pb.hp -= relS * 0.8;
+          }
+        }
+      }
+    }
+
+    // Broadcast active police pursuit positions to MP lobby at 5 Hz so friends see & fight them too!
+    this._policeSyncAccum = (this._policeSyncAccum || 0) + dt;
+    if (this._policeSyncAccum >= 0.20 && this.network && this.network.mode !== "offline" && this.network.send) {
+      this._policeSyncAccum = 0;
+      this.network.send({
+        type: "police_sync",
+        patrols: this.militiaPatrols.map((p) => ({
+          id: p.id, t: p.tier, x: +p.gx.toFixed(1), y: +p.gy.toFixed(1), z: +p.gz.toFixed(1),
+          yw: +p.yaw.toFixed(2), pt: +p.pitch.toFixed(2), rl: +p.roll.toFixed(2),
+          sp: +p.spd.toFixed(1), ty: +p.turretYaw.toFixed(2), gp: +p.gunPitch.toFixed(2), dd: p.dead ? 1 : 0
+        }))
+      });
+    }
+
+    // 3. Realistic Doppler-shifted Soviet Militsiya Dual-Tone & SGU-60 Yelp Siren!
+    if (this._militiaSirenCd > 0) this._militiaSirenCd -= dt;
+    if (closestDist < 175 && this._militiaSirenCd <= 0 && this.audio && this.audio.playMilitiaSirenPulse) {
+      const yelpMode = (closestDist < 42 || this.wantedStars >= 3);
+      this._militiaSirenCd = yelpMode ? 0.56 : 0.78;
+      const dopp = 1.0 + Math.max(-0.08, Math.min(0.10, (this._prevPolDist !== undefined ? (this._prevPolDist - closestDist) / 22 : 0)));
+      this._prevPolDist = closestDist;
+      this.audio.playMilitiaSirenPulse(Math.max(0.12, 1.0 - closestDist / 180), dopp, yelpMode);
+    }
+
+    // 4. BUSTED arrest check (cornered at low speed within 11.5m for 3.5s) vs Evade Cooldown!
+    const playerSpd = inPlane ? 200 : (inBoat ? 40 : (this.onFoot ? 6 : (this.vehicle ? this.vehicle.speedKmh : 0)));
+    if (!inPlane && !inBoat && !this.playerDead && closestDist < 11.5 && playerSpd < 11.0) {
+      this.bustedTimer = (this.bustedTimer || 0) + dt;
+      if (this.bustedTimer >= 3.5) {
+        const bail = this.wantedStars * 600;
+        this._triggerGtaStatus("BUSTED", `Arrested by Soviet Militsiya — Paid $${Math.min(this.money || 0, bail).toLocaleString()} bail`, bail);
+        if (this.audio && this.audio.playCash) this.audio.playCash();
+        return;
+      }
+    } else {
+      this.bustedTimer = Math.max(0, (this.bustedTimer || 0) - dt * 1.4);
+    }
+
+    // 5. Wanted cooldown when patrols are far away (> 80m or airborne/at sea)
+    if (closestDist > 80 || inPlane || inBoat) {
+      this.wantedDecayTimer -= dt;
+      if (this.wantedDecayTimer <= 0) {
+        const xpGain = this.wantedStars * 45;
+        if (this.progression) {
+          this.progression.addXp(xpGain, "Evaded Soviet Militsiya");
+          this.progression.unlock("escape_militia");
+        }
+        this.clearWantedLevel(`✅ ESCAPED MILITSIYA! Wanted Level Cleared (+${xpGain} XP)!`);
+      }
+    } else {
+      this.wantedDecayTimer = Math.max(this.wantedDecayTimer, 28);
+    }
+  }
 
   setTune(key, val) {
     this.vehicle.vState.tuning[key] = val; this._saveProgress();
@@ -2265,7 +4612,7 @@ KK.Game = class Game {
           "* ...don't stop to say hi. Good luck out there, driver."
         ]);
       }
-      this.scene.remove(this.vehicleRig.root);
+      if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
       this.vehicleRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, this.vehicle.vState, true);
       this.vehicleRig.setCargoVisual(this.vehicle.cargoCount, this.vehicle.cargoType, this.vehicle.cargoStrapped);
       this.scene.add(this.vehicleRig.root);
@@ -2645,42 +4992,94 @@ KK.Game = class Game {
     });
   }
 
+  _savePerfOpts() {
+    try { localStorage.setItem("kk_perf_opts_v1", JSON.stringify(this.perfOpts)); } catch (e) {}
+  }
+
+  _applyPerfOpts(silent = false) {
+    const o = this.perfOpts || (this.perfOpts = { resScale: 1.5, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true, ambience: true });
+    const dpr = window.devicePixelRatio || 1;
+    const effRatio = o.resScale <= 1.0 ? Math.max(0.5, o.resScale) : Math.min(dpr, o.resScale);
+    if (this.renderer) {
+      this.renderer.setPixelRatio(effRatio);
+      this.renderer.shadowMap.enabled = !!o.shadows;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    if (this.weather) this.weather.precipEnabled = !!o.weatherFx;
+    if (!o.weatherFx) {
+      const wsCv = document.getElementById("windshield-canvas");
+      if (wsCv) wsCv.classList.add("hidden");
+    }
+    if (this.world && this.world.zolotoyCityGroup) {
+      this.world.zolotoyCityGroup.visible = !!o.cityDetail;
+    }
+    if (this.audio) this.audio.ambienceEnabled = !!o.ambience;
+    const ssEl = document.getElementById("shellshock-overlay");
+    if (ssEl) {
+      ssEl.style.backdropFilter = o.screenShake ? "blur(3px) saturate(0.35) contrast(1.18)" : "none";
+    }
+    if (!silent && this.ui && this.ui.activeModal === "env" && this.ui.renderEnvControls) {
+      this.ui.renderEnvControls();
+    }
+  }
+
+  togglePerfOpt(key) {
+    if (!this.perfOpts || !(key in this.perfOpts)) return;
+    this.perfOpts[key] = !this.perfOpts[key];
+    this._savePerfOpts();
+    this._applyPerfOpts(false);
+    const labels = {
+      shadows: "Shadows", weatherFx: "Rain/Snow & Windshield FX", cityDetail: "Zolotoy City Skyline",
+      fxTrails: "Air Trails & Shell Casings", screenShake: "Screen Shake & Blur", ambience: "Biome Ambience"
+    };
+    if (this.ui) this.ui.toast(`${labels[key] || key}: ${this.perfOpts[key] ? "ON" : "OFF"}`);
+  }
+
+  setResolutionScale(scale) {
+    const s = Math.max(0.5, Math.min(2.0, Number(scale) || 1.0));
+    if (!this.perfOpts) this.perfOpts = { resScale: s, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true, ambience: true };
+    else this.perfOpts.resScale = s;
+    this._savePerfOpts();
+    this._applyPerfOpts(false);
+    if (this.ui) this.ui.toast(`Resolution Scale: ${s > 1.0 ? "NATIVE" : (s + "x")} (PixelRatio ${this.renderer.getPixelRatio().toFixed(2)})`);
+  }
+
   setGraphicsPreset(preset, silent = false) {
     const p = ["potato", "low", "med", "high"].includes(preset) ? preset : "high";
     this.gfxPreset = p;
     try { localStorage.setItem("kk_gfx_preset", p); } catch (e) {}
 
-    const dpr = window.devicePixelRatio || 1;
     if (p === "potato") {
-      this.renderer.setPixelRatio(1.0);
-      this.renderer.shadowMap.enabled = false;
-      KK.CHUNK_RADIUS = 2;
-      this.setParticleQuality("low");
+      Object.assign(this.perfOpts, { resScale: 0.65, shadows: false, weatherFx: false, cityDetail: false, fxTrails: false, screenShake: false });
+      this._shadowStride = 4;
+      KK.CHUNK_RADIUS = 1;
+      this.particles.setQuality("low");
     } else if (p === "low") {
-      this.renderer.setPixelRatio(1.0);
-      this.renderer.shadowMap.enabled = false;
+      Object.assign(this.perfOpts, { resScale: 0.85, shadows: false, weatherFx: true, cityDetail: true, fxTrails: false, screenShake: true });
+      this._shadowStride = 4;
       KK.CHUNK_RADIUS = 2;
-      this.setParticleQuality("low");
+      this.particles.setQuality("low");
     } else if (p === "med") {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.25));
-      this.renderer.shadowMap.enabled = true;
+      Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
+      this._shadowStride = 4;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
       }
       KK.CHUNK_RADIUS = 3;
-      this.setParticleQuality("med");
+      this.particles.setQuality("med");
     } else {
-      this.renderer.setPixelRatio(Math.min(dpr, 1.5));
-      this.renderer.shadowMap.enabled = true;
+      Object.assign(this.perfOpts, { resScale: 1.5, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
+      this._shadowStride = 2;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
-        this.weather.sunLight.shadow.mapSize.set(2048, 2048);
+        this.weather.sunLight.shadow.mapSize.set(1536, 1536);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
       }
       KK.CHUNK_RADIUS = 3;
-      this.setParticleQuality("high");
+      this.particles.setQuality("high");
     }
-    this.renderer.shadowMap.needsUpdate = true;
+    this._savePerfOpts();
+    this._applyPerfOpts(true);
     if (this.world && this.vehicle) {
       const ab = this.boats ? this.boats.activeBoat : null;
       const fx = ab ? ab.gx : this.vehicle.pos.x;
@@ -3063,27 +5462,39 @@ KK.Game = class Game {
     if (this.ownedVehicles.btr80) this.ownedVehicles.btr80.btrAmmo = 300;
     if (this.ownedVehicles.komodo_std) this.ownedVehicles.komodo_std.btrAmmo = 400;
     if (this.ownedVehicles.komodo_turret) this.ownedVehicles.komodo_turret.btrAmmo = 180;
-    if (this.ownedVehicles.harimau) { const h = this.ownedVehicles.harimau; h.t72HeAmmo = 16; h.t72ApAmmo = 16; h.t72CoaxAmmo = 400; }
+    if (this.ownedVehicles.harimau) { const h = this.ownedVehicles.harimau; h.t72HeAmmo = 22; h.t72ApAmmo = 16; h.t72CoaxAmmo = 400; h.t72SmokeCharges = 6; }
     this.ammoRackLIntact = true; this.ammoRackRIntact = true;
     if (this.ownedVehicles.pzkpfw_140a4) { const p = this.ownedVehicles.pzkpfw_140a4; p.p140ApAmmo = 14; p.p140HeshAmmo = 10; p.p140ThermAmmo = 8; p.p140RlgAmmo = 8; p.p140AutoAmmo = 240; }
     const curVs = this.vehicle.vState;
+    let toastMsg = "Armored Ordnance Resupplied (-$1,800)!";
     if (curVs.vehicleId === "komodo_turret") {
-        curVs.btrAmmo = 180;
-        this.ui.toast("RESUPPLIED KOMODO CPWS 30mm: 180 rds (-$1,800)!");
-      } else if (curVs.vehicleId === "komodo_std") {
-        curVs.btrAmmo = 300;
-        this.ui.toast("RESUPPLIED KOMODO 12.7mm SMB-2 HMG: 300 rds (-$1,800)!");
-      } else if (curVs.vehicleId === "t72" || curVs.vehicleId === "harimau") {
+      curVs.btrAmmo = 180;
+      toastMsg = "RESUPPLIED KOMODO CPWS 30mm: 180 rds (-$1,800)!";
+    } else if (curVs.vehicleId === "komodo_std") {
+      curVs.btrAmmo = 400;
+      toastMsg = "RESUPPLIED KOMODO 12.7mm SMB-2 HMG: 400 rds (-$1,800)!";
+    } else if (curVs.vehicleId === "harimau") {
+      curVs.t72HeAmmo = 22; curVs.t72ApAmmo = 16; curVs.t72CoaxAmmo = 400; curVs.t72SmokeCharges = 6;
+      toastMsg = "HARIMAU 105mm BUSTLE RELOADED: 22x M393 HE, 16x M1060 APFSDS, 400x 7.62mm & 6x Smoke (-$1,800)!";
+    } else if (curVs.vehicleId === "t72") {
       curVs.t72HeAmmo = 18; curVs.t72ApAmmo = 14; curVs.t72CoaxAmmo = 300; curVs.t72SmokeCharges = 4;
       if (curVs.upgrades.t72SeismicFcs) curVs.t72ThermAmmo = 10;
-    } else if (curVs.vehicleId === "bm21") { curVs.bm21Rockets = 40; }
-    else if (curVs.vehicleId === "shilka") { curVs.shilkaAmmo = 800; }
-    else if (curVs.vehicleId === "pzkpfw_140a4") { curVs.p140ApAmmo = 14; curVs.p140HeshAmmo = 10; curVs.p140ThermAmmo = 8; curVs.p140RlgAmmo = 8; curVs.p140AutoAmmo = 240; }
+      toastMsg = "T-72B Carousel Reloaded: 18x HE-Frag, 14x APFSDS, 300x 14.5mm & 4x Smoke Salvos (-$1,800)!";
+    } else if (curVs.vehicleId === "bm21") {
+      curVs.bm21Rockets = 40;
+      toastMsg = "BM-21 GRAD Reloaded: 40x 122mm Rockets (-$1,800)!";
+    } else if (curVs.vehicleId === "shilka") {
+      curVs.shilkaAmmo = 800;
+      toastMsg = "ZSU-23-4 SHILKA Reloaded: 800x Quad-23mm (-$1,800)!";
+    } else if (curVs.vehicleId === "pzkpfw_140a4") {
+      curVs.p140ApAmmo = 14; curVs.p140HeshAmmo = 10; curVs.p140ThermAmmo = 8; curVs.p140RlgAmmo = 8; curVs.p140AutoAmmo = 240;
+      toastMsg = "PzKpfw 140A4 FULL RESUPPLY: 14x APFSDS, 10x HESH, 8x Thermo, 8x RLG-140K & 240x 40mm (FREE)!";
+    }
     this._resetEraCharges();
     this.audio.playCash(); this.audio.playWrench();
     this._saveProgress(true);
     if (this.ui.activeModal === "garage") this.ui.renderGarage();
-    this.ui.toast("T-72B Carousel Reloaded: 18x HE-Frag, 14x APFSDS, 300x 14.5mm & 4x Smoke Salvos (-$1,800)!");
+    this.ui.toast(toastMsg);
   }
 
   toggleT72ShellType() {
@@ -3102,18 +5513,29 @@ KK.Game = class Game {
       const ord = ["ap140", "hesh140", "therm140", "rlg140"];
       vs.p140ShellType = ord[(ord.indexOf(vs.p140ShellType) + 1) % ord.length];
       this.audio.playWrench();
+      const pLabels = {
+        ap140: `140mm Selected: PzFz-140 APFSDS (${vs.p140ApAmmo || 0} rds — 880mm RHAe Pen!)`,
+        hesh140: `140mm Selected: HESH-140 (${vs.p140HeshAmmo || 0} rds — Anti-Slope Spall!)`,
+        therm140: `140mm Selected: THERMO-140 (${vs.p140ThermAmmo || 0} rds — Heavy Overpressure!)`,
+        rlg140: `140mm Selected: RLG-140K GUIDED (${vs.p140RlgAmmo || 0} rds — Laser-Guided ATGM!)`
+      };
+      this.ui.toast(pLabels[vs.p140ShellType] || vs.p140ShellType);
       return;
     }
     if (this.vehicle.vState.vehicleId !== "t72" && this.vehicle.vState.vehicleId !== "harimau") return;
     const vs = this.vehicle.vState;
-    const order = vs.upgrades.t72SeismicFcs ? ["he", "ap", "therm"] : ["he", "ap"];
+    const isHar = (vs.vehicleId === "harimau");
+    const order = (!isHar && vs.upgrades.t72SeismicFcs) ? ["he", "ap", "therm"] : ["he", "ap"];
     const nextIdx = (order.indexOf(vs.t72ShellType) + 1) % order.length;
     vs.t72ShellType = order[nextIdx];
     this.audio.playWrench();
-    if (vs.t72ShellType === "therm") {
+    if (isHar) {
+      if (vs.t72ShellType === "ap") this.ui.toast(`105mm Bustle Selected: M1060 APFSDS-T (${vs.t72ApAmmo || 0} rds — 480mm RHAe!)`);
+      else this.ui.toast(`105mm Bustle Selected: M393 HE-FRAG (${vs.t72HeAmmo || 0} rds — Wide Blast!)`);
+    } else if (vs.t72ShellType === "therm") {
       this.ui.toast(`125mm Carousel Selected: 3BK-THERM THERMOBARIC (${vs.t72ThermAmmo || 0} rds — 12.5s Godzilla Stagger / 65s Monster Panic!)`);
     } else if (vs.t72ShellType === "ap") {
-      this.ui.toast(`125mm Carousel Selected: 3BM42 APFSDS-T (${vs.t72ApAmmo || 0} rds — High-Velocity Stagger!)`);
+      this.ui.toast(`125mm Carousel Selected: 3BM42 APFSDS-T (${vs.t72ApAmmo || 0} rds — 620mm RHAe!)`);
     } else {
       this.ui.toast(`125mm Carousel Selected: 3OF26 HE-FRAG (${vs.t72HeAmmo || 0} rds — Wide Blast / Sandwyrm Thumper!)`);
     }
@@ -3121,17 +5543,20 @@ KK.Game = class Game {
 
   cycleThermalVision() {
     if (this.onFoot || this.ridingWithPeerId) return;
+    const apNow = this.planes && this.planes.activePlane;
     const vs = this.vehicle.vState;
-    const hasOptic = (vs.vehicleId === "t72" || vs.vehicleId === "harimau" || vs.vehicleId === "komodo_recon" || vs.vehicleId === "komodo_turret" || vs.vehicleId === "shilka" || vs.vehicleId === "pzkpfw_140a4") || (vs.vehicleId === "btr80" && !!vs.upgrades.btrTurret);
+    const hasOptic = (apNow && apNow.spec && apNow.spec.military) ||
+      (vs.vehicleId === "t72" || vs.vehicleId === "harimau" || vs.vehicleId === "komodo_recon" || vs.vehicleId === "komodo_turret" || vs.vehicleId === "shilka" || vs.vehicleId === "pzkpfw_140a4") ||
+      (vs.vehicleId === "btr80" && !!vs.upgrades.btrTurret);
     if (!hasOptic) {
-      this.ui.toast("Thermal / IR Optics [Z] are installed on the T-72B, Shilka, and rearmed BTR-80!", true);
+      this.ui.toast("Thermal / IR Optics [Z] are installed on Military Jets, T-72B, Shilka, Harimau, 140A4 & rearmed BTR-80!", true);
       return;
     }
     this.thermalMode = (this.thermalMode + 1) % 3;
     this.audio.playThermalClick();
     this._applyThermalVisuals();
-    const is140 = this.vehicle.vState.vehicleId === "pzkpfw_140a4";
-    this.ui.toast(is140 ? ["Optics: DAYLIGHT", "Optics: TRI-BAND FLIR THERMAL", "Optics: CRIMSON RED NVD"][this.thermalMode] : ["Optics: DAYLIGHT", "Optics: FLIR WHITE-HOT THERMAL", "Optics: 1PN51 GREEN NIGHT-VISION"][this.thermalMode]);
+    const is140 = !apNow && this.vehicle.vState.vehicleId === "pzkpfw_140a4";
+    this.ui.toast(is140 ? ["Optics: DAYLIGHT", "Optics: TRI-BAND FLIR THERMAL", "Optics: CRIMSON RED NVD"][this.thermalMode] : ["Optics: DAYLIGHT", "Optics: FLIR WHITE-HOT THERMAL", "Optics: GREEN NIGHT-VISION"][this.thermalMode]);
   }
 
   _applyThermalVisuals() {
@@ -3158,6 +5583,7 @@ KK.Game = class Game {
     if (this.entities && this.entities.setThermalMode) this.entities.setThermalMode(mode === 1);
     if (this.townNpcs && this.townNpcs.setThermalMode) this.townNpcs.setThermalMode(mode === 1);
     if (this.skinwalker && this.skinwalker.setThermalMode) this.skinwalker.setThermalMode(mode === 1);
+    if (this.planes && this.planes.setThermalMode) this.planes.setThermalMode(mode === 1);
   }
 
   _spawnSmokeScreenAt(gx, gy, gz, yaw) {
@@ -3204,7 +5630,7 @@ KK.Game = class Game {
     const vid = this.vehicle.vState.vehicleId;
     const isTankLim = (vid === "t72" || vid === "harimau" || vid === "pzkpfw_140a4");
     const minP = isTankLim ? -0.12 : -0.14;
-    const maxP = (vid === "bm21" || vid === "shilka") ? 0.78 : (isTankLim ? 0.32 : 0.55);
+    const maxP = (vid === "shilka") ? 1.48 : (vid === "bm21" ? 0.78 : (isTankLim ? 0.32 : 0.55));
     const pitch = Math.max(minP, Math.min(maxP, this.btrAimPitch || 0));
     const dirLocal = new THREE.Vector3(
       Math.sin(yaw) * Math.cos(pitch),
@@ -3218,7 +5644,7 @@ KK.Game = class Game {
     const vid = this.vehicle.vState.vehicleId;
     const yaw = this.btrTurretYaw || 0;
     const isTankMz = (vid === "t72" || vid === "harimau" || vid === "pzkpfw_140a4");
-    const maxP = (vid === "bm21" || vid === "shilka") ? 0.78 : (isTankMz ? 0.32 : 0.55);
+    const maxP = (vid === "shilka") ? 1.48 : (vid === "bm21" ? 0.78 : (isTankMz ? 0.32 : 0.55));
     const pitch = Math.max(isTankMz ? -0.12 : -0.14, Math.min(maxP, this.btrAimPitch || 0));
 
     // Local barrel direction inside chassis space (+Z forward, +Y up)
@@ -3263,12 +5689,58 @@ KK.Game = class Game {
     const tipLocal  = pivotLocal.clone().addScaledVector(dirLocal, barrelLen);
     const evacLocal = pivotLocal.clone().addScaledVector(dirLocal, evacLen);
     const dirWorld  = dirLocal.clone().applyQuaternion(this.vehicle.quat).normalize();
+    const pivotWorld = pivotLocal.clone().applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
     const tipWorld  = tipLocal.applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
     const evacWorld = evacLocal.applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
-    return { tipWorld, evacWorld, dirWorld };
+    return { tipWorld, evacWorld, pivotWorld, dirWorld };
   }
 
-  // v18.3 DIRECTIONAL ARMOR ZONES, SLOPED RHA, KONTAKT-5 ERA, DONNERSCHILD APS & SHELL SPALL MODEL!
+  // True Gunner Optic Zeroing: converges barrel shot onto exact crosshair target (zero parallax miss!)
+  _getConvergedAimDir(rayOrig, maxRange, fallbackDir) {
+    if (!this.mouseAimHeld || !this.camera || (this.turretSlewErrorDeg || 0) > 6.0) return fallbackDir;
+    const cDir = new THREE.Vector3();
+    this.camera.getWorldDirection(cDir);
+    const cOrigX = this.camera.position.x + this.world.originX;
+    const cOrigY = this.camera.position.y;
+    const cOrigZ = this.camera.position.z + this.world.originZ;
+    let aimX = cOrigX + cDir.x * maxRange;
+    let aimY = cOrigY + cDir.y * maxRange;
+    let aimZ = cOrigZ + cDir.z * maxRange;
+    const obbC = this._raycastRemotePlayersOBB(cOrigX, cOrigY, cOrigZ, cDir.x, cDir.y, cDir.z, maxRange);
+    if (obbC) {
+      aimX = obbC.x; aimY = obbC.y; aimZ = obbC.z;
+    } else {
+      for (let s = 12; s <= maxRange; s += 10) {
+        const tx = cOrigX + cDir.x * s, ty = cOrigY + cDir.y * s, tz = cOrigZ + cDir.z * s;
+        const gh = this.world.getTerrainInfo(tx, tz, false).height;
+        if (ty <= gh) { aimX = tx; aimY = gh; aimZ = tz; break; }
+      }
+    }
+    const conv = new THREE.Vector3(aimX - rayOrig.x, aimY - rayOrig.y, aimZ - rayOrig.z);
+    if (conv.lengthSq() < 1.0) return fallbackDir;
+    conv.normalize();
+    if (conv.dot(fallbackDir) < 0.955) return fallbackDir; // Respect physical barrel traverse/depression limits
+    return conv;
+  }
+
+  _showHitmarker(kind, tagText = "") {
+    const el = this._elHitmarker || (this._elHitmarker = document.getElementById("combat-hitmarker"));
+    const tagEl = this._elHitmarkerTag || (this._elHitmarkerTag = document.getElementById("combat-hitmarker-tag"));
+    if (!el) return;
+    const cssKind = (kind === "kill") ? "crit" : (kind || "pen");
+    el.className = "combat-hitmarker " + cssKind;
+    if (tagEl) tagEl.textContent = tagText || "";
+    if (this._hitmarkerTimer) clearTimeout(this._hitmarkerTimer);
+    this._hitmarkerTimer = setTimeout(() => {
+      el.classList.add("hidden");
+    }, (cssKind === "crit") ? 1350 : 850);
+  }
+
+  showCombatHitmarker(kind, tagText = "") {
+    this._showHitmarker(kind, tagText);
+  }
+
+  // v18.4 DIRECTIONAL ARMOR ZONES, OVERMATCH, SLOPED RHA, KONTAKT-5 ERA, DONNERSCHILD APS & SHELL SPALL MODEL!
   _onArmorHitAck(msg) {
     if (!msg) return;
     const victim = msg.victimCallsign || "Target";
@@ -3276,22 +5748,29 @@ KK.Game = class Game {
     if (msg.outcome === "ricochet") {
       if (this.audio && this.audio.playArmorRicochet) this.audio.playArmorRicochet(0.55);
       const trackNote = msg.trackSnapped ? " (TRACK SNAPPED!)" : "";
+      this._showHitmarker(msg.trackSnapped ? "pen" : "ricochet", `RICOCHET • ${msg.penMm || "?"}/${msg.effArmorMm || "?"}mm`);
       if (this.ui) this.ui.toast(`🛡 RICOCHET on ${victim}'s ${zone} (${msg.effArmorMm || "?"}mm eff vs ${msg.penMm || "?"}mm)${trackNote}`);
     } else if (msg.outcome === "aps") {
       if (this.audio && this.audio.playApsIntercept) this.audio.playApsIntercept();
+      this._showHitmarker("aps", "APS INTERCEPT");
       if (this.ui) this.ui.toast(`⚡ ${victim}'s DONNERSCHILD APS intercepted your ${msg.cal || ""}mm round!`);
     } else if (msg.outcome === "era") {
       if (this.audio && this.audio.playEraDetonation) this.audio.playEraDetonation();
+      this._showHitmarker("pen", `ERA HIT • ${zone}`);
       if (this.ui) this.ui.toast(`⚡ KONTAKT-5 ERA detonated on ${victim}'s ${zone} (-55% pen)!`);
     } else if (msg.outcome === "track_snap") {
       if (this.audio) this.audio.playImpact(0.75);
+      this._showHitmarker("crit", `TRACK SNAPPED • ${zone}`);
       if (this.ui) this.ui.toast(`🎯 TRACK SNAPPED on ${victim} (${zone})!`);
     } else {
       if (this.audio) this.audio.playImpact(0.8);
+      const isCrit = !!(msg.cookoff || msg.breechShock || msg.trackSnapped);
       const extra = msg.cookoff === "cosmonaut" ? " • 🚀 T-72 AMMO DETONATION!"
         : (msg.cookoff === "blowout" ? " • 🔥 BLOW-OUT RACK COOK-OFF!"
         : (msg.cookoff === "grad" ? " • 💥 GRAD ROCKET RACK DETONATED!"
         : (msg.breechShock ? " • BREECH SHOCK (+3.0s RELOAD!)" : (msg.trackSnapped ? " • TRACK SNAPPED!" : ""))));
+      const tag = msg.cookoff ? "AMMO DETONATION!" : (msg.breechShock ? `CRIT BREECH • ${zone}` : `PEN ${zone} (${msg.penMm || "?"}/${msg.effArmorMm || "?"}mm)`);
+      this._showHitmarker(isCrit ? "crit" : "pen", tag);
       if (this.ui) this.ui.toast(`🎯 PENETRATED ${victim}'s ${zone} (${msg.penMm || "?"}mm vs ${msg.effArmorMm || "?"}mm eff)${extra}!`);
     }
   }
@@ -3367,24 +5846,33 @@ KK.Game = class Game {
     return false;
   }
 
-  // Exact Ray-vs-OBB (Hull Box + Turret Box in target's quaternion frame) — ZERO point-blank misses!
+  // Exact Ray-vs-OBB (Hull Box + Turret-Yaw-Rotated Turret Box in target's quaternion frame) — returns exact face normal & local hit!
   _raycastRemotePlayersOBB(ox, oy, oz, dx, dy, dz, maxDist) {
     if (!this.network || !this.network.remotePlayers || this.network.remotePlayers.size === 0) return null;
     let bestHit = null;
     let bestT = maxDist;
-    const rayBox = (roX, roY, roZ, rdX, rdY, rdZ, minX, minY, minZ, maxX, maxY, maxZ) => {
-      let tmin = 0.4, tmax = bestT;
-      const slab = (ro, rd, bmin, bmax) => {
+    const rayBoxNormal = (roX, roY, roZ, rdX, rdY, rdZ, minX, minY, minZ, maxX, maxY, maxZ) => {
+      let tmin = 0.05, tmax = bestT;
+      let hitNx = 0, hitNy = 0, hitNz = 1;
+      const slab = (ro, rd, bmin, bmax, ax) => {
         if (Math.abs(rd) < 1e-6) return (ro >= bmin && ro <= bmax);
         let t1 = (bmin - ro) / rd, t2 = (bmax - ro) / rd;
-        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
-        tmin = Math.max(tmin, t1); tmax = Math.min(tmax, t2);
+        let sign = -1;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; sign = 1; }
+        if (t1 > tmin) {
+          tmin = t1;
+          hitNx = ax === 0 ? sign : 0;
+          hitNy = ax === 1 ? sign : 0;
+          hitNz = ax === 2 ? sign : 0;
+        }
+        tmax = Math.min(tmax, t2);
         return tmin <= tmax;
       };
-      if (!slab(roX, rdX, minX, maxX)) return -1;
-      if (!slab(roY, rdY, minY, maxY)) return -1;
-      if (!slab(roZ, rdZ, minZ, maxZ)) return -1;
-      return (tmin >= 0.4 && tmin < bestT) ? tmin : -1;
+      if (!slab(roX, rdX, minX, maxX, 0)) return null;
+      if (!slab(roY, rdY, minY, maxY, 1)) return null;
+      if (!slab(roZ, rdZ, minZ, maxZ, 2)) return null;
+      if (tmin >= 0.05 && tmin < bestT) return { t: tmin, nx: hitNx, ny: hitNy, nz: hitNz };
+      return null;
     };
 
     const invQ = new THREE.Quaternion();
@@ -3393,23 +5881,51 @@ KK.Game = class Game {
     for (const rp of this.network.remotePlayers.values()) {
       if (rp.onFoot) continue;
       const sp = (KK.VEHICLES && KK.VEHICLES[rp.vehicleId]) ? KK.VEHICLES[rp.vehicleId] : null;
-      const hw = ((sp && sp.bodyWidth) || 2.8) * 0.56;
-      const hl = ((sp && sp.bodyLen) || 5.8) * 0.54;
-      const hullH = (sp && sp.isTracked) ? 1.55 : 1.75;
+      const hw = ((sp && sp.bodyWidth) || 2.8) * 0.54;
+      const hl = ((sp && sp.bodyLen) || 5.8) * 0.52;
+      const hullH = (sp && sp.isSchreckensfurst) ? 1.62 : ((sp && sp.isTracked) ? 1.52 : 1.75);
       invQ.set(rp.qx || 0, rp.qy || 0, rp.qz || 0, rp.qw || 1).normalize().invert();
       roL.set(ox - (rp.gx || 0), oy - (rp.gy || 0), oz - (rp.gz || 0)).applyQuaternion(invQ);
       rdL.set(dx, dy, dz).applyQuaternion(invQ).normalize();
 
-      let tHit = rayBox(roL.x, roL.y, roL.z, rdL.x, rdL.y, rdL.z, -hw, 0.05, -hl, hw, hullH, hl);
+      let chosen = null;
+      const hHit = rayBoxNormal(roL.x, roL.y, roL.z, rdL.x, rdL.y, rdL.z, -hw, 0.05, -hl, hw, hullH, hl);
+      if (hHit) {
+        chosen = {
+          t: hHit.t, part: "hull",
+          lx: roL.x + rdL.x * hHit.t, ly: roL.y + rdL.y * hHit.t, lz: roL.z + rdL.z * hHit.t,
+          nx: hHit.nx, ny: hHit.ny, nz: hHit.nz
+        };
+      }
       const isArm = !!(sp && (sp.isTracked || sp.id === "bm21" || sp.id === "btr80" || sp.id === "komodo_turret"));
       if (isArm) {
-        const tw = hw * 0.72, tl = hl * 0.58;
-        const tTur = rayBox(roL.x, roL.y, roL.z, rdL.x, rdL.y, rdL.z, -tw, hullH - 0.1, -tl, tw, hullH + 1.15, tl);
-        if (tTur > 0 && (tHit < 0 || tTur < tHit)) tHit = tTur;
+        const tw = hw * 0.72, tl = hl * 0.56;
+        const tZOff = (sp.id === "pzkpfw_140a4") ? -0.40 : (sp.id === "btr80" ? 0.90 : 0.10);
+        const tYaw = rp.turretYaw || 0;
+        const cT = Math.cos(-tYaw), sT = Math.sin(-tYaw);
+        // Transform ray into turret's rotated local frame!
+        const roTx = (roL.x) * cT - (roL.z - tZOff) * sT;
+        const roTz = (roL.x) * sT + (roL.z - tZOff) * cT;
+        const rdTx = rdL.x * cT - rdL.z * sT;
+        const rdTz = rdL.x * sT + rdL.z * cT;
+        const tHit = rayBoxNormal(roTx, roL.y, roTz, rdTx, rdL.y, rdTz, -tw, hullH - 0.12, -tl, tw, hullH + 1.18, tl);
+        if (tHit && (!chosen || tHit.t < chosen.t)) {
+          chosen = {
+            t: tHit.t, part: "turret",
+            lx: roL.x + rdL.x * tHit.t, ly: roL.y + rdL.y * tHit.t, lz: roL.z + rdL.z * tHit.t,
+            nx: tHit.nx, ny: tHit.ny, nz: tHit.nz // Exact turret-frame face normal (front/side/rear/roof!)
+          };
+        }
       }
-      if (tHit > 0 && tHit < bestT) {
-        bestT = tHit;
-        bestHit = { rp, t: tHit, x: ox + dx * tHit, y: oy + dy * tHit, z: oz + dz * tHit };
+      if (chosen && chosen.t < bestT) {
+        bestT = chosen.t;
+        bestHit = {
+          rp, t: chosen.t,
+          x: ox + dx * chosen.t, y: oy + dy * chosen.t, z: oz + dz * chosen.t,
+          lx: chosen.lx, ly: chosen.ly, lz: chosen.lz,
+          part: chosen.part,
+          nx: chosen.nx, ny: chosen.ny, nz: chosen.nz
+        };
       }
     }
     return bestHit;
@@ -3419,21 +5935,21 @@ KK.Game = class Game {
     const id = spec ? spec.id : "";
     const hasK5 = (id === "t72" && !!(vs && vs.upgrades && vs.upgrades.t72Kontakt5));
     if (spec && spec.isSchreckensfurst) {
-      return { front: 900, turret: 950, sideFront: 500, sideRear: 200, rear: 200, roof: 85, belly: 65 };
+      return { front: 900, turret: 950, turretFront: 950, turretSide: 420, turretRear: 180, sideFront: 460, sideRear: 200, rear: 180, roof: 85, belly: 65 };
     }
     if (id === "t72") {
-      return { front: hasK5 ? 560 : 460, turret: hasK5 ? 640 : 540, sideFront: 140, sideRear: 80, rear: 50, roof: 45, belly: 35 };
+      return { front: hasK5 ? 560 : 460, turret: hasK5 ? 640 : 540, turretFront: hasK5 ? 640 : 540, turretSide: hasK5 ? 240 : 190, turretRear: 95, sideFront: 120, sideRear: 80, rear: 50, roof: 45, belly: 35 };
     }
     if (id === "harimau") {
-      return { front: 220, turret: 240, sideFront: 110, sideRear: 70, rear: 45, roof: 35, belly: 30 };
+      return { front: 210, turret: 230, turretFront: 230, turretSide: 105, turretRear: 60, sideFront: 95, sideRear: 65, rear: 45, roof: 35, belly: 30 };
     }
     if (id === "shilka") {
-      return { front: 28, turret: 24, sideFront: 18, sideRear: 16, rear: 15, roof: 12, belly: 10 };
+      return { front: 28, turret: 24, turretFront: 24, turretSide: 18, turretRear: 15, sideFront: 18, sideRear: 16, rear: 15, roof: 12, belly: 10 };
     }
     if (id === "btr80" || id === "komodo_turret" || id === "komodo_std" || id === "komodo_recon") {
-      return { front: 26, turret: 22, sideFront: 16, sideRear: 14, rear: 12, roof: 10, belly: 10 };
+      return { front: 26, turret: 22, turretFront: 22, turretSide: 16, turretRear: 14, sideFront: 16, sideRear: 14, rear: 12, roof: 10, belly: 10 };
     }
-    return { front: 6, turret: 6, sideFront: 6, sideRear: 6, rear: 6, roof: 5, belly: 5 };
+    return { front: 6, turret: 6, turretFront: 6, turretSide: 6, turretRear: 5, sideFront: 6, sideRear: 6, rear: 6, roof: 5, belly: 5 };
   }
 
   toggleArmorViewer() {
@@ -3468,7 +5984,12 @@ KK.Game = class Game {
     const roofY   = sp.isSchreckensfurst ? 2.48 : (sp.isTracked ? 2.28 : 2.30);
     let zoneName = "FRONT GLACIS", nominal = prof.front;
     if (localPt.y > roofY) { zoneName = "ROOF ARMOR"; nominal = prof.roof; }
-    else if (localPt.y > turretY) { zoneName = "TURRET ARMOR"; nominal = prof.turret; }
+    else if (localPt.y > turretY) {
+      const tSideW = halfW * 0.62, tRearZ = -halfL * 0.55;
+      if (localPt.z < tRearZ) { zoneName = "TURRET REAR / BUSTLE"; nominal = prof.turretRear; }
+      else if (Math.abs(localPt.x) > tSideW && localPt.z < halfL * 0.45) { zoneName = "TURRET SIDE"; nominal = prof.turretSide; }
+      else { zoneName = "TURRET FRONT / MANTLET"; nominal = prof.turretFront; }
+    }
     else if (localPt.y < 0.34) { zoneName = "BELLY PLATE"; nominal = prof.belly; }
     else if (Math.abs(localPt.x) > halfW) {
       zoneName = localPt.z >= 0 ? "FRONT-SIDE HULL" : "REAR-SIDE HULL";
@@ -3504,8 +6025,49 @@ KK.Game = class Game {
     this.ui.toast(this.fcsLaserOn ? "🎯 FCS LASER RANGEFINDER ACTIVE (Targets will receive LWR warning!)" : "🔇 FCS Laser OFF (Silent Ambush Mode)");
   }
 
-  _applyIncomingOrdnanceDamage(hx, hy, hz, shell = "he", caliberMm = 125, fromSelf = false, ox = undefined, oy = undefined, oz = undefined, shooterPeerId = null) {
+  _applyIncomingOrdnanceDamage(hx, hy, hz, shell = "he", caliberMm = 125, fromSelf = false, ox = undefined, oy = undefined, oz = undefined, shooterPeerId = null, hitInfo = null) {
+    // v19.8 TANK / ROCKET / MISSILE / AUTOCANNON BLASTS VS TOWN NPCS & MILITIA PATROLS (With Militia Fines!)
+    if (fromSelf) {
+      const blastRad = (shell === "therm" || shell === "therm140") ? 28.0 : ((shell === "rocket122" || shell === "rlg140") ? 22.0 : (caliberMm >= 100 ? 16.5 : (caliberMm >= 23 ? 8.5 : 4.5)));
+      const blastPwr = caliberMm >= 100 ? 1.45 : (caliberMm >= 23 ? 0.90 : 0.65);
+      const srcLbl = `${Math.round(caliberMm)}mm ${String(shell).toUpperCase()}`;
+      if (this.townNpcs && this.townNpcs.applyExplosionBlast) {
+        this.townNpcs.applyExplosionBlast(hx, hy, hz, blastRad, blastPwr, this.audio, this.particles, this.ui, this, srcLbl);
+      }
+      if (this._damageMilitiaPatrolsAt) {
+        this._damageMilitiaPatrolsAt(hx, hy, hz, blastRad, caliberMm >= 100 ? 160 : (caliberMm >= 23 ? 48 : 25));
+      }
+    }
+    // v19.2 AIRCRAFT DAMAGE ROUTING (Shilka AA flak, tank cannons, fighter cannons & AAMs vs active local plane!)
+    if (this.planes && this.planes.activePlane) {
+      if (fromSelf) return;
+      const ap = this.planes.activePlane;
+      const isDirectAir = !!(hitInfo && hitInfo.hitPeerId && this.network && hitInfo.hitPeerId === this.network.peerId);
+      const dAir = Math.hypot(hx - ap.gx, hy - ap.gy, hz - ap.gz);
+      const flakRad = (caliberMm >= 100) ? 26.0 : ((caliberMm >= 20) ? 16.0 : 9.0);
+      if (isDirectAir || dAir <= flakRad) {
+        const dmg = (caliberMm >= 100) ? 95 : ((caliberMm >= 23) ? 26 : Math.max(10, caliberMm * 0.9));
+        const srcLbl = caliberMm === 23 ? "ZSU-23-4 SHILKA FLAK" : `${Math.round(caliberMm)}mm ${String(shell).toUpperCase()}`;
+        this.planes.damageLocalPlane(dmg, srcLbl, this);
+      }
+      return;
+    }
+    if (this.onFoot && !this.playerDead) {
+      const dExpF = Math.hypot(hx - this.playerFoot.x, hz - this.playerFoot.z);
+      const expRad = caliberMm >= 100 ? 18.0 : (caliberMm >= 23 ? 8.5 : 4.0);
+      if (dExpF < expRad + 12) {
+        const prox = Math.max(0, 1.0 - dExpF / (expRad + 12));
+        this.triggerShellShock(Math.min(1.0, 0.45 + prox * 0.65), dExpF < expRad);
+      }
+      if (dExpF < expRad) {
+        const splashDmg = (caliberMm >= 100 ? 95 : 42) * Math.max(0.25, 1.0 - dExpF / expRad);
+        const kAng = Math.atan2(this.playerFoot.x - hx, this.playerFoot.z - hz);
+        this.damageLocalPlayer(splashDmg, `${Math.round(caliberMm)}mm Blast`, { x: Math.sin(kAng) * 11, y: 5.5, z: Math.cos(kAng) * 11 });
+      }
+      return;
+    }
     if (!this.vehicle || this.onFoot) return;
+    const vs = this.vehicle.vState, spec = this.vehicle.spec;
     const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 1.0, vz = this.vehicle.pos.z;
     const dist = Math.hypot(hx - vx, hz - vz);
     const dy = Math.abs(hy - vy);
@@ -3517,19 +6079,23 @@ KK.Game = class Game {
     const isHe     = (shell === "he" || isHesh || isRocket);
     const isAuto   = (shell === "auto40" || shell === "auto30" || shell === "auto23" || shell === "mg" || (!isAp && !isHe && !isTherm && caliberMm <= 45));
 
-    // APFSDS has ZERO blast radius — strictly single-point direct hit only!
+    // Shooter-confirmed direct OBB hit (eliminates WSS relay latency / long-hull drop bugs!)
+    const isDirectHit = !!(hitInfo && hitInfo.hitPeerId && this.network && hitInfo.hitPeerId === this.network.peerId);
     if (isAp && fromSelf) return;
-    const maxRad = isAp ? 3.2 : (isTherm ? 32.0 : (shell === "rocket122" ? 30.0 : (isHe ? 19.0 : (caliberMm >= 35 ? 5.5 : 3.6))));
-    if (dist > maxRad || dy > (isAp ? 3.4 : 12.0)) return;
+    if (isDirectHit) {
+      if (dist > 28.0 || dy > 14.0) return;
+    } else {
+      const hullApRad = Math.max(4.6, (spec.bodyLen || 6.5) * 0.65);
+      const maxRad = isAp ? hullApRad : (isTherm ? 32.0 : (shell === "rocket122" ? 30.0 : (isHe ? 19.0 : (caliberMm >= 35 ? 6.2 : 4.2))));
+      if (dist > maxRad || dy > (isAp ? 4.2 : 12.0)) return;
+    }
 
-    const vs = this.vehicle.vState, spec = this.vehicle.spec;
     const is140 = !!spec.isSchreckensfurst;
     const isTank = !!spec.isTracked;
     const hasK5 = (spec.id === "t72" && !!(vs.upgrades && vs.upgrades.t72Kontakt5));
     const hasEra = is140 || hasK5;
     const isArmored = is140 || isTank || spec.id === "btr80" || spec.id === "komodo_turret" || spec.id === "komodo_std" || spec.id === "komodo_recon" || spec.id === "shilka" || spec.id === "harimau";
 
-    // Fallback origin to impact point if sender didn't supply shooter coordinates
     const origX = (ox !== undefined && ox !== null && isFinite(ox)) ? ox : hx;
     const origY = (oy !== undefined && oy !== null && isFinite(oy)) ? oy : hy;
     const origZ = (oz !== undefined && oz !== null && isFinite(oz)) ? oz : hz;
@@ -3558,88 +6124,153 @@ KK.Game = class Game {
       return;
     }
 
-    // 2. TRANSFORM INCOMING SHOT VECTOR INTO LOCAL VEHICLE FRAME (Directional Zones & Slope Angling!)
+    // 2. TRANSFORM INCOMING SHOT VECTOR INTO LOCAL VEHICLE FRAME (Exact OBB Face Normals + Directional Zones!)
     const invQuat = this._tmpInvQuat.copy(this.vehicle.quat).invert();
     const toShooterW = new THREE.Vector3(origX - hx, origY - hy, origZ - hz);
     if (toShooterW.lengthSq() < 0.25) {
-      // Backwards-compatible fallback when origin omitted: use vector from vehicle center to impact point
       toShooterW.set(hx - vx, hy - vy, hz - vz);
       if (toShooterW.lengthSq() < 0.04) toShooterW.set(0, 0.2, 1).applyQuaternion(this.vehicle.quat);
     }
     toShooterW.normalize();
     const shotDirW = toShooterW.clone().negate();
     const toShooterL = toShooterW.clone().applyQuaternion(invQuat).normalize();
-    const hitH = hy - this.vehicle.pos.y;
 
-    const ax = toShooterL.x, az = toShooterL.z;
-    const isSideHit = Math.abs(ax) > Math.abs(az) * 0.92;
-    const sideSign = ax < 0 ? -1 : 1;
+    const prof = this._getArmorProfile(spec, vs);
+    const hasExactObb = isDirectHit && isFinite(hitInfo.lx) && isFinite(hitInfo.ly) && isFinite(hitInfo.lz) && isFinite(hitInfo.nx);
+    const hitLocalPt = hasExactObb
+      ? new THREE.Vector3(hitInfo.lx, hitInfo.ly, hitInfo.lz)
+      : new THREE.Vector3(hx - vx, hy - this.vehicle.pos.y, hz - vz).applyQuaternion(invQuat);
+    const hitH = hitLocalPt.y;
+    const hitLocalZ = hitLocalPt.z;
 
     let zone = "FRONT";
     let zoneLabel = "FRONT GLACIS";
-    let zoneMult = 1.0;
-    let eraFace = "front";
-    let zoneNormalL = new THREE.Vector3(0, 0.34, 0.94).normalize();
-
-    if (isTank && isSideHit && hitH < 1.05) {
-      zone = "TRACKS";
-      zoneLabel = sideSign < 0 ? "LEFT TRACK" : "RIGHT TRACK";
-      zoneMult = 0.35;
-      eraFace = sideSign < 0 ? "left" : "right";
-      zoneNormalL.set(sideSign, 0.04, 0).normalize();
-    } else if (isArmored && hitH > 1.45) {
-      zone = "TURRET";
-      zoneLabel = "TURRET / UPPER MANTLET";
-      zoneMult = 1.15;
-      eraFace = isSideHit ? (sideSign < 0 ? "left" : "right") : (az >= 0 ? "front" : null);
-      if (isSideHit) zoneNormalL.set(sideSign, 0.16, 0).normalize();
-      else zoneNormalL.set(0, 0.22, az >= 0 ? 1 : -1).normalize();
-    } else if (isSideHit) {
-      zone = "SIDE";
-      zoneLabel = sideSign < 0 ? "LEFT SIDE HULL" : "RIGHT SIDE HULL";
-      zoneMult = 0.38;
-      eraFace = sideSign < 0 ? "left" : "right";
-      zoneNormalL.set(sideSign, 0.08, 0).normalize();
-    } else if (az >= 0) {
-      zone = "FRONT";
-      zoneLabel = "FRONT GLACIS";
-      zoneMult = 1.0;
-      eraFace = "front";
-      zoneNormalL.set(0, 0.34, 0.94).normalize();
-    } else {
-      zone = "REAR";
-      zoneLabel = "REAR ENGINE DECK";
-      zoneMult = 0.20;
-      eraFace = null;
-      zoneNormalL.set(0, 0.12, -0.99).normalize();
-    }
-
-    // 3. v18.3 EXACT QUATERNION LOCAL HIT COORDINATES + GROUND-SPLASH BELLY FIX + PROPER ROOF/BELLY NORMALS!
-    const prof = this._getArmorProfile(spec, vs);
-    const hitLocalPt = new THREE.Vector3(hx - vx, hy - this.vehicle.pos.y, hz - vz).applyQuaternion(invQuat);
-    const hitLocalZ = hitLocalPt.z;
-    const isDirectBelly = (dist < 2.8 && hitH < -0.10);
     let zoneRha = prof.front;
-    if (hitH > 2.35 && dist < 3.6) {
-      zone = "ROOF"; zoneLabel = "ROOF ARMOR"; zoneRha = prof.roof;
-      zoneNormalL.set(0, 1, 0);
-    } else if (isDirectBelly) {
-      zone = "BELLY"; zoneLabel = "BELLY PLATE"; zoneRha = prof.belly;
-      zoneNormalL.set(0, -1, 0);
-    } else if (zone === "TURRET") {
-      zoneRha = prof.turret;
-    } else if (zone === "SIDE" || zone === "TRACKS") {
-      zoneRha = (hitLocalZ >= 0) ? prof.sideFront : prof.sideRear;
-      if (zone === "SIDE") zoneLabel = (sideSign < 0 ? "LEFT " : "RIGHT ") + (hitLocalZ >= 0 ? "FRONT-SIDE HULL" : "REAR-SIDE HULL");
-    } else if (zone === "REAR") {
-      zoneRha = prof.rear;
+    let eraFace = "front";
+    let sideSign = hitLocalPt.x < 0 ? -1 : 1;
+    let isSideHit = false;
+    const zoneNormalL = new THREE.Vector3(0, 0.34, 0.94).normalize();
+
+    if (hasExactObb) {
+      const fnx = hitInfo.nx, fny = hitInfo.ny, fnz = hitInfo.nz;
+      if (hitInfo.part === "turret") {
+        zone = "TURRET";
+        // hitInfo normal is already in turret-local space (fnx=side, fny=roof, fnz=front/rear)!
+        const tYaw = this.btrTurretYaw || 0;
+        const cT = Math.cos(tYaw), sT = Math.sin(tYaw);
+        if (fny > 0.72) {
+          zone = "ROOF"; zoneLabel = "TURRET ROOF"; zoneRha = prof.roof; eraFace = null;
+          zoneNormalL.set(0, 1, 0);
+        } else if (Math.abs(fnx) > 0.65) {
+          isSideHit = true;
+          sideSign = fnx < 0 ? -1 : 1;
+          zoneLabel = (sideSign < 0 ? "LEFT " : "RIGHT ") + "TURRET SIDE";
+          zoneRha = prof.turretSide;
+          eraFace = sideSign < 0 ? "left" : "right";
+          // Rotate turret-side normal into hull local space for exact impact angle!
+          zoneNormalL.set(fnx * cT + fnz * sT, 0.14, -fnx * sT + fnz * cT).normalize();
+        } else if (fnz >= 0) {
+          zoneLabel = "TURRET FRONT / MANTLET";
+          zoneRha = prof.turretFront;
+          eraFace = "front";
+          zoneNormalL.set(fnx * cT + fnz * sT, 0.24, -fnx * sT + fnz * cT).normalize();
+        } else {
+          zoneLabel = "TURRET REAR / BUSTLE";
+          zoneRha = prof.turretRear;
+          eraFace = null;
+          zoneNormalL.set(fnx * cT + fnz * sT, 0.08, -fnx * sT + fnz * cT).normalize();
+        }
+      } else {
+        // Exact HULL OBB hit!
+        if (fny > 0.72) {
+          zone = "ROOF"; zoneLabel = "HULL DECK / ROOF"; zoneRha = prof.roof; eraFace = null;
+          zoneNormalL.set(0, 1, 0);
+        } else if (fny < -0.72) {
+          zone = "BELLY"; zoneLabel = "BELLY PLATE"; zoneRha = prof.belly; eraFace = null;
+          zoneNormalL.set(0, -1, 0);
+        } else if (Math.abs(fnx) > 0.65) {
+          isSideHit = true;
+          sideSign = fnx < 0 ? -1 : 1;
+          zoneRha = (hitLocalZ >= 0) ? prof.sideFront : prof.sideRear;
+          eraFace = sideSign < 0 ? "left" : "right";
+          if (isTank && hitH < 0.90) {
+            zone = "TRACKS";
+            zoneLabel = (sideSign < 0 ? "LEFT TRACK / LOWER SIDE" : "RIGHT TRACK / LOWER SIDE");
+            zoneNormalL.set(sideSign, 0.04, 0).normalize();
+          } else {
+            zone = "SIDE";
+            zoneLabel = (sideSign < 0 ? "LEFT " : "RIGHT ") + (hitLocalZ >= 0 ? "FRONT-SIDE HULL" : "REAR-SIDE HULL");
+            zoneNormalL.set(sideSign, 0.06, 0).normalize();
+          }
+        } else if (fnz >= 0) {
+          zone = "FRONT"; zoneLabel = "FRONT GLACIS"; zoneRha = prof.front; eraFace = "front";
+          zoneNormalL.set(0, isTank ? 0.42 : 0.24, isTank ? 0.91 : 0.97).normalize();
+        } else {
+          zone = "REAR"; zoneLabel = "REAR ENGINE DECK"; zoneRha = prof.rear; eraFace = null;
+          zoneNormalL.set(0, 0.12, -0.99).normalize();
+        }
+      }
     } else {
-      zoneRha = prof.front;
+      // Fallback for blast/splash or legacy hits without OBB face metadata
+      const ax = toShooterL.x, az = toShooterL.z;
+      isSideHit = Math.abs(ax) > Math.abs(az) * 0.85;
+      sideSign = ax < 0 ? -1 : 1;
+      const isDirectBelly = (dist < 2.8 && hitH < -0.10);
+      if (hitH > 2.35 && dist < 3.6) {
+        zone = "ROOF"; zoneLabel = "ROOF ARMOR"; zoneRha = prof.roof; eraFace = null;
+        zoneNormalL.set(0, 1, 0);
+      } else if (isDirectBelly) {
+        zone = "BELLY"; zoneLabel = "BELLY PLATE"; zoneRha = prof.belly; eraFace = null;
+        zoneNormalL.set(0, -1, 0);
+      } else if (isTank && isSideHit && hitH < 0.95) {
+        zone = "TRACKS"; zoneLabel = sideSign < 0 ? "LEFT TRACK" : "RIGHT TRACK";
+        zoneRha = (hitLocalZ >= 0) ? prof.sideFront : prof.sideRear;
+        eraFace = sideSign < 0 ? "left" : "right";
+        zoneNormalL.set(sideSign, 0.04, 0).normalize();
+      } else if (isArmored && hitH > 1.50) {
+        zone = "TURRET";
+        if (isSideHit) {
+          zoneLabel = (sideSign < 0 ? "LEFT " : "RIGHT ") + "TURRET SIDE";
+          zoneRha = prof.turretSide;
+          eraFace = sideSign < 0 ? "left" : "right";
+          zoneNormalL.set(sideSign, 0.14, 0).normalize();
+        } else if (az >= 0) {
+          zoneLabel = "TURRET FRONT / MANTLET";
+          zoneRha = prof.turretFront;
+          eraFace = "front";
+          zoneNormalL.set(0, 0.24, 0.97).normalize();
+        } else {
+          zoneLabel = "TURRET REAR / BUSTLE";
+          zoneRha = prof.turretRear;
+          eraFace = null;
+          zoneNormalL.set(0, 0.10, -0.99).normalize();
+        }
+      } else if (isSideHit) {
+        zone = "SIDE";
+        zoneLabel = (sideSign < 0 ? "LEFT " : "RIGHT ") + (hitLocalZ >= 0 ? "FRONT-SIDE HULL" : "REAR-SIDE HULL");
+        zoneRha = (hitLocalZ >= 0) ? prof.sideFront : prof.sideRear;
+        eraFace = sideSign < 0 ? "left" : "right";
+        zoneNormalL.set(sideSign, 0.06, 0).normalize();
+      } else if (az >= 0) {
+        zone = "FRONT"; zoneLabel = "FRONT GLACIS"; zoneRha = prof.front; eraFace = "front";
+        zoneNormalL.set(0, isTank ? 0.42 : 0.24, isTank ? 0.91 : 0.97).normalize();
+      } else {
+        zone = "REAR"; zoneLabel = "REAR ENGINE DECK"; zoneRha = prof.rear; eraFace = null;
+        zoneNormalL.set(0, 0.12, -0.99).normalize();
+      }
     }
 
-    const cosTheta = Math.max(0.0, Math.min(1.0, Math.abs(toShooterL.dot(zoneNormalL))));
-    const impactAngleDeg = Math.acos(Math.min(1.0, cosTheta)) * (180 / Math.PI);
-    const fullSlopeFactor = 1.0 / Math.max(0.35, cosTheta);
+    // 3. REALISTIC SLOPED RHA + LONG-ROD APFSDS NORMALIZATION & CALIBER OVERMATCH!
+    const rawCosTheta = Math.max(0.0, Math.min(1.0, Math.abs(toShooterL.dot(zoneNormalL))));
+    const rawAngleDeg = Math.acos(Math.min(1.0, rawCosTheta)) * (180 / Math.PI);
+    const overmatchRatio = caliberMm / Math.max(8, zoneRha);
+    // Long-rod APFSDS normalizes into thin plates (caliber overmatch!) — e.g. 140mm APFSDS slices through Harimau 65-105mm side armor!
+    const normDeg = isAp
+      ? (4.0 + Math.min(18.0, Math.max(0, overmatchRatio - 0.85) * 14.0))
+      : (isAuto ? Math.min(8.0, Math.max(0, overmatchRatio - 1.0) * 6.0) : 0);
+    const impactAngleDeg = Math.max(0, rawAngleDeg - normDeg);
+    const effCosTheta = Math.cos(impactAngleDeg * (Math.PI / 180));
+    const fullSlopeFactor = 1.0 / Math.max(0.32, effCosTheta);
     // HESH plastic explosive squashes onto angled steel — ignores HALF of the slope angling bonus!
     const effSlopeFactor = isHesh ? (1.0 + (fullSlopeFactor - 1.0) * 0.5) : fullSlopeFactor;
     const effArmorMm = zoneRha * effSlopeFactor;
@@ -3647,10 +6278,10 @@ KK.Game = class Game {
     const weaponPenMm = (caliberMm >= 140) ? (isAp ? 880 : (isHesh ? 490 : 520))
       : (caliberMm >= 120 ? (isAp ? 620 : 380)
       : (caliberMm >= 100 ? (isAp ? 480 : 340)
-      : (caliberMm >= 35 ? 110
-      : (caliberMm >= 28 ? 68
-      : (caliberMm >= 20 ? 42
-      : (caliberMm >= 14 ? 30 : 20))))));
+      : (caliberMm >= 35 ? 115
+      : (caliberMm >= 28 ? 72
+      : (caliberMm >= 20 ? 46
+      : (caliberMm >= 14 ? 32 : 20))))));
 
     // 4. KONTAKT-5 ERA PER-SIDE REACTIVE DETONATION (T-72B w/ Kontakt-5 or PzKpfw 140A4)
     let eraTriggered = false;
@@ -3679,14 +6310,14 @@ KK.Game = class Game {
     const effPenMm = weaponPenMm * eraDmgMult;
     const hlth = vs.health;
 
-    // 5. AUTO-RICOCHET & HEAVY MBT NON-PENETRATION (with exposed track/optic chip for autocannons!)
-    // v18.3 STRICT PENETRATION CHECK: AP, HE, HESH & Autocannons MUST beat effective armor to penetrate!
-    const apObliqueBounce = isAp && (impactAngleDeg > 72 || effPenMm < effArmorMm);
+    // 5. AUTO-RICOCHET & HEAVY MBT NON-PENETRATION (with caliber overmatch & exposed track/optic chip!)
+    // Overmatch >= 1.75x (e.g. 140mm vs <80mm plate) NEVER auto-ricochets!
+    const apRicochetAngle = (overmatchRatio >= 1.75) ? 89 : (overmatchRatio >= 1.15 ? 82 : 75);
+    const apObliqueBounce = isAp && (rawAngleDeg > apRicochetAngle || effPenMm < effArmorMm);
     const heNonPen = (isHe && !isTherm && isArmored) && (effPenMm < effArmorMm * 0.92);
     const autoBounce = isAuto && (effPenMm < effArmorMm * 0.92);
     if (apObliqueBounce || heNonPen || autoBounce) {
       let trackSnapped = false;
-      // Autocannons & 14.5mm against heavy MBTs can still chew exposed tracks or chip optics/headlights!
       if (isAuto && isTank && (zone === "TRACKS" || (isSideHit && hitH < 1.15))) {
         const tKey = sideSign < 0 ? "trackL" : "trackR";
         const tDmg = caliberMm >= 35 ? 36 : (caliberMm >= 28 ? 26 : (caliberMm >= 20 ? 18 : 11));
@@ -3701,7 +6332,6 @@ KK.Game = class Game {
         if (this.vehicle.damageHeadlights) this.vehicle.damageHeadlights(16, 0);
       }
 
-      // Compute physical reflected bounce trajectory & spawn visible bouncing ricochet tracer + sparks!
       const zoneNormalW = zoneNormalL.clone().applyQuaternion(this.vehicle.quat).normalize();
       const refl = shotDirW.clone().reflect(zoneNormalW).normalize();
       refl.y = Math.max(0.22, refl.y + 0.16);
@@ -3737,28 +6367,28 @@ KK.Game = class Game {
         cal: Math.round(caliberMm),
         effArmorMm: Math.round(effArmorMm),
         penMm: Math.round(effPenMm),
-        angleDeg: Math.round(impactAngleDeg),
+        angleDeg: Math.round(rawAngleDeg),
         trackSnapped
       });
       return;
     }
 
     // 6. PENETRATION & DISTINCT SHELL / MODULE DAMAGE!
-    const falloff = isAp ? 1.0 : Math.max(0.18, 1.0 - (dist / maxRad));
+    const falloff = (isAp || isDirectHit) ? 1.0 : Math.max(0.18, 1.0 - (dist / Math.max(6, isTherm ? 32.0 : 19.0)));
     const calMult = Math.pow(Math.max(14, caliberMm) / 125.0, 1.35);
-    let armorMult = Math.max(0.10, Math.min(1.15, effPenMm / Math.max(10, effArmorMm)));
-    if (is140) armorMult = Math.min(armorMult, isTherm ? 0.56 : (isHe ? 0.42 : 0.72));
-    else if (isTank) armorMult = Math.min(armorMult, isTherm ? 0.72 : (isHe ? 0.58 : 0.88));
+    let armorMult = Math.max(0.18, Math.min(1.25, effPenMm / Math.max(10, effArmorMm)));
+    if (is140) armorMult = Math.min(armorMult, isTherm ? 0.58 : (isHe ? 0.44 : 0.78));
+    else if (isTank) armorMult = Math.min(armorMult, isTherm ? 0.78 : (isHe ? 0.64 : 1.05));
     armorMult *= eraDmgMult;
 
-    const baseDmg = isTherm ? 78 : (isHesh ? 62 : (isHe ? 54 : (isAp ? 52 : (caliberMm >= 35 ? 20 : (caliberMm >= 28 ? 14 : (caliberMm >= 20 ? 11 : 7))))));
+    const baseDmg = isTherm ? 78 : (isHesh ? 64 : (isHe ? 54 : (isAp ? 58 : (caliberMm >= 35 ? 22 : (caliberMm >= 28 ? 15 : (caliberMm >= 20 ? 11 : 7))))));
     const dmg = baseDmg * calMult * falloff * armorMult;
 
     if ((is140 || isTank || isArmored) && this.audio) {
       if (this.audio.playArmorClang) this.audio.playArmorClang(caliberMm, false);
       if (caliberMm >= 90 && this.audio.playConcussionMuffle) this.audio.playConcussionMuffle();
     }
-    // v18.3 LOCATION-ACCURATE DAMAGEABLE MODULES & AMMO STOWAGE COOK-OFFS!
+    // LOCATION-ACCURATE DAMAGEABLE MODULES & AMMO STOWAGE COOK-OFFS (Direct hits only for carousel detonation!)
     let cookoffKind = null;
     if (isArmored && caliberMm >= 20) {
       if (zone === "TURRET" || zone === "ROOF") {
@@ -3770,8 +6400,8 @@ KK.Game = class Game {
         if (Math.random() < 0.35) this.tankModules.lwsSensor = Math.max(0, this.tankModules.lwsSensor - 65);
         if (Math.random() < 0.32) this.tankModules.secBarrel = Math.max(0, this.tankModules.secBarrel - 70);
       }
-      if (caliberMm >= 90 && dmg > 12) {
-        if (spec.id === "t72" && !this.turretPopActive && Math.abs(hitLocalPt.z) < 1.65 && zone !== "REAR") {
+      if (caliberMm >= 90 && dmg > 16 && (isDirectHit || dist < 4.5)) {
+        if (spec.id === "t72" && !this.turretPopActive && Math.abs(hitLocalPt.z) < 1.65 && zone !== "REAR" && zone !== "TRACKS") {
           this.turretPopActive = true;
           this.turretPopVy = 19.5;
           vs.burnedOut = true;
@@ -3827,25 +6457,31 @@ KK.Game = class Game {
     let breechShock = false;
 
     if (isAp) {
-      // APFSDS: Pinpoint directional internal spall based on exact hit zone!
+      // APFSDS: Pinpoint directional internal spall (+ track-to-hull punch-through when overmatching lower side!)
       let apTargets = ["radiator", "gearboxGears", "pistons", "tieRods"];
       if (zone === "REAR") {
         apTargets = ["radiator", "pistons", "headGasket", "crankshaft"];
         this.vehicle.coolantTemp = Math.min(132, (this.vehicle.coolantTemp || 85) + 24);
       } else if (zone === "SIDE") {
-        apTargets = ["gearboxGears", "transferCase", "driveshaft"];
-        vs.fuel = Math.max(0, (vs.fuel || 0) - Math.min(18, 8 + dmg * 0.22));
+        apTargets = ["gearboxGears", "transferCase", "driveshaft", "pistons"];
+        vs.fuel = Math.max(0, (vs.fuel || 0) - Math.min(22, 10 + dmg * 0.26));
       } else if (zone === "TURRET") {
         apTargets = ["sparkPlugs", "radiator"];
         breechShock = true;
         this.t72ReloadTimer = Math.max(this.t72ReloadTimer || 0, 0) + 3.0;
         hlth.glass = Math.max(0, (hlth.glass !== undefined ? hlth.glass : 100) - 38);
       } else if (zone === "TRACKS") {
-        apTargets = ["shockFL", "shockFR", "shockRL", "shockRR", "wheelHubs"];
+        const punchesThrough = (effPenMm > effArmorMm * 1.35);
+        apTargets = punchesThrough
+          ? ["shockFL", "shockFR", "shockRL", "shockRR", "gearboxGears", "transferCase", "driveshaft"]
+          : ["shockFL", "shockFR", "shockRL", "shockRR", "wheelHubs"];
+        if (punchesThrough) {
+          vs.fuel = Math.max(0, (vs.fuel || 0) - Math.min(18, 8 + dmg * 0.20));
+        }
       }
       if (p) {
         for (const id of apTargets) {
-          if (p[id]) p[id].hp = Math.max(4, p[id].hp - dmg * 1.05);
+          if (p[id]) p[id].hp = Math.max(4, p[id].hp - dmg * 1.08);
         }
       }
       if (isTank && zone === "TRACKS") {
@@ -4025,28 +6661,30 @@ KK.Game = class Game {
     }
 
     const maxRange = sh === "ap140" ? 560 : 450;
+    const rayStart140 = mz.pivotWorld || mz.tipWorld;
+    const convDir140 = this._getConvergedAimDir(rayStart140, maxRange, aimDir);
     if (this.tankModules && this.tankModules.gunBarrel < 50) {
       const spr = (50 - this.tankModules.gunBarrel) * 0.0009;
-      aimDir.x += (Math.random() - 0.5) * spr; aimDir.y += (Math.random() - 0.5) * spr; aimDir.z += (Math.random() - 0.5) * spr;
-      aimDir.normalize();
+      convDir140.x += (Math.random() - 0.5) * spr; convDir140.y += (Math.random() - 0.5) * spr; convDir140.z += (Math.random() - 0.5) * spr;
+      convDir140.normalize();
     }
-    const obbHit140 = this._raycastRemotePlayersOBB(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, aimDir.x, aimDir.y, aimDir.z, maxRange);
+    const obbHit140 = this._raycastRemotePlayersOBB(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, maxRange);
     let effMax140 = obbHit140 ? obbHit140.t : maxRange;
-    let endPt = obbHit140 ? new THREE.Vector3(obbHit140.x, obbHit140.y, obbHit140.z) : mz.tipWorld.clone().addScaledVector(aimDir, maxRange);
-    const mHit140 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, aimDir.x, aimDir.y, aimDir.z, effMax140, 140, this.particles, this.audio) : null;
-    if (mHit140) { effMax140 = mHit140.t; endPt.set(mHit140.x, mHit140.y, mHit140.z); }
+    let endPt = obbHit140 ? new THREE.Vector3(obbHit140.x, obbHit140.y, obbHit140.z) : rayStart140.clone().addScaledVector(convDir140, maxRange);
+    let hitRemote140 = obbHit140;
+    const mHit140 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 140, this.particles, this.audio) : null;
+    if (mHit140) { effMax140 = mHit140.t; endPt.set(mHit140.x, mHit140.y, mHit140.z); hitRemote140 = null; }
     const isAp140 = (sh === "ap140");
-    for (let s = 6; s < effMax140; s += (isAp140 ? 4 : 6)) {
-      const rx = mz.tipWorld.x + aimDir.x * s, ry = mz.tipWorld.y + aimDir.y * s, rz = mz.tipWorld.z + aimDir.z * s;
-      // Exact Ray-vs-OBB already capped loop at effMax140
+    for (let s = 3.5; s < effMax140; s += (isAp140 ? 3.5 : 5)) {
+      const rx = rayStart140.x + convDir140.x * s, ry = rayStart140.y + convDir140.y * s, rz = rayStart140.z + convDir140.z * s;
       let cHit = this.cryptids.applyCannonHit(rx, ry, rz, sh, this.audio, 140); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 65);
-      if (cHit.hit) { endPt.set(rx, ry, rz); break; }
-      if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); break; }
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, isAp140 ? 1.5 : 6.5, this, false)) { endPt.set(rx, ry, rz); break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 160, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitRemote140 = null; break; }
+      if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); hitRemote140 = null; break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, isAp140 ? 1.5 : 6.5, this, false)) { endPt.set(rx, ry, rz); hitRemote140 = null; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 160, 0, convDir140.x, convDir140.z).hit) { endPt.set(rx, ry, rz); hitRemote140 = null; break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
       if (ry <= gh) {
-        endPt.set(rx, gh, rz);
+        endPt.set(rx, gh, rz); hitRemote140 = null;
         this.cryptids.applyCannonHit(rx, gh, rz, sh, this.audio, 140);
         if (this.gasStations) this.gasStations.checkProjectileHit(rx, gh, rz, isAp140 ? 1.5 : 7.5, this, false);
         if (sh === "hesh140" || sh === "therm140") {
@@ -4061,15 +6699,22 @@ KK.Game = class Game {
     const beamCol = sh === "ap140" ? 0x7df9ff : (sh === "therm140" ? 0xff4500 : 0xffbe0b);
     this._spawnTracerBeam(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, endPt.x, endPt.y, endPt.z, beamCol, 0.22);
     this.particles.emitCrashBurst(endPt.x, endPt.y + 1.0, endPt.z, isAp140 ? 0.75 : 2.8, "rock", this.weather.weather);
-    if (!isAp140) this._applyTreeBallistics(endPt.x, endPt.y, endPt.z, sh === "therm140" ? 220 : 160, sh === "therm140" ? 18.0 : 12.0, aimDir.x, aimDir.z);
-    this._applyIncomingOrdnanceDamage(endPt.x, endPt.y, endPt.z, sh, 140, true, mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, this.network ? this.network.peerId : null);
+    if (!isAp140) this._applyTreeBallistics(endPt.x, endPt.y, endPt.z, sh === "therm140" ? 220 : 160, sh === "therm140" ? 18.0 : 12.0, convDir140.x, convDir140.z);
+    this._applyIncomingOrdnanceDamage(endPt.x, endPt.y, endPt.z, sh, 140, true, rayStart140.x, rayStart140.y, rayStart140.z, this.network ? this.network.peerId : null);
     if (this.clarksonFarm && this.clarksonFarm.isInsideSanctuary(endPt.x, endPt.z, 32)) this.clarksonFarm.triggerRage(this.ui, this.audio);
-    this.network.send({
+    const pkt140 = {
       type: "cannon_fire", shell: sh, cal: 140,
       x0: +mz.tipWorld.x.toFixed(1), y0: +mz.tipWorld.y.toFixed(1), z0: +mz.tipWorld.z.toFixed(1),
-      ox: +mz.tipWorld.x.toFixed(1), oy: +mz.tipWorld.y.toFixed(1), oz: +mz.tipWorld.z.toFixed(1),
+      ox: +rayStart140.x.toFixed(1), oy: +rayStart140.y.toFixed(1), oz: +rayStart140.z.toFixed(1),
       x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
-    });
+    };
+    if (hitRemote140 && hitRemote140.rp) {
+      pkt140.hp = hitRemote140.rp.peerId;
+      pkt140.hlx = +hitRemote140.lx.toFixed(2); pkt140.hly = +hitRemote140.ly.toFixed(2); pkt140.hlz = +hitRemote140.lz.toFixed(2);
+      pkt140.hpart = hitRemote140.part;
+      pkt140.hnx = +hitRemote140.nx.toFixed(2); pkt140.hny = +hitRemote140.ny.toFixed(2); pkt140.hnz = +hitRemote140.nz.toFixed(2);
+    }
+    this.network.send(pkt140);
   }
 
   fireP140AutoKanone40mm() {
@@ -4104,29 +6749,36 @@ KK.Game = class Game {
     const obb40 = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 360);
     let lim40 = obb40 ? obb40.t : 360;
     let endPt = obb40 ? new THREE.Vector3(obb40.x, obb40.y, obb40.z) : muzzleG.clone().addScaledVector(aimDir, 360);
+    let hitRemote40 = obb40;
     const mHit40 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, 40, this.particles, this.audio) : null;
-    if (mHit40) { lim40 = mHit40.t; endPt.set(mHit40.x, mHit40.y, mHit40.z); }
-    for (let s = 6; s < lim40; s += 5) {
+    if (mHit40) { lim40 = mHit40.t; endPt.set(mHit40.x, mHit40.y, mHit40.z); hitRemote40 = null; }
+    for (let s = 2.5; s < lim40; s += 4.5) {
       const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s, rz = muzzleG.z + aimDir.z * s;
-      // Exact Ray-vs-OBB already capped loop at lim40
       let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, true, 40); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 28);
-      if (cHit.hit) { endPt.set(rx, ry, rz); this.particles.emitCrashBurst(rx, ry, rz, 1.1, "rock", this.weather.weather); break; }
-      if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); break; }
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.5, this, false)) { endPt.set(rx, ry, rz); break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 42, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitRemote40 = null; this.particles.emitCrashBurst(rx, ry, rz, 1.1, "rock", this.weather.weather); break; }
+      if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); hitRemote40 = null; break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.5, this, false)) { endPt.set(rx, ry, rz); hitRemote40 = null; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 42, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemote40 = null; break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
-      if (ry <= gh) { endPt.set(rx, gh, rz); this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.9, "rock", this.weather.weather); break; }
+      if (ry <= gh) { endPt.set(rx, gh, rz); hitRemote40 = null; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.9, "rock", this.weather.weather); break; }
     }
     this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xff9f1c, 0.11);
     if (this.audio.play40mmAutoKanone) this.audio.play40mmAutoKanone();
     this.cameraShake = Math.max(this.cameraShake, 0.12);
     if (this.clarksonFarm && this.clarksonFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.clarksonFarm.triggerRage(this.ui, this.audio);
-    this.network.send({
+    const pkt40 = {
       type: "weapon_fire", cal: 40,
       x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
       ox: +muzzleG.x.toFixed(1), oy: +muzzleG.y.toFixed(1), oz: +muzzleG.z.toFixed(1),
       x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
-    });
+    };
+    if (hitRemote40 && hitRemote40.rp) {
+      pkt40.hp = hitRemote40.rp.peerId;
+      pkt40.hlx = +hitRemote40.lx.toFixed(2); pkt40.hly = +hitRemote40.ly.toFixed(2); pkt40.hlz = +hitRemote40.lz.toFixed(2);
+      pkt40.hpart = hitRemote40.part;
+      pkt40.hnx = +hitRemote40.nx.toFixed(2); pkt40.hny = +hitRemote40.ny.toFixed(2); pkt40.hnz = +hitRemote40.nz.toFixed(2);
+    }
+    this.network.send(pkt40);
   }
 
   fireT72MainCannon() {
@@ -4170,32 +6822,39 @@ KK.Game = class Game {
     }
 
     const maxRange = shell === "ap" ? 460 : 380;
+    const rayStartT = mzMain.pivotWorld || muzzleG;
+    aimDir = this._getConvergedAimDir(rayStartT, maxRange, aimDir);
     if (this.tankModules && this.tankModules.gunBarrel < 50) {
       const spr = (50 - this.tankModules.gunBarrel) * 0.0009;
       aimDir.x += (Math.random() - 0.5) * spr; aimDir.y += (Math.random() - 0.5) * spr; aimDir.z += (Math.random() - 0.5) * spr;
       aimDir.normalize();
     }
     const tankCalNow = (vs.vehicleId === "harimau") ? 105 : 125;
-    const obbHitT = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, maxRange);
+    const obbHitT = this._raycastRemotePlayersOBB(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, maxRange);
     let effMaxT = obbHitT ? obbHitT.t : maxRange;
-    let endPt = obbHitT ? new THREE.Vector3(obbHitT.x, obbHitT.y, obbHitT.z) : muzzleG.clone().addScaledVector(aimDir, maxRange);
-    const mHitT = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, effMaxT, tankCalNow, this.particles, this.audio) : null;
-    if (mHitT) { effMaxT = mHitT.t; endPt.set(mHitT.x, mHitT.y, mHitT.z); }
+    let endPt = obbHitT ? new THREE.Vector3(obbHitT.x, obbHitT.y, obbHitT.z) : rayStartT.clone().addScaledVector(aimDir, maxRange);
+    let hitRemoteT = obbHitT;
+    const airHitT = this.planes ? this.planes.checkAirTargetRayHit(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, effMaxT, 5.5, tankCalNow, 150, this, false) : null;
+    if (airHitT) {
+      effMaxT = airHitT.t; endPt.set(airHitT.x, airHitT.y, airHitT.z);
+      hitRemoteT = (airHitT.kind === "remote_plane") ? { rp: airHitT.rp, lx: 0, ly: 0, lz: 0, part: "hull", nx: 0, ny: 1, nz: 0 } : null;
+    }
+    const mHitT = this.savannaMechas ? this.savannaMechas.checkProjectileHit(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, effMaxT, tankCalNow, this.particles, this.audio) : null;
+    if (mHitT) { effMaxT = mHitT.t; endPt.set(mHitT.x, mHitT.y, mHitT.z); hitRemoteT = null; }
     let hitRes = { hit: false };
 
-    for (let s = 6; s < effMaxT; s += 6) {
-      const rx = muzzleG.x + aimDir.x * s;
-      const ry = muzzleG.y + aimDir.y * s;
-      const rz = muzzleG.z + aimDir.z * s;
-      // Exact Ray-vs-OBB already capped loop at effMaxT
+    for (let s = 3.0; s < effMaxT; s += 4.5) {
+      const rx = rayStartT.x + aimDir.x * s;
+      const ry = rayStartT.y + aimDir.y * s;
+      const rz = rayStartT.z + aimDir.z * s;
       let cHit = this.cryptids.applyCannonHit(rx, ry, rz, shell, this.audio, tankCalNow); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 52);
       if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); break; }
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitRes = cHit; break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitRemoteT = null; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemoteT = null; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitRes = cHit; hitRemoteT = null; break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
       if (ry <= gh) {
-        endPt.set(rx, gh, rz);
+        endPt.set(rx, gh, rz); hitRemoteT = null;
         hitRes = this.cryptids.applyCannonHit(rx, gh, rz, shell, this.audio, tankCalNow);
         if (shell === "he" || shell === "therm") {
           const cr = shell === "therm" ? 6.8 : 4.6, cd = shell === "therm" ? 2.0 : 1.25;
@@ -4228,14 +6887,21 @@ KK.Game = class Game {
       this.clarksonFarm.triggerRage(this.ui, this.audio);
     }
     const tankCal = (vs.vehicleId === "harimau") ? 105 : 125;
-    this._applyIncomingOrdnanceDamage(endPt.x, endPt.y, endPt.z, shell, tankCal, true, muzzleG.x, muzzleG.y, muzzleG.z, this.network ? this.network.peerId : null);
+    this._applyIncomingOrdnanceDamage(endPt.x, endPt.y, endPt.z, shell, tankCal, true, rayStartT.x, rayStartT.y, rayStartT.z, this.network ? this.network.peerId : null);
 
-    this.network.send({
+    const pktT = {
       type: "cannon_fire", shell, cal: tankCal,
       x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
-      ox: +muzzleG.x.toFixed(1), oy: +muzzleG.y.toFixed(1), oz: +muzzleG.z.toFixed(1),
+      ox: +rayStartT.x.toFixed(1), oy: +rayStartT.y.toFixed(1), oz: +rayStartT.z.toFixed(1),
       x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
-    });
+    };
+    if (hitRemoteT && hitRemoteT.rp) {
+      pktT.hp = hitRemoteT.rp.peerId;
+      pktT.hlx = +hitRemoteT.lx.toFixed(2); pktT.hly = +hitRemoteT.ly.toFixed(2); pktT.hlz = +hitRemoteT.lz.toFixed(2);
+      pktT.hpart = hitRemoteT.part;
+      pktT.hnx = +hitRemoteT.nx.toFixed(2); pktT.hny = +hitRemoteT.ny.toFixed(2); pktT.hnz = +hitRemoteT.nz.toFixed(2);
+    }
+    this.network.send(pktT);
   }
 
   // SECONDARY: T-72B ROOF-MOUNTED 14.5mm HEAVY MACHINE GUN (Middle-Click OR Hold [Shift]!)
@@ -4269,31 +6935,38 @@ KK.Game = class Game {
     const obbCx = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 240);
     let limCx = obbCx ? obbCx.t : 240;
     let endPt = obbCx ? new THREE.Vector3(obbCx.x, obbCx.y, obbCx.z) : muzzleG.clone().addScaledVector(aimDir, 240);
+    let hitRemoteCx = obbCx;
     const mHitCx = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, 14.5, this.particles, this.audio) : null;
-    if (mHitCx) { limCx = mHitCx.t; endPt.set(mHitCx.x, mHitCx.y, mHitCx.z); }
+    if (mHitCx) { limCx = mHitCx.t; endPt.set(mHitCx.x, mHitCx.y, mHitCx.z); hitRemoteCx = null; }
     let hitRes = { hit: false };
-    for (let s = 6; s < limCx; s += 5) {
+    for (let s = 2.5; s < limCx; s += 4.5) {
       const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s, rz = muzzleG.z + aimDir.z * s;
-      // Exact Ray-vs-OBB already capped loop
       let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, !!(vs.upgrades && vs.upgrades.t72AcousticJammer)); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 14);
       if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); break; }
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitRes = cHit; this.particles.emitCrashBurst(rx, ry, rz, 0.7, "rock", this.weather.weather); break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitRemoteCx = null; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemoteCx = null; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitRes = cHit; hitRemoteCx = null; this.particles.emitCrashBurst(rx, ry, rz, 0.7, "rock", this.weather.weather); break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
-      if (ry <= gh) { endPt.set(rx, gh, rz); this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.5, "rock", this.weather.weather); break; }
+      if (ry <= gh) { endPt.set(rx, gh, rz); hitRemoteCx = null; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.5, "rock", this.weather.weather); break; }
     }
     this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.055);
     this.audio.playKPVTShot();
     if (this.clarksonFarm && this.clarksonFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.clarksonFarm.triggerRage(this.ui, this.audio);
 
     const coaxCal = (vs.vehicleId === "harimau") ? 7.62 : 14.5;
-    this.network.send({
+    const pktCx = {
       type: "weapon_fire", cal: coaxCal,
       x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
       ox: +muzzleG.x.toFixed(1), oy: +muzzleG.y.toFixed(1), oz: +muzzleG.z.toFixed(1),
       x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
-    });
+    };
+    if (hitRemoteCx && hitRemoteCx.rp) {
+      pktCx.hp = hitRemoteCx.rp.peerId;
+      pktCx.hlx = +hitRemoteCx.lx.toFixed(2); pktCx.hly = +hitRemoteCx.ly.toFixed(2); pktCx.hlz = +hitRemoteCx.lz.toFixed(2);
+      pktCx.hpart = hitRemoteCx.part;
+      pktCx.hnx = +hitRemoteCx.nx.toFixed(2); pktCx.hny = +hitRemoteCx.ny.toFixed(2); pktCx.hnz = +hitRemoteCx.nz.toFixed(2);
+    }
+    this.network.send(pktCx);
   }
 
   fireBtrTurret() {
@@ -4329,36 +7002,41 @@ KK.Game = class Game {
     const obbBtr = this._raycastRemotePlayersOBB(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, maxRange);
     let limBtr = obbBtr ? obbBtr.t : maxRange;
     let endPt = obbBtr ? new THREE.Vector3(obbBtr.x, obbBtr.y, obbBtr.z) : muzzleLocal.clone().addScaledVector(aimDir, maxRange);
+    let hitRemoteBtr = obbBtr;
     const mHitBtr = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, isKomodo30 ? 30 : 14.5, this.particles, this.audio) : null;
-    if (mHitBtr) { limBtr = mHitBtr.t; endPt.set(mHitBtr.x, mHitBtr.y, mHitBtr.z); }
+    if (mHitBtr) { limBtr = mHitBtr.t; endPt.set(mHitBtr.x, mHitBtr.y, mHitBtr.z); hitRemoteBtr = null; }
+    if (this.townNpcs && this.townNpcs.applyBulletHit) {
+      const nHitB = this.townNpcs.applyBulletHit(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, isKomodo30 ? 95 : 55, this.audio, this.particles, this.ui, this, isKomodo30 ? "30mm Autocannon" : "14.5mm KPVT");
+      if (nHitB && nHitB.hit) { limBtr = nHitB.t; endPt.set(nHitB.hx, nHitB.hy, nHitB.hz); hitRemoteBtr = null; }
+    }
+    if (this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(endPt.x, endPt.y, endPt.z, 4.5, isKomodo30 ? 55 : 28);
     let hitRes = { hit: false };
 
-    for (let s = 6; s < limBtr; s += 5) {
+    for (let s = 2.5; s < limBtr; s += 4.5) {
       const rx = muzzleLocal.x + aimDir.x * s;
       const ry = muzzleLocal.y + aimDir.y * s;
       const rz = muzzleLocal.z + aimDir.z * s;
-      // Exact Ray-vs-OBB already capped loop
       if (this.aiEntities && this.aiEntities.hitAnimalAt) {
         const aHit = this.aiEntities.hitAnimalAt(rx, ry, rz, 3.6, 85, "gunfire");
         if (aHit) {
-          endPt.set(rx, ry, rz);
+          endPt.set(rx, ry, rz); hitRemoteBtr = null;
           if (aHit.killed) this.ui.toast(`🎯 ${aHit.label} eliminated!`);
           break;
         }
       }
       let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, !!(vs.upgrades && vs.upgrades.t72AcousticJammer)); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 14);
       if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitRemoteBtr = null; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemoteBtr = null; break; }
       if (cHit.hit) {
-        endPt.set(rx, ry, rz);
+        endPt.set(rx, ry, rz); hitRemoteBtr = null;
         hitRes = cHit;
         this.particles.emitCrashBurst(rx, ry, rz, 0.75, "rock", this.weather.weather);
         break;
       }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
       if (ry <= gh) {
-        endPt.set(rx, gh, rz);
+        endPt.set(rx, gh, rz); hitRemoteBtr = null;
         this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.55, "rock", this.weather.weather);
         break;
       }
@@ -4380,12 +7058,19 @@ KK.Game = class Game {
     }
 
     const btrCal = isKomodo30 ? 30 : (isKomodoMg ? 12.7 : 14.5);
-    this.network.send({
+    const pktBtr = {
       type: "weapon_fire", cal: btrCal,
       x0: +muzzleLocal.x.toFixed(1), y0: +muzzleLocal.y.toFixed(1), z0: +muzzleLocal.z.toFixed(1),
       ox: +muzzleLocal.x.toFixed(1), oy: +muzzleLocal.y.toFixed(1), oz: +muzzleLocal.z.toFixed(1),
       x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
-    });
+    };
+    if (hitRemoteBtr && hitRemoteBtr.rp) {
+      pktBtr.hp = hitRemoteBtr.rp.peerId;
+      pktBtr.hlx = +hitRemoteBtr.lx.toFixed(2); pktBtr.hly = +hitRemoteBtr.ly.toFixed(2); pktBtr.hlz = +hitRemoteBtr.lz.toFixed(2);
+      pktBtr.hpart = hitRemoteBtr.part;
+      pktBtr.hnx = +hitRemoteBtr.nx.toFixed(2); pktBtr.hny = +hitRemoteBtr.ny.toFixed(2); pktBtr.hnz = +hitRemoteBtr.nz.toFixed(2);
+    }
+    this.network.send(pktBtr);
   }
 
   _getEngineBayWorldPos(vehicle) {
@@ -4686,22 +7371,36 @@ KK.Game = class Game {
     aimDir.z += (Math.random() - 0.5) * 0.016;
     aimDir.normalize();
 
-    const obbSh = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 300);
-    let limSh = obbSh ? obbSh.t : 300;
-    let endPt = obbSh ? new THREE.Vector3(obbSh.x, obbSh.y, obbSh.z) : muzzleG.clone().addScaledVector(aimDir, 300);
+    const shRange = 1650;
+    const obbSh = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, shRange);
+    let limSh = obbSh ? obbSh.t : shRange;
+    let endPt = obbSh ? new THREE.Vector3(obbSh.x, obbSh.y, obbSh.z) : muzzleG.clone().addScaledVector(aimDir, shRange);
+    let hitRemoteSh = obbSh;
+    // ZSU-23-4 SHILKA PROXIMITY-FLAK ANTI-AIR INTERCEPT (Shreds Jets & Drones up to 1.65km!)
+    const airHitSh = this.planes ? this.planes.checkAirTargetRayHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, 9.5, 23, 24, this, true) : null;
+    if (airHitSh) {
+      limSh = airHitSh.t;
+      endPt.set(airHitSh.x, airHitSh.y, airHitSh.z);
+      hitRemoteSh = (airHitSh.kind === "remote_plane") ? { rp: airHitSh.rp, lx: 0, ly: 0, lz: 0, part: "hull", nx: 0, ny: 1, nz: 0 } : null;
+    }
     const mHitSh = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, 23, this.particles, this.audio) : null;
-    if (mHitSh) { limSh = mHitSh.t; endPt.set(mHitSh.x, mHitSh.y, mHitSh.z); }
+    if (mHitSh) { limSh = mHitSh.t; endPt.set(mHitSh.x, mHitSh.y, mHitSh.z); hitRemoteSh = null; }
+    if (this.townNpcs && this.townNpcs.applyBulletHit) {
+      const nHitS = this.townNpcs.applyBulletHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, Math.min(limSh, 420), 65, this.audio, this.particles, this.ui, this, "ZSU-23-4 Shilka 23mm");
+      if (nHitS && nHitS.hit) { limSh = nHitS.t; endPt.set(nHitS.hx, nHitS.hy, nHitS.hz); hitRemoteSh = null; }
+    }
+    if (this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(endPt.x, endPt.y, endPt.z, 5.5, 36);
     let hitRes = { hit: false };
-    for (let s = 6; s < limSh; s += 5) {
+    const groundCheckLim = Math.min(limSh, 420);
+    for (let s = 2.5; s < groundCheckLim; s += 4.5) {
       const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s, rz = muzzleG.z + aimDir.z * s;
-      // Exact Ray-vs-OBB already capped loop
       let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, true, 23); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 18);
       if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); break; }
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitRes = cHit; this.particles.emitCrashBurst(rx, ry, rz, 0.85, "rock", this.weather.weather); break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitRemoteSh = null; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemoteSh = null; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitRes = cHit; hitRemoteSh = null; this.particles.emitCrashBurst(rx, ry, rz, 0.85, "rock", this.weather.weather); break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
-      if (ry <= gh) { endPt.set(rx, gh, rz); this.particles.emitCrashBurst(rx, gh + 0.25, rz, 0.55, "rock", this.weather.weather); break; }
+      if (ry <= gh) { endPt.set(rx, gh, rz); hitRemoteSh = null; this.particles.emitCrashBurst(rx, gh + 0.25, rz, 0.55, "rock", this.weather.weather); break; }
     }
 
     this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.068);
@@ -4717,12 +7416,19 @@ KK.Game = class Game {
     this.autoBarrelHeat = Math.min(1.0, this.autoBarrelHeat + 0.048);
     if (this.clarksonFarm && this.clarksonFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.clarksonFarm.triggerRage(this.ui, this.audio);
 
-    this.network.send({
+    const pktSh = {
       type: "weapon_fire", cal: 23,
       x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
       ox: +muzzleG.x.toFixed(1), oy: +muzzleG.y.toFixed(1), oz: +muzzleG.z.toFixed(1),
       x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
-    });
+    };
+    if (hitRemoteSh && hitRemoteSh.rp) {
+      pktSh.hp = hitRemoteSh.rp.peerId;
+      pktSh.hlx = +hitRemoteSh.lx.toFixed(2); pktSh.hly = +hitRemoteSh.ly.toFixed(2); pktSh.hlz = +hitRemoteSh.lz.toFixed(2);
+      pktSh.hpart = hitRemoteSh.part;
+      pktSh.hnx = +hitRemoteSh.nx.toFixed(2); pktSh.hny = +hitRemoteSh.ny.toFixed(2); pktSh.hnz = +hitRemoteSh.nz.toFixed(2);
+    }
+    this.network.send(pktSh);
   }
 
   clearParticlesNow() {
@@ -4828,6 +7534,8 @@ KK.Game = class Game {
     this.walkingOnBoat = null;
     this.remoteBoatMount = null;
     this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.passengerPlaneCamMode = 0;
     this.carriedByPeerId = null;
     this.onFoot = false;
     if (this.localAvatar) this.localAvatar.visible = false;
@@ -4901,13 +7609,13 @@ KK.Game = class Game {
 
   warpToZolotoyCity() {
     if (this.audio) this.audio.init();
-    const zc = KK.ZOLOTOY_CITY || { cx: -68000, cz: 61000, blockPitch: 120 };
+    const zc = KK.ZOLOTOY_CITY || { cx: -68000, cz: 61000, blockPitch: 160 };
     const gx = zc.cx;
-    const gz = zc.cz - 135;
+    const gz = zc.cz - 148;
     this.world.updateChunks(gx, gz, true);
     const ty = this.world.getTerrainInfo(gx, gz, true).height;
     this._prepareVehicleForWarp(gx, ty + 1.15, gz, 0, 0);
-    if (this.ui) this.ui.toast("🏙 Warped to Zolotoy City Metropolis — Monument Plaza & Tram Loop ahead!");
+    if (this.ui) this.ui.toast("🏙 Warped to Zolotoy City (v18.5) — 828m Burj Mahiba, Mahiba Mall & Curved Articulated Tram ahead!");
   }
 
   _recordGpLeaderboardEntry(callsign, carName, vehicleId, timeSec, broadcast = false) {
@@ -4965,7 +7673,7 @@ KK.Game = class Game {
     if (this._megaBridgeGhost) this._disposeMegaBridgeGhost();
 
     // Clone the player's EXACT active vehicle!
-    const cloneRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, this.vehicle.vState, false);
+    const cloneRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, this.vehicle.vState, false, true);
     if (cloneRig.chassis) {
       cloneRig.chassis.position.y = ((this.vehicle.vState && this.vehicle.vState.tuning && this.vehicle.vState.tuning.rideHeight) || 0) - 0.34;
     }
@@ -5413,11 +8121,14 @@ KK.Game = class Game {
     rp.rig.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
     const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4"); tag.position.set(0, 3.1, 0); rp.rig.root.add(tag);
     this.scene.add(rp.rig.root);
-    rp.avatar = KK.VehicleBuilder.buildHumanAvatar(rp.callsign, 0x3a86ff); rp.avatar.visible = rp.onFoot; this.scene.add(rp.avatar);
+    rp.avatar = KK.VehicleBuilder.buildHumanAvatar(rp.callsign, 0x3a86ff, rp.charProfile || null);
+    rp._charSig = rp.charProfile ? JSON.stringify(rp.charProfile) : "";
+    rp.avatar.visible = rp.onFoot;
+    this.scene.add(rp.avatar);
   }
 
   _rebuildRemoteRig(rp) {
-    if (rp.rig) this.scene.remove(rp.rig.root);
+    if (rp.rig) { this.scene.remove(rp.rig.root); this._disposeObject3D(rp.rig.root); }
     const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle;
     rp.rig = KK.VehicleBuilder.buildVehicle(rp.vehicleId, fakeState, false);
     const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4"); tag.position.set(0, 3.1, 0); rp.rig.root.add(tag);
@@ -5429,9 +8140,14 @@ KK.Game = class Game {
     const dt = Math.min(0.05, (now - this.lastTime) / 1000);
     this.lastTime = now;
 
+    // v18.5 PERF: When the fullscreen Start Menu is covering 100% of the screen,
+    // pause heavy 3D world simulation & main WebGL rendering so the intro & 3D turntables run at locked 60 FPS!
+    if (this.startMenu && this.startMenu.isOpen) return;
+
+    const activePlaneNow = this.planes ? this.planes.activePlane : null;
     const activeBoatNow = this.boats ? this.boats.activeBoat : null;
     const modalOpen = !!this.ui.activeModal || !!(this.startMenu && this.startMenu.isOpen);
-    const inBoatHelm = !!activeBoatNow;
+    const inBoatHelm = !!activeBoatNow || !!activePlaneNow;
     const localOwnBoatMount = this.boats ? this.boats.findLocalMountedBoat() : null;
     const isCarOnAnyBoat = !!(localOwnBoatMount || this.remoteBoatMount);
     this.xrayActive = (!modalOpen && !inBoatHelm && !!this.keys.KeyX);
@@ -5516,19 +8232,26 @@ KK.Game = class Game {
     }
     this.stats.distanceKm += this.vehicle.distanceMetersFrame / 1000.0;
 
-    // Air-Time Stunt Cash Bonus for epic ramp & cliff jumps!
+    // v19.8 GTA-STYLE INSANE STUNT JUMP CASH & DISTANCE BONUS!
     const anyGrounded = this.vehicle.wheels.some((w) => w.grounded);
     if (!anyGrounded && this.vehicle.vel.length() > 8) {
+      if (this.airTime <= 0.001) this._airStartPos = { x: this.vehicle.pos.x, z: this.vehicle.pos.z };
       this.airTime += dt;
     } else if (anyGrounded) {
-      if (this.airTime > 1.65) {
-        const bonus = Math.min(320, Math.round(this.airTime * 75));
+      const jumpDist = this._airStartPos ? Math.hypot(this.vehicle.pos.x - this._airStartPos.x, this.vehicle.pos.z - this._airStartPos.z) : 0;
+      if (this.airTime > 1.35 || jumpDist > 22) {
+        const bonus = Math.min(2500, Math.round(this.airTime * 180 + jumpDist * 14));
         this.money += bonus;
         this.audio.playCash();
+        if (this.progression) {
+          this.progression.addXp(Math.round(bonus * 0.08), "Insane Stunt Jump");
+          if (jumpDist >= 40) this.progression.unlock("insane_stunt");
+        }
         this.particles.emitCrashBurst(this.vehicle.pos.x, this.vehicle.pos.y, this.vehicle.pos.z, Math.min(1.5, this.airTime * 0.6), "gravel", this.weather.weather);
-        this.ui.toast(`SICK AIR-TIME STUNT (${this.airTime.toFixed(1)}s)! +$${bonus}!`);
+        this.ui.toast(`🔥 INSANE STUNT BONUS! ${Math.round(jumpDist)}m Jump (${this.airTime.toFixed(1)}s) — +$${bonus.toLocaleString()}!`);
       }
       this.airTime = 0;
+      this._airStartPos = null;
     }
 
     // Throttled zero-allocation 3D wheel dust / mud / sand / snow spray!
@@ -5628,7 +8351,81 @@ KK.Game = class Game {
       }
     }
 
-    if (this.onFoot && !this.ridingWithPeerId && !this.timedWork && !modalOpen) {
+    if (this.onFoot && this.playerParachute && this.playerParachute.active && !this.ridingWithPeerId && !this.ridingPlanePeerId) {
+      // v19.6 REAL MID-AIR PARACHUTE SKYDIVING & CANOPY STEERING PHYSICS!
+      const pa = this.playerParachute;
+      const moveF = modalOpen ? 0 : ((this.keys.KeyW || this.keys.ArrowUp ? 1 : 0) - (this.keys.KeyS || this.keys.ArrowDown ? 1 : 0));
+      const moveS = modalOpen ? 0 : ((this.keys.KeyD || this.keys.ArrowRight ? 1 : 0) - (this.keys.KeyA || this.keys.ArrowLeft ? 1 : 0));
+      const flare = !modalOpen && !!this.keys.Space;
+
+      if (!pa.deployed) {
+        pa.deployTimer -= dt;
+        if (pa.deployTimer <= 0) {
+          pa.deployed = true;
+          if (this.audio && this.audio.playParachutePop) this.audio.playParachutePop();
+          this.ui.toast("🪂 Canopy OPEN! Steer with [WASD] • [S / Space] Flare Descent!");
+        }
+        pa.vy = Math.max(-34.0, pa.vy - 18.8 * dt);
+        const airDrag = Math.exp(-0.45 * dt);
+        pa.vx *= airDrag; pa.vz *= airDrag;
+      } else {
+        pa.inflate = Math.min(1.0, (pa.inflate || 0) + dt * 2.5);
+        pa.swayPhase = (pa.swayPhase || 0) + dt * 2.2;
+        const targetSink = flare ? -3.6 : (moveF > 0.1 ? -8.2 : (moveF < -0.1 ? -4.2 : -5.8));
+        pa.vy += (targetSink - pa.vy) * Math.min(1, dt * 4.8);
+        const camFwd = this._tmpCamFwd; this.camera.getWorldDirection(camFwd); camFwd.y = 0;
+        if (camFwd.lengthSq() < 1e-4) camFwd.set(Math.sin(this.playerFoot.yaw), 0, Math.cos(this.playerFoot.yaw));
+        else camFwd.normalize();
+        const camRight = this._tmpCamRight.set(-camFwd.z, 0, camFwd.x);
+        const glideSpeed = flare ? 5.0 : 12.2;
+        const tgtVx = (camFwd.x * (moveF * 0.85 + 0.32) + camRight.x * moveS * 0.72) * glideSpeed;
+        const tgtVz = (camFwd.z * (moveF * 0.85 + 0.32) + camRight.z * moveS * 0.72) * glideSpeed;
+        pa.vx += (tgtVx - pa.vx) * Math.min(1, dt * 3.2);
+        pa.vz += (tgtVz - pa.vz) * Math.min(1, dt * 3.2);
+        pa.glideFwd = moveF;
+        pa.glideSide = moveS;
+        if (Math.hypot(pa.vx, pa.vz) > 0.8) {
+          const desYaw = Math.atan2(pa.vx, pa.vz);
+          let dy = desYaw - this.playerFoot.yaw;
+          while (dy > Math.PI) dy -= Math.PI * 2;
+          while (dy < -Math.PI) dy += Math.PI * 2;
+          this.playerFoot.yaw += dy * Math.min(1, dt * 4.5);
+        }
+      }
+
+      this.playerFoot.x += pa.vx * dt;
+      this.playerFoot.y += pa.vy * dt;
+      this.playerFoot.z += pa.vz * dt;
+
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      const terrH = this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, true).height;
+      const groundFloor = Math.max(seaL - 0.25, terrH);
+      if (this.playerFoot.y <= groundFloor) {
+        this.playerFoot.y = groundFloor;
+        this.playerParachute = null;
+        this._footFallStartY = null;
+        this._footWasAirborne = false;
+        if (this.progression) this.progression.unlock("skydiver_ace");
+        if (this.particles) {
+          const onWat = terrH < seaL;
+          this.particles.emitCrashBurst(this.playerFoot.x, groundFloor + 0.3, this.playerFoot.z, 0.45, onWat ? "water" : "dirt", this.weather ? this.weather.weather : "clear");
+        }
+        if (this.audio && this.audio.playImpact) this.audio.playImpact(0.28);
+        this.ui.toast("🪂 Safe parachute touchdown!");
+      }
+
+      if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.animate) {
+        const curPa = this.playerParachute;
+        this.localAvatar.userData.animate(0, false, false, false, false, null, {
+          parachuting: !!(curPa && curPa.active),
+          chuteOpen: !!(curPa && curPa.deployed),
+          chuteInflate: curPa ? (curPa.inflate || 0) : 0,
+          paraSway: curPa ? Math.sin(curPa.swayPhase || 0) * 0.14 : 0,
+          glideFwd: curPa ? (curPa.glideFwd || 0) : 0,
+          glideSide: curPa ? (curPa.glideSide || 0) : 0
+        });
+      }
+    } else if (this.onFoot && !this.playerDead && !this.ridingWithPeerId && !this.ridingPlanePeerId && !this.timedWork && !modalOpen) {
       const moveF = (this.keys.KeyW || this.keys.ArrowUp ? 1 : 0) - (this.keys.KeyS || this.keys.ArrowDown ? 1 : 0);
       const moveS = (this.keys.KeyD || this.keys.ArrowRight ? 1 : 0) - (this.keys.KeyA || this.keys.ArrowLeft ? 1 : 0);
       const spd = (this.keys.ShiftLeft || this.keys.ShiftRight) ? 7.6 : 4.2;
@@ -5700,27 +8497,123 @@ KK.Game = class Game {
             if (Math.hypot(fk.vx, fk.vz) < 0.25) this._footKnock = null;
           }
         }
-        this.playerFoot.y = Math.max(seaL - 0.35, this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, true).height) + (this._footKnock ? this._footKnock.yOff : 0);
+        const groundF = Math.max(seaL - 0.35, this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, true).height);
+        // v20.0 REAL ON-FOOT CLIFF GRAVITY & FALL DAMAGE (No teleport-snapping down cliffs!)
+        const curY = (this.playerFoot.y !== undefined ? this.playerFoot.y : groundF);
+        if (this._footJumpVy > 0 || curY > groundF + 0.55) {
+          if (!this._footWasAirborne) {
+            this._footWasAirborne = true;
+            this._footFallStartY = curY;
+          }
+          if (curY > (this._footFallStartY || curY)) this._footFallStartY = curY;
+          this._footJumpVy -= 20.5 * dt;
+          const nextY = curY + this._footJumpVy * dt;
+          if (nextY <= groundF) {
+            const fallDrop = (this._footFallStartY !== null) ? (this._footFallStartY - groundF) : 0;
+            this.playerFoot.y = groundF;
+            this._footJumpY = 0;
+            this._footJumpVy = 0;
+            this._footWasAirborne = false;
+            this._footFallStartY = null;
+            if (fallDrop > 4.6 && groundF > seaL + 0.1) {
+              const fallDmg = Math.round((fallDrop - 4.0) * 14);
+              this.damageLocalPlayer(fallDmg, `${Math.round(fallDrop)}m Cliff Fall`);
+            }
+          } else {
+            this.playerFoot.y = nextY;
+            this._footJumpY = Math.max(0, nextY - groundF);
+          }
+        } else {
+          this.playerFoot.y = groundF + (this._footKnock ? this._footKnock.yOff : 0);
+          this._footJumpY = 0;
+          this._footJumpVy = 0;
+          this._footWasAirborne = false;
+          this._footFallStartY = null;
+        }
       }
       if (this.playerFoot.repairingTimer > 0) this.playerFoot.repairingTimer -= dt;
-      this.localAvatar.userData.animate(this.playerFoot.walkPhase, isMoving, !!this.playerFoot.carryingCrate, this.playerFoot.repairingTimer > 0);
+      // Live vertical gun pitch tracking in BOTH aiming AND holding modes!
+      const tgtPitch = this.equippedWeaponId ? Math.max(-1.05, Math.min(1.15, -this.camOrbitPitch)) : 0;
+      this.footAimPitch += (tgtPitch - this.footAimPitch) * Math.min(1, dt * 18);
+      if (this.equippedWeaponId && (this.footAiming || !isMoving)) this.playerFoot.yaw = this.camOrbitYaw;
+      const isSprinting = !!(this.keys.ShiftLeft || this.keys.ShiftRight) && isMoving;
+      const locReloadFrac = (this._gunReloadTimer > 0 && this._gunReloadTotal > 0) ? Math.max(0, Math.min(1, 1 - this._gunReloadTimer / this._gunReloadTotal)) : 0;
+      const locBoltFrac = (this._gunBoltTimer > 0 && this._gunBoltTotal > 0) ? Math.max(0, Math.min(1, 1 - this._gunBoltTimer / this._gunBoltTotal)) : 0;
+      this.localAvatar.userData.animate(
+        this.playerFoot.walkPhase,
+        isMoving,
+        !!this.playerFoot.carryingCrate,
+        this.playerFoot.repairingTimer > 0,
+        isSprinting,
+        this.equippedWeaponId,
+        { reloadFrac: locReloadFrac, boltFrac: locBoltFrac, isAiming: this.footAiming, aimPitch: this.footAimPitch, isJumping: this._footJumpY > 0.08 }
+      );
     }
 
     let ridingPeer = this.ridingWithPeerId ? this.network.remotePlayers.get(this.ridingWithPeerId) : null;
     if (this.ridingWithPeerId && !ridingPeer) { this.ridingWithPeerId = null; this.onFoot = true; this.localAvatar.visible = true; }
     if (ridingPeer) { this.playerFoot.x = ridingPeer.gx; this.playerFoot.y = ridingPeer.gy; this.playerFoot.z = ridingPeer.gz; }
-    const focusGx = activeBoatNow ? activeBoatNow.gx : (ridingPeer ? ridingPeer.gx : (this.onFoot ? this.playerFoot.x : this.vehicle.pos.x));
-    const focusGz = activeBoatNow ? activeBoatNow.gz : (ridingPeer ? ridingPeer.gz : (this.onFoot ? this.playerFoot.z : this.vehicle.pos.z));
-    const focusGy = activeBoatNow ? (activeBoatNow.gy + (activeBoatNow.spec.deckY || 2.0)) : (ridingPeer ? ridingPeer.gy : (this.onFoot ? this.playerFoot.y : this.vehicle.pos.y));
+    let ridingPlaneEntry = (this.ridingPlanePeerId && this.planes) ? this.planes.remotePlanes.get(this.ridingPlanePeerId) : null;
+    if (this.ridingPlanePeerId && !ridingPlaneEntry) {
+      this.ridingPlanePeerId = null;
+      const gyDrop = Math.max(KK.SEA_LEVEL || -32, this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, false).height);
+      if (this.playerFoot.y - gyDrop > 8.0) {
+        this._startParachuteJump(this.playerFoot.x, this.playerFoot.y, this.playerFoot.z, 0, -1.5, 0, this.playerFoot.yaw || 0, "🪂 Pilot left aircraft — parachute auto-deploying!");
+      } else {
+        this.onFoot = true;
+        this.playerFoot.y = gyDrop;
+        if (this.localAvatar) this.localAvatar.visible = true;
+        this.ui.toast("🚶 Pilot disembarked — stepped safely onto the ground.");
+      }
+    }
+    if (ridingPlaneEntry) {
+      this.playerFoot.x = ridingPlaneEntry.gx;
+      this.playerFoot.y = ridingPlaneEntry.gy;
+      this.playerFoot.z = ridingPlaneEntry.gz;
+    }
+
+    // Step planes FIRST so focusGx/focusGy/focusGz & chunks/weather/audio are 0-frame-lag synchronized!
+    if (this.planes) {
+      const planeIn = activePlaneNow ? (modalOpen ? {
+        // Keep engines running & plane cruising smoothly while viewing Map [M], Options [O], Roster [TAB], etc.!
+        thrUp: false, thrDown: false, roll: 0, pitch: 0, yaw: 0, brake: false, autopilotHold: true
+      } : {
+        thrUp: !!this.keys.KeyW,
+        thrDown: !!this.keys.KeyS,
+        roll: (this.keys.ArrowRight ? 1 : 0) - (this.keys.ArrowLeft ? 1 : 0),
+        pitch: (this.keys.ArrowDown ? -1 : 0) + (this.keys.ArrowUp ? 1 : 0),
+        yaw: (this.keys.KeyA ? 1 : 0) - (this.keys.KeyD ? 1 : 0),
+        brake: !!this.keys.Space,
+        autopilotHold: false
+      }) : null;
+      if (activePlaneNow && this.planes.setPlaneXray) {
+        this.planes.setPlaneXray(activePlaneNow, !modalOpen && !!this.keys.KeyX);
+      }
+      this.planes.update(dt, planeIn, this);
+      if (activePlaneNow && this._planeCannonHeld && !modalOpen) {
+        this.planes.fireCannon(activePlaneNow, this);
+      }
+      if (this.audio && this.audio.updatePlaneEngine) {
+        this.audio.updatePlaneEngine(this.planes.activePlane, this.planeCamMode, dt);
+      }
+    }
+    const postPlaneNow = this.planes ? this.planes.activePlane : null;
+    const focusGx = postPlaneNow ? postPlaneNow.gx : (ridingPlaneEntry ? ridingPlaneEntry.gx : (activeBoatNow ? activeBoatNow.gx : (ridingPeer ? ridingPeer.gx : (this.onFoot ? this.playerFoot.x : this.vehicle.pos.x))));
+    const focusGz = postPlaneNow ? postPlaneNow.gz : (ridingPlaneEntry ? ridingPlaneEntry.gz : (activeBoatNow ? activeBoatNow.gz : (ridingPeer ? ridingPeer.gz : (this.onFoot ? this.playerFoot.z : this.vehicle.pos.z))));
+    const focusGy = postPlaneNow ? postPlaneNow.gy : (ridingPlaneEntry ? ridingPlaneEntry.gy : (activeBoatNow ? (activeBoatNow.gy + (activeBoatNow.spec.deckY || 2.0)) : (ridingPeer ? ridingPeer.gy : (this.onFoot ? this.playerFoot.y : this.vehicle.pos.y))));
     const hEff = (this.hazards && this.hazards.getHurricaneEffectAt) ? this.hazards.getHurricaneEffectAt(focusGx, focusGz) : null;
     const seaDread = (this.oceanCryptids && this.oceanCryptids.seaDreadLevel) || 0;
     const shift = this.world.checkFloatingOrigin(focusGx, focusGz);
-    if (shift) { this.camPosSmooth.x += shift.dx; this.camPosSmooth.z += shift.dz; }
-    const focusVx = activeBoatNow ? activeBoatNow.vx : (this.onFoot ? 0 : this.vehicle.vel.x);
-    const focusVz = activeBoatNow ? activeBoatNow.vz : (this.onFoot ? 0 : this.vehicle.vel.z);
+    if (shift) {
+      this.camPosSmooth.x += shift.dx; this.camPosSmooth.z += shift.dz;
+      if (postPlaneNow && postPlaneNow.mesh) this.world.toLocal(postPlaneNow.gx, postPlaneNow.gy, postPlaneNow.gz, postPlaneNow.mesh.position);
+    }
+    const focusVx = postPlaneNow ? postPlaneNow.vx : (ridingPlaneEntry ? ridingPlaneEntry.vx : (activeBoatNow ? activeBoatNow.vx : (this.onFoot ? 0 : this.vehicle.vel.x)));
+    const focusVz = postPlaneNow ? postPlaneNow.vz : (ridingPlaneEntry ? ridingPlaneEntry.vz : (activeBoatNow ? activeBoatNow.vz : (this.onFoot ? 0 : this.vehicle.vel.z)));
     this.world.updateChunks(focusGx, focusGz, false, focusVx, focusVz);
+    if (this.progression) this.progression.update(dt, focusGx, focusGz);
     if (this.world && this.world.updateMegaBridgeStream) this.world.updateMegaBridgeStream(focusGx, focusGz);
-    if (this.world && this.world.updateZolotoyCity) this.world.updateZolotoyCity(dt, this.vehicle, this.audio, horn);
+    if (this.world && this.world.updateZolotoyCity) this.world.updateZolotoyCity(dt, this.vehicle, this.audio, horn, !!(this.weather && this.weather.isNight));
     this._updateMegaBridgeGhost(dt);
 
     if (this.vehicle._hitClosedRampFlag) {
@@ -5958,7 +8851,7 @@ KK.Game = class Game {
         1.0, 0.72, 0.18, 0.55, 1.5, 1.4
       );
     }
-    if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isTracked && !this.onFoot) {
+    if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isTracked && !this.onFoot && !activePlaneNow && !activeBoatNow) {
       const curYaw = this.btrTurretYaw || 0;
       const yawRate = Math.abs(curYaw - this._lastTurretYawForWhine) / Math.max(0.01, dt);
       this._lastTurretYawForWhine = curYaw;
@@ -5968,30 +8861,94 @@ KK.Game = class Game {
         this._turretWhineCd = 0.095;
       }
     }
-    // v18.3 Animate On-Foot Player Actions [1-5] on localAvatar!
-    if (this.onFoot && this.localAvatar && this.onFootEmoteTimer > 0) {
+    // v19.6 Revamped On-Foot Emote & Multi-Stage Firearm Reload / Bolt-Cycling Animations + Foley!
+    if (this._gunFireCd > 0) this._gunFireCd = Math.max(0, this._gunFireCd - dt);
+    if (this._gunBoltTimer > 0) {
+      this._gunBoltTimer = Math.max(0, this._gunBoltTimer - dt);
+      if (this.equippedWeaponId === "mosin" && this._gunBoltTotal > 0 && this.audio && this.audio.playGunMechClick) {
+        const bf = 1.0 - (this._gunBoltTimer / this._gunBoltTotal);
+        if (this._gunBoltStage === 0 && bf >= 0.20) { this._gunBoltStage = 1; this.audio.playGunMechClick("bolt_open"); }
+        else if (this._gunBoltStage === 1 && bf >= 0.44) { this._gunBoltStage = 2; this.audio.playGunMechClick("bolt_back"); }
+        else if (this._gunBoltStage === 2 && bf >= 0.78) { this._gunBoltStage = 3; this.audio.playGunMechClick("bolt_lock"); }
+      }
+    }
+    if (this._gunReloadTimer > 0) {
+      this._gunReloadTimer = Math.max(0, this._gunReloadTimer - dt);
+      const rf = this._gunReloadTotal > 0 ? Math.max(0, Math.min(1, 1.0 - this._gunReloadTimer / this._gunReloadTotal)) : 1;
+      if (this.audio && this.audio.playGunMechClick) {
+        const widR = this.equippedWeaponId || "mosin";
+        if (widR === "mosin") {
+          if (this._gunReloadStage === 0 && rf >= 0.16) { this._gunReloadStage = 1; this.audio.playGunMechClick("bolt_back"); }
+          else if (this._gunReloadStage === 1 && rf >= 0.34) { this._gunReloadStage = 2; this.audio.playGunMechClick("clip_in"); }
+          else if (this._gunReloadStage === 2 && rf >= 0.54) { this._gunReloadStage = 3; this.audio.playGunMechClick("round_push"); }
+          else if (this._gunReloadStage === 3 && rf >= 0.70) { this._gunReloadStage = 4; this.audio.playGunMechClick("clip_in"); }
+          else if (this._gunReloadStage === 4 && rf >= 0.86) { this._gunReloadStage = 5; this.audio.playGunMechClick("bolt_lock"); }
+        } else {
+          if (this._gunReloadStage === 0 && rf >= 0.52) { this._gunReloadStage = 1; this.audio.playGunMechClick("mag_in"); }
+          else if (this._gunReloadStage === 1 && rf >= 0.82) { this._gunReloadStage = 2; this.audio.playGunMechClick("bolt_lock"); }
+        }
+      }
+      if (this._gunReloadTimer <= 0 && this.equippedWeaponId && this.ownedWeapons[this.equippedWeaponId]) {
+        const wR = KK.WEAPONS[this.equippedWeaponId];
+        const stR = this.ownedWeapons[this.equippedWeaponId];
+        if (wR && stR) {
+          const need = Math.max(0, wR.magSize - (stR.mag || 0));
+          const take = Math.min(need, stR.reserve || 0);
+          stR.mag = (stR.mag || 0) + take;
+          stR.reserve = Math.max(0, (stR.reserve || 0) - take);
+          if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+          this.ui.toast(`✅ ${wR.name} reloaded (${stR.mag}/${stR.reserve})`);
+        }
+      }
+    }
+    if (this.onFoot && !this.ridingWithPeerId && !modalOpen && this.equippedWeaponId && this.footFireHeld) {
+      const wA = KK.WEAPONS && KK.WEAPONS[this.equippedWeaponId];
+      if (wA && wA.auto) this.fireEquippedWeapon();
+    }
+    if (!this.onFoot || !this.equippedWeaponId || modalOpen) {
+      this.footAiming = false;
+      this.footFireHeld = false;
+    }
+    if (!this.onFoot && this._radialWheelOpen) this.closeRadialEmoteWheel();
+
+    if (this.onFoot && !(this.playerParachute && this.playerParachute.active) && this.localAvatar && this.onFootEmoteTimer > 0) {
       this.onFootEmoteTimer = Math.max(0, this.onFootEmoteTimer - dt);
       const tE = performance.now() * 0.012;
       const ud = this.localAvatar.userData || {};
-      if (this.onFootEmote === "wave" && ud.armR) {
-        ud.armR.rotation.x = -2.6; ud.armR.rotation.z = Math.sin(tE * 1.4) * 0.45;
-      } else if (this.onFootEmote === "kick" && ud.legR) {
-        ud.legR.rotation.x = -Math.sin(Math.min(1, (0.75 - this.onFootEmoteTimer) / 0.35) * Math.PI) * 1.45;
+      if (this.onFootEmote === "wave") {
+        if (ud.armR) { ud.armR.rotation.x = -2.68; ud.armR.rotation.z = 0.35 + Math.sin(tE * 1.6) * 0.42; }
+        if (ud.torsoPiv) ud.torsoPiv.rotation.z = -0.08 + Math.sin(tE * 0.8) * 0.05;
+        if (ud.headPiv) ud.headPiv.rotation.z = 0.10;
+      } else if (this.onFootEmote === "kick") {
+        const kArc = Math.sin(Math.min(1, (0.78 - this.onFootEmoteTimer) / 0.36) * Math.PI);
+        if (ud.legR) ud.legR.rotation.x = -kArc * 1.55;
+        if (ud.torsoPiv) ud.torsoPiv.rotation.x = -kArc * 0.24;
+        if (ud.armL) ud.armL.rotation.x = kArc * 0.55;
+        if (ud.armR) ud.armR.rotation.x = -kArc * 0.45;
       } else if (this.onFootEmote === "squat") {
-        this.localAvatar.position.y -= 0.42;
-        if (ud.legL) ud.legL.rotation.x = -1.1; if (ud.legR) ud.legR.rotation.x = -1.1;
+        this.localAvatar.position.y -= 0.40;
+        if (ud.legL) ud.legL.rotation.x = -1.08;
+        if (ud.legR) ud.legR.rotation.x = -1.08;
+        if (ud.armL) ud.armL.rotation.x = -0.55;
+        if (ud.armR) ud.armR.rotation.x = -0.55;
       } else if (this.onFootEmote === "dance") {
-        this.localAvatar.position.y += Math.abs(Math.sin(tE * 0.9)) * 0.24;
-        if (ud.armL) ud.armL.rotation.x = -1.6 + Math.sin(tE) * 0.9;
-        if (ud.armR) ud.armR.rotation.x = -1.6 - Math.sin(tE) * 0.9;
-      } else if (this.onFootEmote === "salute" && ud.armR) {
-        ud.armR.rotation.x = -2.45; ud.armR.rotation.z = -0.35;
+        this.localAvatar.position.y += Math.abs(Math.sin(tE * 1.05)) * 0.22;
+        if (ud.armL) { ud.armL.rotation.x = -1.55 + Math.sin(tE * 1.1) * 0.85; ud.armL.rotation.z = 0.35 + Math.cos(tE * 1.1) * 0.30; }
+        if (ud.armR) { ud.armR.rotation.x = -1.55 - Math.sin(tE * 1.1) * 0.85; ud.armR.rotation.z = -0.35 - Math.cos(tE * 1.1) * 0.30; }
+        if (ud.torsoPiv) { ud.torsoPiv.rotation.y = Math.sin(tE * 1.1) * 0.28; ud.torsoPiv.rotation.z = Math.cos(tE * 1.1) * 0.14; }
+        if (ud.headPiv) ud.headPiv.rotation.y = -Math.sin(tE * 1.1) * 0.22;
+      } else if (this.onFootEmote === "salute") {
+        if (ud.armR) { ud.armR.rotation.x = -2.42; ud.armR.rotation.z = -0.42; }
+        if (ud.armL) { ud.armL.rotation.x = 0.04; ud.armL.rotation.z = 0.06; }
+        if (ud.torsoPiv) ud.torsoPiv.rotation.x = -0.05;
       }
       if (this.onFootEmoteTimer <= 0) {
-        if (ud.armL) { ud.armL.rotation.set(0, 0, 0); }
-        if (ud.armR) { ud.armR.rotation.set(0, 0, 0); }
-        if (ud.legL) { ud.legL.rotation.set(0, 0, 0); }
-        if (ud.legR) { ud.legR.rotation.set(0, 0, 0); }
+        if (ud.armL) ud.armL.rotation.set(0, 0, 0);
+        if (ud.armR) ud.armR.rotation.set(0, 0, 0);
+        if (ud.legL) ud.legL.rotation.set(0, 0, 0);
+        if (ud.legR) ud.legR.rotation.set(0, 0, 0);
+        if (ud.torsoPiv) ud.torsoPiv.rotation.set(0, 0, 0);
+        if (ud.headPiv) ud.headPiv.rotation.set(0, 0, 0);
       }
     }
     // v18.3 PURGE DISCONNECTED / STALE REMOTE PLAYERS (>9s) & RUN-OVER ON-FOOT FRIENDS!
@@ -5999,8 +8956,12 @@ KK.Game = class Game {
       const nowMs = performance.now();
       for (const [pid, rp] of this.network.remotePlayers.entries()) {
         if (rp.lastSeen && (nowMs - rp.lastSeen) > 38000) {
-          if (rp.rig && rp.rig.root) this.scene.remove(rp.rig.root);
-          if (rp.avatar) this.scene.remove(rp.avatar);
+          if (rp.rig && rp.rig.root) { this.scene.remove(rp.rig.root); this._disposeObject3D(rp.rig.root); }
+          if (rp.avatar) { this.scene.remove(rp.avatar); this._disposeObject3D(rp.avatar); }
+          if (rp.trailerRig && rp.trailerRig.root) { this.scene.remove(rp.trailerRig.root); this._disposeObject3D(rp.trailerRig.root); }
+          if (this.entities && this.entities.removeRemoteWinch) this.entities.removeRemoteWinch(pid);
+          if (this.boats && this.boats.removeRemoteBoat) this.boats.removeRemoteBoat(pid);
+          if (this.skinwalker && this.skinwalker.removeRemote) this.skinwalker.removeRemote(pid);
           this.network.remotePlayers.delete(pid);
           continue;
         }
@@ -6051,6 +9012,8 @@ KK.Game = class Game {
       t72ReloadTotal: this.t72ReloadTotal,
       t72TotalShells: this.vehicle.spec.isSchreckensfurst ? ((this.vehicle.vState.p140ApAmmo || 0) + (this.vehicle.vState.p140HeshAmmo || 0) + (this.vehicle.vState.p140ThermAmmo || 0) + (this.vehicle.vState.p140RlgAmmo || 0)) : ((this.vehicle.vState.t72HeAmmo || 0) + (this.vehicle.vState.t72ApAmmo || 0) + (this.vehicle.vState.t72ThermAmmo || 0)),
       t72ShellType: this.vehicle.vState.t72ShellType,
+      p140ShellType: this.vehicle.vState.p140ShellType,
+      p140AutoAmmo: this.vehicle.vState.p140AutoAmmo || 0,
       t72CoaxAmmo: this.vehicle.vState.t72CoaxAmmo || 0,
       thermalMode: this.thermalMode || 0,
       barrelHeat: this.barrelHeat || 0, autoBarrelHeat: this.autoBarrelHeat || 0,
@@ -6137,10 +9100,15 @@ KK.Game = class Game {
     };
     this.weather.update(dt, focusLocal, this.audio, stormMods);
     this.hazards.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.boats);
-    this.cryptids.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.hazards);
+    this.cryptids.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.hazards, this.planes);
+    if (this.cryptids.planeCrashReason && this.planes && this.planes.activePlane) {
+      const crashWhy = this.cryptids.planeCrashReason;
+      this.cryptids.planeCrashReason = null;
+      this.planes._crashPlane(this.planes.activePlane, crashWhy, this);
+    }
     if (this.oceanCryptids) this.oceanCryptids.update(dt, this.vehicle, this.boats, this.particles, this.audio, this.ui, this.network, this.hazards);
     if (this.savannaMechas) {
-      this.savannaMechas.update(dt, focusGx, focusGz, this.oceanCryptids, this.particles, this.audio, this.ui);
+      this.savannaMechas.update(dt, focusGx, focusGz, this.oceanCryptids, this.particles, this.audio, this.ui, this.network);
       if (this.savannaMechas.cameraShakeOut > 0) this.cameraShake = Math.max(this.cameraShake, this.savannaMechas.cameraShakeOut);
       // v18.3 Solid Mecha Collision + Cartoonish 10-Second Foot Squash & Elastic Boing Rebound!
       if (!this.ridingWithPeerId && !(this.boats && this.boats.activeBoat)) {
@@ -6187,19 +9155,100 @@ KK.Game = class Game {
       const cityProx = dCity < 950 ? Math.max(0, Math.min(1, 1.0 - (dCity - 380) / 570)) : 0;
       if (cityProx > 0.02) this.audio.updateCityAmbience(dt, cityProx);
     }
-    this.clarksonFarm.update(dt, this.vehicle, this.particles, this.audio, this.ui, this);
-    this.jamesBar.update(dt, this.vehicle, this);
-    this.hammondMesa.update(dt, this.vehicle, this.particles);
-    this.milCamp.update(dt, this.vehicle, this.particles, this.ui, this.weather);
-    if (this.milCamp && !this.ownedVehicles.t72 && this.audio.updateMilitaryBuzzer) {
-      const dCamp = Math.hypot(this.milCamp.gx - this.vehicle.pos.x, this.milCamp.gz - this.vehicle.pos.z);
-      this.audio.updateMilitaryBuzzer(dt, dCamp, this.vehicle.engineRunning && !this.onFoot, this.weather.weather);
+    // v18.5 OSTROV TROPIKA LAYERED TROPICAL SOUNDSCAPE, VOLCANIC MICRO-HAZARDS & GUNUNG API HILLCLIMB!
+    if (this.world && focusGx > 40000 && focusGz > 32000) {
+      const bwTrop = this.world.getBiomeWeights(focusGx, focusGz);
+      const tropProx = bwTrop ? (bwTrop.tropical || 0) : 0;
+      if (tropProx > 0.05 && this.audio && this.audio.updateTropicalAmbience) {
+        const dVolc = Math.min(Math.hypot(focusGx - 72600, focusGz - 59000), Math.hypot(focusGx - 66200, focusGz - 65200));
+        const volcanoProx = dVolc < 5200 ? Math.max(0, 1.0 - dVolc / 5200) : 0;
+        const dHarbor = Math.min(Math.hypot(focusGx - 64200, focusGz - 56500), Math.hypot(focusGx - 61800, focusGz - 62600));
+        const harborProx = dHarbor < 2600 ? Math.max(0, 1.0 - dHarbor / 2600) : 0;
+        let minVill = 99999;
+        for (const tid of [10, 15, 16, 22, 23, 24, 25, 26, 27, 28, 29, 30]) {
+          const tw = KK.TOWNS[tid];
+          if (tw) minVill = Math.min(minVill, Math.hypot(focusGx - tw.x, focusGz - tw.z));
+        }
+        const villageProx = minVill < 1100 ? Math.max(0, 1.0 - minVill / 1100) : 0;
+        this.audio.updateTropicalAmbience(dt, tropProx, !!(this.weather && this.weather.isNight), volcanoProx, harborProx, villageProx);
+      }
+
+      // Active Volcanic Sulfur Steam & Ash-Drift Micro-Hazards (Rewards Snorkel/Air-Filter!)
+      if (!this.onFoot && this.world.volcanicVents) {
+        let inSteam = false;
+        for (const vv of this.world.volcanicVents) {
+          if (Math.hypot(this.vehicle.pos.x - vv.x, this.vehicle.pos.z - vv.z) < vv.radius) { inSteam = true; break; }
+        }
+        if (inSteam) {
+          const vs = this.vehicle.vState;
+          const hasSnorkel = !!(vs.upgrades && (vs.upgrades.snorkel || vs.upgrades.t72Snorkel));
+          vs.dirtLevel = Math.min(1.0, (vs.dirtLevel || 0) + dt * (hasSnorkel ? 0.04 : 0.14));
+          if (!hasSnorkel && vs.parts && vs.parts.airFilter) {
+            vs.parts.airFilter.hp = Math.max(15, vs.parts.airFilter.hp - dt * 0.85);
+          }
+          this._steamToastCd = (this._steamToastCd || 0) - dt;
+          if (this._steamToastCd <= 0) {
+            this._steamToastCd = 14.0;
+            this.ui.toast(hasSnorkel
+              ? "🌋 Volcanic sulfur steam & ash drift — Safari Snorkel protecting air intake!"
+              : "🌋 SULFUR STEAM & VOLCANIC ASH! Windshield coating & air filter choking (fit a Snorkel or wash at a Warung!)", true);
+          }
+        }
+      }
+
+      // Timed Gunung Api Volcano Hillclimb Rally Course (Palma Bay -> Danau Merah!)
+      if (!this.onFoot && this.world.tropikaHillclimb && this.world.tropikaHillclimb.points) {
+        const pts = this.world.tropikaHillclimb.points;
+        const px = this.vehicle.pos.x, pz = this.vehicle.pos.z;
+        if (!this._hcActive) {
+          if (Math.hypot(px - pts[0].x, pz - pts[0].z) < 22 && this.vehicle.speedKmh > 12) {
+            this._hcActive = true;
+            this._hcStartMs = performance.now();
+            this._hcNextCp = 1;
+            this.ui.toast("🏁 GUNUNG API VOLCANO HILLCLIMB STARTED! Climb to Danau Merah Crater Lake!");
+            this.setWaypoint(pts[1].x, pts[1].z, pts[1].name);
+          }
+        } else {
+          const cp = pts[this._hcNextCp];
+          if (cp && Math.hypot(px - cp.x, pz - cp.z) < 28) {
+            if (this._hcNextCp === pts.length - 1) {
+              const sec = ((performance.now() - this._hcStartMs) / 1000).toFixed(2);
+              this._hcActive = false;
+              let best = 99999;
+              try { best = parseFloat(localStorage.getItem("kk_tropika_hc_best") || "99999"); } catch (_) {}
+              const isPb = parseFloat(sec) < best;
+              if (isPb) { try { localStorage.setItem("kk_tropika_hc_best", sec); } catch (_) {} }
+              const bonus = 14000;
+              this.money += bonus;
+              this.ui.toast(`🏆 GUNUNG API HILLCLIMB FINISHED in ${sec}s! ${isPb ? "NEW RECORD! " : ""}+$${bonus.toLocaleString()}!`);
+            } else {
+              const split = ((performance.now() - this._hcStartMs) / 1000).toFixed(1);
+              this._hcNextCp++;
+              const nxt = pts[this._hcNextCp];
+              this.ui.toast(`⏱ ${cp.name} cleared (${split}s) — Next: ${nxt.name}!`);
+              this.setWaypoint(nxt.x, nxt.z, nxt.name);
+            }
+          }
+        }
+      }
     }
-    if (this.bm21Camp) this.bm21Camp.update(dt, this.vehicle, this.particles, this.ui, this.weather);
-    if (this.shilkaCamp) this.shilkaCamp.update(dt, this.vehicle, this.particles, this.ui, this.weather);
+    this.clarksonFarm.update(dt, this.vehicle, this.particles, this.audio, this.ui, this, focusGx, focusGz);
+    this.jamesBar.update(dt, this.vehicle, this, focusGx, focusGz);
+    this.hammondMesa.update(dt, this.vehicle, this.particles, focusGx, focusGz);
+    this.milCamp.update(dt, this.vehicle, this.particles, this.ui, this.weather, focusGx, focusGz);
+    if (this.milCamp && !this.ownedVehicles.t72 && this.audio.updateMilitaryBuzzer) {
+      const dCamp = Math.hypot(this.milCamp.gx - focusGx, this.milCamp.gz - focusGz);
+      this.audio.updateMilitaryBuzzer(dt, dCamp, (this.vehicle.engineRunning && !this.onFoot) || !!(this.planes && this.planes.activePlane), this.weather.weather);
+    }
+    if (this.bm21Camp) this.bm21Camp.update(dt, this.vehicle, this.particles, this.ui, this.weather, focusGx, focusGz);
+    if (this.shilkaCamp) this.shilkaCamp.update(dt, this.vehicle, this.particles, this.ui, this.weather, focusGx, focusGz);
     if (this.townNpcs) this.townNpcs.update(dt, this.vehicle, this.particles, this.audio, this.ui, this);
+    this._updateWantedAndPatrols(dt, focusGx, focusGy, focusGz);
+    this._updateRemotePolicePatrols(dt);
+    this._updateCashDropsAndHeist(dt, focusGx, focusGy, focusGz);
+    if (this.audio && this.audio.stepRadioBeat && this.radioStation > 0) this.audio.stepRadioBeat(dt, this.radioStation);
     if (this.skinwalker) this.skinwalker.update(dt, this.vehicle, this.particles, this.audio, this.hazards, this);
-    if (this.gasStations) this.gasStations.update(dt, this.vehicle, this.particles);
+    if (this.gasStations) this.gasStations.update(dt, this.vehicle, this.particles, focusGx, focusGz);
     if (this.apsFlashTimer > 0) this.apsFlashTimer = Math.max(0, this.apsFlashTimer - dt);
 
     if (this.vehicle.vState.vehicleId === "pzkpfw_140a4" && this.cryptids && this.cryptids.projectiles) {
@@ -6218,11 +9267,18 @@ KK.Game = class Game {
     for (let i = this.guidedMissiles.length - 1; i >= 0; i--) {
       const gm = this.guidedMissiles[i];
       gm.life -= dt;
-      const aimD = new THREE.Vector3(); this.camera.getWorldDirection(aimD);
+      const aimD = this._tmpCamDir; this.camera.getWorldDirection(aimD);
       const curV = new THREE.Vector3(gm.vx, gm.vy, gm.vz).normalize();
       curV.lerp(aimD, Math.min(1, dt * 3.8)).normalize();
       gm.vx = curV.x * gm.speed; gm.vy = curV.y * gm.speed; gm.vz = curV.z * gm.speed;
-      gm.gx += gm.vx * dt; gm.gy += gm.vy * dt; gm.gz += gm.vz * dt;
+      const stepDist = gm.speed * dt;
+      const prevGx = gm.gx, prevGy = gm.gy, prevGz = gm.gz;
+      const obbGm = this._raycastRemotePlayersOBB(prevGx, prevGy, prevGz, curV.x, curV.y, curV.z, stepDist + 2.2);
+      if (obbGm) {
+        gm.gx = obbGm.x; gm.gy = obbGm.y; gm.gz = obbGm.z;
+      } else {
+        gm.gx += gm.vx * dt; gm.gy += gm.vy * dt; gm.gz += gm.vz * dt;
+      }
       this.world.toLocal(gm.gx, gm.gy, gm.gz, gm.mesh.position);
       gm.mesh.lookAt(gm.mesh.position.x + gm.vx, gm.mesh.position.y + gm.vy, gm.mesh.position.z + gm.vz);
       if (Math.random() < 0.7) this.particles.emitBarrelSmoke(gm.gx, gm.gy, gm.gz, -curV.x, -curV.y, -curV.z, 0.9);
@@ -6230,13 +9286,26 @@ KK.Game = class Game {
       const gh = this.world.getTerrainInfo(gm.gx, gm.gz, false).height;
       let cHit = this.cryptids.applyCannonHit(gm.gx, gm.gy, gm.gz, "rlg140", this.audio, 140); if (!cHit.hit) cHit = this._hitOceanCryptids(gm.gx, gm.gy, gm.gz, 80);
       const gHit = this.gasStations ? this.gasStations.checkProjectileHit(gm.gx, gm.gy, gm.gz, 7.0, this, false) : null;
-      if (gm.gy <= gh || cHit.hit || gHit || gm.life <= 0) {
-        const hitY = Math.max(gh, gm.gy);
+      if (obbGm || gm.gy <= gh || cHit.hit || gHit || gm.life <= 0) {
+        const hitY = obbGm ? gm.gy : Math.max(gh, gm.gy);
         this.particles.emitCrashBurst(gm.gx, hitY + 1.4, gm.gz, 3.0, "rock", this.weather.weather);
         if (this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(0.9);
         if (this.world.addCrater(gm.gx, gm.gz, 6.4, 1.9)) {
           this.network.send({ type: "crater_add", x: +gm.gx.toFixed(1), z: +gm.gz.toFixed(1), r: 6.4, d: 1.9 });
         }
+        const gmPkt = {
+          type: "cannon_fire", shell: "rlg140", cal: 140,
+          x0: +(gm.gx - curV.x * 12).toFixed(1), y0: +(hitY - curV.y * 12).toFixed(1), z0: +(gm.gz - curV.z * 12).toFixed(1),
+          ox: +(gm.gx - curV.x * 12).toFixed(1), oy: +(hitY - curV.y * 12).toFixed(1), oz: +(gm.gz - curV.z * 12).toFixed(1),
+          x1: +gm.gx.toFixed(1), y1: +hitY.toFixed(1), z1: +gm.gz.toFixed(1)
+        };
+        if (obbGm && obbGm.rp) {
+          gmPkt.hp = obbGm.rp.peerId;
+          gmPkt.hlx = +obbGm.lx.toFixed(2); gmPkt.hly = +obbGm.ly.toFixed(2); gmPkt.hlz = +obbGm.lz.toFixed(2);
+          gmPkt.hpart = obbGm.part;
+          gmPkt.hnx = +obbGm.nx.toFixed(2); gmPkt.hny = +obbGm.ny.toFixed(2); gmPkt.hnz = +obbGm.nz.toFixed(2);
+        }
+        this.network.send(gmPkt);
         this.scene.remove(gm.mesh);
         gm.mesh.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
         this.guidedMissiles.splice(i, 1);
@@ -6264,18 +9333,22 @@ KK.Game = class Game {
     if (this.btrFireCd > 0) this.btrFireCd = Math.max(0, this.btrFireCd - dt);
     if (this.btrFlashTimer > 0) this.btrFlashTimer = Math.max(0, this.btrFlashTimer - dt);
     const curVid = this.vehicle.vState.vehicleId;
-    const isT72 = (!this.onFoot && !this.ridingWithPeerId && !modalOpen && (curVid === "t72" || curVid === "harimau" || curVid === "pzkpfw_140a4"));
-    const isBm21 = (!this.onFoot && !this.ridingWithPeerId && !modalOpen && curVid === "bm21");
-    const isShilka = (!this.onFoot && !this.ridingWithPeerId && !modalOpen && curVid === "shilka");
-    const isArmedBtr = (!this.onFoot && !this.ridingWithPeerId && !modalOpen && (curVid === "komodo_turret" || curVid === "komodo_std" || (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
+    const inGroundArmedNow = !this.onFoot && !this.ridingWithPeerId && !modalOpen && !activePlaneNow && !activeBoatNow;
+    const isT72 = (inGroundArmedNow && (curVid === "t72" || curVid === "harimau" || curVid === "pzkpfw_140a4"));
+    const isBm21 = (inGroundArmedNow && curVid === "bm21");
+    const isShilka = (inGroundArmedNow && curVid === "shilka");
+    const isArmedBtr = (inGroundArmedNow && (curVid === "komodo_turret" || curVid === "komodo_std" || (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
     const isArmed = isT72 || isBm21 || isShilka || isArmedBtr;
     if (!isArmed) {
       this.mouseAimHeld = false; this.mouseFireHeld = false; this.coaxFireHeld = false;
     }
-    const hasOpticNow = !this.onFoot && !this.ridingWithPeerId && !inBoatHelm && (
-      curVid === "t72" || curVid === "harimau" || curVid === "komodo_recon" || curVid === "komodo_turret" ||
-      curVid === "shilka" || curVid === "pzkpfw_140a4" ||
-      (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)
+    const hasOpticNow = !this.onFoot && !this.ridingWithPeerId && (
+      (activePlaneNow && activePlaneNow.spec && activePlaneNow.spec.military) ||
+      (!inBoatHelm && (
+        curVid === "t72" || curVid === "harimau" || curVid === "komodo_recon" || curVid === "komodo_turret" ||
+        curVid === "shilka" || curVid === "pzkpfw_140a4" ||
+        (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)
+      ))
     );
     if (!hasOpticNow && this.thermalMode !== 0) {
       this.thermalMode = 0; this._applyThermalVisuals();
@@ -6324,7 +9397,7 @@ KK.Game = class Game {
         const fcsMult = (curVid === "t72" && this.vehicle.vState.upgrades.t72SeismicFcs) ? 1.42 : 1.0;
         const ringHp = (this.tankModules && this.tankModules.turretRing !== undefined) ? this.tankModules.turretRing : 100;
         const ringMult = ringHp <= 5 ? 0.14 : (0.28 + 0.72 * (ringHp / 100));
-        const maxYawRate = (is140T ? 0.70 : (curVid === "t72" ? (0.42 * fcsMult) : (isShilka ? 1.15 : (isBm21 ? 0.36 : 0.88)))) * ringMult;
+        const maxYawRate = (is140T ? 0.70 : (curVid === "t72" ? (0.42 * fcsMult) : (isShilka ? 1.68 : (isBm21 ? 0.36 : 0.88)))) * ringMult;
         const maxStep = maxYawRate * dt;
         if (Math.abs(dy) <= maxStep) this.btrTurretYaw = targetYaw;
         else this.btrTurretYaw += Math.sign(dy) * maxStep;
@@ -6348,13 +9421,13 @@ KK.Game = class Game {
           this.p140RwsPitch = this.btrAimPitch;
         }
 
-        // Rate-limited vertical barrel elevation in 3rd-person Chase Cam
+        // Rate-limited vertical barrel elevation in 3rd-person Chase Cam (Shilka elevates to +85° AA!)
         if (!this.mouseAimHeld) {
           const minP = isT72 ? -0.12 : (isBm21 ? -0.06 : -0.14);
-          const maxP = isT72 ? 0.32 : (isBm21 ? 0.76 : (isShilka ? 0.80 : 0.55));
-          const targetPitch = Math.max(minP, Math.min(maxP, Math.asin(Math.max(-0.95, Math.min(0.95, localAim.y)))));
+          const maxP = isT72 ? 0.32 : (isShilka ? 1.48 : (isBm21 ? 0.76 : 0.55));
+          const targetPitch = Math.max(minP, Math.min(maxP, Math.asin(Math.max(-0.99, Math.min(0.99, localAim.y)))));
           const dp = targetPitch - this.btrAimPitch;
-          const maxPitchRate = is140T ? 0.40 : (curVid === "t72" ? 0.25 * fcsMult : 0.65);
+          const maxPitchRate = is140T ? 0.40 : (curVid === "t72" ? 0.25 * fcsMult : (isShilka ? 1.38 : 0.65));
           const maxPStep = maxPitchRate * dt;
           if (Math.abs(dp) <= maxPStep) this.btrAimPitch = targetPitch;
           else this.btrAimPitch += Math.sign(dp) * maxPStep;
@@ -6437,14 +9510,16 @@ KK.Game = class Game {
       const showSight = isArmed && this.mouseAimHeld;
       sightEl.classList.toggle("hidden", !showSight);
       if (showSight) {
-        // Compute Live Laser Rangefinder distance (throttled to 10 Hz + 18m steps!)
+        // Compute Live Laser Rangefinder distance (checks remote tanks OBB first, then terrain up to 600m!)
         this._lrfTimer -= dt;
         if (this._lrfTimer <= 0) {
           this._lrfTimer = 0.1;
           const cDir = this._tmpCamDir; this.camera.getWorldDirection(cDir);
           const cOrig = this._tmpCamOrig.set(this.camera.position.x + this.world.originX, this.camera.position.y, this.camera.position.z + this.world.originZ);
-          let lrfRes = ">450m";
-          for (let s = 14; s <= 450; s += 18) {
+          const obbLrf = this._raycastRemotePlayersOBB(cOrig.x, cOrig.y, cOrig.z, cDir.x, cDir.y, cDir.z, 600);
+          let lrfRes = obbLrf ? (Math.round(obbLrf.t) + "m [TGT]") : ">600m";
+          const maxLrfS = obbLrf ? Math.min(600, obbLrf.t) : 600;
+          for (let s = 14; s <= maxLrfS; s += 16) {
             const rx = cOrig.x + cDir.x * s, ry = cOrig.y + cDir.y * s, rz = cOrig.z + cDir.z * s;
             if (ry <= this.world.getTerrainInfo(rx, rz, false).height + 0.5) { lrfRes = s + "m"; break; }
           }
@@ -6453,15 +9528,15 @@ KK.Game = class Game {
         }
         const rngTxt = this._lrfText || ">450m";
         const isDigFcs = (curVid === "pzkpfw_140a4" || curVid === "harimau");
-        const elAn = document.getElementById("reticle-analog-soviet");
-        const elDg = document.getElementById("reticle-digital-fcs");
+        const elAn = this._elRetAn || (this._elRetAn = document.getElementById("reticle-analog-soviet"));
+        const elDg = this._elRetDg || (this._elRetDg = document.getElementById("reticle-digital-fcs"));
         if (elAn) elAn.classList.toggle("hidden", isDigFcs);
         if (elDg) elDg.classList.toggle("hidden", !isDigFcs);
 
-        const pipEl = document.getElementById("fcs-lead-pip");
-        const fcsModeTxt = document.getElementById("fcs-hud-mode");
-        const fcsTgtTxt = document.getElementById("fcs-hud-target");
-        const fcsLwrTxt = document.getElementById("fcs-hud-lwr");
+        const pipEl = this._elFcsPip || (this._elFcsPip = document.getElementById("fcs-lead-pip"));
+        const fcsModeTxt = this._elFcsMode || (this._elFcsMode = document.getElementById("fcs-hud-mode"));
+        const fcsTgtTxt = this._elFcsTgt || (this._elFcsTgt = document.getElementById("fcs-hud-target"));
+        const fcsLwrTxt = this._elFcsLwr || (this._elFcsLwr = document.getElementById("fcs-hud-lwr"));
         if (fcsModeTxt) fcsModeTxt.textContent = this.fcsLaserOn ? `FCS: LASER ACTIVE [${rngTxt}]` : "FCS: STANDBY [`]";
         if (fcsLwrTxt) fcsLwrTxt.textContent = (this.lwrAlertTimer > 0) ? `⚠ LWR: ${this.lwrAlertBearing}` : "";
 
@@ -6475,7 +9550,7 @@ KK.Game = class Game {
             const spdKmh = Math.hypot(rpL.vx || 0, rpL.vz || 0) * 3.6;
             const shellSpd = curVid === "pzkpfw_140a4" ? 1850 : 1450;
             const tof = obbL.t / shellSpd;
-            const leadW = new THREE.Vector3(
+            const leadW = this._tmpLeadW.set(
               (rpL.gx + (rpL.vx || 0) * tof) - this.world.originX,
               (rpL.gy + 1.4),
               (rpL.gz + (rpL.vz || 0) * tof) - this.world.originZ
@@ -6501,15 +9576,19 @@ KK.Game = class Game {
         }
         if (pipEl && !leadShown) pipEl.classList.add("hidden");
 
-        const mStrip = document.getElementById("gunner-mod-strip");
+        const mStrip = this._elModStrip || (this._elModStrip = document.getElementById("gunner-mod-strip"));
         if (mStrip && this.tankModules) {
-          const mCol = (v) => v >= 70 ? "#34d399" : (v >= 35 ? "#facc15" : "#f87171");
           const tm = this.tankModules;
-          mStrip.innerHTML = `<span style="color:${mCol(tm.turretRing)}">RING ${Math.round(tm.turretRing)}%</span>`
-            + `<span style="color:${mCol(tm.gunBreech)}">BRCH ${Math.round(tm.gunBreech)}%</span>`
-            + `<span style="color:${mCol(tm.gunBarrel)}">BARL ${Math.round(tm.gunBarrel)}%</span>`
-            + `<span style="color:${mCol(tm.lwsSensor)}">LWS ${Math.round(tm.lwsSensor)}%</span>`
-            + `<span style="color:${mCol(tm.secBarrel)}">SEC ${Math.round(tm.secBarrel)}%</span>`;
+          const sigM = `${Math.round(tm.turretRing)}|${Math.round(tm.gunBreech)}|${Math.round(tm.gunBarrel)}|${Math.round(tm.lwsSensor)}|${Math.round(tm.secBarrel)}`;
+          if (this._lastModStripSig !== sigM) {
+            this._lastModStripSig = sigM;
+            const mCol = (v) => v >= 70 ? "#34d399" : (v >= 35 ? "#facc15" : "#f87171");
+            mStrip.innerHTML = `<span style="color:${mCol(tm.turretRing)}">RING ${Math.round(tm.turretRing)}%</span>`
+              + `<span style="color:${mCol(tm.gunBreech)}">BRCH ${Math.round(tm.gunBreech)}%</span>`
+              + `<span style="color:${mCol(tm.gunBarrel)}">BARL ${Math.round(tm.gunBarrel)}%</span>`
+              + `<span style="color:${mCol(tm.lwsSensor)}">LWS ${Math.round(tm.lwsSensor)}%</span>`
+              + `<span style="color:${mCol(tm.secBarrel)}">SEC ${Math.round(tm.secBarrel)}%</span>`;
+          }
         }
         const ammoEl = this._elAmmo || (this._elAmmo = document.getElementById("gunner-ammo-readout"));
         if (ammoEl) {
@@ -6576,9 +9655,15 @@ KK.Game = class Game {
     }
     if (this.flareCount < 6 && this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z)) this.flareCount = 6;
     this.audio.updateEngine(this.vehicle.rpm, driveInput.throttle, this.vehicle.boostPsi, KK.ENGINES[this.vehicle.vState.engineId], this.vehicle.engineRunning && !inBoatHelm, this.onFoot, this.weather.weather, !!this.vehicle.vState.upgrades.twinTurboKit, !!this.vehicle.spec.isTracked, this.vehicle.speedKmh, dt);
-    const lPos = this.onFoot ? { x: this.playerFoot.x, y: this.playerFoot.y, z: this.playerFoot.z } : this.vehicle.pos;
+    const lPos = activePlaneNow ? { x: activePlaneNow.gx, y: activePlaneNow.gy, z: activePlaneNow.gz } : (this.onFoot ? { x: this.playerFoot.x, y: this.playerFoot.y, z: this.playerFoot.z } : this.vehicle.pos);
     const lRight = this._tmpLRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
     this.audio.updateRemoteEngines(this.network.remotePlayers, lPos, lRight);
+    if (this.planes) {
+      const flyList = this.planes.syncRemotePlanes(this.network.remotePlayers, dt, this);
+      if (this.audio && this.audio.updateRemotePlaneFlyovers) {
+        this.audio.updateRemotePlaneFlyovers(flyList, lPos, lRight, dt);
+      }
+    }
 
     if (this.waypoint) {
       const wpKey = `${Math.round(this.waypoint.x)},${Math.round(this.waypoint.z)}`;
@@ -6594,10 +9679,27 @@ KK.Game = class Game {
       ? { ownerPeerId: this.remoteBoatMount.ownerPeerId, boatId: this.remoteBoatMount.boatId, bayIdx: this.remoteBoatMount.bayIdx, bx: this.remoteBoatMount.bx, bz: this.remoteBoatMount.bz, deckY: this.remoteBoatMount.deckY }
       : (localOwnBoatMount ? { ownerPeerId: this.network.peerId, boatId: localOwnBoatMount.boat.id, bayIdx: localOwnBoatMount.entry.bayIdx, bx: localOwnBoatMount.entry.x, bz: localOwnBoatMount.entry.z, deckY: localOwnBoatMount.boat.spec.deckY } : null);
     const rFracNet = (this.t72ReloadTimer > 0 && this.t72ReloadTotal > 0) ? Math.max(0, Math.min(1, 1.0 - this.t72ReloadTimer / this.t72ReloadTotal)) : 0;
-    this.network.broadcastPlayerState(dt, this.vehicle, this.playerFoot, this.onFoot, this.trailer, this.wipersOn, !!this.timedWork, this.btrTurretYaw, this.carriedByPeerId, false, this.barrelHeat, this.p140RwsYaw, this.p140RwsPitch, this.btrAimPitch, this.autoBarrelHeat, this.boats ? this.boats.activeBoat : null, myBoatMount, {
+    const footReloadNet = (this._gunReloadTimer > 0 && this._gunReloadTotal > 0) ? Math.max(0, Math.min(1, 1.0 - this._gunReloadTimer / this._gunReloadTotal)) : 0;
+    const footBoltNet = (this._gunBoltTimer > 0 && this._gunBoltTotal > 0) ? Math.max(0, Math.min(1, 1.0 - this._gunBoltTimer / this._gunBoltTotal)) : 0;
+    const forceCharNow = !!this._forceCharSync;
+    if (this._forceCharSync) this._forceCharSync = false;
+    this.network.broadcastPlayerState(dt, this.vehicle, this.playerFoot, this.onFoot, this.trailer, this.wipersOn, !!this.timedWork, this.btrTurretYaw, this.carriedByPeerId, forceCharNow, this.barrelHeat, this.p140RwsYaw, this.p140RwsPitch, this.btrAimPitch, this.autoBarrelHeat, this.boats ? this.boats.activeBoat : null, myBoatMount, {
       turretPopY: this.turretPopY, turretPopPitch: this.turretPopPitch, turretPopRoll: this.turretPopRoll,
-      cookoff: this.cookoffJetTimer > 0, reloadFrac: rFracNet, ridingWithPeerId: this.ridingWithPeerId || null
-    });
+      cookoff: this.cookoffJetTimer > 0, reloadFrac: rFracNet, ridingWithPeerId: this.ridingWithPeerId || null, ridingPlanePeerId: this.ridingPlanePeerId || null,
+      charProfile: this.characterProfile || KK.DEFAULT_CHARACTER,
+      eqWeapon: this.equippedWeaponId || null,
+      footReloadFrac: footReloadNet,
+      footBoltFrac: footBoltNet,
+      footAiming: !!this.footAiming,
+      footAimPitch: this.footAimPitch || 0,
+      footEmote: (this.onFootEmoteTimer > 0 ? this.onFootEmote : null),
+      parachuting: !!(this.playerParachute && this.playerParachute.active),
+      chuteOpen: !!(this.playerParachute && this.playerParachute.deployed),
+      wantedStars: this.wantedStars || 0,
+      playerHp: this.playerHp !== undefined ? this.playerHp : 100,
+      bounty: this.playerBounty || 0,
+      playerDead: !!this.playerDead
+    }, postPlaneNow, this.getLocalProfileSummary());
     const lerpF = Math.min(1, dt * 12);
     for (const rp of this.network.remotePlayers.values()) {
       // 1. Velocity dead-reckoning + smooth lerp for normal remote driving
@@ -6608,8 +9710,8 @@ KK.Game = class Game {
 
       // 2. ZERO-LAG 60 FPS LOCAL PARENT-LOCK: If this comrade's car is loaded on OUR trailer, glue it directly to our 60 FPS trailer deck!
       if (rp.carriedByPeerId === this.network.peerId && this.trailer) {
-        const tq = new THREE.Quaternion().setFromEuler(new THREE.Euler(this.trailer.pitch || 0, this.trailer.yaw || 0, this.trailer.roll || 0, "YXZ"));
-        const dOff = new THREE.Vector3(0, 1.18, -0.15).applyQuaternion(tq);
+        const tq = this._tmpQ1.setFromEuler(this._tmpEuler.set(this.trailer.pitch || 0, this.trailer.yaw || 0, this.trailer.roll || 0, "YXZ"));
+        const dOff = this._tmpRpOff.set(0, 1.18, -0.15).applyQuaternion(tq);
         rp.gx = this.trailer.pos.x + dOff.x;
         rp.gy = this.trailer.pos.y + dOff.y;
         rp.gz = this.trailer.pos.z + dOff.z;
@@ -6622,7 +9724,7 @@ KK.Game = class Game {
         if (hostBoat) {
           const wP = this.boats.boatLocalToWorld(hostBoat, rp.boatMount.bx || 0, (rp.boatMount.deckY || hostBoat.spec.deckY) + 0.06, rp.boatMount.bz || 0);
           rp.gx = wP.x; rp.gy = wP.y; rp.gz = wP.z;
-          weldedQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(hostBoat.pitch || 0, hostBoat.yaw || 0, hostBoat.roll || 0, "YXZ"));
+          weldedQuat = this._tmpQ1.setFromEuler(this._tmpEuler.set(hostBoat.pitch || 0, hostBoat.yaw || 0, hostBoat.roll || 0, "YXZ"));
         }
       }
 
@@ -6633,18 +9735,18 @@ KK.Game = class Game {
       }
       if (rp.rig) {
         this.world.toLocal(rp.gx, rp.gy, rp.gz, rp.rig.root.position);
-        const qCur = new THREE.Quaternion(rp.qx, rp.qy, rp.qz, rp.qw);
+        const qCur = this._tmpQ2.set(rp.qx, rp.qy, rp.qz, rp.qw);
         if (weldedQuat) {
           qCur.copy(weldedQuat);
         } else {
-          qCur.slerp(new THREE.Quaternion(rp.tqx, rp.tqy, rp.tqz, rp.tqw), lerpF);
+          qCur.slerp(this._tmpQ1.set(rp.tqx, rp.tqy, rp.tqz, rp.tqw), lerpF);
         }
         rp.qx = qCur.x; rp.qy = qCur.y; rp.qz = qCur.z; rp.qw = qCur.w;
         rp.rig.root.quaternion.copy(qCur);
         rp.rig.baseColor.set(rp.paintColor || "#5b6d5b");
         rp.rig.updateVisuals(dt, {
           wheelOffsets: rp.wheelOffsets, wheelSpins: rp.wheelSpins, blownTires: rp.blownTires, steerAngle: rp.steerAngle,
-          camberDeg: rp.camberDeg, toeDeg: 0, headlights: rp.headlights, glassHp: rp.glassHp !== undefined ? rp.glassHp : 100, lightbar: rp.lightbar, hasLightbar: rp.hasLightbar, headlightL: rp.headlightL, headlightR: rp.headlightR, wipersOn: rp.wipersOn, inCockpitCam: false, isEmpty: !!rp.onFoot, hasPassenger: rpPasCnt > 0, passengerCount: rpPasCnt, hasBtrTurret: !!rp.hasBtrTurret, turretYaw: rp.turretYaw || 0, gunPitch: rp.gunPitch || 0, rwsYaw: rp.rwsYaw !== undefined ? rp.rwsYaw : (rp.turretYaw || 0), rwsPitch: rp.rwsPitch || 0, autoBarrelHeat: rp.autoBarrelHeat || 0, t72Upgrades: { sturmKit: false }, isSchreckensfurst: rp.vehicleId === "pzkpfw_140a4",
+          camberDeg: rp.camberDeg, toeDeg: 0, headlights: rp.headlights, glassHp: rp.glassHp !== undefined ? rp.glassHp : 100, lightbar: rp.lightbar, hasLightbar: rp.hasLightbar, headlightL: rp.headlightL, headlightR: rp.headlightR, wipersOn: rp.wipersOn, inCockpitCam: false, isEmpty: !!(rp.onFoot || rp.plane || rp.boat || rp.ridingWithPeerId || rp.ridingPlanePeerId), hasPassenger: rpPasCnt > 0, passengerCount: rpPasCnt, hasBtrTurret: !!rp.hasBtrTurret, turretYaw: rp.turretYaw || 0, gunPitch: rp.gunPitch || 0, rwsYaw: rp.rwsYaw !== undefined ? rp.rwsYaw : (rp.turretYaw || 0), rwsPitch: rp.rwsPitch || 0, autoBarrelHeat: rp.autoBarrelHeat || 0, t72Upgrades: { sturmKit: false }, isSchreckensfurst: rp.vehicleId === "pzkpfw_140a4",
           braking: rp.braking, reversing: false, hazards: rp.hazards, hoodOpen: false,
           trackL: rp.trackL !== undefined ? rp.trackL : 100, trackR: rp.trackR !== undefined ? rp.trackR : 100, turretPopY: rp.turretPopY || 0, turretPopPitch: rp.turretPopPitch || 0, turretPopRoll: rp.turretPopRoll || 0, reloadFrac: rp.reloadFrac || 0, smokeLevel: (rp.smokeLevel && rp.smokeLevel > 0.15) ? rp.smokeLevel : 0, dirtLevel: rp.dirtLevel, snowLevel: rp.snowLevel || 0, backfireTimer: rp.backfireTimer,
           cargoTilt: 0, rideHeight: rp.rideHeight, thermalMode: this.thermalMode || 0, coolantTemp: rp.coolantTemp !== undefined ? rp.coolantTemp : 82, egtTemp: rp.egtTemp !== undefined ? rp.egtTemp : 320, barrelHeat: rp.barrelHeat || 0, speedKmh: Math.hypot(rp.vx || 0, rp.vz || 0) * 3.6
@@ -6660,21 +9762,62 @@ KK.Game = class Game {
       if (this.remoteDustEnabled && !rp.onFoot && Math.hypot(rp.gx - this.vehicle.pos.x, rp.gz - this.vehicle.pos.z) < 260) {
         this.particles.emitRemoteWheelSpray(rp, this.world, this.weather.weather, dt);
       }
-      if (rp.avatar) {
-        const showStanding = !!(rp.onFoot && !rp.ridingWithPeerId);
-        rp.avatar.visible = showStanding;
-        if (showStanding) { this.world.toLocal(rp.footX, rp.footY, rp.footZ, rp.avatar.position); rp.avatar.rotation.y = rp.footYaw; }
+      if (rp.charProfile) {
+        const sig = `${rp.charProfile.gender}|${rp.charProfile.faceId}|${rp.charProfile.shirtColor}|${rp.charProfile.pantsColor}|${rp.charProfile.hairColor}|${rp.charProfile.skinColor}|${rp.charProfile.height}|${rp.charProfile.width}`;
+        if (rp._charSig !== sig) {
+          rp._charSig = sig;
+          if (rp.avatar) { this.scene.remove(rp.avatar); if (this._disposeObject3D) this._disposeObject3D(rp.avatar); }
+          rp.avatar = KK.VehicleBuilder.buildHumanAvatar(rp.callsign, 0x3a86ff, rp.charProfile);
+          this.scene.add(rp.avatar);
+        }
       }
-      // v18.3 SOLID FRIEND CAR-TO-CAR COLLISION (2D Oriented Box Separation + Mass-Weighted Bounce + SendCarBump!)
-      if (!this.onFoot && !this.ridingWithPeerId && !this.carriedByPeerId && !rp.onFoot && !rp.carriedByPeerId && !this.remoteBoatMount && !rp.boatMount && this.vehicle) {
+      if (rp.avatar) {
+        const showStanding = !!(rp.onFoot && !rp.ridingWithPeerId && !rp.ridingPlanePeerId && !rp.plane && !rp.boat);
+        rp.avatar.visible = showStanding;
+        if (showStanding) {
+          if (rp._visFootX === undefined) { rp._visFootX = rp.footX; rp._visFootY = rp.footY; rp._visFootZ = rp.footZ; rp._walkPhase = 0; }
+          const prevFX = rp._visFootX, prevFZ = rp._visFootZ;
+          const fLerp = Math.min(1, dt * 14);
+          rp._visFootX += (rp.footX - rp._visFootX) * fLerp;
+          rp._visFootY += (rp.footY - rp._visFootY) * fLerp;
+          rp._visFootZ += (rp.footZ - rp._visFootZ) * fLerp;
+          const moveSpd = Math.hypot(rp._visFootX - prevFX, rp._visFootZ - prevFZ) / Math.max(0.008, dt);
+          const isRemMoving = moveSpd > 0.35 && !rp.parachuting;
+          if (isRemMoving) rp._walkPhase = (rp._walkPhase || 0) + dt * Math.min(9.5, moveSpd) * 2.2;
+          this.world.toLocal(rp._visFootX, rp._visFootY, rp._visFootZ, rp.avatar.position);
+          rp.avatar.rotation.y = rp.footYaw;
+          if (rp.avatar.userData && rp.avatar.userData.animate) {
+            rp.avatar.userData.animate(
+              rp._walkPhase || 0,
+              isRemMoving,
+              false,
+              !!rp.repairing,
+              moveSpd > 5.4,
+              rp.eqWeapon || null,
+              {
+                reloadFrac: rp.footReloadFrac || 0,
+                boltFrac: rp.footBoltFrac || 0,
+                isAiming: !!rp.footAiming,
+                aimPitch: rp.footAimPitch || 0,
+                parachuting: !!rp.parachuting,
+                chuteOpen: !!rp.chuteOpen,
+                emote: rp.footEmote || null,
+                isDead: !!rp.playerDead
+              }
+            );
+          }
+        }
+      }
+      // v18.3 SOLID FRIEND CAR-TO-CAR COLLISION (Only when BOTH players are actually driving their cars!)
+      if (!this.onFoot && !this.ridingWithPeerId && !this.ridingPlanePeerId && !postPlaneNow && !activeBoatNow && !this.carriedByPeerId && !rp.onFoot && !rp.plane && !rp.boat && !rp.carriedByPeerId && !this.remoteBoatMount && !rp.boatMount && this.vehicle) {
         const dxC = this.vehicle.pos.x - rp.gx;
         const dzC = this.vehicle.pos.z - rp.gz;
         const dyC = Math.abs(this.vehicle.pos.y - rp.gy);
         if (dyC < 3.2 && Math.abs(dxC) < 11 && Math.abs(dzC) < 11) {
           const rSpec = (KK.VEHICLES && KK.VEHICLES[rp.vehicleId]) ? KK.VEHICLES[rp.vehicleId] : { bodyWidth: 2.1, bodyLen: 4.6, massKg: 2000 };
           const mySp = this.vehicle.spec;
-          const invQ = new THREE.Quaternion(rp.qx || 0, rp.qy || 0, rp.qz || 0, rp.qw || 1).normalize().invert();
-          const relL = new THREE.Vector3(dxC, 0, dzC).applyQuaternion(invQ);
+          const invQ = this._tmpQ1.set(rp.qx || 0, rp.qy || 0, rp.qz || 0, rp.qw || 1).normalize().invert();
+          const relL = this._tmpRpRel.set(dxC, 0, dzC).applyQuaternion(invQ);
           const myR = Math.max(mySp.bodyWidth || 2.0, (mySp.bodyLen || 4.4) * 0.44) * 0.50;
           const rHW = (rSpec.bodyWidth || 2.1) * 0.50;
           const rHL = (rSpec.bodyLen || 4.6) * 0.48;
@@ -6692,8 +9835,8 @@ KK.Game = class Game {
               if (pxPen < pzPen) { nlx = relL.x >= 0 ? 1 : -1; nlz = 0; pen = pxPen + myR; }
               else { nlx = 0; nlz = relL.z >= 0 ? 1 : -1; pen = pzPen + myR; }
             }
-            const qRem = new THREE.Quaternion(rp.qx || 0, rp.qy || 0, rp.qz || 0, rp.qw || 1).normalize();
-            const nW = new THREE.Vector3(nlx, 0, nlz).applyQuaternion(qRem).normalize();
+            const qRem = this._tmpQ2.set(rp.qx || 0, rp.qy || 0, rp.qz || 0, rp.qw || 1).normalize();
+            const nW = this._tmpRpNorm.set(nlx, 0, nlz).applyQuaternion(qRem).normalize();
             const myM = mySp.massKg || 2000, rM = rSpec.massKg || 2000;
             const myShare = Math.max(0.18, Math.min(0.88, rM / (myM + rM)));
             this.vehicle.pos.x += nW.x * pen * Math.max(0.65, myShare);
@@ -6754,6 +9897,17 @@ KK.Game = class Game {
     this._updateContextPrompt();
     this._updateCamera(dt, focusLocal);
 
+    // v19.2 3D-to-2D Tracking Radar HUD Box + Dynamic Ballistic Lead Pipper (Warplanes & ZSU-23-4 Shilka!)
+    if (this.planes) {
+      if (activePlaneNow && activePlaneNow.spec.military && !modalOpen) {
+        this.planes.updateRadarHUD(this.camera, this, dt, "plane");
+      } else if (isShilka && !modalOpen) {
+        this.planes.updateRadarHUD(this.camera, this, dt, "shilka");
+      } else {
+        this.planes.hideRadarHUD();
+      }
+    }
+
     // Underwater Blue Screen Tint + Muffled Aquatic Audio + Dynamic Wind/Biome Ambience!
     const camGx = this.camera.position.x + this.world.originX;
     const camGz = this.camera.position.z + this.world.originZ;
@@ -6789,9 +9943,17 @@ KK.Game = class Game {
       hurricaneEffect: hEff
     });
 
-    this.ui.updateWindshieldOverlay(dt, this);
+    if (!this.perfOpts || this.perfOpts.weatherFx !== false) {
+      this.ui.updateWindshieldOverlay(dt, this);
+    }
     this._hudAccum += dt;
     if (this._hudAccum >= 0.05) { this._hudAccum = 0; this.ui.updateHUD(this); }
+    // Dynamic shadow-map stride (30Hz HIGH / 15Hz MED / OFF LOW+POTATO)
+    const sStride = this._shadowStride || 2;
+    this._shadowFrame = ((this._shadowFrame || 0) + 1) % sStride;
+    if (this.renderer.shadowMap.enabled && this._shadowFrame === 0) {
+      this.renderer.shadowMap.needsUpdate = true;
+    }
     this.renderer.render(this.scene, this.camera);
     if (this.pendingScreenshot) {
       this.pendingScreenshot = false;
@@ -6803,7 +9965,7 @@ KK.Game = class Game {
         ctx2.drawImage(this.canvas, 0, 0);
 
         // Stamp clean version watermark in bottom-right corner of every screenshot!
-        const verStr = `KRASNO-KAMENKA OBLAST • ${KK.VERSION || "v18.3"}`;
+        const verStr = `KRASNO-KAMENKA OBLAST • ${KK.VERSION || "v18.5"}`;
         const fontSize = Math.max(14, Math.round(outCv.height * 0.020));
         ctx2.font = `bold ${fontSize}px monospace`;
         const padX = Math.round(fontSize * 0.72);
@@ -6829,11 +9991,11 @@ KK.Game = class Game {
         const a = document.createElement("a");
         const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
         a.href = dataUrl;
-        a.download = `krasno_kamenka_${KK.VERSION || "v18.3"}_${ts}.png`;
+        a.download = `krasno_kamenka_${KK.VERSION || "v18.5"}_${ts}.png`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        if (!this.photoMode) this.ui.toast(`Screenshot saved (${KK.VERSION || "v18.3"})!`);
+        if (!this.photoMode) this.ui.toast(`Screenshot saved (${KK.VERSION || "v18.5"})!`);
       } catch (err) {
         this.ui.toast("Screenshot failed: " + err.message, true);
       }
@@ -6857,6 +10019,44 @@ KK.Game = class Game {
       }
     };
     let prompt = "";
+    if (this.planes && this.planes.activePlane) {
+      const ap = this.planes.activePlane;
+      el.textContent = `✈ ${ap.spec.name} • [W/S] Thr • [←/→] Roll • [↑/↓] Pitch • [A/D] Rudder • [Space] Air/Wheel Brakes • [X] X-Ray • [G] Gear • [B] 5-Flares • [L] Lights • [,] Smoke${ap.spec.vtol ? " • [V] VTOL" : ""}${ap.spec.military ? " • [Shift] Radar • [1/2/3] AAM/AGM" : ""} • [F] Exit`;
+      el.classList.remove("hidden");
+      return;
+    }
+    if (this.ridingPlanePeerId && this.planes && this.planes.remotePlanes.has(this.ridingPlanePeerId)) {
+      const rpE = this.planes.remotePlanes.get(this.ridingPlanePeerId);
+      const spR = KK.PLANES && KK.PLANES[rpE.id];
+      el.textContent = `✈ Passenger aboard ${rpE.callsign}'s ${spR ? spR.name : "Aircraft"} • Mouse Orbit • [Double-Click] Recenter • [F] Disembark / Parachute Skydive`;
+      el.classList.remove("hidden");
+      return;
+    }
+    if (this.planes) {
+      const pxA = this.onFoot ? this.playerFoot.x : this.vehicle.pos.x;
+      const pyA = this.onFoot ? this.playerFoot.y : this.vehicle.pos.y;
+      const pzA = this.onFoot ? this.playerFoot.z : this.vehicle.pos.z;
+      if (this.onFoot && this.planes.findNearbyRemotePlane) {
+        const nRpPl = this.planes.findNearbyRemotePlane(pxA, pyA, pzA, 26);
+        if (nRpPl) {
+          el.textContent = `[F] Board ${nRpPl.entry.callsign}'s ${nRpPl.spec.name} as Passenger (${nRpPl.spec.passengerSeats} Seats)`;
+          el.classList.remove("hidden");
+          return;
+        }
+      }
+      const npPl = this.planes.findNearbyPlane(pxA, pzA, 20);
+      if (npPl) {
+        el.textContent = `[F] Board & Fly ${npPl.plane.spec.name}`;
+        el.classList.remove("hidden");
+        return;
+      }
+      const nStrip = this.planes.findNearbyAirstrip(pxA, pzA, 72);
+      if (nStrip) {
+        el.textContent = `[F] Open ${nStrip.strip.name} Hangar — Unlock & Summon Planes`;
+        el.classList.remove("hidden");
+        return;
+      }
+    }
     if (this.boats && this.boats.activeBoat) {
       const b = this.boats.activeBoat;
       const hasDeck = (b.spec.maxPayloadKg || 0) > 0;
@@ -6946,7 +10146,9 @@ KK.Game = class Game {
         else if (this.jamesBar && this.jamesBar.isNearParkedSandero(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Steal James May's Dacia Sandero!";
         else if (this.jamesBar && this.jamesBar.isNearPubDock(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Talk to James May / Deliver Beer Kegs!";
         else if (this.hammondMesa && this.hammondMesa.isNearHammond(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Talk to Richard Hammond (BTR-80 KPVT Rearm!)";
-        else if (this.milCamp && this.milCamp.isNearCamp(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Inspect Broken T-72 Relic & Claim Stash!";
+        else if (this.milCamp && this.milCamp.isNearCamp(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Inspect Broken T-72B Relic & Claim Stash!";
+        else if (this.bm21Camp && this.bm21Camp.isNearCamp(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Inspect Broken BM-21 Grad Relic & Claim Stash!";
+        else if (this.shilkaCamp && this.shilkaCamp.isNearCamp(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Inspect Broken ZSU-23-4 Shilka Relic & Claim Stash!";
         else if (this.findNearbyRemoteBlownWheel(this.playerFoot.x, this.playerFoot.z, 3.1)) {
           const rf = this.findNearbyRemoteBlownWheel(this.playerFoot.x, this.playerFoot.z, 3.1);
           prompt = `[F] Co-op Swap ${rf.rp.callsign}'s Blown ${rf.label} Tire (5s)!`;
@@ -6959,18 +10161,37 @@ KK.Game = class Game {
       }
       const nearLmF = this.world.getNearbyLandmark(this.playerFoot.x, this.playerFoot.z);
       if (!prompt && nearLmF && !this.claimedLandmarks[nearLmF.landmark.id]) {
-        prompt = `[E] CLAIM $${nearLmF.landmark.rewardCash.toLocaleString()} TREASURE AT ${nearLmF.landmark.name.toUpperCase()}!`;
+        prompt = `[E] CLAIM $${nearLmF.landmark.rewardCash.toLocaleString()} STASH AT ${nearLmF.landmark.name.toUpperCase()}!`;
+      }
+      if (!prompt) {
+        const nearTownF = this.world.getNearbyTownInteraction(this.playerFoot.x, this.playerFoot.z);
+        if (nearTownF) {
+          if (nearTownF.type === "armory") prompt = this.equippedWeaponId
+            ? `🔫 [F] Gun Shop (${nearTownF.town.name}) • [H] Hold Up Vault (3★)`
+            : `🔫 [F] Open Gun Shop & Armory (${nearTownF.town.name})`;
+          else if (nearTownF.type === "garage") prompt = `[F] Open Garage & Gun Shop (${nearTownF.town.name})`;
+          else if (nearTownF.type === "dock") prompt = `[F] or [J] Open Delivery Contracts (${nearTownF.town.name})`;
+        }
       }
     } else {
       const nearGasP = this.gasStations ? this.gasStations.getNearbyStation(this.vehicle.pos.x, this.vehicle.pos.z, 11.5) : null;
       if (nearGasP) prompt = nearGasP.outageTimer > 0 ? `AZS GAS STATION DESTROYED (OFFLINE ${Math.ceil(nearGasP.outageTimer)}s)` : `[F] Refuel at ${nearGasP.townName} AZS Gas Station`;
+      if (!prompt && this.world && this.world.tropikaWarungs) {
+        for (const wr of this.world.tropikaWarungs) {
+          if (Math.hypot(this.vehicle.pos.x - wr.x, this.vehicle.pos.z - wr.z) < 13.5) {
+            prompt = `[F] Pit Stop at ${wr.name} (Fuel Top-Up + Volcanic Mud Wash + Local Radio)`;
+            break;
+          }
+        }
+      }
       const nearLm = this.world.getNearbyLandmark(this.vehicle.pos.x, this.vehicle.pos.z);
       if (nearLm && !this.claimedLandmarks[nearLm.landmark.id]) {
         prompt = `[E] CLAIM $${nearLm.landmark.rewardCash.toLocaleString()} STASH AT ${nearLm.landmark.name.toUpperCase()}!`;
       }
       const near = this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z);
       if (near) {
-        if (near.type === "garage") prompt = `[F] Open CPM2 Garage & Parts Shop (${near.town.name})`;
+        if (near.type === "armory") prompt = `🔫 [F] Open Gun Shop & Armory (${near.town.name})`;
+        else if (near.type === "garage") prompt = `[F] Open CPM2 Garage & Gun Shop (${near.town.name})`;
         else if (near.type === "dock") {
           const loadedCntP = this.vehicle.cargoCount + (this.trailer && this.trailer.hitched ? this.trailer.cargoCount : 0);
           if (this.activeContract && !this.activeContract.pickedUp && near.town.id === this.activeContract.fromTown) {
@@ -6987,7 +10208,76 @@ KK.Game = class Game {
   }
 
   _updateCamera(dt, focusLocal) {
+    // 0. v19.4 ZERO-JITTER AVIATION CAMERA MODES (Pilot OR Multiplayer Passenger aboard a friend's plane!)
+    const camPlaneObj = (this.planes && this.planes.activePlane)
+      ? this.planes.activePlane
+      : ((this.ridingPlanePeerId && this.planes && this.planes.remotePlanes.has(this.ridingPlanePeerId)) ? this.planes.remotePlanes.get(this.ridingPlanePeerId) : null);
+    if (camPlaneObj) {
+      const retP = this._elAimReticle || (this._elAimReticle = document.getElementById("aim-reticle"));
+      if (retP && !retP.classList.contains("hidden")) retP.classList.add("hidden");
+      const ap = camPlaneObj;
+      const isPassOnly = !(this.planes && this.planes.activePlane === ap);
+      // Anchor directly to exact rendered mesh position THIS frame (eliminates 1-frame high-speed Mach 1 jitter!)
+      const px = ap.mesh ? ap.mesh.position.x : focusLocal.x;
+      const py = ap.mesh ? ap.mesh.position.y : focusLocal.y;
+      const pz = ap.mesh ? ap.mesh.position.z : focusLocal.z;
+      const qP = ap.quat ? this._tmpQ1.copy(ap.quat) : this._tmpQ1.setFromEuler(this._tmpEuler.set(ap.pitch || 0, ap.yaw || 0, ap.roll || 0, "YXZ"));
+      const fwdP = this._tmpCamFwd.set(0, 0, 1).applyQuaternion(qP).normalize();
+      const upP  = this._tmpCamRight.set(0, 1, 0).applyQuaternion(qP).normalize();
+      const spdKmhNow = ap.speedKmh || (Math.hypot(ap.vx || 0, ap.vy || 0, ap.vz || 0) * 3.6);
+      const spdBoost = Math.min(20, Math.max(0, (spdKmhNow - 240) / 42));
+      const targetFov = (!isPassOnly && this.planeCamMode === 1 ? 72 : 62) + spdBoost;
+      if (Math.abs(this.camera.fov - targetFov) > 0.15) {
+        this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 10);
+        this.camera.updateProjectionMatrix();
+      }
+      if (!isPassOnly && this.planeCamMode === 1) {
+        // Detailed Pilot Cockpit View w/ Free Mouse Head-Look inside the canopy!
+        const cZ = (ap.id === "su34") ? 6.45 : (ap.id === "sokol700" ? 7.15 : (ap.id === "f15e" ? 5.35 : (ap.id === "falke140" ? 4.25 : (ap.id === "su25" ? 3.65 : (ap.id === "an2" ? 2.55 : 1.75)))));
+        const cY = (ap.id === "su34") ? 1.56 : (ap.id === "an2" ? 1.85 : (ap.id === "pelikan" ? 1.62 : 1.52));
+        const cX = (ap.id === "su34") ? 0.44 : 0;
+        const eyeOff = this._tmpLocalAim.set(cX, cY, cZ).applyQuaternion(qP);
+        this.camera.position.set(px + eyeOff.x, py + eyeOff.y, pz + eyeOff.z);
+        this.camera.up.copy(upP);
+        const lookLocal = this._tmpLookLocal.set(
+          -Math.sin(this.camOrbitYaw) * Math.cos(this.camOrbitPitch),
+          -Math.sin(this.camOrbitPitch),
+          Math.cos(this.camOrbitYaw) * Math.cos(this.camOrbitPitch)
+        ).applyQuaternion(qP);
+        this.camera.lookAt(
+          this.camera.position.x + lookLocal.x * 80,
+          this.camera.position.y + lookLocal.y * 80,
+          this.camera.position.z + lookLocal.z * 80
+        );
+      } else {
+        // Smooth quaternion-derived chase direction (ZERO jitter at 1,400 km/h & ZERO yaw-flip during 360° loops!)
+        if (!this._planeChaseFwd) this._planeChaseFwd = fwdP.clone();
+        const followAlpha = 1.0 - Math.exp(-8.0 * dt);
+        this._planeChaseFwd.lerp(fwdP, followAlpha).normalize();
+        const horizLen = Math.hypot(this._planeChaseFwd.x, this._planeChaseFwd.z);
+        const baseYaw = horizLen > 0.08 ? Math.atan2(this._planeChaseFwd.x, this._planeChaseFwd.z) : (this._lastSmoothPlaneYaw || 0);
+        this._lastSmoothPlaneYaw = baseYaw;
+        const basePitch = -Math.asin(Math.max(-0.82, Math.min(0.82, this._planeChaseFwd.y))) * 0.45;
+
+        this.camera.up.set(0, 1, 0);
+        const dist = (this.planeCamMode === 2 ? 22 : (this.planeCamMode === 3 ? 34 : 26)) * this.camZoom;
+        const yawC = baseYaw + this.camOrbitYaw + (this.planeCamMode === 2 ? 0.55 : 0);
+        const elevC = Math.max(-1.25, Math.min(1.32, (this.planeCamMode === 3 ? -0.18 : 0.16) + basePitch + this.camOrbitPitch));
+        const horiz = Math.cos(elevC) * dist;
+        let cx = px - Math.sin(yawC) * horiz;
+        let cy = py + (this.planeCamMode === 3 ? -1.8 : 3.2) + Math.sin(elevC) * dist;
+        let cz = pz - Math.cos(yawC) * horiz;
+        const gY = this.world.getTerrainInfo(cx + this.world.originX, cz + this.world.originZ, false).height + 1.2;
+        if (cy < gY) cy = gY;
+        this.camera.position.set(cx, cy, cz);
+        this.camera.lookAt(px, py + 1.1, pz);
+      }
+      return;
+    }
+
     if (this.boats && this.boats.activeBoat) {
+      const retB = this._elAimReticle || (this._elAimReticle = document.getElementById("aim-reticle"));
+      if (retB && !retB.classList.contains("hidden")) retB.classList.add("hidden");
       const b = this.boats.activeBoat;
       // Smooth vertical target independently of wave bob so sailing feels buttery-smooth!
       const rawY = focusLocal.y;
@@ -7004,7 +10294,7 @@ KK.Game = class Game {
           : (b.id === "patrol" ? { x: 0, y: 3.22, z: 2.8 }
           : { x: 0, y: 1.55, z: -0.5 }));
         const eyeW = this.boats.boatLocalToWorld(b, hl.x, hl.y, hl.z);
-        const eyeL = this.world.toLocal(eyeW.x, eyeW.y, eyeW.z, new THREE.Vector3());
+        const eyeL = this.world.toLocal(eyeW.x, eyeW.y, eyeW.z, this._tmpBoatEye);
         const lookYaw = b.yaw + this.camOrbitYaw;
         const lookP = Math.max(-0.45, Math.min(0.45, -0.08 - this.camOrbitPitch * 0.6));
         this.camera.position.copy(eyeL);
@@ -7058,7 +10348,7 @@ KK.Game = class Game {
     }
     if (this.camMode !== 3 || this.onFoot || this.ridingWithPeerId) this.camera.up.set(0, 1, 0);
 
-    if ((this.onFoot || this.ridingWithPeerId) && Math.abs(this.camera.fov - 62) > 0.15) {
+    if (this.ridingWithPeerId && Math.abs(this.camera.fov - 62) > 0.15) {
       this.camera.fov += (62 - this.camera.fov) * Math.min(1, dt * 14);
       this.camera.updateProjectionMatrix();
     }
@@ -7085,22 +10375,55 @@ KK.Game = class Game {
       }
     }
 
-    // 2. On-Foot View (with zoom + full upward look!)
+    // 2. On-Foot & Parachute View (with zoom, full upward look & Right-Click Over-The-Shoulder ADS Aim!)
     if (this.onFoot) {
-      const r = 5.4 * this.camZoom;
+      const isParachuting = !!(this.playerParachute && this.playerParachute.active);
+      const isAimingGun = !!(this.footAiming && this.equippedWeaponId && !isParachuting && !this.ui.activeModal);
+      const aimFov = isAimingGun ? ((this.equippedWeaponId === "mosin" || this.equippedWeaponId === "svd") ? 34 : 44) : (isParachuting ? 70 : 62);
+      if (Math.abs(this.camera.fov - aimFov) > 0.15) {
+        this.camera.fov += (aimFov - this.camera.fov) * Math.min(1, dt * 14);
+        this.camera.updateProjectionMatrix();
+      }
+      const retEl = this._elAimReticle || (this._elAimReticle = document.getElementById("aim-reticle"));
+      if (retEl) retEl.classList.toggle("hidden", !(isAimingGun || (this.pointerLocked && !!this.equippedWeaponId)));
+
       const elev = this.camOrbitPitch;
+      const r = isAimingGun ? 2.05 : ((isParachuting ? 8.6 : 5.4) * this.camZoom);
       const horiz = Math.cos(elev) * r;
-      const fAlpha = 1.0 - Math.exp(-10.5 * dt);
-      this._camOffsetSmooth.x += (-Math.sin(this.camOrbitYaw) * horiz - this._camOffsetSmooth.x) * fAlpha;
-      this._camOffsetSmooth.y += ((1.55 + Math.sin(elev) * r) - this._camOffsetSmooth.y) * fAlpha;
-      this._camOffsetSmooth.z += (-Math.cos(this.camOrbitYaw) * horiz - this._camOffsetSmooth.z) * fAlpha;
+      const fAlpha = 1.0 - Math.exp(-(isAimingGun ? 20.0 : 10.5) * dt);
+      // Align ADS camera directly behind right-shoulder rifle line (-0.34m) so barrel points dead-center on crosshair!
+      const shoulderR = isAimingGun ? 0.34 : 0;
+      const rightX = -Math.cos(this.camOrbitYaw) * shoulderR;
+      const rightZ =  Math.sin(this.camOrbitYaw) * shoulderR;
+      const desX = -Math.sin(this.camOrbitYaw) * horiz + rightX;
+      const desY = (isAimingGun ? 1.54 : (isParachuting ? 2.55 : 1.55)) + Math.sin(elev) * r;
+      const desZ = -Math.cos(this.camOrbitYaw) * horiz + rightZ;
+      this._camOffsetSmooth.x += (desX - this._camOffsetSmooth.x) * fAlpha;
+      this._camOffsetSmooth.y += (desY - this._camOffsetSmooth.y) * fAlpha;
+      this._camOffsetSmooth.z += (desZ - this._camOffsetSmooth.z) * fAlpha;
       let fX = focusLocal.x + this._camOffsetSmooth.x, fY = focusLocal.y + this._camOffsetSmooth.y, fZ = focusLocal.z + this._camOffsetSmooth.z;
       const gY = this.world.getTerrainInfo(fX + this.world.originX, fZ + this.world.originZ, false).height + 0.45;
       if (fY < gY) fY = gY;
       this.camPosSmooth.set(fX, fY, fZ);
       this.camera.position.copy(this.camPosSmooth);
-      const lookUpBias = elev < -0.05 ? ((-elev - 0.05) * 11.0) : 0;
-      this.camera.lookAt(focusLocal.x, focusLocal.y + 1.45 + lookUpBias, focusLocal.z);
+      if (isAimingGun) {
+        // Face character toward camera aim yaw & look forward downrange along exact rifle barrel line!
+        this.playerFoot.yaw = this.camOrbitYaw;
+        this._gunRecoilKick = (this._gunRecoilKick || 0) * Math.exp(-14.0 * dt);
+        const effElev = elev - (this._gunRecoilKick || 0);
+        const aimDirX = Math.sin(this.camOrbitYaw) * Math.cos(effElev);
+        const aimDirY = -Math.sin(effElev);
+        const aimDirZ = Math.cos(this.camOrbitYaw) * Math.cos(effElev);
+        this.camera.lookAt(
+          focusLocal.x + rightX + aimDirX * 80,
+          focusLocal.y + 1.52 + aimDirY * 80,
+          focusLocal.z + rightZ + aimDirZ * 80
+        );
+      } else {
+        this._gunRecoilKick = (this._gunRecoilKick || 0) * Math.exp(-14.0 * dt);
+        const lookUpBias = elev < -0.05 ? ((-elev - 0.05) * 11.0) : 0;
+        this.camera.lookAt(focusLocal.x, focusLocal.y + (isParachuting ? 2.15 : 1.45) + lookUpBias, focusLocal.z);
+      }
       return;
     }
 
@@ -7118,22 +10441,22 @@ KK.Game = class Game {
       this.camera.updateProjectionMatrix();
     }
 
-    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.vehicle.quat);
-    const up = new THREE.Vector3(0, 1, 0).applyQuaternion(this.vehicle.quat);
+    const fwd = this._tmpCamFwd.set(0, 0, 1).applyQuaternion(this.vehicle.quat);
+    const up = this._tmpCamRight.set(0, 1, 0).applyQuaternion(this.vehicle.quat);
 
     // 2B. TURRET-MOUNTED UNOBSTRUCTED GUNNER OPTIC AIM VIEW (Moves WITH rotating turret 360° — ZERO self-blocking!)
     if (aimingGunner) {
       const chassisLiftY = (this.vehicle.vState.tuning.rideHeight || 0) - 0.34;
       const tYaw = this.btrTurretYaw || 0;
       const sinY = Math.sin(tYaw), cosY = Math.cos(tYaw);
-      const rotTur = (cx, cy, cz, ox, oy, oz) => new THREE.Vector3(
+      const rotTur = (cx, cy, cz, ox, oy, oz) => this._tmpLocalAim.set(
         cx + ox * cosY + oz * sinY,
         cy + oy + chassisLiftY,
         cz - ox * sinY + oz * cosY
       );
       let opticLocal;
       if (aVid === "pzkpfw_140a4") opticLocal = rotTur(0, 1.80, -0.45, -0.58, 1.06, 2.25);
-      else if (isTankAim)          opticLocal = rotTur(0, 1.62,  0.16, -0.46, 0.96, 1.82); // Clears T-72B turret front cheek 360°!
+      else if (isTankAim)          opticLocal = rotTur(0, 1.62,  0.16, -0.46, 0.96, 1.82); // Clears T-72B & Harimau turret front cheek 360°!
       else if (isShilkaAim) opticLocal = rotTur(0, 1.50, -0.05,  0.00, 0.96, 1.52); // Clears Shilka turret & radar 360°!
       else if (isBm21Aim)   opticLocal = rotTur(0, 2.36, -2.05,  0.00, 1.24, 1.70); // Clears BM-21 cab & 40-tube rack!
       else if (aVid === "komodo_turret") opticLocal = rotTur(0, 2.15, -0.32,  0.42, 0.92, 0.85);
@@ -7142,57 +10465,60 @@ KK.Game = class Game {
       const opticPos = opticLocal.applyQuaternion(this.vehicle.quat).add(focusLocal);
 
       const baseYaw = Math.atan2(fwd.x, fwd.z) + (this.turretFrozen ? tYaw : this.camOrbitYaw);
-      const aimDir = new THREE.Vector3(
+      const aimDir = this._tmpCamDir.set(
         Math.sin(baseYaw) * Math.cos(this.btrAimPitch),
         Math.sin(this.btrAimPitch),
         Math.cos(baseYaw) * Math.cos(this.btrAimPitch)
       );
       this.camera.position.copy(opticPos);
-      if (this.cameraShake > 0.008) {
+      if ((!this.perfOpts || this.perfOpts.screenShake !== false) && this.cameraShake > 0.008) {
         const sh = this.cameraShake * 0.18;
         this.camera.position.x += (Math.random() - 0.5) * sh;
         this.camera.position.y += (Math.random() - 0.5) * sh;
         this.camera.position.z += (Math.random() - 0.5) * sh;
       }
       this.camera.up.set(0, 1, 0);
-      this.camera.lookAt(opticPos.clone().addScaledVector(aimDir, 40));
+      this.camera.lookAt(opticPos.x + aimDir.x * 40, opticPos.y + aimDir.y * 40, opticPos.z + aimDir.z * 40);
       return;
     }
 
     // 3. Hood / Bumper Cam
     if (this.camMode === 1) {
-      const hoodCam = new THREE.Vector3(0, this.vehicle.spec.bodyHeight * 0.72, this.vehicle.spec.bodyLen * 0.16).applyQuaternion(this.vehicle.quat).add(focusLocal);
+      const hoodCam = this._tmpLocalAim.set(0, this.vehicle.spec.bodyHeight * 0.72, this.vehicle.spec.bodyLen * 0.16).applyQuaternion(this.vehicle.quat).add(focusLocal);
       this.camera.position.copy(hoodCam);
-      this.camera.lookAt(hoodCam.clone().add(fwd.clone().multiplyScalar(25)));
+      this.camera.lookAt(hoodCam.x + fwd.x * 25, hoodCam.y + fwd.y * 25, hoodCam.z + fwd.z * 25);
       return;
     }
 
-    // 4. First-Person Cockpit Cam
+    // 4. First-Person Cockpit Cam (Zero per-frame allocations!)
     if (this.camMode === 3) {
       const chassisLiftY = (this.vehicle.vState.tuning.rideHeight || 0) - 0.34;
-      const eyeBase = (this.vehicleRig && this.vehicleRig.cockpit && this.vehicleRig.cockpit.eyeLocal)
-        ? this.vehicleRig.cockpit.eyeLocal.clone()
-        : new THREE.Vector3(0, this.vehicle.spec.bodyHeight * 0.72, 0.1);
+      const eyeBase = this._tmpLocalAim;
+      if (this.vehicleRig && this.vehicleRig.cockpit && this.vehicleRig.cockpit.eyeLocal) {
+        eyeBase.copy(this.vehicleRig.cockpit.eyeLocal);
+      } else {
+        eyeBase.set(0, this.vehicle.spec.bodyHeight * 0.72, 0.1);
+      }
       eyeBase.y += chassisLiftY;
       const eyePos = eyeBase.applyQuaternion(this.vehicle.quat).add(focusLocal);
 
       this.camOrbitYaw = Math.max(-1.40, Math.min(1.40, this.camOrbitYaw));
       this.camOrbitPitch = Math.max(-0.52, Math.min(0.58, this.camOrbitPitch));
-      const lookLocal = new THREE.Vector3(
+      const lookLocal = this._tmpCamDir.set(
         Math.sin(this.camOrbitYaw) * Math.cos(this.camOrbitPitch),
         -Math.sin(this.camOrbitPitch) * 0.85,
         Math.cos(this.camOrbitYaw) * Math.cos(this.camOrbitPitch)
       ).applyQuaternion(this.vehicle.quat);
 
       this.camera.position.copy(eyePos);
-      if (this.cameraShake > 0.008) {
+      if ((!this.perfOpts || this.perfOpts.screenShake !== false) && this.cameraShake > 0.008) {
         const sh = this.cameraShake * 0.24;
         this.camera.position.x += (Math.random() - 0.5) * sh;
         this.camera.position.y += (Math.random() - 0.5) * sh;
         this.camera.position.z += (Math.random() - 0.5) * sh;
       }
       this.camera.up.copy(up);
-      this.camera.lookAt(eyePos.clone().addScaledVector(lookLocal, 24));
+      this.camera.lookAt(eyePos.x + lookLocal.x * 24, eyePos.y + lookLocal.y * 24, eyePos.z + lookLocal.z * 24);
       return;
     }
 
@@ -7211,14 +10537,23 @@ KK.Game = class Game {
     this._camOffsetSmooth.y += (desiredOffY - this._camOffsetSmooth.y) * smoothAlpha;
     this._camOffsetSmooth.z += (desiredOffZ - this._camOffsetSmooth.z) * smoothAlpha;
 
-    let camX = focusLocal.x + this._camOffsetSmooth.x;
+    // Subtle weight-transfer lateral sway in Chase Cam (adds weighty cornering feel; off when Shake disabled!)
+    const shakeOk = (!this.perfOpts || this.perfOpts.screenShake !== false);
+    const targetSway = (shakeOk && this.camMode === 0)
+      ? Math.max(-0.55, Math.min(0.55, -(this.vehicle.angVel ? this.vehicle.angVel.y : 0) * Math.min(1.0, (this.vehicle.speedKmh || 0) / 55) * 0.42))
+      : 0;
+    this._driveSwayX += (targetSway - this._driveSwayX) * (1.0 - Math.exp(-6.5 * dt));
+    const swayOffX = Math.cos(baseYaw) * this._driveSwayX;
+    const swayOffZ = -Math.sin(baseYaw) * this._driveSwayX;
+
+    let camX = focusLocal.x + this._camOffsetSmooth.x + swayOffX;
     let camY = focusLocal.y + this._camOffsetSmooth.y;
-    let camZ = focusLocal.z + this._camOffsetSmooth.z;
+    let camZ = focusLocal.z + this._camOffsetSmooth.z + swayOffZ;
     const groundY = this.world.getTerrainInfo(camX + this.world.originX, camZ + this.world.originZ, false).height + 0.65;
     if (camY < groundY) camY = groundY;
     this.camPosSmooth.set(camX, camY, camZ);
     this.camera.position.copy(this.camPosSmooth);
-    if (this.cameraShake > 0.008) {
+    if (shakeOk && this.cameraShake > 0.008) {
       const sh = this.cameraShake * 0.42;
       this.camera.position.x += (Math.random() - 0.5) * sh;
       this.camera.position.y += (Math.random() - 0.5) * sh;

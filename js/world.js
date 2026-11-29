@@ -135,8 +135,265 @@ KK.World = class World {
     this._buildLighthouses();
     this._buildSavannaRefineries();
     this._buildTropikaPaddyfields();
+    this._buildTropikaBridgeRuins();
+    this._buildMegaBridgeCheckpoints();
+    this._buildMainlandGhostCities();
+    this._buildSite140SmugglerDock();
+    this._buildSavannaIronRing();
+    this._buildSavannaHighwayInfrastructure();
+    this._buildTropikaArchipelagoWorld();
+    this._buildAirportsAndAirstrips();
     this._extractBuildingColliders();
+    this._initWorldDistanceCulling();
     this.updateChunks(0, 0, true);
+  }
+
+  // ==========================================================================
+  // v19.0 ZOLOTOY INTERNATIONAL AIRPORT (MEGA HUB!) + ALL 5 AIRSTRIP HANGARS!
+  // Every airstrip gets a glowing Hangar Summon Pad ([F] to unlock & spawn planes),
+  // runway edge lights, control tower/shack & hangars (all auto distance-culled!).
+  // ==========================================================================
+  _buildAirportsAndAirstrips() {
+    if (!KK.AIRSTRIPS) return;
+    const matConc  = new THREE.MeshStandardMaterial({ color: 0x767f88, roughness: 0.84 });
+    const matSteel = new THREE.MeshStandardMaterial({ color: 0x3b4654, roughness: 0.52, metalness: 0.58 });
+    const matRoof  = new THREE.MeshStandardMaterial({ color: 0xdbe4ee, roughness: 0.35, metalness: 0.45 });
+    const matGold  = new THREE.MeshStandardMaterial({ color: 0xd4a017, roughness: 0.32, metalness: 0.65 });
+    const matGlass = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.72, roughness: 0.16, metalness: 0.68 });
+    const matDark  = new THREE.MeshStandardMaterial({ color: 0x1e252e, roughness: 0.78 });
+    const matApron = new THREE.MeshStandardMaterial({ color: 0x30363e, roughness: 0.90 });
+    const matPad   = new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.38 });
+    const matPadR  = new THREE.MeshBasicMaterial({ color: 0xffd166 });
+    const matWht   = new THREE.MeshBasicMaterial({ color: 0xfff8dc });
+    const matAmb   = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+    const matRed   = new THREE.MeshBasicMaterial({ color: 0xff2a3c });
+    const matBlu   = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
+    const matSock  = new THREE.MeshStandardMaterial({ color: 0xff6b1a, roughness: 0.85 });
+
+    for (let ai = 0; ai < KK.AIRSTRIPS.length; ai++) {
+      const a = KK.AIRSTRIPS[ai];
+      const by = this.getBaseHeight(a.x, a.z);
+      const grp = new THREE.Group();
+      grp.position.set(a.x, by, a.z);
+      grp.rotation.y = a.yaw || 0;
+      const halfL = a.len * 0.5;
+      const halfW = a.width * 0.5;
+      const sideOff = a.isInternational ? 58 : 34;
+
+      // 1. Glowing Runway Edge Lights & Approach Strobes (visible day & night!)
+      const edgeStep = a.isInternational ? 48 : 65;
+      for (let rz = -halfL + 14; rz <= halfL - 14; rz += edgeStep) {
+        const isEnd = Math.abs(rz) > halfL - 95;
+        const lMat = isEnd ? matAmb : matWht;
+        for (const sx of [-halfW - 1.8, halfW + 1.8]) {
+          const lp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 5), lMat);
+          lp.position.set(sx, 0.55, rz); grp.add(lp);
+        }
+      }
+      // PAPI Red/White Approach Bar at both ends of runway!
+      for (const ez of [-halfL - 12, halfL + 12]) {
+        for (let k = -2; k <= 2; k++) {
+          const al = new THREE.Mesh(new THREE.SphereGeometry(0.55, 6, 5), k < 0 ? matRed : matWht);
+          al.position.set(k * 4.2, 0.8, ez); grp.add(al);
+        }
+      }
+
+      // 2. Glowing Aircraft Hangar Summon Pad (Drive or walk here & press [F]!)
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(16, 0.25, 16), matPad);
+      pad.position.set(sideOff, 0.16, 0); grp.add(pad);
+      const border = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.14, 17.2), matPadR);
+      border.position.set(sideOff, 0.08, 0); grp.add(border);
+      const beacon = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 34, 8), new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.26 }));
+      beacon.position.set(sideOff, 17, 0); grp.add(beacon);
+
+      // Windsock mast beside runway
+      const wPole = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 9.5, 6), matRoof);
+      wPole.position.set(-halfW - 12, 4.75, -halfL * 0.35); grp.add(wPole);
+      const wCone = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.4, 8), matSock);
+      wCone.rotation.z = Math.PI * 0.48; wCone.position.set(-halfW - 10.2, 9.1, -halfL * 0.35); grp.add(wCone);
+
+      if (a.isInternational) {
+        // ====================================================================
+        // HUGE ZOLOTOY INTERNATIONAL AIRPORT (ZIA) — DUBAI-OF-THE-SAVANNA HUB!
+        // ====================================================================
+        // Massive paved apron & parallel taxiway tarmac!
+        const apron = new THREE.Mesh(new THREE.BoxGeometry(175, 0.45, 560), matApron);
+        apron.position.set(112, 0.05, 0); apron.receiveShadow = true; grp.add(apron);
+        // Parallel Taxiway blue edge lights
+        for (let tz = -240; tz <= 240; tz += 48) {
+          const bl = new THREE.Mesh(new THREE.SphereGeometry(0.36, 5, 5), matBlu);
+          bl.position.set(36, 0.45, tz); grp.add(bl);
+        }
+
+        // COLOSSAL CURVED FUTURISTIC TERMINAL 1 CONCOURSE (168m Long × 46m Wide × 26m Tall!)
+        const termX = 148;
+        const termMain = new THREE.Mesh(new THREE.BoxGeometry(42, 22, 168), matRoof);
+        termMain.position.set(termX, 11, 0); termMain.castShadow = true; grp.add(termMain);
+        const termGlassF = new THREE.Mesh(new THREE.BoxGeometry(43.2, 14.5, 160), matGlass);
+        termGlassF.position.set(termX, 11.5, 0); grp.add(termGlassF);
+        // Sculpted cantilevered gold-and-titanium wing roof canopy!
+        const termRoof = new THREE.Mesh(new THREE.BoxGeometry(58, 3.2, 182), matSteel);
+        termRoof.position.set(termX - 4, 23.8, 0); grp.add(termRoof);
+        const termGold = new THREE.Mesh(new THREE.BoxGeometry(60, 1.4, 184), matGold);
+        termGold.position.set(termX - 4, 25.6, 0); grp.add(termGold);
+        // Twin departure skylight arches
+        for (const az of [-48, 0, 48]) {
+          const arch = new THREE.Mesh(new THREE.BoxGeometry(46, 5.5, 16), matGlass);
+          arch.position.set(termX, 27.2, az); grp.add(arch);
+        }
+
+        // 6 Articulated Glass Jetbridges extending toward aircraft gates!
+        for (let gb = 0; gb < 6; gb++) {
+          const gz = -66 + gb * 26.4;
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(26, 4.6, 4.8), matGlass);
+          pier.position.set(termX - 32, 7.2, gz); grp.add(pier);
+          const rotunda = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 8.8, 10), matConc);
+          rotunda.position.set(termX - 44, 4.4, gz); grp.add(rotunda);
+          const gateLight = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.8, 6.0), matAmb);
+          gateLight.position.set(termX - 45.5, 9.2, gz); grp.add(gateLight);
+        }
+
+        // Giant readable Zolotoy International Airport Terminal Banner!
+        const zSign = this._makeLoreSignMesh(62, 9.2, "#071422", "#ffd166",
+          "SOUTHERN DEFENSE PACT AVIATION HUB",
+          "ZOLOTOY INTERNATIONAL AIRPORT",
+          "TERMINAL 1 • PRESS [F] AT HANGAR PAD TO FLY");
+        zSign.position.set(termX - 28, 31.5, 0);
+        zSign.rotation.y = -Math.PI * 0.5;
+        grp.add(zSign);
+
+        // 74-METER ICONIC SCULPTED AIR TRAFFIC CONTROL (ATC) TOWER!
+        const atcX = 124, atcZ = -132;
+        const atcBase = new THREE.Mesh(new THREE.BoxGeometry(22, 12, 22), matConc);
+        atcBase.position.set(atcX, 6, atcZ); grp.add(atcBase);
+        const atcShaft = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 7.6, 50, 10), matSteel);
+        atcShaft.position.set(atcX, 37, atcZ); atcShaft.castShadow = true; grp.add(atcShaft);
+        const atcCabBase = new THREE.Mesh(new THREE.CylinderGeometry(11.5, 6.2, 4.5, 12), matGold);
+        atcCabBase.position.set(atcX, 63.5, atcZ); grp.add(atcCabBase);
+        const atcCab = new THREE.Mesh(new THREE.CylinderGeometry(13.2, 11.4, 6.5, 12), matGlass);
+        atcCab.position.set(atcX, 68.8, atcZ); grp.add(atcCab);
+        const atcRoof = new THREE.Mesh(new THREE.CylinderGeometry(14.5, 13.5, 2.2, 12), matRoof);
+        atcRoof.position.set(atcX, 73.0, atcZ); grp.add(atcRoof);
+        const atcRadar = new THREE.Mesh(new THREE.SphereGeometry(3.8, 10, 8), matRoof);
+        atcRadar.position.set(atcX, 77.2, atcZ); grp.add(atcRadar);
+        const atcBeacon = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), matRed);
+        atcBeacon.position.set(atcX, 82.0, atcZ); grp.add(atcBeacon);
+        if (this.burjBeacons) this.burjBeacons.push(atcBeacon);
+
+        // 3 GIANT OPEN-BAY STEEL MAINTENANCE HANGARS (Northern Apron!)
+        for (let h = 0; h < 3; h++) {
+          const hz = 128 + h * 54;
+          const hx = 140;
+          const hBack = new THREE.Mesh(new THREE.BoxGeometry(40, 17, 44), matSteel);
+          hBack.position.set(hx, 8.5, hz); hBack.castShadow = true; grp.add(hBack);
+          const hDoor = new THREE.Mesh(new THREE.BoxGeometry(1.4, 13.5, 34), matDark);
+          hDoor.position.set(hx - 20.1, 6.75, hz); grp.add(hDoor);
+          const hTrim = new THREE.Mesh(new THREE.BoxGeometry(42, 1.8, 46), matGold);
+          hTrim.position.set(hx, 17.8, hz); grp.add(hTrim);
+        }
+
+        // Airport Aviation Fuel Tank Farm (South Apron)
+        for (let ft = 0; ft < 4; ft++) {
+          const tank = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 7.2, 11, 14), matRoof);
+          tank.position.set(138 + (ft % 2) * 18, 5.5, -195 - Math.floor(ft / 2) * 18); grp.add(tank);
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(7.35, 7.35, 1.5, 14), matGold);
+          band.position.set(138 + (ft % 2) * 18, 8.5, -195 - Math.floor(ft / 2) * 18); grp.add(band);
+        }
+
+        // Register solid colliders for ZIA Terminal & ATC Tower
+        const cY = Math.cos(a.yaw || 0), sY = Math.sin(a.yaw || 0);
+        this._addOrientedBoxCollider(a.x + cY * termX, a.z - sY * termX, by - 4, by + 28, 44, 170, a.yaw || 0, "Zolotoy Airport Terminal 1");
+        this._addOrientedBoxCollider(a.x + cY * atcX + sY * atcZ, a.z - sY * atcX + cY * atcZ, by - 4, by + 76, 22, 22, a.yaw || 0, "Zolotoy ATC Tower");
+      } else {
+        // ====================================================================
+        // REGIONAL AIRSTRIP HANGAR, CONTROL SHACK & SIGN (Mainland/Tropika/Arctic/Cay)
+        // ====================================================================
+        const hX = sideOff + 26;
+        const hang = new THREE.Mesh(new THREE.BoxGeometry(28, 12.5, 32), matSteel);
+        hang.position.set(hX, 6.25, 0); hang.castShadow = true; grp.add(hang);
+        const hDoor = new THREE.Mesh(new THREE.BoxGeometry(1.2, 9.8, 22), matDark);
+        hDoor.position.set(hX - 14.1, 4.9, 0); grp.add(hDoor);
+        const hRoof = new THREE.Mesh(new THREE.BoxGeometry(30, 1.4, 34), matRoof);
+        hRoof.position.set(hX, 13.0, 0); grp.add(hRoof);
+
+        // Regional Control Tower
+        const twr = new THREE.Mesh(new THREE.BoxGeometry(6.5, 18, 6.5), matConc);
+        twr.position.set(hX - 4, 9, -26); grp.add(twr);
+        const tCab = new THREE.Mesh(new THREE.BoxGeometry(8.4, 4.2, 8.4), matGlass);
+        tCab.position.set(hX - 4, 19.5, -26); grp.add(tCab);
+
+        const rSign = this._makeLoreSignMesh(24, 5.4, "#0d1b2a", "#00f0ff",
+          "ARCHIPELAGO AIRFIELD HANGAR",
+          a.name.toUpperCase(),
+          "PRESS [F] ON CYAN PAD TO SUMMON PLANES");
+        rSign.position.set(hX - 14.8, 15.2, 0);
+        rSign.rotation.y = -Math.PI * 0.5;
+        grp.add(rSign);
+
+        const cY = Math.cos(a.yaw || 0), sY = Math.sin(a.yaw || 0);
+        this._addOrientedBoxCollider(a.x + cY * hX, a.z - sY * hX, by - 4, by + 14, 29, 33, a.yaw || 0, a.name + " Hangar");
+      }
+
+      this.rootGroup.add(grp);
+    }
+  }
+
+  // v18.5 AUTOMATIC SPATIAL DISTANCE-CULLING & STATIC MATRIX FREEZE FOR ALL WORLD LANDMARKS!
+  // Hides distant islands/towns/factories/cities/gates/parked rigs cleanly past fog range so Three.js
+  // skips 3,500+ off-region meshes every frame (ZERO pop-in, HUGE CPU + GPU + shadow pass boost!).
+  _initWorldDistanceCulling() {
+    this._worldCullGroups = [];
+    this._lastCullX = 1e9;
+    this._lastCullZ = 1e9;
+    const skipSet = new Set();
+    if (this.oceanMesh) skipSet.add(this.oceanMesh);
+    if (this.farIslandsGroup) skipSet.add(this.farIslandsGroup);
+    if (this.megaBridgeGroup) skipSet.add(this.megaBridgeGroup);
+    if (this.waterMeshes) { for (const wm of this.waterMeshes) if (wm) skipSet.add(wm); }
+    if (this.reconJets) { for (const j of this.reconJets) if (j && j.mesh) skipSet.add(j.mesh); }
+    const box = new THREE.Box3();
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+
+    for (let i = 0; i < this.rootGroup.children.length; i++) {
+      const child = this.rootGroup.children[i];
+      if (!child || skipSet.has(child)) continue;
+      // Strip any stray PointLight/SpotLight from static world props & disable shadow casting on distant tiny props
+      child.traverse((o) => {
+        if (o.isPointLight || o.isSpotLight) {
+          o.intensity = 0;
+          o.visible = false;
+        }
+      });
+      child.updateMatrixWorld(true);
+      box.setFromObject(child);
+      if (box.isEmpty()) continue;
+      box.getCenter(center);
+      box.getSize(size);
+      const rad = Math.hypot(size.x, size.z) * 0.5;
+      // Never clamp cullDist below rad + 2600 so huge spanning features (rivers, highways, bridges) never disappear!
+      const cullDist = Math.max(2400, rad + 2600);
+      this._worldCullGroups.push({
+        obj: child,
+        gx: center.x,
+        gz: center.z,
+        cullDistSq: cullDist * cullDist
+      });
+    }
+  }
+
+  _updateWorldCullGroups(playerGx, playerGz, force = false) {
+    if (!this._worldCullGroups || this._worldCullGroups.length === 0) return;
+    if (!force && ((playerGx - this._lastCullX) ** 2 + (playerGz - this._lastCullZ) ** 2) < 3600) return;
+    this._lastCullX = playerGx;
+    this._lastCullZ = playerGz;
+    const list = this._worldCullGroups;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      const dx = e.gx - playerGx, dz = e.gz - playerGz;
+      const show = (dx * dx + dz * dz) < e.cullDistSq;
+      if (e.obj.visible !== show) e.obj.visible = show;
+    }
   }
 
   hash2(ix, iz) {
@@ -710,6 +967,33 @@ KK.World = class World {
       midAmber.position.set(0, 40.0, 0);
       pg.add(midAmber);
 
+      // v18.5 PROTOCOL NULL — BUILT-IN SPAN DEMOLITION CHARGE HOUSINGS ON EVERY CENTRAL PYLON!
+      if (!this._matDemoHazard) {
+        const dcv = document.createElement("canvas"); dcv.width = 512; dcv.height = 192;
+        const dctx = dcv.getContext("2d");
+        dctx.fillStyle = "#d92626"; dctx.fillRect(0, 0, 512, 192);
+        dctx.fillStyle = "#ffd100";
+        for (let st = -192; st < 512; st += 48) {
+          dctx.beginPath(); dctx.moveTo(st, 0); dctx.lineTo(st + 24, 0); dctx.lineTo(st + 216, 192); dctx.lineTo(st + 192, 192); dctx.fill();
+        }
+        dctx.fillStyle = "#111418"; dctx.fillRect(18, 36, 476, 120);
+        dctx.strokeStyle = "#ffd100"; dctx.lineWidth = 6; dctx.strokeRect(18, 36, 476, 120);
+        dctx.fillStyle = "#ff4444"; dctx.font = "900 34px monospace"; dctx.textAlign = "center"; dctx.textBaseline = "middle";
+        dctx.fillText("PROTOCOL NULL", 256, 76);
+        dctx.fillStyle = "#ffd100"; dctx.font = "bold 22px monospace";
+        dctx.fillText("SPAN DEMOLITION POINT", 256, 124);
+        this._matDemoHazard = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(dcv) });
+      }
+      for (const side of [-1, 1]) {
+        const px = side * (hw + 2.2);
+        const chargeBox = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.8, 5.4), this._matDemoHazard);
+        chargeBox.position.set(px - side * 2.1, 4.2, 0);
+        pg.add(chargeBox);
+        const armLed = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 6), matRedNav);
+        armLed.position.set(px - side * 2.6, 6.5, 0);
+        pg.add(armLed);
+      }
+
       grp.add(pg);
       this._mbPylonPool.push(pg);
     }
@@ -845,36 +1129,92 @@ KK.World = class World {
       }
     }
 
-    // ZOLOTOY CITY MASSIVE 6x6 GRID AVENUE NETWORK (7 N-S Avenues x 7 E-W Streets at -360..+360 + Central Roundabout!)
+    // v18.5 ZOLOTOY CITY DYNAMIC RADIAL + CURVED RING EXPRESSWAY NETWORK (400% EXPANDED!)
     if (KK.ZOLOTOY_CITY) {
       const zc = KK.ZOLOTOY_CITY;
-      const hs = zc.halfSpan, pitch = zc.blockPitch, w = zc.roadWidth;
-      const gridLim = 360;
-      for (let off = -gridLim; off <= gridLim; off += pitch) {
+      const hs = zc.halfSpan || 840;
+      const ringR = zc.ringRadius || 680;
+      const tramR = zc.tramRadius || 380;
+      const tramCorner = 75.0;
+      const pushCitySeg = (x0, z0, x1, z1, width) => {
         this.roadSegments.push({
-          x0: zc.cx + off, z0: zc.cz - hs, x1: zc.cx + off, z1: zc.cz + hs,
-          minX: zc.cx + off - 28, maxX: zc.cx + off + 28, minZ: zc.cz - hs - 28, maxZ: zc.cz + hs + 28,
-          isMountain: false, isModernHwy: true, isCityGrid: true, width: w
+          x0, z0, x1, z1,
+          minX: Math.min(x0, x1) - 34, maxX: Math.max(x0, x1) + 34,
+          minZ: Math.min(z0, z1) - 34, maxZ: Math.max(z0, z1) + 34,
+          isMountain: false, isModernHwy: true, isCityGrid: true, width
         });
-        this.roadSegments.push({
-          x0: zc.cx - hs, z0: zc.cz + off, x1: zc.cx + hs, z1: zc.cz + off,
-          minX: zc.cx - hs - 28, maxX: zc.cx + hs + 28, minZ: zc.cz + off - 28, maxZ: zc.cz + off + 28,
-          isMountain: false, isModernHwy: true, isCityGrid: true, width: w
-        });
+      };
+
+      // 1. Wide 6-lane Cross Grand Boulevards (Sheikh Zolotoy N-S & Silver Directive E-W reaching outskirts Garage/Warehouse!)
+      pushCitySeg(zc.cx, zc.cz - (hs + 90), zc.cx, zc.cz + (hs + 90), 22.0);
+      pushCitySeg(zc.cx - (hs + 150), zc.cz, zc.cx + (hs + 150), zc.cz, 22.0);
+
+      // 2. Four 4-lane Diagonal Radiating Grand Avenues (Burj Mahiba Roundabout -> Outer Ring Expressway)
+      const diagInner = 92.0, diagOuter = ringR + 135.0;
+      for (const da of [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75]) {
+        const ca = Math.cos(da), sa = Math.sin(da);
+        pushCitySeg(
+          zc.cx + ca * diagInner, zc.cz + sa * diagInner,
+          zc.cx + ca * diagOuter, zc.cz + sa * diagOuter,
+          16.5
+        );
       }
-      // Circular asphalt roundabout ringing the Central Monumental Plaza (radius 33m, width 14m)
-      const rbSegs = 16, rbRad = 33.0;
+
+      // 3. Burj Mahiba Grand Roundabout (r = 95m, 28 smooth segments, 18m wide!)
+      const rbSegs = 28, rbRad = 95.0;
       for (let ri = 0; ri < rbSegs; ri++) {
         const a0 = (ri / rbSegs) * Math.PI * 2;
         const a1 = ((ri + 1) / rbSegs) * Math.PI * 2;
-        const rx0 = zc.cx + Math.cos(a0) * rbRad, rz0 = zc.cz + Math.sin(a0) * rbRad;
-        const rx1 = zc.cx + Math.cos(a1) * rbRad, rz1 = zc.cz + Math.sin(a1) * rbRad;
-        this.roadSegments.push({
-          x0: rx0, z0: rz0, x1: rx1, z1: rz1,
-          minX: Math.min(rx0, rx1) - 24, maxX: Math.max(rx0, rx1) + 24,
-          minZ: Math.min(rz0, rz1) - 24, maxZ: Math.max(rz0, rz1) + 24,
-          isMountain: false, isModernHwy: true, isCityGrid: true, width: 13.5
-        });
+        pushCitySeg(
+          zc.cx + Math.cos(a0) * rbRad, zc.cz + Math.sin(a0) * rbRad,
+          zc.cx + Math.cos(a1) * rbRad, zc.cz + Math.sin(a1) * rbRad,
+          18.0
+        );
+      }
+
+      // 4. Inner Rounded-Corner Boulevard Loop (Tram & Mall Boulevard, R = 380m with 75m curved corners!)
+      const straightHalf = tramR - tramCorner;
+      // 4 straight runs
+      pushCitySeg(zc.cx + tramR, zc.cz - straightHalf, zc.cx + tramR, zc.cz + straightHalf, 18.0);
+      pushCitySeg(zc.cx - tramR, zc.cz - straightHalf, zc.cx - tramR, zc.cz + straightHalf, 18.0);
+      pushCitySeg(zc.cx - straightHalf, zc.cz + tramR, zc.cx + straightHalf, zc.cz + tramR, 18.0);
+      pushCitySeg(zc.cx - straightHalf, zc.cz - tramR, zc.cx + straightHalf, zc.cz - tramR, 18.0);
+      // 4 smooth 90-degree corner fillets
+      const cornerCenters = [
+        [ straightHalf,  straightHalf,  0,               Math.PI * 0.5 ],
+        [-straightHalf,  straightHalf,  Math.PI * 0.5,   Math.PI       ],
+        [-straightHalf, -straightHalf,  Math.PI,         Math.PI * 1.5 ],
+        [ straightHalf, -straightHalf,  Math.PI * 1.5,   Math.PI * 2.0 ]
+      ];
+      for (const [ccx, ccz, aStart, aEnd] of cornerCenters) {
+        const cSteps = 10;
+        for (let ci = 0; ci < cSteps; ci++) {
+          const a0 = aStart + (aEnd - aStart) * (ci / cSteps);
+          const a1 = aStart + (aEnd - aStart) * ((ci + 1) / cSteps);
+          pushCitySeg(
+            zc.cx + ccx + Math.cos(a0) * tramCorner, zc.cz + ccz + Math.sin(a0) * tramCorner,
+            zc.cx + ccx + Math.cos(a1) * tramCorner, zc.cz + ccz + Math.sin(a1) * tramCorner,
+            18.0
+          );
+        }
+      }
+
+      // 5. Outer 6-Lane Circular Ring Expressway (r = 680m, 48 smooth curved segments, 22m wide!)
+      const ringSegs = 48;
+      for (let ri = 0; ri < ringSegs; ri++) {
+        const a0 = (ri / ringSegs) * Math.PI * 2;
+        const a1 = ((ri + 1) / ringSegs) * Math.PI * 2;
+        pushCitySeg(
+          zc.cx + Math.cos(a0) * ringR, zc.cz + Math.sin(a0) * ringR,
+          zc.cx + Math.cos(a1) * ringR, zc.cz + Math.sin(a1) * ringR,
+          22.0
+        );
+      }
+
+      // 6. Mid-Ring Cross Connectors (Secondary collector boulevards at ±530m between axes)
+      for (const side of [-1, 1]) {
+        pushCitySeg(zc.cx + side * 530, zc.cz - 360, zc.cx + side * 530, zc.cz + 360, 14.5);
+        pushCitySeg(zc.cx - 360, zc.cz + side * 530, zc.cx + 360, zc.cz + side * 530, 14.5);
       }
     }
 
@@ -1024,9 +1364,9 @@ KK.World = class World {
           [mb.endX, mb.endZ],
           [postEndX, postEndZ],
           [midSavX, midSavZ],
-          [tZol.x + 360, tZol.z - 240],
-          [tZol.x + 360, tZol.z]
-        ], { width: 12.5, isModernHwy: true, subs: 10 });
+          [tZol.x + 680, tZol.z - 280],
+          [tZol.x + 680, tZol.z]
+        ], { width: 14.0, isModernHwy: true, subs: 10 });
       }
       if (tSol) {
         addSmoothRoad([
@@ -1425,6 +1765,33 @@ KK.World = class World {
   // Monumental Plaza, Varied Architecture, Instanced Streetscape, 2 Driveable
   // City Overpasses, 4 Tram Stations, Physics Electric Tram & Living AI Traffic!
   // ==========================================================================
+  // Exact C1-continuous closed rounded-square sampler for Zolotoy City's Curved Tram Loop!
+  _sampleTramTrack(s, R, rc, out) {
+    const h = R - rc;
+    const Ls = h * 2.0;
+    const Lc = Math.PI * 0.5 * rc;
+    const Q = Ls + Lc;
+    const perim = Q * 4.0;
+    let p = s % perim;
+    if (p < 0) p += perim;
+    const q = Math.floor(p / Q);
+    const u = p - q * Q;
+    if (q === 0) {
+      if (u <= Ls) { out.x = R; out.z = -h + u; }
+      else { const a = (u - Ls) / rc; out.x = h + Math.cos(a) * rc; out.z = h + Math.sin(a) * rc; }
+    } else if (q === 1) {
+      if (u <= Ls) { out.x = h - u; out.z = R; }
+      else { const a = Math.PI * 0.5 + (u - Ls) / rc; out.x = -h + Math.cos(a) * rc; out.z = h + Math.sin(a) * rc; }
+    } else if (q === 2) {
+      if (u <= Ls) { out.x = -R; out.z = h - u; }
+      else { const a = Math.PI + (u - Ls) / rc; out.x = -h + Math.cos(a) * rc; out.z = -h + Math.sin(a) * rc; }
+    } else {
+      if (u <= Ls) { out.x = -h + u; out.z = -R; }
+      else { const a = Math.PI * 1.5 + (u - Ls) / rc; out.x = h + Math.cos(a) * rc; out.z = -h + Math.sin(a) * rc; }
+    }
+    return out;
+  }
+
   _buildZolotoyMetropolis() {
     if (!KK.ZOLOTOY_CITY) return;
     const zc = KK.ZOLOTOY_CITY;
@@ -1432,23 +1799,33 @@ KK.World = class World {
     const grp = new THREE.Group();
     grp.position.set(zc.cx, baseY, zc.cz);
 
-    const matGlass1    = new THREE.MeshStandardMaterial({ color: 0x3b7899, roughness: 0.18, metalness: 0.72 });
-    const matGlass2    = new THREE.MeshStandardMaterial({ color: 0x1e4a63, roughness: 0.22, metalness: 0.65 });
-    const matGlassTeal = new THREE.MeshStandardMaterial({ color: 0x20808d, roughness: 0.20, metalness: 0.68 });
-    const matConc      = new THREE.MeshStandardMaterial({ color: 0xc4c8cc, roughness: 0.80 });
-    const matConcDk    = new THREE.MeshStandardMaterial({ color: 0x6c757d, roughness: 0.85 });
-    const matSandB     = new THREE.MeshStandardMaterial({ color: 0xdcc498, roughness: 0.82 });
-    const matTerra     = new THREE.MeshStandardMaterial({ color: 0xc27d58, roughness: 0.84 });
-    const matGoldSand  = new THREE.MeshStandardMaterial({ color: 0xe8c476, roughness: 0.62, metalness: 0.18 });
-    const matTealStone = new THREE.MeshStandardMaterial({ color: 0x1aa6a6, roughness: 0.35, metalness: 0.42 });
-    const matWinLit    = new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffb703, emissiveIntensity: 0.78 });
-    const matWinCyan   = new THREE.MeshStandardMaterial({ color: 0x9cf6ff, emissive: 0x00d9ff, emissiveIntensity: 0.70 });
-    const matRail      = new THREE.MeshStandardMaterial({ color: 0x454c54, metalness: 0.78, roughness: 0.32 });
-    const matDark      = new THREE.MeshStandardMaterial({ color: 0x1b1e23, roughness: 0.82 });
-    const matAsphalt   = new THREE.MeshStandardMaterial({ color: 0x262b32, roughness: 0.88 });
-    const matGrassPk   = new THREE.MeshStandardMaterial({ color: 0x3a8540, roughness: 0.90 });
+    const hs = zc.halfSpan || 840;
+    const ringR = zc.ringRadius || 680;
+    const R = zc.tramRadius || 380;
+    const rc = 75.0;
+    const hTram = R - rc;
+
+    const matGlass1    = new THREE.MeshStandardMaterial({ color: 0x3b82a6, roughness: 0.16, metalness: 0.78 });
+    const matGlass2    = new THREE.MeshStandardMaterial({ color: 0x1a4866, roughness: 0.20, metalness: 0.72 });
+    const matGlassTeal = new THREE.MeshStandardMaterial({ color: 0x188c9c, roughness: 0.18, metalness: 0.74 });
+    const matGlassGold = new THREE.MeshStandardMaterial({ color: 0xd4a84f, roughness: 0.22, metalness: 0.76 });
+    const matTitanium  = new THREE.MeshStandardMaterial({ color: 0xd8e1e8, roughness: 0.34, metalness: 0.62 });
+    const matConc      = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.78 });
+    const matConcDk    = new THREE.MeshStandardMaterial({ color: 0x5c646c, roughness: 0.84 });
+    const matSandB     = new THREE.MeshStandardMaterial({ color: 0xe3cca0, roughness: 0.78 });
+    const matTerra     = new THREE.MeshStandardMaterial({ color: 0xc27d58, roughness: 0.82 });
+    const matGoldSand  = new THREE.MeshStandardMaterial({ color: 0xedc878, roughness: 0.56, metalness: 0.24 });
+    const matTealStone = new THREE.MeshStandardMaterial({ color: 0x16a3a3, roughness: 0.32, metalness: 0.44 });
+    const matWinLit    = new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffb703, emissiveIntensity: 0.55 });
+    const matWinCyan   = new THREE.MeshStandardMaterial({ color: 0x9cf6ff, emissive: 0x00d9ff, emissiveIntensity: 0.52 });
+    const matBurjStrip = new THREE.MeshStandardMaterial({ color: 0xe0faff, emissive: 0x00e5ff, emissiveIntensity: 0.75, roughness: 0.2 });
+    const matRail      = new THREE.MeshStandardMaterial({ color: 0x4b535c, metalness: 0.82, roughness: 0.28 });
+    const matDark      = new THREE.MeshStandardMaterial({ color: 0x191d22, roughness: 0.82 });
+    const matAsphalt   = new THREE.MeshStandardMaterial({ color: 0x252a32, roughness: 0.88 });
+    const matGrassPk   = new THREE.MeshStandardMaterial({ color: 0x35823c, roughness: 0.90 });
     const matPole      = new THREE.MeshStandardMaterial({ color: 0x3a424c, metalness: 0.68, roughness: 0.38 });
     const matLamp      = new THREE.MeshBasicMaterial({ color: 0xfff0b3 });
+    const matCarHL     = new THREE.MeshBasicMaterial({ color: 0xfff5cc });
     const matRedL      = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
     const matGrnL      = new THREE.MeshBasicMaterial({ color: 0x2de08b });
     const matCyanGlow  = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
@@ -1460,7 +1837,20 @@ KK.World = class World {
     const matCanopy3   = new THREE.MeshStandardMaterial({ color: 0xd99b26, roughness: 0.72 });
     const matWoodBench = new THREE.MeshStandardMaterial({ color: 0x7d5432, roughness: 0.88 });
 
-    // Instancing batcher for ultra-high FPS city streetscape & architectural details!
+    // Track shared emissive/night materials so Zolotoy bursts into glowing Dubai night mode dynamically!
+    this.cityNightMats = {
+      winWarm: matWinLit,
+      winCyan: matWinCyan,
+      burjStrip: matBurjStrip,
+      lamp: matLamp,
+      carHL: matCarHL,
+      redBeacon: matRedL,
+      cyanGlow: matCyanGlow,
+      amberGlow: matAmberGlow,
+      magGlow: matMagGlow
+    };
+
+    // Instancing batcher for ultra-high FPS across the 400% expanded skyline!
     const instMap = new Map();
     const _dm = new THREE.Object3D();
     const pushInst = (key, geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
@@ -1475,114 +1865,308 @@ KK.World = class World {
 
     const geoUnitBox = new THREE.BoxGeometry(1, 1, 1);
     const geoUnitCyl = new THREE.CylinderGeometry(0.5, 0.5, 1, 8);
-    const geoLampOrb = new THREE.SphereGeometry(0.32, 6, 6);
+    const geoHexCyl  = new THREE.CylinderGeometry(0.5, 0.5, 1, 6);
+    const geoLampOrb = new THREE.SphereGeometry(0.36, 6, 6);
     const geoPalmT   = this.geoPalmSeg || new THREE.CylinderGeometry(0.18, 0.26, 2.8, 6);
     const geoPalmF   = this.geoPalmFrond || new THREE.BoxGeometry(0.62, 0.06, 3.6);
     const geoAcaC    = this.geoAcaciaCanopy || new THREE.CylinderGeometry(3.8, 2.2, 0.95, 8);
 
     const addPalmAt = (px, pz, sc = 1.0, rot = 0) => {
       pushInst("c_palm_t", geoPalmT, this.matPalmTrunk, px, 2.8 * sc, pz, 0, rot, 0.06, 0.9 * sc, 2.0 * sc, 0.9 * sc);
-      for (let f = 0; f < 6; f++) {
-        const fa = rot + (f / 6) * Math.PI * 2;
+      for (let f = 0; f < 5; f++) {
+        const fa = rot + (f / 5) * Math.PI * 2;
         pushInst("c_palm_f", geoPalmF, this.matPalmLeaf, px + Math.sin(fa) * 1.45 * sc, 5.5 * sc, pz + Math.cos(fa) * 1.45 * sc, 0.34, fa, 0, sc, sc, sc);
       }
     };
     const addAcaciaAt = (px, pz, sc = 1.0) => {
       pushInst("c_aca_t", geoPalmT, this.matAcaciaBark, px, 1.85 * sc, pz, 0, 0, 0, 1.15 * sc, 1.35 * sc, 1.15 * sc);
       pushInst("c_aca_c", geoAcaC, this.matAcaciaLeaf, px, 3.85 * sc, pz, 0, 0, 0, sc, sc, sc);
-      pushInst("c_aca_c", geoAcaC, this.matAcaciaLeaf, px + 0.8 * sc, 4.45 * sc, pz + 0.5 * sc, 0, 0, 0, 0.65 * sc, 0.72 * sc, 0.65 * sc);
+    };
+
+    // Exact distance from point (lx, lz) to the rounded-corner tram boulevard centerline
+    const distToTramLoop = (lx, lz) => {
+      const ax = Math.abs(lx), az = Math.abs(lz);
+      if (ax > hTram && az > hTram) {
+        return Math.abs(Math.hypot(ax - hTram, az - hTram) - rc);
+      }
+      return Math.min(Math.abs(ax - R), Math.abs(az - R));
+    };
+
+    // Guarantee ZERO buildings clip any road, roundabout, diagonal, tram curve, ring road, or overpass!
+    const isRoadClear = (lx, lz, pad) => {
+      const r = Math.hypot(lx, lz);
+      if (r < 114 + pad) return false;                                     // Burj Mahiba Grand Roundabout
+      if (Math.abs(lx) < 15 + pad || Math.abs(lz) < 15 + pad) return false; // 6-lane Cross Boulevards
+      const dDiag1 = Math.abs(lx - lz) * 0.7071;
+      const dDiag2 = Math.abs(lx + lz) * 0.7071;
+      if (r < ringR + 145 && (dDiag1 < 12 + pad || dDiag2 < 12 + pad)) return false; // 4 Diagonal Avenues
+      if (distToTramLoop(lx, lz) < 14 + pad) return false;                 // Curved Tram Boulevard
+      if (Math.abs(r - ringR) < 17 + pad) return false;                    // 6-lane Outer Ring Expressway
+      if (Math.abs(Math.abs(lx) - 530) < 10.5 + pad && Math.abs(lz) < 385) return false;
+      if (Math.abs(Math.abs(lz) - 530) < 10.5 + pad && Math.abs(lx) < 385) return false;
+      // Clear around all 4 Grand Boulevard <-> Tram Boulevard Grade-Separated Flyover Interchanges!
+      if (Math.abs(lx) < 22 + pad && Math.abs(Math.abs(lz) - 380) < 92 + pad) return false;
+      if (Math.abs(lz) < 22 + pad && Math.abs(Math.abs(lx) - 380) < 92 + pad) return false;
+      return true;
     };
 
     // ------------------------------------------------------------------------
-    // 1. CENTRAL MONUMENTAL PLAZA (Roundabout Park, Obelisk Monument & Glowing Fountain!)
+    // 1. BURJ MAHIBA (828 METERS HIGH — IRL BURJ KHALIFA SCALE!) + GRAND LAGOON PLAZA
     // ------------------------------------------------------------------------
-    const plazaPark = new THREE.Mesh(new THREE.CylinderGeometry(24.5, 25.5, 0.45, 28), matGrassPk);
-    plazaPark.position.set(0, 0.22, 0); plazaPark.receiveShadow = true; grp.add(plazaPark);
-    const plazaCurb = new THREE.Mesh(new THREE.TorusGeometry(25.2, 0.42, 6, 32), matGoldSand);
-    plazaCurb.rotation.x = Math.PI * 0.5; plazaCurb.position.y = 0.45; grp.add(plazaCurb);
+    const burjH = zc.burjHeight || 828;
+    const plazaPark = new THREE.Mesh(new THREE.CylinderGeometry(80, 82, 0.55, 40), matGrassPk);
+    plazaPark.position.set(0, 0.27, 0); plazaPark.receiveShadow = true; grp.add(plazaPark);
+    const plazaCurb = new THREE.Mesh(new THREE.TorusGeometry(81, 0.65, 6, 44), matGoldSand);
+    plazaCurb.rotation.x = Math.PI * 0.5; plazaCurb.position.y = 0.55; grp.add(plazaCurb);
 
-    // Glowing Circular Water Fountain Basin around the Obelisk!
-    const ftnRim = new THREE.Mesh(new THREE.TorusGeometry(12.2, 0.65, 8, 28), matGoldSand);
+    // Grand Glowing Reflecting Fountain Lagoon ringing Burj Mahiba!
+    const ftnRim = new THREE.Mesh(new THREE.TorusGeometry(64, 0.85, 8, 40), matGoldSand);
     ftnRim.rotation.x = Math.PI * 0.5; ftnRim.position.y = 0.85; grp.add(ftnRim);
-    const ftnWaterMat = new THREE.MeshStandardMaterial({ color: 0x00e5ff, emissive: 0x00b4d8, emissiveIntensity: 0.95, roughness: 0.12 });
-    const ftnWater = new THREE.Mesh(new THREE.CylinderGeometry(11.9, 11.9, 0.32, 24), ftnWaterMat);
+    const ftnWaterMat = new THREE.MeshStandardMaterial({ color: 0x00d8f5, emissive: 0x0096c7, emissiveIntensity: 0.9, roughness: 0.10 });
+    const ftnWater = new THREE.Mesh(new THREE.CylinderGeometry(63.5, 63.5, 0.35, 40), ftnWaterMat);
     ftnWater.position.y = 0.72; grp.add(ftnWater);
-    const ftnSpray = new THREE.Mesh(new THREE.TorusGeometry(7.8, 0.22, 6, 24), matCyanGlow);
-    ftnSpray.rotation.x = Math.PI * 0.5; ftnSpray.position.y = 2.0; grp.add(ftnSpray);
+    const ftnSpray = new THREE.Mesh(new THREE.TorusGeometry(51, 0.35, 6, 40), matCyanGlow);
+    ftnSpray.rotation.x = Math.PI * 0.5; ftnSpray.position.y = 2.8; grp.add(ftnSpray);
     this.cityFountainGlow = { waterMat: ftnWaterMat, spray: ftnSpray };
 
-    // Stepped Golden-Sandstone & Teal Obelisk Monument
-    for (let st = 0; st < 3; st++) {
-      const wSt = 9.4 - st * 1.8;
-      const stepM = new THREE.Mesh(new THREE.BoxGeometry(wSt, 1.35, wSt), st === 1 ? matTealStone : matGoldSand);
-      stepM.position.y = 0.68 + st * 1.35; stepM.castShadow = true; grp.add(stepM);
-    }
-    const obShaft = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 2.85, 24.0, 4), matGoldSand);
-    obShaft.rotation.y = Math.PI * 0.25; obShaft.position.y = 16.0; obShaft.castShadow = true; grp.add(obShaft);
-    const obBand = new THREE.Mesh(new THREE.CylinderGeometry(2.15, 2.35, 3.6, 4), matTealStone);
-    obBand.rotation.y = Math.PI * 0.25; obBand.position.y = 17.5; grp.add(obBand);
-    const obTip = new THREE.Mesh(new THREE.ConeGeometry(2.05, 5.8, 4), matTealStone);
-    obTip.rotation.y = Math.PI * 0.25; obTip.position.y = 30.9; grp.add(obTip);
-    const obBeacon = new THREE.Mesh(new THREE.OctahedronGeometry(1.1, 0), matAmberGlow);
-    obBeacon.position.y = 34.8; grp.add(obBeacon);
+    // BURJ MAHIBA — 828m Y-Shaped 3-Wing Spiraling Setback Super-Tower!
+    const burjGrp = new THREE.Group();
+    // Grand stepped marble-titanium podium (0..32m)
+    const podium1 = new THREE.Mesh(new THREE.CylinderGeometry(44, 48, 14, 6), matTitanium);
+    podium1.position.y = 7; podium1.receiveShadow = true; burjGrp.add(podium1);
+    const podium2 = new THREE.Mesh(new THREE.CylinderGeometry(36, 40, 18, 6), matGlass1);
+    podium2.position.y = 23; burjGrp.add(podium2);
+    const podiumBand = new THREE.Mesh(new THREE.CylinderGeometry(38.5, 38.5, 1.8, 12), matBurjStrip);
+    podiumBand.position.y = 31.5; burjGrp.add(podiumBand);
 
-    // Solid collider strictly around the central fountain/monument plinth (leaves circular roundabout road 100% driveable!)
+    // Central tapered structural hex core rising from 32m to 705m!
+    const coreTiers = [
+      { y0: 32,  h: 155, rBot: 20.5, rTop: 17.5, mat: matGlass1 },
+      { y0: 187, h: 150, rBot: 17.5, rTop: 14.0, mat: matGlassTeal },
+      { y0: 337, h: 140, rBot: 14.0, rTop: 10.6, mat: matGlass1 },
+      { y0: 477, h: 118, rBot: 10.6, rTop: 7.4,  mat: matGlassTeal },
+      { y0: 595, h: 65,  rBot: 7.4,  rTop: 5.0,  mat: matTitanium },
+      { y0: 660, h: 45,  rBot: 5.0,  rTop: 3.0,  mat: matGlassGold }
+    ];
+    for (const ct of coreTiers) {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(ct.rTop, ct.rBot, ct.h, 6), ct.mat);
+      m.position.y = ct.y0 + ct.h * 0.5;
+      burjGrp.add(m);
+    }
+
+    // 3 Spiraling Y-Wings at 0°, 120°, 240° with 7 staggered Dubai setbacks rising to 635m!
+    for (let w = 0; w < 3; w++) {
+      const wAng = (w / 3) * Math.PI * 2 + Math.PI / 6;
+      const wGrp = new THREE.Group();
+      wGrp.rotation.y = wAng;
+      const tiers = [
+        { y0: 24,  h: 118 + w * 22, rad: 25.0, width: 16.5, len: 25.5 },
+        { y0: 120, h: 122 + w * 20, rad: 20.5, width: 14.2, len: 21.5 },
+        { y0: 222, h: 118 + w * 18, rad: 16.5, width: 12.0, len: 18.0 },
+        { y0: 320, h: 110 + w * 16, rad: 13.0, width: 9.8,  len: 14.6 },
+        { y0: 412, h: 98  + w * 14, rad: 9.8,  width: 7.8,  len: 11.4 },
+        { y0: 492, h: 82  + w * 12, rad: 7.0,  width: 6.0,  len: 8.6  },
+        { y0: 556, h: 62  + w * 10, rad: 4.8,  width: 4.4,  len: 6.2  }
+      ];
+      for (let ti = 0; ti < tiers.length; ti++) {
+        const t = tiers[ti];
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(t.width, t.h, t.len), ti % 2 === 0 ? matGlass1 : matGlassTeal);
+        wing.position.set(0, t.y0 + t.h * 0.5, t.rad);
+        wGrp.add(wing);
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(t.width * 0.24, t.h + 1.8, 1.5), matTitanium);
+        rib.position.set(0, t.y0 + t.h * 0.5, t.rad + t.len * 0.5 + 0.4);
+        wGrp.add(rib);
+        const led = new THREE.Mesh(new THREE.BoxGeometry(1.15, t.h, 0.75), matBurjStrip);
+        led.position.set(0, t.y0 + t.h * 0.5, t.rad + t.len * 0.5 + 1.25);
+        wGrp.add(led);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(t.width + 0.9, 1.4, t.len + 0.9), matAmberGlow);
+        cap.position.set(0, t.y0 + t.h + 0.5, t.rad);
+        wGrp.add(cap);
+      }
+      burjGrp.add(wGrp);
+    }
+
+    // 9 Horizontal Glowing Sky-Lounge & Observatory Deck Halos climbing Burj Mahiba!
+    for (const [hy, hr] of [[95, 34], [180, 29], [265, 24.5], [355, 20.2], [445, 16.0], [530, 12.2], [610, 9.2], [670, 6.4], [705, 4.4]]) {
+      const halo = new THREE.Mesh(new THREE.TorusGeometry(hr, 0.9, 6, 28), hy >= 660 ? matAmberGlow : matBurjStrip);
+      halo.rotation.x = Math.PI * 0.5;
+      halo.position.y = hy;
+      burjGrp.add(halo);
+    }
+
+    // 123-Meter Gleaming Titanium Needle Spire reaching EXACTLY 828 METERS + Twin Red Aviation Beacons!
+    const spireLen = Math.max(80, burjH - 705);
+    const spire = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 3.0, spireLen, 10), matTitanium);
+    spire.position.y = 705 + spireLen * 0.5;
+    burjGrp.add(spire);
+    const beaconMid = new THREE.Mesh(new THREE.SphereGeometry(2.8, 8, 8), matRedL);
+    beaconMid.position.y = 766;
+    burjGrp.add(beaconMid);
+    const beaconTop = new THREE.Mesh(new THREE.SphereGeometry(4.2, 10, 10), matRedL);
+    beaconTop.position.y = burjH;
+    burjGrp.add(beaconTop);
+    this.burjBeacons = [beaconMid, beaconTop];
+    grp.add(burjGrp);
+
+    // Solid collider around Burj Mahiba plinth (leaves the 95m Grand Roundabout 100% driveable!)
     this.buildingColliders.push({
-      minX: zc.cx - 12.2, maxX: zc.cx + 12.2,
-      minZ: zc.cz - 12.2, maxZ: zc.cz + 12.2,
-      yMin: baseY - 2, yMax: baseY + 35, label: "Zolotoy Monumental Plaza"
+      minX: zc.cx - 48, maxX: zc.cx + 48,
+      minZ: zc.cz - 48, maxZ: zc.cz + 48,
+      yMin: baseY - 2, yMax: baseY + burjH, label: "Burj Mahiba (828m)"
     });
 
-    // Manicured Roundabout Park Palms, Acacias & 8 Benches
-    for (let bi = 0; bi < 8; bi++) {
-      const ba = (bi / 8) * Math.PI * 2;
-      const bx = Math.cos(ba) * 18.5, bz = Math.sin(ba) * 18.5;
-      if (bi % 2 === 0) addPalmAt(bx, bz, 1.05, ba);
-      else addAcaciaAt(bx, bz, 0.88);
-      const bnx = Math.cos(ba + 0.39) * 16.2, bnz = Math.sin(ba + 0.39) * 16.2;
-      pushInst("c_bench", geoUnitBox, matWoodBench, bnx, 0.78, bnz, 0, -ba - 0.39, 0, 0.85, 0.45, 2.4);
-      pushInst("c_pole", geoUnitCyl, matPole, Math.cos(ba + 0.2) * 22.8, 3.2, Math.sin(ba + 0.2) * 22.8, 0, 0, 0, 0.22, 6.4, 0.22);
-      pushInst("c_lamp", geoLampOrb, matLamp, Math.cos(ba + 0.2) * 22.8, 6.5, Math.sin(ba + 0.2) * 22.8);
+    // Grand Roundabout Palms, Lamps & Ornamental Trees ringing Burj Mahiba Park!
+    for (let bi = 0; bi < 18; bi++) {
+      const ba = (bi / 18) * Math.PI * 2;
+      const bx = Math.cos(ba) * 72, bz = Math.sin(ba) * 72;
+      if (bi % 2 === 0) addPalmAt(bx, bz, 1.30, ba);
+      else addAcaciaAt(bx, bz, 1.05);
+      pushInst("c_pole", geoUnitCyl, matPole, Math.cos(ba + 0.12) * 78, 4.2, Math.sin(ba + 0.12) * 78, 0, 0, 0, 0.28, 8.4, 0.28);
+      pushInst("c_lamp", geoLampOrb, matLamp, Math.cos(ba + 0.12) * 78, 8.5, Math.sin(ba + 0.12) * 78, 0, 0, 0, 1.4, 1.4, 1.4);
     }
 
     // ------------------------------------------------------------------------
-    // 2. TWO ELEVATED DRIVEABLE CITY OVERPASS BRIDGES (Drive OVER and UNDER!)
-    //    - Overpass 1: E-W along z = -120, crossing over Central N-S Ave (x = 0)
-    //    - Overpass 2: N-S along x = +120, crossing over Central E-W Ave (z = 0)
+    // 2. SIGNATURE DUBAI-MEETS-SAVANNA MEGA-LANDMARKS & LUXURY MALLS!
+    // ------------------------------------------------------------------------
+    // 2A. THE MAHIBA MALL (SE Inner District: cx+255, cz+115)
+    {
+      const mx = 255, mz = 115;
+      const mGrp = new THREE.Group();
+      mGrp.position.set(mx, 0, mz);
+      const base = new THREE.Mesh(new THREE.BoxGeometry(108, 22, 76), matSandB);
+      base.position.y = 11; base.castShadow = true; base.receiveShadow = true; mGrp.add(base);
+      const tier2 = new THREE.Mesh(new THREE.BoxGeometry(84, 12, 54), matTitanium);
+      tier2.position.y = 28; mGrp.add(tier2);
+      for (const dx of [-28, 0, 28]) {
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(12.5, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), matGlassTeal);
+        dome.position.set(dx, 33.5, 0); mGrp.add(dome);
+        const rim = new THREE.Mesh(new THREE.TorusGeometry(12.6, 0.55, 6, 20), matAmberGlow);
+        rim.rotation.x = Math.PI * 0.5; rim.position.set(dx, 34.0, 0); mGrp.add(rim);
+      }
+      const trim = new THREE.Mesh(new THREE.BoxGeometry(109.5, 1.2, 77.5), matCyanGlow);
+      trim.position.y = 21.8; mGrp.add(trim);
+      const glassWall = new THREE.Mesh(new THREE.BoxGeometry(108.6, 9.5, 60), matWinCyan);
+      glassWall.position.y = 9.0; mGrp.add(glassWall);
+      // Readable NON-MIRRORED Double-Sided Rooftop Sign!
+      const mallSign = this._makeLoreSignMesh(48, 16, "#0b1624", "#ffd166", "ZOLOTOY LUXURY GRAND GALLERIA", "THE MAHIBA MALL", "1,200 SHOPS • AQUARIUM • TAX-FREE GOLD");
+      mallSign.position.set(0, 44, -27.5); mGrp.add(mallSign);
+      grp.add(mGrp);
+      this.buildingColliders.push({
+        minX: zc.cx + mx - 54.5, maxX: zc.cx + mx + 54.5,
+        minZ: zc.cz + mz - 38.5, maxZ: zc.cz + mz + 38.5,
+        yMin: baseY - 2, yMax: baseY + 48, label: "The Mahiba Mall"
+      });
+    }
+
+    // 2B. ZOLOTOY MARINA GALLERIA & INDOOR SKI DOME (NW Inner District: cx-255, cz-115)
+    {
+      const mx = -255, mz = -115;
+      const gGrp = new THREE.Group();
+      gGrp.position.set(mx, 0, mz);
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(96, 20, 68), matConc);
+      hall.position.y = 10; gGrp.add(hall);
+      const neonBand = new THREE.Mesh(new THREE.BoxGeometry(97, 1.3, 69), matMagGlow);
+      neonBand.position.y = 19.6; gGrp.add(neonBand);
+      const skiTube = new THREE.Mesh(new THREE.BoxGeometry(68, 16, 24), matTitanium);
+      skiTube.position.set(4, 34, 0); skiTube.rotation.z = 0.28; gGrp.add(skiTube);
+      const skiStripe = new THREE.Mesh(new THREE.BoxGeometry(69, 1.5, 24.8), matCyanGlow);
+      skiStripe.position.set(4, 41.5, 0); skiStripe.rotation.z = 0.28; gGrp.add(skiStripe);
+      const galSign = this._makeLoreSignMesh(44, 15, "#140d26", "#00f0ff", "SAVANNA LIFESTYLE & SNOW DOME", "MARINA GALLERIA", "INDOOR SKI ZOLOTOY • HYPER-LOUNGE");
+      galSign.position.set(0, 29, 34.8); gGrp.add(galSign);
+      grp.add(gGrp);
+      this.buildingColliders.push({
+        minX: zc.cx + mx - 48.5, maxX: zc.cx + mx + 48.5,
+        minZ: zc.cz + mz - 34.5, maxZ: zc.cz + mz + 34.5,
+        yMin: baseY - 2, yMax: baseY + 55, label: "Zolotoy Marina Galleria"
+      });
+    }
+
+    // 2C. BURJ AL-STEPPE SAIL HOTEL (SW Inner District: cx-115, cz+255 — 220m curved sail silhouette!)
+    {
+      const sx = -115, sz = 255;
+      const sGrp = new THREE.Group();
+      sGrp.position.set(sx, 0, sz);
+      for (let st = 0; st < 7; st++) {
+        const y0 = st * 29;
+        const t = st / 6;
+        const sailW = 50 * Math.sin(0.35 + t * 2.2) + 12;
+        const sailD = 34 - t * 14;
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(sailW, 29.2, sailD), st % 2 === 0 ? matTitanium : matGlass1);
+        seg.position.set(0, y0 + 14.5, 0); sGrp.add(seg);
+        const glow = new THREE.Mesh(new THREE.BoxGeometry(sailW + 0.8, 1.1, sailD + 0.8), matAmberGlow);
+        glow.position.set(0, y0 + 28.5, 0); sGrp.add(glow);
+      }
+      const spine = new THREE.Mesh(new THREE.BoxGeometry(5.8, 232, 6.8), matGoldSand);
+      spine.position.set(0, 116, -15); sGrp.add(spine);
+      const heli = new THREE.Mesh(new THREE.CylinderGeometry(12, 10, 1.8, 14), matConcDk);
+      heli.position.set(0, 188, 18); sGrp.add(heli);
+      const heliRim = new THREE.Mesh(new THREE.TorusGeometry(12, 0.45, 6, 18), matCyanGlow);
+      heliRim.rotation.x = Math.PI * 0.5; heliRim.position.set(0, 189, 18); sGrp.add(heliRim);
+      grp.add(sGrp);
+      this.buildingColliders.push({
+        minX: zc.cx + sx - 32, maxX: zc.cx + sx + 32,
+        minZ: zc.cz + sz - 20, maxZ: zc.cz + sz + 20,
+        yMin: baseY - 2, yMax: baseY + 235, label: "Burj Al-Steppe Sail Hotel"
+      });
+    }
+
+    // 2D. SILVER DIRECTIVE TWIN TOWERS + SKYBRIDGE (NE Inner District: cx+115, cz-255 — 295m HQ!)
+    {
+      const tx = 115, tz = -255;
+      const tGrp = new THREE.Group();
+      tGrp.position.set(tx, 0, tz);
+      for (const side of [-24, 24]) {
+        const tw1 = new THREE.Mesh(new THREE.BoxGeometry(28, 185, 28), matGlass2);
+        tw1.position.set(side, 92.5, 0); tGrp.add(tw1);
+        const tw2 = new THREE.Mesh(new THREE.BoxGeometry(21, 82, 21), matGlassTeal);
+        tw2.position.set(side, 226, 0); tGrp.add(tw2);
+        const crown = new THREE.Mesh(new THREE.ConeGeometry(15, 36, 4), matTitanium);
+        crown.rotation.y = Math.PI * 0.25; crown.position.set(side, 285, 0); tGrp.add(crown);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(1.5, 260, 29), matCyanGlow);
+        strip.position.set(side, 130, 0); tGrp.add(strip);
+      }
+      const bridge = new THREE.Mesh(new THREE.BoxGeometry(46, 9.5, 14), matTitanium);
+      bridge.position.set(0, 165, 0); tGrp.add(bridge);
+      const bGlass = new THREE.Mesh(new THREE.BoxGeometry(44, 5.0, 14.6), matWinCyan);
+      bGlass.position.set(0, 165, 0); tGrp.add(bGlass);
+      grp.add(tGrp);
+      this.buildingColliders.push({
+        minX: zc.cx + tx - 40, maxX: zc.cx + tx + 40,
+        minZ: zc.cz + tz - 16, maxZ: zc.cz + tz + 16,
+        yMin: baseY - 2, yMax: baseY + 305, label: "Silver Directive Twin Towers"
+      });
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. FOUR CONNECTED GRADE-SEPARATED CITY FLYOVER BRIDGES!
+    //    Seamlessly carry the 6-lane N-S & E-W Grand Boulevards OVER the 4 Tram Boulevard intersections
+    //    (z = ±380 on x = 0, and x = ±380 on z = 0) so the tram & cross-traffic glide right underneath!
     // ------------------------------------------------------------------------
     this.cityOverpasses = [
-      { id: "zol_ov_ew", axis: "x", cx: zc.cx + 0,   cz: zc.cz - 120, lxLocal: 0,   lzLocal: -120, flatHalf: 32, rampLen: 58, halfW: 5.8, deckOffY: 6.8, baseY },
-      { id: "zol_ov_ns", axis: "z", cx: zc.cx + 120, cz: zc.cz + 0,   lxLocal: 120, lzLocal: 0,    flatHalf: 32, rampLen: 58, halfW: 5.8, deckOffY: 6.8, baseY }
+      { id: "zol_ov_n", axis: "z", cx: zc.cx + 0,   cz: zc.cz - 380, lxLocal: 0,    lzLocal: -380, flatHalf: 28, rampLen: 64, halfW: 9.2, deckOffY: 7.2, baseY },
+      { id: "zol_ov_s", axis: "z", cx: zc.cx + 0,   cz: zc.cz + 380, lxLocal: 0,    lzLocal:  380, flatHalf: 28, rampLen: 64, halfW: 9.2, deckOffY: 7.2, baseY },
+      { id: "zol_ov_e", axis: "x", cx: zc.cx + 380, cz: zc.cz + 0,   lxLocal:  380, lzLocal: 0,    flatHalf: 28, rampLen: 64, halfW: 9.2, deckOffY: 7.2, baseY },
+      { id: "zol_ov_w", axis: "x", cx: zc.cx - 380, cz: zc.cz + 0,   lxLocal: -380, lzLocal: 0,    flatHalf: 28, rampLen: 64, halfW: 9.2, deckOffY: 7.2, baseY }
     ];
     for (const ov of this.cityOverpasses) {
       const ovGrp = new THREE.Group();
       ovGrp.position.set(ov.lxLocal, 0, ov.lzLocal);
-      if (ov.axis === "z") ovGrp.rotation.y = -Math.PI * 0.5; // Local +X runs along overpass direction!
-
-      const spanW = ov.halfW * 2;
-      const flatLen = ov.flatHalf * 2;
+      if (ov.axis === "z") ovGrp.rotation.y = -Math.PI * 0.5;
+      const spanW = ov.halfW * 2, flatLen = ov.flatHalf * 2;
       const deckM = new THREE.Mesh(new THREE.BoxGeometry(flatLen + 0.6, 0.85, spanW), matAsphalt);
-      deckM.position.set(0, ov.deckOffY - 0.42, 0); deckM.receiveShadow = true; deckM.castShadow = true; ovGrp.add(deckM);
-      const deckTrim = new THREE.Mesh(new THREE.BoxGeometry(flatLen + 0.6, 0.22, spanW + 0.6), matConc);
-      deckTrim.position.set(0, ov.deckOffY - 0.88, 0); ovGrp.add(deckTrim);
-
-      // Guardrails + glowing cyan edge stripe + center yellow divider along flat span
-      const midLine = new THREE.Mesh(new THREE.BoxGeometry(flatLen, 0.04, 0.28), matAmberGlow);
-      midLine.position.set(0, ov.deckOffY + 0.03, 0); ovGrp.add(midLine);
+      deckM.position.set(0, ov.deckOffY - 0.42, 0); deckM.receiveShadow = true; ovGrp.add(deckM);
+      const midLine = new THREE.Mesh(new THREE.BoxGeometry(flatLen, 0.05, 0.36), matAmberGlow);
+      midLine.position.set(0, ov.deckOffY + 0.04, 0); ovGrp.add(midLine);
       for (const side of [-1, 1]) {
         const gr = new THREE.Mesh(new THREE.BoxGeometry(flatLen + 0.4, 0.95, 0.45), matConc);
         gr.position.set(0, ov.deckOffY + 0.48, side * (ov.halfW - 0.15)); ovGrp.add(gr);
-        const neon = new THREE.Mesh(new THREE.BoxGeometry(flatLen, 0.14, 0.52), matCyanGlow);
-        neon.position.set(0, ov.deckOffY + 0.72, side * (ov.halfW - 0.15)); ovGrp.add(neon);
+        const neon = new THREE.Mesh(new THREE.BoxGeometry(flatLen, 0.18, 0.56), matCyanGlow);
+        neon.position.set(0, ov.deckOffY + 0.74, side * (ov.halfW - 0.15)); ovGrp.add(neon);
       }
-
-      // Smoothly sloped graded approach ramps on BOTH ends (4 smooth piecewise segments matching C1 cubic ramp!)
-      const rSub = 4;
-      const subL = ov.rampLen / rSub;
+      const rSub = 5, subL = ov.rampLen / rSub;
       for (const endSign of [-1, 1]) {
         for (let rs = 0; rs < rSub; rs++) {
           const d0 = ov.flatHalf + rs * subL;
-          const d1 = d0 + subL;
           const u0 = 1.0 - (rs / rSub), u1 = 1.0 - ((rs + 1) / rSub);
           const y0 = ov.deckOffY * (u0 * u0 * (3 - 2 * u0));
           const y1 = ov.deckOffY * (u1 * u1 * (3 - 2 * u1));
@@ -1590,319 +2174,363 @@ KK.World = class World {
           const segDiag = Math.hypot(subL, y1 - y0) + 0.35;
           const pitch = Math.atan2(y1 - y0, subL) * endSign;
           const xMid = endSign * (d0 + subL * 0.5);
-
           const rSlab = new THREE.Mesh(new THREE.BoxGeometry(segDiag, 0.75, spanW), matAsphalt);
-          rSlab.position.set(xMid, yMid - 0.38, 0);
-          rSlab.rotation.z = pitch;
-          rSlab.receiveShadow = true;
-          ovGrp.add(rSlab);
-
+          rSlab.position.set(xMid, yMid - 0.38, 0); rSlab.rotation.z = pitch; ovGrp.add(rSlab);
           for (const side of [-1, 1]) {
             const rGr = new THREE.Mesh(new THREE.BoxGeometry(segDiag, 0.85, 0.42), matConc);
-            rGr.position.set(xMid, yMid + 0.42, side * (ov.halfW - 0.15));
-            rGr.rotation.z = pitch;
-            ovGrp.add(rGr);
+            rGr.position.set(xMid, yMid + 0.42, side * (ov.halfW - 0.15)); rGr.rotation.z = pitch; ovGrp.add(rGr);
           }
-          // Solid concrete support wall beneath upper ramp sections
           if (yMid > 1.2) {
-            const wall = new THREE.Mesh(new THREE.BoxGeometry(subL - 0.6, yMid - 0.3, spanW * 0.86), matConcDk);
-            wall.position.set(xMid, (yMid - 0.3) * 0.5, 0);
-            ovGrp.add(wall);
+            const wall = new THREE.Mesh(new THREE.BoxGeometry(subL - 0.6, yMid - 0.3, spanW * 0.88), matConcDk);
+            wall.position.set(xMid, (yMid - 0.3) * 0.5, 0); ovGrp.add(wall);
           }
         }
       }
-
-      // Concrete piers cleanly flanking the 14m cross-avenue underneath (at +/-18m and +/-33m -> 36m clear underpass!)
-      for (const px of [-33, -18, 18, 33]) {
-        for (const pz of [-ov.halfW + 1.2, ov.halfW - 1.2]) {
-          const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.88, ov.deckOffY - 0.4, 8), matConc);
-          pier.position.set(px, (ov.deckOffY - 0.4) * 0.5, pz);
-          ovGrp.add(pier);
-          // Add pier collider strictly at pier column so underpass remains wide open!
+      // Piers cleanly at ±22m & ±30m -> wide 44m open underpass for the 18m Tram Boulevard + sidewalks!
+      for (const px of [-29, -21, 21, 29]) {
+        for (const pz of [-ov.halfW + 1.4, ov.halfW - 1.4]) {
+          const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.98, ov.deckOffY - 0.4, 8), matConc);
+          pier.position.set(px, (ov.deckOffY - 0.4) * 0.5, pz); ovGrp.add(pier);
           const wx = ov.axis === "x" ? (ov.cx + px) : (ov.cx - pz);
           const wz = ov.axis === "x" ? (ov.cz + pz) : (ov.cz + px);
           this.buildingColliders.push({
-            minX: wx - 0.95, maxX: wx + 0.95, minZ: wz - 0.95, maxZ: wz + 0.95,
-            yMin: baseY - 1, yMax: baseY + ov.deckOffY, label: "Overpass Pier"
+            minX: wx - 1.0, maxX: wx + 1.0, minZ: wz - 1.0, maxZ: wz + 1.0,
+            yMin: baseY - 1, yMax: baseY + ov.deckOffY, label: "Flyover Pier"
           });
-        }
-        // Overhead streetlamps on overpass parapet
-        for (const side of [-1, 1]) {
-          const lp = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 4.8, 6), matPole);
-          lp.position.set(px, ov.deckOffY + 2.4, side * (ov.halfW - 0.15));
-          ovGrp.add(lp);
-          const lb = new THREE.Mesh(geoLampOrb, matLamp);
-          lb.position.set(px, ov.deckOffY + 4.9, side * (ov.halfW - 0.15));
-          ovGrp.add(lb);
         }
       }
       grp.add(ovGrp);
     }
 
     // ------------------------------------------------------------------------
-    // 3. VARIED CITY ARCHITECTURE ACROSS ALL 36 ALIGNED BLOCKS!
-    //    Avenues are at -360,-240,-120,0,120,240,360 -> Blocks centered at -300,-180,-60,60,180,300!
+    // 3B. CITYWIDE CIVIL DEFENSE SHELTERS (Flush-Mounted Into Landmark Podiums!) & SIREN POLES
     // ------------------------------------------------------------------------
-    const pitch = zc.blockPitch;
-    const canopyMats = [matCanopy1, matCanopy2, matCanopy3];
+    this.citySirenLights = [];
+    // Flush against the 4 signature downtown landmark podium bases — ZERO awkward road/diagonal clipping!
+    const shelterCoords = [
+      { x:  255, z:   74, rotY: Math.PI, sec: "SECTOR 01 SHELTER", cap: "MAHIBA MALL BASE • CAP. 6,000" },
+      { x: -255, z:  -78, rotY: 0,       sec: "SECTOR 02 SHELTER", cap: "GALLERIA BASE • CAP. 6,000" },
+      { x: -115, z:  232, rotY: Math.PI, sec: "SECTOR 03 SHELTER", cap: "SAIL TOWER BASE • CAP. 6,000" },
+      { x:  115, z: -236, rotY: 0,       sec: "SECTOR 04 SHELTER", cap: "DIRECTIVE HQ BASE • CAP. 6,000" }
+    ];
+    for (const sh of shelterCoords) {
+      const shGrp = new THREE.Group();
+      shGrp.position.set(sh.x, 0, sh.z);
+      shGrp.rotation.y = sh.rotY;
+      // Recessed brutalist concrete blast-door portal flush with the landmark podium!
+      const frame = new THREE.Mesh(new THREE.BoxGeometry(11.5, 6.2, 3.2), matConcDk);
+      frame.position.set(0, 3.1, 0); shGrp.add(frame);
+      const blastDoor = new THREE.Mesh(new THREE.BoxGeometry(7.0, 4.4, 0.7), matRail);
+      blastDoor.position.set(0, 2.2, 1.45); shGrp.add(blastDoor);
+      const doorWheel = new THREE.Mesh(new THREE.TorusGeometry(0.92, 0.14, 6, 12), matAmberGlow);
+      doorWheel.position.set(0, 2.2, 1.92); shGrp.add(doorWheel);
+      const shSign = this._makeLoreSignMesh(10.8, 2.4, "#151a22", "#ffd166", "CIVIL DEFENSE SHELTER", sh.sec, sh.cap);
+      shSign.position.set(0, 5.8, 1.75); shGrp.add(shSign);
+      grp.add(shGrp);
+      this._addOrientedBoxCollider(zc.cx + sh.x, zc.cz + sh.z, baseY - 1, baseY + 7.2, 11.8, 3.6, sh.rotY, sh.sec);
+    }
+    // 4 Sleek Civil Defense Coastal-Alert Siren Poles cleanly placed on Burj Mahiba Lagoon Park Rim!
+    for (let si = 0; si < 4; si++) {
+      const sa = Math.PI * 0.25 + si * Math.PI * 0.5;
+      const sx = Math.cos(sa) * 74.5, sz = Math.sin(sa) * 74.5;
+      const spGrp = new THREE.Group();
+      spGrp.position.set(sx, 0, sz);
+      const sPole = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.36, 17.5, 8), matPole);
+      sPole.position.set(0, 8.75, 0); spGrp.add(sPole);
+      for (let hIdx = 0; hIdx < 4; hIdx++) {
+        const ha = (hIdx / 4) * Math.PI * 2;
+        const horn = new THREE.Mesh(new THREE.ConeGeometry(0.65, 1.8, 6), matTitanium);
+        horn.position.set(Math.cos(ha) * 0.9, 16.4, Math.sin(ha) * 0.9);
+        horn.rotation.z = -Math.cos(ha) * 1.4; horn.rotation.x = Math.sin(ha) * 1.4;
+        spGrp.add(horn);
+      }
+      const sLamp = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 6), matAmberGlow);
+      sLamp.position.set(0, 18.0, 0); spGrp.add(sLamp);
+      this.citySirenLights.push(sLamp);
+      grp.add(spGrp);
+    }
+
+    // ------------------------------------------------------------------------
+    // 4. DENSE DUBAI-STYLE RADIAL & URBAN CANYON SKYLINE (~420+ INSTANCED TOWERS,
+    //    PODIUMS, GREEN PLAZAS, SKYBRIDGES, VARIED TREES & ROADSIDE CARS!)
+    // ------------------------------------------------------------------------
+    const towerMatKeys = [
+      ["t_g1", matGlass1], ["t_g2", matGlass2], ["t_gt", matGlassTeal], ["t_gg", matGlassGold],
+      ["t_ti", matTitanium], ["t_cn", matConc], ["t_sb", matSandB], ["t_tr", matTerra]
+    ];
     const billMats   = [matCyanGlow, matAmberGlow, matMagGlow, matGrnL];
-    const towerMats  = [matGlass1, matGlass2, matGlassTeal, matConc, matSandB, matTerra];
+    const canopyMats = [matCanopy1, matCanopy2, matCanopy3];
+    const sigZones = [
+      { x:  255, z:  115, r: 70 }, // Mahiba Mall
+      { x: -255, z: -115, r: 64 }, // Marina Galleria
+      { x: -115, z:  255, r: 50 }, // Sail Hotel
+      { x:  115, z: -255, r: 54 }  // Twin Towers
+    ];
 
-    for (let bx = -3; bx < 3; bx++) {
-      for (let bz = -3; bz < 3; bz++) {
-        const blockCx = (bx + 0.5) * pitch;
-        const blockCz = (bz + 0.5) * pitch;
-        const distCenter = Math.hypot(blockCx, blockCz);
-        const isDowntown = distCenter < 245;
-        const isMidtown  = distCenter >= 245 && distCenter < 355;
+    // 8 Lush Landscaped Urban Parks nestled inside the city districts!
+    const urbanParks = [
+      { x:  300, z: -290, r: 36 }, { x: -300, z:  290, r: 36 },
+      { x:  470, z:  250, r: 42 }, { x: -470, z: -250, r: 42 },
+      { x:  250, z:  470, r: 42 }, { x: -250, z: -470, r: 42 },
+      { x:  590, z: -155, r: 38 }, { x: -590, z:  155, r: 38 }
+    ];
+    for (let pkIdx = 0; pkIdx < urbanParks.length; pkIdx++) {
+      const pk = urbanParks[pkIdx];
+      pushInst("c_pk_lawn", geoUnitCyl, matGrassPk, pk.x, 0.16, pk.z, 0, 0, 0, pk.r * 2.0, 0.30, pk.r * 2.0);
+      pushInst("c_pk_pool", geoUnitCyl, ftnWaterMat, pk.x, 0.36, pk.z, 0, 0, 0, pk.r * 0.62, 0.18, pk.r * 0.62);
+      for (let ti = 0; ti < 10; ti++) {
+        const ta = (ti / 10) * Math.PI * 2 + pkIdx * 0.5;
+        const tr = pk.r * (0.56 + (ti % 3) * 0.13);
+        const tx = pk.x + Math.cos(ta) * tr, tz = pk.z + Math.sin(ta) * tr;
+        if (ti % 3 === 0) addPalmAt(tx, tz, 1.15, ta);
+        else if (ti % 3 === 1) addAcaciaAt(tx, tz, 1.05);
+        else {
+          // Ornamental City Cypress / Flowering Jacaranda tree!
+          pushInst("c_cyp_t", geoUnitCyl, this.matTrunk, tx, 2.2, tz, 0, 0, 0, 0.45, 4.4, 0.45);
+          pushInst("c_cyp_c", geoHexCyl, ti % 2 === 0 ? matCanopy1 : matGrassPk, tx, 6.2, tz, 0, ta, 0, 3.2, 6.4, 3.2);
+        }
+      }
+      sigZones.push({ x: pk.x, z: pk.z, r: pk.r + 3 });
+    }
 
-        const subOffs = [[-22, -22], [22, -20], [-20, 22], [22, 22]];
-        const bCount = isDowntown ? 3 : 2;
-        for (let si = 0; si < bCount; si++) {
-          const off = subOffs[(si + Math.abs(bx + bz)) % subOffs.length];
-          const lx = blockCx + off[0];
-          const lz = blockCz + off[1];
-          // Keep clear of Central Monumental Plaza roundabout (r <= 50m)
-          if (Math.hypot(lx, lz) < 52) continue;
+    // DENSE 9-RING RADIAL + INFILL URBAN GENERATOR (Fills every district into a true Dubai skyline!)
+    const ringSpecs = [
+      { rMin: 132, rMax: 195, count: 34, hMin: 120, hMax: 275, wMin: 24, wMax: 38, tier: 0 }, // Inner Burj Canyon Mega-Towers
+      { rMin: 205, rMax: 275, count: 48, hMin: 95,  hMax: 225, wMin: 22, wMax: 36, tier: 0 }, // Downtown High-Rise Belt
+      { rMin: 282, rMax: 348, count: 64, hMin: 72,  hMax: 175, wMin: 22, wMax: 34, tier: 0 }, // Inner Tram-Boulevard Wall
+      { rMin: 414, rMax: 472, count: 78, hMin: 56,  hMax: 145, wMin: 22, wMax: 34, tier: 1 }, // Outer Tram-Boulevard Wall
+      { rMin: 478, rMax: 545, count: 86, hMin: 42,  hMax: 118, wMin: 20, wMax: 34, tier: 1 }, // Midtown Mixed Skyscrapers
+      { rMin: 552, rMax: 635, count: 96, hMin: 32,  hMax: 96,  wMin: 20, wMax: 32, tier: 1 }, // Inner Ring Expressway Towers
+      { rMin: 714, rMax: 775, count: 92, hMin: 24,  hMax: 72,  wMin: 20, wMax: 32, tier: 2 }, // Outer Ring Luxury Mid-Rises
+      { rMin: 780, rMax: 832, count: 88, hMin: 15,  hMax: 46,  wMin: 18, wMax: 30, tier: 2 }  // Outer Boulevard Villas & Retail
+    ];
 
-          const s1 = this.hash2(bx * 41 + si * 11, bz * 37 - si * 17);
-          const s2 = this.hash2(bx * 19 - si * 7,  bz * 53 + si * 23);
-          const archStyle = Math.floor(s1 * 3); // 0=Glass Skyscraper, 1=Stepped Soviet-Modernist, 2=Savanna Commercial
+    const placedBuildings = [];
+    for (const rs of ringSpecs) {
+      for (let idx = 0; idx < rs.count; idx++) {
+        const s1 = this.hash2(idx * 37 + rs.tier * 101 + Math.round(rs.rMin), rs.tier * 59 + idx * 17);
+        const s2 = this.hash2(idx * 23 - rs.tier * 41 + Math.round(rs.rMax), idx * 71 + rs.tier * 13);
+        const s3 = this.hash2(idx * 53 + 7 + Math.round(rs.rMin), rs.tier * 83 - idx * 29);
 
-          const bw = isDowntown ? (22 + s2 * 14) : (isMidtown ? (20 + s2 * 12) : (18 + s2 * 12));
-          const bd = isDowntown ? (22 + s1 * 12) : (isMidtown ? (18 + s1 * 12) : (16 + s1 * 12));
-          const bh = isDowntown ? (34 + s2 * 48) : (isMidtown ? (18 + s2 * 26) : (11 + s2 * 15));
+        const ang = (idx / rs.count) * Math.PI * 2 + (s1 - 0.5) * (Math.PI * 0.65 / rs.count);
+        const rad = rs.rMin + s2 * (rs.rMax - rs.rMin);
+        const lx = Math.cos(ang) * rad;
+        const lz = Math.sin(ang) * rad;
+        const bw = rs.wMin + s1 * (rs.wMax - rs.wMin);
+        const bd = rs.wMin + s3 * (rs.wMax - rs.wMin);
+        const footRad = Math.hypot(bw, bd) * 0.46;
 
-          const bMat = (archStyle === 0 || (isDowntown && si === 0))
-            ? towerMats[Math.floor(s2 * 3)]
-            : towerMats[3 + Math.floor(s1 * 3)];
+        if (Math.abs(lx) > hs - 12 || Math.abs(lz) > hs - 12) continue;
+        if (!isRoadClear(lx, lz, footRad + 1.8)) continue;
+        let overlap = false;
+        for (const sz of sigZones) {
+          if (Math.hypot(lx - sz.x, lz - sz.z) < sz.r + footRad) { overlap = true; break; }
+        }
+        if (overlap) continue;
+        for (const pb of placedBuildings) {
+          if (Math.hypot(lx - pb.x, lz - pb.z) < pb.r + footRad + 3.2) { overlap = true; break; }
+        }
+        if (overlap) continue;
 
-          // Main tower volume
-          const tower = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), bMat);
-          tower.position.set(lx, bh * 0.5, lz);
-          tower.castShadow = true; tower.receiveShadow = true;
-          grp.add(tower);
+        const bh = rs.hMin + Math.pow(s2, 0.82) * (rs.hMax - rs.hMin);
+        const rotY = (s3 > 0.25) ? -ang : 0;
+        const shapeRoll = s1; // 0..0.58 Box Tower, 0.58..0.82 Hex Prism, 0.82..1.0 Cylindrical Glass Spire!
+        const isHex = (shapeRoll > 0.58 && shapeRoll <= 0.82);
+        const isCyl = (shapeRoll > 0.82);
+        const matIdx = rs.tier === 0 ? Math.floor(s3 * 5) : Math.floor(s3 * towerMatKeys.length);
+        const [mKey, mMat] = towerMatKeys[matIdx % towerMatKeys.length];
 
-          // Stepped upper crown for Soviet-modernist & sleek downtown towers!
-          let topY = bh;
-          if (bh > 24 && s1 > 0.32) {
-            const topH = 6 + s2 * 12;
-            const topW = bw * 0.66, topD = bd * 0.66;
-            const upper = new THREE.Mesh(new THREE.BoxGeometry(topW, topH, topD), archStyle === 0 ? matGlassTeal : matGoldSand);
-            upper.position.set(lx, bh + topH * 0.5, lz);
-            grp.add(upper);
-            topY = bh + topH;
-          }
+        // Ground-floor wide urban podium base (connects buildings visually into dense Dubai streetscapes!)
+        if (bh > 30) {
+          pushInst("t_pod", geoUnitBox, matSandB, lx, 3.8, lz, 0, rotY, 0, bw + 4.8, 7.6, bd + 4.8);
+        }
 
-          // Rooftop details: Helipad, Radio Spire, Water Tower, or AC Penthouse!
-          if (topY > 48 && si === 0) {
-            // Rooftop Helipad with glowing 'H' & corner beacons
-            pushInst("c_heli_pad", geoUnitCyl, matConcDk, lx, topY + 0.25, lz, 0, 0, 0, Math.min(bw, bd) * 0.52, 0.45, Math.min(bw, bd) * 0.52);
-            pushInst("c_heli_h", geoUnitBox, matAmberGlow, lx, topY + 0.52, lz, 0, 0, 0, 4.4, 0.08, 0.85);
-            pushInst("c_heli_h", geoUnitBox, matAmberGlow, lx - 2.0, topY + 0.52, lz, 0, 0, 0, 0.85, 0.08, 5.0);
-            pushInst("c_heli_h", geoUnitBox, matAmberGlow, lx + 2.0, topY + 0.52, lz, 0, 0, 0, 0.85, 0.08, 5.0);
-          } else if (topY > 36 && s2 > 0.52) {
-            // Tall Radio Spire + red aviation beacon
-            pushInst("c_spire", geoUnitCyl, matPole, lx, topY + 7.5, lz, 0, 0, 0, 0.35, 15.0, 0.35);
-            pushInst("c_spire_r", geoLampOrb, matRedL, lx, topY + 15.2, lz, 0, 0, 0, 1.4, 1.4, 1.4);
-          } else if (s1 > 0.58) {
-            // Rooftop Water Tower
-            pushInst("c_wt_leg", geoUnitCyl, matPole, lx - 2.2, topY + 1.4, lz - 2.2, 0, 0, 0, 0.4, 2.8, 0.4);
-            pushInst("c_wt_leg", geoUnitCyl, matPole, lx + 2.2, topY + 1.4, lz + 2.2, 0, 0, 0, 0.4, 2.8, 0.4);
-            pushInst("c_wt_tank", geoUnitCyl, matConc, lx, topY + 4.2, lz, 0, 0, 0, 4.2, 3.4, 4.2);
+        // Primary Tower Volume (Instanced!)
+        if (isCyl) {
+          pushInst(mKey + "_cyl", geoUnitCyl, mMat, lx, bh * 0.5, lz, 0, rotY, 0, bw * 0.96, bh, bw * 0.96);
+        } else if (isHex) {
+          pushInst(mKey + "_hex", geoHexCyl, mMat, lx, bh * 0.5, lz, 0, rotY, 0, bw, bh, bw);
+        } else {
+          pushInst(mKey + "_box", geoUnitBox, mMat, lx, bh * 0.5, lz, 0, rotY, 0, bw, bh, bd);
+        }
+
+        // Stepped Upper Setback Crown!
+        let topY = bh;
+        if (bh > 30 && s1 > 0.22) {
+          const topH = 12 + s2 * 30;
+          const [cKey, cMat] = towerMatKeys[(matIdx + 2) % 5];
+          if (isCyl) {
+            pushInst(cKey + "_cyl", geoUnitCyl, cMat, lx, bh + topH * 0.5, lz, 0, rotY, 0, bw * 0.62, topH, bw * 0.62);
+          } else if (isHex) {
+            pushInst(cKey + "_hex", geoHexCyl, cMat, lx, bh + topH * 0.5, lz, 0, rotY, 0, bw * 0.66, topH, bw * 0.66);
           } else {
-            // Rooftop AC Penthouse Box
-            pushInst("c_ac", geoUnitBox, matConcDk, lx + 2.0, topY + 1.2, lz - 1.5, 0, 0, 0, 5.2, 2.4, 4.0);
+            pushInst(cKey + "_box", geoUnitBox, cMat, lx, bh + topH * 0.5, lz, 0, rotY, 0, bw * 0.68, topH, bd * 0.68);
           }
-
-          // Instanced glowing multi-floor window bands!
-          const winKey = (archStyle === 0) ? "c_win_c" : "c_win_w";
-          const winMat = (archStyle === 0) ? matWinCyan : matWinLit;
-          const bandCount = Math.min(6, Math.max(2, Math.floor(bh / 8.5)));
-          for (let fl = 1; fl <= bandCount; fl++) {
-            const fy = fl * (bh / (bandCount + 1));
-            pushInst(winKey, geoUnitBox, winMat, lx, fy, lz, 0, 0, 0, bw + 0.36, 1.35, bd + 0.36);
-          }
-
-          // Ground-floor shaded shopfront canopy!
-          const canMat = canopyMats[(Math.abs(bx * 3 + bz + si)) % canopyMats.length];
-          pushInst("c_can_" + ((Math.abs(bx * 3 + bz + si)) % 3), geoUnitBox, canMat, lx, 3.6, lz, 0, 0, 0, bw + 3.2, 0.42, bd + 3.2);
-
-          // Vibrant glowing facade / rooftop billboards on prominent towers
-          if ((isDowntown || si === 0) && s2 > 0.42) {
-            const bmIdx = Math.floor(s1 * 4) % 4;
-            const facingX = (si % 2 === 0);
-            pushInst("c_bill_" + bmIdx, geoUnitBox, billMats[bmIdx],
-              lx + (facingX ? (bw * 0.5 + 0.4) : 0),
-              Math.min(bh - 3.5, 14 + s2 * 16),
-              lz + (facingX ? 0 : (bd * 0.5 + 0.4)),
-              0, 0, 0,
-              facingX ? 0.5 : Math.min(12, bw * 0.65),
-              3.4,
-              facingX ? Math.min(12, bd * 0.65) : 0.5
-            );
-          }
-
-          this.buildingColliders.push({
-            minX: zc.cx + lx - bw * 0.5, maxX: zc.cx + lx + bw * 0.5,
-            minZ: zc.cz + lz - bd * 0.5, maxZ: zc.cz + lz + bd * 0.5,
-            yMin: baseY - 2, yMax: baseY + topY + 1, label: "Zolotoy Tower"
-          });
+          topY = bh + topH;
         }
+
+        // Rooftop Spire, Helipad, or Illuminated Crown Frame!
+        if (topY > 105 && s2 > 0.36) {
+          const spH = 22 + s1 * 38;
+          pushInst("c_spire", geoUnitCyl, matTitanium, lx, topY + spH * 0.5, lz, 0, 0, 0, 0.75, spH, 0.75);
+          pushInst("c_spire_r", geoLampOrb, matRedL, lx, topY + spH + 0.6, lz, 0, 0, 0, 2.3, 2.3, 2.3);
+        } else if (topY > 55 && s3 > 0.55) {
+          pushInst("c_heli_pad", geoUnitCyl, matConcDk, lx, topY + 0.3, lz, 0, 0, 0, Math.min(bw, bd) * 0.50, 0.55, Math.min(bw, bd) * 0.50);
+          pushInst("c_heli_h", geoUnitBox, matAmberGlow, lx, topY + 0.62, lz, 0, rotY, 0, 4.6, 0.10, 0.9);
+        }
+
+        // Illuminated Window Bands (Dynamic Night Glow!)
+        const useCyan = (matIdx <= 3);
+        const winKey = useCyan ? "c_win_c" : "c_win_w";
+        const winMat = useCyan ? matWinCyan : matWinLit;
+        const bands = Math.min(8, Math.max(2, Math.floor(bh / 14)));
+        for (let fl = 1; fl <= bands; fl++) {
+          const fy = fl * (bh / (bands + 1));
+          if (isCyl) {
+            pushInst(winKey + "_y", geoUnitCyl, winMat, lx, fy, lz, 0, rotY, 0, bw * 0.98 + 0.4, 2.0, bw * 0.98 + 0.4);
+          } else if (isHex) {
+            pushInst(winKey + "_h", geoHexCyl, winMat, lx, fy, lz, 0, rotY, 0, bw + 0.45, 2.0, bw + 0.45);
+          } else {
+            pushInst(winKey, geoUnitBox, winMat, lx, fy, lz, 0, rotY, 0, bw + 0.45, 2.0, bd + 0.45);
+          }
+        }
+
+        // Glowing Neon Crown Trim + Ground Luxury Awning
+        const neonIdx = Math.floor(s1 * 4) % 4;
+        pushInst("c_bill_" + neonIdx, geoUnitBox, billMats[neonIdx], lx, bh - 0.8, lz, 0, rotY, 0, (isHex || isCyl ? bw * 0.82 : bw) + 0.6, 0.85, (isHex || isCyl ? bw * 0.82 : bd) + 0.6);
+        const canIdx = idx % 3;
+        pushInst("c_can_" + canIdx, geoUnitBox, canopyMats[canIdx], lx, 4.4, lz, 0, rotY, 0, bw + 5.6, 0.48, bd + 5.6);
+
+        placedBuildings.push({ x: lx, z: lz, r: footRad });
+        const colHalf = Math.max(bw, bd) * 0.48;
+        this.buildingColliders.push({
+          minX: zc.cx + lx - colHalf, maxX: zc.cx + lx + colHalf,
+          minZ: zc.cz + lz - colHalf, maxZ: zc.cz + lz + colHalf,
+          yMin: baseY - 2, yMax: baseY + topY + 2, label: "Zolotoy Skyscraper"
+        });
       }
     }
 
     // ------------------------------------------------------------------------
-    // 4. BOULEVARD STREETSCAPE (Instanced Trees, Crosswalks, Streetlamps,
-    //    Traffic-Light Gantries & Parked Roadside Cars!)
+    // 5. BOULEVARD & RING EXPRESSWAY LIGHTING, PALM AVENUES & ROADSIDE LIFE
     // ------------------------------------------------------------------------
-    const aveCoordsAll = [-360, -240, -120, 0, 120, 240, 360];
-    for (let ai = 0; ai < aveCoordsAll.length; ai++) {
-      const ix = aveCoordsAll[ai];
-      for (let aj = 0; aj < aveCoordsAll.length; aj++) {
-        const iz = aveCoordsAll[aj];
-        if (Math.hypot(ix, iz) < 55) continue;
-
-        // Tall dual-arm streetlamps at corners
-        pushInst("c_pole", geoUnitCyl, matPole, ix + 9.4, 3.6, iz + 9.4, 0, 0, 0, 0.24, 7.2, 0.24);
-        pushInst("c_pole", geoUnitBox, matPole, ix + 8.3, 7.1, iz + 9.4, 0, 0, 0, 2.4, 0.16, 0.16);
-        pushInst("c_lamp", geoLampOrb, matLamp, ix + 7.2, 7.0, iz + 9.4);
-
-        // Zebra crosswalks on all 4 arms of every intersection (skip overpass center piers)
-        const isOvCenter = (ix === 0 && iz === -120) || (ix === 120 && iz === 0);
-        if (!isOvCenter) {
-          for (let zs = -2; zs <= 2; zs++) {
-            const offZ = zs * 2.1;
-            pushInst("c_zebra", geoUnitBox, matWhite, ix + offZ, 0.05, iz + 10.5, 0, 0, 0, 0.85, 0.05, 3.4);
-            pushInst("c_zebra", geoUnitBox, matWhite, ix + offZ, 0.05, iz - 10.5, 0, 0, 0, 0.85, 0.05, 3.4);
-            pushInst("c_zebra", geoUnitBox, matWhite, ix + 10.5, 0.05, iz + offZ, 0, 0, 0, 3.4, 0.05, 0.85);
-            pushInst("c_zebra", geoUnitBox, matWhite, ix - 10.5, 0.05, iz + offZ, 0, 0, 0, 3.4, 0.05, 0.85);
-          }
-        }
-
-        // Traffic-light gantry at downtown/midtown intersections!
-        if (Math.abs(ix) <= 240 && Math.abs(iz) <= 240 && !isOvCenter) {
-          pushInst("c_pole", geoUnitCyl, matPole, ix - 9.2, 3.0, iz - 9.2, 0, 0, 0, 0.22, 6.0, 0.22);
-          pushInst("c_pole", geoUnitBox, matPole, ix - 6.0, 5.75, iz - 9.2, 0, 0, 0, 6.6, 0.18, 0.18);
-          pushInst("c_sig",  geoUnitBox, matDark, ix - 4.2, 5.55, iz - 9.2, 0, 0, 0, 0.55, 1.35, 0.45);
-          const isGrn = ((ix + iz) % 240 === 0);
-          pushInst(isGrn ? "c_sig_g" : "c_sig_r", geoLampOrb, isGrn ? matGrnL : matRedL, ix - 4.2, isGrn ? 5.25 : 5.85, iz - 8.92, 0, 0, 0, 0.55, 0.55, 0.55);
-        }
-
-        // Boulevard savanna palms & acacia shade trees lining sidewalks!
-        if ((ai + aj) % 2 === 0) addPalmAt(ix + 11.4, iz - 11.4, 1.0, ai * 0.7);
-        else addAcaciaAt(ix + 11.4, iz - 11.4, 0.92);
-        // Mid-block boulevard trees & parked roadside cars along avenues!
-        if (ai < aveCoordsAll.length - 1) {
-          const midX = ix + 60;
-          if (Math.hypot(midX, iz) > 54 && !(iz === -120 && Math.abs(midX) < 95)) {
-            addAcaciaAt(midX, iz + 11.2, 0.85);
-            addPalmAt(midX - 24, iz - 11.2, 0.95, aj);
-            // Parked roadside car neatly tucked on sidewalk curb!
-            if ((ai + aj) % 2 === 0) {
-              const pColKey = "c_pcar_" + ((ai * 3 + aj) % 4);
-              const pColMat = [matCanopy1, matCanopy2, matCanopy3, matConc][((ai * 3 + aj) % 4)];
-              pushInst(pColKey, geoUnitBox, pColMat, midX + 18, 0.68, iz + 8.6, 0, 0, 0, 4.2, 0.78, 1.82);
-              pushInst("c_pcar_cab", geoUnitBox, matDark, midX + 18, 1.30, iz + 8.6, 0, 0, 0, 2.2, 0.58, 1.62);
-            }
-          }
-        }
+    for (let ri = 0; ri < 64; ri++) {
+      const a = (ri / 64) * Math.PI * 2;
+      const ca = Math.cos(a), sa = Math.sin(a);
+      const rOut = ringR + 13.2, rIn = ringR - 13.2;
+      pushInst("c_pole", geoUnitCyl, matPole, ca * rOut, 4.5, sa * rOut, 0, 0, 0, 0.28, 9.0, 0.28);
+      pushInst("c_lamp", geoLampOrb, matLamp, ca * (rOut - 1.4), 8.9, sa * (rOut - 1.4), 0, 0, 0, 1.4, 1.4, 1.4);
+      if (ri % 2 === 0) {
+        addPalmAt(ca * (rOut + 5.2), sa * (rOut + 5.2), 1.15, a);
+        pushInst("c_pole", geoUnitCyl, matPole, ca * rIn, 4.5, sa * rIn, 0, 0, 0, 0.28, 9.0, 0.28);
+        pushInst("c_lamp", geoLampOrb, matLamp, ca * (rIn + 1.4), 8.9, sa * (rIn + 1.4), 0, 0, 0, 1.4, 1.4, 1.4);
+      }
+    }
+    for (let d = -800; d <= 800; d += 64) {
+      if (Math.abs(d) < 115) continue;
+      for (const side of [-13.5, 13.5]) {
+        pushInst("c_pole", geoUnitCyl, matPole, side, 4.4, d, 0, 0, 0, 0.26, 8.8, 0.26);
+        pushInst("c_lamp", geoLampOrb, matLamp, side * 0.88, 8.7, d, 0, 0, 0, 1.35, 1.35, 1.35);
+        pushInst("c_pole", geoUnitCyl, matPole, d, 4.4, side, 0, 0, 0, 0.26, 8.8, 0.26);
+        pushInst("c_lamp", geoLampOrb, matLamp, d, 8.7, side * 0.88, 0, 0, 0, 1.35, 1.35, 1.35);
+      }
+      if (Math.abs(d) > 140 && Math.abs(Math.abs(d) - R) > 40 && Math.abs(Math.abs(d) - ringR) > 40) {
+        addPalmAt(17.5, d, 1.08, d);
+        addPalmAt(-17.5, d, 1.08, -d);
+        addPalmAt(d, 17.5, 1.08, d);
+        addPalmAt(d, -17.5, 1.08, -d);
       }
     }
 
     // ------------------------------------------------------------------------
-    // 5. TRAM RAIL LOOP (R = 240m) + 4 COVERED TRAM STATION PLATFORMS!
+    // 6. CURVED TRAM STEEL RAILS (R = 380m, 75m Rounded Corners!) + 4 STATIONS
     // ------------------------------------------------------------------------
-    const R = zc.tramRadius;
-    for (const side of [-1, 1]) {
+    const Ls = hTram * 2.0;
+    const Lc = Math.PI * 0.5 * rc;
+    const tramPerim = (Ls + Lc) * 4.0;
+    const railSamples = 180;
+    const pA = { x: 0, z: 0 }, pB = { x: 0, z: 0 };
+    for (let i = 0; i < railSamples; i++) {
+      this._sampleTramTrack((i / railSamples) * tramPerim, R, rc, pA);
+      this._sampleTramTrack(((i + 1) / railSamples) * tramPerim, R, rc, pB);
+      const dx = pB.x - pA.x, dz = pB.z - pA.z;
+      const segL = Math.hypot(dx, dz) + 0.12;
+      const yawSeg = Math.atan2(dx, dz);
+      const nx = Math.cos(yawSeg), nz = -Math.sin(yawSeg);
+      const mx = (pA.x + pB.x) * 0.5, mz = (pA.z + pB.z) * 0.5;
       for (const railOff of [-0.75, 0.75]) {
-        const ns = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.10, R * 2 + 2), matRail);
-        ns.position.set(side * R + railOff, 0.06, 0); grp.add(ns);
-        const ew = new THREE.Mesh(new THREE.BoxGeometry(R * 2 + 2, 0.10, 0.16), matRail);
-        ew.position.set(0, 0.06, side * R + railOff); grp.add(ew);
+        pushInst("c_rail", geoUnitBox, matRail, mx + nx * railOff, 0.06, mz + nz * railOff, 0, yawSeg, 0, 0.16, 0.10, segL);
+      }
+      if (i % 3 === 0) {
+        pushInst("c_pole", geoUnitCyl, matPole, mx + nx * 10.5, 3.8, mz + nz * 10.5, 0, 0, 0, 0.22, 7.6, 0.22);
       }
     }
 
-    // 4 Covered Tram Station Platforms at midpoints of the 4 sides (outer side of road so traffic & tram pass cleanly!)
+    const tramStopProgress = [
+      Ls * 0.5,
+      (Ls + Lc) + Ls * 0.5,
+      (Ls + Lc) * 2 + Ls * 0.5,
+      (Ls + Lc) * 3 + Ls * 0.5
+    ];
     const tramStations = [
-      { name: "East Plaza Station",  x:  R + 8.8, z:  0,       rotY: 0 },
-      { name: "South Metro Station", x:  0,       z:  R + 8.8, rotY: Math.PI * 0.5 },
-      { name: "West Park Station",   x: -R - 8.8, z:  0,       rotY: Math.PI },
-      { name: "North Tower Station", x:  0,       z: -R - 8.8, rotY: -Math.PI * 0.5 }
+      { name: "Mahiba Mall Station",      x:  R + 10.2, z:  0,         rotY: 0 },
+      { name: "Burj Al-Steppe Station",   x:  0,        z:  R + 10.2,  rotY: Math.PI * 0.5 },
+      { name: "West Galleria Station",    x: -R - 10.2, z:  0,         rotY: Math.PI },
+      { name: "Silver Directive Station", x:  0,        z: -R - 10.2,  rotY: -Math.PI * 0.5 }
     ];
     for (const st of tramStations) {
       const sGrp = new THREE.Group();
       sGrp.position.set(st.x, 0, st.z);
       sGrp.rotation.y = st.rotY;
-      const plat = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.42, 26.0), matConc);
-      plat.position.set(0, 0.21, 0); plat.receiveShadow = true; sGrp.add(plat);
-      const edgeLine = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.05, 25.8), matAmberGlow);
-      edgeLine.position.set(-1.95, 0.44, 0); sGrp.add(edgeLine);
-      // Glass & steel cantilevered shelter canopy
-      for (const pz of [-9.5, 0, 9.5]) {
-        const col = new THREE.Mesh(new THREE.BoxGeometry(0.28, 3.6, 0.28), matPole);
-        col.position.set(1.4, 2.0, pz); sGrp.add(col);
+      const plat = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.44, 30.0), matTitanium);
+      plat.position.set(0, 0.22, 0); sGrp.add(plat);
+      const edgeLine = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 29.8), matAmberGlow);
+      edgeLine.position.set(-2.15, 0.46, 0); sGrp.add(edgeLine);
+      for (const pz of [-11, 0, 11]) {
+        const col = new THREE.Mesh(new THREE.BoxGeometry(0.30, 3.8, 0.30), matPole);
+        col.position.set(1.5, 2.1, pz); sGrp.add(col);
       }
-      const backGlass = new THREE.Mesh(new THREE.BoxGeometry(0.14, 2.8, 20.0), matGlassTeal);
-      backGlass.position.set(1.55, 1.85, 0); sGrp.add(backGlass);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.26, 23.0), matConcDk);
-      roof.position.set(0.1, 3.85, 0); sGrp.add(roof);
-      const roofLight = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.12, 19.0), matLamp);
-      roofLight.position.set(-0.4, 3.68, 0); sGrp.add(roofLight);
-      // Glowing Route Sign Pylon
-      const signBox = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.25, 4.6), matCyanGlow);
-      signBox.position.set(-1.4, 4.55, 0); sGrp.add(signBox);
-      // Station benches
-      for (const bz of [-5.2, 5.2]) {
-        const bch = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.48, 3.2), matWoodBench);
-        bch.position.set(0.55, 0.65, bz); sGrp.add(bch);
-      }
+      const backGlass = new THREE.Mesh(new THREE.BoxGeometry(0.14, 3.0, 24.0), matGlassTeal);
+      backGlass.position.set(1.65, 1.95, 0); sGrp.add(backGlass);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.28, 27.0), matConcDk);
+      roof.position.set(0.1, 4.05, 0); sGrp.add(roof);
+      const roofLight = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.14, 22.0), matLamp);
+      roofLight.position.set(-0.4, 3.88, 0); sGrp.add(roofLight);
+      const signBox = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.25, 5.4), matCyanGlow);
+      signBox.position.set(-1.5, 4.75, 0); sGrp.add(signBox);
       grp.add(sGrp);
     }
 
-    // v18.1 GIANT ILLUMINATED LORE & EASTER-EGG BILLBOARDS ACROSS ZOLOTOY METROPOLIS!
-    const makeBillboardTex = (bg, accent, topTag, headline, subline) => {
-      const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256;
-      const ctx = cv.getContext("2d");
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, 512, 256);
-      ctx.strokeStyle = accent; ctx.lineWidth = 10; ctx.strokeRect(8, 8, 496, 240);
-      ctx.fillStyle = accent; ctx.fillRect(14, 14, 484, 42);
-      ctx.fillStyle = "#0a0d12"; ctx.font = "900 22px monospace"; ctx.textAlign = "center";
-      ctx.fillText(topTag, 256, 43);
-      ctx.fillStyle = "#ffffff"; ctx.font = "900 42px sans-serif";
-      ctx.fillText(headline, 256, 134);
-      ctx.fillStyle = accent; ctx.font = "bold 22px monospace";
-      ctx.fillText(subline, 256, 198);
-      return new THREE.CanvasTexture(cv);
-    };
+    // ------------------------------------------------------------------------
+    // 7. 12 GIANT DOUBLE-SIDED READABLE BILLBOARDS (ZERO MIRRORING, AUTO-FIT TEXT!)
+    // ------------------------------------------------------------------------
     const adDefs = [
-      [  392,  218, -1.57, "#1b1410", "#ffd166", "🍺 OFFICIAL OBLAST WATERING HOLE", "JAMES MAY'S PUB", "WARM BITTER • CHEESE • ZERO SPEEDING"],
-      [ -392,  218,  1.57, "#111f14", "#4ade80", "🚜 DIDDLY SQUAT EAST", "CLARKSON'S FARM", "SPEED & POWER PRODUCE — KEEP OUT!"],
-      [  392, -218, -1.57, "#24150e", "#fb923c", "🏜 HIGH-ALTITUDE CRASH ZONE", "HAMMOND'S MESA", "NOW WITH 14% MORE ROLLOVERS!"],
-      [ -392, -218,  1.57, "#190c26", "#f472b6", "🪩 NIGHTLIFE DISTRICT • 124 BPM", "DISCO ZOLOTOY", "OPEN 24/7 — NEON SYNTHS & VIBES"],
-      [  218,  392,  3.14, "#0d1b2a", "#38bdf8", "🛡 SILVER DIRECTIVE COASTAL DEFENSE", "EINHEIT MECHA CORPS", "PROTECTING ZOLOTOY FROM THE ABYSS"],
-      [ -218,  392,  3.14, "#18181b", "#facc15", "🏁 5.6 KM INTERNATIONAL TRACK", "ZOLOTOY GP CIRCUIT", "FREE PIT GARAGE & CAR WASH ON-SITE!"],
-      [  218, -392,  0.0,  "#1c1917", "#ef4444", "🛞 BUILT FOR SIBERIAN MUD", "VOLGAWORKS TIRES", "NOW AVAILABLE WITH MUD & SNOW COAT"],
-      [ -218, -392,  0.0,  "#0f172a", "#2dd4bf", "🚗 IMPORT TUNING & DYNO", "ZOLOTOY MOTORS", "R35 GT-R • LADA • ARMORED SURPLUS"]
+      [  635,  140, -1.57, "#091524", "#00f0ff", "CROWN OF THE GOLDEN SAVANNA", "BURJ MAHIBA • 828M", "OBSERVATION DECK • SKY-LOUNGE OPEN 24/7"],
+      [ -635,  140,  1.57, "#1b1410", "#ffd166", "STRANDED MOTORING JOURNALISTS", "JAMES MAY'S PUB", "WARM BITTER • CHEESE • ZERO SPEEDING"],
+      [  635, -140, -1.57, "#111f14", "#4ade80", "DIDDLY SQUAT OBLAST", "CLARKSON'S FARM", "CRYPTID-FREE SANCTUARY — MIND THE SHEEP!"],
+      [ -635, -140,  1.57, "#24150e", "#fb923c", "HIGH-ALTITUDE DESERT SANCTUARY", "HAMMOND'S MESA", "SAFE FROM THE ANCIENT SANDWYRM!"],
+      [  140,  635,  3.14, "#0d1b2a", "#38bdf8", "SOUTHERN DEFENSE PACT", "PROJECT EINHEIT", "68M TITAN SHIELD AGAINST THE ABYSS"],
+      [ -140,  635,  3.14, "#1a0b24", "#f472b6", "TAX-FREE LUXURY MEGAMALL", "THE MAHIBA MALL", "GOLD SOUK • AQUARIUM • MARINA SKI DOME"],
+      [  140, -635,  0.0,  "#18181b", "#facc15", "5.6 KM INTERNATIONAL CIRCUIT", "ZOLOTOY GP CIRCUIT", "FREE PIT GARAGE & CAR WASH ON-SITE!"],
+      [ -140, -635,  0.0,  "#141a10", "#a3e635", "DIRECTIVE 140 QUARANTINE", "SITE-140 EXCLUSION", "FORMER VOSTOCHNY COMBINE — DO NOT ENTER"],
+      [  490,  490, -2.35, "#0f221a", "#2de08b", "SOUTHERN DEFENSE COOPERATIVE", "OSTROV TROPIKA", "SAWAH RICE • RUBBER • HARIMAU ARMOR"],
+      [ -490,  490,  2.35, "#1f120d", "#f97316", "SCHRECKENSFURST 140A4", "SILVER DIRECTIVE", "EMP-SHIELDED • APS BUNKER ON TRACKS"],
+      [  490, -490, -0.78, "#1c1917", "#ef4444", "BUILT FOR SIBERIAN MUD", "VOLGAWORKS TIRES", "MUD, SNOW & SAND COMPOUNDS IN GARAGE"],
+      [ -490, -490,  0.78, "#0f172a", "#2dd4bf", "IMPORT TUNING & DYNO", "ZOLOTOY MOTORS", "R35 GT-R • LADA • ARMORED SURPLUS"]
     ];
     for (const [bx, bz, rotY, bg, acc, tag, hl, sub] of adDefs) {
       const bGrp = new THREE.Group();
       bGrp.position.set(bx, 0, bz);
       bGrp.rotation.y = rotY;
-      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.72, 18.0, 8), matPole);
-      pole.position.set(0, 9.0, 0); bGrp.add(pole);
-      const frame = new THREE.Mesh(new THREE.BoxGeometry(19.6, 10.2, 0.85), matDark);
-      frame.position.set(0, 20.5, 0); bGrp.add(frame);
-      const tex = makeBillboardTex(bg, acc, tag, hl, sub);
-      const faceMat = new THREE.MeshBasicMaterial({ map: tex });
-      const frontFace = new THREE.Mesh(new THREE.PlaneGeometry(18.8, 9.4), faceMat);
-      frontFace.position.set(0, 20.5, 0.45); bGrp.add(frontFace);
-      const backFace = new THREE.Mesh(new THREE.PlaneGeometry(18.8, 9.4), faceMat);
-      backFace.position.set(0, 20.5, -0.45); backFace.rotation.y = Math.PI; bGrp.add(backFace);
+      const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.85, 22.0, 8), matPole);
+      pole.position.set(0, 11.0, 0); bGrp.add(pole);
+      const board = this._makeLoreSignMesh(24.0, 11.5, bg, acc, tag, hl, sub);
+      board.position.set(0, 25.0, 0);
+      bGrp.add(board);
       grp.add(bGrp);
     }
 
-        // Finalize all batched InstancedMeshes for Zolotoy City!
+    // Finalize all batched InstancedMeshes for Zolotoy City!
     for (const bk of instMap.values()) {
       const cnt = bk.mats.length;
       if (cnt === 0) continue;
@@ -1913,84 +2541,97 @@ KK.World = class World {
     }
 
     // ------------------------------------------------------------------------
-    // 6. ARTICULATED 3-SECTION ELECTRIC TRAM + PANTOGRAPH SPARK FX!
+    // 8. PROPERLY ARTICULATED 3-CAR ELECTRIC TRAM (Smoothly Bends Around Curves!)
     // ------------------------------------------------------------------------
-    const tramGrp = new THREE.Group();
-    const matTramBody  = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.30, metalness: 0.32 });
-    const matTramTrim  = new THREE.MeshStandardMaterial({ color: 0xf8f9fa, roughness: 0.38 });
-    const matTramGold  = new THREE.MeshStandardMaterial({ color: 0xffc83d, roughness: 0.35, metalness: 0.45 });
+    const matTramBody  = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.28, metalness: 0.36 });
+    const matTramTrim  = new THREE.MeshStandardMaterial({ color: 0xf8f9fa, roughness: 0.34 });
+    const matTramGold  = new THREE.MeshStandardMaterial({ color: 0xffc83d, roughness: 0.32, metalness: 0.48 });
     const matTramGlass = new THREE.MeshStandardMaterial({ color: 0xffe8a3, emissive: 0xffc857, emissiveIntensity: 0.85, roughness: 0.2 });
     const matSpark     = new THREE.MeshBasicMaterial({ color: 0x80f8ff });
 
-    for (const czOff of [-9.4, 0, 9.4]) {
-      const segLenT = (czOff === 0) ? 7.6 : 9.2;
-      const car = new THREE.Mesh(new THREE.BoxGeometry(2.72, 3.15, segLenT), matTramBody);
-      car.position.set(0, 2.08, czOff); car.castShadow = true; tramGrp.add(car);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.78, 0.58, segLenT + 0.06), matTramTrim);
-      stripe.position.set(0, 1.25, czOff); tramGrp.add(stripe);
-      const goldBand = new THREE.Mesh(new THREE.BoxGeometry(2.80, 0.16, segLenT + 0.08), matTramGold);
-      goldBand.position.set(0, 1.62, czOff); tramGrp.add(goldBand);
-      const win = new THREE.Mesh(new THREE.BoxGeometry(2.79, 1.18, segLenT - 1.1), matTramGlass);
-      win.position.set(0, 2.48, czOff); tramGrp.add(win);
+    const buildTramCar = (segLenT, isLead, isRear) => {
+      const cg = new THREE.Group();
+      const body = new THREE.Mesh(new THREE.BoxGeometry(2.74, 3.15, segLenT), matTramBody);
+      body.position.set(0, 2.08, 0); body.castShadow = true; cg.add(body);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(2.80, 0.58, segLenT + 0.06), matTramTrim);
+      stripe.position.set(0, 1.25, 0); cg.add(stripe);
+      const goldBand = new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.16, segLenT + 0.08), matTramGold);
+      goldBand.position.set(0, 1.62, 0); cg.add(goldBand);
+      const win = new THREE.Mesh(new THREE.BoxGeometry(2.81, 1.18, segLenT - 1.1), matTramGlass);
+      win.position.set(0, 2.48, 0); cg.add(win);
       const bogie = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.55, segLenT - 1.8), matDark);
-      bogie.position.set(0, 0.35, czOff); tramGrp.add(bogie);
-    }
-    for (const jz of [-4.3, 4.3]) {
-      const bellows = new THREE.Mesh(new THREE.BoxGeometry(2.1, 2.65, 1.4), matDark);
-      bellows.position.set(0, 1.98, jz); tramGrp.add(bellows);
-    }
-    // Pantograph + flashing electric spark mesh!
-    const panto = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 0.22), matRail);
-    panto.position.set(0, 4.2, 8.8); tramGrp.add(panto);
-    const sparkMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), matSpark);
-    sparkMesh.position.set(0, 4.85, 8.8);
-    sparkMesh.visible = false;
-    tramGrp.add(sparkMesh);
-    // Glowing destination headsign + twin headlights + red tail lamps
-    const destSign = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.36, 0.14), matAmberGlow);
-    destSign.position.set(0, 3.25, 14.04); tramGrp.add(destSign);
-    for (const hx of [-0.88, 0.88]) {
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.14), matLamp);
-      hl.position.set(hx, 1.12, 14.04); tramGrp.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.14), matRedL);
-      tl.position.set(hx, 1.12, -14.04); tramGrp.add(tl);
-    }
-    grp.add(tramGrp);
+      bogie.position.set(0, 0.35, 0); cg.add(bogie);
+      let sparkMesh = null;
+      if (isLead) {
+        const panto = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.15, 0.22), matRail);
+        panto.position.set(0, 4.2, 0.4); cg.add(panto);
+        sparkMesh = new THREE.Mesh(new THREE.OctahedronGeometry(0.68, 0), matSpark);
+        sparkMesh.position.set(0, 4.85, 0.4); sparkMesh.visible = false; cg.add(sparkMesh);
+        const destSign = new THREE.Mesh(new THREE.BoxGeometry(1.85, 0.36, 0.14), matAmberGlow);
+        destSign.position.set(0, 3.25, segLenT * 0.5 + 0.06); cg.add(destSign);
+        for (const hx of [-0.88, 0.88]) {
+          const hl = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.14), matLamp);
+          hl.position.set(hx, 1.12, segLenT * 0.5 + 0.06); cg.add(hl);
+        }
+      }
+      if (isRear) {
+        for (const hx of [-0.88, 0.88]) {
+          const tl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.24, 0.14), matRedL);
+          tl.position.set(hx, 1.12, -segLenT * 0.5 - 0.06); cg.add(tl);
+        }
+      }
+      grp.add(cg);
+      return { mesh: cg, len: segLenT, sparkMesh, gx: zc.cx + R, gz: zc.cz, yaw: 0 };
+    };
+
+    const carLead = buildTramCar(9.4, true, false);
+    const carMid  = buildTramCar(8.2, false, false);
+    const carRear = buildTramCar(9.4, false, true);
+    const bellows1 = new THREE.Mesh(new THREE.BoxGeometry(2.18, 2.68, 1.8), matDark);
+    const bellows2 = new THREE.Mesh(new THREE.BoxGeometry(2.18, 2.68, 1.8), matDark);
+    bellows1.position.y = 1.98; bellows2.position.y = 1.98;
+    grp.add(bellows1); grp.add(bellows2);
 
     this.tramState = {
-      mesh: tramGrp, sparkMesh, cx: zc.cx, cz: zc.cz, baseY, radius: R,
-      progress: 120, speed: 17.5, curSpeed: 10.0,
+      mesh: carLead.mesh,
+      cars: [carLead, carMid, carRear],
+      carOffsets: [0, -9.8, -19.6],
+      bellows: [bellows1, bellows2],
+      sparkMesh: carLead.sparkMesh,
+      cx: zc.cx, cz: zc.cz, baseY, radius: R, cornerR: rc,
+      perim: tramPerim, stopPts: tramStopProgress,
+      progress: 140, speed: 19.5, curSpeed: 12.0,
       stopTimer: 0, lastStopIdx: -1, eBraking: false,
       sparkTimer: 0, bellCd: 0, shoveCd: 0,
-      gx: zc.cx + R, gy: baseY, gz: zc.cz, yaw: 0
+      gx: zc.cx + R, gy: baseY, gz: zc.cz, yaw: 0,
+      _pFront: { x: 0, z: 0 }, _pRear: { x: 0, z: 0 }
     };
 
     // ------------------------------------------------------------------------
-    // 7. 24 VARIED MULTI-PART AI CITY TRAFFIC CARS (Sedans, Taxis, Vans, SUVs!)
+    // 9. 40 UPGRADED AI CITY TRAFFIC VEHICLES (Ring Expressway + Cross & Diagonal Boulevards!)
     // ------------------------------------------------------------------------
     this.cityTraffic = [];
     const carColors = [0xffbe0b, 0xe63946, 0x3a86ff, 0xf1faee, 0x2a9d8f, 0x8338ec, 0xfb5607, 0xadb5bd, 0x00b4d8, 0x52b788];
-    const aveCoords = [-360, -240, -120, 120, 240, 360];
     const geoWheelC = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 6);
     geoWheelC.rotateZ(Math.PI * 0.5);
 
-    for (let c = 0; c < 24; c++) {
+    for (let c = 0; c < 40; c++) {
       const carGrp = new THREE.Group();
-      const style = c % 4; // 0=Sedan, 1=Taxi, 2=City Van, 3=SUV
+      const style = c % 4; // 0=Luxury Sedan, 1=Zolotoy Taxi, 2=City Van, 3=Savanna SUV
       const colHex = style === 1 ? 0xffc300 : carColors[c % carColors.length];
-      const cMat = new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.38, metalness: 0.38 });
-      const bLen = style === 2 ? 4.9 : (style === 3 ? 4.55 : 4.35);
-      const bH   = style === 2 ? 1.55 : (style === 3 ? 0.92 : 0.72);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.9, bH, bLen), cMat);
+      const cMat = new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.36, metalness: 0.42 });
+      const bLen = style === 2 ? 4.9 : (style === 3 ? 4.65 : 4.45);
+      const bH   = style === 2 ? 1.55 : (style === 3 ? 0.94 : 0.72);
+      const body = new THREE.Mesh(new THREE.BoxGeometry(1.92, bH, bLen), cMat);
       body.position.y = 0.34 + bH * 0.5; carGrp.add(body);
       if (style !== 2) {
-        const cabLen = style === 3 ? 2.75 : 2.15;
+        const cabLen = style === 3 ? 2.75 : 2.18;
         const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.64, cabLen), cMat);
         cabin.position.set(0, 0.34 + bH + 0.30, style === 3 ? -0.25 : -0.12); carGrp.add(cabin);
         const glass = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.44, cabLen - 0.18), matDark);
         glass.position.set(0, 0.34 + bH + 0.30, style === 3 ? -0.25 : -0.12); carGrp.add(glass);
         if (style === 1) {
-          const taxiSign = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.22, 0.28), matAmberGlow);
+          const taxiSign = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.22, 0.28), matAmberGlow);
           taxiSign.position.set(0, 0.34 + bH + 0.72, -0.05); carGrp.add(taxiSign);
         }
       } else {
@@ -2003,33 +2644,58 @@ KK.World = class World {
           wh.position.set(wx, 0.34, wz); carGrp.add(wh);
         }
       }
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.22, 0.10), matLamp);
-      hl.position.set(0, 0.76, bLen * 0.5 + 0.02); carGrp.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.20, 0.10), matRedL);
-      tl.position.set(0, 0.76, -bLen * 0.5 - 0.02); carGrp.add(tl);
+      const hl = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.24, 0.12), matCarHL);
+      hl.position.set(0, 0.76, bLen * 0.5 + 0.03); carGrp.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.22, 0.12), matRedL);
+      tl.position.set(0, 0.76, -bLen * 0.5 - 0.03); carGrp.add(tl);
       grp.add(carGrp);
 
-      const isNS = (c % 2 === 0);
-      const lane = aveCoords[Math.floor(c / 2) % aveCoords.length];
-      const dir = (c % 4 < 2) ? 1 : -1;
-      const laneOff = dir * 3.4;
-      const maxSpd = 10.5 + (c % 5) * 2.4;
-      this.cityTraffic.push({
-        mesh: carGrp, isNS, lane, dir, laneOff,
-        pos: -380 + ((c * 97) % 760),
-        speed: maxSpd, curSpeed: maxSpd,
-        bumpCd: 0, gx: zc.cx, gz: zc.cz
-      });
+      if (c < 20) {
+        // 20 Ring Expressway Cruisers smoothly following the 6-lane curved Ring Road!
+        const dir = (c % 2 === 0) ? 1 : -1;
+        const laneRing = ringR + (dir > 0 ? (3.5 + (c % 4 < 2 ? 3.4 : 0)) : -(3.5 + (c % 4 < 2 ? 3.4 : 0)));
+        const maxSpd = 18.0 + (c % 5) * 3.2; // Brisk highway cruising (65..110 km/h)!
+        this.cityTraffic.push({
+          mesh: carGrp, mode: "ring", dir, ringRad: laneRing,
+          angle: (c / 20) * Math.PI * 2,
+          speed: maxSpd, curSpeed: maxSpd,
+          bumpCd: 0, gx: zc.cx, gz: zc.cz
+        });
+      } else if (c < 32) {
+        // 12 Grand Cross Boulevard Cruisers (N-S & E-W multi-lane, routing cleanly around Burj Roundabout!)
+        const isNS = (c % 2 === 0);
+        const dir = (c % 4 < 2) ? 1 : -1;
+        const laneOff = dir * (3.8 + ((c % 3 === 0) ? 3.6 : 0));
+        const maxSpd = 13.0 + (c % 4) * 2.6;
+        this.cityTraffic.push({
+          mesh: carGrp, mode: "boulevard", isNS, lane: 0, dir, laneOff,
+          pos: ((c - 20) % 2 === 0 ? 1 : -1) * (150 + ((c * 113) % 620)),
+          speed: maxSpd, curSpeed: maxSpd,
+          bumpCd: 0, gx: zc.cx, gz: zc.cz
+        });
+      } else {
+        // 8 Diagonal Grand Avenue Cruisers!
+        const diagIdx = (c - 32) % 4;
+        const dAng = Math.PI * 0.25 + diagIdx * Math.PI * 0.5;
+        const dir = (c % 2 === 0) ? 1 : -1;
+        const maxSpd = 14.0 + (c % 3) * 2.5;
+        this.cityTraffic.push({
+          mesh: carGrp, mode: "diag", diagAng: dAng, dir, laneOff: dir * 3.8,
+          pos: 145 + ((c * 91) % 490),
+          speed: maxSpd, curSpeed: maxSpd,
+          bumpCd: 0, gx: zc.cx, gz: zc.cz
+        });
+      }
     }
 
     // ------------------------------------------------------------------------
-    // 8. 36 ANIMATED WALKING SIDEWALK PEDESTRIANS (Scatter on car proximity / horn!)
+    // 10. 48 ANIMATED SIDEWALK & PLAZA PEDESTRIANS (Scatter on car proximity / horn!)
     // ------------------------------------------------------------------------
     this.cityPeds = [];
     const shirtCols = [0x3a86ff, 0xff006e, 0xffbe0b, 0x2ec4b6, 0xf1faee, 0xfb5607, 0x8ecae6, 0x9b5de5];
     const skinMat = new THREE.MeshStandardMaterial({ color: 0xe6b89c, roughness: 0.85 });
     const pantMat = new THREE.MeshStandardMaterial({ color: 0x222831, roughness: 0.9 });
-    for (let p = 0; p < 36; p++) {
+    for (let p = 0; p < 48; p++) {
       const ped = new THREE.Group();
       const sMat = new THREE.MeshStandardMaterial({ color: shirtCols[p % shirtCols.length], roughness: 0.8 });
       const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.62, 0.28), sMat);
@@ -2046,17 +2712,24 @@ KK.World = class World {
       armR.position.set(0.32, 1.08, 0); ped.add(armR);
       grp.add(ped);
 
-      const isNS = (p % 2 === 0);
-      const lane = aveCoords[p % aveCoords.length];
-      const side = (p % 4 < 2) ? 9.4 : -9.4;
-      this.cityPeds.push({
-        mesh: ped, legL, legR, armL, armR, isNS, lane, side,
-        dir: (p % 3 === 0) ? -1 : 1,
-        pos: -360 + ((p * 43) % 720),
-        speed: 1.45 + (p % 3) * 0.35,
-        phase: p * 0.9,
-        dodgeOff: 0, dodgeVel: 0
-      });
+      if (p < 16) {
+        // 16 Strolling around the Burj Mahiba Lagoon Park Promenade!
+        this.cityPeds.push({
+          mesh: ped, legL, legR, armL, armR, mode: "plaza",
+          angle: (p / 16) * Math.PI * 2, rad: 67.5 + (p % 3) * 2.5,
+          dir: (p % 2 === 0) ? 1 : -1,
+          speed: 1.5 + (p % 3) * 0.35, phase: p * 0.8, dodgeOff: 0
+        });
+      } else {
+        const isNS = (p % 2 === 0);
+        const side = (p % 4 < 2) ? 13.5 : -13.5;
+        this.cityPeds.push({
+          mesh: ped, legL, legR, armL, armR, mode: "sidewalk", isNS, lane: 0, side,
+          dir: (p % 3 === 0) ? -1 : 1,
+          pos: (p % 2 === 0 ? 1 : -1) * (135 + ((p * 47) % 520)),
+          speed: 1.45 + (p % 3) * 0.35, phase: p * 0.9, dodgeOff: 0
+        });
+      }
     }
 
     this.rootGroup.add(grp);
@@ -2083,67 +2756,171 @@ KK.World = class World {
         deckOff = ov.deckOffY * (u * u * (3 - 2 * u));
       }
       const deckY = ov.baseY + deckOff;
-      // Allow driving UNDER the elevated span when vehicle is well below the deck (refY < deckY - 2.4)!
-      // On the low approach ramps (deckOff < 2.2m), always engage smoothly so cars climb cleanly up!
       if (deckOff > 2.2 && refY < deckY - 2.4) continue;
       return { ov, deckY, deckOff, onDeck: true, isCenterLine: absL < 0.25 };
     }
     return null;
   }
 
-  // Living Zolotoy City Simulation: Physics Tram (4 station stops, sparks, e-brake, heavy shove),
-  // 24 Yielding AI Traffic Cars & 36 Sidewalk Pedestrians (scattering when car is close or hornActive)!
-  updateZolotoyCity(dt, vehicle, audio, hornActive = false) {
+  // Living Zolotoy City Simulation: Properly Articulated Curving 3-Car Tram,
+  // 40 Yielding Ring-Road & Boulevard AI Cars, 48 Pedestrians, Burj Mahiba Night Lighting & Lore Beacons!
+  updateZolotoyCity(dt, vehicle, audio, hornActive = false, isNight = false) {
     this._hasDedicatedZolotoyCaller = true;
-    this._stepZolotoyCity(dt, vehicle, audio, hornActive);
+    this._stepZolotoyCity(dt, vehicle, audio, hornActive, isNight);
   }
 
   updateTram(dt, vehicle, audio) {
     if (this._hasDedicatedZolotoyCaller) return;
-    this._stepZolotoyCity(dt, vehicle, audio, false);
+    this._stepZolotoyCity(dt, vehicle, audio, false, false);
   }
 
-  _stepZolotoyCity(dt, vehicle, audio, hornActive = false) {
+  _stepZolotoyCity(dt, vehicle, audio, hornActive = false, isNight = false) {
     const tr = this.tramState;
-    if (!tr || !tr.mesh) return;
+    if (!tr || !tr.cars) return;
     const stepDt = Math.min(Math.max(dt || 0.016, 0.001), 0.05);
     const nowS = performance.now() * 0.001;
+    const vxP = vehicle ? vehicle.pos.x : 0;
+    const vzP = vehicle ? vehicle.pos.z : 0;
 
-    // Gentle animated fountain shimmer in Central Monumental Plaza
+    // Region-gated animations: skip off-island beacons, jets, smoke & city AI when 30-90km away!
+    if (this.site140SmugglerLamp && Math.hypot(vxP - 60000, vzP + 60000) < 12000) {
+      const flk = (Math.sin(nowS * 7.5) + Math.sin(nowS * 19.3)) > -0.35;
+      this.site140SmugglerLamp.visible = flk;
+    }
+    const nearMegaBridge = this.megaBridge && (Math.hypot(vxP - (this.megaBridge.midX || -28000), vzP - (this.megaBridge.midZ || 34000)) < 26000);
+    if (nearMegaBridge) {
+      if (this.megaBridgeStrobes && this.megaBridgeStrobes.length > 0) {
+        const alt = Math.floor(nowS * 2.8) % 2;
+        for (let i = 0; i < this.megaBridgeStrobes.length; i++) {
+          this.megaBridgeStrobes[i].visible = ((i % 2) === alt);
+        }
+      }
+      if (this.gateSearchlights && this.gateSearchlights.length > 0) {
+        for (let i = 0; i < this.gateSearchlights.length; i++) {
+          this.gateSearchlights[i].rotation.y = Math.sin(nowS * 0.55 + i * 1.9) * 0.82;
+        }
+      }
+    }
+    const nearSavanna = (Math.hypot(vxP + 68000, vzP - 68000) < 32000);
+    if (nearSavanna) {
+      if (this.ironRingBeacons && this.ironRingBeacons.length > 0) {
+        for (let i = 0; i < this.ironRingBeacons.length; i++) {
+          this.ironRingBeacons[i].visible = (((Math.floor(nowS * 1.6) + i) % 3) === 0);
+        }
+      }
+      if (this.ironRingRadars && this.ironRingRadars.length > 0) {
+        for (let i = 0; i < this.ironRingRadars.length; i++) {
+          this.ironRingRadars[i].rotation.y += stepDt * (0.75 + (i % 3) * 0.22);
+        }
+      }
+    }
+    // Step ALL Oblast Patrol/Target Aircraft (Mainland + Savanna + Tropika) — proximity-visible & respawnable!
+    if (this.reconJets && this.reconJets.length > 0) {
+      for (let i = 0; i < this.reconJets.length; i++) {
+        const j = this.reconJets[i];
+        if (j.dead) {
+          j.respawnTimer -= stepDt;
+          j.mesh.visible = false;
+          if (j.respawnTimer <= 0) {
+            j.dead = false;
+            j.hp = j.maxHp || 110;
+          }
+          continue;
+        }
+        const nearPatrol = Math.hypot(vxP - j.cx, vzP - j.cz) < (Math.max(j.rx, j.rz) + 9000);
+        j.mesh.visible = nearPatrol;
+        if (!nearPatrol) continue;
+        j.angle = (j.angle + j.angSpeed * stepDt) % (Math.PI * 2);
+        const ca = Math.cos(j.angle), sa = Math.sin(j.angle);
+        const jx = j.cx + ca * j.rx;
+        const jz = j.cz + sa * j.rz;
+        const jy = j.alt + Math.sin(nowS * 0.4 + i) * 14;
+        const dx = -sa * j.rx * j.angSpeed;
+        const dz =  ca * j.rz * j.angSpeed;
+        j.gx = jx; j.gy = jy; j.gz = jz;
+        j.vx = dx; j.vy = Math.cos(nowS * 0.4 + i) * 5.6; j.vz = dz;
+        j.mesh.position.set(jx, jy, jz);
+        j.mesh.rotation.order = "YXZ";
+        j.mesh.rotation.y = Math.atan2(dx, dz);
+        j.mesh.rotation.z = j.angSpeed > 0 ? 0.22 : -0.22;
+      }
+    }
+
+    // Animate Rising Geothermal, Volcanic Sulfur & Black Industrial Factory Smokestack Plumes ONLY when in Tropika!
+    if (this.tropikaSteamPuffs && this.tropikaSteamPuffs.length > 0 && Math.hypot(vxP - 68000, vzP - 68000) < 34000) {
+      for (let i = 0; i < this.tropikaSteamPuffs.length; i++) {
+        const sp = this.tropikaSteamPuffs[i];
+        const rise = sp.riseH || 24.0;
+        const cyc = ((nowS * (sp.speed || 0.42) + sp.phase) % 1.0);
+        sp.mesh.position.y = sp.baseY + cyc * rise;
+        if (sp.driftX) sp.mesh.position.x = (sp.baseX || 0) + cyc * sp.driftX;
+        const sc = 0.72 + cyc * 1.65;
+        sp.mesh.scale.set(sc, sc * 0.85, sc);
+      }
+    }
+
+    // Skip ALL Zolotoy City AI cars, 48 pedestrians, 3-car tram, sirens & Burj beacons when > 4.5 km from city!
+    const zcRef = KK.ZOLOTOY_CITY;
+    if (zcRef && Math.hypot(vxP - zcRef.cx, vzP - zcRef.cz) > 4500) return;
+
+    if (this.citySirenLights && this.citySirenLights.length > 0) {
+      const sPulse = isNight || (Math.sin(nowS * 4.0) > 0.25);
+      for (let i = 0; i < this.citySirenLights.length; i++) {
+        this.citySirenLights[i].visible = sPulse;
+      }
+    }
+
+    // Dynamic Zolotoy City Night Illumination & Burj Mahiba Aviation Beacons!
+    if (this.cityNightMats) {
+      const nm = this.cityNightMats;
+      const targetWin = isNight ? 1.55 : 0.38;
+      const targetStrip = isNight ? 1.85 : 0.45;
+      nm.winWarm.emissiveIntensity += (targetWin - nm.winWarm.emissiveIntensity) * Math.min(1, stepDt * 3.0);
+      nm.winCyan.emissiveIntensity += (targetWin - nm.winCyan.emissiveIntensity) * Math.min(1, stepDt * 3.0);
+      nm.burjStrip.emissiveIntensity += (targetStrip - nm.burjStrip.emissiveIntensity) * Math.min(1, stepDt * 3.0);
+      nm.lamp.color.setHex(isNight ? 0xfff4c2 : 0xc8c0a2);
+      nm.carHL.color.setHex(isNight ? 0xffffff : 0xd0ccc0);
+    }
+    if (this.burjBeacons) {
+      const pulseB = (Math.sin(nowS * 3.4) > -0.15);
+      for (let i = 0; i < this.burjBeacons.length; i++) {
+        this.burjBeacons[i].visible = pulseB;
+      }
+    }
+
+    // Gentle animated Burj Mahiba Reflecting Lagoon shimmer
     if (this.cityFountainGlow) {
-      const pulse = 0.82 + Math.sin(nowS * 3.2) * 0.22;
+      const pulse = (isNight ? 1.35 : 0.78) + Math.sin(nowS * 3.2) * 0.24;
       this.cityFountainGlow.waterMat.emissiveIntensity = pulse;
       this.cityFountainGlow.spray.scale.set(1 + Math.sin(nowS * 4.5) * 0.04, 1, 1 + Math.sin(nowS * 4.5) * 0.04);
     }
 
-    const sideLen = tr.radius * 2; // 480m
-    const perim = sideLen * 4;     // 1920m
-    // 4 Tram Station stop positions along the perimeter: midpoints of East, South, West, North boulevards
-    const stopPts = [tr.radius, tr.radius * 3, tr.radius * 5, tr.radius * 7];
+    const perim = tr.perim;
+    const stopPts = tr.stopPts;
 
-    // Check if player vehicle is blocking the rails ahead of the tram!
+    // Check if player vehicle is blocking the rails ahead of the lead tram car!
     let eBrake = false;
-    let playerRelX = 999, playerRelZ = 999, playerDist = 999999;
+    let playerDist = 999999;
     if (vehicle) {
       playerDist = Math.hypot(vehicle.pos.x - tr.gx, vehicle.pos.z - tr.gz);
-      if (playerDist < 52 && Math.abs(vehicle.pos.y - tr.gy) < 4.8) {
+      if (playerDist < 54 && Math.abs(vehicle.pos.y - tr.gy) < 4.8) {
         const dx = vehicle.pos.x - tr.gx, dz = vehicle.pos.z - tr.gz;
         const c = Math.cos(-tr.yaw), s = Math.sin(-tr.yaw);
-        playerRelX = dx * c - dz * s;
-        playerRelZ = dx * s + dz * c;
-        if (Math.abs(playerRelX) < 3.6 && playerRelZ > 11.0 && playerRelZ < 38.0) {
+        const playerRelX = dx * c - dz * s;
+        const playerRelZ = dx * s + dz * c;
+        if (Math.abs(playerRelX) < 3.8 && playerRelZ > 5.0 && playerRelZ < 36.0) {
           eBrake = true;
         }
       }
     }
     tr.eBraking = eBrake;
 
-    // Compute target speed: stops ~2.5s at each of the 4 stations, slows into corners, emergency-brakes for player!
+    // Target speed: smooth station stops, realistic curve slowdown into the 75m corner arcs, e-brake for player!
     let targetSpeed = tr.speed;
     if (tr.stopTimer > 0) {
       tr.stopTimer -= stepDt;
       targetSpeed = 0;
-      if (tr.stopTimer <= 0 && playerDist < 120 && audio && audio.playTramBell) {
+      if (tr.stopTimer <= 0 && playerDist < 140 && audio && audio.playTramBell) {
         audio.playTramBell();
         tr.bellCd = 3.0;
       }
@@ -2151,53 +2928,64 @@ KK.World = class World {
       for (let si = 0; si < stopPts.length; si++) {
         let dAhead = stopPts[si] - tr.progress;
         if (dAhead < -perim * 0.5) dAhead += perim;
-        if (dAhead > 0 && dAhead < 48.0 && tr.lastStopIdx !== si) {
-          if (dAhead < 1.8) {
-            tr.stopTimer = 2.5;
+        if (dAhead > 0 && dAhead < 55.0 && tr.lastStopIdx !== si) {
+          if (dAhead < 2.0) {
+            tr.stopTimer = 2.6;
             tr.lastStopIdx = si;
             targetSpeed = 0;
           } else {
-            targetSpeed = Math.min(targetSpeed, Math.max(1.8, (dAhead / 48.0) * tr.speed));
+            targetSpeed = Math.min(targetSpeed, Math.max(2.0, (dAhead / 55.0) * tr.speed));
           }
-        } else if (tr.lastStopIdx === si && (dAhead > 60 || dAhead < -25)) {
+        } else if (tr.lastStopIdx === si && (dAhead > 65 || dAhead < -30)) {
           tr.lastStopIdx = -1;
         }
       }
-      // Gentle slowdown into the 4 corners of the boulevard square loop
-      const cornerDist = Math.min(tr.progress % sideLen, sideLen - (tr.progress % sideLen));
-      if (cornerDist < 26.0) targetSpeed = Math.min(targetSpeed, 9.5);
+      // Realistic slight slowdown through the 75m corner arcs
+      const Q = perim * 0.25;
+      const Ls = (tr.radius - tr.cornerR) * 2.0;
+      const uQ = tr.progress % Q;
+      if (uQ > Ls - 25 || uQ < 20) targetSpeed = Math.min(targetSpeed, 13.5);
     }
 
     if (eBrake) targetSpeed = 0;
-    const accelRate = eBrake ? 14.5 : (targetSpeed < tr.curSpeed ? 5.2 : 3.6);
+    const accelRate = eBrake ? 14.5 : (targetSpeed < tr.curSpeed ? 5.2 : 3.8);
     if (tr.curSpeed < targetSpeed) tr.curSpeed = Math.min(targetSpeed, tr.curSpeed + accelRate * stepDt);
     else tr.curSpeed = Math.max(targetSpeed, tr.curSpeed - accelRate * stepDt);
 
     tr.progress = (tr.progress + tr.curSpeed * stepDt) % perim;
 
-    let lx = 0, lz = 0, yaw = 0;
-    const p = tr.progress;
-    if (p < sideLen) {
-      lx = tr.radius; lz = -tr.radius + p; yaw = 0;
-    } else if (p < sideLen * 2) {
-      lx = tr.radius - (p - sideLen); lz = tr.radius; yaw = -Math.PI * 0.5;
-    } else if (p < sideLen * 3) {
-      lx = -tr.radius; lz = tr.radius - (p - sideLen * 2); yaw = Math.PI;
-    } else {
-      lx = -tr.radius + (p - sideLen * 3); lz = -tr.radius; yaw = Math.PI * 0.5;
+    // ARTICULATED BOGIE-BASED PLACEMENT: Each of the 3 cars samples its own front & rear bogie on the curved track!
+    const pF = tr._pFront, pR = tr._pRear;
+    for (let ci = 0; ci < tr.cars.length; ci++) {
+      const car = tr.cars[ci];
+      const sCenter = tr.progress + tr.carOffsets[ci];
+      const bogieHalf = car.len * 0.36;
+      this._sampleTramTrack(sCenter + bogieHalf, tr.radius, tr.cornerR, pF);
+      this._sampleTramTrack(sCenter - bogieHalf, tr.radius, tr.cornerR, pR);
+      const mx = (pF.x + pR.x) * 0.5;
+      const mz = (pF.z + pR.z) * 0.5;
+      const cYaw = Math.atan2(pF.x - pR.x, pF.z - pR.z);
+      car.mesh.position.set(mx, 0, mz);
+      car.mesh.rotation.y = cYaw;
+      car.gx = tr.cx + mx;
+      car.gz = tr.cz + mz;
+      car.yaw = cYaw;
     }
+    // Position flexible bellows joints smoothly between Lead<->Mid and Mid<->Rear!
+    for (let bi = 0; bi < tr.bellows.length; bi++) {
+      const cA = tr.cars[bi], cB = tr.cars[bi + 1];
+      const bx = (cA.mesh.position.x + cB.mesh.position.x) * 0.5;
+      const bz = (cA.mesh.position.z + cB.mesh.position.z) * 0.5;
+      const byaw = Math.atan2(cA.mesh.position.x - cB.mesh.position.x, cA.mesh.position.z - cB.mesh.position.z);
+      tr.bellows[bi].position.set(bx, 1.98, bz);
+      tr.bellows[bi].rotation.y = byaw;
+    }
+    tr.gx = tr.cars[0].gx; tr.gy = tr.baseY; tr.gz = tr.cars[0].gz; tr.yaw = tr.cars[0].yaw;
 
-    tr.mesh.position.set(lx, 0, lz);
-    tr.mesh.rotation.y = yaw;
-    tr.gx = tr.cx + lx;
-    tr.gy = tr.baseY;
-    tr.gz = tr.cz + lz;
-    tr.yaw = yaw;
-
-    // Flashing blue-white pantograph sparks during acceleration, braking, or corners!
+    // Flashing blue-white pantograph sparks during acceleration, cornering, or braking!
     if (tr.sparkMesh) {
       tr.sparkTimer -= stepDt;
-      const sparkActive = (eBrake || (tr.curSpeed > 3.5 && Math.sin(nowS * 21.0 + p * 0.4) > 0.88));
+      const sparkActive = (eBrake || (tr.curSpeed > 3.5 && Math.sin(nowS * 21.0 + tr.progress * 0.4) > 0.88));
       if (sparkActive && tr.sparkTimer <= 0) {
         tr.sparkTimer = 0.08 + Math.random() * 0.14;
         tr.sparkMesh.visible = true;
@@ -2208,83 +2996,112 @@ KK.World = class World {
       }
     }
 
-    // Tram Bell + Real Heavy-Mass Physical Shove Collision!
+    // Tram Bell + Real Per-Car Articulated Physical Shove Collision!
     if (vehicle) {
       if (tr.bellCd > 0) tr.bellCd -= stepDt;
       if (tr.shoveCd > 0) tr.shoveCd -= stepDt;
-      if ((eBrake || playerDist < 42) && tr.bellCd <= 0 && audio && audio.playTramBell) {
+      if ((eBrake || playerDist < 45) && tr.bellCd <= 0 && audio && audio.playTramBell) {
         audio.playTramBell();
         tr.bellCd = eBrake ? 1.8 : 4.2;
       }
-      if (playerDist < 19 && Math.abs(vehicle.pos.y - tr.gy) < 4.5) {
-        const dx = vehicle.pos.x - tr.gx, dz = vehicle.pos.z - tr.gz;
-        const c = Math.cos(-yaw), s = Math.sin(-yaw);
-        const relX = dx * c - dz * s, relZ = dx * s + dz * c;
-        const hx = 1.55 + vehicle.spec.bodyWidth * 0.48;
-        const hz = 14.2 + vehicle.spec.bodyLen * 0.46;
-        if (Math.abs(relX) < hx && Math.abs(relZ) < hz) {
-          const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
-          const rightX = Math.cos(yaw), rightZ = -Math.sin(yaw);
-          const isFrontRear = Math.abs(relZ) > (hz - 2.8) && Math.abs(relX) < (hx * 0.85);
-          let wx, wz, pen;
-          if (isFrontRear) {
-            const signZ = relZ >= 0 ? 1 : -1;
-            pen = hz - Math.abs(relZ) + 0.25;
-            wx = fwdX * signZ; wz = fwdZ * signZ;
-          } else {
-            const pushDir = relX >= 0 ? 1 : -1;
-            pen = hx - Math.abs(relX) + 0.20;
-            wx = rightX * pushDir; wz = rightZ * pushDir;
-          }
-          vehicle.pos.x += wx * pen;
-          vehicle.pos.z += wz * pen;
-          if (tr.shoveCd <= 0) {
-            const shove = Math.min(24.0, Math.max(9.5, tr.curSpeed * 1.35 + 6.0));
-            vehicle.applyExternalImpulse(wx * shove + fwdX * tr.curSpeed * 0.35, 2.8, wz * shove + fwdZ * tr.curSpeed * 0.35, (relX >= 0 ? 1 : -1) * 3.0);
-            if (audio && audio.playImpact) audio.playImpact(0.92);
-            tr.shoveCd = 0.35;
+      if (Math.abs(vehicle.pos.y - tr.gy) < 4.5) {
+        for (let ci = 0; ci < tr.cars.length; ci++) {
+          const tc = tr.cars[ci];
+          const dc = Math.hypot(vehicle.pos.x - tc.gx, vehicle.pos.z - tc.gz);
+          if (dc >= 12.0) continue;
+          const dx = vehicle.pos.x - tc.gx, dz = vehicle.pos.z - tc.gz;
+          const c = Math.cos(-tc.yaw), s = Math.sin(-tc.yaw);
+          const relX = dx * c - dz * s, relZ = dx * s + dz * c;
+          const hx = 1.55 + vehicle.spec.bodyWidth * 0.48;
+          const hz = tc.len * 0.5 + vehicle.spec.bodyLen * 0.46;
+          if (Math.abs(relX) < hx && Math.abs(relZ) < hz) {
+            const fwdX = Math.sin(tc.yaw), fwdZ = Math.cos(tc.yaw);
+            const rightX = Math.cos(tc.yaw), rightZ = -Math.sin(tc.yaw);
+            const isFrontRear = Math.abs(relZ) > (hz - 2.4) && Math.abs(relX) < (hx * 0.85);
+            let wx, wz, pen;
+            if (isFrontRear) {
+              const signZ = relZ >= 0 ? 1 : -1;
+              pen = hz - Math.abs(relZ) + 0.25;
+              wx = fwdX * signZ; wz = fwdZ * signZ;
+            } else {
+              const pushDir = relX >= 0 ? 1 : -1;
+              pen = hx - Math.abs(relX) + 0.20;
+              wx = rightX * pushDir; wz = rightZ * pushDir;
+            }
+            vehicle.pos.x += wx * pen;
+            vehicle.pos.z += wz * pen;
+            if (tr.shoveCd <= 0) {
+              const shove = Math.min(24.0, Math.max(9.5, tr.curSpeed * 1.35 + 6.0));
+              vehicle.applyExternalImpulse(wx * shove + fwdX * tr.curSpeed * 0.35, 2.8, wz * shove + fwdZ * tr.curSpeed * 0.35, (relX >= 0 ? 1 : -1) * 3.0);
+              if (audio && audio.playImpact) audio.playImpact(0.92);
+              tr.shoveCd = 0.35;
+            }
+            break;
           }
         }
       }
     }
 
-    // Animate 24 AI Traffic Cars & 36 Sidewalk Pedestrians when player is near Zolotoy City!
+    // Animate 40 AI Traffic Cars (Ring Expressway + Cross & Diagonal Boulevards) & 48 Pedestrians!
     const distToCity = vehicle ? Math.hypot(vehicle.pos.x - tr.cx, vehicle.pos.z - tr.cz) : 999999;
-    if (vehicle && distToCity < 1450) {
+    if (vehicle && distToCity < 1950) {
       if (this.cityTraffic) {
         for (let ci = 0; ci < this.cityTraffic.length; ci++) {
           const car = this.cityTraffic[ci];
           if (car.bumpCd > 0) car.bumpCd -= stepDt;
-          const curLx = car.isNS ? (car.lane + car.laneOff) : car.pos;
-          const curLz = car.isNS ? car.pos : (car.lane - car.laneOff);
-          car.gx = tr.cx + curLx; car.gz = tr.cz + curLz;
 
-          // Yield / brake smoothly if player car is right ahead in this lane!
-          const pdx = vehicle.pos.x - car.gx, pdz = vehicle.pos.z - car.gz;
-          const fwdDot = car.isNS ? (pdz * car.dir) : (pdx * car.dir);
-          const latDot = car.isNS ? Math.abs(pdx) : Math.abs(pdz);
-          const blockedByPlayer = (fwdDot > 2.2 && fwdDot < 24.0 && latDot < 3.6 && Math.abs(vehicle.pos.y - (tr.baseY + car.mesh.position.y)) < 3.0);
-          const tgtSpd = blockedByPlayer ? 0 : car.speed;
-          if (car.curSpeed < tgtSpd) car.curSpeed = Math.min(tgtSpd, car.curSpeed + 7.5 * stepDt);
-          else car.curSpeed = Math.max(tgtSpd, car.curSpeed - 16.0 * stepDt);
+          let lxC = 0, lzC = 0, yawC = 0, fwdX = 0, fwdZ = 1;
+          if (car.mode === "ring") {
+            const angSpd = (car.curSpeed / car.ringRad) * car.dir;
+            car.angle = (car.angle + angSpd * stepDt) % (Math.PI * 2);
+            const ca = Math.cos(car.angle), sa = Math.sin(car.angle);
+            lxC = ca * car.ringRad;
+            lzC = sa * car.ringRad;
+            fwdX = -sa * car.dir;
+            fwdZ =  ca * car.dir;
+            yawC = Math.atan2(fwdX, fwdZ);
+          } else if (car.mode === "diag") {
+            const ca = Math.cos(car.diagAng), sa = Math.sin(car.diagAng);
+            car.pos += car.curSpeed * car.dir * stepDt;
+            if (car.pos > 660) { car.pos = 660; car.dir = -1; car.laneOff = -3.8; }
+            else if (car.pos < 120) { car.pos = 120; car.dir = 1; car.laneOff = 3.8; }
+            lxC = ca * car.pos - sa * car.laneOff;
+            lzC = sa * car.pos + ca * car.laneOff;
+            fwdX = ca * car.dir;
+            fwdZ = sa * car.dir;
+            yawC = Math.atan2(fwdX, fwdZ);
+          } else {
+            car.pos += car.curSpeed * car.dir * stepDt;
+            // Seamlessly hop over/around the central Burj Mahiba roundabout or wrap at city boundary!
+            if (car.pos > 800) car.pos = -800;
+            else if (car.pos < -800) car.pos = 800;
+            else if (Math.abs(car.pos) < 112) car.pos = (car.dir > 0 ? 114 : -114);
+            lxC = car.isNS ? (car.lane + car.laneOff) : car.pos;
+            lzC = car.isNS ? car.pos : (car.lane - car.laneOff);
+            fwdX = car.isNS ? 0 : car.dir;
+            fwdZ = car.isNS ? car.dir : 0;
+            yawC = Math.atan2(fwdX, fwdZ);
+          }
 
-          car.pos += car.curSpeed * car.dir * stepDt;
-          if (car.pos > 400) car.pos = -400;
-          else if (car.pos < -400) car.pos = 400;
-
-          const lxC = car.isNS ? (car.lane + car.laneOff) : car.pos;
-          const lzC = car.isNS ? car.pos : (car.lane - car.laneOff);
           car.gx = tr.cx + lxC; car.gz = tr.cz + lzC;
-          // Ride smoothly up & over the elevated city overpasses when cruising z=-120 or x=+120!
+          // Yield / brake smoothly if player is right ahead in lane!
+          const pdx = vehicle.pos.x - car.gx, pdz = vehicle.pos.z - car.gz;
+          const fwdDot = pdx * fwdX + pdz * fwdZ;
+          const latDot = Math.abs(pdx * (-fwdZ) + pdz * fwdX);
+          const blockedByPlayer = (fwdDot > 2.2 && fwdDot < 28.0 && latDot < 3.8 && Math.abs(vehicle.pos.y - (tr.baseY + car.mesh.position.y)) < 3.2);
+          const tgtSpd = blockedByPlayer ? 0 : car.speed;
+          if (car.curSpeed < tgtSpd) car.curSpeed = Math.min(tgtSpd, car.curSpeed + 8.5 * stepDt);
+          else car.curSpeed = Math.max(tgtSpd, car.curSpeed - 18.0 * stepDt);
+
           const ovHit = this.getCityOverpassInfo(car.gx, car.gz, Infinity);
           const carY = ovHit ? (ovHit.deckY - tr.baseY) : 0;
           car.mesh.position.set(lxC, carY, lzC);
-          car.mesh.rotation.y = car.isNS ? (car.dir > 0 ? 0 : Math.PI) : (car.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+          car.mesh.rotation.y = yawC;
 
           const dc = Math.hypot(vehicle.pos.x - car.gx, vehicle.pos.z - car.gz);
-          if (dc < 3.5 && Math.abs(vehicle.pos.y - (tr.baseY + carY)) < 2.6 && car.bumpCd <= 0) {
+          if (dc < 3.6 && Math.abs(vehicle.pos.y - (tr.baseY + carY)) < 2.6 && car.bumpCd <= 0) {
             const ang = Math.atan2(vehicle.pos.x - car.gx, vehicle.pos.z - car.gz);
-            vehicle.applyExternalImpulse(Math.sin(ang) * 7.2, 1.4, Math.cos(ang) * 7.2, 1.0);
+            vehicle.applyExternalImpulse(Math.sin(ang) * 7.4, 1.4, Math.cos(ang) * 7.4, 1.0);
             if (audio && audio.playImpact) audio.playImpact(0.60);
             car.curSpeed = 0;
             car.bumpCd = 0.45;
@@ -2295,30 +3112,43 @@ KK.World = class World {
       if (this.cityPeds) {
         for (let pi = 0; pi < this.cityPeds.length; pi++) {
           const ped = this.cityPeds[pi];
-          ped.pos += ped.speed * ped.dir * stepDt;
-          if (ped.pos > 390) { ped.pos = 390; ped.dir = -1; }
-          else if (ped.pos < -390) { ped.pos = -390; ped.dir = 1; }
+          let finalLx = 0, finalLz = 0, pyaw = 0, spooked = false;
+          const scareRange = hornActive ? 25.0 : 12.0;
 
-          const baseLx = ped.isNS ? (ped.lane + ped.side) : ped.pos;
-          const baseLz = ped.isNS ? ped.pos : (ped.lane + ped.side);
-          const pgx = tr.cx + baseLx, pgz = tr.cz + baseLz;
-          const dCar = Math.hypot(vehicle.pos.x - pgx, vehicle.pos.z - pgz);
-          const scareRange = hornActive ? 24.0 : 11.5;
+          if (ped.mode === "plaza") {
+            ped.angle += (ped.speed / ped.rad) * ped.dir * stepDt;
+            const ca = Math.cos(ped.angle), sa = Math.sin(ped.angle);
+            const pgx = tr.cx + ca * ped.rad, pgz = tr.cz + sa * ped.rad;
+            const dCar = Math.hypot(vehicle.pos.x - pgx, vehicle.pos.z - pgz);
+            const targetDodge = (dCar < scareRange) ? -3.0 : 0;
+            spooked = (dCar < scareRange);
+            ped.dodgeOff += (targetDodge - ped.dodgeOff) * Math.min(1, stepDt * (spooked ? 7.0 : 2.2));
+            const rEff = ped.rad + ped.dodgeOff;
+            finalLx = ca * rEff; finalLz = sa * rEff;
+            pyaw = Math.atan2(-sa * ped.dir, ca * ped.dir);
+          } else {
+            ped.pos += ped.speed * ped.dir * stepDt;
+            if (ped.pos > 660) { ped.pos = 660; ped.dir = -1; }
+            else if (ped.pos < -660) { ped.pos = -660; ped.dir = 1; }
+            else if (Math.abs(ped.pos) < 118) ped.dir = ped.pos >= 0 ? 1 : -1;
 
-          let targetDodge = 0;
-          let spooked = false;
-          if (dCar < scareRange && Math.abs(vehicle.pos.y - tr.baseY) < 4.0) {
-            // Step back / scatter sideways onto the inner sidewalk away from the vehicle!
-            const sideSign = ped.side >= 0 ? 1 : -1;
-            targetDodge = sideSign * (hornActive ? 4.2 : 2.8);
-            spooked = true;
+            const baseLx = ped.isNS ? (ped.lane + ped.side) : ped.pos;
+            const baseLz = ped.isNS ? ped.pos : (ped.lane + ped.side);
+            const pgx = tr.cx + baseLx, pgz = tr.cz + baseLz;
+            const dCar = Math.hypot(vehicle.pos.x - pgx, vehicle.pos.z - pgz);
+            let targetDodge = 0;
+            if (dCar < scareRange && Math.abs(vehicle.pos.y - tr.baseY) < 4.0) {
+              targetDodge = (ped.side >= 0 ? 1 : -1) * (hornActive ? 4.2 : 2.8);
+              spooked = true;
+            }
+            ped.dodgeOff += (targetDodge - ped.dodgeOff) * Math.min(1, stepDt * (spooked ? 7.5 : 2.2));
+            finalLx = ped.isNS ? (ped.lane + ped.side + ped.dodgeOff) : ped.pos;
+            finalLz = ped.isNS ? ped.pos : (ped.lane + ped.side + ped.dodgeOff);
+            pyaw = ped.isNS ? (ped.dir > 0 ? 0 : Math.PI) : (ped.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
           }
-          ped.dodgeOff += (targetDodge - ped.dodgeOff) * Math.min(1, stepDt * (spooked ? 7.5 : 2.2));
 
-          const finalLx = ped.isNS ? (ped.lane + ped.side + ped.dodgeOff) : ped.pos;
-          const finalLz = ped.isNS ? ped.pos : (ped.lane + ped.side + ped.dodgeOff);
           ped.mesh.position.set(finalLx, 0, finalLz);
-          ped.mesh.rotation.y = ped.isNS ? (ped.dir > 0 ? 0 : Math.PI) : (ped.dir > 0 ? Math.PI * 0.5 : -Math.PI * 0.5);
+          ped.mesh.rotation.y = pyaw;
           ped.phase += stepDt * (spooked ? 13.5 : 7.5);
           const sw = Math.sin(ped.phase) * (spooked ? 0.72 : 0.52);
           ped.legL.rotation.x = sw; ped.legR.rotation.x = -sw;
@@ -2327,6 +3157,1502 @@ KK.World = class World {
           }
         }
       }
+    }
+  }
+
+  // ============================================================================
+  // v18.5 GEOPOLITICAL ENVIRONMENTAL STORYTELLING LANDMARKS (4 LORE SITES!)
+  // ============================================================================
+  // Crisp Auto-Fitting, TRUE Double-Sided Non-Mirrored Sign Board (100% readable on BOTH sides!)
+  _makeLoreSignMesh(w, h, bg, accent, line1, line2, line3) {
+    const aspect = Math.max(1.5, Math.min(8.0, w / Math.max(0.5, h)));
+    const cw = 1024;
+    const ch = Math.max(160, Math.round(cw / aspect));
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    const ctx = cv.getContext("2d");
+
+    const fitDraw = (txt, y, maxW, maxPx, weight, family) => {
+      if (!txt) return;
+      let sz = Math.min(maxPx, Math.floor(ch * 0.30));
+      ctx.font = `${weight} ${sz}px ${family}`;
+      while (sz > 14 && ctx.measureText(txt).width > maxW) {
+        sz -= 2;
+        ctx.font = `${weight} ${sz}px ${family}`;
+      }
+      ctx.fillText(txt, cw * 0.5, y, maxW);
+    };
+
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
+    const pad = Math.max(8, Math.round(ch * 0.04));
+    ctx.strokeStyle = accent; ctx.lineWidth = Math.max(8, Math.round(ch * 0.032));
+    ctx.strokeRect(pad, pad, cw - pad * 2, ch - pad * 2);
+
+    const barH = Math.round(ch * 0.24);
+    ctx.fillStyle = accent;
+    ctx.fillRect(pad + 4, pad + 4, cw - (pad + 4) * 2, barH);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillStyle = "#080c12";
+    fitDraw(String(line1 || ""), pad + 4 + barH * 0.52, cw - pad * 6, Math.round(barH * 0.56), "900", "monospace");
+
+    ctx.fillStyle = "#ffffff";
+    fitDraw(String(line2 || ""), pad + barH + (ch - pad * 2 - barH) * 0.36, cw - pad * 6, Math.round(ch * 0.26), "900", "sans-serif");
+
+    ctx.fillStyle = accent;
+    fitDraw(String(line3 || ""), pad + barH + (ch - pad * 2 - barH) * 0.78, cw - pad * 6, Math.round(ch * 0.14), "bold", "monospace");
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = 4;
+    const grp = new THREE.Group();
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.78, metalness: 0.35 });
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, h + 0.45, 0.38), frameMat);
+    grp.add(frame);
+    const faceMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide });
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
+    front.position.z = 0.21;
+    grp.add(front);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
+    back.position.z = -0.21;
+    back.rotation.y = Math.PI; // Rotated 180 deg so back reads Left-to-Right (NEVER mirrored!)
+    grp.add(back);
+    return grp;
+  }
+
+  // 1. INCOMPLETE TROPIKA BRIDGE RUINS (Half-built piers, snapped steel trusses & abandoned crane on BOTH coasts!)
+  _buildTropikaBridgeRuins() {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const islMain = KK.ISLANDS && KK.ISLANDS[0];
+    const islTrop = KK.ISLANDS && KK.ISLANDS[1];
+    if (!islMain || !islTrop) return;
+
+    // Ray-march from Mainland center -> Tropika center to snap BOTH bridgeheads to exact dry shorelines!
+    const dx = islTrop.cx - islMain.cx, dz = islTrop.cz - islMain.cz;
+    const dist = Math.hypot(dx, dz) || 1;
+    const ux = dx / dist, uz = dz / dist;
+
+    let mainEnd = null, tropEnd = null;
+    for (let d = 28000; d < 54000; d += 120) {
+      const x = islMain.cx + ux * d, z = islMain.cz + uz * d;
+      const h = this._computeNaturalGroundHeight(x, z);
+      if (h > seaL + 2.0) mainEnd = { x, z, y: h };
+      else if (mainEnd) break;
+    }
+    for (let d = dist - 6000; d > 48000; d -= 120) {
+      const x = islMain.cx + ux * d, z = islMain.cz + uz * d;
+      const h = this._computeNaturalGroundHeight(x, z);
+      if (h > seaL + 2.0) tropEnd = { x, z, y: h };
+      else if (tropEnd) break;
+    }
+    if (!mainEnd || !tropEnd) return;
+    this.tropikaBridgeRuins = { mainEnd, tropEnd, midX: (mainEnd.x + tropEnd.x) * 0.5, midZ: (mainEnd.z + tropEnd.z) * 0.5 };
+    if (KK.LORE_SITES && KK.LORE_SITES.tropikaBridgeRuins) {
+      Object.assign(KK.LORE_SITES.tropikaBridgeRuins, {
+        mainX: mainEnd.x, mainZ: mainEnd.z, tropX: tropEnd.x, tropZ: tropEnd.z
+      });
+    }
+
+    const matConc  = new THREE.MeshStandardMaterial({ color: 0x7b8085, roughness: 0.92 });
+    const matRust  = new THREE.MeshStandardMaterial({ color: 0x6e3b23, roughness: 0.90, metalness: 0.45 });
+    const matCrane = new THREE.MeshStandardMaterial({ color: 0xc28a1d, roughness: 0.65, metalness: 0.30 });
+    const matDeck  = new THREE.MeshStandardMaterial({ color: 0x454a50, roughness: 0.92 });
+
+    const buildCausewayStub = (pt, dirX, dirZ, withCrane, sideLabel) => {
+      const yaw = Math.atan2(dirX, dirZ);
+      const grp = new THREE.Group();
+      grp.position.set(pt.x, seaL + 11.5, pt.z);
+      grp.rotation.y = yaw;
+
+      // 8 Concrete piers marching 640m out into the turquoise sea!
+      for (let i = 0; i < 8; i++) {
+        const pz = i * 80;
+        const pierH = 22.0;
+        const pier = new THREE.Mesh(new THREE.BoxGeometry(11.0, pierH, 4.2), matConc);
+        pier.position.set(0, -pierH * 0.5, pz); grp.add(pier);
+        const cap = new THREE.Mesh(new THREE.BoxGeometry(16.5, 2.2, 5.2), matConc);
+        cap.position.set(0, -0.8, pz); grp.add(cap);
+        // Protruding rusty rebar spikes on unfinished outer piers!
+        if (i >= 4) {
+          for (const rx of [-5, -2, 2, 5]) {
+            const rb = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 4.5, 5), matRust);
+            rb.position.set(rx, 2.2, pz); rb.rotation.z = (rx * 0.04); grp.add(rb);
+          }
+        }
+      }
+      // 3 Intact deck spans (0..240m) + 1 snapped tilted collapsing steel truss span (240..315m)!
+      for (let s = 0; s < 3; s++) {
+        const span = new THREE.Mesh(new THREE.BoxGeometry(16.0, 1.8, 79.5), matDeck);
+        span.position.set(0, 0.9, 40 + s * 80); grp.add(span);
+        for (const gx of [-7.6, 7.6]) {
+          const truss = new THREE.Mesh(new THREE.BoxGeometry(0.8, 5.2, 79.0), matRust);
+          truss.position.set(gx, 4.2, 40 + s * 80); grp.add(truss);
+        }
+      }
+      // Snapped tilting deck slab plunging toward the sea!
+      const broken = new THREE.Mesh(new THREE.BoxGeometry(15.6, 1.7, 68.0), matDeck);
+      broken.position.set(0, -5.2, 272); broken.rotation.x = 0.24; grp.add(broken);
+      for (const rx of [-6.2, -2.5, 2.5, 6.2]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.26, 14.0), matRust);
+        bar.position.set(rx, -11.5, 308); bar.rotation.x = 0.35; grp.add(bar);
+      }
+
+      // Abandoned Construction Tower Crane + Fisherman / Coastal Sentry Shacks on "The Broken Spine"!
+      if (withCrane) {
+        const mast = new THREE.Mesh(new THREE.BoxGeometry(2.8, 42, 2.8), matCrane);
+        mast.position.set(11.5, 16, 42); grp.add(mast);
+        const boom = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.4, 48), matCrane);
+        boom.position.set(11.5, 36.5, 58); boom.rotation.y = -0.35; grp.add(boom);
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(3.6, 3.2, 4.0), matRust);
+        cab.position.set(11.5, 34.0, 42); grp.add(cab);
+
+        // Local fishermen & coastal sentries built wooden shacks, floodlights & a lookout post right on the dead-end deck!
+        const matShack = new THREE.MeshStandardMaterial({ color: 0x735234, roughness: 0.94 });
+        const matTarp  = new THREE.MeshStandardMaterial({ color: 0x1e6091, roughness: 0.85 });
+        const matGlow  = new THREE.MeshBasicMaterial({ color: 0xffe49c });
+        const sh1 = new THREE.Mesh(new THREE.BoxGeometry(5.5, 3.2, 6.4), matShack);
+        sh1.position.set(-4.2, 3.4, 212); grp.add(sh1);
+        const rf1 = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.3, 7.2), matTarp);
+        rf1.position.set(-4.2, 5.2, 212); rf1.rotation.z = 0.08; grp.add(rf1);
+        const sh2 = new THREE.Mesh(new THREE.BoxGeometry(4.6, 2.8, 5.2), matShack);
+        sh2.position.set(4.6, 3.2, 196); grp.add(sh2);
+        // Sentry lookout tower + floodlight at the very edge of the snapped deck!
+        const lkPost = new THREE.Mesh(new THREE.BoxGeometry(3.4, 7.5, 3.4), matShack);
+        lkPost.position.set(3.8, 5.5, 226); grp.add(lkPost);
+        const lkLamp = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.65, 0.65), matGlow);
+        lkLamp.position.set(3.8, 9.6, 227.8); grp.add(lkLamp);
+      }
+
+      // Weathered Directive-140 Halted Construction Billboard on the shoreline approach!
+      const groundRelY = (pt.y - (seaL + 11.5));
+      for (const px of [-6.5, 6.5]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 7.5, 6), matRust);
+        post.position.set(px, groundRelY + 3.75, -18); grp.add(post);
+      }
+      const sign = this._makeLoreSignMesh(16.0, 7.2, "#1c1814", "#f59e0b",
+        "THE BROKEN SPINE — " + sideLabel,
+        "PROJECT TIMUR SUSPENDED",
+        "DIRECTIVE 140 // WHITE FLASH EMERGENCY HALT");
+      sign.position.set(0, groundRelY + 6.4, -18);
+      sign.rotation.y = Math.PI;
+      grp.add(sign);
+
+      this.rootGroup.add(grp);
+    };
+
+    buildCausewayStub(mainEnd, ux, uz, false, "MAINLAND SE");
+    buildCausewayStub(tropEnd, -ux, -uz, true, "OSTROV TROPIKA NW");
+  }
+
+  // 2. SAVANNA MEGA-BRIDGE FORTIFIED KILLZONE & QUARANTINE CHECKPOINTS
+  //    Every single bunker, Humvee, Komodo, 140A4, sandbag, guard & dragon's tooth is individually
+  //    ground-snapped AND slope-tilted to the real terrain (ZERO floating, ZERO underground, ZERO red jacks!)
+  _buildMegaBridgeCheckpoints() {
+    if (!this.megaBridge) return;
+    const mb = this.megaBridge;
+    const matConc  = new THREE.MeshStandardMaterial({ color: 0x767d84, roughness: 0.86 });
+    const matArmor = new THREE.MeshStandardMaterial({ color: 0x3b444c, roughness: 0.58, metalness: 0.45 });
+    const matGlass = new THREE.MeshStandardMaterial({ color: 0x227c9d, emissive: 0x0c4a6e, emissiveIntensity: 0.65, roughness: 0.22 });
+    const matSand  = new THREE.MeshStandardMaterial({ color: 0xa6936c, roughness: 0.94 });
+    const matOlive = new THREE.MeshStandardMaterial({ color: 0x4b573b, roughness: 0.85 });
+    const matCrate = new THREE.MeshStandardMaterial({ color: 0x5c6642, roughness: 0.88 });
+    const matAmber = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+    const matRed   = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+    const matGrn   = new THREE.MeshBasicMaterial({ color: 0x22ff66 });
+    const matWht   = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
+    const matLight = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+    const matBeam  = new THREE.MeshBasicMaterial({ color: 0xfff2ba, transparent: true, opacity: 0.14, side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending });
+    this.megaBridgeStrobes = [];
+    this.gateSearchlights = [];
+
+    const buildGate = (cx, cz, yaw, titleTop, titleSub, isSavannaSide) => {
+      const cY = Math.cos(yaw), sY = Math.sin(yaw);
+      const toWorld = (lx, lz) => ({ x: cx + lx * cY + lz * sY, z: cz - lx * sY + lz * cY });
+      const groundAt = (lx, lz) => {
+        const w = toWorld(lx, lz);
+        return this.getTerrainInfo(w.x, w.z, false).height;
+      };
+      const centerY = groundAt(0, 0);
+
+      const g = new THREE.Group();
+      g.position.set(cx, 0, cz); // World-Y absolute placement inside g via relY = groundAt(lx, lz)!
+      g.rotation.y = yaw;
+
+      // Helper: place any mesh/group flush on the exact local terrain at (lx, lz)!
+      const placeAtGround = (obj, lx, lz, yOff = 0) => {
+        const gy = groundAt(lx, lz);
+        obj.position.set(lx, gy + yOff, lz);
+        g.add(obj);
+        return gy;
+      };
+      // Helper: register a REAL SOLID ROTATED COLLIDER at gate-local (lx, lz)!
+      const addGateCol = (lx, lz, wX, wZ, hTop, localRotY = 0, label = "Quarantine Fortification") => {
+        const w = toWorld(lx, lz);
+        const gy = this.getTerrainInfo(w.x, w.z, false).height;
+        this._addOrientedBoxCollider(w.x, w.z, gy - 2.5, gy + hTop, wX, wZ, yaw + localRotY, label);
+      };
+
+      // Helper: spawn a REAL static military vehicle grounded flush on ALL wheels/tracks with exact slope pitch & roll,
+      // ZERO red jacks, AND a solid vehicle collider!
+      const spawnGroundedMilVehicle = (vid, paintHex, lx, lz, localYaw) => {
+        if (!KK.VehicleBuilder || !KK.createDefaultVehicleState || !KK.VEHICLES || !KK.VEHICLES[vid]) return;
+        try {
+          const spec = KK.VEHICLES[vid];
+          const vst = KK.createDefaultVehicleState(vid);
+          vst.paintColor = paintHex;
+          const rig = KK.VehicleBuilder.buildVehicle(vid, vst, false, true);
+          if (!rig || !rig.root) return;
+          rig.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+
+          if (rig.wheelAssemblies) {
+            for (const wa of rig.wheelAssemblies) {
+              if (wa.strutMesh) { wa.strutMesh.visible = false; if (wa.strutMesh.parent) wa.strutMesh.parent.remove(wa.strutMesh); }
+              if (wa.armMesh)   { wa.armMesh.visible = false;   if (wa.armMesh.parent) wa.armMesh.parent.remove(wa.armMesh); }
+            }
+          }
+          if (rig.chassis) rig.chassis.position.y = -0.34;
+          if (rig.updateVisuals) {
+            try { rig.updateVisuals(0.016, { rideHeight: 0, speedKmh: 0, steerAngle: 0, engineRunning: false, headlightsOn: false, dirtLevel: 0.12 }); } catch (_) {}
+          }
+          if (rig.wheelAssemblies) {
+            for (const wa of rig.wheelAssemblies) {
+              if (wa.strutMesh) wa.strutMesh.visible = false;
+              if (wa.armMesh) wa.armMesh.visible = false;
+            }
+          }
+
+          let minWheelBottom = -0.5;
+          if (spec.wheels && spec.wheels.length > 0) {
+            let minY = Infinity;
+            for (const w of spec.wheels) if (w.y < minY) minY = w.y;
+            minWheelBottom = minY - (spec.wheelRadius || 0.45);
+          }
+
+          const halfL = (spec.bodyLen || 4.8) * 0.40;
+          const halfW = (spec.bodyWidth || 2.1) * 0.42;
+          const cV = Math.cos(localYaw), sV = Math.sin(localYaw);
+          const hF = groundAt(lx + sV * halfL, lz + cV * halfL);
+          const hB = groundAt(lx - sV * halfL, lz - cV * halfL);
+          const hR = groundAt(lx + cV * halfW, lz - sV * halfW);
+          const hL = groundAt(lx - cV * halfW, lz + sV * halfW);
+          const hAvg = (hF + hB + hR + hL) * 0.25;
+          const pitch = -Math.atan2(hF - hB, halfL * 2.0);
+          const roll  =  Math.atan2(hL - hR, halfW * 2.0);
+
+          rig.root.rotation.order = "YXZ";
+          rig.root.rotation.set(pitch, localYaw, roll);
+          rig.root.position.set(lx, hAvg - minWheelBottom - 0.06, lz);
+          g.add(rig.root);
+
+          // SOLID COLLIDER on every parked military vehicle!
+          addGateCol(lx, lz, (spec.bodyWidth || 2.3) + 0.3, (spec.bodyLen || 5.0) + 0.3, 3.2, localYaw, spec.name || "Garrison Armor");
+        } catch (_) {}
+      };
+
+      const spawnGroundedGuard = (callsign, shirtHex, lx, lz, rotY, withWand = false) => {
+        let guard = null;
+        if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
+          try { guard = KK.VehicleBuilder.buildHumanAvatar(callsign, shirtHex); } catch (_) {}
+        }
+        if (!guard) {
+          guard = new THREE.Group();
+          const body = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.85, 0.34), matOlive);
+          body.position.y = 1.15; guard.add(body);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.20, 8, 8), matSand);
+          head.position.y = 1.72; guard.add(head);
+        }
+        const helmet = new THREE.Mesh(new THREE.SphereGeometry(0.24, 8, 6, 0, Math.PI * 2, 0, Math.PI * 0.58), matArmor);
+        helmet.position.set(0, 1.78, 0); guard.add(helmet);
+        if (withWand) {
+          const wand = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.58, 6), matAmber);
+          wand.position.set(0.36, 1.48, 0.24); wand.rotation.x = 0.55; guard.add(wand);
+        } else {
+          const rifle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.95), matArmor);
+          rifle.position.set(0.24, 1.18, 0.25); rifle.rotation.x = 0.15; guard.add(rifle);
+        }
+        guard.rotation.y = rotY;
+        placeAtGround(guard, lx, lz, 0.02);
+      };
+
+      // Overhead Armored Quarantine Gantry spanning ALL 6 LANES (36m clear width, 12m above road!)
+      const roadMaxY = Math.max(centerY, groundAt(-18, 0), groundAt(18, 0));
+      const gantryTopY = roadMaxY + 12.2;
+
+      for (const sx of [-19.8, 19.8]) {
+        const sideSign = sx > 0 ? 1 : -1;
+        const pGroundY = groundAt(sx, 0);
+        const pylonH = Math.max(13.0, (gantryTopY - pGroundY) + 4.5);
+        const pylon = new THREE.Mesh(new THREE.BoxGeometry(3.8, pylonH, 5.2), matArmor);
+        pylon.position.set(sx, pGroundY + pylonH * 0.5 - 3.5, 0); pylon.castShadow = true; g.add(pylon);
+        addGateCol(sx, 0, 4.0, 5.4, pylonH, 0, "Quarantine Gantry Pylon");
+
+        // Elevated Armored Guardhouse Pillbox with deep concrete foundation skirt (zero floating on slopes!)
+        const bx = sx + sideSign * 6.0;
+        const bGroundY = groundAt(bx, 0);
+        const booth = new THREE.Mesh(new THREE.BoxGeometry(7.2, 9.6, 10.6), matConc);
+        booth.position.set(bx, bGroundY + 1.2, 0); g.add(booth);
+        addGateCol(bx, 0, 7.4, 10.8, 7.5, 0, "Quarantine Guardhouse Pillbox");
+        const bWin = new THREE.Mesh(new THREE.BoxGeometry(7.4, 1.8, 6.8), matGlass);
+        bWin.position.set(bx, bGroundY + 4.0, 0); g.add(bWin);
+
+        // Sweeping Searchlight Turret atop Pillbox Roof!
+        const slPivot = new THREE.Group();
+        slPivot.position.set(bx, bGroundY + 6.4, 0);
+        const slHead = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.1, 1.6), matArmor);
+        slPivot.add(slHead);
+        const slLens = new THREE.Mesh(new THREE.CircleGeometry(0.55, 8), matLight);
+        slLens.position.set(0, 0, 0.85); slPivot.add(slLens);
+        const slCone = new THREE.Mesh(new THREE.ConeGeometry(4.5, 28, 10, 1, true), matBeam);
+        slCone.rotation.x = -Math.PI * 0.5 + 0.18;
+        slCone.position.set(0, -2.5, 14.2); slPivot.add(slCone);
+        g.add(slPivot);
+        this.gateSearchlights.push(slPivot);
+
+        // Searchlight Watchtower grounded individually at its exact (wx, wz)
+        const tx = sx + sideSign * 7.2, tz = -9.5;
+        const tGy = groundAt(tx, tz);
+        const tower = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.72, 19.5, 6), matArmor);
+        tower.position.set(tx, tGy + 7.5, tz); g.add(tower);
+        addGateCol(tx, tz, 1.8, 1.8, 18.0, 0, "Checkpoint Watchtower");
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.0, 1.0), matLight);
+        lamp.position.set(tx, tGy + 17.4, tz); g.add(lamp);
+
+        // Alternating strobe beacons atop gantry pylons
+        const strobe = new THREE.Mesh(new THREE.SphereGeometry(0.70, 6, 6), sideSign > 0 ? matAmber : matRed);
+        strobe.position.set(sx, gantryTopY + 2.8, 0); g.add(strobe);
+        this.megaBridgeStrobes.push(strobe);
+
+        // Raised Red/White Striped Checkpoint Barrier Arm grounded on shoulder
+        const bpX = sx - sideSign * 1.6, bpZ = 5.2;
+        const bpGy = groundAt(bpX, bpZ);
+        const barPost = new THREE.Mesh(new THREE.BoxGeometry(0.58, 2.2, 0.58), matAmber);
+        barPost.position.set(bpX, bpGy + 0.5, bpZ); g.add(barPost);
+        const barArm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 6.2, 0.18), sideSign > 0 ? matRed : matWht);
+        barArm.position.set(bpX, bpGy + 4.0, bpZ); barArm.rotation.z = sideSign * 0.22; g.add(barArm);
+
+        // Individually Ground-Snapped & Collidable Sandbag Wall + Ammo Crates!
+        for (let sb = 0; sb < 5; sb++) {
+          const sbx = sx + sideSign * (1.8 + sb * 1.55);
+          const bag = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.2, 0.95), matSand);
+          placeAtGround(bag, sbx, 7.6, 0.35);
+          const bag2 = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.70, 0.85), matSand);
+          placeAtGround(bag2, sbx + sideSign * 0.25, 7.6, 1.15);
+        }
+        addGateCol(sx + sideSign * 4.9, 7.6, 8.0, 1.3, 1.8, 0, "Sandbag Emplacement");
+        for (let cr = 0; cr < 3; cr++) {
+          const crate = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 1.1), matCrate);
+          placeAtGround(crate, sx + sideSign * (10.5 + (cr % 2) * 1.6), 4.8, 0.45 + Math.floor(cr / 2) * 1.0);
+        }
+        addGateCol(sx + sideSign * 11.3, 4.8, 3.2, 1.4, 2.1, 0, "Military Ammo Crates");
+
+        // Individually Ground-Snapped & SOLID COLLIDABLE Concrete Dragon's Teeth Tank Traps!
+        for (let dtIdx = 0; dtIdx < 8; dtIdx++) {
+          const dtx = sx + sideSign * (4.2 + dtIdx * 3.1);
+          const dtz = (dtIdx % 2 === 0 ? 12.2 : -12.2);
+          const tooth = new THREE.Mesh(new THREE.ConeGeometry(1.42, 2.8, 4), matConc);
+          tooth.rotation.y = Math.PI * 0.25;
+          placeAtGround(tooth, dtx, dtz, 0.95);
+          addGateCol(dtx, dtz, 1.9, 1.9, 2.4, 0, "Dragon's Teeth Tank Trap");
+        }
+      }
+
+      // Main Overhead Steel Gantry Beam + 6 Individual Red/Green Lane-Control Signals!
+      const beam = new THREE.Mesh(new THREE.BoxGeometry(43.5, 4.8, 3.8), matArmor);
+      beam.position.set(0, gantryTopY, 0); g.add(beam);
+      for (const laneX of [-13.0, -7.8, -2.6, 2.6, 7.8, 13.0]) {
+        const sigBox = new THREE.Mesh(new THREE.BoxGeometry(1.3, 1.3, 4.2), matArmor);
+        sigBox.position.set(laneX, gantryTopY - 3.1, 0); g.add(sigBox);
+        const isOpen = (Math.abs(laneX) < 11.0);
+        const sigLed = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 4.35), isOpen ? matGrn : matRed);
+        sigLed.position.set(laneX, gantryTopY - 3.1, 0); g.add(sigLed);
+      }
+
+      // TRUE WIDE READABLE DOUBLE-SIDED QUARANTINE GANTRY BANNER!
+      const sign = this._makeLoreSignMesh(36.0, 5.2, "#0d1624", "#ffd166",
+        titleTop, "SOUTHERN DEFENSE PACT — QUARANTINE CHECKPOINT", titleSub);
+      sign.position.set(0, gantryTopY + 0.2, 0);
+      g.add(sign);
+
+      // CONCRETE HULL-DOWN ARMORED REVETMENTS (Facing the Mainland Bridge Approach!)
+      const buildRevetment = (rx, rz, rotY) => {
+        const rGy = groundAt(rx, rz);
+        const rv = new THREE.Group();
+        rv.position.set(rx, rGy, rz);
+        rv.rotation.y = rotY;
+        // 3-sided U-shaped concrete revetment wall with deep skirt & solid colliders!
+        const frontW = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.0, 1.3), matConc);
+        frontW.position.set(0, 0.2, 4.8); rv.add(frontW);
+        const cR = Math.cos(rotY), sR = Math.sin(rotY);
+        addGateCol(rx + sR * 4.8, rz + cR * 4.8, 7.4, 1.5, 2.4, rotY, "Concrete Armor Revetment");
+        for (const side of [-3.6, 3.6]) {
+          const sideW = new THREE.Mesh(new THREE.BoxGeometry(1.2, 4.0, 9.6), matConc);
+          sideW.position.set(side, 0.2, 0.4); rv.add(sideW);
+          addGateCol(rx + side * cR + 0.4 * sR, rz - side * sR + 0.4 * cR, 1.4, 9.8, 2.4, rotY, "Concrete Armor Revetment");
+        }
+        g.add(rv);
+      };
+      buildRevetment(-29.0, 16.5, 0.25);
+      buildRevetment( 29.0, 16.5, -0.25);
+
+      // GROUNDED & SLOPE-TILTED GARRISON ARMOR (Static 140A4 Hull-Down + Humvees + Komodo — ZERO Red Jacks!)
+      const humPaint = isSavannaSide ? "#c9b382" : "#4a5d3f";
+      const komPaint = isSavannaSide ? "#3a4f5c" : "#43543a";
+      spawnGroundedMilVehicle(isSavannaSide ? "pzkpfw_140a4" : "humvee", isSavannaSide ? "#4a5661" : humPaint, -29.0, 16.5, 0.25);
+      spawnGroundedMilVehicle("komodo_turret", komPaint, 29.0, 16.5, -0.25);
+      spawnGroundedMilVehicle("humvee", humPaint, 27.5, -15.5, Math.PI - 0.28);
+
+      // STATIONED GROUND-SNAPPED MILITARY CHECKPOINT PERSONNEL (6 Armed Guards & Traffic Directors!)
+      const uniCol = isSavannaSide ? 0x2b506e : 0x4b5c3e;
+      spawnGroundedGuard("SDP GUARD",   uniCol, -18.2,  6.2,  0.45, true);
+      spawnGroundedGuard("SDP GUARD",   uniCol,  18.2,  6.2, -0.45, true);
+      spawnGroundedGuard("SGT. VOLKOV", uniCol, -23.0,  5.6,  0.15, false);
+      spawnGroundedGuard("CPL. REZA",   uniCol,  23.0,  5.6, -0.15, false);
+      spawnGroundedGuard("PATROL",      uniCol, -24.0, -7.8,  2.85, false);
+      spawnGroundedGuard("SENTRY",      uniCol,  24.0, -7.8, -2.85, false);
+
+      this.rootGroup.add(g);
+    };
+
+    const mX = mb.startX - mb.dirX * 145, mZ = mb.startZ - mb.dirZ * 145;
+    const sX = mb.endX   + mb.dirX * 145, sZ = mb.endZ   + mb.dirZ * 145;
+    buildGate(mX, mZ, mb.yaw, "MAINLAND BRIDGEHEAD GATE", "BIOSCAN ACTIVE • PROTOCOL NULL ARMED", false);
+    buildGate(sX, sZ, mb.yaw + Math.PI, "ZOLOTOY SAVANNA BORDER GATE", "SILVER DIRECTIVE • AUTHORIZED CONVOY CORRIDOR", true);
+  }
+
+  // 3. MAINLAND GHOST-CITY RUINS (3 Hollowed Soviet Central Clearinghouse Apartment Blocks!)
+  _buildMainlandGhostCities() {
+    const sites = (KK.LORE_SITES && KK.LORE_SITES.ghostCities) || [];
+    if (sites.length === 0) return;
+    const matSlab  = new THREE.MeshStandardMaterial({ color: 0x6c706b, roughness: 0.94 });
+    const matDarkW = new THREE.MeshStandardMaterial({ color: 0x16191c, roughness: 0.95 });
+    const matRust  = new THREE.MeshStandardMaterial({ color: 0x5c3624, roughness: 0.94, metalness: 0.38 });
+    const matBus   = new THREE.MeshStandardMaterial({ color: 0x8f7742, roughness: 0.88 });
+
+    for (const site of sites) {
+      const sy = this.getBaseHeight(site.x, site.z);
+      const g = new THREE.Group();
+      g.position.set(site.x, sy, site.z);
+      g.rotation.y = site.yaw || 0;
+      const c = Math.cos(site.yaw || 0), s = Math.sin(site.yaw || 0);
+
+      // Cracked concrete plaza slab
+      const plaza = new THREE.Mesh(new THREE.BoxGeometry(92, 0.5, 76), matSlab);
+      plaza.position.set(0, 0.2, 0); plaza.receiveShadow = true; g.add(plaza);
+
+      // 4-5 Hollowed Soviet Khrushchyovka Apartment Ruins with dark blown-out windows
+      const offsets = [[-30, -24, 24, 15, 11], [28, -22, 26, 18, 12], [-28, 24, 22, 14, 11], [30, 22, 24, 16, 12], [0, -34, 28, 12, 10]];
+      const count = Math.min(offsets.length, site.blocks || 4);
+      for (let i = 0; i < count; i++) {
+        const [bx, bz, bw, bh, bd] = offsets[i];
+        const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), matSlab);
+        bldg.position.set(bx, bh * 0.5, bz); bldg.castShadow = true; g.add(bldg);
+        // Dark hollow window rows
+        for (let fl = 0; fl < 3; fl++) {
+          const wr = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.3, 1.4, bd + 0.3), matDarkW);
+          wr.position.set(bx, 3.0 + fl * 3.8, bz); g.add(wr);
+        }
+        // Broken rooftop rubble lip
+        const rub = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.5, 2.2, bd * 0.6), matRust);
+        rub.position.set(bx + 2, bh + 0.8, bz); rub.rotation.z = 0.08; g.add(rub);
+
+        const wx = site.x + (bx * c + bz * s), wz = site.z + (-bx * s + bz * c);
+        this.buildingColliders.push({
+          minX: wx - bw * 0.52, maxX: wx + bw * 0.52,
+          minZ: wz - bd * 0.52, maxZ: wz + bd * 0.52,
+          yMin: sy - 2, yMax: sy + bh + 2, label: site.name
+        });
+      }
+
+      // Rusted abandoned pre-war Soviet bus husk in the center square!
+      const bus = new THREE.Mesh(new THREE.BoxGeometry(2.7, 2.8, 9.6), matBus);
+      bus.position.set(-4, 1.4, 3); bus.rotation.y = 0.45; bus.rotation.z = 0.06; g.add(bus);
+      const busWin = new THREE.Mesh(new THREE.BoxGeometry(2.76, 1.0, 7.6), matDarkW);
+      busWin.position.set(-4, 1.9, 3); busWin.rotation.y = 0.45; busWin.rotation.z = 0.06; g.add(busWin);
+
+      // Weathered Vostochny Combine / Evacuation Billboard
+      const sign = this._makeLoreSignMesh(13.5, 6.2, "#1c1e1a", "#cbd5e1",
+        "CENTRAL CLEARINGHOUSE — EVACUATED",
+        "VOSTOCHNY COMBINE — CLOSED",
+        "MAINLAND LOGISTICS RELAY OFFLINE");
+      sign.position.set(10, 5.2, 0);
+      g.add(sign);
+      for (const px of [5.5, 14.5]) {
+        const p = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 5.5, 6), matRust);
+        p.position.set(px, 2.75, 0); g.add(p);
+      }
+
+      this.rootGroup.add(g);
+    }
+  }
+
+  // 4. SITE-140 FROZEN SYNDICATE SMUGGLER DOCK (Flickering Red Beacon & Contraband Depot!)
+  _buildSite140SmugglerDock() {
+    const cfg = KK.LORE_SITES && KK.LORE_SITES.site140SmugglerDock;
+    if (!cfg) return;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const isl5 = KK.ISLANDS && KK.ISLANDS[5];
+    if (!isl5) return;
+
+    // Snap cleanly to Site-140's outer SW shoreline facing Severnyy / Coral Cay smuggler corridor
+    const ang = cfg.dirAng || 3.55;
+    const ux = Math.cos(ang), uz = Math.sin(ang);
+    let sx = cfg.x, sz = cfg.z;
+    for (let r = 1800; r < 5200; r += 80) {
+      const tx = isl5.cx + ux * r, tz = isl5.cz + uz * r;
+      const h = this._computeNaturalGroundHeight(tx, tz);
+      if (h > seaL + 1.2) { sx = tx; sz = tz; }
+      else break;
+    }
+    cfg.x = sx; cfg.z = sz;
+
+    const grp = new THREE.Group();
+    grp.position.set(sx, seaL + 2.0, sz);
+    grp.rotation.y = Math.atan2(ux, uz);
+
+    const matRust  = new THREE.MeshStandardMaterial({ color: 0x4f3224, roughness: 0.94, metalness: 0.4 });
+    const matWood  = new THREE.MeshStandardMaterial({ color: 0x4a3b2c, roughness: 0.96 });
+    const matCrate = new THREE.MeshStandardMaterial({ color: 0x3b4d36, roughness: 0.85 });
+    const matDrum  = new THREE.MeshStandardMaterial({ color: 0x9eff2a, emissive: 0x4d7c0f, emissiveIntensity: 0.75, roughness: 0.45 });
+    const matRedL  = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(12, 0.85, 32), matWood);
+    deck.position.set(0, 0, 12); grp.add(deck);
+    for (const px of [-5, 5]) {
+      for (const pz of [-2, 10, 24]) {
+        const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 0.48, 9, 6), matRust);
+        pile.position.set(px, -4.5, pz); grp.add(pile);
+      }
+    }
+    // Contraband Arctic alloy crates + glowing isotope barrels
+    for (let c = 0; c < 4; c++) {
+      const cr = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.8, 2.4), matCrate);
+      cr.position.set(-3.2 + (c % 2) * 2.8, 1.35, 3 + Math.floor(c / 2) * 3.2); grp.add(cr);
+    }
+    for (let d = 0; d < 3; d++) {
+      const dr = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 1.4, 8), matDrum);
+      dr.position.set(3.4, 1.15, 6 + d * 1.6); grp.add(dr);
+    }
+    // Tall rusted pole with flickering crimson smuggler beacon!
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 11.5, 6), matRust);
+    pole.position.set(4.5, 5.8, 24); grp.add(pole);
+    const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.65, 8, 8), matRedL);
+    lamp.position.set(4.5, 11.8, 24); grp.add(lamp);
+    this.site140SmugglerLamp = lamp;
+
+    const sign = this._makeLoreSignMesh(10.5, 4.8, "#180a0a", "#ff3b30",
+      "FROZEN SYNDICATE SMUGGLER CORRIDOR",
+      "SITE-140 DROP JETTY",
+      "SEVERNYY ALLOYS -> CORAL CAY • GEIGER ON");
+    sign.position.set(0, 4.8, -4); grp.add(sign);
+    this.rootGroup.add(grp);
+  }
+
+  // ============================================================================
+  // v18.5 THE COASTAL "IRON RING" (Defense-in-Depth Around Zolotoy Savanna!)
+  //   1. 14 Offshore Sonar & Hydrophone Sensor Pylons
+  //   2. 6 Brutalist Coastal Artillery Casemates & Flak Bunkers w/ Rotating Radars
+  //   3. 85m Project EINHEIT Open-Air Titan Maintenance Gantry Drydock (Bay 03!)
+  //   4. 2 High-Altitude Twin-Engine Savanna Recon Interceptor Jets w/ Contrails
+  // ============================================================================
+  _buildSavannaIronRing() {
+    const islSav = KK.ISLANDS && KK.ISLANDS[2];
+    if (!islSav) return;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+
+    const matSteel = new THREE.MeshStandardMaterial({ color: 0x48525c, roughness: 0.55, metalness: 0.62 });
+    const matConc  = new THREE.MeshStandardMaterial({ color: 0x7a8086, roughness: 0.88 });
+    const matDark  = new THREE.MeshStandardMaterial({ color: 0x262c32, roughness: 0.72, metalness: 0.55 });
+    const matYel   = new THREE.MeshStandardMaterial({ color: 0xd9a01c, roughness: 0.52, metalness: 0.32 });
+    const matTi    = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.38, metalness: 0.65 });
+    const matRed   = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
+    const matAmb   = new THREE.MeshBasicMaterial({ color: 0xffc83d });
+    const matCyan  = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const matTrail = new THREE.MeshBasicMaterial({ color: 0xe8f4ff, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+
+    this.ironRingBeacons = [];
+    this.ironRingRadars = [];
+    this.reconJets = [];
+
+    // 1. 14 OFFSHORE SONAR & HYDROPHONE PYLONS (2.4–3.2 km off Zolotoy Savanna's coastline!)
+    for (let i = 0; i < 14; i++) {
+      const a = (i / 14) * Math.PI * 2;
+      const sx = islSav.cx + Math.cos(a) * (islSav.rx * 1.15);
+      const sz = islSav.cz + Math.sin(a) * (islSav.rz * 1.15);
+      const pGrp = new THREE.Group();
+      pGrp.position.set(sx, seaL, sz);
+      for (let leg = 0; leg < 3; leg++) {
+        const la = (leg / 3) * Math.PI * 2;
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.55, 28, 6), matSteel);
+        strut.position.set(Math.cos(la) * 3.2, 6, Math.sin(la) * 3.2);
+        strut.rotation.z = Math.cos(la) * 0.14; strut.rotation.x = -Math.sin(la) * 0.14;
+        pGrp.add(strut);
+      }
+      const plat = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.2, 2.2, 8), matDark);
+      plat.position.y = 18.5; pGrp.add(plat);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.55, 16, 6), matTi);
+      mast.position.y = 27.5; pGrp.add(mast);
+      const sonarRing = new THREE.Mesh(new THREE.TorusGeometry(2.6, 0.25, 6, 16), matCyan);
+      sonarRing.rotation.x = Math.PI * 0.5; sonarRing.position.y = 24.0; pGrp.add(sonarRing);
+      const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.95, 8, 6), i % 2 === 0 ? matRed : matAmb);
+      beacon.position.y = 36.0; pGrp.add(beacon);
+      this.ironRingBeacons.push(beacon);
+      this.rootGroup.add(pGrp);
+    }
+
+    // 2. 6 BRUTALIST COASTAL ARTILLERY CASEMATES & FLAK TOWERS (Built into Savanna Coastal Cliffs!)
+    const casemateAngles = [0.22, 1.15, 2.08, 3.05, 4.10, 5.20];
+    this.coastalCasemates = [];
+    for (let ci = 0; ci < casemateAngles.length; ci++) {
+      const ang = casemateAngles[ci];
+      const ux = Math.cos(ang), uz = Math.sin(ang);
+      // March outward from island center until right on the elevated coastal bluff overlooking the sea!
+      let bx = islSav.cx + ux * 11000, bz = islSav.cz + uz * 9500, by = seaL + 12;
+      for (let t = 0.72; t <= 0.94; t += 0.02) {
+        const tx = islSav.cx + ux * (islSav.rx * t), tz = islSav.cz + uz * (islSav.rz * t);
+        const h = this._computeNaturalGroundHeight(tx, tz);
+        if (h > seaL + 5.0) { bx = tx; bz = tz; by = h; }
+        else break;
+      }
+      this.coastalCasemates.push({ name: `Coastal Artillery Casemate #0${ci + 1}`, x: bx, z: bz });
+      const cg = new THREE.Group();
+      cg.position.set(bx, by, bz);
+      cg.rotation.y = Math.atan2(ux, uz); // Point dual naval guns straight out to sea!
+
+      // Deep brutalist foundation skirt + sloped bunker casemate
+      const base = new THREE.Mesh(new THREE.BoxGeometry(24, 14, 20), matConc);
+      base.position.set(0, 1.5, 0); base.castShadow = true; cg.add(base);
+      const cap = new THREE.Mesh(new THREE.BoxGeometry(26, 2.8, 22), matConc);
+      cap.position.set(0, 9.6, 1.2); cg.add(cap);
+      const slit = new THREE.Mesh(new THREE.BoxGeometry(15, 3.2, 2.2), matDark);
+      slit.position.set(0, 6.2, 9.8); cg.add(slit);
+      // Twin massive 18m Coastal Naval Artillery Barrels jutting seaward!
+      for (const gx of [-3.2, 3.2]) {
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.72, 18.5, 8), matDark);
+        barrel.rotation.x = Math.PI * 0.5 - 0.12;
+        barrel.position.set(gx, 6.8, 17.5); cg.add(barrel);
+      }
+      // Rotating Coastal Defense Radar Dish atop Casemate Roof!
+      const radPivot = new THREE.Group();
+      radPivot.position.set(0, 13.5, -2.5);
+      const radMast = new THREE.Mesh(new THREE.CylinderGeometry(0.5, 0.8, 4.5, 8), matSteel);
+      radPivot.add(radMast);
+      const radDish = new THREE.Mesh(new THREE.BoxGeometry(9.5, 2.4, 0.7), matTi);
+      radDish.position.y = 2.6; radPivot.add(radDish);
+      cg.add(radPivot);
+      this.ironRingRadars.push(radPivot);
+      this.rootGroup.add(cg);
+      this.buildingColliders.push({
+        minX: bx - 13, maxX: bx + 13, minZ: bz - 11, maxZ: bz + 11,
+        yMin: by - 6, yMax: by + 16, label: "Coastal Artillery Casemate"
+      });
+    }
+
+    // 3. PROJECT EINHEIT TITAN GANTRY DRYDOCK (BAY 03 — 85 METERS TALL!)
+    const dx = -60800, dz = 68200;
+    const dy = this.getBaseHeight(dx, dz);
+    this.einheitDrydock = { name: "Project EINHEIT Titan Drydock (Bay 03)", x: dx, z: dz };
+    const dg = new THREE.Group();
+    dg.position.set(dx, dy, dz);
+    dg.rotation.y = 0.65;
+
+    // Concrete Apron & Blast-Door Hillside Hangar Bulkhead (70m tall — big enough for 68m EINHEIT-03!)
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(72, 3.0, 86), matConc);
+    apron.position.set(0, -1.0, 0); apron.receiveShadow = true; dg.add(apron);
+    const bulkhead = new THREE.Mesh(new THREE.BoxGeometry(68, 76, 22), matConc);
+    bulkhead.position.set(0, 36, -34); dg.add(bulkhead);
+    for (const side of [-1, 1]) {
+      // Giant Recessed Armored Blast Door Leaves!
+      const door = new THREE.Mesh(new THREE.BoxGeometry(19, 64, 2.6), matDark);
+      door.position.set(side * 10.5, 32, -22.2); dg.add(door);
+      const stripe = new THREE.Mesh(new THREE.BoxGeometry(18, 2.2, 2.8), matYel);
+      stripe.position.set(side * 10.5, 6.0, -22.2); dg.add(stripe);
+      // Towering 85-Meter Open-Air Steel Maintenance Gantry Towers flanking the Titan Bay!
+      const gTower = new THREE.Mesh(new THREE.BoxGeometry(8.5, 86, 12.0), matSteel);
+      gTower.position.set(side * 28, 43, 8); dg.add(gTower);
+      // 3-Tier Elevated Maintenance Catwalk Arms & Floodlights!
+      for (const cy of [22, 44, 66]) {
+        const cat = new THREE.Mesh(new THREE.BoxGeometry(14, 1.4, 34), matYel);
+        cat.position.set(side * 22, cy, 4); dg.add(cat);
+      }
+      const fl = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.8, 1.8), matCyan);
+      fl.position.set(side * 24, 83, 14); dg.add(fl);
+    }
+    // Colossal Overhead 85m Yellow/Steel Titan Bridge Crane spanning 64 meters!
+    const bridgeCrane = new THREE.Mesh(new THREE.BoxGeometry(66, 6.2, 10.5), matYel);
+    bridgeCrane.position.set(0, 85, 8); dg.add(bridgeCrane);
+    const hoist = new THREE.Mesh(new THREE.BoxGeometry(9.0, 5.5, 9.0), matDark);
+    hoist.position.set(0, 80, 8); dg.add(hoist);
+    const dockSign = this._makeLoreSignMesh(42.0, 7.2, "#0c141f", "#ffd166",
+      "SOUTHERN DEFENSE PACT — TITAN LOGISTICS",
+      "PROJECT EINHEIT — DRYDOCK BAY 03",
+      "68M MECHA REARMING & HYDRAULIC CORE GANTRY");
+    dockSign.position.set(0, 72, -21.5); dg.add(dockSign);
+    this.rootGroup.add(dg);
+    this.buildingColliders.push({
+      minX: dx - 36, maxX: dx + 36, minZ: dz - 44, maxZ: dz + 44,
+      yMin: dy - 4, yMax: dy + 88, label: "EINHEIT Titan Drydock"
+    });
+
+    // 4. OBLAST INTERCEPTOR & TARGET PATROL AIRCRAFT (Savanna + Mainland + Tropika — Radar-Lockable & Shootable!)
+    const patrolDefs = [
+      { id: "patrol_sav_1", callsign: "IRON-RING 01 (MiG-29)", cx: islSav.cx, cz: islSav.cz, rx: 6200, rz: 5400, alt: 320, angle: 0.2, angSpeed: 0.026, maxHp: 120 },
+      { id: "patrol_sav_2", callsign: "IRON-RING 02 (Su-27)", cx: islSav.cx, cz: islSav.cz, rx: 9800, rz: 8200, alt: 430, angle: 3.3, angSpeed: -0.020, maxHp: 135 },
+      { id: "patrol_main_1", callsign: "OBLAST DRONE-01 (Tu-143)", cx: 1200, cz: 400, rx: 2800, rz: 2400, alt: 195, angle: 0.7, angSpeed: 0.036, maxHp: 85 },
+      { id: "patrol_main_2", callsign: "NORTH-PATROL 04 (Su-25)", cx: -1600, cz: -1200, rx: 4200, rz: 3600, alt: 265, angle: 2.4, angSpeed: -0.028, maxHp: 130 },
+      { id: "patrol_trop_1", callsign: "GARUDA-01 (Hawk-209)", cx: 68000, cz: 68000, rx: 5200, rz: 4600, alt: 270, angle: 1.1, angSpeed: 0.025, maxHp: 110 }
+    ];
+    const matJetGlass = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x082f49, emissiveIntensity: 0.4, roughness: 0.15, metalness: 0.8 });
+    const matJetBurn  = new THREE.MeshBasicMaterial({ color: 0xff7b1c, transparent: true, opacity: 0.82 });
+    for (let ji = 0; ji < patrolDefs.length; ji++) {
+      const pd = patrolDefs[ji];
+      const jet = new THREE.Group();
+      const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.05, 15.5, 10), matTi);
+      fuse.rotation.x = Math.PI * 0.5; jet.add(fuse);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.8, 10), matSteel);
+      nose.rotation.x = Math.PI * 0.5; nose.position.set(0, 0, 9.6); jet.add(nose);
+      const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.58, 3.1), matJetGlass);
+      canopy.position.set(0, 0.78, 3.6); jet.add(canopy);
+      for (const s of [-1, 1]) {
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.22, 3.4), matSteel);
+        wing.position.set(s * 3.4, 0.05, -0.8); wing.rotation.y = -s * 0.36; jet.add(wing);
+        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.8, 2.3), matSteel);
+        tail.position.set(s * 1.15, 1.5, -6.2); tail.rotation.z = -s * 0.16; jet.add(tail);
+        const hStab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.5), matSteel);
+        hStab.position.set(s * 2.1, 0.0, -6.8); hStab.rotation.y = -s * 0.28; jet.add(hStab);
+        const ab = new THREE.Mesh(new THREE.ConeGeometry(0.38, 2.8, 8), matJetBurn);
+        ab.rotation.x = -Math.PI * 0.5; ab.position.set(s * 0.65, 0, -9.0); jet.add(ab);
+        const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 240), matTrail);
+        trail.rotation.x = Math.PI * 0.5; trail.position.set(s * 1.3, 0, -130); jet.add(trail);
+      }
+      this.rootGroup.add(jet);
+      this.reconJets.push({
+        id: pd.id,
+        callsign: pd.callsign,
+        mesh: jet,
+        cx: pd.cx, cz: pd.cz,
+        rx: pd.rx, rz: pd.rz,
+        alt: pd.alt,
+        angle: pd.angle,
+        angSpeed: pd.angSpeed,
+        gx: pd.cx + Math.cos(pd.angle) * pd.rx,
+        gy: pd.alt,
+        gz: pd.cz + Math.sin(pd.angle) * pd.rz,
+        vx: 0, vy: 0, vz: 0,
+        hp: pd.maxHp,
+        maxHp: pd.maxHp,
+        dead: false,
+        respawnTimer: 0
+      });
+    }
+  }
+
+  // ============================================================================
+  // v18.5 HUGE SAVANNA INTER-CITY INFRASTRUCTURE (Highway Streetlights, Exit Gantries,
+  //   Interchange Overpass Bridges, Power Pylons & Dual-Use Dispersal Runways!)
+  // ============================================================================
+  _buildSavannaHighwayInfrastructure() {
+    const zc = KK.ZOLOTOY_CITY;
+    if (!zc || !this.roadSegments) return;
+
+    const matPole  = new THREE.MeshStandardMaterial({ color: 0x454e58, roughness: 0.42, metalness: 0.68 });
+    const matSteel = new THREE.MeshStandardMaterial({ color: 0x6c7884, roughness: 0.48, metalness: 0.65 });
+    const matConc  = new THREE.MeshStandardMaterial({ color: 0x9aa2aa, roughness: 0.82 });
+    const matOlive = new THREE.MeshStandardMaterial({ color: 0x4d5940, roughness: 0.88 });
+    const matLamp  = new THREE.MeshBasicMaterial({ color: 0xfff0b3 });
+    const matCyan  = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const matWht   = new THREE.MeshBasicMaterial({ color: 0xf1f5f9 });
+
+    const instMap = new Map();
+    const _dm = new THREE.Object3D();
+    const pushInst = (key, geo, mat, px, py, pz, rx = 0, ry = 0, rz = 0, sx = 1, sy = 1, sz = 1) => {
+      let bk = instMap.get(key);
+      if (!bk) { bk = { geo, mat, mats: [] }; instMap.set(key, bk); }
+      _dm.position.set(px, py, pz);
+      _dm.rotation.set(rx, ry, rz);
+      _dm.scale.set(sx, sy, sz);
+      _dm.updateMatrix();
+      bk.mats.push(_dm.matrix.clone());
+    };
+
+    const geoPole  = new THREE.CylinderGeometry(0.18, 0.28, 9.2, 6);
+    const geoArm   = new THREE.BoxGeometry(2.6, 0.18, 0.18);
+    const geoLamp  = new THREE.BoxGeometry(1.1, 0.24, 0.45);
+    const geoPylon = new THREE.BoxGeometry(1.4, 28, 1.4);
+    const geoCross = new THREE.BoxGeometry(14, 0.9, 0.9);
+    const geoMark  = new THREE.BoxGeometry(1.1, 0.08, 18.0);
+
+    // 1. CONTINUOUS DUAL-SHOULDER HIGHWAY STREETLIGHTS + POWER PYLONS ALONG ALL SAVANNA HIGHWAYS!
+    const placedLights = [];
+    for (let si = 0; si < this.roadSegments.length; si++) {
+      const seg = this.roadSegments[si];
+      if (!seg.isModernHwy || seg.isCityGrid) continue;
+      const mx = (seg.x0 + seg.x1) * 0.5, mz = (seg.z0 + seg.z1) * 0.5;
+      // Strictly Zolotoy Savanna inter-city highway network outside city core
+      if (mx > -48000 || mz < 42000) continue;
+      if (Math.hypot(mx - zc.cx, mz - zc.cz) < (zc.halfSpan + 130)) continue;
+
+      const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 20) continue;
+      const ux = dx / len, uz = dz / len;
+      const nx = -uz, nz = ux;
+      const yaw = Math.atan2(ux, uz);
+      const step = 95.0;
+      const nSteps = Math.max(1, Math.floor(len / step));
+      const off = (seg.width || 11.0) * 0.5 + 2.4;
+
+      for (let k = 0; k < nSteps; k++) {
+        const t = (k + 0.5) / nSteps;
+        const px = seg.x0 + dx * t, pz = seg.z0 + dz * t;
+        // Skip dense duplicates at junctions
+        let tooClose = false;
+        for (let pi = placedLights.length - 1; pi >= Math.max(0, placedLights.length - 28); pi--) {
+          if (Math.hypot(px - placedLights[pi][0], pz - placedLights[pi][1]) < 62) { tooClose = true; break; }
+        }
+        if (tooClose) continue;
+        placedLights.push([px, pz]);
+
+        for (const side of [-1, 1]) {
+          const lx = px + nx * side * off, lz = pz + nz * side * off;
+          const ly = this.getTerrainInfo(lx, lz, false).height;
+          if (ly < (KK.SEA_LEVEL || -32) + 2) continue;
+          pushInst("sh_pole", geoPole, matPole, lx, ly + 4.4, lz, 0, yaw, 0);
+          pushInst("sh_arm",  geoArm,  matPole, lx - nx * side * 1.1, ly + 8.9, lz - nz * side * 1.1, 0, yaw + Math.PI * 0.5, 0);
+          pushInst("sh_lamp", geoLamp, matLamp, lx - nx * side * 2.0, ly + 8.75, lz - nz * side * 2.0, 0, yaw, 0);
+        }
+        // High-Voltage Savanna Power Transmission Pylon every ~380m off the shoulder!
+        if (placedLights.length % 4 === 0) {
+          const ptx = px + nx * 28.0, ptz = pz + nz * 28.0;
+          const pty = this.getTerrainInfo(ptx, ptz, false).height;
+          if (pty > (KK.SEA_LEVEL || -32) + 3) {
+            pushInst("sh_pyl", geoPylon, matSteel, ptx, pty + 13.5, ptz, 0, yaw, 0);
+            pushInst("sh_crs", geoCross, matSteel, ptx, pty + 24.5, ptz, 0, yaw, 0);
+            pushInst("sh_crs", geoCross, matSteel, ptx, pty + 19.5, ptz, 0, yaw, 0, 0.78, 1, 1);
+          }
+        }
+      }
+    }
+
+    // 2. GIANT ILLUMINATED OVERHEAD SAVANNA HIGHWAY EXIT GANTRIES & DIRECTION SIGNS!
+    const gantryDefs = [
+      { a: 11, b: 17, t: 0.28, top: "SAVANNA EXPRESSWAY M-01", main: "EXIT 01 — SOLNECHNY HEIGHTS / MEGA-BRIDGE", sub: "DISPERSAL STRIP 09 AHEAD • YIELD TO JETS" },
+      { a: 11, b: 17, t: 0.72, top: "APPROACHING ZOLOTOY METRO", main: "ZOLOTOY CITY • 828M BURJ MAHIBA", sub: "MAHIBA MALL • OUTSKIRTS GARAGE & FUEL" },
+      { a: 11, b: 18, t: 0.35, top: "SILVER DIRECTIVE FREIGHT CORRIDOR", main: "EXIT 02 — STEPPE HYPER-LOGISTICS", sub: "PROJECT EINHEIT ROBOTICS & CRYO SILOS" },
+      { a: 11, b: 19, t: 0.42, top: "COASTAL DEFENSE EXPRESSWAY", main: "EXIT 03 — SAVANNA MARINA & TITAN DRYDOCK", sub: "CIVILIAN RESERVE FLEET PORT • BAY 03" },
+      { a: 17, b: 19, t: 0.45, top: "EASTERN SAVANNA BELTWAY", main: "ZOLOTOY GP CIRCUIT • EAST REFINERY", sub: "DUAL-USE MILITARY DISPERSAL HIGHWAY" },
+      { a: 18, b: 19, t: 0.50, top: "SOUTH SAVANNA INDUSTRIAL RING", main: "SOUTH CRUDE TERMINAL • MARINA PORT", sub: "HEAVY CONVOY LANES • 250 KM/H RATED" }
+    ];
+    for (const gd of gantryDefs) {
+      const tA = KK.TOWNS[gd.a], tB = KK.TOWNS[gd.b];
+      if (!tA || !tB) continue;
+      const gx = tA.x + (tB.x - tA.x) * gd.t;
+      const gz = tA.z + (tB.z - tA.z) * gd.t;
+      const yaw = Math.atan2(tB.x - tA.x, tB.z - tA.z);
+      const gy = this.getTerrainInfo(gx, gz, false).height;
+      if (gy < (KK.SEA_LEVEL || -32) + 2) continue;
+
+      const gg = new THREE.Group();
+      gg.position.set(gx, gy, gz);
+      gg.rotation.y = yaw;
+      for (const sx of [-11.5, 11.5]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(1.1, 11.5, 1.4), matSteel);
+        post.position.set(sx, 4.5, 0); gg.add(post);
+      }
+      const truss = new THREE.Mesh(new THREE.BoxGeometry(24.5, 1.2, 1.4), matSteel);
+      truss.position.set(0, 10.2, 0); gg.add(truss);
+      const neon = new THREE.Mesh(new THREE.BoxGeometry(22.5, 0.25, 1.6), matCyan);
+      neon.position.set(0, 9.4, 0); gg.add(neon);
+      const sign = this._makeLoreSignMesh(21.0, 3.8, "#0b241c", "#ffd166", gd.top, gd.main, gd.sub);
+      sign.position.set(0, 11.4, 0); gg.add(sign);
+      this.rootGroup.add(gg);
+
+      // 3. DUAL-USE HIGHWAY DISPERSAL RUNWAY MARKINGS & CAMOUFLAGED HILLSIDE JET HANGAR!
+      if (gd.a === 11 && gd.b === 17 && gd.t < 0.5) {
+        const ux = Math.sin(yaw), uz = Math.cos(yaw), nx = Math.cos(yaw), nz = -Math.sin(yaw);
+        for (let m = -3; m <= 3; m++) {
+          const rx = gx + ux * (m * 42), rz = gz + uz * (m * 42);
+          const ry = this.getTerrainInfo(rx, rz, false).height;
+          pushInst("sh_rwy", geoMark, matWht, rx, ry + 0.14, rz, 0, yaw, 0);
+        }
+        // Camouflaged Hardened Concrete Hillside Interceptor Hangar right off the dispersal highway!
+        const hx = gx + nx * 42, hz = gz + nz * 42;
+        const hy = this.getTerrainInfo(hx, hz, false).height;
+        const hGrp = new THREE.Group();
+        hGrp.position.set(hx, hy, hz);
+        hGrp.rotation.y = yaw - Math.PI * 0.5;
+        const arch = new THREE.Mesh(new THREE.CylinderGeometry(12, 13, 32, 12, 1, false, 0, Math.PI), matOlive);
+        arch.rotation.z = Math.PI * 0.5; arch.rotation.y = Math.PI * 0.5;
+        arch.position.set(0, 0, 0); hGrp.add(arch);
+        const hSign = this._makeLoreSignMesh(14, 3.0, "#171f16", "#ffd166",
+          "SILVER DIRECTIVE AIR DEFENSE", "DISPERSAL HANGAR 09", "INTERCEPTOR SCRAMBLE PAD");
+        hSign.position.set(0, 11.5, 16.5); hGrp.add(hSign);
+        this.rootGroup.add(hGrp);
+      }
+    }
+
+    // 4. THREE ELEVATED HIGHWAY EXIT INTERCHANGE OVERPASS BRIDGES (Visual Steel/Concrete Cross-Overpasses!)
+    const interchanges = [
+      { x: -64800, z: 58600, yaw: 0.45, name: "INTERCHANGE EAST — ZOLOTOY / SOLNECHNY" },
+      { x: -66200, z: 64400, yaw: 1.05, name: "INTERCHANGE SOUTH — SAVANNA MARINA" },
+      { x: -72600, z: 59200, yaw: -0.35, name: "INTERCHANGE WEST — STEPPE HYPER-LOGISTICS" }
+    ];
+    for (const ic of interchanges) {
+      const iy = this.getTerrainInfo(ic.x, ic.z, false).height;
+      const ig = new THREE.Group();
+      ig.position.set(ic.x, iy, ic.z);
+      ig.rotation.y = ic.yaw;
+      // Overhead Cross-Expressway Viaduct Span (10.5m clearance so even giant trucks pass cleanly underneath!)
+      const span = new THREE.Mesh(new THREE.BoxGeometry(74, 1.8, 14), matConc);
+      span.position.set(0, 11.0, 0); ig.add(span);
+      const glow = new THREE.Mesh(new THREE.BoxGeometry(72, 0.35, 14.5), matCyan);
+      glow.position.set(0, 10.2, 0); ig.add(glow);
+      for (const px of [-32, -18, 18, 32]) {
+        for (const pz of [-5.2, 5.2]) {
+          const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 16.0, 8), matConc);
+          pier.position.set(px, 3.5, pz); ig.add(pier);
+        }
+      }
+      // Sloped earthen/concrete abutment ramps on both sides of the cross-overpass
+      for (const endS of [-1, 1]) {
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(36, 1.6, 14), matConc);
+        ramp.position.set(endS * 53, 5.5, 0);
+        ramp.rotation.z = -endS * 0.31;
+        ig.add(ramp);
+      }
+      const icSign = this._makeLoreSignMesh(24, 3.4, "#0d1b2a", "#00f0ff",
+        "SAVANNA REGIONAL EXPRESSWAY", ic.name, "MULTI-LEVEL EXIT INTERCHANGE");
+      icSign.position.set(0, 13.8, 7.3); ig.add(icSign);
+      this.rootGroup.add(ig);
+    }
+
+    // Finalize all batched InstancedMeshes for Savanna Highway Infrastructure!
+    for (const bk of instMap.values()) {
+      const cnt = bk.mats.length;
+      if (cnt === 0) continue;
+      const im = new THREE.InstancedMesh(bk.geo, bk.mat, cnt);
+      for (let i = 0; i < cnt; i++) im.setMatrixAt(i, bk.mats[i]);
+      im.instanceMatrix.needsUpdate = true;
+      this.rootGroup.add(im);
+    }
+  }
+
+  // ============================================================================
+  // v18.5 OSTROV TROPIKA "BAMBOO, BASALT & SEA-SALT" + PT PINDAD MILITARY ARCHIPELAGO!
+  //   1. Asymmetric "Green Wall" (Camouflaged Lava-Tube Batteries, Stilt Menara Pantau,
+  //      Sandbagged Switchback Harimau/Komodo Ambush Nests)
+  //   2. Strategic Economy (Gunung Api Geothermal Plant, Palma Bay Rubber & Vulcanizing Works,
+  //      Sawah Rice Barge Wharves, Highland Clove & Timber Cooperatives)
+  //   3. Culture & Gameplay (6 Interactive Lantern-Lit Warung Pit Stops, Highland Trucker
+  //      Billboards, Gunung Api Volcano Hillclimb Rally Course & Active Sulfur Steam Vents)
+  //   4. Surrounding Islands Military Bases & PT Pindad Armor Assembly Factories!
+  // ============================================================================
+  _buildTropikaArchipelagoWorld() {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const matBasalt = new THREE.MeshStandardMaterial({ color: 0x36383b, roughness: 0.94 });
+    const matCamo   = new THREE.MeshStandardMaterial({ color: 0x3b5332, roughness: 0.92, side: THREE.DoubleSide });
+    const matVine   = new THREE.MeshStandardMaterial({ color: 0x226b2e, roughness: 0.88, side: THREE.DoubleSide });
+    const matWood   = new THREE.MeshStandardMaterial({ color: 0x6e4b2c, roughness: 0.94 });
+    const matWoodDk = new THREE.MeshStandardMaterial({ color: 0x452d18, roughness: 0.96 });
+    const matBamboo = new THREE.MeshStandardMaterial({ color: 0x76a83a, roughness: 0.78 });
+    const matRust   = new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.88, metalness: 0.42 });
+    const matSilver = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.72 });
+    const matConc   = new THREE.MeshStandardMaterial({ color: 0x7e8488, roughness: 0.88 });
+    const matOlive  = new THREE.MeshStandardMaterial({ color: 0x43543a, roughness: 0.82 });
+    const matSand   = new THREE.MeshStandardMaterial({ color: 0xa89268, roughness: 0.94 });
+    const matTarp   = new THREE.MeshStandardMaterial({ color: 0x1e6091, roughness: 0.85 });
+    const matTarpR  = new THREE.MeshStandardMaterial({ color: 0xb5342a, roughness: 0.85 });
+    const matRubber = new THREE.MeshStandardMaterial({ color: 0x181a1d, roughness: 0.92 });
+    const matLamp   = new THREE.MeshBasicMaterial({ color: 0xffe49c });
+    const matCyan   = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const matRed    = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+    const matSteam  = new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.36, depthWrite: false });
+    const matSulfur = new THREE.MeshBasicMaterial({ color: 0xe6e878, transparent: true, opacity: 0.34, depthWrite: false });
+
+    // Reusable helper: spawn ANY real vehicle grounded cleanly on sloped terrain (zero red jacks, solid collider!)
+    const spawnWorldMilVehicle = (vid, paintHex, wx, wz, yawY) => {
+      if (!KK.VehicleBuilder || !KK.createDefaultVehicleState || !KK.VEHICLES || !KK.VEHICLES[vid]) return;
+      try {
+        const spec = KK.VEHICLES[vid];
+        const vst = KK.createDefaultVehicleState(vid);
+        vst.paintColor = paintHex;
+        const rig = KK.VehicleBuilder.buildVehicle(vid, vst, false, true);
+        if (!rig || !rig.root) return;
+        rig.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+        if (rig.wheelAssemblies) {
+          for (const wa of rig.wheelAssemblies) {
+            if (wa.strutMesh) { wa.strutMesh.visible = false; if (wa.strutMesh.parent) wa.strutMesh.parent.remove(wa.strutMesh); }
+            if (wa.armMesh)   { wa.armMesh.visible = false;   if (wa.armMesh.parent) wa.armMesh.parent.remove(wa.armMesh); }
+          }
+        }
+        if (rig.chassis) rig.chassis.position.y = -0.34;
+        if (rig.updateVisuals) {
+          try { rig.updateVisuals(0.016, { rideHeight: 0, speedKmh: 0, steerAngle: 0, engineRunning: false, headlightsOn: false, dirtLevel: 0.22 }); } catch (_) {}
+        }
+        if (rig.wheelAssemblies) {
+          for (const wa of rig.wheelAssemblies) {
+            if (wa.strutMesh) wa.strutMesh.visible = false;
+            if (wa.armMesh) wa.armMesh.visible = false;
+          }
+        }
+        let minWB = -0.5;
+        if (spec.wheels && spec.wheels.length > 0) {
+          let minY = Infinity;
+          for (const w of spec.wheels) if (w.y < minY) minY = w.y;
+          minWB = minY - (spec.wheelRadius || 0.45);
+        }
+        const hl = (spec.bodyLen || 5.0) * 0.40, hw = (spec.bodyWidth || 2.3) * 0.42;
+        const cV = Math.cos(yawY), sV = Math.sin(yawY);
+        const hF = this.getTerrainInfo(wx + sV * hl, wz + cV * hl, false).height;
+        const hB = this.getTerrainInfo(wx - sV * hl, wz - cV * hl, false).height;
+        const hR = this.getTerrainInfo(wx + cV * hw, wz - sV * hw, false).height;
+        const hL = this.getTerrainInfo(wx - cV * hw, wz + sV * hw, false).height;
+        const hAvg = (hF + hB + hR + hL) * 0.25;
+        rig.root.rotation.order = "YXZ";
+        rig.root.rotation.set(-Math.atan2(hF - hB, hl * 2), yawY, Math.atan2(hL - hR, hw * 2));
+        rig.root.position.set(wx, hAvg - minWB - 0.06, wz);
+        this.rootGroup.add(rig.root);
+        this._addOrientedBoxCollider(wx, wz, hAvg - 2, hAvg + 3.4, (spec.bodyWidth || 2.4) + 0.3, (spec.bodyLen || 5.2) + 0.3, yawY, spec.name || "Pindad Vehicle");
+      } catch (_) {}
+    };
+
+    const islTrop = KK.ISLANDS && KK.ISLANDS[1];
+    this.tropikaSteamPuffs = [];
+    this.tropikaWarungs = [];
+    this.volcanicVents = [];
+
+    // ------------------------------------------------------------------------
+    // 1A. 4 CAMOUFLAGED VOLCANIC LAVA-TUBE CLIFF BATTERIES ("THE GREEN WALL")
+    // ------------------------------------------------------------------------
+    if (islTrop) {
+      for (let bi = 0; bi < 4; bi++) {
+        const ang = 0.65 + bi * 1.55;
+        const ux = Math.cos(ang), uz = Math.sin(ang);
+        let bx = islTrop.cx + ux * 11000, bz = islTrop.cz + uz * 9800, by = seaL + 10;
+        for (let t = 0.72; t <= 0.94; t += 0.02) {
+          const tx = islTrop.cx + ux * (islTrop.rx * t), tz = islTrop.cz + uz * (islTrop.rz * t);
+          const h = this._computeNaturalGroundHeight(tx, tz);
+          if (h > seaL + 4.5) { bx = tx; bz = tz; by = h; }
+          else break;
+        }
+        const yaw = Math.atan2(ux, uz);
+        const g = new THREE.Group();
+        g.position.set(bx, by, bz);
+        g.rotation.y = yaw;
+        // Volcanic basalt lava-tube cave mouth + draped jungle camo net & hanging vines!
+        const cave = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 12.5, 16, 8, 1, false, 0, Math.PI), matBasalt);
+        cave.rotation.z = Math.PI * 0.5; cave.rotation.y = Math.PI * 0.5; cave.position.set(0, 1.0, 0); g.add(cave);
+        const camoNet = new THREE.Mesh(new THREE.BoxGeometry(22, 0.35, 18), matCamo);
+        camoNet.position.set(0, 10.6, 2.5); camoNet.rotation.x = 0.24; g.add(camoNet);
+        for (let v = -8; v <= 8; v += 3.2) {
+          const vine = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.2, 0.25), matVine);
+          vine.position.set(v, 7.6, 11.2); g.add(vine);
+        }
+        // Concealed Twin Coastal Guns + Anti-Monster Missile Pod!
+        for (const gx of [-2.4, 2.4]) {
+          const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 14.5, 8), matOlive);
+          gun.rotation.x = Math.PI * 0.5 - 0.10; gun.position.set(gx, 4.6, 11.5); g.add(gun);
+        }
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, 4.8), matOlive);
+        pod.position.set(5.8, 5.2, 7.2); pod.rotation.x = -0.32; g.add(pod);
+        this.rootGroup.add(g);
+        this._addOrientedBoxCollider(bx, bz, by - 4, by + 12, 22, 18, yaw, "Camouflaged Lava-Tube Battery");
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 1B. 6 STILT SEA-WATCH TOWERS ("MENARA PANTAU") IN TURQUOISE SHALLOWS!
+    // ------------------------------------------------------------------------
+    const watchSpots = [
+      [56800, 52000], [59200, 50200], [55400, 56200],
+      [56200, 62800], [57800, 66200], [63000, 74500]
+    ];
+    for (const [wx, wz] of watchSpots) {
+      const g = new THREE.Group();
+      g.position.set(wx, seaL, wz);
+      for (const sx of [-2.4, 2.4]) {
+        for (const sz of [-2.4, 2.4]) {
+          const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 16, 6), matWoodDk);
+          stilt.position.set(sx, 5.0, sz); g.add(stilt);
+        }
+      }
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.45, 6.6), matWood);
+      deck.position.y = 12.8; g.add(deck);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.2, 4.6), matWood);
+      cabin.position.y = 14.6; g.add(cabin);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.5, 2.2, 4), matRust);
+      roof.rotation.y = Math.PI * 0.25; roof.position.y = 17.3; g.add(roof);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 7.5, 5), matSilver);
+      mast.position.set(1.8, 20.5, 1.8); g.add(mast);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 6), matLamp);
+      lamp.position.set(0, 15.6, 2.6); g.add(lamp);
+      this.rootGroup.add(g);
+    }
+
+    // ------------------------------------------------------------------------
+    // 1C. 4 RIGGED MOUNTAIN SWITCHBACK AMBUSH REVETMENTS (Harimau & Komodo Nests!)
+    // ------------------------------------------------------------------------
+    const ambushSpots = [
+      { x: 66850, z: 59480, yaw: -2.2, vid: "harimau",       paint: "#3b4d30" },
+      { x: 71420, z: 63920, yaw: -2.5, vid: "komodo_turret", paint: "#3d5234" },
+      { x: 73150, z: 57620, yaw:  2.4, vid: "harimau",       paint: "#3b4d30" },
+      { x: 75480, z: 64350, yaw: -1.8, vid: "komodo_recon",  paint: "#46593b" }
+    ];
+    for (const ab of ambushSpots) {
+      const ay = this.getTerrainInfo(ab.x, ab.z, false).height;
+      const g = new THREE.Group();
+      g.position.set(ab.x, ay, ab.z);
+      g.rotation.y = ab.yaw;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.5, 1.2), matSand);
+      wall.position.set(0, 0.6, 4.2); g.add(wall);
+      const net = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.18, 7.6), matCamo);
+      net.position.set(0, 3.8, 0); g.add(net);
+      for (const px of [-3.4, 3.4]) {
+        for (const pz of [-3.4, 3.4]) {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 4.2, 5), matBamboo);
+          p.position.set(px, 1.9, pz); g.add(p);
+        }
+      }
+      this.rootGroup.add(g);
+      spawnWorldMilVehicle(ab.vid, ab.paint, ab.x, ab.z, ab.yaw);
+    }
+
+    // ------------------------------------------------------------------------
+    // 2A. HUGE GUNUNG API VOLCANIC GEOTHERMAL POWER STATION (Silver Steam Pipes + Plumes!)
+    // ------------------------------------------------------------------------
+    const matBlkSmoke = new THREE.MeshBasicMaterial({ color: 0x16181c, transparent: true, opacity: 0.56, depthWrite: false });
+    const matFacWin   = new THREE.MeshStandardMaterial({ color: 0xffe49c, emissive: 0xffb703, emissiveIntensity: 0.65 });
+    const addBlackSmokestack = (parent, sx, sz, height, radius = 1.45) => {
+      const stack = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.72, radius, height, 10), matRust);
+      stack.position.set(sx, height * 0.5, sz); stack.castShadow = true; parent.add(stack);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.78, radius * 0.78, 1.8, 10), matTarpR);
+      band.position.set(sx, height - 3.2, sz); parent.add(band);
+      for (let sp = 0; sp < 5; sp++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(2.6 + sp * 1.4, 8, 6), matBlkSmoke);
+        puff.position.set(sx, height + 2.0 + sp * 6.0, sz);
+        parent.add(puff);
+        this.tropikaSteamPuffs.push({ mesh: puff, baseX: sx, baseY: height + 1.5, riseH: 38.0, driftX: 16.0, speed: 0.24, phase: sp * 0.20 + sx * 0.03 });
+      }
+    };
+
+    {
+      const gx = 71600, gz = 58200;
+      const gy = this.getBaseHeight(gx, gz);
+      this.tropikaGeothermal = { name: "Gunung Api Volcanic Geothermal Plant", x: gx, z: gz };
+      const g = new THREE.Group();
+      g.position.set(gx, gy, gz);
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(58, 22, 34), matConc);
+      hall.position.set(0, 10.5, 0); hall.castShadow = true; g.add(hall);
+      const winBand = new THREE.Mesh(new THREE.BoxGeometry(58.6, 3.2, 26), matFacWin);
+      winBand.position.set(0, 14.5, 0); g.add(winBand);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(60, 1.8, 36), matRust);
+      roof.position.set(0, 22.4, 0); g.add(roof);
+      for (let pi = -2; pi <= 2; pi++) {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 78, 10), matSilver);
+        pipe.rotation.x = Math.PI * 0.5 - 0.18;
+        pipe.position.set(pi * 5.2, 14.5, 44); g.add(pipe);
+      }
+      for (const cx of [-18, 0, 18]) {
+        const ct = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 8.2, 32, 14), matConc);
+        ct.position.set(cx, 16, -28); g.add(ct);
+        for (let sp = 0; sp < 4; sp++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(4.2 + sp * 1.8, 8, 6), matSteam);
+          puff.position.set(cx, 34 + sp * 7.5, -28); g.add(puff);
+          this.tropikaSteamPuffs.push({ mesh: puff, baseY: 33, riseH: 34.0, phase: sp * 1.5 + cx });
+        }
+      }
+      const gSign = this._makeLoreSignMesh(30, 5.6, "#151a1e", "#38bdf8",
+        "TROPIKA ENERGY AUTHORITY", "GUNUNG API GEOTHERMAL", "VOLCANIC TURBINE STATION • ZERO OIL");
+      gSign.position.set(0, 26.8, 17.6); g.add(gSign);
+      this.rootGroup.add(g);
+      this._addOrientedBoxCollider(gx, gz, gy - 4, gy + 24, 59, 35, 0, "Gunung Api Geothermal Plant");
+    }
+
+    // ------------------------------------------------------------------------
+    // 2B. HUGE PALMA BAY RUBBER PLANTATION & VULCANIZING WORKS (Black Smokestacks!)
+    // ------------------------------------------------------------------------
+    {
+      const rx = 63400, rz = 58100;
+      const ry = this.getBaseHeight(rx, rz);
+      this.tropikaRubberWorks = { name: "Palma Bay Rubber & Vulcanizing Works", x: rx, z: rz };
+      const g = new THREE.Group();
+      g.position.set(rx, ry, rz);
+      const plant = new THREE.Mesh(new THREE.BoxGeometry(78, 20, 44), matConc);
+      plant.position.set(0, 9.6, 0); plant.castShadow = true; g.add(plant);
+      const winBand = new THREE.Mesh(new THREE.BoxGeometry(78.6, 3.0, 34), matFacWin);
+      winBand.position.set(0, 13.5, 0); g.add(winBand);
+      const sawRoof = new THREE.Mesh(new THREE.BoxGeometry(80, 3.2, 46), matRust);
+      sawRoof.position.set(0, 21.2, 0); g.add(sawRoof);
+      // Twin Towering 38m Smokestacks Belching Telltale Black Rubber-Curing Smoke!
+      addBlackSmokestack(g, -26, -26, 38, 1.85);
+      addBlackSmokestack(g,  26, -26, 42, 1.95);
+      // Stacks of Giant Molded Mud Tires & Tank Track Pads in the yard!
+      for (let ti = 0; ti < 16; ti++) {
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.55, 6, 12), matRubber);
+        tire.rotation.x = Math.PI * 0.5;
+        tire.position.set(-22 + (ti % 4) * 5.2, 0.65 + Math.floor(ti / 4) * 1.05, 28.0); g.add(tire);
+      }
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 6; col++) {
+          const tx = -34 + col * 13, tz = -38 - row * 12;
+          const tGy = this.getTerrainInfo(rx + tx, rz + tz, false).height - ry;
+          const trk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 7.5, 6), matWood);
+          trk.position.set(tx, tGy + 3.7, tz); g.add(trk);
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.45, 6), matSilver);
+          cup.position.set(tx + 0.34, tGy + 1.4, tz); g.add(cup);
+          const top = new THREE.Mesh(new THREE.DodecahedronGeometry(3.0, 0), matVine);
+          top.position.set(tx, tGy + 8.2, tz); g.add(top);
+        }
+      }
+      const rSign = this._makeLoreSignMesh(34, 6.2, "#141d15", "#4ade80",
+        "SOUTHERN DEFENSE PACT SUPPLIER", "PALMA BAY RUBBER CO.", "KEEPING THE OBLAST ROLLING • TIRES & TRACK PADS");
+      rSign.position.set(0, 26.5, 22.8); g.add(rSign);
+      this.rootGroup.add(g);
+      this._addOrientedBoxCollider(rx, rz, ry - 4, ry + 22, 79, 45, 0, "Palma Bay Vulcanizing Works");
+    }
+
+    // ------------------------------------------------------------------------
+    // 2C. SAWAH RICE BARGE WHARVES + HIGHLAND CLOVE DRYING COOPERATIVES!
+    // ------------------------------------------------------------------------
+    const sawahWharves = [[61400, 61000, -1.6], [62200, 65400, -2.1], [66200, 71800, 1.5]];
+    for (const [wx, wz, yaw] of sawahWharves) {
+      const wy = Math.max(seaL + 1.6, this.getBaseHeight(wx, wz));
+      const g = new THREE.Group();
+      g.position.set(wx, wy, wz); g.rotation.y = yaw;
+      const jetty = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.8, 22), matWood);
+      jetty.position.set(0, 0.4, 8); g.add(jetty);
+      // Stacked woven grain sacks + moored wooden coastal rice barge!
+      for (let s = 0; s < 6; s++) {
+        const sack = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 2.0), matSand);
+        sack.position.set(-2.2 + (s % 3) * 1.7, 1.2 + Math.floor(s / 3) * 0.85, 2.5); g.add(sack);
+      }
+      const barge = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.8, 14.5), matWoodDk);
+      barge.position.set(7.5, -0.6, 13); g.add(barge);
+      this.rootGroup.add(g);
+    }
+    // Clove & Timber Highland Cooperatives at Desa Kabut (15) & Desa Lereng Api (23)
+    for (const [cx, cz] of [[69290, 62260], [73470, 57260]]) {
+      const cy = this.getBaseHeight(cx, cz);
+      const g = new THREE.Group(); g.position.set(cx, cy, cz);
+      for (let r = 0; r < 4; r++) {
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.1, 2.4), matWood);
+        rack.position.set(-8 + r * 6.2, 0.65, 0); g.add(rack);
+        const cloves = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.16, 2.0), matRust);
+        cloves.position.set(-8 + r * 6.2, 1.26, 0); g.add(cloves);
+      }
+      const shed = new THREE.Mesh(new THREE.BoxGeometry(12, 4.5, 8), matWoodDk);
+      shed.position.set(0, 2.25, -8.5); g.add(shed);
+      this.rootGroup.add(g);
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. 6 INTERACTIVE LANTERN-LIT ROADSIDE WARUNG PIT STOPS & TRUCKER BILLBOARDS!
+    // ------------------------------------------------------------------------
+    const warungDefs = [
+      { id: "warung_palma",  name: "Warung Kopi Palma Bay",   x: 64620, z: 56980, yaw:  0.6 },
+      { id: "warung_kabut",  name: "Warung Kabut Switchback", x: 68450, z: 61550, yaw: -0.9 },
+      { id: "warung_api",    name: "Warung Lereng Api",       x: 72950, z: 57680, yaw:  1.2 },
+      { id: "warung_bambu",  name: "Warung Bukit Bambu",      x: 75320, z: 64580, yaw: -1.4 },
+      { id: "warung_danau",  name: "Warung Danau Merah",      x: 78180, z: 69180, yaw:  0.4 },
+      { id: "warung_nelayan",name: "Warung Pantai Nelayan",   x: 62120, z: 62350, yaw:  1.9 }
+    ];
+    for (const wd of warungDefs) {
+      const wy = this.getTerrainInfo(wd.x, wd.z, false).height;
+      const g = new THREE.Group();
+      g.position.set(wd.x, wy, wd.z); g.rotation.y = wd.yaw;
+      const stall = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.2, 4.4), matWood);
+      stall.position.set(0, 1.6, 0); g.add(stall);
+      const tarp = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.22, 6.4), matTarp);
+      tarp.position.set(0, 3.45, 0.8); tarp.rotation.x = 0.14; g.add(tarp);
+      for (const lx of [-3.2, 0, 3.2]) {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 6, 6), matLamp);
+        bulb.position.set(lx, 3.1, 3.4); g.add(bulb);
+      }
+      const wSign = this._makeLoreSignMesh(7.6, 1.8, "#22160c", "#ffd166", "WARUNG PIT STOP • [F] SERVICE", wd.name.toUpperCase(), "FREE FUEL TOP-UP • MUD WASH • KOPI");
+      wSign.position.set(0, 4.5, 2.2); g.add(wSign);
+      this.rootGroup.add(g);
+      this._addOrientedBoxCollider(wd.x, wd.z, wy - 2, wy + 4.5, 7.0, 4.6, wd.yaw, wd.name);
+      this.tropikaWarungs.push({ id: wd.id, name: wd.name, x: wd.x, z: wd.z, y: wy });
+    }
+
+    // 6 Colorful Highland Trucker Slogan Billboards along Tropika's mountain roads!
+    const tropSigns = [
+      [65600, 58100,  0.6, "#1f180e", "#ffd166", "TROPIKA HIGHLAND TRUCKERS", "PELAN-PELAN ASAL SELAMAT", "SLOW IS SAFE • MIND THE MUD HAIRPINS!"],
+      [71100, 59800, -0.8, "#26120c", "#fb923c", "GUNUNG API VOLCANIC PASS", "WATCH YOUR BRAKE TEMP!", "LOW RANGE 4L ADVISED • TURBODIESEL COUNTRY"],
+      [64100, 57400,  0.3, "#0f2217", "#4ade80", "SOUTHERN DEFENSE COOPERATIVE", "PALMA BAY RUBBER CO.", "KEEPING THE OBLAST ROLLING SINCE DAY ONE"],
+      [74800, 63200,  1.2, "#121c26", "#38bdf8", "PT PINDAD ARCHIPELAGO", "HARIMAU & KOMODO TERRITORY", "LIGHT ARMOR DOMINATES THE GREEN WALL"],
+      [62400, 61900, -1.5, "#1f121f", "#f472b6", "WEST COAST NIGHT RUNNERS", "KAMPUNG NELAYAN HARBOR", "NO QUESTIONS ASKED AFTER MIDNIGHT"],
+      [77600, 68600,  0.5, "#1a1f10", "#a3e635", "VOLCANO RALLY FINISH", "DANAU MERAH CRATER LAKE", "GUNUNG API HILLCLIMB TIMED FINISH"]
+    ];
+    for (const [sx, sz, rotY, bg, acc, l1, l2, l3] of tropSigns) {
+      const sy = this.getTerrainInfo(sx, sz, false).height;
+      const sg = new THREE.Group(); sg.position.set(sx, sy, sz); sg.rotation.y = rotY;
+      for (const px of [-4.2, 4.2]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 6.2, 6), matWoodDk);
+        post.position.set(px, 3.0, 0); sg.add(post);
+      }
+      const board = this._makeLoreSignMesh(11.5, 4.8, bg, acc, l1, l2, l3);
+      board.position.set(0, 6.2, 0); sg.add(board);
+      this.rootGroup.add(sg);
+    }
+
+    // ------------------------------------------------------------------------
+    // 4A. GUNUNG API VOLCANO HILLCLIMB RALLY COURSE (Palma Bay -> Danau Merah!)
+    // ------------------------------------------------------------------------
+    const hcPts = [
+      { name: "START — PALMA BAY",     x: 64850, z: 57250, yaw: 0.65 },
+      { name: "CP 1 — SAWAH PASS",     x: 66800, z: 59450, yaw: 0.72 },
+      { name: "CP 2 — DESA KABUT",     x: 69350, z: 62050, yaw: 0.45 },
+      { name: "CP 3 — LERENG API",     x: 73100, z: 57550, yaw: 1.45 },
+      { name: "CP 4 — BUKIT BAMBU",    x: 75650, z: 64150, yaw: 0.62 },
+      { name: "FINISH — DANAU MERAH",  x: 78250, z: 69200, yaw: 0.55 }
+    ];
+    this.tropikaHillclimb = { points: hcPts, gateMats: [] };
+    for (let hi = 0; hi < hcPts.length; hi++) {
+      const hp = hcPts[hi];
+      const hy = this.getTerrainInfo(hp.x, hp.z, false).height;
+      const g = new THREE.Group(); g.position.set(hp.x, hy, hp.z); g.rotation.y = hp.yaw;
+      const isEnd = (hi === 0 || hi === hcPts.length - 1);
+      const colHex = hi === 0 ? 0x22ff66 : (hi === hcPts.length - 1 ? 0xffd166 : 0x00e5ff);
+      const gMat = new THREE.MeshBasicMaterial({ color: colHex });
+      this.tropikaHillclimb.gateMats.push(gMat);
+      for (const px of [-7.5, 7.5]) {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.85, 8.8, 0.85), matBamboo);
+        p.position.set(px, 4.4, 0); g.add(p);
+      }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.9, 0.9), gMat);
+      bar.position.set(0, 8.8, 0); g.add(bar);
+      if (isEnd) {
+        const hSign = this._makeLoreSignMesh(15.5, 3.0, "#121a14", hi === 0 ? "#22ff66" : "#ffd166",
+          "GUNUNG API VOLCANO HILLCLIMB", hp.name, hi === 0 ? "DRIVE THROUGH TO START CLOCK • LIGHT 4x4 & HARIMAU" : "TIMED RALLY FINISH • TOP-5 LEADERBOARD");
+        hSign.position.set(0, 10.6, 0); g.add(hSign);
+      }
+      this.rootGroup.add(g);
+    }
+
+    // ------------------------------------------------------------------------
+    // 4B. ACTIVE VOLCANIC SULFUR STEAM VENTS & ASH-DRIFT MICRO-HAZARDS!
+    // ------------------------------------------------------------------------
+    const ventCoords = [
+      [72200, 58600], [72900, 59400], [73500, 58100], [71800, 59900],
+      [66500, 64600], [65800, 65800], [74800, 62600], [77200, 67800]
+    ];
+    for (const [vx, vz] of ventCoords) {
+      const vy = this.getTerrainInfo(vx, vz, false).height;
+      const g = new THREE.Group(); g.position.set(vx, vy, vz);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.2, 7), matBasalt);
+      cone.position.y = 0.8; g.add(cone);
+      for (let sp = 0; sp < 3; sp++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(2.2 + sp * 1.4, 7, 6), matSulfur);
+        puff.position.set(0, 3.2 + sp * 4.2, 0); g.add(puff);
+        this.tropikaSteamPuffs.push({ mesh: puff, baseY: 2.5, phase: sp * 2.1 + vx * 0.01 });
+      }
+      this.rootGroup.add(g);
+      this.volcanicVents.push({ x: vx, z: vz, y: vy, radius: 58 });
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. SURROUNDING TROPIKA ARCHIPELAGO ISLANDS: HUGE PT PINDAD FACTORIES, BARRACKS,
+    //    SMOKING STACKS & KOMODO/HARIMAU GARRISONS (ZERO HUMVEES IN TROPIKA!)
+    // ------------------------------------------------------------------------
+    const buildBarracksBlock = (wx, wz, yaw, title, sub, accent) => {
+      const by = this.getBaseHeight(wx, wz);
+      const g = new THREE.Group(); g.position.set(wx, by, wz); g.rotation.y = yaw;
+      // HUGE 2-Story Multi-Wing Military Barracks Compound + Diesel Generator Smokestack!
+      for (const bz of [-20, 20]) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(40, 10.8, 15.0), matOlive);
+        b.position.set(0, 5.4, bz); b.castShadow = true; g.add(b);
+        const wRow = new THREE.Mesh(new THREE.BoxGeometry(40.6, 1.8, 11.5), matFacWin);
+        wRow.position.set(0, 7.6, bz); g.add(wRow);
+        const rf = new THREE.Mesh(new THREE.BoxGeometry(42, 1.1, 16.5), matRust);
+        rf.position.set(0, 11.3, bz); g.add(rf);
+        this._addOrientedBoxCollider(wx + Math.sin(yaw) * bz, wz + Math.cos(yaw) * bz, by - 2, by + 12.0, 41, 15.6, yaw, "Military Barracks Compound");
+      }
+      // Mess Hall & Command Block connecting the wings + Black-Smoke Power Generator Stack!
+      const cmd = new THREE.Mesh(new THREE.BoxGeometry(16, 12.5, 24), matConc);
+      cmd.position.set(-28, 6.25, 0); g.add(cmd);
+      this._addOrientedBoxCollider(wx - Math.cos(yaw) * 28, wz + Math.sin(yaw) * 28, by - 2, by + 13.0, 16.5, 24.5, yaw, "Camp Command HQ");
+      addBlackSmokestack(g, -30, -16, 26, 1.15);
+
+      const wt = new THREE.Mesh(new THREE.BoxGeometry(5.6, 22.0, 5.6), matConc);
+      wt.position.set(28, 11.0, 0); g.add(wt);
+      const wtLamp = new THREE.Mesh(new THREE.SphereGeometry(0.85, 6, 6), matLamp);
+      wtLamp.position.set(28, 23.0, 0); g.add(wtLamp);
+      this._addOrientedBoxCollider(wx + Math.cos(yaw) * 28, wz - Math.sin(yaw) * 28, by - 2, by + 24, 6.0, 6.0, yaw, "Camp Watchtower");
+      const sign = this._makeLoreSignMesh(24, 5.2, "#111b14", accent, "TROPIKA ARCHIPELAGO DEFENSE", title, sub);
+      sign.position.set(0, 15.5, 28.0); g.add(sign);
+      this.rootGroup.add(g);
+    };
+
+    // 5A. PULAU BATU API (Island #7): COLOSSAL PT PINDAD ARMOR ASSEMBLY FACTORY & MOTOR POOL BASE!
+    {
+      const fx = 65200, fz = 85800;
+      const fy = this.getBaseHeight(fx, fz);
+      this.pindadFactory = { name: "PT Pindad Armor Factory & Base (Pulau Batu Api)", x: fx, z: fz };
+      const g = new THREE.Group(); g.position.set(fx, fy, fz);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(148, 0.8, 118), matConc);
+      pad.position.set(0, 0.2, 0); pad.receiveShadow = true; g.add(pad);
+      // COLOSSAL 112m x 54m x 26m PT Pindad Armored Vehicle Assembly Hall!
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(112, 26, 54), matOlive);
+      hall.position.set(0, 13, -24); hall.castShadow = true; g.add(hall);
+      const winStrip = new THREE.Mesh(new THREE.BoxGeometry(113, 3.6, 42), matFacWin);
+      winStrip.position.set(0, 19.5, -24); g.add(winStrip);
+      const hallRoof = new THREE.Mesh(new THREE.BoxGeometry(116, 2.8, 58), matSilver);
+      hallRoof.position.set(0, 27.4, -24); g.add(hallRoof);
+      // 4 Giant Armored Vehicle Assembly Bay Doors!
+      for (const bx of [-36, -12, 12, 36]) {
+        const door = new THREE.Mesh(new THREE.BoxGeometry(14.5, 11.5, 1.0), matRubber);
+        door.position.set(bx, 5.75, 3.2); g.add(door);
+      }
+      // 3 Towering 46-Meter Foundry Smokestacks Belching Telltale Black Smoke Visible Across the Strait!
+      addBlackSmokestack(g, -44, -56, 46, 2.2);
+      addBlackSmokestack(g,   0, -58, 52, 2.4);
+      addBlackSmokestack(g,  44, -56, 46, 2.2);
+
+      const pSign = this._makeLoreSignMesh(48, 8.2, "#0f1c14", "#4ade80",
+        "INDONESIAN ARCHIPELAGO DEFENSE INDUSTRY",
+        "PT PINDAD ARMOR WORKS",
+        "HARIMAU MT & KOMODO 4x4 ASSEMBLY • PULAU BATU API");
+      pSign.position.set(0, 32.5, 3.8); g.add(pSign);
+      this.rootGroup.add(g);
+      this._addOrientedBoxCollider(fx, fz - 24, fy - 4, fy + 29, 114, 56, 0, "PT Pindad Assembly Hall");
+
+      // Huge Barracks Compound beside Factory + Parked Formation of Real Harimau Tanks, Komodos & Ural Trucks!
+      buildBarracksBlock(fx + 96, fz + 12, 0.0, "BATU API ARMOR GARRISON", "3RD TROPICAL MECHANIZED BATTALION", "#4ade80");
+      spawnWorldMilVehicle("harimau",       "#3c4f31", fx - 28, fz + 20, 0.0);
+      spawnWorldMilVehicle("harimau",       "#3c4f31", fx - 12, fz + 20, 0.0);
+      spawnWorldMilVehicle("komodo_turret", "#425737", fx +  6, fz + 20, 0.0);
+      spawnWorldMilVehicle("komodo_recon",  "#425737", fx + 22, fz + 20, 0.0);
+      spawnWorldMilVehicle("komodo_std",    "#384a2f", fx - 18, fz + 36, 0.25);
+      spawnWorldMilVehicle("komodo_turret", "#384a2f", fx +  0, fz + 36, 0.0);
+      spawnWorldMilVehicle("ural",          "#4a5838", fx + 20, fz + 36, -0.30);
+    }
+
+    // 5B. PULAU KELAPA BARAT (Island #8): WEST STRAIT GARRISON (100% KOMODOS & HARIMAUS — ZERO HUMVEES!)
+    {
+      const kx = 47200, kz = 75200;
+      buildBarracksBlock(kx, kz, 0.45, "KELAPA WEST STRAIT CAMP", "SAVANNA-TROPIKA SEA LANE GARRISON", "#6ee7b7");
+      spawnWorldMilVehicle("harimau",       "#3d5133", kx - 22, kz + 38, 0.65);
+      spawnWorldMilVehicle("komodo_turret", "#425737", kx + 18, kz + 40, 0.25);
+      spawnWorldMilVehicle("komodo_std",    "#3b4f32", kx +  2, kz - 38, -0.45);
+      spawnWorldMilVehicle("komodo_recon",  "#425737", kx - 16, kz - 36, -0.20);
+    }
+
+    // 5C. PULAU REMPAH (Island #6): EAST SPICE ISLE PATROL CAMP!
+    {
+      const rx = 91500, rz = 57100;
+      buildBarracksBlock(rx, rz, -0.5, "REMPAH EASTERN PATROL CAMP", "SPICE ARCHIPELAGO COASTAL GARRISON", "#34d399");
+      spawnWorldMilVehicle("komodo_recon",  "#43593a", rx - 20, rz + 36, 0.8);
+      spawnWorldMilVehicle("komodo_std",    "#43593a", rx + 16, rz + 38, -0.3);
+      spawnWorldMilVehicle("komodo_turret", "#3c4f31", rx +  0, rz - 38, 0.1);
+    }
+
+    // 5D. PULAU NAGA UTARA (Island #9): NAGA STRAIT ANTI-SMUGGLER INTERCEPT BASE (Watches Coral Cay!)
+    {
+      const nx = 78100, nz = 40900;
+      this.nagaPatrolBase = { name: "Naga Strait Anti-Smuggler Base (Pulau Naga)", x: nx, z: nz };
+      buildBarracksBlock(nx, nz, 0.15, "NAGA STRAIT INTERCEPT BASE", "WATCHING CORAL CAY SMUGGLER CORRIDOR", "#5eead4");
+      spawnWorldMilVehicle("komodo_turret", "#2f4f4f", nx - 18, nz - 38, 0.0);
+      spawnWorldMilVehicle("harimau",       "#364d36", nx + 18, nz - 38, 0.15);
+      spawnWorldMilVehicle("komodo_recon",  "#364d36", nx +  0, nz + 38, 0.0);
     }
   }
 
@@ -2426,11 +4752,11 @@ KK.World = class World {
         const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 46, 8), new THREE.MeshBasicMaterial({ color: 0x00f5ff, transparent: true, opacity: 0.45 }));
         bcn.position.set(0, 23, 26); grp.add(bcn);
 
-      } else if (iid === 1 || iid === 4) {
+      } else if (iid === 1 || iid === 4 || (iid >= 6 && iid <= 9)) {
         // ====================================================================
-        // OSTROV TROPIKA & CORAL CAY: RUSTIC INDONESIAN WOODEN STILT JETTY!
+        // OSTROV TROPIKA, 4 OUTER INDONESIAN ISLES & CORAL CAY: WOODEN STILT JETTY!
         // ====================================================================
-        const isSmallCay = (iid === 4);
+        const isSmallCay = (iid === 4 || iid === 9);
         const pw = isSmallCay ? 14 : 20, pl = isSmallCay ? 34 : 44;
         const deck = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.85, pl), matWood);
         deck.position.set(0, 0.2, 12); deck.receiveShadow = true; grp.add(deck);
@@ -2849,6 +5175,28 @@ KK.World = class World {
     this.geoPine3 = new THREE.ConeGeometry(1.9, 6.4, 7);
     this.geoPine3.translate(0, 19.6, 0);
 
+    // v18.5 PLETHORA VARIETY OF 12+ BIOME TREE SPECIES (All Instanced @ 60 FPS!)
+    this.matBirchBark   = new THREE.MeshStandardMaterial({ color: 0xe6e8e4, roughness: 0.88 });
+    this.matBirchLeaf   = new THREE.MeshStandardMaterial({ color: 0x6ea83b, roughness: 0.82 });
+    this.matOakBark     = new THREE.MeshStandardMaterial({ color: 0x4e3927, roughness: 0.96 });
+    this.matOakLeaf     = new THREE.MeshStandardMaterial({ color: 0xb86424, roughness: 0.84 }); // Warm russet-amber autumn oak!
+    this.matOakLeafGrn  = new THREE.MeshStandardMaterial({ color: 0x3b6e32, roughness: 0.86 }); // Deep summer broadleaf oak!
+    this.matLarchLeaf   = new THREE.MeshStandardMaterial({ color: 0xd9a82b, roughness: 0.84 }); // Siberian golden larch!
+    this.matFlameLeaf   = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.78 }); // Tropical Royal Poinciana / Flame tree!
+    this.matBaobabBark  = new THREE.MeshStandardMaterial({ color: 0x7a6554, roughness: 0.95 });
+    this.matBaobabLeaf  = new THREE.MeshStandardMaterial({ color: 0x4f752b, roughness: 0.88 });
+    this.matCypressLeaf = new THREE.MeshStandardMaterial({ color: 0x2d5938, roughness: 0.86 });
+    this.matDeadWood    = new THREE.MeshStandardMaterial({ color: 0x38312d, roughness: 0.96 });
+    this.geoBirchTrunk  = new THREE.CylinderGeometry(0.18, 0.28, 12.0, 6);
+    this.geoBirchTrunk.translate(0, 6.0, 0);
+    this.geoBroadCrown  = new THREE.DodecahedronGeometry(3.2, 1);
+    this.geoCypressCone = new THREE.ConeGeometry(1.85, 11.5, 7);
+    this.geoCypressCone.translate(0, 7.6, 0);
+    this.geoBaobabTrunk = new THREE.CylinderGeometry(1.25, 2.05, 8.2, 8);
+    this.geoBaobabTrunk.translate(0, 4.1, 0);
+    this.geoDeadBranch  = new THREE.CylinderGeometry(0.10, 0.24, 4.2, 5);
+    this.geoCactusArm   = new THREE.CylinderGeometry(0.20, 0.24, 2.2, 5);
+
     // Taller Desert Saguaro Cactus
     this.geoCactus = new THREE.CylinderGeometry(0.32, 0.38, 5.8, 6);
     this.geoCactus.translate(0, 2.9, 0);
@@ -3161,8 +5509,8 @@ KK.World = class World {
       const zc = KK.ZOLOTOY_CITY;
       const dxC = Math.abs(gx - zc.cx), dzC = Math.abs(gz - zc.cz);
       const maxD = Math.max(dxC, dzC);
-      if (maxD < zc.halfSpan + 146) {
-        const bC = maxD < zc.halfSpan + 58 ? 1.0 : Math.max(0, 1.0 - (maxD - (zc.halfSpan + 58)) / 88);
+      if (maxD < zc.halfSpan + 255) {
+        const bC = maxD < zc.halfSpan + 175 ? 1.0 : Math.max(0, 1.0 - (maxD - (zc.halfSpan + 175)) / 80);
         const sC = bC * bC * (3 - 2 * bC);
         h = h * (1 - sC) + zc._baseH * sC;
       }
@@ -4023,8 +6371,9 @@ KK.World = class World {
       const ty = this.getTerrainInfo(town.x, town.z, false).height;
       grp.position.set(town.x, ty, town.z);
 
-      // v18.1 Place Zolotoy Metropolis Garage & Warehouse on the outer city perimeter edges instead of downtown center!
-      const gX = town.isMetro ? 448 : 24, gZ = town.isMetro ? 0 : -18;
+      // v18.5 Place Zolotoy Metropolis Garage & Warehouse cleanly on the OUTER OUTSKIRTS (beside E-W Boulevard exit!)
+      const metroEdge = (KK.ZOLOTOY_CITY ? (KK.ZOLOTOY_CITY.halfSpan + 115) : 955);
+      const gX = town.isMetro ? metroEdge : 24, gZ = town.isMetro ? 26 : -18;
       const hangar = new THREE.Mesh(new THREE.BoxGeometry(16, 6.2, 12), this.matConcrete);
       hangar.position.set(gX, 3.1, gZ); hangar.castShadow = true; hangar.receiveShadow = true; grp.add(hangar);
       const roof = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.7, 13.2), this.matRoof);
@@ -4036,7 +6385,7 @@ KK.World = class World {
       const gBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 16, 8), new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.45 }));
       gBeacon.position.set(gX, 8, gZ + 12.5); grp.add(gBeacon);
 
-      const dX = town.isMetro ? -448 : -22, dZ = town.isMetro ? 0 : -14;
+      const dX = town.isMetro ? -metroEdge : -22, dZ = town.isMetro ? 26 : -14;
       const dockBase = new THREE.Mesh(new THREE.BoxGeometry(14, 1.1, 8), this.matWoodDark);
       dockBase.position.set(dX, 0.55, dZ); grp.add(dockBase);
       const dockCanopy = new THREE.Mesh(new THREE.BoxGeometry(15, 0.4, 9), this.matRustSteel);
@@ -4054,6 +6403,35 @@ KK.World = class World {
 
       town.garageX = town.x + gX; town.garageZ = town.z + gZ + 12.5;
       town.dockX = town.x + dX;   town.dockZ = town.z + dZ + 10.5;
+      // v19.7 DEDICATED VILLAGE & DESTINATION ARMORY / GUN SHOP (In EVERY Town & Village!)
+      const aX = town.isMetro ? metroEdge : 0;
+      const aZ = town.isMetro ? -12 : -26;
+      const armWallMat = new THREE.MeshStandardMaterial({ color: 0x3b352c, roughness: 0.86 });
+      const armRoofMat = new THREE.MeshStandardMaterial({ color: 0x6b1d1d, roughness: 0.72, metalness: 0.25 });
+      const armBldg = new THREE.Mesh(new THREE.BoxGeometry(8.6, 4.2, 6.2), armWallMat);
+      armBldg.position.set(aX, 2.1, aZ); armBldg.castShadow = true; armBldg.receiveShadow = true; grp.add(armBldg);
+      const armRoof = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.5, 7.0), armRoofMat);
+      armRoof.position.set(aX, 4.4, aZ); grp.add(armRoof);
+      const armDoor = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.7, 0.3), new THREE.MeshBasicMaterial({ color: 0x161210 }));
+      armDoor.position.set(aX, 1.35, aZ + 3.12); grp.add(armDoor);
+      // Glowing GUN SHOP Signboard & Crimson-Amber Pad + Beacon!
+      const armSignCv = document.createElement("canvas");
+      armSignCv.width = 256; armSignCv.height = 64;
+      const actx = armSignCv.getContext("2d");
+      actx.fillStyle = "#1c1110"; actx.fillRect(0, 0, 256, 64);
+      actx.strokeStyle = "#f97316"; actx.lineWidth = 4; actx.strokeRect(3, 3, 250, 58);
+      actx.fillStyle = "#ffd166"; actx.font = "bold 24px monospace"; actx.textAlign = "center";
+      actx.fillText("GUN SHOP & ARMORY", 128, 30);
+      actx.fillStyle = "#fca5a5"; actx.font = "bold 14px monospace";
+      actx.fillText("7 FIREARMS • AMMO [F]", 128, 52);
+      const armSignMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(armSignCv) });
+      const armSign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), armSignMat);
+      armSign.position.set(aX, 3.65, aZ + 3.16); grp.add(armSign);
+      const armPad = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.14, 6.4), new THREE.MeshStandardMaterial({ color: 0xd9480f, emissive: 0x451204, roughness: 0.78 }));
+      armPad.position.set(aX, 0.08, aZ + 7.2); grp.add(armPad);
+      const armBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 14, 8), new THREE.MeshBasicMaterial({ color: 0xff5722, transparent: true, opacity: 0.42 }));
+      armBeacon.position.set(aX, 7.0, aZ + 7.2); grp.add(armBeacon);
+      town.armoryX = town.x + aX; town.armoryZ = town.z + aZ + 7.2;
       town.y = ty;
       if (KK.SettlementBuilder) {
         KK.SettlementBuilder.decorateTown(town, grp, this.settlementAnims, this.townNightLights);
@@ -4246,6 +6624,42 @@ KK.World = class World {
       const ctrlH = new THREE.Mesh(new THREE.BoxGeometry(24, 9.5, 16), matSteelDk);
       ctrlH.position.set(-44, 4.75, 28); ctrlH.castShadow = true; grp.add(ctrlH);
       addRefCollider(-44, 28, 24.4, 16.4, 10.0, "Refinery Control Building");
+
+      // v18.5 FORTRESS REFINERY DEFENSES: Perimeter Concrete Blast Walls, 4 Corner Watchtowers & Roof CIWS Dome!
+      const matWallB = new THREE.MeshStandardMaterial({ color: 0x7b8288, roughness: 0.90 });
+      const matCiws  = new THREE.MeshStandardMaterial({ color: 0xd8e0e8, roughness: 0.42, metalness: 0.55 });
+      const ciwsGrp = new THREE.Group();
+      ciwsGrp.position.set(-44, 9.8, 28);
+      const ciwsDome = new THREE.Mesh(new THREE.CylinderGeometry(1.4, 1.6, 3.0, 10), matCiws);
+      ciwsDome.position.y = 1.5; ciwsGrp.add(ciwsDome);
+      const ciwsCap = new THREE.Mesh(new THREE.SphereGeometry(1.4, 10, 8), matCiws);
+      ciwsCap.position.y = 3.0; ciwsGrp.add(ciwsCap);
+      const ciwsGun = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 3.8, 6), matSteelDk);
+      ciwsGun.rotation.x = Math.PI * 0.5 - 0.35; ciwsGun.position.set(0, 1.8, 2.2); ciwsGrp.add(ciwsGun);
+      grp.add(ciwsGrp);
+      if (this.ironRingRadars) this.ironRingRadars.push(ciwsGrp);
+
+      // Perimeter Concrete Blast Walls (with wide 28m open drive-in gate on the +Z side!)
+      const wallSpecs = [
+        [  0, -59, 148, 5.2, 1.8], // North wall
+        [-74,   0, 1.8, 5.2, 118], // West wall
+        [ 74,   0, 1.8, 5.2, 118], // East wall
+        [-44,  59,  60, 5.2, 1.8], // South-West wall
+        [ 44,  59,  60, 5.2, 1.8]  // South-East wall
+      ];
+      for (const [wx, wz, ww, wh, wd] of wallSpecs) {
+        const wall = new THREE.Mesh(new THREE.BoxGeometry(ww, wh, wd), matWallB);
+        wall.position.set(wx, wh * 0.5, wz); grp.add(wall);
+      }
+      // 4 Corner Armored Watchtowers w/ Beacon Lamps!
+      for (const [tx, tz] of [[-72, -57], [72, -57], [-72, 57], [72, 57]]) {
+        const wt = new THREE.Mesh(new THREE.BoxGeometry(5.5, 13.5, 5.5), matWallB);
+        wt.position.set(tx, 6.75, tz); grp.add(wt);
+        const wCab = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.8, 7.2), matSteelDk);
+        wCab.position.set(tx, 14.5, tz); grp.add(wCab);
+        const wLamp = new THREE.Mesh(new THREE.SphereGeometry(0.65, 6, 6), matRedWarn);
+        wLamp.position.set(tx, 17.2, tz); grp.add(wLamp);
+      }
 
       const flX = -58, flZ = -38;
       const flStack = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.45, 52, 10), matSteelDk);
@@ -5583,6 +7997,7 @@ KK.World = class World {
       geo.computeVertexNormals();
       const ribbon = new THREE.Mesh(geo, this.matWater);
       ribbon.receiveShadow = true;
+      ribbon.frustumCulled = false;
       this.rootGroup.add(ribbon);
       this.waterMeshes.push(ribbon);
     }
@@ -5690,6 +8105,8 @@ KK.World = class World {
         if (m) m.visible = (Math.hypot(playerGx - isl.cx, playerGz - isl.cz) > Math.max(isl.rx, isl.rz) * 1.12);
       }
     }
+
+    this._updateWorldCullGroups(playerGx, playerGz, force);
 
     let listDirty = false;
     if (force || pcx !== this._lastCcx || pcz !== this._lastCcz) {
@@ -6155,15 +8572,21 @@ KK.World = class World {
       if (!blocked) { for (const pk in this.secretPads) { const sp = this.secretPads[pk]; if (Math.hypot(gx - sp.x, gz - sp.z) < sp.radius + 8) { blocked = true; break; } } }
       if (blocked) continue;
 
-      const scale = 0.95 + this.hash2(cx + t * 5, cz - t * 3) * 0.90;
-      const ryBase = info.height - 0.15;
+      // v18.5 DRAMATIC ORGANIC SIZE & HEIGHT VARIATION (Saplings 0.48x -> Old-Growth Giants 2.40x!)
+      const hSize = this.hash2(cx + t * 5, cz - t * 3);
+      const hTall = this.hash2(cx - t * 11, cz + t * 7);
+      const hLean = (this.hash2(cx + t * 19, cz + t * 23) - 0.5) * 0.11;
+      const scale = 0.55 + Math.pow(hSize, 1.15) * 1.45;           // Wide girth range 0.55..2.00
+      const scaleY = scale * (0.72 + Math.pow(hTall, 1.35) * 0.88); // Independent height 0.40..3.0+!
+      const ryBase = info.height - 0.18;
 
       if (isTropChunk) {
         const rotY = this.hash2(t * 7, cx + cz) * Math.PI * 2;
-        const species = t % 4;
+        const species = t % 5;
         if (species === 0) {
+          // 1. Curved Tropical Coconut Palm
           const lean = 0.14 + this.hash2(cx + t, cz - t) * 0.16;
-          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, 0); _pDummy.scale.set(scale * 1.05, scale * 1.15, scale * 1.05); _pDummy.updateMatrix();
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, 0); _pDummy.scale.set(scale * 1.05, scaleY * 1.18, scale * 1.05); _pDummy.updateMatrix();
           addInstPart("palm_t", this.geoPalmSeg, this.matPalmTrunk, treeId, false, 0, 1.35, 0, 0, 0, lean * 0.5);
           addInstPart("palm_t", this.geoPalmSeg, this.matPalmTrunk, treeId, false, -lean * 1.4, 4.0, 0, 0, 0, lean);
           addInstPart("palm_t", this.geoPalmSeg, this.matPalmTrunk, treeId, false, -lean * 3.8, 6.5, 0, 0, 0, lean * 1.2);
@@ -6173,72 +8596,149 @@ KK.World = class World {
             addInstPart("palm_f", this.geoPalmFrond, this.matPalmLeaf, treeId, false, crownX + Math.sin(fa) * 1.5, crownY - 0.15, Math.cos(fa) * 1.5, 0.34, fa, 0);
           }
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "palm", rx, ry: ryBase, rz, scale, rotY, lean });
-          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.42 * scale, h: 9.0 * scale, kind: "tree", broken: false });
+          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.42 * scale, h: 9.0 * scaleY, kind: "tree", broken: false });
         } else if (species === 1) {
-          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, 0); _pDummy.scale.set(scale * 1.15, scale * 1.2, scale * 1.15); _pDummy.updateMatrix();
+          // 2. Giant Tropical Banyan Rainforest Canopy
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean * 0.5, rotY, hLean * 0.5); _pDummy.scale.set(scale * 1.18, scaleY * 1.15, scale * 1.18); _pDummy.updateMatrix();
           addInstPart("ban_t", this.geoTrunk, this.matBanyanBark, treeId, false, 0, 0, 0, 0, 0, 0, 1.35, 0.85, 1.35);
           addInstPart("ban_c", this.geoBanyanTop, this.matBanyanLeaf, treeId, false, 0, 9.2, 0, 0, 0, 0, 1.35, 0.78, 1.35);
           addInstPart("ban_c", this.geoBanyanTop, this.matBanyanLeaf, treeId, false, 2.2, 8.0, 1.4, 0, 0, 0, 0.92, 0.65, 0.92);
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "acacia", rx, ry: ryBase, rz, scale, rotY });
-          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.68 * scale, h: 11.0 * scale, kind: "tree", broken: false });
+          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.68 * scale, h: 11.0 * scaleY, kind: "tree", broken: false });
         } else if (species === 2) {
-          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, 0); _pDummy.scale.set(scale, scale * 1.15, scale); _pDummy.updateMatrix();
+          // 3. Clustered Indonesian Green Bamboo Grove
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, 0); _pDummy.scale.set(scale, scaleY * 1.25, scale); _pDummy.updateMatrix();
           for (let b = 0; b < 4; b++) {
             const ba = (b / 4) * Math.PI * 2;
             addInstPart("bamb_s", this.geoBambooStalk, this.matBamboo, treeId, false, Math.cos(ba) * 0.55, 4.7, Math.sin(ba) * 0.55, Math.sin(ba) * 0.08, 0, Math.cos(ba) * 0.08);
           }
           addInstPart("bamb_f", this.geoPalmFrond, this.matBamboo, treeId, false, 0, 9.2, 0, 0.25, 0, 0, 1.1, 1, 0.8);
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "palm", rx, ry: ryBase, rz, scale, rotY });
-          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.55 * scale, h: 9.5 * scale, kind: "tree", broken: false });
+          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.55 * scale, h: 9.5 * scaleY, kind: "tree", broken: false });
+        } else if (species === 3) {
+          // 4. Vivid Crimson-Orange Tropical Flame Tree (Flamboyan / Poinciana!)
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, hLean * 0.6); _pDummy.scale.set(scale * 1.08, scaleY * 1.02, scale * 1.08); _pDummy.updateMatrix();
+          addInstPart("flm_t", this.geoTrunk, this.matBanyanBark, treeId, false, 0, 0, 0, 0, 0, 0, 0.95, 0.72, 0.95);
+          addInstPart("flm_c", this.geoBroadCrown, this.matFlameLeaf, treeId, false, 0, 7.6, 0, 0, 0, 0, 1.35, 0.62, 1.35);
+          addInstPart("flm_c", this.geoBroadCrown, this.matFlameLeaf, treeId, false, -1.8, 7.0, 1.2, 0, 0, 0, 0.90, 0.55, 0.90);
+          this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "acacia", rx, ry: ryBase, rz, scale, rotY });
+          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.55 * scale, h: 8.8 * scaleY, kind: "tree", broken: false });
         } else {
-          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, 0); _pDummy.scale.set(scale * 1.2, scale, scale * 1.2); _pDummy.updateMatrix();
+          // 5. Lush Rainforest Giant Fern Cluster
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, 0); _pDummy.scale.set(scale * 1.2, scaleY * 0.9, scale * 1.2); _pDummy.updateMatrix();
           addInstPart("fern_b", this.geoFernBush, this.matFern, treeId, false, 0, 0.85, 0);
           addInstPart("fern_b", this.geoFernBush, this.matPalmLeaf, treeId, false, 0.9, 0.65, 0.6, 0, 1.2, 0, 0.78, 0.72, 0.78);
         }
       } else if (isSavChunk) {
         const rotY = this.hash2(t * 11, cx - cz) * Math.PI * 2;
-        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, 0); _pDummy.scale.set(scale * 1.1, scale * 1.0, scale * 1.1); _pDummy.updateMatrix();
-        addInstPart("aca_t", this.geoPalmSeg, this.matAcaciaBark, treeId, false, 0, 2.1, 0, 0, 0, 0, 1.25, 1.55, 1.25);
-        addInstPart("aca_c", this.geoAcaciaCanopy, this.matAcaciaLeaf, treeId, false, 0, 4.4, 0);
-        addInstPart("aca_c", this.geoAcaciaCanopy, this.matAcaciaLeaf, treeId, false, 1.1, 5.0, 0.6, 0, 0, 0, 0.68, 0.75, 0.68);
-        this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "acacia", rx, ry: ryBase, rz, scale, rotY });
-        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.55 * scale, h: 6.2 * scale, kind: "tree", broken: false });
+        const savSp = t % 3;
+        if (savSp === 0) {
+          // 6. Flat-Topped Savanna Umbrella Acacia
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean * 0.5, rotY, hLean * 0.5); _pDummy.scale.set(scale * 1.15, scaleY * 1.05, scale * 1.15); _pDummy.updateMatrix();
+          addInstPart("aca_t", this.geoPalmSeg, this.matAcaciaBark, treeId, false, 0, 2.1, 0, 0, 0, 0, 1.25, 1.55, 1.25);
+          addInstPart("aca_c", this.geoAcaciaCanopy, this.matAcaciaLeaf, treeId, false, 0, 4.4, 0);
+          addInstPart("aca_c", this.geoAcaciaCanopy, this.matAcaciaLeaf, treeId, false, 1.1, 5.0, 0.6, 0, 0, 0, 0.68, 0.75, 0.68);
+          this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "acacia", rx, ry: ryBase, rz, scale, rotY });
+          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.55 * scale, h: 6.2 * scaleY, kind: "tree", broken: false });
+        } else if (savSp === 1) {
+          // 7. Iconic Swollen-Trunk Savanna Baobab Tree!
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, hLean * 0.4); _pDummy.scale.set(scale * 1.10, scaleY * 1.08, scale * 1.10); _pDummy.updateMatrix();
+          addInstPart("bao_t", this.geoBaobabTrunk, this.matBaobabBark, treeId, false, 0, 0, 0);
+          addInstPart("bao_c", this.geoBroadCrown, this.matBaobabLeaf, treeId, false, 0, 9.2, 0, 0, 0, 0, 1.35, 0.58, 1.35);
+          addInstPart("bao_c", this.geoBroadCrown, this.matBaobabLeaf, treeId, false, 2.2, 8.6, -1.2, 0, 0, 0, 0.85, 0.48, 0.85);
+          this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "acacia", rx, ry: ryBase, rz, scale, rotY });
+          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 1.45 * scale, h: 10.5 * scaleY, kind: "tree", broken: false });
+        } else {
+          // 8. Slender Golden Savanna Cypress / Fever Tree!
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean * 0.4, rotY, 0); _pDummy.scale.set(scale * 0.95, scaleY * 1.18, scale * 0.95); _pDummy.updateMatrix();
+          addInstPart("cyp_t", this.geoTrunk, this.matAcaciaBark, treeId, false, 0, 0, 0, 0, 0, 0, 0.72, 0.55, 0.72);
+          addInstPart("cyp_c", this.geoCypressCone, this.matLarchLeaf, treeId, false, 0, 0, 0);
+          this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "acacia", rx, ry: ryBase, rz, scale, rotY });
+          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.48 * scale, h: 10.5 * scaleY, kind: "tree", broken: false });
+        }
       } else if (isArcChunk) {
-        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, 0, 0); _pDummy.scale.set(scale, scale, scale); _pDummy.updateMatrix();
-        if (t % 2 === 0) {
+        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean * 0.4, 0, hLean * 0.4); _pDummy.scale.set(scale, scaleY, scale); _pDummy.updateMatrix();
+        if (t % 3 === 0) {
           addInstPart("ice_s", this.geoIceSpire, this.matGlacierIce, treeId, false, 0, 3.6, 0);
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "ice", rx, ry: ryBase, rz, scale });
-        } else {
+        } else if (t % 3 === 1) {
           addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
           addInstPart("sp1", this.geoPine1, this.matSnowPine, treeId, false, 0, 0, 0);
           addInstPart("sp2", this.geoPine2, this.matSnowPine, treeId, false, 0, 0, 0);
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "snowpine", rx, ry: ryBase, rz, scale });
+        } else {
+          // Wind-Bent Frosted Arctic Cedar
+          addInstPart("trk", this.geoTrunk, this.matDeadWood, treeId, false, 0, 0, 0, 0.14, 0, 0.12, 0.75, 0.78, 0.75);
+          addInstPart("cyp_s", this.geoCypressCone, this.matSnowPine, treeId, false, 0.4, 0.4, 0.4, 0.12, 0, 0.10, 0.95, 0.85, 0.95);
+          this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "snowpine", rx, ry: ryBase, rz, scale });
         }
-        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.60 * scale, h: 8.5 * scale, kind: "tree", broken: false });
+        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.60 * scale, h: 8.5 * scaleY, kind: "tree", broken: false });
       } else if (isRadChunk || isVolcChunk) {
         const sx = isRadChunk ? 0.75 : 0.85, sy = isRadChunk ? 0.85 : 0.95;
-        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, 0, 0); _pDummy.scale.set(scale * sx, scale * sy, scale * sx); _pDummy.updateMatrix();
-        addInstPart("dead_t", this.geoTrunk, this.matObsidian, treeId, false, 0, 0, 0);
+        const rotY = this.hash2(t * 17, cx + cz) * Math.PI * 2;
+        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean, rotY, hLean); _pDummy.scale.set(scale * sx, scaleY * sy, scale * sx); _pDummy.updateMatrix();
+        // Charred Dead Tree with Jagged Angled Limbs!
+        addInstPart("dead_t", this.geoTrunk, isVolcChunk ? this.matObsidian : this.matDeadWood, treeId, false, 0, 0, 0);
+        addInstPart("dead_b", this.geoDeadBranch, isVolcChunk ? this.matObsidian : this.matDeadWood, treeId, false, 1.0, 6.2, 0, 0, 0, -0.78);
+        addInstPart("dead_b", this.geoDeadBranch, isVolcChunk ? this.matObsidian : this.matDeadWood, treeId, false, -0.9, 7.6, 0.4, 0.45, 0, 0.72);
         this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "dead", rx, ry: ryBase, rz, scale });
-        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: (isRadChunk ? 0.45 : 0.50) * scale, h: (isRadChunk ? 7.5 : 8.5) * scale, kind: "tree", broken: false });
+        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: (isRadChunk ? 0.45 : 0.50) * scale, h: (isRadChunk ? 7.5 : 8.5) * scaleY, kind: "tree", broken: false });
       } else if (isDesertChunk) {
-        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, 0, 0); _pDummy.scale.set(scale, scale, scale); _pDummy.updateMatrix();
-        addInstPart("cac", this.geoCactus, this.matCactus, treeId, false, 0, 0, 0);
+        const rotY = this.hash2(t * 19, cx - cz) * Math.PI * 2;
+        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, hLean * 0.5); _pDummy.scale.set(scale, scaleY, scale); _pDummy.updateMatrix();
+        if (t % 3 !== 2) {
+          // Branching Desert Saguaro Cactus (with classic twin arms!)
+          addInstPart("cac", this.geoCactus, this.matCactus, treeId, false, 0, 0, 0);
+          addInstPart("cac_a", this.geoCactusArm, this.matCactus, treeId, false, 0.75, 3.4, 0, 0, 0, -0.45);
+          addInstPart("cac_a", this.geoCactusArm, this.matCactus, treeId, false, -0.75, 2.7, 0, 0, 0, 0.45);
+        } else {
+          // Twisted Desert Joshua / Dry Scrub Tree!
+          addInstPart("josh_t", this.geoTrunk, this.matDeadWood, treeId, false, 0, 0, 0, 0, 0, 0.08, 0.65, 0.45, 0.65);
+          addInstPart("josh_c", this.geoBroadCrown, this.matAcaciaLeaf, treeId, false, 0.5, 4.8, 0, 0, 0, 0, 0.65, 0.35, 0.65);
+        }
         this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "cactus", rx, ry: ryBase, rz, scale });
-        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.46 * scale, h: 5.8 * scale, kind: "tree", broken: false });
+        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.46 * scale, h: 5.8 * scaleY, kind: "tree", broken: false });
       } else {
-        // Towering 3-tier Siberian Taiga Pine (21m to 40m tall!)
+        // MAINLAND FRONTIER: 5 DISTINCT FOREST SPECIES WITH HUGE NATURAL SIZE & HEIGHT VARIATION!
         const isSnow = info.height > 210;
-        const fMat = isSnow ? this.matSnowPine : this.matPine;
-        const pfx = isSnow ? "sp" : "gp";
-        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, 0, 0); _pDummy.scale.set(scale, scale, scale); _pDummy.updateMatrix();
-        addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
-        addInstPart(pfx + "1", this.geoPine1, fMat, treeId, false, 0, 0, 0);
-        addInstPart(pfx + "2", this.geoPine2, fMat, treeId, false, 0, 0, 0);
-        addInstPart(pfx + "3", this.geoPine3, fMat, treeId, false, 0, 0, 0);
+        const rotY = this.hash2(t * 13, cx + cz) * Math.PI * 2;
+        const spRoll = isSnow ? 0 : (t % 5);
+        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean * 0.6, rotY, hLean * 0.6); _pDummy.scale.set(scale, scaleY, scale); _pDummy.updateMatrix();
+        if (spRoll === 0) {
+          // 9. Towering 3-Tier Siberian Taiga Pine / Spruce
+          const fMat = isSnow ? this.matSnowPine : this.matPine;
+          const pfx = isSnow ? "sp" : "gp";
+          addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
+          addInstPart(pfx + "1", this.geoPine1, fMat, treeId, false, 0, 0, 0);
+          addInstPart(pfx + "2", this.geoPine2, fMat, treeId, false, 0, 0, 0);
+          addInstPart(pfx + "3", this.geoPine3, fMat, treeId, false, 0, 0, 0);
+        } else if (spRoll === 1) {
+          // 10. Iconic Russian White-Bark Silver Birch!
+          addInstPart("brc_t", this.geoBirchTrunk, this.matBirchBark, treeId, false, 0, 0, 0);
+          addInstPart("brc_c", this.geoBroadCrown, this.matBirchLeaf, treeId, false, 0, 11.2, 0, 0, 0, 0, 0.92, 1.35, 0.92);
+          addInstPart("brc_c", this.geoBroadCrown, this.matBirchLeaf, treeId, false, 1.2, 9.2, 0.8, 0, 0, 0, 0.65, 0.85, 0.65);
+        } else if (spRoll === 2) {
+          // 11. Gnarled Broadleaf Oak / Autumn Maple (Warm Amber & Deep Forest Green!)
+          const oakMat = (t % 2 === 0) ? this.matOakLeaf : this.matOakLeafGrn;
+          const oKey = (t % 2 === 0) ? "oak_a" : "oak_g";
+          addInstPart("oak_t", this.geoTrunk, this.matOakBark, treeId, false, 0, 0, 0, 0, 0, 0, 1.25, 0.72, 1.25);
+          addInstPart(oKey, this.geoBroadCrown, oakMat, treeId, false, 0, 8.8, 0, 0, 0, 0, 1.45, 0.95, 1.45);
+          addInstPart(oKey, this.geoBroadCrown, oakMat, treeId, false, -2.0, 7.6, 1.4, 0, 0, 0, 1.0, 0.78, 1.0);
+          addInstPart(oKey, this.geoBroadCrown, oakMat, treeId, false, 1.8, 7.8, -1.2, 0, 0, 0, 0.95, 0.75, 0.95);
+        } else if (spRoll === 3) {
+          // 12. Golden Siberian Larch Conifer!
+          addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
+          addInstPart("lrc1", this.geoPine1, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.88, 1.0, 0.88);
+          addInstPart("lrc2", this.geoPine2, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.85, 1.0, 0.85);
+          addInstPart("lrc3", this.geoPine3, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.82, 1.0, 0.82);
+        } else {
+          // 13. Tall Slender Frontier Cypress / Fir
+          addInstPart("trk", this.geoTrunk, this.matOakBark, treeId, false, 0, 0, 0, 0, 0, 0, 0.78, 0.85, 0.78);
+          addInstPart("cyp_f", this.geoCypressCone, this.matCypressLeaf, treeId, false, 0, 3.2, 0, 0, 0, 0, 1.15, 1.35, 1.15);
+        }
         trees.push({ x: gx, y: info.height + 1.8, z: gz });
         this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: isSnow ? "snowpine" : "pine", rx, ry: ryBase, rz, scale });
-        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.56 * scale, h: 9.0 * scale, kind: "tree", broken: false });
+        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.56 * scale, h: 9.0 * scaleY, kind: "tree", broken: false });
       }
     }
 
@@ -6481,6 +8981,8 @@ KK.World = class World {
       if (dGp < 22) return { type: "garage", town: { id: 99, name: this.gpGaragePos.name, hasGarage: true, x: this.gpGaragePos.x, z: this.gpGaragePos.z, garageX: this.gpGaragePos.x, garageZ: this.gpGaragePos.z }, dist: dGp };
     }
     for (const tw of KK.TOWNS) {
+      const dArmory = (tw.armoryX !== undefined) ? Math.hypot(gx - tw.armoryX, gz - tw.armoryZ) : 99999;
+      if (dArmory < 11.5) return { type: "armory", town: tw, dist: dArmory };
       const dGarage = Math.hypot(gx - tw.garageX, gz - tw.garageZ);
       if (dGarage < 12) return { type: "garage", town: tw, dist: dGarage };
       const dDock = Math.hypot(gx - tw.dockX, gz - tw.dockZ);

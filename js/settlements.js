@@ -6,45 +6,51 @@
 window.KK = window.KK || {};
 
 KK.SettlementBuilder = {
+  _fitText(ctx, text, cx, cy, maxW, startPx, family = "monospace") {
+    let sz = startPx;
+    ctx.font = `900 ${sz}px ${family}`;
+    while (sz > 12 && ctx.measureText(text).width > maxW) {
+      sz -= 2;
+      ctx.font = `900 ${sz}px ${family}`;
+    }
+    ctx.fillText(text, cx, cy, maxW);
+  },
+
   createTownSignTexture(title, subtitle, accentColor = "#ffd166") {
     const cv = document.createElement("canvas");
-    cv.width = 512; cv.height = 128;
+    cv.width = 1024; cv.height = 256;
     const ctx = cv.getContext("2d");
     ctx.fillStyle = "#161d26";
-    ctx.fillRect(0, 0, 512, 128);
+    ctx.fillRect(0, 0, 1024, 256);
     ctx.strokeStyle = accentColor;
-    ctx.lineWidth = 8;
-    ctx.strokeRect(6, 6, 500, 116);
-    ctx.fillStyle = accentColor;
-    ctx.font = "bold 36px monospace";
+    ctx.lineWidth = 14;
+    ctx.strokeRect(10, 10, 1004, 236);
     ctx.textAlign = "center";
     ctx.textBaseline = "middle";
-    ctx.fillText(title.toUpperCase().slice(0, 24), 256, 48);
+    ctx.fillStyle = accentColor;
+    this._fitText(ctx, String(title || "").toUpperCase(), 512, 92, 940, 62, "sans-serif");
     ctx.fillStyle = "#dce6f2";
-    ctx.font = "bold 20px monospace";
-    ctx.fillText(subtitle.slice(0, 38), 256, 92);
+    this._fitText(ctx, String(subtitle || ""), 512, 182, 940, 34, "monospace");
     return new THREE.CanvasTexture(cv);
   },
 
   createBridgeSignTexture(name, typeLabel, maxTons, conditionLabel, accentColor) {
     const cv = document.createElement("canvas");
-    cv.width = 384; cv.height = 160;
+    cv.width = 512; cv.height = 224;
     const ctx = cv.getContext("2d");
     ctx.fillStyle = "#f2c12e";
-    ctx.fillRect(0, 0, 384, 160);
+    ctx.fillRect(0, 0, 512, 224);
     ctx.strokeStyle = "#15181c";
-    ctx.lineWidth = 10;
-    ctx.strokeRect(7, 7, 370, 146);
-    ctx.fillStyle = "#15181c";
-    ctx.font = "bold 24px monospace";
+    ctx.lineWidth = 12;
+    ctx.strokeRect(8, 8, 496, 208);
     ctx.textAlign = "center";
-    ctx.fillText(typeLabel.toUpperCase().slice(0, 22), 192, 36);
-    ctx.fillStyle = accentColor || "#b81d24";
-    ctx.font = "bold 46px monospace";
-    ctx.fillText(`MAX ${maxTons} TON`, 192, 92);
+    ctx.textBaseline = "middle";
     ctx.fillStyle = "#15181c";
-    ctx.font = "bold 21px monospace";
-    ctx.fillText(`STATE: ${conditionLabel}`, 192, 134);
+    this._fitText(ctx, String(typeLabel || "").toUpperCase(), 256, 46, 460, 28, "monospace");
+    ctx.fillStyle = accentColor || "#b81d24";
+    this._fitText(ctx, `MAX ${maxTons} TON`, 256, 114, 460, 58, "monospace");
+    ctx.fillStyle = "#15181c";
+    this._fitText(ctx, `STATE: ${conditionLabel}`, 256, 178, 460, 28, "monospace");
     return new THREE.CanvasTexture(cv);
   },
 
@@ -141,12 +147,31 @@ KK.SettlementBuilder = {
   decorateTown(town, grp, animList, nightLights) {
     const mats = this.initMaterials();
 
-    // Streetlamps flanking Garage & Cargo Dock (skip center lamps in Zolotoy Metro where garage/dock are on city edges!)
-    if (!town.isMetro) {
-      this._addStreetLamp(grp, 14, -4, mats, nightLights);
-      this._addStreetLamp(grp, -11, -2, mats, nightLights);
-      this._addStreetLamp(grp, 0, 22, mats, nightLights);
+    // v18.5 Zolotoy Metropolis handles its own dense skyline & outskirts — place ONLY its modern outskirts fuel station!
+    if (town.isMetro) {
+      const metroEdge = (KK.ZOLOTOY_CITY ? (KK.ZOLOTOY_CITY.halfSpan + 115) : 955);
+      const azs = new THREE.Group();
+      azs.position.set(metroEdge, 0, -28);
+      const canRoof = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.55, 8.2), mats.whiteDome);
+      canRoof.position.set(0, 5.2, 0); canRoof.castShadow = true; azs.add(canRoof);
+      const neonBand = new THREE.Mesh(new THREE.BoxGeometry(14.7, 0.22, 8.4), new THREE.MeshBasicMaterial({ color: 0x00f0ff }));
+      neonBand.position.set(0, 4.95, 0); azs.add(neonBand);
+      for (const [px, pz] of [[-5.2, -2.6], [5.2, -2.6], [-5.2, 2.6], [5.2, 2.6]]) {
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 5.2, 8), mats.steel);
+        col.position.set(px, 2.6, pz); azs.add(col);
+      }
+      for (const px of [-2.8, 2.8]) {
+        const pump = new THREE.Mesh(new THREE.BoxGeometry(0.82, 1.75, 0.58), mats.yellowInd);
+        pump.position.set(px, 0.88, 0); azs.add(pump);
+      }
+      grp.add(azs);
+      return;
     }
+
+    // Streetlamps flanking Garage & Cargo Dock
+    this._addStreetLamp(grp, 14, -4, mats, nightLights);
+    this._addStreetLamp(grp, -11, -2, mats, nightLights);
+    this._addStreetLamp(grp, 0, 22, mats, nightLights);
 
     // ------------------------------------------------------------------------
     // TOWN 0: KAMENKA-CENTRAL HQ (Soviet Industrial Hub & Apartment Quarter)
@@ -504,29 +529,129 @@ KK.SettlementBuilder = {
       grp.add(pc);
     }
 
-    // v15.0.1 OUTER ISLAND THEMATIC ARCHITECTURE (All Solid & Automatically Collidable!)
+    // v18.5 OUTER ISLAND THEMATIC ARCHITECTURE (All Solid & Automatically Collidable!)
     if (town.biome === "tropical") {
+      const isOuterIsle = (town.id >= 26 && town.id <= 30);
       const houseSpots = (town.id === 15)
         ? [[-36, 26], [-12, 34], [14, 32], [38, 24], [-42, -32], [-4, -38], [40, -34], [52, 2], [-52, 4]]
-        : [[-34, 24], [12, 30], [36, -28], [-38, -28], [44, 6]];
+        : (isOuterIsle
+          ? [[-38, 22], [-14, 34], [16, 30], [40, 20], [-40, -28], [36, -30], [48, -2]]
+          : [[-34, 24], [12, 30], [36, -28], [-38, -28], [44, 6]]);
       for (let i = 0; i < houseSpots.length; i++) {
         const [hx, hz] = houseSpots[i];
         const w = 6.2 + (i % 3) * 1.4, d = 5.4 + ((i + 1) % 2) * 1.6, h = 3.4 + (i % 2) * 1.1;
+        // Indonesian elevated stilt house base + veranda for outer archipelago islands!
+        const liftY = isOuterIsle ? 1.4 : 0;
+        if (isOuterIsle) {
+          for (const sx of [-w * 0.4, w * 0.4]) {
+            for (const sz of [-d * 0.4, d * 0.4]) {
+              const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 1.5, 6), mats.woodDark);
+              stilt.position.set(hx + sx, 0.75, hz + sz); grp.add(stilt);
+            }
+          }
+        }
         const body = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), i % 2 === 0 ? mats.sandstone : mats.woodLog);
-        body.position.set(hx, h * 0.5, hz); body.castShadow = true; body.receiveShadow = true; grp.add(body);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, 2.2, 4), mats.redMetal);
-        roof.rotation.y = Math.PI * 0.25; roof.position.set(hx, h + 1.05, hz); grp.add(roof);
+        body.position.set(hx, liftY + h * 0.5, hz); body.castShadow = true; body.receiveShadow = true; grp.add(body);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.80, 2.5, 4), mats.redMetal);
+        roof.rotation.y = Math.PI * 0.25; roof.position.set(hx, liftY + h + 1.15, hz); grp.add(roof);
+        if (isOuterIsle && i < 3) {
+          // Warm glowing warung veranda awning & lantern
+          const awn = new THREE.Mesh(new THREE.BoxGeometry(w + 1.6, 0.16, 2.2), mats.yellowInd);
+          awn.position.set(hx, liftY + 2.4, hz + d * 0.5 + 0.9); grp.add(awn);
+          const lnt = new THREE.Mesh(new THREE.SphereGeometry(0.24, 6, 6), mats.lampBulb);
+          lnt.position.set(hx, liftY + 2.1, hz + d * 0.5 + 1.5); grp.add(lnt);
+        }
       }
-      this._addWelcomeSign(grp, town, -2, 22, 0, "OSTROV TROPIKA • LIGHT 4x4 ZONE", "#2de08b");
+      const tropTag = town.id === 26 ? "PULAU REMPAH • SPICE ARCHIPELAGO"
+        : (town.id === 27 || town.id === 28) ? "PULAU BATU API • VOLCANIC ISLE"
+        : town.id === 29 ? "PULAU KELAPA BARAT • RUBBER & STRAIT POST"
+        : town.id === 30 ? "PULAU NAGA UTARA • MARITIME OUTPOST"
+        : "SOUTHERN DEFENSE COOPERATIVE • OSTROV TROPIKA";
+      this._addWelcomeSign(grp, town, -2, 22, 0, tropTag, "#2de08b");
     } else if (town.biome === "savanna" && !town.isMetro) {
-      const subSpots = [[-36, 24], [0, 32], [38, 22], [-38, -32], [40, -30]];
+      // v18.5 INDUSTRIAL-SUPERHUMAN ZOLOTOY SUBURBS (Titanium Sky-Villas, EINHEIT Gantries & Kaiju Sonar!)
+      const matTi   = new THREE.MeshStandardMaterial({ color: 0xd8e2ec, roughness: 0.30, metalness: 0.65 });
+      const matGls  = new THREE.MeshStandardMaterial({ color: 0x1b6d8f, roughness: 0.18, metalness: 0.78 });
+      const matGold = new THREE.MeshStandardMaterial({ color: 0xe6b85c, roughness: 0.35, metalness: 0.52 });
+      const matCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+      const matAmb  = new THREE.MeshBasicMaterial({ color: 0xffc83d });
+
+      const subSpots = [[-40, 26], [2, 36], [42, 24], [-42, -32], [44, -30], [-60, 0], [60, -4]];
       for (let i = 0; i < subSpots.length; i++) {
         const [sx, sz] = subSpots[i];
-        const bh = 6.5 + (i % 3) * 4.5;
-        const bldg = new THREE.Mesh(new THREE.BoxGeometry(11, bh, 9), i % 2 === 0 ? mats.concreteLt : mats.blueMetal);
-        bldg.position.set(sx, bh * 0.5, sz); bldg.castShadow = true; grp.add(bldg);
+        const isTower = (town.id === 19 || i % 2 === 0);
+        const bw = isTower ? (13 + (i % 3) * 3) : 16;
+        const bd = isTower ? (11 + (i % 2) * 3) : 12;
+        const bh = town.id === 19 ? (18 + (i % 3) * 9.5) : (town.id === 18 ? (12 + (i % 3) * 6.5) : (14 + (i % 3) * 7.5));
+        const bldg = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), i % 2 === 0 ? matTi : matGls);
+        bldg.position.set(sx, bh * 0.5, sz); bldg.castShadow = true; bldg.receiveShadow = true; grp.add(bldg);
+        // Cantilevered upper titanium penthouse / superhuman deck
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.72, 4.5, bd * 0.72), matGold);
+        crown.position.set(sx, bh + 2.25, sz); grp.add(crown);
+        // Illuminated cyan horizontal energy bands + warm night windows!
+        for (let fl = 1; fl <= Math.min(4, Math.floor(bh / 5.5)); fl++) {
+          const wb = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 1.15, bd + 0.35), fl % 2 === 0 ? matCyan : mats.windowGlow);
+          wb.position.set(sx, fl * (bh / 5), sz); grp.add(wb);
+        }
+        const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.6, 0.45, bd + 0.6), i % 2 === 0 ? matCyan : matAmb);
+        roofTrim.position.set(sx, bh - 0.3, sz); grp.add(roofTrim);
       }
-      this._addWelcomeSign(grp, town, -2, 22, 0, "ZOLOTOY SAVANNA • MODERN DISTRICT", "#ffd166");
+
+      // Futuristic Illuminated Solar Gateway Arch spanning the suburb entry!
+      for (const gx of [-14, 14]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(2.2, 13.5, 2.8), matTi);
+        leg.position.set(gx, 6.75, 22); grp.add(leg);
+        const strip = new THREE.Mesh(new THREE.BoxGeometry(0.45, 12.0, 3.0), matCyan);
+        strip.position.set(gx, 6.5, 22); grp.add(strip);
+      }
+      const archTop = new THREE.Mesh(new THREE.BoxGeometry(31.0, 2.2, 3.2), matTi);
+      archTop.position.set(0, 14.0, 22); grp.add(archTop);
+      const archGlow = new THREE.Mesh(new THREE.BoxGeometry(29.0, 0.55, 3.4), matAmb);
+      archGlow.position.set(0, 12.8, 22); grp.add(archGlow);
+
+      if (town.id === 17) {
+        // SOLNECHNY HEIGHTS: 3 Glowing Titanium Solar-Energy Pylons with Spinning Gyro Rings!
+        for (const [px, pz] of [[-26, -12], [28, -14], [0, -44]]) {
+          const pShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.8, 1.5, 22, 8), matTi);
+          pShaft.position.set(px, 11, pz); grp.add(pShaft);
+          const gyro = new THREE.Mesh(new THREE.TorusGeometry(3.6, 0.32, 6, 18), matCyan);
+          gyro.position.set(px, 21, pz); grp.add(gyro);
+          animList.push({ type: "spinY", mesh: gyro, speed: 1.35 });
+        }
+        this._addWelcomeSign(grp, town, -2, 22, 0, "SOLNECHNY HEIGHTS • SUPERHUMAN ENCLAVE", "#00f0ff");
+      } else if (town.id === 18) {
+        // STEPPE HYPER-LOGISTICS PARK: Colossal Project EINHEIT Heavy Robotics Gantry & Cryo-Silos!
+        for (const gx of [-22, 22]) {
+          const gLeg = new THREE.Mesh(new THREE.BoxGeometry(3.2, 26, 4.2), matGold);
+          gLeg.position.set(gx, 13, -34); grp.add(gLeg);
+        }
+        const gBeam = new THREE.Mesh(new THREE.BoxGeometry(50, 3.4, 5.0), matTi);
+        gBeam.position.set(0, 26.5, -34); grp.add(gBeam);
+        const gNeon = new THREE.Mesh(new THREE.BoxGeometry(46, 0.8, 5.3), matCyan);
+        gNeon.position.set(0, 25.0, -34); grp.add(gNeon);
+        for (const sx of [-52, -40]) {
+          const silo = new THREE.Mesh(new THREE.CylinderGeometry(4.8, 5.2, 18, 12), matTi);
+          silo.position.set(sx, 9, -12); grp.add(silo);
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(5.1, 5.1, 1.2, 12), matCyan);
+          band.position.set(sx, 14, -12); grp.add(band);
+        }
+        this._addWelcomeSign(grp, town, -2, 22, 0, "PROJECT EINHEIT • HYPER-LOGISTICS PARK", "#ffd166");
+      } else {
+        // SAVANNA MARINA PORT: Tall Coastal Kaiju Early-Warning Sonar Tower & Spinning Radar Array!
+        const rBase = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.8, 28, 8), matTi);
+        rBase.position.set(-24, 14, -34); grp.add(rBase);
+        const rRing = new THREE.Mesh(new THREE.TorusGeometry(4.2, 0.35, 6, 18), matCyan);
+        rRing.rotation.x = Math.PI * 0.5; rRing.position.set(-24, 24, -34); grp.add(rRing);
+        const dishGrp = new THREE.Group();
+        dishGrp.position.set(-24, 29.5, -34);
+        const dishBar = new THREE.Mesh(new THREE.BoxGeometry(11.5, 2.2, 0.8), matGold);
+        dishGrp.add(dishBar);
+        const dishTip = new THREE.Mesh(new THREE.SphereGeometry(0.65, 6, 6), mats.blinkRed);
+        dishTip.position.set(0, 2.2, 0); dishGrp.add(dishTip);
+        grp.add(dishGrp);
+        animList.push({ type: "spinY", mesh: dishGrp, speed: 0.95 });
+        this._addWelcomeSign(grp, town, -2, 22, 0, "SAVANNA MARINA • SILVER DIRECTIVE PORT", "#00f0ff");
+      }
     } else if (town.biome === "arctic") {
       for (const [ax, az] of [[-36, 22], [38, -28], [-34, -30]]) {
         const bnk = new THREE.Mesh(new THREE.BoxGeometry(10, 4.2, 8), mats.concrete);
@@ -534,13 +659,13 @@ KK.SettlementBuilder = {
       }
       const dome = new THREE.Mesh(new THREE.SphereGeometry(5.8, 14, 10), mats.whiteDome);
       dome.position.set(-36, 6.2, 22); grp.add(dome);
-      this._addWelcomeSign(grp, town, -2, 22, 0, "SEVERNYY ARCTIC PROVING GROUND", "#8ecae6");
+      this._addWelcomeSign(grp, town, -2, 22, 0, "FROZEN SYNDICATE • ARCTIC PROVING GROUND", "#8ecae6");
     } else if (town.biome === "radioactive") {
       for (const [rx, rz] of [[-32, 22], [36, 20], [-36, -28]]) {
         const qb = new THREE.Mesh(new THREE.BoxGeometry(9.5, 4.4, 7.5), mats.concrete);
         qb.position.set(rx, 2.2, rz); qb.castShadow = true; grp.add(qb);
       }
-      this._addWelcomeSign(grp, town, -2, 22, 0, "SITE-140 • EXTREME RADIATION ZONE", "#b8ff3b");
+      this._addWelcomeSign(grp, town, -2, 22, 0, "SITE-140 • FORMER VOSTOCHNY COMBINE", "#b8ff3b");
     }
 
     for (const [lx, lz] of [[14, 24], [-14, 24], [14, -22], [-18, -22]]) {

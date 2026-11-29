@@ -1,10 +1,39 @@
-# Krasno-Kamenka Oblast v17.6.1 ONLINE — Off-Road & Abyssal Sandbox
+# Krasno-Kamenka Oblast v20.5 ONLINE — Open-World Sandbox
 
-A massive 200 km × 200 km open-world off-road driving, heavy logistics, naval exploration, and vehicular horror sandbox set across the Siberian frontier and surrounding outer-ocean archipelago, featuring zero-dependency WebSocket-over-TLS online multiplayer.
+A massive 200 km × 200 km open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox set across the Siberian frontier and surrounding 10-island geopolitical archipelago, featuring zero-dependency WebSocket-over-TLS online multiplayer.
 
 ---
 
-## What's New in v17.6.1 ONLINE
+## What's New in v20.5 ONLINE
+- **Aviation Overhaul (`js/planes.js`):** 7 detailed aircraft (including Su-34 Fullback & Falke-140 VTOL), unrestricted 6-DOF quaternion flight (barrel rolls & loops), high-G speed bleed & wingtip condensation ribbons, fuel simulation (with realistic dead-stick glide when empty), airbrakes/wheel brakes, spring-damper oleo landing gear, 5-flare salvos, tracking radar & AAM/AGM missiles, and **Godzilla Anti-Air Atomic Breath** encounters.
+- **On-Foot Firearms, Parachutes & GTA-Oblast Chases (`js/main.js`, `js/vehicle_builder.js`, `js/town_npcs.js`):** Mid-air parachute ejection (`[Shift+F]` / `[F]`), 7 articulated right-handed firearms with per-weapon 1-hand/2-hand stances & barrel-line ballistics, Village Gun Shops & Armories, player HP/Kevlar armor with shell-shock & tinnitus, WASTED/BUSTED flow, 5-star Soviet Militsiya chases (Suzuki Jimny cruisers, OMON BTR-80s, Spetsnaz T-72Bs, spike-strip roadblocks), and full multiplayer sync.
+- **Weak-PC Optimization & Polish (`js/main.js`, `js/ui.js`, `js/particles.js`, `js/weather.js`):** Zero shader-recompile freezes on light toggles, pooled police rigs, `POTATO / LOW / MED / HIGH` presets + live resolution scaling and individual effect toggles, universal pointer-lock across Car / Plane / Boat / On-Foot modes, and weathered in-game models for all 3 secret Soviet military wreck sites (T-72B, BM-21 Grad, ZSU-23-4 Shilka).
+
+---
+
+## Previous Milestones (v18.5 ONLINE)
+
+### 1. Ostrov Tropika Indonesian Archipelago Expansion (+4 Outer Islands)
+- **4 New Surrounding Tropical Islands (`js/config.js`, `js/world.js`, `js/settlements.js`):** Added **Pulau Rempah** (Spice Isle), **Pulau Batu Api** (largest southern basalt/volcanic isle with coastal-to-highland road), **Pulau Kelapa Barat** (rubber-plantation west strait post), and **Pulau Naga Utara** (northern maritime outpost), complete with 5 new Indonesian stilt villages (`Pelabuhan Rempah`, `Pelabuhan Batu Api`, `Desa Karang Selatan`, `Kampung Karet`, `Pelabuhan Naga`) and 4 new wooden stilt boat ports.
+
+### 2. Zolotoy City 400% Expansion, 500m Burj Mahiba & Articulated Curving Tram
+- **400% Larger Non-Grid Dubai-of-the-Savanna Skyline (`js/world.js`):** Expanded to `1,680m × 1,680m` with a sweeping 6-lane Circular Ring Expressway (`R = 680m`), wide 6-lane Cross Boulevards, 4 Diagonal Grand Avenues, **The Mahiba Mall**, **Zolotoy Marina Galleria & Indoor Ski Dome**, **Burj Al-Steppe Sail Hotel**, **Silver Directive Twin Towers + Skybridge**, 12 giant illuminated lore billboards, and dynamic working night lighting.
+- **500-Meter Burj Mahiba Centerpiece:** Y-shaped 3-wing spiraling setback mega-tower rising 500m above its reflecting fountain lagoon with vertical LED light strips, sky-lounge halos, and pulsing aviation beacons.
+- **Proper Turning 3-Car Articulated Electric Tram:** Built curved dual steel rails with 75m rounded corner fillets and bogie-sampled articulated car placement + flexible bellows so every car smoothly bends around corners.
+- **Upgraded City NPC AI:** 40 AI vehicles cruising the curved Ring Expressway, cross boulevards, and diagonal avenues (yielding cleanly for players & lighting headlights at night) + 48 strolling pedestrians.
+
+### 3. Industrial-Superhuman Zolotoy Suburbs (`js/settlements.js`)
+- Upgraded **Solnechny Heights (#17)**, **Steppe Hyper-Logistics Park (#18)**, and **Savanna Marina Port (#19)** with titanium/glass sky-villas, illuminated solar gateway arches, spinning gyro energy pylons, Project EINHEIT heavy robotics gantries & cryo-silos, and a rotating Coastal Kaiju Early-Warning Sonar Tower.
+
+### 4. Geopolitical Lore & 4 Environmental Storytelling Landmarks
+- **Abandoned Eastern Tropical Causeway (`_buildTropikaBridgeRuins`):** Half-built concrete piers, snapped steel trusses, abandoned construction crane, and Directive 140 warning signs jutting into the sea from both Mainland SE and Ostrov Tropika NW.
+- **Savanna Mega-Bridge Fortified Checkpoints (`_buildMegaBridgeCheckpoints`):** Armored quarantine gantries, guard bunkers, strobe beacons, floodlights, and flanking dragon's teeth tank traps on both bridgeheads.
+- **Mainland Ghost-City Ruins (`_buildMainlandGhostCities`):** 3 evacuated Soviet Central Clearinghouse residential districts with hollowed Khrushchyovkas, bus wrecks, and faded Vostochny Combine signs.
+- **Site-140 Frozen Syndicate Smuggler Dock (`_buildSite140SmugglerDock`):** Flickering red-lit clandestine jetty & isotope drop depot on Site-140's outer rim, paired with 5 new geopolitical smuggling & Southern Defense Pact contracts and an in-game **📜 ARCHIPELAGO LORE** dossier in `[O] OPTIONS`.
+
+---
+
+## Previous Milestones (v17.6.1 – v18.3)
 
 ### 1. Performance & Engine Architecture
 - **Zero-GC Physics & Weather Loops:** Pre-allocated reusable scratch vectors, quaternions, typed arrays, and colors inside the 120 Hz vehicle physics substep (`js/physics.js`), main loop (`js/main.js`), and weather controller (`js/weather.js`).

@@ -1,5 +1,5 @@
 // ============================================================================
-// js/start_menu.js (v18.3 ONLINE) — Atmospheric 3-Biome Horror Title Menu, Interactive
+// js/start_menu.js (v18.5 ONLINE) — Atmospheric 3-Biome Horror Title Menu, Interactive
 // Clean Spawn Map (Roads, Rivers & Settlements Only + Survivability Ratings) &
 // Account Password Management
 // ============================================================================
@@ -9,8 +9,8 @@ KK.StartMenu = class StartMenu {
   constructor(game) {
     this.game = game;
     this.isOpen = true;
-    this.activeTab = "deploy"; // deploy | account | settings
-    this.deployStep = "rig";   // rig | map
+    this.activeTab = "character"; // character -> identity -> deploy -> settings
+    this.deployStep = "rig";      // rig | map
     this.selectedTownId = 0;
     this.selectedPortId = null;
     this.mapZoom = 1.0;
@@ -23,6 +23,15 @@ KK.StartMenu = class StartMenu {
     this.selectedVehicleId = game.activeVehicleId || "uaz452";
     this.animT = 0;
     this._raf = null;
+    this._previewMode = null;
+    this._previewRenderer = null;
+    this._previewScene = null;
+    this._previewCamera = null;
+    this._previewSubject = null;
+    this._previewYaw = 0.35;
+    this._previewDragging = false;
+    this._previewLastX = 0;
+    this._faceDataUrlCache = {};
 
     this.overlay = document.getElementById("start-menu-overlay");
     this.canvas = document.getElementById("start-menu-canvas");
@@ -57,12 +66,239 @@ KK.StartMenu = class StartMenu {
     window.addEventListener("resize", () => this._resizeCanvas());
     document.querySelectorAll(".sm-tab-btn").forEach((btn) => {
       btn.addEventListener("click", () => {
-        this.activeTab = btn.dataset.smtab;
-        if (this.activeTab === "deploy") this.deployStep = "rig";
-        document.querySelectorAll(".sm-tab-btn").forEach((b) => b.classList.toggle("active", b === btn));
-        this.renderTab();
+        this.goToTab(btn.dataset.smtab);
       });
     });
+  }
+
+  goToTab(tabName) {
+    this.activeTab = tabName || "character";
+    if (this.activeTab === "deploy") this.deployStep = "rig";
+    document.querySelectorAll(".sm-tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.smtab === this.activeTab));
+    this.renderTab();
+  }
+
+  _disposePreview3D() {
+    // Detach the single reusable preview canvas from DOM WITHOUT destroying/recreating WebGL contexts!
+    // (Prevents Chrome/Firefox "Too many active WebGL contexts. Oldest context will be lost." forever!)
+    if (this._previewScene && this._previewSubject) {
+      this._previewScene.remove(this._previewSubject);
+      this._previewSubject = null;
+    }
+    if (this._sharedPreviewCanvas && this._sharedPreviewCanvas.parentNode) {
+      this._sharedPreviewCanvas.parentNode.removeChild(this._sharedPreviewCanvas);
+    }
+    this._previewMode = null;
+  }
+
+  _ensureSharedPreviewRenderer() {
+    if (this._previewRenderer && this._sharedPreviewCanvas) return true;
+    if (typeof THREE === "undefined") return false;
+    const cv = document.createElement("canvas");
+    cv.width = 360;
+    cv.height = 350;
+    cv.style.width = "100%";
+    cv.style.height = "auto";
+    cv.style.display = "block";
+    cv.style.cursor = "grab";
+
+    const renderer = new THREE.WebGLRenderer({ canvas: cv, alpha: true, antialias: true });
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.5));
+
+    // Bind drag-to-spin listeners ONCE for the lifetime of the app (zero listener leaks!)
+    cv.addEventListener("mousedown", (e) => {
+      this._previewDragging = true;
+      this._previewLastX = e.clientX;
+      cv.style.cursor = "grabbing";
+    });
+    window.addEventListener("mousemove", (e) => {
+      if (!this._previewDragging) return;
+      this._previewYaw += (e.clientX - this._previewLastX) * 0.014;
+      this._previewLastX = e.clientX;
+    });
+    window.addEventListener("mouseup", () => {
+      if (this._previewDragging) {
+        this._previewDragging = false;
+        cv.style.cursor = "grab";
+      }
+    });
+
+    this._sharedPreviewCanvas = cv;
+    this._previewRenderer = renderer;
+    return true;
+  }
+
+  _getFaceThumbUrl(faceId, skinHex) {
+    const key = `${faceId}|${skinHex || "#e6b89c"}`;
+    if (this._faceDataUrlCache[key]) return this._faceDataUrlCache[key];
+    if (KK.VehicleBuilder && KK.VehicleBuilder.createCharacterFaceTexture) {
+      const tex = KK.VehicleBuilder.createCharacterFaceTexture(faceId, skinHex || "#e6b89c");
+      if (tex && tex.image && tex.image.toDataURL) {
+        const url = tex.image.toDataURL("image/png");
+        this._faceDataUrlCache[key] = url;
+        tex.dispose();
+        return url;
+      }
+    }
+    return "";
+  }
+
+  _mountPreview3D(canvasId, mode) {
+    if (!this._ensureSharedPreviewRenderer()) return;
+    const placeholder = document.getElementById(canvasId);
+    if (!placeholder || !placeholder.parentNode) return;
+
+    const w = parseInt(placeholder.getAttribute("width"), 10) || (mode === "character" ? 290 : 360);
+    const h = parseInt(placeholder.getAttribute("height"), 10) || (mode === "character" ? 350 : 210);
+    const cv = this._sharedPreviewCanvas;
+    cv.id = canvasId;
+    cv.width = w;
+    cv.height = h;
+    placeholder.parentNode.replaceChild(cv, placeholder);
+    this._previewRenderer.setSize(w, h, false);
+
+    // Rebuild lightweight Three.js scene (0 new WebGL contexts created!)
+    const scene = new THREE.Scene();
+    const cam = new THREE.PerspectiveCamera(mode === "character" ? 34 : 38, w / h, 0.1, 100);
+    if (mode === "character") {
+      cam.position.set(0, 1.32, 3.65);
+      cam.lookAt(0, 1.05, 0);
+    } else {
+      cam.position.set(0, 2.65, 7.6);
+      cam.lookAt(0, 0.72, 0);
+    }
+
+    const hemi = new THREE.HemisphereLight(0xd8f3ff, 0x162436, 1.05);
+    scene.add(hemi);
+    const keyL = new THREE.DirectionalLight(0xfff1d6, 1.25);
+    keyL.position.set(4, 7, 5);
+    scene.add(keyL);
+    const rimL = new THREE.DirectionalLight(0x00e5ff, 0.85);
+    rimL.position.set(-5, 3, -4);
+    scene.add(rimL);
+
+    const pedR = mode === "character" ? 0.92 : 3.45;
+    const ped = new THREE.Mesh(
+      new THREE.CylinderGeometry(pedR, pedR * 1.08, 0.14, 32),
+      new THREE.MeshStandardMaterial({ color: 0x0e1824, roughness: 0.55, metalness: 0.45 })
+    );
+    ped.position.y = -0.07;
+    scene.add(ped);
+    const ring = new THREE.Mesh(
+      new THREE.RingGeometry(pedR * 0.94, pedR * 1.03, 36),
+      new THREE.MeshBasicMaterial({ color: mode === "character" ? 0x00f0ff : 0xffd166, side: THREE.DoubleSide })
+    );
+    ring.rotation.x = -Math.PI * 0.5;
+    ring.position.y = 0.008;
+    scene.add(ring);
+
+    this._previewScene = scene;
+    this._previewCamera = cam;
+    this._previewMode = mode;
+
+    if (mode === "character") this._refreshCharacterPreviewMesh();
+    else this._refreshVehiclePreviewMesh();
+  }
+
+  _refreshCharacterPreviewMesh() {
+    if (!this._previewScene || this._previewMode !== "character") return;
+    if (this._previewSubject) {
+      this._previewScene.remove(this._previewSubject);
+      this._previewSubject = null;
+    }
+    const g = this.game;
+    const prof = g.characterProfile || KK.DEFAULT_CHARACTER;
+    const cs = (g.network && g.network.callsign) ? g.network.callsign : "";
+    const av = KK.VehicleBuilder.buildHumanAvatar(cs, null, prof);
+    // Hide floating nametag in close-up creator preview
+    av.children.forEach((c) => { if (c.isSprite) c.visible = false; });
+    av.rotation.y = this._previewYaw;
+    this._previewScene.add(av);
+    this._previewSubject = av;
+  }
+
+  _refreshVehiclePreviewMesh() {
+    if (!this._previewScene || this._previewMode !== "vehicle") return;
+    if (this._previewSubject) {
+      this._previewScene.remove(this._previewSubject);
+      this._previewSubject = null;
+    }
+    const g = this.game;
+    const vid = this.selectedVehicleId || g.activeVehicleId || "uaz452";
+    const vst = (g.ownedVehicles && g.ownedVehicles[vid]) ? g.ownedVehicles[vid] : KK.createDefaultVehicleState(vid);
+    const rig = KK.VehicleBuilder.buildVehicle(vid, vst, false, true);
+    if (!rig || !rig.root) return;
+    // Strip un-posed strut/arm helper meshes ("red jack") and settle chassis cleanly on turntable!
+    if (rig.chassis) rig.chassis.position.y = -0.34;
+    if (rig.wheelAssemblies) {
+      for (const wa of rig.wheelAssemblies) {
+        if (wa.strutMesh) wa.strutMesh.visible = false;
+        if (wa.armMesh) wa.armMesh.visible = false;
+      }
+    }
+    const wrap = new THREE.Group();
+    wrap.add(rig.root);
+    // Auto-fit scale & ground offset based on bounding box
+    const box = new THREE.Box3().setFromObject(rig.root);
+    const size = new THREE.Vector3();
+    const center = new THREE.Vector3();
+    box.getSize(size);
+    box.getCenter(center);
+    const maxDim = Math.max(size.x, size.z, size.y * 1.4, 3.2);
+    const fitScale = 4.6 / maxDim;
+    rig.root.scale.setScalar(fitScale);
+    rig.root.position.set(-center.x * fitScale, -box.min.y * fitScale + 0.02, -center.z * fitScale);
+    wrap.rotation.y = this._previewYaw;
+    this._previewScene.add(wrap);
+    this._previewSubject = wrap;
+  }
+
+  updateCharField(field, value, rerenderUi = false) {
+    const patch = {};
+    patch[field] = (field === "height" || field === "width") ? parseFloat(value) : value;
+    this.game.applyCharacterProfile(patch);
+    if (rerenderUi) {
+      this.renderTab();
+    } else {
+      this._refreshCharacterPreviewMesh();
+      const hLbl = document.getElementById("sm-char-height-val");
+      const wLbl = document.getElementById("sm-char-width-val");
+      const p = this.game.characterProfile || {};
+      if (hLbl) hLbl.textContent = Math.round((p.height || 1) * 100) + "%";
+      if (wLbl) wLbl.textContent = Math.round((p.width || 1) * 100) + "%";
+    }
+  }
+
+  randomizeCharacter() {
+    const genders = ["male", "female"];
+    const gender = genders[Math.floor(Math.random() * 2)];
+    const faces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === gender);
+    const faceId = faces.length ? faces[Math.floor(Math.random() * faces.length)].id : "m_stoic";
+    const shirts = ["#d96b27", "#2b59c3", "#2a9d8f", "#c1121f", "#5a4d41", "#7209b7", "#e9c46a", "#3a5a40"];
+    const pants = ["#1f2937", "#2b3a4a", "#3d342c", "#1e3a5f", "#2f3e46", "#374151"];
+    const hairs = ["#1f1510", "#3b2314", "#6b3e26", "#c49a52", "#9e3b24", "#1b1d24", "#b8c0cc"];
+    const skins = ["#f4ceb6", "#e6b89c", "#d49b76", "#b57c56", "#8c593b"];
+    this.game.applyCharacterProfile({
+      gender,
+      faceId,
+      shirtColor: shirts[Math.floor(Math.random() * shirts.length)],
+      pantsColor: pants[Math.floor(Math.random() * pants.length)],
+      hairColor: hairs[Math.floor(Math.random() * hairs.length)],
+      skinColor: skins[Math.floor(Math.random() * skins.length)],
+      height: +(0.90 + Math.random() * 0.22).toFixed(2),
+      width: +(0.88 + Math.random() * 0.24).toFixed(2)
+    });
+    this.renderTab();
+  }
+
+  continueAsFreelancer() {
+    const uEl = document.getElementById("sm-acc-user");
+    const cs = (uEl && uEl.value.trim()) ? uEl.value.trim().slice(0, 18) : ((this.game.network && this.game.network.callsign) || "DRIVER");
+    if (this.game.network) this.game.network.callsign = cs;
+    try { localStorage.setItem("kk_callsign", cs); } catch (_) {}
+    const hudCs = document.getElementById("lan-callsign-input");
+    if (hudCs) hudCs.value = cs;
+    this.goToTab("deploy");
   }
 
   _resizeCanvas() {
@@ -74,7 +310,9 @@ KK.StartMenu = class StartMenu {
   open() {
     this.isOpen = true;
     this.deployStep = "rig";
+    if (!this._hasDeployedOnce) this.activeTab = "character";
     this.selectedVehicleId = this.game.activeVehicleId || "uaz452";
+    document.querySelectorAll(".sm-tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.smtab === this.activeTab));
     if (document.pointerLockElement && document.exitPointerLock) {
       try { document.exitPointerLock(); } catch (e) {}
     }
@@ -149,6 +387,7 @@ KK.StartMenu = class StartMenu {
     }
 
     this.isOpen = false;
+    this._disposePreview3D();
     if (this.overlay) this.overlay.classList.add("hidden");
     document.body.classList.remove("start-menu-open");
     if (this._raf) { cancelAnimationFrame(this._raf); this._raf = null; }
@@ -159,7 +398,31 @@ KK.StartMenu = class StartMenu {
   selectStartRig(vid) {
     if (!this.game.ownedVehicles[vid]) return;
     this.selectedVehicleId = vid;
-    this.renderTab();
+    if (this.activeTab === "deploy" && this.deployStep === "rig" && this._previewMode === "vehicle") {
+      document.querySelectorAll(".sm-rig-chip").forEach((el) => {
+        el.classList.toggle("selected", el.dataset.vid === vid);
+      });
+      this._refreshVehiclePreviewMesh();
+      this._updateVehiclePreviewInfo();
+    } else {
+      this.renderTab();
+    }
+  }
+
+  _updateVehiclePreviewInfo() {
+    const info = document.getElementById("sm-veh-preview-info");
+    if (!info) return;
+    const vid = this.selectedVehicleId || this.game.activeVehicleId || "uaz452";
+    const v = KK.VEHICLES[vid];
+    const vst = (this.game.ownedVehicles && this.game.ownedVehicles[vid]) || null;
+    if (!v) return;
+    const eng = KK.ENGINES[(vst && vst.engineId) || v.stockEngineId];
+    info.innerHTML = `
+      <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+        <b style="color:#ffd166;font-size:13.5px;">${v.name}</b>
+        <span class="badge">${v.category}</span>
+      </div>
+      <div class="small muted" style="margin-top:3px;">${eng ? `${eng.stockHp} HP • ${eng.baseTorqueNm} Nm (${eng.layout})` : ""} • ${(v.massKg || 2000).toLocaleString()} kg</div>`;
   }
 
   selectStartTown(tid) {
@@ -409,6 +672,26 @@ KK.StartMenu = class StartMenu {
       }
     }
 
+    // Draw all 5 Airstrips & Zolotoy International Airport (Gold/Cyan ✈ markers!)
+    if (KK.AIRSTRIPS) {
+      for (const a of KK.AIRSTRIPS) {
+        const [px, py] = toPx(a.x, a.z);
+        if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
+        ctx.fillStyle = a.isInternational ? "#ffd166" : "#00f0ff";
+        ctx.beginPath(); ctx.arc(px, py, a.isInternational ? 7.2 : 5.8, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#06101a"; ctx.lineWidth = 1.6; ctx.stroke();
+        ctx.fillStyle = "#06101a"; ctx.font = "900 9px monospace"; ctx.textAlign = "center";
+        ctx.fillText("✈", px, py + 3);
+        const lbl = "✈ " + (a.isInternational ? "Zolotoy Int'l Airport" : a.name.split(" ")[0] + " Strip");
+        ctx.font = a.isInternational ? "bold 10px monospace" : "bold 8.5px monospace";
+        const twW = ctx.measureText(lbl).width + 8;
+        ctx.fillStyle = "rgba(6, 16, 26, 0.88)";
+        ctx.fillRect(px - twW * 0.5, py - 21, twW, 13);
+        ctx.fillStyle = a.isInternational ? "#ffd166" : "#80faff";
+        ctx.fillText(lbl, px, py - 11);
+      }
+    }
+
     // Draw all 9 Ocean Ports (Clickable cyan anchor markers!)
     if (KK.PORTS) {
       for (const pt of KK.PORTS) {
@@ -533,6 +816,148 @@ KK.StartMenu = class StartMenu {
     const accEl = document.getElementById("sm-header-account");
     if (accEl) accEl.textContent = acc ? (acc.isDev ? `★ ${acc.username} (DEV)` : `👤 ${acc.username}`) : "👤 GUEST (OFFLINE)";
 
+    // =========================================================================
+    // STAGE 1: CHARACTER CREATOR (FIRST THING YOU SEE ENTERING THE UNIVERSE!)
+    // =========================================================================
+    if (this.activeTab === "character") {
+      const p = g.characterProfile || KK.DEFAULT_CHARACTER;
+      const gender = p.gender === "female" ? "female" : "male";
+      const genderFaces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === gender);
+      const faceTiles = genderFaces.map((f) => {
+        const url = this._getFaceThumbUrl(f.id, p.skinColor);
+        const act = (p.faceId === f.id);
+        return `
+          <div class="sm-face-tile ${act ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('faceId','${f.id}',true)">
+            <img src="${url}" alt="${f.name}" />
+            <span>${f.name}</span>
+          </div>`;
+      }).join("");
+
+      body.innerHTML = `
+        <div class="sm-char-layout">
+          <div class="sm-preview-box">
+            <div class="sm-preview-badge">3D AVATAR • DRAG TO SPIN</div>
+            <canvas id="sm-char-preview-canvas" width="290" height="350" style="width:100%;height:auto;display:block;"></canvas>
+            <div class="sm-preview-foot">
+              <span>${gender === "female" ? "♀ FEMALE" : "♂ MALE"}</span>
+              <span>H:${Math.round((p.height || 1) * 100)}% • W:${Math.round((p.width || 1) * 100)}%</span>
+            </div>
+          </div>
+          <div>
+            <div class="sm-universe-banner">
+              <div>
+                <div style="font-family:monospace;font-size:10.5px;color:#00f5ff;font-weight:900;letter-spacing:1.2px;">STEP 1 OF 3 // CHARACTER</div>
+                <div class="small" style="color:#e2e8f0;margin-top:2px;">Customize your courier's look, outfit &amp; proportions.</div>
+              </div>
+            </div>
+            <label class="sm-lbl">BODY TYPE</label>
+            <div class="sm-gender-row">
+              <button class="sm-gender-btn ${gender === "male" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','male',true)">♂ MALE</button>
+              <button class="sm-gender-btn ${gender === "female" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','female',true)">♀ FEMALE</button>
+            </div>
+            <label class="sm-lbl">FACE</label>
+            <div class="sm-face-grid">${faceTiles}</div>
+            <label class="sm-lbl">COLORS</label>
+            <div class="sm-color-row">
+              <label class="sm-color-pill"><span>Shirt</span><input type="color" value="${p.shirtColor || "#d96b27"}" oninput="window.__GAME__.startMenu.updateCharField('shirtColor',this.value,false)" /></label>
+              <label class="sm-color-pill"><span>Pants</span><input type="color" value="${p.pantsColor || "#24303c"}" oninput="window.__GAME__.startMenu.updateCharField('pantsColor',this.value,false)" /></label>
+              <label class="sm-color-pill"><span>Hair</span><input type="color" value="${p.hairColor || "#2a1d15"}" oninput="window.__GAME__.startMenu.updateCharField('hairColor',this.value,false)" /></label>
+              <label class="sm-color-pill"><span>Skin</span><input type="color" value="${p.skinColor || "#e6b89c"}" onchange="window.__GAME__.startMenu.updateCharField('skinColor',this.value,true)" /></label>
+            </div>
+            <div class="sm-slider-row">
+              <div class="sm-slider-box">
+                <div style="display:flex;justify-content:space-between;"><span>HEIGHT</span><b id="sm-char-height-val" style="color:#80faff;">${Math.round((p.height || 1) * 100)}%</b></div>
+                <input type="range" min="0.84" max="1.18" step="0.01" value="${p.height || 1.0}" oninput="window.__GAME__.startMenu.updateCharField('height',this.value,false)" />
+              </div>
+              <div class="sm-slider-box">
+                <div style="display:flex;justify-content:space-between;"><span>BUILD WIDTH</span><b id="sm-char-width-val" style="color:#ffd166;">${Math.round((p.width || 1) * 100)}%</b></div>
+                <input type="range" min="0.82" max="1.20" step="0.01" value="${p.width || 1.0}" oninput="window.__GAME__.startMenu.updateCharField('width',this.value,false)" />
+              </div>
+            </div>
+            <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:8px;">
+              <button class="btn small" onclick="window.__GAME__.startMenu.randomizeCharacter()">🎲 RANDOMIZE</button>
+              <button class="btn primary sm-deploy-btn" style="flex:1.2;" onclick="window.__GAME__.startMenu.goToTab('identity')">NEXT: NAME &amp; PASSWORD ▶</button>
+              <button class="btn sm-quick-deploy-btn" style="min-width:155px;flex:0.75;" onclick="window.__GAME__.startMenu.quickDeploy()">⚡ QUICK DEPLOY</button>
+            </div>
+          </div>
+        </div>`;
+      this._mountPreview3D("sm-char-preview-canvas", "character");
+      return;
+    }
+
+    // =========================================================================
+    // STAGE 2: IDENTITY & ACCOUNT ACCESS (SELECT NAME & PASSWORD)
+    // =========================================================================
+    if (this.activeTab === "identity" || this.activeTab === "account") {
+      this._disposePreview3D();
+      const p = g.characterProfile || KK.DEFAULT_CHARACTER;
+      const thumbUrl = this._getFaceThumbUrl(p.faceId || "m_stoic", p.skinColor || "#e6b89c");
+      const curCs = ((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER").replace(/"/g, "&quot;");
+      body.innerHTML = `
+        <div class="sm-universe-banner">
+          <img class="sm-universe-avatar-icon" src="${thumbUrl}" alt="Avatar" />
+          <div style="flex:1;">
+            <div style="font-family:monospace;font-size:10.5px;color:#ffd166;font-weight:900;letter-spacing:1.2px;">STEP 2 OF 3 // IDENTITY</div>
+            <div class="small" style="color:#e2e8f0;margin-top:2px;">Sign in to save your fleet &amp; cash, or continue as a Freelancer.</div>
+          </div>
+          <span class="tag-ok">🔫 MOSIN-NAGANT (35 RDS)</span>
+        </div>
+        <div class="sm-stat-strip">
+          <div><small>CASH BALANCE</small><b style="color:#2de08b;">$${Math.floor(g.money).toLocaleString()}</b></div>
+          <div><small>OWNED RIGS</small><b>${ownedIds.length}</b></div>
+          <div><small>FIREARMS</small><b style="color:#ffd166;">${Object.keys(g.ownedWeapons || { mosin: 1 }).length} / 7</b></div>
+          <div><small>DISTANCE</small><b>${(g.stats.distanceKm || 0).toFixed(1)} km</b></div>
+        </div>
+        <div class="sm-acc-box">
+          ${acc
+            ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
+                <div><b style="color:#80faff;">SIGNED IN AS: ${acc.username} ${acc.isDev ? '<span class="sm-secret-tag" style="background:#d62828;">VERIFIED DEV</span>' : ""}</b>
+                <div class="small muted">Profile, character &amp; armory save automatically.</div></div>
+                <button class="btn warn small" onclick="window.__GAME__.logoutAccount(); setTimeout(() => window.__GAME__.startMenu.renderTab(), 150);">SIGN OUT</button>
+              </div>
+              <div class="sm-grid-2" style="margin-top:6px;">
+                <input id="sm-old-pin" class="sm-input" type="password" placeholder="Current Password / PIN" />
+                <input id="sm-new-pin" class="sm-input" type="password" placeholder="New Password / PIN" />
+              </div>
+              <div class="btn-row" style="margin-top:6px;">
+                <button class="btn small accent" onclick="window.__GAME__.startMenu.doChangePass()">CHANGE PASSWORD</button>
+              </div>
+              ${(acc && acc.username && acc.username.toLowerCase() === "silver" && !acc.isDev) ? `
+                <div style="margin-top:10px;padding-top:8px;border-top:1px solid #2b3e52;">
+                  <label class="sm-lbl" style="color:#ff6b6b;">HOST DEV AUTHORIZATION (SILVER ONLY)</label>
+                  <div style="display:flex;gap:8px;">
+                    <input id="sm-dev-key" class="sm-input" type="password" placeholder="Enter Secret Dev Key..." />
+                    <button class="btn warn small" onclick="window.__GAME__.startMenu.doClaimDev()">VERIFY DEV</button>
+                  </div>
+                </div>` : ""}
+              <div id="sm-acc-err" class="small" style="color:#ffd166;margin-top:6px;"></div>`
+            : `<div class="sm-grid-2">
+                <div>
+                  <label class="sm-lbl">CALLSIGN / USERNAME</label>
+                  <input id="sm-acc-user" class="sm-input" type="text" maxlength="18" value="${curCs}" placeholder="Choose your name..." />
+                </div>
+                <div>
+                  <label class="sm-lbl">PASSWORD / PIN</label>
+                  <input id="sm-acc-pass" class="sm-input" type="password" placeholder="Enter 4+ char password..." />
+                </div>
+              </div>
+              <div class="btn-row" style="margin-top:10px;">
+                <button class="btn primary small" onclick="window.__GAME__.startMenu.doAuth('login')">🔐 LOGIN ACCOUNT</button>
+                <button class="btn accent small" onclick="window.__GAME__.startMenu.doAuth('register')">✨ REGISTER NEW ACCOUNT</button>
+                <button class="btn small" onclick="window.__GAME__.startMenu.continueAsFreelancer()">CONTINUE AS FREELANCER ▶</button>
+              </div>
+              <div id="sm-acc-err" class="small" style="color:#ff6b6b;margin-top:6px;"></div>`}
+        </div>
+        <div style="display:flex;gap:10px;margin-top:12px;">
+          <button class="btn" onclick="window.__GAME__.startMenu.goToTab('character')">◀ EDIT CHARACTER</button>
+          <button class="btn primary sm-deploy-btn" style="flex:1;" onclick="window.__GAME__.startMenu.continueAsFreelancer()">NEXT: ENTER YOUR GARAGE ▶</button>
+        </div>`;
+      return;
+    }
+
+    // =========================================================================
+    // STAGE 3: GARAGE WITH LIVE 3D VEHICLE PREVIEW BOX & 200KM SPAWN MAP
+    // =========================================================================
     if (this.activeTab === "deploy") {
       if (this.deployStep === "rig") {
         const rigChips = ownedIds.map((vid) => {
@@ -540,7 +965,7 @@ KK.StartMenu = class StartMenu {
           if (!v) return "";
           const sel = vid === this.selectedVehicleId;
           const badge = v.devOnly ? `<span class="sm-secret-tag" style="background:#d62828;">DEV ONLY</span>` : (v.secretUnlock ? `<span class="sm-secret-tag">CLASSIFIED</span>` : "");
-          return `<div class="sm-rig-chip ${sel ? "selected" : ""}" onclick="window.__GAME__.startMenu.selectStartRig('${vid}')">
+          return `<div class="sm-rig-chip ${sel ? "selected" : ""}" data-vid="${vid}" onclick="window.__GAME__.startMenu.selectStartRig('${vid}')">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
               <b>${v.name}</b>${badge}
             </div>
@@ -562,22 +987,32 @@ KK.StartMenu = class StartMenu {
               </div>
             </div>
           </div>
-          <div style="margin-top:12px;">
-            <label class="sm-lbl">STEP 1/2 — SELECT YOUR VEHICLE (${ownedIds.length} OWNED)</label>
-            <div class="sm-rig-grid">${rigChips}</div>
+          <div class="sm-garage-layout">
+            <div>
+              <label class="sm-lbl">STEP 3 OF 3 — YOUR GARAGE (${ownedIds.length} OWNED • CLICK TO INSPECT)</label>
+              <div class="sm-rig-grid" style="max-height:245px;overflow-y:auto;padding-right:4px;">${rigChips}</div>
+            </div>
+            <div class="sm-veh-preview-box">
+              <div class="sm-preview-badge" style="color:#ffd166;border-color:rgba(255,209,102,0.5);">3D GARAGE TURNTABLE • DRAG TO SPIN</div>
+              <canvas id="sm-veh-preview-canvas" width="360" height="210" style="width:100%;height:auto;display:block;"></canvas>
+              <div id="sm-veh-preview-info" style="padding:4px 4px 2px 4px;"></div>
+            </div>
           </div>
           <div class="sm-deploy-actions">
-            <button class="btn sm-deploy-btn sm-quick-deploy-btn" onclick="window.__GAME__.startMenu.quickDeploy()">⚡ QUICK DEPLOY (JUMP RIGHT IN)</button>
+            <button class="btn" onclick="window.__GAME__.startMenu.goToTab('identity')">◀ IDENTITY</button>
+            <button class="btn sm-deploy-btn sm-quick-deploy-btn" onclick="window.__GAME__.startMenu.quickDeploy()">🚀 LAUNCH INTO THE OBLAST</button>
             <button class="btn primary sm-deploy-btn" onclick="window.__GAME__.startMenu.goToSpawnMap()">🗺 CHOOSE SPAWN ON MAP ▶</button>
           </div>
-          <div class="small muted" style="margin-top:8px;line-height:1.38;">
-            <b>Online Status:</b> ${(!g.network || g.network.mode === "offline") ? '<span style="color:#ffd166;">SOLO MODE (CLICK HOST TO PLAY ONLINE)</span>' : '<span style="color:#2de08b;">' + (g.network.isHost ? "HOSTING ROOM " : "JOINED ROOM ") + (g.network.roomCode || "") + '</span>'} •
-            Jump straight into your selected rig now, or open the 200km Archipelago Map to choose a settlement or ocean port.
+          <div class="small muted" style="margin-top:7px;line-height:1.36;">
+            <b>Mode:</b> ${(!g.network || g.network.mode === "offline") ? '<span style="color:#ffd166;">SOLO</span>' : '<span style="color:#2de08b;">' + (g.network.isHost ? "HOSTING " : "JOINED ") + (g.network.roomCode || "") + '</span>'}
           </div>`;
+        this._mountPreview3D("sm-veh-preview-canvas", "vehicle");
+        this._updateVehiclePreviewInfo();
       } else {
+        this._disposePreview3D();
         body.innerHTML = `
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
-            <label class="sm-lbl" style="margin:0;">STEP 2/2 — CLICK ANY SETTLEMENT ON THE OBLAST MAP TO DEPLOY</label>
+            <label class="sm-lbl" style="margin:0;">CLICK ANY SETTLEMENT OR PORT ON THE 200KM ARCHIPELAGO MAP TO DEPLOY</label>
             <span class="small muted"><b style="color:#2de08b;">●</b> High &nbsp; <b style="color:#ffd166;">●</b> Moderate &nbsp; <b style="color:#ff9f1c;">●</b> Low &nbsp; <b style="color:#ff3b5c;">●</b> Extreme</span>
           </div>
           <div style="display:flex;flex-wrap:wrap;gap:5px;margin-bottom:6px;align-items:center;">
@@ -595,90 +1030,44 @@ KK.StartMenu = class StartMenu {
           <canvas id="sm-spawn-map-canvas" width="780" height="320" style="width:100%;height:auto;border:1px solid #30475e;border-radius:8px;cursor:grab;display:block;" title="Scroll to zoom, drag to pan, click any town dot to deploy"></canvas>
           <div id="sm-spawn-town-card" class="sm-acc-box" style="margin-top:8px;"></div>
           <div style="margin-top:10px;display:flex;gap:10px;align-items:center;">
-            <button class="btn" onclick="window.__GAME__.startMenu.backToRigStep()">◀ CHANGE VEHICLE</button>
-            <button class="btn primary sm-deploy-btn" style="flex:1;" onclick="window.__GAME__.startMenu.closeAndDeploy()">▶ DEPLOY TO SELECTED SETTLEMENT</button>
+            <button class="btn" onclick="window.__GAME__.startMenu.backToRigStep()">◀ BACK TO GARAGE</button>
+            <button class="btn primary sm-deploy-btn" style="flex:1;" onclick="window.__GAME__.startMenu.closeAndDeploy()">🚀 DEPLOY TO SELECTED LOCATION</button>
           </div>`;
         this._drawSpawnMap();
         this._updateSpawnTownCard();
         this._bindSpawnMapClick();
       }
-    } else if (this.activeTab === "account") {
-      const fleetRows = ownedIds.map((vid) => {
-        const v = KK.VEHICLES[vid]; const st = g.ownedVehicles[vid];
-        if (!v || !st) return "";
-        const eng = KK.ENGINES[st.engineId] || KK.ENGINES[v.stockEngineId];
-        return `<div class="sm-fleet-row">
-          <div><b>${v.name}</b> ${v.devOnly ? '<span class="sm-secret-tag" style="background:#d62828;">DEV FLAGSHIP</span>' : (v.secretUnlock ? '<span class="sm-secret-tag">RESTORED RELIC</span>' : "")}
-            <div class="small muted">${eng ? eng.name : ""} • Fuel ${Math.round((st.fuel / v.fuelCapacity) * 100)}% • Body ${Math.round(st.health.body)}%</div>
-          </div>
-          <span class="small" style="color:#2de08b;font-weight:700;">OWNED</span>
-        </div>`;
-      }).join("");
-
-      body.innerHTML = `
-        <div class="sm-stat-strip">
-          <div><small>CASH BALANCE</small><b style="color:#2de08b;">$${Math.floor(g.money).toLocaleString()}</b></div>
-          <div><small>OWNED RIGS</small><b>${ownedIds.length}</b></div>
-          <div><small>DELIVERIES</small><b>${g.stats.deliveries || 0}</b></div>
-          <div><small>DISTANCE</small><b>${(g.stats.distanceKm || 0).toFixed(1)} km</b></div>
-        </div>
-        <div class="sm-acc-box">
-          ${acc
-            ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <div><b style="color:#80faff;">SIGNED IN AS: ${acc.username} ${acc.isDev ? '<span class="sm-secret-tag" style="background:#d62828;">VERIFIED DEV</span>' : ""}</b>
-                <div class="small muted">Profile saves automatically in your browser (localStorage).</div></div>
-                <button class="btn warn small" onclick="window.__GAME__.logoutAccount(); setTimeout(() => window.__GAME__.startMenu.renderTab(), 150);">SIGN OUT</button>
-              </div>
-              <div class="sm-grid-2" style="margin-top:6px;">
-                <input id="sm-old-pin" class="sm-input" type="password" placeholder="Current Password / PIN" />
-                <input id="sm-new-pin" class="sm-input" type="password" placeholder="New Password / PIN" />
-              </div>
-              <div class="btn-row" style="margin-top:6px;">
-                <button class="btn small accent" onclick="window.__GAME__.startMenu.doChangePass()">CHANGE PASSWORD</button>
-              </div>
-              ${(acc && acc.username && acc.username.toLowerCase() === "silver" && !acc.isDev) ? `
-                <div style="margin-top:10px;padding-top:8px;border-top:1px solid #2b3e52;">
-                  <label class="sm-lbl" style="color:#ff6b6b;">HOST DEV AUTHORIZATION (SILVER ONLY)</label>
-                  <div style="display:flex;gap:8px;">
-                    <input id="sm-dev-key" class="sm-input" type="password" placeholder="Enter Secret Dev Key..." />
-                    <button class="btn warn small" onclick="window.__GAME__.startMenu.doClaimDev()">VERIFY DEV</button>
-                  </div>
-                </div>` : ""}
-              <div id="sm-acc-err" class="small" style="color:#ffd166;margin-top:6px;"></div>`
-            : `<div class="sm-grid-2">
-                <input id="sm-acc-user" class="sm-input" type="text" placeholder="Username" />
-                <input id="sm-acc-pass" class="sm-input" type="password" placeholder="PIN / Password" />
-              </div>
-              <div class="btn-row" style="margin-top:8px;">
-                <button class="btn primary small" onclick="window.__GAME__.startMenu.doAuth('login')">LOGIN ACCOUNT</button>
-                <button class="btn accent small" onclick="window.__GAME__.startMenu.doAuth('register')">REGISTER NEW ACCOUNT</button>
-              </div>
-              <div id="sm-acc-err" class="small" style="color:#ff6b6b;margin-top:6px;"></div>`}
-        </div>
-        <label class="sm-lbl" style="margin-top:10px;">GARAGE FLEET MANIFEST</label>
-        <div class="sm-fleet-list">${fleetRows}</div>`;
     } else {
+      this._disposePreview3D();
       body.innerHTML = `
         <div class="sm-grid-2">
           <div class="sm-acc-box">
-            <label class="sm-lbl">GRAPHICS &amp; AUDIO</label>
+            <label class="sm-lbl">GRAPHICS PRESET (WEAK PC FRIENDLY)</label>
             <div class="btn-row" style="margin-top:6px;">
+              <button class="btn small ${g.gfxPreset === 'potato' ? 'accent' : ''}" onclick="window.__GAME__.setGraphicsPreset('potato'); window.__GAME__.startMenu.renderTab();">POTATO</button>
+              <button class="btn small ${g.gfxPreset === 'low' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('low'); window.__GAME__.startMenu.renderTab();">LOW</button>
+              <button class="btn small ${g.gfxPreset === 'med' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('med'); window.__GAME__.startMenu.renderTab();">MED</button>
+              <button class="btn small ${g.gfxPreset === 'high' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('high'); window.__GAME__.startMenu.renderTab();">HIGH</button>
+            </div>
+            <label class="sm-lbl" style="margin-top:8px;">PARTICLES &amp; EFFECTS</label>
+            <div class="btn-row" style="margin-top:5px;">
+              <button class="btn small ${g.particles.quality === 'off' ? 'warn' : ''}" onclick="window.__GAME__.setParticleQuality('off'); window.__GAME__.startMenu.renderTab();">OFF</button>
               <button class="btn small ${g.particles.quality === 'low' ? 'primary' : ''}" onclick="window.__GAME__.setParticleQuality('low'); window.__GAME__.startMenu.renderTab();">LOW</button>
-              <button class="btn small ${g.particles.quality === 'medium' ? 'primary' : ''}" onclick="window.__GAME__.setParticleQuality('medium'); window.__GAME__.startMenu.renderTab();">MEDIUM</button>
+              <button class="btn small ${g.particles.quality === 'med' ? 'primary' : ''}" onclick="window.__GAME__.setParticleQuality('med'); window.__GAME__.startMenu.renderTab();">MED</button>
               <button class="btn small ${g.particles.quality === 'high' ? 'primary' : ''}" onclick="window.__GAME__.setParticleQuality('high'); window.__GAME__.startMenu.renderTab();">HIGH</button>
             </div>
             <div class="btn-row" style="margin-top:8px;">
-              <button class="btn small ${g.remoteDustEnabled ? 'primary' : ''}" onclick="window.__GAME__.toggleRemoteDust(); window.__GAME__.startMenu.renderTab();">OTHER PLAYERS DUST: ${g.remoteDustEnabled ? 'ON' : 'OFF'}</button>
+              <button class="btn small ${g.perfOpts && g.perfOpts.weatherFx ? 'primary' : ''}" onclick="window.__GAME__.togglePerfOpt('weatherFx'); window.__GAME__.startMenu.renderTab();">RAIN/SNOW: ${g.perfOpts && g.perfOpts.weatherFx ? 'ON' : 'OFF'}</button>
+              <button class="btn small ${g.perfOpts && g.perfOpts.cityDetail ? 'primary' : ''}" onclick="window.__GAME__.togglePerfOpt('cityDetail'); window.__GAME__.startMenu.renderTab();">CITY SKYLINE: ${g.perfOpts && g.perfOpts.cityDetail ? 'ON' : 'OFF'}</button>
               <button class="btn small" onclick="window.__GAME__.toggleAudioMute(); window.__GAME__.startMenu.renderTab();">AUDIO: ${g.audio.muted ? 'MUTED' : 'ON'}</button>
             </div>
           </div>
           <div class="sm-acc-box small" style="line-height:1.5;">
-            <label class="sm-lbl">v18.3 ONLINE KEYBIND SUMMARY (FULL SORTED LIST IN [O] OPTIONS)</label>
-            <b>[F]</b> Universal Interact / Enter-Exit (Front/Rear for Hood • <b>Shift+F</b> Force Exit)<br/>
-            <b>[E]</b> On-Foot Inventory • <b>[Q/E]</b> Manual Gears (in car) • <b>[4]</b> Auto/Manual<br/>
-            <b>[LMB/RMB/MMB]</b> Fire Primary / Turret Scope / Lock Turret<br/>
-            <b>[R]</b> Ammo / Cargo Strap • <b>[Shift]</b> 14.5mm / 40mm • <b>[Z]</b> Vision (FLIR/NVG/Red NVD) • <b>[G]</b> Smoke/APS/Radar/Flare<br/>
-            <b>[6]</b> Field Snorkel Deploy • <b>Hold [X]</b> X-Ray &amp; Autoloader • <b>[T/Y]</b> Winch
+            <label class="sm-lbl">v20.5 ONLINE KEYBIND SUMMARY (FULL LIST IN [O] OPTIONS)</label>
+            <b>[F]</b> Universal Interact (Garage, Harbor, Airstrip Hangar, Enter/Exit) • <b>Shift+F</b> Force Exit / Parachute Eject<br/>
+            <b>[PLANES — SPAWN AT ANY AIRSTRIP [F]]</b> <b>[W/S]</b> Throttle • <b>[←/→]</b> Roll • <b>[↑/↓]</b> Pitch • <b>[A/D]</b> Rudder • <b>[Space]</b> Air/Wheel Brakes • <b>[G]</b> Gear • <b>[B]</b> 5-Flares • <b>[L]</b> Lights • <b>[,]</b> Smoke • <b>[X]</b> X-Ray • <b>[LMB/RMB]</b> Weapons<br/>
+            <b>[ON FOOT]</b> <b>[RMB Unarmed]</b> Radial Emotes • <b>[E]</b> Inventory (Equip Mosin &amp; Guns) • <b>[LMB/RMB Armed]</b> Fire / Aim • <b>[R]</b> Reload<br/>
+            <b>[VEHICLES &amp; TANKS]</b> <b>[LMB/RMB/MMB]</b> Cannon / Scope / Lock • <b>[Z]</b> FLIR/NVG • <b>[T/Y]</b> Winch • <b>[M]</b> 200km Map
           </div>
         </div>`;
     }
@@ -723,6 +1112,16 @@ KK.StartMenu = class StartMenu {
     if (!this.isOpen) { this._raf = null; return; }
     this.animT = nowMs * 0.001;
     this._drawBackdrop();
+    if (this._previewRenderer && this._previewScene && this._previewCamera) {
+      if (!this._previewDragging) this._previewYaw += (this._previewMode === "character" ? 0.009 : 0.007);
+      if (this._previewSubject) {
+        this._previewSubject.rotation.y = this._previewYaw;
+        if (this._previewMode === "character" && this._previewSubject.userData && this._previewSubject.userData.animate) {
+          this._previewSubject.userData.animate(0, false, false, false, false, null);
+        }
+      }
+      this._previewRenderer.render(this._previewScene, this._previewCamera);
+    }
     this._raf = requestAnimationFrame((t) => this._tick(t));
   }
 

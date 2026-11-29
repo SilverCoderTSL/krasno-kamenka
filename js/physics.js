@@ -52,6 +52,8 @@ KK.VehiclePhysics = class VehiclePhysics {
     this._tmpV1 = new THREE.Vector3();
     this._tmpV2 = new THREE.Vector3();
     this._tmpV3 = new THREE.Vector3();
+    this._tmpTailPos = new THREE.Vector3();
+    this._tmpBackDir = new THREE.Vector3();
     this._prevVel = new THREE.Vector3();
     this._invQuat = new THREE.Quaternion();
     this._dq = new THREE.Quaternion();
@@ -347,8 +349,9 @@ KK.VehiclePhysics = class VehiclePhysics {
       const exhaustGood = KK.getPartPerf(vs, "exhaustManifold") > 1.05;
       if (eng.antiLag || (upg.turboKit && this.boostPsi > 11 && exhaustGood)) {
         this.backfireTimer = 0.24;
-        const tailPos = new THREE.Vector3(spec.bodyWidth * 0.26, 0.24, -spec.bodyLen * 0.52).applyQuaternion(this.quat).add(this.pos);
-        this.emit("backfire", { pos: tailPos, backDir: forward.clone().negate() });
+        const tailPos = this._tmpTailPos.set(spec.bodyWidth * 0.26, 0.24, -spec.bodyLen * 0.52).applyQuaternion(this.quat).add(this.pos);
+        const backDir = this._tmpBackDir.copy(forward).negate();
+        this.emit("backfire", { pos: tailPos, backDir });
       }
     }
     this.prevRawThrottle = rawThrottle;

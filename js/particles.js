@@ -77,11 +77,13 @@ KK.ParticleSystem = class ParticleSystem {
 
   setQuality(mode) {
     this.quality = mode;
-    if (mode === "low") this.budget = 70;
+    if (mode === "off") this.budget = 0;
+    else if (mode === "low") this.budget = 65;
     else if (mode === "high") this.budget = 240;
-    else this.budget = 150;
+    else this.budget = 145;
+    if (this.points) this.points.visible = (this.budget > 0);
     // Immediately prune excess active particles above new budget
-    if (this.activeCount > this.budget) this.clearAll();
+    if (this.activeCount > this.budget || this.budget === 0) this.clearAll();
   }
 
   // Instant zero-GC memory & GPU buffer purge!
@@ -114,6 +116,7 @@ KK.ParticleSystem = class ParticleSystem {
   }
 
   emitWheelSpray(wheels, vehicle, weather, dt) {
+    if (this.budget <= 0) return;
     this.emitCooldown -= dt;
     // Throttle wheel emissions so we never flood memory even at 160 km/h!
     const minInterval = this.quality === "low" ? 0.075 : (this.quality === "high" ? 0.028 : 0.045);

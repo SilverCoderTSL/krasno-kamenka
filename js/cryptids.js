@@ -943,22 +943,39 @@ KK.CryptidManager = class CryptidManager {
     if (c.counterAccum >= 2.2) { c.state = "flee"; c.lockedTargetId = null; c.fleeTimer = 26; c.counterAccum = 0; }
   }
 
-  _collectPlayers(vehicle, remotePlayersMap) {
-    const list = [{
-      isLocal: true, x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z,
-      vx: vehicle.vel.x, vz: vehicle.vel.z,
+  _collectPlayers(vehicle, remotePlayersMap, planesSys = null) {
+    const ap = (planesSys && planesSys.activePlane) ? planesSys.activePlane : null;
+    const list = [ap ? {
+      isLocal: true, isPlane: true, plane: ap,
+      x: ap.gx, y: ap.gy, z: ap.gz,
+      vx: ap.vx || 0, vy: ap.vy || 0, vz: ap.vz || 0,
+      speedKmh: ap.speedKmh || 0, engineRunning: (ap.fuel || 0) > 0,
+      headlights: !!ap.lightsOn, lightbar: false, hornActive: false
+    } : {
+      isLocal: true, isPlane: false, x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z,
+      vx: vehicle.vel.x, vy: vehicle.vel.y || 0, vz: vehicle.vel.z,
       speedKmh: vehicle.speedKmh, engineRunning: vehicle.engineRunning,
       headlights: vehicle.headlights, lightbar: vehicle.lightbar, hornActive: vehicle.hornActive
     }];
     if (remotePlayersMap) {
       for (const rp of remotePlayersMap.values()) {
-        list.push({
-          isLocal: false, x: rp.gx, y: rp.gy, z: rp.gz,
-          vx: rp.vx || 0, vz: rp.vz || 0,
-          speedKmh: Math.hypot(rp.vx || 0, rp.vz || 0) * 3.6,
-          engineRunning: rp.engOn !== undefined ? !!rp.engOn : true,
-          headlights: rp.headlights, lightbar: rp.lightbar, hornActive: !!rp.hornActive
-        });
+        if (rp.plane && rp.plane.id) {
+          list.push({
+            isLocal: false, isPlane: true,
+            x: rp.plane.x, y: rp.plane.y, z: rp.plane.z,
+            vx: rp.plane.vx || 0, vy: rp.plane.vy || 0, vz: rp.plane.vz || 0,
+            speedKmh: Math.hypot(rp.plane.vx || 0, rp.plane.vy || 0, rp.plane.vz || 0) * 3.6,
+            engineRunning: true, headlights: !!rp.plane.lgt, lightbar: false, hornActive: false
+          });
+        } else {
+          list.push({
+            isLocal: false, isPlane: false, x: rp.gx, y: rp.gy, z: rp.gz,
+            vx: rp.vx || 0, vy: 0, vz: rp.vz || 0,
+            speedKmh: Math.hypot(rp.vx || 0, rp.vz || 0) * 3.6,
+            engineRunning: rp.engOn !== undefined ? !!rp.engOn : true,
+            headlights: rp.headlights, lightbar: rp.lightbar, hornActive: !!rp.hornActive
+          });
+        }
       }
     }
     return list;
@@ -1019,16 +1036,18 @@ KK.CryptidManager = class CryptidManager {
     return { player: best, dist: bestD };
   }
 
-  update(dt, vehicle, weatherSys, particles, audio, ui, network, hazards) {
-    const px = vehicle.pos.x, py = vehicle.pos.y, pz = vehicle.pos.z;
+  update(dt, vehicle, weatherSys, particles, audio, ui, network, hazards, planesSys = null) {
+    const apNow = (planesSys && planesSys.activePlane) ? planesSys.activePlane : null;
+    const px = apNow ? apNow.gx : vehicle.pos.x, py = apNow ? apNow.gy : vehicle.pos.y, pz = apNow ? apNow.gz : vehicle.pos.z;
     const isAuthoritative = (!network || network.mode === "offline" || network.isHost);
-    const players = this._collectPlayers(vehicle, network ? network.remotePlayers : null);
+    const players = this._collectPlayers(vehicle, network ? network.remotePlayers : null, planesSys);
 
     this.iceAuraStrength = 0;
     this.quicksandDrag = 0;
     this.anyThreatNear = false;
     this.cameraShakeOut = 0;
     this.empTrigger = null;
+    this.planeCrashReason = null;
 
     if (isAuthoritative) {
       this._stepAuthoritativeAI(dt, players, weatherSys, audio, hazards);
@@ -1051,7 +1070,7 @@ KK.CryptidManager = class CryptidManager {
       }
     }
 
-    this._stepLocalEffectsAndVisuals(dt, vehicle, weatherSys, particles, audio, network, isAuthoritative);
+    this._stepLocalEffectsAndVisuals(dt, vehicle, weatherSys, particles, audio, network, isAuthoritative, planesSys, ui);
 
     for (let i = this.projectiles.length - 1; i >= 0; i--) {
       const pr = this.projectiles[i];
@@ -1463,7 +1482,7 @@ KK.CryptidManager = class CryptidManager {
       return;
     }
 
-    const isSnowyNorth = (p) => (p.z < -7500 && (p.y > 120 || this.world.getBiomeWeights(p.x, p.z).mountains > 0.38));
+    const isSnowyNorth = (p) => (p.z < -7200 && (p.isPlane ? (p.y < 1400) : (p.y > 120 || this.world.getBiomeWeights(p.x, p.z).mountains > 0.38)));
     const gzPick = this._nearestPlayerIn(players, gz.gx, gz.gz, isSnowyNorth);
 
     if (gz.state === "beam_charge" || gz.state === "beam_fire") {
@@ -1473,11 +1492,18 @@ KK.CryptidManager = class CryptidManager {
         const cAng = Math.atan2(tp.x - gz.gx, tp.z - gz.gz);
         let dy = cAng - gz.yaw;
         while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-        gz.yaw += dy * Math.min(1, dt * (gz.state === "beam_charge" ? 1.8 : 0.72));
-        const sweepLat = gz.state === "beam_fire" ? Math.sin(gz.beamTimer * 2.4) * 14.0 : 0;
-        gz.beamTargetX += ((tp.x + Math.cos(gz.yaw) * sweepLat) - gz.beamTargetX) * Math.min(1, dt * (gz.state === "beam_charge" ? 3.5 : 1.9));
-        gz.beamTargetZ += ((tp.z - Math.sin(gz.yaw) * sweepLat) - gz.beamTargetZ) * Math.min(1, dt * (gz.state === "beam_charge" ? 3.5 : 1.9));
-        gz.beamTargetY = this.world.getTerrainInfo(gz.beamTargetX, gz.beamTargetZ, false).height + 1.2;
+        gz.yaw += dy * Math.min(1, dt * (gz.state === "beam_charge" ? 2.1 : (tp.isPlane ? 1.35 : 0.72)));
+        const sweepLat = gz.state === "beam_fire" ? Math.sin(gz.beamTimer * 2.4) * (tp.isPlane ? 22.0 : 14.0) : 0;
+        const leadSec = tp.isPlane ? (gz.state === "beam_charge" ? 0.45 : 0.22) : 0;
+        const aimX = tp.x + (tp.vx || 0) * leadSec + Math.cos(gz.yaw) * sweepLat;
+        const aimZ = tp.z + (tp.vz || 0) * leadSec - Math.sin(gz.yaw) * sweepLat;
+        const trackRate = gz.state === "beam_charge" ? 4.2 : (tp.isPlane ? 2.6 : 1.9);
+        gz.beamTargetX += (aimX - gz.beamTargetX) * Math.min(1, dt * trackRate);
+        gz.beamTargetZ += (aimZ - gz.beamTargetZ) * Math.min(1, dt * trackRate);
+        const desY = tp.isPlane
+          ? Math.max(this.world.getTerrainInfo(gz.beamTargetX, gz.beamTargetZ, false).height + 2.0, tp.y + (tp.vy || 0) * leadSec)
+          : (this.world.getTerrainInfo(gz.beamTargetX, gz.beamTargetZ, false).height + 1.2);
+        gz.beamTargetY += (desY - gz.beamTargetY) * Math.min(1, dt * trackRate);
       }
       if (gz.beamTimer <= 0) {
         if (gz.state === "beam_charge") {
@@ -1487,7 +1513,7 @@ KK.CryptidManager = class CryptidManager {
         } else {
           gz.state = "stalk_afar";
           gz.stalkAfarTimer = gz.adaptedToMil ? 6.0 : 18.0;
-          gz.beamCd = gz.adaptedToMil ? 12.5 : 22.0;
+          gz.beamCd = gz.adaptedToMil ? 11.5 : 20.0;
         }
       }
     } else if (gz.state === "tail_windup" || gz.state === "tail_whip") {
@@ -1506,7 +1532,7 @@ KK.CryptidManager = class CryptidManager {
           gz.attackCd = 5.5;
         }
       }
-    } else if (gzPick.player && gzPick.dist > 620) {
+    } else if (gzPick.player && gzPick.dist > 780) {
       if (Math.random() < dt * 0.035) {
         const tgt = this._randomPlayerIn(players, isSnowyNorth) || gzPick.player;
         const ang = Math.random() * Math.PI * 2;
@@ -1515,15 +1541,16 @@ KK.CryptidManager = class CryptidManager {
         gz.state = "stalk_afar";
         gz.stalkAfarTimer = 24.0;
       }
-    } else if (gzPick.player && gzPick.dist < 520) {
+    } else if (gzPick.player && gzPick.dist < (gzPick.player.isPlane ? 720 : 520)) {
       const tp = gzPick.player;
       const cAng = Math.atan2(tp.x - gz.gx, tp.z - gz.gz);
       let dy = cAng - gz.yaw;
       while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-      gz.yaw += dy * Math.min(1, dt * (gz.adaptedToMil ? 1.45 : 0.92));
+      gz.yaw += dy * Math.min(1, dt * (gz.adaptedToMil || tp.isPlane ? 1.55 : 0.92));
 
-      // Fair Pacing: If NOT provoked by gunfire & player stays > 145m away, loom & STARE from snowy ridges instead of relentlessly charging!
-      const provoked = gz.adaptedToMil || gzPick.dist < 145 || (gzPick.dist < 220 && tp.speedKmh > 65);
+      // Fair Pacing: Aircraft buzzing overhead (<560m & <480m AGL) provoke Godzilla's Anti-Air Atomic Breath!
+      const planeAgl = tp.isPlane ? (tp.y - gz.gy) : 0;
+      const provoked = gz.adaptedToMil || (tp.isPlane ? (gzPick.dist < 560 && planeAgl < 480) : (gzPick.dist < 145 || (gzPick.dist < 220 && tp.speedKmh > 65)));
       if (!provoked && gz.state !== "charge") {
         gz.state = "stalk_afar";
         if (gz.stalkAfarTimer > 0) gz.stalkAfarTimer -= dt;
@@ -1534,14 +1561,15 @@ KK.CryptidManager = class CryptidManager {
           gz.phase += dt * 1.4;
         }
       } else {
-        // Active Combat Engagement!
-        const beamMaxR = gz.adaptedToMil ? 265 : 175;
-        if (gz.beamCd <= 0 && gzPick.dist > 56 && gzPick.dist < beamMaxR) {
+        // Active Combat Engagement (Ground & Anti-Air!)
+        const beamMaxR = tp.isPlane ? 680 : (gz.adaptedToMil ? 265 : 175);
+        const beamMinR = tp.isPlane ? 32 : 56;
+        if (gz.beamCd <= 0 && gzPick.dist > beamMinR && gzPick.dist < beamMaxR) {
           gz.state = "beam_charge";
           gz.beamTimer = 2.2;
-          gz.beamTargetX = tp.x; gz.beamTargetY = tp.y + 1.0; gz.beamTargetZ = tp.z;
+          gz.beamTargetX = tp.x; gz.beamTargetY = tp.isPlane ? tp.y : (tp.y + 1.0); gz.beamTargetZ = tp.z;
           if (audio) { audio.playCryptidSound("godzilla_beam_charge"); audio.playCryptidSound("godzilla"); }
-        } else if (gzPick.dist >= 27.0 && gzPick.dist <= 54.0 && gz.attackCd <= 0) {
+        } else if (!tp.isPlane && gzPick.dist >= 27.0 && gzPick.dist <= 54.0 && gz.attackCd <= 0) {
           // STANDOFF SPINNING TAIL WHIP (27m - 54m) — Plants feet & coils cleanly without walking over you!
           gz.state = "tail_windup";
           gz.tailWindup = 0.75;
@@ -1570,8 +1598,9 @@ KK.CryptidManager = class CryptidManager {
     gz.gy = this.world.getTerrainInfo(gz.gx, gz.gz, false).height;
   }
 
-  _stepLocalEffectsAndVisuals(dt, vehicle, weatherSys, particles, audio, network, isAuthoritative) {
-    const px = vehicle.pos.x, py = vehicle.pos.y, pz = vehicle.pos.z;
+  _stepLocalEffectsAndVisuals(dt, vehicle, weatherSys, particles, audio, network, isAuthoritative, planesSys = null, ui = null) {
+    const ap = (planesSys && planesSys.activePlane) ? planesSys.activePlane : null;
+    const px = ap ? ap.gx : vehicle.pos.x, py = ap ? ap.gy : vehicle.pos.y, pz = ap ? ap.gz : vehicle.pos.z;
     const playerGroundY = this.world.getTerrainInfo(px, pz, true).height;
     const altAboveGround = py - playerGroundY;
     const upg = (vehicle.vState && vehicle.vState.upgrades) || {};
@@ -1974,7 +2003,7 @@ KK.CryptidManager = class CryptidManager {
     const dGz = Math.hypot(gz.gx - px, gz.gz - pz);
     this.world.toLocal(gz.gx, gz.gy, gz.gz, gz.mesh.position);
     gz.mesh.rotation.y = gz.yaw;
-    gz.mesh.visible = dGz < 860;
+    gz.mesh.visible = dGz < (ap ? 1850 : 960);
 
     if (gz.mesh.visible) {
       const ph = gz.phase, sw = Math.sin(ph) * 0.42;
@@ -2034,10 +2063,12 @@ KK.CryptidManager = class CryptidManager {
       if (isBeamFire) {
         gz.beamGroup.visible = true;
         gz.beamImpact.visible = true;
-        const mouthWorld = new THREE.Vector3();
+        if (!this._tmpMouthWorld) this._tmpMouthWorld = new THREE.Vector3();
+        if (!this._tmpBeamTgt) this._tmpBeamTgt = new THREE.Vector3();
+        const mouthWorld = this._tmpMouthWorld;
         gz.beamGroup.getWorldPosition(mouthWorld);
-        const tgtLocal = this.world.toLocal(gz.beamTargetX, gz.beamTargetY, gz.beamTargetZ, new THREE.Vector3());
-        const beamLen = Math.max(18, Math.min(360, mouthWorld.distanceTo(tgtLocal)));
+        const tgtLocal = this.world.toLocal(gz.beamTargetX, gz.beamTargetY, gz.beamTargetZ, this._tmpBeamTgt);
+        const beamLen = Math.max(18, Math.min(780, mouthWorld.distanceTo(tgtLocal)));
         gz.beamGroup.lookAt(tgtLocal);
         const flicker = 0.90 + Math.random() * 0.28;
         gz.beamCore.scale.set(flicker, flicker, beamLen);
@@ -2046,19 +2077,42 @@ KK.CryptidManager = class CryptidManager {
         gz.beamImpact.scale.setScalar(0.85 + Math.random() * 0.45);
         if (Math.random() < 0.75) particles.emitFrostOrSand(gz.beamTargetX, gz.beamTargetY + 1.0, gz.beamTargetZ, true, 5);
 
-        const dBeamToPlayer = Math.hypot(gz.beamTargetX - px, gz.beamTargetZ - pz);
-        if (dBeamToPlayer < 22.0 && gz.empCd <= 0) {
-          gz.empCd = 1.4;
-          this.cameraShakeOut = Math.max(this.cameraShakeOut, hasEmpShield ? 0.55 : 1.25);
-          if (!isP140) this.empTrigger = { dur: hasEmpShield ? 1.8 : 9.5, kind: "radiation" };
-          const empScale = hasEmpShield ? 0.22 : 1.0;
-          const bAng = Math.atan2(px - gz.gx, pz - gz.gz);
-          vehicle.applyExternalImpulse(Math.sin(bAng) * 20 * k5Fling, 7.5 * k5Fling, Math.cos(bAng) * 20 * k5Fling, (Math.random() - 0.5) * 3.5 * k5Fling);
-          vehicle.coolantTemp = Math.min(129, vehicle.coolantTemp + 14 * empScale);
-          vehicle.vState.health.body = Math.max(6, vehicle.vState.health.body - Math.round(18 * k5Dmg));
-          const p = vehicle.vState.parts;
-          for (const id of ["sparkPlugs", "fuelInjectors", "radiator", "intercooler"]) {
-            if (p[id]) p[id].hp = Math.max(10, p[id].hp - (8 + Math.random() * 6) * empScale);
+        if (ap) {
+          // 3D ANTI-AIR ATOMIC BEAM INTERCEPTION CHECK AGAINST FLYING AIRCRAFT!
+          const mGx = mouthWorld.x + this.world.originX, mGy = mouthWorld.y, mGz = mouthWorld.z + this.world.originZ;
+          const bdx = gz.beamTargetX - mGx, bdy = gz.beamTargetY - mGy, bdz = gz.beamTargetZ - mGz;
+          const bLen2 = bdx * bdx + bdy * bdy + bdz * bdz || 1;
+          const tProj = Math.max(0, Math.min(1.15, ((px - mGx) * bdx + (py - mGy) * bdy + (pz - mGz) * bdz) / bLen2));
+          const cpx = mGx + bdx * tProj, cpy = mGy + bdy * tProj, cpz = mGz + bdz * tProj;
+          const dBeam3D = Math.hypot(px - cpx, py - cpy, pz - cpz);
+          if (dBeam3D < 32.0 && gz.empCd <= 0) {
+            gz.empCd = 1.15;
+            this.cameraShakeOut = Math.max(this.cameraShakeOut, 1.35);
+            this.empTrigger = { dur: 4.2, kind: "radiation" };
+            ap.hp = Math.max(0, (ap.hp || 100) - 24);
+            ap.throttle = Math.max(0.22, (ap.throttle || 0.6) - 0.35);
+            ap.rollRate = (ap.rollRate || 0) + (Math.random() > 0.5 ? 1 : -1) * 2.4;
+            ap.pitchRate = (ap.pitchRate || 0) + (Math.random() - 0.4) * 1.4;
+            if (particles) particles.emitCrashBurst(px, py, pz, 1.8, "rock", weatherSys ? weatherSys.weather : "clear");
+            if (audio) audio.playImpact(0.95);
+            if (ui) ui.toast(`☢ GODZILLA ATOMIC BREATH HIT! Airframe ${Math.round(ap.hp)}% — Evade & pop flares [B]!`, true);
+            if (ap.hp <= 0) this.planeCrashReason = "GODZILLA ATOMIC BREATH";
+          }
+        } else {
+          const dBeamToPlayer = Math.hypot(gz.beamTargetX - px, gz.beamTargetZ - pz);
+          if (dBeamToPlayer < 22.0 && gz.empCd <= 0) {
+            gz.empCd = 1.4;
+            this.cameraShakeOut = Math.max(this.cameraShakeOut, hasEmpShield ? 0.55 : 1.25);
+            if (!isP140) this.empTrigger = { dur: hasEmpShield ? 1.8 : 9.5, kind: "radiation" };
+            const empScale = hasEmpShield ? 0.22 : 1.0;
+            const bAng = Math.atan2(px - gz.gx, pz - gz.gz);
+            vehicle.applyExternalImpulse(Math.sin(bAng) * 20 * k5Fling, 7.5 * k5Fling, Math.cos(bAng) * 20 * k5Fling, (Math.random() - 0.5) * 3.5 * k5Fling);
+            vehicle.coolantTemp = Math.min(129, vehicle.coolantTemp + 14 * empScale);
+            vehicle.vState.health.body = Math.max(6, vehicle.vState.health.body - Math.round(18 * k5Dmg));
+            const p = vehicle.vState.parts;
+            for (const id of ["sparkPlugs", "fuelInjectors", "radiator", "intercooler"]) {
+              if (p[id]) p[id].hp = Math.max(10, p[id].hp - (8 + Math.random() * 6) * empScale);
+            }
           }
         }
       } else {
@@ -2070,28 +2124,58 @@ KK.CryptidManager = class CryptidManager {
       gz.beamImpact.visible = false;
     }
 
-    if (dGz < 520 && gz.state !== "resting") {
+    if (dGz < (ap ? 760 : 520) && gz.state !== "resting") {
       this.anyThreatNear = (gz.state === "charge" || gz.state === "beam_charge" || gz.state === "beam_fire" || gz.state === "tail_windup" || gz.state === "tail_whip");
-      const prox = Math.max(0, 1.0 - dGz / 520);
+      const prox = Math.max(0, 1.0 - dGz / (ap ? 760 : 520));
       if (gz.stompCd <= 0 && (gz.state === "charge" || gz.state === "prowl")) {
         gz.stompCd = gz.state === "charge" ? 1.35 : 2.35;
         audio.playStagedCue("godzilla_stomp", 0.38 + prox * 0.60);
-        this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * 0.62);
+        if (!ap) this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * 0.62);
         particles.emitFrostOrSand(gz.gx, gz.gy + 1.0, gz.gz, true, 6);
       }
-      if (gz.cueCd <= 0 && dGz < 440) {
-        if (gz.state === "charge" || gz.state === "stalk_afar" || gz.adaptedToMil) {
+      if (gz.cueCd <= 0 && dGz < (ap ? 640 : 440)) {
+        if (gz.state === "charge" || gz.state === "stalk_afar" || gz.adaptedToMil || ap) {
           audio.playCryptidSound("godzilla");
           gz.cueCd = gz.state === "stalk_afar" ? 16.5 : 11.5;
+          // Sonic roar turbulence shockwave when buzzing close to Godzilla in an aircraft!
+          if (ap && dGz < 145 && (py - gz.gy) < 120) {
+            this.cameraShakeOut = Math.max(this.cameraShakeOut, 0.92);
+            ap.rollRate = (ap.rollRate || 0) + (Math.random() > 0.5 ? 1 : -1) * 1.9;
+            if (ui) ui.toast("☢ KAIJU ROAR SHOCKWAVE! Severe turbulence near Godzilla!", true);
+          }
         } else {
           audio.playStagedCue("godzilla_hum", 0.35 + prox * 0.5);
           gz.cueCd = 9.5;
         }
       }
+      // Anti-Air Warning Toast when Godzilla starts charging his skyward Atomic Breath at your plane!
+      if (ap && gz.state === "beam_charge" && gz._airWarnCd !== true) {
+        gz._airWarnCd = true;
+        if (ui) ui.toast("⚠ KAIJU ATOMIC BEAM LOCKED ON AIRCRAFT! Pull high-G evasive turn!", true);
+      } else if (gz.state !== "beam_charge") {
+        gz._airWarnCd = false;
+      }
+
+      // LOW-ALTITUDE KAIJU WING-SWAT (Fly <58m above Godzilla within 68m -> swat!)
+      if (ap && dGz < 68.0 && (py - gz.gy) < 58.0 && gz.attackCd <= 0) {
+        gz.attackCd = 4.5;
+        gz.tailWhipTimer = 1.0;
+        audio.playCryptidSound("godzilla"); audio.playImpact(1.0);
+        this.cameraShakeOut = Math.max(this.cameraShakeOut, 1.45);
+        ap.hp = Math.max(0, (ap.hp || 100) - 36);
+        const sAng = Math.atan2(px - gz.gx, pz - gz.gz);
+        ap.vx = (ap.vx || 0) + Math.sin(sAng) * 34;
+        ap.vy = (ap.vy || 0) + 18;
+        ap.vz = (ap.vz || 0) + Math.cos(sAng) * 34;
+        ap.rollRate = (ap.rollRate || 0) + (Math.random() > 0.5 ? 1 : -1) * 3.8;
+        if (particles) particles.emitCrashBurst(px, py, pz, 2.2, "rock", weatherSys ? weatherSys.weather : "clear");
+        if (ui) ui.toast(`🦖 GODZILLA SWATTED YOUR AIRCRAFT! Hull ${Math.round(ap.hp)}% — Pull UP!`, true);
+        if (ap.hp <= 0) this.planeCrashReason = "GODZILLA KAIJU SWAT";
+      }
 
       // v14.2 REVAMPED STANDOFF TAIL WHIP HIT (Triggers mid-swing at 20m - 58m, packs REAL Kaiju punch even vs 68T tanks!)
       const kaijuFling = isP140 ? 0.62 : (hasKontakt5 ? 0.68 : 1.0);
-      if (gz.state === "tail_whip" && !gz.tailHitDone && (gz.tailWhipTimer || 0) < 0.82 && dGz < 58.0 && altAboveGround < 14.0) {
+      if (!ap && gz.state === "tail_whip" && !gz.tailHitDone && (gz.tailWhipTimer || 0) < 0.82 && dGz < 58.0 && altAboveGround < 14.0) {
         gz.tailHitDone = true;
         audio.playImpact(1.0);
         this.cameraShakeOut = Math.max(this.cameraShakeOut, 1.15);
@@ -2113,7 +2197,7 @@ KK.CryptidManager = class CryptidManager {
       }
 
       // v14.2 REVAMPED CLOSE-RANGE TITAN KICK (< 30m): Cleanly boots the vehicle away instead of clipping feet over you!
-      if (dGz < 30.0 && altAboveGround < 11.0 && gz.attackCd <= 0 && gz.state !== "tail_windup" && gz.state !== "tail_whip") {
+      if (!ap && dGz < 30.0 && altAboveGround < 11.0 && gz.attackCd <= 0 && gz.state !== "tail_windup" && gz.state !== "tail_whip") {
         gz.attackCd = 6.2;
         gz.kickTimer = 0.85;
         audio.playCryptidSound("godzilla"); audio.playImpact(1.0);

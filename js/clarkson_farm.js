@@ -347,8 +347,10 @@ KK.ClarksonFarm = class ClarksonFarm {
     game.ui.toast('JEREMY CLARKSON: "Careful with my Lamborghini!! It\'s a bit wide for the barn door!"');
   }
 
-  update(dt, vehicle, particles, audio, ui, game) {
-    const px = vehicle.pos.x, py = vehicle.pos.y, pz = vehicle.pos.z;
+  update(dt, vehicle, particles, audio, ui, game, focusGx, focusGz) {
+    const px = (typeof focusGx === "number") ? focusGx : vehicle.pos.x;
+    const py = vehicle.pos.y;
+    const pz = (typeof focusGz === "number") ? focusGz : vehicle.pos.z;
     const distToFarm = Math.hypot(px - this.cfg.x, pz - this.cfg.z);
     if (this.yeetCooldown > 0) this.yeetCooldown -= dt;
 
@@ -382,7 +384,7 @@ KK.ClarksonFarm = class ClarksonFarm {
         sh.mesh.visible = true;
 
         // CHECK IF PLAYER RAN OVER A SHEEP!
-        const dHit = Math.hypot(sh.gx - px, sh.gz - pz);
+        const dHit = Math.hypot(sh.gx - vehicle.pos.x, sh.gz - vehicle.pos.z);
         if (dHit < (vehicle.spec.bodyWidth * 0.65 + 0.65) && vehicle.speedKmh > 9 && sh.hitCd <= 0 && Math.abs(sh.gy - py) < 2.5) {
           sh.hitCd = 6.0;
           if (audio) { audio.playSheepBleat(); audio.playImpact(0.55); }

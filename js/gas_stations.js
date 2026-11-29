@@ -17,8 +17,9 @@ KK.GasStationManager = class GasStationManager {
     const matHalo   = new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.55, blending: THREE.AdditiveBlending, depthWrite: false });
 
     for (const town of KK.TOWNS) {
-      const gx = town.x - 34;
-      const gz = town.z + 18;
+      const metroEdge = (KK.ZOLOTOY_CITY ? (KK.ZOLOTOY_CITY.halfSpan + 115) : 955);
+      const gx = town.isMetro ? (town.x + metroEdge) : (town.x - 34);
+      const gz = town.isMetro ? (town.z - 28) : (town.z + 18);
       const gy = this.world.getTerrainInfo(gx, gz, false).height;
 
       const fxGrp = new THREE.Group();
@@ -88,7 +89,14 @@ KK.GasStationManager = class GasStationManager {
         game.vehicle.vState.health.body = Math.max(10, game.vehicle.vState.health.body - Math.round(25 * f));
       }
       if (!fromNetwork && game.network) game.network.send({ type: "gas_explode", townId: st.townId });
-      if (game.townNpcs) game.townNpcs.triggerTownPanic(st.gx, st.gz, 95);
+      if (game.townNpcs) {
+        if (!fromNetwork && game.townNpcs.applyExplosionBlast) {
+          game.townNpcs.applyExplosionBlast(st.gx, st.gy, st.gz, 28, 1.6, game.audio, game.particles, game.ui, game, "Gas Station Explosion");
+        } else {
+          game.townNpcs.triggerTownPanic(st.gx, st.gz, 95);
+        }
+      }
+      if (!fromNetwork && game.addWantedStars) game.addWantedStars(2, "Destroying AZS Gas Station");
     }
   }
 
@@ -110,8 +118,9 @@ KK.GasStationManager = class GasStationManager {
     game.ui.toast(`Refueled +${Math.round(needed)}L at ${st.townName} AZS Gas Station (-$${cost})!`);
   }
 
-  update(dt, vehicle, particles) {
-    const px = vehicle.pos.x, pz = vehicle.pos.z;
+  update(dt, vehicle, particles, focusGx, focusGz) {
+    const px = (typeof focusGx === "number") ? focusGx : vehicle.pos.x;
+    const pz = (typeof focusGz === "number") ? focusGz : vehicle.pos.z;
     this._smokeCd -= dt;
     const doSmoke = this._smokeCd <= 0;
     if (doSmoke) this._smokeCd = 0.24;

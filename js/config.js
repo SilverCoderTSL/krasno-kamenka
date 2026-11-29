@@ -1,31 +1,36 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v6):
-// 9 Cars, 11 Distinct-Sound Engines, 5 Brands, 7 Landmarks & Cryptid Zones
+// js/config.js — KRASNO-KAMENKA OBLAST (v20.5 ONLINE):
+// GTA-Oblast Edition — Aviation, Soviet Militsiya Pursuits, Ranks & 42 Achievements
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v18.3";
-KK.VERSION_FULL = "v18.3 ONLINE";
+KK.VERSION = "v20.5";
+KK.VERSION_FULL = "v20.5 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
 KK.SEA_LEVEL = -32.0;
 
-// 6-ISLAND 200x200 KM ARCHIPELAGO (Island 1 = Original Mainland, 3 Medium Biome Isles, 2 Small Isles!)
+// 10-ISLAND 200x200 KM ARCHIPELAGO (Mainland + Zolotoy + Tropika & 4 Outer Indonesian Isles + Severnyy + Coral Cay + Site-140!)
 KK.ISLANDS = [
   { id: 0, name: "Krasno-Kamenka Mainland", cx:      0, cz:      0, rx: 48500, rz: 46500, biome: "mainland",      peakH: 0,   labelColor: "#e6f0f8" },
   { id: 1, name: "Ostrov Tropika",          cx:  69000, cz:  62000, rx: 16500, rz: 14500, biome: "tropical",      peakH: 155, labelColor: "#2de08b" },
   { id: 2, name: "Zolotoy Savanna",         cx: -68000, cz:  61000, rx: 17500, rz: 15000, biome: "savanna",       peakH: 95,  labelColor: "#ffd166" },
   { id: 3, name: "Severnyy Proving Ground", cx: -65000, cz: -67000, rx: 16500, rz: 15000, biome: "arctic",        peakH: 220, labelColor: "#8ecae6" },
   { id: 4, name: "Coral Smuggler's Cay",    cx:  77000, cz:  -6000, rx:  4800, rz:  4200, biome: "tropical",      peakH: 38,  labelColor: "#48cae4" },
-  { id: 5, name: "Site-140 Black Rock",     cx:  68000, cz: -68000, rx:  4400, rz:  4100, biome: "radioactive",   peakH: 62,  labelColor: "#b8ff3b" }
+  { id: 5, name: "Site-140 Black Rock",     cx:  68000, cz: -68000, rx:  4400, rz:  4100, biome: "radioactive",   peakH: 62,  labelColor: "#b8ff3b" },
+  // v18.5 TROPIKA INDONESIAN ARCHIPELAGO — 4 Surrounding Tropical Islands of Varying Sizes!
+  { id: 6, name: "Pulau Rempah",            cx:  91200, cz:  57500, rx:  4400, rz:  3600, biome: "tropical",      peakH: 68,  labelColor: "#34d399" },
+  { id: 7, name: "Pulau Batu Api",          cx:  64800, cz:  86200, rx:  7200, rz:  6000, biome: "tropical",      peakH: 145, labelColor: "#10b981" },
+  { id: 8, name: "Pulau Kelapa Barat",      cx:  47500, cz:  74800, rx:  5200, rz:  4400, biome: "tropical",      peakH: 74,  labelColor: "#6ee7b7" },
+  { id: 9, name: "Pulau Naga Utara",        cx:  77800, cz:  41200, rx:  3800, rz:  3200, biome: "tropical",      peakH: 52,  labelColor: "#5eead4" }
 ];
 
 KK.AIRSTRIPS = [
-  { id: "hq_strip",       name: "Kamenka Mainland Airstrip",  x:   1950, z:  -1150, len: 520, width: 28, yaw: 0.0,  surface: "asphalt" },
-  { id: "tropika_strip",  name: "Tropika Jungle Airstrip",    x:  69800, z:  62400, len: 460, width: 26, yaw: 0.25, surface: "gravel"  },
-  { id: "savanna_strip",  name: "Zolotoy Savanna Runway",     x: -67100, z:  61300, len: 520, width: 28, yaw: -0.2, surface: "gravel"  },
-  { id: "arctic_strip",   name: "Severnyy Ice Runway",        x: -64100, z: -66600, len: 560, width: 30, yaw: 0.1,  surface: "asphalt" },
-  { id: "cay_strip",      name: "Coral Cay Bush Strip",       x:  77450, z:  -5900, len: 340, width: 22, yaw: 0.4,  surface: "gravel"  }
+  { id: "hq_strip",       name: "Kamenka Mainland Airstrip",       x:   1950, z:  -1150, len: 520, width: 28, yaw: 0.0,  surface: "asphalt", isInternational: false },
+  { id: "tropika_strip",  name: "Tropika Jungle Airstrip",         x:  69800, z:  62400, len: 460, width: 26, yaw: 0.25, surface: "gravel",  isInternational: false },
+  { id: "savanna_strip",  name: "Zolotoy International Airport",   x: -66400, z:  61300, len: 680, width: 34, yaw: -0.2, surface: "asphalt", isInternational: true  },
+  { id: "arctic_strip",   name: "Severnyy Ice Runway",             x: -64100, z: -66600, len: 560, width: 30, yaw: 0.1,  surface: "asphalt", isInternational: false },
+  { id: "cay_strip",      name: "Coral Cay Bush Strip",            x:  77450, z:  -5900, len: 360, width: 22, yaw: 0.4,  surface: "gravel",  isInternational: false }
 ];
 
 // Ostrov Tropika (Indonesia-style) Twin Volcanoes: 1 Active Smoking Cone + 1 Dormant Crater Lake!
@@ -34,13 +39,15 @@ KK.TROPIKA_VOLCANOES = [
   { id: "gunung_danau", name: "Gunung Danau (Crater Lake)",     x: 66200, z: 65200, radius: 3100, peakH: 270, active: false, lakeRad: 760 }
 ];
 
-// Zolotoy City Massive 6x6 Grid Metropolis + Working Animated Electric Tram Loop!
+// v18.5 ZOLOTOY CITY: 400% EXPANDED DENSE FUTURISTIC DUBAI-OF-THE-SAVANNA METROPOLIS!
 KK.ZOLOTOY_CITY = {
   cx: -68000, cz: 61000,
-  halfSpan: 420,    // 840m x 840m dense urban grid!
-  blockPitch: 120,  // 7 avenues x 7 cross-streets = 36 city blocks
-  roadWidth: 14.0,  // Wide smooth multi-lane asphalt avenues
-  tramRadius: 240   // Working electric tram runs a 480m x 480m square loop along the main boulevard!
+  halfSpan: 840,    // 1,680m x 1,680m = 400% expanded dense urban area!
+  blockPitch: 160,  // Grand boulevard & radial plaza districts
+  ringRadius: 680,  // Sweeping 6-lane curved Ring Expressway encircling the skyline!
+  roadWidth: 18.0,  // Wide multi-lane main boulevards & diagonal avenues
+  tramRadius: 380,  // Rounded-corner articulated tram loop with curved steel rails & 4 modern stations!
+  burjHeight: 828   // 828-meter Burj Mahiba mega-tower centerpiece (IRL Burj Khalifa scale!)
 };
 
 // Colossal 6-Lane Ocean Mega-Bridge (Mainland SW <-> Zolotoy Savanna NE, auto-snapped to shorelines!)
@@ -60,7 +67,27 @@ KK.MEGA_BRIDGE = {
   midX: -45000, midZ: 40350
 };
 
-// 9 OCEAN PORTS (Auto-snapped to exact ocean shoreline at boot + connected by coastal spur roads!)
+// v18.5 ENVIRONMENTAL STORYTELLING LANDMARKS (Geopolitical Lore Sites!)
+KK.LORE_SITES = {
+  tropikaBridgeRuins: {
+    id: "tropika_bridge_ruins",
+    name: "Abandoned Eastern Tropical Causeway",
+    desc: "Halted mid-construction after the White Flash (Directive 140) — snapped concrete piers & rusted cranes stretching across the sea between Mainland SE and Ostrov Tropika."
+  },
+  ghostCities: [
+    { id: "ghost_vostochny_depot", name: "Krasno-Vostochny Ghost District",   x:  15400, z:  -5800, yaw:  0.35, blocks: 5, desc: "Evacuated Soviet Central Clearinghouse residential quarter — hollowed Khrushchyovkas, rusted buses & faded Vostochny Combine signs." },
+    { id: "ghost_severny_transit", name: "Old Severny Transit Ruins",         x:  -8600, z: -12400, yaw: -0.62, blocks: 4, desc: "Collapsed northern rail-freight town abandoned during the Great Evacuation after logistics relays went dark." },
+    { id: "ghost_steppe_exchange", name: "Yuzhny Clearinghouse Ruins",        x:  -6200, z:  16800, yaw:  1.10, blocks: 4, desc: "Sun-bleached pre-war trade square on the southern desert highway — shattered glass, ruined trucks & quarantine murals." }
+  ],
+  site140SmugglerDock: {
+    id: "site140_smuggler_dock",
+    name: "Site-140 Frozen Syndicate Smuggler Jetty",
+    x: 64100, z: -69800, islandId: 5, dirAng: 3.55,
+    desc: "Clandestine red-lit drop jetty on Site-140's radiation rim where Severnyy syndicate runners offload stripped alloys en route to Coral Smuggler's Cay."
+  }
+};
+
+// 13 OCEAN PORTS (Auto-snapped to exact ocean shoreline at boot + connected by coastal spur roads!)
 KK.PORTS = [
   { id: "port_main_e",   name: "Vostochny Mainland Port",    x:  44500, z:   2800, dirAng:  0.08, islandId: 0, nearTownId: 4,  portTownId: null },
   { id: "port_main_w",   name: "Zapadny Mainland Port",      x: -44200, z:   3200, dirAng:  3.06, islandId: 0, nearTownId: 9,  portTownId: null },
@@ -70,7 +97,12 @@ KK.PORTS = [
   { id: "port_savanna",  name: "Savanna Marina Port",        x: -55800, z:  70400, dirAng:  0.65, islandId: 2, nearTownId: 19, portTownId: 19   },
   { id: "port_arctic",   name: "Borey Icebreaker Port",      x: -52400, z: -58200, dirAng:  0.62, islandId: 3, nearTownId: 12, portTownId: 12   },
   { id: "port_cay",      name: "Coral Cay Smuggler Pier",    x:  72800, z:  -5600, dirAng:  3.05, islandId: 4, nearTownId: 13, portTownId: 13   },
-  { id: "port_site140",  name: "Site-140 Quarantine Pier",   x:  64800, z: -65200, dirAng:  2.42, islandId: 5, nearTownId: 14, portTownId: 14   }
+  { id: "port_site140",  name: "Site-140 Quarantine Pier",   x:  64800, z: -65200, dirAng:  2.42, islandId: 5, nearTownId: 14, portTownId: 14   },
+  // v18.5 4 New Tropika Outer Archipelago Ports!
+  { id: "port_rempah",   name: "Pelabuhan Rempah (Spice Isle)",   x: 87400, z: 57600, dirAng:  3.10, islandId: 6, nearTownId: 26, portTownId: 26 },
+  { id: "port_batu_api", name: "Pelabuhan Batu Api (South Isle)", x: 64600, z: 80600, dirAng: -1.55, islandId: 7, nearTownId: 27, portTownId: 27 },
+  { id: "port_kelapa",   name: "Pelabuhan Kelapa (West Strait)",  x: 51800, z: 73400, dirAng: -0.35, islandId: 8, nearTownId: 29, portTownId: 29 },
+  { id: "port_naga",     name: "Pelabuhan Naga (North Isle)",     x: 76200, z: 44100, dirAng:  2.15, islandId: 9, nearTownId: 30, portTownId: 30 }
 ];
 
 // v15.2 REALISTIC FULL-SCALE OCEAN VESSELS, MULTI-VEHICLE DECK BAYS & PAYLOAD BUDGETS!
@@ -142,24 +174,30 @@ KK.TOWNS = [
   { id: 7, name: "Volchya Far-East Outpost", survivability: "LOW", survScore: 34, survColor: "#ff9f1c", survNote: "Remote far-east taiga frontier • Long haul back to HQ", biome: "taiga", x: 41200, z: -17600, hasGarage: true, hasDock: true, desc: "End-of-the-line 45km taiga expedition. Maximum cash, zero mercy." },
   { id: 8, name: "Buran Desert Radar", survivability: "LOW", survScore: 30, survColor: "#ff9f1c", survNote: "Remote southwest Red Sands canyon • Heavy Sandwyrm hunting grounds", biome: "desert", x: -38800, z: 34200, hasGarage: true, hasDock: true, desc: "Remote southwest Red Sands canyon station across rotten bridges." },
   { id: 9, name: "Vulkan Geothermal Base", survivability: "EXTREME", survScore: 15, survColor: "#ff3b5c", survNote: "Active volcanic caldera • Lava bombs & 131 km/h Vulkan T-Rex", biome: "volcanic", x: -3600, z: 1100, hasGarage: true, hasDock: true, desc: "Obsidian badlands outpost at the foot of smoking Mt. Vulkan! Watch for the T-Rex — freeze motionless if it sees you!" },
-  // --- STRICTLY ORDERED IDs 10..21 (KK.TOWNS[i].id === i ALWAYS!) ---
-  { id: 10, name: "Palma Bay Port (Tropika)", survivability: "MODERATE", survScore: 74, survColor: "#2de08b", survNote: "Indonesian-style coastal harbor • Narrow mud switchbacks ahead", biome: "tropical", x: 64200, z: 56500, hasGarage: true, hasDock: true, isIsland: true, desc: "Busy tropical fishing harbor & coastal port. Bring a light 4x4 — the mountain roads inland are brutal!" },
-  { id: 11, name: "Zolotoy City (Metro Center)", survivability: "HIGH", survScore: 95, survColor: "#ffd166", survNote: "Massive modernized grid metropolis • Working tram, NPC traffic & wide avenues", biome: "savanna", x: -68000, z: 61000, hasGarage: true, hasDock: true, isIsland: true, isMetro: true, desc: "The crown jewel of the archipelago: 6x6 grid skyline, working city tram, NPC traffic, international runway & smooth 250+ km/h highways!" },
-  { id: 12, name: "Borey Icebreaker Port", survivability: "LOW", survScore: 42, survColor: "#8ecae6", survNote: "Frozen polar naval dock • Slippery sea-ice flats — tracks dominate", biome: "arctic", x: -58500, z: -63500, hasGarage: true, hasDock: true, isIsland: true, desc: "Rusted Soviet icebreaker harbor & heated depot on the edge of the Arctic proving ground." },
-  { id: 13, name: "Coral Cay Smuggler Pier", survivability: "HIGH", survScore: 84, survColor: "#48cae4", survNote: "Small Eastern Tropical Atoll • Turquoise lagoon, pier & bush strip", biome: "tropical", x: 77000, z: -6000, hasGarage: true, hasDock: true, isIsland: true, desc: "Tiny sun-drenched coral atoll in the eastern sea. Palm grove, upgraded boat pier & dirt smuggler strip." },
-  { id: 14, name: "Site-140 Exclusion Zone", survivability: "EXTREME", survScore: 10, survColor: "#b8ff3b", survNote: "RADIOACTIVE WASTELAND • Reactor Sarcophagus • Geiger alerts & EMP wear", biome: "radioactive", x: 68000, z: -68000, hasGarage: true, hasDock: true, isIsland: true, desc: "Quarantined sea-fortress & crumbling Reactor Sarcophagus. Intense radiation — EMP-shielded tanks advised. Something worse than Godzilla sleeps beneath..." },
+  // --- STRICTLY ORDERED IDs 10..30 (KK.TOWNS[i].id === i ALWAYS!) ---
+  { id: 10, name: "Palma Bay Port (Tropika)", survivability: "MODERATE", survScore: 74, survColor: "#2de08b", survNote: "Southern Defense Cooperative maritime hub • Abandoned Causeway NW", biome: "tropical", x: 64200, z: 56500, hasGarage: true, hasDock: true, isIsland: true, desc: "Ostrov Tropika's bustling agricultural port & Southern Defense Cooperative ally. Feeds the south with sawah rice & rubber; look NW for the halted Eastern Causeway ruins!" },
+  { id: 11, name: "Zolotoy City (Metro Center)", survivability: "HIGH", survScore: 98, survColor: "#ffd166", survNote: "400% Expanded Dense Megacity • 828m Burj Mahiba, Mahiba Mall, Articulated Tram & Ring Hwy", biome: "savanna", x: -68000, z: 61000, hasGarage: true, hasDock: true, isIsland: true, isMetro: true, desc: "HQ of the Southern Defense Pact & Silver Directive! Dense 400% expanded futuristic savanna metropolis crowned by the 828m Burj Mahiba, Mahiba Mall, curved 6-lane Ring Expressway, articulated tram & night skyline!" },
+  { id: 12, name: "Borey Icebreaker Port", survivability: "LOW", survScore: 42, survColor: "#8ecae6", survNote: "Frozen Syndicate polar hub • Sanctioned smugglers & sea-ice flats", biome: "arctic", x: -58500, z: -63500, hasGarage: true, hasDock: true, isIsland: true, desc: "Sanctioned Frozen Syndicate harbor run by crooked port bosses trading stripped Arctic alloys down the Site-140 Smuggler Corridor." },
+  { id: 13, name: "Coral Cay Smuggler Pier", survivability: "HIGH", survScore: 84, survColor: "#48cae4", survNote: "Smuggler Corridor Exchange • Arctic alloys swapped for rice & stolen diesel", biome: "tropical", x: 77000, z: -6000, hasGarage: true, hasDock: true, isIsland: true, desc: "Neutral turquoise atoll at the mouth of the Site-140 Smuggler Corridor where Severnyy runners swap Arctic alloys for Tropikan rice & stolen Savanna diesel." },
+  { id: 14, name: "Site-140 Exclusion Zone", survivability: "EXTREME", survScore: 10, survColor: "#b8ff3b", survNote: "Former Vostochny Combine • Glassed Reactor Sarcophagus & Smuggler Rim", biome: "radioactive", x: 68000, z: -68000, hasGarage: true, hasDock: true, isIsland: true, desc: "Ruins of the Vostochny Combine fast-breeder complex glassed in the White Flash 9 years ago. Cracked sarcophagus, Geiger storms, and a clandestine Syndicate smuggler jetty on its outer rim." },
   { id: 15, name: "Desa Kabut (Highland Village)", survivability: "MODERATE", survScore: 62, survColor: "#2de08b", survNote: "Large Indonesian terraced village between twin volcanoes", biome: "tropical", x: 69200, z: 62200, hasGarage: true, hasDock: true, isIsland: true, desc: "Bustling highland village packed with stilt houses, warung stalls & tight winding switchbacks between Gunung Api & Gunung Danau." },
   { id: 16, name: "Danau Merah (Crater Lake)", survivability: "LOW", survScore: 48, survColor: "#ff9f1c", survNote: "Volcanic crater lake village & dirt jungle airstrip", biome: "tropical", x: 78600, z: 69400, hasGarage: true, hasDock: true, isIsland: true, desc: "Misty highland village overlooking the volcanic crater lake. Iffy bridges & narrow hairpins — heavy trucks beware!" },
-  { id: 17, name: "Solnechny Heights (Suburb)", survivability: "HIGH", survScore: 90, survColor: "#ffd166", survNote: "Modern elevated mesa suburb overlooking the golden savanna", biome: "savanna", x: -57200, z: 53400, hasGarage: true, hasDock: true, isIsland: true, desc: "Clean suburban avenue perched on a golden mesa overlooking Zolotoy City." },
-  { id: 18, name: "Steppe Logistics Park", survivability: "HIGH", survScore: 88, survColor: "#ffd166", survNote: "Modern refinery & heavy freight suburb • Concrete viaducts", biome: "savanna", x: -79600, z: 56200, hasGarage: true, hasDock: true, isIsland: true, desc: "High-capacity industrial park built for heavy KamAZ & MAZ-537 highway freight." },
-  { id: 19, name: "Savanna Marina Port", survivability: "HIGH", survScore: 92, survColor: "#ffd166", survNote: "Modern waterfront suburb & deep-water container port", biome: "savanna", x: -64800, z: 67200, hasGarage: true, hasDock: true, isIsland: true, desc: "Sleek coastal marina suburb with paved boat ramps and highway access to Zolotoy City." },
-  { id: 20, name: "Poligon-9 Gunnery Range", survivability: "LOW", survScore: 34, survColor: "#8ecae6", survNote: "Frozen tank proving ground • Target hulks & heavy ice runway", biome: "arctic", x: -65200, z: -67200, hasGarage: true, hasDock: true, isIsland: true, desc: "Wide open arctic weapons testing range with target tank hulks, concrete blast walls & ice runway." },
-  { id: 21, name: "Kholodnyy Radar Peak", survivability: "EXTREME", survScore: 22, survColor: "#ff3b5c", survNote: "Bitter high-altitude whiteout station • Severe cold soak", biome: "arctic", x: -74600, z: -74800, hasGarage: true, hasDock: true, isIsland: true, desc: "Frozen summit radar station. Keep your engine running — sub-zero winds rapidly chill coolant!" },
+  { id: 17, name: "Solnechny Heights (Superhuman Suburb)", survivability: "HIGH", survScore: 94, survColor: "#ffd166", survNote: "Neo-futurist titanium sky-villas • Megastructure solar pylons & bridgehead defense", biome: "savanna", x: -57200, z: 53400, hasGarage: true, hasDock: true, isIsland: true, desc: "Elevated industrial-superhuman residential enclave perched above the Savanna Mega-Bridge checkpoint — glass sky-villas, glowing titanium energy pylons & automated solar arches." },
+  { id: 18, name: "Steppe Hyper-Logistics Park", survivability: "HIGH", survScore: 92, survColor: "#ffd166", survNote: "Project EINHEIT heavy robotics & cryo-freight megacomplex", biome: "savanna", x: -79600, z: 56200, hasGarage: true, hasDock: true, isIsland: true, desc: "Colossal industrial-superhuman heavy logistics & robotics suburb servicing Project EINHEIT mechas, cryo-fuel silos, and automated megafreight gantries." },
+  { id: 19, name: "Savanna Marina Port (Neo-Harbor)", survivability: "HIGH", survScore: 95, survColor: "#ffd166", survNote: "Fortified superhuman marina & coastal kaiju sonar array", biome: "savanna", x: -64800, z: 67200, hasGarage: true, hasDock: true, isIsland: true, desc: "Rebuilt after the Kraken siege that forged the Silver Directive — sleek Dubai-style marina towers, illuminated waterfront promenade & coastal Einheit sonar array." },
+  { id: 20, name: "Poligon-9 Gunnery Range", survivability: "LOW", survScore: 34, survColor: "#8ecae6", survNote: "Frozen Syndicate stripped proving ground • Target hulks & ice runway", biome: "arctic", x: -65200, z: -67200, hasGarage: true, hasDock: true, isIsland: true, desc: "Hollowed polar weapons range run by Syndicate oligarchs stripping old armor relics for black-market export." },
+  { id: 21, name: "Kholodnyy Radar Peak", survivability: "EXTREME", survScore: 22, survColor: "#ff3b5c", survNote: "Bitter high-altitude whiteout station • Severe cold soak", biome: "arctic", x: -74600, z: -74800, hasGarage: true, hasDock: true, isIsland: true, desc: "Frozen summit radar station watching the northern sea lanes. Keep your engine running — sub-zero winds rapidly chill coolant!" },
   // v18.3 OSTROV TROPIKA EXPANSION — 4 Additional Dense Indonesian Villages (7 Total!)
   { id: 22, name: "Kampung Nelayan (West Coast)", survivability: "MODERATE", survScore: 66, survColor: "#2de08b", survNote: "Crowded stilt fishing village • Flooded rutted dirt lanes", biome: "tropical", x: 61800, z: 62600, hasGarage: true, hasDock: true, isIsland: true, desc: "Dense coastal stilt village packed with wooden boats, warungs & mud-choked lanes." },
   { id: 23, name: "Desa Lereng Api (Volcano Ridge)", survivability: "LOW", survScore: 44, survColor: "#ff9f1c", survNote: "High mountain switchback village on Gunung Api's slope", biome: "tropical", x: 73400, z: 57200, hasGarage: true, hasDock: true, isIsland: true, desc: "Steep terraced clove-farm village clinging to Gunung Api's winding volcanic hairpins." },
   { id: 24, name: "Bukit Bambu (Bamboo Pass)", survivability: "MODERATE", survScore: 58, survColor: "#ffd166", survNote: "Misty bamboo-forest highland pass • Broken washboard tracks", biome: "tropical", x: 75800, z: 64200, hasGarage: true, hasDock: true, isIsland: true, desc: "Dense bamboo-grove crossroads linking the volcanic summit road to the southern lake." },
-  { id: 25, name: "Ujung Karang (South Cape)", survivability: "MODERATE", survScore: 60, survColor: "#ffd166", survNote: "Remote southern jungle cape • Crumbling mud tracks & cliff drops", biome: "tropical", x: 70400, z: 70600, hasGarage: true, hasDock: true, isIsland: true, desc: "Bustling southern jungle cape village with terrible pothole-ridden dirt roads & lush rainforest." }
+  { id: 25, name: "Ujung Karang (South Cape)", survivability: "MODERATE", survScore: 60, survColor: "#ffd166", survNote: "Remote southern jungle cape • Crumbling mud tracks & cliff drops", biome: "tropical", x: 70400, z: 70600, hasGarage: true, hasDock: true, isIsland: true, desc: "Bustling southern jungle cape village with terrible pothole-ridden dirt roads & lush rainforest." },
+  // v18.5 TROPIKA OUTER INDONESIAN ARCHIPELAGO — 5 New Island Villages & Ports (IDs 26..30!)
+  { id: 26, name: "Pelabuhan Rempah (Spice Isle)", survivability: "HIGH", survScore: 78, survColor: "#34d399", survNote: "Pulau Rempah • Clove & nutmeg export harbor east of Tropika", biome: "tropical", x: 90200, z: 57600, hasGarage: true, hasDock: true, isIsland: true, desc: "Sun-drenched Indonesian spice port on Pulau Rempah — stilt warehouses, clove drying decks & wooden fishing prahus." },
+  { id: 27, name: "Pelabuhan Batu Api (North Port)", survivability: "MODERATE", survScore: 68, survColor: "#10b981", survNote: "Pulau Batu Api • Largest outer southern volcanic island harbor", biome: "tropical", x: 64200, z: 83400, hasGarage: true, hasDock: true, isIsland: true, desc: "Busy basalt-cliff maritime port on Pulau Batu Api linking Tropika's southern strait ferries to the island's mountain interior." },
+  { id: 28, name: "Desa Karang Selatan (Basalt Ridge)", survivability: "MODERATE", survScore: 56, survColor: "#10b981", survNote: "Pulau Batu Api Highlands • Steep jungle road from Pelabuhan Batu Api", biome: "tropical", x: 66200, z: 88200, hasGarage: true, hasDock: true, isIsland: true, desc: "Isolated highland timber & rubber village perched on Pulau Batu Api's volcanic ridge — prime proving ground for Harimau & Komodo." },
+  { id: 29, name: "Kampung Karet (West Strait Isle)", survivability: "HIGH", survScore: 76, survColor: "#6ee7b7", survNote: "Pulau Kelapa Barat • Rubber-tire plantation & Southern Pact sea post", biome: "tropical", x: 47800, z: 74200, hasGarage: true, hasDock: true, isIsland: true, desc: "Lush coconut & rubber-tapping island guarding the sea lane between Zolotoy Savanna and Ostrov Tropika." },
+  { id: 30, name: "Pelabuhan Naga (North Isle)", survivability: "MODERATE", survScore: 70, survColor: "#5eead4", survNote: "Pulau Naga Utara • Northern Tropikan lighthouse & ferry outpost", biome: "tropical", x: 77400, z: 41600, hasGarage: true, hasDock: true, isIsland: true, desc: "Small emerald maritime island north of Tropika watching traffic drifting down from Coral Smuggler's Cay." }
 ];
 
 KK.ROAD_LINKS = [
@@ -170,6 +208,8 @@ KK.ROAD_LINKS = [
   [0, 9], [2, 9], [5, 9],
   // v18.3 Ostrov Tropika: 7-Village Mountain Switchback Ring + Volcano Highland Climb!
   [10, 22], [22, 15], [15, 25], [25, 16], [16, 24], [24, 23], [23, 10], [15, 23], [15, 24],
+  // v18.5 Pulau Batu Api (Largest Outer Tropika Island) Coastal-to-Highland Road!
+  [27, 28],
   // Zolotoy Savanna (Modernized Pristine Highway Network!)
   [11, 17], [11, 18], [11, 19], [17, 19], [18, 19],
   // Severnyy Proving Ground (Arctic Polar Military Roads!)
@@ -473,7 +513,7 @@ KK.CLARKSON_FARM = {
   shopX: -1128,      // Jeremy Clarkson stands right in front of the Farm Shop!
   shopZ: 1432,
   sheepCount: 14,
-  desc: "Jeremy Clarkson's arable sanctuary farm. Cryptids refuse to enter! Drive up to Jeremy for FREE repairs — just whatever you do, DO NOT run over his sheep!"
+  desc: "Jeremy Clarkson's arable sanctuary farm — stranded here after arriving 3 days before the Northern War to film a 'Budget Archipelago Road Trip Special' and missing the last evacuation flight. Cryptids refuse to cross his fence; drive up for FREE repairs, and DO NOT hit his sheep!"
 };
 
 // ============================================================================
@@ -486,7 +526,7 @@ KK.JAMES_MAY_BAR = {
   pubX: -1250, pubZ: 405,
   dockX: -1228, dockZ: 432,
   sanderoX: -1268, sanderoZ: 428,
-  desc: "James May's cozy British-Slavic country bar. Deliver Beer Kegs to James for cash & trivia — and try not to steal his beloved Dacia Sandero parked outside!"
+  desc: "James May's cozy British-Slavic country pub — built after the trio got stranded filming their pre-war road trip special and refused to admit the trip went wrong. Deliver Beer Kegs for cash & trivia, and don't steal his Dacia Sandero!"
 };
 
 // ============================================================================
@@ -501,7 +541,7 @@ KK.HAMMOND_MESA = {
   mesaHeightAdd: 16,
   campX: 3600,
   campZ: 11810,
-  desc: "Richard Hammond's desert sanctuary high on a solid rock mesa (safe from the Sandwyrm!). Bring your BTR-80 here to rearm its KPVT 14.5mm turret, or admire Oliver!"
+  desc: "Richard Hammond's desert sanctuary on solid rock (safe from the ancient pre-war Sandwyrm!). Built after the stranded motoring journalists hunkered down in the Oblast — rearm your BTR-80 KPVT 14.5mm turret here or admire Oliver!"
 };
 
 // ============================================================================
@@ -1637,14 +1677,285 @@ KK.UPGRADES = {
 };
 
 KK.CARGO_TYPES = {
-  standard:   { id: "standard",   name: "Industrial Supply Crates",        color: "#a8763e", massPerUnitKg: 260, fragility: 0.35, payMult: 1.0 },
-  fuel_drums: { id: "fuel_drums", name: "Heavy Diesel Drums",              color: "#b03227", massPerUnitKg: 420, fragility: 0.55, payMult: 1.35 },
-  fragile:    { id: "fragile",    name: "Seismograph & Glass Lab Cargo",   color: "#3a89c9", massPerUnitKg: 190, fragility: 1.65, payMult: 1.85 },
-  medical:    { id: "medical",    name: "Timed Emergency Medical Run",     color: "#e6ecf0", massPerUnitKg: 160, fragility: 0.95, payMult: 2.05, timed: true },
-  generator:  { id: "generator",  name: "Heavy Industrial Generator",      color: "#d4a017", massPerUnitKg: 680, fragility: 0.45, payMult: 2.25 },
-  logs:       { id: "logs",       name: "Giant Timber Logs (Trailer/KamAZ)", color: "#6e4726", massPerUnitKg: 540, fragility: 0.30, payMult: 2.15, requiresTrailerOrHeavy: true },
-  beer:       { id: "beer",       name: "Craft Pub Beer Kegs (For James May)", color: "#d49b24", massPerUnitKg: 210, fragility: 0.65, payMult: 1.65 }
+  standard:     { id: "standard",     name: "Industrial Supply Crates",               color: "#a8763e", massPerUnitKg: 260, fragility: 0.35, payMult: 1.0 },
+  fuel_drums:   { id: "fuel_drums",   name: "Heavy Diesel Drums",                     color: "#b03227", massPerUnitKg: 420, fragility: 0.55, payMult: 1.35 },
+  fragile:      { id: "fragile",      name: "Seismograph & Glass Lab Cargo",          color: "#3a89c9", massPerUnitKg: 190, fragility: 1.65, payMult: 1.85 },
+  medical:      { id: "medical",      name: "Timed Emergency Medical Run",            color: "#e6ecf0", massPerUnitKg: 160, fragility: 0.95, payMult: 2.05, timed: true },
+  generator:    { id: "generator",    name: "Heavy Industrial Generator",             color: "#d4a017", massPerUnitKg: 680, fragility: 0.45, payMult: 2.25 },
+  logs:         { id: "logs",         name: "Giant Timber Logs (Trailer/KamAZ)",      color: "#6e4726", massPerUnitKg: 540, fragility: 0.30, payMult: 2.15, requiresTrailerOrHeavy: true },
+  beer:         { id: "beer",         name: "Craft Pub Beer Kegs (For James May)",    color: "#d49b24", massPerUnitKg: 210, fragility: 0.65, payMult: 1.65 },
+  spices_rice:  { id: "spices_rice",  name: "Tropikan Sawah Rice & Archipelago Spices", color: "#4ade80", massPerUnitKg: 240, fragility: 0.55, payMult: 1.95 },
+  contraband:   { id: "contraband",   name: "Syndicate Black-Market Arctic Alloys",   color: "#a3e635", massPerUnitKg: 460, fragility: 0.70, payMult: 2.65 },
+  einheit_core: { id: "einheit_core", name: "Project EINHEIT Hydraulic Core Module",  color: "#00e5ff", massPerUnitKg: 720, fragility: 1.15, payMult: 2.85 }
 };
+
+// ============================================================================
+// v18.5 CHARACTER SYSTEM — 10 FACIAL EXPRESSIONS (5 MALE, 5 FEMALE) & DEFAULTS
+// ============================================================================
+KK.CHARACTER_FACES = [
+  // 5 Male 2D Art Expressions
+  { id: "m_stoic",     gender: "male",   name: "Stoic Frontier", icon: "😐" },
+  { id: "m_smirk",     gender: "male",   name: "Smug Courier",   icon: "😏" },
+  { id: "m_grit",      gender: "male",   name: "Battle Grit",    icon: "😠" },
+  { id: "m_tired",     gender: "male",   name: "Night Shift",    icon: "😑" },
+  { id: "m_cheer",     gender: "male",   name: "Happy Slav",     icon: "😄" },
+  // 5 Female 2D Art Expressions
+  { id: "f_confident", gender: "female", name: "Confident Ace",  icon: "😌" },
+  { id: "f_smile",     gender: "female", name: "Warm Smile",     icon: "😊" },
+  { id: "f_fierce",    gender: "female", name: "Valkyrie Glare", icon: "😤" },
+  { id: "f_cool",      gender: "female", name: "Chill Shades",   icon: "😎" },
+  { id: "f_wink",      gender: "female", name: "Playful Wink",   icon: "😉" }
+];
+
+KK.DEFAULT_CHARACTER = {
+  gender: "male",
+  faceId: "m_smirk",
+  shirtColor: "#d96b27",
+  pantsColor: "#26323e",
+  hairColor: "#2b211a",
+  skinColor: "#e3b38a",
+  height: 1.0,
+  width: 1.0
+};
+
+// ============================================================================
+// v18.5 PERSONAL FIREARMS & TOWN GUN SHOP (7 DISTINCT WEAPONS + STARTER MOSIN!)
+// ============================================================================
+KK.WEAPONS = {
+  mosin: {
+    id: "mosin", name: "Mosin-Nagant M91/30", category: "Bolt-Action Rifle (Starter)",
+    price: 0, starterAmmo: 35, ammoPack: 20, ammoPrice: 280,
+    damage: 78, fireInterval: 1.05, magSize: 5, reloadTime: 2.2, range: 280, spread: 0.008, pellets: 1, auto: false,
+    caliber: "7.62×54mmR", color: "#6e4726",
+    desc: "Classic Soviet bolt-action service rifle issued to every frontier courier with 35 starter rounds. Hard-hitting & razor accurate!"
+  },
+  makarov: {
+    id: "makarov", name: "Makarov PM 9mm", category: "Sidearm Pistol",
+    price: 850, starterAmmo: 24, ammoPack: 24, ammoPrice: 160,
+    damage: 28, fireInterval: 0.24, magSize: 8, reloadTime: 1.3, range: 110, spread: 0.024, pellets: 1, auto: false,
+    caliber: "9×18mm", color: "#2b3036",
+    desc: "Compact, reliable Oblast sidearm for quick close-quarters defense."
+  },
+  toz34: {
+    id: "toz34", name: "TOZ-34 Double-Barrel", category: "12G Hunting Shotgun",
+    price: 2200, starterAmmo: 16, ammoPack: 12, ammoPrice: 240,
+    damage: 20, fireInterval: 0.45, magSize: 2, reloadTime: 1.8, range: 68, spread: 0.075, pellets: 6, auto: false,
+    caliber: "12 Gauge (6 Pellets)", color: "#5c3b22",
+    desc: "Devastating 6-pellet buckshot blast (120 max dmg) that staggers charging forest cryptids up close!"
+  },
+  ak74: {
+    id: "ak74", name: "AK-74M Assault Rifle", category: "Full-Auto Rifle",
+    price: 4800, starterAmmo: 60, ammoPack: 60, ammoPrice: 420,
+    damage: 36, fireInterval: 0.11, magSize: 30, reloadTime: 2.0, range: 210, spread: 0.026, pellets: 1, auto: true,
+    caliber: "5.45×39mm", color: "#3b3026",
+    desc: "Rugged full-auto frontier workhorse. High rate of fire & 30-round polymer magazines."
+  },
+  ss2_pindad: {
+    id: "ss2_pindad", name: "PT Pindad SS2-V4", category: "Tropika Tactical Rifle",
+    price: 6400, starterAmmo: 60, ammoPack: 60, ammoPrice: 480,
+    damage: 44, fireInterval: 0.105, magSize: 30, reloadTime: 1.85, range: 245, spread: 0.017, pellets: 1, auto: true,
+    caliber: "5.56×45mm NATO", color: "#2f3d2e",
+    desc: "Ostrov Tropika's precision PT Pindad rifle — tighter grouping, higher velocity & crisp tactical ergonomics."
+  },
+  svd: {
+    id: "svd", name: "SVD Dragunov DMR", category: "Marksman Sniper Rifle",
+    price: 9500, starterAmmo: 30, ammoPack: 20, ammoPrice: 520,
+    damage: 94, fireInterval: 0.42, magSize: 10, reloadTime: 2.3, range: 380, spread: 0.004, pellets: 1, auto: false,
+    caliber: "7.62×54mmR Match", color: "#4a3726",
+    desc: "Semi-auto 10-round precision sniper rifle capable of punching through cryptids & light vehicle tires at 380m!"
+  },
+  pkm: {
+    id: "pkm", name: "PKM 7.62mm Heavy LMG", category: "Belt-Fed Machine Gun",
+    price: 14500, starterAmmo: 100, ammoPack: 100, ammoPrice: 850,
+    damage: 48, fireInterval: 0.095, magSize: 100, reloadTime: 3.4, range: 260, spread: 0.032, pellets: 1, auto: true,
+    caliber: "7.62×54mmR Belt", color: "#262b30",
+    desc: "100-round belt-fed general-purpose machine gun. Turns lone couriers into a mobile suppression squad!"
+  }
+};
+KK.WEAPON_ORDER = ["mosin", "makarov", "toz34", "ak74", "ss2_pindad", "svd", "pkm"];
+
+// ============================================================================
+// v19.0 AIRCRAFT FLEET (3 CIVILIAN + 3 MILITARY, SPAWNED AT AIRSTRIPS ONLY!)
+// ============================================================================
+KK.SMOKE_COLORS = [
+  { id: "white",   name: "Pure White",    hex: "#f1f5f9", rgb: [0.95, 0.97, 1.00] },
+  { id: "red",     name: "Crimson Red",   hex: "#ff3b5c", rgb: [1.00, 0.22, 0.36] },
+  { id: "gold",    name: "Zolotoy Gold",  hex: "#ffd166", rgb: [1.00, 0.82, 0.40] },
+  { id: "cyan",    name: "Arctic Cyan",   hex: "#00f0ff", rgb: [0.00, 0.94, 1.00] },
+  { id: "emerald", name: "Tropika Green", hex: "#2de08b", rgb: [0.18, 0.88, 0.55] },
+  { id: "orange",  name: "Frontier Blaze",hex: "#ff7b1c", rgb: [1.00, 0.48, 0.11] },
+  { id: "violet",  name: "Aurora Violet", hex: "#c084fc", rgb: [0.75, 0.52, 0.99] },
+  { id: "blue",    name: "Royal Cobalt",  hex: "#3b82f6", rgb: [0.23, 0.51, 0.96] }
+];
+
+KK.PLANES = {
+  an2: {
+    id: "an2", name: 'Antonov An-2 "Kukuruznik"', role: "Civilian STOL Bush Biplane",
+    military: false, engineType: "prop", price: 18000,
+    maxKmh: 245, cruiseKmh: 195, stallKmh: 58, takeoffKmh: 76, accel: 16,
+    turnRate: 1.05, pitchRate: 1.35, rollRate: 1.95,
+    amphibious: false, retractableGear: false, vtol: false,
+    wingspan: 18.2, length: 12.7, gearHeight: 2.35, passengerSeats: 12,
+    fuelCapacity: 1200, fuelBurnPerSec: 0.75, maxHp: 80,
+    bodyColor: "#d9e2ec", accentColor: "#2e7d32",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 0,
+    armor: { front: 6, sideFront: 4, sideRear: 4, rear: 4, roof: 4, belly: 8, turret: 6, label: "Aluminum Fabric Skin (4–8mm)" },
+    desc: "Legendary Soviet bush biplane. Ultra-forgiving STOL takeoff on short gravel strips like Coral Cay!"
+  },
+  pelikan: {
+    id: "pelikan", name: 'DHC-2 "Pelikan" Floatplane', role: "Civilian Amphibious Seaplane",
+    military: false, engineType: "prop", price: 46000,
+    maxKmh: 315, cruiseKmh: 255, stallKmh: 74, takeoffKmh: 94, accel: 20,
+    turnRate: 1.12, pitchRate: 1.42, rollRate: 2.10,
+    amphibious: true, retractableGear: true, vtol: false,
+    wingspan: 14.6, length: 10.4, gearHeight: 2.25, passengerSeats: 6,
+    fuelCapacity: 950, fuelBurnPerSec: 0.82, maxHp: 85,
+    bodyColor: "#f8fafc", accentColor: "#00b4d8",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 0,
+    armor: { front: 8, sideFront: 5, sideRear: 5, rear: 5, roof: 5, belly: 12, turret: 6, label: "Reinforced Marine Alloy & Floats (5–12mm)" },
+    desc: "Tropikan archipelago floatplane — lands smoothly on BOTH runways AND open ocean, rivers, or Crater Lake!"
+  },
+  sokol700: {
+    id: "sokol700", name: 'Zolotoy "Sokol-700" BizJet', role: "Civilian Supersonic-Class Executive Jet",
+    military: false, engineType: "jet", price: 135000,
+    maxKmh: 790, cruiseKmh: 640, stallKmh: 138, takeoffKmh: 175, accel: 38,
+    turnRate: 0.96, pitchRate: 1.38, rollRate: 2.25,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 19.6, length: 21.4, gearHeight: 2.20, passengerSeats: 8,
+    fuelCapacity: 5600, fuelBurnPerSec: 3.1, maxHp: 110,
+    bodyColor: "#f1f5f9", accentColor: "#d4a017",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 0,
+    armor: { front: 12, sideFront: 8, sideRear: 8, rear: 8, roof: 8, belly: 10, turret: 10, label: "Pressurized Carbon-Titanium Fuselage (8–12mm)" },
+    desc: "Flagship Zolotoy Savanna twin-turbofan executive jet. Crosses the entire 100 km sea gap in minutes!"
+  },
+  su25: {
+    id: "su25", name: 'Su-25SM "Grach" (Frogfoot)', role: "IRL Military Close-Air-Support Attack Jet",
+    military: true, engineType: "jet", price: 295000,
+    maxKmh: 950, cruiseKmh: 760, stallKmh: 150, takeoffKmh: 190, accel: 46,
+    turnRate: 1.08, pitchRate: 1.55, rollRate: 2.65,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 14.4, length: 15.5, gearHeight: 2.15,
+    fuelCapacity: 3800, fuelBurnPerSec: 3.4, maxHp: 175,
+    bodyColor: "#4a5844", accentColor: "#2c3528",
+    cannonName: "30mm GSh-30-2", cannonCal: 30, cannonRpm: 720, ammoCannon: 250,
+    ordnanceName: "Kh-29T AGM / R-60M AAM", ordnanceType: "missile", ammoOrdnance: 12,
+    aamName: "R-60M AAM", ammoAAM: 4, agmName: "Kh-29T AGM", ammoAGM: 8, flaresMax: 45,
+    armor: { front: 28, sideFront: 24, sideRear: 14, rear: 12, roof: 16, belly: 34, turret: 26, label: "Welded Titanium Cockpit Bathtub (24–34mm RHA)" },
+    desc: "Armored Soviet ground-attack beast with titanium cockpit tub, 30mm GSh-30-2 autocannon, 8× Kh-29T AGMs, 4× R-60M AAMs & 5-flare salvos [B]!"
+  },
+  f15e: {
+    id: "f15e", name: 'F-15E "Strike Eagle"', role: "IRL Military Twin-Engine Strike Fighter",
+    military: true, engineType: "afterburner", price: 410000,
+    maxKmh: 1460, cruiseKmh: 1080, stallKmh: 162, takeoffKmh: 205, accel: 68,
+    turnRate: 1.28, pitchRate: 1.75, rollRate: 3.25,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 13.1, length: 19.4, gearHeight: 2.25, passengerSeats: 1,
+    fuelCapacity: 7800, fuelBurnPerSec: 5.2, maxHp: 145,
+    bodyColor: "#47515c", accentColor: "#262d36",
+    cannonName: "20mm M61A1 Vulcan", cannonCal: 20, cannonRpm: 1100, ammoCannon: 510,
+    ordnanceName: "AIM-120 AAM / AGM-65 AGM", ordnanceType: "missile", ammoOrdnance: 14,
+    aamName: "AIM-120 AMRAAM", ammoAAM: 8, agmName: "AGM-65E Maverick", ammoAGM: 6, flaresMax: 60,
+    armor: { front: 22, sideFront: 18, sideRear: 14, rear: 16, roof: 14, belly: 20, turret: 20, label: "Titanium-Alloy Twin-Spar Airframe (14–22mm)" },
+    desc: "Iconic Mach 1.3+ twin-tail strike fighter! Twin afterburners, 20mm Vulcan rotary cannon, 8× AIM-120 AAMs & 6× AGM-65 Mavericks!"
+  },
+  su34: {
+    id: "su34", name: 'Su-34 "Fullback" (Hellduck)', role: "IRL Military Twin-Seat Fighter-Bomber",
+    military: true, engineType: "afterburner", price: 485000,
+    maxKmh: 1420, cruiseKmh: 1040, stallKmh: 158, takeoffKmh: 200, accel: 64,
+    turnRate: 1.24, pitchRate: 1.68, rollRate: 2.95,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 14.7, length: 23.3, gearHeight: 2.38, passengerSeats: 1,
+    fuelCapacity: 11200, fuelBurnPerSec: 5.4, maxHp: 195,
+    bodyColor: "#5b89a6", accentColor: "#2b4252",
+    cannonName: "30mm GSh-30-1", cannonCal: 30, cannonRpm: 850, ammoCannon: 320,
+    ordnanceName: "R-77 AAM / Kh-59 AGM", ordnanceType: "missile", ammoOrdnance: 16,
+    aamName: "R-77 Adder AAM", ammoAAM: 6, agmName: "Kh-59 Ovod AGM", ammoAGM: 10, flaresMax: 75,
+    armor: { front: 34, sideFront: 28, sideRear: 18, rear: 16, roof: 20, belly: 36, turret: 30, label: "Armored Side-by-Side Titanium Cockpit (28–36mm)" },
+    desc: "Legendary Sukhoi duckbill-nose side-by-side strike bomber! Huge 11,200L fuel range, forward canards, giant tail radar sting, 6× R-77 AAMs & 10× Kh-59 AGMs!"
+  },
+  falke140: {
+    id: "falke140", name: 'EINHEIT-Sky "Falke-140" VTOL', role: "Savanna Military VTOL Strike Fighter",
+    military: true, engineType: "afterburner", price: 560000,
+    maxKmh: 1320, cruiseKmh: 980, stallKmh: 120, takeoffKmh: 155, accel: 62,
+    turnRate: 1.35, pitchRate: 1.82, rollRate: 3.15,
+    amphibious: false, retractableGear: true, vtol: true,
+    wingspan: 13.8, length: 17.8, gearHeight: 2.20,
+    fuelCapacity: 6800, fuelBurnPerSec: 4.8, maxHp: 165,
+    bodyColor: "#1f2937", accentColor: "#00e5ff",
+    cannonName: "25mm GAU-22 Rotary", cannonCal: 25, cannonRpm: 900, ammoCannon: 360,
+    ordnanceName: "EINHEIT AAM / AGM Seekers", ordnanceType: "missile", ammoOrdnance: 16,
+    aamName: "EINHEIT-AA Seeker", ammoAAM: 8, agmName: "EINHEIT-AG Anti-Armor", ammoAGM: 8, flaresMax: 60,
+    armor: { front: 32, sideFront: 26, sideRear: 20, rear: 18, roof: 22, belly: 30, turret: 28, label: "Composite Stealth Titanium-Ceramic (18–32mm)" },
+    desc: "Southern Defense Pact flagship! Press [V] for VTOL Hover Mode, lock targets with [Shift], & launch 8× AAM + 8× AGM smart missiles!"
+  }
+};
+KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "su25", "f15e", "su34", "falke140"];
+
+// ============================================================================
+// v19.0 RANKS (10 TIERS WITH REAL PERKS) & 24 ACHIEVEMENTS
+// ============================================================================
+KK.RANKS = [
+  { level: 1,  xp: 0,     title: "Oblast Rookie",        badge: "🥉", color: "#94a3b8", contractBonus: 0.00, discount: 0.00, perk: "Starter Mosin-Nagant (35 rds)" },
+  { level: 2,  xp: 250,   title: "Mud Runner",           badge: "🛞", color: "#a3e635", contractBonus: 0.05, discount: 0.00, perk: "+5% Contract Payouts" },
+  { level: 3,  xp: 650,   title: "Frontier Courier",     badge: "📦", color: "#34d399", contractBonus: 0.08, discount: 0.05, perk: "+8% Contracts • -5% Shop/Repair Costs" },
+  { level: 4,  xp: 1200,  title: "Convoy Driver",        badge: "🚛", color: "#22d3ee", contractBonus: 0.12, discount: 0.08, perk: "+12% Contracts • -8% Costs" },
+  { level: 5,  xp: 2000,  title: "Bush Pilot",           badge: "🛩", color: "#38bdf8", contractBonus: 0.15, discount: 0.10, perk: "+15% Contracts • -10% Hangar & Boat Prices" },
+  { level: 6,  xp: 3100,  title: "Cryptid Hunter",       badge: "🎯", color: "#f59e0b", contractBonus: 0.18, discount: 0.12, perk: "+18% Contracts • -12% Costs & Ammo" },
+  { level: 7,  xp: 4500,  title: "Iron Ring Veteran",    badge: "🛡", color: "#fb923c", contractBonus: 0.20, discount: 0.15, perk: "+20% Contracts • -15% Garage & Hangar" },
+  { level: 8,  xp: 6300,  title: "Wing Commander",       badge: "✈", color: "#c084fc", contractBonus: 0.24, discount: 0.18, perk: "+24% Contracts • -18% Costs" },
+  { level: 9,  xp: 8600,  title: "Silver Directive Ace", badge: "⭐", color: "#f43f5e", contractBonus: 0.28, discount: 0.22, perk: "+28% Contracts • -22% Costs" },
+  { level: 10, xp: 12000, title: "Archipelago Legend",   badge: "👑", color: "#ffd166", contractBonus: 0.35, discount: 0.25, perk: "+35% All Payouts • -25% All Costs • Gold Crown" }
+];
+
+KK.ACHIEVEMENTS = [
+  // Aviation (v19.0)
+  { id: "first_flight",     cat: "Aviation",    name: "Cleared for Takeoff",   icon: "🛫", xp: 180, cash: 5000,  desc: "Lift off from any airstrip in an aircraft." },
+  { id: "butter_landing",   cat: "Aviation",    name: "Butter Landing",        icon: "🛬", xp: 240, cash: 7500,  desc: "Touch down smoothly after reaching 60m+ altitude." },
+  { id: "water_skimmer",    cat: "Aviation",    name: "Water Skimmer",         icon: "🌊", xp: 260, cash: 8000,  desc: "Land the Pelikan Floatplane on open water." },
+  { id: "supersonic",       cat: "Aviation",    name: "Sound Barrier Shattered",icon: "⚡", xp: 400, cash: 18000, desc: "Break Mach 1 (1,225+ km/h) in a military jet." },
+  { id: "sky_artist",       cat: "Aviation",    name: "Sky Painter",           icon: "🌈", xp: 140, cash: 3500,  desc: "Activate colored aerobatic smoke [,] in flight." },
+  { id: "flare_show",       cat: "Aviation",    name: "Angel Wings",           icon: "🎇", xp: 160, cash: 4000,  desc: "Deploy countermeasure flares [B] in a military warplane." },
+  { id: "vtol_ace",         cat: "Aviation",    name: "Hover Ace",             icon: "🛸", xp: 300, cash: 12000, desc: "Engage VTOL Hover Mode [V] in the Falke-140." },
+  { id: "burj_flyby",       cat: "Aviation",    name: "Tower Buzz",            icon: "🏙", xp: 320, cash: 15000, desc: "Fly past the 828m Burj Mahiba spire in Zolotoy City." },
+  { id: "air_strike",       cat: "Aviation",    name: "Danger Close",          icon: "🎯", xp: 350, cash: 16000, desc: "Fire autocannon or missiles from a military warplane." },
+  // Exploration & Driving
+  { id: "first_delivery",   cat: "Driving",     name: "First Haul",            icon: "📦", xp: 150, cash: 3000,  desc: "Complete your first cargo delivery contract." },
+  { id: "veteran_hauler",   cat: "Driving",     name: "Oblast Logistics",      icon: "🚛", xp: 420, cash: 15000, desc: "Complete 5 delivery contracts." },
+  { id: "speed_demon",      cat: "Driving",     name: "200 km/h Autobahn",     icon: "🏎", xp: 220, cash: 6000,  desc: "Hit 200+ km/h on land." },
+  { id: "island_hopper",    cat: "Exploration", name: "Island Hopper",         icon: "🏝", xp: 300, cash: 10000, desc: "Visit at least 3 distinct islands of the archipelago." },
+  { id: "archipelago_tour", cat: "Exploration", name: "Master Explorer",       icon: "🧭", xp: 600, cash: 30000, desc: "Visit 6 or more islands across the 200 km map." },
+  { id: "zolotoy_airport",  cat: "Exploration", name: "Zolotoy International", icon: "✈", xp: 200, cash: 6000,  desc: "Arrive at the massive Zolotoy International Airport." },
+  { id: "stash_hunter",     cat: "Exploration", name: "Treasure Raider",       icon: "💰", xp: 240, cash: 5000,  desc: "Claim any secret treasure stash landmark." },
+  // Combat & Character
+  { id: "mosin_shot",       cat: "Combat",      name: "Frontier Marksman",     icon: "🔫", xp: 140, cash: 3000,  desc: "Equip a firearm from [E] Inventory and fire a shot." },
+  { id: "armory_collector", cat: "Combat",      name: "Oblast Armory",         icon: "🧰", xp: 320, cash: 12000, desc: "Own 3 or more firearms from the Town Gun Shop." },
+  { id: "armor_inspector",  cat: "Combat",      name: "Ballistics Analyst",    icon: "🛡", xp: 120, cash: 2500,  desc: "Inspect vehicle or aircraft armor with [;]." },
+  { id: "social_emote",     cat: "Social",      name: "Friendly Courier",      icon: "👋", xp: 100, cash: 2000,  desc: "Perform an on-foot emote via the Radial Circle." },
+  // Naval & Wealth
+  { id: "sea_captain",      cat: "Naval",       name: "Sea Captain",           icon: "⚓", xp: 200, cash: 6000,  desc: "Take the helm of any boat or hovercraft." },
+  { id: "collector_fleet",  cat: "Wealth",      name: "Garage Mogul",          icon: "🔑", xp: 360, cash: 15000, desc: "Own 4 or more vehicles in your fleet." },
+  { id: "air_baron",        cat: "Wealth",      name: "Aviation Baron",        icon: "🛩", xp: 500, cash: 25000, desc: "Own 3 or more aircraft in your Hangar." },
+  { id: "millionaire",      cat: "Wealth",      name: "Savanna Tycoon",        icon: "💎", xp: 750, cash: 50000, desc: "Hold $1,000,000 or more in cash." },
+  // v20.0 GTA-Oblast Mayhem, Militsiya Pursuits, Heists & Survival (18 New Achievements!)
+  { id: "wanted_1",         cat: "Outlaw",      name: "Oblast Troublemaker",   icon: "🚨", xp: 120, cash: 2000,  desc: "Attract your first Soviet Militsiya Wanted Star (★)." },
+  { id: "wanted_3",         cat: "Outlaw",      name: "OMON Most Wanted",      icon: "🚓", xp: 260, cash: 6500,  desc: "Escalate to a 3-Star (★★★) OMON BTR-80 pursuit." },
+  { id: "wanted_5",         cat: "Outlaw",      name: "Public Enemy #1",       icon: "☠️", xp: 550, cash: 22000, desc: "Reach maximum 5-Star (★★★★★) heat and summon the Spetsnaz T-72B!" },
+  { id: "escape_militia",   cat: "Outlaw",      name: "Ghost of the Oblast",   icon: "💨", xp: 240, cash: 7500,  desc: "Successfully outrun and evade an active Soviet Militsiya pursuit." },
+  { id: "pay_n_spray",      cat: "Outlaw",      name: "Fresh Coat, New Identity",icon: "🎨", xp: 180, cash: 4000, desc: "Clear an active Wanted Level by respraying your car at a Town Garage." },
+  { id: "first_holdup",     cat: "Outlaw",      name: "Armory Bandit",         icon: "💰", xp: 300, cash: 9000,  desc: "Complete a Village Armory Vault Holdup [H] and bag the cash." },
+  { id: "heist_master",     cat: "Outlaw",      name: "Mastermind of Kamenka", icon: "🏦", xp: 620, cash: 28000, desc: "Complete 3 Village Armory Vault Holdups." },
+  { id: "cop_breaker",      cat: "Combat",      name: "Cruiser Crusher",       icon: "💥", xp: 200, cash: 5000,  desc: "Disable a pursuing Soviet Militsiya Suzuki Jimny." },
+  { id: "btr_killer",       cat: "Combat",      name: "BTR Buster",            icon: "🔥", xp: 360, cash: 14000, desc: "Destroy an armored OMON BTR-80 patrol vehicle." },
+  { id: "tank_duelist",     cat: "Combat",      name: "Spetsnaz Slayer",       icon: "🛡️", xp: 680, cash: 32000, desc: "Disable a 5-Star Spetsnaz T-72B Tank Interceptor!" },
+  { id: "bounty_hunter",    cat: "Combat",      name: "Oblast Bounty Hunter",  icon: "🎯", xp: 340, cash: 12000, desc: "Claim a live Multiplayer Bounty on another driver." },
+  { id: "pvp_marksman",     cat: "Combat",      name: "Duelist of the Steppe", icon: "⚔️", xp: 280, cash: 8500,  desc: "Eliminate another player in multiplayer combat." },
+  { id: "insane_stunt",     cat: "Driving",     name: "Gravity Optional",      icon: "🚀", xp: 260, cash: 8000,  desc: "Land a massive 40m+ Insane Stunt Jump in any vehicle." },
+  { id: "skydiver_ace",     cat: "Aviation",    name: "Airborne Desantnik",    icon: "🪂", xp: 220, cash: 6500,  desc: "Eject mid-flight and touch down safely under your parachute canopy." },
+  { id: "shell_shocked",    cat: "Survival",    name: "Ears Still Ringing",    icon: "🔔", xp: 150, cash: 3000,  desc: "Survive a close-range blast or bullet crack with tinnitus shell shock." },
+  { id: "wasted_first",     cat: "Survival",    name: "Clinic Regular",        icon: "🏥", xp: 100, cash: 1500,  desc: "Experience your first WASTED ragdoll recovery at an Oblast Garage." },
+  { id: "busted_first",     cat: "Survival",    name: "Hands Behind Your Back",icon: "⛓️", xp: 100, cash: 1500,  desc: "Get cornered and BUSTED by the Soviet Militsiya." },
+  { id: "self_sabotage",    cat: "Survival",    name: "Check Your Safety!",    icon: "🛞", xp: 140, cash: 2500,  desc: "Accidentally shoot out a tire on your own parked vehicle." }
+];
 
 // ============================================================================
 // HITCHABLE TRAILERS (Press [1] to Hitch / Unhitch, or spawn at Dock/Garage!)

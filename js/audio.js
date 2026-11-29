@@ -1,5 +1,5 @@
 // ============================================================================
-// js/audio.js (v7) — Warm, Headphone-Safe 13-Engine Synth, Low-Pitch Turbine
+// js/audio.js (v7) â€” Warm, Headphone-Safe 13-Engine Synth, Low-Pitch Turbine
 // Breath, Crisp "STUTUTUTU" BOV Flutter & Master Safety Limiter!
 // ============================================================================
 window.KK = window.KK || {};
@@ -26,7 +26,7 @@ KK.AudioEngine = class AudioEngine {
     const n = 256, curve = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const x = (i * 2) / n - 1;
-      // Soft analog tanh saturation — adds warm harmonics without harsh digital buzzing!
+      // Soft analog tanh saturation â€” adds warm harmonics without harsh digital buzzing!
       curve[i] = Math.tanh(x * (1.0 + amount * 0.14));
     }
     return curve;
@@ -49,7 +49,7 @@ KK.AudioEngine = class AudioEngine {
     this.master = this.ctx.createGain();
     this.master.gain.value = this.volume * 0.58;
 
-    // Scoop out the fatiguing 2.8kHz–4.5kHz ear-piercing band
+    // Scoop out the fatiguing 2.8kHzâ€“4.5kHz ear-piercing band
     this.masterNotch = this.ctx.createBiquadFilter();
     this.masterNotch.type = "peaking";
     this.masterNotch.frequency.value = 3400;
@@ -184,7 +184,7 @@ KK.AudioEngine = class AudioEngine {
     this.turboAirGain.connect(this.master);
     this.turboAirSrc.start();
 
-    // Very soft, low-pitched turbine hum (420–920 Hz max, ultra-low volume so it NEVER whines!)
+    // Very soft, low-pitched turbine hum (420â€“920 Hz max, ultra-low volume so it NEVER whines!)
     this.turboHumOsc = this.ctx.createOscillator();
     this.turboHumOsc.type = "sine";
     this.turboHumOsc.frequency.value = 520;
@@ -431,7 +431,7 @@ KK.AudioEngine = class AudioEngine {
     let freqA = 340, freqB = 415, gainTarget = 0, statTarget = 0, lowCut = 900 + prox * 1700;
 
     if (state === "distant_broadcast") {
-      // MOOD 1 — EERIE DISTANT CIVIL-DEFENSE DRONE (slow ghostly swell + haunting pitch drift!)
+      // MOOD 1 â€” EERIE DISTANT CIVIL-DEFENSE DRONE (slow ghostly swell + haunting pitch drift!)
       this.shPhase += dt * 0.48;
       const swell = 0.5 + 0.5 * Math.sin(this.shPhase);
       const drift = Math.sin(this.shPhase * 3.1) * 14 + Math.sin(this.shPhase * 7.3) * 5;
@@ -440,7 +440,7 @@ KK.AudioEngine = class AudioEngine {
       gainTarget = (0.15 + swell * 0.15) * Math.max(0.28, prox);
       statTarget = (0.08 + (1 - swell) * 0.06) * Math.max(0.28, prox);
     } else if (state === "stalk") {
-      // MOOD 2 — CREEPY ALTERNATING TWO-TONE WARBLE (warped Soviet emergency broadcast!)
+      // MOOD 2 â€” CREEPY ALTERNATING TWO-TONE WARBLE (warped Soviet emergency broadcast!)
       this.shPhase += dt * 1.65;
       const hiLo = Math.tanh(Math.sin(this.shPhase) * 3.5);
       const warp = Math.sin(this.shPhase * 5.7) * 11;
@@ -449,7 +449,7 @@ KK.AudioEngine = class AudioEngine {
       gainTarget = (0.30 + 0.08 * Math.abs(hiLo)) * Math.max(0.35, prox);
       statTarget = 0.14 * Math.max(0.35, prox);
     } else if (state === "strike") {
-      // MOOD 3 — FRANTIC SCREAMING AIR-RAID TORNADO SIREN (Dominates rain & engines!)
+      // MOOD 3 â€” FRANTIC SCREAMING AIR-RAID TORNADO SIREN (Dominates rain & engines!)
       this.shPhase += dt * 2.45;
       const wail = 0.5 + 0.5 * Math.sin(this.shPhase);
       const trem = Math.sin(this.shPhase * 11.0) * 18;
@@ -459,7 +459,7 @@ KK.AudioEngine = class AudioEngine {
       statTarget = 0.22 * Math.max(0.45, prox);
       lowCut = 1500 + prox * 1500;
     } else {
-      // Fleeing — dying descending power-down siren groan!
+      // Fleeing â€” dying descending power-down siren groan!
       this.shPhase += dt * 0.8;
       freqA = 240 + Math.sin(this.shPhase) * 45;
       freqB = freqA * 1.14;
@@ -540,7 +540,7 @@ KK.AudioEngine = class AudioEngine {
     const cScale = Math.pow(cal / 125.0, 0.85);
     const peak = Math.min(1.65, 1.15 * cScale);
 
-    // 1. STAGE 1 ("KRAK!"): Violent saturated supersonic muzzle shockwave (0–95ms)
+    // 1. STAGE 1 ("KRAK!"): Violent saturated supersonic muzzle shockwave (0â€“95ms)
     const crackBuf = this._noiseBuffer(0.18);
     const crackSrc = this.ctx.createBufferSource(); crackSrc.buffer = crackBuf;
     const crackBp = this.ctx.createBiquadFilter(); crackBp.type = "bandpass";
@@ -553,7 +553,7 @@ KK.AudioEngine = class AudioEngine {
     crackSrc.connect(crackBp); crackBp.connect(crackGain); crackGain.connect(out);
     crackSrc.start(now);
 
-    // 2. STAGE 2 ("THOOM!"): Chest-crushing dual-oscillator sub-bass pressure wave (12ms–950ms)
+    // 2. STAGE 2 ("THOOM!"): Chest-crushing dual-oscillator sub-bass pressure wave (12msâ€“950ms)
     const sub1 = this.ctx.createOscillator(); sub1.type = "sine";
     sub1.frequency.setValueAtTime(145 / Math.sqrt(cScale), now + 0.01);
     sub1.frequency.exponentialRampToValueAtTime(24, now + 0.78 * cScale);
@@ -693,7 +693,7 @@ KK.AudioEngine = class AudioEngine {
     osc.connect(g); g.connect(this.weaponBus || this.master); osc.start(t); osc.stop(t + 0.32);
   }
 
-  // UVB-76 "THE BUZZER" — Faint Soviet Military Shortwave Numbers-Station Signal (< 3,000 m of Secret Camp!)
+  // UVB-76 "THE BUZZER" â€” Faint Soviet Military Shortwave Numbers-Station Signal (< 3,000 m of Secret Camp!)
   // Mostly masked by a running engine; kill ignition [I] to triangulate hot/cold by ear!
   // ICONIC SOVIET BM-21 "GRAD" / KATYUSHA SCREECHING 122mm ROCKET LAUNCH!
   // v14.3.2 LOUD, SCARY, NATURAL BM-21 GRAD 122mm ROCKET LAUNCH ("Stalin's Organ" Tearing Roar + Tube Ignition!)
@@ -893,11 +893,11 @@ KK.AudioEngine = class AudioEngine {
     }
   }
 
-  // v17.9 2-SECOND CONCUSSION EAR-RINGING (NO SCREEN FLASH — 100% EPILEPSY-SAFE!)
+  // v17.9 2-SECOND CONCUSSION EAR-RINGING (NO SCREEN FLASH â€” 100% EPILEPSY-SAFE!)
   playConcussionMuffle() {
     if (!this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
-    // Real 2-second muffled-hearing lowpass sweep on masterLP (zero screen flash — epilepsy-safe!)
+    // Real 2-second muffled-hearing lowpass sweep on masterLP (zero screen flash â€” epilepsy-safe!)
     if (this.masterLP) {
       this.masterLP.frequency.cancelScheduledValues(now);
       this.masterLP.frequency.setValueAtTime(3200, now);
@@ -1666,7 +1666,7 @@ KK.AudioEngine = class AudioEngine {
     const now = this.ctx.currentTime;
     const dur = 4.6;
     const v = Math.min(1.25, 0.42 + prox * 0.85);
-    // Exact 140A4 Schreckensfürst chord intervals (sub A, root A, detuned growl, fifth E, eerie dark Bb) lowered 20% for colossal 68m scale!
+    // Exact 140A4 SchreckensfÃ¼rst chord intervals (sub A, root A, detuned growl, fifth E, eerie dark Bb) lowered 20% for colossal 68m scale!
     const voices = [
       [44.0,  "sine",     0.95],
       [88.0,  "sawtooth", 0.55],
@@ -1914,9 +1914,125 @@ KK.AudioEngine = class AudioEngine {
     }
   }
 
+  // v18.5 OSTROV TROPIKA LAYERED TROPICAL SOUNDSCAPE (Cicadas & Tree Frogs, Stilt Waves,
+  // Chugging Fishing-Boat Diesels, Faint Gamelan Pentatonic Chimes & Volcanic Sub-Bass Rumble!)
+  updateTropicalAmbience(dt, tropProx = 0, isNight = false, volcanoProx = 0, harborProx = 0, villageProx = 0) {
+    if (!this.ctx || !this.master || this.muted || tropProx <= 0.02) return;
+    const now = this.ctx.currentTime;
+    const prox = Math.max(0, Math.min(1, tropProx));
+
+    // 1. Cicada & Tree-Frog Dusk/Night Chorus!
+    this._tropCicadaCd = (this._tropCicadaCd || 0.35) - dt;
+    if (this._tropCicadaCd <= 0) {
+      this._tropCicadaCd = (isNight ? 0.32 : 0.95) + Math.random() * (isNight ? 0.45 : 1.1);
+      const cicOsc = this.ctx.createOscillator();
+      cicOsc.type = "triangle";
+      const baseF = isNight ? (3900 + Math.random() * 1400) : (4400 + Math.random() * 900);
+      cicOsc.frequency.setValueAtTime(baseF, now);
+      cicOsc.frequency.setValueAtTime(baseF * 1.04, now + 0.09);
+      cicOsc.frequency.setValueAtTime(baseF * 0.98, now + 0.18);
+      const g = this.ctx.createGain();
+      const vol = (isNight ? 0.028 : 0.014) * prox;
+      g.gain.setValueAtTime(0.0005, now);
+      g.gain.linearRampToValueAtTime(vol, now + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
+      cicOsc.connect(g); g.connect(this.master);
+      cicOsc.start(now); cicOsc.stop(now + 0.30);
+
+      // Rhythmic tropical tree-frog chirp at dusk/night!
+      if (isNight && Math.random() < 0.45) {
+        const fOsc = this.ctx.createOscillator(); fOsc.type = "sine";
+        fOsc.frequency.setValueAtTime(620 + Math.random() * 240, now + 0.05);
+        fOsc.frequency.exponentialRampToValueAtTime(1180 + Math.random() * 200, now + 0.16);
+        const fg = this.ctx.createGain();
+        fg.gain.setValueAtTime(0.0005, now + 0.05);
+        fg.gain.linearRampToValueAtTime(0.026 * prox, now + 0.09);
+        fg.gain.exponentialRampToValueAtTime(0.0005, now + 0.20);
+        fOsc.connect(fg); fg.connect(this.master);
+        fOsc.start(now + 0.05); fOsc.stop(now + 0.22);
+      }
+    }
+
+    // 2. Faint Gamelan-Style Metallic Pentatonic Chimes drifting from Village Plazas!
+    if (villageProx > 0.05) {
+      this._tropGamelanCd = (this._tropGamelanCd || 1.2) - dt;
+      if (this._tropGamelanCd <= 0) {
+        this._tropGamelanCd = 0.65 + Math.random() * 1.15;
+        // Indonesian Slendro pentatonic metallophone ratios!
+        const slendro = [293.66, 330.0, 392.0, 440.0, 523.25, 587.33, 659.25];
+        const f = slendro[Math.floor(Math.random() * slendro.length)];
+        for (const [mult, amp] of [[1.0, 1.0], [2.76, 0.28]]) {
+          const mOsc = this.ctx.createOscillator(); mOsc.type = "sine";
+          mOsc.frequency.setValueAtTime(f * mult, now);
+          const mg = this.ctx.createGain();
+          mg.gain.setValueAtTime(0.032 * villageProx * amp, now);
+          mg.gain.exponentialRampToValueAtTime(0.0004, now + (mult === 1 ? 1.45 : 0.45));
+          mOsc.connect(mg); mg.connect(this.master);
+          mOsc.start(now); mOsc.stop(now + 1.5);
+        }
+      }
+    }
+
+    // 3. Harbor Wooden Fishing-Boat Single-Cylinder Diesel Chug & Stilt Wave Slap!
+    if (harborProx > 0.05) {
+      this._tropBoatChugCd = (this._tropBoatChugCd || 0.22) - dt;
+      if (this._tropBoatChugCd <= 0) {
+        this._tropBoatChugCd = 0.19;
+        const bOsc = this.ctx.createOscillator(); bOsc.type = "sawtooth";
+        bOsc.frequency.setValueAtTime(64, now); bOsc.frequency.exponentialRampToValueAtTime(42, now + 0.09);
+        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 190;
+        const bg = this.ctx.createGain();
+        bg.gain.setValueAtTime(0.030 * harborProx, now);
+        bg.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
+        bOsc.connect(lp); lp.connect(bg); bg.connect(this.master);
+        bOsc.start(now); bOsc.stop(now + 0.12);
+      }
+      this._tropWaveCd = (this._tropWaveCd || 1.8) - dt;
+      if (this._tropWaveCd <= 0) {
+        this._tropWaveCd = 2.2 + Math.random() * 2.0;
+        const wBuf = this._noiseBuffer(0.75);
+        const wSrc = this.ctx.createBufferSource(); wSrc.buffer = wBuf;
+        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 380; bp.Q.value = 1.4;
+        const wg = this.ctx.createGain();
+        wg.gain.setValueAtTime(0.0005, now);
+        wg.gain.linearRampToValueAtTime(0.040 * harborProx, now + 0.22);
+        wg.gain.exponentialRampToValueAtTime(0.0005, now + 0.72);
+        wSrc.connect(bp); bp.connect(wg); wg.connect(this.master); wSrc.start(now);
+      }
+    }
+
+    // 4. Deep Volcanic Sub-Bass Rumble near Gunung Api & Danau Merah!
+    if (volcanoProx > 0.05) {
+      this._tropVolcCd = (this._tropVolcCd || 1.4) - dt;
+      if (this._tropVolcCd <= 0) {
+        this._tropVolcCd = 1.6 + Math.random() * 1.4;
+        const vOsc = this.ctx.createOscillator(); vOsc.type = "triangle";
+        vOsc.frequency.setValueAtTime(34 + Math.random() * 12, now);
+        vOsc.frequency.linearRampToValueAtTime(26, now + 1.35);
+        const vlp = this.ctx.createBiquadFilter(); vlp.type = "lowpass"; vlp.frequency.value = 88;
+        const vg = this.ctx.createGain();
+        vg.gain.setValueAtTime(0.0008, now);
+        vg.gain.linearRampToValueAtTime(0.075 * volcanoProx, now + 0.45);
+        vg.gain.exponentialRampToValueAtTime(0.0008, now + 1.45);
+        vOsc.connect(vlp); vlp.connect(vg); vg.connect(this.master);
+        vOsc.start(now); vOsc.stop(now + 1.5);
+      }
+    }
+  }
+
   updateEnvironment(dt, info) {
     if (!this.started || this.muted) return;
     const t = this.ctx.currentTime;
+    if (this.ambienceEnabled === false) {
+      this.windGain.gain.setTargetAtTime(0, t, 0.15);
+      if (this.hurrWindGain) this.hurrWindGain.gain.setTargetAtTime(0, t, 0.15);
+      if (this.hurrSubGain) this.hurrSubGain.gain.setTargetAtTime(0, t, 0.15);
+      if (this.dreadGain) this.dreadGain.gain.setTargetAtTime(0, t, 0.15);
+      if (this.riverGain) this.riverGain.gain.setTargetAtTime(0, t, 0.15);
+      if (this.sandGain) this.sandGain.gain.setTargetAtTime(0, t, 0.15);
+      if (this.envSubGain) this.envSubGain.gain.setTargetAtTime(0, t, 0.15);
+      return;
+    }
     this.windPhase += dt * 0.45;
     const gust = 0.72 + 0.28 * Math.sin(this.windPhase) + 0.16 * Math.sin(this.windPhase * 2.3);
 
@@ -2012,11 +2128,20 @@ KK.AudioEngine = class AudioEngine {
     const inSanctuary = !!(info && info.inSanctuary);
     const threatNear = !!(info && info.threatNear);
     // Birds go DEAD SILENT when a cryptid is stalking nearby or a hurricane/abyssal threat looms!
-    if (!underwater && !threatNear && hurrInt < 0.1 && seaDread < 0.2 && !(info && info.isNight) && (weather === "clear" || weather === "overcast") && (biomes.taiga > 0.28 || biomes.rust > 0.45 || inSanctuary)) {
-      this.birdTimer -= dt;
-      if (this.birdTimer <= 0) {
-        this.birdTimer = 6.5 + Math.random() * 11.0;
-        this._playForestChirp();
+    if (!underwater && !threatNear && hurrInt < 0.1 && seaDread < 0.2 && (weather === "clear" || weather === "overcast")) {
+      if (!(info && info.isNight) && (biomes.taiga > 0.28 || biomes.rust > 0.45 || inSanctuary)) {
+        this.birdTimer -= dt;
+        if (this.birdTimer <= 0) {
+          this.birdTimer = 6.5 + Math.random() * 11.0;
+          this._playForestChirp();
+        }
+      } else if (info && info.isNight && spdKmh < 35 && alt < 95 && biomes.mountains < 0.55) {
+        // Gentle night cricket pulse on quiet rural/forest nights!
+        this._cricketTimer = (this._cricketTimer || 4.0) - dt;
+        if (this._cricketTimer <= 0) {
+          this._cricketTimer = 4.2 + Math.random() * 5.8;
+          this._playNightCrickets();
+        }
       }
     }
 
@@ -2028,6 +2153,27 @@ KK.AudioEngine = class AudioEngine {
         this.eerieTimer = 20.0 + Math.random() * 28.0;
         this.playRandomAtmosphericCue(biomes, !!(info && info.isNight));
       }
+    }
+  }
+
+  // Gentle rhythmic Siberian night crickets (low CPU, filtered sine pulses!)
+  _playNightCrickets() {
+    if (!this.started || this.muted || this.ambienceEnabled === false) return;
+    const t = this.ctx.currentTime;
+    const chirps = 3 + Math.floor(Math.random() * 3);
+    const baseF = 3850 + Math.random() * 480;
+    for (let i = 0; i < chirps; i++) {
+      const st = t + i * 0.14;
+      const osc = this.ctx.createOscillator();
+      osc.type = "sine";
+      osc.frequency.setValueAtTime(baseF, st);
+      osc.frequency.linearRampToValueAtTime(baseF + 140, st + 0.055);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.0001, st);
+      g.gain.linearRampToValueAtTime(0.011, st + 0.012);
+      g.gain.exponentialRampToValueAtTime(0.0001, st + 0.085);
+      osc.connect(g); g.connect(this.master);
+      osc.start(st); osc.stop(st + 0.09);
     }
   }
 
@@ -2353,7 +2499,7 @@ KK.AudioEngine = class AudioEngine {
         // Smooth rushing air intake whoosh (620 - 1180 Hz bandpass)
         this.turboAirFilter.frequency.setTargetAtTime(620 + bNorm * 540, t, 0.06);
         this.turboAirGain.gain.setTargetAtTime(bNorm * (isTT ? 0.075 : 0.052) * volScale, t, 0.06);
-        // Very quiet, low-pitched warm turbine hum (420 - 820 Hz MAX — never shrill!)
+        // Very quiet, low-pitched warm turbine hum (420 - 820 Hz MAX â€” never shrill!)
         this.turboHumOsc.frequency.setTargetAtTime(420 + bNorm * 390, t, 0.06);
         this.turboHumGain.gain.setTargetAtTime(bNorm * (isTT ? 0.026 : 0.016) * volScale, t, 0.06);
       } else {
@@ -2538,7 +2684,7 @@ KK.AudioEngine = class AudioEngine {
       const st = t + i * (isTT ? 0.062 : 0.072);
       const decay = Math.pow(0.84, i);
 
-      // Warm mid-range air chop ("stu-tu-tu-tu") — tuned around 950–1550 Hz so it's punchy & NEVER harsh!
+      // Warm mid-range air chop ("stu-tu-tu-tu") â€” tuned around 950â€“1550 Hz so it's punchy & NEVER harsh!
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuf;
       const flt = this.ctx.createBiquadFilter();
@@ -2574,7 +2720,7 @@ KK.AudioEngine = class AudioEngine {
     }
   }
 
-  // v16.1 Surface-Aware Tire Slip Audio (1 Pooled Bandpass Filter — 0 GC!)
+  // v16.1 Surface-Aware Tire Slip Audio (1 Pooled Bandpass Filter â€” 0 GC!)
   updateTireSlip(slip, speedKmh, surface = "tarmac") {
     if (!this.ctx || !this.master || !this.noiseBuf) return;
     if (!this._slipGain) {
@@ -2652,7 +2798,7 @@ KK.AudioEngine = class AudioEngine {
       g.gain.setValueAtTime(0.01, t); g.gain.linearRampToValueAtTime(0.55, t + 0.25); g.gain.exponentialRampToValueAtTime(0.001, t + 1.85);
       osc.connect(g); g.connect(this.weaponBus || this.master); osc.start(t); osc.stop(t + 1.9);
     } else if (kind === "sirenhead") {
-      // DOMINANT dual-horn air-raid siren wail — clearly louder than rain & twin-turbo engines (master limiter keeps it headphone-safe!)
+      // DOMINANT dual-horn air-raid siren wail â€” clearly louder than rain & twin-turbo engines (master limiter keeps it headphone-safe!)
       for (const [ratio, fPeak] of [[1.0, 640], [1.22, 760]]) {
         const osc = this.ctx.createOscillator(); osc.type = "sawtooth";
         osc.frequency.setValueAtTime(280 * ratio, t);
@@ -2894,5 +3040,579 @@ KK.AudioEngine = class AudioEngine {
       const g = this.ctx.createGain(); g.gain.setValueAtTime(0.15, t + idx * 0.08); g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.08 + 0.25);
       osc.connect(g); g.connect(this.weaponBus || this.master); osc.start(t + idx * 0.08); osc.stop(t + idx * 0.08 + 0.27);
     });
+  }
+
+  // ==========================================================================
+  // v19.0 AVIATION AUDIO ENGINE:
+  // • Comfortable muffled cabin prop/turbine hum for the pilot (NEVER ear-splitting!)
+  // • THUNDEROUS external Doppler-shifted jet/afterburner flyover roar for bystanders!
+  // • Gear hydraulics, flare pop, stall beep, aircraft cannon & achievement fanfare!
+  // ==========================================================================
+  _ensurePlaneNodes() {
+    if (this._planeNodes || !this.started) return;
+    const ctx = this.ctx;
+
+    // 1. Local Pilot Engine (Propeller + Smooth Turbine + Wind Rush)
+    const propOsc = ctx.createOscillator(); propOsc.type = "sawtooth"; propOsc.frequency.value = 48;
+    const propSub = ctx.createOscillator(); propSub.type = "triangle"; propSub.frequency.value = 24;
+    const propFlt = ctx.createBiquadFilter(); propFlt.type = "lowpass"; propFlt.frequency.value = 260;
+    const propGain = ctx.createGain(); propGain.gain.value = 0.0;
+    propOsc.connect(propFlt); propSub.connect(propFlt); propFlt.connect(propGain); propGain.connect(this.master);
+    propOsc.start(); propSub.start();
+
+    const jetNoise = ctx.createBufferSource(); jetNoise.buffer = this.noiseBuf; jetNoise.loop = true;
+    const jetFlt = ctx.createBiquadFilter(); jetFlt.type = "bandpass"; jetFlt.frequency.value = 340; jetFlt.Q.value = 0.85;
+    const jetGain = ctx.createGain(); jetGain.gain.value = 0.0;
+    jetNoise.connect(jetFlt); jetFlt.connect(jetGain); jetGain.connect(this.master);
+    jetNoise.start();
+
+    const turbOsc = ctx.createOscillator(); turbOsc.type = "sine"; turbOsc.frequency.value = 420;
+    const turbGain = ctx.createGain(); turbGain.gain.value = 0.0;
+    turbOsc.connect(turbGain); turbGain.connect(this.master);
+    turbOsc.start();
+
+    // 2. External / Bystander THUNDEROUS Doppler Flyover Engine!
+    const flyNoise = ctx.createBufferSource(); flyNoise.buffer = this.noiseBuf; flyNoise.loop = true;
+    const flyFlt = ctx.createBiquadFilter(); flyFlt.type = "bandpass"; flyFlt.frequency.value = 720; flyFlt.Q.value = 0.65;
+    const flySub = ctx.createOscillator(); flySub.type = "sawtooth"; flySub.frequency.value = 76;
+    const flySubFlt = ctx.createBiquadFilter(); flySubFlt.type = "lowpass"; flySubFlt.frequency.value = 220;
+    const flyGain = ctx.createGain(); flyGain.gain.value = 0.0;
+    const flyPan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    flyNoise.connect(flyFlt); flyFlt.connect(flyGain);
+    flySub.connect(flySubFlt); flySubFlt.connect(flyGain);
+    if (flyPan) { flyGain.connect(flyPan); flyPan.connect(this.master); }
+    else { flyGain.connect(this.master); }
+    flyNoise.start(); flySub.start();
+
+    this._planeNodes = {
+      propOsc, propSub, propFlt, propGain,
+      jetNoise, jetFlt, jetGain, turbOsc, turbGain,
+      flyNoise, flyFlt, flySub, flySubFlt, flyGain, flyPan
+    };
+  }
+
+  updatePlaneEngine(plane, camMode = 0, dt = 0.016) {
+    if (!this.started) return;
+    this._ensurePlaneNodes();
+    const n = this._planeNodes;
+    if (!n) return;
+    const t = this.ctx.currentTime;
+    if (!plane || this.muted) {
+      n.propGain.gain.setTargetAtTime(0, t, 0.12);
+      n.jetGain.gain.setTargetAtTime(0, t, 0.12);
+      n.turbGain.gain.setTargetAtTime(0, t, 0.12);
+      return;
+    }
+
+    const sp = plane.spec || {};
+    const thr = Math.max(0, Math.min(1.2, plane.throttle || 0));
+    const spdNorm = Math.min(1.2, (plane.speedKmh || 0) / Math.max(200, sp.maxKmh || 400));
+    const isCockpit = (camMode === 1);
+    // Pilot cockpit is cozy & muffled; exterior chase cam opens up the soundstage without hurting ears!
+    const cabinAtten = isCockpit ? 0.56 : 0.92;
+    const cutoffMult = isCockpit ? 0.55 : 1.0;
+
+    if (sp.engineType === "prop") {
+      // Warm radial propeller rumble — smooth & pleasant to pilot!
+      const baseFreq = 36 + thr * 68 + spdNorm * 18;
+      n.propOsc.frequency.setTargetAtTime(baseFreq, t, 0.08);
+      n.propSub.frequency.setTargetAtTime(baseFreq * 0.5, t, 0.08);
+      n.propFlt.frequency.setTargetAtTime((210 + thr * 280) * cutoffMult, t, 0.08);
+      n.propGain.gain.setTargetAtTime((0.06 + thr * 0.085) * cabinAtten, t, 0.08);
+      // Soft airflow rush
+      n.jetFlt.frequency.setTargetAtTime(280 + spdNorm * 320, t, 0.1);
+      n.jetGain.gain.setTargetAtTime((0.018 + spdNorm * 0.045) * cabinAtten, t, 0.1);
+      n.turbGain.gain.setTargetAtTime(0, t, 0.1);
+    } else {
+      // Smooth jet turbine whine + refined cabin roar (no harsh ear-piercing screech!)
+      const isAB = (sp.engineType === "afterburner" && thr > 0.86);
+      n.propOsc.frequency.setTargetAtTime(52 + thr * 44, t, 0.1);
+      n.propSub.frequency.setTargetAtTime(28 + thr * 22, t, 0.1);
+      n.propFlt.frequency.setTargetAtTime((150 + thr * 140) * cutoffMult, t, 0.1);
+      n.propGain.gain.setTargetAtTime((0.04 + thr * 0.07 + (isAB ? 0.045 : 0)) * cabinAtten, t, 0.1);
+
+      n.jetFlt.frequency.setTargetAtTime((240 + thr * 480 + spdNorm * 220) * cutoffMult, t, 0.08);
+      n.jetGain.gain.setTargetAtTime((0.055 + thr * 0.105 + (isAB ? 0.055 : 0)) * cabinAtten, t, 0.08);
+
+      // Gentle turbine spool whistle (kept soft & smooth!)
+      n.turbOsc.frequency.setTargetAtTime(340 + thr * 520, t, 0.12);
+      n.turbGain.gain.setTargetAtTime((0.012 + thr * 0.022) * cabinAtten, t, 0.12);
+    }
+  }
+
+  // THUNDEROUS EXTERNAL FLYOVER DOPPLER ROAR for bystanders near any passing plane!
+  updateRemotePlaneFlyovers(planesList, listenerPos, listenerRight, dt = 0.016) {
+    if (!this.started) return;
+    this._ensurePlaneNodes();
+    const n = this._planeNodes;
+    if (!n || this.muted || !planesList || planesList.length === 0) {
+      if (n) n.flyGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
+      return;
+    }
+
+    let best = null, bestScore = 0;
+    for (let i = 0; i < planesList.length; i++) {
+      const p = planesList[i];
+      if (!p) continue;
+      const dx = (p.gx || 0) - listenerPos.x;
+      const dy = (p.gy || 0) - listenerPos.y;
+      const dz = (p.gz || 0) - listenerPos.z;
+      const dist = Math.hypot(dx, dy, dz);
+      if (dist > 1400) continue;
+      const spd = Math.hypot(p.vx || 0, p.vy || 0, p.vz || 0);
+      const isJet = p.engineType !== "prop";
+      const score = (1.0 - dist / 1400) * (isJet ? 1.6 : 0.9) * (0.4 + Math.min(1.5, spd / 120));
+      if (score > bestScore) { bestScore = score; best = { p, dx, dy, dz, dist, spd, isJet }; }
+    }
+
+    const t = this.ctx.currentTime;
+    if (!best) {
+      n.flyGain.gain.setTargetAtTime(0, t, 0.15);
+      return;
+    }
+
+    // Real Doppler shift: approaching = higher pitch, receding = deep thunderous roar!
+    const dist = Math.max(8, best.dist);
+    const ux = best.dx / dist, uy = best.dy / dist, uz = best.dz / dist;
+    const radialVel = (best.p.vx || 0) * ux + (best.p.vy || 0) * uy + (best.p.vz || 0) * uz;
+    // radialVel < 0 means approaching!
+    const doppler = Math.max(0.58, Math.min(1.55, 340 / Math.max(120, 340 + radialVel * 0.95)));
+    const prox = Math.pow(Math.max(0, 1.0 - dist / 1350), 1.65);
+    const spdFactor = Math.min(1.4, 0.35 + best.spd / 140);
+    // LOUD & AWESOME for bystanders when a warplane buzzes right over them!
+    const gainVal = Math.min(0.88, prox * spdFactor * (best.isJet ? 0.92 : 0.48));
+
+    n.flyFlt.frequency.setTargetAtTime((best.isJet ? 780 : 320) * doppler, t, 0.06);
+    n.flySub.frequency.setTargetAtTime((best.isJet ? 88 : 54) * doppler, t, 0.06);
+    n.flySubFlt.frequency.setTargetAtTime((best.isJet ? 360 : 180) * doppler, t, 0.06);
+    n.flyGain.gain.setTargetAtTime(gainVal, t, 0.06);
+    if (n.flyPan && listenerRight) {
+      const pan = Math.max(-0.92, Math.min(0.92, ux * listenerRight.x + uz * listenerRight.z));
+      n.flyPan.pan.setTargetAtTime(pan, t, 0.06);
+    }
+  }
+
+  playLandingGear(extending = true) {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(); osc.type = "sawtooth";
+    osc.frequency.setValueAtTime(extending ? 160 : 240, t);
+    osc.frequency.linearRampToValueAtTime(extending ? 95 : 310, t + 0.42);
+    const flt = this.ctx.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.value = 420;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+    osc.connect(flt); flt.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + 0.48);
+  }
+
+  playFlarePop() {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = 1650; flt.Q.value = 1.6;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    src.connect(flt); flt.connect(g); g.connect(this.weaponBus || this.master);
+    src.start(t); src.stop(t + 0.18);
+  }
+
+  playStallBeep() {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(); osc.type = "square"; osc.frequency.value = 880;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + 0.10);
+  }
+
+  playRadarCycle() {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(); osc.type = "sine";
+    osc.frequency.setValueAtTime(1180, t);
+    osc.frequency.exponentialRampToValueAtTime(1640, t + 0.055);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.065, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + 0.08);
+  }
+
+  playRadarLockTone(locked = true) {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const osc = this.ctx.createOscillator(); osc.type = locked ? "sawtooth" : "triangle";
+    osc.frequency.setValueAtTime(locked ? 1920 : 940, t);
+    const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = locked ? 1920 : 940; flt.Q.value = 4.0;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(locked ? 0.048 : 0.032, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + (locked ? 0.11 : 0.06));
+    osc.connect(flt); flt.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + 0.12);
+  }
+
+  playMissileLaunch(isAam = true) {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass";
+    flt.frequency.setValueAtTime(isAam ? 1400 : 880, t);
+    flt.frequency.exponentialRampToValueAtTime(isAam ? 380 : 240, t + 0.65);
+    flt.Q.value = 0.85;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
+    src.connect(flt); flt.connect(g); g.connect(this.weaponBus || this.master);
+    src.start(t); src.stop(t + 0.74);
+  }
+
+  playRwrWarning() {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    for (let k = 0; k < 2; k++) {
+      const osc = this.ctx.createOscillator(); osc.type = "square";
+      osc.frequency.setValueAtTime(k === 0 ? 1520 : 2040, t + k * 0.08);
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.075, t + k * 0.08);
+      g.gain.exponentialRampToValueAtTime(0.001, t + k * 0.08 + 0.07);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t + k * 0.08); osc.stop(t + k * 0.08 + 0.075);
+    }
+  }
+
+  playFlakBurst(intensity = 0.6) {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const flt = this.ctx.createBiquadFilter(); flt.type = "lowpass";
+    flt.frequency.setValueAtTime(1100, t); flt.frequency.exponentialRampToValueAtTime(160, t + 0.22);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(Math.min(0.35, 0.26 * intensity), t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.24);
+    src.connect(flt); flt.connect(g); g.connect(this.weaponBus || this.master);
+    src.start(t); src.stop(t + 0.26);
+  }
+
+  playAchievementChime(isRankUp = false) {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const notes = isRankUp ? [523.25, 659.25, 783.99, 1046.5] : [587.33, 880.0, 1174.66];
+    notes.forEach((f, idx) => {
+      const osc = this.ctx.createOscillator(); osc.type = "triangle"; osc.frequency.value = f;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.14, t + idx * 0.09);
+      g.gain.exponentialRampToValueAtTime(0.001, t + idx * 0.09 + 0.38);
+      osc.connect(g); g.connect(this.master);
+      osc.start(t + idx * 0.09); osc.stop(t + idx * 0.09 + 0.40);
+    });
+  }
+
+  playGunMechClick(stage = "bolt_open") {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const cfg = {
+      bolt_open:  { f0: 2100, f1: 920,  dur: 0.065, vol: 0.16, noise: 0.05 },
+      bolt_back:  { f0: 1450, f1: 680,  dur: 0.085, vol: 0.14, noise: 0.07 },
+      clip_in:    { f0: 2650, f1: 1480, dur: 0.055, vol: 0.18, noise: 0.04 },
+      round_push: { f0: 1850, f1: 1120, dur: 0.048, vol: 0.12, noise: 0.03 },
+      mag_out:    { f0: 980,  f1: 420,  dur: 0.080, vol: 0.17, noise: 0.05 },
+      mag_in:     { f0: 1320, f1: 620,  dur: 0.095, vol: 0.22, noise: 0.06 },
+      bolt_lock:  { f0: 1680, f1: 540,  dur: 0.095, vol: 0.24, noise: 0.08 }
+    }[stage] || { f0: 1600, f1: 720, dur: 0.07, vol: 0.16, noise: 0.05 };
+    const osc = this.ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(cfg.f0, t);
+    osc.frequency.exponentialRampToValueAtTime(cfg.f1, t + cfg.dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(cfg.vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + cfg.dur);
+    osc.connect(g); g.connect(this.weaponBus || this.master);
+    osc.start(t); osc.stop(t + cfg.dur + 0.01);
+    if (this.noiseBuf) {
+      const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+      const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = cfg.f0 * 1.15; flt.Q.value = 3.2;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(cfg.vol * 0.7, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + cfg.noise);
+      src.connect(flt); flt.connect(ng); ng.connect(this.weaponBus || this.master);
+      src.start(t); src.stop(t + cfg.noise + 0.01);
+    }
+  }
+
+  playParachutePop() {
+    if (!this.started || this.muted || !this.noiseBuf) return;
+    const t = this.ctx.currentTime;
+    // Crisp fabric snap + billowing air whoosh!
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass";
+    flt.frequency.setValueAtTime(520, t);
+    flt.frequency.exponentialRampToValueAtTime(160, t + 0.42);
+    flt.Q.value = 0.7;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.02, t);
+    g.gain.linearRampToValueAtTime(0.36, t + 0.045);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
+    src.connect(flt); flt.connect(g); g.connect(this.master);
+    src.start(t); src.stop(t + 0.50);
+    const thump = this.ctx.createOscillator(); thump.type = "sine";
+    thump.frequency.setValueAtTime(125, t); thump.frequency.exponentialRampToValueAtTime(42, t + 0.16);
+    const tg = this.ctx.createGain();
+    tg.gain.setValueAtTime(0.28, t); tg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+    thump.connect(tg); tg.connect(this.master);
+    thump.start(t); thump.stop(t + 0.19);
+  }
+
+  // v20.0 AUTHENTIC SOVIET MILITSIYA / GAI DUAL-TONE HI-LO & YELP SIREN (w/ Doppler & Megaphone Horn Resonance!)
+  playMilitiaSirenPulse(intensity = 0.5, doppler = 1.0, yelpMode = false) {
+    if (!this.started || this.muted || intensity <= 0.04) return;
+    const t = this.ctx.currentTime;
+    const dShift = Math.max(0.86, Math.min(1.16, Number(doppler) || 1.0));
+    const vol = Math.min(0.16, 0.14 * intensity);
+    const dur = yelpMode ? 0.52 : 0.72;
+
+    const osc1 = this.ctx.createOscillator();
+    const osc2 = this.ctx.createOscillator();
+    osc1.type = "triangle";
+    osc2.type = "sawtooth";
+
+    if (yelpMode) {
+      // Rapid Soviet SGU-60 urgent wail/yelp sweep!
+      osc1.frequency.setValueAtTime(580 * dShift, t);
+      osc1.frequency.exponentialRampToValueAtTime(1240 * dShift, t + 0.17);
+      osc1.frequency.exponentialRampToValueAtTime(590 * dShift, t + 0.34);
+      osc1.frequency.exponentialRampToValueAtTime(1210 * dShift, t + 0.50);
+      osc2.frequency.setValueAtTime(1160 * dShift, t);
+      osc2.frequency.exponentialRampToValueAtTime(2480 * dShift, t + 0.17);
+      osc2.frequency.exponentialRampToValueAtTime(1180 * dShift, t + 0.34);
+      osc2.frequency.exponentialRampToValueAtTime(2420 * dShift, t + 0.50);
+    } else {
+      // Classic Soviet Militsiya Dual-Tone Hi-Lo ("WEE-OOO" 660Hz <-> 880Hz horn resonance!)
+      const fHi = 880 * dShift, fLo = 659.25 * dShift;
+      osc1.frequency.setValueAtTime(fHi, t);
+      osc1.frequency.setValueAtTime(fLo, t + 0.36);
+      osc2.frequency.setValueAtTime(fHi * 2.0, t);
+      osc2.frequency.setValueAtTime(fLo * 2.0, t + 0.36);
+    }
+
+    // Megaphone horn bandpass + distance lowpass so sirens sound crisp & outdoor-realistic!
+    const hornFlt = this.ctx.createBiquadFilter();
+    hornFlt.type = "bandpass";
+    hornFlt.frequency.value = 1150;
+    hornFlt.Q.value = 1.65;
+    const distFlt = this.ctx.createBiquadFilter();
+    distFlt.type = "lowpass";
+    distFlt.frequency.value = 1100 + intensity * 2400;
+
+    const g1 = this.ctx.createGain(); g1.gain.value = 0.72;
+    const g2 = this.ctx.createGain(); g2.gain.value = 0.24;
+    const env = this.ctx.createGain();
+    env.gain.setValueAtTime(0.001, t);
+    env.gain.linearRampToValueAtTime(vol, t + 0.035);
+    env.gain.setValueAtTime(vol * 0.92, t + dur - 0.06);
+    env.gain.exponentialRampToValueAtTime(0.001, t + dur);
+
+    osc1.connect(g1); g1.connect(hornFlt);
+    osc2.connect(g2); g2.connect(hornFlt);
+    hornFlt.connect(distFlt); distFlt.connect(env); env.connect(this.master);
+    osc1.start(t); osc2.start(t);
+    osc1.stop(t + dur + 0.02); osc2.stop(t + dur + 0.02);
+  }
+
+  // v20.0 REALISTIC LAYERED GUNFIRE (Supersonic Crack + Low Chest Thump + Open-Air Valley Echo Tail!)
+  playRealisticGunshot(calMm = 7.62, distMeters = 0) {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const atten = Math.max(0.06, Math.min(1.0, 1.0 - (distMeters || 0) / 480));
+    const heavy = calMm >= 12.7;
+    const pistol = calMm <= 9.5 && !heavy;
+
+    // 1. Sharp supersonic muzzle snap
+    if (this.noiseBuf) {
+      const snap = this.ctx.createBufferSource(); snap.buffer = this.noiseBuf;
+      const sf = this.ctx.createBiquadFilter(); sf.type = "bandpass";
+      sf.frequency.value = heavy ? 1400 : (pistol ? 2600 : 2100);
+      sf.Q.value = 1.1;
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime((heavy ? 0.42 : 0.32) * atten, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + (heavy ? 0.14 : 0.075));
+      snap.connect(sf); sf.connect(sg); sg.connect(this.weaponBus || this.master);
+      snap.start(t); snap.stop(t + 0.16);
+
+      // 2. Open-air distant valley echo tail
+      const tail = this.ctx.createBufferSource(); tail.buffer = this.noiseBuf;
+      const tf = this.ctx.createBiquadFilter(); tf.type = "lowpass";
+      tf.frequency.setValueAtTime(heavy ? 1100 : 1500, t + 0.04);
+      tf.frequency.exponentialRampToValueAtTime(220, t + (heavy ? 0.72 : 0.46));
+      const tg = this.ctx.createGain();
+      tg.gain.setValueAtTime(0.001, t);
+      tg.gain.linearRampToValueAtTime((heavy ? 0.24 : 0.14) * atten, t + 0.055);
+      tg.gain.exponentialRampToValueAtTime(0.001, t + (heavy ? 0.76 : 0.48));
+      tail.connect(tf); tf.connect(tg); tg.connect(this.weaponBus || this.master);
+      tail.start(t); tail.stop(t + 0.78);
+    }
+
+    // 3. Punchy low-end breech thump
+    const th = this.ctx.createOscillator(); th.type = "sine";
+    th.frequency.setValueAtTime(heavy ? 135 : (pistol ? 220 : 175), t);
+    th.frequency.exponentialRampToValueAtTime(heavy ? 36 : 52, t + (heavy ? 0.16 : 0.09));
+    const thg = this.ctx.createGain();
+    thg.gain.setValueAtTime((heavy ? 0.38 : 0.26) * atten, t);
+    thg.gain.exponentialRampToValueAtTime(0.001, t + (heavy ? 0.18 : 0.10));
+    th.connect(thg); thg.connect(this.weaponBus || this.master);
+    th.start(t); th.stop(t + 0.20);
+  }
+
+  // v20.0 SUPERSONIC BULLET WHIZ / CRACK + SHELL-SHOCK TINNITUS RINGING!
+  playBulletCrack(veryClose = false) {
+    if (!this.started || this.muted || !this.noiseBuf) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const flt = this.ctx.createBiquadFilter(); flt.type = "highpass"; flt.frequency.value = 2400;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(veryClose ? 0.34 : 0.18, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.065);
+    src.connect(flt); flt.connect(g); g.connect(this.master);
+    src.start(t); src.stop(t + 0.075);
+  }
+
+  playTinnitusRing(strength = 0.8) {
+    if (!this.started || this.muted) return;
+    const now = performance.now();
+    if (this._tinnitusCdUntil && now < this._tinnitusCdUntil) return;
+    this._tinnitusCdUntil = now + 2600;
+    const t = this.ctx.currentTime;
+    const dur = 2.6 + Math.min(2.2, strength * 2.0);
+    // Headphone-safe realistic high-frequency ear ringing (4.6 kHz subtle sine!)
+    const osc = this.ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(4650, t);
+    osc.frequency.linearRampToValueAtTime(4480, t + dur);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(Math.min(0.065, 0.055 * strength), t + 0.06);
+    g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + dur + 0.05);
+  }
+
+  playWastedSting() {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    // Iconic deep GTA-style dramatic bass drop + cold metallic shimmer
+    const sub = this.ctx.createOscillator(); sub.type = "sine";
+    sub.frequency.setValueAtTime(98, t);
+    sub.frequency.exponentialRampToValueAtTime(34, t + 1.85);
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime(0.32, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 2.1);
+    sub.connect(sg); sg.connect(this.master);
+    sub.start(t); sub.stop(t + 2.15);
+
+    const chord = [220, 261.63, 311.13]; // dark minor sting
+    for (const f of chord) {
+      const o = this.ctx.createOscillator(); o.type = "triangle"; o.frequency.value = f;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.055, t + 0.05);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 2.2);
+      o.connect(g); g.connect(this.master);
+      o.start(t + 0.05); o.stop(t + 2.25);
+    }
+  }
+
+  // v19.8 GTA-STYLE PROCEDURAL RADIO STATIONS (Cycle with [N] — Zero Audio Files Needed!)
+  stepRadioBeat(dt, stationIdx) {
+    if (!this.started || this.muted || !stationIdx) return;
+    this._radioAccum = (this._radioAccum || 0) + dt;
+    this._radioStep = this._radioStep || 0;
+    const stepDur = stationIdx === 2 ? 0.19 : (stationIdx === 3 ? 0.42 : 0.24);
+    if (this._radioAccum < stepDur) return;
+    this._radioAccum -= stepDur;
+    const s = this._radioStep++;
+    const t = this.ctx.currentTime;
+
+    if (stationIdx === 1) {
+      // OBLAST SYNTH FM (80s Driving Synthwave!)
+      const bassNotes = [110, 110, 130.81, 130.81, 98, 98, 87.31, 98];
+      const arpNotes  = [220, 261.63, 329.63, 440, 329.63, 261.63, 293.66, 392];
+      const bOsc = this.ctx.createOscillator(); bOsc.type = "sawtooth";
+      bOsc.frequency.value = bassNotes[Math.floor(s / 2) % bassNotes.length];
+      const bf = this.ctx.createBiquadFilter(); bf.type = "lowpass"; bf.frequency.value = 420;
+      const bg = this.ctx.createGain();
+      bg.gain.setValueAtTime(0.065, t); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.21);
+      bOsc.connect(bf); bf.connect(bg); bg.connect(this.master);
+      bOsc.start(t); bOsc.stop(t + 0.22);
+      const aOsc = this.ctx.createOscillator(); aOsc.type = "triangle";
+      aOsc.frequency.value = arpNotes[s % arpNotes.length];
+      const ag = this.ctx.createGain();
+      ag.gain.setValueAtTime(0.042, t); ag.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
+      aOsc.connect(ag); ag.connect(this.master);
+      aOsc.start(t); aOsc.stop(t + 0.19);
+    } else if (stationIdx === 2) {
+      // ZOLOTOY HARDBASS 104.5 (Classic Slavic Donk Bounce!)
+      const isKick = (s % 2 === 0);
+      const osc = this.ctx.createOscillator();
+      if (isKick) {
+        osc.type = "sine";
+        osc.frequency.setValueAtTime(145, t); osc.frequency.exponentialRampToValueAtTime(44, t + 0.13);
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
+        osc.connect(g); g.connect(this.master);
+        osc.start(t); osc.stop(t + 0.16);
+      } else {
+        const donkNotes = [146.83, 146.83, 174.61, 164.81, 130.81, 146.83, 196.0, 174.61];
+        osc.type = "square";
+        osc.frequency.value = donkNotes[Math.floor(s / 2) % donkNotes.length];
+        const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = 640; flt.Q.value = 2.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.075, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+        osc.connect(flt); flt.connect(g); g.connect(this.master);
+        osc.start(t); osc.stop(t + 0.15);
+      }
+    } else if (stationIdx === 3) {
+      // TAIGA NIGHT LO-FI (Warm Rhodes Chords)
+      const chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 196, 246.94]];
+      const ch = chords[Math.floor(s / 4) % chords.length];
+      if (s % 4 === 0) {
+        for (const f of ch) {
+          const osc = this.ctx.createOscillator(); osc.type = "sine"; osc.frequency.value = f;
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.032, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+          osc.connect(g); g.connect(this.master);
+          osc.start(t); osc.stop(t + 1.50);
+        }
+      }
+    }
+  }
+
+  // Crisp compressed-air tire blowout POP + rapid rubber hiss (when tires are shot out or spike-stripped!)
+  playTirePop() {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    // 1. Sub-bass rubber blowout thump
+    const osc = this.ctx.createOscillator();
+    osc.type = "triangle";
+    osc.frequency.setValueAtTime(195, t);
+    osc.frequency.exponentialRampToValueAtTime(38, t + 0.14);
+    const og = this.ctx.createGain();
+    og.gain.setValueAtTime(0.38, t);
+    og.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+    osc.connect(og); og.connect(this.master);
+    osc.start(t); osc.stop(t + 0.17);
+
+    // 2. Sharp pressurized air blowout crack + hissing deflate tail
+    if (this.noiseBuf) {
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(2400, t);
+      bp.frequency.exponentialRampToValueAtTime(950, t + 0.42);
+      bp.Q.value = 1.1;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.42, t);
+      ng.gain.exponentialRampToValueAtTime(0.09, t + 0.08);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
+      src.connect(bp); bp.connect(ng); ng.connect(this.master);
+      src.start(t); src.stop(t + 0.48);
+    }
   }
 };

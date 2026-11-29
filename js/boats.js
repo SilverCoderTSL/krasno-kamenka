@@ -27,8 +27,9 @@ KK.BoatManager = class BoatManager {
     this._tmpV = new THREE.Vector3();
     this._tmpT = new THREE.Vector3();
 
-    // v15.3.1 SINGLE SHARED POOLED SEARCHLIGHT (Replaces per-boat SpotLights!)
+    // v20.1 SINGLE SHARED POOLED SEARCHLIGHT (Always visible=true, intensity=0 when off — zero shader-recompile freeze!)
     this.sharedSpotLight = new THREE.SpotLight(0xdaf6ff, 0.0, 320, 0.56, 0.48, 1.0);
+    this.sharedSpotLight.visible = true;
     this.sharedSpotTarget = new THREE.Object3D();
     this.sharedSpotLight.target = this.sharedSpotTarget;
     this.scene.add(this.sharedSpotLight);

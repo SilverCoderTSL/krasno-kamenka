@@ -21,6 +21,15 @@ KK.SavannaMechaManager = class SavannaMechaManager {
     this._lastStepHalf = 0;
     this._salvoCd = 0;
     this._headScanT = 0;
+    this._patrolTime = 0;
+    this._syncAccum = 0;
+    this._volleySeq = 0;
+    this._hornSeq = 0;
+    this._lastAppliedVolleySeq = 0;
+    this._lastAppliedHornSeq = 0;
+    this._lastVolleyTarget = null;
+    this._rocketGeo = new THREE.CylinderGeometry(0.58, 0.76, 6.4, 6);
+    this._rocketMat = new THREE.MeshBasicMaterial({ color: 0xffa61a });
     this.cameraShakeOut = 0;
 
     this._camoTex = this._makeSplinterCamoTex();
@@ -802,41 +811,67 @@ KK.SavannaMechaManager = class SavannaMechaManager {
     };
   }
 
+  // Ray-march outward from Zolotoy Savanna center along `ang` to find the EXACT ocean shoreline!
+  // Positive `inlandMargin` places point on the beachfront; negative wades into shallow coastal surf!
+  _snapToSavannaCoast(ang, inlandMargin = 85) {
+    const savCx = -68000, savCz = 61000, savRx = 17500, savRz = 15000;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const cosA = Math.cos(ang), sinA = Math.sin(ang);
+    let lastDryR = 0.74;
+    for (let r = 0.70; r <= 1.08; r += 0.015) {
+      const gx = savCx + cosA * savRx * r;
+      const gz = savCz + sinA * savRz * r;
+      const h = this.world.getTerrainInfo(gx, gz, false).height;
+      if (h > seaL + 2.2) lastDryR = r;
+      else break;
+    }
+    const baseDist = Math.hypot(cosA * savRx * lastDryR, sinA * savRz * lastDryR);
+    const targetDist = Math.max(8500, baseDist - inlandMargin);
+    const ratio = targetDist / Math.max(1, baseDist);
+    return [
+      +(savCx + cosA * savRx * lastDryR * ratio).toFixed(1),
+      +(savCz + sinA * savRz * lastDryR * ratio).toFixed(1)
+    ];
+  }
+
   _buildAllMechas() {
-    // 1. Deactivated Monumental Statue #1 ("EINHEIT-01"): DRAMATIC ONE-KNEE POWER-DOWN KNEEL!
+    // 1. Deactivated Monumental Statue #1 ("EINHEIT-01"): Coastal Overlook near NE Savanna / Mega-Bridge approach!
     const m1 = this._buildSingleMecha(false);
     m1.id = "einheit_01";
     m1.dormantStyle = "kneel";
-    m1.gx = -63200; m1.gz = 51600; m1.yaw = 0.52;
+    const [m1x, m1z] = this._snapToSavannaCoast(-0.72, 260);
+    m1.gx = m1x; m1.gz = m1z; m1.yaw = 0.52;
     m1._footL = { x: m1.gx, y: 0, z: m1.gz };
     m1._footR = { x: m1.gx, y: 0, z: m1.gz };
     this.mechas.push(m1);
 
-    // 2. Deactivated Monumental Statue #2 ("EINHEIT-02"): POWERED-DOWN SLUMPED SHUTDOWN CROUCH!
+    // 2. Deactivated Monumental Statue #2 ("EINHEIT-02"): Coastal Sentinel near SW Savanna bluff!
     const m2 = this._buildSingleMecha(false);
     m2.id = "einheit_02";
     m2.dormantStyle = "slump";
-    m2.gx = -77200; m2.gz = 64800; m2.yaw = -1.15;
+    const [m2x, m2z] = this._snapToSavannaCoast(2.62, 260);
+    m2.gx = m2x; m2.gz = m2z; m2.yaw = -1.15;
     m2._footL = { x: m2.gx, y: 0, z: m2.gz };
     m2._footR = { x: m2.gx, y: 0, z: m2.gz };
     this.mechas.push(m2);
 
-    // 3. ACTIVE COASTAL PATROL COLOSSUS ("EINHEIT-03"): Patrols coast & SPRINTS at 350 km/h to intercept monsters/Yamato!
+    // 3. ACTIVE COASTAL PATROL COLOSSUS ("EINHEIT-03"): Patrols RIGHT ALONG the Zolotoy Savanna coastline & beaches,
+    //    SPRINTS at 350 km/h to the surf edge to intercept Megalodon / Kraken / Possessed Yamato!
     const m3 = this._buildSingleMecha(true);
     m3.id = "einheit_03";
     m3.isPatrol = true;
-    m3.gx = -56200; m3.gz = 64200; m3.yaw = 0;
-    m3.patrolWaypoints = [
-      [-55200, 62200], [-56200, 54800], [-64500, 50400],
-      [-75400, 52200], [-80800, 60800], [-75200, 69400],
-      [-64500, 71600], [-56800, 69200]
-    ];
+    const coastAngles = [0.05, 0.52, 1.02, 1.54, 2.06, 2.58, 3.10, -2.62, -2.10, -1.58, -1.04, -0.52];
+    m3.patrolWaypoints = coastAngles.map((a) => this._snapToSavannaCoast(a, 95));
+    m3.gx = m3.patrolWaypoints[1][0];
+    m3.gz = m3.patrolWaypoints[1][1];
+    m3.yaw = 0;
     m3.torsoYaw = 0;
     m3.podPitch = 0;
     m3._smoothRootY = null;
     m3.mode = "patrol"; // patrol | sprint | engage | victory_horn | returning
     m3.hornTimer = 0;
     m3.activeThreatKind = null;
+    m3._netTarget = null;
     m3._footL = { x: m3.gx, y: 0, z: m3.gz, planted: true };
     m3._footR = { x: m3.gx, y: 0, z: m3.gz, planted: true };
     this.mechas.push(m3);
@@ -1029,18 +1064,35 @@ KK.SavannaMechaManager = class SavannaMechaManager {
     return { hit: false, squashed: squashedNow };
   }
 
-  // v18.3 SHOOTING ANY MECHA (DORMANT OR ACTIVE): Steel Sparks + Loud Resonant Metal Thump (No reaction / unharmed!)
+  // INVINCIBLE COLOSSAL SAVANNA MECHAS: Steel Sparks + Loud Resonant Metal Thump (ZERO damage ever!)
+  checkPlaneCollision(gx, gy, gz, radius = 6.0, particles = null, audio = null) {
+    for (let i = 0; i < this.mechas.length; i++) {
+      const m = this.mechas[i];
+      if (!m || !m.root || !m.root.visible) continue;
+      const baseY = m._rootY !== undefined ? m._rootY : -30;
+      if (Math.abs(gx - m.gx) < (16 + radius) && Math.abs(gz - m.gz) < (16 + radius) && gy >= baseY - 2 && gy <= baseY + 69 + radius) {
+        if (particles) {
+          for (let k = 0; k < 20; k++) {
+            particles.emitRGB(gx, gy, gz, (Math.random() - 0.5) * 24, 5 + Math.random() * 14, (Math.random() - 0.5) * 24, 1.0, 0.88, 0.35, 0.65, -10.0, 1.6);
+          }
+        }
+        if (audio && audio.playMechaMetalThump) audio.playMechaMetalThump(1.35);
+        return m;
+      }
+    }
+    return null;
+  }
+
   checkProjectileHit(ox, oy, oz, dx, dy, dz, maxDist, caliberMm = 125, particles = null, audio = null) {
     let bestT = maxDist;
     let bestHit = null;
     for (let i = 0; i < this.mechas.length; i++) {
       const m = this.mechas[i];
       if (!m.root.visible) continue;
-      // Approximate 68m mecha hull as tall bounding box (width 28m, height 68m, depth 22m)
       const baseY = m._rootY !== undefined ? m._rootY : -30;
-      const minX = m.gx - 15, maxX = m.gx + 15;
-      const minY = baseY,     maxY = baseY + 68;
-      const minZ = m.gz - 15, maxZ = m.gz + 15;
+      const minX = m.gx - 16, maxX = m.gx + 16;
+      const minY = baseY,     maxY = baseY + 69;
+      const minZ = m.gz - 16, maxZ = m.gz + 16;
 
       let tmin = 0.5, tmax = bestT;
       const slab = (ro, rd, bmin, bmax) => {
@@ -1094,10 +1146,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
       const dz = (targetZ + spreadZ) - sz;
       const dist = Math.max(12, Math.hypot(dx, dy, dz));
       const spd = 245 + Math.random() * 45;
-      const mesh = new THREE.Mesh(
-        new THREE.CylinderGeometry(0.58, 0.76, 6.4, 6),
-        new THREE.MeshBasicMaterial({ color: 0xffa61a })
-      );
+      const mesh = new THREE.Mesh(this._rocketGeo, this._rocketMat);
       mesh.rotation.x = Math.PI / 2;
       const grp = new THREE.Group();
       grp.add(mesh);
@@ -1117,16 +1166,15 @@ KK.SavannaMechaManager = class SavannaMechaManager {
   // Find nearest active Megalodon, Kraken, OR Possessed Yamato near Zolotoy Savanna's coast!
   _detectSavannaOceanThreat(oceanCryptids, seaL) {
     if (!oceanCryptids) return null;
-    const savCx = -68000, savCz = 61000, savRx = 17500, savRz = 15000;
+    const savCx = -68000, savCz = 61000;
     const check = (kind, obj, activeCond, gyOff) => {
       if (!obj || !activeCond) return null;
       const dSav = Math.hypot(obj.gx - savCx, obj.gz - savCz);
-      // Detect any sea monster / Yamato anywhere around Zolotoy Savanna's surrounding sea (<26km from island center!)
-      if (dSav > 26000) return null;
-      // Compute nearest dry coastal firing point on Savanna's perimeter facing the monster!
+      // Detect any sea monster / Yamato anywhere around Zolotoy Savanna's surrounding sea (<29km from island center!)
+      if (dSav > 29000) return null;
+      // Snap firing position RIGHT TO THE WATERLINE / SHALLOW SURF facing the monster so players see the action!
       const ang = Math.atan2(obj.gz - savCz, obj.gx - savCx);
-      const coastX = savCx + Math.cos(ang) * (savRx * 0.78);
-      const coastZ = savCz + Math.sin(ang) * (savRz * 0.78);
+      const [coastX, coastZ] = this._snapToSavannaCoast(ang, -18);
       return { kind, obj, gx: obj.gx, gy: seaL + gyOff, gz: obj.gz, coastX, coastZ, dSav };
     };
     const mg = oceanCryptids.megalodon;
@@ -1137,115 +1185,206 @@ KK.SavannaMechaManager = class SavannaMechaManager {
       || check("yamato", ym, ym && (ym.state === "drifting" || ym.state === "retaliating"), 14);
   }
 
-  update(dt, playerGx, playerGz, oceanCryptids, particles, audio, ui = null) {
+  // ==========================================================================
+  // MULTIPLAYER HOST-AUTHORITATIVE SYNC EXPORT / APPLY
+  // ==========================================================================
+  exportSyncState() {
+    const m = this.mechas.find((x) => x.isPatrol);
+    if (!m) return null;
+    const out = {
+      x: +m.gx.toFixed(1),
+      z: +m.gz.toFixed(1),
+      y: +m.yaw.toFixed(3),
+      ty: +(m.torsoYaw || 0).toFixed(3),
+      pp: +(m.podPitch || 0).toFixed(3),
+      m: m.mode || "patrol",
+      ph: +this._stepPhase.toFixed(2),
+      pt: +this._patrolTime.toFixed(2),
+      tk: m.activeThreatKind || null,
+      hs: this._hornSeq,
+      vs: this._volleySeq
+    };
+    if (this._lastVolleyTarget) {
+      out.vt = this._lastVolleyTarget;
+    }
+    return out;
+  }
+
+  applySyncState(d, audio = null, particles = null, ui = null, playerGx = 0, playerGz = 0) {
+    if (!d) return;
+    const m = this.mechas.find((x) => x.isPatrol);
+    if (!m) return;
+    const prevMode = m.mode;
+    if (!m._netTarget) {
+      m.gx = d.x; m.gz = d.z; m.yaw = d.y;
+      m.torsoYaw = d.ty || 0; m.podPitch = d.pp || 0;
+      if (typeof d.ph === "number") this._stepPhase = d.ph;
+    }
+    m._netTarget = {
+      x: d.x, z: d.z, y: d.y,
+      ty: d.ty || 0, pp: d.pp || 0,
+      ph: typeof d.ph === "number" ? d.ph : this._stepPhase
+    };
+    if (typeof d.pt === "number") this._patrolTime = d.pt;
+    m.mode = d.m || "patrol";
+    m.activeThreatKind = d.tk || null;
+
+    const dP = Math.hypot(m.gx - playerGx, m.gz - playerGz);
+    if (prevMode !== "sprint" && m.mode === "sprint" && ui && dP < 22000 && m.activeThreatKind) {
+      ui.toast(`🚨 EINHEIT-03 DETECTED ${m.activeThreatKind.toUpperCase()} OFF ZOLOTOY COAST — SPRINTING AT 350 KM/H!`, true);
+    }
+    if (typeof d.hs === "number" && d.hs > this._lastAppliedHornSeq) {
+      this._lastAppliedHornSeq = d.hs;
+      const hornProx = Math.max(0.18, Math.min(1.0, 1.0 - dP / 12000));
+      if (audio && audio.playMechaVictoryHorn && dP < 12000) audio.playMechaVictoryHorn(hornProx);
+      if (ui && dP < 14000) ui.toast("📯 EINHEIT-03 SOUNDED VICTORY WAR-HORN — COAST SECURED! Resuming patrol...");
+    }
+    if (typeof d.vs === "number" && d.vs > this._lastAppliedVolleySeq) {
+      this._lastAppliedVolleySeq = d.vs;
+      if (d.vt && d.vt.length === 3 && dP < 14000) {
+        this._fireRocketVolley(m, d.vt[0], d.vt[1], d.vt[2], dP < 5500 ? audio : null, particles);
+      }
+    }
+  }
+
+  update(dt, playerGx, playerGz, oceanCryptids, particles, audio, ui = null, network = null) {
     this.cameraShakeOut = 0;
     if (this._salvoCd > 0) this._salvoCd = Math.max(0, this._salvoCd - dt);
     this._headScanT += dt;
+    this._patrolTime += dt;
 
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
     const sc = 5.2;
+    const isAuth = !network || network.mode === "offline" || network.isHost;
     let activeProx = 0, strideEffort = 0, isEngaging = false, dormantProx = 0;
+    let forceSyncNow = false;
 
     for (let i = 0; i < this.mechas.length; i++) {
       const m = this.mechas[i];
       if (m.isPatrol) {
-        const threat = this._detectSavannaOceanThreat(oceanCryptids, seaL);
-        const dP0 = Math.hypot(m.gx - playerGx, m.gz - playerGz);
-
-        // Compute deterministic patrol point (used during patrol & returning)
-        const wps = m.patrolWaypoints;
-        const patrolSpd = 13.5;
-        let totalLen = 0;
-        const segLens = [];
-        for (let k = 0; k < wps.length; k++) {
-          const a = wps[k], b = wps[(k + 1) % wps.length];
-          const sl = Math.hypot(b[0] - a[0], b[1] - a[1]);
-          segLens.push(sl); totalLen += sl;
-        }
-        const cycleSec = totalLen / patrolSpd;
-        const nowSec = (Date.now() * 0.001) % cycleSec;
-        let walkDist = nowSec * patrolSpd;
-        let segIdx = 0;
-        while (segIdx < segLens.length - 1 && walkDist > segLens[segIdx]) {
-          walkDist -= segLens[segIdx];
-          segIdx++;
-        }
-        const wpA = wps[segIdx], wpB = wps[(segIdx + 1) % wps.length];
-        const frac = segLens[segIdx] > 1 ? (walkDist / segLens[segIdx]) : 0;
-        const patrolX = wpA[0] + (wpB[0] - wpA[0]) * frac;
-        const patrolZ = wpA[1] + (wpB[1] - wpA[1]) * frac;
-        const patrolYaw = Math.atan2(wpB[0] - wpA[0], wpB[1] - wpA[1]);
-
         let isSprinting = false;
         let isMoving = true;
+        let threat = null;
 
-        // STATE MACHINE: Patrol -> 350 km/h Sprint -> Engage Salvo -> Eerie 140A4 Victory Horn -> Return to Patrol!
-        if (threat) {
-          m.activeThreatKind = threat.kind;
-          const dCoast = Math.hypot(threat.coastX - m.gx, threat.coastZ - m.gz);
-          const dThreat = Math.hypot(threat.gx - m.gx, threat.gz - m.gz);
-          if (dCoast > 320 && dThreat > 3600) {
-            if (m.mode !== "sprint" && ui && dP0 < 18000) {
-              ui.toast(`🚨 EINHEIT-03 DETECTED ${threat.kind.toUpperCase()} OFF ZOLOTOY COAST — SPRINTING AT 350 KM/H!`, true);
-            }
-            m.mode = "sprint";
-            isSprinting = true;
-            const sprintSpd = 97.2; // Blistering 350 km/h giant sprint!
-            const stepM = Math.min(dCoast, sprintSpd * dt);
-            const ux = (threat.coastX - m.gx) / dCoast;
-            const uz = (threat.coastZ - m.gz) / dCoast;
-            m.gx += ux * stepM;
-            m.gz += uz * stepM;
-            const tYaw = Math.atan2(ux, uz);
-            let dy = tYaw - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-            m.yaw += dy * Math.min(1, dt * 5.0);
-          } else {
-            m.mode = "engage";
-            isMoving = false;
-            isEngaging = true;
-            // Turn hull smoothly toward monster!
-            const tYaw = Math.atan2(threat.gx - m.gx, threat.gz - m.gz);
-            let dy = tYaw - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-            m.yaw += dy * Math.min(1, dt * 2.5);
+        if (isAuth) {
+          threat = this._detectSavannaOceanThreat(oceanCryptids, seaL);
+          const dP0 = Math.hypot(m.gx - playerGx, m.gz - playerGz);
+
+          // Compute monotonic coastal patrol point (synced across all clients via host clock!)
+          const wps = m.patrolWaypoints;
+          const patrolSpd = 18.0;
+          let totalLen = 0;
+          const segLens = [];
+          for (let k = 0; k < wps.length; k++) {
+            const a = wps[k], b = wps[(k + 1) % wps.length];
+            const sl = Math.hypot(b[0] - a[0], b[1] - a[1]);
+            segLens.push(sl); totalLen += sl;
           }
-        } else if (m.mode === "sprint" || m.mode === "engage") {
-          // Threat eliminated or driven off -> BLAST EERIE 140A4-LIKE VICTORY HORN!
-          m.mode = "victory_horn";
-          m.hornTimer = 4.6;
-          isMoving = false;
-          const hornProx = Math.max(0.18, Math.min(1.0, 1.0 - dP0 / 9500));
-          if (audio && audio.playMechaVictoryHorn && dP0 < 9500) audio.playMechaVictoryHorn(hornProx);
-          if (ui && dP0 < 12000) ui.toast("📯 EINHEIT-03 SOUNDED VICTORY WAR-HORN — COAST SECURED! Resuming patrol...");
-        } else if (m.mode === "victory_horn") {
-          isMoving = false;
-          m.hornTimer -= dt;
-          if (m.hornTimer <= 0) m.mode = "returning";
-        } else if (m.mode === "returning") {
-          const dRet = Math.hypot(patrolX - m.gx, patrolZ - m.gz);
-          if (dRet < 45) {
-            m.mode = "patrol";
+          const cycleSec = Math.max(10, totalLen / patrolSpd);
+          const nowSec = this._patrolTime % cycleSec;
+          let walkDist = nowSec * patrolSpd;
+          let segIdx = 0;
+          while (segIdx < segLens.length - 1 && walkDist > segLens[segIdx]) {
+            walkDist -= segLens[segIdx];
+            segIdx++;
+          }
+          const wpA = wps[segIdx], wpB = wps[(segIdx + 1) % wps.length];
+          const frac = segLens[segIdx] > 1 ? (walkDist / segLens[segIdx]) : 0;
+          const patrolX = wpA[0] + (wpB[0] - wpA[0]) * frac;
+          const patrolZ = wpA[1] + (wpB[1] - wpA[1]) * frac;
+          const patrolYaw = Math.atan2(wpB[0] - wpA[0], wpB[1] - wpA[1]);
+
+          // STATE MACHINE: Patrol -> 350 km/h Coastal Sprint -> Waterline Engage Salvo -> Victory Horn -> Return!
+          if (threat) {
+            m.activeThreatKind = threat.kind;
+            const dCoast = Math.hypot(threat.coastX - m.gx, threat.coastZ - m.gz);
+            if (dCoast > 95) {
+              if (m.mode !== "sprint") {
+                forceSyncNow = true;
+                if (ui && dP0 < 22000) {
+                  ui.toast(`🚨 EINHEIT-03 DETECTED ${threat.kind.toUpperCase()} OFF ZOLOTOY COAST — SPRINTING TO SHORELINE AT 350 KM/H!`, true);
+                }
+              }
+              m.mode = "sprint";
+              isSprinting = true;
+              const sprintSpd = 97.2; // Blistering 350 km/h giant sprint!
+              const stepM = Math.min(dCoast, sprintSpd * dt);
+              const ux = (threat.coastX - m.gx) / dCoast;
+              const uz = (threat.coastZ - m.gz) / dCoast;
+              m.gx += ux * stepM;
+              m.gz += uz * stepM;
+              const tYaw = Math.atan2(ux, uz);
+              let dy = tYaw - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+              m.yaw += dy * Math.min(1, dt * 5.0);
+            } else {
+              if (m.mode !== "engage") forceSyncNow = true;
+              m.mode = "engage";
+              isMoving = false;
+              isEngaging = true;
+              const tYaw = Math.atan2(threat.gx - m.gx, threat.gz - m.gz);
+              let dy = tYaw - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+              m.yaw += dy * Math.min(1, dt * 2.5);
+            }
+          } else if (m.mode === "sprint" || m.mode === "engage") {
+            m.mode = "victory_horn";
+            m.hornTimer = 4.6;
+            this._hornSeq++;
+            forceSyncNow = true;
+            isMoving = false;
+            const hornProx = Math.max(0.18, Math.min(1.0, 1.0 - dP0 / 12000));
+            if (audio && audio.playMechaVictoryHorn && dP0 < 12000) audio.playMechaVictoryHorn(hornProx);
+            if (ui && dP0 < 14000) ui.toast("📯 EINHEIT-03 SOUNDED VICTORY WAR-HORN — COAST SECURED! Resuming patrol...");
+          } else if (m.mode === "victory_horn") {
+            isMoving = false;
+            m.hornTimer -= dt;
+            if (m.hornTimer <= 0) { m.mode = "returning"; forceSyncNow = true; }
+          } else if (m.mode === "returning") {
+            const dRet = Math.hypot(patrolX - m.gx, patrolZ - m.gz);
+            if (dRet < 55) {
+              m.mode = "patrol";
+              forceSyncNow = true;
+            } else {
+              const retSpd = dRet > 1200 ? 52.0 : 24.0;
+              const ux = (patrolX - m.gx) / dRet, uz = (patrolZ - m.gz) / dRet;
+              m.gx += ux * Math.min(dRet, retSpd * dt);
+              m.gz += uz * Math.min(dRet, retSpd * dt);
+              const tYaw = Math.atan2(ux, uz);
+              let dy = tYaw - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+              m.yaw += dy * Math.min(1, dt * 3.0);
+            }
           } else {
-            const retSpd = dRet > 1200 ? 48.0 : 22.0;
-            const ux = (patrolX - m.gx) / dRet, uz = (patrolZ - m.gz) / dRet;
-            m.gx += ux * Math.min(dRet, retSpd * dt);
-            m.gz += uz * Math.min(dRet, retSpd * dt);
-            const tYaw = Math.atan2(ux, uz);
-            let dy = tYaw - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-            m.yaw += dy * Math.min(1, dt * 3.0);
+            m.gx = patrolX; m.gz = patrolZ;
+            let dy = patrolYaw - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+            m.yaw += dy * Math.min(1, dt * 2.2);
           }
         } else {
-          // Normal synced coastal patrol
-          m.gx = patrolX; m.gz = patrolZ;
-          let dy = patrolYaw - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
-          m.yaw += dy * Math.min(1, dt * 2.2);
+          // NON-HOST CLIENT: Smoothly follow Host-authoritative Mecha position, yaw & combat mode!
+          isSprinting = (m.mode === "sprint");
+          isEngaging = (m.mode === "engage");
+          isMoving = (m.mode === "patrol" || m.mode === "sprint" || m.mode === "returning");
+          if (m._netTarget) {
+            const nt = m._netTarget;
+            const dNet = Math.hypot(nt.x - m.gx, nt.z - m.gz);
+            if (dNet > 900) {
+              m.gx = nt.x; m.gz = nt.z; m.yaw = nt.y;
+            } else {
+              const alpha = Math.min(1, dt * (isSprinting ? 10.0 : 6.5));
+              m.gx += (nt.x - m.gx) * alpha;
+              m.gz += (nt.z - m.gz) * alpha;
+              let dy = nt.y - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+              m.yaw += dy * Math.min(1, dt * 8.0);
+              m.torsoYaw += (nt.ty - m.torsoYaw) * Math.min(1, dt * 8.0);
+              m.podPitch += (nt.pp - m.podPitch) * Math.min(1, dt * 8.0);
+            }
+          }
         }
 
         const dP = Math.hypot(m.gx - playerGx, m.gz - playerGz);
-        m.root.visible = dP < 9500;
-        if (dP < 650) activeProx = Math.max(activeProx, Math.pow(1.0 - dP / 650, 1.25));
+        m.root.visible = dP < 15000;
+        if (dP < 750) activeProx = Math.max(activeProx, Math.pow(1.0 - dP / 750, 1.25));
 
         // DYNAMIC TERRAIN-DETECTING 2-BONE IK (SPRINT / PATROL / PLANTED FIRING STANCE!)
-        const cadence = isSprinting ? 4.4 : (isMoving ? 1.15 : 0.0);
+        const cadence = isSprinting ? 4.4 : (isMoving ? 1.25 : 0.0);
         this._stepPhase += dt * cadence;
         const ph = this._stepPhase;
         const sL = isMoving ? Math.sin(ph) : 0.25;
@@ -1264,8 +1403,10 @@ KK.SavannaMechaManager = class SavannaMechaManager {
         const rFootWx = m.gx + ( 1.44 * cosY + zR * sinY) * sc;
         const rFootWz = m.gz + (-1.44 * sinY + zR * cosY) * sc;
 
-        const gL = this._sampleGroundAndSlope(lFootWx, lFootWz, m.yaw, seaL);
-        const gR = this._sampleGroundAndSlope(rFootWx, rFootWz, m.yaw, seaL);
+        // Allow EINHEIT-03 to wade ankle-deep into coastal surf (seaL - 2.6m) when battling sea monsters!
+        const surfFloor = (m.mode === "engage" || m.mode === "sprint") ? (seaL - 2.6) : (seaL + 0.2);
+        const gL = this._sampleGroundAndSlope(lFootWx, lFootWz, m.yaw, surfFloor);
+        const gR = this._sampleGroundAndSlope(rFootWx, rFootWz, m.yaw, surfFloor);
         const targetRootY = Math.min(gL.h, gR.h);
         if (m._smoothRootY === null || Math.abs(targetRootY - m._smoothRootY) > 24) m._smoothRootY = targetRootY;
         else m._smoothRootY += (targetRootY - m._smoothRootY) * Math.min(1, dt * (isSprinting ? 18 : 10));
@@ -1311,12 +1452,12 @@ KK.SavannaMechaManager = class SavannaMechaManager {
             const isLeftPlant = (halfIdx % 2 === 0);
             plantedLeft = isLeftPlant;
             plantedRight = !isLeftPlant;
-            if (dP < 1300) {
-              const prox = Math.max(0, 1.0 - dP / 1300);
+            if (dP < 1500) {
+              const prox = Math.max(0, 1.0 - dP / 1500);
               this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * (isSprinting ? 0.95 : 0.78));
               if (audio && audio.playMechaFootstep) audio.playMechaFootstep(prox, isSprinting);
             }
-            if (particles && dP < 3600) {
+            if (particles && dP < 4200) {
               const fx = isLeftPlant ? lFootWx : rFootWx;
               const fz = isLeftPlant ? lFootWz : rFootWz;
               const fy = isLeftPlant ? gL.h : gR.h;
@@ -1327,8 +1468,8 @@ KK.SavannaMechaManager = class SavannaMechaManager {
         m._footL = { x: lFootWx, y: gL.h, z: lFootWz, r: 8.6, justPlanted: plantedLeft || (liftL < 0.06 && isMoving) };
         m._footR = { x: rFootWx, y: gR.h, z: rFootWz, r: 8.6, justPlanted: plantedRight || (liftR < 0.06 && isMoving) };
 
-        // Combat Rocket Firing (Works vs Megalodon, Kraken AND Possessed Yamato!)
-        if (threat && m.mode === "engage") {
+        // Combat Rocket Firing (Host-authoritative damage + synced rocket volley event!)
+        if (isAuth && threat && m.mode === "engage") {
           const worldBear = Math.atan2(threat.gx - m.gx, threat.gz - m.gz);
           let relBear = worldBear - m.yaw;
           while (relBear > Math.PI) relBear -= Math.PI * 2;
@@ -1340,7 +1481,10 @@ KK.SavannaMechaManager = class SavannaMechaManager {
           m.podPitch += (-0.22 - m.podPitch) * Math.min(1, dt * 4.0);
           if (this._salvoCd <= 0) {
             this._salvoCd = 3.6;
-            this._fireRocketVolley(m, threat.gx, threat.gy, threat.gz, dP < 3800 ? audio : null, particles);
+            this._volleySeq++;
+            this._lastVolleyTarget = [+threat.gx.toFixed(1), +threat.gy.toFixed(1), +threat.gz.toFixed(1)];
+            forceSyncNow = true;
+            this._fireRocketVolley(m, threat.gx, threat.gy, threat.gz, dP < 5500 ? audio : null, particles);
             threat.obj.hp = (threat.obj.hp || 140) - 85;
             if (threat.kind === "yamato") {
               threat.obj._mechaHits = (threat.obj._mechaHits || 0) + 1;
@@ -1363,20 +1507,35 @@ KK.SavannaMechaManager = class SavannaMechaManager {
           m.headGrp.rotation.x = -0.22; // Raises Stahlhelm slightly toward the sky while sounding war-horn!
           m.headGrp.rotation.y = 0;
           m.podPitch += (0.0 - m.podPitch) * Math.min(1, dt * 3.0);
+        } else if (!isAuth && m.mode === "engage") {
+          m.torsoGrp.rotation.y = m.torsoYaw;
+          m.headGrp.rotation.y *= Math.exp(-dt * 4.0);
+          m.headGrp.rotation.x *= Math.exp(-dt * 4.0);
         } else {
           const idleTorso = isMoving ? -sL * 0.09 : 0;
-          m.torsoYaw += (idleTorso - m.torsoYaw) * Math.min(1, dt * 3.0);
+          if (isAuth) m.torsoYaw += (idleTorso - m.torsoYaw) * Math.min(1, dt * 3.0);
           m.torsoGrp.rotation.y = m.torsoYaw;
           m.headGrp.rotation.x *= Math.exp(-dt * 4.0);
           m.headGrp.rotation.y = isSprinting ? 0 : Math.sin(this._headScanT * 0.45) * 0.34;
-          m.podPitch += (0.0 - m.podPitch) * Math.min(1, dt * 3.0);
+          if (isAuth) m.podPitch += (0.0 - m.podPitch) * Math.min(1, dt * 3.0);
         }
         for (const pp of m.podPivots) pp.rotation.x = m.podPitch;
         if (m.flashTimer > 0) m.flashTimer = Math.max(0, m.flashTimer - dt);
         for (const pf of m.podFlashes) pf.visible = m.flashTimer > 0;
+
+        // Host-authoritative Mecha broadcast over WSS Relay!
+        if (isAuth && network && network.mode === "wss_host") {
+          const activeCombat = (m.mode === "sprint" || m.mode === "engage" || m.mode === "returning" || m.mode === "victory_horn");
+          this._syncAccum += dt;
+          if (forceSyncNow || (activeCombat && this._syncAccum >= 0.20) || this._syncAccum >= 1.0) {
+            this._syncAccum = 0;
+            const snap = this.exportSyncState();
+            if (snap) network.send({ type: "mecha_sync", data: snap });
+          }
+        }
       } else {
         const dDorm = Math.hypot(m.gx - playerGx, m.gz - playerGz);
-        m.root.visible = dDorm < 8500;
+        m.root.visible = dDorm < 12000;
         if (dDorm < 220) dormantProx = Math.max(dormantProx, 1.0 - dDorm / 220);
         if (m.root.visible) {
           this._applyDormantPose(m, seaL);

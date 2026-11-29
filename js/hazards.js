@@ -38,6 +38,11 @@ KK.HazardManager = class HazardManager {
     // Reusable scratch vector
     this._tmpAhead = new THREE.Vector3();
 
+    // v20.1 Single pooled road-flare PointLight (always visible=true, intensity=0 when idle -> ZERO GLSL shader recompile freeze!)
+    this.sharedFlareLight = new THREE.PointLight(0xff2840, 0, 38, 1.4);
+    this.sharedFlareLight.visible = true;
+    this.scene.add(this.sharedFlareLight);
+
     this._buildTornadoMesh();
     this._buildHurricaneMesh();
   }
@@ -358,12 +363,9 @@ KK.HazardManager = class HazardManager {
     const stick = new THREE.Mesh(this.geoFlare, this.matFlare);
     stick.rotation.z = Math.PI * 0.42;
     grp.add(stick);
-    const light = new THREE.PointLight(0xff2840, 3.2, 34, 1.5);
-    light.position.y = 0.25;
-    grp.add(light);
     this.scene.add(grp);
 
-    this.flares.push({ gx, gy, gz, vx, vy, vz, life: 32.0, grp, light, grounded: false });
+    this.flares.push({ gx, gy, gz, vx, vy, vz, life: 32.0, grp, grounded: false });
   }
 
   // Find nearest burning road flare (used by Volcanic T-Rex & Sea Cryptid distraction!)
@@ -546,8 +548,9 @@ KK.HazardManager = class HazardManager {
     const isAuth = (!network || network.mode === "offline" || network.isHost);
 
     // ------------------------------------------------------------------------
-    // 1. UPDATE THROWN ROAD FLARES
+    // 1. UPDATE THROWN ROAD FLARES (Uses single pooled sharedFlareLight — zero shader stall!)
     // ------------------------------------------------------------------------
+    let nearestFlare = null, nearestFlareD = Infinity;
     for (let i = this.flares.length - 1; i >= 0; i--) {
       const fl = this.flares[i];
       fl.life -= dt;
@@ -565,13 +568,27 @@ KK.HazardManager = class HazardManager {
         }
       }
       this.world.toLocal(fl.gx, fl.gy, fl.gz, fl.grp.position);
-      fl.light.intensity = 2.6 + Math.sin(performance.now() * 0.03 + i) * 0.8;
       if (Math.random() < 0.35) {
         particles.emitRGB(fl.gx, fl.gy + 0.18, fl.gz, (Math.random() - 0.5) * 0.9, 1.4 + Math.random() * 1.2, (Math.random() - 0.5) * 0.9, 1.0, 0.22, 0.26, 0.52, 0.3, 1.6);
       }
       if (fl.life <= 0) {
         this.scene.remove(fl.grp);
         this.flares.splice(i, 1);
+      } else {
+        const dF = Math.hypot(fl.gx - px, fl.gz - pz);
+        if (dF < nearestFlareD) { nearestFlareD = dF; nearestFlare = fl; }
+      }
+    }
+    if (this.sharedFlareLight) {
+      if (nearestFlare && nearestFlareD < 140) {
+        this.sharedFlareLight.position.set(
+          nearestFlare.grp.position.x,
+          nearestFlare.grp.position.y + 0.35,
+          nearestFlare.grp.position.z
+        );
+        this.sharedFlareLight.intensity = 2.6 + Math.sin(performance.now() * 0.03) * 0.8;
+      } else if (this.sharedFlareLight.intensity > 0) {
+        this.sharedFlareLight.intensity = 0;
       }
     }
 

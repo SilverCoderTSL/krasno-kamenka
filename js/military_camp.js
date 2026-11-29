@@ -128,23 +128,56 @@ KK.MilitaryCamp = class MilitaryCamp {
       slit.position.set(bx, 2.8, bz + 4.0); slit.rotation.y = ry; this.group.add(slit);
     }
 
-    // 2. Half-Buried Broken-Down T-72 Relic Hull ([5] Hoist onto Trailer!)
+    // 2. Half-Buried Broken-Down T-72B Relic Hull ([5] Hoist onto Trailer!) — Real weathered T-72B model!
     const t72 = new THREE.Group();
-    t72.position.set(0, 0, 2); t72.rotation.set(0.06, 0.45, -0.08);
-    const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.15, 6.6), matOlive);
-    hull.position.y = 0.95; hull.castShadow = true; t72.add(hull);
-    for (const sx of [-1.72, 1.72]) {
-      const trk = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.92, 6.4), matDark);
-      trk.position.set(sx, 0.55, 0); t72.add(trk);
+    t72.position.set(0, 0, 2); t72.rotation.set(0.06, 0.45, -0.09);
+    let builtRealT72 = false;
+    if (KK.VehicleBuilder && KK.createDefaultVehicleState && KK.VEHICLES && KK.VEHICLES.t72) {
+      try {
+        const vst = KK.createDefaultVehicleState("t72");
+        vst.paintColor = "#4e4332"; // Weathered oxidized olive-rust
+        const rig = KK.VehicleBuilder.buildVehicle("t72", vst, false, true);
+        if (rig && rig.root) {
+          if (rig.chassis) rig.chassis.position.y = -0.36;
+          if (rig.wheelAssemblies) {
+            for (const wa of rig.wheelAssemblies) {
+              if (wa.strutMesh) wa.strutMesh.visible = false;
+              if (wa.armMesh) wa.armMesh.visible = false;
+            }
+          }
+          if (rig.updateVisuals) {
+            try { rig.updateVisuals(0.016, { rideHeight: 0, speedKmh: 0, steerAngle: 0, engineRunning: false, headlightsOn: false, dirtLevel: 0.85, turretYaw: 0.42, aimPitch: -0.06 }); } catch (_) {}
+          }
+          rig.root.position.set(0, 0.42, 0);
+          t72.add(rig.root);
+          builtRealT72 = true;
+        }
+      } catch (_) {}
     }
-    const turret = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.62, 0.78, 12), matOlive);
-    turret.position.set(0, 1.85, 0.35); turret.castShadow = true; t72.add(turret);
-    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5.4, 10), matRust);
-    barrel.rotation.x = Math.PI / 2 - 0.08; barrel.position.set(0, 1.92, 3.85); t72.add(barrel);
-    const tag = KK.VehicleBuilder.createNameSprite("BROKEN T-72 RELIC [5 HOIST]", "#ffd166");
-    tag.position.set(0, 3.5, 0); t72.add(tag);
+    if (!builtRealT72) {
+      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.15, 6.6), matOlive);
+      hull.position.y = 0.95; hull.castShadow = true; t72.add(hull);
+      for (const sx of [-1.72, 1.72]) {
+        const trk = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.92, 6.4), matDark);
+        trk.position.set(sx, 0.55, 0); t72.add(trk);
+      }
+      const turret = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.62, 0.78, 12), matOlive);
+      turret.position.set(0, 1.85, 0.35); turret.castShadow = true; t72.add(turret);
+      const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.12, 5.4, 10), matRust);
+      barrel.rotation.x = Math.PI / 2 - 0.08; barrel.position.set(0, 1.92, 3.85); t72.add(barrel);
+    }
+    const tag = KK.VehicleBuilder.createNameSprite("BROKEN T-72B RELIC [5 HOIST]", "#ffd166");
+    tag.position.set(0, 4.2, 0); t72.add(tag);
     this.group.add(t72);
     this.relicMesh = t72;
+
+    // Concrete salvage bay slab + salvaged plaque (shown after player already hoisted/restored the T-72B!)
+    const baySlab = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.24, 9.6), matConc);
+    baySlab.position.set(0, 0.12, 2); baySlab.receiveShadow = true; this.group.add(baySlab);
+    const salvTag = KK.VehicleBuilder.createNameSprite("T-72B RELIC SALVAGED ✓", "#2de08b");
+    salvTag.position.set(0, 2.8, 2); salvTag.visible = false;
+    this.group.add(salvTag);
+    this.salvagedTag = salvTag;
 
     // 3. Military Supply Stash Crates
     for (let i = 0; i < 3; i++) {
@@ -233,8 +266,21 @@ KK.MilitaryCamp = class MilitaryCamp {
   }
 
   setLocation(gx, gz) {
-    this.gx = Number(gx) || this.gx;
-    this.gz = Number(gz) || this.gz;
+    let lx = Number(gx) || this.gx;
+    let lz = Number(gz) || this.gz;
+    // Ensure camp ALWAYS sits on dry mainland above sea level (never underwater or in a flooded bay!)
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    for (let step = 0; step < 12; step++) {
+      const hChk = this.world.getTerrainInfo(lx, lz, false).height;
+      const rc = this.world.getRiverChannel ? this.world.getRiverChannel(lx, lz) : null;
+      const inRiver = !!(rc && rc.seg && rc.dist < 55);
+      if (hChk > seaL + 3.5 && !inRiver) break;
+      // Nudge gently toward safe northern foothills mainland
+      lx = lx * 0.88 + 6500 * 0.12;
+      lz = lz * 0.88 + (-5200) * 0.12;
+    }
+    this.gx = lx;
+    this.gz = lz;
     if (this.world.setMilCampLocation) this.world.setMilCampLocation(this.gx, this.gz);
     this.gy = this.world.getTerrainInfo(this.gx, this.gz, false).height;
     for (const b of this.breadcrumbs) {
@@ -247,6 +293,7 @@ KK.MilitaryCamp = class MilitaryCamp {
   setRelicVisible(vis) {
     this.relicHoisted = !vis;
     if (this.relicMesh) this.relicMesh.visible = !!vis;
+    if (this.salvagedTag) this.salvagedTag.visible = !vis;
   }
 
   isNearRelic(gx, gz, maxDist = 20.0) {
@@ -270,14 +317,16 @@ KK.MilitaryCamp = class MilitaryCamp {
     }
   }
 
-  update(dt, vehicle, particles, ui, weatherSys) {
-    const px = vehicle.pos.x, pz = vehicle.pos.z;
+  update(dt, vehicle, particles, ui, weatherSys, focusGx, focusGz) {
+    // Use LIVE player position (plane, boat, on-foot, OR car) so flying/walking to the camp NEVER shows an empty space!
+    const px = (typeof focusGx === "number") ? focusGx : vehicle.pos.x;
+    const pz = (typeof focusGz === "number") ? focusGz : vehicle.pos.z;
     const d = Math.hypot(this.gx - px, this.gz - pz);
     this.gy = this.world.getTerrainInfo(this.gx, this.gz, false).height;
 
-    // 1. Long-Range 55m Radar Tower + Slow-Blinking Red Aviation Strobe (visible up to 2,250 m!)
+    // 1. Long-Range 55m Radar Tower + Slow-Blinking Red Aviation Strobe (visible up to 3,400 m!)
     this.world.toLocal(this.gx, this.gy, this.gz, this.beaconGroup.position);
-    this.beaconGroup.visible = d < 2250;
+    this.beaconGroup.visible = d < 3400;
     if (this.beaconGroup.visible) {
       if (this.radarMesh) this.radarMesh.rotation.y += dt * 0.34;
       this.strobePhase += dt;
@@ -296,25 +345,27 @@ KK.MilitaryCamp = class MilitaryCamp {
       }
     }
 
-    // 2. Main Compound (visible up to 680 m)
+    // 2. Main Compound (visible up to 1,450 m so airborne recon & ridge overlooks ALWAYS see the T-72B wreck!)
     this.world.toLocal(this.gx, this.gy, this.gz, this.group.position);
-    this.group.visible = d < 680;
+    this.group.visible = d < 1450;
     if (this.group.visible) {
       this.smokeTimer -= dt;
-      if (this.smokeTimer <= 0 && particles && d < 520) {
+      if (this.smokeTimer <= 0 && particles && d < 620 && !this.relicHoisted) {
         this.smokeTimer = 0.25;
         particles.emitCrashBurst(this.gx, this.gy + 2.4, this.gz + 2, 0.36, "rock", "clear");
       }
-      if (!this.discovered && d < 55) {
+      if (!this.discovered && d < 75) {
         this.discovered = true;
-        if (ui) ui.toast("DISCOVERED: Secret Abandoned Soviet Military Border Camp! Press [F] for Stash or [F]/[5] to Hoist T-72!");
+        if (ui) ui.toast("DISCOVERED: Secret Abandoned Soviet Military Border Camp! Press [F] for Stash or [F]/[5] to Hoist T-72B!");
       }
     }
 
-    // 3. 1.5 km Approach Breadcrumb Trail Props (each renders cleanly within 480 m)
+    // 3. 1.5 km Approach Breadcrumb Trail Props (skip any underwater breadcrumb)
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
     for (const b of this.breadcrumbs) {
       const db = Math.hypot(b.gx - px, b.gz - pz);
-      b.mesh.visible = db < 480;
+      const dry = (b.gy > seaL + 0.5);
+      b.mesh.visible = dry && db < 680;
       if (b.mesh.visible) {
         b.gy = this.world.getTerrainInfo(b.gx, b.gz, false).height;
         this.world.toLocal(b.gx, b.gy, b.gz, b.mesh.position);
@@ -376,35 +427,85 @@ KK.SecretRelicSite = class SecretRelicSite {
       cr.position.set(-8 - i * 1.4, 0.45, 7); this.group.add(cr);
     }
 
-    // Broken Relic Prop (BM-21 Katyusha Rocket Truck OR ZSU-23-4 Shilka SPAAG!)
+    // Broken Relic Prop (Real weathered in-game BM-21 Katyusha Rocket Truck OR ZSU-23-4 Shilka SPAAG!)
     const rel = new THREE.Group();
-    rel.position.set(0, 0, 2); rel.rotation.set(0.05, 0.55, -0.06);
-    if (this.isBm21) {
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.85, 2.5), matOlive);
-      cab.position.set(0, 1.45, 2.1); rel.add(cab);
-      const pod = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.92, 3.1), matRust);
-      pod.position.set(0, 2.05, -1.55); pod.rotation.x = -0.28; rel.add(pod);
-      const tag = KK.VehicleBuilder.createNameSprite("BROKEN BM-21 GRAD RELIC [5 HOIST]", "#ff9f1c");
-      tag.position.set(0, 4.1, 0); rel.add(tag);
-    } else {
-      const hull = new THREE.Mesh(new THREE.BoxGeometry(3.05, 1.05, 6.2), matOlive);
-      hull.position.y = 0.85; rel.add(hull);
-      const tur = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.72, 2.3), matRust);
-      tur.position.set(0, 1.72, 0); rel.add(tur);
-      for (const bx of [-0.30, 0.30]) {
-        const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 2.6, 7), matDark);
-        bar.rotation.x = Math.PI / 2 - 0.25; bar.position.set(bx, 1.92, 2.15); rel.add(bar);
-      }
-      const tag = KK.VehicleBuilder.createNameSprite("BROKEN ZSU-23-4 SHILKA RELIC [5 HOIST]", "#2de08b");
-      tag.position.set(0, 3.8, 0); rel.add(tag);
+    rel.position.set(0, 0, 2); rel.rotation.set(0.05, 0.55, -0.07);
+    const vid = this.isBm21 ? "bm21" : "shilka";
+    let builtReal = false;
+    if (KK.VehicleBuilder && KK.createDefaultVehicleState && KK.VEHICLES && KK.VEHICLES[vid]) {
+      try {
+        const vst = KK.createDefaultVehicleState(vid);
+        vst.paintColor = this.isBm21 ? "#524634" : "#444c3a";
+        const rig = KK.VehicleBuilder.buildVehicle(vid, vst, false, true);
+        if (rig && rig.root) {
+          if (rig.chassis) rig.chassis.position.y = -0.36;
+          if (rig.wheelAssemblies) {
+            for (const wa of rig.wheelAssemblies) {
+              if (wa.strutMesh) wa.strutMesh.visible = false;
+              if (wa.armMesh) wa.armMesh.visible = false;
+            }
+          }
+          if (rig.updateVisuals) {
+            try { rig.updateVisuals(0.016, { rideHeight: 0, speedKmh: 0, steerAngle: 0, engineRunning: false, headlightsOn: false, dirtLevel: 0.85, turretYaw: 0.35, aimPitch: 0.22 }); } catch (_) {}
+          }
+          rig.root.position.set(0, this.isBm21 ? 0.52 : 0.40, 0);
+          rel.add(rig.root);
+          builtReal = true;
+        }
+      } catch (_) {}
     }
+    if (!builtReal) {
+      if (this.isBm21) {
+        const cab = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.85, 2.5), matOlive);
+        cab.position.set(0, 1.45, 2.1); rel.add(cab);
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(1.95, 0.92, 3.1), matRust);
+        pod.position.set(0, 2.05, -1.55); pod.rotation.x = -0.28; rel.add(pod);
+      } else {
+        const hull = new THREE.Mesh(new THREE.BoxGeometry(3.05, 1.05, 6.2), matOlive);
+        hull.position.y = 0.85; rel.add(hull);
+        const tur = new THREE.Mesh(new THREE.BoxGeometry(2.25, 0.72, 2.3), matRust);
+        tur.position.set(0, 1.72, 0); rel.add(tur);
+        for (const bx of [-0.30, 0.30]) {
+          const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.045, 2.6, 7), matDark);
+          bar.rotation.x = Math.PI / 2 - 0.25; bar.position.set(bx, 1.92, 2.15); rel.add(bar);
+        }
+      }
+    }
+    const tag = KK.VehicleBuilder.createNameSprite(
+      this.isBm21 ? "BROKEN BM-21 GRAD RELIC [5 HOIST]" : "BROKEN ZSU-23-4 SHILKA RELIC [5 HOIST]",
+      this.isBm21 ? "#ff9f1c" : "#2de08b"
+    );
+    tag.position.set(0, 4.4, 0); rel.add(tag);
     this.group.add(rel);
     this.relicMesh = rel;
+
+    const baySlab = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.24, 9.2), matConc);
+    baySlab.position.set(0, 0.12, 2); baySlab.receiveShadow = true; this.group.add(baySlab);
+    const salvTag = KK.VehicleBuilder.createNameSprite(
+      this.isBm21 ? "BM-21 GRAD SALVAGED ✓" : "ZSU-23-4 SHILKA SALVAGED ✓",
+      this.isBm21 ? "#ff9f1c" : "#2de08b"
+    );
+    salvTag.position.set(0, 2.8, 2); salvTag.visible = false;
+    this.group.add(salvTag);
+    this.salvagedTag = salvTag;
   }
 
   setLocation(gx, gz) {
-    this.gx = Number(gx) || this.gx;
-    this.gz = Number(gz) || this.gz;
+    let lx = Number(gx) || this.gx;
+    let lz = Number(gz) || this.gz;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const safeX = this.isBm21 ? 7200 : -8200;
+    const safeZ = this.isBm21 ? 9200 : -1400;
+    for (let step = 0; step < 12; step++) {
+      const hChk = this.world.getTerrainInfo(lx, lz, false).height;
+      const rc = this.world.getRiverChannel ? this.world.getRiverChannel(lx, lz) : null;
+      const inRiver = !!(rc && rc.seg && rc.dist < 55);
+      if (hChk > seaL + 3.5 && !inRiver) break;
+      lx = lx * 0.88 + safeX * 0.12;
+      lz = lz * 0.88 + safeZ * 0.12;
+    }
+    this.gx = lx;
+    this.gz = lz;
     if (this.world.setSecretCampPad) this.world.setSecretCampPad(this.kind, this.gx, this.gz);
     this.gy = this.world.getTerrainInfo(this.gx, this.gz, false).height;
   }
@@ -412,6 +513,7 @@ KK.SecretRelicSite = class SecretRelicSite {
   setRelicVisible(vis) {
     this.relicHoisted = !vis;
     if (this.relicMesh) this.relicMesh.visible = !!vis;
+    if (this.salvagedTag) this.salvagedTag.visible = !vis;
   }
 
   isNearRelic(gx, gz, maxDist = 22.0) {
@@ -434,12 +536,14 @@ KK.SecretRelicSite = class SecretRelicSite {
     }
   }
 
-  update(dt, vehicle, particles, ui, weatherSys) {
-    const px = vehicle.pos.x, pz = vehicle.pos.z;
+  update(dt, vehicle, particles, ui, weatherSys, focusGx, focusGz) {
+    // Use LIVE player position (plane, boat, on-foot, OR car) so flying/walking here NEVER shows an empty clearing!
+    const px = (typeof focusGx === "number") ? focusGx : vehicle.pos.x;
+    const pz = (typeof focusGz === "number") ? focusGz : vehicle.pos.z;
     const d = Math.hypot(this.gx - px, this.gz - pz);
     this.gy = this.world.getTerrainInfo(this.gx, this.gz, false).height;
     this.world.toLocal(this.gx, this.gy, this.gz, this.beaconGroup.position);
-    this.beaconGroup.visible = d < 2250;
+    this.beaconGroup.visible = d < 3400;
     if (this.beaconGroup.visible) {
       this.strobePhase += dt;
       const cyc = this.strobePhase % 2.1;
@@ -452,14 +556,14 @@ KK.SecretRelicSite = class SecretRelicSite {
       this.strobeHalo.scale.setScalar(dSc * (0.8 + pulse * 1.1));
     }
     this.world.toLocal(this.gx, this.gy, this.gz, this.group.position);
-    this.group.visible = d < 680;
+    this.group.visible = d < 1450;
     if (this.group.visible) {
       this.smokeTimer -= dt;
-      if (this.smokeTimer <= 0 && particles && d < 500) {
+      if (this.smokeTimer <= 0 && particles && d < 620 && !this.relicHoisted) {
         this.smokeTimer = 0.28;
         particles.emitCrashBurst(this.gx, this.gy + 2.2, this.gz + 2, 0.32, "rock", "clear");
       }
-      if (!this.discovered && d < 55) {
+      if (!this.discovered && d < 75) {
         this.discovered = true;
         if (ui) ui.toast(`DISCOVERED: Secret ${this.isBm21 ? "BM-21 Grad Rocket Battery" : "ZSU-23-4 Shilka Air-Defense Site"}! Press [F] for Stash or [F]/[5] to Hoist!`);
       }

@@ -648,62 +648,1095 @@ KK.VehicleBuilder = {
     diffR.position.set(0, 0.14, spec.wheels[spec.wheels.length - 1].z); chassis.add(diffR);
   },
 
-  buildHumanAvatar(callsign = "DRIVER", jacketColor = 0xd96b27) {
+  // v18.5 10 HAND-CRAFTED 2D ART FACIAL EXPRESSIONS (5 MALE, 5 FEMALE) FOR CHARACTER HEADS!
+  createCharacterFaceTexture(faceId = "m_smirk", skinHex = "#e3b38a") {
+    const key = faceId + "|" + skinHex;
+    this._faceTexCache = this._faceTexCache || {};
+    if (this._faceTexCache[key]) return this._faceTexCache[key];
+
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext("2d");
+    const isFem = String(faceId || "").startsWith("f_");
+
+    // Soft shaded skin base + subtle cheek blush / jaw contour
+    ctx.fillStyle = skinHex || "#e3b38a";
+    ctx.fillRect(0, 0, 256, 256);
+    const grad = ctx.createRadialGradient(128, 122, 24, 128, 128, 145);
+    grad.addColorStop(0, "rgba(255,255,255,0.12)");
+    grad.addColorStop(1, "rgba(40,20,10,0.16)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    if (isFem) {
+      ctx.fillStyle = "rgba(235, 110, 118, 0.24)";
+      ctx.beginPath(); ctx.ellipse(70, 152, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.beginPath(); ctx.ellipse(186, 152, 24, 13, 0, 0, Math.PI * 2); ctx.fill();
+    } else if (faceId === "m_grit" || faceId === "m_tired" || faceId === "m_stoic") {
+      // Subtle rugged jaw stubble shading for male frontier characters
+      ctx.fillStyle = "rgba(42, 32, 24, 0.18)";
+      ctx.beginPath(); ctx.roundRect ? ctx.roundRect(42, 168, 172, 74, 24) : ctx.rect(42, 168, 172, 74); ctx.fill();
+    }
+
+    // Subtle nose bridge & tip
+    ctx.strokeStyle = "rgba(75, 45, 28, 0.42)";
+    ctx.lineWidth = 4; ctx.lineCap = "round";
+    ctx.beginPath(); ctx.moveTo(128, 118); ctx.lineTo(124, 148); ctx.lineTo(134, 150); ctx.stroke();
+
+    const drawEye = (x, y, style) => {
+      if (style === "wink") {
+        ctx.strokeStyle = "#1a1412"; ctx.lineWidth = 7;
+        ctx.beginPath(); ctx.arc(x, y + 4, 18, Math.PI * 1.12, Math.PI * 1.88); ctx.stroke();
+        return;
+      }
+      if (style === "half") {
+        ctx.fillStyle = "#f8fafc";
+        ctx.beginPath(); ctx.ellipse(x, y + 4, 20, 9, 0, 0, Math.PI * 2); ctx.fill();
+        ctx.fillStyle = "#1c1816";
+        ctx.beginPath(); ctx.arc(x, y + 4, 7.5, 0, Math.PI * 2); ctx.fill();
+        ctx.strokeStyle = "#1a1412"; ctx.lineWidth = 6;
+        ctx.beginPath(); ctx.moveTo(x - 22, y - 3); ctx.lineTo(x + 22, y - 3); ctx.stroke();
+        return;
+      }
+      // Expressive 2D anime/stylized eye with iris + glossy specular dot!
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.ellipse(x, y, isFem ? 21 : 19, isFem ? 16 : 13, 0, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = isFem ? "#2b4d6e" : "#2b241e";
+      ctx.beginPath(); ctx.arc(x, y + 1, isFem ? 11.5 : 10, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#0a0c10";
+      ctx.beginPath(); ctx.arc(x, y + 1, 5.5, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(x - 4, y - 4, 3.8, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#14100e"; ctx.lineWidth = isFem ? 6 : 5;
+      ctx.beginPath(); ctx.ellipse(x, y, isFem ? 21 : 19, isFem ? 16 : 13, 0, Math.PI * 1.05, Math.PI * 1.95); ctx.stroke();
+      if (isFem) {
+        // Stylized feminine winged lashes
+        const dir = x < 128 ? -1 : 1;
+        ctx.beginPath(); ctx.moveTo(x + dir * 19, y - 5); ctx.lineTo(x + dir * 28, y - 12); ctx.stroke();
+      }
+    };
+
+    // Draw Eyes & Sunglasses
+    if (faceId === "f_cool") {
+      // Sleek dark aviator sunglasses with cyan reflection!
+      ctx.fillStyle = "#11161d";
+      ctx.strokeStyle = "#d4af37"; ctx.lineWidth = 5;
+      for (const sx of [52, 140]) {
+        ctx.beginPath(); ctx.rect(sx, 96, 64, 42); ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "rgba(0, 240, 255, 0.25)";
+        ctx.beginPath(); ctx.moveTo(sx + 6, 102); ctx.lineTo(sx + 28, 102); ctx.lineTo(sx + 12, 132); ctx.lineTo(sx + 6, 132); ctx.fill();
+        ctx.fillStyle = "#11161d";
+      }
+      ctx.beginPath(); ctx.moveTo(116, 110); ctx.lineTo(140, 110); ctx.stroke();
+    } else if (faceId === "f_wink") {
+      drawEye(82, 116, "open");
+      drawEye(174, 116, "wink");
+    } else if (faceId === "m_tired") {
+      drawEye(82, 118, "half");
+      drawEye(174, 118, "half");
+      ctx.strokeStyle = "rgba(70, 50, 65, 0.35)"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.arc(82, 128, 17, 0.2, Math.PI - 0.2); ctx.stroke();
+      ctx.beginPath(); ctx.arc(174, 128, 17, 0.2, Math.PI - 0.2); ctx.stroke();
+    } else {
+      drawEye(82, 116, "open");
+      drawEye(174, 116, "open");
+    }
+
+    // Eyebrows per expression
+    ctx.strokeStyle = "#1f1712"; ctx.lineWidth = isFem ? 6 : 9; ctx.lineCap = "round";
+    if (faceId === "m_grit" || faceId === "f_fierce") {
+      ctx.beginPath(); ctx.moveTo(56, 84); ctx.lineTo(106, 98); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(200, 84); ctx.lineTo(150, 98); ctx.stroke();
+    } else if (faceId === "m_smirk" || faceId === "f_confident") {
+      ctx.beginPath(); ctx.moveTo(58, 92); ctx.lineTo(106, 88); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(150, 90); ctx.lineTo(198, 78); ctx.stroke();
+    } else if (faceId === "m_cheer" || faceId === "f_smile" || faceId === "f_wink") {
+      ctx.beginPath(); ctx.arc(82, 102, 26, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+      ctx.beginPath(); ctx.arc(174, 102, 26, Math.PI * 1.18, Math.PI * 1.82); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(58, 90); ctx.lineTo(106, 90); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(150, 90); ctx.lineTo(198, 90); ctx.stroke();
+    }
+
+    // Mouths per expression
+    ctx.strokeStyle = isFem ? "#a63a4c" : "#3a1e18"; ctx.lineWidth = 6; ctx.lineCap = "round";
+    if (faceId === "m_cheer") {
+      ctx.fillStyle = "#ffffff";
+      ctx.beginPath(); ctx.arc(128, 174, 34, 0.08, Math.PI - 0.08); ctx.closePath(); ctx.fill(); ctx.stroke();
+    } else if (faceId === "f_smile" || faceId === "f_wink") {
+      ctx.beginPath(); ctx.arc(128, 172, 26, 0.18, Math.PI - 0.18); ctx.stroke();
+    } else if (faceId === "m_smirk" || faceId === "f_confident" || faceId === "f_cool") {
+      ctx.beginPath(); ctx.moveTo(102, 186); ctx.quadraticCurveTo(132, 192, 158, 176); ctx.stroke();
+    } else if (faceId === "m_grit") {
+      ctx.fillStyle = "#f1f5f9";
+      ctx.beginPath(); ctx.rect(96, 178, 64, 18); ctx.fill(); ctx.stroke();
+      ctx.strokeStyle = "#3a1e18"; ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.moveTo(96, 187); ctx.lineTo(160, 187); ctx.stroke();
+    } else if (faceId === "f_fierce") {
+      ctx.beginPath(); ctx.moveTo(104, 188); ctx.quadraticCurveTo(128, 178, 154, 188); ctx.stroke();
+    } else {
+      ctx.beginPath(); ctx.moveTo(104, 186); ctx.lineTo(152, 186); ctx.stroke();
+    }
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.needsUpdate = true;
+    this._faceTexCache[key] = tex;
+    return tex;
+  },
+
+  // v19.6 MUSEUM-GRADE 3D Handheld Firearm Mesh Builder (7 Detailed Articulated Weapons!)
+  _buildHandheldWeaponMesh(weaponId) {
+    const g = new THREE.Group();
+    const gunBody = new THREE.Group();
+    g.add(gunBody);
+
+    const matWood   = new THREE.MeshStandardMaterial({ color: 0x6b3e1f, roughness: 0.72, metalness: 0.06 });
+    const matWoodDk = new THREE.MeshStandardMaterial({ color: 0x4b2a14, roughness: 0.78, metalness: 0.05 });
+    const matGun    = new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.36, metalness: 0.78 });
+    const matGunLt  = new THREE.MeshStandardMaterial({ color: 0x3a4048, roughness: 0.32, metalness: 0.82 });
+    const matChrome = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.20, metalness: 0.92 });
+    const matBrass  = new THREE.MeshStandardMaterial({ color: 0xd4a437, roughness: 0.28, metalness: 0.88 });
+    const matCopper = new THREE.MeshStandardMaterial({ color: 0xb86b35, roughness: 0.30, metalness: 0.85 });
+    const matPoly   = new THREE.MeshStandardMaterial({ color: 0x2a332a, roughness: 0.62, metalness: 0.14 });
+    const matPlum   = new THREE.MeshStandardMaterial({ color: 0x362428, roughness: 0.56, metalness: 0.12 });
+    const matBake   = new THREE.MeshStandardMaterial({ color: 0x7a3a1e, roughness: 0.48, metalness: 0.08 });
+    const matRedSh  = new THREE.MeshStandardMaterial({ color: 0xb52424, roughness: 0.52, metalness: 0.10 });
+    const matLens   = new THREE.MeshStandardMaterial({ color: 0x185c48, roughness: 0.12, metalness: 0.4, emissive: 0x06281e, emissiveIntensity: 0.4 });
+    const matFlash  = new THREE.MeshBasicMaterial({ color: 0xffd86b });
+
+    const parts = {
+      gunBody,
+      boltGroup: null,
+      slideGroup: null,
+      magGroup: null,
+      clipGroup: null,
+      clipRounds: [],
+      barrelHinge: null,
+      shellsGroup: null,
+      topCover: null,
+      ammoBelt: null
+    };
+
+    const addBox = (parent, w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+      m.position.set(x, y, z);
+      if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+      parent.add(m);
+      return m;
+    };
+    const addCyl = (parent, rt, rb, len, segs, mat, x, y, z, rx = Math.PI * 0.5, ry = 0, rz = 0) => {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(rt, rb, len, segs), mat);
+      m.position.set(x, y, z);
+      m.rotation.set(rx, ry, rz);
+      parent.add(m);
+      return m;
+    };
+
+    let muzzleZ = 0.98;
+    let muzzleY = 0.05;
+    let ejectPos = [-0.032, 0.068, 0.12];
+
+    if (weaponId === "makarov") {
+      muzzleZ = 0.31; muzzleY = 0.052; ejectPos = [-0.024, 0.068, 0.12];
+      // Lower steel frame + dust cover + rounded trigger guard + trigger + hammer
+      addBox(gunBody, 0.036, 0.036, 0.24, matGun, 0, 0.020, 0.12);
+      addBox(gunBody, 0.022, 0.008, 0.075, matGun, 0, -0.022, 0.125); // guard bottom
+      addBox(gunBody, 0.022, 0.038, 0.009, matGun, 0, -0.004, 0.162); // guard front
+      addBox(gunBody, 0.009, 0.024, 0.009, matGunLt, 0, -0.006, 0.122, 0.35); // trigger
+      addBox(gunBody, 0.014, 0.024, 0.018, matGunLt, 0, 0.048, -0.005, -0.45); // hammer
+      // Fixed barrel
+      addCyl(gunBody, 0.011, 0.011, 0.22, 8, matChrome, 0, 0.052, 0.14);
+      // Bakelite checkered wraparound grip
+      addBox(gunBody, 0.044, 0.135, 0.068, matBake, 0, -0.048, 0.036, 0.22);
+      addCyl(gunBody, 0.012, 0.012, 0.046, 6, matWoodDk, 0, -0.052, 0.036, 0, 0, Math.PI * 0.5);
+      // Articulated reciprocating slide!
+      const slideGroup = new THREE.Group();
+      addBox(slideGroup, 0.044, 0.046, 0.26, matGun, 0, 0.054, 0.13);
+      addBox(slideGroup, 0.012, 0.012, 0.014, matGunLt, 0, 0.080, 0.245); // front sight
+      addBox(slideGroup, 0.026, 0.010, 0.012, matGunLt, 0, 0.080, 0.020); // rear sight
+      for (let i = 0; i < 4; i++) addBox(slideGroup, 0.046, 0.030, 0.005, matGunLt, 0, 0.054, 0.022 + i * 0.012);
+      gunBody.add(slideGroup);
+      parts.slideGroup = slideGroup;
+      // Removable box magazine
+      const magGroup = new THREE.Group();
+      addBox(magGroup, 0.028, 0.125, 0.046, matGunLt, 0, -0.055, 0.034, 0.22);
+      addBox(magGroup, 0.036, 0.014, 0.058, matGun, 0, -0.118, 0.020, 0.22);
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+
+    } else if (weaponId === "toz34") {
+      muzzleZ = 0.94; muzzleY = 0.058; ejectPos = [0.02, 0.08, 0.14];
+      // Carved walnut buttstock + pistol grip + recoil pad
+      addBox(gunBody, 0.050, 0.125, 0.34, matWood, 0, -0.022, -0.22, 0.09);
+      addBox(gunBody, 0.052, 0.128, 0.024, matGun, 0, -0.038, -0.39, 0.09); // buttpad
+      addBox(gunBody, 0.044, 0.072, 0.16, matWoodDk, 0, 0.004, -0.02, 0.22); // wrist
+      // Engraved silver steel receiver + twin triggers + tang latch
+      addBox(gunBody, 0.056, 0.090, 0.17, matChrome, 0, 0.032, 0.09);
+      addBox(gunBody, 0.024, 0.008, 0.095, matGun, 0, -0.028, 0.06);
+      addBox(gunBody, 0.008, 0.026, 0.008, matGun, 0, -0.012, 0.072, 0.25);
+      addBox(gunBody, 0.008, 0.026, 0.008, matGun, 0, -0.012, 0.048, 0.25);
+      addBox(gunBody, 0.014, 0.012, 0.046, matGunLt, 0, 0.080, 0.035); // break lever
+      // Articulated Break-Action Over-Under Barrels Hinge!
+      const barrelHinge = new THREE.Group();
+      barrelHinge.position.set(0, 0.016, 0.165);
+      // Top & bottom stacked barrels + ventilated sighting rib + brass bead
+      addCyl(barrelHinge, 0.019, 0.021, 0.76, 10, matGun, 0, 0.042, 0.37);
+      addCyl(barrelHinge, 0.019, 0.021, 0.76, 10, matGun, 0, 0.004, 0.37);
+      addBox(barrelHinge, 0.012, 0.010, 0.74, matGunLt, 0, 0.064, 0.37); // ventilated rib
+      addCyl(barrelHinge, 0.005, 0.005, 0.012, 6, matBrass, 0, 0.074, 0.73, 0); // brass front bead
+      // Checkered walnut forend
+      addBox(barrelHinge, 0.054, 0.052, 0.28, matWood, 0, -0.008, 0.16);
+      // Twin 12-Gauge Red Shells inside chambers (visible when broken open!)
+      const shellsGroup = new THREE.Group();
+      for (const sy of [0.042, 0.004]) {
+        addCyl(shellsGroup, 0.014, 0.014, 0.068, 8, matRedSh, 0, sy, 0.015);
+        addCyl(shellsGroup, 0.015, 0.015, 0.018, 8, matBrass, 0, sy, -0.018);
+      }
+      shellsGroup.visible = false;
+      barrelHinge.add(shellsGroup);
+      gunBody.add(barrelHinge);
+      parts.barrelHinge = barrelHinge;
+      parts.shellsGroup = shellsGroup;
+
+    } else if (weaponId === "ak74" || weaponId === "ss2_pindad") {
+      const isPindad = weaponId === "ss2_pindad";
+      muzzleZ = isPindad ? 0.92 : 0.90; muzzleY = 0.052; ejectPos = [-0.036, 0.066, 0.16];
+      const matRec   = isPindad ? matPoly : matGun;
+      const matFurn  = isPindad ? matPoly : matPlum;
+      const matGrip  = isPindad ? matGun  : matBake;
+      // Stamped receiver + ribbed dust cover
+      addBox(gunBody, 0.054, 0.088, 0.36, matRec, 0, 0.034, 0.10);
+      addBox(gunBody, 0.048, 0.026, 0.30, matGunLt, 0, 0.082, 0.09); // dust cover
+      // Stock (folding tactical for Pindad, classic solid stock for AK-74M)
+      if (isPindad) {
+        addBox(gunBody, 0.036, 0.024, 0.28, matGun, 0, 0.054, -0.22);
+        addBox(gunBody, 0.028, 0.020, 0.27, matGun, 0, -0.012, -0.22, -0.18);
+        addBox(gunBody, 0.046, 0.125, 0.032, matPoly, 0, 0.008, -0.36);
+        // Picatinny rail + tactical red-dot optic!
+        addBox(gunBody, 0.032, 0.016, 0.28, matGun, 0, 0.098, 0.10);
+        addCyl(gunBody, 0.024, 0.024, 0.12, 10, matGun, 0, 0.128, 0.10);
+        addCyl(gunBody, 0.019, 0.019, 0.012, 10, matLens, 0, 0.128, 0.162);
+      } else {
+        addBox(gunBody, 0.046, 0.108, 0.30, matFurn, 0, 0.002, -0.22, 0.08);
+        addBox(gunBody, 0.048, 0.112, 0.020, matGun, 0, -0.010, -0.37, 0.08);
+        addBox(gunBody, 0.024, 0.016, 0.042, matGunLt, 0, 0.098, 0.22); // rear tangent sight
+      }
+      // Pistol grip + trigger guard
+      addBox(gunBody, 0.038, 0.135, 0.058, matGrip, 0, -0.058, -0.01, 0.28);
+      addBox(gunBody, 0.020, 0.008, 0.075, matGun, 0, -0.028, 0.08);
+      // Handguard + gas tube + barrel + sight tower + muzzle brake
+      addBox(gunBody, 0.054, 0.068, 0.25, matFurn, 0, 0.044, 0.40);
+      addCyl(gunBody, 0.014, 0.014, 0.26, 8, matGunLt, 0, 0.082, 0.44); // gas tube
+      addCyl(gunBody, 0.016, 0.019, 0.50, 10, matGun, 0, 0.052, 0.60); // barrel
+      addBox(gunBody, 0.018, 0.062, 0.032, matGun, 0, 0.078, 0.78); // front sight post
+      addCyl(gunBody, 0.021, 0.020, 0.085, 8, matGunLt, 0, 0.052, 0.86); // muzzle brake / flash hider
+      // Articulated reciprocating bolt carrier + charging handle (true right side = -X)!
+      const boltGroup = new THREE.Group();
+      addBox(boltGroup, 0.018, 0.024, 0.12, matChrome, -0.026, 0.056, 0.16);
+      addBox(boltGroup, 0.042, 0.014, 0.018, matChrome, -0.048, 0.056, 0.19);
+      gunBody.add(boltGroup);
+      parts.boltGroup = boltGroup;
+      // Removable curved 30-round magazine!
+      const magGroup = new THREE.Group();
+      magGroup.position.set(0, -0.01, 0.22);
+      const magUpper = addBox(magGroup, 0.038, 0.13, 0.076, isPindad ? matGunLt : matPlum, 0, -0.065, 0.01, 0.16);
+      const magLower = addBox(magGroup, 0.038, 0.13, 0.074, isPindad ? matGunLt : matPlum, 0, -0.175, 0.042, 0.34);
+      addBox(magGroup, 0.042, 0.014, 0.080, matGun, 0, -0.238, 0.064, 0.34);
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+
+    } else if (weaponId === "pkm") {
+      muzzleZ = 1.06; muzzleY = 0.056; ejectPos = [-0.055, 0.074, 0.18];
+      // Heavy stamped receiver + skeletonized birch buttstock + pistol grip
+      addBox(gunBody, 0.088, 0.115, 0.48, matGun, 0, 0.032, 0.16);
+      addBox(gunBody, 0.050, 0.115, 0.30, matWood, 0, 0.004, -0.22, 0.06);
+      addBox(gunBody, 0.042, 0.135, 0.060, matBake, 0, -0.065, -0.02, 0.26);
+      // Heavy fluted quick-change barrel + wooden carry handle + gas tube + folded bipod + cone flash hider
+      addCyl(gunBody, 0.022, 0.027, 0.64, 10, matGun, 0, 0.056, 0.70);
+      addCyl(gunBody, 0.016, 0.016, 0.36, 8, matGunLt, 0, 0.010, 0.56); // gas cylinder
+      addCyl(gunBody, 0.028, 0.018, 0.09, 8, matGunLt, 0, 0.056, 1.04); // cone flash hider
+      addBox(gunBody, 0.020, 0.068, 0.028, matGun, 0, 0.088, 0.94); // front sight
+      // Carrying handle sticking up-left
+      addBox(gunBody, 0.014, 0.065, 0.014, matGunLt, -0.036, 0.110, 0.44, 0, 0, 0.35);
+      addCyl(gunBody, 0.016, 0.016, 0.11, 8, matWoodDk, -0.052, 0.142, 0.48);
+      // Folded twin bipod legs
+      for (const sx of [-0.034, 0.034]) {
+        addCyl(gunBody, 0.009, 0.009, 0.34, 6, matGunLt, sx, -0.012, 0.58);
+      }
+      // Articulated hinged top feed tray cover!
+      const topCover = new THREE.Group();
+      topCover.position.set(0, 0.092, 0.38);
+      addBox(topCover, 0.084, 0.026, 0.42, matGunLt, 0, 0.008, -0.21);
+      addBox(topCover, 0.028, 0.022, 0.044, matGun, 0, 0.026, -0.36); // rear sight block
+      gunBody.add(topCover);
+      parts.topCover = topCover;
+      // Visible brass linked 7.62mm ammo belt feeding into tray!
+      const ammoBelt = new THREE.Group();
+      for (let i = 0; i < 6; i++) {
+        addCyl(ammoBelt, 0.008, 0.008, 0.062, 6, matBrass, 0.045 + i * 0.016, 0.040 - i * 0.016, 0.22, 0, 0, Math.PI * 0.5);
+      }
+      gunBody.add(ammoBelt);
+      parts.ammoBelt = ammoBelt;
+      // Removable 100-round olive belt box!
+      const magGroup = new THREE.Group();
+      magGroup.position.set(0.088, -0.088, 0.22);
+      addBox(magGroup, 0.145, 0.165, 0.125, matPoly, 0, 0, 0);
+      addBox(magGroup, 0.150, 0.016, 0.130, matGunLt, 0, 0.082, 0);
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+      // Charging handle
+      const boltGroup = new THREE.Group();
+      addBox(boltGroup, 0.042, 0.016, 0.022, matChrome, 0.062, 0.054, 0.20);
+      gunBody.add(boltGroup);
+      parts.boltGroup = boltGroup;
+
+    } else if (weaponId === "svd") {
+      muzzleZ = 1.08; muzzleY = 0.052; ejectPos = [-0.034, 0.066, 0.15];
+      // Iconic Dragunov skeletonized laminated thumbhole stock + leather cheek pad!
+      addBox(gunBody, 0.042, 0.026, 0.34, matWood, 0, 0.048, -0.22);
+      addBox(gunBody, 0.042, 0.028, 0.32, matWood, 0, -0.045, -0.21, -0.14);
+      addBox(gunBody, 0.046, 0.120, 0.046, matWoodDk, 0, 0.002, -0.37); // butt end
+      addBox(gunBody, 0.050, 0.044, 0.14, matGun, 0, 0.072, -0.22); // leather cheek pad
+      addBox(gunBody, 0.040, 0.118, 0.052, matWood, 0, -0.042, -0.04, 0.24); // integrated grip
+      // Long milled receiver + dust cover
+      addBox(gunBody, 0.050, 0.084, 0.38, matGun, 0, 0.036, 0.12);
+      addBox(gunBody, 0.044, 0.022, 0.30, matGunLt, 0, 0.080, 0.10);
+      // Fluted ventilated wooden handguard + long barrel + slotted SVD flash hider
+      addBox(gunBody, 0.052, 0.066, 0.32, matWood, 0, 0.046, 0.46);
+      for (let i = 0; i < 4; i++) addBox(gunBody, 0.056, 0.012, 0.028, matGun, 0, 0.056, 0.34 + i * 0.07);
+      addCyl(gunBody, 0.015, 0.019, 0.62, 10, matGun, 0, 0.052, 0.72);
+      addCyl(gunBody, 0.020, 0.018, 0.095, 8, matGunLt, 0, 0.052, 1.04); // slotted flash hider
+      addBox(gunBody, 0.016, 0.056, 0.028, matGun, 0, 0.076, 0.96); // front sight
+      // Detailed PSO-1 Sniper Scope (offset side rail + turrets + eyecup + green objective lens!)
+      addBox(gunBody, 0.014, 0.068, 0.11, matGunLt, -0.024, 0.088, 0.10);
+      addCyl(gunBody, 0.022, 0.022, 0.28, 10, matGunLt, -0.008, 0.130, 0.11);
+      addCyl(gunBody, 0.028, 0.022, 0.055, 10, matGun, -0.008, 0.130, 0.255); // objective bell
+      addCyl(gunBody, 0.022, 0.022, 0.010, 10, matLens, -0.008, 0.130, 0.282);
+      addCyl(gunBody, 0.020, 0.025, 0.070, 10, matGun, -0.008, 0.130, -0.045); // rubber eyecup
+      addCyl(gunBody, 0.012, 0.012, 0.024, 8, matChrome, -0.008, 0.156, 0.11, 0); // elevation turret
+      // Articulated bolt carrier (true right side = -X)
+      const boltGroup = new THREE.Group();
+      addBox(boltGroup, 0.016, 0.022, 0.11, matChrome, -0.026, 0.056, 0.16);
+      addBox(boltGroup, 0.038, 0.012, 0.016, matChrome, -0.046, 0.056, 0.19);
+      gunBody.add(boltGroup);
+      parts.boltGroup = boltGroup;
+      // Removable 10-round steel box magazine
+      const magGroup = new THREE.Group();
+      magGroup.position.set(0, -0.01, 0.21);
+      addBox(magGroup, 0.036, 0.145, 0.095, matGunLt, 0, -0.072, 0.006, 0.10);
+      addBox(magGroup, 0.040, 0.014, 0.100, matGun, 0, -0.146, 0.014, 0.10);
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+
+    } else {
+      // CLASSIC MUSEUM-GRADE MOSIN-NAGANT M91/30 BOLT-ACTION SERVICE RIFLE!
+      muzzleZ = 1.08; muzzleY = 0.056; ejectPos = [-0.030, 0.074, 0.10];
+      // Sculpted full-length walnut stock: buttstock, steel buttplate, tapered wrist, forend, upper handguard
+      addBox(gunBody, 0.048, 0.122, 0.34, matWood, 0, -0.016, -0.25, 0.07); // buttstock
+      addBox(gunBody, 0.050, 0.124, 0.018, matGunLt, 0, -0.028, -0.425, 0.07); // steel buttplate
+      addBox(gunBody, 0.040, 0.058, 0.16, matWoodDk, 0, 0.008, -0.03, 0.18); // straight wrist grip
+      addBox(gunBody, 0.050, 0.068, 0.72, matWood, 0, 0.022, 0.38); // long forend stock
+      addBox(gunBody, 0.042, 0.032, 0.50, matWoodDk, 0, 0.064, 0.47); // wooden upper handguard
+      // Iconic twin steel barrel bands & brass sling escutcheons
+      addBox(gunBody, 0.054, 0.074, 0.024, matGunLt, 0, 0.042, 0.38);
+      addBox(gunBody, 0.050, 0.066, 0.024, matGunLt, 0, 0.044, 0.68);
+      addBox(gunBody, 0.052, 0.018, 0.032, matBrass, 0, -0.012, -0.28); // rear sling slot
+      // Blued steel receiver + open top stripper-clip bridge + internal 5-rd magazine box + trigger guard
+      addBox(gunBody, 0.048, 0.052, 0.24, matGun, 0, 0.054, 0.11);
+      addBox(gunBody, 0.034, 0.054, 0.11, matGun, 0, -0.028, 0.14); // protruding 5-rd internal mag box
+      addBox(gunBody, 0.022, 0.008, 0.088, matGun, 0, -0.036, 0.045); // trigger guard
+      addBox(gunBody, 0.008, 0.026, 0.008, matGunLt, 0, -0.020, 0.048, 0.25); // trigger
+      // Long tapered blued barrel + tangent Konovalov rear leaf sight + hooded globe front sight + cleaning rod
+      addCyl(gunBody, 0.014, 0.021, 0.84, 10, matGun, 0, 0.056, 0.64);
+      addBox(gunBody, 0.026, 0.022, 0.078, matGunLt, 0, 0.084, 0.27); // tangent rear sight
+      addCyl(gunBody, 0.016, 0.016, 0.024, 10, matGunLt, 0, 0.082, 0.99); // hooded globe front sight
+      addBox(gunBody, 0.006, 0.022, 0.010, matChrome, 0, 0.082, 0.99); // front sight post
+      addCyl(gunBody, 0.006, 0.006, 0.58, 6, matChrome, 0, 0.016, 0.72); // steel cleaning rod underneath
+      // ARTICULATED CHROME BOLT ASSEMBLY (true right side = -X; rotates 90° up & slides back cleanly!)
+      const boltGroup = new THREE.Group();
+      boltGroup.position.set(0, 0.068, 0.11);
+      addCyl(boltGroup, 0.014, 0.014, 0.18, 10, matChrome, 0, 0, 0); // polished steel bolt cylinder
+      addBox(boltGroup, 0.052, 0.012, 0.014, matChrome, -0.030, 0, -0.018); // straight/angled bolt stem
+      const knob = new THREE.Mesh(new THREE.SphereGeometry(0.015, 8, 8), matChrome);
+      knob.position.set(-0.060, -0.004, -0.018);
+      boltGroup.add(knob);
+      gunBody.add(boltGroup);
+      parts.boltGroup = boltGroup;
+      // ARTICULATED BRASS STRIPPER CLIP + 5 VISIBLE 7.62×54mmR CARTRIDGES (appears during reload!)
+      const clipGroup = new THREE.Group();
+      clipGroup.position.set(0, 0.118, 0.135);
+      addBox(clipGroup, 0.026, 0.018, 0.082, matBrass, 0, 0.042, 0); // brass clip spine
+      for (let i = 0; i < 5; i++) {
+        const rd = new THREE.Group();
+        rd.position.set(0, 0.016, -0.030 + i * 0.015);
+        addCyl(rd, 0.0055, 0.0062, 0.052, 6, matBrass, 0, 0, 0, Math.PI * 0.5);
+        addCyl(rd, 0.0018, 0.0052, 0.022, 6, matCopper, 0, 0, 0.035, Math.PI * 0.5);
+        clipGroup.add(rd);
+        parts.clipRounds.push(rd);
+      }
+      clipGroup.visible = false;
+      gunBody.add(clipGroup);
+      parts.clipGroup = clipGroup;
+    }
+
+    // Articulated Ejecting Brass Shell Casing (spins out of breech on shot / bolt pull!)
+    const ejectCasing = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.0065, 0.042, 6), matBrass);
+    ejectCasing.position.set(ejectPos[0], ejectPos[1], ejectPos[2]);
+    ejectCasing.visible = false;
+    gunBody.add(ejectCasing);
+    parts.ejectCasing = ejectCasing;
+    parts.ejectOrigin = ejectPos;
+
+    // Crisp Star-Burst Muzzle Flash!
+    const muzzle = new THREE.Group();
+    const mCore = new THREE.Mesh(new THREE.SphereGeometry(0.075, 7, 7), matFlash);
+    const mSpike1 = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.24, 5), matFlash);
+    mSpike1.rotation.x = Math.PI * 0.5; mSpike1.position.z = 0.10;
+    muzzle.add(mCore, mSpike1);
+    muzzle.position.set(0, muzzleY, muzzleZ);
+    muzzle.visible = false;
+    gunBody.add(muzzle);
+
+    g.userData = Object.assign({ weaponId, muzzle }, parts);
+    return g;
+  },
+
+  buildHumanAvatar(callsign = "DRIVER", jacketColor = 0xd96b27, charProfile = null, opts = null) {
+    const prof = Object.assign({}, KK.DEFAULT_CHARACTER || {
+      gender: "male", faceId: "m_smirk", shirtColor: "#d96b27", pantsColor: "#26323e",
+      hairColor: "#2b211a", skinColor: "#e3b38a", height: 1.0, width: 1.0
+    }, charProfile || {});
+    if (!charProfile && jacketColor !== undefined && jacketColor !== null) {
+      prof.shirtColor = (typeof jacketColor === "number") ? ("#" + jacketColor.toString(16).padStart(6, "0")) : jacketColor;
+    }
+
+    const isFem = (prof.gender === "female");
     const root = new THREE.Group();
-    const matSkin = new THREE.MeshStandardMaterial({ color: 0xe3b38a, roughness: 0.78 });
-    const matJacket = new THREE.MeshStandardMaterial({ color: jacketColor, roughness: 0.85 });
-    const matPants = new THREE.MeshStandardMaterial({ color: 0x26323e, roughness: 0.92 });
-    const matBoot = new THREE.MeshStandardMaterial({ color: 0x1b1815, roughness: 0.92 });
-    const matHat = new THREE.MeshStandardMaterial({ color: 0x2e3b2e, roughness: 0.88 });
+    const bodyGrp = new THREE.Group();
+    root.add(bodyGrp);
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.62, 0.28), matJacket);
-    torso.position.y = 1.06; torso.castShadow = true; root.add(torso);
-    const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.10, 0.30), new THREE.MeshBasicMaterial({ color: 0xddf23d }));
-    stripe.position.y = 1.02; root.add(stripe);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.30, 0.30), matSkin);
-    head.position.y = 1.54; head.castShadow = true; root.add(head);
-    const hat = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.14, 0.34), matHat);
-    hat.position.y = 1.71; root.add(hat);
+    const matSkin  = new THREE.MeshStandardMaterial({ color: prof.skinColor || "#e3b38a", roughness: 0.76 });
+    const matShirt = new THREE.MeshStandardMaterial({ color: prof.shirtColor || "#d96b27", roughness: 0.82 });
+    const matPants = new THREE.MeshStandardMaterial({ color: prof.pantsColor || "#26323e", roughness: 0.90 });
+    const matHair  = new THREE.MeshStandardMaterial({ color: prof.hairColor || "#2b211a", roughness: 0.84 });
+    const matBoot  = new THREE.MeshStandardMaterial({ color: 0x1b1815, roughness: 0.92 });
+    // v19.6 LIT MeshStandardMaterial on face so faces react naturally to day/night lighting & NEVER glow at night!
+    const matFace  = new THREE.MeshStandardMaterial({
+      map: this.createCharacterFaceTexture(prof.faceId || (isFem ? "f_confident" : "m_smirk"), prof.skinColor || "#e3b38a"),
+      roughness: 0.74,
+      metalness: 0.02
+    });
+    const thermalMats = [matSkin, matShirt, matPants, matFace];
 
-    const makeLimb = (w, h, d, mat, px, py) => {
+    // HIERARCHICAL PELVIS + TORSO SILHOUETTE (Male = Trapezoid Broad Shoulders; Female = Sculpted Hourglass!)
+    const pelvis = new THREE.Group();
+    pelvis.position.set(0, 0.78, 0);
+    bodyGrp.add(pelvis);
+
+    const torsoPiv = new THREE.Group();
+    torsoPiv.position.set(0, 0.04, 0);
+    pelvis.add(torsoPiv);
+
+    if (isFem) {
+      // Female Hourglass Silhouette: Flared Hips + Tapered Waist + Contoured Upper Chest!
+      const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.23, 0.22, 8), matPants);
+      hips.scale.set(1.18, 1, 0.78); hips.position.y = 0.04; hips.castShadow = true; pelvis.add(hips);
+      const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.24, 8), matShirt);
+      waist.scale.set(1.12, 1, 0.74); waist.position.y = 0.22; waist.castShadow = true; torsoPiv.add(waist);
+      const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.145, 0.28, 8), matShirt);
+      chest.scale.set(1.14, 1, 0.80); chest.position.y = 0.46; chest.castShadow = true; torsoPiv.add(chest);
+    } else {
+      // Male Trapezoid Silhouette: Broad Athletic Shoulders Tapering Cleanly Down to Waist!
+      const hips = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.24), matPants);
+      hips.position.y = 0.02; hips.castShadow = true; pelvis.add(hips);
+      const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.21, 0.62, 6), matShirt);
+      torsoMesh.scale.set(1.06, 1, 0.68);
+      torsoMesh.position.y = 0.34; torsoMesh.castShadow = true; torsoPiv.add(torsoMesh);
+    }
+
+    // Neck + Head w/ 2D Art Facial Expression on +Z Front Face!
+    const headPiv = new THREE.Group();
+    headPiv.position.set(0, 0.68, 0);
+    torsoPiv.add(headPiv);
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.10, 8), matSkin);
+    neck.position.y = 0.02; headPiv.add(neck);
+    const headMats = [matSkin, matSkin, matSkin, matSkin, matFace, matSkin];
+    const head = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.30, 0.29), headMats);
+    head.position.y = 0.19; head.castShadow = true; headPiv.add(head);
+
+    // Gender-Styled Hair!
+    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.32), matHair);
+    hairTop.position.set(0, 0.33, -0.01); headPiv.add(hairTop);
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.31, isFem ? 0.44 : 0.22, 0.10), matHair);
+    hairBack.position.set(0, isFem ? 0.14 : 0.22, -0.14); headPiv.add(hairBack);
+    if (isFem) {
+      for (const sx of [-0.15, 0.15]) {
+        const sideLock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.12), matHair);
+        sideLock.position.set(sx, 0.16, 0.02); headPiv.add(sideLock);
+      }
+    }
+    // Optional headwear for randomized NPCs & character flair!
+    if (prof.hatStyle && prof.hatStyle !== "none") {
+      const matHat = new THREE.MeshStandardMaterial({ color: prof.hatColor || "#2a323b", roughness: 0.88 });
+      thermalMats.push(matHat);
+      if (prof.hatStyle === "ushanka") {
+        const crown = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.17, 0.35), matHat);
+        crown.position.set(0, 0.37, 0); headPiv.add(crown);
+        for (const sx of [-0.18, 0.18]) {
+          const flap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.19, 0.14), matHat);
+          flap.position.set(sx, 0.23, -0.01); headPiv.add(flap);
+        }
+      } else if (prof.hatStyle === "cap") {
+        const dome = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.32), matHat);
+        dome.position.set(0, 0.35, -0.01); headPiv.add(dome);
+        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.03, 0.16), matHat);
+        brim.position.set(0, 0.31, 0.19); headPiv.add(brim);
+      } else if (prof.hatStyle === "beanie") {
+        const knit = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.17, 8), matHat);
+        knit.position.set(0, 0.38, -0.01); headPiv.add(knit);
+      }
+    }
+
+    const makeLimb = (parent, w, h, d, mat, px, py) => {
       const piv = new THREE.Group(); piv.position.set(px, py, 0);
       const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.y = -h * 0.5; m.castShadow = true; piv.add(m); root.add(piv);
+      m.position.y = -h * 0.5; m.castShadow = true; piv.add(m); parent.add(piv);
       return piv;
     };
 
-    const armL = makeLimb(0.15, 0.54, 0.16, matJacket, -0.33, 1.32);
-    const armR = makeLimb(0.15, 0.54, 0.16, matJacket,  0.33, 1.32);
-    const legL = makeLimb(0.18, 0.72, 0.20, matPants,  -0.14, 0.74);
-    const legR = makeLimb(0.18, 0.72, 0.20, matPants,   0.14, 0.74);
+    const shoulderX = isFem ? 0.27 : 0.33;
+    const armW = isFem ? 0.12 : 0.15;
+    // Avatar faces +Z: +X is Character LEFT, -X is Character RIGHT!
+    const armL = makeLimb(torsoPiv, armW, 0.56, armW + 0.01, matShirt,  shoulderX, 0.56);
+    const armR = makeLimb(torsoPiv, armW, 0.56, armW + 0.01, matShirt, -shoulderX, 0.56);
+    armL.rotation.order = "YXZ";
+    armR.rotation.order = "YXZ";
+    // Hands
+    const handGeo = new THREE.BoxGeometry(armW * 0.9, 0.11, armW * 0.9);
+    const handL = new THREE.Mesh(handGeo, matSkin); handL.position.y = -0.58; armL.add(handL);
+    const handR = new THREE.Mesh(handGeo, matSkin); handR.position.y = -0.58; armR.add(handR);
 
-    const bootL = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.14, 0.28), matBoot);
-    bootL.position.set(0, -0.68, 0.04); legL.add(bootL);
+    const legX = isFem ? 0.13 : 0.14;
+    const legW = isFem ? 0.15 : 0.18;
+    const legL = makeLimb(pelvis, legW, 0.72, legW + 0.02, matPants,  legX, -0.02);
+    const legR = makeLimb(pelvis, legW, 0.72, legW + 0.02, matPants, -legX, -0.02);
+
+    const bootL = new THREE.Mesh(new THREE.BoxGeometry(legW + 0.02, 0.14, 0.27), matBoot);
+    bootL.position.set(0, -0.70, 0.04); legL.add(bootL);
     legR.add(bootL.clone());
 
     const heldCrate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.56), new THREE.MeshStandardMaterial({ color: 0xb07c40, roughness: 0.85 }));
-    heldCrate.position.set(0, 1.12, 0.48); heldCrate.visible = false; root.add(heldCrate);
+    heldCrate.position.set(0, 0.32, 0.48); heldCrate.visible = false; torsoPiv.add(heldCrate);
     const wrench = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.42), new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.8, roughness: 0.3 }));
-    wrench.position.set(0, -0.48, 0.18); wrench.visible = false; armR.add(wrench);
+    wrench.position.set(0, -0.52, 0.18); wrench.visible = false; armR.add(wrench);
 
-    const tag = this.createNameSprite(callsign, "#ffd166");
-    tag.position.set(0, 2.22, 0); root.add(tag);
+    // v19.6 3D PARACHUTE HARNESS PACK + INFLATABLE CANOPY & SHROUD LINES (Hidden until mid-air bailout!)
+    const paraPack = new THREE.Group();
+    const matPack  = new THREE.MeshStandardMaterial({ color: 0x3b4834, roughness: 0.85 });
+    const matStrap = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.90 });
+    const packBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.16), matPack);
+    packBox.position.set(0, 0.36, -0.22); paraPack.add(packBox);
+    for (const sx of [-0.13, 0.13]) {
+      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.26), matStrap);
+      strap.position.set(sx, 0.36, -0.02); paraPack.add(strap);
+    }
+    paraPack.visible = false;
+    torsoPiv.add(paraPack);
 
+    const parachuteCanopy = new THREE.Group();
+    parachuteCanopy.position.set(0, 1.48, -0.04);
+    if (!(opts && opts.isNpc)) {
+      const matCanopyA = new THREE.MeshStandardMaterial({ color: 0xe85d04, roughness: 0.72, side: THREE.DoubleSide });
+      const matCanopyB = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.74, side: THREE.DoubleSide });
+      const matCanopyC = new THREE.MeshStandardMaterial({ color: 0x3d5a3b, roughness: 0.76, side: THREE.DoubleSide });
+      const matCord    = new THREE.MeshStandardMaterial({ color: 0xdbe3ea, roughness: 0.85 });
+      const domeY = 2.95;
+      const domeR = 2.45;
+      // 8-gore striped Soviet rescue parachute dome!
+      const gores = 8;
+      for (let i = 0; i < gores; i++) {
+        const a0 = (i / gores) * Math.PI * 2;
+        const gMat = (i % 4 === 0) ? matCanopyA : ((i % 2 === 0) ? matCanopyB : matCanopyC);
+        const gore = new THREE.Mesh(
+          new THREE.SphereGeometry(domeR, 4, 6, a0, (Math.PI * 2) / gores, 0.12, Math.PI * 0.44),
+          gMat
+        );
+        gore.scale.set(1.0, 0.62, 1.0);
+        gore.position.set(0, domeY, 0);
+        parachuteCanopy.add(gore);
+        // Shroud cord from canopy rim down to left/right shoulder riser!
+        const aMid = a0 + Math.PI / gores;
+        const rx = Math.sin(aMid) * domeR * 0.96;
+        const rz = Math.cos(aMid) * domeR * 0.96;
+        const ry = domeY + Math.cos(Math.PI * 0.56) * domeR * 0.62;
+        const tgtX = rx >= 0 ? 0.22 : -0.22;
+        const tgtY = 0.08;
+        const dx = rx - tgtX, dy = ry - tgtY, dz = rz;
+        const cLen = Math.hypot(dx, dy, dz);
+        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, cLen, 4), matCord);
+        cord.position.set((rx + tgtX) * 0.5, (ry + tgtY) * 0.5, rz * 0.5);
+        cord.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / cLen, dy / cLen, dz / cLen));
+        parachuteCanopy.add(cord);
+      }
+      // Apex vent cap
+      const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.06, 8), matCanopyA);
+      vent.position.set(0, domeY + domeR * 0.60, 0);
+      parachuteCanopy.add(vent);
+    }
+    parachuteCanopy.visible = false;
+    bodyGrp.add(parachuteCanopy);
+
+    // Handheld Firearm Mount on Right Hand!
+    const weaponMount = new THREE.Group();
+    weaponMount.position.set(0, -0.52, 0.12);
+    weaponMount.rotation.x = Math.PI * 0.5;
+    armR.add(weaponMount);
+    let currentWeaponMesh = null;
+    let currentWeaponId = null;
+
+    // Apply Character Height & Width Proportions cleanly!
+    const hScale = Math.max(0.80, Math.min(1.22, Number(prof.height) || 1.0));
+    const wScale = Math.max(0.78, Math.min(1.25, Number(prof.width)  || 1.0));
+    bodyGrp.scale.set(wScale, hScale, wScale);
+
+    let tag = null;
+    if (!(opts && opts.hideTag)) {
+      tag = this.createNameSprite(callsign, "#ffd166");
+      tag.position.set(0, 2.25 * hScale, 0); root.add(tag);
+    }
+
+    const builderRef = this;
     root.userData = {
-      armL, armR, legL, legR, heldCrate, wrench, tag,
-      animate(walkPhase, isMoving, carrying, repairing) {
-        const sw = isMoving ? Math.sin(walkPhase) * 0.65 : 0;
-        legL.rotation.x = sw; legR.rotation.x = -sw;
-        if (carrying) { armL.rotation.x = -1.25; armR.rotation.x = -1.25; }
-        else if (repairing) { armL.rotation.x = -0.7; armR.rotation.x = -1.1 + Math.sin(performance.now() * 0.018) * 0.45; }
-        else { armL.rotation.x = -sw * 0.8; armR.rotation.x = sw * 0.8; }
+      bodyGrp, pelvis, torsoPiv, headPiv, armL, armR, legL, legR,
+      heldCrate, wrench, weaponMount, tag, paraPack, parachuteCanopy, thermalMats,
+      recoilKick: 0, muzzleTimer: 0, ejectTimer: 0,
+      setEquippedWeapon(wid) {
+        if (wid === currentWeaponId) return;
+        currentWeaponId = wid || null;
+        if (currentWeaponMesh) { weaponMount.remove(currentWeaponMesh); currentWeaponMesh = null; }
+        if (wid) {
+          currentWeaponMesh = builderRef._buildHandheldWeaponMesh(wid);
+          weaponMount.add(currentWeaponMesh);
+        }
+      },
+      triggerWeaponFlash() {
+        root.userData.recoilKick = 0.30;
+        root.userData.muzzleTimer = 0.065;
+        root.userData.ejectTimer = 0.42;
+        if (currentWeaponMesh && currentWeaponMesh.userData.muzzle) {
+          currentWeaponMesh.userData.muzzle.visible = true;
+          currentWeaponMesh.userData.muzzle.rotation.z = Math.random() * Math.PI * 2;
+        }
+      },
+      // v19.8 PHYSICALLY HONEST BARREL-LINE RAY (Exact 3D Muzzle Tip + Exact Barrel Forward Axis — Zero Magic Bullets!)
+      getMuzzleWorldRay(outPos, outDir) {
+        if (!currentWeaponMesh || !currentWeaponMesh.userData || !currentWeaponMesh.userData.muzzle) return false;
+        root.updateMatrixWorld(true);
+        const wd = currentWeaponMesh.userData;
+        wd.muzzle.getWorldPosition(outPos);
+        const refObj = wd.gunBody || currentWeaponMesh;
+        outDir.set(0, 0, 1).transformDirection(refObj.matrixWorld).normalize();
+        return true;
+      },
+      animate(walkPhase, isMoving, carrying, repairing, isSprinting = false, equippedWid = null, extra = null) {
+        const now = performance.now() * 0.001;
+        const ex = extra || {};
+        const parachuting = !!ex.parachuting;
+        const chuteOpen   = !!ex.chuteOpen;
+        const reloadFrac  = ex.reloadFrac || 0;
+        const boltFrac    = ex.boltFrac || 0;
+        const isAiming    = !!ex.isAiming;
+        const isJumping   = !!ex.isJumping;
+        const isDead      = !!ex.isDead;
+        const aimPitch    = Math.max(-1.05, Math.min(1.15, Number(ex.aimPitch) || 0));
+
+        if (isDead) {
+          paraPack.visible = false; parachuteCanopy.visible = false;
+          heldCrate.visible = false; wrench.visible = false;
+          root.userData.setEquippedWeapon(null);
+          pelvis.position.y = 0.24;
+          pelvis.rotation.set(Math.PI * 0.48, 0, 0.22);
+          torsoPiv.rotation.set(0.18, 0.12, -0.15);
+          headPiv.rotation.set(-0.28, 0.35, 0.30);
+          armL.rotation.set(-0.65, 0.25, -1.15);
+          armR.rotation.set(-1.05, -0.35, 1.25);
+          legL.rotation.set(0.18, 0, -0.24);
+          legR.rotation.set(-0.28, 0, 0.32);
+          return;
+        }
+
+        root.userData.setEquippedWeapon((carrying || repairing || parachuting) ? null : equippedWid);
+        if (root.userData.muzzleTimer > 0) {
+          root.userData.muzzleTimer -= 0.016;
+          if (root.userData.muzzleTimer <= 0 && currentWeaponMesh && currentWeaponMesh.userData.muzzle) {
+            currentWeaponMesh.userData.muzzle.visible = false;
+          }
+        }
+        if (root.userData.recoilKick > 0) root.userData.recoilKick = Math.max(0, root.userData.recoilKick - 0.032);
+        if (root.userData.ejectTimer > 0) root.userData.ejectTimer = Math.max(0, root.userData.ejectTimer - 0.016);
+
+        // Parachute canopy & harness visibility + inflation + skydiving pose!
+        paraPack.visible = parachuting;
+        parachuteCanopy.visible = parachuting && chuteOpen;
+        if (parachuting) {
+          const sway = ex.paraSway || Math.sin(now * 2.1) * 0.12;
+          if (chuteOpen) {
+            const inf = Math.min(1, ex.chuteInflate !== undefined ? ex.chuteInflate : 1);
+            parachuteCanopy.scale.set(0.25 + inf * 0.75, 0.35 + inf * 0.65, 0.25 + inf * 0.75);
+            parachuteCanopy.rotation.set(0.06 + (ex.glideFwd || 0) * 0.14, 0, sway * 0.85);
+            pelvis.position.y = 0.78;
+            pelvis.rotation.set(0.12 + (ex.glideFwd || 0) * 0.12, 0, -sway * 0.55);
+            torsoPiv.rotation.set(0.08, 0, 0);
+            headPiv.rotation.set(-0.22, 0, 0);
+            // Both hands gripping overhead parachute steering toggles!
+            armL.rotation.set(-2.78, -0.18, -0.24 - (ex.glideSide || 0) * 0.18);
+            armR.rotation.set(-2.78,  0.18,  0.24 - (ex.glideSide || 0) * 0.18);
+            // Dangling bent legs swaying gently in the wind
+            legL.rotation.set(0.24 + Math.sin(now * 2.6) * 0.12, 0, -0.08);
+            legR.rotation.set(0.16 - Math.sin(now * 2.6) * 0.12, 0,  0.08);
+          } else {
+            // Dramatic belly-down freefall ejection arc before canopy pops!
+            pelvis.position.y = 0.82;
+            pelvis.rotation.set(0.85, 0, Math.sin(now * 6) * 0.12);
+            torsoPiv.rotation.set(-0.22, 0, 0);
+            headPiv.rotation.set(-0.45, 0, 0);
+            armL.rotation.set(-1.35, 0, -1.05 - Math.sin(now * 14) * 0.16);
+            armR.rotation.set(-1.35, 0,  1.05 + Math.sin(now * 14) * 0.16);
+            legL.rotation.set(0.45 + Math.sin(now * 13) * 0.18, 0, -0.28);
+            legR.rotation.set(0.45 - Math.sin(now * 13) * 0.18, 0,  0.28);
+          }
+          heldCrate.visible = false; wrench.visible = false;
+          return;
+        }
+
+        pelvis.rotation.x = 0;
+        if (isJumping) {
+          pelvis.position.y = 0.80;
+          pelvis.rotation.z = 0;
+          torsoPiv.rotation.set(0.10, 0, 0);
+          headPiv.rotation.set(-0.06, 0, 0);
+          legL.rotation.set(-0.55, 0, 0);
+          legR.rotation.set(0.38, 0, 0);
+        } else if (isMoving) {
+          const amp = isSprinting ? 0.96 : 0.62;
+          const sw = Math.sin(walkPhase) * amp;
+          const bob = Math.abs(Math.cos(walkPhase)) * (isSprinting ? 0.095 : 0.048);
+          pelvis.position.y = 0.78 + bob;
+          pelvis.rotation.z = Math.sin(walkPhase) * (isSprinting ? 0.065 : 0.032);
+          torsoPiv.rotation.x = isSprinting ? 0.22 : 0.06;
+          torsoPiv.rotation.y = -Math.sin(walkPhase) * (isSprinting ? 0.16 : 0.09);
+          torsoPiv.rotation.z = 0;
+          headPiv.rotation.x = isSprinting ? -0.14 : -0.03;
+          headPiv.rotation.z = 0;
+          legL.rotation.set(sw, 0, 0);
+          legR.rotation.set(-sw, 0, 0);
+        } else {
+          const breath = Math.sin(now * 2.4);
+          pelvis.position.y = 0.78 + breath * 0.012;
+          pelvis.rotation.z = 0;
+          torsoPiv.rotation.x = 0.02 + breath * 0.012;
+          torsoPiv.rotation.y = Math.sin(now * 0.9) * 0.025;
+          torsoPiv.rotation.z = 0;
+          headPiv.rotation.set(0, 0, 0);
+          legL.rotation.set(legL.rotation.x * 0.82, 0, 0);
+          legR.rotation.set(legR.rotation.x * 0.82, 0, 0);
+        }
+
+        // Reset weapon mount default pose before applying firearm / reload / bolt choreography!
+        weaponMount.position.set(0, -0.52, 0.12);
+        weaponMount.rotation.set(Math.PI * 0.5, 0, 0);
+        if (currentWeaponMesh && currentWeaponMesh.userData) {
+          const wd = currentWeaponMesh.userData;
+          if (wd.gunBody) { wd.gunBody.position.set(0, 0, 0); wd.gunBody.rotation.set(0, 0, 0); }
+          if (wd.boltGroup) { wd.boltGroup.position.set(0, wd.weaponId === "mosin" ? 0.068 : 0, wd.weaponId === "mosin" ? 0.11 : 0); wd.boltGroup.rotation.set(0, 0, 0); }
+          if (wd.slideGroup) wd.slideGroup.position.set(0, 0, 0);
+          if (wd.magGroup) { wd.magGroup.position.y = (wd.weaponId === "pkm" ? -0.088 : (wd.weaponId === "makarov" ? 0 : -0.01)); wd.magGroup.rotation.set(0, 0, 0); wd.magGroup.visible = true; }
+          if (wd.clipGroup) wd.clipGroup.visible = false;
+          if (wd.barrelHinge) wd.barrelHinge.rotation.set(0, 0, 0);
+          if (wd.shellsGroup) wd.shellsGroup.visible = false;
+          if (wd.topCover) wd.topCover.rotation.set(0, 0, 0);
+          if (wd.ammoBelt) wd.ammoBelt.visible = true;
+          if (wd.ejectCasing) wd.ejectCasing.visible = false;
+        }
+
+        if (carrying) {
+          armL.rotation.set(-1.32, 0, -0.12); armR.rotation.set(-1.32, 0, 0.12);
+        } else if (repairing) {
+          armL.rotation.set(-0.7, 0, 0); armR.rotation.set(-1.1 + Math.sin(now * 18) * 0.45, 0, 0);
+        } else if (equippedWid && currentWeaponMesh && currentWeaponMesh.userData) {
+          const wd = currentWeaponMesh.userData;
+          const widNow = wd.weaponId || equippedWid;
+          const isPistol = (widNow === "makarov");
+          const isHeavy  = (widNow === "pkm");
+          const rk = root.userData.recoilKick;
+          const swWalk = isMoving ? Math.sin(walkPhase) * (isSprinting ? 0.65 : 0.42) : Math.sin(now * 2.4) * 0.03;
+
+          // v19.9 ZERO-ERROR CURSOR-ALIGNED STANCES + FULL UP/DOWN PITCH IN BOTH AIMING & HOLDING MODES!
+          // Using YXZ rotation order on armR so armR.y = -torsoPiv.y cancels torso turn 100%,
+          // leaving barrel forward EXACTLY equal to (0, +sin(aimPitch), +cos(aimPitch))!
+          if (reloadFrac <= 0) {
+            if (isPistol) {
+              // MAKAROV PISTOL: Authentic ONE-HANDED hold! Left arm hangs/swings naturally at side!
+              if (isAiming) {
+                torsoPiv.rotation.set(0, -0.22, 0);
+                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.65, 0.22, 0);
+                armL.rotation.set(0.16 - swWalk * 0.35, 0, -0.14);
+                headPiv.rotation.set(0.08 - aimPitch * 0.72, 0.22, 0.18);
+              } else {
+                // One-handed ready carry — barrel tracks FULL up & down pitch!
+                torsoPiv.rotation.set(0, -0.06, 0);
+                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.75, 0.06, 0);
+                armL.rotation.set(-swWalk * 0.75, 0, -0.09);
+                headPiv.rotation.set(-aimPitch * 0.62, 0.06, 0);
+              }
+            } else if (isHeavy) {
+              // PKM HEAVY LMG: Two-handed braced carry & aim — tracks FULL up & down pitch!
+              if (isAiming) {
+                torsoPiv.rotation.set(0, -0.20, 0);
+                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.55, 0.20, 0);
+                armL.rotation.set(-1.46 - aimPitch - rk * 0.40, -0.46, -0.10);
+                headPiv.rotation.set(0.10 - aimPitch * 0.72, 0.20, 0.22);
+              } else {
+                torsoPiv.rotation.set(0, -0.12, 0);
+                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.65, 0.12, 0);
+                armL.rotation.set(-1.38 - aimPitch - rk * 0.40, -0.52, -0.14);
+                headPiv.rotation.set(-aimPitch * 0.62, 0.10, 0);
+              }
+            } else {
+              // RIFLES / SHOTGUN / SNIPER (Mosin, AK-74M, SS2-V4, SVD, TOZ-34):
+              // Always TWO-HANDED! Both aiming AND holding track FULL up & down pitch!
+              if (isAiming) {
+                torsoPiv.rotation.set(0, -0.24, 0);
+                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.65, 0.24, 0);
+                armL.rotation.set(-1.50 - aimPitch - rk * 0.45, -0.44, -0.08);
+                // Distinct cheek-weld head tilt onto right-shoulder stock (visible to all MP players!)
+                headPiv.rotation.set(0.12 - aimPitch * 0.75, 0.24, 0.28);
+              } else {
+                torsoPiv.rotation.set(0, -0.14, 0);
+                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.70, 0.14, 0);
+                armL.rotation.set(-1.44 - aimPitch - rk * 0.45, -0.52, -0.12);
+                headPiv.rotation.set(-aimPitch * 0.62, 0.14, 0.05);
+              }
+            }
+          } else {
+            armR.rotation.set(-1.44 - rk, 0.08, 0);
+            armL.rotation.set(-1.28 - rk * 0.6, -0.44, -0.10);
+          }
+
+          // 1. MULTI-STAGE RELOAD CHOREOGRAPHY (Unique mechanical animation per firearm!)
+          if (reloadFrac > 0) {
+            const t = Math.max(0, Math.min(1, reloadFrac));
+            const wid = wd.weaponId || equippedWid;
+            if (wid === "mosin") {
+              // MOSIN-NAGANT 5-ROUND STRIPPER CLIP RELOAD!
+              const tiltAmt = Math.sin(Math.min(1, t / 0.14) * Math.PI * 0.5) * (t > 0.86 ? (1 - (t - 0.86) / 0.14) : 1);
+              if (wd.gunBody) {
+                wd.gunBody.rotation.set(0.18 * tiltAmt, -0.14 * tiltAmt, 0.42 * tiltAmt);
+                wd.gunBody.position.set(0.04 * tiltAmt, 0.03 * tiltAmt, -0.04 * tiltAmt);
+              }
+              let boltRot = 0, boltBack = 0;
+              if (t < 0.18) {
+                const p = t / 0.18;
+                boltRot = -Math.min(1, p * 2.0) * 1.45;
+                boltBack = Math.max(0, (p - 0.42) / 0.58) * 0.135;
+                armR.rotation.set(-1.42 + p * 0.18, 0.22, 0.15 * p);
+                armL.rotation.set(-1.30, -0.44, -0.12);
+              } else if (t < 0.82) {
+                boltRot = -1.45; boltBack = 0.135;
+                if (wd.clipGroup) {
+                  wd.clipGroup.visible = true;
+                  if (t < 0.36) {
+                    const p = (t - 0.18) / 0.18;
+                    wd.clipGroup.position.set(0.06 * (1 - p), 0.118 + 0.14 * (1 - p), 0.135);
+                    wd.clipGroup.rotation.set(0, 0, 0.35 * (1 - p));
+                    for (const rd of wd.clipRounds) { rd.position.y = 0.016; rd.visible = true; }
+                    armL.rotation.set(-1.52 - 0.25 * (1 - p), -0.52, -0.22);
+                  } else if (t < 0.68) {
+                    const p = (t - 0.36) / 0.32;
+                    wd.clipGroup.position.set(0, 0.118, 0.135);
+                    wd.clipGroup.rotation.set(0, 0, 0);
+                    for (let i = 0; i < wd.clipRounds.length; i++) {
+                      const rd = wd.clipRounds[i];
+                      const drop = Math.max(0, Math.min(1, p * 1.35 - i * 0.06));
+                      rd.position.y = 0.016 - drop * 0.072;
+                      rd.visible = drop < 0.94;
+                    }
+                    armL.rotation.set(-1.48 + p * 0.16, -0.56, -0.16);
+                  } else {
+                    const p = (t - 0.68) / 0.14;
+                    wd.clipGroup.position.set(-0.08 * p, 0.118 + 0.22 * p, 0.135 - 0.06 * p);
+                    wd.clipGroup.rotation.set(p * 2.2, 0, -p * 3.4);
+                    for (const rd of wd.clipRounds) rd.visible = false;
+                    armL.rotation.set(-1.32, -0.42, -0.14);
+                  }
+                }
+              } else {
+                const p = (t - 0.82) / 0.18;
+                boltBack = Math.max(0, 1 - p * 1.9) * 0.135;
+                boltRot = -(p > 0.52 ? Math.max(0, 1 - (p - 0.52) / 0.48) : 1) * 1.45;
+                armR.rotation.set(-1.44 + (1 - p) * 0.16, 0.18, 0.12 * (1 - p));
+                armL.rotation.set(-1.28, -0.38, -0.10);
+              }
+              if (wd.boltGroup) {
+                wd.boltGroup.rotation.z = boltRot;
+                wd.boltGroup.position.z = 0.11 - boltBack;
+              }
+            } else if (wid === "toz34") {
+              // TOZ-34 OVER-UNDER BREAK-ACTION SHELL RELOAD!
+              let hingeAng = 0;
+              if (t < 0.22) hingeAng = (t / 0.22) * 0.86;
+              else if (t < 0.82) hingeAng = 0.86;
+              else hingeAng = (1 - (t - 0.82) / 0.18) * 0.86;
+              if (wd.barrelHinge) wd.barrelHinge.rotation.x = hingeAng;
+              if (wd.gunBody) wd.gunBody.rotation.set(0.14 * hingeAng, -0.12 * hingeAng, 0.22 * hingeAng);
+              if (wd.shellsGroup) {
+                wd.shellsGroup.visible = (t > 0.16 && t < 0.86);
+                if (t < 0.40) {
+                  const p = Math.max(0, (t - 0.16) / 0.24);
+                  wd.shellsGroup.position.set(0, 0.04 * p, -0.22 * p);
+                } else if (t < 0.76) {
+                  const p = (t - 0.40) / 0.36;
+                  wd.shellsGroup.position.set(0, 0.02 * (1 - p), -0.18 * (1 - p));
+                } else {
+                  wd.shellsGroup.position.set(0, 0, 0);
+                }
+              }
+              armL.rotation.set(-1.12 - Math.sin(t * Math.PI) * 0.38, -0.48, -0.16);
+              armR.rotation.set(-1.38, 0.10, 0);
+            } else if (wid === "pkm") {
+              // PKM TOP FEED COVER + AMMO BOX + BRASS BELT RELOAD!
+              let lidAng = 0;
+              if (t < 0.18) lidAng = (t / 0.18) * 1.25;
+              else if (t < 0.78) lidAng = 1.25;
+              else lidAng = (1 - (t - 0.78) / 0.22) * 1.25;
+              if (wd.topCover) wd.topCover.rotation.x = -lidAng;
+              if (wd.ammoBelt) wd.ammoBelt.visible = (t > 0.56 || t < 0.22);
+              if (wd.magGroup) {
+                if (t >= 0.20 && t < 0.45) {
+                  const p = (t - 0.20) / 0.25;
+                  wd.magGroup.position.y = -0.088 - p * 0.28;
+                } else if (t >= 0.45 && t < 0.68) {
+                  const p = (t - 0.45) / 0.23;
+                  wd.magGroup.position.y = -0.368 + p * 0.28;
+                }
+              }
+              if (wd.boltGroup && t > 0.80) {
+                const p = (t - 0.80) / 0.20;
+                wd.boltGroup.position.z = -Math.sin(p * Math.PI) * 0.12;
+              }
+              armL.rotation.set(-1.18 - Math.sin(t * Math.PI) * 0.34, -0.45, -0.12);
+              armR.rotation.set(-1.42, 0.08, 0);
+            } else {
+              // AK-74M / PT PINDAD SS2-V4 / SVD / MAKAROV TACTICAL MAGAZINE SWAP + CHARGING RACK!
+              const tilt = Math.sin(t * Math.PI);
+              if (wd.gunBody) wd.gunBody.rotation.set(0.12 * tilt, -0.10 * tilt, 0.34 * tilt);
+              const baseMagY = (wid === "makarov") ? 0 : -0.01;
+              if (wd.magGroup) {
+                if (t < 0.34) {
+                  const p = t / 0.34;
+                  wd.magGroup.position.y = baseMagY - p * 0.30;
+                  wd.magGroup.rotation.x = p * 0.35;
+                } else if (t < 0.50) {
+                  wd.magGroup.visible = false;
+                } else if (t < 0.78) {
+                  const p = (t - 0.50) / 0.28;
+                  wd.magGroup.visible = true;
+                  wd.magGroup.position.y = baseMagY - (1 - p) * 0.30;
+                  wd.magGroup.rotation.x = (1 - p) * 0.28;
+                }
+              }
+              if (t >= 0.78) {
+                const p = (t - 0.78) / 0.22;
+                const rack = Math.sin(p * Math.PI);
+                if (wd.boltGroup) wd.boltGroup.position.z = -rack * 0.11;
+                if (wd.slideGroup) wd.slideGroup.position.z = -rack * 0.055;
+              }
+              armL.rotation.set(t < 0.55 ? (-0.88 - 0.42 * (1 - t / 0.55)) : (-1.30 - 0.22 * Math.sin(((t - 0.55) / 0.45) * Math.PI)), -0.42, -0.14);
+              armR.rotation.set(-1.42, 0.10, 0);
+            }
+          } else if (boltFrac > 0) {
+            // 2. POST-SHOT BOLT-ACTION CYCLE / SLIDE BLOWBACK + SPINNING BRASS EJECTION!
+            const b = Math.max(0, Math.min(1, boltFrac));
+            const wid = wd.weaponId || equippedWid;
+            if (wid === "mosin" && wd.boltGroup) {
+              let rot = 0, back = 0;
+              if (b < 0.22) { rot = -(b / 0.22) * 1.45; }
+              else if (b < 0.52) { rot = -1.45; back = ((b - 0.22) / 0.30) * 0.135; }
+              else if (b < 0.80) { rot = -1.45; back = (1 - (b - 0.52) / 0.28) * 0.135; }
+              else { rot = -(1 - (b - 0.80) / 0.20) * 1.45; }
+              wd.boltGroup.rotation.z = rot;
+              wd.boltGroup.position.z = 0.11 - back;
+              if (wd.gunBody) wd.gunBody.rotation.z = Math.sin(b * Math.PI) * 0.18;
+              armR.rotation.x += Math.sin(b * Math.PI) * 0.16;
+              if (wd.ejectCasing && b > 0.34 && b < 0.96) {
+                const ep = (b - 0.34) / 0.62;
+                const eo = wd.ejectOrigin || [-0.03, 0.07, 0.10];
+                wd.ejectCasing.visible = true;
+                wd.ejectCasing.position.set(eo[0] - ep * 0.42, eo[1] + ep * 0.26 - ep * ep * 0.52, eo[2] - ep * 0.16);
+                wd.ejectCasing.rotation.set(ep * 11, ep * 7, ep * 14);
+              }
+            } else {
+              const kick = Math.sin(Math.min(1, b * 2.5) * Math.PI);
+              if (wd.slideGroup) wd.slideGroup.position.z = -kick * 0.052;
+              if (wd.boltGroup) wd.boltGroup.position.z = -kick * 0.095;
+            }
+          }
+
+          // Brass casing ejection arc for semi/auto guns (out right port = -X, PKM left = +X)!
+          if (wd.ejectCasing && wd.weaponId !== "mosin" && wd.weaponId !== "toz34" && root.userData.ejectTimer > 0) {
+            const ep = 1.0 - (root.userData.ejectTimer / 0.42);
+            const eo = wd.ejectOrigin || [-0.03, 0.07, 0.14];
+            const dirX = wd.weaponId === "pkm" ? 1 : -1;
+            wd.ejectCasing.visible = true;
+            wd.ejectCasing.position.set(eo[0] + dirX * ep * 0.46, eo[1] + ep * 0.24 - ep * ep * 0.54, eo[2] - ep * 0.14);
+            wd.ejectCasing.rotation.set(ep * 13, ep * 9, ep * 16);
+          }
+        } else if (isMoving) {
+          const amp = isSprinting ? 0.96 : 0.62;
+          const sw = Math.sin(walkPhase) * amp;
+          armL.rotation.set(-sw * (isSprinting ? 1.05 : 0.82), 0, -0.05);
+          armR.rotation.set( sw * (isSprinting ? 1.05 : 0.82), 0,  0.05);
+        } else {
+          const breath = Math.sin(now * 2.4);
+          armL.rotation.set(breath * 0.04, 0, -0.07);
+          armR.rotation.set(-breath * 0.04, 0,  0.07);
+        }
+
+        // Optional remote/local emote pose override
+        if (ex.emote && (ex.emoteTimer === undefined || ex.emoteTimer > 0)) {
+          const tE = now * 12.0;
+          if (ex.emote === "wave") {
+            armR.rotation.set(-2.68, 0, 0.35 + Math.sin(tE * 1.6) * 0.42);
+            torsoPiv.rotation.z = -0.08 + Math.sin(tE * 0.8) * 0.05;
+            headPiv.rotation.z = 0.10;
+          } else if (ex.emote === "salute") {
+            armR.rotation.set(-2.45, -0.42, -0.28);
+            torsoPiv.rotation.x = -0.04;
+          } else if (ex.emote === "squat") {
+            pelvis.position.y = 0.42;
+            legL.rotation.x = -1.08; legR.rotation.x = -1.08;
+            armL.rotation.x = -0.55; armR.rotation.x = -0.55;
+          } else if (ex.emote === "dance") {
+            pelvis.position.y = 0.78 + Math.abs(Math.sin(tE * 1.05)) * 0.20;
+            armL.rotation.set(-1.55 + Math.sin(tE * 1.1) * 0.85, 0, -0.35 - Math.cos(tE * 1.1) * 0.30);
+            armR.rotation.set(-1.55 - Math.sin(tE * 1.1) * 0.85, 0,  0.35 + Math.cos(tE * 1.1) * 0.30);
+            torsoPiv.rotation.y = Math.sin(tE * 1.1) * 0.28;
+            torsoPiv.rotation.z = Math.cos(tE * 1.1) * 0.14;
+          } else if (ex.emote === "kick") {
+            const kArc = Math.sin(Math.min(1, (0.78 - (ex.emoteTimer || 0.35)) / 0.36) * Math.PI);
+            legR.rotation.x = -kArc * 1.55;
+            torsoPiv.rotation.x = -kArc * 0.24;
+            armL.rotation.x = kArc * 0.55; armR.rotation.x = -kArc * 0.45;
+          }
+        }
+
         heldCrate.visible = !!carrying; wrench.visible = !!repairing;
       }
     };
     return root;
   },
 
-  buildVehicle(vehicleId, vState, isLocal = true) {
+  buildVehicle(vehicleId, vState, isLocal = true, isStaticProp = false) {
     const spec = KK.VEHICLES[vehicleId] || KK.VEHICLES.uaz452;
     const root = new THREE.Group();
     const chassis = new THREE.Group();
@@ -721,7 +1754,7 @@ KK.VehicleBuilder = {
     const matTrim = new THREE.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.78, metalness: 0.14 });
     const matRubber = new THREE.MeshStandardMaterial({ color: 0x191c20, roughness: 0.94, metalness: 0.04 });
     const matCarbon = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.38, metalness: 0.32 });
-    const matGlass = new THREE.MeshStandardMaterial({ color: 0x9cd2f0, roughness: 0.08, metalness: 0.14, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
+    const matGlass = new THREE.MeshLambertMaterial({ color: 0x9cd2f0, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
     const matMetal = new THREE.MeshStandardMaterial({ color: 0x383e45, roughness: 0.62, metalness: 0.52 });
     const matGalv = new THREE.MeshStandardMaterial({ color: 0x8f969e, roughness: 0.52, metalness: 0.48 });
     const matChrome = new THREE.MeshStandardMaterial({ color: 0xdce3eb, roughness: 0.18, metalness: 0.88 });
@@ -766,7 +1799,7 @@ KK.VehicleBuilder = {
       // v16.2 EPIC REMODEL: Authentic Rounded Soviet UAZ-452 "Bukhanka" Loaf Van!
       plateText = "UAZ-452"; roundHL = true; hlY = 0.86; hlZ = 2.21; hlSpread = 0.64;
       const matAmber   = new THREE.MeshStandardMaterial({ color: 0xe88b14, emissive: 0x4a2500, roughness: 0.35 });
-      const matCabGlass = new THREE.MeshStandardMaterial({ color: 0x6c9ab8, roughness: 0.10, metalness: 0.25, transparent: true, opacity: 0.30, side: THREE.DoubleSide });
+      const matCabGlass = new THREE.MeshLambertMaterial({ color: 0x6c9ab8, transparent: true, opacity: 0.30, depthWrite: false, side: THREE.DoubleSide });
 
       // 1. Rounded Classic Loaf Body Extrusion (Hollow Cabin + Split Windshield!)
       const s = new THREE.Shape();
@@ -3353,7 +4386,7 @@ KK.VehicleBuilder = {
       const matBrass   = new THREE.MeshStandardMaterial({ color: 0xd4a437, roughness: 0.36, metalness: 0.80 });
       const matLens    = new THREE.MeshStandardMaterial({ color: 0x183c52, emissive: 0x0b4b69, emissiveIntensity: 0.65, roughness: 0.12, metalness: 0.82 });
       const matGoldOpt = new THREE.MeshStandardMaterial({ color: 0xd99b26, emissive: 0x5c3804, emissiveIntensity: 0.45, roughness: 0.12, metalness: 0.85 });
-      const matGlass   = new THREE.MeshStandardMaterial({ color: 0x7aa4be, roughness: 0.08, metalness: 0.22, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
+      const matGlass   = new THREE.MeshLambertMaterial({ color: 0x7aa4be, transparent: true, opacity: 0.24, side: THREE.DoubleSide, depthWrite: false });
       const matRedShk  = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.48, metalness: 0.45 });
       const matNet     = new THREE.MeshStandardMaterial({ color: 0x384d2c, roughness: 0.96 });
 
@@ -4086,21 +5119,26 @@ KK.VehicleBuilder = {
     // LOWER-BODY DYNAMIC MUD SPLATTER PANELS + BACKFIRE EXHAUST FLAME
     // ========================================================================
     const halfLen = spec.bodyLen * 0.5, halfW = spec.bodyWidth * 0.5;
-    // v15.9.1 Procedural Lower-Body Mud Splotches (Alpha-blended decals flush with body — zero slab!)
-    const matMudSplotch = new THREE.MeshStandardMaterial({
+    // v15.9.1 Procedural Lower-Body Mud Splotches (Alpha-blended decals flush with body — hidden at 0% dirt!)
+    const matMudSplotch = new THREE.MeshLambertMaterial({
       map: this._getMudSplotchTex(), transparent: true, opacity: 0.0,
-      roughness: 0.96, metalness: 0.02, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
+      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
     });
+    const mudSplotchMeshes = [];
     for (const sx of [-1, 1]) {
       const spPlane = new THREE.Mesh(new THREE.PlaneGeometry(spec.bodyLen * 0.78, 0.42), matMudSplotch);
       spPlane.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
       spPlane.position.set(sx * (halfW - 0.01), 0.56, 0);
+      spPlane.visible = false;
       chassis.add(spPlane);
+      mudSplotchMeshes.push(spPlane);
     }
     const spRear = new THREE.Mesh(new THREE.PlaneGeometry(spec.bodyWidth * 0.86, 0.38), matMudSplotch);
     spRear.rotation.y = Math.PI;
     spRear.position.set(0, 0.58, -halfLen - 0.006);
+    spRear.visible = false;
     chassis.add(spRear);
+    mudSplotchMeshes.push(spRear);
 
     const exhaustTips = this._buildDynamicExhaust(chassis, vehicleId, vState, spec) || [];
     // v16.0 DYNAMIC MULTI-TIP BACKFIRE FLAMES (One flame cone per actual exhaust tip!)
@@ -4266,47 +5304,50 @@ KK.VehicleBuilder = {
     }
 
     // Real PointLight/SpotLight illumination!
-    // Tank turret searchlight attaches directly to `lightbarGroup` (on turret pivot) so it sweeps live on Local & LAN!
+    // v20.1 NO-FREEZE FIX: Static world props create ZERO GPU lights; active vehicle lights stay visible=true
+    // with intensity=0 when off so Three.js NEVER recompiles all scene GLSL shaders on first [L]/[K] toggle!
     let spotL = null, spotR = null, ledSpot = null, remoteHeadLight = null;
-    if (isLocal) {
-      spotL = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
-      spotL.position.set(-hlSpread, hlY + 0.12, hlZ + 0.2);
-      spotL.target.position.set(-hlSpread, -1.4, hlZ + 28);
-      chassis.add(spotL); chassis.add(spotL.target);
+    if (!isStaticProp) {
+      if (isLocal) {
+        spotL = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
+        spotL.position.set(-hlSpread, hlY + 0.12, hlZ + 0.2);
+        spotL.target.position.set(-hlSpread, -1.4, hlZ + 28);
+        chassis.add(spotL); chassis.add(spotL.target);
 
-      spotR = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
-      spotR.position.set(hlSpread, hlY + 0.12, hlZ + 0.2);
-      spotR.target.position.set(hlSpread, -1.4, hlZ + 28);
-      chassis.add(spotR); chassis.add(spotR.target);
+        spotR = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
+        spotR.position.set(hlSpread, hlY + 0.12, hlZ + 0.2);
+        spotR.target.position.set(hlSpread, -1.4, hlZ + 28);
+        chassis.add(spotR); chassis.add(spotR.target);
 
-      if (isTurretSearchlight) {
-        const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
-        ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 235, Math.PI / 5.2, 0.36, 0.85);
-        ledSpot.position.set(sx, sy, sz);
-        ledSpot.target.position.set(sx, sy - 2.4, sz + 64);
-        lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+        if (isTurretSearchlight) {
+          const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
+          ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 235, Math.PI / 5.2, 0.36, 0.85);
+          ledSpot.position.set(sx, sy, sz);
+          ledSpot.target.position.set(sx, sy - 2.4, sz + 64);
+          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+        } else {
+          ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 175, Math.PI / 2.9, 0.4, 0.92);
+          ledSpot.position.set(0, spec.bodyHeight + 0.22, halfLen * 0.25);
+          ledSpot.target.position.set(0, -1.2, halfLen + 48);
+          chassis.add(ledSpot); chassis.add(ledSpot.target);
+        }
       } else {
-        ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 175, Math.PI / 2.9, 0.4, 0.92);
-        ledSpot.position.set(0, spec.bodyHeight + 0.22, halfLen * 0.25);
-        ledSpot.target.position.set(0, -1.2, halfLen + 48);
-        chassis.add(ledSpot); chassis.add(ledSpot.target);
-      }
-    } else {
-      remoteHeadLight = new THREE.PointLight(0xfff2cc, 0, 42, 1.3);
-      remoteHeadLight.position.set(0, hlY + 0.4, hlZ + 3.2);
-      chassis.add(remoteHeadLight);
+        remoteHeadLight = new THREE.PointLight(0xfff2cc, 0, 42, 1.3);
+        remoteHeadLight.position.set(0, hlY + 0.4, hlZ + 3.2);
+        chassis.add(remoteHeadLight);
 
-      if (isTurretSearchlight) {
-        const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
-        ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 195, Math.PI / 5.0, 0.38, 0.90);
-        ledSpot.position.set(sx, sy, sz);
-        ledSpot.target.position.set(sx, sy - 2.4, sz + 58);
-        lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
-      } else {
-        ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 145, Math.PI / 3.0, 0.42, 0.95);
-        ledSpot.position.set(0, spec.bodyHeight + 0.24, halfLen * 0.25);
-        ledSpot.target.position.set(0, -1.2, halfLen + 45);
-        chassis.add(ledSpot); chassis.add(ledSpot.target);
+        if (isTurretSearchlight) {
+          const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
+          ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 195, Math.PI / 5.0, 0.38, 0.90);
+          ledSpot.position.set(sx, sy, sz);
+          ledSpot.target.position.set(sx, sy - 2.4, sz + 58);
+          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+        } else {
+          ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 145, Math.PI / 3.0, 0.42, 0.95);
+          ledSpot.position.set(0, spec.bodyHeight + 0.24, halfLen * 0.25);
+          ledSpot.target.position.set(0, -1.2, halfLen + 45);
+          chassis.add(ledSpot); chassis.add(ledSpot.target);
+        }
       }
     }
 
@@ -4337,7 +5378,7 @@ KK.VehicleBuilder = {
       chassis.add(valveCover);
     }
 
-    const engineBay = this._buildEngineBay(vehicleId, vState, spec, hoodPivot, engLayout);
+    const engineBay = isStaticProp ? null : this._buildEngineBay(vehicleId, vState, spec, hoodPivot, engLayout);
     if (engineBay) chassis.add(engineBay);
     // v16.2.1 exhaustTips initialized earlier before flameMeshes!
 
@@ -4918,11 +5959,14 @@ KK.VehicleBuilder = {
         swRing.rotation.y = sideSign > 0 ? Math.PI / 2 : -Math.PI / 2;
         swRing.position.x = sideSign * (wWid * 0.502);
         tireRubberGroup.add(swRing);
-        // Translucent mud/snow coat ring flush over sidewall & brand text (turns brown in mud & bright white in snow!)
+        // Translucent mud/snow coat ring flush over sidewall & brand text (hidden when clean to save GPU fillrate!)
         const swCoat = new THREE.Mesh(new THREE.RingGeometry(wRad * 0.54, wRad * 1.009, 20), chassis.userData._matSidewallCoat);
         swCoat.rotation.y = sideSign > 0 ? Math.PI / 2 : -Math.PI / 2;
         swCoat.position.x = sideSign * (wWid * 0.506);
+        swCoat.visible = false;
         tireRubberGroup.add(swCoat);
+        if (!chassis.userData._swCoatMeshes) chassis.userData._swCoatMeshes = [];
+        chassis.userData._swCoatMeshes.push(swCoat);
         // Inner tire sidewall ring (keeps inside of tire closed while leaving the rim center completely open!)
         const swInner = new THREE.Mesh(new THREE.RingGeometry(wRad * 0.54, wRad * 1.008, 20), matTire);
         swInner.rotation.y = sideSign > 0 ? -Math.PI / 2 : Math.PI / 2;
@@ -5001,8 +6045,24 @@ KK.VehicleBuilder = {
       wheelAssemblies.push({ def: wDef, mount, steerPivot, camberPivot, spinGroup, tireRubberGroup, strutMesh, armMesh, radius: wRad });
     }
 
+    // Collect initially-visible exterior glass meshes & shadow-receiving chassis meshes for zero-overdraw 1st-person POV!
+    const extGlassMeshes = [];
+    const shadowRecvChassisMeshes = [];
+    chassis.traverse((o) => {
+      if (!o.isMesh) return;
+      if (o.visible && o.material && (o.material === matGlass || (o.material.transparent && o.material.opacity > 0.12 && o.material.opacity < 0.45 && o.material.depthWrite === false && o.material !== matMudSplotch && o.material !== matDirtOverlay))) {
+        if (!o.userData._isFormGlass) extGlassMeshes.push(o);
+      }
+      if (o.receiveShadow) shadowRecvChassisMeshes.push(o);
+    });
+    let _wasInCockpitFpsOpt = false;
+    const _trkZAxis = new THREE.Vector3(0, 0, 1);
+    const _trkDir = new THREE.Vector3();
+    const _trkLoopPool = [];
+    for (let li = 0; li < 20; li++) _trkLoopPool.push(new THREE.Vector3());
+
     const rig = {
-      root, chassis, hoodPivot, cockpit, wheelAssemblies, shilkaGunPitch, shilkaMuzzleTips: (typeof shilkaMuzzleTips !== 'undefined' ? shilkaMuzzleTips : null), cargoGroup, cargoMeshes, strapGroup, smokePuffs, spec, p140RwsGunPitch, p140RwsMuzzleTip, btrMuzzleTip, btrGunGroup, tankGunPitch, shilkaGunPitch,
+      root, chassis, hoodPivot, cockpit, wheelAssemblies, shilkaGunPitch, shilkaMuzzleTips: (typeof shilkaMuzzleTips !== 'undefined' ? shilkaMuzzleTips : null), cargoGroup, cargoMeshes, strapGroup, smokePuffs, spec, p140RwsGunPitch, p140RwsMuzzleTip, btrMuzzleTip, btrGunGroup, tankGunPitch,
       matPaint, matTire, matDirtOverlay, matHeadlight, matTaillight, matBlinker, matReverse, matLedStrip,
       snorkelGroup, bullbarGroup, lightbarGroup, spotL, spotR, ledSpot, remoteHeadLight, hlGlows, ledGlow, flameMesh,
       hoodOpenTarget: 0, hoodOpenCurrent: 0, baseColor: basePaintColor, _baseRimColor: matRim.color.clone(),
@@ -5089,7 +6149,12 @@ KK.VehicleBuilder = {
               vPos.fromBufferAttribute(posAttr, vi).applyMatrix4(toRoot);
               let mm = p.front;
               if (vPos.y > roofY) mm = p.roof;
-              else if (vPos.y > turretY) mm = p.turret;
+              else if (vPos.y > turretY) {
+                const tSideW = halfW * 0.62, tRearZ = -halfL * 0.55;
+                if (vPos.z < tRearZ) mm = p.turretRear !== undefined ? p.turretRear : p.turret;
+                else if (Math.abs(vPos.x) > tSideW && vPos.z < halfL * 0.45) mm = p.turretSide !== undefined ? p.turretSide : p.turret;
+                else mm = p.turretFront !== undefined ? p.turretFront : p.turret;
+              }
               else if (vPos.y < 0.34) mm = p.belly;
               else if (Math.abs(vPos.x) > halfW) mm = (vPos.z >= 0) ? p.sideFront : p.sideRear;
               else if (vPos.z < -halfL) mm = p.rear;
@@ -5152,20 +6217,36 @@ KK.VehicleBuilder = {
         matTire.color.copy(cleanTireColor).lerp(mudBrownColor, dirt * 0.72).lerp(snowWhiteColor, snow * 0.76);
         if (matRim && this._baseRimColor) matRim.color.copy(this._baseRimColor).lerp(mudBrownColor, dirt * 0.55).lerp(snowWhiteColor, snow * 0.68);
         const coatMax = Math.max(dirt, snow);
+        const showCoat = coatMax > 0.015;
         matDirtOverlay.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
         matDirtOverlay.opacity = coatMax * 0.78;
         if (matMudSplotch) {
           matMudSplotch.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
           matMudSplotch.opacity = coatMax * 0.92;
+          for (let mi = 0; mi < mudSplotchMeshes.length; mi++) mudSplotchMeshes[mi].visible = showCoat;
         }
         if (chassis.userData._matSidewallCoat) {
           chassis.userData._matSidewallCoat.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
           chassis.userData._matSidewallCoat.opacity = coatMax * 0.72;
+          const swList = chassis.userData._swCoatMeshes;
+          if (swList) { for (let si = 0; si < swList.length; si++) swList[si].visible = showCoat; }
         }
+        const wantExCrack = (typeof state.glassHp === "number" && state.glassHp < 55);
         if (typeof state.glassHp === "number" && KK.CockpitBuilder && KK.CockpitBuilder._getCrackedGlassTex) {
-          const wantExCrack = state.glassHp < 55;
           if (wantExCrack && !matGlass.map) { matGlass.map = KK.CockpitBuilder._getCrackedGlassTex(); matGlass.opacity = 0.64; matGlass.needsUpdate = true; }
-          else if (!wantExCrack && matGlass.map) { matGlass.map = null; matGlass.opacity = 0.44; matGlass.needsUpdate = true; }
+          else if (!wantExCrack && matGlass.map) { matGlass.map = null; matGlass.opacity = 0.22; matGlass.needsUpdate = true; }
+        }
+        // 1st-Person POV FPS Optimizer: disable close-up shadow-map sampling on local chassis & hide clean double-pass exterior glass!
+        const inCockpitNow = !!state.inCockpitCam;
+        const hideExtGlass = inCockpitNow && !wantExCrack && (state.windshieldMud || 0) < 0.03;
+        for (let gi = 0; gi < extGlassMeshes.length; gi++) {
+          extGlassMeshes[gi].visible = !hideExtGlass;
+        }
+        if (inCockpitNow !== _wasInCockpitFpsOpt) {
+          _wasInCockpitFpsOpt = inCockpitNow;
+          for (let si = 0; si < shadowRecvChassisMeshes.length; si++) {
+            shadowRecvChassisMeshes[si].receiveShadow = !inCockpitNow;
+          }
         }
 
         // Real-Time X-Ray Mechanical View ([X] Hold)!
@@ -5248,7 +6329,7 @@ KK.VehicleBuilder = {
         }
         if (shilkaTurretPivot) {
           if (typeof state.turretYaw === "number") shilkaTurretPivot.rotation.y = state.turretYaw;
-          if (shilkaGunPitch && typeof state.gunPitch === "number") shilkaGunPitch.rotation.x = -Math.max(-0.14, Math.min(0.85, state.gunPitch));
+          if (shilkaGunPitch && typeof state.gunPitch === "number") shilkaGunPitch.rotation.x = -Math.max(-0.14, Math.min(1.48, state.gunPitch));
           if (shilkaRadarDish) shilkaRadarDish.rotation.y += dt * (state.shilkaRadarOn ? 4.8 : 1.1);
           if (shilkaBarrels && shilkaFlashes) {
             const activeIdx = state.shilkaActiveBarrel;
@@ -5420,7 +6501,7 @@ KK.VehicleBuilder = {
         }
 
         if (trackSys && (wheelAssemblies.length === 12 || wheelAssemblies.length === 14)) {
-          const zAxis = new THREE.Vector3(0, 0, 1);
+          const zAxis = _trkZAxis;
           const updateClosedTrack = (sideObj, isRight) => {
             const trkHp = isRight ? (state.trackR !== undefined ? state.trackR : 100) : (state.trackL !== undefined ? state.trackL : 100);
             const trkIntact = trkHp >= 15;
@@ -5431,49 +6512,47 @@ KK.VehicleBuilder = {
             const cy = chassisLiftY;
             const perSide = wheelAssemblies.length / 2;
             let avgSpin = 0, avgBounce = 0;
-            const wBot = [];
-            for (let k = 0; k < perSide; k++) {
-              const wa = wheelAssemblies[k * 2 + (isRight ? 1 : 0)];
-              const wy = wa.mount.position.y;
-              wBot.push(new THREE.Vector3(tx, wy - wa.radius + 0.02, wa.def.z));
-              avgSpin += (state.wheelSpins && state.wheelSpins[k * 2 + (isRight ? 1 : 0)]) ? state.wheelSpins[k * 2 + (isRight ? 1 : 0)] : 0;
-              avgBounce += wy;
-            }
-            avgSpin /= perSide;
-            const topSag = Math.sin(avgSpin * 2.5) * 0.025 + Math.max(-0.04, Math.min(0.04, (avgBounce / perSide) * 0.08));
 
             const zF = sideObj.isP140 ? 3.62 : (sideObj.isShilka ? 2.86 : 3.10);
             const zFN = sideObj.isP140 ? 4.02 : (sideObj.isShilka ? 3.16 : 3.46);
             const zR = sideObj.isP140 ? -3.58 : (sideObj.isShilka ? -2.84 : -3.08);
             const zRT = sideObj.isP140 ? -3.96 : (sideObj.isShilka ? -3.14 : -3.46);
             const yTop = sideObj.isP140 ? 1.48 : (sideObj.isShilka ? 1.20 : 1.34);
-            const loop = [
-              new THREE.Vector3(tx, yTop + cy, zF),
-              new THREE.Vector3(tx, (yTop - 0.30) + cy, zFN),
-              new THREE.Vector3(tx, 0.62 + cy, zF + 0.04),
-              ...wBot,
-              new THREE.Vector3(tx, 0.60 + cy, zR - 0.04),
-              new THREE.Vector3(tx, (yTop - 0.32) + cy, zRT),
-              new THREE.Vector3(tx, (yTop + 0.02) + cy, zR),
-              new THREE.Vector3(tx, (yTop + 0.01) + cy + topSag, zR * 0.55),
-              new THREE.Vector3(tx, (yTop - 0.01) + cy - topSag, 0.00),
-              new THREE.Vector3(tx, (yTop + 0.01) + cy + topSag, zF * 0.55),
-              new THREE.Vector3(tx, yTop + cy, zF - 0.55)
-            ];
-            const nSeg = loop.length;
-            const segLens = [];
+
+            let nSeg = 0;
+            _trkLoopPool[nSeg++].set(tx, yTop + cy, zF);
+            _trkLoopPool[nSeg++].set(tx, (yTop - 0.30) + cy, zFN);
+            _trkLoopPool[nSeg++].set(tx, 0.62 + cy, zF + 0.04);
+            for (let k = 0; k < perSide; k++) {
+              const wa = wheelAssemblies[k * 2 + (isRight ? 1 : 0)];
+              const wy = wa.mount.position.y;
+              _trkLoopPool[nSeg++].set(tx, wy - wa.radius + 0.02, wa.def.z);
+              avgSpin += (state.wheelSpins && state.wheelSpins[k * 2 + (isRight ? 1 : 0)]) ? state.wheelSpins[k * 2 + (isRight ? 1 : 0)] : 0;
+              avgBounce += wy;
+            }
+            avgSpin /= perSide;
+            const topSag = Math.sin(avgSpin * 2.5) * 0.025 + Math.max(-0.04, Math.min(0.04, (avgBounce / perSide) * 0.08));
+            _trkLoopPool[nSeg++].set(tx, 0.60 + cy, zR - 0.04);
+            _trkLoopPool[nSeg++].set(tx, (yTop - 0.32) + cy, zRT);
+            _trkLoopPool[nSeg++].set(tx, (yTop + 0.02) + cy, zR);
+            _trkLoopPool[nSeg++].set(tx, (yTop + 0.01) + cy + topSag, zR * 0.55);
+            _trkLoopPool[nSeg++].set(tx, (yTop - 0.01) + cy - topSag, 0.00);
+            _trkLoopPool[nSeg++].set(tx, (yTop + 0.01) + cy + topSag, zF * 0.55);
+            _trkLoopPool[nSeg++].set(tx, yTop + cy, zF - 0.55);
+
+            const segLens = sideObj._segLens || (sideObj._segLens = new Float32Array(20));
             let totalPerim = 0;
             for (let s = 0; s < nSeg; s++) {
-              const a = loop[s], b = loop[(s + 1) % nSeg];
-              const dir = b.clone().sub(a);
-              const len = Math.max(0.08, dir.length());
-              segLens.push(len);
+              const a = _trkLoopPool[s], b = _trkLoopPool[(s + 1) % nSeg];
+              _trkDir.copy(b).sub(a);
+              const len = Math.max(0.08, _trkDir.length());
+              segLens[s] = len;
               totalPerim += len;
               const seg = sideObj.loopSpans[s];
               if (seg) {
-                seg.position.copy(a).addScaledVector(dir, 0.5);
+                seg.position.copy(a).addScaledVector(_trkDir, 0.5);
                 seg.scale.set(1, 1, len + 0.16);
-                seg.quaternion.setFromUnitVectors(zAxis, dir.normalize());
+                seg.quaternion.setFromUnitVectors(zAxis, _trkDir.normalize());
               }
             }
 
@@ -5487,12 +6566,12 @@ KK.VehicleBuilder = {
                 targetD -= segLens[sIdx];
                 sIdx++;
               }
-              const a = loop[sIdx], b = loop[(sIdx + 1) % nSeg];
+              const a = _trkLoopPool[sIdx], b = _trkLoopPool[(sIdx + 1) % nSeg];
               const frac = Math.max(0, Math.min(1, targetD / Math.max(0.05, segLens[sIdx])));
               const cl = cleats[c];
               cl.position.lerpVectors(a, b, frac);
-              const dir = b.clone().sub(a).normalize();
-              cl.quaternion.setFromUnitVectors(zAxis, dir);
+              _trkDir.copy(b).sub(a).normalize();
+              cl.quaternion.setFromUnitVectors(zAxis, _trkDir);
             }
           };
           updateClosedTrack(trackSys.left, false);
@@ -5587,22 +6666,24 @@ KK.VehicleBuilder = {
         if (hlGlows[1]) hlGlows[1].visible = hlActiveR;
         ledGlow.visible = lbOn;
         if (tankSearchBeam) tankSearchBeam.visible = lbOn;
-        if (spotL) spotL.intensity = hlOn ? (2.8 * flickL) : 0;
-        if (spotR) spotR.intensity = hlOn ? (2.8 * flickR) : 0;
-        if (ledSpot) ledSpot.intensity = lbOn ? (isTurretSearchlight ? (isLocal ? 6.8 : 5.6) : (isLocal ? 5.2 : 4.6)) : 0;
-        if (remoteHeadLight) remoteHeadLight.intensity = lbOn ? 3.2 : (hlOn ? ((flickL + flickR) * 1.15) : 0);
+        if (spotL) { const iL = hlOn ? (2.8 * flickL) : 0; spotL.intensity = iL; }
+        if (spotR) { const iR = hlOn ? (2.8 * flickR) : 0; spotR.intensity = iR; }
+        if (ledSpot) { const iB = lbOn ? (isTurretSearchlight ? (isLocal ? 6.8 : 5.6) : (isLocal ? 5.2 : 4.6)) : 0; ledSpot.intensity = iB; }
+        if (remoteHeadLight) { const iH = lbOn ? 3.2 : (hlOn ? ((flickL + flickR) * 1.15) : 0); remoteHeadLight.intensity = iH; }
 
         if (state.cargoTilt !== undefined) cargoGroup.rotation.z = state.cargoTilt;
 
         const smk = state.smokeLevel || 0;
-        for (const p of smokePuffs) {
-          if (smk > 0.05) {
+        const showSmk = smk > 0.05;
+        smokeGroup.visible = showSmk;
+        if (showSmk) {
+          for (const p of smokePuffs) {
             p.phase = (p.phase + dt * (0.65 + smk * 0.8)) % 1.0;
             p.mesh.position.set(Math.sin(p.phase * 7) * 0.25 * p.phase, p.phase * 2.2, -p.phase * 0.6);
             const sc = 0.6 + p.phase * 1.9; p.mesh.scale.set(sc, sc, sc);
             p.mesh.material.opacity = Math.sin(p.phase * Math.PI) * Math.min(0.8, smk);
             p.mesh.material.color.setHex(smk > 0.65 ? 0x303338 : 0xdde5ed);
-          } else { p.mesh.material.opacity = 0; }
+          }
         }
 
         // v14.4 VISIBLE RED-HOT GLOWING BARRELS ON REPEATED FIRE (Day & Night, Local & Remote Tanks!)

@@ -386,8 +386,9 @@ KK.HammondMesa = class HammondMesa {
     game.ui.toast('RICHARD HAMMOND: "Reloaded 120 rounds of 14.5mm KPVT tracers (-$600)! Try not to flip it!"');
   }
 
-  update(dt, vehicle, particles) {
-    const px = vehicle.pos.x, pz = vehicle.pos.z;
+  update(dt, vehicle, particles, focusGx, focusGz) {
+    const px = (typeof focusGx === "number") ? focusGx : vehicle.pos.x;
+    const pz = (typeof focusGz === "number") ? focusGz : vehicle.pos.z;
     const d = Math.hypot(this.hammond.gx - px, this.hammond.gz - pz);
     this.hammond.gy = this.world.getTerrainInfo(this.hammond.gx, this.hammond.gz, false).height;
     this.world.toLocal(this.hammond.gx, this.hammond.gy, this.hammond.gz, this.hammond.mesh.position);
