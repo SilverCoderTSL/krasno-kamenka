@@ -5357,12 +5357,12 @@ KK.World = class World {
   }
 
   _initSharedAssets() {
-    // v21.2 PERF: Matte natural terrain, foliage, wood & rock use fast MeshLambertMaterial (2-3x faster GPU fragment shader!)
-    this.matTerrain = new THREE.MeshLambertMaterial({ vertexColors: true });
-    this.matWood = new THREE.MeshLambertMaterial({ color: 0x6b4c30 });
-    this.matWoodDark = new THREE.MeshLambertMaterial({ color: 0x45301d });
+    // Per-pixel matte MeshPhongMaterial (shininess 0) on terrain & ground structures: eliminates 4m vertex light-jitter from headlights/spotlights while staying faster than PBR!
+    this.matTerrain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 });
+    this.matWood = new THREE.MeshPhongMaterial({ color: 0x6b4c30, shininess: 0, specular: 0x000000 });
+    this.matWoodDark = new THREE.MeshPhongMaterial({ color: 0x45301d, shininess: 0, specular: 0x000000 });
     this.matRustSteel = new THREE.MeshStandardMaterial({ color: 0x5c3a2b, roughness: 0.78, metalness: 0.45 });
-    this.matConcrete = new THREE.MeshLambertMaterial({ color: 0x7b7e7c });
+    this.matConcrete = new THREE.MeshPhongMaterial({ color: 0x7b7e7c, shininess: 0, specular: 0x000000 });
     this.matRoof = new THREE.MeshStandardMaterial({ color: 0x3b484f, roughness: 0.7, metalness: 0.35 });
     this.matGaragePad = new THREE.MeshStandardMaterial({ color: 0xe6b800, emissive: 0x4a3800, roughness: 0.6 });
     this.matDockPad = new THREE.MeshStandardMaterial({ color: 0x2c9c69, emissive: 0x0f3b26, roughness: 0.6 });
@@ -5370,8 +5370,8 @@ KK.World = class World {
     this.matPine = new THREE.MeshLambertMaterial({ color: 0x1e3f28 });
     this.matSnowPine = new THREE.MeshLambertMaterial({ color: 0x9ab0b8 });
     this.matCactus = new THREE.MeshLambertMaterial({ color: 0x2f6b3c });
-    this.matRock = new THREE.MeshLambertMaterial({ color: 0x5c5d5a });
-    this.matSandRock = new THREE.MeshLambertMaterial({ color: 0x9c6e46 });
+    this.matRock = new THREE.MeshPhongMaterial({ color: 0x5c5d5a, shininess: 0, specular: 0x000000 });
+    this.matSandRock = new THREE.MeshPhongMaterial({ color: 0x9c6e46, shininess: 0, specular: 0x000000 });
     this.matObsidian = new THREE.MeshStandardMaterial({ color: 0x222026, emissive: 0x2a0802, roughness: 0.65, metalness: 0.25 });
     // v15.0 New Biome Materials (Tropical Palm, Golden Savanna Acacia, Arctic Glacier Spire!)
     this.matPalmTrunk = new THREE.MeshLambertMaterial({ color: 0x7a5c3e });

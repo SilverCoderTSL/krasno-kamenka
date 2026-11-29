@@ -47,7 +47,7 @@ KK.Game = class Game {
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
     this.renderer.shadowMap.enabled = true;
     this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-    this.renderer.shadowMap.autoUpdate = false;
+    this.renderer.shadowMap.autoUpdate = true;
     this.renderer.shadowMap.needsUpdate = true;
     this._shadowFrame = 0;
 
@@ -798,9 +798,9 @@ KK.Game = class Game {
       this.setGraphicsPreset(this.gfxPreset, true);
     } else if (hasCustomPerf) {
       if (this.world) this.world.gfxPreset = this.gfxPreset;
-      if (this.gfxPreset === "potato") { KK.CHUNK_RADIUS = 1; this._shadowStride = 2; }
-      else if (this.gfxPreset === "low") { KK.CHUNK_RADIUS = 2; this._shadowStride = 2; }
-      else if (this.gfxPreset === "med") { KK.CHUNK_RADIUS = 3; this._shadowStride = 2; }
+      if (this.gfxPreset === "potato") { KK.CHUNK_RADIUS = 1; this._shadowStride = 1; }
+      else if (this.gfxPreset === "low") { KK.CHUNK_RADIUS = 2; this._shadowStride = 1; }
+      else if (this.gfxPreset === "med") { KK.CHUNK_RADIUS = 3; this._shadowStride = 1; }
       else { this._shadowStride = 1; }
       this._applyPerfOpts(true);
     } else if (this.gfxPreset && this.gfxPreset !== "high") {
@@ -5422,7 +5422,7 @@ KK.Game = class Game {
       this.particles.setQuality("low");
     } else if (p === "med") {
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true, ambience: true });
-      this._shadowStride = 2;
+      this._shadowStride = 1;
       this._forceShadowUpdate = true;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
@@ -9529,19 +9529,9 @@ KK.Game = class Game {
 
     const focusLocal = this.world.toLocal(focusGx, focusGy, focusGz, this._tmpFocusLocal);
     const curAgl = postPlaneNow ? (postPlaneNow.agl || 0) : (ridingPlaneEntry ? Math.max(0, (ridingPlaneEntry.gy || 0) - (KK.SEA_LEVEL || -32)) : 0);
-    // Clean hysteresis for high-altitude shadow disable (prevents frozen stale shadows projecting onto aircraft wings!)
-    const wantHighAltOff = !!(inAviationNow && (this._highAltShadowOff ? curAgl > 90 : curAgl > 110));
-    if (wantHighAltOff !== this._highAltShadowOff) {
-      this._highAltShadowOff = wantHighAltOff;
-      if (this.weather && this.weather.sunLight) {
-        this.weather.sunLight.castShadow = !wantHighAltOff;
-      }
-      if (!wantHighAltOff) this._forceShadowUpdate = true;
+    if (this.weather && this.weather.sunLight && !this.weather.sunLight.castShadow) {
+      this.weather.sunLight.castShadow = true;
     }
-    const sStride = this._shadowStride || 1;
-    this._shadowFrame = ((this._shadowFrame || 0) + 1) % sStride;
-    const shouldUpdateShadow = !!(this.renderer.shadowMap.enabled && !this._highAltShadowOff && (this._shadowFrame === 0 || this._forceShadowUpdate));
-    this._forceShadowUpdate = false;
 
     const stormMods = {
       hurricaneIntensity: hEff ? (hEff.intensity || 0) : 0,
@@ -9555,8 +9545,7 @@ KK.Game = class Game {
       focusGy,
       focusGz,
       originX: this.world.originX,
-      originZ: this.world.originZ,
-      updateShadow: shouldUpdateShadow
+      originZ: this.world.originZ
     };
     this.weather.update(dt, focusLocal, this.audio, stormMods);
     this.hazards.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.boats);
@@ -10425,10 +10414,7 @@ KK.Game = class Game {
     }
     this._hudAccum += dt;
     if (this._hudAccum >= 0.05) { this._hudAccum = 0; this.ui.updateHUD(this); }
-    // Synchronized shadow-map refresh (exact lockstep with weather.update sunLight snapping — zero jitter!)
-    if (shouldUpdateShadow) {
-      this.renderer.shadowMap.needsUpdate = true;
-    }
+    // Shadows update automatically every frame in exact 60Hz lockstep via renderer.shadowMap.autoUpdate = true
     this.renderer.render(this.scene, this.camera);
     if (this.pendingScreenshot) {
       this.pendingScreenshot = false;

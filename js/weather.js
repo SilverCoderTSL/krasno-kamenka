@@ -31,15 +31,15 @@ KK.WeatherSystem = class WeatherSystem {
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.width = 2048;
     this.sunLight.shadow.mapSize.height = 2048;
-    this.sunLight.shadow.camera.near = 10;
-    this.sunLight.shadow.camera.far = 280;
-    const d = 85;
+    this.sunLight.shadow.camera.near = 15;
+    this.sunLight.shadow.camera.far = 520;
+    const d = 75;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.00025;
-    this.sunLight.shadow.normalBias = 0.05;
+    this.sunLight.shadow.bias = -0.00015;
+    this.sunLight.shadow.normalBias = 0.12;
     this._sunDir = new THREE.Vector3();
     this._sunRight = new THREE.Vector3();
     this._sunUp = new THREE.Vector3();
@@ -272,45 +272,39 @@ KK.WeatherSystem = class WeatherSystem {
     const isHurricaneWeather = (this.weather === "hurricane");
     const effHurr = inEye ? 0 : Math.max(isHurricaneWeather ? 0.78 : 0, hIntensity);
 
-    // Global-phase-locked light-space texel snapping: eliminates shadow swimming, bounce shimmer & 450m origin-shift pops!
+    // True local-space light-view texel snapping (X/Y only, unsnapped depth): zero swimming, zero global-coord rotation jitter!
     const isDayArc = (sunY >= -0.05);
     const rawX = isDayArc ? sunX : -sunX;
-    const rawY = isDayArc ? Math.max(0.18, sunY) : Math.max(0.22, -sunY);
+    const rawY = isDayArc ? Math.max(0.20, sunY) : Math.max(0.24, -sunY);
     const rawZ = isDayArc ? sunZ : -sunZ;
     this._sunDir.set(rawX, rawY, rawZ).normalize();
 
-    if (!stormMods || stormMods.updateShadow !== false) {
-      const mapRes = (this.sunLight.shadow && this.sunLight.shadow.mapSize.width) || 1024;
-      const frustumW = this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left;
-      const texelSize = frustumW / mapRes;
+    const mapRes = (this.sunLight.shadow && this.sunLight.shadow.mapSize.width) || 2048;
+    const frustumW = this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left;
+    const texelSize = frustumW / mapRes;
+    this.sunLight.shadow.normalBias = Math.max(0.10, texelSize * 1.15);
 
-      this._sunRight.crossVectors(this._worldUp, this._sunDir).normalize();
-      this._sunUp.crossVectors(this._sunDir, this._sunRight).normalize();
+    this._sunRight.crossVectors(this._worldUp, this._sunDir).normalize();
+    this._sunUp.crossVectors(this._sunDir, this._sunRight).normalize();
 
-      const ox = (stormMods && typeof stormMods.originX === "number") ? stormMods.originX : 0;
-      const oz = (stormMods && typeof stormMods.originZ === "number") ? stormMods.originZ : 0;
-      const fgx = (stormMods && typeof stormMods.focusGx === "number") ? stormMods.focusGx : focusLocalPos.x;
-      const fgy = (stormMods && typeof stormMods.focusGy === "number") ? stormMods.focusGy : focusLocalPos.y;
-      const fgz = (stormMods && typeof stormMods.focusGz === "number") ? stormMods.focusGz : focusLocalPos.z;
+    const lx = focusLocalPos.x, ly = focusLocalPos.y, lz = focusLocalPos.z;
+    const projX = Math.floor((lx * this._sunRight.x + ly * this._sunRight.y + lz * this._sunRight.z) / texelSize) * texelSize;
+    const projY = Math.floor((lx * this._sunUp.x + ly * this._sunUp.y + lz * this._sunUp.z) / texelSize) * texelSize;
+    const projZ = (lx * this._sunDir.x + ly * this._sunDir.y + lz * this._sunDir.z);
 
-      const uG = Math.round((fgx * this._sunRight.x + fgy * this._sunRight.y + fgz * this._sunRight.z) / texelSize) * texelSize;
-      const vG = Math.round((fgx * this._sunUp.x + fgy * this._sunUp.y + fgz * this._sunUp.z) / texelSize) * texelSize;
-      const wG = Math.round((fgx * this._sunDir.x + fgy * this._sunDir.y + fgz * this._sunDir.z) / texelSize) * texelSize;
+    const tx = this._sunRight.x * projX + this._sunUp.x * projY + this._sunDir.x * projZ;
+    const ty = this._sunRight.y * projX + this._sunUp.y * projY + this._sunDir.y * projZ;
+    const tz = this._sunRight.z * projX + this._sunUp.z * projY + this._sunDir.z * projZ;
 
-      const tx = (this._sunRight.x * uG + this._sunUp.x * vG + this._sunDir.x * wG) - ox;
-      const ty = (this._sunRight.y * uG + this._sunUp.y * vG + this._sunDir.y * wG);
-      const tz = (this._sunRight.z * uG + this._sunUp.z * vG + this._sunDir.z * wG) - oz;
-
-      const orbitDist = 115;
-      this.sunLight.target.position.set(tx, ty, tz);
-      this.sunLight.position.set(
-        tx + this._sunDir.x * orbitDist,
-        ty + this._sunDir.y * orbitDist,
-        tz + this._sunDir.z * orbitDist
-      );
-      this.sunLight.target.updateMatrixWorld();
-      this.sunLight.updateMatrixWorld();
-    }
+    const orbitDist = 220;
+    this.sunLight.target.position.set(tx, ty, tz);
+    this.sunLight.position.set(
+      tx + this._sunDir.x * orbitDist,
+      ty + this._sunDir.y * orbitDist,
+      tz + this._sunDir.z * orbitDist
+    );
+    this.sunLight.target.updateMatrixWorld();
+    this.sunLight.updateMatrixWorld();
 
     const skyBlocked = !inEye && (this.weather === "storm" || this.weather === "fog" || effHurr > 0.35);
     this.sunOrb.position.set(focusLocalPos.x + sunX * 400, focusLocalPos.y + sunY * 400, focusLocalPos.z + sunZ * 400);
