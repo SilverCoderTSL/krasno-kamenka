@@ -3,7 +3,7 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krasno-Kamenka Oblast v20.5 ONLINE — GTA-Oblast Edition</title>
+  <title>Krasno-Kamenka Oblast v21.0 ONLINE — GTA-Oblast Edition</title>
   <link rel="stylesheet" href="css/style.css?v=19.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
           onerror="this.onerror=null;this.src='https://unpkg.com/three@0.128.0/build/three.min.js';"></script>
@@ -16,8 +16,8 @@
     <div class="start-menu-shell">
       <div class="sm-header">
         <div>
-          <div class="sm-kicker">OPEN-WORLD SANDBOX • v20.5 ONLINE</div>
-          <h1 class="sm-title">KRASNO-KAMENKA OBLAST <span class="sm-ver-badge">v20.5 ONLINE</span></h1>
+          <div class="sm-kicker">OPEN-WORLD SANDBOX • v21.0 ONLINE</div>
+          <h1 class="sm-title">KRASNO-KAMENKA OBLAST <span class="sm-ver-badge">v21.0 ONLINE</span></h1>
         </div>
         <div class="sm-header-pills">
           <span id="sm-header-balance" class="cash-badge">$18,000</span>
@@ -114,7 +114,7 @@
   <div id="hud-top">
     <div class="hud-panel hud-top-left">
       <div class="title-line">
-        <span>KRASNO-KAMENKA v20.5 ONLINE</span>
+        <span>KRASNO-KAMENKA v21.0 ONLINE</span>
         <span id="hud-cash" class="cash-badge">$18,000</span>
         <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 42 Achievements">🥉 LV.1</button>
         <button id="btn-open-account" class="acc-pill" title="Login / Register Server Account & Leaderboard [O]"><span id="hud-account-pill">👤 GUEST (LOGIN)</span></button>
@@ -298,7 +298,7 @@
     <div class="helm-badges" style="display:flex;gap:5px;margin-top:7px;flex-wrap:wrap;font-size:10px;">
       <span id="flt-badge-brk" class="helm-tag">BRAKE [SPACE]</span>
       <span id="flt-badge-xray" class="helm-tag">X-RAY [X]</span>
-      <span id="flt-badge-msl" class="helm-tag" style="cursor:pointer;" onclick="window.__GAME__.planes && window.__GAME__.planes.cycleMissileMode(window.__GAME__.planes.activePlane, window.__GAME__.ui, window.__GAME__.audio)">MSL: AUTO [1/2/3]</span>
+      <span id="flt-badge-msl" class="helm-tag" style="cursor:pointer;" onclick="window.__GAME__.planes && window.__GAME__.planes.cycleWeaponMode(window.__GAME__.planes.activePlane, 1, window.__GAME__.ui, window.__GAME__.audio)">MSL: AUTO [1/2/3]</span>
       <span id="flt-badge-tgt" class="helm-tag">TGT [SHIFT]</span>
       <span id="flt-badge-lights" class="helm-tag">LIGHTS [L]</span>
       <span id="flt-badge-smoke" class="helm-tag">SMOKE [,]</span>

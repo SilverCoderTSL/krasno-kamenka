@@ -716,7 +716,7 @@ KK.Game = class Game {
     requestAnimationFrame(this._loop);
 
     setTimeout(() => {
-      this.ui.toast("Krasno-Kamenka Oblast v20.5 ONLINE — Press [O] for Options & Weak-PC Performance Tuning.");
+      this.ui.toast("Krasno-Kamenka Oblast v21.0 ONLINE — Press [O] for Options & Weak-PC Performance Tuning.");
     }, 650);
   }
 
@@ -1078,13 +1078,18 @@ KK.Game = class Game {
       if (!this.ownedVehicles.pzkpfw_140a4 || this.ownedVehicles.pzkpfw_140a4.vehicleId !== "pzkpfw_140a4" || !KK.ENGINES[this.ownedVehicles.pzkpfw_140a4.engineId]) {
         this.ownedVehicles.pzkpfw_140a4 = KK.createDefaultVehicleState("pzkpfw_140a4");
       }
+      if (!this.ownedPlanes) this.ownedPlanes = {};
+      this.ownedPlanes.f205e = true;
       // Dev testing grant: ensure verified Silver account has at least $2,000,000!
       if (this.money < 2000000) {
         this.money = 2000000;
       }
-    } else if (this.ownedVehicles.pzkpfw_140a4) {
-      delete this.ownedVehicles.pzkpfw_140a4;
-      if (this.activeVehicleId === "pzkpfw_140a4") this.switchVehicle("uaz452", true);
+    } else {
+      if (this.ownedVehicles.pzkpfw_140a4) {
+        delete this.ownedVehicles.pzkpfw_140a4;
+        if (this.activeVehicleId === "pzkpfw_140a4") this.switchVehicle("uaz452", true);
+      }
+      if (this.ownedPlanes && this.ownedPlanes.f205e) delete this.ownedPlanes.f205e;
     }
   }
 
@@ -1620,9 +1625,10 @@ KK.Game = class Game {
         // UNIVERSAL MOUSE LOCK IN PLANES: Clicking LMB locks pointer for effortless 360° orbit / cockpit head-look!
         if (this.planes && this.planes.activePlane) {
           requestLock();
-          if (this.planes.activePlane.spec.military) {
-            this._planeCannonHeld = true;
-            this.planes.fireCannon(this.planes.activePlane, this);
+          const apL = this.planes.activePlane;
+          if (apL.spec.military) {
+            if ((apL.weaponMode || "CANNON") === "CANNON") this._planeCannonHeld = true;
+            this.planes.fireSelectedWeapon(apL, this);
           } else {
             this.isDraggingMouse = true;
           }
@@ -1676,15 +1682,27 @@ KK.Game = class Game {
         }
       } else if (e.button === 1) {
         e.preventDefault();
+        if (this.planes && this.planes.activePlane) {
+          const apM = this.planes.activePlane;
+          if (apM.spec.military) {
+            if ((apM.weaponMode || "CANNON") === "CANNON") this._planeCannonHeld = true;
+            this.planes.fireSelectedWeapon(apM, this);
+          }
+          return;
+        }
         if (isArmed) this.toggleTurretFreeze();
       } else if (e.button === 2) {
         // AVIATION ORDNANCE + MOUSE LOCK: RMB fires rockets/missiles on military warplanes, or locks mouse on civil planes!
         if (this.planes && this.planes.activePlane) {
-          requestLock();
-          if (this.planes.activePlane.spec.military) {
-            this.planes.fireOrdnance(this.planes.activePlane, this);
+          // v21.0 RMB in planes: single-click does nothing; double-clicking RMB re-centers camera cleanly!
+          const nowRmb = performance.now();
+          if (this._lastPlaneRmbMs && (nowRmb - this._lastPlaneRmbMs) < 340) {
+            this.camOrbitYaw = 0;
+            this.camOrbitPitch = 0;
+            this._lastPlaneRmbMs = 0;
+            if (this.ui) this.ui.toast("🎯 Flight Camera Re-Centered");
           } else {
-            this.isDraggingMouse = true;
+            this._lastPlaneRmbMs = nowRmb;
           }
           return;
         }
@@ -1738,12 +1756,17 @@ KK.Game = class Game {
       }
     });
     window.addEventListener("mouseup", (e) => {
-      if (e.button === 0) { this.mouseFireHeld = false; this._planeCannonHeld = false; this.footFireHeld = false; }
+      if (e.button === 0 || e.button === 1) { this.mouseFireHeld = false; this._planeCannonHeld = false; this.footFireHeld = false; }
       this.isDraggingMouse = false;
     });
     window.addEventListener("blur", () => { this.mouseFireHeld = false; this._planeCannonHeld = false; this.mouseAimHeld = false; this.coaxFireHeld = false; this.footFireHeld = false; this.footAiming = false; this.isDraggingMouse = false; });
     this.canvas.addEventListener("wheel", (e) => {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
+      if (this.planes && this.planes.activePlane && this.planes.activePlane.spec.military) {
+        e.preventDefault();
+        this.planes.cycleWeaponMode(this.planes.activePlane, e.deltaY > 0 ? 1 : -1, this.ui, this.audio);
+        return;
+      }
       if (this.mouseAimHeld || (this.camMode === 3 && !this.onFoot && !this.ridingWithPeerId)) return;
       e.preventDefault();
       this.camZoom = Math.max(0.55, Math.min(2.25, this.camZoom * (e.deltaY > 0 ? 1.12 : 0.89)));
@@ -1842,9 +1865,9 @@ KK.Game = class Game {
         else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && apK.spec.military) {
           this.planes.cycleRadarTarget(this, false);
         }
-        else if (code === "Digit1" && !e.repeat && apK.spec.military) this.planes.cycleMissileMode(apK, this.ui, this.audio, "AUTO");
-        else if (code === "Digit2" && !e.repeat && apK.spec.military) this.planes.cycleMissileMode(apK, this.ui, this.audio, "AAM");
-        else if (code === "Digit3" && !e.repeat && apK.spec.military) this.planes.cycleMissileMode(apK, this.ui, this.audio, "AGM");
+        else if (code === "Digit1" && !e.repeat && apK.spec.military) this.planes.cycleWeaponMode(apK, 1, this.ui, this.audio, "CANNON");
+        else if (code === "Digit2" && !e.repeat && apK.spec.military) this.planes.cycleWeaponMode(apK, 1, this.ui, this.audio, "AAM");
+        else if (code === "Digit3" && !e.repeat && apK.spec.military) this.planes.cycleWeaponMode(apK, 1, this.ui, this.audio, "AGM");
         else if (code === "KeyC" && !e.repeat) {
           this.planeCamMode = (this.planeCamMode + 1) % 4;
           this.camOrbitYaw = 0; this.camOrbitPitch = 0;
@@ -2084,6 +2107,13 @@ KK.Game = class Game {
   buyPlane(planeId) {
     const sp = KK.PLANES && KK.PLANES[planeId];
     if (!sp) return;
+    if (sp.devOnly) {
+      const isDev = !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
+      if (!isDev) {
+        this.ui.toast(`🔒 ${sp.name} is DEV-EXCLUSIVE (Silver account only)!`, true);
+        return;
+      }
+    }
     if (!this.ownedPlanes) this.ownedPlanes = {};
     if (this.ownedPlanes[planeId]) { this.summonPlaneFromHangar(planeId, true); return; }
     const disc = (this.progression && this.progression.getCostDiscountMult) ? this.progression.getCostDiscountMult() : 1.0;
@@ -2140,7 +2170,7 @@ KK.Game = class Game {
     if (this.localAvatar) this.localAvatar.visible = false;
     this.planeCamMode = 0;
     this.camOrbitYaw = 0; this.camOrbitPitch = 0;
-    this.ui.toast(`✈ Piloting ${plane.spec.name}! [W/S] Thr • [←/→] Roll • [↑/↓] Pitch • [A/D] Rudder • [Space] Air/Wheel Brakes • [X] X-Ray • [G] Gear • [B] 5-Flares • [L] Lights`);
+    this.ui.toast(`✈ Piloting ${plane.spec.name}! [Wheel] Cycle Wpn • [LMB/MMB] Fire • [2x RMB] Center Cam • [B] 10-Flares • [Shift] Lock Radar • [G] Gear • [Space] Brakes`);
   }
 
   _startParachuteJump(x, y, z, vx = 0, vy = 4.5, vz = 0, yaw = 0, toastMsg = null) {
@@ -8590,7 +8620,7 @@ KK.Game = class Game {
         this.planes.setPlaneXray(activePlaneNow, !modalOpen && !!this.keys.KeyX);
       }
       this.planes.update(dt, planeIn, this);
-      if (activePlaneNow && this._planeCannonHeld && !modalOpen) {
+      if (activePlaneNow && this._planeCannonHeld && !modalOpen && (activePlaneNow.weaponMode || "CANNON") === "CANNON") {
         this.planes.fireCannon(activePlaneNow, this);
       }
       if (this.audio && this.audio.updatePlaneEngine) {
@@ -8610,7 +8640,13 @@ KK.Game = class Game {
     }
     const focusVx = postPlaneNow ? postPlaneNow.vx : (ridingPlaneEntry ? ridingPlaneEntry.vx : (activeBoatNow ? activeBoatNow.vx : (this.onFoot ? 0 : this.vehicle.vel.x)));
     const focusVz = postPlaneNow ? postPlaneNow.vz : (ridingPlaneEntry ? ridingPlaneEntry.vz : (activeBoatNow ? activeBoatNow.vz : (this.onFoot ? 0 : this.vehicle.vel.z)));
-    this.world.updateChunks(focusGx, focusGz, false, focusVx, focusVz);
+    const inAviationNow = !!(postPlaneNow || ridingPlaneEntry);
+    const desiredFar = inAviationNow ? 18000 : 4800;
+    if (Math.abs(this.camera.far - desiredFar) > 100) {
+      this.camera.far = desiredFar;
+      this.camera.updateProjectionMatrix();
+    }
+    this.world.updateChunks(focusGx, focusGz, false, focusVx, focusVz, inAviationNow);
     if (this.progression) this.progression.update(dt, focusGx, focusGz);
     if (this.world && this.world.updateMegaBridgeStream) this.world.updateMegaBridgeStream(focusGx, focusGz);
     if (this.world && this.world.updateZolotoyCity) this.world.updateZolotoyCity(dt, this.vehicle, this.audio, horn, !!(this.weather && this.weather.isNight));
@@ -9096,7 +9132,9 @@ KK.Game = class Game {
       inEye: !!(hEff && hEff.inEye),
       seaDread,
       windX: hEff ? (hEff.windX || 0) : 0,
-      windZ: hEff ? (hEff.windZ || 0) : 0
+      windZ: hEff ? (hEff.windZ || 0) : 0,
+      airborne: inAviationNow,
+      agl: postPlaneNow ? (postPlaneNow.agl || 0) : (ridingPlaneEntry ? Math.max(0, (ridingPlaneEntry.gy || 0) - (KK.SEA_LEVEL || -32)) : 0)
     };
     this.weather.update(dt, focusLocal, this.audio, stormMods);
     this.hazards.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.boats);
@@ -10233,7 +10271,7 @@ KK.Game = class Game {
       }
       if (!isPassOnly && this.planeCamMode === 1) {
         // Detailed Pilot Cockpit View w/ Free Mouse Head-Look inside the canopy!
-        const cZ = (ap.id === "su34") ? 6.45 : (ap.id === "sokol700" ? 7.15 : (ap.id === "f15e" ? 5.35 : (ap.id === "falke140" ? 4.25 : (ap.id === "su25" ? 3.65 : (ap.id === "an2" ? 2.55 : 1.75)))));
+        const cZ = (ap.id === "f205e") ? 6.35 : ((ap.id === "su34") ? 6.45 : (ap.id === "sokol700" ? 7.35 : (ap.id === "f15e" ? 5.35 : (ap.id === "falke140" ? 4.25 : (ap.id === "su25" ? 3.65 : (ap.id === "an2" ? 2.55 : 1.75))))));
         const cY = (ap.id === "su34") ? 1.56 : (ap.id === "an2" ? 1.85 : (ap.id === "pelikan" ? 1.62 : 1.52));
         const cX = (ap.id === "su34") ? 0.44 : 0;
         const eyeOff = this._tmpLocalAim.set(cX, cY, cZ).applyQuaternion(qP);

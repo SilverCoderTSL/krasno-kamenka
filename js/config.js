@@ -1,10 +1,10 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v20.5 ONLINE):
+// js/config.js — KRASNO-KAMENKA OBLAST (v21.0 ONLINE):
 // GTA-Oblast Edition — Aviation, Soviet Militsiya Pursuits, Ranks & 42 Achievements
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v20.5";
-KK.VERSION_FULL = "v20.5 ONLINE";
+KK.VERSION = "v21.0";
+KK.VERSION_FULL = "v21.0 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -1794,7 +1794,7 @@ KK.PLANES = {
     military: false, engineType: "prop", price: 18000,
     maxKmh: 245, cruiseKmh: 195, stallKmh: 58, takeoffKmh: 76, accel: 16,
     turnRate: 1.05, pitchRate: 1.35, rollRate: 1.95,
-    amphibious: false, retractableGear: false, vtol: false,
+    amphibious: false, retractableGear: false, vtol: false, isTaildragger: true, groundPitchRad: -0.155,
     wingspan: 18.2, length: 12.7, gearHeight: 2.35, passengerSeats: 12,
     fuelCapacity: 1200, fuelBurnPerSec: 0.75, maxHp: 80,
     bodyColor: "#d9e2ec", accentColor: "#2e7d32",
@@ -1839,7 +1839,8 @@ KK.PLANES = {
     bodyColor: "#4a5844", accentColor: "#2c3528",
     cannonName: "30mm GSh-30-2", cannonCal: 30, cannonRpm: 720, ammoCannon: 250,
     ordnanceName: "Kh-29T AGM / R-60M AAM", ordnanceType: "missile", ammoOrdnance: 12,
-    aamName: "R-60M AAM", ammoAAM: 4, agmName: "Kh-29T AGM", ammoAGM: 8, flaresMax: 45,
+    aamName: "R-60M AAM", ammoAAM: 4, agmName: "Kh-29T AGM", ammoAGM: 8, flaresMax: 60,
+    radarName: "KOPYO-25", radarRange: 2600, radarBlindspots: [[95, 265]],
     armor: { front: 28, sideFront: 24, sideRear: 14, rear: 12, roof: 16, belly: 34, turret: 26, label: "Welded Titanium Cockpit Bathtub (24–34mm RHA)" },
     desc: "Armored Soviet ground-attack beast with titanium cockpit tub, 30mm GSh-30-2 autocannon, 8× Kh-29T AGMs, 4× R-60M AAMs & 5-flare salvos [B]!"
   },
@@ -1854,7 +1855,8 @@ KK.PLANES = {
     bodyColor: "#47515c", accentColor: "#262d36",
     cannonName: "20mm M61A1 Vulcan", cannonCal: 20, cannonRpm: 1100, ammoCannon: 510,
     ordnanceName: "AIM-120 AAM / AGM-65 AGM", ordnanceType: "missile", ammoOrdnance: 14,
-    aamName: "AIM-120 AMRAAM", ammoAAM: 8, agmName: "AGM-65E Maverick", ammoAGM: 6, flaresMax: 60,
+    aamName: "AIM-120 AMRAAM", ammoAAM: 8, agmName: "AGM-65E Maverick", ammoAGM: 6, flaresMax: 80,
+    radarName: "AN/APG-70", radarRange: 5400, radarBlindspots: [[115, 245]],
     armor: { front: 22, sideFront: 18, sideRear: 14, rear: 16, roof: 14, belly: 20, turret: 20, label: "Titanium-Alloy Twin-Spar Airframe (14–22mm)" },
     desc: "Iconic Mach 1.3+ twin-tail strike fighter! Twin afterburners, 20mm Vulcan rotary cannon, 8× AIM-120 AAMs & 6× AGM-65 Mavericks!"
   },
@@ -1869,7 +1871,8 @@ KK.PLANES = {
     bodyColor: "#5b89a6", accentColor: "#2b4252",
     cannonName: "30mm GSh-30-1", cannonCal: 30, cannonRpm: 850, ammoCannon: 320,
     ordnanceName: "R-77 AAM / Kh-59 AGM", ordnanceType: "missile", ammoOrdnance: 16,
-    aamName: "R-77 Adder AAM", ammoAAM: 6, agmName: "Kh-59 Ovod AGM", ammoAGM: 10, flaresMax: 75,
+    aamName: "R-77 Adder AAM", ammoAAM: 6, agmName: "Kh-59 Ovod AGM", ammoAGM: 10, flaresMax: 100,
+    radarName: "SH-141+TAIL", radarRange: 6200, radarBlindspots: [[85, 145], [215, 275]],
     armor: { front: 34, sideFront: 28, sideRear: 18, rear: 16, roof: 20, belly: 36, turret: 30, label: "Armored Side-by-Side Titanium Cockpit (28–36mm)" },
     desc: "Legendary Sukhoi duckbill-nose side-by-side strike bomber! Huge 11,200L fuel range, forward canards, giant tail radar sting, 6× R-77 AAMs & 10× Kh-59 AGMs!"
   },
@@ -1884,12 +1887,29 @@ KK.PLANES = {
     bodyColor: "#1f2937", accentColor: "#00e5ff",
     cannonName: "25mm GAU-22 Rotary", cannonCal: 25, cannonRpm: 900, ammoCannon: 360,
     ordnanceName: "EINHEIT AAM / AGM Seekers", ordnanceType: "missile", ammoOrdnance: 16,
-    aamName: "EINHEIT-AA Seeker", ammoAAM: 8, agmName: "EINHEIT-AG Anti-Armor", ammoAGM: 8, flaresMax: 60,
+    aamName: "EINHEIT-AA Seeker", ammoAAM: 8, agmName: "EINHEIT-AG Anti-Armor", ammoAGM: 8, flaresMax: 100,
+    radarName: "EINHEIT-AESA", radarRange: 6800, radarBlindspots: [[140, 220]],
     armor: { front: 32, sideFront: 26, sideRear: 20, rear: 18, roof: 22, belly: 30, turret: 28, label: "Composite Stealth Titanium-Ceramic (18–32mm)" },
     desc: "Southern Defense Pact flagship! Press [V] for VTOL Hover Mode, lock targets with [Shift], & launch 8× AAM + 8× AGM smart missiles!"
+  },
+  f205e: {
+    id: "f205e", name: 'Mehrzweckbomber F-205 E "Edelklinge"', role: "Dev-Exclusive Deep Penetration Strike & Air Superiority Fighter",
+    military: true, devOnly: true, engineType: "afterburner", price: 0,
+    maxKmh: 2880, cruiseKmh: 1680, stallKmh: 112, takeoffKmh: 145, accel: 112,
+    turnRate: 1.56, pitchRate: 2.18, rollRate: 3.85,
+    amphibious: false, retractableGear: true, vtol: true,
+    wingspan: 16.4, length: 22.8, gearHeight: 2.25, passengerSeats: 1,
+    fuelCapacity: 18500, fuelBurnPerSec: 3.8, maxHp: 420,
+    bodyColor: "#1a1e24", accentColor: "#e85d1a",
+    cannonName: "35mm Twin Rail-Autocannon", cannonCal: 35, cannonRpm: 1200, ammoCannon: 960,
+    ordnanceName: "Edel-AA / Edel-AG Hypersonic Seekers", ordnanceType: "missile", ammoOrdnance: 48,
+    aamName: "Edel-AA Hyper-AAM", ammoAAM: 24, agmName: "Edel-AG Penetrator AGM", ammoAGM: 24, flaresMax: 160,
+    radarName: "EDEL-AESA MK.V", radarRange: 9200, radarBlindspots: [[166, 194]],
+    armor: { front: 95, sideFront: 80, sideRear: 65, rear: 55, roof: 75, belly: 110, turret: 85, label: "Dev Stealth Titanium-Carbon Composite (55–110mm)" },
+    desc: "The Silver Directive's apex Mach 2.4+ stealth strike & air-superiority sovereign (Dev-Only: Silver)! Burnt-orange stealth canopy, twin 35mm rail-autocannons, 24× Hyper-AAMs, 24× Penetrator AGMs, VTOL, 9.2km near-360° AESA radar & 160 flares!"
   }
 };
-KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "su25", "f15e", "su34", "falke140"];
+KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "su25", "f15e", "su34", "falke140", "f205e"];
 
 // ============================================================================
 // v19.0 RANKS (10 TIERS WITH REAL PERKS) & 24 ACHIEVEMENTS

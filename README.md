@@ -1,10 +1,10 @@
-# Krasno-Kamenka Oblast v20.5 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v21.0 ONLINE — Open-World Sandbox
 
 A massive 200 km × 200 km open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox set across the Siberian frontier and surrounding 10-island geopolitical archipelago, featuring zero-dependency WebSocket-over-TLS online multiplayer.
 
 ---
 
-## What's New in v20.5 ONLINE
+## What's New in v21.0 ONLINE
 - **Aviation Overhaul (`js/planes.js`):** 7 detailed aircraft (including Su-34 Fullback & Falke-140 VTOL), unrestricted 6-DOF quaternion flight (barrel rolls & loops), high-G speed bleed & wingtip condensation ribbons, fuel simulation (with realistic dead-stick glide when empty), airbrakes/wheel brakes, spring-damper oleo landing gear, 5-flare salvos, tracking radar & AAM/AGM missiles, and **Godzilla Anti-Air Atomic Breath** encounters.
 - **On-Foot Firearms, Parachutes & GTA-Oblast Chases (`js/main.js`, `js/vehicle_builder.js`, `js/town_npcs.js`):** Mid-air parachute ejection (`[Shift+F]` / `[F]`), 7 articulated right-handed firearms with per-weapon 1-hand/2-hand stances & barrel-line ballistics, Village Gun Shops & Armories, player HP/Kevlar armor with shell-shock & tinnitus, WASTED/BUSTED flow, 5-star Soviet Militsiya chases (Suzuki Jimny cruisers, OMON BTR-80s, Spetsnaz T-72Bs, spike-strip roadblocks), and full multiplayer sync.
 - **Weak-PC Optimization & Polish (`js/main.js`, `js/ui.js`, `js/particles.js`, `js/weather.js`):** Zero shader-recompile freezes on light toggles, pooled police rigs, `POTATO / LOW / MED / HIGH` presets + live resolution scaling and individual effect toggles, universal pointer-lock across Car / Plane / Boat / On-Foot modes, and weathered in-game models for all 3 secret Soviet military wreck sites (T-72B, BM-21 Grad, ZSU-23-4 Shilka).

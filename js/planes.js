@@ -22,6 +22,8 @@ KK.PlaneManager = class PlaneManager {
     this.remotePlanes = new Map();
     this.activeFlares = [];
     this.activeMissiles = [];
+    this.activeDebris = [];
+    this.activeFireballs = [];
     this.smokeColorId = "cyan";
     try {
       const sc = localStorage.getItem("kk_plane_smoke_color_v19");
@@ -235,6 +237,142 @@ KK.PlaneManager = class PlaneManager {
     return m;
   }
 
+  // v21.0 MUSEUM-GRADE MULTI-STATION LOFTED AERODYNAMIC FUSELAGE GENERATOR
+  _makeLoftedFuselage(stations, segs = 22, mat = null) {
+    const nS = stations.length;
+    const ringVerts = segs + 1;
+    const positions = [];
+    const indices = [];
+
+    for (let si = 0; si < nS; si++) {
+      const [z, yc, hw, ht, hb, chine = 0] = stations[si];
+      for (let vi = 0; vi < ringVerts; vi++) {
+        const ang = (vi / segs) * Math.PI * 2;
+        const ca = Math.cos(ang), sa = Math.sin(ang);
+        const hR = sa >= 0 ? ht : hb;
+        const sgnC = ca >= 0 ? 1 : -1;
+        const sgnS = sa >= 0 ? 1 : -1;
+        const pExp = 1.0 - Math.min(0.45, chine * 0.42);
+        let x = sgnC * Math.pow(Math.abs(ca), pExp) * hw;
+        let y = yc + sgnS * Math.pow(Math.abs(sa), 1.0 + chine * 0.55) * hR;
+        if (chine > 0.25 && Math.abs(sa) < 0.28) {
+          x *= 1.0 + chine * 0.14 * (1.0 - Math.abs(sa) / 0.28);
+        }
+        positions.push(x, y, z);
+      }
+    }
+
+    for (let si = 0; si < nS - 1; si++) {
+      const r0 = si * ringVerts;
+      const r1 = (si + 1) * ringVerts;
+      for (let vi = 0; vi < segs; vi++) {
+        const a = r0 + vi, b = r0 + vi + 1;
+        const c = r1 + vi, d = r1 + vi + 1;
+        indices.push(a, c, b, b, c, d);
+      }
+    }
+
+    const frontIdx = positions.length / 3;
+    positions.push(0, stations[0][1], stations[0][0]);
+    const rearIdx = positions.length / 3;
+    positions.push(0, stations[nS - 1][1], stations[nS - 1][0]);
+    const lastR = (nS - 1) * ringVerts;
+    for (let vi = 0; vi < segs; vi++) {
+      indices.push(frontIdx, vi, vi + 1);
+      indices.push(rearIdx, lastR + vi + 1, lastR + vi);
+    }
+
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.castShadow = true;
+    mesh.receiveShadow = true;
+    return mesh;
+  }
+
+  // v21.0 SCULPTED AERODYNAMIC TEARDROP BUBBLE CANOPY + METALLIC FRAME BOWS
+  _makeSculptedCanopy(zFront, zRear, yBase, halfW, height, matGlass, matFrame, frameRibs = 2) {
+    const grp = new THREE.Group();
+    const nS = 10, segs = 14;
+    const positions = [], indices = [];
+    for (let si = 0; si <= nS; si++) {
+      const t = si / nS;
+      const z = zFront + (zRear - zFront) * t;
+      const arch = Math.sin(Math.pow(t, 0.72) * Math.PI);
+      const wHere = Math.max(0.03, halfW * Math.sin(Math.pow(t, 0.78) * Math.PI));
+      const hHere = Math.max(0.02, height * arch);
+      for (let vi = 0; vi <= segs; vi++) {
+        const a = (vi / segs) * Math.PI;
+        positions.push(Math.cos(a) * wHere, yBase + Math.sin(a) * hHere, z);
+      }
+    }
+    const stride = segs + 1;
+    for (let si = 0; si < nS; si++) {
+      for (let vi = 0; vi < segs; vi++) {
+        const a = si * stride + vi, b = a + 1;
+        const c = (si + 1) * stride + vi, d = c + 1;
+        indices.push(a, b, c, b, d, c);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.Float32BufferAttribute(positions, 3));
+    geo.setIndex(indices);
+    geo.computeVertexNormals();
+    grp.add(new THREE.Mesh(geo, matGlass));
+
+    if (matFrame && frameRibs > 0) {
+      const ribTs = frameRibs === 1 ? [0.32] : (frameRibs === 2 ? [0.28, 0.62] : [0.24, 0.50, 0.74]);
+      for (const rt of ribTs) {
+        const rz = zFront + (zRear - zFront) * rt;
+        const rw = halfW * Math.sin(Math.pow(rt, 0.78) * Math.PI);
+        const rh = height * Math.sin(Math.pow(rt, 0.72) * Math.PI);
+        const bow = new THREE.Mesh(new THREE.TorusGeometry(1.0, 0.042, 6, 16, Math.PI), matFrame);
+        bow.scale.set(rw * 1.01, rh * 1.01, 1.0);
+        bow.position.set(0, yBase, rz);
+        grp.add(bow);
+      }
+    }
+    return grp;
+  }
+
+  // v21.0 CUSTOM F-205 E "EDELKLINGE" GLOWING RED-ORANGE SWORD TAIL INSIGNIA TEXTURE!
+  _getEdelklingeTailTex() {
+    if (this._edelTailTex) return this._edelTailTex;
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#1a1e24";
+    ctx.fillRect(0, 0, 256, 256);
+    ctx.strokeStyle = "rgba(255,255,255,0.06)";
+    ctx.lineWidth = 2;
+    ctx.strokeRect(10, 10, 236, 236);
+    ctx.beginPath(); ctx.moveTo(0, 180); ctx.lineTo(256, 150); ctx.stroke();
+    ctx.save();
+    ctx.translate(128, 128);
+    ctx.rotate(-0.18);
+    ctx.strokeStyle = "#e85d1a";
+    ctx.fillStyle = "#d93b14";
+    ctx.shadowColor = "#ff5a1f";
+    ctx.shadowBlur = 14;
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(0, -86); ctx.lineTo(14, -20); ctx.lineTo(6, 76); ctx.lineTo(-6, 76); ctx.lineTo(-14, -20);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.beginPath();
+    ctx.moveTo(-42, -24); ctx.lineTo(0, -40); ctx.lineTo(42, -24); ctx.lineTo(28, -10); ctx.lineTo(0, -20); ctx.lineTo(-28, -10);
+    ctx.closePath(); ctx.fill(); ctx.stroke();
+    ctx.strokeStyle = "#ff9d47"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(0, -78); ctx.lineTo(0, 68); ctx.stroke();
+    ctx.restore();
+    ctx.fillStyle = "#e85d1a";
+    ctx.font = "bold 18px monospace";
+    ctx.fillText("F-205E", 24, 232);
+    this._edelTailTex = new THREE.CanvasTexture(cv);
+    return this._edelTailTex;
+  }
+
   _buildAircraftMesh(planeId) {
     const sp = (KK.PLANES && KK.PLANES[planeId]) || KK.PLANES.an2;
     const root = new THREE.Group();
@@ -251,9 +389,11 @@ KK.PlaneManager = class PlaneManager {
     const matChrome  = new THREE.MeshStandardMaterial({ color: 0xdbe5f0, roughness: 0.16, metalness: 0.92 });
     const matTi      = new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.34, metalness: 0.82 });
     const matGlass   = new THREE.MeshStandardMaterial({
-      color: planeId === "falke140" ? 0xf59e0b : 0x38bdf8,
-      emissive: planeId === "falke140" ? 0x451a03 : 0x07263d,
-      emissiveIntensity: 0.38, roughness: 0.08, metalness: 0.82, transparent: true, opacity: 0.56
+      color: planeId === "f205e" ? 0xe85a14 : (planeId === "falke140" ? 0xf59e0b : 0x38bdf8),
+      emissive: planeId === "f205e" ? 0x9a2c04 : (planeId === "falke140" ? 0x451a03 : 0x07263d),
+      emissiveIntensity: planeId === "f205e" ? 0.72 : 0.38,
+      roughness: 0.06, metalness: planeId === "f205e" ? 0.76 : 0.82,
+      transparent: true, opacity: planeId === "f205e" ? 0.64 : 0.56, side: THREE.DoubleSide
     });
     const matHud     = new THREE.MeshBasicMaterial({ color: 0x22ff88, transparent: true, opacity: 0.68, side: THREE.DoubleSide });
     const matMfd     = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
@@ -335,44 +475,72 @@ KK.PlaneManager = class PlaneManager {
 
     // Helper: MUSEUM-GRADE DETAILED COCKPIT INTERIOR (Dashboard, Glowing MFDs, Stick, Throttle, HUD, Seats!)
     const addDetailedCockpit = (zSeat, ySeat, isMilitary = true, layout = "single") => {
-      // layout: "single" | "tandem" | "side_by_side" (Su-34 Fullback!)
-      const tub = new THREE.Mesh(new THREE.BoxGeometry(layout === "side_by_side" ? 1.85 : 1.05, 0.55, layout === "tandem" ? 3.8 : 2.15), matDark);
-      tub.position.set(0, ySeat - 0.12, zSeat - (layout === "tandem" ? 0.65 : 0));
-      root.add(tub);
-
-      const positions = layout === "side_by_side"
+      const matMfdC = new THREE.MeshBasicMaterial({ color: planeId === "f205e" ? 0xff7b24 : 0x00f0ff });
+      const matMfdG = new THREE.MeshBasicMaterial({ color: 0x22ff88 });
+      const matHudC = new THREE.MeshBasicMaterial({ color: planeId === "f205e" ? 0xff8c2b : 0x39ff88, transparent: true, opacity: 0.42, side: THREE.DoubleSide, depthWrite: false });
+      const matSeat = new THREE.MeshStandardMaterial({ color: 0x1b212a, roughness: 0.88, metalness: 0.15 });
+      const matCush = new THREE.MeshStandardMaterial({ color: 0x2b3440, roughness: 0.92 });
+      const matYel  = new THREE.MeshBasicMaterial({ color: 0xfacc15 });
+      const matPilot = new THREE.MeshStandardMaterial({ color: isMilitary ? 0x263529 : 0x2a4562, roughness: 0.85 });
+      const positions = layout === "side"
         ? [{ x: 0.44, z: zSeat }, { x: -0.44, z: zSeat }]
-        : (layout === "tandem" ? [{ x: 0, z: zSeat }, { x: 0, z: zSeat - 1.65 }] : [{ x: 0, z: zSeat }]);
+        : (layout === "tandem" ? [{ x: 0, z: zSeat }, { x: 0, z: zSeat - 1.52 }] : [{ x: 0, z: zSeat }]);
+
+      const tubW = layout === "side" ? 1.55 : 0.92;
+      const tubL = layout === "tandem" ? 3.2 : 1.75;
+      const tubZ = layout === "tandem" ? zSeat - 0.55 : zSeat + 0.25;
+      const tubFloor = new THREE.Mesh(new THREE.BoxGeometry(tubW, 0.10, tubL), matSeat);
+      tubFloor.position.set(0, ySeat - 0.34, tubZ); root.add(tubFloor);
+      for (const sx of [-1, 1]) {
+        const consoleBox = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.32, tubL * 0.86), matSeat);
+        consoleBox.position.set(sx * (tubW * 0.46), ySeat - 0.10, tubZ + 0.05); root.add(consoleBox);
+        const swStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.02, tubL * 0.62), matMfdG);
+        swStrip.position.set(sx * (tubW * 0.46), ySeat + 0.07, tubZ + 0.05); root.add(swStrip);
+      }
 
       for (let i = 0; i < positions.length; i++) {
         const ps = positions[i];
-        // Sculpted Ejection Seat + Headrest + Side Bolsters + Harness Straps
-        const seat = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.92, 0.34), matDark);
-        seat.position.set(ps.x, ySeat + 0.22, ps.z - 0.20); root.add(seat);
-        const headRest = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.26), matAcc);
-        headRest.position.set(ps.x, ySeat + 0.72, ps.z - 0.18); root.add(headRest);
-        // Pilot Torso + Flight Helmet + Tinted Visor + Oxygen Mask
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.52, 0.30), isMilitary ? matBodyAlt : matAcc);
-        torso.position.set(ps.x, ySeat + 0.12, ps.z + 0.02); root.add(torso);
-        const helm = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), isMilitary ? matMisWht : matDark);
-        helm.position.set(ps.x, ySeat + 0.52, ps.z + 0.04); root.add(helm);
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.13, 0.20), matDark);
-        visor.position.set(ps.x, ySeat + 0.54, ps.z + 0.16); root.add(visor);
-        // Center Control Stick & Left Throttle Quadrant!
-        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.42, 6), matChrome);
-        stick.position.set(ps.x, ySeat + 0.18, ps.z + 0.42); stick.rotation.x = -0.18; root.add(stick);
-        const thr = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.18, 0.24), matTi);
-        thr.position.set(ps.x + 0.34, ySeat + 0.16, ps.z + 0.34); root.add(thr);
-        // Glareshield Instrument Panel + Dual Glowing Multi-Function Displays (MFDs)!
-        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.34, 0.38), matDark);
-        dash.position.set(ps.x, ySeat + 0.28, ps.z + 0.76); root.add(dash);
-        const mfd1 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.18), matMfd);
-        mfd1.position.set(ps.x + 0.17, ySeat + 0.31, ps.z + 0.56); mfd1.rotation.y = Math.PI; root.add(mfd1);
-        const mfd2 = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.18), matMfdGrn);
-        mfd2.position.set(ps.x - 0.17, ySeat + 0.31, ps.z + 0.56); mfd2.rotation.y = Math.PI; root.add(mfd2);
+        const seatBase = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.12, 0.50), matCush);
+        seatBase.position.set(ps.x, ySeat - 0.22, ps.z); root.add(seatBase);
+        const seatBack = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.72, 0.12), matCush);
+        seatBack.position.set(ps.x, ySeat + 0.14, ps.z - 0.22); seatBack.rotation.x = -0.14; root.add(seatBack);
+        const headBox = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.22, 0.18), matSeat);
+        headBox.position.set(ps.x, ySeat + 0.58, ps.z - 0.24); root.add(headBox);
+        if (isMilitary) {
+          for (const rx of [-0.19, 0.19]) {
+            const rail = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.94, 0.05), matTi);
+            rail.position.set(ps.x + rx, ySeat + 0.24, ps.z - 0.29); rail.rotation.x = -0.14; root.add(rail);
+          }
+          const pullLoop = new THREE.Mesh(new THREE.TorusGeometry(0.055, 0.014, 6, 10), matYel);
+          pullLoop.position.set(ps.x, ySeat - 0.14, ps.z + 0.24); root.add(pullLoop);
+        }
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.44, 0.24), matPilot);
+        torso.position.set(ps.x, ySeat + 0.10, ps.z + 0.02); root.add(torso);
+        const helm = new THREE.Mesh(new THREE.SphereGeometry(0.20, 12, 10), planeId === "f205e" ? matDark : (isMilitary ? matMisWht : matDark));
+        helm.position.set(ps.x, ySeat + 0.48, ps.z + 0.04); root.add(helm);
+        const visor = new THREE.Mesh(new THREE.SphereGeometry(0.185, 10, 8, -Math.PI * 0.35, Math.PI * 0.70, Math.PI * 0.28, Math.PI * 0.36), planeId === "f205e" ? matMfdC : matDark);
+        visor.position.set(ps.x, ySeat + 0.49, ps.z + 0.06); root.add(visor);
+        const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.030, 0.40, 6), matChrome);
+        stick.position.set(ps.x, ySeat + 0.12, ps.z + 0.38); stick.rotation.x = -0.18; root.add(stick);
+        const grip = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.065), matDark);
+        grip.position.set(ps.x, ySeat + 0.32, ps.z + 0.34); root.add(grip);
+        const thr = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.16, 0.22), matTi);
+        thr.position.set(ps.x + 0.36, ySeat + 0.10, ps.z + 0.34); root.add(thr);
+        const dash = new THREE.Mesh(new THREE.BoxGeometry(0.80, 0.34, 0.40), matSeat);
+        dash.position.set(ps.x, ySeat + 0.24, ps.z + 0.72); root.add(dash);
+        const glare = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.05, 0.48), matDark);
+        glare.position.set(ps.x, ySeat + 0.42, ps.z + 0.70); root.add(glare);
+        for (const [mx, mm] of [[-0.22, matMfdC], [0.0, matMfdG], [0.22, matMfdC]]) {
+          const mfd = new THREE.Mesh(new THREE.PlaneGeometry(0.18, 0.16), mm);
+          mfd.position.set(ps.x + mx, ySeat + 0.27, ps.z + 0.51); mfd.rotation.y = Math.PI; root.add(mfd);
+        }
         if (isMilitary && i === 0) {
-          const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.30), matHud);
-          hud.position.set(ps.x, ySeat + 0.56, ps.z + 0.78); hud.rotation.x = -0.30; root.add(hud);
+          const hud = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.28), matHudC);
+          hud.position.set(ps.x, ySeat + 0.56, ps.z + 0.74); hud.rotation.x = -0.32; root.add(hud);
+          for (const hx of [-0.19, 0.19]) {
+            const hPost = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.28, 6), matTi);
+            hPost.position.set(ps.x + hx, ySeat + 0.55, ps.z + 0.74); hPost.rotation.x = -0.32; root.add(hPost);
+          }
         }
       }
     };
@@ -563,36 +731,42 @@ KK.PlaneManager = class PlaneManager {
     // ========================================================================
     // 1. ANTONOV AN-2 "KUKURUZNIK" BUSH BIPLANE
     // ========================================================================
+    // 1. ANTONOV AN-2 "KUKURUZNIK" STOL BUSH BIPLANE (Sculpted Lofted Fuselage + Taildragger Gear!)
     if (planeId === "an2") {
-      const fuseMid = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.98, 5.4), matBody);
-      fuseMid.position.set(0, 0.56, 1.2); fuseMid.castShadow = true; exteriorGroup.add(fuseMid);
-      const stripe = new THREE.Mesh(new THREE.BoxGeometry(1.84, 0.28, 5.45), matAcc);
-      stripe.position.set(0, 0.42, 1.2); exteriorGroup.add(stripe);
-      const tailBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.36, 5.8, 10), matBody);
-      tailBoom.rotation.x = Math.PI * 0.5; tailBoom.position.set(0, 0.58, -4.35); tailBoom.castShadow = true; exteriorGroup.add(tailBoom);
-      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.98, 1.55, 14), matAcc);
-      cowl.rotation.x = Math.PI * 0.5; cowl.position.set(0, 0.52, 4.65); cowl.userData.thermalHot = true; exteriorGroup.add(cowl);
-      const cowlRim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.12, 8, 16), matChrome);
-      cowlRim.position.set(0, 0.52, 5.42); cowlRim.userData.thermalHot = true; exteriorGroup.add(cowlRim);
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 5.45, 0.52, 0.78, 0.78, 0.78, 0.0 ],
+        [ 4.20, 0.52, 0.96, 0.96, 0.96, 0.0 ],
+        [ 3.10, 0.58, 0.94, 1.05, 0.92, 0.05],
+        [ 1.50, 0.62, 0.92, 1.12, 0.92, 0.08],
+        [-0.80, 0.60, 0.88, 1.04, 0.86, 0.05],
+        [-3.40, 0.58, 0.64, 0.76, 0.62, 0.0 ],
+        [-6.40, 0.62, 0.36, 0.48, 0.36, 0.0 ],
+        [-7.55, 0.66, 0.14, 0.26, 0.16, 0.0 ]
+      ], 20, matBody));
+      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.96, 1.35, 18), matAcc);
+      cowl.rotation.x = Math.PI * 0.5; cowl.position.set(0, 0.52, 4.78); cowl.userData.thermalHot = true; exteriorGroup.add(cowl);
+      const cowlRim = new THREE.Mesh(new THREE.TorusGeometry(0.76, 0.11, 8, 18), matChrome);
+      cowlRim.position.set(0, 0.52, 5.46); cowlRim.userData.thermalHot = true; exteriorGroup.add(cowlRim);
       for (let c = 0; c < 9; c++) {
         const a = (c / 9) * Math.PI * 2;
-        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.15, 0.52, 6), matDark);
-        cyl.position.set(Math.cos(a) * 0.46, 0.52 + Math.sin(a) * 0.46, 5.25); cyl.rotation.z = a - Math.PI * 0.5; cyl.userData.thermalHot = true; exteriorGroup.add(cyl);
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 0.52, 6), matDark);
+        cyl.position.set(Math.cos(a) * 0.46, 0.52 + Math.sin(a) * 0.46, 5.26); cyl.rotation.z = a - Math.PI * 0.5; cyl.userData.thermalHot = true; exteriorGroup.add(cyl);
       }
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.86, 2.05), matGlass);
-      cab.position.set(0, 1.62, 2.65); exteriorGroup.add(cab);
-      addDetailedCockpit(2.45, 1.22, false, "single");
+      exteriorGroup.add(this._makeSculptedCanopy(3.85, 1.35, 1.48, 0.84, 0.68, matGlass, matAcc, 3));
+      addDetailedCockpit(2.45, 1.18, false, "single");
       for (const side of [-1, 1]) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.24, 5.6), matAcc);
+        stripe.position.set(side * 0.92, 0.46, 0.8); exteriorGroup.add(stripe);
         for (let w = 0; w < 4; w++) {
-          const ph = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 0.08, 10), matGlass);
-          ph.rotation.z = Math.PI * 0.5; ph.position.set(side * 0.90, 0.85, 0.65 - w * 0.92); exteriorGroup.add(ph);
+          const ph = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.08, 12), matGlass);
+          ph.rotation.z = Math.PI * 0.5; ph.position.set(side * 0.90, 0.86, 0.70 - w * 0.92); exteriorGroup.add(ph);
         }
       }
       for (const s of [-1, 1]) {
         const wUp = this._makeExtrudedWing(2.35, 1.95, 8.8, 0.35, 0.22, matBody);
         wUp.scale.x = s; wUp.position.set(0, 2.38, 1.75); exteriorGroup.add(wUp);
-        const wTip = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.25, 1.95), matAcc);
-        wTip.position.set(s * 8.4, 2.46, 1.42); exteriorGroup.add(wTip);
+        const wTip = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), matAcc);
+        wTip.scale.set(0.55, 0.13, 1.0); wTip.position.set(s * 8.75, 2.48, 1.40); exteriorGroup.add(wTip);
         const ail = addWingTrailingSurface(0, 2.48, 1.75, s, 2.35, 1.95, 8.8, 0.35, 0.52, 0.92, 0.48, 0.12, matAcc);
         ailerons.push({ mesh: ail, side: s });
         const flap = addWingTrailingSurface(0, -0.09, 1.28, s, 1.90, 1.65, 6.9, 0.25, 0.16, 0.62, 0.48, 0.12, matBodyAlt);
@@ -600,12 +774,12 @@ KK.PlaneManager = class PlaneManager {
         const wLo = this._makeExtrudedWing(1.90, 1.65, 6.9, 0.25, 0.18, matBodyAlt);
         wLo.scale.x = s; wLo.position.set(0, -0.18, 1.28); exteriorGroup.add(wLo);
         for (const sx of [2.4, 5.4]) {
-          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 2.58, 6), matDark);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.58, 8), matDark);
           st.position.set(s * sx, 1.10, 1.52); exteriorGroup.add(st);
         }
-        const wire1 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 3.85, 4), matChrome);
+        const wire1 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 3.85, 4), matChrome);
         wire1.position.set(s * 3.9, 1.10, 1.52); wire1.rotation.z = s * 0.84; exteriorGroup.add(wire1);
-        const wire2 = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 3.85, 4), matChrome);
+        const wire2 = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.016, 3.85, 4), matChrome);
         wire2.position.set(s * 3.9, 1.10, 1.52); wire2.rotation.z = -s * 0.84; exteriorGroup.add(wire2);
       }
       const vFin = this._makeExtrudedTailFin(2.35, 1.15, 2.95, 0.72, 0.20, matAcc);
@@ -618,40 +792,40 @@ KK.PlaneManager = class PlaneManager {
         const elev = addWingTrailingSurface(0, 1.02, -6.5, s, 1.45, 0.95, 2.85, 0.22, 0.10, 0.95, 0.44, 0.10, matAcc);
         elevators.push({ mesh: elev, isCanard: false });
       }
-      addPropeller(0, 0.52, 5.58, 1.82, 4);
-      addOleoGear( 1.78, -0.25, 2.15, 1.80, 0.48, false, "left");
-      addOleoGear(-1.78, -0.25, 2.15, 1.80, 0.48, false, "right");
-      addOleoGear( 0.0,  -0.05, -6.7, 0.92, 0.24, false, "nose");
+      addPropeller(0, 0.52, 5.60, 1.82, 4);
+      addOleoGear( 1.78, -0.25,  2.15, 1.80, 0.48, false, "left");
+      addOleoGear(-1.78, -0.25,  2.15, 1.80, 0.48, false, "right");
+      addOleoGear( 0.0,   0.18, -6.70, 0.78, 0.24, false, "nose");
       addNavLights(8.85, 2.48, 1.45, -7.85, 3.65, 5.45, 0.1);
       addInternalXrayModules({ twinEng: false, engX: 0, engR: 0.68, engLen: 1.5, engY: 0.52, engZ: 4.5, fuelW: 1.2, fuelH: 0.5, fuelL: 2.2, fuelY: 0.35, fuelZ: 0.8, wingFuelSpan: 3.0, wingY: 2.38, radarZ: 3.4 });
 
-    // ========================================================================
     // 2. DHC-2 "PELIKAN" AMPHIBIOUS FLOATPLANE
-    // ========================================================================
     } else if (planeId === "pelikan") {
-      const fuse = new THREE.Mesh(new THREE.BoxGeometry(1.56, 1.66, 4.8), matBody);
-      fuse.position.set(0, 0.88, 0.95); fuse.castShadow = true; exteriorGroup.add(fuse);
-      const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.28, 4.8, 10), matBody);
-      tailCone.rotation.x = Math.PI * 0.5; tailCone.position.set(0, 0.92, -3.75); exteriorGroup.add(tailCone);
-      const cheat = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.28, 4.85), matAcc);
-      cheat.position.set(0, 0.64, 0.95); exteriorGroup.add(cheat);
-      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.80, 1.45, 14), matAcc);
-      cowl.rotation.x = Math.PI * 0.5; cowl.position.set(0, 0.85, 4.05); cowl.userData.thermalHot = true; exteriorGroup.add(cowl);
-      const cowlLip = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.09, 8, 14), matChrome);
-      cowlLip.position.set(0, 0.85, 4.78); cowlLip.userData.thermalHot = true; exteriorGroup.add(cowlLip);
-      const cab = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.78, 2.65), matGlass);
-      cab.position.set(0, 1.42, 1.45); exteriorGroup.add(cab);
-      addDetailedCockpit(1.65, 1.02, false, "single");
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 4.78, 0.84, 0.66, 0.66, 0.66, 0.0 ],
+        [ 3.55, 0.86, 0.80, 0.82, 0.78, 0.0 ],
+        [ 2.40, 0.92, 0.82, 0.94, 0.84, 0.08],
+        [ 0.60, 0.92, 0.82, 0.94, 0.84, 0.08],
+        [-1.35, 0.92, 0.72, 0.84, 0.74, 0.04],
+        [-3.65, 0.96, 0.46, 0.56, 0.46, 0.0 ],
+        [-5.95, 1.04, 0.18, 0.34, 0.22, 0.0 ]
+      ], 20, matBody));
+      const cowl = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.80, 1.32, 18), matAcc);
+      cowl.rotation.x = Math.PI * 0.5; cowl.position.set(0, 0.85, 4.15); cowl.userData.thermalHot = true; exteriorGroup.add(cowl);
+      const cowlLip = new THREE.Mesh(new THREE.TorusGeometry(0.60, 0.085, 8, 16), matChrome);
+      cowlLip.position.set(0, 0.85, 4.80); cowlLip.userData.thermalHot = true; exteriorGroup.add(cowlLip);
+      exteriorGroup.add(this._makeSculptedCanopy(2.85, 0.15, 1.32, 0.76, 0.62, matGlass, matAcc, 2));
+      addDetailedCockpit(1.65, 1.00, false, "single");
       for (const s of [-1, 1]) {
         const w = this._makeExtrudedWing(2.15, 1.72, 7.25, 0.18, 0.22, matBody);
         w.scale.x = s; w.position.set(0, 1.82, 1.25); exteriorGroup.add(w);
-        const wTip = new THREE.Mesh(new THREE.BoxGeometry(0.75, 0.25, 1.72), matAcc);
-        wTip.position.set(s * 6.95, 1.90, 1.08); exteriorGroup.add(wTip);
+        const wTip = new THREE.Mesh(new THREE.SphereGeometry(0.86, 10, 8), matAcc);
+        wTip.scale.set(0.45, 0.14, 1.0); wTip.position.set(s * 7.20, 1.92, 1.08); exteriorGroup.add(wTip);
         const ail = addWingTrailingSurface(0, 1.93, 1.25, s, 2.15, 1.72, 7.25, 0.18, 0.54, 0.92, 0.42, 0.11, matAcc);
         ailerons.push({ mesh: ail, side: s });
         const flap = addWingTrailingSurface(0, 1.93, 1.25, s, 2.15, 1.72, 7.25, 0.18, 0.14, 0.52, 0.44, 0.11, matBodyAlt);
         airbrakes.push({ mesh: flap, axis: "x", openAngle: -0.72 });
-        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.35, 6), matDark);
+        const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.35, 8), matDark);
         strut.position.set(s * 2.15, 1.05, 1.20); strut.rotation.z = s * 0.95; exteriorGroup.add(strut);
       }
       const vFin = this._makeExtrudedTailFin(1.95, 0.85, 2.55, 0.62, 0.18, matAcc);
@@ -665,56 +839,61 @@ KK.PlaneManager = class PlaneManager {
         elevators.push({ mesh: elev, isCanard: false });
       }
       for (const fx of [-1.58, 1.58]) {
-        const flt = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.68, 6.6), matBody);
-        flt.position.set(fx, -1.28, 0.65); flt.castShadow = true; exteriorGroup.add(flt);
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.10, 6.6), matAcc);
-        deck.position.set(fx, -0.92, 0.65); exteriorGroup.add(deck);
-        const bow = new THREE.Mesh(new THREE.ConeGeometry(0.46, 1.48, 8), matAcc);
-        bow.rotation.x = Math.PI * 0.5; bow.position.set(fx, -1.25, 4.65); exteriorGroup.add(bow);
-        const stern = new THREE.Mesh(new THREE.ConeGeometry(0.40, 1.15, 6), matBodyAlt);
-        stern.rotation.x = -Math.PI * 0.5; stern.position.set(fx, -1.25, -3.15); exteriorGroup.add(stern);
+        const flt = this._makeLoftedFuselage([
+          [ 5.25, -1.18, 0.05, 0.08, 0.06, 0.4 ],
+          [ 3.85, -1.24, 0.44, 0.32, 0.38, 0.35],
+          [ 0.85, -1.26, 0.46, 0.34, 0.42, 0.35],
+          [-2.35, -1.24, 0.38, 0.28, 0.32, 0.35],
+          [-3.75, -1.20, 0.06, 0.10, 0.08, 0.35]
+        ], 14, matBody);
+        flt.position.x = fx; exteriorGroup.add(flt);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.08, 6.2), matAcc);
+        deck.position.set(fx, -0.92, 0.75); exteriorGroup.add(deck);
         const wRud = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.55, 0.38), matDark);
-        wRud.position.set(fx, -1.45, -3.65); exteriorGroup.add(wRud);
+        wRud.position.set(fx, -1.42, -3.72); exteriorGroup.add(wRud);
         for (const fz of [-0.85, 2.15]) {
-          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.95, 6), matDark);
+          const st = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.95, 8), matDark);
           st.position.set(fx * 0.78, -0.28, fz); st.rotation.z = fx > 0 ? 0.26 : -0.26; exteriorGroup.add(st);
         }
-        addOleoGear(fx, -1.48, 1.25, 0.60, 0.28, false, fx > 0 ? "left" : "right");
+        addOleoGear(fx, -1.48,  1.25, 0.60, 0.28, false, fx > 0 ? "left" : "right");
         addOleoGear(fx, -1.48, -1.55, 0.60, 0.22, false, "nose");
       }
       for (const fz of [-0.85, 2.15]) {
         const cross = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 3.16, 6), matTi);
         cross.rotation.z = Math.PI * 0.5; cross.position.set(0, -0.95, fz); exteriorGroup.add(cross);
       }
-      addPropeller(0, 0.85, 4.88, 1.56, 3);
+      addPropeller(0, 0.85, 4.90, 1.56, 3);
       addNavLights(7.35, 1.92, 1.08, -6.38, 3.55, 4.78, 0.4);
       addInternalXrayModules({ twinEng: false, engX: 0, engR: 0.58, engLen: 1.4, engY: 0.85, engZ: 3.9, fuelW: 1.05, fuelH: 0.42, fuelL: 2.0, fuelY: 0.48, fuelZ: 0.5, wingFuelSpan: 2.6, wingY: 1.82, radarZ: 2.9 });
 
-    // ========================================================================
-    // 3. ZOLOTOY "SOKOL-700" EXECUTIVE BIZJET
-    // ========================================================================
+    // 3. ZOLOTOY "SOKOL-700" EXECUTIVE BIZJET (FIXED NOSE BELOW FRONT WINDOWS!)
     } else if (planeId === "sokol700") {
-      const fuse = new THREE.Mesh(new THREE.CylinderGeometry(1.16, 1.18, 14.6, 18), matBody);
-      fuse.rotation.x = Math.PI * 0.5; fuse.position.set(0, 0.48, 0.2); fuse.castShadow = true; exteriorGroup.add(fuse);
-      const nose1 = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 1.16, 2.4, 16), matBody);
-      nose1.rotation.x = Math.PI * 0.5; nose1.position.set(0, 0.44, 8.7); exteriorGroup.add(nose1);
-      const nose2 = new THREE.Mesh(new THREE.ConeGeometry(0.74, 2.5, 16), matBodyAlt);
-      nose2.rotation.x = Math.PI * 0.5; nose2.position.set(0, 0.36, 11.15); exteriorGroup.add(nose2);
-      const tail = new THREE.Mesh(new THREE.ConeGeometry(1.18, 4.8, 14), matBody);
-      tail.rotation.x = -Math.PI * 0.5; tail.position.set(0, 0.58, -9.5); exteriorGroup.add(tail);
-      const goldBand = new THREE.Mesh(new THREE.CylinderGeometry(1.20, 1.20, 14.4, 18, 1, true), matAcc);
-      goldBand.rotation.x = Math.PI * 0.5; goldBand.scale.set(1.0, 1.0, 0.16);
-      goldBand.position.set(0, 0.36, 0.2); exteriorGroup.add(goldBand);
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 12.10, 0.14, 0.05, 0.06, 0.06, 0.0],
+        [ 10.75, 0.18, 0.56, 0.44, 0.46, 0.0],
+        [  9.25, 0.26, 0.90, 0.60, 0.66, 0.0],
+        [  7.90, 0.48, 1.12, 0.86, 0.90, 0.0],
+        [  6.40, 0.52, 1.18, 1.14, 1.06, 0.0],
+        [  0.50, 0.52, 1.18, 1.14, 1.06, 0.0],
+        [ -5.80, 0.52, 1.14, 1.08, 1.00, 0.0],
+        [ -8.60, 0.66, 0.72, 0.72, 0.60, 0.0],
+        [-11.30, 0.82, 0.14, 0.22, 0.14, 0.0]
+      ], 24, matBody));
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 3.60, -0.30, 0.35, 0.22, 0.25, 0.1],
+        [ 0.40, -0.34, 1.25, 0.38, 0.36, 0.1],
+        [-3.20, -0.28, 0.42, 0.22, 0.25, 0.1]
+      ], 14, matBodyAlt));
+      exteriorGroup.add(this._makeSculptedCanopy(9.30, 6.25, 0.82, 1.04, 0.78, matGlass, matAcc, 2));
+      addDetailedCockpit(7.25, 0.66, false, "side");
       for (const s of [-1, 1]) {
-        for (let w = 0; w < 6; w++) {
-          const win = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.32, 0.52), matGlowWin);
-          win.position.set(s * 1.15, 0.72, 4.6 - w * 1.42); exteriorGroup.add(win);
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.18, 13.8), matAcc);
+        stripe.position.set(s * 1.17, 0.44, -0.2); exteriorGroup.add(stripe);
+        for (let wi = 0; wi < 6; wi++) {
+          const win = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.08, 12), matGlowWin);
+          win.rotation.z = Math.PI * 0.5; win.scale.set(1.0, 1.0, 1.45);
+          win.position.set(s * 1.17, 0.76, 4.8 - wi * 1.45); exteriorGroup.add(win);
         }
-      }
-      const cockpit = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 1.08, 1.85, 12, 1, false, -Math.PI * 0.38, Math.PI * 0.76), matGlass);
-      cockpit.rotation.x = Math.PI * 0.36; cockpit.position.set(0, 1.04, 7.65); exteriorGroup.add(cockpit);
-      addDetailedCockpit(7.05, 0.62, false, "single");
-      for (const s of [-1, 1]) {
         const w = this._makeExtrudedWing(3.4, 1.25, 9.4, 2.95, 0.24, matBody);
         w.scale.x = s; w.position.set(s * 0.75, 0.02, 0.85); exteriorGroup.add(w);
         const wl = this._makeExtrudedTailFin(1.22, 0.52, 1.85, 0.65, 0.12, matAcc);
@@ -723,16 +902,16 @@ KK.PlaneManager = class PlaneManager {
         ailerons.push({ mesh: ail, side: s });
         const spoiler = addWingTrailingSurface(s * 0.75, 0.14, 0.85, s, 3.4, 1.25, 9.4, 2.95, 0.16, 0.58, 0.50, 0.10, matAcc);
         airbrakes.push({ mesh: spoiler, axis: "x", openAngle: -0.68 });
-        for (const fx of [3.2, 5.6]) {
-          const fair = new THREE.Mesh(new THREE.ConeGeometry(0.18, 1.35, 8), matBodyAlt);
-          fair.rotation.x = -Math.PI * 0.5; fair.position.set(s * fx, -0.14, -1.2 - fx * 0.22); exteriorGroup.add(fair);
-        }
         const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.22, 1.8), matBodyAlt);
         pylon.position.set(s * 1.25, 0.92, -5.2); exteriorGroup.add(pylon);
-        const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.52, 3.6, 14), matBodyAlt);
-        pod.rotation.x = Math.PI * 0.5; pod.position.set(s * 1.88, 0.96, -5.5); pod.userData.thermalHot = true; exteriorGroup.add(pod);
-        const lip = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.075, 8, 16), matChrome);
-        lip.position.set(s * 1.88, 0.96, -3.72); exteriorGroup.add(lip);
+        const pod = this._makeLoftedFuselage([
+          [-3.45, 0.96, 0.54, 0.54, 0.54, 0.0],
+          [-5.20, 0.96, 0.62, 0.62, 0.62, 0.0],
+          [-7.25, 0.96, 0.46, 0.46, 0.46, 0.0]
+        ], 16, matBodyAlt);
+        pod.position.x = s * 1.88; pod.userData.thermalHot = true; exteriorGroup.add(pod);
+        const lip = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.07, 8, 18), matChrome);
+        lip.position.set(s * 1.88, 0.96, -3.48); exteriorGroup.add(lip);
         addJetNozzle(s * 1.88, 0.96, -7.25, 0.42, 2.2, 0xffa94d, 0xffffff);
       }
       const vFin = this._makeExtrudedTailFin(3.15, 1.55, 3.95, 1.85, 0.24, matAcc);
@@ -748,227 +927,190 @@ KK.PlaneManager = class PlaneManager {
       addOleoGear( 0.0, -0.52,  7.4, 1.48, 0.32, true, "nose");
       addOleoGear( 2.5, -0.42, -0.5, 1.58, 0.42, true, "left");
       addOleoGear(-2.5, -0.42, -0.5, 1.58, 0.42, true, "right");
-      addNavLights(10.15, 0.95, -2.1, -11.2, 4.95, 12.2, 0.2);
+      addNavLights(10.15, 0.95, -2.1, -11.2, 4.95, 12.15, 0.14);
       addInternalXrayModules({ twinEng: true, engX: 1.88, engR: 0.44, engLen: 3.1, engY: 0.96, engZ: -5.5, fuelW: 1.5, fuelH: 0.55, fuelL: 4.8, fuelY: 0.15, fuelZ: 0.2, wingFuelSpan: 4.2, wingY: 0.06, radarZ: 10.6 });
 
-    // ========================================================================
-    // 4. IRL SU-25SM "GRACH" (FROGFOOT) CLOSE-AIR-SUPPORT JET
-    // ========================================================================
+    // 4. IRL SU-25SM "GRACH" (FROGFOOT)
     } else if (planeId === "su25") {
-      const fuse = new THREE.Mesh(new THREE.BoxGeometry(1.72, 1.52, 11.4), matBody);
-      fuse.position.set(0, 0.44, -0.2); fuse.castShadow = true; exteriorGroup.add(fuse);
-      const spine = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.52, 7.6), matBodyAlt);
-      spine.position.set(0, 1.32, -1.6); exteriorGroup.add(spine);
-      const nose1 = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.92, 2.6, 8), matBody);
-      nose1.rotation.x = Math.PI * 0.5; nose1.position.set(0, 0.38, 6.75); exteriorGroup.add(nose1);
-      const noseTip = new THREE.Mesh(new THREE.ConeGeometry(0.56, 1.55, 8), matDark);
-      noseTip.rotation.x = Math.PI * 0.5; noseTip.position.set(0, 0.30, 8.82); exteriorGroup.add(noseTip);
-      const pitot = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.04, 1.4, 6), matChrome);
-      pitot.rotation.x = Math.PI * 0.5; pitot.position.set(0.32, 0.28, 9.45); exteriorGroup.add(pitot);
-      const gunPod = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.32, 2.2), matDark);
-      gunPod.position.set(-0.42, -0.36, 4.4); exteriorGroup.add(gunPod);
-      for (const gx of [-0.50, -0.34]) {
-        const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 1.35, 6), matTi);
-        brl.rotation.x = Math.PI * 0.5; brl.position.set(gx, -0.40, 5.75); exteriorGroup.add(brl);
-      }
-      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.62, 2.8, 10, 1, false, 0, Math.PI), matGlass);
-      canopy.rotation.z = Math.PI * 0.5; canopy.rotation.y = Math.PI * 0.5;
-      canopy.position.set(0, 1.24, 3.65); exteriorGroup.add(canopy);
-      addDetailedCockpit(3.55, 1.05, true, "single");
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 8.65, 0.18, 0.06, 0.08, 0.06, 0.35],
+        [ 6.90, 0.28, 0.54, 0.42, 0.46, 0.30],
+        [ 5.05, 0.42, 0.84, 0.66, 0.68, 0.25],
+        [ 2.50, 0.48, 0.92, 0.88, 0.74, 0.20],
+        [-1.80, 0.48, 0.90, 0.86, 0.72, 0.18],
+        [-5.40, 0.52, 0.72, 0.70, 0.56, 0.15],
+        [-7.65, 0.58, 0.32, 0.42, 0.28, 0.15]
+      ], 22, matBody));
+      const pitot = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 1.15, 6), matChrome);
+      pitot.rotation.x = Math.PI * 0.5; pitot.position.set(0, 0.18, 9.20); exteriorGroup.add(pitot);
+      exteriorGroup.add(this._makeSculptedCanopy(5.25, 2.05, 0.96, 0.66, 0.62, matGlass, matAcc, 2));
+      addDetailedCockpit(3.65, 0.82, true, "single");
+      addDorsalAirbrake(0, 1.18, -3.4, 0.95, 1.85);
       for (const s of [-1, 1]) {
-        const nac = new THREE.Mesh(new THREE.BoxGeometry(0.98, 1.26, 6.8), matAcc);
-        nac.position.set(s * 1.26, 0.36, -1.5); nac.castShadow = true; nac.userData.thermalHot = true; exteriorGroup.add(nac);
-        const intake = new THREE.Mesh(new THREE.BoxGeometry(0.86, 1.04, 0.35), matDark);
-        intake.position.set(s * 1.26, 0.38, 1.85); exteriorGroup.add(intake);
-        const splitter = new THREE.Mesh(new THREE.BoxGeometry(0.10, 1.12, 0.72), matTi);
-        splitter.position.set(s * 0.84, 0.38, 1.98); exteriorGroup.add(splitter);
-        addJetNozzle(s * 1.26, 0.36, -5.05, 0.44, 3.3, 0xff7b1c, 0xfef08a);
-        const w = this._makeExtrudedWing(3.1, 1.35, 6.45, 1.55, 0.26, matBody);
-        w.scale.x = s; w.position.set(s * 0.82, 0.96, 0.35); w.rotation.z = -s * 0.055; exteriorGroup.add(w);
-        const abPod = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.18, 2.25, 8), matDark);
-        abPod.rotation.x = Math.PI * 0.5; abPod.position.set(s * 7.25, 0.62, -1.15); exteriorGroup.add(abPod);
-        // Signature Su-25 Split Wingtip Airbrakes (hinged cleanly at pod mid-chord!)
-        const abTopPiv = new THREE.Group(); abTopPiv.position.set(s * 7.25, 0.72, -1.25);
-        const abTop = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 1.05), matAcc); abTop.position.z = -0.52; abTopPiv.add(abTop);
-        exteriorGroup.add(abTopPiv); airbrakes.push({ mesh: abTopPiv, axis: "x", openAngle: 0.72 });
-        const abBotPiv = new THREE.Group(); abBotPiv.position.set(s * 7.25, 0.52, -1.25);
-        const abBot = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 1.05), matAcc); abBot.position.z = -0.52; abBotPiv.add(abBot);
-        exteriorGroup.add(abBotPiv); airbrakes.push({ mesh: abBotPiv, axis: "x", openAngle: -0.72 });
-        const rnd = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.46, 0.05, 10), matRoundel);
-        rnd.position.set(s * 4.9, 1.02, -0.55); exteriorGroup.add(rnd);
-        const ail = addWingTrailingSurface(s * 0.82, 1.08, 0.35, s, 3.1, 1.35, 6.45, 1.55, 0.58, 0.94, 0.42, 0.11, matAcc, -s * 0.055);
+        const nac = this._makeLoftedFuselage([
+          [ 2.15, 0.32, 0.44, 0.46, 0.44, 0.2],
+          [-0.80, 0.34, 0.52, 0.54, 0.50, 0.15],
+          [-4.95, 0.38, 0.44, 0.46, 0.44, 0.1]
+        ], 16, matBodyAlt);
+        nac.position.x = s * 1.12; nac.userData.thermalHot = true; exteriorGroup.add(nac);
+        addJetNozzle(s * 1.12, 0.38, -5.05, 0.40, 2.8, 0xff8c1a, 0xfff3b0);
+        const w = this._makeExtrudedWing(3.25, 1.15, 6.25, 1.75, 0.22, matBody);
+        w.scale.x = s; w.position.set(s * 0.92, 0.86, 0.55); w.rotation.z = -s * 0.045; exteriorGroup.add(w);
+        const podTip = this._makeLoftedFuselage([
+          [ 0.1, 0, 0.16, 0.18, 0.18, 0.1],
+          [-1.2, 0, 0.20, 0.22, 0.22, 0.1],
+          [-2.3, 0, 0.08, 0.10, 0.10, 0.1]
+        ], 10, matAcc);
+        podTip.position.set(s * 7.18, 0.58, -1.15); exteriorGroup.add(podTip);
+        const ail = addWingTrailingSurface(s * 0.92, 0.96, 0.55, s, 3.25, 1.15, 6.25, 1.75, 0.58, 0.92, 0.42, 0.10, matAcc, -s * 0.045);
         ailerons.push({ mesh: ail, side: s });
-        addUnderwingMissile(s * 2.55, 0.38, 0.05, "agm");
-        const rPod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.95, 10), matTi);
-        rPod.rotation.x = Math.PI * 0.5; rPod.position.set(s * 3.95, 0.28, -0.25); exteriorGroup.add(rPod);
-        addUnderwingMissile(s * 5.35, 0.24, -0.58, "aam");
-      }
-      const vFin = this._makeExtrudedTailFin(2.95, 1.35, 3.45, 1.45, 0.24, matAcc);
-      vFin.position.set(0, 1.05, -5.2); exteriorGroup.add(vFin);
-      const rud = addFinTrailingRudder(0, 1.05, -5.2, 2.95, 1.35, 3.45, 1.45, 0.60, 0.16, matBody);
-      rudders.push(rud);
-      for (const s of [-1, 1]) {
-        const hSt = this._makeExtrudedWing(1.55, 0.85, 2.65, 0.65, 0.14, matBody);
-        hSt.scale.x = s; hSt.position.set(0, 0.78, -5.6); exteriorGroup.add(hSt);
-        const elev = addWingTrailingSurface(0, 0.85, -5.6, s, 1.55, 0.85, 2.65, 0.65, 0.12, 0.94, 0.38, 0.09, matAcc);
+        addUnderwingMissile(s * 2.75, 0.30, 0.10, "agm");
+        addUnderwingMissile(s * 4.45, 0.18, -0.55, "agm");
+        addUnderwingMissile(s * 5.85, 0.10, -1.05, "aam");
+        const hSt = this._makeExtrudedWing(1.65, 0.78, 2.65, 0.85, 0.14, matBody);
+        hSt.scale.x = s; hSt.position.set(0, 0.65, -6.25); exteriorGroup.add(hSt);
+        const elev = addWingTrailingSurface(0, 0.72, -6.25, s, 1.65, 0.78, 2.65, 0.85, 0.10, 0.92, 0.36, 0.09, matAcc);
         elevators.push({ mesh: elev, isCanard: false });
       }
-      addOleoGear( 0.0, -0.28,  5.2, 1.66, 0.34, false, "nose");
-      addOleoGear( 2.1, -0.22, -0.8, 1.74, 0.44, false, "left");
-      addOleoGear(-2.1, -0.22, -0.8, 1.74, 0.44, false, "right");
-      addNavLights(7.35, 0.64, -1.15, -7.45, 4.45, 9.5, 0.1);
-      addInternalXrayModules({ twinEng: true, engX: 1.26, engR: 0.42, engLen: 4.6, engY: 0.36, engZ: -2.0, fuelW: 1.35, fuelH: 0.65, fuelL: 4.5, fuelY: 0.52, fuelZ: -0.6, wingFuelSpan: 3.1, wingY: 0.92, radarZ: 7.4 });
+      const vFin = this._makeExtrudedTailFin(2.85, 1.15, 3.35, 1.45, 0.20, matAcc);
+      vFin.position.set(0, 0.88, -6.15); exteriorGroup.add(vFin);
+      const rud = addFinTrailingRudder(0, 0.88, -6.15, 2.85, 1.15, 3.35, 1.45, 0.56, 0.14, matBody);
+      rudders.push(rud);
+      addOleoGear( 0.0, -0.22,  5.25, 1.65, 0.32, false, "nose");
+      addOleoGear( 2.1, -0.20, -0.65, 1.68, 0.42, false, "left");
+      addOleoGear(-2.1, -0.20, -0.65, 1.68, 0.42, false, "right");
+      addNavLights(7.25, 0.62, -1.65, -7.85, 4.15, 8.65, 0.18);
+      addInternalXrayModules({ twinEng: true, engX: 1.12, engR: 0.38, engLen: 4.2, engY: 0.34, engZ: -1.8, fuelW: 1.35, fuelH: 0.55, fuelL: 4.0, fuelY: 0.46, fuelZ: 0.2, wingFuelSpan: 2.6, wingY: 0.78, radarZ: 6.9 });
 
-    // ========================================================================
-    // 5. IRL F-15E "STRIKE EAGLE" TWIN-TAIL SUPERSONIC FIGHTER-BOMBER
-    // ========================================================================
+    // 5. IRL F-15E "STRIKE EAGLE"
     } else if (planeId === "f15e") {
-      const fuse = new THREE.Mesh(new THREE.BoxGeometry(2.55, 1.18, 13.6), matBody);
-      fuse.position.set(0, 0.36, -0.6); fuse.castShadow = true; exteriorGroup.add(fuse);
-      const spine = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.56, 8.8), matBodyAlt);
-      spine.position.set(0, 1.06, -1.2); exteriorGroup.add(spine);
-      const nose1 = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 1.05, 3.6, 12), matBody);
-      nose1.rotation.x = Math.PI * 0.5; nose1.position.set(0, 0.40, 7.9); exteriorGroup.add(nose1);
-      const radome = new THREE.Mesh(new THREE.ConeGeometry(0.68, 3.2, 12), matDark);
-      radome.rotation.x = Math.PI * 0.5; radome.position.set(0, 0.38, 11.3); exteriorGroup.add(radome);
-      const pitot = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.035, 1.25, 6), matChrome);
-      pitot.rotation.x = Math.PI * 0.5; pitot.position.set(0, 0.38, 13.4); exteriorGroup.add(pitot);
-      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.64, 4.4, 12, 1, false, 0, Math.PI), matGlass);
-      canopy.rotation.z = Math.PI * 0.5; canopy.rotation.y = Math.PI * 0.5;
-      canopy.position.set(0, 1.02, 4.45); exteriorGroup.add(canopy);
-      addDetailedCockpit(5.25, 0.84, true, "tandem");
-      addDorsalAirbrake(0, 1.38, 0.1, 1.15, 2.8);
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 10.95, 0.30, 0.04, 0.05, 0.05, 0.25],
+        [  8.40, 0.36, 0.68, 0.52, 0.50, 0.25],
+        [  6.10, 0.46, 0.96, 0.68, 0.62, 0.35],
+        [  3.20, 0.46, 1.68, 0.78, 0.66, 0.55],
+        [ -1.60, 0.46, 1.72, 0.76, 0.64, 0.55],
+        [ -6.80, 0.44, 1.48, 0.62, 0.54, 0.50],
+        [ -7.70, 0.42, 1.24, 0.52, 0.46, 0.45]
+      ], 24, matBody));
+      const noseSpike = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.04, 0.95, 6), matChrome);
+      noseSpike.rotation.x = Math.PI * 0.5; noseSpike.position.set(0, 0.30, 11.42); exteriorGroup.add(noseSpike);
+      exteriorGroup.add(this._makeSculptedCanopy(7.15, 2.55, 0.96, 0.68, 0.74, matGlass, matAcc, 2));
+      addDetailedCockpit(5.35, 0.84, true, "tandem");
+      addDorsalAirbrake(0, 1.22, -1.6, 1.12, 2.45);
       for (const s of [-1, 1]) {
-        const intake = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.12, 5.2), matAcc);
-        intake.position.set(s * 1.52, 0.36, 2.95); intake.castShadow = true; exteriorGroup.add(intake);
-        const inLip = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.96, 0.32), matDark);
-        inLip.position.set(s * 1.52, 0.36, 5.52); inLip.rotation.x = -0.22; exteriorGroup.add(inLip);
-        const cft = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.88, 6.2), matBodyAlt);
-        cft.position.set(s * 1.72, 0.14, -1.6); exteriorGroup.add(cft);
-        const w = this._makeExtrudedWing(4.85, 1.42, 5.25, 2.75, 0.20, matBody);
-        w.scale.x = s; w.position.set(s * 1.55, 0.54, 0.45); exteriorGroup.add(w);
-        const ail = addWingTrailingSurface(s * 1.55, 0.64, 0.45, s, 4.85, 1.42, 5.25, 2.75, 0.50, 0.94, 0.46, 0.09, matAcc);
+        const intake = this._makeLoftedFuselage([
+          [ 4.45, 0.34, 0.52, 0.46, 0.44, 0.85],
+          [ 1.20, 0.38, 0.58, 0.50, 0.46, 0.70],
+          [-6.80, 0.38, 0.52, 0.48, 0.46, 0.35]
+        ], 16, matBodyAlt);
+        intake.position.x = s * 1.18; exteriorGroup.add(intake);
+        const w = this._makeExtrudedWing(4.65, 1.35, 5.25, 2.55, 0.18, matBody);
+        w.scale.x = s; w.position.set(s * 1.55, 0.54, 0.25); exteriorGroup.add(w);
+        const ail = addWingTrailingSurface(s * 1.55, 0.63, 0.25, s, 4.65, 1.35, 5.25, 2.55, 0.48, 0.92, 0.46, 0.09, matAcc);
         ailerons.push({ mesh: ail, side: s });
-        const vFin = this._makeExtrudedTailFin(2.85, 1.18, 3.65, 1.48, 0.18, matAcc);
-        vFin.position.set(s * 1.38, 0.92, -5.85); exteriorGroup.add(vFin);
-        const tailTip = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.45, 6), matDark);
-        tailTip.rotation.x = Math.PI * 0.5; tailTip.position.set(s * 1.38, 4.55, -7.15); exteriorGroup.add(tailTip);
-        const rud = addFinTrailingRudder(s * 1.38, 0.92, -5.85, 2.85, 1.18, 3.65, 1.48, 0.54, 0.14, matBody);
+        const vFin = this._makeExtrudedTailFin(2.55, 0.98, 3.25, 1.25, 0.16, matBody);
+        vFin.position.set(s * 1.48, 0.88, -6.35); exteriorGroup.add(vFin);
+        const rud = addFinTrailingRudder(s * 1.48, 0.88, -6.35, 2.55, 0.98, 3.25, 1.25, 0.54, 0.12, matAcc);
         rudders.push(rud);
-        const hFin = this._makeExtrudedWing(2.15, 0.85, 2.65, 1.05, 0.14, matBody);
-        hFin.scale.x = s; hFin.position.set(s * 1.45, 0.36, -6.65); exteriorGroup.add(hFin);
-        elevators.push({ mesh: hFin, isCanard: false });
-        addUnderwingMissile(s * 3.65, 0.06, -0.55, "aam");
-        addUnderwingMissile(s * 2.35, -0.24, -1.15, "agm");
-        addJetNozzle(s * 0.78, 0.36, -7.65, 0.50, 4.4, 0xff7b1a, 0x7dd3fc);
+        const hSt = this._makeExtrudedWing(2.15, 0.85, 2.75, 1.15, 0.13, matBodyAlt);
+        hSt.scale.x = s; hSt.position.set(s * 1.48, 0.44, -6.45); exteriorGroup.add(hSt);
+        const elev = addWingTrailingSurface(s * 1.48, 0.50, -6.45, s, 2.15, 0.85, 2.75, 1.15, 0.12, 0.92, 0.42, 0.08, matAcc);
+        elevators.push({ mesh: elev, isCanard: false });
+        addUnderwingMissile(s * 4.45, 0.18, -1.05, "aam");
+        addUnderwingMissile(s * 3.15, 0.16, -0.45, "agm");
+        addJetNozzle(s * 0.88, 0.40, -7.65, 0.48, 3.9, 0xff7b1a, 0x93c5fd);
       }
-      addOleoGear( 0.0, -0.24,  6.2, 1.76, 0.34, false, "nose");
-      addOleoGear( 2.1, -0.22, -1.2, 1.78, 0.44, false, "left");
-      addOleoGear(-2.1, -0.22, -1.2, 1.78, 0.44, false, "right");
-      addNavLights(6.85, 0.62, -2.15, -8.35, 4.65, 12.8, 0.1);
-      addInternalXrayModules({ twinEng: true, engX: 0.78, engR: 0.48, engLen: 5.8, engY: 0.36, engZ: -3.6, fuelW: 2.1, fuelH: 0.55, fuelL: 5.5, fuelY: 0.42, fuelZ: 0.6, wingFuelSpan: 3.4, wingY: 0.54, radarZ: 10.6 });
+      addOleoGear( 0.0, -0.22,  6.45, 1.72, 0.34, false, "nose");
+      addOleoGear( 2.2, -0.20, -1.10, 1.74, 0.42, false, "left");
+      addOleoGear(-2.2, -0.20, -1.10, 1.74, 0.42, false, "right");
+      addNavLights(6.85, 0.58, -2.35, -7.95, 4.15, 11.0, 0.25);
+      addInternalXrayModules({ twinEng: true, engX: 0.88, engR: 0.45, engLen: 5.8, engY: 0.40, engZ: -3.6, fuelW: 2.0, fuelH: 0.52, fuelL: 5.4, fuelY: 0.46, fuelZ: 0.2, wingFuelSpan: 3.4, wingY: 0.54, radarZ: 9.2 });
 
-    // ========================================================================
-    // 6. BRAND-NEW IRL SUKHOI SU-34 "FULLBACK" (HELLDUCK) FIGHTER-BOMBER!
-    //    Iconic wide flat duckbill ("Platypus") nose, side-by-side twin cockpit,
-    //    forward canards, giant rear radar tail-sting boom & twin canted fins!
-    // ========================================================================
+    // 6. IRL SU-34 "FULLBACK"
     } else if (planeId === "su34") {
-      // Wide Blended Lifting-Body Center Fuselage + Thick Dorsal Spine
-      const fuse = new THREE.Mesh(new THREE.BoxGeometry(3.25, 1.12, 13.8), matBody);
-      fuse.position.set(0, 0.42, -0.5); fuse.castShadow = true; exteriorGroup.add(fuse);
-      const spine = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.76, 9.6), matBodyAlt);
-      spine.position.set(0, 1.15, 0.8); exteriorGroup.add(spine);
-      // Iconic Su-34 Wide Flat Chined Duckbill ("Platypus") Nose!
-      const duckMid = new THREE.Mesh(new THREE.BoxGeometry(2.35, 0.82, 4.6), matBody);
-      duckMid.position.set(0, 0.48, 8.4); exteriorGroup.add(duckMid);
-      const duckBill = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 1.15, 3.8, 12), matBodyAlt);
-      duckBill.rotation.x = Math.PI * 0.5; duckBill.scale.set(1.25, 1.0, 0.46);
-      duckBill.position.set(0, 0.36, 12.2); exteriorGroup.add(duckBill);
-      const noseCap = new THREE.Mesh(new THREE.SphereGeometry(0.54, 10, 8), matMisWht);
-      noseCap.scale.set(1.15, 0.46, 1.65); noseCap.position.set(0, 0.36, 14.1); exteriorGroup.add(noseCap);
-      // Wide Side-by-Side Twin-Seat Armored Canopy + Dual Side-by-Side Cockpit!
-      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.06, 3.5, 14, 1, false, 0, Math.PI), matGlass);
-      canopy.rotation.z = Math.PI * 0.5; canopy.rotation.y = Math.PI * 0.5;
-      canopy.scale.set(1.0, 0.76, 1.0); canopy.position.set(0, 1.18, 6.2); exteriorGroup.add(canopy);
-      addDetailedCockpit(6.35, 0.92, true, "side_by_side");
-      // Iconic Giant Central Rear Radar Tail-Sting Boom extending past the engines!
-      const sting = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.30, 6.4, 12), matBodyAlt);
-      sting.rotation.x = Math.PI * 0.5; sting.position.set(0, 0.58, -9.2); exteriorGroup.add(sting);
-      const stingCap = new THREE.Mesh(new THREE.ConeGeometry(0.30, 1.2, 10), matMisWht);
-      stingCap.rotation.x = -Math.PI * 0.5; stingCap.position.set(0, 0.58, -12.9); exteriorGroup.add(stingCap);
-      addDorsalAirbrake(0, 1.56, 0.2, 1.35, 2.9);
-
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 12.25, 0.38, 0.08, 0.05, 0.05, 0.95],
+        [ 10.45, 0.40, 0.96, 0.34, 0.28, 0.92],
+        [  8.40, 0.48, 1.28, 0.64, 0.52, 0.82],
+        [  5.80, 0.56, 1.48, 0.98, 0.66, 0.65],
+        [  2.40, 0.54, 1.88, 0.92, 0.72, 0.55],
+        [ -2.20, 0.50, 1.92, 0.82, 0.70, 0.50],
+        [ -6.80, 0.46, 1.56, 0.64, 0.56, 0.45],
+        [ -8.20, 0.48, 0.54, 0.46, 0.42, 0.25],
+        [-11.85, 0.52, 0.36, 0.34, 0.34, 0.15],
+        [-12.60, 0.52, 0.10, 0.12, 0.12, 0.10]
+      ], 26, matBody));
+      exteriorGroup.add(this._makeSculptedCanopy(8.25, 4.15, 1.18, 1.02, 0.72, matGlass, matAcc, 2));
+      addDetailedCockpit(6.45, 0.88, true, "side");
+      addDorsalAirbrake(0, 1.38, 0.6, 1.28, 2.35);
       for (const s of [-1, 1]) {
-        const nac = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.64, 9.2, 12), matAcc);
-        nac.rotation.x = Math.PI * 0.5; nac.position.set(s * 1.15, 0.14, -3.2); nac.userData.thermalHot = true; exteriorGroup.add(nac);
-        const intake = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.88, 2.2), matDark);
-        intake.position.set(s * 1.32, 0.08, 2.4); exteriorGroup.add(intake);
-        addJetNozzle(s * 1.15, 0.16, -8.15, 0.54, 4.6, 0xff7b1a, 0x7dd3fc);
-        const canard = this._makeExtrudedWing(1.55, 0.52, 2.35, 0.82, 0.12, matAcc);
-        canard.scale.x = s; canard.position.set(s * 1.48, 0.68, 4.85); exteriorGroup.add(canard);
+        const nac = this._makeLoftedFuselage([
+          [ 2.90, -0.04, 0.50, 0.42, 0.42, 0.70],
+          [-1.50,  0.04, 0.58, 0.52, 0.48, 0.40],
+          [-7.80,  0.22, 0.52, 0.50, 0.48, 0.15]
+        ], 16, matBodyAlt);
+        nac.position.x = s * 1.24; nac.userData.thermalHot = true; exteriorGroup.add(nac);
+        const canard = this._makeExtrudedWing(1.45, 0.48, 2.15, 0.65, 0.12, matBodyAlt);
+        canard.scale.x = s; canard.position.set(s * 1.48, 0.58, 4.85); exteriorGroup.add(canard);
         elevators.push({ mesh: canard, isCanard: true });
-        const w = this._makeExtrudedWing(5.2, 1.45, 5.85, 3.15, 0.22, matBody);
-        w.scale.x = s; w.position.set(s * 1.55, 0.48, 0.95); exteriorGroup.add(w);
-        const ecmPod = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 2.6, 8), matDark);
-        ecmPod.rotation.x = Math.PI * 0.5; ecmPod.position.set(s * 7.45, 0.52, -2.15); exteriorGroup.add(ecmPod);
-        const rnd = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 0.05, 10), matRoundel);
-        rnd.position.set(s * 4.8, 0.64, -0.85); exteriorGroup.add(rnd);
-        const ail = addWingTrailingSurface(s * 1.55, 0.59, 0.95, s, 5.2, 1.45, 5.85, 3.15, 0.52, 0.94, 0.48, 0.10, matAcc);
+        const w = this._makeExtrudedWing(4.95, 1.32, 5.75, 2.95, 0.20, matBody);
+        w.scale.x = s; w.position.set(s * 1.72, 0.52, 0.55); exteriorGroup.add(w);
+        const ecmPod = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 2.85, 8), matAcc);
+        ecmPod.rotation.x = Math.PI * 0.5; ecmPod.position.set(s * 7.45, 0.52, -2.55); exteriorGroup.add(ecmPod);
+        const ail = addWingTrailingSurface(s * 1.72, 0.62, 0.55, s, 4.95, 1.32, 5.75, 2.95, 0.48, 0.92, 0.46, 0.09, matAcc);
         ailerons.push({ mesh: ail, side: s });
-        const vFin = this._makeExtrudedTailFin(3.15, 1.25, 3.85, 1.65, 0.20, matBody);
-        vFin.position.set(s * 1.82, 0.72, -5.85); vFin.rotation.z = -s * 0.08; exteriorGroup.add(vFin);
-        const rud = addFinTrailingRudder(s * 1.82, 0.72, -5.85, 3.15, 1.25, 3.85, 1.65, 0.58, 0.15, matAcc, -s * 0.08);
+        const vFin = this._makeExtrudedTailFin(2.85, 1.05, 3.45, 1.45, 0.18, matBody);
+        vFin.position.set(s * 1.65, 0.85, -6.75); exteriorGroup.add(vFin);
+        const rud = addFinTrailingRudder(s * 1.65, 0.85, -6.75, 2.85, 1.05, 3.45, 1.45, 0.54, 0.13, matAcc);
         rudders.push(rud);
-        const hFin = this._makeExtrudedWing(2.35, 0.92, 2.95, 1.25, 0.14, matBody);
-        hFin.scale.x = s; hFin.position.set(s * 1.75, 0.34, -6.95); exteriorGroup.add(hFin);
-        elevators.push({ mesh: hFin, isCanard: false });
-        // Heavy Fullback Ordnance: R-77 AAM (outer), Kh-59 AGM (mid), Heavy Centerline AGM!
-        addUnderwingMissile(s * 5.2, -0.02, -1.25, "aam");
-        addUnderwingMissile(s * 3.55, -0.06, -0.45, "agm");
-        addUnderwingMissile(s * 2.15, -0.22, -0.15, "agm");
+        const hSt = this._makeExtrudedWing(2.25, 0.88, 2.95, 1.25, 0.14, matBodyAlt);
+        hSt.scale.x = s; hSt.position.set(s * 1.65, 0.42, -6.95); exteriorGroup.add(hSt);
+        const elev = addWingTrailingSurface(s * 1.65, 0.48, -6.95, s, 2.25, 0.88, 2.95, 1.25, 0.10, 0.92, 0.42, 0.09, matAcc);
+        elevators.push({ mesh: elev, isCanard: false });
+        addUnderwingMissile(s * 5.25, 0.14, -1.45, "aam");
+        addUnderwingMissile(s * 3.75, 0.12, -0.75, "agm");
+        addUnderwingMissile(s * 2.55, 0.10, -0.15, "agm");
+        addJetNozzle(s * 1.24, 0.22, -8.15, 0.52, 4.2, 0xff7b1a, 0x93c5fd);
       }
-      addOleoGear( 0.0, -0.24,  7.6, 1.92, 0.38, true, "nose");
-      addOleoGear( 2.3, -0.22, -1.2, 1.96, 0.46, true, "left");
-      addOleoGear(-2.3, -0.22, -1.2, 1.96, 0.46, true, "right");
-      addNavLights(7.55, 0.56, -2.15, -12.9, 0.85, 14.4, 0.1);
-      addInternalXrayModules({ twinEng: true, engX: 1.15, engR: 0.52, engLen: 6.4, engY: 0.16, engZ: -3.8, fuelW: 2.6, fuelH: 0.68, fuelL: 6.8, fuelY: 0.62, fuelZ: 0.6, wingFuelSpan: 3.8, wingY: 0.52, radarZ: 11.8 });
+      addOleoGear( 0.0, -0.26,  7.45, 1.82, 0.36, true, "nose");
+      addOleoGear( 2.4, -0.24, -1.25, 1.84, 0.44, true, "left");
+      addOleoGear(-2.4, -0.24, -1.25, 1.84, 0.44, true, "right");
+      addNavLights(7.45, 0.56, -2.55, -12.6, 0.65, 12.25, 0.38);
+      addInternalXrayModules({ twinEng: true, engX: 1.24, engR: 0.48, engLen: 6.4, engY: 0.22, engZ: -3.4, fuelW: 2.2, fuelH: 0.62, fuelL: 6.2, fuelY: 0.54, fuelZ: 0.2, wingFuelSpan: 3.8, wingY: 0.54, radarZ: 10.6 });
 
-    // ========================================================================
-    // 7. EINHEIT-SKY "FALKE-140" STEALTH VTOL FIGHTER (FIXED SYMMETRICAL NOSE!)
-    // ========================================================================
-    } else {
-      const fuse = new THREE.Mesh(new THREE.BoxGeometry(2.50, 1.24, 12.6), matBody);
-      fuse.position.set(0, 0.42, -0.3); fuse.castShadow = true; exteriorGroup.add(fuse);
-      const chine = new THREE.Mesh(new THREE.BoxGeometry(3.25, 0.24, 10.6), matBodyAlt);
-      chine.position.set(0, 0.44, 0.4); exteriorGroup.add(chine);
-      // FIXED RAZOR-SHARP SYMMETRICAL STEALTH CHINED NOSE (ZERO WARPING!)
-      const noseGeo = new THREE.ConeGeometry(1.08, 5.2, 4);
-      noseGeo.rotateY(Math.PI * 0.25);      // Align 4 facets cleanly with X & Z BEFORE pitching forward
-      noseGeo.scale(1.18, 1.0, 0.62);       // Flatten vertically (Z becomes Y after rotateX(+PI/2)!)
-      noseGeo.rotateX(Math.PI * 0.5);       // Point tip cleanly forward along +Z!
-      const nose = new THREE.Mesh(noseGeo, matBody);
-      nose.position.set(0, 0.42, 8.6); nose.castShadow = true; exteriorGroup.add(nose);
-      const noseTip = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.05, 0.95, 6), matChrome);
-      noseTip.rotation.x = Math.PI * 0.5; noseTip.position.set(0, 0.42, 11.5); exteriorGroup.add(noseTip);
-      const canopy = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.68, 3.65, 10, 1, false, 0, Math.PI), matGlass);
-      canopy.rotation.z = Math.PI * 0.5; canopy.rotation.y = Math.PI * 0.5;
-      canopy.position.set(0, 1.06, 4.15); exteriorGroup.add(canopy);
-      addDetailedCockpit(4.15, 0.88, true, "single");
-      const fanBay = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.25, 14), matDark);
-      fanBay.position.set(0, 1.02, 1.05); exteriorGroup.add(fanBay);
+    // 7. EINHEIT-SKY "FALKE-140" STEALTH VTOL STRIKE FIGHTER
+    } else if (planeId === "falke140") {
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 11.20, 0.38, 0.04, 0.04, 0.04, 0.95],
+        [  8.60, 0.42, 0.78, 0.44, 0.36, 0.90],
+        [  5.80, 0.48, 1.28, 0.64, 0.52, 0.85],
+        [  2.40, 0.46, 1.72, 0.74, 0.58, 0.82],
+        [ -2.20, 0.44, 1.76, 0.70, 0.56, 0.80],
+        [ -6.65, 0.40, 1.46, 0.54, 0.46, 0.78]
+      ], 24, matBody));
+      const noseTip = new THREE.Mesh(new THREE.CylinderGeometry(0.02, 0.045, 0.90, 6), matChrome);
+      noseTip.rotation.x = Math.PI * 0.5; noseTip.position.set(0, 0.38, 11.65); exteriorGroup.add(noseTip);
+      exteriorGroup.add(this._makeSculptedCanopy(6.35, 2.35, 0.98, 0.64, 0.64, matGlass, matAcc, 2));
+      addDetailedCockpit(4.25, 0.88, true, "single");
+      const fanBay = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 0.95, 0.25, 16), matDark);
+      fanBay.position.set(0, 1.06, 1.05); exteriorGroup.add(fanBay);
       const fanDoor = new THREE.Group();
-      fanDoor.position.set(0, 1.12, 2.05);
+      fanDoor.position.set(0, 1.16, 2.05);
       const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.10, 2.05), matBodyAlt);
       doorMesh.position.z = -1.02; fanDoor.add(doorMesh);
       exteriorGroup.add(fanDoor); vtolDoors.push(fanDoor);
-      addDorsalAirbrake(0, 1.14, -2.6, 1.25, 2.4);
+      addDorsalAirbrake(0, 1.16, -2.6, 1.25, 2.4);
       const matCyan = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
       for (const s of [-1, 1]) {
-        const gStrip = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.08, 10.8), matCyan);
-        gStrip.position.set(s * 1.48, 0.72, -0.5); exteriorGroup.add(gStrip);
-        const dsi = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.92, 3.8), matBodyAlt);
-        dsi.position.set(s * 1.56, 0.36, 2.2); exteriorGroup.add(dsi);
+        const gStrip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.06, 10.6), matCyan);
+        gStrip.position.set(s * 1.56, 0.62, -0.5); exteriorGroup.add(gStrip);
+        const dsi = this._makeLoftedFuselage([
+          [ 4.10, 0.36, 0.42, 0.44, 0.38, 0.90],
+          [ 1.40, 0.38, 0.48, 0.48, 0.42, 0.85],
+          [-2.20, 0.38, 0.38, 0.42, 0.36, 0.80]
+        ], 14, matBodyAlt);
+        dsi.position.x = s * 1.58; exteriorGroup.add(dsi);
         const w = this._makeExtrudedWing(5.2, 1.35, 5.45, 3.25, 0.20, matBody);
         w.scale.x = s; w.position.set(s * 1.45, 0.44, 0.35); exteriorGroup.add(w);
         const canard = this._makeExtrudedWing(1.35, 0.45, 2.05, 0.55, 0.12, matBodyAlt);
@@ -984,7 +1126,7 @@ KK.PlaneManager = class PlaneManager {
         addUnderwingMissile(s * 2.55, 0.02, -0.55, "agm");
         const nozPiv = new THREE.Group();
         nozPiv.position.set(s * 0.86, 0.34, -6.75);
-        const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.44, 1.25, 10), matTi);
+        const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.44, 1.25, 12), matTi);
         noz.rotation.x = Math.PI * 0.5; noz.userData.thermalHot = true; nozPiv.add(noz);
         const coneOut = new THREE.Mesh(new THREE.ConeGeometry(0.48, 4.1, 10), new THREE.MeshBasicMaterial({ color: 0x00f0ff, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
         coneOut.rotation.x = -Math.PI * 0.5; coneOut.position.set(0, 0, -2.25); nozPiv.add(coneOut);
@@ -997,6 +1139,120 @@ KK.PlaneManager = class PlaneManager {
       addOleoGear(-2.2, -0.22, -1.2, 1.70, 0.42, false, "right");
       addNavLights(6.95, 0.52, -2.85, -7.55, 3.35, 11.4, 0.1);
       addInternalXrayModules({ twinEng: true, engX: 0.86, engR: 0.46, engLen: 5.4, engY: 0.36, engZ: -3.2, fuelW: 2.0, fuelH: 0.55, fuelL: 4.8, fuelY: 0.42, fuelZ: -0.4, wingFuelSpan: 3.4, wingY: 0.46, radarZ: 9.2 });
+
+    // 8. DEV-EXCLUSIVE: MEHRZWECKBOMBER F-205 E "EDELKLINGE"
+    } else if (planeId === "f205e") {
+      const matStealth   = new THREE.MeshStandardMaterial({ color: 0x191d24, roughness: 0.56, metalness: 0.42 });
+      const matStealthDk = new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.62, metalness: 0.52 });
+      const matOrangeRim = new THREE.MeshBasicMaterial({ color: 0xff621a });
+      const matTailTex   = new THREE.MeshStandardMaterial({ map: this._getEdelklingeTailTex(), roughness: 0.54, metalness: 0.38 });
+
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 13.40, 0.24, 0.03, 0.03, 0.03, 1.00],
+        [ 11.10, 0.30, 0.68, 0.34, 0.28, 0.96],
+        [  8.60, 0.40, 1.24, 0.56, 0.44, 0.94],
+        [  5.40, 0.48, 2.05, 0.74, 0.56, 0.90],
+        [  1.20, 0.48, 2.48, 0.84, 0.60, 0.88],
+        [ -3.80, 0.46, 2.38, 0.82, 0.56, 0.86],
+        [ -8.20, 0.42, 1.98, 0.66, 0.46, 0.82],
+        [ -9.40, 0.40, 1.56, 0.48, 0.38, 0.80]
+      ], 26, matStealth));
+
+      exteriorGroup.add(this._makeSculptedCanopy(8.45, 3.85, 0.92, 0.72, 0.78, matGlass, matOrangeRim, 2));
+      addDetailedCockpit(6.25, 0.88, true, "single");
+
+      exteriorGroup.add(this._makeLoftedFuselage([
+        [ 4.10, 1.18, 0.34, 0.36, 0.16, 0.95],
+        [-0.80, 1.30, 0.42, 0.48, 0.18, 0.98],
+        [-6.60, 1.14, 0.32, 0.36, 0.16, 0.95],
+        [-9.20, 0.82, 0.14, 0.16, 0.12, 0.90]
+      ], 14, matStealthDk));
+      addDorsalAirbrake(0, 1.58, -1.8, 1.15, 2.45);
+
+      const fanDoor = new THREE.Group();
+      fanDoor.position.set(0, 1.32, 2.55);
+      const doorMesh = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 1.95), matStealthDk);
+      doorMesh.position.z = -0.98; fanDoor.add(doorMesh);
+      exteriorGroup.add(fanDoor); vtolDoors.push(fanDoor);
+
+      for (const s of [-1, 1]) {
+        const intake = this._makeLoftedFuselage([
+          [ 5.65, 0.34, 0.56, 0.46, 0.44, 0.95],
+          [ 2.60, 0.46, 0.64, 0.54, 0.46, 0.90],
+          [-2.00, 0.52, 0.62, 0.56, 0.44, 0.85]
+        ], 16, matStealthDk);
+        intake.position.x = s * 1.56; exteriorGroup.add(intake);
+        const intakeLip = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.78, 0.12), matDark);
+        intakeLip.position.set(s * 1.56, 0.34, 5.66); intakeLip.rotation.y = s * 0.28; exteriorGroup.add(intakeLip);
+
+        const hump = this._makeLoftedFuselage([
+          [ 2.80, 0.98, 0.56, 0.44, 0.25, 0.55],
+          [-1.80, 1.06, 0.74, 0.62, 0.30, 0.45],
+          [-6.80, 0.96, 0.72, 0.58, 0.32, 0.40],
+          [-9.35, 0.68, 0.58, 0.52, 0.42, 0.30]
+        ], 18, matStealth);
+        hump.position.x = s * 1.18; hump.userData.thermalHot = true; exteriorGroup.add(hump);
+
+        const w = this._makeExtrudedWing(5.65, 1.38, 6.25, 3.35, 0.20, matStealth);
+        w.scale.x = s; w.position.set(s * 1.95, 0.46, 0.85); exteriorGroup.add(w);
+        const ail = addWingTrailingSurface(s * 1.95, 0.56, 0.85, s, 5.65, 1.38, 6.25, 3.35, 0.44, 0.92, 0.52, 0.09, matStealthDk);
+        ailerons.push({ mesh: ail, side: s });
+
+        const tipPod = this._makeLoftedFuselage([
+          [-0.85, 0.48, 0.04, 0.05, 0.05, 0.95],
+          [-2.35, 0.48, 0.22, 0.20, 0.16, 0.95],
+          [-4.20, 0.48, 0.18, 0.16, 0.14, 0.95],
+          [-5.15, 0.48, 0.04, 0.04, 0.04, 0.95]
+        ], 12, matStealthDk);
+        tipPod.position.x = s * 8.22; exteriorGroup.add(tipPod);
+        const tipBlade = this._makeExtrudedTailFin(1.85, 0.45, 0.75, 0.85, 0.06, matStealthDk);
+        tipBlade.position.set(s * 8.22, 0.56, -2.95); tipBlade.rotation.z = -s * 0.52; exteriorGroup.add(tipBlade);
+
+        for (const [px, pz, scaleP] of [[3.35, 0.25, 1.05], [5.05, -0.55, 0.92]]) {
+          const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.52, 1.55), matStealthDk);
+          pylon.position.set(s * px, 0.22, pz); exteriorGroup.add(pylon);
+          const strikePod = this._makeLoftedFuselage([
+            [pz + 2.45 * scaleP, -0.18, 0.03, 0.03, 0.03, 0.7],
+            [pz + 0.95 * scaleP, -0.18, 0.34 * scaleP, 0.34 * scaleP, 0.34 * scaleP, 0.4],
+            [pz - 1.55 * scaleP, -0.18, 0.32 * scaleP, 0.32 * scaleP, 0.32 * scaleP, 0.4],
+            [pz - 2.65 * scaleP, -0.18, 0.06, 0.06, 0.06, 0.7]
+          ], 14, matStealthDk);
+          strikePod.position.x = s * px; exteriorGroup.add(strikePod);
+        }
+
+        const vFin = this._makeExtrudedTailFin(3.15, 1.15, 4.15, 1.95, 0.16, matStealth);
+        vFin.position.set(s * 1.92, 0.92, -6.35); vFin.rotation.z = -s * 0.36; exteriorGroup.add(vFin);
+        const decPlate = new THREE.Mesh(new THREE.PlaneGeometry(1.75, 2.35), matTailTex);
+        decPlate.position.set(s * (1.92 + 0.74), 2.55, -7.25);
+        decPlate.rotation.y = s > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        decPlate.rotation.x = s > 0 ? -0.36 : 0.36;
+        exteriorGroup.add(decPlate);
+        const rud = addFinTrailingRudder(s * 1.92, 0.92, -6.35, 3.15, 1.15, 4.15, 1.95, 0.55, 0.13, matStealthDk, -s * 0.36);
+        rudders.push(rud);
+
+        const hSt = this._makeExtrudedWing(2.45, 0.92, 3.35, 1.45, 0.14, matStealth);
+        hSt.scale.x = s; hSt.position.set(s * 1.85, 0.44, -7.25); exteriorGroup.add(hSt);
+        const elev = addWingTrailingSurface(s * 1.85, 0.50, -7.25, s, 2.45, 0.92, 3.35, 1.45, 0.12, 0.92, 0.44, 0.08, matStealthDk);
+        elevators.push({ mesh: elev, isCanard: false });
+
+        const nozPiv = new THREE.Group();
+        nozPiv.position.set(s * 1.18, 0.68, -9.45);
+        const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.52, 1.55, 14), matTi);
+        noz.rotation.x = Math.PI * 0.5; noz.userData.thermalHot = true; nozPiv.add(noz);
+        const petalRing = new THREE.Mesh(new THREE.TorusGeometry(0.54, 0.08, 8, 16), matOrangeRim);
+        petalRing.position.z = -0.68; nozPiv.add(petalRing);
+        const coneOut = new THREE.Mesh(new THREE.ConeGeometry(0.58, 5.4, 12), new THREE.MeshBasicMaterial({ color: 0xff5a14, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        coneOut.rotation.x = -Math.PI * 0.5; coneOut.position.set(0, 0, -2.95); nozPiv.add(coneOut);
+        const coneIn = new THREE.Mesh(new THREE.ConeGeometry(0.28, 3.4, 10), new THREE.MeshBasicMaterial({ color: 0xffe082, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false }));
+        coneIn.rotation.x = -Math.PI * 0.5; coneIn.position.set(0, 0, -2.05); nozPiv.add(coneIn);
+        exteriorGroup.add(nozPiv); vtolNozzles.push(nozPiv); afterburners.push(coneOut, coneIn);
+      }
+
+      addOleoGear( 0.0, -0.22,  7.45, 1.72, 0.36, true, "nose");
+      addOleoGear( 2.6, -0.20, -1.55, 1.74, 0.44, true, "left");
+      addOleoGear(-2.6, -0.20, -1.55, 1.74, 0.44, true, "right");
+      addNavLights(8.25, 0.50, -3.15, -9.65, 4.95, 13.4, 0.24);
+      addInternalXrayModules({ twinEng: true, engX: 1.18, engR: 0.56, engLen: 7.4, engY: 0.68, engZ: -3.6, fuelW: 2.6, fuelH: 0.62, fuelL: 6.4, fuelY: 0.48, fuelZ: 0.4, wingFuelSpan: 4.2, wingY: 0.48, radarZ: 11.4 });
     }
 
     root.userData = {
@@ -1030,7 +1286,7 @@ KK.PlaneManager = class PlaneManager {
 
     const mesh = this._buildAircraftMesh(planeId);
     this.world.toLocal(gx, gy, gz, mesh.position);
-    const initQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(0, yaw, 0, "YXZ"));
+    const initQuat = new THREE.Quaternion().setFromEuler(new THREE.Euler(sp.isTaildragger ? (sp.groundPitchRad || -0.155) : 0, yaw, 0, "YXZ"));
     mesh.quaternion.copy(initQuat);
     this.scene.add(mesh);
 
@@ -1074,6 +1330,7 @@ KK.PlaneManager = class PlaneManager {
       ammoAAM: sp.ammoAAM || 0,
       ammoAGM: sp.ammoAGM || 0,
       ammoOrdnance: (sp.ammoAAM || 0) + (sp.ammoAGM || 0),
+      weaponMode: "CANNON",
       missileMode: "AUTO",
       flares: sp.flaresMax || 0,
       flareSalvoLeft: 0,
@@ -1113,6 +1370,41 @@ KK.PlaneManager = class PlaneManager {
       : modes[(modes.indexOf(plane.missileMode || "AUTO") + 1) % modes.length];
     if (audio && audio.playThermalClick) audio.playThermalClick();
     if (ui) ui.toast(`🎯 Missile Mode: ${plane.missileMode} (AAM: ${plane.ammoAAM} • AGM: ${plane.ammoAGM})`);
+  }
+
+  // v21.0 MOUSE-WHEEL / KEY WEAPON CYCLER (GUNS <-> AAM <-> AGM) + UNIFIED FIRE!
+  cycleWeaponMode(plane, dir = 1, ui = null, audio = null, forceMode = null) {
+    if (!plane || !plane.spec.military) return;
+    const modes = ["CANNON", "AAM", "AGM"];
+    if (forceMode && modes.includes(forceMode)) {
+      plane.weaponMode = forceMode;
+    } else {
+      const curIdx = Math.max(0, modes.indexOf(plane.weaponMode || "CANNON"));
+      plane.weaponMode = modes[(curIdx + (dir >= 0 ? 1 : -1) + modes.length) % modes.length];
+    }
+    if (plane.weaponMode === "AAM" || plane.weaponMode === "AGM") {
+      plane.missileMode = plane.weaponMode;
+    }
+    if (audio && audio.playThermalClick) audio.playThermalClick();
+    if (ui) {
+      const lbl = plane.weaponMode === "CANNON"
+        ? `🔫 GUNS: ${plane.spec.cannonName || "Autocannon"} (${plane.ammoCannon} rds)`
+        : (plane.weaponMode === "AAM"
+          ? `🚀 AAM: ${plane.spec.aamName || "AAM"} (${plane.ammoAAM || 0} left)`
+          : `🎯 AGM: ${plane.spec.agmName || "AGM"} (${plane.ammoAGM || 0} left)`);
+      ui.toast(`SELECTED WEAPON → ${lbl}`);
+    }
+  }
+
+  fireSelectedWeapon(plane, game) {
+    if (!plane || !plane.spec.military) return;
+    const wm = plane.weaponMode || "CANNON";
+    if (wm === "CANNON") {
+      this.fireCannon(plane, game);
+    } else {
+      plane.missileMode = wm;
+      this.fireOrdnance(plane, game);
+    }
   }
 
   // ==========================================================================
@@ -1171,12 +1463,12 @@ KK.PlaneManager = class PlaneManager {
       if (game && game.ui) game.ui.toast("Countermeasure flares empty! Rearm at any Airstrip Hangar.", true);
       return;
     }
-    const count = Math.min(5, plane.flares);
+    const count = Math.min(10, plane.flares);
     plane.flareSalvoLeft = count;
     plane.flareSalvoTimer = 0;
-    plane.flareCd = 0.85;
+    plane.flareCd = 1.05;
     if (game && game.progression) game.progression.unlock("flare_show");
-    if (game && game.ui) game.ui.toast(`🎇 5-FLARE SALVO [B] DEPLOYED! (${Math.max(0, plane.flares - count)} left)`);
+    if (game && game.ui) game.ui.toast(`🎇 ${count}-FLARE SALVO [B] DEPLOYED! (${Math.max(0, plane.flares - count)} left)`);
   }
 
   _ejectSingleFlare(plane, sideSign, game) {
@@ -1225,7 +1517,8 @@ KK.PlaneManager = class PlaneManager {
 
   spawnRemoteCrash(msg, game) {
     const cx = msg.x || 0, cy = msg.y || 0, cz = msg.z || 0;
-    if (game && game.particles) {
+    this._spawnPlaneExplosionDebris(cx, cy, cz, 0, 0, 0, "#47515c", "#262d36", game);
+        if (game && game.particles) {
       game.particles.emitCrashBurst(cx, cy + 1.5, cz, 7.5, "rock", game.weather ? game.weather.weather : "clear");
       for (let k = 0; k < 22; k++) {
         const ang = Math.random() * Math.PI * 2, spd = 8 + Math.random() * 32, isFire = k < 14;
@@ -1338,27 +1631,105 @@ KK.PlaneManager = class PlaneManager {
   // ==========================================================================
   // DESTRUCTIVE CRASH EXPLOSION -> MASSIVE FIREBALL + STRANDED ON FOOT!
   // ==========================================================================
+  // v21.0 HUGE MULTI-LAYER FIREBALL + PHYSICAL 3D FLYING WING, ENGINE, TAIL & FUSELAGE DEBRIS!
+  _spawnPlaneExplosionDebris(cx, cy, cz, baseVx = 0, baseVy = 0, baseVz = 0, bodyHex = "#47515c", accHex = "#262d36", game = null) {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+
+    const fbGrp = new THREE.Group();
+    const coreM = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.96, depthWrite: false })
+    );
+    const midM = new THREE.Mesh(
+      new THREE.SphereGeometry(4.4, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff6a00, transparent: true, opacity: 0.84, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const outM = new THREE.Mesh(
+      new THREE.SphereGeometry(6.2, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xd62828, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const ringM = new THREE.Mesh(
+      new THREE.RingGeometry(2.2, 4.6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    ringM.rotation.x = -Math.PI * 0.5;
+    fbGrp.add(coreM, midM, outM, ringM);
+    this.world.toLocal(cx, cy + 1.2, cz, fbGrp.position);
+    this.scene.add(fbGrp);
+    this.activeFireballs.push({ grp: fbGrp, coreM, midM, outM, ringM, gx: cx, gy: cy + 1.2, gz: cz, age: 0, maxAge: 2.1 });
+
+    const matBodyD = new THREE.MeshStandardMaterial({ color: bodyHex, roughness: 0.72, metalness: 0.35 });
+    const matAccD  = new THREE.MeshStandardMaterial({ color: accHex,  roughness: 0.68, metalness: 0.40 });
+    const matChar  = new THREE.MeshStandardMaterial({ color: 0x1e1b18, roughness: 0.90, metalness: 0.30 });
+    const matEngD  = new THREE.MeshStandardMaterial({ color: 0x3b424c, emissive: 0x8a2804, emissiveIntensity: 0.65, roughness: 0.45, metalness: 0.78 });
+
+    const pieceDefs = [
+      { geo: new THREE.BoxGeometry(5.2, 0.24, 2.2), mat: matBodyD, speed: 34, up: 22, flaming: true },
+      { geo: new THREE.BoxGeometry(4.8, 0.24, 2.0), mat: matBodyD, speed: 32, up: 25, flaming: true },
+      { geo: new THREE.CylinderGeometry(0.55, 0.48, 3.2, 10), mat: matEngD, speed: 40, up: 28, flaming: true },
+      { geo: new THREE.CylinderGeometry(0.55, 0.48, 3.2, 10), mat: matEngD, speed: 38, up: 24, flaming: true },
+      { geo: new THREE.BoxGeometry(0.18, 2.8, 2.1), mat: matAccD,  speed: 30, up: 27, flaming: true },
+      { geo: new THREE.ConeGeometry(0.78, 3.1, 8),  mat: matBodyD, speed: 36, up: 19, flaming: true },
+      { geo: new THREE.BoxGeometry(1.8, 1.1, 2.8),  mat: matChar,  speed: 24, up: 20, flaming: true },
+      { geo: new THREE.BoxGeometry(1.4, 0.9, 2.2),  mat: matChar,  speed: 28, up: 23, flaming: false },
+      { geo: new THREE.BoxGeometry(1.6, 0.14, 1.3), mat: matAccD,  speed: 42, up: 30, flaming: false },
+      { geo: new THREE.BoxGeometry(1.4, 0.14, 1.2), mat: matBodyD, speed: 39, up: 26, flaming: false },
+      { geo: new THREE.BoxGeometry(1.1, 0.16, 1.0), mat: matChar,  speed: 45, up: 32, flaming: true },
+      { geo: new THREE.CylinderGeometry(0.42, 0.42, 0.28, 10), mat: matChar, speed: 31, up: 18, flaming: false }
+    ];
+
+    for (let i = 0; i < pieceDefs.length; i++) {
+      const pd = pieceDefs[i];
+      const m = new THREE.Mesh(pd.geo, pd.mat);
+      const ang = (i / pieceDefs.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = pd.speed * (0.75 + Math.random() * 0.55);
+      const gx = cx + Math.cos(ang) * 2.2;
+      const gy = Math.max(seaL + 0.8, cy + 1.5 + Math.random() * 2.0);
+      const gz = cz + Math.sin(ang) * 2.2;
+      this.world.toLocal(gx, gy, gz, m.position);
+      this.scene.add(m);
+      this.activeDebris.push({
+        mesh: m, gx, gy, gz,
+        vx: baseVx * 0.28 + Math.cos(ang) * spd,
+        vy: Math.max(10, baseVy * 0.2 + pd.up * (0.75 + Math.random() * 0.55)),
+        vz: baseVz * 0.28 + Math.sin(ang) * spd,
+        rx: (Math.random() - 0.5) * 11,
+        ry: (Math.random() - 0.5) * 11,
+        rz: (Math.random() - 0.5) * 11,
+        flaming: pd.flaming,
+        trailCd: 0,
+        life: 6.5 + Math.random() * 3.0
+      });
+    }
+
+    if (game && game.particles) {
+      game.particles.emitCrashBurst(cx, cy + 1.8, cz, 9.5, "rock", game.weather ? game.weather.weather : "clear");
+      for (let k = 0; k < 44; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 6 + Math.random() * 44;
+        const isFire = k < 26;
+        game.particles.emitRGB(
+          cx + (Math.random() - 0.5) * 7, cy + 1.8 + Math.random() * 5, cz + (Math.random() - 0.5) * 7,
+          Math.cos(ang) * spd, 10 + Math.random() * 34, Math.sin(ang) * spd,
+          isFire ? 1.0 : 0.12, isFire ? (0.30 + Math.random() * 0.50) : 0.12, isFire ? 0.05 : 0.14,
+          isFire ? (4.0 + Math.random() * 3.5) : (5.5 + Math.random() * 4.0),
+          isFire ? -5.5 : 2.2, isFire ? 3.0 : 4.8
+        );
+      }
+    }
+  }
+
   _crashPlane(plane, reason, game) {
     if (!plane) return;
     const cx = plane.gx, cy = plane.gy, cz = plane.gz;
     const name = plane.spec ? plane.spec.name : "Aircraft";
 
-    // Massive Multi-Stage Fireball + Expanding Smoke Pillar + Scattered Flaming Debris!
-    if (game && game.particles) {
-      game.particles.emitCrashBurst(cx, cy + 1.5, cz, 7.5, "rock", game.weather ? game.weather.weather : "clear");
-      for (let k = 0; k < 28; k++) {
-        const ang = Math.random() * Math.PI * 2;
-        const spd = 8 + Math.random() * 34;
-        const isFire = k < 18;
-        game.particles.emitRGB(
-          cx + (Math.random() - 0.5) * 6, cy + 1.5 + Math.random() * 4, cz + (Math.random() - 0.5) * 6,
-          Math.cos(ang) * spd, 8 + Math.random() * 26, Math.sin(ang) * spd,
-          isFire ? 1.0 : 0.14, isFire ? (0.35 + Math.random() * 0.45) : 0.14, isFire ? 0.06 : 0.16,
-          isFire ? (3.5 + Math.random() * 3.0) : (4.8 + Math.random() * 3.5),
-          isFire ? -5.0 : 1.8, isFire ? 2.6 : 4.2
-        );
-      }
-    }
+    this._spawnPlaneExplosionDebris(
+      cx, cy, cz, plane.vx || 0, plane.vy || 0, plane.vz || 0,
+      (plane.spec && plane.spec.bodyColor) || "#47515c",
+      (plane.spec && plane.spec.accentColor) || "#262d36",
+      game
+    );
     if (game && game.audio && game.audio.playArtilleryExplosion) {
       game.audio.playArtilleryExplosion(1.35);
     }
@@ -1402,15 +1773,33 @@ KK.PlaneManager = class PlaneManager {
   // TRACKING RADAR, [SHIFT] TARGET CYCLING & 3D-TO-2D HUD LOCK BOX + LEAD PIPPER
   // Includes Remote Planes, Oblast Patrol Jets, Ground Vehicles, Cryptids & SAVANNA MECHAS!
   // ==========================================================================
-  _collectRadarTargets(game, originX, originY, originZ, maxRange, airOnly = false) {
+  isBearingInBlindspot(relDeg, blindspots) {
+    if (!blindspots || !blindspots.length) return false;
+    const d = ((relDeg % 360) + 360) % 360;
+    for (let i = 0; i < blindspots.length; i++) {
+      const a = blindspots[i][0], b = blindspots[i][1];
+      if (a <= b) { if (d >= a && d <= b) return true; }
+      else { if (d >= a || d <= b) return true; }
+    }
+    return false;
+  }
+
+  _collectRadarTargets(game, originX, originY, originZ, maxRange, airOnly = false, headRad = null, blindspots = null) {
     const out = this.radarTargets;
     out.length = 0;
+
+    const passSector = (tx, tz) => {
+      if (headRad === null || !blindspots || !blindspots.length) return true;
+      const worldAng = Math.atan2(tx - originX, tz - originZ);
+      const relDeg = (((headRad - worldAng) * 180 / Math.PI) % 360 + 360) % 360;
+      return !this.isBearingInBlindspot(relDeg, blindspots);
+    };
 
     if (game && game.network && game.network.remotePlayers) {
       for (const [pid, rp] of game.network.remotePlayers.entries()) {
         if (rp.plane && rp.plane.id && KK.PLANES[rp.plane.id]) {
           const d = Math.hypot(rp.plane.x - originX, rp.plane.y - originY, rp.plane.z - originZ);
-          if (d <= maxRange) {
+          if (d <= maxRange && passSector(rp.plane.x, rp.plane.z)) {
             out.push({
               id: "rplane:" + pid, kind: "AIR", source: "remote_plane", peerId: pid,
               name: `${rp.callsign || "PILOT"} (${KK.PLANES[rp.plane.id].id.toUpperCase()})`,
@@ -1421,7 +1810,7 @@ KK.PlaneManager = class PlaneManager {
           }
         } else if (!airOnly && !rp.onFoot) {
           const d = Math.hypot((rp.gx || 0) - originX, (rp.gy || 0) - originY, (rp.gz || 0) - originZ);
-          if (d <= maxRange) {
+          if (d <= maxRange && passSector(rp.gx || 0, rp.gz || 0)) {
             const vSpec = KK.VEHICLES && KK.VEHICLES[rp.vehicleId];
             out.push({
               id: "rveh:" + pid, kind: "GND", source: "remote_veh", peerId: pid,
@@ -1440,7 +1829,7 @@ KK.PlaneManager = class PlaneManager {
         const j = this.world.reconJets[i];
         if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
         const d = Math.hypot(j.gx - originX, j.gy - originY, j.gz - originZ);
-        if (d <= maxRange) {
+        if (d <= maxRange && passSector(j.gx, j.gz)) {
           out.push({
             id: "patrol:" + (j.id || i), kind: "AIR", source: "patrol_jet",
             name: j.callsign || `PATROL-0${i + 1}`,
@@ -1455,22 +1844,72 @@ KK.PlaneManager = class PlaneManager {
     if (game && game.cryptids && Array.isArray(game.cryptids.allList)) {
       for (let i = 0; i < game.cryptids.allList.length; i++) {
         const c = game.cryptids.allList[i];
-        if (!c || c.state === "dormant" || c.state === "resting" || !c.mesh || !c.mesh.visible) continue;
+        if (!c || c.state === "dormant" || !c.mesh || !c.mesh.visible) continue;
         const isKaiju = (c.kind === "godzilla");
-        // Godzilla's colossal nuclear thermal signature can be locked by BOTH AGM and AAM heat-seekers!
+        if (!isKaiju && c.state === "resting") continue;
         if (airOnly && !isKaiju) continue;
         const cx = c.gx || 0;
         const cz = c.gz || 0;
         const cy = (c.gy !== undefined ? c.gy : this.world.getTerrainInfo(cx, cz, false).height) + (isKaiju ? 34.0 : (c.kind === "sandworm" ? 8.0 : 5.0));
         const d = Math.hypot(cx - originX, cy - originY, cz - originZ);
-        const effRange = isKaiju ? Math.max(maxRange, 6500) : maxRange;
-        if (d <= effRange) {
+        const effRange = isKaiju ? Math.max(maxRange, 7200) : maxRange;
+        if (d <= effRange && passSector(cx, cz)) {
           out.push({
             id: "cryptid:" + (c.kind || i), kind: isKaiju ? "KAIJU" : "GND", source: "cryptid",
             name: isKaiju ? "KAIJU: GODZILLA" : (c.kind || "CRYPTID").toUpperCase(),
             gx: cx, gy: cy, gz: cz,
             vx: 0, vy: 0, vz: 0,
-            dist: d, hp: 100, maxHp: 100, ref: c
+            dist: d, hp: c.hp || 100, maxHp: c.maxHp || 100, ref: c
+          });
+        }
+      }
+    }
+
+    if (!airOnly && game && game.oceanCryptids) {
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      const seaList = [
+        { key: "yamato", obj: game.oceanCryptids.yamato, lbl: "IJN YAMATO", yOff: 16 },
+        { key: "megalodon", obj: game.oceanCryptids.megalodon, lbl: "MEGALODON", yOff: 3 },
+        { key: "kraken", obj: game.oceanCryptids.kraken, lbl: "THE BLOOP", yOff: 6 }
+      ];
+      for (const s of seaList) {
+        if (!s.obj || s.obj.state === "dormant" || !s.obj.mesh || !s.obj.mesh.visible) continue;
+        const d = Math.hypot(s.obj.gx - originX, (seaL + s.yOff) - originY, s.obj.gz - originZ);
+        if (d <= maxRange && passSector(s.obj.gx, s.obj.gz)) {
+          out.push({
+            id: "sea:" + s.key, kind: "KAIJU", source: "ocean_cryptid",
+            name: s.lbl, gx: s.obj.gx, gy: seaL + s.yOff, gz: s.obj.gz,
+            vx: 0, vy: 0, vz: 0, dist: d, hp: s.obj.hp || 150, maxHp: 150, ref: s.obj
+          });
+        }
+      }
+    }
+
+    if (!airOnly && game && game.savannaMechas && Array.isArray(game.savannaMechas.mechas)) {
+      for (const m of game.savannaMechas.mechas) {
+        if (!m || !m.isPatrol || !m.root || !m.root.visible) continue;
+        const my = (m._rootY !== undefined ? m._rootY : 0) + 34.0;
+        const d = Math.hypot(m.gx - originX, my - originY, m.gz - originZ);
+        if (d <= maxRange && passSector(m.gx, m.gz)) {
+          out.push({
+            id: "mecha:" + m.id, kind: "GND", source: "mecha",
+            name: "MECHA " + (m.id || "EINHEIT").toUpperCase(),
+            gx: m.gx, gy: my, gz: m.gz, vx: 0, vy: 0, vz: 0, dist: d, hp: 100, maxHp: 100, ref: m
+          });
+        }
+      }
+    }
+    if (!airOnly && game && Array.isArray(game.militiaPatrols)) {
+      for (let i = 0; i < game.militiaPatrols.length; i++) {
+        const p = game.militiaPatrols[i];
+        if (!p || p.dead) continue;
+        const d = Math.hypot(p.gx - originX, (p.gy || 0) - originY, p.gz - originZ);
+        if (d <= Math.min(maxRange, 3600) && passSector(p.gx, p.gz)) {
+          out.push({
+            id: "pol:" + (p.id || i), kind: "GND", source: "police",
+            name: p.isTank ? "MILITSIYA TANK" : (p.isHeavy ? "OMON BTR" : "MILITSIYA PATROL"),
+            gx: p.gx, gy: (p.gy || 0) + 1.5, gz: p.gz, vx: p.vx || 0, vy: 0, vz: p.vz || 0,
+            dist: d, hp: p.hp || 100, maxHp: p.maxHp || 100, ref: p
           });
         }
       }
@@ -1549,8 +1988,14 @@ KK.PlaneManager = class PlaneManager {
     const ox = ap ? ap.gx : game.vehicle.pos.x;
     const oy = ap ? ap.gy : (game.vehicle.pos.y + 2.4);
     const oz = ap ? ap.gz : game.vehicle.pos.z;
-    const maxR = isShilka ? 2800 : 4800;
-    const list = this._collectRadarTargets(game, ox, oy, oz, maxR, isShilka);
+    const maxR = isShilka ? 2800 : ((ap && ap.spec && ap.spec.radarRange) || 4800);
+    let headRad = null, blindspots = null;
+    if (!isShilka && ap && ap.quat) {
+      this._tmpFwd.set(0, 0, 1).applyQuaternion(ap.quat);
+      headRad = Math.atan2(this._tmpFwd.x, this._tmpFwd.z);
+      blindspots = (ap.spec && ap.spec.radarBlindspots) || null;
+    }
+    const list = this._collectRadarTargets(game, ox, oy, oz, maxR, isShilka, headRad, blindspots);
 
     let locked = this.getLockedTarget();
     if (!locked && list.length > 0) {
@@ -1738,7 +2183,8 @@ KK.PlaneManager = class PlaneManager {
     if (!j || j.dead) return;
     j.dead = true; j.hp = 0; j.respawnTimer = 35.0;
     if (j.mesh) j.mesh.visible = false;
-    if (game && game.particles) {
+    this._spawnPlaneExplosionDebris(j.gx, j.gy, j.gz, j.vx || 0, j.vy || 0, j.vz || 0, "#47515c", "#1e293b", game);
+        if (game && game.particles) {
       game.particles.emitCrashBurst(j.gx, j.gy, j.gz, 5.2, "rock", game.weather ? game.weather.weather : "clear");
     }
     if (game && game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(0.75);
@@ -1855,7 +2301,7 @@ KK.PlaneManager = class PlaneManager {
     else if (plane.missileMode === "AGM") kind = "AGM";
     else {
       if (locked && locked.kind === "AIR" && plane.ammoAAM > 0) kind = "AAM";
-      else if (locked && locked.kind === "GND" && plane.ammoAGM > 0) kind = "AGM";
+      else if (locked && (locked.kind === "GND" || locked.kind === "KAIJU") && plane.ammoAGM > 0) kind = "AGM";
       else if (plane.ammoAGM > 0) kind = "AGM";
       else kind = "AAM";
     }
@@ -1888,7 +2334,7 @@ KK.PlaneManager = class PlaneManager {
     const initSpd = Math.max(195, plane.speedMs + 95);
     const vx = this._tmpFwd.x * initSpd, vy = this._tmpFwd.y * initSpd, vz = this._tmpFwd.z * initSpd;
 
-    const guideTarget = (locked && ((kind === "AAM" && locked.kind === "AIR") || (kind === "AGM" && locked.kind === "GND"))) ? locked : null;
+    const guideTarget = (locked && (locked.kind === "KAIJU" || (kind === "AAM" && locked.kind === "AIR") || (kind === "AGM" && locked.kind === "GND"))) ? locked : null;
     this._spawnGuidedMissile(ox, oy, oz, vx, vy, vz, kind, guideTarget, true, game);
 
     if (game && game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(kind === "AAM");
@@ -2019,7 +2465,7 @@ KK.PlaneManager = class PlaneManager {
       let detonated = (m.gy <= gh + 0.4 || m.life <= 0);
       let directTarget = null;
       if (!detonated && tgtValid && tx !== null) {
-        const prox = (m.targetRef && m.targetRef.source === "mecha") ? 20.0 : (m.kind === "AAM" ? 16.5 : 11.5);
+        const prox = (m.targetRef && (m.targetRef.kind === "KAIJU" || m.targetRef.source === "ocean_cryptid")) ? 32.0 : ((m.targetRef && m.targetRef.source === "mecha") ? 22.0 : (m.kind === "AAM" ? 16.5 : 12.5));
         if (Math.hypot(tx - m.gx, ty - m.gy, tz - m.gz) < prox) {
           detonated = true;
           directTarget = m.targetRef;
@@ -2262,12 +2708,21 @@ KK.PlaneManager = class PlaneManager {
           }
 
           let sinkVy = 0;
-          if (!p.onGround && p.speedMs < stallMs) {
-            const stallDef = (stallMs - p.speedMs) / stallMs;
-            sinkVy = -stallDef * 19.5;
+          if (!p.onGround && !p.vtolMode && p.speedMs < stallMs) {
+            const stallDef = Math.min(1.0, (stallMs - p.speedMs) / Math.max(1, stallMs));
+            sinkVy = -stallDef * 21.0;
+            if (this._tmpFwd.y > -0.62) {
+              const noseDropRate = (0.38 + stallDef * 1.15) * stepDt;
+              this._tmpQ.setFromAxisAngle(this._axisX, noseDropRate);
+              p.quat.multiply(this._tmpQ);
+            }
+            const buffetRoll = Math.sin(performance.now() * 0.011 + p.gx * 0.05) * stallDef * 0.55 * stepDt;
+            this._tmpQ.setFromAxisAngle(this._axisZ, buffetRoll);
+            p.quat.multiply(this._tmpQ).normalize();
+            this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
             if (this._stallBeepCd <= 0 && game && game.audio && game.audio.playStallBeep) {
               game.audio.playStallBeep();
-              this._stallBeepCd = 0.50;
+              this._stallBeepCd = 0.45;
             }
           }
           p.vx = this._tmpFwd.x * p.speedMs;
@@ -2340,7 +2795,8 @@ KK.PlaneManager = class PlaneManager {
       const overWater = overOcean || overRiver;
       const waterSurfY = overRiver ? Math.max(seaL, rc.waterY) : seaL;
       const nextSurfY = sp.amphibious ? Math.max(nextGroundY, waterSurfY + 0.15) : nextGroundY;
-      const floorY = nextSurfY + (p.gearDown ? sp.gearHeight : (sp.amphibious ? 1.85 : 1.05));
+      const tdHOff = (sp.isTaildragger && p.gearDown) ? -0.16 : 0;
+      const floorY = nextSurfY + (p.gearDown ? (sp.gearHeight + tdHOff) : (sp.amphibious ? 1.85 : 1.05));
       p.agl = Math.max(0, p.gy - floorY);
 
       if (p.gy <= floorY + 0.12) {
@@ -2428,9 +2884,15 @@ KK.PlaneManager = class PlaneManager {
         p.suspRollVel  += ((targetSuspR - (p.suspRoll  || 0)) * 32.0 - (p.suspRollVel  || 0) * 8.2) * stepDt;
         p.suspRoll  = (p.suspRoll  || 0) + p.suspRollVel  * stepDt;
 
+        let gearBiasPitch = 0;
+        if (sp.isTaildragger && !p.onWater) {
+          const toMs = (sp.takeoffKmh || 76) / 3.6;
+          const tailLiftFrac = Math.max(0, Math.min(1, (p.speedMs - toMs * 0.42) / (toMs * 0.44)));
+          gearBiasPitch = (sp.groundPitchRad !== undefined ? sp.groundPitchRad : -0.155) * (1.0 - tailLiftFrac);
+        }
         const wantPitch = (p.speedMs >= (sp.takeoffKmh || 95) / 3.6 * 0.72 && ctrlPitch < 0)
-          ? Math.min(slopePitch, p.pitch)
-          : (slopePitch + p.suspPitch);
+          ? Math.min(slopePitch + gearBiasPitch, p.pitch)
+          : (slopePitch + gearBiasPitch + p.suspPitch);
         this._tmpQ.setFromEuler(this._tmpE.set(wantPitch, p.yaw, slopeRoll + p.suspRoll, "YXZ"));
         p.quat.slerp(this._tmpQ, Math.min(1, stepDt * 8.5));
 
@@ -2682,6 +3144,59 @@ KK.PlaneManager = class PlaneManager {
     }
 
     if (this.activeMissiles.length > 0) this._updateGuidedMissiles(stepDt, game);
+    // v21.0 ANIMATE EXPANDING PLANE FIREBALLS & PHYSICAL 3D TUMBLING CRASH DEBRIS!
+    for (let i = this.activeFireballs.length - 1; i >= 0; i--) {
+      const fb = this.activeFireballs[i];
+      fb.age += stepDt;
+      const frac = fb.age / fb.maxAge;
+      if (frac >= 1.0) {
+        this.scene.remove(fb.grp);
+        fb.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        this.activeFireballs.splice(i, 1);
+        continue;
+      }
+      this.world.toLocal(fb.gx, fb.gy + frac * 14.0, fb.gz, fb.grp.position);
+      const grow = 1.0 + Math.pow(frac, 0.45) * 4.8;
+      fb.coreM.scale.setScalar(grow * 0.72);
+      fb.midM.scale.setScalar(grow * 1.05);
+      fb.outM.scale.setScalar(grow * 1.38);
+      fb.ringM.scale.setScalar(1.0 + Math.pow(frac, 0.55) * 14.5);
+      fb.coreM.material.opacity = Math.max(0, 1.0 - frac * 1.9);
+      fb.midM.material.opacity  = Math.max(0, 0.85 * (1.0 - frac * 1.25));
+      fb.outM.material.opacity  = Math.max(0, 0.55 * (1.0 - frac));
+      fb.ringM.material.opacity = Math.max(0, 0.80 * (1.0 - frac * 1.35));
+    }
+    for (let i = this.activeDebris.length - 1; i >= 0; i--) {
+      const d = this.activeDebris[i];
+      d.life -= stepDt;
+      if (d.life <= 0) {
+        this.scene.remove(d.mesh);
+        if (d.mesh.geometry) d.mesh.geometry.dispose();
+        this.activeDebris.splice(i, 1);
+        continue;
+      }
+      d.vy -= 24.5 * stepDt;
+      d.gx += d.vx * stepDt; d.gy += d.vy * stepDt; d.gz += d.vz * stepDt;
+      const gH = Math.max(seaL, this.world.getTerrainInfo(d.gx, d.gz, false).height);
+      if (d.gy < gH + 0.35) {
+        d.gy = gH + 0.35;
+        d.vy = -d.vy * 0.36;
+        d.vx *= 0.68; d.vz *= 0.68;
+        d.rx *= 0.62; d.ry *= 0.62; d.rz *= 0.62;
+      }
+      d.mesh.rotation.x += d.rx * stepDt;
+      d.mesh.rotation.y += d.ry * stepDt;
+      d.mesh.rotation.z += d.rz * stepDt;
+      this.world.toLocal(d.gx, d.gy, d.gz, d.mesh.position);
+      d.trailCd -= stepDt;
+      if (d.trailCd <= 0 && game && game.particles) {
+        d.trailCd = d.flaming ? 0.045 : 0.085;
+        if (d.flaming && d.life > 2.0) {
+          game.particles.emitRGB(d.gx, d.gy, d.gz, (Math.random() - 0.5) * 2.5, 4.5, (Math.random() - 0.5) * 2.5, 1.0, 0.45, 0.08, 1.6, 0.4, 0.65);
+        }
+        game.particles.emitRGB(d.gx, d.gy + 0.3, d.gz, (Math.random() - 0.5) * 2.0, 3.2, (Math.random() - 0.5) * 2.0, 0.16, 0.16, 0.18, 2.2, 1.0, 1.4);
+      }
+    }
   }
 
   // ==========================================================================

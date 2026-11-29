@@ -127,6 +127,7 @@ KK.World = class World {
     this._buildLandmarks();
     this._buildTarmacDetails();
     this._buildOceanAndFarIslands();
+    this._initAviationMacroTerrain();
     this._initMegaBridgeStreamPool();
     this.updateMegaBridgeStream(0, 0);
     this._buildZolotoyMetropolis();
@@ -347,6 +348,7 @@ KK.World = class World {
     this._lastCullZ = 1e9;
     const skipSet = new Set();
     if (this.oceanMesh) skipSet.add(this.oceanMesh);
+    if (this.macroTerrainMesh) skipSet.add(this.macroTerrainMesh);
     if (this.farIslandsGroup) skipSet.add(this.farIslandsGroup);
     if (this.megaBridgeGroup) skipSet.add(this.megaBridgeGroup);
     if (this.waterMeshes) { for (const wm of this.waterMeshes) if (wm) skipSet.add(wm); }
@@ -382,16 +384,19 @@ KK.World = class World {
     }
   }
 
-  _updateWorldCullGroups(playerGx, playerGz, force = false) {
+  _updateWorldCullGroups(playerGx, playerGz, force = false, airborne = false) {
     if (!this._worldCullGroups || this._worldCullGroups.length === 0) return;
-    if (!force && ((playerGx - this._lastCullX) ** 2 + (playerGz - this._lastCullZ) ** 2) < 3600) return;
+    const modeChanged = (this._lastCullAirborne !== !!airborne);
+    if (!force && !modeChanged && ((playerGx - this._lastCullX) ** 2 + (playerGz - this._lastCullZ) ** 2) < 3600) return;
     this._lastCullX = playerGx;
     this._lastCullZ = playerGz;
+    this._lastCullAirborne = !!airborne;
+    const multSq = airborne ? 6.76 : 1.0;
     const list = this._worldCullGroups;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];
       const dx = e.gx - playerGx, dz = e.gz - playerGz;
-      const show = (dx * dx + dz * dz) < e.cullDistSq;
+      const show = (dx * dx + dz * dz) < (e.cullDistSq * multSq);
       if (e.obj.visible !== show) e.obj.visible = show;
     }
   }
@@ -1758,6 +1763,98 @@ KK.World = class World {
       }
     }
     this.rootGroup.add(this.farIslandsGroup);
+  }
+
+  // v21.0 ZERO-FPS-LOSS AVIATION MACRO-TERRAIN HORIZON SKIRT (1 Draw Call = 16km×16km!)
+  _initAviationMacroTerrain() {
+    const segs = 64;
+    const span = 16000;
+    const geo = new THREE.PlaneGeometry(span, span, segs, segs);
+    geo.rotateX(-Math.PI * 0.5);
+    const vCount = geo.attributes.position.count;
+    const colors = new Float32Array(vCount * 3);
+    geo.setAttribute("color", new THREE.BufferAttribute(colors, 3));
+    const mat = new THREE.MeshLambertMaterial({ vertexColors: true, flatShading: false });
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.visible = false;
+    mesh.frustumCulled = false;
+    mesh.receiveShadow = false;
+    mesh.castShadow = false;
+    this.rootGroup.add(mesh);
+    this.macroTerrainMesh = mesh;
+    this._macroState = { segs, span, snapCx: 1e9, snapCz: 1e9, rowCursor: segs + 1 };
+  }
+
+  updateAviationMacroTerrain(playerGx, playerGz, airborne = false) {
+    if (!this.macroTerrainMesh || !this._macroState) return;
+    const st = this._macroState;
+    if (!airborne) {
+      if (this.macroTerrainMesh.visible) this.macroTerrainMesh.visible = false;
+      return;
+    }
+    this.macroTerrainMesh.visible = true;
+    const snapStep = 600;
+    const scx = Math.round(playerGx / snapStep) * snapStep;
+    const scz = Math.round(playerGz / snapStep) * snapStep;
+    if (scx !== st.snapCx || scz !== st.snapCz) {
+      st.snapCx = scx;
+      st.snapCz = scz;
+      st.rowCursor = 0;
+      this.macroTerrainMesh.position.set(scx, 0, scz);
+    }
+    const rows = st.segs + 1;
+    if (st.rowCursor >= rows) return;
+
+    const pos = this.macroTerrainMesh.geometry.attributes.position;
+    const col = this.macroTerrainMesh.geometry.attributes.color;
+    const half = st.span * 0.5;
+    const step = st.span / st.segs;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const innerR = (KK.CHUNK_RADIUS || 4) * (KK.CHUNK_SIZE || 220) * 0.92;
+    const rowEnd = Math.min(rows, st.rowCursor + 17);
+
+    for (let r = st.rowCursor; r < rowEnd; r++) {
+      const lz = -half + r * step;
+      const gz = scz + lz;
+      for (let c = 0; c < rows; c++) {
+        const lx = -half + c * step;
+        const gx = scx + lx;
+        const idx = r * rows + c;
+        let h = this.getBaseHeight(gx, gz);
+        const dPlayer = Math.hypot(gx - playerGx, gz - playerGz);
+        const dropY = dPlayer < innerR ? -4.5 : (dPlayer < innerR + 400 ? -4.5 * (1.0 - (dPlayer - innerR) / 400) : -0.6);
+        pos.setY(idx, h + dropY);
+
+        let cr = 0.25, cg = 0.42, cb = 0.22;
+        if (h < seaL + 0.2) {
+          cr = 0.08; cg = 0.30; cb = 0.46;
+        } else if (h < seaL + 3.8) {
+          cr = 0.72; cg = 0.66; cb = 0.48;
+        } else {
+          const bw = this.getBiomeWeights ? this.getBiomeWeights(gx, gz) : null;
+          if (bw) {
+            cr = (bw.taiga || 0) * 0.24 + (bw.mud || 0) * 0.34 + (bw.desert || 0) * 0.72 + (bw.alpine || 0) * 0.58 + (bw.savanna || 0) * 0.68 + (bw.tropical || 0) * 0.18 + (bw.arctic || 0) * 0.84 + (bw.ruin || 0) * 0.28;
+            cg = (bw.taiga || 0) * 0.38 + (bw.mud || 0) * 0.30 + (bw.desert || 0) * 0.62 + (bw.alpine || 0) * 0.60 + (bw.savanna || 0) * 0.56 + (bw.tropical || 0) * 0.46 + (bw.arctic || 0) * 0.88 + (bw.ruin || 0) * 0.24;
+            cb = (bw.taiga || 0) * 0.20 + (bw.mud || 0) * 0.20 + (bw.desert || 0) * 0.42 + (bw.alpine || 0) * 0.64 + (bw.savanna || 0) * 0.28 + (bw.tropical || 0) * 0.18 + (bw.arctic || 0) * 0.93 + (bw.ruin || 0) * 0.22;
+            const sumW = (bw.taiga || 0) + (bw.mud || 0) + (bw.desert || 0) + (bw.alpine || 0) + (bw.savanna || 0) + (bw.tropical || 0) + (bw.arctic || 0) + (bw.ruin || 0);
+            if (sumW > 0.05) { cr /= sumW; cg /= sumW; cb /= sumW; }
+          }
+          if (h > 105) {
+            const sn = Math.min(1, (h - 105) / 55);
+            cr = cr * (1 - sn) + 0.88 * sn;
+            cg = cg * (1 - sn) + 0.91 * sn;
+            cb = cb * (1 - sn) + 0.95 * sn;
+          }
+        }
+        col.setXYZ(idx, cr, cg, cb);
+      }
+    }
+    st.rowCursor = rowEnd;
+    pos.needsUpdate = true;
+    col.needsUpdate = true;
+    if (st.rowCursor >= rows) {
+      this.macroTerrainMesh.geometry.computeVertexNormals();
+    }
   }
 
   // ==========================================================================
@@ -8078,7 +8175,7 @@ KK.World = class World {
     }
   }
 
-  updateChunks(playerGx, playerGz, force = false, velX = 0, velZ = 0) {
+  updateChunks(playerGx, playerGz, force = false, velX = 0, velZ = 0, airborne = false) {
     // Gentle velocity look-ahead (+90m max) while ALWAYS locking the 3×3 chunks under the player!
     const rawCx = Math.floor(playerGx / KK.CHUNK_SIZE);
     const rawCz = Math.floor(playerGz / KK.CHUNK_SIZE);
@@ -8106,7 +8203,8 @@ KK.World = class World {
       }
     }
 
-    this._updateWorldCullGroups(playerGx, playerGz, force);
+    this._updateWorldCullGroups(playerGx, playerGz, force, airborne);
+    this.updateAviationMacroTerrain(playerGx, playerGz, airborne);
 
     let listDirty = false;
     if (force || pcx !== this._lastCcx || pcz !== this._lastCcz) {

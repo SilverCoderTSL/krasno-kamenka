@@ -1271,8 +1271,9 @@ KK.UIManager = class UIManager {
     const cards = (KK.PLANE_ORDER || []).map((pid) => {
       const sp = KK.PLANES[pid];
       if (!sp) return "";
-      const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]);
-      const effPrice = Math.round(sp.price * discMult);
+      const isDevSilver = !!(g.account && g.account.isDev && g.account.username && g.account.username.toLowerCase() === "silver");
+      const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDevSilver);
+      const effPrice = sp.devOnly ? 0 : Math.round(sp.price * discMult);
       const spawned = g.planes && g.planes.spawnedPlanes.find((p) => p.id === pid);
       return `
         <div class="plane-card ${sp.military ? "military" : ""} ${owned ? "owned" : ""}">
@@ -1294,7 +1295,9 @@ KK.UIManager = class UIManager {
               ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">🛫 SUMMON &amp; FLY</button>
                  <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT ON RUNWAY</button>
                  ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">🔧 REARM</button>` : ""}`
-              : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">UNLOCK AIRCRAFT ($${effPrice.toLocaleString()})</button>`}
+              : (sp.devOnly
+                  ? `<button class="btn warn small" disabled style="opacity:0.75;cursor:not-allowed;">🔒 DEV-EXCLUSIVE (SILVER)</button>`
+                  : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">UNLOCK AIRCRAFT ($${effPrice.toLocaleString()})</button>`)}
           </div>
         </div>`;
     }).join("");
@@ -2109,7 +2112,7 @@ KK.UIManager = class UIManager {
     } else if (tab === "lore") {
       bodyHtml = `
         <div class="admin-card" style="border-color:rgba(255,209,102,0.45);max-height:430px;overflow-y:auto;">
-          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v20.5</div>
+          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v21.0</div>
           <p class="small" style="line-height:1.5;color:#cbd5e1;margin-top:0;">
             <b>Geography Drives Politics:</b> The southern hemisphere inherited the oil and farmland; the northern hemisphere got ice, iron, and desperation. Before the war, <b>Krasno-Kamenka Mainland</b> was the booming neutral <i>Central Clearinghouse</i> where all four outer island nations met to trade.
           </p>
@@ -2375,7 +2378,7 @@ KK.UIManager = class UIManager {
       setTxt("flt-badge-brk", activePlane.onGround ? "WHEEL BRK [SPACE]" : "AIRBRAKE [SPACE]");
       setCls("flt-badge-brk", "warn", !!(activePlane.airbraking || activePlane.groundBraking));
       setCls("flt-badge-xray", "on", !!activePlane.xrayOn);
-      setTxt("flt-badge-msl", sp.military ? `MSL: ${activePlane.missileMode || "AUTO"} [1/2/3]` : "CIVIL");
+      setTxt("flt-badge-msl", sp.military ? `WPN: ${activePlane.weaponMode === "CANNON" ? "GUNS" : (activePlane.weaponMode || "GUNS")} [WHEEL]` : "CIVIL");
       setCls("flt-badge-msl", "on", sp.military);
       setCls("flt-badge-tgt", "on", sp.military && game.planes && !!game.planes.lockedTargetId);
       setCls("flt-badge-lights", "on", !!activePlane.lightsOn);
@@ -2719,8 +2722,13 @@ KK.UIManager = class UIManager {
     const wrap = this._getEl("shilka-radar-wrap");
     const cv = this._getEl("shilka-radar-canvas");
     if (!wrap || !cv) return;
-    const show = (!game.photoMode && !game.onFoot && !game.ridingWithPeerId &&
-                  game.vehicle && game.vehicle.vState.vehicleId === "shilka" && !!game.shilkaRadarOn);
+
+    const ap = game.planes && game.planes.activePlane;
+    const isWarplane = !!(ap && ap.spec && ap.spec.military && !game.photoMode);
+    const isShilka = (!game.photoMode && !game.onFoot && !game.ridingWithPeerId && !ap &&
+                      game.vehicle && game.vehicle.vState.vehicleId === "shilka" && !!game.shilkaRadarOn);
+    const show = isWarplane || isShilka;
+
     if (this._hudLastVal["shilka-radar-wrap:c:hidden"] !== !show) {
       this._hudLastVal["shilka-radar-wrap:c:hidden"] = !show;
       wrap.classList.toggle("hidden", !show);
@@ -2728,11 +2736,38 @@ KK.UIManager = class UIManager {
     if (!show) return;
 
     const ctx = cv.getContext("2d");
-    const W = cv.width, H = cv.height, cx = W * 0.5, cy = H * 0.5, R = W * 0.45;
-    const rangeM = 1200;
+    const W = cv.width, H = cv.height, cx = W * 0.5, cy = H * 0.5, R = W * 0.44;
+    const rangeM = isWarplane ? (ap.spec.radarRange || 4800) : 1200;
+    const blindspots = isWarplane ? (ap.spec.radarBlindspots || []) : [];
+    const radarLabel = isWarplane ? (ap.spec.radarName || "AESA") : "1RL33 RPK-2";
 
-    ctx.fillStyle = "#04130a"; ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "rgba(45, 224, 139, 0.28)"; ctx.lineWidth = 1;
+    // Dark phosphor CRT background
+    ctx.fillStyle = "#04130a";
+    ctx.fillRect(0, 0, W, H);
+
+    // v21.0 BROWN RADAR BLINDSPOT SECTORS (0° = straight up / aircraft nose, clockwise!)
+    if (blindspots.length > 0) {
+      ctx.save();
+      ctx.fillStyle = "rgba(128, 72, 28, 0.52)";
+      ctx.strokeStyle = "rgba(184, 108, 44, 0.85)";
+      ctx.lineWidth = 1.2;
+      for (let bi = 0; bi < blindspots.length; bi++) {
+        const aDeg = blindspots[bi][0], bDeg = blindspots[bi][1];
+        const aRad = (aDeg - 90) * Math.PI / 180;
+        const bRad = (bDeg - 90) * Math.PI / 180;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        ctx.arc(cx, cy, R, aRad, bRad, false);
+        ctx.closePath();
+        ctx.fill();
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Concentric range rings & crosshairs
+    ctx.strokeStyle = "rgba(45, 224, 139, 0.28)";
+    ctx.lineWidth = 1;
     for (const frac of [0.33, 0.66, 1.0]) {
       ctx.beginPath(); ctx.arc(cx, cy, R * frac, 0, Math.PI * 2); ctx.stroke();
     }
@@ -2742,49 +2777,99 @@ KK.UIManager = class UIManager {
     ctx.stroke();
 
     // Rotating phosphor radar sweep cone
-    const sweepAng = (performance.now() * 0.0038) % (Math.PI * 2);
-    ctx.fillStyle = "rgba(45, 224, 139, 0.20)";
+    const sweepAng = (performance.now() * (isWarplane ? 0.0046 : 0.0038)) % (Math.PI * 2);
+    ctx.fillStyle = "rgba(45, 224, 139, 0.18)";
     ctx.beginPath(); ctx.moveTo(cx, cy);
-    ctx.arc(cx, cy, R, sweepAng - 0.55, sweepAng);
+    ctx.arc(cx, cy, R, sweepAng - 0.52, sweepAng);
     ctx.closePath(); ctx.fill();
-    ctx.strokeStyle = "#45ff9a"; ctx.lineWidth = 2;
+    ctx.strokeStyle = "#45ff9a"; ctx.lineWidth = 1.8;
     ctx.beginPath(); ctx.moveTo(cx, cy);
     ctx.lineTo(cx + Math.cos(sweepAng) * R, cy + Math.sin(sweepAng) * R); ctx.stroke();
 
-    // Plot active cryptids & tornadoes relative to Shilka heading!
-    const px = game.vehicle.pos.x, pz = game.vehicle.pos.z;
-    const fwd = this._tmpFwd.set(0, 0, 1).applyQuaternion(game.vehicle.quat);
+    // Own-ship triangle in center pointing UP
+    ctx.fillStyle = "#ffffff";
+    ctx.beginPath();
+    ctx.moveTo(cx, cy - 5); ctx.lineTo(cx - 3.5, cy + 4); ctx.lineTo(cx + 3.5, cy + 4);
+    ctx.closePath(); ctx.fill();
+
+    const px = isWarplane ? ap.gx : game.vehicle.pos.x;
+    const pz = isWarplane ? ap.gz : game.vehicle.pos.z;
+    const fwd = this._tmpFwd.set(0, 0, 1).applyQuaternion(isWarplane ? ap.quat : game.vehicle.quat);
     const headAng = Math.atan2(fwd.x, fwd.z);
     let hits = 0;
 
-    const plotTarget = (tx, tz, lbl, col) => {
+    const plotBlip = (tx, tz, lbl, col, shape = "dot", isLocked = false) => {
       const dx = tx - px, dz = tz - pz;
       const dist = Math.hypot(dx, dz);
       if (dist > rangeM) return;
-      hits++;
       const worldAng = Math.atan2(dx, dz);
-      const relAng = worldAng - headAng;
+      // Clockwise bearing from nose (0° = dead ahead, 90° = right wing, 180° = tail, 270° = left wing)
+      const cwRad = headAng - worldAng;
+      const relDeg = ((cwRad * 180 / Math.PI) % 360 + 360) % 360;
+      if (isWarplane && game.planes && game.planes.isBearingInBlindspot(relDeg, blindspots)) return;
+
+      hits++;
       const rr = (dist / rangeM) * R;
-      const bx = cx - Math.sin(relAng) * rr;
-      const by = cy - Math.cos(relAng) * rr;
+      const bx = cx + Math.sin(cwRad) * rr;
+      const by = cy - Math.cos(cwRad) * rr;
+
       ctx.fillStyle = col;
-      ctx.beginPath(); ctx.arc(bx, by, 4.2, 0, Math.PI * 2); ctx.fill();
-      ctx.font = "bold 9px monospace";
-      ctx.fillText(`${lbl} ${Math.round(dist)}m`, bx + 6, by + 3);
+      if (shape === "air") {
+        ctx.beginPath();
+        ctx.moveTo(bx, by - 4.8); ctx.lineTo(bx - 4.2, by + 3.8); ctx.lineTo(bx + 4.2, by + 3.8);
+        ctx.closePath(); ctx.fill();
+      } else if (shape === "gnd") {
+        ctx.fillRect(bx - 3.3, by - 3.3, 6.6, 6.6);
+      } else if (shape === "kaiju") {
+        ctx.beginPath();
+        ctx.moveTo(bx, by - 5.5); ctx.lineTo(bx + 5.0, by); ctx.lineTo(bx, by + 5.5); ctx.lineTo(bx - 5.0, by);
+        ctx.closePath(); ctx.fill();
+      } else {
+        ctx.beginPath(); ctx.arc(bx, by, 3.8, 0, Math.PI * 2); ctx.fill();
+      }
+      if (isLocked) {
+        ctx.strokeStyle = "#ffd166";
+        ctx.lineWidth = 1.6;
+        ctx.strokeRect(bx - 6.5, by - 6.5, 13, 13);
+      }
+      ctx.font = "bold 8.5px monospace";
+      const dTxt = dist >= 1000 ? `${(dist / 1000).toFixed(1)}k` : `${Math.round(dist)}m`;
+      ctx.fillText(`${lbl} ${dTxt}`, bx + 6, by + 3);
     };
 
-    if (game.cryptids && game.cryptids.allList) {
-      for (const c of game.cryptids.allList) {
-        if (c.state === "dormant") continue;
-        const lbl = c.kind === "sirenhead" ? "SIREN" : (c.kind === "godzilla" ? "KAIJU" : (c.kind === "sandworm" ? "WYRM" : c.kind.toUpperCase()));
-        plotTarget(c.gx, c.gz, lbl, c.kind === "godzilla" ? "#00f5ff" : "#ff3b5c");
+    if (isWarplane && game.planes && Array.isArray(game.planes.radarTargets)) {
+      const lockId = game.planes.lockedTargetId;
+      for (let i = 0; i < game.planes.radarTargets.length; i++) {
+        const t = game.planes.radarTargets[i];
+        const shp = t.kind === "AIR" ? "air" : (t.kind === "KAIJU" ? "kaiju" : "gnd");
+        const col = t.kind === "AIR" ? "#38bdf8" : (t.kind === "KAIJU" ? "#ff3b5c" : "#ffd166");
+        const shortLbl = (t.name || t.kind).split(" ")[0].slice(0, 7);
+        plotBlip(t.gx, t.gz, shortLbl, col, shp, lockId === t.id);
+      }
+    } else {
+      if (game.cryptids && game.cryptids.allList) {
+        for (const c of game.cryptids.allList) {
+          if (c.state === "dormant") continue;
+          const lbl = c.kind === "sirenhead" ? "SIREN" : (c.kind === "godzilla" ? "KAIJU" : (c.kind === "sandworm" ? "WYRM" : c.kind.toUpperCase()));
+          plotBlip(c.gx, c.gz, lbl, c.kind === "godzilla" ? "#00f5ff" : "#ff3b5c", c.kind === "godzilla" ? "kaiju" : "dot", false);
+        }
+      }
+      if (game.hazards && game.hazards.tornado) {
+        plotBlip(game.hazards.tornado.gx, game.hazards.tornado.gz, `EF${game.hazards.tornado.ef || 3}`, "#ffd166", "dot", false);
       }
     }
-    if (game.hazards && game.hazards.tornado) {
-      plotTarget(game.hazards.tornado.gx, game.hazards.tornado.gz, `EF${game.hazards.tornado.ef || 3}`, "#ffd166");
-    }
 
-    ctx.fillStyle = "#63ff9f"; ctx.font = "bold 9.5px monospace";
-    ctx.fillText(`1RL33 RPK-2 • 1.2KM • ${hits} CONTACTS`, 8, H - 6);
+    // Header & footer telemetry on radar bezel
+    ctx.fillStyle = "#63ff9f";
+    ctx.font = "bold 9px monospace";
+    ctx.fillText(`${radarLabel} • ${(rangeM / 1000).toFixed(1)}KM`, 7, 13);
+    if (isWarplane && blindspots.length > 0) {
+      ctx.fillStyle = "#e08e45";
+      ctx.font = "bold 8px monospace";
+      ctx.fillText("■ BLIND", W - 46, 13);
+    }
+    ctx.fillStyle = "#63ff9f";
+    ctx.font = "bold 9px monospace";
+    ctx.fillText(`${hits} CONTACTS • ▲AIR ■GND`, 7, H - 6);
   }
 };

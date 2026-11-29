@@ -198,7 +198,14 @@ KK.WeatherSystem = class WeatherSystem {
       lightMult = Math.min(lightMult, 1.0 - effHurr * 0.74);
     }
 
-    // Dynamic Abyssal Sea Dread atmospheric coupling (giant cryptids looming from mist!)
+    // v21.0 ALTITUDE-AWARE AVIATION VISIBILITY: Thin ground haze cleanly when airborne!
+    if (stormMods && stormMods.airborne && effHurr < 0.25 && this.weather !== "fog") {
+      const agl = Math.max(0, stormMods.agl || 0);
+      const altThin = Math.max(0.24, 0.42 - Math.min(0.18, (agl / 600) * 0.18));
+      fogDensity *= (this.weather === "storm" || this.weather === "rain") ? Math.max(0.55, altThin) : altThin;
+    }
+
+        // Dynamic Abyssal Sea Dread atmospheric coupling (giant cryptids looming from mist!)
     if (seaDread > 0.15) {
       const dreadT = Math.min(1, (seaDread - 0.15) / 0.85);
       this._skyOut.lerp(this._abyssCol, dreadT * 0.52);
