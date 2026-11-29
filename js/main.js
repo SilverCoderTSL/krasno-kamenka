@@ -716,7 +716,7 @@ KK.Game = class Game {
     requestAnimationFrame(this._loop);
 
     setTimeout(() => {
-      this.ui.toast("Krasno-Kamenka Oblast v21.0 ONLINE — Press [O] for Options & Weak-PC Performance Tuning.");
+      this.ui.toast("Krasno-Kamenka Oblast v21.0.1 ONLINE — Press [O] for Options & Weak-PC Performance Tuning.");
     }, 650);
   }
 
@@ -1694,7 +1694,7 @@ KK.Game = class Game {
       } else if (e.button === 2) {
         // AVIATION ORDNANCE + MOUSE LOCK: RMB fires rockets/missiles on military warplanes, or locks mouse on civil planes!
         if (this.planes && this.planes.activePlane) {
-          // v21.0 RMB in planes: single-click does nothing; double-clicking RMB re-centers camera cleanly!
+          // v21.0.1 RMB in planes: single-click does nothing; double-clicking RMB re-centers camera cleanly!
           const nowRmb = performance.now();
           if (this._lastPlaneRmbMs && (nowRmb - this._lastPlaneRmbMs) < 340) {
             this.camOrbitYaw = 0;

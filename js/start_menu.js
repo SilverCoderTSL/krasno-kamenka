@@ -1063,7 +1063,7 @@ KK.StartMenu = class StartMenu {
             </div>
           </div>
           <div class="sm-acc-box small" style="line-height:1.5;">
-            <label class="sm-lbl">v21.0 ONLINE KEYBIND SUMMARY (FULL LIST IN [O] OPTIONS)</label>
+            <label class="sm-lbl">v21.0.1 ONLINE KEYBIND SUMMARY (FULL LIST IN [O] OPTIONS)</label>
             <b>[F]</b> Universal Interact (Garage, Harbor, Airstrip Hangar, Enter/Exit) • <b>Shift+F</b> Force Exit / Parachute Eject<br/>
             <b>[PLANES — SPAWN AT ANY AIRSTRIP [F]]</b> <b>[W/S]</b> Throttle • <b>[←/→]</b> Roll • <b>[↑/↓]</b> Pitch • <b>[A/D]</b> Rudder • <b>[Space]</b> Air/Wheel Brakes • <b>[G]</b> Gear • <b>[B]</b> 5-Flares • <b>[L]</b> Lights • <b>[,]</b> Smoke • <b>[X]</b> X-Ray • <b>[LMB/RMB]</b> Weapons<br/>
             <b>[ON FOOT]</b> <b>[RMB Unarmed]</b> Radial Emotes • <b>[E]</b> Inventory (Equip Mosin &amp; Guns) • <b>[LMB/RMB Armed]</b> Fire / Aim • <b>[R]</b> Reload<br/>

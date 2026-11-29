@@ -1,10 +1,10 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v21.0 ONLINE):
+// js/config.js — KRASNO-KAMENKA OBLAST (v21.0.1 ONLINE):
 // GTA-Oblast Edition — Aviation, Soviet Militsiya Pursuits, Ranks & 42 Achievements
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v21.0";
-KK.VERSION_FULL = "v21.0 ONLINE";
+KK.VERSION = "v21.0.1";
+KK.VERSION_FULL = "v21.0.1 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;

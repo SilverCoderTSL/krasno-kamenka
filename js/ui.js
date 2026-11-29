@@ -2112,7 +2112,7 @@ KK.UIManager = class UIManager {
     } else if (tab === "lore") {
       bodyHtml = `
         <div class="admin-card" style="border-color:rgba(255,209,102,0.45);max-height:430px;overflow-y:auto;">
-          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v21.0</div>
+          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v21.0.1</div>
           <p class="small" style="line-height:1.5;color:#cbd5e1;margin-top:0;">
             <b>Geography Drives Politics:</b> The southern hemisphere inherited the oil and farmland; the northern hemisphere got ice, iron, and desperation. Before the war, <b>Krasno-Kamenka Mainland</b> was the booming neutral <i>Central Clearinghouse</i> where all four outer island nations met to trade.
           </p>
@@ -2405,6 +2405,7 @@ KK.UIManager = class UIManager {
       setTxt("hud-warnings", isStall ? "⚠ STALL WARNING — INCREASE THROTTLE [W] OR PITCH DOWN!" : "");
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activePlane.gx, activePlane.gz);
       this.drawCompassAndRadar(game);
+      this.drawShilkaRadar(game);
       return;
     }
 
@@ -2454,6 +2455,7 @@ KK.UIManager = class UIManager {
       setTxt("hud-warnings", "");
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activeBoat.gx, activeBoat.gz);
       this.drawCompassAndRadar(game);
+      this.drawShilkaRadar(game);
       return;
     }
 
@@ -2734,6 +2736,11 @@ KK.UIManager = class UIManager {
       wrap.classList.toggle("hidden", !show);
     }
     if (!show) return;
+    const wantBottom = isWarplane ? "245px" : "375px";
+    if (this._hudLastVal["shilka-radar-wrap:b"] !== wantBottom) {
+      this._hudLastVal["shilka-radar-wrap:b"] = wantBottom;
+      wrap.style.bottom = wantBottom;
+    }
 
     const ctx = cv.getContext("2d");
     const W = cv.width, H = cv.height, cx = W * 0.5, cy = H * 0.5, R = W * 0.44;
@@ -2745,7 +2752,7 @@ KK.UIManager = class UIManager {
     ctx.fillStyle = "#04130a";
     ctx.fillRect(0, 0, W, H);
 
-    // v21.0 BROWN RADAR BLINDSPOT SECTORS (0° = straight up / aircraft nose, clockwise!)
+    // v21.0.1 BROWN RADAR BLINDSPOT SECTORS (0° = straight up / aircraft nose, clockwise!)
     if (blindspots.length > 0) {
       ctx.save();
       ctx.fillStyle = "rgba(128, 72, 28, 0.52)";
