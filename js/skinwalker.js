@@ -296,8 +296,18 @@ KK.SkinwalkerManager = class SkinwalkerManager {
     const ov = document.getElementById("skinwalker-overlay");
     if (this.spawnCooldown > 0) this.spawnCooldown = Math.max(0, this.spawnCooldown - dt);
 
+    const inPlane = !!(game && ((game.planes && game.planes.activePlane) || game.ridingPlanePeerId));
     const px = vehicle.pos.x, py = vehicle.pos.y, pz = vehicle.pos.z;
     this._updateRemoteAndBroadcast(dt, px, pz, hazards, audio, game);
+    if (inPlane) {
+      this.isGrabbing = false;
+      if (ov) ov.classList.remove("active");
+      if (this.state === "grab" || this.state === "stalk" || this.state === "disguised") {
+        this.state = "dormant";
+        this.mesh.visible = false;
+      }
+      return;
+    }
     const bw = this.world.getBiomeWeights(px, pz);
     const inWoods = (bw.taiga > 0.30 || bw.rust > 0.35);
     const inSanctuary = (game.clarksonFarm && game.clarksonFarm.isInsideSanctuary(px, pz, 30)) ||

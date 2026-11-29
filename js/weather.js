@@ -29,16 +29,30 @@ KK.WeatherSystem = class WeatherSystem {
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e0, 1.3);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 1024;
-    this.sunLight.shadow.mapSize.height = 1024;
-    this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 260;
+    this.sunLight.shadow.mapSize.width = 2048;
+    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.camera.near = 10;
+    this.sunLight.shadow.camera.far = 280;
     const d = 85;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.0005;
+    this.sunLight.shadow.bias = -0.00025;
+    this.sunLight.shadow.normalBias = 0.05;
+    this._sunDir = new THREE.Vector3();
+    this._sunRight = new THREE.Vector3();
+    this._sunUp = new THREE.Vector3();
+    this._worldUp = new THREE.Vector3(0, 1, 0);
+    this._sunColDay = new THREE.Color(0xfff5e4);
+    this._sunColGold = new THREE.Color(0xffb870);
+    this._sunColDusk = new THREE.Color(0xff7e4a);
+    this._sunColNight = new THREE.Color(0x5c7ca8);
+    this._sunColOut = new THREE.Color(0xfff5e4);
+    this._gndColDay = new THREE.Color(0x3b352a);
+    this._gndColTwi = new THREE.Color(0x4a3128);
+    this._gndColHurr = new THREE.Color(0x16242b);
+    this._gndColOut = new THREE.Color(0x3b352a);
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
 
@@ -258,16 +272,44 @@ KK.WeatherSystem = class WeatherSystem {
     const isHurricaneWeather = (this.weather === "hurricane");
     const effHurr = inEye ? 0 : Math.max(isHurricaneWeather ? 0.78 : 0, hIntensity);
 
-    // Snap sun shadow frustum to texel grid (~0.5m) to eliminate shadow swimming & keep 30Hz shadow updates rock-solid!
-    const snapX = Math.round(focusLocalPos.x * 2) * 0.5;
-    const snapY = Math.round(focusLocalPos.y * 2) * 0.5;
-    const snapZ = Math.round(focusLocalPos.z * 2) * 0.5;
-    this.sunLight.target.position.set(snapX, snapY, snapZ);
-    const orbitDist = 115;
-    if (sunY >= -0.05) {
-      this.sunLight.position.set(snapX + sunX * orbitDist, snapY + Math.max(8, sunY * orbitDist), snapZ + sunZ * orbitDist);
-    } else {
-      this.sunLight.position.set(snapX - sunX * orbitDist, snapY + Math.max(12, -sunY * orbitDist), snapZ - sunZ * orbitDist);
+    // Global-phase-locked light-space texel snapping: eliminates shadow swimming, bounce shimmer & 450m origin-shift pops!
+    const isDayArc = (sunY >= -0.05);
+    const rawX = isDayArc ? sunX : -sunX;
+    const rawY = isDayArc ? Math.max(0.18, sunY) : Math.max(0.22, -sunY);
+    const rawZ = isDayArc ? sunZ : -sunZ;
+    this._sunDir.set(rawX, rawY, rawZ).normalize();
+
+    if (!stormMods || stormMods.updateShadow !== false) {
+      const mapRes = (this.sunLight.shadow && this.sunLight.shadow.mapSize.width) || 1024;
+      const frustumW = this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left;
+      const texelSize = frustumW / mapRes;
+
+      this._sunRight.crossVectors(this._worldUp, this._sunDir).normalize();
+      this._sunUp.crossVectors(this._sunDir, this._sunRight).normalize();
+
+      const ox = (stormMods && typeof stormMods.originX === "number") ? stormMods.originX : 0;
+      const oz = (stormMods && typeof stormMods.originZ === "number") ? stormMods.originZ : 0;
+      const fgx = (stormMods && typeof stormMods.focusGx === "number") ? stormMods.focusGx : focusLocalPos.x;
+      const fgy = (stormMods && typeof stormMods.focusGy === "number") ? stormMods.focusGy : focusLocalPos.y;
+      const fgz = (stormMods && typeof stormMods.focusGz === "number") ? stormMods.focusGz : focusLocalPos.z;
+
+      const uG = Math.round((fgx * this._sunRight.x + fgy * this._sunRight.y + fgz * this._sunRight.z) / texelSize) * texelSize;
+      const vG = Math.round((fgx * this._sunUp.x + fgy * this._sunUp.y + fgz * this._sunUp.z) / texelSize) * texelSize;
+      const wG = Math.round((fgx * this._sunDir.x + fgy * this._sunDir.y + fgz * this._sunDir.z) / texelSize) * texelSize;
+
+      const tx = (this._sunRight.x * uG + this._sunUp.x * vG + this._sunDir.x * wG) - ox;
+      const ty = (this._sunRight.y * uG + this._sunUp.y * vG + this._sunDir.y * wG);
+      const tz = (this._sunRight.z * uG + this._sunUp.z * vG + this._sunDir.z * wG) - oz;
+
+      const orbitDist = 115;
+      this.sunLight.target.position.set(tx, ty, tz);
+      this.sunLight.position.set(
+        tx + this._sunDir.x * orbitDist,
+        ty + this._sunDir.y * orbitDist,
+        tz + this._sunDir.z * orbitDist
+      );
+      this.sunLight.target.updateMatrixWorld();
+      this.sunLight.updateMatrixWorld();
     }
 
     const skyBlocked = !inEye && (this.weather === "storm" || this.weather === "fog" || effHurr > 0.35);
@@ -400,12 +442,23 @@ KK.WeatherSystem = class WeatherSystem {
       this._fogSmooth += (fogDensity - this._fogSmooth) * Math.min(1, dt * 1.6);
       this.scene.fog.density = this._fogSmooth;
       this.sunLight.intensity = sunInt + this.lightningFlash * 2.2;
-      // Richer golden-hour sunset/sunrise directional warmth & twilight bounce!
-      const goldenHex = sunY > 0.20 ? 0xfff5e4 : (sunY > 0.03 ? 0xffb870 : (sunY > -0.06 ? 0xff7e4a : 0x5c7ca8));
-      this.sunLight.color.setHex(goldenHex);
+      // Smooth zero-GC golden-hour/twilight color lerping (eliminates sudden dawn/dusk lighting pops!)
+      if (sunY >= 0.03) {
+        const tG = Math.max(0, Math.min(1, (sunY - 0.03) / 0.22));
+        this._sunColOut.copy(this._sunColGold).lerp(this._sunColDay, tG);
+      } else if (sunY >= -0.06) {
+        const tD = Math.max(0, Math.min(1, (sunY + 0.06) / 0.09));
+        this._sunColOut.copy(this._sunColDusk).lerp(this._sunColGold, tD);
+      } else {
+        const tN = Math.max(0, Math.min(1, (sunY + 0.16) / 0.10));
+        this._sunColOut.copy(this._sunColNight).lerp(this._sunColDusk, tN);
+      }
+      this.sunLight.color.copy(this._sunColOut);
       this.hemiLight.intensity = (0.10 + dayFactor * 0.55) * lightMult + this.lightningFlash * 0.6;
       this.hemiLight.color.copy(this._skyOut);
-      this.hemiLight.groundColor.setHex(effHurr > 0.35 ? 0x16242b : (twilight > 0.35 ? 0x4a3128 : 0x3b352a));
+      this._gndColOut.copy(this._gndColDay).lerp(this._gndColTwi, Math.min(1, twilight));
+      if (effHurr > 0.05) this._gndColOut.lerp(this._gndColHurr, Math.min(1, effHurr));
+      this.hemiLight.groundColor.copy(this._gndColOut);
     }
 
     this._updateSimpleClouds(dt, focusLocalPos, dayFactor, twilight, effHurr, inEye, stormMods);

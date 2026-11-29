@@ -4618,6 +4618,8 @@ KK.PlaneManager = class PlaneManager {
         this.sharedLandingLight.position.y + (this._tmpFwd.y - this._tmpUp.y * 0.18) * 140,
         this.sharedLandingLight.position.z + (this._tmpFwd.z - this._tmpUp.z * 0.18) * 140
       );
+      this.sharedLandingTarget.updateMatrixWorld();
+      this.sharedLandingLight.updateMatrixWorld();
       this.sharedLandingLight.intensity = 10.5;
     } else if (this.sharedLandingLight.intensity > 0) {
       this.sharedLandingLight.intensity = 0;

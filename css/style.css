@@ -6,7 +6,7 @@ html, body { width: 100%; height: 100%; overflow: hidden; background: #0b0f14; c
 .muted { color: #95a5b8; }
 
 #hud-top { position: fixed; top: 10px; left: 12px; right: 12px; display: flex; justify-content: space-between; align-items: flex-start; pointer-events: none; z-index: 10; gap: 10px; }
-.hud-panel { background: rgba(12, 17, 24, 0.78); border: 1px solid rgba(110, 145, 180, 0.35); border-radius: 8px; padding: 8px 12px; backdrop-filter: blur(5px); pointer-events: auto; }
+.hud-panel { background: rgba(12, 17, 24, 0.86); border: 1px solid rgba(110, 145, 180, 0.38); border-radius: 8px; padding: 8px 12px; pointer-events: auto; }
 .hud-top-left { display: flex; flex-direction: column; gap: 5px; min-width: 265px; }
 .title-line { display: flex; align-items: center; gap: 8px; font-weight: 800; letter-spacing: 0.5px; color: #ffd166; font-size: 14px; }
 .cash-badge { background: #143625; border: 1px solid #2de08b; color: #6be89b; padding: 2px 8px; border-radius: 5px; font-family: monospace; font-weight: 700; font-size: 14px; }
@@ -216,11 +216,11 @@ h4 { font-size: 12px; font-family: monospace; color: #00e5ff; margin-bottom: 8px
   position: fixed; inset: 0; pointer-events: none; z-index: 8;
   background: radial-gradient(circle at 50% 45%, rgba(16, 115, 168, 0.36) 0%, rgba(7, 56, 98, 0.72) 100%);
   box-shadow: inset 0 0 90px rgba(0, 175, 235, 0.45);
-  backdrop-filter: blur(1.5px);
-  opacity: 0; transition: opacity 0.22s ease;
+  backdrop-filter: none;
+  opacity: 0; visibility: hidden; transition: opacity 0.22s ease, visibility 0.22s ease;
   display: flex; align-items: flex-end; justify-content: center; padding-bottom: 205px;
 }
-.underwater-overlay.active { opacity: 1; }
+.underwater-overlay.active { opacity: 1; visibility: visible; backdrop-filter: blur(1.5px); }
 .underwater-overlay span {
   font-family: monospace; font-size: 13px; font-weight: 800; letter-spacing: 3px;
   color: rgba(180, 240, 255, 0.85); text-shadow: 0 2px 8px rgba(0,0,0,0.8);
@@ -485,12 +485,24 @@ body.photo-mode .controls-hint {
   display: none !important;
 }
 .shilka-radar-wrap {
-  position: fixed; right: 18px !important; bottom: 375px !important; z-index: 20;
-  border: 2px solid #2de08b; border-radius: 50%; overflow: hidden;
-  box-shadow: 0 0 22px rgba(45, 224, 139, 0.35);
-  background: #04130a; pointer-events: none;
+  position: fixed; right: 18px; bottom: 252px; z-index: 28;
+  display: flex; flex-direction: column; align-items: center; gap: 3px;
+  pointer-events: none;
 }
-.shilka-radar-wrap canvas { display: block; border-radius: 50%; }
+.shilka-radar-wrap.hidden { display: none !important; }
+.shilka-radar-wrap canvas {
+  display: block; border-radius: 50%;
+  border: 2px solid #2de08b;
+  box-shadow: 0 0 22px rgba(45, 224, 139, 0.38);
+  background: #04130a;
+}
+.shilka-radar-hdr, .shilka-radar-ftr {
+  font-family: monospace; font-size: 10px; font-weight: 800; letter-spacing: 0.4px;
+  color: #63ff9f; background: rgba(4, 19, 10, 0.88);
+  border: 1px solid rgba(45, 224, 139, 0.55); border-radius: 999px;
+  padding: 2px 9px; white-space: nowrap;
+  text-shadow: 0 0 6px rgba(45, 224, 139, 0.55);
+}
 
 
 /* v14.0A Atmospheric Starting Menu Overlay */

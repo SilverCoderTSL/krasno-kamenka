@@ -46,7 +46,7 @@ KK.Game = class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this._shadowFrame = 0;
@@ -93,7 +93,9 @@ KK.Game = class Game {
     this._tmpLookLocal = new THREE.Vector3();
     this._tmpMuzzle = new THREE.Vector3();
     this._tmpBarrelDir = new THREE.Vector3();
-    this._shadowStride = 3;
+    this._shadowStride = 1;
+    this._forceShadowUpdate = true;
+    this._highAltShadowOff = false;
     this._gunRecoilKick = 0;
     this._driveSwayX = 0;
 
@@ -796,9 +798,10 @@ KK.Game = class Game {
       this.setGraphicsPreset(this.gfxPreset, true);
     } else if (hasCustomPerf) {
       if (this.world) this.world.gfxPreset = this.gfxPreset;
-      if (this.gfxPreset === "potato") { KK.CHUNK_RADIUS = 1; this._shadowStride = 4; }
-      else if (this.gfxPreset === "low") { KK.CHUNK_RADIUS = 2; this._shadowStride = 4; }
-      else if (this.gfxPreset === "med") { KK.CHUNK_RADIUS = 3; this._shadowStride = 4; }
+      if (this.gfxPreset === "potato") { KK.CHUNK_RADIUS = 1; this._shadowStride = 2; }
+      else if (this.gfxPreset === "low") { KK.CHUNK_RADIUS = 2; this._shadowStride = 2; }
+      else if (this.gfxPreset === "med") { KK.CHUNK_RADIUS = 3; this._shadowStride = 2; }
+      else { this._shadowStride = 1; }
       this._applyPerfOpts(true);
     } else if (this.gfxPreset && this.gfxPreset !== "high") {
       this.setGraphicsPreset(this.gfxPreset, true);
@@ -5419,7 +5422,8 @@ KK.Game = class Game {
       this.particles.setQuality("low");
     } else if (p === "med") {
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true, ambience: true });
-      this._shadowStride = 4;
+      this._shadowStride = 2;
+      this._forceShadowUpdate = true;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
@@ -5428,9 +5432,10 @@ KK.Game = class Game {
       this.particles.setQuality("med");
     } else {
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true, ambience: true });
-      this._shadowStride = 3;
+      this._shadowStride = 1;
+      this._forceShadowUpdate = true;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
-        this.weather.sunLight.shadow.mapSize.set(1024, 1024);
+        this.weather.sunLight.shadow.mapSize.set(2048, 2048);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
       }
       KK.CHUNK_RADIUS = 3;
@@ -9020,6 +9025,15 @@ KK.Game = class Game {
     if (shift) {
       this.camPosSmooth.x += shift.dx; this.camPosSmooth.z += shift.dz;
       if (postPlaneNow && postPlaneNow.mesh) this.world.toLocal(postPlaneNow.gx, postPlaneNow.gy, postPlaneNow.gz, postPlaneNow.mesh.position);
+      if (this.planes && this.planes.sharedLandingLight && this.planes.sharedLandingTarget) {
+        this.planes.sharedLandingLight.position.x += shift.dx;
+        this.planes.sharedLandingLight.position.z += shift.dz;
+        this.planes.sharedLandingTarget.position.x += shift.dx;
+        this.planes.sharedLandingTarget.position.z += shift.dz;
+        this.planes.sharedLandingTarget.updateMatrixWorld();
+        this.planes.sharedLandingLight.updateMatrixWorld();
+      }
+      this._forceShadowUpdate = true;
     }
     const focusVx = postPlaneNow ? postPlaneNow.vx : (ridingPlaneEntry ? ridingPlaneEntry.vx : (activeBoatNow ? activeBoatNow.vx : (this.onFoot ? 0 : this.vehicle.vel.x)));
     const focusVz = postPlaneNow ? postPlaneNow.vz : (ridingPlaneEntry ? ridingPlaneEntry.vz : (activeBoatNow ? activeBoatNow.vz : (this.onFoot ? 0 : this.vehicle.vel.z)));
@@ -9511,9 +9525,24 @@ KK.Game = class Game {
         this.audio.playImpact(0.9);
         this.ui.toast(`SMASH!! You hit a ${animalName} at ${Math.round(hitKmh)} km/h! Radiator -${Math.round(dmg)}%!`, true);
       }
-    }, { x: this.cryptids.sirenhead.gx, z: this.cryptids.sirenhead.gz }, activeBoatNow ? { x: activeBoatNow.gx, z: activeBoatNow.gz } : null, !!(postPlaneNow && (postPlaneNow.agl || 0) > 85));
+    }, { x: this.cryptids.sirenhead.gx, z: this.cryptids.sirenhead.gz }, activeBoatNow ? { x: activeBoatNow.gx, z: activeBoatNow.gz } : null, inAviationNow);
 
     const focusLocal = this.world.toLocal(focusGx, focusGy, focusGz, this._tmpFocusLocal);
+    const curAgl = postPlaneNow ? (postPlaneNow.agl || 0) : (ridingPlaneEntry ? Math.max(0, (ridingPlaneEntry.gy || 0) - (KK.SEA_LEVEL || -32)) : 0);
+    // Clean hysteresis for high-altitude shadow disable (prevents frozen stale shadows projecting onto aircraft wings!)
+    const wantHighAltOff = !!(inAviationNow && (this._highAltShadowOff ? curAgl > 90 : curAgl > 110));
+    if (wantHighAltOff !== this._highAltShadowOff) {
+      this._highAltShadowOff = wantHighAltOff;
+      if (this.weather && this.weather.sunLight) {
+        this.weather.sunLight.castShadow = !wantHighAltOff;
+      }
+      if (!wantHighAltOff) this._forceShadowUpdate = true;
+    }
+    const sStride = this._shadowStride || 1;
+    this._shadowFrame = ((this._shadowFrame || 0) + 1) % sStride;
+    const shouldUpdateShadow = !!(this.renderer.shadowMap.enabled && !this._highAltShadowOff && (this._shadowFrame === 0 || this._forceShadowUpdate));
+    this._forceShadowUpdate = false;
+
     const stormMods = {
       hurricaneIntensity: hEff ? (hEff.intensity || 0) : 0,
       inEye: !!(hEff && hEff.inEye),
@@ -9521,11 +9550,13 @@ KK.Game = class Game {
       windX: hEff ? (hEff.windX || 0) : 0,
       windZ: hEff ? (hEff.windZ || 0) : 0,
       airborne: inAviationNow,
-      agl: postPlaneNow ? (postPlaneNow.agl || 0) : (ridingPlaneEntry ? Math.max(0, (ridingPlaneEntry.gy || 0) - (KK.SEA_LEVEL || -32)) : 0),
+      agl: curAgl,
       focusGx,
+      focusGy,
       focusGz,
       originX: this.world.originX,
-      originZ: this.world.originZ
+      originZ: this.world.originZ,
+      updateShadow: shouldUpdateShadow
     };
     this.weather.update(dt, focusLocal, this.audio, stormMods);
     this.hazards.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.boats);
@@ -9539,9 +9570,9 @@ KK.Game = class Game {
     if (this.aiFortress) this.aiFortress.update(dt, this);
     if (this.savannaMechas) {
       this.savannaMechas.update(dt, focusGx, focusGz, this.oceanCryptids, this.particles, this.audio, this.ui, this.network);
-      if (this.savannaMechas.cameraShakeOut > 0) this.cameraShake = Math.max(this.cameraShake, this.savannaMechas.cameraShakeOut);
-      // v18.3 Solid Mecha Collision + Cartoonish 10-Second Foot Squash & Elastic Boing Rebound!
-      if (!this.ridingWithPeerId && !(this.boats && this.boats.activeBoat)) {
+      if (!inAviationNow && this.savannaMechas.cameraShakeOut > 0) this.cameraShake = Math.max(this.cameraShake, this.savannaMechas.cameraShakeOut);
+      // v18.3 Solid Mecha Collision + Cartoonish 10-Second Foot Squash & Elastic Boing Rebound! (Ground only — never squashes aircraft!)
+      if (!inAviationNow && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat)) {
         const mCol = this.savannaMechas.resolveVehicleCollision(this.vehicle, this.onFoot, this.playerFoot, this.audio, this.ui);
         if (mCol && mCol.squashed && this.mechaSquashTimer <= 0) {
           this.mechaSquashTimer = 10.0;
@@ -10394,11 +10425,8 @@ KK.Game = class Game {
     }
     this._hudAccum += dt;
     if (this._hudAccum >= 0.05) { this._hudAccum = 0; this.ui.updateHUD(this); }
-    // Dynamic shadow-map stride (30Hz HIGH / 15Hz MED / OFF LOW+POTATO)
-    const sStride = this._shadowStride || 3;
-    this._shadowFrame = ((this._shadowFrame || 0) + 1) % sStride;
-    const skipHighAltShadow = !!(postPlaneNow && (postPlaneNow.agl || 0) > 95);
-    if (this.renderer.shadowMap.enabled && !skipHighAltShadow && this._shadowFrame === 0) {
+    // Synchronized shadow-map refresh (exact lockstep with weather.update sunLight snapping — zero jitter!)
+    if (shouldUpdateShadow) {
       this.renderer.shadowMap.needsUpdate = true;
     }
     this.renderer.render(this.scene, this.camera);

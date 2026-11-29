@@ -419,14 +419,16 @@ KK.HazardManager = class HazardManager {
   }
 
   _collectAllPlayers(vehicle, network) {
+    const localInPlane = !!(typeof window !== "undefined" && window.__GAME__ && ((window.__GAME__.planes && window.__GAME__.planes.activePlane) || window.__GAME__.ridingPlanePeerId));
     const list = [{
       isLocal: true,
+      isPlane: localInPlane,
       callsign: network ? network.callsign : "HOST",
       x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z
     }];
     if (network && network.remotePlayers) {
       for (const rp of network.remotePlayers.values()) {
-        list.push({ isLocal: false, callsign: rp.callsign || rp.peerId, x: rp.gx, y: rp.gy, z: rp.gz });
+        list.push({ isLocal: false, isPlane: !!(rp.plane && rp.plane.id), callsign: rp.callsign || rp.peerId, x: rp.gx, y: rp.gy, z: rp.gz });
       }
     }
     return list;
@@ -543,6 +545,7 @@ KK.HazardManager = class HazardManager {
   }
 
   update(dt, vehicle, weatherSys, particles, audio, ui, network, boats = null) {
+    const inActivePlane = !!(typeof window !== "undefined" && window.__GAME__ && ((window.__GAME__.planes && window.__GAME__.planes.activePlane) || window.__GAME__.ridingPlanePeerId));
     const px = vehicle.pos.x, py = vehicle.pos.y, pz = vehicle.pos.z;
     const b = this.world.getBiomeWeights(px, pz);
     const isAuth = (!network || network.mode === "offline" || network.isHost);
@@ -631,7 +634,7 @@ KK.HazardManager = class HazardManager {
       const gh = this.world.getTerrainInfo(lb.gx, lb.gz, false).height;
       const dVeh = Math.hypot(lb.gx - px, lb.gz - pz);
       if (lb.gy <= gh + 0.5 || lb.life <= 0) {
-        if (dVeh < 9.5) {
+        if (!inActivePlane && dVeh < 9.5) {
           audio.playImpact(0.95);
           const ang = Math.atan2(px - lb.gx, pz - lb.gz);
           const lvScale = vehicle.spec.isSchreckensfurst ? 0.16 : (vehicle.spec.isTracked ? 0.28 : 1.0);
@@ -687,7 +690,6 @@ KK.HazardManager = class HazardManager {
       const gh = this.world.getTerrainInfo(rk.gx, rk.gz, false).height + rk.radius * 0.5;
       if (rk.gy < gh) { rk.gy = gh; rk.vy = Math.abs(rk.vy) * 0.45 + 1.5; }
       this.world.toLocal(rk.gx, rk.gy, rk.gz, rk.mesh.position);
-      const inActivePlane = !!(window.__GAME__ && window.__GAME__.planes && window.__GAME__.planes.activePlane);
       if (!inActivePlane && Math.hypot(rk.gx - px, rk.gz - pz) < rk.radius + 2.2 && Math.abs(rk.gy - (py + 1.0)) < 2.6) {
         audio.playImpact(0.95);
         const rkArmor = vehicle.spec.isSchreckensfurst ? 0.14 : (vehicle.spec.isTracked ? 0.24 : 1.0);
@@ -706,7 +708,7 @@ KK.HazardManager = class HazardManager {
     // ------------------------------------------------------------------------
     if (isAuth) {
       const allP = this._collectAllPlayers(vehicle, network);
-      const snowPlayers = allP.filter((pl) => pl.y > 150 || (this.world.getBiomeWeights(pl.x, pl.z).mountains > 0.42 && weatherSys.weather === "snow"));
+      const snowPlayers = allP.filter((pl) => !pl.isPlane && (pl.y > 150 || (this.world.getBiomeWeights(pl.x, pl.z).mountains > 0.42 && weatherSys.weather === "snow")));
       if (snowPlayers.length > 0) {
         this.avalancheTimer -= dt;
         if (this.avalancheTimer <= 0) {
@@ -755,7 +757,7 @@ KK.HazardManager = class HazardManager {
       if (av.gy < gh) { av.gy = gh; av.vy = 1.2; }
       this.world.toLocal(av.gx, av.gy, av.gz, av.mesh.position);
       if (Math.random() < 0.4) particles.emitFrostOrSand(av.gx, av.gy, av.gz, true, 1);
-      if (Math.hypot(av.gx - px, av.gz - pz) < av.radius + 2.5 && Math.abs(av.gy - (py + 1.0)) < 3.2) {
+      if (!inActivePlane && Math.hypot(av.gx - px, av.gz - pz) < av.radius + 2.5 && Math.abs(av.gy - (py + 1.0)) < 3.2) {
         audio.playImpact(0.75);
         const avScale = vehicle.spec.isSchreckensfurst ? 0.14 : (vehicle.spec.isTracked ? 0.24 : 1.0);
         vehicle.applyExternalImpulse(av.vx * 0.55 * avScale, 3.2 * avScale, av.vz * 0.55 * avScale, (Math.random() - 0.5) * 3.0 * avScale);
@@ -845,7 +847,7 @@ KK.HazardManager = class HazardManager {
       if (dTor < 220 && Math.random() < 0.55) {
         particles.emitCrashBurst(this.tornado.gx + (Math.random() - 0.5) * 14, tGround + 1.5, this.tornado.gz + (Math.random() - 0.5) * 14, 0.5, "gravel", weatherSys.weather);
       }
-      if (dTor < 88) {
+      if (!inActivePlane && dTor < 88) {
         const pull = Math.pow(1 - dTor / 88, 1.5);
         const massResist = Math.min(1.3, 2100 / Math.max(950, vehicle.getTotalMassKg()));
         const dx = (this.tornado.gx - px) / Math.max(1, dTor);

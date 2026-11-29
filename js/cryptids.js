@@ -966,12 +966,21 @@ KK.CryptidManager = class CryptidManager {
 
   _collectPlayers(vehicle, remotePlayersMap, planesSys = null) {
     const ap = (planesSys && planesSys.activePlane) ? planesSys.activePlane : null;
+    const gRef = (typeof window !== "undefined") ? window.__GAME__ : null;
+    const ridingPlanePeer = (!ap && gRef && gRef.ridingPlanePeerId && remotePlayersMap) ? remotePlayersMap.get(gRef.ridingPlanePeerId) : null;
+    const ridingPlaneData = (ridingPlanePeer && ridingPlanePeer.plane && ridingPlanePeer.plane.id) ? ridingPlanePeer.plane : null;
     const list = [ap ? {
       isLocal: true, isPlane: true, plane: ap,
       x: ap.gx, y: ap.gy, z: ap.gz,
       vx: ap.vx || 0, vy: ap.vy || 0, vz: ap.vz || 0,
       speedKmh: ap.speedKmh || 0, engineRunning: (ap.fuel || 0) > 0,
       headlights: !!ap.lightsOn, lightbar: false, hornActive: false
+    } : ridingPlaneData ? {
+      isLocal: true, isPlane: true, plane: null,
+      x: ridingPlaneData.x, y: ridingPlaneData.y, z: ridingPlaneData.z,
+      vx: ridingPlaneData.vx || 0, vy: ridingPlaneData.vy || 0, vz: ridingPlaneData.vz || 0,
+      speedKmh: Math.hypot(ridingPlaneData.vx || 0, ridingPlaneData.vy || 0, ridingPlaneData.vz || 0) * 3.6,
+      engineRunning: true, headlights: !!ridingPlaneData.lgt, lightbar: false, hornActive: false
     } : {
       isLocal: true, isPlane: false, x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z,
       vx: vehicle.vel.x, vy: vehicle.vel.y || 0, vz: vehicle.vel.z,
@@ -1101,7 +1110,8 @@ KK.CryptidManager = class CryptidManager {
       this.world.toLocal(pr.gx, pr.gy, pr.gz, pr.mesh.position);
       const dHit = Math.hypot(pr.gx - px, pr.gz - pz);
       const groundH = this.world.getTerrainInfo(pr.gx, pr.gz, false).height;
-      if (!apNow && dHit < 2.9 && Math.abs(pr.gy - (py + 1.0)) < 2.4) {
+      const localRidingPlane = !!(typeof window !== "undefined" && window.__GAME__ && window.__GAME__.ridingPlanePeerId);
+      if (!apNow && !localRidingPlane && dHit < 2.9 && Math.abs(pr.gy - (py + 1.0)) < 2.4) {
         audio.playImpact(0.82);
         vehicle.applyExternalImpulse(pr.vx * 0.45, 5.5, pr.vz * 0.45, (Math.random() - 0.5) * 3.0);
         particles.emitCrashBurst(pr.gx, pr.gy, pr.gz, 0.7, pr.kind === "ice" ? "snow" : "gravel", weatherSys.weather);
@@ -1117,7 +1127,8 @@ KK.CryptidManager = class CryptidManager {
     // 1. SIREN HEAD: dormant -> distant_broadcast -> stalk -> strike (185 km/h!) -> flee
     const sh = this.sirenhead;
     if (sh.dormantCd > 0) sh.dormantCd -= dt;
-    const shPick = this._nearestPlayerIn(players, sh.gx, sh.gz, (p) => this.world.getBiomeWeights(p.x, p.z).taiga > 0.44 && this._isLandSafe(p.x, p.z, 5.0, 4.0));
+    // Ground cryptid: NEVER targets players in planes!
+    const shPick = this._nearestPlayerIn(players, sh.gx, sh.gz, (p) => !p.isPlane && this.world.getBiomeWeights(p.x, p.z).taiga > 0.44 && this._isLandSafe(p.x, p.z, 5.0, 4.0));
 
     if (sh.state === "dormant") {
       if (sh.dormantCd <= 0 && shPick.player) {
@@ -1125,7 +1136,7 @@ KK.CryptidManager = class CryptidManager {
         if (sh.spawnCheckCd <= 0) {
           sh.spawnCheckCd = 28.0;
           if (Math.random() < 0.42) {
-            const tgt = this._randomPlayerIn(players, (p) => this.world.getBiomeWeights(p.x, p.z).taiga > 0.44 && this._isLandSafe(p.x, p.z, 5.0, 4.0)) || shPick.player;
+            const tgt = this._randomPlayerIn(players, (p) => !p.isPlane && this.world.getBiomeWeights(p.x, p.z).taiga > 0.44 && this._isLandSafe(p.x, p.z, 5.0, 4.0)) || shPick.player;
             // If player is cruising fast (>30 km/h), manifest AHEAD of their travel path so they drive into the ambush!
             const spd = Math.hypot(tgt.vx || 0, tgt.vz || 0);
             let ang = Math.random() * Math.PI * 2;
@@ -1313,7 +1324,8 @@ KK.CryptidManager = class CryptidManager {
     // 4. SANDWYRM: submerged -> tremor -> stalk -> erupt -> flee
     const swm = this.sandworm;
     if (swm.dormantCd > 0) swm.dormantCd -= dt;
-    const swPick = this._nearestPlayerIn(players, swm.gx, swm.gz, (p) => this.world.getBiomeWeights(p.x, p.z).desert > 0.40);
+    // Ground cryptid: NEVER targets players in planes!
+    const swPick = this._nearestPlayerIn(players, swm.gx, swm.gz, (p) => !p.isPlane && this.world.getBiomeWeights(p.x, p.z).desert > 0.40);
 
     if (swm.state === "burrow") {
       swm.burrowTimer = (swm.burrowTimer || 0) - dt;
@@ -1346,7 +1358,7 @@ KK.CryptidManager = class CryptidManager {
       if (swm.eruptTimer <= 0) { swm.state = "flee"; swm.fleeTimer = 16; }
     } else if (swm.dormantCd <= 0 && swPick.player && swPick.dist > 520) {
       if (Math.random() < dt * 0.04) {
-        const tgt = this._randomPlayerIn(players, (p) => this.world.getBiomeWeights(p.x, p.z).desert > 0.40) || swPick.player;
+        const tgt = this._randomPlayerIn(players, (p) => !p.isPlane && this.world.getBiomeWeights(p.x, p.z).desert > 0.40) || swPick.player;
         const ang = Math.random() * Math.PI * 2;
         const nx = tgt.x + Math.cos(ang) * 290, nz = tgt.z + Math.sin(ang) * 290;
         if (this.world.getBiomeWeights(nx, nz).desert > 0.38 && !this._inSanctuary(nx, nz, 55) && this._isLandSafe(nx, nz, 8.5, 8.5)) { swm.gx = nx; swm.gz = nz; }
@@ -1390,7 +1402,8 @@ KK.CryptidManager = class CryptidManager {
     // 5. VOLCANIC T-REX (Fixed Aggro, 131 km/h Chase, Relocation & Fair Freeze Counterplay!)
     const rx = this.trex;
     if (rx.dormantCd > 0) rx.dormantCd -= dt;
-    const rxPick = this._nearestPlayerIn(players, rx.gx, rx.gz, (p) => this.world.getBiomeWeights(p.x, p.z).volcanic > 0.22);
+    // Ground cryptid: NEVER targets players in planes!
+    const rxPick = this._nearestPlayerIn(players, rx.gx, rx.gz, (p) => !p.isPlane && this.world.getBiomeWeights(p.x, p.z).volcanic > 0.22);
     const nearFlare = hazards ? hazards.getNearestFlare(rx.gx, rx.gz, 125) : null;
 
     if (nearFlare && rx.state !== "flee") {
@@ -1408,7 +1421,7 @@ KK.CryptidManager = class CryptidManager {
     } else if (rx.dormantCd <= 0 && rxPick.player && rxPick.dist > 380) {
       // Relocate closer inside the volcanic zone if player drove far away (e.g. Far-West volcanic badlands)
       if (Math.random() < dt * 0.08) {
-        const tgt = this._randomPlayerIn(players, (p) => this.world.getBiomeWeights(p.x, p.z).volcanic > 0.22) || rxPick.player;
+        const tgt = this._randomPlayerIn(players, (p) => !p.isPlane && this.world.getBiomeWeights(p.x, p.z).volcanic > 0.22) || rxPick.player;
         const ang = Math.random() * Math.PI * 2;
         const nx = tgt.x + Math.cos(ang) * 195, nz = tgt.z + Math.sin(ang) * 195;
         if (this.world.getBiomeWeights(nx, nz).volcanic > 0.20 && !this._inSanctuary(nx, nz, 45)) {
@@ -1626,6 +1639,8 @@ KK.CryptidManager = class CryptidManager {
 
   _stepLocalEffectsAndVisuals(dt, vehicle, weatherSys, particles, audio, network, isAuthoritative, planesSys = null, ui = null) {
     const ap = (planesSys && planesSys.activePlane) ? planesSys.activePlane : null;
+    const gRefLocal = (typeof window !== "undefined") ? window.__GAME__ : null;
+    const inPlane = !!(ap || (gRefLocal && gRefLocal.ridingPlanePeerId));
     const px = ap ? ap.gx : vehicle.pos.x, py = ap ? ap.gy : vehicle.pos.y, pz = ap ? ap.gz : vehicle.pos.z;
     const playerGroundY = this.world.getTerrainInfo(px, pz, true).height;
     const altAboveGround = py - playerGroundY;
@@ -1650,7 +1665,7 @@ KK.CryptidManager = class CryptidManager {
     this.world.toLocal(sh.gx, sh.gy, sh.gz, sh.mesh.position);
     sh.mesh.rotation.y = sh.yaw;
     sh.mesh.visible = (sh.state !== "dormant" && dSH < 520);
-    if (audio && audio.updateSirenHeadContinuous) audio.updateSirenHeadContinuous(dt, sh.state, dSH);
+    if (audio && audio.updateSirenHeadContinuous) audio.updateSirenHeadContinuous(dt, inPlane ? "dormant" : sh.state, inPlane ? 9999 : dSH);
 
     if (sh.mesh.visible) {
       const ph = sh.phase;
@@ -1695,7 +1710,8 @@ KK.CryptidManager = class CryptidManager {
     }
 
     if (sh.sonicCd > 0) sh.sonicCd -= dt;
-    if (sh.state !== "dormant" && dSH < 420) {
+    // Ground cryptid: NEVER blasts, shakes, EMPs, or grabs players in planes!
+    if (!inPlane && sh.state !== "dormant" && dSH < 420) {
       this.anyThreatNear = true;
       // Continuous mood-morphing Siren Head voice is driven every frame below!
       if (sh.state === "stalk" || sh.state === "strike") {
@@ -1759,7 +1775,7 @@ KK.CryptidManager = class CryptidManager {
       yt.armL.rotation.x = yt.state === "flee" ? -2.4 : -sw * 0.9;
       yt.armR.rotation.x = yt.state === "flee" ? -2.4 : sw * 0.9;
     }
-    if (!ap && (yt.state === "stalk" || yt.state === "chase") && dYeti < 160) {
+    if (!inPlane && (yt.state === "stalk" || yt.state === "chase") && dYeti < 160) {
       this.anyThreatNear = true;
       if (yt.cueCd <= 0) {
         if (yt.state === "chase") { audio.playCryptidSound("yeti"); yt.cueCd = 7.0; }
@@ -1789,7 +1805,7 @@ KK.CryptidManager = class CryptidManager {
       sn.legL.rotation.x = sw; sn.legR.rotation.x = -sw;
       sn.armL.rotation.x = -sw * 0.85; sn.armR.rotation.x = sw * 0.85;
     }
-    if (!ap && (sn.state === "stalk" || sn.state === "chase") && dSnow < 160) {
+    if (!inPlane && (sn.state === "stalk" || sn.state === "chase") && dSnow < 160) {
       this.anyThreatNear = true;
       this.iceAuraStrength = Math.max(0.22, Math.min(0.82, 1.0 - dSnow / 160));
       if (Math.random() < 0.25) particles.emitFrostOrSand(px, py + 0.5, pz, true, 2);
@@ -1819,26 +1835,30 @@ KK.CryptidManager = class CryptidManager {
     this.sandwormActive = (swm.state === 'tremor' || swm.state === 'stalk' || swm.state === 'erupt');
 
     if (swm.state === "tremor" && dWorm < 360) {
-      this.anyThreatNear = true; swm.mesh.visible = false;
-      const prox = Math.max(0, 1.0 - dWorm / 360);
-      this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * 0.28);
-      if (swm.cueCd <= 0) { audio.playStagedCue("sand_tremor", 0.35 + prox * 0.55); swm.cueCd = 2.4; }
+      swm.mesh.visible = false;
+      if (!inPlane) {
+        this.anyThreatNear = true;
+        const prox = Math.max(0, 1.0 - dWorm / 360);
+        this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * 0.28);
+        if (swm.cueCd <= 0) { audio.playStagedCue("sand_tremor", 0.35 + prox * 0.55); swm.cueCd = 2.4; }
+        const gInfo = this.world.getTerrainInfo(px, pz, true);
+        const silent = (!vehicle.engineRunning && vehicle.speedKmh < 4) || gInfo.surface === "asphalt" || gInfo.surface === "rock";
+        if (silent) sendCounter("sandworm", dt * 1.15);
+      }
       if (Math.random() < 0.35) particles.emitFrostOrSand(swm.gx, swm.gy + 0.5, swm.gz, false, 3);
-      const gInfo = this.world.getTerrainInfo(px, pz, true);
-      const silent = (!vehicle.engineRunning && vehicle.speedKmh < 4) || gInfo.surface === "asphalt" || gInfo.surface === "rock";
-      if (silent) sendCounter("sandworm", dt * 1.15);
     } else if (swm.state === "erupt") {
-      this.anyThreatNear = true; swm.mesh.visible = true;
+      if (!inPlane) this.anyThreatNear = true;
+      swm.mesh.visible = true;
       const tNorm = Math.max(0, Math.min(1, 1.0 - (swm.eruptTimer / 4.4)));
       const archH = Math.sin(tNorm * Math.PI) * 88.0;
       const groundH = this.world.getTerrainInfo(swm.gx, swm.gz, false).height;
       this.world.toLocal(swm.gx, groundH + archH - 18.0, swm.gz, swm.mesh.position);
       swm.mesh.rotation.y = swm.yaw;
       swm.mesh.rotation.x = -Math.PI * 0.44 + tNorm * Math.PI * 0.88;
-      this.cameraShakeOut = Math.max(this.cameraShakeOut, Math.max(0, 1 - dWorm / 260) * 0.95);
+      if (!inPlane) this.cameraShakeOut = Math.max(this.cameraShakeOut, Math.max(0, 1 - dWorm / 260) * 0.95);
       if (Math.random() < 0.75) particles.emitFrostOrSand(swm.gx, groundH + 2.0, swm.gz, false, 6);
 
-      if (!ap && dWorm < 28.0 && altAboveGround < 8.0 && swm.attackCd <= 0) {
+      if (!inPlane && dWorm < 28.0 && altAboveGround < 8.0 && swm.attackCd <= 0) {
         swm.attackCd = 8.0;
         audio.playCryptidSound("sandworm"); audio.playImpact(1.0);
         const yeetAng = Math.random() * Math.PI * 2;
@@ -1855,18 +1875,21 @@ KK.CryptidManager = class CryptidManager {
         particles.emitFrostOrSand(px, py, pz, false, 20);
       }
     } else if (swm.state === "stalk" && dWorm < 460) {
-      this.anyThreatNear = true; swm.mesh.visible = true;
+      swm.mesh.visible = true;
       this.world.toLocal(swm.gx, swm.gy - 8.5, swm.gz, swm.mesh.position);
       swm.mesh.rotation.set(0, swm.yaw, 0);
-      const prox = Math.max(0, 1.0 - dWorm / 360);
-      this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * 0.62);
-      if (swm.cueCd <= 0) { audio.playStagedCue("sand_tremor", 0.55 + prox * 0.45); swm.cueCd = 1.65; }
       if (Math.random() < 0.70) particles.emitFrostOrSand(swm.gx, swm.gy + 2.0, swm.gz, false, 5);
-      if (dWorm < 340) {
-        const gInfo = this.world.getTerrainInfo(px, pz, true);
-        const silent = (!vehicle.engineRunning && vehicle.speedKmh < 4) || gInfo.surface === "asphalt" || gInfo.surface === "rock";
-        if (silent) sendCounter("sandworm", dt * 1.15);
-        if (dWorm < 75) this.quicksandDrag = Math.min(0.85, (1 - dWorm / 75) * 0.9);
+      if (!inPlane) {
+        this.anyThreatNear = true;
+        const prox = Math.max(0, 1.0 - dWorm / 360);
+        this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * 0.62);
+        if (swm.cueCd <= 0) { audio.playStagedCue("sand_tremor", 0.55 + prox * 0.45); swm.cueCd = 1.65; }
+        if (dWorm < 340) {
+          const gInfo = this.world.getTerrainInfo(px, pz, true);
+          const silent = (!vehicle.engineRunning && vehicle.speedKmh < 4) || gInfo.surface === "asphalt" || gInfo.surface === "rock";
+          if (silent) sendCounter("sandworm", dt * 1.15);
+          if (dWorm < 75) this.quicksandDrag = Math.min(0.85, (1 - dWorm / 75) * 0.9);
+        }
       }
     } else { swm.mesh.visible = false; }
 
@@ -1909,7 +1932,7 @@ KK.CryptidManager = class CryptidManager {
       rx.jawPivot.rotation.x = (rx.state === "chase" || rx.state === "flare" || dJaw < 14) ? (0.42 + Math.abs(Math.sin(rx.phase * 1.5)) * 0.48) : 0.10;
     }
 
-    if (dRex < 240 && (rx.state === "stalk" || rx.state === "chase" || rx.state === "prowl")) {
+    if (!inPlane && dRex < 240 && (rx.state === "stalk" || rx.state === "chase" || rx.state === "prowl")) {
       if (rx.state === "stalk" || rx.state === "chase") {
         this.anyThreatNear = true;
         const prox = Math.max(0, 1 - dRex / 240);
@@ -2008,7 +2031,7 @@ KK.CryptidManager = class CryptidManager {
           }
         }
         const hitRad = 5.4 * br.scale;
-        if (!ap && dBr < hitRad && Math.abs(br.gy - py) < 9.0 && br.kickCd <= 0) {
+        if (!inPlane && dBr < hitRad && Math.abs(br.gy - py) < 9.0 && br.kickCd <= 0) {
           br.kickCd = 2.6;
           const pushX = (px - br.gx) / Math.max(0.5, dBr);
           const pushZ = (pz - br.gz) / Math.max(0.5, dBr);
