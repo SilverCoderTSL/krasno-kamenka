@@ -1949,11 +1949,39 @@ KK.PlaneManager = class PlaneManager {
       tailDmg:   buildFlushDecal(0.0, fTail.yTop, -halfLn * 0.62, Math.min(1.05, fTail.xMax * 0.85), 1.55, -Math.PI * 0.5, 0, 0)
     };
 
+    // PRANDTL-GLAUERT TRANSONIC VAPOR / MACH SHOCK CONE (Visible around Mach 0.95–1.08 on local & remote jets!)
+    const vaporConeGrp = new THREE.Group();
+    vaporConeGrp.visible = false;
+    const vcSpan = Math.max(4.6, (sp.wingspan || 14) * 0.42);
+    const vcLen  = Math.max(3.6, (sp.length || 16) * 0.28);
+    const vcMatOuter = new THREE.MeshBasicMaterial({
+      color: 0xf4f9ff, transparent: true, opacity: 0.0,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+    const vcMatInner = new THREE.MeshBasicMaterial({
+      color: 0xffffff, transparent: true, opacity: 0.0,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+    const vcOuter = new THREE.Mesh(new THREE.ConeGeometry(vcSpan, vcLen, 22, 1, true), vcMatOuter);
+    vcOuter.rotation.x = Math.PI * 0.5; // Apex points forward (+Z), cone opens backward (-Z)
+    vcOuter.position.set(0, 0.2, -(sp.length || 16) * 0.06);
+    vcOuter.castShadow = false; vcOuter.receiveShadow = false;
+    const vcInner = new THREE.Mesh(new THREE.ConeGeometry(vcSpan * 0.68, vcLen * 0.62, 18, 1, true), vcMatInner);
+    vcInner.rotation.x = Math.PI * 0.5;
+    vcInner.position.set(0, 0.2, -(sp.length || 16) * 0.02);
+    vcInner.castShadow = false; vcInner.receiveShadow = false;
+    const vcDisc = new THREE.Mesh(new THREE.RingGeometry(vcSpan * 0.14, vcSpan * 0.78, 22), vcMatInner);
+    vcDisc.position.set(0, 0.2, -(sp.length || 16) * 0.14);
+    vcDisc.castShadow = false; vcDisc.receiveShadow = false;
+    vaporConeGrp.add(vcOuter, vcInner, vcDisc);
+    exteriorGroup.add(vaporConeGrp);
+
     root.userData = {
       exteriorGroup, internalGroup, props, afterburners, vtolNozzles, vtolDoors,
       ailerons, elevators, rudders, airbrakes, gearLegs, fuelVisuals, gearGroup, navLightsGroup,
       pilotBodyMeshes, cockpitRig, cockpitEye, cockpitTier, moduleXrayMats,
       wingMeshesL, wingMeshesR, tailMeshes, damageVisuals,
+      vaporConeGrp, vcMatOuter, vcMatInner,
       canopyGlassMat: matGlass,
       canopyBaseOpacity: matGlass.opacity
     };
@@ -2499,7 +2527,8 @@ KK.PlaneManager = class PlaneManager {
       yaw, pitch: initPitch, roll: 0, // Derived every frame for HUD & MP sync!
       spawnGrace: 1.5,
       angPitch: 0, angRoll: 0, angYaw: 0,
-      speedMs: 0, speedKmh: 0, agl: 0,
+      speedMs: 0, speedKmh: 0, mach: 0, agl: 0,
+      wasSupersonic: false, boomFlash: 0, _sonicTrailCd: 0, _sonicPanicCd: 0,
       gLoad: 1.0,
       throttle: 0,
       fuel: maxFuel,
@@ -3826,9 +3855,9 @@ KK.PlaneManager = class PlaneManager {
           tz = ref.gz || 0;
           ty = (ref.gy !== undefined ? ref.gy : this.world.getTerrainInfo(tx, tz, false).height) + 1.5;
           tgtValid = true;
-        } else if ((m.targetRef.source === "fortress_inst" || m.targetRef.source === "fortress_drone") && ref && !ref.dead) {
+        } else if ((m.targetRef.source === "fortress_inst" || m.targetRef.source === "fortress_drone" || m.targetRef.source === "fortress_tank") && ref && !ref.dead) {
           tx = ref.gx || 0;
-          ty = (ref.gy || 0) + (m.targetRef.source === "fortress_inst" ? 3.0 : 0);
+          ty = (ref.gy || 0) + (m.targetRef.source === "fortress_inst" ? 3.0 : (m.targetRef.source === "fortress_tank" ? 1.8 : 0));
           tz = ref.gz || 0;
           tgtValid = true;
         }
@@ -4154,13 +4183,38 @@ KK.PlaneManager = class PlaneManager {
           const gBleedDrag = (!p.onGround && p.gLoad > 1.35) ? Math.pow(p.gLoad - 1.2, 1.55) * 4.4 : 0.0;
           const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - dmgDrag);
           const thrustAcc = (p.fuel > 0 ? p.throttle * (sp.accel || 24) * avgEngFrac : 0);
+          const cSoundNow = Math.max(295, 340.3 - 0.004 * Math.max(0, p.gy));
+          const curMach = p.speedMs / cSoundNow;
+          // Authentic Transonic Wave Drag rise right around Mach 0.94–1.04 (punch through with afterburners!)
+          const waveDrag = (!p.onGround && sp.engineType !== "prop" && curMach > 0.88 && curMach < 1.12)
+            ? Math.exp(-Math.pow((curMach - 0.99) / 0.045, 2)) * 8.5
+            : 0.0;
           const aeroDrag = (p.speedMs / Math.max(1, effMaxMs)) * (sp.accel || 24) * (0.88 + gearDrag + dmgDrag);
           const gravAcc = p.onGround ? 0 : (-this._tmpFwd.y * 19.5);
-          const totalAcc = thrustAcc - aeroDrag - gBleedDrag - airbrakeDrag - wheelBrakeDrag + gravAcc;
+          const totalAcc = thrustAcc - aeroDrag - waveDrag - gBleedDrag - airbrakeDrag - wheelBrakeDrag + gravAcc;
 
           p.speedMs = Math.max(0, Math.min(maxMs * 1.12, p.speedMs + totalAcc * stepDt));
           if (p.groundBraking && p.speedMs < 1.2) p.speedMs = 0;
           p.speedKmh = p.speedMs * 3.6;
+          p.mach = p.speedMs / cSoundNow;
+
+          // Transonic aerodynamic buffet (Mach 0.95–1.04) -> goes razor-smooth once supersonic!
+          if (!p.onGround && p.mach > 0.95 && p.mach < 1.05 && game) {
+            const buf = Math.exp(-Math.pow((p.mach - 0.995) / 0.028, 2));
+            game.cameraShake = Math.max(game.cameraShake || 0, buf * 0.075);
+          }
+          // Breaking Mach 1.0: Pilot hears only a faint, near-unhearable muffled cabin pressure thump + brief vapor flash!
+          if (!p.onGround && p.mach >= 1.01 && !p.wasSupersonic) {
+            p.wasSupersonic = true;
+            p.boomFlash = 1.0;
+            if (game && game.audio && game.audio.playSonicBoom) {
+              const isCockpitNow = (game.planeCamMode === 1);
+              game.audio.playSonicBoom(isCockpitNow ? 0.55 : 0.90, 0, true, p.mach, sp.length || 18);
+            }
+            if (game) game.cameraShake = Math.max(game.cameraShake || 0, 0.13);
+          } else if (p.mach < 0.95 || p.onGround) {
+            p.wasSupersonic = false;
+          }
 
           if (p.airbraking && game && p.speedKmh > 140) {
             game.cameraShake = Math.max(game.cameraShake || 0, 0.08);
@@ -4222,6 +4276,7 @@ KK.PlaneManager = class PlaneManager {
         const dragAcc = (p.speedMs / Math.max(1, maxMs)) * (sp.accel || 22) * 0.72;
         p.speedMs = Math.max(24, Math.min(maxMs * 1.15, p.speedMs + (p.throttle * (sp.accel || 22) - dragAcc + gravAcc) * stepDt));
         p.speedKmh = p.speedMs * 3.6;
+        p.mach = p.speedMs / Math.max(295, 340.3 - 0.004 * Math.max(0, p.gy));
         p.vx = this._tmpFwd.x * p.speedMs;
         p.vy = this._tmpFwd.y * p.speedMs - 9.8 * stepDt * 2.2;
         p.vz = this._tmpFwd.z * p.speedMs;
@@ -4234,6 +4289,8 @@ KK.PlaneManager = class PlaneManager {
         p.speedMs *= Math.exp(-1.8 * stepDt);
         if (p.speedMs < 0.35) p.speedMs = 0;
         p.speedKmh = p.speedMs * 3.6;
+        p.mach = 0;
+        p.wasSupersonic = false;
         this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
         p.vx = this._tmpFwd.x * p.speedMs;
         p.vy = 0;
@@ -4434,6 +4491,38 @@ KK.PlaneManager = class PlaneManager {
         }
       }
 
+      // 3A2. LOW-ALTITUDE SUPERSONIC SHOCKWAVE CARPET (Mach 1.0+ < 135m AGL rips up a trailing ground/sea shock wake!)
+      if (!p.onGround && (p.mach || 0) >= 1.0 && p.agl > 1.5 && p.agl < 135.0 && game) {
+        p._sonicTrailCd = (p._sonicTrailCd || 0) - stepDt;
+        if (p._sonicTrailCd <= 0 && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
+          p._sonicTrailCd = 0.028;
+          const m2 = Math.max(1.02, p.mach * p.mach);
+          const coneLag = Math.min(220, p.agl * Math.sqrt(m2 - 1.0));
+          const sY = Math.sin(p.yaw), cY = Math.cos(p.yaw), rX = cY, rZ = -sY;
+          const impactX = p.gx - sY * coneLag;
+          const impactZ = p.gz - cY * coneLag;
+          const proxS = Math.pow(1.0 - p.agl / 135.0, 1.15);
+          const halfSpread = 6.0 + p.agl * 0.24;
+          const surfY = overWater ? waterSurfY : this.world.getTerrainInfo(impactX, impactZ, false).height;
+          const col = overWater ? [0.90, 0.97, 1.0] : [0.76, 0.68, 0.56];
+          for (const side of [-1, 1]) {
+            const sx = impactX + rX * side * (halfSpread * (0.45 + Math.random() * 0.65));
+            const sz = impactZ + rZ * side * (halfSpread * (0.45 + Math.random() * 0.65));
+            game.particles.emitRGB(
+              sx, surfY + 0.7, sz,
+              rX * side * (10 + proxS * 20), 6.0 + proxS * 18.0, rZ * side * (10 + proxS * 20),
+              col[0], col[1], col[2],
+              2.6 + proxS * 3.4, overWater ? -7.5 : -3.8, 1.7 + proxS * 1.1
+            );
+          }
+        }
+        p._sonicPanicCd = (p._sonicPanicCd || 0) - stepDt;
+        if (p._sonicPanicCd <= 0 && game.townNpcs && game.townNpcs.triggerTownPanic) {
+          p._sonicPanicCd = 1.6;
+          game.townNpcs.triggerTownPanic(p.gx, p.gz, 180);
+        }
+      }
+
       // 3B. LOW-ALTITUDE GROUND / DIRT / SAND / SNOW DOWNWASH VORTEX (<55m over land!)
       if (isActive && !overWater && p.agl < 55.0 && (p.speedKmh > 65 || (p.vtolMode && p.throttle > 0.35))) {
         dustVisible = true;
@@ -4549,6 +4638,25 @@ KK.PlaneManager = class PlaneManager {
           }
         }
         const inLocalCockpit = !!(isActive && game && game.planeCamMode === 1);
+        // Animate 3D Prandtl-Glauert Transonic Vapor Cone (Mach 0.95–1.09 + Mach 1.0 flash burst!)
+        if (ud.vaporConeGrp) {
+          if (p.boomFlash > 0) p.boomFlash = Math.max(0, p.boomFlash - stepDt * 1.45);
+          const m = p.mach || 0;
+          const transonicBell = (!p.onGround && m > 0.94 && m < 1.12)
+            ? Math.exp(-Math.pow((m - 1.005) / 0.044, 2))
+            : 0;
+          const humidBoost = (game && game.weather && (game.weather.weather === "rain" || game.weather.weather === "storm" || game.weather.weather === "fog" || game.weather.weather === "hurricane")) ? 1.32 : (p.agl < 180 ? 1.14 : 1.0);
+          const vcStrength = Math.min(1.0, (transonicBell * 0.85 + (p.boomFlash || 0) * 0.72) * humidBoost);
+          const showVc = (!inLocalCockpit && vcStrength > 0.03);
+          ud.vaporConeGrp.visible = showVc;
+          if (showVc) {
+            const narrow = Math.max(0.58, 1.12 - Math.max(0, m - 0.95) * 0.95);
+            const pulse = 1.0 + Math.sin(performance.now() * 0.035) * 0.045;
+            ud.vaporConeGrp.scale.set(narrow * pulse, narrow * pulse, 0.85 + vcStrength * 0.45);
+            if (ud.vcMatOuter) ud.vcMatOuter.opacity = Math.min(0.42, vcStrength * 0.36);
+            if (ud.vcMatInner) ud.vcMatInner.opacity = Math.min(0.62, vcStrength * 0.54);
+          }
+        }
         this._updateCockpitInstruments(p, ud, stepDt, inLocalCockpit, isActive, ctrlRoll, ctrlPitch, ctrlYaw, game);
       }
 
@@ -4724,13 +4832,16 @@ KK.PlaneManager = class PlaneManager {
           this.scene.add(mesh);
           entry = {
             id: rp.plane.id,
+            peerId: pid,
+            _sonicKey: `rem_${pid}`,
             callsign: rp.callsign || "PILOT",
             engineType: spR.engineType,
+            length: spR.length || 18,
             mesh,
             quat: new THREE.Quaternion(),
             gx: rp.plane.x, gy: rp.plane.y, gz: rp.plane.z,
             vx: rp.plane.vx || 0, vy: rp.plane.vy || 0, vz: rp.plane.vz || 0,
-            abAnim: 0, smokeCd: 0
+            abAnim: 0, smokeCd: 0, wasSupersonic: false, boomFlash: 0
           };
           if (this._thermalEnabled) this._applyThermalToMesh(mesh, true);
           this.remotePlanes.set(pid, entry);
@@ -4799,6 +4910,22 @@ KK.PlaneManager = class PlaneManager {
             for (const vd of ud.vtolDoors) vd.rotation.x += (dRot - vd.rotation.x) * Math.min(1, dt * 5);
           }
           if (ud.navLightsGroup) ud.navLightsGroup.visible = !!rp.plane.l;
+          if (ud.vaporConeGrp) {
+            const remCSound = Math.max(295, 340.3 - 0.004 * Math.max(0, entry.gy || 0));
+            const remMach = remSpd / remCSound;
+            if (remMach >= 1.01 && !entry.wasSupersonic) { entry.wasSupersonic = true; entry.boomFlash = 1.0; }
+            else if (remMach < 0.95) { entry.wasSupersonic = false; }
+            if (entry.boomFlash > 0) entry.boomFlash = Math.max(0, entry.boomFlash - dt * 1.45);
+            const tBell = (remMach > 0.94 && remMach < 1.12) ? Math.exp(-Math.pow((remMach - 1.005) / 0.044, 2)) : 0;
+            const vcS = Math.min(1.0, tBell * 0.85 + (entry.boomFlash || 0) * 0.72);
+            ud.vaporConeGrp.visible = (vcS > 0.03);
+            if (vcS > 0.03) {
+              const nar = Math.max(0.58, 1.12 - Math.max(0, remMach - 0.95) * 0.95);
+              ud.vaporConeGrp.scale.set(nar, nar, 0.85 + vcS * 0.45);
+              if (ud.vcMatOuter) ud.vcMatOuter.opacity = Math.min(0.42, vcS * 0.36);
+              if (ud.vcMatInner) ud.vcMatInner.opacity = Math.min(0.62, vcS * 0.54);
+            }
+          }
           if (ud.gearGroup) ud.gearGroup.visible = !!rp.plane.g;
           // Sync visible missing wing / tail battle damage on remote multiplayer aircraft!
           const rShowL = (rp.plane.wl !== 0);
@@ -4832,9 +4959,28 @@ KK.PlaneManager = class PlaneManager {
         const j = this.world.reconJets[i];
         if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
         flyList.push({
+          _sonicKey: `recon_${i}`,
+          callsign: "RECON JET",
+          length: 19,
           gx: j.gx, gy: j.gy, gz: j.gz,
           vx: j.vx || 0, vy: j.vy || 0, vz: j.vz || 0,
           engineType: "afterburner"
+        });
+      }
+    }
+
+    // Include live Bastion-140 AI Interceptors & UCAV Drones in flyList so bystanders hear them screaming overhead!
+    if (game && game.aiFortress && game.aiFortress.drones) {
+      for (let i = 0; i < game.aiFortress.drones.length; i++) {
+        const dr = game.aiFortress.drones[i];
+        if (!dr || dr.dead || !dr.mesh || !dr.mesh.visible) continue;
+        flyList.push({
+          _sonicKey: `fort_air_${dr.id}`,
+          callsign: dr.label || "AI INTERCEPTOR",
+          length: dr.isInterceptor ? 16.5 : 9.5,
+          gx: dr.gx, gy: dr.gy, gz: dr.gz,
+          vx: dr.vx || 0, vy: dr.vy || 0, vz: dr.vz || 0,
+          engineType: dr.isInterceptor ? "afterburner" : "jet"
         });
       }
     }
@@ -4845,6 +4991,9 @@ KK.PlaneManager = class PlaneManager {
       if (!lp || lp === this.activePlane) continue;
       if ((lp.speedMs || 0) > 8 || (lp.throttle || 0) > 0.12) {
         flyList.push({
+          _sonicKey: `local_${lp.uid || i}`,
+          callsign: (lp.spec && lp.spec.name) || "AIRCRAFT",
+          length: (lp.spec && lp.spec.length) || 18,
           gx: lp.gx, gy: lp.gy, gz: lp.gz,
           vx: lp.vx || 0, vy: lp.vy || 0, vz: lp.vz || 0,
           engineType: (lp.spec && lp.spec.engineType) || "jet"

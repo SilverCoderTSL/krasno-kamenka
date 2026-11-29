@@ -2367,7 +2367,9 @@ KK.UIManager = class UIManager {
       const hdg = Math.round(((Math.atan2(Math.sin(activePlane.yaw), -Math.cos(activePlane.yaw)) * 180 / Math.PI) + 360) % 360);
       const thrPct = Math.round((activePlane.throttle || 0) * 100);
       const isStall = !activePlane.onGround && !activePlane.vtolMode && activePlane.speedKmh < (sp.stallKmh || 70);
-      const fltState = activePlane.vtolMode ? "VTOL HOVER" : (activePlane.onWater ? "WATER" : (activePlane.onGround ? "RUNWAY" : (isStall ? "STALL!" : (activePlane.speedKmh >= 1225 ? "MACH 1+" : "AIRBORNE"))));
+      const machVal = activePlane.mach !== undefined ? activePlane.mach : ((activePlane.speedKmh || 0) / 1225);
+      const machTag = machVal >= 1.0 ? `M ${machVal.toFixed(2)} ⚡` : (machVal >= 0.94 ? `M ${machVal.toFixed(2)} TRANS` : "AIRBORNE");
+      const fltState = activePlane.vtolMode ? "VTOL HOVER" : (activePlane.onWater ? "WATER" : (activePlane.onGround ? "RUNWAY" : (isStall ? "STALL!" : machTag)));
 
       const hpPct = Math.round(((activePlane.hp !== undefined ? activePlane.hp : activePlane.maxHp || 100) / Math.max(1, activePlane.maxHp || 100)) * 100);
       const fuelPct = Math.round(((activePlane.fuel !== undefined ? activePlane.fuel : 100) / Math.max(1, activePlane.fuelCapacity || 100)) * 100);

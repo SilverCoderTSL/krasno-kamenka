@@ -3188,7 +3188,140 @@ KK.AudioEngine = class AudioEngine {
     };
   }
 
-  updatePlaneEngine(plane, camMode = 0, dt = 0.016) {
+  // REALISTIC SONIC BOOM SYNTHESIZER:
+  // • Pilot inside aircraft: near-unhearable, heavily muffled pressurized cabin pressure-thump (you outrun your own shockwave!)
+  // • Bystanders on ground / nearby: VIOLENT, SUPER-LOUD double-bang N-Wave sonic boom (Bow Shock + Tail Shock) + rolling canyon thunder!
+  playSonicBoom(intensity = 1.0, pan = 0, isPilotInside = false, mach = 1.2, airframeLen = 18) {
+    if (!this.started || !this.ctx || !this.master || this.muted) return;
+    this._ensurePlaneNodes();
+    const n = this._planeNodes;
+    const ctx = this.ctx;
+    const now = ctx.currentTime;
+    const inten = Math.max(0.05, Math.min(1.55, intensity || 1.0));
+    const clampedPan = Math.max(-0.95, Math.min(0.95, pan || 0));
+
+    if (isPilotInside) {
+      // Near-unhearable pressurized cockpit thump (tiny muffled 58Hz pressure shift + micro-tick)
+      const gCab = ctx.createGain();
+      gCab.gain.setValueAtTime(0.0001, now);
+      gCab.gain.linearRampToValueAtTime(0.055 * inten, now + 0.015);
+      gCab.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
+      const lpCab = ctx.createBiquadFilter();
+      lpCab.type = "lowpass";
+      lpCab.frequency.setValueAtTime(95, now);
+      const oscCab = ctx.createOscillator();
+      oscCab.type = "sine";
+      oscCab.frequency.setValueAtTime(64, now);
+      oscCab.frequency.exponentialRampToValueAtTime(28, now + 0.22);
+      oscCab.connect(lpCab);
+      lpCab.connect(gCab);
+      gCab.connect(this.master);
+      oscCab.start(now);
+      oscCab.stop(now + 0.26);
+      return;
+    }
+
+    // BYSTANDER N-WAVE DOUBLE SONIC BOOM (Bow Shock + Tail Shock separated by ~80-155ms!)
+    const out = this.weaponBus || this.master;
+    const busIn = ctx.createGain();
+    busIn.gain.value = 1.0;
+    if (ctx.createStereoPanner) {
+      const panner = ctx.createStereoPanner();
+      panner.pan.value = clampedPan;
+      busIn.connect(panner);
+      panner.connect(out);
+      if (n && n.planeEchoSend) {
+        const echoTap = ctx.createGain();
+        echoTap.gain.value = Math.min(1.1, 0.72 * inten);
+        panner.connect(echoTap);
+        echoTap.connect(n.planeEchoSend);
+      }
+    } else {
+      busIn.connect(out);
+      if (n && n.planeEchoSend) {
+        const echoTap = ctx.createGain();
+        echoTap.gain.value = Math.min(1.1, 0.72 * inten);
+        busIn.connect(echoTap);
+        echoTap.connect(n.planeEchoSend);
+      }
+    }
+
+    const shockSep = Math.max(0.075, Math.min(0.165, ((airframeLen || 18) / 165) * (1.28 / Math.max(1.0, mach || 1.15))));
+    const crackCutoff = 480 + Math.min(1.0, inten) * 2600; // Closer = razor-sharp crack; farther = deep muffled thunder!
+
+    const fireNWavePulse = (startT, scale, baseHz) => {
+      // 1. Massive Sub-Bass Overpressure Slam (chest-thumping N-wave pressure step)
+      const sub = ctx.createOscillator();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime(baseHz, startT);
+      sub.frequency.exponentialRampToValueAtTime(17.5, startT + 0.52);
+      const sub2 = ctx.createOscillator();
+      sub2.type = "triangle";
+      sub2.frequency.setValueAtTime(baseHz * 1.48, startT);
+      sub2.frequency.exponentialRampToValueAtTime(24.0, startT + 0.28);
+
+      const subGain = ctx.createGain();
+      subGain.gain.setValueAtTime(0.001, startT);
+      subGain.gain.linearRampToValueAtTime(Math.min(1.85, 1.38 * inten * scale), startT + 0.008);
+      subGain.gain.exponentialRampToValueAtTime(0.001, startT + 0.62);
+
+      const subShp = ctx.createWaveShaper();
+      subShp.curve = n ? n.satCurve : this._makeSaturationCurve(22);
+
+      sub.connect(subShp);
+      sub2.connect(subShp);
+      subShp.connect(subGain);
+      subGain.connect(busIn);
+      sub.start(startT); sub.stop(startT + 0.66);
+      sub2.start(startT); sub2.stop(startT + 0.34);
+
+      // 2. Violent Atmospheric Shockwave Crack (saturated broadband overpressure snap)
+      const noiseSrc = ctx.createBufferSource();
+      noiseSrc.buffer = (n && n.jetRoarBuf) ? n.jetRoarBuf : this._noiseBuffer(1.2);
+      const nOff = Math.random() * 1.4;
+      const nFlt = ctx.createBiquadFilter();
+      nFlt.type = "lowpass";
+      nFlt.frequency.setValueAtTime(crackCutoff * scale, startT);
+      nFlt.frequency.exponentialRampToValueAtTime(140, startT + 0.48);
+      nFlt.Q.value = 1.15;
+
+      const nShp = ctx.createWaveShaper();
+      nShp.curve = n ? n.satCurve : this._makeSaturationCurve(28);
+
+      const nGain = ctx.createGain();
+      nGain.gain.setValueAtTime(0.001, startT);
+      nGain.gain.linearRampToValueAtTime(Math.min(1.75, 1.32 * inten * scale), startT + 0.006);
+      nGain.gain.exponentialRampToValueAtTime(0.001, startT + 0.56);
+
+      noiseSrc.connect(nFlt);
+      nFlt.connect(nShp);
+      nShp.connect(nGain);
+      nGain.connect(busIn);
+      noiseSrc.start(startT, nOff, 0.62);
+    };
+
+    // Iconic DOUBLE BOOM ("BA-BOOM!"): Bow shock + Tail shock!
+    fireNWavePulse(now, 1.0, 108);
+    fireNWavePulse(now + shockSep, 0.88, 86);
+
+    // 3. Long Rolling Valley Thunder Aftermath (lingers 2.4s across hills & water!)
+    const rumbleSrc = ctx.createBufferSource();
+    rumbleSrc.buffer = (n && n.jetRoarBuf) ? n.jetRoarBuf : this._noiseBuffer(2.6);
+    const rFlt = ctx.createBiquadFilter();
+    rFlt.type = "lowpass";
+    rFlt.frequency.setValueAtTime(340 + Math.min(1, inten) * 260, now + 0.05);
+    rFlt.frequency.exponentialRampToValueAtTime(75, now + 2.35);
+    const rGain = ctx.createGain();
+    rGain.gain.setValueAtTime(0.001, now + 0.04);
+    rGain.gain.linearRampToValueAtTime(Math.min(1.15, 0.78 * inten), now + 0.16);
+    rGain.gain.exponentialRampToValueAtTime(0.001, now + 2.45);
+    rumbleSrc.connect(rFlt);
+    rFlt.connect(rGain);
+    rGain.connect(busIn);
+    rumbleSrc.start(now + 0.04, Math.random() * 0.5, 2.5);
+  }
+
+  updatePlaneEngine(plane, camMode = 0, dt = 0.016, camWorldPos = null) {
     if (!this.started) return;
     this._ensurePlaneNodes();
     const n = this._planeNodes;
@@ -3205,10 +3338,41 @@ KK.AudioEngine = class AudioEngine {
     const sp = plane.spec || {};
     const thr = Math.max(0, Math.min(1.2, plane.throttle || 0));
     const spdNorm = Math.min(1.3, (plane.speedKmh || 0) / Math.max(200, sp.maxKmh || 400));
+    const cSound = Math.max(295, 340.3 - 0.004 * Math.max(0, plane.gy || 0));
+    const mach = (plane.speedMs !== undefined ? plane.speedMs : ((plane.speedKmh || 0) / 3.6)) / cSound;
     const isCockpit = (camMode === 1);
+
+    // REALISTIC SUPERSONIC PILOT ACOUSTICS:
+    // • Inside cockpit above Mach 1: exhaust sound trails behind faster than sound -> eerily smooth, muffled cabin hum!
+    // • Outside chase cam: orbiting AHEAD of the Mach cone drops exhaust into the Supersonic Zone of Silence!
+    let supersonicAtten = 1.0;
+    let supersonicCutoff = 1.0;
+    if (mach > 0.96 && sp.engineType !== "prop") {
+      const mBlend = Math.min(1.0, (mach - 0.96) / 0.12);
+      if (isCockpit) {
+        supersonicAtten = 1.0 - mBlend * 0.48;
+        supersonicCutoff = 1.0 - mBlend * 0.34;
+      } else if (camWorldPos && plane.speedMs > 250) {
+        const rx = camWorldPos.x - (plane.gx || 0);
+        const ry = camWorldPos.y - (plane.gy || 0);
+        const rz = camWorldPos.z - (plane.gz || 0);
+        const rLen = Math.hypot(rx, ry, rz);
+        const vLen = Math.hypot(plane.vx || 0, plane.vy || 0, plane.vz || 0);
+        if (rLen > 2.0 && vLen > 250) {
+          const cosBehind = -((rx * (plane.vx || 0) + ry * (plane.vy || 0) + rz * (plane.vz || 0)) / (rLen * vLen));
+          const coneCos = mach >= 1.01 ? Math.sqrt(Math.max(0, 1.0 - 1.0 / (mach * mach))) : 0.0;
+          // Smooth acoustic transition across the Mach cone wall when panning chase camera around the jet!
+          const coneMargin = cosBehind - coneCos;
+          const inConeFrac = Math.max(0, Math.min(1, (coneMargin + 0.14) / 0.24));
+          supersonicAtten = 0.22 + inConeFrac * 0.78;
+          supersonicCutoff = 0.35 + inConeFrac * 0.65;
+        }
+      }
+    }
+
     // Inside sealed cockpit = warm muffled helmet sound; Outside chase cam = booming raw thrust + canyon echo!
-    const cabinAtten = isCockpit ? 0.46 : 0.96;
-    const cutoffMult = isCockpit ? 0.44 : 1.08;
+    const cabinAtten = (isCockpit ? 0.46 : 0.96) * supersonicAtten;
+    const cutoffMult = (isCockpit ? 0.44 : 1.08) * supersonicCutoff;
 
     if (sp.engineType === "prop") {
       // Deep 9-Cylinder Radial Piston Engine Chug + Propwash Rumble (An-2 / Pelikan)
@@ -3252,11 +3416,13 @@ KK.AudioEngine = class AudioEngine {
     }
   }
 
-  // THUNDEROUS EXTERNAL FLYOVER DOPPLER ROAR + CANYON ECHO (LOUD for bystanders around any passing plane!)
-  updateRemotePlaneFlyovers(planesList, listenerPos, listenerRight, dt = 0.016) {
+  // THUNDEROUS EXTERNAL FLYOVER DOPPLER ROAR + TRUE 3D MACH-CONE SONIC BOOM PHYSICS (SUPER LOUD for bystanders!)
+  updateRemotePlaneFlyovers(planesList, listenerPos, listenerRight, dt = 0.016, game = null) {
     if (!this.started) return;
     this._ensurePlaneNodes();
     const n = this._planeNodes;
+    if (!this._sonicConeState) this._sonicConeState = new Map();
+    const nowMs = performance.now();
     if (!n || this.muted || !planesList || planesList.length === 0) {
       if (n) {
         n.flyGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.14);
@@ -3265,6 +3431,7 @@ KK.AudioEngine = class AudioEngine {
       return;
     }
 
+    const activeSonicKeys = new Set();
     let best = null, bestScore = 0;
     for (let i = 0; i < planesList.length; i++) {
       const p = planesList[i];
@@ -3273,11 +3440,71 @@ KK.AudioEngine = class AudioEngine {
       const dy = (p.gy || 0) - listenerPos.y;
       const dz = (p.gz || 0) - listenerPos.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (dist > 2200) continue;
-      const spd = Math.hypot(p.vx || 0, p.vy || 0, p.vz || 0);
+      if (dist > 3200) continue;
+
+      const vx = p.vx || 0, vy = p.vy || 0, vz = p.vz || 0;
+      const spd = Math.hypot(vx, vy, vz);
       const isJet = p.engineType !== "prop";
+      const cSound = Math.max(295, 340.3 - 0.004 * Math.max(0, p.gy || 0));
+      const mach = spd / cSound;
+
+      // TRUE 3D MACH CONE SWEEP DETECTION:
+      // Supersonic jet outruns its own sound! Bystander hears SILENCE ahead of the Mach cone, then
+      // gets HIT by an ear-shattering N-Wave double sonic boom the instant the Mach cone sweeps across them!
+      const sKey = p._sonicKey || p.peerId || p.callsign || `plane_${i}`;
+      activeSonicKeys.add(sKey);
+      let st = this._sonicConeState.get(sKey);
+      if (!st) {
+        st = { insideCone: false, lastBoomMs: 0, wasSupersonic: false };
+        this._sonicConeState.set(sKey, st);
+      }
+
+      let aheadOfMachCone = false;
+      if (mach >= 1.005 && spd > 10 && dist > 6) {
+        // Vector from plane to listener is (-dx, -dy, -dz)
+        // Distance strictly BEHIND the plane along its velocity vector:
+        const vInv = 1.0 / spd;
+        const vhx = vx * vInv, vhy = vy * vInv, vhz = vz * vInv;
+        const dBehind = (dx * vhx + dy * vhy + dz * vhz); // (-(-dx))*vhx = dx*vhx!
+        const cosBehind = dBehind / dist;
+        const coneCos = Math.sqrt(Math.max(0, 1.0 - 1.0 / (mach * mach)));
+        const insideNow = (dBehind > 0 && cosBehind >= coneCos);
+
+        // Trigger violent N-wave sonic boom ONLY on transition from OUTSIDE cone -> INSIDE cone!
+        if (insideNow && !st.insideCone && dist < 2850 && (nowMs - st.lastBoomMs) > 2600) {
+          st.lastBoomMs = nowMs;
+          const dPerp = Math.sqrt(Math.max(0, dist * dist - dBehind * dBehind));
+          const distFade = Math.pow(Math.max(0, 1.0 - dist / 2850), 1.22);
+          const perpBoost = dPerp < 180 ? 1.32 : (dPerp < 420 ? 1.12 : 1.0);
+          const machBoost = 0.88 + Math.min(0.62, (mach - 1.0) * 0.52);
+          const boomInten = Math.min(1.50, distFade * perpBoost * machBoost);
+          if (boomInten > 0.08) {
+            const ux = dx / dist, uz = dz / dist;
+            const pan = listenerRight ? Math.max(-0.95, Math.min(0.95, ux * listenerRight.x + uz * listenerRight.z)) : 0;
+            this.playSonicBoom(boomInten, pan, false, mach, p.length || 18);
+            if (game && game._onBystanderSonicBoom) {
+              game._onBystanderSonicBoom(boomInten, mach, p, dist, dPerp);
+            }
+          }
+        }
+        st.insideCone = insideNow;
+        st.wasSupersonic = true;
+        if (!insideNow) aheadOfMachCone = true;
+      } else {
+        st.insideCone = false;
+        st.wasSupersonic = false;
+      }
+
+      // Ahead of a supersonic jet's Mach cone = eerie Zone of Silence (sound hasn't reached bystander yet!)
+      if (aheadOfMachCone || dist > 2200) continue;
+
       const score = (1.0 - dist / 2200) * (isJet ? 1.85 : 1.05) * (0.45 + Math.min(1.6, spd / 110));
       if (score > bestScore) { bestScore = score; best = { p, dx, dy, dz, dist, spd, isJet }; }
+    }
+    if (this._sonicConeState.size > activeSonicKeys.size + 12) {
+      for (const k of this._sonicConeState.keys()) {
+        if (!activeSonicKeys.has(k)) this._sonicConeState.delete(k);
+      }
     }
 
     const t = this.ctx.currentTime;

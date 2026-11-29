@@ -1638,6 +1638,15 @@ KK.Game = class Game {
         }
       }
 
+      // 2E. Check Bastion-140 AI Fortress (Installations + Glowing Power Core Weakspots, AI Tanks, AI Troopers & Drones!)
+      if (this.aiFortress && this.aiFortress.checkProjectileHit) {
+        const fHit = this.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, dmgVal, calMm, this);
+        if (fHit && fHit.t < bestT) {
+          bestT = fHit.t;
+          hitEntity = { kind: "fortress", fHit };
+        }
+      }
+
       // 3. Check Terrain intersection
       const steps = 16;
       for (let s = 1; s <= steps; s++) {
@@ -1669,6 +1678,9 @@ KK.Game = class Game {
       } else if (hitEntity && hitEntity.kind === "npc") {
         bestHitKind = "crit";
         bestHitTag = `NPC HIT (FINE!)`;
+      } else if (hitEntity && hitEntity.kind === "fortress") {
+        // Damage, sparks & hitmarker already applied by aiFortress.checkProjectileHit!
+        bestHitKind = hitEntity.fHit.crit ? "crit" : "pen";
       } else if (hitEntity && hitEntity.kind === "patrol") {
         this._damageMilitiaPatrolsAt(hx, hy, hz, 3.2, dmgVal);
         bestHitKind = "pen";
@@ -9012,7 +9024,11 @@ KK.Game = class Game {
         this.planes.fireCannon(activePlaneNow, this);
       }
       if (this.audio && this.audio.updatePlaneEngine) {
-        this.audio.updatePlaneEngine(this.planes.activePlane, this.planeCamMode, dt);
+        const camW = this._tmpSonicCamW || (this._tmpSonicCamW = { x: 0, y: 0, z: 0 });
+        camW.x = this.camera.position.x + (this.world ? this.world.originX : 0);
+        camW.y = this.camera.position.y;
+        camW.z = this.camera.position.z + (this.world ? this.world.originZ : 0);
+        this.audio.updatePlaneEngine(this.planes.activePlane, this.planeCamMode, dt, camW);
       }
     }
     const postPlaneNow = this.planes ? this.planes.activePlane : null;
@@ -9738,6 +9754,9 @@ KK.Game = class Game {
       const gHit = this.gasStations ? this.gasStations.checkProjectileHit(gm.gx, gm.gy, gm.gz, 7.0, this, false) : null;
       if (obbGm || gm.gy <= gh || cHit.hit || gHit || gm.life <= 0) {
         const hitY = obbGm ? gm.gy : Math.max(gh, gm.gy);
+        if (this.aiFortress && this.aiFortress.applyExplosionAt) {
+          this.aiFortress.applyExplosionAt(gm.gx, hitY, gm.gz, 18.0, 220, this);
+        }
         this.particles.emitCrashBurst(gm.gx, hitY + 1.4, gm.gz, 3.0, "rock", this.weather.weather);
         if (this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(0.9);
         if (this.world.addCrater(gm.gx, gm.gz, 6.4, 1.9)) {
@@ -9917,6 +9936,9 @@ KK.Game = class Game {
         this.particles.emitCrashBurst(rk.gx, hitY + 1.8, rk.gz, 4.2, "rock", this.weather.weather);
         this.particles.emitCrashBurst(rk.gx, hitY + 4.5, rk.gz, 3.2, "sand", this.weather.weather);
         if (rk.isOwner && this.gasStations) this.gasStations.checkProjectileHit(rk.gx, hitY, rk.gz, 16.0, this, false);
+        if (rk.isOwner && this.aiFortress && this.aiFortress.applyExplosionAt) {
+          this.aiFortress.applyExplosionAt(rk.gx, hitY, rk.gz, 22.0, 165, this);
+        }
         if (rk.isOwner) this._applyTreeBallistics(rk.gx, hitY, rk.gz, 180, 15.0, rk.vx, rk.vz);
         if (dPlayer < 950) {
           this.audio.playArtilleryExplosion(Math.max(0.16, 1.0 - dPlayer / 950));
@@ -10114,13 +10136,14 @@ KK.Game = class Game {
     }
     if (this.flareCount < 6 && this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z)) this.flareCount = 6;
     this.audio.updateEngine(this.vehicle.rpm, driveInput.throttle, this.vehicle.boostPsi, KK.ENGINES[this.vehicle.vState.engineId], this.vehicle.engineRunning && !inBoatHelm, this.onFoot, this.weather.weather, !!this.vehicle.vState.upgrades.twinTurboKit, !!this.vehicle.spec.isTracked, this.vehicle.speedKmh, dt);
-    const lPos = activePlaneNow ? { x: activePlaneNow.gx, y: activePlaneNow.gy, z: activePlaneNow.gz } : (this.onFoot ? { x: this.playerFoot.x, y: this.playerFoot.y, z: this.playerFoot.z } : this.vehicle.pos);
+    const lPos = this._tmpListenerPos || (this._tmpListenerPos = { x: 0, y: 0, z: 0 });
+    lPos.x = focusGx; lPos.y = focusGy; lPos.z = focusGz;
     const lRight = this._tmpLRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
     this.audio.updateRemoteEngines(this.network.remotePlayers, lPos, lRight);
     if (this.planes) {
       const flyList = this.planes.syncRemotePlanes(this.network.remotePlayers, dt, this);
       if (this.audio && this.audio.updateRemotePlaneFlyovers) {
-        this.audio.updateRemotePlaneFlyovers(flyList, lPos, lRight, dt);
+        this.audio.updateRemotePlaneFlyovers(flyList, lPos, lRight, dt, this);
       }
     }
 
@@ -10460,6 +10483,50 @@ KK.Game = class Game {
       } catch (err) {
         this.ui.toast("Screenshot failed: " + err.message, true);
       }
+    }
+  }
+
+  _onBystanderSonicBoom(intensity, mach, planeEntry, dist, dPerp) {
+    // Physical shockwave impact on bystanders when a supersonic jet's Mach cone sweeps over them!
+    const shake = Math.min(1.45, intensity * 0.95);
+    this.cameraShake = Math.max(this.cameraShake || 0, shake);
+
+    const inPlane = !!(this.planes && this.planes.activePlane) || !!this.ridingPlanePeerId;
+    const inBoat  = !!(this.boats && this.boats.activeBoat);
+
+    // Physical vehicle pressure jolt when a supersonic jet screams past close (<340m)
+    if (!inPlane && !inBoat && !this.onFoot && this.vehicle && dist < 340) {
+      const pForce = Math.pow(1.0 - dist / 340, 1.35) * (0.7 + Math.min(0.8, mach - 0.9));
+      const armor = this.vehicle.spec && this.vehicle.spec.isSchreckensfurst ? 0.15 : (this.vehicle.spec && this.vehicle.spec.isTracked ? 0.30 : 1.0);
+      const ang = Math.atan2(this.vehicle.pos.x - (planeEntry.gx || 0), this.vehicle.pos.z - (planeEntry.gz || 0));
+      if (this.vehicle.applyExternalImpulse) {
+        this.vehicle.applyExternalImpulse(
+          Math.sin(ang) * 7.5 * pForce * armor,
+          -2.4 * pForce * armor,
+          Math.cos(ang) * 7.5 * pForce * armor,
+          (Math.random() - 0.5) * 1.4 * pForce * armor
+        );
+      }
+      // Ultra-low supersonic buzz (<68m miss distance!) shatters/cracks unarmored glass!
+      if (dPerp < 68 && armor > 0.5 && this.vehicle.vState && this.vehicle.vState.health) {
+        const curG = this.vehicle.vState.health.glass !== undefined ? this.vehicle.vState.health.glass : 100;
+        this.vehicle.vState.health.glass = Math.max(15, curG - 38);
+      }
+    }
+
+    // Panic nearby town NPCs on low-altitude sonic boom!
+    if (this.townNpcs && this.townNpcs.triggerTownPanic && dist < 850) {
+      const px = this.onFoot ? this.playerFoot.x : (this.vehicle ? this.vehicle.pos.x : 0);
+      const pz = this.onFoot ? this.playerFoot.z : (this.vehicle ? this.vehicle.pos.z : 0);
+      this.townNpcs.triggerTownPanic(px, pz, 160);
+    }
+
+    // Dramatic HUD alert on close supersonic flyby
+    const nowM = performance.now();
+    if (dist < 950 && this.ui && (!this._sonicToastCd || nowM > this._sonicToastCd)) {
+      this._sonicToastCd = nowM + 4000;
+      const who = (planeEntry && planeEntry.callsign) ? planeEntry.callsign : "SUPERSONIC JET";
+      this.ui.toast(`💥 SONIC BOOM!! ${who} Mach ${mach.toFixed(2)} shockwave (${Math.round(dist)}m)!`, true);
     }
   }
 
