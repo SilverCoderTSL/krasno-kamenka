@@ -1,6 +1,6 @@
 // ============================================================================
 // js/captain_slow_bar.js (v13.5) — Captain Slow's Pub ("The Slow & Steady Arms")
-// Deliver Beer Kegs to Captain Slow & Steal His Beloved Dacia Sandero!
+// Deliver Beer Kegs to Captain Slow & Steal His Beloved GD Niws Sandera!
 // ============================================================================
 window.KK = window.KK || {};
 
@@ -16,7 +16,7 @@ KK.CaptainSlowBar = class CaptainSlowBar {
     this.captainSlow = { gx: this.cfg.pubX + 2.5, gy: 10, gz: this.cfg.pubZ + 9.2, yaw: 0.2, mesh: null };
     this.beerQuips = [
       "Oh, splendid! Proper ale at last. Have a drink — well, actually, you're driving, so take the cash instead.",
-      "Good news! The beer delivery has arrived! Wait... did you see my Dacia Sandero outside?",
+      "Good news! The beer delivery has arrived! Wait... did you see my GD Niws Sandera outside?",
       "Marvellous logistics, comrade. Smooth, methodical, and at a sensible speed. Here's your pub tab payout!",
       "Hello. Thank you for the kegs. Fat Ape tried to bring me cider in his Lamborghini and flattened my hedge."
     ];
@@ -35,7 +35,7 @@ KK.CaptainSlowBar = class CaptainSlowBar {
     ctx.fillStyle = "#e8f0f5"; ctx.font = "bold 20px monospace";
     ctx.fillText("CAPTAIN SLOW'S PUB • BEER DELIVERIES", 256, 90);
     ctx.fillStyle = "#8ecae6"; ctx.font = "bold 17px monospace";
-    ctx.fillText("PARKING RESERVED FOR DACIA SANDERO", 256, 120);
+    ctx.fillText("PARKING RESERVED FOR GD NIWS SANDERA", 256, 120);
     return new THREE.CanvasTexture(cv);
   }
 
@@ -137,7 +137,7 @@ KK.CaptainSlowBar = class CaptainSlowBar {
     const rig = KK.VehicleBuilder.buildVehicle("dacia_sandero", st, false, true);
     const sy = this.world.getTerrainInfo(this.cfg.sanderoX, this.cfg.sanderoZ, false).height + 0.52;
     rig.root.position.set(this.cfg.sanderoX, sy, this.cfg.sanderoZ); rig.root.rotation.y = 0.55;
-    const tag = KK.VehicleBuilder.createNameSprite("CAPTAIN SLOW'S DACIA SANDERO", "#8ecae6");
+    const tag = KK.VehicleBuilder.createNameSprite("CAPTAIN SLOW'S GD NIWS SANDERA", "#8ecae6");
     tag.position.set(0, 2.45, 0); rig.root.add(tag);
     this.world.rootGroup.add(rig.root); this.parkedSanderoRig = rig;
   }
@@ -164,7 +164,7 @@ KK.CaptainSlowBar = class CaptainSlowBar {
     if (game && game.network) {
       game.network.send({ type: "captain_slow_event", action: "steal", callsign: game.network.callsign });
     }
-    game.ui.toast('CAPTAIN SLOW: "OI!! THAT\'S MY DACIA SANDERO! YOU PILLOCK — EAT THIS MOLOTOV!!"', true);
+    game.ui.toast('CAPTAIN SLOW: "OI!! THAT\'S MY GD NIWS SANDERA! YOU PILLOCK — EAT THIS MOLOTOV!!"', true);
   }
 
   interactWithCaptainSlow(game) {
@@ -283,7 +283,7 @@ KK.CaptainSlowBar = class CaptainSlowBar {
       if (this.parkedSanderoRig) this.parkedSanderoRig.root.visible = false;
       this.jamesAngryTimer = Math.max(this.jamesAngryTimer, 42.0);
       if (game && game.vehicle && Math.hypot(game.vehicle.pos.x - this.captainSlow.gx, game.vehicle.pos.z - this.captainSlow.gz) < 380) {
-        game.ui.toast(`CAPTAIN SLOW: "OI!! ${msg.callsign || "SOME PILLOCK"} STOLE MY DACIA SANDERO!! MOLOTOV TIME!!"`, true);
+        game.ui.toast(`CAPTAIN SLOW: "OI!! ${msg.callsign || "SOME PILLOCK"} STOLE MY GD NIWS SANDERA!! MOLOTOV TIME!!"`, true);
       }
     } else if (msg.action === "molotov") {
       const grp = new THREE.Group();

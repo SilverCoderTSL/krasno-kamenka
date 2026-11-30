@@ -1928,7 +1928,7 @@ KK.PlaneManager = class PlaneManager {
         if (d <= effRange && passSector(cx, cz)) {
           out.push({
             id: "cryptid:" + (c.kind || i), kind: isKaiju ? "KAIJU" : "GND", source: "cryptid",
-            name: isKaiju ? "KAIJU: GODZILLA" : (c.kind || "CRYPTID").toUpperCase(),
+            name: isKaiju ? "KAIJU: TETSUJIRA" : (c.kind || "CRYPTID").toUpperCase(),
             gx: cx, gy: cy, gz: cz,
             vx: 0, vy: 0, vz: 0,
             dist: d, hp: c.hp || 100, maxHp: c.maxHp || 100, ref: c
@@ -1942,7 +1942,7 @@ KK.PlaneManager = class PlaneManager {
       const seaList = [
         { key: "yamato", obj: game.oceanCryptids.yamato, lbl: "IJN YAMATO", yOff: 16 },
         { key: "megalodon", obj: game.oceanCryptids.megalodon, lbl: "MEGALODON", yOff: 3 },
-        { key: "kraken", obj: game.oceanCryptids.kraken, lbl: "THE BLOOP", yOff: 6 }
+        { key: "kraken", obj: game.oceanCryptids.kraken, lbl: "TRENCH LEVIATHAN", yOff: 6 }
       ];
       for (const s of seaList) {
         if (!s.obj || s.obj.state === "dormant" || !s.obj.mesh || !s.obj.mesh.visible) continue;
@@ -2348,7 +2348,7 @@ KK.PlaneManager = class PlaneManager {
       if (!airHit && !mHit && game.cryptids && game.cryptids.applyBulletHit) {
         const cRes = game.cryptids.applyBulletHit(hx, hy, hz, game.audio, true, plane.spec.cannonCal);
         if (cRes && cRes.hit && game.showCombatHitmarker) {
-          game.showCombatHitmarker(cRes.staggered ? "crit" : "pen", cRes.kind === "godzilla" ? (cRes.staggered ? "KAIJU STAGGERED!" : "GODZILLA HIT!") : "CRYPTID HIT!");
+          game.showCombatHitmarker(cRes.staggered ? "crit" : "pen", cRes.kind === "godzilla" ? (cRes.staggered ? "KAIJU STAGGERED!" : "TETSUJIRA HIT!") : "CRYPTID HIT!");
         }
       }
       if (!airHit && !mHit && game.townNpcs && game.townNpcs.applyExplosionBlast) {
@@ -2584,9 +2584,9 @@ KK.PlaneManager = class PlaneManager {
           if (game.cryptids && game.cryptids.applyCannonHit) {
             const cRes = game.cryptids.applyCannonHit(m.gx, hitY, m.gz, "he", game.audio, m.kind === "AGM" ? 155 : 120);
             if (cRes && cRes.hit) {
-              if (game.showCombatHitmarker) game.showCombatHitmarker("crit", cRes.kind === "godzilla" ? (cRes.staggered ? "KAIJU STAGGERED!" : "GODZILLA DIRECT HIT!") : "CRYPTID HIT!");
+              if (game.showCombatHitmarker) game.showCombatHitmarker("crit", cRes.kind === "godzilla" ? (cRes.staggered ? "KAIJU STAGGERED!" : "TETSUJIRA DIRECT HIT!") : "CRYPTID HIT!");
               if (cRes.kind === "godzilla" && game.ui && cRes.staggered) {
-                game.ui.toast("☢ AIRSTRIKE DIRECT HIT! Godzilla staggered by missile salvo!");
+                game.ui.toast("☢ AIRSTRIKE DIRECT HIT! Tetsujira staggered by missile salvo!");
               }
             }
           }

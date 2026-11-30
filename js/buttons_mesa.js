@@ -371,7 +371,7 @@ KK.ButtonsMesa = class ButtonsMesa {
     }
     // Already rearmed -> Resupply 14.5mm ammo!
     if ((vs.btrAmmo || 0) >= 120) {
-      game.ui.toast('BUTTONS: "Your KPVT ammo drum is already topped off at 120 rounds! Go give Siren Head a headache!"');
+      game.ui.toast('BUTTONS: "Your KPVT ammo drum is already topped off at 120 rounds! Go give Klaxon Stalker a headache!"');
       return;
     }
     const ammoCost = 600;

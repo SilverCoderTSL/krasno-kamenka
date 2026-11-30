@@ -168,7 +168,7 @@ KK.TOWNS = [
   { id: 1, name: "Kamenka Outpost East", survivability: "MODERATE", survScore: 70, survColor: "#ffd166", survNote: "Taiga edge • Occasional Yeti & deer herds • Quick bridge run", biome: "taiga", x: 1350, z: 180, hasGarage: true, hasDock: true, desc: "Quick starter haul across Devil's Plank Bridge. Watch out for the Forest Yeti just beyond!" },
   { id: 2, name: "Rzhavsk Flooded Depot", survivability: "MODERATE", survScore: 64, survColor: "#ffd166", survNote: "Flooded river crossings & deep mud • Snorkel advised", biome: "rust_basin", x: -11800, z: 14200, hasGarage: true, hasDock: true, desc: "Rust Basin lowlands. Deep river crossings — bring a Snorkel or a friend's winch." },
   { id: 3, name: "Gorge Oasis Crossing", survivability: "LOW", survScore: 38, survColor: "#ff9f1c", survNote: "Deep Red Sands Desert • Active subterranean Sandwyrm tremors", biome: "desert", x: 6200, z: 25800, hasGarage: true, hasDock: true, desc: "Red Sands Desert canyon hub. Kill your engine [I] if the Sandworm starts vibrating the dunes!" },
-  { id: 4, name: "Cherny Les Logging Camp", survivability: "LOW", survScore: 32, survColor: "#ff9f1c", survNote: "Dense Black Timber Taiga • Siren Head broadcast & Yeti territory", biome: "taiga", x: 24500, z: 3800, hasGarage: true, hasDock: true, desc: "Deep Black Timber mud bogs, deer herds & prowling Forest Yetis." },
+  { id: 4, name: "Cherny Les Logging Camp", survivability: "LOW", survScore: 32, survColor: "#ff9f1c", survNote: "Dense Black Timber Taiga • Klaxon Stalker broadcast & Yeti territory", biome: "taiga", x: 24500, z: 3800, hasGarage: true, hasDock: true, desc: "Deep Black Timber mud bogs, deer herds & prowling Forest Yetis." },
   { id: 5, name: "Klyuchi Weather Station", survivability: "EXTREME", survScore: 18, survColor: "#ff3b5c", survNote: "High snowy alpine peaks • Avalanches, Snowman & Kaiju radiation", biome: "mountains", x: -22000, z: -24500, hasGarage: true, hasDock: true, desc: "Razorback Switchbacks alpine peak. Sheer cliffs & Abominable Snowman territory!" },
   { id: 6, name: "Severny Iron Quarry", survivability: "EXTREME", survScore: 22, survColor: "#ff3b5c", survNote: "High northern peaks • Rockfalls, icy grades & Kaiju territory", biome: "mountains", x: 18200, z: -31500, hasGarage: true, hasDock: true, desc: "Brutal mountain grades, snowy ridges & massive industrial payouts." },
   { id: 7, name: "Volchya Far-East Outpost", survivability: "LOW", survScore: 34, survColor: "#ff9f1c", survNote: "Remote far-east taiga frontier • Long haul back to HQ", biome: "taiga", x: 41200, z: -17600, hasGarage: true, hasDock: true, desc: "End-of-the-line 45km taiga expedition. Maximum cash, zero mercy." },
@@ -503,7 +503,7 @@ KK.FAT_APE_FARM = {
 };
 
 // ============================================================================
-// CAPTAIN SLOW'S PUB ("THE SLOW & STEADY ARMS") — Beer Deliveries & Dacia Sandero!
+// CAPTAIN SLOW'S PUB ("THE SLOW & STEADY ARMS") — Beer Deliveries & GD Niws Sandera!
 // ============================================================================
 KK.CAPTAIN_SLOW_BAR = {
   id: "captain_slow_bar",
@@ -512,7 +512,7 @@ KK.CAPTAIN_SLOW_BAR = {
   pubX: -1250, pubZ: 405,
   dockX: -1228, dockZ: 432,
   sanderoX: -1268, sanderoZ: 428,
-  desc: "Captain Slow's cozy British-Slavic country pub — built after the trio got stranded filming their pre-war road trip special and refused to admit the trip went wrong. Deliver Beer Kegs for cash & trivia, and don't steal his Dacia Sandero!"
+  desc: "Captain Slow's cozy British-Slavic country pub — built after the trio got stranded filming their pre-war road trip special and refused to admit the trip went wrong. Deliver Beer Kegs for cash & trivia, and don't steal his GD Niws Sandera!"
 };
 
 // ============================================================================
@@ -614,76 +614,80 @@ KK.TIRE_BRANDS = {
 // ============================================================================
 KK.MANUFACTURERS = {
   toyota: {
-    id: "toyota", name: "Toyota", country: "Japan", tagline: "Unbreakable Overland Legends", color: "#eb0a1e",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="34" ry="20" fill="none" stroke="#eb0a1e" stroke-width="4"/><ellipse cx="40" cy="25" rx="11" ry="19" fill="none" stroke="#eb0a1e" stroke-width="3.5"/><ellipse cx="40" cy="17" rx="22" ry="7.5" fill="none" stroke="#eb0a1e" stroke-width="3.5"/></svg>`
+    id: "toyota", name: "Oregga", country: "Japan", tagline: "Unbreakable Overland Legends", color: "#eb0a1e",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,5 68,16 68,34 40,45 12,34 12,16" fill="#1b0d10" stroke="#eb0a1e" stroke-width="3.5"/><circle cx="40" cy="25" r="10" fill="none" stroke="#fff" stroke-width="3.2"/><line x1="22" y1="25" x2="58" y2="25" stroke="#eb0a1e" stroke-width="3"/></svg>`
   },
   nissan: {
-    id: "nissan", name: "Nissan", country: "Japan", tagline: "Godzilla & Desert Safari Icons", color: "#c3002f",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><circle cx="40" cy="25" r="20" fill="none" stroke="#dce4ec" stroke-width="4"/><rect x="8" y="19" width="64" height="12" rx="2" fill="#c3002f"/><text x="40" y="28" text-anchor="middle" fill="#fff" font-family="monospace" font-size="10" font-weight="bold">NISSAN</text></svg>`
+    id: "nissan", name: "Travolt", country: "Japan", tagline: "Garuda & Desert Safari Icons", color: "#c3002f",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><circle cx="40" cy="25" r="20" fill="#18121a" stroke="#dce4ec" stroke-width="3.5"/><polygon points="44,9 26,27 38,27 34,41 54,22 41,22" fill="#ffbe0b" stroke="#c3002f" stroke-width="1.5"/></svg>`
   },
   subaru: {
-    id: "subaru", name: "Subaru", country: "Japan", tagline: "Symmetrical AWD Boxer Rally", color: "#1554d1",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="34" ry="19" fill="#0d2f7a" stroke="#c8d6e5" stroke-width="3"/><polygon points="24,14 27,22 35,25 27,28 24,36 21,28 13,25 21,22" fill="#fff"/><circle cx="46" cy="17" r="3" fill="#fff"/><circle cx="56" cy="22" r="2.6" fill="#fff"/><circle cx="44" cy="27" r="2.6" fill="#fff"/><circle cx="53" cy="31" r="2.4" fill="#fff"/><circle cx="62" cy="27" r="2" fill="#fff"/></svg>`
+    id: "subaru", name: "Sabeeru", country: "Japan", tagline: "Symmetrical AWD Boxer Rally", color: "#1554d1",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="34" ry="19" fill="#0d2f7a" stroke="#c8d6e5" stroke-width="3"/><rect x="18" y="21" width="14" height="8" rx="2" fill="#38bdf8"/><rect x="48" y="21" width="14" height="8" rx="2" fill="#38bdf8"/><polygon points="40,12 43,21 51,25 43,29 40,38 37,29 29,25 37,21" fill="#ffd166"/></svg>`
   },
   mitsubishi: {
-    id: "mitsubishi", name: "Mitsubishi", country: "Japan", tagline: "Rally Weapons & Alpine 4x4s", color: "#e60012",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,5 49,21 40,37 31,21" fill="#e60012"/><polygon points="40,37 22,37 13,22 31,22" fill="#e60012"/><polygon points="40,37 58,37 67,22 49,22" fill="#e60012"/></svg>`
+    id: "mitsubishi", name: "Molibition", country: "Japan", tagline: "Revolution Rally & Alpine 4x4s", color: "#e60012",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M12 37 L26 11 L40 27 L54 11 L68 37 L57 37 L51 24 L40 37 L29 24 L23 37 Z" fill="#e60012" stroke="#fff" stroke-width="1.2"/></svg>`
   },
   suzuki: {
-    id: "suzuki", name: "Suzuki", country: "Japan", tagline: "Featherweight Mountain Goats", color: "#0055a5",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M22 14 L52 7 L60 15 L36 22 L58 31 L28 43 L20 35 L44 28 Z" fill="#e61c24" stroke="#fff" stroke-width="1.5"/></svg>`
+    id: "suzuki", name: "Sushizi", country: "Japan", tagline: "Featherweight Mountain Goats", color: "#0055a5",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,6 70,40 10,40" fill="#0d2238" stroke="#38bdf8" stroke-width="3"/><text x="40" y="34" text-anchor="middle" fill="#ff4d6d" font-family="monospace" font-size="14" font-weight="900">SZ</text></svg>`
   },
   landrover: {
-    id: "landrover", name: "Land Rover", country: "UK", tagline: "Posh Supercharged V8 Luxury", color: "#005a2b",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="34" ry="18" fill="#005a2b" stroke="#d4af37" stroke-width="3"/><text x="40" y="23" text-anchor="middle" fill="#fff" font-family="monospace" font-size="9" font-weight="bold">LAND</text><text x="40" y="34" text-anchor="middle" fill="#ffd166" font-family="monospace" font-size="9" font-weight="bold">ROVER</text></svg>`
+    id: "landrover", name: "Groundover", country: "UK", tagline: "Posh Supercharged V8 Luxury", color: "#005a2b",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="34" ry="18" fill="#005a2b" stroke="#d4af37" stroke-width="3"/><text x="40" y="23" text-anchor="middle" fill="#fff" font-family="monospace" font-size="8.5" font-weight="bold">GROUND</text><text x="40" y="34" text-anchor="middle" fill="#ffd166" font-family="monospace" font-size="9" font-weight="bold">OVER</text></svg>`
   },
   uaz: {
-    id: "uaz", name: "UAZ", country: "USSR / Russia", tagline: "Glorious Indestructible Loaf Vans", color: "#558c52",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="33" ry="18" fill="#1e2d1e" stroke="#85b87e" stroke-width="3"/><path d="M16 30 Q40 10 64 30 Q40 22 16 30 Z" fill="#85b87e"/><text x="40" y="38" text-anchor="middle" fill="#dce6dc" font-family="monospace" font-size="9" font-weight="bold">UAZ</text></svg>`
+    id: "uaz", name: "Argent", country: "USSR / Russia", tagline: "Glorious Indestructible Loaf Vans", color: "#558c52",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="33" ry="18" fill="#1e2d1e" stroke="#85b87e" stroke-width="3"/><polygon points="40,10 58,34 49,34 40,21 31,34 22,34" fill="#85b87e"/><text x="40" y="39" text-anchor="middle" fill="#dce6dc" font-family="monospace" font-size="7.5" font-weight="bold">ARGENT</text></svg>`
   },
   amgeneral: {
-    id: "amgeneral", name: "AM General", country: "USA", tagline: "Ultra-Wide Tactical Utility", color: "#b59d6b",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="10" y="10" width="60" height="30" rx="4" fill="#3a3628" stroke="#b59d6b" stroke-width="3"/><polygon points="40,14 43,22 52,22 45,27 47,35 40,30 33,35 35,27 28,22 37,22" fill="#e6cf95"/></svg>`
+    id: "amgeneral", name: "Ironforge Tactical", country: "USA", tagline: "Ultra-Wide Tactical Utility", color: "#b59d6b",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="10" y="10" width="60" height="30" rx="4" fill="#3a3628" stroke="#b59d6b" stroke-width="3"/><polygon points="40,14 54,25 40,36 26,25" fill="none" stroke="#e6cf95" stroke-width="3"/><circle cx="40" cy="25" r="4.5" fill="#e6cf95"/></svg>`
   },
   kamaz: {
-    id: "kamaz", name: "KamAZ", country: "Russia", tagline: "6x6 Heavy Expedition Titans", color: "#2d7dd2",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="8" y="12" width="64" height="26" rx="4" fill="#1b3552" stroke="#5aa9e6" stroke-width="3"/><text x="40" y="29" text-anchor="middle" fill="#fff" font-family="monospace" font-size="13" font-weight="bold">KAMAZ</text></svg>`
+    id: "kamaz", name: "Kamstroy", country: "Russia", tagline: "6x6 Heavy Expedition Titans", color: "#2d7dd2",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="8" y="12" width="64" height="26" rx="4" fill="#1b3552" stroke="#5aa9e6" stroke-width="3"/><text x="40" y="29" text-anchor="middle" fill="#fff" font-family="monospace" font-size="10.5" font-weight="bold">KAMSTROY</text></svg>`
   },
   gaz: {
-    id: "gaz", name: "GAZ / BTR", country: "USSR / Russia", tagline: "Amphibious 8x8 Rescue Armor", color: "#e87a1a",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,5 70,20 62,43 18,43 10,20" fill="#2b3828" stroke="#e87a1a" stroke-width="3"/><text x="40" y="30" text-anchor="middle" fill="#ffbe5c" font-family="monospace" font-size="12" font-weight="bold">BTR</text></svg>`
+    id: "gaz", name: "Volgastroy", country: "USSR / Russia", tagline: "Amphibious 8x8 Rescue Armor", color: "#e87a1a",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,5 70,20 62,43 18,43 10,20" fill="#2b3828" stroke="#e87a1a" stroke-width="3"/><text x="40" y="30" text-anchor="middle" fill="#ffbe5c" font-family="monospace" font-size="11.5" font-weight="bold">VTR</text></svg>`
   },
   maz: {
-    id: "maz", name: "MAZ", country: "Belarus", tagline: "38.8L Tank V12 8x8 Leviathans", color: "#c9382a",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="10" y="10" width="60" height="30" rx="3" fill="#2e1818" stroke="#e64c3c" stroke-width="3"/><text x="40" y="30" text-anchor="middle" fill="#ffd166" font-family="monospace" font-size="15" font-weight="bold">MAZ</text></svg>`
+    id: "maz", name: "Beloruss Heavy", country: "Belarus", tagline: "38.8L Tank V12 8x8 Leviathans", color: "#c9382a",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="10" y="10" width="60" height="30" rx="3" fill="#2e1818" stroke="#e64c3c" stroke-width="3"/><text x="40" y="30" text-anchor="middle" fill="#ffd166" font-family="monospace" font-size="14" font-weight="bold">BMZ</text></svg>`
   },
   jeep: {
-    id: "jeep", name: "Jeep", country: "USA", tagline: "Trail-Rated Solid-Axle Icons", color: "#d98218",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="8" y="11" width="64" height="28" rx="4" fill="#1e241b" stroke="#d98218" stroke-width="3"/><circle cx="19" cy="25" r="5" fill="#fff4c2"/><circle cx="61" cy="25" r="5" fill="#fff4c2"/><rect x="28" y="17" width="3" height="16" fill="#d98218"/><rect x="34" y="17" width="3" height="16" fill="#d98218"/><rect x="40" y="17" width="3" height="16" fill="#d98218"/><rect x="46" y="17" width="3" height="16" fill="#d98218"/><rect x="52" y="17" width="3" height="16" fill="#d98218"/></svg>`
+    id: "jeep", name: "Beep", country: "USA", tagline: "Trail-Rated Solid-Axle Icons", color: "#d98218",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="8" y="11" width="64" height="28" rx="4" fill="#1e241b" stroke="#d98218" stroke-width="3"/><circle cx="18" cy="25" r="4.5" fill="#fff4c2"/><circle cx="62" cy="25" r="4.5" fill="#fff4c2"/><text x="40" y="29" text-anchor="middle" fill="#ffd166" font-family="monospace" font-size="12" font-weight="900">BEEP</text></svg>`
   },
   dacia: {
-    id: "dacia", name: "Dacia", country: "Romania", tagline: "Good News! Sensible Transport", color: "#5f7a52",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M12 14 L34 25 L12 36 M68 14 L46 25 L68 36 M34 25 L46 25" fill="none" stroke="#9ec48b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
+    id: "dacia", name: "GD Niws", country: "Romania", tagline: "Good News! Sensible Transport", color: "#5f7a52",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="10" y="11" width="60" height="28" rx="6" fill="#1b2618" stroke="#9ec48b" stroke-width="3"/><text x="40" y="29" text-anchor="middle" fill="#c7e8b4" font-family="monospace" font-size="12" font-weight="900">GD NIWS</text></svg>`
   },
   lamborghini: {
-    id: "lamborghini", name: "Lamborghini Trattori", country: "Italy", tagline: "Fat Ape's Comically Giant Tractor", color: "#d4af37",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M18 8 L62 8 L58 34 L40 45 L22 34 Z" fill="#16181c" stroke="#d4af37" stroke-width="3"/><text x="40" y="24" text-anchor="middle" fill="#d4af37" font-family="monospace" font-size="9" font-weight="bold">LAMBO</text><text x="40" y="34" text-anchor="middle" fill="#e6ebef" font-family="monospace" font-size="7" font-weight="bold">TRATTORI</text></svg>`
+    id: "lamborghini", name: "Toroferro Automobili & Trattori", country: "Italy", tagline: "Italian Hypercars & Giant Tractors", color: "#d4af37",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M18 8 L62 8 L58 34 L40 45 L22 34 Z" fill="#16181c" stroke="#d4af37" stroke-width="3"/><text x="40" y="23" text-anchor="middle" fill="#d4af37" font-family="monospace" font-size="7.5" font-weight="bold">TOROFERRO</text><text x="40" y="34" text-anchor="middle" fill="#e6ebef" font-family="monospace" font-size="6.8" font-weight="bold">TRATTORI</text></svg>`
   },
   uvz: {
-    id: "uvz", name: "Uralvagonzavod", country: "USSR / Russia", tagline: "Classified Heavy Armored Works", color: "#6b8e4e", secretOnly: true,
+    id: "uvz", name: "Krasnomash Works", country: "USSR / Russia", tagline: "Classified Heavy Armored Works", color: "#6b8e4e", secretOnly: true,
     logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,5 72,18 64,44 16,44 8,18" fill="#1b2618" stroke="#85b865" stroke-width="3"/><polygon points="40,12 44,23 55,23 46,29 49,39 40,33 31,39 34,29 25,23 36,23" fill="#e63946"/></svg>`
   },
   porsche: {
-    id: "porsche", name: "Porsche", country: "Germany", tagline: "Stuttgart Dakar Rally Engineering", color: "#e63946",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M20 6 L60 6 L56 36 L40 46 L24 36 Z" fill="#d4af37" stroke="#181a1e" stroke-width="2.5"/><rect x="24" y="10" width="16" height="12" fill="#c1121f"/><rect x="40" y="22" width="14" height="12" fill="#c1121f"/><text x="40" y="19" text-anchor="middle" fill="#111" font-family="monospace" font-size="7" font-weight="900">911</text></svg>`
+    id: "porsche", name: "Grandektov", country: "Germany", tagline: "Donneripp Dakar Rally Engineering", color: "#e63946",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M20 6 L60 6 L56 36 L40 46 L24 36 Z" fill="#d4af37" stroke="#181a1e" stroke-width="2.5"/><rect x="24" y="10" width="16" height="12" fill="#c1121f"/><rect x="40" y="22" width="14" height="12" fill="#c1121f"/><text x="40" y="20" text-anchor="middle" fill="#111" font-family="monospace" font-size="7.5" font-weight="900">GTD</text></svg>`
   },
   pindad: {
-    id: "pindad", name: "PT Pindad", country: "Tropika", tagline: "Tropical Tactical Armor & Medium Tanks", color: "#2de08b",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,4 68,14 62,38 40,47 18,38 12,14" fill="#1e3528" stroke="#2de08b" stroke-width="3"/><polygon points="40,10 43.5,19 53,19 45.5,24.5 48.5,33.5 40,28 31.5,33.5 34.5,24.5 27,19 36.5,19" fill="#ffd166"/><text x="40" y="42" text-anchor="middle" fill="#e6f4ea" font-family="monospace" font-size="7.5" font-weight="900">PINDAD</text></svg>`
+    id: "pindad", name: "DT Trindad", country: "Tropika", tagline: "Tropical Tactical Armor & Medium Tanks", color: "#2de08b",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,4 68,14 62,38 40,47 18,38 12,14" fill="#1e3528" stroke="#2de08b" stroke-width="3"/><polygon points="40,10 43.5,19 53,19 45.5,24.5 48.5,33.5 40,28 31.5,33.5 34.5,24.5 27,19 36.5,19" fill="#ffd166"/><text x="40" y="42" text-anchor="middle" fill="#e6f4ea" font-family="monospace" font-size="7" font-weight="900">TRINDAD</text></svg>`
   },
   silver_directive: {
     id: "silver_directive", name: "The Silver Directive", country: "Imperium", tagline: "Dev-Exclusive Breakthrough Armor", color: "#d62828", secretOnly: true, devOnly: true,
     logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,4 72,16 64,44 16,44 8,16" fill="#14181e" stroke="#d9e2ec" stroke-width="3"/><text x="40" y="31" text-anchor="middle" fill="#e63946" font-family="monospace" font-size="18" font-weight="900">7</text></svg>`
+  },
+  hokura: {
+    id: "hokura", name: "Hokura Motorsport", country: "Japan", tagline: "Dev-Exclusive 1990 NA1 Type-R Heritage", color: "#c81d25", secretOnly: true, devOnly: true,
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="12" y="8" width="56" height="34" rx="8" fill="#c81d25" stroke="#f8fafc" stroke-width="3"/><path d="M25 14 L32 14 L35 23 L45 23 L48 14 L55 14 L52 36 L45 36 L44 28 L36 28 L35 36 L28 36 Z" fill="#ffffff"/></svg>`
   }
 };
 
@@ -709,7 +713,7 @@ KK.LANDMARKS = [
     rewardCash: 2800,
     interactRadius: 22,
     hasRamp: true, rampYaw: -0.5, rampLen: 28, rampWidth: 10.0, rampHeight: 6.5,
-    desc: "Colossal concrete stunt jump right outside HQ. Floor it in a WRX or Evo for massive dust clouds!"
+    desc: "Colossal concrete stunt jump right outside HQ. Floor it in a Sabeeru Boxer or Revolution IX for massive dust clouds!"
   },
   {
     id: "castle_raven",
@@ -822,84 +826,84 @@ KK.PARTS_CATALOG = {
 // ============================================================================
 KK.ENGINES = {
   umz_24: {
-    id: "umz_24", name: "2.4L UMZ-417 Carb I4 (UAZ Factory)", layout: "2.4L OHV Inline-4",
+    id: "umz_24", name: "2.4L UMZ-417 Carb I4 (Argent Factory)", layout: "2.4L OHV Inline-4",
     price: 0, fuelType: "petrol", stockHp: 82, baseTorqueNm: 175,
     peakTorqueRpm: 2200, redlineRpm: 4300, idleRpm: 780, basePitch: 0.84, heatRate: 1.25,
     throttleResp: 5.0, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.98, subLvl: 0.56, bodyLvl: 0.44, growlLvl: 0.24, filterBase: 140, filterMax: 680, wobbleHz: 7.5, wobbleAmt: 0.20, airLvl: 0.04, warmth: 7 }
   },
   suzuki_k15b: {
-    id: "suzuki_k15b", name: "1.5L K15B High-Rev NA I4 (Jimny Factory)", layout: "1.5L DOHC Inline-4",
+    id: "suzuki_k15b", name: "1.5L K15B High-Rev NA I4 (Sushizi Kimo Factory)", layout: "1.5L DOHC Inline-4",
     price: 2400, fuelType: "petrol", stockHp: 105, baseTorqueNm: 145,
     peakTorqueRpm: 4200, redlineRpm: 6600, idleRpm: 880, basePitch: 1.18, heatRate: 0.78,
     throttleResp: 11.5, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 2.00, subLvl: 0.42, bodyLvl: 0.46, growlLvl: 0.22, filterBase: 210, filterMax: 1020, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.055, warmth: 4 }
   },
   mitsu_4d56: {
-    id: "mitsu_4d56", name: "2.5L 4D56T Turbo-Diesel (Delica Factory)", layout: "2.5L Turbo-Diesel I4",
+    id: "mitsu_4d56", name: "2.5L 4D56T Turbo-Diesel (Molibition Po-Teto Factory)", layout: "2.5L Turbo-Diesel I4",
     price: 4800, fuelType: "diesel", stockHp: 112, baseTorqueNm: 255,
     peakTorqueRpm: 2000, redlineRpm: 4400, idleRpm: 740, basePitch: 0.76, heatRate: 1.05,
     throttleResp: 6.4, stockTurbo: true, stockBoostPsi: 11, antiLag: false,
     soundProfile: { subWave: "triangle", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 2.25, subLvl: 0.55, bodyLvl: 0.34, growlLvl: 0.22, filterBase: 155, filterMax: 660, wobbleHz: 13.0, wobbleAmt: 0.16, airLvl: 0.05, warmth: 8 }
   },
   toyota_1gd: {
-    id: "toyota_1gd", name: "2.8L Toyota 1GD-FTV Turbo-Diesel (Hilux Factory)", layout: "2.8L VNT Turbo-Diesel",
+    id: "toyota_1gd", name: "2.8L Oregga 1GD-FTV Turbo-Diesel (Taurus Factory)", layout: "2.8L VNT Turbo-Diesel",
     price: 9800, fuelType: "diesel", stockHp: 204, baseTorqueNm: 500,
     peakTorqueRpm: 1850, redlineRpm: 4500, idleRpm: 680, basePitch: 0.70, heatRate: 0.84,
     throttleResp: 8.5, stockTurbo: true, stockBoostPsi: 15, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.58, bodyLvl: 0.42, growlLvl: 0.24, filterBase: 145, filterMax: 720, wobbleHz: 10.5, wobbleAmt: 0.12, airLvl: 0.048, warmth: 6 }
   },
   toyota_1hz: {
-    id: "toyota_1hz", name: "4.2L Toyota 1HZ Inline-6 Diesel", layout: "4.2L NA Inline-6 Diesel",
+    id: "toyota_1hz", name: "4.2L Oregga 1HZ Inline-6 Diesel", layout: "4.2L NA Inline-6 Diesel",
     price: 11500, fuelType: "diesel", stockHp: 138, baseTorqueNm: 325,
     peakTorqueRpm: 2000, redlineRpm: 4600, idleRpm: 640, basePitch: 0.68, heatRate: 0.62,
     throttleResp: 7.2, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.56, bodyLvl: 0.45, growlLvl: 0.20, filterBase: 140, filterMax: 680, wobbleHz: 4.5, wobbleAmt: 0.08, airLvl: 0.04, warmth: 5 }
   },
   nissan_tb48: {
-    id: "nissan_tb48", name: "4.8L Nissan TB48DE Inline-6 (Patrol Y61 Factory)", layout: "4.8L DOHC Inline-6 Petrol",
+    id: "nissan_tb48", name: "4.8L Travolt TB48DE Inline-6 (Kraton Y61 Factory)", layout: "4.8L DOHC Inline-6 Petrol",
     price: 15800, fuelType: "petrol", stockHp: 280, baseTorqueNm: 451,
     peakTorqueRpm: 3600, redlineRpm: 5800, idleRpm: 720, basePitch: 0.84, heatRate: 0.80,
     throttleResp: 11.8, stockTurbo: false, stockBoostPsi: 0, antiLag: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.58, bodyLvl: 0.48, growlLvl: 0.28, filterBase: 175, filterMax: 980, wobbleHz: 3.5, wobbleAmt: 0.06, airLvl: 0.058, warmth: 6 }
   },
   detroit_65v8: {
-    id: "detroit_65v8", name: "6.5L Detroit Turbo-Diesel V8 (Humvee Factory)", layout: "6.5L Military V8 Diesel",
+    id: "detroit_65v8", name: "6.5L Detroit Turbo-Diesel V8 (Ironforge M998 Factory)", layout: "6.5L Military V8 Diesel",
     price: 14200, fuelType: "diesel", stockHp: 205, baseTorqueNm: 590,
     peakTorqueRpm: 1700, redlineRpm: 3400, idleRpm: 600, basePitch: 0.52, heatRate: 0.72,
     throttleResp: 6.2, stockTurbo: true, stockBoostPsi: 12, antiLag: false,
     soundProfile: { subWave: "triangle", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.495, bodyMult: 0.99, growlMult: 1.25, subLvl: 0.64, bodyLvl: 0.38, growlLvl: 0.26, filterBase: 115, filterMax: 560, wobbleHz: 11.5, wobbleAmt: 0.22, airLvl: 0.06, warmth: 9 }
   },
   toyota_1vd: {
-    id: "toyota_1vd", name: "4.5L Toyota 1VD-FTV V8 Diesel (LC79 Factory)", layout: "4.5L Twin-Turbo V8 Diesel",
+    id: "toyota_1vd", name: "4.5L Oregga 1VD-FTV V8 Diesel (Frontier 79 Factory)", layout: "4.5L Twin-Turbo V8 Diesel",
     price: 16800, fuelType: "diesel", stockHp: 235, baseTorqueNm: 560,
     peakTorqueRpm: 1750, redlineRpm: 4400, idleRpm: 620, basePitch: 0.58, heatRate: 0.80,
     throttleResp: 8.0, stockTurbo: true, stockBoostPsi: 14, antiLag: false, isTwinTurbo: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.495, bodyMult: 1.00, growlMult: 1.25, subLvl: 0.62, bodyLvl: 0.40, growlLvl: 0.25, filterBase: 125, filterMax: 620, wobbleHz: 8.5, wobbleAmt: 0.14, airLvl: 0.052, warmth: 7 }
   },
   subaru_ej257: {
-    id: "subaru_ej257", name: "2.5L EJ257 Boxer Turbo (WRX STI Factory)", layout: "2.5L Flat-4 Boxer Turbo",
+    id: "subaru_ej257", name: "2.5L EJ257 Boxer Turbo (Sabeeru Boxer STI Factory)", layout: "2.5L Flat-4 Boxer Turbo",
     price: 14500, fuelType: "petrol", stockHp: 305, baseTorqueNm: 410,
     peakTorqueRpm: 4000, redlineRpm: 7000, idleRpm: 860, basePitch: 0.86, heatRate: 0.95,
     throttleResp: 13.0, stockTurbo: true, stockBoostPsi: 16, antiLag: true, isBoxer: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.625, bodyMult: 1.00, growlMult: 1.33, subLvl: 0.58, bodyLvl: 0.44, growlLvl: 0.28, filterBase: 175, filterMax: 920, wobbleHz: 15.5, wobbleAmt: 0.22, airLvl: 0.055, warmth: 7 }
   },
   mitsu_4g63t: {
-    id: "mitsu_4g63t", name: "2.0L 4G63T MIVEC Turbo (Evo IX Factory)", layout: "2.0L DOHC Turbo I4",
+    id: "mitsu_4g63t", name: "2.0L 4G63T MIVEC Turbo (Molibition Revolution IX Factory)", layout: "2.0L DOHC Turbo I4",
     price: 15500, fuelType: "petrol", stockHp: 295, baseTorqueNm: 405,
     peakTorqueRpm: 3800, redlineRpm: 7600, idleRpm: 900, basePitch: 1.04, heatRate: 0.96,
     throttleResp: 14.2, stockTurbo: true, stockBoostPsi: 18, antiLag: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.99, subLvl: 0.48, bodyLvl: 0.44, growlLvl: 0.27, filterBase: 200, filterMax: 1080, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.065, warmth: 6 }
   },
   rover_ajv8: {
-    id: "rover_ajv8", name: "4.4L Supercharged AJ-V8 (Range Rover Factory)", layout: "4.4L Supercharged V8",
+    id: "rover_ajv8", name: "4.4L Supercharged AJ-V8 (Groundover Monarch Factory)", layout: "4.4L Supercharged V8",
     price: 19500, fuelType: "petrol", stockHp: 396, baseTorqueNm: 560,
     peakTorqueRpm: 3500, redlineRpm: 6200, idleRpm: 680, basePitch: 0.64, heatRate: 0.88,
     throttleResp: 10.5, stockTurbo: true, stockBoostPsi: 12, antiLag: false, isSupercharged: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.503, bodyMult: 1.00, growlMult: 1.25, subLvl: 0.60, bodyLvl: 0.42, growlLvl: 0.24, filterBase: 165, filterMax: 840, wobbleHz: 6.0, wobbleAmt: 0.11, airLvl: 0.045, warmth: 5 }
   },
   nissan_vr38: {
-    id: "nissan_vr38", name: "3.8L VR38DETT Twin-Turbo V6 (GT-R R35 Factory)", layout: "3.8L Twin-Turbo 60° V6",
+    id: "nissan_vr38", name: "3.8L Travolt VR38 Twin-Turbo V6 (Garuda PT-R Factory)", layout: "3.8L Twin-Turbo 60° V6",
     price: 26500, fuelType: "petrol", stockHp: 565, baseTorqueNm: 637,
     peakTorqueRpm: 3800, redlineRpm: 7100, idleRpm: 820, basePitch: 0.92, heatRate: 0.94,
     throttleResp: 15.0, stockTurbo: true, stockBoostPsi: 17, antiLag: true, isTwinTurbo: true,
@@ -913,49 +917,49 @@ KK.ENGINES = {
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.75, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.50, bodyLvl: 0.48, growlLvl: 0.28, filterBase: 195, filterMax: 1140, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.062, warmth: 5 }
   },
   kamaz_740: {
-    id: "kamaz_740", name: "10.8L KamAZ-740 Twin-Turbo V8 Diesel", layout: "10.8L Heavy TT V8 Diesel",
+    id: "kamaz_740", name: "10.8L Kamstroy K-740 Twin-Turbo V8 Diesel", layout: "10.8L Heavy TT V8 Diesel",
     price: 28000, fuelType: "diesel", stockHp: 270, baseTorqueNm: 850,
     peakTorqueRpm: 1450, redlineRpm: 2700, idleRpm: 540, basePitch: 0.44, heatRate: 0.72,
     throttleResp: 5.2, stockTurbo: true, stockBoostPsi: 14, antiLag: false, isTwinTurbo: true,
     soundProfile: { subWave: "triangle", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.49, bodyMult: 0.98, growlMult: 1.24, subLvl: 0.68, bodyLvl: 0.36, growlLvl: 0.24, filterBase: 100, filterMax: 460, wobbleHz: 11.0, wobbleAmt: 0.20, airLvl: 0.055, warmth: 8 }
   },
   kamaz_7403: {
-    id: "kamaz_7403", name: "10.8L KamAZ-7403 Armor Turbo V8 (BTR-80 Factory)", layout: "10.8L Armored V8 Diesel",
+    id: "kamaz_7403", name: "10.8L Volgastroy V-7403 Armor Turbo V8 (VTR-80 Factory)", layout: "10.8L Armored V8 Diesel",
     price: 22000, fuelType: "diesel", stockHp: 260, baseTorqueNm: 790,
     peakTorqueRpm: 1600, redlineRpm: 2900, idleRpm: 580, basePitch: 0.48, heatRate: 0.66,
     throttleResp: 6.4, stockTurbo: true, stockBoostPsi: 14, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 1.32, subLvl: 0.64, bodyLvl: 0.40, growlLvl: 0.24, filterBase: 110, filterMax: 510, wobbleHz: 9.5, wobbleAmt: 0.16, airLvl: 0.05, warmth: 7 }
   },
   d12a_v12: {
-    id: "d12a_v12", name: "38.8L D12A-525 Tank V12 Diesel (MAZ-537 Factory)", layout: "38.8L Tank V12 Diesel",
+    id: "d12a_v12", name: "38.8L D12A-525 Tank V12 Diesel (Beloruss M-537 Factory)", layout: "38.8L Tank V12 Diesel",
     price: 36000, fuelType: "diesel", stockHp: 525, baseTorqueNm: 2150,
     peakTorqueRpm: 1350, redlineRpm: 2200, idleRpm: 480, basePitch: 0.38, heatRate: 0.64,
     throttleResp: 4.4, stockTurbo: true, stockBoostPsi: 15, antiLag: false, isTwinTurbo: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.72, bodyLvl: 0.46, growlLvl: 0.28, filterBase: 95, filterMax: 440, wobbleHz: 6.5, wobbleAmt: 0.14, airLvl: 0.065, warmth: 9 }
   },
   deutz_71: {
-    id: "deutz_71", name: "7.1L Deutz Turbo-Diesel I6 (Lambo Tractor)", layout: "7.1L Agricultural Turbo-Diesel",
+    id: "deutz_71", name: "7.1L Deutz Turbo-Diesel I6 (Toroferro Tractor)", layout: "7.1L Agricultural Turbo-Diesel",
     price: 12000, fuelType: "diesel", stockHp: 270, baseTorqueNm: 1080,
     peakTorqueRpm: 1450, redlineRpm: 2400, idleRpm: 560, basePitch: 0.45, heatRate: 0.60,
     throttleResp: 5.5, stockTurbo: true, stockBoostPsi: 14, antiLag: false,
     soundProfile: { subWave: "triangle", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 1.48, subLvl: 0.66, bodyLvl: 0.42, growlLvl: 0.24, filterBase: 105, filterMax: 470, wobbleHz: 11.5, wobbleAmt: 0.22, airLvl: 0.05, warmth: 8 }
   },
   renault_09t: {
-    id: "renault_09t", name: "0.9L TCe 3-Cylinder (Dacia Sandero Factory)", layout: "0.9L 3-Cyl Economy Turbo",
+    id: "renault_09t", name: "0.9L TCe 3-Cylinder (GD Niws Sandera Factory)", layout: "0.9L 3-Cyl Economy Turbo",
     price: 1500, fuelType: "petrol", stockHp: 90, baseTorqueNm: 140,
     peakTorqueRpm: 2600, redlineRpm: 5800, idleRpm: 820, basePitch: 1.15, heatRate: 0.76,
     throttleResp: 9.8, stockTurbo: true, stockBoostPsi: 9, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.44, bodyLvl: 0.48, growlLvl: 0.22, filterBase: 190, filterMax: 890, wobbleHz: 14.5, wobbleAmt: 0.14, airLvl: 0.045, warmth: 5 }
   },
   jeep_36v6: {
-    id: "jeep_36v6", name: "3.6L Pentastar V6 (Jeep Wrangler Factory)", layout: "3.6L DOHC 60° V6 Petrol",
+    id: "jeep_36v6", name: "3.6L Pentastar V6 (Beep Trailhawk Factory)", layout: "3.6L DOHC 60° V6 Petrol",
     price: 11200, fuelType: "petrol", stockHp: 285, baseTorqueNm: 365,
     peakTorqueRpm: 4200, redlineRpm: 6400, idleRpm: 740, basePitch: 0.88, heatRate: 0.82,
     throttleResp: 12.2, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.54, bodyLvl: 0.46, growlLvl: 0.26, filterBase: 175, filterMax: 960, wobbleHz: 3.0, wobbleAmt: 0.05, airLvl: 0.055, warmth: 5 }
   },
   toyota_15b: {
-    id: "toyota_15b", name: "4.1L Toyota 15B-FTE Turbo-Diesel (Mega Cruiser)", layout: "4.1L Heavy Inline-4 Diesel",
+    id: "toyota_15b", name: "4.1L Oregga 15B-FTE Turbo-Diesel (Mammoth)", layout: "4.1L Heavy Inline-4 Diesel",
     price: 14800, fuelType: "diesel", stockHp: 170, baseTorqueNm: 420,
     peakTorqueRpm: 1800, redlineRpm: 3800, idleRpm: 620, basePitch: 0.60, heatRate: 0.68,
     throttleResp: 7.4, stockTurbo: true, stockBoostPsi: 14, antiLag: false,
@@ -969,14 +973,14 @@ KK.ENGINES = {
     soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.78, bodyLvl: 0.46, growlLvl: 0.30, filterBase: 92, filterMax: 460, wobbleHz: 7.5, wobbleAmt: 0.18, airLvl: 0.075, warmth: 10 }
   },
   porsche_f6_tt: {
-    id: "porsche_f6_tt", name: "3.0L Twin-Turbo Flat-6 (911 Dakar)", layout: "3.0L Twin-Turbo Boxer-6",
+    id: "porsche_f6_tt", name: "3.0L Twin-Turbo Flat-6 (Donneripp GTD Dakar)", layout: "3.0L Twin-Turbo Boxer-6",
     price: 26500, fuelType: "petrol", stockHp: 480, baseTorqueNm: 570,
     peakTorqueRpm: 4200, redlineRpm: 7500, idleRpm: 880, basePitch: 1.18, heatRate: 0.92,
     throttleResp: 14.5, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 18, antiLag: true,
     soundProfile: { subWave: "triangle", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.42, bodyLvl: 0.54, growlLvl: 0.38, filterBase: 220, filterMax: 1220, wobbleHz: 15.5, wobbleAmt: 0.18, airLvl: 0.055, warmth: 5 }
   },
   toyota_1hz_bus: {
-    id: "toyota_1hz_bus", name: "4.2L 1HD-T Inline-6 Commercial Diesel (Coaster)", layout: "4.2L Turbodiesel I6",
+    id: "toyota_1hz_bus", name: "4.2L 1HD-T Inline-6 Commercial Diesel (Travolt Bis)", layout: "4.2L Turbodiesel I6",
     price: 11200, fuelType: "diesel", stockHp: 210, baseTorqueNm: 460,
     peakTorqueRpm: 2000, redlineRpm: 4200, idleRpm: 720, basePitch: 0.66, heatRate: 0.62,
     throttleResp: 7.5, stockTurbo: true, stockBoostPsi: 13, antiLag: false,
@@ -990,7 +994,7 @@ KK.ENGINES = {
     soundProfile: { subWave: "sawtooth", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 2.00, subLvl: 0.88, bodyLvl: 0.58, growlLvl: 0.42, filterBase: 125, filterMax: 680, wobbleHz: 14.0, wobbleAmt: 0.20, airLvl: 0.095, warmth: 12 }
   },
   pindad_215_td: {
-    id: "pindad_215_td", name: "Pindad 5.2L Intercooled Turbodiesel (215 HP)", layout: "Inline-4 Tactical Turbodiesel",
+    id: "pindad_215_td", name: "DT Trindad 5.2L Intercooled Turbodiesel (215 HP)", layout: "Inline-4 Tactical Turbodiesel",
     price: 11500, fuelType: "diesel", stockHp: 215, baseTorqueNm: 760,
     peakTorqueRpm: 1600, redlineRpm: 3200, idleRpm: 720, basePitch: 0.72, heatRate: 0.65,
     throttleResp: 6.4, stockTurbo: true, isTwinTurbo: false, stockBoostPsi: 18, antiLag: false,
@@ -1002,12 +1006,33 @@ KK.ENGINES = {
     peakTorqueRpm: 1500, redlineRpm: 2350, idleRpm: 620, basePitch: 0.54, heatRate: 0.56,
     throttleResp: 7.4, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 24, antiLag: false,
     soundProfile: { subWave: "sawtooth", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 1.98, subLvl: 0.80, bodyLvl: 0.54, growlLvl: 0.34, filterBase: 135, filterMax: 660, wobbleHz: 11.8, wobbleAmt: 0.16, airLvl: 0.080, warmth: 9 }
+  },
+  toro_v10: {
+    id: "toro_v10", name: "5.2L Toroferro NA V10 (Tempesta Factory)", layout: "5.2L Screaming 90° NA V10",
+    price: 88000, fuelType: "petrol", stockHp: 640, baseTorqueNm: 600,
+    peakTorqueRpm: 6500, redlineRpm: 9000, idleRpm: 980, basePitch: 0.90, heatRate: 1.38,
+    throttleResp: 18.5, stockTurbo: false, stockBoostPsi: 0, antiLag: true,
+    soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.84, bodyLvl: 0.62, growlLvl: 0.44, filterBase: 220, filterMax: 1380, wobbleHz: 6.5, wobbleAmt: 0.14, airLvl: 0.08, warmth: 10 }
+  },
+  toro_v12: {
+    id: "toro_v12", name: "6.5L Toroferro Banshee V12 (Apocalisse Factory)", layout: "6.5L High-Rev 60° NA V12",
+    price: 145000, fuelType: "petrol", stockHp: 860, baseTorqueNm: 760,
+    peakTorqueRpm: 6900, redlineRpm: 9400, idleRpm: 1020, basePitch: 0.98, heatRate: 1.55,
+    throttleResp: 20.0, stockTurbo: false, stockBoostPsi: 0, antiLag: true,
+    soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.88, bodyLvl: 0.66, growlLvl: 0.48, filterBase: 240, filterMax: 1520, wobbleHz: 5.0, wobbleAmt: 0.10, airLvl: 0.09, warmth: 11 }
+  },
+  hokura_c30a: {
+    id: "hokura_c30a", name: "3.0L Hokura C30A-R DOHC VTEC V6 (AXL-R Factory)", layout: "3.0L Mid-Rear NA DOHC VTEC V6",
+    price: 42000, fuelType: "petrol", stockHp: 395, baseTorqueNm: 425,
+    peakTorqueRpm: 6200, redlineRpm: 8400, idleRpm: 860, basePitch: 0.94, heatRate: 0.82,
+    throttleResp: 17.5, stockTurbo: false, stockBoostPsi: 0, antiLag: false, isVtec: true,
+    soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.68, bodyLvl: 0.58, growlLvl: 0.42, filterBase: 220, filterMax: 1850, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.085, warmth: 8 }
   }
 };
 
 KK.VEHICLES = {
   uaz452: {
-    id: "uaz452", brand: "uaz", name: '1984 UAZ-452 "Bukhanka"', category: "Starter Soviet Cab-Over Van",
+    id: "uaz452", brand: "uaz", name: '1984 Argent 700 "Bukhanka"', category: "Starter Soviet Cab-Over Van",
     suspensionType: "Front/Rear Leaf Springs (Soft, Bouncy, High Roll)",
     price: 0, color: "#556b52", accentColor: "#2b302a", massKg: 1880, cargoSlots: 3, enclosedCargo: true,
     bodyLen: 4.36, bodyWidth: 1.94, bodyHeight: 1.92, cogOffsetY: 0.52, intakeHeight: 0.90,
@@ -1027,7 +1052,7 @@ KK.VEHICLES = {
     desc: "82 HP carbureted 4-speed loaf van on squishy leaf springs. Cheap, iconic, hilarious to roll."
   },
   jimny: {
-    id: "jimny", brand: "suzuki", name: "Suzuki Jimny JB74", category: "Featherweight Mountain Goat",
+    id: "jimny", brand: "suzuki", name: "Sushizi Kimo 4x4", category: "Featherweight Mountain Goat",
     suspensionType: "3-Link Rigid Axles w/ Supple Articulating Coils",
     price: 12500, color: "#c5d636", accentColor: "#1b1e22", massKg: 1110, cargoSlots: 2, enclosedCargo: true,
     bodyLen: 3.56, bodyWidth: 1.66, bodyHeight: 1.58, cogOffsetY: 0.28, intakeHeight: 0.96,
@@ -1047,7 +1072,7 @@ KK.VEHICLES = {
     desc: "105 HP 6,600 RPM screamer weighing only 1,110 kg! Dances across rickety wooden bridges."
   },
   delica: {
-    id: "delica", brand: "mitsubishi", name: "Mitsubishi Delica L300 4x4", category: "JDM Cab-Over Alpine Van",
+    id: "delica", brand: "mitsubishi", name: "Molibition Po-Teto 4x4", category: "JDM Cab-Over Alpine Van",
     suspensionType: "Pajero Front Torsion Bars + Plush Long-Travel Rear",
     price: 14000, color: "#234f42", accentColor: "#98a1a8", massKg: 1760, cargoSlots: 4, enclosedCargo: true,
     bodyLen: 4.28, bodyWidth: 1.78, bodyHeight: 1.84, cogOffsetY: 0.40, intakeHeight: 1.00,
@@ -1064,10 +1089,10 @@ KK.VEHICLES = {
       { id: "RL", x: -0.88, y: 0.24, z: -1.10, steer: false, axle: "rear"  },
       { id: "RR", x:  0.88, y: 0.24, z: -1.10, steer: false, axle: "rear"  }
     ],
-    desc: "112 HP 4D56T turbo-diesel on Pajero 4x4 gear. Plush pothole ride, tight turning, enclosed cargo."
+    desc: "112 HP 4D56T turbo-diesel on heavy-duty Molibition 4x4 gear. Plush pothole ride, tight turning, enclosed cargo."
   },
   hilux: {
-    id: "hilux", brand: "toyota", name: "Toyota Hilux N70 (2.8L)", category: "Balanced Mid-Size 4x4 Pickup",
+    id: "hilux", brand: "toyota", name: "Oregga Taurus N70 (2.8L)", category: "Balanced Mid-Size 4x4 Pickup",
     suspensionType: "IFS Double-Wishbone Coilovers / Heavy Rear Leafs",
     price: 18500, color: "#dfe4ea", accentColor: "#22272e", massKg: 2080, cargoSlots: 5, enclosedCargo: false,
     bodyLen: 5.26, bodyWidth: 1.88, bodyHeight: 1.52, cogOffsetY: 0.24, intakeHeight: 1.08,
@@ -1087,7 +1112,7 @@ KK.VEHICLES = {
     desc: "204 HP / 500 Nm 1GD-FTV 6-speed pickup with planted IFS coilovers & factory rear diff-lock."
   },
   wrx: {
-    id: "wrx", brand: "subaru", name: "2005 Subaru Impreza WRX STI", category: "AWD Rally Express Legend",
+    id: "wrx", brand: "subaru", name: "2005 Sabeeru Boxer STI", category: "AWD Rally Express Legend",
     suspensionType: "Inverted Rally Struts w/ Symmetrical AWD Gravel Spec",
     price: 26500, color: "#1546b8", accentColor: "#d4af37", massKg: 1470, cargoSlots: 2, enclosedCargo: true,
     bodyLen: 4.46, bodyWidth: 1.80, bodyHeight: 1.38, cogOffsetY: 0.14, intakeHeight: 0.84,
@@ -1107,7 +1132,7 @@ KK.VEHICLES = {
     desc: "305 HP EJ257 Boxer Turbo w/ anti-lag pops, gold 5-spoke rally wheels, big hood scoop & STI wing!"
   },
   evo: {
-    id: "evo", brand: "mitsubishi", name: "2006 Mitsubishi Lancer Evo IX", category: "AWD Tarmac & Gravel Weapon",
+    id: "evo", brand: "mitsubishi", name: "2006 Molibition Revolution IX", category: "AWD Tarmac & Gravel Weapon",
     suspensionType: "Bilstein Rally Coilovers + Active Yaw Control (AYC)",
     price: 28500, color: "#c91c22", accentColor: "#1a1d22", massKg: 1440, cargoSlots: 2, enclosedCargo: true,
     bodyLen: 4.49, bodyWidth: 1.82, bodyHeight: 1.36, cogOffsetY: 0.13, intakeHeight: 0.82,
@@ -1124,10 +1149,10 @@ KK.VEHICLES = {
       { id: "RL", x: -0.91, y: 0.25, z: -1.30, steer: false, axle: "rear"  },
       { id: "RR", x:  0.91, y: 0.25, z: -1.30, steer: false, axle: "rear"  }
     ],
-    desc: "295 HP 7,600 RPM 4G63T turbo screamer with razor-sharp turn-in, vented hood & carbon Evo wing!"
+    desc: "295 HP 7,600 RPM 4G63T turbo screamer with razor-sharp turn-in, vented hood & carbon Revolution wing!"
   },
   lc79: {
-    id: "lc79", brand: "toyota", name: "Toyota Land Cruiser 79 Pickup", category: "Heavy-Duty Solid-Axle Legend",
+    id: "lc79", brand: "toyota", name: "Oregga Frontier 79 Pickup", category: "Heavy-Duty Solid-Axle Legend",
     suspensionType: "Solid Live Axles + Long-Travel HD Coils & 11-Leaf Rear",
     price: 32000, color: "#c9b386", accentColor: "#252624", massKg: 2620, cargoSlots: 7, enclosedCargo: false,
     bodyLen: 5.42, bodyWidth: 1.94, bodyHeight: 1.68, cogOffsetY: 0.30, intakeHeight: 1.22,
@@ -1147,7 +1172,7 @@ KK.VEHICLES = {
     desc: "235 HP / 560 Nm Twin-Turbo V8 diesel workhorse with twin factory diff-locks & steel tray."
   },
   rangerover: {
-    id: "rangerover", brand: "landrover", name: "2008 Range Rover Vogue V8 (L322)", category: "Luxury British V8 Off-Roader",
+    id: "rangerover", brand: "landrover", name: "2008 Groundover Monarch V8", category: "Luxury British V8 Off-Roader",
     suspensionType: "Cross-Linked Air Suspension (Ultra-Plush Pothole Soak)",
     price: 38500, color: "#193329", accentColor: "#c8cfd6", massKg: 2480, cargoSlots: 4, enclosedCargo: true,
     bodyLen: 4.96, bodyWidth: 1.98, bodyHeight: 1.76, cogOffsetY: 0.28, intakeHeight: 1.12,
@@ -1167,7 +1192,7 @@ KK.VEHICLES = {
     desc: "396 HP Supercharged 4.4L V8 aristocrat on buttery air suspension with signature supercharger whine."
   },
   humvee: {
-    id: "humvee", brand: "amgeneral", name: "AM General M998 Humvee", category: "Ultra-Wide Military Tactical 4x4",
+    id: "humvee", brand: "amgeneral", name: "Ironforge M998 Tactical 4x4", category: "Ultra-Wide Military Tactical 4x4",
     suspensionType: "Portal-Axle Geared Hubs + Heavy Independent Double-Wishbone",
     price: 35500, color: "#8c7f63", accentColor: "#242622", massKg: 2950, cargoSlots: 5, enclosedCargo: false,
     bodyLen: 4.72, bodyWidth: 2.18, bodyHeight: 1.76, cogOffsetY: 0.22, intakeHeight: 1.45,
@@ -1187,7 +1212,7 @@ KK.VEHICLES = {
     desc: "Ultra-wide 2.18m military beast with 6.5L V8 Diesel, portal axles, twin lockers, brush guard & almost zero rollover risk on cliff switchbacks!"
   },
   gtr_r35: {
-    id: "gtr_r35", brand: "nissan", name: 'Nissan GT-R R35 "Godzilla Safari" Rally', category: "Twin-Turbo Rally-Raid Supercar",
+    id: "gtr_r35", brand: "nissan", name: 'Travolt Garuda PT-R "Safari" Rally', category: "Twin-Turbo Rally-Raid Supercar",
     suspensionType: "Raised Long-Travel Rally-Raid Bilstein Dampers + ATTESA E-TS AWD",
     price: 46500, color: "#d6dce3", accentColor: "#c81d25", massKg: 1680, cargoSlots: 3, enclosedCargo: true,
     bodyLen: 4.72, bodyWidth: 1.94, bodyHeight: 1.40, cogOffsetY: 0.14, intakeHeight: 0.95,
@@ -1204,10 +1229,10 @@ KK.VEHICLES = {
       { id: "RL", x: -0.97, y: 0.26, z: -1.36, steer: false, axle: "rear"  },
       { id: "RR", x:  0.97, y: 0.26, z: -1.36, steer: false, axle: "rear"  }
     ],
-    desc: "565 HP VR38DETT Twin-Turbo V6 Rally-Spec Godzilla! Wide carbon flares, quad rally hood lights, roof spare tire, swan-neck GT wing & iconic quad round taillights."
+    desc: "565 HP Travolt VR38 Twin-Turbo V6 Rally-Spec Garuda PT-R! Wide carbon flares, quad rally hood lights, roof spare tire, swan-neck GT wing & iconic quad round taillights."
   },
   fortuner: {
-    id: "fortuner", brand: "toyota", name: "Toyota Fortuner 2.8L Overland", category: "Agile Diesel Touge & Overland SUV",
+    id: "fortuner", brand: "toyota", name: "Oregga Atlas 2.8L Overland", category: "Agile Diesel Touge & Overland SUV",
     suspensionType: "Tuned IFS Coilovers + 4-Link Rear Coil Suspension",
     price: 24500, color: "#e8ecef", accentColor: "#1f252b", massKg: 2140, cargoSlots: 4, enclosedCargo: true,
     bodyLen: 4.82, bodyWidth: 1.88, bodyHeight: 1.72, cogOffsetY: 0.26, intakeHeight: 1.10,
@@ -1227,7 +1252,7 @@ KK.VEHICLES = {
     desc: "Agile 2.8L 1GD-FTV 6-speed SUV built for Southern Touge hairpins & deep trails. Features roof rack, expedition tent, rear locker & crisp turn-in!"
   },
   patrol_y61: {
-    id: "patrol_y61", brand: "nissan", name: "Nissan Patrol Y61 Super Safari (TB48)", category: "Desert Dune King & Solid-Axle SUV",
+    id: "patrol_y61", brand: "nissan", name: "Travolt Kraton Y61 Super Safari", category: "Desert Dune King & Solid-Axle SUV",
     suspensionType: "Heavy Live Solid Axles + Long-Travel Desert Coils (Front/Rear Lockers)",
     price: 29500, color: "#f0efe9", accentColor: "#b89f6d", massKg: 2380, cargoSlots: 5, enclosedCargo: true,
     bodyLen: 5.04, bodyWidth: 1.94, bodyHeight: 1.84, cogOffsetY: 0.28, intakeHeight: 1.18,
@@ -1247,7 +1272,7 @@ KK.VEHICLES = {
     desc: "Legendary 4.8L TB48 Inline-6 Super Safari! Twin factory diff-locks, 135L dual fuel tank, roof rack & orange sand boards — built to shred the Red Sands Desert & outrun the 15x Sandwyrm!"
   },
   btr80: {
-    id: "btr80", brand: "gaz", rearEngine: true, name: "Demilitarized BTR-80 8x8 Amphibious", category: "Amphibious 8x8 Rescue APC",
+    id: "btr80", brand: "gaz", rearEngine: true, name: "Volgastroy VTR-80 8x8 Amphibious", category: "Amphibious 8x8 Rescue APC",
     suspensionType: "8-Wheel Independent Torsion-Bar Armor Suspension (4-Wheel Front Steer!)",
     price: 49000, color: "#4d5e48", accentColor: "#d98218", massKg: 5800, cargoSlots: 5, enclosedCargo: true,
     amphibious: true,
@@ -1272,7 +1297,7 @@ KK.VEHICLES = {
     desc: "ACTUALLY AMPHIBIOUS 8x8 rescue beast! Floats & waterjet-drives straight across the Great Krasnaya River without bridges or hydrolocking!"
   },
   maz537: {
-    id: "maz537", brand: "maz", name: "MAZ-537 8x8 Soviet Heavy Tractor", category: "Colossal 38.8L V12 8x8 Titan",
+    id: "maz537", brand: "maz", name: "Beloruss M-537 8x8 Heavy Tractor", category: "Colossal 38.8L V12 8x8 Titan",
     suspensionType: "Heavy Front 4-Wheel Steer Torsion + Rear Walking-Beam Bogie",
     price: 74000, color: "#3b4734", accentColor: "#1b1f1a", massKg: 11800, cargoSlots: 14, enclosedCargo: false,
     canCarryLogsInBed: true,
@@ -1297,7 +1322,7 @@ KK.VEHICLES = {
     desc: "525 HP / 2,150 Nm 38.8L Tank V12 8x8 leviathan! Hauls 14 crates or Giant Logs through lethal mud like dry pavement — WILL shred wooden bridges!"
   },
   dacia_sandero: {
-    id: "dacia_sandero", brand: "dacia", name: "Dacia Sandero (Captain Slow's Special)", category: "Good News! Compact Hatchback",
+    id: "dacia_sandero", brand: "dacia", name: "GD Niws Sandera (Captain Slow's Special)", category: "Good News! Compact Hatchback",
     suspensionType: "Sensible MacPherson Struts + Soft British Country Springs",
     price: 8200, color: "#9eb4c4", accentColor: "#262b30", massKg: 1060, cargoSlots: 2, enclosedCargo: true,
     bodyLen: 4.06, bodyWidth: 1.74, bodyHeight: 1.46, cogOffsetY: 0.19, intakeHeight: 0.80,
@@ -1314,10 +1339,10 @@ KK.VEHICLES = {
       { id: "RL", x: -0.86, y: 0.24, z: -1.22, steer: false, axle: "rear"  },
       { id: "RR", x:  0.86, y: 0.24, z: -1.22, steer: false, axle: "rear"  }
     ],
-    desc: "GOOD NEWS! Captain Slow's beloved Dacia Sandero! Nimble 1-ton hatchback — steal it outside Captain Slow's Pub or swap in a VR38DETT for ultimate sleeper chaos!"
+    desc: "GOOD NEWS! Captain Slow's beloved GD Niws Sandera! Nimble 1-ton hatchback — steal it outside Captain Slow's Pub or swap in a Travolt VR38 for ultimate sleeper chaos!"
   },
   jeep_wrangler: {
-    id: "jeep_wrangler", brand: "jeep", name: "Jeep Wrangler Rubicon 4x4", category: "Trail-Rated Rock Crawler",
+    id: "jeep_wrangler", brand: "jeep", name: "Beep Trailhawk Rubicon 4x4", category: "Trail-Rated Rock Crawler",
     suspensionType: "Dana 44 Solid Axles + Long-Travel Rock-Crawler Coils (Front/Rear Lockers)",
     price: 23500, color: "#d65a18", accentColor: "#1b1e22", massKg: 1890, cargoSlots: 3, enclosedCargo: true,
     bodyLen: 4.24, bodyWidth: 1.88, bodyHeight: 1.76, cogOffsetY: 0.27, intakeHeight: 1.12,
@@ -1337,7 +1362,7 @@ KK.VEHICLES = {
     desc: "Iconic 7-slot Rubicon with 285 HP 3.6L V6, factory twin diff-locks, massive 46cm articulation, 50° tight steering & chunky 35\" tires!"
   },
   mega_cruiser: {
-    id: "mega_cruiser", brand: "toyota", name: "Toyota Mega Cruiser (BXD20 4WS)", category: "Widebody 4-Wheel-Steer Portal Titan",
+    id: "mega_cruiser", brand: "toyota", name: "Oregga Mammoth (4WS Portal Titan)", category: "Widebody 4-Wheel-Steer Portal Titan",
     suspensionType: "Portal-Hub Independent Double-Wishbone + Rear-Axle 4WS Counter-Steering!",
     price: 41500, color: "#4e5c4a", accentColor: "#222620", massKg: 2880, cargoSlots: 6, enclosedCargo: true,
     bodyLen: 5.09, bodyWidth: 2.17, bodyHeight: 2.075, cogOffsetY: 0.22, intakeHeight: 1.56,
@@ -1354,10 +1379,10 @@ KK.VEHICLES = {
       { id: "RL", x: -1.09, y: 0.28, z: -1.695, steer: true, steerScale: -0.32, axle: "rear"  },
       { id: "RR", x:  1.09, y: 0.28, z: -1.695, steer: true, steerScale: -0.32, axle: "rear"  }
     ],
-    desc: "Rare Japanese Humvee-rival! Ultra-wide 2.17m portal-axle chassis with TRUE 4-Wheel Counter-Steering (turns tighter than a compact!) & twin lockers."
+    desc: "Rare Oregga heavy portal-axle titan! Ultra-wide 2.17m portal-axle chassis with TRUE 4-Wheel Counter-Steering (turns tighter than a compact!) & twin lockers."
   },
   lambo_tractor: {
-    id: "lambo_tractor", brand: "lamborghini", name: "Lamborghini R8.270 (Fat Ape's Tractor)", category: "Comically Giant Agricultural Beast",
+    id: "lambo_tractor", brand: "lamborghini", name: "Toroferro R8.270 (Fat Ape's Tractor)", category: "Comically Giant Agricultural Beast",
     suspensionType: "Heavy Front Pivoting Beam + Colossal 2-Meter Rear Agricultural Lugs",
     price: 39000, color: "#edf2f5", accentColor: "#1b1f24", massKg: 6400, cargoSlots: 4, enclosedCargo: false,
     canCarryLogsInBed: true,
@@ -1375,7 +1400,7 @@ KK.VEHICLES = {
       { id: "RL", x: -1.24, y: 0.36, z: -1.35, steer: false, axle: "rear",  radiusScale: 1.15 },
       { id: "RR", x:  1.24, y: 0.36, z: -1.35, steer: false, axle: "rear",  radiusScale: 1.15 }
     ],
-    desc: "\"I bought a Lamborghini!\" — 1,080 Nm of pure agricultural mud-shredding torque! Borrow Fat Ape's right at Fat Ape's Farm or buy your own."
+    desc: "\"I bought a Toroferro!\" — 1,080 Nm of pure agricultural mud-shredding torque! Borrow Fat Ape's right at Fat Ape's Farm or buy your own."
   },
   t72: {
     id: "t72", brand: "uvz", name: "T-72B Main Battle Tank (Kontakt-1)", category: "43.5T Tracked Apex Counter-Threat",
@@ -1459,7 +1484,7 @@ KK.VEHICLES = {
     desc: "Salvaged from the secret Western Air-Defense Bunker & restored by Buttons! Quad-23mm AZP-23 Autocannon Shredder + Active 360° 1RL33 Moving-Target Cryptid & Tornado Radar [G] + FLIR Thermal [Z]!"
   },
   porsche_dakar: {
-    id: "porsche_dakar", brand: "porsche", name: "Porsche 911 Dakar (992 Rally)", category: "Lifted Twin-Turbo AWD Rally Icon",
+    id: "porsche_dakar", brand: "porsche", name: "Grandektov Donneripp GTD Dakar", category: "Lifted Twin-Turbo AWD Rally Icon",
     suspensionType: "High-Clearance Rally Coilover Double-Wishbone + Rear-Axle Steer",
     price: 78000, color: "#eef2f5", accentColor: "#143466", massKg: 1605, cargoSlots: 2, enclosedCargo: true,
     bodyLen: 4.53, bodyWidth: 1.87, bodyHeight: 1.38, cogOffsetY: 0.04, intakeHeight: 1.02,
@@ -1476,10 +1501,10 @@ KK.VEHICLES = {
       { id: "RL", x: -0.95, y: 0.14, z: -1.16, steer: true,  steerScale: -0.18, axle: "rear"  },
       { id: "RR", x:  0.95, y: 0.14, z: -1.16, steer: true,  steerScale: -0.18, axle: "rear"  }
     ],
-    desc: "Factory-lifted 911 Dakar desert & taiga rally missile! 480 HP twin-turbo flat-6, high-clearance rally dampers, roof expedition basket & razor-sharp gravel poise!"
+    desc: "Factory-lifted Donneripp GTD Dakar desert & taiga rally missile! 480 HP twin-turbo flat-6, high-clearance rally dampers, roof expedition basket & razor-sharp gravel poise!"
   },
   toyota_coaster: {
-    id: "toyota_coaster", brand: "toyota", name: "Toyota Coaster 4.2D Expedition Bus", category: "Long-Wheelbase Commercial Minibus",
+    id: "toyota_coaster", brand: "nissan", name: "Travolt Bis 4.2D Expedition Bus", category: "Long-Wheelbase Commercial Minibus",
     suspensionType: "Heavy Commercial Multi-Leaf Beam Axle + Air Assist",
     price: 34000, color: "#e6e2d3", accentColor: "#24577a", massKg: 3950, cargoSlots: 10, enclosedCargo: true,
     bodyLen: 6.99, bodyWidth: 2.08, bodyHeight: 2.63, cogOffsetY: 0.38, intakeHeight: 1.44,
@@ -1496,7 +1521,7 @@ KK.VEHICLES = {
       { id: "RL", x: -0.96, y: 0.22, z: -1.98, steer: false, axle: "rear"  },
       { id: "RR", x:  0.96, y: 0.22, z: -1.98, steer: false, axle: "rear"  }
     ],
-    desc: "Legendary Toyota Coaster expedition minibus! Massive panoramic windows, 10-slot enclosed troop/cargo cabin & indestructible 4.2L inline-6 diesel!"
+    desc: "Legendary Travolt Bis expedition minibus! Massive panoramic windows, 10-slot enclosed troop/cargo cabin & indestructible 4.2L inline-6 diesel!"
   },
   pzkpfw_140a4: {
     id: "pzkpfw_140a4", brand: "silver_directive", name: 'PzKpfw 140A4 "Schreckensfürst"', category: "68T Dev-Exclusive Gen 4.5/5 Breakthrough MBT",
@@ -1530,7 +1555,7 @@ KK.VEHICLES = {
     desc: 'The Silver Directive flagship MBT (Dev-Only: Silver)! 68T front-engine MDV-16 V16 (1,600 HP, EMP-immune), 140mm Rh-140/56 ETC w/ Linear Ram Autoloader (APFSDS / HESH / Thermo / RLG-140K Guided!), Remote 40mm AutoKanone, Donnerschild A7 APS & Crimson Red NVD!'
   },
   kamaz: {
-    id: "kamaz", brand: "kamaz", name: "KamAZ-4310 6x6 Heavy Truck", category: "End-Game Soviet 6x6 Monster",
+    id: "kamaz", brand: "kamaz", name: "Kamstroy K-4310 6x6 Heavy Truck", category: "End-Game Soviet 6x6 Monster",
     suspensionType: "Heavy Front Leafs + Rear 6x6 Tandem Walking-Beam Bogie",
     price: 58000, color: "#3f5037", accentColor: "#1d211b", massKg: 7400, cargoSlots: 10, enclosedCargo: false, canCarryLogsInBed: true,
     bodyLen: 7.65, bodyWidth: 2.52, bodyHeight: 2.68, cogOffsetY: 0.52, intakeHeight: 1.92,
@@ -1552,7 +1577,7 @@ KK.VEHICLES = {
     desc: "850 Nm 10.8L Twin-Turbo V8 diesel 6x6 titan. Unstoppable pulling power — WILL smash wooden bridges!"
   },
   komodo_std: {
-    id: "komodo_std", brand: "pindad", name: "Pindad Komodo 4x4 (Standard APC)", category: "Tropikan 4x4 Tactical Armored Car",
+    id: "komodo_std", brand: "pindad", name: "DT Trindad Komodo 4x4 (Standard APC)", category: "Tropikan 4x4 Tactical Armored Car",
     suspensionType: "Heavy-Duty 4x4 Independent Coil Tactical Suspension (440mm Clearance)",
     price: 48000, color: "#4e5c42", accentColor: "#21261e", massKg: 7300, cargoSlots: 4, enclosedCargo: true,
     bodyLen: 5.65, bodyWidth: 2.25, bodyHeight: 2.15, cogOffsetY: 0.28, intakeHeight: 1.75,
@@ -1569,10 +1594,10 @@ KK.VEHICLES = {
       { id: "RL", x: -0.95, y: 0.20, z: -1.80, steer: false, axle: "rear"  },
       { id: "RR", x:  0.95, y: 0.20, z: -1.80, steer: false, axle: "rear"  }
     ],
-    desc: "PT Pindad Komodo 4x4 Standard APC (5.65m × 2.25m × 2.15m, 7.3t). High-clearance monocoque armored 4x4 built for brutal tropical mountain passes!"
+    desc: "DT Trindad Komodo 4x4 Standard APC (5.65m × 2.25m × 2.15m, 7.3t). High-clearance monocoque armored 4x4 built for brutal tropical mountain passes!"
   },
   komodo_recon: {
-    id: "komodo_recon", brand: "pindad", name: "Pindad Komodo 4x4 (Reconnaissance)", category: "Tropikan 4x4 Thermal Recon Vehicle",
+    id: "komodo_recon", brand: "pindad", name: "DT Trindad Komodo 4x4 (Reconnaissance)", category: "Tropikan 4x4 Thermal Recon Vehicle",
     suspensionType: "Heavy-Duty 4x4 Independent Coil Tactical Suspension (440mm Clearance)",
     price: 62000, color: "#43523a", accentColor: "#1b2019", massKg: 8000, cargoSlots: 3, enclosedCargo: true,
     bodyLen: 5.50, bodyWidth: 2.30, bodyHeight: 2.20, cogOffsetY: 0.30, intakeHeight: 1.82,
@@ -1589,10 +1614,10 @@ KK.VEHICLES = {
       { id: "RL", x: -1.00, y: 0.20, z: -1.78, steer: false, axle: "rear"  },
       { id: "RR", x:  1.00, y: 0.20, z: -1.78, steer: false, axle: "rear"  }
     ],
-    desc: "PT Pindad Komodo 4x4 Recon (5.50m × 2.30m × 2.20m, 8.0t). Telescoping thermal/EO surveillance mast, VHF/HF comms & built-in FLIR Thermal / NVG [Z]!"
+    desc: "DT Trindad Komodo 4x4 Recon (5.50m × 2.30m × 2.20m, 8.0t). Telescoping thermal/EO surveillance mast, VHF/HF comms & built-in FLIR Thermal / NVG [Z]!"
   },
   komodo_turret: {
-    id: "komodo_turret", brand: "pindad", name: "Pindad Komodo 4x4 (CPWS 30mm Turret)", category: "Tropikan 4x4 Autocannon Combat Car",
+    id: "komodo_turret", brand: "pindad", name: "DT Trindad Komodo 4x4 (CPWS 30mm Turret)", category: "Tropikan 4x4 Autocannon Combat Car",
     suspensionType: "Reinforced 4x4 Tactical Combat Suspension (440mm Clearance)",
     price: 94000, color: "#3d4a35", accentColor: "#1a1f18", massKg: 8200, cargoSlots: 2, enclosedCargo: true,
     bodyLen: 5.65, bodyWidth: 2.25, bodyHeight: 2.15, cogOffsetY: 0.34, intakeHeight: 1.80,
@@ -1609,10 +1634,10 @@ KK.VEHICLES = {
       { id: "RL", x: -1.00, y: 0.20, z: -1.80, steer: false, axle: "rear"  },
       { id: "RR", x:  1.00, y: 0.20, z: -1.80, steer: false, axle: "rear"  }
     ],
-    desc: "PT Pindad Komodo 4x4 armed with a John Cockerill CPWS 30mm Remote Autocannon Turret (8.2t)! Right-click toggle scope, Left-click 30mm fire & FLIR [Z]!"
+    desc: "DT Trindad Komodo 4x4 armed with a John Cockerill CPWS 30mm Remote Autocannon Turret (8.2t)! Right-click toggle scope, Left-click 30mm fire & FLIR [Z]!"
   },
   harimau: {
-    id: "harimau", brand: "pindad", name: "Pindad Harimau (Kaplan MT 105mm)", category: "Tropikan-Turkish 31.5t Medium Tank",
+    id: "harimau", brand: "pindad", name: "DT Trindad Harimau (105mm Medium Tank)", category: "Tropikan-Turkish 31.5t Medium Tank",
     suspensionType: "6-Roadwheel Torsion-Bar Tropical Tracked Suspension (STANAG Lvl 4)",
     price: 215000, color: "#4a593d", accentColor: "#232a1e", massKg: 31500, cargoSlots: 4, enclosedCargo: true,
     isTracked: true, isHarimau: true, rearEngine: true,
@@ -1638,7 +1663,70 @@ KK.VEHICLES = {
       { id: "L6", x: -1.36, y: 0.14, z: -2.55, steer: false, axle: "rear"  },
       { id: "R6", x:  1.36, y: 0.14, z: -2.55, steer: false, axle: "rear"  }
     ],
-    desc: "PT Pindad Harimau / Kaplan MT (7.0m × 3.2m × 2.9m, 31.5t). 711 HP Cat C13 diesel (70 km/h!), Cockerill 3105 105mm autoloader (5.0s reload!), 7.62mm MG, Smoke [G] & Hunter-Killer FLIR [Z]!"
+    desc: "DT Trindad Harimau / Kaplan MT (7.0m × 3.2m × 2.9m, 31.5t). 711 HP Cat C13 diesel (70 km/h!), Cockerill 3105 105mm autoloader (5.0s reload!), 7.62mm MG, Smoke [G] & Hunter-Killer FLIR [Z]!"
+  },
+  toroferro_v10: {
+    id: "toroferro_v10", brand: "lamborghini", name: "Toroferro Tempesta V10", category: "Hyper-Performance Italian V10 Supercar",
+    suspensionType: "Carbon Pushrod Double-Wishbone + Active MagneRide",
+    price: 485000, color: "#ff6b00", accentColor: "#14161a", massKg: 1420, cargoSlots: 1, enclosedCargo: true,
+    rearEngine: true, agileSteer: true, wearMult: 2.35, repairCostMult: 3.6,
+    bodyLen: 4.54, bodyWidth: 1.98, bodyHeight: 1.34, cogOffsetY: -0.30, intakeHeight: 1.05,
+    fuelCapacity: 82, stockEngineId: "toro_v10",
+    compatibleEngines: ["toro_v10", "toro_v12", "nissan_vr38", "porsche_f6_tt"],
+    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 3.85, defaultGears: [3.10, 2.22, 1.66, 1.28, 1.00, 0.80],
+    wheelRadius: 0.36, wheelWidth: 0.30, restLength: 0.34, maxTravel: 0.16,
+    baseSpringK: 48000, baseDamperC: 5400, baseAntiRoll: 24000, maxSteerDeg: 38, brakeForce: 29500, aeroDrag: 0.29,
+    bedOffset: { x: 0, y: 0.68, z: 1.35 },
+    wheels: [
+      { id: "FL", x: -0.88, y: 0.16, z:  1.34, steer: true,  axle: "front" },
+      { id: "FR", x:  0.88, y: 0.16, z:  1.34, steer: true,  axle: "front" },
+      { id: "RL", x: -0.92, y: 0.16, z: -1.32, steer: false, axle: "rear" },
+      { id: "RR", x:  0.92, y: 0.16, z: -1.32, steer: false, axle: "rear" }
+    ],
+    desc: "640 HP / 9,000 RPM screaming 5.2L NA V10 wedge supercar with active AWD torque vectoring! Blisteringly fast & ear-shatteringly loud — WARNING: 2.35× exotic wear & 3.6× Italian repair bills!"
+  },
+  toroferro_v12: {
+    id: "toroferro_v12", brand: "lamborghini", name: "Toroferro Apocalisse V12", category: "Apex Flagship Italian V12 Hypercar",
+    suspensionType: "Titanium F1 Pushrod Inboard + Active Aero Downforce",
+    price: 890000, color: "#a3e635", accentColor: "#111317", massKg: 1510, cargoSlots: 1, enclosedCargo: true,
+    rearEngine: true, agileSteer: true, wearMult: 2.85, repairCostMult: 4.8,
+    bodyLen: 4.82, bodyWidth: 2.08, bodyHeight: 1.34, cogOffsetY: -0.32, intakeHeight: 1.02,
+    fuelCapacity: 90, stockEngineId: "toro_v12",
+    compatibleEngines: ["toro_v12", "toro_v10", "nissan_vr38"],
+    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 3.72, defaultGears: [3.00, 2.15, 1.60, 1.22, 0.96, 0.75],
+    wheelRadius: 0.37, wheelWidth: 0.33, restLength: 0.33, maxTravel: 0.15,
+    baseSpringK: 54000, baseDamperC: 6000, baseAntiRoll: 28000, maxSteerDeg: 38, brakeForce: 34500, aeroDrag: 0.27,
+    bedOffset: { x: 0, y: 0.66, z: 1.45 },
+    wheels: [
+      { id: "FL", x: -0.92, y: 0.16, z:  1.42, steer: true,  axle: "front" },
+      { id: "FR", x:  0.92, y: 0.16, z:  1.42, steer: true,  axle: "front" },
+      { id: "RL", x: -0.96, y: 0.16, z: -1.40, steer: false, axle: "rear" },
+      { id: "RR", x:  0.96, y: 0.16, z: -1.40, steer: false, axle: "rear" }
+    ],
+    desc: "860 HP / 9,400 RPM banshee 6.5L NA V12 flagship hypercar! Active AWD torque vectoring, 375+ km/h aero wedge & earth-shaking V12 shriek — WARNING: 2.85× exotic wear & 4.8× bankruptcy-tier repair bills!"
+  },
+  nsx_typer: {
+    id: "nsx_typer", brand: "hokura", name: "1990 Hokura AXL-R Type-R (NA1)", category: "Dev-Exclusive 1990 Mid-Engine VTEC Icon",
+    suspensionType: "Forged Aluminum Double-Wishbone (Suzuka Type-R Spec)",
+    price: 0, secretUnlock: true, devOnly: true, color: "#c81d25", accentColor: "#14161a", massKg: 1230, cargoSlots: 1, enclosedCargo: true,
+    rearEngine: true, agileSteer: true,
+    bodyLen: 4.42, bodyWidth: 1.81, bodyHeight: 1.18, cogOffsetY: -0.28, intakeHeight: 0.90,
+    fuelCapacity: 70, stockEngineId: "hokura_c30a",
+    compatibleEngines: ["hokura_c30a", "toyota_2jz", "porsche_f6_tt", "toro_v10"],
+    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 4.24, defaultGears: [3.07, 1.95, 1.40, 1.03, 0.77],
+    wheelRadius: 0.34, wheelWidth: 0.26, restLength: 0.34, maxTravel: 0.24,
+    baseSpringK: 42000, baseDamperC: 5000, baseAntiRoll: 19000, maxSteerDeg: 40, brakeForce: 29500, aeroDrag: 0.28,
+    bedOffset: { x: 0, y: 0.56, z: -1.75 },
+    wheels: [
+      { id: "FL", x: -0.80, y: 0.16, z:  1.28, steer: true,  axle: "front" },
+      { id: "FR", x:  0.80, y: 0.16, z:  1.28, steer: true,  axle: "front" },
+      { id: "RL", x: -0.83, y: 0.16, z: -1.25, steer: false, axle: "rear" },
+      { id: "RR", x:  0.83, y: 0.16, z: -1.25, steer: false, axle: "rear" }
+    ],
+    desc: "Dev-Exclusive 1990 Hokura AXL-R Type-R (NA1) in Chili Red! 4.42m × 1.81m × 1.18m aluminum monocoque (1,230 kg), screaming 8,400 RPM mid-rear 3.0L C30A-R DOHC VTEC V6, motorized pop-up headlights, Championship White 5-spoke forged wheels, full-width smoked rear light bar & bespoke fighter-jet Type-R cockpit!"
   }
 };
 
@@ -1655,10 +1743,10 @@ KK.UPGRADES = {
 
   // CLASSIFIED T-72B TANK UPGRADES (Deep-Water Wading & Cryptid-Targeted Countermeasures!)
   t72Snorkel:       { id: "t72Snorkel",       t72Only: true, name: "OPVT Deep-Wading Tank Snorkel Tube",           price: 8500,  desc: "Mounts a 4.5m vertical Soviet turret wading tube! Drive completely submerged across deep riverbeds & oceans without hydrolocking!" },
-  t72EmpShield:     { id: "t72EmpShield",     t72Only: true, name: "Shtora-1 IR Dazzlers & Faraday EMP Cage",      price: 16500, desc: "Glowing red Shtora-1 eyes + Faraday braids! Cuts Godzilla Atomic EMP & Siren Head Sonic gauge scramble by 82% and internal wear by 80%!" },
-  t72AcousticJammer:{ id: "t72AcousticJammer",t72Only: true, name: "LRAD Ultrasonic Siren-Disruptor Array",        price: 14000, desc: "Turret-mounted anti-Siren Head dish! Halves Siren Head's sprint speed within 260m, cuts sonic jitter by 70% & doubles stagger power!" },
-  t72Kontakt5:      { id: "t72Kontakt5",      t72Only: true, name: "Kontakt-5 Heavy Wedge ERA + Spall Liner",      price: 22000, desc: "Bolts heavy Kontakt-5 wedge armor onto hull & turret! Cuts launch fling & internal damage from Godzilla, T-Rex, Sandwyrm & Siren Head by 65%!" },
-  t72SeismicFcs:    { id: "t72SeismicFcs",    t72Only: true, name: "1A45 Fire-Control + 3BK-THERM Thermobaric",    price: 26000, desc: "Speeds AZ-184 Autoloader (6.5s -> 4.8s), +45% turret slew & unlocks 3rd 125mm shell [R]: 3BK-THERM Thermobaric (12.5s Godzilla stagger, 65s monster panic!)" },
+  t72EmpShield:     { id: "t72EmpShield",     t72Only: true, name: "Shtora-1 IR Dazzlers & Faraday EMP Cage",      price: 16500, desc: "Glowing red Shtora-1 eyes + Faraday braids! Cuts Tetsujira Atomic EMP & Klaxon Stalker Sonic gauge scramble by 82% and internal wear by 80%!" },
+  t72AcousticJammer:{ id: "t72AcousticJammer",t72Only: true, name: "LRAD Ultrasonic Siren-Disruptor Array",        price: 14000, desc: "Turret-mounted anti-Klaxon Stalker dish! Halves Klaxon Stalker's sprint speed within 260m, cuts sonic jitter by 70% & doubles stagger power!" },
+  t72Kontakt5:      { id: "t72Kontakt5",      t72Only: true, name: "Kontakt-5 Heavy Wedge ERA + Spall Liner",      price: 22000, desc: "Bolts heavy Kontakt-5 wedge armor onto hull & turret! Cuts launch fling & internal damage from Tetsujira, T-Rex, Sandwyrm & Klaxon Stalker by 65%!" },
+  t72SeismicFcs:    { id: "t72SeismicFcs",    t72Only: true, name: "1A45 Fire-Control + 3BK-THERM Thermobaric",    price: 26000, desc: "Speeds AZ-184 Autoloader (6.5s -> 4.8s), +45% turret slew & unlocks 3rd 125mm shell [R]: 3BK-THERM Thermobaric (12.5s Tetsujira stagger, 65s monster panic!)" },
   sturmKit:         { id: "sturmKit",         pzkpfwOnly: true, name: "STURM Breakthrough Kit (Dozer Blade + NERA)", price: 0, desc: "Mounts heavy hydraulic front dozer blade & additional STURM NERA/ERA armor modules onto the Schreckensfürst!" }
 };
 
@@ -2129,10 +2217,10 @@ KK.ensurePartsInitialized = function(vState) {
   if (typeof vState.health.headlightR !== "number") vState.health.headlightR = 100;
   if (!vState.tireCompound || !KK.TIRE_COMPOUNDS[vState.tireCompound]) {
     vState.tireCompound = (vState.upgrades && vState.upgrades.mudTires) ? "mud_terrain"
-      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "wrx" || vState.vehicleId === "evo") ? "street_sport" : "all_terrain");
+      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "street_sport" : "all_terrain");
   }
   if (!vState.tireBrand || !KK.TIRE_BRANDS[vState.tireBrand]) {
-    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "wrx" || vState.vehicleId === "evo") ? "kurogane"
+    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "kurogane"
       : ((vState.vehicleId === "btr80" || vState.vehicleId === "humvee" || vState.vehicleId === "mega_cruiser") ? "boreal" : "volgaworks");
   }
   if (vState.upgrades && typeof vState.upgrades.btrTurret === "undefined") vState.upgrades.btrTurret = false;

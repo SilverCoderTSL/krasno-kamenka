@@ -182,7 +182,7 @@ KK.VehiclePhysics = class VehiclePhysics {
   _wearPart(partId, baseAmount) {
     const p = this.vState.parts[partId];
     if (!p) return;
-    const mult = KK.getPartWearMult(this.vState, partId);
+    const mult = KK.getPartWearMult(this.vState, partId) * (this.spec.wearMult || 1.0);
     const prev = p.hp;
     p.hp = Math.max(0, p.hp - baseAmount * mult);
     if (prev >= 20 && p.hp < 20) {
@@ -286,10 +286,14 @@ KK.VehiclePhysics = class VehiclePhysics {
     const effMaxDeg = Math.max(spec.maxSteerDeg || 34, 34);
     const maxSteerRad = (effMaxDeg * Math.PI) / 180;
     const absSpd = Math.abs(fwdSpeed);
-    const isGtrAttesa = (spec.id === "gtr_r35");
+    // Active ATTESA-style AWD Torque Vectoring: Garuda PT-R, Donneripp GTD, Toroferro V10/V12 & Hokura AXL-R (Mini-ATTESA)!
+    const isGtrAttesa = (spec.id === "gtr_r35" || spec.id === "porsche_dakar" || spec.id === "toroferro_v10" || spec.id === "toroferro_v12" || spec.id === "nsx_typer");
+    const isRallySport = (spec.id === "wrx" || spec.id === "evo");
     const speedSteerFactor = isGtrAttesa
       ? (1.0 / (1.0 + absSpd * 0.0055 + absSpd * absSpd * 0.00008))
-      : (1.0 / (1.0 + absSpd * (spec.agileSteer ? 0.014 : 0.018) + absSpd * absSpd * (spec.agileSteer ? 0.00058 : 0.00048)));
+      : (isRallySport
+          ? (1.0 / (1.0 + absSpd * 0.0072 + absSpd * absSpd * 0.00014))
+          : (1.0 / (1.0 + absSpd * (spec.agileSteer ? 0.011 : 0.014) + absSpd * absSpd * (spec.agileSteer ? 0.00020 : 0.00026))));
     let flatPull = 0;
     if (vs.blownTires) {
       for (let wi = 0; wi < this.wheels.length; wi++) {
@@ -297,12 +301,14 @@ KK.VehiclePhysics = class VehiclePhysics {
       }
     }
     let counterSteer = 0;
-    if (Math.abs(input.steer) < 0.04 && !spec.isTracked && this.lastGroundedWheels >= 2 && fwdSpeed > 4.5 && Math.abs(latSpeed) > 1.2) {
-      // Gentle self-aligning castor counter-steer assist during a slide for crisp keyboard driving
+    const latMag = Math.abs(latSpeed);
+    if (Math.abs(input.steer) < 0.04 && !spec.isTracked && this.lastGroundedWheels >= 2 && fwdSpeed > 4.5 && latMag > 1.6) {
+      // Smoothly ramped self-aligning castor counter-steer assist
+      const csRamp = Math.min(1.0, (latMag - 1.6) / 2.2);
       const driftAngle = Math.atan2(latSpeed, fwdSpeed);
-      counterSteer = Math.max(-maxSteerRad * 0.48, Math.min(maxSteerRad * 0.48, driftAngle * 0.52));
+      counterSteer = Math.max(-maxSteerRad * 0.36, Math.min(maxSteerRad * 0.36, driftAngle * 0.42 * csRamp));
     }
-    if (Math.abs(hlth.tieRodBias || 0) < 0.008) hlth.tieRodBias = 0;
+    if (spec.id === "nsx_typer" || Math.abs(hlth.tieRodBias || 0) < 0.008) hlth.tieRodBias = 0;
     const targetSteer = input.steer * maxSteerRad * speedSteerFactor + counterSteer + hlth.tieRodBias + flatPull;
     this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1, dt * (spec.agileSteer ? 11.8 : 8.5));
     this.steerAngle = Math.max(-maxSteerRad * 1.1, Math.min(maxSteerRad * 1.1, this.steerAngle));
@@ -532,7 +538,8 @@ KK.VehiclePhysics = class VehiclePhysics {
       this.cargoTilt += (Math.max(-0.45, Math.min(0.45, -latSpeed * 0.055)) - this.cargoTilt) * Math.min(1, dt * 6);
     } else { this.cargoTilt *= 0.85; }
 
-    const is4WD = (this.driveMode === "4H" || this.driveMode === "4L" || spec.driveType === "6WD_FULL" || spec.driveType === "8WD_FULL" || spec.driveType === "AWD_FULL");
+    const isMultiAxle = (spec.isTracked || spec.driveType === "6WD_FULL" || spec.driveType === "8WD_FULL" || spec.driveType === "6WD_LOCK");
+    const is4WD = isMultiAxle || (this.driveMode !== "2H" && (this.driveMode === "4H" || this.driveMode === "4L" || spec.driveType === "AWD_FULL"));
     let drivenCount = 0;
     for (let i = 0; i < this.wheels.length; i++) { if (is4WD || this.wheels[i].def.axle !== "front") drivenCount++; }
     const driveSign = this.gear === -1 ? -1 : 1;
@@ -624,8 +631,9 @@ KK.VehiclePhysics = class VehiclePhysics {
               this._damageTire(i, impactSeverity * 12.5 * psiRisk, "pothole");
             }
 
-            // Tie-rod bending ONLY on genuinely brutal high-speed slams (>55 km/h!) so it's realistic, not spammy!
-            if (w.def.steer && this.speedKmh > 55 && impactSeverity > 0.92) {
+            // Tie-rod bending ONLY on genuinely brutal high-speed slams (>55 km/h!) — never from cornering compression on short-travel sports cars!
+            const tieRodThresh = (spec.maxTravel <= 0.24) ? 1.85 : 0.92;
+            if (spec.id !== "nsx_typer" && w.def.steer && this.speedKmh > 55 && impactSeverity > tieRodThresh) {
               this._wearPart("tieRods", dmg * 0.9);
               if (impactSeverity > 1.25) {
                 const prevGl2 = hlth.glass !== undefined ? hlth.glass : 100;
@@ -767,7 +775,16 @@ KK.VehiclePhysics = class VehiclePhysics {
         const surfWear = (w.surface === "volcanic" || w.surface === "rock") ? 0.055 : (w.surface === "shale" ? 0.028 : 0.010);
         this._damageTire(i, surfWear * (this.speedKmh / 50) * dt, "wear");
       }
-      mu *= weatherGrip * iceFactor * (0.55 + 0.45 * (wTireHp / 100)) * (0.85 + 0.15 * hubPartMult);
+      const isTarmacSurf = (w.surface === "asphalt" || w.surface === "race_tarmac" || w.surface === "tarmac_line" || w.surface === "kerb");
+      const isRainyWeather = (weatherName === "rain" || weatherName === "storm" || weatherName === "hurricane");
+      let wetTarmacFactor = 1.0;
+      if (isTarmacSurf && isRainyWeather) {
+        const heavyRain = (weatherName === "storm" || weatherName === "hurricane");
+        const hydroSpeed = Math.max(0, (this.speedKmh - (heavyRain ? 55 : 70)) / 140);
+        const hydroLoss = Math.min(heavyRain ? 0.24 : 0.18, hydroSpeed * (heavyRain ? 0.24 : 0.18));
+        wetTarmacFactor = Math.max(0.38, (heavyRain ? 0.56 : 0.68) - hydroLoss);
+      }
+      mu *= weatherGrip * wetTarmacFactor * iceFactor * (0.55 + 0.45 * (wTireHp / 100)) * (0.85 + 0.15 * hubPartMult);
 
       const tCompObj = KK.TIRE_COMPOUNDS[vs.tireCompound] || KK.TIRE_COMPOUNDS.all_terrain;
       const tBrndObj = KK.TIRE_BRANDS[vs.tireBrand] || KK.TIRE_BRANDS.volgaworks;
@@ -796,12 +813,17 @@ KK.VehiclePhysics = class VehiclePhysics {
         const axleLocked = (w.def.axle === "front" && this.frontLock) || (w.def.axle !== "front" && this.rearLock) || spec.driveType === "AWD_FULL";
         const diffEff = (!axleLocked && w.surface === "mud") ? 0.44 : ((!axleLocked && weatherGrip < 0.65) ? 0.72 : 1.0);
         let axleSplit = spec.isTracked ? (1.0 / Math.max(2, groundedDriveCount)) : (1.0 / drivenCount);
-        if (spec.driveType === "AWD_FULL" && this.wheels.length === 4) {
+        if (is4WD && spec.driveType === "AWD_FULL" && this.wheels.length === 4) {
           if (isGtrAttesa) {
-            // v16.9 ATTESA E-TS PRO: Rear-biased (20:80) on turn-in for razor front bite,
-            // dynamically shifts up to 50:50 under heavy throttle exit!
+            // Active ATTESA-style AWD Torque Vectoring: Rear-biased (20:80) on turn-in for razor front bite,
+            // dynamically shifts up to 46:54 under heavy throttle exit!
             const cornerFactor = Math.min(1.0, Math.abs(this.steerAngle) / 0.22);
-            const frontPerWheel = 0.12 + (1.0 - cornerFactor) * 0.13 * throttle;
+            const frontPerWheel = 0.10 + (1.0 - cornerFactor) * 0.13 * throttle;
+            axleSplit = (w.def.axle === "front") ? frontPerWheel : (0.5 - frontPerWheel);
+          } else if (isRallySport) {
+            // Rally AWD center diff (Sabeeru Boxer STI & Molibition Revolution IX): 32:68 rear-biased for crisp rotation!
+            const cornerFactor = Math.min(1.0, Math.abs(this.steerAngle) / 0.24);
+            const frontPerWheel = 0.15 + (1.0 - cornerFactor) * 0.08 * throttle;
             axleSplit = (w.def.axle === "front") ? frontPerWheel : (0.5 - frontPerWheel);
           } else {
             axleSplit = (w.def.axle === "front") ? 0.21 : 0.29;
@@ -826,7 +848,8 @@ KK.VehiclePhysics = class VehiclePhysics {
       const brakeFade = (this.brakeHeat > 0.85) ? (1.0 - (this.brakeHeat - 0.85) * 2.2) : 1.0;
       const stopClamp = Math.abs(vLong) * mass * (handbrake ? 14.0 : 6.5) * brakeFade;
       let fLong = effDrive - Math.sign(vLong) * Math.min(stopClamp, brakeF) - vLong * rollingDrag * (fN * 0.055);
-      const maxLong = fN * longMu * (spec.isTracked ? (handbrake ? 2.1 : 1.85) : (handbrake ? 1.55 : 1.28));
+      const rwdLongBonus = (!is4WD && isRear && !spec.isTracked) ? 1.24 : 1.0;
+      const maxLong = fN * longMu * (spec.isTracked ? (handbrake ? 2.1 : 1.85) : (handbrake ? 1.55 : 1.28 * rwdLongBonus));
 
       // Lightweight wheelspin & torque-converter slip detection for mud roosting & natural turbo spool!
       let wSlip = 0;
@@ -850,18 +873,20 @@ KK.VehiclePhysics = class VehiclePhysics {
 
       fLong = Math.max(-maxLong, Math.min(maxLong, fLong));
 
-      const isPowerSlide = (isRear && throttle > 0.72 && Math.abs(this.steerAngle) > 0.16 && this.speedKmh > 28 && !spec.isTracked && (this.driveMode === "2H" || spec.agileSteer));
-      const dmDriftBias = (this.driveMode === "2H" && isRear && throttle > 0.55 && Math.abs(this.steerAngle) > 0.12) ? 0.78 : (this.driveMode === "4H" ? 1.06 : 1.0);
-      const hbDriftScale = ((handbrake && isRear && this.speedKmh > 16 && !spec.isTracked) ? 0.28 : (isPowerSlide ? 0.66 : 1.0)) * dmDriftBias;
+      const isPowerSlide = (isRear && throttle > 0.72 && Math.abs(this.steerAngle) > 0.16 && this.speedKmh > 28 && !spec.isTracked && (this.driveMode === "2H" || isRallySport || isGtrAttesa || spec.agileSteer));
+      const dmDriftBias = (this.driveMode === "2H" && isRear && throttle > 0.55 && Math.abs(this.steerAngle) > 0.12) ? 0.86 : (this.driveMode === "4H" ? 1.04 : 1.0);
+      const hbDriftScale = ((handbrake && isRear && this.speedKmh > 16 && !spec.isTracked) ? 0.28 : (isPowerSlide ? (this.driveMode === "2H" ? 0.78 : 0.74) : 1.0)) * dmDriftBias;
       const isFrontAxle = (w.def.axle === "front" || w.def.axle === "front2");
-      const isAeroSport = (spec.id === "gtr_r35" || spec.id === "wrx" || spec.id === "evo");
-      const aeroRamp = isAeroSport ? Math.min(0.46, (this.speedKmh * this.speedKmh) / 62000) : 0;
-      const frontAeroGrip = (isFrontAxle && isGtrAttesa) ? (1.0 + aeroRamp * 1.12) : 1.0;
-      const rearAeroGrip  = (!isFrontAxle && isAeroSport) ? (1.0 + aeroRamp * (isGtrAttesa ? 0.96 : 0.92)) : 1.0;
+      const isAeroSport = (isGtrAttesa || isRallySport);
+      const aeroRamp = isAeroSport ? Math.min(0.48, (this.speedKmh * this.speedKmh) / 60000) : 0;
+      const frontAeroGrip = (isFrontAxle && isAeroSport) ? (1.0 + aeroRamp * (isGtrAttesa ? 1.15 : 1.02)) : 1.0;
+      const rearAeroGrip  = (!isFrontAxle && isAeroSport) ? (1.0 + aeroRamp * (isGtrAttesa ? 0.94 : 0.88)) : 1.0;
+      const rwdFrontBonus = (!is4WD && isFrontAxle && !spec.isTracked) ? 1.14 : 1.0;
       const frontBite = isFrontAxle
-        ? (isGtrAttesa ? (1.36 * frontAeroGrip) : (spec.driveType === "AWD_FULL" ? 1.18 : (spec.agileSteer ? 1.18 : 1.10)))
-        : (spec.driveType === "AWD_FULL" ? (1.13 * rearAeroGrip) : 1.04);
-      const baseStiff = spec.isTracked ? 11.5 : ((w.surface === "race_tarmac" ? 9.0 : (w.surface === "asphalt" ? 7.6 : 5.2)) * (psi < 16 ? 0.80 : 1.0));
+        ? ((isGtrAttesa ? 1.38 : (isRallySport ? 1.32 : (spec.driveType === "AWD_FULL" ? 1.22 : (spec.agileSteer ? 1.22 : 1.14)))) * frontAeroGrip * rwdFrontBonus)
+        : ((isGtrAttesa ? 1.08 : (isRallySport ? 1.05 : (spec.driveType === "AWD_FULL" ? 1.10 : 1.04))) * rearAeroGrip);
+      const wetStiffMult = (isTarmacSurf && isRainyWeather) ? (weatherName === "rain" ? 0.66 : 0.54) : 1.0;
+      const baseStiff = spec.isTracked ? 11.5 : ((w.surface === "race_tarmac" ? 9.0 : (w.surface === "asphalt" ? 7.6 : 5.2)) * (psi < 16 ? 0.80 : 1.0) * wetStiffMult);
       const cornerStiff = baseStiff * frontBite;
 
       // Pacejka-style slip-angle lateral force curve + Euler-safe low-speed velocity clamp
@@ -1081,14 +1106,15 @@ KK.VehiclePhysics = class VehiclePhysics {
     this.lastGroundedWheels = groundedWheels;
     if (groundedWheels > 0) {
       vs.odometerM = (vs.odometerM || 0) + Math.abs(fwdSpeed) * dt;
-      // v16.9 GT-R R35 ATTESA E-TS PRO Active Yaw Torque Vectoring (dialed back to complement natural tire grip)
-      if (isGtrAttesa && Math.abs(this.steerAngle) > 0.02 && this.speedKmh > 20) {
+      // Active AWD / Rally Yaw Torque Vectoring (Garuda PT-R, Donneripp GTD, Toroferro V10/V12, Sabeeru STI, Molibition Revolution IX!)
+      if ((isGtrAttesa || isRallySport) && Math.abs(this.steerAngle) > 0.02 && this.speedKmh > 20) {
         const dirSignA = fwdSpeed >= 0 ? 1 : -1;
         const steerNorm = Math.max(-1.0, Math.min(1.0, this.steerAngle / 0.32));
         const spdCurve = Math.min(1.0, (this.speedKmh - 18) / 45);
-        const targetAttesaYaw = steerNorm * dirSignA * (1.05 + Math.min(0.85, this.speedKmh / 155)) * spdCurve;
-        this.angVel.y += (targetAttesaYaw - this.angVel.y) * Math.min(1, dt * 4.2);
-        const apexPull = -steerNorm * Math.min(8.5, this.speedKmh * 0.040) * spdCurve;
+        const tvScale = isGtrAttesa ? 1.0 : 0.78;
+        const targetAttesaYaw = steerNorm * dirSignA * (1.05 + Math.min(0.85, this.speedKmh / 155)) * spdCurve * tvScale;
+        this.angVel.y += (targetAttesaYaw - this.angVel.y) * Math.min(1, dt * (isGtrAttesa ? 4.2 : 3.4));
+        const apexPull = -steerNorm * Math.min(8.5, this.speedKmh * 0.040) * spdCurve * tvScale;
         this.vel.addScaledVector(right, apexPull * dt);
       }
       const rpDamp = Math.exp(-3.6 * dt);

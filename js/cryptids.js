@@ -1,6 +1,6 @@
 // ============================================================================
 // js/cryptids.js (v13) — Staged Buildup, Zero-Text Immersion, Articulated
-// Siren Head, Animated Multi-Jaw Sandwyrm (Earth Rumble + Massive Internal Dmg),
+// Klaxon Stalker, Animated Multi-Jaw Sandwyrm (Earth Rumble + Massive Internal Dmg),
 // Volcanic T-Rex, Yeti, Snowman & Fat Ape's Farm Sanctuary Exclusion!
 // ============================================================================
 window.KK = window.KK || {};
@@ -1099,7 +1099,7 @@ KK.CryptidManager = class CryptidManager {
   }
 
   _stepAuthoritativeAI(dt, players, weatherSys, audio, hazards) {
-    // 1. SIREN HEAD: dormant -> distant_broadcast -> stalk -> strike (185 km/h!) -> flee
+    // 1. KLAXON STALKER: dormant -> distant_broadcast -> stalk -> strike (185 km/h!) -> flee
     const sh = this.sirenhead;
     if (sh.dormantCd > 0) sh.dormantCd -= dt;
     const shPick = this._nearestPlayerIn(players, sh.gx, sh.gz, (p) => this.world.getBiomeWeights(p.x, p.z).taiga > 0.44 && this._isLandSafe(p.x, p.z, 5.0, 4.0));
@@ -1622,7 +1622,7 @@ KK.CryptidManager = class CryptidManager {
       else if (network && network.mode !== "offline") network.send({ type: "cryptid_counter", kind, amt });
     };
 
-    // 1. SIREN HEAD ANIMATIONS & AUDIO CUES (Zero Text!)
+    // 1. KLAXON STALKER ANIMATIONS & AUDIO CUES (Zero Text!)
     const sh = this.sirenhead;
     if (sh.attackCd > 0) sh.attackCd -= dt;
     if (sh.cueCd > 0) sh.cueCd -= dt;
@@ -1677,7 +1677,7 @@ KK.CryptidManager = class CryptidManager {
     if (sh.sonicCd > 0) sh.sonicCd -= dt;
     if (sh.state !== "dormant" && dSH < 420) {
       this.anyThreatNear = true;
-      // Continuous mood-morphing Siren Head voice is driven every frame below!
+      // Continuous mood-morphing Klaxon Stalker voice is driven every frame below!
       if (sh.state === "stalk" || sh.state === "strike") {
         const stealth = !vehicle.engineRunning && !vehicle.headlights && !vehicle.lightbar && vehicle.speedKmh < 5;
         if (stealth) sendCounter("sirenhead", dt * 1.15);

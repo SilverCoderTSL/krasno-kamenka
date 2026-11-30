@@ -10,7 +10,21 @@ KK.AudioEngine = class AudioEngine {
     this.started = false;
     this.remoteVoices = new Map();
     this.muted = false;
-    this.volume = 0.55;
+    this.volume = 0.60;
+    this.engineVol = 0.85;
+    this.radioVol = 1.00;
+    this.weaponVol = 0.90;
+    this.ambientVol = 0.85;
+    try {
+      const savedMix = JSON.parse(localStorage.getItem("kk_audio_mix_v1") || "null");
+      if (savedMix && typeof savedMix === "object") {
+        if (typeof savedMix.volume === "number") this.volume = Math.max(0, Math.min(1, savedMix.volume));
+        if (typeof savedMix.engineVol === "number") this.engineVol = Math.max(0, Math.min(1, savedMix.engineVol));
+        if (typeof savedMix.radioVol === "number") this.radioVol = Math.max(0, Math.min(1.5, savedMix.radioVol));
+        if (typeof savedMix.weaponVol === "number") this.weaponVol = Math.max(0, Math.min(1, savedMix.weaponVol));
+        if (typeof savedMix.ambientVol === "number") this.ambientVol = Math.max(0, Math.min(1, savedMix.ambientVol));
+      }
+    } catch (_) {}
     this.prevThrottle = 0;
     this.prevBoost = 0;
     this.lastEngId = null;
@@ -77,7 +91,7 @@ KK.AudioEngine = class AudioEngine {
 
     // v18.0 DEDICATED SATURATED WEAPON FX BUS (Bypasses muffled 3.2kHz engine LP so cannons & autocannons ROAR!)
     this.weaponBus = this.ctx.createGain();
-    this.weaponBus.gain.value = this.volume * 0.92;
+    this.weaponBus.gain.value = this.muted ? 0 : this.volume * this.weaponVol * 0.92;
     this.weaponSat = this.ctx.createWaveShaper();
     {
       const curve = new Float32Array(256);
@@ -95,6 +109,16 @@ KK.AudioEngine = class AudioEngine {
     this.weaponBus.connect(this.weaponSat);
     this.weaponSat.connect(this.weaponLP);
     this.weaponLP.connect(this.compressor);
+
+    // v22.2 DEDICATED HI-FI RADIO MUSIC BUS (Bypasses 3.2kHz engine LP & scales independently with radioVol!)
+    this.radioBus = this.ctx.createGain();
+    this.radioBus.gain.value = this.muted ? 0 : this.volume * this.radioVol * 0.78;
+    this.radioLP = this.ctx.createBiquadFilter();
+    this.radioLP.type = "lowpass";
+    this.radioLP.frequency.value = 9500;
+    this.radioLP.Q.value = 0.5;
+    this.radioBus.connect(this.radioLP);
+    this.radioLP.connect(this.compressor);
 
     // Pre-generate smooth white noise buffer (2s)
     const bufLen = this.ctx.sampleRate * 2;
@@ -2437,17 +2461,97 @@ KK.AudioEngine = class AudioEngine {
     src.connect(flt); flt.connect(ng); ng.connect(this.master); src.start(t); src.stop(t + 0.95);
   }
 
+  _saveAudioMix() {
+    try {
+      localStorage.setItem("kk_audio_mix_v1", JSON.stringify({
+        volume: +this.volume.toFixed(2),
+        engineVol: +this.engineVol.toFixed(2),
+        radioVol: +this.radioVol.toFixed(2),
+        weaponVol: +this.weaponVol.toFixed(2),
+        ambientVol: +this.ambientVol.toFixed(2)
+      }));
+    } catch (_) {}
+  }
+
+  _applyBusVolumes() {
+    if (!this.started || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    if (this.master) this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.58, t, 0.04);
+    if (this.weaponBus) this.weaponBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.weaponVol * 0.92, t, 0.04);
+    if (this.radioBus) this.radioBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.radioVol * 0.78, t, 0.04);
+  }
+
   setVolume(val) {
     this.volume = Math.max(0, Math.min(1.0, val));
-    if (this.started && this.master) {
-      this.master.gain.setTargetAtTime(this.muted ? 0 : this.volume * 0.58, this.ctx.currentTime, 0.05);
-    }
+    this._applyBusVolumes();
+    this._saveAudioMix();
+  }
+
+  setChannelVolume(channel, val) {
+    const v = Number(val);
+    if (!isFinite(v)) return;
+    if (channel === "master") this.volume = Math.max(0, Math.min(1.0, v));
+    else if (channel === "engine") this.engineVol = Math.max(0, Math.min(1.0, v));
+    else if (channel === "radio") this.radioVol = Math.max(0, Math.min(1.5, v));
+    else if (channel === "weapons") this.weaponVol = Math.max(0, Math.min(1.0, v));
+    else if (channel === "ambient") this.ambientVol = Math.max(0, Math.min(1.0, v));
+    this._applyBusVolumes();
+    this._saveAudioMix();
+  }
+
+  resetAudioMix() {
+    this.volume = 0.60;
+    this.engineVol = 0.85;
+    this.radioVol = 1.00;
+    this.weaponVol = 0.90;
+    this.ambientVol = 0.85;
+    this._applyBusVolumes();
+    this._saveAudioMix();
   }
 
   // Per-engine-family acoustic personality (makes every car/truck/sports car/tank unmistakable!)
   _getEngineCharacter(engSpec) {
     const id = (engSpec && engSpec.id) || "";
     const isDiesel = !!(engSpec && engSpec.fuelType === "diesel");
+    // 0A. Toroferro 5.2L NA V10 (Tempesta): Deep menacing idle -> MASSIVE deep-chested dragon-roar howl at high RPM!
+    if (id === "toro_v10") {
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "triangle",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.25, overtoneMult: 2.005,
+        subLvl: 1.02, bodyLvl: 0.74, growlLvl: 0.58, overtoneLvl: 0.34,
+        formantBase: 280, formantSpan: 640, formantQ: 2.3, formantDb: 12.5,
+        filterBase: 240, filterMax: 1850, filterQ: 1.9,
+        wobbleWave: "sine", wobbleHz: 8.0, wobbleAmt: 0.18,
+        clatterLvl: 0.0, clatterHz: 1600, warmth: 14, airLvl: 0.145, popChance: 0.96, popDeep: true,
+        gainBoost: 1.38, highRpmRoar: 0.68
+      };
+    }
+    // 0B. Toroferro 6.5L NA V12 (Apocalisse): Thunderous exotic bass -> EARTH-SHAKING deep dragon-roar fury at high RPM!
+    if (id === "toro_v12") {
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, overtoneMult: 2.012,
+        subLvl: 1.08, bodyLvl: 0.78, growlLvl: 0.64, overtoneLvl: 0.38,
+        formantBase: 320, formantSpan: 720, formantQ: 2.5, formantDb: 13.5,
+        filterBase: 260, filterMax: 1980, filterQ: 2.0,
+        wobbleWave: "sine", wobbleHz: 6.0, wobbleAmt: 0.12,
+        clatterLvl: 0.0, clatterHz: 1700, warmth: 16, airLvl: 0.165, popChance: 1.0, popDeep: true,
+        gainBoost: 1.48, highRpmRoar: 0.82
+      };
+    }
+    // 0C. 3.0L Hokura C30A-R DOHC VTEC V6 (1990 AXL-R Type-R): Cultured mid-engine V6 -> Razor-sharp VTEC high-cam scream >5,800 RPM!
+    if (id === "hokura_c30a" || (engSpec && engSpec.isVtec)) {
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "triangle", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, overtoneMult: 2.008,
+        subLvl: 0.72, bodyLvl: 0.62, growlLvl: 0.48, overtoneLvl: 0.24,
+        formantBase: 340, formantSpan: 680, formantQ: 2.4, formantDb: 10.5,
+        filterBase: 240, filterMax: 1820, filterQ: 1.8,
+        wobbleWave: "sine", wobbleHz: 4.5, wobbleAmt: 0.08,
+        clatterLvl: 0.0, clatterHz: 1850, warmth: 11, airLvl: 0.12, popChance: 0.88, popDeep: false,
+        gainBoost: 1.18, highRpmRoar: 0.35, isVtec: true, vtecRpm: 5800
+      };
+    }
     // 1. Flat-6 Porsche 911 Dakar: iconic metallic wail + raspy 2.5x/3x upper harmonic scream
     if (id === "porsche_f6_tt") {
       return {
@@ -2635,7 +2739,7 @@ KK.AudioEngine = class AudioEngine {
       bp.frequency.setValueAtTime((isDeep ? 220 : 420) + Math.random() * 240, t + dtOff);
       bp.Q.value = 1.6;
       const g = this.ctx.createGain();
-      const v = Math.min(0.28, (0.11 + Math.random() * 0.12) * intensity);
+      const v = Math.min(0.28, (0.11 + Math.random() * 0.12) * intensity * (this.engineVol !== undefined ? this.engineVol : 1.0));
       g.gain.setValueAtTime(0.0001, t + dtOff);
       g.gain.linearRampToValueAtTime(v, t + dtOff + 0.008);
       g.gain.exponentialRampToValueAtTime(0.0008, t + dtOff + 0.085);
@@ -2671,7 +2775,7 @@ KK.AudioEngine = class AudioEngine {
   updateEngine(rpm, throttle, boostPsi, engSpec, running, onFoot, weather, hasTwinTurboUpgrade = false, isTracked = false, speedKmh = 0, dt = 0.016) {
     if (!this.started || this.muted) return;
     const t = this.ctx.currentTime;
-    const volScale = onFoot ? 0.24 : 1.0;
+    const volScale = (onFoot ? 0.24 : 1.0) * (this.engineVol !== undefined ? this.engineVol : 1.0);
 
     if (this.flutterCooldown > 0) this.flutterCooldown = Math.max(0, this.flutterCooldown - dt);
     if (this.exhaustPopCd > 0) this.exhaustPopCd = Math.max(0, this.exhaustPopCd - dt);
@@ -2683,26 +2787,31 @@ KK.AudioEngine = class AudioEngine {
       // Authentic firing fundamental scaled to each engine's displacement & redline
       const baseHz = Math.max(22, Math.min(310, (rpm / 60) * 1.24 * (engSpec.basePitch || 0.85)));
       const rpmNorm = Math.min(1.08, Math.max(0, (rpm - engSpec.idleRpm) / Math.max(1500, engSpec.redlineRpm - engSpec.idleRpm)));
+      const vtecKick = (ch.isVtec && rpm >= ((ch.vtecRpm || 5800) - 150))
+        ? Math.max(0, Math.min(1, (rpm - ((ch.vtecRpm || 5800) - 150)) / 320))
+        : 0;
 
       this.subOsc.frequency.setTargetAtTime(baseHz * ch.subMult, t, 0.032);
       this.bodyOsc.frequency.setTargetAtTime(baseHz * ch.bodyMult, t, 0.032);
       this.growlOsc.frequency.setTargetAtTime(baseHz * ch.growlMult, t, 0.032);
       if (this.overtoneOsc) {
-        this.overtoneOsc.frequency.setTargetAtTime(baseHz * ch.overtoneMult, t, 0.032);
-        // Overtone opens up dramatically under load & high RPM so sports cars really SING!
-        this.overtoneGain.gain.setTargetAtTime(ch.overtoneLvl * (0.45 + rpmNorm * 0.65 + throttle * 0.45), t, 0.045);
+        this.overtoneOsc.frequency.setTargetAtTime(baseHz * (ch.overtoneMult + vtecKick * 0.49), t, 0.032);
+        // Overtone opens up dramatically under load, high RPM & VTEC high-cam crossover!
+        this.overtoneGain.gain.setTargetAtTime(ch.overtoneLvl * (0.45 + rpmNorm * 0.65 + throttle * 0.45 + vtecKick * 1.15), t, 0.042);
       }
 
       // Expressive lowpass + resonant exhaust formant that sweeps with RPM & load!
       const fBase = ch.filterBase;
       const fMax = ch.filterMax;
-      const cutFreq = fBase + Math.pow(rpmNorm, 1.12) * (fMax - fBase) * 0.74 + throttle * (fMax - fBase) * 0.30;
+      const cutFreq = fBase + Math.pow(rpmNorm, 1.12) * (fMax - fBase) * 0.74 + throttle * (fMax - fBase) * 0.30 + vtecKick * 540;
       this.engFilter.frequency.setTargetAtTime(Math.min(2450, cutFreq), t, 0.045);
       if (this.engFormant) {
-        const fmHz = ch.formantBase + rpmNorm * ch.formantSpan + throttle * 110;
-        this.engFormant.frequency.setTargetAtTime(Math.min(2100, fmHz), t, 0.05);
+        const fmHz = ch.formantBase + rpmNorm * ch.formantSpan + throttle * 110 + vtecKick * 280;
+        this.engFormant.frequency.setTargetAtTime(Math.min(2100, fmHz), t, 0.048);
       }
-      this.engGain.gain.setTargetAtTime((0.17 + throttle * 0.16 + rpmNorm * 0.06) * volScale, t, 0.045);
+      const highRoarBoost = (ch.highRpmRoar || 0) * Math.pow(Math.max(0, rpmNorm - 0.25) / 0.75, 1.35) * (0.45 + 0.55 * throttle) + vtecKick * 0.34;
+      const gainBoost = (ch.gainBoost || 1.0) + highRoarBoost;
+      this.engGain.gain.setTargetAtTime((0.17 + throttle * 0.16 + rpmNorm * 0.08) * gainBoost * volScale, t, 0.045);
 
       // Pronounced cylinder firing rhythm (Boxer UEL throb, cross-plane V8 lope, 3-cyl thrum, Soviet carb chug!)
       if (ch.wobbleHz > 0) {
@@ -2811,7 +2920,8 @@ KK.AudioEngine = class AudioEngine {
       this.turboHumGain.gain.setTargetAtTime(0, t, 0.10);
     }
 
-    const rainVol = (weather === "hurricane") ? 0.18 : ((weather === "storm") ? 0.13 : (weather === "rain" ? 0.07 : 0.0));
+    const ambScale = (this.ambientVol !== undefined ? this.ambientVol : 1.0);
+    const rainVol = ((weather === "hurricane") ? 0.18 : ((weather === "storm") ? 0.13 : (weather === "rain" ? 0.07 : 0.0))) * ambScale;
     this.rainGain.gain.setTargetAtTime(rainVol, t, 0.35);
   }
 
@@ -3797,67 +3907,368 @@ KK.AudioEngine = class AudioEngine {
     }
   }
 
-  // v19.8 OBLAST-STYLE PROCEDURAL RADIO STATIONS (Cycle with [N] — Zero Audio Files Needed!)
+  // v22.2 FULL ~95-SECOND MULTI-SECTION PROCEDURAL RADIO STATIONS (Loud, Rich & Evolving!)
+  _rTone(freq, type, t, dur, vol, cutHz = 2800, detune = 0) {
+    if (!freq || freq <= 0) return;
+    const osc = this.ctx.createOscillator();
+    osc.type = type;
+    osc.frequency.setValueAtTime(freq, t);
+    if (detune) osc.detune.setValueAtTime(detune, t);
+    const flt = this.ctx.createBiquadFilter();
+    flt.type = "lowpass";
+    flt.frequency.setValueAtTime(cutHz, t);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.0001, t);
+    g.gain.linearRampToValueAtTime(vol, t + 0.012);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + dur);
+    osc.connect(flt); flt.connect(g); g.connect(this.radioBus || this.master);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+
+  _rKick(t, vol = 0.24, startHz = 148, endHz = 42, dur = 0.16) {
+    const osc = this.ctx.createOscillator();
+    osc.type = "sine";
+    osc.frequency.setValueAtTime(startHz, t);
+    osc.frequency.exponentialRampToValueAtTime(endHz, t + dur * 0.8);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    osc.connect(g); g.connect(this.radioBus || this.master);
+    osc.start(t); osc.stop(t + dur + 0.02);
+  }
+
+  _rSnare(t, vol = 0.14, dur = 0.13, bpHz = 1450) {
+    if (!this.noiseBuf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const bp = this.ctx.createBiquadFilter();
+    bp.type = "bandpass"; bp.frequency.setValueAtTime(bpHz, t); bp.Q.value = 1.1;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(bp); bp.connect(g); g.connect(this.radioBus || this.master);
+    src.start(t, Math.random() * 0.8, dur + 0.02);
+  }
+
+  _rHat(t, vol = 0.06, dur = 0.045) {
+    if (!this.noiseBuf) return;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const hp = this.ctx.createBiquadFilter();
+    hp.type = "highpass"; hp.frequency.setValueAtTime(6200, t);
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(hp); hp.connect(g); g.connect(this.radioBus || this.master);
+    src.start(t, Math.random() * 0.9, dur + 0.015);
+  }
+
   stepRadioBeat(dt, stationIdx) {
     if (!this.started || this.muted || !stationIdx) return;
+    if (this._lastRadioStation !== stationIdx) {
+      this._lastRadioStation = stationIdx;
+      this._radioStep = 0;
+      this._radioAccum = 0;
+    }
     this._radioAccum = (this._radioAccum || 0) + dt;
     this._radioStep = this._radioStep || 0;
-    const stepDur = stationIdx === 2 ? 0.19 : (stationIdx === 3 ? 0.42 : 0.24);
+    const stepDur = stationIdx === 2 ? 0.19 : (stationIdx === 3 ? 0.365 : 0.24);
     if (this._radioAccum < stepDur) return;
     this._radioAccum -= stepDur;
-    const s = this._radioStep++;
+    const rawS = this._radioStep++;
     const t = this.ctx.currentTime;
 
     if (stationIdx === 1) {
-      // OBLAST SYNTH FM (80s Driving Synthwave!)
-      const bassNotes = [110, 110, 130.81, 130.81, 98, 98, 87.31, 98];
-      const arpNotes  = [220, 261.63, 329.63, 440, 329.63, 261.63, 293.66, 392];
-      const bOsc = this.ctx.createOscillator(); bOsc.type = "sawtooth";
-      bOsc.frequency.value = bassNotes[Math.floor(s / 2) % bassNotes.length];
-      const bf = this.ctx.createBiquadFilter(); bf.type = "lowpass"; bf.frequency.value = 420;
-      const bg = this.ctx.createGain();
-      bg.gain.setValueAtTime(0.065, t); bg.gain.exponentialRampToValueAtTime(0.001, t + 0.21);
-      bOsc.connect(bf); bf.connect(bg); bg.connect(this.master);
-      bOsc.start(t); bOsc.stop(t + 0.22);
-      const aOsc = this.ctx.createOscillator(); aOsc.type = "triangle";
-      aOsc.frequency.value = arpNotes[s % arpNotes.length];
-      const ag = this.ctx.createGain();
-      ag.gain.setValueAtTime(0.042, t); ag.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
-      aOsc.connect(ag); ag.connect(this.master);
-      aOsc.start(t); aOsc.stop(t + 0.19);
-    } else if (stationIdx === 2) {
-      // ZOLOTOY HARDBASS 104.5 (Classic Slavic Donk Bounce!)
-      const isKick = (s % 2 === 0);
-      const osc = this.ctx.createOscillator();
-      if (isKick) {
-        osc.type = "sine";
-        osc.frequency.setValueAtTime(145, t); osc.frequency.exponentialRampToValueAtTime(44, t + 0.13);
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.15);
-        osc.connect(g); g.connect(this.master);
-        osc.start(t); osc.stop(t + 0.16);
-      } else {
-        const donkNotes = [146.83, 146.83, 174.61, 164.81, 130.81, 146.83, 196.0, 174.61];
-        osc.type = "square";
-        osc.frequency.value = donkNotes[Math.floor(s / 2) % donkNotes.length];
-        const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = 640; flt.Q.value = 2.6;
-        const g = this.ctx.createGain();
-        g.gain.setValueAtTime(0.075, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-        osc.connect(flt); flt.connect(g); g.connect(this.master);
-        osc.start(t); osc.stop(t + 0.15);
+      // ======================================================================
+      // STATION 1: OBLAST SYNTH FM — 6-MINUTE (368s / 1,536-Step / 192-Bar) 4-ACT SYNTHWAVE EPIC!
+      //   Act I   (Bars   0- 47, Am): Neon Ignition (Intro -> V1 -> Build -> Chorus -> V2 -> Break -> Chorus 2)
+      //   Act II  (Bars  48- 95, Dm): Highway Overdrive (Key Shift Dm -> Cyber Bass -> Turbo Theme -> Synth Solo -> Rain Interlude)
+      //   Act III (Bars  96-143, Em): Starlight Expressway (Key Shift Em -> Euphoric Drift -> Starlight Anthem -> Harmonized Solo -> Tunnel)
+      //   Act IV  (Bars 144-191, Am): Redline Finale (Triumphant Return to Am -> Grand Chorus -> Heroic Solo -> Climax -> Sunset Outro)
+      // ======================================================================
+      const s = rawS % 1536;
+      const bar = Math.floor(s / 8); // 0..191 (192 bars * 8 steps * 0.24s = 368.64s!)
+      const beat = s % 8;
+
+      // Helper to transpose any frequency by semitones (Am = 0, Dm = +5, Em = +7)
+      const act = (bar < 48) ? 0 : (bar < 96 ? 1 : (bar < 144 ? 2 : 3));
+      const actBar = bar % 48; // 0..47 inside each Act
+      const semi = (act === 1) ? 5 : (act === 2 ? 7 : 0);
+      const tr = Math.pow(2, semi / 12);
+
+      // Two rich 4-bar chord palettes (automatically transposed per Act: Am / Dm / Em!)
+      const progA = [
+        { b: 110.00, ch: [220.00, 261.63, 329.63], arp: [220, 261.63, 329.63, 440, 329.63, 261.63, 329.63, 440] }, // i
+        { b:  87.31, ch: [174.61, 220.00, 261.63], arp: [174.61, 220, 261.63, 349.23, 261.63, 220, 261.63, 349.23] }, // VI
+        { b: 130.81, ch: [261.63, 329.63, 392.00], arp: [261.63, 329.63, 392, 523.25, 392, 329.63, 392, 523.25] }, // III
+        { b:  98.00, ch: [196.00, 246.94, 293.66], arp: [196, 246.94, 293.66, 392, 293.66, 246.94, 293.66, 392] }  // VII
+      ];
+      const progB = [
+        { b: 146.83, ch: [293.66, 349.23, 440.00], arp: [293.66, 349.23, 440, 587.33, 440, 349.23, 440, 523.25] }, // iv
+        { b: 110.00, ch: [220.00, 261.63, 329.63], arp: [220, 261.63, 329.63, 440, 392, 329.63, 261.63, 329.63] }, // i
+        { b:  87.31, ch: [174.61, 220.00, 261.63], arp: [174.61, 220, 261.63, 349.23, 329.63, 261.63, 220, 261.63] }, // VI
+        { b:  82.41, ch: [164.81, 207.65, 246.94], arp: [164.81, 207.65, 246.94, 329.63, 392, 329.63, 246.94, 207.65] } // V
+      ];
+
+      // Section flags across the 192-bar journey
+      const isIntro   = (bar < 4);
+      const isOutro   = (bar >= 184);
+      const isBreak   = (act === 0 && actBar >= 32 && actBar < 36) ||
+                        (act === 1 && actBar >= 32 && actBar < 40) ||
+                        (act === 2 && actBar >= 32 && actBar < 40);
+      const isBuild   = (act === 0 && actBar >= 12 && actBar < 16) ||
+                        (act === 1 && actBar >= 40 && actBar < 48) ||
+                        (act === 2 && actBar >= 40 && actBar < 48);
+      const isSolo    = (act === 1 && actBar >= 16 && actBar < 24) ||
+                        (act === 2 && actBar >= 24 && actBar < 32) ||
+                        (act === 3 && actBar >= 24 && actBar < 32);
+      const isChorus  = (act === 0 && ((actBar >= 16 && actBar < 24) || (actBar >= 36 && actBar < 44))) ||
+                        (act === 1 && ((actBar >= 8  && actBar < 16) || (actBar >= 24 && actBar < 32))) ||
+                        (act === 2 && (actBar >= 8  && actBar < 24)) ||
+                        (act === 3 && ((actBar >= 8  && actBar < 24) || (actBar >= 32 && actBar < 40)));
+      const isClimax  = (act === 3 && ((actBar >= 8 && actBar < 24) || (actBar >= 32 && actBar < 40))) ||
+                        (act === 0 && actBar >= 36 && actBar < 44);
+
+      const useB = (actBar >= 24 && actBar < 36) || (isChorus && (bar % 8 >= 4));
+      const cur = (useB ? progB : progA)[bar % 4];
+      const bassBase = cur.b * (act === 2 ? tr * 0.5 : (act === 1 ? tr * 0.5 : 1.0)); // Keep Dm/Em bass deep & chesty!
+
+      // 1. Driving 80s Synthwave Bassline (octave-pumping in Choruses & Act II Overdrive!)
+      if (!isBreak || beat % 2 === 0) {
+        const octJump = ((isChorus || act === 1 || isClimax) && beat % 2 === 1) ? 2.0 : 1.0;
+        const bCut = isBuild ? (420 + ((actBar % 8) * 140)) : (isClimax ? 1150 : (isChorus ? 950 : 620));
+        this._rTone(bassBase * octJump, "sawtooth", t, 0.21, isIntro || isOutro ? 0.12 : 0.185, bCut);
       }
-    } else if (stationIdx === 3) {
-      // TAIGA NIGHT LO-FI (Warm Rhodes Chords)
-      const chords = [[220, 261.63, 329.63], [174.61, 220, 261.63], [196, 246.94, 293.66], [164.81, 196, 246.94]];
-      const ch = chords[Math.floor(s / 4) % chords.length];
-      if (s % 4 === 0) {
-        for (const f of ch) {
-          const osc = this.ctx.createOscillator(); osc.type = "sine"; osc.frequency.value = f;
-          const g = this.ctx.createGain();
-          g.gain.setValueAtTime(0.032, t); g.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
-          osc.connect(g); g.connect(this.master);
-          osc.start(t); osc.stop(t + 1.50);
+
+      // 2. Lush Juno Pad Chords on beat 0 (and mid-bar swell in Act III/IV!)
+      if (beat === 0 || (beat === 4 && (act === 2 || isClimax) && !isOutro)) {
+        const padVol = (isChorus || isBreak) ? 0.068 : 0.048;
+        const padOct = (act === 2) ? 0.5 : 1.0;
+        for (const f of cur.ch) this._rTone(f * tr * padOct, "triangle", t, beat === 0 ? 1.80 : 0.95, padVol, 1550);
+      }
+
+      // 3. Shimmering Evolving Arpeggio (pattern varies per Act!)
+      if (!isBreak) {
+        const arpIdx = (act === 1) ? ((beat * 3) % 8) : ((act === 2) ? (7 - beat) : beat);
+        const arpOct = (act === 2) ? 0.5 : 1.0;
+        const arpVol = isChorus ? 0.085 : (isOutro ? 0.055 : 0.068);
+        this._rTone(cur.arp[arpIdx] * tr * arpOct, (act === 1 ? "sawtooth" : "triangle"), t, 0.19, arpVol, act === 1 ? 1850 : 2250);
+      }
+
+      // 4. Punchy 80s Gated Drums (Intro / Full Groove / Build Snare Rolls / Half-Time Breakdown / Climax!)
+      if (!isIntro && !isOutro) {
+        if (isBreak) {
+          if (beat === 0) this._rKick(t, 0.22);
+          if (beat === 4) this._rSnare(t, 0.11, 0.18, 1200);
+        } else {
+          if (beat === 0 || beat === 4 || (isClimax && beat === 6)) this._rKick(t, isClimax ? 0.28 : 0.25);
+          if (beat === 2 || beat === 6) this._rSnare(t, 0.16, 0.16, 1550);
+          if (isBuild && (actBar % 4 === 3)) this._rSnare(t, 0.13 + (beat / 8) * 0.11, 0.10, 1850);
+          if (beat % 2 === 1 || isChorus || isSolo) this._rHat(t, 0.065, 0.04);
         }
+      } else if (beat % 2 === 0 && bar < 190) {
+        this._rHat(t, 0.04, 0.035);
+      }
+
+      // 5. FOUR DISTINCT SYNTHWAVE MELODIES & SOLOS ACROSS THE 6-MINUTE JOURNEY!
+      const melAnthem = [
+        659.25, 0, 587.33, 523.25, 440.00, 0, 523.25, 587.33,
+        659.25, 0, 783.99, 659.25, 587.33, 0, 523.25, 0,
+        523.25, 0, 587.33, 659.25, 783.99, 0, 880.00, 783.99,
+        659.25, 587.33, 523.25, 440.00, 392.00, 0, 440.00, 0
+      ];
+      const melOverdrive = [
+        440.00, 440.00, 0, 523.25, 587.33, 0, 659.25, 587.33,
+        523.25, 0, 440.00, 392.00, 440.00, 0, 329.63, 0,
+        349.23, 440.00, 523.25, 0, 659.25, 587.33, 523.25, 440.00,
+        493.88, 587.33, 659.25, 0, 587.33, 523.25, 440.00, 0
+      ];
+      const melStarlight = [
+        523.25, 0, 0, 493.88, 440.00, 0, 392.00, 440.00,
+        523.25, 0, 659.25, 0, 587.33, 0, 0, 0,
+        440.00, 0, 523.25, 587.33, 659.25, 0, 587.33, 523.25,
+        493.88, 440.00, 392.00, 0, 329.63, 0, 440.00, 0
+      ];
+      const melSoloShred = [
+        440, 523.25, 587.33, 659.25, 783.99, 659.25, 587.33, 523.25,
+        659.25, 783.99, 880, 783.99, 659.25, 587.33, 523.25, 440,
+        349.23, 440, 523.25, 659.25, 587.33, 523.25, 440, 392,
+        493.88, 587.33, 659.25, 783.99, 880, 0, 783.99, 659.25
+      ];
+      const melBridge = [
+        440, 0, 0, 523.25, 659.25, 0, 587.33, 0,
+        523.25, 0, 440, 0, 392, 0, 329.63, 0,
+        349.23, 0, 440, 523.25, 587.33, 0, 659.25, 0,
+        587.33, 0, 523.25, 493.88, 440, 0, 0, 0
+      ];
+
+      const leadOct = (act === 2) ? 0.5 : (act === 1 ? 0.5 : 1.0);
+      if (isSolo) {
+        const sn = melSoloShred[s % melSoloShred.length];
+        if (sn > 0) {
+          this._rTone(sn * tr * leadOct, "sawtooth", t, 0.22, 0.125, 2500, -6);
+          if (act >= 2) this._rTone(sn * tr * leadOct * 1.25, "triangle", t, 0.20, 0.065, 2100, 6);
+        }
+      } else if (isChorus) {
+        const srcMel = (act === 1) ? melOverdrive : ((act === 2) ? melStarlight : melAnthem);
+        const mn = srcMel[s % srcMel.length];
+        if (mn > 0) {
+          this._rTone(mn * tr * leadOct, "sawtooth", t, 0.34, 0.12, 2400, -5);
+          if (isClimax) this._rTone(mn * tr * leadOct * 1.004, "square", t, 0.30, 0.072, 2200, 6);
+        }
+      } else if (isBreak) {
+        const bn = melBridge[s % melBridge.length];
+        if (bn > 0) this._rTone(bn * tr * leadOct, "sine", t, 0.46, 0.115, 2100);
+      } else if (!isIntro && !isOutro && (actBar >= 24 || act >= 1) && beat % 2 === 0) {
+        const vn = melOverdrive[(s + 8) % melOverdrive.length];
+        if (vn > 0) this._rTone(vn * tr * leadOct * 0.5, "square", t, 0.22, 0.075, 1650);
+      }
+
+    } else if (stationIdx === 2) {
+      // ======================================================================
+      // STATION 2: ZOLOTOY HARDBASS 104.5 — 97-Second Slavic Donk Club Banger (512 steps!)
+      // Sections: Intro (0-63) | Build 1 (64-127) | DROP 1 (128-255)
+      //           Slavic Anthem Breakdown (256-319) | DROP 2 (320-447) | Outro (448-511)
+      // ======================================================================
+      const s = rawS % 512;
+      const bar = Math.floor(s / 8);
+      const beat = s % 8;
+      const isIntro = (s < 64);
+      const isBuild = (s >= 64 && s < 128);
+      const isDrop1 = (s >= 128 && s < 256);
+      const isBreak = (s >= 256 && s < 320);
+      const isDrop2 = (s >= 320 && s < 448);
+      const isOutro = (s >= 448);
+
+      // Classic Slavic Minor Donk Bass Notes (D minor: D, Bb, C, A / D, F, G, A)
+      const donkSeqA = [146.83, 146.83, 116.54, 116.54, 130.81, 130.81, 110.00, 130.81];
+      const donkSeqB = [146.83, 174.61, 164.81, 146.83, 196.00, 174.61, 164.81, 130.81];
+      const donkF = ((isDrop2 || bar % 8 >= 4) ? donkSeqB : donkSeqA)[bar % 8];
+
+      // 1. Massive Slavic 4-on-the-floor Kick (even steps)
+      if (!isBreak && (beat % 2 === 0)) {
+        if (!isBuild || s < 112) {
+          this._rKick(t, (isDrop1 || isDrop2) ? 0.30 : 0.22, 162, 42, 0.16);
+        }
+      }
+      // Build-up snare roll!
+      if (isBuild) {
+        const roll = (s >= 112) ? true : (s >= 96 ? (beat % 2 === 0) : (beat % 4 === 2));
+        if (roll) this._rSnare(t, 0.12 + ((s - 64) / 64) * 0.12, 0.09, 1750);
+      }
+
+      // 2. ICONIC BOUNCY OFF-BEAT DONK BASS (odd steps!)
+      if (!isBreak && (beat % 2 === 1)) {
+        const donkVol = (isDrop1 || isDrop2) ? 0.21 : (isIntro ? 0.11 : 0.14);
+        const osc = this.ctx.createOscillator();
+        osc.type = "square";
+        osc.frequency.setValueAtTime(donkF * 1.06, t);
+        osc.frequency.exponentialRampToValueAtTime(donkF, t + 0.04);
+        const flt = this.ctx.createBiquadFilter();
+        flt.type = "bandpass";
+        flt.frequency.setValueAtTime((isDrop1 || isDrop2) ? 760 : 540, t);
+        flt.Q.value = 2.4;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(donkVol, t);
+        g.gain.exponentialRampToValueAtTime(0.001, t + 0.155);
+        osc.connect(flt); flt.connect(g); g.connect(this.radioBus || this.master);
+        osc.start(t); osc.stop(t + 0.165);
+        // Sub layer under the donk so it slaps!
+        if (isDrop1 || isDrop2) this._rTone(donkF * 0.5, "sine", t, 0.14, 0.16, 260);
+        // Crisp off-beat rave hi-hat
+        if (isDrop1 || isDrop2) this._rHat(t, 0.075, 0.055);
+      }
+      // Clap on beats 2 & 6 during drops
+      if ((isDrop1 || isDrop2) && (beat === 2 || beat === 6)) {
+        this._rSnare(t, 0.15, 0.11, 2100);
+      }
+
+      // 3. Catchy Slavic Rave Lead Synth Riff (Drops + Dramatic Breakdown!)
+      const raveRiff1 = [
+        293.66, 0, 349.23, 0, 440.00, 392.00, 349.23, 329.63,
+        293.66, 0, 261.63, 293.66, 349.23, 0, 329.63, 0,
+        293.66, 0, 349.23, 440.00, 523.25, 0, 440.00, 392.00,
+        349.23, 329.63, 293.66, 261.63, 293.66, 0, 0, 0
+      ];
+      const raveRiff2 = [
+        587.33, 587.33, 0, 523.25, 440.00, 0, 523.25, 587.33,
+        659.25, 0, 587.33, 523.25, 440.00, 0, 349.23, 0,
+        466.16, 466.16, 0, 440.00, 392.00, 0, 440.00, 466.16,
+        523.25, 440.00, 392.00, 329.63, 293.66, 0, 440.00, 0
+      ];
+      if (isDrop1 || isBreak) {
+        const rn = raveRiff1[s % raveRiff1.length];
+        if (rn > 0) this._rTone(rn, "sawtooth", t, 0.17, isBreak ? 0.13 : 0.11, 2300);
+        if (isBreak && beat === 0) this._rTone(donkF * 0.5, "triangle", t, 1.35, 0.14, 480);
+      } else if (isDrop2) {
+        const rn2 = raveRiff2[s % raveRiff2.length];
+        if (rn2 > 0) {
+          this._rTone(rn2, "sawtooth", t, 0.16, 0.125, 2600, -7);
+          this._rTone(rn2 * 0.5, "square", t, 0.15, 0.065, 1600, 7);
+        }
+      } else if (isIntro && s >= 32) {
+        const rnI = raveRiff1[s % raveRiff1.length];
+        if (rnI > 0) this._rTone(rnI, "triangle", t, 0.15, 0.075, 1100);
+      }
+
+    } else if (stationIdx === 3) {
+      // ======================================================================
+      // STATION 3: TAIGA NIGHT LO-FI — 93-Second Midnight Jazz Rhodes & Boom-Bap (256 steps!)
+      // Sections: Intro (0-31) | Groove A (32-95) | Solo B (96-159) | Breakdown (160-191) | Final Groove (192-255)
+      // ======================================================================
+      const s = rawS % 256;
+      const bar = Math.floor(s / 8); // 32 bars total
+      const beat = s % 8;
+      const isIntro = (s < 32);
+      const isBreak = (s >= 160 && s < 192);
+      const isSolo  = ((s >= 96 && s < 160) || (s >= 192));
+
+      // Lush 8-bar Jazz 7th/9th Chord Progressions!
+      const jazzProg = [
+        { b: 110.00, ch: [220.00, 261.63, 329.63, 392.00] }, // Am7
+        { b:  73.42, ch: [174.61, 220.00, 261.63, 329.63] }, // Dm9
+        { b:  98.00, ch: [196.00, 246.94, 293.66, 349.23] }, // G7
+        { b: 130.81, ch: [246.94, 293.66, 329.63, 392.00] }, // Cmaj9
+        { b:  87.31, ch: [174.61, 220.00, 261.63, 329.63] }, // Fmaj7
+        { b: 123.47, ch: [220.00, 246.94, 293.66, 349.23] }, // Bm7b5
+        { b:  82.41, ch: [164.81, 207.65, 246.94, 293.66] }, // E7
+        { b: 110.00, ch: [220.00, 261.63, 329.63, 493.88] }  // Am9
+      ];
+      const jc = jazzProg[bar % 8];
+
+      // 1. Warm Dusty Electric Piano (Rhodes) Chords
+      if (beat === 0 || (beat === 5 && !isIntro && !isBreak)) {
+        const cVol = (beat === 0) ? 0.088 : 0.052;
+        const cDur = (beat === 0) ? 1.85 : 0.85;
+        for (let ci = 0; ci < jc.ch.length; ci++) {
+          this._rTone(jc.ch[ci], "sine", t + ci * 0.014, cDur, cVol, 1600);
+          this._rTone(jc.ch[ci] * 2.0, "triangle", t + ci * 0.014, cDur * 0.45, cVol * 0.22, 1400);
+        }
+      }
+
+      // 2. Deep Warm Upright Lo-Fi Bassline
+      if (beat === 0 || beat === 3 || (beat === 6 && !isBreak)) {
+        const bFreq = (beat === 6) ? jc.b * 1.122 : jc.b;
+        this._rTone(bFreq, "triangle", t, 0.65, 0.17, 360);
+      }
+
+      // 3. Laid-Back Boom-Bap Lo-Fi Drums
+      if (!isIntro && !isBreak) {
+        if (beat === 0 || beat === 3 || (bar % 2 === 1 && beat === 5)) this._rKick(t, 0.22, 118, 44, 0.18);
+        if (beat === 2 || beat === 6) this._rSnare(t, 0.125, 0.12, 1250);
+        this._rHat(t, (beat % 2 === 0) ? 0.05 : 0.032, 0.035);
+      }
+
+      // 4. Dreamy Rhodes Bell Solo Melody (Sections B, Breakdown & Final Groove!)
+      const lofiSolo = [
+        523.25, 0, 659.25, 587.33, 523.25, 0, 440.00, 0,
+        392.00, 0, 440.00, 523.25, 587.33, 0, 0, 0,
+        659.25, 0, 783.99, 659.25, 587.33, 523.25, 440.00, 0,
+        493.88, 0, 440.00, 392.00, 329.63, 0, 0, 0
+      ];
+      if (isSolo || isBreak) {
+        const ln = lofiSolo[s % lofiSolo.length];
+        if (ln > 0) this._rTone(ln, "sine", t, 0.62, isBreak ? 0.105 : 0.095, 1900);
       }
     }
   }

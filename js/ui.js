@@ -289,12 +289,23 @@ KK.UIManager = class UIManager {
       account: "DRIVER ACCOUNT, PASSWORD & LEADERBOARD",
       coop_pit: "CO-OP PIT CREW & FIELD ASSISTANCE",
       inventory: "ON-FOOT FIELD INVENTORY [E]",
+      gunshop: "🔫 OBLAST TOWN ARMORY & GUN SHOP",
       harbor: "OCEAN PORT — BOAT DOCK & HOVERCRAFT SUMMON",
       hangar: "AIRSTRIP HANGAR — AIRCRAFT SUMMON & AEROBATIC SMOKE",
       players: "ONLINE PLAYERS — FRIENDS & CASH TRANSFER [TAB]"
     };
     document.getElementById("modal-title").textContent = titles[name] || "MENU";
-    if (name === "garage") { if (this.game && !this.game.tutorialComplete && this.game.tutorialStep === 4) { this.selectedBlueprintNode = "tires_psi"; } this.renderGarage(); }
+    if (name === "garage") {
+      if (!["fleet", "blueprint", "tuning"].includes(this.garageTab)) this.garageTab = "fleet";
+      if (this.game && !this.game.tutorialComplete && this.game.tutorialStep === 4) {
+        this.garageTab = "blueprint";
+        this.selectedBlueprintNode = "tires_psi";
+        this.selectedModuleId = "tires_psi";
+      }
+      document.querySelectorAll(".garage-tab-btn").forEach((b) => b.classList.toggle("active", b.dataset.tab === this.garageTab));
+      this.renderGarage();
+    }
+    if (name === "gunshop") this.renderGunShop();
     if (name === "contracts") this.renderContracts();
     if (name === "harbor") this.renderHarbor();
     if (name === "hangar") this.renderHangar();
@@ -689,10 +700,35 @@ KK.UIManager = class UIManager {
     const g = this.game, vs = KK.ensurePartsInitialized(g.vehicle.vState), spec = KK.VEHICLES[vs.vehicleId];
     document.getElementById("garage-cash").textContent = "$" + Math.floor(g.money).toLocaleString();
 
-    // Calculate quick full-service repair & fuel costs
-    let totalRepairCost = Math.ceil(vs.health.mudClog * 2 + Math.abs(vs.health.tieRodBias) * 900 + (100 - vs.health.body) * 4 + (100 - vs.health.tires) * 5);
+    const tutStep4 = !!(g && !g.tutorialComplete && g.tutorialStep === 4);
+    document.querySelectorAll(".garage-tab-btn").forEach((b) => {
+      b.classList.toggle("tut-highlight-pulse", tutStep4 && b.dataset.tab === "blueprint" && this.garageTab !== "blueprint");
+    });
+    const tutBannerHtml = tutStep4 ? `
+      <div class="info-box tut-highlight-pulse" style="margin-bottom:12px;background:linear-gradient(135deg,rgba(88,28,135,0.48),rgba(20,30,48,0.92));border:2px solid #ffbe0b;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
+        <div style="line-height:1.45;">
+          <div style="font-weight:900;color:#ffbe0b;font-size:13px;letter-spacing:0.6px;">🎯 TUTORIAL STEP 4/4 — HOW TO GET NEW TIRES</div>
+          <div class="small" style="color:#f1f5f9;margin-top:3px;">
+            <b>Step 1:</b> Open <b>2. 🔧 2D CAR BLUEPRINT &amp; PARTS</b> tab &nbsp;→&nbsp;
+            <b>Step 2:</b> Click <b>TIRES &amp; PSI</b> at the bottom of the car &nbsp;→&nbsp;
+            <b>Step 3:</b> Click the glowing <b>BUY 37" LIFT TIRES</b> button (or any new Tread Compound)!
+          </div>
+        </div>
+        <div style="display:flex;gap:8px;flex-wrap:wrap;">
+          ${this.garageTab !== "blueprint" || this.selectedModuleId !== "tires_psi"
+            ? `<button class="btn primary small tut-highlight-pulse" onclick="window.__GAME__.ui.garageTab='blueprint'; window.__GAME__.ui.selectedModuleId='tires_psi'; document.querySelectorAll('.garage-tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab==='blueprint')); window.__GAME__.ui.renderGarage();">👇 JUMP TO TIRES PANEL</button>`
+            : ""}
+          ${!vs.upgrades.mudTires
+            ? `<button class="btn accent small tut-highlight-pulse" onclick="window.__GAME__.buyUpgrade('mudTires')">👉 BUY 37" LIFT TIRES ($${KK.UPGRADES.mudTires.price.toLocaleString()})</button>`
+            : ""}
+        </div>
+      </div>` : "";
+
+    // Calculate quick full-service repair & fuel costs (scales with exotic hypercar repairCostMult!)
+    const repMult = spec.repairCostMult || 1.0;
+    let totalRepairCost = Math.ceil((vs.health.mudClog * 2 + Math.abs(vs.health.tieRodBias) * 900 + (100 - vs.health.body) * 4 + (100 - vs.health.tires) * 5) * repMult);
     for (const pid of Object.keys(KK.PARTS_CATALOG)) {
-      totalRepairCost += Math.ceil((100 - vs.parts[pid].hp) * (KK.PARTS_CATALOG[pid].basePrice * 0.008));
+      totalRepairCost += Math.ceil((100 - vs.parts[pid].hp) * (KK.PARTS_CATALOG[pid].basePrice * 0.008) * repMult);
     }
     const fuelCost = Math.ceil(Math.max(0, spec.fuelCapacity - vs.fuel) * 3.5);
     const dirtPct = Math.round((vs.dirtLevel || 0) * 100);
@@ -780,104 +816,107 @@ KK.UIManager = class UIManager {
         });
         html += `<div class="fleet-grid">` + list.map(renderVehicleCard).join("") + `</div>`;
       }
-      body.innerHTML = html;
+      body.innerHTML = tutBannerHtml + html;
       return;
     }
 
     // 2. INTERACTIVE 2D CAR BLUEPRINT & MODULE WORKBENCH TAB
     if (this.garageTab === "blueprint" || this.garageTab === "engine" || this.garageTab === "transmission" || this.garageTab === "suspension") {
       if (this.garageTab !== "blueprint") this.garageTab = "blueprint";
-      body.innerHTML = KK.GarageBlueprint.renderWorkbench(this, vs, spec, totalRepairCost, fuelCost);
+      body.innerHTML = tutBannerHtml + KK.GarageBlueprint.renderWorkbench(this, vs, spec, totalRepairCost, fuelCost);
       return;
     }
 
     // 3. UNIFIED TUNING STUDIO, LIVE DYNO & 1-CLICK PRESETS TAB
     if (this.garageTab === "tuning") {
-      body.innerHTML = KK.GarageBlueprint.renderTuningStudio(this, vs, spec);
+      body.innerHTML = tutBannerHtml + KK.GarageBlueprint.renderTuningStudio(this, vs, spec);
       this.drawDynoChart();
       return;
     }
+  }
 
-    // 4. v18.5 TOWN ARMORY & GUN SHOP (7 FIREARMS + AMMO AT EVERY TOWN!)
-    if (this.garageTab === "gunshop") {
-      const order = KK.WEAPON_ORDER || Object.keys(KK.WEAPONS || {});
-      const owned = g.ownedWeapons || { mosin: { mag: 5, reserve: 30 } };
-      const eqId = g.equippedWeaponId || null;
-      const cards = order.map((wid) => {
-        const w = KK.WEAPONS[wid];
-        if (!w) return "";
-        const st = owned[wid];
-        const isOwned = !!st;
-        const isEq = (eqId === wid);
-        const dmgVal = w.damage || 30;
-        const rpmVal = Math.round(60 / Math.max(0.05, w.fireInterval || 0.25));
-        const rngVal = w.range || 150;
-        const dmgPct = Math.min(100, Math.round(((dmgVal * (w.pellets || 1)) / 120) * 100));
-        const rpmPct = Math.min(100, Math.round((rpmVal / 720) * 100));
-        const rngPct = Math.min(100, Math.round((rngVal / 400) * 100));
-        const magPct = Math.min(100, Math.round((Math.min(100, w.magSize) / 100) * 100));
-        return `
-          <div class="gun-card ${isEq ? "equipped" : (isOwned ? "owned" : "")}">
-            <div class="gun-card-head">
-              <div>
-                <b style="color:${isEq ? "#2de08b" : "#f8fafc"};font-size:14px;">${w.name}</b>
-                <div class="small muted">${w.category} • ${w.caliber} • ${w.auto ? "FULL-AUTO" : "SEMI / BOLT"}</div>
-              </div>
-              <span class="badge" style="border-color:#ffd166;color:#ffd166;">${isEq ? "EQUIPPED" : (isOwned ? `${st.mag}/${st.reserve} RDS` : (w.price > 0 ? "$" + w.price.toLocaleString() : "STARTER"))}</span>
+  // Standalone Town Armory & Gun Shop Modal (100% separate from Garage!)
+  renderGunShop() {
+    const body = document.getElementById("gunshop-content");
+    if (!body) return;
+    const g = this.game;
+    const order = KK.WEAPON_ORDER || Object.keys(KK.WEAPONS || {});
+    const owned = g.ownedWeapons || { mosin: { mag: 5, reserve: 30 } };
+    const eqId = g.equippedWeaponId || null;
+    const cards = order.map((wid) => {
+      const w = KK.WEAPONS[wid];
+      if (!w) return "";
+      const st = owned[wid];
+      const isOwned = !!st;
+      const isEq = (eqId === wid);
+      const dmgVal = w.damage || 30;
+      const rpmVal = Math.round(60 / Math.max(0.05, w.fireInterval || 0.25));
+      const rngVal = w.range || 150;
+      const dmgPct = Math.min(100, Math.round(((dmgVal * (w.pellets || 1)) / 120) * 100));
+      const rpmPct = Math.min(100, Math.round((rpmVal / 720) * 100));
+      const rngPct = Math.min(100, Math.round((rngVal / 400) * 100));
+      const magPct = Math.min(100, Math.round((Math.min(100, w.magSize) / 100) * 100));
+      return `
+        <div class="gun-card ${isEq ? "equipped" : (isOwned ? "owned" : "")}">
+          <div class="gun-card-head">
+            <div>
+              <b style="color:${isEq ? "#2de08b" : "#f8fafc"};font-size:14px;">${w.name}</b>
+              <div class="small muted">${w.category} • ${w.caliber} • ${w.auto ? "FULL-AUTO" : "SEMI / BOLT"}</div>
             </div>
-            <p class="small muted" style="margin:6px 0 8px 0;line-height:1.38;">${w.desc}</p>
-            <div class="gun-stats">
-              <div><span>DMG <b>${dmgVal}${w.pellets > 1 ? "×" + w.pellets : ""}</b></span><div class="gun-stat-bar"><i style="width:${dmgPct}%;background:#ff5c77;"></i></div></div>
-              <div><span>ROF <b>${rpmVal} RPM</b></span><div class="gun-stat-bar"><i style="width:${rpmPct}%;background:#ffd166;"></i></div></div>
-              <div><span>RNG <b>${rngVal}m</b></span><div class="gun-stat-bar"><i style="width:${rngPct}%;background:#00e5ff;"></i></div></div>
-              <div><span>MAG <b>${w.magSize} rds</b></span><div class="gun-stat-bar"><i style="width:${magPct}%;background:#2de08b;"></i></div></div>
-            </div>
-            <div class="card-actions" style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
-              ${isOwned
-                ? `${isEq
-                    ? `<button class="btn warn small" onclick="window.__GAME__.equipWeapon(null)">✋ HOLSTER</button>`
-                    : `<button class="btn primary small" onclick="window.__GAME__.equipWeapon('${wid}')">🔫 EQUIP</button>`}
-                   <button class="btn accent small" onclick="window.__GAME__.buyWeaponAmmo('${wid}')">+${w.ammoPack || 20} AMMO ($${w.ammoPrice || 200})</button>`
-                : `<button class="btn accent small" onclick="window.__GAME__.buyWeapon('${wid}')">BUY WEAPON ($${w.price.toLocaleString()})</button>`}
-            </div>
-          </div>`;
-      }).join("");
-      body.innerHTML = `
-        <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div><b>🔫 OBLAST TOWN ARMORY &amp; GUN SHOP</b> — 7 firearms, 6 tactical body armor tiers for AI Island raids &amp; field medkits. Press <b>[E]</b> on foot to equip.</div>
-          <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn accent small" onclick="window.__GAME__.buyMedkit()">🩹 MEDKIT (FULL HP • $150)</button>
-            ${eqId ? `<button class="btn warn small" onclick="window.__GAME__.equipWeapon(null)">✋ HOLSTER</button>` : ""}
+            <span class="badge" style="border-color:#ffd166;color:#ffd166;">${isEq ? "EQUIPPED" : (isOwned ? `${st.mag}/${st.reserve} RDS` : (w.price > 0 ? "$" + w.price.toLocaleString() : "STARTER"))}</span>
           </div>
-        </div>
-        <div style="margin-bottom:10px;">
-          <div style="font-family:monospace;font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:0.8px;margin-bottom:6px;">🛡️ TACTICAL BODY ARMOR RACK (CURRENT: ${Math.round(g.playerArmor || 0)} / ${Math.round(g.playerArmorMax || 100)} AP)</div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:7px;">
-            ${(KK.BODY_ARMOR_ORDER || []).map((aid) => {
-              const a = KK.BODY_ARMORS[aid];
-              const isCur = (g.playerArmorTier === aid && (g.playerArmor || 0) > 0);
-              const isFull = isCur && (g.playerArmor || 0) >= a.maxAp;
-              return `
-                <div class="card" style="padding:8px 10px;border-color:${isCur ? a.color : "#26394d"};">
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-                    <b style="color:${a.color};font-size:12.5px;">${a.name}</b>
-                    <span class="badge" style="border-color:${a.color};color:${a.color};font-size:10px;">${a.maxAp} AP</span>
-                  </div>
-                  <div class="small muted" style="margin:3px 0 6px;font-size:11px;">${a.desc}</div>
-                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-family:monospace;font-size:10.5px;color:#cbd5e1;margin-bottom:6px;">
-                    <span>Ballistic -${Math.round(a.ballisticMit * 100)}%</span>
-                    <span>Blast -${Math.round(a.blastMit * 100)}%</span>
-                  </div>
-                  <button class="btn ${isCur ? "primary" : "accent"} small" style="width:100%;" onclick="window.__GAME__.buyBodyArmor('${aid}')" ${isFull ? "disabled" : ""}>
-                    ${isFull ? "✓ EQUIPPED (100%)" : (isCur ? `REFILL $${Math.round(a.price * 0.65).toLocaleString()}` : `EQUIP ($${a.price.toLocaleString()})`)}
-                  </button>
-                </div>`;
-            }).join("")}
+          <p class="small muted" style="margin:6px 0 8px 0;line-height:1.38;">${w.desc}</p>
+          <div class="gun-stats">
+            <div><span>DMG <b>${dmgVal}${w.pellets > 1 ? "×" + w.pellets : ""}</b></span><div class="gun-stat-bar"><i style="width:${dmgPct}%;background:#ff5c77;"></i></div></div>
+            <div><span>ROF <b>${rpmVal} RPM</b></span><div class="gun-stat-bar"><i style="width:${rpmPct}%;background:#ffd166;"></i></div></div>
+            <div><span>RNG <b>${rngVal}m</b></span><div class="gun-stat-bar"><i style="width:${rngPct}%;background:#00e5ff;"></i></div></div>
+            <div><span>MAG <b>${w.magSize} rds</b></span><div class="gun-stat-bar"><i style="width:${magPct}%;background:#2de08b;"></i></div></div>
           </div>
+          <div class="card-actions" style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
+            ${isOwned
+              ? `${isEq
+                  ? `<button class="btn warn small" onclick="window.__GAME__.equipWeapon(null)">✋ HOLSTER</button>`
+                  : `<button class="btn primary small" onclick="window.__GAME__.equipWeapon('${wid}')">🔫 EQUIP</button>`}
+                 <button class="btn accent small" onclick="window.__GAME__.buyWeaponAmmo('${wid}')">+${w.ammoPack || 20} AMMO ($${w.ammoPrice || 200})</button>`
+              : `<button class="btn accent small" onclick="window.__GAME__.buyWeapon('${wid}')">BUY WEAPON ($${w.price.toLocaleString()})</button>`}
+          </div>
+        </div>`;
+    }).join("");
+    body.innerHTML = `
+      <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-color:rgba(255,92,119,0.5);">
+        <div><b>🔫 OBLAST TOWN ARMORY &amp; GUN SHOP</b> — 7 firearms, 6 tactical body armor tiers &amp; field medkits. Press <b>[E]</b> on foot to equip.</div>
+        <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
+          <span class="garage-cash-pill" style="margin-left:0;">$${Math.round(g.money).toLocaleString()}</span>
+          <button class="btn accent small" onclick="window.__GAME__.buyMedkit()">🩹 MEDKIT (FULL HP • $150)</button>
+          ${eqId ? `<button class="btn warn small" onclick="window.__GAME__.equipWeapon(null)">✋ HOLSTER</button>` : ""}
         </div>
-        <div class="gunshop-grid">${cards}</div>`;
-      return;
-    }
+      </div>
+      <div style="margin-bottom:10px;">
+        <div style="font-family:monospace;font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:0.8px;margin-bottom:6px;">🛡️ TACTICAL BODY ARMOR RACK (CURRENT: ${Math.round(g.playerArmor || 0)} / ${Math.round(g.playerArmorMax || 100)} AP)</div>
+        <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:7px;">
+          ${(KK.BODY_ARMOR_ORDER || []).map((aid) => {
+            const a = KK.BODY_ARMORS[aid];
+            const isCur = (g.playerArmorTier === aid && (g.playerArmor || 0) > 0);
+            const isFull = isCur && (g.playerArmor || 0) >= a.maxAp;
+            return `
+              <div class="card" style="padding:8px 10px;border-color:${isCur ? a.color : "#26394d"};">
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                  <b style="color:${a.color};font-size:12.5px;">${a.name}</b>
+                  <span class="badge" style="border-color:${a.color};color:${a.color};font-size:10px;">${a.maxAp} AP</span>
+                </div>
+                <div class="small muted" style="margin:3px 0 6px;font-size:11px;">${a.desc}</div>
+                <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-family:monospace;font-size:10.5px;color:#cbd5e1;margin-bottom:6px;">
+                  <span>Ballistic -${Math.round(a.ballisticMit * 100)}%</span>
+                  <span>Blast -${Math.round(a.blastMit * 100)}%</span>
+                </div>
+                <button class="btn ${isCur ? "primary" : "accent"} small" style="width:100%;" onclick="window.__GAME__.buyBodyArmor('${aid}')" ${isFull ? "disabled" : ""}>
+                  ${isFull ? "✓ EQUIPPED (100%)" : (isCur ? `REFILL $${Math.round(a.price * 0.65).toLocaleString()}` : `EQUIP ($${a.price.toLocaleString()})`)}
+                </button>
+              </div>`;
+          }).join("")}
+        </div>
+      </div>
+      <div class="gunshop-grid">${cards}</div>`;
   }
 
   selectBlueprintModule(modId) {
@@ -1013,7 +1052,7 @@ KK.UIManager = class UIManager {
       { id: "gorge_med_sprint", title: "Rally Express Medical Sprint — Gorge", fromTown: 0, toTown: 3, cargoType: "medical", units: 2, reward: 26000, desc: "Perfect for WRX STI / Evo IX / Range Rover — high-speed medical sprint across Krasny Gorge!" },
       { id: "taiga_timber_gen", title: "Heavy Generator Expedition — Black Timber", fromTown: 1, toTown: 4, cargoType: "generator", units: 4, reward: 38000, desc: "Massive multi-ton generator haul through knee-deep mud bogs & deer-infested taiga." },
       { id: "volchya_extreme", title: "45km Extreme Frontier Run — Volchya Outpost", fromTown: 0, toTown: 7, cargoType: "generator", units: 3, reward: 62000, desc: "True long-haul 100km-scale Slavic madness across rivers, mud, and mountain passes." },
-      { id: "taiga_log_haul", title: "Heavy Timber Log Run (Requires Log Trailer or KamAZ)", fromTown: 1, toTown: 0, cargoType: "logs", units: 4, reward: 22500, desc: "Haul giant felled pine logs out of Siren Head forest! Buy/hitch a Log Trailer below OR drive a KamAZ-4310!" },
+      { id: "taiga_log_haul", title: "Heavy Timber Log Run (Requires Log Trailer or Kamstroy)", fromTown: 1, toTown: 0, cargoType: "logs", units: 4, reward: 22500, desc: "Haul giant felled pine logs out of Klaxon Stalker forest! Buy/hitch a Log Trailer below OR drive a Kamstroy K-4310!" },
       { id: "vulkan_log_expedition", title: "Volcanic Geothermal Timber & Drill Haul (T-Rex Zone)", fromTown: 0, toTown: 9, cargoType: "logs", units: 4, reward: 34000, desc: "Deliver massive support logs into smoking Mt. Vulkan Caldera! Requires Log Trailer or KamAZ." },
       { id: "captain_slow_beer_run", title: "Captain Slow's Craft Beer Run (To Captain Slow's Pub)", fromTown: 0, toTown: 0, toBar: true, cargoType: "beer", units: 3, reward: 7800, desc: "Haul 3 kegs of cold craft ale 1.3 km West from Kamenka HQ to Captain Slow's Pub! Smooth driving keeps the beer intact." },
       { id: "captain_slow_beer_long", title: "Alpine Oktoberfest Keg Convoy (Cherny Les -> Captain Slow's Pub)", fromTown: 4, toTown: 0, toBar: true, cargoType: "beer", units: 5, reward: 32500, desc: "Long-haul 25 km beer convoy across forests & bridges to resupply Captain Slow's Pub!" },
@@ -1765,8 +1804,8 @@ KK.UIManager = class UIManager {
             : `Select a firearm below and click <b>EQUIP</b> to put it in your hand! (Hands-free <b>[RMB]</b> opens Interaction Circle)`}
         </div>
         ${nearTown
-          ? `<button class="btn accent small" onclick="window.__GAME__.ui.garageTab='gunshop'; window.__GAME__.ui.openModal('garage');">🔫 OPEN GUN SHOP</button>`
-          : `<span class="small muted">Visit the crimson <b>GUN SHOP &amp; ARMORY</b> cabin (or Garage) in ANY town/village</span>`}
+          ? `<button class="btn accent small" onclick="window.__GAME__.ui.openModal('gunshop');">🔫 OPEN GUN SHOP</button>`
+          : `<span class="small muted">Visit the crimson <b>GUN SHOP &amp; ARMORY</b> cabin in ANY town/village</span>`}
       </div>
       <div class="small" style="color:#ffd166;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">FIREARMS (${Object.keys(owned).length} / ${(KK.WEAPON_ORDER || []).length || 7} OWNED)</div>
       <div class="upgrade-list" style="margin-bottom:12px;">${weaponRows}</div>
@@ -1876,17 +1915,41 @@ KK.UIManager = class UIManager {
       bodyHtml = `
         <div class="admin-grid">
           <div class="admin-card">
-            <div class="admin-card-title">🔊 HEADPHONE-SAFE MASTER AUDIO</div>
-            <div class="slider-group" style="margin-bottom:12px;">
+            <div class="admin-card-title">🔊 AUDIO MIXER (MASTER, ENGINE, RADIO, WEAPONS &amp; AMBIENCE)</div>
+            <div class="slider-group" style="margin-bottom:9px;">
               <label>Master Output Volume: <b id="env-vol-lbl">${Math.round(g.audio.volume * 100)}%</b> ${g.audio.muted ? '<span style="color:#ff5c77;">(MUTED)</span>' : ""}</label>
               <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
                 <input type="range" min="0" max="1" step="0.05" value="${g.audio.volume.toFixed(2)}"
-                  oninput="document.getElementById('env-vol-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setAudioVolume(parseFloat(this.value))" />
+                  oninput="document.getElementById('env-vol-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.audio.setChannelVolume('master', parseFloat(this.value))" />
                 <button class="btn small ${g.audio.muted ? "warn" : "primary"}" onclick="window.__GAME__.toggleAudioMute()">${g.audio.muted ? "UNMUTE" : "MUTE"}</button>
               </div>
             </div>
+            <div class="slider-group" style="margin-bottom:8px;">
+              <label>🏎️ Engine &amp; Exhaust Volume: <b id="env-eng-vol-lbl">${Math.round((g.audio.engineVol ?? 0.85) * 100)}%</b></label>
+              <input type="range" min="0" max="1" step="0.05" value="${(g.audio.engineVol ?? 0.85).toFixed(2)}"
+                oninput="document.getElementById('env-eng-vol-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.audio.setChannelVolume('engine', parseFloat(this.value))" />
+            </div>
+            <div class="slider-group" style="margin-bottom:8px;">
+              <label>📻 Radio Music Volume (Boost up to 150%): <b id="env-rad-vol-lbl">${Math.round((g.audio.radioVol ?? 1.0) * 100)}%</b></label>
+              <input type="range" min="0" max="1.5" step="0.05" value="${(g.audio.radioVol ?? 1.0).toFixed(2)}"
+                oninput="document.getElementById('env-rad-vol-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.audio.setChannelVolume('radio', parseFloat(this.value))" />
+            </div>
+            <div class="slider-group" style="margin-bottom:8px;">
+              <label>💥 Weapons &amp; Explosions Volume: <b id="env-wpn-vol-lbl">${Math.round((g.audio.weaponVol ?? 0.90) * 100)}%</b></label>
+              <input type="range" min="0" max="1" step="0.05" value="${(g.audio.weaponVol ?? 0.90).toFixed(2)}"
+                oninput="document.getElementById('env-wpn-vol-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.audio.setChannelVolume('weapons', parseFloat(this.value))" />
+            </div>
+            <div class="slider-group" style="margin-bottom:10px;">
+              <label>🌧️ Weather &amp; Ambience Volume: <b id="env-amb-vol-lbl">${Math.round((g.audio.ambientVol ?? 0.85) * 100)}%</b></label>
+              <input type="range" min="0" max="1" step="0.05" value="${(g.audio.ambientVol ?? 0.85).toFixed(2)}"
+                oninput="document.getElementById('env-amb-vol-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.audio.setChannelVolume('ambient', parseFloat(this.value))" />
+            </div>
+            <div class="btn-row" style="margin-bottom:8px;">
+              <button class="btn small primary" onclick="window.__GAME__.cycleRadioStation(); window.__GAME__.ui.renderEnvControls();">📻 RADIO: ${["OFF", "SYNTH FM (6m)", "HARDBASS 104.5", "TAIGA LO-FI"][g.radioStation || 0]}</button>
+              <button class="btn small" onclick="window.__GAME__.audio.resetAudioMix(); window.__GAME__.ui.renderEnvControls();">↺ RESET MIX</button>
+            </div>
             <div class="info-box small" style="line-height:1.45;">
-              <b>Wipers [B]:</b> ${g.wipersOn ? "ON" : "OFF"} • <b>Radio [.]:</b> ${["OFF", "SYNTH FM", "HARDBASS 104.5", "TAIGA LO-FI"][g.radioStation || 0]}
+              <b>Wipers [B]:</b> ${g.wipersOn ? "ON" : "OFF"} • <b>Radio [.]:</b> ${["OFF", "SYNTH FM", "HARDBASS 104.5", "TAIGA LO-FI"][g.radioStation || 0]} • Settings auto-save!
             </div>
           </div>
 
@@ -1992,10 +2055,10 @@ KK.UIManager = class UIManager {
               </button>
               <button class="btn btn-abyssal megalodon" onclick="window.__GAME__?.triggerTestOceanCryptid?.('megalodon');">
                 <b>🦈 SPAWN MEGALODON</b>
-                <small>Open ocean only — El Gran Maja (34m)</small>
+                <small>Open ocean only — Abyssal Megalodon (34m)</small>
               </button>
               <button class="btn btn-abyssal kraken" onclick="window.__GAME__?.triggerTestOceanCryptid?.('kraken');">
-                <b>🦑 SPAWN THE BLOOP</b>
+                <b>🦑 SPAWN ABYSSAL KRAKEN</b>
                 <small>Open ocean only — 120m+ Abyssal Kraken</small>
               </button>
               <button class="btn btn-abyssal yamato" onclick="window.__GAME__?.triggerTestOceanCryptid?.('yamato');">
@@ -2065,7 +2128,7 @@ KK.UIManager = class UIManager {
         ["3", "MAINTAIN & REPAIR YOUR RIG", "Every vehicle simulates real individual parts (radiator, shocks, pistons, brakes, tires). Hold <b>[X]</b> for live X-Ray diagnostics, or exit (<b>[F]</b>) and inspect the front/rear engine bay (<b>[F]</b>) to patch parts."],
         ["4", "UPGRADE & EXPAND YOUR FLEET", "Visit any Town Garage (<b>[F]</b>) to fit Mud Tires, Snorkels, Suspension Lifts, Engines &amp; 25 Rim Styles — or buy Trailers, Landing Barges, Supercars &amp; Armored Military Vehicles."],
         ["5", "EXPLORE 100 KM² OF BIOMES", "Cross wooden ravine bridges, deep mud bogs, desert canyons, alpine switchbacks, Zolotoy GP racetrack, and outer ocean islands via drive-on barges."],
-        ["6", "SURVIVE THE CRYPTIDS", "The Oblast isn't empty. Watch out for the Forest Yeti, Siren Head, Desert Sandwyrm, Volcanic T-Rex (and neutral Brachiosaurus), and Godzilla in the frozen north. Don't stop to say hi."]
+        ["6", "SURVIVE THE CRYPTIDS", "The Oblast isn't empty. Watch out for the Forest Yeti, Klaxon Stalker, Desert Sandwyrm, Volcanic T-Rex (and neutral Brachiosaurus), and Tetsujira in the frozen north. Don't stop to say hi."]
       ];
       bodyHtml = `
         <div class="admin-card" style="border-color:rgba(168,85,247,0.55); background:linear-gradient(135deg,rgba(20,16,38,0.92),rgba(10,15,24,0.94));">
@@ -2166,7 +2229,7 @@ KK.UIManager = class UIManager {
             <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(184,255,59,0.35);border-radius:8px;padding:9px 11px;">
               <b style="color:#b8ff3b;">☢ THE WHITE FLASH &amp; THE AWAKENING (9 Years Ago)</b>
               <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                A nuclear strike glassed the northeastern <i>Vostochny Combine</i> fast-breeder complex—creating <b>Site-140</b> and cracking the Abyssal Trench. Fallout birthed Siren Head, Skinwalkers, Rad-Wolves, Megalodon, The Bloop &amp; the spectral Yamato—and seismic tremors woke the ancient pre-war <b>Sandwyrm</b> beneath the central dunes.
+                A nuclear strike glassed the northeastern <i>Vostochny Combine</i> fast-breeder complex—creating <b>Site-140</b> and cracking the Abyssal Trench. Fallout birthed Klaxon Stalker, Skinwalkers, Rad-Wolves, Megalodon, Trench Leviathan &amp; the spectral Dreadnought Kuroshio—and seismic tremors woke the ancient pre-war <b>Sandwyrm</b> beneath the central dunes.
               </div>
             </div>
             <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(45,224,139,0.35);border-radius:8px;padding:9px 11px;">
@@ -2292,8 +2355,8 @@ KK.UIManager = class UIManager {
         const kind = seaWarn.kind || "kraken";
         const sev = seaWarn.severity || "omen";
         const kickerMap = {
-          kraken: "🦑 ABYSSAL SONAR CONTACT // THE BLOOP",
-          megalodon: "🦈 APEX SURFACE CONTACT // EL GRAN MAJA",
+          kraken: "🦑 ABYSSAL SONAR CONTACT // TRENCH LEVIATHAN",
+          megalodon: "🦈 APEX SURFACE CONTACT // ABYSSAL MEGALODON",
           yamato: "⚓ GHOST DREADNOUGHT RADAR // YAMATO"
         };
         const kicker = kickerMap[kind] || "🌊 ABYSSAL ANOMALY DETECTED";
@@ -2886,7 +2949,7 @@ KK.UIManager = class UIManager {
       if (game.cryptids && game.cryptids.allList) {
         for (const c of game.cryptids.allList) {
           if (c.state === "dormant") continue;
-          const lbl = c.kind === "sirenhead" ? "SIREN" : (c.kind === "godzilla" ? "KAIJU" : (c.kind === "sandworm" ? "WYRM" : c.kind.toUpperCase()));
+          const lbl = c.kind === "sirenhead" ? "KLAXON" : (c.kind === "godzilla" ? "KAIJU" : (c.kind === "sandworm" ? "WYRM" : c.kind.toUpperCase()));
           plotBlip(c.gx, c.gz, lbl, c.kind === "godzilla" ? "#00f5ff" : "#ff3b5c", c.kind === "godzilla" ? "kaiju" : "dot", false);
         }
       }

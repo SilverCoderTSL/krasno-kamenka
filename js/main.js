@@ -945,7 +945,7 @@ KK.Game = class Game {
         const tE = KK.TOWNS[1];
         ax = (tE && tE.garageX !== undefined) ? tE.garageX : 1325;
         az = (tE && tE.garageZ !== undefined) ? tE.garageZ : 165;
-        if (objEl) objEl.textContent = "STEP 4/4: Open Garage [F] & Buy Mud Tires!";
+        if (objEl) objEl.textContent = "STEP 4/4: Open Garage [F] → Tab 2 (2D Blueprint) → TIRES & PSI → Buy Tires!";
       }
       if (ax !== null) {
         const tutKey = `${ax},${az}`;
@@ -1152,6 +1152,9 @@ KK.Game = class Game {
       if (!this.ownedVehicles.pzkpfw_140a4 || this.ownedVehicles.pzkpfw_140a4.vehicleId !== "pzkpfw_140a4" || !KK.ENGINES[this.ownedVehicles.pzkpfw_140a4.engineId]) {
         this.ownedVehicles.pzkpfw_140a4 = KK.createDefaultVehicleState("pzkpfw_140a4");
       }
+      if (!this.ownedVehicles.nsx_typer || this.ownedVehicles.nsx_typer.vehicleId !== "nsx_typer" || !KK.ENGINES[this.ownedVehicles.nsx_typer.engineId]) {
+        this.ownedVehicles.nsx_typer = KK.createDefaultVehicleState("nsx_typer");
+      }
       if (!this.ownedPlanes) this.ownedPlanes = {};
       this.ownedPlanes.f205e = true;
       // Dev testing grant: ensure verified Silver account has at least $2,000,000!
@@ -1162,6 +1165,10 @@ KK.Game = class Game {
       if (this.ownedVehicles.pzkpfw_140a4) {
         delete this.ownedVehicles.pzkpfw_140a4;
         if (this.activeVehicleId === "pzkpfw_140a4") this.switchVehicle("uaz452", true);
+      }
+      if (this.ownedVehicles.nsx_typer) {
+        delete this.ownedVehicles.nsx_typer;
+        if (this.activeVehicleId === "nsx_typer") this.switchVehicle("uaz452", true);
       }
       if (this.ownedPlanes && this.ownedPlanes.f205e) delete this.ownedPlanes.f205e;
     }
@@ -1290,7 +1297,7 @@ KK.Game = class Game {
     if (this.audio) this.audio.playCash();
     this._saveProgress(true);
     this.ui.toast(`🔫 Purchased ${w.name} (+${w.magSize + initReserve} rds)! Equip anytime from [E] Inventory.`);
-    if (this.ui.activeModal === "garage") this.ui.renderGarage();
+    if (this.ui.activeModal === "gunshop") this.ui.renderGunShop();
     if (this.ui.activeModal === "inventory") this.ui.renderInventory();
   }
 
@@ -1312,7 +1319,7 @@ KK.Game = class Game {
     if (this.audio) this.audio.playCash();
     this._saveProgress(true);
     this.ui.toast(`📦 Bought +${packQty} rds for ${w.name} (${this.ownedWeapons[wid].reserve} reserve)!`);
-    if (this.ui.activeModal === "garage") this.ui.renderGarage();
+    if (this.ui.activeModal === "gunshop") this.ui.renderGunShop();
     if (this.ui.activeModal === "inventory") this.ui.renderInventory();
   }
 
@@ -1328,11 +1335,11 @@ KK.Game = class Game {
       }
       this.ui.toast("✋ Weapon holstered — Right-Click opens Radial Interaction Circle!");
       if (this.ui.activeModal === "inventory") this.ui.renderInventory();
-      if (this.ui.activeModal === "garage") this.ui.renderGarage();
+      if (this.ui.activeModal === "gunshop") this.ui.renderGunShop();
       return;
     }
     if (!this.ownedWeapons || !this.ownedWeapons[wid] || !KK.WEAPONS[wid]) {
-      this.ui.toast("You do not own this firearm yet! Visit any Town Garage → Gun Shop.", true);
+      this.ui.toast("You do not own this firearm yet! Visit any Town Gun Shop & Armory.", true);
       return;
     }
     this.equippedWeaponId = wid;
@@ -1347,7 +1354,7 @@ KK.Game = class Game {
     const w = KK.WEAPONS[wid];
     const st = this.ownedWeapons[wid];
     if (this.ui.activeModal === "inventory") this.ui.closeModal();
-    else if (this.ui.activeModal === "garage") this.ui.renderGarage();
+    else if (this.ui.activeModal === "gunshop") this.ui.renderGunShop();
     this.ui.toast(`🔫 Equipped ${w.name} (${st.mag}/${st.reserve}) — [LMB] Fire • [RMB] Aim • [R] Reload`);
   }
 
@@ -3061,7 +3068,7 @@ KK.Game = class Game {
       if (nearLm && !this.claimedLandmarks[nearLm.landmark.id]) { this.claimLandmarkCash(nearLm.landmark); return true; }
 
       const near = this.world.getNearbyTownInteraction(px, pz);
-      if (near && near.type === "armory") { this.ui.garageTab = "gunshop"; this.ui.openModal("garage"); return true; }
+      if (near && near.type === "armory") { this.ui.openModal("gunshop"); return true; }
       if (near && near.type === "garage") { this.ui.openModal("garage"); return true; }
       if (near && near.type === "dock") {
         if (this.activeContract && !this.activeContract.pickedUp && near.town.id === this.activeContract.fromTown) {
@@ -3134,7 +3141,7 @@ KK.Game = class Game {
     if (nearLmFoot && !this.claimedLandmarks[nearLmFoot.landmark.id]) { this.claimLandmarkCash(nearLmFoot.landmark); return true; }
 
     const nearTown = this.world.getNearbyTownInteraction(fx, fz);
-    if (nearTown && nearTown.type === "armory") { this.ui.garageTab = "gunshop"; this.ui.openModal("garage"); return true; }
+    if (nearTown && nearTown.type === "armory") { this.ui.openModal("gunshop"); return true; }
     if (nearTown && nearTown.type === "garage") { this.ui.openModal("garage"); return true; }
     if (nearTown && nearTown.type === "dock") {
       if (this.activeContract && !this.activeContract.pickedUp && nearTown.town.id === this.activeContract.fromTown) {
@@ -3707,7 +3714,7 @@ KK.Game = class Game {
     this.playerArmor = def.maxAp;
     if (this.audio && this.audio.playCash) this.audio.playCash();
     this._saveProgress();
-    if (this.ui && this.ui.activeModal === "garage") this.ui.renderGarage();
+    if (this.ui && this.ui.activeModal === "gunshop") this.ui.renderGunShop();
     this.ui.toast(`🛡️ Equipped ${def.name} (${def.maxAp} AP • -${Math.round(def.ballisticMit * 100)}% Ballistic)!`);
   }
 
@@ -3718,6 +3725,7 @@ KK.Game = class Game {
     this.playerHp = 100;
     if (this.audio && this.audio.playCash) this.audio.playCash();
     this._saveProgress();
+    if (this.ui && this.ui.activeModal === "gunshop") this.ui.renderGunShop();
     this.ui.toast("🩹 Used Field Medkit — Health restored to 100%!");
   }
 
@@ -5229,7 +5237,7 @@ KK.Game = class Game {
     const canBedLogs = !!this.vehicle.spec.canCarryLogsInBed;
 
     if (cDef.requiresTrailerOrHeavy && !canBedLogs && !hasLogTrailer) {
-      this.ui.toast("Giant Logs require a Hitched Log Trailer (buy above!) OR the KamAZ-4310 6x6!", true);
+      this.ui.toast("Giant Logs require a Hitched Log Trailer (buy above!) OR the Kamstroy K-4310 6x6!", true);
       return;
     }
 
@@ -5269,7 +5277,7 @@ KK.Game = class Game {
     const hasLogTrailer = !!(this.trailer && this.trailer.hitched && this.trailer.spec.canCarryLogs);
     const canBedLogs = !!this.vehicle.spec.canCarryLogsInBed;
     if (cDef.requiresTrailerOrHeavy && !canBedLogs && !hasLogTrailer) {
-      this.ui.toast("Giant Logs require a Hitched Log Trailer OR the KamAZ-4310 6x6!", true);
+      this.ui.toast("Giant Logs require a Hitched Log Trailer OR the Kamstroy K-4310 6x6!", true);
       return;
     }
 
@@ -5354,8 +5362,8 @@ KK.Game = class Game {
       const gzG = (tEast && tEast.garageZ !== undefined) ? tEast.garageZ : 165;
       this.setWaypoint(gxG, gzG, "Outpost East Garage");
       this.showTutorialDialog([
-        "* Boom — first paycheck! Now drive over to the GARAGE pad (follow the arrow) and hit [F] to open the shop.",
-        "* Stock tires are basically butter in the mud. Click the glowing 👉 37\" OVERSIZE LIFT TIRES button to upgrade your rig!"
+        "* Boom — first paycheck! Now drive onto the GARAGE pad (follow the purple arrow) and press [F] to open the Garage.",
+        "* Stock tires slip like butter in the mud! Inside the Garage, we'll automatically open Tab 2 (2D Car Blueprint) → TIRES & PSI and highlight the glowing 👉 BUY 37\" LIFT TIRES button for you!"
       ]);
     }
     this._saveProgress(true);
@@ -5932,7 +5940,7 @@ KK.Game = class Game {
       if (vs.t72ShellType === "ap") this.ui.toast(`105mm Bustle Selected: M1060 APFSDS-T (${vs.t72ApAmmo || 0} rds — 480mm RHAe!)`);
       else this.ui.toast(`105mm Bustle Selected: M393 HE-FRAG (${vs.t72HeAmmo || 0} rds — Wide Blast!)`);
     } else if (vs.t72ShellType === "therm") {
-      this.ui.toast(`125mm Carousel Selected: 3BK-THERM THERMOBARIC (${vs.t72ThermAmmo || 0} rds — 12.5s Godzilla Stagger / 65s Monster Panic!)`);
+      this.ui.toast(`125mm Carousel Selected: 3BK-THERM THERMOBARIC (${vs.t72ThermAmmo || 0} rds — 12.5s Tetsujira Stagger / 65s Monster Panic!)`);
     } else if (vs.t72ShellType === "ap") {
       this.ui.toast(`125mm Carousel Selected: 3BM42 APFSDS-T (${vs.t72ApAmmo || 0} rds — 620mm RHAe!)`);
     } else {
@@ -6010,7 +6018,7 @@ KK.Game = class Game {
     const yaw = Math.atan2(fwd.x, fwd.z) + this.btrTurretYaw;
     this._spawnSmokeScreenAt(this.vehicle.pos.x, this.vehicle.pos.y, this.vehicle.pos.z, yaw);
     this.audio.playSmokePop();
-    // Smoke screen masks you from Siren Head, Yeti & T-Rex!
+    // Smoke screen masks you from Klaxon Stalker, Yeti & T-Rex!
     if (this.cryptids) {
       for (const k of ["sirenhead", "yeti", "trex"]) this.cryptids.applyRemoteCounter(k, 2.5);
       if (this.skinwalker) this.skinwalker.repel(this.audio);
@@ -8083,7 +8091,7 @@ KK.Game = class Game {
   triggerTestOceanCryptid(kind = "kraken") {
     if (this.audio) this.audio.init();
     const k = String(kind || "kraken").toLowerCase();
-    const labels = { kraken: "THE BLOOP (Abyssal Kraken)", megalodon: "EL GRAN MAJA (34m Megalodon)", yamato: "POSSESSED YAMATO (Ghost Battleship)" };
+    const labels = { kraken: "TRENCH LEVIATHAN (Abyssal Kraken)", megalodon: "ABYSSAL MEGALODON (34m Apex Shark)", yamato: "GHOST DREADNOUGHT KUROSHIO" };
     const label = labels[k] || k.toUpperCase();
 
     const ab = this.boats ? this.boats.activeBoat : null;
@@ -8201,7 +8209,7 @@ KK.Game = class Game {
   }
 
   _recordGpLeaderboardEntry(callsign, carName, vehicleId, timeSec, broadcast = false) {
-    if (!isFinite(timeSec) || timeSec < 25) return false;
+    if (!isFinite(timeSec) || timeSec < 8) return false;
     const entry = {
       callsign: String(callsign || "DRIVER").slice(0, 16),
       carName: String(carName || vehicleId || "CAR").slice(0, 22),
@@ -9358,10 +9366,11 @@ KK.Game = class Game {
       const gpZone = (KK.SMOOTH_TARMAC_ZONES || []).find((z) => z.isGpCircuit);
       const gateX = (gpZone && gpZone.startX !== undefined) ? gpZone.startX : -62099;
       const gateZ = (gpZone && gpZone.startZ !== undefined) ? gpZone.startZ : 63132;
-      this.gpNearTrack = !!(gpZone && Math.hypot(gx - gpZone.cx, gz - gpZone.cz) < 1750);
+      this.gpNearTrack = !!(gpZone && Math.hypot(gx - gpZone.cx, gz - gpZone.cz) < 3200);
       if (!this.gpNearTrack && this.gpLapStartMs > 0) {
         this.gpLapStartMs = 0;
         this.gpNextCheckpoint = 0;
+        this.gpReverseDir = false;
       }
 
       if (this.gpNearTrack && gpZone) {
@@ -9374,10 +9383,14 @@ KK.Game = class Game {
         if (this.world && this.world.updateGpLeaderboard) this.world.updateGpLeaderboard(this.gpTop5, lightTxt);
 
         const dGate = Math.hypot(gx - gateX, gz - gateZ);
-        if (dGate < 120) {
+        if (dGate < 140) {
           if (isGreen && !this.gpWasGreen) {
             if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
-            if (this.ui && this.gpLapStartMs === 0) this.ui.toast("🟢 GP LIGHTS GREEN (10s)! CROSS START LINE TO BEGIN TIMED LAP!");
+            // CRITICAL FIX: If driver was waiting inside the start gate on RED, clear gpInGate when GREEN hits so launch starts the timer!
+            if (this.gpLapStartMs === 0) {
+              this.gpInGate = false;
+              if (this.ui) this.ui.toast("🟢 GP LIGHTS GREEN (10s)! GO — CROSS START LINE TO BEGIN TIMED LAP!");
+            }
           } else if (!isGreen && secInMin >= 45.0) {
             const cSec = Math.ceil(50.0 - secInMin);
             if (cSec !== this.gpLastCountdownSec) {
@@ -9390,30 +9403,51 @@ KK.Game = class Game {
 
         const cps = gpZone.checkpoints || [];
         if (this.gpLapStartMs > 0 && cps.length > 0 && this.gpNextCheckpoint < cps.length) {
-          const cp = cps[this.gpNextCheckpoint];
-          if (Math.hypot(gx - cp.x, gz - cp.z) < 26) {
-            this.gpNextCheckpoint++;
-            if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
-            const elap = ((performance.now() - this.gpLapStartMs) / 1000).toFixed(1);
-            if (this.ui) {
-              this.ui.toast(
-                this.gpNextCheckpoint >= cps.length
-                  ? `✅ FINAL CHECKPOINT (${cps.length}/${cps.length}) — ${elap}s! SPRINT TO FINISH LINE!`
-                  : `✅ GP CHECKPOINT ${this.gpNextCheckpoint}/${cps.length} — ${elap}s`
-              );
+          // Support BOTH clockwise & counter-clockwise circuit laps cleanly!
+          if (this.gpNextCheckpoint === 0 && cps.length > 1) {
+            const dFirst = Math.hypot(gx - cps[0].x, gz - cps[0].z);
+            const dLast  = Math.hypot(gx - cps[cps.length - 1].x, gz - cps[cps.length - 1].z);
+            if (dFirst < 44) {
+              this.gpReverseDir = false;
+              this.gpNextCheckpoint = 1;
+              if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+              const elap = ((performance.now() - this.gpLapStartMs) / 1000).toFixed(1);
+              if (this.ui) this.ui.toast(`✅ GP CHECKPOINT 1/${cps.length} — ${elap}s`);
+            } else if (dLast < 44) {
+              this.gpReverseDir = true;
+              this.gpNextCheckpoint = 1;
+              if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+              const elap = ((performance.now() - this.gpLapStartMs) / 1000).toFixed(1);
+              if (this.ui) this.ui.toast(`✅ GP CHECKPOINT 1/${cps.length} (REV) — ${elap}s`);
+            }
+          } else {
+            const targetIdx = this.gpReverseDir ? (cps.length - 1 - this.gpNextCheckpoint) : this.gpNextCheckpoint;
+            const cp = cps[targetIdx];
+            if (cp && Math.hypot(gx - cp.x, gz - cp.z) < 44) {
+              this.gpNextCheckpoint++;
+              if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+              const elap = ((performance.now() - this.gpLapStartMs) / 1000).toFixed(1);
+              if (this.ui) {
+                this.ui.toast(
+                  this.gpNextCheckpoint >= cps.length
+                    ? `✅ FINAL CHECKPOINT (${cps.length}/${cps.length}) — ${elap}s! SPRINT TO FINISH LINE!`
+                    : `✅ GP CHECKPOINT ${this.gpNextCheckpoint}/${cps.length} — ${elap}s`
+                );
+              }
             }
           }
         }
         if (this.world && this.world.updateGpCheckpointColors) {
-          this.world.updateGpCheckpointColors(this.gpNextCheckpoint, this.gpLapStartMs > 0);
+          const visIdx = this.gpReverseDir ? Math.max(0, cps.length - 1 - this.gpNextCheckpoint) : this.gpNextCheckpoint;
+          this.world.updateGpCheckpointColors(visIdx, this.gpLapStartMs > 0);
         }
 
-        if (dGate < 18) {
+        if (dGate < 34) {
           if (!this.gpInGate) {
             this.gpInGate = true;
             const nowMs = performance.now();
             const allCpsCleared = (cps.length === 0 || this.gpNextCheckpoint >= cps.length);
-            if (this.gpLapStartMs > 0 && allCpsCleared && (nowMs - this.gpLapStartMs) > 25000) {
+            if (this.gpLapStartMs > 0 && allCpsCleared && (nowMs - this.gpLapStartMs) >= 8000) {
               const lapSec = (nowMs - this.gpLapStartMs) / 1000;
               this.gpLastLapSec = lapSec;
               const vid = this.vehicle.vState.vehicleId;
@@ -9428,31 +9462,25 @@ KK.Game = class Game {
               const madeTop5 = this._recordGpLeaderboardEntry(driverName, carName, vid, lapSec, true);
               const mm = Math.floor(lapSec / 60), ss = (lapSec % 60).toFixed(2).padStart(5, "0");
               this.ui.toast(`🏁 OFFICIAL GP LAP: ${mm}:${ss}${madeTop5 ? " — TOP 5 LEADERBOARD!" : (isPB ? " — NEW PERSONAL BEST!" : "")}`, isPB || madeTop5);
-              if (isGreen) {
-                this.gpLapStartMs = nowMs;
-                this.gpNextCheckpoint = 0;
-              } else {
-                this.gpLapStartMs = 0;
-                this.gpNextCheckpoint = 0;
-              }
-            } else if (this.gpLapStartMs > 0 && !allCpsCleared) {
-              this.ui.toast(`⚠ LAP INVALID — Missed checkpoints (${this.gpNextCheckpoint}/${cps.length})! Complete all gates in order!`, true);
-              if (isGreen) {
-                this.gpLapStartMs = nowMs;
-                this.gpNextCheckpoint = 0;
-              } else {
-                this.gpLapStartMs = 0;
-                this.gpNextCheckpoint = 0;
-              }
-            } else if (isGreen) {
+              // Automatically start next consecutive flying lap (no need to stop for red light between hot laps!)
               this.gpLapStartMs = nowMs;
               this.gpNextCheckpoint = 0;
+              this.gpReverseDir = false;
+            } else if (this.gpLapStartMs > 0 && !allCpsCleared && (nowMs - this.gpLapStartMs) >= 8000) {
+              this.ui.toast(`⚠ LAP INVALID — Missed checkpoints (${this.gpNextCheckpoint}/${cps.length})! Restarting timer!`, true);
+              this.gpLapStartMs = nowMs;
+              this.gpNextCheckpoint = 0;
+              this.gpReverseDir = false;
+            } else if (this.gpLapStartMs === 0 && isGreen) {
+              this.gpLapStartMs = nowMs;
+              this.gpNextCheckpoint = 0;
+              this.gpReverseDir = false;
               this.ui.toast(`🟢 TIMED GP LAP STARTED! Hit all ${cps.length} checkpoints in order!`);
-            } else {
-              this.ui.toast(`🔴 RED LIGHT! Wait ${secToGreen}s for GREEN before crossing start line to begin timer!`, true);
+            } else if (this.gpLapStartMs === 0 && !isGreen) {
+              this.ui.toast(`🔴 RED LIGHT! Wait ${secToGreen}s for GREEN on the grid to start your timed lap!`, true);
             }
           }
-        } else if (dGate > 32) {
+        } else if (dGate > 46) {
           this.gpInGate = false;
         }
       }
@@ -10941,7 +10969,7 @@ KK.Game = class Game {
           if (nearTownF.type === "armory") prompt = this.equippedWeaponId
             ? `🔫 [F] Gun Shop (${nearTownF.town.name}) • [H] Hold Up Vault (3★)`
             : `🔫 [F] Open Gun Shop & Armory (${nearTownF.town.name})`;
-          else if (nearTownF.type === "garage") prompt = `[F] Open Garage & Gun Shop (${nearTownF.town.name})`;
+          else if (nearTownF.type === "garage") prompt = `[F] Open Garage (${nearTownF.town.name})`;
           else if (nearTownF.type === "dock") prompt = `[F] or [J] Open Delivery Contracts (${nearTownF.town.name})`;
         }
       }
@@ -10963,7 +10991,7 @@ KK.Game = class Game {
       const near = this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z);
       if (near) {
         if (near.type === "armory") prompt = `🔫 [F] Open Gun Shop & Armory (${near.town.name})`;
-        else if (near.type === "garage") prompt = `[F] Open CPM2 Garage & Gun Shop (${near.town.name})`;
+        else if (near.type === "garage") prompt = `[F] Open Garage (${near.town.name})`;
         else if (near.type === "dock") {
           const loadedCntP = this.vehicle.cargoCount + (this.trailer && this.trailer.hitched ? this.trailer.cargoCount : 0);
           if (this.activeContract && !this.activeContract.pickedUp && near.town.id === this.activeContract.fromTown) {

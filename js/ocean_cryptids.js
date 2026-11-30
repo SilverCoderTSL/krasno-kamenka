@@ -1,12 +1,12 @@
 // ============================================================================
 // js/ocean_cryptids.js (v17.6.1 ONLINE) — Foreboding & Threatening Ocean Cryptids!
-//   1. Possessed Yamato-Class Battleship (263m × 38.9m): Ghostly dreadnought with
+//   1. Ghost Dreadnought Kuroshio-Class Battleship (263m × 38.9m): Ghostly dreadnought with
 //      sweeping searchlight, swirling dark mist shroud, pulsing portholes, bow wake,
 //      eerie tracking 460mm turrets, and devastating 3-salvo retaliation!
-//   2. El Gran Maja (34m Megalodon): 4-stage apex predator (Stalking -> Submerging
+//   2. Abyssal Megalodon (34m Megalodon): 4-stage apex predator (Stalking -> Submerging
 //      -> Breach/Lunge with glowing eyes & snapping jaws -> Retreating). Patrols
 //      Southern & open-ocean straits!
-//   3. The Bloop (120m+ Abyssal Kraken): Subsurface bioluminescent omen + bubble
+//   3. Trench Leviathan (120m+ Abyssal Kraken): Subsurface bioluminescent omen + bubble
 //      ring, rotating Maelstrom Whirlpool pulling vessels inward, and telegraphed
 //      42m Tentacle Slams with splash shockwaves & damage!
 // ============================================================================
@@ -146,7 +146,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
   }
 
   // ==========================================================================
-  // 1. MUSEUM-GRADE POSSESSED YAMATO-CLASS BATTLESHIP (263m × 38.9m!)
+  // 1. MUSEUM-GRADE GHOST DREADNOUGHT KUROSHIO-CLASS BATTLESHIP (263m × 38.9m!)
   // ==========================================================================
   _createYamato() {
     const grp = new THREE.Group();
@@ -487,7 +487,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
   }
 
   // ==========================================================================
-  // 2. MUSEUM-GRADE EL GRAN MAJA — MEGALODON (~34m ARTICULATED APEX PREDATOR!)
+  // 2. MUSEUM-GRADE ABYSSAL MEGALODON — MEGALODON (~34m ARTICULATED APEX PREDATOR!)
   // ==========================================================================
   _createMegalodon() {
     const grp = new THREE.Group();
@@ -584,7 +584,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
   }
 
   // ==========================================================================
-  // 3. MUSEUM-GRADE THE BLOOP — ABYSSAL KRAKEN (~120m+ MAELSTROM RING!)
+  // 3. MUSEUM-GRADE TRENCH LEVIATHAN — ABYSSAL KRAKEN (~120m+ MAELSTROM RING!)
   // ==========================================================================
   _createKraken() {
     const grp = new THREE.Group();
@@ -806,7 +806,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
   // WEAPON HIT DETECTION (Called by ALL bullets, 30mm, 105mm/125mm/140mm, Rockets!)
   // ==========================================================================
   applyWeaponHit(gx, gy, gz, dmg = 18, attackerX = 0, attackerZ = 0, attackerPeerId = null, audio = null, ui = null, network = null) {
-    // 1. POSSESSED YAMATO (263m × 38.9m) — Shooting it wakes its 3-Salvo Retaliation!
+    // 1. GHOST DREADNOUGHT KUROSHIO (263m × 38.9m) — Shooting it wakes its 3-Salvo Retaliation!
     const ym = this.yamato;
     if (ym.state === "drifting" || ym.state === "retaliating") {
       const dx = gx - ym.gx, dz = gz - ym.gz;
@@ -824,7 +824,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       }
     }
 
-    // 2. EL GRAN MAJA (34m Megalodon)
+    // 2. ABYSSAL MEGALODON (34m Apex Shark)
     const mg = this.megalodon;
     if (mg.state === "stalking" || mg.state === "submerging" || mg.state === "breach_lunge") {
       if (Math.hypot(gx - mg.gx, gz - mg.gz) < 38 && Math.abs(gy - mg.gy) < 24) {
@@ -837,11 +837,11 @@ KK.OceanCryptidManager = class OceanCryptidManager {
           mg.state = "retreating"; mg.fleeTimer = 14.0; mg.hp = 110;
 
         }
-        return { hit: true, name: "El Gran Maja" };
+        return { hit: true, name: "Abyssal Megalodon" };
       }
     }
 
-    // 3. THE BLOOP — ABYSSAL KRAKEN (Head + 8 Breaching Tentacles)
+    // 3. TRENCH LEVIATHAN — ABYSSAL KRAKEN (Head + 8 Breaching Tentacles)
     const kr = this.kraken;
     if (kr.state === "tentacle_ring" || kr.state === "breach_slam") {
       let hitKr = (Math.hypot(gx - kr.gx, gz - kr.gz) < 40 && gy > kr.gy - 10 && gy < kr.gy + 74);
@@ -874,7 +874,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
           this._emitDreadAudio(audio, 0.85, "bloop");
 
         }
-        return { hit: true, name: "The Bloop" };
+        return { hit: true, name: "Trench Leviathan" };
       }
     }
     return { hit: false };
@@ -1031,7 +1031,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
 
   _stepAuthoritativeAI(dt, players, particles, audio, ui, hazards, seaL) {
     // ========================================================================
-    // 1. POSSESSED YAMATO-CLASS BATTLESHIP
+    // 1. GHOST DREADNOUGHT KUROSHIO-CLASS BATTLESHIP
     // ========================================================================
     const ym = this.yamato;
     if (ym.dormantCd > 0) ym.dormantCd -= dt;
@@ -1111,7 +1111,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     }
 
     // ========================================================================
-    // 2. EL GRAN MAJA — 34m MEGALODON (4-Stage Predator Loop: Southern + Open Ocean!)
+    // 2. ABYSSAL MEGALODON — 34m MEGALODON (4-Stage Predator Loop: Southern + Open Ocean!)
     // ========================================================================
     const mg = this.megalodon;
     if (this.oceanPeaceCd > 0) this.oceanPeaceCd = Math.max(0, this.oceanPeaceCd - dt);
@@ -1128,7 +1128,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     };
     const megTgt = findMegTarget();
 
-    // Road flare decoy check repels El Gran Maja!
+    // Road flare decoy check repels Abyssal Megalodon!
     if ((mg.state === "stalking" || mg.state === "submerging" || mg.state === "breach_lunge") && hazards && hazards.flares) {
       for (const fl of hazards.flares) {
         if (Math.hypot(fl.gx - mg.gx, fl.gz - mg.gz) < 85) {
@@ -1140,7 +1140,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     }
 
     if (mg.state === "dormant") {
-      // Mutual exclusion: Megalodon NEVER spawns while The Bloop (Kraken) is active!
+      // Mutual exclusion: Megalodon NEVER spawns while Trench Leviathan (Kraken) is active!
       const krakenActive = (this.kraken && this.kraken.state !== "dormant");
       if (!krakenActive && this.oceanPeaceCd <= 0 && mg.dormantCd <= 0 && megTgt && Math.random() < dt * 0.015) {
         const a = Math.random() * Math.PI * 2;
@@ -1242,7 +1242,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     }
 
     // ========================================================================
-    // 3. THE BLOOP — 120m+ ABYSSAL KRAKEN (Omen -> Maelstrom -> Tentacle Slams!)
+    // 3. TRENCH LEVIATHAN — 120m+ ABYSSAL KRAKEN (Omen -> Maelstrom -> Tentacle Slams!)
     // ========================================================================
     const kr = this.kraken;
     if (kr.dormantCd > 0) kr.dormantCd -= dt;
@@ -1266,7 +1266,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     }
 
     if (kr.state === "dormant") {
-      // Mutual exclusion: The Bloop NEVER spawns while El Gran Maja (Megalodon) is active!
+      // Mutual exclusion: Trench Leviathan NEVER spawns while Abyssal Megalodon (Megalodon) is active!
       const megActive = (this.megalodon && this.megalodon.state !== "dormant");
       if (!megActive && this.oceanPeaceCd <= 0 && kr.dormantCd <= 0 && krTgt && Math.random() < dt * 0.014) {
         kr.gx = krTgt.x + (krTgt.vx || 0) * 2.8;
@@ -1506,7 +1506,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     }
 
     // ========================================================================
-    // 3. EL GRAN MAJA — VISUALS, GLOWING EYES, SNAPPING JAWS & BREACH IMPACT!
+    // 3. ABYSSAL MEGALODON — VISUALS, GLOWING EYES, SNAPPING JAWS & BREACH IMPACT!
     // ========================================================================
     const mg = this.megalodon;
     mg.mesh.visible = (mg.state !== "dormant");
@@ -1580,7 +1580,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     }
 
     // ========================================================================
-    // 4. THE BLOOP — SUBSURFACE OMEN, MAELSTROM WHIRLPOOL & TELEGRAPHED SLAMS!
+    // 4. TRENCH LEVIATHAN — SUBSURFACE OMEN, MAELSTROM WHIRLPOOL & TELEGRAPHED SLAMS!
     // ========================================================================
     const kr = this.kraken;
     kr.mesh.visible = (kr.state !== "dormant");
@@ -1766,7 +1766,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       }
     };
 
-    // 1. Possessed Yamato Dread & Warning
+    // 1. Ghost Dreadnought Kuroshio Dread & Warning
     const ym = this.yamato;
     if (ym.state !== "dormant") {
       const dYm = Math.hypot(localP.x - ym.gx, localP.z - ym.gz);
@@ -1796,7 +1796,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       }
     }
 
-    // 2. El Gran Maja (Megalodon) Dread & Warning
+    // 2. Abyssal Megalodon (Megalodon) Dread & Warning
     const mg = this.megalodon;
     if (mg.state !== "dormant" && mg.state !== "retreating") {
       const dMg = Math.hypot(localP.x - mg.gx, localP.z - mg.gz);
@@ -1805,7 +1805,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         if (mg.state === "breach_lunge") {
           targetDread = Math.max(targetDread, 0.96);
           considerWarn(3, {
-            title: "EL GRAN MAJA — BREACHING!!",
+            title: "ABYSSAL MEGALODON — BREACHING!!",
             detail: `${Math.round(dMg)}m • Flank speed, toss flare [G], or open fire!`,
             severity: "critical", kind: "megalodon"
           });
@@ -1819,7 +1819,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         } else if (mg.state === "stalking") {
           targetDread = Math.max(targetDread, 0.35 + prox * 0.42);
           considerWarn(dMg < 110 ? 2 : 1, {
-            title: "EL GRAN MAJA — STALKING WAKE",
+            title: "ABYSSAL MEGALODON — STALKING WAKE",
             detail: `${Math.round(dMg)}m • 34m Megalodon circling your vessel`,
             severity: dMg < 110 ? "danger" : "omen", kind: "megalodon"
           });
@@ -1827,7 +1827,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       }
     }
 
-    // 3. The Bloop (Abyssal Kraken) Dread & Warning
+    // 3. Trench Leviathan (Abyssal Kraken) Dread & Warning
     const kr = this.kraken;
     if (kr.state !== "dormant" && kr.state !== "flee") {
       const dKr = Math.hypot(localP.x - kr.gx, localP.z - kr.gz);
@@ -1835,14 +1835,14 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         if (kr.state === "sonar_omen") {
           targetDread = Math.max(targetDread, 0.72);
           considerWarn(1, {
-            title: "DEEP SONAR ANOMALY — 'THE BLOOP'",
+            title: "DEEP SONAR ANOMALY — 'TRENCH LEVIATHAN'",
             detail: `${Math.round(dKr)}m • Bioluminescent mass rising from the abyss...`,
             severity: "omen", kind: "kraken"
           });
         } else {
           targetDread = Math.max(targetDread, 1.0);
           considerWarn(3, {
-            title: "THE BLOOP — MAELSTROM & TENTACLE SLAMS",
+            title: "TRENCH LEVIATHAN — MAELSTROM & TENTACLE SLAMS",
             detail: `${Math.round(dKr)}m • Fight the whirlpool, dodge red rings, toss flare [G]!`,
             severity: "critical", kind: "kraken"
           });

@@ -136,12 +136,14 @@ KK.GarageBlueprint = {
       const hpCol = this._hpColor(hpPct);
       const bw = Math.max(2, ((m.w - 8) * Math.max(0, Math.min(100, hpPct))) / 100);
 
+      const tutTireNode = (m.kind === "tires" && window.__GAME__ && !window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4);
       return `
         <g class="bp-node ${isSelected ? "selected" : ""} ${isCritical ? "crit" : ""}" style="opacity:${opacity};"
            onclick="window.__GAME__.ui.selectBlueprintModule('${m.id}')">
+          ${tutTireNode ? `<rect x="${rx - 5}" y="${ry - 5}" width="${m.w + 10}" height="${m.h + 10}" rx="9" fill="none" stroke="#ffbe0b" stroke-width="3.2" stroke-dasharray="6 3"/>` : ""}
           ${isSelected ? `<rect x="${rx - 3}" y="${ry - 3}" width="${m.w + 6}" height="${m.h + 6}" rx="8" fill="none" stroke="#00f5ff" stroke-width="2.4"/>` : ""}
-          <rect x="${rx}" y="${ry}" width="${m.w}" height="${m.h}" rx="5" fill="${fillCol}" stroke="${strokeCol}" stroke-width="${isSelected ? 2.2 : 1.5}"/>
-          <text x="${m.x}" y="${ry + 11}" text-anchor="middle" fill="#f0f6fc" font-family="monospace" font-size="8.6" font-weight="800">${m.short}</text>
+          <rect x="${rx}" y="${ry}" width="${m.w}" height="${m.h}" rx="5" fill="${fillCol}" stroke="${tutTireNode ? "#ffbe0b" : strokeCol}" stroke-width="${(isSelected || tutTireNode) ? 2.4 : 1.5}"/>
+          <text x="${m.x}" y="${ry + 11}" text-anchor="middle" fill="${tutTireNode ? "#ffbe0b" : "#f0f6fc"}" font-family="monospace" font-size="8.6" font-weight="800">${tutTireNode ? "👉 " + m.short : m.short}</text>
           <text x="${m.x}" y="${ry + 21}" text-anchor="middle" fill="${strokeCol}" font-family="monospace" font-size="7.4" font-weight="700">${badgeTxt}</text>
           ${showHpBar ? `
             <rect x="${rx + 4}" y="${ry + m.h - 5}" width="${m.w - 8}" height="3" rx="1.5" fill="#0c1219"/>
@@ -477,7 +479,7 @@ KK.GarageBlueprint = {
     const br = KK.BRANDS[cur.brand] || KK.BRANDS.volgaworks;
     const hp = Math.max(0, Math.min(100, cur.hp));
     const hpCol = this._hpColor(hp);
-    const repCost = Math.ceil((100 - hp) * (def.basePrice * 0.008));
+    const repCost = Math.ceil((100 - hp) * (def.basePrice * 0.008) * (spec.repairCostMult || 1.0));
 
     let contextWidget = "";
     if (mod.id === "exhaustManifold" || mod.id === "intercooler") {
