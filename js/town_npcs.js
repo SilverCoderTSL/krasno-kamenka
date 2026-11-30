@@ -12,14 +12,9 @@ KK.TownNPCManager = class TownNPCManager {
     this.npcs = [];
     this.fineCooldown = 0;
     this._thermalMats = [];
-    this._syncAccum = 0;
 
-    let npcIdSeq = 0;
     for (const town of KK.TOWNS) {
       for (let i = 0; i < 7; i++) {
-        const id = npcIdSeq++;
-        let s = ((id + 1) * 2654435761) >>> 0;
-        const rng = () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) + 1013904223) >>> 0; return (s & 0xffffff) / 0x1000000; };
         const ang = (i / 7) * Math.PI * 2 + (town.id * 0.4);
         const rad = 16 + (i % 3) * 11;
         const gx = town.x + Math.cos(ang) * rad;
@@ -32,18 +27,15 @@ KK.TownNPCManager = class TownNPCManager {
           for (const m of mesh.userData.thermalMats) this._thermalMats.push(m);
         }
         this.npcs.push({
-          id,
           townId: town.id,
           homeX: town.x, homeZ: town.z,
           gx, gy, gz,
-          tx: gx, ty: gy, tz: gz, tyaw: rng() * Math.PI * 2,
-          hasSyncTarget: false,
           vx: 0, vy: 0, vz: 0,
           rotX: 0, rotZ: 0, spinX: 0, spinZ: 0,
-          yaw: rng() * Math.PI * 2,
+          yaw: Math.random() * Math.PI * 2,
           state: i % 3 === 0 ? "idle" : "walk",
-          timer: 2 + rng() * 6,
-          phase: rng() * 10,
+          timer: 2 + Math.random() * 6,
+          phase: Math.random() * 10,
           mesh
         });
       }
@@ -133,20 +125,6 @@ KK.TownNPCManager = class TownNPCManager {
     if (particles) particles.emitCrashBurst(hx, hy, hz, 0.42, "dirt", (game && game.weather) ? game.weather.weather : "clear");
     this.triggerTownPanic(hitNpc.gx, hitNpc.gz, 75);
 
-    // v21.2 Sync NPC shot across all multiplayer peers!
-    if (game && game.network && game.network.mode !== "offline" && game.network.send) {
-      game.network.send({
-        type: "npc_hit",
-        hits: [{
-          id: hitNpc.id,
-          x: +hitNpc.gx.toFixed(1), y: +hitNpc.gy.toFixed(1), z: +hitNpc.gz.toFixed(1),
-          vx: +hitNpc.vx.toFixed(1), vy: +hitNpc.vy.toFixed(1), vz: +hitNpc.vz.toFixed(1),
-          sx: +hitNpc.spinX.toFixed(1), sz: +hitNpc.spinZ.toFixed(1)
-        }],
-        px: +hitNpc.gx.toFixed(1), pz: +hitNpc.gz.toFixed(1), pr: 75
-      });
-    }
-
     if (game) {
       if (this.fineCooldown <= 0) {
         this.fineCooldown = 1.6;
@@ -162,7 +140,6 @@ KK.TownNPCManager = class TownNPCManager {
   // v19.8 EXPLOSIVE / TANK / ROCKET / MISSILE / AIRSTRIKE BLAST VS TOWN NPCS!
   applyExplosionBlast(gx, gy, gz, radius = 16, power = 1.0, audio, particles, ui, game, sourceLabel = "ordnance") {
     let hitCount = 0;
-    const netHits = [];
     const rad = Math.max(4, radius || 16);
     for (const n of this.npcs) {
       if (n.state === "ragdoll" || n.state === "down") continue;
@@ -178,19 +155,10 @@ KK.TownNPCManager = class TownNPCManager {
       n.spinX = (Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 8);
       n.spinZ = (Math.random() - 0.5) * 12;
       hitCount++;
-      netHits.push({
-        id: n.id,
-        x: +n.gx.toFixed(1), y: +n.gy.toFixed(1), z: +n.gz.toFixed(1),
-        vx: +n.vx.toFixed(1), vy: +n.vy.toFixed(1), vz: +n.vz.toFixed(1),
-        sx: +n.spinX.toFixed(1), sz: +n.spinZ.toFixed(1)
-      });
     }
     if (hitCount > 0) {
       if (audio && audio.playNpcRam) audio.playNpcRam();
       this.triggerTownPanic(gx, gz, Math.max(90, rad * 4.5));
-      if (game && game.network && game.network.mode !== "offline" && game.network.send) {
-        game.network.send({ type: "npc_hit", hits: netHits, px: +gx.toFixed(1), pz: +gz.toFixed(1), pr: Math.round(Math.max(90, rad * 4.5)) });
-      }
       if (game) {
         const rawFine = Math.min(3000, hitCount * 750);
         const fine = Math.min(game.money || 0, rawFine);
@@ -203,62 +171,6 @@ KK.TownNPCManager = class TownNPCManager {
       this.triggerTownPanic(gx, gz, Math.max(70, rad * 3.2));
     }
     return hitCount;
-  }
-
-  // v21.2 MULTIPLAYER NPC SYNC: Apply remote shots/explosions/rams on town NPCs!
-  applyRemoteNpcHit(msg, audio, particles, game) {
-    if (!msg) return;
-    if (Array.isArray(msg.hits)) {
-      const lp = (game && game._getLiveListenerPos) ? game._getLiveListenerPos() : null;
-      let playedSfx = false;
-      for (let i = 0; i < msg.hits.length; i++) {
-        const h = msg.hits[i];
-        const n = this.npcs[h.id];
-        if (!n) continue;
-        if (typeof h.x === "number") n.gx = h.x;
-        if (typeof h.y === "number") n.gy = h.y;
-        if (typeof h.z === "number") n.gz = h.z;
-        n.state = "ragdoll";
-        n.vx = Number(h.vx) || 0;
-        n.vy = Number(h.vy) || 5.0;
-        n.vz = Number(h.vz) || 0;
-        n.spinX = Number(h.sx) || 9;
-        n.spinZ = Number(h.sz) || 3;
-        n.hasSyncTarget = false;
-        if (particles) particles.emitCrashBurst(n.gx, n.gy + 0.9, n.gz, 0.42, "dirt", (game && game.weather) ? game.weather.weather : "clear");
-        if (!playedSfx && audio && audio.playNpcRam && (!lp || Math.hypot(n.gx - lp.x, n.gz - lp.z) < 160)) {
-          audio.playNpcRam();
-          playedSfx = true;
-        }
-      }
-    }
-    if (typeof msg.px === "number" && typeof msg.pz === "number") {
-      this.triggerTownPanic(msg.px, msg.pz, Number(msg.pr) || 75);
-    }
-  }
-
-  // v21.2 MULTIPLAYER NPC SYNC: Apply Host's authoritative town NPC positions/states!
-  applyRemoteNpcSync(msg) {
-    if (!msg || !Array.isArray(msg.npcs)) return;
-    const states = ["idle", "walk", "panic", "ragdoll", "down"];
-    for (let i = 0; i < msg.npcs.length; i++) {
-      const row = msg.npcs[i];
-      if (!Array.isArray(row) || row.length < 6) continue;
-      const n = this.npcs[row[0]];
-      if (!n) continue;
-      const st = states[row[5]] || "walk";
-      // Don't interrupt a freshly local-shot ragdoll unless Host says ragdoll/down too
-      if ((n.state === "ragdoll" || n.state === "down") && st !== "ragdoll" && st !== "down") continue;
-      n.tx = row[1]; n.ty = row[2]; n.tz = row[3]; n.tyaw = row[4];
-      if (st !== "ragdoll" && st !== "down") {
-        n.state = st;
-        n.rotX = 0; n.rotZ = 0;
-      }
-      if (!n.hasSyncTarget || Math.hypot(n.gx - n.tx, n.gz - n.tz) > 18) {
-        n.gx = n.tx; n.gy = n.ty; n.gz = n.tz; n.yaw = n.tyaw;
-      }
-      n.hasSyncTarget = true;
-    }
   }
 
   setThermalMode(isFlir) {
@@ -288,31 +200,10 @@ KK.TownNPCManager = class TownNPCManager {
     const isDrivingCar = !(game && (game.onFoot || (game.planes && game.planes.activePlane) || (game.boats && game.boats.activeBoat)));
     const vehSpd = isDrivingCar ? vehicle.vel.length() : 0;
     const vehRad = Math.max(1.5, vehicle.spec.bodyWidth * 0.58 + 0.55);
-    const isMpClient = !!(game && game.network && game.network.mode === "wss_client");
-    const isMpHost = !!(game && game.network && game.network.mode === "wss_host" && game.network.hostPeers && game.network.hostPeers.size > 0);
-    // Collect active peer positions on Host so NPCs near remote clients are also simulated & synced!
-    let peerCoords = null;
-    if (isMpHost && game.network.remotePlayers && game.network.remotePlayers.size > 0) {
-      peerCoords = [{ x: fx, z: fz }];
-      for (const rp of game.network.remotePlayers.values()) {
-        const rxp = rp.onFoot ? (rp.footX || rp.gx) : rp.gx;
-        const rzp = rp.onFoot ? (rp.footZ || rp.gz) : rp.gz;
-        peerCoords.push({ x: rxp, z: rzp });
-      }
-    }
-    const syncList = isMpHost ? ((this._syncAccum += dt) >= 0.45 ? [] : null) : null;
-    if (syncList) this._syncAccum = 0;
-    const stateToCode = { idle: 0, walk: 1, panic: 2, ragdoll: 3, down: 4 };
 
     for (const n of this.npcs) {
-      let dTown = Math.hypot(n.homeX - fx, n.homeZ - fz);
-      let nearAnyPeer = (dTown <= 340);
-      if (!nearAnyPeer && peerCoords) {
-        for (let pi = 1; pi < peerCoords.length; pi++) {
-          if (Math.hypot(n.homeX - peerCoords[pi].x, n.homeZ - peerCoords[pi].z) <= 280) { nearAnyPeer = true; break; }
-        }
-      }
-      if (!nearAnyPeer) { n.mesh.visible = false; continue; }
+      const dTown = Math.hypot(n.homeX - fx, n.homeZ - fz);
+      if (dTown > 340) { n.mesh.visible = false; continue; }
 
       const limbs = n.mesh.userData;
       const dFocus = Math.hypot(n.gx - fx, n.gz - fz);
@@ -361,18 +252,6 @@ KK.TownNPCManager = class TownNPCManager {
         if (audio && audio.playNpcRam) audio.playNpcRam();
         if (particles) particles.emitCrashBurst(n.gx, n.gy + 0.9, n.gz, 0.45, "dirt", "clear");
         this.triggerTownPanic(n.gx, n.gz, 65);
-        if (game && game.network && game.network.mode !== "offline" && game.network.send) {
-          game.network.send({
-            type: "npc_hit",
-            hits: [{
-              id: n.id,
-              x: +n.gx.toFixed(1), y: +n.gy.toFixed(1), z: +n.gz.toFixed(1),
-              vx: +n.vx.toFixed(1), vy: +n.vy.toFixed(1), vz: +n.vz.toFixed(1),
-              sx: +n.spinX.toFixed(1), sz: +n.spinZ.toFixed(1)
-            }],
-            px: +n.gx.toFixed(1), pz: +n.gz.toFixed(1), pr: 65
-          });
-        }
 
         if (this.fineCooldown <= 0 && game) {
           this.fineCooldown = 2.0;
@@ -384,24 +263,34 @@ KK.TownNPCManager = class TownNPCManager {
         continue;
       }
 
-      if (isMpClient && n.hasSyncTarget) {
-        // Smoothly follow Host's authoritative town NPC position & heading so all players see identical NPCs!
-        const lNpc = Math.min(1, dt * 6.5);
-        const prevX = n.gx, prevZ = n.gz;
-        n.gx += (n.tx - n.gx) * lNpc;
-        n.gz += (n.tz - n.gz) * lNpc;
-        let dYaw = (n.tyaw || 0) - n.yaw;
-        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
-        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-        n.yaw += dYaw * lNpc;
-        const mSpd = Math.hypot(n.gx - prevX, n.gz - prevZ) / Math.max(0.01, dt);
-        if (n.state === "panic") {
-          n.phase += dt * 13.5;
-          const sw = Math.sin(n.phase) * 0.95;
-          limbs.legL.rotation.x = sw; limbs.legR.rotation.x = -sw;
-          limbs.armL.rotation.x = -2.4 + Math.sin(n.phase * 1.5) * 0.4;
-          limbs.armR.rotation.x = -2.4 - Math.sin(n.phase * 1.5) * 0.4;
-        } else if (mSpd > 0.35 || n.state === "walk") {
+      n.timer -= dt;
+      if (dP < 12.0 && vehSpd > 6.0 && n.state !== "panic") {
+        n.state = "panic"; n.timer = 6.5;
+        n.yaw = Math.atan2(n.gx - px, n.gz - pz) + (Math.random() - 0.5) * 0.6;
+      }
+
+      if (n.state === "panic") {
+        if (n.timer <= 0) { n.state = "walk"; n.timer = 4 + Math.random() * 4; }
+        n.gx += Math.sin(n.yaw) * 6.4 * dt;
+        n.gz += Math.cos(n.yaw) * 6.4 * dt;
+        n.phase += dt * 13.5;
+        const sw = Math.sin(n.phase) * 0.95;
+        limbs.legL.rotation.x = sw; limbs.legR.rotation.x = -sw;
+        limbs.armL.rotation.x = -2.4 + Math.sin(n.phase * 1.5) * 0.4;
+        limbs.armR.rotation.x = -2.4 - Math.sin(n.phase * 1.5) * 0.4;
+      } else {
+        if (n.timer <= 0) {
+          n.state = Math.random() < 0.36 ? "idle" : "walk";
+          n.timer = 3 + Math.random() * 6;
+          if (Math.hypot(n.gx - n.homeX, n.gz - n.homeZ) > 46) {
+            n.yaw = Math.atan2(n.homeX - n.gx, n.homeZ - n.gz) + (Math.random() - 0.5) * 0.8;
+          } else {
+            n.yaw += (Math.random() - 0.5) * 2.2;
+          }
+        }
+        if (n.state === "walk") {
+          n.gx += Math.sin(n.yaw) * 1.65 * dt;
+          n.gz += Math.cos(n.yaw) * 1.65 * dt;
           n.phase += dt * 5.2;
           const sw = Math.sin(n.phase) * 0.46;
           limbs.legL.rotation.x = sw; limbs.legR.rotation.x = -sw;
@@ -411,49 +300,6 @@ KK.TownNPCManager = class TownNPCManager {
           limbs.armL.rotation.x = Math.sin(performance.now() * 0.002 + n.homeX) * 0.12;
           limbs.armR.rotation.x = -Math.sin(performance.now() * 0.002 + n.homeX) * 0.12;
         }
-      } else {
-        n.timer -= dt;
-        if (dP < 12.0 && vehSpd > 6.0 && n.state !== "panic") {
-          n.state = "panic"; n.timer = 6.5;
-          n.yaw = Math.atan2(n.gx - px, n.gz - pz) + (Math.random() - 0.5) * 0.6;
-        }
-
-        if (n.state === "panic") {
-          if (n.timer <= 0) { n.state = "walk"; n.timer = 4 + Math.random() * 4; }
-          n.gx += Math.sin(n.yaw) * 6.4 * dt;
-          n.gz += Math.cos(n.yaw) * 6.4 * dt;
-          n.phase += dt * 13.5;
-          const sw = Math.sin(n.phase) * 0.95;
-          limbs.legL.rotation.x = sw; limbs.legR.rotation.x = -sw;
-          limbs.armL.rotation.x = -2.4 + Math.sin(n.phase * 1.5) * 0.4;
-          limbs.armR.rotation.x = -2.4 - Math.sin(n.phase * 1.5) * 0.4;
-        } else {
-          if (n.timer <= 0) {
-            n.state = Math.random() < 0.36 ? "idle" : "walk";
-            n.timer = 3 + Math.random() * 6;
-            if (Math.hypot(n.gx - n.homeX, n.gz - n.homeZ) > 46) {
-              n.yaw = Math.atan2(n.homeX - n.gx, n.homeZ - n.gz) + (Math.random() - 0.5) * 0.8;
-            } else {
-              n.yaw += (Math.random() - 0.5) * 2.2;
-            }
-          }
-          if (n.state === "walk") {
-            n.gx += Math.sin(n.yaw) * 1.65 * dt;
-            n.gz += Math.cos(n.yaw) * 1.65 * dt;
-            n.phase += dt * 5.2;
-            const sw = Math.sin(n.phase) * 0.46;
-            limbs.legL.rotation.x = sw; limbs.legR.rotation.x = -sw;
-            limbs.armL.rotation.x = -sw * 0.65; limbs.armR.rotation.x = sw * 0.65;
-          } else {
-            limbs.legL.rotation.x = 0; limbs.legR.rotation.x = 0;
-            limbs.armL.rotation.x = Math.sin(performance.now() * 0.002 + n.homeX) * 0.12;
-            limbs.armR.rotation.x = -Math.sin(performance.now() * 0.002 + n.homeX) * 0.12;
-          }
-        }
-      }
-
-      if (syncList && syncList.length < 48) {
-        syncList.push([n.id, +n.gx.toFixed(1), +n.gy.toFixed(1), +n.gz.toFixed(1), +n.yaw.toFixed(2), stateToCode[n.state] ?? 1]);
       }
 
       if (dFocus > 220) { n.mesh.visible = false; continue; }
@@ -464,10 +310,6 @@ KK.TownNPCManager = class TownNPCManager {
       this.world.toLocal(n.gx, n.gy, n.gz, n.mesh.position);
       n.mesh.rotation.set(0, n.yaw, 0);
       n.mesh.visible = true;
-    }
-
-    if (syncList && syncList.length > 0 && game && game.network && game.network.send) {
-      game.network.send({ type: "npc_sync", npcs: syncList });
     }
   }
 };

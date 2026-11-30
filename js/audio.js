@@ -103,28 +103,38 @@ KK.AudioEngine = class AudioEngine {
     for (let i = 0; i < bufLen; i++) data[i] = Math.random() * 2 - 1;
 
     // ------------------------------------------------------------------------
-    // WARM MULTI-LAYER ENGINE SYNTH (Sub Bass + Exhaust Body + Harmonic + Air)
+    // WARM MULTI-LAYER ENGINE SYNTH (Sub + Body + Growl + Character Overtone + Formant + Diesel Clatter + Air)
     // ------------------------------------------------------------------------
     this.subOsc = this.ctx.createOscillator();
     this.subOsc.type = "sine";      // Pure warm chesty bass fundamental
     this.bodyOsc = this.ctx.createOscillator();
     this.bodyOsc.type = "triangle"; // Warm rounded cylinder pulse
     this.growlOsc = this.ctx.createOscillator();
-    this.growlOsc.type = "sawtooth"; // Exhaust overtone (heavily lowpass filtered!)
+    this.growlOsc.type = "sawtooth"; // Exhaust overtone
+    this.overtoneOsc = this.ctx.createOscillator();
+    this.overtoneOsc.type = "sawtooth"; // 4th character harmonic / twin-bank detune / screamer layer
 
     this.subGain = this.ctx.createGain(); this.subGain.gain.value = 0.52;
     this.bodyGain = this.ctx.createGain(); this.bodyGain.gain.value = 0.42;
     this.growlGain = this.ctx.createGain(); this.growlGain.gain.value = 0.28;
+    this.overtoneGain = this.ctx.createGain(); this.overtoneGain.gain.value = 0.18;
 
     this.engShaper = this.ctx.createWaveShaper();
     this.engShaper.curve = this._makeWarmSaturation(5);
 
     this.engFilter = this.ctx.createBiquadFilter();
     this.engFilter.type = "lowpass";
-    this.engFilter.frequency.value = 280;
-    this.engFilter.Q.value = 1.2;
+    this.engFilter.frequency.value = 340;
+    this.engFilter.Q.value = 1.4;
 
-    // Gentle amplitude chop LFO for Boxer uneven rumble / V8 burble / Diesel chug
+    // Resonant Exhaust Pipe / Muffler Formant EQ (gives each engine family its unmistakable voice!)
+    this.engFormant = this.ctx.createBiquadFilter();
+    this.engFormant.type = "peaking";
+    this.engFormant.frequency.value = 480;
+    this.engFormant.Q.value = 1.8;
+    this.engFormant.gain.value = 6.0;
+
+    // Rhythmic cylinder firing / lope / Boxer UEL / V8 burble amplitude modulator
     this.pulseNode = this.ctx.createGain();
     this.pulseNode.gain.value = 1.0;
     this.wobbleOsc = this.ctx.createOscillator();
@@ -142,14 +152,44 @@ KK.AudioEngine = class AudioEngine {
     this.subOsc.connect(this.subGain); this.subGain.connect(this.engShaper);
     this.bodyOsc.connect(this.bodyGain); this.bodyGain.connect(this.engShaper);
     this.growlOsc.connect(this.growlGain); this.growlGain.connect(this.engShaper);
+    this.overtoneOsc.connect(this.overtoneGain); this.overtoneGain.connect(this.engShaper);
     this.engShaper.connect(this.engFilter);
-    this.engFilter.connect(this.pulseNode);
+    this.engFilter.connect(this.engFormant);
+    this.engFormant.connect(this.pulseNode);
     this.pulseNode.connect(this.engGain);
     this.engGain.connect(this.master);
 
     this.subOsc.start();
     this.bodyOsc.start();
     this.growlOsc.start();
+    this.overtoneOsc.start();
+
+    // Mechanical Diesel Injection Clatter / Pushrod Valvetrain Tick Layer
+    this.clatterSrc = this.ctx.createBufferSource();
+    this.clatterSrc.buffer = this.noiseBuf;
+    this.clatterSrc.loop = true;
+    this.clatterBP = this.ctx.createBiquadFilter();
+    this.clatterBP.type = "bandpass";
+    this.clatterBP.frequency.value = 1650;
+    this.clatterBP.Q.value = 2.6;
+    this.clatterPulse = this.ctx.createGain();
+    this.clatterPulse.gain.value = 0.55;
+    this.clatterLfo = this.ctx.createOscillator();
+    this.clatterLfo.type = "square";
+    this.clatterLfo.frequency.value = 22;
+    this.clatterLfoDepth = this.ctx.createGain();
+    this.clatterLfoDepth.gain.value = 0.45;
+    this.clatterLfo.connect(this.clatterLfoDepth);
+    this.clatterLfoDepth.connect(this.clatterPulse.gain);
+    this.clatterGain = this.ctx.createGain();
+    this.clatterGain.gain.value = 0.0;
+    this.clatterSrc.connect(this.clatterBP);
+    this.clatterBP.connect(this.clatterPulse);
+    this.clatterPulse.connect(this.clatterGain);
+    this.clatterGain.connect(this.master);
+    this.clatterSrc.start();
+    this.clatterLfo.start();
+    this.exhaustPopCd = 0;
 
     // Mechanical Intake & Exhaust Air Rasp (replaces harsh buzz with organic engine breath!)
     this.intakeSrc = this.ctx.createBufferSource();
@@ -1958,7 +1998,7 @@ KK.AudioEngine = class AudioEngine {
       this._tropGamelanCd = (this._tropGamelanCd || 1.2) - dt;
       if (this._tropGamelanCd <= 0) {
         this._tropGamelanCd = 0.65 + Math.random() * 1.15;
-        // Indonesian Slendro pentatonic metallophone ratios!
+        // Tropikan Slendro pentatonic metallophone ratios!
         const slendro = [293.66, 330.0, 392.0, 440.0, 523.25, 587.33, 659.25];
         const f = slendro[Math.floor(Math.random() * slendro.length)];
         for (const [mult, amp] of [[1.0, 1.0], [2.76, 0.28]]) {
@@ -2146,7 +2186,7 @@ KK.AudioEngine = class AudioEngine {
     }
 
     // Random atmospheric eerie cave / hollow metal / distant forest / wind-chime ambience!
-    // (Never plays inside Clarkson's peaceful farm sanctuary!)
+    // (Never plays inside Fat Ape's peaceful farm sanctuary!)
     if (!underwater && !inSanctuary) {
       this.eerieTimer -= dt * ((info && info.isNight) ? 1.5 : 0.85);
       if (this.eerieTimer <= 0) {
@@ -2347,7 +2387,7 @@ KK.AudioEngine = class AudioEngine {
     osc.start(t); lfo.start(t); osc.stop(t + 0.50); lfo.stop(t + 0.50);
   }
 
-  playClarksonRage() {
+  playFatApeRage() {
     if (!this.started || this.muted) return;
     const t = this.ctx.currentTime;
     // Colossal booming bass thunder + angry horn bellow!
@@ -2404,18 +2444,228 @@ KK.AudioEngine = class AudioEngine {
     }
   }
 
+  // Per-engine-family acoustic personality (makes every car/truck/sports car/tank unmistakable!)
+  _getEngineCharacter(engSpec) {
+    const id = (engSpec && engSpec.id) || "";
+    const isDiesel = !!(engSpec && engSpec.fuelType === "diesel");
+    // 1. Flat-6 Porsche 911 Dakar: iconic metallic wail + raspy 2.5x/3x upper harmonic scream
+    if (id === "porsche_f6_tt") {
+      return {
+        subWave: "triangle", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, overtoneMult: 3.005,
+        subLvl: 0.36, bodyLvl: 0.54, growlLvl: 0.44, overtoneLvl: 0.32,
+        formantBase: 680, formantSpan: 780, formantQ: 2.3, formantDb: 9.5,
+        filterBase: 320, filterMax: 2250, filterQ: 1.9,
+        wobbleWave: "triangle", wobbleHz: 14.0, wobbleAmt: 0.24,
+        clatterLvl: 0.0, clatterHz: 1800, warmth: 9, airLvl: 0.085, popChance: 0.85, popDeep: false
+      };
+    }
+    // 2. Subaru EJ257 Boxer-4 Turbo: unmistakable uneven UEL header throb & deep bass rumble!
+    if (id === "subaru_ej257" || (engSpec && engSpec.isBoxer)) {
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "square", overtoneWave: "triangle",
+        subMult: 0.50, bodyMult: 0.75, growlMult: 1.008, overtoneMult: 1.50,
+        subLvl: 0.68, bodyLvl: 0.50, growlLvl: 0.30, overtoneLvl: 0.24,
+        formantBase: 195, formantSpan: 340, formantQ: 2.4, formantDb: 10.5,
+        filterBase: 220, filterMax: 1580, filterQ: 1.6,
+        wobbleWave: "sine", wobbleHz: 11.5, wobbleAmt: 0.44,
+        clatterLvl: 0.0, clatterHz: 1600, warmth: 11, airLvl: 0.075, popChance: 0.80, popDeep: true
+      };
+    }
+    // 3. Toyota 2JZ-GTE Twin-Turbo I6: silky singing straight-6 harmonic howl!
+    if (id === "toyota_2jz") {
+      return {
+        subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", overtoneWave: "sawtooth",
+        subMult: 0.75, bodyMult: 1.00, growlMult: 1.50, overtoneMult: 2.995,
+        subLvl: 0.46, bodyLvl: 0.56, growlLvl: 0.42, overtoneLvl: 0.28,
+        formantBase: 520, formantSpan: 680, formantQ: 2.5, formantDb: 9.0,
+        filterBase: 280, filterMax: 2150, filterQ: 1.7,
+        wobbleWave: "sine", wobbleHz: 0, wobbleAmt: 0,
+        clatterLvl: 0.0, clatterHz: 1800, warmth: 8, airLvl: 0.08, popChance: 0.85, popDeep: false
+      };
+    }
+    // 4. Nissan VR38DETT GT-R V6: ferocious twin-turbo 60-deg V6 trumpet snarl!
+    if (id === "nissan_vr38") {
+      return {
+        subWave: "triangle", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "square",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.495, overtoneMult: 2.50,
+        subLvl: 0.58, bodyLvl: 0.52, growlLvl: 0.40, overtoneLvl: 0.22,
+        formantBase: 440, formantSpan: 620, formantQ: 2.1, formantDb: 9.0,
+        filterBase: 270, filterMax: 2080, filterQ: 1.8,
+        wobbleWave: "sine", wobbleHz: 5.5, wobbleAmt: 0.14,
+        clatterLvl: 0.0, clatterHz: 1700, warmth: 10, airLvl: 0.09, popChance: 0.90, popDeep: true
+      };
+    }
+    // 5. Evo IX 4G63T MIVEC Turbo I4: aggressive rally bark & sharp high-rev induction roar!
+    if (id === "mitsu_4g63t") {
+      return {
+        subWave: "triangle", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "square",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 2.005, overtoneMult: 3.00,
+        subLvl: 0.42, bodyLvl: 0.54, growlLvl: 0.42, overtoneLvl: 0.22,
+        formantBase: 560, formantSpan: 720, formantQ: 2.0, formantDb: 8.5,
+        filterBase: 300, filterMax: 2150, filterQ: 1.6,
+        wobbleWave: "sine", wobbleHz: 0, wobbleAmt: 0,
+        clatterLvl: 0.0, clatterHz: 1900, warmth: 9, airLvl: 0.095, popChance: 0.92, popDeep: false
+      };
+    }
+    // 6. Range Rover 4.4L Supercharged AJ-V8: muscular cross-plane V8 rumble + crisp Roots blower whine!
+    if (id === "rover_ajv8") {
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "triangle",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.016, overtoneMult: 1.25,
+        subLvl: 0.72, bodyLvl: 0.48, growlLvl: 0.44, overtoneLvl: 0.30,
+        formantBase: 210, formantSpan: 360, formantQ: 2.0, formantDb: 9.5,
+        filterBase: 220, filterMax: 1480, filterQ: 1.5,
+        wobbleWave: "sine", wobbleHz: 7.2, wobbleAmt: 0.32,
+        clatterLvl: 0.0, clatterHz: 1600, warmth: 10, airLvl: 0.065, popChance: 0.65, popDeep: true, scWhine: 1.0
+      };
+    }
+    // 7. Nissan TB48DE 4.8L Straight-6 & Jeep 3.6L V6: big throaty NA off-road howl!
+    if (id === "nissan_tb48" || id === "jeep_36v6") {
+      const isI6 = (id === "nissan_tb48");
+      return {
+        subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, overtoneMult: isI6 ? 2.99 : 2.01,
+        subLvl: 0.60, bodyLvl: 0.52, growlLvl: 0.36, overtoneLvl: isI6 ? 0.24 : 0.18,
+        formantBase: isI6 ? 410 : 350, formantSpan: 520, formantQ: 2.0, formantDb: 8.0,
+        filterBase: 230, filterMax: 1680, filterQ: 1.5,
+        wobbleWave: "sine", wobbleHz: isI6 ? 4.0 : 5.5, wobbleAmt: isI6 ? 0.10 : 0.14,
+        clatterLvl: 0.0, clatterHz: 1600, warmth: 8, airLvl: 0.07, popChance: isI6 ? 0.55 : 0.25, popDeep: true
+      };
+    }
+    // 8. 0.9L 3-Cylinder Dacia Sandero: unmistakably thrummy, perky odd-order 3-cylinder!
+    if (id === "renault_09t") {
+      return {
+        subWave: "triangle", bodyWave: "sawtooth", growlWave: "triangle", overtoneWave: "sawtooth",
+        subMult: 0.75, bodyMult: 1.00, growlMult: 1.50, overtoneMult: 2.25,
+        subLvl: 0.42, bodyLvl: 0.52, growlLvl: 0.34, overtoneLvl: 0.22,
+        formantBase: 480, formantSpan: 580, formantQ: 2.2, formantDb: 8.0,
+        filterBase: 260, filterMax: 1620, filterQ: 1.6,
+        wobbleWave: "triangle", wobbleHz: 16.5, wobbleAmt: 0.34,
+        clatterLvl: 0.025, clatterHz: 2100, warmth: 6, airLvl: 0.055, popChance: 0.0, popDeep: false
+      };
+    }
+    // 9. 1.5L Suzuki Jimny K15B: zippy, bright, rev-happy kei/compact DOHC 4-banger!
+    if (id === "suzuki_k15b") {
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "triangle", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 2.00, overtoneMult: 3.01,
+        subLvl: 0.34, bodyLvl: 0.50, growlLvl: 0.36, overtoneLvl: 0.24,
+        formantBase: 620, formantSpan: 680, formantQ: 1.9, formantDb: 7.5,
+        filterBase: 290, filterMax: 1850, filterQ: 1.5,
+        wobbleWave: "sine", wobbleHz: 0, wobbleAmt: 0,
+        clatterLvl: 0.015, clatterHz: 2200, warmth: 5, airLvl: 0.07, popChance: 0.0, popDeep: false
+      };
+    }
+    // 10. 1984 UAZ-452 Bukhanka 2.4L Carb OHV I4: clunky vintage Soviet pushrod chug + hollow muffler!
+    if (id === "umz_24") {
+      return {
+        subWave: "triangle", bodyWave: "sawtooth", growlWave: "square", overtoneWave: "triangle",
+        subMult: 0.50, bodyMult: 0.992, growlMult: 1.98, overtoneMult: 1.50,
+        subLvl: 0.62, bodyLvl: 0.48, growlLvl: 0.28, overtoneLvl: 0.18,
+        formantBase: 290, formantSpan: 340, formantQ: 2.6, formantDb: 9.0,
+        filterBase: 190, filterMax: 1080, filterQ: 1.7,
+        wobbleWave: "triangle", wobbleHz: 8.2, wobbleAmt: 0.38,
+        clatterLvl: 0.055, clatterHz: 1550, warmth: 11, airLvl: 0.065, popChance: 0.22, popDeep: true
+      };
+    }
+    // 11. Heavy Military V8 Diesels (Humvee 6.5L Detroit, LC79 1VD, KamAZ-740, BTR-80 7403): thundering V8 lope + diesel knock!
+    if (id === "detroit_65v8" || id === "toyota_1vd" || id === "kamaz_740" || id === "kamaz_7403") {
+      const isHeavy = (id === "kamaz_740" || id === "kamaz_7403");
+      return {
+        subWave: "triangle", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "square",
+        subMult: 0.495, bodyMult: 1.00, growlMult: 1.018, overtoneMult: 1.25,
+        subLvl: 0.78, bodyLvl: 0.46, growlLvl: 0.36, overtoneLvl: 0.20,
+        formantBase: isHeavy ? 150 : 185, formantSpan: 240, formantQ: 2.2, formantDb: 9.5,
+        filterBase: isHeavy ? 135 : 165, filterMax: isHeavy ? 720 : 940, filterQ: 1.6,
+        wobbleWave: "triangle", wobbleHz: isHeavy ? 9.5 : 11.0, wobbleAmt: 0.36,
+        clatterLvl: isHeavy ? 0.11 : 0.085, clatterHz: isHeavy ? 1380 : 1620, warmth: 12, airLvl: 0.075, popChance: 0.0, popDeep: true
+      };
+    }
+    // 12. Giant 38.8L Soviet Tank V12 Diesels (MAZ-537 D12A & T-72B V-84MS) + Cat C13: tectonic iron roar + blower!
+    if (id === "d12a_v12" || id === "v84ms_v12" || id === "cat_c13_711") {
+      const isV84 = (id === "v84ms_v12");
+      return {
+        subWave: "sawtooth", bodyWave: "sawtooth", growlWave: "triangle", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, overtoneMult: 2.01,
+        subLvl: 0.86, bodyLvl: 0.54, growlLvl: 0.38, overtoneLvl: 0.22,
+        formantBase: 140, formantSpan: 260, formantQ: 2.3, formantDb: 10.5,
+        filterBase: 130, filterMax: 780, filterQ: 1.8,
+        wobbleWave: "sine", wobbleHz: 7.5, wobbleAmt: 0.28,
+        clatterLvl: 0.12, clatterHz: 1280, warmth: 14, airLvl: 0.095, popChance: 0.0, popDeep: true, scWhine: isV84 ? 0.85 : 0.0
+      };
+    }
+    // 13. Agricultural / Utility Diesels (Deutz Tractor, 4D56 Delica, 1GD Hilux, 1HZ, 15B Mega Cruiser, Coaster Bus, Pindad): distinct clattery diesel chug!
+    if (isDiesel) {
+      const isTractor = (id === "deutz_71");
+      const isI6 = (id === "toyota_1hz" || id === "toyota_1hz_bus");
+      return {
+        subWave: "triangle", bodyWave: "sawtooth", growlWave: "triangle", overtoneWave: "square",
+        subMult: 0.50, bodyMult: 1.00, growlMult: isI6 ? 1.50 : 1.98, overtoneMult: isI6 ? 2.25 : 1.49,
+        subLvl: 0.68, bodyLvl: 0.44, growlLvl: 0.30, overtoneLvl: 0.16,
+        formantBase: isTractor ? 165 : (isI6 ? 240 : 210), formantSpan: 280, formantQ: 2.0, formantDb: 8.5,
+        filterBase: isTractor ? 145 : 185, filterMax: isTractor ? 720 : 1040, filterQ: 1.5,
+        wobbleWave: "triangle", wobbleHz: isTractor ? 10.0 : (isI6 ? 6.5 : 12.0), wobbleAmt: isTractor ? 0.38 : (isI6 ? 0.18 : 0.28),
+        clatterLvl: isTractor ? 0.125 : 0.088, clatterHz: isTractor ? 1420 : 1720, warmth: 10, airLvl: 0.065, popChance: 0.0, popDeep: true
+      };
+    }
+    // Fallback petrol profile
+    const sp = (engSpec && engSpec.soundProfile) || {};
+    return {
+      subWave: sp.subWave || "sine", bodyWave: sp.bodyWave || "triangle", growlWave: sp.growlWave || "sawtooth", overtoneWave: "triangle",
+      subMult: sp.subMult || 0.5, bodyMult: sp.bodyMult || 1.0, growlMult: sp.growlMult || 1.5, overtoneMult: 2.0,
+      subLvl: sp.subLvl || 0.54, bodyLvl: sp.bodyLvl || 0.44, growlLvl: sp.growlLvl || 0.30, overtoneLvl: 0.18,
+      formantBase: 360, formantSpan: 480, formantQ: 1.8, formantDb: 7.0,
+      filterBase: sp.filterBase || 200, filterMax: Math.max(1200, (sp.filterMax || 950) * 1.4), filterQ: 1.4,
+      wobbleWave: "sine", wobbleHz: sp.wobbleHz || 0, wobbleAmt: (sp.wobbleAmt || 0) * 1.5,
+      clatterLvl: 0.0, clatterHz: 1600, warmth: sp.warmth || 7, airLvl: sp.airLvl || 0.06, popChance: 0.0, popDeep: false
+    };
+  }
+
+  playExhaustPop(intensity = 0.7, isDeep = false) {
+    if (!this.started || this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const count = 1 + Math.floor(Math.random() * 2);
+    for (let i = 0; i < count; i++) {
+      const dtOff = i * (0.065 + Math.random() * 0.075);
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime((isDeep ? 220 : 420) + Math.random() * 240, t + dtOff);
+      bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      const v = Math.min(0.28, (0.11 + Math.random() * 0.12) * intensity);
+      g.gain.setValueAtTime(0.0001, t + dtOff);
+      g.gain.linearRampToValueAtTime(v, t + dtOff + 0.008);
+      g.gain.exponentialRampToValueAtTime(0.0008, t + dtOff + 0.085);
+      src.connect(bp); bp.connect(g); g.connect(this.master);
+      src.start(t + dtOff, Math.random() * 1.2, 0.11);
+    }
+  }
+
   _applyEngineVoice(engSpec) {
     if (!engSpec || !this.started) return;
     if (this.lastEngId === engSpec.id) return;
     this.lastEngId = engSpec.id;
-    const p = engSpec.soundProfile || {};
-    this.subOsc.type = p.subWave || "sine";
-    this.bodyOsc.type = p.bodyWave || "triangle";
-    this.growlOsc.type = p.growlWave || "sawtooth";
-    this.subGain.gain.value = p.subLvl !== undefined ? p.subLvl : 0.54;
-    this.bodyGain.gain.value = p.bodyLvl !== undefined ? p.bodyLvl : 0.42;
-    this.growlGain.gain.value = p.growlLvl !== undefined ? p.growlLvl : 0.26;
-    this.engShaper.curve = this._makeWarmSaturation(p.warmth !== undefined ? p.warmth : 5);
+    const ch = this._getEngineCharacter(engSpec);
+    this._curEngChar = ch;
+    this.subOsc.type = ch.subWave;
+    this.bodyOsc.type = ch.bodyWave;
+    this.growlOsc.type = ch.growlWave;
+    if (this.overtoneOsc) this.overtoneOsc.type = ch.overtoneWave;
+    if (this.wobbleOsc) this.wobbleOsc.type = ch.wobbleWave || "sine";
+    this.subGain.gain.value = ch.subLvl;
+    this.bodyGain.gain.value = ch.bodyLvl;
+    this.growlGain.gain.value = ch.growlLvl;
+    if (this.overtoneGain) this.overtoneGain.gain.value = ch.overtoneLvl;
+    this.engShaper.curve = this._makeWarmSaturation(ch.warmth);
+    this.engFilter.Q.value = ch.filterQ || 1.5;
+    if (this.engFormant) {
+      this.engFormant.Q.value = ch.formantQ || 2.0;
+      this.engFormant.gain.value = ch.formantDb || 8.0;
+    }
+    if (this.clatterBP) this.clatterBP.frequency.value = ch.clatterHz || 1600;
   }
 
   updateEngine(rpm, throttle, boostPsi, engSpec, running, onFoot, weather, hasTwinTurboUpgrade = false, isTracked = false, speedKmh = 0, dt = 0.016) {
@@ -2423,45 +2673,64 @@ KK.AudioEngine = class AudioEngine {
     const t = this.ctx.currentTime;
     const volScale = onFoot ? 0.24 : 1.0;
 
-    if (this.flutterCooldown > 0) this.flutterCooldown = Math.max(0, this.flutterCooldown - 0.016);
+    if (this.flutterCooldown > 0) this.flutterCooldown = Math.max(0, this.flutterCooldown - dt);
+    if (this.exhaustPopCd > 0) this.exhaustPopCd = Math.max(0, this.exhaustPopCd - dt);
 
     if (running && engSpec) {
       this._applyEngineVoice(engSpec);
-      const sp = engSpec.soundProfile || {
-        subMult: 0.5, bodyMult: 1.0, growlMult: 1.5,
-        filterBase: 160, filterMax: 920, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.04
-      };
+      const ch = this._curEngChar || this._getEngineCharacter(engSpec);
 
-      // Warm realistic firing frequency (deep bass fundamental, NEVER squeaky!)
-      const baseHz = Math.max(24, Math.min(265, (rpm / 60) * 1.22 * (engSpec.basePitch || 0.85)));
+      // Authentic firing fundamental scaled to each engine's displacement & redline
+      const baseHz = Math.max(22, Math.min(310, (rpm / 60) * 1.24 * (engSpec.basePitch || 0.85)));
       const rpmNorm = Math.min(1.08, Math.max(0, (rpm - engSpec.idleRpm) / Math.max(1500, engSpec.redlineRpm - engSpec.idleRpm)));
 
-      this.subOsc.frequency.setTargetAtTime(baseHz * (sp.subMult || 0.5), t, 0.035);
-      this.bodyOsc.frequency.setTargetAtTime(baseHz * (sp.bodyMult || 1.0), t, 0.035);
-      this.growlOsc.frequency.setTargetAtTime(baseHz * (sp.growlMult || 1.5), t, 0.035);
+      this.subOsc.frequency.setTargetAtTime(baseHz * ch.subMult, t, 0.032);
+      this.bodyOsc.frequency.setTargetAtTime(baseHz * ch.bodyMult, t, 0.032);
+      this.growlOsc.frequency.setTargetAtTime(baseHz * ch.growlMult, t, 0.032);
+      if (this.overtoneOsc) {
+        this.overtoneOsc.frequency.setTargetAtTime(baseHz * ch.overtoneMult, t, 0.032);
+        // Overtone opens up dramatically under load & high RPM so sports cars really SING!
+        this.overtoneGain.gain.setTargetAtTime(ch.overtoneLvl * (0.45 + rpmNorm * 0.65 + throttle * 0.45), t, 0.045);
+      }
 
-      // Keep filter cutoff warm & natural (never piercing!)
-      const fBase = sp.filterBase || 160;
-      const fMax = sp.filterMax || 950;
-      const cutFreq = fBase + rpmNorm * (fMax - fBase) * 0.72 + throttle * (fMax - fBase) * 0.32;
-      this.engFilter.frequency.setTargetAtTime(Math.min(1350, cutFreq), t, 0.05);
-      this.engGain.gain.setTargetAtTime((0.16 + throttle * 0.14 + rpmNorm * 0.05) * volScale, t, 0.05);
+      // Expressive lowpass + resonant exhaust formant that sweeps with RPM & load!
+      const fBase = ch.filterBase;
+      const fMax = ch.filterMax;
+      const cutFreq = fBase + Math.pow(rpmNorm, 1.12) * (fMax - fBase) * 0.74 + throttle * (fMax - fBase) * 0.30;
+      this.engFilter.frequency.setTargetAtTime(Math.min(2450, cutFreq), t, 0.045);
+      if (this.engFormant) {
+        const fmHz = ch.formantBase + rpmNorm * ch.formantSpan + throttle * 110;
+        this.engFormant.frequency.setTargetAtTime(Math.min(2100, fmHz), t, 0.05);
+      }
+      this.engGain.gain.setTargetAtTime((0.17 + throttle * 0.16 + rpmNorm * 0.06) * volScale, t, 0.045);
 
-      // Gentle rhythmic exhaust pulse (Boxer rumble / V8 lope / Diesel chug)
-      if (sp.wobbleHz > 0) {
-        this.wobbleOsc.frequency.setTargetAtTime(sp.wobbleHz * (0.6 + rpmNorm * 1.35), t, 0.06);
-        this.wobbleDepth.gain.setTargetAtTime((sp.wobbleAmt || 0.14) * (1.0 - rpmNorm * 0.35), t, 0.06);
+      // Pronounced cylinder firing rhythm (Boxer UEL throb, cross-plane V8 lope, 3-cyl thrum, Soviet carb chug!)
+      if (ch.wobbleHz > 0) {
+        this.wobbleOsc.frequency.setTargetAtTime(ch.wobbleHz * (0.58 + rpmNorm * 1.45), t, 0.05);
+        this.wobbleDepth.gain.setTargetAtTime(ch.wobbleAmt * (1.0 - rpmNorm * 0.28), t, 0.05);
       } else {
-        this.wobbleDepth.gain.setTargetAtTime(0.0, t, 0.08);
+        this.wobbleDepth.gain.setTargetAtTime(0.0, t, 0.07);
+      }
+
+      // Mechanical Diesel Injection Clatter / Pushrod Valvetrain Tick!
+      if (this.clatterGain) {
+        if (ch.clatterLvl > 0) {
+          this.clatterLfo.frequency.setTargetAtTime(14 + rpmNorm * 42, t, 0.05);
+          // Clatter is loudest & most distinct at idle/low-RPM, blending into roar at high RPM
+          const clVol = ch.clatterLvl * (0.85 - rpmNorm * 0.35 + throttle * 0.30) * volScale;
+          this.clatterGain.gain.setTargetAtTime(Math.max(0, clVol), t, 0.05);
+        } else {
+          this.clatterGain.gain.setTargetAtTime(0.0, t, 0.08);
+        }
       }
 
       // Natural intake / exhaust air texture
-      const airFreq = 260 + rpmNorm * 580 + throttle * 220;
+      const airFreq = 280 + rpmNorm * 780 + throttle * 280;
       this.intakeFilter.frequency.setTargetAtTime(airFreq, t, 0.05);
-      this.intakeGain.gain.setTargetAtTime((sp.airLvl || 0.045) * (0.25 + throttle * 0.85) * (0.4 + rpmNorm * 0.6) * volScale, t, 0.05);
+      this.intakeGain.gain.setTargetAtTime(ch.airLvl * (0.28 + throttle * 0.92) * (0.4 + rpmNorm * 0.65) * volScale, t, 0.05);
 
       // ----------------------------------------------------------------------
-      // REWORKED TURBO / SUPERCHARGER: Low, Mellow Air-Whoosh (ZERO Ear Fatigue!)
+      // REWORKED TURBO / SUPERCHARGER: Distinct Blower Whine + Crisp Turbo Spool!
       // ----------------------------------------------------------------------
       const isTT = !!(engSpec.isTwinTurbo || hasTwinTurboUpgrade);
       if (engSpec.id === "mdv16_diesel" && this.v16MasterG) {
@@ -2489,19 +2758,21 @@ KK.AudioEngine = class AudioEngine {
       }
       if (engSpec.id === "mdv16_diesel") {
         // Driven by dedicated V16 tank diesel bank above
-      } else if (engSpec.isSupercharged) {
-        const scHz = 520 + rpmNorm * 520;
-        this.turboHumOsc.frequency.setTargetAtTime(scHz, t, 0.05);
-        this.turboHumGain.gain.setTargetAtTime((0.008 + throttle * 0.028 * rpmNorm) * volScale, t, 0.06);
-        this.turboAirGain.gain.setTargetAtTime(0.015 * throttle * volScale, t, 0.06);
+      } else if (engSpec.isSupercharged || (ch.scWhine && ch.scWhine > 0)) {
+        const scMult = ch.scWhine || 1.0;
+        const scHz = 460 + rpmNorm * 880;
+        this.turboHumOsc.frequency.setTargetAtTime(scHz, t, 0.045);
+        this.turboHumGain.gain.setTargetAtTime((0.018 + throttle * 0.055 * (0.25 + rpmNorm * 0.85)) * scMult * volScale, t, 0.05);
+        this.turboAirFilter.frequency.setTargetAtTime(680 + rpmNorm * 520, t, 0.05);
+        this.turboAirGain.gain.setTargetAtTime(0.028 * throttle * volScale, t, 0.05);
       } else if (boostPsi > 1.5) {
         const bNorm = Math.min(1.0, boostPsi / 24);
-        // Smooth rushing air intake whoosh (620 - 1180 Hz bandpass)
-        this.turboAirFilter.frequency.setTargetAtTime(620 + bNorm * 540, t, 0.06);
-        this.turboAirGain.gain.setTargetAtTime(bNorm * (isTT ? 0.075 : 0.052) * volScale, t, 0.06);
-        // Very quiet, low-pitched warm turbine hum (420 - 820 Hz MAX â€” never shrill!)
-        this.turboHumOsc.frequency.setTargetAtTime(420 + bNorm * 390, t, 0.06);
-        this.turboHumGain.gain.setTargetAtTime(bNorm * (isTT ? 0.026 : 0.016) * volScale, t, 0.06);
+        // Smooth rushing air intake whoosh (620 - 1280 Hz bandpass)
+        this.turboAirFilter.frequency.setTargetAtTime(620 + bNorm * 620, t, 0.05);
+        this.turboAirGain.gain.setTargetAtTime(bNorm * (isTT ? 0.088 : 0.060) * volScale, t, 0.05);
+        // Warm turbine spool hum
+        this.turboHumOsc.frequency.setTargetAtTime(440 + bNorm * 460, t, 0.05);
+        this.turboHumGain.gain.setTargetAtTime(bNorm * (isTT ? 0.034 : 0.020) * volScale, t, 0.05);
       } else {
         this.turboAirGain.gain.setTargetAtTime(0.0, t, 0.08);
         this.turboHumGain.gain.setTargetAtTime(0.0, t, 0.08);
@@ -2511,6 +2782,13 @@ KK.AudioEngine = class AudioEngine {
       if (this.prevThrottle > 0.45 && throttle < 0.16 && this.prevBoost > 5.5 && this.flutterCooldown <= 0) {
         this.playTurboFlutter(isTT, this.prevBoost);
         this.flutterCooldown = 0.45;
+      }
+      // OVERRUN EXHAUST CRACKLE / BURBLE ON LIFT-OFF FOR SPORTY & V8 ENGINES!
+      if (ch.popChance > 0 && this.prevThrottle > 0.48 && throttle < 0.14 && rpmNorm > 0.40 && this.exhaustPopCd <= 0 && !onFoot) {
+        if (Math.random() < ch.popChance) {
+          this.playExhaustPop(0.55 + rpmNorm * 0.45, !!ch.popDeep);
+        }
+        this.exhaustPopCd = 0.55;
       }
       // Steel Tank Track Clatter & Sprocket Hum when driving the T-72B!
     if (isTracked && speedKmh > 2.5 && Math.random() < Math.min(0.45, dt * (speedKmh * 0.45))) {
@@ -2526,6 +2804,7 @@ KK.AudioEngine = class AudioEngine {
       this.prevBoost = boostPsi;
     } else {
       this.engGain.gain.setTargetAtTime(0, t, 0.10);
+      if (this.clatterGain) this.clatterGain.gain.setTargetAtTime(0, t, 0.08);
       if (this.v16MasterG) { this.v16MasterG.gain.setTargetAtTime(0, t, 0.10); this.v16NoiseG.gain.setTargetAtTime(0, t, 0.10); }
       this.intakeGain.gain.setTargetAtTime(0, t, 0.10);
       this.turboAirGain.gain.setTargetAtTime(0, t, 0.10);
@@ -3048,280 +3327,50 @@ KK.AudioEngine = class AudioEngine {
   // • THUNDEROUS external Doppler-shifted jet/afterburner flyover roar for bystanders!
   // • Gear hydraulics, flare pop, stall beep, aircraft cannon & achievement fanfare!
   // ==========================================================================
-  // ==========================================================================
-  // v21.2 REVAMPED CINEMATIC AIRCRAFT AUDIO ENGINE:
-  //   • Warm Brown/Pink Jet-Exhaust Roar + Afterburner Crackle (ZERO vacuum-cleaner hiss!)
-  //   • 9-Cylinder Radial Piston Chug for Vintage Props (An-2 / Pelikan)
-  //   • Dual-Stage Compressor Turbine Whine + Sealed Cockpit vs Loud Exterior Mix
-  //   • True Stereo Canyon Echo Bus + Thunderous Bystander Doppler Flyovers
-  //   • Heavy Rotary 20mm–30mm Aircraft Autocannon with Sub-Punch & Outdoor Echo!
-  // ==========================================================================
-  _makeJetRoarBuffer(seconds = 3.0) {
-    const sr = this.ctx.sampleRate || 44100;
-    const len = Math.floor(sr * seconds);
-    const buf = this.ctx.createBuffer(1, len, sr);
-    const data = buf.getChannelData(0);
-    // Warm pink/brown turbulent jet-exhaust spectrum (deep rumble + organic crackle, zero shrill hiss)
-    let b0 = 0, b1 = 0, b2 = 0, brown = 0;
-    for (let i = 0; i < len; i++) {
-      const w = Math.random() * 2 - 1;
-      b0 = 0.997 * b0 + w * 0.029;
-      b1 = 0.985 * b1 + w * 0.032;
-      b2 = 0.950 * b2 + w * 0.048;
-      brown = (brown + 0.022 * w) * 0.982;
-      // Subtle low-frequency afterburner turbulence modulation
-      const crackle = (Math.random() < 0.015) ? (w * 0.42) : 0;
-      data[i] = Math.max(-1, Math.min(1, (b0 + b1 + b2) * 1.45 + brown * 2.6 + crackle));
-    }
-    return buf;
-  }
-
-  _makeSaturationCurve(amount = 18) {
-    const n = 512;
-    const curve = new Float32Array(n);
-    for (let i = 0; i < n; i++) {
-      const x = (i * 2) / n - 1;
-      curve[i] = Math.tanh(x * amount * 0.14);
-    }
-    return curve;
-  }
-
   _ensurePlaneNodes() {
     if (this._planeNodes || !this.started) return;
     const ctx = this.ctx;
-    const jetRoarBuf = this._makeJetRoarBuffer(3.2);
-    const satCurve = this._makeSaturationCurve(16);
 
-    // 0. SHARED STEREO CANYON ECHO / OUTDOOR REVERB BUS (for jets, flyovers & 30mm cannon bursts!)
-    const planeEchoSend = ctx.createGain(); planeEchoSend.gain.value = 0.42;
-    const echoL = ctx.createDelay(0.6); echoL.delayTime.value = 0.135;
-    const echoR = ctx.createDelay(0.6); echoR.delayTime.value = 0.225;
-    const echoFltL = ctx.createBiquadFilter(); echoFltL.type = "lowpass"; echoFltL.frequency.value = 1050;
-    const echoFltR = ctx.createBiquadFilter(); echoFltR.type = "lowpass"; echoFltR.frequency.value = 880;
-    const echoFbL = ctx.createGain(); echoFbL.gain.value = 0.30;
-    const echoFbR = ctx.createGain(); echoFbR.gain.value = 0.26;
-    const echoOutL = ctx.createGain(); echoOutL.gain.value = 0.55;
-    const echoOutR = ctx.createGain(); echoOutR.gain.value = 0.52;
-    planeEchoSend.connect(echoL);
-    planeEchoSend.connect(echoR);
-    echoL.connect(echoFltL); echoFltL.connect(echoOutL); echoFltL.connect(echoFbL); echoFbL.connect(echoR);
-    echoR.connect(echoFltR); echoFltR.connect(echoOutR); echoFltR.connect(echoFbR); echoFbR.connect(echoL);
-    if (ctx.createStereoPanner) {
-      const panEL = ctx.createStereoPanner(); panEL.pan.value = -0.65;
-      const panER = ctx.createStereoPanner(); panER.pan.value =  0.65;
-      echoOutL.connect(panEL); panEL.connect(this.master);
-      echoOutR.connect(panER); panER.connect(this.master);
-    } else {
-      echoOutL.connect(this.master);
-      echoOutR.connect(this.master);
-    }
-
-    // 1. LOCAL PILOT ENGINE (Prop Radial Piston Chug + Deep Jet Exhaust Roar + Afterburner + Twin Compressor Whine)
-    // 1A. Radial Piston / Sub-Bass Rumble Core
-    const propOsc  = ctx.createOscillator(); propOsc.type = "sawtooth"; propOsc.frequency.value = 46;
-    const propOsc2 = ctx.createOscillator(); propOsc2.type = "sawtooth"; propOsc2.frequency.value = 69;
-    const propSub  = ctx.createOscillator(); propSub.type = "triangle"; propSub.frequency.value = 23;
-    const propChugLfo = ctx.createOscillator(); propChugLfo.type = "sine"; propChugLfo.frequency.value = 16;
-    const propChugDepth = ctx.createGain(); propChugDepth.gain.value = 0.0;
-    const propModGain = ctx.createGain(); propModGain.gain.value = 0.85;
-    propChugLfo.connect(propChugDepth); propChugDepth.connect(propModGain.gain);
-    const propFlt  = ctx.createBiquadFilter(); propFlt.type = "lowpass"; propFlt.frequency.value = 240; propFlt.Q.value = 1.4;
-    const propShaper = ctx.createWaveShaper(); propShaper.curve = satCurve;
+    // 1. Local Pilot Engine (Propeller + Smooth Turbine + Wind Rush)
+    const propOsc = ctx.createOscillator(); propOsc.type = "sawtooth"; propOsc.frequency.value = 48;
+    const propSub = ctx.createOscillator(); propSub.type = "triangle"; propSub.frequency.value = 24;
+    const propFlt = ctx.createBiquadFilter(); propFlt.type = "lowpass"; propFlt.frequency.value = 260;
     const propGain = ctx.createGain(); propGain.gain.value = 0.0;
-    propOsc.connect(propModGain); propOsc2.connect(propModGain); propSub.connect(propFlt);
-    propModGain.connect(propFlt); propFlt.connect(propShaper); propShaper.connect(propGain);
-    propGain.connect(this.master);
-    propOsc.start(); propOsc2.start(); propSub.start(); propChugLfo.start();
+    propOsc.connect(propFlt); propSub.connect(propFlt); propFlt.connect(propGain); propGain.connect(this.master);
+    propOsc.start(); propSub.start();
 
-    // 1B. Deep Jet Exhaust Roar + Afterburner Crackle (Warm Brown/Pink buffer -> resonant lowpass -> saturation)
-    const jetNoise = ctx.createBufferSource(); jetNoise.buffer = jetRoarBuf; jetNoise.loop = true;
-    const jetFlt   = ctx.createBiquadFilter(); jetFlt.type = "lowpass"; jetFlt.frequency.value = 420; jetFlt.Q.value = 1.1;
-    const jetShelf = ctx.createBiquadFilter(); jetShelf.type = "lowshelf"; jetShelf.frequency.value = 165; jetShelf.gain.value = 7.5;
-    const jetShaper = ctx.createWaveShaper(); jetShaper.curve = satCurve;
-    const jetGain  = ctx.createGain(); jetGain.gain.value = 0.0;
-    const jetEchoTap = ctx.createGain(); jetEchoTap.gain.value = 0.0;
-    jetNoise.connect(jetFlt); jetFlt.connect(jetShelf); jetShelf.connect(jetShaper); jetShaper.connect(jetGain);
-    jetGain.connect(this.master);
-    jetGain.connect(jetEchoTap); jetEchoTap.connect(planeEchoSend);
+    const jetNoise = ctx.createBufferSource(); jetNoise.buffer = this.noiseBuf; jetNoise.loop = true;
+    const jetFlt = ctx.createBiquadFilter(); jetFlt.type = "bandpass"; jetFlt.frequency.value = 340; jetFlt.Q.value = 0.85;
+    const jetGain = ctx.createGain(); jetGain.gain.value = 0.0;
+    jetNoise.connect(jetFlt); jetFlt.connect(jetGain); jetGain.connect(this.master);
     jetNoise.start();
 
-    // 1C. Dual-Stage Jet Compressor Turbine Whine
-    const turbOsc  = ctx.createOscillator(); turbOsc.type = "sine"; turbOsc.frequency.value = 540;
-    const turbOsc2 = ctx.createOscillator(); turbOsc2.type = "triangle"; turbOsc2.frequency.value = 812;
-    const turbFlt  = ctx.createBiquadFilter(); turbFlt.type = "bandpass"; turbFlt.frequency.value = 920; turbFlt.Q.value = 1.8;
+    const turbOsc = ctx.createOscillator(); turbOsc.type = "sine"; turbOsc.frequency.value = 420;
     const turbGain = ctx.createGain(); turbGain.gain.value = 0.0;
-    turbOsc.connect(turbFlt); turbOsc2.connect(turbFlt); turbFlt.connect(turbGain); turbGain.connect(this.master);
-    turbOsc.start(); turbOsc2.start();
+    turbOsc.connect(turbGain); turbGain.connect(this.master);
+    turbOsc.start();
 
-    // 2. EXTERNAL / BYSTANDER THUNDEROUS DOPPLER FLYOVER ENGINE (Loud for everyone around the plane!)
-    const flyNoise = ctx.createBufferSource(); flyNoise.buffer = jetRoarBuf; flyNoise.loop = true;
-    const flyFlt   = ctx.createBiquadFilter(); flyFlt.type = "lowpass"; flyFlt.frequency.value = 680; flyFlt.Q.value = 1.25;
-    const flyShelf = ctx.createBiquadFilter(); flyShelf.type = "lowshelf"; flyShelf.frequency.value = 155; flyShelf.gain.value = 9.0;
-    const flyShaper = ctx.createWaveShaper(); flyShaper.curve = satCurve;
-    const flySub   = ctx.createOscillator(); flySub.type = "sawtooth"; flySub.frequency.value = 68;
-    const flySubFlt = ctx.createBiquadFilter(); flySubFlt.type = "lowpass"; flySubFlt.frequency.value = 190;
-    const flyTurb1 = ctx.createOscillator(); flyTurb1.type = "sine"; flyTurb1.frequency.value = 720;
-    const flyTurb2 = ctx.createOscillator(); flyTurb2.type = "triangle"; flyTurb2.frequency.value = 1085;
-    const flyTurbGain = ctx.createGain(); flyTurbGain.gain.value = 0.0;
-    const flyGain  = ctx.createGain(); flyGain.gain.value = 0.0;
-    const flyEchoTap = ctx.createGain(); flyEchoTap.gain.value = 0.55;
-    const flyPan   = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-
-    flyNoise.connect(flyFlt); flyFlt.connect(flyShelf); flyShelf.connect(flyShaper); flyShaper.connect(flyGain);
+    // 2. External / Bystander THUNDEROUS Doppler Flyover Engine!
+    const flyNoise = ctx.createBufferSource(); flyNoise.buffer = this.noiseBuf; flyNoise.loop = true;
+    const flyFlt = ctx.createBiquadFilter(); flyFlt.type = "bandpass"; flyFlt.frequency.value = 720; flyFlt.Q.value = 0.65;
+    const flySub = ctx.createOscillator(); flySub.type = "sawtooth"; flySub.frequency.value = 76;
+    const flySubFlt = ctx.createBiquadFilter(); flySubFlt.type = "lowpass"; flySubFlt.frequency.value = 220;
+    const flyGain = ctx.createGain(); flyGain.gain.value = 0.0;
+    const flyPan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
+    flyNoise.connect(flyFlt); flyFlt.connect(flyGain);
     flySub.connect(flySubFlt); flySubFlt.connect(flyGain);
-    flyTurb1.connect(flyTurbGain); flyTurb2.connect(flyTurbGain); flyTurbGain.connect(flyGain);
-    if (flyPan) {
-      flyGain.connect(flyPan); flyPan.connect(this.master);
-      flyPan.connect(flyEchoTap); flyEchoTap.connect(planeEchoSend);
-    } else {
-      flyGain.connect(this.master);
-      flyGain.connect(flyEchoTap); flyEchoTap.connect(planeEchoSend);
-    }
-    flyNoise.start(); flySub.start(); flyTurb1.start(); flyTurb2.start();
+    if (flyPan) { flyGain.connect(flyPan); flyPan.connect(this.master); }
+    else { flyGain.connect(this.master); }
+    flyNoise.start(); flySub.start();
 
     this._planeNodes = {
-      jetRoarBuf, satCurve, planeEchoSend,
-      propOsc, propOsc2, propSub, propChugLfo, propChugDepth, propFlt, propGain,
-      jetNoise, jetFlt, jetGain, jetEchoTap,
-      turbOsc, turbOsc2, turbFlt, turbGain,
-      flyNoise, flyFlt, flySub, flySubFlt, flyTurb1, flyTurb2, flyTurbGain, flyGain, flyPan
+      propOsc, propSub, propFlt, propGain,
+      jetNoise, jetFlt, jetGain, turbOsc, turbGain,
+      flyNoise, flyFlt, flySub, flySubFlt, flyGain, flyPan
     };
   }
 
-  // REALISTIC SONIC BOOM SYNTHESIZER:
-  // • Pilot inside aircraft: near-unhearable, heavily muffled pressurized cabin pressure-thump (you outrun your own shockwave!)
-  // • Bystanders on ground / nearby: VIOLENT, SUPER-LOUD double-bang N-Wave sonic boom (Bow Shock + Tail Shock) + rolling canyon thunder!
-  playSonicBoom(intensity = 1.0, pan = 0, isPilotInside = false, mach = 1.2, airframeLen = 18) {
-    if (!this.started || !this.ctx || !this.master || this.muted) return;
-    this._ensurePlaneNodes();
-    const n = this._planeNodes;
-    const ctx = this.ctx;
-    const now = ctx.currentTime;
-    const inten = Math.max(0.05, Math.min(1.55, intensity || 1.0));
-    const clampedPan = Math.max(-0.95, Math.min(0.95, pan || 0));
-
-    if (isPilotInside) {
-      // Near-unhearable pressurized cockpit thump (tiny muffled 58Hz pressure shift + micro-tick)
-      const gCab = ctx.createGain();
-      gCab.gain.setValueAtTime(0.0001, now);
-      gCab.gain.linearRampToValueAtTime(0.055 * inten, now + 0.015);
-      gCab.gain.exponentialRampToValueAtTime(0.0008, now + 0.24);
-      const lpCab = ctx.createBiquadFilter();
-      lpCab.type = "lowpass";
-      lpCab.frequency.setValueAtTime(95, now);
-      const oscCab = ctx.createOscillator();
-      oscCab.type = "sine";
-      oscCab.frequency.setValueAtTime(64, now);
-      oscCab.frequency.exponentialRampToValueAtTime(28, now + 0.22);
-      oscCab.connect(lpCab);
-      lpCab.connect(gCab);
-      gCab.connect(this.master);
-      oscCab.start(now);
-      oscCab.stop(now + 0.26);
-      return;
-    }
-
-    // BYSTANDER N-WAVE DOUBLE SONIC BOOM (Bow Shock + Tail Shock separated by ~80-155ms!)
-    const out = this.weaponBus || this.master;
-    const busIn = ctx.createGain();
-    busIn.gain.value = 1.0;
-    if (ctx.createStereoPanner) {
-      const panner = ctx.createStereoPanner();
-      panner.pan.value = clampedPan;
-      busIn.connect(panner);
-      panner.connect(out);
-      if (n && n.planeEchoSend) {
-        const echoTap = ctx.createGain();
-        echoTap.gain.value = Math.min(1.1, 0.72 * inten);
-        panner.connect(echoTap);
-        echoTap.connect(n.planeEchoSend);
-      }
-    } else {
-      busIn.connect(out);
-      if (n && n.planeEchoSend) {
-        const echoTap = ctx.createGain();
-        echoTap.gain.value = Math.min(1.1, 0.72 * inten);
-        busIn.connect(echoTap);
-        echoTap.connect(n.planeEchoSend);
-      }
-    }
-
-    const shockSep = Math.max(0.075, Math.min(0.165, ((airframeLen || 18) / 165) * (1.28 / Math.max(1.0, mach || 1.15))));
-    const crackCutoff = 480 + Math.min(1.0, inten) * 2600; // Closer = razor-sharp crack; farther = deep muffled thunder!
-
-    const fireNWavePulse = (startT, scale, baseHz) => {
-      // 1. Massive Sub-Bass Overpressure Slam (chest-thumping N-wave pressure step)
-      const sub = ctx.createOscillator();
-      sub.type = "sine";
-      sub.frequency.setValueAtTime(baseHz, startT);
-      sub.frequency.exponentialRampToValueAtTime(17.5, startT + 0.52);
-      const sub2 = ctx.createOscillator();
-      sub2.type = "triangle";
-      sub2.frequency.setValueAtTime(baseHz * 1.48, startT);
-      sub2.frequency.exponentialRampToValueAtTime(24.0, startT + 0.28);
-
-      const subGain = ctx.createGain();
-      subGain.gain.setValueAtTime(0.001, startT);
-      subGain.gain.linearRampToValueAtTime(Math.min(1.85, 1.38 * inten * scale), startT + 0.008);
-      subGain.gain.exponentialRampToValueAtTime(0.001, startT + 0.62);
-
-      const subShp = ctx.createWaveShaper();
-      subShp.curve = n ? n.satCurve : this._makeSaturationCurve(22);
-
-      sub.connect(subShp);
-      sub2.connect(subShp);
-      subShp.connect(subGain);
-      subGain.connect(busIn);
-      sub.start(startT); sub.stop(startT + 0.66);
-      sub2.start(startT); sub2.stop(startT + 0.34);
-
-      // 2. Violent Atmospheric Shockwave Crack (saturated broadband overpressure snap)
-      const noiseSrc = ctx.createBufferSource();
-      noiseSrc.buffer = (n && n.jetRoarBuf) ? n.jetRoarBuf : this._noiseBuffer(1.2);
-      const nOff = Math.random() * 1.4;
-      const nFlt = ctx.createBiquadFilter();
-      nFlt.type = "lowpass";
-      nFlt.frequency.setValueAtTime(crackCutoff * scale, startT);
-      nFlt.frequency.exponentialRampToValueAtTime(140, startT + 0.48);
-      nFlt.Q.value = 1.15;
-
-      const nShp = ctx.createWaveShaper();
-      nShp.curve = n ? n.satCurve : this._makeSaturationCurve(28);
-
-      const nGain = ctx.createGain();
-      nGain.gain.setValueAtTime(0.001, startT);
-      nGain.gain.linearRampToValueAtTime(Math.min(1.75, 1.32 * inten * scale), startT + 0.006);
-      nGain.gain.exponentialRampToValueAtTime(0.001, startT + 0.56);
-
-      noiseSrc.connect(nFlt);
-      nFlt.connect(nShp);
-      nShp.connect(nGain);
-      nGain.connect(busIn);
-      noiseSrc.start(startT, nOff, 0.62);
-    };
-
-    // Iconic DOUBLE BOOM ("BA-BOOM!"): Bow shock + Tail shock!
-    fireNWavePulse(now, 1.0, 108);
-    fireNWavePulse(now + shockSep, 0.88, 86);
-
-    // 3. Long Rolling Valley Thunder Aftermath (lingers 2.4s across hills & water!)
-    const rumbleSrc = ctx.createBufferSource();
-    rumbleSrc.buffer = (n && n.jetRoarBuf) ? n.jetRoarBuf : this._noiseBuffer(2.6);
-    const rFlt = ctx.createBiquadFilter();
-    rFlt.type = "lowpass";
-    rFlt.frequency.setValueAtTime(340 + Math.min(1, inten) * 260, now + 0.05);
-    rFlt.frequency.exponentialRampToValueAtTime(75, now + 2.35);
-    const rGain = ctx.createGain();
-    rGain.gain.setValueAtTime(0.001, now + 0.04);
-    rGain.gain.linearRampToValueAtTime(Math.min(1.15, 0.78 * inten), now + 0.16);
-    rGain.gain.exponentialRampToValueAtTime(0.001, now + 2.45);
-    rumbleSrc.connect(rFlt);
-    rFlt.connect(rGain);
-    rGain.connect(busIn);
-    rumbleSrc.start(now + 0.04, Math.random() * 0.5, 2.5);
-  }
-
-  updatePlaneEngine(plane, camMode = 0, dt = 0.016, camWorldPos = null) {
+  updatePlaneEngine(plane, camMode = 0, dt = 0.016) {
     if (!this.started) return;
     this._ensurePlaneNodes();
     const n = this._planeNodes;
@@ -3331,107 +3380,55 @@ KK.AudioEngine = class AudioEngine {
       n.propGain.gain.setTargetAtTime(0, t, 0.12);
       n.jetGain.gain.setTargetAtTime(0, t, 0.12);
       n.turbGain.gain.setTargetAtTime(0, t, 0.12);
-      n.jetEchoTap.gain.setTargetAtTime(0, t, 0.12);
       return;
     }
 
     const sp = plane.spec || {};
     const thr = Math.max(0, Math.min(1.2, plane.throttle || 0));
-    const spdNorm = Math.min(1.3, (plane.speedKmh || 0) / Math.max(200, sp.maxKmh || 400));
-    const cSound = Math.max(295, 340.3 - 0.004 * Math.max(0, plane.gy || 0));
-    const mach = (plane.speedMs !== undefined ? plane.speedMs : ((plane.speedKmh || 0) / 3.6)) / cSound;
+    const spdNorm = Math.min(1.2, (plane.speedKmh || 0) / Math.max(200, sp.maxKmh || 400));
     const isCockpit = (camMode === 1);
-
-    // REALISTIC SUPERSONIC PILOT ACOUSTICS:
-    // • Inside cockpit above Mach 1: exhaust sound trails behind faster than sound -> eerily smooth, muffled cabin hum!
-    // • Outside chase cam: orbiting AHEAD of the Mach cone drops exhaust into the Supersonic Zone of Silence!
-    let supersonicAtten = 1.0;
-    let supersonicCutoff = 1.0;
-    if (mach > 0.96 && sp.engineType !== "prop") {
-      const mBlend = Math.min(1.0, (mach - 0.96) / 0.12);
-      if (isCockpit) {
-        supersonicAtten = 1.0 - mBlend * 0.48;
-        supersonicCutoff = 1.0 - mBlend * 0.34;
-      } else if (camWorldPos && plane.speedMs > 250) {
-        const rx = camWorldPos.x - (plane.gx || 0);
-        const ry = camWorldPos.y - (plane.gy || 0);
-        const rz = camWorldPos.z - (plane.gz || 0);
-        const rLen = Math.hypot(rx, ry, rz);
-        const vLen = Math.hypot(plane.vx || 0, plane.vy || 0, plane.vz || 0);
-        if (rLen > 2.0 && vLen > 250) {
-          const cosBehind = -((rx * (plane.vx || 0) + ry * (plane.vy || 0) + rz * (plane.vz || 0)) / (rLen * vLen));
-          const coneCos = mach >= 1.01 ? Math.sqrt(Math.max(0, 1.0 - 1.0 / (mach * mach))) : 0.0;
-          // Smooth acoustic transition across the Mach cone wall when panning chase camera around the jet!
-          const coneMargin = cosBehind - coneCos;
-          const inConeFrac = Math.max(0, Math.min(1, (coneMargin + 0.14) / 0.24));
-          supersonicAtten = 0.22 + inConeFrac * 0.78;
-          supersonicCutoff = 0.35 + inConeFrac * 0.65;
-        }
-      }
-    }
-
-    // Inside sealed cockpit = warm muffled helmet sound; Outside chase cam = booming raw thrust + canyon echo!
-    const cabinAtten = (isCockpit ? 0.46 : 0.96) * supersonicAtten;
-    const cutoffMult = (isCockpit ? 0.44 : 1.08) * supersonicCutoff;
+    // Pilot cockpit is cozy & muffled; exterior chase cam opens up the soundstage without hurting ears!
+    const cabinAtten = isCockpit ? 0.56 : 0.92;
+    const cutoffMult = isCockpit ? 0.55 : 1.0;
 
     if (sp.engineType === "prop") {
-      // Deep 9-Cylinder Radial Piston Engine Chug + Propwash Rumble (An-2 / Pelikan)
-      const baseFreq = 28 + thr * 56 + spdNorm * 14;
-      n.propOsc.frequency.setTargetAtTime(baseFreq, t, 0.07);
-      n.propOsc2.frequency.setTargetAtTime(baseFreq * 1.498, t, 0.07);
-      n.propSub.frequency.setTargetAtTime(baseFreq * 0.5, t, 0.07);
-      n.propChugLfo.frequency.setTargetAtTime(9.5 + thr * 22.0, t, 0.08);
-      n.propChugDepth.gain.setTargetAtTime(0.42 - thr * 0.12, t, 0.08);
-      n.propFlt.frequency.setTargetAtTime((160 + thr * 310) * cutoffMult, t, 0.08);
-      n.propGain.gain.setTargetAtTime((0.085 + thr * 0.15) * cabinAtten, t, 0.08);
-
-      // Warm low-end prop blade airflow rush (NOT vacuum hiss!)
-      n.jetFlt.frequency.setTargetAtTime((175 + thr * 260 + spdNorm * 190) * cutoffMult, t, 0.09);
-      n.jetGain.gain.setTargetAtTime((0.025 + thr * 0.065 + spdNorm * 0.055) * cabinAtten, t, 0.09);
-      n.jetEchoTap.gain.setTargetAtTime(isCockpit ? 0.04 : 0.22, t, 0.10);
+      // Warm radial propeller rumble — smooth & pleasant to pilot!
+      const baseFreq = 36 + thr * 68 + spdNorm * 18;
+      n.propOsc.frequency.setTargetAtTime(baseFreq, t, 0.08);
+      n.propSub.frequency.setTargetAtTime(baseFreq * 0.5, t, 0.08);
+      n.propFlt.frequency.setTargetAtTime((210 + thr * 280) * cutoffMult, t, 0.08);
+      n.propGain.gain.setTargetAtTime((0.06 + thr * 0.085) * cabinAtten, t, 0.08);
+      // Soft airflow rush
+      n.jetFlt.frequency.setTargetAtTime(280 + spdNorm * 320, t, 0.1);
+      n.jetGain.gain.setTargetAtTime((0.018 + spdNorm * 0.045) * cabinAtten, t, 0.1);
       n.turbGain.gain.setTargetAtTime(0, t, 0.1);
     } else {
-      // Authentic Turbofan / Afterburner Jet Roar + Sub-Bass Thunder + Dual Compressor Whine!
-      const isAB = (sp.engineType === "afterburner" && thr > 0.85 && (plane.fuel === undefined || plane.fuel > 0));
-      // 1. Sub-bass exhaust rumble
-      n.propOsc.frequency.setTargetAtTime(42 + thr * 38 + (isAB ? 12 : 0), t, 0.09);
-      n.propOsc2.frequency.setTargetAtTime(64 + thr * 56, t, 0.09);
-      n.propSub.frequency.setTargetAtTime(24 + thr * 18, t, 0.09);
-      n.propChugDepth.gain.setTargetAtTime(isAB ? 0.24 : 0.06, t, 0.08);
-      n.propChugLfo.frequency.setTargetAtTime(isAB ? 26.0 : 12.0, t, 0.08);
-      n.propFlt.frequency.setTargetAtTime((125 + thr * 145 + (isAB ? 95 : 0)) * cutoffMult, t, 0.09);
-      n.propGain.gain.setTargetAtTime((0.055 + thr * 0.11 + (isAB ? 0.10 : 0)) * cabinAtten, t, 0.09);
+      // Smooth jet turbine whine + refined cabin roar (no harsh ear-piercing screech!)
+      const isAB = (sp.engineType === "afterburner" && thr > 0.86);
+      n.propOsc.frequency.setTargetAtTime(52 + thr * 44, t, 0.1);
+      n.propSub.frequency.setTargetAtTime(28 + thr * 22, t, 0.1);
+      n.propFlt.frequency.setTargetAtTime((150 + thr * 140) * cutoffMult, t, 0.1);
+      n.propGain.gain.setTargetAtTime((0.04 + thr * 0.07 + (isAB ? 0.045 : 0)) * cabinAtten, t, 0.1);
 
-      // 2. Deep Brown/Pink Jet Exhaust Roar + Afterburner Boom
-      n.jetFlt.frequency.setTargetAtTime((210 + thr * 680 + spdNorm * 340 + (isAB ? 420 : 0)) * cutoffMult, t, 0.07);
-      n.jetGain.gain.setTargetAtTime((0.08 + thr * 0.19 + (isAB ? 0.14 : 0)) * cabinAtten, t, 0.07);
-      n.jetEchoTap.gain.setTargetAtTime(isCockpit ? 0.05 : (0.28 + (isAB ? 0.32 : 0)), t, 0.09);
+      n.jetFlt.frequency.setTargetAtTime((240 + thr * 480 + spdNorm * 220) * cutoffMult, t, 0.08);
+      n.jetGain.gain.setTargetAtTime((0.055 + thr * 0.105 + (isAB ? 0.055 : 0)) * cabinAtten, t, 0.08);
 
-      // 3. Dual-Stage Compressor Turbine Whine (crisp at idle/spool, naturally blended under roar at full AB)
-      const fTurb = 440 + thr * 820 + spdNorm * 140;
-      n.turbOsc.frequency.setTargetAtTime(fTurb, t, 0.10);
-      n.turbOsc2.frequency.setTargetAtTime(fTurb * 1.504, t, 0.10);
-      n.turbFlt.frequency.setTargetAtTime(fTurb * 1.15 * cutoffMult, t, 0.10);
-      n.turbGain.gain.setTargetAtTime((0.024 + thr * 0.032 - (isAB ? 0.012 : 0)) * cabinAtten, t, 0.10);
+      // Gentle turbine spool whistle (kept soft & smooth!)
+      n.turbOsc.frequency.setTargetAtTime(340 + thr * 520, t, 0.12);
+      n.turbGain.gain.setTargetAtTime((0.012 + thr * 0.022) * cabinAtten, t, 0.12);
     }
   }
 
-  // THUNDEROUS EXTERNAL FLYOVER DOPPLER ROAR + TRUE 3D MACH-CONE SONIC BOOM PHYSICS (SUPER LOUD for bystanders!)
-  updateRemotePlaneFlyovers(planesList, listenerPos, listenerRight, dt = 0.016, game = null) {
+  // THUNDEROUS EXTERNAL FLYOVER DOPPLER ROAR for bystanders near any passing plane!
+  updateRemotePlaneFlyovers(planesList, listenerPos, listenerRight, dt = 0.016) {
     if (!this.started) return;
     this._ensurePlaneNodes();
     const n = this._planeNodes;
-    if (!this._sonicConeState) this._sonicConeState = new Map();
-    const nowMs = performance.now();
     if (!n || this.muted || !planesList || planesList.length === 0) {
-      if (n) {
-        n.flyGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.14);
-        n.flyTurbGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.14);
-      }
+      if (n) n.flyGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
       return;
     }
 
-    const activeSonicKeys = new Set();
     let best = null, bestScore = 0;
     for (let i = 0; i < planesList.length; i++) {
       const p = planesList[i];
@@ -3440,167 +3437,38 @@ KK.AudioEngine = class AudioEngine {
       const dy = (p.gy || 0) - listenerPos.y;
       const dz = (p.gz || 0) - listenerPos.z;
       const dist = Math.hypot(dx, dy, dz);
-      if (dist > 3200) continue;
-
-      const vx = p.vx || 0, vy = p.vy || 0, vz = p.vz || 0;
-      const spd = Math.hypot(vx, vy, vz);
+      if (dist > 1400) continue;
+      const spd = Math.hypot(p.vx || 0, p.vy || 0, p.vz || 0);
       const isJet = p.engineType !== "prop";
-      const cSound = Math.max(295, 340.3 - 0.004 * Math.max(0, p.gy || 0));
-      const mach = spd / cSound;
-
-      // TRUE 3D MACH CONE SWEEP DETECTION:
-      // Supersonic jet outruns its own sound! Bystander hears SILENCE ahead of the Mach cone, then
-      // gets HIT by an ear-shattering N-Wave double sonic boom the instant the Mach cone sweeps across them!
-      const sKey = p._sonicKey || p.peerId || p.callsign || `plane_${i}`;
-      activeSonicKeys.add(sKey);
-      let st = this._sonicConeState.get(sKey);
-      if (!st) {
-        st = { insideCone: false, lastBoomMs: 0, wasSupersonic: false };
-        this._sonicConeState.set(sKey, st);
-      }
-
-      let aheadOfMachCone = false;
-      if (mach >= 1.005 && spd > 10 && dist > 6) {
-        // Vector from plane to listener is (-dx, -dy, -dz)
-        // Distance strictly BEHIND the plane along its velocity vector:
-        const vInv = 1.0 / spd;
-        const vhx = vx * vInv, vhy = vy * vInv, vhz = vz * vInv;
-        const dBehind = (dx * vhx + dy * vhy + dz * vhz); // (-(-dx))*vhx = dx*vhx!
-        const cosBehind = dBehind / dist;
-        const coneCos = Math.sqrt(Math.max(0, 1.0 - 1.0 / (mach * mach)));
-        const insideNow = (dBehind > 0 && cosBehind >= coneCos);
-
-        // Trigger violent N-wave sonic boom ONLY on transition from OUTSIDE cone -> INSIDE cone!
-        if (insideNow && !st.insideCone && dist < 2850 && (nowMs - st.lastBoomMs) > 2600) {
-          st.lastBoomMs = nowMs;
-          const dPerp = Math.sqrt(Math.max(0, dist * dist - dBehind * dBehind));
-          const distFade = Math.pow(Math.max(0, 1.0 - dist / 2850), 1.22);
-          const perpBoost = dPerp < 180 ? 1.32 : (dPerp < 420 ? 1.12 : 1.0);
-          const machBoost = 0.88 + Math.min(0.62, (mach - 1.0) * 0.52);
-          const boomInten = Math.min(1.50, distFade * perpBoost * machBoost);
-          if (boomInten > 0.08) {
-            const ux = dx / dist, uz = dz / dist;
-            const pan = listenerRight ? Math.max(-0.95, Math.min(0.95, ux * listenerRight.x + uz * listenerRight.z)) : 0;
-            this.playSonicBoom(boomInten, pan, false, mach, p.length || 18);
-            if (game && game._onBystanderSonicBoom) {
-              game._onBystanderSonicBoom(boomInten, mach, p, dist, dPerp);
-            }
-          }
-        }
-        st.insideCone = insideNow;
-        st.wasSupersonic = true;
-        if (!insideNow) aheadOfMachCone = true;
-      } else {
-        st.insideCone = false;
-        st.wasSupersonic = false;
-      }
-
-      // Ahead of a supersonic jet's Mach cone = eerie Zone of Silence (sound hasn't reached bystander yet!)
-      if (aheadOfMachCone || dist > 2200) continue;
-
-      const score = (1.0 - dist / 2200) * (isJet ? 1.85 : 1.05) * (0.45 + Math.min(1.6, spd / 110));
+      const score = (1.0 - dist / 1400) * (isJet ? 1.6 : 0.9) * (0.4 + Math.min(1.5, spd / 120));
       if (score > bestScore) { bestScore = score; best = { p, dx, dy, dz, dist, spd, isJet }; }
-    }
-    if (this._sonicConeState.size > activeSonicKeys.size + 12) {
-      for (const k of this._sonicConeState.keys()) {
-        if (!activeSonicKeys.has(k)) this._sonicConeState.delete(k);
-      }
     }
 
     const t = this.ctx.currentTime;
     if (!best) {
-      n.flyGain.gain.setTargetAtTime(0, t, 0.14);
-      n.flyTurbGain.gain.setTargetAtTime(0, t, 0.14);
+      n.flyGain.gain.setTargetAtTime(0, t, 0.15);
       return;
     }
 
-    // Real physical Doppler shift: approaching (radialVel < 0) = high screaming shriek; receding = deep booming thunder!
+    // Real Doppler shift: approaching = higher pitch, receding = deep thunderous roar!
     const dist = Math.max(8, best.dist);
     const ux = best.dx / dist, uy = best.dy / dist, uz = best.dz / dist;
     const radialVel = (best.p.vx || 0) * ux + (best.p.vy || 0) * uy + (best.p.vz || 0) * uz;
-    const doppler = Math.max(0.54, Math.min(1.68, 343 / Math.max(115, 343 + radialVel)));
-    const approaching = Math.max(0, Math.min(1, (-radialVel + 25) / 140));
-    const recedingBoost = (radialVel > -15) ? 1.28 : 0.86; // Exhaust cone blasts louder behind & passing overhead!
+    // radialVel < 0 means approaching!
+    const doppler = Math.max(0.58, Math.min(1.55, 340 / Math.max(120, 340 + radialVel * 0.95)));
+    const prox = Math.pow(Math.max(0, 1.0 - dist / 1350), 1.65);
+    const spdFactor = Math.min(1.4, 0.35 + best.spd / 140);
+    // LOUD & AWESOME for bystanders when a warplane buzzes right over them!
+    const gainVal = Math.min(0.88, prox * spdFactor * (best.isJet ? 0.92 : 0.48));
 
-    const prox = Math.pow(Math.max(0, 1.0 - dist / 2200), 1.52);
-    const spdFactor = Math.min(1.55, 0.42 + best.spd / 125);
-    // LOUD, CINEMATIC & EARTH-SHAKING for bystanders when an aircraft screams overhead!
-    const gainVal = Math.min(1.18, prox * spdFactor * recedingBoost * (best.isJet ? 1.22 : 0.72));
-
-    n.flyFlt.frequency.setTargetAtTime((best.isJet ? 1050 : 340) * doppler, t, 0.05);
-    n.flySub.frequency.setTargetAtTime((best.isJet ? 72 : 48) * doppler, t, 0.05);
-    n.flySubFlt.frequency.setTargetAtTime((best.isJet ? 280 : 170) * doppler, t, 0.05);
-    n.flyTurb1.frequency.setTargetAtTime((best.isJet ? 760 : 140) * doppler, t, 0.05);
-    n.flyTurb2.frequency.setTargetAtTime((best.isJet ? 1140 : 210) * doppler, t, 0.05);
-    n.flyTurbGain.gain.setTargetAtTime(best.isJet ? (0.14 + approaching * 0.24) : 0.04, t, 0.06);
-    n.flyGain.gain.setTargetAtTime(gainVal, t, 0.05);
+    n.flyFlt.frequency.setTargetAtTime((best.isJet ? 780 : 320) * doppler, t, 0.06);
+    n.flySub.frequency.setTargetAtTime((best.isJet ? 88 : 54) * doppler, t, 0.06);
+    n.flySubFlt.frequency.setTargetAtTime((best.isJet ? 360 : 180) * doppler, t, 0.06);
+    n.flyGain.gain.setTargetAtTime(gainVal, t, 0.06);
     if (n.flyPan && listenerRight) {
-      const pan = Math.max(-0.95, Math.min(0.95, ux * listenerRight.x + uz * listenerRight.z));
-      n.flyPan.pan.setTargetAtTime(pan, t, 0.05);
+      const pan = Math.max(-0.92, Math.min(0.92, ux * listenerRight.x + uz * listenerRight.z));
+      n.flyPan.pan.setTargetAtTime(pan, t, 0.06);
     }
-  }
-
-  // v21.2 HEAVY ROTARY 20mm–30mm AIRCRAFT AUTOCANNON WITH SUB-PUNCH, CANYON ECHO & DOPPLER!
-  // Replaces thin "slapping/tapping" gun sound with thunderous GSh-301 / M61 Vulcan bark!
-  playPlaneCannon(caliberMm = 30, isCockpit = false, distM = 0, doppler = 1.0) {
-    if (!this.started || !this.ctx || !this.master || this.muted) return;
-    this._ensurePlaneNodes();
-    const n = this._planeNodes;
-    const ctx = this.ctx;
-    const out = this.weaponBus || this.master;
-    const now = ctx.currentTime;
-    const cal = Math.max(20, Math.min(40, caliberMm || 30));
-    const cScale = Math.pow(cal / 25.0, 0.48);
-    const dop = Math.max(0.65, Math.min(1.45, doppler || 1.0));
-    // Much louder for bystanders nearby / exterior view; cleanly muffled inside cockpit!
-    const distAtten = distM > 15 ? Math.pow(Math.max(0, 1.0 - distM / 1500), 1.35) : 1.0;
-    if (distAtten <= 0.02) return;
-    const vol = Math.min(1.55, (isCockpit ? 0.64 : 1.28) * cScale * distAtten);
-
-    // 1. Sub-Bass Shockwave Chest-Punch (110Hz -> 28Hz drop — gives real 30mm weight!)
-    const sub = ctx.createOscillator(); sub.type = "triangle";
-    sub.frequency.setValueAtTime((115 / Math.sqrt(cScale)) * dop, now);
-    sub.frequency.exponentialRampToValueAtTime(26 * dop, now + 0.11 * cScale);
-    const subG = ctx.createGain();
-    subG.gain.setValueAtTime(vol * 1.15, now);
-    subG.gain.exponentialRampToValueAtTime(0.001, now + 0.13 * cScale);
-    sub.connect(subG); subG.connect(out);
-    sub.start(now); sub.stop(now + 0.14 * cScale);
-
-    // 2. Saturated Metallic Rotary Cannon Bark (Hard-clipped sawtooth/square chord -> iconic BRRRT!)
-    const bark = ctx.createOscillator(); bark.type = "sawtooth";
-    bark.frequency.setValueAtTime((175 / Math.sqrt(cScale)) * dop, now);
-    bark.frequency.exponentialRampToValueAtTime(42 * dop, now + 0.095 * cScale);
-    const barkShp = ctx.createWaveShaper(); barkShp.curve = n ? n.satCurve : this._makeSaturationCurve(20);
-    const barkLp = ctx.createBiquadFilter(); barkLp.type = "lowpass";
-    barkLp.frequency.value = isCockpit ? 760 : (1650 * dop);
-    const barkG = ctx.createGain();
-    barkG.gain.setValueAtTime(vol * 0.92, now);
-    barkG.gain.exponentialRampToValueAtTime(0.001, now + 0.11 * cScale);
-    bark.connect(barkShp); barkShp.connect(barkLp); barkLp.connect(barkG);
-    barkG.connect(out);
-    if (n && n.planeEchoSend && !isCockpit) barkG.connect(n.planeEchoSend);
-    bark.start(now); bark.stop(now + 0.12 * cScale);
-
-    // 3. Saturated Supersonic Muzzle Blast + Rolling Canyon Echo Tail!
-    const blastSrc = ctx.createBufferSource();
-    blastSrc.buffer = (n && n.jetRoarBuf) ? n.jetRoarBuf : this._noiseBuffer(0.22);
-    const offset = Math.random() * 1.6;
-    const blastFlt = ctx.createBiquadFilter(); blastFlt.type = "bandpass";
-    blastFlt.frequency.setValueAtTime((isCockpit ? 980 : 1950) * dop, now);
-    blastFlt.frequency.exponentialRampToValueAtTime(240 * dop, now + 0.15 * cScale);
-    blastFlt.Q.value = 0.72;
-    const blastG = ctx.createGain();
-    blastG.gain.setValueAtTime(vol * 1.25, now);
-    blastG.gain.exponentialRampToValueAtTime(0.001, now + 0.18 * cScale);
-    blastSrc.connect(blastFlt); blastFlt.connect(blastG);
-    blastG.connect(out);
-    if (n && n.planeEchoSend) {
-      const eTap = ctx.createGain();
-      eTap.gain.value = isCockpit ? 0.18 : 0.78;
-      blastG.connect(eTap); eTap.connect(n.planeEchoSend);
-    }
-    blastSrc.start(now, offset, 0.22 * cScale);
   }
 
   playLandingGear(extending = true) {
@@ -3828,69 +3696,48 @@ KK.AudioEngine = class AudioEngine {
     osc1.stop(t + dur + 0.02); osc2.stop(t + dur + 0.02);
   }
 
-  // v21.2 REVAMPED PUNCHY HANDHELD FIREARM SYNTH (Saturated Supersonic Crack + Caliber Chest-Thump + Stereo Canyon Echo!)
-  playRealisticGunshot(calMm = 7.62, distMeters = 0, weaponId = null) {
-    if (!this.started || !this.ctx || !this.master || this.muted) return;
-    this._ensurePlaneNodes();
-    const n = this._planeNodes;
-    const ctx = this.ctx;
-    const out = this.weaponBus || this.master;
-    const t = ctx.currentTime;
-    const dist = Math.max(0, distMeters || 0);
-    if (dist > 950) return;
-    const atten = dist > 10 ? Math.pow(Math.max(0, 1.0 - dist / 950), 1.35) : 1.0;
-    const airLpFreq = Math.max(680, 4800 - dist * 4.2);
+  // v20.0 REALISTIC LAYERED GUNFIRE (Supersonic Crack + Low Chest Thump + Open-Air Valley Echo Tail!)
+  playRealisticGunshot(calMm = 7.62, distMeters = 0) {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const atten = Math.max(0.06, Math.min(1.0, 1.0 - (distMeters || 0) / 480));
+    const heavy = calMm >= 12.7;
+    const pistol = calMm <= 9.5 && !heavy;
 
-    const isShotgun = (weaponId === "toz34") || (calMm >= 11.5 && calMm <= 12.6);
-    const isHeavy   = (weaponId === "mosin" || weaponId === "svd" || weaponId === "pkm" || calMm >= 12.7);
-    const isPistol  = (weaponId === "makarov") || (calMm >= 8.5 && calMm <= 9.6 && !isShotgun);
-    const punchScale = isShotgun ? 1.48 : (isHeavy ? 1.28 : (isPistol ? 0.84 : 1.06));
-    const vol = Math.min(1.45, 0.88 * punchScale * atten);
+    // 1. Sharp supersonic muzzle snap
+    if (this.noiseBuf) {
+      const snap = this.ctx.createBufferSource(); snap.buffer = this.noiseBuf;
+      const sf = this.ctx.createBiquadFilter(); sf.type = "bandpass";
+      sf.frequency.value = heavy ? 1400 : (pistol ? 2600 : 2100);
+      sf.Q.value = 1.1;
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime((heavy ? 0.42 : 0.32) * atten, t);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + (heavy ? 0.14 : 0.075));
+      snap.connect(sf); sf.connect(sg); sg.connect(this.weaponBus || this.master);
+      snap.start(t); snap.stop(t + 0.16);
 
-    // 1. Saturated Supersonic Muzzle Crack & Propellant Blast
-    const blastSrc = ctx.createBufferSource();
-    blastSrc.buffer = (n && n.jetRoarBuf) ? n.jetRoarBuf : (this.noiseBuf || this._noiseBuffer(0.24));
-    const off = (n && n.jetRoarBuf) ? (Math.random() * 1.8) : 0;
-    const bp = ctx.createBiquadFilter(); bp.type = "bandpass";
-    bp.frequency.setValueAtTime(Math.min(airLpFreq, isShotgun ? 1250 : (isPistol ? 2650 : (isHeavy ? 1850 : 2250))), t);
-    bp.frequency.exponentialRampToValueAtTime(isShotgun ? 210 : 320, t + (isShotgun ? 0.19 : 0.12));
-    bp.Q.value = isShotgun ? 0.55 : 0.78;
-    const shp = ctx.createWaveShaper(); shp.curve = n ? n.satCurve : this._makeSaturationCurve(22);
-    const sg = ctx.createGain();
-    sg.gain.setValueAtTime(vol * 1.25, t);
-    sg.gain.exponentialRampToValueAtTime(0.001, t + (isShotgun ? 0.22 : (isHeavy ? 0.16 : 0.11)));
-    blastSrc.connect(bp); bp.connect(shp); shp.connect(sg);
-    sg.connect(out);
-    // Feed crisp outdoor canyon echo!
-    if (n && n.planeEchoSend) {
-      const eTap = ctx.createGain();
-      eTap.gain.value = (isShotgun ? 0.72 : (isHeavy ? 0.65 : (isPistol ? 0.36 : 0.52))) * Math.max(0.3, atten);
-      sg.connect(eTap); eTap.connect(n.planeEchoSend);
-    }
-    blastSrc.start(t, off, 0.26);
-
-    // 2. Sharp High-Frequency Supersonic Whip (gives firearms unmistakable crisp rifle crack!)
-    if (this.noiseBuf && dist < 550) {
-      const whip = ctx.createBufferSource(); whip.buffer = this.noiseBuf;
-      const whp = ctx.createBiquadFilter(); whp.type = "highpass";
-      whp.frequency.value = isShotgun ? 1400 : 2400;
-      const wg = ctx.createGain();
-      wg.gain.setValueAtTime(vol * (isPistol ? 0.52 : 0.62), t);
-      wg.gain.exponentialRampToValueAtTime(0.001, t + 0.042);
-      whip.connect(whp); whp.connect(wg); wg.connect(out);
-      whip.start(t); whip.stop(t + 0.05);
+      // 2. Open-air distant valley echo tail
+      const tail = this.ctx.createBufferSource(); tail.buffer = this.noiseBuf;
+      const tf = this.ctx.createBiquadFilter(); tf.type = "lowpass";
+      tf.frequency.setValueAtTime(heavy ? 1100 : 1500, t + 0.04);
+      tf.frequency.exponentialRampToValueAtTime(220, t + (heavy ? 0.72 : 0.46));
+      const tg = this.ctx.createGain();
+      tg.gain.setValueAtTime(0.001, t);
+      tg.gain.linearRampToValueAtTime((heavy ? 0.24 : 0.14) * atten, t + 0.055);
+      tg.gain.exponentialRampToValueAtTime(0.001, t + (heavy ? 0.76 : 0.48));
+      tail.connect(tf); tf.connect(tg); tg.connect(this.weaponBus || this.master);
+      tail.start(t); tail.stop(t + 0.78);
     }
 
-    // 3. Punchy Sub-Bass Chamber Chest-Thump + Metallic Breech Bark!
-    const th = ctx.createOscillator(); th.type = isShotgun ? "triangle" : "sawtooth";
-    th.frequency.setValueAtTime(isShotgun ? 128 : (isHeavy ? 165 : (isPistol ? 225 : 195)), t);
-    th.frequency.exponentialRampToValueAtTime(isShotgun ? 30 : (isHeavy ? 38 : 54), t + (isShotgun ? 0.16 : 0.10));
-    const thLp = ctx.createBiquadFilter(); thLp.type = "lowpass"; thLp.frequency.value = Math.min(airLpFreq, isShotgun ? 520 : 880);
-    const thg = ctx.createGain();
-    thg.gain.setValueAtTime(vol * (isShotgun ? 1.18 : 0.82), t);
-    thg.gain.exponentialRampToValueAtTime(0.001, t + (isShotgun ? 0.18 : 0.11));
-    th.connect(thLp); thLp.connect(thg); thg.connect(out);
-    th.start(t); th.stop(t + (isShotgun ? 0.20 : 0.13));
+    // 3. Punchy low-end breech thump
+    const th = this.ctx.createOscillator(); th.type = "sine";
+    th.frequency.setValueAtTime(heavy ? 135 : (pistol ? 220 : 175), t);
+    th.frequency.exponentialRampToValueAtTime(heavy ? 36 : 52, t + (heavy ? 0.16 : 0.09));
+    const thg = this.ctx.createGain();
+    thg.gain.setValueAtTime((heavy ? 0.38 : 0.26) * atten, t);
+    thg.gain.exponentialRampToValueAtTime(0.001, t + (heavy ? 0.18 : 0.10));
+    th.connect(thg); thg.connect(this.weaponBus || this.master);
+    th.start(t); th.stop(t + 0.20);
   }
 
   // v20.0 SUPERSONIC BULLET WHIZ / CRACK + SHELL-SHOCK TINNITUS RINGING!
@@ -3929,7 +3776,7 @@ KK.AudioEngine = class AudioEngine {
   playWastedSting() {
     if (!this.started || this.muted) return;
     const t = this.ctx.currentTime;
-    // Iconic deep GTA-style dramatic bass drop + cold metallic shimmer
+    // Iconic deep Oblast-style dramatic bass drop + cold metallic shimmer
     const sub = this.ctx.createOscillator(); sub.type = "sine";
     sub.frequency.setValueAtTime(98, t);
     sub.frequency.exponentialRampToValueAtTime(34, t + 1.85);
@@ -3950,7 +3797,7 @@ KK.AudioEngine = class AudioEngine {
     }
   }
 
-  // v19.8 GTA-STYLE PROCEDURAL RADIO STATIONS (Cycle with [N] — Zero Audio Files Needed!)
+  // v19.8 OBLAST-STYLE PROCEDURAL RADIO STATIONS (Cycle with [N] — Zero Audio Files Needed!)
   stepRadioBeat(dt, stationIdx) {
     if (!this.started || this.muted || !stationIdx) return;
     this._radioAccum = (this._radioAccum || 0) + dt;

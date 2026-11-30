@@ -1481,8 +1481,6 @@ KK.BoatManager = class BoatManager {
         this.world.toLocal(this._tmpV.x, this._tmpV.y, this._tmpV.z, this.sharedSpotLight.position);
         this.boatLocalToWorld(b, sm.x, sm.y - 7.5, sm.z + 65, this._tmpT);
         this.world.toLocal(this._tmpT.x, this._tmpT.y, this._tmpT.z, this.sharedSpotTarget.position);
-        this.sharedSpotTarget.updateMatrixWorld();
-        this.sharedSpotLight.updateMatrixWorld();
         this.sharedSpotLight.intensity = 5.2;
       }
 

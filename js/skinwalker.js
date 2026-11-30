@@ -296,22 +296,12 @@ KK.SkinwalkerManager = class SkinwalkerManager {
     const ov = document.getElementById("skinwalker-overlay");
     if (this.spawnCooldown > 0) this.spawnCooldown = Math.max(0, this.spawnCooldown - dt);
 
-    const inPlane = !!(game && ((game.planes && game.planes.activePlane) || game.ridingPlanePeerId));
     const px = vehicle.pos.x, py = vehicle.pos.y, pz = vehicle.pos.z;
     this._updateRemoteAndBroadcast(dt, px, pz, hazards, audio, game);
-    if (inPlane) {
-      this.isGrabbing = false;
-      if (ov) ov.classList.remove("active");
-      if (this.state === "grab" || this.state === "stalk" || this.state === "disguised") {
-        this.state = "dormant";
-        this.mesh.visible = false;
-      }
-      return;
-    }
     const bw = this.world.getBiomeWeights(px, pz);
     const inWoods = (bw.taiga > 0.30 || bw.rust > 0.35);
-    const inSanctuary = (game.clarksonFarm && game.clarksonFarm.isInsideSanctuary(px, pz, 30)) ||
-                        (game.hammondMesa && game.hammondMesa.isInsideSanctuary(px, pz, 30));
+    const inSanctuary = (game.fatApeFarm && game.fatApeFarm.isInsideSanctuary(px, pz, 30)) ||
+                        (game.buttonsMesa && game.buttonsMesa.isInsideSanctuary(px, pz, 30));
 
     if ((this.state === "disguised" || this.state === "stalk" || this.state === "grab") && hazards && hazards.flares) {
       for (const fl of hazards.flares) {
@@ -449,11 +439,11 @@ KK.SkinwalkerManager = class SkinwalkerManager {
 
   _updateRemoteAndBroadcast(dt, px, pz, hazards, audio, game) {
     // 1. Broadcast local Skinwalker state while active (or once on returning dormant)
-    if (game && game.network && game.network.mode !== "offline") {
+    if (game && game.network && game.network.mode !== "offline" && !(game.network.mode === "wss_host" && game.network.hostPeers && game.network.hostPeers.size === 0)) {
       this._netSyncCd = Math.max(0, this._netSyncCd - dt);
       const changed = (this.state !== this._lastNetState);
       if ((this.state !== "dormant" && this._netSyncCd <= 0) || changed) {
-        this._netSyncCd = 0.12;
+        this._netSyncCd = 0.22;
         this._lastNetState = this.state;
         game.network.send({
           type: "skinwalker_sync",

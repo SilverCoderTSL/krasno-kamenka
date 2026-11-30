@@ -1346,9 +1346,9 @@ KK.World = class World {
       [ 1800, -2100], [ 1350,   180]
     ], { width: 7.6, subs: 5 });
 
-    // 2. JAMES MAY'S PUB COMPACT DRIVE-THRU BRANCH (Small loop off the HQ -> Vulkan road — zero dead ends!)
-    if (KK.JAMES_MAY_BAR) {
-      const jb = KK.JAMES_MAY_BAR;
+    // 2. CAPTAIN SLOW'S PUB COMPACT DRIVE-THRU BRANCH (Small loop off the HQ -> Vulkan road — zero dead ends!)
+    if (KK.CAPTAIN_SLOW_BAR) {
+      const jb = KK.CAPTAIN_SLOW_BAR;
       addSmoothRoad([
         [-980, 300], [jb.x + 85, jb.z + 35], [jb.x, jb.z + 22], [jb.x - 95, jb.z + 45], [-1560, 480]
       ], { width: 5.8, subs: 4 });
@@ -1359,9 +1359,9 @@ KK.World = class World {
       [6200, 1150], [9800, -1800], [15600, -1400], [21200, 1400], [24500, 3800]
     ], { width: 5.2, isDirtSpur: true, subs: 5 });
 
-    // 4. SOUTHERN DESERT CANYON BYPASS & HAMMOND'S MESA ACCESS SPUR (Connects Orbital Ring -> Hammond's Mesa -> Gorge Oasis!)
-    if (KK.HAMMOND_MESA) {
-      const hm = KK.HAMMOND_MESA;
+    // 4. SOUTHERN DESERT CANYON BYPASS & BUTTONS' MESA ACCESS SPUR (Connects Orbital Ring -> Buttons' Mesa -> Gorge Oasis!)
+    if (KK.BUTTONS_MESA) {
+      const hm = KK.BUTTONS_MESA;
       addSmoothRoad([
         [1200, 3600], [2400, 8200], [hm.x, hm.z], [4800, 18400], [6200, 25800]
       ], { width: 6.2, subs: 6 });
@@ -1741,6 +1741,27 @@ KK.World = class World {
     return true;
   }
 
+  _getLakeWobble(rv, rIdx, ang) {
+    return rv.isSavannaLake ? (1.0 + 0.055 * Math.sin(ang * 3.0 + rIdx) + 0.035 * Math.cos(ang * 5.0 - rIdx * 1.7)) : 1.0;
+  }
+
+  _getLakeWaterY(rv) {
+    if (rv._cachedWaterY !== undefined) return rv._cachedWaterY;
+    const cY = Math.cos(rv.yaw || 0), sY = Math.sin(rv.yaw || 0);
+    let minRim = this.getBaseHeight(rv.x, rv.z);
+    for (let k = 0; k < 12; k++) {
+      const a = (k / 12) * Math.PI * 2;
+      const lx = Math.cos(a) * rv.rx * 0.98;
+      const lz = Math.sin(a) * rv.rz * 0.98;
+      const wx = rv.x + lx * cY - lz * sY;
+      const wz = rv.z + lx * sY + lz * cY;
+      const bh = this.getBaseHeight(wx, wz);
+      if (bh < minRim) minRim = bh;
+    }
+    rv._cachedWaterY = minRim - 0.45;
+    return rv._cachedWaterY;
+  }
+
   getWaterSurfaceAt(gx, gz) {
     let wy = -9999;
     const rc = this.getRiverChannel(gx, gz);
@@ -1748,11 +1769,14 @@ KK.World = class World {
     for (let i = 0; i < KK.RIVERS.length; i++) {
       const rv = KK.RIVERS[i];
       const dx = gx - rv.x, dz = gz - rv.z;
-      if (Math.abs(dx) > rv.rx + 15 || Math.abs(dz) > rv.rx + 15) continue;
+      const maxR = Math.max(rv.rx, rv.rz) + 25;
+      if (Math.abs(dx) > maxR || Math.abs(dz) > maxR) continue;
       const c = Math.cos(-rv.yaw), s = Math.sin(-rv.yaw);
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
-      if ((lx * lx) / (rv.rx * rv.rx) + (lz * lz) / (rv.rz * rv.rz) < 1.05) {
-        wy = Math.max(wy, this.getBaseHeight(rv.x + rv.rx * 0.9, rv.z) - 0.35);
+      const wob = this._getLakeWobble(rv, i, Math.atan2(lz, lx));
+      const eRx = rv.rx * wob, eRz = rv.rz * wob;
+      if ((lx * lx) / (eRx * eRx) + (lz * lz) / (eRz * eRz) < 1.02) {
+        wy = Math.max(wy, this._getLakeWaterY(rv));
       }
     }
     return wy;
@@ -2712,9 +2736,9 @@ KK.World = class World {
     // ------------------------------------------------------------------------
     const adDefs = [
       [  635,  140, -1.57, "#091524", "#00f0ff", "CROWN OF THE GOLDEN SAVANNA", "BURJ MAHIBA • 828M", "OBSERVATION DECK • SKY-LOUNGE OPEN 24/7"],
-      [ -635,  140,  1.57, "#1b1410", "#ffd166", "STRANDED MOTORING JOURNALISTS", "JAMES MAY'S PUB", "WARM BITTER • CHEESE • ZERO SPEEDING"],
-      [  635, -140, -1.57, "#111f14", "#4ade80", "DIDDLY SQUAT OBLAST", "CLARKSON'S FARM", "CRYPTID-FREE SANCTUARY — MIND THE SHEEP!"],
-      [ -635, -140,  1.57, "#24150e", "#fb923c", "HIGH-ALTITUDE DESERT SANCTUARY", "HAMMOND'S MESA", "SAFE FROM THE ANCIENT SANDWYRM!"],
+      [ -635,  140,  1.57, "#1b1410", "#ffd166", "STRANDED MOTORING JOURNALISTS", "CAPTAIN SLOW'S PUB", "WARM BITTER • CHEESE • ZERO SPEEDING"],
+      [  635, -140, -1.57, "#111f14", "#4ade80", "DIDDLY SQUAT OBLAST", "FAT APE'S FARM", "CRYPTID-FREE SANCTUARY — MIND THE SHEEP!"],
+      [ -635, -140,  1.57, "#24150e", "#fb923c", "HIGH-ALTITUDE DESERT SANCTUARY", "BUTTONS' MESA", "SAFE FROM THE ANCIENT SANDWYRM!"],
       [  140,  635,  3.14, "#0d1b2a", "#38bdf8", "SOUTHERN DEFENSE PACT", "PROJECT EINHEIT", "68M TITAN SHIELD AGAINST THE ABYSS"],
       [ -140,  635,  3.14, "#1a0b24", "#f472b6", "TAX-FREE LUXURY MEGAMALL", "THE MAHIBA MALL", "GOLD SOUK • AQUARIUM • MARINA SKI DOME"],
       [  140, -635,  0.0,  "#18181b", "#facc15", "5.6 KM INTERNATIONAL CIRCUIT", "ZOLOTOY GP CIRCUIT", "FREE PIT GARAGE & CAR WASH ON-SITE!"],
@@ -2743,6 +2767,7 @@ KK.World = class World {
       const im = new THREE.InstancedMesh(bk.geo, bk.mat, cnt);
       for (let i = 0; i < cnt; i++) im.setMatrixAt(i, bk.mats[i]);
       im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = false;
       grp.add(im);
     }
 
@@ -4295,40 +4320,7 @@ KK.World = class World {
       }
     }
 
-    // 4. THREE ELEVATED HIGHWAY EXIT INTERCHANGE OVERPASS BRIDGES (Visual Steel/Concrete Cross-Overpasses!)
-    const interchanges = [
-      { x: -64800, z: 58600, yaw: 0.45, name: "INTERCHANGE EAST — ZOLOTOY / SOLNECHNY" },
-      { x: -66200, z: 64400, yaw: 1.05, name: "INTERCHANGE SOUTH — SAVANNA MARINA" },
-      { x: -72600, z: 59200, yaw: -0.35, name: "INTERCHANGE WEST — STEPPE HYPER-LOGISTICS" }
-    ];
-    for (const ic of interchanges) {
-      const iy = this.getTerrainInfo(ic.x, ic.z, false).height;
-      const ig = new THREE.Group();
-      ig.position.set(ic.x, iy, ic.z);
-      ig.rotation.y = ic.yaw;
-      // Overhead Cross-Expressway Viaduct Span (10.5m clearance so even giant trucks pass cleanly underneath!)
-      const span = new THREE.Mesh(new THREE.BoxGeometry(74, 1.8, 14), matConc);
-      span.position.set(0, 11.0, 0); ig.add(span);
-      const glow = new THREE.Mesh(new THREE.BoxGeometry(72, 0.35, 14.5), matCyan);
-      glow.position.set(0, 10.2, 0); ig.add(glow);
-      for (const px of [-32, -18, 18, 32]) {
-        for (const pz of [-5.2, 5.2]) {
-          const pier = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.15, 16.0, 8), matConc);
-          pier.position.set(px, 3.5, pz); ig.add(pier);
-        }
-      }
-      // Sloped earthen/concrete abutment ramps on both sides of the cross-overpass
-      for (const endS of [-1, 1]) {
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(36, 1.6, 14), matConc);
-        ramp.position.set(endS * 53, 5.5, 0);
-        ramp.rotation.z = -endS * 0.31;
-        ig.add(ramp);
-      }
-      const icSign = this._makeLoreSignMesh(24, 3.4, "#0d1b2a", "#00f0ff",
-        "SAVANNA REGIONAL EXPRESSWAY", ic.name, "MULTI-LEVEL EXIT INTERCHANGE");
-      icSign.position.set(0, 13.8, 7.3); ig.add(icSign);
-      this.rootGroup.add(ig);
-    }
+    // #14 Removed standalone unattached Savanna interchange overpasses so zero bridges lead to/from nowhere!
 
     // Finalize all batched InstancedMeshes for Savanna Highway Infrastructure!
     for (const bk of instMap.values()) {
@@ -4337,6 +4329,7 @@ KK.World = class World {
       const im = new THREE.InstancedMesh(bk.geo, bk.mat, cnt);
       for (let i = 0; i < cnt; i++) im.setMatrixAt(i, bk.mats[i]);
       im.instanceMatrix.needsUpdate = true;
+      im.frustumCulled = false;
       this.rootGroup.add(im);
     }
   }
@@ -4814,7 +4807,7 @@ KK.World = class World {
       addBlackSmokestack(g,  44, -56, 46, 2.2);
 
       const pSign = this._makeLoreSignMesh(48, 8.2, "#0f1c14", "#4ade80",
-        "INDONESIAN ARCHIPELAGO DEFENSE INDUSTRY",
+        "TROPIKAN ARCHIPELAGO DEFENSE INDUSTRY",
         "PT PINDAD ARMOR WORKS",
         "HARIMAU MT & KOMODO 4x4 ASSEMBLY • PULAU BATU API");
       pSign.position.set(0, 32.5, 3.8); g.add(pSign);
@@ -4960,7 +4953,7 @@ KK.World = class World {
 
       } else if (iid === 1 || iid === 4 || (iid >= 6 && iid <= 9)) {
         // ====================================================================
-        // OSTROV TROPIKA, 4 OUTER INDONESIAN ISLES & CORAL CAY: WOODEN STILT JETTY!
+        // OSTROV TROPIKA, 4 OUTER TROPIKAN ISLES & CORAL CAY: WOODEN STILT JETTY!
         // ====================================================================
         const isSmallCay = (iid === 4 || iid === 9);
         const pw = isSmallCay ? 14 : 20, pl = isSmallCay ? 34 : 44;
@@ -5329,71 +5322,43 @@ KK.World = class World {
     return out;
   }
 
-  // v21.2 Tiny zero-dependency BufferGeometry merger for multi-tier tree crowns (3x fewer draw calls!)
-  _mergeSimpleGeos(geos) {
-    let totalVerts = 0;
-    const nonIdx = [];
-    for (let i = 0; i < geos.length; i++) {
-      const g = geos[i].index ? geos[i].toNonIndexed() : geos[i];
-      nonIdx.push(g);
-      totalVerts += g.attributes.position.count;
-    }
-    const pos = new Float32Array(totalVerts * 3);
-    const nrm = new Float32Array(totalVerts * 3);
-    let off = 0;
-    for (let i = 0; i < nonIdx.length; i++) {
-      const g = nonIdx[i];
-      const pArr = g.attributes.position.array;
-      pos.set(pArr, off);
-      if (g.attributes.normal) nrm.set(g.attributes.normal.array, off);
-      off += pArr.length;
-      if (g !== geos[i]) g.dispose();
-    }
-    const out = new THREE.BufferGeometry();
-    out.setAttribute("position", new THREE.BufferAttribute(pos, 3));
-    out.setAttribute("normal", new THREE.BufferAttribute(nrm, 3));
-    out.computeBoundingSphere();
-    return out;
-  }
-
   _initSharedAssets() {
-    // Per-pixel matte MeshPhongMaterial (shininess 0) on terrain & ground structures: eliminates 4m vertex light-jitter from headlights/spotlights while staying faster than PBR!
-    this.matTerrain = new THREE.MeshPhongMaterial({ vertexColors: true, shininess: 0, specular: 0x000000 });
-    this.matWood = new THREE.MeshPhongMaterial({ color: 0x6b4c30, shininess: 0, specular: 0x000000 });
-    this.matWoodDark = new THREE.MeshPhongMaterial({ color: 0x45301d, shininess: 0, specular: 0x000000 });
+    this.matTerrain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.04 });
+    this.matWood = new THREE.MeshStandardMaterial({ color: 0x6b4c30, roughness: 0.92 });
+    this.matWoodDark = new THREE.MeshStandardMaterial({ color: 0x45301d, roughness: 0.95 });
     this.matRustSteel = new THREE.MeshStandardMaterial({ color: 0x5c3a2b, roughness: 0.78, metalness: 0.45 });
-    this.matConcrete = new THREE.MeshPhongMaterial({ color: 0x7b7e7c, shininess: 0, specular: 0x000000 });
+    this.matConcrete = new THREE.MeshStandardMaterial({ color: 0x7b7e7c, roughness: 0.9 });
     this.matRoof = new THREE.MeshStandardMaterial({ color: 0x3b484f, roughness: 0.7, metalness: 0.35 });
     this.matGaragePad = new THREE.MeshStandardMaterial({ color: 0xe6b800, emissive: 0x4a3800, roughness: 0.6 });
     this.matDockPad = new THREE.MeshStandardMaterial({ color: 0x2c9c69, emissive: 0x0f3b26, roughness: 0.6 });
-    this.matTrunk = new THREE.MeshLambertMaterial({ color: 0x4a3525 });
-    this.matPine = new THREE.MeshLambertMaterial({ color: 0x1e3f28 });
-    this.matSnowPine = new THREE.MeshLambertMaterial({ color: 0x9ab0b8 });
-    this.matCactus = new THREE.MeshLambertMaterial({ color: 0x2f6b3c });
-    this.matRock = new THREE.MeshPhongMaterial({ color: 0x5c5d5a, shininess: 0, specular: 0x000000 });
-    this.matSandRock = new THREE.MeshPhongMaterial({ color: 0x9c6e46, shininess: 0, specular: 0x000000 });
+    this.matTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.95 });
+    this.matPine = new THREE.MeshStandardMaterial({ color: 0x1e3f28, roughness: 0.9 });
+    this.matSnowPine = new THREE.MeshStandardMaterial({ color: 0x9ab0b8, roughness: 0.88 });
+    this.matCactus = new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: 0.9 });
+    this.matRock = new THREE.MeshStandardMaterial({ color: 0x5c5d5a, roughness: 0.92 });
+    this.matSandRock = new THREE.MeshStandardMaterial({ color: 0x9c6e46, roughness: 0.92 });
     this.matObsidian = new THREE.MeshStandardMaterial({ color: 0x222026, emissive: 0x2a0802, roughness: 0.65, metalness: 0.25 });
     // v15.0 New Biome Materials (Tropical Palm, Golden Savanna Acacia, Arctic Glacier Spire!)
-    this.matPalmTrunk = new THREE.MeshLambertMaterial({ color: 0x7a5c3e });
-    this.matPalmLeaf  = new THREE.MeshLambertMaterial({ color: 0x1e8a3c, side: THREE.DoubleSide });
-    this.matAcaciaLeaf = new THREE.MeshLambertMaterial({ color: 0x6f7d2c });
-    this.matAcaciaBark = new THREE.MeshLambertMaterial({ color: 0x5c4732 });
+    this.matPalmTrunk = new THREE.MeshStandardMaterial({ color: 0x7a5c3e, roughness: 0.94 });
+    this.matPalmLeaf  = new THREE.MeshStandardMaterial({ color: 0x1e8a3c, roughness: 0.78, side: THREE.DoubleSide });
+    this.matAcaciaLeaf = new THREE.MeshStandardMaterial({ color: 0x6f7d2c, roughness: 0.88 });
+    this.matAcaciaBark = new THREE.MeshStandardMaterial({ color: 0x5c4732, roughness: 0.96 });
     this.matGlacierIce = new THREE.MeshStandardMaterial({ color: 0xbce6ff, emissive: 0x123854, roughness: 0.28, metalness: 0.15 });
     this.geoPalmSeg = new THREE.CylinderGeometry(0.18, 0.26, 2.8, 6);
     this.geoPalmFrond = new THREE.BoxGeometry(0.62, 0.06, 3.6);
-    this.matBanyanBark = new THREE.MeshLambertMaterial({ color: 0x5c422c });
-    this.matBanyanLeaf = new THREE.MeshLambertMaterial({ color: 0x146b2e });
-    this.matBamboo     = new THREE.MeshLambertMaterial({ color: 0x6ba832 });
-    this.matFern       = new THREE.MeshLambertMaterial({ color: 0x228b3b, side: THREE.DoubleSide });
+    this.matBanyanBark = new THREE.MeshStandardMaterial({ color: 0x5c422c, roughness: 0.95 });
+    this.matBanyanLeaf = new THREE.MeshStandardMaterial({ color: 0x146b2e, roughness: 0.84 });
+    this.matBamboo     = new THREE.MeshStandardMaterial({ color: 0x6ba832, roughness: 0.72 });
+    this.matFern       = new THREE.MeshStandardMaterial({ color: 0x228b3b, roughness: 0.86, side: THREE.DoubleSide });
     this.geoBanyanTop  = new THREE.DodecahedronGeometry(3.4, 0);
     this.geoBambooStalk = new THREE.CylinderGeometry(0.11, 0.14, 9.5, 5);
     this.geoFernBush   = new THREE.ConeGeometry(1.5, 1.8, 5);
     this.geoAcaciaCanopy = new THREE.CylinderGeometry(3.8, 2.2, 0.95, 8);
     this.geoIceSpire = new THREE.ConeGeometry(1.1, 7.8, 6);
     // v15.0.2 Savanna Golden Tall Grass Tufts & Red-Clay Termite Mounds!
-    this.matSavGrass  = new THREE.MeshLambertMaterial({ color: 0xd9b842, side: THREE.DoubleSide });
-    this.matSavGrass2 = new THREE.MeshLambertMaterial({ color: 0xb8962e, side: THREE.DoubleSide });
-    this.matTermite   = new THREE.MeshLambertMaterial({ color: 0x9c5a34 });
+    this.matSavGrass  = new THREE.MeshStandardMaterial({ color: 0xd9b842, roughness: 0.92, side: THREE.DoubleSide });
+    this.matSavGrass2 = new THREE.MeshStandardMaterial({ color: 0xb8962e, roughness: 0.94, side: THREE.DoubleSide });
+    this.matTermite   = new THREE.MeshStandardMaterial({ color: 0x9c5a34, roughness: 0.96 });
     this.geoSavGrass  = new THREE.ConeGeometry(0.68, 1.45, 5);
     this.geoTermite   = new THREE.ConeGeometry(1.15, 2.8, 7);
     this.matWater = new THREE.MeshStandardMaterial({ color: 0x1b6278, roughness: 0.18, metalness: 0.22, transparent: true, opacity: 0.76, side: THREE.DoubleSide });
@@ -5408,22 +5373,19 @@ KK.World = class World {
     this.geoPine2.translate(0, 15.2, 0);
     this.geoPine3 = new THREE.ConeGeometry(1.9, 6.4, 7);
     this.geoPine3.translate(0, 19.6, 0);
-    // v21.2 Merged single-draw-call multi-tier crowns (cuts ~180 chunk draw calls with identical 3D silhouette!)
-    this.geoPineMerged = this._mergeSimpleGeos([this.geoPine1, this.geoPine2, this.geoPine3]);
-    this.geoSnowPineMerged = this._mergeSimpleGeos([this.geoPine1, this.geoPine2]);
 
     // v18.5 PLETHORA VARIETY OF 12+ BIOME TREE SPECIES (All Instanced @ 60 FPS!)
-    this.matBirchBark   = new THREE.MeshLambertMaterial({ color: 0xe6e8e4 });
-    this.matBirchLeaf   = new THREE.MeshLambertMaterial({ color: 0x6ea83b });
-    this.matOakBark     = new THREE.MeshLambertMaterial({ color: 0x4e3927 });
-    this.matOakLeaf     = new THREE.MeshLambertMaterial({ color: 0xb86424 }); // Warm russet-amber autumn oak!
-    this.matOakLeafGrn  = new THREE.MeshLambertMaterial({ color: 0x3b6e32 }); // Deep summer broadleaf oak!
-    this.matLarchLeaf   = new THREE.MeshLambertMaterial({ color: 0xd9a82b }); // Siberian golden larch!
-    this.matFlameLeaf   = new THREE.MeshLambertMaterial({ color: 0xd93829 }); // Tropical Royal Poinciana / Flame tree!
-    this.matBaobabBark  = new THREE.MeshLambertMaterial({ color: 0x7a6554 });
-    this.matBaobabLeaf  = new THREE.MeshLambertMaterial({ color: 0x4f752b });
-    this.matCypressLeaf = new THREE.MeshLambertMaterial({ color: 0x2d5938 });
-    this.matDeadWood    = new THREE.MeshLambertMaterial({ color: 0x38312d });
+    this.matBirchBark   = new THREE.MeshStandardMaterial({ color: 0xe6e8e4, roughness: 0.88 });
+    this.matBirchLeaf   = new THREE.MeshStandardMaterial({ color: 0x6ea83b, roughness: 0.82 });
+    this.matOakBark     = new THREE.MeshStandardMaterial({ color: 0x4e3927, roughness: 0.96 });
+    this.matOakLeaf     = new THREE.MeshStandardMaterial({ color: 0xb86424, roughness: 0.84 }); // Warm russet-amber autumn oak!
+    this.matOakLeafGrn  = new THREE.MeshStandardMaterial({ color: 0x3b6e32, roughness: 0.86 }); // Deep summer broadleaf oak!
+    this.matLarchLeaf   = new THREE.MeshStandardMaterial({ color: 0xd9a82b, roughness: 0.84 }); // Siberian golden larch!
+    this.matFlameLeaf   = new THREE.MeshStandardMaterial({ color: 0xd93829, roughness: 0.78 }); // Tropical Royal Poinciana / Flame tree!
+    this.matBaobabBark  = new THREE.MeshStandardMaterial({ color: 0x7a6554, roughness: 0.95 });
+    this.matBaobabLeaf  = new THREE.MeshStandardMaterial({ color: 0x4f752b, roughness: 0.88 });
+    this.matCypressLeaf = new THREE.MeshStandardMaterial({ color: 0x2d5938, roughness: 0.86 });
+    this.matDeadWood    = new THREE.MeshStandardMaterial({ color: 0x38312d, roughness: 0.96 });
     this.geoBirchTrunk  = new THREE.CylinderGeometry(0.18, 0.28, 12.0, 6);
     this.geoBirchTrunk.translate(0, 6.0, 0);
     this.geoBroadCrown  = new THREE.DodecahedronGeometry(3.2, 1);
@@ -5440,20 +5402,19 @@ KK.World = class World {
     this.geoRock = new THREE.DodecahedronGeometry(1.0, 0);
 
     // Breakable Roadside Fence Geometries & Materials (Wood Ranch Fence + Metal Highway Guardrail!)
-    this.matFenceWood  = new THREE.MeshLambertMaterial({ color: 0x7c5838 });
+    this.matFenceWood  = new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.92 });
     this.matFenceMetal = new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.45, metalness: 0.65 });
-    this.matBrokenSlab = new THREE.MeshLambertMaterial({ color: 0x5c5f61 });
+    this.matBrokenSlab = new THREE.MeshStandardMaterial({ color: 0x5c5f61, roughness: 0.92 });
     this.geoFencePost  = new THREE.BoxGeometry(0.16, 1.35, 0.16);
-    // v21.2 Single-draw-call Instanced Ground Wildflowers (color-tinted via setColorAt!)
+    // v17.5 Zero-FPS-Hit Instanced Ground Wildflowers (Taiga, Valley, Savanna & Tropics!)
     this.geoFlowerStem  = new THREE.BoxGeometry(0.06, 0.32, 0.06);
     this.geoFlowerPetal = new THREE.DodecahedronGeometry(0.18, 0);
-    this.matFlowerStem  = new THREE.MeshLambertMaterial({ color: 0x3b6e34 });
-    this.matFlowerPetal = new THREE.MeshLambertMaterial({ color: 0xffffff });
-    this.matFlPurple    = new THREE.MeshLambertMaterial({ color: 0xa855f7 });
-    this.matFlBlue      = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
-    this.matFlYellow    = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
-    this.matFlWhite     = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
-    this.matFlRed       = new THREE.MeshLambertMaterial({ color: 0xf43f5e });
+    this.matFlowerStem  = new THREE.MeshStandardMaterial({ color: 0x3b6e34, roughness: 0.92 });
+    this.matFlPurple    = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.72 });
+    this.matFlBlue      = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.72 });
+    this.matFlYellow    = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.70 });
+    this.matFlWhite     = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
+    this.matFlRed       = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.68 });
     this.geoFenceRailW = new THREE.BoxGeometry(5.6, 0.14, 0.10);
     this.geoGuardRail  = new THREE.BoxGeometry(5.8, 0.34, 0.14);
     this.geoBrokenSlab = new THREE.BoxGeometry(3.4, 0.35, 2.2);
@@ -5479,7 +5440,7 @@ KK.World = class World {
       let landH = seaL + 8.0 + macro + detail;
 
       if (isl.biome === "tropical") {
-        // Very mountainous Indonesian jungle highlands + 2 dramatic volcanoes (Gunung Api + Gunung Danau crater lake!)
+        // Very mountainous Tropikan jungle highlands + 2 dramatic volcanoes (Gunung Api + Gunung Danau crater lake!)
         landH += Math.pow(ridge, 1.38) * (isl.peakH || 155) * 1.45 * mask;
         if (isl.id === 1 && KK.TROPIKA_VOLCANOES) {
           for (const v of KK.TROPIKA_VOLCANOES) {
@@ -5503,26 +5464,6 @@ KK.World = class World {
       } else if (isl.biome === "arctic") {
         // Dramatic jagged alpine glacier peaks + frozen coastal ice shelf!
         landH += Math.pow(ridge, 1.65) * (isl.peakH || 210) * mask + 14 * mask;
-      } else if (isl.isFortress) {
-        // v21.2 BASTION-140 ROGUE AI FORTRESS ISLAND:
-        // Steep armored basalt cliffs + tiered defensive rim + flat central citadel plateau & southern landing cove!
-        const fdx = gx - isl.cx, fdz = gz - isl.cz;
-        const rDist = Math.hypot(fdx, fdz);
-        const rNorm = rDist / Math.max(1, isl.rx);
-        const targetPlateau = (KK.AI_FORTRESS && KK.AI_FORTRESS.plateauY !== undefined) ? KK.AI_FORTRESS.plateauY : 22.0;
-        // Gentle southern amphibious beach ramp (fdz > 0, |fdx| < 260) so ships/boats can land vehicles & troops!
-        const inRamp = (fdz > 350 && Math.abs(fdx) < 280);
-        if (rNorm < 0.78) {
-          const innerFlat = Math.max(0, Math.min(1, (0.78 - rNorm) / 0.20));
-          const rimRidge = (rNorm > 0.44 && rNorm < 0.74) ? Math.sin(((rNorm - 0.44) / 0.30) * Math.PI) * 14.0 : 0;
-          landH = targetPlateau + rimRidge * (inRamp ? 0.08 : 1.0) + (ridge - 0.5) * 3.5 * (1.0 - innerFlat);
-          if (inRamp && fdz > 850) {
-            const rampT = Math.max(0, Math.min(1, (fdz - 850) / 920));
-            landH = landH * (1 - rampT) + (KK.SEA_LEVEL + 1.2) * rampT;
-          }
-        } else {
-          landH = targetPlateau * Math.max(0.15, mask) + Math.pow(ridge, 1.5) * 18 * mask;
-        }
       } else if (isl.biome === "radioactive") {
         // Bleak Chernobyl-style coastal wasteland plateau on Site-140 Black Rock!
         landH += Math.pow(ridge, 1.8) * (isl.peakH || 58) * mask + 14 * mask;
@@ -5587,15 +5528,15 @@ KK.World = class World {
         tz._baseH = sampleRingAvg(tz.cx, tz.cz, Math.max(tz.rx, tz.rz) * 0.75);
       }
     }
-    if (KK.CLARKSON_FARM) {
-      const cf = KK.CLARKSON_FARM;
+    if (KK.FAT_APE_FARM) {
+      const cf = KK.FAT_APE_FARM;
       let fH = sampleRingAvg(cf.x, cf.z, cf.radius * 0.78);
       const rcF = this.getRiverChannel(cf.x, cf.z);
       if (rcF.seg && rcF.dist < cf.radius + 80) fH = Math.max(fH, rcF.waterY + 2.8);
       cf._baseH = fH;
     }
-    if (KK.JAMES_MAY_BAR) {
-      const jb = KK.JAMES_MAY_BAR;
+    if (KK.CAPTAIN_SLOW_BAR) {
+      const jb = KK.CAPTAIN_SLOW_BAR;
       let bH = sampleRingAvg(jb.x, jb.z, jb.radius * 0.85);
       const rcB = this.getRiverChannel(jb.x, jb.z);
       if (rcB.seg && rcB.dist < jb.radius + 80) bH = Math.max(bH, rcB.waterY + 2.6);
@@ -5610,8 +5551,8 @@ KK.World = class World {
         a._baseH = Math.max((KK.SEA_LEVEL || -32) + 4.0, sampleRingAvg(a.x, a.z, 38));
       }
     }
-    if (KK.HAMMOND_MESA) {
-      const hm = KK.HAMMOND_MESA;
+    if (KK.BUTTONS_MESA) {
+      const hm = KK.BUTTONS_MESA;
       hm._baseH = sampleRingAvg(hm.x, hm.z, hm.radius * 0.9) + (hm.mesaHeightAdd || 16);
     }
     if (KK.SAVANNA_REFINERIES) {
@@ -5797,8 +5738,8 @@ KK.World = class World {
       h = h * (1 - tzInfo.blend) + tzInfo.targetY * tzInfo.blend;
     }
 
-    if (KK.CLARKSON_FARM && KK.CLARKSON_FARM._baseH !== undefined) {
-      const cf = KK.CLARKSON_FARM;
+    if (KK.FAT_APE_FARM && KK.FAT_APE_FARM._baseH !== undefined) {
+      const cf = KK.FAT_APE_FARM;
       const dF = Math.hypot(gx - cf.x, gz - cf.z);
       if (dF < cf.radius + 75) {
         const blend = dF < cf.radius - 10 ? 1.0 : Math.max(0, 1.0 - (dF - (cf.radius - 10)) / 85.0);
@@ -5806,8 +5747,8 @@ KK.World = class World {
         h = h * (1 - s) + cf._baseH * s;
       }
     }
-    if (KK.JAMES_MAY_BAR && KK.JAMES_MAY_BAR._baseH !== undefined) {
-      const jb = KK.JAMES_MAY_BAR;
+    if (KK.CAPTAIN_SLOW_BAR && KK.CAPTAIN_SLOW_BAR._baseH !== undefined) {
+      const jb = KK.CAPTAIN_SLOW_BAR;
       const dB = Math.hypot(gx - jb.x, gz - jb.z);
       if (dB < jb.radius + 55) {
         const blend = dB < jb.radius - 6 ? 1.0 : Math.max(0, 1.0 - (dB - (jb.radius - 6)) / 61.0);
@@ -5815,8 +5756,8 @@ KK.World = class World {
         h = h * (1 - s) + jb._baseH * s;
       }
     }
-    if (KK.HAMMOND_MESA && KK.HAMMOND_MESA._baseH !== undefined) {
-      const hm = KK.HAMMOND_MESA;
+    if (KK.BUTTONS_MESA && KK.BUTTONS_MESA._baseH !== undefined) {
+      const hm = KK.BUTTONS_MESA;
       const dx = gx - hm.x, dz = gz - hm.z;
       const dH = Math.hypot(dx, dz);
       // Wide gentle driveable North access ramp (dz < 0, |dx| < 26) up onto the +16m rock mesa!
@@ -6388,9 +6329,9 @@ KK.World = class World {
       surface = tarmac.onKerb ? "kerb" : (tarmac.onCenterLine ? "tarmac_line" : "race_tarmac");
     }
 
-    // 2B2. Richard Hammond's Solid Rock Desert Mesa (Sandwyrm-Proof!)
-    if (KK.HAMMOND_MESA) {
-      const hm = KK.HAMMOND_MESA;
+    // 2B2. Buttons' Solid Rock Desert Mesa (Sandwyrm-Proof!)
+    if (KK.BUTTONS_MESA) {
+      const hm = KK.BUTTONS_MESA;
       const dHm = Math.hypot(gx - hm.x, gz - hm.z);
       if (dHm < hm.radius + 10) {
         surface = "rock";
@@ -6410,20 +6351,45 @@ KK.World = class World {
       }
     }
 
-    // 3. Isolated River Fords
+    // 3. Isolated River Fords & Smooth Contoured Zolotoy Savanna Oasis Lakes (#15)
     for (let i = 0; i < KK.RIVERS.length; i++) {
       const rv = KK.RIVERS[i];
       const dx = gx - rv.x, dz = gz - rv.z;
-      if (Math.abs(dx) > rv.rx + 40 || Math.abs(dz) > rv.rx + 40) continue;
+      const maxR = Math.max(rv.rx, rv.rz) * 1.45 + 35;
+      if (Math.abs(dx) > maxR || Math.abs(dz) > maxR) continue;
       const c = Math.cos(-rv.yaw), s = Math.sin(-rv.yaw);
       const lx = dx * c - dz * s, lz = dx * s + dz * c;
-      const norm = (lx * lx) / (rv.rx * rv.rx) + (lz * lz) / (rv.rz * rv.rz);
-      if (norm < 1.35) {
-        const bankH = this.getBaseHeight(rv.x + rv.rx * 0.9, rv.z);
-        const bedDrop = Math.max(0, 1 - norm / 1.15) * (rv.depth + 0.5) * (1.0 - abutSuppress);
-        h -= bedDrop;
-        waterSurfaceY = Math.max(waterSurfaceY, bankH - 0.35);
-        if (h < waterSurfaceY && abutSuppress < 0.5) { waterDepth = Math.max(waterDepth, waterSurfaceY - h); surface = "mud"; }
+      const angL = Math.atan2(lz, lx);
+      const wobble = this._getLakeWobble(rv, i, angL);
+      const effRx = rv.rx * wobble, effRz = rv.rz * wobble;
+      const norm = (lx * lx) / (effRx * effRx) + (lz * lz) / (effRz * effRz);
+      if (norm < 1.65) {
+        const lakeY = this._getLakeWaterY(rv);
+        if (rv.isSavannaLake) {
+          const distF = Math.sqrt(norm);
+          if (distF < 1.28) {
+            const blend = distF <= 0.88 ? 1.0 : Math.max(0, 1.0 - (distF - 0.88) / 0.40);
+            const sm = blend * blend * (3.0 - 2.0 * blend);
+            const targetH = distF < 0.94
+              ? (lakeY - Math.pow(Math.max(0, 1.0 - distF / 0.94), 0.72) * (rv.depth + 0.6))
+              : (lakeY + 0.35 + (distF - 0.94) * 3.2);
+            const effSm = sm * (1.0 - abutSuppress);
+            h = h * (1.0 - effSm) + targetH * effSm;
+            if (distF >= 0.86 && distF <= 1.14 && abutSuppress < 0.5) surface = "sand";
+          }
+          if (norm < 1.04) {
+            waterSurfaceY = Math.max(waterSurfaceY, lakeY);
+            if (h < lakeY && abutSuppress < 0.5) {
+              waterDepth = Math.max(waterDepth, lakeY - h);
+              surface = (waterDepth < 0.55) ? "sand" : "mud";
+            }
+          }
+        } else if (norm < 1.35) {
+          const bedDrop = Math.max(0, 1 - norm / 1.15) * (rv.depth + 0.5) * (1.0 - abutSuppress);
+          h -= bedDrop;
+          waterSurfaceY = Math.max(waterSurfaceY, lakeY);
+          if (h < waterSurfaceY && abutSuppress < 0.5) { waterDepth = Math.max(waterDepth, waterSurfaceY - h); surface = "mud"; }
+        }
       }
     }
 
@@ -6960,7 +6926,7 @@ KK.World = class World {
   }
 
   // ==========================================================================
-  // v18.2 OSTROV TROPIKA TERRACED INDONESIAN RICE PADDYFIELDS (SAWAH)!
+  // v18.2 OSTROV TROPIKA TERRACED TROPIKAN RICE PADDYFIELDS (SAWAH)!
   // ==========================================================================
   _buildTropikaPaddyfields() {
     if (!KK.TROPIKA_PADDYFIELDS || !KK.TROPIKA_PADDYFIELDS.length) return;
@@ -7023,12 +6989,12 @@ KK.World = class World {
       if (riceMatricesGr.length > 0) {
         const imG = new THREE.InstancedMesh(riceGeo, matRiceGr, riceMatricesGr.length);
         for (let i = 0; i < riceMatricesGr.length; i++) imG.setMatrixAt(i, riceMatricesGr[i]);
-        imG.instanceMatrix.needsUpdate = true; grp.add(imG);
+        imG.instanceMatrix.needsUpdate = true; imG.frustumCulled = false; grp.add(imG);
       }
       if (riceMatricesGd.length > 0) {
         const imD = new THREE.InstancedMesh(riceGeo, matRiceGd, riceMatricesGd.length);
         for (let i = 0; i < riceMatricesGd.length; i++) imD.setMatrixAt(i, riceMatricesGd[i]);
-        imD.instanceMatrix.needsUpdate = true; grp.add(imD);
+        imD.instanceMatrix.needsUpdate = true; imD.frustumCulled = false; grp.add(imD);
       }
 
       const hx = tierW * 0.5 + 7.5, hz = 0;
@@ -7704,22 +7670,26 @@ KK.World = class World {
             const imR = new THREE.InstancedMesh(geoTire, matRedGP, redTireMats.length);
             for (let k = 0; k < redTireMats.length; k++) imR.setMatrixAt(k, redTireMats[k]);
             imR.instanceMatrix.needsUpdate = true;
+            imR.frustumCulled = false;
             tGrp.add(imR);
           }
           if (whtTireMats.length > 0) {
             const imW = new THREE.InstancedMesh(geoTire, matWhtGP, whtTireMats.length);
             for (let k = 0; k < whtTireMats.length; k++) imW.setMatrixAt(k, whtTireMats[k]);
             imW.instanceMatrix.needsUpdate = true;
+            imW.frustumCulled = false;
             tGrp.add(imW);
           }
           if (treeTrunkMats.length > 0) {
             const imT = new THREE.InstancedMesh(this.geoPalmSeg, this.matAcaciaBark, treeTrunkMats.length);
             for (let k = 0; k < treeTrunkMats.length; k++) imT.setMatrixAt(k, treeTrunkMats[k]);
             imT.instanceMatrix.needsUpdate = true;
+            imT.frustumCulled = false;
             tGrp.add(imT);
             const imC = new THREE.InstancedMesh(this.geoAcaciaCanopy, this.matAcaciaLeaf, treeCanopyMats.length);
             for (let k = 0; k < treeCanopyMats.length; k++) imC.setMatrixAt(k, treeCanopyMats[k]);
             imC.instanceMatrix.needsUpdate = true;
+            imC.frustumCulled = false;
             tGrp.add(imC);
           }
         }
@@ -8260,32 +8230,53 @@ KK.World = class World {
       this.waterMeshes.push(ribbon);
     }
 
-    // 2. Isolated Oasis/Swamp Water Fords & Zolotoy Savanna Lakes!
-    for (const rv of KK.RIVERS) {
-      const wy = this.getBaseHeight(rv.x + rv.rx * 0.9, rv.z) - 0.35;
+    // 2. Isolated Oasis/Swamp Water Fords & Organic Contoured Zolotoy Savanna Lakes (#15)
+    for (let rIdx = 0; rIdx < KK.RIVERS.length; rIdx++) {
+      const rv = KK.RIVERS[rIdx];
+      const wy = this._getLakeWaterY(rv);
+      const cY = Math.cos(rv.yaw || 0), sY = Math.sin(rv.yaw || 0);
       if (rv.isSavannaLake) {
         const lGrp = new THREE.Group();
-        for (let k = 0; k < 22; k++) {
-          const ang = (k / 22) * Math.PI * 2;
-          const sx = rv.x + Math.cos(ang) * (rv.rx * 1.06);
-          const sz = rv.z + Math.sin(ang) * (rv.rz * 1.06);
-          const sy = this.getBaseHeight(sx, sz);
-          if (k % 2 === 0) {
-            const trk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 4.8, 6), this.matAcaciaBark);
-            trk.position.set(sx, sy + 2.4, sz); lGrp.add(trk);
-            const cnp = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 2.2, 1.4, 8), this.matAcaciaLeaf);
-            cnp.position.set(sx, sy + 5.2, sz); lGrp.add(cnp);
+        const shoreMat = new THREE.MeshStandardMaterial({ color: 0xcab07b, roughness: 0.94 });
+        for (let k = 0; k < 26; k++) {
+          const ang = (k / 26) * Math.PI * 2;
+          const wobble = 1.0 + 0.055 * Math.sin(ang * 3.0 + rIdx) + 0.035 * Math.cos(ang * 5.0 - rIdx * 1.7);
+          const lx = Math.cos(ang) * rv.rx * wobble * 1.05;
+          const lz = Math.sin(ang) * rv.rz * wobble * 1.05;
+          const sx = rv.x + lx * cY - lz * sY;
+          const sz = rv.z + lx * sY + lz * cY;
+          const sy = this.getTerrainInfo(sx, sz, false).height;
+          if (sy < wy + 0.1) continue;
+          if (k % 3 === 0) {
+            const trk = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.40, 4.6, 6), this.matAcaciaBark);
+            trk.position.set(sx, sy + 2.2, sz); lGrp.add(trk);
+            const cnp = new THREE.Mesh(new THREE.CylinderGeometry(3.9, 2.0, 1.3, 8), this.matAcaciaLeaf);
+            cnp.position.set(sx, sy + 4.9, sz); lGrp.add(cnp);
+          } else if (k % 3 === 1) {
+            const reed = new THREE.Mesh(new THREE.ConeGeometry(0.95, 2.1, 5), this.matAcaciaLeaf);
+            reed.position.set(sx, sy + 0.9, sz); lGrp.add(reed);
           } else {
-            const reed = new THREE.Mesh(new THREE.ConeGeometry(1.1, 2.4, 5), this.matAcaciaLeaf);
-            reed.position.set(sx, sy + 1.1, sz); lGrp.add(reed);
+            const rock = new THREE.Mesh(new THREE.DodecahedronGeometry(1.1 + (k % 2) * 0.5, 0), shoreMat);
+            rock.scale.set(1.3, 0.55, 1.1);
+            rock.position.set(sx, sy + 0.25, sz); lGrp.add(rock);
           }
         }
         this.rootGroup.add(lGrp);
       }
-      const geo = new THREE.PlaneGeometry(rv.rx * 2.1, rv.rz * 2.1);
+      const segs = rv.isSavannaLake ? 48 : 32;
+      const shape = new THREE.Shape();
+      for (let sI = 0; sI <= segs; sI++) {
+        const ang = (sI / segs) * Math.PI * 2;
+        const wobble = this._getLakeWobble(rv, rIdx, ang);
+        const px = Math.cos(ang) * rv.rx * wobble * 0.99;
+        const py = -Math.sin(ang) * rv.rz * wobble * 0.99;
+        if (sI === 0) shape.moveTo(px, py); else shape.lineTo(px, py);
+      }
+      const geo = new THREE.ShapeGeometry(shape, 1);
+      // Rotate -PI/2 around X: maps (px, -pz, 0) -> (px, 0, +pz) AND normal (0,0,+1) -> (0,+1,0) facing UP toward sky/sun!
       geo.rotateX(-Math.PI / 2);
       const m = new THREE.Mesh(geo, this.matWater);
-      m.position.set(rv.x, wy, rv.z); m.rotation.y = -rv.yaw;
+      m.position.set(rv.x, wy, rv.z); m.rotation.y = -(rv.yaw || 0);
       this.rootGroup.add(m); this.waterMeshes.push(m);
     }
 
@@ -8555,7 +8546,7 @@ KK.World = class World {
     } else if (info.surface === "rock" || info.height > 175) {
       if (info.height > 260) col.setRGB(0.86, 0.90, 0.94);
       else col.setRGB(0.38, 0.38, 0.40);
-    } else if (KK.CLARKSON_FARM && Math.hypot(gx - KK.CLARKSON_FARM.x, gz - KK.CLARKSON_FARM.z) < KK.CLARKSON_FARM.radius) {
+    } else if (KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius) {
       const v = (this.hash2(Math.floor(gx), Math.floor(gz)) - 0.5) * 0.05;
       col.setRGB(0.24 + v, 0.48 + v, 0.18 + v);
     } else {
@@ -8786,7 +8777,7 @@ KK.World = class World {
         const im = new THREE.InstancedMesh(geo, mat, arr.length);
         for (let i = 0; i < arr.length; i++) im.setMatrixAt(i, arr[i]);
         im.instanceMatrix.needsUpdate = true;
-        // v21.2 FIX: Three r128 Frustum tests shared geometry.boundingSphere at chunk center -> disable per-instanced frustum culling!
+        // Three.js r128 frustum culling ignores InstancedMesh.boundingSphere and uses base geometry's tiny origin sphere!
         im.frustumCulled = false;
         im.matrixAutoUpdate = false;
         im.updateMatrix();
@@ -8833,9 +8824,9 @@ KK.World = class World {
       if (!blocked) {
         for (const lm of KK.LANDMARKS) { if (Math.hypot(gx - lm.x, gz - lm.z) < 48) { blocked = true; break; } }
       }
-      if (!blocked && KK.CLARKSON_FARM && Math.hypot(gx - KK.CLARKSON_FARM.x, gz - KK.CLARKSON_FARM.z) < KK.CLARKSON_FARM.radius + 10) blocked = true;
-      if (!blocked && KK.JAMES_MAY_BAR && Math.hypot(gx - KK.JAMES_MAY_BAR.x, gz - KK.JAMES_MAY_BAR.z) < KK.JAMES_MAY_BAR.radius + 12) blocked = true;
-      if (!blocked && KK.HAMMOND_MESA && Math.hypot(gx - KK.HAMMOND_MESA.x, gz - KK.HAMMOND_MESA.z) < KK.HAMMOND_MESA.radius + 20) blocked = true;
+      if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 10) blocked = true;
+      if (!blocked && KK.CAPTAIN_SLOW_BAR && Math.hypot(gx - KK.CAPTAIN_SLOW_BAR.x, gz - KK.CAPTAIN_SLOW_BAR.z) < KK.CAPTAIN_SLOW_BAR.radius + 12) blocked = true;
+      if (!blocked && KK.BUTTONS_MESA && Math.hypot(gx - KK.BUTTONS_MESA.x, gz - KK.BUTTONS_MESA.z) < KK.BUTTONS_MESA.radius + 20) blocked = true;
       if (!blocked) { for (const pk in this.secretPads) { const sp = this.secretPads[pk]; if (Math.hypot(gx - sp.x, gz - sp.z) < sp.radius + 8) { blocked = true; break; } } }
       if (blocked) continue;
 
@@ -8873,7 +8864,7 @@ KK.World = class World {
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "acacia", rx, ry: ryBase, rz, scale, rotY });
           colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.68 * scale, h: 11.0 * scaleY, kind: "tree", broken: false });
         } else if (species === 2) {
-          // 3. Clustered Indonesian Green Bamboo Grove
+          // 3. Clustered Tropikan Green Bamboo Grove
           _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, 0); _pDummy.scale.set(scale, scaleY * 1.25, scale); _pDummy.updateMatrix();
           for (let b = 0; b < 4; b++) {
             const ba = (b / 4) * Math.PI * 2;
@@ -8930,7 +8921,8 @@ KK.World = class World {
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "ice", rx, ry: ryBase, rz, scale });
         } else if (t % 3 === 1) {
           addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
-          addInstPart("sp_m", this.geoSnowPineMerged, this.matSnowPine, treeId, false, 0, 0, 0);
+          addInstPart("sp1", this.geoPine1, this.matSnowPine, treeId, false, 0, 0, 0);
+          addInstPart("sp2", this.geoPine2, this.matSnowPine, treeId, false, 0, 0, 0);
           this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "snowpine", rx, ry: ryBase, rz, scale });
         } else {
           // Wind-Bent Frosted Arctic Cedar
@@ -8971,11 +8963,13 @@ KK.World = class World {
         const spRoll = isSnow ? 0 : (t % 5);
         _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean * 0.6, rotY, hLean * 0.6); _pDummy.scale.set(scale, scaleY, scale); _pDummy.updateMatrix();
         if (spRoll === 0) {
-          // 9. Towering 3-Tier Siberian Taiga Pine / Spruce (v21.2 merged 1-draw-call crown!)
+          // 9. Towering 3-Tier Siberian Taiga Pine / Spruce
           const fMat = isSnow ? this.matSnowPine : this.matPine;
-          const pfx = isSnow ? "sp_all" : "gp_all";
+          const pfx = isSnow ? "sp" : "gp";
           addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
-          addInstPart(pfx, this.geoPineMerged, fMat, treeId, false, 0, 0, 0);
+          addInstPart(pfx + "1", this.geoPine1, fMat, treeId, false, 0, 0, 0);
+          addInstPart(pfx + "2", this.geoPine2, fMat, treeId, false, 0, 0, 0);
+          addInstPart(pfx + "3", this.geoPine3, fMat, treeId, false, 0, 0, 0);
         } else if (spRoll === 1) {
           // 10. Iconic Russian White-Bark Silver Birch!
           addInstPart("brc_t", this.geoBirchTrunk, this.matBirchBark, treeId, false, 0, 0, 0);
@@ -8990,9 +8984,11 @@ KK.World = class World {
           addInstPart(oKey, this.geoBroadCrown, oakMat, treeId, false, -2.0, 7.6, 1.4, 0, 0, 0, 1.0, 0.78, 1.0);
           addInstPart(oKey, this.geoBroadCrown, oakMat, treeId, false, 1.8, 7.8, -1.2, 0, 0, 0, 0.95, 0.75, 0.95);
         } else if (spRoll === 3) {
-          // 12. Golden Siberian Larch Conifer (v21.2 merged 1-draw-call crown!)
+          // 12. Golden Siberian Larch Conifer!
           addInstPart("trk", this.geoTrunk, this.matTrunk, treeId, false, 0, 0, 0);
-          addInstPart("lrc_all", this.geoPineMerged, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.86, 1.0, 0.86);
+          addInstPart("lrc1", this.geoPine1, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.88, 1.0, 0.88);
+          addInstPart("lrc2", this.geoPine2, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.85, 1.0, 0.85);
+          addInstPart("lrc3", this.geoPine3, this.matLarchLeaf, treeId, false, 0, 0, 0, 0, 0, 0, 0.82, 1.0, 0.82);
         } else {
           // 13. Tall Slender Frontier Cypress / Fir
           addInstPart("trk", this.geoTrunk, this.matOakBark, treeId, false, 0, 0, 0, 0, 0, 0, 0.78, 0.85, 0.78);
@@ -9018,9 +9014,9 @@ KK.World = class World {
 
       let blocked = false;
       for (const lm of KK.LANDMARKS) { if (Math.hypot(gx - lm.x, gz - lm.z) < 42) { blocked = true; break; } }
-      if (!blocked && KK.CLARKSON_FARM && Math.hypot(gx - KK.CLARKSON_FARM.x, gz - KK.CLARKSON_FARM.z) < KK.CLARKSON_FARM.radius + 12) blocked = true;
-      if (!blocked && KK.JAMES_MAY_BAR && Math.hypot(gx - KK.JAMES_MAY_BAR.x, gz - KK.JAMES_MAY_BAR.z) < KK.JAMES_MAY_BAR.radius + 12) blocked = true;
-      if (!blocked && KK.HAMMOND_MESA && Math.hypot(gx - KK.HAMMOND_MESA.x, gz - KK.HAMMOND_MESA.z) < KK.HAMMOND_MESA.radius + 20) blocked = true;
+      if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 12) blocked = true;
+      if (!blocked && KK.CAPTAIN_SLOW_BAR && Math.hypot(gx - KK.CAPTAIN_SLOW_BAR.x, gz - KK.CAPTAIN_SLOW_BAR.z) < KK.CAPTAIN_SLOW_BAR.radius + 12) blocked = true;
+      if (!blocked && KK.BUTTONS_MESA && Math.hypot(gx - KK.BUTTONS_MESA.x, gz - KK.BUTTONS_MESA.z) < KK.BUTTONS_MESA.radius + 20) blocked = true;
       if (!blocked) { for (const pk in this.secretPads) { const sp = this.secretPads[pk]; if (Math.hypot(gx - sp.x, gz - sp.z) < sp.radius + 8) { blocked = true; break; } } }
       if (blocked) continue;
 
@@ -9040,15 +9036,11 @@ KK.World = class World {
       for (let i = 0; i < rockMatrices.length; i++) rInst.setMatrixAt(i, rockMatrices[i]);
       rInst.instanceMatrix.needsUpdate = true;
       rInst.frustumCulled = false;
-      rInst.matrixAutoUpdate = false;
-      rInst.updateMatrix();
       group.add(rInst);
     }
 
-    // v21.2 SINGLE-DRAW-CALL COLOR-INSTANCED WILDFLOWER PATCHES (Saves ~150+ draw calls across 49 chunks!)
-    const flCount = (this.gfxPreset === "potato" || this.gfxPreset === "low") ? 0 : 18;
-    const flPetalMats = [];
-    const flPetalCols = [];
+    // v17.5 WILDFLOWER PATCHES (Taiga Purple Fireweed/Bluebells, Valley Daisies/Dandelions, Tropical Hibiscus!)
+    const flCount = (this.gfxPreset === "potato") ? 8 : 22;
     for (let fi = 0; fi < flCount; fi++) {
       const fx = startX + this.hash2(cx * 31 + fi, cz * 17 + 7) * size;
       const fz = startZ + this.hash2(cx * 19 + 11, cz * 29 + fi) * size;
@@ -9057,13 +9049,16 @@ KK.World = class World {
       const bw = this.getBiomeWeights(fx, fz);
       if (!bw || bw.desert > 0.35 || bw.arctic > 0.35 || bw.volcanic > 0.35 || bw.mountains > 0.45) continue;
       const flType = Math.floor(this.hash2(cx * 13 + fi * 3, cz * 23 + fi) * 3);
-      let colHex;
+      let pKey, pMat;
       if (bw.taiga > 0.35) {
-        colHex = flType === 0 ? 0xa855f7 : (flType === 1 ? 0x38bdf8 : 0xf8fafc);
+        pKey = flType === 0 ? "fl_p" : (flType === 1 ? "fl_b" : "fl_w");
+        pMat = flType === 0 ? this.matFlPurple : (flType === 1 ? this.matFlBlue : this.matFlWhite);
       } else if (bw.tropical > 0.35) {
-        colHex = flType === 0 ? 0xf43f5e : (flType === 1 ? 0xfacc15 : 0xa855f7);
+        pKey = flType === 0 ? "fl_r" : (flType === 1 ? "fl_y" : "fl_p");
+        pMat = flType === 0 ? this.matFlRed : (flType === 1 ? this.matFlYellow : this.matFlPurple);
       } else {
-        colHex = flType === 0 ? 0xfacc15 : (flType === 1 ? 0xf8fafc : 0xa855f7);
+        pKey = flType === 0 ? "fl_y" : (flType === 1 ? "fl_w" : "fl_p");
+        pMat = flType === 0 ? this.matFlYellow : (flType === 1 ? this.matFlWhite : this.matFlPurple);
       }
       const rxF = fx - (startX + size * 0.5), rzF = fz - (startZ + size * 0.5);
       const scF = 0.75 + this.hash2(fi, cx + cz) * 0.65;
@@ -9072,25 +9067,7 @@ KK.World = class World {
       _pDummy.scale.set(scF, scF, scF);
       _pDummy.updateMatrix();
       addInstPart("fl_s", this.geoFlowerStem, this.matFlowerStem, null, false, 0, 0.16, 0);
-      _cDummy.position.set(0, 0.36, 0); _cDummy.rotation.set(0, 0, 0); _cDummy.scale.set(1.0, 0.65, 1.0); _cDummy.updateMatrix();
-      _mComb.multiplyMatrices(_pDummy.matrix, _cDummy.matrix);
-      flPetalMats.push(_mComb.clone());
-      flPetalCols.push(colHex);
-    }
-    if (flPetalMats.length > 0) {
-      const flInst = new THREE.InstancedMesh(this.geoFlowerPetal, this.matFlowerPetal, flPetalMats.length);
-      const cTmp = new THREE.Color();
-      for (let i = 0; i < flPetalMats.length; i++) {
-        flInst.setMatrixAt(i, flPetalMats[i]);
-        cTmp.setHex(flPetalCols[i]);
-        flInst.setColorAt(i, cTmp);
-      }
-      flInst.instanceMatrix.needsUpdate = true;
-      if (flInst.instanceColor) flInst.instanceColor.needsUpdate = true;
-      flInst.frustumCulled = false;
-      flInst.matrixAutoUpdate = false;
-      flInst.updateMatrix();
-      group.add(flInst);
+      addInstPart(pKey, this.geoFlowerPetal, pMat, null, false, 0, 0.36, 0, 0, 0, 0, 1.0, 0.65, 1.0);
     }
 
         // BREAKABLE ROADSIDE FENCES & GUARDRAILS (Wooden Post-and-Rail + Corrugated Metal!)
@@ -9182,8 +9159,7 @@ KK.World = class World {
         if (entry && entry.instRefs) entry.instRefs.push({ im, idx: i });
       }
       im.instanceMatrix.needsUpdate = true;
-      // v21.2 FIX: Three r128 frustum-culls InstancedMesh using shared geometry.boundingSphere at chunk center,
-      // which caused nearby trees to vanish when the chunk center went off-screen! Chunks are already distance-culled.
+      // Three.js r128 frustum culling ignores InstancedMesh.boundingSphere and uses base geometry's tiny origin sphere!
       im.frustumCulled = false;
       im.matrixAutoUpdate = false;
       im.updateMatrix();

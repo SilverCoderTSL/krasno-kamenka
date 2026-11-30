@@ -836,51 +836,7 @@ KK.VehicleBuilder = {
     let muzzleY = 0.05;
     let ejectPos = [-0.032, 0.068, 0.12];
 
-    if (weaponId === "igla_manpads") {
-      muzzleZ = 0.86; muzzleY = 0.14; ejectPos = [0, 0.14, -0.78];
-      const matOlive = new THREE.MeshStandardMaterial({ color: 0x3b4d32, roughness: 0.62, metalness: 0.22 });
-      const matBcu   = new THREE.MeshStandardMaterial({ color: 0x2b3626, roughness: 0.45, metalness: 0.55 });
-      const matWarn  = new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.48, metalness: 0.18 });
-      // Long 9K38 Igla fiberglass launch tube resting over shoulder
-      addCyl(gunBody, 0.044, 0.044, 1.48, 12, matOlive, 0, 0.14, 0.08);
-      // Front protective rubber bumper & flare collar
-      addCyl(gunBody, 0.056, 0.050, 0.12, 12, matGun, 0, 0.14, 0.78);
-      addCyl(gunBody, 0.047, 0.047, 0.05, 10, matWarn, 0, 0.14, 0.56);
-      // Rear exhaust venturi cone
-      addCyl(gunBody, 0.046, 0.062, 0.16, 12, matGun, 0, 0.14, -0.68);
-      // Iconic round nitrogen BCU seeker-coolant sphere hanging under front!
-      const bcu = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), matBcu);
-      bcu.position.set(0.0, 0.048, 0.34); gunBody.add(bcu);
-      // Gripstock + trigger housing + flip-up IFF sight frame
-      addBox(gunBody, 0.046, 0.14, 0.08, matGun, 0, 0.02, 0.14, 0.16);
-      addBox(gunBody, 0.038, 0.065, 0.22, matGunLt, 0, 0.082, 0.22);
-      addBox(gunBody, 0.012, 0.085, 0.09, matGunLt, -0.055, 0.18, 0.28);
-      addBox(gunBody, 0.028, 0.028, 0.07, matLens, -0.058, 0.21, 0.28);
-      // Shoulder cradle pad
-      addBox(gunBody, 0.075, 0.04, 0.18, matPoly, 0, 0.088, -0.08);
-
-    } else if (weaponId === "kornet_atgm") {
-      muzzleZ = 0.82; muzzleY = 0.14; ejectPos = [0, 0.14, -0.76];
-      const matTube = new THREE.MeshStandardMaterial({ color: 0x454f3c, roughness: 0.58, metalness: 0.28 });
-      const matBand = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.42, metalness: 0.20 });
-      // Heavy 152mm Tandem-HEAT ATGM launch canister
-      addCyl(gunBody, 0.068, 0.068, 1.38, 14, matTube, 0, 0.14, 0.06);
-      // Ribbed protective front & rear rubber shock caps
-      addCyl(gunBody, 0.084, 0.078, 0.14, 12, matGun, 0, 0.14, 0.72);
-      addCyl(gunBody, 0.076, 0.086, 0.15, 12, matGun, 0, 0.14, -0.62);
-      // Tandem-HEAT warning stripes
-      addCyl(gunBody, 0.071, 0.071, 0.055, 12, matBand, 0, 0.14, 0.44);
-      addCyl(gunBody, 0.071, 0.071, 0.032, 12, matBand, 0, 0.14, 0.34);
-      // Side Thermal / Laser Command Launch Unit (CLU) optic pod!
-      addBox(gunBody, 0.095, 0.115, 0.26, matGunLt, -0.095, 0.12, 0.18);
-      addCyl(gunBody, 0.032, 0.032, 0.04, 10, matLens, -0.105, 0.135, 0.315);
-      addCyl(gunBody, 0.018, 0.018, 0.04, 8, matRedSh, -0.072, 0.095, 0.315);
-      // Twin firing handles + padded shoulder rest
-      addBox(gunBody, 0.048, 0.14, 0.07, matGun, 0.02, 0.015, 0.14, 0.18);
-      addBox(gunBody, 0.042, 0.13, 0.065, matGun, -0.09, 0.01, 0.16, 0.18);
-      addBox(gunBody, 0.095, 0.045, 0.20, matPoly, 0, 0.068, -0.10);
-
-    } else if (weaponId === "makarov") {
+    if (weaponId === "makarov") {
       muzzleZ = 0.31; muzzleY = 0.052; ejectPos = [-0.024, 0.068, 0.12];
       // Lower steel frame + dust cover + rounded trigger guard + trigger + hammer
       addBox(gunBody, 0.036, 0.036, 0.24, matGun, 0, 0.020, 0.12);
@@ -1145,9 +1101,169 @@ KK.VehicleBuilder = {
     return g;
   },
 
+  createClothingPatternTexture(part, patternId, baseHex = "#d96b27") {
+    const key = `${part}|${patternId || "solid"}|${baseHex}`;
+    if (!this._clothTexCache) this._clothTexCache = new Map();
+    if (this._clothTexCache.has(key)) return this._clothTexCache.get(key);
+
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext("2d");
+
+    const hex = String(baseHex || "#556677").replace("#", "");
+    const r0 = parseInt(hex.slice(0, 2) || "55", 16) || 85;
+    const g0 = parseInt(hex.slice(2, 4) || "66", 16) || 102;
+    const b0 = parseInt(hex.slice(4, 6) || "77", 16) || 119;
+    const shade = (f, a = 1) => `rgba(${Math.max(0, Math.min(255, Math.round(r0 * f)))},${Math.max(0, Math.min(255, Math.round(g0 * f)))},${Math.max(0, Math.min(255, Math.round(b0 * f)))},${a})`;
+    const tint  = (amt, a = 1) => `rgba(${Math.min(255, Math.round(r0 + (255 - r0) * amt))},${Math.min(255, Math.round(g0 + (255 - g0) * amt))},${Math.min(255, Math.round(b0 + (255 - b0) * amt))},${a})`;
+
+    ctx.fillStyle = baseHex;
+    ctx.fillRect(0, 0, 256, 256);
+
+    ctx.fillStyle = shade(0.88, 0.14);
+    for (let y = 0; y < 256; y += 6) ctx.fillRect(0, y, 256, 1);
+
+    const pid = String(patternId || "");
+    const drawCamo = (digital = false) => {
+      let s = (pid.length * 131 + (part === "shirt" ? 17 : 91)) >>> 0;
+      const rnd = () => { s = (Math.imul(s ^ (s >>> 13), 1597334677) + 1013904223) >>> 0; return (s & 0xffff) / 0x10000; };
+      const cols = [shade(0.45, 0.92), shade(0.68, 0.88), tint(0.32, 0.82), "#1f241f"];
+      for (let k = 0; k < (digital ? 95 : 42); k++) {
+        ctx.fillStyle = cols[k % cols.length];
+        const x = rnd() * 256, y = rnd() * 256;
+        if (digital) {
+          ctx.fillRect(Math.floor(x / 12) * 12, Math.floor(y / 12) * 12, 12 * (1 + Math.floor(rnd() * 3)), 12 * (1 + Math.floor(rnd() * 2)));
+        } else {
+          ctx.beginPath();
+          ctx.ellipse(x, y, 16 + rnd() * 28, 10 + rnd() * 18, rnd() * Math.PI, 0, Math.PI * 2);
+          ctx.fill();
+        }
+      }
+    };
+
+    if (pid === "m_top_camo" || pid === "m_bot_camo") {
+      drawCamo(false);
+    } else if (pid === "f_top_digicam" || pid === "f_bot_digicam") {
+      drawCamo(true);
+    } else if (pid === "m_top_tac") {
+      ctx.fillStyle = shade(0.48, 0.92);
+      ctx.fillRect(40, 26, 28, 200); ctx.fillRect(188, 26, 28, 200);
+      ctx.fillRect(28, 92, 200, 128);
+      ctx.strokeStyle = tint(0.35, 0.75); ctx.lineWidth = 4;
+      for (let y = 112; y <= 200; y += 22) { ctx.beginPath(); ctx.moveTo(36, y); ctx.lineTo(220, y); ctx.stroke(); }
+      ctx.fillStyle = shade(0.32, 0.95);
+      for (let x = 48; x <= 176; x += 42) ctx.fillRect(x, 126, 32, 58);
+      ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(108, 66); ctx.lineTo(128, 48); ctx.lineTo(148, 66); ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(108, 80); ctx.lineTo(128, 62); ctx.lineTo(148, 80); ctx.stroke();
+    } else if (pid === "m_top_racer") {
+      ctx.fillStyle = "#f8fafc"; ctx.fillRect(102, 0, 16, 256); ctx.fillRect(138, 0, 16, 256);
+      ctx.fillStyle = shade(0.35, 0.95); ctx.fillRect(118, 0, 20, 256);
+      ctx.fillStyle = "#ffbe0b"; ctx.fillRect(0, 108, 256, 12);
+      for (let r = 0; r < 2; r++) for (let c = 0; c < 6; c++) {
+        ctx.fillStyle = (r + c) % 2 === 0 ? "#111827" : "#ffffff";
+        ctx.fillRect(92 + c * 12, 74 + r * 12, 12, 12);
+      }
+    } else if (pid === "m_top_star") {
+      ctx.fillStyle = shade(0.52, 0.9); ctx.fillRect(0, 178, 256, 24);
+      ctx.fillStyle = tint(0.65, 0.95); ctx.fillRect(0, 172, 256, 6);
+      ctx.save(); ctx.translate(128, 104); ctx.fillStyle = "#ffd166"; ctx.strokeStyle = shade(0.25, 1); ctx.lineWidth = 5;
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const rad = i % 2 === 0 ? 48 : 20;
+        const a = -Math.PI / 2 + i * Math.PI / 5;
+        if (i === 0) ctx.moveTo(Math.cos(a) * rad, Math.sin(a) * rad);
+        else ctx.lineTo(Math.cos(a) * rad, Math.sin(a) * rad);
+      }
+      ctx.closePath(); ctx.fill(); ctx.stroke(); ctx.restore();
+    } else if (pid === "m_top_plaid") {
+      ctx.fillStyle = shade(0.45, 0.55);
+      for (let x = 0; x < 256; x += 48) ctx.fillRect(x, 0, 22, 256);
+      for (let y = 0; y < 256; y += 48) ctx.fillRect(0, y, 256, 22);
+      ctx.fillStyle = tint(0.55, 0.5);
+      for (let x = 28; x < 256; x += 48) ctx.fillRect(x, 0, 5, 256);
+      for (let y = 28; y < 256; y += 48) ctx.fillRect(0, y, 256, 5);
+      ctx.fillStyle = shade(0.30, 0.95); ctx.fillRect(122, 0, 12, 256);
+    } else if (pid === "f_top_pilot") {
+      ctx.fillStyle = "#e2d4be"; ctx.fillRect(0, 0, 256, 36);
+      ctx.fillStyle = shade(0.32, 0.95); ctx.fillRect(123, 36, 10, 220);
+      ctx.fillStyle = "#cbd5e1"; for (let y = 44; y < 250; y += 14) ctx.fillRect(126, y, 4, 7);
+      ctx.strokeStyle = "#ffd166"; ctx.lineWidth = 4;
+      ctx.beginPath(); ctx.moveTo(46, 92); ctx.lineTo(106, 92); ctx.moveTo(56, 102); ctx.lineTo(98, 102); ctx.stroke();
+      ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(76, 92, 8, 0, Math.PI * 2); ctx.fill();
+      ctx.fillStyle = "#ef4444"; ctx.fillRect(156, 82, 42, 26);
+      ctx.fillStyle = "#ffffff"; ctx.fillRect(160, 92, 34, 6);
+    } else if (pid === "f_top_floral") {
+      const drawFlower = (cx, cy, rad) => {
+        ctx.fillStyle = tint(0.75, 0.92);
+        for (let k = 0; k < 5; k++) {
+          const a = (k / 5) * Math.PI * 2;
+          ctx.beginPath(); ctx.ellipse(cx + Math.cos(a) * rad * 0.6, cy + Math.sin(a) * rad * 0.6, rad * 0.55, rad * 0.35, a, 0, Math.PI * 2); ctx.fill();
+        }
+        ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(cx, cy, rad * 0.25, 0, Math.PI * 2); ctx.fill();
+      };
+      ctx.fillStyle = shade(0.55, 0.65);
+      for (const [lx, ly] of [[42, 54], [202, 68], [76, 186], [190, 200]]) {
+        ctx.beginPath(); ctx.ellipse(lx, ly, 34, 12, 0.6, 0, Math.PI * 2); ctx.fill();
+      }
+      drawFlower(64, 76, 22); drawFlower(186, 92, 26); drawFlower(118, 168, 24); drawFlower(214, 210, 18); drawFlower(34, 208, 19);
+    } else if (pid === "f_top_wave") {
+      ctx.fillStyle = shade(0.35, 0.9);
+      ctx.beginPath(); ctx.moveTo(0, 150);
+      for (let x = 0; x <= 256; x += 16) ctx.lineTo(x, 128 + Math.sin(x * 0.05) * 24);
+      ctx.lineTo(256, 256); ctx.lineTo(0, 256); ctx.closePath(); ctx.fill();
+      ctx.strokeStyle = tint(0.78, 0.95); ctx.lineWidth = 7;
+      ctx.beginPath();
+      for (let x = 0; x <= 256; x += 12) { const y = 114 + Math.sin(x * 0.05) * 24; if (x === 0) ctx.moveTo(x, y); else ctx.lineTo(x, y); }
+      ctx.stroke();
+      ctx.fillStyle = "#ffd166"; ctx.beginPath(); ctx.arc(178, 66, 24, 0, Math.PI * 2); ctx.fill();
+    } else if (pid === "f_top_stripe") {
+      ctx.fillStyle = tint(0.80, 0.92);
+      for (let y = 18; y < 256; y += 34) ctx.fillRect(0, y, 256, 14);
+      ctx.strokeStyle = shade(0.25, 0.95); ctx.lineWidth = 5;
+      ctx.beginPath(); ctx.moveTo(128, 72); ctx.lineTo(128, 134); ctx.moveTo(108, 90); ctx.lineTo(148, 90); ctx.stroke();
+      ctx.beginPath(); ctx.arc(128, 122, 22, 0.15 * Math.PI, 0.85 * Math.PI); ctx.stroke();
+    } else if (pid === "m_bot_cargo" || pid === "f_bot_tactical") {
+      ctx.fillStyle = "#1a1e24"; ctx.fillRect(0, 0, 256, 24);
+      ctx.fillStyle = "#eab308"; ctx.fillRect(114, 4, 28, 16);
+      ctx.fillStyle = shade(0.55, 0.92);
+      ctx.fillRect(16, 76, 68, 56); ctx.fillRect(172, 76, 68, 56);
+      ctx.strokeStyle = tint(0.32, 0.75); ctx.lineWidth = 4;
+      ctx.strokeRect(16, 76, 68, 56); ctx.strokeRect(172, 76, 68, 56);
+      ctx.fillStyle = "#22262c";
+      ctx.fillRect(88, 144, 80, 48);
+      ctx.strokeStyle = shade(0.35, 1); ctx.strokeRect(88, 144, 80, 48);
+    } else if (pid === "m_bot_denim" || pid === "f_bot_denim") {
+      ctx.strokeStyle = tint(0.28, 0.25); ctx.lineWidth = 2;
+      for (let d = -256; d < 512; d += 12) { ctx.beginPath(); ctx.moveTo(d, 0); ctx.lineTo(d + 256, 256); ctx.stroke(); }
+      ctx.strokeStyle = "#f59e0b"; ctx.lineWidth = 4; ctx.setLineDash([8, 6]);
+      ctx.strokeRect(20, 26, 76, 62); ctx.strokeRect(160, 26, 76, 62);
+      ctx.beginPath(); ctx.moveTo(128, 0); ctx.lineTo(128, 256); ctx.stroke();
+      ctx.setLineDash([]);
+    } else if (pid === "m_bot_track" || pid === "f_bot_athl") {
+      ctx.fillStyle = "#f8fafc";
+      ctx.fillRect(104, 0, 12, 256); ctx.fillRect(122, 0, 12, 256); ctx.fillRect(140, 0, 12, 256);
+      ctx.fillStyle = shade(0.45, 0.85); ctx.fillRect(0, 0, 256, 20);
+    } else if (pid === "m_bot_work" || pid === "f_bot_safari") {
+      ctx.fillStyle = "#5c3a21"; ctx.fillRect(0, 0, 256, 26);
+      ctx.fillStyle = "#fbbf24"; ctx.fillRect(114, 5, 28, 16);
+      ctx.fillStyle = shade(0.62, 0.92); ctx.fillRect(0, 186, 256, 36);
+      ctx.fillStyle = tint(0.75, 0.95); ctx.fillRect(0, 182, 256, 8);
+      ctx.strokeStyle = "#d97706"; ctx.lineWidth = 5;
+      ctx.strokeRect(28, 56, 62, 54); ctx.strokeRect(166, 56, 62, 54);
+    }
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.ClampToEdgeWrapping;
+    if (this._clothTexCache.size > 160) this._clothTexCache.clear();
+    this._clothTexCache.set(key, tex);
+    return tex;
+  },
+
   buildHumanAvatar(callsign = "DRIVER", jacketColor = 0xd96b27, charProfile = null, opts = null) {
     const prof = Object.assign({}, KK.DEFAULT_CHARACTER || {
       gender: "male", faceId: "m_smirk", shirtColor: "#d96b27", pantsColor: "#26323e",
+      shirtPattern: "m_top_racer", pantsPattern: "m_bot_cargo",
       hairColor: "#2b211a", skinColor: "#e3b38a", height: 1.0, width: 1.0
     }, charProfile || {});
     if (!charProfile && jacketColor !== undefined && jacketColor !== null) {
@@ -1159,9 +1275,19 @@ KK.VehicleBuilder = {
     const bodyGrp = new THREE.Group();
     root.add(bodyGrp);
 
+    const defTopPat = isFem ? "f_top_wave" : "m_top_racer";
+    const defBotPat = isFem ? "f_bot_denim" : "m_bot_cargo";
     const matSkin  = new THREE.MeshStandardMaterial({ color: prof.skinColor || "#e3b38a", roughness: 0.76 });
-    const matShirt = new THREE.MeshStandardMaterial({ color: prof.shirtColor || "#d96b27", roughness: 0.82 });
-    const matPants = new THREE.MeshStandardMaterial({ color: prof.pantsColor || "#26323e", roughness: 0.90 });
+    const matShirt = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: this.createClothingPatternTexture("shirt", prof.shirtPattern || defTopPat, prof.shirtColor || "#d96b27"),
+      roughness: 0.82
+    });
+    const matPants = new THREE.MeshStandardMaterial({
+      color: 0xffffff,
+      map: this.createClothingPatternTexture("pants", prof.pantsPattern || defBotPat, prof.pantsColor || "#26323e"),
+      roughness: 0.90
+    });
     const matHair  = new THREE.MeshStandardMaterial({ color: prof.hairColor || "#2b211a", roughness: 0.84 });
     const matBoot  = new THREE.MeshStandardMaterial({ color: 0x1b1815, roughness: 0.92 });
     // v19.6 LIT MeshStandardMaterial on face so faces react naturally to day/night lighting & NEVER glow at night!
@@ -1183,19 +1309,20 @@ KK.VehicleBuilder = {
 
     if (isFem) {
       // Female Hourglass Silhouette: Flared Hips + Tapered Waist + Contoured Upper Chest!
+      // Rotate CylinderGeometry by PI so texture center (u=0.5) faces +Z front instead of -Z back!
       const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.23, 0.22, 8), matPants);
-      hips.scale.set(1.18, 1, 0.78); hips.position.y = 0.04; hips.castShadow = true; pelvis.add(hips);
+      hips.scale.set(1.18, 1, 0.78); hips.position.y = 0.04; hips.rotation.y = Math.PI; hips.castShadow = true; pelvis.add(hips);
       const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.24, 8), matShirt);
-      waist.scale.set(1.12, 1, 0.74); waist.position.y = 0.22; waist.castShadow = true; torsoPiv.add(waist);
+      waist.scale.set(1.12, 1, 0.74); waist.position.y = 0.22; waist.rotation.y = Math.PI; waist.castShadow = true; torsoPiv.add(waist);
       const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.145, 0.28, 8), matShirt);
-      chest.scale.set(1.14, 1, 0.80); chest.position.y = 0.46; chest.castShadow = true; torsoPiv.add(chest);
+      chest.scale.set(1.14, 1, 0.80); chest.position.y = 0.46; chest.rotation.y = Math.PI; chest.castShadow = true; torsoPiv.add(chest);
     } else {
       // Male Trapezoid Silhouette: Broad Athletic Shoulders Tapering Cleanly Down to Waist!
       const hips = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.24), matPants);
       hips.position.y = 0.02; hips.castShadow = true; pelvis.add(hips);
       const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.21, 0.62, 6), matShirt);
       torsoMesh.scale.set(1.06, 1, 0.68);
-      torsoMesh.position.y = 0.34; torsoMesh.castShadow = true; torsoPiv.add(torsoMesh);
+      torsoMesh.position.y = 0.34; torsoMesh.rotation.y = Math.PI; torsoMesh.castShadow = true; torsoPiv.add(torsoMesh);
     }
 
     // Neck + Head w/ 2D Art Facial Expression on +Z Front Face!
@@ -2846,7 +2973,7 @@ KK.VehicleBuilder = {
         hook.position.set(sx * 1.15, 1.15, 3.74); chassis.add(hook);
       }
 
-      // 3. Accurate Rotatable Conical BPU-1 Turret + Optional Hammond Contraband KPVT 14.5mm Cannon!
+      // 3. Accurate Rotatable Conical BPU-1 Turret + Optional Buttons Contraband KPVT 14.5mm Cannon!
       btrTurretPivot = new THREE.Group();
       btrTurretPivot.position.set(0, 2.28, 0.92);
       chassis.add(btrTurretPivot);
@@ -2972,7 +3099,7 @@ KK.VehicleBuilder = {
     }
 
     // ========================================================================
-    // 13.5A. DACIA SANDERO — James May's Sensible Compact Hatchback!
+    // 13.5A. DACIA SANDERO — Captain Slow's Sensible Compact Hatchback!
     // ========================================================================
     else if (vehicleId === "dacia_sandero") {
       plateText = "GOOD-NWS"; hlY = 0.68; hlZ = 2.02; hlSpread = 0.58;
@@ -3144,7 +3271,7 @@ KK.VehicleBuilder = {
     }
 
     // ========================================================================
-    // 13.5D. LAMBORGHINI R8.270 DCR — Clarkson's Comically Giant Tractor!
+    // 13.5D. LAMBORGHINI R8.270 DCR — Fat Ape's Comically Giant Tractor!
     // ========================================================================
     else if (vehicleId === "lambo_tractor") {
       plateText = "DIDDLY-1"; hlY = 1.62; hlZ = 2.48; hlSpread = 0.58;
@@ -4374,7 +4501,7 @@ KK.VehicleBuilder = {
       plateText = vehicleId === "komodo_recon" ? "KMD-RCN" : (vehicleId === "komodo_turret" ? "KMD-30" : "KOMODO");
       roundHL = false; hlY = 1.14; hlZ = spec.bodyLen * 0.485; hlSpread = 0.72;
 
-      // 1. PROCEDURAL TNI-AD INDONESIAN JUNGLE CAMO + MERAH-PUTIH INSIGNIA TEXTURES!
+      // 1. PROCEDURAL TNI-AD TROPIKAN JUNGLE CAMO + MERAH-PUTIH INSIGNIA TEXTURES!
       const makeTniCamoTex = (mode = "hull") => {
         const cv = document.createElement("canvas"); cv.width = 512; cv.height = 256;
         const ctx = cv.getContext("2d");
@@ -4406,7 +4533,7 @@ KK.VehicleBuilder = {
           ctx.fillRect(rx, 10, 4, 4); ctx.fillRect(rx, 242, 4, 4);
         }
         if (mode === "insignia") {
-          // Indonesian Merah-Putih Tactical Flag + TNI-AD KOMODO Stencil!
+          // Tropikan Merah-Putih Tactical Flag + TNI-AD KOMODO Stencil!
           ctx.fillStyle = "#d62828"; ctx.fillRect(28, 84, 72, 24);
           ctx.fillStyle = "#f4f6f8"; ctx.fillRect(28, 108, 72, 24);
           ctx.strokeStyle = "#121512"; ctx.lineWidth = 3; ctx.strokeRect(28, 84, 72, 48);
@@ -4836,7 +4963,7 @@ KK.VehicleBuilder = {
           ctx.fillRect(bx, 12, 5, 5); ctx.fillRect(bx, 238, 5, 5);
         }
         if (mode === "skirt") {
-          // Indonesian Merah-Putih Tactical Flag + HARIMAU KAVALERI Stencil + Yellow Chevron!
+          // Tropikan Merah-Putih Tactical Flag + HARIMAU KAVALERI Stencil + Yellow Chevron!
           ctx.fillStyle = "#d62828"; ctx.fillRect(34, 78, 76, 26);
           ctx.fillStyle = "#f4f6f8"; ctx.fillRect(34, 104, 76, 26);
           ctx.strokeStyle = "#121512"; ctx.lineWidth = 3; ctx.strokeRect(34, 78, 76, 52);
@@ -5353,11 +5480,15 @@ KK.VehicleBuilder = {
     let spotL = null, spotR = null, ledSpot = null, remoteHeadLight = null;
     if (!isStaticProp) {
       if (isLocal) {
-        // v21.2 PERF: Single wide centered headlight SpotLight (replaces twin SpotLights — saves 1 full SpotLight per pixel across entire scene!)
-        spotL = new THREE.SpotLight(0xfff4d6, 0, 118, Math.PI / 3.3, 0.50, 1.05);
-        spotL.position.set(0, hlY + 0.16, hlZ + 0.25);
-        spotL.target.position.set(0, -1.4, hlZ + 30);
+        spotL = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
+        spotL.position.set(-hlSpread, hlY + 0.12, hlZ + 0.2);
+        spotL.target.position.set(-hlSpread, -1.4, hlZ + 28);
         chassis.add(spotL); chassis.add(spotL.target);
+
+        spotR = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
+        spotR.position.set(hlSpread, hlY + 0.12, hlZ + 0.2);
+        spotR.target.position.set(hlSpread, -1.4, hlZ + 28);
+        chassis.add(spotR); chassis.add(spotR.target);
 
         if (isTurretSearchlight) {
           const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
@@ -5372,10 +5503,22 @@ KK.VehicleBuilder = {
           chassis.add(ledSpot); chassis.add(ledSpot.target);
         }
       } else {
-        // Remote players use 1 compact PointLight (no redundant 2nd SpotLight per peer!)
-        remoteHeadLight = new THREE.PointLight(0xfff2cc, 0, 48, 1.25);
+        remoteHeadLight = new THREE.PointLight(0xfff2cc, 0, 42, 1.3);
         remoteHeadLight.position.set(0, hlY + 0.4, hlZ + 3.2);
         chassis.add(remoteHeadLight);
+
+        if (isTurretSearchlight) {
+          const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
+          ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 195, Math.PI / 5.0, 0.38, 0.90);
+          ledSpot.position.set(sx, sy, sz);
+          ledSpot.target.position.set(sx, sy - 2.4, sz + 58);
+          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+        } else {
+          ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 145, Math.PI / 3.0, 0.42, 0.95);
+          ledSpot.position.set(0, spec.bodyHeight + 0.24, halfLen * 0.25);
+          ledSpot.target.position.set(0, -1.2, halfLen + 45);
+          chassis.add(ledSpot); chassis.add(ledSpot.target);
+        }
       }
     }
 
@@ -6694,11 +6837,7 @@ KK.VehicleBuilder = {
         if (hlGlows[1]) hlGlows[1].visible = hlActiveR;
         ledGlow.visible = lbOn;
         if (tankSearchBeam) tankSearchBeam.visible = lbOn;
-        if (spotL) {
-          const iMain = hlOn ? (2.15 * (flickL + flickR)) : 0;
-          spotL.intensity = iMain;
-          spotL.target.position.x = (flickR - flickL) * 2.2;
-        }
+        if (spotL) { const iL = hlOn ? (2.8 * flickL) : 0; spotL.intensity = iL; }
         if (spotR) { const iR = hlOn ? (2.8 * flickR) : 0; spotR.intensity = iR; }
         if (ledSpot) { const iB = lbOn ? (isTurretSearchlight ? (isLocal ? 6.8 : 5.6) : (isLocal ? 5.2 : 4.6)) : 0; ledSpot.intensity = iB; }
         if (remoteHeadLight) { const iH = lbOn ? 3.2 : (hlOn ? ((flickL + flickR) * 1.15) : 0); remoteHeadLight.intensity = iH; }

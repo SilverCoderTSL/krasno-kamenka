@@ -540,7 +540,7 @@ KK.SettlementBuilder = {
       for (let i = 0; i < houseSpots.length; i++) {
         const [hx, hz] = houseSpots[i];
         const w = 6.2 + (i % 3) * 1.4, d = 5.4 + ((i + 1) % 2) * 1.6, h = 3.4 + (i % 2) * 1.1;
-        // Indonesian elevated stilt house base + veranda for outer archipelago islands!
+        // Tropikan elevated stilt house base + veranda for outer archipelago islands!
         const liftY = isOuterIsle ? 1.4 : 0;
         if (isOuterIsle) {
           for (const sx of [-w * 0.4, w * 0.4]) {

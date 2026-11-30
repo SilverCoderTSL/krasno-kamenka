@@ -114,24 +114,22 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     const list = [];
     const ab = boats ? boats.activeBoat : null;
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-    const localInPlane = !!(typeof window !== "undefined" && window.__GAME__ && ((window.__GAME__.planes && window.__GAME__.planes.activePlane) || window.__GAME__.ridingPlanePeerId));
     const gx = ab ? ab.gx : vehicle.pos.x;
     const gz = ab ? ab.gz : vehicle.pos.z;
     const gy = ab ? ab.gy : vehicle.pos.y;
     const vx = ab ? ab.vx : vehicle.vel.x;
     const vz = ab ? ab.vz : vehicle.vel.z;
     const spdKmh = ab ? ab.speedKmh : vehicle.speedKmh;
-    const inWaterVeh = !localInPlane && !ab && ((vehicle.inWaterDepth || 0) > 0.6 || gy < seaL + 2.0);
+    const inWaterVeh = !ab && ((vehicle.inWaterDepth || 0) > 0.6 || gy < seaL + 2.0);
     list.push({
       isLocal: true, peerId: "__local__",
       x: gx, y: gy, z: gz, vx, vz, speedKmh: spdKmh,
-      inBoat: !localInPlane && !!ab, inWater: !localInPlane && (!!ab || inWaterVeh), inPlane: localInPlane, boat: localInPlane ? null : ab
+      inBoat: !!ab, inWater: !!ab || inWaterVeh, boat: ab
     });
     if (remotePlayersMap) {
       for (const [pid, rp] of remotePlayersMap.entries()) {
-        const rInPlane = !!(rp.plane && rp.plane.id);
-        const rb = rInPlane ? null : rp.boat;
-        const rInWater = !rInPlane && (!!rb || (rp.gy !== undefined && rp.gy < seaL + 2.0));
+        const rb = rp.boat;
+        const rInWater = !!rb || (rp.gy !== undefined && rp.gy < seaL + 2.0);
         list.push({
           isLocal: false, peerId: pid,
           x: rb ? rb.x : rp.gx,
@@ -140,7 +138,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
           vx: rb ? (rb.vx || 0) : (rp.vx || 0),
           vz: rb ? (rb.vz || 0) : (rp.vz || 0),
           speedKmh: rb ? (rb.spd || 0) : Math.hypot(rp.vx || 0, rp.vz || 0) * 3.6,
-          inBoat: !!rb, inWater: rInWater, inPlane: rInPlane, boat: null
+          inBoat: !!rb, inWater: rInWater, boat: null
         });
       }
     }
@@ -1017,10 +1015,10 @@ KK.OceanCryptidManager = class OceanCryptidManager {
 
     if (isAuth) {
       this._stepAuthoritativeAI(dt, players, particles, audio, ui, hazards, seaL);
-      if (network && network.mode === "wss_host") {
+      if (network && network.mode === "wss_host" && network.hostPeers && network.hostPeers.size > 0) {
         const anyAct = (this.yamato.state !== "dormant" || this.megalodon.state !== "dormant" || this.kraken.state !== "dormant");
         this.syncAccum += dt;
-        if ((anyAct && this.syncAccum >= 0.20) || this.syncAccum >= 1.5) {
+        if ((anyAct && this.syncAccum >= 0.35) || this.syncAccum >= 3.5) {
           this.syncAccum = 0;
           network.send({ type: "ocean_cryptid_sync", data: this.exportSyncState() });
         }
@@ -1492,7 +1490,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
               (0.14 + norm * 0.22)
             );
           }
-          if (!localP.inPlane && dImp < 42) {
+          if (dImp < 42) {
             this._applyHullOrVehicleDamage(
               vehicle, boats, ab,
               14 + norm * 24,
@@ -1550,7 +1548,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         }
       }
 
-      if (!localP.inPlane && isBreach && mg.hitCd <= 0) {
+      if (isBreach && mg.hitCd <= 0) {
         const dMg = Math.hypot(localP.x - mg.gx, localP.z - mg.gz);
         const hitRad = ab ? (ab.spec.len * 0.44 + 17.5) : 19.5;
         if (dMg < hitRad) {
@@ -1697,11 +1695,11 @@ KK.OceanCryptidManager = class OceanCryptidManager {
             const sz = kr.gz + impactLocalZ * 1.75;
             this._spawnWaterSpout(sx, sz, 40, 8.2);
             const dSlam = Math.hypot(localP.x - sx, localP.z - sz);
-            if (!localP.inPlane && dSlam < 360) {
+            if (dSlam < 360) {
               if (audio) audio.playImpact(Math.min(1.0, 1.15 - dSlam / 360));
               this.cameraShakeOut = Math.max(this.cameraShakeOut, Math.max(0, 1 - dSlam / 250) * 1.18);
             }
-            if (!localP.inPlane && dSlam < 38) {
+            if (dSlam < 38) {
               const pA = Math.atan2(localP.x - sx, localP.z - sz);
               const norm = 1.0 - dSlam / 38;
               if (ab) {

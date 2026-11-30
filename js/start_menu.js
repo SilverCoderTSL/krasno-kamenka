@@ -256,6 +256,13 @@ KK.StartMenu = class StartMenu {
   updateCharField(field, value, rerenderUi = false) {
     const patch = {};
     patch[field] = (field === "height" || field === "width") ? parseFloat(value) : value;
+    if (field === "gender") {
+      const gKey = value === "female" ? "female" : "male";
+      const tops = (KK.SHIRT_PATTERNS && KK.SHIRT_PATTERNS[gKey]) || [];
+      const bots = (KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[gKey]) || [];
+      if (tops.length) patch.shirtPattern = tops[0].id;
+      if (bots.length) patch.pantsPattern = bots[0].id;
+    }
     this.game.applyCharacterProfile(patch);
     if (rerenderUi) {
       this.renderTab();
@@ -278,11 +285,15 @@ KK.StartMenu = class StartMenu {
     const pants = ["#1f2937", "#2b3a4a", "#3d342c", "#1e3a5f", "#2f3e46", "#374151"];
     const hairs = ["#1f1510", "#3b2314", "#6b3e26", "#c49a52", "#9e3b24", "#1b1d24", "#b8c0cc"];
     const skins = ["#f4ceb6", "#e6b89c", "#d49b76", "#b57c56", "#8c593b"];
+    const tops = (KK.SHIRT_PATTERNS && KK.SHIRT_PATTERNS[gender]) || [];
+    const bots = (KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[gender]) || [];
     this.game.applyCharacterProfile({
       gender,
       faceId,
       shirtColor: shirts[Math.floor(Math.random() * shirts.length)],
       pantsColor: pants[Math.floor(Math.random() * pants.length)],
+      shirtPattern: tops.length ? tops[Math.floor(Math.random() * tops.length)].id : undefined,
+      pantsPattern: bots.length ? bots[Math.floor(Math.random() * bots.length)].id : undefined,
       hairColor: hairs[Math.floor(Math.random() * hairs.length)],
       skinColor: skins[Math.floor(Math.random() * skins.length)],
       height: +(0.90 + Math.random() * 0.22).toFixed(2),
@@ -857,7 +868,23 @@ KK.StartMenu = class StartMenu {
             </div>
             <label class="sm-lbl">FACE</label>
             <div class="sm-face-grid">${faceTiles}</div>
-            <label class="sm-lbl">COLORS</label>
+            <label class="sm-lbl">TOP PATTERN (${gender === "female" ? "♀" : "♂"} 5 MILITARY &amp; CIVILIAN)</label>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px;">
+              ${((KK.SHIRT_PATTERNS && KK.SHIRT_PATTERNS[gender]) || []).map((pt) => {
+                const curTop = p.shirtPattern || (gender === "female" ? "f_top_wave" : "m_top_racer");
+                const act = (curTop === pt.id);
+                return `<button class="btn small ${act ? "primary" : ""}" style="font-size:10.5px;padding:4px 7px;" onclick="window.__GAME__.startMenu.updateCharField('shirtPattern','${pt.id}',true)">${pt.cat === "Military" ? "🎖" : "👕"} ${pt.name}</button>`;
+              }).join("")}
+            </div>
+            <label class="sm-lbl">BOTTOM PATTERN (${gender === "female" ? "♀" : "♂"} 5 MILITARY &amp; CIVILIAN)</label>
+            <div style="display:flex;gap:5px;flex-wrap:wrap;margin-bottom:7px;">
+              ${((KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[gender]) || []).map((pt) => {
+                const curBot = p.pantsPattern || (gender === "female" ? "f_bot_denim" : "m_bot_cargo");
+                const act = (curBot === pt.id);
+                return `<button class="btn small ${act ? "primary" : ""}" style="font-size:10.5px;padding:4px 7px;" onclick="window.__GAME__.startMenu.updateCharField('pantsPattern','${pt.id}',true)">${pt.cat === "Military" ? "🪖" : "👖"} ${pt.name}</button>`;
+              }).join("")}
+            </div>
+            <label class="sm-lbl">COLORS (TINTS PATTERNS LIVE)</label>
             <div class="sm-color-row">
               <label class="sm-color-pill"><span>Shirt</span><input type="color" value="${p.shirtColor || "#d96b27"}" oninput="window.__GAME__.startMenu.updateCharField('shirtColor',this.value,false)" /></label>
               <label class="sm-color-pill"><span>Pants</span><input type="color" value="${p.pantsColor || "#24303c"}" oninput="window.__GAME__.startMenu.updateCharField('pantsColor',this.value,false)" /></label>
@@ -1042,9 +1069,8 @@ KK.StartMenu = class StartMenu {
       body.innerHTML = `
         <div class="sm-grid-2">
           <div class="sm-acc-box">
-            <label class="sm-lbl">GRAPHICS PRESET ${g.hwProfile ? `(AUTO: ${g.hwProfile.preset.toUpperCase()} • ${g.hwProfile.cores}T)` : "(WEAK PC FRIENDLY)"}</label>
+            <label class="sm-lbl">GRAPHICS PRESET (WEAK PC FRIENDLY)</label>
             <div class="btn-row" style="margin-top:6px;">
-              <button class="btn small" onclick="window.__GAME__.autoDetectGraphics(false); window.__GAME__.startMenu.renderTab();">⚙ AUTO</button>
               <button class="btn small ${g.gfxPreset === 'potato' ? 'accent' : ''}" onclick="window.__GAME__.setGraphicsPreset('potato'); window.__GAME__.startMenu.renderTab();">POTATO</button>
               <button class="btn small ${g.gfxPreset === 'low' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('low'); window.__GAME__.startMenu.renderTab();">LOW</button>
               <button class="btn small ${g.gfxPreset === 'med' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('med'); window.__GAME__.startMenu.renderTab();">MED</button>
@@ -1064,7 +1090,7 @@ KK.StartMenu = class StartMenu {
             </div>
           </div>
           <div class="sm-acc-box small" style="line-height:1.5;">
-            <label class="sm-lbl">v22.0 ONLINE KEYBIND SUMMARY (FULL LIST IN [O] OPTIONS)</label>
+            <label class="sm-lbl">v21.1 ONLINE KEYBIND SUMMARY (FULL LIST IN [O] OPTIONS)</label>
             <b>[F]</b> Universal Interact (Garage, Harbor, Airstrip Hangar, Enter/Exit) • <b>Shift+F</b> Force Exit / Parachute Eject<br/>
             <b>[PLANES — SPAWN AT ANY AIRSTRIP [F]]</b> <b>[W/S]</b> Throttle • <b>[←/→]</b> Roll • <b>[↑/↓]</b> Pitch • <b>[A/D]</b> Rudder • <b>[Space]</b> Air/Wheel Brakes • <b>[G]</b> Gear • <b>[B]</b> 5-Flares • <b>[L]</b> Lights • <b>[,]</b> Smoke • <b>[X]</b> X-Ray • <b>[LMB/RMB]</b> Weapons<br/>
             <b>[ON FOOT]</b> <b>[RMB Unarmed]</b> Radial Emotes • <b>[E]</b> Inventory (Equip Mosin &amp; Guns) • <b>[LMB/RMB Armed]</b> Fire / Aim • <b>[R]</b> Reload<br/>

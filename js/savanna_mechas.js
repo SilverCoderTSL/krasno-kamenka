@@ -1524,10 +1524,10 @@ KK.SavannaMechaManager = class SavannaMechaManager {
         for (const pf of m.podFlashes) pf.visible = m.flashTimer > 0;
 
         // Host-authoritative Mecha broadcast over WSS Relay!
-        if (isAuth && network && network.mode === "wss_host") {
+        if (isAuth && network && network.mode === "wss_host" && network.hostPeers && network.hostPeers.size > 0) {
           const activeCombat = (m.mode === "sprint" || m.mode === "engage" || m.mode === "returning" || m.mode === "victory_horn");
           this._syncAccum += dt;
-          if (forceSyncNow || (activeCombat && this._syncAccum >= 0.20) || this._syncAccum >= 1.0) {
+          if (forceSyncNow || (activeCombat && this._syncAccum >= 0.30) || this._syncAccum >= 3.5) {
             this._syncAccum = 0;
             const snap = this.exportSyncState();
             if (snap) network.send({ type: "mecha_sync", data: snap });

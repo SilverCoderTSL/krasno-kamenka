@@ -32,11 +32,6 @@ KK.MapController = class MapController {
     };
 
     this.biomeCanvas = null;
-    this.detailTile = null;       // Adaptive high-res viewport terrain tile when zoomed in!
-    this._detailTimer = null;
-    this._cssW = 780;
-    this._cssH = 500;
-    this._dpr = 1;
     this._pois = [];
     this._secretSeq = "";
     this._secretSeqTime = 0;
@@ -46,180 +41,70 @@ KK.MapController = class MapController {
     this._bindEvents();
   }
 
-  // v21.2 FAST SINGLE-PASS RELIEF-SHADED TOPOGRAPHIC & BATHYMETRIC RASTERIZER (13x faster, zero freeze!)
-  // Computes 1 elevation sample per pixel into a Float32Array, then derives NW 3D hillshade + contours from neighbors!
-  _renderTerrainToCanvas(cv, minX, maxX, minZ, maxZ, contourStep = 60) {
-    const w = cv.width, h = cv.height;
+  _ensureBiomeCache() {
+    if (this.biomeCanvas) return;
+    const size = 400;
+    const cv = document.createElement("canvas");
+    cv.width = size; cv.height = size;
     const ctx = cv.getContext("2d");
-    const img = ctx.createImageData(w, h);
+    const img = ctx.createImageData(size, size);
     const data = img.data;
     const world = this.game.world;
-    const stepX = (maxX - minX) / w;
-    const stepZ = (maxZ - minZ) / h;
-    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const halfW = KK.HALF_WORLD;
+    const step = KK.WORLD_SIZE / size;
 
-    // Pass 1: Single-pass elevation & base albedo (1 terrain eval/pixel instead of 3!)
-    const total = w * h;
-    const hBuf = new Float32Array(total);
-    const rBuf = new Uint8Array(total);
-    const gBuf = new Uint8Array(total);
-    const bBuf = new Uint8Array(total);
+    for (let py = 0; py < size; py++) {
+      const gz = -halfW + (py + 0.5) * step;
+      for (let px = 0; px < size; px++) {
+        const gx = -halfW + (px + 0.5) * step;
+        const b = world.getBiomeWeights(gx, gz);
+        const h = world._computeNaturalGroundHeight(gx, gz);
+        const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
 
-    for (let py = 0; py < h; py++) {
-      const gz = minZ + (py + 0.5) * stepZ;
-      const rowOff = py * w;
-      for (let px = 0; px < w; px++) {
-        const gx = minX + (px + 0.5) * stepX;
-        const idxP = rowOff + px;
-        const elev = world._computeNaturalGroundHeight(gx, gz);
-        hBuf[idxP] = elev;
-
-        if (elev < seaL) {
-          const depthM = seaL - elev;
-          const dNorm = Math.min(1.0, depthM / 28.0);
-          const shallow = Math.exp(-depthM * 0.22);
-          let r  = 10 + (1 - dNorm) * 14 + shallow * 24;
-          let g  = 29 + (1 - dNorm) * 44 + shallow * 52;
-          let bl = 52 + (1 - dNorm) * 58 + shallow * 46;
-          if (depthM > 1.2 && depthM < 24 && (((depthM % 8) + 8) % 8) < 0.35) {
-            r *= 0.88; g *= 0.90; bl *= 0.94;
-          }
-          if (depthM < 0.95) {
-            r = r * 0.55 + 135 * 0.45; g = g * 0.55 + 206 * 0.45; bl = bl * 0.55 + 225 * 0.45;
-          }
-          rBuf[idxP] = r; gBuf[idxP] = g; bBuf[idxP] = bl;
+        let r, g, bl, shade = 1.0;
+        if (h < seaL) {
+          // Open Ocean & Turquoise Coastal Shallows!
+          const depth = Math.min(1.0, (seaL - h) / 22.0);
+          r  = 28 * (1 - depth) + 10 * depth;
+          g  = 112 * (1 - depth) + 34 * depth;
+          bl = 142 * (1 - depth) + 64 * depth;
         } else {
-          const b = world.getBiomeWeights(gx, gz);
-          let r = 56 * b.rust + 32 * b.taiga + 154 * b.desert + 82 * b.mountains + 42 * b.volcanic
-            + 42 * (b.tropical || 0) + 172 * (b.savanna || 0) + 184 * (b.arctic || 0) + 88 * (b.radioactive || 0);
-          let g = 72 * b.rust + 68 * b.taiga + 122 * b.desert + 90 * b.mountains + 38 * b.volcanic
-            + 122 * (b.tropical || 0) + 150 * (b.savanna || 0) + 204 * (b.arctic || 0) + 102 * (b.radioactive || 0);
-          let bl = 52 * b.rust + 46 * b.taiga + 78 * b.desert + 98 * b.mountains + 44 * b.volcanic
-            + 62 * (b.tropical || 0) + 78 * (b.savanna || 0) + 222 * (b.arctic || 0) + 56 * (b.radioactive || 0);
+          const hE = world._computeNaturalGroundHeight(gx + step * 0.6, gz);
+          const hS = world._computeNaturalGroundHeight(gx, gz + step * 0.6);
+          shade = Math.max(0.68, Math.min(1.28, 1.0 - (hE - h) * 0.008 - (hS - h) * 0.008));
 
-          const aboveSea = elev - seaL;
-          if (aboveSea < 1.3) {
-            r *= 0.64; g *= 0.68; bl *= 0.72;
-          } else if (aboveSea < 5.5 && (b.arctic || 0) < 0.4 && b.volcanic < 0.4) {
-            const bf = 1.0 - (aboveSea - 1.3) / 4.2;
-            r = r * (1 - bf) + 194 * bf; g = g * (1 - bf) + 178 * bf; bl = bl * (1 - bf) + 132 * bf;
-          } else if (elev > 150) {
-            const snowF = Math.min(1, (elev - 150) / 115);
-            r = r * (1 - snowF) + 216 * snowF; g = g * (1 - snowF) + 226 * snowF; bl = bl * (1 - snowF) + 236 * snowF;
+          r = 46 * b.rust + 24 * b.taiga + 136 * b.desert + 66 * b.mountains + 34 * b.volcanic
+            + 32 * (b.tropical || 0) + 178 * (b.savanna || 0) + 188 * (b.arctic || 0) + 92 * (b.radioactive || 0);
+          g = 60 * b.rust + 58 * b.taiga + 102 * b.desert + 74 * b.mountains + 28 * b.volcanic
+            + 128 * (b.tropical || 0) + 148 * (b.savanna || 0) + 212 * (b.arctic || 0) + 114 * (b.radioactive || 0);
+          bl = 42 * b.rust + 38 * b.taiga + 58 * b.desert + 82 * b.mountains + 32 * b.volcanic
+            + 52 * (b.tropical || 0) + 62 * (b.savanna || 0) + 232 * (b.arctic || 0) + 46 * (b.radioactive || 0);
+
+          // Sandy coastal beach ribbon
+          if (h < seaL + 4.5 && (b.arctic || 0) < 0.4 && b.volcanic < 0.4) {
+            r = 186; g = 166; bl = 114;
+          } else if (h > 155) {
+            const snowF = Math.min(1, (h - 155) / 110);
+            r = r * (1 - snowF) + 198 * snowF;
+            g = g * (1 - snowF) + 214 * snowF;
+            bl = bl * (1 - snowF) + 226 * snowF;
           }
-          if (b.volcanic > 0.45 && Math.hypot(gx + 4550, gz - 1350) < 620) {
-            r = 188; g = 66; bl = 28;
-          }
-          rBuf[idxP] = Math.max(0, Math.min(255, r));
-          gBuf[idxP] = Math.max(0, Math.min(255, g));
-          bBuf[idxP] = Math.max(0, Math.min(255, bl));
         }
-      }
-    }
+        if (b.volcanic > 0.45 && Math.hypot(gx + 4550, gz - 1350) < 620) {
+          r = 185; g = 62; bl = 22;
+        }
+        const contour = Math.abs(((h % 65) + 65) % 65);
+        const cDark = (contour < 2.4) ? 0.84 : 1.0;
 
-    // Pass 2: Pure array-lookup NW 3D Hillshading + thin contour lines (< 1ms!)
-    const sunX = -0.58, sunY = 0.62, sunZ = -0.53;
-    const invStepX = 1.0 / Math.max(1, stepX);
-    const invStepZ = 1.0 / Math.max(1, stepZ);
-    for (let py = 0; py < h; py++) {
-      const rowOff = py * w;
-      const nextRow = (py + 1 < h) ? (py + 1) * w : rowOff;
-      for (let px = 0; px < w; px++) {
-        const idxP = rowOff + px;
-        const elev = hBuf[idxP];
-        const o = idxP * 4;
-        if (elev < seaL) {
-          data[o] = rBuf[idxP]; data[o + 1] = gBuf[idxP]; data[o + 2] = bBuf[idxP]; data[o + 3] = 255;
-          continue;
-        }
-        const hE = hBuf[rowOff + (px + 1 < w ? px + 1 : px)];
-        const hS = hBuf[nextRow + px];
-        const dHx = (hE - elev) * invStepX;
-        const dHz = (hS - elev) * invStepZ;
-        const slopeMag = Math.hypot(dHx, dHz);
-        const nx = -dHx * 2.5, ny = 1.0, nz = -dHz * 2.5;
-        const nLen = Math.hypot(nx, ny, nz) || 1;
-        const shade = Math.max(0.64, Math.min(1.22, 0.58 + ((nx * sunX + ny * sunY + nz * sunZ) / nLen) * 0.68));
-
-        let cDark = 1.0;
-        const rem = ((elev % contourStep) + contourStep) % contourStep;
-        const distToLine = Math.min(rem, contourStep - rem);
-        const lineHalfW = Math.max(0.55, slopeMag * stepX * 0.72);
-        if (distToLine < lineHalfW && elev > seaL + 3.0) {
-          const isMajor = (Math.round(elev / contourStep) % 4 === 0);
-          cDark = 1.0 - (1.0 - distToLine / lineHalfW) * (isMajor ? 0.26 : 0.13);
-        }
-        const mult = shade * cDark;
-        data[o]     = Math.min(255, Math.round(rBuf[idxP] * mult));
-        data[o + 1] = Math.min(255, Math.round(gBuf[idxP] * mult));
-        data[o + 2] = Math.min(255, Math.round(bBuf[idxP] * mult));
-        data[o + 3] = 255;
+        const idx = (py * size + px) * 4;
+        data[idx]     = Math.max(0, Math.min(255, Math.round(r * shade * cDark)));
+        data[idx + 1] = Math.max(0, Math.min(255, Math.round(g * shade * cDark)));
+        data[idx + 2] = Math.max(0, Math.min(255, Math.round(bl * shade * cDark)));
+        data[idx + 3] = 255;
       }
     }
     ctx.putImageData(img, 0, 0);
-  }
-
-  _ensureBiomeCache() {
-    if (this.biomeCanvas) return;
-    // Fast 440x440 single-pass topographic atlas (~20ms once — silky smooth!)
-    const size = 440;
-    const cv = document.createElement("canvas");
-    cv.width = size; cv.height = size;
-    this._renderTerrainToCanvas(cv, -KK.HALF_WORLD, KK.HALF_WORLD, -KK.HALF_WORLD, KK.HALF_WORLD, 60);
     this.biomeCanvas = cv;
-  }
-
-  _scheduleDetailTile() {
-    if (this._detailTimer) clearTimeout(this._detailTimer);
-    if (this.zoom < 3.0 || !this.layers.biomes) return;
-    this._detailTimer = setTimeout(() => {
-      if (this.ui.activeModal !== "map" || this.dragging || this.zoom < 3.0) return;
-      const W = this._cssW || 780, H = this._cssH || 500;
-      const spanX = KK.WORLD_SIZE / this.zoom;
-      const spanZ = spanX * (H / W);
-      const minX = this.panX - spanX * 0.56, maxX = this.panX + spanX * 0.56;
-      const minZ = this.panZ - spanZ * 0.56, maxZ = this.panZ + spanZ * 0.56;
-      // Fast 260x165 detail tile (~6ms single-pass!) smoothly upscaled for crisp zoomed relief!
-      const tw = 260;
-      const th = Math.max(140, Math.round(tw * (H / W)));
-      const cv = (this.detailTile && this.detailTile.cv) ? this.detailTile.cv : document.createElement("canvas");
-      if (cv.width !== tw || cv.height !== th) { cv.width = tw; cv.height = th; }
-      const cStep = this.zoom > 12 ? 15 : (this.zoom > 6 ? 25 : 40);
-      this._renderTerrainToCanvas(cv, minX, maxX, minZ, maxZ, cStep);
-      this.detailTile = { cv, minX, maxX, minZ, maxZ, zoom: this.zoom };
-      this.render();
-    }, 240);
-  }
-
-  _syncCanvasResolution(cv) {
-    const rect = cv.getBoundingClientRect();
-    const cssW = Math.max(320, Math.round(rect.width || 780));
-    const cssH = Math.max(240, Math.round(rect.height || 500));
-    const dpr = Math.min(1.5, Math.max(1, window.devicePixelRatio || 1));
-    const needW = Math.round(cssW * dpr);
-    const needH = Math.round(cssH * dpr);
-    if (cv.width !== needW || cv.height !== needH) {
-      cv.width = needW;
-      cv.height = needH;
-    }
-    this._cssW = cssW;
-    this._cssH = cssH;
-    this._dpr = dpr;
-    return { W: cssW, H: cssH, dpr };
-  }
-
-  _roundRect(ctx, x, y, w, h, r = 4) {
-    ctx.beginPath();
-    ctx.moveTo(x + r, y);
-    ctx.lineTo(x + w - r, y);
-    ctx.quadraticCurveTo(x + w, y, x + w, y + r);
-    ctx.lineTo(x + w, y + h - r);
-    ctx.quadraticCurveTo(x + w, y + h, x + w - r, y + h);
-    ctx.lineTo(x + r, y + h);
-    ctx.quadraticCurveTo(x, y + h, x, y + h - r);
-    ctx.lineTo(x, y + r);
-    ctx.quadraticCurveTo(x, y, x + r, y);
-    ctx.closePath();
   }
 
   _getCanvas() { return document.getElementById("gps-map-canvas"); }
@@ -249,22 +134,19 @@ KK.MapController = class MapController {
     cv.addEventListener("wheel", (e) => {
       e.preventDefault();
       const rect = cv.getBoundingClientRect();
-      const W = rect.width || this._cssW || 780;
-      const H = rect.height || this._cssH || 500;
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
-      const [wxBefore, wzBefore] = this._toWorld(mx, my, W, H);
+      const mx = (e.clientX - rect.left) * (cv.width / rect.width);
+      const my = (e.clientY - rect.top) * (cv.height / rect.height);
+      const [wxBefore, wzBefore] = this._toWorld(mx, my, cv.width, cv.height);
 
       const factor = e.deltaY < 0 ? 1.28 : (1 / 1.28);
       this.zoom = Math.max(0.75, Math.min(38.0, this.zoom * factor));
 
       const spanX = KK.WORLD_SIZE / this.zoom;
-      const spanZ = spanX * (H / W);
-      this.panX = wxBefore - (mx / W - 0.5) * spanX;
-      this.panZ = wzBefore - (my / H - 0.5) * spanZ;
+      const spanZ = spanX * (cv.height / cv.width);
+      this.panX = wxBefore - (mx / cv.width - 0.5) * spanX;
+      this.panZ = wzBefore - (my / cv.height - 0.5) * spanZ;
       this._clampPan();
       this.render();
-      this._scheduleDetailTile();
     }, { passive: false });
 
     cv.addEventListener("mousedown", (e) => {
@@ -279,8 +161,6 @@ KK.MapController = class MapController {
     window.addEventListener("mousemove", (e) => {
       if (this.ui.activeModal !== "map") return;
       const rect = cv.getBoundingClientRect();
-      const W = rect.width || this._cssW || 780;
-      const H = rect.height || this._cssH || 500;
       if (this.dragging) {
         const dxCss = e.clientX - this.lastMouseX;
         const dyCss = e.clientY - this.lastMouseY;
@@ -289,18 +169,18 @@ KK.MapController = class MapController {
         this.lastMouseY = e.clientY;
 
         const spanX = KK.WORLD_SIZE / this.zoom;
-        const spanZ = spanX * (H / W);
-        this.panX -= (dxCss / W) * spanX;
-        this.panZ -= (dyCss / H) * spanZ;
+        const spanZ = spanX * (cv.height / cv.width);
+        this.panX -= (dxCss / rect.width) * spanX;
+        this.panZ -= (dyCss / rect.height) * spanZ;
         this._clampPan();
         this.render();
         return;
       }
 
       if (e.clientX >= rect.left && e.clientX <= rect.right && e.clientY >= rect.top && e.clientY <= rect.bottom) {
-        const mx = e.clientX - rect.left;
-        const my = e.clientY - rect.top;
-        const [wx, wz] = this._toWorld(mx, my, W, H);
+        const mx = (e.clientX - rect.left) * (cv.width / rect.width);
+        const my = (e.clientY - rect.top) * (cv.height / rect.height);
+        const [wx, wz] = this._toWorld(mx, my, cv.width, cv.height);
         this.hoverWorldX = wx; this.hoverWorldZ = wz;
         this._updateHoverItem(mx, my);
         this.render();
@@ -311,22 +191,19 @@ KK.MapController = class MapController {
       if (this.dragging) {
         this.dragging = false;
         cv.style.cursor = "grab";
-        this._scheduleDetailTile();
       }
     });
 
     const setPinAtEvent = (e) => {
       e.preventDefault();
       const rect = cv.getBoundingClientRect();
-      const W = rect.width || this._cssW || 780;
-      const H = rect.height || this._cssH || 500;
-      const mx = e.clientX - rect.left;
-      const my = e.clientY - rect.top;
+      const mx = (e.clientX - rect.left) * (cv.width / rect.width);
+      const my = (e.clientY - rect.top) * (cv.height / rect.height);
       this._updateHoverItem(mx, my);
       if (this.hoverItem) {
         this.game.setWaypoint(this.hoverItem.x, this.hoverItem.z, this.hoverItem.name, this.hoverItem.isPatrol ? this.hoverItem.mechaId : null);
       } else {
-        const [wx, wz] = this._toWorld(mx, my, W, H);
+        const [wx, wz] = this._toWorld(mx, my, cv.width, cv.height);
         this.game.setWaypoint(wx, wz, "Custom GPS Pin");
       }
       this.render();
@@ -339,10 +216,10 @@ KK.MapController = class MapController {
       const lp = this.game._getLiveListenerPos ? this.game._getLiveListenerPos() : this.game.vehicle.pos;
       this.focusOn(lp.x, lp.z, Math.max(this.zoom, 4.0));
     };
-    if (q("btn-map-fit")) q("btn-map-fit").onclick = () => { this.panX = 0; this.panZ = 0; this.zoom = 1.05; this.detailTile = null; this.render(); };
+    if (q("btn-map-fit")) q("btn-map-fit").onclick = () => { this.panX = 0; this.panZ = 0; this.zoom = 1.05; this.render(); };
     if (q("btn-map-clear-wp")) q("btn-map-clear-wp").onclick = () => { this.game.waypoint = null; this.ui.toast("GPS Waypoint cleared."); this.render(); };
-    if (q("btn-map-zoom-in")) q("btn-map-zoom-in").onclick = () => { this.zoom = Math.min(38, this.zoom * 1.45); this.render(); this._scheduleDetailTile(); };
-    if (q("btn-map-zoom-out")) q("btn-map-zoom-out").onclick = () => { this.zoom = Math.max(0.75, this.zoom / 1.45); this.render(); this._scheduleDetailTile(); };
+    if (q("btn-map-zoom-in")) q("btn-map-zoom-in").onclick = () => { this.zoom = Math.min(38, this.zoom * 1.45); this.render(); };
+    if (q("btn-map-zoom-out")) q("btn-map-zoom-out").onclick = () => { this.zoom = Math.max(0.75, this.zoom / 1.45); this.render(); };
     if (q("map-search-input")) {
       q("map-search-input").addEventListener("input", (e) => {
         this.searchQuery = e.target.value.trim().toLowerCase();
@@ -394,8 +271,7 @@ KK.MapController = class MapController {
     if (this.zoom < 1.2) this.zoom = 2.4;
     this.renderSidebar();
     this.render();
-    this._scheduleDetailTile();
-    // v21.2 Lightweight 4Hz live map refresh while [M] is open (zero lag!)
+    // v18.1.2 Live 8Hz map refresh while [M] is open so EINHEIT-03 & players move smoothly in real time!
     if (this._liveMapInterval) clearInterval(this._liveMapInterval);
     this._liveMapInterval = setInterval(() => {
       if (this.ui.activeModal !== "map") {
@@ -404,7 +280,7 @@ KK.MapController = class MapController {
         return;
       }
       if (!this.dragging) this.render();
-    }, 250);
+    }, 125);
   }
 
   focusLiveMecha(mechaId) {
@@ -427,7 +303,6 @@ KK.MapController = class MapController {
     this.zoom = Math.max(0.75, Math.min(38, targetZoom));
     this._clampPan();
     this.render();
-    this._scheduleDetailTile();
   }
 
   toggleLayer(key) {
@@ -515,14 +390,14 @@ KK.MapController = class MapController {
       }
     }
     if (this.layers.zones) {
-      if (KK.CLARKSON_FARM) {
-        list.push({ type: "zone", priority: 95, x: KK.CLARKSON_FARM.x, z: KK.CLARKSON_FARM.z, name: "Clarkson's Farm (Safe)", sub: "Free Repairs & Lambo Tractor — Mind the Sheep!", color: "#80ed99", icon: "🐑", r: KK.CLARKSON_FARM.radius });
+      if (KK.FAT_APE_FARM) {
+        list.push({ type: "zone", priority: 95, x: KK.FAT_APE_FARM.x, z: KK.FAT_APE_FARM.z, name: "Fat Ape's Farm (Safe)", sub: "Free Repairs & Lambo Tractor — Mind the Sheep!", color: "#80ed99", icon: "🐑", r: KK.FAT_APE_FARM.radius });
       }
-      if (KK.JAMES_MAY_BAR) {
-        list.push({ type: "zone", priority: 92, x: KK.JAMES_MAY_BAR.x, z: KK.JAMES_MAY_BAR.z, name: "James May's Pub", sub: "Beer Deliveries & Dacia Sandero", color: "#ffb703", icon: "🍺", pinX: KK.JAMES_MAY_BAR.dockX, pinZ: KK.JAMES_MAY_BAR.dockZ });
+      if (KK.CAPTAIN_SLOW_BAR) {
+        list.push({ type: "zone", priority: 92, x: KK.CAPTAIN_SLOW_BAR.x, z: KK.CAPTAIN_SLOW_BAR.z, name: "Captain Slow's Pub", sub: "Beer Deliveries & Dacia Sandero", color: "#ffb703", icon: "🍺", pinX: KK.CAPTAIN_SLOW_BAR.dockX, pinZ: KK.CAPTAIN_SLOW_BAR.dockZ });
       }
-      if (KK.HAMMOND_MESA) {
-        list.push({ type: "zone", priority: 94, x: KK.HAMMOND_MESA.x, z: KK.HAMMOND_MESA.z, name: "Hammond's Mesa (Safe)", sub: "Sandwyrm-Safe Rock Plateau • BTR-80 KPVT Rearm & Oliver!", color: "#f4a261", icon: "🏜", r: KK.HAMMOND_MESA.radius });
+      if (KK.BUTTONS_MESA) {
+        list.push({ type: "zone", priority: 94, x: KK.BUTTONS_MESA.x, z: KK.BUTTONS_MESA.z, name: "Buttons' Mesa (Safe)", sub: "Sandwyrm-Safe Rock Plateau • BTR-80 KPVT Rearm & Oliver!", color: "#f4a261", icon: "🏜", r: KK.BUTTONS_MESA.radius });
       }
       for (const tz of (KK.SMOOTH_TARMAC_ZONES || [])) {
         list.push({
@@ -567,25 +442,6 @@ KK.MapController = class MapController {
       if (KK.LORE_SITES && KK.LORE_SITES.site140SmugglerDock) {
         const sd = KK.LORE_SITES.site140SmugglerDock;
         list.push({ type: "zone", priority: 86, x: sd.x, z: sd.z, name: sd.name, sub: sd.desc, color: "#ff4d4d", icon: "☢" });
-      }
-      if (KK.AI_FORTRESS) {
-        const ft = KK.AI_FORTRESS;
-        const fort = this.game && this.game.aiFortress;
-        const aliveCnt = (fort && fort.getAliveDefenseCount) ? fort.getAliveDefenseCount() : 15;
-        const rStr = (fort && fort.getRebuildTimeString) ? fort.getRebuildTimeString() : "15:00";
-        const subTxt = aliveCnt > 0
-          ? `Rogue AI Citadel • ${aliveCnt}/15 Defenses Online (3 SAM • 7 AA • 5 Coastal • Patrol Drones) • $5,000,000 Gold Vault!`
-          : (fort && fort.goldClaimed
-            ? `VAULT EXTRACTED! Bastion-140 AI defenses & $5M vault rebuild in ${rStr}`
-            : `ALL DEFENSES DESTROYED! Land at Central Vault for $5,000,000 Gold (Rebuilds in ${rStr})`);
-        list.push({
-          type: "zone", priority: 109,
-          x: ft.cx, z: ft.cz,
-          name: "BASTION-140 (AI FORTRESS)",
-          sub: subTxt,
-          color: aliveCnt > 0 ? "#ff3b5c" : "#ffd166",
-          icon: aliveCnt > 0 ? "☠" : "🏆"
-        });
       }
       if (this.game.world && this.game.world.einheitDrydock) {
         const ed = this.game.world.einheitDrydock;
@@ -683,10 +539,9 @@ KK.MapController = class MapController {
 
   _updateHoverItem(mx, my) {
     const cv = this._getCanvas(); if (!cv) return;
-    const W = this._cssW || cv.width, H = this._cssH || cv.height;
     let best = null, bestD = 16;
     for (const item of this._pois) {
-      const [px, py] = this._toPx(item.x, item.z, W, H);
+      const [px, py] = this._toPx(item.x, item.z, cv.width, cv.height);
       const d = Math.hypot(mx - px, my - py);
       if (d < bestD) { bestD = d; best = item; }
     }
@@ -741,34 +596,23 @@ KK.MapController = class MapController {
     const cv = this._getCanvas();
     if (!cv) return;
     this._ensureBiomeCache();
-    const { W, H, dpr } = this._syncCanvasResolution(cv);
     const ctx = cv.getContext("2d");
-    ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    const W = cv.width, H = cv.height;
     const spanX = KK.WORLD_SIZE / this.zoom;
     const spanZ = spanX * (H / W);
 
-    // Deep maritime chart ocean backdrop
-    ctx.fillStyle = "#0a1c2d";
+    ctx.fillStyle = "#121a1e";
     ctx.fillRect(0, 0, W, H);
     if (this.layers.biomes && this.biomeCanvas) {
       const [x0, y0] = this._toPx(-KK.HALF_WORLD, -KK.HALF_WORLD, W, H);
       const [x1, y1] = this._toPx( KK.HALF_WORLD,  KK.HALF_WORLD, W, H);
       ctx.imageSmoothingEnabled = true;
-      ctx.imageSmoothingQuality = "high";
       ctx.drawImage(this.biomeCanvas, x0, y0, x1 - x0, y1 - y0);
-      // Composite crisp zoomed HD viewport terrain tile on top when zoomed in!
-      if (this.zoom >= 2.0 && this.detailTile && this.detailTile.cv) {
-        const dt = this.detailTile;
-        const [dx0, dy0] = this._toPx(dt.minX, dt.minZ, W, H);
-        const [dx1, dy1] = this._toPx(dt.maxX, dt.maxZ, W, H);
-        ctx.drawImage(dt.cv, dx0, dy0, dx1 - dx0, dy1 - dy0);
-      }
     }
 
-    // Professional NATO/UTM Geographic Coordinate Grid (adaptive 1km / 2km / 5km / 10km / 20km!)
-    const gridStep = this.zoom > 16 ? 1000 : (this.zoom > 7 ? 2000 : (this.zoom > 3 ? 5000 : (this.zoom > 1.4 ? 10000 : 20000)));
-    ctx.strokeStyle = "rgba(186, 224, 255, 0.11)";
-    ctx.lineWidth = 0.85;
+    const gridStep = this.zoom > 10 ? 1000 : (this.zoom > 3 ? 5000 : 10000);
+    ctx.strokeStyle = "rgba(255, 255, 255, 0.09)";
+    ctx.lineWidth = 1;
     const minGx = Math.floor((this.panX - spanX * 0.5) / gridStep) * gridStep;
     const maxGx = Math.ceil((this.panX + spanX * 0.5) / gridStep) * gridStep;
     const minGz = Math.floor((this.panZ - spanZ * 0.5) / gridStep) * gridStep;
@@ -782,48 +626,21 @@ KK.MapController = class MapController {
     }
     ctx.stroke();
 
-    // Subtle Cartographic Island & Sea Region Watermarks (visible at medium/overview zoom!)
-    if (this.zoom < 6.5 && KK.ISLANDS) {
-      ctx.save();
-      ctx.textAlign = "center";
-      ctx.font = "italic 600 11px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillStyle = "rgba(170, 218, 245, 0.28)";
-      const [nsX, nsY] = this._toPx(0, -56000, W, H);
-      if (nsX > 0 && nsX < W && nsY > 0 && nsY < H) ctx.fillText("N O R T H E R N   A R C T I C   S E A", nsX, nsY);
-      const [ssX, ssY] = this._toPx(0, 62000, W, H);
-      if (ssX > 0 && ssX < W && ssY > 0 && ssY < H) ctx.fillText("S O U T H E R N   A R C H I P E L A G O", ssX, ssY);
-
-      ctx.font = "700 10.5px 'Segoe UI', system-ui, sans-serif";
-      for (const isl of KK.ISLANDS) {
-        if (isl.id >= 6 && this.zoom < 1.8) continue;
-        const [ix, iy] = this._toPx(isl.cx, isl.cz - (isl.rz * 0.12), W, H);
-        if (ix < -40 || ix > W + 40 || iy < -20 || iy > H + 20) continue;
-        ctx.fillStyle = "rgba(6, 12, 20, 0.55)";
-        ctx.fillText(isl.name.toUpperCase(), ix + 1, iy + 1);
-        ctx.fillStyle = isl.isFortress ? "rgba(255, 92, 118, 0.72)" : "rgba(232, 244, 255, 0.52)";
-        ctx.fillText(isl.name.toUpperCase(), ix, iy);
-      }
-      ctx.restore();
-    }
-
-    // Multi-Layered Crisp Rivers (Dark shoreline bank + vibrant azure water channel!)
     if (this.game.world.riverSegments && this.game.world.riverSegments.length > 0) {
-      const rw = Math.max(2.0, Math.min(9.5, this.zoom * 1.35));
-      ctx.lineCap = "round"; ctx.lineJoin = "round";
+      ctx.strokeStyle = "rgba(38, 165, 224, 0.88)";
+      ctx.lineWidth = Math.max(2.2, Math.min(10, this.zoom * 1.4));
+      ctx.lineCap = "round";
       ctx.beginPath();
       for (const rs of this.game.world.riverSegments) {
         const [x0, y0] = this._toPx(rs.x0, rs.z0, W, H), [x1, y1] = this._toPx(rs.x1, rs.z1, W, H);
         ctx.moveTo(x0, y0); ctx.lineTo(x1, y1);
       }
-      ctx.strokeStyle = "rgba(8, 42, 68, 0.78)"; ctx.lineWidth = rw + 2.2; ctx.stroke();
-      ctx.strokeStyle = "#2fa8dc"; ctx.lineWidth = rw; ctx.stroke();
+      ctx.stroke();
     }
+    ctx.fillStyle = "rgba(38, 155, 210, 0.55)";
     for (const rv of KK.RIVERS) {
       const [rx, ry] = this._toPx(rv.x, rv.z, W, H);
-      const rad = Math.max(3.5, (rv.rx / spanX) * W);
-      ctx.fillStyle = "rgba(38, 160, 218, 0.58)";
-      ctx.beginPath(); ctx.arc(rx, ry, rad, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "rgba(130, 220, 250, 0.45)"; ctx.lineWidth = 1.0; ctx.stroke();
+      ctx.beginPath(); ctx.arc(rx, ry, Math.max(4, (rv.rx / spanX) * W), 0, Math.PI * 2); ctx.fill();
     }
 
     // v13.8X DYNAMIC BIOME-CONTRASTING ROAD COLORS (Always crystal clear on White Snow & Sandy Desert!)
@@ -971,14 +788,14 @@ KK.MapController = class MapController {
     }
 
     if (this.layers.zones) {
-      if (KK.CLARKSON_FARM) {
-        const cf = KK.CLARKSON_FARM, [cx, cy] = this._toPx(cf.x, cf.z, W, H);
+      if (KK.FAT_APE_FARM) {
+        const cf = KK.FAT_APE_FARM, [cx, cy] = this._toPx(cf.x, cf.z, W, H);
         const rPx = Math.max(6, (cf.radius / spanX) * W);
         ctx.fillStyle = "rgba(82, 220, 130, 0.25)"; ctx.beginPath(); ctx.arc(cx, cy, rPx, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#80ed99"; ctx.lineWidth = 2; ctx.stroke();
       }
-      if (KK.HAMMOND_MESA) {
-        const hm = KK.HAMMOND_MESA, [hx, hy] = this._toPx(hm.x, hm.z, W, H);
+      if (KK.BUTTONS_MESA) {
+        const hm = KK.BUTTONS_MESA, [hx, hy] = this._toPx(hm.x, hm.z, W, H);
         const rPx = Math.max(6, (hm.radius / spanX) * W);
         ctx.fillStyle = "rgba(244, 162, 97, 0.26)"; ctx.beginPath(); ctx.arc(hx, hy, rPx, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#f4a261"; ctx.lineWidth = 2; ctx.stroke();
@@ -1164,20 +981,14 @@ KK.MapController = class MapController {
         || ((item.type === "bridge" || item.type === "ford") && this.zoom >= 4.2);
 
       if (showLabel) {
-        ctx.font = (item.type === "town" || item.type === "friend" || isHov)
-          ? "600 11px 'Segoe UI', system-ui, sans-serif"
-          : "600 10px 'Segoe UI', system-ui, sans-serif";
+        ctx.font = (item.type === "town" || item.type === "friend" || isHov) ? "bold 11px monospace" : "bold 10px monospace";
         const tw = ctx.measureText(item.name).width;
-        const lx = px + 9, ly = py - 7;
-        if (isHov || canPlaceLabel(lx, ly, tw + 10, 16)) {
-          ctx.fillStyle = isHov ? "rgba(12, 22, 34, 0.94)" : "rgba(8, 15, 24, 0.82)";
-          this._roundRect(ctx, lx - 3, ly - 1, tw + 9, 16, 4);
-          ctx.fill();
-          ctx.strokeStyle = isHov ? item.color : "rgba(148, 185, 215, 0.28)";
-          ctx.lineWidth = isHov ? 1.3 : 0.8;
-          ctx.stroke();
-          ctx.fillStyle = item.type === "town" ? "#f1f7ff" : item.color;
-          ctx.fillText(item.name, lx + 1.5, ly + 10.5);
+        const lx = px + 8, ly = py - 6;
+        if (isHov || canPlaceLabel(lx, ly, tw + 6, 14)) {
+          ctx.fillStyle = "rgba(8, 13, 20, 0.78)";
+          ctx.fillRect(lx - 2, ly - 1, tw + 6, 14);
+          ctx.fillStyle = item.type === "town" ? "#eef6ff" : item.color;
+          ctx.fillText(item.name, lx + 1, ly + 10);
         }
       }
     }
@@ -1212,7 +1023,7 @@ KK.MapController = class MapController {
     ctx.fill(); ctx.stroke();
     ctx.restore();
 
-    // v20.0 GTA-V POLICE PATROLS & ROADBLOCKS ON 100KM MAP (Local + MP-Synced Remote Patrols!)
+    // v20.0 OBLAST POLICE PATROLS & ROADBLOCKS ON 100KM MAP (Local + MP-Synced Remote Patrols!)
     const blinkPol = Math.floor(performance.now() / 220) % 2 === 0;
     const drawPolBlip = (gx, gz, yaw, isHeavy, isTank) => {
       const [pxM, pyM] = this._toPx(gx, gz, W, H);
@@ -1301,96 +1112,34 @@ KK.MapController = class MapController {
     if (this.hoverItem) {
       const hi = this.hoverItem;
       const [hx, hy] = this._toPx(hi.x, hi.z, W, H);
-      const dKm = (Math.hypot(hi.x - curPx, hi.z - curPz) / 1000).toFixed(2);
-      const line1 = `${hi.name}  •  ${dKm} km`;
-      const line2 = (hi.sub || "").slice(0, 62);
-      ctx.font = "700 11.5px 'Segoe UI', system-ui, sans-serif";
-      const w1 = ctx.measureText(line1).width;
-      ctx.font = "500 10px 'Segoe UI', system-ui, sans-serif";
-      const w2 = ctx.measureText(line2).width;
-      const boxW = Math.max(w1, w2) + 22;
-      const bx = Math.min(W - boxW - 10, Math.max(10, hx + 14));
-      const by = Math.max(24, hy - 48);
-      ctx.fillStyle = "rgba(8, 15, 25, 0.94)";
-      this._roundRect(ctx, bx, by, boxW, 40, 6);
-      ctx.fill();
-      ctx.strokeStyle = hi.color; ctx.lineWidth = 1.5;
-      ctx.stroke();
-      ctx.font = "700 11.5px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillStyle = hi.color; ctx.fillText(line1, bx + 10, by + 16);
-      ctx.font = "500 10px 'Segoe UI', system-ui, sans-serif";
-      ctx.fillStyle = "#cbd5e1"; ctx.fillText(line2, bx + 10, by + 31);
+      const dKm = (Math.hypot(hi.x - this.game.vehicle.pos.x, hi.z - this.game.vehicle.pos.z) / 1000).toFixed(2);
+      const line1 = `${hi.name}  (${dKm} km)`;
+      const line2 = (hi.sub || "").slice(0, 58);
+      ctx.font = "bold 11px monospace";
+      const boxW = Math.max(ctx.measureText(line1).width, ctx.measureText(line2).width) + 18;
+      const bx = Math.min(W - boxW - 8, Math.max(8, hx + 14));
+      const by = Math.max(8, hy - 46);
+      ctx.fillStyle = "rgba(9, 15, 24, 0.94)";
+      ctx.fillRect(bx, by, boxW, 38);
+      ctx.strokeStyle = hi.color; ctx.lineWidth = 1.6;
+      ctx.strokeRect(bx, by, boxW, 38);
+      ctx.fillStyle = hi.color; ctx.fillText(line1, bx + 9, by + 15);
+      ctx.fillStyle = "#c8d6e5"; ctx.font = "10px monospace"; ctx.fillText(line2, bx + 9, by + 30);
     }
 
-    // PROFESSIONAL CARTOGRAPHIC CHROME: Top/Left Coordinate Ruler Frame + Compass Rose + Metric Scale Bar!
-    ctx.save();
-    // Subtle dark-glass coordinate strips on top & left margins
-    ctx.fillStyle = "rgba(6, 13, 22, 0.72)";
-    ctx.fillRect(0, 0, W, 16);
-    ctx.fillRect(0, 16, 36, H - 16);
-    ctx.strokeStyle = "rgba(148, 197, 235, 0.22)"; ctx.lineWidth = 1;
-    ctx.beginPath(); ctx.moveTo(36, 16); ctx.lineTo(W, 16); ctx.moveTo(36, 16); ctx.lineTo(36, H); ctx.stroke();
-
-    ctx.fillStyle = "rgba(198, 226, 250, 0.78)";
-    ctx.font = "600 9px monospace";
-    ctx.textAlign = "center";
-    for (let gx = minGx; gx <= maxGx; gx += gridStep) {
-      const [px] = this._toPx(gx, 0, W, H);
-      if (px < 46 || px > W - 26) continue;
-      ctx.fillText(`${Math.round(gx / 1000)}E`, px, 11);
-    }
-    ctx.textAlign = "right";
-    for (let gz = minGz; gz <= maxGz; gz += gridStep) {
-      const [, py] = this._toPx(0, gz, W, H);
-      if (py < 26 || py > H - 36) continue;
-      ctx.fillText(`${Math.round(-gz / 1000)}N`, 33, py + 3);
-    }
-
-    // Crisp Vector Compass Rose (Top-Right corner, below floating buttons or neatly tucked at W - 40, 44)
-    const crX = W - 36, crY = 44, crR = 19;
-    ctx.fillStyle = "rgba(6, 14, 24, 0.78)";
-    ctx.beginPath(); ctx.arc(crX, crY, crR, 0, Math.PI * 2); ctx.fill();
-    ctx.strokeStyle = "rgba(148, 200, 240, 0.45)"; ctx.lineWidth = 1.2; ctx.stroke();
-    // North red needle / South silver needle
-    ctx.fillStyle = "#ff4d6d";
-    ctx.beginPath(); ctx.moveTo(crX, crY - 12); ctx.lineTo(crX + 3.8, crY); ctx.lineTo(crX - 3.8, crY); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#cbd5e1";
-    ctx.beginPath(); ctx.moveTo(crX, crY + 12); ctx.lineTo(crX + 3.8, crY); ctx.lineTo(crX - 3.8, crY); ctx.closePath(); ctx.fill();
-    ctx.fillStyle = "#f8fafc"; ctx.font = "bold 8.5px 'Segoe UI', sans-serif"; ctx.textAlign = "center";
-    ctx.fillText("N", crX, crY - 13);
-    ctx.textAlign = "left";
-
-    // Pro Alternating Metric Cartographic Scale Bar (Bottom-Left)
-    const scaleKm = spanX > 60000 ? 20 : (spanX > 25000 ? 10 : (spanX > 10000 ? 5 : (spanX > 4000 ? 2 : (spanX > 1800 ? 1 : 0.5))));
-    const scalePx = Math.max(48, Math.min(180, (scaleKm * 1000 / spanX) * W));
-    const sbX = 44, sbY = H - 28;
-    ctx.fillStyle = "rgba(6, 13, 22, 0.84)";
-    this._roundRect(ctx, sbX - 6, sbY - 10, scalePx + 22, 26, 4);
-    ctx.fill();
-    ctx.strokeStyle = "rgba(148, 197, 235, 0.35)"; ctx.lineWidth = 1; ctx.stroke();
-    const segs = 4;
-    for (let si = 0; si < segs; si++) {
-      ctx.fillStyle = (si % 2 === 0) ? "#eef6ff" : "#1e293b";
-      ctx.fillRect(sbX + (scalePx / segs) * si, sbY + 4, scalePx / segs, 5);
-    }
-    ctx.strokeStyle = "#eef6ff"; ctx.lineWidth = 0.9;
-    ctx.strokeRect(sbX, sbY + 4, scalePx, 5);
-    ctx.fillStyle = "#e2eef8"; ctx.font = "600 9.5px monospace";
-    ctx.fillText("0", sbX - 2, sbY + 1);
-    ctx.textAlign = "right";
-    ctx.fillText(`${scaleKm} km`, sbX + scalePx + 10, sbY + 1);
-    ctx.restore();
+    const scaleKm = spanX > 30000 ? 10 : (spanX > 10000 ? 5 : (spanX > 3000 ? 1 : 0.5));
+    const scalePx = (scaleKm * 1000 / spanX) * W;
+    ctx.fillStyle = "rgba(8, 13, 20, 0.78)"; ctx.fillRect(10, H - 28, scalePx + 24, 20);
+    ctx.strokeStyle = "#dce6f0"; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(16, H - 15); ctx.lineTo(16 + scalePx, H - 15); ctx.stroke();
+    ctx.fillStyle = "#eef6ff"; ctx.font = "bold 10px monospace";
+    ctx.fillText(`${scaleKm} km`, 18, H - 19);
 
     const info = document.getElementById("gps-map-info");
     if (info) {
-      const qx = this.hoverWorldX !== null ? this.hoverWorldX : this.panX;
-      const qz = this.hoverWorldZ !== null ? this.hoverWorldZ : this.panZ;
-      const bName = this.game.world.getBiomeName(qx, qz);
-      const qElev = Math.round(this.game.world._computeNaturalGroundHeight(qx, qz));
-      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-      const elevTxt = qElev < seaL ? `SEA ${qElev - Math.round(seaL)}m` : `ELEV +${Math.max(0, qElev - Math.round(seaL))}m`;
-      const coordTxt = this.hoverWorldX !== null ? `Cursor: (${(qx / 1000).toFixed(2)}E, ${(-qz / 1000).toFixed(2)}N)` : `Center: (${(qx / 1000).toFixed(2)}E, ${(-qz / 1000).toFixed(2)}N)`;
-      info.innerHTML = `<b>Zoom:</b> ${this.zoom.toFixed(1)}x (${(spanX / 1000).toFixed(1)} km) &nbsp;|&nbsp; <b>${coordTxt}</b> &nbsp;|&nbsp; <b>${elevTxt}</b> &nbsp;|&nbsp; <b>Biome:</b> <span style="color:#80faff;">${bName}</span> &nbsp;|&nbsp; <span class="muted">Drag = Pan • Scroll = Zoom • Right-Click / Dbl-Click = GPS</span>`;
+      const bName = this.hoverWorldX !== null ? this.game.world.getBiomeName(this.hoverWorldX, this.hoverWorldZ) : this.game.world.getBiomeName(this.panX, this.panZ);
+      const coordTxt = this.hoverWorldX !== null ? `Cursor: (${Math.round(this.hoverWorldX)}, ${Math.round(this.hoverWorldZ)})` : `Center: (${Math.round(this.panX)}, ${Math.round(this.panZ)})`;
+      info.innerHTML = `<b>Zoom:</b> ${this.zoom.toFixed(1)}x (${(spanX / 1000).toFixed(1)} km) &nbsp;|&nbsp; <b>${coordTxt}</b> &nbsp;|&nbsp; <b>Biome:</b> <span style="color:#80faff;">${bName}</span> &nbsp;|&nbsp; <span class="muted">Drag = Pan • Scroll = Zoom • Double-Click / Right-Click = Set GPS</span>`;
     }
   }
 };

@@ -29,32 +29,24 @@ KK.WeatherSystem = class WeatherSystem {
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e0, 1.3);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
-    this.sunLight.shadow.camera.near = 15;
-    this.sunLight.shadow.camera.far = 520;
-    const d = 75;
+    this.sunLight.shadow.mapSize.width = 1024;
+    this.sunLight.shadow.mapSize.height = 1024;
+    this.sunLight.shadow.camera.near = 5;
+    this.sunLight.shadow.camera.far = 260;
+    const d = 85;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.00015;
-    this.sunLight.shadow.normalBias = 0.12;
+    this.sunLight.shadow.bias = -0.00035;
+    this.sunLight.shadow.normalBias = 0.045;
+    this.scene.add(this.sunLight);
+    this.scene.add(this.sunLight.target);
+    // Reusable scratch vectors for zero-GC light-space texel grid snapping (eliminates shadow swimming & jitter!)
     this._sunDir = new THREE.Vector3();
     this._sunRight = new THREE.Vector3();
     this._sunUp = new THREE.Vector3();
     this._worldUp = new THREE.Vector3(0, 1, 0);
-    this._sunColDay = new THREE.Color(0xfff5e4);
-    this._sunColGold = new THREE.Color(0xffb870);
-    this._sunColDusk = new THREE.Color(0xff7e4a);
-    this._sunColNight = new THREE.Color(0x5c7ca8);
-    this._sunColOut = new THREE.Color(0xfff5e4);
-    this._gndColDay = new THREE.Color(0x3b352a);
-    this._gndColTwi = new THREE.Color(0x4a3128);
-    this._gndColHurr = new THREE.Color(0x16242b);
-    this._gndColOut = new THREE.Color(0x3b352a);
-    this.scene.add(this.sunLight);
-    this.scene.add(this.sunLight.target);
 
     this.hemiLight = new THREE.HemisphereLight(0x9fc2e6, 0x3b352a, 0.55);
     this.scene.add(this.hemiLight);
@@ -97,139 +89,6 @@ KK.WeatherSystem = class WeatherSystem {
     this.precipMat = new THREE.PointsMaterial({ color: 0xc2dcf5, size: 0.35, transparent: true, opacity: 0.0, depthWrite: false });
     this.precipPoints = new THREE.Points(pGeo, this.precipMat);
     this.scene.add(this.precipPoints);
-
-    // v21.2 SIMPLE MULTI-ALTITUDE CLOUDS (1 single InstancedMesh draw call — clear visual height indicator!)
-    // Deck 1: Cumulus (~230-310m) | Deck 2: High Stratus (~520-640m) | Deck 3: Jet Cirrus (~860-960m)
-    this._cloudColor = new THREE.Color(0xf6f9ff);
-    this._cloudDarkCol = new THREE.Color(0x525d6b);
-    this._cloudNightCol = new THREE.Color(0x1b2638);
-    this._cloudTwilightCol = new THREE.Color(0xf4a882);
-    this._cloudDummy = new THREE.Object3D();
-    this._cloudWindX = 0;
-    this._cloudWindZ = 0;
-    this._cloudSpan = 4200; // Seamless 4.2km wrapping tile around camera
-    this._cloudPuffs = [];
-    this._initSimpleClouds();
-  }
-
-  _initSimpleClouds() {
-    // Deterministic seeded PRNG so clouds look balanced and consistent across sessions
-    let s = 2120911;
-    const rng = () => { s = (Math.imul(s ^ (s >>> 15), 2246822507) + 1013904223) >>> 0; return (s & 0xffffff) / 0x1000000; };
-    const span = this._cloudSpan;
-    const puffs = [];
-
-    // Helper to add a simple clustered cloud (3-5 crisp soft-shaded puffs per cloud)
-    const addCloudCluster = (count, minY, maxY, minW, maxW, minH, maxH, minPuffs, maxPuffs, driftMult) => {
-      for (let i = 0; i < count; i++) {
-        const cx = (rng() - 0.5) * span;
-        const cz = (rng() - 0.5) * span;
-        const cy = minY + rng() * (maxY - minY);
-        const baseW = minW + rng() * (maxW - minW);
-        const baseD = baseW * (0.58 + rng() * 0.52);
-        const baseH = minH + rng() * (maxH - minH);
-        const nP = minPuffs + Math.floor(rng() * (maxPuffs - minPuffs + 1));
-        for (let p = 0; p < nP; p++) {
-          const isCore = (p === 0);
-          const ox = isCore ? 0 : (rng() - 0.5) * baseW * 0.85;
-          const oz = isCore ? 0 : (rng() - 0.5) * baseD * 0.85;
-          const oy = isCore ? (baseH * 0.14) : (rng() - 0.45) * baseH * 0.42;
-          const sx = baseW * (isCore ? 1.0 : (0.48 + rng() * 0.46));
-          const sy = baseH * (isCore ? 1.0 : (0.52 + rng() * 0.45));
-          const sz = baseD * (isCore ? 1.0 : (0.48 + rng() * 0.46));
-          puffs.push({ x: cx + ox, y: cy + oy, z: cz + oz, sx, sy, sz, driftMult });
-        }
-      }
-    };
-
-    // Deck 1: Low-mid fluffy cumulus (230m - 315m) — classic visual gauge right above hills/towns
-    addCloudCluster(44, 230, 315, 48, 118, 12, 24, 3, 5, 1.0);
-    // Deck 2: Mid-high layered stratus/cumulus (520m - 640m) — aircraft cruise altitude gauge
-    addCloudCluster(28, 520, 640, 80, 175, 10, 20, 2, 4, 1.45);
-    // Deck 3: High jet-stream cirrus bands (860m - 970m) — fighter ceiling reference
-    addCloudCluster(18, 860, 970, 115, 230, 6, 12, 2, 3, 2.0);
-
-    this._cloudPuffs = puffs;
-    const cloudGeo = new THREE.BoxGeometry(1, 1, 1);
-    this.cloudMat = new THREE.MeshLambertMaterial({
-      color: 0xf6f9ff,
-      transparent: true,
-      opacity: 0.78,
-      depthWrite: false
-    });
-    this.cloudMesh = new THREE.InstancedMesh(cloudGeo, this.cloudMat, puffs.length);
-    this.cloudMesh.castShadow = false;
-    this.cloudMesh.receiveShadow = false;
-    this.cloudMesh.frustumCulled = false;
-    this.cloudMesh.renderOrder = 2;
-    this.scene.add(this.cloudMesh);
-    this._cloudUpdateTick = 0;
-  }
-
-  _updateSimpleClouds(dt, focusLocalPos, dayFactor, twilight, effHurr, inEye, stormMods) {
-    if (!this.cloudMesh || !this._cloudPuffs || this._cloudPuffs.length === 0) return;
-
-    // Hide clouds only when underwater or during dense ground fog if totally obscured; keep visible in sky!
-    const isStormy = (this.weather === "storm" || this.weather === "rain" || effHurr > 0.25);
-    const isOvercast = (this.weather === "overcast" || this.weather === "snow");
-
-    // Gentle wind drift across the sky
-    const windBase = effHurr > 0.2 ? (28 + effHurr * 45) : (isStormy ? 18 : 7.5);
-    this._cloudWindX += windBase * dt;
-    this._cloudWindZ += windBase * 0.35 * dt;
-
-    // Color & opacity coupling to time-of-day, weather, and optic mode (ZERO GC!)
-    if (this.opticMode === 2 || this.opticMode === 3) {
-      this._cloudColor.setHex(this.opticMode === 3 ? 0x6b2830 : 0x3b7d48);
-      this.cloudMat.opacity = 0.52;
-    } else if (this.opticMode === 1) {
-      this._cloudColor.setHex(0x2d3845);
-      this.cloudMat.opacity = 0.48;
-    } else {
-      this._cloudColor.copy(this._cloudNightCol).lerp(this._flashCol, dayFactor);
-      if (twilight > 0.05) this._cloudColor.lerp(this._cloudTwilightCol, twilight * 0.58);
-      if (isStormy) {
-        this._cloudColor.lerp(this._cloudDarkCol, 0.72);
-      } else if (isOvercast) {
-        this._cloudColor.lerp(this._cloudDarkCol, 0.36);
-      }
-      if (this.lightningFlash > 0.05) {
-        this._cloudColor.lerp(this._flashCol, Math.min(0.85, this.lightningFlash * 0.65));
-      }
-      const targetOp = inEye ? 0.55 : (isStormy ? 0.88 : (isOvercast ? 0.84 : (this.weather === "fog" ? 0.45 : 0.76)));
-      this.cloudMat.opacity = targetOp;
-    }
-    this.cloudMat.color.copy(this._cloudColor);
-
-    // Update wrapped instanced transforms EVERY frame (prevents 30Hz stutter & floating-origin 1-frame snap jitter at supersonic speeds!)
-    const span = this._cloudSpan;
-    const half = span * 0.5;
-    const hasGlobal = !!(stormMods && typeof stormMods.focusGx === "number");
-    const fgx = hasGlobal ? stormMods.focusGx : focusLocalPos.x;
-    const fgz = hasGlobal ? stormMods.focusGz : focusLocalPos.z;
-    const ox = hasGlobal ? (stormMods.originX || 0) : 0;
-    const oz = hasGlobal ? (stormMods.originZ || 0) : 0;
-
-    // Use direct matrix element write (zero Quaternion/Euler overhead, ~0.04ms for 280 puffs!)
-    const puffs = this._cloudPuffs;
-    const wx = this._cloudWindX;
-    const wz = this._cloudWindZ;
-    const arr = this.cloudMesh.instanceMatrix.array;
-    for (let i = 0; i < puffs.length; i++) {
-      const p = puffs[i];
-      let dx = (p.x + wx * p.driftMult) - fgx;
-      let dz = (p.z + wz * p.driftMult) - fgz;
-      dx = ((dx % span) + span + half) % span - half;
-      dz = ((dz % span) + span + half) % span - half;
-      const lx = (fgx + dx) - ox;
-      const lz = (fgz + dz) - oz;
-      const o = i * 16;
-      arr[o]     = p.sx; arr[o + 1]  = 0;    arr[o + 2]  = 0;    arr[o + 3]  = 0;
-      arr[o + 4] = 0;    arr[o + 5]  = p.sy; arr[o + 6]  = 0;    arr[o + 7]  = 0;
-      arr[o + 8] = 0;    arr[o + 9]  = 0;    arr[o + 10] = p.sz; arr[o + 11] = 0;
-      arr[o + 12]= lx;   arr[o + 13] = p.y;  arr[o + 14] = lz;   arr[o + 15] = 1;
-    }
-    this.cloudMesh.instanceMatrix.needsUpdate = true;
   }
 
   getGripModifier() {
@@ -272,39 +131,37 @@ KK.WeatherSystem = class WeatherSystem {
     const isHurricaneWeather = (this.weather === "hurricane");
     const effHurr = inEye ? 0 : Math.max(isHurricaneWeather ? 0.78 : 0, hIntensity);
 
-    // True local-space light-view texel snapping (X/Y only, unsnapped depth): zero swimming, zero global-coord rotation jitter!
-    const isDayArc = (sunY >= -0.05);
-    const rawX = isDayArc ? sunX : -sunX;
-    const rawY = isDayArc ? Math.max(0.20, sunY) : Math.max(0.24, -sunY);
-    const rawZ = isDayArc ? sunZ : -sunZ;
-    this._sunDir.set(rawX, rawY, rawZ).normalize();
-
-    const mapRes = (this.sunLight.shadow && this.sunLight.shadow.mapSize.width) || 2048;
-    const frustumW = this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left;
-    const texelSize = frustumW / mapRes;
-    this.sunLight.shadow.normalBias = Math.max(0.10, texelSize * 1.15);
-
-    this._sunRight.crossVectors(this._worldUp, this._sunDir).normalize();
+    // Light-space texel grid snapping: aligns the shadow camera strictly to its own texel grid
+    // so shadows NEVER swim, shimmer, or jitter as the vehicle moves!
+    const orbitDist = 115;
+    if (sunY >= -0.05) {
+      this._sunDir.set(sunX * orbitDist, Math.max(22, sunY * orbitDist), sunZ * orbitDist).normalize();
+    } else {
+      this._sunDir.set(-sunX * orbitDist, Math.max(22, -sunY * orbitDist), -sunZ * orbitDist).normalize();
+    }
+    this._sunRight.crossVectors(this._worldUp, this._sunDir);
+    if (this._sunRight.lengthSq() < 1e-6) this._sunRight.set(1, 0, 0);
+    else this._sunRight.normalize();
     this._sunUp.crossVectors(this._sunDir, this._sunRight).normalize();
 
-    const lx = focusLocalPos.x, ly = focusLocalPos.y, lz = focusLocalPos.z;
-    const projX = Math.floor((lx * this._sunRight.x + ly * this._sunRight.y + lz * this._sunRight.z) / texelSize) * texelSize;
-    const projY = Math.floor((lx * this._sunUp.x + ly * this._sunUp.y + lz * this._sunUp.z) / texelSize) * texelSize;
-    const projZ = (lx * this._sunDir.x + ly * this._sunDir.y + lz * this._sunDir.z);
+    const shadowW = (this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left) || 170;
+    const mapRes = (this.sunLight.shadow.mapSize && this.sunLight.shadow.mapSize.width) || 1024;
+    const texelSize = shadowW / mapRes;
+    const uProj = Math.round(focusLocalPos.dot(this._sunRight) / texelSize) * texelSize;
+    const vProj = Math.round(focusLocalPos.dot(this._sunUp) / texelSize) * texelSize;
+    const wProj = focusLocalPos.dot(this._sunDir);
 
-    const tx = this._sunRight.x * projX + this._sunUp.x * projY + this._sunDir.x * projZ;
-    const ty = this._sunRight.y * projX + this._sunUp.y * projY + this._sunDir.y * projZ;
-    const tz = this._sunRight.z * projX + this._sunUp.z * projY + this._sunDir.z * projZ;
+    const snapX = this._sunRight.x * uProj + this._sunUp.x * vProj + this._sunDir.x * wProj;
+    const snapY = this._sunRight.y * uProj + this._sunUp.y * vProj + this._sunDir.y * wProj;
+    const snapZ = this._sunRight.z * uProj + this._sunUp.z * vProj + this._sunDir.z * wProj;
 
-    const orbitDist = 220;
-    this.sunLight.target.position.set(tx, ty, tz);
+    this.sunLight.target.position.set(snapX, snapY, snapZ);
     this.sunLight.position.set(
-      tx + this._sunDir.x * orbitDist,
-      ty + this._sunDir.y * orbitDist,
-      tz + this._sunDir.z * orbitDist
+      snapX + this._sunDir.x * orbitDist,
+      snapY + this._sunDir.y * orbitDist,
+      snapZ + this._sunDir.z * orbitDist
     );
     this.sunLight.target.updateMatrixWorld();
-    this.sunLight.updateMatrixWorld();
 
     const skyBlocked = !inEye && (this.weather === "storm" || this.weather === "fog" || effHurr > 0.35);
     this.sunOrb.position.set(focusLocalPos.x + sunX * 400, focusLocalPos.y + sunY * 400, focusLocalPos.z + sunZ * 400);
@@ -436,26 +293,13 @@ KK.WeatherSystem = class WeatherSystem {
       this._fogSmooth += (fogDensity - this._fogSmooth) * Math.min(1, dt * 1.6);
       this.scene.fog.density = this._fogSmooth;
       this.sunLight.intensity = sunInt + this.lightningFlash * 2.2;
-      // Smooth zero-GC golden-hour/twilight color lerping (eliminates sudden dawn/dusk lighting pops!)
-      if (sunY >= 0.03) {
-        const tG = Math.max(0, Math.min(1, (sunY - 0.03) / 0.22));
-        this._sunColOut.copy(this._sunColGold).lerp(this._sunColDay, tG);
-      } else if (sunY >= -0.06) {
-        const tD = Math.max(0, Math.min(1, (sunY + 0.06) / 0.09));
-        this._sunColOut.copy(this._sunColDusk).lerp(this._sunColGold, tD);
-      } else {
-        const tN = Math.max(0, Math.min(1, (sunY + 0.16) / 0.10));
-        this._sunColOut.copy(this._sunColNight).lerp(this._sunColDusk, tN);
-      }
-      this.sunLight.color.copy(this._sunColOut);
+      // Richer golden-hour sunset/sunrise directional warmth & twilight bounce!
+      const goldenHex = sunY > 0.20 ? 0xfff5e4 : (sunY > 0.03 ? 0xffb870 : (sunY > -0.06 ? 0xff7e4a : 0x5c7ca8));
+      this.sunLight.color.setHex(goldenHex);
       this.hemiLight.intensity = (0.10 + dayFactor * 0.55) * lightMult + this.lightningFlash * 0.6;
       this.hemiLight.color.copy(this._skyOut);
-      this._gndColOut.copy(this._gndColDay).lerp(this._gndColTwi, Math.min(1, twilight));
-      if (effHurr > 0.05) this._gndColOut.lerp(this._gndColHurr, Math.min(1, effHurr));
-      this.hemiLight.groundColor.copy(this._gndColOut);
+      this.hemiLight.groundColor.setHex(effHurr > 0.35 ? 0x16242b : (twilight > 0.35 ? 0x4a3128 : 0x3b352a));
     }
-
-    this._updateSimpleClouds(dt, focusLocalPos, dayFactor, twilight, effHurr, inEye, stormMods);
 
     const precipEnabled = (this.precipEnabled !== false);
     const isRain = precipEnabled && !inEye && (this.weather === "rain" || this.weather === "storm" || effHurr > 0.12);

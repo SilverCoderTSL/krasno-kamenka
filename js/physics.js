@@ -1110,7 +1110,7 @@ KK.VehiclePhysics = class VehiclePhysics {
       this.quat.premultiply(this._dq).normalize();
     }
 
-    // 0. FORTIFIED BASE WALL COLLISIONS (Hammond's Mesa Perimeter Blast Walls!)
+    // 0. FORTIFIED BASE WALL COLLISIONS (Buttons' Mesa Perimeter Blast Walls!)
     if (world.staticColliders && world.staticColliders.length > 0) {
       const vehRadW = Math.max(spec.bodyWidth, spec.bodyLen * 0.44) * 0.52;
       const wCols = world.staticColliders;

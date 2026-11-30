@@ -267,8 +267,11 @@ KK.UIManager = class UIManager {
   openModal(name) {
     if (name === "garage") {
       if (!this.game.isInGarageZone()) {
-        this.toast("GARAGE ACCESS DENIED! Drive to a Town Garage Bay, Clarkson's Farm, or Hammond's Mesa & press [F]!", true);
+        this.toast("GARAGE ACCESS DENIED! Drive to a Town Garage Bay, Fat Ape's Farm, or Buttons' Mesa & press [F]!", true);
         return;
+      }
+      if (this.game._recallVehicleToActiveGarage) {
+        this.game._recallVehicleToActiveGarage(true, false);
       }
     }
     if (document.pointerLockElement && document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
@@ -395,14 +398,14 @@ KK.UIManager = class UIManager {
         if (d < nearLmDist) { nearLmDist = d; nearLmObj = l; }
       }
       if (nearLmObj) plotMarker(nearLmObj.x, nearLmObj.z, "★" + nearLmObj.type.toUpperCase(), "#ffbe0b", true);
-      if (KK.CLARKSON_FARM && Math.hypot(KK.CLARKSON_FARM.x - px, KK.CLARKSON_FARM.z - pz) < 4500) {
-        plotMarker(KK.CLARKSON_FARM.x, KK.CLARKSON_FARM.z, "FARM", "#80ed99", false);
+      if (KK.FAT_APE_FARM && Math.hypot(KK.FAT_APE_FARM.x - px, KK.FAT_APE_FARM.z - pz) < 4500) {
+        plotMarker(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z, "FARM", "#80ed99", false);
       }
-      if (KK.JAMES_MAY_BAR && Math.hypot(KK.JAMES_MAY_BAR.x - px, KK.JAMES_MAY_BAR.z - pz) < 4500) {
-        plotMarker(KK.JAMES_MAY_BAR.x, KK.JAMES_MAY_BAR.z, "PUB", "#ffb703", false);
+      if (KK.CAPTAIN_SLOW_BAR && Math.hypot(KK.CAPTAIN_SLOW_BAR.x - px, KK.CAPTAIN_SLOW_BAR.z - pz) < 4500) {
+        plotMarker(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z, "PUB", "#ffb703", false);
       }
-      if (KK.HAMMOND_MESA && Math.hypot(KK.HAMMOND_MESA.x - px, KK.HAMMOND_MESA.z - pz) < 5500) {
-        plotMarker(KK.HAMMOND_MESA.x, KK.HAMMOND_MESA.z, "MESA", "#f4a261", false);
+      if (KK.BUTTONS_MESA && Math.hypot(KK.BUTTONS_MESA.x - px, KK.BUTTONS_MESA.z - pz) < 5500) {
+        plotMarker(KK.BUTTONS_MESA.x, KK.BUTTONS_MESA.z, "MESA", "#f4a261", false);
       }
       const mbComp = (game.world && game.world.megaBridge) || KK.MEGA_BRIDGE;
       if (mbComp && typeof mbComp.startX === "number" && typeof mbComp.endX === "number") {
@@ -544,19 +547,19 @@ KK.UIManager = class UIManager {
         if (Math.hypot(tw.x - px, tw.z - pz) > radarRange) continue;
         const [tx, ty] = worldToRadar(tw.x, tw.z); rctx.fillStyle = "#2de08b"; rctx.beginPath(); rctx.arc(tx, ty, 4.2, 0, Math.PI * 2); rctx.fill();
       }
-        if (KK.CLARKSON_FARM && Math.hypot(KK.CLARKSON_FARM.x - px, KK.CLARKSON_FARM.z - pz) < radarRange) {
-        const [cfx, cfy] = worldToRadar(KK.CLARKSON_FARM.x, KK.CLARKSON_FARM.z);
+        if (KK.FAT_APE_FARM && Math.hypot(KK.FAT_APE_FARM.x - px, KK.FAT_APE_FARM.z - pz) < radarRange) {
+        const [cfx, cfy] = worldToRadar(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z);
         rctx.fillStyle = "#80ed99"; rctx.beginPath(); rctx.arc(cfx, cfy, 5.2, 0, Math.PI * 2); rctx.fill();
       }
-      if (KK.JAMES_MAY_BAR && Math.hypot(KK.JAMES_MAY_BAR.x - px, KK.JAMES_MAY_BAR.z - pz) < radarRange) {
-        const [jbx, jby] = worldToRadar(KK.JAMES_MAY_BAR.x, KK.JAMES_MAY_BAR.z);
+      if (KK.CAPTAIN_SLOW_BAR && Math.hypot(KK.CAPTAIN_SLOW_BAR.x - px, KK.CAPTAIN_SLOW_BAR.z - pz) < radarRange) {
+        const [jbx, jby] = worldToRadar(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z);
         rctx.fillStyle = "#ffb703"; rctx.beginPath(); rctx.arc(jbx, jby, 4.8, 0, Math.PI * 2); rctx.fill();
       }
       for (const lm of KK.LANDMARKS) {
         if (Math.hypot(lm.x - px, lm.z - pz) > radarRange) continue;
         const [lx, ly] = worldToRadar(lm.x, lm.z); rctx.fillStyle = "#ffbe0b"; rctx.beginPath(); rctx.arc(lx, ly, 4.0, 0, Math.PI * 2); rctx.fill();
       }
-      // v20.0 GTA-V FLASHING RED/BLUE POLICE BLIPS, VISION CONES, ROADBLOCKS & CASH DROPS ON MINI-RADAR!
+      // v20.0 OBLAST FLASHING RED/BLUE POLICE BLIPS, VISION CONES, ROADBLOCKS & CASH DROPS ON MINI-RADAR!
       const polBlink = Math.floor(performance.now() / 220) % 2 === 0;
       const drawRadarPol = (gxP, gzP, yawP, isHeavy, isTank) => {
         if (Math.hypot(gxP - px, gzP - pz) > radarRange) return;
@@ -818,7 +821,7 @@ KK.UIManager = class UIManager {
             <div class="gun-card-head">
               <div>
                 <b style="color:${isEq ? "#2de08b" : "#f8fafc"};font-size:14px;">${w.name}</b>
-                <div class="small muted">${w.category} • ${w.caliber} • ${w.isLauncher ? (w.missileKind === "AAM" ? "IR HOMING SAM" : "GUIDED ATGM") : (w.auto ? "FULL-AUTO" : "SEMI / BOLT")}</div>
+                <div class="small muted">${w.category} • ${w.caliber} • ${w.auto ? "FULL-AUTO" : "SEMI / BOLT"}</div>
               </div>
               <span class="badge" style="border-color:#ffd166;color:#ffd166;">${isEq ? "EQUIPPED" : (isOwned ? `${st.mag}/${st.reserve} RDS` : (w.price > 0 ? "$" + w.price.toLocaleString() : "STARTER"))}</span>
             </div>
@@ -841,11 +844,35 @@ KK.UIManager = class UIManager {
       }).join("");
       body.innerHTML = `
         <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-          <div><b>🔫 OBLAST TOWN ARMORY &amp; GUN SHOP</b> — Frontier firearms, <b>9K38 Igla MANPADS</b> &amp; <b>9M133 Kornet ATGM</b> launchers, ammo, Kevlar armor &amp; medkits available at every village. Press <b>[E]</b> on foot to equip (<b>[LMB]</b> Fire • <b>[RMB]</b> Aim • <b>[R]</b> Reload).</div>
+          <div><b>🔫 OBLAST TOWN ARMORY &amp; GUN SHOP</b> — 7 firearms, 6 tactical body armor tiers for AI Island raids &amp; field medkits. Press <b>[E]</b> on foot to equip.</div>
           <div style="display:flex;gap:6px;flex-wrap:wrap;">
-            <button class="btn primary small" onclick="window.__GAME__.buyBodyArmor()">🛡️ KEVLAR VEST (+100 AP • $650)</button>
             <button class="btn accent small" onclick="window.__GAME__.buyMedkit()">🩹 MEDKIT (FULL HP • $150)</button>
             ${eqId ? `<button class="btn warn small" onclick="window.__GAME__.equipWeapon(null)">✋ HOLSTER</button>` : ""}
+          </div>
+        </div>
+        <div style="margin-bottom:10px;">
+          <div style="font-family:monospace;font-size:11px;font-weight:900;color:#38bdf8;letter-spacing:0.8px;margin-bottom:6px;">🛡️ TACTICAL BODY ARMOR RACK (CURRENT: ${Math.round(g.playerArmor || 0)} / ${Math.round(g.playerArmorMax || 100)} AP)</div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fill,minmax(215px,1fr));gap:7px;">
+            ${(KK.BODY_ARMOR_ORDER || []).map((aid) => {
+              const a = KK.BODY_ARMORS[aid];
+              const isCur = (g.playerArmorTier === aid && (g.playerArmor || 0) > 0);
+              const isFull = isCur && (g.playerArmor || 0) >= a.maxAp;
+              return `
+                <div class="card" style="padding:8px 10px;border-color:${isCur ? a.color : "#26394d"};">
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
+                    <b style="color:${a.color};font-size:12.5px;">${a.name}</b>
+                    <span class="badge" style="border-color:${a.color};color:${a.color};font-size:10px;">${a.maxAp} AP</span>
+                  </div>
+                  <div class="small muted" style="margin:3px 0 6px;font-size:11px;">${a.desc}</div>
+                  <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;font-family:monospace;font-size:10.5px;color:#cbd5e1;margin-bottom:6px;">
+                    <span>Ballistic -${Math.round(a.ballisticMit * 100)}%</span>
+                    <span>Blast -${Math.round(a.blastMit * 100)}%</span>
+                  </div>
+                  <button class="btn ${isCur ? "primary" : "accent"} small" style="width:100%;" onclick="window.__GAME__.buyBodyArmor('${aid}')" ${isFull ? "disabled" : ""}>
+                    ${isFull ? "✓ EQUIPPED (100%)" : (isCur ? `REFILL $${Math.round(a.price * 0.65).toLocaleString()}` : `EQUIP ($${a.price.toLocaleString()})`)}
+                  </button>
+                </div>`;
+            }).join("")}
           </div>
         </div>
         <div class="gunshop-grid">${cards}</div>`;
@@ -988,13 +1015,13 @@ KK.UIManager = class UIManager {
       { id: "volchya_extreme", title: "45km Extreme Frontier Run — Volchya Outpost", fromTown: 0, toTown: 7, cargoType: "generator", units: 3, reward: 62000, desc: "True long-haul 100km-scale Slavic madness across rivers, mud, and mountain passes." },
       { id: "taiga_log_haul", title: "Heavy Timber Log Run (Requires Log Trailer or KamAZ)", fromTown: 1, toTown: 0, cargoType: "logs", units: 4, reward: 22500, desc: "Haul giant felled pine logs out of Siren Head forest! Buy/hitch a Log Trailer below OR drive a KamAZ-4310!" },
       { id: "vulkan_log_expedition", title: "Volcanic Geothermal Timber & Drill Haul (T-Rex Zone)", fromTown: 0, toTown: 9, cargoType: "logs", units: 4, reward: 34000, desc: "Deliver massive support logs into smoking Mt. Vulkan Caldera! Requires Log Trailer or KamAZ." },
-      { id: "james_beer_run", title: "Captain Slow's Craft Beer Run (To James May's Pub)", fromTown: 0, toTown: 0, toBar: true, cargoType: "beer", units: 3, reward: 7800, desc: "Haul 3 kegs of cold craft ale 1.3 km West from Kamenka HQ to James May's Pub! Smooth driving keeps the beer intact." },
-      { id: "james_beer_long", title: "Alpine Oktoberfest Keg Convoy (Cherny Les -> James May's Pub)", fromTown: 4, toTown: 0, toBar: true, cargoType: "beer", units: 5, reward: 32500, desc: "Long-haul 25 km beer convoy across forests & bridges to resupply Captain Slow's Pub!" },
+      { id: "captain_slow_beer_run", title: "Captain Slow's Craft Beer Run (To Captain Slow's Pub)", fromTown: 0, toTown: 0, toBar: true, cargoType: "beer", units: 3, reward: 7800, desc: "Haul 3 kegs of cold craft ale 1.3 km West from Kamenka HQ to Captain Slow's Pub! Smooth driving keeps the beer intact." },
+      { id: "captain_slow_beer_long", title: "Alpine Oktoberfest Keg Convoy (Cherny Les -> Captain Slow's Pub)", fromTown: 4, toTown: 0, toBar: true, cargoType: "beer", units: 5, reward: 32500, desc: "Long-haul 25 km beer convoy across forests & bridges to resupply Captain Slow's Pub!" },
       // v18.5 GEOPOLITICAL LORE, SMUGGLER CORRIDOR & TROPIKA ARCHIPELAGO CONTRACTS!
       { id: "syndicate_smuggler_run", title: "Frozen Syndicate Corridor (Borey Port -> Coral Smuggler's Cay)", fromTown: 12, toTown: 13, cargoType: "contraband", units: 4, reward: 96000, desc: "High-payout black-market run skirting Site-140's Geiger rim! Swap stripped Severnyy Arctic alloys at Coral Smuggler's Cay." },
       { id: "einheit_core_rush", title: "Project EINHEIT Hydraulic Core Rush (Steppe Logistics -> Savanna Marina)", fromTown: 18, toTown: 19, cargoType: "einheit_core", units: 2, reward: 48000, desc: "Silver Directive urgent delivery: transport a titanium hydraulic core module to keep EINHEIT-03 combat-ready against coastal kaiju!" },
       { id: "tropika_spice_alliance", title: "Southern Defense Pact Spice & Rice Convoy (Pulau Rempah -> Zolotoy City)", fromTown: 26, toTown: 11, cargoType: "spices_rice", units: 4, reward: 92000, desc: "Inter-island maritime haul! Ferry fresh cloves & sawah rice from Pulau Rempah across the southern sea to Zolotoy City." },
-      { id: "batu_api_climb", title: "Pulau Batu Api Basalt Ridge Haul (North Port -> Desa Karang Selatan)", fromTown: 27, toTown: 28, cargoType: "standard", units: 3, reward: 22000, desc: "Steep Indonesian jungle switchback run across Tropika's largest outer volcanic island." },
+      { id: "batu_api_climb", title: "Pulau Batu Api Basalt Ridge Haul (North Port -> Desa Karang Selatan)", fromTown: 27, toTown: 28, cargoType: "standard", units: 3, reward: 22000, desc: "Steep Tropikan jungle switchback run across Tropika's largest outer volcanic island." },
       { id: "kelapa_rubber_bales", title: "West Strait Rubber Bales (Pulau Kelapa -> Palma Bay Port)", fromTown: 29, toTown: 10, cargoType: "spices_rice", units: 3, reward: 54000, desc: "Ship cured Tropikan rubber bales from Pulau Kelapa Barat to Palma Bay for Southern Defense Cooperative armored tires." },
       // Official Southern Pact + Grey-Market Coral Cay Night Runs!
       { id: "southern_pact_rubber_sonar", title: "Official Pact Lifeline (Palma Bay Rubber -> Savanna Marina)", fromTown: 10, toTown: 19, cargoType: "einheit_core", units: 4, reward: 98000, desc: "Two-way alliance lifeline: haul vulcanized tank track pads, sawah rice & hydrophone sonar buoy cells to Zolotoy Marina!" },
@@ -1207,7 +1234,8 @@ KK.UIManager = class UIManager {
       const inpId = "cash-amt-" + selPeer.peerId.replace(/[^a-zA-Z0-9_-]/g, "");
       actionsHtml = `
         <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid #26394d;">
-          ${selRp ? `<button class="btn primary small" onclick="window.__GAME__.setWaypoint(${selRp.gx}, ${selRp.gz}, '${safeCs}'); window.__GAME__.ui.closeModal();">📍 SET GPS</button>` : ""}
+          ${selRp ? `<button class="btn primary small" onclick="window.__GAME__.setWaypoint(${selRp.onFoot ? selRp.footX : (selRp.plane ? selRp.plane.x : selRp.gx)}, ${selRp.onFoot ? selRp.footZ : (selRp.plane ? selRp.plane.z : selRp.gz)}, '${safeCs}'); window.__GAME__.ui.closeModal();">📍 SET GPS</button>` : ""}
+          ${selRp ? `<button class="btn accent small" onclick="window.__GAME__.teleportToFriend('${safePid}')">⚡ TELEPORT</button>` : ""}
           <button class="btn small ${isFr ? "warn" : "accent"}" onclick="window.__GAME__.toggleFriend('${safePid}', '${safeCs}')">${isFr ? "★ UNFRIEND" : "+ ADD FRIEND"}</button>
           <button class="btn warn small" onclick="window.__GAME__.placeBountyOnPeer('${safePid}', '${safeCs}', 2500)">🎯 BOUNTY ($2.5K)</button>
           ${(selRp && selRp.wantedStars > 0) ? `<span class="badge" style="border-color:#ff3b5c;color:#ff3b5c;">${"★".repeat(selRp.wantedStars)} WANTED</span>` : ""}
@@ -1387,7 +1415,7 @@ KK.UIManager = class UIManager {
     let html = "";
     if (active) {
       const orig = KK.TOWNS[active.fromTown] || KK.TOWNS[0];
-      const dest = active.toBar ? { name: KK.JAMES_MAY_BAR.name, x: KK.JAMES_MAY_BAR.dockX, z: KK.JAMES_MAY_BAR.dockZ } : KK.TOWNS[active.toTown];
+      const dest = active.toBar ? { name: KK.CAPTAIN_SLOW_BAR.name, x: KK.CAPTAIN_SLOW_BAR.dockX, z: KK.CAPTAIN_SLOW_BAR.dockZ } : KK.TOWNS[active.toTown];
       const target = active.pickedUp ? dest : orig;
       const distKm = (Math.hypot(target.x - g.vehicle.pos.x, target.z - g.vehicle.pos.z) / 1000).toFixed(2);
       const loadedCnt = g.vehicle.cargoCount + (g.trailer && g.trailer.hitched ? g.trailer.cargoCount : 0);
@@ -1423,7 +1451,7 @@ KK.UIManager = class UIManager {
 
     const enriched = rawList.map((c) => {
       const tFrom = KK.TOWNS[c.fromTown] || KK.TOWNS[0];
-      const tTo = c.toBar ? { id: 0, name: "James May's Pub", x: KK.JAMES_MAY_BAR.dockX, z: KK.JAMES_MAY_BAR.dockZ } : (KK.TOWNS[c.toTown] || KK.TOWNS[1]);
+      const tTo = c.toBar ? { id: 0, name: "Captain Slow's Pub", x: KK.CAPTAIN_SLOW_BAR.dockX, z: KK.CAPTAIN_SLOW_BAR.dockZ } : (KK.TOWNS[c.toTown] || KK.TOWNS[1]);
       const islFrom = this.getTownIsland(c.fromTown);
       const islTo   = this.getTownIsland(c.toBar ? 0 : c.toTown);
       const isInter = (islFrom.id !== islTo.id);
@@ -1870,9 +1898,8 @@ KK.UIManager = class UIManager {
               <div><span>PARTICLES</span><b>${ps.activeCount}/${ps.budget}</b></div>
               <div><span>CHUNKS</span><b>${g.world.chunks.size}</b></div>
             </div>
-            <div class="small muted" style="margin:8px 0 5px 0;"><b>Quality Preset:</b> ${g.hwProfile ? `<span style="color:#8ecae6;">(Detected: ${g.hwProfile.cores}T${g.hwProfile.memGb ? " • " + g.hwProfile.memGb + "GB" : ""} • ${g.hwProfile.shortGpu} → ${g.hwProfile.preset.toUpperCase()})</span>` : ""}</div>
+            <div class="small muted" style="margin:8px 0 5px 0;"><b>Quality Preset:</b></div>
             <div class="btn-row" style="margin-bottom:8px;">
-              <button class="btn small" onclick="window.__GAME__.autoDetectGraphics(false)">⚙ AUTO</button>
               <button class="btn small ${g.gfxPreset === 'potato' ? 'accent' : ''}" onclick="window.__GAME__.setGraphicsPreset('potato')">POTATO</button>
               <button class="btn small ${g.gfxPreset === 'low' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('low')">LOW</button>
               <button class="btn small ${g.gfxPreset === 'med' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('med')">MED</button>
@@ -1977,7 +2004,7 @@ KK.UIManager = class UIManager {
               </button>
             </div>
             <div class="info-box small" style="margin-top:12px;line-height:1.5;">
-              <b>Radio Folklore:</b> Listen closely to wind shifts, sudden bird silence, earth tremors, and distant static. Southwest of HQ lies <b>Clarkson's Farm Sanctuary</b>—nothing unnatural crosses his fence, and Jeremy repairs rigs for free if his sheep stay safe.
+              <b>Radio Folklore:</b> Listen closely to wind shifts, sudden bird silence, earth tremors, and distant static. Southwest of HQ lies <b>Fat Ape's Farm Sanctuary</b>—nothing unnatural crosses his fence, and Fat Ape repairs rigs for free if his sheep stay safe.
             </div>
           </div>
         </div>`;
@@ -1999,9 +2026,9 @@ KK.UIManager = class UIManager {
         ...((g.world && g.world.tropikaHillclimb && g.world.tropikaHillclimb.points) ? [{ name: "🌋 Gunung Api Volcano Hillclimb (Start)", sub: "Timed mountain rally course: Palma Bay -> Danau Merah Crater Lake!", x: g.world.tropikaHillclimb.points[0].x, z: g.world.tropikaHillclimb.points[0].z, col: "#22ff66" }] : []),
         ...((KK.LORE_SITES && KK.LORE_SITES.ghostCities) || []).map((gc) => ({ name: "🏚 " + gc.name, sub: gc.desc, x: gc.x, z: gc.z, col: "#94a3b8" })),
         ...(KK.SMOOTH_TARMAC_ZONES || []).map((tz) => ({ name: "🏁 Krasny-Ring GP Circuit", sub: tz.desc || "5.6 km High-Grip Grand Prix Circuit • Pit Garages & Grandstands", x: tz.cx, z: tz.cz, col: "#00f5ff" })),
-        { name: "🐑 Clarkson's Farm (Free Repairs & Sanctuary)", sub: "Diddly Squat Oblast — Don't run over his sheep!", x: KK.CLARKSON_FARM.x, z: KK.CLARKSON_FARM.z, col: "#80ed99" },
-        { name: "🍺 James May's Pub (Beer Deliveries & Sandero)", sub: "The Slow & Steady Arms", x: KK.JAMES_MAY_BAR.dockX, z: KK.JAMES_MAY_BAR.dockZ, col: "#ffb703" },
-        { name: "🏜 Hammond's Rocky Mesa (BTR-80 Rearm & Oliver)", sub: "Sandwyrm-Safe Desert Plateau — Rearm BTR-80 KPVT 14.5mm!", x: KK.HAMMOND_MESA.x, z: KK.HAMMOND_MESA.z, col: "#f4a261" },
+        { name: "🐑 Fat Ape's Farm (Free Repairs & Sanctuary)", sub: "Diddly Squat Oblast — Don't run over his sheep!", x: KK.FAT_APE_FARM.x, z: KK.FAT_APE_FARM.z, col: "#80ed99" },
+        { name: "🍺 Captain Slow's Pub (Beer Deliveries & Sandero)", sub: "The Slow & Steady Arms", x: KK.CAPTAIN_SLOW_BAR.dockX, z: KK.CAPTAIN_SLOW_BAR.dockZ, col: "#ffb703" },
+        { name: "🏜 Buttons' Rocky Mesa (BTR-80 Rearm & Oliver)", sub: "Sandwyrm-Safe Desert Plateau — Rearm BTR-80 KPVT 14.5mm!", x: KK.BUTTONS_MESA.x, z: KK.BUTTONS_MESA.z, col: "#f4a261" },
         ...(KK.BAD_ROAD_ZONES || []).map((bz) => ({ name: "⚠ " + bz.name, sub: "Brutal craters, washboard ruts & broken concrete", x: bz.x, z: bz.z, col: "#ff5c77" })),
         ...KK.TOWNS.map((tw) => ({ name: "🏙 " + tw.name, sub: tw.desc, x: tw.dockX, z: tw.dockZ, col: "#2de08b" })),
         ...KK.LANDMARKS.map((lm) => {
@@ -2119,7 +2146,7 @@ KK.UIManager = class UIManager {
     } else if (tab === "lore") {
       bodyHtml = `
         <div class="admin-card" style="border-color:rgba(255,209,102,0.45);max-height:430px;overflow-y:auto;">
-          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v22.0</div>
+          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v21.1</div>
           <p class="small" style="line-height:1.5;color:#cbd5e1;margin-top:0;">
             <b>Geography Drives Politics:</b> The southern hemisphere inherited the oil and farmland; the northern hemisphere got ice, iron, and desperation. Before the war, <b>Krasno-Kamenka Mainland</b> was the booming neutral <i>Central Clearinghouse</i> where all four outer island nations met to trade.
           </p>
@@ -2127,7 +2154,7 @@ KK.UIManager = class UIManager {
             <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(255,209,102,0.35);border-radius:8px;padding:9px 11px;">
               <b style="color:#ffd166;">🛡 SOUTHERN DEFENSE COOPERATIVE (Silver Directive)</b>
               <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                <b>Zolotoy Savanna + Ostrov Tropika (&amp; 4 Outer Indonesian Isles):</b> Forged after a Kraken nearly leveled Savanna Marina. Savanna brings crude oil, the 500m <b>Burj Mahiba</b>, <b>PzKpfw 140A4</b>, and 68m <b>Project EINHEIT</b> mechas (01 &amp; 02 downed as war memorials; <b>EINHEIT-03</b> patrols the coast at 350 km/h). Tropika feeds the south via terraced <i>sawah</i> rice fields, rubber &amp; agile <b>Harimau / Komodo</b> armor.
+                <b>Zolotoy Savanna + Ostrov Tropika (&amp; 4 Outer Tropikan Isles):</b> Forged after a Kraken nearly leveled Savanna Marina. Savanna brings crude oil, the 500m <b>Burj Mahiba</b>, <b>PzKpfw 140A4</b>, and 68m <b>Project EINHEIT</b> mechas (01 &amp; 02 downed as war memorials; <b>EINHEIT-03</b> patrols the coast at 350 km/h). Tropika feeds the south via terraced <i>sawah</i> rice fields, rubber &amp; agile <b>Harimau / Komodo</b> armor.
               </div>
             </div>
             <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(142,202,230,0.35);border-radius:8px;padding:9px 11px;">
@@ -2145,7 +2172,7 @@ KK.UIManager = class UIManager {
             <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(45,224,139,0.35);border-radius:8px;padding:9px 11px;">
               <b style="color:#2de08b;">🚛 MAINLAND COURIERS &amp; STRANDED JOURNALISTS</b>
               <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                Tropika halted its Eastern Causeway mid-span (Directive 140), while Zolotoy fortified its 6-Lane Mega-Bridge with quarantine gates. Freelance couriers keep mainland yards alive—alongside 3 eccentric foreign motoring journalists who missed the last evacuation flight filming a road-trip special and built <b>Clarkson's Farm</b>, <b>James May's Pub</b> &amp; <b>Hammond's Mesa</b>.
+                Tropika halted its Eastern Causeway mid-span (Directive 140), while Zolotoy fortified its 6-Lane Mega-Bridge with quarantine gates. Freelance couriers keep mainland yards alive—alongside 3 eccentric foreign motoring journalists who missed the last evacuation flight filming a road-trip special and built <b>Fat Ape's Farm</b>, <b>Captain Slow's Pub</b> &amp; <b>Buttons' Mesa</b>.
               </div>
             </div>
             <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(0,240,255,0.38);border-radius:8px;padding:9px 11px;">
@@ -2367,13 +2394,11 @@ KK.UIManager = class UIManager {
       const hdg = Math.round(((Math.atan2(Math.sin(activePlane.yaw), -Math.cos(activePlane.yaw)) * 180 / Math.PI) + 360) % 360);
       const thrPct = Math.round((activePlane.throttle || 0) * 100);
       const isStall = !activePlane.onGround && !activePlane.vtolMode && activePlane.speedKmh < (sp.stallKmh || 70);
-      const machVal = activePlane.mach !== undefined ? activePlane.mach : ((activePlane.speedKmh || 0) / 1225);
-      const machTag = machVal >= 1.0 ? `M ${machVal.toFixed(2)} ⚡` : (machVal >= 0.94 ? `M ${machVal.toFixed(2)} TRANS` : "AIRBORNE");
-      const fltState = activePlane.vtolMode ? "VTOL HOVER" : (activePlane.onWater ? "WATER" : (activePlane.onGround ? "RUNWAY" : (isStall ? "STALL!" : machTag)));
+      const fltState = activePlane.vtolMode ? "VTOL HOVER" : (activePlane.onWater ? "WATER" : (activePlane.onGround ? "RUNWAY" : (isStall ? "STALL!" : (activePlane.speedKmh >= 1225 ? "MACH 1+" : "AIRBORNE"))));
 
       const hpPct = Math.round(((activePlane.hp !== undefined ? activePlane.hp : activePlane.maxHp || 100) / Math.max(1, activePlane.maxHp || 100)) * 100);
       const fuelPct = Math.round(((activePlane.fuel !== undefined ? activePlane.fuel : 100) / Math.max(1, activePlane.fuelCapacity || 100)) * 100);
-      setTxt("flt-name", `✈ ${sp.name.toUpperCase()} (${hpPct}% SYS)`);
+      setTxt("flt-name", `✈ ${sp.name.toUpperCase()} (${hpPct}% HP)`);
       setTxt("flt-mode", activePlane.fuel <= 0 ? "FLAMEOUT!" : (activePlane.airbraking ? "AIRBRAKE" : (activePlane.groundBraking ? "WHEEL BRK" : fltState)));
       setTxt("flt-kmh", String(Math.round(activePlane.speedKmh || 0)));
       setTxt("flt-alt", `ALT ${Math.round(activePlane.agl || 0)}m`);
@@ -2411,24 +2436,7 @@ KK.UIManager = class UIManager {
       } else {
         setCls("hud-waypoint", "hidden", true);
       }
-      const fltWarns = [];
-      if (isStall) fltWarns.push("⚠ STALL WARNING — ADD THROTTLE [W] OR PITCH DOWN!");
-      if (activePlane.modules) {
-        for (const mk in activePlane.modules) {
-          const m = activePlane.modules[mk];
-          if (m.hp <= 0) {
-            fltWarns.push(`💥 ${m.label.toUpperCase()} DESTROYED!`);
-          } else if (m.hp < 65) {
-            const extra = (mk === "fuelTank") ? " LEAKING" : "";
-            fltWarns.push(`⚠ ${m.label.toUpperCase()}${extra} ${Math.round(m.hp)}%`);
-          }
-        }
-      }
-      if (game.aiFortress && game.aiFortress.getVaultPrompt) {
-        const vp = game.aiFortress.getVaultPrompt(activePlane.gx, activePlane.gy, activePlane.gz);
-        if (vp) fltWarns.unshift(vp.label);
-      }
-      setTxt("hud-warnings", fltWarns.slice(0, 4).join(" • "));
+      setTxt("hud-warnings", isStall ? "⚠ STALL WARNING — INCREASE THROTTLE [W] OR PITCH DOWN!" : "");
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activePlane.gx, activePlane.gz);
       this.drawCompassAndRadar(game);
       this.drawShilkaRadar(game);
@@ -2540,7 +2548,7 @@ KK.UIManager = class UIManager {
       setCls("hud-cargo-box", "hidden", false);
       const ac = game.activeContract;
       const needPickup = !!(ac && !ac.pickedUp);
-      const targetTown = ac ? (needPickup ? (KK.TOWNS[ac.fromTown] || KK.TOWNS[0]) : (ac.toBar ? { name: "James May's Pub", x: KK.JAMES_MAY_BAR.dockX, z: KK.JAMES_MAY_BAR.dockZ } : KK.TOWNS[ac.toTown])) : null;
+      const targetTown = ac ? (needPickup ? (KK.TOWNS[ac.fromTown] || KK.TOWNS[0]) : (ac.toBar ? { name: "Captain Slow's Pub", x: KK.CAPTAIN_SLOW_BAR.dockX, z: KK.CAPTAIN_SLOW_BAR.dockZ } : KK.TOWNS[ac.toTown])) : null;
       const distTxt = targetTown ? `${(Math.hypot(targetTown.x - v.pos.x, targetTown.z - v.pos.z) / 1000).toFixed(2)} km` : (game.trailer ? `Trailer: ${game.trailer.hitched ? "HITCHED [1]" : "UNHITCHED [1]"}` : "--");
       const trTag = game.trailer ? ` + Tr:${game.trailer.cargoCount}` : "";
       setTxt("hud-cargo-info", needPickup ? `Awaiting Pickup at Origin Dock [F]` : `Load: ${v.cargoCount}${trTag} | ${v.cargoStrapped ? "STRAPPED" : "UNSTRAPPED!"} | Intact: ${v.cargoIntegrity.toFixed(0)}%`);
@@ -2589,21 +2597,13 @@ KK.UIManager = class UIManager {
     this.drawShilkaRadar(game);
     const warns = [];
     const blownList = (vs.blownTires || []).map((b, i) => b ? spec.wheels[i].id : null).filter(Boolean);
-    if (blownList.length > 0) warns.push(`BLOWN TIRE (${blownList.join(", ")})`);
-    if (vs.burnedOut) warns.push("VEHICLE BURNED OUT — Repair at Garage [F] or Field Repair [F]");
-    if (v.hydrolocked) warns.push("ENGINE HYDROLOCKED");
-    if (engOverall < 20) warns.push("ENGINE FAILURE");
-    if (v.coolantTemp > 114) warns.push("COOLANT OVERHEATING");
-    if (v.egtTemp > 895) warns.push("CRITICAL EGT");
-    if (v.misfireTimer > 0) warns.push("ENGINE MISFIRE");
-    if (Math.abs(vs.health.tieRodBias) > 0.025) warns.push("BENT TIE-ROD");
-    if (vs.health.mudClog > 55) warns.push("RADIATOR MUD CLOG");
-    if (vs.parts.brakeSystem.hp < 30) warns.push("WORN BRAKES");
-    if (vs.parts.clutchPack.hp < 30) warns.push("CLUTCH SLIPPING");
-    if ((vs.health.headlightL ?? 100) <= 2 || (vs.health.headlightR ?? 100) <= 2) warns.push("BROKEN HEADLIGHT");
-    if (vs.upgrades.ledLightbar && (vs.health.lightbar ?? 100) <= 2) warns.push("ROOF LAMP BROKEN");
-    if ((vs.health.taillightL ?? 100) <= 2 || (vs.health.taillightR ?? 100) <= 2) warns.push("BROKEN TAILLIGHT");
-    if ((vs.fuel / spec.fuelCapacity) < 0.12) warns.push("CRITICAL FUEL");
+    // #21 Show only truly critical vehicle emergencies (no cluttered laundry list!)
+    if (blownList.length > 0) warns.push(`FLAT TIRE`);
+    if (vs.burnedOut) warns.push("BURNED OUT");
+    else if (v.hydrolocked) warns.push("HYDROLOCKED");
+    else if (engOverall < 18) warns.push("ENGINE DEAD");
+    else if (v.coolantTemp > 118) warns.push("OVERHEAT");
+    if ((vs.fuel / spec.fuelCapacity) < 0.10) warns.push("LOW FUEL");
 
     // v14.1A: DEDICATED BOTTOM-RIGHT MILITARY / TANK / ON-FOOT FIREARM INTERFACE
     const vid = vs.vehicleId;
@@ -2621,7 +2621,7 @@ KK.UIManager = class UIManager {
             <span class="mil-title" style="color:#ff9f1c;">🪂 ${para.deployed ? "PARACHUTE DESCENT" : "FREEFALL — CHUTE DEPLOYING"}</span>
             <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${pct}%;background:#38bdf8;"></div><span>AGL ${aglM}m</span></div>
           </div>
-          <div class="mil-sub">[WASD] Steer Canopy • [S / Space] Flare Descent • [Mouse] Look Around</div>`);
+          <div class="mil-sub">[WASD] Steer • [Space] ${para.deployed ? "Fast-Fall" : "Open Chute"}</div>`);
       } else {
         const wid = game.equippedWeaponId;
         const wDef = wid && KK.WEAPONS ? KK.WEAPONS[wid] : null;
@@ -2636,11 +2636,7 @@ KK.UIManager = class UIManager {
             </div>
             <div class="mil-sub">[LMB] Fire • [RMB] Aim • [R] Reload • [E] Holster/Pack</div>`);
         } else {
-          setHtml("hud-military-panel", `
-            <div class="mil-row-top">
-              <span class="mil-title" style="color:#80faff;">🚶 ON FOOT — HANDS FREE</span>
-            </div>
-            <div class="mil-sub">[RMB] Radial Emotes • [LMB] Orbit • [E] Inventory (Equip Mosin-Nagant!)</div>`);
+          setCls("hud-military-panel", "hidden", true);
         }
       }
     } else if (isMil) {
@@ -2702,16 +2698,9 @@ KK.UIManager = class UIManager {
       }
       setHtml("hud-military-panel", htmlM);
     }
-    if (game.aiFortress && game.aiFortress.getVaultPrompt) {
-      const gxP = game.onFoot ? game.playerFoot.x : game.vehicle.pos.x;
-      const gyP = game.onFoot ? game.playerFoot.y : game.vehicle.pos.y;
-      const gzP = game.onFoot ? game.playerFoot.z : game.vehicle.pos.z;
-      const vpG = game.aiFortress.getVaultPrompt(gxP, gyP, gzP);
-      if (vpG) warns.unshift(vpG.label);
-    }
     setTxt("hud-warnings", warns.join("  •  "));
 
-    // v19.8 MINI-GTA V WANTED STARS & RADIO HUD!
+    // v19.8 OBLAST PURSUIT WANTED STARS & RADIO HUD!
     const wStars = game.wantedStars || 0;
     setCls("hud-wanted", "hidden", wStars <= 0 || !!game.photoMode);
     if (wStars > 0) {
@@ -2724,12 +2713,17 @@ KK.UIManager = class UIManager {
       }
       const bustedPct = Math.round(((game.bustedTimer || 0) / 3.5) * 100);
       const statusTxt = bustedPct > 5
-        ? `<span style="color:#ff3b5c;font-weight:800;">BUSTED ${bustedPct}%!</span>`
-        : (cooling ? `<span style="color:#ffd166;">EVADING ${Math.ceil(game.wantedDecayTimer)}s</span>` : `<span style="color:${col};font-weight:700;">MILITIA PURSUIT</span>`);
+        ? `<span style="color:#ff3b5c;font-weight:800;">ARREST ${bustedPct}%</span>`
+        : (cooling ? `<span style="color:#ffd166;">${Math.ceil(game.wantedDecayTimer)}s</span>` : ``);
       setHtml("hud-wanted", `<div style="letter-spacing:2px;">${starsHtml}</div><div class="small">${statusTxt}</div>`);
     }
     const pHp = Math.max(0, Math.min(100, Math.round(game.playerHp !== undefined ? game.playerHp : 100)));
-    const pAp = Math.max(0, Math.min(100, Math.round(game.playerArmor || 0)));
+    const pApMax = Math.max(100, Math.round(game.playerArmorMax || 100));
+    const pAp = Math.max(0, Math.min(pApMax, Math.round(game.playerArmor || 0)));
+    const pApPct = Math.round((pAp / pApMax) * 100);
+    const armDef = (game.playerArmorTier && KK.BODY_ARMORS && KK.BODY_ARMORS[game.playerArmorTier]) ? KK.BODY_ARMORS[game.playerArmorTier] : null;
+    const armCol = (armDef && pAp > 0) ? armDef.color : "#38bdf8";
+    const armLbl = (armDef && pAp > 0) ? armDef.short : "AP";
     const showVitals = !game.photoMode && (game.onFoot || pHp < 100 || pAp > 0 || wStars > 0 || (game.activeHeist && game.activeHeist.active));
     setCls("hud-vitals", "hidden", !showVitals);
     if (showVitals) {
@@ -2739,8 +2733,8 @@ KK.UIManager = class UIManager {
       setHtml("hud-vitals", `
         <span style="color:#2de08b;">HP <b>${pHp}</b></span>
         <div style="width:58px;height:6px;background:rgba(255,255,255,0.14);border-radius:3px;overflow:hidden;"><div style="width:${pHp}%;height:100%;background:${pHp < 30 ? "#ff3b5c" : "#2de08b"};"></div></div>
-        <span style="color:#38bdf8;">AP <b>${pAp}</b></span>
-        <div style="width:48px;height:6px;background:rgba(255,255,255,0.14);border-radius:3px;overflow:hidden;"><div style="width:${pAp}%;height:100%;background:#38bdf8;"></div></div>
+        <span style="color:${armCol};">${armLbl} <b>${pAp}</b></span>
+        <div style="width:52px;height:6px;background:rgba(255,255,255,0.14);border-radius:3px;overflow:hidden;"><div style="width:${pApPct}%;height:100%;background:${armCol};"></div></div>
         ${heistBadge}`);
     }
     const rIdx = game.radioStation || 0;

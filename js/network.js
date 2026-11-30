@@ -38,10 +38,14 @@ KK._MiniMqttWss = class MiniMqttWss {
       ws.onmessage = (ev) => {
         if (this.closed || !(ev.data instanceof ArrayBuffer)) return;
         const chunk = new Uint8Array(ev.data);
-        const merged = new Uint8Array(this.rxBuf.length + chunk.length);
-        merged.set(this.rxBuf, 0);
-        merged.set(chunk, this.rxBuf.length);
-        this.rxBuf = merged;
+        if (this.rxBuf.length === 0) {
+          this.rxBuf = chunk;
+        } else {
+          const merged = new Uint8Array(this.rxBuf.length + chunk.length);
+          merged.set(this.rxBuf, 0);
+          merged.set(chunk, this.rxBuf.length);
+          this.rxBuf = merged;
+        }
         this._drainRx();
       };
 
@@ -128,8 +132,9 @@ KK._MiniMqttWss = class MiniMqttWss {
     try { this.ws.send(pkt); } catch (e) {}
   }
 
-  publish(topic, textPayload) {
+  publish(topic, textPayload, dropIfCongested = false) {
     if (!this.connected || !this.ws || this.ws.readyState !== WebSocket.OPEN) return;
+    if (dropIfCongested && this.ws.bufferedAmount > 49152) return;
     const tBytes = this._encodeStr(topic);
     const pBytes = this.enc.encode(textPayload);
     const pkt = this._buildPacket(0x30, [tBytes, pBytes]); // QoS 0, Retain 0
@@ -153,7 +158,7 @@ KK._MiniMqttWss = class MiniMqttWss {
       const pktType = firstByte >> 4;
       const flags = firstByte & 0x0f;
       const body = this.rxBuf.subarray(idx, totalLen);
-      this.rxBuf = this.rxBuf.slice(totalLen);
+      this.rxBuf = (totalLen === this.rxBuf.length) ? new Uint8Array(0) : this.rxBuf.subarray(totalLen);
 
       if (pktType === 2) {
         // CONNACK
@@ -213,6 +218,12 @@ KK.LanNetwork = class LanNetwork {
     this.mqtt = null;
     this.topicToHost = "";
     this.topicFromHost = "";
+    this.topicPeers = "";
+    this._lastStaticSig = "";
+    this._hadBoat = false;
+    this._hadPlane = false;
+    this._hadTrailer = false;
+    this._hadBm = false;
     this.hostPeers = new Map(); // peerId -> { peerId, callsign, lastSeen }
     this.worldClockTimer = null;
     this.hostWorldState = null;
@@ -492,7 +503,6 @@ KK.LanNetwork = class LanNetwork {
       cryptids: {},
       oceanCryptids: null,
       mecha: null,
-      fortress: null,
       tornado: null,
       hurricane: null,
       players: {},
@@ -511,7 +521,6 @@ KK.LanNetwork = class LanNetwork {
     }
     const g = window.__GAME__;
     const liveMecha = (g && g.savannaMechas && g.savannaMechas.exportSyncState) ? g.savannaMechas.exportSyncState() : ws.mecha;
-    const liveFortress = (g && g.aiFortress && g.aiFortress.exportSyncState) ? g.aiFortress.exportSyncState() : ws.fortress;
     const liveOcean = (g && g.oceanCryptids && g.oceanCryptids.exportSyncState) ? g.oceanCryptids.exportSyncState() : ws.oceanCryptids;
     return {
       type: "server_snapshot",
@@ -532,7 +541,6 @@ KK.LanNetwork = class LanNetwork {
       cryptids: ws.cryptids,
       oceanCryptids: liveOcean || null,
       mecha: liveMecha || null,
-      fortress: liveFortress || null,
       tornado: ws.tornado,
       hurricane: ws.hurricane,
       players: Object.values(ws.players),
@@ -561,7 +569,7 @@ KK.LanNetwork = class LanNetwork {
     const weathers = ["clear", "overcast", "rain", "storm", "fog", "snow"];
 
     if (mtype === "player_state" && pid) {
-      ws.players[pid] = msg;
+      ws.players[pid] = Object.assign(ws.players[pid] || {}, msg);
     } else if (mtype === "plank_break") {
       const bid = String(msg.bridgeId || "");
       const pidx = msg.plankIdx;
@@ -637,8 +645,6 @@ KK.LanNetwork = class LanNetwork {
       ws.oceanCryptids = msg.data;
     } else if (mtype === "mecha_sync" && msg.data) {
       ws.mecha = msg.data;
-    } else if (mtype === "fortress_sync" && msg.data) {
-      ws.fortress = msg.data;
     } else if (mtype === "hazard_sync") {
       ws.tornado = msg.tornado || null;
       if (msg.hurricane !== undefined) ws.hurricane = msg.hurricane || null;
@@ -690,7 +696,8 @@ KK.LanNetwork = class LanNetwork {
         timeScale: ws.timeScale,
         weatherChanged
       };
-      if (this.hostPeers.size > 0) this._publishFromHost(pkt);
+      this._envTickCount = ((this._envTickCount || 0) + 1) % 3;
+      if (this.hostPeers.size > 0 && (weatherChanged || this._envTickCount === 0)) this._publishFromHost(pkt);
       if (weatherChanged && this.cb.onEnvSync) this.cb.onEnvSync(pkt);
     }, 2000);
   }
@@ -733,9 +740,11 @@ KK.LanNetwork = class LanNetwork {
         this.hostAddr = roomCode;
         this.topicToHost = `kk_oblast_v14/${roomCode}/to_host`;
         this.topicFromHost = `kk_oblast_v14/${roomCode}/from_host`;
+        this.topicPeers = `kk_oblast_v14/${roomCode}/p2p`;
         this.hostWorldState = this._initHostWorldState();
 
         mqtt.subscribe(this.topicToHost);
+        mqtt.subscribe(this.topicPeers);
         console.log(`[ONLINE] Hosting Room ${roomCode} on ${br.name}!`);
 
         const hostIn = document.getElementById("lan-host-input");
@@ -783,6 +792,8 @@ KK.LanNetwork = class LanNetwork {
         this.hostPeers.set(cid, entry);
 
         if (msg.type === "join_hello" || isNewPeer) {
+          this._forceFullNext = true;
+          this.sendAccum = 999;
           console.log(`[ONLINE] Host received ${msg.type} from ${entry.callsign} (${cid}) — sending welcome & snapshot!`);
           this._publishFromHost({ type: "welcome", _to: cid, peerId: cid, isHost: false, roomCode: this.roomCode });
           setTimeout(() => {
@@ -805,7 +816,9 @@ KK.LanNetwork = class LanNetwork {
 
         this._applyHostWorldState(msg);
         this._handleMessage(msg);
-        this._publishFromHost(msg);
+        if (_topic !== this.topicPeers) {
+          this._publishFromHost(msg);
+        }
       },
       onError: () => {
         if (settled) return;
@@ -870,8 +883,10 @@ KK.LanNetwork = class LanNetwork {
 
     const topicToHost = `kk_oblast_v14/${code}/to_host`;
     const topicFromHost = `kk_oblast_v14/${code}/from_host`;
+    const topicPeers = `kk_oblast_v14/${code}/p2p`;
     this.topicToHost = topicToHost;
     this.topicFromHost = topicFromHost;
+    this.topicPeers = topicPeers;
     this.peerId = myPeerId;
 
     let handshakeOk = false;
@@ -879,6 +894,7 @@ KK.LanNetwork = class LanNetwork {
       onConnect: () => {
         this.mqtt = mqtt;
         mqtt.subscribe(topicFromHost);
+        mqtt.subscribe(topicPeers);
         console.log(`[ONLINE] Relay connected (${br.name})! Waiting for SUBACK on ${topicFromHost}...`);
 
         let helloStarted = false;
@@ -926,6 +942,8 @@ KK.LanNetwork = class LanNetwork {
           if (this._joinTimeout) { clearTimeout(this._joinTimeout); this._joinTimeout = null; }
           this.mode = "wss_client";
           this.isHost = false;
+          this._forceFullNext = true;
+          this.sendAccum = 999;
           if (this.cb.onStatus) this.cb.onStatus("ONLINE: " + code, true);
           console.log(`[ONLINE] Joined Room ${code} successfully!`);
           this._clientPingTimer = setInterval(() => {
@@ -978,10 +996,25 @@ KK.LanNetwork = class LanNetwork {
 
   send(msg) {
     if (!msg || !msg.type || !this.mqtt || !this.mqtt.connected) return;
+    const t = msg.type;
+    const isVolatile = (
+      t === "player_state" || t === "cryptid_sync" || t === "ocean_cryptid_sync" ||
+      t === "mecha_sync" || t === "hazard_sync" || t === "police_sync" || t === "skinwalker_sync"
+    );
+    if (this.mode === "wss_host" && this.hostPeers.size === 0 && isVolatile) return;
+
     const out = Object.assign({}, msg, { peerId: this.peerId });
+    const isDirectP2P = (
+      t === "player_state" || t === "weapon_fire" || t === "cannon_fire" ||
+      t === "armor_hit_ack" || t === "plane_flare" || t === "police_sync" ||
+      t === "skinwalker_sync" || t === "car_bump" || t === "lwr_ping"
+    );
+
+    const allowDrop = isVolatile && !msg._noDrop;
+    if (out._noDrop !== undefined) delete out._noDrop;
 
     if (this.mode === "wss_host") {
-      if (out.type === "join_hello" && out.callsign) {
+      if (t === "join_hello" && out.callsign) {
         this.callsign = String(out.callsign).slice(0, 20);
         const rPkt = this._buildHostRosterPacket();
         this.roster = rPkt.peers;
@@ -990,12 +1023,18 @@ KK.LanNetwork = class LanNetwork {
         return;
       }
       this._applyHostWorldState(out);
-      this._publishFromHost(out);
-      if (out.type === "convoy_create" || out.type === "convoy_join" || out.type === "convoy_complete") {
+      if (isDirectP2P && this.topicPeers) {
+        try { this.mqtt.publish(this.topicPeers, JSON.stringify(out), allowDrop); } catch (e) {}
+      } else if (this.topicFromHost) {
+        try { this.mqtt.publish(this.topicFromHost, JSON.stringify(out), allowDrop); } catch (e) {}
+      }
+      if (t === "convoy_create" || t === "convoy_join" || t === "convoy_complete") {
         this._handleMessage(out);
       }
     } else if (this.mode === "wss_client") {
-      try { this.mqtt.publish(this.topicToHost, JSON.stringify(out)); } catch (e) {}
+      const targetTopic = (isDirectP2P && this.topicPeers) ? this.topicPeers : this.topicToHost;
+      if (!targetTopic) return;
+      try { this.mqtt.publish(targetTopic, JSON.stringify(out), allowDrop); } catch (e) {}
     }
   }
 
@@ -1050,15 +1089,6 @@ KK.LanNetwork = class LanNetwork {
         break;
       case "mecha_sync":
         if (this.cb.onMechaSync) this.cb.onMechaSync(msg);
-        break;
-      case "fortress_sync":
-        if (this.cb.onFortressSync) this.cb.onFortressSync(msg);
-        break;
-      case "fortress_hit":
-        if (msg.peerId !== this.peerId && this.cb.onFortressHit) this.cb.onFortressHit(msg);
-        break;
-      case "fortress_claim":
-        if (this.cb.onFortressClaim) this.cb.onFortressClaim(msg);
         break;
       case "armor_hit_ack":
         if (msg.targetPeerId === this.peerId && this.cb.onArmorHitAck) this.cb.onArmorHitAck(msg);
@@ -1123,12 +1153,6 @@ KK.LanNetwork = class LanNetwork {
       case "police_hit":
         if (msg.ownerPeerId === this.peerId && this.cb.onPoliceHit) this.cb.onPoliceHit(msg);
         break;
-      case "npc_sync":
-        if (msg.peerId !== this.peerId && this.cb.onNpcSync) this.cb.onNpcSync(msg);
-        break;
-      case "npc_hit":
-        if (msg.peerId !== this.peerId && this.cb.onNpcHit) this.cb.onNpcHit(msg);
-        break;
       case "bounty_event":
         if (this.cb.onBountyEvent) this.cb.onBountyEvent(msg);
         break;
@@ -1145,11 +1169,11 @@ KK.LanNetwork = class LanNetwork {
       case "winch_pull":
         if (msg.targetPeerId === this.peerId && this.cb.onWinchPull) this.cb.onWinchPull(msg);
         break;
-      case "james_event":
-        if (msg.peerId !== this.peerId && this.cb.onJamesEvent) this.cb.onJamesEvent(msg);
+      case "captain_slow_event":
+        if (msg.peerId !== this.peerId && this.cb.onCaptainSlowEvent) this.cb.onCaptainSlowEvent(msg);
         break;
-      case "clarkson_event":
-        if (msg.peerId !== this.peerId && this.cb.onClarksonEvent) this.cb.onClarksonEvent(msg);
+      case "fat_ape_event":
+        if (msg.peerId !== this.peerId && this.cb.onFatApeEvent) this.cb.onFatApeEvent(msg);
         break;
       case "skinwalker_sync":
         if (msg.peerId !== this.peerId && this.cb.onSkinwalkerSync) this.cb.onSkinwalkerSync(msg);
@@ -1187,9 +1211,11 @@ KK.LanNetwork = class LanNetwork {
         vx: pkt.vx || 0, vz: pkt.vz || 0, trailer: pkt.tr || null, trailerRig: null, boat: pkt.boat || null, boatMount: pkt.bm || null, plane: pkt.plane || null, profile: pkt.prof || null,
         qx: pkt.qx || 0, qy: pkt.qy || 0, qz: pkt.qz || 0, qw: pkt.qw || 1,
         tqx: pkt.qx || 0, tqy: pkt.qy || 0, tqz: pkt.qz || 0, tqw: pkt.qw || 1,
+        _rxTime: performance.now(), _planeRxTime: pkt.plane ? performance.now() : 0,
+        _predX: pkt.x || 0, _predY: pkt.y || 5, _predZ: pkt.z || 0,
         vehicleId: pkt.vid || "uaz452", paintColor: pkt.col || "#5b6d5b", rimStyle: pkt.rim || "", glassHp: typeof pkt.gl === "number" ? pkt.gl : 100,
         onFoot: !!pkt.foot, footX: pkt.fx || 0, footY: pkt.fy || 5, footZ: pkt.fz || 0, footYaw: pkt.fyaw || 0,
-        charProfile: pkt.cp || null, eqWeapon: pkt.ew || null, footReloadFrac: pkt.fr || 0, footBoltFrac: pkt.fb || 0, footAiming: !!pkt.fa, footAimPitch: pkt.fp || 0, footEmote: pkt.em || null, parachuting: !!pkt.pa, chuteOpen: !!pkt.po, wantedStars: pkt.wst || 0, playerHp: pkt.php !== undefined ? pkt.php : 100, bounty: pkt.bnt || 0, playerDead: !!pkt.rag,
+        charProfile: pkt.cp || null, eqWeapon: pkt.ew || null, footReloadFrac: pkt.fr || 0, footBoltFrac: pkt.fb || 0, footAiming: !!pkt.fa, footAimPitch: pkt.fp || 0, footEmote: pkt.em || null, parachuting: !!pkt.pa, chuteOpen: !!pkt.po, wantedStars: pkt.wst || 0, playerHp: pkt.php !== undefined ? pkt.php : 100, bounty: pkt.bnt || 0, playerDead: (pkt.rag === 1), isRagdoll: !!pkt.rag,
         wheelOffsets: pkt.wo || [], wheelSpins: pkt.ws || [], blownTires: pkt.bt || [], steerAngle: pkt.st || 0,
         headlights: !!pkt.hl, lightbar: !!pkt.lb, hasLightbar: !!pkt.ulb, headlightL: pkt.hll !== undefined ? pkt.hll : 100, headlightR: pkt.hlr !== undefined ? pkt.hlr : 100, engOn: pkt.eng !== undefined ? !!pkt.eng : true, rpm: pkt.rpm || 800, engineId: pkt.eid || null, throttle: pkt.thr || 0, hornActive: !!pkt.hrn, rwsYaw: pkt.rwsy !== undefined ? pkt.rwsy : (pkt.tyaw || 0), rwsPitch: pkt.rwsp || 0, gunPitch: pkt.gp || 0, autoBarrelHeat: pkt.abh || 0, wipersOn: !!pkt.wp, repairing: !!pkt.rep, hasBtrTurret: !!pkt.btur, turretYaw: pkt.tyaw || 0, carriedByPeerId: pkt.cbp || null, ridingWithPeerId: pkt.rwp || null, ridingPlanePeerId: pkt.rpp || null, braking: !!pkt.br, hazards: !!pkt.hz,
         smokeLevel: pkt.smk || 0, trackL: pkt.tl !== undefined ? pkt.tl : 100, trackR: pkt.trh !== undefined ? pkt.trh : 100, turretPopY: pkt.tpy || 0, turretPopPitch: pkt.tpp || 0, turretPopRoll: pkt.tpr || 0, cookoff: !!pkt.cof, burnedOut: !!pkt.brn, reloadFrac: pkt.rf || 0, dirtLevel: pkt.dirt || 0, snowLevel: pkt.snw || 0, backfireTimer: pkt.bf || 0, coolantTemp: pkt.etmp !== undefined ? pkt.etmp : 82, egtTemp: pkt.egt !== undefined ? pkt.egt : 320, barrelHeat: pkt.bh || 0,
@@ -1199,21 +1225,34 @@ KK.LanNetwork = class LanNetwork {
       this.remotePlayers.set(pkt.peerId, entry);
       if (this.cb.onRemoteSpawn) this.cb.onRemoteSpawn(entry);
     } else {
+      const nowRx = performance.now();
       entry.callsign = pkt.callsign || entry.callsign;
-      entry.tx = pkt.x; entry.ty = pkt.y; entry.tz = pkt.z;
-      entry.vx = pkt.vx || 0; entry.vz = pkt.vz || 0;
-      entry.trailer = pkt.tr || null; entry.boat = pkt.boat || null; entry.boatMount = pkt.bm || null; entry.plane = pkt.plane || null;
+      if (pkt.x !== undefined) {
+        entry.tx = pkt.x; entry.ty = pkt.y; entry.tz = pkt.z;
+        entry._predX = pkt.x; entry._predY = pkt.y; entry._predZ = pkt.z;
+        entry.vx = pkt.vx || 0; entry.vz = pkt.vz || 0;
+        entry._rxTime = nowRx;
+      }
+      if (pkt.tr !== undefined) entry.trailer = pkt.tr;
+      if (pkt.boat !== undefined) entry.boat = pkt.boat;
+      if (pkt.bm !== undefined) entry.boatMount = pkt.bm;
+      if (pkt.plane !== undefined) {
+        entry.plane = pkt.plane;
+        if (pkt.plane) entry._planeRxTime = nowRx;
+      }
       if (pkt.prof) entry.profile = pkt.prof;
-      entry.tqx = pkt.qx; entry.tqy = pkt.qy; entry.tqz = pkt.qz; entry.tqw = pkt.qw;
-      if ((pkt.vid && pkt.vid !== entry.vehicleId) || (pkt.rim && pkt.rim !== entry.rimStyle)) {
+      if (pkt.qw !== undefined) { entry.tqx = pkt.qx; entry.tqy = pkt.qy; entry.tqz = pkt.qz; entry.tqw = pkt.qw; }
+      if ((pkt.vid && pkt.vid !== entry.vehicleId) || (pkt.rim !== undefined && pkt.rim !== entry.rimStyle)) {
         if (pkt.vid) entry.vehicleId = pkt.vid;
-        entry.paintColor = pkt.col || entry.paintColor;
-        if (pkt.rim) entry.rimStyle = pkt.rim;
+        if (pkt.col) entry.paintColor = pkt.col;
+        if (pkt.rim !== undefined) entry.rimStyle = pkt.rim;
         if (this.cb.onRemoteVehicleChange) this.cb.onRemoteVehicleChange(entry);
       }
       if (typeof pkt.gl === "number") entry.glassHp = pkt.gl;
-      entry.paintColor = pkt.col || entry.paintColor;
-      entry.onFoot = !!pkt.foot; entry.footX = pkt.fx || pkt.x; entry.footY = pkt.fy || pkt.y; entry.footZ = pkt.fz || pkt.z; entry.footYaw = pkt.fyaw || 0;
+      if (pkt.col) entry.paintColor = pkt.col;
+      entry.onFoot = !!pkt.foot;
+      if (pkt.fx !== undefined) { entry.footX = pkt.fx; entry.footY = pkt.fy; entry.footZ = pkt.fz; entry.footYaw = pkt.fyaw || 0; }
+      else if (pkt.x !== undefined && !entry.onFoot) { entry.footX = pkt.x; entry.footY = pkt.y; entry.footZ = pkt.z; }
       if (pkt.cp) entry.charProfile = pkt.cp;
       entry.eqWeapon = pkt.ew || null;
       entry.footReloadFrac = pkt.fr || 0;
@@ -1223,20 +1262,57 @@ KK.LanNetwork = class LanNetwork {
       entry.footEmote = pkt.em || null;
       entry.parachuting = !!pkt.pa;
       entry.chuteOpen = !!pkt.po;
-      entry.wantedStars = pkt.wst || 0;
+      if (pkt.wst !== undefined) entry.wantedStars = pkt.wst;
       if (pkt.php !== undefined) entry.playerHp = pkt.php;
       if (pkt.bnt !== undefined) entry.bounty = pkt.bnt;
-      entry.playerDead = !!pkt.rag;
-      entry.wheelOffsets = pkt.wo || entry.wheelOffsets; entry.wheelSpins = pkt.ws || entry.wheelSpins; entry.blownTires = pkt.bt || entry.blownTires;
-      entry.steerAngle = pkt.st || 0; entry.headlights = !!pkt.hl; entry.lightbar = !!pkt.lb; entry.hasLightbar = !!pkt.ulb; entry.headlightL = pkt.hll !== undefined ? pkt.hll : 100; entry.headlightR = pkt.hlr !== undefined ? pkt.hlr : 100; entry.engOn = pkt.eng !== undefined ? !!pkt.eng : true; entry.rpm = pkt.rpm || 800; entry.engineId = pkt.eid || entry.engineId; entry.throttle = pkt.thr || 0; entry.hornActive = !!pkt.hrn; entry.rwsYaw = pkt.rwsy !== undefined ? pkt.rwsy : (pkt.tyaw || 0); entry.rwsPitch = pkt.rwsp || 0; entry.gunPitch = pkt.gp || 0; entry.autoBarrelHeat = pkt.abh || 0; entry.wipersOn = !!pkt.wp; entry.repairing = !!pkt.rep; entry.hasBtrTurret = !!pkt.btur; entry.turretYaw = pkt.tyaw || 0; entry.carriedByPeerId = pkt.cbp || null; entry.ridingWithPeerId = pkt.rwp || null; entry.ridingPlanePeerId = pkt.rpp || null;
-      entry.braking = !!pkt.br; entry.hazards = !!pkt.hz; entry.smokeLevel = pkt.smk || 0; entry.trackL = pkt.tl !== undefined ? pkt.tl : 100; entry.trackR = pkt.trh !== undefined ? pkt.trh : 100; entry.turretPopY = pkt.tpy || 0; entry.turretPopPitch = pkt.tpp || 0; entry.turretPopRoll = pkt.tpr || 0; entry.cookoff = !!pkt.cof; entry.burnedOut = !!pkt.brn; entry.reloadFrac = pkt.rf || 0;
-      entry.dirtLevel = pkt.dirt || 0; entry.snowLevel = pkt.snw || 0; entry.backfireTimer = pkt.bf || 0; entry.coolantTemp = pkt.etmp !== undefined ? pkt.etmp : 82; entry.egtTemp = pkt.egt !== undefined ? pkt.egt : 320; entry.barrelHeat = pkt.bh || 0;
-      entry.cargoCount = pkt.cc || 0; entry.cargoType = pkt.ct || "standard";
-      entry.rideHeight = pkt.rh || 0; entry.camberDeg = pkt.cb || 0; entry.lastSeen = performance.now();
+      entry.playerDead = (pkt.rag === 1);
+      entry.isRagdoll = !!pkt.rag;
+      if (pkt.wo) entry.wheelOffsets = pkt.wo;
+      if (pkt.ws) entry.wheelSpins = pkt.ws;
+      if (pkt.bt) entry.blownTires = pkt.bt;
+      if (pkt.st !== undefined) entry.steerAngle = pkt.st;
+      if (pkt.hl !== undefined) entry.headlights = !!pkt.hl;
+      if (pkt.lb !== undefined) entry.lightbar = !!pkt.lb;
+      if (pkt.ulb !== undefined) entry.hasLightbar = !!pkt.ulb;
+      if (pkt.hll !== undefined) entry.headlightL = pkt.hll;
+      if (pkt.hlr !== undefined) entry.headlightR = pkt.hlr;
+      if (pkt.eng !== undefined) entry.engOn = !!pkt.eng;
+      if (pkt.rpm !== undefined) entry.rpm = pkt.rpm;
+      if (pkt.eid) entry.engineId = pkt.eid;
+      if (pkt.thr !== undefined) entry.throttle = pkt.thr;
+      entry.hornActive = !!pkt.hrn;
+      if (pkt.rwsy !== undefined) entry.rwsYaw = pkt.rwsy; else if (pkt.tyaw !== undefined) entry.rwsYaw = pkt.tyaw;
+      if (pkt.rwsp !== undefined) entry.rwsPitch = pkt.rwsp;
+      if (pkt.gp !== undefined) entry.gunPitch = pkt.gp;
+      if (pkt.abh !== undefined) entry.autoBarrelHeat = pkt.abh;
+      entry.wipersOn = !!pkt.wp; entry.repairing = !!pkt.rep;
+      if (pkt.btur !== undefined) entry.hasBtrTurret = !!pkt.btur;
+      if (pkt.tyaw !== undefined) entry.turretYaw = pkt.tyaw;
+      entry.carriedByPeerId = pkt.cbp || null;
+      entry.ridingWithPeerId = pkt.rwp || null;
+      entry.ridingPlanePeerId = pkt.rpp || null;
+      entry.braking = !!pkt.br; entry.hazards = !!pkt.hz;
+      if (pkt.smk !== undefined) entry.smokeLevel = pkt.smk;
+      if (pkt.tl !== undefined) entry.trackL = pkt.tl;
+      if (pkt.trh !== undefined) entry.trackR = pkt.trh;
+      entry.turretPopY = pkt.tpy || 0; entry.turretPopPitch = pkt.tpp || 0; entry.turretPopRoll = pkt.tpr || 0;
+      entry.cookoff = !!pkt.cof; entry.burnedOut = !!pkt.brn;
+      entry.reloadFrac = pkt.rf || 0;
+      if (pkt.dirt !== undefined) entry.dirtLevel = pkt.dirt;
+      if (pkt.snw !== undefined) entry.snowLevel = pkt.snw;
+      entry.backfireTimer = pkt.bf || 0;
+      if (pkt.etmp !== undefined) entry.coolantTemp = pkt.etmp;
+      if (pkt.egt !== undefined) entry.egtTemp = pkt.egt;
+      if (pkt.bh !== undefined) entry.barrelHeat = pkt.bh;
+      if (pkt.cc !== undefined) entry.cargoCount = pkt.cc;
+      if (pkt.ct !== undefined) entry.cargoType = pkt.ct;
+      if (pkt.rh !== undefined) entry.rideHeight = pkt.rh;
+      if (pkt.cb !== undefined) entry.camberDeg = pkt.cb;
+      entry.lastSeen = nowRx;
     }
   }
 
-  sendCarBump(targetPeerId, vx = 0, vy = 4, vz = 0, torque = 2.0) {
+  sendCarBump(targetPeerId, vx = 0, vy = 4, vz = 0, torque = 2.0, ragdoll = false, reason = "") {
     if (!targetPeerId || this.mode === "offline") return;
     this.send({
       type: "car_bump",
@@ -1245,128 +1321,184 @@ KK.LanNetwork = class LanNetwork {
       vy: +(Number(vy) || 0).toFixed(2),
       vz: +(Number(vz) || 0).toFixed(2),
       torque: +(Number(torque) || 0).toFixed(2),
+      rag: ragdoll ? 1 : 0,
+      rsn: reason || undefined,
       callsign: this.callsign || "DRIVER"
     });
   }
 
   broadcastPlayerState(dt, vehicle, playerFoot, onFoot, trailer, wipersOn = false, repairing = false, turretYaw = 0, carriedByPeerId = null, force = false, barrelHeat = 0, rwsYaw = 0, rwsPitch = 0, gunPitch = 0, autoBarrelHeat = 0, activeBoat = null, boatMount = null, combatSync = null, activePlane = null, profileSummary = null) {
-    this.sendAccum += dt;
     if (this.mode === "offline") return;
-    // Save bandwidth & prevent public broker throttling while Host is alone waiting for friends!
     if (this.mode === "wss_host" && this.hostPeers.size === 0) return;
 
-    const syncPlane = (activePlane && activePlane.plane) ? activePlane.plane : activePlane;
-    const syncPlaneOcc = (activePlane && activePlane.plane) ? (activePlane.occupied ? 1 : 0) : (activePlane ? 1 : 0);
-    // Adaptive send rate: 10 Hz when moving/in combat; 2.6 Hz when stationary/parked (cuts idle WSS traffic ~74%!)
-    const footMoved = onFoot && (Math.abs((playerFoot.x || 0) - (this._lastFootX || 0)) > 0.05 || Math.abs((playerFoot.z || 0) - (this._lastFootZ || 0)) > 0.05 || Math.abs((playerFoot.yaw || 0) - (this._lastFootYaw || 0)) > 0.04);
-    const isMoving = footMoved
-      || Math.hypot(vehicle.vel.x || 0, vehicle.vel.z || 0) > 0.25
-      || (syncPlane && ((syncPlane.speedMs || 0) > 0.5 || (syncPlane.throttle || 0) > 0.05))
-      || (activeBoat && (activeBoat.speedKmh || 0) > 0.8)
-      || repairing || !!(combatSync && (combatSync.footAiming || combatSync.footReloadFrac > 0 || combatSync.reloadFrac > 0));
-    const minInterval = isMoving ? 0.10 : 0.36;
+    const vSpdSq = vehicle ? (vehicle.vel.x * vehicle.vel.x + vehicle.vel.z * vehicle.vel.z) : 0;
+    const isMovingCar = vSpdSq > 0.25;
+    const isFast = !!activePlane || vSpdSq > 140 || !!(combatSync && (combatSync.footAiming || combatSync.parachuting));
+    const isActive = isFast || isMovingCar || !!activeBoat || onFoot;
+    const minInterval = isFast ? 0.066 : (isActive ? 0.11 : 0.32);
+
+    this.sendAccum += dt;
     if (!force && this.sendAccum < minInterval) return;
     this.sendAccum = 0;
-    if (onFoot) { this._lastFootX = playerFoot.x; this._lastFootZ = playerFoot.z; this._lastFootYaw = playerFoot.yaw; }
 
-    this._profTick = ((this._profTick || 0) + 1) % 15;
-    const includeProf = (force || this._profTick === 1) && !!profileSummary;
-    const engHp = KK.getEngineOverallHealth(vehicle.vState);
-    const smoke = vehicle.vState.burnedOut ? 1.0 : Math.max(0, (vehicle.coolantTemp - 112) / 18, (38 - engHp) / 38);
-    const inPlaneOrBoat = !!(syncPlaneOcc || activeBoat);
-    const isTankOrBtr = (vehicle.vState.vehicleId === "komodo_turret" || vehicle.vState.vehicleId === "komodo_std" || vehicle.vState.vehicleId === "t72" || vehicle.vState.vehicleId === "harimau" || vehicle.vState.vehicleId === "pzkpfw_140a4" || vehicle.vState.vehicleId === "shilka" || vehicle.vState.upgrades.btrTurret);
+    const forcedNext = !!this._forceFullNext;
+    if (forcedNext) this._forceFullNext = false;
+    this._profTick = ((this._profTick || 0) + 1) % 35;
+    const includeFull = force || forcedNext || this._profTick === 1;
+    const includeProf = includeFull && !!profileSummary;
 
-    // Compact sparse payload (omits zero/default optional fields via undefined -> ~45% smaller JSON over WSS!)
-    const pkt = {
-      type: "player_state", callsign: this.callsign,
-      x: +vehicle.pos.x.toFixed(2), y: +vehicle.pos.y.toFixed(2), z: +vehicle.pos.z.toFixed(2),
-      vx: Math.abs(vehicle.vel.x) > 0.05 ? +vehicle.vel.x.toFixed(2) : undefined,
-      vz: Math.abs(vehicle.vel.z) > 0.05 ? +vehicle.vel.z.toFixed(2) : undefined,
-      qx: +vehicle.quat.x.toFixed(3), qy: +vehicle.quat.y.toFixed(3), qz: +vehicle.quat.z.toFixed(3), qw: +vehicle.quat.w.toFixed(3),
-      vid: vehicle.vState.vehicleId, col: vehicle.vState.paintColor,
-      rim: vehicle.vState.rimStyle || undefined,
-      gl: (vehicle.vState.health.glass !== undefined && vehicle.vState.health.glass < 100) ? Math.round(vehicle.vState.health.glass) : undefined,
-      boat: activeBoat ? { id: activeBoat.id, x: +activeBoat.gx.toFixed(1), y: +activeBoat.gy.toFixed(2), z: +activeBoat.gz.toFixed(1), vx: +activeBoat.vx.toFixed(2), vz: +activeBoat.vz.toFixed(2), yaw: +activeBoat.yaw.toFixed(2), spd: +activeBoat.speedKmh.toFixed(1), anc: activeBoat.anchored ? 1 : undefined, lock: activeBoat.deckLocked ? 1 : undefined, nav: activeBoat.navLightsOn ? 1 : undefined, spot: activeBoat.spotLightOn ? 1 : undefined } : undefined,
-      plane: syncPlane ? {
-        id: syncPlane.id,
-        occ: syncPlaneOcc,
-        x: +syncPlane.gx.toFixed(1), y: +syncPlane.gy.toFixed(1), z: +syncPlane.gz.toFixed(1),
-        vx: +syncPlane.vx.toFixed(1), vy: +syncPlane.vy.toFixed(1), vz: +syncPlane.vz.toFixed(1),
-        qx: +(syncPlane.quat ? syncPlane.quat.x : 0).toFixed(3),
-        qy: +(syncPlane.quat ? syncPlane.quat.y : 0).toFixed(3),
-        qz: +(syncPlane.quat ? syncPlane.quat.z : 0).toFixed(3),
-        qw: +(syncPlane.quat ? syncPlane.quat.w : 1).toFixed(3),
-        yaw: +syncPlane.yaw.toFixed(2), p: +syncPlane.pitch.toFixed(2), r: +syncPlane.roll.toFixed(2),
-        thr: +(syncPlane.throttle || 0).toFixed(2),
-        l: syncPlane.lightsOn ? 1 : undefined, g: syncPlane.gearDown ? 1 : undefined,
-        sm: syncPlane.smokeOn ? 1 : undefined, sc: syncPlane.smokeOn ? (syncPlane.smokeColorId || "cyan") : undefined,
-        ab: syncPlane.airbraking ? 1 : undefined, vt: syncPlane.vtolMode ? 1 : undefined,
-        wl: (syncPlane.modules && syncPlane.modules.wingL && syncPlane.modules.wingL.hp <= 0) ? 0 : undefined,
-        wr: (syncPlane.modules && syncPlane.modules.wingR && syncPlane.modules.wingR.hp <= 0) ? 0 : undefined,
-        wt: (syncPlane.modules && syncPlane.modules.tail  && syncPlane.modules.tail.hp  <= 0) ? 0 : undefined,
-        cr: Math.abs(syncPlane._lastCtrlRoll || 0) > 0.02 ? +(syncPlane._lastCtrlRoll).toFixed(2) : undefined,
-        cp: Math.abs(syncPlane._lastCtrlPitch || 0) > 0.02 ? +(syncPlane._lastCtrlPitch).toFixed(2) : undefined,
-        cy: Math.abs(syncPlane._lastCtrlYaw || 0) > 0.02 ? +(syncPlane._lastCtrlYaw).toFixed(2) : undefined
-      } : undefined,
-      prof: includeProf ? profileSummary : undefined,
-      bm: boatMount || undefined,
-      tr: trailer ? { id: trailer.trailerId, x: +trailer.pos.x.toFixed(2), y: +trailer.pos.y.toFixed(2), z: +trailer.pos.z.toFixed(2), yaw: +trailer.yaw.toFixed(2), p: +trailer.pitch.toFixed(2), r: +trailer.roll.toFixed(2), cc: trailer.cargoCount || undefined, ct: trailer.cargoCount ? trailer.cargoType : undefined, car: (trailer.carriedCar && !trailer.carriedCar.peerId) ? { vid: trailer.carriedCar.vid, col: trailer.carriedCar.col, isT72Relic: !!trailer.carriedCar.isT72Relic || undefined, isBm21Relic: !!trailer.carriedCar.isBm21Relic || undefined, isShilkaRelic: !!trailer.carriedCar.isShilkaRelic || undefined } : undefined } : undefined,
-      foot: onFoot ? 1 : undefined,
-      fx: onFoot ? +playerFoot.x.toFixed(2) : undefined,
-      fy: onFoot ? +playerFoot.y.toFixed(2) : undefined,
-      fz: onFoot ? +playerFoot.z.toFixed(2) : undefined,
-      fyaw: onFoot ? +playerFoot.yaw.toFixed(2) : undefined,
-      wo: !inPlaneOrBoat ? vehicle.wheels.map((w) => +w.visualOffsetY.toFixed(2)) : undefined,
-      ws: !inPlaneOrBoat ? vehicle.wheels.map((w) => +w.spinAngle.toFixed(1)) : undefined,
-      bt: (!inPlaneOrBoat && vehicle.vState.blownTires && vehicle.vState.blownTires.some(Boolean)) ? vehicle.vState.blownTires.map((b) => (b ? 1 : 0)) : undefined,
-      st: (!inPlaneOrBoat && Math.abs(vehicle.steerAngle) > 0.01) ? +vehicle.steerAngle.toFixed(2) : undefined,
-      hl: vehicle.headlights ? 1 : undefined, lb: vehicle.lightbar ? 1 : undefined, ulb: vehicle.vState.upgrades.ledLightbar ? 1 : undefined,
-      hll: (vehicle.vState.health.headlightL !== undefined && vehicle.vState.health.headlightL < 100) ? Math.round(vehicle.vState.health.headlightL) : undefined,
-      hlr: (vehicle.vState.health.headlightR !== undefined && vehicle.vState.health.headlightR < 100) ? Math.round(vehicle.vState.health.headlightR) : undefined,
-      eng: vehicle.engineRunning ? 1 : 0, rpm: !inPlaneOrBoat ? Math.round(vehicle.rpm || 0) : undefined, eid: vehicle.vState.engineId,
-      thr: (!inPlaneOrBoat && (vehicle.throttle || 0) > 0.02) ? +(vehicle.throttle).toFixed(2) : undefined,
-      hrn: vehicle.hornActive ? 1 : undefined, wp: wipersOn ? 1 : undefined, rep: repairing ? 1 : undefined,
-      btur: isTankOrBtr ? 1 : undefined,
-      tyaw: isTankOrBtr ? +(turretYaw || 0).toFixed(2) : undefined,
-      gp: isTankOrBtr ? +(gunPitch || 0).toFixed(3) : undefined,
-      rwsy: isTankOrBtr ? +(rwsYaw || 0).toFixed(2) : undefined,
-      rwsp: (isTankOrBtr && Math.abs(rwsPitch || 0) > 0.01) ? +(rwsPitch).toFixed(2) : undefined,
-      cbp: carriedByPeerId || undefined,
-      br: vehicle.braking ? 1 : undefined, hz: vehicle.hazards ? 1 : undefined,
-      smk: smoke > 0.05 ? +smoke.toFixed(2) : undefined,
-      etmp: (vehicle.coolantTemp || 82) > 95 ? Math.round(vehicle.coolantTemp) : undefined,
-      bh: (barrelHeat || 0) > 0.05 ? +barrelHeat.toFixed(2) : undefined,
-      abh: (autoBarrelHeat || 0) > 0.05 ? +autoBarrelHeat.toFixed(2) : undefined,
-      dirt: (vehicle.vState.dirtLevel || 0) > 0.05 ? +vehicle.vState.dirtLevel.toFixed(2) : undefined,
-      snw: (vehicle.vState.snowLevel || 0) > 0.05 ? +vehicle.vState.snowLevel.toFixed(2) : undefined,
-      bf: vehicle.backfireTimer > 0 ? 1 : undefined,
-      cc: vehicle.cargoCount || undefined, ct: vehicle.cargoCount ? vehicle.cargoType : undefined,
-      rh: Math.abs(vehicle.vState.tuning.rideHeight || 0) > 0.01 ? +vehicle.vState.tuning.rideHeight.toFixed(2) : undefined,
-      cb: Math.abs(vehicle.vState.tuning.camberDeg || 0) > 0.1 ? +vehicle.vState.tuning.camberDeg.toFixed(1) : undefined,
-      tl: (vehicle.vState.health.trackL !== undefined && vehicle.vState.health.trackL < 100) ? Math.round(vehicle.vState.health.trackL) : undefined,
-      trh: (vehicle.vState.health.trackR !== undefined && vehicle.vState.health.trackR < 100) ? Math.round(vehicle.vState.health.trackR) : undefined,
-      tpy: (combatSync && combatSync.turretPopY) ? +combatSync.turretPopY.toFixed(2) : undefined,
-      tpp: (combatSync && combatSync.turretPopPitch) ? +combatSync.turretPopPitch.toFixed(2) : undefined,
-      tpr: (combatSync && combatSync.turretPopRoll) ? +combatSync.turretPopRoll.toFixed(2) : undefined,
-      cof: (combatSync && combatSync.cookoff) ? 1 : undefined,
-      brn: vehicle.vState.burnedOut ? 1 : undefined,
-      rf: (combatSync && combatSync.reloadFrac > 0) ? +combatSync.reloadFrac.toFixed(2) : undefined,
-      rwp: (combatSync && combatSync.ridingWithPeerId) || undefined,
-      rpp: (combatSync && combatSync.ridingPlanePeerId) || undefined,
-      cp: includeProf ? (combatSync && combatSync.charProfile ? combatSync.charProfile : undefined) : undefined,
-      ew: (combatSync && combatSync.eqWeapon) || undefined,
-      fr: (combatSync && combatSync.footReloadFrac > 0) ? +combatSync.footReloadFrac.toFixed(2) : undefined,
-      fb: (combatSync && combatSync.footBoltFrac > 0) ? +combatSync.footBoltFrac.toFixed(2) : undefined,
-      fa: (combatSync && combatSync.footAiming) ? 1 : undefined,
-      fp: (combatSync && Math.abs(combatSync.footAimPitch || 0) > 0.02) ? +combatSync.footAimPitch.toFixed(2) : undefined,
-      em: (combatSync && combatSync.footEmote) || undefined,
-      pa: (combatSync && combatSync.parachuting) ? 1 : undefined,
-      po: (combatSync && combatSync.chuteOpen) ? 1 : undefined,
-      wst: (combatSync && combatSync.wantedStars > 0) ? combatSync.wantedStars : undefined,
-      php: (combatSync && combatSync.playerHp !== undefined && combatSync.playerHp < 100) ? Math.round(combatSync.playerHp) : undefined,
-      bnt: (combatSync && combatSync.bounty > 0) ? combatSync.bounty : undefined,
-      rag: (combatSync && combatSync.playerDead) ? 1 : undefined
-    };
+    const pkt = { type: "player_state" };
+    if (includeFull) pkt._noDrop = true;
+    if (includeFull) {
+      pkt.callsign = this.callsign;
+      pkt.vid = vehicle.vState.vehicleId;
+      pkt.col = vehicle.vState.paintColor;
+      if (vehicle.vState.rimStyle) pkt.rim = vehicle.vState.rimStyle;
+      pkt.eid = vehicle.vState.engineId;
+      pkt.gl = vehicle.vState.health.glass !== undefined ? Math.round(vehicle.vState.health.glass) : 100;
+      pkt.hll = Math.round(vehicle.vState.health.headlightL ?? 100);
+      pkt.hlr = Math.round(vehicle.vState.health.headlightR ?? 100);
+      pkt.ulb = vehicle.vState.upgrades.ledLightbar ? 1 : 0;
+      pkt.btur = (vehicle.vState.vehicleId === "komodo_turret" || vehicle.vState.vehicleId === "komodo_std" || vehicle.vState.upgrades.btrTurret) ? 1 : 0;
+      pkt.rh = +vehicle.vState.tuning.rideHeight.toFixed(2);
+      pkt.cb = +vehicle.vState.tuning.camberDeg.toFixed(1);
+      pkt.tl = Math.round(vehicle.vState.health.trackL !== undefined ? vehicle.vState.health.trackL : 100);
+      pkt.trh = Math.round(vehicle.vState.health.trackR !== undefined ? vehicle.vState.health.trackR : 100);
+      pkt.dirt = +(vehicle.vState.dirtLevel || 0).toFixed(2);
+      pkt.snw = +(vehicle.vState.snowLevel || 0).toFixed(2);
+      pkt.cc = vehicle.cargoCount;
+      pkt.ct = vehicle.cargoType;
+      pkt.bt = (vehicle.vState.blownTires || []).map((b) => (b ? 1 : 0));
+      pkt.wst = combatSync?.wantedStars || 0;
+      pkt.bnt = combatSync?.bounty || 0;
+      if (includeProf) {
+        pkt.prof = profileSummary;
+        if (combatSync?.charProfile) pkt.cp = combatSync.charProfile;
+      }
+    } else {
+      const sig = `${vehicle.vState.vehicleId}|${vehicle.vState.paintColor}|${vehicle.vState.rimStyle || ""}`;
+      if (sig !== this._lastStaticSig) {
+        this._lastStaticSig = sig;
+        pkt.vid = vehicle.vState.vehicleId;
+        pkt.col = vehicle.vState.paintColor;
+        pkt.rim = vehicle.vState.rimStyle || "";
+      }
+    }
+
+    if (activePlane) {
+      this._hadPlane = true;
+      pkt.plane = {
+        id: activePlane.id,
+        x: +activePlane.gx.toFixed(2), y: +activePlane.gy.toFixed(2), z: +activePlane.gz.toFixed(2),
+        vx: +activePlane.vx.toFixed(2), vy: +activePlane.vy.toFixed(2), vz: +activePlane.vz.toFixed(2),
+        qx: +(activePlane.quat ? activePlane.quat.x : 0).toFixed(4),
+        qy: +(activePlane.quat ? activePlane.quat.y : 0).toFixed(4),
+        qz: +(activePlane.quat ? activePlane.quat.z : 0).toFixed(4),
+        qw: +(activePlane.quat ? activePlane.quat.w : 1).toFixed(4),
+        yaw: +activePlane.yaw.toFixed(2), p: +activePlane.pitch.toFixed(2), r: +activePlane.roll.toFixed(2),
+        thr: +(activePlane.throttle || 0).toFixed(2),
+        l: activePlane.lightsOn ? 1 : 0, g: activePlane.gearDown ? 1 : 0,
+        sm: activePlane.smokeOn ? 1 : 0, sc: activePlane.smokeColorId || "cyan",
+        ab: activePlane.airbraking ? 1 : 0, vt: activePlane.vtolMode ? 1 : 0,
+        cr: +(activePlane._lastCtrlRoll || 0).toFixed(2),
+        cp: +(activePlane._lastCtrlPitch || 0).toFixed(2),
+        cy: +(activePlane._lastCtrlYaw || 0).toFixed(2)
+      };
+    } else if (this._hadPlane || includeFull) {
+      if (this._hadPlane) pkt._noDrop = true;
+      this._hadPlane = false;
+      pkt.plane = null;
+    }
+
+    if (activeBoat) {
+      this._hadBoat = true;
+      pkt.boat = { id: activeBoat.id, x: +activeBoat.gx.toFixed(1), y: +activeBoat.gy.toFixed(2), z: +activeBoat.gz.toFixed(1), vx: +activeBoat.vx.toFixed(2), vz: +activeBoat.vz.toFixed(2), yaw: +activeBoat.yaw.toFixed(2), spd: +activeBoat.speedKmh.toFixed(1), anc: activeBoat.anchored ? 1 : 0, lock: activeBoat.deckLocked ? 1 : 0, nav: activeBoat.navLightsOn ? 1 : 0, spot: activeBoat.spotLightOn ? 1 : 0 };
+    } else if (this._hadBoat || includeFull) {
+      if (this._hadBoat) pkt._noDrop = true;
+      this._hadBoat = false;
+      pkt.boat = null;
+    }
+
+    if (boatMount) { this._hadBm = true; pkt.bm = boatMount; }
+    else if (this._hadBm || includeFull) { this._hadBm = false; pkt.bm = null; }
+
+    if (trailer) {
+      this._hadTrailer = true;
+      pkt.tr = { id: trailer.trailerId, x: +trailer.pos.x.toFixed(2), y: +trailer.pos.y.toFixed(2), z: +trailer.pos.z.toFixed(2), yaw: +trailer.yaw.toFixed(2), p: +trailer.pitch.toFixed(2), r: +trailer.roll.toFixed(2), cc: trailer.cargoCount, ct: trailer.cargoType, car: (trailer.carriedCar && !trailer.carriedCar.peerId) ? { vid: trailer.carriedCar.vid, col: trailer.carriedCar.col, isT72Relic: !!trailer.carriedCar.isT72Relic, isBm21Relic: !!trailer.carriedCar.isBm21Relic, isShilkaRelic: !!trailer.carriedCar.isShilkaRelic } : null };
+    } else if (this._hadTrailer || includeFull) {
+      this._hadTrailer = false;
+      pkt.tr = null;
+    }
+
+    if (!activePlane || includeFull) {
+      pkt.x = +vehicle.pos.x.toFixed(2);
+      pkt.y = +vehicle.pos.y.toFixed(2);
+      pkt.z = +vehicle.pos.z.toFixed(2);
+      pkt.vx = +vehicle.vel.x.toFixed(2);
+      pkt.vz = +vehicle.vel.z.toFixed(2);
+      pkt.qx = +vehicle.quat.x.toFixed(3);
+      pkt.qy = +vehicle.quat.y.toFixed(3);
+      pkt.qz = +vehicle.quat.z.toFixed(3);
+      pkt.qw = +vehicle.quat.w.toFixed(3);
+      if (!onFoot || includeFull) {
+        pkt.wo = vehicle.wheels.map((w) => +w.visualOffsetY.toFixed(2));
+        pkt.ws = vehicle.wheels.map((w) => +w.spinAngle.toFixed(2));
+        pkt.st = +vehicle.steerAngle.toFixed(2);
+        pkt.eng = vehicle.engineRunning ? 1 : 0;
+        pkt.rpm = Math.round(vehicle.rpm || 0);
+        pkt.thr = +(vehicle.throttle || 0).toFixed(2);
+        pkt.hl = vehicle.headlights ? 1 : 0;
+        if (vehicle.lightbar) pkt.lb = 1;
+        if (vehicle.hornActive) pkt.hrn = 1;
+        if (wipersOn) pkt.wp = 1;
+        if (vehicle.braking) pkt.br = 1;
+        if (vehicle.hazards) pkt.hz = 1;
+        if (turretYaw) pkt.tyaw = +turretYaw.toFixed(2);
+        if (gunPitch) pkt.gp = +gunPitch.toFixed(3);
+        if (rwsYaw) pkt.rwsy = +rwsYaw.toFixed(2);
+        if (rwsPitch) pkt.rwsp = +rwsPitch.toFixed(2);
+        if (barrelHeat > 0.05) pkt.bh = +barrelHeat.toFixed(2);
+        if (autoBarrelHeat > 0.05) pkt.abh = +autoBarrelHeat.toFixed(2);
+        if (vehicle.backfireTimer > 0) pkt.bf = 1;
+        const engHp = KK.getEngineOverallHealth(vehicle.vState);
+        const smoke = vehicle.vState.burnedOut ? 1.0 : Math.max(0, (vehicle.coolantTemp - 112) / 18, (38 - engHp) / 38);
+        if (smoke > 0.1) pkt.smk = +smoke.toFixed(2);
+        if (vehicle.vState.burnedOut) pkt.brn = 1;
+      }
+    }
+
+    if (onFoot) {
+      pkt.foot = 1;
+      pkt.fx = +playerFoot.x.toFixed(2);
+      pkt.fy = +playerFoot.y.toFixed(2);
+      pkt.fz = +playerFoot.z.toFixed(2);
+      pkt.fyaw = +playerFoot.yaw.toFixed(2);
+      if (combatSync) {
+        if (combatSync.eqWeapon) pkt.ew = combatSync.eqWeapon;
+        if (combatSync.footReloadFrac > 0) pkt.fr = +combatSync.footReloadFrac.toFixed(2);
+        if (combatSync.footBoltFrac > 0) pkt.fb = +combatSync.footBoltFrac.toFixed(2);
+        if (combatSync.footAiming) pkt.fa = 1;
+        if (combatSync.footAimPitch) pkt.fp = +combatSync.footAimPitch.toFixed(2);
+        if (combatSync.footEmote) pkt.em = combatSync.footEmote;
+        if (combatSync.parachuting) pkt.pa = 1;
+        if (combatSync.chuteOpen) pkt.po = 1;
+        if (combatSync.playerDead) pkt.rag = 1;
+        else if (combatSync.knockRagdoll) pkt.rag = 2;
+        if (combatSync.playerHp !== undefined) pkt.php = Math.round(combatSync.playerHp);
+      }
+    }
+    if (repairing) pkt.rep = 1;
+    if (carriedByPeerId) pkt.cbp = carriedByPeerId;
+    if (combatSync?.ridingWithPeerId) pkt.rwp = combatSync.ridingWithPeerId;
+    if (combatSync?.ridingPlanePeerId) pkt.rpp = combatSync.ridingPlanePeerId;
+    if (combatSync?.cookoff) pkt.cof = 1;
+    if (combatSync?.reloadFrac > 0) pkt.rf = +combatSync.reloadFrac.toFixed(2);
+    if (combatSync?.turretPopY) {
+      pkt.tpy = +combatSync.turretPopY.toFixed(2);
+      pkt.tpp = +(combatSync.turretPopPitch || 0).toFixed(2);
+      pkt.tpr = +(combatSync.turretPopRoll || 0).toFixed(2);
+    }
+
     this.send(pkt);
   }
 };

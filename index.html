@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krasno-Kamenka Oblast v22.0 ONLINE — GTA-Oblast Edition</title>
-  <link rel="stylesheet" href="css/style.css?v=22.0.4" />
+  <title>Krasno-Kamenka Oblast v22.0 ONLINE — Oblast Free-Roam Edition</title>
+  <link rel="stylesheet" href="css/style.css?v=22.0" />
   <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
           onerror="this.onerror=null;this.src='https://unpkg.com/three@0.128.0/build/three.min.js';"></script>
 </head>
@@ -33,15 +33,22 @@
       <div id="sm-tab-body" class="sm-tab-body"></div>
       <div id="sm-biome-caption" class="sm-biome-caption">SECTOR 01 // BLACK TIMBER TAIGA</div>
     </div>
+    <div class="silver-logo silver-logo-intro" aria-label="SILVER">
+      <span class="silver-word">SILVER</span>
+      <span class="silver-blades" aria-hidden="true">
+        <span></span>
+        <span></span>
+      </span>
+    </div>
   </div>
 
   <canvas id="windshield-canvas" class="windshield-canvas hidden"></canvas>
   <div id="underwater-overlay" class="underwater-overlay"><span>SUBMERGED</span></div>
-  <div id="shellshock-overlay" style="display:none;position:fixed;inset:0;z-index:82;pointer-events:none;opacity:0;backdrop-filter:blur(3px) saturate(0.35) contrast(1.18);background:radial-gradient(circle,rgba(255,245,210,0.06) 35%,rgba(120,24,18,0.52) 100%);transition:opacity 0.08s linear;"></div>
-  <div id="blood-vignette" style="display:none;position:fixed;inset:0;z-index:83;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 48%,rgba(190,12,24,0.72) 100%);transition:opacity 0.10s linear;"></div>
-  <div id="gta-status-overlay" class="hidden" style="position:fixed;inset:0;z-index:85;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(10,12,18,0.45),rgba(0,0,0,0.88));transition:opacity 0.35s;">
-    <div id="gta-status-title" style="font-family:Impact,sans-serif;font-size:84px;letter-spacing:10px;color:#ff3b5c;text-shadow:0 4px 28px rgba(0,0,0,0.95);border-top:3px solid rgba(255,255,255,0.22);border-bottom:3px solid rgba(255,255,255,0.22);padding:10px 44px;background:rgba(0,0,0,0.58);">WASTED</div>
-    <div id="gta-status-sub" style="margin-top:14px;font-family:monospace;font-size:15px;color:#e2e8f0;letter-spacing:1.2px;text-shadow:0 2px 10px #000;">Recovering at nearest Oblast clinic...</div>
+  <div id="shellshock-overlay" style="position:fixed;inset:0;z-index:82;pointer-events:none;opacity:0;backdrop-filter:blur(3px) saturate(0.35) contrast(1.18);background:radial-gradient(circle,rgba(255,245,210,0.06) 35%,rgba(120,24,18,0.52) 100%);transition:opacity 0.08s linear;"></div>
+  <div id="blood-vignette" style="position:fixed;inset:0;z-index:83;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 48%,rgba(190,12,24,0.72) 100%);transition:opacity 0.10s linear;"></div>
+  <div id="status-overlay" class="hidden" style="position:fixed;inset:0;z-index:85;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(10,12,18,0.45),rgba(0,0,0,0.88));transition:opacity 0.35s;">
+    <div id="status-title" style="font-family:Impact,sans-serif;font-size:84px;letter-spacing:10px;color:#ff3b5c;text-shadow:0 4px 28px rgba(0,0,0,0.95);border-top:3px solid rgba(255,255,255,0.22);border-bottom:3px solid rgba(255,255,255,0.22);padding:10px 44px;background:rgba(0,0,0,0.58);">WASTED</div>
+    <div id="status-sub" style="margin-top:14px;font-family:monospace;font-size:15px;color:#e2e8f0;letter-spacing:1.2px;text-shadow:0 2px 10px #000;">Recovering at nearest Oblast clinic...</div>
   </div>
   <div id="emp-overlay" class="emp-overlay"></div>
   <div id="thermal-overlay" class="thermal-overlay"></div>
@@ -61,7 +68,7 @@
   </div>
   <div id="aim-reticle" class="aim-reticle hidden" title="Aim Winch [T]"></div>
   <!-- ON-FOOT RADIAL EMOTE WHEEL (Right-Click Unarmed on Foot) -->
-  <div id="radial-emote-wheel" class="radial-emote-wheel hidden">
+  <div id="radial-emote-wheel" class="radial-emote-wheel hidden" oncontextmenu="return false;" onmousedown="event.stopPropagation();">
     <div class="radial-ring"></div>
     <button class="radial-item radial-top" onclick="window.__GAME__.selectRadialEmote('wave')"><span>👋</span><b>WAVE</b></button>
     <button class="radial-item radial-right" onclick="window.__GAME__.selectRadialEmote('salute')"><span>🫡</span><b>SALUTE</b></button>
@@ -118,7 +125,7 @@
       <div class="title-line">
         <span>KRASNO-KAMENKA v22.0 ONLINE</span>
         <span id="hud-cash" class="cash-badge">$18,000</span>
-        <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 100 Achievements">🥉 LV.1</button>
+        <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 42 Achievements">🥉 LV.1</button>
         <button id="btn-open-account" class="acc-pill" title="Login / Register Server Account & Leaderboard [O]"><span id="hud-account-pill">👤 GUEST (LOGIN)</span></button>
       </div>
       <div class="env-strip"><span id="hud-time">08:30</span><span id="hud-weather">CLEAR</span><span id="hud-biome">The Rust Basin</span></div>
@@ -170,6 +177,7 @@
   <div id="toast-banner" class="toast-banner"></div>
   <div id="achievement-banner" class="achievement-banner"></div>
   <div id="context-prompt" class="hidden"></div>
+  <div id="plane-controls-card" class="plane-controls-card hidden"></div>
   <div id="boat-deck-bar" class="boat-deck-bar hidden"></div>
   <div id="xray-hud-panel" class="xray-hud hidden"></div>
   <div id="work-progress-box" class="work-progress-box hidden"></div>
@@ -425,38 +433,37 @@
   <div id="armor-viewer-tooltip" class="hidden"></div>
   <div id="lwr-fcs-banner" class="hidden"></div>
 
-  <script src="js/config.js?v=22.0.4"></script>
-  <script src="js/settlements.js?v=22.0.4"></script>
-  <script src="js/town_npcs.js?v=22.0.4"></script>
-  <script src="js/gas_stations.js?v=22.0.4"></script>
-  <script src="js/world.js?v=22.0.4"></script>
-  <script src="js/weather.js?v=22.0.4"></script>
-  <script src="js/audio.js?v=22.0.4"></script>
-  <script src="js/particles.js?v=22.0.4"></script>
-  <script src="js/cockpit.js?v=22.0.4"></script>
-  <script src="js/vehicle_builder.js?v=22.0.4"></script>
-  <script src="js/trailer.js?v=22.0.4"></script>
-  <script src="js/boats.js?v=22.0.4"></script>
-  <script src="js/planes.js?v=22.0.4"></script>
-  <script src="js/progression.js?v=22.0.4"></script>
-  <script src="js/physics.js?v=22.0.4"></script>
-  <script src="js/ai_entities.js?v=22.0.4"></script>
-  <script src="js/hazards.js?v=22.0.4"></script>
-  <script src="js/clarkson_farm.js?v=22.0.4"></script>
-  <script src="js/james_may_bar.js?v=22.0.4"></script>
-  <script src="js/hammond_mesa.js?v=22.0.4"></script>
-  <script src="js/military_camp.js?v=22.0.4"></script>
-  <script src="js/skinwalker.js?v=22.0.4"></script>
-  <script src="js/cryptids.js?v=22.0.4"></script>
-  <script src="js/ocean_cryptids.js?v=22.0.4"></script>
-  <script src="js/savanna_mechas.js?v=22.0.4"></script>
-  <script src="js/ai_fortress.js?v=22.0.4"></script>
-  <script src="js/network.js?v=22.0.4"></script>
-  <script src="js/garage_blueprint.js?v=22.0.4"></script>
-  <script src="js/map_ui.js?v=22.0.4"></script>
-  <script src="js/start_menu.js?v=22.0.4"></script>
-  <script src="js/ui.js?v=22.0.4"></script>
-  <script src="js/main.js?v=22.0.4"></script>
+  <script src="js/config.js?v=22.0"></script>
+  <script src="js/settlements.js?v=22.0"></script>
+  <script src="js/town_npcs.js?v=22.0"></script>
+  <script src="js/gas_stations.js?v=22.0"></script>
+  <script src="js/world.js?v=22.0"></script>
+  <script src="js/weather.js?v=22.0"></script>
+  <script src="js/audio.js?v=22.0"></script>
+  <script src="js/particles.js?v=22.0"></script>
+  <script src="js/cockpit.js?v=22.0"></script>
+  <script src="js/vehicle_builder.js?v=22.0"></script>
+  <script src="js/trailer.js?v=22.0"></script>
+  <script src="js/boats.js?v=22.0"></script>
+  <script src="js/planes.js?v=22.0"></script>
+  <script src="js/progression.js?v=22.0"></script>
+  <script src="js/physics.js?v=22.0"></script>
+  <script src="js/ai_entities.js?v=22.0"></script>
+  <script src="js/hazards.js?v=22.0"></script>
+  <script src="js/fat_ape_farm.js?v=22.0"></script>
+  <script src="js/captain_slow_bar.js?v=22.0"></script>
+  <script src="js/buttons_mesa.js?v=22.0"></script>
+  <script src="js/military_camp.js?v=22.0"></script>
+  <script src="js/skinwalker.js?v=22.0"></script>
+  <script src="js/cryptids.js?v=22.0"></script>
+  <script src="js/ocean_cryptids.js?v=22.0"></script>
+  <script src="js/savanna_mechas.js?v=22.0"></script>
+  <script src="js/network.js?v=22.0"></script>
+  <script src="js/garage_blueprint.js?v=22.0"></script>
+  <script src="js/map_ui.js?v=22.0"></script>
+  <script src="js/start_menu.js?v=22.0"></script>
+  <script src="js/ui.js?v=22.0"></script>
+  <script src="js/main.js?v=22.0"></script>
 
 </body>
 </html>

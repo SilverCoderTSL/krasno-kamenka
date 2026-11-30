@@ -1,16 +1,16 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v22.0 ONLINE):
-// GTA-Oblast Edition — Aviation, Bastion-140 AI Fortress, Modular Damage & 100 Achievements
+// js/config.js — KRASNO-KAMENKA OBLAST (v21.1 ONLINE):
+// Oblast Free-Roam Edition — Aviation, Soviet Militsiya Pursuits, Ranks & 42 Achievements
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v22.0";
-KK.VERSION_FULL = "v22.0 ONLINE";
+KK.VERSION = "v21.1";
+KK.VERSION_FULL = "v21.1 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
 KK.SEA_LEVEL = -32.0;
 
-// 10-ISLAND 200x200 KM ARCHIPELAGO (Mainland + Zolotoy + Tropika & 4 Outer Indonesian Isles + Severnyy + Coral Cay + Site-140!)
+// 10-ISLAND 200x200 KM ARCHIPELAGO (Mainland + Zolotoy + Tropika & 4 Outer Tropikan Isles + Severnyy + Coral Cay + Site-140!)
 KK.ISLANDS = [
   { id: 0, name: "Krasno-Kamenka Mainland", cx:      0, cz:      0, rx: 48500, rz: 46500, biome: "mainland",      peakH: 0,   labelColor: "#e6f0f8" },
   { id: 1, name: "Ostrov Tropika",          cx:  69000, cz:  62000, rx: 16500, rz: 14500, biome: "tropical",      peakH: 155, labelColor: "#2de08b" },
@@ -18,23 +18,12 @@ KK.ISLANDS = [
   { id: 3, name: "Severnyy Proving Ground", cx: -65000, cz: -67000, rx: 16500, rz: 15000, biome: "arctic",        peakH: 220, labelColor: "#8ecae6" },
   { id: 4, name: "Coral Smuggler's Cay",    cx:  77000, cz:  -6000, rx:  4800, rz:  4200, biome: "tropical",      peakH: 38,  labelColor: "#48cae4" },
   { id: 5, name: "Site-140 Black Rock",     cx:  68000, cz: -68000, rx:  4400, rz:  4100, biome: "radioactive",   peakH: 62,  labelColor: "#b8ff3b" },
-  // v18.5 TROPIKA INDONESIAN ARCHIPELAGO — 4 Surrounding Tropical Islands of Varying Sizes!
+  // v18.5 TROPIKA TROPIKAN ARCHIPELAGO — 4 Surrounding Tropical Islands of Varying Sizes!
   { id: 6, name: "Pulau Rempah",            cx:  91200, cz:  57500, rx:  4400, rz:  3600, biome: "tropical",      peakH: 68,  labelColor: "#34d399" },
   { id: 7, name: "Pulau Batu Api",          cx:  64800, cz:  86200, rx:  7200, rz:  6000, biome: "tropical",      peakH: 145, labelColor: "#10b981" },
   { id: 8, name: "Pulau Kelapa Barat",      cx:  47500, cz:  74800, rx:  5200, rz:  4400, biome: "tropical",      peakH: 74,  labelColor: "#6ee7b7" },
-  { id: 9, name: "Pulau Naga Utara",        cx:  77800, cz:  41200, rx:  3800, rz:  3200, biome: "tropical",      peakH: 52,  labelColor: "#5eead4" },
-  // v21.2 ROGUE AI FORTRESS ISLAND (~2.1km radius between Severnyy Proving Ground & Site-140 Black Rock!)
-  { id: 10, name: "Bastion-140 (AI Fortress)", cx: 2000, cz: -67500, rx: 2150, rz: 2050, biome: "radioactive",   peakH: 72,  labelColor: "#ff3b5c", isFortress: true }
+  { id: 9, name: "Pulau Naga Utara",        cx:  77800, cz:  41200, rx:  3800, rz:  3200, biome: "tropical",      peakH: 52,  labelColor: "#5eead4" }
 ];
-
-KK.AI_FORTRESS = {
-  cx: 2000,
-  cz: -67500,
-  radius: 2100,
-  plateauY: 22.0,    // Flat central vault / landing plateau elevation
-  wallRadius: 1520,  // Towering perimeter fortress curtain wall radius
-  rewardCash: 5000000
-};
 
 KK.AIRSTRIPS = [
   { id: "hq_strip",       name: "Kamenka Mainland Airstrip",       x:   1950, z:  -1150, len: 520, width: 28, yaw: 0.0,  surface: "asphalt", isInternational: false },
@@ -44,7 +33,7 @@ KK.AIRSTRIPS = [
   { id: "cay_strip",      name: "Coral Cay Bush Strip",            x:  77450, z:  -5900, len: 360, width: 22, yaw: 0.4,  surface: "gravel",  isInternational: false }
 ];
 
-// Ostrov Tropika (Indonesia-style) Twin Volcanoes: 1 Active Smoking Cone + 1 Dormant Crater Lake!
+// Ostrov Tropika (Tropika-style) Twin Volcanoes: 1 Active Smoking Cone + 1 Dormant Crater Lake!
 KK.TROPIKA_VOLCANOES = [
   { id: "gunung_api",   name: "Gunung Api (Active Volcano)",    x: 72600, z: 59000, radius: 3400, peakH: 340, active: true  },
   { id: "gunung_danau", name: "Gunung Danau (Crater Lake)",     x: 66200, z: 65200, radius: 3100, peakH: 270, active: false, lakeRad: 760 }
@@ -191,20 +180,20 @@ KK.TOWNS = [
   { id: 12, name: "Borey Icebreaker Port", survivability: "LOW", survScore: 42, survColor: "#8ecae6", survNote: "Frozen Syndicate polar hub • Sanctioned smugglers & sea-ice flats", biome: "arctic", x: -58500, z: -63500, hasGarage: true, hasDock: true, isIsland: true, desc: "Sanctioned Frozen Syndicate harbor run by crooked port bosses trading stripped Arctic alloys down the Site-140 Smuggler Corridor." },
   { id: 13, name: "Coral Cay Smuggler Pier", survivability: "HIGH", survScore: 84, survColor: "#48cae4", survNote: "Smuggler Corridor Exchange • Arctic alloys swapped for rice & stolen diesel", biome: "tropical", x: 77000, z: -6000, hasGarage: true, hasDock: true, isIsland: true, desc: "Neutral turquoise atoll at the mouth of the Site-140 Smuggler Corridor where Severnyy runners swap Arctic alloys for Tropikan rice & stolen Savanna diesel." },
   { id: 14, name: "Site-140 Exclusion Zone", survivability: "EXTREME", survScore: 10, survColor: "#b8ff3b", survNote: "Former Vostochny Combine • Glassed Reactor Sarcophagus & Smuggler Rim", biome: "radioactive", x: 68000, z: -68000, hasGarage: true, hasDock: true, isIsland: true, desc: "Ruins of the Vostochny Combine fast-breeder complex glassed in the White Flash 9 years ago. Cracked sarcophagus, Geiger storms, and a clandestine Syndicate smuggler jetty on its outer rim." },
-  { id: 15, name: "Desa Kabut (Highland Village)", survivability: "MODERATE", survScore: 62, survColor: "#2de08b", survNote: "Large Indonesian terraced village between twin volcanoes", biome: "tropical", x: 69200, z: 62200, hasGarage: true, hasDock: true, isIsland: true, desc: "Bustling highland village packed with stilt houses, warung stalls & tight winding switchbacks between Gunung Api & Gunung Danau." },
+  { id: 15, name: "Desa Kabut (Highland Village)", survivability: "MODERATE", survScore: 62, survColor: "#2de08b", survNote: "Large Tropikan terraced village between twin volcanoes", biome: "tropical", x: 69200, z: 62200, hasGarage: true, hasDock: true, isIsland: true, desc: "Bustling highland village packed with stilt houses, warung stalls & tight winding switchbacks between Gunung Api & Gunung Danau." },
   { id: 16, name: "Danau Merah (Crater Lake)", survivability: "LOW", survScore: 48, survColor: "#ff9f1c", survNote: "Volcanic crater lake village & dirt jungle airstrip", biome: "tropical", x: 78600, z: 69400, hasGarage: true, hasDock: true, isIsland: true, desc: "Misty highland village overlooking the volcanic crater lake. Iffy bridges & narrow hairpins — heavy trucks beware!" },
   { id: 17, name: "Solnechny Heights (Superhuman Suburb)", survivability: "HIGH", survScore: 94, survColor: "#ffd166", survNote: "Neo-futurist titanium sky-villas • Megastructure solar pylons & bridgehead defense", biome: "savanna", x: -57200, z: 53400, hasGarage: true, hasDock: true, isIsland: true, desc: "Elevated industrial-superhuman residential enclave perched above the Savanna Mega-Bridge checkpoint — glass sky-villas, glowing titanium energy pylons & automated solar arches." },
   { id: 18, name: "Steppe Hyper-Logistics Park", survivability: "HIGH", survScore: 92, survColor: "#ffd166", survNote: "Project EINHEIT heavy robotics & cryo-freight megacomplex", biome: "savanna", x: -79600, z: 56200, hasGarage: true, hasDock: true, isIsland: true, desc: "Colossal industrial-superhuman heavy logistics & robotics suburb servicing Project EINHEIT mechas, cryo-fuel silos, and automated megafreight gantries." },
   { id: 19, name: "Savanna Marina Port (Neo-Harbor)", survivability: "HIGH", survScore: 95, survColor: "#ffd166", survNote: "Fortified superhuman marina & coastal kaiju sonar array", biome: "savanna", x: -64800, z: 67200, hasGarage: true, hasDock: true, isIsland: true, desc: "Rebuilt after the Kraken siege that forged the Silver Directive — sleek Dubai-style marina towers, illuminated waterfront promenade & coastal Einheit sonar array." },
   { id: 20, name: "Poligon-9 Gunnery Range", survivability: "LOW", survScore: 34, survColor: "#8ecae6", survNote: "Frozen Syndicate stripped proving ground • Target hulks & ice runway", biome: "arctic", x: -65200, z: -67200, hasGarage: true, hasDock: true, isIsland: true, desc: "Hollowed polar weapons range run by Syndicate oligarchs stripping old armor relics for black-market export." },
   { id: 21, name: "Kholodnyy Radar Peak", survivability: "EXTREME", survScore: 22, survColor: "#ff3b5c", survNote: "Bitter high-altitude whiteout station • Severe cold soak", biome: "arctic", x: -74600, z: -74800, hasGarage: true, hasDock: true, isIsland: true, desc: "Frozen summit radar station watching the northern sea lanes. Keep your engine running — sub-zero winds rapidly chill coolant!" },
-  // v18.3 OSTROV TROPIKA EXPANSION — 4 Additional Dense Indonesian Villages (7 Total!)
+  // v18.3 OSTROV TROPIKA EXPANSION — 4 Additional Dense Tropikan Villages (7 Total!)
   { id: 22, name: "Kampung Nelayan (West Coast)", survivability: "MODERATE", survScore: 66, survColor: "#2de08b", survNote: "Crowded stilt fishing village • Flooded rutted dirt lanes", biome: "tropical", x: 61800, z: 62600, hasGarage: true, hasDock: true, isIsland: true, desc: "Dense coastal stilt village packed with wooden boats, warungs & mud-choked lanes." },
   { id: 23, name: "Desa Lereng Api (Volcano Ridge)", survivability: "LOW", survScore: 44, survColor: "#ff9f1c", survNote: "High mountain switchback village on Gunung Api's slope", biome: "tropical", x: 73400, z: 57200, hasGarage: true, hasDock: true, isIsland: true, desc: "Steep terraced clove-farm village clinging to Gunung Api's winding volcanic hairpins." },
   { id: 24, name: "Bukit Bambu (Bamboo Pass)", survivability: "MODERATE", survScore: 58, survColor: "#ffd166", survNote: "Misty bamboo-forest highland pass • Broken washboard tracks", biome: "tropical", x: 75800, z: 64200, hasGarage: true, hasDock: true, isIsland: true, desc: "Dense bamboo-grove crossroads linking the volcanic summit road to the southern lake." },
   { id: 25, name: "Ujung Karang (South Cape)", survivability: "MODERATE", survScore: 60, survColor: "#ffd166", survNote: "Remote southern jungle cape • Crumbling mud tracks & cliff drops", biome: "tropical", x: 70400, z: 70600, hasGarage: true, hasDock: true, isIsland: true, desc: "Bustling southern jungle cape village with terrible pothole-ridden dirt roads & lush rainforest." },
-  // v18.5 TROPIKA OUTER INDONESIAN ARCHIPELAGO — 5 New Island Villages & Ports (IDs 26..30!)
-  { id: 26, name: "Pelabuhan Rempah (Spice Isle)", survivability: "HIGH", survScore: 78, survColor: "#34d399", survNote: "Pulau Rempah • Clove & nutmeg export harbor east of Tropika", biome: "tropical", x: 90200, z: 57600, hasGarage: true, hasDock: true, isIsland: true, desc: "Sun-drenched Indonesian spice port on Pulau Rempah — stilt warehouses, clove drying decks & wooden fishing prahus." },
+  // v18.5 TROPIKA OUTER TROPIKAN ARCHIPELAGO — 5 New Island Villages & Ports (IDs 26..30!)
+  { id: 26, name: "Pelabuhan Rempah (Spice Isle)", survivability: "HIGH", survScore: 78, survColor: "#34d399", survNote: "Pulau Rempah • Clove & nutmeg export harbor east of Tropika", biome: "tropical", x: 90200, z: 57600, hasGarage: true, hasDock: true, isIsland: true, desc: "Sun-drenched Tropikan spice port on Pulau Rempah — stilt warehouses, clove drying decks & wooden fishing prahus." },
   { id: 27, name: "Pelabuhan Batu Api (North Port)", survivability: "MODERATE", survScore: 68, survColor: "#10b981", survNote: "Pulau Batu Api • Largest outer southern volcanic island harbor", biome: "tropical", x: 64200, z: 83400, hasGarage: true, hasDock: true, isIsland: true, desc: "Busy basalt-cliff maritime port on Pulau Batu Api linking Tropika's southern strait ferries to the island's mountain interior." },
   { id: 28, name: "Desa Karang Selatan (Basalt Ridge)", survivability: "MODERATE", survScore: 56, survColor: "#10b981", survNote: "Pulau Batu Api Highlands • Steep jungle road from Pelabuhan Batu Api", biome: "tropical", x: 66200, z: 88200, hasGarage: true, hasDock: true, isIsland: true, desc: "Isolated highland timber & rubber village perched on Pulau Batu Api's volcanic ridge — prime proving ground for Harimau & Komodo." },
   { id: 29, name: "Kampung Karet (West Strait Isle)", survivability: "HIGH", survScore: 76, survColor: "#6ee7b7", survNote: "Pulau Kelapa Barat • Rubber-tire plantation & Southern Pact sea post", biome: "tropical", x: 47800, z: 74200, hasGarage: true, hasDock: true, isIsland: true, desc: "Lush coconut & rubber-tapping island guarding the sea lane between Zolotoy Savanna and Ostrov Tropika." },
@@ -340,20 +329,6 @@ KK.BRIDGES = [
     x: 71300, z: 64000, yaw: Math.atan2(3600, 4200),
     length: 92, width: 5.6, plankCount: 19,
     baseMaxMassKg: 4800, ravineDepth: 18, style: "timber_wellmade"
-  },
-  {
-    id: "zolotoy_east_viaduct",
-    name: "Zolotoy Express Viaduct East",
-    x: -65250, z: 58900, yaw: Math.atan2(-4200, 5500),
-    length: 120, width: 10.5, plankCount: 22,
-    baseMaxMassKg: 95000, ravineDepth: 14, style: "concrete"
-  },
-  {
-    id: "zolotoy_marina_viaduct",
-    name: "Savanna Marina Grand Viaduct",
-    x: -66400, z: 64100, yaw: Math.atan2(6200, 3200),
-    length: 118, width: 10.5, plankCount: 22,
-    baseMaxMassKg: 95000, ravineDepth: 14, style: "concrete"
   }
 ];
 
@@ -375,7 +350,7 @@ KK.SAVANNA_REFINERIES = [
   { id: "ref_south", name: "South Savanna Crude Terminal",    x: -70600, z: 67800, yaw:  1.15, radius: 135 }
 ];
 
-// v18.3 Ostrov Tropika Terraced Indonesian Rice Paddyfields (Sawah)
+// v18.3 Ostrov Tropika Terraced Tropikan Rice Paddyfields (Sawah)
 KK.TROPIKA_PADDYFIELDS = [
   { id: "sawah_nw",   name: "Sawah Lembah Palma",  x: 65800, z: 59400, yaw:  0.30, tiers: 5, width: 150, depth: 120 },
   { id: "sawah_mid",  name: "Sawah Desa Kabut",    x: 71800, z: 60800, yaw: -0.42, tiers: 5, width: 165, depth: 130 },
@@ -513,46 +488,46 @@ KK.BAD_ROAD_ZONES = [
 ];
 
 // ============================================================================
-// CLARKSON'S FARM ("DIDDLY SQUAT OBLAST") — Cryptid Sanctuary, Free Repairs & Sheep!
+// FAT APE'S FARM ("DIDDLY SQUAT OBLAST") — Cryptid Sanctuary, Free Repairs & Sheep!
 // ============================================================================
-KK.CLARKSON_FARM = {
-  id: "clarksons_farm",
-  name: "Clarkson's Farm (Diddly Squat Oblast)",
+KK.FAT_APE_FARM = {
+  id: "fat_apes_farm",
+  name: "Fat Ape's Farm (Diddly Squat Oblast)",
   x: -1150,
   z: 1450,
   radius: 175,       // Safe sanctuary perimeter — NO cryptid or tornado can enter!
-  shopX: -1128,      // Jeremy Clarkson stands right in front of the Farm Shop!
+  shopX: -1128,      // Fat Ape stands right in front of the Farm Shop!
   shopZ: 1432,
   sheepCount: 14,
-  desc: "Jeremy Clarkson's arable sanctuary farm — stranded here after arriving 3 days before the Northern War to film a 'Budget Archipelago Road Trip Special' and missing the last evacuation flight. Cryptids refuse to cross his fence; drive up for FREE repairs, and DO NOT hit his sheep!"
+  desc: "Fat Ape's arable sanctuary farm — stranded here after arriving 3 days before the Northern War to film a 'Budget Archipelago Road Trip Special' and missing the last evacuation flight. Cryptids refuse to cross his fence; drive up for FREE repairs, and DO NOT hit his sheep!"
 };
 
 // ============================================================================
-// JAMES MAY'S PUB ("THE SLOW & STEADY ARMS") — Beer Deliveries & Dacia Sandero!
+// CAPTAIN SLOW'S PUB ("THE SLOW & STEADY ARMS") — Beer Deliveries & Dacia Sandero!
 // ============================================================================
-KK.JAMES_MAY_BAR = {
-  id: "james_may_bar",
-  name: "Captain Slow's Pub (James May's Bar)",
+KK.CAPTAIN_SLOW_BAR = {
+  id: "captain_slow_bar",
+  name: "Captain Slow's Pub",
   x: -1250, z: 420, radius: 68,
   pubX: -1250, pubZ: 405,
   dockX: -1228, dockZ: 432,
   sanderoX: -1268, sanderoZ: 428,
-  desc: "James May's cozy British-Slavic country pub — built after the trio got stranded filming their pre-war road trip special and refused to admit the trip went wrong. Deliver Beer Kegs for cash & trivia, and don't steal his Dacia Sandero!"
+  desc: "Captain Slow's cozy British-Slavic country pub — built after the trio got stranded filming their pre-war road trip special and refused to admit the trip went wrong. Deliver Beer Kegs for cash & trivia, and don't steal his Dacia Sandero!"
 };
 
 // ============================================================================
-// RICHARD HAMMOND'S DESERT MESA — Sandwyrm-Safe Plateau, Oliver & BTR-80 Rearm!
+// BUTTONS' DESERT MESA — Sandwyrm-Safe Plateau, Oliver & BTR-80 Rearm!
 // ============================================================================
-KK.HAMMOND_MESA = {
-  id: "hammond_mesa",
-  name: "Hammond's Rocky Plateau (Desert Mesa)",
+KK.BUTTONS_MESA = {
+  id: "buttons_mesa",
+  name: "Buttons' Rocky Plateau (Desert Mesa)",
   x: 3600,
   z: 11800,
   radius: 135,
   mesaHeightAdd: 16,
   campX: 3600,
   campZ: 11810,
-  desc: "Richard Hammond's desert sanctuary on solid rock (safe from the ancient pre-war Sandwyrm!). Built after the stranded motoring journalists hunkered down in the Oblast — rearm your BTR-80 KPVT 14.5mm turret here or admire Oliver!"
+  desc: "Buttons' desert sanctuary on solid rock (safe from the ancient pre-war Sandwyrm!). Built after the stranded motoring journalists hunkered down in the Oblast — rearm your BTR-80 KPVT 14.5mm turret here or admire Oliver!"
 };
 
 // ============================================================================
@@ -691,7 +666,7 @@ KK.MANUFACTURERS = {
     logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M12 14 L34 25 L12 36 M68 14 L46 25 L68 36 M34 25 L46 25" fill="none" stroke="#9ec48b" stroke-width="5" stroke-linecap="round" stroke-linejoin="round"/></svg>`
   },
   lamborghini: {
-    id: "lamborghini", name: "Lamborghini Trattori", country: "Italy", tagline: "Clarkson's Comically Giant Tractor", color: "#d4af37",
+    id: "lamborghini", name: "Lamborghini Trattori", country: "Italy", tagline: "Fat Ape's Comically Giant Tractor", color: "#d4af37",
     logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M18 8 L62 8 L58 34 L40 45 L22 34 Z" fill="#16181c" stroke="#d4af37" stroke-width="3"/><text x="40" y="24" text-anchor="middle" fill="#d4af37" font-family="monospace" font-size="9" font-weight="bold">LAMBO</text><text x="40" y="34" text-anchor="middle" fill="#e6ebef" font-family="monospace" font-size="7" font-weight="bold">TRATTORI</text></svg>`
   },
   uvz: {
@@ -703,7 +678,7 @@ KK.MANUFACTURERS = {
     logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M20 6 L60 6 L56 36 L40 46 L24 36 Z" fill="#d4af37" stroke="#181a1e" stroke-width="2.5"/><rect x="24" y="10" width="16" height="12" fill="#c1121f"/><rect x="40" y="22" width="14" height="12" fill="#c1121f"/><text x="40" y="19" text-anchor="middle" fill="#111" font-family="monospace" font-size="7" font-weight="900">911</text></svg>`
   },
   pindad: {
-    id: "pindad", name: "PT Pindad", country: "Indonesia", tagline: "Tropical Tactical Armor & Medium Tanks", color: "#2de08b",
+    id: "pindad", name: "PT Pindad", country: "Tropika", tagline: "Tropical Tactical Armor & Medium Tanks", color: "#2de08b",
     logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,4 68,14 62,38 40,47 18,38 12,14" fill="#1e3528" stroke="#2de08b" stroke-width="3"/><polygon points="40,10 43.5,19 53,19 45.5,24.5 48.5,33.5 40,28 31.5,33.5 34.5,24.5 27,19 36.5,19" fill="#ffd166"/><text x="40" y="42" text-anchor="middle" fill="#e6f4ea" font-family="monospace" font-size="7.5" font-weight="900">PINDAD</text></svg>`
   },
   silver_directive: {
@@ -1322,7 +1297,7 @@ KK.VEHICLES = {
     desc: "525 HP / 2,150 Nm 38.8L Tank V12 8x8 leviathan! Hauls 14 crates or Giant Logs through lethal mud like dry pavement — WILL shred wooden bridges!"
   },
   dacia_sandero: {
-    id: "dacia_sandero", brand: "dacia", name: "Dacia Sandero (James May's Special)", category: "Good News! Compact Hatchback",
+    id: "dacia_sandero", brand: "dacia", name: "Dacia Sandero (Captain Slow's Special)", category: "Good News! Compact Hatchback",
     suspensionType: "Sensible MacPherson Struts + Soft British Country Springs",
     price: 8200, color: "#9eb4c4", accentColor: "#262b30", massKg: 1060, cargoSlots: 2, enclosedCargo: true,
     bodyLen: 4.06, bodyWidth: 1.74, bodyHeight: 1.46, cogOffsetY: 0.19, intakeHeight: 0.80,
@@ -1339,7 +1314,7 @@ KK.VEHICLES = {
       { id: "RL", x: -0.86, y: 0.24, z: -1.22, steer: false, axle: "rear"  },
       { id: "RR", x:  0.86, y: 0.24, z: -1.22, steer: false, axle: "rear"  }
     ],
-    desc: "GOOD NEWS! James May's beloved Dacia Sandero! Nimble 1-ton hatchback — steal it outside Captain Slow's Pub or swap in a VR38DETT for ultimate sleeper chaos!"
+    desc: "GOOD NEWS! Captain Slow's beloved Dacia Sandero! Nimble 1-ton hatchback — steal it outside Captain Slow's Pub or swap in a VR38DETT for ultimate sleeper chaos!"
   },
   jeep_wrangler: {
     id: "jeep_wrangler", brand: "jeep", name: "Jeep Wrangler Rubicon 4x4", category: "Trail-Rated Rock Crawler",
@@ -1382,7 +1357,7 @@ KK.VEHICLES = {
     desc: "Rare Japanese Humvee-rival! Ultra-wide 2.17m portal-axle chassis with TRUE 4-Wheel Counter-Steering (turns tighter than a compact!) & twin lockers."
   },
   lambo_tractor: {
-    id: "lambo_tractor", brand: "lamborghini", name: "Lamborghini R8.270 (Clarkson's Tractor)", category: "Comically Giant Agricultural Beast",
+    id: "lambo_tractor", brand: "lamborghini", name: "Lamborghini R8.270 (Fat Ape's Tractor)", category: "Comically Giant Agricultural Beast",
     suspensionType: "Heavy Front Pivoting Beam + Colossal 2-Meter Rear Agricultural Lugs",
     price: 39000, color: "#edf2f5", accentColor: "#1b1f24", massKg: 6400, cargoSlots: 4, enclosedCargo: false,
     canCarryLogsInBed: true,
@@ -1400,7 +1375,7 @@ KK.VEHICLES = {
       { id: "RL", x: -1.24, y: 0.36, z: -1.35, steer: false, axle: "rear",  radiusScale: 1.15 },
       { id: "RR", x:  1.24, y: 0.36, z: -1.35, steer: false, axle: "rear",  radiusScale: 1.15 }
     ],
-    desc: "\"I bought a Lamborghini!\" — 1,080 Nm of pure agricultural mud-shredding torque! Borrow Jeremy's right at Clarkson's Farm or buy your own."
+    desc: "\"I bought a Lamborghini!\" — 1,080 Nm of pure agricultural mud-shredding torque! Borrow Fat Ape's right at Fat Ape's Farm or buy your own."
   },
   t72: {
     id: "t72", brand: "uvz", name: "T-72B Main Battle Tank (Kontakt-1)", category: "43.5T Tracked Apex Counter-Threat",
@@ -1452,7 +1427,7 @@ KK.VEHICLES = {
       { id: "RL", x: -1.06, y: 0.50, z: -2.35, steer: false, axle: "rear"  },
       { id: "RR", x:  1.06, y: 0.50, z: -2.35, steer: false, axle: "rear"  }
     ],
-    desc: "Salvaged from the secret Desert Rocket Battery & restored by Richard Hammond! 40-Tube 122mm Katyusha/Grad MLRS — fire precision rockets or full ripple salvos [R] that carve PERMANENT blast craters into the terrain!"
+    desc: "Salvaged from the secret Desert Rocket Battery & restored by Buttons! 40-Tube 122mm Katyusha/Grad MLRS — fire precision rockets or full ripple salvos [R] that carve PERMANENT blast craters into the terrain!"
   },
   shilka: {
     id: "shilka", brand: "uvz", name: 'ZSU-23-4 "Shilka" Quad-23mm SPAAG', category: "19T Tracked Radar Cryptid Shredder",
@@ -1481,7 +1456,7 @@ KK.VEHICLES = {
       { id: "L6", x: -1.28, y: 0.42, z: -2.20, steer: true,  steerScale: -0.6, axle: "rear2"  },
       { id: "R6", x:  1.28, y: 0.42, z: -2.20, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
-    desc: "Salvaged from the secret Western Air-Defense Bunker & restored by Richard Hammond! Quad-23mm AZP-23 Autocannon Shredder + Active 360° 1RL33 Moving-Target Cryptid & Tornado Radar [G] + FLIR Thermal [Z]!"
+    desc: "Salvaged from the secret Western Air-Defense Bunker & restored by Buttons! Quad-23mm AZP-23 Autocannon Shredder + Active 360° 1RL33 Moving-Target Cryptid & Tornado Radar [G] + FLIR Thermal [Z]!"
   },
   porsche_dakar: {
     id: "porsche_dakar", brand: "porsche", name: "Porsche 911 Dakar (992 Rally)", category: "Lifted Twin-Turbo AWD Rally Icon",
@@ -1577,7 +1552,7 @@ KK.VEHICLES = {
     desc: "850 Nm 10.8L Twin-Turbo V8 diesel 6x6 titan. Unstoppable pulling power — WILL smash wooden bridges!"
   },
   komodo_std: {
-    id: "komodo_std", brand: "pindad", name: "Pindad Komodo 4x4 (Standard APC)", category: "Indonesian 4x4 Tactical Armored Car",
+    id: "komodo_std", brand: "pindad", name: "Pindad Komodo 4x4 (Standard APC)", category: "Tropikan 4x4 Tactical Armored Car",
     suspensionType: "Heavy-Duty 4x4 Independent Coil Tactical Suspension (440mm Clearance)",
     price: 48000, color: "#4e5c42", accentColor: "#21261e", massKg: 7300, cargoSlots: 4, enclosedCargo: true,
     bodyLen: 5.65, bodyWidth: 2.25, bodyHeight: 2.15, cogOffsetY: 0.28, intakeHeight: 1.75,
@@ -1597,7 +1572,7 @@ KK.VEHICLES = {
     desc: "PT Pindad Komodo 4x4 Standard APC (5.65m × 2.25m × 2.15m, 7.3t). High-clearance monocoque armored 4x4 built for brutal tropical mountain passes!"
   },
   komodo_recon: {
-    id: "komodo_recon", brand: "pindad", name: "Pindad Komodo 4x4 (Reconnaissance)", category: "Indonesian 4x4 Thermal Recon Vehicle",
+    id: "komodo_recon", brand: "pindad", name: "Pindad Komodo 4x4 (Reconnaissance)", category: "Tropikan 4x4 Thermal Recon Vehicle",
     suspensionType: "Heavy-Duty 4x4 Independent Coil Tactical Suspension (440mm Clearance)",
     price: 62000, color: "#43523a", accentColor: "#1b2019", massKg: 8000, cargoSlots: 3, enclosedCargo: true,
     bodyLen: 5.50, bodyWidth: 2.30, bodyHeight: 2.20, cogOffsetY: 0.30, intakeHeight: 1.82,
@@ -1617,7 +1592,7 @@ KK.VEHICLES = {
     desc: "PT Pindad Komodo 4x4 Recon (5.50m × 2.30m × 2.20m, 8.0t). Telescoping thermal/EO surveillance mast, VHF/HF comms & built-in FLIR Thermal / NVG [Z]!"
   },
   komodo_turret: {
-    id: "komodo_turret", brand: "pindad", name: "Pindad Komodo 4x4 (CPWS 30mm Turret)", category: "Indonesian 4x4 Autocannon Combat Car",
+    id: "komodo_turret", brand: "pindad", name: "Pindad Komodo 4x4 (CPWS 30mm Turret)", category: "Tropikan 4x4 Autocannon Combat Car",
     suspensionType: "Reinforced 4x4 Tactical Combat Suspension (440mm Clearance)",
     price: 94000, color: "#3d4a35", accentColor: "#1a1f18", massKg: 8200, cargoSlots: 2, enclosedCargo: true,
     bodyLen: 5.65, bodyWidth: 2.25, bodyHeight: 2.15, cogOffsetY: 0.34, intakeHeight: 1.80,
@@ -1637,7 +1612,7 @@ KK.VEHICLES = {
     desc: "PT Pindad Komodo 4x4 armed with a John Cockerill CPWS 30mm Remote Autocannon Turret (8.2t)! Right-click toggle scope, Left-click 30mm fire & FLIR [Z]!"
   },
   harimau: {
-    id: "harimau", brand: "pindad", name: "Pindad Harimau (Kaplan MT 105mm)", category: "Indonesian-Turkish 31.5t Medium Tank",
+    id: "harimau", brand: "pindad", name: "Pindad Harimau (Kaplan MT 105mm)", category: "Tropikan-Turkish 31.5t Medium Tank",
     suspensionType: "6-Roadwheel Torsion-Bar Tropical Tracked Suspension (STANAG Lvl 4)",
     price: 215000, color: "#4a593d", accentColor: "#232a1e", massKg: 31500, cargoSlots: 4, enclosedCargo: true,
     isTracked: true, isHarimau: true, rearEngine: true,
@@ -1694,7 +1669,7 @@ KK.CARGO_TYPES = {
   medical:      { id: "medical",      name: "Timed Emergency Medical Run",            color: "#e6ecf0", massPerUnitKg: 160, fragility: 0.95, payMult: 2.05, timed: true },
   generator:    { id: "generator",    name: "Heavy Industrial Generator",             color: "#d4a017", massPerUnitKg: 680, fragility: 0.45, payMult: 2.25 },
   logs:         { id: "logs",         name: "Giant Timber Logs (Trailer/KamAZ)",      color: "#6e4726", massPerUnitKg: 540, fragility: 0.30, payMult: 2.15, requiresTrailerOrHeavy: true },
-  beer:         { id: "beer",         name: "Craft Pub Beer Kegs (For James May)",    color: "#d49b24", massPerUnitKg: 210, fragility: 0.65, payMult: 1.65 },
+  beer:         { id: "beer",         name: "Craft Pub Beer Kegs (For Captain Slow)",    color: "#d49b24", massPerUnitKg: 210, fragility: 0.65, payMult: 1.65 },
   spices_rice:  { id: "spices_rice",  name: "Tropikan Sawah Rice & Archipelago Spices", color: "#4ade80", massPerUnitKg: 240, fragility: 0.55, payMult: 1.95 },
   contraband:   { id: "contraband",   name: "Syndicate Black-Market Arctic Alloys",   color: "#a3e635", massPerUnitKg: 460, fragility: 0.70, payMult: 2.65 },
   einheit_core: { id: "einheit_core", name: "Project EINHEIT Hydraulic Core Module",  color: "#00e5ff", massPerUnitKg: 720, fragility: 1.15, payMult: 2.85 }
@@ -1718,11 +1693,45 @@ KK.CHARACTER_FACES = [
   { id: "f_wink",      gender: "female", name: "Playful Wink",   icon: "😉" }
 ];
 
+KK.SHIRT_PATTERNS = {
+  male: [
+    { id: "m_top_camo",   name: "Woodland Camo",  cat: "Military" },
+    { id: "m_top_tac",    name: "Tactical Rig",   cat: "Military" },
+    { id: "m_top_racer",  name: "Racing Stripes", cat: "Civilian" },
+    { id: "m_top_star",   name: "Frontier Crest", cat: "Civilian" },
+    { id: "m_top_plaid",  name: "Flannel Plaid",  cat: "Civilian" }
+  ],
+  female: [
+    { id: "f_top_digicam", name: "Digital Camo",  cat: "Military" },
+    { id: "f_top_pilot",   name: "Aviator Jacket",cat: "Military" },
+    { id: "f_top_floral",  name: "Tropika Floral",cat: "Civilian" },
+    { id: "f_top_wave",    name: "Street Wave",   cat: "Civilian" },
+    { id: "f_top_stripe",  name: "Sailor Stripes",cat: "Civilian" }
+  ]
+};
+KK.PANTS_PATTERNS = {
+  male: [
+    { id: "m_bot_camo",   name: "Combat Camo",    cat: "Military" },
+    { id: "m_bot_cargo",  name: "Tactical Cargo", cat: "Military" },
+    { id: "m_bot_denim",  name: "Stitched Denim", cat: "Civilian" },
+    { id: "m_bot_track",  name: "Track Stripes",  cat: "Civilian" },
+    { id: "m_bot_work",   name: "Mechanic Utility",cat: "Civilian" }
+  ],
+  female: [
+    { id: "f_bot_digicam", name: "Urban Digital", cat: "Military" },
+    { id: "f_bot_tactical",name: "Ranger Kneepad",cat: "Military" },
+    { id: "f_bot_denim",   name: "Classic Jeans", cat: "Civilian" },
+    { id: "f_bot_athl",    name: "Sport Stripe",  cat: "Civilian" },
+    { id: "f_bot_safari",  name: "Safari Belted", cat: "Civilian" }
+  ]
+};
 KK.DEFAULT_CHARACTER = {
   gender: "male",
   faceId: "m_smirk",
   shirtColor: "#d96b27",
   pantsColor: "#26323e",
+  shirtPattern: "m_top_racer",
+  pantsPattern: "m_bot_cargo",
   hairColor: "#2b211a",
   skinColor: "#e3b38a",
   height: 1.0,
@@ -1781,25 +1790,44 @@ KK.WEAPONS = {
     damage: 48, fireInterval: 0.095, magSize: 100, reloadTime: 3.4, range: 260, spread: 0.032, pellets: 1, auto: true,
     caliber: "7.62×54mmR Belt", color: "#262b30",
     desc: "100-round belt-fed general-purpose machine gun. Turns lone couriers into a mobile suppression squad!"
-  },
-  igla_manpads: {
-    id: "igla_manpads", name: "9K38 Igla-S MANPADS", category: "Shoulder-Fired Anti-Air Missile",
-    price: 24000, starterAmmo: 4, ammoPack: 3, ammoPrice: 2800,
-    damage: 240, fireInterval: 1.4, magSize: 1, reloadTime: 3.1, range: 2400, spread: 0.002, pellets: 1, auto: false,
-    isLauncher: true, missileKind: "AAM",
-    caliber: "72mm IR-Seeker SAM", color: "#3d4d32",
-    desc: "Infrared homing shoulder-launched MANPADS. Aim at Patrol Jets, enemy aircraft, or Kaiju and fire — tracks heat signatures automatically!"
-  },
-  kornet_atgm: {
-    id: "kornet_atgm", name: "9M133 Kornet ATGM", category: "Anti-Tank Guided Missile Launcher",
-    price: 28500, starterAmmo: 4, ammoPack: 3, ammoPrice: 3200,
-    damage: 320, fireInterval: 1.6, magSize: 1, reloadTime: 3.4, range: 2200, spread: 0.001, pellets: 1, auto: false,
-    isLauncher: true, missileKind: "AGM",
-    caliber: "152mm Tandem-HEAT ATGM", color: "#434c3a",
-    desc: "Heavy 152mm tandem-warhead Anti-Tank Guided Missile. Locks onto armor, Militsiya tanks/BTRs, Savanna Mechas & Cryptids with devastating armor penetration!"
   }
 };
-KK.WEAPON_ORDER = ["mosin", "makarov", "toz34", "ak74", "ss2_pindad", "svd", "pkm", "igla_manpads", "kornet_atgm"];
+KK.WEAPON_ORDER = ["mosin", "makarov", "toz34", "ak74", "ss2_pindad", "svd", "pkm"];
+
+// v22.0 STAGE 2: 6 Tiered Body Armors for AI Fortress Island Raids (#13)
+KK.BODY_ARMORS = {
+  kevlar_light: {
+    id: "kevlar_light", name: "Concealed Kevlar Vest", short: "KEVLAR-I",
+    price: 450, maxAp: 80, ballisticMit: 0.12, blastMit: 0.05, color: "#64748b",
+    desc: "Lightweight soft aramid weave. Stops pistol rounds and stray shrapnel."
+  },
+  militsiya_tac: {
+    id: "militsiya_tac", name: "Militsiya Tactical Vest", short: "TAC-II",
+    price: 1100, maxAp: 130, ballisticMit: 0.20, blastMit: 0.12, color: "#38bdf8",
+    desc: "Standard-issue patrol vest with steel trauma insert for town firefights."
+  },
+  ratnik_6b45: {
+    id: "ratnik_6b45", name: "6B45 Ratnik Plate Carrier", short: "RATNIK-III",
+    price: 2600, maxAp: 190, ballisticMit: 0.30, blastMit: 0.25, color: "#2de08b",
+    desc: "Granit-5A composite rifle plates + shoulder pads. Built for coastal raids."
+  },
+  ceramic_iv: {
+    id: "ceramic_iv", name: "Level-IV Ceramic Assault Rig", short: "CERAMIC-IV",
+    price: 5200, maxAp: 260, ballisticMit: 0.40, blastMit: 0.35, color: "#ffd166",
+    desc: "Multi-hit boron-carbide rifle armor. Shrugs off 7.62mm bursts & grenades."
+  },
+  eod_juggernaut: {
+    id: "eod_juggernaut", name: "Heavy EOD Juggernaut Suit", short: "EOD-V",
+    price: 11000, maxAp: 360, ballisticMit: 0.50, blastMit: 0.58, color: "#ff9f1c",
+    desc: "Full blast-collar & ballistic visor suit engineered for AI Island artillery."
+  },
+  silver_exo: {
+    id: "silver_exo", name: "Silver Directive Exo-Plate", short: "EXO-VI",
+    price: 21000, maxAp: 480, ballisticMit: 0.60, blastMit: 0.68, color: "#e879f9",
+    desc: "Prototype titanium-ceramic exoskeleton plates for deep fortress assaults."
+  }
+};
+KK.BODY_ARMOR_ORDER = ["kevlar_light", "militsiya_tac", "ratnik_6b45", "ceramic_iv", "eod_juggernaut", "silver_exo"];
 
 // ============================================================================
 // v19.0 AIRCRAFT FLEET (3 CIVILIAN + 3 MILITARY, SPAWNED AT AIRSTRIPS ONLY!)
@@ -1983,7 +2011,7 @@ KK.ACHIEVEMENTS = [
   { id: "collector_fleet",  cat: "Wealth",      name: "Garage Mogul",          icon: "🔑", xp: 360, cash: 15000, desc: "Own 4 or more vehicles in your fleet." },
   { id: "air_baron",        cat: "Wealth",      name: "Aviation Baron",        icon: "🛩", xp: 500, cash: 25000, desc: "Own 3 or more aircraft in your Hangar." },
   { id: "millionaire",      cat: "Wealth",      name: "Savanna Tycoon",        icon: "💎", xp: 750, cash: 50000, desc: "Hold $1,000,000 or more in cash." },
-  // v20.0 GTA-Oblast Mayhem, Militsiya Pursuits, Heists & Survival (18 New Achievements!)
+  // v20.0 Oblast Pursuit Mayhem, Militsiya Pursuits, Heists & Survival (18 New Achievements!)
   { id: "wanted_1",         cat: "Outlaw",      name: "Oblast Troublemaker",   icon: "🚨", xp: 120, cash: 2000,  desc: "Attract your first Soviet Militsiya Wanted Star (★)." },
   { id: "wanted_3",         cat: "Outlaw",      name: "OMON Most Wanted",      icon: "🚓", xp: 260, cash: 6500,  desc: "Escalate to a 3-Star (★★★) OMON BTR-80 pursuit." },
   { id: "wanted_5",         cat: "Outlaw",      name: "Public Enemy #1",       icon: "☠️", xp: 550, cash: 22000, desc: "Reach maximum 5-Star (★★★★★) heat and summon the Spetsnaz T-72B!" },
@@ -2001,78 +2029,7 @@ KK.ACHIEVEMENTS = [
   { id: "shell_shocked",    cat: "Survival",    name: "Ears Still Ringing",    icon: "🔔", xp: 150, cash: 3000,  desc: "Survive a close-range blast or bullet crack with tinnitus shell shock." },
   { id: "wasted_first",     cat: "Survival",    name: "Clinic Regular",        icon: "🏥", xp: 100, cash: 1500,  desc: "Experience your first WASTED ragdoll recovery at an Oblast Garage." },
   { id: "busted_first",     cat: "Survival",    name: "Hands Behind Your Back",icon: "⛓️", xp: 100, cash: 1500,  desc: "Get cornered and BUSTED by the Soviet Militsiya." },
-  { id: "self_sabotage",    cat: "Survival",    name: "Check Your Safety!",    icon: "🛞", xp: 140, cash: 2500,  desc: "Accidentally shoot out a tire on your own parked vehicle." },
-
-  // v21.2 EXPANDED ACHIEVEMENTS COLLECTION (+58 NEW ACHIEVEMENTS -> 100 TOTAL!)
-  // Aviation Stunts, Close Shaves & Module Survival
-  { id: "close_shave",      cat: "Aviation",    name: "Cheating Gravity",      icon: "😰", xp: 280, cash: 9500,  desc: "Dive below 18m AGL at 260+ km/h and pull back up cleanly without crashing!" },
-  { id: "tree_trimmer",     cat: "Aviation",    name: "Lawnmower Pilot",       icon: "🌲", xp: 340, cash: 12000, desc: "Buzz below 14m AGL at 400+ km/h — hope you dodged the pine trees!" },
-  { id: "plane_hit_first",  cat: "Aviation",    name: "Taking Flak!",          icon: "🔥", xp: 160, cash: 4000,  desc: "Survive your first direct enemy hit to an aircraft module." },
-  { id: "plane_repaired",   cat: "Aviation",    name: "Hangar Wrench",         icon: "🔧", xp: 180, cash: 5000,  desc: "Repair a battle-damaged aircraft back to 100% at an Airstrip Hangar." },
-  { id: "one_wing_wonder",  cat: "Aviation",    name: "One-Wing Wonder",       icon: "🪽", xp: 480, cash: 22000, desc: "Stay airborne for 8+ seconds after having a wing torn off!" },
-  { id: "wing_miracle",     cat: "Aviation",    name: "Limp It Home",          icon: "🏅", xp: 620, cash: 35000, desc: "Touch down safely on land or runway with a missing wing or dead engine!" },
-  { id: "fuel_leaker",      cat: "Aviation",    name: "Running on Fumes",      icon: "⛽", xp: 280, cash: 9000,  desc: "Land safely with under 15% fuel or a punctured leaking fuel tank." },
-  { id: "g_monster",        cat: "Aviation",    name: "Blackout Pull",         icon: "💫", xp: 240, cash: 7500,  desc: "Pull a crushing 7.5G+ high-G maneuver in flight." },
-  { id: "stratosphere",     cat: "Aviation",    name: "Edge of Space",         icon: "🌌", xp: 320, cash: 12000, desc: "Climb past 1,200m altitude in any aircraft." },
-  { id: "cloud_surfer",     cat: "Aviation",    name: "Cloud Surfer",          icon: "☁️", xp: 150, cash: 3500,  desc: "Climb through the upper cloud decks above 550m altitude." },
-  { id: "night_hawk",       cat: "Aviation",    name: "Night Owl Aviator",     icon: "🌙", xp: 200, cash: 6000,  desc: "Fly above 100m altitude at night with Navigation Lights [L] ON." },
-  { id: "inverted_ace",     cat: "Aviation",    name: "Because I Was Inverted",icon: "🙃", xp: 340, cash: 11000, desc: "Fly completely upside-down for 3+ seconds above 80m AGL!" },
-  { id: "mach_two",         cat: "Aviation",    name: "Hypersonic Thunder",    icon: "☄️", xp: 520, cash: 24000, desc: "Blast past Mach 1.8 (2,200+ km/h) in a supersonic warplane." },
-  { id: "xray_engineer",    cat: "Aviation",    name: "Internal Medicine",     icon: "🩻", xp: 120, cash: 2500,  desc: "Inspect live internal aircraft modules using X-Ray View [X]." },
-  { id: "cockpit_pilot",    cat: "Aviation",    name: "Eyes on the Gauges",    icon: "🎛️", xp: 150, cash: 3500,  desc: "Pilot an aircraft above 60m AGL from 1st-person Cockpit View [C]." },
-  { id: "splash_patrol",    cat: "Aviation",    name: "Splash One!",           icon: "💥", xp: 420, cash: 16000, desc: "Shoot down an Oblast Patrol Jet with guns, AAMs, Shilka, or MANPADS." },
-
-  // Bastion-140 Rogue AI Fortress Raid
-  { id: "fortress_sight",   cat: "Fortress",    name: "Into the Hornet's Nest",icon: "☠️", xp: 220, cash: 6000,  desc: "Enter the contested airspace or waters of Bastion-140 AI Fortress." },
-  { id: "fortress_sam",     cat: "Fortress",    name: "Wild Weasel",           icon: "🚀", xp: 380, cash: 14000, desc: "Destroy a Bastion-140 SAM Missile Battery." },
-  { id: "fortress_aa",      cat: "Fortress",    name: "Flak Suppressor",       icon: "🔫", xp: 300, cash: 10000, desc: "Destroy a Bastion-140 AA Autocannon Tower." },
-  { id: "fortress_coast",   cat: "Fortress",    name: "Shore Bombardment",     icon: "💣", xp: 360, cash: 12500, desc: "Destroy a Bastion-140 Heavy Coastal Artillery Gun." },
-  { id: "fortress_drone",   cat: "Fortress",    name: "Drone Swatter",         icon: "🛸", xp: 340, cash: 12000, desc: "Shoot down a patrolling Bastion-140 AI UCAV Combat Drone." },
-  { id: "fortress_clear",   cat: "Fortress",    name: "Citadel Breaker",       icon: "🏰", xp: 900, cash: 65000, desc: "Neutralize all 15 defense installations on Bastion-140!" },
-  { id: "fortress_gold",    cat: "Fortress",    name: "Five Million in Gold",  icon: "🏆", xp: 1500, cash: 100000, desc: "Extract the $5,000,000 Gold Bullion Vault from Bastion-140!" },
-
-  // Driving, Off-Road & Stunts
-  { id: "speed_300",        cat: "Driving",     name: "Land Rocket",           icon: "⚡", xp: 420, cash: 16000, desc: "Push a ground vehicle past 300 km/h!" },
-  { id: "mega_bridge_run",  cat: "Driving",     name: "Ocean Highway Express", icon: "🌉", xp: 240, cash: 7500,  desc: "Drive or fly across the 6-Lane Savanna Mega-Bridge." },
-  { id: "airtime_car",      cat: "Driving",     name: "Dukes of Kamenka",      icon: "🦅", xp: 240, cash: 7000,  desc: "Catch 2.0+ seconds of pure airtime in a land vehicle." },
-  { id: "flat_tire_hero",   cat: "Driving",     name: "Rim Runner",            icon: "🛞", xp: 180, cash: 4500,  desc: "Keep driving at 50+ km/h with at least one blown tire." },
-  { id: "night_driver",     cat: "Driving",     name: "Taiga Midnight Run",    icon: "🔦", xp: 160, cash: 4000,  desc: "Cruise at 60+ km/h during the night with headlights ON." },
-  { id: "storm_runner",     cat: "Survival",    name: "Eye of the Storm",      icon: "⛈️", xp: 220, cash: 6500,  desc: "Brave an active storm, blizzard, or hurricane at 50+ km/h." },
-  { id: "azs_pitstop",      cat: "Driving",     name: "Full Tank, Comrade",    icon: "⛽", xp: 110, cash: 2000,  desc: "Refuel your vehicle or aircraft at an AZS Gas Station." },
-  { id: "field_mechanic",   cat: "Driving",     name: "Roadside Wrench",       icon: "🔧", xp: 140, cash: 3000,  desc: "Perform a field repair on your vehicle out in the Oblast." },
-  { id: "haul_10",          cat: "Driving",     name: "King of the Road",      icon: "🚚", xp: 750, cash: 40000, desc: "Complete 10 cargo delivery contracts." },
-  { id: "offroad_climber",  cat: "Driving",     name: "Alpine Sherpa",         icon: "🏔️", xp: 260, cash: 8000,  desc: "Drive a ground vehicle above 220m mountain elevation." },
-  { id: "bridge_crosser",   cat: "Driving",     name: "Timber & Prayers",      icon: "🪵", xp: 150, cash: 3500,  desc: "Drive across a weathered river bridge in the Oblast." },
-
-  // Combat & Heavy Arsenal
-  { id: "manpads_fired",    cat: "Combat",      name: "Shoulder SAM Operator", icon: "🎯", xp: 260, cash: 8500,  desc: "Fire the 9K38 Igla-S MANPADS missile launcher from the Gun Shop." },
-  { id: "atgm_fired",       cat: "Combat",      name: "Tank Hunter",           icon: "🚀", xp: 280, cash: 9500,  desc: "Fire the 9M133 Kornet Anti-Tank Guided Missile launcher." },
-  { id: "full_arsenal",     cat: "Combat",      name: "Walking Armory",        icon: "🎖️", xp: 450, cash: 18000, desc: "Own 6 or more weapons from the Town Gun Shop." },
-  { id: "master_arsenal",   cat: "Combat",      name: "Gunrunner Supreme",     icon: "👑", xp: 750, cash: 38000, desc: "Own all 9 weapons from the Town Gun Shop (including MANPADS & ATGM)!" },
-  { id: "armor_up",         cat: "Combat",      name: "Kevlar Ready",          icon: "🦺", xp: 110, cash: 2000,  desc: "Buy a Kevlar Body Armor vest at the Town Gun Shop." },
-  { id: "heavy_caliber",    cat: "Combat",      name: "Steel Rain",            icon: "💥", xp: 240, cash: 7500,  desc: "Fire a 105mm, 125mm, or 140mm Tank Main Cannon!" },
-  { id: "flak_truck",       cat: "Combat",      name: "Sky Sweeper",           icon: "📡", xp: 240, cash: 7500,  desc: "Open fire with the ZSU-23-4 Shilka's quad 23mm cannons." },
-  { id: "patrol_slayer_5",  cat: "Outlaw",      name: "Enemy of the State",    icon: "🔥", xp: 520, cash: 24000, desc: "Disable 5 pursuing Soviet Militsiya patrols." },
-
-  // Cryptids & Titans
-  { id: "godzilla_spotter", cat: "Cryptids",    name: "King of the Monsters",  icon: "🦖", xp: 340, cash: 14000, desc: "Come within 450m of the roaming Godzilla Kaiju and live!" },
-  { id: "godzilla_stagger", cat: "Cryptids",    name: "Kaiju Challenger",      icon: "☢️", xp: 580, cash: 28000, desc: "Stagger Godzilla with heavy cannon, missile, or ATGM fire!" },
-  { id: "yeti_encounter",   cat: "Cryptids",    name: "Abominable Sighting",   icon: "❄️", xp: 220, cash: 6500,  desc: "Come face-to-face with the Yeti or Abominable Snowman." },
-  { id: "sandworm_dodge",   cat: "Cryptids",    name: "Walk Without Rhythm",   icon: "🪱", xp: 240, cash: 7500,  desc: "Survive an encounter with the Desert Sandworm." },
-  { id: "siren_survivor",   cat: "Cryptids",    name: "Static in the Pines",   icon: "📻", xp: 220, cash: 6500,  desc: "Survive Siren Head's eerie broadcasts in the Taiga." },
-  { id: "sea_monster",      cat: "Cryptids",    name: "Thalassophobia",        icon: "🦈", xp: 320, cash: 12000, desc: "Spot Megalodon, The Bloop, or Ghost Yamato on the open ocean." },
-  { id: "mecha_witness",    cat: "Cryptids",    name: "Colossus of Savanna",   icon: "🤖", xp: 280, cash: 10000, desc: "Approach within 300m of the 68m EINHEIT-03 Coastal Mecha." },
-
-  // Exploration, Naval & Wealth
-  { id: "visit_tropika",    cat: "Exploration", name: "Volcano Archipelago",   icon: "🌋", xp: 220, cash: 7000,  desc: "Reach the tropical volcanic shores of Ostrov Tropika." },
-  { id: "visit_severnyy",   cat: "Exploration", name: "Polar Proving Ground",  icon: "🧊", xp: 260, cash: 8500,  desc: "Reach the frozen Severnyy Proving Ground in the far northwest." },
-  { id: "visit_site140",    cat: "Exploration", name: "Directive 140",         icon: "☢️", xp: 340, cash: 14000, desc: "Reach the radioactive black cliffs of Site-140 Black Rock." },
-  { id: "visit_coral_cay",  cat: "Exploration", name: "Smuggler's Paradise",   icon: "🏝️", xp: 220, cash: 7000,  desc: "Discover Coral Smuggler's Cay in the eastern sea." },
-  { id: "visit_clarkson",   cat: "Exploration", name: "Diddly Squat Oblast",   icon: "🚜", xp: 160, cash: 4000,  desc: "Visit Jeremy Clarkson's Farm Sanctuary." },
-  { id: "visit_hammond",    cat: "Exploration", name: "Hamster's Mesa",        icon: "🏜️", xp: 160, cash: 4000,  desc: "Visit Richard Hammond's Desert Mesa." },
-  { id: "visit_may_bar",    cat: "Exploration", name: "Cheese & Vodka",        icon: "🍺", xp: 160, cash: 4000,  desc: "Visit James May's Roadside Bar." },
-  { id: "high_seas_knot",   cat: "Naval",       name: "Full Steam Ahead",      icon: "🚤", xp: 240, cash: 8000,  desc: "Push any boat or hovercraft past 70 km/h across open water." },
-  { id: "oblast_oligarch",  cat: "Wealth",      name: "Oblast Oligarch",       icon: "💰", xp: 1200, cash: 150000, desc: "Amass $5,000,000 or more in cash!" }
+  { id: "self_sabotage",    cat: "Survival",    name: "Check Your Safety!",    icon: "🛞", xp: 140, cash: 2500,  desc: "Accidentally shoot out a tire on your own parked vehicle." }
 ];
 
 // ============================================================================

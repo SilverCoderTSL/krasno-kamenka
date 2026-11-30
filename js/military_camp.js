@@ -313,7 +313,7 @@ KK.MilitaryCamp = class MilitaryCamp {
       game._saveProgress(true);
       game.ui.toast("SECRET MILITARY CAMP STASH FOUND! +$15,000! Bring a Car-Carrier or Flatbed Trailer & press [5] to hoist the broken T-72!");
     } else {
-      game.ui.toast(this.relicHoisted ? "Abandoned Soviet Border Outpost — T-72 Relic salvaged!" : "Hitch a Car-Carrier or Flatbed Trailer ([J]), pull beside the broken T-72 & press [5] to hoist it to Richard Hammond!");
+      game.ui.toast(this.relicHoisted ? "Abandoned Soviet Border Outpost — T-72 Relic salvaged!" : "Hitch a Car-Carrier or Flatbed Trailer ([J]), pull beside the broken T-72 & press [5] to hoist it to Buttons!");
     }
   }
 
@@ -530,9 +530,9 @@ KK.SecretRelicSite = class SecretRelicSite {
       game.money += 12000;
       game.audio.playCash();
       game._saveProgress(true);
-      game.ui.toast(`SECRET ${nm.toUpperCase()} STASH! +$12,000! Bring a Car-Carrier or Flatbed Trailer & press [5] to hoist the relic to Richard Hammond!`);
+      game.ui.toast(`SECRET ${nm.toUpperCase()} STASH! +$12,000! Bring a Car-Carrier or Flatbed Trailer & press [5] to hoist the relic to Buttons!`);
     } else {
-      game.ui.toast(this.relicHoisted ? `${nm} — Relic salvaged!` : `Pull a Car-Carrier or Flatbed Trailer beside the ${this.isBm21 ? "BM-21 Grad" : "ZSU-23-4 Shilka"} & press [5] to hoist it to Richard Hammond!`);
+      game.ui.toast(this.relicHoisted ? `${nm} — Relic salvaged!` : `Pull a Car-Carrier or Flatbed Trailer beside the ${this.isBm21 ? "BM-21 Grad" : "ZSU-23-4 Shilka"} & press [5] to hoist it to Buttons!`);
     }
   }
 
