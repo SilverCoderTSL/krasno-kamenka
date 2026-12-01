@@ -11,6 +11,7 @@ KK.CockpitBuilder = {
     // --- JDM SPORT / RALLY & EXOTIC SUPERCAR ARCHETYPE ---
     gtr_r35:       { arch: "jdm",      rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, special: "r35_mfd" },
     nsx_typer:     { arch: "jdm",      rhd: true,  beltY: 0.730, roofY: 1.11, seatZ: -0.02, yFloor: 0.34, cabW: 1.50, windZ: 0.62, windY: 0.91, windTilt: -0.98, special: "nsx_typer" },
+    gr_gt:         { arch: "jdm",      rhd: true,  beltY: 0.785, roofY: 1.13, seatZ: -0.26, yFloor: 0.34, cabW: 1.54, windZ: 0.44, windY: 0.95, windTilt: -1.00, special: "r35_mfd" },
     toroferro_v10: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ: -0.04, yFloor: 0.50, cabW: 1.66, windZ: 0.68, windY: 1.11, windTilt: -0.96, special: "r35_mfd" },
     toroferro_v12: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ:  0.02, yFloor: 0.50, cabW: 1.72, windZ: 0.78, windY: 1.11, windTilt: -0.98, special: "r35_mfd" },
     wrx:           { arch: "jdm",      rhd: true,  beltY: 0.94, roofY: 1.46, seatZ: -0.02, yFloor: 0.56, cabW: 1.54, windZ: 0.60, windY: 1.20, windTilt: -0.78 },
@@ -95,7 +96,7 @@ KK.CockpitBuilder = {
       seats.push({ x: -0.45, y: yF + 0.48, z: zC - 0.95 });
       return seats;
     }
-    if (vehicleId === "nsx_typer" || vehicleId === "porsche_dakar" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "lc79" || vehicleId === "kamaz" || vehicleId === "maz537" || vehicleId === "bm21" || vehicleId === "lambo_tractor") {
+    if (vehicleId === "nsx_typer" || vehicleId === "gr_gt" || vehicleId === "porsche_dakar" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "lc79" || vehicleId === "kamaz" || vehicleId === "maz537" || vehicleId === "bm21" || vehicleId === "lambo_tractor") {
       // Classic 2-seat cab (1 passenger seat)
       seats.push({ x: pasX, y: yF + 0.09, z: zC - 0.06 });
       return seats;

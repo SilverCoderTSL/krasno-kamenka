@@ -288,7 +288,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     const maxSteerRad = (effMaxDeg * Math.PI) / 180;
     const absSpd = Math.abs(fwdSpeed);
     // Active ATTESA-style AWD Torque Vectoring: Garuda PT-R, Donneripp GTD, Toroferro V10/V12 & Hokura AXL-R (Mini-ATTESA)!
-    const isGtrAttesa = (spec.id === "gtr_r35" || spec.id === "porsche_dakar" || spec.id === "toroferro_v10" || spec.id === "toroferro_v12" || spec.id === "nsx_typer");
+    const isGtrAttesa = (spec.id === "gtr_r35" || spec.id === "gr_gt" || spec.id === "porsche_dakar" || spec.id === "toroferro_v10" || spec.id === "toroferro_v12" || spec.id === "nsx_typer");
     const isRallySport = (spec.id === "wrx" || spec.id === "evo");
     const speedSteerFactor = isGtrAttesa
       ? (1.0 / (1.0 + absSpd * 0.0055 + absSpd * absSpd * 0.00008))
@@ -953,7 +953,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     this.inWaterDepth = maxWater;
     const speedSq = this.vel.lengthSq();
     if (speedSq > 0.01) {
-      const aeroCd = (spec.id === "uaz452" || spec.id === "kamaz" || spec.id === "humvee") ? 0.78 : ((spec.id === "wrx" || spec.id === "evo" || spec.id === "gtr_r35") ? 0.34 : 0.55);
+      const aeroCd = (spec.id === "uaz452" || spec.id === "kamaz" || spec.id === "humvee") ? 0.78 : ((spec.id === "gr_gt" || spec.id === "nsx_typer" || spec.id === "toroferro_v10" || spec.id === "toroferro_v12") ? 0.28 : ((spec.id === "wrx" || spec.id === "evo" || spec.id === "gtr_r35") ? 0.34 : 0.55));
       const airDrag = aeroCd * (spec.bodyWidth * spec.bodyHeight);
       const waterDrag = maxWater > 0.1 ? (maxWater * (spec.isTracked ? 185 : 480)) : 0;
       const spd = Math.sqrt(speedSq);

@@ -595,7 +595,7 @@ KK.RIM_STYLES = {
 };
 KK.getDefaultRimStyle = function(vid) {
   if (vid === "kamaz" || vid === "ural" || vid === "maz537" || vid === "btr80" || vid === "komodo_std" || vid === "komodo_recon" || vid === "komodo_turret" || vid === "uaz_buhanka" || vid === "lc79") return "steel_mil";
-  if (vid === "gtr_r35") return "split_y10";
+  if (vid === "gtr_r35" || vid === "gr_gt") return "split_y10";
   if (vid === "supra" || vid === "evo" || vid === "wrx") return "te37";
   if (vid === "porsche_dakar" || vid === "audi_quattro") return "turbofan";
   if (vid === "bmw_e39" || vid === "camry") return "mesh";
@@ -1028,6 +1028,13 @@ KK.ENGINES = {
     peakTorqueRpm: 6200, redlineRpm: 8400, idleRpm: 860, basePitch: 0.94, heatRate: 0.82,
     throttleResp: 17.5, stockTurbo: false, stockBoostPsi: 0, antiLag: false, isVtec: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.68, bodyLvl: 0.58, growlLvl: 0.42, filterBase: 220, filterMax: 1850, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.085, warmth: 8 }
+  },
+  toyota_g40e: {
+    id: "toyota_g40e", name: "4.0L Oregga G40E Hot-Vee TT V8 Hybrid (GR GT Factory)", layout: "4.0L 90° Hot-Vee Twin-Turbo V8 + E-Transaxle",
+    price: 58000, fuelType: "petrol", stockHp: 650, baseTorqueNm: 850,
+    peakTorqueRpm: 4400, redlineRpm: 8000, idleRpm: 760, basePitch: 0.72, heatRate: 0.90,
+    throttleResp: 17.0, stockTurbo: true, stockBoostPsi: 19, antiLag: true, isTwinTurbo: true, isHybridV8: true,
+    soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.25, subLvl: 0.86, bodyLvl: 0.68, growlLvl: 0.52, filterBase: 195, filterMax: 1720, wobbleHz: 11.0, wobbleAmt: 0.24, airLvl: 0.125, warmth: 12 }
   }
 };
 
@@ -1727,7 +1734,28 @@ KK.VEHICLES = {
       { id: "RL", x: -0.770, y: 0.19, z: -1.22, steer: false, axle: "rear",  radiusScale: 1.03 },
       { id: "RR", x:  0.770, y: 0.19, z: -1.22, steer: false, axle: "rear",  radiusScale: 1.03 }
     ],
-    desc: "Dev-Exclusive 1990 Hokura AXL-R Type-R (NA1) in Chili Red! 4.42m × 1.81m × 1.18m aluminum monocoque (1,230 kg), screaming 8,400 RPM mid-rear 3.0L C30A-R DOHC VTEC V6, motorized pop-up headlights, Championship White 5-spoke forged wheels, full-width smoked rear light bar & bespoke fighter-jet Type-R cockpit!"
+    desc: "Dev-Exclusive 1991 Hokura AXL-R Type-R (NA1) in Formula Red! 4.42m × 1.81m × 1.17m aluminum monocoque (1,230 kg), screaming 8,400 RPM mid-rear 3.0L C30A-R DOHC VTEC V6, motorized pop-up headlights, Championship White 5-spoke forged wheels, full-width smoked rear light bar & bespoke fighter-jet Type-R cockpit!"
+  },
+  gr_gt: {
+    id: "gr_gt", brand: "toyota", name: "2026 Oregga GR GT (4.0L TT V8 Hybrid)", category: "Flagship Front-Mid-Engine V8 Supercar",
+    suspensionType: "Low-Mount Forged Double-Wishbone + Carbon-Ceramic Brembos",
+    price: 235000, color: "#565c66", accentColor: "#d91822", massKg: 1750, cargoSlots: 1, enclosedCargo: true,
+    agileSteer: true,
+    bodyLen: 4.82, bodyWidth: 2.00, bodyHeight: 1.195, cogOffsetY: -0.26, intakeHeight: 0.88,
+    fuelCapacity: 80, stockEngineId: "toyota_g40e",
+    compatibleEngines: ["toyota_g40e", "nissan_vr38", "toyota_2jz", "toro_v10", "toro_v12"],
+    driveType: "4WD_PART", defaultDriveMode: "2H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
+    defaultFinalDrive: 3.42, defaultGears: [4.25, 2.72, 1.92, 1.46, 1.16, 0.94, 0.78, 0.65],
+    wheelRadius: 0.35, wheelWidth: 0.29, restLength: 0.35, maxTravel: 0.22,
+    baseSpringK: 56000, baseDamperC: 6600, baseAntiRoll: 22500, maxSteerDeg: 44, brakeForce: 36500, aeroDrag: 0.28,
+    bedOffset: { x: 0, y: 0.56, z: -1.65 },
+    wheels: [
+      { id: "FL", x: -0.845, y: 0.23, z:  1.475, steer: true,  axle: "front", radiusScale: 0.99 },
+      { id: "FR", x:  0.845, y: 0.23, z:  1.475, steer: true,  axle: "front", radiusScale: 0.99 },
+      { id: "RL", x: -0.855, y: 0.23, z: -1.250, steer: false, axle: "rear",  radiusScale: 1.01 },
+      { id: "RR", x:  0.855, y: 0.23, z: -1.250, steer: false, axle: "rear",  radiusScale: 1.01 }
+    ],
+    desc: "Flagship 2026 Oregga GR GT! True 1:1 4,820 × 2,000 × 1,195 mm all-aluminum spaceframe with CFRP panels (1,750 kg), 650 PS / 850 Nm 4.0L Hot-Vee Twin-Turbo V8 Hybrid, 8-speed wet-clutch rear transaxle, 320+ km/h Hammerhead aero, massive fender extractor vents, boomerang full-width LED tail & quad exhausts!"
   }
 };
 
@@ -2188,7 +2216,7 @@ KK.TRAILERS = {
 KK.ensurePartsInitialized = function(vState) {
   if (!vState.parts || typeof vState.parts !== "object") vState.parts = {};
   const defaultBrand = (vState.vehicleId === "uaz452") ? "krasnyscrap"
-    : ((vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "gtr_r35") ? "kurogane"
+    : ((vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt") ? "kurogane"
       : ((vState.vehicleId === "rangerover" || vState.vehicleId === "humvee" || vState.vehicleId === "btr80" || vState.vehicleId === "maz537" || vState.vehicleId === "patrol_y61" || vState.vehicleId === "mega_cruiser" || vState.vehicleId === "lambo_tractor" || vState.vehicleId === "jeep_wrangler" || vState.vehicleId === "t72" || vState.vehicleId === "bm21" || vState.vehicleId === "shilka" || vState.vehicleId === "pzkpfw_140a4") ? "boreal" : "volgaworks"));
   for (const pid of Object.keys(KK.PARTS_CATALOG)) {
     if (!vState.parts[pid]) vState.parts[pid] = { brand: defaultBrand, hp: 100 };
@@ -2218,10 +2246,10 @@ KK.ensurePartsInitialized = function(vState) {
   if (typeof vState.health.headlightR !== "number") vState.health.headlightR = 100;
   if (!vState.tireCompound || !KK.TIRE_COMPOUNDS[vState.tireCompound]) {
     vState.tireCompound = (vState.upgrades && vState.upgrades.mudTires) ? "mud_terrain"
-      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "street_sport" : "all_terrain");
+      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "street_sport" : "all_terrain");
   }
   if (!vState.tireBrand || !KK.TIRE_BRANDS[vState.tireBrand]) {
-    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "kurogane"
+    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "kurogane"
       : ((vState.vehicleId === "btr80" || vState.vehicleId === "humvee" || vState.vehicleId === "mega_cruiser") ? "boreal" : "volgaworks");
   }
   if (vState.upgrades && typeof vState.upgrades.btrTurret === "undefined") vState.upgrades.btrTurret = false;

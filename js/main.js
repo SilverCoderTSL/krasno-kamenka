@@ -5824,6 +5824,10 @@ KK.Game = class Game {
     this.money -= tc.price;
     vs.tireCompound = compId;
     for (let i = 0; i < vs.tiresHP.length; i++) { vs.tiresHP[i] = 100; vs.blownTires[i] = false; }
+    if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
+    this.vehicleRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, vs, true);
+    this.vehicleRig.setCargoVisual(this.vehicle.cargoCount, this.vehicle.cargoType, this.vehicle.cargoStrapped);
+    this.scene.add(this.vehicleRig.root);
     this.audio.playCash();
     this._saveProgress();
     this.ui.renderGarage();

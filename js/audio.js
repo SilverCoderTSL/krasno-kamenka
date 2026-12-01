@@ -2539,6 +2539,20 @@ KK.AudioEngine = class AudioEngine {
         gainBoost: 1.48, highRpmRoar: 0.82
       };
     }
+    // 0D. 4.0L Oregga G40E Hot-Vee Twin-Turbo V8 Hybrid (2026 GR GT):
+    //     Menacing low-end 90° crossplane V8 growl -> ferocious GT3 race-car twin-turbo V8 roar + e-transaxle surge!
+    if (id === "toyota_g40e" || (engSpec && engSpec.isHybridV8)) {
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "triangle",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.253, overtoneMult: 2.505,
+        subLvl: 1.04, bodyLvl: 0.76, growlLvl: 0.62, overtoneLvl: 0.36,
+        formantBase: 245, formantSpan: 690, formantQ: 2.35, formantDb: 12.8,
+        filterBase: 215, filterMax: 1920, filterQ: 1.95,
+        wobbleWave: "sine", wobbleHz: 10.5, wobbleAmt: 0.28,
+        clatterLvl: 0.0, clatterHz: 1700, warmth: 15, airLvl: 0.145, popChance: 0.98, popDeep: true,
+        gainBoost: 1.42, highRpmRoar: 0.76, isHybridV8: true
+      };
+    }
     // 0C. 3.0L Hokura C30A-R DOHC VTEC V6 (1990 AXL-R Type-R): Cultured mid-engine V6 -> Razor-sharp VTEC high-cam scream >5,800 RPM!
     if (id === "hokura_c30a" || (engSpec && engSpec.isVtec)) {
       return {
@@ -2842,6 +2856,12 @@ KK.AudioEngine = class AudioEngine {
       // REWORKED TURBO / SUPERCHARGER: Distinct Blower Whine + Crisp Turbo Spool!
       // ----------------------------------------------------------------------
       const isTT = !!(engSpec.isTwinTurbo || hasTwinTurboUpgrade);
+      // GR GT Hybrid E-Transaxle high-tech motorsport inverter shimmer layered over the V8 twin-turbo!
+      if (ch.isHybridV8 && this.superchargerOsc && this.superchargerGain) {
+        const eHz = 420 + rpmNorm * 1480 + throttle * 240;
+        this.superchargerOsc.frequency.setTargetAtTime(eHz, t, 0.04);
+        this.superchargerGain.gain.setTargetAtTime((0.012 + throttle * 0.032 * (0.35 + rpmNorm * 0.65)) * volScale, t, 0.05);
+      }
       if (engSpec.id === "mdv16_diesel" && this.v16MasterG) {
         // v14.1P THUNDEROUS 1,600 HP V16 TANK DIESEL (Deep 26-82 Hz sub-rumble + saturated iron V16 roar + industrial turbine!)
         const v16Fund = 26 + rpmNorm * 56;
