@@ -9,13 +9,13 @@ KK.CockpitBuilder = {
   // Coordinate system: +Z = forward, +Y = up, +X = driver's LEFT, -X = driver's RIGHT
   CONFIGS: {
     // --- JDM SPORT / RALLY & EXOTIC SUPERCAR ARCHETYPE ---
-    gtr_r35:       { arch: "jdm",      rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, special: "r35_mfd" },
+    gtr_r35:       { arch: "jdm",      rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
     nsx_typer:     { arch: "jdm",      rhd: true,  beltY: 0.730, roofY: 1.11, seatZ: -0.02, yFloor: 0.34, cabW: 1.50, windZ: 0.62, windY: 0.91, windTilt: -0.98, special: "nsx_typer" },
-    gr_gt:         { arch: "jdm",      rhd: true,  beltY: 0.785, roofY: 1.13, seatZ: -0.26, yFloor: 0.34, cabW: 1.54, windZ: 0.44, windY: 0.95, windTilt: -1.00, special: "r35_mfd" },
-    toroferro_v10: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ: -0.04, yFloor: 0.50, cabW: 1.66, windZ: 0.68, windY: 1.11, windTilt: -0.96, special: "r35_mfd" },
-    toroferro_v12: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ:  0.02, yFloor: 0.50, cabW: 1.72, windZ: 0.78, windY: 1.11, windTilt: -0.98, special: "r35_mfd" },
-    wrx:           { arch: "jdm",      rhd: true,  beltY: 0.94, roofY: 1.46, seatZ: -0.02, yFloor: 0.56, cabW: 1.54, windZ: 0.60, windY: 1.20, windTilt: -0.78 },
-    evo:           { arch: "jdm",      rhd: true,  beltY: 0.92, roofY: 1.42, seatZ:  0.00, yFloor: 0.56, cabW: 1.54, windZ: 0.60, windY: 1.18, windTilt: -0.76 },
+    gr_gt:         { arch: "jdm",      rhd: true,  beltY: 0.785, roofY: 1.13, seatZ: -0.26, yFloor: 0.34, cabW: 1.54, windZ: 0.44, windY: 0.95, windTilt: -1.00, dashDrop: 0.145, dashBack: 0.08, special: "r35_mfd" },
+    toroferro_v10: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ: -0.04, yFloor: 0.50, cabW: 1.66, windZ: 0.68, windY: 1.11, windTilt: -0.96, dashDrop: 0.055, dashBack: 0.04, special: "r35_mfd" },
+    toroferro_v12: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ:  0.02, yFloor: 0.50, cabW: 1.72, windZ: 0.78, windY: 1.11, windTilt: -0.98, dashDrop: 0.055, dashBack: 0.04, special: "r35_mfd" },
+    wrx:           { arch: "jdm",      rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.04, yFloor: 0.44, cabW: 1.44, windZ: 0.58, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
+    evo:           { arch: "jdm",      rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.46, windZ: 0.60, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
 
     // --- OVERLAND & TRAIL 4x4 ARCHETYPE ---
     hilux:         { arch: "overland", rhd: true,  beltY: 1.00, roofY: 1.62, seatZ:  0.18, yFloor: 0.66, cabW: 1.64, windZ: 0.86, windY: 1.30, windTilt: -0.62 },
@@ -39,7 +39,7 @@ KK.CockpitBuilder = {
     t72:           { arch: "military", rhd: false, beltY: 1.54, roofY: 1.98, seatZ:  1.95, yFloor: 0.96, cabW: 1.76, windZ: 2.48, windY: 1.70, windTilt: -0.25, special: "t72_periscope" },
     bm21:          { arch: "soviet",   rhd: false, beltY: 1.92, roofY: 2.52, seatZ:  1.65, yFloor: 1.32, cabW: 2.04, windZ: 2.38, windY: 2.22, windTilt: -0.18 },
     shilka:        { arch: "military", rhd: false, beltY: 1.44, roofY: 1.88, seatZ:  1.80, yFloor: 0.92, cabW: 1.74, windZ: 2.32, windY: 1.62, windTilt: -0.25, special: "t72_periscope" },
-    porsche_dakar: { arch: "jdm",      rhd: false, beltY: 0.80, roofY: 1.21, seatZ: -0.12, yFloor: 0.36, cabW: 1.48, windZ: 0.56, windY: 1.00, windTilt: -0.94, special: "r35_mfd" },
+    porsche_dakar: { arch: "jdm",      rhd: false, beltY: 0.80, roofY: 1.21, seatZ: -0.12, yFloor: 0.36, cabW: 1.48, windZ: 0.56, windY: 1.00, windTilt: -0.94, dashDrop: 0.050, dashBack: 0.06, special: "r35_mfd" },
     toyota_coaster:{ arch: "overland", rhd: true,  beltY: 1.42, roofY: 2.52, seatZ:  2.42, yFloor: 0.98, cabW: 1.94, windZ: 3.18, windY: 1.98, windTilt: -0.18 },
     pzkpfw_140a4:  { arch: "military", rhd: false, beltY: 1.72, roofY: 2.22, seatZ: -1.60, yFloor: 1.05, cabW: 1.96, windZ: 1.95, windY: 1.92, windTilt: -0.22, special: "t72_periscope" },
 
@@ -879,7 +879,7 @@ KK.CockpitBuilder = {
     );
     floorPan.position.set(0, yF - 0.02, zC - 0.05); cockpitGrp.add(floorPan);
 
-    const dashZ = zC + 0.52, dashY = cfg.beltY - 0.05;
+    const dashZ = zC + 0.52 - (cfg.dashBack || 0), dashY = cfg.beltY - 0.05 - (cfg.dashDrop || 0);
     const isNsxR = (cfg.special === "nsx_typer");
     let gaugeSys = null;
     let shifterPivot = null;
@@ -1004,11 +1004,11 @@ KK.CockpitBuilder = {
       const pasBolster = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.055, 0.10), matRedAlcan);
       pasBolster.position.set(pasX, dashY - 0.07, dashZ - 0.02); cockpitGrp.add(pasBolster);
     } else {
-      const dashMain = new THREE.Mesh(new THREE.BoxGeometry(w * 0.94, 0.28, 0.42), matDash);
+      const dashMain = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, (cfg.dashDrop ? 0.20 : 0.28), (cfg.dashDrop ? 0.30 : 0.42)), matDash);
       dashMain.position.set(0, dashY, dashZ); cockpitGrp.add(dashMain);
       const trimStrip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.06, 0.44), matTrim);
       trimStrip.position.set(0, dashY + 0.02, dashZ - 0.01); cockpitGrp.add(trimStrip);
-      const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.22, 0.26), matDash);
+      const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.50, (cfg.dashDrop ? 0.16 : 0.22), (cfg.dashDrop ? 0.20 : 0.26)), matDash);
       binnacle.position.set(drvX, dashY + 0.14, dashZ - 0.06); cockpitGrp.add(binnacle);
 
       if (isLocal) {
@@ -1238,19 +1238,19 @@ KK.CockpitBuilder = {
       passengerGroups.push(pg);
     }
 
-    // 3D ANIMATED WINDSHIELD WIPERS
+    // 3D ANIMATED WINDSHIELD WIPERS (Mounted at cowl center-left & right so parked blades stay 100% INSIDE the windshield!)
     const wiperGroup = new THREE.Group();
-    wiperGroup.position.set(0, cfg.beltY + 0.04, cfg.windZ + 0.10);
+    wiperGroup.position.set(0, cfg.beltY + 0.015, cfg.windZ + 0.16);
     wiperGroup.rotation.x = cfg.windTilt;
     chassis.add(wiperGroup);
     const matWiper = new THREE.MeshLambertMaterial({ color: 0x14171a });
-    const wiperSpan = Math.min(0.56, w * 0.32);
+    const wiperSpan = Math.min(0.42, w * 0.25);
     const makeWiper = (px) => {
-      const piv = new THREE.Group(); piv.position.set(px, 0, 0.04);
-      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.025, wiperSpan, 0.022), matWiper);
+      const piv = new THREE.Group(); piv.position.set(px, 0, 0.02);
+      const blade = new THREE.Mesh(new THREE.BoxGeometry(0.022, wiperSpan, 0.018), matWiper);
       blade.position.y = wiperSpan * 0.5; piv.add(blade); wiperGroup.add(piv); return piv;
     };
-    const wiperL = makeWiper(w * 0.22), wiperR = makeWiper(-w * 0.22);
+    const wiperL = makeWiper(0.03), wiperR = makeWiper(-w * 0.28);
 
     // Find per-vehicle form-fitting glass material & meshes attached to chassis hollow body (no shared global mutation!)
     let localFormGlassMat = null;
@@ -1302,7 +1302,7 @@ KK.CockpitBuilder = {
         }
         if (state.wipersOn) this.wiperPhase += dt * 4.2;
         else this.wiperPhase += (0 - (this.wiperPhase % (Math.PI * 2))) * Math.min(1, dt * 6);
-        const sweep = state.wipersOn ? (Math.sin(this.wiperPhase) * 0.85 - 0.15) : -1.25;
+        const sweep = state.wipersOn ? (Math.sin(this.wiperPhase) * 0.82 - 0.58) : -1.42;
         wiperL.rotation.z = sweep; wiperR.rotation.z = sweep;
         if (nsxShiftLedMat) {
           const r = state.rpm || 0;

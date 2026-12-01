@@ -596,7 +596,9 @@ KK.RIM_STYLES = {
 KK.getDefaultRimStyle = function(vid) {
   if (vid === "kamaz" || vid === "ural" || vid === "maz537" || vid === "btr80" || vid === "komodo_std" || vid === "komodo_recon" || vid === "komodo_turret" || vid === "uaz_buhanka" || vid === "lc79") return "steel_mil";
   if (vid === "gtr_r35" || vid === "gr_gt") return "split_y10";
-  if (vid === "supra" || vid === "evo" || vid === "wrx") return "te37";
+  if (vid === "wrx") return "ce28n";
+  if (vid === "evo") return "sport5";
+  if (vid === "supra") return "te37";
   if (vid === "porsche_dakar") return "split_y10";
   if (vid === "audi_quattro") return "turbofan";
   if (vid === "bmw_e39" || vid === "camry") return "mesh";
@@ -1121,44 +1123,44 @@ KK.VEHICLES = {
     desc: "204 HP / 500 Nm 1GD-FTV 6-speed pickup with planted IFS coilovers & factory rear diff-lock."
   },
   wrx: {
-    id: "wrx", brand: "subaru", name: "2005 Sabeeru Boxer STI", category: "AWD Rally Express Legend",
+    id: "wrx", brand: "subaru", name: "2004 Sabeeru Boxer STI (GDB)", category: "AWD Rally Express Legend",
     suspensionType: "Inverted Rally Struts w/ Symmetrical AWD Gravel Spec",
     price: 26500, color: "#1546b8", accentColor: "#d4af37", massKg: 1470, cargoSlots: 2, enclosedCargo: true,
-    bodyLen: 4.46, bodyWidth: 1.80, bodyHeight: 1.38, cogOffsetY: 0.14, intakeHeight: 0.84,
+    bodyLen: 4.415, bodyWidth: 1.74, bodyHeight: 1.44, cogOffsetY: 0.08, intakeHeight: 0.84,
     fuelCapacity: 60, stockEngineId: "subaru_ej257",
     compatibleEngines: ["subaru_ej257", "mitsu_4g63t", "toyota_2jz"],
     driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 3.90, defaultGears: [3.63, 2.37, 1.76, 1.34, 0.97, 0.76],
-    wheelRadius: 0.36, wheelWidth: 0.26, restLength: 0.38, maxTravel: 0.32,
-    baseSpringK: 44000, baseDamperC: 5800, baseAntiRoll: 13500, maxSteerDeg: 50, agileSteer: true, brakeForce: 26000,
-    bedOffset: { x: 0, y: 0.65, z: -1.30 },
+    wheelRadius: 0.325, wheelWidth: 0.235, restLength: 0.35, maxTravel: 0.26,
+    baseSpringK: 44000, baseDamperC: 5800, baseAntiRoll: 15500, maxSteerDeg: 48, agileSteer: true, brakeForce: 28000,
+    bedOffset: { x: 0, y: 0.62, z: -1.25 },
     wheels: [
-      { id: "FL", x: -0.90, y: 0.25, z:  1.32, steer: true,  axle: "front" },
-      { id: "FR", x:  0.90, y: 0.25, z:  1.32, steer: true,  axle: "front" },
-      { id: "RL", x: -0.90, y: 0.25, z: -1.28, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.90, y: 0.25, z: -1.28, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.745, y: 0.22, z:  1.300, steer: true,  axle: "front" },
+      { id: "FR", x:  0.745, y: 0.22, z:  1.300, steer: true,  axle: "front" },
+      { id: "RL", x: -0.745, y: 0.22, z: -1.225, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.745, y: 0.22, z: -1.225, steer: false, axle: "rear"  }
     ],
-    desc: "305 HP EJ257 Boxer Turbo w/ anti-lag pops, gold 5-spoke rally wheels, big hood scoop & STI wing!"
+    desc: "True 1:1 2004 GDB Blobeye Boxer STI! 4,415 × 1,740 × 1,440 mm (1,470 kg), 305 HP EJ257 Boxer Turbo w/ UEL rumble & anti-lag pops, gold 10-spoke BBS wheels, giant hood scoop & tall STI rally wing!"
   },
   evo: {
-    id: "evo", brand: "mitsubishi", name: "2006 Molibition Revolution IX", category: "AWD Tarmac & Gravel Weapon",
+    id: "evo", brand: "mitsubishi", name: "2005 Molibition Revolution IX (CT9A)", category: "AWD Tarmac & Gravel Weapon",
     suspensionType: "Bilstein Rally Coilovers + Active Yaw Control (AYC)",
-    price: 28500, color: "#c91c22", accentColor: "#1a1d22", massKg: 1440, cargoSlots: 2, enclosedCargo: true,
-    bodyLen: 4.49, bodyWidth: 1.82, bodyHeight: 1.36, cogOffsetY: 0.13, intakeHeight: 0.82,
+    price: 28500, color: "#edf0f5", accentColor: "#1a1d22", massKg: 1440, cargoSlots: 2, enclosedCargo: true,
+    bodyLen: 4.49, bodyWidth: 1.77, bodyHeight: 1.45, cogOffsetY: 0.07, intakeHeight: 0.84,
     fuelCapacity: 58, stockEngineId: "mitsu_4g63t",
     compatibleEngines: ["mitsu_4g63t", "subaru_ej257", "toyota_2jz"],
     driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 4.53, defaultGears: [2.93, 1.95, 1.41, 1.03, 0.72],
-    wheelRadius: 0.36, wheelWidth: 0.27, restLength: 0.37, maxTravel: 0.31,
-    baseSpringK: 48500, baseDamperC: 6400, baseAntiRoll: 15200, maxSteerDeg: 52, agileSteer: true, brakeForce: 27500,
-    bedOffset: { x: 0, y: 0.65, z: -1.32 },
+    wheelRadius: 0.330, wheelWidth: 0.245, restLength: 0.35, maxTravel: 0.25,
+    baseSpringK: 48500, baseDamperC: 6400, baseAntiRoll: 16800, maxSteerDeg: 50, agileSteer: true, brakeForce: 29500,
+    bedOffset: { x: 0, y: 0.62, z: -1.28 },
     wheels: [
-      { id: "FL", x: -0.91, y: 0.25, z:  1.34, steer: true,  axle: "front" },
-      { id: "FR", x:  0.91, y: 0.25, z:  1.34, steer: true,  axle: "front" },
-      { id: "RL", x: -0.91, y: 0.25, z: -1.30, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.91, y: 0.25, z: -1.30, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.755, y: 0.22, z:  1.345, steer: true,  axle: "front" },
+      { id: "FR", x:  0.755, y: 0.22, z:  1.345, steer: true,  axle: "front" },
+      { id: "RL", x: -0.755, y: 0.22, z: -1.280, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.755, y: 0.22, z: -1.280, steer: false, axle: "rear"  }
     ],
-    desc: "295 HP 7,600 RPM 4G63T turbo screamer with razor-sharp turn-in, vented hood & carbon Revolution wing!"
+    desc: "True 1:1 CT9A Revolution VIII/IX! 4,490 × 1,770 × 1,450 mm (1,440 kg), 7,600 RPM 4G63T turbo screamer, massive FMIC nose mouth, vented aluminum hood, Altezza clear tail pods & carbon Revolution wing!"
   },
   lc79: {
     id: "lc79", brand: "toyota", name: "Oregga Frontier 79 Pickup", category: "Heavy-Duty Solid-Axle Legend",
