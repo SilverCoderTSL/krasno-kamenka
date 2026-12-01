@@ -1007,7 +1007,8 @@ KK.LanNetwork = class LanNetwork {
     const isDirectP2P = (
       t === "player_state" || t === "weapon_fire" || t === "cannon_fire" ||
       t === "armor_hit_ack" || t === "plane_flare" || t === "police_sync" ||
-      t === "skinwalker_sync" || t === "car_bump" || t === "lwr_ping"
+      t === "skinwalker_sync" || t === "car_bump" || t === "lwr_ping" ||
+      t === "cash_transfer" || t === "cash_ack" || t === "friend_notify"
     );
 
     const allowDrop = isVolatile && !msg._noDrop;
@@ -1181,12 +1182,20 @@ KK.LanNetwork = class LanNetwork {
       case "skinwalker_repel":
         if (msg.ownerPeerId === this.peerId && this.cb.onSkinwalkerRepel) this.cb.onSkinwalkerRepel(msg);
         break;
-      case "cash_transfer":
-        if (msg.targetPeerId === this.peerId && this.cb.onCashTransfer) this.cb.onCashTransfer(msg);
+      case "cash_transfer": {
+        const myCsL = String(this.callsign || "").trim().toLowerCase();
+        const tgtCsL = String(msg.targetCallsign || "").trim().toLowerCase();
+        const isForMe = (msg.targetPeerId === this.peerId) || (!!myCsL && !!tgtCsL && myCsL === tgtCsL && msg.peerId !== this.peerId);
+        if (isForMe && this.cb.onCashTransfer) this.cb.onCashTransfer(msg);
         break;
-      case "cash_ack":
-        if (msg.targetPeerId === this.peerId && this.cb.onCashAck) this.cb.onCashAck(msg);
+      }
+      case "cash_ack": {
+        const myCsL = String(this.callsign || "").trim().toLowerCase();
+        const tgtCsL = String(msg.targetCallsign || "").trim().toLowerCase();
+        const isForMe = (msg.targetPeerId === this.peerId) || (!!myCsL && !!tgtCsL && myCsL === tgtCsL && msg.peerId !== this.peerId);
+        if (isForMe && this.cb.onCashAck) this.cb.onCashAck(msg);
         break;
+      }
       case "friend_notify":
         if (msg.targetPeerId === this.peerId && this.cb.onFriendNotify) this.cb.onFriendNotify(msg);
         break;

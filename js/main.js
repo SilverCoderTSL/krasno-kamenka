@@ -487,22 +487,39 @@ KK.Game = class Game {
       onCashTransfer: (msg) => {
         const amt = Math.floor(Number(msg.amount) || 0);
         if (amt < 1000) return;
-        this.money += amt;
-        if (this.audio) this.audio.playCash();
-        this._saveProgress(true);
-        if (msg.txId && msg.peerId && this.network) {
-          this.network.send({ type: "cash_ack", targetPeerId: msg.peerId, txId: msg.txId, receiverCallsign: this.network.callsign, amount: amt });
+        if (!this._seenCashTx) this._seenCashTx = new Set();
+        const alreadyCredited = !!(msg.txId && this._seenCashTx.has(msg.txId));
+        if (!alreadyCredited) {
+          if (msg.txId) {
+            this._seenCashTx.add(msg.txId);
+            if (this._seenCashTx.size > 200) { const first = this._seenCashTx.values().next().value; this._seenCashTx.delete(first); }
+          }
+          this.money += amt;
+          if (this.audio) this.audio.playCash();
+          this._saveProgress(true);
+          const from = msg.senderCallsign || "A comrade";
+          this.ui.toast(`RECEIVED $${amt.toLocaleString()} from ${from}!`);
+          this.ui.addChatLine("BANK", `${from} sent you $${amt.toLocaleString()}!`, true);
+          if (this.ui.activeModal === "players") this.ui.renderOnlinePlayers();
         }
-        const from = msg.senderCallsign || "A comrade";
-        this.ui.toast(`RECEIVED $${amt.toLocaleString()} from ${from}!`);
-        this.ui.addChatLine("BANK", `${from} sent you $${amt.toLocaleString()}!`, true);
-        if (this.ui.activeModal === "players") this.ui.renderOnlinePlayers();
+        if (msg.txId && msg.peerId && this.network) {
+          this.network.send({
+            type: "cash_ack",
+            targetPeerId: msg.peerId,
+            targetCallsign: msg.senderCallsign || "",
+            txId: msg.txId,
+            receiverCallsign: this.network.callsign,
+            amount: amt
+          });
+        }
       },
       onCashAck: (msg) => {
         if (!msg || !msg.txId || !this._pendingCashTx) return;
         const tx = this._pendingCashTx.get(msg.txId);
         if (tx) {
           clearTimeout(tx.timer);
+          if (tx.retry1) clearTimeout(tx.retry1);
+          if (tx.retry2) clearTimeout(tx.retry2);
           this._pendingCashTx.delete(msg.txId);
           this.ui.toast(`✓ CONFIRMED: ${msg.receiverCallsign || tx.callsign} received $${tx.amt.toLocaleString()}!`);
         }
@@ -7638,23 +7655,32 @@ KK.Game = class Game {
     this.money -= amt;
     if (this.audio) this.audio.playCash();
     this._saveProgress(true);
+    const pkt = {
+      type: "cash_transfer",
+      txId,
+      targetPeerId: peerId,
+      targetCallsign: callsign || "",
+      senderCallsign: this.network.callsign,
+      amount: amt
+    };
+    const retry1 = setTimeout(() => {
+      if (this._pendingCashTx && this._pendingCashTx.has(txId) && this.network) this.network.send(pkt);
+    }, 1800);
+    const retry2 = setTimeout(() => {
+      if (this._pendingCashTx && this._pendingCashTx.has(txId) && this.network) this.network.send(pkt);
+    }, 4500);
     const timer = setTimeout(() => {
+      clearTimeout(retry1); clearTimeout(retry2);
       if (this._pendingCashTx && this._pendingCashTx.has(txId)) {
         this._pendingCashTx.delete(txId);
         this.money += amt;
         this._saveProgress(true);
-        this.ui.toast(`Transfer to ${callsign || peerId} unconfirmed (older client or dropped relay) — refunded $${amt.toLocaleString()}!`, true);
+        this.ui.toast(`Transfer to ${callsign || peerId} timed out (player offline or left room) — refunded $${amt.toLocaleString()}!`, true);
         if (this.ui.activeModal === "players") this.ui.renderOnlinePlayers();
       }
-    }, 4500);
-    this._pendingCashTx.set(txId, { amt, callsign: callsign || peerId, timer });
-    this.network.send({
-      type: "cash_transfer",
-      txId,
-      targetPeerId: peerId,
-      senderCallsign: this.network.callsign,
-      amount: amt
-    });
+    }, 9500);
+    this._pendingCashTx.set(txId, { amt, callsign: callsign || peerId, timer, retry1, retry2 });
+    this.network.send(pkt);
     this.ui.toast(`Wiring $${amt.toLocaleString()} to ${callsign || peerId}...`);
     this.ui.addChatLine("BANK", `Wired $${amt.toLocaleString()} to ${callsign || peerId}.`, true);
     if (this.ui.activeModal === "players") this.ui.renderOnlinePlayers();
@@ -8864,6 +8890,31 @@ KK.Game = class Game {
 
     // Throttled zero-allocation 3D wheel dust / mud / sand / snow spray!
     this.particles.emitWheelSpray(this.vehicle.wheels, this.vehicle, this.weather.weather, dt);
+      // Realistic Exhaust Smoke emitted strictly from the ACTUAL 3D exhaust tips (never car center!)
+      if (this.vehicle.engineRunning && this.vehicleRig && this.vehicleRig.getExhaustWorldTips && !this.vehicle.spec.isTracked) {
+        this._exhSmokeAcc = (this._exhSmokeAcc || 0) + dt * (this.vehicle.throttle > 0.25 ? 16 : 6);
+        if (this._exhSmokeAcc >= 1.0) {
+          this._exhSmokeAcc = 0;
+          const tipsW = this.vehicleRig.getExhaustWorldTips(this.world);
+          const engSp = KK.ENGINES[this.vehicle.vState.engineId];
+          const isDsl = !!(engSp && engSp.fuelType === "diesel");
+          const thr = this.vehicle.throttle || 0;
+          const isCold = (this.weather && (this.weather.weather === "snow" || this.weather.weather === "blizzard"));
+          if (tipsW && tipsW.length > 0 && (isDsl || isCold || thr > 0.35)) {
+            const tp = tipsW[Math.floor(Math.random() * tipsW.length)];
+            const dark = isDsl ? (0.14 + (1 - thr) * 0.18) : (isCold ? 0.82 : 0.62);
+            const spd = 2.0 + thr * 4.5;
+            this.particles.emitRGB(
+              tp.x, tp.y, tp.z,
+              tp.dir.x * spd + (Math.random() - 0.5) * 0.4,
+              0.35 + Math.random() * 0.45,
+              tp.dir.z * spd + (Math.random() - 0.5) * 0.4,
+              dark, dark, dark + 0.03,
+              isDsl ? (0.48 + thr * 0.35) : 0.36, 0.35, isDsl ? 1.85 : 1.15
+            );
+          }
+        }
+      }
 
     for (const ev of this.vehicle.consumeEvents()) {
       if (ev.kind === "toast") this.ui.toast(ev.data, true);
@@ -8874,7 +8925,15 @@ KK.Game = class Game {
       }
       else if (ev.kind === "backfire") {
         this.audio.playBackfire();
-        this.particles.emitBackfire(ev.data.pos.x, ev.data.pos.y, ev.data.pos.z, ev.data.backDir);
+        const tipsW = (this.vehicleRig && this.vehicleRig.getExhaustWorldTips) ? this.vehicleRig.getExhaustWorldTips(this.world) : null;
+        if (tipsW && tipsW.length > 0) {
+          for (let ti = 0; ti < tipsW.length; ti++) {
+            const tp = tipsW[ti];
+            this.particles.emitBackfire(tp.x, tp.y, tp.z, tp.dir);
+          }
+        } else {
+          this.particles.emitBackfire(ev.data.pos.x, ev.data.pos.y, ev.data.pos.z, ev.data.backDir);
+        }
       }
       else if (ev.kind === "fence_break") {
         if (ev.data.isMetal) this.audio.playImpact(0.55); else this.audio.playWoodSnap();
@@ -11417,6 +11476,11 @@ KK.Game = class Game {
         eyeBase.copy(this.vehicleRig.cockpit.eyeLocal);
       } else {
         eyeBase.set(0, this.vehicle.spec.bodyHeight * 0.72, 0.1);
+      }
+      // Dynamic roof ceiling guard: driver camera ALWAYS stays safely under the actual 3D roof mesh (zero clipping!)
+      if (this.vehicleRig && typeof this.vehicleRig.detectedRoofY === "number") {
+        const maxEyeY = this.vehicleRig.detectedRoofY - 0.145;
+        if (eyeBase.y > maxEyeY) eyeBase.y = maxEyeY;
       }
       eyeBase.y += chassisLiftY;
       const eyePos = eyeBase.applyQuaternion(this.vehicle.quat).add(focusLocal);

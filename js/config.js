@@ -597,7 +597,8 @@ KK.getDefaultRimStyle = function(vid) {
   if (vid === "kamaz" || vid === "ural" || vid === "maz537" || vid === "btr80" || vid === "komodo_std" || vid === "komodo_recon" || vid === "komodo_turret" || vid === "uaz_buhanka" || vid === "lc79") return "steel_mil";
   if (vid === "gtr_r35" || vid === "gr_gt") return "split_y10";
   if (vid === "supra" || vid === "evo" || vid === "wrx") return "te37";
-  if (vid === "porsche_dakar" || vid === "audi_quattro") return "turbofan";
+  if (vid === "porsche_dakar") return "split_y10";
+  if (vid === "audi_quattro") return "turbofan";
   if (vid === "bmw_e39" || vid === "camry") return "mesh";
   return "sport5";
 };
@@ -1030,7 +1031,7 @@ KK.ENGINES = {
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.68, bodyLvl: 0.58, growlLvl: 0.42, filterBase: 220, filterMax: 1850, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.085, warmth: 8 }
   },
   toyota_g40e: {
-    id: "toyota_g40e", name: "4.0L Oregga G40E Hot-Vee TT V8 Hybrid (GR GT Factory)", layout: "4.0L 90° Hot-Vee Twin-Turbo V8 + E-Transaxle",
+    id: "toyota_g40e", name: "4.0L Oregga G40E Hot-Vee TT V8 Hybrid (GG-T Factory)", layout: "4.0L 90° Hot-Vee Twin-Turbo V8 + E-Transaxle",
     price: 58000, fuelType: "petrol", stockHp: 650, baseTorqueNm: 850,
     peakTorqueRpm: 4400, redlineRpm: 8000, idleRpm: 760, basePitch: 0.72, heatRate: 0.90,
     throttleResp: 17.0, stockTurbo: true, stockBoostPsi: 19, antiLag: true, isTwinTurbo: true, isHybridV8: true,
@@ -1492,24 +1493,25 @@ KK.VEHICLES = {
     desc: "Salvaged from the secret Western Air-Defense Bunker & restored by Buttons! Quad-23mm AZP-23 Autocannon Shredder + Active 360° 1RL33 Moving-Target Cryptid & Tornado Radar [G] + FLIR Thermal [Z]!"
   },
   porsche_dakar: {
-    id: "porsche_dakar", brand: "porsche", name: "Grandektov Donneripp GTD Dakar", category: "Lifted Twin-Turbo AWD Rally Icon",
-    suspensionType: "High-Clearance Rally Coilover Double-Wishbone + Rear-Axle Steer",
-    price: 78000, color: "#eef2f5", accentColor: "#143466", massKg: 1605, cargoSlots: 2, enclosedCargo: true,
-    bodyLen: 4.53, bodyWidth: 1.87, bodyHeight: 1.38, cogOffsetY: 0.04, intakeHeight: 1.02,
-    fuelCapacity: 90, stockEngineId: "porsche_f6_tt",
-    compatibleEngines: ["porsche_f6_tt", "nissan_vr38", "subaru_ej257"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
-    defaultFinalDrive: 3.72, defaultGears: [3.42, 2.15, 1.50, 1.12, 0.88, 0.72, 0.60],
-    wheelRadius: 0.37, wheelWidth: 0.29, restLength: 0.42, maxTravel: 0.36,
-    baseSpringK: 42000, baseDamperC: 5100, baseAntiRoll: 15500, maxSteerDeg: 38, agileSteer: true, brakeForce: 28000,
-    bedOffset: { x: 0, y: 0.92, z: -0.9 },
+    id: "porsche_dakar", brand: "porsche", name: "Grandektov Donneripp 992 GT3", category: "Track-Bred Rear-Engine Flat-6 Icon",
+    suspensionType: "Motorsport Double-Wishbone PASM Coilovers + Rear-Axle Steer",
+    price: 168000, color: "#f0f3f7", accentColor: "#14181e", massKg: 1479, cargoSlots: 1, enclosedCargo: true,
+    rearEngine: true,
+    bodyLen: 4.57, bodyWidth: 1.852, bodyHeight: 1.279, cogOffsetY: -0.18, intakeHeight: 0.92,
+    fuelCapacity: 64, stockEngineId: "porsche_f6_tt",
+    compatibleEngines: ["porsche_f6_tt", "nissan_vr38", "toyota_g40e", "toro_v10"],
+    driveType: "AWD_FULL", defaultDriveMode: "2H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
+    defaultFinalDrive: 3.72, defaultGears: [3.65, 2.32, 1.65, 1.26, 1.00, 0.82, 0.68],
+    wheelRadius: 0.352, wheelWidth: 0.28, restLength: 0.34, maxTravel: 0.22,
+    baseSpringK: 54000, baseDamperC: 6400, baseAntiRoll: 21500, maxSteerDeg: 40, agileSteer: true, brakeForce: 36000, aeroDrag: 0.29,
+    bedOffset: { x: 0, y: 0.64, z: -0.95 },
     wheels: [
-      { id: "FL", x: -0.92, y: 0.14, z:  1.34, steer: true,  steerScale:  1.00, axle: "front" },
-      { id: "FR", x:  0.92, y: 0.14, z:  1.34, steer: true,  steerScale:  1.00, axle: "front" },
-      { id: "RL", x: -0.95, y: 0.14, z: -1.16, steer: true,  steerScale: -0.18, axle: "rear"  },
-      { id: "RR", x:  0.95, y: 0.14, z: -1.16, steer: true,  steerScale: -0.18, axle: "rear"  }
+      { id: "FL", x: -0.765, y: 0.22, z:  1.250, steer: true,  steerScale:  1.00, axle: "front", radiusScale: 0.975 },
+      { id: "FR", x:  0.765, y: 0.22, z:  1.250, steer: true,  steerScale:  1.00, axle: "front", radiusScale: 0.975 },
+      { id: "RL", x: -0.785, y: 0.22, z: -1.207, steer: true,  steerScale: -0.18, axle: "rear",  radiusScale: 1.025 },
+      { id: "RR", x:  0.785, y: 0.22, z: -1.207, steer: true,  steerScale: -0.18, axle: "rear",  radiusScale: 1.025 }
     ],
-    desc: "Factory-lifted Donneripp GTD Dakar desert & taiga rally missile! 480 HP twin-turbo flat-6, high-clearance rally dampers, roof expedition basket & razor-sharp gravel poise!"
+    desc: "True 1:1 992.2 Donneripp GT3! 4,570 × 1,852 × 1,279 mm (1,479 kg), screaming 9,000 RPM rear-mounted flat-6, swan-neck GT3 carbon wing, twin hood nostrils, Matrix LED frog-eye headlights, center-exit twin exhausts & staggered 20/21-inch bronze centerlock forged wheels!"
   },
   toyota_coaster: {
     id: "toyota_coaster", brand: "nissan", name: "Travolt Bis 4.2D Expedition Bus", category: "Long-Wheelbase Commercial Minibus",
@@ -1737,7 +1739,7 @@ KK.VEHICLES = {
     desc: "Dev-Exclusive 1991 Hokura AXL-R Type-R (NA1) in Formula Red! 4.42m × 1.81m × 1.17m aluminum monocoque (1,230 kg), screaming 8,400 RPM mid-rear 3.0L C30A-R DOHC VTEC V6, motorized pop-up headlights, Championship White 5-spoke forged wheels, full-width smoked rear light bar & bespoke fighter-jet Type-R cockpit!"
   },
   gr_gt: {
-    id: "gr_gt", brand: "toyota", name: "2026 Oregga GR GT (4.0L TT V8 Hybrid)", category: "Flagship Front-Mid-Engine V8 Supercar",
+    id: "gr_gt", brand: "toyota", name: "2026 Oregga GG-T (4.0L TT V8 Hybrid)", category: "Flagship Front-Mid-Engine V8 Supercar",
     suspensionType: "Low-Mount Forged Double-Wishbone + Carbon-Ceramic Brembos",
     price: 235000, color: "#565c66", accentColor: "#d91822", massKg: 1750, cargoSlots: 1, enclosedCargo: true,
     agileSteer: true,
@@ -1755,7 +1757,7 @@ KK.VEHICLES = {
       { id: "RL", x: -0.855, y: 0.23, z: -1.250, steer: false, axle: "rear",  radiusScale: 1.01 },
       { id: "RR", x:  0.855, y: 0.23, z: -1.250, steer: false, axle: "rear",  radiusScale: 1.01 }
     ],
-    desc: "Flagship 2026 Oregga GR GT! True 1:1 4,820 × 2,000 × 1,195 mm all-aluminum spaceframe with CFRP panels (1,750 kg), 650 PS / 850 Nm 4.0L Hot-Vee Twin-Turbo V8 Hybrid, 8-speed wet-clutch rear transaxle, 320+ km/h Hammerhead aero, massive fender extractor vents, boomerang full-width LED tail & quad exhausts!"
+    desc: "Flagship 2026 Oregga GG-T! True 1:1 4,820 × 2,000 × 1,195 mm all-aluminum spaceframe with CFRP panels (1,750 kg), 650 PS / 850 Nm 4.0L Hot-Vee Twin-Turbo V8 Hybrid, 8-speed wet-clutch rear transaxle, 320+ km/h Hammerhead aero, massive fender extractor vents, boomerang full-width LED tail & quad exhausts!"
   }
 };
 
@@ -2246,10 +2248,10 @@ KK.ensurePartsInitialized = function(vState) {
   if (typeof vState.health.headlightR !== "number") vState.health.headlightR = 100;
   if (!vState.tireCompound || !KK.TIRE_COMPOUNDS[vState.tireCompound]) {
     vState.tireCompound = (vState.upgrades && vState.upgrades.mudTires) ? "mud_terrain"
-      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "street_sport" : "all_terrain");
+      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "street_sport" : "all_terrain");
   }
   if (!vState.tireBrand || !KK.TIRE_BRANDS[vState.tireBrand]) {
-    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "kurogane"
+    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "kurogane"
       : ((vState.vehicleId === "btr80" || vState.vehicleId === "humvee" || vState.vehicleId === "mega_cruiser") ? "boreal" : "volgaworks");
   }
   if (vState.upgrades && typeof vState.upgrades.btrTurret === "undefined") vState.upgrades.btrTurret = false;

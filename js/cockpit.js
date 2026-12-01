@@ -39,7 +39,7 @@ KK.CockpitBuilder = {
     t72:           { arch: "military", rhd: false, beltY: 1.54, roofY: 1.98, seatZ:  1.95, yFloor: 0.96, cabW: 1.76, windZ: 2.48, windY: 1.70, windTilt: -0.25, special: "t72_periscope" },
     bm21:          { arch: "soviet",   rhd: false, beltY: 1.92, roofY: 2.52, seatZ:  1.65, yFloor: 1.32, cabW: 2.04, windZ: 2.38, windY: 2.22, windTilt: -0.18 },
     shilka:        { arch: "military", rhd: false, beltY: 1.44, roofY: 1.88, seatZ:  1.80, yFloor: 0.92, cabW: 1.74, windZ: 2.32, windY: 1.62, windTilt: -0.25, special: "t72_periscope" },
-    porsche_dakar: { arch: "jdm",      rhd: false, beltY: 0.94, roofY: 1.34, seatZ: -0.10, yFloor: 0.56, cabW: 1.64, windZ: 0.72, windY: 1.14, windTilt: -0.58 },
+    porsche_dakar: { arch: "jdm",      rhd: false, beltY: 0.80, roofY: 1.21, seatZ: -0.12, yFloor: 0.36, cabW: 1.48, windZ: 0.56, windY: 1.00, windTilt: -0.94, special: "r35_mfd" },
     toyota_coaster:{ arch: "overland", rhd: true,  beltY: 1.42, roofY: 2.52, seatZ:  2.42, yFloor: 0.98, cabW: 1.94, windZ: 3.18, windY: 1.98, windTilt: -0.18 },
     pzkpfw_140a4:  { arch: "military", rhd: false, beltY: 1.72, roofY: 2.22, seatZ: -1.60, yFloor: 1.05, cabW: 1.96, windZ: 1.95, windY: 1.92, windTilt: -0.22, special: "t72_periscope" },
 
@@ -900,28 +900,29 @@ KK.CockpitBuilder = {
       const matRedGlow   = new THREE.MeshBasicMaterial({ color: 0xff2233 });
       nsxShiftLedMat     = new THREE.MeshBasicMaterial({ color: 0x2a1416 });
 
-      // 1. Low-Slung Fighter-Jet Suede Dashboard + Red Double-Stitch Accent Strip
-      // (Placed cleanly forward at dashZ + 0.14 so it NEVER obstructs the waterfall console, LCD, dials, or gauges!)
-      const dashBase = new THREE.Mesh(new THREE.BoxGeometry(w * 0.94, 0.19, 0.28), matSuede);
-      dashBase.position.set(0, dashY - 0.01, dashZ + 0.14); cockpitGrp.add(dashBase);
-      const dashCowl = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.036, 0.26), matCarbonIn);
-      dashCowl.position.set(0, dashY + 0.088, dashZ + 0.14); cockpitGrp.add(dashCowl);
-      const redStitch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.014, 0.018), matRedAlcan);
-      redStitch.position.set(0, dashY + 0.072, dashZ - 0.005); cockpitGrp.add(redStitch);
+      // 1. Ultra-Low Fighter-Jet NA1 Suede Dashboard (tucked cleanly INSIDE windshield with wide clear view over the hood!)
+      const nDashY = dashY - 0.135;
+      const nDashZ = dashZ - 0.04;
+      const dashBase = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.13, 0.22), matSuede);
+      dashBase.position.set(0, nDashY, nDashZ + 0.08); cockpitGrp.add(dashBase);
+      const dashCowl = new THREE.Mesh(new THREE.BoxGeometry(w * 0.90, 0.026, 0.20), matCarbonIn);
+      dashCowl.position.set(0, nDashY + 0.068, nDashZ + 0.07); cockpitGrp.add(dashCowl);
+      const redStitch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.90, 0.012, 0.016), matRedAlcan);
+      redStitch.position.set(0, nDashY + 0.056, nDashZ - 0.032); cockpitGrp.add(redStitch);
 
-      // Driver-side sculpted wide 1990 gauge hood + top LED VTEC shift bar (100% unobstructed view!)
-      const nsxBinnacle = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.19, 0.16), matSuede);
-      nsxBinnacle.position.set(drvX, dashY + 0.125, dashZ + 0.02); cockpitGrp.add(nsxBinnacle);
-      const nsxHoodLip = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.02, 0.07), matCarbonIn);
-      nsxHoodLip.position.set(drvX, dashY + 0.22, dashZ - 0.05); cockpitGrp.add(nsxHoodLip);
-      const shiftBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.016, 0.018), nsxShiftLedMat);
-      shiftBar.position.set(drvX, dashY + 0.232, dashZ - 0.082); cockpitGrp.add(shiftBar);
+      // Compact low-profile driver gauge binnacle + top LED VTEC shift bar (clear sightline straight over the nose!)
+      const nsxBinnacle = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.125, 0.14), matSuede);
+      nsxBinnacle.position.set(drvX, nDashY + 0.095, nDashZ + 0.01); cockpitGrp.add(nsxBinnacle);
+      const nsxHoodLip = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.016, 0.06), matCarbonIn);
+      nsxHoodLip.position.set(drvX, nDashY + 0.160, nDashZ - 0.045); cockpitGrp.add(nsxHoodLip);
+      const shiftBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.014, 0.016), nsxShiftLedMat);
+      shiftBar.position.set(drvX, nDashY + 0.172, nDashZ - 0.068); cockpitGrp.add(shiftBar);
 
       if (isLocal) {
         gaugeSys = this._createNsxGaugeCanvas();
-        const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.51, 0.17), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
-        gPlane.position.set(drvX, dashY + 0.125, dashZ - 0.068);
-        gPlane.rotation.y = Math.PI; gPlane.rotation.x = 0.12;
+        const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.115), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
+        gPlane.position.set(drvX, nDashY + 0.095, nDashZ - 0.064);
+        gPlane.rotation.y = Math.PI; gPlane.rotation.x = 0.10;
         cockpitGrp.add(gPlane);
       }
 
@@ -1097,7 +1098,7 @@ KK.CockpitBuilder = {
     // ROTATING 3D STEERING WHEEL
     const steerRadius = isNsxR ? 0.142 : ((arch === "soviet" || cfg.special === "tractor") ? 0.21 : (arch === "jdm" ? 0.165 : 0.185));
     const steerColumn = new THREE.Group();
-    steerColumn.position.set(drvX, isNsxR ? (dashY + 0.02) : (dashY + 0.08), isNsxR ? (dashZ - 0.19) : (dashZ - 0.24));
+    steerColumn.position.set(drvX, isNsxR ? (dashY - 0.09) : (dashY + 0.04), isNsxR ? (dashZ - 0.21) : (dashZ - 0.24));
     steerColumn.rotation.x = isNsxR ? 0.24 : ((arch === "soviet" || cfg.special === "tractor") ? 0.68 : 0.34);
     cockpitGrp.add(steerColumn);
     const steerPivot = new THREE.Group();
@@ -1264,7 +1265,7 @@ KK.CockpitBuilder = {
     // Disable shadow maps on interior cockpit & wipers to keep 1st-person POV locked at 60 FPS!
     cockpitGrp.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     wiperGroup.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-    const eyeLocal = new THREE.Vector3(drvX, isNsxR ? (cfg.roofY - 0.125) : Math.min(cfg.roofY - 0.15, cfg.beltY + 0.32), zC - 0.04);
+    const eyeLocal = new THREE.Vector3(drvX, isNsxR ? (cfg.roofY - 0.155) : Math.min(cfg.roofY - 0.175, cfg.beltY + 0.24), zC - 0.02);
 
     return {
       cfg, cockpitGrp, steerPivot, driverGroup, wiperL, wiperR, gaugeSys, eyeLocal,

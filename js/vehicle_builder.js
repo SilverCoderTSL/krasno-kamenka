@@ -798,7 +798,19 @@ KK.VehicleBuilder = {
           tips.push({ x: tx, y: ty, z: tz - 0.19, dir: "rear" });
         }
       }
-    } else if (vehicleId === "porsche_dakar" || vehicleId === "supra") {
+    } else if (vehicleId === "porsche_dakar") {
+      // Iconic 992 GT3 Twin Center-Exit Circular Titanium Exhaust Tips!
+      const matGt3Tip = new THREE.MeshStandardMaterial({ color: 0x2a2f36, roughness: 0.28, metalness: 0.88 });
+      const matBoreIn = new THREE.MeshBasicMaterial({ color: 0x07090b });
+      for (const sx of [-1, 1]) {
+        const tx = sx * 0.082, ty = 0.235, tz = -2.18;
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.060, 0.22, 16), matGt3Tip);
+        pipe.rotation.x = Math.PI / 2; pipe.position.set(tx, ty, tz); chassis.add(pipe);
+        const bore = new THREE.Mesh(new THREE.CircleGeometry(0.048, 14), matBoreIn);
+        bore.rotation.y = Math.PI; bore.position.set(tx, ty, tz - 0.112); chassis.add(bore);
+        tips.push({ x: tx, y: ty, z: tz - 0.18, dir: "rear" });
+      }
+    } else if (vehicleId === "supra") {
       for (const sx of [-1, 1]) { addTip(sx * 0.45, tipY, rearZ, 0.052, 0.22); addTip(sx * 0.59, tipY, rearZ, 0.052, 0.22); }
     } else if (vehicleId === "wrx" || vehicleId === "evo" || vehicleId === "camry" || vehicleId === "bmw_e39" || vehicleId === "audi_quattro") {
       for (const sx of [-0.48, 0.48]) addTip(sx, tipY, rearZ, 0.058, 0.24);
@@ -957,7 +969,7 @@ KK.VehicleBuilder = {
 
   _addUndercarriage(chassis, spec, matMetal) {
     const railGeo = new THREE.BoxGeometry(0.14, 0.14, spec.bodyLen * 0.86);
-    const railL = new THREE.Mesh(railGeo, matMetal); railL.position.set(-spec.bodyWidth * 0.25, 0.24, 0); chassis.add(railL);
+    const railL = new THREE.Mesh(railGeo, matMetal); railL.position.set(-spec.bodyWidth * 0.22, 0.21, 0); chassis.add(railL);
     const railR = railL.clone(); railR.position.x = spec.bodyWidth * 0.25; chassis.add(railR);
 
     const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 8), matMetal);
@@ -2256,10 +2268,10 @@ KK.VehicleBuilder = {
     const matChrome = new THREE.MeshStandardMaterial({ color: 0xdce3eb, roughness: 0.18, metalness: 0.88 });
     const matSpring = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.42, metalness: 0.25 });
     const matTire = new THREE.MeshStandardMaterial({ color: cleanTireColor.clone(), roughness: 0.95, metalness: 0.03, side: THREE.DoubleSide });
-    const rimHex = (vehicleId === "nsx_typer") ? 0xf4f6f8 : ((vehicleId === "wrx" || vehicleId === "toroferro_v12") ? 0xd4af37 : ((vehicleId === "gtr_r35" || vehicleId === "gr_gt") ? 0x181c22 : ((vehicleId === "evo" || vehicleId === "fortuner" || vehicleId === "toroferro_v10") ? 0x24282e : ((vehicleId === "humvee" || vehicleId === "btr80" || vehicleId === "maz537") ? 0x454a3d : 0xadb6c0))));
+    const rimHex = (vehicleId === "nsx_typer") ? 0xf4f6f8 : ((vehicleId === "porsche_dakar") ? 0xa3854c : ((vehicleId === "wrx" || vehicleId === "toroferro_v12") ? 0xd4af37 : ((vehicleId === "gtr_r35" || vehicleId === "gr_gt") ? 0x181c22 : ((vehicleId === "evo" || vehicleId === "fortuner" || vehicleId === "toroferro_v10") ? 0x24282e : ((vehicleId === "humvee" || vehicleId === "btr80" || vehicleId === "maz537") ? 0x454a3d : 0xadb6c0)))));
     const matRim = new THREE.MeshStandardMaterial({ color: rimHex, roughness: 0.28, metalness: 0.72 });
     if (vState && vState.rimColor) matRim.color.set(vState.rimColor);
-    const matBrake = new THREE.MeshStandardMaterial({ color: (vehicleId === "nsx_typer" || vehicleId === "gr_gt") ? 0xe01824 : ((vehicleId === "gtr_r35") ? 0xf4be16 : ((vehicleId === "wrx" || vehicleId === "toroferro_v10") ? 0xe89c1c : (vehicleId === "toroferro_v12" ? 0xa3e635 : 0xc92a2a))), roughness: 0.38, metalness: 0.34 });
+    const matBrake = new THREE.MeshStandardMaterial({ color: (vehicleId === "nsx_typer" || vehicleId === "gr_gt") ? 0xe01824 : ((vehicleId === "gtr_r35" || vehicleId === "porsche_dakar") ? 0xf4be16 : ((vehicleId === "wrx" || vehicleId === "toroferro_v10") ? 0xe89c1c : (vehicleId === "toroferro_v12" ? 0xa3e635 : 0xc92a2a))), roughness: 0.38, metalness: 0.34 });
     if (vState && vState.caliperColor) matBrake.color.set(vState.caliperColor);
     const matBrakeRotor = new THREE.MeshStandardMaterial({ color: 0x7a828c, emissive: 0xff2a00, emissiveIntensity: 0.0, roughness: 0.34, metalness: 0.84 });
     const matBarrelIn = matRubber.clone(); matBarrelIn.side = THREE.DoubleSide;
@@ -3553,8 +3565,9 @@ KK.VehicleBuilder = {
       {
         // Solid Dark Interior Door Cards + Inner Rear Quarter Trim (both sides, DoubleSide)
         for (const sx of [-1, 1]) {
-          const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.66, 2.58), matInteriorDk);
-          doorCard.position.set(sx * 0.795, 0.54, -0.44);
+          // Door card strictly between front & rear wheel wells (ZERO arch intersection!)
+          const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.62, 1.72), matInteriorDk);
+          doorCard.position.set(sx * 0.795, 0.54, -0.02);
           chassis.add(doorCard);
           // Interior Door Armrest / Bolster Trim (visible cleanly through side glass!)
           const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.075, 1.05), matGlossBlack);
@@ -3796,10 +3809,11 @@ KK.VehicleBuilder = {
         chassis.add(mGrp);
       }
 
-      // Solid Underbody Floor Tub & Wheel-Well Liners (zero light leaks underneath!)
-      const floorTub = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.075, 4.22), matGlossBlack);
-      floorTub.position.set(0, 0.185, 0.01);
-      chassis.add(floorTub);
+      // Wheel-well-free Floor Tub: narrow center spine (1.06m) + cabin pan strictly between wheel wells!
+      const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.075, 4.18), matGlossBlack);
+      floorSpine.position.set(0, 0.185, 0.01); chassis.add(floorSpine);
+      const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.075, 1.80), matGlossBlack);
+      floorMid.position.set(0, 0.185, 0.02); chassis.add(floorMid);
 
       cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, true) : null;
       this._addWheelWellLiners(chassis, spec, matMetal, 0.26, 0.78);
@@ -5033,59 +5047,606 @@ KK.VehicleBuilder = {
     // 14.1B-1. PORSCHE 911 DAKAR (992 RALLY) — Lifted Twin-Turbo AWD Rally Icon!
     // ========================================================================
     else if (vehicleId === "porsche_dakar") {
-      // v16.6 CLEAN 992 PORSCHE 911 DAKAR REMODEL — Carved Wheel Arches, Smooth Fastback & Roof Rack!
-      plateText = "GTD-DKR"; roundHL = true; hlY = 0.78; hlZ = 2.16; hlSpread = 0.66;
-      const w = spec.bodyWidth;
-      const matRallyBlue = new THREE.MeshStandardMaterial({ color: 0x0f2d5e, roughness: 0.36, metalness: 0.32 });
-      const matRallyRed  = new THREE.MeshStandardMaterial({ color: 0xd92626, roughness: 0.40, metalness: 0.18 });
-      const matRallyGold = new THREE.MeshStandardMaterial({ color: 0xebba46, roughness: 0.34, metalness: 0.55 });
-      const matClad      = new THREE.MeshStandardMaterial({ color: 0x1a1d22, roughness: 0.84, metalness: 0.18 });
+      // ======================================================================
+      // 2026 GRANDEKTOV DONNERIPP 992.2 GT3 — EXACT 1:1 CURVED REMODEL!
+      // Length: 4,570 mm | Width: 1,852 mm (2,033 mm w/ mirrors) | Height: 1,279 mm
+      // Wheelbase: 2,457 mm | Staggered 20"/21" Bronze Centerlock Y-Spokes + Yellow PCCBs
+      // ======================================================================
+      plateText = "GT-9922"; roundHL = true; hlY = 0.68; hlZ = 2.02; hlSpread = 0.66;
+      const w = spec.bodyWidth; // 1.852 m exact
 
-      const s = new THREE.Shape();
-      this._traceBottomWithWheelArches(s, -2.18, 2.16, 0.38, spec, (cockpitCfg ? cockpitCfg.beltY - 0.06 : 0.88));
-      s.quadraticCurveTo(2.28, 0.62, 2.14, 0.84);
-      s.lineTo(0.86, 0.94);
-      s.lineTo(0.22, 1.42);
-      s.quadraticCurveTo(-0.32, 1.45, -0.78, 1.38);
-      s.lineTo(-1.82, 0.98);
-      s.lineTo(-2.18, 0.92);
-      s.lineTo(-2.22, 0.48);
-      s.closePath();
-      chassis.add(this._extrudeSideProfile(s, w - 0.08, matPaint, 0.06, 0.07, cockpitCfg, matRallyBlue));
+      matPaint.roughness = 0.13;
+      matPaint.metalness = 0.24;
+      const matGlossCarbon = new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: this._getCarbonWeaveTex(), roughness: 0.22, metalness: 0.34
+      });
+      const matHoneycomb = new THREE.MeshStandardMaterial({
+        color: 0xffffff, map: this._getHoneycombTex(), roughness: 0.80, metalness: 0.18
+      });
+      const matJetBlack   = new THREE.MeshStandardMaterial({ color: 0x0d1015, roughness: 0.14, metalness: 0.45 });
+      const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x171b22, roughness: 0.86, metalness: 0.10 });
+      const matInteriorDk = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.90, metalness: 0.08, side: THREE.DoubleSide });
+      const matSmoked     = new THREE.MeshStandardMaterial({ color: 0x12161e, roughness: 0.16, metalness: 0.65 });
+      const matDrl        = new THREE.MeshBasicMaterial({ color: 0xf6fbff });
+      const matRedRefl    = new THREE.MeshBasicMaterial({ color: 0xc8121c });
+      const matHeadGlass  = new THREE.MeshStandardMaterial({
+        color: 0xd8f0ff, roughness: 0.06, metalness: 0.32,
+        transparent: true, opacity: 0.28, depthWrite: false
+      });
+      const mat911Glass   = new THREE.MeshStandardMaterial({
+        color: 0x3b8ec4, emissive: 0x092438, emissiveIntensity: 0.22,
+        roughness: 0.06, metalness: 0.68,
+        transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide
+      });
+
+      chassis.userData.extraShellMats = [
+        ...(chassis.userData.extraShellMats || []),
+        matGlossCarbon, matJetBlack, matMatteBlk, matInteriorDk, matSmoked
+      ];
+
+      const clamp01 = (x) => Math.max(0, Math.min(1, x));
+      const sstep = (e0, e1, x) => { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
+
+      const pHW = (z) => {
+        let hw = 0.878;
+        hw += 0.022 * Math.exp(-Math.pow((z - 1.250) / 0.44, 2));
+        hw += 0.048 * Math.exp(-Math.pow((z + 1.207) / 0.56, 2));
+        hw -= 0.024 * Math.exp(-Math.pow((z - 0.06) / 0.50, 2));
+        if (z > 1.56) {
+          const u = clamp01((z - 1.56) / 0.74);
+          hw -= 0.245 * Math.pow(u, 2.15);
+        }
+        if (z < -1.58) {
+          const u = clamp01((-1.58 - z) / 0.72);
+          hw -= 0.175 * Math.pow(u, 2.05);
+        }
+        return hw;
+      };
+
+      const pBeltY = (z) => {
+        if (z >= 0.68) {
+          const u = clamp01((z - 0.68) / (2.28 - 0.68));
+          const base = 0.800 - 0.305 * Math.pow(u, 1.38);
+          const crest = 0.068 * Math.exp(-Math.pow((z - 1.250) / 0.44, 2));
+          return base + crest;
+        } else if (z >= -1.62) {
+          const u = clamp01((0.68 - z) / (0.68 + 1.62));
+          return 0.800 + 0.095 * sstep(0.15, 1.0, u);
+        } else {
+          const u = clamp01((-1.62 - z) / (2.28 - 1.62));
+          return 0.895 - 0.055 * Math.pow(u, 1.35);
+        }
+      };
+
+      const pBotY = (z) => {
+        let y = 0.120;
+        if (z > 1.96) y += 0.024 * sstep(1.96, 2.28, z);
+        else if (z < -1.88) y += 0.050 * sstep(-1.88, -2.28, z);
+        const df = Math.abs(z - 1.250);
+        if (df < 0.392) y = Math.max(y, 0.290 + Math.sqrt(Math.max(0, 0.392 * 0.392 - df * df)));
+        const dr = Math.abs(z + 1.207);
+        if (dr < 0.415) y = Math.max(y, 0.295 + Math.sqrt(Math.max(0, 0.415 * 0.415 - dr * dr)));
+        return y;
+      };
+
+      const pTopInnerX = (z) => {
+        if (z > 0.68) {
+          const u = clamp01((z - 0.68) / (2.28 - 0.68));
+          return 0.64 - 0.15 * Math.pow(u, 1.35);
+        } else if (z > -1.62) {
+          const u = clamp01((0.68 - z) / (0.68 + 1.62));
+          return 0.72 + 0.02 * Math.sin(u * Math.PI);
+        } else {
+          const u = clamp01((-1.62 - z) / (2.28 - 1.62));
+          return 0.72 - 0.09 * Math.pow(u, 1.35);
+        }
+      };
+
+      const pBonnetY = (px, wz) => {
+        const uZ = clamp01((wz - 0.68) / (2.25 - 0.68));
+        const halfW = pTopInnerX(wz) + 0.015;
+        const tx = Math.max(-1, Math.min(1, px / Math.max(0.1, halfW)));
+        const baseY = 0.800 - 0.310 * Math.pow(uZ, 1.30);
+        const noseBlend = sstep(0.75, 1.0, uZ);
+        const camber = (0.018 * (1 - noseBlend) + 0.010 * noseBlend) * (1 - tx * tx);
+        const frontTuck = -0.014 * Math.pow(noseBlend, 1.6);
+        return baseY + camber + frontTuck;
+      };
+
+      const zStations = [
+        -2.28, -2.16, -2.02, -1.86, -1.64,
+        -1.622, -1.585, -1.525, -1.445, -1.350, -1.280, -1.207, -1.134, -1.064, -0.969, -0.889, -0.829, -0.792,
+        -0.770, -0.48, -0.16, 0.18, 0.48, 0.68, 0.83,
+        0.858, 0.892, 0.945, 1.020, 1.110, 1.180, 1.250, 1.320, 1.390, 1.480, 1.555, 1.608, 1.642,
+        1.670, 1.82, 1.98, 2.13, 2.27
+      ];
+
+      // 1. ICONIC CURVED 911 BODY FLANKS
+      const vSteps = 10;
+      for (const sx of [-1, 1]) {
+        const rings = [];
+        for (let zi = 0; zi < zStations.length; zi++) {
+          const z = zStations[zi];
+          const hw = pHW(z);
+          const yb = pBotY(z);
+          const yt = pBeltY(z);
+          const inX = pTopInnerX(z);
+          const spanY = Math.max(0.055, yt - yb);
+          const inArch = (Math.abs(z - 1.250) < 0.392) || (Math.abs(z + 1.207) < 0.415);
+          const ring = [];
+          for (let j = 0; j <= vSteps; j++) {
+            const v = j / vSteps;
+            let px, py;
+            if (v <= 0.78) {
+              const u = v / 0.78;
+              py = yb + spanY * Math.pow(u, 0.96);
+              const tuckBot = inArch ? 0.012 : 0.058;
+              const xMag = hw - tuckBot * Math.pow(1 - u, 2.0) + 0.036 * Math.sin(u * Math.PI) - 0.032 * Math.pow(u, 3.0);
+              px = sx * xMag;
+            } else {
+              const u = (v - 0.78) / 0.22;
+              const edgeX = hw - 0.032;
+              px = sx * (edgeX + (inX - edgeX) * Math.pow(u, 0.90));
+              const innerDrop = (z > 0.78) ? (pBonnetY(sx * inX, z) - yt) * Math.pow(u, 1.35) : (-0.008 * u);
+              py = yt + Math.sin(u * Math.PI) * 0.022 + innerDrop;
+            }
+            ring.push([px, py, z]);
+          }
+          rings.push(ring);
+        }
+        chassis.add(this._buildSmoothLoft(rings, matPaint, sx > 0, 1.2, true));
+
+        for (const [az, cy, rArch] of [[1.250, 0.290, 0.392], [-1.207, 0.295, 0.415]]) {
+          const archRings = [];
+          for (let ai = 0; ai <= 18; ai++) {
+            const ang = Math.PI * (1.0 - ai / 18);
+            const pz = az + Math.cos(ang) * rArch;
+            const py = cy + Math.sin(ang) * rArch;
+            const xOut = pHW(pz) - 0.012;
+            const xIn  = xOut - 0.088;
+            archRings.push([[sx * xOut, py, pz], [sx * xIn, py - 0.010, pz]]);
+          }
+          chassis.add(this._buildSmoothLoft(archRings, matJetBlack, sx < 0, 1.0, false));
+        }
+
+        const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.044, 1.62), matMatteBlk);
+        skirt.position.set(sx * 0.848, 0.125, 0.03); chassis.add(skirt);
+
+        const dHandle = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.026, 0.145), matPaint);
+        dHandle.position.set(sx * (pHW(-0.22) + 0.006), 0.735, -0.22); chassis.add(dHandle);
+
+        const mGrp = new THREE.Group();
+        mGrp.position.set(sx * 0.815, 0.845, 0.44);
+        const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.030, 0.056), matJetBlack);
+        stalk.position.set(sx * 0.03, -0.020, 0); stalk.rotation.z = sx * 0.34; mGrp.add(stalk);
+        const capTop = new THREE.Mesh(new THREE.SphereGeometry(0.078, 12, 8), matGlossCarbon);
+        capTop.scale.set(1.36, 0.66, 0.90); capTop.position.set(sx * 0.098, 0.015, -0.01); mGrp.add(capTop);
+        chassis.add(mGrp);
+      }
+
+      // 2. 992.2 GT3 FRONT BUMPER, HONEYCOMB INTAKE & FROG-EYE MATRIX LED HEADLIGHTS!
+      {
+        const nFX = 16;
+        const frontRings = [];
+        for (let j = 0; j <= nFX; j++) {
+          const tx = -1 + (2 * j) / nFX;
+          const xW = tx * 0.655;
+          const zNose = 2.282 - 0.135 * (tx * tx);
+          const yTop  = 0.490 + 0.010 * (1 - tx * tx);
+          const ring = [];
+          for (let iy = 0; iy <= 5; iy++) {
+            const v = iy / 5;
+            const y = 0.145 + v * (yTop - 0.145);
+            const bulge = 0.030 * Math.sin(Math.pow(v, 0.82) * Math.PI);
+            ring.push([xW, y, zNose + bulge]);
+          }
+          frontRings.push(ring);
+        }
+        chassis.add(this._buildSmoothLoft(frontRings, matPaint, false, 1.0, true));
+
+        const lipRings = [];
+        for (let j = 0; j <= nFX; j++) {
+          const tx = -1 + (2 * j) / nFX;
+          const xW = tx * 0.815;
+          const zTip = 2.288 - 0.225 * (tx * tx);
+          lipRings.push([
+            [xW, 0.148, zTip - 0.22],
+            [xW, 0.145, zTip],
+            [xW, 0.112, zTip + 0.010],
+            [xW, 0.112, zTip - 0.22]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(lipRings, matMatteBlk, true, 1.0, true));
+      }
+
+      const gt3Grille = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.235, 0.065), matHoneycomb);
+      gt3Grille.position.set(0, 0.270, 2.255); chassis.add(gt3Grille);
+      const gt3Surround = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.255, 0.030), matJetBlack);
+      gt3Surround.position.set(0, 0.270, 2.242); chassis.add(gt3Surround);
 
       for (const sx of [-1, 1]) {
-        const rock = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.24, 1.44), matRallyBlue);
-        rock.position.set(sx * (w * 0.49), 0.52, 0.08); chassis.add(rock);
-        const stG = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.04, 1.48), matRallyGold);
-        stG.position.set(sx * (w * 0.50), 0.72, 0.08); chassis.add(stG);
-        const stR = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.05, 1.48), matRallyRed);
-        stR.position.set(sx * (w * 0.50), 0.67, 0.08); chassis.add(stR);
+        const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
+
+        const sideDuct = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.23, 0.075), matGlossCarbon);
+        sideDuct.position.set(sx * 0.655, 0.275, 2.185);
+        sideDuct.rotation.y = sx * 0.34;
+        chassis.add(sideDuct);
+
+        // TILTED OVAL FROG-EYE 992.2 MATRIX LED HEADLIGHT w/ 4-DOT WHITE DRL SIGNATURE!
+        const hlGrp = new THREE.Group();
+        hlGrp.position.set(sx * 0.655, 0.648, 1.84);
+        hlGrp.rotation.set(0.56, sx * 0.14, sx * -0.18);
+        const ringOuter = new THREE.Mesh(new THREE.TorusGeometry(0.148, 0.016, 10, 24), matChrome);
+        ringOuter.scale.set(0.84, 1.18, 1.0); hlGrp.add(ringOuter);
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.142, 0.132, 0.055, 20), matSmoked);
+        bowl.scale.set(0.84, 1.0, 1.18); bowl.rotation.x = Math.PI / 2; bowl.position.z = -0.02; hlGrp.add(bowl);
+        const mainProj = new THREE.Mesh(new THREE.SphereGeometry(0.052, 12, 8), sideLensMat);
+        mainProj.scale.set(1.0, 1.0, 0.55); mainProj.position.set(0, 0, 0.012); hlGrp.add(mainProj);
+        for (const [dx, dy] of [[-0.068, 0.048], [0.068, 0.048], [-0.068, -0.048], [0.068, -0.048]]) {
+          const dot = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.015, 0.020), matDrl);
+          dot.position.set(dx, dy, 0.018); hlGrp.add(dot);
+        }
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(0.144, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.5), matHeadGlass);
+        dome.scale.set(0.84, 0.35, 1.18); dome.rotation.x = Math.PI / 2; dome.position.z = 0.005; hlGrp.add(dome);
+        chassis.add(hlGrp);
       }
 
-      const fSkid = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.07, 0.44), matGalv);
-      fSkid.position.set(0, 0.38, 2.12); fSkid.rotation.x = 0.28; chassis.add(fSkid);
-      const rSkid = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.14, 0.14), matGalv);
-      rSkid.position.set(0, 0.42, -2.22); chassis.add(rSkid);
-      const lightBar = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.085, 0.07), matTaillightL);
-      lightBar.position.set(0, 0.88, -2.27); chassis.add(lightBar);
-      const ducktail = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.07, 0.28), matPaint);
-      ducktail.position.set(0, 1.04, -2.08); ducktail.rotation.x = 0.22; ducktail.castShadow = true; chassis.add(ducktail);
+      // 3. CURVED 992 GT3 FRUNK BONNET + TWIN NOSTRIL VENTS + CARBON RACING STRIPE!
+      {
+        const hoodRings = [];
+        const hZ = [0.68, 0.90, 1.14, 1.38, 1.64, 1.88, 2.08, 2.26];
+        const nHX = 12;
+        for (let hi = 0; hi < hZ.length; hi++) {
+          const wzBase = hZ[hi];
+          const uZ = clamp01((wzBase - 0.68) / (2.26 - 0.68));
+          const noseArc = sstep(0.62, 1.0, uZ);
+          const ring = [];
+          for (let j = 0; j <= nHX; j++) {
+            const tx = -1 + (2 * j) / nHX;
+            const wz = wzBase - 0.115 * (tx * tx) * noseArc;
+            const px = tx * (pTopInnerX(Math.min(2.26, wz)) + 0.020);
+            const yTop = (hi === hZ.length - 1)
+              ? (0.490 + 0.010 * (1 - tx * tx) + 0.002)
+              : pBonnetY(px, wz);
+            ring.push([px, yTop, wz]);
+          }
+          hoodRings.push(ring);
+        }
+        chassis.add(this._buildSmoothLoft(hoodRings, matPaint, false, 1.0, true));
 
-      const basket = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.07, 1.12), matClad);
-      basket.position.set(0, 1.48, -0.34); chassis.add(basket);
-      for (const bx of [-0.30, 0.30]) {
-        const board = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.04, 0.96), new THREE.MeshStandardMaterial({ color: 0xff6b1a, roughness: 0.7 }));
-        board.position.set(bx, 1.53, -0.34); chassis.add(board);
+        const stripeRings = [];
+        for (let hi = 0; hi < hZ.length; hi++) {
+          const wz = hZ[hi];
+          const uZ = clamp01((wz - 0.68) / (2.26 - 0.68));
+          const sw = 0.175 - 0.045 * uZ;
+          stripeRings.push([
+            [-sw, pBonnetY(-sw, wz) + 0.005, wz],
+            [0,   pBonnetY(0, wz)   + 0.006, wz],
+            [sw,  pBonnetY(sw, wz)  + 0.005, wz]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(stripeRings, matGlossCarbon, false, 1.0, false));
+
+        for (const sx of [-1, 1]) {
+          const nos = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.022, 0.10), matJetBlack);
+          nos.position.set(sx * 0.26, pBonnetY(sx * 0.26, 1.88) + 0.004, 1.88);
+          nos.rotation.set(0.26, sx * -0.06, 0);
+          chassis.add(nos);
+        }
+        const crest = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.014, 0.068), new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.25, metalness: 0.8 }));
+        crest.position.set(0, pBonnetY(0, 2.06) + 0.008, 2.06);
+        crest.rotation.x = 0.28; chassis.add(crest);
       }
 
-      hoodPivot.position.set(0, 0.95, 0.86);
-      const frunk = new THREE.Mesh(new THREE.BoxGeometry(w * 0.74, 0.06, 1.20), matPaint);
-      frunk.position.set(0, 0.01, 0.60); hoodPivot.add(frunk);
+      // 4. CONTINUOUS TEARDROP 911 FLYLINE ROOF (EXACT 1,279 mm HEIGHT!) + SOLID INTERIOR + REAR ENGINE DECK!
+      const pFlylineY = (z) => {
+        if (z >= -0.22) {
+          const u = clamp01((0.20 - z) / 0.42);
+          return 1.190 + 0.036 * Math.sin(u * Math.PI * 0.65);
+        }
+        const u = clamp01((-0.22 - z) / 1.72);
+        return 1.224 + (0.875 - 1.224) * Math.pow(u, 1.38);
+      };
+      const pFlylineW = (z) => {
+        if (z >= -0.22) return 0.595 - 0.010 * clamp01((0.20 - z) / 0.42);
+        const u = clamp01((-0.22 - z) / 1.72);
+        return 0.585 + (0.725 - 0.585) * Math.pow(u, 0.90);
+      };
+
+      {
+        const wsRings = [];
+        for (let row = 0; row <= 5; row++) {
+          const v = row / 5;
+          const zBase = 0.72 + (0.20 - 0.72) * v;
+          const yBase = 0.800 + (1.190 - 0.800) * Math.pow(v, 0.92);
+          const halfW = 0.720 + (0.595 - 0.720) * v;
+          const bowZ  = 0.085 * (1 - 0.22 * v);
+          const ring = [];
+          for (let j = 0; j <= 10; j++) {
+            const tx = -1 + (2 * j) / 10;
+            ring.push([tx * halfW, yBase + 0.022 * (1 - tx * tx), zBase + bowZ * (1 - tx * tx)]);
+          }
+          wsRings.push(ring);
+        }
+        chassis.add(this._buildSmoothLoft(wsRings, mat911Glass, true, 1.0, false));
+        const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.038, 0.13), matJetBlack);
+        cowl.position.set(0, 0.802, 0.72); chassis.add(cowl);
+      }
+
+      {
+        const roofRings = [];
+        const headRings = [];
+        const rStripeRings = [];
+        const rZ = [0.20, 0.02, -0.18, -0.38, -0.58, -0.78];
+        for (let ri = 0; ri < rZ.length; ri++) {
+          const z = rZ[ri];
+          const halfW = pFlylineW(z);
+          const yEdge = pFlylineY(z);
+          const ring = [], hRing = [];
+          for (let j = 0; j <= 10; j++) {
+            const tx = -1 + (2 * j) / 10;
+            const dome = 0.024 * (1 - tx * tx);
+            ring.push([tx * halfW, yEdge + dome, z]);
+            hRing.push([tx * (halfW - 0.012), yEdge + dome - 0.022, z]);
+          }
+          roofRings.push(ring);
+          headRings.push(hRing);
+          rStripeRings.push([
+            [-0.17, yEdge + 0.025, z],
+            [0,     yEdge + 0.029, z],
+            [0.17,  yEdge + 0.025, z]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(roofRings, matPaint, true, 1.0, true));
+        chassis.add(this._buildSmoothLoft(rStripeRings, matGlossCarbon, true, 1.0, false));
+        chassis.add(this._buildSmoothLoft(headRings, matInteriorDk, false, 1.0, false));
+      }
+
+      const make911Pillar = (p0, p1, r0, r1, mat) => {
+        const dir = new THREE.Vector3().subVectors(p1, p0);
+        const len = dir.length();
+        const mesh = new THREE.Mesh(new THREE.CylinderGeometry(r1, r0, len, 8), mat);
+        mesh.position.copy(p0).addScaledVector(dir, 0.5);
+        mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+        mesh.castShadow = true;
+        return mesh;
+      };
+
+      for (const sx of [-1, 1]) {
+        chassis.add(make911Pillar(
+          new THREE.Vector3(sx * 0.720, 0.802, 0.705),
+          new THREE.Vector3(sx * 0.595, 1.190, 0.200),
+          0.032, 0.030, matPaint
+        ));
+        const rPts = [0.20, -0.04, -0.28, -0.52, -0.78];
+        for (let ri = 0; ri < rPts.length - 1; ri++) {
+          const z0 = rPts[ri], z1 = rPts[ri + 1];
+          chassis.add(make911Pillar(
+            new THREE.Vector3(sx * pFlylineW(z0), pFlylineY(z0), z0),
+            new THREE.Vector3(sx * pFlylineW(z1), pFlylineY(z1), z1),
+            0.030, 0.030, matPaint
+          ));
+        }
+        chassis.add(make911Pillar(
+          new THREE.Vector3(sx * 0.732, 0.825, -0.44),
+          new THREE.Vector3(sx * 0.592, 1.192, -0.42),
+          0.020, 0.018, matJetBlack
+        ));
+        const cRings = [];
+        for (let ci = 0; ci <= 8; ci++) {
+          const u = ci / 8;
+          const zRear  = -0.76 + (-1.94 - (-0.76)) * u;
+          const zFront = -0.68 + (-1.14 - (-0.68)) * Math.pow(u, 0.82);
+          const yS = pFlylineY(zRear);
+          const xOut = pFlylineW(zRear) + 0.075 * Math.pow(u, 0.85);
+          const xIn  = pFlylineW(zRear) - 0.045;
+          cRings.push([
+            [sx * xOut, yS - 0.014, zFront],
+            [sx * (xOut + 0.008), yS - 0.004, (zFront + zRear) * 0.5],
+            [sx * (xOut - 0.012), yS + 0.006, zRear],
+            [sx * xIn,  yS + 0.002, zRear]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(cRings, matPaint, sx < 0, 1.0, true));
+        chassis.add(this._buildSmoothLoft(cRings, matInteriorDk, sx > 0, 1.0, false));
+
+        const sideGlassRings = [
+          [[sx * 0.722, 0.800,  0.69], [sx * 0.595, 1.188,  0.20]],
+          [[sx * 0.730, 0.812,  0.10], [sx * 0.588, 1.224, -0.14]],
+          [[sx * 0.735, 0.826, -0.44], [sx * 0.592, 1.196, -0.42]],
+          [[sx * 0.742, 0.846, -0.86], [sx * 0.618, 1.132, -0.74]],
+          [[sx * 0.758, 0.868, -1.14], [sx * 0.695, 0.960, -1.04]]
+        ];
+        chassis.add(this._buildSmoothLoft(sideGlassRings, mat911Glass, sx < 0, 1.0, false));
+      }
+
+      {
+        const rwRings = [];
+        for (let row = 0; row <= 5; row++) {
+          const v = row / 5;
+          const z = -0.76 + (-1.62 - (-0.76)) * v;
+          const y = pFlylineY(z);
+          const halfW = 0.540 + (0.640 - 0.540) * v;
+          const ring = [];
+          for (let j = 0; j <= 10; j++) {
+            const tx = -1 + (2 * j) / 10;
+            ring.push([tx * halfW, y + 0.022 * (1 - tx * tx), z - 0.022 * (1 - tx * tx)]);
+          }
+          rwRings.push(ring);
+        }
+        chassis.add(this._buildSmoothLoft(rwRings, mat911Glass, true, 1.0, false));
+      }
+
+      {
+        for (const sx of [-1, 1]) {
+          const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.58, 1.56), matInteriorDk);
+          doorCard.position.set(sx * 0.74, 0.48, 0.02); chassis.add(doorCard);
+          const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.068, 0.90), matJetBlack);
+          armRest.position.set(sx * 0.70, 0.60, 0.04); chassis.add(armRest);
+        }
+        const firewall = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.60, 0.08), matInteriorDk);
+        firewall.position.set(0, 0.48, 0.68); chassis.add(firewall);
+        const rearBulk = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.60, 0.08), matInteriorDk);
+        rearBulk.position.set(0, 0.48, -0.82); chassis.add(rearBulk);
+        const innerTail = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.54, 0.06), matInteriorDk);
+        innerTail.position.set(0, 0.48, -2.20); chassis.add(innerTail);
+      }
+
+      hoodPivot.position.set(0, pFlylineY(-1.60), -1.60);
+      hoodPivot.rotation.x = 0;
+      hoodPivot.userData.openDir = 1;
+      hoodPivot.userData.openAngle = 0.78;
+      {
+        const deckLid = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.036, 0.42), matJetBlack);
+        deckLid.position.set(0, -0.05, -0.22); deckLid.rotation.x = 0.24; hoodPivot.add(deckLid);
+        for (let sl = -4; sl <= 4; sl++) {
+          const slat = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.042, 0.36), matMatteBlk);
+          slat.position.set(sl * 0.12, -0.045, -0.22); slat.rotation.x = 0.24; hoodPivot.add(slat);
+        }
+      }
+
+      // 5. 992.2 GT3 REAR END: SWAN-NECK WING, DUCKTAIL, FULL-WIDTH LED BAR & DIFFUSER!
+      {
+        const nRX = 16;
+        const deckRings = [];
+        const dZ = [-1.92, -2.08, -2.20, -2.275];
+        for (let di = 0; di < dZ.length; di++) {
+          const isLip = (di === dZ.length - 1);
+          const zBase = dZ[di];
+          const ring = [];
+          for (let j = 0; j <= nRX; j++) {
+            const tx = -1 + (2 * j) / nRX;
+            const halfW = isLip ? 0.755 : (pTopInnerX(zBase) + 0.040);
+            const zCurve = isLip ? (-2.275 + 0.075 * (tx * tx)) : (zBase + 0.040 * (tx * tx));
+            const yBase = isLip ? 0.840 : pBeltY(zBase);
+            ring.push([tx * halfW, yBase + 0.015 * (1 - tx * tx), zCurve]);
+          }
+          deckRings.push(ring);
+        }
+        chassis.add(this._buildSmoothLoft(deckRings, matPaint, true, 1.0, true));
+
+        const duckRings = [];
+        for (let j = 0; j <= nRX; j++) {
+          const tx = -1 + (2 * j) / nRX;
+          const xW = tx * 0.72;
+          const zC = -2.18 + 0.065 * (tx * tx);
+          const yB = 0.855 + 0.016 * (1 - tx * tx);
+          duckRings.push([
+            [xW, yB,         zC + 0.14],
+            [xW, yB + 0.062, zC - 0.04],
+            [xW, yB + 0.042, zC - 0.05],
+            [xW, yB - 0.006, zC]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(duckRings, matPaint, true, 1.0, true));
+
+        const rearRings = [];
+        for (let j = 0; j <= nRX; j++) {
+          const tx = -1 + (2 * j) / nRX;
+          const xW = tx * 0.755;
+          const zCurve = -2.275 + 0.075 * (tx * tx);
+          const yTop = 0.840 + 0.015 * (1 - tx * tx);
+          const ring = [];
+          for (let iy = 0; iy <= 5; iy++) {
+            const v = iy / 5;
+            const y = 0.34 + v * (yTop - 0.34);
+            const zPush = -0.028 * Math.sin(v * Math.PI);
+            ring.push([xW, y, zCurve + zPush]);
+          }
+          rearRings.push(ring);
+        }
+        chassis.add(this._buildSmoothLoft(rearRings, matPaint, true, 1.0, true));
+
+        const tlChannel = [];
+        for (let j = 0; j <= nRX; j++) {
+          const tx = -1 + (2 * j) / nRX;
+          const xW = tx * 0.752;
+          const zCurve = -2.295 + 0.075 * (tx * tx);
+          tlChannel.push([[xW, 0.742, zCurve], [xW, 0.788, zCurve]]);
+        }
+        chassis.add(this._buildSmoothLoft(tlChannel, matJetBlack, true, 1.0, false));
+        for (const sx of [-1, 1]) {
+          const tMat = sx < 0 ? matTaillightL : matTaillightR;
+          const barRings = [];
+          for (let k = 0; k <= 8; k++) {
+            const tx = sx * (k / 8);
+            const xW = tx * 0.748;
+            const zCurve = -2.302 + 0.075 * (tx * tx);
+            barRings.push([[xW, 0.756, zCurve], [xW, 0.774, zCurve]]);
+          }
+          chassis.add(this._buildSmoothLoft(barRings, tMat, sx > 0, 1.0, false));
+
+          const rRef = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.022, 0.025), matRedRefl);
+          rRef.position.set(sx * 0.56, 0.625, -2.265); rRef.rotation.y = sx * -0.16; chassis.add(rRef);
+          const revL = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.020, 0.022), matReverse);
+          revL.position.set(sx * 0.34, 0.728, -2.296); chassis.add(revL);
+        }
+
+        const platePocket = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.175, 0.03), matJetBlack);
+        platePocket.position.set(0, 0.505, -2.265); chassis.add(platePocket);
+
+        const diffRings = [];
+        for (let j = 0; j <= nRX; j++) {
+          const tx = -1 + (2 * j) / nRX;
+          const xW = tx * 0.79;
+          const zCurve = -2.245 + 0.125 * (tx * tx);
+          diffRings.push([
+            [xW, 0.15, zCurve + 0.06],
+            [xW, 0.24, zCurve - 0.025],
+            [xW, 0.365, zCurve - 0.010]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(diffRings, matMatteBlk, true, 1.0, true));
+        for (const fx of [-0.46, -0.28, 0.28, 0.46]) {
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.16, 0.22), matMatteBlk);
+          fin.position.set(fx, 0.235, -2.19); chassis.add(fin);
+        }
+
+        // SWAN-NECK REAR GT3 WING
+        const wingRings = [];
+        for (let j = 0; j <= 14; j++) {
+          const tx = -1 + (2 * j) / 14;
+          const xW = tx * 0.74;
+          const yArch = 1.095 + 0.020 * (1 - tx * tx);
+          const zSweep = -2.06 - 0.048 * (tx * tx);
+          wingRings.push([
+            [xW, yArch - 0.004, zSweep + 0.135],
+            [xW, yArch + 0.022, zSweep + 0.025],
+            [xW, yArch + 0.030, zSweep - 0.145],
+            [xW, yArch + 0.015, zSweep - 0.145],
+            [xW, yArch - 0.008, zSweep + 0.020],
+            [xW, yArch - 0.004, zSweep + 0.135]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(wingRings, matPaint, false, 1.0, true));
+
+        for (const sx of [-1, 1]) {
+          const snCurve = new THREE.CatmullRomCurve3([
+            new THREE.Vector3(sx * 0.36, 0.875, -1.96),
+            new THREE.Vector3(sx * 0.36, 1.125, -1.99),
+            new THREE.Vector3(sx * 0.36, 1.148, -2.06),
+            new THREE.Vector3(sx * 0.36, 1.112, -2.09)
+          ]);
+          const snStrut = new THREE.Mesh(new THREE.TubeGeometry(snCurve, 12, 0.022, 8, false), matJetBlack);
+          snStrut.scale.set(0.65, 1.0, 1.35);
+          snStrut.castShadow = true;
+          chassis.add(snStrut);
+
+          const endp = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.145, 0.31), matJetBlack);
+          endp.position.set(sx * 0.745, 1.095, -2.11);
+          endp.rotation.z = sx * -0.06;
+          chassis.add(endp);
+        }
+      }
+
+      // Wheel-well-free Floor Tub
+      const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.065, 4.02), matMatteBlk);
+      floorSpine.position.set(0, 0.135, 0.00); chassis.add(floorSpine);
+      const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.065, 1.58), matMatteBlk);
+      floorMid.position.set(0, 0.135, 0.02); chassis.add(floorMid);
 
       cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, true) : null;
-      this._addWheelWellLiners(chassis, spec, matMetal, 0.38, (cockpitCfg ? cockpitCfg.beltY - 0.06 : 0.88));
-      this._addFenderFlares(chassis, spec.wheels, spec.wheelRadius, matClad, 0.13, 0.42);
-      this._addMirrors(chassis, w * 0.47, 1.08, 0.42, matClad, matPaint, 0.18);
+      this._addWheelWellLiners(chassis, spec, matMetal, 0.24, 0.71);
     }
 
     else if (vehicleId === "toyota_coaster") {
@@ -7225,8 +7786,9 @@ KK.VehicleBuilder = {
       // ----------------------------------------------------------------------
       {
         for (const sx of [-1, 1]) {
-          const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.56, 2.38), matInteriorDk);
-          doorCard.position.set(sx * 0.750, 0.44, -0.42);
+          // Door card strictly between front & rear wheel wells (ZERO arch intersection!)
+          const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.54, 1.56), matInteriorDk);
+          doorCard.position.set(sx * 0.750, 0.44, -0.02);
           chassis.add(doorCard);
           const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.065, 0.96), matJetBlack);
           armRest.position.set(sx * 0.715, 0.54, 0.05);
@@ -7428,9 +7990,11 @@ KK.VehicleBuilder = {
         chassis.add(mGrp);
       }
 
-      const floorTub = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.065, 3.98), matJetBlack);
-      floorTub.position.set(0, 0.135, 0.00);
-      chassis.add(floorTub);
+      // Wheel-well-free Floor Tub: narrow center spine (1.04m) + cabin floor strictly between axles!
+      const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.065, 3.94), matJetBlack);
+      floorSpine.position.set(0, 0.135, 0.00); chassis.add(floorSpine);
+      const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.065, 1.66), matJetBlack);
+      floorMid.position.set(0, 0.135, 0.04); chassis.add(floorMid);
 
       cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, false) : null;
       this._addWheelWellLiners(chassis, spec, matMetal, 0.21, 0.65);
@@ -7440,7 +8004,7 @@ KK.VehicleBuilder = {
       // Length: 4,820 mm | Width: 2,000 mm | Height: 1,195 mm | Wheelbase: 2,725 mm
       // Kerb Weight: 1,750 kg | 4.0L Hot-Vee Twin-Turbo V8 Hybrid (650 PS / 850 Nm)
       // ======================================================================
-      plateText = "GR-GT";
+      plateText = "GG-T";
       roundHL = false;
       const w = spec.bodyWidth; // 2.000 m exact
       hlY = 0.60; hlZ = 2.26; hlSpread = 0.72;
@@ -7952,8 +8516,9 @@ KK.VehicleBuilder = {
       // 100% Solid Dark Interior Cabin Shell
       {
         for (const sx of [-1, 1]) {
-          const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.64, 2.52), matInteriorDk);
-          doorCard.position.set(sx * 0.81, 0.48, -0.58); chassis.add(doorCard);
+          // Door card strictly between front & rear wheel wells (ZERO arch intersection!)
+          const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.60, 1.72), matInteriorDk);
+          doorCard.position.set(sx * 0.81, 0.48, 0.08); chassis.add(doorCard);
           const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.070, 0.96), matJetBlack);
           armRest.position.set(sx * 0.77, 0.60, -0.18); chassis.add(armRest);
           const engApron = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.34, 1.05), matInteriorDk);
@@ -8105,9 +8670,11 @@ KK.VehicleBuilder = {
         }
       }
 
-      const floorTub = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.075, 4.38), matJetBlack);
-      floorTub.position.set(0, 0.145, 0.00);
-      chassis.add(floorTub);
+      // Wheel-well-free Floor Tub: narrow center spine (1.16m) + cabin pan strictly between front & rear arches!
+      const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.075, 4.34), matJetBlack);
+      floorSpine.position.set(0, 0.145, 0.00); chassis.add(floorSpine);
+      const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.075, 1.80), matJetBlack);
+      floorMid.position.set(0, 0.145, 0.10); chassis.add(floorMid);
 
       cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, true) : null;
       this._addWheelWellLiners(chassis, spec, matMetal, 0.23, 0.72);
@@ -8178,15 +8745,15 @@ KK.VehicleBuilder = {
     // License plates
     const plateMat = new THREE.MeshBasicMaterial({ map: this.createPlateTexture(plateText) });
     const fPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.15), plateMat);
-    if (vehicleId !== "gtr_r35" && vehicleId !== "nsx_typer" && vehicleId !== "gr_gt") {
+    if (vehicleId !== "gtr_r35" && vehicleId !== "nsx_typer" && vehicleId !== "gr_gt" && vehicleId !== "porsche_dakar") {
       fPlate.position.set(0, 0.48, halfLen + 0.18);
       chassis.add(fPlate);
     }
     const rPlate = fPlate.clone(); rPlate.rotation.y = Math.PI;
     rPlate.position.set(
       0,
-      vehicleId === "nsx_typer" ? 0.355 : (vehicleId === "gr_gt" ? 0.445 : (vehicleId === "gtr_r35" ? 0.610 : 0.58)),
-      vehicleId === "nsx_typer" ? -2.216 : (vehicleId === "gr_gt" ? -2.392 : (vehicleId === "gtr_r35" ? -2.356 : (-halfLen - 0.12)))
+      vehicleId === "nsx_typer" ? 0.355 : (vehicleId === "gr_gt" ? 0.445 : (vehicleId === "porsche_dakar" ? 0.505 : (vehicleId === "gtr_r35" ? 0.610 : 0.58))),
+      vehicleId === "nsx_typer" ? -2.216 : (vehicleId === "gr_gt" ? -2.392 : (vehicleId === "porsche_dakar" ? -2.275 : (vehicleId === "gtr_r35" ? -2.356 : (-halfLen - 0.12))))
     );
     chassis.add(rPlate);
 
@@ -8203,7 +8770,7 @@ KK.VehicleBuilder = {
     const hlGlows = [];
     for (const sx of [-1, 1]) {
       const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
-      if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt") {
+      if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "porsche_dakar") {
         if (roundHL) {
           const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 14), matChrome);
           bezel.rotation.x = Math.PI / 2; bezel.position.set(sx * hlSpread, hlY, hlZ); chassis.add(bezel);
@@ -8233,18 +8800,111 @@ KK.VehicleBuilder = {
       const tlR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.08), matTaillightR);
       tlR.position.set(halfW * 0.72, 0.72, -halfLen - 0.04); chassis.add(tlR);
     }
-    if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt") {
+    if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "porsche_dakar") {
       const revL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), matReverse);
       revL.position.set(-halfW * 0.45, 0.72, -halfLen - 0.04); chassis.add(revL);
       const revR = revL.clone(); revR.position.x = halfW * 0.45; chassis.add(revR);
     }
 
-    // Optional Upgrades
+    // ========================================================================
+    // DYNAMIC 3D ROOF GEOMETRY PROBE (Scans actual cabin vertices so Lightbar,
+    // Safari Snorkel & Driver Cockpit Cam ALWAYS hug the real 1:1 roof!)
+    // ========================================================================
+    let detectedRoofY = (cockpitCfg && cockpitCfg.roofY) ? cockpitCfg.roofY : spec.bodyHeight;
+    let detectedRoofFrontZ = (cockpitCfg && cockpitCfg.windZ !== undefined) ? (cockpitCfg.windZ - 0.34) : (halfLen * 0.12);
+    let detectedRoofW = (cockpitCfg && cockpitCfg.cabW) ? (cockpitCfg.cabW * 0.78) : (spec.bodyWidth * 0.70);
+    if (!spec.isTracked) {
+      chassis.updateMatrixWorld(true);
+      const invCh = new THREE.Matrix4().copy(chassis.matrixWorld).invert();
+      const toCh = new THREE.Matrix4();
+      const vp = new THREE.Vector3();
+      const zMinCab = (cockpitCfg && cockpitCfg.seatZ !== undefined) ? (cockpitCfg.seatZ - 0.65) : (-halfLen * 0.45);
+      const zMaxCab = (cockpitCfg && cockpitCfg.windZ !== undefined) ? (cockpitCfg.windZ + 0.12) : (halfLen * 0.45);
+      let maxYFound = -999;
+      const topPts = [];
+      chassis.traverse((o) => {
+        if (!o.isMesh || !o.geometry || !o.visible) return;
+        const m0 = Array.isArray(o.material) ? o.material[0] : o.material;
+        if (!m0 || m0.transparent || m0.depthWrite === false) return;
+        const posA = o.geometry.getAttribute("position");
+        if (!posA) return;
+        toCh.multiplyMatrices(invCh, o.matrixWorld);
+        const step = Math.max(1, Math.floor(posA.count / 90));
+        for (let k = 0; k < posA.count; k += step) {
+          vp.fromBufferAttribute(posA, k).applyMatrix4(toCh);
+          if (Math.abs(vp.x) <= halfW * 0.68 && vp.z >= zMinCab && vp.z <= zMaxCab && vp.y > 0.75) {
+            if (vp.y > maxYFound) maxYFound = vp.y;
+            topPts.push([vp.x, vp.y, vp.z]);
+          }
+        }
+      });
+      if (maxYFound > 0.85 && maxYFound < 3.5) {
+        detectedRoofY = maxYFound;
+        let maxFrontZ = -999, maxAbsX = 0;
+        for (let k = 0; k < topPts.length; k++) {
+          const [px, py, pz] = topPts[k];
+          if (py >= maxYFound - 0.085) {
+            if (pz > maxFrontZ) maxFrontZ = pz;
+            if (Math.abs(px) > maxAbsX) maxAbsX = Math.abs(px);
+          }
+        }
+        if (maxFrontZ > -500) detectedRoofFrontZ = maxFrontZ - 0.04;
+        if (maxAbsX > 0.35) detectedRoofW = Math.min(spec.bodyWidth * 0.76, maxAbsX * 1.88);
+      }
+    }
+
+    // DETAILED CONTOURED SAFARI A-PILLAR SNORKEL (Auto-snapped to exact fender, A-pillar & roof!)
     const snorkelGroup = new THREE.Group();
-    const sPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.38, 8), matRubber);
-    sPipe.position.set(halfW + 0.05, 1.25, halfLen * 0.35); snorkelGroup.add(sPipe);
-    const sHead = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.22), matRubber);
-    sHead.position.set(halfW + 0.05, 1.95, halfLen * 0.35); snorkelGroup.add(sHead);
+    {
+      const matSnorkPoly = new THREE.MeshStandardMaterial({ color: 0x1a1e23, roughness: 0.78, metalness: 0.14 });
+      const matSnorkGrid = new THREE.MeshStandardMaterial({ color: 0x0b0d10, roughness: 0.90, metalness: 0.25 });
+      const matClamp     = new THREE.MeshStandardMaterial({ color: 0x9aa4b0, roughness: 0.32, metalness: 0.84 });
+
+      const beltBaseY = (cockpitCfg && cockpitCfg.beltY) ? (cockpitCfg.beltY - 0.08) : 0.82;
+      const baseZ = (cockpitCfg && cockpitCfg.windZ !== undefined) ? (cockpitCfg.windZ + 0.34) : (halfLen * 0.42);
+      const topZ  = Math.min(baseZ - 0.14, detectedRoofFrontZ + 0.04);
+      const baseX = halfW + 0.012;
+      const topX  = Math.max(detectedRoofW * 0.5 + 0.045, halfW * 0.78);
+      const topY  = detectedRoofY + 0.055;
+
+      const fenderFlange = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.11, 0.14), matSnorkPoly);
+      fenderFlange.position.set(halfW - 0.008, beltBaseY - 0.06, baseZ + 0.18);
+      snorkelGroup.add(fenderFlange);
+
+      const p0 = new THREE.Vector3(baseX - 0.01, beltBaseY - 0.06, baseZ + 0.18);
+      const p1 = new THREE.Vector3(baseX + 0.018, beltBaseY + 0.01, baseZ - 0.04);
+      const p2 = new THREE.Vector3(topX + 0.025, topY - 0.08, topZ + 0.04);
+      const p3 = new THREE.Vector3(topX + 0.025, topY + 0.04, topZ + 0.02);
+      const snorkCurve = new THREE.CatmullRomCurve3([p0, p1, p2, p3]);
+      const snorkTube = new THREE.Mesh(new THREE.TubeGeometry(snorkCurve, 16, 0.042, 10, false), matSnorkPoly);
+      snorkTube.castShadow = true;
+      snorkelGroup.add(snorkTube);
+
+      const midPt = snorkCurve.getPoint(0.62);
+      const clampRing = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.008, 6, 12), matClamp);
+      clampRing.rotation.x = Math.PI / 2;
+      clampRing.position.copy(midPt);
+      snorkelGroup.add(clampRing);
+      const bracketArm = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.026, 0.032), matClamp);
+      bracketArm.position.set(midPt.x - 0.045, midPt.y, midPt.z);
+      snorkelGroup.add(bracketArm);
+
+      const headGrp = new THREE.Group();
+      headGrp.position.copy(p3);
+      const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.045, 0.05, 10), matClamp);
+      collar.position.y = -0.02; headGrp.add(collar);
+      const scoopBody = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.135, 0.19), matSnorkPoly);
+      scoopBody.position.set(0, 0.065, 0.03); headGrp.add(scoopBody);
+      const scoopCowl = new THREE.Mesh(new THREE.BoxGeometry(0.158, 0.028, 0.215), matSnorkPoly);
+      scoopCowl.position.set(0, 0.135, 0.042); scoopCowl.rotation.x = 0.08; headGrp.add(scoopCowl);
+      const ramGrill = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.105, 0.02), matSnorkGrid);
+      ramGrill.position.set(0, 0.062, 0.122); headGrp.add(ramGrill);
+      for (const gy of [-0.028, 0.0, 0.028]) {
+        const gBar = new THREE.Mesh(new THREE.BoxGeometry(0.128, 0.010, 0.026), matSnorkPoly);
+        gBar.position.set(0, 0.062 + gy, 0.128); headGrp.add(gBar);
+      }
+      snorkelGroup.add(headGrp);
+    }
     chassis.add(snorkelGroup);
 
     const bullbarGroup = new THREE.Group();
@@ -8303,12 +8963,20 @@ KK.VehicleBuilder = {
 
       hostPivot.add(lightbarGroup);
     } else {
-      const lbHousing = new THREE.Mesh(new THREE.BoxGeometry(spec.bodyWidth * 0.72, 0.11, 0.14), matMetal);
-      lbHousing.position.set(0, spec.bodyHeight + 0.16, halfLen * 0.22); lightbarGroup.add(lbHousing);
-      const lbLens = new THREE.Mesh(new THREE.BoxGeometry(spec.bodyWidth * 0.68, 0.07, 0.05), matLedStrip);
-      lbLens.position.set(0, spec.bodyHeight + 0.16, halfLen * 0.22 + 0.07); lightbarGroup.add(lbLens);
-      ledGlow.position.set(0, spec.bodyHeight + 0.16, halfLen * 0.22 + 0.18);
-      ledGlow.scale.set(2.8, 1.6, 1);
+      const lbW = Math.max(0.86, Math.min(spec.bodyWidth * 0.72, detectedRoofW * 0.86));
+      const lbY = detectedRoofY + 0.068;
+      const lbZ = detectedRoofFrontZ;
+      const lbHousing = new THREE.Mesh(new THREE.BoxGeometry(lbW, 0.078, 0.11), matMetal);
+      lbHousing.position.set(0, lbY, lbZ); lightbarGroup.add(lbHousing);
+      const lbLens = new THREE.Mesh(new THREE.BoxGeometry(lbW - 0.05, 0.048, 0.036), matLedStrip);
+      lbLens.position.set(0, lbY, lbZ + 0.052); lightbarGroup.add(lbLens);
+      for (const sx of [-1, 1]) {
+        const foot = new THREE.Mesh(new THREE.BoxGeometry(0.035, 0.085, 0.075), matMetal);
+        foot.position.set(sx * (lbW * 0.46), detectedRoofY + 0.028, lbZ - 0.01);
+        lightbarGroup.add(foot);
+      }
+      ledGlow.position.set(0, lbY, lbZ + 0.14);
+      ledGlow.scale.set(2.6, 1.4, 1);
       lightbarGroup.add(ledGlow);
       chassis.add(lightbarGroup);
     }
@@ -8337,7 +9005,7 @@ KK.VehicleBuilder = {
           lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
         } else {
           ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 175, Math.PI / 2.9, 0.4, 0.92);
-          ledSpot.position.set(0, spec.bodyHeight + 0.22, halfLen * 0.25);
+          ledSpot.position.set(0, detectedRoofY + 0.12, detectedRoofFrontZ + 0.10);
           ledSpot.target.position.set(0, -1.2, halfLen + 48);
           chassis.add(ledSpot); chassis.add(ledSpot.target);
         }
@@ -8354,7 +9022,7 @@ KK.VehicleBuilder = {
           lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
         } else {
           ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 145, Math.PI / 3.0, 0.42, 0.95);
-          ledSpot.position.set(0, spec.bodyHeight + 0.24, halfLen * 0.25);
+          ledSpot.position.set(0, detectedRoofY + 0.14, detectedRoofFrontZ + 0.10);
           ledSpot.target.position.set(0, -1.2, halfLen + 45);
           chassis.add(ledSpot); chassis.add(ledSpot.target);
         }
@@ -9135,8 +9803,26 @@ KK.VehicleBuilder = {
     const _trkLoopPool = [];
     for (let li = 0; li < 20; li++) _trkLoopPool.push(new THREE.Vector3());
 
+    const _exhTmpPos = new THREE.Vector3();
+    const _exhTmpDir = new THREE.Vector3();
     const rig = {
-      root, chassis, hoodPivot, cockpit, wheelAssemblies, shilkaGunPitch, shilkaMuzzleTips: (typeof shilkaMuzzleTips !== 'undefined' ? shilkaMuzzleTips : null), cargoGroup, cargoMeshes, strapGroup, smokePuffs, spec, p140RwsGunPitch, p140RwsMuzzleTip, btrMuzzleTip, btrGunGroup, tankGunPitch,
+      root, chassis, hoodPivot, cockpit, wheelAssemblies, detectedRoofY, exhaustTips: tipList,
+      shilkaGunPitch, shilkaMuzzleTips: (typeof shilkaMuzzleTips !== 'undefined' ? shilkaMuzzleTips : null), cargoGroup, cargoMeshes, strapGroup, smokePuffs, spec, p140RwsGunPitch, p140RwsMuzzleTip, btrMuzzleTip, btrGunGroup, tankGunPitch,
+      getExhaustWorldTips(worldRef) {
+        chassis.updateMatrixWorld(true);
+        const ox = worldRef ? (worldRef.originX || 0) : 0;
+        const oz = worldRef ? (worldRef.originZ || 0) : 0;
+        const out = [];
+        for (let i = 0; i < tipList.length; i++) {
+          const tp = tipList[i];
+          _exhTmpPos.set(tp.x, tp.y, tp.z).applyMatrix4(chassis.matrixWorld);
+          if (tp.dir === "left") _exhTmpDir.set(-1, 0.15, 0);
+          else _exhTmpDir.set(0, 0.08, -1);
+          _exhTmpDir.transformDirection(chassis.matrixWorld).normalize();
+          out.push({ x: _exhTmpPos.x + ox, y: _exhTmpPos.y, z: _exhTmpPos.z + oz, dir: _exhTmpDir.clone() });
+        }
+        return out;
+      },
       matPaint, matTire, matDirtOverlay, matHeadlight, matTaillight, matBlinker, matReverse, matLedStrip,
       snorkelGroup, bullbarGroup, lightbarGroup, spotL, spotR, ledSpot, remoteHeadLight, hlGlows, ledGlow, flameMesh,
       hoodOpenTarget: 0, hoodOpenCurrent: 0, baseColor: basePaintColor, _baseRimColor: matRim.color.clone(),
@@ -9315,7 +10001,7 @@ KK.VehicleBuilder = {
         const snow = Math.max(0, Math.min(1, state.snowLevel || 0));
         const snowMix = (dirt + snow > 0.001) ? (snow / (dirt + snow)) : 0;
         matPaint.color.copy(this.baseColor).lerp(mudBrownColor, dirt * 0.46).lerp(snowWhiteColor, snow * 0.65);
-        const baseGlossR = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "nsx_typer" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0.13 : 0.36;
+        const baseGlossR = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "porsche_dakar" || vehicleId === "nsx_typer" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0.13 : 0.36;
         matPaint.roughness = Math.min(0.96, baseGlossR + dirt * 0.68 + snow * 0.52);
         matTire.color.copy(cleanTireColor).lerp(mudBrownColor, dirt * 0.72).lerp(snowWhiteColor, snow * 0.76);
         if (matRim && this._baseRimColor) matRim.color.copy(this._baseRimColor).lerp(mudBrownColor, dirt * 0.55).lerp(snowWhiteColor, snow * 0.68);

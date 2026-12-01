@@ -429,7 +429,8 @@ KK.VehiclePhysics = class VehiclePhysics {
         if (Math.random() < dt * 10.5) {
           this.backfireTimer = 0.16;
           this.justBackfired = true;
-          this.emit("backfire", { pos: this.pos.clone(), backDir: forward.clone().negate() });
+          const lcTail = this._tmpTailPos.set(0, 0.24, -spec.bodyLen * 0.50).applyQuaternion(this.quat).add(this.pos).clone();
+          this.emit("backfire", { pos: lcTail, backDir: forward.clone().negate() });
         }
       }
       // v16.0 Sharp Rev-Limiter Bounce at Redline!
