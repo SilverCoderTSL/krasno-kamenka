@@ -5743,7 +5743,7 @@ KK.World = class World {
       let seed = variant.length * 9137 + variant.charCodeAt(0) * 131 + variant.charCodeAt(variant.length - 1) * 53;
       const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
 
-      if (variant === "smooth") {
+      if (variant === "smooth" || variant === "smooth4" || variant === "smooth6") {
         ctx.fillStyle = "#22262d";
         ctx.fillRect(0, 0, 512, 512);
         for (let i = 0; i < 4800; i++) {
@@ -5751,17 +5751,48 @@ KK.World = class World {
           ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
           ctx.fillRect(rnd() * 512, rnd() * 512, 2, 2);
         }
-        ctx.fillStyle = "rgba(10,12,16,0.22)";
-        ctx.fillRect(104, 0, 48, 512);
-        ctx.fillRect(172, 0, 44, 512);
-        ctx.fillRect(296, 0, 44, 512);
-        ctx.fillRect(360, 0, 48, 512);
+        // Solid crisp white outer shoulder lines
         ctx.fillStyle = "#eef2f6";
-        ctx.fillRect(26, 0, 10, 512);
-        ctx.fillRect(476, 0, 10, 512);
-        ctx.fillStyle = "#ffd166";
-        for (let y = 16; y < 512; y += 96) {
-          ctx.fillRect(250, y, 12, 54);
+        ctx.fillRect(20, 0, 9, 512);
+        ctx.fillRect(483, 0, 9, 512);
+
+        if (variant === "smooth") {
+          // 2-lane highway: tire tracks + dashed yellow center divider
+          ctx.fillStyle = "rgba(10,12,16,0.22)";
+          ctx.fillRect(96, 0, 46, 512);
+          ctx.fillRect(164, 0, 44, 512);
+          ctx.fillRect(304, 0, 44, 512);
+          ctx.fillRect(370, 0, 46, 512);
+          ctx.fillStyle = "#ffd166";
+          for (let y = 16; y < 512; y += 96) {
+            ctx.fillRect(250, y, 12, 54);
+          }
+        } else if (variant === "smooth4") {
+          // 4-lane expressway: 2 lanes each way, double-yellow center + dashed white lane dividers
+          ctx.fillStyle = "rgba(10,12,16,0.20)";
+          for (const tx of [68, 178, 304, 412]) ctx.fillRect(tx, 0, 34, 512);
+          ctx.fillStyle = "#ffd166";
+          ctx.fillRect(247, 0, 6, 512);
+          ctx.fillRect(259, 0, 6, 512);
+          ctx.fillStyle = "rgba(238,242,246,0.90)";
+          for (let y = 18; y < 512; y += 96) {
+            ctx.fillRect(136, y, 7, 50);
+            ctx.fillRect(369, y, 7, 50);
+          }
+        } else {
+          // 6-lane grand boulevard: 3 lanes each way, double-yellow median + 4 dashed white lane dividers
+          ctx.fillStyle = "rgba(10,12,16,0.20)";
+          for (const tx of [54, 128, 202, 286, 360, 434]) ctx.fillRect(tx, 0, 26, 512);
+          ctx.fillStyle = "#ffd166";
+          ctx.fillRect(248, 0, 5, 512);
+          ctx.fillRect(259, 0, 5, 512);
+          ctx.fillStyle = "rgba(238,242,246,0.92)";
+          for (let y = 18; y < 512; y += 96) {
+            ctx.fillRect(102, y, 6, 48);
+            ctx.fillRect(176, y, 6, 48);
+            ctx.fillRect(330, y, 6, 48);
+            ctx.fillRect(404, y, 6, 48);
+          }
         }
       } else if (variant === "pothole") {
         ctx.fillStyle = "#363a3e";
@@ -5882,12 +5913,14 @@ KK.World = class World {
       roughness,
       metalness: 0.04,
       polygonOffset: true,
-      polygonOffsetFactor: -2,
-      polygonOffsetUnits: -2
+      polygonOffsetFactor: -4,
+      polygonOffsetUnits: -4
     });
 
     this.roadMats = {
       smooth:   makeMat("smooth",   0.82),
+      smooth4:  makeMat("smooth4",  0.82),
+      smooth6:  makeMat("smooth6",  0.82),
       pothole:  makeMat("pothole",  0.90),
       bad:      makeMat("bad",      0.95),
       dirt:     makeMat("dirt",     0.94),
@@ -9490,6 +9523,8 @@ KK.World = class World {
 
     const buckets = {
       smooth:   { pos: [], uv: [], idx: [] },
+      smooth4:  { pos: [], uv: [], idx: [] },
+      smooth6:  { pos: [], uv: [], idx: [] },
       pothole:  { pos: [], uv: [], idx: [] },
       bad:      { pos: [], uv: [], idx: [] },
       dirt:     { pos: [], uv: [], idx: [] },
@@ -9497,6 +9532,7 @@ KK.World = class World {
       sidewalk: { pos: [], uv: [], idx: [] }
     };
 
+    // Winding order (0,1,2) & (1,3,2) produces UPWARD (+Y) normals in Three.js right-handed space!
     const pushQuad = (bk, x0L, y0L, z0L, x0R, y0R, z0R, x1L, y1L, z1L, x1R, y1R, z1R, v0, v1) => {
       const base = bk.pos.length / 3;
       bk.pos.push(
@@ -9506,7 +9542,7 @@ KK.World = class World {
         x1R, y1R, z1R
       );
       bk.uv.push(0, v0, 1, v0, 0, v1, 1, v1);
-      bk.idx.push(base, base + 2, base + 1, base + 1, base + 2, base + 3);
+      bk.idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
     };
 
     const zc = KK.ZOLOTOY_CITY;
@@ -9521,9 +9557,10 @@ KK.World = class World {
 
       const ux = (cx1 - cx0) / segLen, uz = (cz1 - cz0) / segLen;
       const nx = -uz, nz = ux;
-      const halfW = (s.width || 7.4) * 0.56;
-      const stepLen = 6.5;
-      const nSub = Math.max(1, Math.min(36, Math.ceil(segLen / stepLen)));
+      const roadW = s.width || 7.4;
+      const halfW = roadW * 0.56;
+      const stepLen = 4.5;
+      const nSub = Math.max(1, Math.min(48, Math.ceil(segLen / stepLen)));
       const subL = segLen / nSub;
 
       const midGx = (cx0 + cx1) * 0.5, midGz = (cz0 + cz1) * 0.5;
@@ -9531,7 +9568,7 @@ KK.World = class World {
       const midH = sampleH(midGx, midGz);
       let variant = "pothole";
       if (s.isCityGrid || s.isModernHwy) {
-        variant = "smooth";
+        variant = roadW >= 17.5 ? "smooth6" : (roadW >= 10.0 ? "smooth4" : "smooth");
       } else if (s.isTropikaHell || this.getBadRoadInfo(midGx, midGz)) {
         variant = "bad";
       } else if (s.isDirtSpur || (bMid.desert > 0.48 && !s.isModernHwy)) {
@@ -9558,7 +9595,7 @@ KK.World = class World {
       const bk = buckets[variant];
       const swBk = buckets.sidewalk;
       const uvScale = 1.0 / 12.0;
-      const liftY = s.isCityGrid ? 0.10 : 0.11;
+      const liftY = s.isCityGrid ? 0.14 : 0.16;
 
       for (let k = 0; k < nSub; k++) {
         const a0 = k * subL, a1 = (k + 1) * subL;
@@ -9633,6 +9670,7 @@ KK.World = class World {
       rGeo.setAttribute("uv", new THREE.Float32BufferAttribute(bk.uv, 2));
       rGeo.setIndex(bk.idx);
       rGeo.computeVertexNormals();
+      rGeo.computeBoundingSphere();
       const rMesh = new THREE.Mesh(rGeo, this.roadMats[key]);
       rMesh.receiveShadow = true;
       rMesh.castShadow = false;
