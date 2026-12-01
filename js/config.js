@@ -1213,22 +1213,22 @@ KK.VEHICLES = {
     desc: "Ultra-wide 2.18m military beast with 6.5L V8 Diesel, portal axles, twin lockers, brush guard & almost zero rollover risk on cliff switchbacks!"
   },
   gtr_r35: {
-    id: "gtr_r35", brand: "nissan", name: 'Travolt Garuda PT-R "Safari" Rally', category: "Twin-Turbo Rally-Raid Supercar",
-    suspensionType: "Raised Long-Travel Rally-Raid Bilstein Dampers + ATTESA E-TS AWD",
+    id: "gtr_r35", brand: "nissan", name: 'Travolt Garuda PT-R NISMO', category: "Twin-Turbo AWD Track Supercar",
+    suspensionType: "Bilstein DampTronic Track Coilovers + ATTESA E-TS AWD",
     price: 46500, color: "#edf0f5", accentColor: "#d61c24", massKg: 1680, cargoSlots: 3, enclosedCargo: true,
-    bodyLen: 4.72, bodyWidth: 1.94, bodyHeight: 1.40, cogOffsetY: 0.14, intakeHeight: 0.95,
+    bodyLen: 4.70, bodyWidth: 1.895, bodyHeight: 1.37, cogOffsetY: 0.08, intakeHeight: 0.90,
     fuelCapacity: 78, stockEngineId: "nissan_vr38",
     compatibleEngines: ["nissan_vr38", "toyota_2jz", "rover_ajv8"],
     driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 3.70, defaultGears: [4.05, 2.30, 1.59, 1.24, 1.00, 0.79],
-    wheelRadius: 0.40, wheelWidth: 0.30, restLength: 0.43, maxTravel: 0.36,
-    baseSpringK: 52000, baseDamperC: 6800, baseAntiRoll: 15800, maxSteerDeg: 50, agileSteer: true, brakeForce: 34000,
-    bedOffset: { x: 0, y: 0.68, z: -1.25 },
+    wheelRadius: 0.36, wheelWidth: 0.28, restLength: 0.36, maxTravel: 0.26,
+    baseSpringK: 52000, baseDamperC: 6800, baseAntiRoll: 16800, maxSteerDeg: 46, agileSteer: true, brakeForce: 34500,
+    bedOffset: { x: 0, y: 0.60, z: -1.25 },
     wheels: [
-      { id: "FL", x: -0.97, y: 0.26, z:  1.42, steer: true,  axle: "front" },
-      { id: "FR", x:  0.97, y: 0.26, z:  1.42, steer: true,  axle: "front" },
-      { id: "RL", x: -0.97, y: 0.26, z: -1.36, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.97, y: 0.26, z: -1.36, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.795, y: 0.26, z:  1.41, steer: true,  axle: "front" },
+      { id: "FR", x:  0.795, y: 0.26, z:  1.41, steer: true,  axle: "front" },
+      { id: "RL", x: -0.805, y: 0.26, z: -1.37, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.805, y: 0.26, z: -1.37, steer: false, axle: "rear"  }
     ],
     desc: "565 HP Travolt VR38 Twin-Turbo V6 Garuda PT-R NISMO! Sculpted curved widebody, exposed carbon roof & aero, GT3 fender louvers, V-Motion honeycomb grille, quad burnt-titanium exhausts & iconic quad halo taillights."
   },
@@ -2253,6 +2253,7 @@ KK.ensurePartsInitialized = function(vState) {
   }
   if (!vState.stowedUpgrades || typeof vState.stowedUpgrades !== "object") vState.stowedUpgrades = {};
   if (vState.tuning && (typeof vState.tuning.tireSizeScale !== "number" || !Number.isFinite(vState.tuning.tireSizeScale))) vState.tuning.tireSizeScale = 1.0;
+  if (vState.tuning && (typeof vState.tuning.wheelOffset !== "number" || !Number.isFinite(vState.tuning.wheelOffset))) vState.tuning.wheelOffset = 0.0;
   if (vState.upgrades) {
     for (const uk of ["t72Snorkel", "t72EmpShield", "t72AcousticJammer", "t72Kontakt5", "t72SeismicFcs"]) {
       if (typeof vState.upgrades[uk] === "undefined") vState.upgrades[uk] = false;
@@ -2276,7 +2277,7 @@ KK.createDefaultVehicleState = function(vehicleId) {
       boostPsi: eng.stockTurbo ? (eng.stockBoostPsi || 12) : 0,
       finalDrive: spec.defaultFinalDrive, gears: spec.defaultGears.slice(),
       rideHeight: 0.0, springStiffness: 1.0, damperRebound: 1.0, antiRoll: 1.0,
-      camberDeg: -0.5, toeDeg: 0.0, frontPsi: 30, rearPsi: 30, tireSizeScale: 1.0
+      camberDeg: -0.5, toeDeg: 0.0, frontPsi: 30, rearPsi: 30, tireSizeScale: 1.0, wheelOffset: 0.0
     },
     health: { mudClog: 0, tieRodBias: 0.0, tires: 100, body: 100, headlightL: 100, headlightR: 100, lightbar: 100, taillightL: 100, taillightR: 100, trackL: 100, trackR: 100, glass: 100 },
     parts: {}, fuel: spec.fuelCapacity

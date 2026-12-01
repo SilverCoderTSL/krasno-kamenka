@@ -578,7 +578,9 @@ KK.VehiclePhysics = class VehiclePhysics {
     for (let i = 0; i < this.wheels.length; i++) {
       const w = this.wheels[i];
       w.prevCompression = w.compression;
-      const localMount = this._localMount.set(w.def.x, w.def.y, w.def.z);
+      const wOffX = (!spec.isTracked && typeof tun.wheelOffset === "number") ? Math.max(-0.18, Math.min(0.20, tun.wheelOffset)) : 0;
+      const wSide = w.def.x < 0 ? -1 : 1;
+      const localMount = this._localMount.set(w.def.x + wSide * wOffX, w.def.y, w.def.z);
       const worldMount = this._worldMount.copy(localMount).applyQuaternion(this.quat).add(this.pos);
       const tInfo = world.getTerrainInfo(worldMount.x, worldMount.z, true, worldMount.y);
       w.surface = tInfo.surface; w.waterDepth = tInfo.waterDepth; w.mudDepth = tInfo.mudDepth;
@@ -716,7 +718,9 @@ KK.VehiclePhysics = class VehiclePhysics {
         continue;
       }
 
-      const localMount = this._localMount.set(w.def.x, w.def.y + w.visualOffsetY, w.def.z);
+      const wOffX2 = (!spec.isTracked && typeof tun.wheelOffset === "number") ? Math.max(-0.18, Math.min(0.20, tun.wheelOffset)) : 0;
+      const wSide2 = w.def.x < 0 ? -1 : 1;
+      const localMount = this._localMount.set(w.def.x + wSide2 * wOffX2, w.def.y + w.visualOffsetY, w.def.z);
       const rWorld = this._rWorld.copy(localMount).applyQuaternion(this.quat);
       const patchVel = this._patchVel.crossVectors(this.angVel, rWorld).add(this.vel);
 

@@ -461,6 +461,10 @@ KK.GarageBlueprint = {
             <label>Tire Size Scale: <b id="val-tsize">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b> <span class="small muted">(78% Stance — 100% Stock — 130% Monster)</span></label>
             <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" />
           </div>
+          <div class="slider-group" style="margin-top:6px;">
+            <label>Wheel Offset / Track Width: <b id="val-woff">${Math.round((t.wheelOffset || 0) * 100) >= 0 ? "+" : ""}${Math.round((t.wheelOffset || 0) * 100)} cm</b> <span class="small muted">(−16 Tucked / 0 Flush / +18 Wide)</span></label>
+            <input type="range" min="-0.16" max="0.18" step="0.01" value="${(t.wheelOffset || 0).toFixed(2)}" oninput="const cm=Math.round(parseFloat(this.value)*100); document.getElementById('val-woff').textContent=(cm>=0?'+':'')+cm+' cm'; window.__GAME__.setTune('wheelOffset', parseFloat(this.value))" />
+          </div>
           <div class="btn-row" style="margin-top:6px;">
             <button class="btn primary small" onclick="window.__GAME__.garageRestockTires()">FRESH TIRES + SPARES ($300)</button>
             ${!vs.upgrades.mudTires
@@ -659,6 +663,8 @@ KK.GarageBlueprint = {
               <input type="range" min="10" max="42" step="1" value="${t.rearPsi}" oninput="document.getElementById('val-rpsi').textContent=this.value+' PSI'; window.__GAME__.setTune('rearPsi', parseFloat(this.value))" /></div>
             <div class="slider-group"><label>Tire Size Scale: <b id="val-tsize-tune">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b></label>
               <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize-tune').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Wheel Offset / Track: <b id="val-woff-tune">${Math.round((t.wheelOffset || 0) * 100) >= 0 ? "+" : ""}${Math.round((t.wheelOffset || 0) * 100)} cm</b></label>
+              <input type="range" min="-0.16" max="0.18" step="0.01" value="${(t.wheelOffset || 0).toFixed(2)}" oninput="const cm=Math.round(parseFloat(this.value)*100); document.getElementById('val-woff-tune').textContent=(cm>=0?'+':'')+cm+' cm'; window.__GAME__.setTune('wheelOffset', parseFloat(this.value))" /></div>
           </div>
 
           <div class="info-box small" style="margin-top:10px;line-height:1.55;">
