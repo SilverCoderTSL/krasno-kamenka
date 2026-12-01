@@ -5814,8 +5814,9 @@ KK.World = class World {
   _initRoadRibbonMaterials() {
     const makeRoadTex = (variant) => {
       const cv = document.createElement("canvas");
-      cv.width = 512; cv.height = 512;
+      cv.width = 256; cv.height = 256;
       const ctx = cv.getContext("2d");
+      ctx.scale(0.5, 0.5);
 
       let seed = variant.length * 9137 + variant.charCodeAt(0) * 131 + variant.charCodeAt(variant.length - 1) * 53;
       const rnd = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; };
@@ -5973,15 +5974,14 @@ KK.World = class World {
 
       const tex = new THREE.CanvasTexture(cv);
       tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
-      tex.anisotropy = 4;
+      tex.anisotropy = 2;
       return tex;
     };
 
-    const makeMat = (variant, roughness) => new THREE.MeshStandardMaterial({
+    // Lightweight MeshLambertMaterial (huge FPS boost on integrated GPUs vs full PBR road ribbons!)
+    const makeMat = (variant) => new THREE.MeshLambertMaterial({
       map: makeRoadTex(variant),
       vertexColors: true,
-      roughness,
-      metalness: 0.04,
       polygonOffset: true,
       polygonOffsetFactor: -4,
       polygonOffsetUnits: -4
@@ -6050,14 +6050,34 @@ KK.World = class World {
     }
     pctx.restore();
 
+    // Add bright inner rim highlight & crisp gravel pebbles in bottom so sunken 3D craters pop clearly!
+    pctx.save();
+    pctx.translate(128, 128);
+    pctx.strokeStyle = "rgba(182, 172, 156, 0.95)";
+    pctx.lineWidth = 6;
+    pctx.beginPath();
+    for (let i = 0; i < 18; i++) {
+      const a = (i / 18) * Math.PI * 2;
+      const r = 90 + Math.sin(i * 4.1 + 1.0) * 8;
+      if (i === 0) pctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
+      else pctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
+    }
+    pctx.closePath();
+    pctx.stroke();
+    // Gravel/rubble flecks inside crater pit
+    for (let g = 0; g < 36; g++) {
+      const ga = g * 2.399, gr = (g / 36) * 58;
+      pctx.fillStyle = (g % 3 === 0) ? "rgba(120,108,92,0.85)" : "rgba(74,60,44,0.85)";
+      pctx.fillRect(Math.cos(ga) * gr - 3, Math.sin(ga) * gr - 2, 6, 4);
+    }
+    pctx.restore();
+
     const pTex = new THREE.CanvasTexture(pcv);
-    pTex.anisotropy = 4;
-    this.matPotholeDecal = new THREE.MeshStandardMaterial({
+    pTex.anisotropy = 2;
+    this.matPotholeDecal = new THREE.MeshLambertMaterial({
       map: pTex,
       transparent: true,
-      roughness: 0.96,
-      metalness: 0.02,
-      depthWrite: false,
+      alphaTest: 0.12,
       polygonOffset: true,
       polygonOffsetFactor: -8,
       polygonOffsetUnits: -8
@@ -6084,10 +6104,8 @@ KK.World = class World {
     ictx.setLineDash([]);
     const iTex = new THREE.CanvasTexture(icv);
     iTex.anisotropy = 4;
-    this.matCityIntersection = new THREE.MeshStandardMaterial({
+    this.matCityIntersection = new THREE.MeshLambertMaterial({
       map: iTex,
-      roughness: 0.84,
-      metalness: 0.04,
       polygonOffset: true,
       polygonOffsetFactor: -6,
       polygonOffsetUnits: -6
@@ -6119,10 +6137,8 @@ KK.World = class World {
     tctx.setLineDash([]);
     const tTex = new THREE.CanvasTexture(tcv);
     tTex.anisotropy = 4;
-    this.matTownPlaza = new THREE.MeshStandardMaterial({
+    this.matTownPlaza = new THREE.MeshLambertMaterial({
       map: tTex,
-      roughness: 0.88,
-      metalness: 0.04,
       polygonOffset: true,
       polygonOffsetFactor: -5,
       polygonOffsetUnits: -5
@@ -6463,7 +6479,7 @@ KK.World = class World {
     if (!KK.SMOOTH_TARMAC_ZONES) return null;
     for (const tz of KK.SMOOTH_TARMAC_ZONES) {
       const dx = gx - tz.cx, dz = gz - tz.cz;
-      const bound = Math.max(tz.rx, tz.rz) + 85;
+      const bound = Math.max(tz.rx, tz.rz) + 150;
       if (Math.abs(dx) > bound || Math.abs(dz) > bound) continue;
       const c = Math.cos(-tz.yaw), s = Math.sin(-tz.yaw);
       const lx = dx * c - dz * s;
@@ -6487,20 +6503,30 @@ KK.World = class World {
         const ellR = Math.hypot(lx / tz.rx, lz / tz.rz);
         distFromTrack = Math.abs(ellR - 1.0) * ((tz.rx + tz.rz) * 0.5);
       }
-      const onSkidpad = tz.isGpCircuit ? (lx > -520 && lx < 140 && lz > -465 && lz < -395) : (Math.abs(lx) < 95 && Math.abs(lz) < 65);
+      const onSkidpad = tz.isGpCircuit ? (lx > -640 && lx < 580 && lz > -620 && lz < -335) : (Math.abs(lx) < 95 && Math.abs(lz) < 65);
       const onAccess = !tz.isGpCircuit && (lx >= 0 && lx <= tz.rx + 18 && Math.abs(lz) <= 9.5);
       const onTrack = distFromTrack <= halfTrack;
-      const onKerb = !onTrack && distFromTrack <= (halfTrack + 2.0);
-      const onShoulder = distFromTrack <= (halfTrack + 36) || (Math.abs(lx) < 135 && Math.abs(lz) < 105);
+      const onKerb = !onTrack && distFromTrack <= (halfTrack + 2.2);
+      const gpFlatApron = tz.isGpCircuit ? (halfTrack + 54.0) : (halfTrack + 2.0);
+      const gpBlendOuter = tz.isGpCircuit ? (halfTrack + 118.0) : (halfTrack + 36.0);
+      const inPaddockSkirt = tz.isGpCircuit && (lx > -720 && lx < 660 && lz > -700 && lz < -255);
+      const onShoulder = distFromTrack <= gpBlendOuter || inPaddockSkirt || (!tz.isGpCircuit && Math.abs(lx) < 135 && Math.abs(lz) < 105);
 
       if (onTrack || onKerb || onSkidpad || onAccess || onShoulder) {
         let blend = 0;
-        if (onTrack || onKerb || onSkidpad || onAccess) blend = 1.0;
+        if (onTrack || onKerb || onSkidpad || onAccess || distFromTrack <= gpFlatApron) blend = 1.0;
         else {
-          const dTrack = Math.max(0, distFromTrack - (halfTrack + 2.0));
-          const uT = Math.max(0, 1.0 - dTrack / 34.0);
-          const dSkid = Math.max(Math.max(0, Math.abs(lx) - 95), Math.max(0, Math.abs(lz) - 65));
-          const uS = Math.max(0, 1.0 - dSkid / 40.0);
+          const dTrack = Math.max(0, distFromTrack - gpFlatApron);
+          const uT = Math.max(0, 1.0 - dTrack / Math.max(1.0, gpBlendOuter - gpFlatApron));
+          let uS = 0;
+          if (tz.isGpCircuit) {
+            const dxP = Math.max(0, Math.max(-640 - lx, lx - 580));
+            const dzP = Math.max(0, Math.max(-620 - lz, lz - (-335)));
+            uS = Math.max(0, 1.0 - Math.hypot(dxP, dzP) / 80.0);
+          } else {
+            const dSkid = Math.max(Math.max(0, Math.abs(lx) - 95), Math.max(0, Math.abs(lz) - 65));
+            uS = Math.max(0, 1.0 - dSkid / 40.0);
+          }
           const u = Math.max(uT, uS);
           blend = u * u * (3 - 2 * u);
         }
@@ -8265,6 +8291,127 @@ KK.World = class World {
         const gp = this.gpCircuits ? this.gpCircuits.find((x) => x.zone === tz) : null;
         const halfT = (tz.trackWidth || 20.0) * 0.5;
 
+        // 0. 3D RACETRACK ROAD MODEL (Textured Race Asphalt + FIA Red/White Kerbs — 2 Draw Calls Total!)
+        if (gp && gp.samples && gp.samples.length > 8) {
+          const S = gp.samples;
+          const N = S.length;
+
+          // Procedural Race Tarmac Texture (256x256, fine dark tarmac + rubbered racing groove + white track-limit lines)
+          const rcv = document.createElement("canvas");
+          rcv.width = 256; rcv.height = 256;
+          const rctx = rcv.getContext("2d");
+          rctx.fillStyle = "#1d2026";
+          rctx.fillRect(0, 0, 256, 256);
+          let rsd = 5151;
+          const rrnd = () => { rsd = (Math.imul(rsd, 1664525) + 1013904223) >>> 0; return rsd / 4294967296; };
+          for (let i = 0; i < 2400; i++) {
+            const v = 24 + Math.floor(rrnd() * 20);
+            rctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+            rctx.fillRect(rrnd() * 256, rrnd() * 256, 2, 2);
+          }
+          // Subtle rubbered racing lines
+          rctx.fillStyle = "rgba(8,10,14,0.34)";
+          rctx.fillRect(58, 0, 34, 256);
+          rctx.fillRect(164, 0, 34, 256);
+          // Crisp FIA white track-limit lines on both outer edges
+          rctx.fillStyle = "#f1f5f9";
+          rctx.fillRect(6, 0, 7, 256);
+          rctx.fillRect(243, 0, 7, 256);
+          const raceTex = new THREE.CanvasTexture(rcv);
+          raceTex.wrapS = raceTex.wrapT = THREE.RepeatWrapping;
+          raceTex.anisotropy = 2;
+
+          // Procedural FIA Red/White Striped Kerb Texture (128x128)
+          const kcv = document.createElement("canvas");
+          kcv.width = 128; kcv.height = 128;
+          const kctx = kcv.getContext("2d");
+          kctx.fillStyle = "#d62828"; kctx.fillRect(0, 0, 128, 64);
+          kctx.fillStyle = "#f4f7fa"; kctx.fillRect(0, 64, 128, 64);
+          kctx.fillStyle = "rgba(0,0,0,0.18)"; kctx.fillRect(0, 0, 14, 128);
+          const kerbTex = new THREE.CanvasTexture(kcv);
+          kerbTex.wrapS = kerbTex.wrapT = THREE.RepeatWrapping;
+          kerbTex.anisotropy = 2;
+
+          const matRaceRoad = new THREE.MeshLambertMaterial({
+            map: raceTex,
+            polygonOffset: true,
+            polygonOffsetFactor: -4,
+            polygonOffsetUnits: -4
+          });
+          const matRaceKerb = new THREE.MeshLambertMaterial({
+            map: kerbTex,
+            polygonOffset: true,
+            polygonOffsetFactor: -5,
+            polygonOffsetUnits: -5
+          });
+
+          const tPos = [], tUv = [], tIdx = [];
+          const kPos = [], kUv = [], kIdx = [];
+          const kerbW = 2.2;
+          let cumDist = 0;
+
+          // Precompute smooth vertex normals around closed spline
+          const normX = new Float32Array(N), normZ = new Float32Array(N);
+          for (let i = 0; i < N; i++) {
+            const p0 = S[(i - 1 + N) % N], p2 = S[(i + 1) % N];
+            const dx = p2[0] - p0[0], dz = p2[1] - p0[1];
+            const l = Math.hypot(dx, dz) || 1;
+            normX[i] = -dz / l;
+            normZ[i] = dx / l;
+          }
+
+          const pushRaceQuad = (pos, uv, idx, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, v0, v1) => {
+            const b = pos.length / 3;
+            pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
+            uv.push(0, v0, 1, v0, 0, v1, 1, v1);
+            // Winding (0,1,2) & (1,3,2) -> upward +Y normals in Three.js
+            idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          };
+
+          for (let i = 0; i < N; i++) {
+            const j = (i + 1) % N;
+            const p0 = S[i], p1 = S[j];
+            const segL = Math.hypot(p1[0] - p0[0], p1[1] - p0[1]);
+            const v0 = cumDist / 14.0, v1 = (cumDist + segL) / 14.0;
+            const kv0 = cumDist / 4.5, kv1 = (cumDist + segL) / 4.5;
+            cumDist += segL;
+
+            const l0x = p0[0] - normX[i] * halfT, l0z = p0[1] - normZ[i] * halfT;
+            const r0x = p0[0] + normX[i] * halfT, r0z = p0[1] + normZ[i] * halfT;
+            const l1x = p1[0] - normX[j] * halfT, l1z = p1[1] - normZ[j] * halfT;
+            const r1x = p1[0] + normX[j] * halfT, r1z = p1[1] + normZ[j] * halfT;
+
+            pushRaceQuad(tPos, tUv, tIdx, l0x, 0.032, l0z, r0x, 0.032, r0z, l1x, 0.032, l1z, r1x, 0.032, r1z, v0, v1);
+
+            // Left & Right FIA Red/White Kerb strips
+            const kl0x = p0[0] - normX[i] * (halfT + kerbW), kl0z = p0[1] - normZ[i] * (halfT + kerbW);
+            const kl1x = p1[0] - normX[j] * (halfT + kerbW), kl1z = p1[1] - normZ[j] * (halfT + kerbW);
+            pushRaceQuad(kPos, kUv, kIdx, kl0x, 0.042, kl0z, l0x, 0.036, l0z, kl1x, 0.042, kl1z, l1x, 0.036, l1z, kv0, kv1);
+
+            const kr0x = p0[0] + normX[i] * (halfT + kerbW), kr0z = p0[1] + normZ[i] * (halfT + kerbW);
+            const kr1x = p1[0] + normX[j] * (halfT + kerbW), kr1z = p1[1] + normZ[j] * (halfT + kerbW);
+            pushRaceQuad(kPos, kUv, kIdx, r0x, 0.036, r0z, kr0x, 0.042, kr0z, r1x, 0.036, r1z, kr1x, 0.042, kr1z, kv0, kv1);
+          }
+
+          const tGeo = new THREE.BufferGeometry();
+          tGeo.setAttribute("position", new THREE.Float32BufferAttribute(tPos, 3));
+          tGeo.setAttribute("uv", new THREE.Float32BufferAttribute(tUv, 2));
+          tGeo.setIndex(tIdx);
+          tGeo.computeVertexNormals();
+          const tMesh = new THREE.Mesh(tGeo, matRaceRoad);
+          tMesh.frustumCulled = false;
+          tGrp.add(tMesh);
+
+          const kGeo = new THREE.BufferGeometry();
+          kGeo.setAttribute("position", new THREE.Float32BufferAttribute(kPos, 3));
+          kGeo.setAttribute("uv", new THREE.Float32BufferAttribute(kUv, 2));
+          kGeo.setIndex(kIdx);
+          kGeo.computeVertexNormals();
+          const kMesh = new THREE.Mesh(kGeo, matRaceKerb);
+          kMesh.frustumCulled = false;
+          tGrp.add(kMesh);
+        }
+
         // 1. ILLUMINATED START/FINISH GANTRY ALIGNED TO EXACT SPLINE CENTERLINE & TANGENT!
         let sfX = -260, sfZ = -524, sfRotY = 0;
         let sfTx = 1, sfTz = 0, sfNx = 0, sfNz = 1;
@@ -8330,8 +8477,19 @@ KK.World = class World {
         for (let ci = 0; ci < 10; ci++) {
           for (let cj = 0; cj < 2; cj++) {
             const sq = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 1.9), (ci + cj) % 2 === 0 ? matWhtGP : matDarkGP);
-            sq.position.set(-0.55 + cj * 1.1, 0.03, -9.0 + ci * 2.0);
+            sq.position.set(-0.55 + cj * 1.1, 0.046, -9.0 + ci * 2.0);
             sfGrp.add(sq);
+          }
+        }
+        // 12 Staggered F1 Starting Grid Boxes behind Start/Finish Line
+        for (let gSlot = 0; gSlot < 12; gSlot++) {
+          const gxSlot = -12.0 - gSlot * 7.5;
+          const gzSlot = (gSlot % 2 === 0) ? -4.2 : 4.2;
+          const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 3.0), matWhtGP);
+          frontBar.position.set(gxSlot, 0.045, gzSlot); sfGrp.add(frontBar);
+          for (const side of [-1.45, 1.45]) {
+            const sideBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 0.24), matWhtGP);
+            sideBar.position.set(gxSlot - 1.3, 0.045, gzSlot + side); sfGrp.add(sideBar);
           }
         }
         tGrp.add(sfGrp);
@@ -8341,6 +8499,11 @@ KK.World = class World {
           const gs = new THREE.Group();
           gs.position.set(gxL, 0, gzL);
           gs.rotation.y = rotY;
+          // Deep concrete foundation plinth skirt so grandstands NEVER float on any slope!
+          const gsDepth = tiers * 2.2 + 3.0;
+          const gsPlinth = new THREE.Mesh(new THREE.BoxGeometry(lenG + 1.0, 4.0, gsDepth), matStand);
+          gsPlinth.position.set(0, -1.9, -gsDepth * 0.5 - 0.5);
+          gs.add(gsPlinth);
           // Rear wall & concrete substructure
           const backW = new THREE.Mesh(new THREE.BoxGeometry(lenG, tiers * 1.55 + 3.5, 1.2), matStand);
           backW.position.set(0, (tiers * 1.55 + 3.5) * 0.5, -tiers * 2.2 - 1.5);
@@ -8389,6 +8552,11 @@ KK.World = class World {
           const scr = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 0.2), matCyanL);
           scr.position.set(pi * 22, 2.5, -11.15); pitGrp.add(scr);
         }
+        // Flat dark-asphalt pit lane apron & deep concrete foundation skirt under Pit Garages + Control Tower!
+        const pitApron = new THREE.Mesh(new THREE.BoxGeometry(184, 0.14, 38), matDarkGP);
+        pitApron.position.set(-10, 0.02, -4.5); pitGrp.add(pitApron);
+        const pitPlinth = new THREE.Mesh(new THREE.BoxGeometry(176, 4.0, 20), matStand);
+        pitPlinth.position.set(-12, -2.0, 4.0); pitGrp.add(pitPlinth);
         // 8 Detailed Pit-Lane Garage Bays with VIP Paddock Deck!
         const pitMain = new THREE.Mesh(new THREE.BoxGeometry(144, 7.2, 16), matStand);
         pitMain.position.set(0, 3.6, 4.0); pitMain.castShadow = true; pitGrp.add(pitMain);
@@ -8594,13 +8762,17 @@ KK.World = class World {
                 const trz = pCur[1] + nz * side * trOff;
                 // Keep clear of main straight grandstands & pit complex
                 if (trx > -430 && trx < 460 && trz > -570 && trz < -420) continue;
+                const cwTr = Math.cos(tz.yaw || 0), swTr = Math.sin(tz.yaw || 0);
+                const wTrX = tz.cx + trx * cwTr - trz * swTr;
+                const wTrZ = tz.cz + trx * swTr + trz * cwTr;
+                const relTrY = this.getBaseHeight(wTrX, wTrZ) - (tz._baseH || 10);
                 const sc = 0.95 + ((i * 7) % 5) * 0.14;
-                _td.position.set(trx, 2.0 * sc, trz);
+                _td.position.set(trx, relTrY + 2.0 * sc, trz);
                 _td.rotation.set(0, i * 0.8, 0);
                 _td.scale.set(1.1 * sc, 1.45 * sc, 1.1 * sc);
                 _td.updateMatrix();
                 treeTrunkMats.push(_td.matrix.clone());
-                _td.position.set(trx, 4.3 * sc, trz);
+                _td.position.set(trx, relTrY + 4.3 * sc, trz);
                 _td.scale.set(sc, sc, sc);
                 _td.updateMatrix();
                 treeCanopyMats.push(_td.matrix.clone());
@@ -8681,8 +8853,12 @@ KK.World = class World {
         const geoFloodHead = new THREE.BoxGeometry(7.2, 2.2, 1.1);
         const geoFloodCone = new THREE.ConeGeometry(16, 28, 10, 1, true);
         for (const [fx, fz] of floodPos) {
+          const cwFl = Math.cos(tz.yaw || 0), swFl = Math.sin(tz.yaw || 0);
+          const wFlX = tz.cx + fx * cwFl - fz * swFl;
+          const wFlZ = tz.cz + fx * swFl + fz * cwFl;
+          const relFlY = this.getBaseHeight(wFlX, wFlZ) - (tz._baseH || 10);
           const fg = new THREE.Group();
-          fg.position.set(fx, 0, fz);
+          fg.position.set(fx, relFlY, fz);
           fg.rotation.y = Math.atan2(-fx, -fz);
           const mast = new THREE.Mesh(geoFloodMast, matSteel);
           mast.position.y = 13.0; fg.add(mast);
@@ -9720,7 +9896,6 @@ KK.World = class World {
     };
 
     // Stamp clean Town Center Asphalt Plaza for any non-metro town inside this chunk
-    // (Eliminates ugly multi-road crisscrossing right in the middle of town!)
     const nearTowns = [];
     for (let ti = 0; ti < KK.TOWNS.length; ti++) {
       const tw = KK.TOWNS[ti];
@@ -9728,10 +9903,10 @@ KK.World = class World {
       if (tw.x >= startX - 130 && tw.x <= startX + size + 130 && tw.z >= startZ - 130 && tw.z <= startZ + size + 130) {
         nearTowns.push(tw);
         if (this.geoTownPlaza && this.matTownPlaza && tw.x >= startX && tw.x < startX + size && tw.z >= startZ && tw.z < startZ + size) {
-          const pY = sampleH(tw.x, tw.z) + 0.034;
+          const pY = sampleH(tw.x, tw.z) + 0.036;
           const plazaM = new THREE.Mesh(this.geoTownPlaza, this.matTownPlaza);
           plazaM.position.set(tw.x - halfX, pY, tw.z - halfZ);
-          plazaM.receiveShadow = true;
+          plazaM.receiveShadow = false;
           plazaM.castShadow = false;
           plazaM.matrixAutoUpdate = false;
           plazaM.updateMatrix();
@@ -9773,7 +9948,7 @@ KK.World = class World {
     };
 
     // Winding order (0,1,2) & (1,3,2) produces UPWARD (+Y) normals in Three.js right-handed space!
-    const pushQuadC = (bk, x0L, y0L, z0L, x0R, y0R, z0R, x1L, y1L, z1L, x1R, y1R, z1R, u0, u1, v0, v1, r0, g0, b0, r1, g1, b1) => {
+    const pushQuadC = (bk, x0L, y0L, z0L, x0R, y0R, z0R, x1L, y1L, z1L, x1R, y1R, z1R, v0, v1, r, g, b) => {
       const base = bk.pos.length / 3;
       bk.pos.push(
         x0L, y0L, z0L,
@@ -9781,57 +9956,40 @@ KK.World = class World {
         x1L, y1L, z1L,
         x1R, y1R, z1R
       );
-      bk.uv.push(u0, v0, u1, v0, u0, v1, u1, v1);
-      bk.col.push(r0, g0, b0, r0, g0, b0, r1, g1, b1, r1, g1, b1);
+      bk.uv.push(0, v0, 1, v0, 0, v1, 1, v1);
+      bk.col.push(r, g, b, r, g, b, r, g, b, r, g, b);
       bk.idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
     };
 
-    // Dynamic per-point environment tint so roads smoothly frost over, sand-dust, or muddy before switching textures!
-    const envTintAt = (gx, gz, hVal, variant, outRgb) => {
+    // Fast single-pass environment tint using already-computed local biome weights!
+    const envTint = (bw, hVal, variant, outRgb) => {
       let r = 1.0, g = 1.0, b = 1.0;
-      const bw = this.getBiomeWeights(gx, gz);
       if (variant === "pothole" || variant === "smooth" || variant === "smooth4" || variant === "smooth6") {
-        // Gradual alpine/arctic frost creep from 140m -> 185m (or arctic 0.18 -> 0.45)
         const snowF = Math.max(
           Math.max(0, Math.min(1, (hVal - 140) / 45)),
           Math.max(0, Math.min(1, ((bw.arctic || 0) - 0.18) / 0.27))
         );
-        if (snowF > 0.01) {
-          r += snowF * 0.34; g += snowF * 0.38; b += snowF * 0.44;
-        }
-        // Gradual wind-blown desert sand dusting from desert 0.20 -> 0.46
+        if (snowF > 0.01) { r += snowF * 0.34; g += snowF * 0.38; b += snowF * 0.44; }
         const sandF = Math.max(0, Math.min(1, ((bw.desert || 0) - 0.20) / 0.26));
-        if (sandF > 0.01) {
-          r += sandF * 0.24; g += sandF * 0.12; b -= sandF * 0.14;
-        }
-        // Volcanic ash darkening
+        if (sandF > 0.01) { r += sandF * 0.24; g += sandF * 0.12; b -= sandF * 0.14; }
         const volcF = Math.max(0, Math.min(1, ((bw.volcanic || 0) - 0.20) / 0.26));
-        if (volcF > 0.01) {
-          r -= volcF * 0.22; g -= volcF * 0.24; b -= volcF * 0.24;
-        }
+        if (volcF > 0.01) { r -= volcF * 0.22; g -= volcF * 0.24; b -= volcF * 0.24; }
       } else if (variant === "snow") {
-        // Slightly melt/darken snow road edges near the 185m snowline for smooth handoff
         const meltF = Math.max(0, Math.min(1, (208 - hVal) / 23)) * (1.0 - Math.min(1, (bw.arctic || 0) * 2.0));
-        if (meltF > 0.01) {
-          r -= meltF * 0.18; g -= meltF * 0.16; b -= meltF * 0.14;
-        }
+        if (meltF > 0.01) { r -= meltF * 0.18; g -= meltF * 0.16; b -= meltF * 0.14; }
       } else if (variant === "dirt") {
         const volcF = Math.max(0, Math.min(1, ((bw.volcanic || 0) - 0.30) / 0.30));
-        if (volcF > 0.01) {
-          r -= volcF * 0.35; g -= volcF * 0.34; b -= volcF * 0.32;
-        }
+        if (volcF > 0.01) { r -= volcF * 0.35; g -= volcF * 0.34; b -= volcF * 0.32; }
       }
       outRgb[0] = Math.max(0.55, Math.min(1.42, r));
       outRgb[1] = Math.max(0.55, Math.min(1.42, g));
       outRgb[2] = Math.max(0.55, Math.min(1.42, b));
     };
 
-    // Pick road surface purely from LOCAL environment (never destination biome!)
-    const pickLocalVariant = (s, roadW, gx, gz, hVal) => {
+    const pickLocalVariant = (s, roadW, bLoc, gx, gz, hVal) => {
       if (s.isCityGrid || s.isModernHwy) {
         return roadW >= 17.5 ? "smooth6" : (roadW >= 10.0 ? "smooth4" : "smooth");
       }
-      const bLoc = this.getBiomeWeights(gx, gz);
       if ((bLoc.arctic || 0) > 0.45 || hVal > 185) return "snow";
       if ((bLoc.tropical || 0) > 0.45 || this.getBadRoadInfo(gx, gz)) return "bad";
       if (s.isDirtSpur || (bLoc.desert || 0) > 0.46 || (bLoc.volcanic || 0) > 0.46) return "dirt";
@@ -9839,7 +9997,8 @@ KK.World = class World {
     };
 
     const zc = KK.ZOLOTOY_CITY;
-    const rgb0 = [1, 1, 1], rgb1 = [1, 1, 1];
+    const rgb = [1, 1, 1];
+    const inZolZone = !!(zc && startX + size > zc.cx - 980 && startX < zc.cx + 980 && startZ + size > zc.cz - 980 && startZ < zc.cz + 980);
 
     for (let si = 0; si < roadSubset.length; si++) {
       const s = roadSubset[si];
@@ -9857,13 +10016,13 @@ KK.World = class World {
       const sNx1 = s.nx1 !== undefined ? s.nx1 : rawNx, sNz1 = s.nz1 !== undefined ? s.nz1 : rawNz;
       const roadW = s.width || 7.4;
       const halfW = roadW * 0.54;
-      const stepLen = 4.5;
-      const nSub = Math.max(1, Math.min(48, Math.ceil(segLen / stepLen)));
+      // Lightweight step length (~75% fewer triangles than v5/v6 while still hugging hills cleanly!)
+      const stepLen = s.isCityGrid ? 16.0 : 9.5;
+      const nSub = Math.max(1, Math.min(24, Math.ceil(segLen / stepLen)));
       const subL = segLen / nSub;
 
       const swBk = buckets.sidewalk;
       const uvScale = 1.0 / 12.0;
-      // Flush 2.4–3.6 cm lift: zero tire sinking, while wider arteries layer cleanly over smaller cross streets!
       const liftY = s.isCityGrid
         ? (roadW >= 20 ? 0.032 : (roadW >= 16 ? 0.027 : 0.022))
         : (s.isModernHwy ? 0.028 : 0.024);
@@ -9874,7 +10033,6 @@ KK.World = class World {
         const p1x = cx0 + ux * a1, p1z = cz0 + uz * a1;
         const pmx = (p0x + p1x) * 0.5, pmz = (p0z + p1z) * 0.5;
 
-        // Cleanly stop incoming highways at non-metro Town Center Plazas (zero ugly star-intersections!)
         let inTownPlaza = false;
         let nearTownWalk = false;
         for (let ti = 0; ti < nearTowns.length; ti++) {
@@ -9892,7 +10050,8 @@ KK.World = class World {
         if (hMid < seaL + 0.45) continue;
         if (rc && rc.seg && rc.dist < rc.seg.halfWidth + 2.0 && hMid < rc.waterY + 0.15) continue;
 
-        const variant = pickLocalVariant(s, roadW, pmx, pmz, hMid);
+        const bLoc = this.getBiomeWeights(pmx, pmz);
+        const variant = pickLocalVariant(s, roadW, bLoc, pmx, pmz, hMid);
         const bk = buckets[variant];
 
         const f0 = tClip0 + (tClip1 - tClip0) * (k / nSub);
@@ -9906,88 +10065,59 @@ KK.World = class World {
         const g1Lx = p1x - nx1 * halfW, g1Lz = p1z - nz1 * halfW;
         const g1Rx = p1x + nx1 * halfW, g1Rz = p1z + nz1 * halfW;
 
-        // 3-point cross-section (Left, Center, Right) hugs camber & dips cleanly into real potholes!
         const h0C = sampleH(p0x, p0z), h1C = sampleH(p1x, p1z);
-        const y0C = h0C + liftY;
-        const y1C = h1C + liftY;
-        const y0L = sampleH(g0Lx, g0Lz) + liftY;
-        const y0R = sampleH(g0Rx, g0Rz) + liftY;
-        const y1L = sampleH(g1Lx, g1Lz) + liftY;
-        const y1R = sampleH(g1Rx, g1Rz) + liftY;
+        const y0L = Math.max(sampleH(g0Lx, g0Lz), h0C - 0.14) + liftY;
+        const y0R = Math.max(sampleH(g0Rx, g0Rz), h0C - 0.14) + liftY;
+        const y1L = Math.max(sampleH(g1Lx, g1Lz), h1C - 0.14) + liftY;
+        const y1R = Math.max(sampleH(g1Rx, g1Rz), h1C - 0.14) + liftY;
 
-        envTintAt(p0x, p0z, h0C, variant, rgb0);
-        envTintAt(p1x, p1z, h1C, variant, rgb1);
+        envTint(bLoc, hMid, variant, rgb);
 
         const v0 = a0 * uvScale, v1 = a1 * uvScale;
         pushQuadC(
           bk,
           g0Lx - halfX, y0L, g0Lz - halfZ,
-          p0x  - halfX, y0C, p0z  - halfZ,
-          g1Lx - halfX, y1L, g1Lz - halfZ,
-          p1x  - halfX, y1C, p1z  - halfZ,
-          0.0, 0.5, v0, v1,
-          rgb0[0], rgb0[1], rgb0[2], rgb1[0], rgb1[1], rgb1[2]
-        );
-        pushQuadC(
-          bk,
-          p0x  - halfX, y0C, p0z  - halfZ,
           g0Rx - halfX, y0R, g0Rz - halfZ,
-          p1x  - halfX, y1C, p1z  - halfZ,
+          g1Lx - halfX, y1L, g1Lz - halfZ,
           g1Rx - halfX, y1R, g1Rz - halfZ,
-          0.5, 1.0, v0, v1,
-          rgb0[0], rgb0[1], rgb0[2], rgb1[0], rgb1[1], rgb1[2]
+          v0, v1, rgb[0], rgb[1], rgb[2]
         );
 
-        // Suppress sidewalks cleanly inside Zolotoy City intersection hubs!
         let inZolInt = false;
         if (s.isCityGrid && this.zolotoyIntersections) {
           for (let zi = 0; zi < this.zolotoyIntersections.length; zi++) {
             const zint = this.zolotoyIntersections[zi];
-            if (Math.hypot(pmx - zint.x, pmz - zint.z) < zint.r + 5.5) { inZolInt = true; break; }
+            if (Math.hypot(pmx - zint.x, pmz - zint.z) < zint.r + 6.0) { inZolInt = true; break; }
           }
         }
-        // Sidewalks in Zolotoy City & town approaches (automatically suppressed across intersecting roads!)
-        const wantWalk = !inZolInt && (s.isCityGrid || (nearTownWalk && (s.isModernHwy || variant === "pothole"))
-          || (zc && s.isModernHwy && Math.abs(pmx - zc.cx) < zc.halfSpan + 110 && Math.abs(pmz - zc.cz) < zc.halfSpan + 110));
+        const wantWalk = !inZolInt && (s.isCityGrid || (nearTownWalk && (s.isModernHwy || variant === "pothole")));
         if (wantWalk) {
-          const swW = s.isCityGrid ? 2.6 : 1.9;
+          const swW = s.isCityGrid ? 2.5 : 1.9;
           const swCurb = 0.08;
-          // Left sidewalk (skip if it crosses another road!)
-          const sMxL = pmx - nx * (halfW + swW * 0.5), sMzL = pmz - nz * (halfW + swW * 0.5);
-          const rChkL = this._getNearestRoadInto(sMxL, sMzL, this._roadOut);
-          if (!rChkL.seg || rChkL.seg === s || rChkL.dist > (rChkL.seg.width * 0.56 + 1.0)) {
-            const s0Lx = g0Lx - nx * swW, s0Lz = g0Lz - nz * swW;
-            const s1Lx = g1Lx - nx * swW, s1Lz = g1Lz - nz * swW;
-            const sy0L = sampleH(s0Lx, s0Lz) + liftY + swCurb;
-            const sy1L = sampleH(s1Lx, s1Lz) + liftY + swCurb;
-            pushQuadC(
-              swBk,
-              s0Lx - halfX, sy0L, s0Lz - halfZ,
-              g0Lx - halfX, y0L + swCurb * 0.5, g0Lz - halfZ,
-              s1Lx - halfX, sy1L, s1Lz - halfZ,
-              g1Lx - halfX, y1L + swCurb * 0.5, g1Lz - halfZ,
-              0.0, 1.0, v0 * 1.5, v1 * 1.5,
-              1, 1, 1, 1, 1, 1
-            );
-          }
-          // Right sidewalk (skip if it crosses another road!)
-          const sMxR = pmx + nx * (halfW + swW * 0.5), sMzR = pmz + nz * (halfW + swW * 0.5);
-          const rChkR = this._getNearestRoadInto(sMxR, sMzR, this._roadOut);
-          if (!rChkR.seg || rChkR.seg === s || rChkR.dist > (rChkR.seg.width * 0.56 + 1.0)) {
-            const s0Rx = g0Rx + nx * swW, s0Rz = g0Rz + nz * swW;
-            const s1Rx = g1Rx + nx * swW, s1Rz = g1Rz + nz * swW;
-            const sy0R = sampleH(s0Rx, s0Rz) + liftY + swCurb;
-            const sy1R = sampleH(s1Rx, s1Rz) + liftY + swCurb;
-            pushQuadC(
-              swBk,
-              g0Rx - halfX, y0R + swCurb * 0.5, g0Rz - halfZ,
-              s0Rx - halfX, sy0R, s0Rz - halfZ,
-              g1Rx - halfX, y1R + swCurb * 0.5, g1Rz - halfZ,
-              s1Rx - halfX, sy1R, s1Rz - halfZ,
-              0.0, 1.0, v0 * 1.5, v1 * 1.5,
-              1, 1, 1, 1, 1, 1
-            );
-          }
+          const s0Lx = g0Lx - nx0 * swW, s0Lz = g0Lz - nz0 * swW;
+          const s1Lx = g1Lx - nx1 * swW, s1Lz = g1Lz - nz1 * swW;
+          const sy0L = sampleH(s0Lx, s0Lz) + liftY + swCurb;
+          const sy1L = sampleH(s1Lx, s1Lz) + liftY + swCurb;
+          pushQuadC(
+            swBk,
+            s0Lx - halfX, sy0L, s0Lz - halfZ,
+            g0Lx - halfX, y0L + swCurb * 0.5, g0Lz - halfZ,
+            s1Lx - halfX, sy1L, s1Lz - halfZ,
+            g1Lx - halfX, y1L + swCurb * 0.5, g1Lz - halfZ,
+            v0 * 1.5, v1 * 1.5, 1, 1, 1
+          );
+          const s0Rx = g0Rx + nx0 * swW, s0Rz = g0Rz + nz0 * swW;
+          const s1Rx = g1Rx + nx1 * swW, s1Rz = g1Rz + nz1 * swW;
+          const sy0R = sampleH(s0Rx, s0Rz) + liftY + swCurb;
+          const sy1R = sampleH(s1Rx, s1Rz) + liftY + swCurb;
+          pushQuadC(
+            swBk,
+            g0Rx - halfX, y0R + swCurb * 0.5, g0Rz - halfZ,
+            s0Rx - halfX, sy0R, s0Rz - halfZ,
+            g1Rx - halfX, y1R + swCurb * 0.5, g1Rz - halfZ,
+            s1Rx - halfX, sy1R, s1Rz - halfZ,
+            v0 * 1.5, v1 * 1.5, 1, 1, 1
+          );
         }
       }
     }
@@ -10003,7 +10133,7 @@ KK.World = class World {
       rGeo.computeVertexNormals();
       rGeo.computeBoundingSphere();
       const rMesh = new THREE.Mesh(rGeo, this.roadMats[key]);
-      rMesh.receiveShadow = true;
+      rMesh.receiveShadow = false;
       rMesh.castShadow = false;
       rMesh.frustumCulled = true;
       rMesh.matrixAutoUpdate = false;
@@ -10012,27 +10142,25 @@ KK.World = class World {
       group.add(rMesh);
     }
 
-    // CLEAN ZOLOTOY CITY INTERSECTION CAPS (Eliminates messy overlapping lane markings at urban crossings!)
-    if (this.geoCityIntersection && this.matCityIntersection && this.zolotoyIntersections && zc) {
-      if (startX + size > zc.cx - 960 && startX < zc.cx + 960 && startZ + size > zc.cz - 960 && startZ < zc.cz + 960) {
-        for (let zi = 0; zi < this.zolotoyIntersections.length; zi++) {
-          const zint = this.zolotoyIntersections[zi];
-          if (zint.x < startX || zint.x >= startX + size || zint.z < startZ || zint.z >= startZ + size) continue;
-          const iY = sampleH(zint.x, zint.z) + 0.042;
-          const cap = new THREE.Mesh(this.geoCityIntersection, this.matCityIntersection);
-          cap.position.set(zint.x - halfX, iY, zint.z - halfZ);
-          cap.scale.set(zint.r, 1.0, zint.r);
-          cap.receiveShadow = true;
-          cap.castShadow = false;
-          cap.matrixAutoUpdate = false;
-          cap.updateMatrix();
-          group.add(cap);
-        }
+    // CLEAN ZOLOTOY CITY INTERSECTION CAPS
+    if (inZolZone && this.geoCityIntersection && this.matCityIntersection && this.zolotoyIntersections) {
+      for (let zi = 0; zi < this.zolotoyIntersections.length; zi++) {
+        const zint = this.zolotoyIntersections[zi];
+        if (zint.x < startX || zint.x >= startX + size || zint.z < startZ || zint.z >= startZ + size) continue;
+        const iY = sampleH(zint.x, zint.z) + 0.042;
+        const cap = new THREE.Mesh(this.geoCityIntersection, this.matCityIntersection);
+        cap.position.set(zint.x - halfX, iY, zint.z - halfZ);
+        cap.scale.set(zint.r, 1.0, zint.r);
+        cap.receiveShadow = false;
+        cap.castShadow = false;
+        cap.matrixAutoUpdate = false;
+        cap.updateMatrix();
+        group.add(cap);
       }
     }
 
-    // TERRAIN-CONFORMING 3D POTHOLE CRATER MESH — Every vertex hugs the exact road surface + crater bowl!
-    // Zero half-buried clipping, zero viewing-angle disappearing, 1 single draw call per chunk!
+    // TRUE SUNKEN 3D POTHOLE CRATER BOWLS — Recessed inner wall + dark gravel floor + jagged rim!
+    // 8-sided low-poly craters merged into 1 single draw call per chunk, 100% synced to getPotholeDepth()!
     if (this.matPotholeDecal) {
       const cell = 13.0;
       const ix0 = Math.floor(startX / cell);
@@ -10040,7 +10168,7 @@ KK.World = class World {
       const iz0 = Math.floor(startZ / cell);
       const iz1 = Math.floor((startZ + size) / cell);
       const pPos = [], pUv = [], pIdx = [];
-      const ringN = 10;
+      const ringN = 8;
 
       for (let ix = ix0; ix <= ix1; ix++) {
         for (let iz = iz0; iz <= iz1; iz++) {
@@ -10070,29 +10198,30 @@ KK.World = class World {
           const rad = (1.2 + this.hash2(ix + 7, iz + 13) * 1.45) * 1.15;
           const rot = this.hash2(ix * 3, iz * 5) * Math.PI * 2;
           const baseV = pPos.length / 3;
-          const pLift = 0.044; // Sits cleanly ~2cm above the 0.024m road ribbon at every vertex!
+          const rimLift = 0.046;   // Broken asphalt lip sits crisply above road surface
+          const pitDrop = -0.025;  // Recessed crater bowl floor (still safely above road polygonOffset!)
 
-          // Center vertex
-          pPos.push(px - halfX, hP + pLift, pz - halfZ);
+          // Center pit vertex
+          pPos.push(px - halfX, hP + pitDrop, pz - halfZ);
           pUv.push(0.5, 0.5);
 
-          // Inner ring (0.55 * rad) & Outer ring (1.0 * rad) conforming to terrain at every vertex!
+          // Inner recessed pit wall ring (0.62 * rad)
           for (let ri = 0; ri < ringN; ri++) {
             const a = rot + (ri / ringN) * Math.PI * 2;
             const ca = Math.cos(a), sa = Math.sin(a);
-            const ixW = px + ca * rad * 0.55, izW = pz + sa * rad * 0.55;
-            pPos.push(ixW - halfX, sampleH(ixW, izW) + pLift, izW - halfZ);
-            pUv.push(0.5 + ca * 0.275, 0.5 + sa * 0.275);
+            const ixW = px + ca * rad * 0.62, izW = pz + sa * rad * 0.62;
+            pPos.push(ixW - halfX, sampleH(ixW, izW) + 0.012, izW - halfZ);
+            pUv.push(0.5 + ca * 0.31, 0.5 + sa * 0.31);
           }
+          // Outer broken-asphalt rim ring (1.0 * rad)
           for (let ri = 0; ri < ringN; ri++) {
             const a = rot + (ri / ringN) * Math.PI * 2;
             const ca = Math.cos(a), sa = Math.sin(a);
             const oxW = px + ca * rad, ozW = pz + sa * rad;
-            pPos.push(oxW - halfX, sampleH(oxW, ozW) + pLift, ozW - halfZ);
+            pPos.push(oxW - halfX, sampleH(oxW, ozW) + rimLift, ozW - halfZ);
             pUv.push(0.5 + ca * 0.5, 0.5 + sa * 0.5);
           }
 
-          // Upward (+Y) winding for center fan & outer skirt ring
           for (let ri = 0; ri < ringN; ri++) {
             const next = (ri + 1) % ringN;
             const in0 = baseV + 1 + ri, in1 = baseV + 1 + next;
@@ -10111,7 +10240,7 @@ KK.World = class World {
         pGeo.computeVertexNormals();
         pGeo.computeBoundingSphere();
         const pMesh = new THREE.Mesh(pGeo, this.matPotholeDecal);
-        pMesh.receiveShadow = true;
+        pMesh.receiveShadow = false;
         pMesh.castShadow = false;
         pMesh.frustumCulled = true;
         pMesh.matrixAutoUpdate = false;
