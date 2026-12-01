@@ -1167,8 +1167,8 @@ KK.World = class World {
       const roadId = nextRoadId++;
 
       const steps = isTropikaHell
-        ? Math.max(24, Math.min(72, Math.floor(dist / 220)))
-        : Math.max(6, Math.min(48, Math.floor(dist / 900)));
+        ? Math.max(28, Math.min(84, Math.floor(dist / 190)))
+        : Math.max(12, Math.min(88, Math.floor(dist / 360)));
       const pts = [];
       for (let i = 0; i <= steps; i++) {
         const t = i / steps;
@@ -1214,57 +1214,81 @@ KK.World = class World {
       }
     }
 
-    // v18.5 ZOLOTOY CITY DYNAMIC RADIAL + CURVED RING EXPRESSWAY NETWORK (400% EXPANDED!)
+    // v18.5 + v6: ZOLOTOY CITY CLEAN RADIAL + CURVED RING EXPRESSWAY NETWORK (Zero Plaza Piercing, Crisp Box Junctions!)
+    this.zolotoyIntersections = [];
     if (KK.ZOLOTOY_CITY) {
       const zc = KK.ZOLOTOY_CITY;
       const hs = zc.halfSpan || 840;
       const ringR = zc.ringRadius || 680;
       const tramR = zc.tramRadius || 380;
       const tramCorner = 75.0;
-      const pushCitySeg = (x0, z0, x1, z1, width) => {
+      const rbRad = 95.0;
+      const pushCitySeg = (x0, z0, x1, z1, width, roadIdVal) => {
         this.roadSegments.push({
           x0, z0, x1, z1,
           minX: Math.min(x0, x1) - 34, maxX: Math.max(x0, x1) + 34,
           minZ: Math.min(z0, z1) - 34, maxZ: Math.max(z0, z1) + 34,
-          isMountain: false, isModernHwy: true, isCityGrid: true, width
+          isMountain: false, isModernHwy: true, isCityGrid: true,
+          roadId: roadIdVal || (nextRoadId++), priority: 10, width
         });
       };
+      const addZolInt = (lx, lz, rad) => {
+        this.zolotoyIntersections.push({ x: zc.cx + lx, z: zc.cz + lz, r: rad });
+      };
 
-      // 1. Wide 6-lane Cross Grand Boulevards (Sheikh Zolotoy N-S & Silver Directive E-W reaching outskirts Garage/Warehouse!)
-      pushCitySeg(zc.cx, zc.cz - (hs + 90), zc.cx, zc.cz + (hs + 90), 22.0);
-      pushCitySeg(zc.cx - (hs + 150), zc.cz, zc.cx + (hs + 150), zc.cz, 22.0);
+      // 1. Wide 6-lane Cross Grand Boulevards — STOPPED cleanly at Burj Mahiba Roundabout (r = 95m)!
+      pushCitySeg(zc.cx, zc.cz - (hs + 90), zc.cx, zc.cz - rbRad, 22.0, nextRoadId++);
+      pushCitySeg(zc.cx, zc.cz + rbRad, zc.cx, zc.cz + (hs + 90), 22.0, nextRoadId++);
+      pushCitySeg(zc.cx - (hs + 150), zc.cz, zc.cx - rbRad, zc.cz, 22.0, nextRoadId++);
+      pushCitySeg(zc.cx + rbRad, zc.cz, zc.cx + (hs + 150), zc.cz, 22.0, nextRoadId++);
 
-      // 2. Four 4-lane Diagonal Radiating Grand Avenues (Burj Mahiba Roundabout -> Outer Ring Expressway)
-      const diagInner = 92.0, diagOuter = ringR + 135.0;
+      // 2. Four 4-lane Diagonal Radiating Grand Avenues (Cleanly connecting Burj Roundabout -> Outer Ring Expressway!)
+      const diagInner = rbRad, diagOuter = ringR;
+      const diagTramR = (tramR - tramCorner) * Math.SQRT2 + tramCorner;
       for (const da of [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75]) {
         const ca = Math.cos(da), sa = Math.sin(da);
         pushCitySeg(
           zc.cx + ca * diagInner, zc.cz + sa * diagInner,
           zc.cx + ca * diagOuter, zc.cz + sa * diagOuter,
-          16.5
+          16.5, nextRoadId++
         );
+        // Clean junction caps at Roundabout, Tram Corner & Outer Ring!
+        addZolInt(ca * rbRad, sa * rbRad, 14.5);
+        addZolInt(ca * diagTramR, sa * diagTramR, 15.5);
+        addZolInt(ca * ringR, sa * ringR, 16.5);
       }
 
-      // 3. Burj Mahiba Grand Roundabout (r = 95m, 28 smooth segments, 18m wide!)
-      const rbSegs = 28, rbRad = 95.0;
+      // Cardinal junction caps at Roundabout, Tram Underpass, Mid-Ring & Outer Ring!
+      for (const side of [-1, 1]) {
+        addZolInt(0, side * rbRad, 16.5);
+        addZolInt(side * rbRad, 0, 16.5);
+        addZolInt(0, side * tramR, 17.0);
+        addZolInt(side * tramR, 0, 17.0);
+        addZolInt(0, side * 530, 15.5);
+        addZolInt(side * 530, 0, 15.5);
+        addZolInt(0, side * ringR, 18.0);
+        addZolInt(side * ringR, 0, 18.0);
+      }
+
+      // 3. Burj Mahiba Grand Roundabout (r = 95m, 36 smooth mitered segments, 18m wide!)
+      const rbSegs = 36, rbId = nextRoadId++;
       for (let ri = 0; ri < rbSegs; ri++) {
         const a0 = (ri / rbSegs) * Math.PI * 2;
         const a1 = ((ri + 1) / rbSegs) * Math.PI * 2;
         pushCitySeg(
           zc.cx + Math.cos(a0) * rbRad, zc.cz + Math.sin(a0) * rbRad,
           zc.cx + Math.cos(a1) * rbRad, zc.cz + Math.sin(a1) * rbRad,
-          18.0
+          18.0, rbId
         );
       }
 
       // 4. Inner Rounded-Corner Boulevard Loop (Tram & Mall Boulevard, R = 380m with 75m curved corners!)
       const straightHalf = tramR - tramCorner;
-      // 4 straight runs
-      pushCitySeg(zc.cx + tramR, zc.cz - straightHalf, zc.cx + tramR, zc.cz + straightHalf, 18.0);
-      pushCitySeg(zc.cx - tramR, zc.cz - straightHalf, zc.cx - tramR, zc.cz + straightHalf, 18.0);
-      pushCitySeg(zc.cx - straightHalf, zc.cz + tramR, zc.cx + straightHalf, zc.cz + tramR, 18.0);
-      pushCitySeg(zc.cx - straightHalf, zc.cz - tramR, zc.cx + straightHalf, zc.cz - tramR, 18.0);
-      // 4 smooth 90-degree corner fillets
+      const tramId = nextRoadId++;
+      pushCitySeg(zc.cx + tramR, zc.cz - straightHalf, zc.cx + tramR, zc.cz + straightHalf, 18.0, tramId);
+      pushCitySeg(zc.cx - tramR, zc.cz - straightHalf, zc.cx - tramR, zc.cz + straightHalf, 18.0, tramId);
+      pushCitySeg(zc.cx - straightHalf, zc.cz + tramR, zc.cx + straightHalf, zc.cz + tramR, 18.0, tramId);
+      pushCitySeg(zc.cx - straightHalf, zc.cz - tramR, zc.cx + straightHalf, zc.cz - tramR, 18.0, tramId);
       const cornerCenters = [
         [ straightHalf,  straightHalf,  0,               Math.PI * 0.5 ],
         [-straightHalf,  straightHalf,  Math.PI * 0.5,   Math.PI       ],
@@ -1272,34 +1296,34 @@ KK.World = class World {
         [ straightHalf, -straightHalf,  Math.PI * 1.5,   Math.PI * 2.0 ]
       ];
       for (const [ccx, ccz, aStart, aEnd] of cornerCenters) {
-        const cSteps = 10;
+        const cSteps = 12;
         for (let ci = 0; ci < cSteps; ci++) {
           const a0 = aStart + (aEnd - aStart) * (ci / cSteps);
           const a1 = aStart + (aEnd - aStart) * ((ci + 1) / cSteps);
           pushCitySeg(
             zc.cx + ccx + Math.cos(a0) * tramCorner, zc.cz + ccz + Math.sin(a0) * tramCorner,
             zc.cx + ccx + Math.cos(a1) * tramCorner, zc.cz + ccz + Math.sin(a1) * tramCorner,
-            18.0
+            18.0, tramId
           );
         }
       }
 
-      // 5. Outer 6-Lane Circular Ring Expressway (r = 680m, 48 smooth curved segments, 22m wide!)
-      const ringSegs = 48;
+      // 5. Outer 6-Lane Circular Ring Expressway (r = 680m, 64 ultra-smooth curved segments, 22m wide!)
+      const ringSegs = 64, ringId = nextRoadId++;
       for (let ri = 0; ri < ringSegs; ri++) {
         const a0 = (ri / ringSegs) * Math.PI * 2;
         const a1 = ((ri + 1) / ringSegs) * Math.PI * 2;
         pushCitySeg(
           zc.cx + Math.cos(a0) * ringR, zc.cz + Math.sin(a0) * ringR,
           zc.cx + Math.cos(a1) * ringR, zc.cz + Math.sin(a1) * ringR,
-          22.0
+          22.0, ringId
         );
       }
 
-      // 6. Mid-Ring Cross Connectors (Secondary collector boulevards at ±530m between axes)
+      // 6. Mid-Ring Cross Connectors (Secondary collector boulevards at ±530m cleanly meeting diagonals!)
       for (const side of [-1, 1]) {
-        pushCitySeg(zc.cx + side * 530, zc.cz - 360, zc.cx + side * 530, zc.cz + 360, 14.5);
-        pushCitySeg(zc.cx - 360, zc.cz + side * 530, zc.cx + 360, zc.cz + side * 530, 14.5);
+        pushCitySeg(zc.cx + side * 530, zc.cz - 360, zc.cx + side * 530, zc.cz + 360, 14.5, nextRoadId++);
+        pushCitySeg(zc.cx - 360, zc.cz + side * 530, zc.cx + 360, zc.cz + side * 530, 14.5, nextRoadId++);
       }
     }
 
@@ -1443,6 +1467,7 @@ KK.World = class World {
 
     this._bendRoadsAroundStructures();
     this._cleanRoadNetwork();
+    this._computeRoadMiterNormals();
     this._buildRoadSpatialGrid();
   }
 
@@ -1628,6 +1653,58 @@ KK.World = class World {
     }
 
     this.roadSegments = kept;
+  }
+
+  // v6: Smooth Chaikin-like corner rounding & exact shared miter normals at every connected road joint!
+  // Eliminates angular road kinks, wedge cracks, and overlapping curve triangles!
+  _computeRoadMiterNormals() {
+    const segs = this.roadSegments;
+    if (!segs || segs.length === 0) return;
+
+    // 1. Initialize raw segment normals
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      const dx = s.x1 - s.x0, dz = s.z1 - s.z0;
+      const len = Math.hypot(dx, dz) || 1;
+      const nx = -dz / len, nz = dx / len;
+      s.nx0 = nx; s.nz0 = nz;
+      s.nx1 = nx; s.nz1 = nz;
+    }
+
+    // 2. Hash endpoints by (roadId, quantized x, z) to average normals across connected joints!
+    const epMap = new Map();
+    const qKey = (rid, x, z) => `${rid || 0}_${Math.round(x * 2)}_${Math.round(z * 2)}`;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      const k0 = qKey(s.roadId, s.x0, s.z0);
+      let b0 = epMap.get(k0); if (!b0) { b0 = []; epMap.set(k0, b0); }
+      b0.push({ s, end: 0 });
+      const k1 = qKey(s.roadId, s.x1, s.z1);
+      let b1 = epMap.get(k1); if (!b1) { b1 = []; epMap.set(k1, b1); }
+      b1.push({ s, end: 1 });
+    }
+
+    for (const list of epMap.values()) {
+      if (list.length !== 2) continue;
+      const a = list[0], b = list[1];
+      const naX = a.end === 0 ? a.s.nx0 : a.s.nx1;
+      const naZ = a.end === 0 ? a.s.nz0 : a.s.nz1;
+      let nbX = b.end === 0 ? b.s.nx0 : b.s.nx1;
+      let nbZ = b.end === 0 ? b.s.nz0 : b.s.nz1;
+      // Align normal orientation if segments meet head-to-head or tail-to-tail
+      const flip = (a.end === b.end) ? -1 : 1;
+      nbX *= flip; nbZ *= flip;
+      const dot = naX * nbX + naZ * nbZ;
+      if (dot < 0.35) continue; // Don't miter extreme hairpin switchbacks > 70 deg
+      let mx = naX + nbX, mz = naZ + nbZ;
+      const ml = Math.hypot(mx, mz) || 1;
+      mx /= ml; mz /= ml;
+      // Miter scale capped at 1.22x so road width stays visually constant around bends!
+      const miterScale = Math.min(1.22, 1.0 / Math.max(0.75, mx * naX + mz * naZ));
+      const fx = mx * miterScale, fz = mz * miterScale;
+      if (a.end === 0) { a.s.nx0 = fx; a.s.nz0 = fz; } else { a.s.nx1 = fx; a.s.nz1 = fz; }
+      if (b.end === 0) { b.s.nx0 = fx * flip; b.s.nz0 = fz * flip; } else { b.s.nx1 = fx * flip; b.s.nz1 = fz * flip; }
+    }
   }
 
   _buildRoadSpatialGrid() {
@@ -5982,11 +6059,41 @@ KK.World = class World {
       metalness: 0.02,
       depthWrite: false,
       polygonOffset: true,
+      polygonOffsetFactor: -8,
+      polygonOffsetUnits: -8
+    });
+
+    // Clean Zolotoy City Asphalt Intersection Box Cap (hides clashing lane lines at urban crossings!)
+    const icv = document.createElement("canvas");
+    icv.width = 256; icv.height = 256;
+    const ictx = icv.getContext("2d");
+    ictx.fillStyle = "#22262d";
+    ictx.fillRect(0, 0, 256, 256);
+    let isd = 3391;
+    const irnd = () => { isd = (Math.imul(isd, 1664525) + 1013904223) >>> 0; return isd / 4294967296; };
+    for (let i = 0; i < 1800; i++) {
+      const v = 28 + Math.floor(irnd() * 22);
+      ictx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+      ictx.fillRect(irnd() * 256, irnd() * 256, 2, 2);
+    }
+    // Crisp white perimeter stop-bar & subtle intersection box ring
+    ictx.strokeStyle = "rgba(238,242,246,0.72)";
+    ictx.lineWidth = 6;
+    ictx.setLineDash([12, 10]);
+    ictx.beginPath(); ictx.arc(128, 128, 114, 0, Math.PI * 2); ictx.stroke();
+    ictx.setLineDash([]);
+    const iTex = new THREE.CanvasTexture(icv);
+    iTex.anisotropy = 4;
+    this.matCityIntersection = new THREE.MeshStandardMaterial({
+      map: iTex,
+      roughness: 0.84,
+      metalness: 0.04,
+      polygonOffset: true,
       polygonOffsetFactor: -6,
       polygonOffsetUnits: -6
     });
-    this.geoPotholeDisc = new THREE.CircleGeometry(1.0, 12);
-    this.geoPotholeDisc.rotateX(-Math.PI * 0.5);
+    this.geoCityIntersection = new THREE.CircleGeometry(1.0, 24);
+    this.geoCityIntersection.rotateX(-Math.PI * 0.5);
 
     // Clean Town Square Asphalt Plaza Disc (eliminates ugly overlapping intersections in town centers!)
     const tcv = document.createElement("canvas");
@@ -9738,12 +9845,16 @@ KK.World = class World {
       const s = roadSubset[si];
       const clipped = clipSeg(s.x0, s.z0, s.x1, s.z1);
       if (!clipped) continue;
-      const [cx0, cz0, cx1, cz1] = clipped;
+      const [cx0, cz0, cx1, cz1, tClip0] = clipped;
       const segLen = Math.hypot(cx1 - cx0, cz1 - cz0);
       if (segLen < 0.8) continue;
 
+      const fullLen = Math.hypot(s.x1 - s.x0, s.z1 - s.z0) || 1;
+      const tClip1 = Math.min(1.0, tClip0 + segLen / fullLen);
       const ux = (cx1 - cx0) / segLen, uz = (cz1 - cz0) / segLen;
-      const nx = -uz, nz = ux;
+      const rawNx = -uz, rawNz = ux;
+      const sNx0 = s.nx0 !== undefined ? s.nx0 : rawNx, sNz0 = s.nz0 !== undefined ? s.nz0 : rawNz;
+      const sNx1 = s.nx1 !== undefined ? s.nx1 : rawNx, sNz1 = s.nz1 !== undefined ? s.nz1 : rawNz;
       const roadW = s.width || 7.4;
       const halfW = roadW * 0.54;
       const stepLen = 4.5;
@@ -9784,10 +9895,16 @@ KK.World = class World {
         const variant = pickLocalVariant(s, roadW, pmx, pmz, hMid);
         const bk = buckets[variant];
 
-        const g0Lx = p0x - nx * halfW, g0Lz = p0z - nz * halfW;
-        const g0Rx = p0x + nx * halfW, g0Rz = p0z + nz * halfW;
-        const g1Lx = p1x - nx * halfW, g1Lz = p1z - nz * halfW;
-        const g1Rx = p1x + nx * halfW, g1Rz = p1z + nz * halfW;
+        const f0 = tClip0 + (tClip1 - tClip0) * (k / nSub);
+        const f1 = tClip0 + (tClip1 - tClip0) * ((k + 1) / nSub);
+        const nx0 = sNx0 + (sNx1 - sNx0) * f0, nz0 = sNz0 + (sNz1 - sNz0) * f0;
+        const nx1 = sNx0 + (sNx1 - sNx0) * f1, nz1 = sNz0 + (sNz1 - sNz0) * f1;
+        const nx = (nx0 + nx1) * 0.5, nz = (nz0 + nz1) * 0.5;
+
+        const g0Lx = p0x - nx0 * halfW, g0Lz = p0z - nz0 * halfW;
+        const g0Rx = p0x + nx0 * halfW, g0Rz = p0z + nz0 * halfW;
+        const g1Lx = p1x - nx1 * halfW, g1Lz = p1z - nz1 * halfW;
+        const g1Rx = p1x + nx1 * halfW, g1Rz = p1z + nz1 * halfW;
 
         // 3-point cross-section (Left, Center, Right) hugs camber & dips cleanly into real potholes!
         const h0C = sampleH(p0x, p0z), h1C = sampleH(p1x, p1z);
@@ -9821,9 +9938,17 @@ KK.World = class World {
           rgb0[0], rgb0[1], rgb0[2], rgb1[0], rgb1[1], rgb1[2]
         );
 
+        // Suppress sidewalks cleanly inside Zolotoy City intersection hubs!
+        let inZolInt = false;
+        if (s.isCityGrid && this.zolotoyIntersections) {
+          for (let zi = 0; zi < this.zolotoyIntersections.length; zi++) {
+            const zint = this.zolotoyIntersections[zi];
+            if (Math.hypot(pmx - zint.x, pmz - zint.z) < zint.r + 5.5) { inZolInt = true; break; }
+          }
+        }
         // Sidewalks in Zolotoy City & town approaches (automatically suppressed across intersecting roads!)
-        const wantWalk = s.isCityGrid || (nearTownWalk && (s.isModernHwy || variant === "pothole"))
-          || (zc && s.isModernHwy && Math.abs(pmx - zc.cx) < zc.halfSpan + 110 && Math.abs(pmz - zc.cz) < zc.halfSpan + 110);
+        const wantWalk = !inZolInt && (s.isCityGrid || (nearTownWalk && (s.isModernHwy || variant === "pothole"))
+          || (zc && s.isModernHwy && Math.abs(pmx - zc.cx) < zc.halfSpan + 110 && Math.abs(pmz - zc.cz) < zc.halfSpan + 110));
         if (wantWalk) {
           const swW = s.isCityGrid ? 2.6 : 1.9;
           const swCurb = 0.08;
@@ -9887,16 +10012,35 @@ KK.World = class World {
       group.add(rMesh);
     }
 
-    // REAL 3D POTHOLE CRATER DECALS — Placed at the EXACT (px, pz, rad) coordinates of getPotholeDepth()!
-    // Batched into 1 single InstancedMesh per chunk (zero extra draw-call bloat, 100% honest visual cue!)
-    if (this.geoPotholeDisc && this.matPotholeDecal) {
+    // CLEAN ZOLOTOY CITY INTERSECTION CAPS (Eliminates messy overlapping lane markings at urban crossings!)
+    if (this.geoCityIntersection && this.matCityIntersection && this.zolotoyIntersections && zc) {
+      if (startX + size > zc.cx - 960 && startX < zc.cx + 960 && startZ + size > zc.cz - 960 && startZ < zc.cz + 960) {
+        for (let zi = 0; zi < this.zolotoyIntersections.length; zi++) {
+          const zint = this.zolotoyIntersections[zi];
+          if (zint.x < startX || zint.x >= startX + size || zint.z < startZ || zint.z >= startZ + size) continue;
+          const iY = sampleH(zint.x, zint.z) + 0.042;
+          const cap = new THREE.Mesh(this.geoCityIntersection, this.matCityIntersection);
+          cap.position.set(zint.x - halfX, iY, zint.z - halfZ);
+          cap.scale.set(zint.r, 1.0, zint.r);
+          cap.receiveShadow = true;
+          cap.castShadow = false;
+          cap.matrixAutoUpdate = false;
+          cap.updateMatrix();
+          group.add(cap);
+        }
+      }
+    }
+
+    // TERRAIN-CONFORMING 3D POTHOLE CRATER MESH — Every vertex hugs the exact road surface + crater bowl!
+    // Zero half-buried clipping, zero viewing-angle disappearing, 1 single draw call per chunk!
+    if (this.matPotholeDecal) {
       const cell = 13.0;
       const ix0 = Math.floor(startX / cell);
       const ix1 = Math.floor((startX + size) / cell);
       const iz0 = Math.floor(startZ / cell);
       const iz1 = Math.floor((startZ + size) / cell);
-      const pMats = [];
-      const pDum = new THREE.Object3D();
+      const pPos = [], pUv = [], pIdx = [];
+      const ringN = 10;
 
       for (let ix = ix0; ix <= ix1; ix++) {
         for (let iz = iz0; iz <= iz1; iz++) {
@@ -9908,7 +10052,7 @@ KK.World = class World {
           if (Math.hypot(px, pz) < 75) continue;
 
           const rChk = this._getNearestRoadInto(px, pz, this._roadOut);
-          if (!rChk.seg || rChk.seg.isModernHwy || rChk.seg.isCityGrid || rChk.dist > rChk.seg.width * 0.50) continue;
+          if (!rChk.seg || rChk.seg.isModernHwy || rChk.seg.isCityGrid || rChk.dist > rChk.seg.width * 0.48) continue;
 
           let inTown = false;
           for (let ti = 0; ti < nearTowns.length; ti++) {
@@ -9923,25 +10067,57 @@ KK.World = class World {
           const bP = this.getBiomeWeights(px, pz);
           if ((bP.arctic || 0) > 0.45) continue;
 
-          const rad = 1.2 + this.hash2(ix + 7, iz + 13) * 1.45;
-          const hX = sampleH(px + 1.0, pz) - sampleH(px - 1.0, pz);
-          const hZ = sampleH(px, pz + 1.0) - sampleH(px, pz - 1.0);
-          pDum.position.set(px - halfX, hP + 0.042, pz - halfZ);
-          pDum.rotation.set(Math.atan2(hZ, 2.0), this.hash2(ix * 3, iz * 5) * Math.PI * 2, -Math.atan2(hX, 2.0));
-          pDum.scale.set(rad * 1.12, 1.0, rad * 1.12);
-          pDum.updateMatrix();
-          pMats.push(pDum.matrix.clone());
+          const rad = (1.2 + this.hash2(ix + 7, iz + 13) * 1.45) * 1.15;
+          const rot = this.hash2(ix * 3, iz * 5) * Math.PI * 2;
+          const baseV = pPos.length / 3;
+          const pLift = 0.044; // Sits cleanly ~2cm above the 0.024m road ribbon at every vertex!
+
+          // Center vertex
+          pPos.push(px - halfX, hP + pLift, pz - halfZ);
+          pUv.push(0.5, 0.5);
+
+          // Inner ring (0.55 * rad) & Outer ring (1.0 * rad) conforming to terrain at every vertex!
+          for (let ri = 0; ri < ringN; ri++) {
+            const a = rot + (ri / ringN) * Math.PI * 2;
+            const ca = Math.cos(a), sa = Math.sin(a);
+            const ixW = px + ca * rad * 0.55, izW = pz + sa * rad * 0.55;
+            pPos.push(ixW - halfX, sampleH(ixW, izW) + pLift, izW - halfZ);
+            pUv.push(0.5 + ca * 0.275, 0.5 + sa * 0.275);
+          }
+          for (let ri = 0; ri < ringN; ri++) {
+            const a = rot + (ri / ringN) * Math.PI * 2;
+            const ca = Math.cos(a), sa = Math.sin(a);
+            const oxW = px + ca * rad, ozW = pz + sa * rad;
+            pPos.push(oxW - halfX, sampleH(oxW, ozW) + pLift, ozW - halfZ);
+            pUv.push(0.5 + ca * 0.5, 0.5 + sa * 0.5);
+          }
+
+          // Upward (+Y) winding for center fan & outer skirt ring
+          for (let ri = 0; ri < ringN; ri++) {
+            const next = (ri + 1) % ringN;
+            const in0 = baseV + 1 + ri, in1 = baseV + 1 + next;
+            const out0 = baseV + 1 + ringN + ri, out1 = baseV + 1 + ringN + next;
+            pIdx.push(baseV, in1, in0);
+            pIdx.push(in0, in1, out1, in0, out1, out0);
+          }
         }
       }
 
-      if (pMats.length > 0) {
-        const pInst = new THREE.InstancedMesh(this.geoPotholeDisc, this.matPotholeDecal, pMats.length);
-        for (let i = 0; i < pMats.length; i++) pInst.setMatrixAt(i, pMats[i]);
-        pInst.instanceMatrix.needsUpdate = true;
-        pInst.frustumCulled = false;
-        pInst.matrixAutoUpdate = false;
-        pInst.updateMatrix();
-        group.add(pInst);
+      if (pIdx.length > 0) {
+        const pGeo = new THREE.BufferGeometry();
+        pGeo.setAttribute("position", new THREE.Float32BufferAttribute(pPos, 3));
+        pGeo.setAttribute("uv", new THREE.Float32BufferAttribute(pUv, 2));
+        pGeo.setIndex(pIdx);
+        pGeo.computeVertexNormals();
+        pGeo.computeBoundingSphere();
+        const pMesh = new THREE.Mesh(pGeo, this.matPotholeDecal);
+        pMesh.receiveShadow = true;
+        pMesh.castShadow = false;
+        pMesh.frustumCulled = true;
+        pMesh.matrixAutoUpdate = false;
+        pMesh.updateMatrix();
+        pMesh.userData.disposeGeo = true;
+        group.add(pMesh);
       }
     }
   }
@@ -10020,15 +10196,15 @@ KK.World = class World {
       addInst(this.geoSavGrass, this.matSavGrass2, g2Mats);
     }
 
-    // v15.3.3 + Stage 3: Instanced Chunk Trees & Fences Batcher with subtle per-tree tonal harmony!
-    const instBuckets = new Map(); // key -> { geo, mat, matrices: [], owners: [], tints: [] }
+    // v15.3.3 + v6: Instanced Chunk Trees & Fences Batcher (Three.js r128-safe: zero mixed instanceColor crash!)
+    const instBuckets = new Map(); // key -> { geo, mat, matrices: [], owners: [] }
     const _pDummy = new THREE.Object3D();
     const _cDummy = new THREE.Object3D();
     const _mComb  = new THREE.Matrix4();
     let _curTreeTint = null;
     const addInstPart = (bKey, geo, mat, ownerId, isFence, cxL, cyL, czL, rxL = 0, ryL = 0, rzL = 0, sxL = 1, syL = 1, szL = 1) => {
       let bk = instBuckets.get(bKey);
-      if (!bk) { bk = { geo, mat, matrices: [], owners: [], tints: null }; instBuckets.set(bKey, bk); }
+      if (!bk) { bk = { geo, mat, matrices: [], owners: [] }; instBuckets.set(bKey, bk); }
       _cDummy.position.set(cxL, cyL, czL);
       _cDummy.rotation.set(rxL, ryL, rzL);
       _cDummy.scale.set(sxL, syL, szL);
@@ -10036,13 +10212,6 @@ KK.World = class World {
       _mComb.multiplyMatrices(_pDummy.matrix, _cDummy.matrix);
       bk.matrices.push(_mComb.clone());
       bk.owners.push({ id: ownerId, isFence });
-      if (!isFence && _curTreeTint) {
-        if (!bk.tints) bk.tints = [];
-        while (bk.tints.length < bk.matrices.length - 1) bk.tints.push(null);
-        bk.tints.push(_curTreeTint);
-      } else if (bk.tints) {
-        bk.tints.push(null);
-      }
     };
 
     for (let t = 0; t < treeCount; t++) {
@@ -10450,18 +10619,14 @@ KK.World = class World {
       const cnt = bk.matrices.length;
       if (cnt === 0) continue;
       const im = new THREE.InstancedMesh(bk.geo, bk.mat, cnt);
-      const hasTints = !!(bk.tints && typeof im.setColorAt === "function");
-      const _whiteCol = hasTints ? new THREE.Color(1, 1, 1) : null;
       for (let i = 0; i < cnt; i++) {
         im.setMatrixAt(i, bk.matrices[i]);
-        if (hasTints) im.setColorAt(i, bk.tints[i] || _whiteCol);
         const ow = bk.owners[i];
         const map = ow.isFence ? this.fenceMeshMap : this.treeMeshMap;
         const entry = map.get(ow.id);
         if (entry && entry.instRefs) entry.instRefs.push({ im, idx: i });
       }
       im.instanceMatrix.needsUpdate = true;
-      if (hasTints && im.instanceColor) im.instanceColor.needsUpdate = true;
       // Three.js r128 frustum culling ignores InstancedMesh.boundingSphere and uses base geometry's tiny origin sphere!
       im.frustumCulled = false;
       im.matrixAutoUpdate = false;
