@@ -597,7 +597,7 @@ KK.getDefaultRimStyle = function(vid) {
   if (vid === "kamaz" || vid === "ural" || vid === "maz537" || vid === "btr80" || vid === "komodo_std" || vid === "komodo_recon" || vid === "komodo_turret" || vid === "uaz_buhanka" || vid === "lc79") return "steel_mil";
   if (vid === "gtr_r35" || vid === "gr_gt") return "split_y10";
   if (vid === "wrx") return "ce28n";
-  if (vid === "evo") return "sport5";
+  if (vid === "evo") return "split_y10";
   if (vid === "supra") return "te37";
   if (vid === "porsche_dakar") return "split_y10";
   if (vid === "audi_quattro") return "turbofan";
@@ -1135,10 +1135,10 @@ KK.VEHICLES = {
     baseSpringK: 44000, baseDamperC: 5800, baseAntiRoll: 15500, maxSteerDeg: 48, agileSteer: true, brakeForce: 28000,
     bedOffset: { x: 0, y: 0.62, z: -1.25 },
     wheels: [
-      { id: "FL", x: -0.745, y: 0.22, z:  1.300, steer: true,  axle: "front" },
-      { id: "FR", x:  0.745, y: 0.22, z:  1.300, steer: true,  axle: "front" },
-      { id: "RL", x: -0.745, y: 0.22, z: -1.225, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.745, y: 0.22, z: -1.225, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.7450, y: 0.22, z:  1.305, steer: true,  axle: "front" },
+      { id: "FR", x:  0.7450, y: 0.22, z:  1.305, steer: true,  axle: "front" },
+      { id: "RL", x: -0.7475, y: 0.22, z: -1.235, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.7475, y: 0.22, z: -1.235, steer: false, axle: "rear"  }
     ],
     desc: "True 1:1 2004 GDB Blobeye Boxer STI! 4,415 × 1,740 × 1,440 mm (1,470 kg), 305 HP EJ257 Boxer Turbo w/ UEL rumble & anti-lag pops, gold 10-spoke BBS wheels, giant hood scoop & tall STI rally wing!"
   },
@@ -1155,10 +1155,10 @@ KK.VEHICLES = {
     baseSpringK: 48500, baseDamperC: 6400, baseAntiRoll: 16800, maxSteerDeg: 50, agileSteer: true, brakeForce: 29500,
     bedOffset: { x: 0, y: 0.62, z: -1.28 },
     wheels: [
-      { id: "FL", x: -0.755, y: 0.22, z:  1.345, steer: true,  axle: "front" },
-      { id: "FR", x:  0.755, y: 0.22, z:  1.345, steer: true,  axle: "front" },
-      { id: "RL", x: -0.755, y: 0.22, z: -1.280, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.755, y: 0.22, z: -1.280, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.7575, y: 0.22, z:  1.345, steer: true,  axle: "front" },
+      { id: "FR", x:  0.7575, y: 0.22, z:  1.345, steer: true,  axle: "front" },
+      { id: "RL", x: -0.7575, y: 0.22, z: -1.280, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.7575, y: 0.22, z: -1.280, steer: false, axle: "rear"  }
     ],
     desc: "True 1:1 CT9A Revolution VIII/IX! 4,490 × 1,770 × 1,450 mm (1,440 kg), 7,600 RPM 4G63T turbo screamer, massive FMIC nose mouth, vented aluminum hood, Altezza clear tail pods & carbon Revolution wing!"
   },
