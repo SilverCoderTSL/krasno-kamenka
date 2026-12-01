@@ -11292,12 +11292,12 @@ KK.Game = class Game {
       const r = isAimingGun ? 2.05 : ((isParachuting ? 8.6 : 5.4) * this.camZoom);
       const horiz = Math.cos(elev) * r;
       const fAlpha = 1.0 - Math.exp(-(isAimingGun ? 20.0 : 10.5) * dt);
-      // Align ADS camera directly behind right-shoulder rifle line (-0.34m) so barrel points dead-center on crosshair!
-      const shoulderR = isAimingGun ? 0.34 : 0;
+      // Align ADS camera directly behind right-shoulder rifle line (-0.32m) for true 1:1 human scale!
+      const shoulderR = isAimingGun ? 0.32 : 0;
       const rightX = -Math.cos(this.camOrbitYaw) * shoulderR;
       const rightZ =  Math.sin(this.camOrbitYaw) * shoulderR;
       const desX = -Math.sin(this.camOrbitYaw) * horiz + rightX;
-      const desY = (isAimingGun ? 1.54 : (isParachuting ? 2.55 : 1.55)) + Math.sin(elev) * r;
+      const desY = (isAimingGun ? 1.42 : (isParachuting ? 2.40 : 1.43)) + Math.sin(elev) * r;
       const desZ = -Math.cos(this.camOrbitYaw) * horiz + rightZ;
       this._camOffsetSmooth.x += (desX - this._camOffsetSmooth.x) * fAlpha;
       this._camOffsetSmooth.y += (desY - this._camOffsetSmooth.y) * fAlpha;
@@ -11317,13 +11317,13 @@ KK.Game = class Game {
         const aimDirZ = Math.cos(this.camOrbitYaw) * Math.cos(effElev);
         this.camera.lookAt(
           focusLocal.x + rightX + aimDirX * 80,
-          focusLocal.y + 1.52 + aimDirY * 80,
+          focusLocal.y + 1.40 + aimDirY * 80,
           focusLocal.z + rightZ + aimDirZ * 80
         );
       } else {
         this._gunRecoilKick = (this._gunRecoilKick || 0) * Math.exp(-14.0 * dt);
         const lookUpBias = elev < -0.05 ? ((-elev - 0.05) * 11.0) : 0;
-        this.camera.lookAt(focusLocal.x, focusLocal.y + (isParachuting ? 2.15 : 1.45) + lookUpBias, focusLocal.z);
+        this.camera.lookAt(focusLocal.x, focusLocal.y + (isParachuting ? 2.02 : 1.34) + lookUpBias, focusLocal.z);
       }
       return;
     }
