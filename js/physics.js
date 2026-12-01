@@ -737,6 +737,7 @@ KK.VehiclePhysics = class VehiclePhysics {
         mu = 0.44 + Math.max(0, (30 - psi) / 22) * 0.25 + (upg.mudTires ? 0.24 : 0);
         rollingDrag += 0.26;
       } else if (w.surface === "asphalt") mu = 1.08 * (psi < 18 ? 0.85 : 1.0);
+      else if (w.surface === "pavement" || w.surface === "sidewalk") { mu = 1.05 * (psi < 18 ? 0.88 : 1.0); rollingDrag = 0.012; }
       else if (w.surface === "wood") mu = 0.90;
       else if (w.surface === "gravel") mu = 0.86;
       else if (w.surface === "shale") mu = 0.68;
@@ -775,7 +776,7 @@ KK.VehiclePhysics = class VehiclePhysics {
         const surfWear = (w.surface === "volcanic" || w.surface === "rock") ? 0.055 : (w.surface === "shale" ? 0.028 : 0.010);
         this._damageTire(i, surfWear * (this.speedKmh / 50) * dt, "wear");
       }
-      const isTarmacSurf = (w.surface === "asphalt" || w.surface === "race_tarmac" || w.surface === "tarmac_line" || w.surface === "kerb");
+      const isTarmacSurf = (w.surface === "asphalt" || w.surface === "race_tarmac" || w.surface === "tarmac_line" || w.surface === "kerb" || w.surface === "pavement" || w.surface === "sidewalk");
       const isRainyWeather = (weatherName === "rain" || weatherName === "storm" || weatherName === "hurricane");
       let wetTarmacFactor = 1.0;
       if (isTarmacSurf && isRainyWeather) {
@@ -788,7 +789,7 @@ KK.VehiclePhysics = class VehiclePhysics {
 
       const tCompObj = KK.TIRE_COMPOUNDS[vs.tireCompound] || KK.TIRE_COMPOUNDS.all_terrain;
       const tBrndObj = KK.TIRE_BRANDS[vs.tireBrand] || KK.TIRE_BRANDS.volgaworks;
-      const surfGripKey = (w.surface === "tarmac_line" || w.surface === "kerb") ? "race_tarmac" : (w.surface || "dirt");
+      const surfGripKey = (w.surface === "tarmac_line" || w.surface === "kerb") ? "race_tarmac" : ((w.surface === "pavement" || w.surface === "sidewalk") ? "asphalt" : (w.surface || "dirt"));
       const compGripMult = (tCompObj.grip && tCompObj.grip[surfGripKey]) ? tCompObj.grip[surfGripKey] : 1.0;
       const tireCompTotal = compGripMult * (tBrndObj.gripMult || 1.0);
       rollingDrag *= (tCompObj.dragMult || 1.0);

@@ -144,7 +144,36 @@ KK.SettlementBuilder = {
 
   // Decorates each town's Group (local coords centered on town.x, town.y, town.z)
   // Leaves central yard (0,0), Garage (+24,-5.5) and Dock (-22,-3.5) completely unobstructed!
-  decorateTown(town, grp, animList, nightLights) {
+  // Stage 1: Shift any hardcoded town building/prop out of incoming highway corridors
+  _clearRoadPos(town, lx, lz, pad = 10, world = null) {
+    if (!world || !world.getNearestRoad) return [lx, lz];
+    let cx = lx, cz = lz;
+    for (let iter = 0; iter < 3; iter++) {
+      const wx = town.x + cx, wz = town.z + cz;
+      const r = world.getNearestRoad(wx, wz);
+      if (!r || !r.seg) break;
+      const minClear = (r.seg.width || 7.4) * 0.5 + pad;
+      if (r.dist >= minClear) break;
+      let nx = wx - r.cx, nz = wz - r.cz;
+      let nl = Math.hypot(nx, nz);
+      if (nl < 0.01) {
+        const sx = r.seg.x1 - r.seg.x0, sz = r.seg.z1 - r.seg.z0;
+        const sl = Math.hypot(sx, sz) || 1;
+        nx = -sz / sl; nz = sx / sl;
+      } else {
+        nx /= nl; nz /= nl;
+      }
+      const push = (minClear - r.dist) + 2.5;
+      cx += nx * push;
+      cz += nz * push;
+      // Keep shifted structure cleanly inside the 105m flat town plateau
+      const rad = Math.hypot(cx, cz);
+      if (rad > 92) { cx = (cx / rad) * 92; cz = (cz / rad) * 92; }
+    }
+    return [cx, cz];
+  },
+
+  decorateTown(town, grp, animList, nightLights, world = null) {
     const mats = this.initMaterials();
 
     // v18.5 Zolotoy Metropolis handles its own dense skyline & outskirts — place ONLY its modern outskirts fuel station!
@@ -470,21 +499,23 @@ KK.SettlementBuilder = {
     const isSnow = (town.biome === "mountains");
     const wallMat = isDesert ? mats.sandstone : (isSnow ? mats.concrete : (town.id % 2 === 0 ? mats.concrete : mats.brick));
 
+    const [aptX, aptZ] = this._clearRoadPos(town, -22, 44, 14, world);
     const aptH = isDesert ? 7.4 : 10.6;
     const apt = new THREE.Mesh(new THREE.BoxGeometry(22, aptH, 9.5), wallMat);
-    apt.position.set(-22, aptH * 0.5, 44); apt.castShadow = true; apt.receiveShadow = true; grp.add(apt);
+    apt.position.set(aptX, aptH * 0.5, aptZ); apt.castShadow = true; apt.receiveShadow = true; grp.add(apt);
     const aptRoof = new THREE.Mesh(new THREE.BoxGeometry(22.6, 0.55, 10.1), mats.steel);
-    aptRoof.position.set(-22, aptH + 0.25, 44); grp.add(aptRoof);
+    aptRoof.position.set(aptX, aptH + 0.25, aptZ); grp.add(aptRoof);
     const floors = isDesert ? 2 : 3;
     for (let fl = 0; fl < floors; fl++) {
       for (let wx = -8.5; wx <= 8.5; wx += 3.4) {
         const win = new THREE.Mesh(new THREE.BoxGeometry(1.7, 1.35, 0.14), mats.windowGlow);
-        win.position.set(-22 + wx, 2.3 + fl * 3.1, 39.2); grp.add(win);
+        win.position.set(aptX + wx, 2.3 + fl * 3.1, aptZ - 4.8); grp.add(win);
       }
     }
 
+    const [bsX, bsZ] = this._clearRoadPos(town, 22, -34, 6, world);
     const busStop = new THREE.Group();
-    busStop.position.set(22, 0, -34);
+    busStop.position.set(bsX, 0, bsZ);
     const bsBack = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.7, 0.22), mats.concrete);
     bsBack.position.set(0, 1.35, -1.2); busStop.add(bsBack);
     const bsRoof = new THREE.Mesh(new THREE.BoxGeometry(6.0, 0.22, 2.6), mats.redMetal);
@@ -497,8 +528,9 @@ KK.SettlementBuilder = {
     bench.position.set(0, 0.55, -0.7); busStop.add(bench);
     grp.add(busStop);
 
+    const [azsX, azsZ] = this._clearRoadPos(town, -34, 18, 9, world);
     const azs = new THREE.Group();
-    azs.position.set(-34, 0, 18);
+    azs.position.set(azsX, 0, azsZ);
     const canRoof = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.45, 6.8), mats.yellowInd);
     canRoof.position.set(0, 4.6, 0); canRoof.castShadow = true; azs.add(canRoof);
     for (const [px, pz] of [[-4.2, -2.2], [4.2, -2.2], [-4.2, 2.2], [4.2, 2.2]]) {
@@ -538,7 +570,7 @@ KK.SettlementBuilder = {
           ? [[-38, 22], [-14, 34], [16, 30], [40, 20], [-40, -28], [36, -30], [48, -2]]
           : [[-34, 24], [12, 30], [36, -28], [-38, -28], [44, 6]]);
       for (let i = 0; i < houseSpots.length; i++) {
-        const [hx, hz] = houseSpots[i];
+        const [hx, hz] = this._clearRoadPos(town, houseSpots[i][0], houseSpots[i][1], 8, world);
         const w = 6.2 + (i % 3) * 1.4, d = 5.4 + ((i + 1) % 2) * 1.6, h = 3.4 + (i % 2) * 1.1;
         // Tropikan elevated stilt house base + veranda for outer archipelago islands!
         const liftY = isOuterIsle ? 1.4 : 0;
@@ -578,7 +610,7 @@ KK.SettlementBuilder = {
 
       const subSpots = [[-40, 26], [2, 36], [42, 24], [-42, -32], [44, -30], [-60, 0], [60, -4]];
       for (let i = 0; i < subSpots.length; i++) {
-        const [sx, sz] = subSpots[i];
+        const [sx, sz] = this._clearRoadPos(town, subSpots[i][0], subSpots[i][1], 12, world);
         const isTower = (town.id === 19 || i % 2 === 0);
         const bw = isTower ? (13 + (i % 3) * 3) : 16;
         const bd = isTower ? (11 + (i % 2) * 3) : 12;
@@ -653,15 +685,20 @@ KK.SettlementBuilder = {
         this._addWelcomeSign(grp, town, -2, 22, 0, "SAVANNA MARINA • SILVER DIRECTIVE PORT", "#00f0ff");
       }
     } else if (town.biome === "arctic") {
-      for (const [ax, az] of [[-36, 22], [38, -28], [-34, -30]]) {
+      let domePos = [-36, 22];
+      for (let bi = 0; bi < 3; bi++) {
+        const raw = [[-36, 22], [38, -28], [-34, -30]][bi];
+        const [ax, az] = this._clearRoadPos(town, raw[0], raw[1], 9, world);
+        if (bi === 0) domePos = [ax, az];
         const bnk = new THREE.Mesh(new THREE.BoxGeometry(10, 4.2, 8), mats.concrete);
         bnk.position.set(ax, 2.1, az); bnk.castShadow = true; grp.add(bnk);
       }
       const dome = new THREE.Mesh(new THREE.SphereGeometry(5.8, 14, 10), mats.whiteDome);
-      dome.position.set(-36, 6.2, 22); grp.add(dome);
+      dome.position.set(domePos[0], 6.2, domePos[1]); grp.add(dome);
       this._addWelcomeSign(grp, town, -2, 22, 0, "FROZEN SYNDICATE • ARCTIC PROVING GROUND", "#8ecae6");
     } else if (town.biome === "radioactive") {
-      for (const [rx, rz] of [[-32, 22], [36, 20], [-36, -28]]) {
+      for (const raw of [[-32, 22], [36, 20], [-36, -28]]) {
+        const [rx, rz] = this._clearRoadPos(town, raw[0], raw[1], 8.5, world);
         const qb = new THREE.Mesh(new THREE.BoxGeometry(9.5, 4.4, 7.5), mats.concrete);
         qb.position.set(rx, 2.2, rz); qb.castShadow = true; grp.add(qb);
       }
@@ -669,10 +706,38 @@ KK.SettlementBuilder = {
     }
 
     for (const [lx, lz] of [[14, 24], [-14, 24], [14, -22], [-18, -22]]) {
+      const [sx, sz] = this._clearRoadPos(town, lx, lz, 3.5, world);
       const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 5.8, 6), mats.steel);
-      pole.position.set(lx, 2.9, lz); grp.add(pole);
+      pole.position.set(sx, 2.9, sz); grp.add(pole);
       const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.22, 8, 6), mats.lampBulb);
-      bulb.position.set(lx, 5.9, lz); grp.add(bulb);
+      bulb.position.set(sx, 5.9, sz); grp.add(bulb);
+    }
+
+    // Stage 2: Final Universal Town Building-vs-Road Sweep!
+    // Guarantees ZERO buildings, cabins, towers, bunkers, cranes, or props sit on top of ANY road!
+    if (world && world.getNearestRoad && !town.isMetro) {
+      const box = new THREE.Box3();
+      const center = new THREE.Vector3();
+      const size = new THREE.Vector3();
+      grp.updateMatrixWorld(true);
+      for (let ci = 0; ci < grp.children.length; ci++) {
+        const ch = grp.children[ci];
+        if (!ch) continue;
+        if (ch.geometry && ch.geometry.type === "CylinderGeometry" && ch.material && ch.material.transparent) continue;
+        box.setFromObject(ch);
+        if (box.isEmpty()) continue;
+        box.getCenter(center);
+        box.getSize(size);
+        const footR = Math.max(2.5, Math.hypot(size.x, size.z) * 0.5);
+        const lx0 = center.x - town.x;
+        const lz0 = center.z - town.z;
+        const [nlx, nlz] = this._clearRoadPos(town, lx0, lz0, footR + 2.5, world);
+        const ddx = nlx - lx0, ddz = nlz - lz0;
+        if (Math.abs(ddx) > 0.1 || Math.abs(ddz) > 0.1) {
+          ch.position.x += ddx;
+          ch.position.z += ddz;
+        }
+      }
     }
   },
 

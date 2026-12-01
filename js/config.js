@@ -210,7 +210,7 @@ KK.ROAD_LINKS = [
   [10, 22], [22, 15], [15, 25], [25, 16], [16, 24], [24, 23], [23, 10], [15, 23], [15, 24],
   // v18.5 Pulau Batu Api (Largest Outer Tropika Island) Coastal-to-Highland Road!
   [27, 28],
-  // Zolotoy Savanna (Modernized Pristine Highway Network!)
+  // Zolotoy Savanna (Modernized Pristine Highway Network — terminates cleanly at Zolotoy Outer Ring!)
   [11, 17], [11, 18], [11, 19], [17, 19], [18, 19],
   // Severnyy Proving Ground (Arctic Polar Military Roads!)
   [12, 20], [20, 21], [12, 21]
