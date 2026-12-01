@@ -10,7 +10,7 @@ KK.CockpitBuilder = {
   CONFIGS: {
     // --- JDM SPORT / RALLY & EXOTIC SUPERCAR ARCHETYPE ---
     gtr_r35:       { arch: "jdm",      rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, special: "r35_mfd" },
-    nsx_typer:     { arch: "jdm",      rhd: true,  beltY: 0.725, roofY: 1.09, seatZ: -0.02, yFloor: 0.36, cabW: 1.56, windZ: 0.64, windY: 0.91, windTilt: -0.98, special: "nsx_typer" },
+    nsx_typer:     { arch: "jdm",      rhd: true,  beltY: 0.730, roofY: 1.11, seatZ: -0.02, yFloor: 0.34, cabW: 1.50, windZ: 0.62, windY: 0.91, windTilt: -0.98, special: "nsx_typer" },
     toroferro_v10: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ: -0.04, yFloor: 0.50, cabW: 1.66, windZ: 0.68, windY: 1.11, windTilt: -0.96, special: "r35_mfd" },
     toroferro_v12: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ:  0.02, yFloor: 0.50, cabW: 1.72, windZ: 0.78, windY: 1.11, windTilt: -0.98, special: "r35_mfd" },
     wrx:           { arch: "jdm",      rhd: true,  beltY: 0.94, roofY: 1.46, seatZ: -0.02, yFloor: 0.56, cabW: 1.54, windZ: 0.60, windY: 1.20, windTilt: -0.78 },

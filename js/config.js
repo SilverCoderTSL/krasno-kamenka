@@ -1709,23 +1709,23 @@ KK.VEHICLES = {
     desc: "860 HP / 9,400 RPM banshee 6.5L NA V12 flagship hypercar! Active AWD torque vectoring, 375+ km/h aero wedge & earth-shaking V12 shriek — WARNING: 2.85× exotic wear & 4.8× bankruptcy-tier repair bills!"
   },
   nsx_typer: {
-    id: "nsx_typer", brand: "hokura", name: "1990 Hokura AXL-R Type-R (NA1)", category: "Dev-Exclusive 1990 Mid-Engine VTEC Icon",
+    id: "nsx_typer", brand: "hokura", name: "1991 Hokura AXL-R Type-R (NA1)", category: "Dev-Exclusive 1991 Mid-Engine VTEC Icon",
     suspensionType: "Forged Aluminum Double-Wishbone (Suzuka Type-R Spec)",
-    price: 0, secretUnlock: true, devOnly: true, color: "#c81d25", accentColor: "#14161a", massKg: 1230, cargoSlots: 1, enclosedCargo: true,
+    price: 0, secretUnlock: true, devOnly: true, color: "#cf1420", accentColor: "#14161a", massKg: 1230, cargoSlots: 1, enclosedCargo: true,
     rearEngine: true, agileSteer: true,
-    bodyLen: 4.42, bodyWidth: 1.81, bodyHeight: 1.18, cogOffsetY: -0.28, intakeHeight: 0.90,
+    bodyLen: 4.42, bodyWidth: 1.81, bodyHeight: 1.17, cogOffsetY: -0.28, intakeHeight: 0.86,
     fuelCapacity: 70, stockEngineId: "hokura_c30a",
     compatibleEngines: ["hokura_c30a", "toyota_2jz", "porsche_f6_tt", "toro_v10"],
     driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 4.24, defaultGears: [3.07, 1.95, 1.40, 1.03, 0.77],
-    wheelRadius: 0.34, wheelWidth: 0.26, restLength: 0.34, maxTravel: 0.24,
-    baseSpringK: 42000, baseDamperC: 5000, baseAntiRoll: 19000, maxSteerDeg: 40, brakeForce: 29500, aeroDrag: 0.28,
-    bedOffset: { x: 0, y: 0.56, z: -1.75 },
+    wheelRadius: 0.31, wheelWidth: 0.24, restLength: 0.34, maxTravel: 0.22,
+    baseSpringK: 42000, baseDamperC: 5000, baseAntiRoll: 19500, maxSteerDeg: 42, brakeForce: 30000, aeroDrag: 0.27,
+    bedOffset: { x: 0, y: 0.54, z: -1.72 },
     wheels: [
-      { id: "FL", x: -0.80, y: 0.16, z:  1.28, steer: true,  axle: "front" },
-      { id: "FR", x:  0.80, y: 0.16, z:  1.28, steer: true,  axle: "front" },
-      { id: "RL", x: -0.83, y: 0.16, z: -1.25, steer: false, axle: "rear" },
-      { id: "RR", x:  0.83, y: 0.16, z: -1.25, steer: false, axle: "rear" }
+      { id: "FL", x: -0.755, y: 0.19, z:  1.31, steer: true,  axle: "front", radiusScale: 0.98 },
+      { id: "FR", x:  0.755, y: 0.19, z:  1.31, steer: true,  axle: "front", radiusScale: 0.98 },
+      { id: "RL", x: -0.770, y: 0.19, z: -1.22, steer: false, axle: "rear",  radiusScale: 1.03 },
+      { id: "RR", x:  0.770, y: 0.19, z: -1.22, steer: false, axle: "rear",  radiusScale: 1.03 }
     ],
     desc: "Dev-Exclusive 1990 Hokura AXL-R Type-R (NA1) in Chili Red! 4.42m × 1.81m × 1.18m aluminum monocoque (1,230 kg), screaming 8,400 RPM mid-rear 3.0L C30A-R DOHC VTEC V6, motorized pop-up headlights, Championship White 5-spoke forged wheels, full-width smoked rear light bar & bespoke fighter-jet Type-R cockpit!"
   }
