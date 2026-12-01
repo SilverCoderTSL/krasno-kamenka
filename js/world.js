@@ -8334,15 +8334,17 @@ KK.World = class World {
 
           const matRaceRoad = new THREE.MeshLambertMaterial({
             map: raceTex,
+            side: THREE.DoubleSide,
             polygonOffset: true,
-            polygonOffsetFactor: -4,
-            polygonOffsetUnits: -4
+            polygonOffsetFactor: -6,
+            polygonOffsetUnits: -6
           });
           const matRaceKerb = new THREE.MeshLambertMaterial({
             map: kerbTex,
+            side: THREE.DoubleSide,
             polygonOffset: true,
-            polygonOffsetFactor: -5,
-            polygonOffsetUnits: -5
+            polygonOffsetFactor: -8,
+            polygonOffsetUnits: -8
           });
 
           const tPos = [], tUv = [], tIdx = [];
@@ -8381,16 +8383,16 @@ KK.World = class World {
             const l1x = p1[0] - normX[j] * halfT, l1z = p1[1] - normZ[j] * halfT;
             const r1x = p1[0] + normX[j] * halfT, r1z = p1[1] + normZ[j] * halfT;
 
-            pushRaceQuad(tPos, tUv, tIdx, l0x, 0.032, l0z, r0x, 0.032, r0z, l1x, 0.032, l1z, r1x, 0.032, r1z, v0, v1);
+            pushRaceQuad(tPos, tUv, tIdx, l0x, 0.085, l0z, r0x, 0.085, r0z, l1x, 0.085, l1z, r1x, 0.085, r1z, v0, v1);
 
-            // Left & Right FIA Red/White Kerb strips
+            // Left & Right Raised 3D Beveled FIA Red/White Kerb strips (0.15m outer lip!)
             const kl0x = p0[0] - normX[i] * (halfT + kerbW), kl0z = p0[1] - normZ[i] * (halfT + kerbW);
             const kl1x = p1[0] - normX[j] * (halfT + kerbW), kl1z = p1[1] - normZ[j] * (halfT + kerbW);
-            pushRaceQuad(kPos, kUv, kIdx, kl0x, 0.042, kl0z, l0x, 0.036, l0z, kl1x, 0.042, kl1z, l1x, 0.036, l1z, kv0, kv1);
+            pushRaceQuad(kPos, kUv, kIdx, kl0x, 0.155, kl0z, l0x, 0.095, l0z, kl1x, 0.155, kl1z, l1x, 0.095, l1z, kv0, kv1);
 
             const kr0x = p0[0] + normX[i] * (halfT + kerbW), kr0z = p0[1] + normZ[i] * (halfT + kerbW);
             const kr1x = p1[0] + normX[j] * (halfT + kerbW), kr1z = p1[1] + normZ[j] * (halfT + kerbW);
-            pushRaceQuad(kPos, kUv, kIdx, r0x, 0.036, r0z, kr0x, 0.042, kr0z, r1x, 0.036, r1z, kr1x, 0.042, kr1z, kv0, kv1);
+            pushRaceQuad(kPos, kUv, kIdx, r0x, 0.095, r0z, kr0x, 0.155, kr0z, r1x, 0.095, r1z, kr1x, 0.155, kr1z, kv0, kv1);
           }
 
           const tGeo = new THREE.BufferGeometry();
@@ -8477,7 +8479,7 @@ KK.World = class World {
         for (let ci = 0; ci < 10; ci++) {
           for (let cj = 0; cj < 2; cj++) {
             const sq = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 1.9), (ci + cj) % 2 === 0 ? matWhtGP : matDarkGP);
-            sq.position.set(-0.55 + cj * 1.1, 0.046, -9.0 + ci * 2.0);
+            sq.position.set(-0.55 + cj * 1.1, 0.105, -9.0 + ci * 2.0);
             sfGrp.add(sq);
           }
         }
@@ -8486,10 +8488,10 @@ KK.World = class World {
           const gxSlot = -12.0 - gSlot * 7.5;
           const gzSlot = (gSlot % 2 === 0) ? -4.2 : 4.2;
           const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 3.0), matWhtGP);
-          frontBar.position.set(gxSlot, 0.045, gzSlot); sfGrp.add(frontBar);
+          frontBar.position.set(gxSlot, 0.105, gzSlot); sfGrp.add(frontBar);
           for (const side of [-1.45, 1.45]) {
             const sideBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 0.24), matWhtGP);
-            sideBar.position.set(gxSlot - 1.3, 0.045, gzSlot + side); sfGrp.add(sideBar);
+            sideBar.position.set(gxSlot - 1.3, 0.105, gzSlot + side); sfGrp.add(sideBar);
           }
         }
         tGrp.add(sfGrp);

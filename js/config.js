@@ -595,7 +595,8 @@ KK.RIM_STYLES = {
 };
 KK.getDefaultRimStyle = function(vid) {
   if (vid === "kamaz" || vid === "ural" || vid === "maz537" || vid === "btr80" || vid === "komodo_std" || vid === "komodo_recon" || vid === "komodo_turret" || vid === "uaz_buhanka" || vid === "lc79") return "steel_mil";
-  if (vid === "gtr_r35" || vid === "supra" || vid === "evo" || vid === "wrx") return "te37";
+  if (vid === "gtr_r35") return "split_y10";
+  if (vid === "supra" || vid === "evo" || vid === "wrx") return "te37";
   if (vid === "porsche_dakar" || vid === "audi_quattro") return "turbofan";
   if (vid === "bmw_e39" || vid === "camry") return "mesh";
   return "sport5";
@@ -1214,7 +1215,7 @@ KK.VEHICLES = {
   gtr_r35: {
     id: "gtr_r35", brand: "nissan", name: 'Travolt Garuda PT-R "Safari" Rally', category: "Twin-Turbo Rally-Raid Supercar",
     suspensionType: "Raised Long-Travel Rally-Raid Bilstein Dampers + ATTESA E-TS AWD",
-    price: 46500, color: "#d6dce3", accentColor: "#c81d25", massKg: 1680, cargoSlots: 3, enclosedCargo: true,
+    price: 46500, color: "#edf0f5", accentColor: "#d61c24", massKg: 1680, cargoSlots: 3, enclosedCargo: true,
     bodyLen: 4.72, bodyWidth: 1.94, bodyHeight: 1.40, cogOffsetY: 0.14, intakeHeight: 0.95,
     fuelCapacity: 78, stockEngineId: "nissan_vr38",
     compatibleEngines: ["nissan_vr38", "toyota_2jz", "rover_ajv8"],
@@ -1229,7 +1230,7 @@ KK.VEHICLES = {
       { id: "RL", x: -0.97, y: 0.26, z: -1.36, steer: false, axle: "rear"  },
       { id: "RR", x:  0.97, y: 0.26, z: -1.36, steer: false, axle: "rear"  }
     ],
-    desc: "565 HP Travolt VR38 Twin-Turbo V6 Rally-Spec Garuda PT-R! Wide carbon flares, quad rally hood lights, roof spare tire, swan-neck GT wing & iconic quad round taillights."
+    desc: "565 HP Travolt VR38 Twin-Turbo V6 Garuda PT-R NISMO! Sculpted curved widebody, exposed carbon roof & aero, GT3 fender louvers, V-Motion honeycomb grille, quad burnt-titanium exhausts & iconic quad halo taillights."
   },
   fortuner: {
     id: "fortuner", brand: "toyota", name: "Oregga Atlas 2.8L Overland", category: "Agile Diesel Touge & Overland SUV",
