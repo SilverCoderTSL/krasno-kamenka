@@ -2252,6 +2252,7 @@ KK.ensurePartsInitialized = function(vState) {
     if (typeof vState.health.taillightR !== "number") vState.health.taillightR = 100;
   }
   if (!vState.stowedUpgrades || typeof vState.stowedUpgrades !== "object") vState.stowedUpgrades = {};
+  if (vState.tuning && (typeof vState.tuning.tireSizeScale !== "number" || !Number.isFinite(vState.tuning.tireSizeScale))) vState.tuning.tireSizeScale = 1.0;
   if (vState.upgrades) {
     for (const uk of ["t72Snorkel", "t72EmpShield", "t72AcousticJammer", "t72Kontakt5", "t72SeismicFcs"]) {
       if (typeof vState.upgrades[uk] === "undefined") vState.upgrades[uk] = false;
@@ -2275,7 +2276,7 @@ KK.createDefaultVehicleState = function(vehicleId) {
       boostPsi: eng.stockTurbo ? (eng.stockBoostPsi || 12) : 0,
       finalDrive: spec.defaultFinalDrive, gears: spec.defaultGears.slice(),
       rideHeight: 0.0, springStiffness: 1.0, damperRebound: 1.0, antiRoll: 1.0,
-      camberDeg: -0.5, toeDeg: 0.0, frontPsi: 30, rearPsi: 30
+      camberDeg: -0.5, toeDeg: 0.0, frontPsi: 30, rearPsi: 30, tireSizeScale: 1.0
     },
     health: { mudClog: 0, tieRodBias: 0.0, tires: 100, body: 100, headlightL: 100, headlightR: 100, lightbar: 100, taillightL: 100, taillightR: 100, trackL: 100, trackR: 100, glass: 100 },
     parts: {}, fuel: spec.fuelCapacity

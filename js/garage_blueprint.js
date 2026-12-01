@@ -372,7 +372,7 @@ KK.GarageBlueprint = {
               return `<div class="upg-row ${has ? "installed" : ""}">
                 <div><b>${(spec.isTracked && uid === "ledLightbar") ? "OU-3GK Turret-Mounted Xenon Searchlight ([K])" : u.name}</b><div class="small muted">${(spec.isTracked && uid === "ledLightbar") ? "Armored turret spotlight with volumetric beam that sweeps with your tank turret (visible on LAN!)" : u.desc}</div></div>
                 ${has
-                  ? ((uid === "t72Snorkel" || uid === "snorkel" || uid === "sturmKit" || uid === "bullbar")
+                  ? ((uid === "t72Snorkel" || uid === "snorkel" || uid === "sturmKit" || uid === "bullbar" || uid === "ledLightbar")
                     ? `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('${uid}')">${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "MOUNT (FREE)" : "REMOVE / STOW"}</button>`
                     : `<span class="tag-ok">INSTALLED</span>`)
                   : `<button class="btn accent small" onclick="window.__GAME__.buyUpgrade('${uid}')">$${u.price.toLocaleString()}</button>`}
@@ -457,11 +457,15 @@ KK.GarageBlueprint = {
               <input type="range" min="10" max="42" step="1" value="${t.rearPsi}" oninput="document.getElementById('val-rpsi').textContent=this.value; window.__GAME__.setTune('rearPsi', parseFloat(this.value))" />
             </div>
           </div>
+          <div class="slider-group" style="margin-top:6px;">
+            <label>Tire Size Scale: <b id="val-tsize">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b> <span class="small muted">(78% Stance — 100% Stock — 130% Monster)</span></label>
+            <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" />
+          </div>
           <div class="btn-row" style="margin-top:6px;">
             <button class="btn primary small" onclick="window.__GAME__.garageRestockTires()">FRESH TIRES + SPARES ($300)</button>
             ${!vs.upgrades.mudTires
               ? `<button class="btn accent small ${(!window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4) ? "tut-highlight-pulse" : ""}" onclick="window.__GAME__.buyUpgrade('mudTires')">👉 37" OVERSIZE LIFT TIRES ($${KK.UPGRADES.mudTires.price.toLocaleString()})</button>`
-              : `<span class="tag-ok">✓ 37" OVERSIZE CLEARANCE</span>`}
+              : `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('mudTires')">${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? 'MOUNT 37" TIRES (FREE)' : 'REMOVE 37" TIRES'}</button>`}
           </div>
         </div>
         <div class="insp-section">
@@ -653,6 +657,8 @@ KK.GarageBlueprint = {
               <input type="range" min="10" max="42" step="1" value="${t.frontPsi}" oninput="document.getElementById('val-fpsi').textContent=this.value+' PSI'; window.__GAME__.setTune('frontPsi', parseFloat(this.value))" /></div>
             <div class="slider-group"><label>Rear Tire PSI: <b id="val-rpsi">${t.rearPsi} PSI</b></label>
               <input type="range" min="10" max="42" step="1" value="${t.rearPsi}" oninput="document.getElementById('val-rpsi').textContent=this.value+' PSI'; window.__GAME__.setTune('rearPsi', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Tire Size Scale: <b id="val-tsize-tune">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b></label>
+              <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize-tune').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" /></div>
           </div>
 
           <div class="info-box small" style="margin-top:10px;line-height:1.55;">

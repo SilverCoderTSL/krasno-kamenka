@@ -4884,6 +4884,9 @@ KK.Game = class Game {
 
   setTune(key, val) {
     this.vehicle.vState.tuning[key] = val; this._saveProgress();
+    if (key === "tireSizeScale" && this.vehicleRig && this.vehicleRig.setTireSizeScale) {
+      this.vehicleRig.setTireSizeScale(val);
+    }
     const bEl = document.getElementById("val-boost"); if (bEl) bEl.textContent = this.vehicle.vState.tuning.boostPsi.toFixed(1) + " PSI";
     const fdEl = document.getElementById("val-fd"); if (fdEl) fdEl.textContent = this.vehicle.vState.tuning.finalDrive.toFixed(2) + " : 1";
     if (document.getElementById("dyno-canvas")) this.ui.drawDynoChart();
@@ -7751,7 +7754,14 @@ KK.Game = class Game {
     if (!vs.upgrades || !vs.upgrades[uid]) return;
     if (!vs.stowedUpgrades) vs.stowedUpgrades = {};
     vs.stowedUpgrades[uid] = !vs.stowedUpgrades[uid];
-    this.vehicleRig.applyUpgrades(vs);
+    if (uid === "mudTires") {
+      if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
+      this.vehicleRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, vs, true);
+      this.vehicleRig.setCargoVisual(this.vehicle.cargoCount, this.vehicle.cargoType, this.vehicle.cargoStrapped);
+      this.scene.add(this.vehicleRig.root);
+    } else {
+      this.vehicleRig.applyUpgrades(vs);
+    }
     this.audio.playWrench();
     this._saveProgress();
     if (this.ui.activeModal === "garage") this.ui.renderGarage();
@@ -9678,7 +9688,7 @@ KK.Game = class Game {
       wheelSpins: this.vehicle.wheels.map((w) => w.spinAngle),
       blownTires: this.vehicle.vState.blownTires,
       steerAngle: this.vehicle.steerAngle, camberDeg: this.vehicle.vState.tuning.camberDeg, toeDeg: this.vehicle.vState.tuning.toeDeg,
-      headlights: this.vehicle.headlights, lightbar: this.vehicle.lightbar, hasLightbar: !!this.vehicle.vState.upgrades.ledLightbar, headlightL: this.vehicle.vState.health.headlightL, headlightR: this.vehicle.vState.health.headlightR, lightbarHp: this.vehicle.vState.health.lightbar, taillightL: this.vehicle.vState.health.taillightL, taillightR: this.vehicle.vState.health.taillightR, apsFlashTimer: this.apsFlashTimer, isSchreckensfurst: !!this.vehicle.spec.isSchreckensfurst, braking: this.vehicle.braking,
+      headlights: this.vehicle.headlights, lightbar: this.vehicle.lightbar, hasLightbar: !!(this.vehicle.vState.upgrades.ledLightbar && !(this.vehicle.vState.stowedUpgrades && this.vehicle.vState.stowedUpgrades.ledLightbar)), headlightL: this.vehicle.vState.health.headlightL, headlightR: this.vehicle.vState.health.headlightR, lightbarHp: this.vehicle.vState.health.lightbar, taillightL: this.vehicle.vState.health.taillightL, taillightR: this.vehicle.vState.health.taillightR, apsFlashTimer: this.apsFlashTimer, isSchreckensfurst: !!this.vehicle.spec.isSchreckensfurst, braking: this.vehicle.braking,
       reversing: this.vehicle.reversing, hazards: this.vehicle.hazards, hoodOpen: this.vehicle.hoodOpen,
       smokeLevel: Math.max(0, smokeLvl), dirtLevel: this.vehicle.vState.dirtLevel, snowLevel: this.vehicle.vState.snowLevel || 0,
       backfireTimer: this.vehicle.backfireTimer, cargoTilt: this.vehicle.cargoTilt, rideHeight: this.vehicle.vState.tuning.rideHeight,

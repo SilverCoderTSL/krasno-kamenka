@@ -199,7 +199,8 @@ KK.VehiclePhysics = class VehiclePhysics {
     if (vs.blownTires[wheelIdx]) return;
     const tComp = KK.TIRE_COMPOUNDS[vs.tireCompound] || KK.TIRE_COMPOUNDS.all_terrain;
     const tBrnd = KK.TIRE_BRANDS[vs.tireBrand] || KK.TIRE_BRANDS.volgaworks;
-    const resist = Math.min(0.84, (tComp.punctureResist || 0) * 0.45 + (tBrnd.punctureResist || 0) * 0.65 + (vs.upgrades.mudTires ? 0.18 : 0));
+    const mudOn = !!(vs.upgrades.mudTires && !(vs.stowedUpgrades && vs.stowedUpgrades.mudTires));
+    const resist = Math.min(0.84, (tComp.punctureResist || 0) * 0.45 + (tBrnd.punctureResist || 0) * 0.65 + (mudOn ? 0.18 : 0));
     const mudTough = Math.max(0.16, 1.0 - resist);
     vs.tiresHP[wheelIdx] = Math.max(0, vs.tiresHP[wheelIdx] - amount * mudTough);
     // Recompute average tire health for legacy gauges
@@ -388,7 +389,9 @@ KK.VehiclePhysics = class VehiclePhysics {
       : (this.gear === 0 ? 0 : (gears[Math.min(gears.length - 1, this.gear - 1)] || 1.0));
     const lowRangeMult = (this.driveMode === "4L") ? 2.55 : 1.0;
     const totalRatio = Math.abs(gearRatio) * tun.finalDrive * lowRangeMult;
-    const wheelRad = spec.wheelRadius + (upg.mudTires ? 0.06 : 0);
+    const mudTiresActive = !!(upg.mudTires && !(vs.stowedUpgrades && vs.stowedUpgrades.mudTires));
+    const tireScale = Math.max(0.75, Math.min(1.35, (tun.tireSizeScale !== undefined ? tun.tireSizeScale : 1.0)));
+    const wheelRad = (spec.wheelRadius + (mudTiresActive ? 0.06 : 0)) * tireScale;
 
     const outProbe = KK.computeEngineOutput(vs, this.rpm, throttle, this.boostPsi);
     const effRedline = outProbe.redline;
@@ -734,7 +737,7 @@ KK.VehiclePhysics = class VehiclePhysics {
       } else if (w.surface === "kerb") {
         mu = 1.12;
       } else if (w.surface === "bad_road") {
-        mu = 0.44 + Math.max(0, (30 - psi) / 22) * 0.25 + (upg.mudTires ? 0.24 : 0);
+        mu = 0.44 + Math.max(0, (30 - psi) / 22) * 0.25 + (mudTiresActive ? 0.24 : 0);
         rollingDrag += 0.26;
       } else if (w.surface === "asphalt") mu = 1.08 * (psi < 18 ? 0.85 : 1.0);
       else if (w.surface === "pavement" || w.surface === "sidewalk") { mu = 1.05 * (psi < 18 ? 0.88 : 1.0); rollingDrag = 0.012; }
@@ -742,22 +745,22 @@ KK.VehiclePhysics = class VehiclePhysics {
       else if (w.surface === "gravel") mu = 0.86;
       else if (w.surface === "shale") mu = 0.68;
       else if (w.surface === "volcanic") {
-        mu = 0.72 + Math.max(0, (32 - psi) / 22) * 0.22 + (upg.mudTires ? 0.14 : 0);
+        mu = 0.72 + Math.max(0, (32 - psi) / 22) * 0.22 + (mudTiresActive ? 0.14 : 0);
         rollingDrag += 0.05;
       } else if (w.surface === "sand") {
-        mu = 0.62 + Math.max(0, (32 - psi) / 22) * 0.28 + (upg.mudTires ? 0.16 : 0);
+        mu = 0.62 + Math.max(0, (32 - psi) / 22) * 0.28 + (mudTiresActive ? 0.16 : 0);
         rollingDrag += 0.08 + (cMods ? cMods.quicksand * 0.45 : 0);
       } else if (w.surface === "mud") {
         // LETHAL MUD BOGS: High-PSI street tires & open diffs bog down hard!
         // Air down to 12 PSI, lock diffs [2]/[3], use 4L [V], Mud-Tires, or an 8x8 MAZ/BTR to conquer!
         const heavyBonus = (spec.driveType === "8WD_FULL" || spec.driveType === "6WD_FULL") ? 0.24 : 0.0;
         const lowPsiBonus = Math.max(0, (30 - psi) / 20) * 0.36;
-        const mudTireBonus = upg.mudTires ? 0.42 : 0.0;
+        const mudTireBonus = mudTiresActive ? 0.42 : 0.0;
         mu = 0.17 + lowPsiBonus + mudTireBonus + heavyBonus;
-        const sinkDrag = (upg.mudTires || heavyBonus > 0) ? 0.28 : 0.62;
+        const sinkDrag = (mudTiresActive || heavyBonus > 0) ? 0.28 : 0.62;
         rollingDrag += sinkDrag + w.mudDepth * 0.78;
       } else if (w.surface === "rock") {
-        mu = 0.74 + Math.max(0, (32 - psi) / 22) * 0.25 + (upg.mudTires ? 0.15 : 0);
+        mu = 0.74 + Math.max(0, (32 - psi) / 22) * 0.25 + (mudTiresActive ? 0.15 : 0);
       }
 
       // Rally AWD cars (WRX & Evo) get extra gravel/snow rally traction feel!
