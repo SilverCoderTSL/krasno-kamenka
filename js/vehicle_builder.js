@@ -3146,7 +3146,7 @@ KK.VehicleBuilder = {
       hoodPivot.position.set(0, 0.875, 0.86);
       hoodPivot.rotation.x = 0;
       {
-        const matHoodUnder = new THREE.MeshStandardMaterial({ color: 0x171b21, roughness: 0.72, metalness: 0.35 });
+        const matHoodUnder = new THREE.MeshStandardMaterial({ color: 0x808892, map: this._getCarbonWeaveTex(), roughness: 0.58, metalness: 0.30 });
         const hoodTopRings = [];
         const hoodBotRings = [];
         const hZ = [0.00, 0.20, 0.44, 0.70, 0.96, 1.18, 1.36, 1.47];
@@ -3181,17 +3181,7 @@ KK.VehicleBuilder = {
         hoodPivot.add(this._buildSmoothLoft([hoodTopRings[hZ.length - 1], hoodBotRings[hZ.length - 1]], matHoodUnder, false, 1.0, false));
         hoodPivot.add(this._buildSmoothLoft([hoodTopRings[0], hoodBotRings[0]], matHoodUnder, true, 1.0, false));
 
-        // Underside carbon heat-shield & structural X-bracing (visible when hood is popped!)
-        const underPad = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.014, 0.92), matGlossCarbon);
-        underPad.position.set(0, hoodSurfY(0, 0.66) - 0.032, 0.66);
-        underPad.rotation.x = 0.165;
-        hoodPivot.add(underPad);
-        for (const sx of [-1, 1]) {
-          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.022, 1.18), matHoodUnder);
-          rib.position.set(sx * 0.26, hoodSurfY(sx * 0.26, 0.70) - 0.034, 0.70);
-          rib.rotation.set(0.165, sx * -0.22, 0);
-          hoodPivot.add(rib);
-        }
+        // Clean solid contour-hugging carbon underside loft (zero flat boxes poking through top hood!)
 
         // ICONIC TWIN R35 NACA HOOD DUCTS — Flush ON TOP of exact hoodSurfY(x, lz)!
         for (const sx of [-1, 1]) {
@@ -3422,9 +3412,9 @@ KK.VehicleBuilder = {
           const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.075, 1.05), matGlossBlack);
           armRest.position.set(sx * 0.755, 0.66, 0.08);
           chassis.add(armRest);
-          // Inner Front Fender Engine-Bay Apron Wall (solid from inside when hood is open!)
-          const engApron = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 1.38), matInteriorDk);
-          engApron.position.set(sx * 0.68, 0.52, 1.54);
+          // Inner Front Fender Engine-Bay Apron Wall (tucked cleanly below hood & behind headlights!)
+          const engApron = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.36, 0.96), matInteriorDk);
+          engApron.position.set(sx * 0.66, 0.41, 1.34);
           chassis.add(engApron);
         }
         // Solid Front Firewall Bulkhead separating cabin & engine bay
@@ -3442,42 +3432,48 @@ KK.VehicleBuilder = {
         innerTailWall.position.set(0, 0.56, -2.26);
         chassis.add(innerTailWall);
         const innerTrunkRoof = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.04, 0.56), matInteriorDk);
-        innerTrunkRoof.position.set(0, 0.88, -2.00);
+        innerTrunkRoof.position.set(0, 0.84, -2.00);
         chassis.add(innerTrunkRoof);
       }
 
       // ----------------------------------------------------------------------
-      // 6. CURVED REAR DECKLID, REAR BUMPER, QUAD HALO TAILLIGHTS & CARBON DIFFUSER!
+      // 6. SEAMLESS CURVED REAR DECKLID + WRAP-AROUND REAR BUMPER (ZERO TRUNK GAP!)
       // ----------------------------------------------------------------------
       {
+        const nRX = 16;
         const deckRings = [];
-        const dZ = [-1.72, -1.92, -2.12, -2.30];
-        const nDX = 10;
+        // 5 longitudinal stations ending on the EXACT curved rear trunk lip edge of rearRings!
+        const dZ = [-1.72, -1.92, -2.12, -2.26, -2.330];
         for (let di = 0; di < dZ.length; di++) {
-          const z = dZ[di];
-          const halfW = topInnerX(z) + 0.028;
-          const yBase = beltY(z);
+          const isLip = (di === dZ.length - 1);
+          const isPreLip = (di === dZ.length - 2);
+          const zBase = dZ[di];
           const ring = [];
-          for (let j = 0; j <= nDX; j++) {
-            const tx = -1 + (2 * j) / nDX;
-            ring.push([tx * halfW, yBase + 0.018 * (1 - tx * tx), z]);
+          for (let j = 0; j <= nRX; j++) {
+            const tx = -1 + (2 * j) / nRX;
+            const halfW = isLip ? 0.765 : (isPreLip ? 0.762 : (topInnerX(zBase) + 0.048));
+            const zCurve = isLip
+              ? (-2.330 + 0.062 * (tx * tx))
+              : (isPreLip ? (-2.265 + 0.052 * (tx * tx)) : (zBase + 0.024 * (tx * tx)));
+            const yBase = isLip ? 0.900 : beltY(zBase);
+            const yCrown = (isLip ? 0.015 : 0.018) * (1 - tx * tx);
+            ring.push([tx * halfW, yBase + yCrown, zCurve]);
           }
           deckRings.push(ring);
         }
         chassis.add(this._buildSmoothLoft(deckRings, matPaint, true, 1.0, true));
-      }
 
-      {
+        // Vertical Curved Rear Bumper Fascia sharing the EXACT top trunk-lip vertices!
         const rearRings = [];
-        const nRX = 16;
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.760;
+          const xW = tx * 0.765;
           const zCurve = -2.330 + 0.062 * (tx * tx);
+          const yTop = 0.900 + 0.015 * (1 - tx * tx);
           const ring = [];
           for (let iy = 0; iy <= 5; iy++) {
             const v = iy / 5;
-            const y = 0.50 + v * (0.900 - 0.50);
+            const y = 0.50 + v * (yTop - 0.50);
             const zPush = -0.026 * Math.sin(v * Math.PI);
             ring.push([xW, y, zCurve + zPush]);
           }
