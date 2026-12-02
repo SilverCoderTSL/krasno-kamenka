@@ -310,8 +310,17 @@ KK.VehiclePhysics = class VehiclePhysics {
       counterSteer = Math.max(-maxSteerRad * 0.36, Math.min(maxSteerRad * 0.36, driftAngle * 0.42 * csRamp));
     }
     if (spec.id === "nsx_typer" || Math.abs(hlth.tieRodBias || 0) < 0.008) hlth.tieRodBias = 0;
-    const targetSteer = input.steer * maxSteerRad * speedSteerFactor + counterSteer + hlth.tieRodBias + flatPull;
-    this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1, dt * (spec.agileSteer ? 11.8 : 8.5));
+    const gRef = (typeof window !== "undefined") ? window.__GAME__ : null;
+    if (gRef && gRef.steerSensitivity === undefined) {
+      let savedS = 1.0;
+      try { const rawS = parseFloat(localStorage.getItem("kk_steer_sens_v1")); if (Number.isFinite(rawS)) savedS = Math.max(0.4, Math.min(1.8, rawS)); } catch (_) {}
+      gRef.steerSensitivity = savedS;
+    }
+    const steerSens = (gRef && typeof gRef.steerSensitivity === "number") ? gRef.steerSensitivity : 1.0;
+    const steerClamp = Math.max(0.55, Math.min(1.25, 0.72 + steerSens * 0.28));
+    const targetSteer = input.steer * maxSteerRad * speedSteerFactor * steerClamp + counterSteer + hlth.tieRodBias + flatPull;
+    const steerRate = (spec.agileSteer ? 11.8 : 8.5) * steerSens;
+    this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1, dt * steerRate);
     this.steerAngle = Math.max(-maxSteerRad * 1.1, Math.min(maxSteerRad * 1.1, this.steerAngle));
 
     const hasFuel = vs.fuel > 0.05;
@@ -621,20 +630,24 @@ KK.VehiclePhysics = class VehiclePhysics {
         const cDamper = spec.baseDamperC * tun.damperRebound * (0.28 + 0.72 * shockPerf);
         let fNormal = kSpring * w.compression + cDamper * compVel;
 
+        if (w._impactCd > 0) w._impactCd = Math.max(0, w._impactCd - dt);
         if (rawComp > effectiveMaxTravel) {
           const excess = rawComp - effectiveMaxTravel;
           fNormal += kSpring * 3.8 * excess + Math.max(0, compVel) * cDamper * 1.5;
-          const impactSeverity = (tInfo.potholeDepth * 2.5 + Math.max(0, compVel - 1.8) * 0.40) * (this.speedKmh / 42);
-          if (impactSeverity > 0.42) {
+          const impactSeverity = (tInfo.potholeDepth * 2.5 + Math.max(0, compVel - 1.8) * 0.40) * (this.speedKmh / 46);
+          if (impactSeverity > 0.48 && !(w._impactCd > 0)) {
+            // 0.35s per-wheel cooldown so 1 pothole = 1 fair hit instead of 5-10 stacked 120Hz substep hits!
+            w._impactCd = 0.35;
             maxPotholeImpact = Math.max(maxPotholeImpact, impactSeverity);
-            const dmg = Math.min(16, impactSeverity * 5.2);
+            const dmg = Math.min(9.5, impactSeverity * 3.4);
             this._wearPart(sId, dmg);
-            this._wearPart("coilSprings", dmg * 0.25);
+            this._wearPart("coilSprings", dmg * 0.22);
             // Pothole pinch-flats (<16 PSI at speed) or overinflated blowouts (>38 PSI)!
             const wPsi = w.def.axle === "front" ? tun.frontPsi : tun.rearPsi;
-            const psiRisk = (wPsi < 16 && this.speedKmh > 48) ? 2.1 : ((wPsi > 38 && this.speedKmh > 55) ? 1.85 : 1.0);
-            if (impactSeverity > 0.62 && this.speedKmh > 42) {
-              this._damageTire(i, impactSeverity * 12.5 * psiRisk, "pothole");
+            const psiRisk = (wPsi < 16 && this.speedKmh > 52) ? 1.85 : ((wPsi > 38 && this.speedKmh > 60) ? 1.65 : 1.0);
+            if (impactSeverity > 0.72 && this.speedKmh > 48) {
+              const tireDmg = Math.min(18, impactSeverity * 7.2 * psiRisk);
+              this._damageTire(i, tireDmg, "pothole");
             }
 
             // Tie-rod bending ONLY on genuinely brutal high-speed slams (>55 km/h!) — never from cornering compression on short-travel sports cars!
@@ -955,11 +968,31 @@ KK.VehiclePhysics = class VehiclePhysics {
     const speedSq = this.vel.lengthSq();
     if (speedSq > 0.01) {
       const aeroCd = (spec.id === "uaz452" || spec.id === "kamaz" || spec.id === "humvee") ? 0.78 : ((spec.id === "gr_gt" || spec.id === "nsx_typer" || spec.id === "toroferro_v10" || spec.id === "toroferro_v12") ? 0.28 : ((spec.id === "wrx" || spec.id === "evo" || spec.id === "gtr_r35") ? 0.34 : 0.55));
-      const airDrag = aeroCd * (spec.bodyWidth * spec.bodyHeight);
+      const frontalArea = spec.bodyWidth * spec.bodyHeight;
+      const airDrag = aeroCd * frontalArea;
       const waterDrag = maxWater > 0.1 ? (maxWater * (spec.isTracked ? 185 : 480)) : 0;
       const spd = Math.sqrt(speedSq);
       const dragMag = -(airDrag * speedSq + waterDrag * spd);
       totalForce.addScaledVector(this.vel, dragMag / spd);
+
+      // REALISTIC AERODYNAMIC DOWNFORCE: F_down = 0.5 * rho * Cl * A * v_fwd^2 (glues high-speed sports/GT cars!)
+      const fwdAirSpd = Math.max(0, this.vel.dot(forward));
+      if (fwdAirSpd > 8.0 && !spec.isTracked) {
+        const isSuper = (spec.id === "gr_gt" || spec.id === "toroferro_v12" || spec.id === "toroferro_v10" || spec.id === "nsx_typer" || spec.id === "gtr_r35");
+        const isSport = (spec.id === "wrx" || spec.id === "evo" || spec.id === "porsche_dakar");
+        const aeroCl = (typeof spec.aeroDownforceCl === "number")
+          ? spec.aeroDownforceCl
+          : (isSuper ? 1.05 : (isSport ? 0.45 : 0.08));
+        // 0.5 * 1.225 kg/m^3 * Cl * A * v^2, capped at 0.95 * vehicle weight so suspension never collapses at 350+ km/h
+        const rawDownN = 0.6125 * aeroCl * frontalArea * (fwdAirSpd * fwdAirSpd);
+        const downforceN = Math.min(mass * 9.81 * 0.95, rawDownN);
+        totalForce.addScaledVector(up, -downforceN);
+        // Subtle stabilizing 42/58 front-to-rear aero pitch balance + high-speed roll damping for low-slung supercars!
+        if (isSuper && groundedWheels >= 2) {
+          const rollRate = this.angVel.dot(forward);
+          totalTorque.addScaledVector(forward, -rollRate * mass * (0.42 + Math.min(0.65, fwdAirSpd * 0.008)));
+        }
+      }
     }
 
     // AMPHIBIOUS BUOYANCY & WATER-JET THRUST (BTR-80 8x8 floats & swims across Great Krasnaya River!)
@@ -1772,13 +1805,16 @@ KK.VehiclePhysics = class VehiclePhysics {
     this.peakGForce = Math.max(0, this.peakGForce - dt * 1.2);
     if (maxPotholeImpact > 0.42) this.emit("impact", Math.min(1.0, maxPotholeImpact));
 
+    if (this._cargoShockCd > 0) this._cargoShockCd = Math.max(0, this._cargoShockCd - dt);
     if (this.cargoCount > 0) {
       const cDef = KK.CARGO_TYPES[this.cargoType] || KK.CARGO_TYPES.standard;
-      // v13.8X: 2x more resilient cargo so hellish terrain & cryptids are fair!
-      if (gForce > 2.85) {
-        this.cargoIntegrity = Math.max(0, this.cargoIntegrity - (gForce - 2.85) * 0.95 * cDef.fragility * (this.cargoStrapped ? 1.0 : 2.1));
+      // Fair dt-scaled & cooldown-gated cargo shock so a single bump never wipes 50% of early-game freight!
+      if (gForce > 3.25 && !(this._cargoShockCd > 0)) {
+        this._cargoShockCd = 0.30;
+        const shockLoss = Math.min(9.5, (gForce - 3.25) * 1.15 * cDef.fragility * (this.cargoStrapped ? 0.65 : 1.65));
+        this.cargoIntegrity = Math.max(0, this.cargoIntegrity - shockLoss);
       }
-      if (!this.cargoStrapped && !spec.enclosedCargo && (up.y < 0.62 || gForce > 4.2)) {
+      if (!this.cargoStrapped && !spec.enclosedCargo && (up.y < 0.56 || gForce > 5.0)) {
         this.cargoCount = Math.max(0, this.cargoCount - 1);
         this.emit("cargo_spill", { x: this.pos.x + (Math.random() - 0.5) * 3, y: this.pos.y + 1.8, z: this.pos.z + (Math.random() - 0.5) * 3, cargoType: this.cargoType });
       }

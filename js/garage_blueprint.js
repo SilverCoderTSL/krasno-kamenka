@@ -5,6 +5,365 @@
 window.KK = window.KK || {};
 
 KK.GarageBlueprint = {
+  viewMode: "3d", // "3d" (Real-Model Interactive 3D X-Ray!) or "2d" (Classic 2D Blueprint)
+  _xrayRaf: null,
+  _xrayScene: null,
+  _xrayCam: null,
+  _xrayRig: null,
+  _xrayMeshes: [],
+  _xrayPins: [],
+  _xrayYaw: 0.68,
+  _xrayPitch: 0.28,
+  _xrayZoom: 1.0,
+  _xrayTargetYaw: 0.68,
+  _xrayTargetPitch: 0.28,
+  _xrayTargetZoom: 1.0,
+  _xrayLookY: 0.88,
+  _xrayLookZ: 0.0,
+  _xrayTargetLookY: 0.88,
+  _xrayTargetLookZ: 0.0,
+  _xrayAutoSpin: true,
+  _xrayShellOn: true,
+  _xrayHoodOpen: false,
+  _xrayDragging: false,
+  _xrayHovered: null,
+  _xrayHoveredMod: null,
+  _xrayRaycaster: null,
+  _xrayFocusPreset: "all",
+
+  setViewMode(mode) {
+    this.viewMode = (mode === "2d") ? "2d" : "3d";
+    if (this.viewMode === "2d") this.unmount3D();
+    if (window.__GAME__ && window.__GAME__.ui) window.__GAME__.ui.renderGarage();
+  },
+
+  setCameraPreset(preset) {
+    this._xrayFocusPreset = preset || "all";
+    this._xrayAutoSpin = (preset === "all");
+    if (preset === "engine") {
+      this._xrayTargetYaw = 0.42; this._xrayTargetPitch = 0.34; this._xrayTargetZoom = 0.62;
+      this._xrayTargetLookY = 0.92; this._xrayTargetLookZ = 1.25;
+      this._xrayHoodOpen = true;
+    } else if (preset === "drivetrain") {
+      this._xrayTargetYaw = 1.48; this._xrayTargetPitch = 0.22; this._xrayTargetZoom = 0.78;
+      this._xrayTargetLookY = 0.62; this._xrayTargetLookZ = 0.0;
+      this._xrayShellOn = true;
+    } else if (preset === "suspension") {
+      this._xrayTargetYaw = 0.96; this._xrayTargetPitch = 0.16; this._xrayTargetZoom = 0.64;
+      this._xrayTargetLookY = 0.56; this._xrayTargetLookZ = 1.15;
+    } else {
+      this._xrayTargetYaw = 0.68; this._xrayTargetPitch = 0.28; this._xrayTargetZoom = 1.0;
+      this._xrayTargetLookY = 0.88; this._xrayTargetLookZ = 0.0;
+      this._xrayHoodOpen = false;
+    }
+    document.querySelectorAll(".gx-cam-btn").forEach((b) => b.classList.toggle("active", b.dataset.preset === this._xrayFocusPreset));
+  },
+
+  toggleXrayShell() {
+    this._xrayShellOn = !this._xrayShellOn;
+    const b = document.getElementById("gx-btn-shell");
+    if (b) b.classList.toggle("active", this._xrayShellOn);
+  },
+
+  toggleXrayHood() {
+    this._xrayHoodOpen = !this._xrayHoodOpen;
+    const b = document.getElementById("gx-btn-hood");
+    if (b) b.classList.toggle("active", this._xrayHoodOpen);
+  },
+
+  toggleAutoSpin() {
+    this._xrayAutoSpin = !this._xrayAutoSpin;
+    const b = document.getElementById("gx-btn-spin");
+    if (b) b.classList.toggle("active", this._xrayAutoSpin);
+  },
+
+  unmount3D() {
+    if (this._xrayRaf) { cancelAnimationFrame(this._xrayRaf); this._xrayRaf = null; }
+    if (this._xrayScene && this._xrayRig && this._xrayRig.root) {
+      this._xrayScene.remove(this._xrayRig.root);
+      if (window.__GAME__ && window.__GAME__._disposeObject3D) {
+        window.__GAME__._disposeObject3D(this._xrayRig.root);
+      }
+      this._xrayRig = null;
+    }
+    this._xrayMeshes = [];
+    this._xrayPins = [];
+    this._xrayHovered = null;
+    this._xrayHoveredMod = null;
+    const sm = window.__GAME__ && window.__GAME__.startMenu;
+    if (sm && sm._sharedPreviewCanvas && sm._sharedPreviewCanvas.parentNode && sm._sharedPreviewCanvas.id === "gbp-xray-canvas") {
+      sm._sharedPreviewCanvas.parentNode.removeChild(sm._sharedPreviewCanvas);
+      if (sm._previewRenderer && !sm.isOpen) sm._previewRenderer.setSize(1, 1, false);
+    }
+  },
+
+  mount3D(vs, spec, selId) {
+    if (this.viewMode !== "3d") { this.unmount3D(); return; }
+    const holder = document.getElementById("gbp-xray-holder");
+    const pinLayer = document.getElementById("gbp-xray-pins");
+    const game = window.__GAME__;
+    if (!holder || !game || !game.startMenu || typeof THREE === "undefined") return;
+    if (!game.startMenu._ensureSharedPreviewRenderer()) return;
+
+    this.unmount3D();
+    const renderer = game.startMenu._previewRenderer;
+    const cv = game.startMenu._sharedPreviewCanvas;
+    const W = 560, H = 430;
+    cv.id = "gbp-xray-canvas";
+    cv.width = W; cv.height = H;
+    cv.style.width = "100%"; cv.style.height = "auto"; cv.style.display = "block"; cv.style.borderRadius = "10px";
+    holder.innerHTML = "";
+    holder.appendChild(cv);
+    renderer.setSize(W, H, false);
+
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x060b13);
+    const cam = new THREE.PerspectiveCamera(40, W / H, 0.1, 70);
+
+    // Sleek industrial diagnostic bay lighting
+    scene.add(new THREE.AmbientLight(0x94b8d8, 0.95));
+    const keyL = new THREE.DirectionalLight(0xeef8ff, 1.45); keyL.position.set(5, 9, 6); scene.add(keyL);
+    const rimL = new THREE.DirectionalLight(0x00e5ff, 1.15); rimL.position.set(-7, 4, -6); scene.add(rimL);
+    const warmL = new THREE.DirectionalLight(0xffb703, 0.45); warmL.position.set(3, 2, -6); scene.add(warmL);
+
+    // Holographic Garage Turntable Platform & Diagnostic Floor Grid
+    const grid = new THREE.GridHelper(12, 24, 0x00e5ff, 0x102235);
+    grid.position.y = -0.02;
+    scene.add(grid);
+    const platR = Math.max(2.9, (spec.bodyLen || 4.4) * 0.64);
+    const ringGeo = new THREE.RingGeometry(platR - 0.08, platR, 48);
+    ringGeo.rotateX(-Math.PI * 0.5);
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.48, side: THREE.DoubleSide });
+    const ringMesh = new THREE.Mesh(ringGeo, ringMat);
+    ringMesh.position.y = 0.005;
+    scene.add(ringMesh);
+
+    // Build the REAL vehicle rig with full built-in 3D X-Ray internals AND live engineBay!
+    const rig = KK.VehicleBuilder.buildVehicle(vs.vehicleId, vs, false, false);
+    scene.add(rig.root);
+
+    // Collect the vehicle's REAL built-in xrayMeshes for direct 3D raycasting + projected callout pins!
+    const realXrayMeshes = Array.isArray(rig.xrayMeshes) ? rig.xrayMeshes.slice() : [];
+    const modLabels = {
+      engine_swap: "ENGINE", radiator: "RADIATOR", intercooler: "INTERCOOLER",
+      gearboxGears: "GEARBOX", transferCase: "4WD / DIFF", driveshaft: "DRIVESHAFT",
+      tieRods: "STEERING", crankshaft: "CRANK", coilSprings: "AXLE / SPRINGS",
+      shockFL: "FL SHOCK", shockFR: "FR SHOCK", shockRL: "RL SHOCK", shockRR: "RR SHOCK",
+      brakeSystem: "BRAKES", tires_psi: "TIRES"
+    };
+    const getModHp = (modId) => {
+      if (modId === "engine_swap") return Math.round(KK.getEngineOverallHealth(vs));
+      if (modId === "tires_psi") {
+        const arr = vs.tiresHP || [100];
+        return Math.round(arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length));
+      }
+      return vs.parts && vs.parts[modId] ? Math.round(vs.parts[modId].hp) : 100;
+    };
+
+    // Pick 1 clean anchor mesh per key assembly for floating 3D-to-2D holographic pins
+    const pinOrder = ["radiator", "engine_swap", "gearboxGears", "transferCase", "shockFL", "brakeSystem", "tires_psi"];
+    const pins = [];
+    if (pinLayer) pinLayer.innerHTML = "";
+    const usedMods = new Set();
+    for (const m of realXrayMeshes) {
+      const modId = m.userData && m.userData.xrayModId;
+      if (!modId || usedMods.has(modId) || !pinOrder.includes(modId)) continue;
+      usedMods.add(modId);
+      const hp = getModHp(modId);
+      const el = document.createElement("button");
+      el.className = "gx-pin" + (modId === selId ? " selected" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
+      el.innerHTML = `<span class="gx-pin-dot"></span><b>${modLabels[modId] || modId}</b><em>${hp}%</em>`;
+      el.onclick = (e) => {
+        e.stopPropagation();
+        window.__GAME__.ui.selectBlueprintModule(modId);
+      };
+      el.onmouseenter = () => { this._xrayHoveredMod = modId; };
+      el.onmouseleave = () => { if (this._xrayHoveredMod === modId) this._xrayHoveredMod = null; };
+      if (pinLayer) pinLayer.appendChild(el);
+      pins.push({ mesh: m, modId, el, label: modLabels[modId] || modId, hp });
+    }
+    // Also add a tire pin anchored to the rear-right wheel if not already present (wheeled vehicles)
+    if (!usedMods.has("tires_psi") && rig.wheelAssemblies && rig.wheelAssemblies.length > 0) {
+      const wRef = rig.wheelAssemblies[rig.wheelAssemblies.length - 1];
+      if (wRef && wRef.mount) {
+        const hp = getModHp("tires_psi");
+        const el = document.createElement("button");
+        el.className = "gx-pin" + (selId === "tires_psi" ? " selected" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
+        el.innerHTML = `<span class="gx-pin-dot"></span><b>TIRES</b><em>${hp}%</em>`;
+        el.onclick = (e) => { e.stopPropagation(); window.__GAME__.ui.selectBlueprintModule("tires_psi"); };
+        el.onmouseenter = () => { this._xrayHoveredMod = "tires_psi"; };
+        el.onmouseleave = () => { if (this._xrayHoveredMod === "tires_psi") this._xrayHoveredMod = null; };
+        if (pinLayer) pinLayer.appendChild(el);
+        pins.push({ mesh: wRef.mount, modId: "tires_psi", el, label: "TIRES", hp });
+      }
+    }
+
+    this._xrayScene = scene;
+    this._xrayCam = cam;
+    this._xrayRig = rig;
+    this._xrayMeshes = realXrayMeshes;
+    this._xrayPins = pins;
+    this._xrayRaycaster = this._xrayRaycaster || new THREE.Raycaster();
+    const baseRadius = Math.max(4.8, (spec.bodyLen || 4.4) * 1.18);
+    const tmpV = new THREE.Vector3();
+    const tmpColCyan = new THREE.Color(0x00f5ff);
+
+    // Bind orbit drag, scroll zoom, hover raycast & click once per canvas
+    if (!cv.dataset.gbpBound) {
+      cv.dataset.gbpBound = "1";
+      let downX = 0, downY = 0, moved = false;
+      cv.addEventListener("mousedown", (e) => {
+        if (cv.id !== "gbp-xray-canvas") return;
+        this._xrayDragging = true; this._xrayAutoSpin = false;
+        downX = e.clientX; downY = e.clientY; moved = false;
+      });
+      cv.addEventListener("wheel", (e) => {
+        if (cv.id !== "gbp-xray-canvas") return;
+        e.preventDefault();
+        this._xrayTargetZoom = Math.max(0.52, Math.min(1.45, this._xrayTargetZoom + (e.deltaY > 0 ? 0.08 : -0.08)));
+      }, { passive: false });
+      window.addEventListener("mousemove", (e) => {
+        if (cv.id !== "gbp-xray-canvas" || !this._xrayScene || !this._xrayCam) return;
+        if (this._xrayDragging) {
+          const dx = e.clientX - downX, dy = e.clientY - downY;
+          if (Math.abs(dx) + Math.abs(dy) > 4) moved = true;
+          this._xrayTargetYaw += dx * 0.012;
+          this._xrayYaw = this._xrayTargetYaw;
+          this._xrayTargetPitch = Math.max(0.06, Math.min(1.12, this._xrayTargetPitch + dy * 0.008));
+          this._xrayPitch = this._xrayTargetPitch;
+          downX = e.clientX; downY = e.clientY;
+          return;
+        }
+        const rect = cv.getBoundingClientRect();
+        if (e.clientX < rect.left || e.clientX > rect.right || e.clientY < rect.top || e.clientY > rect.bottom) {
+          this._xrayHovered = null;
+          const tip = document.getElementById("gbp-3d-tip");
+          if (tip) tip.style.display = "none";
+          return;
+        }
+        const ndc = {
+          x: ((e.clientX - rect.left) / rect.width) * 2 - 1,
+          y: -((e.clientY - rect.top) / rect.height) * 2 + 1
+        };
+        this._xrayRaycaster.setFromCamera(ndc, this._xrayCam);
+        const hits = this._xrayRaycaster.intersectObjects(this._xrayMeshes, false);
+        const tip = document.getElementById("gbp-3d-tip");
+        if (hits.length > 0) {
+          this._xrayHovered = hits[0].object;
+          const modId = this._xrayHovered.userData.xrayModId;
+          this._xrayHoveredMod = modId;
+          cv.style.cursor = "pointer";
+          if (tip && modId) {
+            const hp = getModHp(modId);
+            tip.style.display = "block";
+            tip.innerHTML = `<b style="color:#00f5ff;">${modLabels[modId] || modId}</b> • <span style="color:${this._hpColor(hp)};font-weight:800;">${hp}% HP</span> <span class="muted">• Click to Inspect</span>`;
+          }
+        } else {
+          this._xrayHovered = null;
+          this._xrayHoveredMod = null;
+          cv.style.cursor = "grab";
+          if (tip) tip.style.display = "none";
+        }
+      });
+      window.addEventListener("mouseup", () => {
+        if (cv.id !== "gbp-xray-canvas") return;
+        if (this._xrayDragging) {
+          this._xrayDragging = false;
+          if (!moved && this._xrayHovered && this._xrayHovered.userData && this._xrayHovered.userData.xrayModId) {
+            window.__GAME__.ui.selectBlueprintModule(this._xrayHovered.userData.xrayModId);
+          }
+        }
+      });
+    }
+
+    let prevMs = performance.now();
+    const tick = (nowMs) => {
+      if (this.viewMode !== "3d" || !this._xrayScene || !this._xrayRig || cv.id !== "gbp-xray-canvas") {
+        this._xrayRaf = null;
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) * 0.001));
+      prevMs = nowMs;
+
+      // Drive the vehicle's REAL built-in X-Ray + Engine Bay + Hood animation!
+      if (rig.updateVisuals) {
+        rig.updateVisuals(dt, {
+          xrayActive: this._xrayShellOn,
+          hoodOpen: this._xrayHoodOpen,
+          engineRunning: true,
+          rpm: 920,
+          parts: vs.parts,
+          health: vs.health,
+          tiresHP: vs.tiresHP,
+          blownTires: vs.blownTires,
+          dirtLevel: 0,
+          snowLevel: 0,
+          headlights: false,
+          lightbar: false
+        });
+      }
+
+      // Highlight hovered/selected real 3D X-Ray parts in glowing cyan!
+      const activeMod = this._xrayHoveredMod || selId;
+      const pulse = 1.0 + Math.sin(nowMs * 0.007) * 0.08;
+      for (let i = 0; i < this._xrayMeshes.length; i++) {
+        const m = this._xrayMeshes[i];
+        const isHit = (m.userData && m.userData.xrayModId === activeMod);
+        const sc = isHit ? (1.16 * pulse) : 1.0;
+        m.scale.set(sc, sc, sc);
+        if (isHit && m.material && m.material.color) {
+          m.material.color.lerp(tmpColCyan, 0.72);
+        }
+      }
+
+      // Smooth camera interpolation + auto-orbit
+      if (this._xrayAutoSpin && !this._xrayDragging && !this._xrayHoveredMod) {
+        this._xrayTargetYaw += dt * 0.34;
+      }
+      const lerpF = Math.min(1, dt * 7.5);
+      this._xrayYaw += (this._xrayTargetYaw - this._xrayYaw) * lerpF;
+      this._xrayPitch += (this._xrayTargetPitch - this._xrayPitch) * lerpF;
+      this._xrayZoom += (this._xrayTargetZoom - this._xrayZoom) * lerpF;
+      this._xrayLookY += (this._xrayTargetLookY - this._xrayLookY) * lerpF;
+      this._xrayLookZ += (this._xrayTargetLookZ - this._xrayLookZ) * lerpF;
+
+      const rad = baseRadius * this._xrayZoom;
+      cam.position.set(
+        Math.sin(this._xrayYaw) * Math.cos(this._xrayPitch) * rad,
+        this._xrayLookY + Math.sin(this._xrayPitch) * rad,
+        this._xrayLookZ + Math.cos(this._xrayYaw) * Math.cos(this._xrayPitch) * rad
+      );
+      cam.lookAt(0, this._xrayLookY, this._xrayLookZ);
+      ringMesh.rotation.z = nowMs * 0.0003;
+
+      renderer.render(scene, cam);
+
+      // Project real 3D X-Ray part world positions into crisp 2D holographic callout pins!
+      if (this._xrayPins.length > 0 && pinLayer) {
+        rig.root.updateMatrixWorld(true);
+        for (let i = 0; i < this._xrayPins.length; i++) {
+          const pin = this._xrayPins[i];
+          pin.mesh.getWorldPosition(tmpV);
+          tmpV.project(cam);
+          const visible = (tmpV.z > -1 && tmpV.z < 1 && Math.abs(tmpV.x) <= 0.96 && Math.abs(tmpV.y) <= 0.94);
+          if (!visible) {
+            pin.el.style.display = "none";
+          } else {
+            const sx = (tmpV.x * 0.5 + 0.5) * 100;
+            const sy = (-tmpV.y * 0.5 + 0.5) * 100;
+            pin.el.style.display = "inline-flex";
+            pin.el.style.left = sx.toFixed(1) + "%";
+            pin.el.style.top = sy.toFixed(1) + "%";
+            pin.el.classList.toggle("hovered", pin.modId === this._xrayHoveredMod);
+          }
+        }
+      }
+
+      this._xrayRaf = requestAnimationFrame(tick);
+    };
+    this._xrayRaf = requestAnimationFrame(tick);
+  },
+
   MODULES: [
     // --- FRONT BUMPER & COOLING ---
     { id: "addon_front",     kind: "addon", cat: "addons",       x: 210, y: 34,  w: 136, h: 28, short: "BULLBAR / WINCH",  label: "Front Armor & Winch" },
@@ -193,7 +552,7 @@ KK.GarageBlueprint = {
         </div>
       </div>
 
-      ${(() => {
+      ${this.viewMode === "2d" ? (() => {
         const p = vs.parts || {};
         const h = vs.health || {};
         const avgOf = (ids) => {
@@ -245,24 +604,50 @@ KK.GarageBlueprint = {
             }).join("")}
           </div>
         </div>`;
-      })()}
+      })() : ""}
 
-      <div class="bp-legend-bar">
+      ${this.viewMode === "2d" ? `<div class="bp-legend-bar">
         <span class="small muted" style="font-weight:700;">MATERIAL / BRAND KEY:</span>
         ${legendHtml}
-      </div>
+      </div>` : ""}
 
       <div class="bp-layout">
         <div class="bp-canvas-panel">
-          <div class="bp-filter-row">
-            ${filterBtn("all", "ALL MODULES")}
-            ${filterBtn("engine", "ENGINE")}
-            ${filterBtn("transmission", "DRIVETRAIN")}
-            ${filterBtn("suspension", "SUSPENSION")}
-            ${filterBtn("addons", "ADD-ONS")}
+          <div class="bp-filter-row" style="justify-content:space-between;align-items:center;gap:6px;">
+            <div style="display:flex;gap:5px;flex-wrap:wrap;">
+              <button class="btn small ${this.viewMode === "3d" ? "accent" : ""}" onclick="KK.GarageBlueprint.setViewMode('3d')">🩻 3D X-RAY</button>
+              <button class="btn small ${this.viewMode === "2d" ? "primary" : ""}" onclick="KK.GarageBlueprint.setViewMode('2d')">📐 2D BLUEPRINT</button>
+            </div>
+            ${this.viewMode === "2d" ? `
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              ${filterBtn("all", "ALL")}
+              ${filterBtn("engine", "ENG")}
+              ${filterBtn("transmission", "DRVT")}
+              ${filterBtn("suspension", "SUSP")}
+              ${filterBtn("addons", "ADD")}
+            </div>` : `
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button id="gx-btn-shell" class="btn small gx-tog ${this._xrayShellOn ? "active" : ""}" onclick="KK.GarageBlueprint.toggleXrayShell()">🩻 X-RAY</button>
+              <button id="gx-btn-hood" class="btn small gx-tog ${this._xrayHoodOpen ? "active" : ""}" onclick="KK.GarageBlueprint.toggleXrayHood()">🔓 HOOD</button>
+              <button id="gx-btn-spin" class="btn small gx-tog ${this._xrayAutoSpin ? "active" : ""}" onclick="KK.GarageBlueprint.toggleAutoSpin()">🔄 SPIN</button>
+            </div>`}
           </div>
 
-          <div class="bp-svg-wrap">
+          <div class="bp-svg-wrap" style="${this.viewMode === "3d" ? "position:relative;padding:0;background:transparent;border:none;" : ""}">
+            ${this.viewMode === "3d" ? `
+              <div class="gx-stage">
+                <div id="gbp-xray-holder" class="gx-canvas-holder"></div>
+                <div id="gbp-xray-pins" class="gx-pins-layer"></div>
+                <div id="gbp-3d-tip" class="gx-hover-tip"></div>
+                <div class="gx-cam-bar">
+                  <button class="gx-cam-btn ${this._xrayFocusPreset === "all" ? "active" : ""}" data-preset="all" onclick="KK.GarageBlueprint.setCameraPreset('all')">🌐 FULL</button>
+                  <button class="gx-cam-btn ${this._xrayFocusPreset === "engine" ? "active" : ""}" data-preset="engine" onclick="KK.GarageBlueprint.setCameraPreset('engine')">⚙️ ENGINE</button>
+                  <button class="gx-cam-btn ${this._xrayFocusPreset === "drivetrain" ? "active" : ""}" data-preset="drivetrain" onclick="KK.GarageBlueprint.setCameraPreset('drivetrain')">⚡ DRIVETRAIN</button>
+                  <button class="gx-cam-btn ${this._xrayFocusPreset === "suspension" ? "active" : ""}" data-preset="suspension" onclick="KK.GarageBlueprint.setCameraPreset('suspension')">🛞 SUSPENSION</button>
+                </div>
+              </div>
+              <div class="small muted" style="text-align:center;margin-top:6px;font-family:monospace;">Drag to Orbit • Scroll to Zoom • Click Glowing Internal Parts or Pins</div>
+            ` : `
             <svg viewBox="0 0 420 580" class="bp-svg">
               <defs>
                 <pattern id="bpGrid" width="20" height="20" patternUnits="userSpaceOnUse">
@@ -295,9 +680,9 @@ KK.GarageBlueprint = {
               <line x1="284" y1="265" x2="284" y2="545" stroke="#614232" stroke-width="3.5" stroke-dasharray="5 3"/>
 
               ${svgNodes}
-            </svg>
+            </svg>`}
           </div>
-          <div class="small muted" style="text-align:center;margin-top:4px;">Click any module on the car to inspect, repair, swap material quality, or tune!</div>
+          ${this.viewMode === "2d" ? `<div class="small muted" style="text-align:center;margin-top:4px;">Click any module on the car to inspect, repair, swap material quality, or tune!</div>` : ""}
         </div>
 
         <div class="bp-inspector-panel">

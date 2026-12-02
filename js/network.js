@@ -10,10 +10,11 @@ window.KK = window.KK || {};
 // Minimal RFC/OASIS-Compliant MQTT 3.1.1 over WebSocket Binary Client (QoS 0)
 // ============================================================================
 KK._MiniMqttWss = class MiniMqttWss {
-  constructor(url, clientId, handlers) {
+  constructor(url, clientId, handlers, lwt = null) {
     this.url = url;
     this.clientId = clientId;
     this.h = handlers || {};
+    this.lwt = lwt; // Optional Last Will & Testament: { topic, payload }
     this.ws = null;
     this.connected = false;
     this.closed = false;
@@ -22,6 +23,12 @@ KK._MiniMqttWss = class MiniMqttWss {
     this.enc = new TextEncoder();
     this.dec = new TextDecoder();
     this._pktId = 1;
+  }
+
+  sendPingNow() {
+    if (this.connected && this.ws && this.ws.readyState === WebSocket.OPEN) {
+      try { this.ws.send(new Uint8Array([0xc0, 0x00])); } catch (e) {}
+    }
   }
 
   connect() {
@@ -115,10 +122,16 @@ KK._MiniMqttWss = class MiniMqttWss {
   }
 
   _sendConnect() {
-    // MQTT 3.1.1 CONNECT: Protocol "MQTT", Level 4, Clean Session (0x02), KeepAlive 45s
-    const varHdr = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x2d]);
-    const cidBytes = this._encodeStr(this.clientId);
-    const pkt = this._buildPacket(0x10, [varHdr, cidBytes]);
+    // MQTT 3.1.1 CONNECT: Protocol "MQTT", Level 4, Clean Session (0x02) + optional LWT (0x04), KeepAlive 90s (0x5a)
+    const hasLwt = !!(this.lwt && this.lwt.topic && typeof this.lwt.payload === "string");
+    const flags = hasLwt ? 0x06 : 0x02;
+    const varHdr = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, flags, 0x00, 0x5a]);
+    const parts = [varHdr, this._encodeStr(this.clientId)];
+    if (hasLwt) {
+      parts.push(this._encodeStr(this.lwt.topic));
+      parts.push(this._encodeStr(this.lwt.payload));
+    }
+    const pkt = this._buildPacket(0x10, parts);
     try { this.ws.send(pkt); } catch (e) {}
   }
 
@@ -230,15 +243,25 @@ KK.LanNetwork = class LanNetwork {
     this._joinRetryTimer = null;
     this._joinTimeout = null;
     this._clientPingTimer = null;
+    this._reconnectTimer = null;
+    this._reconnectAttempts = 0;
+    this._lastHostRx = 0;
 
     // Salted SHA-256 hash of Silver's Dev Key (raw key is NEVER stored in public JS!)
     this._devKeySalt = "kk-dev-v14:";
     this._devKeyHash = "40e3962198517b21a3a977f83d248e88325c116e877c8023caa12f5e9a2a26f1";
     this._accountsKey = "kk_accounts_v14";
 
-    window.addEventListener("beforeunload", () => {
+    const sendBye = () => {
       if (this.mode === "wss_client" && this.mqtt && this.mqtt.connected && this.peerId) {
         this.mqtt.publish(this.topicToHost, JSON.stringify({ type: "client_bye", peerId: this.peerId, callsign: this.callsign }));
+      }
+    };
+    window.addEventListener("beforeunload", sendBye);
+    window.addEventListener("pagehide", sendBye);
+    document.addEventListener("visibilitychange", () => {
+      if (!document.hidden && this.mqtt && this.mqtt.connected) {
+        this.mqtt.sendPingNow();
       }
     });
   }
@@ -464,6 +487,8 @@ KK.LanNetwork = class LanNetwork {
     if (this._joinRetryTimer) { clearInterval(this._joinRetryTimer); this._joinRetryTimer = null; }
     if (this._joinTimeout) { clearTimeout(this._joinTimeout); this._joinTimeout = null; }
     if (this._clientPingTimer) { clearInterval(this._clientPingTimer); this._clientPingTimer = null; }
+    if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
+    this._reconnectAttempts = 0;
     if (this.mqtt) { this.mqtt.close(); this.mqtt = null; }
 
     this.hostPeers.clear();
@@ -732,16 +757,18 @@ KK.LanNetwork = class LanNetwork {
         settled = true;
         clearTimeout(failTimer);
 
+        this._reconnectAttempts = 0;
+        const isReconnect = (this.roomCode === roomCode && !!this.hostWorldState);
         this.mqtt = mqtt;
         this.mode = "wss_host";
         this.isHost = true;
-        this.peerId = myPeerId;
+        this.peerId = isReconnect && this.peerId ? this.peerId : myPeerId;
         this.roomCode = roomCode;
         this.hostAddr = roomCode;
         this.topicToHost = `kk_oblast_v14/${roomCode}/to_host`;
         this.topicFromHost = `kk_oblast_v14/${roomCode}/from_host`;
         this.topicPeers = `kk_oblast_v14/${roomCode}/p2p`;
-        this.hostWorldState = this._initHostWorldState();
+        if (!isReconnect) this.hostWorldState = this._initHostWorldState();
 
         mqtt.subscribe(this.topicToHost);
         mqtt.subscribe(this.topicPeers);
@@ -833,7 +860,16 @@ KK.LanNetwork = class LanNetwork {
           clearTimeout(failTimer);
           this._tryHostBroker(brokerIdx + 1, suffix);
         } else if (wasConn && this.mode === "wss_host") {
-          if (this.cb.onStatus) this.cb.onStatus("RELAY DROPPED — CLICK HOST TO RE-OPEN", false);
+          if (this._reconnectAttempts < 3) {
+            const delayMs = 1500 * Math.pow(2, this._reconnectAttempts++);
+            if (this.cb.onStatus) this.cb.onStatus(`RELAY BLIP — RECONNECTING ${roomCode} (${this._reconnectAttempts}/3)...`, false);
+            this._reconnectTimer = setTimeout(() => {
+              if (this.mode !== "wss_host") return;
+              this._tryHostBroker(brokerIdx, suffix);
+            }, delayMs);
+          } else {
+            if (this.cb.onStatus) this.cb.onStatus("RELAY DROPPED — CLICK HOST TO RE-OPEN", false);
+          }
         }
       }
     });
@@ -844,7 +880,7 @@ KK.LanNetwork = class LanNetwork {
         mqtt.close();
         this._tryHostBroker(brokerIdx + 1, suffix);
       }
-    }, 4000);
+    }, 2500);
 
     mqtt.connect();
   }
@@ -890,6 +926,10 @@ KK.LanNetwork = class LanNetwork {
     this.peerId = myPeerId;
 
     let handshakeOk = false;
+    const clientLwt = {
+      topic: topicToHost,
+      payload: JSON.stringify({ type: "client_bye", peerId: myPeerId, callsign: this.callsign })
+    };
     const mqtt = new KK._MiniMqttWss(br.url, clientId, {
       onConnect: () => {
         this.mqtt = mqtt;
@@ -936,8 +976,13 @@ KK.LanNetwork = class LanNetwork {
           return;
         }
 
+        if (_topic === topicFromHost) {
+          this._lastHostRx = Date.now();
+        }
         if (msg.type === "welcome" && !handshakeOk) {
           handshakeOk = true;
+          this._reconnectAttempts = 0;
+          this._lastHostRx = Date.now();
           if (this._joinRetryTimer) { clearInterval(this._joinRetryTimer); this._joinRetryTimer = null; }
           if (this._joinTimeout) { clearTimeout(this._joinTimeout); this._joinTimeout = null; }
           this.mode = "wss_client";
@@ -947,7 +992,14 @@ KK.LanNetwork = class LanNetwork {
           if (this.cb.onStatus) this.cb.onStatus("ONLINE: " + code, true);
           console.log(`[ONLINE] Joined Room ${code} successfully!`);
           this._clientPingTimer = setInterval(() => {
-            if (this.mqtt && this.mqtt.connected && this.mode === "wss_client") {
+            if (this.mode !== "wss_client") return;
+            if (this._lastHostRx > 0 && (Date.now() - this._lastHostRx) > 24000) {
+              console.log(`[ONLINE] Host of ${code} timed out (>24s silent).`);
+              if (this.cb.onStatus) this.cb.onStatus(`HOST OF ${code} DISCONNECTED — SOLO MODE`, false);
+              this.disconnect();
+              return;
+            }
+            if (this.mqtt && this.mqtt.connected) {
               this.mqtt.publish(this.topicToHost, JSON.stringify({ type: "client_ping", peerId: this.peerId, callsign: this.callsign }));
             }
           }, 5000);
@@ -965,6 +1017,15 @@ KK.LanNetwork = class LanNetwork {
         if (this._joinTimeout) { clearTimeout(this._joinTimeout); this._joinTimeout = null; }
         if (this._clientPingTimer) { clearInterval(this._clientPingTimer); this._clientPingTimer = null; }
         if (this.mode === "wss_client") {
+          const savedCode = this.roomCode;
+          if (savedCode && this._reconnectAttempts < 3) {
+            const delayMs = 1500 * Math.pow(2, this._reconnectAttempts++);
+            if (this.cb.onStatus) this.cb.onStatus(`RELAY BLIP — REJOINING ${savedCode} (${this._reconnectAttempts}/3)...`, false);
+            this._reconnectTimer = setTimeout(() => {
+              this.joinRoom(savedCode, this.callsign);
+            }, delayMs);
+            return;
+          }
           this.mode = "offline";
           for (const [pid, rp] of this.remotePlayers.entries()) {
             if (this.cb.onPeerLeft) this.cb.onPeerLeft(pid, rp.callsign);
@@ -975,7 +1036,7 @@ KK.LanNetwork = class LanNetwork {
           if (this.cb.onStatus) this.cb.onStatus("DISCONNECTED FROM RELAY (SOLO)", false);
         }
       }
-    });
+    }, clientLwt);
 
     this.mqtt = mqtt;
     mqtt.connect();
@@ -999,7 +1060,7 @@ KK.LanNetwork = class LanNetwork {
     const t = msg.type;
     const isVolatile = (
       t === "player_state" || t === "cryptid_sync" || t === "ocean_cryptid_sync" ||
-      t === "mecha_sync" || t === "hazard_sync" || t === "police_sync" || t === "skinwalker_sync"
+      t === "mecha_sync" || t === "hazard_sync" || t === "police_sync" || t === "skinwalker_sync" || t === "npc_traffic_sync"
     );
     if (this.mode === "wss_host" && this.hostPeers.size === 0 && isVolatile) return;
 
@@ -1178,6 +1239,9 @@ KK.LanNetwork = class LanNetwork {
         break;
       case "skinwalker_sync":
         if (msg.peerId !== this.peerId && this.cb.onSkinwalkerSync) this.cb.onSkinwalkerSync(msg);
+        break;
+      case "npc_traffic_sync":
+        if (msg.peerId !== this.peerId && this.cb.onNpcTrafficSync) this.cb.onNpcTrafficSync(msg);
         break;
       case "skinwalker_repel":
         if (msg.ownerPeerId === this.peerId && this.cb.onSkinwalkerRepel) this.cb.onSkinwalkerRepel(msg);

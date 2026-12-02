@@ -12,40 +12,40 @@ KK.CockpitBuilder = {
     gtr_r35:       { arch: "jdm",      rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
     nsx_typer:     { arch: "jdm",      rhd: true,  beltY: 0.730, roofY: 1.11, seatZ: -0.02, yFloor: 0.34, cabW: 1.50, windZ: 0.62, windY: 0.91, windTilt: -0.98, special: "nsx_typer" },
     gr_gt:         { arch: "jdm",      rhd: true,  beltY: 0.785, roofY: 1.13, seatZ: -0.26, yFloor: 0.34, cabW: 1.54, windZ: 0.44, windY: 0.95, windTilt: -1.00, dashDrop: 0.145, dashBack: 0.08, special: "r35_mfd" },
-    toroferro_v10: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ: -0.04, yFloor: 0.50, cabW: 1.66, windZ: 0.68, windY: 1.11, windTilt: -0.96, dashDrop: 0.055, dashBack: 0.04, special: "r35_mfd" },
-    toroferro_v12: { arch: "jdm",      rhd: false, beltY: 0.88, roofY: 1.34, seatZ:  0.02, yFloor: 0.50, cabW: 1.72, windZ: 0.78, windY: 1.11, windTilt: -0.98, dashDrop: 0.055, dashBack: 0.04, special: "r35_mfd" },
+    toroferro_v10: { arch: "jdm",      rhd: false, beltY: 0.73, roofY: 1.07, seatZ: -0.14, yFloor: 0.30, cabW: 1.44, windZ: 0.62, windY: 0.90, windTilt: -1.08, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
+    toroferro_v12: { arch: "jdm",      rhd: false, beltY: 0.72, roofY: 1.03, seatZ: -0.10, yFloor: 0.28, cabW: 1.50, windZ: 0.68, windY: 0.87, windTilt: -1.10, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
     wrx:           { arch: "jdm",      rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.04, yFloor: 0.44, cabW: 1.44, windZ: 0.58, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
     evo:           { arch: "jdm",      rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.46, windZ: 0.60, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
 
     // --- OVERLAND & TRAIL 4x4 ARCHETYPE ---
-    hilux:         { arch: "overland", rhd: true,  beltY: 1.00, roofY: 1.62, seatZ:  0.18, yFloor: 0.66, cabW: 1.64, windZ: 0.86, windY: 1.30, windTilt: -0.62 },
-    fortuner:      { arch: "overland", rhd: true,  beltY: 1.04, roofY: 1.66, seatZ:  0.10, yFloor: 0.68, cabW: 1.64, windZ: 0.72, windY: 1.36, windTilt: -0.64 },
-    patrol_y61:    { arch: "overland", rhd: true,  beltY: 1.14, roofY: 1.82, seatZ:  0.14, yFloor: 0.72, cabW: 1.68, windZ: 0.83, windY: 1.49, windTilt: -0.46 },
-    lc79:          { arch: "overland", rhd: true,  beltY: 1.08, roofY: 1.74, seatZ:  0.34, yFloor: 0.72, cabW: 1.60, windZ: 0.97, windY: 1.41, windTilt: -0.26 },
-    rangerover:    { arch: "overland", rhd: true,  beltY: 1.12, roofY: 1.78, seatZ:  0.12, yFloor: 0.72, cabW: 1.72, windZ: 0.80, windY: 1.45, windTilt: -0.48, special: "wood_trim" },
-    jimny:         { arch: "overland", rhd: true,  beltY: 1.02, roofY: 1.62, seatZ: -0.10, yFloor: 0.66, cabW: 1.38, windZ: 0.60, windY: 1.32, windTilt: -0.26 },
-    jeep_wrangler: { arch: "overland", rhd: false, beltY: 1.10, roofY: 1.78, seatZ:  0.02, yFloor: 0.70, cabW: 1.56, windZ: 0.68, windY: 1.44, windTilt: -0.28, special: "rollbar" },
+    hilux:         { arch: "overland", rhd: true,  beltY: 1.01, roofY: 1.64, seatZ:  0.22, yFloor: 0.56, cabW: 1.56, windZ: 0.90, windY: 1.33, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05 },
+    fortuner:      { arch: "overland", rhd: true,  beltY: 1.01, roofY: 1.62, seatZ:  0.08, yFloor: 0.56, cabW: 1.54, windZ: 0.74, windY: 1.32, windTilt: -0.68, dashDrop: 0.065, dashBack: 0.05 },
+    lc100:         { arch: "overland", rhd: true,  beltY: 1.04, roofY: 1.66, seatZ:  0.12, yFloor: 0.56, cabW: 1.62, windZ: 0.82, windY: 1.35, windTilt: -0.60, dashDrop: 0.065, dashBack: 0.05 },
+    patrol_y61:    { arch: "overland", rhd: true,  beltY: 1.03, roofY: 1.62, seatZ:  0.14, yFloor: 0.56, cabW: 1.56, windZ: 0.84, windY: 1.33, windTilt: -0.58, dashDrop: 0.065, dashBack: 0.05 },
+    rangerover:    { arch: "overland", rhd: true,  beltY: 1.03, roofY: 1.66, seatZ:  0.08, yFloor: 0.56, cabW: 1.64, windZ: 0.82, windY: 1.35, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05, special: "wood_trim" },
+    jimny:         { arch: "overland", rhd: true,  beltY: 1.00, roofY: 1.58, seatZ: -0.12, yFloor: 0.56, cabW: 1.30, windZ: 0.62, windY: 1.30, windTilt: -0.34, dashDrop: 0.060, dashBack: 0.04 },
+    jeep_wrangler: { arch: "overland", rhd: false, beltY: 1.04, roofY: 1.62, seatZ:  0.06, yFloor: 0.56, cabW: 1.46, windZ: 0.74, windY: 1.34, windTilt: -0.34, dashDrop: 0.060, dashBack: 0.05, special: "rollbar" },
 
     // --- SOVIET METAL & HEAVY TRUCK ARCHETYPE (LHD: driver on +X!) ---
-    uaz452:        { arch: "soviet",   rhd: false, beltY: 1.18, roofY: 1.98, seatZ:  1.12, yFloor: 0.82, cabW: 1.68, windZ: 2.04, windY: 1.52, windTilt: -0.14, splitWind: true },
+    uaz452:        { arch: "soviet",   rhd: false, beltY: 1.16, roofY: 1.94, seatZ:  1.16, yFloor: 0.72, cabW: 1.62, windZ: 2.02, windY: 1.54, windTilt: -0.16, dashDrop: 0.055, dashBack: 0.04, splitWind: true },
     delica:        { arch: "soviet",   rhd: true,  beltY: 1.12, roofY: 1.94, seatZ:  1.08, yFloor: 0.78, cabW: 1.56, windZ: 1.94, windY: 1.40, windTilt: -0.46 },
     kamaz:         { arch: "soviet",   rhd: false, beltY: 1.56, roofY: 2.48, seatZ:  2.25, yFloor: 1.32, cabW: 2.18, windZ: 3.35, windY: 1.96, windTilt: -0.14, splitWind: true },
     maz537:        { arch: "soviet",   rhd: false, beltY: 1.90, roofY: 2.78, seatZ:  3.18, yFloor: 1.56, cabW: 2.48, windZ: 4.38, windY: 2.30, windTilt: -0.05, splitWind: true },
 
     // --- WIDEBODY MILITARY & ARMOR ARCHETYPE ---
     humvee:        { arch: "military", rhd: false, beltY: 1.14, roofY: 1.74, seatZ:  0.10, yFloor: 0.78, cabW: 1.88, windZ: 0.72, windY: 1.46, windTilt: -0.30, splitWind: true },
-    mega_cruiser:  { arch: "military", rhd: true,  beltY: 1.22, roofY: 1.94, seatZ:  0.18, yFloor: 0.82, cabW: 1.86, windZ: 0.88, windY: 1.58, windTilt: -0.36, splitWind: true },
+    mega_cruiser:  { arch: "military", rhd: true,  beltY: 1.14, roofY: 1.76, seatZ:  0.18, yFloor: 0.66, cabW: 1.82, windZ: 0.90, windY: 1.44, windTilt: -0.24, dashDrop: 0.055, dashBack: 0.04, splitWind: false },
     btr80:         { arch: "military", rhd: false, beltY: 1.48, roofY: 2.02, seatZ:  1.75, yFloor: 1.10, cabW: 1.92, windZ: 2.58, windY: 1.84, windTilt: -0.45, special: "btr_visor" },
     t72:           { arch: "military", rhd: false, beltY: 1.54, roofY: 1.98, seatZ:  1.95, yFloor: 0.96, cabW: 1.76, windZ: 2.48, windY: 1.70, windTilt: -0.25, special: "t72_periscope" },
     bm21:          { arch: "soviet",   rhd: false, beltY: 1.92, roofY: 2.52, seatZ:  1.65, yFloor: 1.32, cabW: 2.04, windZ: 2.38, windY: 2.22, windTilt: -0.18 },
     shilka:        { arch: "military", rhd: false, beltY: 1.44, roofY: 1.88, seatZ:  1.80, yFloor: 0.92, cabW: 1.74, windZ: 2.32, windY: 1.62, windTilt: -0.25, special: "t72_periscope" },
     porsche_dakar: { arch: "jdm",      rhd: false, beltY: 0.80, roofY: 1.21, seatZ: -0.12, yFloor: 0.36, cabW: 1.48, windZ: 0.56, windY: 1.00, windTilt: -0.94, dashDrop: 0.050, dashBack: 0.06, special: "r35_mfd" },
-    toyota_coaster:{ arch: "overland", rhd: true,  beltY: 1.42, roofY: 2.52, seatZ:  2.42, yFloor: 0.98, cabW: 1.94, windZ: 3.18, windY: 1.98, windTilt: -0.18 },
+    toyota_coaster:{ arch: "overland", rhd: true,  beltY: 1.32, roofY: 2.38, seatZ:  2.52, yFloor: 0.82, cabW: 1.84, windZ: 3.30, windY: 1.82, windTilt: -0.22, dashDrop: 0.06, dashBack: 0.05 },
     pzkpfw_140a4:  { arch: "military", rhd: false, beltY: 1.72, roofY: 2.22, seatZ: -1.60, yFloor: 1.05, cabW: 1.96, windZ: 1.95, windY: 1.92, windTilt: -0.22, special: "t72_periscope" },
 
     // --- SPECIALS ARCHETYPE ---
     lambo_tractor: { arch: "special",  rhd: false, beltY: 1.68, roofY: 3.12, seatZ: -0.95, yFloor: 1.56, cabW: 1.80, windZ: -0.05, windY: 2.38, windTilt: -0.08, special: "tractor" },
-    dacia_sandero: { arch: "special",  rhd: false, beltY: 0.94, roofY: 1.50, seatZ:  0.00, yFloor: 0.56, cabW: 1.52, windZ: 0.60, windY: 1.22, windTilt: -0.76, special: "sandero" },
+    dacia_sandero: { arch: "special",  rhd: true,  beltY: 0.89, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.44, windZ: 0.66, windY: 1.13, windTilt: -0.78, dashDrop: 0.065, dashBack: 0.05, special: "sandero" },
     komodo_std:    { arch: "military", rhd: true,  beltY: 1.38, roofY: 2.08, seatZ:  0.35, yFloor: 0.96, cabW: 1.92, windZ: 1.15, windY: 1.66, windTilt: -0.45 },
     komodo_recon:  { arch: "military", rhd: true,  beltY: 1.40, roofY: 2.12, seatZ:  0.32, yFloor: 0.98, cabW: 1.94, windZ: 1.10, windY: 1.68, windTilt: -0.45 },
     komodo_turret: { arch: "military", rhd: true,  beltY: 1.38, roofY: 2.08, seatZ:  0.35, yFloor: 0.96, cabW: 1.92, windZ: 1.15, windY: 1.66, windTilt: -0.45 },
@@ -96,7 +96,7 @@ KK.CockpitBuilder = {
       seats.push({ x: -0.45, y: yF + 0.48, z: zC - 0.95 });
       return seats;
     }
-    if (vehicleId === "nsx_typer" || vehicleId === "gr_gt" || vehicleId === "porsche_dakar" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "lc79" || vehicleId === "kamaz" || vehicleId === "maz537" || vehicleId === "bm21" || vehicleId === "lambo_tractor") {
+    if (vehicleId === "nsx_typer" || vehicleId === "gr_gt" || vehicleId === "porsche_dakar" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "kamaz" || vehicleId === "maz537" || vehicleId === "bm21" || vehicleId === "lambo_tractor") {
       // Classic 2-seat cab (1 passenger seat)
       seats.push({ x: pasX, y: yF + 0.09, z: zC - 0.06 });
       return seats;

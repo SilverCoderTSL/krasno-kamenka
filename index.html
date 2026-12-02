@@ -3,12 +3,21 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krasno-Kamenka Oblast v22.0 ONLINE — Oblast Free-Roam Edition</title>
-  <link rel="stylesheet" href="css/style.css?v=22.0" />
-  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"
-          onerror="this.onerror=null;this.src='https://unpkg.com/three@0.128.0/build/three.min.js';"></script>
+  <title>Krasno-Kamenka Oblast v25.0.2 ONLINE — Oblast Free-Roam Edition</title>
+  <link rel="stylesheet" href="css/style.css?v=25.0.2" />
+  <script src="js/vendor/three.min.js?v=128"
+          onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';"></script>
 </head>
 <body>
+  <div id="kk-boot-loader" class="kk-boot-loader">
+    <div class="kk-boot-card">
+      <div class="kk-boot-kicker">KRASNO-KAMENKA OBLAST // v25.0.2 ONLINE</div>
+      <div id="kk-boot-stage" class="kk-boot-stage">Initializing 3D engine...</div>
+      <div class="kk-boot-bar-track"><div id="kk-boot-bar-fill" class="kk-boot-bar-fill"></div></div>
+      <div id="kk-boot-pct" class="kk-boot-pct">0%</div>
+    </div>
+  </div>
+  <div id="kk-perf-hud" class="kk-perf-hud hidden" title="Press [F3] to hide performance monitor"></div>
   <canvas id="game-canvas"></canvas>
   <!-- v18.5 ONLINE ATMOSPHERIC STARTING MENU & PRE-GAME COMMAND HUB -->
   <div id="start-menu-overlay" class="start-menu-overlay">
@@ -16,8 +25,8 @@
     <div class="start-menu-shell">
       <div class="sm-header">
         <div>
-          <div class="sm-kicker">OPEN-WORLD SANDBOX • v22.0 ONLINE</div>
-          <h1 class="sm-title">KRASNO-KAMENKA OBLAST <span class="sm-ver-badge">v22.0 ONLINE</span></h1>
+          <div class="sm-kicker">OPEN-WORLD SANDBOX • v25.0.2 ONLINE</div>
+          <h1 class="sm-title">KRASNO-KAMENKA OBLAST <span class="sm-ver-badge">v25.0.2 ONLINE</span></h1>
         </div>
         <div class="sm-header-pills">
           <span id="sm-header-balance" class="cash-badge">$18,000</span>
@@ -44,8 +53,8 @@
 
   <canvas id="windshield-canvas" class="windshield-canvas hidden"></canvas>
   <div id="underwater-overlay" class="underwater-overlay"><span>SUBMERGED</span></div>
-  <div id="shellshock-overlay" style="position:fixed;inset:0;z-index:82;pointer-events:none;opacity:0;backdrop-filter:blur(3px) saturate(0.35) contrast(1.18);background:radial-gradient(circle,rgba(255,245,210,0.06) 35%,rgba(120,24,18,0.52) 100%);transition:opacity 0.08s linear;"></div>
-  <div id="blood-vignette" style="position:fixed;inset:0;z-index:83;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 48%,rgba(190,12,24,0.72) 100%);transition:opacity 0.10s linear;"></div>
+  <div id="shellshock-overlay" style="display:none;position:fixed;inset:0;z-index:82;pointer-events:none;opacity:0;background:radial-gradient(circle,rgba(255,245,210,0.06) 35%,rgba(120,24,18,0.52) 100%);transition:opacity 0.08s linear;"></div>
+  <div id="blood-vignette" style="display:none;position:fixed;inset:0;z-index:83;pointer-events:none;opacity:0;background:radial-gradient(circle,transparent 48%,rgba(190,12,24,0.72) 100%);transition:opacity 0.10s linear;"></div>
   <div id="status-overlay" class="hidden" style="position:fixed;inset:0;z-index:85;pointer-events:none;display:flex;flex-direction:column;align-items:center;justify-content:center;background:radial-gradient(circle,rgba(10,12,18,0.45),rgba(0,0,0,0.88));transition:opacity 0.35s;">
     <div id="status-title" style="font-family:Impact,sans-serif;font-size:84px;letter-spacing:10px;color:#ff3b5c;text-shadow:0 4px 28px rgba(0,0,0,0.95);border-top:3px solid rgba(255,255,255,0.22);border-bottom:3px solid rgba(255,255,255,0.22);padding:10px 44px;background:rgba(0,0,0,0.58);">WASTED</div>
     <div id="status-sub" style="margin-top:14px;font-family:monospace;font-size:15px;color:#e2e8f0;letter-spacing:1.2px;text-shadow:0 2px 10px #000;">Recovering at nearest Oblast clinic...</div>
@@ -62,8 +71,8 @@
   <!-- v19.2 3D-TO-2D TRACKING RADAR HUD OVERLAY (Military Warplanes + ZSU-23-4 Shilka AA!) -->
   <div id="radar-hud-overlay" class="radar-hud-overlay hidden">
     <div id="radar-lock-box" class="radar-lock-box hidden"></div>
-    <div id="radar-lead-pip" class="radar-lead-pip hidden" title="Dynamic Ballistic Lead Point">◎</div>
-    <div id="radar-offscreen-arrow" class="radar-offscreen-arrow hidden">▲</div>
+    <div id="radar-lead-pip" class="radar-lead-pip hidden" title="Dynamic Ballistic Lead Point">â—Ž</div>
+    <div id="radar-offscreen-arrow" class="radar-offscreen-arrow hidden">â–²</div>
     <div id="radar-rwr-banner" class="radar-rwr-banner hidden">⚠ RWR: MISSILE LOCK / INCOMING — DEPLOY FLARES [B]!</div>
   </div>
   <div id="aim-reticle" class="aim-reticle hidden" title="Aim Winch [T]"></div>
@@ -123,7 +132,7 @@
   <div id="hud-top">
     <div class="hud-panel hud-top-left">
       <div class="title-line">
-        <span>KRASNO-KAMENKA v22.0 ONLINE</span>
+        <span>KRASNO-KAMENKA v25.0.2 ONLINE</span>
         <span id="hud-cash" class="cash-badge">$18,000</span>
         <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 42 Achievements">🥉 LV.1</button>
         <button id="btn-open-account" class="acc-pill" title="Login / Register Server Account & Leaderboard [O]"><span id="hud-account-pill">👤 GUEST (LOGIN)</span></button>
@@ -152,7 +161,7 @@
       <div id="hud-radio" class="hud-panel hidden" style="padding:4px 10px;font-size:11px;font-family:monospace;border-color:rgba(56,189,248,0.5);background:rgba(10,18,32,0.82);color:#bae6fd;"></div>
       <div id="lan-box" class="hud-panel lan-box collapsed">
         <div class="lan-header-row">
-          <button id="btn-lan-toggle" class="btn small lan-toggle-btn" title="Expand / Collapse Online &amp; LAN Multiplayer Controls">🌐 ONLINE / LAN <span id="lan-toggle-caret">▾</span></button>
+          <button id="btn-lan-toggle" class="btn small lan-toggle-btn" title="Expand / Collapse Online &amp; LAN Multiplayer Controls">🌐 ONLINE / LAN <span id="lan-toggle-caret">â–¾</span></button>
           <span id="lan-status-pill" class="lan-pill offline" style="cursor:pointer;" title="Click to expand or copy Room Code &amp; Invite Link!">SOLO MODE — HOST OR JOIN</span>
         </div>
         <div id="lan-expandable" class="lan-expandable">
@@ -322,7 +331,7 @@
   <!-- v18.3 COMPACT ON-SCREEN CONTROLS PILL & QUICK VEHICLE SYSTEMS BAR -->
   <div id="quick-controls-popover" class="quick-controls-popover hidden">
     <div class="qpop-head">
-      <span>⌨ QUICK FIELD CONTROLS</span>
+      <span>âŒ¨ QUICK FIELD CONTROLS</span>
       <button id="btn-qpop-all" class="btn small primary">ALL KEYBINDS [O]</button>
     </div>
     <div class="qpop-grid">
@@ -375,8 +384,8 @@
                 <canvas id="gps-map-canvas" width="780" height="500"></canvas>
                 <div class="map-floating-ctrls">
                   <button id="btn-map-zoom-in" class="btn small" title="Zoom In">+</button>
-                  <button id="btn-map-zoom-out" class="btn small" title="Zoom Out">−</button>
-                  <button id="btn-map-center" class="btn small primary">⌖ ME</button>
+                  <button id="btn-map-zoom-out" class="btn small" title="Zoom Out">âˆ’</button>
+                  <button id="btn-map-center" class="btn small primary">âŒ– ME</button>
                   <button id="btn-map-fit" class="btn small">🗺 FIT 100KM</button>
                   <button id="btn-map-clear-wp" class="btn small warn">✕ CLEAR GPS</button>
                 </div>
@@ -421,49 +430,49 @@
     <div id="tutorial-text" class="tut-text"></div>
     <div class="tut-footer">
       <span class="tut-hint">[ENTER] or NEXT</span>
-      <button id="tut-next-btn" class="tut-next" onclick="window.__GAME__ && window.__GAME__.advanceTutorialDialog()">NEXT ▶</button>
+      <button id="tut-next-btn" class="tut-next" onclick="window.__GAME__ && window.__GAME__.advanceTutorialDialog()">NEXT â–¶</button>
     </div>
   </div>
 
   
   <!-- v18.3 ARMOR VIEWER [;] BANNER, TOOLTIP & LWR/FCS HUD -->
   <div id="armor-viewer-banner" class="hidden">
-    🛡️ ARMOR VIEWER [;] — HOVER MOUSE OVER ARMOR PLATES TO INSPECT THICKNESS &amp; EFFECTIVE ANGLE &nbsp;|&nbsp; <span style="color:#fde047;">PRESS [;] TO EXIT</span>
+    🛡ï¸ ARMOR VIEWER [;] — HOVER MOUSE OVER ARMOR PLATES TO INSPECT THICKNESS &amp; EFFECTIVE ANGLE &nbsp;|&nbsp; <span style="color:#fde047;">PRESS [;] TO EXIT</span>
   </div>
   <div id="armor-viewer-tooltip" class="hidden"></div>
   <div id="lwr-fcs-banner" class="hidden"></div>
 
-  <script src="js/config.js?v=22.0"></script>
-  <script src="js/settlements.js?v=22.0"></script>
-  <script src="js/town_npcs.js?v=22.0"></script>
-  <script src="js/gas_stations.js?v=22.0"></script>
-  <script src="js/world.js?v=22.0"></script>
-  <script src="js/weather.js?v=22.0"></script>
-  <script src="js/audio.js?v=22.0"></script>
-  <script src="js/particles.js?v=22.0"></script>
-  <script src="js/cockpit.js?v=22.0"></script>
-  <script src="js/vehicle_builder.js?v=22.0"></script>
-  <script src="js/trailer.js?v=22.0"></script>
-  <script src="js/boats.js?v=22.0"></script>
-  <script src="js/planes.js?v=22.0"></script>
-  <script src="js/progression.js?v=22.0"></script>
-  <script src="js/physics.js?v=22.0"></script>
-  <script src="js/ai_entities.js?v=22.0"></script>
-  <script src="js/hazards.js?v=22.0"></script>
-  <script src="js/fat_ape_farm.js?v=22.0"></script>
-  <script src="js/captain_slow_bar.js?v=22.0"></script>
-  <script src="js/buttons_mesa.js?v=22.0"></script>
-  <script src="js/military_camp.js?v=22.0"></script>
-  <script src="js/skinwalker.js?v=22.0"></script>
-  <script src="js/cryptids.js?v=22.0"></script>
-  <script src="js/ocean_cryptids.js?v=22.0"></script>
-  <script src="js/savanna_mechas.js?v=22.0"></script>
-  <script src="js/network.js?v=22.0"></script>
-  <script src="js/garage_blueprint.js?v=22.0"></script>
-  <script src="js/map_ui.js?v=22.0"></script>
-  <script src="js/start_menu.js?v=22.0"></script>
-  <script src="js/ui.js?v=22.0"></script>
-  <script src="js/main.js?v=22.0"></script>
+  <script src="js/config.js?v=25.0.2"></script>
+  <script src="js/settlements.js?v=25.0.2"></script>
+  <script src="js/town_npcs.js?v=25.0.2"></script>
+  <script src="js/gas_stations.js?v=25.0.2"></script>
+  <script src="js/world.js?v=25.0.2"></script>
+  <script src="js/weather.js?v=25.0.2"></script>
+  <script src="js/audio.js?v=25.0.2"></script>
+  <script src="js/particles.js?v=25.0.2"></script>
+  <script src="js/cockpit.js?v=25.0.2"></script>
+  <script src="js/vehicle_builder.js?v=25.0.2"></script>
+  <script src="js/trailer.js?v=25.0.2"></script>
+  <script src="js/boats.js?v=25.0.2"></script>
+  <script src="js/planes.js?v=25.0.2"></script>
+  <script src="js/progression.js?v=25.0.2"></script>
+  <script src="js/physics.js?v=25.0.2"></script>
+  <script src="js/ai_entities.js?v=25.0.2"></script>
+  <script src="js/hazards.js?v=25.0.2"></script>
+  <script src="js/fat_ape_farm.js?v=25.0.2"></script>
+  <script src="js/captain_slow_bar.js?v=25.0.2"></script>
+  <script src="js/buttons_mesa.js?v=25.0.2"></script>
+  <script src="js/military_camp.js?v=25.0.2"></script>
+  <script src="js/skinwalker.js?v=25.0.2"></script>
+  <script src="js/cryptids.js?v=25.0.2"></script>
+  <script src="js/ocean_cryptids.js?v=25.0.2"></script>
+  <script src="js/savanna_mechas.js?v=25.0.2"></script>
+  <script src="js/network.js?v=25.0.2"></script>
+  <script src="js/garage_blueprint.js?v=25.0.2"></script>
+  <script src="js/map_ui.js?v=25.0.2"></script>
+  <script src="js/start_menu.js?v=25.0.2"></script>
+  <script src="js/ui.js?v=25.0.2"></script>
+  <script src="js/main.js?v=25.0.2"></script>
 
 </body>
 </html>

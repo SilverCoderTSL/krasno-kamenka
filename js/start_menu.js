@@ -83,7 +83,15 @@ KK.StartMenu = class StartMenu {
     // (Prevents Chrome/Firefox "Too many active WebGL contexts. Oldest context will be lost." forever!)
     if (this._previewScene && this._previewSubject) {
       this._previewScene.remove(this._previewSubject);
+      if (this.game && this.game._disposeObject3D) {
+        this.game._disposeObject3D(this._previewSubject);
+      }
       this._previewSubject = null;
+    }
+    if (this._previewRenderer) {
+      if (this._previewRenderer.renderLists) this._previewRenderer.renderLists.dispose();
+      // Shrink idle preview framebuffer to 1x1 while gameplay is active to free GPU VRAM
+      if (!this.isOpen) this._previewRenderer.setSize(1, 1, false);
     }
     if (this._sharedPreviewCanvas && this._sharedPreviewCanvas.parentNode) {
       this._sharedPreviewCanvas.parentNode.removeChild(this._sharedPreviewCanvas);

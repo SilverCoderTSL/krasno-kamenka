@@ -320,6 +320,7 @@ KK.UIManager = class UIManager {
 
   closeModal() {
     this.activeModal = null;
+    if (KK.GarageBlueprint && KK.GarageBlueprint.unmount3D) KK.GarageBlueprint.unmount3D();
     document.getElementById("modal-overlay").classList.add("hidden");
   }
 
@@ -820,10 +821,11 @@ KK.UIManager = class UIManager {
       return;
     }
 
-    // 2. INTERACTIVE 2D CAR BLUEPRINT & MODULE WORKBENCH TAB
+    // 2. INTERACTIVE 3D X-RAY & 2D CAR BLUEPRINT WORKBENCH TAB
     if (this.garageTab === "blueprint" || this.garageTab === "engine" || this.garageTab === "transmission" || this.garageTab === "suspension") {
       if (this.garageTab !== "blueprint") this.garageTab = "blueprint";
       body.innerHTML = tutBannerHtml + KK.GarageBlueprint.renderWorkbench(this, vs, spec, totalRepairCost, fuelCost);
+      if (KK.GarageBlueprint.mount3D) KK.GarageBlueprint.mount3D(vs, spec, this.selectedModuleId || "engine_swap");
       return;
     }
 
@@ -1944,12 +1946,17 @@ KK.UIManager = class UIManager {
               <input type="range" min="0" max="1" step="0.05" value="${(g.audio.ambientVol ?? 0.85).toFixed(2)}"
                 oninput="document.getElementById('env-amb-vol-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.audio.setChannelVolume('ambient', parseFloat(this.value))" />
             </div>
+            <div class="slider-group" style="margin-bottom:10px;">
+              <label>🎯 Turning / Steering Sensitivity: <b id="env-steer-sens-lbl">${Math.round((g.steerSensitivity ?? 1.0) * 100)}%</b></label>
+              <input type="range" min="0.40" max="1.80" step="0.05" value="${(g.steerSensitivity ?? 1.0).toFixed(2)}"
+                oninput="document.getElementById('env-steer-sens-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.steerSensitivity=parseFloat(this.value); try{localStorage.setItem('kk_steer_sens_v1', this.value);}catch(_){}" />
+            </div>
             <div class="btn-row" style="margin-bottom:8px;">
-              <button class="btn small primary" onclick="window.__GAME__.cycleRadioStation(); window.__GAME__.ui.renderEnvControls();">📻 RADIO: ${["OFF", "SYNTH FM (6m)", "HARDBASS 104.5", "TAIGA LO-FI"][g.radioStation || 0]}</button>
+              <button class="btn small primary" onclick="window.__GAME__.cycleRadioStation(); window.__GAME__.ui.renderEnvControls();">📻 RADIO: ${["OFF", "SYNTH FM (6m)", "HARDBASS 104.5", "TAIGA LO-FI", "SYMPHONY 107.7"][g.radioStation || 0]}</button>
               <button class="btn small" onclick="window.__GAME__.audio.resetAudioMix(); window.__GAME__.ui.renderEnvControls();">↺ RESET MIX</button>
             </div>
             <div class="info-box small" style="line-height:1.45;">
-              <b>Wipers [B]:</b> ${g.wipersOn ? "ON" : "OFF"} • <b>Radio [.]:</b> ${["OFF", "SYNTH FM", "HARDBASS 104.5", "TAIGA LO-FI"][g.radioStation || 0]} • Settings auto-save!
+              <b>Wipers [B]:</b> ${g.wipersOn ? "ON" : "OFF"} • <b>Radio [.]:</b> ${["OFF", "SYNTH FM", "HARDBASS 104.5", "TAIGA LO-FI", "SYMPHONY 107.7"][g.radioStation || 0]} • Settings auto-save!
             </div>
           </div>
 
@@ -2801,10 +2808,11 @@ KK.UIManager = class UIManager {
         ${heistBadge}`);
     }
     const rIdx = game.radioStation || 0;
-    const rNames = ["OFF", "📻 OBLAST SYNTH FM", "📻 ZOLOTOY HARDBASS 104.5", "📻 TAIGA NIGHT LO-FI"];
+    const rNames = ["OFF", "📻 OBLAST SYNTH FM", "📻 ZOLOTOY HARDBASS 104.5", "📻 TAIGA NIGHT LO-FI", "🎻 OBLAST SYMPHONY 107.7"];
     setCls("hud-radio", "hidden", rIdx <= 0 || !!game.photoMode);
     if (rIdx > 0) {
-      setHtml("hud-radio", `<span style="cursor:pointer;" onclick="window.__GAME__.cycleRadioStation()">${rNames[rIdx] || "RADIO"} <b style="color:#ffd166;">[.]</b></span>`);
+      const symSub = (rIdx === 4 && game.audio && game.audio.currentSymphonyTrack) ? ` — <span style="color:#a5f3fc;">${game.audio.currentSymphonyTrack}</span>` : "";
+      setHtml("hud-radio", `<span style="cursor:pointer;" onclick="window.__GAME__.cycleRadioStation()">${rNames[rIdx] || "RADIO"}${symSub} <b style="color:#ffd166;">[.]</b></span>`);
     }
   }
 

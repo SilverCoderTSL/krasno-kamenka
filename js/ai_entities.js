@@ -79,6 +79,11 @@ KK.EntityManager = class EntityManager {
     this.spawnLooseCrate(-22, -2.5, "standard");
     this.spawnLooseCrate(-20.6, -2.5, "fuel_drums");
     this.spawnLooseCrate(-19.2, -2.5, "fragile");
+
+    // Real-Model Regional NPC Traffic Pool (lazy-built on demand = 0ms boot cost!)
+    this.npcTraffic = [];
+    this._npcTrafficInit = false;
+    this._npcInteractCd = 0;
   }
 
   _buildDeerMesh(hasAntlers) {
@@ -446,6 +451,7 @@ KK.EntityManager = class EntityManager {
     this._groundWildHidden = false;
     const playerBiomes = this.world.getBiomeWeights(px, pz);
     const isDuskOrNight = (weatherSys.timeOfDay > 17.5 || weatherSys.timeOfDay < 6.5);
+    this._updateNpcTraffic(dt, vehicle, px, pz, isDuskOrNight);
 
     // 1. TAIGA-ONLY DEER
     const inTaiga = playerBiomes.taiga > 0.28;
@@ -838,6 +844,671 @@ KK.EntityManager = class EntityManager {
       }
       rw.hook.position.copy(endL);
       rw.hook.lookAt(startL);
+    }
+  }
+
+  // ==========================================================================
+  // REAL-MODEL REGIONAL NPC TRAFFIC (Collisions, Grudges, Steering, Racing & Zolotoy Lambo Police!)
+  // ==========================================================================
+  _ensureNpcTrafficPool() {
+    if (this._npcTrafficInit || !KK.VehicleBuilder || !KK.VEHICLES) return;
+    this._npcTrafficInit = true;
+    const roster = [
+      { vid: "uaz452",        col: "#5b7065", pers: "commuter", name: "Oblast Commuter",      baseSpd: 15.0, maxSpd: 29.0 }, // ~104 km/h
+      { vid: "jimny",         col: "#c8a951", pers: "commuter", name: "Forest Ranger",        baseSpd: 16.0, maxSpd: 36.0 }, // ~130 km/h
+      { vid: "hilux",         col: "#b83b3b", pers: "rager",    name: "Oblast Road-Rager",    baseSpd: 24.0, maxSpd: 42.0 }, // ~151 km/h
+      { vid: "fortuner",      col: "#dfe6ed", pers: "commuter", name: "Suburb Cruiser",       baseSpd: 18.0, maxSpd: 43.0 }, // ~155 km/h
+      { vid: "kamaz",         col: "#d97706", pers: "trucker",  name: "Heavy Freighter",      baseSpd: 12.5, maxSpd: 26.0 }, // ~94 km/h
+      { vid: "wrx",           col: "#1d4ed8", pers: "racer",    name: "Rally Drifter",        baseSpd: 30.0, maxSpd: 58.0 }, // ~209 km/h
+      { vid: "gtr_r35",       col: "#e2e8f0", pers: "racer",    name: "Street Racer GT-R",    baseSpd: 35.0, maxSpd: 68.0 }, // ~245 km/h
+      { vid: "nsx_typer",     col: "#dc2626", pers: "racer",    name: "Street Racer NSX",     baseSpd: 34.0, maxSpd: 65.0 }, // ~234 km/h
+      { vid: "ural",          col: "#4d5e4a", pers: "trucker",  name: "Timber Hauler",        baseSpd: 12.0, maxSpd: 25.0 }, // ~90 km/h
+      { vid: "toroferro_v12", col: "#f8fafc", pers: "police_savanna", name: "ZOLOTOY POLICE LAMBO", baseSpd: 26.0, maxSpd: 74.0, savannaOnly: true },
+      { vid: "toroferro_v12", col: "#f8fafc", pers: "police_savanna", name: "ZOLOTOY INTERCEPTOR",  baseSpd: 28.0, maxSpd: 74.0, savannaOnly: true }
+    ];
+    for (let i = 0; i < roster.length; i++) {
+      const def = roster[i];
+      const useVid = KK.VEHICLES[def.vid] ? def.vid : "uaz452";
+      const spec = KK.VEHICLES[useVid];
+      const st = KK.createDefaultVehicleState(useVid);
+      st.paintColor = def.col;
+      const rig = KK.VehicleBuilder.buildVehicle(useVid, st, false, true);
+      if (!rig || !rig.root) continue;
+      rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+
+      let matPolB = null, matPolR = null;
+      if (def.pers === "police_savanna") {
+        // Sleek Zolotoy/Dubai Lambo Police Emerald-Gold stripe + low-profile flashing aero lightbar!
+        const parentT = rig.chassis || rig.root;
+        const matPolGreen = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.3, metalness: 0.35 });
+        const matBar = new THREE.MeshStandardMaterial({ color: 0x111827, roughness: 0.4, metalness: 0.7 });
+        matPolB = new THREE.MeshBasicMaterial({ color: 0x00b4ff });
+        matPolR = new THREE.MeshBasicMaterial({ color: 0xff2233 });
+        for (const sx of [-0.99, 0.99]) {
+          const str = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 2.8), matPolGreen);
+          str.position.set(sx, 0.56, 0.0); parentT.add(str);
+        }
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 0.20), matBar);
+        bar.position.set(0, 1.18, -0.10); parentT.add(bar);
+        const bL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.10, 0.18), matPolB);
+        bL.position.set(-0.32, 1.24, -0.10); parentT.add(bL);
+        const bR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.10, 0.18), matPolR);
+        bR.position.set(0.32, 1.24, -0.10); parentT.add(bR);
+        const tag = KK.VehicleBuilder.createNameSprite("🚔 ZOLOTOY POLICE", "#34d399");
+        tag.position.set(0, 2.15, 0); rig.root.add(tag);
+      }
+
+      // Compute exact tire-bottom offset so rubber kisses the asphalt (zero floating/jack-stand gap!)
+      const wRad = spec ? (spec.wheelRadius || 0.42) : 0.42;
+      let minTireBottom = 0;
+      if (spec && Array.isArray(spec.wheels) && spec.wheels.length > 0) {
+        minTireBottom = Infinity;
+        for (let wi = 0; wi < spec.wheels.length; wi++) {
+          const wy = typeof spec.wheels[wi].y === "number" ? spec.wheels[wi].y : wRad;
+          if (wy - wRad < minTireBottom) minTireBottom = wy - wRad;
+        }
+      }
+      const groundLiftY = Number.isFinite(minTireBottom) ? Math.max(-0.08, Math.min(0.28, -minTireBottom + 0.02)) : 0.04;
+      const wheelCount = (spec && spec.wheels) ? spec.wheels.length : 4;
+
+      rig.root.visible = false;
+      this.scene.add(rig.root);
+      this.npcTraffic.push({
+        rig, spec, vid: useVid, pers: def.pers, name: def.name,
+        savannaOnly: !!def.savannaOnly,
+        matPolB, matPolR,
+        groundLiftY, wheelCount,
+        wheelSpins: new Array(wheelCount).fill(0),
+        wheelOffsets: new Array(wheelCount).fill(0),
+        baseSpd: def.baseSpd, maxSpd: def.maxSpd || (def.baseSpd * 1.6), curSpd: def.baseSpd,
+        seg: null, segT: 0.5, dir: 1,
+        gx: 0, gy: 0, gz: 0, yaw: 0, yawVel: 0, pitch: 0, steerAngle: 0,
+        knockVx: 0, knockVz: 0,
+        active: false, isStranded: false, rescued: false,
+        grudgeTimer: 0, reverseTimer: 0, racing: false, raceDist: 0,
+        bumpCd: 0, honkCd: 0, hazardT: 0
+      });
+    }
+  }
+
+  _pickNextConnectedRoadSeg(curSeg, endX, endZ, ux, uz) {
+    if (!this.world || !this.world._roadGrid) return null;
+    const cell = this.world._roadGridCell || 500;
+    const ix = Math.floor(endX / cell), iz = Math.floor(endZ / cell);
+    let best = null, bestScore = -999, bestDir = 1, bestStartT = 0;
+    for (let dx = -1; dx <= 1; dx++) {
+      const kx = (ix + dx + 32768) * 65536;
+      for (let dz = -1; dz <= 1; dz++) {
+        const list = this.world._roadGrid.get(kx + (iz + dz + 32768));
+        if (!list) continue;
+        for (let k = 0; k < list.length; k++) {
+          const s = list[k];
+          if (!s || s === curSeg) continue;
+          const d0 = Math.hypot(s.x0 - endX, s.z0 - endZ);
+          const d1 = Math.hypot(s.x1 - endX, s.z1 - endZ);
+          const minD = Math.min(d0, d1);
+          if (minD > 38) continue;
+          const dir = d0 <= d1 ? 1 : -1;
+          const sdx = (s.x1 - s.x0) * dir, sdz = (s.z1 - s.z0) * dir;
+          const sl = Math.hypot(sdx, sdz);
+          if (sl < 6) continue;
+          const dot = (sdx / sl) * ux + (sdz / sl) * uz;
+          if (dot < -0.55) continue; // Avoid sharp 180 U-turns when other turns exist
+          // Prefer smooth continuation or natural 90-deg turns + slight randomness at intersections!
+          const score = dot * 1.4 - minD * 0.04 + (Math.random() * 0.65);
+          if (score > bestScore) {
+            bestScore = score; best = s; bestDir = dir; bestStartT = dir > 0 ? 0.02 : 0.98;
+          }
+        }
+      }
+    }
+    return best ? { seg: best, dir: bestDir, t: bestStartT } : null;
+  }
+
+  _updateNpcTraffic(dt, vehicle, px, pz, isNight) {
+    if (!this.world || !this.world.roadSegments || this.world.roadSegments.length === 0) return;
+    if (!this._npcTrafficInit) this._ensureNpcTrafficPool();
+    if (this.npcTraffic.length === 0) return;
+    if (this._npcInteractCd > 0) this._npcInteractCd = Math.max(0, this._npcInteractCd - dt);
+
+    let nearTownDist = 99999;
+    if (KK.TOWNS) {
+      for (let ti = 0; ti < KK.TOWNS.length; ti++) {
+        const d = Math.hypot(px - KK.TOWNS[ti].x, pz - KK.TOWNS[ti].z);
+        if (d < nearTownDist) nearTownDist = d;
+      }
+    }
+    const zc = KK.ZOLOTOY_CITY;
+    const inSavanna = !!(zc && Math.hypot(px - zc.cx, pz - zc.cz) < 16500);
+    const inSavannaCity = !!(zc && Math.hypot(px - zc.cx, pz - zc.cz) < 2600);
+    const inTropika = (px > 34000 && pz > 34000);
+    // Lore-accurate traffic density: Bustling Zolotoy Savanna vs quiet remote Ostrov Tropika & evacuated Mainland!
+    const targetCount = inSavannaCity ? 11
+      : (inSavanna ? (nearTownDist < 1200 ? 7 : 4)
+        : (inTropika ? (nearTownDist < 1200 ? 3 : 1)
+          : (nearTownDist < 1200 ? 2 : 1)));
+
+    const isNearRacetrack = (wx, wz) => {
+      const zones = KK.SMOOTH_TARMAC_ZONES || [];
+      for (let zi = 0; zi < zones.length; zi++) {
+        const z = zones[zi];
+        if (!z || !z.isGpCircuit) continue;
+        const maxR = Math.max(z.rx || 1200, z.rz || 1200) + 150;
+        if (Math.hypot(wx - z.cx, wz - z.cz) < maxR) return true;
+      }
+      return false;
+    };
+
+    const game = window.__GAME__;
+    let closestAudDist = 999, closestAudSpd = 0, closestAudSport = false;
+    if (this._strandedGlobalCd > 0) this._strandedGlobalCd = Math.max(0, this._strandedGlobalCd - dt);
+    // MULTIPLAYER CLIENT SYNC: Smoothly interpolate Host's authoritative NPC traffic instead of diverging locally!
+    if (game && game.network && game.network.mode === "wss_client") {
+      const nowMsC = performance.now();
+      for (let i = 0; i < this.npcTraffic.length; i++) {
+        const c = this.npcTraffic[i];
+        const nt = c._netTarget;
+        if (!nt || (nowMsC - nt.rxMs) > 4000) {
+          c.active = false; c.rig.root.visible = false;
+          continue;
+        }
+        if (!c.active) {
+          c.gx = nt.x; c.gy = nt.y; c.gz = nt.z; c.yaw = nt.yaw; c.pitch = nt.p;
+          c.active = true;
+        } else {
+          const lf = Math.min(1, dt * 10.0);
+          c.gx += (nt.x - c.gx) * lf;
+          c.gy += (nt.y - c.gy) * lf;
+          c.gz += (nt.z - c.gz) * lf;
+          let dY = nt.yaw - c.yaw;
+          while (dY > Math.PI) dY -= Math.PI * 2;
+          while (dY < -Math.PI) dY += Math.PI * 2;
+          c.yaw += dY * lf;
+          c.pitch += (nt.p - c.pitch) * lf;
+        }
+        c.curSpd = nt.spd; c.steerAngle = nt.st; c.isStranded = !!nt.str; c.grudgeTimer = nt.grd ? 5 : 0; c.racing = !!nt.rce;
+        c.rig.root.visible = true;
+        c.rig.root.position.set(c.gx - this.world.originX, c.gy, c.gz - this.world.originZ);
+        c.rig.root.rotation.set(c.pitch, c.yaw, 0, "YXZ");
+        const spinD = (c.curSpd * dt) / Math.max(0.28, (c.spec && c.spec.wheelRadius) || 0.42);
+        for (let wi = 0; wi < c.wheelSpins.length; wi++) c.wheelSpins[wi] += spinD;
+        if (c.rig.update) {
+          c.rig.update(dt, {
+            wheelOffsets: c.wheelOffsets, wheelSpins: c.wheelSpins, steerAngle: c.steerAngle,
+            headlights: isNight || c.racing || c.pers === "police_savanna",
+            braking: c.isStranded || Math.abs(c.curSpd) < 0.8, hazards: c.isStranded,
+            engineRunning: !c.isStranded, rpm: 900 + Math.abs(c.curSpd) * 110
+          });
+        }
+        if (c.matPolB && c.matPolR) {
+          const fl = (Math.floor(nowMsC / 170) % 2) === 0;
+          c.matPolB.color.setHex(fl ? 0x00d4ff : 0x0b2540);
+          c.matPolR.color.setHex(fl ? 0x3b0b12 : 0xff2244);
+        }
+      }
+      return;
+    }
+
+    const playerHonk = !!(vehicle && vehicle.hornActive);
+    const playerSpeed = vehicle ? (vehicle.speedKmh || 0) : 0;
+    const nowMs = performance.now();
+
+    for (let i = 0; i < this.npcTraffic.length; i++) {
+      const c = this.npcTraffic[i];
+      if (c.savannaOnly && !inSavanna) {
+        c.active = false; c.rig.root.visible = false; continue;
+      }
+      if (!c.savannaOnly && i >= targetCount) {
+        c.active = false; c.rig.root.visible = false; continue;
+      }
+
+      if (c.bumpCd > 0) c.bumpCd = Math.max(0, c.bumpCd - dt);
+      if (c.honkCd > 0) c.honkCd = Math.max(0, c.honkCd - dt);
+      if (c.grudgeTimer > 0) c.grudgeTimer = Math.max(0, c.grudgeTimer - dt);
+      if (c.wantedCd > 0) c.wantedCd = Math.max(0, c.wantedCd - dt);
+      if (c.wreckTimer > 0) c.wreckTimer = Math.max(0, c.wreckTimer - dt);
+
+      // If player lost all Wanted Stars, patrol police immediately stand down and resume normal patrol!
+      if (c.pers === "police_savanna" && c.grudgeTimer > 0 && !(game && game.wantedStars > 0) && c.wantedCd < 23.0) {
+        c.grudgeTimer = 0;
+        const rCalm = this.world._getNearestRoadInto(c.gx, c.gz, this.world._roadOut);
+        if (rCalm && rCalm.seg) { c.seg = rCalm.seg; c.segT = 0.5; }
+      }
+
+      const dP = c.active ? Math.hypot(c.gx - px, c.gz - pz) : 99999;
+      if (!c.active || (!c.seg && c.grudgeTimer <= 0 && !(c.wreckTimer > 0)) || (dP > 640 && !c.racing && c.grudgeTimer <= 0)) {
+        // Spawn well away (300..520m) so fast traffic never pops up right in front of you!
+        const ang = Math.random() * Math.PI * 2;
+        const rad = 300 + Math.random() * 220;
+        const sx = px + Math.cos(ang) * rad, sz = pz + Math.sin(ang) * rad;
+        const r = this.world._getNearestRoadInto(sx, sz, this.world._roadOut);
+        if (!r || !r.seg || r.dist > 160 || isNearRacetrack(r.cx, r.cz)) {
+          c.active = false; c.rig.root.visible = false; continue;
+        }
+        const seg = r.seg;
+        const sLen = Math.hypot(seg.x1 - seg.x0, seg.z1 - seg.z0);
+        if (sLen < 12) { c.active = false; c.rig.root.visible = false; continue; }
+        c.seg = seg;
+        c.segT = 0.15 + Math.random() * 0.70;
+        c.dir = Math.random() < 0.5 ? 1 : -1;
+        // Much rarer roadside events (~3.5% chance + 180s global cooldown) so encounters feel special!
+        const canStrand = (!inSavannaCity && !c.savannaOnly && i === 0 && !(this._strandedGlobalCd > 0) && Math.random() < 0.035);
+        c.isStranded = canStrand;
+        if (canStrand) this._strandedGlobalCd = 180.0;
+        c.rescued = false;
+        c.grudgeTimer = 0;
+        c.racing = false;
+        c.raceDist = 0;
+        c.raceGoalX = null; c.raceGoalZ = null;
+        c.knockVx = 0; c.knockVz = 0;
+        c.spinVel = 0; c.wreckTimer = 0; c.exploded = false;
+        c.curSpd = c.isStranded ? 0 : c.baseSpd;
+        const ddx = (seg.x1 - seg.x0) * c.dir, ddz = (seg.z1 - seg.z0) * c.dir;
+        const sl0 = Math.hypot(ddx, ddz) || 1;
+        const ux0 = ddx / sl0, uz0 = ddz / sl0;
+        const rx0 = -uz0, rz0 = ux0;
+        const lane0 = c.isStranded ? ((seg.width || 7.4) * 0.5 + 2.6) : Math.min(2.3, (seg.width || 7.4) * 0.25);
+        c.yaw = Math.atan2(ux0, uz0) + (c.isStranded ? 0.10 : 0);
+        c.yawVel = 0; c.pitch = 0;
+        c.gx = seg.x0 + (seg.x1 - seg.x0) * c.segT + rx0 * lane0;
+        c.gz = seg.z0 + (seg.z1 - seg.z0) * c.segT + rz0 * lane0;
+        const ti0 = this.world.getTerrainInfo(c.gx, c.gz, false);
+        c.gy = ti0.height + c.groundLiftY;
+        c.active = true;
+      }
+
+      let targetYaw = c.yaw;
+      let desiredSpd = c.isStranded ? 0 : (c.racing ? Math.max(46, c.baseSpd * 1.48) : c.baseSpd);
+      let braking = false;
+
+      if (c.grudgeTimer > 0 && dP < 240) {
+        // PREDATOR-SMART INTERCEPT & PIT-MANEUVER AI (Pure-pursuit lead target, brake to pivot, reverse if boxed in!)
+        const pvx = vehicle ? (vehicle.vel.x || 0) : 0;
+        const pvz = vehicle ? (vehicle.vel.z || 0) : 0;
+        const leadT = Math.min(0.85, Math.max(0, (dP - 6) / Math.max(18, c.baseSpd * 1.4)));
+        const aimX = px + pvx * leadT;
+        const aimZ = pz + pvz * leadT;
+        targetYaw = Math.atan2(aimX - c.gx, aimZ - c.gz);
+
+        let errYaw = targetYaw - c.yaw;
+        while (errYaw > Math.PI) errYaw -= Math.PI * 2;
+        while (errYaw < -Math.PI) errYaw += Math.PI * 2;
+        const absErr = Math.abs(errYaw);
+
+        if (c.reverseTimer > 0) {
+          c.reverseTimer = Math.max(0, c.reverseTimer - dt);
+          desiredSpd = -8.5;
+          targetYaw = c.yaw - Math.sign(errYaw || 1) * 0.9;
+        } else if (dP < 9.5 && absErr > 1.35) {
+          c.reverseTimer = 0.85;
+          desiredSpd = -8.5;
+        } else {
+          // STRICT REALISTIC TOP SPEED CAP — Bukhankas stay ~104 km/h, only supercars/Lambos keep up with fast rigs!
+          const maxPursuitSpd = c.maxSpd || (c.baseSpd * 1.5);
+          const alignFactor = absErr < 0.30 ? 1.0 : (absErr < 0.85 ? 0.56 : 0.26);
+          desiredSpd = (c.bumpCd > 0.35) ? Math.min(12, maxPursuitSpd * 0.45) : (maxPursuitSpd * alignFactor);
+          braking = alignFactor < 0.6;
+        }
+        c.curSpd += (desiredSpd - c.curSpd) * Math.min(1, dt * (braking ? 6.5 : 3.8));
+        if (c.grudgeTimer <= 0.12) {
+          const rBack = this.world._getNearestRoadInto(c.gx, c.gz, this.world._roadOut);
+          if (rBack && rBack.seg) { c.seg = rBack.seg; c.segT = 0.5; }
+        }
+      } else {
+        if (c.grudgeTimer > 0 && dP >= 240) {
+          c.grudgeTimer = 0;
+          if (game && game.ui) game.ui.toast(`💨 You shook off angry ${c.name}!`);
+        }
+        const seg = c.seg;
+        const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
+        const sLen = Math.hypot(dx, dz) || 1;
+        const ux = (dx / sLen) * c.dir, uz = (dz / sLen) * c.dir;
+        const rx = -uz, rz = ux;
+
+        // Tight per-car oriented hitbox spacing (fixes Jimny pileups & oncoming-lane phantom braking!)
+        const cHW = ((c.spec && c.spec.bodyWidth) ? c.spec.bodyWidth : 1.8) * 0.48;
+        const cHL = ((c.spec && c.spec.bodyLen) ? c.spec.bodyLen : 4.0) * 0.48;
+        for (let j = 0; j < this.npcTraffic.length; j++) {
+          if (j === i) continue;
+          const o = this.npcTraffic[j];
+          if (!o.active) continue;
+          const ox = o.gx - c.gx, oz = o.gz - c.gz;
+          const od = Math.hypot(ox, oz);
+          if (od < 16 && od > 0.01) {
+            const oHW = ((o.spec && o.spec.bodyWidth) ? o.spec.bodyWidth : 1.8) * 0.48;
+            const oHL = ((o.spec && o.spec.bodyLen) ? o.spec.bodyLen : 4.0) * 0.48;
+            const fwd = ox * ux + oz * uz;
+            const lat = Math.abs(ox * rx + oz * rz);
+            const sameDir = (Math.sin(o.yaw) * ux + Math.cos(o.yaw) * uz) > 0.35;
+            const laneGap = cHW + oHW + 0.30;
+            const followGap = cHL + oHL + 2.4;
+            if (sameDir && fwd > 0.4 && lat < laneGap) {
+              desiredSpd = Math.min(desiredSpd, Math.max(0, o.curSpd - 2.0));
+              if (fwd < followGap) { desiredSpd = 0; braking = true; }
+            }
+            const minLat = cHW + oHW + 0.12;
+            const minFwd = cHL + oHL + 0.20;
+            if (lat < minLat && Math.abs(fwd) < minFwd) {
+              // Tight OBB repulsion ONLY when bodies actually touch!
+              const pen = Math.min(minLat - lat, minFwd - Math.abs(fwd));
+              const rep = pen * 4.5;
+              c.knockVx -= (ox / od) * rep * dt;
+              c.knockVz -= (oz / od) * rep * dt;
+            }
+          }
+        }
+
+        // Player blocking ahead -> calm drivers yield, ragers honk!
+        if (!c.isStranded && !c.racing && dP < 22) {
+          const pHW = ((vehicle && vehicle.spec && vehicle.spec.bodyWidth) ? vehicle.spec.bodyWidth : 1.9) * 0.48;
+          const toPx = px - c.gx, toPz = pz - c.gz;
+          const fwdDot = toPx * ux + toPz * uz;
+          if (fwdDot > 2 && fwdDot < 20 && Math.abs(toPx * rx + toPz * rz) < (cHW + pHW + 0.35)) {
+            if (c.pers === "rager") {
+              desiredSpd = Math.max(3, c.baseSpd * 0.35); braking = true;
+              if (c.honkCd <= 0 && this._npcInteractCd <= 0 && game && game.ui) {
+                c.honkCd = 7.0; this._npcInteractCd = 4.0;
+                game.ui.toast(`🤬 ${c.name}: "BEEP BEEP! Get out of my lane, comrade!"`);
+              }
+            } else {
+              desiredSpd = 0; braking = true;
+            }
+          }
+        }
+
+        c.curSpd += (desiredSpd - c.curSpd) * Math.min(1, dt * (braking ? 5.5 : 2.8));
+
+        // Project car's actual smooth position onto current road segment to advance cleanly
+        const projT = ((c.gx - seg.x0) * dx + (c.gz - seg.z0) * dz) / (sLen * sLen);
+        c.segT = projT;
+        if (c.racing && c.raceGoalX !== null && c.raceGoalZ !== null) {
+          // Real head-to-head race finish line check!
+          const dRacerGoal = Math.hypot(c.gx - c.raceGoalX, c.gz - c.raceGoalZ);
+          const dPlayerGoal = Math.hypot(px - c.raceGoalX, pz - c.raceGoalZ);
+          if (dPlayerGoal < 32) {
+            c.racing = false; c.raceGoalX = null; c.raceGoalZ = null;
+            if (game && game.ui) {
+              game.money = (game.money || 0) + 4000;
+              if (game.audio && game.audio.playCash) game.audio.playCash();
+              game.ui.toast(`🏆 YOU BEAT ${c.name} TO THE FINISH LINE! +$4,000!`, true);
+            }
+          } else if (dRacerGoal < 30 || dP > 480) {
+            c.racing = false; c.raceGoalX = null; c.raceGoalZ = null;
+            if (game && game.ui) game.ui.toast(`🏁 ${c.name} crossed the finish line first! Better luck next race!`);
+          }
+        }
+
+        // Switch to connected road segment smoothly when approaching the end (within 9m of endpoint!)
+        const distToEnd = c.dir > 0 ? (1.0 - projT) * sLen : projT * sLen;
+        if (!c.isStranded && distToEnd < 9.0) {
+          const endX = c.dir > 0 ? seg.x1 : seg.x0;
+          const endZ = c.dir > 0 ? seg.z1 : seg.z0;
+          const next = this._pickNextConnectedRoadSeg(seg, endX, endZ, ux, uz);
+          if (next) {
+            c.seg = next.seg; c.dir = next.dir; c.segT = next.t;
+          } else if (distToEnd < 2.0) {
+            c.dir *= -1;
+          }
+        }
+
+        // Tight Pure-Pursuit Lookahead + Lateral Lane-Centering (keeps cars strictly inside their painted lane!)
+        const curSeg = c.seg;
+        const ndx = curSeg.x1 - curSeg.x0, ndz = curSeg.z1 - curSeg.z0;
+        const nLen = Math.hypot(ndx, ndz) || 1;
+        const nux = (ndx / nLen) * c.dir, nuz = (ndz / nLen) * c.dir;
+        const nrx = -nuz, nrz = nux;
+        let nLane = c.isStranded ? ((curSeg.width || 7.4) * 0.5 + 2.6) : Math.min(2.3, (curSeg.width || 7.4) * 0.25);
+        // Active Street Racer shifts into the overtaking (left) lane if player is right ahead!
+        if (c.racing && dP < 28) {
+          const toPx = px - c.gx, toPz = pz - c.gz;
+          if (toPx * nux + toPz * nuz > 0) nLane = -Math.min(2.3, (curSeg.width || 7.4) * 0.25);
+        }
+        const lookM = Math.max(6.5, Math.min(12.5, Math.abs(c.curSpd) * 0.40));
+        const curProj = Math.max(0, Math.min(1, ((c.gx - curSeg.x0) * ndx + (c.gz - curSeg.z0) * ndz) / (nLen * nLen)));
+        const carrotT = Math.max(0, Math.min(1, curProj + (lookM / nLen) * c.dir));
+        const carrotX = curSeg.x0 + ndx * carrotT + nrx * nLane;
+        const carrotZ = curSeg.z0 + ndz * carrotT + nrz * nLane;
+        // Gentle lateral lane-keeping spring so cars never drift off the road edge on long curves
+        if (!c.isStranded) {
+          const idealX = curSeg.x0 + ndx * curProj + nrx * nLane;
+          const idealZ = curSeg.z0 + ndz * curProj + nrz * nLane;
+          const latErr = (idealX - c.gx) * nrx + (idealZ - c.gz) * nrz;
+          c.gx += nrx * latErr * Math.min(0.4, dt * 2.2);
+          c.gz += nrz * latErr * Math.min(0.4, dt * 2.2);
+        }
+        targetYaw = c.isStranded ? (Math.atan2(nux, nuz) + 0.10) : Math.atan2(carrotX - c.gx, carrotZ - c.gz);
+      }
+
+      // Critically-damped smooth steering OR uncontrolled spin-out/slide when struck!
+      const isWrecked = (c.wreckTimer > 0 || Math.abs(c.spinVel || 0) > 0.35);
+      if (isWrecked) {
+        // Loss-of-traction spin-out & momentum slide (NEVER freezes on impact!)
+        c.yaw += (c.spinVel || 0) * dt;
+        c.spinVel = (c.spinVel || 0) * Math.max(0, 1 - dt * 1.9);
+        c.curSpd *= Math.max(0, 1 - dt * 2.4);
+        if (Math.abs(c.knockVx) + Math.abs(c.knockVz) > 0.15) {
+          c.gx += c.knockVx * dt;
+          c.gz += c.knockVz * dt;
+          const slideDamp = Math.max(0, 1 - dt * 1.65);
+          c.knockVx *= slideDamp; c.knockVz *= slideDamp;
+        }
+        // Spinning/sliding wreck can knock into other NPC cars to trigger chain-reaction traffic jams!
+        const slideSpd = Math.hypot(c.knockVx || 0, c.knockVz || 0);
+        if (slideSpd > 3.5) {
+          for (let j2 = 0; j2 < this.npcTraffic.length; j2++) {
+            if (j2 === i) continue;
+            const o2 = this.npcTraffic[j2];
+            if (!o2 || !o2.active || o2.wreckTimer > 2) continue;
+            const d2 = Math.hypot(o2.gx - c.gx, o2.gz - c.gz);
+            if (d2 < 3.4 && d2 > 0.01) {
+              o2.knockVx = (o2.gx - c.gx) / d2 * slideSpd * 0.65;
+              o2.knockVz = (o2.gz - c.gz) / d2 * slideSpd * 0.65;
+              o2.spinVel = (Math.random() < 0.5 ? 1 : -1) * Math.min(5.0, slideSpd * 0.25);
+              o2.wreckTimer = 6.5;
+              c.knockVx *= 0.45; c.knockVz *= 0.45;
+              if (game && game.particles) game.particles.emitCrashBurst(o2.gx, o2.gy + 0.9, o2.gz, 0.75, "rock", game.weather ? game.weather.weather : "clear");
+            }
+          }
+        }
+      } else {
+        let dYaw = targetYaw - c.yaw;
+        while (dYaw > Math.PI) dYaw -= Math.PI * 2;
+        while (dYaw < -Math.PI) dYaw += Math.PI * 2;
+        const maxRate = (c.grudgeTimer > 0) ? (Math.abs(c.curSpd) < 14 ? 4.4 : 2.9) : 3.4;
+        const desiredYawVel = Math.max(-maxRate, Math.min(maxRate, dYaw * 3.8));
+        c.yawVel += (desiredYawVel - c.yawVel) * Math.min(1, dt * 8.5);
+        c.yaw += c.yawVel * dt;
+
+        if (!c.isStranded) {
+          c.gx += Math.sin(c.yaw) * c.curSpd * dt;
+          c.gz += Math.cos(c.yaw) * c.curSpd * dt;
+        }
+        if (Math.abs(c.knockVx) + Math.abs(c.knockVz) > 0.05) {
+          c.gx += c.knockVx * dt; c.gz += c.knockVz * dt;
+          const damp = Math.max(0, 1 - dt * 4.2);
+          c.knockVx *= damp; c.knockVz *= damp;
+        }
+      }
+
+      const targetSteer = Math.max(-0.50, Math.min(0.50, c.yawVel * 0.24));
+      c.steerAngle += (targetSteer - c.steerAngle) * Math.min(1, dt * 10);
+
+      // Player-vs-NPC Tight Per-Car Oriented Hitbox Collision + Realistic Spin-Out Physics + Rare Explosion!
+      const dPNow = Math.hypot(c.gx - px, c.gz - pz);
+      if (vehicle && !game?.onFoot && dPNow < 6.0 && dPNow > 0.01) {
+        const cHW2 = ((c.spec && c.spec.bodyWidth) ? c.spec.bodyWidth : 1.8) * 0.48;
+        const cHL2 = ((c.spec && c.spec.bodyLen) ? c.spec.bodyLen : 4.0) * 0.48;
+        const pHW2 = ((vehicle.spec && vehicle.spec.bodyWidth) ? vehicle.spec.bodyWidth : 1.9) * 0.48;
+        const pHL2 = ((vehicle.spec && vehicle.spec.bodyLen) ? vehicle.spec.bodyLen : 4.2) * 0.48;
+        const cFx = Math.sin(c.yaw), cFz = Math.cos(c.yaw);
+        const cRx = -cFz, cRz = cFx;
+        const rdx = px - c.gx, rdz = pz - c.gz;
+        const locFwd = Math.abs(rdx * cFx + rdz * cFz);
+        const locLat = Math.abs(rdx * cRx + rdz * cRz);
+        const maxFwd = cHL2 + pHL2 * 0.88;
+        const maxLat = cHW2 + pHW2 * 0.92;
+        if (locFwd < maxFwd && locLat < maxLat) {
+          const nx = (px - c.gx) / dPNow, nz = (pz - c.gz) / dPNow;
+          const overlap = Math.min(maxLat - locLat, maxFwd - locFwd);
+          vehicle.pos.x += nx * overlap * 0.35;
+          vehicle.pos.z += nz * overlap * 0.35;
+          c.gx -= nx * overlap * 0.65;
+          c.gz -= nz * overlap * 0.65;
+          if (c.bumpCd <= 0) {
+            c.bumpCd = 0.85;
+            const relSpd = Math.max(5, Math.hypot(vehicle.vel.x - Math.sin(c.yaw) * c.curSpd, vehicle.vel.z - Math.cos(c.yaw) * c.curSpd));
+            vehicle.vel.x += nx * Math.min(11, relSpd * 0.38);
+            vehicle.vel.z += nz * Math.min(11, relSpd * 0.38);
+            // Realistic momentum launch + traction-loss spin-out on hard hits!
+            const massRatio = Math.max(0.55, Math.min(2.2, ((vehicle.spec && vehicle.spec.massKg) || 1600) / ((c.spec && c.spec.massKg) || 1500)));
+            c.knockVx = -nx * Math.min(28, relSpd * 0.72 * massRatio);
+            c.knockVz = -nz * Math.min(28, relSpd * 0.72 * massRatio);
+            if (relSpd > 9.5) {
+              const spinSign = ((rdx * cFx + rdz * cFz) * (rdx * cRx + rdz * cRz)) >= 0 ? 1 : -1;
+              c.spinVel = spinSign * Math.min(8.5, (relSpd - 6) * 0.28 * massRatio);
+              c.wreckTimer = Math.max(c.wreckTimer || 0, Math.min(11.0, 3.0 + relSpd * 0.22));
+              if (game && game.particles) game.particles.emitCrashBurst(c.gx, c.gy + 1.0, c.gz, Math.min(1.6, relSpd / 16), "rock", game.weather ? game.weather.weather : "clear");
+              // VERY RARE (~2.5%) hilarious catastrophic fireball explosion on extreme >97 km/h impacts!
+              if (!c.exploded && relSpd > 27.0 && Math.random() < 0.025) {
+                c.exploded = true;
+                c.wreckTimer = 16.0;
+                c.grudgeTimer = 0;
+                if (game && game.particles) game.particles.emitCrashBurst(c.gx, c.gy + 1.4, c.gz, 3.4, "rock", game.weather ? game.weather.weather : "clear");
+                if (game && game.audio && game.audio.playGasStationExplosion) game.audio.playGasStationExplosion();
+                if (game && game.ui) game.ui.toast(`💥 ${c.name}'s fuel tank EXPLODED on impact! Road blocked!`, true);
+              }
+            }
+            if (game && game.audio && game.audio.playCrash) game.audio.playCrash(Math.min(1.0, relSpd / 22));
+            if (c.pers === "police_savanna") {
+              const wasPatrolling = (c.grudgeTimer <= 0);
+              c.grudgeTimer = 60.0;
+              if (wasPatrolling && !(c.wantedCd > 0) && playerSpeed > 14) {
+                c.wantedCd = 25.0;
+                if (game && game.addWantedStars) game.addWantedStars(1, "Rammed Zolotoy Police Lambo");
+                if (game && game.ui) game.ui.toast(`🚔 ${c.name} IS IN HOT PURSUIT & CALLING BACKUP!`, true);
+              }
+            } else if (!c.exploded && c.grudgeTimer <= 0 && !c.isStranded && relSpd > 7.5 && (c.pers === "rager" ? Math.random() < 0.42 : Math.random() < 0.16)) {
+              c.grudgeTimer = 38.0;
+              c.racing = false;
+              if (game && game.ui) game.ui.toast(`🤬 ${c.name} IS FURIOUS! You scratched their paint — they're hunting you down!`, true);
+            }
+          }
+        }
+      }
+
+      const ti = this.world.getTerrainInfo(c.gx, c.gz, true);
+      if (!ti.onBridge && ti.waterDepth > 0.6) { c.active = false; c.rig.root.visible = false; continue; }
+      const targetY = ti.height + c.groundLiftY;
+      // Critically-damped suspension Y & hill slope pitch (zero triangle-seam popping!)
+      c.gy = Number.isFinite(c.gy) ? (c.gy + (targetY - c.gy) * Math.min(1, dt * 14.0)) : targetY;
+      const sY = Math.sin(c.yaw), cY = Math.cos(c.yaw);
+      const hFront = this.world.getTerrainInfo(c.gx + sY * 1.8, c.gz + cY * 1.8, false).height;
+      const hRear  = this.world.getTerrainInfo(c.gx - sY * 1.8, c.gz - cY * 1.8, false).height;
+      const targetPitch = Math.max(-0.32, Math.min(0.32, -Math.atan2(hFront - hRear, 3.6)));
+      c.pitch += (targetPitch - c.pitch) * Math.min(1, dt * 10.0);
+
+      c.rig.root.visible = true;
+      c.rig.root.position.set(c.gx - this.world.originX, c.gy, c.gz - this.world.originZ);
+      c.rig.root.rotation.set(c.pitch, c.yaw, 0, "YXZ");
+
+      // Spin all wheels + steer front wheels + toggle headlights/brakelights/hazards!
+      const spinDelta = (c.curSpd * dt) / Math.max(0.28, (c.spec && c.spec.wheelRadius) || 0.42);
+      for (let wi = 0; wi < c.wheelSpins.length; wi++) c.wheelSpins[wi] += spinDelta;
+      if (c.rig.update) {
+        c.rig.update(dt, {
+          wheelOffsets: c.wheelOffsets,
+          wheelSpins: c.wheelSpins,
+          steerAngle: c.steerAngle,
+          headlights: isNight || c.racing || c.pers === "police_savanna",
+          braking: braking || c.isStranded,
+          hazards: c.isStranded,
+          engineRunning: !c.isStranded,
+          rpm: 900 + c.curSpd * 110
+        });
+      }
+      if (c.matPolB && c.matPolR) {
+        const fl = (Math.floor(nowMs / 170) % 2) === 0;
+        c.matPolB.color.setHex(fl ? 0x00d4ff : 0x0b2540);
+        c.matPolR.color.setHex(fl ? 0x3b0b12 : 0xff2244);
+      }
+
+      if (!c.isStranded && dPNow < closestAudDist) {
+        closestAudDist = dPNow;
+        closestAudSpd = Math.abs(c.curSpd);
+        closestAudSport = (c.pers === "racer" || c.pers === "police_savanna");
+      }
+
+      // Random Interactions (Rare & Special!): Stranded Rescue (+$2,000), Head-to-Head Street Race (+$4,000), & Horn Reactions!
+      if (c.isStranded && !c.rescued && dPNow < 26 && game && game.ui) {
+        if (dPNow < 15 && (playerSpeed < 12 || playerHonk)) {
+          c.rescued = true; c.isStranded = false;
+          game.money = (game.money || 0) + 2000;
+          if (game.audio && game.audio.playCash) game.audio.playCash();
+          game.ui.toast(`🤝 Helped stranded ${c.name} jump-start their rig! +$2,000 tip!`);
+        } else if (c.honkCd <= 0 && this._npcInteractCd <= 0) {
+          c.honkCd = 20.0; this._npcInteractCd = 10.0;
+          game.ui.toast(`🆘 Stranded ${c.name} on the shoulder! Slow down nearby or Honk [N] to help (+$2,000)!`);
+        }
+      } else if (c.pers === "racer" && !c.racing && c.grudgeTimer <= 0 && dPNow < 30 && playerHonk && c.honkCd <= 0 && game && game.ui) {
+        // Honk [N] near a Street Racer to launch a real 750m head-to-head race with GPS finish marker!
+        c.racing = true; c.raceDist = 0; c.honkCd = 25.0;
+        const gX = c.gx + Math.sin(c.yaw) * 750;
+        const gZ = c.gz + Math.cos(c.yaw) * 750;
+        const rFin = this.world._getNearestRoadInto(gX, gZ, this.world._roadOut);
+        c.raceGoalX = (rFin && rFin.seg) ? rFin.cx : gX;
+        c.raceGoalZ = (rFin && rFin.seg) ? rFin.cz : gZ;
+        if (game.setWaypoint) game.setWaypoint(c.raceGoalX, c.raceGoalZ, `🏁 STREET RACE FINISH vs ${c.name}`);
+        game.ui.toast(`🏁 STREET RACE vs ${c.name}! Beat them to the 750m GPS finish for +$4,000!`, true);
+      } else if (playerHonk && dPNow < 32 && c.honkCd <= 0 && this._npcInteractCd <= 0 && game && game.ui) {
+        c.honkCd = 22.0; this._npcInteractCd = 12.0;
+        if (c.pers === "police_savanna") {
+          game.ui.toast(`🚔 Zolotoy Police Interceptor flashes strobes: "Keep it under 140 km/h, citizen!"`);
+        } else if (c.pers === "rager") {
+          game.ui.toast(`😤 ${c.name}: "HONK! Learn to drive, lunatic!"`);
+        } else if (c.pers === "trucker") {
+          game.ui.toast(`🚛 ${c.name}: "*BWOOOONK!* Safe roads ahead, comrade!"`);
+        } else {
+          game.ui.toast(`👋 ${c.name} flashes headlights and waves back!`);
+        }
+      }
+    }
+    if (game && game.audio && game.audio.updateNpcTrafficAudio) {
+      game.audio.updateNpcTrafficAudio(closestAudDist, closestAudSpd, closestAudSport);
+    }
+  }
+
+  exportNpcTrafficSync() {
+    if (!this.npcTraffic || this.npcTraffic.length === 0) return [];
+    const out = [];
+    for (let i = 0; i < this.npcTraffic.length; i++) {
+      const c = this.npcTraffic[i];
+      if (!c.active) continue;
+      out.push({
+        i, x: +c.gx.toFixed(1), y: +c.gy.toFixed(2), z: +c.gz.toFixed(1),
+        yaw: +c.yaw.toFixed(2), p: +c.pitch.toFixed(2),
+        spd: +c.curSpd.toFixed(1), st: +c.steerAngle.toFixed(2),
+        str: c.isStranded ? 1 : 0, grd: c.grudgeTimer > 0 ? 1 : 0, rce: c.racing ? 1 : 0
+      });
+    }
+    return out;
+  }
+
+  applyNpcTrafficSync(cars) {
+    if (!Array.isArray(cars)) return;
+    if (!this._npcTrafficInit) this._ensureNpcTrafficPool();
+    const nowMs = performance.now();
+    for (let k = 0; k < cars.length; k++) {
+      const d = cars[k];
+      if (!d || typeof d.i !== "number") continue;
+      const c = this.npcTraffic[d.i];
+      if (!c) continue;
+      c._netTarget = {
+        x: d.x || 0, y: d.y || 0, z: d.z || 0,
+        yaw: d.yaw || 0, p: d.p || 0,
+        spd: d.spd || 0, st: d.st || 0,
+        str: !!d.str, grd: !!d.grd, rce: !!d.rce,
+        rxMs: nowMs
+      };
     }
   }
 

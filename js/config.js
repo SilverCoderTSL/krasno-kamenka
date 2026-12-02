@@ -329,6 +329,63 @@ KK.BRIDGES = [
     x: 71300, z: 64000, yaw: Math.atan2(3600, 4200),
     length: 92, width: 5.6, plankCount: 19,
     baseMaxMassKg: 4800, ravineDepth: 18, style: "timber_wellmade"
+  },
+  // --- EXPANDED STRATEGIC BRIDGES (Auto-snapped flush to road splines!) ---
+  {
+    id: "volchya_truss",
+    name: "Volchya River Steel Truss",
+    x: 18800, z: 2400, yaw: Math.atan2(3620, 23150),
+    length: 124, width: 8.0, plankCount: 22,
+    baseMaxMassKg: 14500, ravineDepth: 19, style: "steel_truss"
+  },
+  {
+    id: "desert_arroyo_viaduct",
+    name: "Red Sands Arroyo Viaduct",
+    x: -20500, z: 21500, yaw: Math.atan2(20000, -27000),
+    length: 120, width: 8.2, plankCount: 20,
+    baseMaxMassKg: 28000, ravineDepth: 22, style: "concrete"
+  },
+  {
+    id: "orbital_ring_north",
+    name: "Kamenka North Ring Timber Span",
+    x: -400, z: -3200, yaw: 0.12,
+    length: 96, width: 8.2, plankCount: 18,
+    baseMaxMassKg: 9200, ravineDepth: 14, style: "timber_wellmade"
+  },
+  {
+    id: "savanna_solnechny_viaduct",
+    name: "Solnechny Highway Concrete Viaduct",
+    x: -62600, z: 57200, yaw: Math.atan2(-7600, 10800),
+    length: 136, width: 11.4, plankCount: 22,
+    baseMaxMassKg: 45000, ravineDepth: 18, style: "concrete"
+  },
+  {
+    id: "savanna_logistics_viaduct",
+    name: "Steppe Logistics Heavy Viaduct",
+    x: -73800, z: 58600, yaw: Math.atan2(-4800, -11600),
+    length: 132, width: 11.4, plankCount: 22,
+    baseMaxMassKg: 48000, ravineDepth: 17, style: "concrete"
+  },
+  {
+    id: "savanna_marina_arch",
+    name: "Savanna Oasis Concrete Arch",
+    x: -61000, z: 60300, yaw: Math.atan2(13800, -7600),
+    length: 126, width: 11.4, plankCount: 20,
+    baseMaxMassKg: 42000, ravineDepth: 16, style: "concrete"
+  },
+  {
+    id: "tropika_nelayan_bridge",
+    name: "Jembatan Nelayan (Jungle Creek Span)",
+    x: 63000, z: 59550, yaw: Math.atan2(6100, -2400),
+    length: 94, width: 6.0, plankCount: 19,
+    baseMaxMassKg: 5400, ravineDepth: 15, style: "timber_wellmade"
+  },
+  {
+    id: "arctic_borey_bailey",
+    name: "Borey Ice Chasm Steel Bailey",
+    x: -61850, z: -65350, yaw: Math.atan2(-3700, -6700),
+    length: 114, width: 8.0, plankCount: 22,
+    baseMaxMassKg: 16500, ravineDepth: 24, style: "steel_truss"
   }
 ];
 
@@ -374,8 +431,10 @@ KK.RIVER_PATHS = [
       { x: 1450,  z: -3600  },
       { x: 440,   z: 58     }, // Directly beneath Devil's Plank Bridge!
       { x: -850,  z: 3100   },
-      { x: -5900, z: 7100   }, // Directly beneath Rzhavsk Flood Trestle!
-      { x: -13500,z: 18500  },
+      { x: -3900, z: 5100   }, // Approaches Rzhavsk Viaduct cleanly from ENE
+      { x: -5900, z: 7100   }, // Crosses directly beneath Rzhavsk Concrete Highway Viaduct (~80 deg!)
+      { x: -8400, z: 5400   }, // Exits cleanly WNW away from the [0,2] highway so approach ramps stay 100% dry!
+      { x: -14800,z: 14200  },
       { x: -25300,z: 24200  }, // Directly beneath Buran Canyon Bridge!
       { x: -44000,z: 44000  }
     ]
@@ -450,6 +509,42 @@ KK.SMOOTH_TARMAC_ZONES = [
       [-1040,  40], [-1020, -280]
     ],
     desc: "Massive 5.6 km Zolotoy Savanna Grand Prix Circuit with 1.3 km pit straight, sweeping S-curves, double-apex hairpins, red/white curbs & grandstands — push 300+ km/h!"
+  },
+  {
+    id: "zolotoy_nordschleife",
+    name: "Zolotoy Nordschleife (11.2 km Savanna Ring)",
+    cx: -74400, cz: 54000,
+    rx: 2250, rz: 1700,
+    trackWidth: 16.5,
+    yaw: -0.18,
+    isGpCircuit: true,
+    isNordschleife: true,
+    waypoints: [
+      [-1850, -1150], [ -900, -1380], [  250, -1420], [ 1450, -1260],
+      [ 2080,  -820], [ 1920,  -220], [ 1240,  -380], [  820,    80],
+      [ 1480,   420], [ 2020,   880], [ 1560,  1420], [  760,  1340],
+      [  220,   820], [ -280,  1280], [-1020,  1520], [-1740,  1180],
+      [-1360,   580], [-1880,   140], [-1420,  -260], [-1960,  -680]
+    ],
+    desc: "11.2 km Nürburgring-inspired technical endurance circuit on the Northwest Savanna Plateau — 1.6 km Döttinger back straight, high-speed S-bends, Karussell hairpin & chicanes!"
+  },
+  {
+    id: "tropika_rally_stage",
+    name: "Sirkuit Reli Gunung Api (9.8 km Tropika Rally)",
+    cx: 74400, cz: 67600,
+    rx: 2050, rz: 1550,
+    trackWidth: 13.5,
+    yaw: 0.24,
+    isGpCircuit: true,
+    isRallyTrack: true,
+    waypoints: [
+      [-1680,  -920], [ -880, -1240], [  120, -1120], [  860, -1340],
+      [ 1680,  -980], [ 1880,  -340], [ 1180,  -120], [ 1620,   420],
+      [ 1820,  1040], [ 1140,  1380], [  420,  1020], [  -80,  1420],
+      [ -860,  1260], [-1480,   920], [-1040,   440], [-1740,   120],
+      [-1360,  -380], [-1820,  -660]
+    ],
+    desc: "Long 9.8 km Tropikan Jungle Gravel Rally Stage — fast red-clay sweeps, tight switchback hairpins, chicanes & loose gravel grip built for WRC / AWD drift machines!"
   }
 ];
 
@@ -1043,44 +1138,44 @@ KK.ENGINES = {
 
 KK.VEHICLES = {
   uaz452: {
-    id: "uaz452", brand: "uaz", name: '1984 Argent 700 "Bukhanka"', category: "Starter Soviet Cab-Over Van",
+    id: "uaz452", brand: "uaz", name: '1968 Argent 700 "Bukhanka"', category: "Vintage Soviet 4x4 Bread-Loaf Van",
     suspensionType: "Front/Rear Leaf Springs (Soft, Bouncy, High Roll)",
-    price: 0, color: "#556b52", accentColor: "#2b302a", massKg: 1880, cargoSlots: 3, enclosedCargo: true,
-    bodyLen: 4.36, bodyWidth: 1.94, bodyHeight: 1.92, cogOffsetY: 0.52, intakeHeight: 0.90,
+    price: 0, color: "#4d593d", accentColor: "#2b2e26", massKg: 1880, cargoSlots: 3, enclosedCargo: true,
+    bodyLen: 4.363, bodyWidth: 1.94, bodyHeight: 2.064, cogOffsetY: 0.42, intakeHeight: 0.90,
     fuelCapacity: 65, stockEngineId: "umz_24",
     compatibleEngines: ["umz_24", "mitsu_4d56", "toyota_1gd", "subaru_ej257", "toyota_2jz"],
     driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: false, hasFactoryFrontLock: false,
     defaultFinalDrive: 4.62, defaultGears: [4.12, 2.64, 1.58, 1.00],
-    wheelRadius: 0.40, wheelWidth: 0.23, restLength: 0.44, maxTravel: 0.34,
-    baseSpringK: 29500, baseDamperC: 2700, baseAntiRoll: 3600, maxSteerDeg: 31, brakeForce: 14500,
-    bedOffset: { x: 0, y: 0.75, z: -0.65 },
+    wheelRadius: 0.375, wheelWidth: 0.225, restLength: 0.44, maxTravel: 0.34,
+    baseSpringK: 30000, baseDamperC: 2800, baseAntiRoll: 3800, maxSteerDeg: 32, brakeForce: 15000,
+    bedOffset: { x: 0, y: 1.16, z: -1.45 },
     wheels: [
-      { id: "FL", x: -0.92, y: 0.24, z:  1.24, steer: true,  axle: "front" },
-      { id: "FR", x:  0.92, y: 0.24, z:  1.24, steer: true,  axle: "front" },
-      { id: "RL", x: -0.92, y: 0.24, z: -1.18, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.92, y: 0.24, z: -1.18, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.745, y: 0.24, z:  1.18, steer: true,  axle: "front" },
+      { id: "FR", x:  0.745, y: 0.24, z:  1.18, steer: true,  axle: "front" },
+      { id: "RL", x: -0.745, y: 0.24, z: -1.12, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.745, y: 0.24, z: -1.12, steer: false, axle: "rear"  }
     ],
-    desc: "82 HP carbureted 4-speed loaf van on squishy leaf springs. Cheap, iconic, hilarious to roll."
+    desc: "Battle-scarred 1968 Soviet 4x4 bread-loaf van! Oxidized olive enamel with rust streaks, sunken sealed-beam lamps, stamped side louvers, split rear barn doors & bouncy leaf springs."
   },
   jimny: {
-    id: "jimny", brand: "suzuki", name: "Sushizi Kimo 4x4", category: "Featherweight Mountain Goat",
+    id: "jimny", brand: "suzuki", name: "Sushizi Kimo JB74 Sierra 4x4", category: "Featherweight Mountain Goat Icon",
     suspensionType: "3-Link Rigid Axles w/ Supple Articulating Coils",
-    price: 12500, color: "#c5d636", accentColor: "#1b1e22", massKg: 1110, cargoSlots: 2, enclosedCargo: true,
-    bodyLen: 3.56, bodyWidth: 1.66, bodyHeight: 1.58, cogOffsetY: 0.28, intakeHeight: 0.96,
+    price: 14500, color: "#c4d42a", accentColor: "#181b20", massKg: 1135, cargoSlots: 2, enclosedCargo: true,
+    bodyLen: 3.55, bodyWidth: 1.645, bodyHeight: 1.73, cogOffsetY: 0.20, intakeHeight: 0.96,
     fuelCapacity: 45, stockEngineId: "suzuki_k15b",
     compatibleEngines: ["suzuki_k15b", "mitsu_4d56", "mitsu_4g63t", "toyota_1gd"],
     driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: false, hasFactoryFrontLock: false,
     defaultFinalDrive: 4.09, defaultGears: [4.42, 2.30, 1.67, 1.19, 1.00],
-    wheelRadius: 0.39, wheelWidth: 0.22, restLength: 0.45, maxTravel: 0.38,
-    baseSpringK: 23500, baseDamperC: 3100, baseAntiRoll: 5200, maxSteerDeg: 52, agileSteer: true, brakeForce: 17500,
-    bedOffset: { x: 0, y: 0.68, z: -0.78 },
+    wheelRadius: 0.348, wheelWidth: 0.205, restLength: 0.41, maxTravel: 0.34,
+    baseSpringK: 32000, baseDamperC: 3900, baseAntiRoll: 7200, maxSteerDeg: 52, agileSteer: true, brakeForce: 19500,
+    bedOffset: { x: 0, y: 0.58, z: -1.24 },
     wheels: [
-      { id: "FL", x: -0.84, y: 0.24, z:  1.14, steer: true,  axle: "front" },
-      { id: "FR", x:  0.84, y: 0.24, z:  1.14, steer: true,  axle: "front" },
-      { id: "RL", x: -0.84, y: 0.24, z: -1.10, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.84, y: 0.24, z: -1.10, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.698, y: 0.22, z:  1.140, steer: true,  axle: "front" },
+      { id: "FR", x:  0.698, y: 0.22, z:  1.140, steer: true,  axle: "front" },
+      { id: "RL", x: -0.703, y: 0.22, z: -1.110, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.703, y: 0.22, z: -1.110, steer: false, axle: "rear"  }
     ],
-    desc: "105 HP 6,600 RPM screamer weighing only 1,110 kg! Dances across rickety wooden bridges."
+    desc: "True 1:1 JB74 Sushizi Kimo Sierra! 3,550 × 1,645 × 1,730 mm, 2,250 mm wheelbase, Kinetic Yellow w/ gloss-black roof, 5-slot honeycomb grille & round LED headlights, chunky matte-black trapezoidal flares, stepped front window sills & swing-gate spare!"
   },
   delica: {
     id: "delica", brand: "mitsubishi", name: "Molibition Po-Teto 4x4", category: "JDM Cab-Over Alpine Van",
@@ -1093,7 +1188,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 4.87, defaultGears: [3.96, 2.14, 1.36, 1.00, 0.85],
     wheelRadius: 0.41, wheelWidth: 0.25, restLength: 0.48, maxTravel: 0.39,
     baseSpringK: 35000, baseDamperC: 4400, baseAntiRoll: 6400, maxSteerDeg: 47, agileSteer: true, brakeForce: 19000,
-    bedOffset: { x: 0, y: 0.72, z: -0.60 },
+    bedOffset: { x: 0, y: 0.72, z: -0.96 },
     wheels: [
       { id: "FL", x: -0.88, y: 0.24, z:  1.26, steer: true,  axle: "front" },
       { id: "FR", x:  0.88, y: 0.24, z:  1.26, steer: true,  axle: "front" },
@@ -1103,24 +1198,24 @@ KK.VEHICLES = {
     desc: "112 HP 4D56T turbo-diesel on heavy-duty Molibition 4x4 gear. Plush pothole ride, tight turning, enclosed cargo."
   },
   hilux: {
-    id: "hilux", brand: "toyota", name: "Oregga Taurus N70 (2.8L)", category: "Balanced Mid-Size 4x4 Pickup",
-    suspensionType: "IFS Double-Wishbone Coilovers / Heavy Rear Leafs",
-    price: 18500, color: "#dfe4ea", accentColor: "#22272e", massKg: 2080, cargoSlots: 5, enclosedCargo: false,
-    bodyLen: 5.26, bodyWidth: 1.88, bodyHeight: 1.52, cogOffsetY: 0.24, intakeHeight: 1.08,
+    id: "hilux", brand: "toyota", name: "Oregga Taurus N70 Double-Cab 4x4", category: "Unbreakable GCC 4x4 Double-Cab Pickup",
+    suspensionType: "IFS Double-Wishbone Coilovers / Heavy Rear Leaf Springs",
+    price: 18500, color: "#f3f4ef", accentColor: "#22272e", massKg: 1885, cargoSlots: 5, enclosedCargo: false,
+    bodyLen: 5.255, bodyWidth: 1.835, bodyHeight: 1.81, cogOffsetY: 0.18, intakeHeight: 1.08,
     fuelCapacity: 80, stockEngineId: "toyota_1gd",
     compatibleEngines: ["toyota_1gd", "toyota_1hz", "toyota_1vd", "toyota_2jz"],
     driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
     defaultFinalDrive: 3.91, defaultGears: [4.31, 2.33, 1.44, 1.00, 0.84, 0.70],
-    wheelRadius: 0.43, wheelWidth: 0.27, restLength: 0.47, maxTravel: 0.40,
-    baseSpringK: 46000, baseDamperC: 5600, baseAntiRoll: 10800, maxSteerDeg: 47, agileSteer: true, brakeForce: 24500,
-    bedOffset: { x: 0, y: 0.84, z: -1.62 },
+    wheelRadius: 0.375, wheelWidth: 0.255, restLength: 0.44, maxTravel: 0.34,
+    baseSpringK: 48000, baseDamperC: 6000, baseAntiRoll: 13200, maxSteerDeg: 47, agileSteer: true, brakeForce: 26500,
+    bedOffset: { x: 0, y: 0.65, z: -1.68 },
     wheels: [
-      { id: "FL", x: -0.95, y: 0.24, z:  1.68, steer: true,  axle: "front" },
-      { id: "FR", x:  0.95, y: 0.24, z:  1.68, steer: true,  axle: "front" },
-      { id: "RL", x: -0.95, y: 0.24, z: -1.56, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.95, y: 0.24, z: -1.56, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.785, y: 0.24, z:  1.640, steer: true,  axle: "front" },
+      { id: "FR", x:  0.785, y: 0.24, z:  1.640, steer: true,  axle: "front" },
+      { id: "RL", x: -0.785, y: 0.24, z: -1.445, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.785, y: 0.24, z: -1.445, steer: false, axle: "rear"  }
     ],
-    desc: "204 HP / 500 Nm 1GD-FTV 6-speed pickup with planted IFS coilovers & factory rear diff-lock."
+    desc: "True 1:1 Wide-Body 7th-Gen GCC Double-Cab 4x4 Oregga Taurus! 5,255 × 1,835 × 1,810 mm, 3,085 mm wheelbase, iconic red & gold desert side stripes, chrome mirrors & step bumper, steel cab headache rack, bold red OREGGA tailgate & unbreakable open cargo bed!"
   },
   wrx: {
     id: "wrx", brand: "subaru", name: "2004 Sabeeru Boxer STI (GDB)", category: "AWD Rally Express Legend",
@@ -1133,7 +1228,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 3.90, defaultGears: [3.63, 2.37, 1.76, 1.34, 0.97, 0.76],
     wheelRadius: 0.325, wheelWidth: 0.235, restLength: 0.35, maxTravel: 0.26,
     baseSpringK: 44000, baseDamperC: 5800, baseAntiRoll: 15500, maxSteerDeg: 48, agileSteer: true, brakeForce: 28000,
-    bedOffset: { x: 0, y: 0.62, z: -1.25 },
+    bedOffset: { x: 0, y: 0.28, z: -1.64 },
     wheels: [
       { id: "FL", x: -0.7450, y: 0.22, z:  1.305, steer: true,  axle: "front" },
       { id: "FR", x:  0.7450, y: 0.22, z:  1.305, steer: true,  axle: "front" },
@@ -1153,7 +1248,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 4.53, defaultGears: [2.93, 1.95, 1.41, 1.03, 0.72],
     wheelRadius: 0.330, wheelWidth: 0.245, restLength: 0.35, maxTravel: 0.25,
     baseSpringK: 48500, baseDamperC: 6400, baseAntiRoll: 16800, maxSteerDeg: 50, agileSteer: true, brakeForce: 29500,
-    bedOffset: { x: 0, y: 0.62, z: -1.28 },
+    bedOffset: { x: 0, y: 0.28, z: -1.70 },
     wheels: [
       { id: "FL", x: -0.7575, y: 0.22, z:  1.345, steer: true,  axle: "front" },
       { id: "FR", x:  0.7575, y: 0.22, z:  1.345, steer: true,  axle: "front" },
@@ -1162,45 +1257,25 @@ KK.VEHICLES = {
     ],
     desc: "True 1:1 CT9A Revolution VIII/IX! 4,490 × 1,770 × 1,450 mm (1,440 kg), 7,600 RPM 4G63T turbo screamer, massive FMIC nose mouth, vented aluminum hood, Altezza clear tail pods & carbon Revolution wing!"
   },
-  lc79: {
-    id: "lc79", brand: "toyota", name: "Oregga Frontier 79 Pickup", category: "Heavy-Duty Solid-Axle Legend",
-    suspensionType: "Solid Live Axles + Long-Travel HD Coils & 11-Leaf Rear",
-    price: 32000, color: "#c9b386", accentColor: "#252624", massKg: 2620, cargoSlots: 7, enclosedCargo: false,
-    bodyLen: 5.42, bodyWidth: 1.94, bodyHeight: 1.68, cogOffsetY: 0.30, intakeHeight: 1.22,
-    fuelCapacity: 130, stockEngineId: "toyota_1vd",
-    compatibleEngines: ["toyota_1vd", "toyota_1hz", "toyota_1gd", "rover_ajv8", "toyota_2jz"],
-    driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
-    defaultFinalDrive: 4.30, defaultGears: [4.53, 2.46, 1.49, 1.00, 0.82],
-    wheelRadius: 0.48, wheelWidth: 0.31, restLength: 0.56, maxTravel: 0.48,
-    baseSpringK: 62000, baseDamperC: 6800, baseAntiRoll: 9600, maxSteerDeg: 35, brakeForce: 28000,
-    bedOffset: { x: 0, y: 0.94, z: -1.45 },
-    wheels: [
-      { id: "FL", x: -1.00, y: 0.26, z:  1.72, steer: true,  axle: "front" },
-      { id: "FR", x:  1.00, y: 0.26, z:  1.72, steer: true,  axle: "front" },
-      { id: "RL", x: -1.00, y: 0.26, z: -1.54, steer: false, axle: "rear"  },
-      { id: "RR", x:  1.00, y: 0.26, z: -1.54, steer: false, axle: "rear"  }
-    ],
-    desc: "235 HP / 560 Nm Twin-Turbo V8 diesel workhorse with twin factory diff-locks & steel tray."
-  },
   rangerover: {
-    id: "rangerover", brand: "landrover", name: "2008 Groundover Monarch V8", category: "Luxury British V8 Off-Roader",
-    suspensionType: "Cross-Linked Air Suspension (Ultra-Plush Pothole Soak)",
-    price: 38500, color: "#193329", accentColor: "#c8cfd6", massKg: 2480, cargoSlots: 4, enclosedCargo: true,
-    bodyLen: 4.96, bodyWidth: 1.98, bodyHeight: 1.76, cogOffsetY: 0.28, intakeHeight: 1.12,
+    id: "rangerover", brand: "landrover", name: "Groundover Monarch L405 V8 Autobiography", category: "Flagship British Luxury V8 Off-Roader",
+    suspensionType: "Cross-Linked Electronic Air Suspension (Ultra-Plush Pothole Soak)",
+    price: 48500, color: "#1c2a44", accentColor: "#cfd6df", massKg: 2420, cargoSlots: 4, enclosedCargo: true,
+    bodyLen: 4.999, bodyWidth: 1.984, bodyHeight: 1.835, cogOffsetY: 0.16, intakeHeight: 1.12,
     fuelCapacity: 105, stockEngineId: "rover_ajv8",
-    compatibleEngines: ["rover_ajv8", "toyota_1vd", "toyota_2jz"],
+    compatibleEngines: ["rover_ajv8", "toyota_1vd", "toyota_2jz", "toyota_g40e"],
     driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
     defaultFinalDrive: 3.73, defaultGears: [4.17, 2.34, 1.52, 1.14, 0.87, 0.69],
-    wheelRadius: 0.44, wheelWidth: 0.29, restLength: 0.50, maxTravel: 0.44,
-    baseSpringK: 48000, baseDamperC: 6900, baseAntiRoll: 12200, maxSteerDeg: 44, agileSteer: true, brakeForce: 29500,
-    bedOffset: { x: 0, y: 0.78, z: -1.35 },
+    wheelRadius: 0.390, wheelWidth: 0.275, restLength: 0.44, maxTravel: 0.34,
+    baseSpringK: 54000, baseDamperC: 6900, baseAntiRoll: 15500, maxSteerDeg: 45, agileSteer: true, brakeForce: 32000,
+    bedOffset: { x: 0, y: 0.58, z: -1.66 },
     wheels: [
-      { id: "FL", x: -0.99, y: 0.25, z:  1.52, steer: true,  axle: "front" },
-      { id: "FR", x:  0.99, y: 0.25, z:  1.52, steer: true,  axle: "front" },
-      { id: "RL", x: -0.99, y: 0.25, z: -1.42, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.99, y: 0.25, z: -1.42, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.845, y: 0.24, z:  1.545, steer: true,  axle: "front" },
+      { id: "FR", x:  0.845, y: 0.24, z:  1.545, steer: true,  axle: "front" },
+      { id: "RL", x: -0.842, y: 0.24, z: -1.377, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.842, y: 0.24, z: -1.377, steer: false, axle: "rear"  }
     ],
-    desc: "396 HP Supercharged 4.4L V8 aristocrat on buttery air suspension with signature supercharger whine."
+    desc: "True 1:1 L405 Groundover Monarch V8 Autobiography! 4,999 × 1,984 × 1,835 mm, 2,922 mm wheelbase, floating-roof glasshouse, clamshell hood, Atlas-silver side gills & mesh grille, Pixel-LED twin-loop DRLs, twin-halo LED tail lamps & buttery V8 air suspension!"
   },
   humvee: {
     id: "humvee", brand: "amgeneral", name: "Ironforge M998 Tactical 4x4", category: "Ultra-Wide Military Tactical 4x4",
@@ -1213,7 +1288,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 4.56, defaultGears: [3.85, 2.24, 1.44, 1.00, 0.78],
     wheelRadius: 0.49, wheelWidth: 0.33, restLength: 0.54, maxTravel: 0.45,
     baseSpringK: 64000, baseDamperC: 7200, baseAntiRoll: 14500, maxSteerDeg: 37, brakeForce: 32000,
-    bedOffset: { x: 0, y: 0.96, z: -1.32 },
+    bedOffset: { x: 0, y: 0.92, z: -1.46 },
     wheels: [
       { id: "FL", x: -1.09, y: 0.28, z:  1.65, steer: true,  axle: "front" },
       { id: "FR", x:  1.09, y: 0.28, z:  1.65, steer: true,  axle: "front" },
@@ -1233,7 +1308,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 3.70, defaultGears: [4.05, 2.30, 1.59, 1.24, 1.00, 0.79],
     wheelRadius: 0.36, wheelWidth: 0.28, restLength: 0.36, maxTravel: 0.26,
     baseSpringK: 52000, baseDamperC: 6800, baseAntiRoll: 16800, maxSteerDeg: 46, agileSteer: true, brakeForce: 34500,
-    bedOffset: { x: 0, y: 0.60, z: -1.25 },
+    bedOffset: { x: 0, y: 0.26, z: -1.70 },
     wheels: [
       { id: "FL", x: -0.795, y: 0.26, z:  1.41, steer: true,  axle: "front" },
       { id: "FR", x:  0.795, y: 0.26, z:  1.41, steer: true,  axle: "front" },
@@ -1243,44 +1318,64 @@ KK.VEHICLES = {
     desc: "565 HP Travolt VR38 Twin-Turbo V6 Garuda PT-R NISMO! Sculpted curved widebody, exposed carbon roof & aero, GT3 fender louvers, V-Motion honeycomb grille, quad burnt-titanium exhausts & iconic quad halo taillights."
   },
   fortuner: {
-    id: "fortuner", brand: "toyota", name: "Oregga Atlas 2.8L Overland", category: "Agile Diesel Touge & Overland SUV",
-    suspensionType: "Tuned IFS Coilovers + 4-Link Rear Coil Suspension",
-    price: 24500, color: "#e8ecef", accentColor: "#1f252b", massKg: 2140, cargoSlots: 4, enclosedCargo: true,
-    bodyLen: 4.82, bodyWidth: 1.88, bodyHeight: 1.72, cogOffsetY: 0.26, intakeHeight: 1.10,
-    fuelCapacity: 82, stockEngineId: "toyota_1gd",
+    id: "fortuner", brand: "toyota", name: "Oregga Atlas (AN60) 4x4 SUV", category: "Legendary 7-Seat Body-on-Frame 4x4 SUV",
+    suspensionType: "IFS Double-Wishbone Coilovers + 4-Link Rear Coil Suspension",
+    price: 24500, color: "#eef1f5", accentColor: "#1f252b", massKg: 1960, cargoSlots: 4, enclosedCargo: true,
+    bodyLen: 4.705, bodyWidth: 1.84, bodyHeight: 1.795, cogOffsetY: 0.18, intakeHeight: 1.08,
+    fuelCapacity: 80, stockEngineId: "toyota_1gd",
     compatibleEngines: ["toyota_1gd", "toyota_1vd", "toyota_1hz", "toyota_2jz"],
     driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
     defaultFinalDrive: 3.91, defaultGears: [4.31, 2.33, 1.44, 1.00, 0.84, 0.70],
-    wheelRadius: 0.43, wheelWidth: 0.27, restLength: 0.47, maxTravel: 0.40,
-    baseSpringK: 47000, baseDamperC: 5900, baseAntiRoll: 11800, maxSteerDeg: 49, agileSteer: true, brakeForce: 26000,
-    bedOffset: { x: 0, y: 0.76, z: -1.30 },
+    wheelRadius: 0.388, wheelWidth: 0.265, restLength: 0.44, maxTravel: 0.34,
+    baseSpringK: 49000, baseDamperC: 6100, baseAntiRoll: 13200, maxSteerDeg: 48, agileSteer: true, brakeForce: 27500,
+    bedOffset: { x: 0, y: 0.56, z: -1.56 },
     wheels: [
-      { id: "FL", x: -0.94, y: 0.24, z:  1.46, steer: true,  axle: "front" },
-      { id: "FR", x:  0.94, y: 0.24, z:  1.46, steer: true,  axle: "front" },
-      { id: "RL", x: -0.94, y: 0.24, z: -1.42, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.94, y: 0.24, z: -1.42, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.770, y: 0.24, z:  1.425, steer: true,  axle: "front" },
+      { id: "FR", x:  0.770, y: 0.24, z:  1.425, steer: true,  axle: "front" },
+      { id: "RL", x: -0.770, y: 0.24, z: -1.325, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.770, y: 0.24, z: -1.325, steer: false, axle: "rear"  }
     ],
-    desc: "Agile 2.8L 1GD-FTV 6-speed SUV built for Southern Touge hairpins & deep trails. Features roof rack, expedition tent, rear locker & crisp turn-in!"
+    desc: "True 1:1 2012–2015 AN60 Oregga Atlas! 4,705 × 1,840 × 1,795 mm (1,850 mm w/ roof rails), 2,750 mm wheelbase, 265/65R17 silver alloys, iconic 3-bar chrome grille, side running boards, clear dual-circle taillights & unbreakable family-hauler 4x4 poise!"
+  },
+  lc100: {
+    id: "lc100", brand: "toyota", name: "Oregga Frontier 100 GXR (4500 EFI)", category: "Flagship GCC 7-Seat Desert Station Wagon",
+    suspensionType: "Independent Torsion-Bar IFS + Heavy-Duty 4-Link Solid Rear Axle",
+    price: 34500, color: "#f2f1eb", accentColor: "#b5aa94", massKg: 2480, cargoSlots: 5, enclosedCargo: true,
+    bodyLen: 5.115, bodyWidth: 1.98, bodyHeight: 1.91, cogOffsetY: 0.20, intakeHeight: 1.18,
+    fuelCapacity: 138, stockEngineId: "toyota_1vd",
+    compatibleEngines: ["toyota_1vd", "toyota_1hz", "toyota_1gd", "toyota_2jz", "nissan_tb48"],
+    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 4.10, defaultGears: [4.53, 2.46, 1.49, 1.00, 0.82],
+    wheelRadius: 0.415, wheelWidth: 0.285, restLength: 0.50, maxTravel: 0.40,
+    baseSpringK: 58000, baseDamperC: 6800, baseAntiRoll: 13500, maxSteerDeg: 45, agileSteer: true, brakeForce: 30500,
+    bedOffset: { x: 0, y: 0.60, z: -1.62 },
+    wheels: [
+      { id: "FL", x: -0.815, y: 0.25, z:  1.475, steer: true,  axle: "front" },
+      { id: "FR", x:  0.815, y: 0.25, z:  1.475, steer: true,  axle: "front" },
+      { id: "RL", x: -0.815, y: 0.25, z: -1.375, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.815, y: 0.25, z: -1.375, steer: false, axle: "rear"  }
+    ],
+    desc: "Iconic UAE-Spec 100-Series Oregga Frontier GXR (4500 EFI)! 5,115 × 1,980 × 1,910 mm, 2,850 mm wheelbase, 235 mm clearance, two-tone champagne ribbed lower cladding, 4-bar chrome grille, crystal quad-lamp front, split clamshell tailgate, 138L dual fuel tank & twin diff-locks!"
   },
   patrol_y61: {
-    id: "patrol_y61", brand: "nissan", name: "Travolt Kraton Y61 Super Safari", category: "Desert Dune King & Solid-Axle SUV",
+    id: "patrol_y61", brand: "nissan", name: "Travolt Kraton Y61 Super Safari", category: "Desert Dune King & Solid-Axle 4x4 Icon",
     suspensionType: "Heavy Live Solid Axles + Long-Travel Desert Coils (Front/Rear Lockers)",
-    price: 29500, color: "#f0efe9", accentColor: "#b89f6d", massKg: 2380, cargoSlots: 5, enclosedCargo: true,
-    bodyLen: 5.04, bodyWidth: 1.94, bodyHeight: 1.84, cogOffsetY: 0.28, intakeHeight: 1.18,
+    price: 29500, color: "#f2f2ec", accentColor: "#6e747c", massKg: 2380, cargoSlots: 5, enclosedCargo: true,
+    bodyLen: 5.08, bodyWidth: 1.94, bodyHeight: 1.855, cogOffsetY: 0.20, intakeHeight: 1.18,
     fuelCapacity: 135, stockEngineId: "nissan_tb48",
     compatibleEngines: ["nissan_tb48", "toyota_1vd", "toyota_2jz", "nissan_vr38"],
     driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 4.11, defaultGears: [4.35, 2.52, 1.52, 1.00, 0.81],
-    wheelRadius: 0.46, wheelWidth: 0.30, restLength: 0.53, maxTravel: 0.46,
-    baseSpringK: 54000, baseDamperC: 6400, baseAntiRoll: 11200, maxSteerDeg: 45, agileSteer: true, brakeForce: 29000,
-    bedOffset: { x: 0, y: 0.78, z: -1.35 },
+    wheelRadius: 0.415, wheelWidth: 0.285, restLength: 0.49, maxTravel: 0.40,
+    baseSpringK: 54000, baseDamperC: 6400, baseAntiRoll: 12200, maxSteerDeg: 45, agileSteer: true, brakeForce: 29500,
+    bedOffset: { x: 0, y: 0.60, z: -1.58 },
     wheels: [
-      { id: "FL", x: -0.97, y: 0.25, z:  1.54, steer: true,  axle: "front" },
-      { id: "FR", x:  0.97, y: 0.25, z:  1.54, steer: true,  axle: "front" },
-      { id: "RL", x: -0.97, y: 0.25, z: -1.46, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.97, y: 0.25, z: -1.46, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.805, y: 0.25, z:  1.515, steer: true,  axle: "front" },
+      { id: "FR", x:  0.805, y: 0.25, z:  1.515, steer: true,  axle: "front" },
+      { id: "RL", x: -0.812, y: 0.25, z: -1.455, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.812, y: 0.25, z: -1.455, steer: false, axle: "rear"  }
     ],
-    desc: "Legendary 4.8L TB48 Inline-6 Super Safari! Twin factory diff-locks, 135L dual fuel tank, roof rack & orange sand boards — built to shred the Red Sands Desert & outrun the 15x Sandwyrm!"
+    desc: "True 1:1 GCC Travolt Kraton Y61 Super Safari (4800 VTC)! 5,080 × 1,940 × 1,855 mm, 2,970 mm wheelbase, two-tone gunmetal widebody flares, 3-bay chrome grille, asymmetric 60/40 barn doors w/ rear spare wheel, twin diff-locks & 135L dual fuel tank!"
   },
   btr80: {
     id: "btr80", brand: "gaz", rearEngine: true, name: "Volgastroy VTR-80 8x8 Amphibious", category: "Amphibious 8x8 Rescue APC",
@@ -1294,7 +1389,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 5.45, defaultGears: [5.62, 3.15, 1.98, 1.28, 0.85],
     wheelRadius: 0.56, wheelWidth: 0.36, restLength: 0.56, maxTravel: 0.44,
     baseSpringK: 86000, baseDamperC: 9600, baseAntiRoll: 24000, maxSteerDeg: 35, brakeForce: 58000,
-    bedOffset: { x: 0, y: 1.15, z: -0.60 },
+    bedOffset: { x: 0, y: 0.92, z: -0.50 },
     wheels: [
       { id: "F1L", x: -1.34, y: 0.26, z:  2.45, steer: true,  steerScale: 1.00, axle: "front" },
       { id: "F1R", x:  1.34, y: 0.26, z:  2.45, steer: true,  steerScale: 1.00, axle: "front" },
@@ -1319,7 +1414,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 7.45, defaultGears: [6.80, 3.65, 2.20, 1.38, 0.92],
     wheelRadius: 0.69, wheelWidth: 0.48, restLength: 0.68, maxTravel: 0.52,
     baseSpringK: 175000, baseDamperC: 19500, baseAntiRoll: 42000, maxSteerDeg: 34, brakeForce: 96000,
-    bedOffset: { x: 0, y: 1.50, z: -2.10 },
+    bedOffset: { x: 0, y: 1.47, z: -2.42 },
     wheels: [
       { id: "F1L", x: -1.38, y: 0.28, z:  3.05, steer: true,  steerScale: 1.00, axle: "front" },
       { id: "F1R", x:  1.38, y: 0.28, z:  3.05, steer: true,  steerScale: 1.00, axle: "front" },
@@ -1333,64 +1428,64 @@ KK.VEHICLES = {
     desc: "525 HP / 2,150 Nm 38.8L Tank V12 8x8 leviathan! Hauls 14 crates or Giant Logs through lethal mud like dry pavement — WILL shred wooden bridges!"
   },
   dacia_sandero: {
-    id: "dacia_sandero", brand: "dacia", name: "GD Niws Sandera (Captain Slow's Special)", category: "Good News! Compact Hatchback",
+    id: "dacia_sandero", brand: "dacia", name: "GD Niws Sandera (Captain Slow's Special)", category: "Good News! Compact 5-Door Hatchback",
     suspensionType: "Sensible MacPherson Struts + Soft British Country Springs",
-    price: 8200, color: "#9eb4c4", accentColor: "#262b30", massKg: 1060, cargoSlots: 2, enclosedCargo: true,
-    bodyLen: 4.06, bodyWidth: 1.74, bodyHeight: 1.46, cogOffsetY: 0.19, intakeHeight: 0.80,
+    price: 8200, color: "#1f3c70", accentColor: "#1d2128", massKg: 1080, cargoSlots: 2, enclosedCargo: true,
+    bodyLen: 4.088, bodyWidth: 1.78, bodyHeight: 1.499, cogOffsetY: 0.14, intakeHeight: 0.80,
     fuelCapacity: 50, stockEngineId: "renault_09t",
     compatibleEngines: ["renault_09t", "subaru_ej257", "mitsu_4g63t", "toyota_2jz", "nissan_vr38"],
     driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: false, hasFactoryFrontLock: false,
     defaultFinalDrive: 4.18, defaultGears: [3.72, 2.05, 1.32, 0.97, 0.76],
-    wheelRadius: 0.34, wheelWidth: 0.21, restLength: 0.37, maxTravel: 0.30,
-    baseSpringK: 27000, baseDamperC: 3500, baseAntiRoll: 7200, maxSteerDeg: 50, agileSteer: true, brakeForce: 19500,
-    bedOffset: { x: 0, y: 0.62, z: -1.10 },
+    wheelRadius: 0.318, wheelWidth: 0.195, restLength: 0.36, maxTravel: 0.28,
+    baseSpringK: 28000, baseDamperC: 3600, baseAntiRoll: 8400, maxSteerDeg: 50, agileSteer: true, brakeForce: 20500,
+    bedOffset: { x: 0, y: 0.52, z: -1.44 },
     wheels: [
-      { id: "FL", x: -0.86, y: 0.24, z:  1.26, steer: true,  axle: "front" },
-      { id: "FR", x:  0.86, y: 0.24, z:  1.26, steer: true,  axle: "front" },
-      { id: "RL", x: -0.86, y: 0.24, z: -1.22, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.86, y: 0.24, z: -1.22, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.760, y: 0.20, z:  1.345, steer: true,  axle: "front" },
+      { id: "FR", x:  0.760, y: 0.20, z:  1.345, steer: true,  axle: "front" },
+      { id: "RL", x: -0.760, y: 0.20, z: -1.259, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.760, y: 0.20, z: -1.259, steer: false, axle: "rear"  }
     ],
-    desc: "GOOD NEWS! Captain Slow's beloved GD Niws Sandera! Nimble 1-ton hatchback — steal it outside Captain Slow's Pub or swap in a Travolt VR38 for ultimate sleeper chaos!"
+    desc: "GOOD NEWS! True 1:1 Iron Blue GD Niws Sandera! 4,088 × 1,780 × 1,499 mm, 2,604 mm wheelbase, Mk3 Y-LED DRL headlights, matte-black mirrors, 5-spoke silver hubcaps & classic curved 5-door hatchback — ready for a VR38 sleeper swap!"
   },
   jeep_wrangler: {
-    id: "jeep_wrangler", brand: "jeep", name: "Beep Trailhawk Rubicon 4x4", category: "Trail-Rated Rock Crawler",
+    id: "jeep_wrangler", brand: "jeep", name: "Beep Trailhawk Rubicon Unlimited 4x4", category: "4-Door Trail-Rated Rock Crawler Icon",
     suspensionType: "Dana 44 Solid Axles + Long-Travel Rock-Crawler Coils (Front/Rear Lockers)",
-    price: 23500, color: "#d65a18", accentColor: "#1b1e22", massKg: 1890, cargoSlots: 3, enclosedCargo: true,
-    bodyLen: 4.24, bodyWidth: 1.88, bodyHeight: 1.76, cogOffsetY: 0.27, intakeHeight: 1.12,
-    fuelCapacity: 76, stockEngineId: "jeep_36v6",
+    price: 25500, color: "#7b8187", accentColor: "#1b1e22", massKg: 2040, cargoSlots: 4, enclosedCargo: true,
+    bodyLen: 4.785, bodyWidth: 1.877, bodyHeight: 1.868, cogOffsetY: 0.20, intakeHeight: 1.15,
+    fuelCapacity: 81, stockEngineId: "jeep_36v6",
     compatibleEngines: ["jeep_36v6", "toyota_1gd", "toyota_1vd", "rover_ajv8", "toyota_2jz"],
     driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 4.10, defaultGears: [4.46, 2.50, 1.56, 1.00, 0.80],
-    wheelRadius: 0.45, wheelWidth: 0.30, restLength: 0.52, maxTravel: 0.46,
-    baseSpringK: 42000, baseDamperC: 5400, baseAntiRoll: 8200, maxSteerDeg: 50, agileSteer: true, brakeForce: 25500,
-    bedOffset: { x: 0, y: 0.74, z: -1.12 },
+    wheelRadius: 0.420, wheelWidth: 0.285, restLength: 0.50, maxTravel: 0.42,
+    baseSpringK: 46000, baseDamperC: 5800, baseAntiRoll: 9600, maxSteerDeg: 48, agileSteer: true, brakeForce: 27500,
+    bedOffset: { x: 0, y: 0.54, z: -1.54 },
     wheels: [
-      { id: "FL", x: -0.96, y: 0.25, z:  1.38, steer: true,  axle: "front" },
-      { id: "FR", x:  0.96, y: 0.25, z:  1.38, steer: true,  axle: "front" },
-      { id: "RL", x: -0.96, y: 0.25, z: -1.32, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.96, y: 0.25, z: -1.32, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.799, y: 0.25, z:  1.560, steer: true,  axle: "front" },
+      { id: "FR", x:  0.799, y: 0.25, z:  1.560, steer: true,  axle: "front" },
+      { id: "RL", x: -0.799, y: 0.25, z: -1.448, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.799, y: 0.25, z: -1.448, steer: false, axle: "rear"  }
     ],
-    desc: "Iconic 7-slot Rubicon with 285 HP 3.6L V6, factory twin diff-locks, massive 46cm articulation, 50° tight steering & chunky 35\" tires!"
+    desc: "True 1:1 4-Door Beep Trailhawk Rubicon Unlimited! 4,785 × 1,877 × 1,868 mm, 3,008 mm wheelbase, iconic 7-slot grille & round crystal headlights, matte-black Freedom Hardtop & high-clearance flat flares, exposed door hinges, red tow hooks & swing-gate full-size 33\" spare!"
   },
   mega_cruiser: {
-    id: "mega_cruiser", brand: "toyota", name: "Oregga Mammoth (4WS Portal Titan)", category: "Widebody 4-Wheel-Steer Portal Titan",
+    id: "mega_cruiser", brand: "toyota", name: "Oregga Mammoth BXD20 (4WS Portal Titan)", category: "Ultra-Wide 4-Wheel-Steer Portal Titan",
     suspensionType: "Portal-Hub Independent Double-Wishbone + Rear-Axle 4WS Counter-Steering!",
     price: 41500, color: "#4e5c4a", accentColor: "#222620", massKg: 2880, cargoSlots: 6, enclosedCargo: true,
-    bodyLen: 5.09, bodyWidth: 2.17, bodyHeight: 2.075, cogOffsetY: 0.22, intakeHeight: 1.56,
+    bodyLen: 5.09, bodyWidth: 2.17, bodyHeight: 2.075, cogOffsetY: 0.20, intakeHeight: 1.56,
     fuelCapacity: 130, stockEngineId: "toyota_15b",
     compatibleEngines: ["toyota_15b", "toyota_1vd", "nissan_tb48", "rover_ajv8", "nissan_vr38"],
     driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 4.56, defaultGears: [4.25, 2.38, 1.48, 1.00, 0.78],
-    wheelRadius: 0.49, wheelWidth: 0.33, restLength: 0.56, maxTravel: 0.46,
-    baseSpringK: 62000, baseDamperC: 7200, baseAntiRoll: 15500, maxSteerDeg: 42, agileSteer: true, brakeForce: 34000,
-    bedOffset: { x: 0, y: 0.90, z: -1.35 },
+    wheelRadius: 0.465, wheelWidth: 0.315, restLength: 0.56, maxTravel: 0.44,
+    baseSpringK: 64000, baseDamperC: 7400, baseAntiRoll: 16500, maxSteerDeg: 44, agileSteer: true, brakeForce: 34500,
+    bedOffset: { x: 0, y: 0.58, z: -1.66 },
     wheels: [
-      { id: "FL", x: -1.09, y: 0.28, z:  1.70, steer: true, steerScale:  1.00, axle: "front" },
-      { id: "FR", x:  1.09, y: 0.28, z:  1.70, steer: true, steerScale:  1.00, axle: "front" },
-      { id: "RL", x: -1.09, y: 0.28, z: -1.695, steer: true, steerScale: -0.32, axle: "rear"  },
-      { id: "RR", x:  1.09, y: 0.28, z: -1.695, steer: true, steerScale: -0.32, axle: "rear"  }
+      { id: "FL", x: -0.895, y: 0.28, z:  1.755, steer: true, steerScale:  1.00, axle: "front" },
+      { id: "FR", x:  0.895, y: 0.28, z:  1.755, steer: true, steerScale:  1.00, axle: "front" },
+      { id: "RL", x: -0.895, y: 0.28, z: -1.640, steer: true, steerScale: -0.32, axle: "rear"  },
+      { id: "RR", x:  0.895, y: 0.28, z: -1.640, steer: true, steerScale: -0.32, axle: "rear"  }
     ],
-    desc: "Rare Oregga heavy portal-axle titan! Ultra-wide 2.17m portal-axle chassis with TRUE 4-Wheel Counter-Steering (turns tighter than a compact!) & twin lockers."
+    desc: "True 1:1 BXD20 Oregga Mammoth! 5,090 × 2,170 × 2,075 mm, massive 3,395 mm wheelbase, 420 mm portal-axle clearance, TRUE 4-Wheel Counter-Steering, recessed rectangular twin headlights, front recovery winch, aluminum expedition rack & swing-out 37\" rear spare!"
   },
   lambo_tractor: {
     id: "lambo_tractor", brand: "lamborghini", name: "Toroferro R8.270 (Fat Ape's Tractor)", category: "Comically Giant Agricultural Beast",
@@ -1404,7 +1499,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 6.80, defaultGears: [6.40, 3.85, 2.40, 1.52, 1.00],
     wheelRadius: 0.82, wheelWidth: 0.56, restLength: 0.56, maxTravel: 0.36,
     baseSpringK: 125000, baseDamperC: 14500, baseAntiRoll: 28000, maxSteerDeg: 46, brakeForce: 58000,
-    bedOffset: { x: 0, y: 1.55, z: -1.55 },
+    bedOffset: { x: 0, y: 1.50, z: -1.78 },
     wheels: [
       { id: "FL", x: -1.16, y: 0.28, z:  1.65, steer: true,  axle: "front", radiusScale: 0.72 },
       { id: "FR", x:  1.16, y: 0.28, z:  1.65, steer: true,  axle: "front", radiusScale: 0.72 },
@@ -1506,7 +1601,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 3.72, defaultGears: [3.65, 2.32, 1.65, 1.26, 1.00, 0.82, 0.68],
     wheelRadius: 0.352, wheelWidth: 0.28, restLength: 0.34, maxTravel: 0.22,
     baseSpringK: 54000, baseDamperC: 6400, baseAntiRoll: 21500, maxSteerDeg: 40, agileSteer: true, brakeForce: 36000, aeroDrag: 0.29,
-    bedOffset: { x: 0, y: 0.64, z: -0.95 },
+    bedOffset: { x: 0, y: 0.38, z: -0.88 },
     wheels: [
       { id: "FL", x: -0.765, y: 0.22, z:  1.250, steer: true,  steerScale:  1.00, axle: "front", radiusScale: 0.975 },
       { id: "FR", x:  0.765, y: 0.22, z:  1.250, steer: true,  steerScale:  1.00, axle: "front", radiusScale: 0.975 },
@@ -1516,24 +1611,24 @@ KK.VEHICLES = {
     desc: "True 1:1 992.2 Donneripp GT3! 4,570 × 1,852 × 1,279 mm (1,479 kg), screaming 9,000 RPM rear-mounted flat-6, swan-neck GT3 carbon wing, twin hood nostrils, Matrix LED frog-eye headlights, center-exit twin exhausts & staggered 20/21-inch bronze centerlock forged wheels!"
   },
   toyota_coaster: {
-    id: "toyota_coaster", brand: "nissan", name: "Travolt Bis 4.2D Expedition Bus", category: "Long-Wheelbase Commercial Minibus",
+    id: "toyota_coaster", brand: "toyota", name: "Oregga Coaster B50 (4.2D Minibus)", category: "Long-Wheelbase Commercial Minibus",
     suspensionType: "Heavy Commercial Multi-Leaf Beam Axle + Air Assist",
-    price: 34000, color: "#e6e2d3", accentColor: "#24577a", massKg: 3950, cargoSlots: 10, enclosedCargo: true,
-    bodyLen: 6.99, bodyWidth: 2.08, bodyHeight: 2.63, cogOffsetY: 0.38, intakeHeight: 1.44,
+    price: 34000, color: "#d8ceb4", accentColor: "#f0efe8", massKg: 3950, cargoSlots: 10, enclosedCargo: true,
+    bodyLen: 6.99, bodyWidth: 2.035, bodyHeight: 2.60, cogOffsetY: 0.34, intakeHeight: 1.44,
     fuelCapacity: 145, stockEngineId: "toyota_1hz_bus",
     compatibleEngines: ["toyota_1hz_bus", "toyota_1vd", "toyota_15b", "kamaz_740"],
     driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
     defaultFinalDrive: 4.56, defaultGears: [4.65, 2.72, 1.72, 1.15, 0.85],
-    wheelRadius: 0.42, wheelWidth: 0.28, restLength: 0.46, maxTravel: 0.36,
-    baseSpringK: 76000, baseDamperC: 8800, baseAntiRoll: 24000, maxSteerDeg: 40, brakeForce: 42000,
-    bedOffset: { x: 0, y: 1.05, z: -0.8 },
+    wheelRadius: 0.390, wheelWidth: 0.240, restLength: 0.46, maxTravel: 0.36,
+    baseSpringK: 76000, baseDamperC: 8800, baseAntiRoll: 24000, maxSteerDeg: 42, brakeForce: 42000,
+    bedOffset: { x: 0, y: 0.67, z: -1.05 },
     wheels: [
-      { id: "FL", x: -0.96, y: 0.22, z:  1.95, steer: true,  axle: "front" },
-      { id: "FR", x:  0.96, y: 0.22, z:  1.95, steer: true,  axle: "front" },
-      { id: "RL", x: -0.96, y: 0.22, z: -1.98, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.96, y: 0.22, z: -1.98, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.845, y: 0.22, z:  1.965, steer: true,  axle: "front" },
+      { id: "FR", x:  0.845, y: 0.22, z:  1.965, steer: true,  axle: "front" },
+      { id: "RL", x: -0.835, y: 0.22, z: -1.970, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.835, y: 0.22, z: -1.970, steer: false, axle: "rear"  }
     ],
-    desc: "Legendary Travolt Bis expedition minibus! Massive panoramic windows, 10-slot enclosed troop/cargo cabin & indestructible 4.2L inline-6 diesel!"
+    desc: "True 1:1 B50 Long-Wheelbase Commercial Minibus! 6,990 × 2,035 × 2,600 mm, 3,935 mm wheelbase, two-tone champagne-over-white livery, bi-fold passenger door, panoramic curtained coach cabin, roof escape hatch & indestructible 4.2L diesel!"
   },
   pzkpfw_140a4: {
     id: "pzkpfw_140a4", brand: "silver_directive", name: 'PzKpfw 140A4 "Schreckensfürst"', category: "68T Dev-Exclusive Gen 4.5/5 Breakthrough MBT",
@@ -1599,7 +1694,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 5.12, defaultGears: [5.40, 3.15, 1.98, 1.32, 1.00, 0.78],
     wheelRadius: 0.55, wheelWidth: 0.36, restLength: 0.58, maxTravel: 0.44,
     baseSpringK: 122000, baseDamperC: 13800, baseAntiRoll: 28000, maxSteerDeg: 35, brakeForce: 62000,
-    bedOffset: { x: 0, y: 1.15, z: -1.45 },
+    bedOffset: { x: 0, y: 0.96, z: -1.30 },
     wheels: [
       { id: "FL", x: -0.95, y: 0.20, z:  1.80, steer: true,  axle: "front" },
       { id: "FR", x:  0.95, y: 0.20, z:  1.80, steer: true,  axle: "front" },
@@ -1619,7 +1714,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 4.88, defaultGears: [5.20, 3.05, 1.92, 1.28, 1.00, 0.76],
     wheelRadius: 0.56, wheelWidth: 0.38, restLength: 0.60, maxTravel: 0.46,
     baseSpringK: 132000, baseDamperC: 14800, baseAntiRoll: 30000, maxSteerDeg: 36, brakeForce: 68000,
-    bedOffset: { x: 0, y: 1.15, z: -1.40 },
+    bedOffset: { x: 0, y: 0.98, z: -1.28 },
     wheels: [
       { id: "FL", x: -1.00, y: 0.20, z:  1.78, steer: true,  axle: "front" },
       { id: "FR", x:  1.00, y: 0.20, z:  1.78, steer: true,  axle: "front" },
@@ -1639,7 +1734,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 4.95, defaultGears: [5.30, 3.10, 1.95, 1.30, 1.00, 0.77],
     wheelRadius: 0.56, wheelWidth: 0.38, restLength: 0.58, maxTravel: 0.44,
     baseSpringK: 138000, baseDamperC: 15500, baseAntiRoll: 34000, maxSteerDeg: 35, brakeForce: 72000,
-    bedOffset: { x: 0, y: 1.15, z: -1.40 },
+    bedOffset: { x: 0, y: 0.96, z: -1.35 },
     wheels: [
       { id: "FL", x: -1.00, y: 0.20, z:  1.80, steer: true,  axle: "front" },
       { id: "FR", x:  1.00, y: 0.20, z:  1.80, steer: true,  axle: "front" },
@@ -1660,7 +1755,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 5.40, defaultGears: [6.40, 3.85, 2.35, 1.52, 1.05, 0.78],
     wheelRadius: 0.44, wheelWidth: 0.56, restLength: 0.52, maxTravel: 0.36,
     baseSpringK: 420000, baseDamperC: 48000, baseAntiRoll: 96000, maxSteerDeg: 30, brakeForce: 290000,
-    bedOffset: { x: 0, y: 1.50, z: -2.0 },
+    bedOffset: { x: 0, y: 1.63, z: -2.02 },
     wheels: [
       { id: "L1", x: -1.36, y: 0.14, z:  2.55, steer: false, axle: "front" },
       { id: "R1", x:  1.36, y: 0.14, z:  2.55, steer: false, axle: "front" },
@@ -1678,46 +1773,46 @@ KK.VEHICLES = {
     desc: "DT Trindad Harimau / Kaplan MT (7.0m × 3.2m × 2.9m, 31.5t). 711 HP Cat C13 diesel (70 km/h!), Cockerill 3105 105mm autoloader (5.0s reload!), 7.62mm MG, Smoke [G] & Hunter-Killer FLIR [Z]!"
   },
   toroferro_v10: {
-    id: "toroferro_v10", brand: "lamborghini", name: "Toroferro Tempesta V10", category: "Hyper-Performance Italian V10 Supercar",
+    id: "toroferro_v10", brand: "lamborghini", name: "Toroferro Tempesta EVO V10", category: "Hyper-Performance Italian V10 Supercar",
     suspensionType: "Carbon Pushrod Double-Wishbone + Active MagneRide",
-    price: 485000, color: "#ff6b00", accentColor: "#14161a", massKg: 1420, cargoSlots: 1, enclosedCargo: true,
+    price: 485000, color: "#4cd926", accentColor: "#14161a", massKg: 1422, cargoSlots: 1, enclosedCargo: true,
     rearEngine: true, agileSteer: true, wearMult: 2.35, repairCostMult: 3.6,
-    bodyLen: 4.54, bodyWidth: 1.98, bodyHeight: 1.34, cogOffsetY: -0.30, intakeHeight: 1.05,
+    bodyLen: 4.52, bodyWidth: 1.933, bodyHeight: 1.165, cogOffsetY: -0.32, intakeHeight: 0.92,
     fuelCapacity: 82, stockEngineId: "toro_v10",
     compatibleEngines: ["toro_v10", "toro_v12", "nissan_vr38", "porsche_f6_tt"],
     driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 3.85, defaultGears: [3.10, 2.22, 1.66, 1.28, 1.00, 0.80],
-    wheelRadius: 0.36, wheelWidth: 0.30, restLength: 0.34, maxTravel: 0.16,
-    baseSpringK: 48000, baseDamperC: 5400, baseAntiRoll: 24000, maxSteerDeg: 38, brakeForce: 29500, aeroDrag: 0.29,
-    bedOffset: { x: 0, y: 0.68, z: 1.35 },
+    wheelRadius: 0.340, wheelWidth: 0.275, restLength: 0.31, maxTravel: 0.14,
+    baseSpringK: 54000, baseDamperC: 6000, baseAntiRoll: 26000, maxSteerDeg: 38, brakeForce: 31500, aeroDrag: 0.29,
+    bedOffset: { x: 0, y: 0.20, z: 1.32 },
     wheels: [
-      { id: "FL", x: -0.88, y: 0.16, z:  1.34, steer: true,  axle: "front" },
-      { id: "FR", x:  0.88, y: 0.16, z:  1.34, steer: true,  axle: "front" },
-      { id: "RL", x: -0.92, y: 0.16, z: -1.32, steer: false, axle: "rear" },
-      { id: "RR", x:  0.92, y: 0.16, z: -1.32, steer: false, axle: "rear" }
+      { id: "FL", x: -0.825, y: 0.16, z:  1.335, steer: true,  axle: "front" },
+      { id: "FR", x:  0.825, y: 0.16, z:  1.335, steer: true,  axle: "front" },
+      { id: "RL", x: -0.825, y: 0.16, z: -1.285, steer: false, axle: "rear" },
+      { id: "RR", x:  0.825, y: 0.16, z: -1.285, steer: false, axle: "rear" }
     ],
-    desc: "640 HP / 9,000 RPM screaming 5.2L NA V10 wedge supercar with active AWD torque vectoring! Blisteringly fast & ear-shatteringly loud — WARNING: 2.35× exotic wear & 3.6× Italian repair bills!"
+    desc: "True 1:1 640 HP / 9,000 RPM 5.2L V10 Tempesta EVO! 4,520 × 1,933 × 1,165 mm, 2,620 mm wheelbase, Y-fin front aero bumper, double-Y LED DRLs, louvered V10 decklid, swan-neck track wing & high-mounted twin titanium cannons!"
   },
   toroferro_v12: {
-    id: "toroferro_v12", brand: "lamborghini", name: "Toroferro Apocalisse V12", category: "Apex Flagship Italian V12 Hypercar",
-    suspensionType: "Titanium F1 Pushrod Inboard + Active Aero Downforce",
-    price: 890000, color: "#a3e635", accentColor: "#111317", massKg: 1510, cargoSlots: 1, enclosedCargo: true,
+    id: "toroferro_v12", brand: "lamborghini", name: "Toroferro Apocalisse V12 SVJ", category: "Apex Flagship Italian V12 Hypercar",
+    suspensionType: "Titanium F1 Pushrod Inboard + ALA 2.0 Active Aero",
+    price: 890000, color: "#a89268", accentColor: "#111317", massKg: 1525, cargoSlots: 1, enclosedCargo: true,
     rearEngine: true, agileSteer: true, wearMult: 2.85, repairCostMult: 4.8,
-    bodyLen: 4.82, bodyWidth: 2.08, bodyHeight: 1.34, cogOffsetY: -0.32, intakeHeight: 1.02,
+    bodyLen: 4.943, bodyWidth: 2.098, bodyHeight: 1.136, cogOffsetY: -0.34, intakeHeight: 0.90,
     fuelCapacity: 90, stockEngineId: "toro_v12",
     compatibleEngines: ["toro_v12", "toro_v10", "nissan_vr38"],
     driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 3.72, defaultGears: [3.00, 2.15, 1.60, 1.22, 0.96, 0.75],
-    wheelRadius: 0.37, wheelWidth: 0.33, restLength: 0.33, maxTravel: 0.15,
-    baseSpringK: 54000, baseDamperC: 6000, baseAntiRoll: 28000, maxSteerDeg: 38, brakeForce: 34500, aeroDrag: 0.27,
-    bedOffset: { x: 0, y: 0.66, z: 1.45 },
+    wheelRadius: 0.355, wheelWidth: 0.310, restLength: 0.31, maxTravel: 0.14,
+    baseSpringK: 60000, baseDamperC: 6600, baseAntiRoll: 30000, maxSteerDeg: 38, brakeForce: 36000, aeroDrag: 0.27,
+    bedOffset: { x: 0, y: 0.19, z: 1.40 },
     wheels: [
-      { id: "FL", x: -0.92, y: 0.16, z:  1.42, steer: true,  axle: "front" },
-      { id: "FR", x:  0.92, y: 0.16, z:  1.42, steer: true,  axle: "front" },
-      { id: "RL", x: -0.96, y: 0.16, z: -1.40, steer: false, axle: "rear" },
-      { id: "RR", x:  0.96, y: 0.16, z: -1.40, steer: false, axle: "rear" }
+      { id: "FL", x: -0.885, y: 0.16, z:  1.385, steer: true,  axle: "front" },
+      { id: "FR", x:  0.885, y: 0.16, z:  1.385, steer: true,  axle: "front" },
+      { id: "RL", x: -0.885, y: 0.16, z: -1.315, steer: false, axle: "rear" },
+      { id: "RR", x:  0.885, y: 0.16, z: -1.315, steer: false, axle: "rear" }
     ],
-    desc: "860 HP / 9,400 RPM banshee 6.5L NA V12 flagship hypercar! Active AWD torque vectoring, 375+ km/h aero wedge & earth-shaking V12 shriek — WARNING: 2.85× exotic wear & 4.8× bankruptcy-tier repair bills!"
+    desc: "True 1:1 770+ HP 6.5L NA V12 Apocalisse SVJ! Ultra-wide 4,943 × 2,098 × 1,136 mm stealth wedge, twin nose nostril vents, ALA 2.0 3-pillar carbon rear wing, colossal side air intakes, triple-Y LED taillights, high twin exhausts & 6-fin carbon diffuser!"
   },
   nsx_typer: {
     id: "nsx_typer", brand: "hokura", name: "1991 Hokura AXL-R Type-R (NA1)", category: "Dev-Exclusive 1991 Mid-Engine VTEC Icon",
@@ -1731,7 +1826,7 @@ KK.VEHICLES = {
     defaultFinalDrive: 4.24, defaultGears: [3.07, 1.95, 1.40, 1.03, 0.77],
     wheelRadius: 0.31, wheelWidth: 0.24, restLength: 0.34, maxTravel: 0.22,
     baseSpringK: 42000, baseDamperC: 5000, baseAntiRoll: 19500, maxSteerDeg: 42, brakeForce: 30000, aeroDrag: 0.27,
-    bedOffset: { x: 0, y: 0.54, z: -1.72 },
+    bedOffset: { x: 0, y: 0.22, z: -1.86 },
     wheels: [
       { id: "FL", x: -0.755, y: 0.19, z:  1.31, steer: true,  axle: "front", radiusScale: 0.98 },
       { id: "FR", x:  0.755, y: 0.19, z:  1.31, steer: true,  axle: "front", radiusScale: 0.98 },
@@ -1745,14 +1840,14 @@ KK.VEHICLES = {
     suspensionType: "Low-Mount Forged Double-Wishbone + Carbon-Ceramic Brembos",
     price: 235000, color: "#565c66", accentColor: "#d91822", massKg: 1750, cargoSlots: 1, enclosedCargo: true,
     agileSteer: true,
-    bodyLen: 4.82, bodyWidth: 2.00, bodyHeight: 1.195, cogOffsetY: -0.26, intakeHeight: 0.88,
+    bodyLen: 4.82, bodyWidth: 2.00, bodyHeight: 1.195, cogOffsetY: -0.44, intakeHeight: 0.88,
     fuelCapacity: 80, stockEngineId: "toyota_g40e",
     compatibleEngines: ["toyota_g40e", "nissan_vr38", "toyota_2jz", "toro_v10", "toro_v12"],
     driveType: "4WD_PART", defaultDriveMode: "2H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
     defaultFinalDrive: 3.42, defaultGears: [4.25, 2.72, 1.92, 1.46, 1.16, 0.94, 0.78, 0.65],
-    wheelRadius: 0.35, wheelWidth: 0.29, restLength: 0.35, maxTravel: 0.22,
-    baseSpringK: 56000, baseDamperC: 6600, baseAntiRoll: 22500, maxSteerDeg: 44, brakeForce: 36500, aeroDrag: 0.28,
-    bedOffset: { x: 0, y: 0.56, z: -1.65 },
+    wheelRadius: 0.35, wheelWidth: 0.29, restLength: 0.35, maxTravel: 0.25,
+    baseSpringK: 62000, baseDamperC: 7800, baseAntiRoll: 36000, maxSteerDeg: 34, aeroDownforceCl: 1.15, brakeForce: 36500, aeroDrag: 0.28,
+    bedOffset: { x: 0, y: 0.24, z: -1.68 },
     wheels: [
       { id: "FL", x: -0.845, y: 0.23, z:  1.475, steer: true,  axle: "front", radiusScale: 0.99 },
       { id: "FR", x:  0.845, y: 0.23, z:  1.475, steer: true,  axle: "front", radiusScale: 0.99 },
@@ -2133,16 +2228,16 @@ KK.ACHIEVEMENTS = [
   { id: "air_baron",        cat: "Wealth",      name: "Aviation Baron",        icon: "🛩", xp: 500, cash: 25000, desc: "Own 3 or more aircraft in your Hangar." },
   { id: "millionaire",      cat: "Wealth",      name: "Savanna Tycoon",        icon: "💎", xp: 750, cash: 50000, desc: "Hold $1,000,000 or more in cash." },
   // v20.0 Oblast Pursuit Mayhem, Militsiya Pursuits, Heists & Survival (18 New Achievements!)
-  { id: "wanted_1",         cat: "Outlaw",      name: "Oblast Troublemaker",   icon: "🚨", xp: 120, cash: 2000,  desc: "Attract your first Soviet Militsiya Wanted Star (★)." },
-  { id: "wanted_3",         cat: "Outlaw",      name: "OMON Most Wanted",      icon: "🚓", xp: 260, cash: 6500,  desc: "Escalate to a 3-Star (★★★) OMON BTR-80 pursuit." },
-  { id: "wanted_5",         cat: "Outlaw",      name: "Public Enemy #1",       icon: "☠️", xp: 550, cash: 22000, desc: "Reach maximum 5-Star (★★★★★) heat and summon the Spetsnaz T-72B!" },
+  { id: "wanted_1",         cat: "Outlaw",      name: "Oblast Troublemaker",   icon: "🚨", xp: 120, cash: 2000,  desc: "Attract your first Soviet Militsiya Wanted Star (â˜…)." },
+  { id: "wanted_3",         cat: "Outlaw",      name: "OMON Most Wanted",      icon: "🚓", xp: 260, cash: 6500,  desc: "Escalate to a 3-Star (â˜…â˜…â˜…) OMON BTR-80 pursuit." },
+  { id: "wanted_5",         cat: "Outlaw",      name: "Public Enemy #1",       icon: "â˜ ️", xp: 550, cash: 22000, desc: "Reach maximum 5-Star (â˜…â˜…â˜…â˜…â˜…) heat and summon the Spetsnaz T-72B!" },
   { id: "escape_militia",   cat: "Outlaw",      name: "Ghost of the Oblast",   icon: "💨", xp: 240, cash: 7500,  desc: "Successfully outrun and evade an active Soviet Militsiya pursuit." },
   { id: "pay_n_spray",      cat: "Outlaw",      name: "Fresh Coat, New Identity",icon: "🎨", xp: 180, cash: 4000, desc: "Clear an active Wanted Level by respraying your car at a Town Garage." },
   { id: "first_holdup",     cat: "Outlaw",      name: "Armory Bandit",         icon: "💰", xp: 300, cash: 9000,  desc: "Complete a Village Armory Vault Holdup [H] and bag the cash." },
   { id: "heist_master",     cat: "Outlaw",      name: "Mastermind of Kamenka", icon: "🏦", xp: 620, cash: 28000, desc: "Complete 3 Village Armory Vault Holdups." },
   { id: "cop_breaker",      cat: "Combat",      name: "Cruiser Crusher",       icon: "💥", xp: 200, cash: 5000,  desc: "Disable a pursuing Soviet Militsiya Suzuki Jimny." },
   { id: "btr_killer",       cat: "Combat",      name: "BTR Buster",            icon: "🔥", xp: 360, cash: 14000, desc: "Destroy an armored OMON BTR-80 patrol vehicle." },
-  { id: "tank_duelist",     cat: "Combat",      name: "Spetsnaz Slayer",       icon: "🛡️", xp: 680, cash: 32000, desc: "Disable a 5-Star Spetsnaz T-72B Tank Interceptor!" },
+  { id: "tank_duelist",     cat: "Combat",      name: "Spetsnaz Slayer",       icon: "🛡ï¸", xp: 680, cash: 32000, desc: "Disable a 5-Star Spetsnaz T-72B Tank Interceptor!" },
   { id: "bounty_hunter",    cat: "Combat",      name: "Oblast Bounty Hunter",  icon: "🎯", xp: 340, cash: 12000, desc: "Claim a live Multiplayer Bounty on another driver." },
   { id: "pvp_marksman",     cat: "Combat",      name: "Duelist of the Steppe", icon: "⚔️", xp: 280, cash: 8500,  desc: "Eliminate another player in multiplayer combat." },
   { id: "insane_stunt",     cat: "Driving",     name: "Gravity Optional",      icon: "🚀", xp: 260, cash: 8000,  desc: "Land a massive 40m+ Insane Stunt Jump in any vehicle." },

@@ -43,7 +43,7 @@ const KK_SURFACE_TO_CODE = {
 };
 
 KK.World = class World {
-  constructor(scene, seed = 404911) {
+  constructor(scene, seed = 404911, deferred = false) {
     this.scene = scene;
     // IMMUTABLE terrain seed — NEVER changes mid-session so terrain meshes & physics NEVER desync!
     this.terrainSeed = 404911;
@@ -122,6 +122,12 @@ KK.World = class World {
     this._flattenGridCell = 500;
     this._fQueryStamp = 0;
 
+    if (!deferred) {
+      this._initSync();
+    }
+  }
+
+  _initSync() {
     this._snapPortsToRealShorelines();
     this._initMegaBridge();
     this._buildRoadNetwork();
@@ -153,6 +159,62 @@ KK.World = class World {
     this._buildSavannaHighwayInfrastructure();
     this._buildTropikaArchipelagoWorld();
     this._buildAirportsAndAirstrips();
+    this._extractBuildingColliders();
+    this._ensureAllStructuresFlattened();
+    this._initWorldDistanceCulling();
+    this.updateChunks(0, 0, true);
+  }
+
+  async initAsync(onProgress) {
+    const yieldFrame = () => new Promise((r) => requestAnimationFrame(r));
+    const report = async (pct, msg) => {
+      if (onProgress) onProgress(pct, msg);
+      await yieldFrame();
+    };
+    await report(10, "Survey & road/river network...");
+    this._snapPortsToRealShorelines();
+    this._initMegaBridge();
+    this._buildRoadNetwork();
+    this._buildGpCircuitSegments();
+    this._buildRiverNetwork();
+    this._computeTownAndLandmarkElevations();
+    this._initStructureFlattenZones();
+    this._initSharedAssets();
+
+    await report(24, "Constructing Oblast towns, bridges & rivers...");
+    this._buildTowns();
+    this._buildBridges();
+    this._buildRivers();
+    this._buildLandmarks();
+    this._buildTarmacDetails();
+
+    await report(38, "Generating ocean archipelago & mega-bridge...");
+    this._buildOceanAndFarIslands();
+    this._initAviationMacroTerrain();
+    this._initMegaBridgeStreamPool();
+    this.updateMegaBridgeStream(0, 0);
+
+    await report(52, "Building Zolotoy City metropolis...");
+    this._buildZolotoyMetropolis();
+
+    await report(64, "Constructing ports, refineries & Tropika islands...");
+    this._buildOceanPorts();
+    this._buildIslandSetpieces();
+    this._buildLighthouses();
+    this._buildSavannaRefineries();
+    this._buildTropikaPaddyfields();
+    this._buildTropikaBridgeRuins();
+    this._buildMegaBridgeCheckpoints();
+
+    await report(74, "Placing ruins, airstrips & savanna highways...");
+    this._buildMainlandGhostCities();
+    this._buildSite140SmugglerDock();
+    this._buildSavannaIronRing();
+    this._buildSavannaHighwayInfrastructure();
+    this._buildTropikaArchipelagoWorld();
+    this._buildAirportsAndAirstrips();
+
+    await report(82, "Baking colliders & initial terrain chunks...");
     this._extractBuildingColliders();
     this._ensureAllStructuresFlattened();
     this._initWorldDistanceCulling();
@@ -702,13 +764,12 @@ KK.World = class World {
     const rightZ = -dirX;
     const yaw = Math.atan2(dirX, dirZ);
 
-    // 1. Auto-find exact Mainland SW shoreline along +dir
+    // 1. Auto-find exact Mainland SW OUTER shoreline by scanning INWARD from the ocean (never trapped by coastal coves!)
     let shore0R = 45000;
-    let prevAbove = true;
-    for (let r = 24000; r <= 58000; r += 80) {
+    for (let r = 58000; r >= 22000; r -= 80) {
       const h = this._computeNaturalGroundHeight(isl0.cx + dirX * r, isl0.cz + dirZ * r);
-      if (prevAbove && h <= seaL + 2.5) {
-        let lo = Math.max(24000, r - 80), hi = r;
+      if (h > seaL + 2.5) {
+        let lo = r, hi = Math.min(58000, r + 80);
         for (let it = 0; it < 7; it++) {
           const mid = (lo + hi) * 0.5;
           if (this._computeNaturalGroundHeight(isl0.cx + dirX * mid, isl0.cz + dirZ * mid) > seaL + 2.5) lo = mid;
@@ -717,16 +778,14 @@ KK.World = class World {
         shore0R = lo;
         break;
       }
-      prevAbove = (h > seaL + 2.5);
     }
 
-    // 2. Auto-find exact Zolotoy Savanna NE shoreline marching from isl2 toward isl0 (-dir)
+    // 2. Auto-find exact Zolotoy Savanna NE OUTER shoreline scanning INWARD from the ocean!
     let shore2R = 14000;
-    prevAbove = true;
-    for (let r = 5000; r <= 24000; r += 80) {
+    for (let r = 24000; r >= 4500; r -= 80) {
       const h = this._computeNaturalGroundHeight(isl2.cx - dirX * r, isl2.cz - dirZ * r);
-      if (prevAbove && h <= seaL + 2.5) {
-        let lo = Math.max(5000, r - 80), hi = r;
+      if (h > seaL + 2.5) {
+        let lo = r, hi = Math.min(24000, r + 80);
         for (let it = 0; it < 7; it++) {
           const mid = (lo + hi) * 0.5;
           if (this._computeNaturalGroundHeight(isl2.cx - dirX * mid, isl2.cz - dirZ * mid) > seaL + 2.5) lo = mid;
@@ -735,7 +794,6 @@ KK.World = class World {
         shore2R = lo;
         break;
       }
-      prevAbove = (h > seaL + 2.5);
     }
 
     // Anchor both bridgeheads ~225m inland from shoreline so 260m approach causeways climb cleanly over dry coast to seaL+16m!
@@ -807,30 +865,30 @@ KK.World = class World {
 
     const dx = gx - mb.startX, dz = gz - mb.startZ;
     const alongDist = dx * mb.dirX + dz * mb.dirZ;
-    if (alongDist < -52.0 || alongDist > mb.totalLen + 52.0) return null;
+    if (alongDist < -85.0 || alongDist > mb.totalLen + 85.0) return null;
 
     const latOffset = dx * mb.rightX + dz * mb.rightZ;
     const absLat = Math.abs(latOffset);
-    if (absLat > mb.halfWidth + 28.0) return null;
+    if (absLat > mb.halfWidth + 36.0) return null;
 
-    const onDeck = (alongDist >= -1.5 && alongDist <= mb.totalLen + 1.5 && absLat <= mb.halfWidth + 0.35);
+    const onDeck = (alongDist >= -2.5 && alongDist <= mb.totalLen + 2.5 && absLat <= mb.halfWidth + 0.35);
     const onApproach = onDeck && (alongDist < mb.approachLen || alongDist > mb.totalLen - mb.approachLen);
     const deckY = this._megaBridgeDeckYAt(alongDist);
 
-    // Smooth coastal embankment blend right at both bridgehead ground joins (-52..+22 and totalLen-22..totalLen+52)
+    // Smooth wide coastal embankment blend at both bridgehead ground joins (-85..+36 and totalLen-36..totalLen+85)
     let embankmentBlend = 0;
     let embankmentY = mb.startGroundY;
-    if (alongDist < 22.0) {
+    if (alongDist < 36.0) {
       embankmentY = mb.startGroundY;
-      const uA = alongDist >= -8.0 ? Math.max(0, 1.0 - Math.max(0, alongDist) / 22.0) : Math.max(0, 1.0 - (-8.0 - alongDist) / 44.0);
-      const uL = absLat <= mb.halfWidth + 2.0 ? 1.0 : Math.max(0, 1.0 - (absLat - (mb.halfWidth + 2.0)) / 24.0);
+      const uA = alongDist >= -12.0 ? Math.max(0, 1.0 - Math.max(0, alongDist) / 36.0) : Math.max(0, 1.0 - (-12.0 - alongDist) / 73.0);
+      const uL = absLat <= mb.halfWidth + 3.0 ? 1.0 : Math.max(0, 1.0 - (absLat - (mb.halfWidth + 3.0)) / 32.0);
       const sA = uA * uA * (3 - 2 * uA), sL = uL * uL * (3 - 2 * uL);
       embankmentBlend = sA * sL;
-    } else if (alongDist > mb.totalLen - 22.0) {
+    } else if (alongDist > mb.totalLen - 36.0) {
       embankmentY = mb.endGroundY;
       const dEnd = mb.totalLen - alongDist;
-      const uA = dEnd >= -8.0 ? Math.max(0, 1.0 - Math.max(0, dEnd) / 22.0) : Math.max(0, 1.0 - (-8.0 - dEnd) / 44.0);
-      const uL = absLat <= mb.halfWidth + 2.0 ? 1.0 : Math.max(0, 1.0 - (absLat - (mb.halfWidth + 2.0)) / 24.0);
+      const uA = dEnd >= -12.0 ? Math.max(0, 1.0 - Math.max(0, dEnd) / 36.0) : Math.max(0, 1.0 - (-12.0 - dEnd) / 73.0);
+      const uL = absLat <= mb.halfWidth + 3.0 ? 1.0 : Math.max(0, 1.0 - (absLat - (mb.halfWidth + 3.0)) / 32.0);
       const sA = uA * uA * (3 - 2 * uA), sL = uL * uL * (3 - 2 * uL);
       embankmentBlend = sA * sL;
     }
@@ -1465,10 +1523,226 @@ KK.World = class World {
       }
     }
 
+    // 7. ACCESS ROADS TO ZOLOTOY GP CIRCUIT, ZOLOTOY NORDSCHLEIFE & TROPIKA JUNGLE RALLY STAGE
+    // Each access road intentionally stops 150m short of the racetrack perimeter so NPC traffic never spawns inside!
+    const tMar = KK.TOWNS[19], tSolGp = KK.TOWNS[17];
+    if (tMar) {
+      addSmoothRoad([
+        [tMar.x, tMar.z], [-63550, 65150], [-63180, 64320]
+      ], { width: 11.2, isModernHwy: true, priority: 2, subs: 5 });
+    }
+    if (tSolGp) {
+      addSmoothRoad([
+        [-64900, 61600], [-63900, 62150], [-63220, 62520]
+      ], { width: 10.6, isModernHwy: true, priority: 2, subs: 5 });
+    }
+    const tLog = KK.TOWNS[18];
+    if (tLog) {
+      addSmoothRoad([
+        [tLog.x, tLog.z], [-77650, 55000], [-76820, 54620]
+      ], { width: 10.5, isModernHwy: true, priority: 2, subs: 5 });
+    }
+    const tDanau = KK.TOWNS[16], tUjung = KK.TOWNS[25];
+    if (tDanau && tUjung) {
+      addSmoothRoad([
+        [tDanau.x, tDanau.z], [77350, 68750], [76620, 68320]
+      ], { width: 6.4, isDirtSpur: true, subs: 5 });
+      addSmoothRoad([
+        [tUjung.x, tUjung.z], [71650, 69450], [72220, 68850]
+      ], { width: 6.4, isDirtSpur: true, subs: 5 });
+    }
+
     this._bendRoadsAroundStructures();
+    this._snapRoadEndpoints();
     this._cleanRoadNetwork();
     this._computeRoadMiterNormals();
     this._buildRoadSpatialGrid();
+    this._snapBridgesToRoads();
+    this._detectRoadJunctions();
+  }
+
+  // Snap open branching road endpoints directly onto nearby main road centerlines
+  // so spur roads and bypasses NEVER stop short or miss their main highway after bending!
+  _snapRoadEndpoints() {
+    const segs = this.roadSegments;
+    if (!segs || segs.length < 2) return;
+    // Count endpoint degree per roadId to identify true open branch ends
+    const degMap = new Map();
+    const qk = (rid, x, z) => `${rid}_${Math.round(x * 0.5)}_${Math.round(z * 0.5)}`;
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (!s || s.isCityGrid) continue;
+      const k0 = qk(s.roadId, s.x0, s.z0);
+      const k1 = qk(s.roadId, s.x1, s.z1);
+      degMap.set(k0, (degMap.get(k0) || 0) + 1);
+      degMap.set(k1, (degMap.get(k1) || 0) + 1);
+    }
+    const maxSnapDist = 95.0;
+    const trySnap = (s, isEnd) => {
+      const px = isEnd ? s.x1 : s.x0;
+      const pz = isEnd ? s.z1 : s.z0;
+      // Don't snap endpoints that intentionally terminate inside a town center
+      for (let ti = 0; ti < KK.TOWNS.length; ti++) {
+        const tw = KK.TOWNS[ti];
+        if (Math.hypot(px - tw.x, pz - tw.z) < 48.0) return;
+      }
+      let bestDist = maxSnapDist, bestX = px, bestZ = pz;
+      for (let j = 0; j < segs.length; j++) {
+        const o = segs[j];
+        if (!o || o.roadId === s.roadId) continue;
+        if (px < o.minX - maxSnapDist || px > o.maxX + maxSnapDist || pz < o.minZ - maxSnapDist || pz > o.maxZ + maxSnapDist) continue;
+        const dx = o.x1 - o.x0, dz = o.z1 - o.z0;
+        const l2 = dx * dx + dz * dz;
+        if (l2 < 1.0) continue;
+        const t = Math.max(0, Math.min(1, ((px - o.x0) * dx + (pz - o.z0) * dz) / l2));
+        const cx = o.x0 + dx * t, cz = o.z0 + dz * t;
+        const d = Math.hypot(px - cx, pz - cz);
+        if (d < bestDist && d > 0.35) {
+          bestDist = d; bestX = cx; bestZ = cz;
+        }
+      }
+      if (bestDist < maxSnapDist) {
+        if (isEnd) { s.x1 = bestX; s.z1 = bestZ; } else { s.x0 = bestX; s.z0 = bestZ; }
+        s.minX = Math.min(s.x0, s.x1) - 45; s.maxX = Math.max(s.x0, s.x1) + 45;
+        s.minZ = Math.min(s.z0, s.z1) - 45; s.maxZ = Math.max(s.z0, s.z1) + 45;
+      }
+    };
+    for (let i = 0; i < segs.length; i++) {
+      const s = segs[i];
+      if (!s || s.isCityGrid) continue;
+      if (degMap.get(qk(s.roadId, s.x0, s.z0)) === 1) trySnap(s, false);
+      if (degMap.get(qk(s.roadId, s.x1, s.z1)) === 1) trySnap(s, true);
+    }
+  }
+
+  // Auto-snap every bridge in KK.BRIDGES squarely onto the nearest post-bent road centerline
+  // so no bridge ever sits off-axis or disconnected from its road ribbon!
+  _snapBridgesToRoads() {
+    if (!KK.BRIDGES || !this.roadSegments || this.roadSegments.length === 0) return;
+    const out = { dist: 999999, seg: null, cx: 0, cz: 0 };
+    for (let i = 0; i < KK.BRIDGES.length; i++) {
+      const br = KK.BRIDGES[i];
+      const r = this._getNearestRoadInto(br.x, br.z, out);
+      if (!r || !r.seg || r.dist > 550) continue;
+      const seg = r.seg;
+      const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
+      const len = Math.hypot(dx, dz);
+      if (len < 1.0) continue;
+      let segYaw = Math.atan2(dz, dx);
+      // Keep general orientation aligned with original bridge yaw
+      const dot = Math.cos(segYaw) * Math.cos(br.yaw || 0) + Math.sin(segYaw) * Math.sin(br.yaw || 0);
+      if (dot < 0) segYaw += Math.PI;
+      br.x = +r.cx.toFixed(1);
+      br.z = +r.cz.toFixed(1);
+      br.yaw = segYaw;
+      if (seg.width && br.width < seg.width + 0.5) {
+        br.width = +(seg.width + 0.6).toFixed(1);
+      }
+    }
+  }
+
+  // Auto-detect countryside & highway road intersections (BOTH true 2D segment crossings
+  // AND T-junction/Y-fork endpoints!) so ring-road crossings & highway branches blend cleanly!
+  _detectRoadJunctions() {
+    this.roadJunctions = [];
+    if (!this.roadSegments || this.roadSegments.length === 0) return;
+    const candidates = [];
+
+    // 1. Endpoint-to-endpoint / T-junction proximity detection
+    const cell = 36.0;
+    const buckets = new Map();
+    const putPt = (x, z, roadId, width, isModernHwy) => {
+      const ix = Math.floor(x / cell), iz = Math.floor(z / cell);
+      const key = `${ix},${iz}`;
+      let arr = buckets.get(key);
+      if (!arr) { arr = []; buckets.set(key, arr); }
+      arr.push({ x, z, roadId, width: width || 7.4, isModernHwy: !!isModernHwy });
+    };
+    for (let i = 0; i < this.roadSegments.length; i++) {
+      const s = this.roadSegments[i];
+      if (!s || s.isCityGrid) continue;
+      putPt(s.x0, s.z0, s.roadId, s.width, s.isModernHwy);
+      putPt(s.x1, s.z1, s.roadId, s.width, s.isModernHwy);
+    }
+    for (const arr of buckets.values()) {
+      if (arr.length < 2) continue;
+      for (let i = 0; i < arr.length; i++) {
+        const a = arr[i];
+        for (let j = i + 1; j < arr.length; j++) {
+          const b = arr[j];
+          if (a.roadId === b.roadId) continue;
+          if (Math.hypot(a.x - b.x, a.z - b.z) < 18.0) {
+            candidates.push({
+              x: (a.x + b.x) * 0.5,
+              z: (a.z + b.z) * 0.5,
+              r: Math.max(a.width, b.width) * 0.88 + 2.4,
+              isModernHwy: a.isModernHwy || b.isModernHwy
+            });
+          }
+        }
+      }
+    }
+
+    // 2. True 2D segment-to-segment crossing detection via _roadGrid (catches ALL Ring Road & highway crossings!)
+    if (this._roadGrid) {
+      const tested = new Set();
+      for (const segList of this._roadGrid.values()) {
+        if (!segList || segList.length < 2) continue;
+        for (let i = 0; i < segList.length; i++) {
+          const a = segList[i];
+          if (!a || a.isCityGrid) continue;
+          for (let j = i + 1; j < segList.length; j++) {
+            const b = segList[j];
+            if (!b || b.isCityGrid || a.roadId === b.roadId) continue;
+            // Quick AABB reject
+            if (a.maxX < b.minX || b.maxX < a.minX || a.maxZ < b.minZ || b.maxZ < a.minZ) continue;
+            const pairKey = a.roadId < b.roadId ? `${a.roadId}_${b.roadId}_${i}_${j}` : `${b.roadId}_${a.roadId}_${j}_${i}`;
+            if (tested.has(pairKey)) continue;
+            tested.add(pairKey);
+
+            // 2D line-segment intersection (ax0,az0)->(ax1,az1) vs (bx0,bz0)->(bx1,bz1)
+            const r1x = a.x1 - a.x0, r1z = a.z1 - a.z0;
+            const r2x = b.x1 - b.x0, r2z = b.z1 - b.z0;
+            const denom = r1x * r2z - r1z * r2x;
+            if (Math.abs(denom) < 1e-4) continue;
+            const qpx = b.x0 - a.x0, qpz = b.z0 - a.z0;
+            const t = (qpx * r2z - qpz * r2x) / denom;
+            const u = (qpx * r1z - qpz * r1x) / denom;
+            if (t >= -0.05 && t <= 1.05 && u >= -0.05 && u <= 1.05) {
+              const tc = Math.max(0, Math.min(1, t));
+              candidates.push({
+                x: a.x0 + r1x * tc,
+                z: a.z0 + r1z * tc,
+                r: Math.max(a.width || 7.4, b.width || 7.4) * 0.95 + 2.8,
+                isModernHwy: !!(a.isModernHwy || b.isModernHwy)
+              });
+            }
+          }
+        }
+      }
+    }
+
+    // Deduplicate nearby junction candidates and skip inside town plazas (r < 42m)
+    for (let i = 0; i < candidates.length; i++) {
+      const c = candidates[i];
+      let skip = false;
+      for (let ti = 0; ti < KK.TOWNS.length; ti++) {
+        const tw = KK.TOWNS[ti];
+        if (Math.hypot(c.x - tw.x, c.z - tw.z) < 42.0) { skip = true; break; }
+      }
+      if (skip) continue;
+      let merged = false;
+      for (let j = 0; j < this.roadJunctions.length; j++) {
+        const ex = this.roadJunctions[j];
+        if (Math.hypot(c.x - ex.x, c.z - ex.z) < 30.0) {
+          ex.r = Math.max(ex.r, c.r);
+          ex.isModernHwy = ex.isModernHwy || c.isModernHwy;
+          merged = true;
+          break;
+        }
+      }
+      if (!merged) this.roadJunctions.push(c);
+    }
   }
 
   // Stage 2: Smoothly bend non-city-grid roads around fixed major structures (landmarks, refineries, ghost cities, factories, airstrips)
@@ -1695,12 +1969,14 @@ KK.World = class World {
       const flip = (a.end === b.end) ? -1 : 1;
       nbX *= flip; nbZ *= flip;
       const dot = naX * nbX + naZ * nbZ;
-      if (dot < 0.35) continue; // Don't miter extreme hairpin switchbacks > 70 deg
+      if (dot < -0.25) continue; // Only skip near-180 deg U-reversals
       let mx = naX + nbX, mz = naZ + nbZ;
-      const ml = Math.hypot(mx, mz) || 1;
+      const ml = Math.hypot(mx, mz);
+      if (ml < 0.05) continue;
       mx /= ml; mz /= ml;
-      // Miter scale capped at 1.22x so road width stays visually constant around bends!
-      const miterScale = Math.min(1.22, 1.0 / Math.max(0.75, mx * naX + mz * naZ));
+      // Tight miter clamp (<= 1.18x) prevents sharp hairpins from warping or spiking outward!
+      const cosHalf = Math.max(0.84, mx * naX + mz * naZ);
+      const miterScale = Math.min(1.18, 1.0 / cosHalf);
       const fx = mx * miterScale, fz = mz * miterScale;
       if (a.end === 0) { a.s.nx0 = fx; a.s.nz0 = fz; } else { a.s.nx1 = fx; a.s.nz1 = fz; }
       if (b.end === 0) { b.s.nx0 = fx * flip; b.s.nz0 = fz * flip; } else { b.s.nx1 = fx * flip; b.s.nz1 = fz * flip; }
@@ -3228,83 +3504,9 @@ KK.World = class World {
     // ------------------------------------------------------------------------
     // 9. 40 UPGRADED AI CITY TRAFFIC VEHICLES (Ring Expressway + Cross & Diagonal Boulevards!)
     // ------------------------------------------------------------------------
+    // Legacy generic Zolotoy box-cars removed — real-model NPC traffic & Zolotoy Lambo Police
+    // now populate Zolotoy City cleanly in ai_entities.js!
     this.cityTraffic = [];
-    const carColors = [0xffbe0b, 0xe63946, 0x3a86ff, 0xf1faee, 0x2a9d8f, 0x8338ec, 0xfb5607, 0xadb5bd, 0x00b4d8, 0x52b788];
-    const geoWheelC = new THREE.CylinderGeometry(0.34, 0.34, 0.24, 6);
-    geoWheelC.rotateZ(Math.PI * 0.5);
-
-    for (let c = 0; c < 40; c++) {
-      const carGrp = new THREE.Group();
-      const style = c % 4; // 0=Luxury Sedan, 1=Zolotoy Taxi, 2=City Van, 3=Savanna SUV
-      const colHex = style === 1 ? 0xffc300 : carColors[c % carColors.length];
-      const cMat = new THREE.MeshStandardMaterial({ color: colHex, roughness: 0.36, metalness: 0.42 });
-      const bLen = style === 2 ? 4.9 : (style === 3 ? 4.65 : 4.45);
-      const bH   = style === 2 ? 1.55 : (style === 3 ? 0.94 : 0.72);
-      const body = new THREE.Mesh(new THREE.BoxGeometry(1.92, bH, bLen), cMat);
-      body.position.y = 0.34 + bH * 0.5; carGrp.add(body);
-      if (style !== 2) {
-        const cabLen = style === 3 ? 2.75 : 2.18;
-        const cabin = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.64, cabLen), cMat);
-        cabin.position.set(0, 0.34 + bH + 0.30, style === 3 ? -0.25 : -0.12); carGrp.add(cabin);
-        const glass = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.44, cabLen - 0.18), matDark);
-        glass.position.set(0, 0.34 + bH + 0.30, style === 3 ? -0.25 : -0.12); carGrp.add(glass);
-        if (style === 1) {
-          const taxiSign = new THREE.Mesh(new THREE.BoxGeometry(0.64, 0.22, 0.28), matAmberGlow);
-          taxiSign.position.set(0, 0.34 + bH + 0.72, -0.05); carGrp.add(taxiSign);
-        }
-      } else {
-        const vanWin = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.55, 1.5), matDark);
-        vanWin.position.set(0, 1.42, 1.35); carGrp.add(vanWin);
-      }
-      for (const wx of [-0.92, 0.92]) {
-        for (const wz of [-bLen * 0.32, bLen * 0.32]) {
-          const wh = new THREE.Mesh(geoWheelC, matDark);
-          wh.position.set(wx, 0.34, wz); carGrp.add(wh);
-        }
-      }
-      const hl = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.24, 0.12), matCarHL);
-      hl.position.set(0, 0.76, bLen * 0.5 + 0.03); carGrp.add(hl);
-      const tl = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.22, 0.12), matRedL);
-      tl.position.set(0, 0.76, -bLen * 0.5 - 0.03); carGrp.add(tl);
-      grp.add(carGrp);
-
-      if (c < 20) {
-        // 20 Ring Expressway Cruisers smoothly following the 6-lane curved Ring Road!
-        const dir = (c % 2 === 0) ? 1 : -1;
-        const laneRing = ringR + (dir > 0 ? (3.5 + (c % 4 < 2 ? 3.4 : 0)) : -(3.5 + (c % 4 < 2 ? 3.4 : 0)));
-        const maxSpd = 18.0 + (c % 5) * 3.2; // Brisk highway cruising (65..110 km/h)!
-        this.cityTraffic.push({
-          mesh: carGrp, mode: "ring", dir, ringRad: laneRing,
-          angle: (c / 20) * Math.PI * 2,
-          speed: maxSpd, curSpeed: maxSpd,
-          bumpCd: 0, gx: zc.cx, gz: zc.cz
-        });
-      } else if (c < 32) {
-        // 12 Grand Cross Boulevard Cruisers (N-S & E-W multi-lane, routing cleanly around Burj Roundabout!)
-        const isNS = (c % 2 === 0);
-        const dir = (c % 4 < 2) ? 1 : -1;
-        const laneOff = dir * (3.8 + ((c % 3 === 0) ? 3.6 : 0));
-        const maxSpd = 13.0 + (c % 4) * 2.6;
-        this.cityTraffic.push({
-          mesh: carGrp, mode: "boulevard", isNS, lane: 0, dir, laneOff,
-          pos: ((c - 20) % 2 === 0 ? 1 : -1) * (150 + ((c * 113) % 620)),
-          speed: maxSpd, curSpeed: maxSpd,
-          bumpCd: 0, gx: zc.cx, gz: zc.cz
-        });
-      } else {
-        // 8 Diagonal Grand Avenue Cruisers!
-        const diagIdx = (c - 32) % 4;
-        const dAng = Math.PI * 0.25 + diagIdx * Math.PI * 0.5;
-        const dir = (c % 2 === 0) ? 1 : -1;
-        const maxSpd = 14.0 + (c % 3) * 2.5;
-        this.cityTraffic.push({
-          mesh: carGrp, mode: "diag", diagAng: dAng, dir, laneOff: dir * 3.8,
-          pos: 145 + ((c * 91) % 490),
-          speed: maxSpd, curSpeed: maxSpd,
-          bumpCd: 0, gx: zc.cx, gz: zc.cz
-        });
-      }
-    }
 
     // ------------------------------------------------------------------------
     // 10. 48 ANIMATED SIDEWALK & PLAZA PEDESTRIANS (Scatter on car proximity / horn!)
@@ -5998,77 +6200,97 @@ KK.World = class World {
       sidewalk: makeMat("sidewalk", 0.86)
     };
 
-    // High-visibility 3D Pothole Crater Decal (100% synced to physical getPotholeDepth coordinates!)
+    // 3-Tier Depth-Varied Pothole Atlas (768x256: [0]=Shallow Cracked, [1]=Medium Gravel Crater, [2]=Deep Mud/Water Sinkhole)
     const pcv = document.createElement("canvas");
-    pcv.width = 256; pcv.height = 256;
+    pcv.width = 768; pcv.height = 256;
     const pctx = pcv.getContext("2d");
-    pctx.clearRect(0, 0, 256, 256);
-    // Jagged broken asphalt lip (brighter grey-tan rim so potholes stand out unmistakably from above!)
-    pctx.save();
-    pctx.translate(128, 128);
-    pctx.beginPath();
-    for (let i = 0; i < 20; i++) {
-      const a = (i / 20) * Math.PI * 2;
-      const r = 104 + Math.sin(i * 3.7) * 11 + Math.cos(i * 5.3) * 7;
-      if (i === 0) pctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else pctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    pctx.closePath();
-    pctx.fillStyle = "rgba(148, 138, 122, 0.92)";
-    pctx.fill();
-    pctx.strokeStyle = "rgba(18, 18, 20, 0.85)";
-    pctx.lineWidth = 4;
-    pctx.stroke();
+    pctx.clearRect(0, 0, 768, 256);
 
-    // Inner recessed dark crater wall & exposed gravel/mud pit
-    const grad = pctx.createRadialGradient(-8, -8, 12, 0, 0, 92);
-    grad.addColorStop(0.0, "rgba(28, 22, 16, 0.98)");
-    grad.addColorStop(0.45, "rgba(48, 36, 24, 0.96)");
-    grad.addColorStop(0.76, "rgba(16, 14, 13, 0.96)");
-    grad.addColorStop(1.0, "rgba(90, 82, 72, 0.0)");
-    pctx.beginPath();
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const r = 84 + Math.sin(i * 4.1 + 1.0) * 9;
-      if (i === 0) pctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else pctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    pctx.closePath();
-    pctx.fillStyle = grad;
-    pctx.fill();
-
-    // Radiating asphalt stress cracks around the pothole rim
-    pctx.strokeStyle = "rgba(15, 16, 18, 0.78)";
-    pctx.lineWidth = 2.5;
-    for (let c = 0; c < 7; c++) {
-      const a = (c / 7) * Math.PI * 2 + 0.3;
+    const drawJaggedLoop = (cx, cy, baseR, amp1, amp2, seedOff) => {
       pctx.beginPath();
-      pctx.moveTo(Math.cos(a) * 82, Math.sin(a) * 82);
-      pctx.lineTo(Math.cos(a + 0.08) * 106, Math.sin(a + 0.08) * 106);
-      pctx.lineTo(Math.cos(a - 0.05) * 122, Math.sin(a - 0.05) * 122);
+      for (let i = 0; i < 22; i++) {
+        const a = (i / 22) * Math.PI * 2;
+        const r = baseR + Math.sin(i * 3.7 + seedOff) * amp1 + Math.cos(i * 5.3 - seedOff) * amp2;
+        const x = cx + Math.cos(a) * r, y = cy + Math.sin(a) * r;
+        if (i === 0) pctx.moveTo(x, y); else pctx.lineTo(x, y);
+      }
+      pctx.closePath();
+    };
+
+    // --- TIER 0 (x=128): SHALLOW — Alligator-cracked / chipped surface patch ---
+    pctx.save();
+    drawJaggedLoop(128, 128, 92, 9, 6, 0.4);
+    const g0 = pctx.createRadialGradient(128, 128, 12, 128, 128, 102);
+    g0.addColorStop(0, "rgba(42,38,34,0.88)");
+    g0.addColorStop(0.62, "rgba(74,70,66,0.78)");
+    g0.addColorStop(0.88, "rgba(132,128,120,0.45)");
+    g0.addColorStop(1, "rgba(132,128,120,0)");
+    pctx.fillStyle = g0;
+    pctx.fill();
+    pctx.strokeStyle = "rgba(18,16,14,0.82)";
+    pctx.lineWidth = 2.4;
+    for (let c = 0; c < 9; c++) {
+      const a = c * 0.71 + 0.2;
+      pctx.beginPath();
+      pctx.moveTo(128 + Math.cos(a) * 10, 128 + Math.sin(a) * 10);
+      pctx.lineTo(128 + Math.cos(a + 0.14) * 54, 128 + Math.sin(a + 0.14) * 54);
+      pctx.lineTo(128 + Math.cos(a - 0.1) * 96, 128 + Math.sin(a - 0.1) * 96);
       pctx.stroke();
     }
     pctx.restore();
 
-    // Add bright inner rim highlight & crisp gravel pebbles in bottom so sunken 3D craters pop clearly!
+    // --- TIER 1 (x=384): MEDIUM — Broken asphalt rim + dark crushed gravel crater ---
     pctx.save();
-    pctx.translate(128, 128);
-    pctx.strokeStyle = "rgba(182, 172, 156, 0.95)";
-    pctx.lineWidth = 6;
-    pctx.beginPath();
-    for (let i = 0; i < 18; i++) {
-      const a = (i / 18) * Math.PI * 2;
-      const r = 90 + Math.sin(i * 4.1 + 1.0) * 8;
-      if (i === 0) pctx.moveTo(Math.cos(a) * r, Math.sin(a) * r);
-      else pctx.lineTo(Math.cos(a) * r, Math.sin(a) * r);
-    }
-    pctx.closePath();
+    drawJaggedLoop(384, 128, 104, 11, 7, 1.8);
+    pctx.fillStyle = "rgba(154,146,132,0.86)";
+    pctx.fill();
+    drawJaggedLoop(384, 128, 86, 10, 6, 1.8);
+    const g1 = pctx.createRadialGradient(384, 128, 10, 384, 128, 92);
+    g1.addColorStop(0, "rgba(22,18,14,0.96)");
+    g1.addColorStop(0.58, "rgba(46,38,30,0.94)");
+    g1.addColorStop(0.88, "rgba(76,66,54,0.88)");
+    g1.addColorStop(1, "rgba(110,102,92,0.5)");
+    pctx.fillStyle = g1;
+    pctx.fill();
+    pctx.strokeStyle = "rgba(16,14,12,0.85)";
+    pctx.lineWidth = 3.0;
     pctx.stroke();
-    // Gravel/rubble flecks inside crater pit
     for (let g = 0; g < 36; g++) {
-      const ga = g * 2.399, gr = (g / 36) * 58;
-      pctx.fillStyle = (g % 3 === 0) ? "rgba(120,108,92,0.85)" : "rgba(74,60,44,0.85)";
-      pctx.fillRect(Math.cos(ga) * gr - 3, Math.sin(ga) * gr - 2, 6, 4);
+      const ga = g * 2.399, gr = (g / 36) * 62;
+      pctx.fillStyle = (g % 3 === 0) ? "rgba(132,120,104,0.88)" : "rgba(68,54,40,0.88)";
+      pctx.fillRect(384 + Math.cos(ga) * gr - 3, 128 + Math.sin(ga) * gr - 2, 6, 4);
+    }
+    pctx.restore();
+
+    // --- TIER 2 (x=640): DEEP — Severe torn-asphalt Oblast sinkhole with muddy water pit ---
+    pctx.save();
+    drawJaggedLoop(640, 128, 112, 12, 8, 3.1);
+    pctx.fillStyle = "rgba(172,162,144,0.92)";
+    pctx.fill();
+    drawJaggedLoop(640, 128, 94, 11, 7, 3.1);
+    const g2 = pctx.createRadialGradient(640, 128, 6, 640, 128, 96);
+    g2.addColorStop(0, "rgba(12,18,24,0.98)");
+    g2.addColorStop(0.45, "rgba(28,34,38,0.96)");
+    g2.addColorStop(0.76, "rgba(62,46,30,0.95)");
+    g2.addColorStop(0.95, "rgba(118,108,94,0.90)");
+    g2.addColorStop(1, "rgba(118,108,94,0)");
+    pctx.fillStyle = g2;
+    pctx.fill();
+    pctx.strokeStyle = "rgba(10,10,12,0.92)";
+    pctx.lineWidth = 4.0;
+    pctx.stroke();
+    pctx.fillStyle = "rgba(125,172,205,0.32)";
+    pctx.beginPath();
+    pctx.ellipse(630, 118, 28, 16, -0.35, 0, Math.PI * 2);
+    pctx.fill();
+    pctx.strokeStyle = "rgba(22,20,18,0.85)";
+    pctx.lineWidth = 2.6;
+    for (let c = 0; c < 8; c++) {
+      const a = c * 0.785 + 0.15;
+      pctx.beginPath();
+      pctx.moveTo(640 + Math.cos(a) * 88, 128 + Math.sin(a) * 88);
+      pctx.lineTo(640 + Math.cos(a + 0.08) * 118, 128 + Math.sin(a + 0.08) * 118);
+      pctx.stroke();
     }
     pctx.restore();
 
@@ -6077,10 +6299,11 @@ KK.World = class World {
     this.matPotholeDecal = new THREE.MeshLambertMaterial({
       map: pTex,
       transparent: true,
-      alphaTest: 0.12,
+      alphaTest: 0.08,
+      depthWrite: false,
       polygonOffset: true,
-      polygonOffsetFactor: -8,
-      polygonOffsetUnits: -8
+      polygonOffsetFactor: -10,
+      polygonOffsetUnits: -10
     });
 
     // Clean Zolotoy City Asphalt Intersection Box Cap (hides clashing lane lines at urban crossings!)
@@ -6112,6 +6335,40 @@ KK.World = class World {
     });
     this.geoCityIntersection = new THREE.CircleGeometry(1.0, 24);
     this.geoCityIntersection.rotateX(-Math.PI * 0.5);
+
+    // Soft Feathered Countryside & Ring-Road Asphalt Junction Apron (NO hard circle rim or city stripes!)
+    const rjCv = document.createElement("canvas");
+    rjCv.width = 256; rjCv.height = 256;
+    const rjCtx = rjCv.getContext("2d");
+    rjCtx.clearRect(0, 0, 256, 256);
+    const rjGrad = rjCtx.createRadialGradient(128, 128, 42, 128, 128, 124);
+    rjGrad.addColorStop(0.0, "rgba(62, 64, 67, 0.98)");
+    rjGrad.addColorStop(0.62, "rgba(66, 67, 69, 0.94)");
+    rjGrad.addColorStop(0.84, "rgba(68, 68, 68, 0.45)");
+    rjGrad.addColorStop(1.0, "rgba(68, 68, 68, 0.0)");
+    rjCtx.fillStyle = rjGrad;
+    rjCtx.fillRect(0, 0, 256, 256);
+    let rjs = 7717;
+    const rjr = () => { rjs = (Math.imul(rjs, 1664525) + 1013904223) >>> 0; return rjs / 4294967296; };
+    for (let i = 0; i < 1400; i++) {
+      const a = rjr() * Math.PI * 2, rad = Math.sqrt(rjr()) * 98;
+      const v = 50 + Math.floor(rjr() * 28);
+      rjCtx.fillStyle = `rgba(${v},${v},${v - 2},0.35)`;
+      rjCtx.fillRect(128 + Math.cos(a) * rad, 128 + Math.sin(a) * rad, 2, 2);
+    }
+    rjCtx.strokeStyle = "rgba(38, 40, 42, 0.24)";
+    rjCtx.lineWidth = 10;
+    rjCtx.beginPath(); rjCtx.arc(128, 128, 56, 0, Math.PI * 2); rjCtx.stroke();
+    const rjTex = new THREE.CanvasTexture(rjCv);
+    rjTex.anisotropy = 2;
+    this.matRuralIntersection = new THREE.MeshLambertMaterial({
+      map: rjTex,
+      transparent: true,
+      depthWrite: false,
+      polygonOffset: true,
+      polygonOffsetFactor: -7,
+      polygonOffsetUnits: -7
+    });
 
     // Clean Town Square Asphalt Plaza Disc (eliminates ugly overlapping intersections in town centers!)
     const tcv = document.createElement("canvas");
@@ -6241,6 +6498,10 @@ KK.World = class World {
       const rc = this.getRiverChannel(t.x, t.z);
       if (rc.seg && rc.dist < 220) avgH = Math.max(avgH, rc.waterY + 2.6);
       t._baseH = avgH;
+      // Flatten a generous 124m dead-level plateau under EVERY village/town (fixes Desa Kabut & highland villages!)
+      if (!t.isMetro) {
+        this.registerStructureFlattenZone(t.x, t.z, 124, 240, avgH);
+      }
     }
 
     for (const lm of KK.LANDMARKS) {
@@ -6449,6 +6710,50 @@ KK.World = class World {
     if (added > 0 || !this._flattenGrid) {
       this._rebuildFlattenGrid();
     }
+
+    // UNIVERSAL FOUNDATION PLINTH SKIRTS (1 single InstancedMesh draw call!)
+    // Roots EVERY inland building/warehouse/cabin solidly into sloped terrain so zero structures ever float!
+    if (this.buildingColliders && this.buildingColliders.length > 0 && this.matConcrete) {
+      const plinthMats = [];
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < this.buildingColliders.length; i++) {
+        const b = this.buildingColliders[i];
+        if (!b || !Number.isFinite(b.yMin)) continue;
+        const lbl = b.label || "";
+        if (lbl.includes("Flyover") || lbl.includes("Bridge") || lbl.includes("GP ") || lbl.includes("Port") || lbl.includes("Pier") || lbl.includes("Crane") || lbl.includes("Tower") || lbl.includes("Gate") || lbl.includes("Arch")) continue;
+        const w = b.maxX - b.minX;
+        const d = b.maxZ - b.minZ;
+        if (w < 2.2 || d < 2.2 || w > 95 || d > 95) continue;
+        const cx = (b.minX + b.maxX) * 0.5;
+        const cz = (b.minZ + b.maxZ) * 0.5;
+        if (b.yMin < seaL + 1.5) continue;
+        // Check 4 footprint corners: if any corner sits above terrain by > 0.12m, add a 4.5m deep concrete foundation skirt!
+        const h1 = this.getBaseHeight(b.minX, b.minZ);
+        const h2 = this.getBaseHeight(b.maxX, b.minZ);
+        const h3 = this.getBaseHeight(b.minX, b.maxZ);
+        const h4 = this.getBaseHeight(b.maxX, b.maxZ);
+        const minCornerH = Math.min(h1, h2, h3, h4);
+        const drop = b.yMin - minCornerH;
+        if (drop > 0.12) {
+          const skirtH = Math.min(10.0, Math.max(2.6, drop + 1.8));
+          dummy.position.set(cx, b.yMin - skirtH * 0.5 + 0.12, cz);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(w + 0.28, skirtH, d + 0.28);
+          dummy.updateMatrix();
+          plinthMats.push(dummy.matrix.clone());
+        }
+      }
+      if (plinthMats.length > 0) {
+        const pGeo = new THREE.BoxGeometry(1, 1, 1);
+        const pInst = new THREE.InstancedMesh(pGeo, this.matConcrete, plinthMats.length);
+        for (let i = 0; i < plinthMats.length; i++) pInst.setMatrixAt(i, plinthMats[i]);
+        pInst.instanceMatrix.needsUpdate = true;
+        pInst.frustumCulled = false;
+        pInst.receiveShadow = true;
+        pInst.castShadow = false;
+        this.rootGroup.add(pInst);
+      }
+    }
   }
 
   _buildGpCircuitSegments() {
@@ -6503,13 +6808,14 @@ KK.World = class World {
         const ellR = Math.hypot(lx / tz.rx, lz / tz.rz);
         distFromTrack = Math.abs(ellR - 1.0) * ((tz.rx + tz.rz) * 0.5);
       }
-      const onSkidpad = tz.isGpCircuit ? (lx > -640 && lx < 580 && lz > -620 && lz < -335) : (Math.abs(lx) < 95 && Math.abs(lz) < 65);
+      const isZolGp = (tz.id === "zolotoy_gp_circuit");
+      const onSkidpad = isZolGp ? (lx > -640 && lx < 580 && lz > -620 && lz < -335) : (!tz.isGpCircuit && Math.abs(lx) < 95 && Math.abs(lz) < 65);
       const onAccess = !tz.isGpCircuit && (lx >= 0 && lx <= tz.rx + 18 && Math.abs(lz) <= 9.5);
       const onTrack = distFromTrack <= halfTrack;
       const onKerb = !onTrack && distFromTrack <= (halfTrack + 2.2);
-      const gpFlatApron = tz.isGpCircuit ? (halfTrack + 54.0) : (halfTrack + 2.0);
-      const gpBlendOuter = tz.isGpCircuit ? (halfTrack + 118.0) : (halfTrack + 36.0);
-      const inPaddockSkirt = tz.isGpCircuit && (lx > -720 && lx < 660 && lz > -700 && lz < -255);
+      const gpFlatApron = tz.isGpCircuit ? (halfTrack + (tz.isRallyTrack ? 28.0 : 54.0)) : (halfTrack + 2.0);
+      const gpBlendOuter = tz.isGpCircuit ? (halfTrack + (tz.isRallyTrack ? 78.0 : 118.0)) : (halfTrack + 36.0);
+      const inPaddockSkirt = isZolGp && (lx > -720 && lx < 660 && lz > -700 && lz < -255);
       const onShoulder = distFromTrack <= gpBlendOuter || inPaddockSkirt || (!tz.isGpCircuit && Math.abs(lx) < 135 && Math.abs(lz) < 105);
 
       if (onTrack || onKerb || onSkidpad || onAccess || onShoulder) {
@@ -6519,11 +6825,11 @@ KK.World = class World {
           const dTrack = Math.max(0, distFromTrack - gpFlatApron);
           const uT = Math.max(0, 1.0 - dTrack / Math.max(1.0, gpBlendOuter - gpFlatApron));
           let uS = 0;
-          if (tz.isGpCircuit) {
+          if (isZolGp) {
             const dxP = Math.max(0, Math.max(-640 - lx, lx - 580));
             const dzP = Math.max(0, Math.max(-620 - lz, lz - (-335)));
             uS = Math.max(0, 1.0 - Math.hypot(dxP, dzP) / 80.0);
-          } else {
+          } else if (!tz.isGpCircuit) {
             const dSkid = Math.max(Math.max(0, Math.abs(lx) - 95), Math.max(0, Math.abs(lz) - 65));
             uS = Math.max(0, 1.0 - dSkid / 40.0);
           }
@@ -6748,24 +7054,49 @@ KK.World = class World {
     return this._getNearestRoadInto(gx, gz, { dist: 999999, seg: null, cx: gx, cz: gz });
   }
 
-  getPotholeDepth(gx, gz, roadDist, seg) {
-    if (!seg || seg.isModernHwy || seg.isCityGrid || roadDist > seg.width * 0.65) return 0;
-    if (Math.hypot(gx, gz) < 75) return 0;
-    for (let ti = 0; ti < KK.TOWNS.length; ti++) {
-      const tw = KK.TOWNS[ti];
-      const dxT = gx - tw.x, dzT = gz - tw.z;
-      if (dxT < 58 && dxT > -58 && dzT < 58 && dzT > -58 && (dxT * dxT + dzT * dzT) < 3025) return 0;
-    }
-    const cell = 13.0;
-    const ix = Math.floor(gx / cell), iz = Math.floor(gz / cell);
+  // Shared single-source-of-truth pothole eligibility + geometry parameters
+  // Guarantees 100% pixel-accurate sync between 3D visual craters and wheel physics!
+  _getPotholeCellData(ix, iz) {
     const rnd = this.hash2(ix + 911, iz - 404);
-    if (rnd < 0.42) return 0;
+    if (rnd < 0.42) return null;
+    const cell = 13.0;
     const px = (ix + 0.25 + this.hash2(ix + 17, iz) * 0.5) * cell;
     const pz = (iz + 0.25 + this.hash2(ix, iz + 29) * 0.5) * cell;
+    if (px * px + pz * pz < 5625) return null; // < 75m from HQ
     const rad = 1.2 + this.hash2(ix + 7, iz + 13) * 1.45;
-    const d = Math.hypot(gx - px, gz - pz);
-    if (d >= rad) return 0;
-    return (0.20 + this.hash2(ix - 3, iz + 88) * 0.24) * (1 - (d / rad) * (d / rad));
+    const maxDepth = 0.20 + this.hash2(ix - 3, iz + 88) * 0.24;
+    return { px, pz, rad, maxDepth };
+  }
+
+  _isPotholeEligible(px, pz, hHint = null) {
+    const rChk = this._getNearestRoadInto(px, pz, this._roadOut);
+    if (!rChk.seg || rChk.seg.isModernHwy || rChk.seg.isCityGrid || rChk.dist > rChk.seg.width * 0.48) return false;
+    for (let ti = 0; ti < KK.TOWNS.length; ti++) {
+      const tw = KK.TOWNS[ti];
+      const dxT = px - tw.x, dzT = pz - tw.z;
+      if (dxT < 58 && dxT > -58 && dzT < 58 && dzT > -58 && (dxT * dxT + dzT * dzT) < 3025) return false;
+    }
+    const bHit = this.getBridgeInfo(px, pz);
+    if (bHit && (bHit.onDeck || bHit.abutmentBlend > 0.15)) return false;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const hP = hHint !== null ? hHint : this.getBaseHeight(px, pz);
+    if (hP < seaL + 0.6 || hP > 185) return false;
+    const bP = this.getBiomeWeights(px, pz);
+    if ((bP.arctic || 0) > 0.45) return false;
+    return true;
+  }
+
+  getPotholeDepth(gx, gz, roadDist, seg, hHint = null) {
+    if (seg && (seg.isModernHwy || seg.isCityGrid || roadDist > seg.width * 0.60)) return 0;
+    const cell = 13.0;
+    const ix = Math.floor(gx / cell), iz = Math.floor(gz / cell);
+    const data = this._getPotholeCellData(ix, iz);
+    if (!data) return 0;
+    const dx = gx - data.px, dz = gz - data.pz;
+    const dSq = dx * dx + dz * dz;
+    if (dSq >= data.rad * data.rad) return 0;
+    if (!this._isPotholeEligible(data.px, data.pz, hHint)) return 0;
+    return data.maxDepth * (1 - dSq / (data.rad * data.rad));
   }
 
   // Per-session bridge RNG strength roll (uses bridgeRngSeed ONLY — never touches terrain!)
@@ -6791,7 +7122,7 @@ KK.World = class World {
       const dx = gx - br.x, dz = gz - br.z;
       const halfL = br.length * 0.5;
       const halfW = br.width * 0.5;
-      const abutLen = 32.0;
+      const abutLen = 42.0;
       const latRavineMax = 112.0;
       // Generous radial bound so NEITHER abutment NOR ravine EVER gets clipped by a square box!
       const maxReach = Math.max(halfL + abutLen + 20.0, latRavineMax + 20.0);
@@ -6984,8 +7315,11 @@ KK.World = class World {
           }
 
           let potholeDepth = 0;
-          const P = chunk.potholeDepths;
-          if (P !== null) {
+          if (forVehicle && (surface === "asphalt" || surface === "bad_road")) {
+            // Exact analytical pothole evaluation (zero 4m vertex aliasing — 100% synced to 3D craters!)
+            potholeDepth = this.getPotholeDepth(gx, gz, 0, null, h);
+          } else if (chunk.potholeDepths !== null) {
+            const P = chunk.potholeDepths;
             const omu = 1 - u, omv = 1 - v;
             potholeDepth = (P[idxA] * omu * omv + P[idxD] * u * omv + P[idxB] * omu * v + P[idxC] * u * v) * 0.005;
           }
@@ -7252,14 +7586,19 @@ KK.World = class World {
       }
     }
 
-    // 2B. Smooth High-Grip Tarmac Proving Grounds (Zero potholes, glassy grip!)
+    // 2B. Smooth High-Grip Tarmac Proving Grounds & Tropika Gravel Rally Stage!
     const tarmac = this.getSmoothTarmacInfo(gx, gz);
     if (tarmac && (tarmac.onTrack || tarmac.onKerb)) {
-      h = tarmac.targetY;
+      // Match exact 3D race mesh height (+0.085 track / +0.13 kerb) so wheels sit 100% FLUSH on pavement!
+      h = tarmac.targetY + (tarmac.onKerb ? 0.13 : 0.085);
       potholeDepth = 0;
       mudDepth = 0;
       waterDepth = 0;
-      surface = tarmac.onKerb ? "kerb" : (tarmac.onCenterLine ? "tarmac_line" : "race_tarmac");
+      if (tarmac.zone && tarmac.zone.isRallyTrack) {
+        surface = tarmac.onKerb ? "kerb" : "gravel";
+      } else {
+        surface = tarmac.onKerb ? "kerb" : (tarmac.onCenterLine ? "tarmac_line" : "race_tarmac");
+      }
     }
 
     // 2B2. Buttons' Solid Rock Desert Mesa (Sandwyrm-Proof!)
@@ -7647,52 +7986,56 @@ KK.World = class World {
   }
 
   // ==========================================================================
-  // v18.2 GP TRAFFIC LIGHTS, TOP-5 LEADERBOARD CANVAS & CHECKPOINT HIGHLIGHTING
+  // v18.2 PER-TRACK TRAFFIC LIGHTS, TOP-5 LEADERBOARD CANVAS & CHECKPOINTS
   // ==========================================================================
-  updateGpTrafficLights(secInMin) {
-    if (!this.gpStartLightMats || this.gpStartLightMats.length < 5) return;
+  updateGpTrafficLights(secInMin, tz = null) {
+    const mats = (tz && tz._startLightMats) ? tz._startLightMats : this.gpStartLightMats;
+    if (!mats || mats.length < 5) return;
     const isGreen = (secInMin >= 50.0);
     const inSeq = (secInMin >= 45.0 && secInMin < 50.0);
     const litCount = inSeq ? Math.min(5, Math.floor(secInMin - 45.0) + 1) : 5;
     for (let i = 0; i < 5; i++) {
-      if (isGreen) this.gpStartLightMats[i].color.setHex(0x22ff55);
-      else if (inSeq) this.gpStartLightMats[i].color.setHex(i < litCount ? 0xff1e2a : 0x2b1214);
-      else this.gpStartLightMats[i].color.setHex(0xaa161c);
+      if (isGreen) mats[i].color.setHex(0x22ff55);
+      else if (inSeq) mats[i].color.setHex(i < litCount ? 0xff1e2a : 0x2b1214);
+      else mats[i].color.setHex(0xaa161c);
     }
   }
 
-  updateGpCheckpointColors(nextCpIdx, lapActive) {
-    if (!this.gpCheckpointMats) return;
-    for (let i = 0; i < this.gpCheckpointMats.length; i++) {
-      if (!lapActive) this.gpCheckpointMats[i].color.setHex(0x00c8e6);
-      else if (i < nextCpIdx) this.gpCheckpointMats[i].color.setHex(0x22ff55);
-      else if (i === nextCpIdx) this.gpCheckpointMats[i].color.setHex(0xffd166);
-      else this.gpCheckpointMats[i].color.setHex(0x0088aa);
+  updateGpCheckpointColors(nextCpIdx, lapActive, tz = null) {
+    const mats = (tz && tz._checkpointMats) ? tz._checkpointMats : this.gpCheckpointMats;
+    if (!mats) return;
+    for (let i = 0; i < mats.length; i++) {
+      if (!lapActive) mats[i].color.setHex(0x00c8e6);
+      else if (i < nextCpIdx) mats[i].color.setHex(0x22ff55);
+      else if (i === nextCpIdx) mats[i].color.setHex(0xffd166);
+      else mats[i].color.setHex(0x0088aa);
     }
   }
 
-  updateGpLeaderboard(entries = [], lightStatus = "RED — WAIT FOR GREEN") {
-    if (!this.gpLeaderboard) return;
+  updateGpLeaderboard(entries = [], lightStatus = "RED — WAIT FOR GREEN", tz = null) {
+    const lb = (tz && tz._leaderboard) ? tz._leaderboard : this.gpLeaderboard;
+    if (!lb) return;
     const key = lightStatus + "|" + (entries || []).map((e) => `${e.callsign}:${e.carName}:${e.timeSec}`).join(",");
-    if (this.gpLeaderboard.lastKey === key) return;
-    this.gpLeaderboard.lastKey = key;
+    if (lb.lastKey === key) return;
+    lb.lastKey = key;
 
-    const cv = this.gpLeaderboard.canvas;
+    const cv = lb.canvas;
     const ctx = cv.getContext("2d");
     const W = cv.width, H = cv.height;
 
     ctx.fillStyle = "#0a0f17";
     ctx.fillRect(0, 0, W, H);
-    ctx.strokeStyle = "#e63946";
+    ctx.strokeStyle = (tz && tz.isRallyTrack) ? "#f97316" : "#e63946";
     ctx.lineWidth = 10;
     ctx.strokeRect(6, 6, W - 12, H - 12);
 
     ctx.fillStyle = "#161f2e";
     ctx.fillRect(14, 14, W - 28, 76);
     ctx.fillStyle = "#ffd166";
-    ctx.font = "900 34px monospace";
+    ctx.font = "900 30px monospace";
     ctx.textAlign = "left";
-    ctx.fillText("🏁 ZOLOTOY GP — TOP 5 LAP TIMES", 32, 62);
+    const titleStr = (lb.title || "ZOLOTOY GP").toUpperCase();
+    ctx.fillText(`🏁 ${titleStr} — TOP 5`, 32, 62);
 
     const isGrn = lightStatus.indexOf("GREEN") >= 0;
     ctx.fillStyle = isGrn ? "#16a34a" : "#b91c1c";
@@ -7747,7 +8090,7 @@ KK.World = class World {
         ctx.fillText("--:--.--", W - 36, y - 5);
       }
     }
-    this.gpLeaderboard.tex.needsUpdate = true;
+    lb.tex.needsUpdate = true;
   }
 
   // ==========================================================================
@@ -8296,27 +8639,45 @@ KK.World = class World {
           const S = gp.samples;
           const N = S.length;
 
-          // Procedural Race Tarmac Texture (256x256, fine dark tarmac + rubbered racing groove + white track-limit lines)
+          // Procedural Track Texture: Compacted Red-Clay Gravel for Rally Tracks, or Fine Dark FIA Race Tarmac!
           const rcv = document.createElement("canvas");
           rcv.width = 256; rcv.height = 256;
           const rctx = rcv.getContext("2d");
-          rctx.fillStyle = "#1d2026";
-          rctx.fillRect(0, 0, 256, 256);
-          let rsd = 5151;
+          let rsd = tz.isRallyTrack ? 8191 : 5151;
           const rrnd = () => { rsd = (Math.imul(rsd, 1664525) + 1013904223) >>> 0; return rsd / 4294967296; };
-          for (let i = 0; i < 2400; i++) {
-            const v = 24 + Math.floor(rrnd() * 20);
-            rctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
-            rctx.fillRect(rrnd() * 256, rrnd() * 256, 2, 2);
+          if (tz.isRallyTrack) {
+            rctx.fillStyle = "#7c5236";
+            rctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 2800; i++) {
+              const d = Math.floor(rrnd() * 34) - 17;
+              rctx.fillStyle = `rgb(${124 + d},${82 + d},${54 + Math.floor(d * 0.7)})`;
+              rctx.fillRect(rrnd() * 256, rrnd() * 256, 3, 2);
+            }
+            // Twin swept rally gravel tire ruts
+            rctx.fillStyle = "rgba(56,34,20,0.42)";
+            rctx.fillRect(54, 0, 38, 256);
+            rctx.fillRect(164, 0, 38, 256);
+            // High-visibility rally orange/white verge strips
+            rctx.fillStyle = "#fb923c";
+            rctx.fillRect(4, 0, 6, 256);
+            rctx.fillRect(246, 0, 6, 256);
+          } else {
+            rctx.fillStyle = "#1d2026";
+            rctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 2400; i++) {
+              const v = 24 + Math.floor(rrnd() * 20);
+              rctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+              rctx.fillRect(rrnd() * 256, rrnd() * 256, 2, 2);
+            }
+            // Subtle rubbered racing lines
+            rctx.fillStyle = "rgba(8,10,14,0.34)";
+            rctx.fillRect(58, 0, 34, 256);
+            rctx.fillRect(164, 0, 34, 256);
+            // Crisp FIA white track-limit lines on both outer edges
+            rctx.fillStyle = "#f1f5f9";
+            rctx.fillRect(6, 0, 7, 256);
+            rctx.fillRect(243, 0, 7, 256);
           }
-          // Subtle rubbered racing lines
-          rctx.fillStyle = "rgba(8,10,14,0.34)";
-          rctx.fillRect(58, 0, 34, 256);
-          rctx.fillRect(164, 0, 34, 256);
-          // Crisp FIA white track-limit lines on both outer edges
-          rctx.fillStyle = "#f1f5f9";
-          rctx.fillRect(6, 0, 7, 256);
-          rctx.fillRect(243, 0, 7, 256);
           const raceTex = new THREE.CanvasTexture(rcv);
           raceTex.wrapS = raceTex.wrapT = THREE.RepeatWrapping;
           raceTex.anisotropy = 2;
@@ -8441,6 +8802,17 @@ KK.World = class World {
           tz.startDirX = wDirX;
           tz.startDirZ = wDirZ;
           tz.startYaw = Math.atan2(wDirX, wDirZ);
+          // Export world-space centerline spline samples for live 3D racetrack direction arrow!
+          if (gp && gp.samples && gp.samples.length > 4) {
+            tz.navPts = [];
+            for (let si = 0; si < gp.samples.length; si++) {
+              const sp = gp.samples[si];
+              tz.navPts.push({
+                x: tz.cx + sp[0] * cw - sp[1] * sw,
+                z: tz.cz + sp[0] * sw + sp[1] * cw
+              });
+            }
+          }
         }
 
         const sfGrp = new THREE.Group();
@@ -8461,7 +8833,8 @@ KK.World = class World {
         topCyanBar.position.set(0, 12.0, 0); sfGrp.add(topCyanBar);
 
         // v18.2 5 Dynamic GP Traffic Light Pods (60s cycle: RED -> 5s F1 sequence -> 10s GREEN!)
-        this.gpStartLightMats = [];
+        tz._startLightMats = [];
+        this.gpStartLightMats = tz._startLightMats;
         for (let li = 0; li < 5; li++) {
           const lzPod = -6.4 + li * 3.2;
           const pod = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.85, 1.12), matDarkGP);
@@ -8482,6 +8855,19 @@ KK.World = class World {
             sq.position.set(-0.55 + cj * 1.1, 0.105, -9.0 + ci * 2.0);
             sfGrp.add(sq);
           }
+        }
+        // Bold Painted Start-Line Direction Chevrons (>>>) on the track surface pointing in exact race direction (+X)!
+        const matRaceDirArrow = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+        for (const ax of [-6.5, 6.0, 12.5, 19.0]) {
+          // Two angled chevron wings meeting at (ax + 1.8, 0) pointing straight along +X
+          const wingL = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.045, 0.85), matRaceDirArrow);
+          wingL.position.set(ax, 0.112, -1.35);
+          wingL.rotation.y = -0.62;
+          sfGrp.add(wingL);
+          const wingR = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.045, 0.85), matRaceDirArrow);
+          wingR.position.set(ax, 0.112, 1.35);
+          wingR.rotation.y = 0.62;
+          sfGrp.add(wingR);
         }
         // 12 Staggered F1 Starting Grid Boxes behind Start/Finish Line
         for (let gSlot = 0; gSlot < 12; gSlot++) {
@@ -8595,11 +8981,17 @@ KK.World = class World {
           const cwG = Math.cos(tz.yaw || 0), swG = Math.sin(tz.yaw || 0);
           const pLocX = (sfX + sfTx * 30 + sfNx * pitIn) - sfNx * 7.2;
           const pLocZ = (sfZ + sfTz * 30 + sfNz * pitIn) - sfNz * 7.2;
-          this.gpGaragePos = {
+          if (!this.gpGarages) this.gpGarages = [];
+          const garEntry = {
+            trackId: tz.id,
             x: tz.cx + pLocX * cwG - pLocZ * swG,
             z: tz.cz + pLocX * swG + pLocZ * cwG,
-            name: "Zolotoy GP Paddock Garage & Car Wash"
+            name: `${tz.name || "Racetrack"} Pit Garage`
           };
+          this.gpGarages.push(garEntry);
+          tz.garageX = garEntry.x;
+          tz.garageZ = garEntry.z;
+          this.gpGaragePos = garEntry;
         }
 
         // v18.2 SOLID COLLIDERS FOR ALL GP RACETRACK BUILDINGS, GRANDSTANDS, PIT WALL, TOWER & GANTRY PILLARS!
@@ -8662,17 +9054,20 @@ KK.World = class World {
           lbBack.position.set(0, 10.8, -0.50); lbBack.rotation.y = Math.PI; lbGrp.add(lbBack);
           tGrp.add(lbGrp);
           addGpBox(lbX, lbZ, 18.0, 1.6, 16.0, sfRotY, "GP Leaderboard Tower");
-          this.gpLeaderboard = { canvas: lbCanvas, tex: lbTex, lastKey: "" };
-          this.updateGpLeaderboard([], "RED — WAIT FOR GREEN");
+          const shortTrackTitle = tz.isRallyTrack ? "TROPIKA RALLY" : (tz.isNordschleife ? "ZOLOTOY RING" : "ZOLOTOY GP");
+          tz._leaderboard = { canvas: lbCanvas, tex: lbTex, lastKey: "", title: shortTrackTitle };
+          this.gpLeaderboard = tz._leaderboard;
+          this.updateGpLeaderboard([], "RED — WAIT FOR GREEN", tz);
         }
 
-        // 8 Sequential Anti-Cheat Checkpoints around the 5.6 km GP Spline
+        // 8 Sequential Anti-Cheat Checkpoints around each Circuit Spline
         if (gp && gp.samples && gp.samples.length >= 24) {
           const S = gp.samples;
           const N = S.length;
           const cwC = Math.cos(tz.yaw || 0), swC = Math.sin(tz.yaw || 0);
           tz.checkpoints = [];
-          this.gpCheckpointMats = [];
+          tz._checkpointMats = [];
+          this.gpCheckpointMats = tz._checkpointMats;
           const cpCount = 8;
           for (let ci = 0; ci < cpCount; ci++) {
             const sIdx = Math.floor(((ci + 1) / (cpCount + 1)) * N) % N;
@@ -9569,9 +9964,13 @@ KK.World = class World {
       // 2. Advance the active chunk build by ~520 vertices (within 2.6ms frame budget!)
       if (this._activeChunkBuild) {
         if (!this._chunkNeeded.has(this._activeChunkBuild.key) || this.chunks.has(this._activeChunkBuild.key)) {
-          // Player moved past before completion — recycle geometry cleanly!
-          if (this._activeChunkBuild.geo && this._chunkGeoPool && this._chunkGeoPool.length < 32) {
-            this._chunkGeoPool.push(this._activeChunkBuild.geo);
+          // Player moved past before completion — recycle or dispose geometry cleanly!
+          if (this._activeChunkBuild.geo) {
+            if (this._chunkGeoPool && this._chunkGeoPool.length < 32) {
+              this._chunkGeoPool.push(this._activeChunkBuild.geo);
+            } else {
+              this._activeChunkBuild.geo.dispose();
+            }
           }
           this._activeChunkBuild = null;
         } else {
@@ -9950,8 +10349,11 @@ KK.World = class World {
     };
 
     // Winding order (0,1,2) & (1,3,2) produces UPWARD (+Y) normals in Three.js right-handed space!
-    const pushQuadC = (bk, x0L, y0L, z0L, x0R, y0R, z0R, x1L, y1L, z1L, x1R, y1R, z1R, v0, v1, r, g, b) => {
+    const pushQuadC = (bk, x0L, y0L, z0L, x0R, y0R, z0R, x1L, y1L, z1L, x1R, y1R, z1R, v0, v1, r0, g0, b0, r1, g1, b1) => {
       const base = bk.pos.length / 3;
+      const cr1 = r1 !== undefined ? r1 : r0;
+      const cg1 = g1 !== undefined ? g1 : g0;
+      const cb1 = b1 !== undefined ? b1 : b0;
       bk.pos.push(
         x0L, y0L, z0L,
         x0R, y0R, z0R,
@@ -9959,33 +10361,40 @@ KK.World = class World {
         x1R, y1R, z1R
       );
       bk.uv.push(0, v0, 1, v0, 0, v1, 1, v1);
-      bk.col.push(r, g, b, r, g, b, r, g, b, r, g, b);
+      bk.col.push(r0, g0, b0, r0, g0, b0, cr1, cg1, cb1, cr1, cg1, cb1);
       bk.idx.push(base, base + 1, base + 2, base + 1, base + 3, base + 2);
     };
 
-    // Fast single-pass environment tint using already-computed local biome weights!
+    // Gradual biome-border road tinting so asphalt smoothly frosts/dusts/muddies when crossing regions!
     const envTint = (bw, hVal, variant, outRgb) => {
       let r = 1.0, g = 1.0, b = 1.0;
       if (variant === "pothole" || variant === "smooth" || variant === "smooth4" || variant === "smooth6") {
         const snowF = Math.max(
-          Math.max(0, Math.min(1, (hVal - 140) / 45)),
-          Math.max(0, Math.min(1, ((bw.arctic || 0) - 0.18) / 0.27))
+          Math.max(0, Math.min(1, (hVal - 130) / 55)),
+          Math.max(0, Math.min(1, ((bw.arctic || 0) - 0.10) / 0.35))
         );
-        if (snowF > 0.01) { r += snowF * 0.34; g += snowF * 0.38; b += snowF * 0.44; }
-        const sandF = Math.max(0, Math.min(1, ((bw.desert || 0) - 0.20) / 0.26));
-        if (sandF > 0.01) { r += sandF * 0.24; g += sandF * 0.12; b -= sandF * 0.14; }
-        const volcF = Math.max(0, Math.min(1, ((bw.volcanic || 0) - 0.20) / 0.26));
-        if (volcF > 0.01) { r -= volcF * 0.22; g -= volcF * 0.24; b -= volcF * 0.24; }
+        if (snowF > 0.01) { r += snowF * 0.42; g += snowF * 0.46; b += snowF * 0.52; }
+        const sandF = Math.max(0, Math.min(1, ((bw.desert || 0) - 0.12) / 0.34));
+        if (sandF > 0.01) { r += sandF * 0.32; g += sandF * 0.16; b -= sandF * 0.18; }
+        const volcF = Math.max(0, Math.min(1, ((bw.volcanic || 0) - 0.12) / 0.34));
+        if (volcF > 0.01) { r -= volcF * 0.28; g -= volcF * 0.30; b -= volcF * 0.30; }
+        const tropF = Math.max(0, Math.min(1, ((bw.tropical || 0) - 0.12) / 0.33));
+        if (tropF > 0.01) { r += tropF * 0.12; g -= tropF * 0.08; b -= tropF * 0.16; }
       } else if (variant === "snow") {
-        const meltF = Math.max(0, Math.min(1, (208 - hVal) / 23)) * (1.0 - Math.min(1, (bw.arctic || 0) * 2.0));
-        if (meltF > 0.01) { r -= meltF * 0.18; g -= meltF * 0.16; b -= meltF * 0.14; }
+        const meltF = Math.max(0, Math.min(1, (210 - hVal) / 28)) * (1.0 - Math.min(1, Math.max(0, ((bw.arctic || 0) - 0.40) / 0.25)));
+        if (meltF > 0.01) { r -= meltF * 0.24; g -= meltF * 0.22; b -= meltF * 0.19; }
       } else if (variant === "dirt") {
-        const volcF = Math.max(0, Math.min(1, ((bw.volcanic || 0) - 0.30) / 0.30));
-        if (volcF > 0.01) { r -= volcF * 0.35; g -= volcF * 0.34; b -= volcF * 0.32; }
+        const volcF = Math.max(0, Math.min(1, ((bw.volcanic || 0) - 0.22) / 0.34));
+        if (volcF > 0.01) { r -= volcF * 0.38; g -= volcF * 0.36; b -= volcF * 0.34; }
+        const edgeFade = Math.max(0, Math.min(1, 1.0 - Math.max((bw.desert || 0), (bw.volcanic || 0)) / 0.58));
+        if (edgeFade > 0.01) { r -= edgeFade * 0.14; g -= edgeFade * 0.10; b += edgeFade * 0.06; }
+      } else if (variant === "bad") {
+        const tropEdge = Math.max(0, Math.min(1, 1.0 - (bw.tropical || 0) / 0.58));
+        if (tropEdge > 0.01) { r -= tropEdge * 0.06; g += tropEdge * 0.04; b += tropEdge * 0.08; }
       }
-      outRgb[0] = Math.max(0.55, Math.min(1.42, r));
-      outRgb[1] = Math.max(0.55, Math.min(1.42, g));
-      outRgb[2] = Math.max(0.55, Math.min(1.42, b));
+      outRgb[0] = Math.max(0.50, Math.min(1.48, r));
+      outRgb[1] = Math.max(0.50, Math.min(1.48, g));
+      outRgb[2] = Math.max(0.50, Math.min(1.48, b));
     };
 
     const pickLocalVariant = (s, roadW, bLoc, gx, gz, hVal) => {
@@ -10000,7 +10409,17 @@ KK.World = class World {
 
     const zc = KK.ZOLOTOY_CITY;
     const rgb = [1, 1, 1];
+    const rgb1 = [1, 1, 1];
     const inZolZone = !!(zc && startX + size > zc.cx - 980 && startX < zc.cx + 980 && startZ + size > zc.cz - 980 && startZ < zc.cz + 980);
+    const nearJunctions = [];
+    if (this.roadJunctions && this.roadJunctions.length > 0) {
+      for (let ji = 0; ji < this.roadJunctions.length; ji++) {
+        const jn = this.roadJunctions[ji];
+        if (jn.x >= startX - 24 && jn.x <= startX + size + 24 && jn.z >= startZ - 24 && jn.z <= startZ + size + 24) {
+          nearJunctions.push(jn);
+        }
+      }
+    }
 
     for (let si = 0; si < roadSubset.length; si++) {
       const s = roadSubset[si];
@@ -10025,9 +10444,10 @@ KK.World = class World {
 
       const swBk = buckets.sidewalk;
       const uvScale = 1.0 / 12.0;
-      const liftY = s.isCityGrid
+      const roadLayerBias = s.isCityGrid ? 0 : (((s.roadId || 0) % 7) * 0.0016);
+      const liftY = (s.isCityGrid
         ? (roadW >= 20 ? 0.032 : (roadW >= 16 ? 0.027 : 0.022))
-        : (s.isModernHwy ? 0.028 : 0.024);
+        : (s.isModernHwy ? 0.028 : 0.024)) + roadLayerBias;
 
       for (let k = 0; k < nSub; k++) {
         const a0 = k * subL, a1 = (k + 1) * subL;
@@ -10073,7 +10493,10 @@ KK.World = class World {
         const y1L = Math.max(sampleH(g1Lx, g1Lz), h1C - 0.14) + liftY;
         const y1R = Math.max(sampleH(g1Rx, g1Rz), h1C - 0.14) + liftY;
 
-        envTint(bLoc, hMid, variant, rgb);
+        const b0 = this.getBiomeWeights(p0x, p0z);
+        const b1 = this.getBiomeWeights(p1x, p1z);
+        envTint(b0, h0C, variant, rgb);
+        envTint(b1, h1C, variant, rgb1);
 
         const v0 = a0 * uvScale, v1 = a1 * uvScale;
         pushQuadC(
@@ -10082,7 +10505,7 @@ KK.World = class World {
           g0Rx - halfX, y0R, g0Rz - halfZ,
           g1Lx - halfX, y1L, g1Lz - halfZ,
           g1Rx - halfX, y1R, g1Rz - halfZ,
-          v0, v1, rgb[0], rgb[1], rgb[2]
+          v0, v1, rgb[0], rgb[1], rgb[2], rgb1[0], rgb1[1], rgb1[2]
         );
 
         let inZolInt = false;
@@ -10090,6 +10513,11 @@ KK.World = class World {
           for (let zi = 0; zi < this.zolotoyIntersections.length; zi++) {
             const zint = this.zolotoyIntersections[zi];
             if (Math.hypot(pmx - zint.x, pmz - zint.z) < zint.r + 6.0) { inZolInt = true; break; }
+          }
+        } else if (nearJunctions.length > 0) {
+          for (let ji = 0; ji < nearJunctions.length; ji++) {
+            const jn = nearJunctions[ji];
+            if (Math.hypot(pmx - jn.x, pmz - jn.z) < jn.r + 5.0) { inZolInt = true; break; }
           }
         }
         const wantWalk = !inZolInt && (s.isCityGrid || (nearTownWalk && (s.isModernHwy || variant === "pothole")));
@@ -10161,6 +10589,53 @@ KK.World = class World {
       }
     }
 
+    // TERRAIN-CONFORMING COUNTRYSIDE & RING-ROAD JUNCTION APRONS (Soft feathered asphalt, 1 draw call per chunk!)
+    if (nearJunctions.length > 0 && (this.matRuralIntersection || this.matCityIntersection)) {
+      const jPos = [], jUv = [], jIdx = [];
+      const segN = 16;
+      for (let ji = 0; ji < nearJunctions.length; ji++) {
+        const jn = nearJunctions[ji];
+        if (jn.x < startX || jn.x >= startX + size || jn.z < startZ || jn.z >= startZ + size) continue;
+        const bHitJ = this.getBridgeInfo(jn.x, jn.z);
+        if (bHitJ && (bHitJ.onDeck || bHitJ.abutmentBlend > 0.2)) continue;
+        const hC = sampleH(jn.x, jn.z);
+        if (hC < seaL + 0.6) continue;
+        const baseV = jPos.length / 3;
+        const liftJ = 0.041;
+        jPos.push(jn.x - halfX, hC + liftJ, jn.z - halfZ);
+        jUv.push(0.5, 0.5);
+        for (let k = 0; k < segN; k++) {
+          const ang = (k / segN) * Math.PI * 2;
+          const ca = Math.cos(ang), sa = Math.sin(ang);
+          const wx = jn.x + ca * jn.r, wz = jn.z + sa * jn.r;
+          const wy = Math.max(sampleH(wx, wz), hC - 0.16) + liftJ;
+          jPos.push(wx - halfX, wy, wz - halfZ);
+          jUv.push(0.5 + ca * 0.5, 0.5 + sa * 0.5);
+        }
+        for (let k = 0; k < segN; k++) {
+          const nxt = (k + 1) % segN;
+          jIdx.push(baseV, baseV + 1 + nxt, baseV + 1 + k);
+        }
+      }
+      if (jIdx.length > 0) {
+        const jGeo = new THREE.BufferGeometry();
+        jGeo.setAttribute("position", new THREE.Float32BufferAttribute(jPos, 3));
+        jGeo.setAttribute("uv", new THREE.Float32BufferAttribute(jUv, 2));
+        jGeo.setIndex(jIdx);
+        jGeo.computeVertexNormals();
+        jGeo.computeBoundingSphere();
+        const jMesh = new THREE.Mesh(jGeo, this.matRuralIntersection || this.matCityIntersection);
+        jMesh.receiveShadow = false;
+        jMesh.castShadow = false;
+        jMesh.renderOrder = 1;
+        jMesh.frustumCulled = true;
+        jMesh.matrixAutoUpdate = false;
+        jMesh.updateMatrix();
+        jMesh.userData.disposeGeo = true;
+        group.add(jMesh);
+      }
+    }
+
     // TRUE SUNKEN 3D POTHOLE CRATER BOWLS — Recessed inner wall + dark gravel floor + jagged rim!
     // 8-sided low-poly craters merged into 1 single draw call per chunk, 100% synced to getPotholeDepth()!
     if (this.matPotholeDecal) {
@@ -10174,54 +10649,47 @@ KK.World = class World {
 
       for (let ix = ix0; ix <= ix1; ix++) {
         for (let iz = iz0; iz <= iz1; iz++) {
-          const rnd = this.hash2(ix + 911, iz - 404);
-          if (rnd < 0.42) continue;
-          const px = (ix + 0.25 + this.hash2(ix + 17, iz) * 0.5) * cell;
-          const pz = (iz + 0.25 + this.hash2(ix, iz + 29) * 0.5) * cell;
-          if (px < startX + 1.5 || px > startX + size - 1.5 || pz < startZ + 1.5 || pz > startZ + size - 1.5) continue;
-          if (Math.hypot(px, pz) < 75) continue;
-
-          const rChk = this._getNearestRoadInto(px, pz, this._roadOut);
-          if (!rChk.seg || rChk.seg.isModernHwy || rChk.seg.isCityGrid || rChk.dist > rChk.seg.width * 0.48) continue;
-
-          let inTown = false;
-          for (let ti = 0; ti < nearTowns.length; ti++) {
-            if (Math.hypot(px - nearTowns[ti].x, pz - nearTowns[ti].z) < 55) { inTown = true; break; }
-          }
-          if (inTown) continue;
-          const bHit = this.getBridgeInfo(px, pz);
-          if (bHit && (bHit.onDeck || bHit.abutmentBlend > 0.15)) continue;
+          const pData = this._getPotholeCellData(ix, iz);
+          if (!pData) continue;
+          const px = pData.px, pz = pData.pz;
+          if (px < startX || px >= startX + size || pz < startZ || pz >= startZ + size) continue;
 
           const hP = sampleH(px, pz);
-          if (hP < seaL + 0.6 || hP > 185) continue;
-          const bP = this.getBiomeWeights(px, pz);
-          if ((bP.arctic || 0) > 0.45) continue;
+          if (!this._isPotholeEligible(px, pz, hP)) continue;
 
-          const rad = (1.2 + this.hash2(ix + 7, iz + 13) * 1.45) * 1.15;
+          const rad = pData.rad;
           const rot = this.hash2(ix * 3, iz * 5) * Math.PI * 2;
           const baseV = pPos.length / 3;
-          const rimLift = 0.046;   // Broken asphalt lip sits crisply above road surface
-          const pitDrop = -0.025;  // Recessed crater bowl floor (still safely above road polygonOffset!)
+          // Pick visual tier directly from physical maxDepth (0.20..0.44):
+          // 0 = Shallow cracked patch, 1 = Medium gravel crater, 2 = Deep muddy/water sinkhole
+          const tier = pData.maxDepth >= 0.36 ? 2 : (pData.maxDepth >= 0.27 ? 1 : 0);
+          const uBase = tier / 3.0;
+          const uSpan = 1.0 / 3.0;
+
+          // Keep EVERY vertex strictly ABOVE road ribbon height (0.024..0.036) so craters NEVER vanish under roads up close!
+          const rimLift = tier === 2 ? 0.064 : (tier === 1 ? 0.058 : 0.052);
+          const midLift = 0.050;
+          const pitLift = 0.046;
 
           // Center pit vertex
-          pPos.push(px - halfX, hP + pitDrop, pz - halfZ);
-          pUv.push(0.5, 0.5);
+          pPos.push(px - halfX, hP + pitLift, pz - halfZ);
+          pUv.push(uBase + 0.5 * uSpan, 0.5);
 
-          // Inner recessed pit wall ring (0.62 * rad)
+          // Inner ring (0.62 * rad)
           for (let ri = 0; ri < ringN; ri++) {
             const a = rot + (ri / ringN) * Math.PI * 2;
             const ca = Math.cos(a), sa = Math.sin(a);
             const ixW = px + ca * rad * 0.62, izW = pz + sa * rad * 0.62;
-            pPos.push(ixW - halfX, sampleH(ixW, izW) + 0.012, izW - halfZ);
-            pUv.push(0.5 + ca * 0.31, 0.5 + sa * 0.31);
+            pPos.push(ixW - halfX, Math.max(sampleH(ixW, izW), hP - 0.10) + midLift, izW - halfZ);
+            pUv.push(uBase + (0.5 + ca * 0.31) * uSpan, 0.5 + sa * 0.31);
           }
           // Outer broken-asphalt rim ring (1.0 * rad)
           for (let ri = 0; ri < ringN; ri++) {
             const a = rot + (ri / ringN) * Math.PI * 2;
             const ca = Math.cos(a), sa = Math.sin(a);
             const oxW = px + ca * rad, ozW = pz + sa * rad;
-            pPos.push(oxW - halfX, sampleH(oxW, ozW) + rimLift, ozW - halfZ);
-            pUv.push(0.5 + ca * 0.5, 0.5 + sa * 0.5);
+            pPos.push(oxW - halfX, Math.max(sampleH(oxW, ozW), hP - 0.12) + rimLift, ozW - halfZ);
+            pUv.push(uBase + (0.5 + ca * 0.5) * uSpan, 0.5 + sa * 0.5);
           }
 
           for (let ri = 0; ri < ringN; ri++) {
@@ -10244,6 +10712,7 @@ KK.World = class World {
         const pMesh = new THREE.Mesh(pGeo, this.matPotholeDecal);
         pMesh.receiveShadow = false;
         pMesh.castShadow = false;
+        pMesh.renderOrder = 2;
         pMesh.frustumCulled = true;
         pMesh.matrixAutoUpdate = false;
         pMesh.updateMatrix();
@@ -10838,9 +11307,15 @@ KK.World = class World {
   }
 
   getNearbyTownInteraction(gx, gz) {
-    if (this.gpGaragePos) {
+    if (this.gpGarages && this.gpGarages.length > 0) {
+      for (let i = 0; i < this.gpGarages.length; i++) {
+        const gpG = this.gpGarages[i];
+        const dGp = Math.hypot(gx - gpG.x, gz - gpG.z);
+        if (dGp < 28) return { type: "garage", town: { id: 99 + i, name: gpG.name, hasGarage: true, x: gpG.x, z: gpG.z, garageX: gpG.x, garageZ: gpG.z }, dist: dGp };
+      }
+    } else if (this.gpGaragePos) {
       const dGp = Math.hypot(gx - this.gpGaragePos.x, gz - this.gpGaragePos.z);
-      if (dGp < 22) return { type: "garage", town: { id: 99, name: this.gpGaragePos.name, hasGarage: true, x: this.gpGaragePos.x, z: this.gpGaragePos.z, garageX: this.gpGaragePos.x, garageZ: this.gpGaragePos.z }, dist: dGp };
+      if (dGp < 28) return { type: "garage", town: { id: 99, name: this.gpGaragePos.name, hasGarage: true, x: this.gpGaragePos.x, z: this.gpGaragePos.z, garageX: this.gpGaragePos.x, garageZ: this.gpGaragePos.z }, dist: dGp };
     }
     for (const tw of KK.TOWNS) {
       const dArmory = (tw.armoryX !== undefined) ? Math.hypot(gx - tw.armoryX, gz - tw.armoryZ) : 99999;
