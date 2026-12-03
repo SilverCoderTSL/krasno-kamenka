@@ -15974,12 +15974,8 @@ KK.VehicleBuilder = {
         const blk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.07), matBlinker);
         blk.position.set(sx * (hlSpread + 0.20), hlY, hlZ - 0.02); chassis.add(blk);
       }
-      const spr = new THREE.Sprite(glowWarmMat);
-      spr.position.set(sx * hlSpread, hlY, hlZ + 0.14);
-      spr.scale.set(1.55, 1.55, 1);
-      spr.visible = false;
-      chassis.add(spr);
-      hlGlows.push(spr);
+      // Headlight glare balls removed — keep crisp lit lenses, real SpotLights, and ground glow;
+      // glare sprites are reserved for roof LED lightbars & turret searchlights (ledGlow).
     }
 
     // Taillights (Skip default square taillights on cars with bespoke LED taillights!)
@@ -16982,8 +16978,14 @@ KK.VehicleBuilder = {
       if (!spec.isTracked && Math.abs(initTireScale - 1.0) > 0.002) {
         camberPivot.scale.set(0.90 + 0.10 * initTireScale, initTireScale, initTireScale);
       }
-      const strutMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 1.0, 8), matSpring); root.add(strutMesh);
-      const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 1.0), matMetal); root.add(armMesh);
+      const strutMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 1.0, 8), matSpring);
+      const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 1.0), matMetal);
+      if (isStaticProp) {
+        strutMesh.visible = false;
+        armMesh.visible = false;
+      }
+      root.add(strutMesh);
+      root.add(armMesh);
       wheelAssemblies.push({ def: wDef, mount, steerPivot, camberPivot, spinGroup, tireRubberGroup, strutMesh, armMesh, baseRadius: wRad, radius: wRad * initTireScale });
     }
 
@@ -17625,9 +17627,9 @@ KK.VehicleBuilder = {
           if (trackSys.sprockets[1]) trackSys.sprockets[1].rotation.x = spR;
         }
 
-        // Exhaust backfire flash
+        // Exhaust backfire flash (hide red brake ground-glow quad on NPC/remote vehicles!)
         hlGroundGlow.visible = !!state.headlights;
-        blGroundGlow.visible = !!state.braking;
+        blGroundGlow.visible = !!state.braking && isLocal;
         const bfOn = !!(state.backfireTimer && state.backfireTimer > 0);
         for (let fi = 0; fi < flameMeshes.length; fi++) {
           const fm = flameMeshes[fi];

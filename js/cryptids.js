@@ -1436,8 +1436,17 @@ KK.CryptidManager = class CryptidManager {
       rx.state = "prowl";
       rx.yaw += Math.sin(performance.now() * 0.00035) * dt * 0.5;
       const nx = rx.gx + Math.sin(rx.yaw) * 4.5 * dt, nz = rx.gz + Math.cos(rx.yaw) * 4.5 * dt;
-      if (this.world.getBiomeWeights(nx, nz).volcanic > 0.24 && !this._inSanctuary(nx, nz, 45) && this._isLandSafe(nx, nz, 8.0, 18.0)) { rx.gx = nx; rx.gz = nz; }
-      else rx.yaw += Math.PI * 0.6;
+      if (this.world.getBiomeWeights(nx, nz).volcanic > 0.24 && !this._inSanctuary(nx, nz, 45) && this._isLandSafe(nx, nz, 8.0, 18.0)) {
+        rx.gx = nx; rx.gz = nz;
+      } else {
+        // Steer smoothly back toward volcanic territory instead of spinning like a helicopter!
+        const homeAng = Math.atan2(-8500 - rx.gx, 1800 - rx.gz);
+        let dyH = homeAng - rx.yaw;
+        while (dyH > Math.PI) dyH -= Math.PI * 2; while (dyH < -Math.PI) dyH += Math.PI * 2;
+        rx.yaw += Math.sign(dyH || 1) * Math.min(Math.abs(dyH), dt * 1.45);
+        rx.gx += Math.sin(rx.yaw) * 3.0 * dt;
+        rx.gz += Math.cos(rx.yaw) * 3.0 * dt;
+      }
       rx.phase += dt * 4.0;
     }
     if (!this._isLandSafe(rx.gx, rx.gz, 8.0, 14.0, true)) { rx.state = "prowl"; rx.dormantCd = 40.0; rx.gx = -8500; rx.gz = 1800; }
@@ -1488,7 +1497,7 @@ KK.CryptidManager = class CryptidManager {
       return;
     }
 
-    const isSnowyNorth = (p) => (p.z < -7200 && (p.isPlane ? (p.y < 1400) : (p.y > 120 || this.world.getBiomeWeights(p.x, p.z).mountains > 0.38)));
+    const isSnowyNorth = (p) => (p.z < -6800 && (p.isPlane ? (p.y < 1400) : (p.y > 60 || this.world.getBiomeWeights(p.x, p.z).mountains > 0.22)));
     const gzPick = this._nearestPlayerIn(players, gz.gx, gz.gz, isSnowyNorth);
 
     if (gz.state === "beam_charge" || gz.state === "beam_fire") {
@@ -1596,8 +1605,17 @@ KK.CryptidManager = class CryptidManager {
       gz.state = "prowl";
       gz.yaw += Math.sin(performance.now() * 0.0002) * dt * 0.35;
       const nx = gz.gx + Math.sin(gz.yaw) * 6.0 * dt, nz = gz.gz + Math.cos(gz.yaw) * 6.0 * dt;
-      if (nz < -9000 && nz > -40000 && Math.abs(nx) < 34000 && this._isLandSafe(nx, nz, 10.0, 8.0)) { gz.gx = nx; gz.gz = nz; }
-      else gz.yaw += Math.PI * 0.65;
+      if (nz < -8200 && nz > -40000 && Math.abs(nx) < 34000 && this._isLandSafe(nx, nz, 10.0, 8.0)) {
+        gz.gx = nx; gz.gz = nz;
+      } else {
+        // Steer smoothly back toward Godzilla's northern territory (fixes 60fps helicopter spin bug!)
+        const homeAng = Math.atan2(-12500 - gz.gx, -22500 - gz.gz);
+        let dyH = homeAng - gz.yaw;
+        while (dyH > Math.PI) dyH -= Math.PI * 2; while (dyH < -Math.PI) dyH += Math.PI * 2;
+        gz.yaw += Math.sign(dyH || 1) * Math.min(Math.abs(dyH), dt * 1.15);
+        gz.gx += Math.sin(gz.yaw) * 4.2 * dt;
+        gz.gz += Math.cos(gz.yaw) * 4.2 * dt;
+      }
       gz.phase += dt * 1.8;
     }
     if (!this._isLandSafe(gz.gx, gz.gz, 10.0, 10.0, true)) { gz.state = "prowl"; gz.gx = -4200; gz.gz = -18500; }

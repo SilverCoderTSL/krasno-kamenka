@@ -54,16 +54,274 @@ KK.SettlementBuilder = {
     return new THREE.CanvasTexture(cv);
   },
 
+  // v22 PROCEDURAL ARCHITECTURAL TEXTURE GENERATOR (Cached 256x256 CanvasTextures — crisp detail, 0 external assets!)
+  _makeArchTex(kind, baseHex, altHex, lineHex, repX = 2, repY = 2) {
+    this._texCache = this._texCache || {};
+    const key = `${kind}|${baseHex}|${altHex}|${lineHex}|${repX}|${repY}`;
+    if (this._texCache[key]) return this._texCache[key];
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 256, 256);
+
+    if (kind === "concrete_panel") {
+      // Weathered Soviet precast concrete slabs with panel seams & grime streaks
+      ctx.strokeStyle = lineHex; ctx.lineWidth = 4;
+      for (let y = 0; y < 256; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); }
+      for (let x = 0; x < 256; x += 128) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke(); }
+      for (let i = 0; i < 45; i++) {
+        ctx.fillStyle = (i % 2 === 0) ? altHex : "rgba(0,0,0,0.08)";
+        ctx.fillRect((i * 53) % 240, (i * 37) % 240, 14 + (i % 18), 8 + (i % 22));
+      }
+    } else if (kind === "brick") {
+      const rh = 24, bw = 48;
+      for (let row = 0; row < 12; row++) {
+        const off = (row % 2) * (bw * 0.5);
+        for (let col = -1; col < 7; col++) {
+          ctx.fillStyle = ((row + col) % 3 === 0) ? altHex : baseHex;
+          ctx.fillRect(col * bw + off + 2, row * rh + 2, bw - 4, rh - 4);
+        }
+      }
+      ctx.strokeStyle = lineHex; ctx.lineWidth = 3;
+      for (let row = 0; row <= 12; row++) { ctx.beginPath(); ctx.moveTo(0, row * rh); ctx.lineTo(256, row * rh); ctx.stroke(); }
+    } else if (kind === "wood_planks" || kind === "bamboo") {
+      const hStep = (kind === "bamboo") ? 18 : 28;
+      for (let y = 0; y < 256; y += hStep) {
+        ctx.fillStyle = ((y / hStep) % 2 === 0) ? baseHex : altHex;
+        ctx.fillRect(0, y, 256, hStep - 2);
+        ctx.fillStyle = lineHex;
+        ctx.fillRect(0, y + hStep - 2, 256, 2);
+        if (kind === "bamboo") {
+          for (let x = 32; x < 256; x += 64) {
+            ctx.fillRect(x + ((y * 7) % 24), y, 3, hStep);
+          }
+        }
+      }
+    } else if (kind === "corrugated") {
+      for (let x = 0; x < 256; x += 16) {
+        ctx.fillStyle = baseHex; ctx.fillRect(x, 0, 8, 256);
+        ctx.fillStyle = altHex;  ctx.fillRect(x + 8, 0, 8, 256);
+        ctx.fillStyle = lineHex; ctx.fillRect(x + 7, 0, 2, 256);
+      }
+    } else if (kind === "terracotta_tile") {
+      for (let y = 0; y < 256; y += 24) {
+        for (let x = 0; x < 256; x += 32) {
+          ctx.fillStyle = ((x + y) % 64 === 0) ? altHex : baseHex;
+          ctx.fillRect(x + 1, y + 1, 30, 22);
+          ctx.fillStyle = lineHex;
+          ctx.fillRect(x, y + 22, 32, 2);
+        }
+      }
+    } else if (kind === "adobe") {
+      for (let i = 0; i < 90; i++) {
+        ctx.fillStyle = (i % 2 === 0) ? altHex : "rgba(90,45,20,0.08)";
+        ctx.beginPath();
+        ctx.arc((i * 47) % 256, (i * 83) % 256, 12 + (i % 20), 0, Math.PI * 2);
+        ctx.fill();
+      }
+      ctx.fillStyle = lineHex;
+      ctx.fillRect(0, 214, 256, 42);
+    } else if (kind === "titanium_lux") {
+      for (let y = 0; y < 256; y += 64) {
+        ctx.fillStyle = (y % 128 === 0) ? baseHex : altHex;
+        ctx.fillRect(0, y, 256, 62);
+        ctx.fillStyle = lineHex;
+        ctx.fillRect(0, y + 61, 256, 3);
+      }
+      for (let x = 0; x < 256; x += 64) {
+        ctx.fillStyle = lineHex; ctx.fillRect(x, 0, 2, 256);
+      }
+    } else if (kind === "hazard_concrete") {
+      ctx.strokeStyle = lineHex; ctx.lineWidth = 4;
+      for (let y = 0; y < 210; y += 64) { ctx.beginPath(); ctx.moveTo(0, y); ctx.lineTo(256, y); ctx.stroke(); }
+      // Bottom yellow-black radiation hazard chevron stripe
+      ctx.fillStyle = "#eab308"; ctx.fillRect(0, 216, 256, 40);
+      ctx.fillStyle = "#111317";
+      for (let x = -40; x < 300; x += 36) {
+        ctx.beginPath(); ctx.moveTo(x, 216); ctx.lineTo(x + 18, 216); ctx.lineTo(x + 36, 256); ctx.lineTo(x + 18, 256); ctx.closePath(); ctx.fill();
+      }
+    }
+
+    const tx = new THREE.CanvasTexture(cv);
+    tx.wrapS = THREE.RepeatWrapping; tx.wrapT = THREE.RepeatWrapping;
+    tx.repeat.set(repX, repY);
+    this._texCache[key] = tx;
+    return tx;
+  },
+
+  _makeSignMat(bgHex, borderHex, title, sub, titleHex = "#ffd166", subHex = "#e2e8f0") {
+    this._signCache = this._signCache || {};
+    const key = `${bgHex}|${borderHex}|${title}|${sub}|${titleHex}`;
+    if (this._signCache[key]) return this._signCache[key];
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 64;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = bgHex; ctx.fillRect(0, 0, 256, 64);
+    ctx.strokeStyle = borderHex; ctx.lineWidth = 4; ctx.strokeRect(3, 3, 250, 58);
+    ctx.fillStyle = titleHex; ctx.font = "bold 20px monospace"; ctx.textAlign = "center";
+    ctx.fillText(title, 128, 30);
+    ctx.fillStyle = subHex; ctx.font = "bold 12px monospace";
+    ctx.fillText(sub, 128, 51);
+    const mat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(cv) });
+    this._signCache[key] = mat;
+    return mat;
+  },
+
+  // 7 CULTURALLY DISTINCT REGIONAL ARCHITECTURAL THEMES (Shared materials + signage per island/biome!)
+  getCultureTheme(town) {
+    this._cultureThemes = this._cultureThemes || {};
+    const b = (town && town.biome) || "rust_basin";
+    const key = (b === "tropical") ? "tropical"
+      : (b === "savanna") ? "savanna"
+      : (b === "arctic") ? "arctic"
+      : (b === "radioactive") ? "radioactive"
+      : (b === "desert") ? "desert"
+      : (b === "taiga" || b === "mountains") ? "taiga"
+      : "soviet";
+    if (this._cultureThemes[key]) return this._cultureThemes[key];
+
+    let cfg;
+    if (key === "tropical") {
+      cfg = {
+        key,
+        wallMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("bamboo", "#c49a6c", "#b08454", "#6e4e2e", 3, 2), roughness: 0.86 }),
+        roofMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("terracotta_tile", "#b84a2c", "#9e3b20", "#5e2212", 4, 3), roughness: 0.78 }),
+        armWall:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("wood_planks", "#6b442a", "#58351e", "#2d1a0e", 3, 2), roughness: 0.88 }),
+        motelWall:new THREE.MeshStandardMaterial({ map: this._makeArchTex("adobe", "#f0e2c6", "#e3cfa8", "#14919b", 3, 1), roughness: 0.84 }),
+        trimMat:  new THREE.MeshStandardMaterial({ color: 0x0d9488, roughness: 0.55 }),
+        canopyMat:new THREE.MeshStandardMaterial({ color: 0x0f766e, roughness: 0.55 }),
+        canStripe:new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.5 }),
+        lampCol:  0xffdf91,
+        garSign:  this._makeSignMat("#0f2e2b", "#2dd4bf", "BENGKEL TROPIKA", "DRIVE IN • REPAIR & TUNE [F]", "#5eead4", "#fef3c7"),
+        whSign:   this._makeSignMat("#1b2a18", "#34d399", "GUDANG REMPAH", "ISLAND FREIGHT & CARGO [F]", "#6ee7b7", "#fef3c7"),
+        armSign:  this._makeSignMat("#2a1610", "#f97316", "ARMORY NUSANTARA", "WALK IN • FIREARMS [F]", "#fdba74", "#fef3c7"),
+        motelSign:this._makeSignMat("#102a2e", "#2dd4bf", "LOSMEN TROPIKA", "3 ROOMS • $70/NIGHT [F]", "#5eead4", "#fde68a"),
+        martSign: this._makeSignMat("#0f2e2b", "#f59e0b", "SPBU TROPIKA 24/7", "FUEL • KOPITIAM • OIL [F]", "#fde68a", "#5eead4"),
+        mechCol: 0x0f766e, dispCol: 0x15803d, smithCol: 0x9a3412, clerkCol: 0x0e7490, azsCol: 0xd97706
+      };
+    } else if (key === "savanna") {
+      cfg = {
+        key,
+        wallMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("titanium_lux", "#e5dcc5", "#d9ccb0", "#b89642", 3, 2), roughness: 0.36, metalness: 0.25 }),
+        roofMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("titanium_lux", "#c5d1db", "#aebcc8", "#00b4d8", 3, 2), roughness: 0.28, metalness: 0.55 }),
+        armWall:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("titanium_lux", "#242c38", "#1a202a", "#00e5ff", 3, 2), roughness: 0.35, metalness: 0.5 }),
+        motelWall:new THREE.MeshStandardMaterial({ map: this._makeArchTex("titanium_lux", "#f2e8d5", "#e6d7ba", "#d4af37", 4, 2), roughness: 0.38, metalness: 0.2 }),
+        trimMat:  new THREE.MeshStandardMaterial({ color: 0xd4af37, roughness: 0.3, metalness: 0.65 }),
+        canopyMat:new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.28, metalness: 0.45 }),
+        canStripe:new THREE.MeshBasicMaterial({ color: 0x00f0ff }),
+        lampCol:  0xd9f9ff,
+        garSign:  this._makeSignMat("#0a1628", "#00f0ff", "ZOLOTOY MOTORS", "LUXURY SERVICE BAY [F]", "#00f0ff", "#fde68a"),
+        whSign:   this._makeSignMat("#0b1824", "#38bdf8", "DIRECTIVE LOGISTICS", "HYPER-FREIGHT HUB [F]", "#7dd3fc", "#fde68a"),
+        armSign:  this._makeSignMat("#141926", "#f59e0b", "DIRECTIVE ARMORY", "TACTICAL GEAR & ARMS [F]", "#fbbf24", "#e2e8f0"),
+        motelSign:this._makeSignMat("#141224", "#d4af37", "OASIS GRAND INN", "LUXURY SUITES • $70 [F]", "#fde68a", "#67e8f9"),
+        martSign: this._makeSignMat("#0a1628", "#00f0ff", "ZOLOTOY HYPER-FUEL", "OCTANE 100 • CAFE [F]", "#67e8f9", "#fde68a"),
+        mechCol: 0x0284c7, dispCol: 0x0369a1, smithCol: 0x1e293b, clerkCol: 0xb45309, azsCol: 0x0284c7
+      };
+    } else if (key === "arctic") {
+      cfg = {
+        key,
+        wallMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("corrugated", "#64829c", "#526e87", "#364b5e", 4, 2), roughness: 0.55, metalness: 0.45 }),
+        roofMat:  new THREE.MeshStandardMaterial({ color: 0xe6f0f7, roughness: 0.72 }),
+        armWall:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("corrugated", "#3c4b59", "#2e3b47", "#1e2730", 4, 2), roughness: 0.58, metalness: 0.5 }),
+        motelWall:new THREE.MeshStandardMaterial({ map: this._makeArchTex("corrugated", "#d95d2b", "#bf4b1e", "#7a2c0f", 4, 2), roughness: 0.60, metalness: 0.35 }),
+        trimMat:  new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 }),
+        canopyMat:new THREE.MeshStandardMaterial({ color: 0x1e3a5f, roughness: 0.55 }),
+        canStripe:new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.5 }),
+        lampCol:  0xffedd5,
+        garSign:  this._makeSignMat("#0f1e2e", "#f97316", "POLAR SERVICE BAY", "HEATED ARCTIC GARAGE [F]", "#fdba74", "#bae6fd"),
+        whSign:   this._makeSignMat("#0f1e2e", "#38bdf8", "SYNDICATE DEPOT", "ARCTIC SUPPLY CACHE [F]", "#7dd3fc", "#f1f5f9"),
+        armSign:  this._makeSignMat("#1c1518", "#ef4444", "POLIGON-9 ARMORY", "HEAVY ORDNANCE [F]", "#fca5a5", "#bae6fd"),
+        motelSign:this._makeSignMat("#172030", "#f97316", "POLAR BUNKHOUSE", "HEATED ROOMS • $70 [F]", "#fdba74", "#7dd3fc"),
+        martSign: this._makeSignMat("#0f1e2e", "#f97316", "ARCTIC DIESEL 24/7", "WINTER FUEL • TEA [F]", "#fdba74", "#bae6fd"),
+        mechCol: 0xea580c, dispCol: 0x0369a1, smithCol: 0x334155, clerkCol: 0xc2410c, azsCol: 0xea580c
+      };
+    } else if (key === "radioactive") {
+      cfg = {
+        key,
+        wallMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("hazard_concrete", "#5c6258", "#4a5046", "#2f342d", 3, 1), roughness: 0.92 }),
+        roofMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("corrugated", "#5a3d2b", "#452d1f", "#291a12", 4, 2), roughness: 0.85, metalness: 0.38 }),
+        armWall:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("hazard_concrete", "#484d42", "#383d33", "#232620", 2, 1), roughness: 0.92 }),
+        motelWall:new THREE.MeshStandardMaterial({ map: this._makeArchTex("concrete_panel", "#6b7064", "#555a4f", "#32362e", 3, 2), roughness: 0.90 }),
+        trimMat:  new THREE.MeshStandardMaterial({ color: 0x84cc16, roughness: 0.55 }),
+        canopyMat:new THREE.MeshStandardMaterial({ color: 0x4b5244, roughness: 0.82 }),
+        canStripe:new THREE.MeshBasicMaterial({ color: 0xbef264 }),
+        lampCol:  0xd9f99d,
+        garSign:  this._makeSignMat("#141a10", "#a3e635", "DECON SERVICE BAY", "RAD-SHIELDED GARAGE [F]", "#bef264", "#fef08a"),
+        whSign:   this._makeSignMat("#141a10", "#eab308", "SITE-140 VAULT", "ISOTOPE FREIGHT [F]", "#fde047", "#d9f99d"),
+        armSign:  this._makeSignMat("#1c1410", "#f97316", "STALKER ARMORY", "ZONE BARTER & GUNS [F]", "#fdba74", "#bef264"),
+        motelSign:this._makeSignMat("#121912", "#a3e635", "BUNKER REST HOUSE", "LEAD-LINED • $70 [F]", "#bef264", "#fde047"),
+        martSign: this._makeSignMat("#141a10", "#eab308", "ZONE FUEL DEPOT", "CLEAN DIESEL • RAD-X [F]", "#fde047", "#bef264"),
+        mechCol: 0x4d7c0f, dispCol: 0x3f6212, smithCol: 0x713f12, clerkCol: 0x365314, azsCol: 0x854d0e
+      };
+    } else if (key === "desert") {
+      cfg = {
+        key,
+        wallMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("adobe", "#d49a6a", "#c28452", "#8f542e", 3, 2), roughness: 0.90 }),
+        roofMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("terracotta_tile", "#9e4a2b", "#873c20", "#522211", 3, 2), roughness: 0.82 }),
+        armWall:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("adobe", "#b56942", "#9e5632", "#6b361c", 3, 2), roughness: 0.90 }),
+        motelWall:new THREE.MeshStandardMaterial({ map: this._makeArchTex("adobe", "#e6be94", "#d6aa7e", "#a86438", 4, 2), roughness: 0.88 }),
+        trimMat:  new THREE.MeshStandardMaterial({ color: 0xc2410c, roughness: 0.72 }),
+        canopyMat:new THREE.MeshStandardMaterial({ color: 0xd97706, roughness: 0.72 }),
+        canStripe:new THREE.MeshStandardMaterial({ color: 0x991b1b, roughness: 0.7 }),
+        lampCol:  0xffd89b,
+        garSign:  this._makeSignMat("#29150b", "#f59e0b", "OASIS MOTOR WORKS", "DESERT REPAIR BAY [F]", "#fde68a", "#fed7aa"),
+        whSign:   this._makeSignMat("#24180c", "#fbbf24", "CARAVAN FREIGHT", "DUNE CARGO DEPOT [F]", "#fde68a", "#e2e8f0"),
+        armSign:  this._makeSignMat("#29100b", "#ef4444", "FRONTIER GUNSMITH", "DESERT ARMORY [F]", "#fca5a5", "#fde68a"),
+        motelSign:this._makeSignMat("#26140c", "#f59e0b", "CARAVANSERAI INN", "SHADED ROOMS • $70 [F]", "#fde68a", "#fca5a5"),
+        martSign: this._makeSignMat("#29150b", "#f59e0b", "RED SANDS FUEL", "GAS • WATER • ICE [F]", "#fde68a", "#7dd3fc"),
+        mechCol: 0xb45309, dispCol: 0x9a3412, smithCol: 0x7c2d12, clerkCol: 0xa16207, azsCol: 0xd97706
+      };
+    } else if (key === "taiga") {
+      cfg = {
+        key,
+        wallMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("wood_planks", "#7a5230", "#684426", "#3d2614", 3, 2), roughness: 0.92 }),
+        roofMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("corrugated", "#2f4f3e", "#243d30", "#16261d", 4, 2), roughness: 0.72, metalness: 0.3 }),
+        armWall:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("wood_planks", "#5c3d24", "#4a301b", "#29190d", 3, 2), roughness: 0.92 }),
+        motelWall:new THREE.MeshStandardMaterial({ map: this._makeArchTex("wood_planks", "#8c613b", "#78502e", "#452c17", 4, 2), roughness: 0.90 }),
+        trimMat:  new THREE.MeshStandardMaterial({ color: 0x2f6b47, roughness: 0.7 }),
+        canopyMat:new THREE.MeshStandardMaterial({ color: 0x26593a, roughness: 0.68 }),
+        canStripe:new THREE.MeshStandardMaterial({ color: 0xeab308, roughness: 0.55 }),
+        lampCol:  0xffe4a1,
+        garSign:  this._makeSignMat("#142419", "#eab308", "TAIGA TIMBER BAY", "OFF-ROAD GARAGE [F]", "#fde047", "#d1fae5"),
+        whSign:   this._makeSignMat("#142419", "#34d399", "FORESTRY FREIGHT", "TIMBER & CARGO [F]", "#6ee7b7", "#fef3c7"),
+        armSign:  this._makeSignMat("#24130f", "#f97316", "HUNTER'S ARMORY", "RIFLES & AMMO [F]", "#fdba74", "#fef3c7"),
+        motelSign:this._makeSignMat("#1b1610", "#f59e0b", "TAIGA LODGE MOTEL", "WARM CABINS • $70 [F]", "#fde68a", "#d1fae5"),
+        martSign: this._makeSignMat("#142419", "#eab308", "SIBERIAN AZS FUEL", "DIESEL • HOT TEA [F]", "#fde047", "#6ee7b7"),
+        mechCol: 0x166534, dispCol: 0x14532d, smithCol: 0x7c2d12, clerkCol: 0x854d0e, azsCol: 0x15803d
+      };
+    } else {
+      cfg = {
+        key: "soviet",
+        wallMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("concrete_panel", "#8a8f8c", "#787d7a", "#4d524f", 3, 2), roughness: 0.90 }),
+        roofMat:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("corrugated", "#545b63", "#444a52", "#2b3036", 4, 2), roughness: 0.72, metalness: 0.35 }),
+        armWall:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("brick", "#8a4636", "#75382a", "#4f2a20", 3, 2), roughness: 0.90 }),
+        motelWall:new THREE.MeshStandardMaterial({ map: this._makeArchTex("concrete_panel", "#cfc4b0", "#bfb39d", "#7a7060", 4, 2), roughness: 0.88 }),
+        trimMat:  new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.62 }),
+        canopyMat:new THREE.MeshStandardMaterial({ color: 0xdba018, roughness: 0.55 }),
+        canStripe:new THREE.MeshStandardMaterial({ color: 0xb52b2b, roughness: 0.58 }),
+        lampCol:  0xfff8dc,
+        garSign:  this._makeSignMat("#161a20", "#f59e0b", "OBLAST GARAGE", "DRIVE IN • REPAIR [F]", "#ffd166", "#cbd5e1"),
+        whSign:   this._makeSignMat("#11221b", "#2de08b", "OBLAST WAREHOUSE", "CONTRACTS & FREIGHT [F]", "#6ee7b7", "#e2e8f0"),
+        armSign:  this._makeSignMat("#1c1110", "#f97316", "GUN SHOP & ARMORY", "WALK IN • FIREARMS [F]", "#ffd166", "#fca5a5"),
+        motelSign:this._makeSignMat("#161124", "#f43f5e", "GOSTINITSA MOTEL", "3 ROOMS • $70/NIGHT [F]", "#fda4af", "#67e8f9"),
+        martSign: this._makeSignMat("#16213e", "#f59e0b", "AZS MINI-MART", "FUEL • COFFEE • OIL [F]", "#ffd166", "#38bdf8"),
+        mechCol: 0x1f4e78, dispCol: 0x15803d, smithCol: 0x991b1b, clerkCol: 0x7c2d12, azsCol: 0xd97706
+      };
+    }
+    this._cultureThemes[key] = cfg;
+    return cfg;
+  },
+
   initMaterials() {
     if (this.mats) return this.mats;
     this.mats = {
-      concrete:   new THREE.MeshStandardMaterial({ color: 0x7c807e, roughness: 0.92 }),
-      concreteLt: new THREE.MeshStandardMaterial({ color: 0x9fa4a1, roughness: 0.88 }),
-      brick:      new THREE.MeshStandardMaterial({ color: 0x8a4836, roughness: 0.90 }),
-      sandstone:  new THREE.MeshStandardMaterial({ color: 0xc9a06a, roughness: 0.88 }),
-      woodLog:    new THREE.MeshStandardMaterial({ color: 0x69462a, roughness: 0.94 }),
+      concrete:   new THREE.MeshStandardMaterial({ map: this._makeArchTex("concrete_panel", "#7f8482", "#6e7371", "#484d4b", 2, 2), roughness: 0.92 }),
+      concreteLt: new THREE.MeshStandardMaterial({ map: this._makeArchTex("concrete_panel", "#a6aba8", "#949996", "#646966", 3, 2), roughness: 0.88 }),
+      brick:      new THREE.MeshStandardMaterial({ map: this._makeArchTex("brick", "#8a4836", "#763b2b", "#4e281e", 2, 2), roughness: 0.90 }),
+      sandstone:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("adobe", "#cfa670", "#be945e", "#8f693e", 2, 2), roughness: 0.88 }),
+      woodLog:    new THREE.MeshStandardMaterial({ map: this._makeArchTex("wood_planks", "#6e4a2d", "#5e3d24", "#362212", 2, 2), roughness: 0.94 }),
       woodDark:   new THREE.MeshStandardMaterial({ color: 0x452d1a, roughness: 0.95 }),
-      rust:       new THREE.MeshStandardMaterial({ color: 0x6e402c, roughness: 0.82, metalness: 0.35 }),
+      rust:       new THREE.MeshStandardMaterial({ map: this._makeArchTex("corrugated", "#6e402c", "#593221", "#381e13", 3, 2), roughness: 0.82, metalness: 0.35 }),
       steel:      new THREE.MeshStandardMaterial({ color: 0x444c54, roughness: 0.62, metalness: 0.55 }),
       whiteDome:  new THREE.MeshStandardMaterial({ color: 0xeaf0f5, roughness: 0.45 }),
       yellowInd:  new THREE.MeshStandardMaterial({ color: 0xdba018, roughness: 0.52, metalness: 0.25 }),
@@ -87,15 +345,18 @@ KK.SettlementBuilder = {
   },
 
   _addStreetLamp(grp, x, z, mats, nightLights) {
+    const lGrp = new THREE.Group();
+    lGrp.position.set(x, 0, z);
     const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 6.2, 6), mats.steel);
-    pole.position.set(x, 3.1, z);
-    grp.add(pole);
+    pole.position.set(0, 3.1, 0);
+    lGrp.add(pole);
     const arm = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.10, 0.10), mats.steel);
-    arm.position.set(x + 0.45, 6.1, z);
-    grp.add(arm);
+    arm.position.set(0.45, 6.1, 0);
+    lGrp.add(arm);
     const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), mats.lampBulb);
-    bulb.position.set(x + 0.90, 5.96, z);
-    grp.add(bulb);
+    bulb.position.set(0.90, 5.96, 0);
+    lGrp.add(bulb);
+    grp.add(lGrp);
     if (nightLights) nightLights.push(bulb);
   },
 
@@ -118,27 +379,59 @@ KK.SettlementBuilder = {
     grp.add(sGrp);
   },
 
+  // v22 REVAMPED DETAILED LOG CABIN (Stone foundation, window frames/sills, front porch + steps + awning, chimney cap & firewood!)
   _addLogCabin(grp, x, z, rotY, w, h, d, mats) {
     const c = new THREE.Group();
     c.position.set(x, 0, z); c.rotation.y = rotY;
+    // Stone foundation plinth
+    const found = new THREE.Mesh(new THREE.BoxGeometry(w + 0.35, 0.45, d + 0.35), mats.concrete);
+    found.position.y = 0.22; c.add(found);
+    // Main timber body
     const base = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mats.woodLog);
-    base.position.y = h * 0.5; base.castShadow = true; c.add(base);
-    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.78, 2.2, 4), mats.woodDark);
-    roof.rotation.y = Math.PI / 4; roof.position.y = h + 1.05; c.add(roof);
-    const chim = new THREE.Mesh(new THREE.BoxGeometry(0.65, 2.4, 0.65), mats.brick);
-    chim.position.set(w * 0.28, h + 1.2, d * 0.15); c.add(chim);
-    for (const wx of [-w * 0.25, w * 0.25]) {
-      const win = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.9, 0.12), mats.windowGlow);
-      win.position.set(wx, h * 0.55, d * 0.5 + 0.03); c.add(win);
+    base.position.y = 0.42 + h * 0.5; base.castShadow = true; c.add(base);
+    // Horizontal corner log trim strips & roof fascia
+    const eave = new THREE.Mesh(new THREE.BoxGeometry(w + 0.7, 0.22, d + 0.7), mats.woodDark);
+    eave.position.y = 0.42 + h; c.add(eave);
+    const roof = new THREE.Mesh(new THREE.ConeGeometry(Math.max(w, d) * 0.80, 2.35, 4), mats.woodDark);
+    roof.rotation.y = Math.PI / 4; roof.position.y = 0.42 + h + 1.15; c.add(roof);
+    // Brick chimney with capstone
+    const chim = new THREE.Mesh(new THREE.BoxGeometry(0.68, 2.5, 0.68), mats.brick);
+    chim.position.set(w * 0.28, 0.42 + h + 1.25, d * 0.15); c.add(chim);
+    const chimCap = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.14, 0.84), mats.concrete);
+    chimCap.position.set(w * 0.28, 0.42 + h + 2.52, d * 0.15); c.add(chimCap);
+    // Front wooden doorway + covered porch steps & awning
+    const door = new THREE.Mesh(new THREE.BoxGeometry(1.15, 2.15, 0.14), mats.woodDark);
+    door.position.set(0, 0.42 + 1.08, d * 0.5 + 0.04); c.add(door);
+    const porchDeck = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 1.35), mats.woodDark);
+    porchDeck.position.set(0, 0.18, d * 0.5 + 0.68); c.add(porchDeck);
+    const porchRoof = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.14, 1.5), mats.rust);
+    porchRoof.position.set(0, 0.42 + 2.38, d * 0.5 + 0.72); porchRoof.rotation.x = 0.16; c.add(porchRoof);
+    for (const px of [-1.15, 1.15]) {
+      const pPost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.1, 6), mats.woodDark);
+      pPost.position.set(px, 0.42 + 1.25, d * 0.5 + 1.28); c.add(pPost);
+    }
+    // Framed warm glowing windows with wooden sills & shutters on front & back
+    for (const wzSign of [1, -1]) {
+      for (const wx of [-w * 0.30, w * 0.30]) {
+        const frame = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.12, 0.10), mats.woodDark);
+        frame.position.set(wx, 0.42 + h * 0.56, wzSign * (d * 0.5 + 0.02)); c.add(frame);
+        const win = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.88, 0.14), mats.windowGlow);
+        win.position.set(wx, 0.42 + h * 0.56, wzSign * (d * 0.5 + 0.03)); c.add(win);
+        const sill = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.10, 0.22), mats.concrete);
+        sill.position.set(wx, 0.42 + h * 0.56 - 0.56, wzSign * (d * 0.5 + 0.08)); c.add(sill);
+      }
     }
     grp.add(c);
   },
 
   _addCampfire(grp, x, z, mats, animList) {
+    const cf = new THREE.Group();
+    cf.position.set(x, 0, z);
     const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.95, 8), mats.rust);
-    barrel.position.set(x, 0.48, z); grp.add(barrel);
+    barrel.position.set(0, 0.48, 0); cf.add(barrel);
     const flame = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.95, 6), mats.fireGlow);
-    flame.position.set(x, 1.25, z); grp.add(flame);
+    flame.position.set(0, 1.25, 0); cf.add(flame);
+    grp.add(cf);
     animList.push({ type: "flame", mesh: flame, baseY: 1.25 });
   },
 
@@ -208,36 +501,40 @@ KK.SettlementBuilder = {
     if (town.id === 0) {
       this._addWelcomeSign(grp, town, 0, -44, 0, "OBLAST TRANSPORT HQ • GARAGE & DISPATCH", "#ffd166");
 
-      // Soviet Khrushchyovka 4-story Apartment Block w/ Glowing Warm Windows!
+      // Detailed Soviet Khrushchyovka 4-story Apartment Block (grouped cleanly with balconies, parapet, penthouse & glowing windows!)
+      const aptGrp = new THREE.Group();
+      aptGrp.position.set(-46, 0, -42);
       const apt = new THREE.Mesh(new THREE.BoxGeometry(26, 13.5, 11), mats.concreteLt);
-      apt.position.set(-42, 6.75, -36); apt.castShadow = true; grp.add(apt);
+      apt.position.y = 6.75; apt.castShadow = true; aptGrp.add(apt);
+      const aptParapet = new THREE.Mesh(new THREE.BoxGeometry(26.6, 0.65, 11.6), mats.concrete);
+      aptParapet.position.y = 13.7; aptGrp.add(aptParapet);
+      const aptPent = new THREE.Mesh(new THREE.BoxGeometry(6.0, 2.4, 4.5), mats.concrete);
+      aptPent.position.set(0, 14.8, 0); aptGrp.add(aptPent);
+      const aptAwning = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 1.8), mats.rust);
+      aptAwning.position.set(0, 2.7, 6.2); aptGrp.add(aptAwning);
       for (let floor = 0; floor < 4; floor++) {
         for (let col = -9; col <= 9; col += 4.5) {
           const wMesh = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.5, 0.16), mats.windowGlow);
-          wMesh.position.set(-42 + col, 2.4 + floor * 3.0, -30.45); grp.add(wMesh);
+          wMesh.position.set(col, 2.4 + floor * 3.0, 5.55); aptGrp.add(wMesh);
+          if (floor > 0 && Math.abs(col) > 1) {
+            const balc = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.95, 1.0), mats.concrete);
+            balc.position.set(col, 1.85 + floor * 3.0, 5.95); aptGrp.add(balc);
+          }
         }
       }
+      grp.add(aptGrp);
 
-      // Red/White Soviet Radio Comms Mast with Blinking Aviation Light
+      // Red/White Soviet Radio Comms Mast with Blinking Aviation Light (grouped!)
+      const mastGrp = new THREE.Group();
+      mastGrp.position.set(44, 0, -34);
       const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.62, 26, 6), mats.redMetal);
-      mast.position.set(44, 13, -34); grp.add(mast);
+      mast.position.set(0, 13, 0); mastGrp.add(mast);
       const beacon = new THREE.Mesh(new THREE.SphereGeometry(0.45, 8, 8), mats.blinkRed);
-      beacon.position.set(44, 26.5, -34); grp.add(beacon);
+      beacon.position.set(0, 26.5, 0); mastGrp.add(beacon);
+      grp.add(mastGrp);
       animList.push({ type: "blink", mesh: beacon });
 
-      // Fuel Station Canopy & Twin Diesel Pumps (South-East yard)
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(12, 0.55, 8), mats.blueMetal);
-      canopy.position.set(36, 4.6, 26); grp.add(canopy);
-      for (const px of [31, 41]) {
-        const pil = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.6, 0.45), mats.whiteDome);
-        pil.position.set(px, 2.3, 26); grp.add(pil);
-      }
-      for (const px of [34.5, 37.5]) {
-        const pump = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.85, 0.65), mats.redMetal);
-        pump.position.set(px, 0.92, 26); grp.add(pump);
-      }
-
-      // Stacked Colored Shipping Containers
+      // Stacked Colored Shipping Containers (Old duplicate fuel canopy removed — replaced by detailed AZS!)
       const contCols = [mats.redMetal, mats.blueMetal, mats.yellowInd];
       for (let i = 0; i < 3; i++) {
         const c = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.8, 2.6), contCols[i]);
@@ -528,20 +825,111 @@ KK.SettlementBuilder = {
     bench.position.set(0, 0.55, -0.7); busStop.add(bench);
     grp.add(busStop);
 
-    const [azsX, azsZ] = this._clearRoadPos(town, -34, 18, 9, world);
+    // v22 HIGH-DETAIL AZS GAS STATION (Branded Canopy, 2 Fuel Islands, 4 Dispensers w/ Screens, Illuminated Price Totem, Mini-Mart Kiosk & Attendant!)
+    if (!this._azsMats) {
+      const pCv = document.createElement("canvas");
+      pCv.width = 128; pCv.height = 256;
+      const pctx = pCv.getContext("2d");
+      pctx.fillStyle = "#121822"; pctx.fillRect(0, 0, 128, 256);
+      pctx.fillStyle = "#dc2626"; pctx.fillRect(0, 0, 128, 56);
+      pctx.fillStyle = "#ffffff"; pctx.font = "bold 30px monospace"; pctx.textAlign = "center";
+      pctx.fillText("AZS", 64, 38);
+      pctx.fillStyle = "#22c55e"; pctx.font = "bold 22px monospace";
+      pctx.fillText("92  1.10", 64, 102);
+      pctx.fillText("95  1.25", 64, 146);
+      pctx.fillStyle = "#fbbf24";
+      pctx.fillText("DT  1.05", 64, 190);
+      pctx.fillStyle = "#38bdf8"; pctx.font = "bold 16px monospace";
+      pctx.fillText("OPEN 24/7", 64, 234);
+
+      const mCv = document.createElement("canvas");
+      mCv.width = 256; mCv.height = 64;
+      const mctx = mCv.getContext("2d");
+      mctx.fillStyle = "#16213e"; mctx.fillRect(0, 0, 256, 64);
+      mctx.strokeStyle = "#f59e0b"; mctx.lineWidth = 4; mctx.strokeRect(3, 3, 250, 58);
+      mctx.fillStyle = "#ffd166"; mctx.font = "bold 24px monospace"; mctx.textAlign = "center";
+      mctx.fillText("AZS MINI-MART", 128, 30);
+      mctx.fillStyle = "#38bdf8"; mctx.font = "bold 13px monospace";
+      mctx.fillText("FUEL • COFFEE • OIL [F]", 128, 52);
+
+      this._azsMats = {
+        priceSign: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(pCv) }),
+        martSign: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mCv) }),
+        ledPanel: new THREE.MeshBasicMaterial({ color: 0xf8fafc }),
+        screen: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+        hose: new THREE.MeshStandardMaterial({ color: 0x15181c, roughness: 0.9 }),
+        bollard: new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.5 })
+      };
+    }
+    const amz = this._azsMats;
+    const th = this.getCultureTheme(town);
+    const [azsX, azsZ] = (world && world._allocTownRingSlot)
+      ? world._allocTownRingSlot(town, Math.PI * 0.78, 11.5, 48, 78)
+      : this._clearRoadPos(town, -38, 36, 11, world);
     const azs = new THREE.Group();
     azs.position.set(azsX, 0, azsZ);
-    const canRoof = new THREE.Mesh(new THREE.BoxGeometry(11.5, 0.45, 6.8), mats.yellowInd);
-    canRoof.position.set(0, 4.6, 0); canRoof.castShadow = true; azs.add(canRoof);
-    for (const [px, pz] of [[-4.2, -2.2], [4.2, -2.2], [-4.2, 2.2], [4.2, 2.2]]) {
-      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.20, 4.6, 8), mats.steel);
-      col.position.set(px, 2.3, pz); azs.add(col);
+    azs.userData.noRoadSweep = true;
+    // Concrete forecourt pad
+    const fcPad = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.14, 10.5), mats.concrete);
+    fcPad.position.set(0, 0.07, 0); azs.add(fcPad);
+    // Double-layered culturally-branded canopy with regional fascia & glowing under-canopy LED light panels
+    const canRoof = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.55, 8.2), th.canopyMat);
+    canRoof.position.set(0, 5.1, -0.8); canRoof.castShadow = true; azs.add(canRoof);
+    const canStripe = new THREE.Mesh(new THREE.BoxGeometry(13.8, 0.24, 8.4), th.canStripe);
+    canStripe.position.set(0, 5.45, -0.8); azs.add(canStripe);
+    for (const lx of [-3.4, 3.4]) {
+      const led = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.08, 1.4), amz.ledPanel);
+      led.position.set(lx, 4.78, -0.8); azs.add(led);
     }
-    for (const px of [-2.4, 2.4]) {
-      const pump = new THREE.Mesh(new THREE.BoxGeometry(0.72, 1.65, 0.52), mats.redMetal);
-      pump.position.set(px, 0.84, 0); azs.add(pump);
+    // 4 reinforced steel canopy columns with yellow crash bollards
+    for (const [px, pz] of [[-5.0, -3.4], [5.0, -3.4], [-5.0, 1.8], [5.0, 1.8]]) {
+      const col = new THREE.Mesh(new THREE.BoxGeometry(0.42, 5.1, 0.42), mats.steel);
+      col.position.set(px, 2.55, pz); azs.add(col);
+      const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 0.95, 6), amz.bollard);
+      bol.position.set(px + (px < 0 ? -0.42 : 0.42), 0.48, pz); azs.add(bol);
+    }
+    // 2 Concrete Pump Islands with 4 Detailed Fuel Dispensers (LED screen + nozzle hose + trash bin)
+    for (const ix of [-2.8, 2.8]) {
+      const isl = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.22, 4.6), mats.concreteLt);
+      isl.position.set(ix, 0.20, -0.8); azs.add(isl);
+      for (const pz of [-2.0, 0.4]) {
+        const pump = new THREE.Mesh(new THREE.BoxGeometry(0.76, 1.72, 0.54), mats.redMetal);
+        pump.position.set(ix, 1.12, pz); azs.add(pump);
+        const scr = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.36, 0.58), amz.screen);
+        scr.position.set(ix, 1.56, pz); azs.add(scr);
+        const hose = new THREE.Mesh(new THREE.TorusGeometry(0.26, 0.035, 5, 8, Math.PI), amz.hose);
+        hose.position.set(ix + 0.42, 1.25, pz); azs.add(hose);
+      }
+      const bin = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.20, 0.78, 8), mats.blueMetal);
+      bin.position.set(ix, 0.64, 1.65); azs.add(bin);
+    }
+    // Attached culturally-themed Mini-Mart Convenience Kiosk behind the canopy
+    const kiosk = new THREE.Mesh(new THREE.BoxGeometry(7.2, 3.4, 3.6), th.wallMat);
+    kiosk.position.set(0, 1.75, 4.8); kiosk.castShadow = true; azs.add(kiosk);
+    const kRoof = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.35, 4.2), th.roofMat);
+    kRoof.position.set(0, 3.6, 4.8); azs.add(kRoof);
+    const kWin = new THREE.Mesh(new THREE.BoxGeometry(5.6, 1.65, 0.14), mats.windowGlow);
+    kWin.position.set(0, 1.75, 2.98); azs.add(kWin);
+    const kSign = new THREE.Mesh(new THREE.PlaneGeometry(5.4, 1.2), th.martSign);
+    kSign.rotation.y = Math.PI; kSign.position.set(0, 3.15, 2.96); azs.add(kSign);
+    // Tall Illuminated AZS Price Totem Pylon at the corner
+    const pPole = new THREE.Mesh(new THREE.BoxGeometry(0.32, 6.4, 0.32), mats.steel);
+    pPole.position.set(-7.2, 3.2, -4.6); azs.add(pPole);
+    const pBoard = new THREE.Mesh(new THREE.BoxGeometry(1.65, 3.2, 0.36), [
+      mats.steel, mats.steel, mats.steel, mats.steel, amz.priceSign, amz.priceSign
+    ]);
+    pBoard.position.set(-7.2, 4.8, -4.6); azs.add(pBoard);
+    // Gas Station Attendant NPC
+    if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
+      const att = KK.VehicleBuilder.buildHumanAvatar("AZS CLERK", th.azsCol);
+      att.position.set(2.4, 0.16, 2.6); att.rotation.y = Math.PI;
+      att.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      azs.add(att);
     }
     grp.add(azs);
+    // Sync GasStationManager exact coordinates so refuel & explosion match the ring slot!
+    town.gasX = town.x + azsX;
+    town.gasZ = town.z + azsZ;
 
     const carCols = [0x4c6b78, 0x8a3d36, 0xb8a36e, 0x3b5241];
     const parkedPos = [[18, 36, 0.15], [-8, 34, -0.35], [32, -16, 1.52]];
@@ -713,29 +1101,230 @@ KK.SettlementBuilder = {
       bulb.position.set(sx, 5.9, sz); grp.add(bulb);
     }
 
-    // Stage 2: Final Universal Town Building-vs-Road Sweep!
-    // Guarantees ZERO buildings, cabins, towers, bunkers, cranes, or props sit on top of ANY road!
-    if (world && world.getNearestRoad && !town.isMetro) {
+    // v22 SETTLEMENT STREET-LEVEL DETAIL PASS (Covered Shelter, Bench & Community Notice Board)
+    const [shX, shZ] = this._clearRoadPos(town, 8, 28, 4.5, world);
+    const townShelter = new THREE.Group();
+    townShelter.position.set(shX, 0, shZ);
+    const shBack = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.5, 0.16), mats.concrete);
+    shBack.position.set(0, 1.25, -0.9); townShelter.add(shBack);
+    const shRoof = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.18, 2.2), mats.steel);
+    shRoof.position.set(0, 2.55, 0); townShelter.add(shRoof);
+    for (const px of [-1.9, 1.9]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.5, 6), mats.steel);
+      p.position.set(px, 1.25, 0.85); townShelter.add(p);
+    }
+    const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.55), mats.wood);
+    benchSeat.position.set(0, 0.52, -0.45); townShelter.add(benchSeat);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 0.12), mats.wood);
+    board.position.set(2.8, 1.55, -0.8); townShelter.add(board);
+    for (const bx of [2.2, 3.4]) {
+      const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.1, 6), mats.wood);
+      bp.position.set(bx, 1.05, -0.8); townShelter.add(bp);
+    }
+    grp.add(townShelter);
+
+    // v22 ENTERABLE ROADSIDE MOTEL (Walk-in Furnished Rooms + Neon Sign + Receptionist NPC + $70/Night Sleep!)
+    if (!this._motelMats) {
+      const mSignCv = document.createElement("canvas");
+      mSignCv.width = 256; mSignCv.height = 64;
+      const mctx = mSignCv.getContext("2d");
+      mctx.fillStyle = "#161124"; mctx.fillRect(0, 0, 256, 64);
+      mctx.strokeStyle = "#f43f5e"; mctx.lineWidth = 4; mctx.strokeRect(3, 3, 250, 58);
+      mctx.fillStyle = "#fda4af"; mctx.font = "bold 24px monospace"; mctx.textAlign = "center";
+      mctx.fillText("OBLAST MOTEL", 128, 30);
+      mctx.fillStyle = "#67e8f9"; mctx.font = "bold 14px monospace";
+      mctx.fillText("VACANCY • $70/NIGHT [F]", 128, 52);
+      this._motelMats = {
+        wall: new THREE.MeshStandardMaterial({ color: 0xd9cbb8, roughness: 0.86 }),
+        innerWall: new THREE.MeshStandardMaterial({ color: 0xe7dfd1, roughness: 0.90 }),
+        floor: new THREE.MeshStandardMaterial({ color: 0x5c4033, roughness: 0.88 }),
+        roof: new THREE.MeshStandardMaterial({ color: 0x3b4856, roughness: 0.72 }),
+        blanket: new THREE.MeshStandardMaterial({ color: 0x9b2226, roughness: 0.85 }),
+        pillow: new THREE.MeshStandardMaterial({ color: 0xf4f1ea, roughness: 0.85 }),
+        rug: new THREE.MeshStandardMaterial({ color: 0x7c2d12, roughness: 0.92 }),
+        lamp: new THREE.MeshBasicMaterial({ color: 0xffe4a1 }),
+        tv: new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.55 }),
+        sign: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(mSignCv) })
+      };
+    }
+    const mm = this._motelMats;
+    // 4) SOUTH RIM: WALK-IN 3-BEDROOM OBLAST MOTEL (Guaranteed road-free & building-free slot on the ring!)
+    const [mX, mZ] = (world && world._allocTownRingSlot)
+      ? world._allocTownRingSlot(town, Math.PI * 0.5, 13.0, 48, 78)
+      : [0, 48];
+    const motelGrp = new THREE.Group();
+    motelGrp.position.set(mX, 0, mZ);
+    motelGrp.userData.noRoadSweep = true;
+    // 21m wide x 7.2m deep x 3.8m tall culturally-themed motel with 3 full walk-in furnished bedrooms + North-facing porch
+    const mFloor = new THREE.Mesh(new THREE.BoxGeometry(21.0, 0.16, 7.2), mm.floor);
+    mFloor.position.set(0, 0.08, 0); motelGrp.add(mFloor);
+    const mRoof = new THREE.Mesh(new THREE.BoxGeometry(22.4, 0.45, 9.6), th.roofMat);
+    mRoof.position.set(0, 3.85, -0.8); motelGrp.add(mRoof);
+    const mFascia = new THREE.Mesh(new THREE.BoxGeometry(22.6, 0.22, 9.8), th.trimMat);
+    mFascia.position.set(0, 3.58, -0.8); motelGrp.add(mFascia);
+    // Back (South), Left, Right, and 2 interior room divider walls
+    const mBack = new THREE.Mesh(new THREE.BoxGeometry(21.0, 3.6, 0.36), th.motelWall);
+    mBack.position.set(0, 1.8, 3.42); motelGrp.add(mBack);
+    const mLeft = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.6, 7.2), th.motelWall);
+    mLeft.position.set(-10.32, 1.8, 0); motelGrp.add(mLeft);
+    const mRight = new THREE.Mesh(new THREE.BoxGeometry(0.36, 3.6, 7.2), th.motelWall);
+    mRight.position.set(10.32, 1.8, 0); motelGrp.add(mRight);
+    for (const divX of [-3.5, 3.5]) {
+      const mDiv = new THREE.Mesh(new THREE.BoxGeometry(0.30, 3.6, 7.0), mm.innerWall);
+      mDiv.position.set(divX, 1.8, 0); motelGrp.add(mDiv);
+    }
+    // Front (North) walls with THREE wide 2.0m open walk-in doorways (Rooms at x = -7, 0, +7)
+    for (const seg of [[-9.25, 2.5], [-3.5, 5.0], [3.5, 5.0], [9.25, 2.5]]) {
+      const fw = new THREE.Mesh(new THREE.BoxGeometry(seg[1], 3.6, 0.36), th.motelWall);
+      fw.position.set(seg[0], 1.8, -3.42); motelGrp.add(fw);
+    }
+    for (const dx of [-7.0, 0.0, 7.0]) {
+      const lint = new THREE.Mesh(new THREE.BoxGeometry(2.1, 1.1, 0.38), th.motelWall);
+      lint.position.set(dx, 3.05, -3.42); motelGrp.add(lint);
+      const cLamp = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.1, 0.9), mm.lamp);
+      cLamp.position.set(dx, 3.55, 0); motelGrp.add(cLamp);
+      // Furnish each of the 3 walk-in bedrooms: Bed + Blanket + Pillow + Nightstand + Lamp + Rug + Desk/CRT TV!
+      const rug = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.04, 2.2), mm.rug);
+      rug.position.set(dx, 0.18, -0.4); motelGrp.add(rug);
+      const bedFrame = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.42, 2.25), mats.wood);
+      bedFrame.position.set(dx - 1.45, 0.37, 1.75); motelGrp.add(bedFrame);
+      const blanket = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.22, 1.75), mm.blanket);
+      blanket.position.set(dx - 1.45, 0.65, 1.52); motelGrp.add(blanket);
+      const pillow = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.16, 0.42), mm.pillow);
+      pillow.position.set(dx - 1.45, 0.68, 2.55); motelGrp.add(pillow);
+      const nStand = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.62, 0.55), mats.wood);
+      nStand.position.set(dx - 0.15, 0.47, 2.55); motelGrp.add(nStand);
+      const nLamp = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 0.34, 8), mm.lamp);
+      nLamp.position.set(dx - 0.15, 0.95, 2.55); motelGrp.add(nLamp);
+      const tvDesk = new THREE.Mesh(new THREE.BoxGeometry(1.2, 0.72, 0.6), mats.wood);
+      tvDesk.position.set(dx + 1.65, 0.52, 2.45); motelGrp.add(tvDesk);
+      const crt = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.46, 0.44), mm.tv);
+      crt.position.set(dx + 1.65, 1.11, 2.45); motelGrp.add(crt);
+    }
+    // Covered porch columns & glowing Neon Motel Signboard facing North (-Z) into the plaza
+    for (const px of [-10.0, -3.5, 3.5, 10.0]) {
+      const col = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 3.6, 8), mats.steel);
+      col.position.set(px, 1.8, -5.1); motelGrp.add(col);
+    }
+    const mSign = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.7), th.motelSign);
+    mSign.rotation.y = Math.PI; mSign.position.set(0, 4.95, -4.9); motelGrp.add(mSign);
+    // Receptionist NPC on the motel porch facing the plaza
+    if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
+      const clerk = KK.VehicleBuilder.buildHumanAvatar("MOTEL DESK", th.clerkCol);
+      clerk.position.set(-3.5, 0.16, -4.35);
+      clerk.rotation.y = Math.PI;
+      clerk.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+      motelGrp.add(clerk);
+    }
+    grp.add(motelGrp);
+
+    // Explicit Motel Wall Colliders (all THREE 2.0m doorways stay 100% open to walk straight into any bedroom!)
+    if (world && world.buildingColliders) {
+      const wxM = town.x + mX, wzM = town.z + mZ, tyM = town.y || 0;
+      world.buildingColliders.push(
+        { minX: wxM - 10.55, maxX: wxM + 10.55, minZ: wzM + 3.20, maxZ: wzM + 3.65, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Back` },
+        { minX: wxM - 10.55, maxX: wxM - 10.10, minZ: wzM - 3.65, maxZ: wzM + 3.65, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Left` },
+        { minX: wxM + 10.10, maxX: wxM + 10.55, minZ: wzM - 3.65, maxZ: wzM + 3.65, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Right` },
+        { minX: wxM - 3.68,  maxX: wxM - 3.32,  minZ: wzM - 3.65, maxZ: wzM + 3.65, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Divider` },
+        { minX: wxM + 3.32,  maxX: wxM + 3.68,  minZ: wzM - 3.65, maxZ: wzM + 3.65, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Divider` },
+        { minX: wxM - 10.55, maxX: wxM - 8.00,  minZ: wzM - 3.65, maxZ: wzM - 3.22, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Front` },
+        { minX: wxM - 6.00,  maxX: wxM - 1.00,  minZ: wzM - 3.65, maxZ: wzM - 3.22, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Front` },
+        { minX: wxM + 1.00,  maxX: wxM + 6.00,  minZ: wzM - 3.65, maxZ: wzM - 3.22, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Front` },
+        { minX: wxM + 8.00,  maxX: wxM + 10.55, minZ: wzM - 3.65, maxZ: wzM - 3.22, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Front` }
+      );
+    }
+    town.motelX = town.x + mX;
+    town.motelZ = town.z + mZ - 1.0;
+
+    // Stage 2: Cluster-Aware Collision-Free Ring-Around-Asphalt & Road Sweep!
+    // Automatically clusters multi-part loose sibling meshes (roofs + walls + posts + bulbs + beacons)
+    // so NO structure ever splits into floating pieces, and guarantees ZERO road or building overlaps!
+    if (world && world._allocTownRingSlot && !town.isMetro) {
       const box = new THREE.Box3();
       const center = new THREE.Vector3();
       const size = new THREE.Vector3();
       grp.updateMatrixWorld(true);
+
+      // 1) Collect all movable decorative children with their 2D bounds
+      const items = [];
       for (let ci = 0; ci < grp.children.length; ci++) {
         const ch = grp.children[ci];
-        if (!ch) continue;
+        if (!ch || (ch.userData && ch.userData.noRoadSweep)) continue;
         if (ch.geometry && ch.geometry.type === "CylinderGeometry" && ch.material && ch.material.transparent) continue;
         box.setFromObject(ch);
         if (box.isEmpty()) continue;
         box.getCenter(center);
         box.getSize(size);
-        const footR = Math.max(2.5, Math.hypot(size.x, size.z) * 0.5);
-        const lx0 = center.x - town.x;
-        const lz0 = center.z - town.z;
-        const [nlx, nlz] = this._clearRoadPos(town, lx0, lz0, footR + 2.5, world);
-        const ddx = nlx - lx0, ddz = nlz - lz0;
-        if (Math.abs(ddx) > 0.1 || Math.abs(ddz) > 0.1) {
-          ch.position.x += ddx;
-          ch.position.z += ddz;
+        items.push({
+          obj: ch,
+          minX: box.min.x, maxX: box.max.x,
+          minY: box.min.y, maxY: box.max.y,
+          minZ: box.min.z, maxZ: box.max.z,
+          cx: center.x, cz: center.z,
+          r: Math.max(1.2, Math.hypot(size.x, size.z) * 0.5)
+        });
+      }
+
+      // 2) Connected-components clustering: any overlapping or adjacent parts (<= 2.6m) move as ONE intact structure!
+      const visited = new Uint8Array(items.length);
+      const clusters = [];
+      for (let i = 0; i < items.length; i++) {
+        if (visited[i]) continue;
+        visited[i] = 1;
+        const queue = [i];
+        const members = [items[i]];
+        while (queue.length > 0) {
+          const cur = items[queue.pop()];
+          for (let j = 0; j < items.length; j++) {
+            if (visited[j]) continue;
+            const o = items[j];
+            const pad = 2.6;
+            const overlapXZ =
+              cur.minX - pad <= o.maxX && cur.maxX + pad >= o.minX &&
+              cur.minZ - pad <= o.maxZ && cur.maxZ + pad >= o.minZ;
+            if (overlapXZ) {
+              visited[j] = 1;
+              queue.push(j);
+              members.push(o);
+            }
+          }
+        }
+        clusters.push(members);
+      }
+
+      // 3) Place each intact cluster onto a guaranteed clear ring slot (and drop any orphan floating debris!)
+      for (let k = 0; k < clusters.length; k++) {
+        const cl = clusters[k];
+        let minX = Infinity, maxX = -Infinity, minY = Infinity, minZ = Infinity, maxZ = -Infinity;
+        for (let m = 0; m < cl.length; m++) {
+          const it = cl[m];
+          if (it.minX < minX) minX = it.minX;
+          if (it.maxX > maxX) maxX = it.maxX;
+          if (it.minY < minY) minY = it.minY;
+          if (it.minZ < minZ) minZ = it.minZ;
+          if (it.maxZ > maxZ) maxZ = it.maxZ;
+        }
+        // Hide orphan floating pieces whose lowest point is > 1.2m above town ground
+        const townY = town.y || 0;
+        if (minY > townY + 1.2) {
+          for (let m = 0; m < cl.length; m++) cl[m].obj.visible = false;
+          continue;
+        }
+        const cx = (minX + maxX) * 0.5;
+        const cz = (minZ + maxZ) * 0.5;
+        const lx0 = cx - town.x;
+        const lz0 = cz - town.z;
+        const footR = Math.max(2.4, Math.hypot(maxX - minX, maxZ - minZ) * 0.52);
+        const prefAng = Math.hypot(lx0, lz0) > 1.0 ? Math.atan2(lz0, lx0) : (k * 2.39996);
+        const [tx, tz, ok] = world._allocTownRingSlot(town, prefAng, footR, 48, 86);
+        if (!ok) {
+          for (let m = 0; m < cl.length; m++) cl[m].obj.visible = false;
+        } else {
+          const ddx = tx - lx0, ddz = tz - lz0;
+          for (let m = 0; m < cl.length; m++) {
+            cl[m].obj.position.x += ddx;
+            cl[m].obj.position.z += ddz;
+          }
         }
       }
     }

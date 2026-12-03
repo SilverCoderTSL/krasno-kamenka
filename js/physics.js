@@ -139,7 +139,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     const fwd = this._vFwd.set(0, 0, 1).applyQuaternion(this.quat);
     const yaw = Math.atan2(fwd.x, fwd.z);
     this.quat.setFromAxisAngle(this._upAxis, yaw);
-    const tInfo = world.getTerrainInfo(this.pos.x, this.pos.z, true);
+    const tInfo = world.getTerrainInfo(this.pos.x, this.pos.z, true, (this.pos.y !== undefined ? this.pos.y + 1.8 : Infinity));
     this.pos.y = Math.max(this.pos.y, tInfo.height + 1.4);
     this.vel.set(0, 0, 0); this.angVel.set(0, 0, 0);
     this.emit("toast", "Vehicle righted with recovery jack!");
@@ -424,6 +424,23 @@ KK.VehiclePhysics = class VehiclePhysics {
           ? (eng.idleRpm + (effRedline - eng.idleRpm) * Math.min(0.87, 0.30 + 0.57 * this.wheelSlipRatio) * Math.pow(throttle, 0.75))
           : 0;
         targetRpm = Math.max(stallFloor, wheelRpm * totalRatio * clutchSlip, wheelSpinRpm);
+      }
+      if (this.startFlareTimer > 0) {
+        this.startFlareTimer = Math.max(0, this.startFlareTimer - dt);
+        const peakR = this.startFlarePeakRpm || Math.min(effRedline * 0.42, eng.idleRpm + 1600);
+        const flareTotal = this.startFlareTotal || 1.45;
+        const elapsed = flareTotal - this.startFlareTimer;
+        let flareFloor;
+        if (elapsed < 0.24) {
+          // Crisp ignition surge UP to startup flare peak
+          const p = elapsed / 0.24;
+          flareFloor = eng.idleRpm + (peakR - eng.idleRpm) * Math.sin(p * Math.PI * 0.5);
+        } else {
+          // Smooth exponential settle from peak -> fast-idle -> normal idle
+          const dFrac = Math.min(1.0, (elapsed - 0.24) / Math.max(0.2, flareTotal - 0.24));
+          flareFloor = eng.idleRpm + (peakR - eng.idleRpm) * Math.pow(1.0 - dFrac, 1.85);
+        }
+        targetRpm = Math.max(targetRpm, flareFloor);
       }
       targetRpm = Math.min(effRedline * 1.025, targetRpm);
     }
@@ -1401,14 +1418,14 @@ KK.VehiclePhysics = class VehiclePhysics {
           this.vel.z -= 1.32 * vDotN * nz;
           this.vel.x *= 0.72;
           this.vel.z *= 0.72;
-          if (impactSpd > 3.8 && this.treeHitCooldown <= 0) {
-            this.treeHitCooldown = 0.45;
-            const bDmg = Math.min(34, (impactSpd - 2.5) * 1.75 * ((upg.bullbar && !(vs.stowedUpgrades && vs.stowedUpgrades.bullbar)) ? 0.45 : 1.0) * tankArmB);
+          if (impactSpd > 2.2 && this.treeHitCooldown <= 0) {
+            this.treeHitCooldown = 0.35;
+            const bDmg = Math.min(36, Math.max(2.0, (impactSpd - 1.8) * 1.85) * ((upg.bullbar && !(vs.stowedUpgrades && vs.stowedUpgrades.bullbar)) ? 0.45 : 1.0) * tankArmB);
             hlth.body = Math.max(0, hlth.body - bDmg * 0.85);
             this._wearPart("radiator", bDmg * 0.55);
             if (!spec.isTracked) this.damageHeadlights(bDmg * 1.4, 0);
-            this.emit("impact", Math.min(1.0, impactSpd / 15));
-            this.emit("crash_burst", { x: cx, y: this.pos.y + 0.8, z: cz, strength: Math.min(1.4, impactSpd / 12), surface: "rock" });
+            this.emit("impact", Math.min(1.0, Math.max(0.28, impactSpd / 13)));
+            this.emit("crash_burst", { x: cx, y: this.pos.y + 0.85, z: cz, strength: Math.min(1.65, Math.max(0.55, impactSpd / 10)), surface: "rock" });
           }
         }
       }

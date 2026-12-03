@@ -378,6 +378,21 @@ KK.HazardManager = class HazardManager {
 
   // Trigger a Tornado near a player (naturally rare in storms/overcast, or manual from [P])
   spawnTornadoNear(px, pz, ui, audio) {
+    if (KK.ZOLOTOY_CITY) {
+      const zc = KK.ZOLOTOY_CITY;
+      const zSafe = (zc.halfSpan || 1680) + 450;
+      if (Math.hypot(px - zc.cx, pz - zc.cz) < zSafe) {
+        if (ui && ui.toast) ui.toast("🌪️ Zolotoy City weather shield active — tornadoes cannot spawn in the city!");
+        return;
+      }
+    }
+    if (KK.ZOLOTOY_AIRPORT) {
+      const za = KK.ZOLOTOY_AIRPORT;
+      if (Math.hypot(px - za.cx, pz - za.cz) < 1450) {
+        if (ui && ui.toast) ui.toast("🌪️ Zolotoy Intl Airport weather shield active — tornadoes cannot spawn on the airfield!");
+        return;
+      }
+    }
     const ang = Math.random() * Math.PI * 2;
     const dist = 145 + Math.random() * 80;
     const tx = px + Math.cos(ang) * dist;
@@ -395,25 +410,62 @@ KK.HazardManager = class HazardManager {
     if (audio) audio.playThunder();
   }
 
-  triggerAvalancheNear(px, pz, ui, audio) {
+  _isAvalancheEligible(px, py, pz, weatherSys) {
+    const ti = this.world.getTerrainInfo(px, pz, false);
+    if (ti.height < 4.0) return false; // No ocean/coast avalanches
+    if (py - ti.height > 18.0) return false; // Must be near ground (not flying)
+    const b = this.world.getBiomeWeights(px, pz);
+    // Explicitly exclude warm/dry/non-snow biomes
+    if ((b.desert || 0) > 0.12 || (b.volcanic || 0) > 0.12 || (b.savanna || 0) > 0.15 || (b.tropical || 0) > 0.15) {
+      return false;
+    }
+    const isSnowZone = (b.arctic || 0) > 0.34 || ((b.mountains || 0) > 0.34 && (ti.height > 145 || (weatherSys && weatherSys.weather === "snow")));
+    if (!isSnowZone) return false;
+
+    // Require an actual mountain slope so boulders roll downhill
+    const eps = 18;
+    const hE = this.world.getTerrainInfo(px + eps, pz, false).height;
+    const hW = this.world.getTerrainInfo(px - eps, pz, false).height;
+    const hS = this.world.getTerrainInfo(px, pz + eps, false).height;
+    const hN = this.world.getTerrainInfo(px, pz - eps, false).height;
+    const slope = Math.hypot(hE - hW, hS - hN) / (eps * 2);
+    return slope >= 0.18;
+  }
+
+  triggerAvalancheNear(px, pz, ui, audio, force = false) {
     const eps = 18;
     const hE = this.world.getTerrainInfo(px + eps, pz, false).height;
     const hW = this.world.getTerrainInfo(px - eps, pz, false).height;
     const hS = this.world.getTerrainInfo(px, pz + eps, false).height;
     const hN = this.world.getTerrainInfo(px, pz - eps, false).height;
     let ux = hE - hW, uz = hS - hN;
-    const ulen = Math.hypot(ux, uz) || 1;
-    ux /= ulen; uz /= ulen;
+    const rawGrad = Math.hypot(ux, uz);
+    const slope = rawGrad / (eps * 2);
+    if (!force && slope < 0.16) return false;
+    if (rawGrad > 0.5) {
+      ux /= rawGrad; uz /= rawGrad;
+    } else {
+      const ang = Math.random() * Math.PI * 2;
+      ux = Math.cos(ang); uz = Math.sin(ang);
+    }
 
-    // MASSIVE 3-WAVE AVALANCHE (21-24 Snow & Ice Boulders in 3 Staggered Waves!)
+    // MASSIVE 3-WAVE AVALANCHE (24-30 Snow & Ice Boulders in 3 Staggered Waves!)
     for (let w = 0; w < 3; w++) {
       this.avalancheWaves.push({
-        delay: w * 2.2,
+        delay: w * 1.9,
         px, pz, ux, uz,
-        count: 7 + (w === 1 ? 1 : 0)
+        slope: Math.max(0.22, slope),
+        count: 8 + (w === 1 ? 2 : 0)
       });
     }
-    if (audio) audio.playThunder();
+    if (audio) {
+      if (audio.playAvalancheRumble) audio.playAvalancheRumble(1.0);
+      else audio.playThunder();
+    }
+    if (ui && ui.toast) {
+      ui.toast("❄️ AVALANCHE! Snowslide barreling downhill!", true);
+    }
+    return true;
   }
 
   _collectAllPlayers(vehicle, network) {
@@ -436,6 +488,8 @@ KK.HazardManager = class HazardManager {
     const tx = Number(msg.x) || 0, tz = Number(msg.z) || 0;
     const distToLocal = Math.hypot(localVeh.pos.x - tx, localVeh.pos.z - tz);
     if (msg.kind === "tornado") {
+      if (KK.ZOLOTOY_CITY && Math.hypot((msg.x || 0) - KK.ZOLOTOY_CITY.cx, (msg.z || 0) - KK.ZOLOTOY_CITY.cz) < ((KK.ZOLOTOY_CITY.halfSpan || 1680) + 380)) return;
+      if (KK.ZOLOTOY_AIRPORT && Math.hypot((msg.x || 0) - KK.ZOLOTOY_AIRPORT.cx, (msg.z || 0) - KK.ZOLOTOY_AIRPORT.cz) < 1350) return;
       const ef = Math.max(1, Math.min(5, Number(msg.ef) || (1 + Math.floor(Math.random() * 5))));
       const scale = Number(msg.scale) || (0.52 + ef * 0.30);
       this.tornado = {
@@ -699,21 +753,21 @@ KK.HazardManager = class HazardManager {
     }
 
     // ------------------------------------------------------------------------
-    // 4. SNOW AVALANCHES (Randomly picks ANY eligible LAN player on snowy peaks!)
+    // 4. SNOW AVALANCHES (Strict snowy mountain/arctic slope check + real impact!)
     // ------------------------------------------------------------------------
     if (isAuth) {
       const allP = this._collectAllPlayers(vehicle, network);
-      const snowPlayers = allP.filter((pl) => pl.y > 150 || (this.world.getBiomeWeights(pl.x, pl.z).mountains > 0.42 && weatherSys.weather === "snow"));
+      const snowPlayers = allP.filter((pl) => this._isAvalancheEligible(pl.x, pl.y, pl.z, weatherSys));
       if (snowPlayers.length > 0) {
         this.avalancheTimer -= dt;
         if (this.avalancheTimer <= 0) {
-          this.avalancheTimer = 48 + Math.random() * 55;
-          if (Math.random() < 0.50) {
+          this.avalancheTimer = 46 + Math.random() * 52;
+          if (Math.random() < 0.55) {
             const victim = snowPlayers[Math.floor(Math.random() * snowPlayers.length)];
             if (network && network.mode !== "offline") {
               network.send({ type: "hazard_event", kind: "avalanche", x: +victim.x.toFixed(1), z: +victim.z.toFixed(1), target: victim.callsign });
             } else {
-              this.triggerAvalancheNear(victim.x, victim.z, ui, audio);
+              this.triggerAvalancheNear(victim.x, victim.z, ui, audio, false);
             }
           }
         }
@@ -723,39 +777,93 @@ KK.HazardManager = class HazardManager {
       const wv = this.avalancheWaves[wi];
       wv.delay -= dt;
       if (wv.delay <= 0) {
-        const startX = wv.px + wv.ux * 66, startZ = wv.pz + wv.uz * 66;
+        const startX = wv.px + wv.ux * 58, startZ = wv.pz + wv.uz * 58;
+        const baseSpd = 16 + Math.min(14, (wv.slope || 0.25) * 28);
         for (let k = 0; k < wv.count; k++) {
-          if (this.avalancheChunks.length >= 36) break;
-          const lat = (k - wv.count * 0.5) * 5.6;
+          if (this.avalancheChunks.length >= 42) break;
+          const lat = (k - (wv.count - 1) * 0.5) * 5.2;
           const sx = startX - wv.uz * lat + (Math.random() - 0.5) * 4.5;
           const sz = startZ + wv.ux * lat + (Math.random() - 0.5) * 4.5;
-          const sy = this.world.getTerrainInfo(sx, sz, false).height + 2.0;
+          const sy = this.world.getTerrainInfo(sx, sz, false).height + 2.2;
           const m = new THREE.Mesh(this.geoSnowBall, this.matSnowBall);
-          const sc = 0.85 + Math.random() * 1.25;
-          m.scale.set(sc, sc * 0.85, sc);
+          const sc = 0.9 + Math.random() * 1.45;
+          m.scale.set(sc, sc * 0.82, sc);
           this.scene.add(m);
           this.avalancheChunks.push({
             gx: sx, gy: sy, gz: sz,
-            vx: -wv.ux * (15 + Math.random() * 7), vy: 0, vz: -wv.uz * (15 + Math.random() * 7),
-            r: 1.65 * sc, life: 13.0, mesh: m
+            vx: -wv.ux * (baseSpd + Math.random() * 8), vy: 0, vz: -wv.uz * (baseSpd + Math.random() * 8),
+            r: 1.65 * sc, life: 14.0, mesh: m
           });
         }
+        if (audio && audio.playAvalancheRumble) audio.playAvalancheRumble(0.75);
         this.avalancheWaves.splice(wi, 1);
       }
     }
+    this._avToastCd = Math.max(0, (this._avToastCd || 0) - dt);
+    const gRef = window.__GAME__ || null;
+    const footActive = !!(gRef && gRef.onFoot && gRef.playerFoot);
+    const fx = footActive ? gRef.playerFoot.x : px;
+    const fy = footActive ? gRef.playerFoot.y : py;
+    const fz = footActive ? gRef.playerFoot.z : pz;
     for (let i = this.avalancheChunks.length - 1; i >= 0; i--) {
       const av = this.avalancheChunks[i];
-      av.life -= dt; av.vy -= 16.0 * dt;
+      av.life -= dt;
+      av.vy -= 18.5 * dt;
       av.gx += av.vx * dt; av.gy += av.vy * dt; av.gz += av.vz * dt;
-      av.mesh.rotation.x += dt * 6;
-      const gh = this.world.getTerrainInfo(av.gx, av.gz, false).height + av.radius * 0.4;
-      if (av.gy < gh) { av.gy = gh; av.vy = 1.2; }
+      av.mesh.rotation.x += dt * 5.5;
+      av.mesh.rotation.z += dt * 2.8;
+
+      const tiAv = this.world.getTerrainInfo(av.gx, av.gz, false);
+      const gh = tiAv.height + av.r * 0.55;
+      if (av.gy < gh) {
+        av.gy = gh;
+        // Bounce slightly and accelerate downhill along local slope
+        av.vy = Math.max(1.4, Math.abs(av.vy) * 0.28);
+        const h1 = this.world.getTerrainInfo(av.gx + 6, av.gz, false).height;
+        const h2 = this.world.getTerrainInfo(av.gx, av.gz + 6, false).height;
+        const gxSlope = (tiAv.height - h1) / 6;
+        const gzSlope = (tiAv.height - h2) / 6;
+        av.vx = av.vx * Math.exp(-0.22 * dt) + gxSlope * 24.0 * dt;
+        av.vz = av.vz * Math.exp(-0.22 * dt) + gzSlope * 24.0 * dt;
+      }
       this.world.toLocal(av.gx, av.gy, av.gz, av.mesh.position);
-      if (Math.random() < 0.4) particles.emitFrostOrSand(av.gx, av.gy, av.gz, true, 1);
-      if (Math.hypot(av.gx - px, av.gz - pz) < av.radius + 2.5 && Math.abs(av.gy - (py + 1.0)) < 3.2) {
-        audio.playImpact(0.75);
-        const avScale = vehicle.spec.isSchreckensfurst ? 0.14 : (vehicle.spec.isTracked ? 0.24 : 1.0);
-        vehicle.applyExternalImpulse(av.vx * 0.55 * avScale, 3.2 * avScale, av.vz * 0.55 * avScale, (Math.random() - 0.5) * 3.0 * avScale);
+      if (Math.random() < 0.65) particles.emitFrostOrSand(av.gx, av.gy - av.r * 0.35, av.gz, true, 2);
+
+      // On-foot player collision
+      if (footActive && Math.hypot(av.gx - fx, av.gz - fz) < av.r + 1.1 && Math.abs(av.gy - (fy + 0.9)) < av.r + 1.5) {
+        if (audio) audio.playImpact(0.85);
+        if (gRef.damagePlayer) gRef.damagePlayer(Math.round(18 + av.r * 5), "avalanche");
+        if (gRef.playerFoot) {
+          gRef.playerFoot.vx = (gRef.playerFoot.vx || 0) + av.vx * 0.65;
+          gRef.playerFoot.vz = (gRef.playerFoot.vz || 0) + av.vz * 0.65;
+          gRef.playerFoot.vy = 5.5;
+        }
+        particles.emitFrostOrSand(av.gx, av.gy, av.gz, true, 12);
+        this.scene.remove(av.mesh); this.avalancheChunks.splice(i, 1);
+        continue;
+      }
+
+      // Vehicle collision (FIXED: uses av.r instead of undefined av.radius!)
+      if (Math.hypot(av.gx - px, av.gz - pz) < av.r + 2.6 && Math.abs(av.gy - (py + 1.1)) < av.r + 2.4) {
+        if (audio) audio.playImpact(0.9);
+        const avScale = vehicle.spec.isSchreckensfurst ? 0.18 : (vehicle.spec.isTracked ? 0.32 : 1.0);
+        // Snow burial drag + downhill shove + chassis damage
+        vehicle.vel.x *= (1.0 - 0.32 * avScale);
+        vehicle.vel.z *= (1.0 - 0.32 * avScale);
+        vehicle.applyExternalImpulse(
+          av.vx * 0.85 * avScale,
+          (2.8 + av.r * 0.65) * avScale,
+          av.vz * 0.85 * avScale,
+          (Math.random() - 0.5) * 4.2 * avScale
+        );
+        if (vehicle.vState && typeof vehicle.vState.health === "number") {
+          vehicle.vState.health = Math.max(8, vehicle.vState.health - (6.0 + av.r * 3.5) * avScale);
+        }
+        particles.emitFrostOrSand(av.gx, av.gy, av.gz, true, 14);
+        if (ui && ui.toast && this._avToastCd <= 0) {
+          ui.toast("❄️ HIT BY AVALANCHE! Vehicle shoved & damaged!", true);
+          this._avToastCd = 3.5;
+        }
         this.scene.remove(av.mesh); this.avalancheChunks.splice(i, 1);
         continue;
       }
@@ -772,7 +880,18 @@ KK.HazardManager = class HazardManager {
           this.tornadoCheckTimer = 80 + Math.random() * 70;
           const chance = (weatherSys.weather === "storm" || weatherSys.weather === "hurricane") ? 0.42 : (weatherSys.weather === "overcast" || weatherSys.weather === "rain" ? 0.16 : 0.06);
           const allP = this._collectAllPlayers(vehicle, network);
-          const valleyPlayers = allP.filter((pl) => this.world.getBiomeWeights(pl.x, pl.z).mountains < 0.38);
+          const valleyPlayers = allP.filter((pl) => {
+            if (this.world.getBiomeWeights(pl.x, pl.z).mountains >= 0.38) return false;
+            if (KK.ZOLOTOY_CITY) {
+              const zc = KK.ZOLOTOY_CITY;
+              if (Math.hypot(pl.x - zc.cx, pl.z - zc.cz) < ((zc.halfSpan || 1680) + 450)) return false;
+            }
+            if (KK.ZOLOTOY_AIRPORT) {
+              const za = KK.ZOLOTOY_AIRPORT;
+              if (Math.hypot(pl.x - za.cx, pl.z - za.cz) < 1450) return false;
+            }
+            return true;
+          });
           if (valleyPlayers.length > 0 && Math.random() < chance) {
             const victim = valleyPlayers[Math.floor(Math.random() * valleyPlayers.length)];
             const ang = Math.random() * Math.PI * 2;
@@ -799,6 +918,24 @@ KK.HazardManager = class HazardManager {
             const outAng = Math.atan2(this.tornado.gz - KK.FAT_APE_FARM.z, this.tornado.gx - KK.FAT_APE_FARM.x);
             this.tornado.vx = Math.cos(outAng) * 12;
             this.tornado.vz = Math.sin(outAng) * 12;
+          }
+        }
+        if (KK.ZOLOTOY_CITY) {
+          const zc = KK.ZOLOTOY_CITY;
+          const dZC = Math.hypot(this.tornado.gx - zc.cx, this.tornado.gz - zc.cz);
+          if (dZC < (zc.halfSpan || 1680) + 380) {
+            const outAng = Math.atan2(this.tornado.gz - zc.cz, this.tornado.gx - zc.cx);
+            this.tornado.vx = Math.cos(outAng) * 16;
+            this.tornado.vz = Math.sin(outAng) * 16;
+          }
+        }
+        if (KK.ZOLOTOY_AIRPORT) {
+          const za = KK.ZOLOTOY_AIRPORT;
+          const dZA = Math.hypot(this.tornado.gx - za.cx, this.tornado.gz - za.cz);
+          if (dZA < 1350) {
+            const outAng = Math.atan2(this.tornado.gz - za.cz, this.tornado.gx - za.cx);
+            this.tornado.vx = Math.cos(outAng) * 16;
+            this.tornado.vz = Math.sin(outAng) * 16;
           }
         }
         if (this.tornado.life <= 0) {

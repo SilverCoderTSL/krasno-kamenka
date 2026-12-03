@@ -314,13 +314,22 @@ KK.TrailerPhysics = class TrailerPhysics {
     this.pos = new THREE.Vector3(startX, startY, startZ);
     this.vel = new THREE.Vector3(0, 0, 0);
     this.yaw = startYaw;
+    this.yawVel = 0;
     this.pitch = 0;
+    this.pitchVel = 0;
     this.roll = 0;
+    this.rollVel = 0;
     this.spinAngle = 0;
+    this.onGround = true;
     this.hitched = true;
     this.cargoCount = 0;
     this.cargoType = "logs";
     this.carriedCar = null; // { vid, col, peerId, label }
+    // Reusable scratch vectors (0 GC per frame!)
+    this._hitchPos = new THREE.Vector3();
+    this._hitchVel = new THREE.Vector3();
+    this._rearArm = new THREE.Vector3();
+    this._vehFwd = new THREE.Vector3();
   }
 
   getTotalMassKg() {
@@ -329,73 +338,263 @@ KK.TrailerPhysics = class TrailerPhysics {
     return this.spec.emptyMassKg + this.cargoCount * cDef.massPerUnitKg + carMass;
   }
 
-  getRearHitchWorldPos(vehicle) {
-    const rearLocal = new THREE.Vector3(0, 0.48, -(vehicle.spec.bodyLen * 0.5 + 0.25));
-    return rearLocal.applyQuaternion(vehicle.quat).add(vehicle.pos);
+  getRearHitchWorldPos(vehicle, outVec = null) {
+    const out = outVec || new THREE.Vector3();
+    out.set(0, 0.48, -(vehicle.spec.bodyLen * 0.5 + 0.25));
+    return out.applyQuaternion(vehicle.quat).add(vehicle.pos);
   }
 
-  // v17.0 REVAMPED TRAILER PHYSICS: Velocity-Integrated Articulated Hitch + Lateral Tire Grip & Sway Damping!
+  // v22 FULL 3D ARTICULATED TRAILER PHYSICS:
+  // - 3D ball-hitch spring-damper (flies & tumbles WITH tow vehicle when thrown/launched!)
+  // - True axle lateral tire slip (natural forward tracking & authentic reverse backing!)
+  // - Equal-and-opposite hitch force feedback onto tow vehicle
+  // - Vertical gravity, airborne state, surface drag (mud/snow/water), slope gravity & building collisions
   step(dt, vehicle, world) {
-    const sdt = Math.min(0.035, Math.max(0.001, dt));
-    const prevX = this.pos.x, prevZ = this.pos.z;
+    const totalDt = Math.min(0.04, Math.max(0.001, dt));
+    const subSteps = 4;
+    const sdt = totalDt / subSteps;
     if (this.yawVel === undefined) this.yawVel = 0;
+    if (this.pitchVel === undefined) this.pitchVel = 0;
+    if (this.rollVel === undefined) this.rollVel = 0;
 
-    if (this.hitched && vehicle) {
-      const hitchPos = this.getRearHitchWorldPos(vehicle);
-      const vehFwd = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.quat);
-      const vehYaw = Math.atan2(vehFwd.x, vehFwd.z);
+    const mass = Math.max(450, this.getTotalMassKg());
+    const towMass = vehicle ? Math.max(1100, vehicle.getTotalMassKg()) : 2200;
+    const hitchDist = this.spec.hitchDist || 3.3;
+    const halfL = Math.max(1.4, (this.spec.length || 4.8) * 0.42);
+    const halfW = Math.max(0.8, (this.spec.width || 2.1) * 0.46);
+    const invInertiaYaw = 1.0 / (mass * hitchDist * hitchDist * 0.38);
 
-      const curFwdX = Math.sin(this.yaw), curFwdZ = Math.cos(this.yaw);
-      const tongueX = this.pos.x + curFwdX * this.spec.hitchDist;
-      const tongueZ = this.pos.z + curFwdZ * this.spec.hitchDist;
+    const prevX = this.pos.x, prevZ = this.pos.z;
 
-      const errX = hitchPos.x - tongueX;
-      const errZ = hitchPos.z - tongueZ;
-      this.vel.x += errX * 42.0 * sdt;
-      this.vel.z += errZ * 42.0 * sdt;
+    for (let stepIdx = 0; stepIdx < subSteps; stepIdx++) {
+      // Forward & right horizontal basis vectors
+      const cosP = Math.cos(this.pitch), sinP = Math.sin(this.pitch);
+      const sinY = Math.sin(this.yaw), cosY = Math.cos(this.yaw);
+      const fwdX = sinY, fwdZ = cosY;
+      const rightX = cosY, rightZ = -sinY;
 
-      const rightX = Math.cos(this.yaw), rightZ = -Math.sin(this.yaw);
-      const vFwd = this.vel.x * curFwdX + this.vel.z * curFwdZ;
-      const vLat = this.vel.x * rightX + this.vel.z * rightZ;
-      const newVLat = vLat * Math.exp(-9.5 * sdt);
-      this.vel.x = curFwdX * vFwd + rightX * newVLat;
-      this.vel.z = curFwdZ * vFwd + rightZ * newVLat;
+      // 3D forward vector for coupler position
+      const fwd3X = sinY * cosP;
+      const fwd3Y = -sinP;
+      const fwd3Z = cosY * cosP;
 
-      this.pos.x += this.vel.x * sdt;
-      this.pos.z += this.vel.z * sdt;
+      // Gravity
+      this.vel.y -= 18.5 * sdt;
 
-      const dx = hitchPos.x - this.pos.x;
-      const dz = hitchPos.z - this.pos.z;
-      const dist = Math.hypot(dx, dz);
-      if (dist > 0.05) {
-        let desiredYaw = Math.atan2(dx, dz);
-        let rel = desiredYaw - vehYaw;
-        while (rel > Math.PI) rel -= Math.PI * 2;
-        while (rel < -Math.PI) rel += Math.PI * 2;
-        const maxJack = 1.28;
-        if (Math.abs(rel) > maxJack) {
-          desiredYaw = vehYaw + Math.sign(rel) * maxJack;
+      // 1. 3D BALL-HITCH CONSTRAINT & FORCE TRANSFER
+      if (this.hitched && vehicle) {
+        const hitchPos = this.getRearHitchWorldPos(vehicle, this._hitchPos);
+        this._rearArm.copy(hitchPos).sub(vehicle.pos);
+        // hitchVel = vehicle.vel + angVel x rearArm
+        const av = vehicle.angVel || { x: 0, y: 0, z: 0 };
+        const hvx = vehicle.vel.x + (av.y * this._rearArm.z - av.z * this._rearArm.y);
+        const hvy = vehicle.vel.y + (av.z * this._rearArm.x - av.x * this._rearArm.z);
+        const hvz = vehicle.vel.z + (av.x * this._rearArm.y - av.y * this._rearArm.x);
+
+        const tongueX = this.pos.x + fwd3X * hitchDist;
+        const tongueY = this.pos.y + 0.48 + fwd3Y * hitchDist;
+        const tongueZ = this.pos.z + fwd3Z * hitchDist;
+
+        // Trailer coupler velocity = vel + yawVel x tongueArm + pitchVel x tongueArm
+        const tvx = this.vel.x + this.yawVel * (fwdZ * hitchDist);
+        const tvy = this.vel.y - this.pitchVel * (cosP * hitchDist);
+        const tvz = this.vel.z - this.yawVel * (fwdX * hitchDist);
+
+        const errX = hitchPos.x - tongueX;
+        const errY = hitchPos.y - tongueY;
+        const errZ = hitchPos.z - tongueZ;
+
+        const relVx = hvx - tvx;
+        const relVy = hvy - tvy;
+        const relVz = hvz - tvz;
+
+        // Stiff 3D spring-damper hitch (scales with mass so heavy loads don't sag)
+        const kSpring = 210.0 * mass;
+        const cDamp = 24.0 * mass;
+        const fx = errX * kSpring + relVx * cDamp;
+        const fy = errY * kSpring * 0.92 + relVy * cDamp * 0.85;
+        const fz = errZ * kSpring + relVz * cDamp;
+
+        // Apply linear acceleration to trailer
+        this.vel.x += (fx / mass) * sdt;
+        this.vel.y += (fy / mass) * sdt;
+        this.vel.z += (fz / mass) * sdt;
+
+        // Apply yaw torque from lateral component of hitch force at tongue arm
+        const fLatHitch = fx * rightX + fz * rightZ;
+        // Cross product (tongueArm x F_hitch)_y = fwdZ * fx - fwdX * fz
+        const yawTorque = (fwdZ * fx - fwdX * fz) * hitchDist;
+        this.yawVel += yawTorque * invInertiaYaw * sdt;
+
+        // Pitch torque from vertical hitch pull (lifts tongue when truck flies!)
+        const pitchTorque = -fy * hitchDist * 0.65;
+        this.pitchVel += pitchTorque * invInertiaYaw * sdt;
+
+        // Equal-and-opposite reaction force on tow vehicle (clamped for stability)
+        const reactScale = Math.min(0.45, mass / (towMass + mass));
+        const maxTowAcc = 24.0;
+        const towAx = Math.max(-maxTowAcc, Math.min(maxTowAcc, (-fx / towMass) * reactScale));
+        const towAy = Math.max(-14.0, Math.min(14.0, (-fy / towMass) * reactScale * 0.45));
+        const towAz = Math.max(-maxTowAcc, Math.min(maxTowAcc, (-fz / towMass) * reactScale));
+        vehicle.vel.x += towAx * sdt;
+        vehicle.vel.y += towAy * sdt;
+        vehicle.vel.z += towAz * sdt;
+        if (vehicle.angVel) {
+          const towYawAcc = Math.max(-3.5, Math.min(3.5, (-fLatHitch * 0.14 / towMass)));
+          vehicle.angVel.y += towYawAcc * sdt;
         }
-        let yawErr = desiredYaw - this.yaw;
-        while (yawErr > Math.PI) yawErr -= Math.PI * 2;
-        while (yawErr < -Math.PI) yawErr += Math.PI * 2;
-        this.yawVel += yawErr * 28.0 * sdt;
-        this.yawVel *= Math.exp(-8.5 * sdt);
-        this.yaw += this.yawVel * sdt;
 
-        this.pos.x = hitchPos.x - Math.sin(this.yaw) * this.spec.hitchDist;
-        this.pos.z = hitchPos.z - Math.cos(this.yaw) * this.spec.hitchDist;
+        // Soft 3D tether position correction when truck is violently launched/thrown
+        // (keeps trailer attached in mid-air without stretching 20m apart!)
+        const errDist = Math.hypot(errX, errY, errZ);
+        if (errDist > 0.32) {
+          const pull = Math.min(0.85, (errDist - 0.32) / Math.max(0.35, errDist));
+          this.pos.x += errX * pull * 0.55;
+          this.pos.y += errY * pull * 0.55;
+          this.pos.z += errZ * pull * 0.55;
+          // Inherit launch velocity if suddenly yanked (e.g. Godzilla throw / explosion)
+          if (errDist > 1.2) {
+            this.vel.x += (hvx - this.vel.x) * 0.35;
+            this.vel.y += (hvy - this.vel.y) * 0.35;
+            this.vel.z += (hvz - this.vel.z) * 0.35;
+          }
+        }
+
+        // Soft jackknife bump-stop (±79° relative to tow vehicle)
+        this._vehFwd.set(0, 0, 1).applyQuaternion(vehicle.quat);
+        const vehYaw = Math.atan2(this._vehFwd.x, this._vehFwd.z);
+        let relYaw = this.yaw - vehYaw;
+        while (relYaw > Math.PI) relYaw -= Math.PI * 2;
+        while (relYaw < -Math.PI) relYaw += Math.PI * 2;
+        const maxJack = 1.38;
+        if (Math.abs(relYaw) > maxJack) {
+          const overshoot = Math.abs(relYaw) - maxJack;
+          const sign = Math.sign(relYaw);
+          this.yaw = vehYaw + sign * maxJack;
+          this.yawVel -= sign * overshoot * 14.0;
+          this.yawVel *= 0.65;
+        }
       }
 
-      const massRatio = this.getTotalMassKg() / Math.max(1200, vehicle.getTotalMassKg());
-      const dragFactor = Math.max(0.93, 1.0 - massRatio * 0.14 * sdt);
-      vehicle.vel.x *= dragFactor;
-      vehicle.vel.z *= dragFactor;
+      // 2. INTEGRATE LINEAR & ANGULAR MOTION
+      this.pos.x += this.vel.x * sdt;
+      this.pos.y += this.vel.y * sdt;
+      this.pos.z += this.vel.z * sdt;
+      this.yaw += this.yawVel * sdt;
+      this.pitch += this.pitchVel * sdt;
+      this.roll += this.rollVel * sdt;
 
+      // 3. TERRAIN CONTACT, SUSPENSION, TIRE SLIP & SURFACE DRAG
+      const tCenter = world.getTerrainInfo(this.pos.x, this.pos.z, true, this.pos.y + 1.2);
+      const hFront = world.getTerrainInfo(this.pos.x + fwdX * halfL, this.pos.z + fwdZ * halfL, true, this.pos.y + 1.2).height;
+      const hBack  = world.getTerrainInfo(this.pos.x - fwdX * halfL, this.pos.z - fwdZ * halfL, true, this.pos.y + 1.2).height;
+      const hLeft  = world.getTerrainInfo(this.pos.x - rightX * halfW, this.pos.z - rightZ * halfW, true, this.pos.y + 1.2).height;
+      const hRight = world.getTerrainInfo(this.pos.x + rightX * halfW, this.pos.z + rightZ * halfW, true, this.pos.y + 1.2).height;
+
+      const groundY = Math.max(tCenter.height, (hFront + hBack) * 0.5);
+      const targetPitch = -Math.atan2(hFront - hBack, halfL * 2.0);
+      const targetRoll = Math.atan2(hLeft - hRight, halfW * 2.0);
+
+      if (this.pos.y <= groundY + 0.10) {
+        this.onGround = true;
+        if (this.pos.y < groundY) {
+          this.pos.y = groundY;
+          if (this.vel.y < -4.5) this.vel.y = -this.vel.y * 0.18;
+          else if (this.vel.y < 0) this.vel.y = 0;
+        } else if (this.vel.y < 0) {
+          this.vel.y *= Math.exp(-12.0 * sdt);
+        }
+
+        // Align pitch & roll smoothly to ground contour
+        this.pitch += (targetPitch - this.pitch) * Math.min(1, sdt * 14.0);
+        this.roll += (targetRoll - this.roll) * Math.min(1, sdt * 14.0);
+        this.pitchVel *= Math.exp(-10.0 * sdt);
+        this.rollVel *= Math.exp(-10.0 * sdt);
+
+        // Surface grip & rolling resistance (mud, snow, sand, ice, tarmac)
+        const surf = tCenter.surface || "dirt";
+        const latGrip = (surf === "ice") ? 2.4 : (surf === "mud" || surf === "snow" ? 5.8 : (surf === "sand" ? 7.2 : 11.5));
+        const rollDrag = (surf === "mud") ? 1.85 : (surf === "snow" || surf === "sand" ? 0.95 : 0.24);
+
+        const vFwd = this.vel.x * fwdX + this.vel.z * fwdZ;
+        const vLat = this.vel.x * rightX + this.vel.z * rightZ;
+
+        // Real axle lateral tire friction (naturally creates realistic forward tracking AND reverse backing!)
+        const newVLat = vLat * Math.exp(-latGrip * sdt);
+        let newVFwd = vFwd * Math.exp(-rollDrag * sdt);
+
+        // Trailer brakes when tow vehicle is braking
+        if (this.hitched && vehicle && vehicle.braking) {
+          const brakeDecel = 11.5 * sdt;
+          if (Math.abs(newVFwd) <= brakeDecel) newVFwd = 0;
+          else newVFwd -= Math.sign(newVFwd) * brakeDecel;
+        }
+
+        // Unhitched: real slope gravity + low-speed parking chock brake
+        if (!this.hitched) {
+          const slopeFwd = -(hFront - hBack) / (halfL * 2.0);
+          newVFwd += slopeFwd * 14.0 * sdt;
+          if (Math.abs(newVFwd) < 1.2 && Math.abs(slopeFwd) < 0.14) {
+            newVFwd *= Math.exp(-6.5 * sdt);
+          } else {
+            newVFwd *= Math.exp(-0.55 * sdt);
+          }
+        }
+
+        // Water drag when submerged
+        const wDepth = Math.max(0, (tCenter.waterLevel || 0) - this.pos.y);
+        if (wDepth > 0.25) {
+          const wDrag = Math.exp(-Math.min(4.5, wDepth * 1.4) * sdt);
+          newVFwd *= wDrag;
+        }
+
+        this.vel.x = fwdX * newVFwd + rightX * newVLat;
+        this.vel.z = fwdZ * newVFwd + rightZ * newVLat;
+        this.yawVel *= Math.exp(-5.8 * sdt);
+      } else {
+        // AIRBORNE: Trailer flies & tumbles naturally through the air!
+        this.onGround = false;
+        this.vel.x *= Math.exp(-0.18 * sdt);
+        this.vel.z *= Math.exp(-0.18 * sdt);
+        this.yawVel *= Math.exp(-1.4 * sdt);
+        this.pitchVel *= Math.exp(-1.6 * sdt);
+        this.rollVel *= Math.exp(-1.6 * sdt);
+        this.pitch = Math.max(-1.25, Math.min(1.25, this.pitch));
+        this.roll = Math.max(-1.35, Math.min(1.35, this.roll));
+      }
+
+      // 4. BUILDING COLLIDER PUSH-OUT (Prevents trailer clipping through structures!)
+      if (world.getNearbyBuildingColliders) {
+        const cols = world.getNearbyBuildingColliders(this.pos.x, this.pos.z);
+        const rad = halfW + 0.25;
+        for (let ci = 0; ci < cols.length; ci++) {
+          const b = cols[ci];
+          if (this.pos.y > b.yMax || this.pos.y + 2.2 < b.yMin) continue;
+          const cx = Math.max(b.minX, Math.min(b.maxX, this.pos.x));
+          const cz = Math.max(b.minZ, Math.min(b.maxZ, this.pos.z));
+          const dx = this.pos.x - cx, dz = this.pos.z - cz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < rad * rad && d2 > 0.0001) {
+            const d = Math.sqrt(d2);
+            const nx = dx / d, nz = dz / d;
+            this.pos.x += nx * (rad - d);
+            this.pos.z += nz * (rad - d);
+            const vn = this.vel.x * nx + this.vel.z * nz;
+            if (vn < 0) {
+              this.vel.x -= nx * vn * 1.25;
+              this.vel.z -= nz * vn * 1.25;
+            }
+          }
+        }
+      }
+    }
+
+    // Bridge plank stress check (once per frame)
+    if (this.onGround && vehicle) {
       const tCheck = world.getTerrainInfo(this.pos.x, this.pos.z, true, this.pos.y + 1.0);
       if (tCheck.onBridge && tCheck.bridgeHit) {
-        const spd = Math.hypot(this.pos.x - prevX, this.pos.z - prevZ) / Math.max(0.005, sdt);
-        if (world.stressBridgePlank(tCheck.bridgeHit.bridge.id, tCheck.bridgeHit.plankIdx, this.getTotalMassKg(), spd, sdt)) {
+        const spd = Math.hypot(this.pos.x - prevX, this.pos.z - prevZ) / Math.max(0.005, totalDt);
+        if (world.stressBridgePlank(tCheck.bridgeHit.bridge.id, tCheck.bridgeHit.plankIdx, mass, spd, totalDt)) {
           vehicle.emit("plank_break", {
             bridgeId: tCheck.bridgeHit.bridge.id,
             plankIdx: tCheck.bridgeHit.plankIdx,
@@ -403,29 +602,10 @@ KK.TrailerPhysics = class TrailerPhysics {
           });
         }
       }
-    } else {
-      this.vel.multiplyScalar(Math.exp(-3.4 * sdt));
-      this.pos.x += this.vel.x * sdt;
-      this.pos.z += this.vel.z * sdt;
     }
 
-    const fwdX = Math.sin(this.yaw), fwdZ = Math.cos(this.yaw);
-    const rightX = Math.cos(this.yaw), rightZ = -Math.sin(this.yaw);
-    const hCenter = world.getTerrainInfo(this.pos.x, this.pos.z, true, this.pos.y + 1.0).height;
-    const hFront = world.getTerrainInfo(this.pos.x + fwdX * 1.8, this.pos.z + fwdZ * 1.8, true, this.pos.y + 1.0).height;
-    const hBack  = world.getTerrainInfo(this.pos.x - fwdX * 1.8, this.pos.z - fwdZ * 1.8, true, this.pos.y + 1.0).height;
-    const hLeft  = world.getTerrainInfo(this.pos.x - rightX * 0.9, this.pos.z - rightZ * 0.9, true, this.pos.y + 1.0).height;
-    const hRight = world.getTerrainInfo(this.pos.x + rightX * 0.9, this.pos.z + rightZ * 0.9, true, this.pos.y + 1.0).height;
-
-    const targetY = Math.max(hCenter, (hFront + hBack) * 0.5);
-    this.pos.y += (targetY - this.pos.y) * Math.min(1, sdt * 14);
-    const targetPitch = -Math.atan2(hFront - hBack, 3.6);
-    const targetRoll  = Math.atan2(hLeft - hRight, 1.8);
-    this.pitch += (targetPitch - this.pitch) * Math.min(1, sdt * 10);
-    this.roll  += (targetRoll - this.roll) * Math.min(1, sdt * 10);
-
-    const moved = (this.pos.x - prevX) * fwdX + (this.pos.z - prevZ) * fwdZ;
-    this.spinAngle += moved / this.spec.wheelRadius;
-    this.vel.set((this.pos.x - prevX) / Math.max(0.005, sdt), 0, (this.pos.z - prevZ) / Math.max(0.005, sdt));
+    const fwdXEnd = Math.sin(this.yaw), fwdZEnd = Math.cos(this.yaw);
+    const moved = (this.pos.x - prevX) * fwdXEnd + (this.pos.z - prevZ) * fwdZEnd;
+    if (this.onGround) this.spinAngle += moved / Math.max(0.25, this.spec.wheelRadius || 0.42);
   }
 };

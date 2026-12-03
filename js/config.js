@@ -1,10 +1,10 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v21.1 ONLINE):
+// js/config.js — KRASNO-KAMENKA OBLAST (v25.5 ONLINE):
 // Oblast Free-Roam Edition — Aviation, Soviet Militsiya Pursuits, Ranks & 42 Achievements
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v21.1";
-KK.VERSION_FULL = "v21.1 ONLINE";
+KK.VERSION = "v25.5";
+KK.VERSION_FULL = "v25.5 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -28,7 +28,8 @@ KK.ISLANDS = [
 KK.AIRSTRIPS = [
   { id: "hq_strip",       name: "Kamenka Mainland Airstrip",       x:   1950, z:  -1150, len: 520, width: 28, yaw: 0.0,  surface: "asphalt", isInternational: false },
   { id: "tropika_strip",  name: "Tropika Jungle Airstrip",         x:  69800, z:  62400, len: 460, width: 26, yaw: 0.25, surface: "gravel",  isInternational: false },
-  { id: "savanna_strip",  name: "Zolotoy International Airport",   x: -66400, z:  61300, len: 680, width: 34, yaw: -0.2, surface: "asphalt", isInternational: true  },
+  { id: "savanna_strip",   name: "Zolotoy Intl Airport (RWY 36L/18R)", x: -64080, z:  60800, len: 1520, width: 48, yaw: 0.0,  surface: "asphalt", isInternational: true  },
+  { id: "savanna_strip_e", name: "Zolotoy Intl Airport (RWY 36R/18L)", x: -63120, z:  60800, len: 1420, width: 44, yaw: 0.0,  surface: "asphalt", isInternational: true, isSecondaryRunway: true },
   { id: "arctic_strip",   name: "Severnyy Ice Runway",             x: -64100, z: -66600, len: 560, width: 30, yaw: 0.1,  surface: "asphalt", isInternational: false },
   { id: "cay_strip",      name: "Coral Cay Bush Strip",            x:  77450, z:  -5900, len: 360, width: 22, yaw: 0.4,  surface: "gravel",  isInternational: false }
 ];
@@ -39,15 +40,24 @@ KK.TROPIKA_VOLCANOES = [
   { id: "gunung_danau", name: "Gunung Danau (Crater Lake)",     x: 66200, z: 65200, radius: 3100, peakH: 270, active: false, lakeRad: 760 }
 ];
 
-// v18.5 ZOLOTOY CITY: 400% EXPANDED DENSE FUTURISTIC DUBAI-OF-THE-SAVANNA METROPOLIS!
+// v26.0 ZOLOTOY MEGA-CITY: 4X-AREA DUBAI-OF-THE-SAVANNA METROPOLIS (3.36 x 3.36 KM)!
 KK.ZOLOTOY_CITY = {
   cx: -68000, cz: 61000,
-  halfSpan: 840,    // 1,680m x 1,680m = 400% expanded dense urban area!
-  blockPitch: 160,  // Grand boulevard & radial plaza districts
-  ringRadius: 680,  // Sweeping 6-lane curved Ring Expressway encircling the skyline!
-  roadWidth: 18.0,  // Wide multi-lane main boulevards & diagonal avenues
-  tramRadius: 380,  // Rounded-corner articulated tram loop with curved steel rails & 4 modern stations!
+  halfSpan: 1680,   // 3,360m x 3,360m = 11.29 km² (4x total area mega-city!)
+  blockPitch: 180,  // Grand boulevard & district plazas
+  ringRadius: 1360, // Sweeping 6-lane curved Outer Ring Expressway encircling all 7 districts!
+  roadWidth: 22.0,  // Wide multi-lane main boulevards & Sheikh Zolotoy 8-lane spine
+  tramRadius: 560,  // Expanded Downtown & Marina articulated tram loop with 4 stations
   burjHeight: 828   // 828-meter Burj Mahiba mega-tower centerpiece (IRL Burj Khalifa scale!)
+};
+
+// v26.3 ZOLOTOY INTERNATIONAL MEGA-AIRPORT (ZIA — 1,450m x 1,950m Dual Non-Intersecting Parallel Runways!)
+KK.ZOLOTOY_AIRPORT = {
+  cx: -63600, cz: 60800,
+  halfX: 740,       // 1,480m East-West (Runway 36L at -480, Midfield Terminal at 0, Runway 36R at +480)
+  halfZ: 980,       // 1,960m North-South (1,520m & 1,420m runways + approach safety buffers)
+  rwyWestX: -480,   // Runway 36L / 18R local X
+  rwyEastX:  480    // Runway 36R / 18L local X
 };
 
 // Colossal 6-Lane Ocean Mega-Bridge (Mainland SW <-> Zolotoy Savanna NE, auto-snapped to shorelines!)
@@ -176,7 +186,7 @@ KK.TOWNS = [
   { id: 9, name: "Vulkan Geothermal Base", survivability: "EXTREME", survScore: 15, survColor: "#ff3b5c", survNote: "Active volcanic caldera • Lava bombs & 131 km/h Vulkan T-Rex", biome: "volcanic", x: -3600, z: 1100, hasGarage: true, hasDock: true, desc: "Obsidian badlands outpost at the foot of smoking Mt. Vulkan! Watch for the T-Rex — freeze motionless if it sees you!" },
   // --- STRICTLY ORDERED IDs 10..30 (KK.TOWNS[i].id === i ALWAYS!) ---
   { id: 10, name: "Palma Bay Port (Tropika)", survivability: "MODERATE", survScore: 74, survColor: "#2de08b", survNote: "Southern Defense Cooperative maritime hub • Abandoned Causeway NW", biome: "tropical", x: 64200, z: 56500, hasGarage: true, hasDock: true, isIsland: true, desc: "Ostrov Tropika's bustling agricultural port & Southern Defense Cooperative ally. Feeds the south with sawah rice & rubber; look NW for the halted Eastern Causeway ruins!" },
-  { id: 11, name: "Zolotoy City (Metro Center)", survivability: "HIGH", survScore: 98, survColor: "#ffd166", survNote: "400% Expanded Dense Megacity • 828m Burj Mahiba, Mahiba Mall, Articulated Tram & Ring Hwy", biome: "savanna", x: -68000, z: 61000, hasGarage: true, hasDock: true, isIsland: true, isMetro: true, desc: "HQ of the Southern Defense Pact & Silver Directive! Dense 400% expanded futuristic savanna metropolis crowned by the 828m Burj Mahiba, Mahiba Mall, curved 6-lane Ring Expressway, articulated tram & night skyline!" },
+  { id: 11, name: "Zolotoy City (Metro Center)", survivability: "HIGH", survScore: 98, survColor: "#ffd166", survNote: "4× Area Dubai Mega-City • 828m Burj Mahiba, 8-Lane Expressway, 4-Level Parking Hub, Grand Mall, Canal & Elevated Metro", biome: "savanna", x: -68000, z: 61000, hasGarage: true, hasDock: true, isIsland: true, isMetro: true, desc: "HQ of the Southern Defense Pact & Silver Directive! Colossal 3.36×3.36 km Dubai-inspired savanna megacity crowned by the 828m Burj Mahiba, Sheikh Zolotoy 8-lane expressway with curved off-ramps into a 4-level spiral parking hub & 2-story enterable Grand Mahiba Mall, Zolotoy Canal & Marina, Old Souk, Crescent Arch Hotel & Elevated Metro!" },
   { id: 12, name: "Borey Icebreaker Port", survivability: "LOW", survScore: 42, survColor: "#8ecae6", survNote: "Frozen Syndicate polar hub • Sanctioned smugglers & sea-ice flats", biome: "arctic", x: -58500, z: -63500, hasGarage: true, hasDock: true, isIsland: true, desc: "Sanctioned Frozen Syndicate harbor run by crooked port bosses trading stripped Arctic alloys down the Site-140 Smuggler Corridor." },
   { id: 13, name: "Coral Cay Smuggler Pier", survivability: "HIGH", survScore: 84, survColor: "#48cae4", survNote: "Smuggler Corridor Exchange • Arctic alloys swapped for rice & stolen diesel", biome: "tropical", x: 77000, z: -6000, hasGarage: true, hasDock: true, isIsland: true, desc: "Neutral turquoise atoll at the mouth of the Site-140 Smuggler Corridor where Severnyy runners swap Arctic alloys for Tropikan rice & stolen Savanna diesel." },
   { id: 14, name: "Site-140 Exclusion Zone", survivability: "EXTREME", survScore: 10, survColor: "#b8ff3b", survNote: "Former Vostochny Combine • Glassed Reactor Sarcophagus & Smuggler Rim", biome: "radioactive", x: 68000, z: -68000, hasGarage: true, hasDock: true, isIsland: true, desc: "Ruins of the Vostochny Combine fast-breeder complex glassed in the White Flash 9 years ago. Cracked sarcophagus, Geiger storms, and a clandestine Syndicate smuggler jetty on its outer rim." },

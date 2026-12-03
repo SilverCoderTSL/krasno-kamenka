@@ -134,9 +134,16 @@ KK.PlaneManager = class PlaneManager {
     for (let i = 0; i < KK.AIRSTRIPS.length; i++) {
       const a = KK.AIRSTRIPS[i];
       const cY = Math.cos(a.yaw || 0), sY = Math.sin(a.yaw || 0);
-      const sideOff = a.isInternational ? 58 : 34;
-      const hx = a.x + cY * sideOff;
-      const hz = a.z - sY * sideOff;
+      let hx, hz;
+      if (a.isInternational && KK.ZOLOTOY_AIRPORT) {
+        const za = KK.ZOLOTOY_AIRPORT;
+        hx = za.cx + (a.isSecondaryRunway ? 290 : -290);
+        hz = za.cz + (a.isSecondaryRunway ? 390 : 0);
+      } else {
+        const sideOff = a.isInternational ? 58 : 34;
+        hx = a.x + cY * sideOff;
+        hz = a.z - sY * sideOff;
+      }
       const dx = gx - hx, dz = gz - hz;
       if (strictPadOnly) {
         // Exact oriented 17.2m x 17.2m glowing hangar square bounds (half-width 8.8m)
@@ -2876,6 +2883,25 @@ KK.PlaneManager = class PlaneManager {
         const hitM = game.savannaMechas.checkPlaneCollision(p.gx, p.gy, p.gz, 6.5, game.particles, game.audio, game);
         if (hitM) {
           this._crashPlane(p, `COLLISION WITH ${hitM.name || "EINHEIT TITAN"}`, game);
+          continue;
+        }
+      }
+
+      // 1B. SOLID BUILDING & SKYSCRAPER COLLISION (Crashing a plane into Burj Mahiba or any building explodes!)
+      if (isActive && (p.spawnGrace || 0) <= 0 && !p.crashed && this.world && this.world.getNearbyBuildingColliders) {
+        const pRad = Math.max(3.8, (sp.wingspan || 11.0) * 0.32);
+        const bCols = this.world.getNearbyBuildingColliders(p.gx, p.gz, pRad + 4.0);
+        let hitB = null;
+        for (let bi = 0; bi < bCols.length; bi++) {
+          const b = bCols[bi];
+          if (p.gy - 1.6 > b.yMax || p.gy + 2.2 < b.yMin) continue;
+          if (p.gx + pRad < b.minX || p.gx - pRad > b.maxX) continue;
+          if (p.gz + pRad < b.minZ || p.gz - pRad > b.maxZ) continue;
+          hitB = b;
+          break;
+        }
+        if (hitB) {
+          this._crashPlane(p, `COLLISION WITH ${(hitB.label || "BUILDING").toUpperCase()}`, game);
           continue;
         }
       }

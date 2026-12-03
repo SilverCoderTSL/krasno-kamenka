@@ -18,8 +18,8 @@ KK.GasStationManager = class GasStationManager {
 
     for (const town of KK.TOWNS) {
       const metroEdge = (KK.ZOLOTOY_CITY ? (KK.ZOLOTOY_CITY.halfSpan + 115) : 955);
-      const gx = town.isMetro ? (town.x + metroEdge) : (town.x - 34);
-      const gz = town.isMetro ? (town.z - 28) : (town.z + 18);
+      const gx = (town.gasX !== undefined) ? town.gasX : (town.isMetro ? (town.x + metroEdge) : (town.x - 34));
+      const gz = (town.gasZ !== undefined) ? town.gasZ : (town.isMetro ? (town.z - 28) : (town.z + 18));
       const gy = this.world.getTerrainInfo(gx, gz, false).height;
 
       const fxGrp = new THREE.Group();

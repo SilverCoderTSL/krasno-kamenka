@@ -346,9 +346,9 @@ KK.MapController = class MapController {
           type: "town",
           priority: isZolotoyMetro ? 105 : 100,
           x: tw.x, z: tw.z,
-          name: isZolotoyMetro ? "Zolotoy City Metropolis (828m Burj Mahiba)" : tw.name,
+          name: isZolotoyMetro ? "Zolotoy Mega-City (828m Burj Mahiba)" : tw.name,
           sub: isZolotoyMetro
-            ? "Dense 400% Expanded Megacity • 828m Burj Mahiba, Mahiba Mall, Curved Ring Hwy & Articulated Tram"
+            ? "4× Area Dubai Mega-City • 8-Lane Expressway, 4-Level Spiral Parking Hub, 2-Story Grand Mahiba Mall, Canal & Elevated Metro"
             : tw.desc,
           color: isZolotoyMetro ? "#ffd166" : "#2de08b",
           icon: isZolotoyMetro ? "🏙" : "●",
@@ -826,6 +826,55 @@ KK.MapController = class MapController {
         ctx.fillStyle = "rgba(255, 77, 109, 0.24)"; ctx.beginPath(); ctx.arc(bx, by, rPx, 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#ff4d6d"; ctx.lineWidth = 1.6; ctx.stroke();
       }
+    }
+
+    // v26.0 Draw Zolotoy Mega-City Urban Canal, Elevated Metro Line & District Ring when zoomed in!
+    if (KK.ZOLOTOY_CITY && this.zoom >= 1.2) {
+      const zc = KK.ZOLOTOY_CITY;
+      ctx.save();
+      // Artificial Zolotoy Canal & Marina
+      const [c0x, c0y] = this._toPx(zc.cx - 510, zc.cz + 755, W, H);
+      const [c1x, c1y] = this._toPx(zc.cx - 130, zc.cz + 755, W, H);
+      ctx.strokeStyle = "rgba(14, 165, 184, 0.85)";
+      ctx.lineWidth = Math.max(3.0, (62 / spanX) * W);
+      ctx.beginPath(); ctx.moveTo(c0x, c0y); ctx.lineTo(c1x, c1y); ctx.stroke();
+      // Crescent Lagoon
+      const [lgx, lgy] = this._toPx(zc.cx - 1150, zc.cz - 175, W, H);
+      ctx.fillStyle = "rgba(14, 165, 184, 0.72)";
+      ctx.beginPath(); ctx.arc(lgx, lgy, Math.max(4, (145 / spanX) * W), 0, Math.PI * 2); ctx.fill();
+      // Elevated Driverless Metro Line (dashed cyan along z = -26)
+      const [m0x, m0y] = this._toPx(zc.cx - 1320, zc.cz - 26, W, H);
+      const [m1x, m1y] = this._toPx(zc.cx + 1320, zc.cz - 26, W, H);
+      ctx.strokeStyle = "rgba(0, 240, 255, 0.85)";
+      ctx.lineWidth = Math.max(1.5, Math.min(3.0, this.zoom * 0.4));
+      ctx.setLineDash([5, 4]);
+      ctx.beginPath(); ctx.moveTo(m0x, m0y); ctx.lineTo(m1x, m1y); ctx.stroke();
+      ctx.setLineDash([]);
+      ctx.restore();
+    }
+
+    // v26.3 Draw Zolotoy International Mega-Airport (Dual Parallel Runways & Midfield Terminal!)
+    if (KK.ZOLOTOY_AIRPORT && this.zoom >= 0.8) {
+      const za = KK.ZOLOTOY_AIRPORT;
+      ctx.save();
+      const [ax0, ay0] = this._toPx(za.cx - 362, za.cz - 660, W, H);
+      const [ax1, ay1] = this._toPx(za.cx + 362, za.cz + 660, W, H);
+      ctx.fillStyle = "rgba(43, 49, 58, 0.55)";
+      ctx.fillRect(Math.min(ax0, ax1), Math.min(ay0, ay1), Math.abs(ax1 - ax0), Math.abs(ay1 - ay0));
+      // Dual Non-Intersecting Parallel Runways (36L/18R & 36R/18L)
+      ctx.strokeStyle = "#e2e8f0";
+      ctx.lineWidth = Math.max(2.2, (48 / spanX) * W);
+      for (const [rxOff, rHalfL] of [[za.rwyWestX, 760], [za.rwyEastX, 710]]) {
+        const [rx0, ry0] = this._toPx(za.cx + rxOff, za.cz - rHalfL, W, H);
+        const [rx1, ry1] = this._toPx(za.cx + rxOff, za.cz + rHalfL, W, H);
+        ctx.beginPath(); ctx.moveTo(rx0, ry0); ctx.lineTo(rx1, ry1); ctx.stroke();
+      }
+      // Midfield Terminal 1 highlight
+      const [tx0, ty0] = this._toPx(za.cx - 28, za.cz - 130, W, H);
+      const [tx1, ty1] = this._toPx(za.cx + 28, za.cz + 130, W, H);
+      ctx.fillStyle = "rgba(255, 209, 102, 0.85)";
+      ctx.fillRect(Math.min(tx0, tx1), Math.min(ty0, ty1), Math.max(2.5, Math.abs(tx1 - tx0)), Math.max(4, Math.abs(ty1 - ty0)));
+      ctx.restore();
     }
 
     // v18.1.2 Draw EINHEIT-03 dashed amber coastal patrol loop around Zolotoy Savanna!

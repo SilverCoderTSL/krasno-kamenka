@@ -2216,7 +2216,7 @@ KK.UIManager = class UIManager {
     } else if (tab === "lore") {
       bodyHtml = `
         <div class="admin-card" style="border-color:rgba(255,209,102,0.45);max-height:430px;overflow-y:auto;">
-          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v21.1</div>
+          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v25.5</div>
           <p class="small" style="line-height:1.5;color:#cbd5e1;margin-top:0;">
             <b>Geography Drives Politics:</b> The southern hemisphere inherited the oil and farmland; the northern hemisphere got ice, iron, and desperation. Before the war, <b>Krasno-Kamenka Mainland</b> was the booming neutral <i>Central Clearinghouse</i> where all four outer island nations met to trade.
           </p>

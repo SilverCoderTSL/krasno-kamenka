@@ -9,47 +9,47 @@ KK.CockpitBuilder = {
   // Coordinate system: +Z = forward, +Y = up, +X = driver's LEFT, -X = driver's RIGHT
   CONFIGS: {
     // --- JDM SPORT / RALLY & EXOTIC SUPERCAR ARCHETYPE ---
-    gtr_r35:       { arch: "jdm",      rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
-    nsx_typer:     { arch: "jdm",      rhd: true,  beltY: 0.730, roofY: 1.11, seatZ: -0.02, yFloor: 0.34, cabW: 1.50, windZ: 0.62, windY: 0.91, windTilt: -0.98, special: "nsx_typer" },
-    gr_gt:         { arch: "jdm",      rhd: true,  beltY: 0.785, roofY: 1.13, seatZ: -0.26, yFloor: 0.34, cabW: 1.54, windZ: 0.44, windY: 0.95, windTilt: -1.00, dashDrop: 0.145, dashBack: 0.08, special: "r35_mfd" },
-    toroferro_v10: { arch: "jdm",      rhd: false, beltY: 0.73, roofY: 1.07, seatZ: -0.14, yFloor: 0.30, cabW: 1.44, windZ: 0.62, windY: 0.90, windTilt: -1.08, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
-    toroferro_v12: { arch: "jdm",      rhd: false, beltY: 0.72, roofY: 1.03, seatZ: -0.10, yFloor: 0.28, cabW: 1.50, windZ: 0.68, windY: 0.87, windTilt: -1.10, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
-    wrx:           { arch: "jdm",      rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.04, yFloor: 0.44, cabW: 1.44, windZ: 0.58, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
-    evo:           { arch: "jdm",      rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.46, windZ: 0.60, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
+    gtr_r35:       { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
+    nsx_typer:     { arch: "jdm",      style: "nsx_typer",      rhd: true,  beltY: 0.730, roofY: 1.11, seatZ: -0.02, yFloor: 0.34, cabW: 1.50, windZ: 0.62, windY: 0.91, windTilt: -0.98, special: "nsx_typer" },
+    gr_gt:         { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.785, roofY: 1.13, seatZ: -0.26, yFloor: 0.34, cabW: 1.54, windZ: 0.44, windY: 0.95, windTilt: -1.00, dashDrop: 0.145, dashBack: 0.08, special: "r35_mfd" },
+    toroferro_v10: { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.73, roofY: 1.07, seatZ: -0.14, yFloor: 0.30, cabW: 1.44, windZ: 0.62, windY: 0.90, windTilt: -1.08, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
+    toroferro_v12: { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.72, roofY: 1.03, seatZ: -0.10, yFloor: 0.28, cabW: 1.50, windZ: 0.68, windY: 0.87, windTilt: -1.10, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
+    wrx:           { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.04, yFloor: 0.44, cabW: 1.44, windZ: 0.58, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
+    evo:           { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.46, windZ: 0.60, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
 
     // --- OVERLAND & TRAIL 4x4 ARCHETYPE ---
-    hilux:         { arch: "overland", rhd: true,  beltY: 1.01, roofY: 1.64, seatZ:  0.22, yFloor: 0.56, cabW: 1.56, windZ: 0.90, windY: 1.33, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05 },
-    fortuner:      { arch: "overland", rhd: true,  beltY: 1.01, roofY: 1.62, seatZ:  0.08, yFloor: 0.56, cabW: 1.54, windZ: 0.74, windY: 1.32, windTilt: -0.68, dashDrop: 0.065, dashBack: 0.05 },
-    lc100:         { arch: "overland", rhd: true,  beltY: 1.04, roofY: 1.66, seatZ:  0.12, yFloor: 0.56, cabW: 1.62, windZ: 0.82, windY: 1.35, windTilt: -0.60, dashDrop: 0.065, dashBack: 0.05 },
-    patrol_y61:    { arch: "overland", rhd: true,  beltY: 1.03, roofY: 1.62, seatZ:  0.14, yFloor: 0.56, cabW: 1.56, windZ: 0.84, windY: 1.33, windTilt: -0.58, dashDrop: 0.065, dashBack: 0.05 },
-    rangerover:    { arch: "overland", rhd: true,  beltY: 1.03, roofY: 1.66, seatZ:  0.08, yFloor: 0.56, cabW: 1.64, windZ: 0.82, windY: 1.35, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05, special: "wood_trim" },
-    jimny:         { arch: "overland", rhd: true,  beltY: 1.00, roofY: 1.58, seatZ: -0.12, yFloor: 0.56, cabW: 1.30, windZ: 0.62, windY: 1.30, windTilt: -0.34, dashDrop: 0.060, dashBack: 0.04 },
-    jeep_wrangler: { arch: "overland", rhd: false, beltY: 1.04, roofY: 1.62, seatZ:  0.06, yFloor: 0.56, cabW: 1.46, windZ: 0.74, windY: 1.34, windTilt: -0.34, dashDrop: 0.060, dashBack: 0.05, special: "rollbar" },
+    hilux:         { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.01, roofY: 1.64, seatZ:  0.22, yFloor: 0.56, cabW: 1.56, windZ: 0.90, windY: 1.33, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05 },
+    fortuner:      { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.01, roofY: 1.62, seatZ:  0.08, yFloor: 0.56, cabW: 1.54, windZ: 0.74, windY: 1.32, windTilt: -0.68, dashDrop: 0.065, dashBack: 0.05 },
+    lc100:         { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.04, roofY: 1.66, seatZ:  0.12, yFloor: 0.56, cabW: 1.62, windZ: 0.82, windY: 1.35, windTilt: -0.60, dashDrop: 0.065, dashBack: 0.05 },
+    patrol_y61:    { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.03, roofY: 1.62, seatZ:  0.14, yFloor: 0.56, cabW: 1.56, windZ: 0.84, windY: 1.33, windTilt: -0.58, dashDrop: 0.065, dashBack: 0.05 },
+    rangerover:    { arch: "overland", style: "luxury",         rhd: true,  beltY: 1.03, roofY: 1.66, seatZ:  0.08, yFloor: 0.56, cabW: 1.64, windZ: 0.82, windY: 1.35, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05, special: "wood_trim" },
+    jimny:         { arch: "overland", style: "budget_econ",    rhd: true,  beltY: 1.00, roofY: 1.58, seatZ: -0.12, yFloor: 0.56, cabW: 1.30, windZ: 0.62, windY: 1.30, windTilt: -0.34, dashDrop: 0.060, dashBack: 0.04 },
+    jeep_wrangler: { arch: "overland", style: "overland_util",  rhd: false, beltY: 1.04, roofY: 1.62, seatZ:  0.06, yFloor: 0.56, cabW: 1.46, windZ: 0.74, windY: 1.34, windTilt: -0.34, dashDrop: 0.060, dashBack: 0.05, special: "rollbar" },
 
     // --- SOVIET METAL & HEAVY TRUCK ARCHETYPE (LHD: driver on +X!) ---
-    uaz452:        { arch: "soviet",   rhd: false, beltY: 1.16, roofY: 1.94, seatZ:  1.16, yFloor: 0.72, cabW: 1.62, windZ: 2.02, windY: 1.54, windTilt: -0.16, dashDrop: 0.055, dashBack: 0.04, splitWind: true },
-    delica:        { arch: "soviet",   rhd: true,  beltY: 1.12, roofY: 1.94, seatZ:  1.08, yFloor: 0.78, cabW: 1.56, windZ: 1.94, windY: 1.40, windTilt: -0.46 },
-    kamaz:         { arch: "soviet",   rhd: false, beltY: 1.56, roofY: 2.48, seatZ:  2.25, yFloor: 1.32, cabW: 2.18, windZ: 3.35, windY: 1.96, windTilt: -0.14, splitWind: true },
-    maz537:        { arch: "soviet",   rhd: false, beltY: 1.90, roofY: 2.78, seatZ:  3.18, yFloor: 1.56, cabW: 2.48, windZ: 4.38, windY: 2.30, windTilt: -0.05, splitWind: true },
+    uaz452:        { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.16, roofY: 1.94, seatZ:  1.16, yFloor: 0.72, cabW: 1.62, windZ: 2.02, windY: 1.54, windTilt: -0.16, dashDrop: 0.055, dashBack: 0.04, splitWind: true },
+    delica:        { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.12, roofY: 1.94, seatZ:  1.08, yFloor: 0.78, cabW: 1.56, windZ: 1.94, windY: 1.40, windTilt: -0.46 },
+    kamaz:         { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.56, roofY: 2.48, seatZ:  2.25, yFloor: 1.32, cabW: 2.18, windZ: 3.35, windY: 1.96, windTilt: -0.14, splitWind: true },
+    maz537:        { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.90, roofY: 2.78, seatZ:  3.18, yFloor: 1.56, cabW: 2.48, windZ: 4.38, windY: 2.30, windTilt: -0.05, splitWind: true },
 
     // --- WIDEBODY MILITARY & ARMOR ARCHETYPE ---
-    humvee:        { arch: "military", rhd: false, beltY: 1.14, roofY: 1.74, seatZ:  0.10, yFloor: 0.78, cabW: 1.88, windZ: 0.72, windY: 1.46, windTilt: -0.30, splitWind: true },
-    mega_cruiser:  { arch: "military", rhd: true,  beltY: 1.14, roofY: 1.76, seatZ:  0.18, yFloor: 0.66, cabW: 1.82, windZ: 0.90, windY: 1.44, windTilt: -0.24, dashDrop: 0.055, dashBack: 0.04, splitWind: false },
-    btr80:         { arch: "military", rhd: false, beltY: 1.48, roofY: 2.02, seatZ:  1.75, yFloor: 1.10, cabW: 1.92, windZ: 2.58, windY: 1.84, windTilt: -0.45, special: "btr_visor" },
-    t72:           { arch: "military", rhd: false, beltY: 1.54, roofY: 1.98, seatZ:  1.95, yFloor: 0.96, cabW: 1.76, windZ: 2.48, windY: 1.70, windTilt: -0.25, special: "t72_periscope" },
-    bm21:          { arch: "soviet",   rhd: false, beltY: 1.92, roofY: 2.52, seatZ:  1.65, yFloor: 1.32, cabW: 2.04, windZ: 2.38, windY: 2.22, windTilt: -0.18 },
-    shilka:        { arch: "military", rhd: false, beltY: 1.44, roofY: 1.88, seatZ:  1.80, yFloor: 0.92, cabW: 1.74, windZ: 2.32, windY: 1.62, windTilt: -0.25, special: "t72_periscope" },
-    porsche_dakar: { arch: "jdm",      rhd: false, beltY: 0.80, roofY: 1.21, seatZ: -0.12, yFloor: 0.36, cabW: 1.48, windZ: 0.56, windY: 1.00, windTilt: -0.94, dashDrop: 0.050, dashBack: 0.06, special: "r35_mfd" },
-    toyota_coaster:{ arch: "overland", rhd: true,  beltY: 1.32, roofY: 2.38, seatZ:  2.52, yFloor: 0.82, cabW: 1.84, windZ: 3.30, windY: 1.82, windTilt: -0.22, dashDrop: 0.06, dashBack: 0.05 },
-    pzkpfw_140a4:  { arch: "military", rhd: false, beltY: 1.72, roofY: 2.22, seatZ: -1.60, yFloor: 1.05, cabW: 1.96, windZ: 1.95, windY: 1.92, windTilt: -0.22, special: "t72_periscope" },
+    humvee:        { arch: "military", style: "military_apc",   rhd: false, beltY: 1.14, roofY: 1.74, seatZ:  0.10, yFloor: 0.78, cabW: 1.88, windZ: 0.72, windY: 1.46, windTilt: -0.30, splitWind: true },
+    mega_cruiser:  { arch: "military", style: "military_apc",   rhd: true,  beltY: 1.14, roofY: 1.76, seatZ:  0.18, yFloor: 0.66, cabW: 1.82, windZ: 0.90, windY: 1.44, windTilt: -0.24, dashDrop: 0.055, dashBack: 0.04, splitWind: false },
+    btr80:         { arch: "military", style: "military_apc",   rhd: false, beltY: 1.48, roofY: 2.02, seatZ:  1.75, yFloor: 1.10, cabW: 1.92, windZ: 2.58, windY: 1.84, windTilt: -0.45, special: "btr_visor" },
+    t72:           { arch: "military", style: "military_apc",   rhd: false, beltY: 1.54, roofY: 1.98, seatZ:  1.95, yFloor: 0.96, cabW: 1.76, windZ: 2.48, windY: 1.70, windTilt: -0.25, special: "t72_periscope" },
+    bm21:          { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.92, roofY: 2.52, seatZ:  1.65, yFloor: 1.32, cabW: 2.04, windZ: 2.38, windY: 2.22, windTilt: -0.18 },
+    shilka:        { arch: "military", style: "military_apc",   rhd: false, beltY: 1.44, roofY: 1.88, seatZ:  1.80, yFloor: 0.92, cabW: 1.74, windZ: 2.32, windY: 1.62, windTilt: -0.25, special: "t72_periscope" },
+    porsche_dakar: { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.80, roofY: 1.21, seatZ: -0.12, yFloor: 0.36, cabW: 1.48, windZ: 0.56, windY: 1.00, windTilt: -0.94, dashDrop: 0.050, dashBack: 0.06, special: "r35_mfd" },
+    toyota_coaster:{ arch: "overland", style: "minibus",        rhd: true,  beltY: 1.32, roofY: 2.38, seatZ:  2.52, yFloor: 0.82, cabW: 1.84, windZ: 3.30, windY: 1.82, windTilt: -0.22, dashDrop: 0.06, dashBack: 0.05 },
+    pzkpfw_140a4:  { arch: "military", style: "military_apc",   rhd: false, beltY: 1.72, roofY: 2.22, seatZ: -1.60, yFloor: 1.05, cabW: 1.96, windZ: 1.95, windY: 1.92, windTilt: -0.22, special: "t72_periscope" },
 
     // --- SPECIALS ARCHETYPE ---
-    lambo_tractor: { arch: "special",  rhd: false, beltY: 1.68, roofY: 3.12, seatZ: -0.95, yFloor: 1.56, cabW: 1.80, windZ: -0.05, windY: 2.38, windTilt: -0.08, special: "tractor" },
-    dacia_sandero: { arch: "special",  rhd: true,  beltY: 0.89, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.44, windZ: 0.66, windY: 1.13, windTilt: -0.78, dashDrop: 0.065, dashBack: 0.05, special: "sandero" },
-    komodo_std:    { arch: "military", rhd: true,  beltY: 1.38, roofY: 2.08, seatZ:  0.35, yFloor: 0.96, cabW: 1.92, windZ: 1.15, windY: 1.66, windTilt: -0.45 },
-    komodo_recon:  { arch: "military", rhd: true,  beltY: 1.40, roofY: 2.12, seatZ:  0.32, yFloor: 0.98, cabW: 1.94, windZ: 1.10, windY: 1.68, windTilt: -0.45 },
-    komodo_turret: { arch: "military", rhd: true,  beltY: 1.38, roofY: 2.08, seatZ:  0.35, yFloor: 0.96, cabW: 1.92, windZ: 1.15, windY: 1.66, windTilt: -0.45 },
-    harimau:       { arch: "military", rhd: false, beltY: 1.48, roofY: 1.94, seatZ:  2.10, yFloor: 0.96, cabW: 1.72, windZ: 2.85, windY: 1.62, windTilt: -0.22, special: "t72_periscope" }
+    lambo_tractor: { arch: "special",  style: "ancient_soviet", rhd: false, beltY: 1.68, roofY: 3.12, seatZ: -0.95, yFloor: 1.56, cabW: 1.80, windZ: -0.05, windY: 2.38, windTilt: -0.08, special: "tractor" },
+    dacia_sandero: { arch: "special",  style: "budget_econ",    rhd: true,  beltY: 0.89, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.44, windZ: 0.66, windY: 1.13, windTilt: -0.78, dashDrop: 0.065, dashBack: 0.05, special: "sandero" },
+    komodo_std:    { arch: "military", style: "military_apc",   rhd: true,  beltY: 1.38, roofY: 2.08, seatZ:  0.35, yFloor: 0.96, cabW: 1.92, windZ: 1.15, windY: 1.66, windTilt: -0.45 },
+    komodo_recon:  { arch: "military", style: "military_apc",   rhd: true,  beltY: 1.40, roofY: 2.12, seatZ:  0.32, yFloor: 0.98, cabW: 1.94, windZ: 1.10, windY: 1.68, windTilt: -0.45 },
+    komodo_turret: { arch: "military", style: "military_apc",   rhd: true,  beltY: 1.38, roofY: 2.08, seatZ:  0.35, yFloor: 0.96, cabW: 1.92, windZ: 1.15, windY: 1.66, windTilt: -0.45 },
+    harimau:       { arch: "military", style: "military_apc",   rhd: false, beltY: 1.48, roofY: 1.94, seatZ:  2.10, yFloor: 0.96, cabW: 1.72, windZ: 2.85, windY: 1.62, windTilt: -0.22, special: "t72_periscope" }
   },
 
   // v18.3 PER-VEHICLE MULTI-SEAT PASSENGER LAYOUT (Supports 1–12+ visual passenger avatars, e.g. Toyota Coaster!)
@@ -357,88 +357,175 @@ KK.CockpitBuilder = {
     return group;
   },
 
-  _createGaugeCanvas(arch) {
+  _createGaugeCanvas(arch, style) {
+    const stKey = style || arch || "overland_util";
     const cv = document.createElement("canvas");
-    cv.width = 256; cv.height = 96;
+    cv.width = 512; cv.height = 192;
     const ctx = cv.getContext("2d");
     const tex = new THREE.CanvasTexture(cv);
     tex.generateMipmaps = false;
     tex.minFilter = THREE.LinearFilter;
 
     const palette = {
-      jdm:      { bg: "#0c0f16", rim: "#e63946", text: "#00f5ff", needle: "#ff3355", accent: "#ffbe0b" },
-      overland: { bg: "#121518", rim: "#d49b24", text: "#ffd166", needle: "#ff7b1c", accent: "#2de08b" },
-      soviet:   { bg: "#0f1712", rim: "#4d7854", text: "#70e088", needle: "#e8f5e9", accent: "#ffb703" },
-      military: { bg: "#101410", rim: "#6b7d4c", text: "#b5e48c", needle: "#ff4d4d", accent: "#ffd166" },
-      special:  { bg: "#1a1d21", rim: "#8d99ae", text: "#edf2f4", needle: "#ef233c", accent: "#ffd166" }
-    }[arch] || { bg: "#111", rim: "#888", text: "#fff", needle: "#f33", accent: "#ff0" };
+      supercar:       { bg: "#090a0e", face: "#0e1017", rim: "#e63946", text: "#ffd166", tick: "#cbd5e1", needle: "#ff2a44", accent: "#ffd166", centralTach: true },
+      jdm_sports:     { bg: "#0b0f17", face: "#070a10", rim: "#d92638", text: "#00f0ff", tick: "#e2e8f0", needle: "#ff3355", accent: "#ffbe0b" },
+      luxury:         { bg: "#1b120c", face: "#130d09", rim: "#d4af37", text: "#f6e7cb", tick: "#e7d3ad", needle: "#f4f1ea", accent: "#e9c46a" },
+      overland_util:  { bg: "#111518", face: "#090c0f", rim: "#c9962a", text: "#ffd166", tick: "#d9e2ec", needle: "#ff7b1c", accent: "#2de08b" },
+      budget_econ:    { bg: "#181c20", face: "#111519", rim: "#7c8896", text: "#b7e4c7", tick: "#d0d7de", needle: "#ff6b35", accent: "#95d5b2" },
+      ancient_soviet: { bg: "#121c16", face: "#0b130e", rim: "#63846a", text: "#8ee69c", tick: "#a3d9a5", needle: "#f1faee", accent: "#ffb703" },
+      minibus:        { bg: "#13171b", face: "#0c1014", rim: "#8d99ae", text: "#edf2f4", tick: "#cbd5e1", needle: "#ff8811", accent: "#00d4ff" },
+      military_apc:   { bg: "#0e140e", face: "#080c08", rim: "#6b7d4c", text: "#b5e48c", tick: "#95b870", needle: "#ff4d4d", accent: "#ffd166" }
+    }[stKey] || { bg: "#111518", face: "#090c0f", rim: "#888", text: "#fff", tick: "#ddd", needle: "#f33", accent: "#ff0" };
 
-    const drawDial = (cx, cy, r, frac, valText, label) => {
+    const drawDial = (cx, cy, r, frac, maxVal, steps, valText, label, redlineStart = 0.82) => {
+      const clamped = Math.max(0, Math.min(1, frac));
       ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = "#06080c"; ctx.fill();
-      ctx.strokeStyle = palette.rim; ctx.lineWidth = 2.5; ctx.stroke();
+      ctx.fillStyle = palette.face; ctx.fill();
+      ctx.strokeStyle = palette.rim; ctx.lineWidth = 4; ctx.stroke();
+
       const startA = Math.PI * 0.78, endA = Math.PI * 2.22;
-      ctx.beginPath(); ctx.arc(cx, cy, r - 4, startA, startA + (endA - startA) * Math.max(0, Math.min(1, frac)));
-      ctx.strokeStyle = frac > 0.85 ? "#ff2a4a" : palette.text; ctx.lineWidth = 3.5; ctx.stroke();
-      const ang = startA + (endA - startA) * Math.max(0, Math.min(1, frac));
-      ctx.beginPath(); ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(ang) * (r - 6), cy + Math.sin(ang) * (r - 6));
-      ctx.strokeStyle = palette.needle; ctx.lineWidth = 2.2; ctx.stroke();
-      ctx.fillStyle = "#ffffff"; ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
-      ctx.fillText(valText, cx, cy + 12);
-      ctx.fillStyle = palette.text; ctx.font = "bold 8px monospace";
-      ctx.fillText(label, cx, cy + 23);
+      const spanA = endA - startA;
+
+      // Redline arc band
+      if (redlineStart < 1.0) {
+        ctx.beginPath();
+        ctx.arc(cx, cy, r - 9, startA + spanA * redlineStart, endA);
+        ctx.strokeStyle = "#e61938"; ctx.lineWidth = 6; ctx.stroke();
+      }
+
+      // Tick marks & crisp numeric scale around the upper perimeter (never hidden!)
+      ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      for (let i = 0; i <= steps; i++) {
+        const f = i / steps;
+        const a = startA + spanA * f;
+        const cosA = Math.cos(a), sinA = Math.sin(a);
+        ctx.beginPath();
+        ctx.moveTo(cx + cosA * (r - 14), cy + sinA * (r - 14));
+        ctx.lineTo(cx + cosA * (r - 4), cy + sinA * (r - 4));
+        ctx.strokeStyle = (f >= redlineStart) ? "#ff3b5c" : palette.tick;
+        ctx.lineWidth = 2.6; ctx.stroke();
+
+        const numVal = Math.round((maxVal * f));
+        ctx.fillStyle = (f >= redlineStart) ? "#ff5a72" : palette.tick;
+        ctx.font = `bold ${r > 66 ? 13 : 11}px monospace`;
+        ctx.fillText(String(numVal), cx + cosA * (r - 24), cy + sinA * (r - 24));
+      }
+
+      // Progress glow arc
+      ctx.beginPath();
+      ctx.arc(cx, cy, r - 5, startA, startA + spanA * clamped);
+      ctx.strokeStyle = clamped > redlineStart ? "#ff2a4a" : palette.text;
+      ctx.lineWidth = 3.5; ctx.stroke();
+
+      // Needle with counterweight hub
+      const ang = startA + spanA * clamped;
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(ang) * 10, cy - Math.sin(ang) * 10);
+      ctx.lineTo(cx + Math.cos(ang) * (r - 12), cy + Math.sin(ang) * (r - 12));
+      ctx.strokeStyle = palette.needle; ctx.lineWidth = 4; ctx.stroke();
+      ctx.beginPath(); ctx.arc(cx, cy, 7, 0, Math.PI * 2);
+      ctx.fillStyle = "#22262e"; ctx.fill();
+      ctx.strokeStyle = palette.rim; ctx.lineWidth = 2; ctx.stroke();
+
+      // Big digital readout centered in the upper-mid clear zone
+      ctx.fillStyle = "#ffffff";
+      ctx.font = `bold ${r > 66 ? 26 : 22}px monospace`;
+      ctx.fillText(valText, cx, cy + r * 0.34);
+      ctx.fillStyle = palette.text;
+      ctx.font = "bold 11px monospace";
+      ctx.fillText(label, cx, cy + r * 0.62);
+      ctx.textBaseline = "alphabetic";
     };
 
     const draw = (st) => {
-      ctx.fillStyle = palette.bg; ctx.fillRect(0, 0, 256, 96);
-      ctx.strokeStyle = palette.rim; ctx.lineWidth = 2; ctx.strokeRect(2, 2, 252, 92);
+      ctx.fillStyle = palette.bg; ctx.fillRect(0, 0, 512, 192);
+      ctx.strokeStyle = palette.rim; ctx.lineWidth = 3; ctx.strokeRect(3, 3, 506, 186);
+
       if (st.empGlitch > 0) {
-        // HAYWIRE ELECTRONICS! Needles whip wildly & digital readout scrambles!
         const isRad = (st.empKind === "radiation");
-        drawDial(50, 48, 36, Math.random(), (Math.random() * 9.9).toFixed(1), isRad ? "RAD ERR" : "STATIC");
-        drawDial(206, 48, 36, Math.random(), String(Math.floor(Math.random() * 999)), "ERR");
+        drawDial(104, 98, 74, Math.random(), 9, 9, (Math.random() * 9.9).toFixed(1), isRad ? "RAD ERR" : "STATIC");
+        drawDial(408, 98, 74, Math.random(), 240, 6, String(Math.floor(Math.random() * 999)), "ERR", 1.1);
         ctx.fillStyle = isRad ? "#00e5ff" : "#ff3b5c";
-        ctx.font = "bold 20px monospace"; ctx.textAlign = "center";
-        ctx.fillText(Math.random() < 0.5 ? "ERR" : (isRad ? "RAD!" : "###"), 128, 36);
-        ctx.fillStyle = "#ffd166"; ctx.font = "bold 10px monospace";
-        ctx.fillText(`${Math.floor(Math.random() * 99)} PSI | ${Math.floor(Math.random() * 999)}°C`, 128, 54);
-        for (let k = 0; k < 6; k++) {
+        ctx.font = "bold 36px monospace"; ctx.textAlign = "center";
+        ctx.fillText(Math.random() < 0.5 ? "ERR" : (isRad ? "RAD!" : "###"), 256, 84);
+        for (let k = 0; k < 8; k++) {
           ctx.fillStyle = isRad ? "rgba(0,229,255,0.28)" : "rgba(255,60,90,0.24)";
-          ctx.fillRect(0, Math.random() * 96, 256, 2 + Math.random() * 4);
+          ctx.fillRect(0, Math.random() * 192, 512, 3 + Math.random() * 6);
         }
         tex.needsUpdate = true;
         return;
       }
-      const rpmNorm = Math.max(0, Math.min(1, (st.rpm || 800) / (st.redlineRpm || 6000)));
+
+      const redline = st.redlineRpm || 6500;
+      const rpm = st.rpm || 800;
+      const rpmNorm = Math.max(0, Math.min(1, rpm / redline));
       const spdKmh = Math.round(st.speedKmh || 0);
-      drawDial(50, 48, 36, rpmNorm, (st.rpm ? (st.rpm / 1000).toFixed(1) : "0.8"), "x1000 RPM");
-      drawDial(206, 48, 36, Math.min(1, spdKmh / 220), String(spdKmh), "KM/H");
-
+      const maxSpdDial = (stKey === "supercar" || stKey === "jdm_sports") ? 320 : (stKey === "ancient_soviet" ? 140 : 220);
       const gTxt = st.gear === -1 ? "R" : (st.gear === 0 ? "N" : String(st.gear || 1));
-      ctx.fillStyle = palette.accent; ctx.font = "bold 26px monospace"; ctx.textAlign = "center";
-      ctx.fillText(gTxt, 128, 34);
-      ctx.fillStyle = palette.text; ctx.font = "bold 10px monospace";
-      ctx.fillText(`${(st.boostPsi || 0).toFixed(0)} PSI | ${Math.round(st.coolantTemp || 85)}°C`, 128, 52);
 
-      const fuelF = Math.max(0, Math.min(1, st.fuelFrac !== undefined ? st.fuelFrac : 1));
-      ctx.fillStyle = "#1d2630"; ctx.fillRect(96, 60, 64, 7);
-      ctx.fillStyle = fuelF < 0.2 ? "#ff2a4a" : "#2de08b"; ctx.fillRect(96, 60, 64 * fuelF, 7);
+      if (palette.centralTach) {
+        // SUPERCAR LAYOUT: Huge central tach + top shift LEDs + left/right digital telemetry wings
+        const leds = 10;
+        for (let i = 0; i < leds; i++) {
+          const lit = rpmNorm > (0.52 + i * 0.045);
+          ctx.fillStyle = !lit ? "#1f242c" : (i >= 7 ? "#ff1738" : (i >= 4 ? "#ffbe0b" : "#2de08b"));
+          ctx.fillRect(166 + i * 18, 9, 14, 7);
+        }
+        drawDial(256, 108, 78, rpmNorm, Math.ceil(redline / 1000), Math.min(10, Math.ceil(redline / 1000)), gTxt, "GEAR / x1000", 0.84);
 
-      ctx.font = "bold 8.5px monospace";
-      ctx.fillStyle = st.driveMode === "4L" ? "#ffbe0b" : "#3a4552"; ctx.fillText("4L", 102, 82);
-      ctx.fillStyle = (st.frontLock || st.rearLock) ? "#ff595e" : "#3a4552"; ctx.fillText("LCK", 122, 82);
-      ctx.fillStyle = st.wipersOn ? "#00e5ff" : "#3a4552"; ctx.fillText("WPR", 144, 82);
-      if (st.hasBlown) { ctx.fillStyle = "#ff2a4a"; ctx.fillText("FLAT!", 128, 12); }
-      // v15.8 Digital Dash Clock (HH:MM in-game time!)
-      if (typeof st.timeOfDay === "number") {
-        const hrs = Math.floor(((st.timeOfDay % 24) + 24) % 24);
-        const mins = Math.floor((((st.timeOfDay % 1) + 1) % 1) * 60);
-        const clk = String(hrs).padStart(2, "0") + ":" + String(mins).padStart(2, "0");
-        ctx.fillStyle = palette.accent || "#00f5ff";
-        ctx.font = "bold 11px monospace";
+        // Left wing: Giant crisp digital speedometer
         ctx.textAlign = "center";
-        ctx.fillText(clk, 128, 16);
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 52px monospace";
+        ctx.fillText(String(spdKmh), 86, 106);
+        ctx.fillStyle = palette.text; ctx.font = "bold 14px monospace";
+        ctx.fillText("KM/H", 86, 130);
+        ctx.fillStyle = "#94a3b8"; ctx.font = "bold 13px monospace";
+        ctx.fillText(`${(st.boostPsi || 0).toFixed(1)} PSI`, 86, 158);
+
+        // Right wing: Temps, Fuel & Clock
+        if (typeof st.timeOfDay === "number") {
+          const hrs = Math.floor(((st.timeOfDay % 24) + 24) % 24);
+          const mins = Math.floor((((st.timeOfDay % 1) + 1) % 1) * 60);
+          ctx.fillStyle = palette.accent; ctx.font = "bold 18px monospace";
+          ctx.fillText(String(hrs).padStart(2, "0") + ":" + String(mins).padStart(2, "0"), 426, 52);
+        }
+        ctx.fillStyle = palette.text; ctx.font = "bold 16px monospace";
+        ctx.fillText(`${Math.round(st.coolantTemp || 85)}°C`, 426, 92);
+        const fuelF = Math.max(0, Math.min(1, st.fuelFrac !== undefined ? st.fuelFrac : 1));
+        ctx.fillStyle = "#1d2630"; ctx.fillRect(376, 114, 100, 12);
+        ctx.fillStyle = fuelF < 0.2 ? "#ff2a4a" : "#2de08b"; ctx.fillRect(376, 114, 100 * fuelF, 12);
+        ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 11px monospace";
+        ctx.fillText("FUEL", 426, 142);
+      } else {
+        // CLASSIC / SPORTS / LUXURY / SOVIET TWIN-DIAL LAYOUT with wide unobstructed center MFD
+        drawDial(104, 100, 76, rpmNorm, Math.ceil(redline / 1000), Math.min(9, Math.ceil(redline / 1000)), (rpm / 1000).toFixed(1), "x1000 RPM", 0.82);
+        drawDial(408, 100, 76, Math.min(1, spdKmh / maxSpdDial), maxSpdDial, 6, String(spdKmh), "KM/H", 1.1);
+
+        // Center panel
+        ctx.textAlign = "center";
+        if (typeof st.timeOfDay === "number") {
+          const hrs = Math.floor(((st.timeOfDay % 24) + 24) % 24);
+          const mins = Math.floor((((st.timeOfDay % 1) + 1) % 1) * 60);
+          ctx.fillStyle = palette.accent; ctx.font = "bold 16px monospace";
+          ctx.fillText(String(hrs).padStart(2, "0") + ":" + String(mins).padStart(2, "0"), 256, 30);
+        }
+        ctx.fillStyle = palette.accent; ctx.font = "bold 46px monospace";
+        ctx.fillText(gTxt, 256, 86);
+        ctx.fillStyle = palette.text; ctx.font = "bold 14px monospace";
+        ctx.fillText(`${(st.boostPsi || 0).toFixed(0)} PSI | ${Math.round(st.coolantTemp || 85)}°C`, 256, 112);
+
+        const fuelF = Math.max(0, Math.min(1, st.fuelFrac !== undefined ? st.fuelFrac : 1));
+        ctx.fillStyle = "#1d2630"; ctx.fillRect(198, 126, 116, 11);
+        ctx.fillStyle = fuelF < 0.2 ? "#ff2a4a" : "#2de08b"; ctx.fillRect(198, 126, 116 * fuelF, 11);
+
+        ctx.font = "bold 13px monospace";
+        ctx.fillStyle = st.driveMode === "4L" ? "#ffbe0b" : "#3a4552"; ctx.fillText("4L", 214, 162);
+        ctx.fillStyle = (st.frontLock || st.rearLock) ? "#ff595e" : "#3a4552"; ctx.fillText("LCK", 256, 162);
+        ctx.fillStyle = st.wipersOn ? "#00e5ff" : "#3a4552"; ctx.fillText("WPR", 298, 162);
+      }
+      if (st.hasBlown) {
+        ctx.fillStyle = "#ff2a4a"; ctx.font = "bold 15px monospace"; ctx.textAlign = "center";
+        ctx.fillText("FLAT TIRE!", 256, 182);
       }
       tex.needsUpdate = true;
     };
@@ -858,21 +945,21 @@ KK.CockpitBuilder = {
     const cockpitGrp = new THREE.Group();
     chassis.add(cockpitGrp);
 
-    // Lightweight MeshLambertMaterial for all interior cockpit parts (eliminates heavy PBR fragment fillrate bottleneck in 1st-person POV!)
-    const matDash = new THREE.MeshLambertMaterial({
-      color: arch === "soviet" ? 0x3b453e : (cfg.special === "sandero" ? 0x697078 : (arch === "military" ? 0x2b3026 : 0x1b1e24))
-    });
-    const matTrim = new THREE.MeshLambertMaterial({
-      color: cfg.special === "wood_trim" ? 0x6b3e1e : (arch === "jdm" ? 0x242830 : 0x2c3036)
-    });
-    const matSeat = new THREE.MeshLambertMaterial({
-      color: arch === "jdm" ? 0x1e2128 : (cfg.special === "wood_trim" ? 0xc9b38c : (arch === "soviet" ? 0x453428 : 0x2a2e33))
-    });
-    const matAccent = new THREE.MeshLambertMaterial({
-      color: arch === "jdm" ? 0xd91e26 : (cfg.special === "tractor" ? 0xff7b1c : 0x38b000)
-    });
-    const matWheelRim = new THREE.MeshLambertMaterial({ color: 0x15171a });
-    const matSpoke = new THREE.MeshLambertMaterial({ color: arch === "jdm" ? 0x9aa4ae : 0x3b4046 });
+    const style = cfg.style || arch;
+    // Diverse per-style materials (luxury mahogany/cream, supercar carbon/red, ancient Soviet steel/Bakelite, budget plastic, military olive)
+    const dashCol = style === "ancient_soviet" ? 0x3b4840 : (style === "budget_econ" ? 0x5c636b : (style === "luxury" ? 0x2a1d15 : (style === "supercar" ? 0x14161b : (style === "military_apc" ? 0x2b3026 : 0x1b1e24))));
+    const trimCol = style === "luxury" ? 0x7c441e : (style === "supercar" ? 0x22262e : (style === "ancient_soviet" ? 0x4c5c50 : (style === "jdm_sports" ? 0x252a33 : 0x2c3036)));
+    const seatCol = style === "luxury" ? 0xd4be98 : (style === "supercar" ? 0x18191e : (style === "jdm_sports" ? 0x1e2128 : (style === "ancient_soviet" ? 0x4a3525 : (style === "budget_econ" ? 0x3e444c : 0x2a2e33))));
+    const accentCol = style === "supercar" ? 0xffb703 : (style === "luxury" ? 0xd4af37 : (style === "jdm_sports" ? 0xd91e26 : (cfg.special === "tractor" ? 0xff7b1c : 0x38b000)));
+    const wheelRimCol = style === "luxury" ? 0x5e3418 : (style === "ancient_soviet" ? 0x231d19 : 0x15171a);
+    const spokeCol = style === "luxury" ? 0xd4c39a : (style === "supercar" ? 0x333842 : (style === "jdm_sports" ? 0x9aa4ae : 0x3b4046));
+
+    const matDash = new THREE.MeshLambertMaterial({ color: dashCol });
+    const matTrim = new THREE.MeshLambertMaterial({ color: trimCol });
+    const matSeat = new THREE.MeshLambertMaterial({ color: seatCol });
+    const matAccent = new THREE.MeshLambertMaterial({ color: accentCol });
+    const matWheelRim = new THREE.MeshLambertMaterial({ color: wheelRimCol });
+    const matSpoke = new THREE.MeshLambertMaterial({ color: spokeCol });
 
     const floorPan = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.08, 1.55),
       cfg.special === "nsx_typer" ? new THREE.MeshLambertMaterial({ color: 0x8e141b }) : matDash
@@ -1008,14 +1095,15 @@ KK.CockpitBuilder = {
       dashMain.position.set(0, dashY, dashZ); cockpitGrp.add(dashMain);
       const trimStrip = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.06, 0.44), matTrim);
       trimStrip.position.set(0, dashY + 0.02, dashZ - 0.01); cockpitGrp.add(trimStrip);
-      const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.50, (cfg.dashDrop ? 0.16 : 0.22), (cfg.dashDrop ? 0.20 : 0.26)), matDash);
-      binnacle.position.set(drvX, dashY + 0.14, dashZ - 0.06); cockpitGrp.add(binnacle);
+      const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.52, (cfg.dashDrop ? 0.17 : 0.22), (cfg.dashDrop ? 0.16 : 0.20)), matDash);
+      binnacle.position.set(drvX, dashY + 0.155, dashZ - 0.04); cockpitGrp.add(binnacle);
 
       if (isLocal) {
-        gaugeSys = this._createGaugeCanvas(arch);
-        const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.165), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
-        gPlane.position.set(drvX, dashY + 0.15, dashZ - 0.205);
-        gPlane.rotation.y = Math.PI; gPlane.rotation.x = 0.16;
+        gaugeSys = this._createGaugeCanvas(arch, style);
+        const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.172), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
+        // Recessed deep into binnacle (dashZ - 0.148) so steering wheel NEVER clips or hides figures!
+        gPlane.position.set(drvX, dashY + 0.16, dashZ - 0.148);
+        gPlane.rotation.y = Math.PI; gPlane.rotation.x = 0.12;
         cockpitGrp.add(gPlane);
       }
 
@@ -1093,18 +1181,39 @@ KK.CockpitBuilder = {
           lcd.rotation.y = Math.PI; lcd.position.set(0, dashY + 0.05, dashZ - 0.238); cockpitGrp.add(lcd);
         }
       }
+      // Style-specific interior cabin details (Luxury wood/clock, Supercar carbon spine, Minibus mirror/fare console)
+      if (style === "luxury") {
+        const woodVeneer = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.075, 0.04), matTrim);
+        woodVeneer.position.set(0, dashY + 0.03, dashZ - 0.20); cockpitGrp.add(woodVeneer);
+        const clockRing = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.036, 0.025, 14), matAccent);
+        clockRing.rotation.x = Math.PI / 2; clockRing.position.set(0, dashY + 0.06, dashZ - 0.215); cockpitGrp.add(clockRing);
+        const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.028, 12), new THREE.MeshBasicMaterial({ color: 0xf7efe0 }));
+        clockFace.rotation.y = Math.PI; clockFace.position.set(0, dashY + 0.06, dashZ - 0.23); cockpitGrp.add(clockFace);
+      } else if (style === "supercar") {
+        // Fighter-jet center toggle bank + crimson engine start button
+        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.58), new THREE.MeshLambertMaterial({ color: 0x161920 }));
+        spine.position.set(0, dashY - 0.04, dashZ - 0.14); spine.rotation.x = -0.45; cockpitGrp.add(spine);
+        const startBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 10), new THREE.MeshBasicMaterial({ color: 0xff1e38 }));
+        startBtn.position.set(0, dashY + 0.01, dashZ - 0.23); cockpitGrp.add(startBtn);
+      } else if (style === "minibus") {
+        const busMirror = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.03), matDash);
+        busMirror.position.set(0, cfg.roofY - 0.16, cfg.windZ - 0.14); cockpitGrp.add(busMirror);
+      }
     }
 
-    // ROTATING 3D STEERING WHEEL
-    const steerRadius = isNsxR ? 0.142 : ((arch === "soviet" || cfg.special === "tractor") ? 0.21 : (arch === "jdm" ? 0.165 : 0.185));
+    // ROTATING 3D STEERING WHEEL (Ergonomic open-top sightline on all non-NSX vehicles!)
+    const steerRadius = isNsxR ? 0.142 : (style === "ancient_soviet" || style === "minibus" ? 0.175 : (style === "supercar" || style === "jdm_sports" ? 0.148 : 0.160));
     const steerColumn = new THREE.Group();
-    steerColumn.position.set(drvX, isNsxR ? (dashY - 0.09) : (dashY + 0.04), isNsxR ? (dashZ - 0.21) : (dashZ - 0.24));
-    steerColumn.rotation.x = isNsxR ? 0.24 : ((arch === "soviet" || cfg.special === "tractor") ? 0.68 : 0.34);
+    // Lowered & pulled back cleanly from gPlane (dashZ - 0.148) so upper 180° arc frames the dials clearly!
+    steerColumn.position.set(drvX, isNsxR ? (dashY - 0.09) : (dashY - 0.035), isNsxR ? (dashZ - 0.21) : (dashZ - 0.285));
+    steerColumn.rotation.x = isNsxR ? 0.24 : ((style === "ancient_soviet" || style === "minibus") ? 0.42 : 0.26);
     cockpitGrp.add(steerColumn);
     const steerPivot = new THREE.Group();
     steerColumn.add(steerPivot);
-    steerPivot.add(new THREE.Mesh(new THREE.TorusGeometry(steerRadius, isNsxR ? 0.020 : 0.022, 8, 20), matWheelRim));
-    const hub = new THREE.Mesh(new THREE.CylinderGeometry(isNsxR ? 0.048 : 0.055, isNsxR ? 0.048 : 0.055, 0.04, 12), matDash);
+    const rimTube = isNsxR ? 0.020 : (style === "ancient_soviet" ? 0.015 : 0.019);
+    steerPivot.add(new THREE.Mesh(new THREE.TorusGeometry(steerRadius, rimTube, 8, 22), matWheelRim));
+    const hubRad = isNsxR ? 0.048 : (style === "ancient_soviet" ? 0.038 : 0.044);
+    const hub = new THREE.Mesh(new THREE.CylinderGeometry(hubRad, hubRad, 0.038, 12), matDash);
     hub.rotation.x = Math.PI / 2; steerPivot.add(hub);
     if (isNsxR) {
       // Exclusive MOMO-style Type-R 3-spoke Suede Wheel with Crimson Horn Button & Brushed Titanium Spokes
@@ -1120,13 +1229,18 @@ KK.CockpitBuilder = {
       const topMark = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.044, 0.044), matHornRed);
       topMark.position.set(0, steerRadius, 0); steerPivot.add(topMark);
     } else {
-      for (const a of [0, 2.25, -2.25]) {
-        const spk = new THREE.Mesh(new THREE.BoxGeometry(0.028, steerRadius * 0.92, 0.022), matSpoke);
-        spk.position.set(Math.sin(a) * steerRadius * 0.45, -Math.cos(a) * steerRadius * 0.45, 0);
+      // Open-top spoke layouts (6, 3, 9 o'clock or vintage 3/9 o'clock) — ZERO obstruction over tachometer/speedometer!
+      const spokeAngles = (style === "ancient_soviet" || style === "minibus")
+        ? [1.57, -1.57]
+        : [0, 1.57, -1.57];
+      for (const a of spokeAngles) {
+        const spk = new THREE.Mesh(new THREE.BoxGeometry(0.024, steerRadius * 0.88, 0.018), matSpoke);
+        spk.position.set(Math.sin(a) * steerRadius * 0.44, -Math.cos(a) * steerRadius * 0.44, -0.003);
         spk.rotation.z = a; steerPivot.add(spk);
       }
-      if (arch === "jdm" || arch === "overland") {
-        const topMark = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.048, 0.048), matAccent);
+      if (style === "jdm_sports" || style === "supercar") {
+        // Slim flush 12-o'clock racing stripe (never blocks gauges)
+        const topMark = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.022, 0.042), matAccent);
         topMark.position.set(0, steerRadius, 0); steerPivot.add(topMark);
       }
     }
@@ -1312,10 +1426,10 @@ KK.CockpitBuilder = {
         }
         if (gaugeSys && state.inCockpitCam) {
           this.gaugeAccum += dt;
-          const gaugeInterval = isNsxR ? 0.12 : 0.45;
+          const gaugeInterval = isNsxR ? 0.10 : 0.08;
           if (this.gaugeAccum >= gaugeInterval) {
             this.gaugeAccum = 0;
-            const gSig = `${Math.round(state.speedKmh || 0)}_${Math.round((state.rpm || 0) / (isNsxR ? 50 : 100))}_${state.gear || 0}_${Math.floor((state.timeOfDay || 0) * 60)}_${state.empGlitch > 0 ? 1 : 0}`;
+            const gSig = `${Math.round(state.speedKmh || 0)}_${Math.round((state.rpm || 0) / 50)}_${state.gear || 0}_${Math.floor((state.timeOfDay || 0) * 60)}_${state.empGlitch > 0 ? 1 : 0}`;
             if (gSig !== this._lastGaugeSig || state.empGlitch > 0) {
               this._lastGaugeSig = gSig;
               gaugeSys.draw(state);

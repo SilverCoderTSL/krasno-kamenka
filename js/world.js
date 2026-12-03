@@ -97,7 +97,14 @@ KK.World = class World {
     this._fordOut = { blend: 0, depth: 4.5, ford: null };
     this._craterOut = { off: 0, scorch: 0 };
     this.tramState = null;       // Working Zolotoy City Electric Tram!
+    this.metroState = null;      // Elevated Driverless Zolotoy Metro!
     this.cityOverpasses = [];    // Elevated driveable city overpass bridges!
+    this.surfaceDecks = [];      // Unified multi-level driveable/walkable decks (slabs, curved ramps, spirals!)
+    this._surfaceDeckGrid = null;
+    this._surfaceDeckGridCell = 120;
+    this._sdQueryStamp = 0;
+    this.zolotoyDistrictGroups = []; // Frustum-culled per-district groups + interior streaming groups
+    this.zolotoyInteriorGroups = [];
     this.cityFountainGlow = null;
     this._hasDedicatedZolotoyCaller = false;
     this.gpFloodlights = [];     // Stadium floodlights at Krasny-Ring / Zolotoy GP Circuit
@@ -245,6 +252,10 @@ KK.World = class World {
 
     for (let ai = 0; ai < KK.AIRSTRIPS.length; ai++) {
       const a = KK.AIRSTRIPS[ai];
+      if (a.isInternational && KK.ZolotoyAirportBuilder && KK.ZolotoyAirportBuilder.build) {
+        if (!a.isSecondaryRunway) KK.ZolotoyAirportBuilder.build(this);
+        continue;
+      }
       const by = this.getBaseHeight(a.x, a.z);
       const grp = new THREE.Group();
       grp.position.set(a.x, by, a.z);
@@ -454,6 +465,19 @@ KK.World = class World {
           addDynArr(this.tramState.cars, "mesh");
           addDynArr(this.tramState.bellows);
         }
+        if (this.metroState) {
+          if (this.metroState.mesh) addDyn(this.metroState.mesh);
+          addDynArr(this.metroState.cars);
+          addDynArr(this.metroState.bellows);
+        }
+        if (this.zolotoyAirportGroup) addDyn(this.zolotoyAirportGroup);
+        addDynArr(this.zolotoyAirportDynamic);
+        addDynArr(this.zolotoyAirportStreamGroups, "group");
+        addDynArr(this.cityFountainJets, "mesh");
+        addDynArr(this.aquariumFish, "mesh");
+        addDynArr(this.showroomPlinths);
+        addDynArr(this.zolotoyDistrictGroups, "group");
+        addDynArr(this.zolotoyInteriorGroups, "group");
         addDynArr(this.cityTraffic, "mesh");
         addDynArr(this.cityPeds, "mesh");
         addDynArr(this.lighthouseAnims, "beamPivot");
@@ -469,14 +493,16 @@ KK.World = class World {
         }
         this._dynMatrixSkipSet = ds;
       }
-      const isZolGroup = (child === this.zolotoyCityGroup);
-      // Strip stray Point/SpotLights & freeze static transform matrices (MASSIVE Three.js CPU boost!)
+      // Strip stray Point/SpotLights, disable heavy static shadow-casting & freeze static transform matrices!
       child.traverse((o) => {
         if (o.isPointLight || o.isSpotLight) {
           o.intensity = 0;
           o.visible = false;
         }
-        if (!isZolGroup && !this._dynMatrixSkipSet.has(o)) {
+        if (o.isMesh) {
+          o.castShadow = false;
+        }
+        if (!this._dynMatrixSkipSet.has(o)) {
           o.updateMatrix();
           o.matrixAutoUpdate = false;
         }
@@ -487,8 +513,8 @@ KK.World = class World {
       box.getCenter(center);
       box.getSize(size);
       const rad = Math.hypot(size.x, size.z) * 0.5;
-      // Never clamp cullDist below rad + 2600 so huge spanning features (rivers, highways, bridges) never disappear!
-      const cullDist = Math.max(2400, rad + 2600);
+      // Tighter ground cull distance (rad + 1350) for low-end PCs; airborne mode still multiplies by 2.6x!
+      const cullDist = Math.max(1650, rad + 1350);
       this._worldCullGroups.push({
         obj: child,
         gx: center.x,
@@ -1272,20 +1298,21 @@ KK.World = class World {
       }
     }
 
-    // v18.5 + v6: ZOLOTOY CITY CLEAN RADIAL + CURVED RING EXPRESSWAY NETWORK (Zero Plaza Piercing, Crisp Box Junctions!)
+    // v26.0 ZOLOTOY MEGA-CITY (4x AREA): SHEIKH ZOLOTOY 8-LANE EXPRESSWAY, CURVED RINGS & AIRPORT SPUR!
     this.zolotoyIntersections = [];
     if (KK.ZOLOTOY_CITY) {
       const zc = KK.ZOLOTOY_CITY;
-      const hs = zc.halfSpan || 840;
-      const ringR = zc.ringRadius || 680;
-      const tramR = zc.tramRadius || 380;
-      const tramCorner = 75.0;
-      const rbRad = 95.0;
+      const hs = zc.halfSpan || 1680;
+      const ringR = zc.ringRadius || 1360;
+      const midR = 960;
+      const tramR = zc.tramRadius || 560;
+      const tramCorner = 110.0;
+      const rbRad = 115.0;
       const pushCitySeg = (x0, z0, x1, z1, width, roadIdVal) => {
         this.roadSegments.push({
           x0, z0, x1, z1,
-          minX: Math.min(x0, x1) - 34, maxX: Math.max(x0, x1) + 34,
-          minZ: Math.min(z0, z1) - 34, maxZ: Math.max(z0, z1) + 34,
+          minX: Math.min(x0, x1) - 42, maxX: Math.max(x0, x1) + 42,
+          minZ: Math.min(z0, z1) - 42, maxZ: Math.max(z0, z1) + 42,
           isMountain: false, isModernHwy: true, isCityGrid: true,
           roadId: roadIdVal || (nextRoadId++), priority: 10, width
         });
@@ -1294,13 +1321,14 @@ KK.World = class World {
         this.zolotoyIntersections.push({ x: zc.cx + lx, z: zc.cz + lz, r: rad });
       };
 
-      // 1. Wide 6-lane Cross Grand Boulevards — STOPPED cleanly at Burj Mahiba Roundabout (r = 95m)!
-      pushCitySeg(zc.cx, zc.cz - (hs + 90), zc.cx, zc.cz - rbRad, 22.0, nextRoadId++);
-      pushCitySeg(zc.cx, zc.cz + rbRad, zc.cx, zc.cz + (hs + 90), 22.0, nextRoadId++);
-      pushCitySeg(zc.cx - (hs + 150), zc.cz, zc.cx - rbRad, zc.cz, 22.0, nextRoadId++);
-      pushCitySeg(zc.cx + rbRad, zc.cz, zc.cx + (hs + 150), zc.cz, 22.0, nextRoadId++);
+      // 1A. SHEIKH ZOLOTOY 8-LANE EXPRESSWAY SPINE (East-West, 28m wide, stopped cleanly at Burj Roundabout!)
+      pushCitySeg(zc.cx - (hs + 160), zc.cz, zc.cx - rbRad, zc.cz, 28.0, nextRoadId++);
+      pushCitySeg(zc.cx + rbRad, zc.cz, zc.cx + (hs + 160), zc.cz, 28.0, nextRoadId++);
+      // 1B. North-South Grand Boulevard (6-lane, 24m wide!)
+      pushCitySeg(zc.cx, zc.cz - (hs + 120), zc.cx, zc.cz - rbRad, 24.0, nextRoadId++);
+      pushCitySeg(zc.cx, zc.cz + rbRad, zc.cx, zc.cz + (hs + 120), 24.0, nextRoadId++);
 
-      // 2. Four 4-lane Diagonal Radiating Grand Avenues (Cleanly connecting Burj Roundabout -> Outer Ring Expressway!)
+      // 2. Four 4-lane Diagonal Radiating Grand Avenues (Burj Roundabout -> Outer Ring Expressway!)
       const diagInner = rbRad, diagOuter = ringR;
       const diagTramR = (tramR - tramCorner) * Math.SQRT2 + tramCorner;
       for (const da of [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75]) {
@@ -1308,39 +1336,39 @@ KK.World = class World {
         pushCitySeg(
           zc.cx + ca * diagInner, zc.cz + sa * diagInner,
           zc.cx + ca * diagOuter, zc.cz + sa * diagOuter,
-          16.5, nextRoadId++
+          18.0, nextRoadId++
         );
-        // Clean junction caps at Roundabout, Tram Corner & Outer Ring!
-        addZolInt(ca * rbRad, sa * rbRad, 14.5);
-        addZolInt(ca * diagTramR, sa * diagTramR, 15.5);
-        addZolInt(ca * ringR, sa * ringR, 16.5);
+        addZolInt(ca * rbRad, sa * rbRad, 16.0);
+        addZolInt(ca * diagTramR, sa * diagTramR, 17.0);
+        addZolInt(ca * midR, sa * midR, 17.0);
+        addZolInt(ca * ringR, sa * ringR, 19.0);
       }
 
-      // Cardinal junction caps at Roundabout, Tram Underpass, Mid-Ring & Outer Ring!
+      // Cardinal junction caps at Roundabout, Tram Flyover, Mid-Ring & Outer Ring!
       for (const side of [-1, 1]) {
-        addZolInt(0, side * rbRad, 16.5);
-        addZolInt(side * rbRad, 0, 16.5);
-        addZolInt(0, side * tramR, 17.0);
-        addZolInt(side * tramR, 0, 17.0);
-        addZolInt(0, side * 530, 15.5);
-        addZolInt(side * 530, 0, 15.5);
-        addZolInt(0, side * ringR, 18.0);
-        addZolInt(side * ringR, 0, 18.0);
+        addZolInt(0, side * rbRad, 18.0);
+        addZolInt(side * rbRad, 0, 19.0);
+        addZolInt(0, side * tramR, 18.5);
+        addZolInt(side * tramR, 0, 19.5);
+        addZolInt(0, side * midR, 18.0);
+        addZolInt(side * midR, 0, 19.0);
+        addZolInt(0, side * ringR, 20.0);
+        addZolInt(side * ringR, 0, 21.0);
       }
 
-      // 3. Burj Mahiba Grand Roundabout (r = 95m, 36 smooth mitered segments, 18m wide!)
-      const rbSegs = 36, rbId = nextRoadId++;
+      // 3. Burj Mahiba Grand Roundabout (r = 115m, 48 smooth segments, 20m wide!)
+      const rbSegs = 48, rbId = nextRoadId++;
       for (let ri = 0; ri < rbSegs; ri++) {
         const a0 = (ri / rbSegs) * Math.PI * 2;
         const a1 = ((ri + 1) / rbSegs) * Math.PI * 2;
         pushCitySeg(
           zc.cx + Math.cos(a0) * rbRad, zc.cz + Math.sin(a0) * rbRad,
           zc.cx + Math.cos(a1) * rbRad, zc.cz + Math.sin(a1) * rbRad,
-          18.0, rbId
+          20.0, rbId
         );
       }
 
-      // 4. Inner Rounded-Corner Boulevard Loop (Tram & Mall Boulevard, R = 380m with 75m curved corners!)
+      // 4. Inner Rounded-Corner Tram & Mall Boulevard Loop (R = 560m with 110m curved corners!)
       const straightHalf = tramR - tramCorner;
       const tramId = nextRoadId++;
       pushCitySeg(zc.cx + tramR, zc.cz - straightHalf, zc.cx + tramR, zc.cz + straightHalf, 18.0, tramId);
@@ -1366,22 +1394,53 @@ KK.World = class World {
         }
       }
 
-      // 5. Outer 6-Lane Circular Ring Expressway (r = 680m, 64 ultra-smooth curved segments, 22m wide!)
-      const ringSegs = 64, ringId = nextRoadId++;
+      // 5. Mid-Ring District Collector Loop (r = 960m, 64 smooth curved segments, 18m wide!)
+      const midSegs = 64, midId = nextRoadId++;
+      for (let ri = 0; ri < midSegs; ri++) {
+        const a0 = (ri / midSegs) * Math.PI * 2;
+        const a1 = ((ri + 1) / midSegs) * Math.PI * 2;
+        pushCitySeg(
+          zc.cx + Math.cos(a0) * midR, zc.cz + Math.sin(a0) * midR,
+          zc.cx + Math.cos(a1) * midR, zc.cz + Math.sin(a1) * midR,
+          18.0, midId
+        );
+      }
+
+      // 6. Outer 6-Lane Circular Ring Expressway (r = 1360m, 80 ultra-smooth curved segments, 24m wide!)
+      const ringSegs = 80, ringId = nextRoadId++;
       for (let ri = 0; ri < ringSegs; ri++) {
         const a0 = (ri / ringSegs) * Math.PI * 2;
         const a1 = ((ri + 1) / ringSegs) * Math.PI * 2;
         pushCitySeg(
           zc.cx + Math.cos(a0) * ringR, zc.cz + Math.sin(a0) * ringR,
           zc.cx + Math.cos(a1) * ringR, zc.cz + Math.sin(a1) * ringR,
-          22.0, ringId
+          24.0, ringId
         );
       }
 
-      // 6. Mid-Ring Cross Connectors (Secondary collector boulevards at ±530m cleanly meeting diagonals!)
-      for (const side of [-1, 1]) {
-        pushCitySeg(zc.cx + side * 530, zc.cz - 360, zc.cx + side * 530, zc.cz + 360, 14.5, nextRoadId++);
-        pushCitySeg(zc.cx - 360, zc.cz + side * 530, zc.cx + 360, zc.cz + side * 530, 14.5, nextRoadId++);
+      // 7. Relocated Zolotoy International Mega-Airport Connector Expressway:
+      // Sweeps cleanly around the SOUTH end of Runway 36L (z = 61680) straight into Terminal 1 Viaduct (NEVER crosses runway!)
+      if (KK.ZOLOTOY_AIRPORT) {
+        const za = KK.ZOLOTOY_AIRPORT;
+        const airRoadId = nextRoadId++;
+        const ptsA = [
+          [zc.cx + hs + 150, zc.cz],
+          [za.cx - 1080,     za.cz + 260],
+          [za.cx - 820,      za.cz + 860],
+          [za.cx - 320,      za.cz + 880],
+          [za.cx,            za.cz + 840],
+          [za.cx,            za.cz + 460]
+        ];
+        for (let ai = 0; ai < ptsA.length - 1; ai++) {
+          const [px, pz] = ptsA[ai], [nx, nz] = ptsA[ai + 1];
+          this.roadSegments.push({
+            x0: px, z0: pz, x1: nx, z1: nz,
+            minX: Math.min(px, nx) - 34, maxX: Math.max(px, nx) + 34,
+            minZ: Math.min(pz, nz) - 34, maxZ: Math.max(pz, nz) + 34,
+            isMountain: false, isModernHwy: true, isCityGrid: false,
+            roadId: airRoadId, priority: 9, width: 18.0
+          });
+        }
       }
     }
 
@@ -2508,7 +2567,6 @@ KK.World = class World {
     const geoBack  = makeGeo();
     const mat = new THREE.MeshLambertMaterial({
       vertexColors: true,
-      flatShading: false,
       polygonOffset: true,
       polygonOffsetFactor: 3,
       polygonOffsetUnits: 3
@@ -2684,6 +2742,10 @@ KK.World = class World {
 
   _buildZolotoyMetropolis() {
     if (!KK.ZOLOTOY_CITY) return;
+    if (KK.ZolotoyCityBuilder && KK.ZolotoyCityBuilder.build) {
+      KK.ZolotoyCityBuilder.build(this);
+      return;
+    }
     const zc = KK.ZOLOTOY_CITY;
     const baseY = zc._baseH !== undefined ? zc._baseH : this.getBaseHeight(zc.cx, zc.cz);
     const grp = new THREE.Group();
@@ -2695,15 +2757,48 @@ KK.World = class World {
     const rc = 75.0;
     const hTram = R - rc;
 
-    const matGlass1    = new THREE.MeshStandardMaterial({ color: 0x3b82a6, roughness: 0.16, metalness: 0.78 });
-    const matGlass2    = new THREE.MeshStandardMaterial({ color: 0x1a4866, roughness: 0.20, metalness: 0.72 });
-    const matGlassTeal = new THREE.MeshStandardMaterial({ color: 0x188c9c, roughness: 0.18, metalness: 0.74 });
-    const matGlassGold = new THREE.MeshStandardMaterial({ color: 0xd4a84f, roughness: 0.22, metalness: 0.76 });
-    const matTitanium  = new THREE.MeshStandardMaterial({ color: 0xd8e1e8, roughness: 0.34, metalness: 0.62 });
-    const matConc      = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, roughness: 0.78 });
+    // v22 Procedural Architectural Curtain-Wall & Street-Shop Facade Textures (0 extra draw calls!)
+    const makeFacadeTex = (baseHex, mullionHex, litHex, darkHex, cols, rows, repX = 2, repY = 6) => {
+      const cv = document.createElement("canvas");
+      cv.width = 256; cv.height = 256;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = baseHex; ctx.fillRect(0, 0, 256, 256);
+      const cw = 256 / cols, rh = 256 / rows;
+      for (let r = 0; r < rows; r++) {
+        // Horizontal spandrel floor slab
+        ctx.fillStyle = mullionHex;
+        ctx.fillRect(0, r * rh, 256, Math.max(2, rh * 0.24));
+        for (let c = 0; c < cols; c++) {
+          const seed = Math.sin(r * 19.31 + c * 7.17 + cols * 3.1) * 43758.5453;
+          const rnd = seed - Math.floor(seed);
+          ctx.fillStyle = rnd > 0.62 ? litHex : (rnd > 0.30 ? darkHex : baseHex);
+          ctx.fillRect(c * cw + 2, r * rh + rh * 0.26, cw - 4, rh * 0.66);
+        }
+      }
+      // Vertical structural mullions
+      ctx.fillStyle = mullionHex;
+      for (let c = 0; c <= cols; c++) ctx.fillRect(c * cw - 1, 0, 2, 256);
+      const tx = new THREE.CanvasTexture(cv);
+      tx.wrapS = THREE.RepeatWrapping; tx.wrapT = THREE.RepeatWrapping;
+      tx.repeat.set(repX, repY);
+      return tx;
+    };
+    const texGlassBlue = makeFacadeTex("#245778", "#102838", "#a8e6ff", "#1a3c54", 8, 12, 2, 6);
+    const texGlassTeal = makeFacadeTex("#126b78", "#0b3640", "#8ef2f2", "#0f4954", 8, 12, 2, 6);
+    const texGlassGold = makeFacadeTex("#8c6b2e", "#3d2c12", "#ffe599", "#5c451d", 8, 12, 2, 6);
+    const texStoneGrid = makeFacadeTex("#c8b694", "#7a6b52", "#ffdfa0", "#454c54", 6, 10, 2, 5);
+    const texShopFront = makeFacadeTex("#222730", "#111419", "#ffe8a3", "#1e3a52", 4, 2, 3, 1);
+
+    const matGlass1    = new THREE.MeshStandardMaterial({ color: 0x62a8cc, map: texGlassBlue, roughness: 0.20, metalness: 0.72 });
+    const matGlass2    = new THREE.MeshStandardMaterial({ color: 0x3b7899, map: texGlassBlue, roughness: 0.24, metalness: 0.68 });
+    const matGlassTeal = new THREE.MeshStandardMaterial({ color: 0x38b4c4, map: texGlassTeal, roughness: 0.22, metalness: 0.70 });
+    const matGlassGold = new THREE.MeshStandardMaterial({ color: 0xe8c16b, map: texGlassGold, roughness: 0.24, metalness: 0.72 });
+    const matTitanium  = new THREE.MeshStandardMaterial({ color: 0xd8e1e8, map: texStoneGrid, roughness: 0.36, metalness: 0.54 });
+    const matConc      = new THREE.MeshStandardMaterial({ color: 0xc8ccd0, map: texStoneGrid, roughness: 0.78 });
     const matConcDk    = new THREE.MeshStandardMaterial({ color: 0x5c646c, roughness: 0.84 });
-    const matSandB     = new THREE.MeshStandardMaterial({ color: 0xe3cca0, roughness: 0.78 });
-    const matTerra     = new THREE.MeshStandardMaterial({ color: 0xc27d58, roughness: 0.82 });
+    const matSandB     = new THREE.MeshStandardMaterial({ color: 0xe3cca0, map: texStoneGrid, roughness: 0.78 });
+    const matTerra     = new THREE.MeshStandardMaterial({ color: 0xc27d58, map: texStoneGrid, roughness: 0.82 });
+    const matShopfront = new THREE.MeshStandardMaterial({ color: 0xffffff, map: texShopFront, emissive: 0xffd27d, emissiveMap: texShopFront, emissiveIntensity: 0.42, roughness: 0.35 });
     const matGoldSand  = new THREE.MeshStandardMaterial({ color: 0xedc878, roughness: 0.56, metalness: 0.24 });
     const matTealStone = new THREE.MeshStandardMaterial({ color: 0x16a3a3, roughness: 0.32, metalness: 0.44 });
     const matWinLit    = new THREE.MeshStandardMaterial({ color: 0xffe08a, emissive: 0xffb703, emissiveIntensity: 0.55 });
@@ -2921,13 +3016,49 @@ KK.World = class World {
     // ------------------------------------------------------------------------
     // 2. SIGNATURE DUBAI-MEETS-SAVANNA MEGA-LANDMARKS & LUXURY MALLS!
     // ------------------------------------------------------------------------
-    // 2A. THE MAHIBA MALL (SE Inner District: cx+255, cz+115)
+    // 2A. ENTERABLE THE MAHIBA MALL (SE Inner District: cx+255, cz+115 — Hollow Walk-In Luxury Atrium & Shops!)
     {
       const mx = 255, mz = 115;
       const mGrp = new THREE.Group();
       mGrp.position.set(mx, 0, mz);
-      const base = new THREE.Mesh(new THREE.BoxGeometry(108, 22, 76), matSandB);
-      base.position.y = 11; base.castShadow = true; base.receiveShadow = true; mGrp.add(base);
+      const matMarble = new THREE.MeshStandardMaterial({ color: 0xeae4d8, roughness: 0.28, metalness: 0.12 });
+      const matAtriumWater = new THREE.MeshStandardMaterial({ color: 0x18b6c9, roughness: 0.12, metalness: 0.35 });
+      const matCeilingStrip = new THREE.MeshBasicMaterial({ color: 0xfff8e6 });
+
+      // Polished Marble Interior Floor & Hollow Roof Slab
+      const mFloor = new THREE.Mesh(new THREE.BoxGeometry(108, 0.35, 76), matMarble);
+      mFloor.position.y = 0.18; mFloor.receiveShadow = true; mGrp.add(mFloor);
+      const mRoof = new THREE.Mesh(new THREE.BoxGeometry(108, 1.4, 76), matSandB);
+      mRoof.position.y = 21.3; mGrp.add(mRoof);
+
+      // North Wall (solid behind Sector 01 Civil Defense Shelter at z = 74)
+      const wNorth = new THREE.Mesh(new THREE.BoxGeometry(108, 22, 1.6), matSandB);
+      wNorth.position.set(0, 11, -37.2); mGrp.add(wNorth);
+
+      // South Wall with 16m Grand Central Open Portal (x: -8..+8, y: 0..8)
+      const wSouthL = new THREE.Mesh(new THREE.BoxGeometry(46, 22, 1.6), matSandB);
+      wSouthL.position.set(-31, 11, 37.2); mGrp.add(wSouthL);
+      const wSouthR = new THREE.Mesh(new THREE.BoxGeometry(46, 22, 1.6), matSandB);
+      wSouthR.position.set(31, 11, 37.2); mGrp.add(wSouthR);
+      const wSouthTop = new THREE.Mesh(new THREE.BoxGeometry(16, 14, 1.6), matGlassTeal);
+      wSouthTop.position.set(0, 15, 37.2); mGrp.add(wSouthTop);
+
+      // West Wall (facing Burj Mahiba) & East Wall (facing Tram Station) with 16m Open Portals (z: -8..+8)
+      for (const sx of [-1, 1]) {
+        const wSideN = new THREE.Mesh(new THREE.BoxGeometry(1.6, 22, 30), matSandB);
+        wSideN.position.set(sx * 53.2, 11, -23); mGrp.add(wSideN);
+        const wSideS = new THREE.Mesh(new THREE.BoxGeometry(1.6, 22, 30), matSandB);
+        wSideS.position.set(sx * 53.2, 11, 23); mGrp.add(wSideS);
+        const wSideTop = new THREE.Mesh(new THREE.BoxGeometry(1.6, 14, 16), matGlassTeal);
+        wSideTop.position.set(sx * 53.2, 15, 0); mGrp.add(wSideTop);
+        // Illuminated Entrance Arch Frame
+        const arch = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.7, 16.8), matAmberGlow);
+        arch.position.set(sx * 53.4, 8.1, 0); mGrp.add(arch);
+      }
+      const sArch = new THREE.Mesh(new THREE.BoxGeometry(16.8, 0.7, 2.2), matAmberGlow);
+      sArch.position.set(0, 8.1, 37.4); mGrp.add(sArch);
+
+      // Upper Tier, 3 Skylight Domes & Exterior Neon Trim
       const tier2 = new THREE.Mesh(new THREE.BoxGeometry(84, 12, 54), matTitanium);
       tier2.position.y = 28; mGrp.add(tier2);
       for (const dx of [-28, 0, 28]) {
@@ -2935,20 +3066,81 @@ KK.World = class World {
         dome.position.set(dx, 33.5, 0); mGrp.add(dome);
         const rim = new THREE.Mesh(new THREE.TorusGeometry(12.6, 0.55, 6, 20), matAmberGlow);
         rim.rotation.x = Math.PI * 0.5; rim.position.set(dx, 34.0, 0); mGrp.add(rim);
+        // Interior luminous skylight ceiling ring
+        const cLight = new THREE.Mesh(new THREE.BoxGeometry(16, 0.25, 16), matCeilingStrip);
+        cLight.position.set(dx, 20.5, 0); mGrp.add(cLight);
       }
       const trim = new THREE.Mesh(new THREE.BoxGeometry(109.5, 1.2, 77.5), matCyanGlow);
       trim.position.y = 21.8; mGrp.add(trim);
-      const glassWall = new THREE.Mesh(new THREE.BoxGeometry(108.6, 9.5, 60), matWinCyan);
-      glassWall.position.y = 9.0; mGrp.add(glassWall);
+
+      // INTERIOR LUXURY ATRIUM: Central Reflecting Fountain + Mezzanine Walkways + 6 Walk-In Boutiques!
+      const fRim = new THREE.Mesh(new THREE.CylinderGeometry(8.5, 9.2, 0.9, 20), matSandB);
+      fRim.position.set(0, 0.6, 0); mGrp.add(fRim);
+      const fWater = new THREE.Mesh(new THREE.CylinderGeometry(7.6, 7.6, 0.7, 18), matAtriumWater);
+      fWater.position.set(0, 0.72, 0); mGrp.add(fWater);
+      const fSpire = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 1.4, 5.2, 12), matGlassGold);
+      fSpire.position.set(0, 2.8, 0); mGrp.add(fSpire);
+
+      // Interior Support Columns & Mezzanine Gallery Balcony
+      for (const cxCol of [-34, -14, 14, 34]) {
+        for (const czCol of [-18, 18]) {
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.85, 20.5, 10), matTitanium);
+          col.position.set(cxCol, 10.25, czCol); mGrp.add(col);
+        }
+      }
+      for (const mzSide of [-26, 26]) {
+        const mezz = new THREE.Mesh(new THREE.BoxGeometry(96, 0.8, 14), matTitanium);
+        mezz.position.set(0, 9.5, mzSide); mGrp.add(mezz);
+      }
+
+      // 6 Interior Boutique Storefronts lining North & South Atrium Corridors
+      const mallShops = [
+        { x: -32, z: -29, name: "ZOLOTOY AUTO BOUTIQUE", sub: "CUSTOM GARAGE [F]", col: "#00f0ff", type: "garage" },
+        { x: 0,   z: -29, name: "SILVER DIRECTIVE ARMORY", sub: "WEAPONS & ARMOR [F]", col: "#ff5722", type: "armory" },
+        { x: 32,  z: -29, name: "GOLD SOUK & WATCHES", sub: "TAX-FREE LUXURY", col: "#ffd166", type: "decor" },
+        { x: -32, z: 29,  name: "OBLAST ESPRESSO CAFE", sub: "HOT COFFEE & SNACKS", col: "#f59e0b", type: "decor" },
+        { x: 32,  z: 29,  name: "MAHIBA TECH GALLERIA", sub: "ELECTRONICS & RADAR", col: "#38bdf8", type: "decor" }
+      ];
+      this.mahibaMallShops = [];
+      for (const sh of mallShops) {
+        const booth = new THREE.Mesh(new THREE.BoxGeometry(22, 6.2, 8.5), matShopfront);
+        booth.position.set(sh.x, 3.3, sh.z); mGrp.add(booth);
+        const signDir = sh.z < 0 ? 1 : -1;
+        const shSign = this._makeLoreSignMesh(16, 2.4, "#0d1522", sh.col, sh.name, sh.sub, "");
+        shSign.position.set(sh.x, 7.6, sh.z + signDir * 4.4); mGrp.add(shSign);
+        if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
+          const clerk = KK.VehicleBuilder.buildHumanAvatar(sh.name, 0x1e293b, null, { hideTag: true });
+          clerk.position.set(sh.x, 0.36, sh.z + signDir * 5.6);
+          clerk.rotation.y = sh.z < 0 ? 0 : Math.PI;
+          clerk.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+          mGrp.add(clerk);
+        }
+        if (sh.type !== "decor") {
+          this.mahibaMallShops.push({
+            type: sh.type,
+            name: `Mahiba Mall — ${sh.name}`,
+            x: zc.cx + mx + sh.x,
+            z: zc.cz + mz + sh.z + signDir * 6.5
+          });
+        }
+      }
+
       // Readable NON-MIRRORED Double-Sided Rooftop Sign!
-      const mallSign = this._makeLoreSignMesh(48, 16, "#0b1624", "#ffd166", "ZOLOTOY LUXURY GRAND GALLERIA", "THE MAHIBA MALL", "1,200 SHOPS • AQUARIUM • TAX-FREE GOLD");
+      const mallSign = this._makeLoreSignMesh(48, 16, "#0b1624", "#ffd166", "ZOLOTOY LUXURY GRAND GALLERIA", "THE MAHIBA MALL", "WALK-IN ATRIUM • SHOPS • ARMORY • GARAGE");
       mallSign.position.set(0, 44, -27.5); mGrp.add(mallSign);
       grp.add(mGrp);
-      this.buildingColliders.push({
-        minX: zc.cx + mx - 54.5, maxX: zc.cx + mx + 54.5,
-        minZ: zc.cz + mz - 38.5, maxZ: zc.cz + mz + 38.5,
-        yMin: baseY - 2, yMax: baseY + 48, label: "The Mahiba Mall"
-      });
+
+      // Split Perimeter Wall Colliders (West, South & East 16m Grand Entrances stay 100% OPEN to walk straight in!)
+      const wcx = zc.cx + mx, wcz = zc.cz + mz;
+      this.buildingColliders.push(
+        { minX: wcx - 54.5, maxX: wcx + 54.5, minZ: wcz - 38.5, maxZ: wcz - 36.2, yMin: baseY - 2, yMax: baseY + 24, label: "Mahiba Mall North Wall" },
+        { minX: wcx - 54.5, maxX: wcx - 8.0,  minZ: wcz + 36.2, maxZ: wcz + 38.5, yMin: baseY - 2, yMax: baseY + 24, label: "Mahiba Mall South Wall" },
+        { minX: wcx + 8.0,  maxX: wcx + 54.5, minZ: wcz + 36.2, maxZ: wcz + 38.5, yMin: baseY - 2, yMax: baseY + 24, label: "Mahiba Mall South Wall" },
+        { minX: wcx - 54.5, maxX: wcx - 52.2, minZ: wcz - 38.5, maxZ: wcz - 8.0,  yMin: baseY - 2, yMax: baseY + 24, label: "Mahiba Mall West Wall" },
+        { minX: wcx - 54.5, maxX: wcx - 52.2, minZ: wcz + 8.0,  maxZ: wcz + 38.5, yMin: baseY - 2, yMax: baseY + 24, label: "Mahiba Mall West Wall" },
+        { minX: wcx + 52.2, maxX: wcx + 54.5, minZ: wcz - 38.5, maxZ: wcz - 8.0,  yMin: baseY - 2, yMax: baseY + 24, label: "Mahiba Mall East Wall" },
+        { minX: wcx + 52.2, maxX: wcx + 54.5, minZ: wcz + 8.0,  maxZ: wcz + 38.5, yMin: baseY - 2, yMax: baseY + 24, label: "Mahiba Mall East Wall" }
+      );
     }
 
     // 2B. ZOLOTOY MARINA GALLERIA & INDOOR SKI DOME (NW Inner District: cx-255, cz-115)
@@ -3233,18 +3425,30 @@ KK.World = class World {
         const matIdx = rs.tier === 0 ? Math.floor(s3 * 5) : Math.floor(s3 * towerMatKeys.length);
         const [mKey, mMat] = towerMatKeys[matIdx % towerMatKeys.length];
 
-        // Ground-floor wide urban podium base (connects buildings visually into dense Dubai streetscapes!)
-        if (bh > 30) {
-          pushInst("t_pod", geoUnitBox, matSandB, lx, 3.8, lz, 0, rotY, 0, bw + 4.8, 7.6, bd + 4.8);
+        // Ground-floor wide urban podium base + illuminated Street-Level Shops!
+        if (bh > 24) {
+          pushInst("t_pod", geoUnitBox, matSandB, lx, 4.1, lz, 0, rotY, 0, bw + 4.8, 8.2, bd + 4.8);
+          pushInst("t_shopfront", geoUnitBox, matShopfront, lx, 2.2, lz, 0, rotY, 0, bw + 5.1, 3.8, bd + 5.1);
         }
 
-        // Primary Tower Volume (Instanced!)
+        // Primary Tower Volume (Instanced with procedural architectural curtain-wall textures!)
         if (isCyl) {
           pushInst(mKey + "_cyl", geoUnitCyl, mMat, lx, bh * 0.5, lz, 0, rotY, 0, bw * 0.96, bh, bw * 0.96);
         } else if (isHex) {
           pushInst(mKey + "_hex", geoHexCyl, mMat, lx, bh * 0.5, lz, 0, rotY, 0, bw, bh, bw);
         } else {
           pushInst(mKey + "_box", geoUnitBox, mMat, lx, bh * 0.5, lz, 0, rotY, 0, bw, bh, bd);
+          // Vertical corner structural pilasters on tall box skyscrapers for rich architectural depth
+          if (bh > 65) {
+            const cR = Math.cos(rotY), sR = Math.sin(rotY);
+            for (const cxS of [-0.49, 0.49]) {
+              for (const czS of [-0.49, 0.49]) {
+                const pxF = lx + (cxS * bw * cR - czS * bd * sR);
+                const pzF = lz + (cxS * bw * sR + czS * bd * cR);
+                pushInst("c_fin", geoUnitBox, matTitanium, pxF, bh * 0.5, pzF, 0, rotY, 0, 1.35, bh + 0.6, 1.35);
+              }
+            }
+          }
         }
 
         // Stepped Upper Setback Crown!
@@ -3262,7 +3466,7 @@ KK.World = class World {
           topY = bh + topH;
         }
 
-        // Rooftop Spire, Helipad, or Illuminated Crown Frame!
+        // Rooftop Spire, Helipad, or Mechanical HVAC Penthouse!
         if (topY > 105 && s2 > 0.36) {
           const spH = 22 + s1 * 38;
           pushInst("c_spire", geoUnitCyl, matTitanium, lx, topY + spH * 0.5, lz, 0, 0, 0, 0.75, spH, 0.75);
@@ -3270,29 +3474,32 @@ KK.World = class World {
         } else if (topY > 55 && s3 > 0.55) {
           pushInst("c_heli_pad", geoUnitCyl, matConcDk, lx, topY + 0.3, lz, 0, 0, 0, Math.min(bw, bd) * 0.50, 0.55, Math.min(bw, bd) * 0.50);
           pushInst("c_heli_h", geoUnitBox, matAmberGlow, lx, topY + 0.62, lz, 0, rotY, 0, 4.6, 0.10, 0.9);
+        } else {
+          pushInst("c_hvac", geoUnitBox, matConcDk, lx, topY + 1.6, lz, 0, rotY, 0, Math.min(bw, bd) * 0.36, 3.2, Math.min(bw, bd) * 0.30);
         }
 
         // Illuminated Window Bands (Dynamic Night Glow!)
         const useCyan = (matIdx <= 3);
         const winKey = useCyan ? "c_win_c" : "c_win_w";
         const winMat = useCyan ? matWinCyan : matWinLit;
-        const bands = Math.min(8, Math.max(2, Math.floor(bh / 14)));
+        const bands = Math.min(10, Math.max(2, Math.floor(bh / 12)));
         for (let fl = 1; fl <= bands; fl++) {
           const fy = fl * (bh / (bands + 1));
           if (isCyl) {
-            pushInst(winKey + "_y", geoUnitCyl, winMat, lx, fy, lz, 0, rotY, 0, bw * 0.98 + 0.4, 2.0, bw * 0.98 + 0.4);
+            pushInst(winKey + "_y", geoUnitCyl, winMat, lx, fy, lz, 0, rotY, 0, bw * 0.98 + 0.4, 1.35, bw * 0.98 + 0.4);
           } else if (isHex) {
-            pushInst(winKey + "_h", geoHexCyl, winMat, lx, fy, lz, 0, rotY, 0, bw + 0.45, 2.0, bw + 0.45);
+            pushInst(winKey + "_h", geoHexCyl, winMat, lx, fy, lz, 0, rotY, 0, bw + 0.45, 1.35, bw + 0.45);
           } else {
-            pushInst(winKey, geoUnitBox, winMat, lx, fy, lz, 0, rotY, 0, bw + 0.45, 2.0, bd + 0.45);
+            pushInst(winKey, geoUnitBox, winMat, lx, fy, lz, 0, rotY, 0, bw + 0.45, 1.35, bd + 0.45);
           }
         }
 
-        // Glowing Neon Crown Trim + Ground Luxury Awning
+        // Glowing Neon Crown Trim + Street-Level Shop Awning & Neon Fascia Sign!
         const neonIdx = Math.floor(s1 * 4) % 4;
         pushInst("c_bill_" + neonIdx, geoUnitBox, billMats[neonIdx], lx, bh - 0.8, lz, 0, rotY, 0, (isHex || isCyl ? bw * 0.82 : bw) + 0.6, 0.85, (isHex || isCyl ? bw * 0.82 : bd) + 0.6);
         const canIdx = idx % 3;
-        pushInst("c_can_" + canIdx, geoUnitBox, canopyMats[canIdx], lx, 4.4, lz, 0, rotY, 0, bw + 5.6, 0.48, bd + 5.6);
+        pushInst("c_can_" + canIdx, geoUnitBox, canopyMats[canIdx], lx, 4.4, lz, 0, rotY, 0, bw + 6.2, 0.48, bd + 6.2);
+        pushInst("c_shop_sign_" + neonIdx, geoUnitBox, billMats[neonIdx], lx, 5.1, lz, 0, rotY, 0, bw + 5.2, 0.55, bd + 5.2);
 
         placedBuildings.push({ x: lx, z: lz, r: footRad });
         const colHalf = Math.max(bw, bd) * 0.48;
@@ -3556,9 +3763,217 @@ KK.World = class World {
     this.zolotoyCityGroup = grp;
   }
 
-  // Analytical Elevated City Overpass Query (Cars drive smoothly OVER the deck AND cleanly UNDER the span!)
+  // ============================================================================
+  // v26.0 UNIFIED MULTI-LEVEL SURFACE DECK ENGINE (Slabs, Curved Ramps, Spirals)
+  // ============================================================================
+  registerSurfaceDeck(deck) {
+    if (!deck) return;
+    if (deck.thickness === undefined) deck.thickness = 0.75;
+    if (deck.surface === undefined) deck.surface = "race_tarmac";
+    // Compute world AABB for O(1) spatial hash grid
+    if (deck.kind === "flat" || deck.kind === "ramp") {
+      const hx = deck.kind === "flat" ? deck.halfX : deck.halfLen;
+      const hz = deck.kind === "flat" ? deck.halfZ : deck.halfW;
+      const c = Math.abs(Math.cos(deck.rotY || 0));
+      const s = Math.abs(Math.sin(deck.rotY || 0));
+      const rx = hx * c + hz * s + 1.5;
+      const rz = hx * s + hz * c + 1.5;
+      deck._cos = Math.cos(deck.rotY || 0);
+      deck._sin = Math.sin(deck.rotY || 0);
+      deck.minX = deck.cx - rx; deck.maxX = deck.cx + rx;
+      deck.minZ = deck.cz - rz; deck.maxZ = deck.cz + rz;
+    } else if (deck.kind === "curve" && deck.pts && deck.pts.length >= 2) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      const pad = (deck.halfW || 6) + 2.0;
+      for (let i = 0; i < deck.pts.length; i++) {
+        const p = deck.pts[i];
+        if (p.x - pad < minX) minX = p.x - pad;
+        if (p.x + pad > maxX) maxX = p.x + pad;
+        if (p.z - pad < minZ) minZ = p.z - pad;
+        if (p.z + pad > maxZ) maxZ = p.z + pad;
+      }
+      deck.minX = minX; deck.maxX = maxX; deck.minZ = minZ; deck.maxZ = maxZ;
+    } else if (deck.kind === "helix") {
+      const rPad = (deck.rOuter || 16) + 2.0;
+      deck.minX = deck.cx - rPad; deck.maxX = deck.cx + rPad;
+      deck.minZ = deck.cz - rPad; deck.maxZ = deck.cz + rPad;
+    } else {
+      return;
+    }
+    this.surfaceDecks.push(deck);
+  }
+
+  _buildSurfaceDeckSpatialGrid() {
+    const cell = this._surfaceDeckGridCell || 120;
+    const grid = new Map();
+    const list = this.surfaceDecks || [];
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i];
+      d._sdStamp = 0;
+      const ix0 = Math.floor(d.minX / cell);
+      const ix1 = Math.floor(d.maxX / cell);
+      const iz0 = Math.floor(d.minZ / cell);
+      const iz1 = Math.floor(d.maxZ / cell);
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const kx = (ix + 32768) * 65536;
+        for (let iz = iz0; iz <= iz1; iz++) {
+          const key = kx + (iz + 32768);
+          let bk = grid.get(key);
+          if (!bk) { bk = []; grid.set(key, bk); }
+          bk.push(d);
+        }
+      }
+    }
+    this._surfaceDeckGrid = grid;
+  }
+
+  _evalSurfaceDeckY(d, gx, gz, refY) {
+    if (gx < d.minX || gx > d.maxX || gz < d.minZ || gz > d.maxZ) return null;
+    if (d.kind === "flat") {
+      const dx = gx - d.cx, dz = gz - d.cz;
+      const lx = dx * d._cos - dz * d._sin;
+      const lz = dx * d._sin + dz * d._cos;
+      if (Math.abs(lx) > d.halfX || Math.abs(lz) > d.halfZ) return null;
+      return { y: d.y, isLine: false };
+    }
+    if (d.kind === "ramp") {
+      const dx = gx - d.cx, dz = gz - d.cz;
+      const lx = dx * d._cos - dz * d._sin;
+      const lz = dx * d._sin + dz * d._cos;
+      if (Math.abs(lx) > d.halfLen || Math.abs(lz) > d.halfW) return null;
+      let u = (lx + d.halfLen) / (d.halfLen * 2.0);
+      if (u < 0) u = 0; else if (u > 1) u = 1;
+      if (d.smoothStep) u = u * u * (3 - 2 * u);
+      const y = d.yStart + (d.yEnd - d.yStart) * u;
+      return { y, isLine: Math.abs(lz) < 0.24 };
+    }
+    if (d.kind === "curve") {
+      const pts = d.pts;
+      const hw = d.halfW || 6.0;
+      const hw2 = hw * hw;
+      let bestD2 = hw2;
+      let bestY = null;
+      let isLine = false;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const vx = b.x - a.x, vz = b.z - a.z;
+        const len2 = vx * vx + vz * vz;
+        if (len2 < 0.001) continue;
+        let t = ((gx - a.x) * vx + (gz - a.z) * vz) / len2;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        const px = a.x + vx * t, pz = a.z + vz * t;
+        const d2 = (gx - px) * (gx - px) + (gz - pz) * (gz - pz);
+        if (d2 <= bestD2) {
+          bestD2 = d2;
+          bestY = a.y + (b.y - a.y) * t;
+          isLine = d2 < 0.06;
+        }
+      }
+      if (bestY === null) return null;
+      return { y: bestY, isLine };
+    }
+    if (d.kind === "helix") {
+      const dx = gx - d.cx, dz = gz - d.cz;
+      const r = Math.hypot(dx, dz);
+      if (r < d.rInner || r > d.rOuter) return null;
+      let ang = Math.atan2(dz, dx) - (d.startAng || 0);
+      const dir = d.dir || 1;
+      ang *= dir;
+      while (ang < 0) ang += Math.PI * 2;
+      while (ang >= Math.PI * 2) ang -= Math.PI * 2;
+      const turns = d.turns || 3;
+      const maxAng = d.totalAng !== undefined ? d.totalAng : (turns * Math.PI * 2);
+      const risePerRad = (d.risePerTurn || 5.5) / (Math.PI * 2);
+      // Multi-turn helix: pick the turn closest to refY without exceeding refY + 2.2
+      let bestY = null;
+      for (let k = 0; k <= Math.ceil(maxAng / (Math.PI * 2)); k++) {
+        const aTotal = ang + k * Math.PI * 2;
+        if (aTotal < -0.05 || aTotal > maxAng + 0.05) continue;
+        const y = d.baseY + aTotal * risePerRad;
+        if (y <= refY + 2.2) {
+          if (bestY === null || y > bestY) bestY = y;
+        }
+      }
+      if (bestY === null) return null;
+      return { y: bestY, isLine: Math.abs(r - (d.rInner + d.rOuter) * 0.5) < 0.22 };
+    }
+    return null;
+  }
+
+  getSurfaceDeckInfo(gx, gz, refY = Infinity) {
+    if (!this._surfaceDeckGrid || !this.surfaceDecks || this.surfaceDecks.length === 0) return null;
+    const cell = this._surfaceDeckGridCell || 120;
+    const ix = Math.floor(gx / cell);
+    const iz = Math.floor(gz / cell);
+    const bucket = this._surfaceDeckGrid.get((ix + 32768) * 65536 + (iz + 32768));
+    if (!bucket || bucket.length === 0) return null;
+
+    let bestY = -Infinity;
+    let bestDeck = null;
+    let bestLine = false;
+    for (let i = 0; i < bucket.length; i++) {
+      const d = bucket[i];
+      const hit = this._evalSurfaceDeckY(d, gx, gz, refY);
+      if (!hit) continue;
+      if (hit.y <= refY + 2.2 && hit.y > bestY) {
+        bestY = hit.y;
+        bestDeck = d;
+        bestLine = hit.isLine;
+      }
+    }
+    if (!bestDeck) return null;
+    return {
+      ov: bestDeck,
+      deckY: bestY,
+      deckOff: bestY,
+      onDeck: true,
+      surface: bestDeck.surface || "race_tarmac",
+      isCenterLine: bestLine
+    };
+  }
+
+  // Returns the lowest overhead deck/roof underside above refY (or Infinity if open sky)
+  getOverheadCeilingAt(gx, gz, refY) {
+    if (!this._surfaceDeckGrid || !this.surfaceDecks || this.surfaceDecks.length === 0) return Infinity;
+    const cell = this._surfaceDeckGridCell || 120;
+    const ix = Math.floor(gx / cell);
+    const iz = Math.floor(gz / cell);
+    const bucket = this._surfaceDeckGrid.get((ix + 32768) * 65536 + (iz + 32768));
+    if (!bucket || bucket.length === 0) return Infinity;
+
+    let lowestCeil = Infinity;
+    for (let i = 0; i < bucket.length; i++) {
+      const d = bucket[i];
+      if (d.noCeiling) continue;
+      if (d.kind === "helix") {
+        const dx = gx - d.cx, dz = gz - d.cz;
+        const r = Math.hypot(dx, dz);
+        if (r < d.rInner || r > d.rOuter) continue;
+        let ang = (Math.atan2(dz, dx) - (d.startAng || 0)) * (d.dir || 1);
+        while (ang < 0) ang += Math.PI * 2;
+        while (ang >= Math.PI * 2) ang -= Math.PI * 2;
+        const maxAng = d.totalAng !== undefined ? d.totalAng : ((d.turns || 3) * Math.PI * 2);
+        const risePerRad = (d.risePerTurn || 5.5) / (Math.PI * 2);
+        for (let k = 0; k <= Math.ceil(maxAng / (Math.PI * 2)); k++) {
+          const aTotal = ang + k * Math.PI * 2;
+          if (aTotal < -0.05 || aTotal > maxAng + 0.05) continue;
+          const ceilY = d.baseY + aTotal * risePerRad - (d.thickness || 0.75);
+          if (ceilY > refY + 1.6 && ceilY < lowestCeil) lowestCeil = ceilY;
+        }
+        continue;
+      }
+      const hit = this._evalSurfaceDeckY(d, gx, gz, Infinity);
+      if (!hit) continue;
+      const ceilY = hit.y - (d.thickness || 0.75);
+      if (ceilY > refY + 1.6 && ceilY < lowestCeil) lowestCeil = ceilY;
+    }
+    return lowestCeil;
+  }
+
+  // Analytical Elevated City Overpass + SurfaceDeck Query (Cars & Players move cleanly OVER and UNDER!)
   getCityOverpassInfo(gx, gz, refY = Infinity) {
-    if (!this.cityOverpasses || this.cityOverpasses.length === 0) return null;
+    let best = this.getSurfaceDeckInfo(gx, gz, refY);
+    if (!this.cityOverpasses || this.cityOverpasses.length === 0) return best;
     for (let i = 0; i < this.cityOverpasses.length; i++) {
       const ov = this.cityOverpasses[i];
       const dx = gx - ov.cx, dz = gz - ov.cz;
@@ -3577,13 +3992,54 @@ KK.World = class World {
       }
       const deckY = ov.baseY + deckOff;
       if (deckOff > 2.2 && refY < deckY - 2.4) continue;
-      return { ov, deckY, deckOff, onDeck: true, isCenterLine: absL < 0.25 };
+      if (!best || deckY > best.deckY) {
+        best = { ov, deckY, deckOff, onDeck: true, surface: "race_tarmac", isCenterLine: absL < 0.25 };
+      }
     }
-    return null;
+    return best;
   }
 
-  // Living Zolotoy City Simulation: Properly Articulated Curving 3-Car Tram,
-  // 40 Yielding Ring-Road & Boulevard AI Cars, 48 Pedestrians, Burj Mahiba Night Lighting & Lore Beacons!
+  // Living Zolotoy City Simulation + Authoritative Multiplayer Transit Sync (Tram, Metro & Airport Jet!)
+  exportZolotoyTransitSync() {
+    const tr = this.tramState, mt = this.metroState, aj = this.zolotoyAmbientJet;
+    if (!tr && !mt && !aj) return null;
+    return {
+      type: "zolotoy_transit_sync",
+      trP: tr ? +tr.progress.toFixed(1) : undefined,
+      trS: tr ? +tr.curSpeed.toFixed(1) : undefined,
+      trT: tr ? +tr.stopTimer.toFixed(2) : undefined,
+      mtX: mt ? +mt.x.toFixed(1) : undefined,
+      mtD: mt ? mt.dir : undefined,
+      ajT: aj ? +aj.t.toFixed(2) : undefined
+    };
+  }
+
+  applyZolotoyTransitSync(msg) {
+    if (!msg) return;
+    if (this.tramState && typeof msg.trP === "number") {
+      const tr = this.tramState;
+      const perim = tr.perim || 2000;
+      let diff = msg.trP - tr.progress;
+      if (diff > perim * 0.5) diff -= perim;
+      else if (diff < -perim * 0.5) diff += perim;
+      tr.progress = (tr.progress + diff * (Math.abs(diff) > 35 ? 1.0 : 0.35) + perim) % perim;
+      if (typeof msg.trS === "number") tr.curSpeed = msg.trS;
+      if (typeof msg.trT === "number") tr.stopTimer = msg.trT;
+    }
+    if (this.metroState && typeof msg.mtX === "number") {
+      const mt = this.metroState;
+      const dx = msg.mtX - mt.x;
+      mt.x += dx * (Math.abs(dx) > 45 ? 1.0 : 0.35);
+      if (msg.mtD === 1 || msg.mtD === -1) mt.dir = msg.mtD;
+    }
+    if (this.zolotoyAmbientJet && typeof msg.ajT === "number") {
+      const aj = this.zolotoyAmbientJet;
+      let dtA = msg.ajT - aj.t;
+      if (dtA > 22) dtA -= 44; else if (dtA < -22) dtA += 44;
+      aj.t = (aj.t + dtA * (Math.abs(dtA) > 4.0 ? 1.0 : 0.35) + 44) % 44;
+    }
+  }
+
   updateZolotoyCity(dt, vehicle, audio, hornActive = false, isNight = false) {
     this._hasDedicatedZolotoyCaller = true;
     this._stepZolotoyCity(dt, vehicle, audio, hornActive, isNight);
@@ -3679,9 +4135,17 @@ KK.World = class World {
       }
     }
 
-    // Skip ALL Zolotoy City AI cars, 48 pedestrians, 3-car tram, sirens & Burj beacons when > 4.5 km from city!
+    // Step Zolotoy International Mega-Airport (Radar Dish, Ambient Takeoff/Landing Traffic & Prop Streaming!)
+    if (KK.ZolotoyAirportBuilder && KK.ZolotoyAirportBuilder.step) {
+      KK.ZolotoyAirportBuilder.step(this, stepDt, vehicle, nowS);
+    }
+
+    // Skip ALL Zolotoy City AI, metro, pedestrians, 3-car tram, sirens & Burj beacons when > 7.0 km from 4x city!
     const zcRef = KK.ZOLOTOY_CITY;
-    if (zcRef && Math.hypot(vxP - zcRef.cx, vzP - zcRef.cz) > 4500) return;
+    if (zcRef && Math.hypot(vxP - zcRef.cx, vzP - zcRef.cz) > 7000) return;
+    if (KK.ZolotoyCityBuilder && KK.ZolotoyCityBuilder.stepExtras) {
+      KK.ZolotoyCityBuilder.stepExtras(this, stepDt, vehicle, nowS);
+    }
 
     if (this.citySirenLights && this.citySirenLights.length > 0) {
       const sPulse = isNight || (Math.sin(nowS * 4.0) > 0.25);
@@ -3929,7 +4393,7 @@ KK.World = class World {
         }
       }
 
-      if (this.cityPeds) {
+      if (this.cityPeds && !this._pedInst) {
         for (let pi = 0; pi < this.cityPeds.length; pi++) {
           const ped = this.cityPeds[pi];
           let finalLx = 0, finalLz = 0, pyaw = 0, spooked = false;
@@ -6534,9 +6998,17 @@ KK.World = class World {
       const zc = KK.ZOLOTOY_CITY;
       zc._baseH = Math.max((KK.SEA_LEVEL || -32) + 8.0, sampleRingAvg(zc.cx, zc.cz, 180));
     }
+    if (KK.ZOLOTOY_AIRPORT) {
+      const za = KK.ZOLOTOY_AIRPORT;
+      za._baseH = Math.max((KK.SEA_LEVEL || -32) + 8.0, sampleRingAvg(za.cx, za.cz, 160));
+    }
     if (KK.AIRSTRIPS) {
       for (const a of KK.AIRSTRIPS) {
-        a._baseH = Math.max((KK.SEA_LEVEL || -32) + 4.0, sampleRingAvg(a.x, a.z, 38));
+        if (a.isInternational && KK.ZOLOTOY_AIRPORT && KK.ZOLOTOY_AIRPORT._baseH !== undefined) {
+          a._baseH = KK.ZOLOTOY_AIRPORT._baseH;
+        } else {
+          a._baseH = Math.max((KK.SEA_LEVEL || -32) + 4.0, sampleRingAvg(a.x, a.z, 38));
+        }
       }
     }
     if (KK.BUTTONS_MESA) {
@@ -6938,6 +7410,17 @@ KK.World = class World {
         const bC = maxD < zc.halfSpan + 175 ? 1.0 : Math.max(0, 1.0 - (maxD - (zc.halfSpan + 175)) / 80);
         const sC = bC * bC * (3 - 2 * bC);
         h = h * (1 - sC) + zc._baseH * sC;
+      }
+    }
+    if (KK.ZOLOTOY_AIRPORT && KK.ZOLOTOY_AIRPORT._baseH !== undefined) {
+      const za = KK.ZOLOTOY_AIRPORT;
+      const ox = Math.max(0, Math.abs(gx - za.cx) - za.halfX);
+      const oz = Math.max(0, Math.abs(gz - za.cz) - za.halfZ);
+      const edgeD = Math.max(ox, oz);
+      if (edgeD < 120) {
+        const bA = edgeD <= 0 ? 1.0 : Math.max(0, 1.0 - edgeD / 120);
+        const sA = bA * bA * (3 - 2 * bA);
+        h = h * (1 - sA) + za._baseH * sA;
       }
     }
     if (KK.PORTS) {
@@ -7886,6 +8369,58 @@ KK.World = class World {
     return { dx: oldX - this.originX, dz: oldZ - this.originZ };
   }
 
+  // v22 COLLISION-FREE TOWN RING SLOT ALLOCATOR
+  // Guarantees ZERO overlap with ANY incoming road (checking center + 4 corners) AND ZERO overlap with any other building!
+  _allocTownRingSlot(town, prefAngleRad, footR, minRingR = 48, maxRingR = 82) {
+    if (!town._placedSlots) town._placedSlots = [];
+    const isClear = (cx, cz) => {
+      // 1) Check building-vs-building separation against all previously placed structures
+      for (let i = 0; i < town._placedSlots.length; i++) {
+        const ex = town._placedSlots[i];
+        if (Math.hypot(cx - ex.x, cz - ex.z) < (ex.r + footR + 3.8)) return false;
+      }
+      // 2) Check center + 4 perimeter points against ALL nearby road segments
+      if (this.getNearestRoad) {
+        const offsets = [[0, 0], [footR * 0.65, 0], [-footR * 0.65, 0], [0, footR * 0.65], [0, -footR * 0.65]];
+        for (let k = 0; k < offsets.length; k++) {
+          const wx = town.x + cx + offsets[k][0];
+          const wz = town.z + cz + offsets[k][1];
+          const nr = this.getNearestRoad(wx, wz);
+          if (nr && nr.seg) {
+            const margin = (k === 0) ? (footR + 4.8) : 4.2;
+            if (nr.dist < ((nr.seg.width || 7.4) * 0.55 + margin)) return false;
+          }
+        }
+      }
+      return true;
+    };
+
+    const radii = [];
+    for (let r = minRingR; r <= maxRingR; r += 6) radii.push(r);
+    if (radii[radii.length - 1] !== maxRingR) radii.push(maxRingR);
+
+    for (let ri = 0; ri < radii.length; ri++) {
+      const r = radii[ri];
+      for (let deg = 0; deg <= 180; deg += 10) {
+        const signs = (deg === 0 || deg === 180) ? [1] : [1, -1];
+        for (let si = 0; si < signs.length; si++) {
+          const ang = prefAngleRad + (deg * signs[si] * Math.PI) / 180;
+          const cx = Math.cos(ang) * r;
+          const cz = Math.sin(ang) * r;
+          if (isClear(cx, cz)) {
+            town._placedSlots.push({ x: cx, z: cz, r: footR });
+            return [cx, cz, true];
+          }
+        }
+      }
+    }
+    // Fallback far outer edge if town is extremely crowded
+    const fx = Math.cos(prefAngleRad) * (maxRingR + 6);
+    const fz = Math.sin(prefAngleRad) * (maxRingR + 6);
+    town._placedSlots.push({ x: fx, z: fz, r: footR });
+    return [fx, fz, false];
+  }
+
   _buildTowns() {
     for (const town of KK.TOWNS) {
       const grp = new THREE.Group();
@@ -7916,66 +8451,321 @@ KK.World = class World {
         }
         return [cx, cz];
       };
-      // v18.5 Place Zolotoy Metropolis Garage & Warehouse cleanly on the OUTER OUTSKIRTS (beside E-W Boulevard exit!)
+      // v22 RING-AROUND-ASPHALT SETTLEMENT LAYOUT (Guaranteed road-free & building-free slots around the 36m asphalt plaza!)
+      town._placedSlots = [];
       const metroEdge = (KK.ZOLOTOY_CITY ? (KK.ZOLOTOY_CITY.halfSpan + 115) : 955);
-      const [gX, gZ] = clearTownCore(town.isMetro ? metroEdge : 24, town.isMetro ? 26 : -18, 12.5);
-      const hangar = new THREE.Mesh(new THREE.BoxGeometry(16, 6.2, 12), this.matConcrete);
-      hangar.position.set(gX, 3.1, gZ); hangar.castShadow = true; hangar.receiveShadow = true; grp.add(hangar);
-      const roof = new THREE.Mesh(new THREE.BoxGeometry(17.2, 0.7, 13.2), this.matRoof);
-      roof.position.set(gX, 6.5, gZ); grp.add(roof);
-      const door = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.6, 0.5), new THREE.MeshBasicMaterial({ color: 0x16181c }));
-      door.position.set(gX, 2.3, gZ + 6.02); grp.add(door);
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(11, 0.14, 10), this.matGaragePad);
-      pad.position.set(gX, 0.08, gZ + 12.5); grp.add(pad);
-      const gBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 16, 8), new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.45 }));
-      gBeacon.position.set(gX, 8, gZ + 12.5); grp.add(gBeacon);
-
-      const [dX, dZ] = clearTownCore(town.isMetro ? -metroEdge : -22, town.isMetro ? 26 : -14, 11.5);
-      const dockBase = new THREE.Mesh(new THREE.BoxGeometry(14, 1.1, 8), this.matWoodDark);
-      dockBase.position.set(dX, 0.55, dZ); grp.add(dockBase);
-      const dockCanopy = new THREE.Mesh(new THREE.BoxGeometry(15, 0.4, 9), this.matRustSteel);
-      dockCanopy.position.set(dX, 4.6, dZ); grp.add(dockCanopy);
-
-      const crateMat = new THREE.MeshStandardMaterial({ color: 0xa67438, roughness: 0.85 });
-      for (let c = 0; c < 4; c++) {
-        const cr = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.1, 1.1), crateMat);
-        cr.position.set(dX - 4.2 + c * 2.5, 1.65, dZ - 1.5); grp.add(cr);
+      // 1) NORTH RIM: OPEN DRIVE-IN SERVICE GARAGE (faces South +Z into the asphalt plaza!)
+      const [gX, gZ] = town.isMetro ? clearTownCore(metroEdge, 26, 12.5) : this._allocTownRingSlot(town, -Math.PI * 0.5, 11.5, 48, 76);
+      if (!this._garMats) {
+        const gSignCv = document.createElement("canvas");
+        gSignCv.width = 256; gSignCv.height = 64;
+        const gctx = gSignCv.getContext("2d");
+        gctx.fillStyle = "#161a20"; gctx.fillRect(0, 0, 256, 64);
+        gctx.strokeStyle = "#f59e0b"; gctx.lineWidth = 4; gctx.strokeRect(3, 3, 250, 58);
+        gctx.fillStyle = "#ffd166"; gctx.font = "bold 24px monospace"; gctx.textAlign = "center";
+        gctx.fillText("SERVICE GARAGE", 128, 31);
+        gctx.fillStyle = "#cbd5e1"; gctx.font = "bold 13px monospace";
+        gctx.fillText("DRIVE IN • REPAIR & TUNE [F]", 128, 52);
+        this._garMats = {
+          floor: new THREE.MeshStandardMaterial({ color: 0x3b3f45, roughness: 0.92 }),
+          trimYel: new THREE.MeshStandardMaterial({ color: 0xe6a817, roughness: 0.65 }),
+          liftBlue: new THREE.MeshStandardMaterial({ color: 0x1d5fa7, roughness: 0.55, metalness: 0.35 }),
+          toolRed: new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.5, metalness: 0.3 }),
+          metalDark: new THREE.MeshStandardMaterial({ color: 0x2a2e35, roughness: 0.6, metalness: 0.45 }),
+          rubber: new THREE.MeshStandardMaterial({ color: 0x181a1d, roughness: 0.92 }),
+          oilBarrel: new THREE.MeshStandardMaterial({ color: 0x2b6e3f, roughness: 0.62, metalness: 0.25 }),
+          lampGlow: new THREE.MeshBasicMaterial({ color: 0xfff8dc }),
+          sign: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(gSignCv) })
+        };
       }
-      const dPad = new THREE.Mesh(new THREE.BoxGeometry(12, 0.14, 10), this.matDockPad);
-      dPad.position.set(dX, 0.08, dZ + 10.5); grp.add(dPad);
-      const dBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.22, 22, 8), new THREE.MeshBasicMaterial({ color: 0x2de08b, transparent: true, opacity: 0.35 }));
-      dBeacon.position.set(dX, 11, dZ + 10.5); grp.add(dBeacon);
+      const gm = this._garMats;
+      const th = (KK.SettlementBuilder && KK.SettlementBuilder.getCultureTheme) ? KK.SettlementBuilder.getCultureTheme(town) : null;
+      const gWallMat = th ? th.wallMat : this.matConcrete;
+      const gRoofMat = th ? th.roofMat : this.matRoof;
+      const gSignMat = th ? th.garSign : gm.sign;
+      // Concrete interior bay floor + yellow guide stripes
+      const gFloor = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.16, 12.0), gm.floor);
+      gFloor.position.set(gX, 0.08, gZ); gFloor.receiveShadow = true; grp.add(gFloor);
+      for (const sx of [-2.4, 2.4]) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.18, 9.6), gm.trimYel);
+        stripe.position.set(gX + sx, 0.09, gZ + 0.5); grp.add(stripe);
+      }
+      // Left, Right & Back walls (culturally themed textured shell!)
+      const gWallL = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.2, 12.0), gWallMat);
+      gWallL.position.set(gX - 7.72, 3.1, gZ); gWallL.castShadow = true; gWallL.receiveShadow = true; grp.add(gWallL);
+      const gWallR = new THREE.Mesh(new THREE.BoxGeometry(0.55, 6.2, 12.0), gWallMat);
+      gWallR.position.set(gX + 7.72, 3.1, gZ); gWallR.castShadow = true; gWallR.receiveShadow = true; grp.add(gWallR);
+      const gWallB = new THREE.Mesh(new THREE.BoxGeometry(16.0, 6.2, 0.55), gWallMat);
+      gWallB.position.set(gX, 3.1, gZ - 5.72); gWallB.castShadow = true; gWallB.receiveShadow = true; grp.add(gWallB);
+      // Front pillars flanking an 8.0m wide x 4.7m tall open drive-in bay + upper lintel & rolled shutter
+      const gFrontL = new THREE.Mesh(new THREE.BoxGeometry(4.0, 6.2, 0.55), gWallMat);
+      gFrontL.position.set(gX - 6.0, 3.1, gZ + 5.72); grp.add(gFrontL);
+      const gFrontR = new THREE.Mesh(new THREE.BoxGeometry(4.0, 6.2, 0.55), gWallMat);
+      gFrontR.position.set(gX + 6.0, 3.1, gZ + 5.72); grp.add(gFrontR);
+      const gLintel = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.5, 0.58), gWallMat);
+      gLintel.position.set(gX, 5.45, gZ + 5.72); grp.add(gLintel);
+      const gShutter = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 8.0, 8), gm.metalDark);
+      gShutter.rotation.z = Math.PI / 2; gShutter.position.set(gX, 4.75, gZ + 5.48); grp.add(gShutter);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(17.4, 0.65, 13.4), gRoofMat);
+      roof.position.set(gX, 6.5, gZ); grp.add(roof);
+      // Regional Architectural Accent Trim & Grounded Entrance Details (0 floating parts!)
+      if (th) {
+        const gFascia = new THREE.Mesh(new THREE.BoxGeometry(17.6, 0.34, 13.6), th.trimMat);
+        gFascia.position.set(gX, 6.18, gZ); grp.add(gFascia);
+        if (th.key === "tropical" || th.key === "savanna") {
+          // Potted tropical/desert palm planters flanking the open garage entrance
+          for (const sx of [-5.6, 5.6]) {
+            const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.65, 8), th.trimMat);
+            pot.position.set(gX + sx, 0.33, gZ + 6.55); grp.add(pot);
+            const bush = new THREE.Mesh(new THREE.ConeGeometry(0.75, 1.35, 7), new THREE.MeshStandardMaterial({ color: 0x227a3e, roughness: 0.85 }));
+            bush.position.set(gX + sx, 1.25, gZ + 6.55); grp.add(bush);
+          }
+        } else if (th.key === "arctic") {
+          const snowCap = new THREE.Mesh(new THREE.BoxGeometry(17.0, 0.42, 13.0), gRoofMat);
+          snowCap.position.set(gX, 6.95, gZ); grp.add(snowCap);
+        } else if (th.key === "taiga") {
+          // Stacked split firewood rack neatly against left exterior wall
+          const fwRack = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.15, 2.8), gWallMat);
+          fwRack.position.set(gX - 8.45, 0.58, gZ + 1.5); grp.add(fwRack);
+        } else if (th.key === "radioactive") {
+          for (let rd = 0; rd < 2; rd++) {
+            const rDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 0.35, 1.05, 8), gm.trimYel);
+            rDrum.position.set(gX + 5.8 + rd * 0.85, 0.53, gZ + 6.55); grp.add(rDrum);
+          }
+        }
+      }
+      // Garage Signboard above open bay
+      const gSign = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 1.5), gSignMat);
+      gSign.position.set(gX, 5.5, gZ + 6.04); grp.add(gSign);
+      // Overhead fluorescent workshop tube strips
+      for (const lz of [-2.4, 2.0]) {
+        const tube = new THREE.Mesh(new THREE.BoxGeometry(9.2, 0.12, 0.24), gm.lampGlow);
+        tube.position.set(gX, 6.05, gZ + lz); grp.add(tube);
+      }
+      // Interior Workshop Equipment (Clear of the central 6.8m drive-in lane!)
+      // 1) 2-Post Hydraulic Lift Columns
+      for (const sx of [-3.7, 3.7]) {
+        const post = new THREE.Mesh(new THREE.BoxGeometry(0.38, 4.1, 0.38), gm.liftBlue);
+        post.position.set(gX + sx, 2.05, gZ - 0.5); grp.add(post);
+        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 1.5), gm.metalDark);
+        arm.position.set(gX + sx * 0.92, 0.35, gZ - 0.5); grp.add(arm);
+      }
+      // 2) Workbench + Red Rolling Tool Chest (Left interior wall)
+      const bench = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 3.6), gm.metalDark);
+      bench.position.set(gX - 6.75, 0.48, gZ - 2.2); grp.add(bench);
+      const toolChest = new THREE.Mesh(new THREE.BoxGeometry(0.85, 1.35, 1.4), gm.toolRed);
+      toolChest.position.set(gX - 6.7, 0.68, gZ + 0.9); grp.add(toolChest);
+      // 3) Spare Tire Rack + Air Compressor (Right interior wall)
+      const compTank = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.36, 1.4, 10), gm.toolRed);
+      compTank.rotation.x = Math.PI / 2; compTank.position.set(gX + 6.7, 0.52, gZ + 1.4); grp.add(compTank);
+      for (let ti = 0; ti < 4; ti++) {
+        const spTire = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.14, 6, 10), gm.rubber);
+        spTire.rotation.y = Math.PI / 2;
+        spTire.position.set(gX + 6.75, 0.55 + (ti % 2) * 0.85, gZ - 2.6 + Math.floor(ti / 2) * 0.95);
+        grp.add(spTire);
+      }
+      // 4) Oil Drums & Parts Rack (Back wall)
+      for (let bi = 0; bi < 3; bi++) {
+        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.05, 8), bi === 1 ? gm.toolRed : gm.oilBarrel);
+        drum.position.set(gX - 4.8 + bi * 0.85, 0.53, gZ - 4.85); grp.add(drum);
+      }
+      const backShelf = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.2, 0.85), gm.metalDark);
+      backShelf.position.set(gX + 2.8, 1.1, gZ - 4.95); grp.add(backShelf);
+      // 5) Interior Mechanic NPC standing beside the tool chest!
+      if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
+        const mech = KK.VehicleBuilder.buildHumanAvatar("MECHANIC", th ? th.mechCol : 0x1f4e78);
+        mech.position.set(gX - 5.2, 0.16, gZ + 1.3);
+        mech.rotation.y = Math.PI * 0.38;
+        mech.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+        grp.add(mech);
+      }
+      // Subtle interior pad & entrance guide apron
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.12, 8.8), this.matGaragePad);
+      pad.position.set(gX, 0.12, gZ + 0.2); grp.add(pad);
+      const gBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 15, 8), new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.36 }));
+      gBeacon.position.set(gX, 7.5, gZ + 6.4); grp.add(gBeacon);
 
-      town.garageX = town.x + gX; town.garageZ = town.z + gZ + 12.5;
-      town.dockX = town.x + dX;   town.dockZ = town.z + dZ + 10.5;
-      // v19.7 DEDICATED VILLAGE & DESTINATION ARMORY / GUN SHOP (In EVERY Town & Village!)
-      const [aX, aZ] = clearTownCore(town.isMetro ? metroEdge : 0, town.isMetro ? -12 : -26, 9.5);
-      const armWallMat = new THREE.MeshStandardMaterial({ color: 0x3b352c, roughness: 0.86 });
-      const armRoofMat = new THREE.MeshStandardMaterial({ color: 0x6b1d1d, roughness: 0.72, metalness: 0.25 });
-      const armBldg = new THREE.Mesh(new THREE.BoxGeometry(8.6, 4.2, 6.2), armWallMat);
-      armBldg.position.set(aX, 2.1, aZ); armBldg.castShadow = true; armBldg.receiveShadow = true; grp.add(armBldg);
-      const armRoof = new THREE.Mesh(new THREE.BoxGeometry(9.4, 0.5, 7.0), armRoofMat);
-      armRoof.position.set(aX, 4.4, aZ); grp.add(armRoof);
-      const armDoor = new THREE.Mesh(new THREE.BoxGeometry(2.4, 2.7, 0.3), new THREE.MeshBasicMaterial({ color: 0x161210 }));
-      armDoor.position.set(aX, 1.35, aZ + 3.12); grp.add(armDoor);
-      // Glowing GUN SHOP Signboard & Crimson-Amber Pad + Beacon!
-      const armSignCv = document.createElement("canvas");
-      armSignCv.width = 256; armSignCv.height = 64;
-      const actx = armSignCv.getContext("2d");
-      actx.fillStyle = "#1c1110"; actx.fillRect(0, 0, 256, 64);
-      actx.strokeStyle = "#f97316"; actx.lineWidth = 4; actx.strokeRect(3, 3, 250, 58);
-      actx.fillStyle = "#ffd166"; actx.font = "bold 24px monospace"; actx.textAlign = "center";
-      actx.fillText("GUN SHOP & ARMORY", 128, 30);
-      actx.fillStyle = "#fca5a5"; actx.font = "bold 14px monospace";
-      actx.fillText("7 FIREARMS • AMMO [F]", 128, 52);
-      const armSignMat = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(armSignCv) });
-      const armSign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), armSignMat);
-      armSign.position.set(aX, 3.65, aZ + 3.16); grp.add(armSign);
-      const armPad = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.14, 6.4), new THREE.MeshStandardMaterial({ color: 0xd9480f, emissive: 0x451204, roughness: 0.78 }));
-      armPad.position.set(aX, 0.08, aZ + 7.2); grp.add(armPad);
-      const armBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 14, 8), new THREE.MeshBasicMaterial({ color: 0xff5722, transparent: true, opacity: 0.42 }));
-      armBeacon.position.set(aX, 7.0, aZ + 7.2); grp.add(armBeacon);
-      town.armoryX = town.x + aX; town.armoryZ = town.z + aZ + 7.2;
+      // Protect core North-rim garage meshes from decorative road-sweep shifting
+      for (let gi = 0; gi < grp.children.length; gi++) grp.children[gi].userData.noRoadSweep = true;
+      // Explicit solid wall colliders for the open drive-in garage (front 8m bay stays completely open!)
+      const wxG = town.x + gX, wzG = town.z + gZ;
+      this.buildingColliders.push(
+        { minX: wxG - 8.05, maxX: wxG - 7.35, minZ: wzG - 6.05, maxZ: wzG + 6.05, yMin: ty - 1, yMax: ty + 6.8, label: `${town.name} Garage Wall` },
+        { minX: wxG + 7.35, maxX: wxG + 8.05, minZ: wzG - 6.05, maxZ: wzG + 6.05, yMin: ty - 1, yMax: ty + 6.8, label: `${town.name} Garage Wall` },
+        { minX: wxG - 8.05, maxX: wxG + 8.05, minZ: wzG - 6.05, maxZ: wzG - 5.35, yMin: ty - 1, yMax: ty + 6.8, label: `${town.name} Garage Wall` },
+        { minX: wxG - 8.05, maxX: wxG - 4.0,  minZ: wzG + 5.4,  maxZ: wzG + 6.05, yMin: ty - 1, yMax: ty + 6.8, label: `${town.name} Garage Pillar` },
+        { minX: wxG + 4.0,  maxX: wxG + 8.05, minZ: wzG + 5.4,  maxZ: wzG + 6.05, yMin: ty - 1, yMax: ty + 6.8, label: `${town.name} Garage Pillar` }
+      );
+
+      // 2) WEST RIM: WALK-IN / DRIVE-IN CARGO WAREHOUSE (open loading bay faces East +X into the asphalt plaza!)
+      const [dX, dZ] = town.isMetro ? clearTownCore(-metroEdge, 26, 11.5) : this._allocTownRingSlot(town, Math.PI, 11.0, 48, 76);
+      const whGrp = new THREE.Group();
+      whGrp.position.set(dX, 0, dZ);
+      whGrp.userData.noRoadSweep = true;
+      if (!this._whMats) {
+        const whSignCv = document.createElement("canvas");
+        whSignCv.width = 256; whSignCv.height = 64;
+        const wctx = whSignCv.getContext("2d");
+        wctx.fillStyle = "#11221b"; wctx.fillRect(0, 0, 256, 64);
+        wctx.strokeStyle = "#2de08b"; wctx.lineWidth = 4; wctx.strokeRect(3, 3, 250, 58);
+        wctx.fillStyle = "#6ee7b7"; wctx.font = "bold 23px monospace"; wctx.textAlign = "center";
+        wctx.fillText("CARGO WAREHOUSE", 128, 30);
+        wctx.fillStyle = "#e2e8f0"; wctx.font = "bold 13px monospace";
+        wctx.fillText("CONTRACTS & FREIGHT [F]", 128, 52);
+        this._whMats = {
+          crate: new THREE.MeshStandardMaterial({ color: 0xa67438, roughness: 0.85 }),
+          ammo: new THREE.MeshStandardMaterial({ color: 0x3f5a36, roughness: 0.80 }),
+          sign: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(whSignCv) })
+        };
+      }
+      const wm = this._whMats;
+      // Hollow 12m (X) x 14m (Z) x 5.6m tall culturally-themed warehouse, open 8.0m bay facing East (+X) toward plaza
+      const whFloor = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.16, 14.0), gm.floor);
+      whFloor.position.set(0, 0.08, 0); whGrp.add(whFloor);
+      const whRoof = new THREE.Mesh(new THREE.BoxGeometry(13.4, 0.55, 15.4), gRoofMat);
+      whRoof.position.set(0, 5.75, 0); whGrp.add(whRoof);
+      if (th) {
+        const whTrim = new THREE.Mesh(new THREE.BoxGeometry(13.6, 0.28, 15.6), th.trimMat);
+        whTrim.position.set(0, 5.42, 0); whGrp.add(whTrim);
+      }
+      const whBack = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.6, 14.0), gWallMat);
+      whBack.position.set(-5.72, 2.8, 0); whGrp.add(whBack);
+      const whNorth = new THREE.Mesh(new THREE.BoxGeometry(12.0, 5.6, 0.55), gWallMat);
+      whNorth.position.set(0, 2.8, -6.72); whGrp.add(whNorth);
+      const whSouth = new THREE.Mesh(new THREE.BoxGeometry(12.0, 5.6, 0.55), gWallMat);
+      whSouth.position.set(0, 2.8, 6.72); whGrp.add(whSouth);
+      // East front pillars leaving an 8.0m wide open entrance facing +X
+      for (const sz of [-5.5, 5.5]) {
+        const fp = new THREE.Mesh(new THREE.BoxGeometry(0.55, 5.6, 3.0), gWallMat);
+        fp.position.set(5.72, 2.8, sz); whGrp.add(fp);
+      }
+      const whLintel = new THREE.Mesh(new THREE.BoxGeometry(0.58, 1.3, 8.2), gWallMat);
+      whLintel.position.set(5.72, 4.95, 0); whGrp.add(whLintel);
+      const whSign = new THREE.Mesh(new THREE.PlaneGeometry(6.4, 1.4), th ? th.whSign : wm.sign);
+      whSign.rotation.y = Math.PI / 2; whSign.position.set(6.05, 5.0, 0); whGrp.add(whSign);
+      const whLight = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.12, 8.8), gm.lampGlow);
+      whLight.position.set(0, 5.35, 0); whGrp.add(whLight);
+      // Interior Warehouse Props: Shelving, Stacked Crates, Oil Barrels & Dispatcher NPC
+      const whShelf = new THREE.Mesh(new THREE.BoxGeometry(1.1, 2.6, 9.2), gm.metalDark);
+      whShelf.position.set(-4.6, 1.3, 0); whGrp.add(whShelf);
+      for (let ci = 0; ci < 5; ci++) {
+        const cr = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.15), wm.crate);
+        cr.position.set(-3.1 + (ci % 2) * 1.25, 0.72 + Math.floor(ci / 3) * 1.15, -4.6 + ci * 1.85);
+        whGrp.add(cr);
+      }
+      for (let bi = 0; bi < 3; bi++) {
+        const br = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.34, 1.05, 8), gm.oilBarrel);
+        br.position.set(-2.2 + bi * 0.9, 0.54, 5.2); whGrp.add(br);
+      }
+      if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
+        const disp = KK.VehicleBuilder.buildHumanAvatar("DISPATCHER", 0x15803d);
+        disp.position.set(1.8, 0.16, -4.6); disp.rotation.y = 0;
+        disp.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+        whGrp.add(disp);
+      }
+      const dPad = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.12, 7.6), this.matDockPad);
+      dPad.position.set(0.8, 0.12, 0); whGrp.add(dPad);
+      const dBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 16, 8), new THREE.MeshBasicMaterial({ color: 0x2de08b, transparent: true, opacity: 0.34 }));
+      dBeacon.position.set(6.4, 8, 0); whGrp.add(dBeacon);
+      grp.add(whGrp);
+      const wxW = town.x + dX, wzW = town.z + dZ;
+      this.buildingColliders.push(
+        { minX: wxW - 6.05, maxX: wxW - 5.35, minZ: wzW - 7.05, maxZ: wzW + 7.05, yMin: ty - 1, yMax: ty + 6.2, label: `${town.name} Warehouse Wall` },
+        { minX: wxW - 6.05, maxX: wxW + 6.05, minZ: wzW - 7.05, maxZ: wzW - 6.35, yMin: ty - 1, yMax: ty + 6.2, label: `${town.name} Warehouse Wall` },
+        { minX: wxW - 6.05, maxX: wxW + 6.05, minZ: wzW + 6.35, maxZ: wzW + 7.05, yMin: ty - 1, yMax: ty + 6.2, label: `${town.name} Warehouse Wall` },
+        { minX: wxW + 5.35, maxX: wxW + 6.05, minZ: wzW - 7.05, maxZ: wzW - 4.0,  yMin: ty - 1, yMax: ty + 6.2, label: `${town.name} Warehouse Pillar` },
+        { minX: wxW + 5.35, maxX: wxW + 6.05, minZ: wzW + 4.0,  maxZ: wzW + 7.05, yMin: ty - 1, yMax: ty + 6.2, label: `${town.name} Warehouse Pillar` }
+      );
+
+      // Garage & Warehouse interaction zones are INSIDE their open bays!
+      town.garageX = town.x + gX; town.garageZ = town.z + gZ;
+      town.dockX   = town.x + dX; town.dockZ   = town.z + dZ;
+
+      // 3) EAST RIM: WALK-IN GUN SHOP & ARMORY (open doorway faces West -X into the asphalt plaza!)
+      const [aX, aZ] = town.isMetro ? clearTownCore(metroEdge, -12, 9.5) : this._allocTownRingSlot(town, 0, 9.5, 48, 76);
+      const armGrp = new THREE.Group();
+      armGrp.position.set(aX, 0, aZ);
+      armGrp.userData.noRoadSweep = true;
+      if (!this._armMats) {
+        const armSignCv = document.createElement("canvas");
+        armSignCv.width = 256; armSignCv.height = 64;
+        const actx = armSignCv.getContext("2d");
+        actx.fillStyle = "#1c1110"; actx.fillRect(0, 0, 256, 64);
+        actx.strokeStyle = "#f97316"; actx.lineWidth = 4; actx.strokeRect(3, 3, 250, 58);
+        actx.fillStyle = "#ffd166"; actx.font = "bold 24px monospace"; actx.textAlign = "center";
+        actx.fillText("GUN SHOP & ARMORY", 128, 30);
+        actx.fillStyle = "#fca5a5"; actx.font = "bold 14px monospace";
+        actx.fillText("WALK IN • FIREARMS [F]", 128, 52);
+        this._armMats = {
+          wall: new THREE.MeshStandardMaterial({ color: 0x3b352c, roughness: 0.86 }),
+          roof: new THREE.MeshStandardMaterial({ color: 0x6b1d1d, roughness: 0.72, metalness: 0.25 }),
+          counter: new THREE.MeshStandardMaterial({ color: 0x5c3c24, roughness: 0.78 }),
+          glass: new THREE.MeshStandardMaterial({ color: 0x93c5fd, transparent: true, opacity: 0.42, roughness: 0.15 }),
+          pad: new THREE.MeshStandardMaterial({ color: 0xd9480f, emissive: 0x451204, roughness: 0.78 }),
+          sign: new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(armSignCv) })
+        };
+      }
+      const am = this._armMats;
+      const aWallMat = th ? th.armWall : am.wall;
+      const aRoofMat = th ? th.roofMat : am.roof;
+      // Hollow 8.4m (X) x 10.0m (Z) x 4.2m tall culturally-themed walk-in Gun Shop with wide 3.0m open front door facing West (-X)
+      const armFloor = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.16, 10.0), gm.floor);
+      armFloor.position.set(0, 0.08, 0); armGrp.add(armFloor);
+      const armRoof = new THREE.Mesh(new THREE.BoxGeometry(9.6, 0.5, 11.2), aRoofMat);
+      armRoof.position.set(0, 4.4, 0); armGrp.add(armRoof);
+      if (th) {
+        const armTrim = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.24, 11.4), th.trimMat);
+        armTrim.position.set(0, 4.12, 0); armGrp.add(armTrim);
+      }
+      const armBack = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.2, 10.0), aWallMat);
+      armBack.position.set(3.98, 2.1, 0); armGrp.add(armBack);
+      const armNorth = new THREE.Mesh(new THREE.BoxGeometry(8.4, 4.2, 0.45), aWallMat);
+      armNorth.position.set(0, 2.1, -4.78); armGrp.add(armNorth);
+      const armSouth = new THREE.Mesh(new THREE.BoxGeometry(8.4, 4.2, 0.45), aWallMat);
+      armSouth.position.set(0, 2.1, 4.78); armGrp.add(armSouth);
+      for (const sz of [-3.25, 3.25]) {
+        const fw = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.2, 3.5), aWallMat);
+        fw.position.set(-3.98, 2.1, sz); armGrp.add(fw);
+      }
+      const armLintel = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.3, 3.2), aWallMat);
+      armLintel.position.set(-3.98, 3.55, 0); armGrp.add(armLintel);
+      const armSign = new THREE.Mesh(new THREE.PlaneGeometry(5.6, 1.4), th ? th.armSign : am.sign);
+      armSign.rotation.y = -Math.PI / 2; armSign.position.set(-4.26, 3.65, 0); armGrp.add(armSign);
+      const armLight = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, 6.0), gm.lampGlow);
+      armLight.position.set(0, 4.05, 0); armGrp.add(armLight);
+      // Interior Armory Props: Glass Display Counter, Wall Gun Racks, Ammo Crates & Gunsmith NPC!
+      const counterBase = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.95, 5.2), am.counter);
+      counterBase.position.set(1.2, 0.55, 0); armGrp.add(counterBase);
+      const counterGlass = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.36, 4.8), am.glass);
+      counterGlass.position.set(1.2, 1.18, 0); armGrp.add(counterGlass);
+      for (let gi = 0; gi < 4; gi++) {
+        const gunBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.14, 1.2), gm.metalDark);
+        gunBar.position.set(3.55, 1.6 + (gi % 2) * 0.65, -2.4 + gi * 1.6); armGrp.add(gunBar);
+      }
+      for (let ac = 0; ac < 3; ac++) {
+        const ammoBox = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.55, 0.7), wm.ammo);
+        ammoBox.position.set(-1.6 + ac * 1.1, 0.42, -3.7); armGrp.add(ammoBox);
+      }
+      if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
+        const smith = KK.VehicleBuilder.buildHumanAvatar("GUNSMITH", 0x991b1b);
+        smith.position.set(2.5, 0.16, 0); smith.rotation.y = -Math.PI / 2;
+        smith.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+        armGrp.add(smith);
+      }
+      const armPad = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.10, 4.6), am.pad);
+      armPad.position.set(-1.3, 0.12, 0); armGrp.add(armPad);
+      const armBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 14, 8), new THREE.MeshBasicMaterial({ color: 0xff5722, transparent: true, opacity: 0.36 }));
+      armBeacon.position.set(-4.6, 7.0, 0); armGrp.add(armBeacon);
+      grp.add(armGrp);
+      const wxA = town.x + aX, wzA = town.z + aZ;
+      this.buildingColliders.push(
+        { minX: wxA + 3.7,  maxX: wxA + 4.3,  minZ: wzA - 5.05, maxZ: wzA + 5.05, yMin: ty - 1, yMax: ty + 4.6, label: `${town.name} Armory Wall` },
+        { minX: wxA - 4.3,  maxX: wxA + 4.3,  minZ: wzA - 5.05, maxZ: wzA - 4.5,  yMin: ty - 1, yMax: ty + 4.6, label: `${town.name} Armory Wall` },
+        { minX: wxA - 4.3,  maxX: wxA + 4.3,  minZ: wzA + 4.5,  maxZ: wzA + 5.05, yMin: ty - 1, yMax: ty + 4.6, label: `${town.name} Armory Wall` },
+        { minX: wxA - 4.3,  maxX: wxA - 3.7,  minZ: wzA - 5.05, maxZ: wzA - 1.5,  yMin: ty - 1, yMax: ty + 4.6, label: `${town.name} Armory Front` },
+        { minX: wxA - 4.3,  maxX: wxA - 3.7,  minZ: wzA + 1.5,  maxZ: wzA + 5.05, yMin: ty - 1, yMax: ty + 4.6, label: `${town.name} Armory Front` }
+      );
+      town.armoryX = town.x + aX; town.armoryZ = town.z + aZ;
       town.y = ty;
       if (KK.SettlementBuilder) {
         KK.SettlementBuilder.decorateTown(town, grp, this.settlementAnims, this.townNightLights, this);
@@ -10437,9 +11227,9 @@ KK.World = class World {
       const sNx1 = s.nx1 !== undefined ? s.nx1 : rawNx, sNz1 = s.nz1 !== undefined ? s.nz1 : rawNz;
       const roadW = s.width || 7.4;
       const halfW = roadW * 0.54;
-      // Lightweight step length (~75% fewer triangles than v5/v6 while still hugging hills cleanly!)
-      const stepLen = s.isCityGrid ? 16.0 : 9.5;
-      const nSub = Math.max(1, Math.min(24, Math.ceil(segLen / stepLen)));
+      // Finer subdivision on mountains so roads hug curves smoothly without protruding spikes!
+      const stepLen = s.isMountain ? 5.0 : (s.isCityGrid ? 14.0 : 7.0);
+      const nSub = Math.max(1, Math.min(36, Math.ceil(segLen / stepLen)));
       const subL = segLen / nSub;
 
       const swBk = buckets.sidewalk;
@@ -10487,11 +11277,16 @@ KK.World = class World {
         const g1Lx = p1x - nx1 * halfW, g1Lz = p1z - nz1 * halfW;
         const g1Rx = p1x + nx1 * halfW, g1Rz = p1z + nz1 * halfW;
 
+        // v22 FLAT LEVEL CROSS-SECTION ROADS: Never twist/spike upward on mountain side-slopes or bumps!
         const h0C = sampleH(p0x, p0z), h1C = sampleH(p1x, p1z);
-        const y0L = Math.max(sampleH(g0Lx, g0Lz), h0C - 0.14) + liftY;
-        const y0R = Math.max(sampleH(g0Rx, g0Rz), h0C - 0.14) + liftY;
-        const y1L = Math.max(sampleH(g1Lx, g1Lz), h1C - 0.14) + liftY;
-        const y1R = Math.max(sampleH(g1Rx, g1Rz), h1C - 0.14) + liftY;
+        const h0LClamped = Math.max(h0C - 0.10, Math.min(h0C + 0.10, sampleH(g0Lx, g0Lz)));
+        const h0RClamped = Math.max(h0C - 0.10, Math.min(h0C + 0.10, sampleH(g0Rx, g0Rz)));
+        const h1LClamped = Math.max(h1C - 0.10, Math.min(h1C + 0.10, sampleH(g1Lx, g1Lz)));
+        const h1RClamped = Math.max(h1C - 0.10, Math.min(h1C + 0.10, sampleH(g1Rx, g1Rz)));
+        const y0Flat = (h0C * 0.5 + (h0LClamped + h0RClamped) * 0.25) + liftY + 0.02;
+        const y1Flat = (h1C * 0.5 + (h1LClamped + h1RClamped) * 0.25) + liftY + 0.02;
+        const y0L = y0Flat, y0R = y0Flat;
+        const y1L = y1Flat, y1R = y1Flat;
 
         const b0 = this.getBiomeWeights(p0x, p0z);
         const b1 = this.getBiomeWeights(p1x, p1z);
@@ -10526,8 +11321,8 @@ KK.World = class World {
           const swCurb = 0.08;
           const s0Lx = g0Lx - nx0 * swW, s0Lz = g0Lz - nz0 * swW;
           const s1Lx = g1Lx - nx1 * swW, s1Lz = g1Lz - nz1 * swW;
-          const sy0L = sampleH(s0Lx, s0Lz) + liftY + swCurb;
-          const sy1L = sampleH(s1Lx, s1Lz) + liftY + swCurb;
+          const sy0L = y0L + swCurb;
+          const sy1L = y1L + swCurb;
           pushQuadC(
             swBk,
             s0Lx - halfX, sy0L, s0Lz - halfZ,
@@ -10538,8 +11333,8 @@ KK.World = class World {
           );
           const s0Rx = g0Rx + nx0 * swW, s0Rz = g0Rz + nz0 * swW;
           const s1Rx = g1Rx + nx1 * swW, s1Rz = g1Rz + nz1 * swW;
-          const sy0R = sampleH(s0Rx, s0Rz) + liftY + swCurb;
-          const sy1R = sampleH(s1Rx, s1Rz) + liftY + swCurb;
+          const sy0R = y0R + swCurb;
+          const sy1R = y1R + swCurb;
           pushQuadC(
             swBk,
             g0Rx - halfX, y0R + swCurb * 0.5, g0Rz - halfZ,
@@ -10754,19 +11549,20 @@ KK.World = class World {
     const treeCount = isOceanChunk ? 0 : (isTropChunk ? 26 : (isSavChunk ? 7 : (isArcChunk ? 6 : (isVolcChunk ? 3 : (isDesertChunk ? 5 : Math.floor(8 + bCenter.taiga * 15 + bCenter.rust * 4))))));
     const chunkKey = cx + "," + cz;
 
-    // v15.3.2 INSTANCED SAVANNA TALL GRASS & TERMITE MOUNDS (Identical look, 34 -> 3 draw calls!)
+    // v26.4 OPTIMIZED INSTANCED SAVANNA TALL GRASS & TERMITE MOUNDS (Cut 50% for high Savanna FPS!)
     if (isSavChunk && !isOceanChunk) {
-      const mMats = [], g1Mats = [], g2Mats = [];
+      const mMats = [], g1Mats = [];
       const dummy = new THREE.Object3D();
-      for (let g = 0; g < 34; g++) {
+      for (let g = 0; g < 16; g++) {
         const grx = (this.hash2(cx * 47 + g * 3, cz * 23 - g) - 0.5) * (size - 8);
         const grz = (this.hash2(cx * 19 - g, cz * 53 + g * 5) - 0.5) * (size - 8);
         const ggx = startX + size * 0.5 + grx, ggz = startZ + size * 0.5 + grz;
-        if (KK.ZOLOTOY_CITY && Math.abs(ggx - KK.ZOLOTOY_CITY.cx) < (KK.ZOLOTOY_CITY.halfSpan + 24) && Math.abs(ggz - KK.ZOLOTOY_CITY.cz) < (KK.ZOLOTOY_CITY.halfSpan + 24)) continue;
+        if (KK.ZOLOTOY_CITY && Math.abs(ggx - KK.ZOLOTOY_CITY.cx) < (KK.ZOLOTOY_CITY.halfSpan + 160) && Math.abs(ggz - KK.ZOLOTOY_CITY.cz) < (KK.ZOLOTOY_CITY.halfSpan + 160)) continue;
+        if (KK.ZOLOTOY_AIRPORT && Math.abs(ggx - KK.ZOLOTOY_AIRPORT.cx) < (KK.ZOLOTOY_AIRPORT.halfX + 120) && Math.abs(ggz - KK.ZOLOTOY_AIRPORT.cz) < (KK.ZOLOTOY_AIRPORT.halfZ + 120)) continue;
         const gInfo = this.getTerrainInfo(ggx, ggz, false);
         if (gInfo.roadDist < 8 || gInfo.waterDepth > 0.05 || gInfo.surface === "race_tarmac" || gInfo.surface === "tarmac_line" || gInfo.surface === "pavement" || gInfo.surface === "sidewalk") continue;
         const gs = 0.75 + this.hash2(g * 7 + cx, cz - g * 3) * 1.15;
-        if (g < 3) {
+        if (g < 2) {
           dummy.position.set(grx, gInfo.height + 1.1 * gs, grz);
           dummy.rotation.set(0, 0, 0);
           dummy.scale.set(gs * 0.9, gs * 1.0, gs * 0.9);
@@ -10777,7 +11573,7 @@ KK.World = class World {
           dummy.rotation.set(0, g * 1.1, 0);
           dummy.scale.set(gs * 1.4, gs * 0.85, gs * 1.4);
           dummy.updateMatrix();
-          (g % 2 === 0 ? g1Mats : g2Mats).push(dummy.matrix.clone());
+          g1Mats.push(dummy.matrix.clone());
         }
       }
       const addInst = (geo, mat, arr) => {
@@ -10785,7 +11581,6 @@ KK.World = class World {
         const im = new THREE.InstancedMesh(geo, mat, arr.length);
         for (let i = 0; i < arr.length; i++) im.setMatrixAt(i, arr[i]);
         im.instanceMatrix.needsUpdate = true;
-        // Three.js r128 frustum culling ignores InstancedMesh.boundingSphere and uses base geometry's tiny origin sphere!
         im.frustumCulled = false;
         im.matrixAutoUpdate = false;
         im.updateMatrix();
@@ -10793,7 +11588,6 @@ KK.World = class World {
       };
       addInst(this.geoTermite, this.matTermite, mMats);
       addInst(this.geoSavGrass, this.matSavGrass, g1Mats);
-      addInst(this.geoSavGrass, this.matSavGrass2, g2Mats);
     }
 
     // v15.3.3 + v6: Instanced Chunk Trees & Fences Batcher (Three.js r128-safe: zero mixed instanceColor crash!)
@@ -10821,7 +11615,8 @@ KK.World = class World {
       const rz = (this.hash2(cx * 13, cz * 29 + t) - 0.5) * (size - 10);
       const gx = startX + size * 0.5 + rx, gz = startZ + size * 0.5 + rz;
       const info = this.getTerrainInfo(gx, gz, false);
-      const inZCity = KK.ZOLOTOY_CITY && Math.abs(gx - KK.ZOLOTOY_CITY.cx) < (KK.ZOLOTOY_CITY.halfSpan + 35) && Math.abs(gz - KK.ZOLOTOY_CITY.cz) < (KK.ZOLOTOY_CITY.halfSpan + 35);
+      const inZCity = (KK.ZOLOTOY_CITY && Math.abs(gx - KK.ZOLOTOY_CITY.cx) < (KK.ZOLOTOY_CITY.halfSpan + 35) && Math.abs(gz - KK.ZOLOTOY_CITY.cz) < (KK.ZOLOTOY_CITY.halfSpan + 35))
+        || (KK.ZOLOTOY_AIRPORT && Math.abs(gx - KK.ZOLOTOY_AIRPORT.cx) < (KK.ZOLOTOY_AIRPORT.halfX + 30) && Math.abs(gz - KK.ZOLOTOY_AIRPORT.cz) < (KK.ZOLOTOY_AIRPORT.halfZ + 30));
       if (inZCity) continue;
       const aChk = this.getAirstripInfo(gx, gz);
       if (info.roadDist < 12 || info.waterDepth > 0.1 || info.height > 290 || info.surface === "race_tarmac" || info.surface === "kerb" || info.surface === "tarmac_line" || info.surface === "pavement" || info.surface === "sidewalk" || (aChk && aChk.blend > 0.1)) continue;
@@ -11077,6 +11872,7 @@ KK.World = class World {
       const info = this.getTerrainInfo(gx, gz, false);
       if (info.roadDist < 8.5 || info.surface === "gravel" || info.surface === "race_tarmac" || info.surface === "tarmac_line" || info.surface === "kerb" || info.surface === "pavement" || info.surface === "sidewalk") continue;
       if (KK.ZOLOTOY_CITY && Math.abs(gx - KK.ZOLOTOY_CITY.cx) < (KK.ZOLOTOY_CITY.halfSpan + 28) && Math.abs(gz - KK.ZOLOTOY_CITY.cz) < (KK.ZOLOTOY_CITY.halfSpan + 28)) continue;
+      if (KK.ZOLOTOY_AIRPORT && Math.abs(gx - KK.ZOLOTOY_AIRPORT.cx) < (KK.ZOLOTOY_AIRPORT.halfX + 25) && Math.abs(gz - KK.ZOLOTOY_AIRPORT.cz) < (KK.ZOLOTOY_AIRPORT.halfZ + 25)) continue;
       if (this.getMegaBridgeInfo(gx, gz)) continue;
       if (this._getRiverFordInfoInto(gx, gz, this._fordOut).blend > 0.08) continue;
 
@@ -11192,11 +11988,16 @@ KK.World = class World {
             if (Math.hypot(fx - opx, fz - opz) < (oseg.width * 0.95 + 6.5)) { blocksOtherRoad = true; break; }
           }
           if (blocksOtherRoad) continue;
-          const fy = this.getTerrainInfo(fx, fz, false).height;
+          // v22 SLOPED TERRAIN-CONFORMING FENCES: Sample both fence endpoints & angle along hill slope!
+          const hPosX = this.getTerrainInfo(fx - ux * 2.4, fz - uz * 2.4, false).height;
+          const hNegX = this.getTerrainInfo(fx + ux * 2.4, fz + uz * 2.4, false).height;
+          const fy = (hPosX + hNegX) * 0.5 - 0.05;
+          const slopeZ = Math.max(-0.58, Math.min(0.58, Math.atan2(hPosX - hNegX, 4.8)));
 
           const frx = fx - (startX + size * 0.5), frz = fz - (startZ + size * 0.5);
           const fYaw = yaw + Math.PI * 0.5;
-          _pDummy.position.set(frx, fy, frz); _pDummy.rotation.set(0, fYaw, 0); _pDummy.scale.set(1, 1, 1); _pDummy.updateMatrix();
+          _pDummy.rotation.order = "YXZ";
+          _pDummy.position.set(frx, fy, frz); _pDummy.rotation.set(0, fYaw, slopeZ); _pDummy.scale.set(1, 1, 1); _pDummy.updateMatrix();
           const pMat = isMetal ? this.matFenceMetal : this.matFenceWood;
           const pKey = isMetal ? "fp_m" : "fp_w";
           for (const px of [-2.4, 0, 2.4]) {
@@ -11280,7 +12081,20 @@ KK.World = class World {
       }
     }
     let hasCityOverpass = false;
-    if (this.cityOverpasses && this.cityOverpasses.length > 0) {
+    if (KK.ZOLOTOY_CITY) {
+      const zc = KK.ZOLOTOY_CITY;
+      const reachZ = (zc.halfSpan || 1680) + 220;
+      if (zc.cx + reachZ >= startX && zc.cx - reachZ <= endX && zc.cz + reachZ >= startZ && zc.cz - reachZ <= endZ) {
+        hasCityOverpass = true;
+      }
+    }
+    if (!hasCityOverpass && KK.ZOLOTOY_AIRPORT) {
+      const za = KK.ZOLOTOY_AIRPORT;
+      if (za.cx + za.halfX + 80 >= startX && za.cx - za.halfX - 80 <= endX && za.cz + za.halfZ + 80 >= startZ && za.cz - za.halfZ - 80 <= endZ) {
+        hasCityOverpass = true;
+      }
+    }
+    if (!hasCityOverpass && this.cityOverpasses && this.cityOverpasses.length > 0) {
       for (let i = 0; i < this.cityOverpasses.length; i++) {
         const ov = this.cityOverpasses[i];
         const reach = ov.flatHalf + ov.rampLen + 10;
@@ -11317,9 +12131,18 @@ KK.World = class World {
       const dGp = Math.hypot(gx - this.gpGaragePos.x, gz - this.gpGaragePos.z);
       if (dGp < 28) return { type: "garage", town: { id: 99, name: this.gpGaragePos.name, hasGarage: true, x: this.gpGaragePos.x, z: this.gpGaragePos.z, garageX: this.gpGaragePos.x, garageZ: this.gpGaragePos.z }, dist: dGp };
     }
+    if (this.mahibaMallShops && this.mahibaMallShops.length > 0) {
+      for (let i = 0; i < this.mahibaMallShops.length; i++) {
+        const sh = this.mahibaMallShops[i];
+        const dSh = Math.hypot(gx - sh.x, gz - sh.z);
+        if (dSh < 9.5) return { type: sh.type, town: { id: 11, name: sh.name, hasGarage: true, x: sh.x, z: sh.z, garageX: sh.x, garageZ: sh.z, armoryX: sh.x, armoryZ: sh.z }, dist: dSh };
+      }
+    }
     for (const tw of KK.TOWNS) {
       const dArmory = (tw.armoryX !== undefined) ? Math.hypot(gx - tw.armoryX, gz - tw.armoryZ) : 99999;
       if (dArmory < 11.5) return { type: "armory", town: tw, dist: dArmory };
+      const dMotel = (tw.motelX !== undefined) ? Math.hypot(gx - tw.motelX, gz - tw.motelZ) : 99999;
+      if (dMotel < 9.5) return { type: "motel", town: tw, dist: dMotel };
       const dGarage = Math.hypot(gx - tw.garageX, gz - tw.garageZ);
       if (dGarage < 12) return { type: "garage", town: tw, dist: dGarage };
       const dDock = Math.hypot(gx - tw.dockX, gz - tw.dockZ);

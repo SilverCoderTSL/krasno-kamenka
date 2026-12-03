@@ -51,30 +51,8 @@ KK.EntityManager = class EntityManager {
     this.matFish      = new THREE.MeshStandardMaterial({ color: 0x56cfe1, roughness: 0.25, metalness: 0.55 });
     this.matFishFin   = new THREE.MeshStandardMaterial({ color: 0xff9f1c, roughness: 0.50 });
 
-    for (let i = 0; i < 28; i++) this._spawnDeer(i, 2400, 300);
-    // v15.0.2 Island-Specific Wildlife!
-    this.matZebraW = new THREE.MeshStandardMaterial({ color: 0xf2f4f8, roughness: 0.88 });
-    this.matZebraB = new THREE.MeshStandardMaterial({ color: 0x181a1f, roughness: 0.90 });
-    this.matGiraffe = new THREE.MeshStandardMaterial({ color: 0xe6ae3a, roughness: 0.88 });
-    this.matGirSpot = new THREE.MeshStandardMaterial({ color: 0x6e4219, roughness: 0.90 });
-    this.matPolar   = new THREE.MeshStandardMaterial({ color: 0xeef6fc, roughness: 0.82 });
-    this.matBoar    = new THREE.MeshStandardMaterial({ color: 0x453226, roughness: 0.95 });
-    this.matMacawR  = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.7 });
-    this.matMacawB  = new THREE.MeshStandardMaterial({ color: 0x00b4d8, roughness: 0.7 });
-    this.matRadWolf = new THREE.MeshStandardMaterial({ color: 0x2b3328, roughness: 0.95 });
-    this.matRadEye  = new THREE.MeshBasicMaterial({ color: 0x9eff2a });
-
-    for (let i = 0; i < 18; i++) this._spawnIslandAnimal("zebra", i, -66200, 62400);
-    for (let i = 0; i < 12; i++) this._spawnIslandAnimal("giraffe", i, -69800, 59400);
-    for (let i = 0; i < 18; i++) this._spawnIslandAnimal("macaw", i, 69000, 62000);
-    for (let i = 0; i < 16; i++) this._spawnIslandAnimal("boar", i, 69000, 62000);
-    for (let i = 0; i < 14; i++) this._spawnIslandAnimal("polarBear", i, -65000, -67000);
-    for (let i = 0; i < 12; i++) this._spawnIslandAnimal("radWolf", i, 68000, -68000);
-    for (let i = 0; i < 20; i++) this._spawnGoat(i, -12000, -16000);
-    for (let i = 0; i < 18; i++) this._spawnCamel(i, 2400, 6200);
-    for (let i = 0; i < 20; i++) this._spawnFish(i);
+    // v26.4 All wildlife disabled for maximum FPS across Zolotoy Savanna & Oblast!
     this.seaCreatures = [];
-    this._initSeaEcosystem();
 
     this.spawnLooseCrate(-22, -2.5, "standard");
     this.spawnLooseCrate(-20.6, -2.5, "fuel_drums");
@@ -926,9 +904,182 @@ KK.EntityManager = class EntityManager {
         knockVx: 0, knockVz: 0,
         active: false, isStranded: false, rescued: false,
         grudgeTimer: 0, reverseTimer: 0, racing: false, raceDist: 0,
-        bumpCd: 0, honkCd: 0, hazardT: 0
+        bumpCd: 0, honkCd: 0, hazardT: 0,
+        hp: (def.pers === "trucker" || def.pers === "police_savanna") ? 160 : 100,
+        maxHp: (def.pers === "trucker" || def.pers === "police_savanna") ? 160 : 100,
+        burning: false, exploded: false,
+        gunReaction: null, surrenderTimer: 0, panicTimer: 0, robbed: false,
+        driver: null
       });
     }
+  }
+
+  _clearNpcCarDriver(c) {
+    if (c && c.driver) {
+      if (c.driver.mesh && this.scene) this.scene.remove(c.driver.mesh);
+      c.driver = null;
+    }
+  }
+
+  _spawnNpcCarDriver(c, game) {
+    if (!c || c.driver || c.exploded) return;
+    // Weapon roll: usually pistol (80%), rarely shotgun (10%), AK-74M (7%), or Mosin (3%)!
+    const r = Math.random();
+    let weaponId = "makarov", weaponName = "Makarov Pistol", dmg = 11, fireRate = 0.78, range = 44;
+    if (c.pers === "police_savanna") {
+      if (r < 0.65) { weaponId = "makarov"; weaponName = "Service Pistol"; dmg = 13; fireRate = 0.65; range = 52; }
+      else { weaponId = "ak74"; weaponName = "Police AK-74M"; dmg = 15; fireRate = 0.34; range = 62; }
+    } else if (r < 0.80) {
+      weaponId = "makarov"; weaponName = "Makarov Pistol"; dmg = 10; fireRate = 0.82; range = 42;
+    } else if (r < 0.90) {
+      weaponId = "toz34"; weaponName = "TOZ-34 Shotgun"; dmg = 18; fireRate = 1.25; range = 30;
+    } else if (r < 0.97) {
+      weaponId = "ak74"; weaponName = "AK-74M"; dmg = 14; fireRate = 0.38; range = 56;
+    } else {
+      weaponId = "mosin"; weaponName = "Mosin-Nagant Rifle"; dmg = 26; fireRate = 1.45; range = 72;
+    }
+
+    // Spawn driver right next to the left-side car door
+    const sideX = -Math.cos(c.yaw) * 2.15, sideZ = Math.sin(c.yaw) * 2.15;
+    const dgx = c.gx + sideX, dgz = c.gz + sideZ;
+    const dgy = this.world ? this.world.getTerrainInfo(dgx, dgz, false).height : c.gy;
+
+    let mesh = null;
+    if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
+      const jacketCols = ["#2a3439", "#4a3b2c", "#1e3a5f", "#3f3f46", "#5c2b29"];
+      const prof = {
+        skin: "#d6a784",
+        jacket: c.pers === "police_savanna" ? "#0f2e24" : jacketCols[Math.floor(Math.random() * jacketCols.length)],
+        pants: "#1f2429",
+        hat: c.pers === "police_savanna" ? "ushanka" : (Math.random() < 0.4 ? "ushanka" : "none")
+      };
+      mesh = KK.VehicleBuilder.buildHumanAvatar("", null, prof, { hideTag: true, isNpc: true });
+      if (mesh && mesh.userData && mesh.userData.setEquippedWeapon) {
+        mesh.userData.setEquippedWeapon(weaponId);
+      }
+      if (mesh && this.scene) {
+        this.scene.add(mesh);
+        if (this.world) mesh.position.set(dgx - this.world.originX, dgy, dgz - this.world.originZ);
+      }
+    }
+
+    c.driver = {
+      mesh, gx: dgx, gy: dgy, gz: dgz, yaw: c.yaw,
+      hp: c.pers === "police_savanna" ? 110 : 75,
+      maxHp: c.pers === "police_savanna" ? 110 : 75,
+      dead: false, deadTimer: 0,
+      weaponId, weaponName, dmg, fireRate, range,
+      fireCd: 0.65 + Math.random() * 0.45,
+      walkPhase: 0
+    };
+    if (game && game.ui) {
+      game.ui.toast(`🔫 ${c.name} hopped out with a ${weaponName}! Take cover!`, true);
+    }
+  }
+
+  _explodeNpcTrafficCar(c, game, sourceLabel = "Explosion") {
+    if (!c || c.exploded) return;
+    c.exploded = true;
+    c.burning = true;
+    c.hp = 0;
+    c.wreckTimer = 20.0;
+    c.curSpd = 0;
+    c.racing = false;
+    c.grudgeTimer = 0;
+    c.knockVx = (Math.random() - 0.5) * 14;
+    c.knockVz = (Math.random() - 0.5) * 14;
+    c.spinVel = (Math.random() < 0.5 ? -1 : 1) * (3.2 + Math.random() * 2.8);
+
+    if (game && game.audio) {
+      if (game.audio.playGasStationExplosion) game.audio.playGasStationExplosion();
+      else if (game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(1.0);
+    }
+    if (game && game.particles) {
+      game.particles.emitCrashBurst(c.gx, c.gy + 1.2, c.gz, 2.2, "rock", game.weather ? game.weather.weather : "clear");
+      for (let k = 0; k < 14; k++) {
+        game.particles.emitRGB(
+          c.gx + (Math.random() - 0.5) * 2.5, c.gy + 0.8 + Math.random() * 1.4, c.gz + (Math.random() - 0.5) * 2.5,
+          (Math.random() - 0.5) * 9, 4 + Math.random() * 8, (Math.random() - 0.5) * 9,
+          1.0, 0.35 + Math.random() * 0.35, 0.06, 1.4 + Math.random() * 1.2, 0.65, 1.3
+        );
+      }
+    }
+    if (c.driver && !c.driver.dead) {
+      const dd = Math.hypot(c.driver.gx - c.gx, c.driver.gz - c.gz);
+      if (dd < 8.0) {
+        c.driver.hp = 0; c.driver.dead = true; c.driver.deadTimer = 10.0;
+      }
+    }
+    // Splash damage to player if standing right next to exploding car
+    if (game && game.onFoot && !game.playerDead && game.playerFoot) {
+      const dp = Math.hypot(game.playerFoot.x - c.gx, game.playerFoot.z - c.gz);
+      if (dp < 7.5 && game.damagePlayerFoot) {
+        game.damagePlayerFoot(Math.round((1.0 - dp / 7.5) * 55), "Exploding Car");
+      }
+    }
+    if (game) {
+      game.cameraShake = Math.max(game.cameraShake || 0, 0.55);
+      if (game.ui) game.ui.toast(`💥 ${c.name} EXPLODED!`, true);
+      if (game.addWantedStars) game.addWantedStars(1, `Destroyed Vehicle (${sourceLabel})`);
+    }
+  }
+
+  damageNpcTraffic(c, dmg, hx, hy, hz, game, sourceLabel = "Gunfire") {
+    if (!c || !c.active || c.exploded) return { hit: false, exploded: false };
+    c.hp = Math.max(0, (c.hp !== undefined ? c.hp : 100) - Math.max(1, dmg));
+    if (game && game.particles) {
+      game.particles.emitCrashBurst(hx || c.gx, (hy || c.gy) + 0.6, hz || c.gz, 0.45, "rock", game.weather ? game.weather.weather : "clear");
+    }
+    if (game && game.audio && game.audio.playArmorClang) {
+      game.audio.playArmorClang(20, false);
+    }
+    // Trigger immediate panic or armed retaliation when shot!
+    if (!c.gunReaction || c.gunReaction === "surrender") {
+      if (c.pers === "police_savanna" || c.pers === "rager" || Math.random() < 0.36) {
+        c.gunReaction = "combat";
+        c.surrenderTimer = 0;
+        this._spawnNpcCarDriver(c, game);
+      } else {
+        c.gunReaction = "flee";
+        c.panicTimer = 15.0;
+        c.surrenderTimer = 0;
+        if (game && game.ui && c.honkCd <= 0) {
+          c.honkCd = 8.0;
+          game.ui.toast(`💨 ${c.name} panics under fire and floors it!`);
+        }
+      }
+    }
+    if (c.hp <= c.maxHp * 0.35 && !c.burning) {
+      c.burning = true;
+      if (game && game.ui) game.ui.toast(`🔥 ${c.name}'s engine caught fire! Stand back!`, true);
+    }
+    if (c.hp <= 0) {
+      this._explodeNpcTrafficCar(c, game, sourceLabel);
+      return { hit: true, exploded: true };
+    }
+    return { hit: true, exploded: false, hp: c.hp };
+  }
+
+  damageNpcCarDriver(c, dmg, hx, hy, hz, game) {
+    if (!c || !c.driver || c.driver.dead) return { hit: false, killed: false };
+    const dr = c.driver;
+    dr.hp = Math.max(0, dr.hp - Math.max(1, dmg));
+    if (game && game.particles) {
+      game.particles.emitCrashBurst(hx || dr.gx, (hy || dr.gy) + 1.0, hz || dr.gz, 0.35, "rock", game.weather ? game.weather.weather : "clear");
+    }
+    if (dr.hp <= 0) {
+      dr.dead = true;
+      dr.deadTimer = 12.0;
+      const loot = 650 + Math.floor(Math.random() * 1750);
+      if (game) {
+        game.money = (game.money || 0) + loot;
+        if (game.audio && game.audio.playCash) game.audio.playCash();
+        if (game.ui) game.ui.toast(`💀 Neutralized armed ${c.name} driver! Looted +$${loot.toLocaleString()}`);
+        if (game.addWantedStars) game.addWantedStars(1, "Roadside Shootout");
+      }
+      return { hit: true, killed: true };
+    }
+    return { hit: true, killed: false, hp: dr.hp };
   }
 
   _pickNextConnectedRoadSeg(curSeg, endX, endZ, ux, uz) {
@@ -979,13 +1130,14 @@ KK.EntityManager = class EntityManager {
       }
     }
     const zc = KK.ZOLOTOY_CITY;
-    const inSavanna = !!(zc && Math.hypot(px - zc.cx, pz - zc.cz) < 16500);
-    const inSavannaCity = !!(zc && Math.hypot(px - zc.cx, pz - zc.cz) < 2600);
+    const inSavanna = !!(zc && Math.hypot(px - zc.cx, pz - zc.cz) < 18500);
+    const inSavannaCity = !!(zc && Math.hypot(px - zc.cx, pz - zc.cz) < 4200);
     const inTropika = (px > 34000 && pz > 34000);
-    // Lore-accurate traffic density: Bustling Zolotoy Savanna vs quiet remote Ostrov Tropika & evacuated Mainland!
-    const targetCount = inSavannaCity ? 11
-      : (inSavanna ? (nearTownDist < 1200 ? 7 : 4)
-        : (inTropika ? (nearTownDist < 1200 ? 3 : 1)
+    // Optimized traffic density (scales down cleanly on low-end presets!)
+    const lowEnd = !!KK.LOW_END_LOD;
+    const targetCount = inSavannaCity ? (lowEnd ? 4 : 8)
+      : (inSavanna ? (nearTownDist < 1200 ? (lowEnd ? 2 : 4) : (lowEnd ? 1 : 2))
+        : (inTropika ? (nearTownDist < 1200 ? 2 : 1)
           : (nearTownDist < 1200 ? 2 : 1)));
 
     const isNearRacetrack = (wx, wz) => {
@@ -1032,8 +1184,8 @@ KK.EntityManager = class EntityManager {
         c.rig.root.rotation.set(c.pitch, c.yaw, 0, "YXZ");
         const spinD = (c.curSpd * dt) / Math.max(0.28, (c.spec && c.spec.wheelRadius) || 0.42);
         for (let wi = 0; wi < c.wheelSpins.length; wi++) c.wheelSpins[wi] += spinD;
-        if (c.rig.update) {
-          c.rig.update(dt, {
+        if (c.rig.updateVisuals) {
+          c.rig.updateVisuals(dt, {
             wheelOffsets: c.wheelOffsets, wheelSpins: c.wheelSpins, steerAngle: c.steerAngle,
             headlights: isNight || c.racing || c.pers === "police_savanna",
             braking: c.isStranded || Math.abs(c.curSpd) < 0.8, hazards: c.isStranded,
@@ -1052,13 +1204,18 @@ KK.EntityManager = class EntityManager {
     const playerHonk = !!(vehicle && vehicle.hornActive);
     const playerSpeed = vehicle ? (vehicle.speedKmh || 0) : 0;
     const nowMs = performance.now();
+    const cryptidThreats = (game && game.getActiveCryptidThreats) ? game.getActiveCryptidThreats() : null;
+    const npcAudioList = this._npcAudioList || (this._npcAudioList = []);
+    npcAudioList.length = 0;
 
     for (let i = 0; i < this.npcTraffic.length; i++) {
       const c = this.npcTraffic[i];
       if (c.savannaOnly && !inSavanna) {
+        this._clearNpcCarDriver(c);
         c.active = false; c.rig.root.visible = false; continue;
       }
       if (!c.savannaOnly && i >= targetCount) {
+        this._clearNpcCarDriver(c);
         c.active = false; c.rig.root.visible = false; continue;
       }
 
@@ -1067,6 +1224,8 @@ KK.EntityManager = class EntityManager {
       if (c.grudgeTimer > 0) c.grudgeTimer = Math.max(0, c.grudgeTimer - dt);
       if (c.wantedCd > 0) c.wantedCd = Math.max(0, c.wantedCd - dt);
       if (c.wreckTimer > 0) c.wreckTimer = Math.max(0, c.wreckTimer - dt);
+      if (c.surrenderTimer > 0) c.surrenderTimer = Math.max(0, c.surrenderTimer - dt);
+      if (c.panicTimer > 0) c.panicTimer = Math.max(0, c.panicTimer - dt);
 
       // If player lost all Wanted Stars, patrol police immediately stand down and resume normal patrol!
       if (c.pers === "police_savanna" && c.grudgeTimer > 0 && !(game && game.wantedStars > 0) && c.wantedCd < 23.0) {
@@ -1102,6 +1261,9 @@ KK.EntityManager = class EntityManager {
         c.raceGoalX = null; c.raceGoalZ = null;
         c.knockVx = 0; c.knockVz = 0;
         c.spinVel = 0; c.wreckTimer = 0; c.exploded = false;
+        c.hp = c.maxHp || 100; c.burning = false;
+        c.gunReaction = null; c.surrenderTimer = 0; c.panicTimer = 0; c.robbed = false;
+        this._clearNpcCarDriver(c);
         c.curSpd = c.isStranded ? 0 : c.baseSpd;
         const ddx = (seg.x1 - seg.x0) * c.dir, ddz = (seg.z1 - seg.z0) * c.dir;
         const sl0 = Math.hypot(ddx, ddz) || 1;
@@ -1117,9 +1279,155 @@ KK.EntityManager = class EntityManager {
         c.active = true;
       }
 
+      // Burning car fire/smoke + progressive HP drain -> explosion!
+      if (c.burning) {
+        if (game && game.particles && Math.random() < dt * 16) {
+          game.particles.emitRGB(
+            c.gx + (Math.random() - 0.5) * 1.4, c.gy + 1.0, c.gz + (Math.random() - 0.5) * 1.4,
+            (Math.random() - 0.5) * 1.2, 2.4 + Math.random() * 2.2, (Math.random() - 0.5) * 1.2,
+            c.exploded ? 0.12 : 1.0, c.exploded ? 0.12 : (0.35 + Math.random() * 0.35), c.exploded ? 0.12 : 0.05,
+            c.exploded ? 1.1 : 0.75, 0.55, 1.15
+          );
+        }
+        if (!c.exploded) {
+          c.hp = Math.max(0, (c.hp || 0) - dt * 9.5);
+          if (c.hp <= 0) this._explodeNpcTrafficCar(c, game, "Fire");
+        }
+      }
+
+      // Cryptid Panic AI: NPC drivers floor it, flash headlights/hazards, and swerve away from active cryptids!
+      if (c.cryptidPanicTimer > 0) c.cryptidPanicTimer = Math.max(0, c.cryptidPanicTimer - dt);
+      if (cryptidThreats && cryptidThreats.length > 0 && !c.exploded && !c.isStranded) {
+        for (let ti = 0; ti < cryptidThreats.length; ti++) {
+          const th = cryptidThreats[ti];
+          const dCr = Math.hypot(c.gx - th.x, c.gz - th.z);
+          if (dCr < th.r) {
+            c.cryptidPanicTimer = 9.0;
+            c.panicTimer = Math.max(c.panicTimer || 0, 9.0);
+            if (!c.gunReaction || c.gunReaction === "surrender") c.gunReaction = "flee";
+            // If heading toward the cryptid, flip road direction or steer sharply away
+            const toThreatX = th.x - c.gx, toThreatZ = th.z - c.gz;
+            const fwdDot = Math.sin(c.yaw) * toThreatX + Math.cos(c.yaw) * toThreatZ;
+            if (fwdDot > 0 && dCr < th.r * 0.72) {
+              c.dir = -(c.dir || 1);
+            }
+            if (c.honkCd <= 0 && Math.hypot(c.gx - px, c.gz - pz) < 95 && this._npcInteractCd <= 0 && game && game.ui) {
+              c.honkCd = 16.0;
+              this._npcInteractCd = 10.0;
+              game.ui.toast(`🚨 ${c.name} spotted ${th.kind.toUpperCase()} and is flooring it in panic!`);
+            }
+            break;
+          }
+        }
+      }
+
+      // Gun-Reaction AI: Pulling out a firearm near an NPC car makes them surrender (rob), panic-zoom, or hop out shooting!
+      const playerArmedFoot = !!(game && game.onFoot && !game.playerDead && game.equippedWeaponId && game.playerFoot);
+      const pFootX = playerArmedFoot ? game.playerFoot.x : px;
+      const pFootZ = playerArmedFoot ? game.playerFoot.z : pz;
+      const dFoot = Math.hypot(c.gx - pFootX, c.gz - pFootZ);
+      const reactDist = (game && game.footAiming) ? 38.0 : 25.0;
+      if (playerArmedFoot && !c.exploded && !c.gunReaction && dFoot < reactDist) {
+        const roll = Math.random();
+        if (c.pers === "police_savanna") {
+          c.gunReaction = "combat";
+          this._spawnNpcCarDriver(c, game);
+          if (game.addWantedStars) game.addWantedStars(1, "Brandishing Weapon at Police");
+        } else if (c.pers === "rager") {
+          if (roll < 0.45) { c.gunReaction = "combat"; this._spawnNpcCarDriver(c, game); }
+          else if (roll < 0.85) { c.gunReaction = "flee"; c.panicTimer = 15.0; }
+          else { c.gunReaction = "surrender"; c.surrenderTimer = 16.0; }
+        } else {
+          if (roll < 0.40) { c.gunReaction = "flee"; c.panicTimer = 15.0; }
+          else if (roll < 0.78) { c.gunReaction = "surrender"; c.surrenderTimer = 16.0; }
+          else { c.gunReaction = "combat"; this._spawnNpcCarDriver(c, game); }
+        }
+        if (c.gunReaction === "flee" && game.ui) {
+          game.ui.toast(`💨 ${c.name} saw your gun and ZOOMED away in panic!`);
+        } else if (c.gunReaction === "surrender" && game.ui) {
+          game.ui.toast(`🙌 ${c.name} slammed the brakes & put hands up! Walk up close to rob them!`);
+        }
+      }
+
+      // Surrender robbery check (walk within 6.5m with gun out to rob cash, then they speed off!)
+      if (c.gunReaction === "surrender" && !c.exploded) {
+        if (c.surrenderTimer <= 0 && dFoot > 18) {
+          c.gunReaction = null;
+        } else if (playerArmedFoot && !c.robbed && dFoot < 6.8) {
+          c.robbed = true;
+          c.gunReaction = "flee";
+          c.panicTimer = 16.0;
+          const cash = (c.pers === "racer" ? 1800 : 850) + Math.floor(Math.random() * 1650);
+          game.money = (game.money || 0) + cash;
+          if (game.audio && game.audio.playCash) game.audio.playCash();
+          if (game.ui) game.ui.toast(`💵 Robbed ${c.name} at gunpoint! +$${cash.toLocaleString()} — They're speeding off!`, true);
+          if (game.addWantedStars) game.addWantedStars(1, "Armed Carjacking / Robbery");
+        }
+      }
+
+      // Armed Driver Out-Of-Car Combat AI!
+      if (c.driver) {
+        const dr = c.driver;
+        if (dr.dead) {
+          dr.deadTimer -= dt;
+          if (dr.mesh) {
+            dr.mesh.rotation.x = Math.PI * 0.48;
+            dr.mesh.position.set(dr.gx - this.world.originX, dr.gy + 0.18, dr.gz - this.world.originZ);
+          }
+          if (dr.deadTimer <= 0) this._clearNpcCarDriver(c);
+        } else {
+          const tgtX = (game && game.onFoot && game.playerFoot) ? game.playerFoot.x : px;
+          const tgtZ = (game && game.onFoot && game.playerFoot) ? game.playerFoot.z : pz;
+          const tgtY = (game && game.onFoot && game.playerFoot) ? (game.playerFoot.y + 1.15) : ((vehicle ? vehicle.pos.y : c.gy) + 1.1);
+          const dToP = Math.hypot(tgtX - dr.gx, tgtZ - dr.gz);
+          dr.yaw = Math.atan2(tgtX - dr.gx, tgtZ - dr.gz);
+          // Strafe / hold ground if player is far
+          let moving = false;
+          if (dToP > 14 && dToP < dr.range + 15) {
+            const mv = 3.2 * dt;
+            dr.gx += Math.sin(dr.yaw) * mv;
+            dr.gz += Math.cos(dr.yaw) * mv;
+            dr.walkPhase += dt * 7.5;
+            moving = true;
+          }
+          dr.gy = this.world.getTerrainInfo(dr.gx, dr.gz, false).height;
+          if (dr.mesh) {
+            dr.mesh.position.set(dr.gx - this.world.originX, dr.gy, dr.gz - this.world.originZ);
+            dr.mesh.rotation.set(0, dr.yaw, 0);
+            if (dr.mesh.userData && dr.mesh.userData.animate) {
+              dr.mesh.userData.animate(dr.walkPhase, moving, false, false, false, dr.weaponId, { aiming: true });
+            }
+          }
+          dr.fireCd -= dt;
+          if (dr.fireCd <= 0 && dToP < dr.range && game && !game.playerDead) {
+            dr.fireCd = dr.fireRate * (0.8 + Math.random() * 0.45);
+            const spread = 0.08 + (dToP / dr.range) * 0.14;
+            const sx = dr.gx, sy = dr.gy + 1.38, sz = dr.gz;
+            const ex = tgtX + (Math.random() - 0.5) * dToP * spread;
+            const ey = tgtY + (Math.random() - 0.5) * 0.9;
+            const ez = tgtZ + (Math.random() - 0.5) * dToP * spread;
+            if (game._spawnTracerBeam) game._spawnTracerBeam(sx, sy, sz, ex, ey, ez, 0xffaa44, 0.032);
+            if (game.audio && game.audio.playRealisticGunshot) {
+              game.audio.playRealisticGunshot(dr.weaponId === "makarov" ? 9 : (dr.weaponId === "toz34" ? 18 : 7.62), dToP);
+            }
+            const hitChance = Math.max(0.14, 0.52 - dToP * 0.008) * (game.onFoot ? 1.0 : 0.35);
+            if (Math.random() < hitChance) {
+              if (game.onFoot && game.damagePlayerFoot) {
+                game.damagePlayerFoot(dr.dmg, `${c.name} (${dr.weaponName})`);
+              } else if (vehicle && vehicle.vState && vehicle.vState.health) {
+                vehicle.vState.health.body = Math.max(5, vehicle.vState.health.body - Math.round(dr.dmg * 0.25));
+              }
+            }
+          }
+          if (dToP > 130) this._clearNpcCarDriver(c);
+        }
+      }
+
       let targetYaw = c.yaw;
-      let desiredSpd = c.isStranded ? 0 : (c.racing ? Math.max(46, c.baseSpd * 1.48) : c.baseSpd);
-      let braking = false;
+      let desiredSpd = (c.isStranded || c.exploded || c.gunReaction === "surrender" || c.gunReaction === "combat")
+        ? 0
+        : (c.panicTimer > 0 ? (c.maxSpd * 1.18) : (c.racing ? Math.max(46, c.baseSpd * 1.48) : c.baseSpd));
+      let braking = (c.gunReaction === "surrender" || c.gunReaction === "combat");
 
       if (c.grudgeTimer > 0 && dP < 240) {
         // PREDATOR-SMART INTERCEPT & PIT-MANEUVER AI (Pure-pursuit lead target, brake to pivot, reverse if boxed in!)
@@ -1396,14 +1704,15 @@ KK.EntityManager = class EntityManager {
         }
       }
 
-      const ti = this.world.getTerrainInfo(c.gx, c.gz, true);
+      const npcRefY = Number.isFinite(c.gy) ? (c.gy + 1.8) : Infinity;
+      const ti = this.world.getTerrainInfo(c.gx, c.gz, true, npcRefY);
       if (!ti.onBridge && ti.waterDepth > 0.6) { c.active = false; c.rig.root.visible = false; continue; }
       const targetY = ti.height + c.groundLiftY;
       // Critically-damped suspension Y & hill slope pitch (zero triangle-seam popping!)
       c.gy = Number.isFinite(c.gy) ? (c.gy + (targetY - c.gy) * Math.min(1, dt * 14.0)) : targetY;
       const sY = Math.sin(c.yaw), cY = Math.cos(c.yaw);
-      const hFront = this.world.getTerrainInfo(c.gx + sY * 1.8, c.gz + cY * 1.8, false).height;
-      const hRear  = this.world.getTerrainInfo(c.gx - sY * 1.8, c.gz - cY * 1.8, false).height;
+      const hFront = this.world.getTerrainInfo(c.gx + sY * 1.8, c.gz + cY * 1.8, false, npcRefY).height;
+      const hRear  = this.world.getTerrainInfo(c.gx - sY * 1.8, c.gz - cY * 1.8, false, npcRefY).height;
       const targetPitch = Math.max(-0.32, Math.min(0.32, -Math.atan2(hFront - hRear, 3.6)));
       c.pitch += (targetPitch - c.pitch) * Math.min(1, dt * 10.0);
 
@@ -1414,16 +1723,17 @@ KK.EntityManager = class EntityManager {
       // Spin all wheels + steer front wheels + toggle headlights/brakelights/hazards!
       const spinDelta = (c.curSpd * dt) / Math.max(0.28, (c.spec && c.spec.wheelRadius) || 0.42);
       for (let wi = 0; wi < c.wheelSpins.length; wi++) c.wheelSpins[wi] += spinDelta;
-      if (c.rig.update) {
-        c.rig.update(dt, {
+      if (c.rig.updateVisuals) {
+        const crPanicFlash = (c.cryptidPanicTimer > 0) && ((Math.floor(nowMs / 160) % 2) === 0);
+        c.rig.updateVisuals(dt, {
           wheelOffsets: c.wheelOffsets,
           wheelSpins: c.wheelSpins,
           steerAngle: c.steerAngle,
-          headlights: isNight || c.racing || c.pers === "police_savanna",
-          braking: braking || c.isStranded,
-          hazards: c.isStranded,
-          engineRunning: !c.isStranded,
-          rpm: 900 + c.curSpd * 110
+          headlights: isNight || c.racing || c.pers === "police_savanna" || crPanicFlash,
+          braking: braking || c.isStranded || c.exploded,
+          hazards: c.isStranded || c.gunReaction === "surrender" || c.exploded || (c.cryptidPanicTimer > 0),
+          engineRunning: !c.isStranded && !c.exploded,
+          rpm: c.exploded ? 0 : (900 + c.curSpd * 110)
         });
       }
       if (c.matPolB && c.matPolR) {
@@ -1432,10 +1742,15 @@ KK.EntityManager = class EntityManager {
         c.matPolR.color.setHex(fl ? 0x3b0b12 : 0xff2244);
       }
 
-      if (!c.isStranded && dPNow < closestAudDist) {
-        closestAudDist = dPNow;
-        closestAudSpd = Math.abs(c.curSpd);
-        closestAudSport = (c.pers === "racer" || c.pers === "police_savanna");
+      if (!c.isStranded && !c.exploded && dPNow < 88) {
+        npcAudioList.push({
+          dist: dPNow,
+          spd: Math.abs(c.curSpd),
+          vid: c.vid,
+          engId: c.spec ? c.spec.stockEngineId : null,
+          dx: c.gx - px,
+          dz: c.gz - pz
+        });
       }
 
       // Random Interactions (Rare & Special!): Stranded Rescue (+$2,000), Head-to-Head Street Race (+$4,000), & Horn Reactions!
@@ -1472,8 +1787,30 @@ KK.EntityManager = class EntityManager {
         }
       }
     }
+    // Also include pursuing Militsiya / Police patrols in spatialized per-vehicle engine audio!
+    if (game && game.militiaPatrols && game.militiaPatrols.length > 0) {
+      for (let mi = 0; mi < game.militiaPatrols.length; mi++) {
+        const p = game.militiaPatrols[mi];
+        if (!p || p.dead) continue;
+        const dm = Math.hypot(p.gx - px, p.gz - pz);
+        if (dm < 88) {
+          npcAudioList.push({
+            dist: dm,
+            spd: Math.abs(p.spd || 0),
+            vid: p.tier || (p.spec ? p.spec.id : null),
+            engId: p.spec ? p.spec.stockEngineId : null,
+            dx: p.gx - px,
+            dz: p.gz - pz
+          });
+        }
+      }
+    }
+    if (npcAudioList.length > 1) {
+      npcAudioList.sort((a, b) => a.dist - b.dist);
+    }
     if (game && game.audio && game.audio.updateNpcTrafficAudio) {
-      game.audio.updateNpcTrafficAudio(closestAudDist, closestAudSpd, closestAudSport);
+      const listenerYaw = vehicle ? (vehicle.yaw || 0) : 0;
+      game.audio.updateNpcTrafficAudio(npcAudioList, listenerYaw);
     }
   }
 

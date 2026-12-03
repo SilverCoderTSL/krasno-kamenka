@@ -49,7 +49,7 @@ KK.Game = class Game {
     this.renderer.setSize(window.innerWidth, window.innerHeight);
     this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
     this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this._shadowFrame = 0;
@@ -585,6 +585,9 @@ KK.Game = class Game {
       onNpcTrafficSync: (msg) => {
         if (msg && this.entities && this.entities.applyNpcTrafficSync) this.entities.applyNpcTrafficSync(msg.cars);
       },
+      onZolotoyTransitSync: (msg) => {
+        if (msg && this.world && this.world.applyZolotoyTransitSync) this.world.applyZolotoyTransitSync(msg);
+      },
       onSkinwalkerRepel: () => {
         if (this.skinwalker) {
           this.skinwalker.repel(this.audio);
@@ -768,6 +771,8 @@ KK.Game = class Game {
         this.weather.setEnvironment(msg.timeOfDay, msg.weather, msg.timeScale);
         if (msg.weatherChanged) this.ui.toast("Weather shifted to " + msg.weather.toUpperCase() + "!");
       },
+      onSleepSync: (msg) => this._onNetworkSleepSync(msg),
+      onSleepComplete: (msg) => this._onNetworkSleepComplete(msg),
       onPlankBreak: (msg) => {
         this.world.breakPlank(msg.bridgeId, msg.plankIdx);
         this.audio.playWoodSnap();
@@ -1799,6 +1804,35 @@ KK.Game = class Game {
         if (ownHit && ownHit.t < bestT) { bestT = ownHit.t; hitEntity = { kind: "own_car", ownHit }; }
       }
 
+      // 2F. Check NPC Traffic Cars & Armed NPC Car Drivers closer than terrain!
+      if (this.entities && this.entities.npcTraffic) {
+        const trList = this.entities.npcTraffic;
+        for (let ti = 0; ti < trList.length; ti++) {
+          const tc = trList[ti];
+          if (!tc || !tc.active) continue;
+          // Armed driver outside car
+          if (tc.driver && !tc.driver.dead) {
+            const dr = tc.driver;
+            const vx = dr.gx - ox, vy = (dr.gy + 1.05) - oy, vz = dr.gz - oz;
+            const proj = vx * rx + vy * ry + vz * rz;
+            if (proj >= 0.8 && proj < bestT) {
+              const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+              if (perp2 < 0.72 * 0.72) { bestT = proj; hitEntity = { kind: "npc_car_driver", car: tc }; }
+            }
+          }
+          // NPC car body
+          if (!tc.exploded) {
+            const vx = tc.gx - ox, vy = (tc.gy + 1.05) - oy, vz = tc.gz - oz;
+            const proj = vx * rx + vy * ry + vz * rz;
+            if (proj >= 0.8 && proj < bestT) {
+              const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+              const radC = (tc.pers === "trucker") ? 2.75 : 2.15;
+              if (perp2 < radC * radC) { bestT = proj; hitEntity = { kind: "npc_car", car: tc }; }
+            }
+          }
+        }
+      }
+
       const hx = ox + rx * bestT, hy = oy + ry * bestT, hz = oz + rz * bestT;
       if (p === 0) netEndPt = { x: hx, y: hy, z: hz };
       if (this._spawnTracerBeam) {
@@ -1840,6 +1874,18 @@ KK.Game = class Game {
         netEndPt = { x: hx, y: hy, z: hz };
         bestHitKind = "pen";
         bestHitTag = `HIT ${hitEntity.obb.rp.callsign || "CAR"}`;
+      } else if (hitEntity && hitEntity.kind === "npc_car") {
+        const resT = (this.entities && this.entities.damageNpcTraffic)
+          ? this.entities.damageNpcTraffic(hitEntity.car, Math.round(dmgVal * 0.85), hx, hy, hz, this, w.name)
+          : null;
+        bestHitKind = (resT && resT.exploded) ? "crit" : "pen";
+        bestHitTag = (resT && resT.exploded) ? `💥 ${hitEntity.car.name} DESTROYED` : `${hitEntity.car.name} -${Math.round(dmgVal * 0.85)}`;
+      } else if (hitEntity && hitEntity.kind === "npc_car_driver") {
+        const resD = (this.entities && this.entities.damageNpcCarDriver)
+          ? this.entities.damageNpcCarDriver(hitEntity.car, dmgVal, hx, hy, hz, this)
+          : null;
+        bestHitKind = (resD && resD.killed) ? "crit" : "pen";
+        bestHitTag = (resD && resD.killed) ? `DRIVER DOWN` : `DRIVER -${dmgVal}`;
       } else if (this.particles) {
         this.particles.emitCrashBurst(hx, hy + 0.1, hz, 0.25, "rock", this.weather ? this.weather.weather : "clear");
       }
@@ -3002,7 +3048,11 @@ KK.Game = class Game {
     }
     const wantOn = !this.vehicle.ignitionOn;
     if (!wantOn) {
+      const wasRunning = !!this.vehicle.engineRunning;
       this.vehicle.ignitionOn = false;
+      if (wasRunning && this.audio && this.audio.playEngineShutdown) {
+        this.audio.playEngineShutdown(KK.ENGINES && KK.ENGINES[this.vehicle.vState.engineId], this.vehicle.spec && this.vehicle.spec.id);
+      }
       if (this.boats && !this.boats.findLocalMountedBoat() && !this.remoteBoatMount) {
         const under = this.boats.findBoatUnderPoint(this.vehicle.pos.x, this.vehicle.pos.z, true);
         if (under && under.boat) {
@@ -3034,14 +3084,17 @@ KK.Game = class Game {
           return;
         }
       }
-      // Realistic starter-motor cranking pause (0.72s modern / 0.92s heavy diesel or cold)
+      // Realistic starter-motor cranking pause tailored to engine class (exotic fast-crank / heavy diesel lug / cold)
       const engSp = KK.ENGINES && KK.ENGINES[this.vehicle.vState.engineId];
       const isDiesel = !!(engSp && engSp.fuelType === "diesel");
-      const crankDur = isDiesel ? 0.92 : 0.72;
+      const arch = (this.audio && this.audio._classifyStarterArchetype) ? this.audio._classifyStarterArchetype(engSp, isDiesel) : (isDiesel ? "diesel" : "compact");
+      const crankDur = arch === "heavy_diesel" ? 1.08 : (arch === "exotic" ? 0.66 : (isDiesel ? 0.90 : 0.74));
       this._engineCrankingTimer = crankDur;
       this.vehicle.ignitionOn = false;
       this.vehicle.engineRunning = false;
-      if (this.audio && this.audio.playEngineStarter) this.audio.playEngineStarter(crankDur, isDiesel);
+      if (this.audio && this.audio.playEngineStarter) {
+        this.audio.playEngineStarter(crankDur, isDiesel, engSp, this.vehicle.spec && this.vehicle.spec.id, this.vehicle.coolantTemp);
+      }
       this.ui.toast("🔑 Cranking starter...");
     }
   }
@@ -3285,6 +3338,7 @@ KK.Game = class Game {
 
       const near = this.world.getNearbyTownInteraction(px, pz);
       if (near && near.type === "armory") { this.ui.openModal("gunshop"); return true; }
+      if (near && near.type === "motel") { this.rentMotelRoom(near.town); return true; }
       if (near && near.type === "garage") { this.ui.openModal("garage"); return true; }
       if (near && near.type === "dock") {
         if (this.activeContract && !this.activeContract.pickedUp && near.town.id === this.activeContract.fromTown) {
@@ -3358,6 +3412,7 @@ KK.Game = class Game {
 
     const nearTown = this.world.getNearbyTownInteraction(fx, fz);
     if (nearTown && nearTown.type === "armory") { this.ui.openModal("gunshop"); return true; }
+    if (nearTown && nearTown.type === "motel") { this.rentMotelRoom(nearTown.town); return true; }
     if (nearTown && nearTown.type === "garage") { this.ui.openModal("garage"); return true; }
     if (nearTown && nearTown.type === "dock") {
       if (this.activeContract && !this.activeContract.pickedUp && nearTown.town.id === this.activeContract.fromTown) {
@@ -5888,11 +5943,12 @@ KK.Game = class Game {
       const hPos = this.trailer.getRearHitchWorldPos(this.vehicle);
       const tTongueX = this.trailer.pos.x + Math.sin(this.trailer.yaw) * this.trailer.spec.hitchDist;
       const tTongueZ = this.trailer.pos.z + Math.cos(this.trailer.yaw) * this.trailer.spec.hitchDist;
-      if (Math.hypot(hPos.x - tTongueX, hPos.z - tTongueZ) > 6.5) {
-        this.ui.toast("Back your rear bumper closer (<6.5m) to the trailer hitch tongue!", true);
+      if (Math.hypot(hPos.x - tTongueX, hPos.z - tTongueZ) > 3.8) {
+        this.ui.toast("Back your rear bumper closer (<3.8m) to the trailer hitch tongue!", true);
         return;
       }
       this.trailer.hitched = true;
+      this.trailer.vel.copy(this.vehicle.vel);
       this.audio.playWrench();
       this.ui.toast("Trailer HITCHED tight!");
     }
@@ -6138,18 +6194,21 @@ KK.Game = class Game {
     try { localStorage.setItem("kk_gfx_preset", p); } catch (e) {}
 
     if (p === "potato") {
+      KK.LOW_END_LOD = true;
       Object.assign(this.perfOpts, { resScale: 0.65, shadows: false, weatherFx: false, cityDetail: false, fxTrails: false, screenShake: false });
-      this._shadowStride = 4;
+      this._shadowStride = 6;
       KK.CHUNK_RADIUS = 1;
       this.particles.setQuality("low");
     } else if (p === "low") {
+      KK.LOW_END_LOD = true;
       Object.assign(this.perfOpts, { resScale: 0.85, shadows: false, weatherFx: true, cityDetail: true, fxTrails: false, screenShake: true });
-      this._shadowStride = 4;
+      this._shadowStride = 6;
       KK.CHUNK_RADIUS = 2;
       this.particles.setQuality("low");
     } else if (p === "med") {
+      KK.LOW_END_LOD = false;
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
-      this._shadowStride = 4;
+      this._shadowStride = 5;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
@@ -6157,8 +6216,9 @@ KK.Game = class Game {
       KK.CHUNK_RADIUS = 3;
       this.particles.setQuality("med");
     } else {
+      KK.LOW_END_LOD = false;
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
-      this._shadowStride = 3;
+      this._shadowStride = 4;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
@@ -6241,8 +6301,172 @@ KK.Game = class Game {
   }
 
   triggerAvalancheNow() {
-    this.hazards.triggerAvalancheNear(this.vehicle.pos.x, this.vehicle.pos.z, this.ui, this.audio);
+    this.hazards.triggerAvalancheNear(this.vehicle.pos.x, this.vehicle.pos.z, this.ui, this.audio, true);
     this.ui.closeModal();
+  }
+
+  // Zero-GC active cryptid threat cache for Town NPCs & AI Traffic panic reactions
+  getActiveCryptidThreats() {
+    const now = performance.now();
+    if (this._cryptidThreats && (now - (this._cryptidThreatsTs || 0)) < 120) {
+      return this._cryptidThreats;
+    }
+    this._cryptidThreatsTs = now;
+    const out = this._cryptidThreats || (this._cryptidThreats = []);
+    out.length = 0;
+
+    if (this.cryptids && this.cryptids.allList) {
+      for (let i = 0; i < this.cryptids.allList.length; i++) {
+        const cr = this.cryptids.allList[i];
+        if (!cr || cr.state === "dormant" || cr.state === "submerged" || cr.state === "resting") continue;
+        const rad = cr.kind === "godzilla" ? 340 : ((cr.kind === "trex" || cr.kind === "sandworm" || cr.kind === "sirenhead") ? 195 : 115);
+        out.push({ kind: cr.kind, x: cr.gx, z: cr.gz, r: rad });
+      }
+    }
+    if (this.skinwalker && this.skinwalker.state && this.skinwalker.state !== "dormant" && this.skinwalker.state !== "disguised") {
+      out.push({ kind: "skinwalker", x: this.skinwalker.gx, z: this.skinwalker.gz, r: 115 });
+    }
+    if (this.savannaMechas && this.savannaMechas.mechas) {
+      for (let i = 0; i < this.savannaMechas.mechas.length; i++) {
+        const m = this.savannaMechas.mechas[i];
+        if (m && m.isPatrol && m.mode && m.mode !== "dormant") {
+          out.push({ kind: "mecha", x: m.gx, z: m.gz, r: 240 });
+        }
+      }
+    }
+    if (this.oceanCryptids) {
+      const oc = this.oceanCryptids;
+      for (const k of ["yamato", "megalodon", "kraken"]) {
+        const c = oc[k];
+        if (c && c.active && c.state && c.state !== "dormant" && c.state !== "submerged") {
+          out.push({ kind: k, x: c.gx, z: c.gz, r: 210 });
+        }
+      }
+    }
+    return out;
+  }
+
+  // ============================================================================
+  // v22 MOTEL ROOM RENTAL ($70/night, Night-Only, Dawn 06:30 + Full HP & Partial Armor + MP All-Sleeping Sync!)
+  // ============================================================================
+  rentMotelRoom(town) {
+    if (this.isSleeping) {
+      this.wakeUpFromMotel(true);
+      return;
+    }
+    const tod = this.weather ? this.weather.timeOfDay : 12;
+    const isNightWindow = (tod >= 19.0 || tod < 5.5);
+    if (!isNightWindow) {
+      this.ui.toast("☀️ Too bright to sleep! Motels accept overnight guests from 19:00 to 05:30.", true);
+      return;
+    }
+    const NIGHT_RATE = 70;
+    if ((this.money || 0) < NIGHT_RATE) {
+      this.ui.toast(`Need $${NIGHT_RATE} to rent a motel room for the night!`, true);
+      return;
+    }
+    this.money -= NIGHT_RATE;
+    this._saveProgress();
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+
+    this.isSleeping = true;
+    this._sleepMotelName = (town && town.name) ? `${town.name} Motel` : "Oblast Motel";
+    if (this.network && this.network.mode !== "offline") {
+      this._updateSleepOverlay(1, 1 + (this.network.remotePlayers ? this.network.remotePlayers.size : 0), true);
+      this.network.send({
+        type: "sleep_state",
+        sleeping: true,
+        motelName: this._sleepMotelName,
+        callsign: this.network.callsign
+      });
+    } else {
+      // Solo mode: brief restful fade -> skip straight to 06:30 AM with Full HP & Partial Armor!
+      this._updateSleepOverlay(1, 1, true);
+      setTimeout(() => {
+        if (!this.isSleeping) return;
+        this._finishMotelSleep(6.5, this.weather ? this.weather.weather : "clear", this.weather ? this.weather.timeScale : 1.0);
+      }, 1350);
+    }
+  }
+
+  wakeUpFromMotel(earlyCancel = false) {
+    if (!this.isSleeping) return;
+    this.isSleeping = false;
+    this._hideSleepOverlay();
+    if (earlyCancel && this.network && this.network.mode !== "offline") {
+      this.network.send({ type: "sleep_state", sleeping: false, callsign: this.network.callsign });
+      this.ui.toast("🛏️ You got out of bed early.");
+    }
+  }
+
+  _finishMotelSleep(targetTime = 6.5, weatherName = null, timeScale = null) {
+    this.isSleeping = false;
+    this._hideSleepOverlay();
+    if (this.weather) {
+      this.weather.setEnvironment(
+        targetTime,
+        weatherName || this.weather.weather,
+        typeof timeScale === "number" ? timeScale : this.weather.timeScale
+      );
+    }
+    // Full HP regen + partial Armor restoration (+35 armor, up to max!)
+    this.playerHp = 100;
+    const maxArm = Math.max(this.playerArmorMax || 100, 100);
+    this.playerArmorMax = maxArm;
+    this.playerArmor = Math.min(maxArm, (this.playerArmor || 0) + 35);
+    if (this.ui) {
+      this.ui.toast(`🌅 Good morning (06:30)! Rested at ${this._sleepMotelName || "Motel"} — Full HP (100) & +35 Armor restored!`, false);
+    }
+  }
+
+  _onNetworkSleepSync(msg) {
+    if (!msg) return;
+    const sc = msg.sleepingCount || 0;
+    const tot = msg.totalPlayers || 1;
+    if (this.isSleeping) {
+      this._updateSleepOverlay(sc, tot, true);
+    } else if (sc > 0 && sc < tot && this.ui) {
+      this.ui.toast(`🌙 ${sc} / ${tot} players are sleeping at a Motel — rent a room ($70) to skip to 06:30!`);
+    }
+  }
+
+  _onNetworkSleepComplete(msg) {
+    if (this.isSleeping) {
+      this._finishMotelSleep(msg.timeOfDay || 6.5, msg.weather, msg.timeScale);
+    } else {
+      if (this.weather) this.weather.setEnvironment(msg.timeOfDay || 6.5, msg.weather || this.weather.weather, msg.timeScale);
+      if (this.ui) this.ui.toast("🌅 Everyone slept! Time advanced to 06:30.");
+    }
+  }
+
+  _updateSleepOverlay(sleepingCount, totalPlayers, visible) {
+    let ov = document.getElementById("motel-sleep-overlay");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "motel-sleep-overlay";
+      ov.style.cssText = "position:fixed;inset:0;z-index:9200;background:rgba(6,9,16,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f1f5f9;font-family:monospace;backdrop-filter:blur(4px);";
+      ov.innerHTML = `<div style="border:2px solid #f43f5e;border-radius:12px;padding:28px 36px;background:rgba(15,20,32,0.95);text-align:center;max-width:440px;">
+        <div style="font-size:24px;font-weight:700;color:#fda4af;margin-bottom:10px;">🌙 RESTING IN MOTEL ROOM</div>
+        <div id="motel-sleep-sub" style="font-size:14px;color:#cbd5e1;margin-bottom:16px;"></div>
+        <div id="motel-sleep-cnt" style="font-size:16px;font-weight:700;color:#67e8f9;margin-bottom:20px;"></div>
+        <button id="motel-wake-btn" style="padding:10px 22px;border-radius:6px;border:1px solid #f43f5e;background:#881337;color:#fff;font-family:monospace;font-weight:700;cursor:pointer;">GET OUT OF BED</button>
+      </div>`;
+      document.body.appendChild(ov);
+      const btn = document.getElementById("motel-wake-btn");
+      if (btn) btn.addEventListener("click", () => this.wakeUpFromMotel(true));
+    }
+    const sub = document.getElementById("motel-sleep-sub");
+    const cnt = document.getElementById("motel-sleep-cnt");
+    if (sub) sub.textContent = `${this._sleepMotelName || "Oblast Motel"} • Skipping to 06:30 (Full HP + Partial Armor)`;
+    if (cnt) cnt.textContent = totalPlayers > 1
+      ? `WAITING FOR PLAYERS: ${sleepingCount} / ${totalPlayers} SLEEPING`
+      : "DRIFTING OFF TO SLEEP...";
+    ov.style.display = visible ? "flex" : "none";
+  }
+
+  _hideSleepOverlay() {
+    const ov = document.getElementById("motel-sleep-overlay");
+    if (ov) ov.style.display = "none";
   }
 
   findNearbySupportTrailer(gx, gz, maxDist = 11.5) {
@@ -9535,7 +9759,13 @@ KK.Game = class Game {
         this.vehicle.ignitionOn = true;
         this.vehicle.engineRunning = !this.vehicle.hydrolocked && (this.vehicle.vState.fuel > 0.01);
         if (this.vehicle.engineRunning) {
-          this.vehicle.rpm = Math.max(this.vehicle.rpm || 0, 1450);
+          const stEng = KK.ENGINES && KK.ENGINES[this.vehicle.vState.engineId];
+          const flareRpm = (stEng && stEng.redlineRpm >= 7500) ? 3250 : ((stEng && stEng.fuelType === "diesel") ? 1580 : 2350);
+          const flareSec = (stEng && stEng.redlineRpm >= 7500) ? 1.65 : 1.35;
+          this.vehicle.startFlareTotal = flareSec;
+          this.vehicle.startFlareTimer = flareSec;
+          this.vehicle.startFlarePeakRpm = flareRpm;
+          this.vehicle.rpm = Math.max(this.vehicle.rpm || 0, (stEng ? stEng.idleRpm : 800) * 1.15);
           if (this.ui) this.ui.toast("🔥 Engine Started!");
         } else if (this.ui) {
           this.ui.toast("⚠ Cranking failed — check fuel or hydrolock!", true);
@@ -9898,6 +10128,36 @@ KK.Game = class Game {
             this.playerFoot.z = this.vehicle.pos.z - lxC * sB + lzC * cB;
           }
         }
+        // v22 Solid On-Foot Building Wall Collision (enables enterable Garages, Motels & Mahiba Mall!)
+        if (this.world && this.world.getNearbyBuildingColliders) {
+          const bCols = this.world.getNearbyBuildingColliders(this.playerFoot.x, this.playerFoot.z);
+          const fRad = 0.42;
+          for (let bi = 0; bi < bCols.length; bi++) {
+            const b = bCols[bi];
+            if (this.playerFoot.y > b.yMax || this.playerFoot.y + 1.75 < b.yMin) continue;
+            const cx = Math.max(b.minX, Math.min(b.maxX, this.playerFoot.x));
+            const cz = Math.max(b.minZ, Math.min(b.maxZ, this.playerFoot.z));
+            const dx = this.playerFoot.x - cx, dz = this.playerFoot.z - cz;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < fRad * fRad) {
+              if (d2 > 0.00001) {
+                const d = Math.sqrt(d2);
+                this.playerFoot.x += (dx / d) * (fRad - d);
+                this.playerFoot.z += (dz / d) * (fRad - d);
+              } else {
+                const penL = Math.abs(this.playerFoot.x - b.minX);
+                const penR = Math.abs(b.maxX - this.playerFoot.x);
+                const penN = Math.abs(this.playerFoot.z - b.minZ);
+                const penS = Math.abs(b.maxZ - this.playerFoot.z);
+                const m = Math.min(penL, penR, penN, penS);
+                if (m === penL) this.playerFoot.x = b.minX - fRad;
+                else if (m === penR) this.playerFoot.x = b.maxX + fRad;
+                else if (m === penN) this.playerFoot.z = b.minZ - fRad;
+                else this.playerFoot.z = b.maxZ + fRad;
+              }
+            }
+          }
+        }
           this.playerFoot.yaw = Math.atan2(dir.x, dir.z); this.playerFoot.walkPhase += dt * spd * 2.2;
         }
         const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
@@ -9914,7 +10174,8 @@ KK.Game = class Game {
             if (Math.hypot(fk.vx, fk.vz) < 0.25) this._footKnock = null;
           }
         }
-        const groundF = Math.max(seaL - 0.35, this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, true).height);
+        const refFootY = (this.playerFoot.y !== undefined ? this.playerFoot.y + 1.55 : Infinity);
+        const groundF = Math.max(seaL - 0.35, this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, true, refFootY).height);
         // v20.0 REAL ON-FOOT CLIFF GRAVITY & FALL DAMAGE (No teleport-snapping down cliffs!)
         const curY = (this.playerFoot.y !== undefined ? this.playerFoot.y : groundF);
         if (this._footJumpVy > 0 || curY > groundF + 0.55) {
@@ -10124,7 +10385,7 @@ KK.Game = class Game {
       this.trailer.step(dt, this.vehicle, this.world);
       this.world.toLocal(this.trailer.pos.x, this.trailer.pos.y, this.trailer.pos.z, this.trailerRig.root.position);
       this.trailerRig.root.rotation.set(this.trailer.pitch, this.trailer.yaw, this.trailer.roll, "YXZ");
-      this.trailerRig.updateVisuals(this.trailer.spinAngle, this.vehicle.braking);
+      this.trailerRig.updateVisuals(this.trailer.spinAngle, !!(this.trailer.hitched && this.vehicle.braking));
     }
     this.particles.update(dt);
 
@@ -10530,13 +10791,23 @@ KK.Game = class Game {
       this.localAvatar.rotation.y = this.playerFoot.yaw;
     }
 
-    // Host broadcasts authoritative NPC traffic (including Zolotoy Police Lambos & grudge chasers) at 6 Hz
-    if (this.network && this.network.mode === "wss_host" && this.network.hostPeers && this.network.hostPeers.size > 0 && this.entities && this.entities.exportNpcTrafficSync) {
-      this._npcTrafficSyncAccum = (this._npcTrafficSyncAccum || 0) + dt;
-      if (this._npcTrafficSyncAccum >= 0.166) {
-        this._npcTrafficSyncAccum = 0;
-        const cars = this.entities.exportNpcTrafficSync();
-        if (cars.length > 0) this.network.send({ type: "npc_traffic_sync", cars });
+    // Host broadcasts authoritative NPC traffic (6 Hz) & Zolotoy Tram/Metro/Airport Jet (4 Hz)!
+    if (this.network && this.network.mode === "wss_host" && this.network.hostPeers && this.network.hostPeers.size > 0) {
+      if (this.entities && this.entities.exportNpcTrafficSync) {
+        this._npcTrafficSyncAccum = (this._npcTrafficSyncAccum || 0) + dt;
+        if (this._npcTrafficSyncAccum >= 0.166) {
+          this._npcTrafficSyncAccum = 0;
+          const cars = this.entities.exportNpcTrafficSync();
+          if (cars.length > 0) this.network.send({ type: "npc_traffic_sync", cars });
+        }
+      }
+      if (this.world && this.world.exportZolotoyTransitSync) {
+        this._zolTransitSyncAccum = (this._zolTransitSyncAccum || 0) + dt;
+        if (this._zolTransitSyncAccum >= 0.25) {
+          this._zolTransitSyncAccum = 0;
+          const pkt = this.world.exportZolotoyTransitSync();
+          if (pkt) this.network.send(pkt);
+        }
       }
     }
 
@@ -11179,7 +11450,75 @@ KK.Game = class Game {
       empEl.classList.toggle("sonic", this.empKind === "sonic");
     }
     if (this.flareCount < 6 && this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z)) this.flareCount = 6;
-    this.audio.updateEngine(this.vehicle.rpm, driveInput.throttle, this.vehicle.boostPsi, KK.ENGINES[this.vehicle.vState.engineId], this.vehicle.engineRunning && !inBoatHelm, this.onFoot, this.weather.weather, !!this.vehicle.vState.upgrades.twinTurboKit, !!this.vehicle.spec.isTracked, this.vehicle.speedKmh, dt);
+    {
+      const curEngSpec = KK.ENGINES[this.vehicle.vState.engineId];
+      const inCarNow = (!this.onFoot && !this.ridingWithPeerId && !inBoatHelm);
+      const inCockpitNow = (inCarNow && this.camMode === 3);
+      const distToCar = this.onFoot
+        ? Math.hypot((this.playerFoot.x || 0) - this.vehicle.pos.x, (this.playerFoot.z || 0) - this.vehicle.pos.z)
+        : 0;
+      // Acoustic environment echo (city streets, towns, mountain canyons, bridges)
+      let envEchoVal = 0.16;
+      if (KK.ZOLOTOY_CITY) {
+        const dC = Math.hypot(this.vehicle.pos.x - KK.ZOLOTOY_CITY.cx, this.vehicle.pos.z - KK.ZOLOTOY_CITY.cz);
+        if (dC < 950) envEchoVal = Math.max(envEchoVal, 0.22 + Math.max(0, 1 - dC / 950) * 0.42);
+      }
+      if (this.world && this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z)) {
+        envEchoVal = Math.max(envEchoVal, 0.36);
+      }
+      if (this.vehicle.pos.y > 45) {
+        envEchoVal = Math.max(envEchoVal, Math.min(0.62, 0.20 + (this.vehicle.pos.y - 45) * 0.0045));
+      }
+      // Mechanical gear-shift clunks & sporty upshift BRAP
+      if (inCarNow && this.vehicle.engineRunning && this._prevAudioGear !== undefined && this._prevAudioGear !== this.vehicle.gear) {
+        if (this.audio && this.audio.playGearShift) {
+          this.audio.playGearShift(this._prevAudioGear, this.vehicle.gear, driveInput.throttle, curEngSpec, this.vehicle.spec.id);
+        }
+      }
+      this._prevAudioGear = this.vehicle.gear;
+      // Mechanical handbrake ratchet zip / release clack
+      const hbNow = !!(inCarNow && driveInput.handbrake);
+      if (inCarNow && this._prevAudioHb !== undefined && this._prevAudioHb !== hbNow) {
+        if (this.audio && this.audio.playHandbrake) this.audio.playHandbrake(hbNow);
+      }
+      this._prevAudioHb = hbNow;
+      // Suspension compression thumps & chassis creaks over bumps / potholes / landings
+      const curVy = (this.vehicle.vel && typeof this.vehicle.vel.y === "number") ? this.vehicle.vel.y : 0;
+      if (inCarNow && this._prevAudioVy !== undefined && this.vehicle.lastGroundedWheels > 0) {
+        const dVy = curVy - this._prevAudioVy;
+        if (dVy > 1.35 && this.audio && this.audio.playSuspensionThump) {
+          const isHeavyVeh = !!(this.vehicle.spec && (this.vehicle.spec.massKg > 3200 || this.vehicle.spec.isTracked));
+          this.audio.playSuspensionThump(Math.min(1.0, (dVy - 0.9) / 6.2), isHeavyVeh);
+        }
+      }
+      this._prevAudioVy = curVy;
+
+      this.audio.updateEngine(
+        this.vehicle.rpm,
+        driveInput.throttle,
+        this.vehicle.boostPsi,
+        curEngSpec,
+        this.vehicle.engineRunning && !inBoatHelm,
+        this.onFoot,
+        this.weather.weather,
+        !!this.vehicle.vState.upgrades.twinTurboKit,
+        !!this.vehicle.spec.isTracked,
+        this.vehicle.speedKmh,
+        dt,
+        {
+          vehicleId: this.vehicle.spec.id,
+          inCockpitCam: inCockpitNow,
+          envEcho: envEchoVal,
+          distToCar,
+          coolantTemp: this.vehicle.coolantTemp,
+          egtTemp: this.vehicle.egtTemp,
+          brakeHeat: this.vehicle.brakeHeat || 0,
+          braking: !!this.vehicle.braking,
+          atLimiter: !!(this.vehicle.engineRunning && driveInput.throttle > 0.40 && curEngSpec && this.vehicle.rpm >= curEngSpec.redlineRpm * 0.965),
+          misfire: (this.vehicle.misfireTimer || 0) > 0,
+        }
+      );
+    }
     const lPos = activePlaneNow ? { x: activePlaneNow.gx, y: activePlaneNow.gy, z: activePlaneNow.gz } : (this.onFoot ? { x: this.playerFoot.x, y: this.playerFoot.y, z: this.playerFoot.z } : this.vehicle.pos);
     const lRight = this._tmpLRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
     this.audio.updateRemoteEngines(this.network.remotePlayers, lPos, lRight);
@@ -11560,7 +11899,7 @@ KK.Game = class Game {
         ctx2.drawImage(this.canvas, 0, 0);
 
         // Stamp clean version watermark in bottom-right corner of every screenshot!
-        const verStr = `KRASNO-KAMENKA OBLAST • ${KK.VERSION || "v18.5"}`;
+        const verStr = `KRASNO-KAMENKA OBLAST • ${KK.VERSION || "v25.5"}`;
         const fontSize = Math.max(14, Math.round(outCv.height * 0.020));
         ctx2.font = `bold ${fontSize}px monospace`;
         const padX = Math.round(fontSize * 0.72);
@@ -11586,11 +11925,11 @@ KK.Game = class Game {
         const a = document.createElement("a");
         const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
         a.href = dataUrl;
-        a.download = `krasno_kamenka_${KK.VERSION || "v18.5"}_${ts}.png`;
+        a.download = `krasno_kamenka_${KK.VERSION || "v25.5"}_${ts}.png`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        if (!this.photoMode) this.ui.toast(`Screenshot saved (${KK.VERSION || "v18.5"})!`);
+        if (!this.photoMode) this.ui.toast(`Screenshot saved (${KK.VERSION || "v25.5"})!`);
       } catch (err) {
         this.ui.toast("Screenshot failed: " + err.message, true);
       }
@@ -11785,6 +12124,13 @@ KK.Game = class Game {
           if (nearTownF.type === "armory") prompt = this.equippedWeaponId
             ? `🔫 [F] Gun Shop (${nearTownF.town.name}) • [H] Hold Up Vault (3★)`
             : `🔫 [F] Open Gun Shop & Armory (${nearTownF.town.name})`;
+          else if (nearTownF.type === "motel") {
+            const tod = this.weather ? this.weather.timeOfDay : 12;
+            const canSleep = (tod >= 19.0 || tod < 5.5);
+            prompt = canSleep
+              ? `🛏️ [F] Rent Room & Sleep at ${nearTownF.town.name} Motel ($70 — Full HP + Partial Armor)`
+              : `☀️ ${nearTownF.town.name} Motel — Too bright to sleep (Open 19:00–05:30)`;
+          }
           else if (nearTownF.type === "garage") prompt = `[F] Open Garage (${nearTownF.town.name})`;
           else if (nearTownF.type === "dock") prompt = `[F] or [J] Open Delivery Contracts (${nearTownF.town.name})`;
         }
@@ -11807,6 +12153,13 @@ KK.Game = class Game {
       const near = this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z);
       if (near) {
         if (near.type === "armory") prompt = `🔫 [F] Open Gun Shop & Armory (${near.town.name})`;
+        else if (near.type === "motel") {
+          const tod = this.weather ? this.weather.timeOfDay : 12;
+          const canSleep = (tod >= 19.0 || tod < 5.5);
+          prompt = canSleep
+            ? `🛏️ [F] Rent Room & Sleep at ${near.town.name} Motel ($70 — Full HP + Partial Armor)`
+            : `☀️ ${near.town.name} Motel — Too bright to sleep (Open 19:00–05:30)`;
+        }
         else if (near.type === "garage") prompt = `[F] Open Garage (${near.town.name})`;
         else if (near.type === "dock") {
           const loadedCntP = this.vehicle.cargoCount + (this.trailer && this.trailer.hitched ? this.trailer.cargoCount : 0);
@@ -12106,8 +12459,15 @@ KK.Game = class Game {
       this._camOffsetSmooth.y += (desY - this._camOffsetSmooth.y) * fAlpha;
       this._camOffsetSmooth.z += (desZ - this._camOffsetSmooth.z) * fAlpha;
       let fX = focusLocal.x + this._camOffsetSmooth.x, fY = focusLocal.y + this._camOffsetSmooth.y, fZ = focusLocal.z + this._camOffsetSmooth.z;
-      const gY = this.world.getTerrainInfo(fX + this.world.originX, fZ + this.world.originZ, false).height + 0.45;
+      const footRefY = (this.playerFoot && this.playerFoot.y !== undefined) ? (this.playerFoot.y + 1.65) : Infinity;
+      const gY = this.world.getTerrainInfo(fX + this.world.originX, fZ + this.world.originZ, false, footRefY).height + 0.45;
       if (fY < gY) fY = gY;
+      if (this.world.getOverheadCeilingAt && this.playerFoot && this.playerFoot.y !== undefined) {
+        const ceilPlayer = this.world.getOverheadCeilingAt(this.playerFoot.x, this.playerFoot.z, this.playerFoot.y + 0.5);
+        const ceilCam = this.world.getOverheadCeilingAt(fX + this.world.originX, fZ + this.world.originZ, this.playerFoot.y + 0.5);
+        const ceilY = Math.min(ceilPlayer, ceilCam);
+        if (ceilY < Infinity && fY > ceilY - 0.45) fY = Math.max(gY, ceilY - 0.45);
+      }
       this.camPosSmooth.set(fX, fY, fZ);
       this.camera.position.copy(this.camPosSmooth);
       if (isAimingGun) {
@@ -12272,8 +12632,15 @@ KK.Game = class Game {
     let camX = focusLocal.x + this._camOffsetSmooth.x + swayOffX;
     let camY = focusLocal.y + this._camOffsetSmooth.y;
     let camZ = focusLocal.z + this._camOffsetSmooth.z + swayOffZ;
-    const groundY = this.world.getTerrainInfo(camX + this.world.originX, camZ + this.world.originZ, false).height + 0.65;
+    const vehRefY = (this.vehicle && this.vehicle.pos) ? (this.vehicle.pos.y + 2.2) : Infinity;
+    const groundY = this.world.getTerrainInfo(camX + this.world.originX, camZ + this.world.originZ, false, vehRefY).height + 0.65;
     if (camY < groundY) camY = groundY;
+    if (this.world.getOverheadCeilingAt && this.vehicle && this.vehicle.pos) {
+      const ceilVeh = this.world.getOverheadCeilingAt(this.vehicle.pos.x, this.vehicle.pos.z, this.vehicle.pos.y + 0.8);
+      const ceilCam = this.world.getOverheadCeilingAt(camX + this.world.originX, camZ + this.world.originZ, this.vehicle.pos.y + 0.8);
+      const ceilY = Math.min(ceilVeh, ceilCam);
+      if (ceilY < Infinity && camY > ceilY - 0.55) camY = Math.max(groundY, ceilY - 0.55);
+    }
     this.camPosSmooth.set(camX, camY, camZ);
     this.camera.position.copy(this.camPosSmooth);
     if (shakeOk && this.cameraShake > 0.008) {

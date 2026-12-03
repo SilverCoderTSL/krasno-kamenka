@@ -533,6 +533,7 @@ KK.LanNetwork = class LanNetwork {
       players: {},
       winches: {},
       convoys: {},
+      sleepingPeers: {},
       lastTick: Date.now()
     };
   }
@@ -614,6 +615,14 @@ KK.LanNetwork = class LanNetwork {
         msg.weatherChanged = true;
       }
       if (typeof msg.timeScale === "number" && !isNaN(msg.timeScale)) ws.timeScale = Math.max(0, Math.min(20, msg.timeScale));
+    } else if (mtype === "sleep_state" && pid) {
+      if (!ws.sleepingPeers) ws.sleepingPeers = {};
+      if (msg.sleeping) {
+        ws.sleepingPeers[pid] = msg.callsign || (ws.players[pid] ? ws.players[pid].callsign : pid);
+      } else {
+        delete ws.sleepingPeers[pid];
+      }
+      this._evaluateHostSleep();
     } else if (mtype === "winch_update" && pid) {
       if (msg.active) {
         ws.winches[pid] = {
@@ -676,6 +685,25 @@ KK.LanNetwork = class LanNetwork {
     }
   }
 
+  _evaluateHostSleep() {
+    if (!this.isHost || !this.hostWorldState) return;
+    const ws = this.hostWorldState;
+    if (!ws.sleepingPeers) ws.sleepingPeers = {};
+    const names = Object.values(ws.sleepingPeers);
+    const sleepingCount = names.length;
+    const totalPlayers = 1 + this.hostPeers.size;
+    const syncPkt = { type: "sleep_sync", sleepingCount, totalPlayers, sleepingNames: names };
+    this._handleMessage(syncPkt);
+    this._publishFromHost(syncPkt);
+    if (sleepingCount > 0 && sleepingCount >= totalPlayers) {
+      ws.timeOfDay = 6.5;
+      ws.sleepingPeers = {};
+      const donePkt = { type: "sleep_complete", timeOfDay: 6.5, weather: ws.weather, timeScale: ws.timeScale };
+      this._handleMessage(donePkt);
+      this._publishFromHost(donePkt);
+    }
+  }
+
   _startHostWorldClock() {
     if (this.worldClockTimer) clearInterval(this.worldClockTimer);
     const weathers = ["clear", "overcast", "rain", "storm", "fog", "snow"];
@@ -694,6 +722,7 @@ KK.LanNetwork = class LanNetwork {
           this.hostPeers.delete(cid);
           delete ws.players[cid];
           delete ws.winches[cid];
+          if (ws.sleepingPeers) delete ws.sleepingPeers[cid];
           const leftPkt = { type: "peer_left", peerId: cid, callsign: entry.callsign || cid };
           this._handleMessage(leftPkt);
           this._publishFromHost(leftPkt);
@@ -705,6 +734,7 @@ KK.LanNetwork = class LanNetwork {
         this.roster = rPkt.peers;
         if (this.cb.onRoster) this.cb.onRoster(this.roster, true);
         this._publishFromHost(rPkt);
+        if (ws.sleepingPeers && Object.keys(ws.sleepingPeers).length > 0) this._evaluateHostSleep();
       }
 
       let weatherChanged = false;
@@ -800,7 +830,11 @@ KK.LanNetwork = class LanNetwork {
           const old = this.hostPeers.get(cid);
           if (old) {
             this.hostPeers.delete(cid);
-            if (this.hostWorldState) { delete this.hostWorldState.players[cid]; delete this.hostWorldState.winches[cid]; }
+            if (this.hostWorldState) {
+              delete this.hostWorldState.players[cid];
+              delete this.hostWorldState.winches[cid];
+              if (this.hostWorldState.sleepingPeers) delete this.hostWorldState.sleepingPeers[cid];
+            }
             const leftPkt = { type: "peer_left", peerId: cid, callsign: old.callsign || cid };
             this._handleMessage(leftPkt);
             this._publishFromHost(leftPkt);
@@ -808,6 +842,9 @@ KK.LanNetwork = class LanNetwork {
             this.roster = rPkt.peers;
             if (this.cb.onRoster) this.cb.onRoster(this.roster, true);
             this._publishFromHost(rPkt);
+            if (this.hostWorldState && this.hostWorldState.sleepingPeers && Object.keys(this.hostWorldState.sleepingPeers).length > 0) {
+              this._evaluateHostSleep();
+            }
           }
           return;
         }
@@ -1060,7 +1097,7 @@ KK.LanNetwork = class LanNetwork {
     const t = msg.type;
     const isVolatile = (
       t === "player_state" || t === "cryptid_sync" || t === "ocean_cryptid_sync" ||
-      t === "mecha_sync" || t === "hazard_sync" || t === "police_sync" || t === "skinwalker_sync" || t === "npc_traffic_sync"
+      t === "mecha_sync" || t === "hazard_sync" || t === "police_sync" || t === "skinwalker_sync" || t === "npc_traffic_sync" || t === "zolotoy_transit_sync"
     );
     if (this.mode === "wss_host" && this.hostPeers.size === 0 && isVolatile) return;
 
@@ -1127,6 +1164,12 @@ KK.LanNetwork = class LanNetwork {
       case "env_sync":
       case "env_control":
         if (this.cb.onEnvSync) this.cb.onEnvSync(msg);
+        break;
+      case "sleep_sync":
+        if (this.cb.onSleepSync) this.cb.onSleepSync(msg);
+        break;
+      case "sleep_complete":
+        if (this.cb.onSleepComplete) this.cb.onSleepComplete(msg);
         break;
       case "plank_break":
         if (this.cb.onPlankBreak) this.cb.onPlankBreak(msg);
@@ -1242,6 +1285,9 @@ KK.LanNetwork = class LanNetwork {
         break;
       case "npc_traffic_sync":
         if (msg.peerId !== this.peerId && this.cb.onNpcTrafficSync) this.cb.onNpcTrafficSync(msg);
+        break;
+      case "zolotoy_transit_sync":
+        if (msg.peerId !== this.peerId && this.cb.onZolotoyTransitSync) this.cb.onZolotoyTransitSync(msg);
         break;
       case "skinwalker_repel":
         if (msg.ownerPeerId === this.peerId && this.cb.onSkinwalkerRepel) this.cb.onSkinwalkerRepel(msg);

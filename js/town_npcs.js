@@ -200,6 +200,8 @@ KK.TownNPCManager = class TownNPCManager {
     const isDrivingCar = !(game && (game.onFoot || (game.planes && game.planes.activePlane) || (game.boats && game.boats.activeBoat)));
     const vehSpd = isDrivingCar ? vehicle.vel.length() : 0;
     const vehRad = Math.max(1.5, vehicle.spec.bodyWidth * 0.58 + 0.55);
+    const cryptidThreats = (game && game.getActiveCryptidThreats) ? game.getActiveCryptidThreats() : null;
+    this._cryptidToastCd = Math.max(0, (this._cryptidToastCd || 0) - dt);
 
     for (const n of this.npcs) {
       const dTown = Math.hypot(n.homeX - fx, n.homeZ - fz);
@@ -267,6 +269,24 @@ KK.TownNPCManager = class TownNPCManager {
       if (dP < 12.0 && vehSpd > 6.0 && n.state !== "panic") {
         n.state = "panic"; n.timer = 6.5;
         n.yaw = Math.atan2(n.gx - px, n.gz - pz) + (Math.random() - 0.5) * 0.6;
+      }
+
+      // Cryptid Terror Reaction: townsfolk spot nearby cryptids and sprint away in panic!
+      if (cryptidThreats && cryptidThreats.length > 0) {
+        for (let ti = 0; ti < cryptidThreats.length; ti++) {
+          const th = cryptidThreats[ti];
+          const dCr = Math.hypot(n.gx - th.x, n.gz - th.z);
+          if (dCr < th.r) {
+            n.state = "panic";
+            n.timer = Math.max(n.timer, 8.5);
+            n.yaw = Math.atan2(n.gx - th.x, n.gz - th.z) + (Math.random() - 0.5) * 0.35;
+            if (dFocus < 95 && this._cryptidToastCd <= 0 && ui && ui.toast) {
+              this._cryptidToastCd = 14.0;
+              ui.toast(`😱 Locals are screaming and fleeing from ${th.kind.toUpperCase()}!`);
+            }
+            break;
+          }
+        }
       }
 
       if (n.state === "panic") {
