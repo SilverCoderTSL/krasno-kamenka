@@ -977,13 +977,15 @@ KK.UIManager = class UIManager {
                   ? `<button class="btn warn small" onclick="window.__GAME__.equipWeapon(null)">✋ HOLSTER</button>`
                   : `<button class="btn primary small" onclick="window.__GAME__.equipWeapon('${wid}')">🔫 EQUIP</button>`}
                  <button class="btn accent small" onclick="window.__GAME__.buyWeaponAmmo('${wid}')">+${w.ammoPack || 20} AMMO ($${w.ammoPrice || 200})</button>`
-              : `<button class="btn accent small" onclick="window.__GAME__.buyWeapon('${wid}')">BUY WEAPON ($${w.price.toLocaleString()})</button>`}
+              : (w.devOnly
+                  ? `<button class="btn warn small" disabled style="opacity:0.75;cursor:not-allowed;">🔒 DEV-EXCLUSIVE (SILVER)</button>`
+                  : `<button class="btn accent small" onclick="window.__GAME__.buyWeapon('${wid}')">BUY WEAPON ($${w.price.toLocaleString()})</button>`)}
           </div>
         </div>`;
     }).join("");
     body.innerHTML = `
       <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;border-color:rgba(255,92,119,0.5);">
-        <div><b>🔫 OBLAST TOWN ARMORY &amp; GUN SHOP</b> — 7 firearms, 6 tactical body armor tiers &amp; field medkits. Press <b>[E]</b> on foot to equip.</div>
+        <div><b>🔫 OBLAST TOWN ARMORY &amp; GUN SHOP</b> — ${order.length} firearms &amp; launchers, 6 tactical body armor tiers &amp; field medkits. Press <b>[E]</b> on foot to equip.</div>
         <div style="display:flex;gap:8px;align-items:center;flex-wrap:wrap;">
           <span class="garage-cash-pill" style="margin-left:0;">$${Math.round(g.money).toLocaleString()}</span>
           <button class="btn accent small" onclick="window.__GAME__.buyMedkit()">🩹 MEDKIT (FULL HP • $150)</button>

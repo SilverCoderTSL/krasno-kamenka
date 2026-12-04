@@ -3188,9 +3188,10 @@ KK.PlaneManager = class PlaneManager {
 
   cycleRadarTarget(game, airOnly = false) {
     const ap = this.activePlane;
-    const ox = ap ? ap.gx : (game && game.vehicle ? game.vehicle.pos.x : 0);
-    const oy = ap ? ap.gy : (game && game.vehicle ? game.vehicle.pos.y + 2.2 : 0);
-    const oz = ap ? ap.gz : (game && game.vehicle ? game.vehicle.pos.z : 0);
+    const onFt = !!(game && game.onFoot && game.playerFoot && !ap);
+    const ox = ap ? ap.gx : (onFt ? game.playerFoot.x : (game && game.vehicle ? game.vehicle.pos.x : 0));
+    const oy = ap ? ap.gy : (onFt ? game.playerFoot.y + 1.6 : (game && game.vehicle ? game.vehicle.pos.y + 2.2 : 0));
+    const oz = ap ? ap.gz : (onFt ? game.playerFoot.z : (game && game.vehicle ? game.vehicle.pos.z : 0));
     const list = this._collectRadarTargets(game, ox, oy, oz, airOnly ? 2800 : 4800, airOnly);
     if (list.length === 0) {
       this.lockedTargetId = null;
@@ -3238,20 +3239,22 @@ KK.PlaneManager = class PlaneManager {
     if (!this._ensureRadarDom() || !camera) return;
     const ap = this.activePlane;
     const isShilka = (mode === "shilka");
-    if (!isShilka && (!ap || !ap.spec.military)) {
+    const isManpads = (mode === "manpads");
+    const airOnlyMode = isShilka || isManpads;
+    if (!airOnlyMode && (!ap || !ap.spec.military)) {
       this._radarOverlayEl.classList.add("hidden");
       return;
     }
     this._radarOverlayEl.classList.remove("hidden");
 
-    const ox = ap ? ap.gx : game.vehicle.pos.x;
-    const oy = ap ? ap.gy : (game.vehicle.pos.y + 2.4);
-    const oz = ap ? ap.gz : game.vehicle.pos.z;
+    const ox = ap ? ap.gx : (isManpads && game.playerFoot ? game.playerFoot.x : game.vehicle.pos.x);
+    const oy = ap ? ap.gy : (isManpads && game.playerFoot ? (game.playerFoot.y + 1.6) : (game.vehicle.pos.y + 2.4));
+    const oz = ap ? ap.gz : (isManpads && game.playerFoot ? game.playerFoot.z : game.vehicle.pos.z);
     const cftRdrHp = (ap && ap.modules && ap.modules.cftRadar) ? ap.modules.cftRadar.hp : 100;
     const rdrRangeScale = cftRdrHp <= 0 ? 0.25 : (cftRdrHp < 40 ? 0.50 : 1.0);
-    const maxR = isShilka ? 2800 : (((ap && ap.spec && ap.spec.radarRange) || 4800) * rdrRangeScale);
+    const maxR = isManpads ? 3200 : (isShilka ? 2800 : (((ap && ap.spec && ap.spec.radarRange) || 4800) * rdrRangeScale));
     let headRad = null, blindspots = null;
-    if (!isShilka && ap && ap.quat) {
+    if (!airOnlyMode && ap && ap.quat) {
       this._tmpFwd.set(0, 0, 1).applyQuaternion(ap.quat);
       headRad = Math.atan2(this._tmpFwd.x, this._tmpFwd.z);
       blindspots = (ap.spec && ap.spec.radarBlindspots) || null;
@@ -3261,7 +3264,7 @@ KK.PlaneManager = class PlaneManager {
     if (this._radarScanAccum >= 0.10 || this._lastRadarMode !== mode || !this.radarTargets.length) {
       this._radarScanAccum = 0;
       this._lastRadarMode = mode;
-      this._collectRadarTargets(game, ox, oy, oz, maxR, isShilka, headRad, blindspots);
+      this._collectRadarTargets(game, ox, oy, oz, maxR, airOnlyMode, headRad, blindspots);
     }
     const list = this.radarTargets;
 
@@ -3331,7 +3334,7 @@ KK.PlaneManager = class PlaneManager {
         const altM = Math.max(0, Math.round(locked.gy - (KK.SEA_LEVEL || -32)));
         const hpPct = Math.max(0, Math.round(((locked.hp || 100) / Math.max(1, locked.maxHp || 100)) * 100));
         const distTxt = locked.dist >= 1000 ? `${(locked.dist / 1000).toFixed(2)} km` : `${Math.round(locked.dist)} m`;
-        const wpnTag = isShilka ? "RPK-2 AA LOCK" : (locked.kind === "AIR" ? "AAM READY" : "AGM READY");
+        const wpnTag = isManpads ? "IGLA-S IR LOCK" : (isShilka ? "RPK-2 AA LOCK" : (locked.kind === "AIR" ? "AAM READY" : "AGM READY"));
         const lbSig = `${locked.id}|${distTxt}|${altM}|${isLocked ? 1 : 0}|${hpPct}|${wpnTag}`;
         if (this._lastLockBoxSig !== lbSig) {
           this._lastLockBoxSig = lbSig;

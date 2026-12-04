@@ -3564,7 +3564,7 @@ KK.AudioEngine = class AudioEngine {
     if (this.weaponEchoIn) this.weaponEchoIn.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.weaponVol * 0.72, t, 0.04);
     if (this.radioBus) this.radioBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.radioVol * 0.78, t, 0.04);
     if (this.mechBus) this.mechBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * 1.15, t, 0.04);
-    if (this._planeNodes && this._planeNodes.planeBus) this._planeNodes.planeBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.engineVol * 0.72, t, 0.04);
+    if (this._planeNodes && this._planeNodes.planeBus) this._planeNodes.planeBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.engineVol * 1.15, t, 0.04);
   }
 
   setVolume(val) {
@@ -5536,7 +5536,7 @@ KK.AudioEngine = class AudioEngine {
 
     // Dedicated Aircraft Bus (bypasses 3.2kHz masterLP so turbine whine & AB crackle breathe!)
     const planeBus = ctx.createGain();
-    planeBus.gain.value = this.muted ? 0 : this.volume * (this.engineVol !== undefined ? this.engineVol : 0.85) * 0.72;
+    planeBus.gain.value = this.muted ? 0 : this.volume * (this.engineVol !== undefined ? this.engineVol : 0.85) * 1.15;
     const planeLP = ctx.createBiquadFilter();
     planeLP.type = "lowpass";
     planeLP.frequency.value = 7800;
@@ -5553,7 +5553,7 @@ KK.AudioEngine = class AudioEngine {
     const abCurve = new Float32Array(512);
     for (let i = 0; i < 512; i++) {
       const x = (i * 2) / 511 - 1;
-      abCurve[i] = Math.tanh(x * 4.2 + 0.28 * x * x);
+      abCurve[i] = Math.tanh(x * 4.5 + 0.30 * x * x);
     }
 
     // 1. RADIAL / PROPELLER ENGINE STACK (ONLY active for prop planes!)
@@ -5571,27 +5571,29 @@ KK.AudioEngine = class AudioEngine {
     propSat.connect(propFlt); propFlt.connect(propChop); propChop.connect(propGain); propGain.connect(planeBus);
     propOsc.start(); propHarm.start(); propSub.start(); bpfLfo.start();
 
-    // 2. JET EXHAUST DEEP SUB-RUMBLE (Pure broadband low-end thrust — NO droning fan oscillators!)
+    // 2. JET EXHAUST DEEP SUB-RUMBLE (Makeup-boosted broadband low-end thrust — NO droning fan oscillators!)
     const jetSubNoise = ctx.createBufferSource(); jetSubNoise.buffer = this.noiseBuf; jetSubNoise.loop = true;
-    const jetSubFlt   = ctx.createBiquadFilter(); jetSubFlt.type = "lowpass"; jetSubFlt.frequency.value = 135; jetSubFlt.Q.value = 1.1;
-    const jetSubShelf = ctx.createBiquadFilter(); jetSubShelf.type = "lowshelf"; jetSubShelf.frequency.value = 95; jetSubShelf.gain.value = 9.0;
+    const jetSubFlt   = ctx.createBiquadFilter(); jetSubFlt.type = "lowpass"; jetSubFlt.frequency.value = 160; jetSubFlt.Q.value = 1.1;
+    const jetSubDrive = ctx.createGain(); jetSubDrive.gain.value = 5.5;
+    const jetSubShelf = ctx.createBiquadFilter(); jetSubShelf.type = "lowshelf"; jetSubShelf.frequency.value = 110; jetSubShelf.gain.value = 10.0;
     const jetSubGain  = ctx.createGain(); jetSubGain.gain.value = 0.0;
-    jetSubNoise.connect(jetSubFlt); jetSubFlt.connect(jetSubShelf); jetSubShelf.connect(jetSubGain); jetSubGain.connect(planeBus);
+    jetSubNoise.connect(jetSubFlt); jetSubFlt.connect(jetSubDrive); jetSubDrive.connect(jetSubShelf); jetSubShelf.connect(jetSubGain); jetSubGain.connect(planeBus);
     jetSubNoise.start();
 
-    // 3. JET MID-LOW EFFLUX ROAR (Heavy turbine jet-wash, saturated for chest punch)
+    // 3. JET MID-LOW EFFLUX ROAR (Makeup-boosted saturated broadband jet-wash for chest punch!)
     const jetNoise = ctx.createBufferSource(); jetNoise.buffer = this.noiseBuf; jetNoise.loop = true;
-    const jetFlt   = ctx.createBiquadFilter(); jetFlt.type = "bandpass"; jetFlt.frequency.value = 340; jetFlt.Q.value = 0.65;
+    const jetFlt   = ctx.createBiquadFilter(); jetFlt.type = "bandpass"; jetFlt.frequency.value = 380; jetFlt.Q.value = 0.55;
+    const jetDrive = ctx.createGain(); jetDrive.gain.value = 3.2;
     const jetSat   = ctx.createWaveShaper(); jetSat.curve = satCurve;
     const jetGain  = ctx.createGain(); jetGain.gain.value = 0.0;
-    jetNoise.connect(jetFlt); jetFlt.connect(jetSat); jetSat.connect(jetGain); jetGain.connect(planeBus);
+    jetNoise.connect(jetFlt); jetFlt.connect(jetDrive); jetDrive.connect(jetSat); jetSat.connect(jetGain); jetGain.connect(planeBus);
     jetNoise.start();
 
-    // 4. AUTHENTIC HIGH-BYPASS / FIGHTER COMPRESSOR TURBINE WHINE (Pure narrow-band sines, 1.4kHz–3.8kHz)
+    // 4. AUTHENTIC FIGHTER COMPRESSOR TURBINE WHINE (Pure narrow-band sines, 1.45kHz–3.6kHz)
     const turbOsc   = ctx.createOscillator(); turbOsc.type  = "sine"; turbOsc.frequency.value = 1450;
     const turbOsc2  = ctx.createOscillator(); turbOsc2.type = "sine"; turbOsc2.frequency.value = 2910;
     const turbOsc2G = ctx.createGain(); turbOsc2G.gain.value = 0.35;
-    const turbFlt   = ctx.createBiquadFilter(); turbFlt.type = "bandpass"; turbFlt.frequency.value = 2200; turbFlt.Q.value = 3.2;
+    const turbFlt   = ctx.createBiquadFilter(); turbFlt.type = "bandpass"; turbFlt.frequency.value = 2200; turbFlt.Q.value = 2.8;
     const turbGain  = ctx.createGain(); turbGain.gain.value = 0.0;
     turbOsc.connect(turbFlt);
     turbOsc2.connect(turbOsc2G); turbOsc2G.connect(turbFlt);
@@ -5601,10 +5603,11 @@ KK.AudioEngine = class AudioEngine {
     // 5. STOCHASTIC AFTERBURNER CRACKLE & SHOCK-DIAMOND TEAR (Uses crackleBuf — ZERO fan LFO!)
     const abNoise = ctx.createBufferSource(); abNoise.buffer = this.crackleBuf || this.noiseBuf; abNoise.loop = true;
     const abHP    = ctx.createBiquadFilter(); abHP.type = "highpass"; abHP.frequency.value = 140;
-    const abFlt   = ctx.createBiquadFilter(); abFlt.type = "lowpass"; abFlt.frequency.value = 1450; abFlt.Q.value = 0.85;
+    const abFlt   = ctx.createBiquadFilter(); abFlt.type = "lowpass"; abFlt.frequency.value = 1550; abFlt.Q.value = 0.85;
+    const abDrive = ctx.createGain(); abDrive.gain.value = 2.8;
     const abSat   = ctx.createWaveShaper(); abSat.curve = abCurve;
     const abGain  = ctx.createGain(); abGain.gain.value = 0.0;
-    abNoise.connect(abHP); abHP.connect(abFlt); abFlt.connect(abSat); abSat.connect(abGain); abGain.connect(planeBus);
+    abNoise.connect(abHP); abHP.connect(abFlt); abFlt.connect(abDrive); abDrive.connect(abSat); abSat.connect(abGain); abGain.connect(planeBus);
     abNoise.start();
 
     // 6. AERODYNAMIC AIRFRAME WIND / HIGH-SPEED SLIPSTREAM
@@ -5685,16 +5688,16 @@ KK.AudioEngine = class AudioEngine {
     const spdKmh = plane.speedKmh || 0;
     const spdNorm = Math.min(1.35, spdKmh / Math.max(200, sp.maxKmh || 400));
     const isCockpit = (camMode === 1);
-    const cabinAtten = isCockpit ? 0.56 : 1.0;
-    const cutoffMult = isCockpit ? 0.52 : 1.0;
+    const cabinAtten = isCockpit ? 0.58 : 1.0;
+    const cutoffMult = isCockpit ? 0.55 : 1.0;
 
     // Keep planeBus synced to master/engine volume & cockpit lowpass
-    const busVol = this.muted ? 0 : this.volume * (this.engineVol !== undefined ? this.engineVol : 0.85) * 0.72;
+    const busVol = this.muted ? 0 : this.volume * (this.engineVol !== undefined ? this.engineVol : 0.85) * 1.15;
     n.planeBus.gain.setTargetAtTime(busVol, t, 0.05);
-    n.planeLP.frequency.setTargetAtTime(isCockpit ? 3600 : 7800, t, 0.08);
+    n.planeLP.frequency.setTargetAtTime(isCockpit ? 3800 : 7800, t, 0.08);
 
     // Realistic turbine / prop spool inertia
-    const targetSpool = Math.max(0.12, thr);
+    const targetSpool = Math.max(0.15, thr);
     const spoolRate = (targetSpool > this._planeSpool) ? 1.45 : 0.72;
     this._planeSpool += (targetSpool - this._planeSpool) * Math.min(1, dt * spoolRate);
     const spN = this._planeSpool;
@@ -5707,14 +5710,14 @@ KK.AudioEngine = class AudioEngine {
       n.bpfLfo.frequency.setTargetAtTime(14 + spN * 30 + spdNorm * 6, t, 0.06);
       n.bpfDepth.gain.setTargetAtTime(0.28 - spN * 0.08, t, 0.08);
       n.propFlt.frequency.setTargetAtTime((195 + spN * 380) * cutoffMult, t, 0.06);
-      n.propGain.gain.setTargetAtTime((0.12 + spN * 0.16) * cabinAtten, t, 0.07);
-      n.jetSubFlt.frequency.setTargetAtTime(110 + spN * 85, t, 0.08);
-      n.jetSubGain.gain.setTargetAtTime((0.14 + spN * 0.22) * cabinAtten, t, 0.08);
+      n.propGain.gain.setTargetAtTime((0.22 + spN * 0.28) * cabinAtten, t, 0.07);
+      n.jetSubFlt.frequency.setTargetAtTime(115 + spN * 90, t, 0.08);
+      n.jetSubGain.gain.setTargetAtTime((0.20 + spN * 0.30) * cabinAtten, t, 0.08);
       n.jetGain.gain.setTargetAtTime(0, t, 0.1);
       n.turbGain.gain.setTargetAtTime(0, t, 0.1);
       n.abGain.gain.setTargetAtTime(0, t, 0.1);
       n.windFlt.frequency.setTargetAtTime((420 + spdNorm * 650) * cutoffMult, t, 0.1);
-      n.windGain.gain.setTargetAtTime((0.015 + spdNorm * 0.075) * cabinAtten, t, 0.1);
+      n.windGain.gain.setTargetAtTime((0.03 + spdNorm * 0.14) * cabinAtten, t, 0.1);
       this._planeWasAB = false;
     } else {
       const isFighter = (sp.engineType === "afterburner");
@@ -5726,30 +5729,30 @@ KK.AudioEngine = class AudioEngine {
       n.propGain.gain.setTargetAtTime(0.0, t, 0.08);
 
       // 1. Deep Jet Sub-Rumble (Heavy chest-felt thrust wash)
-      n.jetSubFlt.frequency.setTargetAtTime((95 + spN * 115 + (isAB ? 75 : 0)) * (isCockpit ? 0.82 : 1.0), t, 0.07);
-      n.jetSubGain.gain.setTargetAtTime((0.18 + spN * 0.42 + (isAB ? 0.28 : 0)) * cabinAtten, t, 0.07);
+      n.jetSubFlt.frequency.setTargetAtTime((110 + spN * 140 + (isAB ? 85 : 0)) * (isCockpit ? 0.85 : 1.0), t, 0.07);
+      n.jetSubGain.gain.setTargetAtTime((0.28 + spN * 0.55 + (isAB ? 0.35 : 0)) * cabinAtten, t, 0.07);
 
       // 2. Mid-Low Jet Efflux Roar (Saturated broadband thrust)
-      n.jetFlt.frequency.setTargetAtTime((240 + spN * 480 + spdNorm * 220 + (isAB ? 210 : 0)) * cutoffMult, t, 0.07);
-      n.jetGain.gain.setTargetAtTime((0.06 + spN * 0.22 + (isAB ? 0.16 : 0)) * cabinAtten, t, 0.07);
+      n.jetFlt.frequency.setTargetAtTime((280 + spN * 540 + spdNorm * 240 + (isAB ? 220 : 0)) * cutoffMult, t, 0.07);
+      n.jetGain.gain.setTargetAtTime((0.18 + spN * 0.45 + (isAB ? 0.28 : 0)) * cabinAtten, t, 0.07);
 
       // 3. Crisp Fighter Turbine Spool Whine (1.45kHz idle -> 3.6kHz spool, tucks under roar at high speed/AB)
       const whineFreq = (isFighter ? 1450 : 1200) + spN * (isFighter ? 2150 : 1450);
       n.turbOsc.frequency.setTargetAtTime(whineFreq, t, 0.09);
       n.turbOsc2.frequency.setTargetAtTime(whineFreq * 1.995, t, 0.09);
-      n.turbFlt.frequency.setTargetAtTime(Math.min(5200, whineFreq * 1.15), t, 0.09);
-      const speedMask = Math.max(0.28, 1.0 - spdNorm * 0.55);
-      const whineEnv = (0.022 + spN * 0.030) * speedMask * (isAB ? 0.45 : 1.0) * (isCockpit ? 0.95 : 1.0);
+      n.turbFlt.frequency.setTargetAtTime(Math.min(5400, whineFreq * 1.15), t, 0.09);
+      const speedMask = Math.max(0.32, 1.0 - spdNorm * 0.50);
+      const whineEnv = (0.08 + spN * 0.11) * speedMask * (isAB ? 0.48 : 1.0) * (isCockpit ? 0.85 : 1.0);
       n.turbGain.gain.setTargetAtTime(whineEnv, t, 0.10);
 
       // 4. Stochastic Afterburner Crackle & Tear (Kicks in >86% throttle)
-      n.abFlt.frequency.setTargetAtTime((950 + spdNorm * 950) * cutoffMult, t, 0.06);
-      n.abGain.gain.setTargetAtTime(isAB ? (isCockpit ? 0.18 : 0.36) : 0.0, t, isAB ? 0.06 : 0.16);
+      n.abFlt.frequency.setTargetAtTime((1050 + spdNorm * 950) * cutoffMult, t, 0.06);
+      n.abGain.gain.setTargetAtTime(isAB ? (isCockpit ? 0.32 : 0.55) : 0.0, t, isAB ? 0.06 : 0.16);
 
       // 5. High-Speed Slipstream / Transonic Rush
       const transonic = spdKmh > 950 ? Math.min(1, (spdKmh - 950) / 350) : 0;
       n.windFlt.frequency.setTargetAtTime((680 + spdNorm * 1150 + transonic * 520) * cutoffMult, t, 0.08);
-      n.windGain.gain.setTargetAtTime((0.01 + spdNorm * 0.065 + transonic * 0.065) * cabinAtten, t, 0.08);
+      n.windGain.gain.setTargetAtTime((0.025 + spdNorm * 0.14 + transonic * 0.12) * cabinAtten, t, 0.08);
     }
   }
 
@@ -6121,6 +6124,46 @@ KK.AudioEngine = class AudioEngine {
         bodyF0: 148, bodyF1: 40, bodyDur: 0.125, bodyGain: 0.82,
         mechDelay: 0.014, mechHz: 2650, mechGain: 0.42,
         partials: [[1180, 0.52, 0.034], [2420, 0.40, 0.024], [3620, 0.22, 0.018]]
+      },
+      ppsh41: {
+        maxDist: 420, refDist: 28, vol: 0.64,
+        whipHz: 3250, whipDur: 0.020, whipGain: 0.90,
+        barkF0: 2550, barkF1: 520, barkQ: 0.88, barkDur: 0.065, barkGain: 0.70,
+        bodyF0: 195, bodyF1: 64, bodyDur: 0.055, bodyGain: 0.52,
+        mechDelay: 0.010, mechHz: 3100, mechGain: 0.34,
+        partials: [[2200, 0.44, 0.020], [3600, 0.26, 0.014]]
+      },
+      saiga12: {
+        maxDist: 650, refDist: 40, vol: 0.95,
+        whipHz: 1620, whipDur: 0.044, whipGain: 1.02,
+        barkF0: 1180, barkF1: 175, barkQ: 0.65, barkDur: 0.220, barkGain: 1.02,
+        bodyF0: 118, bodyF1: 30, bodyDur: 0.205, bodyGain: 0.98,
+        mechDelay: 0.018, mechHz: 1950, mechGain: 0.36,
+        partials: [[820, 0.48, 0.052], [1760, 0.32, 0.030]]
+      },
+      asval: {
+        maxDist: 180, refDist: 16, vol: 0.34,
+        whipHz: 1450, whipDur: 0.018, whipGain: 0.32,
+        barkF0: 880, barkF1: 240, barkQ: 1.35, barkDur: 0.055, barkGain: 0.42,
+        bodyF0: 135, bodyF1: 58, bodyDur: 0.045, bodyGain: 0.35,
+        mechDelay: 0.008, mechHz: 2950, mechGain: 0.62,
+        partials: [[1880, 0.60, 0.026], [3350, 0.42, 0.018]]
+      },
+      ksvk: {
+        maxDist: 980, refDist: 62, vol: 1.05,
+        whipHz: 1750, whipDur: 0.052, whipGain: 1.18,
+        barkF0: 1380, barkF1: 185, barkQ: 0.62, barkDur: 0.265, barkGain: 1.12,
+        bodyF0: 116, bodyF1: 26, bodyDur: 0.245, bodyGain: 1.08,
+        mechDelay: 0.022, mechHz: 1580, mechGain: 0.36,
+        partials: [[740, 0.54, 0.068], [1520, 0.36, 0.044]]
+      },
+      zolotoy_mg3: {
+        maxDist: 820, refDist: 48, vol: 0.92,
+        whipHz: 2650, whipDur: 0.024, whipGain: 1.16,
+        barkF0: 2050, barkF1: 340, barkQ: 0.78, barkDur: 0.088, barkGain: 0.96,
+        bodyF0: 158, bodyF1: 44, bodyDur: 0.072, bodyGain: 0.86,
+        mechDelay: 0.009, mechHz: 2950, mechGain: 0.46,
+        partials: [[1420, 0.52, 0.022], [2840, 0.38, 0.016]]
       }
     };
     const p = profiles[kind] || profiles.mosin;

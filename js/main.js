@@ -1475,6 +1475,8 @@ KK.Game = class Game {
       }
       if (!this.ownedPlanes) this.ownedPlanes = {};
       this.ownedPlanes.f205e = true;
+      if (!this.ownedWeapons) this.ownedWeapons = { mosin: { mag: 5, reserve: 30 } };
+      if (!this.ownedWeapons.zolotoy_mg3) this.ownedWeapons.zolotoy_mg3 = { mag: 250, reserve: 1000 };
       // Dev testing grant: ensure verified Silver account has at least $2,000,000!
       if (this.money < 2000000) {
         this.money = 2000000;
@@ -1489,6 +1491,10 @@ KK.Game = class Game {
         if (this.activeVehicleId === "nsx_typer") this.switchVehicle("uaz452", true);
       }
       if (this.ownedPlanes && this.ownedPlanes.f205e) delete this.ownedPlanes.f205e;
+      if (this.ownedWeapons && this.ownedWeapons.zolotoy_mg3) {
+        delete this.ownedWeapons.zolotoy_mg3;
+        if (this.equippedWeaponId === "zolotoy_mg3") this.equipWeapon(null);
+      }
     }
   }
 
@@ -1600,6 +1606,13 @@ KK.Game = class Game {
   buyWeapon(wid) {
     const w = KK.WEAPONS && KK.WEAPONS[wid];
     if (!w) return;
+    if (w.devOnly) {
+      const isDev = !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
+      if (!isDev) {
+        this.ui.toast(`🔒 ${w.name} is DEV-EXCLUSIVE (Silver account only)!`, true);
+        return;
+      }
+    }
     if (!this.ownedWeapons) this.ownedWeapons = { mosin: { mag: 5, reserve: 30 } };
     if (this.ownedWeapons[wid]) {
       this.equipWeapon(wid);
@@ -1809,6 +1822,53 @@ KK.Game = class Game {
     this._gunRecoilKick = Math.min(0.14, (this._gunRecoilKick || 0) + recoilAmt * 0.65);
     this.camOrbitPitch = Math.max(-0.85, this.camOrbitPitch - recoilAmt * 0.28);
 
+    // RPG-7V: Shoulder-fired explosive HEAT rocket (destroys Bastion-140 pillboxes, bunkers, vehicles & cryptids!)
+    if (w.isRpg) {
+      const rSpd = 128;
+      const rvx = barrelDir.x * rSpd, rvy = barrelDir.y * rSpd + 1.8, rvz = barrelDir.z * rSpd;
+      this._spawnBallisticRocket(ox + barrelDir.x * 0.6, oy, oz + barrelDir.z * 0.6, rvx, rvy, rvz, true, null, true);
+      if (this.audio && this.audio.playCryptidSound) this.audio.playCryptidSound("rpg_launch");
+      if (this.network && this.network.send) {
+        this.network.send({ type: "rocket_fire", x: +ox.toFixed(1), y: +oy.toFixed(1), z: +oz.toFixed(1), vx: +rvx.toFixed(1), vy: +rvy.toFixed(1), vz: +rvz.toFixed(1) });
+      }
+      if (st.mag <= 0 && (st.reserve || 0) > 0) this.reloadEquippedWeapon();
+      return;
+    }
+
+    // 9K38 Igla-S MANPADS: Shoulder-fired IR-homing SAM (locks Bastion-140 drones, patrol jets & enemy aircraft!)
+    if (w.isManpads && this.planes && this.planes._spawnGuidedMissile) {
+      let guideTgt = this.planes.getLockedTarget ? this.planes.getLockedTarget() : null;
+      if ((!guideTgt || guideTgt.kind !== "AIR") && Array.isArray(this.planes.radarTargets)) {
+        // Auto-acquire nearest air target in front hemisphere if player didn't manually cycle [Shift]
+        let bestDot = 0.45;
+        for (const t of this.planes.radarTargets) {
+          if (t.kind !== "AIR") continue;
+          const dx = t.gx - ox, dy = t.gy - oy, dz = t.gz - oz;
+          const dl = Math.hypot(dx, dy, dz) || 1;
+          const dot = (dx * barrelDir.x + dy * barrelDir.y + dz * barrelDir.z) / dl;
+          if (dot > bestDot) { bestDot = dot; guideTgt = t; }
+        }
+      }
+      const mSpd = 195;
+      const mvx = barrelDir.x * mSpd, mvy = barrelDir.y * mSpd, mvz = barrelDir.z * mSpd;
+      this.planes._spawnGuidedMissile(ox + barrelDir.x * 0.6, oy, oz + barrelDir.z * 0.6, mvx, mvy, mvz, "AAM", guideTgt, true, this);
+      if (this.audio && this.audio.playMissileLaunch) this.audio.playMissileLaunch(true);
+      if (this.ui) {
+        this.ui.toast(guideTgt
+          ? `🚀 IGLA-S MANPADS LAUNCHED — IR-Homing on ${guideTgt.name}!`
+          : "🚀 IGLA-S MANPADS LAUNCHED (Unguided — press [Shift] to lock an air target!)");
+      }
+      if (this.network && this.network.send) {
+        this.network.send({
+          type: "rocket_fire", x: +ox.toFixed(1), y: +oy.toFixed(1), z: +oz.toFixed(1),
+          vx: +mvx.toFixed(1), vy: +mvy.toFixed(1), vz: +mvz.toFixed(1), kind: "AAM",
+          tgtPeer: (guideTgt && guideTgt.peerId) ? guideTgt.peerId : null
+        });
+      }
+      if (st.mag <= 0 && (st.reserve || 0) > 0) this.reloadEquippedWeapon();
+      return;
+    }
+
     const pellets = w.pellets || 1;
     const spread = (w.spread || 0.01) * (this.footAiming ? 0.22 : 0.85);
     let bestHitTag = null;
@@ -1919,6 +1979,10 @@ KK.Game = class Game {
       if (this.northIslands && this.northIslands.applyBulletHit) {
         const niHit = this.northIslands.applyBulletHit(ox, oy, oz, rx, ry, rz, bestT, dmgVal, this.audio, this.particles, this.ui, this);
         if (niHit && niHit.hit) { bestT = niHit.dist; hitEntity = { kind: "north_hostile", niHit }; }
+      }
+      if (this.aiFortress && this.aiFortress.checkProjectileHit) {
+        const fHitFoot = this.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, dmgVal * (calMm >= 12 ? 1.15 : 0.45), calMm, this);
+        if (fHitFoot && fHitFoot.t < bestT) { bestT = fHitFoot.t; hitEntity = { kind: "fortress", fHitFoot }; }
       }
 
       // 2E. Check Own Vehicle closer than terrain
@@ -2544,7 +2608,10 @@ KK.Game = class Game {
         return;
       }
       else if (this.onFoot) {
-        if (code === "KeyV" && e.shiftKey && !e.repeat) {
+        if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && this.equippedWeaponId === "igla" && this.planes) {
+          this.planes.cycleRadarTarget(this, true);
+        }
+        else if (code === "KeyV" && e.shiftKey && !e.repeat) {
           e.preventDefault();
           this.boardNearbyFriendVehicle();
         }
@@ -9254,7 +9321,7 @@ KK.Game = class Game {
     }
   }
 
-  _spawnBallisticRocket(x, y, z, vx, vy, vz, isOwner = true, shooterPeerId = null) {
+  _spawnBallisticRocket(x, y, z, vx, vy, vz, isOwner = true, shooterPeerId = null, isRpg = false) {
     const grp = new THREE.Group();
     const body = new THREE.Mesh(
       new THREE.CylinderGeometry(0.08, 0.08, 1.85, 6),
@@ -9267,7 +9334,7 @@ KK.Game = class Game {
     );
     plume.rotation.x = -Math.PI / 2; plume.position.z = -1.45; grp.add(plume);
     this.scene.add(grp);
-    this.rockets.push({ gx: x, gy: y, gz: z, ox: x, oy: y, oz: z, vx, vy, vz, life: 8.5, isOwner, shooterPeerId, mesh: grp });
+    this.rockets.push({ gx: x, gy: y, gz: z, ox: x, oy: y, oz: z, vx, vy, vz, life: isRpg ? 5.5 : 8.5, isOwner, shooterPeerId, isRpg: !!isRpg, mesh: grp });
   }
 
   launchSingleBm21Rocket() {
@@ -11845,7 +11912,7 @@ KK.Game = class Game {
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const rk = this.rockets[i];
       rk.life -= dt;
-      rk.vy -= 26.0 * dt; // realistic artillery arc gravity!
+      rk.vy -= (rk.isRpg ? 8.5 : 26.0) * dt; // flat RPG-7V arc vs artillery arc!
       rk.gx += rk.vx * dt; rk.gy += rk.vy * dt; rk.gz += rk.vz * dt;
       this.world.toLocal(rk.gx, rk.gy, rk.gz, rk.mesh.position);
       rk.mesh.lookAt(rk.mesh.position.x + rk.vx, rk.mesh.position.y + rk.vy, rk.mesh.position.z + rk.vz);
@@ -11853,11 +11920,29 @@ KK.Game = class Game {
 
       const gh = this.world.getTerrainInfo(rk.gx, rk.gz, false).height;
       let cHit = rk.isOwner ? this.cryptids.applyCannonHit(rk.gx, rk.gy, rk.gz, "rocket122", this.audio, 122) : { hit: false }; if (rk.isOwner && !cHit.hit) cHit = this._hitOceanCryptids(rk.gx, rk.gy, rk.gz, 48);
-      if (rk.gy <= gh || cHit.hit || rk.life <= 0) {
+      let fortDirect = false;
+      if (rk.isOwner && this.aiFortress) {
+        for (const inst of this.aiFortress.installations) {
+          if (!inst.dead && Math.hypot(inst.gx - rk.gx, inst.gy - rk.gy, inst.gz - rk.gz) < 12.0) { fortDirect = true; break; }
+        }
+        if (!fortDirect && this.aiFortress.pillboxes) {
+          for (const pb of this.aiFortress.pillboxes) {
+            if (!pb.dead && Math.hypot(pb.gx - rk.gx, pb.gy - rk.gy, pb.gz - rk.gz) < 9.5) { fortDirect = true; break; }
+          }
+        }
+      }
+      if (rk.gy <= gh || cHit.hit || fortDirect || rk.life <= 0) {
         const hitY = Math.max(gh, rk.gy);
         const dPlayer = Math.hypot(rk.gx - this.vehicle.pos.x, rk.gz - this.vehicle.pos.z);
-        this.particles.emitCrashBurst(rk.gx, hitY + 1.8, rk.gz, 4.2, "rock", this.weather.weather);
-        this.particles.emitCrashBurst(rk.gx, hitY + 4.5, rk.gz, 3.2, "sand", this.weather.weather);
+        this.particles.emitCrashBurst(rk.gx, hitY + 1.8, rk.gz, rk.isRpg ? 3.4 : 4.2, "rock", this.weather.weather);
+        this.particles.emitCrashBurst(rk.gx, hitY + 4.5, rk.gz, rk.isRpg ? 2.2 : 3.2, "sand", this.weather.weather);
+        if (rk.isOwner && this.aiFortress && this.aiFortress.applyExplosionAt) {
+          this.aiFortress.applyExplosionAt(rk.gx, hitY, rk.gz, rk.isRpg ? 18.0 : 24.0, rk.isRpg ? 240 : 195, this);
+        }
+        if (rk.isOwner && this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(rk.gx, hitY, rk.gz, 18.0, rk.isRpg ? 240 : 180);
+        if (rk.isOwner && this.townNpcs && this.townNpcs.applyExplosionBlast) {
+          this.townNpcs.applyExplosionBlast(rk.gx, hitY, rk.gz, 16.0, 1.3, this.audio, this.particles, this.ui, this, rk.isRpg ? "RPG-7V HEAT" : "122mm Rocket");
+        }
         if (rk.isOwner && this.gasStations) this.gasStations.checkProjectileHit(rk.gx, hitY, rk.gz, 16.0, this, false);
         if (rk.isOwner) this._applyTreeBallistics(rk.gx, hitY, rk.gz, 180, 15.0, rk.vx, rk.vz);
         if (dPlayer < 950) {
@@ -12432,6 +12517,8 @@ KK.Game = class Game {
         this.planes.updateRadarHUD(this.camera, this, dt, "plane");
       } else if (isShilka && !modalOpen) {
         this.planes.updateRadarHUD(this.camera, this, dt, "shilka");
+      } else if (this.onFoot && this.equippedWeaponId === "igla" && !modalOpen) {
+        this.planes.updateRadarHUD(this.camera, this, dt, "manpads");
       } else {
         this.planes.hideRadarHUD();
       }

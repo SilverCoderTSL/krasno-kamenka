@@ -1700,7 +1700,126 @@ KK.VehicleBuilder = {
     let muzzleY = 0.05;
     let ejectPos = [-0.032, 0.068, 0.12];
 
-    if (weaponId === "makarov") {
+    if (weaponId === "zolotoy_mg3") {
+      muzzleZ = 1.24; muzzleY = 0.058; ejectPos = [-0.042, 0.068, 0.14];
+      // Heavy stamped-steel MG-42/MG-3 receiver + Bakelite/silver-trimmed buttstock!
+      addBox(gunBody, 0.058, 0.125, 0.30, matGun, 0, -0.015, -0.22, 0.06);
+      addBox(gunBody, 0.062, 0.130, 0.028, matChrome, 0, -0.022, -0.37, 0.06); // steel buttplate
+      addBox(gunBody, 0.044, 0.125, 0.056, matBake, 0, -0.058, 0.02, 0.20); // pistol grip
+      addBox(gunBody, 0.072, 0.095, 0.38, matGun, 0, 0.050, 0.16); // chunky receiver
+      addBox(gunBody, 0.076, 0.026, 0.34, matGunLt, 0, 0.106, 0.18); // top feed cover
+      // Iconic long rectangular perforated MG-42/MG-3 barrel jacket + recoil booster cone!
+      addBox(gunBody, 0.062, 0.068, 0.68, matGunLt, 0, 0.056, 0.68);
+      for (let si = 0; si < 6; si++) {
+        addBox(gunBody, 0.066, 0.028, 0.055, matGun, 0, 0.056, 0.42 + si * 0.095); // cooling slots
+      }
+      addCyl(gunBody, 0.022, 0.022, 0.18, 8, matGun, 0, 0.058, 1.08);
+      addCyl(gunBody, 0.036, 0.020, 0.12, 8, matChrome, 0, 0.058, 1.20); // flared recoil booster
+      // Folded heavy bipod legs under shroud
+      for (const bx of [-0.042, 0.042]) {
+        addCyl(gunBody, 0.010, 0.010, 0.44, 6, matGun, bx, -0.012, 0.72);
+      }
+      // Massive 250-round supersoldier twin-drum saddle magazine + exposed brass ammo belt!
+      const magGroup = new THREE.Group();
+      addCyl(magGroup, 0.105, 0.105, 0.082, 14, matGun,  0.115, -0.025, 0.22, 0, 0, Math.PI * 0.5);
+      addCyl(magGroup, 0.105, 0.105, 0.082, 14, matGun, -0.115, -0.025, 0.22, 0, 0, Math.PI * 0.5);
+      addBox(magGroup, 0.16, 0.042, 0.075, matBrass, 0.04, 0.032, 0.22); // gleaming 7.92mm brass belt
+      addBox(magGroup, 0.074, 0.014, 0.30, matRedSh, 0, 0.052, 0.68); // Zolotoy crimson racing stripe
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+
+    } else if (weaponId === "ppsh41") {
+      muzzleZ = 0.78; muzzleY = 0.052; ejectPos = [-0.028, 0.075, 0.16];
+      addBox(gunBody, 0.052, 0.115, 0.30, matWood, 0, -0.025, -0.20, 0.08);
+      addBox(gunBody, 0.044, 0.068, 0.14, matWoodDk, 0, -0.002, -0.02, 0.18);
+      addBox(gunBody, 0.048, 0.064, 0.30, matGun, 0, 0.046, 0.18);
+      addCyl(gunBody, 0.024, 0.026, 0.42, 10, matGunLt, 0, 0.052, 0.52); // perforated shroud
+      addCyl(gunBody, 0.011, 0.011, 0.44, 8, matGun, 0, 0.052, 0.54);
+      // Iconic 71-round circular drum magazine!
+      const magGroup = new THREE.Group();
+      addCyl(magGroup, 0.095, 0.095, 0.056, 14, matGun, 0, -0.065, 0.28, 0, 0, Math.PI * 0.5);
+      addCyl(magGroup, 0.032, 0.032, 0.062, 10, matGunLt, 0, -0.065, 0.28, 0, 0, Math.PI * 0.5);
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+
+    } else if (weaponId === "saiga12") {
+      muzzleZ = 0.88; muzzleY = 0.056; ejectPos = [-0.030, 0.072, 0.16];
+      addBox(gunBody, 0.046, 0.11, 0.28, matGun, 0, -0.018, -0.18, 0.06);
+      addBox(gunBody, 0.040, 0.11, 0.055, matPoly, 0, -0.052, 0.02, 0.24);
+      addBox(gunBody, 0.052, 0.076, 0.30, matGun, 0, 0.044, 0.16);
+      addBox(gunBody, 0.054, 0.066, 0.28, matPoly, 0, 0.044, 0.44); // tactical handguard
+      addCyl(gunBody, 0.018, 0.019, 0.50, 8, matGunLt, 0, 0.056, 0.62); // wide 12G barrel
+      addBox(gunBody, 0.036, 0.042, 0.09, matGun, 0, 0.102, 0.16); // red-dot optic
+      const magGroup = new THREE.Group();
+      addBox(magGroup, 0.042, 0.22, 0.088, matPoly, 0, -0.095, 0.24, 0.10);
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+
+    } else if (weaponId === "asval") {
+      muzzleZ = 0.90; muzzleY = 0.056; ejectPos = [-0.028, 0.070, 0.15];
+      // Skeletonized folding stock
+      addBox(gunBody, 0.036, 0.016, 0.28, matGunLt, 0, 0.018, -0.19);
+      addBox(gunBody, 0.036, 0.016, 0.28, matGunLt, 0, -0.055, -0.19, 0.18);
+      addBox(gunBody, 0.040, 0.105, 0.026, matGun, 0, -0.020, -0.33);
+      addBox(gunBody, 0.038, 0.105, 0.052, matPlum, 0, -0.052, 0.02, 0.22);
+      addBox(gunBody, 0.048, 0.072, 0.28, matGun, 0, 0.044, 0.15);
+      addBox(gunBody, 0.048, 0.060, 0.18, matPlum, 0, 0.042, 0.36);
+      // Thick matte-black integral suppressor barrel!
+      addCyl(gunBody, 0.026, 0.026, 0.56, 10, matGun, 0, 0.056, 0.62);
+      addCyl(gunBody, 0.020, 0.020, 0.22, 8, matGunLt, 0, 0.118, 0.16); // compact optic
+      const magGroup = new THREE.Group();
+      addBox(magGroup, 0.032, 0.16, 0.062, matPlum, 0, -0.072, 0.22, 0.14);
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+
+    } else if (weaponId === "ksvk") {
+      muzzleZ = 1.28; muzzleY = 0.062; ejectPos = [-0.034, 0.074, -0.05];
+      // Heavy bullpup 12.7mm anti-materiel rifle!
+      addBox(gunBody, 0.062, 0.125, 0.56, matPoly, 0, 0.032, 0.04);
+      addBox(gunBody, 0.056, 0.092, 0.36, matGun, 0, 0.046, 0.44);
+      addBox(gunBody, 0.042, 0.115, 0.055, matGun, 0, -0.055, 0.22, 0.20);
+      addCyl(gunBody, 0.020, 0.024, 0.78, 8, matGunLt, 0, 0.062, 0.82); // massive .50 barrel
+      addBox(gunBody, 0.056, 0.044, 0.14, matGun, 0, 0.062, 1.22); // huge baffled muzzle brake
+      // Long sniper scope
+      addCyl(gunBody, 0.024, 0.020, 0.36, 8, matGun, 0, 0.135, 0.24);
+      addCyl(gunBody, 0.028, 0.024, 0.08, 8, matLens, 0, 0.135, 0.42);
+      // Bullpup rear 5-rd 12.7mm mag
+      const magGroup = new THREE.Group();
+      addBox(magGroup, 0.044, 0.16, 0.11, matGunLt, 0, -0.082, -0.10);
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+
+    } else if (weaponId === "rpg7") {
+      muzzleZ = 0.96; muzzleY = 0.075; ejectPos = [0, 0.075, -0.62];
+      // Shoulder-fired steel RPG-7V launch tube + wood heatshield + flared venturi cone + PG-7V warhead!
+      addCyl(gunBody, 0.036, 0.036, 1.22, 10, matGun, 0, 0.075, 0.02);
+      addCyl(gunBody, 0.044, 0.044, 0.44, 10, matWood, 0, 0.075, 0.05); // wood heatshield
+      addCyl(gunBody, 0.062, 0.038, 0.24, 10, matGunLt, 0, 0.075, -0.64); // rear blast funnel
+      addBox(gunBody, 0.038, 0.125, 0.052, matWoodDk, 0, -0.022, 0.24, 0.18); // front pistol grip
+      addBox(gunBody, 0.034, 0.105, 0.048, matGun, 0, -0.018, 0.02, -0.12); // rear grip
+      addBox(gunBody, 0.012, 0.085, 0.014, matGunLt, 0, 0.135, 0.56); // front sight post
+      // Protruding 85mm PG-7V olive-drab warhead
+      const magGroup = new THREE.Group();
+      addCyl(magGroup, 0.068, 0.032, 0.20, 10, matPoly, 0, 0.075, 0.72);
+      addCyl(magGroup, 0.014, 0.068, 0.22, 10, matPoly, 0, 0.075, 0.92);
+      gunBody.add(magGroup);
+      parts.magGroup = magGroup;
+
+    } else if (weaponId === "igla") {
+      muzzleZ = 1.06; muzzleY = 0.078; ejectPos = [0, 0.078, -0.68];
+      // 9K38 Igla-S MANPADS olive-green fiberglass tube + BCU coolant sphere + gripstock + seeker ring!
+      addCyl(gunBody, 0.052, 0.052, 1.56, 12, matPoly, 0, 0.078, 0.12);
+      addCyl(gunBody, 0.068, 0.068, 0.14, 12, matGun, 0, 0.078, 0.94); // nose shock-absorber ring
+      addCyl(gunBody, 0.064, 0.064, 0.12, 12, matGun, 0, 0.078, -0.66); // rear exhaust cap
+      // Iconic under-nose Battery Coolant Unit (BCU) sphere
+      const bcu = new THREE.Mesh(new THREE.SphereGeometry(0.058, 10, 8), matGunLt);
+      bcu.position.set(0, -0.005, 0.72); gunBody.add(bcu);
+      // Launch gripstock & IFF optical sight
+      addBox(gunBody, 0.046, 0.135, 0.085, matGun, 0, -0.028, 0.34, 0.12);
+      addBox(gunBody, 0.075, 0.065, 0.16, matGunLt, 0.062, 0.105, 0.44);
+      addBox(gunBody, 0.022, 0.022, 0.04, matLens, 0.062, 0.105, 0.53);
+
+    } else if (weaponId === "makarov") {
       muzzleZ = 0.31; muzzleY = 0.052; ejectPos = [-0.024, 0.068, 0.12];
       // Lower steel frame + dust cover + rounded trigger guard + trigger + hammer
       addBox(gunBody, 0.036, 0.036, 0.24, matGun, 0, 0.020, 0.12);

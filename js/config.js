@@ -2196,9 +2196,58 @@ KK.WEAPONS = {
     damage: 48, fireInterval: 0.095, magSize: 100, reloadTime: 3.4, range: 260, spread: 0.032, pellets: 1, auto: true,
     caliber: "7.62×54mmR Belt", color: "#262b30",
     desc: "100-round belt-fed general-purpose machine gun. Turns lone couriers into a mobile suppression squad!"
+  },
+  ppsh41: {
+    id: "ppsh41", name: "PPSh-41 Drum SMG", category: "Submachine Gun (900 RPM)",
+    price: 3200, starterAmmo: 142, ammoPack: 71, ammoPrice: 360,
+    damage: 24, fireInterval: 0.068, magSize: 71, reloadTime: 2.3, range: 135, spread: 0.038, pellets: 1, auto: true,
+    caliber: "7.62×25mm Tokarev", color: "#5e3a20",
+    desc: "Legendary 71-round drum Soviet bullet hose. Built for clearing D-Day trenches & ruined houses at 900 RPM!"
+  },
+  saiga12: {
+    id: "saiga12", name: "Saiga-12K Tactical", category: "Semi-Auto 12G Shotgun",
+    price: 5400, starterAmmo: 24, ammoPack: 16, ammoPrice: 320,
+    damage: 21, fireInterval: 0.28, magSize: 8, reloadTime: 2.1, range: 78, spread: 0.068, pellets: 6, auto: false,
+    caliber: "12 Gauge (6 Pellets)", color: "#24282e",
+    desc: "8-round mag-fed semi-auto buckshot shredder — rapid close-quarters firepower for bunkers & cryptids!"
+  },
+  asval: {
+    id: "asval", name: "AS VAL Suppressed", category: "Integrally Suppressed AP",
+    price: 8200, starterAmmo: 60, ammoPack: 40, ammoPrice: 520,
+    damage: 46, fireInterval: 0.092, magSize: 20, reloadTime: 1.9, range: 235, spread: 0.015, pellets: 1, auto: true,
+    caliber: "9×39mm SP-6 AP", color: "#1d2228",
+    desc: "Whisper-quiet Spetsnaz integrally suppressed carbine firing heavy subsonic armor-piercing 9×39mm rounds."
+  },
+  ksvk: {
+    id: "ksvk", name: "KSVK 12.7mm Anti-Materiel", category: "Heavy .50-Cal Sniper",
+    price: 18500, starterAmmo: 15, ammoPack: 10, ammoPrice: 750,
+    damage: 155, fireInterval: 1.25, magSize: 5, reloadTime: 2.8, range: 460, spread: 0.0025, pellets: 1, auto: false,
+    caliber: "12.7×108mm", color: "#2c332d",
+    desc: "Brutal bullpup 12.7mm anti-materiel rifle. Punches through light armor, tires & Bastion-140 pillboxes at 460m!"
+  },
+  rpg7: {
+    id: "rpg7", name: "RPG-7V Anti-Tank", category: "Explosive Rocket Launcher",
+    price: 22000, starterAmmo: 4, ammoPack: 3, ammoPrice: 1200,
+    damage: 240, fireInterval: 1.6, magSize: 1, reloadTime: 2.6, range: 380, spread: 0.012, pellets: 1, auto: false,
+    isRpg: true, caliber: "85mm PG-7V HEAT", color: "#4d3822",
+    desc: "Shoulder-fired 85mm HEAT rocket launcher! Cracks D-Day MG pillboxes, coastal bunkers, BTRs & cryptids!"
+  },
+  igla: {
+    id: "igla", name: "9K38 Igla-S MANPADS", category: "IR-Homing Anti-Air SAM",
+    price: 28500, starterAmmo: 4, ammoPack: 2, ammoPrice: 1650,
+    damage: 210, fireInterval: 1.8, magSize: 1, reloadTime: 2.9, range: 2800, spread: 0.004, pellets: 1, auto: false,
+    isManpads: true, caliber: "72mm IR-SAM", color: "#3b4a32",
+    desc: "Man-Portable Air-Defense System! Press [Shift] to lock Bastion-140 UCAV drones & warplanes, [LMB] to fire IR SAM!"
+  },
+  zolotoy_mg3: {
+    id: "zolotoy_mg3", name: "Zolotoy MG-3/42 'Buzzsaw'", category: "DEV-ONLY Supersoldier GPMG",
+    devOnly: true, price: 0, starterAmmo: 1000, ammoPack: 500, ammoPrice: 0,
+    damage: 62, fireInterval: 0.050, magSize: 250, reloadTime: 2.6, range: 340, spread: 0.022, pellets: 1, auto: true,
+    caliber: "7.92×57mm Heavy", color: "#2b3038",
+    desc: "DEV-EXCLUSIVE (Silver): Oversized Zolotoy-forged MG-42/MG-3 rotary buzzsaw built for power-armored supersoldiers. 1,200 RPM & 250-round twin-drum!"
   }
 };
-KK.WEAPON_ORDER = ["mosin", "makarov", "toz34", "ak74", "ss2_pindad", "svd", "pkm"];
+KK.WEAPON_ORDER = ["mosin", "makarov", "toz34", "ppsh41", "ak74", "saiga12", "ss2_pindad", "asval", "svd", "pkm", "ksvk", "rpg7", "igla", "zolotoy_mg3"];
 
 // v22.0 STAGE 2: 6 Tiered Body Armors for AI Fortress Island Raids (#13)
 KK.BODY_ARMORS = {
