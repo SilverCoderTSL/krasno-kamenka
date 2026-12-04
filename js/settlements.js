@@ -921,7 +921,7 @@ KK.SettlementBuilder = {
     pBoard.position.set(-7.2, 4.8, -4.6); azs.add(pBoard);
     // Gas Station Attendant NPC
     if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
-      const att = KK.VehicleBuilder.buildHumanAvatar("AZS CLERK", th.azsCol);
+      const att = KK.VehicleBuilder.buildHumanAvatar("AZS CLERK", th.azsCol, null, { isNpc: true });
       att.position.set(2.4, 0.16, 2.6); att.rotation.y = Math.PI;
       att.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
       azs.add(att);
@@ -1073,17 +1073,183 @@ KK.SettlementBuilder = {
         this._addWelcomeSign(grp, town, -2, 22, 0, "SAVANNA MARINA • SILVER DIRECTIVE PORT", "#00f0ff");
       }
     } else if (town.biome === "arctic") {
-      let domePos = [-36, 22];
-      for (let bi = 0; bi < 3; bi++) {
-        const raw = [[-36, 22], [38, -28], [-34, -30]][bi];
-        const [ax, az] = this._clearRoadPos(town, raw[0], raw[1], 9, world);
-        if (bi === 0) domePos = [ax, az];
-        const bnk = new THREE.Mesh(new THREE.BoxGeometry(10, 4.2, 8), mats.concrete);
-        bnk.position.set(ax, 2.1, az); bnk.castShadow = true; grp.add(bnk);
+      if (town.decayLevel) {
+        // BLEAK DILAPIDATED POST-SOVIET ARCTIC SETTLEMENTS (Varying Decay Levels 1–3 by Position!)
+        const dl = town.decayLevel;
+        const st = town.decayStyle || "barracks";
+        const matGrime = new THREE.MeshStandardMaterial({ color: dl >= 3 ? 0x3b4046 : 0x525960, roughness: 0.96 });
+        const matSoot  = new THREE.MeshStandardMaterial({ color: 0x262a2e, roughness: 0.98 });
+        const matRustD = new THREE.MeshStandardMaterial({ color: 0x543122, roughness: 0.94, metalness: 0.28 });
+        const matDeadW = new THREE.MeshBasicMaterial({ color: 0x090c10 });
+        const matSnowD = new THREE.MeshStandardMaterial({ color: 0xdce6ef, roughness: 0.88 });
+        const matBoard = new THREE.MeshStandardMaterial({ color: 0x4a3828, roughness: 0.95 });
+        const matDimBulb = new THREE.MeshBasicMaterial({ color: 0xd99b43 });
+
+        // Helper: Build a depressing decaying Soviet panel block / barracks (with optional caved roof, missing corner, boarded/black windows & snowdrifts)
+        const addRuinBlock = (lx, lz, bw, bh, bd, rotY, floors, roofless) => {
+          const [rx, rz] = this._clearRoadPos(town, lx, lz, Math.max(bw, bd) * 0.55, world);
+          const rg = new THREE.Group();
+          rg.position.set(rx, 0, rz); rg.rotation.y = rotY;
+          // Recessed deep foundation skirt so ruins never float on Arctic slopes
+          const sk = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.4, 2.2, bd + 0.4), matSoot);
+          sk.position.y = -0.9; rg.add(sk);
+          const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), matGrime);
+          body.position.y = bh * 0.5; body.castShadow = true; body.receiveShadow = true; rg.add(body);
+          if (!roofless) {
+            const rf = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.5, 0.45, bd + 0.5), matRustD);
+            rf.position.y = bh + 0.15;
+            if (dl >= 2) { rf.rotation.z = 0.08 * (lx < 0 ? 1 : -1); rf.position.y -= 0.35; }
+            rg.add(rf);
+          } else {
+            // Jagged broken parapet walls on roofless skeletal ruins + snowdrift choking the interior
+            for (const sz of [-bd * 0.48, bd * 0.48]) {
+              const par = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.68, 1.3, 0.35), matGrime);
+              par.position.set(bw * 0.12, bh + 0.55, sz); rg.add(par);
+            }
+          }
+          // Pitch-black shattered windows & crooked wooden boards (almost no living light!)
+          for (let fl = 0; fl < floors; fl++) {
+            const wy = 2.0 + fl * 2.8;
+            if (wy > bh - 0.8) break;
+            for (let wx = -bw * 0.36; wx <= bw * 0.36; wx += 3.1) {
+              const isOneLit = (dl === 1 && fl === 1 && Math.abs(wx) < 1.6) || (st === "monotown" && fl === 2 && wx > 2 && wx < 4);
+              const wM = new THREE.Mesh(new THREE.BoxGeometry(1.45, 1.35, 0.18), isOneLit ? matDimBulb : matDeadW);
+              wM.position.set(wx, wy, bd * 0.5 + 0.04); rg.add(wM);
+              if (isOneLit) animList.push({ type: "blink", mesh: wM });
+              if (!isOneLit && ((Math.round(wx) + fl) % 3 === 0)) {
+                const brd = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.28, 0.24), matBoard);
+                brd.position.set(wx, wy, bd * 0.5 + 0.09); brd.rotation.z = 0.22; rg.add(brd);
+              }
+            }
+          }
+          // Snowdrift banked up against the bleak concrete wall
+          const dr = new THREE.Mesh(new THREE.SphereGeometry(bw * 0.32, 8, 6), matSnowD);
+          dr.scale.set(1.4, 0.42, 0.85); dr.position.set(0, 0.45, bd * 0.52); rg.add(dr);
+          grp.add(rg);
+        };
+
+        // Leaning crooked utility/telegraph poles
+        for (const [px, pz, tilt] of [[-28, 22, 0.18], [26, -24, -0.22], [-18, -32, 0.14]]) {
+          const [ux, uz] = this._clearRoadPos(town, px, pz, 3.0, world);
+          const pg = new THREE.Group(); pg.position.set(ux, 0, uz); pg.rotation.z = tilt;
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 7.6, 6), matBoard);
+          p.position.y = 3.8; pg.add(p);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(2.2, 0.14, 0.14), matBoard);
+          arm.position.y = 6.9; pg.add(arm);
+          grp.add(pg);
+        }
+
+        if (st === "coal") {
+          addRuinBlock(-38, -30, 18, 9.2, 8.5, 0.12, 3, false);
+          addRuinBlock(38, 26, 15, 6.4, 8.0, -0.25, 2, false);
+          // Frozen Coal Tipple Hopper & Dead Brick Boiler Smokestack
+          const [hx, hz] = this._clearRoadPos(town, 36, -32, 10, world);
+          const hop = new THREE.Mesh(new THREE.BoxGeometry(10, 8.5, 8), matRustD);
+          hop.position.set(hx, 4.25, hz); hop.castShadow = true; grp.add(hop);
+          const slag = new THREE.Mesh(new THREE.ConeGeometry(8.5, 5.2, 8), matSoot);
+          slag.position.set(hx - 10, 2.6, hz + 3); grp.add(slag);
+          const stk = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.9, 24, 10), matSoot);
+          stk.position.set(hx + 7, 12, hz - 3); grp.add(stk);
+        } else if (st === "barracks") {
+          addRuinBlock(-38, -28, 20, 4.6, 7.5, 0.08, 1, false);
+          addRuinBlock(38, -26, 19, 4.4, 7.5, -0.15, 1, true);
+          addRuinBlock(-34, 30, 14, 4.2, 6.8, 0.35, 1, false);
+          // Overhead Rusted District Heating Pipes on Concrete Stilts
+          const [px, pz] = this._clearRoadPos(town, 28, 30, 8, world);
+          const pipe = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 24, 8), matRustD);
+          pipe.rotation.z = Math.PI * 0.5; pipe.position.set(px, 3.8, pz); grp.add(pipe);
+          for (const sx of [-9, 0, 9]) {
+            const stilt = new THREE.Mesh(new THREE.BoxGeometry(0.55, 4.0, 0.55), matGrime);
+            stilt.position.set(px + sx, 2.0, pz); grp.add(stilt);
+          }
+        } else if (st === "fishing") {
+          addRuinBlock(-36, -28, 11, 3.8, 6.5, 0.22, 1, false);
+          addRuinBlock(34, -26, 10, 3.6, 6.0, -0.35, 1, true);
+          // Beached Rusted Fishing Trawler Carcass listing 22° in the snow!
+          const [bx, bz] = this._clearRoadPos(town, 34, 28, 11, world);
+          const trawler = new THREE.Group();
+          trawler.position.set(bx, 1.2, bz); trawler.rotation.set(0.08, 0.55, 0.36);
+          const hull = new THREE.Mesh(new THREE.BoxGeometry(15.5, 3.0, 5.4), matRustD);
+          hull.castShadow = true; trawler.add(hull);
+          const cabin = new THREE.Mesh(new THREE.BoxGeometry(3.8, 3.2, 3.6), matGrime);
+          cabin.position.set(-3.2, 2.8, 0); trawler.add(cabin);
+          const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.18, 7.5, 6), matSoot);
+          mast.position.set(2.5, 4.5, 0); trawler.add(mast);
+          grp.add(trawler);
+        } else if (st === "gulag") {
+          addRuinBlock(-38, -26, 20, 4.2, 7.4, 0.05, 1, true);
+          addRuinBlock(36, 28, 18, 3.8, 7.0, -0.18, 1, true);
+          // Two Collapsing Leaning Wooden Guard Watchtowers!
+          for (const [tx, tz, tl] of [[38, -30, 0.24], [-36, 30, -0.20]]) {
+            const [wx, wz] = this._clearRoadPos(town, tx, tz, 6.5, world);
+            const wt = new THREE.Group(); wt.position.set(wx, 0, wz); wt.rotation.z = tl;
+            for (const [lx, lz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) {
+              const p = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 9.5, 6), matBoard);
+              p.position.set(lx, 4.75, lz); wt.add(p);
+            }
+            const cab = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.4, 4.2), matBoard);
+            cab.position.y = 10.2; wt.add(cab);
+            const roof = new THREE.Mesh(new THREE.ConeGeometry(3.4, 1.8, 4), matRustD);
+            roof.rotation.y = Math.PI * 0.25; roof.position.set(0.4, 12.0, 0); roof.rotation.z = 0.25; wt.add(roof);
+            grp.add(wt);
+          }
+        } else if (st === "monotown") {
+          // Towering Skeletal 5-Story Brutalist Ghost Apartments!
+          addRuinBlock(-40, -32, 22, 15.2, 9.5, 0.08, 5, true);
+          addRuinBlock(40, -30, 20, 14.0, 9.2, -0.14, 4, false);
+          addRuinBlock(-36, 32, 18, 11.8, 8.8, 0.22, 4, true);
+          // Rusted, Snow-Buried Soviet Ferris Wheel Skeleton!
+          const [fx, fz] = this._clearRoadPos(town, 36, 28, 10, world);
+          const fw = new THREE.Group(); fw.position.set(fx, 0, fz); fw.rotation.y = 0.4;
+          for (const sx of [-3.5, 3.5]) {
+            const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 14.5, 6), matRustD);
+            leg.position.set(sx, 7.0, 0); leg.rotation.z = sx > 0 ? 0.24 : -0.24; fw.add(leg);
+          }
+          const wheel = new THREE.Mesh(new THREE.TorusGeometry(7.2, 0.28, 6, 18), matRustD);
+          wheel.position.y = 12.2; fw.add(wheel);
+          for (let sp = 0; sp < 6; sp++) {
+            const spoke = new THREE.Mesh(new THREE.BoxGeometry(14.2, 0.16, 0.16), matSoot);
+            spoke.position.y = 12.2; spoke.rotation.z = (sp / 6) * Math.PI; fw.add(spoke);
+          }
+          grp.add(fw);
+        } else if (st === "siding") {
+          addRuinBlock(-36, -28, 14, 4.6, 7.2, 0.12, 1, false);
+          // Derailed Soviet Freight Boxcars Buried in Snow!
+          for (let ci = 0; ci < 2; ci++) {
+            const [bx, bz] = this._clearRoadPos(town, 34 + ci * 4, -26 + ci * 14, 8, world);
+            const car = new THREE.Group();
+            car.position.set(bx, 1.35, bz); car.rotation.set(0.06, 0.3 + ci * 0.45, ci === 0 ? 0.22 : -0.16);
+            const box = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.1, 11.5), ci === 0 ? matRustD : matGrime);
+            box.castShadow = true; car.add(box);
+            grp.add(car);
+          }
+          // Cracked Concrete Water Tower Listing Sideways!
+          const [tx, tz] = this._clearRoadPos(town, -34, 30, 7, world);
+          const wt = new THREE.Group(); wt.position.set(tx, 0, tz); wt.rotation.z = 0.14;
+          const col = new THREE.Mesh(new THREE.CylinderGeometry(2.0, 2.6, 12, 10), matGrime);
+          col.position.y = 6.0; wt.add(col);
+          const tnk = new THREE.Mesh(new THREE.CylinderGeometry(3.6, 3.4, 4.5, 10), matRustD);
+          tnk.position.y = 13.8; wt.add(tnk);
+          grp.add(wt);
+        }
+
+        const decaySub = dl >= 3
+          ? "ABANDONED ARCTIC RUINS • ZERO EVACUATION"
+          : (dl === 2 ? "CONDEMNED SECTOR • SEVERNYY PERMAFROST" : "FROZEN SYNDICATE • DECAYING MONOTOWN");
+        this._addWelcomeSign(grp, town, -2, 22, 0, decaySub, dl >= 3 ? "#94a3b8" : "#64748b");
+      } else {
+        let domePos = [-36, 22];
+        for (let bi = 0; bi < 3; bi++) {
+          const raw = [[-36, 22], [38, -28], [-34, -30]][bi];
+          const [ax, az] = this._clearRoadPos(town, raw[0], raw[1], 9, world);
+          if (bi === 0) domePos = [ax, az];
+          const bnk = new THREE.Mesh(new THREE.BoxGeometry(10, 4.2, 8), mats.concrete);
+          bnk.position.set(ax, 2.1, az); bnk.castShadow = true; grp.add(bnk);
+        }
+        const dome = new THREE.Mesh(new THREE.SphereGeometry(5.8, 14, 10), mats.whiteDome);
+        dome.position.set(domePos[0], 6.2, domePos[1]); grp.add(dome);
+        this._addWelcomeSign(grp, town, -2, 22, 0, "FROZEN SYNDICATE • ARCTIC PROVING GROUND", "#8ecae6");
       }
-      const dome = new THREE.Mesh(new THREE.SphereGeometry(5.8, 14, 10), mats.whiteDome);
-      dome.position.set(domePos[0], 6.2, domePos[1]); grp.add(dome);
-      this._addWelcomeSign(grp, town, -2, 22, 0, "FROZEN SYNDICATE • ARCTIC PROVING GROUND", "#8ecae6");
     } else if (town.biome === "radioactive") {
       for (const raw of [[-32, 22], [36, 20], [-36, -28]]) {
         const [rx, rz] = this._clearRoadPos(town, raw[0], raw[1], 8.5, world);
@@ -1210,7 +1376,7 @@ KK.SettlementBuilder = {
     mSign.rotation.y = Math.PI; mSign.position.set(0, 4.95, -4.9); motelGrp.add(mSign);
     // Receptionist NPC on the motel porch facing the plaza
     if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
-      const clerk = KK.VehicleBuilder.buildHumanAvatar("MOTEL DESK", th.clerkCol);
+      const clerk = KK.VehicleBuilder.buildHumanAvatar("MOTEL DESK", th.clerkCol, null, { isNpc: true });
       clerk.position.set(-3.5, 0.16, -4.35);
       clerk.rotation.y = Math.PI;
       clerk.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });

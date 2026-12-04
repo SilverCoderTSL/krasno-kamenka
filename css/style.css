@@ -1726,14 +1726,27 @@ body:has(#sea-threat-banner:not(.hidden)) #surreal-echo-banner {
 
 
 /* ============================================================================
-   PRODUCTION PERFORMANCE: Low-spec backdrop-filter kill, Boot Loader & F3 Perf HUD
+   PRODUCTION PERFORMANCE: Eliminate live WebGL backdrop-filter compositor stalls,
+   Boot Loader & F3 Perf HUD
    ============================================================================ */
+#hud *,
+#hud *::before,
+#hud *::after,
+.hud-panel,
+.quick-controls-dock,
+.quick-controls-popover,
+.plane-controls-card,
+#boat-helm-hud,
+#sea-threat-banner,
+#modal-overlay,
 body.gfx-low *,
 body.gfx-low *::before,
 body.gfx-low *::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
+.hud-panel { background: rgba(10, 15, 22, 0.88); }
+.cpm-svg { filter: none !important; }
 
 .kk-boot-loader {
   position: fixed;
@@ -1883,6 +1896,255 @@ body.gfx-low *::after {
   border-color: #00f5ff;
   transform: translate(-50%, -132%) scale(1.08);
   z-index: 6;
+}
+
+/* ============================================================================
+   GARAGE v25.5 OVERHAUL — PERSISTENT SERVICE STRIP, QUICK-PART PILLS,
+   DEALERSHIP FILTERS & LIVE 3D PAINT / RIMS / STANCE STUDIO
+   ============================================================================ */
+.garage-service-strip {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 8px 12px;
+  background: linear-gradient(135deg, rgba(16, 26, 38, 0.96), rgba(10, 17, 26, 0.96));
+  border: 1px solid rgba(0, 229, 255, 0.28);
+  border-radius: 9px;
+  padding: 8px 12px;
+  margin-bottom: 11px;
+}
+.garage-rig-summary {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  flex-wrap: wrap;
+  font-size: 12px;
+}
+.garage-rig-summary strong {
+  color: #00e5ff;
+  font-size: 13.5px;
+  letter-spacing: 0.3px;
+}
+.garage-service-actions {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 6px;
+}
+.garage-filter-bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  background: rgba(14, 22, 33, 0.88);
+  border: 1px solid #26394d;
+  border-radius: 8px;
+  padding: 8px 10px;
+  margin-bottom: 10px;
+}
+.garage-filter-bar .admin-search {
+  margin: 0;
+  min-width: 190px;
+  flex: 1 1 200px;
+  max-width: 290px;
+}
+.garage-filter-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.bp-quick-pills {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  margin-top: 8px;
+}
+.bp-pill {
+  background: rgba(14, 24, 36, 0.92);
+  border: 1px solid #2b4158;
+  color: #cbd5e1;
+  padding: 4px 8px;
+  border-radius: 6px;
+  font-family: monospace;
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  transition: border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
+}
+.bp-pill:hover {
+  border-color: #00e5ff;
+  color: #fff;
+}
+.bp-pill.active {
+  background: rgba(0, 109, 119, 0.55);
+  border-color: #00f5ff;
+  color: #fff;
+  box-shadow: 0 0 8px rgba(0, 229, 255, 0.25);
+}
+.bp-pill.warn { border-color: rgba(255, 209, 102, 0.7); }
+.bp-pill.crit { border-color: rgba(255, 59, 92, 0.85); color: #ffb3c1; }
+
+.cosmetics-layout {
+  display: grid;
+  grid-template-columns: minmax(360px, 1.08fr) minmax(320px, 1fr);
+  gap: 14px;
+  align-items: start;
+}
+@media (max-width: 920px) {
+  .cosmetics-layout { grid-template-columns: 1fr; }
+}
+.cosmetics-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  max-height: 540px;
+  overflow-y: auto;
+  padding-right: 4px;
+}
+.cos-card {
+  background: #141e29;
+  border: 1px solid #293c50;
+  border-radius: 9px;
+  padding: 10px 12px;
+}
+.cos-card-title {
+  font-family: monospace;
+  font-size: 11px;
+  font-weight: 900;
+  color: #00e5ff;
+  letter-spacing: 0.7px;
+  margin-bottom: 8px;
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+}
+.swatch-row {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+  align-items: center;
+}
+.color-swatch {
+  width: 24px;
+  height: 24px;
+  border-radius: 6px;
+  border: 2px solid rgba(255, 255, 255, 0.18);
+  cursor: pointer;
+  transition: transform 0.12s ease, border-color 0.12s ease;
+}
+.color-swatch:hover {
+  transform: scale(1.14);
+  border-color: #fff;
+}
+.color-swatch.active {
+  border-color: #00f5ff;
+  box-shadow: 0 0 0 2px rgba(0, 229, 255, 0.35);
+}
+.finish-grid {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+.finish-chip {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  background: #0e1620;
+  border: 1px solid #26394c;
+  border-radius: 7px;
+  padding: 6px 8px;
+  color: #cbd8e6;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease, transform 0.12s ease;
+}
+.finish-chip:hover {
+  border-color: #00e5ff;
+  color: #fff;
+  transform: translateY(-1px);
+}
+.finish-chip.active {
+  background: rgba(0, 109, 119, 0.45);
+  border-color: #00f5ff;
+  color: #fff;
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.25);
+}
+.finish-lbl {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+.finish-orb {
+  width: 16px;
+  height: 16px;
+  border-radius: 50%;
+  flex-shrink: 0;
+  border: 1px solid rgba(255, 255, 255, 0.28);
+}
+.finish-orb-gloss {
+  background: radial-gradient(circle at 30% 28%, #ffffff 0%, #7dd3fc 24%, #1d4ed8 65%, #0c1f5c 100%);
+}
+.finish-orb-matte {
+  background: linear-gradient(145deg, #525d6b 0%, #374151 100%);
+  border-color: rgba(255, 255, 255, 0.14);
+}
+.finish-orb-satin {
+  background: radial-gradient(circle at 35% 32%, #94a3b8 0%, #475569 55%, #1e293b 100%);
+}
+.finish-orb-metallic {
+  background: radial-gradient(circle at 32% 28%, #fff7d6 0%, #93c5fd 30%, #334155 72%, #0f172a 100%);
+}
+.finish-orb-chrome {
+  background: linear-gradient(135deg, #ffffff 0%, #d8e6f5 28%, #334155 50%, #f8fafc 68%, #64748b 100%);
+}
+.finish-orb-brushed {
+  background: repeating-linear-gradient(0deg, #cbd5e1 0px, #94a3b8 1px, #e2e8f0 2px, #64748b 3px);
+}
+.finish-orb-pearlescent {
+  background: linear-gradient(135deg, #00f5d4 0%, #3b82f6 42%, #a855f7 74%, #f472b6 100%);
+}
+.finish-orb-carbon {
+  background: repeating-linear-gradient(45deg, #111827 0px, #111827 2px, #4b5563 2px, #4b5563 4px);
+}
+.finish-orb-rusted {
+  background: radial-gradient(circle at 35% 35%, #b45309 0%, #7c2d12 58%, #451a03 100%);
+}
+.rim-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(118px, 1fr));
+  gap: 6px;
+  max-height: 175px;
+  overflow-y: auto;
+  padding-right: 3px;
+}
+.rim-chip {
+  background: #0f1720;
+  border: 1px solid #293c50;
+  color: #cbd5e1;
+  border-radius: 6px;
+  padding: 6px 8px;
+  font-size: 11px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: border-color 0.12s ease, background 0.12s ease;
+}
+.rim-chip:hover {
+  border-color: #00e5ff;
+  color: #fff;
+}
+.rim-chip.active {
+  background: rgba(0, 109, 119, 0.45);
+  border-color: #00f5ff;
+  color: #fff;
 }
 .gx-hover-tip {
   display: none;

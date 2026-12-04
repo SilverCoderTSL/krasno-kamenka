@@ -5,7 +5,8 @@ window.KK = window.KK || {};
 
 KK.Game = class Game {
   constructor() {
-    this.money = 18000;
+    this.money = 25000;
+    this._lastReliefGrantMs = 0;
     this.ownedVehicles = { uaz452: KK.createDefaultVehicleState("uaz452") };
     this.activeVehicleId = "uaz452";
     this.stats = { deliveries: 0, distanceKm: 0.0 };
@@ -39,6 +40,8 @@ KK.Game = class Game {
     this._lastTurretYawForWhine = 0;
     this._turretWhineCd = 0;
     this.tutorialComplete = false;
+    this.seenTutorialTips = {};
+    this.tipsEnabled = true;
     this._loadProgress();
 
     this.canvas = document.getElementById("game-canvas");
@@ -222,6 +225,8 @@ KK.Game = class Game {
     this.cryptids = new KK.CryptidManager(this.scene, this.world);
     this.oceanCryptids = KK.OceanCryptidManager ? new KK.OceanCryptidManager(this.scene, this.world) : null;
     this.savannaMechas = KK.SavannaMechaManager ? new KK.SavannaMechaManager(this.scene, this.world) : null;
+    this.aiFortress = KK.AiFortressSystem ? new KK.AiFortressSystem(this.scene, this.world) : null;
+    this.northIslands = KK.NorthIslandsManager ? new KK.NorthIslandsManager(this.scene, this.world) : null;
     if (this.world && this.world.updateGpLeaderboard) this.world.updateGpLeaderboard(this.gpTop5, "RED — WAIT FOR GREEN");
     this.hazards = new KK.HazardManager(this.scene, this.world);
     this.fatApeFarm = new KK.FatApeFarm(this.scene, this.world);
@@ -445,6 +450,9 @@ KK.Game = class Game {
           const pz = this.vehicle ? this.vehicle.pos.z : 0;
           this.savannaMechas.applySyncState(snap.mecha, this.audio, this.particles, this.ui, px, pz);
         }
+        if (snap.fortress && !this.network.isHost && this.aiFortress) {
+          this.aiFortress.applySyncState(snap.fortress, this);
+        }
         if ((snap.tornado || snap.hurricane !== undefined) && !this.network.isHost && this.hazards) {
           this.hazards.applySyncState(snap.tornado || null, snap.hurricane);
         }
@@ -470,6 +478,21 @@ KK.Game = class Game {
           const px = ab ? ab.gx : (this.vehicle ? this.vehicle.pos.x : 0);
           const pz = ab ? ab.gz : (this.vehicle ? this.vehicle.pos.z : 0);
           this.savannaMechas.applySyncState(msg.data, this.audio, this.particles, this.ui, px, pz);
+        }
+      },
+      onFortressSync: (msg) => {
+        if (!this.network.isHost && msg.data && this.aiFortress) {
+          this.aiFortress.applySyncState(msg.data, this);
+        }
+      },
+      onFortressHit: (msg) => {
+        if (this.network.isHost && this.aiFortress && msg.targetId) {
+          this.aiFortress.damageTarget(msg.targetId, Number(msg.dmg) || 40, this, true);
+        }
+      },
+      onFortressClaim: (msg) => {
+        if (this.aiFortress) {
+          this.aiFortress._applyGoldClaim(this, msg.callsign || "ALLY RAIDER", true);
         }
       },
       onArmorHitAck: (msg) => {
@@ -519,7 +542,14 @@ KK.Game = class Game {
           }
         } else if (!this.onFoot && this.vehicle && this.vehicle.applyExternalImpulse) {
           this.vehicle.applyExternalImpulse(msg.vx || 0, msg.vy || 1.5, msg.vz || 0, msg.torque || 2.0);
-          if (this.audio) this.audio.playImpact(0.65);
+          if (this.audio && this.audio.playCrash) {
+            const bumpMag = Math.hypot(msg.vx || 0, msg.vz || 0);
+            this.audio.playCrash(Math.min(1.0, Math.max(0.45, bumpMag / 16)), "player", {
+              isHeavy: !!(this.vehicle.spec && this.vehicle.spec.massKg > 5500)
+            });
+          } else if (this.audio) {
+            this.audio.playImpact(0.65);
+          }
         }
       },
       onHazardEvent: (msg) => {
@@ -630,11 +660,13 @@ KK.Game = class Game {
         this._spawnTracerBeam(msg.x0, msg.y0, msg.z0, msg.x1, msg.y1, msg.z1, cal >= 35 ? 0xff9f1c : 0xffd166, cal >= 35 ? 0.11 : 0.05);
         const lp = this._getLiveListenerPos();
         const d = Math.hypot((msg.x0 || 0) - lp.x, (msg.z0 || 0) - lp.z);
-        if (d < 820) {
-          if (cal >= 35 && this.audio.play40mmAutoKanone) this.audio.play40mmAutoKanone();
-          else if (cal >= 20 && this.audio.playShilka23mm) this.audio.playShilka23mm();
-          else if (this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(cal, d);
-          else this.audio.playKPVTShot(cal);
+        if (d < 920) {
+          if (cal >= 35 && this.audio.play40mmAutoKanone) this.audio.play40mmAutoKanone(d);
+          else if (cal >= 26 && this.audio.playKPVTShot) this.audio.playKPVTShot(cal, d);
+          else if (cal >= 20 && this.audio.playShilka23mm) this.audio.playShilka23mm(d);
+          else if (cal >= 12 && cal < 16 && this.audio.playKPVTShot) this.audio.playKPVTShot(cal, d);
+          else if (this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(cal, d, msg.wid || null);
+          else this.audio.playKPVTShot(cal, d);
         }
         if (msg.peerId && this.network && this.network.remotePlayers) {
           const shooterRp = this.network.remotePlayers.get(msg.peerId);
@@ -686,9 +718,9 @@ KK.Game = class Game {
         this._spawnTracerBeam(msg.x0, msg.y0, msg.z0, msg.x1, msg.y1, msg.z1, col, cal >= 140 ? 0.22 : 0.14);
         const lp = this._getLiveListenerPos();
         const d = Math.hypot((msg.x0 || 0) - lp.x, (msg.z0 || 0) - lp.z);
-        if (d < 1200) {
-          if (cal >= 140 && this.audio.play140mmEtcBlast) this.audio.play140mmEtcBlast();
-          else this.audio.playTank125mmBlast(cal);
+        if (d < 1300) {
+          if (cal >= 140 && this.audio.play140mmEtcBlast) this.audio.play140mmEtcBlast(d);
+          else this.audio.playTank125mmBlast(cal, d);
           const dImp = Math.hypot((msg.x1 || 0) - lp.x, (msg.z1 || 0) - lp.z);
           if (dImp < 160 && this.audio.playShellWhistle) this.audio.playShellWhistle(cal);
           this.cameraShake = Math.max(this.cameraShake, Math.max(0, 1 - d / 420) * 0.65);
@@ -762,7 +794,14 @@ KK.Game = class Game {
       },
       onVehicleRam: (msg) => {
         this.vehicle.applyExternalImpulse(msg.dvx || 0, msg.dvy || 0, msg.dvz || 0, msg.spin || 0);
-        this.audio.playImpact(0.95);
+        if (this.audio && this.audio.playCrash) {
+          const ramMag = Math.hypot(msg.dvx || 0, msg.dvz || 0);
+          this.audio.playCrash(Math.min(1.0, Math.max(0.68, ramMag / 15)), "player", {
+            isHeavy: !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.massKg > 5500)
+          });
+        } else if (this.audio) {
+          this.audio.playImpact(0.95);
+        }
         this.particles.emitCrashBurst(this.vehicle.pos.x, this.vehicle.pos.y + 0.6, this.vehicle.pos.z, 1.0, "rock", this.weather.weather);
         this.ui.toast(`SMASH!! ${msg.callsign || "A LAN driver"} RAMMED YOUR RIG!`, true);
       },
@@ -1091,9 +1130,68 @@ KK.Game = class Game {
     this._tutDmgTriggered = false;
     this._tutTipShown = false;
     this._tutQueue = [];
+    this._cachedTutKey = null;
     try { localStorage.removeItem("kk_tutorial_skipped_v1"); } catch (_) {}
+    // Safely return player to ground rig at Kamenka-Central HQ
+    if (this.planes && this.planes.activePlane) this.planes.activePlane = null;
+    if (this.boats && this.boats.activeBoat) this.boats.activeBoat = null;
+    this.walkingOnBoat = null;
+    this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.onFoot = false;
+    if (this.localAvatar) this.localAvatar.visible = false;
+    this.activeContract = null;
+    this.activeConvoyId = null;
+    if (this.vehicle) {
+      this.vehicle.cargoCount = 0;
+      if (this.vehicleRig) this.vehicleRig.setCargoVisual(0, "standard", true);
+      const hq = KK.TOWNS[0];
+      const sx = hq ? hq.x : 0;
+      const sz = hq ? (hq.z + 18) : 18;
+      const sy = this.world.getTerrainInfo(sx, sz, true).height;
+      this.vehicle.pos.set(sx, sy + 1.35, sz);
+      this.vehicle.vel.set(0, 0, 0);
+      this.vehicle.angVel.set(0, 0, 0);
+      this.vehicle.quat.set(0, 0, 0, 1);
+      this.world.updateChunks(sx, sz, true);
+    }
+    if (this.ui) this.ui.contractFilter = "all";
     this._saveProgress(false);
-    this.ui.toast("HQ Tutorial restarted!");
+    this.ui.toast("HQ Tutorial restarted at Kamenka-Central HQ!");
+  }
+
+  _completeTutorialStep4() {
+    if (this.tutorialComplete || this.tutorialStep !== 4) return;
+    this.tutorialComplete = true;
+    this.tutorialStep = 99;
+    if (this._tutArrow) this._tutArrow.visible = false;
+    this._saveProgress(true);
+    this.showTutorialDialog([
+      "* Look at you — a certified Oblast courier. All 31 towns, contracts, ports, airstrips, and dealerships are now unlocked.",
+      "* This archipelago is 200 × 200 km: Zolotoy City megacity, Ostrov Tropika, Site-140, Ocean Ports (drive-on barges & hovercraft), Airstrips (jets & VTOLs), and Town Armories (firearms & armor).",
+      "* Keep an eye on the Militsiya if you cause trouble, and check [O] Options → Field Manual anytime for full driving, flight, naval, and combat guides.",
+      "* Oh, and one last thing: if the trees start blaring sirens, the ocean starts glowing, or something massive moves near Mt. Vulkan — don't stop to say hi. Good luck out there, comrade."
+    ]);
+  }
+
+  showContextualTip(tipId, title, lines) {
+    if (!this.tipsEnabled || !this.tutorialComplete) return;
+    if (!this.seenTutorialTips) this.seenTutorialTips = {};
+    if (this.seenTutorialTips[tipId]) return;
+    const box = document.getElementById("tutorial-box");
+    if (box && !box.classList.contains("hidden")) return; // Don't clobber an active dialog
+    this.seenTutorialTips[tipId] = true;
+    this._saveProgress(false);
+    const objEl = document.getElementById("tutorial-obj");
+    if (objEl) objEl.textContent = title;
+    this.showTutorialDialog(Array.isArray(lines) ? lines : [String(lines)]);
+  }
+
+  resetContextualTips() {
+    this.seenTutorialTips = {};
+    this.tipsEnabled = true;
+    this._saveProgress(false);
+    if (this.ui) this.ui.toast("Contextual Field Tips reset — first-time tips will appear again!");
   }
 
   _updateTutorial(dt) {
@@ -1118,14 +1216,14 @@ KK.Game = class Game {
       if (this.vehicle) this.vehicle.tutorialSensitiveDmg = true;
       this.showTutorialDialog([
         "* Welcome to Krasno-Kamenka Oblast, rookie! I'm the guy who coded this place, so if a bridge eats your axle, legally it's a 'feature.'",
-        "* First things first: your engine's already idling — use [WASD] to drive, [SPACE] for handbrake, [C] to swap cameras, and [I] anytime to kill/crank the ignition.",
-        "* See that HQ Warehouse with the obnoxiously large bouncing arrow? Pull up and hit [F] — your main interact key — to grab your first job."
+        "* Your engine's already idling: [WASD] drives, [SPACE] handbrake, [V] cycles 2H/4H/4L, [C] swaps cameras, [I] kills/cranks ignition, and [Shift+F] force-exits anytime.",
+        "* See that HQ Cargo Warehouse with the bouncing arrow? Pull into the bay and hit [F] — your main interact key — to grab your first contract."
       ]);
     }
     if (this.tutorialStep === 2 && !this._tutTipShown && this.vehicle && Math.hypot(this.vehicle.pos.x, this.vehicle.pos.z) > 120) {
       this._tutTipShown = true;
       this.showTutorialDialog([
-        "* Couple of road rules out here: mud will happily swallow stock tires, and old wooden bridges WILL snap if you're too heavy or too fast.",
+        "* Couple of road rules out here: mud will swallow stock tires (try [V] for 4L and [2]/[3] for diff locks), and old wooden bridges WILL snap if you're too heavy or too fast.",
         "* Drive smart, watch your temp gauge, and try not to kiss any boulders."
       ]);
     }
@@ -1135,23 +1233,27 @@ KK.Game = class Game {
     if (this._tutArrow) {
       let ax = null, az = null;
       const objEl = document.getElementById("tutorial-obj");
+      const tHQ = KK.TOWNS[0];
+      const tE = KK.TOWNS[1];
       if (this.tutorialStep === 1) {
-        ax = -18; az = -16;
-        if (objEl) objEl.textContent = "STEP 1/4: Drive to HQ Warehouse & press [F]";
+        ax = (tHQ && tHQ.dockX !== undefined) ? tHQ.dockX : -56;
+        az = (tHQ && tHQ.dockZ !== undefined) ? tHQ.dockZ : 0;
+        if (objEl) objEl.textContent = "STEP 1/4: Drive to HQ Cargo Warehouse & press [F]";
       } else if (this.tutorialStep === 2) {
-        ax = 1350; az = 180;
-        if (objEl) objEl.textContent = "STEP 2/4: Follow PURPLE GPS to Outpost East";
+        ax = (tE && tE.dockX !== undefined) ? tE.dockX : 1350;
+        az = (tE && tE.dockZ !== undefined) ? tE.dockZ : 180;
+        if (objEl) objEl.textContent = "STEP 2/4: Follow PURPLE GPS to Outpost East Warehouse";
       } else if (this.tutorialStep === 3) {
-        ax = 1350; az = 180;
-        if (objEl) objEl.textContent = "STEP 3/4: Exit [F] -> Front Hood [F] -> Deliver";
+        ax = (tE && tE.dockX !== undefined) ? tE.dockX : 1350;
+        az = (tE && tE.dockZ !== undefined) ? tE.dockZ : 180;
+        if (objEl) objEl.textContent = "STEP 3/4: Exit [Shift+F] → Engine Bay [F] → Deliver";
       } else if (this.tutorialStep === 4) {
-        const tE = KK.TOWNS[1];
         ax = (tE && tE.garageX !== undefined) ? tE.garageX : 1325;
         az = (tE && tE.garageZ !== undefined) ? tE.garageZ : 165;
-        if (objEl) objEl.textContent = "STEP 4/4: Open Garage [F] → Tab 2 (2D Blueprint) → TIRES & PSI → Buy Tires!";
+        if (objEl) objEl.textContent = "STEP 4/4: Open Garage [F] → Tab 2 (3D X-Ray) → TIRES & PSI → Buy Tires!";
       }
       if (ax !== null) {
-        const tutKey = `${ax},${az}`;
+        const tutKey = `${Math.round(ax)},${Math.round(az)}`;
         if (tutKey !== this._cachedTutKey) {
           this._cachedTutKey = tutKey;
           this._cachedTutY = this.world.getTerrainInfo(ax, az, false).height;
@@ -1171,11 +1273,18 @@ KK.Game = class Game {
     if (this._tutDmgTriggered || this.tutorialComplete) return;
     this._tutDmgTriggered = true;
     this.tutorialStep = 3;
-    if (this.vehicle) this.vehicle.tutorialSensitiveDmg = false;
+    if (this.vehicle) {
+      this.vehicle.tutorialSensitiveDmg = false;
+      // Ensure there is at least minor radiator wear to repair if the player drove cleanly
+      const rad = this.vehicle.vState && this.vehicle.vState.parts && this.vehicle.vState.parts.radiator;
+      if (rad && rad.hp > 92 && this.vehicle._wearPart) {
+        this.vehicle._wearPart("radiator", 15);
+      }
+    }
     this.showTutorialDialog([
-      "* Ouch! Hear that? Your engine bay actually simulates individual parts — radiator, shocks, pistons, the works.",
-      "* Pull over, hit [F] to hop out, walk to the FRONT of your rig, and press [F] to pop the hood and patch it up.",
-      "* (Pro tip: hold [X] anytime to see your car's live X-Ray skeleton. Pretty cool, right?)"
+      "* Ouch! Caught a rock in the grille — your engine bay simulates individual parts (radiator, shocks, pistons, the works).",
+      "* Pull over, hit [F] (or [Shift+F]) to hop out, walk to your engine bay, and press [F] to pop the hood and patch it up.",
+      "* (Pro tip: hold [X] anytime to see your rig's live 3D X-Ray skeleton!)"
     ]);
   }
 
@@ -1195,7 +1304,9 @@ KK.Game = class Game {
       playerArmorMax: Math.round(this.playerArmorMax || 100),
       playerArmorTier: this.playerArmorTier || null,
       progression: this.progression ? this.progression.exportSave() : null,
-      tutorialV17Done: !!this.tutorialComplete
+      tutorialV17Done: !!this.tutorialComplete,
+      seenTutorialTips: this.seenTutorialTips || {},
+      tipsEnabled: this.tipsEnabled !== false
     };
   }
 
@@ -1203,6 +1314,10 @@ KK.Game = class Game {
     if (!d || typeof d !== "object") return;
     if (typeof d.money === "number") this.money = d.money;
     if (typeof d.tutorialV17Done === "boolean") this.tutorialComplete = d.tutorialV17Done;
+    if (d.seenTutorialTips && typeof d.seenTutorialTips === "object") {
+      this.seenTutorialTips = Object.assign({}, d.seenTutorialTips);
+    }
+    if (typeof d.tipsEnabled === "boolean") this.tipsEnabled = d.tipsEnabled;
     try {
       if (localStorage.getItem("kk_tutorial_skipped_v1") === "1") this.tutorialComplete = true;
     } catch (_) {}
@@ -1550,6 +1665,10 @@ KK.Game = class Game {
     this.footFireHeld = false;
     this._gunReloadTimer = 0;
     this.closeRadialEmoteWheel();
+    this.showContextualTip("firearms", "🔫 FIELD TIP — FIREARMS & MILITSIYA", [
+      "* Armed and ready! While on foot: [LMB] fires, hold [RMB] to Aim Down Sights (ADS), [R] reloads, and [E] opens your Inventory to swap weapons or holster.",
+      "* Visit any Town Gun Shop & Armory for rifles, ammo packs, and Kevlar/ceramic body armor — and watch your wanted stars: causing chaos triggers 5-star Soviet Militsiya & OMON chases!"
+    ]);
     if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.setEquippedWeapon) {
       this.localAvatar.userData.setEquippedWeapon(wid);
     }
@@ -1602,7 +1721,7 @@ KK.Game = class Game {
     this._gunBoltStage = 0;
     if (this.progression) this.progression.unlock("mosin_shot");
     const dmgVal = w.damage || 35;
-    const calMm = parseFloat(String(w.caliber || "7.62")) || 7.62;
+    const calMm = (this.equippedWeaponId === "toz34") ? 18.5 : (parseFloat(String(w.caliber || "7.62")) || 7.62);
     const recoilAmt = dmgVal >= 70 ? 0.055 : (w.pellets > 1 ? 0.065 : (w.auto ? 0.022 : 0.032));
 
     this.playerFoot.yaw = this.camOrbitYaw;
@@ -1681,7 +1800,7 @@ KK.Game = class Game {
       );
     }
     if (this.audio) {
-      if (this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(calMm, 0);
+      if (this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(calMm, 0, this.equippedWeaponId);
       else if (this.audio.playKPVTShot) this.audio.playKPVTShot(Math.min(18, Math.max(6.5, calMm * 1.15)));
     }
     if (!this.perfOpts || this.perfOpts.screenShake !== false) {
@@ -1792,10 +1911,14 @@ KK.Game = class Game {
         }
       }
 
-      // 2D. Check Town NPCs closer than terrain (clamped to bestT!)
+      // 2D. Check Town NPCs & Northern Island Hostiles closer than terrain (clamped to bestT!)
       if (this.townNpcs && this.townNpcs.applyBulletHit) {
         const npcHit = this.townNpcs.applyBulletHit(ox, oy, oz, rx, ry, rz, bestT, dmgVal, this.audio, this.particles, this.ui, this, w.name);
         if (npcHit && npcHit.hit) { bestT = npcHit.t; hitEntity = { kind: "npc", npcHit }; }
+      }
+      if (this.northIslands && this.northIslands.applyBulletHit) {
+        const niHit = this.northIslands.applyBulletHit(ox, oy, oz, rx, ry, rz, bestT, dmgVal, this.audio, this.particles, this.ui, this);
+        if (niHit && niHit.hit) { bestT = niHit.dist; hitEntity = { kind: "north_hostile", niHit }; }
       }
 
       // 2E. Check Own Vehicle closer than terrain
@@ -1901,7 +2024,8 @@ KK.Game = class Game {
         type: "weapon_fire",
         x0: +ox.toFixed(2), y0: +oy.toFixed(2), z0: +oz.toFixed(2),
         x1: +ep.x.toFixed(2), y1: +ep.y.toFixed(2), z1: +ep.z.toFixed(2),
-        cal: calMm
+        cal: calMm,
+        wid: this.equippedWeaponId
       };
       if (netHitPid) {
         wPkt.hitPid = netHitPid;
@@ -1993,8 +2117,8 @@ KK.Game = class Game {
       }
       this.ui.toast(kickedName ? `🦵 Kicked ${kickedName} into ragdoll!` : "🦵 High Kick!");
     } else if (action === "dance") {
-      this.onFootEmote = "dance"; this.onFootEmoteTimer = 4.8;
-      this.ui.toast("🕺 Oblast Dance!");
+      this.onFootEmote = "dance"; this.onFootEmoteTimer = 6.0;
+      this.ui.toast("🕺 Moskau! Moskau! (Kazachok Squat-Kick!)");
     } else if (action === "squat") {
       this.onFootEmote = (this.onFootEmote === "squat" && this.onFootEmoteTimer > 0) ? null : "squat";
       this.onFootEmoteTimer = this.onFootEmote ? 8.0 : 0;
@@ -2200,9 +2324,10 @@ KK.Game = class Game {
     window.addEventListener("blur", () => { this.mouseFireHeld = false; this._planeCannonHeld = false; this.mouseAimHeld = false; this.coaxFireHeld = false; this.footFireHeld = false; this.footAiming = false; this.isDraggingMouse = false; });
     this.canvas.addEventListener("wheel", (e) => {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
-      if (this.planes && this.planes.activePlane && this.planes.activePlane.spec.military) {
+      const inPlane = !!(this.planes && this.planes.activePlane);
+      if (inPlane) {
         e.preventDefault();
-        this.planes.cycleWeaponMode(this.planes.activePlane, e.deltaY > 0 ? 1 : -1, this.ui, this.audio);
+        this.camZoom = Math.max(0.55, Math.min(2.40, this.camZoom * (e.deltaY > 0 ? 1.12 : 0.89)));
         return;
       }
       if (this.mouseAimHeld || (this.camMode === 3 && !this.onFoot && !this.ridingWithPeerId)) return;
@@ -2289,6 +2414,9 @@ KK.Game = class Game {
 
       // 1. UNIVERSAL INTERACT [F] (In flight: exit / parachute eject; Shift+F always force-exits!)
       if (code === "KeyF") {
+        if (!e.shiftKey && this.aiFortress && this.aiFortress.tryClaimGoldVault(this)) {
+          return;
+        }
         if (this.planes && this.planes.activePlane) {
           this.exitPlane(e.shiftKey);
           return;
@@ -2517,19 +2645,37 @@ KK.Game = class Game {
           this.vehicle.lightbar = !this.vehicle.lightbar;
         }
       }
-      else if (code === "KeyH") { this.vehicle.hazards = !this.vehicle.hazards; }
       else if (code === "KeyV") {
-        const modes = ["2H", "4H", "4L"];
-        this.vehicle.driveMode = modes[(modes.indexOf(this.vehicle.driveMode) + 1) % modes.length];
-        this.ui.toast("Transfer Case [V]: " + this.vehicle.driveMode);
+        const modes = KK.getAvailableDriveModes ? KK.getAvailableDriveModes(this.vehicle.spec) : ["2H", "4H", "4L"];
+        if (modes.length <= 1) {
+          this.vehicle.driveMode = modes[0];
+          const lbl = modes[0] === "AWD" ? "Full-Time AWD" : (modes[0] === "TRK" ? "Tracked Drive" : (modes[0] + " (Fixed)"));
+          this.ui.toast("Drivetrain [V]: " + lbl);
+        } else {
+          const idx = modes.indexOf(this.vehicle.driveMode);
+          this.vehicle.driveMode = modes[(idx + 1) % modes.length];
+          this.ui.toast("Transfer Case [V]: " + this.vehicle.driveMode);
+        }
       }
       else if (code === "Digit2") {
-        if (!(this.vehicle.spec.hasFactoryFrontLock || this.vehicle.vState.upgrades.diffLocks)) this.ui.toast("Buy Air Diff Locks at a Town Garage!", true);
-        else { this.vehicle.frontLock = !this.vehicle.frontLock; this.ui.toast("Front Diff Lock [2]: " + (this.vehicle.frontLock ? "LOCKED" : "OPEN")); }
+        if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "front")) {
+          this.ui.toast(this.vehicle.spec.driveType === "RWD" ? "RWD vehicle has no front differential!" : "Tracked drive has no axle diff locks!", true);
+        } else if (!(this.vehicle.spec.hasFactoryFrontLock || this.vehicle.vState.upgrades.diffLocks)) {
+          this.ui.toast("Buy Air Diff Locks at a Town Garage!", true);
+        } else {
+          this.vehicle.frontLock = !this.vehicle.frontLock;
+          this.ui.toast("Front Diff Lock [2]: " + (this.vehicle.frontLock ? "LOCKED" : "OPEN"));
+        }
       }
       else if (code === "Digit3") {
-        if (!(this.vehicle.spec.hasFactoryRearLock || this.vehicle.vState.upgrades.diffLocks)) this.ui.toast("Buy Air Diff Locks at a Town Garage!", true);
-        else { this.vehicle.rearLock = !this.vehicle.rearLock; this.ui.toast("Rear Diff Lock [3]: " + (this.vehicle.rearLock ? "LOCKED" : "OPEN")); }
+        if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "rear")) {
+          this.ui.toast(this.vehicle.spec.driveType === "FWD" ? "FWD vehicle has no rear differential!" : "Tracked drive has no axle diff locks!", true);
+        } else if (!(this.vehicle.spec.hasFactoryRearLock || this.vehicle.vState.upgrades.diffLocks)) {
+          this.ui.toast("Buy Air Diff Locks at a Town Garage!", true);
+        } else {
+          this.vehicle.rearLock = !this.vehicle.rearLock;
+          this.ui.toast("Rear Diff Lock [3]: " + (this.vehicle.rearLock ? "LOCKED" : "OPEN"));
+        }
       }
       else if (code === "KeyU") { this.vehicle.flipUpright(this.world); }
     });
@@ -2651,6 +2797,10 @@ KK.Game = class Game {
     this._lastPlaneCardSig = "";
     this._updatePlaneControlsCard();
     this.ui.toast(`✈ Piloting ${plane.spec.name} • [H] Hide Controls`);
+    this.showContextualTip("aviation", "✈ FIELD TIP — AVIATION & EJECTION", [
+      "* Cleared for takeoff! [W/S] controls throttle, [↑/↓] pitch, [←/→] roll, [A/D] rudder, [Space] airbrake/wheel brake, [G] landing gear, and [C] camera.",
+      "* On military jets: [1/2/3] selects Cannon/AAM/AGM, [Shift] locks radar, [LMB] fires, and [B] pops flares. Need out mid-air? Press [F] twice (or [Shift+F]) to parachute eject! Press [H] anytime to toggle the flight card."
+    ]);
   }
 
   _startParachuteJump(x, y, z, vx = 0, vy = 4.5, vz = 0, yaw = 0, toastMsg = null) {
@@ -3107,6 +3257,10 @@ KK.Game = class Game {
     this.mouseAimHeld = false;
     if (this.localAvatar) this.localAvatar.visible = false;
     this.ui.toast(`⚓ AT THE HELM: ${boat.spec.name}! [WASD] Drive • [U] Open/Close Ramp • [L/K] Lights • [SPACE] Exit Helm`);
+    this.showContextualTip("naval", "⚓ FIELD TIP — NAVAL HELM & OPEN OCEAN", [
+      "* Welcome aboard! [WASD] steers & throttles, [U] opens/closes barge ramps (drive vehicles straight onto Serna & Zubr decks!), [P] drops anchor, and [Space] lets you walk the deck.",
+      "* Open ocean hazards are real: watch your barometer for Cat 1–5 Hurricanes (calm eye in the center!) and sonar alerts for abyssal sea cryptids like El Gran Maja, The Bloop, and the Ghost Yamato."
+    ]);
   }
 
   stepOntoBoatDeckOrDisembark() {
@@ -3310,7 +3464,13 @@ KK.Game = class Game {
       const nearSup = this.findNearbySupportTrailer(px, pz, 11.5);
       if (nearSup) { this.serviceAtSupportTrailer(nearSup.owner); return true; }
       const nearGas = this.gasStations ? this.gasStations.getNearbyStation(px, pz, 11.5) : null;
-      if (nearGas) { this.gasStations.refuelAtStation(nearGas, this); return true; }
+      if (nearGas) {
+        this.gasStations.refuelAtStation(nearGas, this);
+        this.showContextualTip("refuel", "⛽ FIELD TIP — FUEL & EXPEDITION SUPPORT", [
+          "* Tank topped off! You can refuel at any roadside gas station or town garage. For deep 200 km expeditions, hitch a Fuel & Repair Support Trailer from the Contracts Board [J]!"
+        ]);
+        return true;
+      }
       // v18.5 INTERACTIVE LANTERN-LIT TROPIKA WARUNG PIT STOPS (Fuel Top-Up + Mud/Radiator Scrub + Radio Chatter!)
       if (this.world && this.world.tropikaWarungs) {
         for (const wr of this.world.tropikaWarungs) {
@@ -3674,17 +3834,20 @@ KK.Game = class Game {
       KK.VehicleBuilder && KK.VehicleBuilder._glowTexCool,
       KK.VehicleBuilder && KK.VehicleBuilder._groundGlowTex,
       KK.VehicleBuilder && KK.VehicleBuilder._mudSplotchTex,
+      KK.VehicleBuilder && KK.VehicleBuilder._paintEnvMap,
+      ...(KK.VehicleBuilder && KK.VehicleBuilder._paintFinishTexCache ? Object.values(KK.VehicleBuilder._paintFinishTexCache).flatMap((p) => p ? [p.map, p.bump] : []) : []),
       KK.CockpitBuilder && KK.CockpitBuilder._crackedGlassTex,
       ...(KK.VehicleBuilder && KK.VehicleBuilder._tireTreadTexCache ? Object.values(KK.VehicleBuilder._tireTreadTexCache) : []),
       ...(KK.VehicleBuilder && KK.VehicleBuilder._clothTexCache ? Array.from(KK.VehicleBuilder._clothTexCache.values()) : []),
       ...(KK.VehicleBuilder && KK.VehicleBuilder._faceTexCache ? Object.values(KK.VehicleBuilder._faceTexCache) : []),
-      ...(this._militsiyaDecalCache ? Object.values(this._militsiyaDecalCache) : [])
+      ...(this._militsiyaDecalCache ? Object.values(this._militsiyaDecalCache).map((m) => m && m.map) : [])
     ].filter(Boolean));
     const sharedMats = new Set([
       KK.VehicleBuilder && KK.VehicleBuilder._matWellDark,
       KK.CockpitBuilder && KK.CockpitBuilder._matBayDark,
       ...(KK.VehicleBuilder && KK.VehicleBuilder._tireBrandMatCache ? Object.values(KK.VehicleBuilder._tireBrandMatCache) : []),
-      ...(this._militsiyaSharedMats ? Object.values(this._militsiyaSharedMats) : [])
+      ...(this._militsiyaSharedMats ? Object.values(this._militsiyaSharedMats) : []),
+      ...(this._militsiyaDecalCache ? Object.values(this._militsiyaDecalCache) : [])
     ].filter(Boolean));
     const disposedGeos = new Set();
     const disposedMats = new Set();
@@ -3725,6 +3888,13 @@ KK.Game = class Game {
       this.ui.renderGarage();
       const swEng = KK.ENGINES[this.vehicle.vState.engineId];
       this.ui.toast(`Active Rig: ${KK.VEHICLES[vid].name} (${swEng.stockHp} HP ${swEng.layout})${movedToBay ? " — Delivered to Garage!" : ""}`);
+      const swSpec = KK.VEHICLES[vid];
+      if (swSpec && (swSpec.isTracked || vid === "btr80" || vid === "bm21" || vid === "komodo_turret")) {
+        this.showContextualTip("armored", "🛡 FIELD TIP — ARMORED COMBAT SYSTEMS", [
+          "* Heavy metal! Move the mouse to aim your turret, [LMB] fires primary cannon/rockets, hold [RMB] for Gunner Scope, [MMB] freezes turret, [R] swaps shells, and hold [Shift] for secondary roof MG.",
+          "* Tactical suite: [Z] cycles Day/FLIR/NVD optics, [G] deploys smoke/APS/radar, [;] opens the live Armor Viewer, and [`] toggles Laser Rangefinder / FCS!"
+        ]);
+      }
     }
   }
 
@@ -3737,16 +3907,108 @@ KK.Game = class Game {
     this.audio.playCash(); this.switchVehicle(vid);
   }
 
+  getPlayerLevel() {
+    return (this.progression && this.progression.getRankInfo) ? this.progression.getRankInfo().level : 1;
+  }
+
+  isRookieProtected() {
+    return this.getPlayerLevel() <= 5;
+  }
+
+  getEffectiveRepairMult(spec) {
+    const base = (spec && spec.repairCostMult !== undefined) ? spec.repairCostMult : 1.0;
+    const rookieMult = this.isRookieProtected() ? 0.5 : 1.0;
+    const rankMult = (this.progression && this.progression.getCostDiscountMult) ? this.progression.getCostDiscountMult() : 1.0;
+    return base * rookieMult * rankMult;
+  }
+
+  getEffectiveFuelMult(spec) {
+    const base = (spec && spec.fuelCostMult !== undefined) ? spec.fuelCostMult : 1.0;
+    const rookieMult = this.isRookieProtected() ? 0.5 : 1.0;
+    const rankMult = (this.progression && this.progression.getCostDiscountMult) ? this.progression.getCostDiscountMult() : 1.0;
+    return base * rookieMult * rankMult;
+  }
+
+  getWashCost() {
+    const spec = (this.vehicle && this.vehicle.spec) || {};
+    const base = (spec.washCost !== undefined) ? spec.washCost : 50;
+    return Math.max(5, Math.round(base * (this.isRookieProtected() ? 0.5 : 1.0)));
+  }
+
+  getTireRestockCost() {
+    const spec = (this.vehicle && this.vehicle.spec) || {};
+    const base = (spec.tireRestockCost !== undefined) ? spec.tireRestockCost : 300;
+    return Math.max(25, Math.round(base * (this.isRookieProtected() ? 0.5 : 1.0)));
+  }
+
+  getFieldJerrycanCost() {
+    const spec = (this.vehicle && this.vehicle.spec) || {};
+    const base = (spec.fieldJerrycanCost !== undefined) ? spec.fieldJerrycanCost : 120;
+    return Math.max(10, Math.round(base * (this.isRookieProtected() ? 0.5 : 1.0)));
+  }
+
+  canClaimReliefGrant() {
+    if ((this.money || 0) >= 1500) return { eligible: false, cooldownSec: 0 };
+    const now = Date.now();
+    const remMs = Math.max(0, (this._lastReliefGrantMs || 0) + 600000 - now);
+    return { eligible: remMs <= 0, cooldownSec: Math.ceil(remMs / 1000) };
+  }
+
+  claimReliefGrant() {
+    const st = this.canClaimReliefGrant();
+    if (!st.eligible) {
+      if ((this.money || 0) >= 1500) this.ui.toast("Oblast Relief Grant is only available when cash is under $1,500!", true);
+      else this.ui.toast(`Relief Grant on cooldown (${st.cooldownSec}s remaining).`, true);
+      return;
+    }
+    this._lastReliefGrantMs = Date.now();
+    this.money += 2500;
+    if (this.audio) this.audio.playCash();
+    this._saveProgress(true);
+    if (this.ui && this.ui.activeModal === "garage") this.ui.renderGarage();
+    this.ui.toast("🏛 OBLAST RELIEF STIPEND: +$2,500 deposited! Keep rolling, comrade.");
+  }
+
+  freeRookieTowToNearestTown() {
+    if (!this.isRookieProtected() && (this.money || 0) >= 500) {
+      this.ui.toast("Free Roadside Rescue is for Rookie Drivers (Lv 1–5) or emergencies under $500!", true);
+      return;
+    }
+    if (!this.vehicle) return;
+    let bestTown = KK.TOWNS[0], bestD = Infinity;
+    for (const tw of KK.TOWNS) {
+      const d = Math.hypot(tw.x - this.vehicle.pos.x, tw.z - this.vehicle.pos.z);
+      if (d < bestD) { bestD = d; bestTown = tw; }
+    }
+    const tx = (bestTown.garageX !== undefined) ? bestTown.garageX : bestTown.x;
+    const tz = (bestTown.garageZ !== undefined) ? (bestTown.garageZ + 12) : (bestTown.z + 18);
+    const ty = this.world.getTerrainInfo(tx, tz, true).height;
+    if (this.planes && this.planes.activePlane) this.planes.activePlane = null;
+    if (this.boats && this.boats.activeBoat) this.boats.activeBoat = null;
+    this.onFoot = false;
+    if (this.localAvatar) this.localAvatar.visible = false;
+    this.vehicle.pos.set(tx, ty + 1.35, tz);
+    this.vehicle.vel.set(0, 0, 0);
+    this.vehicle.angVel.set(0, 0, 0);
+    this.vehicle.quat.set(0, 0, 0, 1);
+    this.vehicle.hydrolocked = false;
+    this.vehicle.engineRunning = true;
+    this.world.updateChunks(tx, tz, true);
+    if (this.ui) this.ui.closeModal();
+    this.ui.toast(`🛟 FREE ROOKIE RESCUE TOW: Recovered to ${bestTown.name} ($0)!`);
+  }
+
   washVehicle() {
     if ((this.vehicle.vState.dirtLevel || 0) < 0.02) { this.ui.toast("Your rig is already spotless!"); return; }
-    if (this.money < 50) { this.ui.toast("Need $50 for Car Wash!", true); return; }
-    this.money -= 50;
+    const cost = this.getWashCost();
+    if (this.money < cost) { this.ui.toast(`Need $${cost} for Car Wash!`, true); return; }
+    this.money -= cost;
     this.vehicle.vState.dirtLevel = 0; this.vehicle.vState.snowLevel = 0;
     this.vehicle.vState.health.mudClog = 0;
     this.audio.playCash();
     this._saveProgress();
     this.ui.renderGarage();
-    this.ui.toast("Pressure-washed body, tires & radiator spotless!");
+    this.ui.toast(`Pressure-washed body, tires & radiator spotless (-$${cost})!`);
   }
 
   installBrandedPart(partId, brandId) {
@@ -3815,12 +4077,14 @@ KK.Game = class Game {
   setRimColor(hex) {
     this.vehicle.vState.rimColor = hex;
     this._rebuildActiveVehicleMesh();
+    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, true);
     this._saveProgress();
   }
 
   setCaliperColor(hex) {
     this.vehicle.vState.caliperColor = hex;
     this._rebuildActiveVehicleMesh();
+    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, true);
     this._saveProgress();
   }
 
@@ -3828,18 +4092,29 @@ KK.Game = class Game {
     if (!KK.RIM_STYLES || !KK.RIM_STYLES[rimId]) return;
     this.vehicle.vState.rimStyle = rimId;
     this._rebuildActiveVehicleMesh();
+    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, true);
     this._saveProgress();
     this.ui.toast(`Installed Rims: ${KK.RIM_STYLES[rimId].name}!`);
   }
 
-  setPaintColor(hex) {
+  setPaintColor(hex, skipSave = false) {
     this.vehicle.vState.paintColor = hex;
     this.vehicleRig.applyUpgrades(this.vehicle.vState);
+    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
     if (this.wantedStars > 0) {
       if (this.progression) this.progression.unlock("pay_n_spray");
       this.clearWantedLevel("🎨 PAY 'N' SPRAY! Fresh paint fooled the Militia — Wanted Level CLEARED!");
     }
+    if (!skipSave) this._saveProgress();
+  }
+
+  setPaintFinish(finishId) {
+    if (!KK.PAINT_FINISHES || !KK.PAINT_FINISHES[finishId]) return;
+    this.vehicle.vState.paintFinish = finishId;
+    this.vehicleRig.applyUpgrades(this.vehicle.vState);
+    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
     this._saveProgress();
+    if (this.ui && this.ui.toast) this.ui.toast(`Paint Material: ${KK.PAINT_FINISHES[finishId].name}!`);
   }
 
   // ==========================================================================
@@ -4099,9 +4374,9 @@ KK.Game = class Game {
     }
   }
 
-  damageLocalPlayer(dmg = 15, sourceLabel = "gunfire", knockVec = null, isBlast = false, killerPeerId = null) {
-    // STRICT RULE: If inside ANY car/truck/tank/boat/plane, player HP takes ZERO damage!
-    const inAnyVeh = !this.onFoot || !!this.ridingWithPeerId || !!this.ridingPlanePeerId || !!(this.planes && this.planes.activePlane) || !!(this.boats && this.boats.activeBoat);
+  damageLocalPlayer(dmg = 15, sourceLabel = "gunfire", knockVec = null, isBlast = false, killerPeerId = null, bypassVehicle = false) {
+    // STRICT RULE: If inside ANY car/truck/tank/boat/plane, player HP takes ZERO damage (unless a cryptid rips through a wrecked cab!)
+    const inAnyVeh = !bypassVehicle && (!this.onFoot || !!this.ridingWithPeerId || !!this.ridingPlanePeerId || !!(this.planes && this.planes.activePlane) || !!(this.boats && this.boats.activeBoat));
     if (inAnyVeh || this.playerDead || this._wastedTimer > 0) return;
 
     let rem = Math.max(2, Number(dmg) || 12);
@@ -4220,7 +4495,11 @@ KK.Game = class Game {
     const isElim = (kind === "ELIMINATED" || kind === "WASTED");
     this._wastedTimer = 3.1;
     this._pendingGarageRespawn = isElim;
-    const paid = Math.min(this.money || 0, fee || 0);
+    const lv = this.getPlayerLevel ? this.getPlayerLevel() : 1;
+    const rookieWaived = (lv <= 3);
+    const rookieHalf = (!rookieWaived && lv <= 5);
+    const effFee = rookieWaived ? 0 : (rookieHalf ? Math.round((fee || 0) * 0.5) : (fee || 0));
+    const paid = Math.min(this.money || 0, effFee);
     this.money = Math.max(0, (this.money || 0) - paid);
     if (this.activeHeist) this.activeHeist = null;
     this.clearWantedLevel();
@@ -4740,6 +5019,7 @@ KK.Game = class Game {
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
     const gy = this.world.getTerrainInfo(gx, gz, true).height;
     if (gy < seaL + 0.8) return;
+    if (this.world.resolveBuildingCollision && this.world.resolveBuildingCollision(gx, gz, gy, 3.0, 3.0).hit) return;
     const built = this._buildMilitiaPatrolRig(tier);
     this.world.toLocal(gx, gy + 0.55, gz, built.rig.root.position);
     const wCnt = (built.spec && built.spec.wheels) ? built.spec.wheels.length : 4;
@@ -4786,7 +5066,10 @@ KK.Game = class Game {
           pat.dead = true;
           pat.deadTimer = 7.5;
           if (this.particles) this.particles.emitCrashBurst(pat.gx, pat.gy + 1.5, pat.gz, pat.isTank ? 3.2 : 2.4, "rock", this.weather ? this.weather.weather : "clear");
-          if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(pat.isTank ? 125 : 95);
+          if (this.audio && this.audio.playTank125mmBlast) {
+            const lpP = this._getLiveListenerPos ? this._getLiveListenerPos() : this.vehicle.pos;
+            this.audio.playTank125mmBlast(pat.isTank ? 125 : 95, Math.hypot(pat.gx - lpP.x, pat.gz - lpP.z));
+          }
           this._spawnCashDrop(pat.gx, pat.gy, pat.gz, pat.isTank ? 1200 : (pat.isHeavy ? 650 : 350));
           if (this.progression) {
             if (pat.isTank) this.progression.unlock("tank_duelist");
@@ -4819,7 +5102,10 @@ KK.Game = class Game {
     if (pat.hp <= 0) {
       pat.dead = true; pat.deadTimer = 7.5;
       if (this.particles) this.particles.emitCrashBurst(pat.gx, pat.gy + 1.5, pat.gz, 2.5, "rock", this.weather ? this.weather.weather : "clear");
-      if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(95);
+      if (this.audio && this.audio.playTank125mmBlast) {
+        const lpP = this._getLiveListenerPos ? this._getLiveListenerPos() : this.vehicle.pos;
+        this.audio.playTank125mmBlast(95, Math.hypot(pat.gx - lpP.x, pat.gz - lpP.z));
+      }
       this._spawnCashDrop(pat.gx, pat.gy, pat.gz, pat.isTank ? 1200 : (pat.isHeavy ? 650 : 350));
       this.ui.toast(`💥 Ally disabled your pursuing ${pat.isTank ? "T-72B" : (pat.isHeavy ? "OMON BTR-80" : "Militsiya Jimny")}!`);
     }
@@ -5001,6 +5287,15 @@ KK.Game = class Game {
       const rb = this.policeRoadblocks[ri];
       const dRb = Math.hypot(rb.gx - focusGx, rb.gz - focusGz);
       if (dRb > 680) {
+        if (rb.lights) {
+          for (const lc of rb.lights) {
+            if (lc && lc.rig && lc.rig.root) {
+              if (rb.group) rb.group.remove(lc.rig.root);
+              this.scene.add(lc.rig.root);
+              this._releasePoliceRig("jimny", lc);
+            }
+          }
+        }
         if (rb.group) { this.scene.remove(rb.group); if (this._disposeObject3D) this._disposeObject3D(rb.group); }
         this.policeRoadblocks.splice(ri, 1);
         continue;
@@ -5037,7 +5332,8 @@ KK.Game = class Game {
           this.particles.emitRGB(p.gx, p.gy + 1.4, p.gz, (Math.random() - 0.5) * 1.4, 4.2, (Math.random() - 0.5) * 1.4, 0.22, 0.22, 0.22, 0.65, 1.4, 1.3);
         }
         if (p.deadTimer <= 0) {
-          if (rootObj) { this.scene.remove(rootObj); if (this._disposeObject3D) this._disposeObject3D(rootObj); }
+          if (p._built) this._releasePoliceRig(p.tier || "jimny", p._built);
+          else if (rootObj) { this.scene.remove(rootObj); if (this._disposeObject3D) this._disposeObject3D(rootObj); }
           this.militiaPatrols.splice(i, 1);
         }
         continue;
@@ -5046,7 +5342,8 @@ KK.Game = class Game {
       const rawDx = focusGx - p.gx, rawDz = focusGz - p.gz;
       const dist = Math.hypot(rawDx, rawDz);
       if (dist > 780) {
-        if (rootObj) { this.scene.remove(rootObj); if (this._disposeObject3D) this._disposeObject3D(rootObj); }
+        if (p._built) this._releasePoliceRig(p.tier || "jimny", p._built);
+        else if (rootObj) { this.scene.remove(rootObj); if (this._disposeObject3D) this._disposeObject3D(rootObj); }
         this.militiaPatrols.splice(i, 1);
         continue;
       }
@@ -5093,7 +5390,7 @@ KK.Game = class Game {
       const rxPre = -fzPre, rzPre = fxPre;
       const scanDist = Math.max(10, Math.min(30, Math.abs(p.spd) * 0.65));
       let avoidSteer = 0;
-      if (!p.isTank && this.world && this.world.activeColliders) {
+      if (!p.isTank && dist < 420 && this.world && this.world.activeColliders) {
         const colsA = this.world.activeColliders;
         for (let ci = 0; ci < colsA.length; ci++) {
           const ob = colsA[ci];
@@ -5209,7 +5506,9 @@ KK.Game = class Game {
             p.spd = Math.max(8, p.spd * 0.62);
             o.spd = Math.max(8, o.spd * 0.62);
             if (this.particles) this.particles.emitCrashBurst((p.gx + o.gx) * 0.5, p.gy + 1.0, (p.gz + o.gz) * 0.5, 0.95, "rock", this.weather ? this.weather.weather : "clear");
-            if (this.audio && this.audio.playCrash && dist < 90) this.audio.playCrash(Math.min(0.85, relCopSpd / 28));
+            if (this.audio && this.audio.playCrash && dist < 90) {
+              this.audio.playCrash(Math.min(0.85, relCopSpd / 28), "npc", { isPolice: true, isHeavy: !!(p.isHeavy || p.isTank), distAtten: Math.max(0.15, 1.0 - dist / 90) });
+            }
           } else if ((o.gx - p.gx) * fx + (o.gz - p.gz) * fz > 0.5) {
             p.spd *= 0.90;
           }
@@ -5218,7 +5517,7 @@ KK.Game = class Game {
       if (p._copHitCd > 0) p._copHitCd = Math.max(0, p._copHitCd - dt);
 
       // Police-vs-Roadside Fences & Guardrails (police smash through fences with flying debris!)
-      if (this.world && this.world.activeFences && this.world.activeFences.length > 0) {
+      if (dist < 420 && this.world && this.world.activeFences && this.world.activeFences.length > 0) {
         const fList = this.world.activeFences;
         for (let fi = 0; fi < fList.length; fi++) {
           const fn = fList[fi];
@@ -5269,7 +5568,9 @@ KK.Game = class Game {
               nc.spinVel = (Math.random() < 0.5 ? 1 : -1) * Math.min(6.5, pSpdNow * 0.22);
               nc.wreckTimer = Math.max(nc.wreckTimer || 0, 5.5);
               if (this.particles) this.particles.emitCrashBurst(nc.gx, nc.gy + 1.0, nc.gz, 1.0, "rock", this.weather ? this.weather.weather : "clear");
-              if (this.audio && this.audio.playCrash && dist < 85) this.audio.playCrash(Math.min(0.85, pSpdNow / 28));
+              if (this.audio && this.audio.playCrash && dist < 85) {
+                this.audio.playCrash(Math.min(0.85, pSpdNow / 28), "npc", { isPolice: true, distAtten: Math.max(0.15, 1.0 - dist / 85) });
+              }
             }
           }
         }
@@ -5277,7 +5578,7 @@ KK.Game = class Game {
 
       // Police-vs-Tree & Boulder Collisions (lure speeding cops into trees/rocks to wreck them!)
       if (p._obsHitCd > 0) p._obsHitCd = Math.max(0, p._obsHitCd - dt);
-      if (this.world && this.world.activeColliders && !p.isTank && !(p._obsHitCd > 0)) {
+      if (dist < 420 && this.world && this.world.activeColliders && !p.isTank && !(p._obsHitCd > 0)) {
         const cols = this.world.activeColliders;
         for (let ci = 0; ci < cols.length; ci++) {
           const ob = cols[ci];
@@ -5295,7 +5596,9 @@ KK.Game = class Game {
               p.spinVel = (Math.random() < 0.5 ? 1 : -1) * Math.min(4.5, pSpdNow * 0.16);
               p.reverseTimer = 0.95;
               if (this.particles) this.particles.emitCrashBurst(p.gx, p.gy + 1.0, p.gz, 1.1, "rock", this.weather ? this.weather.weather : "clear");
-              if (this.audio && this.audio.playCrash && dist < 95) this.audio.playCrash(Math.min(0.9, pSpdNow / 26));
+              if (this.audio && this.audio.playCrash && dist < 95) {
+                this.audio.playCrash(Math.min(0.9, pSpdNow / 26), "npc", { isPolice: true, distAtten: Math.max(0.15, 1.0 - dist / 95) });
+              }
             }
             break;
           }
@@ -5318,12 +5621,38 @@ KK.Game = class Game {
         p.spd *= 0.4; p.vx *= 0.35; p.vz *= 0.35;
         p.yaw += 1.8 * dt * p.flankSide;
       }
+      // Solid Building Wall Collision for Police Patrols (no driving through buildings!)
+      if (this.world && this.world.resolveBuildingCollision) {
+        const bRad = (p.isTank || p.isHeavy) ? 2.65 : 1.75;
+        const bHit = this.world.resolveBuildingCollision(p.gx, p.gz, p.gy, bRad, 3.2);
+        if (bHit.hit) {
+          p.gx = bHit.x; p.gz = bHit.z;
+          const into = p.vx * bHit.nx + p.vz * bHit.nz;
+          if (into < 0) {
+            p.vx -= bHit.nx * into * 1.15;
+            p.vz -= bHit.nz * into * 1.15;
+            const hitSpd = -into;
+            if (hitSpd > 9.0 && !(p._obsHitCd > 0)) {
+              p._obsHitCd = 0.85;
+              if (!p.isTank) p.hp -= Math.max(12, (hitSpd - 7) * 1.5);
+              p.spd *= 0.35;
+              p.reverseTimer = 0.85;
+              if (this.particles) this.particles.emitCrashBurst(p.gx, p.gy + 1.0, p.gz, 0.9, "rock", this.weather ? this.weather.weather : "clear");
+              if (this.audio && this.audio.playCrash && dist < 95) {
+                this.audio.playCrash(Math.min(0.85, hitSpd / 28), "npc", { isPolice: true, distAtten: Math.max(0.15, 1.0 - dist / 95) });
+              }
+            } else {
+              p.spd *= 0.72;
+            }
+          }
+        }
+      }
 
       const hLen = (p.isHeavy || p.isTank) ? 2.6 : 1.35;
       const hWid = (p.isHeavy || p.isTank) ? 1.25 : 0.82;
-      // v20.0 PERF: Sample 4-point terrain slope at 20Hz (every 3rd frame) and smoothly lerp at 60Hz!
+      // v20.0 PERF: Sample 4-point terrain slope at 20Hz ONLY when within 320m (skips off-chunk analytical queries!)
       p.slopeTick = ((p.slopeTick || 0) + 1) % 3;
-      if (p.slopeTick === 0) {
+      if (p.slopeTick === 0 && dist < 320) {
         const rxS = Math.cos(p.yaw), rzS = -Math.sin(p.yaw);
         const hFwd  = Math.max(seaL, this.world.getTerrainInfo(p.gx + fx * hLen, p.gz + fz * hLen, true).height);
         const hRear = Math.max(seaL, this.world.getTerrainInfo(p.gx - fx * hLen, p.gz - fz * hLen, true).height);
@@ -5331,6 +5660,8 @@ KK.Game = class Game {
         const hRgt  = Math.max(seaL, this.world.getTerrainInfo(p.gx - rxS * hWid, p.gz - rzS * hWid, true).height);
         p.desPitch = Math.max(-0.48, Math.min(0.48, -Math.atan2(hFwd - hRear, hLen * 2)));
         p.desRoll  = Math.max(-0.42, Math.min(0.42,  Math.atan2(hLft - hRgt, hWid * 2)));
+      } else if (dist >= 320) {
+        p.desPitch = 0; p.desRoll = 0;
       }
       p.pitch += ((p.desPitch || 0) - p.pitch) * Math.min(1, dt * 8);
       p.roll  += ((p.desRoll  || 0) - p.roll)  * Math.min(1, dt * 8);
@@ -5373,7 +5704,9 @@ KK.Game = class Game {
             p.spinVel = -sideSign * Math.min(4.8, relSpd * 0.16);
             p.spd = Math.max(10, Math.hypot(p.vx, p.vz) * 0.72);
           }
-          if (this.audio && this.audio.playCrash) this.audio.playCrash(Math.min(1.0, relSpd * 0.045));
+          if (this.audio && this.audio.playCrash) {
+            this.audio.playCrash(Math.min(1.0, Math.max(0.32, relSpd * 0.048)), "npc", { isPolice: true, isHeavy: !!(p.isHeavy || p.isTank) });
+          }
           if (this.particles) this.particles.emitCrashBurst((p.gx + focusGx) * 0.5, focusGy + 1.0, (p.gz + focusGz) * 0.5, 0.9, "rock", this.weather ? this.weather.weather : "clear");
         }
         const pushF = p.isTank ? 18.0 : (p.isHeavy ? 12.0 : 8.5);
@@ -5459,9 +5792,9 @@ KK.Game = class Game {
         }
         const hxB = mOx + rxB * hitT, hyB = mOy + ryB * hitT, hzB = mOz + rzB * hitT;
         if (this._spawnTracerBeam) this._spawnTracerBeam(mOx, mOy, mOz, hxB, hyB, hzB, p.isTank ? 0xff4500 : (p.isHeavy ? 0xff9f1c : 0xffe89e), p.isTank ? 0.14 : (p.isHeavy ? 0.055 : 0.028));
-        if (p.isTank && this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(125);
+        if (p.isTank && this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(125, dist);
         else if (this.audio && this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(calB, dist);
-        else if (this.audio && this.audio.playKPVTShot) this.audio.playKPVTShot(calB);
+        else if (this.audio && this.audio.playKPVTShot) this.audio.playKPVTShot(calB, dist);
         if (p.isHeavy && p.rig && p.rig.triggerBtrFlash) p.rig.triggerBtrFlash();
 
         if (hitCar) {
@@ -5617,6 +5950,9 @@ KK.Game = class Game {
     if (key === "wheelOffset" && this.vehicleRig && this.vehicleRig.setWheelOffset) {
       this.vehicleRig.setWheelOffset(val);
     }
+    if ((key === "tireSizeScale" || key === "wheelOffset") && KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) {
+      KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
+    }
     const bEl = document.getElementById("val-boost"); if (bEl) bEl.textContent = this.vehicle.vState.tuning.boostPsi.toFixed(1) + " PSI";
     const fdEl = document.getElementById("val-fd"); if (fdEl) fdEl.textContent = this.vehicle.vState.tuning.finalDrive.toFixed(2) + " : 1";
     if (document.getElementById("dyno-canvas")) this.ui.drawDynoChart();
@@ -5683,7 +6019,12 @@ KK.Game = class Game {
     this.ui.renderGarage();
   }
 
-  setGearRatio(idx, val) { this.vehicle.vState.tuning.gears[idx] = val; this._saveProgress(); this.ui.renderGarage(); }
+  setGearRatio(idx, val) {
+    this.vehicle.vState.tuning.gears[idx] = val;
+    this._saveProgress();
+    const el = document.getElementById("val-gear-" + idx);
+    if (el) el.textContent = val.toFixed(2);
+  }
 
   resetSuspensionDefaults() {
     const def = KK.createDefaultVehicleState(this.vehicle.vState.vehicleId).tuning;
@@ -5710,22 +6051,6 @@ KK.Game = class Game {
   }
 
   buyUpgrade(uid) {
-    if (!this.tutorialComplete && this.tutorialStep === 4) {
-      setTimeout(() => {
-        if (!this.tutorialComplete && this.tutorialStep === 4) {
-          this.tutorialComplete = true;
-          this.tutorialStep = 99;
-          if (this._tutArrow) this._tutArrow.visible = false;
-          this._saveProgress(true);
-          this.showTutorialDialog([
-            "* Look at you — a certified Oblast courier. All towns, contracts, barges, and dealerships are now unlocked.",
-            "* This map is massive. There's a mountain pass, a desert mesa, a racetrack, outer islands, and frozen northern wastes...",
-            "* Oh, and one last thing. If the trees start making siren noises, or the snow starts shaking, or you see something way too big moving near the volcano...",
-            "* ...don't stop to say hi. Good luck out there, driver."
-          ]);
-        }
-      }, 120);
-    }
     const u = KK.UPGRADES[uid];
     if (!u || this.vehicle.vState.upgrades[uid]) return;
     if (this.money < u.price) { this.ui.toast("Insufficient funds!", true); return; }
@@ -5740,24 +6065,15 @@ KK.Game = class Game {
       this.vehicle.vState.t72ShellType = "therm";
     }
     if (uid === "mudTires") {
-      if (!this.tutorialComplete && this.tutorialStep === 4) {
-        this.tutorialComplete = true;
-        this.tutorialStep = 99;
-        if (this._tutArrow) this._tutArrow.visible = false;
-        this._saveProgress(true);
-        this.showTutorialDialog([
-          "* Look at you — a certified Oblast courier. All towns, contracts, barges, and dealerships are now unlocked.",
-          "* This map is massive. There's a mountain pass, a desert mesa, a racetrack, outer islands, and frozen northern wastes...",
-          "* Oh, and one last thing. If the trees start making siren noises, or the snow starts shaking, or you see something way too big moving near the volcano...",
-          "* ...don't stop to say hi. Good luck out there, driver."
-        ]);
-      }
       if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
       this.vehicleRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, this.vehicle.vState, true);
       this.vehicleRig.setCargoVisual(this.vehicle.cargoCount, this.vehicle.cargoType, this.vehicle.cargoStrapped);
       this.scene.add(this.vehicleRig.root);
     } else { this.vehicleRig.applyUpgrades(this.vehicle.vState); }
     this.audio.playCash(); this._saveProgress(); this.ui.renderGarage(); this.ui.toast("Installed: " + u.name);
+    if (!this.tutorialComplete && this.tutorialStep === 4) {
+      this._completeTutorialStep4();
+    }
   }
 
   garageFullRepair(cost) {
@@ -5891,10 +6207,12 @@ KK.Game = class Game {
       if (swapped > 0) this.ui.toast(`Swapped ${swapped} blown tire(s) with Spares! (${vs.spareTires} left)`);
       else this.ui.toast(vs.blownTires.some(Boolean) ? "No spare tires left — visit a Support Trailer or Garage!" : "All tires are already inflated!", true);
     } else if (part === "fuel") {
-      if (this.money < 120) { this.ui.toast("Need $120 for emergency jerrycan!", true); return; }
-      this.money -= 120; vs.fuel = Math.min(this.vehicle.spec.fuelCapacity, vs.fuel + 18); this.vehicle.engineRunning = true;
-      this.ui.toast("Poured +18L emergency fuel!");
+      const fCost = this.getFieldJerrycanCost();
+      if (this.money < fCost) { this.ui.toast(`Need $${fCost} for emergency jerrycan!`, true); return; }
+      this.money -= fCost; vs.fuel = Math.min(this.vehicle.spec.fuelCapacity, vs.fuel + 18); this.vehicle.engineRunning = true;
+      this.ui.toast(`Poured +18L emergency fuel (-$${fCost})!`);
     }
+    if (this.progression && part !== "fuel") this.progression.addXp(35, "Field Repair");
     this._saveProgress(); if (this.ui.activeModal === 'field_repair') this.ui.renderFieldRepair();
   }
 
@@ -5907,7 +6225,7 @@ KK.Game = class Game {
       this.ownedTrailers[trailerId] = true;
       this.audio.playCash();
     }
-    if (this.trailerRig) this.scene.remove(this.trailerRig.root);
+    if (this.trailerRig) { this.scene.remove(this.trailerRig.root); if (this._disposeObject3D) this._disposeObject3D(this.trailerRig.root); }
     const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.vehicle.quat);
     const yaw = Math.atan2(fwd.x, fwd.z);
     const backDist = this.vehicle.spec.bodyLen * 0.5 + spec.hitchDist + 0.35;
@@ -5924,7 +6242,7 @@ KK.Game = class Game {
   }
 
   despawnTrailer() {
-    if (this.trailerRig) this.scene.remove(this.trailerRig.root);
+    if (this.trailerRig) { this.scene.remove(this.trailerRig.root); if (this._disposeObject3D) this._disposeObject3D(this.trailerRig.root); }
     this.trailer = null; this.trailerRig = null;
     this.ui.toast("Trailer stored back at depot.");
     if (this.ui.activeModal === "contracts") this.ui.renderContracts();
@@ -5960,7 +6278,7 @@ KK.Game = class Game {
       this.radarFlashTimer = 4.0;
       this.showTutorialDialog([
         "* Nice! Cargo's loaded. Keep an eye on that flashing PURPLE dot on your radar — that's Kamenka Outpost East.",
-        "* Quick survival cheat-sheet while you roll out: [L] toggles headlights, [V] handles winch/straps, and [O] opens the full controls list anytime.",
+        "* Quick survival cheat-sheet: [L] headlights, [V] 4WD (2H/4H/4L), [T]/[Y] winch, [R] cargo straps, [U] flip rig, and [M] for the 200 km GPS Map.",
         "* Go make your first ruble!"
       ]);
     }
@@ -6075,16 +6393,24 @@ KK.Game = class Game {
     }
     const deliveredUnits = this.vehicle.cargoCount + (this.trailer && this.trailer.hitched ? this.trailer.cargoCount : 0);
     const intPct = Math.max(0, Math.min(100, this.vehicle.cargoIntegrity));
-    const intScale = intPct <= 0.5 ? 0.05 : (0.05 + 0.95 * (intPct / 100));
-    const payout = Math.round(c.reward * intScale * Math.min(1.0, deliveredUnits / Math.max(1, c.units)));
+    const minFloor = this.isRookieProtected() ? 0.40 : 0.05;
+    const intScale = intPct <= 0.5 ? minFloor : (minFloor + (1 - minFloor) * (intPct / 100));
+    const rankMult = (this.progression && this.progression.getContractPayoutMult) ? this.progression.getContractPayoutMult() : 1.0;
+    const isRookieSigning = (this.stats.deliveries || 0) < 3;
+    const rookieBonusMult = isRookieSigning ? 1.5 : 1.0;
+    const payout = Math.round(c.reward * intScale * Math.min(1.0, deliveredUnits / Math.max(1, c.units)) * rankMult * rookieBonusMult);
     this.money += payout;
     this.stats.deliveries += 1;
     this.audio.playCash();
+    if (this.progression) {
+      const baseXp = Math.max(150, Math.min(700, Math.round(payout / 85)));
+      this.progression.addXp(isRookieSigning ? baseXp * 2 : baseXp, "Contract Delivery");
+    }
     if (this.activeConvoyId) {
       this.network.send({ type: "convoy_complete", convoyId: this.activeConvoyId });
       this.network.send({ type: "chat_msg", sender: "DISPATCH", text: `${this.network.callsign} delivered Convoy "${c.title}" for $${payout.toLocaleString()}!`, system: true });
     }
-    this.ui.toast(`DELIVERY COMPLETE! Earned $${payout.toLocaleString()} (Cargo ${this.vehicle.cargoIntegrity.toFixed(0)}% intact)!`);
+    this.ui.toast(`DELIVERY COMPLETE! Earned $${payout.toLocaleString()}${isRookieSigning ? " (🎓 +50% ROOKIE BONUS & 2× XP!)" : ""} (Cargo ${this.vehicle.cargoIntegrity.toFixed(0)}% intact)!`);
     this.activeContract = null; this.activeConvoyId = null; this.vehicle.cargoCount = 0;
     this.vehicleRig.setCargoVisual(0, "standard", true); if (this.trailer && this.trailerRig) { this.trailer.cargoCount = 0; this.trailerRig.setCargoVisual(0, "logs", true); } this.waypoint = null;
     if (!this.tutorialComplete && this.tutorialStep >= 1 && this.tutorialStep < 4) {
@@ -6096,8 +6422,8 @@ KK.Game = class Game {
       const gzG = (tEast && tEast.garageZ !== undefined) ? tEast.garageZ : 165;
       this.setWaypoint(gxG, gzG, "Outpost East Garage");
       this.showTutorialDialog([
-        "* Boom — first paycheck! Now drive onto the GARAGE pad (follow the purple arrow) and press [F] to open the Garage.",
-        "* Stock tires slip like butter in the mud! Inside the Garage, we'll automatically open Tab 2 (2D Car Blueprint) → TIRES & PSI and highlight the glowing 👉 BUY 37\" LIFT TIRES button for you!"
+        "* Boom — first paycheck! Now drive onto the GARAGE bay (follow the yellow arrow) and press [F] to open the Garage.",
+        "* Stock tires slip like butter in the mud! We'll jump straight into Tab 2 (3D X-Ray Blueprint & Parts) → TIRES & PSI — grab the 37\" Oversize Lift Tires or any new Tread Compound / Brand to finish!"
       ]);
     }
     this._saveProgress(true);
@@ -6122,6 +6448,7 @@ KK.Game = class Game {
     this.money += lm.rewardCash;
     this.world.hideLandmarkBeacon(lm.id);
     this.audio.playCash();
+    if (this.progression) this.progression.addXp(120, "Treasure Stash");
     this.particles.emitCrashBurst(lm.x, lm._baseH + 1.5, lm.z, 1.0, "sand", "clear");
     this._saveProgress(true);
     this.ui.toast(`TREASURE CLAIMED at ${lm.name}! +$${lm.rewardCash.toLocaleString()}!`);
@@ -6576,8 +6903,9 @@ KK.Game = class Game {
   }
 
   garageRestockTires() {
-    if (this.money < 300) { this.ui.toast("Need $300 for fresh tire set & spares!", true); return; }
-    this.money -= 300;
+    const cost = this.getTireRestockCost();
+    if (this.money < cost) { this.ui.toast(`Need $${cost} for fresh tire set & spares!`, true); return; }
+    this.money -= cost;
     const vs = this.vehicle.vState;
     for (let i = 0; i < vs.blownTires.length; i++) { vs.blownTires[i] = false; vs.tiresHP[i] = 100; }
     vs.health.tires = 100;
@@ -6585,7 +6913,7 @@ KK.Game = class Game {
     this.audio.playWrench();
     this._saveProgress();
     this.ui.renderGarage();
-    this.ui.toast("Mounted fresh off-road tires & restocked spare tire rack!");
+    this.ui.toast(`Mounted fresh off-road tires & restocked spare tire rack (-$${cost})!`);
   }
 
   findNearbyRemoteBlownWheel(gx, gz, maxDist = 3.6) {
@@ -6731,6 +7059,9 @@ KK.Game = class Game {
     this._saveProgress();
     this.ui.renderGarage();
     this.ui.toast(`Mounted ${tc.name}!`);
+    if (!this.tutorialComplete && this.tutorialStep === 4) {
+      this._completeTutorialStep4();
+    }
   }
 
   installTireBrand(brandId) {
@@ -6746,19 +7077,30 @@ KK.Game = class Game {
     this._saveProgress();
     this.ui.renderGarage();
     this.ui.toast(`Swapped tires to ${tb.name} (Puncture Resist ${Math.round(tb.punctureResist * 100)}%)!`);
+    if (!this.tutorialComplete && this.tutorialStep === 4) {
+      this._completeTutorialStep4();
+    }
   }
 
   _spawnTracerBeam(x0, y0, z0, x1, y1, z1, colorHex = 0xffbe0b, rad = 0.055) {
-    const p0 = this.world.toLocal(x0, y0, z0, new THREE.Vector3());
-    const p1 = this.world.toLocal(x1, y1, z1, new THREE.Vector3());
-    const dir = p1.clone().sub(p0);
+    if (!this._tracerUnitGeo) this._tracerUnitGeo = new THREE.CylinderGeometry(1, 1, 1, 6);
+    if (!this._tracerP0) {
+      this._tracerP0 = new THREE.Vector3();
+      this._tracerP1 = new THREE.Vector3();
+      this._tracerDir = new THREE.Vector3();
+      this._tracerUp = new THREE.Vector3(0, 1, 0);
+    }
+    const p0 = this.world.toLocal(x0, y0, z0, this._tracerP0);
+    const p1 = this.world.toLocal(x1, y1, z1, this._tracerP1);
+    const dir = this._tracerDir.subVectors(p1, p0);
     const len = Math.max(1, dir.length());
     const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(rad, rad, len, 6),
+      this._tracerUnitGeo,
       new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.94 })
     );
+    mesh.scale.set(rad, len, rad);
     mesh.position.copy(p0).addScaledVector(dir, 0.5);
-    mesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir.normalize());
+    mesh.quaternion.setFromUnitVectors(this._tracerUp, dir.normalize());
     this.scene.add(mesh);
     this.tracers.push({ mesh, life: rad > 0.1 ? 0.24 : 0.14 });
   }
@@ -7250,6 +7592,193 @@ KK.Game = class Game {
     return bestHit;
   }
 
+  // Unified LRF / FCS Target Raycast: Remote Players, Police Cars / Militia Patrols,
+  // NPC Traffic, Land & Ocean Cryptids, Skinwalker, Savanna Mechas, Wildlife & Town NPCs!
+  _raycastFcsTargets(ox, oy, oz, dx, dy, dz, maxT = 900) {
+    let bestT = maxT;
+    let best = null;
+
+    const testSphere = (ref, label, gx, gy, gz, aimYOff, r, vx, vy, vz, hasVel, isRemotePlayer = false, rp = null) => {
+      const ex = gx - ox, ey = (gy + aimYOff) - oy, ez = gz - oz;
+      const proj = ex * dx + ey * dy + ez * dz;
+      if (proj < 2.0 || proj - r > bestT) return;
+      const rx = ex - dx * proj, ry = ey - dy * proj, rz = ez - dz * proj;
+      const d2 = rx * rx + ry * ry + rz * rz;
+      if (d2 <= r * r) {
+        const hitT = Math.max(2.0, proj - Math.sqrt(Math.max(0, r * r - d2)));
+        if (hitT < bestT) {
+          bestT = hitT;
+          best = { t: hitT, ref, label, gx, gy, gz, aimYOff, vx, vy, vz, hasVel, isRemotePlayer, rp };
+        }
+      }
+    };
+
+    // 1. Remote Player Vehicles (exact OBB) & On-Foot Remote Players
+    const obb = this._raycastRemotePlayersOBB(ox, oy, oz, dx, dy, dz, bestT);
+    if (obb && obb.t < bestT) {
+      bestT = obb.t;
+      const rp = obb.rp;
+      best = {
+        t: obb.t, ref: rp, label: rp.callsign || "TARGET",
+        gx: rp.gx, gy: rp.gy, gz: rp.gz, aimYOff: 1.4,
+        vx: rp.vx || 0, vy: 0, vz: rp.vz || 0, hasVel: true,
+        isRemotePlayer: true, rp
+      };
+    }
+    if (this.network && this.network.remotePlayers) {
+      for (const [, rp] of this.network.remotePlayers.entries()) {
+        if (!rp.onFoot || rp.ridingWithPeerId || rp.ridingPlanePeerId || rp.plane || rp.boat || rp.playerDead) continue;
+        const fx = rp.footX !== undefined ? rp.footX : rp.gx;
+        const fy = rp.footY !== undefined ? rp.footY : rp.gy;
+        const fz = rp.footZ !== undefined ? rp.footZ : rp.gz;
+        testSphere(rp, rp.callsign || "PLAYER", fx, fy, fz, 1.0, 1.35, rp.vx || 0, 0, rp.vz || 0, true, true, rp);
+      }
+    }
+
+    // 2. Local Police Cars & Militia Patrols (Militsiya, Zolotoy Police Lambo, OMON BTR-80, Spetsnaz T-72B)
+    if (this.militiaPatrols && this.militiaPatrols.length > 0) {
+      for (let i = 0; i < this.militiaPatrols.length; i++) {
+        const p = this.militiaPatrols[i];
+        if (!p || p.dead) continue;
+        const lbl = p.tier === "toroferro_v12" ? "POLICE LAMBO" : (p.isTank ? "SPETSNAZ T-72B" : (p.isHeavy ? "OMON BTR-80" : "MILITSIYA"));
+        const rad = p.isTank ? 3.8 : (p.isHeavy ? 3.3 : 2.6);
+        const yOff = p.isTank ? 1.5 : 1.2;
+        const pvx = p.vx || (Math.sin(p.yaw || 0) * (p.spd || 0));
+        const pvz = p.vz || (Math.cos(p.yaw || 0) * (p.spd || 0));
+        testSphere(p, lbl, p.gx, p.gy, p.gz, yOff, rad, pvx, 0, pvz, true);
+      }
+    }
+
+    // 3. Remote Synced Police Patrols (LAN Multiplayer)
+    if (this.remotePolicePatrols && this.remotePolicePatrols.size > 0) {
+      for (const [, arr] of this.remotePolicePatrols.entries()) {
+        for (let i = 0; i < arr.length; i++) {
+          const p = arr[i];
+          if (!p || p.dead) continue;
+          const lbl = p.tier === "toroferro_v12" ? "POLICE LAMBO" : (p.isTank ? "SPETSNAZ T-72B" : (p.isHeavy ? "OMON BTR-80" : "MILITSIYA"));
+          const rad = p.isTank ? 3.8 : (p.isHeavy ? 3.3 : 2.6);
+          const yOff = p.isTank ? 1.5 : 1.2;
+          const pvx = Math.sin(p.yaw || 0) * (p.spd || 0);
+          const pvz = Math.cos(p.yaw || 0) * (p.spd || 0);
+          testSphere(p, lbl, p.gx, p.gy, p.gz, yOff, rad, pvx, 0, pvz, true);
+        }
+      }
+    }
+
+    // 4. NPC Traffic Cars & Wildlife (EntityManager)
+    if (this.entities) {
+      if (this.entities.npcTraffic) {
+        const cars = this.entities.npcTraffic;
+        for (let i = 0; i < cars.length; i++) {
+          const c = cars[i];
+          if (!c || !c.active || c.exploded) continue;
+          const lbl = c.pers === "police_savanna" ? "ZOLOTOY POLICE" : (c.name ? c.name.toUpperCase() : "NPC VEHICLE");
+          const rad = c.pers === "trucker" ? 3.2 : 2.6;
+          const cvx = Math.sin(c.yaw || 0) * (c.curSpd || 0) + (c.knockVx || 0);
+          const cvz = Math.cos(c.yaw || 0) * (c.curSpd || 0) + (c.knockVz || 0);
+          testSphere(c, lbl, c.gx, c.gy, c.gz, 1.2, rad, cvx, 0, cvz, true);
+        }
+      }
+      const wildlifeGroups = [
+        [this.entities.deers, "DEER", 1.1, 1.8],
+        [this.entities.goats, "GOAT", 0.9, 1.6],
+        [this.entities.camels, "CAMEL", 1.5, 2.1],
+        [this.entities.zebras, "ZEBRA", 1.2, 1.8],
+        [this.entities.giraffes, "GIRAFFE", 2.5, 2.5],
+        [this.entities.boars, "BOAR", 0.8, 1.5],
+        [this.entities.polarBears, "POLAR BEAR", 1.2, 2.2],
+        [this.entities.radWolves, "RAD-WOLF", 0.8, 1.6]
+      ];
+      for (let g = 0; g < wildlifeGroups.length; g++) {
+        const [arr, lbl, yOff, rad] = wildlifeGroups[g];
+        if (!arr) continue;
+        for (let i = 0; i < arr.length; i++) {
+          const a = arr[i];
+          if (!a || a.dead || (a.mesh && !a.mesh.visible)) continue;
+          testSphere(a, lbl, a.gx, a.gy, a.gz, yOff, rad, 0, 0, 0, false);
+        }
+      }
+    }
+
+    // 5. Land Cryptids (Yeti, Frost Giant, Sandwyrm, Klaxon Stalker, Vulkan T-Rex, Tetsujira, Brachiosaurus)
+    if (this.cryptids) {
+      if (this.cryptids.allList) {
+        for (let i = 0; i < this.cryptids.allList.length; i++) {
+          const c = this.cryptids.allList[i];
+          if (!c || c.state === "dormant" || c.state === "submerged" || c.state === "resting") continue;
+          if (c.mesh && !c.mesh.visible) continue;
+          let lbl = "CRYPTID", yOff = 4.0, rad = 5.0;
+          if (c.kind === "godzilla")       { lbl = "TETSUJIRA";      yOff = 24.0; rad = 22.0; }
+          else if (c.kind === "sandworm")  { lbl = "SANDWYRM";       yOff = 8.0;  rad = 18.0; }
+          else if (c.kind === "sirenhead") { lbl = "KLAXON STALKER"; yOff = 9.0;  rad = 6.5;  }
+          else if (c.kind === "trex")      { lbl = "VULKAN T-REX";   yOff = 5.5;  rad = 6.5;  }
+          else if (c.kind === "yeti")      { lbl = "YETI";           yOff = 2.4;  rad = 3.2;  }
+          else if (c.kind === "snowman")   { lbl = "FROST GIANT";    yOff = 3.2;  rad = 3.5;  }
+          else if (c.kind === "moroz")     { lbl = "MOROZ-WRAITH";   yOff = 2.6;  rad = 3.4;  }
+          testSphere(c, lbl, c.gx, c.gy, c.gz, yOff, rad, 0, 0, 0, false);
+        }
+      }
+      if (this.cryptids.brachios) {
+        for (let i = 0; i < this.cryptids.brachios.length; i++) {
+          const b = this.cryptids.brachios[i];
+          if (!b || (b.mesh && !b.mesh.visible)) continue;
+          testSphere(b, "BRACHIOSAURUS", b.gx, b.gy, b.gz, 8.0, 6.5, 0, 0, 0, false);
+        }
+      }
+    }
+
+    // 6. Ocean Cryptids (Ghost Yamato, El Gran Maja Megalodon, The Bloop Kraken)
+    if (this.oceanCryptids) {
+      const oc = this.oceanCryptids;
+      if (oc.yamato && oc.yamato.state !== "dormant" && (!oc.yamato.mesh || oc.yamato.mesh.visible)) {
+        testSphere(oc.yamato, "GHOST YAMATO", oc.yamato.gx, oc.yamato.gy, oc.yamato.gz, 14.0, 36.0, 0, 0, 0, false);
+      }
+      if (oc.megalodon && oc.megalodon.state !== "dormant" && (!oc.megalodon.mesh || oc.megalodon.mesh.visible)) {
+        testSphere(oc.megalodon, "EL GRAN MAJA", oc.megalodon.gx, oc.megalodon.gy, oc.megalodon.gz, 2.5, 14.0, 0, 0, 0, false);
+      }
+      if (oc.kraken && oc.kraken.state !== "dormant" && (!oc.kraken.mesh || oc.kraken.mesh.visible)) {
+        testSphere(oc.kraken, "THE BLOOP", oc.kraken.gx, oc.kraken.gy, oc.kraken.gz, 10.0, 26.0, 0, 0, 0, false);
+      }
+    }
+
+    // 7. Skinwalker (Local & Remote)
+    if (this.skinwalker) {
+      const sw = this.skinwalker;
+      if (sw.state && sw.state !== "dormant") {
+        testSphere(sw, "SKINWALKER", sw.gx, sw.gy, sw.gz, 1.6, 2.2, 0, 0, 0, false);
+      }
+      if (sw.remoteSkinwalkers && sw.remoteSkinwalkers.size > 0) {
+        for (const [, rsw] of sw.remoteSkinwalkers.entries()) {
+          if (!rsw || rsw.state === "dormant") continue;
+          testSphere(rsw, "SKINWALKER", rsw.gx, rsw.gy, rsw.gz, 1.6, 2.2, 0, 0, 0, false);
+        }
+      }
+    }
+
+    // 8. Savanna Mechas (EINHEIT-01/02/03)
+    if (this.savannaMechas && this.savannaMechas.mechas) {
+      const mechas = this.savannaMechas.mechas;
+      for (let i = 0; i < mechas.length; i++) {
+        const m = mechas[i];
+        if (!m || (m.root && !m.root.visible)) continue;
+        const gyM = m.gy !== undefined ? m.gy : this.world.getTerrainInfo(m.gx, m.gz, false).height;
+        testSphere(m, (m.id || "EINHEIT").toUpperCase(), m.gx, gyM, m.gz, 32.0, 18.0, 0, 0, 0, false);
+      }
+    }
+
+    // 9. Town NPCs
+    if (this.townNpcs && this.townNpcs.npcs) {
+      const npcs = this.townNpcs.npcs;
+      for (let i = 0; i < npcs.length; i++) {
+        const n = npcs[i];
+        if (!n || (n.mesh && !n.mesh.visible)) continue;
+        testSphere(n, "CITIZEN", n.gx, n.gy, n.gz, 1.0, 1.3, n.vx || 0, n.vy || 0, n.vz || 0, true);
+      }
+    }
+
+    return best;
+  }
+
   // #19 Unified Tank / Autocannon Raycast vs Town NPCs, Police Patrols, Wildlife & On-Foot Players
   _raycastGroundCombatTargets(ox, oy, oz, dx, dy, dz, maxT, cal, dmg, label) {
     let bestT = maxT;
@@ -7257,6 +7786,10 @@ KK.Game = class Game {
     if (this.townNpcs && this.townNpcs.applyBulletHit) {
       const nH = this.townNpcs.applyBulletHit(ox, oy, oz, dx, dy, dz, bestT, dmg, this.audio, this.particles, this.ui, this, label);
       if (nH && nH.hit) { bestT = nH.t; hit = { kind: "npc", t: nH.t, x: nH.hx, y: nH.hy, z: nH.hz }; }
+    }
+    if (this.northIslands && this.northIslands.applyBulletHit) {
+      const niH = this.northIslands.applyBulletHit(ox, oy, oz, dx, dy, dz, bestT, dmg, this.audio, this.particles, this.ui, this);
+      if (niH && niH.hit) { bestT = niH.dist; hit = { kind: "npc", t: niH.dist, x: ox + dx * niH.dist, y: oy + dy * niH.dist, z: oz + dz * niH.dist }; }
     }
     if (this.militiaPatrols && this.militiaPatrols.length > 0) {
       for (const pat of this.militiaPatrols) {
@@ -7423,6 +7956,9 @@ KK.Game = class Game {
       const srcLbl = `${Math.round(caliberMm)}mm ${String(shell).toUpperCase()}`;
       if (this.townNpcs && this.townNpcs.applyExplosionBlast) {
         this.townNpcs.applyExplosionBlast(hx, hy, hz, blastRad, blastPwr, this.audio, this.particles, this.ui, this, srcLbl);
+      }
+      if (this.northIslands && this.northIslands.applyExplosionBlast) {
+        this.northIslands.applyExplosionBlast(hx, hy, hz, blastRad, caliberMm >= 100 ? 180 : 65, this.audio, this.particles, this.ui, this);
       }
       if (this._damageMilitiaPatrolsAt) {
         this._damageMilitiaPatrolsAt(hx, hy, hz, blastRad, caliberMm >= 100 ? 160 : (caliberMm >= 23 ? 48 : 25));
@@ -8063,6 +8599,8 @@ KK.Game = class Game {
     let hitRemote140 = obbHit140;
     const mHit140 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 140, this.particles, this.audio) : null;
     if (mHit140) { effMax140 = mHit140.t; endPt.set(mHit140.x, mHit140.y, mHit140.z); hitRemote140 = null; }
+    const fHit140 = this.aiFortress ? this.aiFortress.checkProjectileHit(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 220, 140, this) : null;
+    if (fHit140) { effMax140 = fHit140.t; endPt.set(fHit140.x, fHit140.y, fHit140.z); hitRemote140 = null; }
     let hitFoot140 = null;
     const gHit140 = this._raycastGroundCombatTargets(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 140, 240, "140mm ETC Cannon");
     if (gHit140) {
@@ -8149,6 +8687,8 @@ KK.Game = class Game {
     let hitRemote40 = obb40;
     const mHit40 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, 40, this.particles, this.audio) : null;
     if (mHit40) { lim40 = mHit40.t; endPt.set(mHit40.x, mHit40.y, mHit40.z); hitRemote40 = null; }
+    const fHit40 = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, 68, 40, this) : null;
+    if (fHit40) { lim40 = fHit40.t; endPt.set(fHit40.x, fHit40.y, fHit40.z); hitRemote40 = null; }
     let hitFoot40 = null;
     const gHit40 = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, 40, 95, "40mm AutoKanone");
     if (gHit40) { lim40 = gHit40.t; endPt.set(gHit40.x, gHit40.y, gHit40.z); hitRemote40 = null; if (gHit40.kind === "remote_foot") hitFoot40 = gHit40; }
@@ -8242,6 +8782,8 @@ KK.Game = class Game {
     }
     const mHitT = this.savannaMechas ? this.savannaMechas.checkProjectileHit(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, effMaxT, tankCalNow, this.particles, this.audio) : null;
     if (mHitT) { effMaxT = mHitT.t; endPt.set(mHitT.x, mHitT.y, mHitT.z); hitRemoteT = null; }
+    const fHitT = this.aiFortress ? this.aiFortress.checkProjectileHit(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, effMaxT, 185, tankCalNow, this) : null;
+    if (fHitT) { effMaxT = fHitT.t; endPt.set(fHitT.x, fHitT.y, fHitT.z); hitRemoteT = null; }
     let hitFootT = null;
     const gHitT = this._raycastGroundCombatTargets(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, effMaxT, tankCalNow, 180, `${tankCalNow}mm Cannon`);
     if (gHitT) {
@@ -8347,6 +8889,8 @@ KK.Game = class Game {
     let hitRemoteCx = obbCx;
     const mHitCx = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, 14.5, this.particles, this.audio) : null;
     if (mHitCx) { limCx = mHitCx.t; endPt.set(mHitCx.x, mHitCx.y, mHitCx.z); hitRemoteCx = null; }
+    const fHitCx = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, 26, 14.5, this) : null;
+    if (fHitCx) { limCx = fHitCx.t; endPt.set(fHitCx.x, fHitCx.y, fHitCx.z); hitRemoteCx = null; }
     let hitFootCx = null;
     const gHitCx = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, 14.5, 42, "Tank Coax MG");
     if (gHitCx) { limCx = gHitCx.t; endPt.set(gHitCx.x, gHitCx.y, gHitCx.z); hitRemoteCx = null; if (gHitCx.kind === "remote_foot") hitFootCx = gHitCx; }
@@ -8361,11 +8905,10 @@ KK.Game = class Game {
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
       if (ry <= gh) { endPt.set(rx, gh, rz); hitRemoteCx = null; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.5, "rock", this.weather.weather); break; }
     }
-    this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.055);
-    this.audio.playKPVTShot();
-    if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.fatApeFarm.triggerRage(this.ui, this.audio);
-
     const coaxCal = (vs.vehicleId === "harimau") ? 7.62 : 14.5;
+    this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.055);
+    this.audio.playKPVTShot(coaxCal, 0);
+    if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.fatApeFarm.triggerRage(this.ui, this.audio);
     const pktCx = {
       type: "weapon_fire", cal: coaxCal,
       x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
@@ -8418,6 +8961,8 @@ KK.Game = class Game {
     let hitRemoteBtr = obbBtr;
     const mHitBtr = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, isKomodo30 ? 30 : 14.5, this.particles, this.audio) : null;
     if (mHitBtr) { limBtr = mHitBtr.t; endPt.set(mHitBtr.x, mHitBtr.y, mHitBtr.z); hitRemoteBtr = null; }
+    const fHitBtr = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, isKomodo30 ? 55 : 26, isKomodo30 ? 30 : 14.5, this) : null;
+    if (fHitBtr) { limBtr = fHitBtr.t; endPt.set(fHitBtr.x, fHitBtr.y, fHitBtr.z); hitRemoteBtr = null; }
     let hitFootBtr = null;
     const gHitBtr = this._raycastGroundCombatTargets(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, isKomodo30 ? 30 : 14.5, isKomodo30 ? 68 : 42, isKomodo30 ? "30mm Autocannon" : "14.5mm KPVT");
     if (gHitBtr) { limBtr = gHitBtr.t; endPt.set(gHitBtr.x, gHitBtr.y, gHitBtr.z); hitRemoteBtr = null; if (gHitBtr.kind === "remote_foot") hitFootBtr = gHitBtr; }
@@ -8813,6 +9358,8 @@ KK.Game = class Game {
     }
     const mHitSh = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, 23, this.particles, this.audio) : null;
     if (mHitSh) { limSh = mHitSh.t; endPt.set(mHitSh.x, mHitSh.y, mHitSh.z); hitRemoteSh = null; }
+    const fHitSh = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, 34, 23, this) : null;
+    if (fHitSh) { limSh = fHitSh.t; endPt.set(fHitSh.x, fHitSh.y, fHitSh.z); hitRemoteSh = null; }
     let hitFootSh = null;
     const gHitSh = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, Math.min(limSh, 420), 23, 52, "ZSU-23-4 Shilka 23mm");
     if (gHitSh) { limSh = gHitSh.t; endPt.set(gHitSh.x, gHitSh.y, gHitSh.z); hitRemoteSh = null; if (gHitSh.kind === "remote_foot") hitFootSh = gHitSh; }
@@ -9653,7 +10200,7 @@ KK.Game = class Game {
   }
 
   _spawnRemoteVisuals(rp) {
-    const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle;
+    const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.paintFinish) fakeState.paintFinish = rp.paintFinish; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle;
     rp.rig = KK.VehicleBuilder.buildVehicle(rp.vehicleId, fakeState, false);
     rp.rig.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
     const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4"); tag.position.set(0, 3.1, 0); rp.rig.root.add(tag);
@@ -9666,7 +10213,7 @@ KK.Game = class Game {
 
   _rebuildRemoteRig(rp) {
     if (rp.rig) { this.scene.remove(rp.rig.root); this._disposeObject3D(rp.rig.root); }
-    const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle;
+    const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.paintFinish) fakeState.paintFinish = rp.paintFinish; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle;
     rp.rig = KK.VehicleBuilder.buildVehicle(rp.vehicleId, fakeState, false);
     const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4"); tag.position.set(0, 3.1, 0); rp.rig.root.add(tag);
     this.scene.add(rp.rig.root);
@@ -9718,8 +10265,8 @@ KK.Game = class Game {
       }
     }
     if (this.vehicle.winch.active) { const shiftHeld = !!(this.keys.ShiftLeft || this.keys.ShiftRight); this.vehicle.winch.reeling = (!modalOpen && !inBoatHelm && this.keys.KeyT) ? (shiftHeld ? 1 : -1) : 0; }
-    const horn = !this.onFoot && !modalOpen && !inBoatHelm && !!this.keys.KeyN;
-    const boatHorn = inBoatHelm && !modalOpen && !!this.keys.KeyN;
+    const horn = !this.onFoot && !modalOpen && !inBoatHelm && !this.ridingPlanePeerId && !!this.keys.KeyH;
+    const boatHorn = !!activeBoatNow && !modalOpen && !!this.keys.KeyH;
     this.vehicle.hornActive = horn;
     const is140Horn = !!this.vehicle.spec.isSchreckensfurst;
     this.audio.setHorn(horn, this.vehicle.spec.id === "kamaz", is140Horn);
@@ -9777,7 +10324,7 @@ KK.Game = class Game {
     if (!isCarOnAnyBoat && !this.carriedByPeerId) {
       this.vehicle.step(
         dt,
-        (this.onFoot || this.ridingWithPeerId || inBoatHelm || this.timedWork) ? { throttle: 0, brake: 0, steer: 0, handbrake: true } : driveInput,
+        (this.onFoot || this.ridingWithPeerId || this.ridingPlanePeerId || inBoatHelm || !!(this.planes && this.planes.activePlane) || this.timedWork) ? { throttle: 0, brake: 0, steer: 0, handbrake: true } : driveInput,
         this.world,
         this.weather.getGripModifier(),
         this.network.remotePlayers,
@@ -9842,10 +10389,19 @@ KK.Game = class Game {
         }
       }
 
+    const inAnyPlaneEv = !!(this.planes && this.planes.activePlane) || !!this.ridingPlanePeerId;
     for (const ev of this.vehicle.consumeEvents()) {
+      if (inAnyPlaneEv && (ev.kind === "toast" || ev.kind === "impact" || ev.kind === "car_crash" || ev.kind === "backfire")) continue;
       if (ev.kind === "toast") this.ui.toast(ev.data, true);
       else if (ev.kind === "tutorial_first_dmg") this._triggerTutorialHoodStep();
       else if (ev.kind === "impact") this.audio.playImpact(ev.data);
+      else if (ev.kind === "car_crash") {
+        if (this.audio && this.audio.playCrash) {
+          this.audio.playCrash(ev.data ? ev.data.strength : 0.75, (ev.data && ev.data.targetType) || "player", ev.data);
+        } else if (this.audio) {
+          this.audio.playImpact(ev.data ? ev.data.strength : 0.75);
+        }
+      }
       else if (ev.kind === "crash_burst") {
         this.particles.emitCrashBurst(ev.data.x, ev.data.y, ev.data.z, ev.data.strength, ev.data.surface, this.weather.weather);
       }
@@ -10653,19 +11209,38 @@ KK.Game = class Game {
         if (ud.armL) ud.armL.rotation.x = -0.55;
         if (ud.armR) ud.armR.rotation.x = -0.55;
       } else if (this.onFootEmote === "dance") {
-        this.localAvatar.position.y += Math.abs(Math.sin(tE * 1.05)) * 0.22;
-        if (ud.armL) { ud.armL.rotation.x = -1.55 + Math.sin(tE * 1.1) * 0.85; ud.armL.rotation.z = 0.35 + Math.cos(tE * 1.1) * 0.30; }
-        if (ud.armR) { ud.armR.rotation.x = -1.55 - Math.sin(tE * 1.1) * 0.85; ud.armR.rotation.z = -0.35 - Math.cos(tE * 1.1) * 0.30; }
-        if (ud.torsoPiv) { ud.torsoPiv.rotation.y = Math.sin(tE * 1.1) * 0.28; ud.torsoPiv.rotation.z = Math.cos(tE * 1.1) * 0.14; }
-        if (ud.headPiv) ud.headPiv.rotation.y = -Math.sin(tE * 1.1) * 0.22;
+        // ICONIC MOSCOW MOSCOW (KAZACHOK COSSACK SQUAT-KICK DANCE! ~130 BPM)
+        const beat = tE * 0.56;
+        const kick = Math.sin(beat);
+        const hop  = Math.abs(Math.sin(beat));
+        this.localAvatar.position.y -= (0.30 - hop * 0.13);
+        // Alternating clean forward Cossack kicks!
+        if (ud.legL) ud.legL.rotation.x = kick > 0 ? (-0.65 - kick * 0.78) : -0.68;
+        if (ud.legR) ud.legR.rotation.x = kick < 0 ? (-0.65 + kick * 0.78) : -0.68;
+        // Clean folded Cossack arms across the chest, bobbing gently with the hop
+        if (ud.armL) ud.armL.rotation.set(-1.08 + hop * 0.08, 0,  0.42);
+        if (ud.armR) ud.armR.rotation.set(-1.08 + hop * 0.08, 0, -0.42);
+        if (ud.elbowR) ud.elbowR.rotation.set(0, 0, -0.85);
+        if (ud.torsoPiv) {
+          ud.torsoPiv.rotation.x = 0.08 - hop * 0.05;
+          ud.torsoPiv.rotation.y = kick * 0.22;
+          ud.torsoPiv.rotation.z = -kick * 0.08;
+        }
+        if (ud.headPiv) {
+          ud.headPiv.rotation.y = -kick * 0.14;
+          ud.headPiv.rotation.x = -0.04 + hop * 0.06;
+        }
       } else if (this.onFootEmote === "salute") {
-        if (ud.armR) { ud.armR.rotation.x = -2.42; ud.armR.rotation.z = -0.42; }
-        if (ud.armL) { ud.armL.rotation.x = 0.04; ud.armL.rotation.z = 0.06; }
-        if (ud.torsoPiv) ud.torsoPiv.rotation.x = -0.05;
+        // Crisp bent-elbow military forehead salute (elbow out to right, hand snaps right to right brow!)
+        if (ud.armR) ud.armR.rotation.set(-0.32, 0.0, -1.65);
+        if (ud.elbowR) ud.elbowR.rotation.set(0.0, 0.0, -2.35);
+        if (ud.armL) { ud.armL.rotation.x = 0.04; ud.armL.rotation.z = -0.04; }
+        if (ud.torsoPiv) ud.torsoPiv.rotation.x = -0.03;
       }
       if (this.onFootEmoteTimer <= 0) {
         if (ud.armL) ud.armL.rotation.set(0, 0, 0);
         if (ud.armR) ud.armR.rotation.set(0, 0, 0);
+        if (ud.elbowR) ud.elbowR.rotation.set(0, 0, 0);
         if (ud.legL) ud.legL.rotation.set(0, 0, 0);
         if (ud.legR) ud.legR.rotation.set(0, 0, 0);
         if (ud.torsoPiv) ud.torsoPiv.rotation.set(0, 0, 0);
@@ -10722,7 +11297,7 @@ KK.Game = class Game {
       blownTires: this.vehicle.vState.blownTires,
       steerAngle: this.vehicle.steerAngle, camberDeg: this.vehicle.vState.tuning.camberDeg, toeDeg: this.vehicle.vState.tuning.toeDeg, wheelOffset: this.vehicle.vState.tuning.wheelOffset || 0,
       headlights: this.vehicle.headlights, lightbar: this.vehicle.lightbar, hasLightbar: !!(this.vehicle.vState.upgrades.ledLightbar && !(this.vehicle.vState.stowedUpgrades && this.vehicle.vState.stowedUpgrades.ledLightbar)), headlightL: this.vehicle.vState.health.headlightL, headlightR: this.vehicle.vState.health.headlightR, lightbarHp: this.vehicle.vState.health.lightbar, taillightL: this.vehicle.vState.health.taillightL, taillightR: this.vehicle.vState.health.taillightR, apsFlashTimer: this.apsFlashTimer, isSchreckensfurst: !!this.vehicle.spec.isSchreckensfurst, braking: this.vehicle.braking,
-      reversing: this.vehicle.reversing, hazards: this.vehicle.hazards, hoodOpen: this.vehicle.hoodOpen,
+      reversing: this.vehicle.reversing, hazards: false, hoodOpen: this.vehicle.hoodOpen,
       smokeLevel: Math.max(0, smokeLvl), dirtLevel: this.vehicle.vState.dirtLevel, snowLevel: this.vehicle.vState.snowLevel || 0,
       backfireTimer: this.vehicle.backfireTimer, cargoTilt: this.vehicle.cargoTilt, rideHeight: this.vehicle.vState.tuning.rideHeight,
       xrayActive: this.xrayActive,
@@ -10850,7 +11425,7 @@ KK.Game = class Game {
     };
     this.weather.update(dt, focusLocal, this.audio, stormMods);
     this.hazards.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.boats);
-    this.cryptids.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.hazards, this.planes);
+    this.cryptids.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.hazards, this.planes, this);
     if (this.cryptids.planeCrashReason && this.planes && this.planes.activePlane) {
       const crashWhy = this.cryptids.planeCrashReason;
       this.cryptids.planeCrashReason = null;
@@ -10898,6 +11473,11 @@ KK.Game = class Game {
         const tm = this.savannaMechas.mechas.find((x) => x.id === this.waypoint.trackMechaId);
         if (tm) { this.waypoint.x = tm.gx; this.waypoint.z = tm.gz; }
       }
+    }
+    if (this.aiFortress) this.aiFortress.update(dt, this);
+    if (this.northIslands) {
+      const nPy = (this.onFoot && this.playerFoot) ? this.playerFoot.y : this.vehicle.pos.y;
+      this.northIslands.update(dt, focusGx, nPy, focusGz, this);
     }
     if (this.audio && this.audio.updateCityAmbience && KK.ZOLOTOY_CITY) {
       const zc = KK.ZOLOTOY_CITY;
@@ -10982,23 +11562,42 @@ KK.Game = class Game {
         }
       }
     }
-    this.fatApeFarm.update(dt, this.vehicle, this.particles, this.audio, this.ui, this, focusGx, focusGz);
-    this.captainSlowBar.update(dt, this.vehicle, this, focusGx, focusGz);
-    this.buttonsMesa.update(dt, this.vehicle, this.particles, focusGx, focusGz);
-    this.milCamp.update(dt, this.vehicle, this.particles, this.ui, this.weather, focusGx, focusGz);
+    // v25.5 PERF: Throttle distant POI hubs & gas stations to 15Hz when >450m away (full 60+Hz when nearby!)
+    this._poiThrottleAccum = (this._poiThrottleAccum || 0) + dt;
+    const runSlowPoi = this._poiThrottleAccum >= 0.066;
+    const poiDt = runSlowPoi ? this._poiThrottleAccum : dt;
+    if (runSlowPoi) this._poiThrottleAccum = 0;
+    const nearSq450 = (ox, oz) => { const dx = ox - focusGx, dz = oz - focusGz; return (dx * dx + dz * dz) < 202500; };
+
+    if (runSlowPoi || (KK.FAT_APE_FARM && nearSq450(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z))) {
+      this.fatApeFarm.update(runSlowPoi && !(KK.FAT_APE_FARM && nearSq450(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z)) ? poiDt : dt, this.vehicle, this.particles, this.audio, this.ui, this, focusGx, focusGz);
+    }
+    if (runSlowPoi || (KK.CAPTAIN_SLOW_BAR && nearSq450(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z))) {
+      this.captainSlowBar.update(runSlowPoi && !(KK.CAPTAIN_SLOW_BAR && nearSq450(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z)) ? poiDt : dt, this.vehicle, this, focusGx, focusGz);
+    }
+    if (runSlowPoi || (KK.BUTTONS_MESA && nearSq450(KK.BUTTONS_MESA.x, KK.BUTTONS_MESA.z))) {
+      this.buttonsMesa.update(runSlowPoi && !(KK.BUTTONS_MESA && nearSq450(KK.BUTTONS_MESA.x, KK.BUTTONS_MESA.z)) ? poiDt : dt, this.vehicle, this.particles, focusGx, focusGz);
+    }
+    if (runSlowPoi || (this.milCamp && nearSq450(this.milCamp.gx, this.milCamp.gz))) {
+      this.milCamp.update(runSlowPoi && !(this.milCamp && nearSq450(this.milCamp.gx, this.milCamp.gz)) ? poiDt : dt, this.vehicle, this.particles, this.ui, this.weather, focusGx, focusGz);
+    }
     if (this.milCamp && !this.ownedVehicles.t72 && this.audio.updateMilitaryBuzzer) {
       const dCamp = Math.hypot(this.milCamp.gx - focusGx, this.milCamp.gz - focusGz);
       this.audio.updateMilitaryBuzzer(dt, dCamp, (this.vehicle.engineRunning && !this.onFoot) || !!(this.planes && this.planes.activePlane), this.weather.weather);
     }
-    if (this.bm21Camp) this.bm21Camp.update(dt, this.vehicle, this.particles, this.ui, this.weather, focusGx, focusGz);
-    if (this.shilkaCamp) this.shilkaCamp.update(dt, this.vehicle, this.particles, this.ui, this.weather, focusGx, focusGz);
+    if (this.bm21Camp && (runSlowPoi || nearSq450(this.bm21Camp.gx, this.bm21Camp.gz))) {
+      this.bm21Camp.update(runSlowPoi && !nearSq450(this.bm21Camp.gx, this.bm21Camp.gz) ? poiDt : dt, this.vehicle, this.particles, this.ui, this.weather, focusGx, focusGz);
+    }
+    if (this.shilkaCamp && (runSlowPoi || nearSq450(this.shilkaCamp.gx, this.shilkaCamp.gz))) {
+      this.shilkaCamp.update(runSlowPoi && !nearSq450(this.shilkaCamp.gx, this.shilkaCamp.gz) ? poiDt : dt, this.vehicle, this.particles, this.ui, this.weather, focusGx, focusGz);
+    }
     if (this.townNpcs) this.townNpcs.update(dt, this.vehicle, this.particles, this.audio, this.ui, this);
     this._updateWantedAndPatrols(dt, focusGx, focusGy, focusGz);
     this._updateRemotePolicePatrols(dt);
     this._updateCashDropsAndHeist(dt, focusGx, focusGy, focusGz);
     if (this.audio && this.audio.stepRadioBeat && this.radioStation > 0) this.audio.stepRadioBeat(dt, this.radioStation);
     if (this.skinwalker) this.skinwalker.update(dt, this.vehicle, this.particles, this.audio, this.hazards, this);
-    if (this.gasStations) this.gasStations.update(dt, this.vehicle, this.particles, focusGx, focusGz);
+    if (this.gasStations && runSlowPoi) this.gasStations.update(poiDt, this.vehicle, this.particles, focusGx, focusGz);
     if (this.apsFlashTimer > 0) this.apsFlashTimer = Math.max(0, this.apsFlashTimer - dt);
 
     if (this.vehicle.vState.vehicleId === "pzkpfw_140a4" && this.cryptids && this.cryptids.projectiles) {
@@ -11303,15 +11902,15 @@ KK.Game = class Game {
       const showSight = isArmed && this.mouseAimHeld;
       sightEl.classList.toggle("hidden", !showSight);
       if (showSight) {
-        // Compute Live Laser Rangefinder distance (checks remote tanks OBB first, then terrain up to 600m!)
+        // Compute Live Laser Rangefinder distance (checks all players, police, NPCs, cryptids & entities first, then terrain up to 900m!)
         this._lrfTimer -= dt;
         if (this._lrfTimer <= 0) {
           this._lrfTimer = 0.1;
           const cDir = this._tmpCamDir; this.camera.getWorldDirection(cDir);
           const cOrig = this._tmpCamOrig.set(this.camera.position.x + this.world.originX, this.camera.position.y, this.camera.position.z + this.world.originZ);
-          const obbLrf = this._raycastRemotePlayersOBB(cOrig.x, cOrig.y, cOrig.z, cDir.x, cDir.y, cDir.z, 600);
-          let lrfRes = obbLrf ? (Math.round(obbLrf.t) + "m [TGT]") : ">600m";
-          const maxLrfS = obbLrf ? Math.min(600, obbLrf.t) : 600;
+          const tgtLrf = this._raycastFcsTargets(cOrig.x, cOrig.y, cOrig.z, cDir.x, cDir.y, cDir.z, 900);
+          let lrfRes = tgtLrf ? (Math.round(tgtLrf.t) + "m [TGT]") : ">900m";
+          const maxLrfS = tgtLrf ? Math.min(900, tgtLrf.t) : 900;
           for (let s = 14; s <= maxLrfS; s += 16) {
             const rx = cOrig.x + cDir.x * s, ry = cOrig.y + cDir.y * s, rz = cOrig.z + cDir.z * s;
             if (ry <= this.world.getTerrainInfo(rx, rz, false).height + 0.5) { lrfRes = s + "m"; break; }
@@ -11337,19 +11936,40 @@ KK.Game = class Game {
         if (fcsLwrTxt) fcsLwrTxt.textContent = (this.lwrAlertTimer > 0) ? `⚠ LWR: ${this.lwrAlertBearing}` : "";
 
         let leadShown = false;
-        if (isDigFcs && this.fcsLaserOn && this.camera) {
+        if ((isDigFcs || curVid === "t72") && this.fcsLaserOn && this.camera) {
           const cDirF = this._tmpCamDir; this.camera.getWorldDirection(cDirF);
           const cOrigF = this._tmpCamOrig.set(this.camera.position.x + this.world.originX, this.camera.position.y, this.camera.position.z + this.world.originZ);
-          const obbL = this._raycastRemotePlayersOBB(cOrigF.x, cOrigF.y, cOrigF.z, cDirF.x, cDirF.y, cDirF.z, 900);
-          if (obbL && !this._isBeamBlockedBySmoke(cOrigF.x, cOrigF.y, cOrigF.z, cDirF.x, cDirF.y, cDirF.z, obbL.t)) {
-            const rpL = obbL.rp;
-            const spdKmh = Math.hypot(rpL.vx || 0, rpL.vz || 0) * 3.6;
-            const shellSpd = curVid === "pzkpfw_140a4" ? 1850 : 1450;
-            const tof = obbL.t / shellSpd;
+          const tgtL = this._raycastFcsTargets(cOrigF.x, cOrigF.y, cOrigF.z, cDirF.x, cDirF.y, cDirF.z, 900);
+          if (tgtL && !this._isBeamBlockedBySmoke(cOrigF.x, cOrigF.y, cOrigF.z, cDirF.x, cDirF.y, cDirF.z, tgtL.t)) {
+            let tvx = tgtL.vx || 0, tvy = tgtL.vy || 0, tvz = tgtL.vz || 0;
+            const nowMsL = performance.now();
+            if (!tgtL.hasVel) {
+              const trk = this._fcsVelTrack;
+              if (trk && trk.ref === tgtL.ref) {
+                const dSec = (nowMsL - trk.tMs) * 0.001;
+                if (dSec > 0.015 && dSec < 0.6) {
+                  const instVx = Math.max(-140, Math.min(140, (tgtL.gx - trk.gx) / dSec));
+                  const instVy = Math.max(-60,  Math.min(60,  (tgtL.gy - trk.gy) / dSec));
+                  const instVz = Math.max(-140, Math.min(140, (tgtL.gz - trk.gz) / dSec));
+                  trk.vx = trk.vx * 0.65 + instVx * 0.35;
+                  trk.vy = trk.vy * 0.65 + instVy * 0.35;
+                  trk.vz = trk.vz * 0.65 + instVz * 0.35;
+                  trk.gx = tgtL.gx; trk.gy = tgtL.gy; trk.gz = tgtL.gz; trk.tMs = nowMsL;
+                }
+                tvx = trk.vx; tvy = trk.vy; tvz = trk.vz;
+              } else {
+                this._fcsVelTrack = { ref: tgtL.ref, gx: tgtL.gx, gy: tgtL.gy, gz: tgtL.gz, tMs: nowMsL, vx: 0, vy: 0, vz: 0 };
+              }
+            } else {
+              this._fcsVelTrack = null;
+            }
+            const spdKmh = Math.hypot(tvx, tvz) * 3.6;
+            const shellSpd = curVid === "pzkpfw_140a4" ? 1850 : (curVid === "harimau" ? 1450 : 1650);
+            const tof = tgtL.t / shellSpd;
             const leadW = this._tmpLeadW.set(
-              (rpL.gx + (rpL.vx || 0) * tof) - this.world.originX,
-              (rpL.gy + 1.4),
-              (rpL.gz + (rpL.vz || 0) * tof) - this.world.originZ
+              (tgtL.gx + tvx * tof) - this.world.originX,
+              (tgtL.gy + tgtL.aimYOff + tvy * tof),
+              (tgtL.gz + tvz * tof) - this.world.originZ
             );
             leadW.project(this.camera);
             if (leadW.z < 1 && pipEl) {
@@ -11358,17 +11978,18 @@ KK.Game = class Game {
               pipEl.classList.remove("hidden");
               leadShown = true;
             }
-            if (fcsTgtTxt) fcsTgtTxt.textContent = `LOCK: ${rpL.callsign || "TARGET"} • ${Math.round(obbL.t)}m • ${Math.round(spdKmh)} km/h`;
-            const nowMsL = performance.now();
-            if (this.network && this.network.mode !== "offline" && (!this._lastLwrSendMs || nowMsL - this._lastLwrSendMs > 500)) {
+            if (fcsTgtTxt) fcsTgtTxt.textContent = `LOCK: ${tgtL.label} • ${Math.round(tgtL.t)}m • ${Math.round(spdKmh)} km/h`;
+            if (tgtL.isRemotePlayer && tgtL.rp && this.network && this.network.mode !== "offline" && (!this._lastLwrSendMs || nowMsL - this._lastLwrSendMs > 500)) {
               this._lastLwrSendMs = nowMsL;
-              this.network.send({ type: "lwr_ping", targetPeerId: rpL.peerId, sx: +this.vehicle.pos.x.toFixed(1), sz: +this.vehicle.pos.z.toFixed(1) });
+              this.network.send({ type: "lwr_ping", targetPeerId: tgtL.rp.peerId, sx: +this.vehicle.pos.x.toFixed(1), sz: +this.vehicle.pos.z.toFixed(1) });
             }
-          } else if (fcsTgtTxt) {
-            fcsTgtTxt.textContent = obbL ? "LOCK BROKEN (SMOKE)" : `RANGE: ${rngTxt}`;
+          } else {
+            this._fcsVelTrack = null;
+            if (fcsTgtTxt) fcsTgtTxt.textContent = tgtL ? "LOCK BROKEN (SMOKE)" : `RANGE: ${rngTxt}`;
           }
-        } else if (fcsTgtTxt) {
-          fcsTgtTxt.textContent = "TGT: MANUAL AIM";
+        } else {
+          this._fcsVelTrack = null;
+          if (fcsTgtTxt) fcsTgtTxt.textContent = "TGT: MANUAL AIM";
         }
         if (pipEl && !leadShown) pipEl.classList.add("hidden");
 
@@ -11431,13 +12052,19 @@ KK.Game = class Game {
     }
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       this.tracers[i].life -= dt;
-      if (this.tracers[i].life <= 0) { const tm = this.tracers[i].mesh; this.scene.remove(tm); if (tm.geometry) tm.geometry.dispose(); if (tm.material) tm.material.dispose(); this.tracers.splice(i, 1); }
+      if (this.tracers[i].life <= 0) { const tm = this.tracers[i].mesh; this.scene.remove(tm); if (tm.geometry && tm.geometry !== this._tracerUnitGeo) tm.geometry.dispose(); if (tm.material) tm.material.dispose(); this.tracers.splice(i, 1); }
     }
     const hurrShake = (hEff && hEff.active && !hEff.inEye && hEff.intensity > 0.35) ? (hEff.intensity - 0.35) * 0.24 : 0;
     this.cameraShake = Math.max(this.cameraShake * Math.exp(-5.0 * dt), this.cryptids.cameraShakeOut || 0, (this.oceanCryptids && this.oceanCryptids.cameraShakeOut) || 0, hurrShake);
     if (this.cryptids.empTrigger) {
       this.empGlitchTimer = Math.max(this.empGlitchTimer, this.cryptids.empTrigger.dur || 6.5);
       this.empKind = this.cryptids.empTrigger.kind || "sonic";
+      if (this.cryptids.empTrigger.killIgnition && this.vehicle) {
+        this._engineCrankingTimer = 0;
+        this.vehicle.ignitionOn = false;
+        this.vehicle.engineRunning = false;
+        this.vehicle.rpm = 0;
+      }
     }
     if (this.empGlitchTimer > 0) {
       this.empGlitchTimer = Math.max(0, this.empGlitchTimer - dt);
@@ -11452,11 +12079,14 @@ KK.Game = class Game {
     if (this.flareCount < 6 && this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z)) this.flareCount = 6;
     {
       const curEngSpec = KK.ENGINES[this.vehicle.vState.engineId];
-      const inCarNow = (!this.onFoot && !this.ridingWithPeerId && !inBoatHelm);
+      const inPlaneNow = !!(this.planes && this.planes.activePlane);
+      const inCarNow = (!this.onFoot && !this.ridingWithPeerId && !inBoatHelm && !inPlaneNow);
       const inCockpitNow = (inCarNow && this.camMode === 3);
-      const distToCar = this.onFoot
-        ? Math.hypot((this.playerFoot.x || 0) - this.vehicle.pos.x, (this.playerFoot.z || 0) - this.vehicle.pos.z)
-        : 0;
+      const distToCar = (inPlaneNow || inBoatHelm)
+        ? 9999
+        : (this.onFoot
+          ? Math.hypot((this.playerFoot.x || 0) - this.vehicle.pos.x, (this.playerFoot.z || 0) - this.vehicle.pos.z)
+          : 0);
       // Acoustic environment echo (city streets, towns, mountain canyons, bridges)
       let envEchoVal = 0.16;
       if (KK.ZOLOTOY_CITY) {
@@ -11498,7 +12128,7 @@ KK.Game = class Game {
         driveInput.throttle,
         this.vehicle.boostPsi,
         curEngSpec,
-        this.vehicle.engineRunning && !inBoatHelm,
+        this.vehicle.engineRunning && !inBoatHelm && !(this.planes && this.planes.activePlane) && !this.ridingPlanePeerId,
         this.onFoot,
         this.weather.weather,
         !!this.vehicle.vState.upgrades.twinTurboKit,
@@ -11507,6 +12137,7 @@ KK.Game = class Game {
         dt,
         {
           vehicleId: this.vehicle.spec.id,
+          inPlane: !!(this.planes && this.planes.activePlane) || !!this.ridingPlanePeerId,
           inCockpitCam: inCockpitNow,
           envEcho: envEchoVal,
           distToCar,
@@ -11628,10 +12259,13 @@ KK.Game = class Game {
           rp.qx = qCur.x; rp.qy = qCur.y; rp.qz = qCur.z; rp.qw = qCur.w;
           rp.rig.root.quaternion.copy(qCur);
           rp.rig.baseColor.set(rp.paintColor || "#5b6d5b");
+          if (rp.paintFinish && rp.rig.paintFinish !== rp.paintFinish && rp.rig.applyPaintFinish) {
+            rp.rig.applyPaintFinish(rp.paintFinish);
+          }
           rp.rig.updateVisuals(dt, {
           wheelOffsets: rp.wheelOffsets, wheelSpins: rp.wheelSpins, blownTires: rp.blownTires, steerAngle: rp.steerAngle,
           camberDeg: rp.camberDeg, toeDeg: 0, headlights: rp.headlights, glassHp: rp.glassHp !== undefined ? rp.glassHp : 100, lightbar: rp.lightbar, hasLightbar: rp.hasLightbar, headlightL: rp.headlightL, headlightR: rp.headlightR, wipersOn: rp.wipersOn, inCockpitCam: false, isEmpty: !!(rp.onFoot || rp.plane || rp.boat || rp.ridingWithPeerId || rp.ridingPlanePeerId), hasPassenger: rpPasCnt > 0, passengerCount: rpPasCnt, hasBtrTurret: !!rp.hasBtrTurret, turretYaw: rp.turretYaw || 0, gunPitch: rp.gunPitch || 0, rwsYaw: rp.rwsYaw !== undefined ? rp.rwsYaw : (rp.turretYaw || 0), rwsPitch: rp.rwsPitch || 0, autoBarrelHeat: rp.autoBarrelHeat || 0, t72Upgrades: { sturmKit: false }, isSchreckensfurst: rp.vehicleId === "pzkpfw_140a4",
-          braking: rp.braking, reversing: false, hazards: rp.hazards, hoodOpen: false,
+          braking: rp.braking, reversing: false, hazards: false, hoodOpen: false,
           trackL: rp.trackL !== undefined ? rp.trackL : 100, trackR: rp.trackR !== undefined ? rp.trackR : 100, turretPopY: rp.turretPopY || 0, turretPopPitch: rp.turretPopPitch || 0, turretPopRoll: rp.turretPopRoll || 0, reloadFrac: rp.reloadFrac || 0, smokeLevel: (rp.smokeLevel && rp.smokeLevel > 0.15) ? rp.smokeLevel : 0, dirtLevel: rp.dirtLevel, snowLevel: rp.snowLevel || 0, backfireTimer: rp.backfireTimer,
           cargoTilt: 0, rideHeight: rp.rideHeight, thermalMode: this.thermalMode || 0, coolantTemp: rp.coolantTemp !== undefined ? rp.coolantTemp : 82, egtTemp: rp.egtTemp !== undefined ? rp.egtTemp : 320, barrelHeat: rp.barrelHeat || 0, speedKmh: Math.hypot(rp.vx || 0, rp.vz || 0) * 3.6
           });
@@ -11743,7 +12377,11 @@ KK.Game = class Game {
               const nowB = performance.now();
               if (relSpd > 2.2 && (!rp._carBumpCd || nowB > rp._carBumpCd)) {
                 rp._carBumpCd = nowB + 180;
-                if (this.audio) this.audio.playImpact(Math.min(1.0, 0.25 + relSpd * 0.065));
+                if (this.audio && this.audio.playCrash) {
+                  this.audio.playCrash(Math.min(1.0, 0.30 + relSpd * 0.065), "player", { isHeavy: (myM > 5500 || rM > 5500) });
+                } else if (this.audio) {
+                  this.audio.playImpact(Math.min(1.0, 0.25 + relSpd * 0.065));
+                }
                 if (this.network && this.network.sendCarBump) {
                   const pushMag = Math.min(28, relSpd * (1.0 - myShare) * 1.45);
                   this.network.sendCarBump(rp.peerId, -nW.x * pushMag, Math.min(2.2, pushMag * 0.08), -nW.z * pushMag, (Math.random() - 0.5) * 2.4);
@@ -11899,7 +12537,7 @@ KK.Game = class Game {
         ctx2.drawImage(this.canvas, 0, 0);
 
         // Stamp clean version watermark in bottom-right corner of every screenshot!
-        const verStr = `KRASNO-KAMENKA OBLAST • ${KK.VERSION || "v25.5"}`;
+        const verStr = `KRASNO-KAMENKA OBLAST • ${KK.VERSION || "v28.0"}`;
         const fontSize = Math.max(14, Math.round(outCv.height * 0.020));
         ctx2.font = `bold ${fontSize}px monospace`;
         const padX = Math.round(fontSize * 0.72);
@@ -11925,11 +12563,11 @@ KK.Game = class Game {
         const a = document.createElement("a");
         const ts = new Date().toISOString().replace(/[:.]/g, "-").slice(0, 19);
         a.href = dataUrl;
-        a.download = `krasno_kamenka_${KK.VERSION || "v25.5"}_${ts}.png`;
+        a.download = `krasno_kamenka_${KK.VERSION || "v28.0"}_${ts}.png`;
         document.body.appendChild(a);
         a.click();
         document.body.removeChild(a);
-        if (!this.photoMode) this.ui.toast(`Screenshot saved (${KK.VERSION || "v25.5"})!`);
+        if (!this.photoMode) this.ui.toast(`Screenshot saved (${KK.VERSION || "v28.0"})!`);
       } catch (err) {
         this.ui.toast("Screenshot failed: " + err.message, true);
       }
@@ -12289,15 +12927,20 @@ KK.Game = class Game {
       }
       const activeModeP = isPassOnly ? (this.passengerPlaneCamMode || 0) : this.planeCamMode;
       if (activeModeP === 1) {
-        // Detailed Pilot Cockpit View w/ Free Mouse Head-Look inside the canopy!
-        const cZ = (ap.id === "f205e") ? 6.35 : ((ap.id === "su34") ? 6.45 : (ap.id === "sokol700" ? 7.35 : (ap.id === "f15e" ? 5.35 : (ap.id === "falke140" ? 4.25 : (ap.id === "su25" ? 3.65 : (ap.id === "an2" ? 2.55 : 1.75))))));
-        const cY = (ap.id === "su34") ? 1.56 : (ap.id === "an2" ? 1.85 : (ap.id === "pelikan" ? 1.62 : 1.52));
-        const cX = (ap.id === "su34") ? 0.44 : 0;
+        // v21.2 Detailed Pilot Cockpit View w/ FIXED Natural Mouse Head-Look inside recessed canopy!
+        const eyeDef = (ap.mesh && ap.mesh.userData && ap.mesh.userData.cockpitEye) || null;
+        const cX = eyeDef ? eyeDef.x : ((ap.id === "su34" || ap.id === "sokol700") ? 0.44 : 0);
+        const cY = eyeDef ? eyeDef.y : 1.48;
+        const cZ = eyeDef ? eyeDef.z : 4.25;
+        // Clamp head-look comfortably inside cockpit (up to ±135° shoulder-check & pitch down to see joystick/throttle/radar!)
+        this.camOrbitYaw = Math.max(-2.35, Math.min(2.35, this.camOrbitYaw));
+        this.camOrbitPitch = Math.max(-0.82, Math.min(0.95, this.camOrbitPitch));
         const eyeOff = this._tmpLocalAim.set(cX, cY, cZ).applyQuaternion(qP);
         this.camera.position.set(px + eyeOff.x, py + eyeOff.y, pz + eyeOff.z);
         this.camera.up.copy(upP);
+        // Plane local +X is LEFT, -X is RIGHT, +Z is FORWARD: mouse left (camOrbitYaw > 0) -> +Math.sin -> looks LEFT!
         const lookLocal = this._tmpLookLocal.set(
-          -Math.sin(this.camOrbitYaw) * Math.cos(this.camOrbitPitch),
+          Math.sin(this.camOrbitYaw) * Math.cos(this.camOrbitPitch),
           -Math.sin(this.camOrbitPitch),
           Math.cos(this.camOrbitYaw) * Math.cos(this.camOrbitPitch)
         ).applyQuaternion(qP);

@@ -401,7 +401,7 @@ KK.ZolotoyAirportBuilder = {
         ["Check-In Agent",  0x1d4ed8,   -8, 0.36,  15,  Math.PI * 0.5]
       ];
       for (const [nm, col, cx, cy, cz, yaw] of crewSpecs) {
-        const av = KK.VehicleBuilder.buildHumanAvatar(nm, col, null, { hideTag: true });
+        const av = KK.VehicleBuilder.buildHumanAvatar(nm, col, null, { hideTag: true, isNpc: true });
         av.position.set(cx, cy, cz); av.rotation.y = yaw;
         av.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
         gCrew.add(av);
@@ -428,10 +428,14 @@ KK.ZolotoyAirportBuilder = {
   step(world, dt, vehicle, nowS) {
     const za = KK.ZOLOTOY_AIRPORT;
     if (!za || !world.zolotoyAirportGroup) return;
-    const vx = vehicle ? vehicle.pos.x : 0;
-    const vz = vehicle ? vehicle.pos.z : 0;
+    // Track the ACTIVE player position (Plane, Boat, On-Foot, or Car) so the airport NEVER disappears when flying in!
+    const g = (typeof window !== "undefined") ? window.__GAME__ : null;
+    const ap = (g && g.planes && g.planes.activePlane) ? g.planes.activePlane : null;
+    const ab = (g && g.boats && g.boats.activeBoat) ? g.boats.activeBoat : null;
+    const vx = ap ? ap.gx : (ab ? ab.gx : (g && g.onFoot && g.playerFoot ? g.playerFoot.x : (vehicle ? vehicle.pos.x : (world.originX || 0))));
+    const vz = ap ? ap.gz : (ab ? ab.gz : (g && g.onFoot && g.playerFoot ? g.playerFoot.z : (vehicle ? vehicle.pos.z : (world.originZ || 0))));
     const dAir = Math.hypot(vx - za.cx, vz - za.cz);
-    const showAirport = dAir < 2800;
+    const showAirport = dAir < 5400;
     if (world.zolotoyAirportGroup.visible !== showAirport) world.zolotoyAirportGroup.visible = showAirport;
     if (!showAirport) return;
 

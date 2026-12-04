@@ -230,7 +230,7 @@ KK.ZolotoyCityBuilder = {
     const spawnBuiltInNPC = (targetGrp, name, shirtHex, lx, ly, lz, rotY) => {
       if (!KK.VehicleBuilder || !KK.VehicleBuilder.buildHumanAvatar) return null;
       try {
-        const av = KK.VehicleBuilder.buildHumanAvatar(name, shirtHex, null, { hideTag: true });
+        const av = KK.VehicleBuilder.buildHumanAvatar(name, shirtHex, null, { hideTag: true, isNpc: true });
         av.position.set(lx, ly, lz);
         av.rotation.y = rotY;
         av.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });

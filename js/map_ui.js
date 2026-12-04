@@ -443,6 +443,25 @@ KK.MapController = class MapController {
         const sd = KK.LORE_SITES.site140SmugglerDock;
         list.push({ type: "zone", priority: 86, x: sd.x, z: sd.z, name: sd.name, sub: sd.desc, color: "#ff4d4d", icon: "☢" });
       }
+      if (KK.AI_FORTRESS) {
+        const ft = KK.AI_FORTRESS;
+        const fort = this.game && this.game.aiFortress;
+        const aliveCnt = (fort && fort.getAliveDefenseCount) ? fort.getAliveDefenseCount() : 15;
+        const rStr = (fort && fort.getRebuildTimeString) ? fort.getRebuildTimeString() : "15:00";
+        const subTxt = aliveCnt > 0
+          ? `Rogue AI Citadel • ${aliveCnt}/15 Defenses Online (3 SAM • 7 AA • 5 Coastal • Patrol Drones) • $5,000,000 Gold Vault!`
+          : (fort && fort.goldClaimed
+            ? `VAULT EXTRACTED! Bastion-140 AI defenses & $5M vault rebuild in ${rStr}`
+            : `ALL DEFENSES DESTROYED! Land at Central Vault for $5,000,000 Gold (Rebuilds in ${rStr})`);
+        list.push({
+          type: "zone", priority: 109,
+          x: ft.cx, z: ft.cz,
+          name: "BASTION-140 (AI FORTRESS)",
+          sub: subTxt,
+          color: aliveCnt > 0 ? "#ff3b5c" : "#ffd166",
+          icon: aliveCnt > 0 ? "☠" : "🏆"
+        });
+      }
       if (this.game.world && this.game.world.einheitDrydock) {
         const ed = this.game.world.einheitDrydock;
         list.push({ type: "zone", priority: 93, x: ed.x, z: ed.z, name: ed.name, sub: "85m Open-Air Titan Maintenance Gantry, Blast Doors & Ammo Elevators for EINHEIT-03", color: "#00f0ff", icon: "🤖" });

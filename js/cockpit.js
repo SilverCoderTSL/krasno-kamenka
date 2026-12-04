@@ -519,7 +519,9 @@ KK.CockpitBuilder = {
         ctx.fillStyle = fuelF < 0.2 ? "#ff2a4a" : "#2de08b"; ctx.fillRect(198, 126, 116 * fuelF, 11);
 
         ctx.font = "bold 13px monospace";
-        ctx.fillStyle = st.driveMode === "4L" ? "#ffbe0b" : "#3a4552"; ctx.fillText("4L", 214, 162);
+        const dmTxt = st.driveMode || "4H";
+        ctx.fillStyle = dmTxt === "4L" ? "#ffbe0b" : ((dmTxt === "4H" || dmTxt === "AWD" || dmTxt === "TRK") ? "#00e5ff" : "#7a8a99");
+        ctx.fillText(dmTxt, 214, 162);
         ctx.fillStyle = (st.frontLock || st.rearLock) ? "#ff595e" : "#3a4552"; ctx.fillText("LCK", 256, 162);
         ctx.fillStyle = st.wipersOn ? "#00e5ff" : "#3a4552"; ctx.fillText("WPR", 298, 162);
       }

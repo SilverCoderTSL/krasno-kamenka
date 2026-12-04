@@ -145,15 +145,28 @@ KK.UIManager = class UIManager {
     bindQuick("qbtn-4wd", () => {
       const g = this.game;
       if (!g.vehicle) return;
-      const modes = ["2H", "4H", "4L"];
-      g.vehicle.driveMode = modes[(modes.indexOf(g.vehicle.driveMode) + 1) % modes.length];
+      const modes = KK.getAvailableDriveModes ? KK.getAvailableDriveModes(g.vehicle.spec) : ["2H", "4H", "4L"];
+      if (modes.length <= 1) {
+        g.vehicle.driveMode = modes[0];
+        const lbl = modes[0] === "AWD" ? "Full-Time AWD" : (modes[0] === "TRK" ? "Tracked Drive" : (modes[0] + " (Fixed)"));
+        this.toast("Drivetrain [V]: " + lbl);
+        return;
+      }
+      const idx = modes.indexOf(g.vehicle.driveMode);
+      g.vehicle.driveMode = modes[(idx + 1) % modes.length];
       this.toast("Transfer Case [V]: " + g.vehicle.driveMode);
     });
     bindQuick("qbtn-diffs", () => {
       const g = this.game;
       if (!g.vehicle) return;
-      const hasF = !!(g.vehicle.spec.hasFactoryFrontLock || g.vehicle.vState.upgrades.diffLocks);
-      const hasR = !!(g.vehicle.spec.hasFactoryRearLock || g.vehicle.vState.upgrades.diffLocks);
+      const canF = !KK.canLockAxle || KK.canLockAxle(g.vehicle.spec, "front");
+      const canR = !KK.canLockAxle || KK.canLockAxle(g.vehicle.spec, "rear");
+      const hasF = canF && !!(g.vehicle.spec.hasFactoryFrontLock || g.vehicle.vState.upgrades.diffLocks);
+      const hasR = canR && !!(g.vehicle.spec.hasFactoryRearLock || g.vehicle.vState.upgrades.diffLocks);
+      if (!canF && !canR) {
+        this.toast("Tracked drive has no axle diff locks!", true);
+        return;
+      }
       if (!hasF && !hasR) {
         this.toast("Buy Air Diff Locks at a Town Garage!", true);
         return;
@@ -281,7 +294,7 @@ KK.UIManager = class UIManager {
     const pane = document.getElementById("pane-" + name);
     if (pane) pane.classList.remove("hidden");
     const titles = {
-      garage: "GARAGE — DEALERSHIP, 2D CAR BLUEPRINT & DYNO TUNING",
+      garage: "GARAGE — DEALERSHIP, 3D X-RAY BLUEPRINT & DYNO TUNING",
       contracts: "KRASNO-KAMENKA DISPATCH & LAN CONVOYS",
       map: "200KM × 200KM ARCHIPELAGO GPS SATELLITE MAP",
       field_repair: "UNDER-THE-HOOD ROADSIDE FIELD REPAIRS",
@@ -296,7 +309,7 @@ KK.UIManager = class UIManager {
     };
     document.getElementById("modal-title").textContent = titles[name] || "MENU";
     if (name === "garage") {
-      if (!["fleet", "blueprint", "tuning"].includes(this.garageTab)) this.garageTab = "fleet";
+      if (!["fleet", "blueprint", "cosmetics", "tuning"].includes(this.garageTab)) this.garageTab = "fleet";
       if (this.game && !this.game.tutorialComplete && this.game.tutorialStep === 4) {
         this.garageTab = "blueprint";
         this.selectedBlueprintNode = "tires_psi";
@@ -306,7 +319,10 @@ KK.UIManager = class UIManager {
       this.renderGarage();
     }
     if (name === "gunshop") this.renderGunShop();
-    if (name === "contracts") this.renderContracts();
+    if (name === "contracts") {
+      if (this.game && !this.game.tutorialComplete) this.contractFilter = "all";
+      this.renderContracts();
+    }
     if (name === "harbor") this.renderHarbor();
     if (name === "hangar") this.renderHangar();
     if (name === "inventory") this.renderInventory();
@@ -708,11 +724,11 @@ KK.UIManager = class UIManager {
     const tutBannerHtml = tutStep4 ? `
       <div class="info-box tut-highlight-pulse" style="margin-bottom:12px;background:linear-gradient(135deg,rgba(88,28,135,0.48),rgba(20,30,48,0.92));border:2px solid #ffbe0b;padding:12px 14px;display:flex;justify-content:space-between;align-items:center;gap:12px;flex-wrap:wrap;">
         <div style="line-height:1.45;">
-          <div style="font-weight:900;color:#ffbe0b;font-size:13px;letter-spacing:0.6px;">🎯 TUTORIAL STEP 4/4 — HOW TO GET NEW TIRES</div>
+          <div style="font-weight:900;color:#ffbe0b;font-size:13px;letter-spacing:0.6px;">🎯 TUTORIAL STEP 4/4 — UPGRADE YOUR TIRES</div>
           <div class="small" style="color:#f1f5f9;margin-top:3px;">
-            <b>Step 1:</b> Open <b>2. 🔧 2D CAR BLUEPRINT &amp; PARTS</b> tab &nbsp;→&nbsp;
-            <b>Step 2:</b> Click <b>TIRES &amp; PSI</b> at the bottom of the car &nbsp;→&nbsp;
-            <b>Step 3:</b> Click the glowing <b>BUY 37" LIFT TIRES</b> button (or any new Tread Compound)!
+            <b>Step 1:</b> Open <b>2. 3D X-RAY BLUEPRINT &amp; PARTS</b> tab &nbsp;→&nbsp;
+            <b>Step 2:</b> Select <b>TIRES &amp; PSI</b> &nbsp;→&nbsp;
+            <b>Step 3:</b> ${!vs.upgrades.mudTires ? `Buy the glowing <b>37" OVERSIZE LIFT TIRES</b> — or any new <b>Tread Compound / Tire Brand</b>!` : `Pick any new <b>Tread Compound</b> or <b>Tire Brand</b> below to finish!`}
           </div>
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
@@ -725,18 +741,70 @@ KK.UIManager = class UIManager {
         </div>
       </div>` : "";
 
-    // Calculate quick full-service repair & fuel costs (scales with exotic hypercar repairCostMult!)
-    const repMult = spec.repairCostMult || 1.0;
+    // Calculate quick full-service repair & fuel costs (scales with Bukhanka surplus, Rookie Insurance & Rank discounts!)
+    const repMult = g.getEffectiveRepairMult ? g.getEffectiveRepairMult(spec) : (spec.repairCostMult || 1.0);
+    const fuelMult = g.getEffectiveFuelMult ? g.getEffectiveFuelMult(spec) : (spec.fuelCostMult || 1.0);
     let totalRepairCost = Math.ceil((vs.health.mudClog * 2 + Math.abs(vs.health.tieRodBias) * 900 + (100 - vs.health.body) * 4 + (100 - vs.health.tires) * 5) * repMult);
+    let hpSum = 0, hpCnt = 0;
     for (const pid of Object.keys(KK.PARTS_CATALOG)) {
-      totalRepairCost += Math.ceil((100 - vs.parts[pid].hp) * (KK.PARTS_CATALOG[pid].basePrice * 0.008) * repMult);
+      const php = vs.parts[pid].hp;
+      hpSum += php; hpCnt++;
+      totalRepairCost += Math.ceil((100 - php) * (KK.PARTS_CATALOG[pid].basePrice * 0.008) * repMult);
     }
-    const fuelCost = Math.ceil(Math.max(0, spec.fuelCapacity - vs.fuel) * 3.5);
+    const avgHp = hpCnt > 0 ? Math.round(hpSum / hpCnt) : 100;
+    const avgCol = avgHp >= 80 ? "#2de08b" : (avgHp >= 45 ? "#ffd166" : "#ff3b5c");
+    const fuelCost = Math.ceil(Math.max(0, spec.fuelCapacity - vs.fuel) * 3.5 * fuelMult);
+    const washCost = g.getWashCost ? g.getWashCost() : 50;
+    const tireCost = g.getTireRestockCost ? g.getTireRestockCost() : 300;
     const dirtPct = Math.round((vs.dirtLevel || 0) * 100);
+    const hlL = Math.round(vs.health.headlightL ?? 100);
+    const hlR = Math.round(vs.health.headlightR ?? 100);
+    const curEng = KK.ENGINES[vs.engineId] || KK.ENGINES[spec.stockEngineId];
+    const isArmedActive = !!(spec.isTracked || ["t72", "bm21", "shilka", "pzkpfw_140a4", "harimau", "komodo_std", "komodo_turret", "btr80"].includes(vs.vehicleId));
+    const isBukhanka = (vs.vehicleId === "uaz452");
+    const isRookie = g.isRookieProtected ? g.isRookieProtected() : false;
+    const reliefSt = g.canClaimReliefGrant ? g.canClaimReliefGrant() : { eligible: false, cooldownSec: 0 };
 
-    // 1. MANUFACTURER DEALERSHIP, PERSONAL GARAGE & CAR WASH TAB
+    // Persistent Unified Service Strip across ALL Garage tabs
+    const serviceStripHtml = `
+      <div class="garage-service-strip">
+        <div class="garage-rig-summary">
+          <strong>${spec.name}</strong>
+          <span class="small muted">• ${curEng ? curEng.name : ""} • Avg HP: <b style="color:${avgCol};">${avgHp}%</b> • Lights L:${hlL}% R:${hlR}%</span>
+          ${isBukhanka ? `<span class="badge" style="background:#1a3626;color:#4ade80;border:1px solid #2de08b66;">🔧 SOVIET SURPLUS (-82%)</span>` : ""}
+          ${isRookie ? `<span class="badge" style="background:#1c2d42;color:#38bdf8;border:1px solid #38bdf866;">🛡 ROOKIE INS. (-50%)</span>` : ""}
+        </div>
+        <div class="garage-service-actions">
+          ${reliefSt.eligible ? `<button class="btn accent small tut-highlight-pulse" onclick="window.__GAME__.claimReliefGrant()">🏛 +$2,500 RELIEF GRANT</button>` : ""}
+          <button class="btn primary small" onclick="window.__GAME__.washVehicle()">🧼 WASH (${dirtPct}% • $${washCost})</button>
+          <button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">🔧 OVERHAUL ($${totalRepairCost.toLocaleString()})</button>
+          <button class="btn small" onclick="window.__GAME__.garageRefuel(${fuelCost})">⛽ ${vs.fuel.toFixed(0)}/${spec.fuelCapacity}L ($${fuelCost})</button>
+          <button class="btn small" onclick="window.__GAME__.garageRestockTires()">⭕ SPARES (${vs.spareTires || 0} • $${tireCost})</button>
+          ${isArmedActive ? `<button class="btn primary small" onclick="window.__GAME__.resupplyTankAmmo()">💣 ORDNANCE ${vs.vehicleId === "pzkpfw_140a4" ? "(FREE)" : "($1,800)"}</button>` : ""}
+        </div>
+      </div>`;
+
+    // Unmount 3D canvas whenever switching to non-3D tabs
+    if (this.garageTab !== "blueprint" && this.garageTab !== "cosmetics") {
+      if (KK.GarageBlueprint && KK.GarageBlueprint.unmount3D) KK.GarageBlueprint.unmount3D();
+    }
+
+    // 1. MANUFACTURER DEALERSHIP & PERSONAL GARAGE TAB
     if (this.garageTab === "fleet") {
       const sb = this.selectedBrand;
+      const gSearch = (this.garageSearch || "").trim().toLowerCase();
+      const gClass = this.garageClassFilter || "all";
+      const gSort = this.garageSort || "price_asc";
+
+      const classifyVeh = (v) => {
+        const c = (v.category || "").toLowerCase();
+        if (v.isTracked || c.includes("military") || c.includes("mbt") || c.includes("apc") || c.includes("rocket") || c.includes("tank") || c.includes("anti-air")) return "military";
+        if (c.includes("hyper") || c.includes("super") || c.includes("gt") || c.includes("track")) return "supercar";
+        if (c.includes("rally") || c.includes("sport") || c.includes("drift") || c.includes("jdm") || c.includes("sedan") || c.includes("coupe")) return "sport";
+        if (c.includes("truck") || c.includes("6x6") || c.includes("8x8") || c.includes("heavy") || c.includes("cargo") || c.includes("tractor") || c.includes("haul")) return "truck";
+        return "offroad";
+      };
+
       const renderVehicleCard = (vid) => {
         const s = KK.VEHICLES[vid], owned = !!g.ownedVehicles[vid], active = (vs.vehicleId === vid);
         const eng = KK.ENGINES[s.stockEngineId];
@@ -756,32 +824,12 @@ KK.UIManager = class UIManager {
           <div class="stat-row"><span>Power: <b>${installedEng.stockHp} HP / ${installedEng.baseTorqueNm} Nm</b></span><span>Steer: <b>${s.maxSteerDeg}°</b></span></div>
           <div class="stat-row"><span>Susp: <b style="color:#ffd166;">${s.suspensionType.split("(")[0].trim()}</b></span></div>
           <div class="stat-row"><span>Mass: <b>${s.massKg} kg</b></span><span>Bed: <b>${s.cargoSlots}</b></span><span>Gears: <b>${s.defaultGears.length}-Spd</b></span></div>
-          <div class="card-actions">${active ? `<span class="tag-ok">ACTIVE RIG</span>` : (owned
+          <div class="card-actions">${active ? `<span class="tag-ok">✓ ACTIVE RIG</span>` : (owned
             ? `<button class="btn primary" onclick="window.__GAME__.switchVehicle('${vid}')">SELECT RIG</button>`
             : `<button class="btn accent" onclick="window.__GAME__.buyVehicle('${vid}')">BUY $${s.price.toLocaleString()}</button>`)}</div></div>`;
       };
 
-      const hlL = Math.round(vs.health.headlightL ?? 100);
-      const hlR = Math.round(vs.health.headlightR ?? 100);
-
       let html = `
-        <div class="service-bar">
-          <div class="paint-inline">
-            <label><b>Paint:</b></label>
-            <input type="color" value="${vs.paintColor}" onchange="window.__GAME__.setPaintColor(this.value)" />
-            <select style="margin-left:8px;padding:4px 6px;background:#101820;color:#e2e8f0;border:1px solid #334155;border-radius:5px;font-size:11px;" onchange="window.__GAME__.setRimStyle(this.value)">
-              ${Object.values(KK.RIM_STYLES || {}).map(r => `<option value="${r.id}" ${(vs.rimStyle || (KK.getDefaultRimStyle ? KK.getDefaultRimStyle(vs.vehicleId) : "sport5")) === r.id ? "selected" : ""}>Rims: ${r.name}</option>`).join("")}
-            </select>
-            <label style="margin-left:8px;font-size:11px;color:#94a3b8;">Rim <input type="color" value="${vs.rimColor || "#c8d0d8"}" onchange="window.__GAME__.setRimColor(this.value)" style="width:26px;height:20px;vertical-align:middle;" /></label>
-            <label style="margin-left:6px;font-size:11px;color:#94a3b8;">Caliper <input type="color" value="${vs.caliperColor || "#d92626"}" onchange="window.__GAME__.setCaliperColor(this.value)" style="width:26px;height:20px;vertical-align:middle;" /></label>
-          </div>
-          <button class="btn primary small" onclick="window.__GAME__.washVehicle()">WASH (${dirtPct}% — $50)</button>
-          <button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">OVERHAUL ALL + LIGHTS ($${totalRepairCost.toLocaleString()})</button>
-          <button class="btn small" onclick="window.__GAME__.garageRefuel(${fuelCost})">REFUEL ${vs.fuel.toFixed(0)}/${spec.fuelCapacity}L ($${fuelCost})</button>
-          <button class="btn small" onclick="window.__GAME__.garageRestockTires()">TIRES &amp; SPARES (${vs.spareTires || 0} — $300)</button>
-          ${(g.ownedVehicles.t72 || g.ownedVehicles.bm21 || g.ownedVehicles.shilka || g.ownedVehicles.pzkpfw_140a4 || g.ownedVehicles.harimau || g.ownedVehicles.komodo_std || g.ownedVehicles.komodo_turret || g.ownedVehicles.btr80) ? `<button class="btn primary small" onclick="window.__GAME__.resupplyTankAmmo()">💣 RESUPPLY ORDNANCE ${g.vehicle.vState.vehicleId === "pzkpfw_140a4" ? "(FREE)" : "($1,800)"}</button>` : ""}
-          <span class="small muted">Headlights L:${hlL}% R:${hlR}%</span>
-        </div>
         <div class="sub-tabs" style="margin-bottom:10px;">
           <button class="sub-tab-btn ${sb === null ? "active" : ""}" onclick="window.__GAME__.ui.selectedBrand=null; window.__GAME__.ui.renderGarage();">🏢 BRAND DEALERSHIPS</button>
           <button class="sub-tab-btn ${sb === "owned" ? "active" : ""}" onclick="window.__GAME__.ui.selectedBrand='owned'; window.__GAME__.ui.renderGarage();">🔑 MY GARAGE (${Object.keys(g.ownedVehicles).length})</button>
@@ -808,30 +856,79 @@ KK.UIManager = class UIManager {
         }
         html += `</div>`;
       } else {
-        const list = Object.keys(KK.VEHICLES).filter((vid) => {
+        const classChip = (cid, lbl) => `<button class="btn small ${gClass === cid ? "primary" : ""}" onclick="window.__GAME__.ui.garageClassFilter='${cid}'; window.__GAME__.ui.renderGarage();">${lbl}</button>`;
+        html += `
+          <div class="garage-filter-bar">
+            <input id="garage-search-input" type="text" class="admin-search" placeholder="Search vehicles, brands, engines..." value="${this.garageSearch || ""}"
+              oninput="window.__GAME__.ui.garageSearch=this.value; window.__GAME__.ui.renderGarage(); const el=document.getElementById('garage-search-input'); if(el){el.focus(); el.setSelectionRange(el.value.length, el.value.length);}" />
+            <div class="garage-filter-chips">
+              ${classChip("all", "ALL")}
+              ${classChip("offroad", "4×4")}
+              ${classChip("truck", "TRUCK")}
+              ${classChip("sport", "RALLY/SPORT")}
+              ${classChip("supercar", "SUPERCAR")}
+              ${classChip("military", "MILITARY")}
+            </div>
+            <select style="padding:5px 8px;background:#101820;color:#e2e8f0;border:1px solid #334155;border-radius:5px;font-size:11px;font-weight:700;"
+              onchange="window.__GAME__.ui.garageSort=this.value; window.__GAME__.ui.renderGarage();">
+              <option value="price_asc" ${gSort === "price_asc" ? "selected" : ""}>Sort: Price ↑</option>
+              <option value="price_desc" ${gSort === "price_desc" ? "selected" : ""}>Sort: Price ↓</option>
+              <option value="hp_desc" ${gSort === "hp_desc" ? "selected" : ""}>Sort: Power ↓</option>
+              <option value="name_asc" ${gSort === "name_asc" ? "selected" : ""}>Sort: A–Z</option>
+            </select>
+          </div>`;
+
+        let list = Object.keys(KK.VEHICLES).filter((vid) => {
           const vDef = KK.VEHICLES[vid];
           if (vDef.secretUnlock && !g.ownedVehicles[vid]) return false;
-          if (sb === "all") return true;
-          if (sb === "owned") return !!g.ownedVehicles[vid];
-          return vDef.brand === sb;
+          if (sb === "owned" && !g.ownedVehicles[vid]) return false;
+          if (sb !== "all" && sb !== "owned" && vDef.brand !== sb) return false;
+          if (gClass !== "all" && classifyVeh(vDef) !== gClass) return false;
+          if (gSearch) {
+            const hay = `${vDef.name} ${vDef.category} ${vDef.desc} ${vDef.brand}`.toLowerCase();
+            if (!hay.includes(gSearch)) return false;
+          }
+          return true;
         });
-        html += `<div class="fleet-grid">` + list.map(renderVehicleCard).join("") + `</div>`;
+
+        list.sort((a, b) => {
+          const va = KK.VEHICLES[a], vb = KK.VEHICLES[b];
+          if (gSort === "price_desc") return (vb.price || 0) - (va.price || 0);
+          if (gSort === "hp_desc") {
+            const ha = (KK.ENGINES[va.stockEngineId] && KK.ENGINES[va.stockEngineId].stockHp) || 0;
+            const hb = (KK.ENGINES[vb.stockEngineId] && KK.ENGINES[vb.stockEngineId].stockHp) || 0;
+            return hb - ha;
+          }
+          if (gSort === "name_asc") return va.name.localeCompare(vb.name);
+          return (va.price || 0) - (vb.price || 0);
+        });
+
+        html += list.length > 0
+          ? `<div class="fleet-grid">` + list.map(renderVehicleCard).join("") + `</div>`
+          : `<div class="info-box muted" style="text-align:center;padding:24px;">No vehicles match your filter. Try clearing the search or switching class!</div>`;
       }
-      body.innerHTML = tutBannerHtml + html;
+      body.innerHTML = tutBannerHtml + serviceStripHtml + html;
       return;
     }
 
     // 2. INTERACTIVE 3D X-RAY & 2D CAR BLUEPRINT WORKBENCH TAB
     if (this.garageTab === "blueprint" || this.garageTab === "engine" || this.garageTab === "transmission" || this.garageTab === "suspension") {
       if (this.garageTab !== "blueprint") this.garageTab = "blueprint";
-      body.innerHTML = tutBannerHtml + KK.GarageBlueprint.renderWorkbench(this, vs, spec, totalRepairCost, fuelCost);
+      body.innerHTML = tutBannerHtml + serviceStripHtml + KK.GarageBlueprint.renderWorkbench(this, vs, spec, totalRepairCost, fuelCost);
       if (KK.GarageBlueprint.mount3D) KK.GarageBlueprint.mount3D(vs, spec, this.selectedModuleId || "engine_swap");
       return;
     }
 
-    // 3. UNIFIED TUNING STUDIO, LIVE DYNO & 1-CLICK PRESETS TAB
+    // 3. LIVE 3D PAINT, RIMS & STANCE SHOWROOM TAB
+    if (this.garageTab === "cosmetics") {
+      body.innerHTML = tutBannerHtml + serviceStripHtml + KK.GarageBlueprint.renderCosmeticsStudio(this, vs, spec);
+      if (KK.GarageBlueprint.mount3D) KK.GarageBlueprint.mount3D(vs, spec, null, { showroom: true });
+      return;
+    }
+
+    // 4. UNIFIED TUNING STUDIO, LIVE DYNO & 1-CLICK PRESETS TAB
     if (this.garageTab === "tuning") {
-      body.innerHTML = tutBannerHtml + KK.GarageBlueprint.renderTuningStudio(this, vs, spec);
+      body.innerHTML = tutBannerHtml + serviceStripHtml + KK.GarageBlueprint.renderTuningStudio(this, vs, spec);
       this.drawDynoChart();
       return;
     }
@@ -923,6 +1020,14 @@ KK.UIManager = class UIManager {
 
   selectBlueprintModule(modId) {
     this.selectedModuleId = modId;
+    const inspEl = document.getElementById("bp-inspector-panel");
+    if (this.garageTab === "blueprint" && KK.GarageBlueprint && KK.GarageBlueprint.viewMode === "3d" && inspEl && KK.GarageBlueprint._xrayRig) {
+      const vs = KK.ensurePartsInitialized(this.game.vehicle.vState);
+      const spec = KK.VEHICLES[vs.vehicleId];
+      inspEl.innerHTML = KK.GarageBlueprint._renderInspector(this, modId, vs, spec);
+      if (KK.GarageBlueprint.setSelectedMod) KK.GarageBlueprint.setSelectedMod(modId);
+      return;
+    }
     this.renderGarage();
   }
 
@@ -1445,7 +1550,7 @@ KK.UIManager = class UIManager {
       </div>
       ${cards}
       <div class="small muted" style="margin-top:6px;">
-        <b>Helm Controls:</b> [W/S] Throttle • [A/D] Rudder • [Shift] Flank • [SPACE] Anchor/Cushion • [U] Deck Lock/Ramp • [L] Nav Lights • [K] Searchlight • [N] Foghorn • [V] Load/Unload Car • [E] Walk on Deck
+        <b>Helm Controls:</b> [W/S] Throttle • [A/D] Rudder • [Shift] Flank • [SPACE] Anchor/Cushion • [U] Deck Lock/Ramp • [L] Nav Lights • [K] Searchlight • [H] Foghorn • [V] Load/Unload Car • [E] Walk on Deck
       </div>`;
   }
 
@@ -1589,13 +1694,18 @@ KK.UIManager = class UIManager {
     const tirePct = v.spec.isTracked ? Math.round(Math.min(h.trackL ?? 100, h.trackR ?? 100)) : (blownCnt > 0 ? 10 : 100);
     const fuelPct = Math.round(Math.min(100, ((vs.fuel || 0) / Math.max(1, v.spec.fuelCapacity || 80)) * 100));
 
+    const g = this.game;
+    const jerryCost = g.getFieldJerrycanCost ? g.getFieldJerrycanCost() : 120;
+    const canFreeTow = (g.isRookieProtected && g.isRookieProtected()) || (g.money || 0) < 500;
+    const reliefSt = g.canClaimReliefGrant ? g.canClaimReliefGrant() : { eligible: false };
+
     const tiles = [
-      { act: "engine",       ico: "⚙️", lbl: "ENGINE",     pct: engPct,  tag: v.hydrolocked ? "HYDROLOCK" : (vs.burnedOut ? "BURNED" : ""), btn: "PATCH" },
-      { act: "radiator",     ico: "❄️", lbl: "COOLING",    pct: coolPct, tag: (h.mudClog || 0) > 35 ? "MUD CLOG" : "", btn: "CLEAN" },
-      { act: "transmission", ico: "⚡", lbl: "GEARBOX",    pct: trnPct,  tag: "", btn: "PATCH" },
-      { act: "suspension",   ico: "🛞", lbl: "STEER/SUSP", pct: suspPct, tag: bendDeg > 0.5 ? `BENT ${bendDeg.toFixed(0)}°` : "", btn: "ALIGN" },
+      { act: "engine",       ico: "⚙️", lbl: "ENGINE",     pct: engPct,  tag: v.hydrolocked ? "HYDROLOCK" : (vs.burnedOut ? "BURNED" : ""), btn: "PATCH (FREE)" },
+      { act: "radiator",     ico: "❄️", lbl: "COOLING",    pct: coolPct, tag: (h.mudClog || 0) > 35 ? "MUD CLOG" : "", btn: "CLEAN (FREE)" },
+      { act: "transmission", ico: "⚡", lbl: "GEARBOX",    pct: trnPct,  tag: "", btn: "PATCH (FREE)" },
+      { act: "suspension",   ico: "🛞", lbl: "STEER/SUSP", pct: suspPct, tag: bendDeg > 0.5 ? `BENT ${bendDeg.toFixed(0)}°` : "", btn: "ALIGN (FREE)" },
       { act: "tires",        ico: v.spec.isTracked ? "🛡️" : "⭕", lbl: v.spec.isTracked ? "TRACKS" : `TIRES (${vs.spareTires || 0} SPARE)`, pct: tirePct, tag: blownCnt > 0 ? `${blownCnt} FLAT` : "", btn: v.spec.isTracked ? "FIX TRACK" : "SWAP" },
-      { act: "fuel",         ico: "⛽", lbl: `FUEL (${(vs.fuel || 0).toFixed(0)}L)`, pct: fuelPct, tag: fuelPct < 20 ? "LOW" : "", btn: "+18L ($120)" }
+      { act: "fuel",         ico: "⛽", lbl: `FUEL (${(vs.fuel || 0).toFixed(0)}L)`, pct: fuelPct, tag: fuelPct < 20 ? "LOW" : "", btn: `+18L ($${jerryCost})` }
     ];
 
     el.innerHTML = `<div class="vfix-grid" style="grid-template-columns:repeat(3,1fr);gap:10px;margin-top:4px;">
@@ -1612,7 +1722,12 @@ KK.UIManager = class UIManager {
           <button class="btn ${cls === "ok" ? "" : "primary"} small vfix-btn" onclick="window.__GAME__.doFieldRepair('${t.act}')">${t.btn}</button>
         </div>`;
       }).join("")}
-    </div>`;
+    </div>
+    ${(canFreeTow || reliefSt.eligible) ? `
+      <div class="btn-row" style="margin-top:10px;justify-content:flex-end;">
+        ${canFreeTow ? `<button class="btn primary small" onclick="window.__GAME__.freeRookieTowToNearestTown()">🛟 FREE ROOKIE RESCUE TOW TO NEAREST TOWN ($0)</button>` : ""}
+        ${reliefSt.eligible ? `<button class="btn accent small" onclick="window.__GAME__.claimReliefGrant(); window.__GAME__.ui.renderFieldRepair();">🏛 CLAIM +$2,500 OBLAST RELIEF GRANT</button>` : ""}
+      </div>` : ""}`;
   }
 
   renderCoopPitCrew() {
@@ -1850,7 +1965,7 @@ KK.UIManager = class UIManager {
     const el = document.getElementById("env-content");
     if (!el) return;
     const g = this.game, w = g.weather, ps = g.particles;
-    const tab = this.envTab || "world";
+    const tab = (this.envTab && this.envTab !== "gps" && this.envTab !== "lore") ? this.envTab : "world";
     const tabBtn = (id, lbl) => `<button class="sub-tab-btn ${tab === id ? "active" : ""}" onclick="window.__GAME__.ui.envTab='${id}'; window.__GAME__.ui.renderEnvControls();">${lbl}</button>`;
 
     let bodyHtml = "";
@@ -1950,6 +2065,19 @@ KK.UIManager = class UIManager {
               <label>🎯 Turning / Steering Sensitivity: <b id="env-steer-sens-lbl">${Math.round((g.steerSensitivity ?? 1.0) * 100)}%</b></label>
               <input type="range" min="0.40" max="1.80" step="0.05" value="${(g.steerSensitivity ?? 1.0).toFixed(2)}"
                 oninput="document.getElementById('env-steer-sens-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.steerSensitivity=parseFloat(this.value); try{localStorage.setItem('kk_steer_sens_v1', this.value);}catch(_){}" />
+            </div>
+            <div class="small muted" style="margin:6px 0 4px 0;"><b>🛡️ Driver Assists (ABS / TCS / ESC):</b></div>
+            <div class="btn-row" style="margin-bottom:8px;">
+              ${(() => {
+                if (!g.driverAssists) {
+                  let sA = { abs: true, tcs: false, esc: false };
+                  try { const r = localStorage.getItem("kk_driver_assists_v1"); if (r) { const p = JSON.parse(r); if (p) sA = { abs: p.abs !== false, tcs: !!p.tcs, esc: !!p.esc }; } } catch (_) {}
+                  g.driverAssists = sA;
+                }
+                const da = g.driverAssists;
+                const mkToggle = (k, lbl) => `<button class="btn small ${da[k] ? 'accent' : ''}" onclick="const g=window.__GAME__; g.driverAssists=g.driverAssists||{abs:true,tcs:false,esc:false}; g.driverAssists.${k}=!g.driverAssists.${k}; try{localStorage.setItem('kk_driver_assists_v1', JSON.stringify(g.driverAssists));}catch(_){} g.ui.toast('${lbl}: '+(g.driverAssists.${k}?'ON':'OFF')); g.ui.renderEnvControls();">${lbl}: ${da[k] ? 'ON' : 'OFF'}</button>`;
+                return mkToggle("abs", "ABS") + mkToggle("tcs", "TCS") + mkToggle("esc", "ESC");
+              })()}
             </div>
             <div class="btn-row" style="margin-bottom:8px;">
               <button class="btn small primary" onclick="window.__GAME__.cycleRadioStation(); window.__GAME__.ui.renderEnvControls();">📻 RADIO: ${["OFF", "SYNTH FM (6m)", "HARDBASS 104.5", "TAIGA LO-FI", "SYMPHONY 107.7"][g.radioStation || 0]}</button>
@@ -2053,6 +2181,10 @@ KK.UIManager = class UIManager {
                 <div><b>Trigger Mountain Snow Avalanche</b><div class="small muted">Sends cascading snow &amp; ice rolling downhill across your path</div></div>
                 <button class="btn small" onclick="window.__GAME__.triggerAvalancheNow()">❄ AVALANCHE</button>
               </div>
+              <div class="admin-action-row">
+                <div><b>Summon Moroz-Wraith (Borehole Stalker)</b><div class="small muted">Spawns the Severnyy ice cryptid 95m away — shine headlights [L] to make it recoil!</div></div>
+                <button class="btn warn small" onclick="const g=window.__GAME__; if(g&&g.cryptids&&g.cryptids.summonMorozNear){const p=g.onFoot&&g.playerFoot?g.playerFoot:g.vehicle.pos; g.cryptids.summonMorozNear(p.x,p.z,g.audio,g.ui); g.ui.closeModal();}">❄️ MOROZ-WRAITH</button>
+              </div>
             </div>
             <div class="admin-card-title" style="color:#7dd3fc;margin-top:14px;">🌊 OPEN-SEA ABYSSAL &amp; HURRICANE SUMMONS (SEA ONLY)</div>
             <div class="sea-trigger-grid">
@@ -2078,72 +2210,34 @@ KK.UIManager = class UIManager {
             </div>
           </div>
         </div>`;
-    } else if (tab === "gps") {
-      const q = (this.envSearch || "").toLowerCase();
-      const mbGps = (g.world && g.world.megaBridge) || KK.MEGA_BRIDGE || null;
-      const mbMidX = mbGps ? (typeof mbGps.midX === "number" ? mbGps.midX : (mbGps.startX + mbGps.endX) * 0.5) : null;
-      const mbMidZ = mbGps ? (typeof mbGps.midZ === "number" ? mbGps.midZ : (mbGps.startZ + mbGps.endZ) * 0.5) : null;
-      const rows = [
-        ...(mbGps && typeof mbMidX === "number" ? [{ name: "🌉 Savanna 6-Lane Mega-Bridge", sub: "6-Lane Cable-Stayed Ocean Highway (Mainland ↔ Zolotoy Savanna) • 200+ km/h Surreal Echo Corridor", x: mbMidX, z: mbMidZ, col: "#00f5ff" }] : []),
-        ...(KK.AIRSTRIPS || []).map((a) => ({ name: (a.isInternational ? "🛫 " : "✈ ") + a.name, sub: a.isInternational ? "HUGE Zolotoy International Airport • Terminal 1, 74m ATC Tower & Hangar Summon Pad [F]" : `Regional Airstrip (${a.len}m ${a.surface}) • Summon & Fly Planes [F]`, x: a.x, z: a.z, col: a.isInternational ? "#ffd166" : "#00f0ff" })),
-        ...(KK.ZOLOTOY_CITY ? [{ name: "🏙 Zolotoy City Metropolis (828m Burj Mahiba)", sub: "Dense 400% Expanded Megacity • 828m Burj Mahiba, Mahiba Mall, Curved Ring Hwy & Articulated Tram", x: KK.ZOLOTOY_CITY.cx, z: KK.ZOLOTOY_CITY.cz, col: "#ffd166" }] : []),
-        ...((g.world && g.world.tropikaBridgeRuins && g.world.tropikaBridgeRuins.tropEnd) ? [{ name: "🚧 Abandoned Eastern Tropical Causeway (Tropika NW)", sub: "Halted mid-construction after the White Flash (Directive 140) — snapped piers & crane", x: g.world.tropikaBridgeRuins.tropEnd.x, z: g.world.tropikaBridgeRuins.tropEnd.z, col: "#f59e0b" }] : []),
-        ...((KK.LORE_SITES && KK.LORE_SITES.site140SmugglerDock) ? [{ name: "☢ Site-140 Frozen Syndicate Smuggler Jetty", sub: KK.LORE_SITES.site140SmugglerDock.desc, x: KK.LORE_SITES.site140SmugglerDock.x, z: KK.LORE_SITES.site140SmugglerDock.z, col: "#ff4d4d" }] : []),
-        ...((g.world && g.world.einheitDrydock) ? [{ name: "🤖 Project EINHEIT Titan Drydock (Bay 03)", sub: "85m Open-Air Steel Mecha Maintenance Gantry & Blast Doors on Savanna Ridge", x: g.world.einheitDrydock.x, z: g.world.einheitDrydock.z, col: "#00f0ff" }] : []),
-        ...((g.world && g.world.pindadFactory) ? [{ name: "🏭 PT Pindad Armor Factory (Pulau Batu Api)", sub: "Harimau & Komodo Assembly Works, Barracks & Mechanized Battalion Base", x: g.world.pindadFactory.x, z: g.world.pindadFactory.z, col: "#4ade80" }] : []),
-        ...((g.world && g.world.tropikaGeothermal) ? [{ name: "⚡ Gunung Api Geothermal Power Station", sub: "Volcanic steam pipes & roaring turbines powering Ostrov Tropika without oil", x: g.world.tropikaGeothermal.x, z: g.world.tropikaGeothermal.z, col: "#38bdf8" }] : []),
-        ...((g.world && g.world.tropikaRubberWorks) ? [{ name: "🛞 Palma Bay Rubber & Vulcanizing Works", sub: "Tapped rubber plantations & mud-tire / tank track-pad factory", x: g.world.tropikaRubberWorks.x, z: g.world.tropikaRubberWorks.z, col: "#84cc16" }] : []),
-        ...((g.world && g.world.tropikaHillclimb && g.world.tropikaHillclimb.points) ? [{ name: "🌋 Gunung Api Volcano Hillclimb (Start)", sub: "Timed mountain rally course: Palma Bay -> Danau Merah Crater Lake!", x: g.world.tropikaHillclimb.points[0].x, z: g.world.tropikaHillclimb.points[0].z, col: "#22ff66" }] : []),
-        ...((KK.LORE_SITES && KK.LORE_SITES.ghostCities) || []).map((gc) => ({ name: "🏚 " + gc.name, sub: gc.desc, x: gc.x, z: gc.z, col: "#94a3b8" })),
-        ...(KK.SMOOTH_TARMAC_ZONES || []).map((tz) => ({ name: "🏁 Krasny-Ring GP Circuit", sub: tz.desc || "5.6 km High-Grip Grand Prix Circuit • Pit Garages & Grandstands", x: tz.cx, z: tz.cz, col: "#00f5ff" })),
-        { name: "🐑 Fat Ape's Farm (Free Repairs & Sanctuary)", sub: "Diddly Squat Oblast — Don't run over his sheep!", x: KK.FAT_APE_FARM.x, z: KK.FAT_APE_FARM.z, col: "#80ed99" },
-        { name: "🍺 Captain Slow's Pub (Beer Deliveries & Sandero)", sub: "The Slow & Steady Arms", x: KK.CAPTAIN_SLOW_BAR.dockX, z: KK.CAPTAIN_SLOW_BAR.dockZ, col: "#ffb703" },
-        { name: "🏜 Buttons' Rocky Mesa (BTR-80 Rearm & Oliver)", sub: "Sandwyrm-Safe Desert Plateau — Rearm BTR-80 KPVT 14.5mm!", x: KK.BUTTONS_MESA.x, z: KK.BUTTONS_MESA.z, col: "#f4a261" },
-        ...(KK.BAD_ROAD_ZONES || []).map((bz) => ({ name: "⚠ " + bz.name, sub: "Brutal craters, washboard ruts & broken concrete", x: bz.x, z: bz.z, col: "#ff5c77" })),
-        ...KK.TOWNS.map((tw) => ({ name: "🏙 " + tw.name, sub: tw.desc, x: tw.dockX, z: tw.dockZ, col: "#2de08b" })),
-        ...KK.LANDMARKS.map((lm) => {
-          const cl = !!(g.claimedLandmarks && g.claimedLandmarks[lm.id]);
-          return { name: (cl ? "✓ " : "★ ") + lm.name, sub: cl ? "Stash Claimed ✓" : "Treasure Stash: $" + lm.rewardCash.toLocaleString(), x: lm.x, z: lm.z, col: cl ? "#8a99a8" : "#ffbe0b" };
-        })
-      ].filter((r) => !q || r.name.toLowerCase().includes(q) || r.sub.toLowerCase().includes(q));
-
-      bodyHtml = `
-        <div class="admin-card">
-          <div style="display:flex;gap:10px;align-items:center;margin-bottom:10px;">
-            <input type="text" class="admin-search" placeholder="Search towns, farms, pubs, tracks, landmarks..." value="${this.envSearch || ""}"
-              oninput="window.__GAME__.ui.envSearch=this.value; window.__GAME__.ui.renderEnvControls();" />
-            <button class="btn small" onclick="window.__GAME__.ui.openModal('map')">OPEN FULL BIOME MAP [M]</button>
-          </div>
-          <div class="upgrade-list" style="max-height:360px;">
-            ${rows.map((r) => {
-              const dKm = (Math.hypot(r.x - g.vehicle.pos.x, r.z - g.vehicle.pos.z) / 1000).toFixed(1);
-              const safeN = r.name.split("'").join("");
-              return `<div class="upg-row">
-                <div><b style="color:${r.col};">${r.name}</b> <span class="small muted">(${dKm} km)</span>
-                  <div class="small muted">${r.sub}</div></div>
-                <button class="btn small primary" onclick="window.__GAME__.setWaypoint(${r.x}, ${r.z}, '${safeN}'); window.__GAME__.ui.closeModal();">SET GPS</button>
-              </div>`;
-            }).join("")}
-          </div>
-        </div>`;
     }
 
     if (tab === "guide") {
       const steps = [
-        ["1", "START & DRIVE", "Press <b>[I]</b> to crank the engine, <b>[WASD]</b> to drive, <b>[C]</b> to switch cameras, and <b>[F]</b> to interact with warehouses, garages, fuel pumps, and NPCs."],
-        ["2", "HAUL CONTRACTS FOR CASH", "Pull up to any Town Warehouse (<b>[F]</b>) and accept a delivery. Follow the <b style=\"color:#c084fc;\">PURPLE GPS dot</b> on your mini-radar to the drop-off zone to get paid."],
-        ["3", "MAINTAIN & REPAIR YOUR RIG", "Every vehicle simulates real individual parts (radiator, shocks, pistons, brakes, tires). Hold <b>[X]</b> for live X-Ray diagnostics, or exit (<b>[F]</b>) and inspect the front/rear engine bay (<b>[F]</b>) to patch parts."],
-        ["4", "UPGRADE & EXPAND YOUR FLEET", "Visit any Town Garage (<b>[F]</b>) to fit Mud Tires, Snorkels, Suspension Lifts, Engines &amp; 25 Rim Styles — or buy Trailers, Landing Barges, Supercars &amp; Armored Military Vehicles."],
-        ["5", "EXPLORE 100 KM² OF BIOMES", "Cross wooden ravine bridges, deep mud bogs, desert canyons, alpine switchbacks, Zolotoy GP racetrack, and outer ocean islands via drive-on barges."],
-        ["6", "SURVIVE THE CRYPTIDS", "The Oblast isn't empty. Watch out for the Forest Yeti, Klaxon Stalker, Desert Sandwyrm, Volcanic T-Rex (and neutral Brachiosaurus), and Tetsujira in the frozen north. Don't stop to say hi."]
+        ["1", "DRIVE, DRIVETRAIN & WINCH", "Engine starts idling — press <b>[WASD]</b> to drive, <b>[Space]</b> handbrake, <b>[P]</b> park hold, <b>[V]</b> 2H/4H/4L transfer case, <b>[2]/[3]</b> diff locks, <b>[T]/[Y]</b> winch/cut, <b>[U]</b> flip rig, and <b>[I]</b> ignition."],
+        ["2", "CONTRACTS, TRAILERS & CO-OP", "Pull into any Town Cargo Warehouse (<b>[F]</b>) or open <b>[J]</b> to haul intra-island or cross-ocean freight. Hitch Flatbed, Log, Car-Carrier, or Fuel/Repair trailers — or run shared LAN/Online Convoys."],
+        ["3", "3D X-RAY & FIELD REPAIR", "Individual parts (radiator, shocks, pistons, injectors, tires) wear and break. Hold <b>[X]</b> for live 3D X-Ray diagnostics, or exit (<b>[Shift+F]</b>) and press <b>[F]</b> at your engine bay to field-repair."],
+        ["4", "GARAGE, TUNING & FLEET", "Drive into any Town Garage (<b>[F]</b>) for Tab 1 Dealership, Tab 2 <b>3D X-Ray Blueprint &amp; Parts</b> (tires, brands, engine swaps, turbos, lifts), and Tab 3 Dyno &amp; Tuning Presets."],
+        ["5", "200 × 200 KM ARCHIPELAGO", "Explore 31 towns across 10 islands: Krasno-Kamenka Mainland, <b>Zolotoy City</b> (Burj Mahiba &amp; GP circuit), <b>Ostrov Tropika</b> &amp; 4 outer spice/volcanic isles, Arctic ports, and radioactive <b>Site-140</b>. Open Map with <b>[M]</b>."],
+        ["6", "AVIATION & PARACHUTES", "Visit any Airstrip Hangar (<b>[F]</b>) to summon 8 aircraft (An-2, jets &amp; Falke-140 VTOL). Fly 6-DOF with <b>[W/S]</b> throttle, <b>Arrow Keys</b> pitch/roll, <b>[G]</b> gear, <b>[B]</b> flares, <b>[1/2/3]</b> weapons, and <b>[F×2]</b> / <b>[Shift+F]</b> to parachute eject."],
+        ["7", "NAVAL PORTS & BARGES", "Drive onto cyan Ocean Port pads (<b>[F]</b>) to summon Patrol Boats, Strela-X1, Serna Landing Barge, or Zubr Hovercraft. Press <b>[U]</b> to drop barge ramps and ferry vehicles across the sea!"],
+        ["8", "FIREARMS, ARMORIES & MILITSIYA", "Visit Town Gun Shops (<b>[F]</b>) for 7 firearms &amp; Kevlar/ceramic armor. On foot: <b>[E]</b> Inventory, <b>[LMB/RMB]</b> shoot/ADS, <b>[R]</b> reload. Causing chaos triggers 5-star Soviet Militsiya, OMON BTR-80 &amp; Spetsnaz chases."],
+        ["9", "ARMORED COMBAT & CRYPTIDS", "Tanks &amp; APCs use mouse-aim turrets (<b>[LMB]</b> cannon, <b>[RMB]</b> scope, <b>[Z]</b> FLIR/NVD, <b>[G]</b> smoke/APS, <b>[;]</b> Armor Viewer, <b>[`]</b> LRF/FCS). Beware Cat 1–5 Hurricanes, Sea Cryptids (Yamato, Megalodon, The Bloop), Yeti, Sandwyrm &amp; Vulkan T-Rex!"]
       ];
+      const tipsOn = g.tipsEnabled !== false;
       bodyHtml = `
         <div class="admin-card" style="border-color:rgba(168,85,247,0.55); background:linear-gradient(135deg,rgba(20,16,38,0.92),rgba(10,15,24,0.94));">
-          <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-            <div class="admin-card-title" style="color:#c084fc;margin:0;">📖 FIELD MANUAL</div>
-            <button class="btn small primary" onclick="window.__GAME__.restartTutorial(); window.__GAME__.ui.closeModal();">▶ REPLAY TUTORIAL</button>
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
+            <div class="admin-card-title" style="color:#c084fc;margin:0;">📖 FIELD MANUAL — ${KK.VERSION || "v28.0"} ARCHIPELAGO EDITION</div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${(g.isRookieProtected && g.isRookieProtected()) || (g.money || 0) < 500 ? `<button class="btn primary small" onclick="window.__GAME__.freeRookieTowToNearestTown()">🛟 FREE ROOKIE TOW ($0)</button>` : ""}
+              ${(g.canClaimReliefGrant && g.canClaimReliefGrant().eligible) ? `<button class="btn accent small" onclick="window.__GAME__.claimReliefGrant(); window.__GAME__.ui.renderEnvControls();">🏛 +$2,500 RELIEF GRANT</button>` : ""}
+              <button class="btn small ${tipsOn ? "accent" : ""}" onclick="window.__GAME__.tipsEnabled = !(window.__GAME__.tipsEnabled !== false); window.__GAME__._saveProgress(false); window.__GAME__.ui.renderEnvControls();">${tipsOn ? "💡 FIELD TIPS: ON" : "💡 FIELD TIPS: OFF"}</button>
+              <button class="btn small" onclick="window.__GAME__.resetContextualTips(); window.__GAME__.ui.renderEnvControls();">↺ RESET TIPS</button>
+              <button class="btn small primary" onclick="window.__GAME__.restartTutorial(); window.__GAME__.ui.closeModal();">▶ REPLAY HQ TUTORIAL</button>
+            </div>
           </div>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));gap:10px;">
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(250px,1fr));gap:10px;">
             ${steps.map(([num, title, desc]) => `
               <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(168,85,247,0.38);border-radius:8px;padding:10px 12px;">
                 <div style="display:flex;align-items:center;gap:8px;margin-bottom:5px;">
@@ -2169,7 +2263,7 @@ KK.UIManager = class UIManager {
               <div><b>P</b><span>Parking Brake (Hill Hold)</span></div>
               <div><b>V</b><span>Transfer Case (2H / 4H / 4L)</span></div>
               <div><b>2 / 3</b><span>Front / Rear Diff Locks</span></div>
-              <div><b>L / K / H / B</b><span>Headlights / Roof &amp; Searchlight / Hazards / Wipers</span></div>
+              <div><b>L / K / H / B</b><span>Headlights / Roof &amp; Searchlight / Horn / Wipers</span></div>
               <div><b>6</b><span>Deploy / Stow Snorkel Anywhere (T-72B / Safari)</span></div>
               <div><b>U</b><span>Flip / Right Overturned Rig</span></div>
               <div><b>1 / 5</b><span>Hitch Trailer / Car-Carrier Hoist</span></div>
@@ -2192,9 +2286,35 @@ KK.UIManager = class UIManager {
             </div>
           </div>
           <div class="admin-card">
+            <div class="admin-card-title">✈ AVIATION &amp; FLIGHT</div>
+            <div class="ctrl-list small">
+              <div><b>W / S</b><span>Throttle Up / Down</span></div>
+              <div><b>↑ / ↓ &amp; ← / →</b><span>Pitch &amp; Roll (6-DOF)</span></div>
+              <div><b>A / D</b><span>Rudder Yaw / Ground Steering</span></div>
+              <div><b>Space</b><span>Airbrake / Wheel Brake</span></div>
+              <div><b>G / L / ,</b><span>Landing Gear / Lights / Aerobatic Smoke</span></div>
+              <div><b>V</b><span>VTOL Hover Mode (Falke-140)</span></div>
+              <div><b>1 / 2 / 3 &amp; Shift</b><span>Cannon / AAM / AGM &amp; Radar Lock (Military Jets)</span></div>
+              <div><b>LMB / B</b><span>Fire Aircraft Weapon / Deploy Flare Salvo</span></div>
+              <div><b>F × 2 / Shift+F</b><span>Mid-Air Parachute Ejection</span></div>
+              <div><b>C / H</b><span>Flight Camera / Show-Hide Flight Controls Card</span></div>
+            </div>
+          </div>
+          <div class="admin-card">
+            <div class="admin-card-title">⚓ NAVAL &amp; VESSEL HELM</div>
+            <div class="ctrl-list small">
+              <div><b>W / S / A / D</b><span>Vessel Throttle &amp; Rudder Helm</span></div>
+              <div><b>U</b><span>Open / Close Drive-On Barge Ramp (Serna / Zubr)</span></div>
+              <div><b>P</b><span>Drop / Weigh Anchor</span></div>
+              <div><b>Space</b><span>Step Onto Walkable Boat Deck</span></div>
+              <div><b>L / K / H</b><span>Navigation Lights / Searchlight / Foghorn</span></div>
+              <div><b>F (On Deck)</b><span>Retake Helm, Board Parked Car, or Step Ashore</span></div>
+            </div>
+          </div>
+          <div class="admin-card">
             <div class="admin-card-title">🚶 INTERACTION &amp; ON-FOOT</div>
             <div class="ctrl-list small">
-              <div><b>F</b><span>Universal Interact (Garage at Bay, Dock, Gas Pump, NPCs, Hoist, Enter/Exit)</span></div>
+              <div><b>F</b><span>Universal Interact (Garage, Warehouse, Armory, Gas, NPCs, Enter/Exit)</span></div>
               <div><b>Shift + F</b><span>Force Exit Vehicle / Mid-Air Parachute Eject</span></div>
               <div><b>RMB (Unarmed)</b><span>Open Radial Interaction &amp; Emote Wheel (LMB Drags Camera)</span></div>
               <div><b>LMB / RMB (Armed)</b><span>Fire Weapon / Aim Down Sights (ADS) • [R] Reload</span></div>
@@ -2207,61 +2327,9 @@ KK.UIManager = class UIManager {
             <div class="admin-card-title">📷 CAMERA &amp; MENUS</div>
             <div class="ctrl-list small">
               <div><b>C / Scroll Wheel</b><span>Cycle Camera (Chase/Hood/Convoy/Cockpit) / Zoom</span></div>
-              <div><b>M / J / O</b><span>100km GPS Map / Contracts Board / Options Menu</span></div>
-              <div><b>Tab / F9</b><span>Clean Photo Mode (Hide HUD) / Instant PNG Snap</span></div>
-              <div><b>Enter / Esc</b><span>LAN Radio Chat / Close Modal</span></div>
-            </div>
-          </div>
-        </div>`;
-    } else if (tab === "lore") {
-      bodyHtml = `
-        <div class="admin-card" style="border-color:rgba(255,209,102,0.45);max-height:430px;overflow-y:auto;">
-          <div class="admin-card-title" style="color:#ffd166;">📜 ARCHIPELAGO GEOPOLITICAL DOSSIER — v25.5</div>
-          <p class="small" style="line-height:1.5;color:#cbd5e1;margin-top:0;">
-            <b>Geography Drives Politics:</b> The southern hemisphere inherited the oil and farmland; the northern hemisphere got ice, iron, and desperation. Before the war, <b>Krasno-Kamenka Mainland</b> was the booming neutral <i>Central Clearinghouse</i> where all four outer island nations met to trade.
-          </p>
-          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(240px,1fr));gap:8px;margin:10px 0;">
-            <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(255,209,102,0.35);border-radius:8px;padding:9px 11px;">
-              <b style="color:#ffd166;">🛡 SOUTHERN DEFENSE COOPERATIVE (Silver Directive)</b>
-              <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                <b>Zolotoy Savanna + Ostrov Tropika (&amp; 4 Outer Tropikan Isles):</b> Forged after a Kraken nearly leveled Savanna Marina. Savanna brings crude oil, the 500m <b>Burj Mahiba</b>, <b>PzKpfw 140A4</b>, and 68m <b>Project EINHEIT</b> mechas (01 &amp; 02 downed as war memorials; <b>EINHEIT-03</b> patrols the coast at 350 km/h). Tropika feeds the south via terraced <i>sawah</i> rice fields, rubber &amp; agile <b>Harimau / Komodo</b> armor.
-              </div>
-            </div>
-            <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(142,202,230,0.35);border-radius:8px;padding:9px 11px;">
-              <b style="color:#8ecae6;">❄ THE FROZEN SYNDICATE (Severnyy Proving Ground)</b>
-              <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                Won the Northern Resource War 9 years ago and inherited only ice, sanctions &amp; guilt. Crooked port bosses at Borey &amp; Poligon-9 strip old tanks and smuggle Arctic alloys through the radioactive <b>Site-140 Smuggler Corridor</b> down to <b>Coral Smuggler's Cay</b> for Tropikan rice &amp; stolen Savanna diesel.
-              </div>
-            </div>
-            <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(184,255,59,0.35);border-radius:8px;padding:9px 11px;">
-              <b style="color:#b8ff3b;">☢ THE WHITE FLASH &amp; THE AWAKENING (9 Years Ago)</b>
-              <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                A nuclear strike glassed the northeastern <i>Vostochny Combine</i> fast-breeder complex—creating <b>Site-140</b> and cracking the Abyssal Trench. Fallout birthed Klaxon Stalker, Skinwalkers, Rad-Wolves, Megalodon, Trench Leviathan &amp; the spectral Dreadnought Kuroshio—and seismic tremors woke the ancient pre-war <b>Sandwyrm</b> beneath the central dunes.
-              </div>
-            </div>
-            <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(45,224,139,0.35);border-radius:8px;padding:9px 11px;">
-              <b style="color:#2de08b;">🚛 MAINLAND COURIERS &amp; STRANDED JOURNALISTS</b>
-              <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                Tropika halted its Eastern Causeway mid-span (Directive 140), while Zolotoy fortified its 6-Lane Mega-Bridge with quarantine gates. Freelance couriers keep mainland yards alive—alongside 3 eccentric foreign motoring journalists who missed the last evacuation flight filming a road-trip special and built <b>Fat Ape's Farm</b>, <b>Captain Slow's Pub</b> &amp; <b>Buttons' Mesa</b>.
-              </div>
-            </div>
-            <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(0,240,255,0.38);border-radius:8px;padding:9px 11px;">
-              <b style="color:#00f0ff;">🏰 THE COASTAL "IRON RING" &amp; PROTOCOL NULL</b>
-              <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                Zolotoy Savanna is a Swiss-meets-Prussian coastal fortress: <b>14 Offshore Hydrophone Pylons</b> alert EINHEIT-03 26 km out, <b>6 Brutalist Coastal Artillery Casemates</b> watch the sea cliffs, an <b>85m Titan Gantry Drydock (Bay 03)</b> services the mechas, and high-altitude recon jets patrol overhead. The Mega-Bridge carries <b>PROTOCOL NULL</b> demolition charges on every pylon and hull-down 140A4 customs revetments.
-              </div>
-            </div>
-            <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(251,146,60,0.38);border-radius:8px;padding:9px 11px;">
-              <b style="color:#fb923c;">✈ SPARTAN DUAL-USE INFRASTRUCTURE &amp; RESERVE FLEET</b>
-              <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                Nothing on Zolotoy is purely civilian: straight savanna expressways double as <b>Dispersal Runways</b> with camouflaged hillside hangars; all 3 <b>Fortress Refineries</b> sit behind blast walls, watchtowers &amp; CIWS domes; skyscraper bases conceal <b>6,000-Cap Civil Defense Shelters</b>; and Savanna ports sell decommissioned Zubrs &amp; armored rigs under the licensed <b>Civilian Reserve Fleet</b>.
-              </div>
-            </div>
-            <div style="background:rgba(15,23,36,0.88);border:1px solid rgba(52,211,153,0.42);border-radius:8px;padding:9px 11px;">
-              <b style="color:#34d399;">🌴 TROPIKA "GREEN WALL" &amp; PT PINDAD ARCHIPELAGO</b>
-              <div class="small muted" style="line-height:1.45;margin-top:4px;">
-                Bamboo, basalt &amp; sea-salt: Ostrov Tropika hides coastal guns in camo-draped volcanic lava tubes, mans stilt <b>Menara Pantau</b> watchtowers, runs zero-oil <b>Gunung Api Geothermal</b> turbines &amp; <b>Palma Bay Rubber Works</b> (supplying every tank pad &amp; mud tire in the Oblast), and builds Harimau &amp; Komodo armor at <b>PT Pindad Works</b> on Pulau Batu Api while Pulau Naga patrols the Coral Cay smuggler strait.
-              </div>
+              <div><b>M / J / O</b><span>200 km GPS Map / Contracts Board / Options Menu</span></div>
+              <div><b>Tab / F9</b><span>Online Players &amp; Cash Transfer / Instant PNG Snap</span></div>
+              <div><b>Enter / Esc</b><span>LAN Radio Chat (or Advance Tip) / Close Modal</span></div>
             </div>
           </div>
         </div>`;
@@ -2310,11 +2378,9 @@ KK.UIManager = class UIManager {
         ${tabBtn("world",    "🌍 WORLD & WEATHER")}
         ${tabBtn("ranks",    "🏆 RANKS & ACHIEVEMENTS")}
         ${tabBtn("audio",    "🔊 AUDIO & GRAPHICS")}
-        ${tabBtn("lore",     "📜 ARCHIPELAGO LORE")}
         ${tabBtn("guide",    "📖 WHAT AM I DOING?")}
         ${tabBtn("controls", "🎮 CONTROLS")}
         ${tabBtn("tools",    "⚡ RECOVERY & CHAOS")}
-        ${tabBtn("gps",      "🧭 QUICK GPS DIRECTORY")}
       </div>
       ${bodyHtml}`;
   }
@@ -2400,7 +2466,7 @@ KK.UIManager = class UIManager {
       const veh = game.vehicle;
       setCls("qbtn-lights", "on", !!veh.headlights);
       setTxt("qbtn-4wd-lbl", veh.driveMode || "4H");
-      setCls("qbtn-4wd", "on", veh.driveMode === "4H" || veh.driveMode === "4L");
+      setCls("qbtn-4wd", "on", veh.driveMode === "4H" || veh.driveMode === "4L" || veh.driveMode === "AWD" || veh.driveMode === "TRK");
       setCls("qbtn-4wd", "warn", veh.driveMode === "4L");
       setCls("qbtn-diffs", "on", !!(veh.frontLock || veh.rearLock));
       setCls("qbtn-winch", "on", !!(veh.winch && veh.winch.active));
@@ -2461,7 +2527,16 @@ KK.UIManager = class UIManager {
 
     if (activePlane) {
       const sp = activePlane.spec;
-      const hdg = Math.round(((Math.atan2(Math.sin(activePlane.yaw), -Math.cos(activePlane.yaw)) * 180 / Math.PI) + 360) % 360);
+      let hdgRad;
+      if (activePlane.quat) {
+        const q = activePlane.quat;
+        const fx = 2 * (q.x * q.z + q.w * q.y);
+        const fz = 1 - 2 * (q.x * q.x + q.y * q.y);
+        hdgRad = (fx * fx + fz * fz > 1e-4) ? Math.atan2(fx, -fz) : Math.atan2(Math.sin(activePlane.yaw), -Math.cos(activePlane.yaw));
+      } else {
+        hdgRad = Math.atan2(Math.sin(activePlane.yaw), -Math.cos(activePlane.yaw));
+      }
+      const hdg = Math.round(((hdgRad * 180 / Math.PI) + 360) % 360);
       const thrPct = Math.round((activePlane.throttle || 0) * 100);
       const isStall = !activePlane.onGround && !activePlane.vtolMode && activePlane.speedKmh < (sp.stallKmh || 70);
       const fltState = activePlane.vtolMode ? "VTOL HOVER" : (activePlane.onWater ? "WATER" : (activePlane.onGround ? "RUNWAY" : (isStall ? "STALL!" : (activePlane.speedKmh >= 1225 ? "MACH 1+" : "AIRBORNE"))));
@@ -2506,7 +2581,21 @@ KK.UIManager = class UIManager {
       } else {
         setCls("hud-waypoint", "hidden", true);
       }
-      setTxt("hud-warnings", isStall ? "⚠ STALL WARNING — INCREASE THROTTLE [W] OR PITCH DOWN!" : "");
+      const fltWarns = [];
+      if (isStall) fltWarns.push("⚠ STALL WARNING — INCREASE THROTTLE [W] OR PITCH DOWN!");
+      if (activePlane.modules) {
+        for (const [mk, m] of Object.entries(activePlane.modules)) {
+          if (m && m.hp < 65) {
+            const extra = (mk === "fuelTank") ? " LEAKING" : "";
+            fltWarns.push(`⚠ ${m.label.toUpperCase()}${extra} ${Math.round(m.hp)}%`);
+          }
+        }
+      }
+      if (game.aiFortress && game.aiFortress.getVaultPrompt) {
+        const vp = game.aiFortress.getVaultPrompt(activePlane.gx, activePlane.gy, activePlane.gz);
+        if (vp) fltWarns.unshift(vp.label);
+      }
+      setTxt("hud-warnings", fltWarns.slice(0, 4).join(" • "));
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activePlane.gx, activePlane.gz);
       this.drawCompassAndRadar(game);
       this.drawShilkaRadar(game);
@@ -2767,6 +2856,13 @@ KK.UIManager = class UIManager {
           <div class="mil-chips"><span class="mil-chip active">14.5mm <b>${vs.btrAmmo || 0}/120</b></span><span class="mil-chip">${thLbl}</span></div>`;
       }
       setHtml("hud-military-panel", htmlM);
+    }
+    if (game.aiFortress && game.aiFortress.getVaultPrompt) {
+      const gxP = game.onFoot ? game.playerFoot.x : game.vehicle.pos.x;
+      const gyP = game.onFoot ? game.playerFoot.y : game.vehicle.pos.y;
+      const gzP = game.onFoot ? game.playerFoot.z : game.vehicle.pos.z;
+      const vpG = game.aiFortress.getVaultPrompt(gxP, gyP, gzP);
+      if (vpG) warns.unshift(vpG.label);
     }
     setTxt("hud-warnings", warns.join("  •  "));
 

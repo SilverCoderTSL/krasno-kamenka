@@ -3,8 +3,8 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krasno-Kamenka Oblast v25.5 ONLINE — Oblast Free-Roam Edition</title>
-  <link rel="stylesheet" href="css/style.css?v=25.5" />
+  <title>Krasno-Kamenka Oblast v28.0 ONLINE — Oblast Free-Roam Edition</title>
+  <link rel="stylesheet" href="css/style.css?v=28.0" />
   <script src="js/vendor/three.min.js?v=128"
           onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';"></script>
 </head>
@@ -14,7 +14,7 @@
        ======================================================================== -->
   <div id="kk-boot-loader" class="kk-boot-loader">
     <div class="kk-boot-card">
-      <div class="kk-boot-kicker">KRASNO-KAMENKA OBLAST // v25.5 ONLINE</div>
+      <div class="kk-boot-kicker">KRASNO-KAMENKA OBLAST // v28.0 ONLINE</div>
       <div id="kk-boot-stage" class="kk-boot-stage">Initializing 3D engine...</div>
       <div class="kk-boot-bar-track"><div id="kk-boot-bar-fill" class="kk-boot-bar-fill"></div></div>
       <div class="kk-boot-meta">
@@ -39,7 +39,7 @@
     <header class="sm-topbar">
       <div class="sm-brand-lockup">
         <div class="sm-kicker">OPEN-WORLD SANDBOX // 200KM ARCHIPELAGO</div>
-        <h1 class="sm-title">KRASNO-KAMENKA <span class="sm-title-accent">OBLAST</span> <span class="sm-ver-badge">v25.5 ONLINE</span></h1>
+        <h1 class="sm-title">KRASNO-KAMENKA <span class="sm-title-accent">OBLAST</span> <span class="sm-ver-badge">v28.0 ONLINE</span></h1>
       </div>
       <div class="sm-header-pills">
         <span id="sm-header-balance" class="cash-badge">$18,000</span>
@@ -235,7 +235,7 @@
   </div>
 
   <!-- ROTATING LOCAL RADAR -->
-  <div id="mini-radar-wrap" onclick="window.__GAME__.ui.openModal('map')" title="Click to open full 100km GPS Map [M]">
+  <div id="mini-radar-wrap" onclick="window.__GAME__.ui.openModal('map')" title="Click to open full 200km GPS Map [M]">
     <canvas id="mini-radar-canvas" width="136" height="136"></canvas>
     <div class="radar-caption">1.6KM RADAR [M]</div>
   </div>
@@ -387,14 +387,16 @@
     <div class="qpop-grid">
       <div><b>W/A/S/D</b> Drive / Steer</div>
       <div><b>Space / P</b> Handbrake / Park</div>
-      <div><b>F / Shift+F</b> Interact / Exit</div>
+      <div><b>F / Shift+F</b> Interact / Exit-Eject</div>
       <div><b>L / K / B</b> Lights / Roof / Wipers</div>
       <div><b>V / 2 / 3</b> 2H-4H-4L / Diff Locks</div>
       <div><b>T / Y</b> Aim Winch / Cut</div>
-      <div><b>U / X</b> Flip Rig / X-Ray</div>
+      <div><b>U / X</b> Flip Rig / 3D X-Ray</div>
       <div><b>C / Scroll</b> Camera / Zoom</div>
-      <div><b>M / J / O</b> Map / Jobs / Options</div>
-      <div><b>Boat</b> W/S Helm • P Anchor • E Deck</div>
+      <div><b>M / J / O</b> 200km Map / Jobs / Options</div>
+      <div><b>On-Foot</b> E Inv • LMB/RMB Shoot/ADS • R Reload</div>
+      <div><b>Boat</b> WASD Helm • U Ramp • P Anchor • Spc Deck</div>
+      <div><b>Plane</b> W/S Thr • Arrows Pitch/Roll • G Gear • H Card</div>
     </div>
   </div>
   <div id="quick-controls-dock" class="quick-controls-dock">
@@ -422,9 +424,10 @@
         <div id="pane-garage" class="modal-pane hidden">
           <div class="garage-tabs">
             <button class="garage-tab-btn active" data-tab="fleet">1. DEALERSHIP &amp; FLEET</button>
-            <button class="garage-tab-btn" data-tab="blueprint">2. 3D X-RAY BLUEPRINT &amp; PARTS</button>
-            <button class="garage-tab-btn" data-tab="tuning">3. DYNO, TUNING &amp; PRESETS</button>
-            <span id="garage-cash" class="garage-cash-pill">$18,000</span>
+            <button class="garage-tab-btn" data-tab="blueprint">2. 3D X-RAY &amp; PARTS</button>
+            <button class="garage-tab-btn" data-tab="cosmetics">3. PAINT, RIMS &amp; STANCE</button>
+            <button class="garage-tab-btn" data-tab="tuning">4. DYNO &amp; TUNING</button>
+            <span id="garage-cash" class="garage-cash-pill">$25,000</span>
           </div>
           <div id="garage-content"></div>
         </div>
@@ -438,7 +441,7 @@
                   <button id="btn-map-zoom-in" class="btn small" title="Zoom In">+</button>
                   <button id="btn-map-zoom-out" class="btn small" title="Zoom Out">−</button>
                   <button id="btn-map-center" class="btn small primary">⌖ ME</button>
-                  <button id="btn-map-fit" class="btn small">FIT 100KM</button>
+                  <button id="btn-map-fit" class="btn small">FIT 200KM</button>
                   <button id="btn-map-clear-wp" class="btn small warn">✕ CLEAR GPS</button>
                 </div>
               </div>
@@ -478,7 +481,7 @@
       <span class="tut-speaker">[DEV // DISPATCH]</span>
       <button id="tut-skip-btn" class="tut-skip" onclick="window.__GAME__ && window.__GAME__.skipTutorial()">SKIP</button>
     </div>
-    <div id="tutorial-obj" class="tut-obj">STEP 1/4: Drive to HQ Warehouse &amp; press [F]</div>
+    <div id="tutorial-obj" class="tut-obj">STEP 1/4: Drive to HQ Cargo Warehouse &amp; press [F]</div>
     <div id="tutorial-text" class="tut-text"></div>
     <div class="tut-footer">
       <span class="tut-hint">[ENTER] or NEXT</span>
@@ -496,39 +499,41 @@
   <!-- ========================================================================
        GAME MODULES
        ======================================================================== -->
-  <script src="js/config.js?v=25.5"></script>
-  <script src="js/settlements.js?v=25.5"></script>
-  <script src="js/town_npcs.js?v=25.5"></script>
-  <script src="js/gas_stations.js?v=25.5"></script>
-  <script src="js/zolotoy_city.js?v=25.5"></script>
-  <script src="js/zolotoy_airport.js?v=25.5"></script>
-  <script src="js/world.js?v=25.5"></script>
-  <script src="js/weather.js?v=25.5"></script>
-  <script src="js/audio.js?v=25.5"></script>
-  <script src="js/particles.js?v=25.5"></script>
-  <script src="js/cockpit.js?v=25.5"></script>
-  <script src="js/vehicle_builder.js?v=25.5"></script>
-  <script src="js/trailer.js?v=25.5"></script>
-  <script src="js/boats.js?v=25.5"></script>
-  <script src="js/planes.js?v=25.5"></script>
-  <script src="js/progression.js?v=25.5"></script>
-  <script src="js/physics.js?v=25.5"></script>
-  <script src="js/ai_entities.js?v=25.5"></script>
-  <script src="js/hazards.js?v=25.5"></script>
-  <script src="js/fat_ape_farm.js?v=25.5"></script>
-  <script src="js/captain_slow_bar.js?v=25.5"></script>
-  <script src="js/buttons_mesa.js?v=25.5"></script>
-  <script src="js/military_camp.js?v=25.5"></script>
-  <script src="js/skinwalker.js?v=25.5"></script>
-  <script src="js/cryptids.js?v=25.5"></script>
-  <script src="js/ocean_cryptids.js?v=25.5"></script>
-  <script src="js/savanna_mechas.js?v=25.5"></script>
-  <script src="js/network.js?v=25.5"></script>
-  <script src="js/garage_blueprint.js?v=25.5"></script>
-  <script src="js/map_ui.js?v=25.5"></script>
-  <script src="js/start_menu.js?v=25.5"></script>
-  <script src="js/ui.js?v=25.5"></script>
-  <script src="js/main.js?v=25.5"></script>
+  <script src="js/config.js?v=28.0"></script>
+  <script src="js/settlements.js?v=28.0"></script>
+  <script src="js/town_npcs.js?v=28.0"></script>
+  <script src="js/gas_stations.js?v=28.0"></script>
+  <script src="js/zolotoy_city.js?v=28.0"></script>
+  <script src="js/zolotoy_airport.js?v=28.0"></script>
+  <script src="js/world.js?v=28.0"></script>
+  <script src="js/weather.js?v=28.0"></script>
+  <script src="js/audio.js?v=28.0"></script>
+  <script src="js/particles.js?v=28.0"></script>
+  <script src="js/cockpit.js?v=28.0"></script>
+  <script src="js/vehicle_builder.js?v=28.0"></script>
+  <script src="js/trailer.js?v=28.0"></script>
+  <script src="js/boats.js?v=28.0"></script>
+  <script src="js/planes.js?v=28.0"></script>
+  <script src="js/progression.js?v=28.0"></script>
+  <script src="js/physics.js?v=28.0"></script>
+  <script src="js/ai_entities.js?v=28.0"></script>
+  <script src="js/hazards.js?v=28.0"></script>
+  <script src="js/fat_ape_farm.js?v=28.0"></script>
+  <script src="js/captain_slow_bar.js?v=28.0"></script>
+  <script src="js/buttons_mesa.js?v=28.0"></script>
+  <script src="js/military_camp.js?v=28.0"></script>
+  <script src="js/skinwalker.js?v=28.0"></script>
+  <script src="js/cryptids.js?v=28.0"></script>
+  <script src="js/ocean_cryptids.js?v=28.0"></script>
+  <script src="js/savanna_mechas.js?v=28.0"></script>
+  <script src="js/ai_fortress.js?v=28.0"></script>
+  <script src="js/north_islands.js?v=28.0"></script>
+  <script src="js/network.js?v=28.0"></script>
+  <script src="js/garage_blueprint.js?v=28.0"></script>
+  <script src="js/map_ui.js?v=28.0"></script>
+  <script src="js/start_menu.js?v=28.0"></script>
+  <script src="js/ui.js?v=28.0"></script>
+  <script src="js/main.js?v=28.0"></script>
 
 </body>
 </html>

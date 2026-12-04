@@ -93,10 +93,20 @@ KK.ProgressionManager = class ProgressionManager {
     this._saveLocal();
     if (nowInfo.level > prevLv) {
       this._lastRankLevel = nowInfo.level;
+      let totalCashBonus = 0;
+      const ranks = KK.RANKS || [];
+      for (let lv = prevLv + 1; lv <= nowInfo.level; lv++) {
+        const r = ranks.find((x) => x.level === lv);
+        if (r && r.cashBonus > 0) totalCashBonus += r.cashBonus;
+      }
+      if (this.game && totalCashBonus > 0) {
+        this.game.money = (this.game.money || 0) + totalCashBonus;
+        if (this.game._saveProgress) this.game._saveProgress(false);
+      }
       this._enqueueBanner({
-        kicker: `RANK UP! LEVEL ${nowInfo.level}`,
+        kicker: `RANK UP! LEVEL ${nowInfo.level} / 50`,
         title: `${nowInfo.badge} ${nowInfo.title}`,
-        sub: `New Perk Unlocked: ${nowInfo.perk}`,
+        sub: `${totalCashBonus > 0 ? `+$${totalCashBonus.toLocaleString()} Rank Bonus • ` : ""}${nowInfo.perk}`,
         accent: nowInfo.color
       });
       if (this.game && this.game.audio && this.game.audio.playAchievementChime) {
@@ -170,6 +180,23 @@ KK.ProgressionManager = class ProgressionManager {
     const g = this.game;
     if (!g) return;
 
+    // 0. Passive Distance XP (+25 XP per km traveled by land, sea, or air!)
+    if (typeof focusGx === "number" && typeof focusGz === "number") {
+      if (this._lastDistX !== undefined) {
+        const stepM = Math.hypot(focusGx - this._lastDistX, focusGz - this._lastDistZ);
+        if (stepM > 0.5 && stepM < 600) {
+          this._distXpAccum = (this._distXpAccum || 0) + stepM;
+          if (this._distXpAccum >= 1000) {
+            const kms = Math.floor(this._distXpAccum / 1000);
+            this._distXpAccum -= kms * 1000;
+            this.addXp(kms * 25, "Distance Traveled");
+          }
+        }
+      }
+      this._lastDistX = focusGx;
+      this._lastDistZ = focusGz;
+    }
+
     // 1. Track visited islands across the 200km archipelago
     if (KK.ISLANDS) {
       for (let i = 0; i < KK.ISLANDS.length; i++) {
@@ -184,9 +211,13 @@ KK.ProgressionManager = class ProgressionManager {
             if (cnt >= 3) this.unlock("island_hopper");
             if (cnt >= 6) this.unlock("archipelago_tour");
           }
+          if (isl.id === 10) this.unlock("fortress_sight");
           break;
         }
       }
+    }
+    if (KK.AI_FORTRESS && Math.hypot(focusGx - KK.AI_FORTRESS.cx, focusGz - KK.AI_FORTRESS.cz) < 3100) {
+      this.unlock("fortress_sight");
     }
 
     // 2. Zolotoy International Airport visit

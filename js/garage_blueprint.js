@@ -25,6 +25,9 @@ KK.GarageBlueprint = {
   _xrayAutoSpin: true,
   _xrayShellOn: true,
   _xrayHoodOpen: false,
+  _xrayLightsOn: false,
+  _xrayMode: "xray", // "xray" | "showroom"
+  _xraySelectedMod: "engine_swap",
   _xrayDragging: false,
   _xrayHovered: null,
   _xrayHoveredMod: null,
@@ -39,7 +42,7 @@ KK.GarageBlueprint = {
 
   setCameraPreset(preset) {
     this._xrayFocusPreset = preset || "all";
-    this._xrayAutoSpin = (preset === "all");
+    this._xrayAutoSpin = (preset === "all" || preset === "showroom");
     if (preset === "engine") {
       this._xrayTargetYaw = 0.42; this._xrayTargetPitch = 0.34; this._xrayTargetZoom = 0.62;
       this._xrayTargetLookY = 0.92; this._xrayTargetLookZ = 1.25;
@@ -48,15 +51,63 @@ KK.GarageBlueprint = {
       this._xrayTargetYaw = 1.48; this._xrayTargetPitch = 0.22; this._xrayTargetZoom = 0.78;
       this._xrayTargetLookY = 0.62; this._xrayTargetLookZ = 0.0;
       this._xrayShellOn = true;
-    } else if (preset === "suspension") {
-      this._xrayTargetYaw = 0.96; this._xrayTargetPitch = 0.16; this._xrayTargetZoom = 0.64;
-      this._xrayTargetLookY = 0.56; this._xrayTargetLookZ = 1.15;
+    } else if (preset === "suspension" || preset === "wheels") {
+      this._xrayTargetYaw = 1.05; this._xrayTargetPitch = 0.14; this._xrayTargetZoom = 0.62;
+      this._xrayTargetLookY = 0.54; this._xrayTargetLookZ = 1.05;
+    } else if (preset === "side") {
+      this._xrayTargetYaw = Math.PI * 0.5; this._xrayTargetPitch = 0.14; this._xrayTargetZoom = 0.94;
+      this._xrayTargetLookY = 0.78; this._xrayTargetLookZ = 0.0;
+    } else if (preset === "rear") {
+      this._xrayTargetYaw = Math.PI - 0.48; this._xrayTargetPitch = 0.24; this._xrayTargetZoom = 0.95;
+      this._xrayTargetLookY = 0.85; this._xrayTargetLookZ = 0.0;
     } else {
-      this._xrayTargetYaw = 0.68; this._xrayTargetPitch = 0.28; this._xrayTargetZoom = 1.0;
-      this._xrayTargetLookY = 0.88; this._xrayTargetLookZ = 0.0;
+      this._xrayTargetYaw = 0.68; this._xrayTargetPitch = 0.26; this._xrayTargetZoom = 0.98;
+      this._xrayTargetLookY = 0.86; this._xrayTargetLookZ = 0.0;
       this._xrayHoodOpen = false;
     }
     document.querySelectorAll(".gx-cam-btn").forEach((b) => b.classList.toggle("active", b.dataset.preset === this._xrayFocusPreset));
+  },
+
+  toggleShowroomLights() {
+    this._xrayLightsOn = !this._xrayLightsOn;
+    const b = document.getElementById("gx-btn-lights");
+    if (b) b.classList.toggle("active", this._xrayLightsOn);
+  },
+
+  setSelectedMod(modId) {
+    this._xraySelectedMod = modId;
+    for (let i = 0; i < (this._xrayPins || []).length; i++) {
+      this._xrayPins[i].el.classList.toggle("selected", this._xrayPins[i].modId === modId);
+    }
+    document.querySelectorAll(".bp-pill").forEach((el) => {
+      el.classList.toggle("active", el.dataset.mod === modId);
+    });
+  },
+
+  refreshRigVisuals(vs, rebuildMesh = false) {
+    if (!this._xrayScene || !this._xrayRig || !vs) return;
+    if (rebuildMesh) {
+      if (this._xrayRig.root) {
+        this._xrayScene.remove(this._xrayRig.root);
+        if (window.__GAME__ && window.__GAME__._disposeObject3D) {
+          window.__GAME__._disposeObject3D(this._xrayRig.root);
+        }
+      }
+      const newRig = KK.VehicleBuilder.buildVehicle(vs.vehicleId, vs, false, false);
+      this._xrayScene.add(newRig.root);
+      this._xrayRig = newRig;
+      this._xrayMeshes = Array.isArray(newRig.xrayMeshes) ? newRig.xrayMeshes.slice() : [];
+    } else {
+      if (this._xrayRig.applyUpgrades) this._xrayRig.applyUpgrades(vs);
+      if (vs.tuning) {
+        if (this._xrayRig.setTireSizeScale && vs.tuning.tireSizeScale !== undefined) {
+          this._xrayRig.setTireSizeScale(vs.tuning.tireSizeScale);
+        }
+        if (this._xrayRig.setWheelOffset && vs.tuning.wheelOffset !== undefined) {
+          this._xrayRig.setWheelOffset(vs.tuning.wheelOffset);
+        }
+      }
+    }
   },
 
   toggleXrayShell() {
@@ -97,8 +148,9 @@ KK.GarageBlueprint = {
     }
   },
 
-  mount3D(vs, spec, selId) {
-    if (this.viewMode !== "3d") { this.unmount3D(); return; }
+  mount3D(vs, spec, selId, opts = null) {
+    const isShowroom = !!(opts && opts.showroom);
+    if (!isShowroom && this.viewMode !== "3d") { this.unmount3D(); return; }
     const holder = document.getElementById("gbp-xray-holder");
     const pinLayer = document.getElementById("gbp-xray-pins");
     const game = window.__GAME__;
@@ -106,6 +158,8 @@ KK.GarageBlueprint = {
     if (!game.startMenu._ensureSharedPreviewRenderer()) return;
 
     this.unmount3D();
+    this._xrayMode = isShowroom ? "showroom" : "xray";
+    this._xraySelectedMod = selId || "engine_swap";
     const renderer = game.startMenu._previewRenderer;
     const cv = game.startMenu._sharedPreviewCanvas;
     const W = 560, H = 430;
@@ -160,41 +214,43 @@ KK.GarageBlueprint = {
       return vs.parts && vs.parts[modId] ? Math.round(vs.parts[modId].hp) : 100;
     };
 
-    // Pick 1 clean anchor mesh per key assembly for floating 3D-to-2D holographic pins
+    // Pick 1 clean anchor mesh per key assembly for floating 3D-to-2D holographic pins (X-Ray mode only)
     const pinOrder = ["radiator", "engine_swap", "gearboxGears", "transferCase", "shockFL", "brakeSystem", "tires_psi"];
     const pins = [];
     if (pinLayer) pinLayer.innerHTML = "";
     const usedMods = new Set();
-    for (const m of realXrayMeshes) {
-      const modId = m.userData && m.userData.xrayModId;
-      if (!modId || usedMods.has(modId) || !pinOrder.includes(modId)) continue;
-      usedMods.add(modId);
-      const hp = getModHp(modId);
-      const el = document.createElement("button");
-      el.className = "gx-pin" + (modId === selId ? " selected" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
-      el.innerHTML = `<span class="gx-pin-dot"></span><b>${modLabels[modId] || modId}</b><em>${hp}%</em>`;
-      el.onclick = (e) => {
-        e.stopPropagation();
-        window.__GAME__.ui.selectBlueprintModule(modId);
-      };
-      el.onmouseenter = () => { this._xrayHoveredMod = modId; };
-      el.onmouseleave = () => { if (this._xrayHoveredMod === modId) this._xrayHoveredMod = null; };
-      if (pinLayer) pinLayer.appendChild(el);
-      pins.push({ mesh: m, modId, el, label: modLabels[modId] || modId, hp });
-    }
-    // Also add a tire pin anchored to the rear-right wheel if not already present (wheeled vehicles)
-    if (!usedMods.has("tires_psi") && rig.wheelAssemblies && rig.wheelAssemblies.length > 0) {
-      const wRef = rig.wheelAssemblies[rig.wheelAssemblies.length - 1];
-      if (wRef && wRef.mount) {
-        const hp = getModHp("tires_psi");
+    if (!isShowroom) {
+      for (const m of realXrayMeshes) {
+        const modId = m.userData && m.userData.xrayModId;
+        if (!modId || usedMods.has(modId) || !pinOrder.includes(modId)) continue;
+        usedMods.add(modId);
+        const hp = getModHp(modId);
         const el = document.createElement("button");
-        el.className = "gx-pin" + (selId === "tires_psi" ? " selected" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
-        el.innerHTML = `<span class="gx-pin-dot"></span><b>TIRES</b><em>${hp}%</em>`;
-        el.onclick = (e) => { e.stopPropagation(); window.__GAME__.ui.selectBlueprintModule("tires_psi"); };
-        el.onmouseenter = () => { this._xrayHoveredMod = "tires_psi"; };
-        el.onmouseleave = () => { if (this._xrayHoveredMod === "tires_psi") this._xrayHoveredMod = null; };
+        el.className = "gx-pin" + (modId === selId ? " selected" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
+        el.innerHTML = `<span class="gx-pin-dot"></span><b>${modLabels[modId] || modId}</b><em>${hp}%</em>`;
+        el.onclick = (e) => {
+          e.stopPropagation();
+          window.__GAME__.ui.selectBlueprintModule(modId);
+        };
+        el.onmouseenter = () => { this._xrayHoveredMod = modId; };
+        el.onmouseleave = () => { if (this._xrayHoveredMod === modId) this._xrayHoveredMod = null; };
         if (pinLayer) pinLayer.appendChild(el);
-        pins.push({ mesh: wRef.mount, modId: "tires_psi", el, label: "TIRES", hp });
+        pins.push({ mesh: m, modId, el, label: modLabels[modId] || modId, hp });
+      }
+      // Also add a tire pin anchored to the rear-right wheel if not already present (wheeled vehicles)
+      if (!usedMods.has("tires_psi") && rig.wheelAssemblies && rig.wheelAssemblies.length > 0) {
+        const wRef = rig.wheelAssemblies[rig.wheelAssemblies.length - 1];
+        if (wRef && wRef.mount) {
+          const hp = getModHp("tires_psi");
+          const el = document.createElement("button");
+          el.className = "gx-pin" + (selId === "tires_psi" ? " selected" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
+          el.innerHTML = `<span class="gx-pin-dot"></span><b>TIRES</b><em>${hp}%</em>`;
+          el.onclick = (e) => { e.stopPropagation(); window.__GAME__.ui.selectBlueprintModule("tires_psi"); };
+          el.onmouseenter = () => { this._xrayHoveredMod = "tires_psi"; };
+          el.onmouseleave = () => { if (this._xrayHoveredMod === "tires_psi") this._xrayHoveredMod = null; };
+          if (pinLayer) pinLayer.appendChild(el);
+          pins.push({ mesh: wRef.mount, modId: "tires_psi", el, label: "TIRES", hp });
+        }
       }
     }
 
@@ -232,6 +288,10 @@ KK.GarageBlueprint = {
           this._xrayTargetPitch = Math.max(0.06, Math.min(1.12, this._xrayTargetPitch + dy * 0.008));
           this._xrayPitch = this._xrayTargetPitch;
           downX = e.clientX; downY = e.clientY;
+          return;
+        }
+        if (this._xrayMode === "showroom") {
+          cv.style.cursor = "grab";
           return;
         }
         const rect = cv.getBoundingClientRect();
@@ -278,41 +338,45 @@ KK.GarageBlueprint = {
 
     let prevMs = performance.now();
     const tick = (nowMs) => {
-      if (this.viewMode !== "3d" || !this._xrayScene || !this._xrayRig || cv.id !== "gbp-xray-canvas") {
+      if ((this._xrayMode !== "showroom" && this.viewMode !== "3d") || !this._xrayScene || !this._xrayRig || cv.id !== "gbp-xray-canvas") {
         this._xrayRaf = null;
         return;
       }
       const dt = Math.min(0.05, Math.max(0.001, (nowMs - prevMs) * 0.001));
       prevMs = nowMs;
+      const liveRig = this._xrayRig;
+      const liveVs = (window.__GAME__ && window.__GAME__.vehicle) ? window.__GAME__.vehicle.vState : vs;
 
       // Drive the vehicle's REAL built-in X-Ray + Engine Bay + Hood animation!
-      if (rig.updateVisuals) {
-        rig.updateVisuals(dt, {
-          xrayActive: this._xrayShellOn,
-          hoodOpen: this._xrayHoodOpen,
+      if (liveRig.updateVisuals) {
+        liveRig.updateVisuals(dt, {
+          xrayActive: this._xrayMode === "showroom" ? false : this._xrayShellOn,
+          hoodOpen: this._xrayMode === "showroom" ? false : this._xrayHoodOpen,
           engineRunning: true,
           rpm: 920,
-          parts: vs.parts,
-          health: vs.health,
-          tiresHP: vs.tiresHP,
-          blownTires: vs.blownTires,
+          parts: liveVs.parts,
+          health: liveVs.health,
+          tiresHP: liveVs.tiresHP,
+          blownTires: liveVs.blownTires,
           dirtLevel: 0,
           snowLevel: 0,
-          headlights: false,
+          headlights: this._xrayMode === "showroom" ? this._xrayLightsOn : false,
           lightbar: false
         });
       }
 
-      // Highlight hovered/selected real 3D X-Ray parts in glowing cyan!
-      const activeMod = this._xrayHoveredMod || selId;
-      const pulse = 1.0 + Math.sin(nowMs * 0.007) * 0.08;
-      for (let i = 0; i < this._xrayMeshes.length; i++) {
-        const m = this._xrayMeshes[i];
-        const isHit = (m.userData && m.userData.xrayModId === activeMod);
-        const sc = isHit ? (1.16 * pulse) : 1.0;
-        m.scale.set(sc, sc, sc);
-        if (isHit && m.material && m.material.color) {
-          m.material.color.lerp(tmpColCyan, 0.72);
+      // Highlight hovered/selected real 3D X-Ray parts in glowing cyan (X-Ray mode only)!
+      if (this._xrayMode !== "showroom") {
+        const activeMod = this._xrayHoveredMod || this._xraySelectedMod;
+        const pulse = 1.0 + Math.sin(nowMs * 0.007) * 0.08;
+        for (let i = 0; i < this._xrayMeshes.length; i++) {
+          const m = this._xrayMeshes[i];
+          const isHit = (m.userData && m.userData.xrayModId === activeMod);
+          const sc = isHit ? (1.16 * pulse) : 1.0;
+          m.scale.set(sc, sc, sc);
+          if (isHit && m.material && m.material.color) {
+            m.material.color.lerp(tmpColCyan, 0.72);
+          }
         }
       }
 
@@ -538,21 +602,35 @@ KK.GarageBlueprint = {
       </span>`;
     }).join("");
 
-    return `
-      <div class="bp-topbar">
-        <div class="bp-car-pill">
-          <strong style="color:#00e5ff;">${spec.name}</strong>
-          <span class="small muted">• ${curEng.name} • Avg Health: <b style="color:${this._hpColor(avgHp)};">${avgHp}%</b>${wornCnt > 0 ? ` • <b style="color:#ff5c77;">${wornCnt} Worn</b>` : ""}</span>
-        </div>
-        <div class="btn-row">
-          <button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">🔧 OVERHAUL ALL ($${totalRepairCost.toLocaleString()})</button>
-          <button class="btn small" onclick="window.__GAME__.garageRefuel(${fuelCost})">⛽ REFUEL ($${fuelCost})</button>
-          ${vs.vehicleId === "t72" ? `<button class="btn warn small" onclick="window.__GAME__.ui.selectBlueprintModule('addon_roof')">☢ T-72B CLASSIFIED UPGRADES</button>` : ""}
-          ${(vs.vehicleId === "t72" || vs.vehicleId === "harimau" || vs.vehicleId === "komodo_turret" || vs.vehicleId === "komodo_std" || vs.vehicleId === "bm21" || vs.vehicleId === "shilka" || vs.vehicleId === "pzkpfw_140a4") ? `<button class="btn primary small" onclick="window.__GAME__.resupplyTankAmmo()">💣 RESUPPLY ORDNANCE ${vs.vehicleId === "pzkpfw_140a4" ? "(FREE)" : "($1,800)"}</button>` : ""}
-        </div>
-      </div>
+    const quickPills = [
+      { id: "engine_swap",     lbl: "⚙️ Engine" },
+      { id: "exhaustManifold", lbl: "🔥 Turbo" },
+      { id: "radiator",        lbl: "❄️ Radiator" },
+      { id: "gearboxGears",    lbl: "⚡ Gearbox" },
+      { id: "transferCase",    lbl: "🛞 4WD/Diff" },
+      { id: "shockFL",         lbl: "🔩 Shocks" },
+      { id: "tieRods",         lbl: "🎯 Steering" },
+      { id: "brakeSystem",     lbl: "🛑 Brakes" },
+      { id: "tires_psi",       lbl: "⭕ Tires & PSI" },
+      { id: "addon_front",     lbl: "🛡 Front Add-ons" },
+      { id: "addon_roof",      lbl: "🔦 Roof / Snorkel" }
+    ];
+    const quickPillsHtml = quickPills.map((qp) => {
+      let hp = 100;
+      if (qp.id === "engine_swap") hp = Math.round(KK.getEngineOverallHealth(vs));
+      else if (qp.id === "tires_psi") {
+        const arr = vs.tiresHP || [100];
+        hp = Math.round(arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length));
+      } else if (vs.parts && vs.parts[qp.id]) {
+        hp = Math.round(vs.parts[qp.id].hp);
+      }
+      const cls = (selId === qp.id ? " active" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
+      const tutPulse = (qp.id === "tires_psi" && window.__GAME__ && !window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4) ? " tut-highlight-pulse" : "";
+      return `<button class="bp-pill${cls}${tutPulse}" data-mod="${qp.id}" onclick="window.__GAME__.ui.selectBlueprintModule('${qp.id}')">${qp.lbl}</button>`;
+    }).join("");
 
-      ${this.viewMode === "2d" ? (() => {
+    return `
+      ${(() => {
         const p = vs.parts || {};
         const h = vs.health || {};
         const avgOf = (ids) => {
@@ -583,13 +661,17 @@ KK.GarageBlueprint = {
         <div class="vfix-panel">
           <div class="vfix-head">
             <span class="vfix-title">${brokenCount === 0 ? "✅ ALL SYSTEMS 100% HEALTHY" : `⚠️ ${brokenCount} SYSTEM${brokenCount > 1 ? "S" : ""} NEED REPAIR`}</span>
-            ${brokenCount > 0 ? `<button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">🔧 FIX ALL ($${totalRepairCost.toLocaleString()})</button>` : ""}
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${vs.vehicleId === "t72" ? `<button class="btn warn small" onclick="window.__GAME__.ui.selectBlueprintModule('addon_roof')">☢ T-72B CLASSIFIED UPGRADES</button>` : ""}
+              ${brokenCount > 0 ? `<button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">🔧 FIX ALL ($${totalRepairCost.toLocaleString()})</button>` : ""}
+            </div>
           </div>
           <div class="vfix-grid">
             ${cards.map((c) => {
               const col = c.pct >= 80 ? "#2de08b" : (c.pct >= 45 ? "#ffd166" : "#ff3b5c");
               const isBad = c.pct < 92 || !!c.warn;
-              const estCost = Math.max(40, Math.round((100 - c.pct) * 4.5 + (c.warn ? 80 : 0)));
+              const repMult = (window.__GAME__ && window.__GAME__.getEffectiveRepairMult) ? window.__GAME__.getEffectiveRepairMult(spec) : (spec.repairCostMult || 1.0);
+              const estCost = Math.max(10, Math.round(((100 - c.pct) * 4.5 + (c.warn ? 80 : 0)) * repMult));
               return `<div class="vfix-card ${c.pct < 45 || c.warn ? "crit" : (isBad ? "warn" : "ok")}">
                 <div class="vfix-row">
                   <span class="vfix-ico">${c.ico}</span>
@@ -604,7 +686,7 @@ KK.GarageBlueprint = {
             }).join("")}
           </div>
         </div>`;
-      })() : ""}
+      })()}
 
       ${this.viewMode === "2d" ? `<div class="bp-legend-bar">
         <span class="small muted" style="font-weight:700;">MATERIAL / BRAND KEY:</span>
@@ -646,7 +728,8 @@ KK.GarageBlueprint = {
                   <button class="gx-cam-btn ${this._xrayFocusPreset === "suspension" ? "active" : ""}" data-preset="suspension" onclick="KK.GarageBlueprint.setCameraPreset('suspension')">🛞 SUSPENSION</button>
                 </div>
               </div>
-              <div class="small muted" style="text-align:center;margin-top:6px;font-family:monospace;">Drag to Orbit • Scroll to Zoom • Click Glowing Internal Parts or Pins</div>
+              <div class="bp-quick-pills">${quickPillsHtml}</div>
+              <div class="small muted" style="text-align:center;margin-top:5px;font-family:monospace;">Drag to Orbit • Scroll to Zoom • Click 3D Parts, Pins, or Quick Pills</div>
             ` : `
             <svg viewBox="0 0 420 580" class="bp-svg">
               <defs>
@@ -685,7 +768,7 @@ KK.GarageBlueprint = {
           ${this.viewMode === "2d" ? `<div class="small muted" style="text-align:center;margin-top:4px;">Click any module on the car to inspect, repair, swap material quality, or tune!</div>` : ""}
         </div>
 
-        <div class="bp-inspector-panel">
+        <div id="bp-inspector-panel" class="bp-inspector-panel">
           ${inspectorHtml}
         </div>
       </div>`;
@@ -851,7 +934,7 @@ KK.GarageBlueprint = {
             <input type="range" min="-0.16" max="0.18" step="0.01" value="${(t.wheelOffset || 0).toFixed(2)}" oninput="const cm=Math.round(parseFloat(this.value)*100); document.getElementById('val-woff').textContent=(cm>=0?'+':'')+cm+' cm'; window.__GAME__.setTune('wheelOffset', parseFloat(this.value))" />
           </div>
           <div class="btn-row" style="margin-top:6px;">
-            <button class="btn primary small" onclick="window.__GAME__.garageRestockTires()">FRESH TIRES + SPARES ($300)</button>
+            <button class="btn primary small" onclick="window.__GAME__.garageRestockTires()">FRESH TIRES + SPARES ($${(window.__GAME__ && window.__GAME__.getTireRestockCost) ? window.__GAME__.getTireRestockCost() : 300})</button>
             ${!vs.upgrades.mudTires
               ? `<button class="btn accent small ${(!window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4) ? "tut-highlight-pulse" : ""}" onclick="window.__GAME__.buyUpgrade('mudTires')">👉 37" OVERSIZE LIFT TIRES ($${KK.UPGRADES.mudTires.price.toLocaleString()})</button>`
               : `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('mudTires')">${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? 'MOUNT 37" TIRES (FREE)' : 'REMOVE 37" TIRES'}</button>`}
@@ -872,7 +955,8 @@ KK.GarageBlueprint = {
     const br = KK.BRANDS[cur.brand] || KK.BRANDS.volgaworks;
     const hp = Math.max(0, Math.min(100, cur.hp));
     const hpCol = this._hpColor(hp);
-    const repCost = Math.ceil((100 - hp) * (def.basePrice * 0.008) * (spec.repairCostMult || 1.0));
+    const repMult = (window.__GAME__ && window.__GAME__.getEffectiveRepairMult) ? window.__GAME__.getEffectiveRepairMult(spec) : (spec.repairCostMult || 1.0);
+    const repCost = Math.max(5, Math.ceil((100 - hp) * (def.basePrice * 0.008) * repMult));
 
     let contextWidget = "";
     if (mod.id === "exhaustManifold" || mod.id === "intercooler") {
@@ -891,6 +975,20 @@ KK.GarageBlueprint = {
           </div>
         </div>`;
     } else if (mod.id === "gearboxGears" || mod.id === "transferCase") {
+      const isAwdCar = (spec.driveType === "AWD_FULL" && spec.wheels && spec.wheels.length === 4);
+      const curAwdF = (typeof vs.tuning.awdFrontBias === "number") ? vs.tuning.awdFrontBias : (spec.id === "evo" ? 0.45 : (spec.id === "wrx" ? 0.35 : 0.25));
+      const awdFPct = Math.round(curAwdF * 100);
+      const awdSplitHtml = isAwdCar ? `
+          <div class="slider-group" style="margin-top:8px;">
+            <label>AWD Center Torque Split: <b id="val-awdsplit">${typeof vs.tuning.awdFrontBias === "number" ? (awdFPct + "% F / " + (100 - awdFPct) + "% R") : "AUTO (Factory)"}</b></label>
+            <input type="range" min="0.10" max="0.50" step="0.05" value="${curAwdF.toFixed(2)}"
+              oninput="const p=Math.round(parseFloat(this.value)*100); document.getElementById('val-awdsplit').textContent=p+'% F / '+(100-p)+'% R'; window.__GAME__.setTune('awdFrontBias', parseFloat(this.value))" />
+            <div class="small muted" style="display:flex;justify-content:space-between;margin-top:2px;">
+              <span>10% F (Drift)</span>
+              <a href="javascript:void(0)" style="color:#00e5ff;" onclick="window.__GAME__.setTune('awdFrontBias', null); document.getElementById('val-awdsplit').textContent='AUTO (Factory)';">Reset Auto</a>
+              <span>50/50 (Grip)</span>
+            </div>
+          </div>` : "";
       contextWidget = `
         <div class="insp-section">
           <div class="insp-sec-title">DRIVETRAIN &amp; DIFF LOCKS</div>
@@ -898,6 +996,7 @@ KK.GarageBlueprint = {
             <label>Final Drive Ratio: <b id="val-fd">${vs.tuning.finalDrive.toFixed(2)} : 1</b></label>
             <input type="range" min="2.80" max="7.50" step="0.05" value="${vs.tuning.finalDrive}" oninput="window.__GAME__.setTune('finalDrive', parseFloat(this.value))" />
           </div>
+          ${awdSplitHtml}
           ${!vs.upgrades.diffLocks ? `<button class="btn accent small" style="margin-top:6px;" onclick="window.__GAME__.buyUpgrade('diffLocks')">INSTALL AIR DIFF LOCKS ($${KK.UPGRADES.diffLocks.price.toLocaleString()})</button>` : `<div class="tag-ok" style="margin-top:6px;">✓ FRONT &amp; REAR DIFF LOCKS ([2]/[3])</div>`}
         </div>`;
     } else if (mod.id === "coilSprings" || mod.id.startsWith("shock")) {
@@ -919,9 +1018,19 @@ KK.GarageBlueprint = {
           ${!vs.upgrades.hdSuspension ? `<button class="btn accent small" style="margin-top:6px;" onclick="window.__GAME__.buyUpgrade('hdSuspension')">EXTENDED +28cm LIFT KIT ($${KK.UPGRADES.hdSuspension.price.toLocaleString()})</button>` : `<span class="tag-ok" style="margin-top:6px;">✓ EXTENDED LIFT KIT OWNED</span>`}
         </div>`;
     } else if (mod.id === "tieRods" || mod.id === "antiRollBar") {
+      const hasWingAero = (typeof spec.aeroDownforceCl === "number" && spec.aeroDownforceCl >= 0.15);
+      const aeroTrimVal = (typeof vs.tuning.aeroTrim === "number") ? vs.tuning.aeroTrim : 1.0;
+      const aeroPct = Math.round(aeroTrimVal * 100);
+      const aeroHtml = hasWingAero ? `
+          <div class="slider-group" style="margin-top:8px;">
+            <label>Aero Wing Angle: <b id="val-aero">${aeroPct}%</b> (${aeroPct < 90 ? "Speed" : (aeroPct > 110 ? "Cornering" : "Balanced")})</label>
+            <input type="range" min="0.50" max="1.50" step="0.05" value="${aeroTrimVal.toFixed(2)}"
+              oninput="const p=Math.round(parseFloat(this.value)*100); document.getElementById('val-aero').textContent=p+'%'; window.__GAME__.setTune('aeroTrim', parseFloat(this.value))" />
+            <div class="small muted" style="display:flex;justify-content:space-between;margin-top:2px;"><span>50% (Top Speed)</span><span>150% (Max Grip)</span></div>
+          </div>` : "";
       contextWidget = `
         <div class="insp-section">
-          <div class="insp-sec-title">ALIGNMENT &amp; ROLL GEOMETRY</div>
+          <div class="insp-sec-title">ALIGNMENT, DRIFT ANGLE &amp; AERO</div>
           <div class="slider-group">
             <label>Camber: <b id="val-camb">${vs.tuning.camberDeg.toFixed(1)}°</b> | Toe: <b id="val-toe">${vs.tuning.toeDeg.toFixed(1)}°</b> | Roll Bar: <b id="val-arb">${Math.round(vs.tuning.antiRoll * 100)}%</b></label>
             <div style="display:flex;gap:6px;">
@@ -930,6 +1039,20 @@ KK.GarageBlueprint = {
               <input type="range" min="0.30" max="2.20" step="0.05" value="${vs.tuning.antiRoll}" oninput="document.getElementById('val-arb').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('antiRoll', parseFloat(this.value))" />
             </div>
           </div>
+          ${aeroHtml}
+          ${!spec.isTracked ? (!vs.upgrades.driftAngleKit ? `<button class="btn accent small" style="margin-top:6px;" onclick="window.__GAME__.buyUpgrade('driftAngleKit')">INSTALL 62° DRIFT ANGLE KIT ($${KK.UPGRADES.driftAngleKit.price.toLocaleString()})</button>` : `<div class="tag-ok" style="margin-top:6px;">✓ 62° DRIFT ANGLE KIT INSTALLED</div>`) : ""}
+        </div>`;
+    } else if (mod.id === "brakeSystem") {
+      const bbPct = Math.round((typeof vs.tuning.brakeBias === "number" ? vs.tuning.brakeBias : 0.68) * 100);
+      contextWidget = `
+        <div class="insp-section">
+          <div class="insp-sec-title">BRAKE BIAS (FRONT / REAR BALANCE)</div>
+          <div class="slider-group">
+            <label>Front Bias: <b id="val-bb">${bbPct}% F / ${100 - bbPct}% R</b></label>
+            <input type="range" min="0.45" max="0.85" step="0.01" value="${(bbPct / 100).toFixed(2)}"
+              oninput="const p=Math.round(parseFloat(this.value)*100); document.getElementById('val-bb').textContent=p+'% F / '+(100-p)+'% R'; window.__GAME__.setTune('brakeBias', parseFloat(this.value))" />
+          </div>
+          <div class="small muted" style="margin-top:4px;">More Front = stable straight braking • More Rear = sharper trail-braking turn-in</div>
         </div>`;
     }
 
@@ -989,6 +1112,134 @@ KK.GarageBlueprint = {
       </div>`;
   },
 
+  renderCosmeticsStudio(ui, vs, spec) {
+    const g = ui.game;
+    const t = vs.tuning;
+    const maxLift = vs.upgrades.hdSuspension ? 0.28 : 0.16;
+    const curRim = vs.rimStyle || (KK.getDefaultRimStyle ? KK.getDefaultRimStyle(vs.vehicleId) : "sport5");
+    const curFinish = (vs.paintFinish && KK.PAINT_FINISHES && KK.PAINT_FINISHES[vs.paintFinish]) ? vs.paintFinish : "gloss";
+    const finishList = Object.values(KK.PAINT_FINISHES || {});
+    const paintSwatches = [
+      { hex: "#4a5d42", name: "Soviet Olive" },
+      { hex: "#1c222b", name: "Midnight Obsidian" },
+      { hex: "#e5e9f0", name: "Arctic White" },
+      { hex: "#c82333", name: "Crimson Red" },
+      { hex: "#1d4ed8", name: "Rally Blue" },
+      { hex: "#00b4d8", name: "Electric Cyan" },
+      { hex: "#d4a359", name: "Desert Sand" },
+      { hex: "#f59e0b", name: "Steppe Gold" },
+      { hex: "#ea580c", name: "Vulkan Orange" },
+      { hex: "#65a30d", name: "Radioactive Lime" },
+      { hex: "#6d28d9", name: "Directive Violet" },
+      { hex: "#64748b", name: "Gunmetal Steel" }
+    ];
+    const rimSwatches = ["#d8dee9", "#1e242c", "#d4af37", "#b45309", "#00e5ff", "#dc2626"];
+    const caliperSwatches = ["#dc2626", "#f59e0b", "#22c55e", "#00e5ff", "#e2e8f0", "#7c3aed"];
+    const rimList = Object.values(KK.RIM_STYLES || {});
+
+    return `
+      <div class="cosmetics-layout">
+        <div>
+          <div class="bp-filter-row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+            <span class="small" style="font-family:monospace;color:#00e5ff;font-weight:800;">✨ LIVE 3D PAINT &amp; FITMENT SHOWROOM</span>
+            <div style="display:flex;gap:4px;">
+              <button id="gx-btn-lights" class="btn small gx-tog ${this._xrayLightsOn ? "active" : ""}" onclick="KK.GarageBlueprint.toggleShowroomLights()">💡 LIGHTS</button>
+              <button id="gx-btn-spin" class="btn small gx-tog ${this._xrayAutoSpin ? "active" : ""}" onclick="KK.GarageBlueprint.toggleAutoSpin()">🔄 SPIN</button>
+            </div>
+          </div>
+          <div class="gx-stage">
+            <div id="gbp-xray-holder" class="gx-canvas-holder"></div>
+            <div class="gx-cam-bar">
+              <button class="gx-cam-btn active" data-preset="showroom" onclick="KK.GarageBlueprint.setCameraPreset('showroom')">✨ 3/4 VIEW</button>
+              <button class="gx-cam-btn" data-preset="wheels" onclick="KK.GarageBlueprint.setCameraPreset('wheels')">🛞 WHEELS</button>
+              <button class="gx-cam-btn" data-preset="side" onclick="KK.GarageBlueprint.setCameraPreset('side')">📐 SIDE</button>
+              <button class="gx-cam-btn" data-preset="rear" onclick="KK.GarageBlueprint.setCameraPreset('rear')">🔦 REAR</button>
+            </div>
+          </div>
+          <div class="small muted" style="text-align:center;margin-top:6px;font-family:monospace;">Drag to Orbit • Scroll to Zoom • Changes Apply Live</div>
+        </div>
+
+        <div class="cosmetics-panel">
+          <div class="cos-card">
+            <div class="cos-card-title">
+              <span>🎨 BODY PAINT ${g.wantedStars > 0 ? "<b style='color:#ff5c77;'>• PAY 'N' SPRAY CLEARS WANTED!</b>" : ""}</span>
+              <input type="color" value="${vs.paintColor}" oninput="window.__GAME__.setPaintColor(this.value, true)" onchange="window.__GAME__.setPaintColor(this.value, false)" style="width:36px;height:22px;cursor:pointer;border:none;background:transparent;" title="Custom Paint Color" />
+            </div>
+            <div class="swatch-row">
+              ${paintSwatches.map((sw) => `<button class="color-swatch ${(vs.paintColor || "").toLowerCase() === sw.hex ? "active" : ""}" style="background:${sw.hex};" title="${sw.name}" onclick="window.__GAME__.setPaintColor('${sw.hex}'); this.parentNode.querySelectorAll('.color-swatch').forEach(b=>b.classList.remove('active')); this.classList.add('active');"></button>`).join("")}
+            </div>
+          </div>
+
+          <div class="cos-card">
+            <div class="cos-card-title">
+              <span>✨ PAINT MATERIAL (${finishList.length} FINISHES)</span>
+              <span id="val-pfinish-cos" class="small muted">${(KK.PAINT_FINISHES && KK.PAINT_FINISHES[curFinish]) ? KK.PAINT_FINISHES[curFinish].name : curFinish}</span>
+            </div>
+            <div class="finish-grid">
+              ${finishList.map((fn) => `<button class="finish-chip ${curFinish === fn.id ? "active" : ""}" data-finish="${fn.id}" title="${fn.desc || fn.name}" onclick="window.__GAME__.setPaintFinish('${fn.id}'); this.parentNode.querySelectorAll('.finish-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active'); const lbl=document.getElementById('val-pfinish-cos'); if(lbl) lbl.textContent='${fn.name}';"><span class="finish-orb finish-orb-${fn.id}"></span><span class="finish-lbl">${fn.name}</span></button>`).join("")}
+            </div>
+          </div>
+
+          <div class="cos-card">
+            <div class="cos-card-title">
+              <span>🛞 RIM STYLE (${rimList.length} DESIGNS)</span>
+              <span class="small muted">${(KK.RIM_STYLES && KK.RIM_STYLES[curRim]) ? KK.RIM_STYLES[curRim].name : curRim}</span>
+            </div>
+            <div class="rim-grid">
+              ${rimList.map((r) => `<button class="rim-chip ${curRim === r.id ? "active" : ""}" onclick="window.__GAME__.setRimStyle('${r.id}'); this.parentNode.querySelectorAll('.rim-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active');">${r.name}</button>`).join("")}
+            </div>
+          </div>
+
+          <div class="cos-card">
+            <div class="cos-card-title"><span>✨ RIM &amp; BRAKE CALIPER FINISH</span></div>
+            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+              <div>
+                <div class="small muted" style="margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
+                  <span>Rim Color</span>
+                  <input type="color" value="${vs.rimColor || "#c8d0d8"}" oninput="window.__GAME__.setRimColor(this.value)" style="width:28px;height:18px;cursor:pointer;" />
+                </div>
+                <div class="swatch-row">
+                  ${rimSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setRimColor('${hex}')"></button>`).join("")}
+                </div>
+              </div>
+              <div>
+                <div class="small muted" style="margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
+                  <span>Brake Caliper</span>
+                  <input type="color" value="${vs.caliperColor || "#d92626"}" oninput="window.__GAME__.setCaliperColor(this.value)" style="width:28px;height:18px;cursor:pointer;" />
+                </div>
+                <div class="swatch-row">
+                  ${caliperSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setCaliperColor('${hex}')"></button>`).join("")}
+                </div>
+              </div>
+            </div>
+          </div>
+
+          <div class="cos-card">
+            <div class="cos-card-title">
+              <span>📏 LIVE STANCE &amp; FITMENT</span>
+              <button class="btn small" onclick="window.__GAME__.resetSuspensionDefaults()">↺ FACTORY</button>
+            </div>
+            <div class="slider-group">
+              <label>Tire Size Scale: <b id="val-tsize-cos">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b> <span class="small muted">(78% Stance — 130% Monster)</span></label>
+              <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize-cos').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" />
+            </div>
+            <div class="slider-group">
+              <label>Wheel Offset / Track: <b id="val-woff-cos">${Math.round((t.wheelOffset || 0) * 100) >= 0 ? "+" : ""}${Math.round((t.wheelOffset || 0) * 100)} cm</b></label>
+              <input type="range" min="-0.16" max="0.18" step="0.01" value="${(t.wheelOffset || 0).toFixed(2)}" oninput="const cm=Math.round(parseFloat(this.value)*100); document.getElementById('val-woff-cos').textContent=(cm>=0?'+':'')+cm+' cm'; window.__GAME__.setTune('wheelOffset', parseFloat(this.value))" />
+            </div>
+            <div class="slider-group">
+              <label>Ride Height / Lift: <b id="val-rh-cos">${(t.rideHeight * 100).toFixed(0)} cm</b></label>
+              <input type="range" min="-0.08" max="${maxLift}" step="0.01" value="${t.rideHeight}" oninput="document.getElementById('val-rh-cos').textContent=(this.value*100).toFixed(0)+' cm'; window.__GAME__.setTune('rideHeight', parseFloat(this.value))" />
+            </div>
+            <div class="slider-group" style="margin-bottom:0;">
+              <label>Wheel Camber: <b id="val-camb-cos">${t.camberDeg.toFixed(1)}°</b></label>
+              <input type="range" min="-8.0" max="4.0" step="0.5" value="${t.camberDeg}" oninput="document.getElementById('val-camb-cos').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('camberDeg', parseFloat(this.value))" />
+            </div>
+          </div>
+        </div>
+      </div>`;
+  },
+
   renderTuningStudio(ui, vs, spec) {
     const curEng = KK.ENGINES[vs.engineId];
     const t = vs.tuning;
@@ -996,8 +1247,8 @@ KK.GarageBlueprint = {
     const maxBoost = vs.upgrades.twinTurboKit ? 30 : (vs.upgrades.turboKit ? 24 : (curEng.stockTurbo ? (curEng.stockBoostPsi || 14) : 0));
 
     const gearsHtml = t.gears.map((gr, idx) =>
-      `<div class="gear-box"><label>G${idx + 1}: <b>${gr.toFixed(2)}</b></label>
-       <input type="range" min="0.55" max="8.20" step="0.05" value="${gr}" oninput="window.__GAME__.setGearRatio(${idx}, parseFloat(this.value))" /></div>`
+      `<div class="gear-box"><label>G${idx + 1}: <b id="val-gear-${idx}">${gr.toFixed(2)}</b></label>
+       <input type="range" min="0.55" max="8.20" step="0.05" value="${gr}" oninput="document.getElementById('val-gear-${idx}').textContent=parseFloat(this.value).toFixed(2); window.__GAME__.setGearRatio(${idx}, parseFloat(this.value))" /></div>`
     ).join("");
 
     return `
@@ -1007,6 +1258,7 @@ KK.GarageBlueprint = {
         <button class="btn small primary" onclick="window.__GAME__.applyTuningPreset('tarmac')">🏁 TARMAC / DRIFT</button>
         <button class="btn small accent" onclick="window.__GAME__.applyTuningPreset('mud')">🪵 DEEP MUD CRAWL</button>
         <button class="btn small warn" onclick="window.__GAME__.applyTuningPreset('dune')">🏜 DESERT DUNE RAID</button>
+        <button class="btn small" style="margin-left:auto;" onclick="window.__GAME__.resetSuspensionDefaults()">↺ RESET SUSPENSION</button>
       </div>
 
       <div class="two-col" style="grid-template-columns: 375px 1fr;gap:14px;">

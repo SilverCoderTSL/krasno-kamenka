@@ -1,16 +1,16 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v25.5 ONLINE):
-// Oblast Free-Roam Edition — Aviation, Soviet Militsiya Pursuits, Ranks & 42 Achievements
+// js/config.js — KRASNO-KAMENKA OBLAST (v28.0 ONLINE):
+// Oblast Free-Roam Edition — Zolotoy Mega-City & Airport, Kaiju Overhaul, Pro Tuning & Ranks
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v25.5";
-KK.VERSION_FULL = "v25.5 ONLINE";
+KK.VERSION = "v28.0";
+KK.VERSION_FULL = "v28.0 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
 KK.SEA_LEVEL = -32.0;
 
-// 10-ISLAND 200x200 KM ARCHIPELAGO (Mainland + Zolotoy + Tropika & 4 Outer Tropikan Isles + Severnyy + Coral Cay + Site-140!)
+// 11-ISLAND 200x200 KM ARCHIPELAGO (Mainland + Zolotoy + Tropika & 4 Outer Tropikan Isles + Severnyy + Coral Cay + Site-140 + Bastion-140 AI Fortress!)
 KK.ISLANDS = [
   { id: 0, name: "Krasno-Kamenka Mainland", cx:      0, cz:      0, rx: 48500, rz: 46500, biome: "mainland",      peakH: 0,   labelColor: "#e6f0f8" },
   { id: 1, name: "Ostrov Tropika",          cx:  69000, cz:  62000, rx: 16500, rz: 14500, biome: "tropical",      peakH: 155, labelColor: "#2de08b" },
@@ -22,8 +22,19 @@ KK.ISLANDS = [
   { id: 6, name: "Pulau Rempah",            cx:  91200, cz:  57500, rx:  4400, rz:  3600, biome: "tropical",      peakH: 68,  labelColor: "#34d399" },
   { id: 7, name: "Pulau Batu Api",          cx:  64800, cz:  86200, rx:  7200, rz:  6000, biome: "tropical",      peakH: 145, labelColor: "#10b981" },
   { id: 8, name: "Pulau Kelapa Barat",      cx:  47500, cz:  74800, rx:  5200, rz:  4400, biome: "tropical",      peakH: 74,  labelColor: "#6ee7b7" },
-  { id: 9, name: "Pulau Naga Utara",        cx:  77800, cz:  41200, rx:  3800, rz:  3200, biome: "tropical",      peakH: 52,  labelColor: "#5eead4" }
+  { id: 9, name: "Pulau Naga Utara",        cx:  77800, cz:  41200, rx:  3800, rz:  3200, biome: "tropical",      peakH: 52,  labelColor: "#5eead4" },
+  // v21.2 ROGUE AI FORTRESS ISLAND (~2.1km radius between Severnyy Proving Ground & Site-140 Black Rock!)
+  { id: 10, name: "Bastion-140 (AI Fortress)", cx: 2000, cz: -67500, rx: 2150, rz: 2050, biome: "radioactive", peakH: 72, labelColor: "#ff3b5c", isFortress: true }
 ];
+
+KK.AI_FORTRESS = {
+  cx: 2000,
+  cz: -67500,
+  radius: 2100,
+  plateauY: 22.0,    // Flat central vault / landing plateau elevation
+  wallRadius: 1520,  // Towering perimeter fortress curtain wall radius
+  rewardCash: 5000000
+};
 
 KK.AIRSTRIPS = [
   { id: "hq_strip",       name: "Kamenka Mainland Airstrip",       x:   1950, z:  -1150, len: 520, width: 28, yaw: 0.0,  surface: "asphalt", isInternational: false },
@@ -207,7 +218,14 @@ KK.TOWNS = [
   { id: 27, name: "Pelabuhan Batu Api (North Port)", survivability: "MODERATE", survScore: 68, survColor: "#10b981", survNote: "Pulau Batu Api • Largest outer southern volcanic island harbor", biome: "tropical", x: 64200, z: 83400, hasGarage: true, hasDock: true, isIsland: true, desc: "Busy basalt-cliff maritime port on Pulau Batu Api linking Tropika's southern strait ferries to the island's mountain interior." },
   { id: 28, name: "Desa Karang Selatan (Basalt Ridge)", survivability: "MODERATE", survScore: 56, survColor: "#10b981", survNote: "Pulau Batu Api Highlands • Steep jungle road from Pelabuhan Batu Api", biome: "tropical", x: 66200, z: 88200, hasGarage: true, hasDock: true, isIsland: true, desc: "Isolated highland timber & rubber village perched on Pulau Batu Api's volcanic ridge — prime proving ground for Harimau & Komodo." },
   { id: 29, name: "Kampung Karet (West Strait Isle)", survivability: "HIGH", survScore: 76, survColor: "#6ee7b7", survNote: "Pulau Kelapa Barat • Rubber-tire plantation & Southern Pact sea post", biome: "tropical", x: 47800, z: 74200, hasGarage: true, hasDock: true, isIsland: true, desc: "Lush coconut & rubber-tapping island guarding the sea lane between Zolotoy Savanna and Ostrov Tropika." },
-  { id: 30, name: "Pelabuhan Naga (North Isle)", survivability: "MODERATE", survScore: 70, survColor: "#5eead4", survNote: "Pulau Naga Utara • Northern Tropikan lighthouse & ferry outpost", biome: "tropical", x: 77400, z: 41600, hasGarage: true, hasDock: true, isIsland: true, desc: "Small emerald maritime island north of Tropika watching traffic drifting down from Coral Smuggler's Cay." }
+  { id: 30, name: "Pelabuhan Naga (North Isle)", survivability: "MODERATE", survScore: 70, survColor: "#5eead4", survNote: "Pulau Naga Utara • Northern Tropikan lighthouse & ferry outpost", biome: "tropical", x: 77400, z: 41600, hasGarage: true, hasDock: true, isIsland: true, desc: "Small emerald maritime island north of Tropika watching traffic drifting down from Coral Smuggler's Cay." },
+  // SEVERNYY PROVING GROUND (NW ARCTIC) — 6 Dilapidated, Bleak Post-Soviet Settlements (Varying Decay Levels 1–3!)
+  { id: 31, name: "Ledyanoy Coal Settlement", survivability: "LOW", survScore: 34, survColor: "#8ecae6", survNote: "Soot-stained Soviet coal monotown • Flickering lamps & frozen tipple", biome: "arctic", decayLevel: 1, decayStyle: "coal", x: -61400, z: -68800, hasGarage: true, hasDock: true, isIsland: true, desc: "Grim soot-blackened coal-mining town clinging to Severnyy's eastern tundra. Rusted hoppers, cracked concrete panels & dead boiler stacks." },
+  { id: 32, name: "Zabytyy-4 Worker Barracks", survivability: "LOW", survScore: 28, survColor: "#94a3b8", survNote: "Half-evacuated barracks • Caved-in roofs & snow-buried wrecks", biome: "arctic", decayLevel: 2, decayStyle: "barracks", x: -69200, z: -61200, hasGarage: true, hasDock: true, isIsland: true, desc: "Depressing half-abandoned Soviet housing compound on the southern ice plain. Shattered black windows, collapsed corrugated roofs & frozen truck hulks." },
+  { id: 33, name: "Mertvyy Rybak (Dead Fisherman's Cove)", survivability: "LOW", survScore: 26, survColor: "#64748b", survNote: "Ice-locked rotting fishing village • Beached trawlers & dead cannery", biome: "arctic", decayLevel: 2, decayStyle: "fishing", x: -53600, z: -67400, hasGarage: true, hasDock: true, isIsland: true, desc: "Bleak eastern coastal settlement frozen solid in pack ice. Leaning timber shacks, rusted trawler carcasses & a silent fish-cannery chimney." },
+  { id: 34, name: "Glukhaya Gulag & Timber Depot", survivability: "EXTREME", survScore: 16, survColor: "#ff3b5c", survNote: "Collapsed labor camp ruins • Leaning watchtowers & Moroz-Wraith territory", biome: "arctic", decayLevel: 3, decayStyle: "gulag", x: -74400, z: -64200, hasGarage: true, hasDock: true, isIsland: true, desc: "Deeply bleak abandoned Arctic labor depot on the western plateau. Collapsing watchtowers, sagging barbed wire & roofless barracks choked with snowdrifts." },
+  { id: 35, name: "Tumannyy Ghost Monotown", survivability: "EXTREME", survScore: 14, survColor: "#ff3b5c", survNote: "Hollowed Soviet ghost city • Sheared panel blocks & frozen Ferris wheel", biome: "arctic", decayLevel: 3, decayStyle: "monotown", x: -64600, z: -75600, hasGarage: true, hasDock: true, isIsland: true, desc: "Skeletal 5-story brutalist apartments slowly swallowed by northern blizzards. Pitch-black window cavities, rusted playground ruins & one lonely flickering bulb." },
+  { id: 36, name: "Snegopad Ice-Locked Siding", survivability: "LOW", survScore: 24, survColor: "#94a3b8", survNote: "Wind-scoured rail siding • Derailed boxcars & listing water tower", biome: "arctic", decayLevel: 2, decayStyle: "siding", x: -57400, z: -58800, hasGarage: true, hasDock: true, isIsland: true, desc: "Lonely wind-scoured southern freight siding buried under permafrost. Derailed Soviet boxcars, cracked concrete water tower & dead telegraph poles." }
 ];
 
 KK.ROAD_LINKS = [
@@ -222,8 +240,10 @@ KK.ROAD_LINKS = [
   [27, 28],
   // Zolotoy Savanna (Modernized Pristine Highway Network — terminates cleanly at Zolotoy Outer Ring!)
   [11, 17], [11, 18], [11, 19], [17, 19], [18, 19],
-  // Severnyy Proving Ground (Arctic Polar Military Roads!)
-  [12, 20], [20, 21], [12, 21]
+  // Severnyy Proving Ground (Arctic Polar Military & Dilapidated Monotown Roads!)
+  [12, 20], [20, 21], [12, 21],
+  [12, 31], [31, 33], [31, 35], [35, 21],
+  [20, 32], [32, 34], [34, 21], [12, 36], [36, 32]
 ];
 
 // ============================================================================
@@ -710,6 +730,59 @@ KK.getDefaultRimStyle = function(vid) {
   return "sport5";
 };
 
+KK.PAINT_FINISHES = {
+  gloss: {
+    id: "gloss", name: "Factory Gloss", badge: "GLOSS",
+    roughness: 0.16, metalness: 0.16, clearcoat: 0.85, clearcoatRoughness: 0.10, envMapIntensity: 0.95,
+    desc: "Classic automotive clearcoat shine"
+  },
+  matte: {
+    id: "matte", name: "Stealth Matte", badge: "MATTE",
+    roughness: 0.90, metalness: 0.03, clearcoat: 0.0, clearcoatRoughness: 1.0, envMapIntensity: 0.20,
+    desc: "Flat tactical non-reflective finish"
+  },
+  satin: {
+    id: "satin", name: "Silk Satin", badge: "SATIN",
+    roughness: 0.44, metalness: 0.20, clearcoat: 0.22, clearcoatRoughness: 0.46, envMapIntensity: 0.60,
+    desc: "Velvety semi-gloss vinyl wrap"
+  },
+  metallic: {
+    id: "metallic", name: "Metallic Flake", badge: "METAL",
+    roughness: 0.22, metalness: 0.70, clearcoat: 0.95, clearcoatRoughness: 0.08, envMapIntensity: 1.40,
+    texture: "flake", bumpScale: 0.008,
+    desc: "Deep metallic sparkle under clearcoat"
+  },
+  chrome: {
+    id: "chrome", name: "Mirror Chrome", badge: "CHROME",
+    roughness: 0.05, metalness: 0.98, clearcoat: 1.0, clearcoatRoughness: 0.03, envMapIntensity: 2.05,
+    desc: "Pure mirror-plated reflective chrome"
+  },
+  brushed: {
+    id: "brushed", name: "Brushed Metal", badge: "BRUSHED",
+    roughness: 0.34, metalness: 0.88, clearcoat: 0.14, clearcoatRoughness: 0.36, envMapIntensity: 1.38,
+    texture: "brushed", bumpScale: 0.016,
+    desc: "Machined brushed aluminum grain"
+  },
+  pearlescent: {
+    id: "pearlescent", name: "Chameleon Pearl", badge: "PEARL",
+    roughness: 0.14, metalness: 0.56, clearcoat: 1.0, clearcoatRoughness: 0.06, envMapIntensity: 1.55,
+    sheen: 0.95, sheenColor: 0x00e5ff,
+    desc: "Iridescent pearl clearcoat shimmer"
+  },
+  carbon: {
+    id: "carbon", name: "Carbon Weave", badge: "CARBON",
+    roughness: 0.26, metalness: 0.24, clearcoat: 0.92, clearcoatRoughness: 0.09, envMapIntensity: 1.20,
+    texture: "carbon", bumpScale: 0.018,
+    desc: "Exposed gloss-coated carbon fiber"
+  },
+  rusted: {
+    id: "rusted", name: "Soviet Patina", badge: "PATINA",
+    roughness: 0.86, metalness: 0.10, clearcoat: 0.0, clearcoatRoughness: 1.0, envMapIntensity: 0.28,
+    texture: "patina", bumpScale: 0.025,
+    desc: "Oxidized weathered enamel & rust"
+  }
+};
+
 KK.TIRE_BRANDS = {
   krasnyscrap: { id: "krasnyscrap", name: "KrasnyScrap Retreads",   short: "KRASNY",   color: "#c6946b", gripMult: 0.92, punctureResist: 0.00, wearMult: 1.55, priceMult: 0.45, desc: "Cheap recapped Soviet rubber. Blows easily on sharp mountain rocks." },
   volgaworks:  { id: "volgaworks",  name: "VolgaWorks OEM Rubber",  short: "VOLGA",    color: "#9db4c4", gripMult: 1.00, punctureResist: 0.18, wearMult: 1.00, priceMult: 1.00, desc: "Dependable factory radial tires." },
@@ -878,6 +951,79 @@ KK.LANDMARKS = [
     rewardCash: 16500,
     interactRadius: 34,
     desc: "Smoking volcanic caldera with a glowing molten lava lake and $16,500 in rare obsidian samples! Guarded by a stomping T-Rex!"
+  },
+  // --- NORTHERN ISLANDS EASTER EGGS & EXPLORATION SITES (Severnyy NW & Site-140 NE) ---
+  {
+    id: "north_borehole",
+    type: "north_custom",
+    name: "SG-3 Superdeep Borehole (12,262m)",
+    x: -67800, z: -64600,
+    rewardCash: 28000,
+    interactRadius: 28,
+    desc: "Sealed Soviet 12 km permafrost drilling shaft on Severnyy. Listen closely at night—and beware the Moroz-Wraith stalking the ice!"
+  },
+  {
+    id: "north_ekranoplan",
+    type: "north_custom",
+    name: "Frozen Ekranoplan 'Lun-140' Wreck",
+    x: -58200, z: -73600,
+    rewardCash: 45000,
+    interactRadius: 36,
+    desc: "Colossal 8-engine Soviet Caspian Sea Monster half-buried in Severnyy's northern glacier shelf. Recover the $45,000 flight recorder!"
+  },
+  {
+    id: "north_uvb76",
+    type: "north_custom",
+    name: "UVB-76 Numbers-Station Buzzer Mast",
+    x: -71800, z: -69200,
+    rewardCash: 32000,
+    interactRadius: 26,
+    desc: "Lone 64m shortwave transmitter humming across Severnyy's frozen ridge with a hidden $32,000 Syndicate dead-drop cache!"
+  },
+  {
+    id: "north_blacksite",
+    type: "north_custom",
+    name: "Syndicate Arctic Black-Site Bunker",
+    x: -72200, z: -73400,
+    rewardCash: 65000,
+    interactRadius: 30,
+    desc: "Heavily guarded Frozen Syndicate compound near Kholodnyy with hostile gunners & 23mm sentry turrets protecting a $65,000 vault!"
+  },
+  {
+    id: "north_elephants_foot",
+    type: "north_custom",
+    name: "Site-140 'Elephant's Foot' Reactor Breach",
+    x: 68065, z: -68025,
+    rewardCash: 75000,
+    interactRadius: 24,
+    desc: "Cracked lower chamber of Site-140's Reactor Sarcophagus glowing with Cherenkov blue radiation. Grab the $75,000 isotope core and get out fast!"
+  },
+  {
+    id: "north_anomaly_crater",
+    type: "north_custom",
+    name: "Site-140 Gravity Anomaly Crater",
+    x: 69650, z: -67200,
+    rewardCash: 55000,
+    interactRadius: 24,
+    desc: "Scorched impact crater ringed by shimmering gravity-electro vortices tossing debris into the sky. Weave inside for the $55,000 Cherenkov Heart artifact!"
+  },
+  {
+    id: "north_liquidator_convoy",
+    type: "north_custom",
+    name: "Liquidator Ghost Convoy Ridge",
+    x: 66550, z: -67400,
+    rewardCash: 36000,
+    interactRadius: 28,
+    desc: "Silent column of lead-lined irradiated Soviet trucks & BTR-60s abandoned after the White Flash—one still blinks its hazards!"
+  },
+  {
+    id: "north_smuggler_ambush",
+    type: "north_custom",
+    name: "Site-140 Syndicate Smuggler Stronghold",
+    x: 65400, z: -69100,
+    rewardCash: 50000,
+    interactRadius: 28,
+    desc: "Armed Syndicate smugglers & mutated Rad-Hounds guarding black-market alloy crates above Site-140's clandestine drop cove!"
   }
 ];
 
@@ -1153,6 +1299,7 @@ KK.VEHICLES = {
     price: 0, color: "#4d593d", accentColor: "#2b2e26", massKg: 1880, cargoSlots: 3, enclosedCargo: true,
     bodyLen: 4.363, bodyWidth: 1.94, bodyHeight: 2.064, cogOffsetY: 0.42, intakeHeight: 0.90,
     fuelCapacity: 65, stockEngineId: "umz_24",
+    repairCostMult: 0.18, fuelCostMult: 0.35, washCost: 15, tireRestockCost: 75, fieldJerrycanCost: 25,
     compatibleEngines: ["umz_24", "mitsu_4d56", "toyota_1gd", "subaru_ej257", "toyota_2jz"],
     driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: false, hasFactoryFrontLock: false,
     defaultFinalDrive: 4.62, defaultGears: [4.12, 2.64, 1.58, 1.00],
@@ -1234,7 +1381,8 @@ KK.VEHICLES = {
     bodyLen: 4.415, bodyWidth: 1.74, bodyHeight: 1.44, cogOffsetY: 0.08, intakeHeight: 0.84,
     fuelCapacity: 60, stockEngineId: "subaru_ej257",
     compatibleEngines: ["subaru_ej257", "mitsu_4g63t", "toyota_2jz"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "AWD_FULL", defaultDriveMode: "AWD", hasFactoryRearLock: true, hasFactoryFrontLock: true, factoryRearLsd: true, factoryFrontLsd: true,
+    engineLayout: "front", aeroDownforceCl: 0.24, aeroRearBias: 0.60,
     defaultFinalDrive: 3.90, defaultGears: [3.63, 2.37, 1.76, 1.34, 0.97, 0.76],
     wheelRadius: 0.325, wheelWidth: 0.235, restLength: 0.35, maxTravel: 0.26,
     baseSpringK: 44000, baseDamperC: 5800, baseAntiRoll: 15500, maxSteerDeg: 48, agileSteer: true, brakeForce: 28000,
@@ -1254,7 +1402,8 @@ KK.VEHICLES = {
     bodyLen: 4.49, bodyWidth: 1.77, bodyHeight: 1.45, cogOffsetY: 0.07, intakeHeight: 0.84,
     fuelCapacity: 58, stockEngineId: "mitsu_4g63t",
     compatibleEngines: ["mitsu_4g63t", "subaru_ej257", "toyota_2jz"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "AWD_FULL", defaultDriveMode: "AWD", hasFactoryRearLock: true, hasFactoryFrontLock: true, factoryRearLsd: true, factoryFrontLsd: true,
+    engineLayout: "front", aeroDownforceCl: 0.26, aeroRearBias: 0.60,
     defaultFinalDrive: 4.53, defaultGears: [2.93, 1.95, 1.41, 1.03, 0.72],
     wheelRadius: 0.330, wheelWidth: 0.245, restLength: 0.35, maxTravel: 0.25,
     baseSpringK: 48500, baseDamperC: 6400, baseAntiRoll: 16800, maxSteerDeg: 50, agileSteer: true, brakeForce: 29500,
@@ -1274,7 +1423,7 @@ KK.VEHICLES = {
     bodyLen: 4.999, bodyWidth: 1.984, bodyHeight: 1.835, cogOffsetY: 0.16, intakeHeight: 1.12,
     fuelCapacity: 105, stockEngineId: "rover_ajv8",
     compatibleEngines: ["rover_ajv8", "toyota_1vd", "toyota_2jz", "toyota_g40e"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
+    driveType: "4WD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
     defaultFinalDrive: 3.73, defaultGears: [4.17, 2.34, 1.52, 1.14, 0.87, 0.69],
     wheelRadius: 0.390, wheelWidth: 0.275, restLength: 0.44, maxTravel: 0.34,
     baseSpringK: 54000, baseDamperC: 6900, baseAntiRoll: 15500, maxSteerDeg: 45, agileSteer: true, brakeForce: 32000,
@@ -1294,7 +1443,7 @@ KK.VEHICLES = {
     bodyLen: 4.72, bodyWidth: 2.18, bodyHeight: 1.76, cogOffsetY: 0.22, intakeHeight: 1.45,
     fuelCapacity: 115, stockEngineId: "detroit_65v8",
     compatibleEngines: ["detroit_65v8", "toyota_1vd", "rover_ajv8", "nissan_vr38", "kamaz_740"],
-    driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "4WD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true, factoryRearLsd: true, factoryFrontLsd: true,
     defaultFinalDrive: 4.56, defaultGears: [3.85, 2.24, 1.44, 1.00, 0.78],
     wheelRadius: 0.49, wheelWidth: 0.33, restLength: 0.54, maxTravel: 0.45,
     baseSpringK: 64000, baseDamperC: 7200, baseAntiRoll: 14500, maxSteerDeg: 37, brakeForce: 32000,
@@ -1314,7 +1463,8 @@ KK.VEHICLES = {
     bodyLen: 4.70, bodyWidth: 1.895, bodyHeight: 1.37, cogOffsetY: 0.08, intakeHeight: 0.90,
     fuelCapacity: 78, stockEngineId: "nissan_vr38",
     compatibleEngines: ["nissan_vr38", "toyota_2jz", "rover_ajv8"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "AWD_FULL", defaultDriveMode: "AWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true, factoryFrontLsd: false,
+    engineLayout: "front", aeroDownforceCl: 0.38, aeroRearBias: 0.58,
     defaultFinalDrive: 3.70, defaultGears: [4.05, 2.30, 1.59, 1.24, 1.00, 0.79],
     wheelRadius: 0.36, wheelWidth: 0.28, restLength: 0.36, maxTravel: 0.26,
     baseSpringK: 52000, baseDamperC: 6800, baseAntiRoll: 16800, maxSteerDeg: 46, agileSteer: true, brakeForce: 34500,
@@ -1354,7 +1504,7 @@ KK.VEHICLES = {
     bodyLen: 5.115, bodyWidth: 1.98, bodyHeight: 1.91, cogOffsetY: 0.20, intakeHeight: 1.18,
     fuelCapacity: 138, stockEngineId: "toyota_1vd",
     compatibleEngines: ["toyota_1vd", "toyota_1hz", "toyota_1gd", "toyota_2jz", "nissan_tb48"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "4WD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 4.10, defaultGears: [4.53, 2.46, 1.49, 1.00, 0.82],
     wheelRadius: 0.415, wheelWidth: 0.285, restLength: 0.50, maxTravel: 0.40,
     baseSpringK: 58000, baseDamperC: 6800, baseAntiRoll: 13500, maxSteerDeg: 45, agileSteer: true, brakeForce: 30500,
@@ -1444,7 +1594,8 @@ KK.VEHICLES = {
     bodyLen: 4.088, bodyWidth: 1.78, bodyHeight: 1.499, cogOffsetY: 0.14, intakeHeight: 0.80,
     fuelCapacity: 50, stockEngineId: "renault_09t",
     compatibleEngines: ["renault_09t", "subaru_ej257", "mitsu_4g63t", "toyota_2jz", "nissan_vr38"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: false, hasFactoryFrontLock: false,
+    driveType: "FWD", defaultDriveMode: "FWD", hasFactoryRearLock: false, hasFactoryFrontLock: false,
+    engineLayout: "front", aeroDownforceCl: 0.04,
     defaultFinalDrive: 4.18, defaultGears: [3.72, 2.05, 1.32, 0.97, 0.76],
     wheelRadius: 0.318, wheelWidth: 0.195, restLength: 0.36, maxTravel: 0.28,
     baseSpringK: 28000, baseDamperC: 3600, baseAntiRoll: 8400, maxSteerDeg: 50, agileSteer: true, brakeForce: 20500,
@@ -1526,7 +1677,7 @@ KK.VEHICLES = {
     bodyLen: 6.95, bodyWidth: 3.59, bodyHeight: 2.23, cogOffsetY: 0.36, intakeHeight: 2.05,
     fuelCapacity: 1200, stockEngineId: "v84ms_v12",
     compatibleEngines: ["v84ms_v12", "d12a_v12"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 5.95, defaultGears: [6.80, 4.45, 3.05, 2.15, 1.52, 1.12, 0.85],
     wheelRadius: 0.44, wheelWidth: 0.58, restLength: 0.58, maxTravel: 0.48,
     baseSpringK: 265000, baseDamperC: 29500, baseAntiRoll: 155000, maxSteerDeg: 32, brakeForce: 340000,
@@ -1578,7 +1729,7 @@ KK.VEHICLES = {
     bodyLen: 6.54, bodyWidth: 3.12, bodyHeight: 2.58, cogOffsetY: 0.36, intakeHeight: 1.85,
     fuelCapacity: 520, stockEngineId: "kamaz_740",
     compatibleEngines: ["kamaz_740", "v84ms_v12", "d12a_v12"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 5.55, defaultGears: [6.40, 4.15, 2.80, 1.95, 1.38, 0.98],
     wheelRadius: 0.38, wheelWidth: 0.48, restLength: 0.50, maxTravel: 0.42,
     baseSpringK: 155000, baseDamperC: 18500, baseAntiRoll: 82000, maxSteerDeg: 34, brakeForce: 180000,
@@ -1607,7 +1758,8 @@ KK.VEHICLES = {
     bodyLen: 4.57, bodyWidth: 1.852, bodyHeight: 1.279, cogOffsetY: -0.18, intakeHeight: 0.92,
     fuelCapacity: 64, stockEngineId: "porsche_f6_tt",
     compatibleEngines: ["porsche_f6_tt", "nissan_vr38", "toyota_g40e", "toro_v10"],
-    driveType: "AWD_FULL", defaultDriveMode: "2H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
+    driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
+    engineLayout: "rear", aeroDownforceCl: 0.88, aeroRearBias: 0.62,
     defaultFinalDrive: 3.72, defaultGears: [3.65, 2.32, 1.65, 1.26, 1.00, 0.82, 0.68],
     wheelRadius: 0.352, wheelWidth: 0.28, restLength: 0.34, maxTravel: 0.22,
     baseSpringK: 54000, baseDamperC: 6400, baseAntiRoll: 21500, maxSteerDeg: 40, agileSteer: true, brakeForce: 36000, aeroDrag: 0.29,
@@ -1627,7 +1779,7 @@ KK.VEHICLES = {
     bodyLen: 6.99, bodyWidth: 2.035, bodyHeight: 2.60, cogOffsetY: 0.34, intakeHeight: 1.44,
     fuelCapacity: 145, stockEngineId: "toyota_1hz_bus",
     compatibleEngines: ["toyota_1hz_bus", "toyota_1vd", "toyota_15b", "kamaz_740"],
-    driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
+    driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: false, hasFactoryFrontLock: false,
     defaultFinalDrive: 4.56, defaultGears: [4.65, 2.72, 1.72, 1.15, 0.85],
     wheelRadius: 0.390, wheelWidth: 0.240, restLength: 0.46, maxTravel: 0.36,
     baseSpringK: 76000, baseDamperC: 8800, baseAntiRoll: 24000, maxSteerDeg: 42, brakeForce: 42000,
@@ -1648,7 +1800,7 @@ KK.VEHICLES = {
     bodyLen: 8.10, bodyWidth: 3.90, bodyHeight: 2.65, cogOffsetY: 0.38, intakeHeight: 2.40,
     fuelCapacity: 1850, stockEngineId: "mdv16_diesel",
     compatibleEngines: ["mdv16_diesel", "v84ms_v12"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 6.40, defaultGears: [7.10, 4.70, 3.20, 2.25, 1.58, 1.15, 0.86],
     wheelRadius: 0.45, wheelWidth: 0.66, restLength: 0.60, maxTravel: 0.50,
     baseSpringK: 425000, baseDamperC: 48000, baseAntiRoll: 220000, maxSteerDeg: 34, brakeForce: 540000,
@@ -1761,7 +1913,7 @@ KK.VEHICLES = {
     bodyLen: 7.00, bodyWidth: 3.20, bodyHeight: 2.90, cogOffsetY: 0.24, intakeHeight: 2.05,
     fuelCapacity: 480, stockEngineId: "cat_c13_711",
     compatibleEngines: ["cat_c13_711", "v84ms_v12", "mdv16_diesel"],
-    driveType: "AWD", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 5.40, defaultGears: [6.40, 3.85, 2.35, 1.52, 1.05, 0.78],
     wheelRadius: 0.44, wheelWidth: 0.56, restLength: 0.52, maxTravel: 0.36,
     baseSpringK: 420000, baseDamperC: 48000, baseAntiRoll: 96000, maxSteerDeg: 30, brakeForce: 290000,
@@ -1790,7 +1942,8 @@ KK.VEHICLES = {
     bodyLen: 4.52, bodyWidth: 1.933, bodyHeight: 1.165, cogOffsetY: -0.32, intakeHeight: 0.92,
     fuelCapacity: 82, stockEngineId: "toro_v10",
     compatibleEngines: ["toro_v10", "toro_v12", "nissan_vr38", "porsche_f6_tt"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "AWD_FULL", defaultDriveMode: "AWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true, factoryFrontLsd: false,
+    engineLayout: "mid", aeroDownforceCl: 0.65, aeroRearBias: 0.60,
     defaultFinalDrive: 3.85, defaultGears: [3.10, 2.22, 1.66, 1.28, 1.00, 0.80],
     wheelRadius: 0.340, wheelWidth: 0.275, restLength: 0.31, maxTravel: 0.14,
     baseSpringK: 54000, baseDamperC: 6000, baseAntiRoll: 26000, maxSteerDeg: 38, brakeForce: 31500, aeroDrag: 0.29,
@@ -1811,7 +1964,8 @@ KK.VEHICLES = {
     bodyLen: 4.943, bodyWidth: 2.098, bodyHeight: 1.136, cogOffsetY: -0.34, intakeHeight: 0.90,
     fuelCapacity: 90, stockEngineId: "toro_v12",
     compatibleEngines: ["toro_v12", "toro_v10", "nissan_vr38"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "AWD_FULL", defaultDriveMode: "AWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true, factoryFrontLsd: false,
+    engineLayout: "mid", aeroDownforceCl: 1.00, aeroRearBias: 0.62,
     defaultFinalDrive: 3.72, defaultGears: [3.00, 2.15, 1.60, 1.22, 0.96, 0.75],
     wheelRadius: 0.355, wheelWidth: 0.310, restLength: 0.31, maxTravel: 0.14,
     baseSpringK: 60000, baseDamperC: 6600, baseAntiRoll: 30000, maxSteerDeg: 38, brakeForce: 36000, aeroDrag: 0.27,
@@ -1832,7 +1986,8 @@ KK.VEHICLES = {
     bodyLen: 4.42, bodyWidth: 1.81, bodyHeight: 1.17, cogOffsetY: -0.28, intakeHeight: 0.86,
     fuelCapacity: 70, stockEngineId: "hokura_c30a",
     compatibleEngines: ["hokura_c30a", "toyota_2jz", "porsche_f6_tt", "toro_v10"],
-    driveType: "AWD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
+    engineLayout: "mid", aeroDownforceCl: 0.12, aeroRearBias: 0.56,
     defaultFinalDrive: 4.24, defaultGears: [3.07, 1.95, 1.40, 1.03, 0.77],
     wheelRadius: 0.31, wheelWidth: 0.24, restLength: 0.34, maxTravel: 0.22,
     baseSpringK: 42000, baseDamperC: 5000, baseAntiRoll: 19500, maxSteerDeg: 42, brakeForce: 30000, aeroDrag: 0.27,
@@ -1853,7 +2008,8 @@ KK.VEHICLES = {
     bodyLen: 4.82, bodyWidth: 2.00, bodyHeight: 1.195, cogOffsetY: -0.44, intakeHeight: 0.88,
     fuelCapacity: 80, stockEngineId: "toyota_g40e",
     compatibleEngines: ["toyota_g40e", "nissan_vr38", "toyota_2jz", "toro_v10", "toro_v12"],
-    driveType: "4WD_PART", defaultDriveMode: "2H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
+    driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
+    engineLayout: "front", aeroRearBias: 0.58,
     defaultFinalDrive: 3.42, defaultGears: [4.25, 2.72, 1.92, 1.46, 1.16, 0.94, 0.78, 0.65],
     wheelRadius: 0.35, wheelWidth: 0.29, restLength: 0.35, maxTravel: 0.25,
     baseSpringK: 62000, baseDamperC: 7800, baseAntiRoll: 36000, maxSteerDeg: 34, aeroDownforceCl: 1.15, brakeForce: 36500, aeroDrag: 0.28,
@@ -1868,6 +2024,29 @@ KK.VEHICLES = {
   }
 };
 
+KK.getAvailableDriveModes = function(spec) {
+  if (!spec) return ["4H"];
+  if (spec.isTracked || spec.driveType === "TRACKED") return ["TRK"];
+  switch (spec.driveType) {
+    case "RWD":      return ["RWD"];
+    case "FWD":      return ["FWD"];
+    case "AWD_FULL": return ["AWD"];
+    case "4WD_FULL":
+    case "6WD_FULL":
+    case "6WD_LOCK":
+    case "8WD_FULL": return ["4H", "4L"];
+    case "4WD_PART":
+    default:         return ["2H", "4H", "4L"];
+  }
+};
+
+KK.canLockAxle = function(spec, axle) {
+  if (!spec || spec.isTracked || spec.driveType === "TRACKED") return false;
+  if (axle === "front") return spec.driveType !== "RWD";
+  if (axle === "rear")  return spec.driveType !== "FWD";
+  return false;
+};
+
 KK.UPGRADES = {
   turboKit:      { id: "turboKit",      name: "Single Variable-Geometry Turbo",       price: 3800, desc: "Unlocks Boost PSI slider up to 24 PSI + crisp turbo spool." },
   twinTurboKit:  { id: "twinTurboKit",  name: "Sequential Twin-Turbo (TT) Kit",       price: 7200, desc: "Unlocks 30 PSI Boost + smooth turbine rush & legendary 7-chop STUTUTUTU BOV flutter!" },
@@ -1878,6 +2057,7 @@ KK.UPGRADES = {
   ledLightbar:   { id: "ledLightbar",   name: "50-Inch Roof LED Lightbar",            price: 1400, desc: "Blinds the Forest Yeti & lights pitch-black taiga nights ([K])!" },
   hdWinch:       { id: "hdWinch",       name: "12-Ton Hydraulic Steel Winch",         price: 2200, desc: "120m cable reach and 2.5x pulling force for dragging buddies up cliffs!" },
   bullbar:       { id: "bullbar",       name: "Steel Kangaroo Bullbar + Rollcage",    price: 2100, desc: "Reduces tree, boulder, deer & Yeti impact damage by 65%!" },
+  driftAngleKit: { id: "driftAngleKit", name: "62° Drift Steering Angle Kit",         price: 2800, desc: "Extended drift knuckles! Unlocks deep 62° counter-steer lock & snappy drift transitions." },
 
   // CLASSIFIED T-72B TANK UPGRADES (Deep-Water Wading & Cryptid-Targeted Countermeasures!)
   t72Snorkel:       { id: "t72Snorkel",       t72Only: true, name: "OPVT Deep-Wading Tank Snorkel Tube",           price: 8500,  desc: "Mounts a 4.5m vertical Soviet turret wading tube! Drive completely submerged across deep riverbeds & oceans without hydrolocking!" },
@@ -2193,20 +2373,56 @@ KK.PLANES = {
 KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "su25", "f15e", "su34", "falke140", "f205e"];
 
 // ============================================================================
-// v19.0 RANKS (10 TIERS WITH REAL PERKS) & 24 ACHIEVEMENTS
+// v25.5 RANKS (50 TIERS ACROSS 5 ERAS WITH REAL PERKS & CASH BONUSES) & ACHIEVEMENTS
 // ============================================================================
-KK.RANKS = [
-  { level: 1,  xp: 0,     title: "Oblast Rookie",        badge: "🥉", color: "#94a3b8", contractBonus: 0.00, discount: 0.00, perk: "Starter Mosin-Nagant (35 rds)" },
-  { level: 2,  xp: 250,   title: "Mud Runner",           badge: "🛞", color: "#a3e635", contractBonus: 0.05, discount: 0.00, perk: "+5% Contract Payouts" },
-  { level: 3,  xp: 650,   title: "Frontier Courier",     badge: "📦", color: "#34d399", contractBonus: 0.08, discount: 0.05, perk: "+8% Contracts • -5% Shop/Repair Costs" },
-  { level: 4,  xp: 1200,  title: "Convoy Driver",        badge: "🚛", color: "#22d3ee", contractBonus: 0.12, discount: 0.08, perk: "+12% Contracts • -8% Costs" },
-  { level: 5,  xp: 2000,  title: "Bush Pilot",           badge: "🛩", color: "#38bdf8", contractBonus: 0.15, discount: 0.10, perk: "+15% Contracts • -10% Hangar & Boat Prices" },
-  { level: 6,  xp: 3100,  title: "Cryptid Hunter",       badge: "🎯", color: "#f59e0b", contractBonus: 0.18, discount: 0.12, perk: "+18% Contracts • -12% Costs & Ammo" },
-  { level: 7,  xp: 4500,  title: "Iron Ring Veteran",    badge: "🛡", color: "#fb923c", contractBonus: 0.20, discount: 0.15, perk: "+20% Contracts • -15% Garage & Hangar" },
-  { level: 8,  xp: 6300,  title: "Wing Commander",       badge: "✈", color: "#c084fc", contractBonus: 0.24, discount: 0.18, perk: "+24% Contracts • -18% Costs" },
-  { level: 9,  xp: 8600,  title: "Silver Directive Ace", badge: "⭐", color: "#f43f5e", contractBonus: 0.28, discount: 0.22, perk: "+28% Contracts • -22% Costs" },
-  { level: 10, xp: 12000, title: "Archipelago Legend",   badge: "👑", color: "#ffd166", contractBonus: 0.35, discount: 0.25, perk: "+35% All Payouts • -25% All Costs • Gold Crown" }
-];
+KK.RANKS = (function build50Ranks() {
+  const tierDefs = [
+    // Levels 1..10: Oblast Frontier
+    { max: 2,  title: "Oblast Rookie",         badge: "🥉", color: "#94a3b8" },
+    { max: 4,  title: "Mud Runner",            badge: "🛞", color: "#a3e635" },
+    { max: 6,  title: "Bridge Crosser",        badge: "🌉", color: "#4ade80" },
+    { max: 8,  title: "Frontier Courier",      badge: "📦", color: "#34d399" },
+    { max: 10, title: "Kamenka Hauler",        badge: "🚛", color: "#2dd4bf" },
+    // Levels 11..20: Taiga & Highway
+    { max: 12, title: "Convoy Specialist",     badge: "🚚", color: "#22d3ee" },
+    { max: 14, title: "Taiga Pathfinder",      badge: "🌲", color: "#38bdf8" },
+    { max: 16, title: "Desert Raider",         badge: "🏜", color: "#60a5fa" },
+    { max: 18, title: "Alpine Mountaineer",    badge: "🏔", color: "#818cf8" },
+    { max: 20, title: "Zolotoy Highway Ace",   badge: "🏎", color: "#a78bfa" },
+    // Levels 21..30: Sea & Sky
+    { max: 22, title: "Barge Quartermaster",   badge: "⚓", color: "#38bdf8" },
+    { max: 24, title: "Archipelago Captain",   badge: "🚢", color: "#0ea5e9" },
+    { max: 26, title: "Bush Pilot",            badge: "🛩", color: "#fbbf24" },
+    { max: 28, title: "Tropika Navigator",     badge: "🌴", color: "#f59e0b" },
+    { max: 30, title: "Sky & Sea Commander",   badge: "✈", color: "#fb923c" },
+    // Levels 31..40: Heavy Combat & Cryptids
+    { max: 32, title: "Storm Chaser",          badge: "🌀", color: "#fb923c" },
+    { max: 34, title: "Cryptid Stalker",       badge: "🎯", color: "#f97316" },
+    { max: 36, title: "Iron Ring Veteran",     badge: "🛡", color: "#ef4444" },
+    { max: 38, title: "Armor Commander",       badge: "⚔", color: "#e879f9" },
+    { max: 40, title: "Site-140 Survivor",     badge: "☢", color: "#c084fc" },
+    // Levels 41..50: Silver Directive Elite
+    { max: 42, title: "Wing Commander",        badge: "🦅", color: "#f43f5e" },
+    { max: 44, title: "Directive Vanguard",    badge: "⭐", color: "#fb7185" },
+    { max: 46, title: "Silver Directive Ace",  badge: "🌟", color: "#f59e0b" },
+    { max: 48, title: "Archipelago Marshal",   badge: "🎖", color: "#facc15" },
+    { max: 50, title: "Supreme Oblast Legend", badge: "👑", color: "#ffd166" }
+  ];
+  const milestoneCash = { 5: 6000, 10: 15000, 15: 25000, 20: 35000, 25: 50000, 30: 65000, 35: 80000, 40: 95000, 45: 115000, 50: 150000 };
+  const out = [];
+  for (let lvl = 1; lvl <= 50; lvl++) {
+    const t = tierDefs.find((d) => lvl <= d.max) || tierDefs[tierDefs.length - 1];
+    const xp = (lvl === 1) ? 0 : (lvl === 2 ? 200 : (lvl === 50 ? 250000 : Math.round((Math.pow(lvl - 1, 2.05) * 86) / 50) * 50));
+    const contractBonus = (lvl === 1) ? 0 : +(Math.min(0.75, ((lvl - 1) / 49) * 0.75)).toFixed(2);
+    const discount = (lvl <= 2) ? 0 : +(Math.min(0.40, ((lvl - 2) / 48) * 0.40)).toFixed(2);
+    const cashBonus = (lvl === 1) ? 0 : (milestoneCash[lvl] || (1200 + lvl * 450));
+    const perk = (lvl === 1)
+      ? "Starter Mosin-Nagant • Rookie Insurance (-50% Repairs/Fuel thru Lv 5)"
+      : `+${Math.round(contractBonus * 100)}% Contracts${discount > 0 ? ` • -${Math.round(discount * 100)}% Costs` : ""} • +$${cashBonus.toLocaleString()} Rank Bonus`;
+    out.push({ level: lvl, xp, title: t.title, badge: t.badge, color: t.color, contractBonus, discount, cashBonus, perk });
+  }
+  return out;
+})();
 
 KK.ACHIEVEMENTS = [
   // Aviation (v19.0)
@@ -2255,7 +2471,15 @@ KK.ACHIEVEMENTS = [
   { id: "shell_shocked",    cat: "Survival",    name: "Ears Still Ringing",    icon: "🔔", xp: 150, cash: 3000,  desc: "Survive a close-range blast or bullet crack with tinnitus shell shock." },
   { id: "wasted_first",     cat: "Survival",    name: "Clinic Regular",        icon: "🏥", xp: 100, cash: 1500,  desc: "Experience your first WASTED ragdoll recovery at an Oblast Garage." },
   { id: "busted_first",     cat: "Survival",    name: "Hands Behind Your Back",icon: "⛓️", xp: 100, cash: 1500,  desc: "Get cornered and BUSTED by the Soviet Militsiya." },
-  { id: "self_sabotage",    cat: "Survival",    name: "Check Your Safety!",    icon: "🛞", xp: 140, cash: 2500,  desc: "Accidentally shoot out a tire on your own parked vehicle." }
+  { id: "self_sabotage",    cat: "Survival",    name: "Check Your Safety!",    icon: "🛞", xp: 140, cash: 2500,  desc: "Accidentally shoot out a tire on your own parked vehicle." },
+  // Bastion-140 Rogue AI Fortress Raid
+  { id: "fortress_sight",   cat: "Fortress",    name: "Into the Hornet's Nest",icon: "☠️", xp: 220, cash: 6000,  desc: "Enter the contested airspace or waters of Bastion-140 AI Fortress." },
+  { id: "fortress_sam",     cat: "Fortress",    name: "Wild Weasel",           icon: "🚀", xp: 380, cash: 14000, desc: "Destroy a Bastion-140 SAM Missile Battery." },
+  { id: "fortress_aa",      cat: "Fortress",    name: "Flak Suppressor",       icon: "🔫", xp: 300, cash: 10000, desc: "Destroy a Bastion-140 AA Autocannon Tower." },
+  { id: "fortress_coast",   cat: "Fortress",    name: "Shore Bombardment",     icon: "💣", xp: 360, cash: 12500, desc: "Destroy a Bastion-140 Heavy Coastal Artillery Gun." },
+  { id: "fortress_drone",   cat: "Fortress",    name: "Drone Swatter",         icon: "🛸", xp: 340, cash: 12000, desc: "Shoot down a patrolling Bastion-140 AI UCAV Combat Drone." },
+  { id: "fortress_clear",   cat: "Fortress",    name: "Citadel Breaker",       icon: "🏰", xp: 900, cash: 65000, desc: "Neutralize all 15 defense installations on Bastion-140!" },
+  { id: "fortress_gold",    cat: "Fortress",    name: "Five Million in Gold",  icon: "🏆", xp: 1500, cash: 100000, desc: "Extract the $5,000,000 Gold Bullion Vault from Bastion-140!" }
 ];
 
 // ============================================================================
@@ -2388,10 +2612,15 @@ KK.ensurePartsInitialized = function(vState) {
     if (typeof vState.health.taillightL !== "number") vState.health.taillightL = 100;
     if (typeof vState.health.taillightR !== "number") vState.health.taillightR = 100;
   }
+  if (!vState.paintFinish || (KK.PAINT_FINISHES && !KK.PAINT_FINISHES[vState.paintFinish])) vState.paintFinish = "gloss";
   if (!vState.stowedUpgrades || typeof vState.stowedUpgrades !== "object") vState.stowedUpgrades = {};
   if (vState.tuning && (typeof vState.tuning.tireSizeScale !== "number" || !Number.isFinite(vState.tuning.tireSizeScale))) vState.tuning.tireSizeScale = 1.0;
   if (vState.tuning && (typeof vState.tuning.wheelOffset !== "number" || !Number.isFinite(vState.tuning.wheelOffset))) vState.tuning.wheelOffset = 0.0;
+  if (vState.tuning && (typeof vState.tuning.brakeBias !== "number" || !Number.isFinite(vState.tuning.brakeBias))) vState.tuning.brakeBias = 0.68;
+  if (vState.tuning && (typeof vState.tuning.aeroTrim !== "number" || !Number.isFinite(vState.tuning.aeroTrim))) vState.tuning.aeroTrim = 1.0;
+  if (vState.tuning && vState.tuning.awdFrontBias !== null && typeof vState.tuning.awdFrontBias !== "number") vState.tuning.awdFrontBias = null;
   if (vState.upgrades) {
+    if (typeof vState.upgrades.driftAngleKit === "undefined") vState.upgrades.driftAngleKit = false;
     for (const uk of ["t72Snorkel", "t72EmpShield", "t72AcousticJammer", "t72Kontakt5", "t72SeismicFcs"]) {
       if (typeof vState.upgrades[uk] === "undefined") vState.upgrades[uk] = false;
     }
@@ -2403,18 +2632,18 @@ KK.createDefaultVehicleState = function(vehicleId) {
   const spec = KK.VEHICLES[vehicleId] || KK.VEHICLES.uaz452;
   const eng = KK.ENGINES[spec.stockEngineId];
   const st = {
-    vehicleId: spec.id, paintColor: spec.color, engineId: spec.stockEngineId, dirtLevel: 0.0,
+    vehicleId: spec.id, paintColor: spec.color, paintFinish: "gloss", engineId: spec.stockEngineId, dirtLevel: 0.0,
     upgrades: {
       turboKit: !!eng.stockTurbo,
       twinTurboKit: !!eng.isTwinTurbo,
       snorkel: false, diffLocks: !!(spec.hasFactoryFrontLock && spec.hasFactoryRearLock),
-      mudTires: false, hdSuspension: false, ledLightbar: false, hdWinch: false, bullbar: false
+      mudTires: false, hdSuspension: false, ledLightbar: false, hdWinch: false, bullbar: false, driftAngleKit: false
     },
     tuning: {
       boostPsi: eng.stockTurbo ? (eng.stockBoostPsi || 12) : 0,
       finalDrive: spec.defaultFinalDrive, gears: spec.defaultGears.slice(),
       rideHeight: 0.0, springStiffness: 1.0, damperRebound: 1.0, antiRoll: 1.0,
-      camberDeg: -0.5, toeDeg: 0.0, frontPsi: 30, rearPsi: 30, tireSizeScale: 1.0, wheelOffset: 0.0
+      camberDeg: -0.5, toeDeg: 0.0, frontPsi: 30, rearPsi: 30, tireSizeScale: 1.0, wheelOffset: 0.0, brakeBias: 0.68, aeroTrim: 1.0, awdFrontBias: null
     },
     health: { mudClog: 0, tieRodBias: 0.0, tires: 100, body: 100, headlightL: 100, headlightR: 100, lightbar: 100, taillightL: 100, taillightR: 100, trackL: 100, trackR: 100, glass: 100 },
     parts: {}, fuel: spec.fuelCapacity

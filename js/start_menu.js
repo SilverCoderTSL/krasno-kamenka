@@ -1020,7 +1020,11 @@ KK.StartMenu = class StartMenu {
         if (d < bestD) { bestD = d; bestPt = pt; }
       }
       if (bestPt) {
-        if (bestPt.portId) {
+        if (this.game && !this.game.tutorialComplete && (bestPt.portId || bestPt.id !== 0)) {
+          this.selectedPortId = null;
+          this.selectedTownId = 0;
+          if (this.game.ui) this.game.ui.toast("Complete (or Skip) the HQ Tutorial to unlock other spawn towns & ports!", true);
+        } else if (bestPt.portId) {
           this.selectedPortId = bestPt.portId;
         } else {
           this.selectedPortId = null;

@@ -73,11 +73,8 @@ KK.CaptainSlowBar = class CaptainSlowBar {
     const sign = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.5, 0.24), [matTimber, matTimber, matTimber, matTimber, signMat, signMat]);
     sign.position.set(px, 4.6, pz + 6.45); grp.add(sign);
 
-    const porchLight = new THREE.PointLight(0xffb84d, 0, 28, 1.5);
-    porchLight.position.set(px, 4.2, pz + 8.5);
-    porchLight.visible = true; // v20.1 Keep visible=true (intensity=0 when far) to prevent shader-recompile stutter!
-    grp.add(porchLight);
-    this.porchLight = porchLight;
+    // v25.5 PERF: Removed permanent PointLight from static pub (saves 1 PointLight loop in every scene shader!)
+    this.porchLight = null;
 
     for (const tx of [-12, 12]) {
       const tbl = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 1.6), matTimber);

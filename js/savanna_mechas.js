@@ -934,6 +934,11 @@ KK.SavannaMechaManager = class SavannaMechaManager {
   }
 
   _applyDormantPose(m, seaL) {
+    if (m._dormantPoseBaked) {
+      this.world.toLocal(m.gx, m._rootY, m.gz, m.root.position);
+      return;
+    }
+    m._dormantPoseBaked = true;
     const sc = 5.2;
     const sinY = Math.sin(m.yaw), cosY = Math.cos(m.yaw);
     if (m.dormantStyle === "kneel") {
@@ -1405,8 +1410,22 @@ KK.SavannaMechaManager = class SavannaMechaManager {
 
         // Allow EINHEIT-03 to wade ankle-deep into coastal surf (seaL - 2.6m) when battling sea monsters!
         const surfFloor = (m.mode === "engage" || m.mode === "sprint") ? (seaL - 2.6) : (seaL + 0.2);
-        const gL = this._sampleGroundAndSlope(lFootWx, lFootWz, m.yaw, surfFloor);
-        const gR = this._sampleGroundAndSlope(rFootWx, rFootWz, m.yaw, surfFloor);
+        m._ikGroundCd = (m._ikGroundCd || 0) - dt;
+        if (!m._cachedGL || !m._cachedGR || m._ikGroundCd <= 0) {
+          if (dP > 900) {
+            m._ikGroundCd = 0.25;
+            const hL = Math.max(surfFloor + 0.3, this.world.getTerrainInfo(lFootWx, lFootWz, false).height);
+            const hR = Math.max(surfFloor + 0.3, this.world.getTerrainInfo(rFootWx, rFootWz, false).height);
+            m._cachedGL = { h: hL, pitch: 0, roll: 0 };
+            m._cachedGR = { h: hR, pitch: 0, roll: 0 };
+          } else {
+            m._ikGroundCd = 0.05;
+            m._cachedGL = this._sampleGroundAndSlope(lFootWx, lFootWz, m.yaw, surfFloor);
+            m._cachedGR = this._sampleGroundAndSlope(rFootWx, rFootWz, m.yaw, surfFloor);
+          }
+        }
+        const gL = m._cachedGL;
+        const gR = m._cachedGR;
         const targetRootY = Math.min(gL.h, gR.h);
         if (m._smoothRootY === null || Math.abs(targetRootY - m._smoothRootY) > 24) m._smoothRootY = targetRootY;
         else m._smoothRootY += (targetRootY - m._smoothRootY) * Math.min(1, dt * (isSprinting ? 18 : 10));

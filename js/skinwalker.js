@@ -338,6 +338,10 @@ KK.SkinwalkerManager = class SkinwalkerManager {
       this.yaw = fAng;
       const fnx = this.gx + Math.sin(fAng) * 22 * dt, fnz = this.gz + Math.cos(fAng) * 22 * dt;
       if (!this.world.isDryInland || this.world.isDryInland(fnx, fnz, 6.0, 6.0)) { this.gx = fnx; this.gz = fnz; } else { this.state = "dormant"; this.mesh.visible = false; return; }
+      if (this.world.resolveBuildingCollision) {
+        const bSw = this.world.resolveBuildingCollision(this.gx, this.gz, this.gy, 1.1, 2.4);
+        if (bSw.hit) { this.gx = bSw.x; this.gz = bSw.z; }
+      }
       this.gy = this.world.getTerrainInfo(this.gx, this.gz, false).height;
       this.world.toLocal(this.gx, this.gy, this.gz, this.mesh.position);
       this.mesh.rotation.set(0, this.yaw, 0);
@@ -418,6 +422,10 @@ KK.SkinwalkerManager = class SkinwalkerManager {
       const stalkSpd = dist < 18 ? 14.5 : 6.2;
       const snx = this.gx + Math.sin(this.yaw) * stalkSpd * dt, snz = this.gz + Math.cos(this.yaw) * stalkSpd * dt;
       if (!this.world.isDryInland || this.world.isDryInland(snx, snz, 6.0, 6.0)) { this.gx = snx; this.gz = snz; } else { this.state = "flee"; this.fleeTimer = 8.0; }
+      if (this.world.resolveBuildingCollision) {
+        const bSw2 = this.world.resolveBuildingCollision(this.gx, this.gz, this.gy, 1.1, 2.4);
+        if (bSw2.hit) { this.gx = bSw2.x; this.gz = bSw2.z; }
+      }
       this.phase += dt * (dist < 18 ? 14.0 : 5.5);
       const sw = Math.sin(this.phase) * 0.42;
       this.legFL.rotation.x = sw; this.legRR.rotation.x = sw;

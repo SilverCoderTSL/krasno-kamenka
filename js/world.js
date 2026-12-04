@@ -491,6 +491,13 @@ KK.World = class World {
             addDyn(sa.mesh); addDyn(sa.pivot); addDyn(sa.rotor); addDyn(sa.radar); addDyn(sa.beam);
           }
         }
+        if (this.bridgeMeshes) {
+          for (const bObj of this.bridgeMeshes.values()) {
+            if (!bObj) continue;
+            addDyn(bObj.deckGrp);
+            addDynArr(bObj.planks);
+          }
+        }
         this._dynMatrixSkipSet = ds;
       }
       // Strip stray Point/SpotLights, disable heavy static shadow-casting & freeze static transform matrices!
@@ -508,19 +515,130 @@ KK.World = class World {
         }
       });
       child.updateMatrixWorld(true);
+      // v25.5 PERF: Merge static un-animated town/prop meshes by material into single draw calls!
+      if (child !== this.zolotoyCityGroup && child !== this.zolotoyAirportGroup) {
+        this._mergeStaticGroupByMaterial(child, this._dynMatrixSkipSet);
+      }
       box.setFromObject(child);
       if (box.isEmpty()) continue;
       box.getCenter(center);
       box.getSize(size);
       const rad = Math.hypot(size.x, size.z) * 0.5;
-      // Tighter ground cull distance (rad + 1350) for low-end PCs; airborne mode still multiplies by 2.6x!
-      const cullDist = Math.max(1650, rad + 1350);
+      // Tighter ground cull distance (rad + 820, min 1050m) cuts distant draw calls; airborne still multiplies by 2.6x!
+      const cullDist = Math.max(1050, rad + 820);
       this._worldCullGroups.push({
         obj: child,
         gx: center.x,
         gz: center.z,
         cullDistSq: cullDist * cullDist
       });
+    }
+  }
+
+  _mergeStaticGroupByMaterial(rootGrp, skipSet) {
+    if (!rootGrp || typeof THREE === "undefined") return;
+    const invRoot = new THREE.Matrix4().copy(rootGrp.matrixWorld).invert();
+    const relMat = new THREE.Matrix4();
+    const normMat = new THREE.Matrix3();
+    const vTmp = new THREE.Vector3();
+    const nTmp = new THREE.Vector3();
+
+    // Group eligible static meshes by material reference + attribute signature
+    const buckets = new Map();
+    const matIds = new WeakMap();
+    let nextMatId = 1;
+
+    rootGrp.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.geometry || !o.material) return;
+      if (Array.isArray(o.material)) return;
+      if (skipSet && skipSet.has(o)) return;
+      if (o.userData && (o.userData.dynamic || o.userData.keepSeparate)) return;
+      // Ensure no ancestor inside rootGrp is hidden or in skipSet
+      let p = o.parent;
+      while (p && p !== rootGrp) {
+        if (!p.visible || (skipSet && skipSet.has(p))) return;
+        p = p.parent;
+      }
+      const g = o.geometry;
+      if (!g.attributes || !g.attributes.position) return;
+      let mid = matIds.get(o.material);
+      if (!mid) { mid = nextMatId++; matIds.set(o.material, mid); }
+      const hasNorm = !!g.attributes.normal;
+      const hasUv = !!g.attributes.uv;
+      const hasCol = !!g.attributes.color;
+      const key = `${mid}|${hasNorm ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+      let bk = buckets.get(key);
+      if (!bk) {
+        bk = { mat: o.material, hasNorm, hasUv, hasCol, meshes: [] };
+        buckets.set(key, bk);
+      }
+      bk.meshes.push(o);
+    });
+
+    for (const bk of buckets.values()) {
+      if (bk.meshes.length < 3) continue;
+      let totalVerts = 0;
+      const parts = [];
+      for (let i = 0; i < bk.meshes.length; i++) {
+        const m = bk.meshes[i];
+        const src = m.geometry;
+        const idx = src.index;
+        const count = idx ? idx.count : src.attributes.position.count;
+        if (count <= 0) continue;
+        totalVerts += count;
+        parts.push({ mesh: m, src, idx, count });
+      }
+      if (totalVerts <= 0 || parts.length < 3) continue;
+
+      const posArr = new Float32Array(totalVerts * 3);
+      const normArr = bk.hasNorm ? new Float32Array(totalVerts * 3) : null;
+      const uvArr = bk.hasUv ? new Float32Array(totalVerts * 2) : null;
+      const colArr = bk.hasCol ? new Float32Array(totalVerts * 3) : null;
+
+      let vOff = 0;
+      for (let i = 0; i < parts.length; i++) {
+        const { mesh, src, idx, count } = parts[i];
+        relMat.multiplyMatrices(invRoot, mesh.matrixWorld);
+        if (bk.hasNorm) normMat.getNormalMatrix(relMat);
+        const pAttr = src.attributes.position;
+        const nAttr = bk.hasNorm ? src.attributes.normal : null;
+        const uAttr = bk.hasUv ? src.attributes.uv : null;
+        const cAttr = bk.hasCol ? src.attributes.color : null;
+
+        for (let k = 0; k < count; k++) {
+          const vi = idx ? idx.getX(k) : k;
+          vTmp.set(pAttr.getX(vi), pAttr.getY(vi), pAttr.getZ(vi)).applyMatrix4(relMat);
+          const o3 = (vOff + k) * 3;
+          posArr[o3] = vTmp.x; posArr[o3 + 1] = vTmp.y; posArr[o3 + 2] = vTmp.z;
+          if (normArr && nAttr) {
+            nTmp.set(nAttr.getX(vi), nAttr.getY(vi), nAttr.getZ(vi)).applyMatrix3(normMat).normalize();
+            normArr[o3] = nTmp.x; normArr[o3 + 1] = nTmp.y; normArr[o3 + 2] = nTmp.z;
+          }
+          if (uvArr && uAttr) {
+            const o2 = (vOff + k) * 2;
+            uvArr[o2] = uAttr.getX(vi); uvArr[o2 + 1] = uAttr.getY(vi);
+          }
+          if (colArr && cAttr) {
+            colArr[o3] = cAttr.getX(vi); colArr[o3 + 1] = cAttr.getY(vi); colArr[o3 + 2] = cAttr.getZ(vi);
+          }
+        }
+        vOff += count;
+        if (mesh.parent) mesh.parent.remove(mesh);
+      }
+
+      const mergedGeo = new THREE.BufferGeometry();
+      mergedGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+      if (normArr) mergedGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+      if (uvArr) mergedGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+      if (colArr) mergedGeo.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
+      mergedGeo.computeBoundingSphere();
+
+      const mergedMesh = new THREE.Mesh(mergedGeo, bk.mat);
+      mergedMesh.castShadow = false;
+      mergedMesh.receiveShadow = false;
+      mergedMesh.matrixAutoUpdate = false;
+      mergedMesh.updateMatrix();
+      rootGrp.add(mergedMesh);
     }
   }
 
@@ -3109,7 +3227,7 @@ KK.World = class World {
         const shSign = this._makeLoreSignMesh(16, 2.4, "#0d1522", sh.col, sh.name, sh.sub, "");
         shSign.position.set(sh.x, 7.6, sh.z + signDir * 4.4); mGrp.add(shSign);
         if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
-          const clerk = KK.VehicleBuilder.buildHumanAvatar(sh.name, 0x1e293b, null, { hideTag: true });
+          const clerk = KK.VehicleBuilder.buildHumanAvatar(sh.name, 0x1e293b, null, { hideTag: true, isNpc: true });
           clerk.position.set(sh.x, 0.36, sh.z + signDir * 5.6);
           clerk.rotation.y = sh.z < 0 ? 0 : Math.PI;
           clerk.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
@@ -4735,7 +4853,7 @@ KK.World = class World {
       const spawnGroundedGuard = (callsign, shirtHex, lx, lz, rotY, withWand = false) => {
         let guard = null;
         if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
-          try { guard = KK.VehicleBuilder.buildHumanAvatar(callsign, shirtHex); } catch (_) {}
+          try { guard = KK.VehicleBuilder.buildHumanAvatar(callsign, shirtHex, null, { isNpc: true }); } catch (_) {}
         }
         if (!guard) {
           guard = new THREE.Group();
@@ -4976,17 +5094,21 @@ KK.World = class World {
     const isl5 = KK.ISLANDS && KK.ISLANDS[5];
     if (!isl5) return;
 
-    // Snap cleanly to Site-140's outer SW shoreline facing Severnyy / Coral Cay smuggler corridor
+    // Snap cleanly with fine 16m steps right to Site-140's outer SW waterline so the jetty NEVER buries under cliffs!
     const ang = cfg.dirAng || 3.55;
     const ux = Math.cos(ang), uz = Math.sin(ang);
     let sx = cfg.x, sz = cfg.z;
-    for (let r = 1800; r < 5200; r += 80) {
+    for (let r = 2200; r < 5400; r += 16) {
       const tx = isl5.cx + ux * r, tz = isl5.cz + uz * r;
       const h = this._computeNaturalGroundHeight(tx, tz);
-      if (h > seaL + 1.2) { sx = tx; sz = tz; }
+      if (h > seaL + 0.4) { sx = tx; sz = tz; }
       else break;
     }
+    // Step slightly seaward onto the exact waterline + flatten the coastal approach apron to seaL + 2.0!
+    sx += ux * 10; sz += uz * 10;
     cfg.x = sx; cfg.z = sz;
+    this.registerStructureFlattenZone(sx - ux * 18, sz - uz * 18, 34, 95, seaL + 2.0);
+    this._rebuildFlattenGrid();
 
     const grp = new THREE.Group();
     grp.position.set(sx, seaL + 2.0, sz);
@@ -6041,29 +6163,33 @@ KK.World = class World {
         // ====================================================================
         // SITE-140 BLACK ROCK: DILAPIDATED CRUMBLING QUARANTINE PIER!
         // ====================================================================
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(18, 1.1, 40), matRamp);
-        deck.position.set(0, 0, 10); deck.rotation.z = 0.025; grp.add(deck);
-        for (const px of [-7.5, 7.5]) {
-          for (const pz of [-6, 8, 22, 28]) {
-            const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.65, 10, 6), matRust);
+        const deck = new THREE.Mesh(new THREE.BoxGeometry(20, 1.4, 46), matPier);
+        deck.position.set(0, 0.2, 14); deck.receiveShadow = true; grp.add(deck);
+        for (const px of [-8.5, 8.5]) {
+          for (const pz of [-4, 10, 24, 34]) {
+            const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 11, 6), matRust);
             pile.position.set(px, -5.0, pz); grp.add(pile);
           }
         }
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(9, 0.45, 20), matRust);
-        ramp.position.set(13.5, -1.6, 15); ramp.rotation.x = 0.24; grp.add(ramp);
-        // Rusted quarantine bunker shed + crooked steel gantry + radioactive green warning beacon
-        const bnk = new THREE.Mesh(new THREE.BoxGeometry(11, 5.2, 12), matRust);
-        bnk.position.set(-3, 3.1, -2); grp.add(bnk);
-        addCol(-3, -2, 6.0, 6.5, 6);
-        const mast = new THREE.Mesh(new THREE.BoxGeometry(1.2, 12, 1.2), matRust);
-        mast.position.set(6, 6.2, 8); mast.rotation.z = -0.14; grp.add(mast);
-        const warnL = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 6), matGlowR);
-        warnL.position.set(5.1, 12.2, 8); grp.add(warnL);
+        const ramp = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.5, 22), matRamp);
+        ramp.position.set(14.5, -1.5, 18); ramp.rotation.x = 0.22; grp.add(ramp);
+        // Rusted quarantine bunker shed + towering rusted port crane + floodlight mast + rad beacon
+        const bnk = new THREE.Mesh(new THREE.BoxGeometry(12, 6.2, 14), matRust);
+        bnk.position.set(-3.5, 3.8, 0); bnk.castShadow = true; grp.add(bnk);
+        const bnkRoof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.5, 14.8), matRamp);
+        bnkRoof.position.set(-3.5, 7.1, 0); grp.add(bnkRoof);
+        addCol(-3.5, 0, 6.4, 7.4, 7.5);
+        const craneBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 14, 3.2), matRust);
+        craneBase.position.set(7.2, 7.5, 12); grp.add(craneBase);
+        const craneArm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 20), matCrane);
+        craneArm.position.set(7.2, 14.5, 19); grp.add(craneArm);
+        const warnL = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), matGlowR);
+        warnL.position.set(7.2, 15.6, 12); grp.add(warnL);
 
-        const bPad = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.16, 9.5), matPad);
-        bPad.position.set(0, 0.68, 26); grp.add(bPad);
-        const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 32, 8), new THREE.MeshBasicMaterial({ color: 0x9eff2a, transparent: true, opacity: 0.42 }));
-        bcn.position.set(0, 16, 26); grp.add(bcn);
+        const bPad = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.18, 10.0), matPad);
+        bPad.position.set(0, 0.96, 30); grp.add(bPad);
+        const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 36, 8), new THREE.MeshBasicMaterial({ color: 0x9eff2a, transparent: true, opacity: 0.45 }));
+        bcn.position.set(0, 18, 30); grp.add(bcn);
 
       } else {
         // ====================================================================
@@ -6133,11 +6259,43 @@ KK.World = class World {
     blastW.position.set(polX + 110, bwy + 2.75, polZ - 60); this.rootGroup.add(blastW);
     this.buildingColliders.push({ minX: polX + 92, maxX: polX + 128, minZ: polZ - 62, maxZ: polZ - 58, yMin: bwy - 1, yMax: bwy + 6, label: "Blast Wall" });
 
-    const aurMat = new THREE.MeshBasicMaterial({ color: 0x2de08b, transparent: true, opacity: 0.24, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const aurora = new THREE.Mesh(new THREE.PlaneGeometry(18000, 1800, 12, 1), aurMat);
-    aurora.position.set(-65000, 1450, -76000);
-    aurora.rotation.y = 0.28;
+    // Soft-feathered curved Aurora Borealis curtain over Severnyy (night-only, zero hard edges, fog-free!)
+    const aurCv = document.createElement("canvas");
+    aurCv.width = 512; aurCv.height = 128;
+    const actx = aurCv.getContext("2d");
+    actx.clearRect(0, 0, 512, 128);
+    for (let i = 0; i < 42; i++) {
+      const x = (i / 41) * 512;
+      const edgeFade = Math.sin((i / 41) * Math.PI);
+      const streakA = (0.12 + 0.28 * Math.abs(Math.sin(i * 1.7 + 0.5))) * edgeFade * edgeFade;
+      const grad = actx.createLinearGradient(0, 128, 0, 0);
+      grad.addColorStop(0.0, "rgba(45, 224, 139, 0)");
+      grad.addColorStop(0.28, `rgba(45, 224, 139, ${streakA.toFixed(3)})`);
+      grad.addColorStop(0.62, `rgba(56, 189, 248, ${(streakA * 0.72).toFixed(3)})`);
+      grad.addColorStop(0.86, `rgba(139, 92, 246, ${(streakA * 0.38).toFixed(3)})`);
+      grad.addColorStop(1.0, "rgba(139, 92, 246, 0)");
+      actx.fillStyle = grad;
+      actx.fillRect(x - 10, 0, 20, 128);
+    }
+    const aurTex = new THREE.CanvasTexture(aurCv);
+    const aurGeo = new THREE.PlaneGeometry(11000, 950, 24, 1);
+    const aPos = aurGeo.attributes.position;
+    for (let vi = 0; vi < aPos.count; vi++) {
+      const vx = aPos.getX(vi);
+      const u = vx / 5500; // -1..1
+      aPos.setZ(vi, Math.sin(u * Math.PI * 1.6) * 850 + u * u * 1200);
+    }
+    aurGeo.computeVertexNormals();
+    const aurMat = new THREE.MeshBasicMaterial({
+      map: aurTex, transparent: true, opacity: 0.0,
+      side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false, fog: false
+    });
+    const aurora = new THREE.Mesh(aurGeo, aurMat);
+    aurora.position.set(-65000, 980, -76500);
+    aurora.rotation.y = 0.22;
+    aurora.visible = false;
     this.rootGroup.add(aurora);
+    this.arcticAurora = aurora;
 
     const rx = 68000, rz = -68000;
     const ry = this.getBaseHeight(rx, rz);
@@ -6375,43 +6533,91 @@ KK.World = class World {
     return out;
   }
 
+  // Fast zero-GC circle-vs-building-AABB pushout for Police, NPC Traffic & Cryptids!
+  resolveBuildingCollision(gx, gz, gy, radius = 1.6, height = 2.6, out = null) {
+    const res = out || (this._bColOut || (this._bColOut = { hit: false, x: 0, z: 0, nx: 0, nz: 0 }));
+    res.hit = false;
+    res.x = gx; res.z = gz; res.nx = 0; res.nz = 0;
+    const cols = this.getNearbyBuildingColliders(gx, gz, Math.max(12, radius + 4));
+    if (!cols || cols.length === 0) return res;
+    let x = gx, z = gz;
+    let nxSum = 0, nzSum = 0;
+    const r2 = radius * radius;
+    for (let i = 0; i < cols.length; i++) {
+      const b = cols[i];
+      if (gy > b.yMax || (gy + height) < b.yMin) continue;
+      const cx = Math.max(b.minX, Math.min(b.maxX, x));
+      const cz = Math.max(b.minZ, Math.min(b.maxZ, z));
+      const dx = x - cx, dz = z - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < r2) {
+        res.hit = true;
+        if (d2 > 0.00001) {
+          const d = Math.sqrt(d2);
+          const nx = dx / d, nz = dz / d;
+          x += nx * (radius - d);
+          z += nz * (radius - d);
+          nxSum += nx; nzSum += nz;
+        } else {
+          const penL = Math.abs(x - b.minX);
+          const penR = Math.abs(b.maxX - x);
+          const penN = Math.abs(z - b.minZ);
+          const penS = Math.abs(b.maxZ - z);
+          const m = Math.min(penL, penR, penN, penS);
+          if (m === penL)      { x = b.minX - radius; nxSum -= 1; }
+          else if (m === penR) { x = b.maxX + radius; nxSum += 1; }
+          else if (m === penN) { z = b.minZ - radius; nzSum -= 1; }
+          else                 { z = b.maxZ + radius; nzSum += 1; }
+        }
+      }
+    }
+    if (res.hit) {
+      res.x = x; res.z = z;
+      const nLen = Math.hypot(nxSum, nzSum) || 1;
+      res.nx = nxSum / nLen;
+      res.nz = nzSum / nLen;
+    }
+    return res;
+  }
+
   _initSharedAssets() {
-    this.matTerrain = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.92, metalness: 0.04 });
-    this.matWood = new THREE.MeshStandardMaterial({ color: 0x6b4c30, roughness: 0.92 });
-    this.matWoodDark = new THREE.MeshStandardMaterial({ color: 0x45301d, roughness: 0.95 });
-    this.matRustSteel = new THREE.MeshStandardMaterial({ color: 0x5c3a2b, roughness: 0.78, metalness: 0.45 });
-    this.matConcrete = new THREE.MeshStandardMaterial({ color: 0x7b7e7c, roughness: 0.9 });
-    this.matRoof = new THREE.MeshStandardMaterial({ color: 0x3b484f, roughness: 0.7, metalness: 0.35 });
-    this.matGaragePad = new THREE.MeshStandardMaterial({ color: 0xe6b800, emissive: 0x4a3800, roughness: 0.6 });
-    this.matDockPad = new THREE.MeshStandardMaterial({ color: 0x2c9c69, emissive: 0x0f3b26, roughness: 0.6 });
-    this.matTrunk = new THREE.MeshStandardMaterial({ color: 0x4a3525, roughness: 0.95 });
-    this.matPine = new THREE.MeshStandardMaterial({ color: 0x1e3f28, roughness: 0.9 });
-    this.matSnowPine = new THREE.MeshStandardMaterial({ color: 0x9ab0b8, roughness: 0.88 });
-    this.matCactus = new THREE.MeshStandardMaterial({ color: 0x2f6b3c, roughness: 0.9 });
-    this.matRock = new THREE.MeshStandardMaterial({ color: 0x5c5d5a, roughness: 0.92 });
-    this.matSandRock = new THREE.MeshStandardMaterial({ color: 0x9c6e46, roughness: 0.92 });
-    this.matObsidian = new THREE.MeshStandardMaterial({ color: 0x222026, emissive: 0x2a0802, roughness: 0.65, metalness: 0.25 });
+    // v25.5 PERF: Matte terrain, foliage, wood, rock & concrete use fast MeshLambertMaterial (3-4x faster fragment shader than GGX PBR!)
+    this.matTerrain = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.matWood = new THREE.MeshLambertMaterial({ color: 0x6b4c30 });
+    this.matWoodDark = new THREE.MeshLambertMaterial({ color: 0x45301d });
+    this.matRustSteel = new THREE.MeshLambertMaterial({ color: 0x5c3a2b });
+    this.matConcrete = new THREE.MeshLambertMaterial({ color: 0x7b7e7c });
+    this.matRoof = new THREE.MeshLambertMaterial({ color: 0x3b484f });
+    this.matGaragePad = new THREE.MeshLambertMaterial({ color: 0xe6b800, emissive: 0x4a3800 });
+    this.matDockPad = new THREE.MeshLambertMaterial({ color: 0x2c9c69, emissive: 0x0f3b26 });
+    this.matTrunk = new THREE.MeshLambertMaterial({ color: 0x4a3525 });
+    this.matPine = new THREE.MeshLambertMaterial({ color: 0x1e3f28 });
+    this.matSnowPine = new THREE.MeshLambertMaterial({ color: 0x9ab0b8 });
+    this.matCactus = new THREE.MeshLambertMaterial({ color: 0x2f6b3c });
+    this.matRock = new THREE.MeshLambertMaterial({ color: 0x5c5d5a });
+    this.matSandRock = new THREE.MeshLambertMaterial({ color: 0x9c6e46 });
+    this.matObsidian = new THREE.MeshLambertMaterial({ color: 0x222026, emissive: 0x2a0802 });
     // v15.0 New Biome Materials (Tropical Palm, Golden Savanna Acacia, Arctic Glacier Spire!)
-    this.matPalmTrunk = new THREE.MeshStandardMaterial({ color: 0x765a3e, roughness: 0.94 });
-    this.matPalmLeaf  = new THREE.MeshStandardMaterial({ color: 0x256d34, roughness: 0.80, side: THREE.DoubleSide });
-    this.matAcaciaLeaf = new THREE.MeshStandardMaterial({ color: 0x5d6b2d, roughness: 0.88 });
-    this.matAcaciaBark = new THREE.MeshStandardMaterial({ color: 0x5c4732, roughness: 0.96 });
+    this.matPalmTrunk = new THREE.MeshLambertMaterial({ color: 0x765a3e });
+    this.matPalmLeaf  = new THREE.MeshLambertMaterial({ color: 0x256d34, side: THREE.DoubleSide });
+    this.matAcaciaLeaf = new THREE.MeshLambertMaterial({ color: 0x5d6b2d });
+    this.matAcaciaBark = new THREE.MeshLambertMaterial({ color: 0x5c4732 });
     this.matGlacierIce = new THREE.MeshStandardMaterial({ color: 0xbce6ff, emissive: 0x123854, roughness: 0.28, metalness: 0.15 });
     this.geoPalmSeg = new THREE.CylinderGeometry(0.18, 0.26, 2.8, 6);
     this.geoPalmFrond = new THREE.BoxGeometry(0.62, 0.06, 3.6);
-    this.matBanyanBark = new THREE.MeshStandardMaterial({ color: 0x563f2b, roughness: 0.95 });
-    this.matBanyanLeaf = new THREE.MeshStandardMaterial({ color: 0x185226, roughness: 0.84 });
-    this.matBamboo     = new THREE.MeshStandardMaterial({ color: 0x4d7e2e, roughness: 0.76 });
-    this.matFern       = new THREE.MeshStandardMaterial({ color: 0x236630, roughness: 0.86, side: THREE.DoubleSide });
+    this.matBanyanBark = new THREE.MeshLambertMaterial({ color: 0x563f2b });
+    this.matBanyanLeaf = new THREE.MeshLambertMaterial({ color: 0x185226 });
+    this.matBamboo     = new THREE.MeshLambertMaterial({ color: 0x4d7e2e });
+    this.matFern       = new THREE.MeshLambertMaterial({ color: 0x236630, side: THREE.DoubleSide });
     this.geoBanyanTop  = new THREE.DodecahedronGeometry(3.4, 0);
     this.geoBambooStalk = new THREE.CylinderGeometry(0.11, 0.14, 9.5, 5);
     this.geoFernBush   = new THREE.ConeGeometry(1.5, 1.8, 5);
     this.geoAcaciaCanopy = new THREE.CylinderGeometry(3.8, 2.2, 0.95, 8);
     this.geoIceSpire = new THREE.ConeGeometry(1.1, 7.8, 6);
     // v15.0.2 Savanna Golden Tall Grass Tufts & Red-Clay Termite Mounds!
-    this.matSavGrass  = new THREE.MeshStandardMaterial({ color: 0xd9b842, roughness: 0.92, side: THREE.DoubleSide });
-    this.matSavGrass2 = new THREE.MeshStandardMaterial({ color: 0xb8962e, roughness: 0.94, side: THREE.DoubleSide });
-    this.matTermite   = new THREE.MeshStandardMaterial({ color: 0x9c5a34, roughness: 0.96 });
+    this.matSavGrass  = new THREE.MeshLambertMaterial({ color: 0xd9b842, side: THREE.DoubleSide });
+    this.matSavGrass2 = new THREE.MeshLambertMaterial({ color: 0xb8962e, side: THREE.DoubleSide });
+    this.matTermite   = new THREE.MeshLambertMaterial({ color: 0x9c5a34 });
     this.geoSavGrass  = new THREE.ConeGeometry(0.68, 1.45, 5);
     this.geoTermite   = new THREE.ConeGeometry(1.15, 2.8, 7);
     this.matWater = new THREE.MeshStandardMaterial({ color: 0x1b6278, roughness: 0.18, metalness: 0.22, transparent: true, opacity: 0.76, side: THREE.DoubleSide });
@@ -6428,18 +6634,18 @@ KK.World = class World {
     this.geoPine3.translate(0, 19.6, 0);
 
     // Stage 3: Harmonized Biome-Cohesive Foliage Palette (Natural muted tones, zero color-blender clash!)
-    this.matBirchBark   = new THREE.MeshStandardMaterial({ color: 0xdde0da, roughness: 0.88 });
-    this.matBirchLeaf   = new THREE.MeshStandardMaterial({ color: 0x547c36, roughness: 0.84 });
-    this.matOakBark     = new THREE.MeshStandardMaterial({ color: 0x4b3827, roughness: 0.96 });
-    this.matOakLeaf     = new THREE.MeshStandardMaterial({ color: 0x8e5628, roughness: 0.86 }); // Grounded russet autumn oak (clustered in groves)
-    this.matOakLeafGrn  = new THREE.MeshStandardMaterial({ color: 0x345b2c, roughness: 0.86 }); // Deep summer broadleaf oak
-    this.matLarchLeaf   = new THREE.MeshStandardMaterial({ color: 0x9c8230, roughness: 0.85 }); // Natural golden-olive Siberian larch
-    this.matSavCypress  = new THREE.MeshStandardMaterial({ color: 0x7a7834, roughness: 0.86 }); // Sun-baked savanna fever-tree cypress
-    this.matFlameLeaf   = new THREE.MeshStandardMaterial({ color: 0xa83824, roughness: 0.80 }); // Rare tropical Poinciana accent
-    this.matBaobabBark  = new THREE.MeshStandardMaterial({ color: 0x7a6554, roughness: 0.95 });
-    this.matBaobabLeaf  = new THREE.MeshStandardMaterial({ color: 0x4b6329, roughness: 0.88 });
-    this.matCypressLeaf = new THREE.MeshStandardMaterial({ color: 0x24462c, roughness: 0.86 });
-    this.matDeadWood    = new THREE.MeshStandardMaterial({ color: 0x38312d, roughness: 0.96 });
+    this.matBirchBark   = new THREE.MeshLambertMaterial({ color: 0xdde0da });
+    this.matBirchLeaf   = new THREE.MeshLambertMaterial({ color: 0x547c36 });
+    this.matOakBark     = new THREE.MeshLambertMaterial({ color: 0x4b3827 });
+    this.matOakLeaf     = new THREE.MeshLambertMaterial({ color: 0x8e5628 }); // Grounded russet autumn oak (clustered in groves)
+    this.matOakLeafGrn  = new THREE.MeshLambertMaterial({ color: 0x345b2c }); // Deep summer broadleaf oak
+    this.matLarchLeaf   = new THREE.MeshLambertMaterial({ color: 0x9c8230 }); // Natural golden-olive Siberian larch
+    this.matSavCypress  = new THREE.MeshLambertMaterial({ color: 0x7a7834 }); // Sun-baked savanna fever-tree cypress
+    this.matFlameLeaf   = new THREE.MeshLambertMaterial({ color: 0xa83824 }); // Rare tropical Poinciana accent
+    this.matBaobabBark  = new THREE.MeshLambertMaterial({ color: 0x7a6554 });
+    this.matBaobabLeaf  = new THREE.MeshLambertMaterial({ color: 0x4b6329 });
+    this.matCypressLeaf = new THREE.MeshLambertMaterial({ color: 0x24462c });
+    this.matDeadWood    = new THREE.MeshLambertMaterial({ color: 0x38312d });
     this.geoBirchTrunk  = new THREE.CylinderGeometry(0.18, 0.28, 12.0, 6);
     this.geoBirchTrunk.translate(0, 6.0, 0);
     this.geoBroadCrown  = new THREE.DodecahedronGeometry(3.2, 1);
@@ -6912,6 +7118,26 @@ KK.World = class World {
       } else if (isl.biome === "arctic") {
         // Dramatic jagged alpine glacier peaks + frozen coastal ice shelf!
         landH += Math.pow(ridge, 1.65) * (isl.peakH || 210) * mask + 14 * mask;
+      } else if (isl.isFortress) {
+        // v21.2 BASTION-140 ROGUE AI FORTRESS ISLAND:
+        // Steep armored basalt cliffs + tiered defensive rim + flat central citadel plateau & southern landing cove!
+        const fdx = gx - isl.cx, fdz = gz - isl.cz;
+        const rDist = Math.hypot(fdx, fdz);
+        const rNorm = rDist / Math.max(1, isl.rx);
+        const targetPlateau = (KK.AI_FORTRESS && KK.AI_FORTRESS.plateauY !== undefined) ? KK.AI_FORTRESS.plateauY : 22.0;
+        // Gentle southern amphibious beach ramp (fdz > 0, |fdx| < 260) so ships/boats can land vehicles & troops!
+        const inRamp = (fdz > 350 && Math.abs(fdx) < 280);
+        if (rNorm < 0.78) {
+          const innerFlat = Math.max(0, Math.min(1, (0.78 - rNorm) / 0.20));
+          const rimRidge = (rNorm > 0.44 && rNorm < 0.74) ? Math.sin(((rNorm - 0.44) / 0.30) * Math.PI) * 14.0 : 0;
+          landH = targetPlateau + rimRidge * (inRamp ? 0.08 : 1.0) + (ridge - 0.5) * 3.5 * (1.0 - innerFlat);
+          if (inRamp && fdz > 850) {
+            const rampT = Math.max(0, Math.min(1, (fdz - 850) / 920));
+            landH = landH * (1 - rampT) + (KK.SEA_LEVEL + 1.2) * rampT;
+          }
+        } else {
+          landH = targetPlateau * Math.max(0.15, mask) + Math.pow(ridge, 1.5) * 18 * mask;
+        }
       } else if (isl.biome === "radioactive") {
         // Bleak Chernobyl-style coastal wasteland plateau on Site-140 Black Rock!
         landH += Math.pow(ridge, 1.8) * (isl.peakH || 58) * mask + 14 * mask;
@@ -6958,14 +7184,12 @@ KK.World = class World {
 
     for (const t of KK.TOWNS) {
       let avgH = sampleRingAvg(t.x, t.z, 115);
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      avgH = Math.max(seaL + 3.2, avgH);
       // Keep town dry if near a river channel
       const rc = this.getRiverChannel(t.x, t.z);
       if (rc.seg && rc.dist < 220) avgH = Math.max(avgH, rc.waterY + 2.6);
       t._baseH = avgH;
-      // Flatten a generous 124m dead-level plateau under EVERY village/town (fixes Desa Kabut & highland villages!)
-      if (!t.isMetro) {
-        this.registerStructureFlattenZone(t.x, t.z, 124, 240, avgH);
-      }
     }
 
     for (const lm of KK.LANDMARKS) {
@@ -7090,7 +7314,7 @@ KK.World = class World {
   }
 
   _initStructureFlattenZones() {
-    this._structureFlattenZones = [];
+    if (!Array.isArray(this._structureFlattenZones)) this._structureFlattenZones = [];
     // 1. Mainland Ghost Cities
     if (KK.LORE_SITES && KK.LORE_SITES.ghostCities) {
       for (const gc of KK.LORE_SITES.ghostCities) {
@@ -7099,9 +7323,8 @@ KK.World = class World {
     }
     // 2. Project EINHEIT Titan Drydock (Savanna)
     this.registerStructureFlattenZone(-60800, 68200, 76, 200);
-    // 3. Site-140 Reactor Sarcophagus & Poligon-9 Gunnery Range
+    // 3. Site-140 Reactor Sarcophagus (Poligon-9 uses its authoritative town plateau!)
     this.registerStructureFlattenZone(68065, -68048, 68, 200);
-    this.registerStructureFlattenZone(-65000, -67200, 95, 200);
     // 4. Ostrov Tropika & Outer Archipelago Major Structures (Geothermal, Rubber Works, Pindad Factory, Barracks, Warungs)
     const tropikaSites = [
       [71600, 58200, 72], // Gunung Api Geothermal Plant
@@ -7342,19 +7565,6 @@ KK.World = class World {
   getBaseHeight(gx, gz, preIslInfo = null, preBiome = null) {
     let h = this._computeNaturalGroundHeight(gx, gz, preIslInfo, preBiome);
 
-    // Smooth 200m Town Plateau Blending (zero floating town buildings!)
-    for (let i = 0; i < KK.TOWNS.length; i++) {
-      const t = KK.TOWNS[i];
-      const dx = gx - t.x, dz = gz - t.z;
-      if (dx > 200 || dx < -200 || dz > 200 || dz < -200) continue;
-      const d = Math.hypot(dx, dz);
-      if (d < 200 && t._baseH !== undefined) {
-        const blend = d < 105 ? 1.0 : (1.0 - (d - 105) / 95);
-        const s = blend * blend * (3 - 2 * blend);
-        h = h * (1 - s) + t._baseH * s;
-      }
-    }
-
     // Smooth 200m Landmark Pad Blending (zero floating landmark bases!)
     for (let i = 0; i < KK.LANDMARKS.length; i++) {
       const lm = KK.LANDMARKS[i];
@@ -7430,9 +7640,9 @@ KK.World = class World {
         const pt = KK.PORTS[i];
         const ax = pt.approachX !== undefined ? pt.approachX : pt.x;
         const az = pt.approachZ !== undefined ? pt.approachZ : pt.z;
-        const dP = Math.hypot(gx - ax, gz - az);
-        if (dP < 95) {
-          const u = dP < 36 ? 1.0 : Math.max(0, 1.0 - (dP - 36) / 59);
+        const dP = Math.min(Math.hypot(gx - ax, gz - az), Math.hypot(gx - pt.x, gz - pt.z));
+        if (dP < 110) {
+          const u = dP < 48 ? 1.0 : Math.max(0, 1.0 - (dP - 48) / 62);
           const s = u * u * (3 - 2 * u);
           h = h * (1 - s) + targetPortY * s;
         }
@@ -7493,6 +7703,24 @@ KK.World = class World {
         const blend = dM < mp.radius ? 1.0 : Math.max(0, 1.0 - (dM - mp.radius) / 36.0);
         const s = blend * blend * (3 - 2 * blend);
         h = h * (1 - s) + mp.baseH * s;
+      }
+    }
+
+    // FINAL AUTHORITATIVE 132m DEAD-FLAT VILLAGE/TOWN PLATEAU (runs LAST so ports, airstrips & nearby zones NEVER warp any town!)
+    for (let i = 0; i < KK.TOWNS.length; i++) {
+      const t = KK.TOWNS[i];
+      if (t.isMetro || t._baseH === undefined) continue;
+      const dx = gx - t.x, dz = gz - t.z;
+      if (dx > 245 || dx < -245 || dz > 245 || dz < -245) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < 245) {
+        if (d <= 132) {
+          h = t._baseH;
+        } else {
+          const blend = 1.0 - (d - 132) / 113;
+          const s = blend * blend * (3 - 2 * blend);
+          h = h * (1 - s) + t._baseH * s;
+        }
       }
     }
 
@@ -8573,7 +8801,7 @@ KK.World = class World {
       backShelf.position.set(gX + 2.8, 1.1, gZ - 4.95); grp.add(backShelf);
       // 5) Interior Mechanic NPC standing beside the tool chest!
       if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
-        const mech = KK.VehicleBuilder.buildHumanAvatar("MECHANIC", th ? th.mechCol : 0x1f4e78);
+        const mech = KK.VehicleBuilder.buildHumanAvatar("MECHANIC", th ? th.mechCol : 0x1f4e78, null, { isNpc: true });
         mech.position.set(gX - 5.2, 0.16, gZ + 1.3);
         mech.rotation.y = Math.PI * 0.38;
         mech.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
@@ -8658,7 +8886,7 @@ KK.World = class World {
         br.position.set(-2.2 + bi * 0.9, 0.54, 5.2); whGrp.add(br);
       }
       if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
-        const disp = KK.VehicleBuilder.buildHumanAvatar("DISPATCHER", 0x15803d);
+        const disp = KK.VehicleBuilder.buildHumanAvatar("DISPATCHER", 0x15803d, null, { isNpc: true });
         disp.position.set(1.8, 0.16, -4.6); disp.rotation.y = 0;
         disp.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
         whGrp.add(disp);
@@ -8747,7 +8975,7 @@ KK.World = class World {
         ammoBox.position.set(-1.6 + ac * 1.1, 0.42, -3.7); armGrp.add(ammoBox);
       }
       if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
-        const smith = KK.VehicleBuilder.buildHumanAvatar("GUNSMITH", 0x991b1b);
+        const smith = KK.VehicleBuilder.buildHumanAvatar("GUNSMITH", 0x991b1b, null, { isNpc: true });
         smith.position.set(2.5, 0.16, 0); smith.rotation.y = -Math.PI / 2;
         smith.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
         armGrp.add(smith);
@@ -9127,21 +9355,32 @@ KK.World = class World {
   }
 
   updateSettlements(dt, isNight) {
+    const nightBool = !!isNight;
     if (KK.SettlementBuilder) {
-      KK.SettlementBuilder.updateAnimations(dt, isNight, this.settlementAnims, this.townNightLights);
+      KK.SettlementBuilder.updateAnimations(dt, nightBool, this.settlementAnims, this.townNightLights);
+    }
+    if (this.arcticAurora && this.arcticAurora.material) {
+      const targetOp = nightBool ? (0.48 + Math.sin(performance.now() * 0.0006) * 0.12) : 0.0;
+      const curOp = this.arcticAurora.material.opacity;
+      const nextOp = curOp + (targetOp - curOp) * Math.min(1, dt * 1.8);
+      this.arcticAurora.material.opacity = nextOp;
+      this.arcticAurora.visible = (nextOp > 0.01);
     }
     if (this.lighthouses) {
+      const nightChanged = (this._lastLhNight !== nightBool);
+      this._lastLhNight = nightBool;
       for (let i = 0; i < this.lighthouses.length; i++) {
         const lh = this.lighthouses[i];
-        lh.beamPivot.visible = !!isNight;
-        if (isNight) lh.beamPivot.rotation.y += dt * 0.72;
+        if (nightChanged) lh.beamPivot.visible = nightBool;
+        if (nightBool) lh.beamPivot.rotation.y += dt * 0.72;
       }
     }
-    if (this.gpFloodlights && this.gpFloodlights.length > 0) {
+    if (this.gpFloodlights && this.gpFloodlights.length > 0 && this._lastGpNight !== nightBool) {
+      this._lastGpNight = nightBool;
       for (let i = 0; i < this.gpFloodlights.length; i++) {
         const fl = this.gpFloodlights[i];
-        if (fl.lampMat) fl.lampMat.emissiveIntensity = isNight ? 1.85 : 0.25;
-        if (fl.glowCone) fl.glowCone.visible = !!isNight;
+        if (fl.lampMat) fl.lampMat.emissiveIntensity = nightBool ? 1.85 : 0.25;
+        if (fl.glowCone) fl.glowCone.visible = nightBool;
       }
     }
     if (this.refineryAnims && this.refineryAnims.length > 0) {
@@ -10426,6 +10665,7 @@ KK.World = class World {
         const m = new THREE.Mesh(plankGeo, pMat);
         m.position.set(px, -plankThick * 0.5, 0);
         m.castShadow = true; m.receiveShadow = true;
+        m.userData.dynamic = true;
         deckGrp.add(m);
         planks.push(m);
       }

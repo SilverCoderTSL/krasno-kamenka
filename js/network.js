@@ -528,6 +528,7 @@ KK.LanNetwork = class LanNetwork {
       cryptids: {},
       oceanCryptids: null,
       mecha: null,
+      fortress: null,
       tornado: null,
       hurricane: null,
       players: {},
@@ -547,6 +548,7 @@ KK.LanNetwork = class LanNetwork {
     }
     const g = window.__GAME__;
     const liveMecha = (g && g.savannaMechas && g.savannaMechas.exportSyncState) ? g.savannaMechas.exportSyncState() : ws.mecha;
+    const liveFortress = (g && g.aiFortress && g.aiFortress.exportSyncState) ? g.aiFortress.exportSyncState() : ws.fortress;
     const liveOcean = (g && g.oceanCryptids && g.oceanCryptids.exportSyncState) ? g.oceanCryptids.exportSyncState() : ws.oceanCryptids;
     return {
       type: "server_snapshot",
@@ -567,6 +569,7 @@ KK.LanNetwork = class LanNetwork {
       cryptids: ws.cryptids,
       oceanCryptids: liveOcean || null,
       mecha: liveMecha || null,
+      fortress: liveFortress || null,
       tornado: ws.tornado,
       hurricane: ws.hurricane,
       players: Object.values(ws.players),
@@ -679,6 +682,8 @@ KK.LanNetwork = class LanNetwork {
       ws.oceanCryptids = msg.data;
     } else if (mtype === "mecha_sync" && msg.data) {
       ws.mecha = msg.data;
+    } else if (mtype === "fortress_sync" && msg.data) {
+      ws.fortress = msg.data;
     } else if (mtype === "hazard_sync") {
       ws.tornado = msg.tornado || null;
       if (msg.hurricane !== undefined) ws.hurricane = msg.hurricane || null;
@@ -1097,7 +1102,7 @@ KK.LanNetwork = class LanNetwork {
     const t = msg.type;
     const isVolatile = (
       t === "player_state" || t === "cryptid_sync" || t === "ocean_cryptid_sync" ||
-      t === "mecha_sync" || t === "hazard_sync" || t === "police_sync" || t === "skinwalker_sync" || t === "npc_traffic_sync" || t === "zolotoy_transit_sync"
+      t === "mecha_sync" || t === "fortress_sync" || t === "hazard_sync" || t === "police_sync" || t === "skinwalker_sync" || t === "npc_traffic_sync" || t === "zolotoy_transit_sync"
     );
     if (this.mode === "wss_host" && this.hostPeers.size === 0 && isVolatile) return;
 
@@ -1194,6 +1199,15 @@ KK.LanNetwork = class LanNetwork {
         break;
       case "mecha_sync":
         if (this.cb.onMechaSync) this.cb.onMechaSync(msg);
+        break;
+      case "fortress_sync":
+        if (this.cb.onFortressSync) this.cb.onFortressSync(msg);
+        break;
+      case "fortress_hit":
+        if (msg.peerId !== this.peerId && this.cb.onFortressHit) this.cb.onFortressHit(msg);
+        break;
+      case "fortress_claim":
+        if (this.cb.onFortressClaim) this.cb.onFortressClaim(msg);
         break;
       case "armor_hit_ack":
         if (msg.targetPeerId === this.peerId && this.cb.onArmorHitAck) this.cb.onArmorHitAck(msg);
@@ -1332,11 +1346,11 @@ KK.LanNetwork = class LanNetwork {
         tqx: pkt.qx || 0, tqy: pkt.qy || 0, tqz: pkt.qz || 0, tqw: pkt.qw || 1,
         _rxTime: performance.now(), _planeRxTime: pkt.plane ? performance.now() : 0,
         _predX: pkt.x || 0, _predY: pkt.y || 5, _predZ: pkt.z || 0,
-        vehicleId: pkt.vid || "uaz452", paintColor: pkt.col || "#5b6d5b", rimStyle: pkt.rim || "", glassHp: typeof pkt.gl === "number" ? pkt.gl : 100,
+        vehicleId: pkt.vid || "uaz452", paintColor: pkt.col || "#5b6d5b", paintFinish: pkt.pf || "gloss", rimStyle: pkt.rim || "", glassHp: typeof pkt.gl === "number" ? pkt.gl : 100,
         onFoot: !!pkt.foot, footX: pkt.fx || 0, footY: pkt.fy || 5, footZ: pkt.fz || 0, footYaw: pkt.fyaw || 0,
         charProfile: pkt.cp || null, eqWeapon: pkt.ew || null, footReloadFrac: pkt.fr || 0, footBoltFrac: pkt.fb || 0, footAiming: !!pkt.fa, footAimPitch: pkt.fp || 0, footEmote: pkt.em || null, parachuting: !!pkt.pa, chuteOpen: !!pkt.po, wantedStars: pkt.wst || 0, playerHp: pkt.php !== undefined ? pkt.php : 100, bounty: pkt.bnt || 0, playerDead: (pkt.rag === 1), isRagdoll: !!pkt.rag,
         wheelOffsets: pkt.wo || [], wheelSpins: pkt.ws || [], blownTires: pkt.bt || [], steerAngle: pkt.st || 0,
-        headlights: !!pkt.hl, lightbar: !!pkt.lb, hasLightbar: !!pkt.ulb, headlightL: pkt.hll !== undefined ? pkt.hll : 100, headlightR: pkt.hlr !== undefined ? pkt.hlr : 100, engOn: pkt.eng !== undefined ? !!pkt.eng : true, rpm: pkt.rpm || 800, engineId: pkt.eid || null, throttle: pkt.thr || 0, hornActive: !!pkt.hrn, rwsYaw: pkt.rwsy !== undefined ? pkt.rwsy : (pkt.tyaw || 0), rwsPitch: pkt.rwsp || 0, gunPitch: pkt.gp || 0, autoBarrelHeat: pkt.abh || 0, wipersOn: !!pkt.wp, repairing: !!pkt.rep, hasBtrTurret: !!pkt.btur, turretYaw: pkt.tyaw || 0, carriedByPeerId: pkt.cbp || null, ridingWithPeerId: pkt.rwp || null, ridingPlanePeerId: pkt.rpp || null, braking: !!pkt.br, hazards: !!pkt.hz,
+        headlights: !!pkt.hl, lightbar: !!pkt.lb, hasLightbar: !!pkt.ulb, headlightL: pkt.hll !== undefined ? pkt.hll : 100, headlightR: pkt.hlr !== undefined ? pkt.hlr : 100, engOn: pkt.eng !== undefined ? !!pkt.eng : true, rpm: pkt.rpm || 800, engineId: pkt.eid || null, throttle: pkt.thr || 0, hornActive: !!pkt.hrn, rwsYaw: pkt.rwsy !== undefined ? pkt.rwsy : (pkt.tyaw || 0), rwsPitch: pkt.rwsp || 0, gunPitch: pkt.gp || 0, autoBarrelHeat: pkt.abh || 0, wipersOn: !!pkt.wp, repairing: !!pkt.rep, hasBtrTurret: !!pkt.btur, turretYaw: pkt.tyaw || 0, carriedByPeerId: pkt.cbp || null, ridingWithPeerId: pkt.rwp || null, ridingPlanePeerId: pkt.rpp || null, braking: !!pkt.br,
         smokeLevel: pkt.smk || 0, trackL: pkt.tl !== undefined ? pkt.tl : 100, trackR: pkt.trh !== undefined ? pkt.trh : 100, turretPopY: pkt.tpy || 0, turretPopPitch: pkt.tpp || 0, turretPopRoll: pkt.tpr || 0, cookoff: !!pkt.cof, burnedOut: !!pkt.brn, reloadFrac: pkt.rf || 0, dirtLevel: pkt.dirt || 0, snowLevel: pkt.snw || 0, backfireTimer: pkt.bf || 0, coolantTemp: pkt.etmp !== undefined ? pkt.etmp : 82, egtTemp: pkt.egt !== undefined ? pkt.egt : 320, barrelHeat: pkt.bh || 0,
         cargoCount: pkt.cc || 0, cargoType: pkt.ct || "standard",
         rideHeight: pkt.rh || 0, camberDeg: pkt.cb || 0, lastSeen: performance.now(), rig: null, avatar: null
@@ -1369,6 +1383,7 @@ KK.LanNetwork = class LanNetwork {
       }
       if (typeof pkt.gl === "number") entry.glassHp = pkt.gl;
       if (pkt.col) entry.paintColor = pkt.col;
+      if (pkt.pf) entry.paintFinish = pkt.pf;
       entry.onFoot = !!pkt.foot;
       if (pkt.fx !== undefined) { entry.footX = pkt.fx; entry.footY = pkt.fy; entry.footZ = pkt.fz; entry.footYaw = pkt.fyaw || 0; }
       else if (pkt.x !== undefined && !entry.onFoot) { entry.footX = pkt.x; entry.footY = pkt.y; entry.footZ = pkt.z; }
@@ -1410,7 +1425,7 @@ KK.LanNetwork = class LanNetwork {
       entry.carriedByPeerId = pkt.cbp || null;
       entry.ridingWithPeerId = pkt.rwp || null;
       entry.ridingPlanePeerId = pkt.rpp || null;
-      entry.braking = !!pkt.br; entry.hazards = !!pkt.hz;
+      entry.braking = !!pkt.br;
       if (pkt.smk !== undefined) entry.smokeLevel = pkt.smk;
       if (pkt.tl !== undefined) entry.trackL = pkt.tl;
       if (pkt.trh !== undefined) entry.trackR = pkt.trh;
@@ -1472,6 +1487,7 @@ KK.LanNetwork = class LanNetwork {
       pkt.callsign = this.callsign;
       pkt.vid = vehicle.vState.vehicleId;
       pkt.col = vehicle.vState.paintColor;
+      if (vehicle.vState.paintFinish) pkt.pf = vehicle.vState.paintFinish;
       if (vehicle.vState.rimStyle) pkt.rim = vehicle.vState.rimStyle;
       pkt.eid = vehicle.vState.engineId;
       pkt.gl = vehicle.vState.health.glass !== undefined ? Math.round(vehicle.vState.health.glass) : 100;
@@ -1495,11 +1511,12 @@ KK.LanNetwork = class LanNetwork {
         if (combatSync?.charProfile) pkt.cp = combatSync.charProfile;
       }
     } else {
-      const sig = `${vehicle.vState.vehicleId}|${vehicle.vState.paintColor}|${vehicle.vState.rimStyle || ""}`;
+      const sig = `${vehicle.vState.vehicleId}|${vehicle.vState.paintColor}|${vehicle.vState.paintFinish || "gloss"}|${vehicle.vState.rimStyle || ""}`;
       if (sig !== this._lastStaticSig) {
         this._lastStaticSig = sig;
         pkt.vid = vehicle.vState.vehicleId;
         pkt.col = vehicle.vState.paintColor;
+        pkt.pf = vehicle.vState.paintFinish || "gloss";
         pkt.rim = vehicle.vState.rimStyle || "";
       }
     }
@@ -1571,7 +1588,6 @@ KK.LanNetwork = class LanNetwork {
         if (vehicle.hornActive) pkt.hrn = 1;
         if (wipersOn) pkt.wp = 1;
         if (vehicle.braking) pkt.br = 1;
-        if (vehicle.hazards) pkt.hz = 1;
         if (turretYaw) pkt.tyaw = +turretYaw.toFixed(2);
         if (gunPitch) pkt.gp = +gunPitch.toFixed(3);
         if (rwsYaw) pkt.rwsy = +rwsYaw.toFixed(2);

@@ -916,7 +916,12 @@ KK.EntityManager = class EntityManager {
 
   _clearNpcCarDriver(c) {
     if (c && c.driver) {
-      if (c.driver.mesh && this.scene) this.scene.remove(c.driver.mesh);
+      if (c.driver.mesh && this.scene) {
+        this.scene.remove(c.driver.mesh);
+        if (window.__GAME__ && window.__GAME__._disposeObject3D) {
+          window.__GAME__._disposeObject3D(c.driver.mesh);
+        }
+      }
       c.driver = null;
     }
   }
@@ -1387,6 +1392,10 @@ KK.EntityManager = class EntityManager {
             const mv = 3.2 * dt;
             dr.gx += Math.sin(dr.yaw) * mv;
             dr.gz += Math.cos(dr.yaw) * mv;
+            if (this.world && this.world.resolveBuildingCollision) {
+              const bDr = this.world.resolveBuildingCollision(dr.gx, dr.gz, dr.gy, 0.55, 1.8);
+              if (bDr.hit) { dr.gx = bDr.x; dr.gz = bDr.z; }
+            }
             dr.walkPhase += dt * 7.5;
             moving = true;
           }
@@ -1408,7 +1417,7 @@ KK.EntityManager = class EntityManager {
             const ez = tgtZ + (Math.random() - 0.5) * dToP * spread;
             if (game._spawnTracerBeam) game._spawnTracerBeam(sx, sy, sz, ex, ey, ez, 0xffaa44, 0.032);
             if (game.audio && game.audio.playRealisticGunshot) {
-              game.audio.playRealisticGunshot(dr.weaponId === "makarov" ? 9 : (dr.weaponId === "toz34" ? 18 : 7.62), dToP);
+              game.audio.playRealisticGunshot(dr.weaponId === "makarov" ? 9 : (dr.weaponId === "toz34" ? 18.5 : 7.62), dToP, dr.weaponId || null);
             }
             const hitChance = Math.max(0.14, 0.52 - dToP * 0.008) * (game.onFoot ? 1.0 : 0.35);
             if (Math.random() < hitChance) {
@@ -1615,6 +1624,16 @@ KK.EntityManager = class EntityManager {
               o2.wreckTimer = 6.5;
               c.knockVx *= 0.45; c.knockVz *= 0.45;
               if (game && game.particles) game.particles.emitCrashBurst(o2.gx, o2.gy + 0.9, o2.gz, 0.75, "rock", game.weather ? game.weather.weather : "clear");
+              if (game && game.audio && game.audio.playCrash) {
+                const chainDist = Math.hypot(o2.gx - px, o2.gz - pz);
+                if (chainDist < 85) {
+                  game.audio.playCrash(Math.min(0.85, slideSpd / 20), "npc", {
+                    isPolice: o2.pers === "police_savanna",
+                    isHeavy: !!(o2.spec && o2.spec.massKg > 3500),
+                    distAtten: Math.max(0.15, 1.0 - chainDist / 85)
+                  });
+                }
+              }
             }
           }
         }
@@ -1640,6 +1659,22 @@ KK.EntityManager = class EntityManager {
 
       const targetSteer = Math.max(-0.50, Math.min(0.50, c.yawVel * 0.24));
       c.steerAngle += (targetSteer - c.steerAngle) * Math.min(1, dt * 10);
+
+      // Solid Building Wall Collision for NPC Traffic Cars (no driving or sliding through buildings!)
+      if (this.world && this.world.resolveBuildingCollision) {
+        const cRad = Math.max(1.5, ((c.spec && c.spec.bodyWidth) ? c.spec.bodyWidth : 1.9) * 0.65);
+        const bCar = this.world.resolveBuildingCollision(c.gx, c.gz, Number.isFinite(c.gy) ? c.gy : 0, cRad, 2.8);
+        if (bCar.hit) {
+          c.gx = bCar.x; c.gz = bCar.z;
+          const kInto = (c.knockVx || 0) * bCar.nx + (c.knockVz || 0) * bCar.nz;
+          if (kInto < 0) { c.knockVx -= bCar.nx * kInto * 1.2; c.knockVz -= bCar.nz * kInto * 1.2; }
+          const fwdInto = (Math.sin(c.yaw) * bCar.nx + Math.cos(c.yaw) * bCar.nz) * c.curSpd;
+          if (fwdInto < 0) {
+            c.curSpd *= 0.35;
+            if (c.grudgeTimer > 0 && c.reverseTimer <= 0) c.reverseTimer = 0.75;
+          }
+        }
+      }
 
       // Player-vs-NPC Tight Per-Car Oriented Hitbox Collision + Realistic Spin-Out Physics + Rare Explosion!
       const dPNow = Math.hypot(c.gx - px, c.gz - pz);
@@ -1686,7 +1721,13 @@ KK.EntityManager = class EntityManager {
                 if (game && game.ui) game.ui.toast(`💥 ${c.name}'s fuel tank EXPLODED on impact! Road blocked!`, true);
               }
             }
-            if (game && game.audio && game.audio.playCrash) game.audio.playCrash(Math.min(1.0, relSpd / 22));
+            if (game && game.audio && game.audio.playCrash) {
+              const isHeavyCrash = !!((c.spec && c.spec.massKg > 3500) || (vehicle.spec && vehicle.spec.massKg > 5500));
+              game.audio.playCrash(Math.min(1.0, Math.max(0.28, relSpd / 20)), "npc", {
+                isPolice: c.pers === "police_savanna",
+                isHeavy: isHeavyCrash
+              });
+            }
             if (c.pers === "police_savanna") {
               const wasPatrolling = (c.grudgeTimer <= 0);
               c.grudgeTimer = 60.0;
@@ -1711,9 +1752,12 @@ KK.EntityManager = class EntityManager {
       // Critically-damped suspension Y & hill slope pitch (zero triangle-seam popping!)
       c.gy = Number.isFinite(c.gy) ? (c.gy + (targetY - c.gy) * Math.min(1, dt * 14.0)) : targetY;
       const sY = Math.sin(c.yaw), cY = Math.cos(c.yaw);
-      const hFront = this.world.getTerrainInfo(c.gx + sY * 1.8, c.gz + cY * 1.8, false, npcRefY).height;
-      const hRear  = this.world.getTerrainInfo(c.gx - sY * 1.8, c.gz - cY * 1.8, false, npcRefY).height;
-      const targetPitch = Math.max(-0.32, Math.min(0.32, -Math.atan2(hFront - hRear, 3.6)));
+      let targetPitch = 0;
+      if (dPNow < 220) {
+        const hFront = this.world.getTerrainInfo(c.gx + sY * 1.8, c.gz + cY * 1.8, false, npcRefY).height;
+        const hRear  = this.world.getTerrainInfo(c.gx - sY * 1.8, c.gz - cY * 1.8, false, npcRefY).height;
+        targetPitch = Math.max(-0.32, Math.min(0.32, -Math.atan2(hFront - hRear, 3.6)));
+      }
       c.pitch += (targetPitch - c.pitch) * Math.min(1, dt * 10.0);
 
       c.rig.root.visible = true;
@@ -1762,10 +1806,10 @@ KK.EntityManager = class EntityManager {
           game.ui.toast(`🤝 Helped stranded ${c.name} jump-start their rig! +$2,000 tip!`);
         } else if (c.honkCd <= 0 && this._npcInteractCd <= 0) {
           c.honkCd = 20.0; this._npcInteractCd = 10.0;
-          game.ui.toast(`🆘 Stranded ${c.name} on the shoulder! Slow down nearby or Honk [N] to help (+$2,000)!`);
+          game.ui.toast(`🆘 Stranded ${c.name} on the shoulder! Slow down nearby or Honk [H] to help (+$2,000)!`);
         }
       } else if (c.pers === "racer" && !c.racing && c.grudgeTimer <= 0 && dPNow < 30 && playerHonk && c.honkCd <= 0 && game && game.ui) {
-        // Honk [N] near a Street Racer to launch a real 750m head-to-head race with GPS finish marker!
+        // Honk [H] near a Street Racer to launch a real 750m head-to-head race with GPS finish marker!
         c.racing = true; c.raceDist = 0; c.honkCd = 25.0;
         const gX = c.gx + Math.sin(c.yaw) * 750;
         const gZ = c.gz + Math.cos(c.yaw) * 750;

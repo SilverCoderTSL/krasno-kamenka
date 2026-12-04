@@ -109,7 +109,8 @@ KK.GasStationManager = class GasStationManager {
     const vs = game.vehicle.vState, spec = game.vehicle.spec;
     const needed = Math.max(0, spec.fuelCapacity - vs.fuel);
     if (needed < 1.0) { game.ui.toast("Fuel tank is already FULL (100%)!"); return; }
-    const cost = Math.max(15, Math.ceil(needed * 1.45));
+    const fuelMult = (game.getEffectiveFuelMult) ? game.getEffectiveFuelMult(spec) : (spec.fuelCostMult || 1.0);
+    const cost = Math.max(5, Math.ceil(needed * 1.45 * fuelMult));
     if (game.money < cost) { game.ui.toast(`Need $${cost} to fill ${Math.round(needed)}L at ${st.townName} AZS!`, true); return; }
     game.money -= cost;
     vs.fuel = spec.fuelCapacity;

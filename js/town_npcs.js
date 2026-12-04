@@ -193,9 +193,23 @@ KK.TownNPCManager = class TownNPCManager {
       }
       return;
     }
-    this._allNpcHidden = false;
     const livePos = (game && game._getLiveListenerPos) ? game._getLiveListenerPos() : { x: vehicle.pos.x, y: vehicle.pos.y, z: vehicle.pos.z };
     const fx = livePos.x, fz = livePos.z;
+    // Fast town-level spatial reject (31 sq-dist checks instead of 217 NPCs when in wilderness/ocean!)
+    let anyTownNear = false;
+    for (let ti = 0; ti < KK.TOWNS.length; ti++) {
+      const tw = KK.TOWNS[ti];
+      const dx = tw.x - fx, dz = tw.z - fz;
+      if (dx * dx + dz * dz < 144400) { anyTownNear = true; break; } // 380m
+    }
+    if (!anyTownNear) {
+      if (!this._allNpcHidden) {
+        this._allNpcHidden = true;
+        for (let i = 0; i < this.npcs.length; i++) if (this.npcs[i].mesh) this.npcs[i].mesh.visible = false;
+      }
+      return;
+    }
+    this._allNpcHidden = false;
     const px = vehicle.pos.x, py = vehicle.pos.y, pz = vehicle.pos.z;
     const isDrivingCar = !(game && (game.onFoot || (game.planes && game.planes.activePlane) || (game.boats && game.boats.activeBoat)));
     const vehSpd = isDrivingCar ? vehicle.vel.length() : 0;

@@ -5,6 +5,153 @@
 window.KK = window.KK || {};
 
 KK.VehicleBuilder = {
+  _paintEnvMap: null,
+  _paintFinishTexCache: {},
+  _paintHslTmp: { h: 0, s: 0, l: 0 },
+
+  _getPaintEnvMap() {
+    if (this._paintEnvMap) return this._paintEnvMap;
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 128;
+    const ctx = cv.getContext("2d");
+
+    // Sky-to-horizon-to-ground high-contrast reflection panorama (compact 256x128 for fast GPU upload!)
+    const g = ctx.createLinearGradient(0, 0, 0, 128);
+    g.addColorStop(0.00, "#1c3352");
+    g.addColorStop(0.22, "#5b89b8");
+    g.addColorStop(0.43, "#d8ecff");
+    g.addColorStop(0.49, "#ffffff");
+    g.addColorStop(0.51, "#5c6875");
+    g.addColorStop(0.56, "#1f2630");
+    g.addColorStop(0.78, "#12171e");
+    g.addColorStop(1.00, "#090c11");
+    ctx.fillStyle = g;
+    ctx.fillRect(0, 0, 256, 128);
+
+    // Overhead studio / sky softbox light strips
+    ctx.fillStyle = "rgba(255, 255, 255, 0.92)";
+    ctx.fillRect(18, 11, 80, 7);
+    ctx.fillRect(140, 9, 90, 8);
+    ctx.fillStyle = "rgba(180, 238, 255, 0.72)";
+    ctx.fillRect(50, 31, 70, 5);
+    ctx.fillRect(165, 34, 60, 5);
+
+    // Bright key sun/softbox hotspot
+    const sunG = ctx.createRadialGradient(65, 43, 2, 65, 43, 28);
+    sunG.addColorStop(0.0, "rgba(255, 252, 235, 1.0)");
+    sunG.addColorStop(0.35, "rgba(255, 240, 200, 0.55)");
+    sunG.addColorStop(1.0, "rgba(255, 240, 200, 0.0)");
+    ctx.fillStyle = sunG;
+    ctx.fillRect(37, 15, 56, 56);
+
+    // Subtle cool cyan rim accent
+    const rimG = ctx.createRadialGradient(202, 58, 2, 202, 58, 30);
+    rimG.addColorStop(0.0, "rgba(0, 229, 255, 0.65)");
+    rimG.addColorStop(1.0, "rgba(0, 229, 255, 0.0)");
+    ctx.fillStyle = rimG;
+    ctx.fillRect(172, 28, 60, 60);
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.mapping = THREE.EquirectangularReflectionMapping;
+    tex.generateMipmaps = true;
+    tex.minFilter = THREE.LinearMipmapLinearFilter;
+    tex.magFilter = THREE.LinearFilter;
+    tex.needsUpdate = true;
+    this._paintEnvMap = tex;
+    return tex;
+  },
+
+  _getPaintFinishTex(kind) {
+    if (!kind) return null;
+    if (this._paintFinishTexCache[kind]) return this._paintFinishTexCache[kind];
+    const mkTex = (cv, rx, ry) => {
+      const t = new THREE.CanvasTexture(cv);
+      t.wrapS = THREE.RepeatWrapping;
+      t.wrapT = THREE.RepeatWrapping;
+      t.repeat.set(rx, ry);
+      t.needsUpdate = true;
+      return t;
+    };
+
+    if (kind === "flake") {
+      const cv = document.createElement("canvas"); cv.width = 128; cv.height = 128;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#808080"; ctx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 1200; i++) {
+        const v = (i % 3 === 0) ? (190 + ((i * 53) % 65)) : (90 + ((i * 29) % 70));
+        ctx.fillStyle = `rgb(${v},${v},${v})`;
+        ctx.fillRect((i * 73) % 128, (i * 137) % 128, 2, 2);
+      }
+      const res = { map: null, bump: mkTex(cv, 14, 14) };
+      this._paintFinishTexCache[kind] = res;
+      return res;
+    }
+
+    if (kind === "brushed") {
+      const cv = document.createElement("canvas"); cv.width = 128; cv.height = 128;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#dce1e8"; ctx.fillRect(0, 0, 128, 128);
+      for (let y = 0; y < 128; y++) {
+        const s = 198 + ((y * 37) % 52);
+        ctx.fillStyle = `rgb(${s},${s},${s})`;
+        ctx.fillRect(0, y, 128, 1);
+      }
+      for (let i = 0; i < 140; i++) {
+        const x = (i * 47) % 128, y = (i * 89) % 128, w = 16 + ((i * 19) % 52);
+        ctx.fillStyle = (i % 2 === 0) ? "rgba(255,255,255,0.22)" : "rgba(80,90,105,0.22)";
+        ctx.fillRect(x, y, w, 1);
+      }
+      const t = mkTex(cv, 8, 8);
+      const res = { map: t, bump: t };
+      this._paintFinishTexCache[kind] = res;
+      return res;
+    }
+
+    if (kind === "carbon") {
+      const cv = document.createElement("canvas"); cv.width = 64; cv.height = 64;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#525862"; ctx.fillRect(0, 0, 64, 64);
+      const cell = 8;
+      for (let y = 0; y < 64; y += cell) {
+        for (let x = 0; x < 64; x += cell) {
+          const diag = ((x / cell + y / cell) % 2 === 0);
+          const g = diag ? ctx.createLinearGradient(x, y, x + cell, y) : ctx.createLinearGradient(x, y, x, y + cell);
+          g.addColorStop(0.0, "#383e48");
+          g.addColorStop(0.5, "#c8d0dc");
+          g.addColorStop(1.0, "#383e48");
+          ctx.fillStyle = g;
+          ctx.fillRect(x + 0.5, y + 0.5, cell - 1, cell - 1);
+        }
+      }
+      const t = mkTex(cv, 14, 14);
+      const res = { map: t, bump: t };
+      this._paintFinishTexCache[kind] = res;
+      return res;
+    }
+
+    if (kind === "patina") {
+      const cv = document.createElement("canvas"); cv.width = 128; cv.height = 128;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = "#e2dfd6"; ctx.fillRect(0, 0, 128, 128);
+      for (let i = 0; i < 160; i++) {
+        const rx = (i * 59) % 128, ry = (i * 97) % 128, rr = 2 + ((i * 13) % 12);
+        ctx.fillStyle = (i % 5 === 0) ? "rgba(130, 66, 32, 0.30)" : "rgba(165, 160, 148, 0.18)";
+        ctx.beginPath(); ctx.arc(rx, ry, rr, 0, Math.PI * 2); ctx.fill();
+      }
+      for (let i = 0; i < 32; i++) {
+        const sx = (i * 71) % 128, sy = (i * 43) % 128;
+        ctx.fillStyle = "rgba(110, 52, 24, 0.36)";
+        ctx.fillRect(sx, sy, 1 + (i % 2), 8 + ((i * 11) % 22));
+      }
+      const t = mkTex(cv, 3, 3);
+      const res = { map: t, bump: t };
+      this._paintFinishTexCache[kind] = res;
+      return res;
+    }
+
+    return null;
+  },
+
   // Batch static direct-child opaque meshes of a vehicle chassis by exact material instance.
   // Cuts ~60-150 draw calls per vehicle down to ~10-20 with zero visual or animation change!
   _optimizeStaticChassis(chassis, skipSet) {
@@ -2096,13 +2243,18 @@ KK.VehicleBuilder = {
     const armW = isFem ? 0.12 : 0.15;
     // Avatar faces +Z: +X is Character LEFT, -X is Character RIGHT!
     const armL = makeLimb(torsoPiv, armW, 0.56, armW + 0.01, matShirt,  shoulderX, 0.56);
-    const armR = makeLimb(torsoPiv, armW, 0.56, armW + 0.01, matShirt, -shoulderX, 0.56);
+    const armR = new THREE.Group(); armR.position.set(-shoulderX, 0.56, 0); torsoPiv.add(armR);
+    const armRUpper = new THREE.Mesh(new THREE.BoxGeometry(armW, 0.28, armW + 0.01), matShirt);
+    armRUpper.position.y = -0.14; armRUpper.castShadow = true; armR.add(armRUpper);
+    const elbowR = new THREE.Group(); elbowR.position.y = -0.28; armR.add(elbowR);
+    const armRFore = new THREE.Mesh(new THREE.BoxGeometry(armW * 0.94, 0.28, armW), matShirt);
+    armRFore.position.y = -0.14; armRFore.castShadow = true; elbowR.add(armRFore);
     armL.rotation.order = "YXZ";
     armR.rotation.order = "YXZ";
     // Hands
     const handGeo = new THREE.BoxGeometry(armW * 0.9, 0.11, armW * 0.9);
     const handL = new THREE.Mesh(handGeo, matSkin); handL.position.y = -0.58; armL.add(handL);
-    const handR = new THREE.Mesh(handGeo, matSkin); handR.position.y = -0.58; armR.add(handR);
+    const handR = new THREE.Mesh(handGeo, matSkin); handR.position.y = -0.30; elbowR.add(handR);
 
     const legX = isFem ? 0.13 : 0.14;
     const legW = isFem ? 0.15 : 0.18;
@@ -2120,13 +2272,15 @@ KK.VehicleBuilder = {
 
     // v19.6 3D PARACHUTE HARNESS PACK + INFLATABLE CANOPY & SHROUD LINES (Hidden until mid-air bailout!)
     const paraPack = new THREE.Group();
-    const matPack  = new THREE.MeshStandardMaterial({ color: 0x3b4834, roughness: 0.85 });
-    const matStrap = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.90 });
-    const packBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.16), matPack);
-    packBox.position.set(0, 0.36, -0.22); paraPack.add(packBox);
-    for (const sx of [-0.13, 0.13]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.26), matStrap);
-      strap.position.set(sx, 0.36, -0.02); paraPack.add(strap);
+    if (!(opts && opts.isNpc)) {
+      const matPack  = new THREE.MeshStandardMaterial({ color: 0x3b4834, roughness: 0.85 });
+      const matStrap = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.90 });
+      const packBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.16), matPack);
+      packBox.position.set(0, 0.36, -0.22); paraPack.add(packBox);
+      for (const sx of [-0.13, 0.13]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.26), matStrap);
+        strap.position.set(sx, 0.36, -0.02); paraPack.add(strap);
+      }
     }
     paraPack.visible = false;
     torsoPiv.add(paraPack);
@@ -2195,7 +2349,7 @@ KK.VehicleBuilder = {
 
     const builderRef = this;
     root.userData = {
-      bodyGrp, pelvis, torsoPiv, headPiv, armL, armR, legL, legR,
+      bodyGrp, pelvis, torsoPiv, headPiv, armL, armR, elbowR, legL, legR,
       heldCrate, wrench, weaponMount, tag, paraPack, parachuteCanopy, thermalMats,
       recoilKick: 0, muzzleTimer: 0, ejectTimer: 0,
       setEquippedWeapon(wid) {
@@ -2591,6 +2745,7 @@ KK.VehicleBuilder = {
         }
 
         // Optional remote/local emote pose override
+        elbowR.rotation.set(0, 0, 0);
         if (ex.emote && (ex.emoteTimer === undefined || ex.emoteTimer > 0)) {
           const tE = now * 12.0;
           if (ex.emote === "wave") {
@@ -2598,18 +2753,28 @@ KK.VehicleBuilder = {
             torsoPiv.rotation.z = -0.08 + Math.sin(tE * 0.8) * 0.05;
             headPiv.rotation.z = 0.10;
           } else if (ex.emote === "salute") {
-            armR.rotation.set(-2.45, -0.42, -0.28);
-            torsoPiv.rotation.x = -0.04;
+            // Crisp bent-elbow military forehead salute (elbow out to right, hand snaps right to right brow!)
+            armR.rotation.set(-0.32, 0.0, -1.65);
+            elbowR.rotation.set(0.0, 0.0, -2.35);
+            armL.rotation.set(0.04, 0.0, -0.04);
+            torsoPiv.rotation.x = -0.03;
           } else if (ex.emote === "squat") {
             pelvis.position.y = 0.42;
             legL.rotation.x = -1.08; legR.rotation.x = -1.08;
             armL.rotation.x = -0.55; armR.rotation.x = -0.55;
           } else if (ex.emote === "dance") {
-            pelvis.position.y = 0.78 + Math.abs(Math.sin(tE * 1.05)) * 0.20;
-            armL.rotation.set(-1.55 + Math.sin(tE * 1.1) * 0.85, 0, -0.35 - Math.cos(tE * 1.1) * 0.30);
-            armR.rotation.set(-1.55 - Math.sin(tE * 1.1) * 0.85, 0,  0.35 + Math.cos(tE * 1.1) * 0.30);
-            torsoPiv.rotation.y = Math.sin(tE * 1.1) * 0.28;
-            torsoPiv.rotation.z = Math.cos(tE * 1.1) * 0.14;
+            // ICONIC MOSCOW MOSCOW (KAZACHOK COSSACK SQUAT-KICK DANCE! ~130 BPM) — Multiplayer Synced!
+            const beat = tE * 0.56;
+            const kick = Math.sin(beat);
+            const hop  = Math.abs(Math.sin(beat));
+            pelvis.position.y = 0.48 + hop * 0.13;
+            legL.rotation.x = kick > 0 ? (-0.65 - kick * 0.78) : -0.68;
+            legR.rotation.x = kick < 0 ? (-0.65 + kick * 0.78) : -0.68;
+            armL.rotation.set(-1.08 + hop * 0.08, 0,  0.42);
+            armR.rotation.set(-1.08 + hop * 0.08, 0, -0.42);
+            torsoPiv.rotation.x = 0.08 - hop * 0.05;
+            torsoPiv.rotation.y = kick * 0.22;
+            torsoPiv.rotation.z = -kick * 0.08;
           } else if (ex.emote === "kick") {
             const kArc = Math.sin(Math.min(1, (0.78 - (ex.emoteTimer || 0.35)) / 0.36) * Math.PI);
             legR.rotation.x = -kArc * 1.55;
@@ -2639,7 +2804,13 @@ KK.VehicleBuilder = {
     const mudBrownColor = new THREE.Color(0x523b26);
     const snowWhiteColor = new THREE.Color(0xeef6ff);
 
-    const matPaint = new THREE.MeshStandardMaterial({ color: basePaintColor.clone(), roughness: 0.36, metalness: 0.12 });
+    const _usePhysicalPaint = !!(isLocal || (vState && vState.paintFinish));
+    const matPaint = _usePhysicalPaint
+      ? new THREE.MeshPhysicalMaterial({
+          color: basePaintColor.clone(), roughness: 0.36, metalness: 0.12,
+          clearcoat: 0.65, clearcoatRoughness: 0.12, envMap: this._getPaintEnvMap(), envMapIntensity: 0.95
+        })
+      : new THREE.MeshStandardMaterial({ color: basePaintColor.clone(), roughness: 0.36, metalness: 0.12 });
     const matTrim = new THREE.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.78, metalness: 0.14 });
     const matRubber = new THREE.MeshStandardMaterial({ color: 0x191c20, roughness: 0.94, metalness: 0.04 });
     const matCarbon = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.38, metalness: 0.32 });
@@ -12324,29 +12495,50 @@ KK.VehicleBuilder = {
       if (!chassis.userData.extraShellMats) chassis.userData.extraShellMats = [];
       chassis.userData.extraShellMats.push(matCamo, matGlacis, matSkirt, matInsig, matArmorDk, matNERA, matSteel, matRubber);
 
-      // 2. LOW-SLUNG SLEEK FRONT-ENGINE STEALTH HULL (8.10m Long x 3.90m Wide!)
+      // 2. LOW-SLUNG SLEEK FRONT-ENGINE STEALTH HULL (8.10m Long x 3.90m Wide w/ REAL RECESSED ENGINE BAY!)
       const hullShape = new THREE.Shape();
       hullShape.moveTo(-4.02, 0.76);
       hullShape.lineTo(3.38, 0.74);
       hullShape.lineTo(4.08, 1.18);  // razor-sharp front beak
-      hullShape.lineTo(1.72, 1.66);  // shallow-angled front-engine stealth glacis
+      hullShape.lineTo(3.74, 1.25);  // front lip ahead of engine bay
+      hullShape.lineTo(3.60, 0.84);  // front engine-bay inner wall
+      hullShape.lineTo(1.80, 0.84);  // recessed engine-bay floor
+      hullShape.lineTo(1.72, 1.66);  // armored firewall behind engine bay
       hullShape.lineTo(-3.72, 1.66); // low sleek rear capsule deck
       hullShape.lineTo(-4.04, 1.24); // angled rear armored hull plate
       hullShape.closePath();
       chassis.add(this._extrudeSideProfile(hullShape, 2.54, matCamo, 0.03, 0.04));
 
-      // v17.0 140A4 ANGLED UFP GLACIS HOOD (Matches exact 0.20 rad UFP slope + reveals massive V12 Powerpack!)
+      // Left & Right Armored Engine-Bay Side Cheek Walls (keep outer glacis silhouette seamless while center 2.06m is deeply recessed!)
+      const cheekShape = new THREE.Shape();
+      cheekShape.moveTo(1.72, 0.84);
+      cheekShape.lineTo(3.74, 0.84);
+      cheekShape.lineTo(3.74, 1.25);
+      cheekShape.lineTo(1.72, 1.66);
+      cheekShape.closePath();
+      for (const sx of [-1, 1]) {
+        const cheek = this._extrudeSideProfile(cheekShape, 0.24, matCamo, 0.01, 0.01);
+        cheek.position.x = sx * 1.15;
+        chassis.add(cheek);
+      }
+      // Dark gunmetal recessed engine-bay floor & inner firewall liner
+      const bayFloor = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.06, 1.84), matArmorDk);
+      bayFloor.position.set(0, 0.85, 2.70); chassis.add(bayFloor);
+      const bayFirewall = new THREE.Mesh(new THREE.BoxGeometry(2.04, 0.78, 0.08), matArmorDk);
+      bayFirewall.position.set(0, 1.24, 1.78); chassis.add(bayFirewall);
+
+      // v17.0 140A4 ANGLED UFP GLACIS HOOD (Matches exact 0.20 rad UFP slope + reveals recessed V12 Powerpack!)
       hoodPivot.position.set(0, 1.66, 1.72);
       hoodPivot.rotation.x = 0.20;
-      const glacisPlate = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.08, 2.42), matGlacis);
-      glacisPlate.position.set(0, 0.02, 1.20);
+      const glacisPlate = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.08, 2.12), matGlacis);
+      glacisPlate.position.set(0, 0.02, 1.04);
       glacisPlate.castShadow = true;
       hoodPivot.add(glacisPlate);
 
       const ppGrp = new THREE.Group();
-      ppGrp.position.set(0, 0.94, 2.30);
-      ppGrp.rotation.x = 0.16;
-      ppGrp.scale.set(0.84, 0.84, 0.84);
+      ppGrp.position.set(0, 0.96, 2.42);
+      ppGrp.rotation.x = 0.18;
+      ppGrp.scale.set(0.76, 0.76, 0.76);
       const ppMatBlk   = new THREE.MeshStandardMaterial({ color: 0x242a30, roughness: 0.55, metalness: 0.65 });
       const ppMatAlum  = new THREE.MeshStandardMaterial({ color: 0xaab4be, roughness: 0.28, metalness: 0.85 });
       const ppMatBrass = new THREE.MeshStandardMaterial({ color: 0xc8963e, roughness: 0.32, metalness: 0.78 });
@@ -13012,14 +13204,14 @@ KK.VehicleBuilder = {
 
         const ring = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.58, 0.20, 8), matArmorDk);
         ring.position.set(0, 0.10, 0); btrTurretPivot.add(ring);
-        // 3-panel angled gunner shield rotating with cupola
+        // 3-panel angled gunner shield rotating with cupola (side wings swept BACKWARD to wrap around the gunner!)
         const shCenter = new THREE.Mesh(new THREE.BoxGeometry(0.66, 0.58, 0.07), matCamo);
-        shCenter.position.set(0, 0.44, 0.48); shCenter.rotation.x = -0.14; btrTurretPivot.add(shCenter);
+        shCenter.position.set(0, 0.44, 0.48); shCenter.rotation.x = -0.16; btrTurretPivot.add(shCenter);
         const shGlass = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.16, 0.09), matGlass);
-        shGlass.position.set(0, 0.54, 0.47); shGlass.rotation.x = -0.14; btrTurretPivot.add(shGlass);
+        shGlass.position.set(0, 0.54, 0.47); shGlass.rotation.x = -0.16; btrTurretPivot.add(shGlass);
         for (const sx of [-1, 1]) {
-          const wing = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.54, 0.065), matCamo);
-          wing.position.set(sx * 0.48, 0.42, 0.28); wing.rotation.y = -sx * 0.68; btrTurretPivot.add(wing);
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.56, 0.065), matCamo);
+          wing.position.set(sx * 0.48, 0.43, 0.31); wing.rotation.y = sx * 0.76; btrTurretPivot.add(wing);
         }
         const hatchLid = new THREE.Mesh(new THREE.CylinderGeometry(0.44, 0.44, 0.06, 8), matArmorDk);
         hatchLid.position.set(0, 0.52, -0.52); hatchLid.rotation.x = 1.35; btrTurretPivot.add(hatchLid);
@@ -16172,15 +16364,12 @@ KK.VehicleBuilder = {
     let spotL = null, spotR = null, ledSpot = null, remoteHeadLight = null;
     if (!isStaticProp) {
       if (isLocal) {
-        spotL = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
-        spotL.position.set(-hlSpread, hlY + 0.12, hlZ + 0.2);
-        spotL.target.position.set(-hlSpread, -1.4, hlZ + 28);
+        // v25.5 PERF: Single unified wide-beam headlight SpotLight (saves 1 full SpotLight pass in every scene shader!)
+        spotL = new THREE.SpotLight(0xfff4d6, 0, 118, Math.PI / 3.3, 0.52, 1.05);
+        spotL.position.set(0, hlY + 0.14, hlZ + 0.25);
+        spotL.target.position.set(0, -1.35, hlZ + 30);
         chassis.add(spotL); chassis.add(spotL.target);
-
-        spotR = new THREE.SpotLight(0xfff4d6, 0, 105, Math.PI / 4.0, 0.48, 1.1);
-        spotR.position.set(hlSpread, hlY + 0.12, hlZ + 0.2);
-        spotR.target.position.set(hlSpread, -1.4, hlZ + 28);
-        chassis.add(spotR); chassis.add(spotR.target);
+        spotR = null;
 
         if (isTurretSearchlight) {
           const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
@@ -16520,8 +16709,14 @@ KK.VehicleBuilder = {
       addXPart("radiator",    new THREE.BoxGeometry(L.radW, L.radH, 0.14),   0, L.radY, L.radZ);
       addXPart("intercooler", new THREE.BoxGeometry(L.icW,  L.icH,  0.12),   0, L.icY,  L.icZ);
       addXPart("gearbox",     new THREE.BoxGeometry(Math.min(0.48, L.engW * 0.72), Math.min(0.36, L.engH * 0.68), L.gbL), 0, Math.max(0.36, L.engY - 0.12), L.gbZ);
-      addXPart("transfer",    new THREE.BoxGeometry(Math.min(0.46, L.engW * 0.68), Math.min(0.32, L.engH * 0.60), L.tfL), 0, Math.max(0.34, L.engY - 0.16), L.tfZ);
-      addXPart("driveshaft",  new THREE.CylinderGeometry(0.065, 0.065, L.dsLen, 8), 0, L.dsY, L.dsZ, Math.PI / 2);
+      const isTwoWheel = (spec.driveType === "RWD" || spec.driveType === "FWD");
+      if (!isTwoWheel) {
+        addXPart("transfer",  new THREE.BoxGeometry(Math.min(0.46, L.engW * 0.68), Math.min(0.32, L.engH * 0.60), L.tfL), 0, Math.max(0.34, L.engY - 0.16), L.tfZ);
+      }
+      const hasLongDriveshaft = !(spec.driveType === "FWD" || (spec.driveType === "RWD" && L.isRearEng));
+      if (hasLongDriveshaft) {
+        addXPart("driveshaft", new THREE.CylinderGeometry(0.065, 0.065, L.dsLen, 8), 0, L.dsY, L.dsZ, Math.PI / 2);
+      }
       addXPart("tieRods",     new THREE.BoxGeometry(spec.bodyWidth * 0.84, 0.09, 0.09), 0, L.axleY, L.frontWz);
       addXPart("crankshaft",  new THREE.CylinderGeometry(0.075, 0.075, Math.max(0.46, L.engL * 0.88), 8), 0, L.engY - 0.12, L.engZ, Math.PI / 2);
       addXPart("rearAxle",    new THREE.CylinderGeometry(0.055, 0.055, spec.bodyWidth * 0.86, 8), 0, L.axleY + 0.02, L.rearWz, 0, Math.PI / 2);
@@ -17033,10 +17228,82 @@ KK.VehicleBuilder = {
       matPaint, matTire, matDirtOverlay, matHeadlight, matTaillight, matBlinker, matReverse, matLedStrip,
       snorkelGroup, bullbarGroup, lightbarGroup, spotL, spotR, ledSpot, remoteHeadLight, hlGlows, ledGlow, flameMesh,
       hoodOpenTarget: 0, hoodOpenCurrent: 0, baseColor: basePaintColor, _baseRimColor: matRim.color.clone(),
+      paintFinish: (vState && vState.paintFinish) ? vState.paintFinish : "gloss",
+      _paintBaseRoughness: matPaint.roughness,
+      _paintBaseClearcoat: matPaint.clearcoat || 0,
+
+      applyPaintFinish(finishId) {
+        if (!matPaint.isMeshPhysicalMaterial && (!finishId || finishId === "gloss")) return;
+        const finishes = KK.PAINT_FINISHES || {};
+        const f = finishes[finishId] || finishes.gloss || {
+          id: "gloss", roughness: 0.16, metalness: 0.16, clearcoat: 0.85, clearcoatRoughness: 0.10, envMapIntensity: 0.95
+        };
+        this.paintFinish = f.id || "gloss";
+        this._paintBaseRoughness = f.roughness;
+        this._paintBaseClearcoat = f.clearcoat || 0;
+
+        // Skip envMap entirely on matte/patina finishes so the GPU disables #define USE_ENVMAP
+        const wantsEnv = (typeof f.envMapIntensity === "number" ? f.envMapIntensity : 1.0) > 0.35;
+        const nextEnv = wantsEnv ? KK.VehicleBuilder._getPaintEnvMap() : null;
+        const texPack = f.texture ? KK.VehicleBuilder._getPaintFinishTex(f.texture) : null;
+        const nextMap = texPack ? texPack.map : null;
+        const nextBump = texPack ? texPack.bump : null;
+
+        const applyToMat = (m) => {
+          if (!m) return;
+          let needRecompile = false;
+          m.roughness = f.roughness;
+          m.metalness = f.metalness;
+          if ("clearcoat" in m) {
+            const hadCC = m.clearcoat > 0;
+            const nextCC = f.clearcoat || 0;
+            m.clearcoat = nextCC;
+            m.clearcoatRoughness = (typeof f.clearcoatRoughness === "number") ? f.clearcoatRoughness : 0.15;
+            if (hadCC !== (nextCC > 0)) needRecompile = true;
+          }
+          if ("sheen" in m) {
+            // Three.js r128 uses m.sheen as THREE.Color | null (not a float!)
+            const hadSheen = !!m.sheen;
+            if (f.sheen) {
+              const hsl = KK.VehicleBuilder._paintHslTmp;
+              this.baseColor.getHSL(hsl);
+              const shiftH = (hsl.h + 0.32) % 1.0;
+              if (!m.sheen || !m.sheen.isColor) m.sheen = new THREE.Color();
+              m.sheen.setHSL(shiftH, Math.max(0.75, hsl.s), Math.min(0.78, Math.max(0.48, hsl.l + 0.15)));
+              if (!hadSheen) needRecompile = true;
+            } else if (m.sheen !== null) {
+              m.sheen = null;
+              if (hadSheen) needRecompile = true;
+            }
+          }
+          if (m.envMap !== nextEnv) {
+            m.envMap = nextEnv;
+            needRecompile = true;
+          }
+          m.envMapIntensity = wantsEnv ? (typeof f.envMapIntensity === "number" ? f.envMapIntensity : 1.0) : 0.0;
+          if (m.map !== nextMap || m.bumpMap !== nextBump) {
+            m.map = nextMap;
+            m.bumpMap = nextBump;
+            needRecompile = true;
+          }
+          m.bumpScale = (nextBump && typeof f.bumpScale === "number") ? f.bumpScale : 0.0;
+          if (needRecompile) m.needsUpdate = true;
+        };
+
+        applyToMat(matPaint);
+        if (chassis.userData && Array.isArray(chassis.userData.extraShellMats)) {
+          for (let i = 0; i < chassis.userData.extraShellMats.length; i++) {
+            const em = chassis.userData.extraShellMats[i];
+            if (em && em.isMeshPhysicalMaterial) applyToMat(em);
+          }
+        }
+      },
 
       applyUpgrades(state) {
         if (!state) return;
         this.baseColor.set(state.paintColor || spec.color);
+        if (state.paintFinish) this.applyPaintFinish(state.paintFinish);
+        else if (this.paintFinish) this.applyPaintFinish(this.paintFinish);
         const stw = state.stowedUpgrades || {};
         snorkelGroup.visible = !!state.upgrades.snorkel && !stw.snorkel;
         bullbarGroup.visible = !!state.upgrades.bullbar && !stw.bullbar;
@@ -17255,8 +17522,12 @@ KK.VehicleBuilder = {
         const snow = Math.max(0, Math.min(1, state.snowLevel || 0));
         const snowMix = (dirt + snow > 0.001) ? (snow / (dirt + snow)) : 0;
         matPaint.color.copy(this.baseColor).lerp(mudBrownColor, dirt * 0.46).lerp(snowWhiteColor, snow * 0.65);
-        const baseGlossR = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "porsche_dakar" || vehicleId === "wrx" || vehicleId === "evo" || vehicleId === "fortuner" || vehicleId === "hilux" || vehicleId === "patrol_y61" || vehicleId === "lc100" || vehicleId === "rangerover" || vehicleId === "jimny" || vehicleId === "dacia_sandero" || vehicleId === "nsx_typer" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0.15 : 0.36;
+        const baseGlossR = (typeof this._paintBaseRoughness === "number") ? this._paintBaseRoughness : 0.22;
         matPaint.roughness = Math.min(0.96, baseGlossR + dirt * 0.68 + snow * 0.52);
+        if ("clearcoat" in matPaint && this._paintBaseClearcoat > 0) {
+          // Keep >= 0.01 when clearcoat is active so Three.js r128 never flips #define CLEARCOAT mid-drive
+          matPaint.clearcoat = Math.max(0.01, this._paintBaseClearcoat * Math.max(0, 1 - dirt * 0.85 - snow * 0.75));
+        }
         matTire.color.copy(cleanTireColor).lerp(mudBrownColor, dirt * 0.72).lerp(snowWhiteColor, snow * 0.76);
         if (matRim && this._baseRimColor) matRim.color.copy(this._baseRimColor).lerp(mudBrownColor, dirt * 0.55).lerp(snowWhiteColor, snow * 0.68);
         const coatMax = Math.max(dirt, snow);
