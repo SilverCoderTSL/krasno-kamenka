@@ -386,8 +386,16 @@ KK.AudioEngine = class AudioEngine {
     this.gritDepth.connect(this.growlOsc.frequency);
     this.gritSrc.start();
 
+    // Pre-build custom PeriodicWave harmonic profiles once (0 GC at runtime!)
+    this._initEngineWaves();
+
+    // Throttle-driven pre-shaper saturation drive (smooth at cruise, snarling bark at WOT!)
+    this.engDrive = this.ctx.createGain();
+    this.engDrive.gain.value = 0.62;
+
     this.engShaper = this.ctx.createWaveShaper();
     this.engShaper.curve = this._makeWarmSaturation(5);
+    this.engShaper.oversample = "2x";
 
     this.engFilter = this.ctx.createBiquadFilter();
     this.engFilter.type = "lowpass";
@@ -429,11 +437,12 @@ KK.AudioEngine = class AudioEngine {
     this.engGain = this.ctx.createGain();
     this.engGain.gain.value = 0.0;
 
-    this.subOsc.connect(this.subGain); this.subGain.connect(this.engShaper);
-    this.bodyOsc.connect(this.bodyGain); this.bodyGain.connect(this.engShaper);
-    this.growlOsc.connect(this.growlGain); this.growlGain.connect(this.engShaper);
-    this.overtoneOsc.connect(this.overtoneGain); this.overtoneGain.connect(this.engShaper);
-    this.bankOsc.connect(this.bankGain); this.bankGain.connect(this.engShaper);
+    this.subOsc.connect(this.subGain); this.subGain.connect(this.engDrive);
+    this.bodyOsc.connect(this.bodyGain); this.bodyGain.connect(this.engDrive);
+    this.growlOsc.connect(this.growlGain); this.growlGain.connect(this.engDrive);
+    this.overtoneOsc.connect(this.overtoneGain); this.overtoneGain.connect(this.engDrive);
+    this.bankOsc.connect(this.bankGain); this.bankGain.connect(this.engDrive);
+    this.engDrive.connect(this.engShaper);
     this.engShaper.connect(this.engFilter);
     this.engFilter.connect(this.engFormant);
     this.engFormant.connect(this.engFormant2);
@@ -458,6 +467,35 @@ KK.AudioEngine = class AudioEngine {
     this.pipeLP.connect(this.pipeWet);
     this.pipeWet.connect(this.engineBus);
     this.pipeWet.connect(this.exhaustEchoSend);
+
+    // Short 45ms Procedural Steel Exhaust / Muffler Cabinet IR Convolver (kills sterile synth buzz, 0 GC!)
+    if (typeof this.ctx.createConvolver === "function") {
+      const cabSr = this.ctx.sampleRate;
+      const cabLen = Math.max(256, Math.floor(cabSr * 0.045));
+      const cabBuf = this.ctx.createBuffer(1, cabLen, cabSr);
+      const cabData = cabBuf.getChannelData(0);
+      let cabLp = 0;
+      for (let i = 0; i < cabLen; i++) {
+        const tSec = i / cabSr;
+        const decay = Math.exp(-tSec * 72.0);
+        // Subtle muffler chamber early reflections at ~3.5ms, 8.5ms, 15ms
+        const chamber = (i === Math.floor(cabSr * 0.0035) ? 0.34 : 0)
+                      + (i === Math.floor(cabSr * 0.0085) ? -0.24 : 0)
+                      + (i === Math.floor(cabSr * 0.0150) ? 0.16 : 0);
+        const raw = (Math.random() * 2 - 1) * decay * 0.65 + chamber;
+        cabLp += 0.24 * (raw - cabLp);
+        cabData[i] = cabLp;
+      }
+      cabData[0] = 0.62;
+      this.exhaustCab = this.ctx.createConvolver();
+      this.exhaustCab.buffer = cabBuf;
+      this.exhaustCabWet = this.ctx.createGain();
+      this.exhaustCabWet.gain.value = 0.42;
+      this.engGain.connect(this.exhaustCab);
+      this.exhaustCab.connect(this.exhaustCabWet);
+      this.exhaustCabWet.connect(this.engineBus);
+      this.exhaustCabWet.connect(this.exhaustEchoSend);
+    }
 
     this.engGain.connect(this.engineBus);
     this.engGain.connect(this.exhaustEchoSend);
@@ -4032,6 +4070,42 @@ KK.AudioEngine = class AudioEngine {
     }
   }
 
+  _initEngineWaves() {
+    this._engWaves = {};
+    if (!this.ctx || typeof this.ctx.createPeriodicWave !== "function") return;
+    const build = (harmonics, phaseSkew = 0) => {
+      const len = harmonics.length + 1;
+      const real = new Float32Array(len);
+      const imag = new Float32Array(len);
+      for (let i = 0; i < harmonics.length; i++) {
+        const amp = harmonics[i];
+        const ph = phaseSkew * (i + 1);
+        imag[i + 1] = amp * Math.cos(ph);
+        real[i + 1] = amp * Math.sin(ph);
+      }
+      return this.ctx.createPeriodicWave(real, imag, { disableNormalization: false });
+    };
+    // Bespoke harmonic spectra (replaces uniform sawtooth/square buzz with authentic firing-order overtones)
+    this._engWaves.v8_crossplane = build([1.00, 0.72, 0.44, 0.56, 0.34, 0.20, 0.16, 0.11, 0.07, 0.04], 0.18);
+    this._engWaves.v10_exotic    = build([0.88, 0.54, 0.76, 0.38, 0.62, 0.28, 0.40, 0.22, 0.16, 0.12, 0.08], 0.08);
+    this._engWaves.i6_v12_howl   = build([1.00, 0.48, 0.78, 0.26, 0.42, 0.54, 0.20, 0.18, 0.24, 0.10, 0.08], 0.05);
+    this._engWaves.flat6_gt3     = build([0.82, 0.52, 0.74, 0.40, 0.50, 0.46, 0.34, 0.22, 0.16, 0.11], 0.12);
+    this._engWaves.boxer_uel     = build([1.00, 0.86, 0.42, 0.48, 0.22, 0.24, 0.12, 0.09, 0.05], 0.42);
+    this._engWaves.i4_sport      = build([1.00, 0.68, 0.46, 0.34, 0.22, 0.15, 0.10, 0.07, 0.04], 0.10);
+    this._engWaves.diesel_knock  = build([1.00, 0.58, 0.30, 0.28, 0.42, 0.46, 0.36, 0.26, 0.16, 0.09], 0.24);
+  }
+
+  _resolveEngineWaveKey(engSpec, ch) {
+    const id = (engSpec && engSpec.id) || "";
+    if (id === "toro_v10") return "v10_exotic";
+    if (id === "toro_v12" || id === "toyota_2jz" || id === "nissan_tb48" || id === "hokura_c30a" || id === "nissan_vr38" || id === "d12a_v12" || id === "v84ms_v12" || id === "cat_c13_711") return "i6_v12_howl";
+    if (id === "porsche_f6_tt") return "flat6_gt3";
+    if (id === "subaru_ej257" || (engSpec && engSpec.isBoxer)) return "boxer_uel";
+    if (id === "rover_ajv8" || id === "toyota_1vd" || id === "toyota_g40e" || (engSpec && engSpec.isHybridV8) || id === "detroit_65v8" || id === "kamaz_740" || id === "kamaz_7403") return "v8_crossplane";
+    if (engSpec && engSpec.fuelType === "diesel") return "diesel_knock";
+    return "i4_sport";
+  }
+
   _applyEngineVoice(engSpec, vehicleId = "") {
     if (!engSpec || !this.started) return;
     const voiceKey = engSpec.id + "|" + (vehicleId || "");
@@ -4040,8 +4114,17 @@ KK.AudioEngine = class AudioEngine {
     const ch = this._getEngineCharacter(engSpec, vehicleId);
     this._curEngChar = ch;
     this.subOsc.type = ch.subWave;
-    this.bodyOsc.type = ch.bodyWave;
-    this.growlOsc.type = ch.growlWave;
+    const waveKey = this._resolveEngineWaveKey(engSpec, ch);
+    const customWave = this._engWaves && this._engWaves[waveKey];
+    if (customWave && typeof this.bodyOsc.setPeriodicWave === "function") {
+      this.bodyOsc.setPeriodicWave(customWave);
+      this.growlOsc.setPeriodicWave(customWave);
+      if (this.bankOsc) this.bankOsc.setPeriodicWave(customWave);
+    } else {
+      this.bodyOsc.type = ch.bodyWave;
+      this.growlOsc.type = ch.growlWave;
+      if (this.bankOsc) this.bankOsc.type = ch.bodyWave;
+    }
     if (this.overtoneOsc) this.overtoneOsc.type = ch.overtoneWave;
     if (this.wobbleOsc) this.wobbleOsc.type = ch.wobbleWave || "sine";
     this.subGain.gain.value = ch.subLvl;
@@ -4138,15 +4221,27 @@ KK.AudioEngine = class AudioEngine {
         this.overtoneGain.gain.setTargetAtTime(ch.overtoneLvl * (0.34 + rpmNorm * 0.68 + throttle * 0.55 + vtecKick * 1.15), t, 0.035);
       }
 
-      // Tuned Steel Exhaust-Pipe Acoustic Tube Comb Resonator (depth + metallic pipe body!)
+      // Throttle-driven pre-shaper saturation drive (smooth at cruise, raw harmonic bark under WOT load!)
+      const preDrive = 0.50 + torqueLoad * 1.38 + rpmNorm * 0.24 + (isOverrun ? 0.22 : 0);
+      if (this.engDrive) {
+        this.engDrive.gain.setTargetAtTime(preDrive, t, 0.032);
+      }
+      const driveGainComp = 1.0 / (0.76 + preDrive * 0.24);
+
+      // Tuned Steel Exhaust-Pipe Acoustic Tube Comb Resonator + 45ms Exhaust Cabinet IR!
       if (this.pipeDelay && this.pipeFb && this.pipeLP && this.pipeWet) {
         const deepPipe = !!(ch.popDeep || (engSpec && engSpec.fuelType === "diesel") || (ch.formantBase && ch.formantBase < 260));
         const baseDelay = deepPipe ? 0.0092 : 0.0058;
         const pipeT = Math.max(0.0038, baseDelay - rpmNorm * 0.0020 + Math.sin(this.combDriftPhase * 0.9) * 0.00025);
         this.pipeDelay.delayTime.setTargetAtTime(pipeT, t, 0.05);
-        this.pipeFb.gain.setTargetAtTime(0.36 + throttle * 0.14 + (isOverrun ? 0.12 : 0), t, 0.05);
+        this.pipeFb.gain.setTargetAtTime(0.34 + throttle * 0.13 + (isOverrun ? 0.11 : 0), t, 0.05);
         this.pipeLP.frequency.setTargetAtTime(deepPipe ? (880 + rpmNorm * 720) : (1250 + rpmNorm * 1150), t, 0.05);
-        this.pipeWet.gain.setTargetAtTime((0.36 + torqueLoad * 0.24 + (isOverrun ? 0.18 : 0)) * (inCockpit ? 0.72 : 1.0), t, 0.05);
+        const pipeScale = this.exhaustCabWet ? 0.68 : 1.0;
+        this.pipeWet.gain.setTargetAtTime((0.36 + torqueLoad * 0.24 + (isOverrun ? 0.18 : 0)) * pipeScale * (inCockpit ? 0.72 : 1.0), t, 0.05);
+      }
+      if (this.exhaustCabWet) {
+        const cabWet = (0.36 + torqueLoad * 0.16 + (isOverrun ? 0.14 : 0)) * (inCockpit ? 0.76 : 1.0);
+        this.exhaustCabWet.gain.setTargetAtTime(cabWet, t, 0.05);
       }
 
       if (this.throatEQ) {
@@ -4208,7 +4303,7 @@ KK.AudioEngine = class AudioEngine {
       const highRoarBoost = (ch.highRpmRoar || 0) * Math.pow(Math.max(0, rpmNorm - 0.22) / 0.78, 1.32) * (0.45 + 0.55 * throttle) + vtecKick * 0.36;
       const gainBoost = (ch.gainBoost || 1.0) + highRoarBoost;
       const cockpitEngDamp = inCockpit ? 0.72 : 1.0;
-      this.engGain.gain.setTargetAtTime((0.17 + throttle * 0.17 + rpmNorm * 0.09) * gainBoost * volScale * cockpitEngDamp * limiterMult * misfireMult, t, limiterNow ? 0.008 : 0.035);
+      this.engGain.gain.setTargetAtTime((0.17 + throttle * 0.17 + rpmNorm * 0.09) * gainBoost * driveGainComp * volScale * cockpitEngDamp * limiterMult * misfireMult, t, limiterNow ? 0.008 : 0.035);
 
       if (this.exhaustEchoSend && this.echoDelayL && this.echoDelayR && this.echoFbL && this.echoFbR) {
         const engEcho = (ch.echoSend !== undefined) ? ch.echoSend : 0.40;
@@ -4229,9 +4324,16 @@ KK.AudioEngine = class AudioEngine {
         if (this.echoLP) this.echoLP.frequency.setTargetAtTime(isTunnel ? 2350 : (isCity ? 1850 : 1450), t, 0.12);
       }
 
-      if (ch.wobbleHz > 0) {
-        this.wobbleOsc.frequency.setTargetAtTime(ch.wobbleHz * (0.58 + rpmNorm * 1.45), t, 0.05);
-        this.wobbleDepth.gain.setTargetAtTime(ch.wobbleAmt * (1.0 - rpmNorm * 0.26), t, 0.05);
+      if (ch.wobbleHz > 0 && ch.wobbleAmt > 0) {
+        // Lock firing-order lope directly to crankshaft RPM (eliminates artificial tremolo!)
+        const crankHz = Math.max(8, rpm / 60);
+        const lopeOrder = (engSpec.id === "subaru_ej257" || engSpec.isBoxer)
+          ? 1.0
+          : (engSpec.id === "renault_09t" ? 0.75 : 0.5);
+        this.wobbleOsc.frequency.setTargetAtTime(Math.min(95, crankHz * lopeOrder), t, 0.035);
+        // Taper individual pulse separation smoothly as RPM climbs into a continuous roar
+        const lopeTaper = Math.max(0.18, 1.0 - rpmNorm * 0.72) * (1.0 + idleLope * 0.22);
+        this.wobbleDepth.gain.setTargetAtTime(Math.min(0.55, ch.wobbleAmt * lopeTaper), t, 0.045);
       } else {
         this.wobbleDepth.gain.setTargetAtTime(0.0, t, 0.07);
       }
@@ -4365,6 +4467,7 @@ KK.AudioEngine = class AudioEngine {
       this.prevBoost = boostPsi;
     } else {
       this.engGain.gain.setTargetAtTime(0, t, 0.10);
+      if (this.engDrive) this.engDrive.gain.setTargetAtTime(0.55, t, 0.10);
       if (this.exhaustRaspGain) this.exhaustRaspGain.gain.setTargetAtTime(0, t, 0.09);
       if (this.exhaustEchoSend) this.exhaustEchoSend.gain.setTargetAtTime(0, t, 0.12);
       if (this.gritDepth) this.gritDepth.gain.setTargetAtTime(0, t, 0.08);
