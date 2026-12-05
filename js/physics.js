@@ -1,5 +1,5 @@
 // ============================================================================
-// js/physics.js (v5) — Deep CPM2 Multi-Part Wear, Branded Perf, Dirt & Backfire
+// js/physics.js (v6) — Phases 1-3 Realism Overhaul (Ackermann, Slip-Envelope, Load Sens, Terrain-Normal, Engine Braking)
 // ============================================================================
 window.KK = window.KK || {};
 
@@ -68,6 +68,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     this._fPt = new THREE.Vector3();
     this._rPt = new THREE.Vector3();
     this._upAxis = new THREE.Vector3(0, 1, 0);
+    this._gNorm = new THREE.Vector3(0, 1, 0);
     this._shockPartIds = ["shockFL", "shockFR", "shockFL", "shockFR", "shockRL", "shockRR", "shockRL", "shockRR"];
     this._defaultCryptidMods = { ice: 0, quicksand: 0 };
 
@@ -89,7 +90,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     this.wheels = this.spec.wheels.map((wDef) => ({
       def: wDef, compression: 0, prevCompression: 0, visualOffsetY: -this.spec.restLength * 0.4,
       spinAngle: 0, grounded: false, surface: "gravel", waterDepth: 0, mudDepth: 0,
-      worldContact: new THREE.Vector3()
+      worldContact: new THREE.Vector3(), slipAngleState: 0, groundNormal: new THREE.Vector3(0, 1, 0)
     }));
     this._wheelForcesY = new Float32Array(this.wheels.length);
 
@@ -108,7 +109,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     this.wheels = this.spec.wheels.map((wDef) => ({
       def: wDef, compression: 0, prevCompression: 0, visualOffsetY: -this.spec.restLength * 0.4,
       spinAngle: 0, grounded: false, surface: "gravel", waterDepth: 0, mudDepth: 0,
-      worldContact: new THREE.Vector3()
+      worldContact: new THREE.Vector3(), slipAngleState: 0, groundNormal: new THREE.Vector3(0, 1, 0)
     }));
     if (!this._wheelForcesY || this._wheelForcesY.length !== this.wheels.length) {
       this._wheelForcesY = new Float32Array(this.wheels.length);
@@ -319,11 +320,14 @@ KK.VehiclePhysics = class VehiclePhysics {
     const isAllWheel = isMultiAxle || isAWD || isFull4WD || (spec.driveType === "4WD_PART" && (this.driveMode === "4H" || this.driveMode === "4L"));
     const isPartTimeLockedCenter = (spec.driveType === "4WD_PART" && (this.driveMode === "4H" || this.driveMode === "4L"));
     const isLowRange = (this.driveMode === "4L" && !isTracked && !isRWDOnly && !isFWD && !isAWD);
-    const baseSpeedSteer = isSportTrack
-      ? (1.0 / (1.0 + absSpd * 0.0055 + absSpd * absSpd * 0.00008))
-      : (isRallySport
-          ? (1.0 / (1.0 + absSpd * 0.0072 + absSpd * absSpd * 0.00014))
-          : (1.0 / (1.0 + absSpd * (spec.agileSteer ? 0.011 : 0.014) + absSpd * absSpd * (spec.agileSteer ? 0.00020 : 0.00026))));
+    const frontWz = (this.wheels.length > 0) ? this.wheels[0].def.z : (spec.bodyLen * 0.30);
+    const rearWz = (this.wheels.length > 0) ? this.wheels[this.wheels.length - 1].def.z : (-spec.bodyLen * 0.30);
+    const wheelbase = Math.max(1.5, frontWz - rearWz);
+    // Phase 2: Optimal-slip steering envelope — full lock at low speeds, keeps front tires on Pacejka peak at speed!
+    const ayEnv = isSportTrack ? 13.5 : (isRallySport ? 11.5 : (spec.agileSteer ? 10.5 : 9.5));
+    const optSlipRad = (isSportTrack ? 0.14 : 0.155) / (1.0 + absSpd * 0.015);
+    const envSteerRad = Math.atan((wheelbase * ayEnv) / (absSpd * absSpd + 16.0)) + optSlipRad;
+    const baseSpeedSteer = Math.min(1.0, envSteerRad / Math.max(0.1, maxSteerRad));
     let flatPull = 0;
     if (vs.blownTires) {
       for (let wi = 0; wi < this.wheels.length; wi++) {
@@ -664,6 +668,14 @@ KK.VehiclePhysics = class VehiclePhysics {
       ? (KK.getPartPerf(vs, "clutchPack") * 0.35 + KK.getPartPerf(vs, "gearboxGears") * 0.40 + KK.getPartPerf(vs, "driveshaft") * 0.25)
       : (KK.getPartPerf(vs, "clutchPack") * 0.30 + KK.getPartPerf(vs, "gearboxGears") * 0.30 + KK.getPartPerf(vs, "transferCase") * 0.20 + KK.getPartPerf(vs, "driveshaft") * 0.20);
     const rawWheelTorqueTotal = out.torqueNm * totalRatio * (0.95 + 0.28 * transEff);
+    // Phase 1: Real Engine Compression Braking (off-throttle in gear — scales naturally with RPM & 4L low-range!)
+    let engineBrakeTorqueTotal = 0;
+    if (this.engineRunning && this.gear !== 0 && !launchHeld && throttle < 0.06 && !handbrake) {
+      const rpmOverIdle = Math.max(0, (this.rpm - eng.idleRpm) / Math.max(500, effRedline - eng.idleRpm));
+      const peakTq = eng.peakTorqueNm || eng.maxTorqueNm || 260;
+      const offFrac = 1.0 - throttle / 0.06;
+      engineBrakeTorqueTotal = peakTq * (0.14 + 0.14 * rpmOverIdle) * totalRatio * offFrac;
+    }
 
     const liftHeight = Math.max(-0.08, Math.min(upg.hdSuspension ? 0.28 : 0.16, tun.rideHeight));
     const effectiveRest = spec.restLength + liftHeight;
@@ -722,6 +734,23 @@ KK.VehiclePhysics = class VehiclePhysics {
         const compVel = (w.compression - w.prevCompression) / dt;
         w.visualOffsetY = -(effectiveRest - Math.min(effectiveMaxTravel, w.compression));
         w.worldContact.set(worldMount.x, tInfo.height, worldMount.z);
+        // Phase 3: Sample true terrain surface normal (uses tInfo.normal if provided, else finite-difference)
+        if (tInfo.normal && Number.isFinite(tInfo.normal.y)) {
+          w.groundNormal.copy(tInfo.normal).normalize();
+        } else if (tInfo.onBridge) {
+          w.groundNormal.copy(up);
+        } else {
+          const nEps = 0.35;
+          const hX = world.getTerrainInfo(worldMount.x + nEps, worldMount.z, false, worldMount.y).height;
+          const hZ = world.getTerrainInfo(worldMount.x, worldMount.z + nEps, false, worldMount.y).height;
+          const dhx = hX - tInfo.height;
+          const dhz = hZ - tInfo.height;
+          if (Math.abs(dhx) < 1.0 && Math.abs(dhz) < 1.0) {
+            w.groundNormal.set(-dhx / nEps, 1.0, -dhz / nEps).normalize();
+          } else {
+            w.groundNormal.copy(up);
+          }
+        }
 
         const sId = shockPartIds[i] || "shockRL";
         const shockPerf = KK.getPartPerf(vs, sId);
@@ -773,6 +802,8 @@ KK.VehiclePhysics = class VehiclePhysics {
         wheelForcesY[i] = Math.max(0, fNormal);
       } else {
         w.grounded = false; w.compression = 0;
+        w.groundNormal.copy(this._upAxis);
+        w.slipAngleState *= Math.exp(-12.0 * dt);
         w.visualOffsetY += (-effectiveRest - w.visualOffsetY) * Math.min(1, dt * 14);
         wheelForcesY[i] = 0;
       }
@@ -827,9 +858,11 @@ KK.VehiclePhysics = class VehiclePhysics {
     const tempGripF = isTracked ? 1.0 : getTireTempGrip(this.tireTempF || 35);
     const tempGripR = isTracked ? 1.0 : getTireTempGrip(this.tireTempR || 35);
     let tireHeatInputF = 0, tireHeatInputR = 0;
-    const frontWz = (this.wheels.length > 0) ? this.wheels[0].def.z : (spec.bodyLen * 0.30);
-    const rearWz = (this.wheels.length > 0) ? this.wheels[this.wheels.length - 1].def.z : (-spec.bodyLen * 0.30);
-    const wheelbase = Math.max(1.5, frontWz - rearWz);
+    const frontTrackW = (this.wheels.length >= 2) ? Math.max(0.8, Math.abs(this.wheels[0].def.x - this.wheels[1].def.x)) : (spec.bodyWidth * 0.82);
+    const nominalLoad = (mass * 9.81) / Math.max(1, this.wheels.length);
+    const loadSensK = (typeof spec.loadSensitivityK === "number") ? spec.loadSensitivityK : (isSportTrack ? 0.13 : 0.15);
+    const ackermannPct = (typeof spec.ackermannPct === "number") ? spec.ackermannPct : (isSportTrack ? 0.70 : 0.88);
+    const relaxLen = isTracked ? 0.12 : (isSportTrack ? 0.28 : (isRallySport ? 0.34 : 0.42));
     const engCogZ = isTracked ? 0 : (engLayout === "rear" ? -wheelbase * 0.090 : (engLayout === "mid" ? -wheelbase * 0.055 : wheelbase * (isFWD ? 0.065 : 0.045)));
     const cogShift = this._cogShift.set(
       this.cargoTilt * 0.45,
@@ -862,10 +895,26 @@ KK.VehiclePhysics = class VehiclePhysics {
 
       const sideSign = w.def.x < 0 ? -1 : 1;
       const stScale = w.def.steerScale !== undefined ? w.def.steerScale : 1.0;
-      const wSteer = (w.def.steer ? this.steerAngle * stScale : 0) + sideSign * ((tun.toeDeg * Math.PI) / 180) * (w.def.steer ? 1 : 0.25);
+      let baseSteer = w.def.steer ? (this.steerAngle * stScale) : 0;
+      // Phase 2: True Ackermann steering geometry (inner wheel turns sharper to eliminate low-speed scrub!)
+      if (w.def.steer && !isTracked && Math.abs(baseSteer) > 0.002) {
+        const halfTrack = frontTrackW * 0.5 * ackermannPct;
+        const turnR = wheelbase / Math.tan(Math.abs(baseSteer));
+        const isInner = (baseSteer * sideSign) > 0;
+        const denom = isInner ? Math.max(0.45, turnR - halfTrack) : (turnR + halfTrack);
+        baseSteer = Math.sign(baseSteer) * Math.atan(wheelbase / denom);
+      }
+      const wSteer = baseSteer + sideSign * ((tun.toeDeg * Math.PI) / 180) * (w.def.steer ? 1 : 0.25);
       const cosS = Math.cos(wSteer), sinS = Math.sin(wSteer);
-      const wFwd = this._wFwd.copy(forward).multiplyScalar(cosS).addScaledVector(right, sinS).normalize();
-      const wRight = this._wRight.copy(right).multiplyScalar(cosS).addScaledVector(forward, -sinS).normalize();
+      // Phase 3: Project wheel forward/right axes onto the actual terrain surface plane
+      const gNorm = this._gNorm.copy(w.groundNormal);
+      const wFwd = this._wFwd.copy(forward).multiplyScalar(cosS).addScaledVector(right, sinS);
+      wFwd.addScaledVector(gNorm, -wFwd.dot(gNorm));
+      if (wFwd.lengthSq() > 0.0001) wFwd.normalize();
+      else wFwd.copy(forward);
+      const wRight = this._wRight.crossVectors(gNorm, wFwd);
+      if (wRight.lengthSq() > 0.0001) wRight.normalize();
+      else wRight.copy(right);
 
       const vLong = patchVel.dot(wFwd), vLat = patchVel.dot(wRight);
       const psi = isFrontAxle ? tun.frontPsi : tun.rearPsi;
@@ -948,8 +997,11 @@ KK.VehiclePhysics = class VehiclePhysics {
 
       const camberAbs = Math.abs(tun.camberDeg);
       const tTempMult = isFrontAxle ? tempGripF : tempGripR;
-      const longMu = mu * tTempMult * Math.max(0.75, 1.0 - camberAbs * 0.025);
-      const latMu = mu * tTempMult * (1.0 + Math.min(3.5, camberAbs) * 0.022);
+      // Phase 3: Tire Load Sensitivity (diminishing grip returns under heavy vertical load -> real weight-transfer balance!)
+      const loadRatio = Math.max(0.25, Math.min(2.8, fN / Math.max(100, nominalLoad)));
+      const loadSensMult = isTracked ? 1.0 : Math.pow(loadRatio, -loadSensK);
+      const longMu = mu * tTempMult * loadSensMult * Math.max(0.75, 1.0 - camberAbs * 0.025);
+      const latMu = mu * tTempMult * loadSensMult * (1.0 + Math.min(3.5, camberAbs) * 0.022);
 
       // Authentic Open Diff vs. Factory LSD vs. Locked Diff + Slip-Reactive AWD Torque Split!
       const axleLocked = isTracked || (isFrontAxle ? this.frontLock : this.rearLock);
@@ -1040,6 +1092,10 @@ KK.VehiclePhysics = class VehiclePhysics {
         const trackTorqueBoost = spec.isSchreckensfurst ? 1.42 : (isTracked ? 1.24 : 1.0);
         const clutchKickBoost = (this._clutchKickTimer > 0 && isRear && !isTracked && !isFWD) ? 1.36 : 1.0;
         driveForce = (rawWheelTorqueTotal * trackTorqueBoost * clutchKickBoost * axleSplit / thisRad) * driveSign * (isTracked ? 1.0 : diffEff);
+        if (engineBrakeTorqueTotal > 0 && vLong * driveSign > 0.45) {
+          const ebForce = (engineBrakeTorqueTotal * axleSplit / thisRad) * (isTracked ? 1.0 : diffEff);
+          driveForce -= driveSign * ebForce;
+        }
       }
 
       const axleBrakePerWheel = isFrontAxle ? frontBrakePerWheel : rearBrakePerWheel;
@@ -1090,25 +1146,19 @@ KK.VehiclePhysics = class VehiclePhysics {
 
       fLong = Math.max(-maxLong, Math.min(maxLong, fLong));
 
-      // Natural progressive slip-based breakaway + RWD throttle-steerable drift transition!
-      // Downforce now acts strictly through real tire normal load fN (no double-counted aeroGrip multiplier!)
+      // Phase 3: Tire relaxation length (smooth lateral slip buildup over 0.28-0.42m of tire travel)
+      // Phase 1: Scripted rwdThrottleDrift removed — RWD oversteer emerges naturally from load sensitivity & Kamm circle!
       const slipDenom = Math.max(Math.abs(vLong), 1.2);
-      const slipAngle = Math.atan2(vLat, slipDenom);
-      const isRwdRearWheel = (!isAllWheel && !isFWD && isRear && isDriven && !isTracked);
-      const driveLoadRatio = (isDriven && maxLong > 100 && !launchHeld && !handbrake) ? Math.min(1.35, Math.abs(effDrive) / maxLong) : 0;
-      let rwdThrottleDrift = 1.0;
-      if (isRwdRearWheel && throttle > 0.25 && (Math.abs(slipAngle) > 0.045 || Math.abs(this.steerAngle) > 0.07)) {
-        // RWD rear tires progressively lose lateral bite as throttle demand pushes toward the traction limit,
-        // letting you initiate and hold smooth, throttle-modulated drifts (especially in mid/front-engine RWD cars)!
-        const overDemand = Math.max(0, driveLoadRatio - 0.36);
-        rwdThrottleDrift = Math.max(0.60, 1.0 - overDemand * 0.38 - Math.max(0, throttle - 0.55) * 0.16);
-      }
+      const rawSlipAngle = Math.atan2(vLat, slipDenom);
+      const relaxRate = Math.max(Math.abs(vLong), 1.5) / relaxLen;
+      w.slipAngleState += (rawSlipAngle - w.slipAngleState) * Math.min(1.0, dt * relaxRate);
+      const slipAngle = w.slipAngleState;
       const slipLatDrop = (isDriven && wSlip > 0.08 && !isTracked) ? Math.max(0.62, 1.0 - (wSlip - 0.08) * 0.42) : 1.0;
       const lockBindLat = (dryHighGripTurn && isFrontAxle && (axleLocked || isPartTimeLockedCenter))
         ? (axleLocked ? 0.86 : 0.94)
         : 1.0;
       const absLockLat = wheelBrakeLocked ? 0.55 : 1.0;
-      const hbDriftScale = ((handbrake && isRear && this.speedKmh > 16 && !isTracked) ? 0.26 : 1.0) * slipLatDrop * rwdThrottleDrift * lockBindLat * absLockLat;
+      const hbDriftScale = ((handbrake && isRear && this.speedKmh > 16 && !isTracked) ? 0.26 : 1.0) * slipLatDrop * lockBindLat * absLockLat;
       const frontBite = isFrontAxle
         ? (isSportTrack ? 1.18 : (isRallySport ? 1.16 : (isAllWheel ? 1.12 : (spec.agileSteer ? 1.14 : 1.08))))
         : (isSportTrack ? 1.03 : (isRallySport ? 1.02 : (isAllWheel ? 1.04 : 1.00)));
@@ -1134,21 +1184,23 @@ KK.VehiclePhysics = class VehiclePhysics {
         }
       }
 
-      const fWorld = this._fWorld.copy(up).multiplyScalar(fN)
+      // Phase 3: Apply tire normal force along true terrain surface normal!
+      const fNProj = fN * Math.max(0.35, up.dot(gNorm));
+      const fWorld = this._fWorld.copy(gNorm).multiplyScalar(fNProj)
         .addScaledVector(wFwd, fLong)
         .addScaledVector(wRight, fLat);
       totalForce.add(fWorld);
 
-      // Vertical (fN) + lateral (fLat) act at suspension/roll-center leverArm;
+      // Vertical (fNProj) + lateral (fLat) act at suspension/roll-center leverArm;
       // Longitudinal (fLong: braking & acceleration) acts at the tire contact patch (-wheelRad below hub)
       // so braking always pitches the nose FORWARD (dive) and acceleration squats the rear, even on low-CG cars!
       const leverArm = this._tmpV1.copy(rWorld).sub(cogShift);
-      const fVertLat = this._tmpV3.copy(up).multiplyScalar(fN).addScaledVector(wRight, fLat);
+      const fVertLat = this._tmpV3.copy(gNorm).multiplyScalar(fNProj).addScaledVector(wRight, fLat);
       const wheelTorque = this._tmpV2.crossVectors(leverArm, fVertLat);
       totalTorque.add(wheelTorque);
 
       const contactDrop = wheelRad * (w.def.radiusScale || 1.0);
-      const longLeverArm = this._tmpV1.addScaledVector(up, -contactDrop);
+      const longLeverArm = this._tmpV1.addScaledVector(gNorm, -contactDrop);
       const fLongVec = this._tmpV3.copy(wFwd).multiplyScalar(fLong);
       wheelTorque.crossVectors(longLeverArm, fLongVec);
       totalTorque.add(wheelTorque);
@@ -1207,7 +1259,8 @@ KK.VehiclePhysics = class VehiclePhysics {
       const wingDragMult = (baseAeroCl >= 0.15) ? (1.0 + (aeroTrim - 1.0) * 0.24) : 1.0;
       const aeroCd = ((spec.id === "uaz452" || spec.id === "kamaz" || spec.id === "humvee") ? 0.78 : ((spec.id === "gr_gt" || spec.id === "nsx_typer" || spec.id === "toroferro_v10" || spec.id === "toroferro_v12") ? 0.28 : ((spec.id === "wrx" || spec.id === "evo" || spec.id === "gtr_r35") ? 0.34 : 0.55))) * wingDragMult;
       const frontalArea = spec.bodyWidth * spec.bodyHeight;
-      const airDrag = aeroCd * frontalArea;
+      // Phase 1: Real aerodynamic drag F_drag = 0.5 * rho (1.225) * Cd * A * v^2
+      const airDrag = 0.6125 * aeroCd * frontalArea;
       const waterDrag = maxWater > 0.1 ? (maxWater * (spec.isTracked ? 185 : 480)) : 0;
       const spd = Math.sqrt(speedSq);
       const dragMag = -(airDrag * speedSq + waterDrag * spd);
@@ -1362,26 +1415,16 @@ KK.VehiclePhysics = class VehiclePhysics {
       }
     }
 
+    // Phase 1: Removed artificial turn-in yaw-brake & scripted AWD yaw lerp — Pacejka tires & real torque-split govern yaw!
     if (groundedWheels >= 2 && Math.abs(fwdSpeed) > 2.0) {
       const steerInput = input.steer || 0;
       const isStraight = Math.abs(steerInput) < 0.05 && !handbrake;
       const slideFrac = Math.min(1.0, Math.max(0, (Math.abs(latSpeed) - 1.2) / 2.6));
-      const driftFreedom = 1.0 - slideFrac; // Release anti-slide stabilizers during active drifts!
-      if (isStraight) {
-        // Gentle straight-line stability only when NOT actively sliding sideways on throttle
-        const gyroK = (isAllWheel ? 3.8 : (spec.agileSteer ? 2.4 : 2.2)) * (0.25 + 0.75 * driftFreedom);
+      const driftFreedom = 1.0 - slideFrac;
+      if (isStraight && driftFreedom > 0.1) {
+        // Subtle straight-line castor tracking when hands are off the wheel
+        const gyroK = (isAllWheel ? 1.1 : 0.75) * driftFreedom;
         this.angVel.y *= Math.exp(-gyroK * dt);
-        if (Math.abs(latSpeed) > 0.15 && Math.abs(latSpeed) < 2.2 && throttle < 0.25) {
-          const stabF = -latSpeed * mass * (isAllWheel ? 0.95 : 0.45) * driftFreedom;
-          this.vel.addScaledVector(right, (stabF / mass) * dt);
-        }
-      } else if (Math.abs(steerInput) >= 0.05 && driftFreedom > 0.05) {
-        // Gentle turn-in yaw assist that fades completely to 0 during a drift so it never fights counter-steer!
-        const tvGain = (isAWD ? 0.65 : (spec.agileSteer ? 0.48 : 0.34)) * driftFreedom;
-        const dirSign = fwdSpeed >= 0 ? 1 : -1;
-        const spdRamp = Math.min(1.0, Math.abs(fwdSpeed) / 14.0) / (1.0 + Math.abs(fwdSpeed) * 0.022);
-        const targetYawBoost = this.steerAngle * dirSign * spdRamp * tvGain;
-        this.angVel.y += (targetYawBoost - this.angVel.y) * Math.min(1, dt * 1.15 * driftFreedom);
       }
     }
 
@@ -1389,24 +1432,14 @@ KK.VehiclePhysics = class VehiclePhysics {
     this.lastGroundedWheels = groundedWheels;
     if (groundedWheels > 0) {
       vs.odometerM = (vs.odometerM || 0) + Math.abs(fwdSpeed) * dt;
-      // Throttle- & grip-gated Active AWD Yaw Torque Vectoring ONLY on true active-yaw AWD cars (never RWD, never coasting!)
-      const hasActiveAwdTv = isAllWheel && isAWD && (isAttesaAwd || isSupercarAwd || spec.id === "evo");
-      if (hasActiveAwdTv && groundedWheels >= 3 && this.engineRunning && throttle > 0.12 && Math.abs(this.steerAngle) > 0.03 && this.speedKmh > 22) {
-        const dirSignA = fwdSpeed >= 0 ? 1 : -1;
-        const steerNorm = Math.max(-1.0, Math.min(1.0, this.steerAngle / 0.34));
-        const spdCurve = Math.min(1.0, (this.speedKmh - 20) / 50);
-        const gripGate = Math.max(0.15, Math.min(1.0, weatherGrip)) * Math.min(1.0, throttle);
-        const tvScale = (isAttesaAwd || isSupercarAwd) ? 0.72 : 0.60;
-        const targetAwdYaw = steerNorm * dirSignA * (0.85 + Math.min(0.65, this.speedKmh / 165)) * spdCurve * tvScale * gripGate;
-        this.angVel.y += (targetAwdYaw - this.angVel.y) * Math.min(1, dt * 2.4 * gripGate);
-      }
       const rpDamp = Math.exp(-3.6 * dt);
       // Optional ESC stabilization from Options menu (OFF by default so drifting stays unrestricted!)
       if (assists.esc && !isTracked && !handbrake && groundedWheels >= 3 && Math.abs(latSpeed) > 1.8 && this.speedKmh > 20) {
         this.angVel.y *= Math.exp(-3.8 * dt);
         this.vel.addScaledVector(right, -latSpeed * 1.15 * dt);
       }
-      const baseYawDamp = isAllWheel ? 2.15 : (isRWDOnly ? 1.45 : (spec.agileSteer ? 1.75 : 1.95));
+      // Phase 1: Minimal numerical yaw damping — tires provide physical yaw resistance!
+      const baseYawDamp = isTracked ? 1.85 : (isAllWheel ? 0.35 : (isRWDOnly ? 0.24 : 0.30));
       const yawDamp = Math.exp(-baseYawDamp * dt);
       this.angVel.x *= rpDamp; this.angVel.y *= yawDamp; this.angVel.z *= rpDamp;
     } else {
