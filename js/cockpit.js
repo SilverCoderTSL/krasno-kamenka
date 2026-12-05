@@ -28,7 +28,7 @@ KK.CockpitBuilder = {
 
     // --- SOVIET METAL & HEAVY TRUCK ARCHETYPE (LHD: driver on +X!) ---
     uaz452:        { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.16, roofY: 1.94, seatZ:  1.16, yFloor: 0.72, cabW: 1.62, windZ: 2.02, windY: 1.54, windTilt: -0.16, dashDrop: 0.055, dashBack: 0.04, splitWind: true },
-    delica:        { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.12, roofY: 1.94, seatZ:  1.08, yFloor: 0.78, cabW: 1.56, windZ: 1.94, windY: 1.40, windTilt: -0.46 },
+    delica:        { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.07, roofY: 1.84, seatZ:  0.54, yFloor: 0.56, cabW: 1.48, windZ: 1.18, windY: 1.45, windTilt: -0.68, dashDrop: 0.060, dashBack: 0.05 },
     kamaz:         { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.56, roofY: 2.48, seatZ:  2.25, yFloor: 1.32, cabW: 2.18, windZ: 3.35, windY: 1.96, windTilt: -0.14, splitWind: true },
     maz537:        { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.90, roofY: 2.78, seatZ:  3.18, yFloor: 1.56, cabW: 2.48, windZ: 4.38, windY: 2.30, windTilt: -0.05, splitWind: true },
 

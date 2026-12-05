@@ -3194,7 +3194,8 @@ KK.AudioEngine = class AudioEngine {
 
     const underwater = !!(info && info.underwater);
     this.isUnderwater = underwater;
-    this.masterLP.frequency.setTargetAtTime(underwater ? 420 : 3200, t, 0.12);
+    const masterCut = underwater ? 420 : (this.inCockpitAudio ? 760 : 3200);
+    this.masterLP.frequency.setTargetAtTime(masterCut, t, 0.10);
 
     const alt = Math.max(0, (info && info.altitude) || 0);
     const spdKmh = (info && info.speedKmh) || 0;
@@ -4171,8 +4172,20 @@ KK.AudioEngine = class AudioEngine {
 
     if (this.engineLP && this.cabinRes) {
       this.inCockpitAudio = inCockpit;
-      this.engineLP.frequency.setTargetAtTime(inCockpit ? 2250 : 5800, t, 0.08);
-      this.cabinRes.gain.setTargetAtTime(inCockpit ? 5.8 : 0.0, t, 0.08);
+      this.engineLP.frequency.setTargetAtTime(inCockpit ? 920 : 5800, t, 0.08);
+      this.cabinRes.gain.setTargetAtTime(inCockpit ? 6.5 : 0.0, t, 0.08);
+      if (this.masterLP && !this.isUnderwater) {
+        this.masterLP.frequency.setTargetAtTime(inCockpit ? 760 : 3200, t, 0.09);
+      }
+      if (this.mechLP) {
+        this.mechLP.frequency.setTargetAtTime(inCockpit ? 1850 : 7200, t, 0.08);
+      }
+      if (this.weaponLP) {
+        this.weaponLP.frequency.setTargetAtTime(inCockpit ? 1550 : 13500, t, 0.08);
+      }
+      if (this.weaponDryLP) {
+        this.weaponDryLP.frequency.setTargetAtTime(inCockpit ? 2400 : 13500, t, 0.08);
+      }
     }
 
     if (running && engSpec) {
@@ -4302,7 +4315,7 @@ KK.AudioEngine = class AudioEngine {
 
       const highRoarBoost = (ch.highRpmRoar || 0) * Math.pow(Math.max(0, rpmNorm - 0.22) / 0.78, 1.32) * (0.45 + 0.55 * throttle) + vtecKick * 0.36;
       const gainBoost = (ch.gainBoost || 1.0) + highRoarBoost;
-      const cockpitEngDamp = inCockpit ? 0.72 : 1.0;
+      const cockpitEngDamp = inCockpit ? 0.56 : 1.0;
       this.engGain.gain.setTargetAtTime((0.17 + throttle * 0.17 + rpmNorm * 0.09) * gainBoost * driveGainComp * volScale * cockpitEngDamp * limiterMult * misfireMult, t, limiterNow ? 0.008 : 0.035);
 
       if (this.exhaustEchoSend && this.echoDelayL && this.echoDelayR && this.echoFbL && this.echoFbR) {
