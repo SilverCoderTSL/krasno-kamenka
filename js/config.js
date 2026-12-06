@@ -523,60 +523,7 @@ KK.MUD_ZONES = [
 // ============================================================================
 // SMOOTH HIGH-GRIP TARMAC PROVING GROUNDS & AUTOBAHN (Zero Potholes, mu = 1.26!)
 // ============================================================================
-KK.SMOOTH_TARMAC_ZONES = [
-  {
-    id: "zolotoy_gp_circuit",
-    name: "Zolotoy International Grand Prix Circuit",
-    cx: -61800, cz: 63600,
-    rx: 1120, rz: 740,
-    trackWidth: 20.0,
-    yaw: 0.12,
-    isGpCircuit: true,
-    waypoints: [
-      [-920, -480], [ 380, -520], [ 960, -340], [1080,  -40],
-      [ 820,  220], [ 360,  120], [ 120,  340], [ 520,  580],
-      [  60,  680], [-420,  520], [-260,  180], [-680,  260],
-      [-1040,  40], [-1020, -280]
-    ],
-    desc: "Massive 5.6 km Zolotoy Savanna Grand Prix Circuit with 1.3 km pit straight, sweeping S-curves, double-apex hairpins, red/white curbs & grandstands — push 300+ km/h!"
-  },
-  {
-    id: "zolotoy_nordschleife",
-    name: "Zolotoy Nordschleife (11.2 km Savanna Ring)",
-    cx: -74400, cz: 54000,
-    rx: 2250, rz: 1700,
-    trackWidth: 16.5,
-    yaw: -0.18,
-    isGpCircuit: true,
-    isNordschleife: true,
-    waypoints: [
-      [-1850, -1150], [ -900, -1380], [  250, -1420], [ 1450, -1260],
-      [ 2080,  -820], [ 1920,  -220], [ 1240,  -380], [  820,    80],
-      [ 1480,   420], [ 2020,   880], [ 1560,  1420], [  760,  1340],
-      [  220,   820], [ -280,  1280], [-1020,  1520], [-1740,  1180],
-      [-1360,   580], [-1880,   140], [-1420,  -260], [-1960,  -680]
-    ],
-    desc: "11.2 km Nürburgring-inspired technical endurance circuit on the Northwest Savanna Plateau — 1.6 km Döttinger back straight, high-speed S-bends, Karussell hairpin & chicanes!"
-  },
-  {
-    id: "tropika_rally_stage",
-    name: "Sirkuit Reli Gunung Api (9.8 km Tropika Rally)",
-    cx: 74400, cz: 67600,
-    rx: 2050, rz: 1550,
-    trackWidth: 13.5,
-    yaw: 0.24,
-    isGpCircuit: true,
-    isRallyTrack: true,
-    waypoints: [
-      [-1680,  -920], [ -880, -1240], [  120, -1120], [  860, -1340],
-      [ 1680,  -980], [ 1880,  -340], [ 1180,  -120], [ 1620,   420],
-      [ 1820,  1040], [ 1140,  1380], [  420,  1020], [  -80,  1420],
-      [ -860,  1260], [-1480,   920], [-1040,   440], [-1740,   120],
-      [-1360,  -380], [-1820,  -660]
-    ],
-    desc: "Long 9.8 km Tropikan Jungle Gravel Rally Stage — fast red-clay sweeps, tight switchback hairpins, chicanes & loose gravel grip built for WRC / AWD drift machines!"
-  }
-];
+KK.SMOOTH_TARMAC_ZONES = KK.SMOOTH_TARMAC_ZONES || [];
 
 KK.LIGHTHOUSES = [
   { id: "lh_central_e",  name: "Vostochny Reef Lighthouse",   x:  51500, z:  28500, height: 48 },

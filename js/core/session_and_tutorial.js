@@ -1,0 +1,1161 @@
+// ============================================================================
+// KRASNO-KAMENKA — TUTORIAL, SAVES, AVATAR & INFANTRY WEAPONS
+// ============================================================================
+window.KK = window.KK || {};
+
+Object.assign(KK.Game.prototype, {
+  // ==========================================================================
+  // v18.3 UNDERTALE-STYLE DEV TUTORIAL SYSTEM (HQ <-> KAMENKA OUTPOST EAST)
+  // ==========================================================================
+  // _createTutorialArrow, _ensureTrackNavArrow & _updateTrackNavArrow moved to js/tracks/race_timer.js
+  showTutorialDialog(lines, onDone = null) {
+    this._tutQueue = Array.isArray(lines) ? lines.slice() : [String(lines)];
+    this._tutOnDone = onDone;
+    this._nextTutorialLine();
+  },
+
+  _ensureTutorialBox() {
+    let box = document.getElementById("tutorial-box");
+    if (!box) {
+      box = document.createElement("div");
+      box.id = "tutorial-box";
+      box.innerHTML = `
+        <div class="tut-header" style="display:flex;justify-content:space-between;align-items:center;margin-bottom:6px;">
+          <span class="tut-speaker" style="color:#c084fc;font-weight:900;font-size:12.5px;">📡 [DEV // DISPATCH]</span>
+          <button id="tut-skip-btn" class="tut-skip" style="background:transparent;border:1px solid #475569;color:#94a3b8;border-radius:4px;font-family:monospace;font-size:10px;padding:2px 7px;cursor:pointer;" onclick="window.__GAME__ && window.__GAME__.skipTutorial()">SKIP</button>
+        </div>
+        <div id="tutorial-obj" class="tut-obj" style="background:rgba(168,85,247,0.18);border-left:3px solid #a855f7;color:#e9d5ff;font-size:11px;font-weight:800;padding:4px 8px;margin-bottom:8px;border-radius:3px;">STEP 1/4: Drive to HQ Warehouse &amp; press [F]</div>
+        <div id="tutorial-text" class="tut-text" style="font-size:13px;line-height:1.48;min-height:48px;color:#f1f5f9;white-space:pre-wrap;"></div>
+        <div class="tut-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:9px;">
+          <span class="tut-hint" style="font-size:10.5px;color:#94a3b8;">[ENTER] or NEXT</span>
+          <button id="tut-next-btn" class="tut-next" style="background:#a855f7;color:#070a0f;border:none;border-radius:5px;font-family:monospace;font-weight:900;font-size:11.5px;padding:4px 11px;cursor:pointer;" onclick="window.__GAME__ && window.__GAME__.advanceTutorialDialog()">NEXT ▶</button>
+        </div>`;
+      document.body.appendChild(box);
+    }
+    // Enforce inline positioning so browser CSS cache can NEVER hide or misplace it!
+    box.style.position = "fixed";
+    box.style.left = "14px";
+    box.style.top = "50%";
+    box.style.transform = "translateY(-50%)";
+    box.style.width = "min(350px, 88vw)";
+    box.style.background = "rgba(7, 10, 16, 0.95)";
+    box.style.border = "2px solid #c084fc";
+    box.style.borderRadius = "10px";
+    box.style.padding = "11px 14px";
+    box.style.zIndex = "9999";
+    box.style.fontFamily = "monospace";
+    box.style.color = "#f8fafc";
+    return box;
+  },
+
+  _nextTutorialLine() {
+    const box = this._ensureTutorialBox();
+    const txt = document.getElementById("tutorial-text");
+    if (!box || !txt) return;
+    if (!this._tutQueue.length) {
+      box.classList.add("hidden");
+      box.style.display = "none";
+      const cb = this._tutOnDone; this._tutOnDone = null;
+      if (cb) cb();
+      return;
+    }
+    this._tutFullText = this._tutQueue.shift();
+    this._tutCharIdx = 0;
+    this._tutTypeAccum = 0;
+    txt.textContent = "";
+    box.classList.remove("hidden");
+    box.style.display = "block";
+  },
+
+  advanceTutorialDialog() {
+    const txt = document.getElementById("tutorial-text");
+    if (!txt) return;
+    if (this._tutCharIdx < this._tutFullText.length) {
+      this._tutCharIdx = this._tutFullText.length;
+      txt.textContent = this._tutFullText;
+    } else {
+      this._nextTutorialLine();
+    }
+  },
+
+  skipTutorial() {
+    this.tutorialComplete = true;
+    this.tutorialStep = 99;
+    this._tutQueue = [];
+    if (this.vehicle) this.vehicle.tutorialSensitiveDmg = false;
+    const box = document.getElementById("tutorial-box");
+    if (box) { box.classList.add("hidden"); box.style.display = "none"; }
+    if (this._tutArrow) this._tutArrow.visible = false;
+    try { localStorage.setItem("kk_tutorial_skipped_v1", "1"); } catch (_) {}
+    this._saveProgress(true);
+    this.ui.toast("Tutorial skipped — all towns, contracts & dealerships unlocked!");
+  },
+
+  restartTutorial() {
+    this.tutorialComplete = false;
+    this.tutorialStep = 0;
+    this._tutStarted = false;
+    this._tutDmgTriggered = false;
+    this._tutTipShown = false;
+    this._tutQueue = [];
+    this._cachedTutKey = null;
+    try { localStorage.removeItem("kk_tutorial_skipped_v1"); } catch (_) {}
+    // Safely return player to ground rig at Kamenka-Central HQ
+    if (this.planes && this.planes.activePlane) this.planes.activePlane = null;
+    if (this.boats && this.boats.activeBoat) this.boats.activeBoat = null;
+    this.walkingOnBoat = null;
+    this.ridingWithPeerId = null;
+    this.ridingPlanePeerId = null;
+    this.onFoot = false;
+    if (this.localAvatar) this.localAvatar.visible = false;
+    this.activeContract = null;
+    this.activeConvoyId = null;
+    if (this.vehicle) {
+      this.vehicle.cargoCount = 0;
+      if (this.vehicleRig) this.vehicleRig.setCargoVisual(0, "standard", true);
+      const hq = KK.TOWNS[0];
+      const sx = hq ? hq.x : 0;
+      const sz = hq ? (hq.z + 18) : 18;
+      const sy = this.world.getTerrainInfo(sx, sz, true).height;
+      this.vehicle.pos.set(sx, sy + 1.35, sz);
+      this.vehicle.vel.set(0, 0, 0);
+      this.vehicle.angVel.set(0, 0, 0);
+      this.vehicle.quat.set(0, 0, 0, 1);
+      this.world.updateChunks(sx, sz, true);
+    }
+    if (this.ui) this.ui.contractFilter = "all";
+    this._saveProgress(false);
+    this.ui.toast("HQ Tutorial restarted at Kamenka-Central HQ!");
+  },
+
+  _completeTutorialStep4() {
+    if (this.tutorialComplete || this.tutorialStep !== 4) return;
+    this.tutorialComplete = true;
+    this.tutorialStep = 99;
+    if (this._tutArrow) this._tutArrow.visible = false;
+    this._saveProgress(true);
+    this.showTutorialDialog([
+      "* Look at you — a certified Oblast courier. All 31 towns, contracts, ports, airstrips, and dealerships are now unlocked.",
+      "* This archipelago is 200 × 200 km: Zolotoy City megacity, Ostrov Tropika, Site-140, Ocean Ports (drive-on barges & hovercraft), Airstrips (jets & VTOLs), and Town Armories (firearms & armor).",
+      "* Keep an eye on the Militsiya if you cause trouble, and check [O] Options → Field Manual anytime for full driving, flight, naval, and combat guides.",
+      "* Oh, and one last thing: if the trees start blaring sirens, the ocean starts glowing, or something massive moves near Mt. Vulkan — don't stop to say hi. Good luck out there, comrade."
+    ]);
+  },
+
+  showContextualTip(tipId, title, lines) {
+    if (!this.tipsEnabled || !this.tutorialComplete) return;
+    if (!this.seenTutorialTips) this.seenTutorialTips = {};
+    if (this.seenTutorialTips[tipId]) return;
+    const box = document.getElementById("tutorial-box");
+    if (box && !box.classList.contains("hidden")) return; // Don't clobber an active dialog
+    this.seenTutorialTips[tipId] = true;
+    this._saveProgress(false);
+    const objEl = document.getElementById("tutorial-obj");
+    if (objEl) objEl.textContent = title;
+    this.showTutorialDialog(Array.isArray(lines) ? lines : [String(lines)]);
+  },
+
+  resetContextualTips() {
+    this.seenTutorialTips = {};
+    this.tipsEnabled = true;
+    this._saveProgress(false);
+    if (this.ui) this.ui.toast("Contextual Field Tips reset — first-time tips will appear again!");
+  },
+
+  _updateTutorial(dt) {
+    if (this.radarFlashTimer > 0) this.radarFlashTimer = Math.max(0, this.radarFlashTimer - dt);
+    const box = document.getElementById("tutorial-box");
+    if (box && !box.classList.contains("hidden") && this._tutCharIdx < this._tutFullText.length) {
+      this._tutTypeAccum += dt * 48;
+      const nextIdx = Math.min(this._tutFullText.length, Math.floor(this._tutTypeAccum));
+      if (nextIdx > this._tutCharIdx) {
+        this._tutCharIdx = nextIdx;
+        const txt = document.getElementById("tutorial-text");
+        if (txt) txt.textContent = this._tutFullText.slice(0, this._tutCharIdx);
+      }
+    }
+    if (this.tutorialComplete) {
+      if (this._tutArrow) this._tutArrow.visible = false;
+      return;
+    }
+    if (!this._tutStarted && (!this.startMenu || !this.startMenu.isOpen)) {
+      this._tutStarted = true;
+      this.tutorialStep = 1;
+      if (this.vehicle) this.vehicle.tutorialSensitiveDmg = true;
+      this.showTutorialDialog([
+        "* Welcome to Krasno-Kamenka Oblast, rookie! I'm the guy who coded this place, so if a bridge eats your axle, legally it's a 'feature.'",
+        "* Your engine's already idling: [WASD] drives, [SPACE] handbrake, [V] cycles 2H/4H/4L, [C] swaps cameras, [I] kills/cranks ignition, and [Shift+F] force-exits anytime.",
+        "* See that HQ Cargo Warehouse with the bouncing arrow? Pull into the bay and hit [F] — your main interact key — to grab your first contract."
+      ]);
+    }
+    if (this.tutorialStep === 2 && !this._tutTipShown && this.vehicle && Math.hypot(this.vehicle.pos.x, this.vehicle.pos.z) > 120) {
+      this._tutTipShown = true;
+      this.showTutorialDialog([
+        "* Couple of road rules out here: mud will swallow stock tires (try [V] for 4L and [2]/[3] for diff locks), and old wooden bridges WILL snap if you're too heavy or too fast.",
+        "* Drive smart, watch your temp gauge, and try not to kiss any boulders."
+      ]);
+    }
+    if (this.tutorialStep === 2 && !this._tutDmgTriggered && this.vehicle && this.vehicle.pos.x > 650) {
+      this._triggerTutorialHoodStep();
+    }
+    if (this._tutArrow) {
+      let ax = null, az = null;
+      const objEl = document.getElementById("tutorial-obj");
+      const tHQ = KK.TOWNS[0];
+      const tE = KK.TOWNS[1];
+      if (this.tutorialStep === 1) {
+        ax = (tHQ && tHQ.dockX !== undefined) ? tHQ.dockX : -56;
+        az = (tHQ && tHQ.dockZ !== undefined) ? tHQ.dockZ : 0;
+        if (objEl) objEl.textContent = "STEP 1/4: Drive to HQ Cargo Warehouse & press [F]";
+      } else if (this.tutorialStep === 2) {
+        ax = (tE && tE.dockX !== undefined) ? tE.dockX : 1350;
+        az = (tE && tE.dockZ !== undefined) ? tE.dockZ : 180;
+        if (objEl) objEl.textContent = "STEP 2/4: Follow PURPLE GPS to Outpost East Warehouse";
+      } else if (this.tutorialStep === 3) {
+        ax = (tE && tE.dockX !== undefined) ? tE.dockX : 1350;
+        az = (tE && tE.dockZ !== undefined) ? tE.dockZ : 180;
+        if (objEl) objEl.textContent = "STEP 3/4: Exit [Shift+F] → Engine Bay [F] → Deliver";
+      } else if (this.tutorialStep === 4) {
+        ax = (tE && tE.garageX !== undefined) ? tE.garageX : 1325;
+        az = (tE && tE.garageZ !== undefined) ? tE.garageZ : 165;
+        if (objEl) objEl.textContent = "STEP 4/4: Open Garage [F] → Tab 2 (3D X-Ray) → TIRES & PSI → Buy Tires!";
+      }
+      if (ax !== null) {
+        const tutKey = `${Math.round(ax)},${Math.round(az)}`;
+        if (tutKey !== this._cachedTutKey) {
+          this._cachedTutKey = tutKey;
+          this._cachedTutY = this.world.getTerrainInfo(ax, az, false).height;
+        }
+        const gy = this._cachedTutY;
+        const bob = Math.sin(performance.now() * 0.006) * 1.4;
+        this.world.toLocal(ax, gy + 8.5 + bob, az, this._tutArrow.position);
+        this._tutArrow.rotation.y += dt * 2.2;
+        this._tutArrow.visible = true;
+      } else {
+        this._tutArrow.visible = false;
+      }
+    }
+  },
+
+  _triggerTutorialHoodStep() {
+    if (this._tutDmgTriggered || this.tutorialComplete) return;
+    this._tutDmgTriggered = true;
+    this.tutorialStep = 3;
+    if (this.vehicle) {
+      this.vehicle.tutorialSensitiveDmg = false;
+      // Ensure there is at least minor radiator wear to repair if the player drove cleanly
+      const rad = this.vehicle.vState && this.vehicle.vState.parts && this.vehicle.vState.parts.radiator;
+      if (rad && rad.hp > 92 && this.vehicle._wearPart) {
+        this.vehicle._wearPart("radiator", 15);
+      }
+    }
+    this.showTutorialDialog([
+      "* Ouch! Caught a rock in the grille — your engine bay simulates individual parts (radiator, shocks, pistons, the works).",
+      "* Pull over, hit [F] (or [Shift+F]) to hop out, walk to your engine bay, and press [F] to pop the hood and patch it up.",
+      "* (Pro tip: hold [X] anytime to see your rig's live 3D X-Ray skeleton!)"
+    ]);
+  },
+
+  _exportSavePayload() {
+    return {
+      money: Math.round(this.money),
+      ownedVehicles: this.ownedVehicles,
+      activeVehicleId: this.activeVehicleId,
+      stats: this.stats,
+      claimedLandmarks: this.claimedLandmarks,
+      ownedTrailers: this.ownedTrailers,
+      ownedBoats: this.ownedBoats,
+      ownedPlanes: this.ownedPlanes || {},
+      ownedWeapons: this.ownedWeapons || { mosin: { mag: 5, reserve: 30 } },
+      characterProfile: this.characterProfile || KK.DEFAULT_CHARACTER,
+      playerArmor: Math.round(this.playerArmor || 0),
+      playerArmorMax: Math.round(this.playerArmorMax || 100),
+      playerArmorTier: this.playerArmorTier || null,
+      progression: this.progression ? this.progression.exportSave() : null,
+      tutorialV17Done: !!this.tutorialComplete,
+      seenTutorialTips: this.seenTutorialTips || {},
+      tipsEnabled: this.tipsEnabled !== false
+    };
+  },
+
+  _applySavePayload(d) {
+    if (!d || typeof d !== "object") return;
+    if (typeof d.money === "number") this.money = d.money;
+    if (typeof d.tutorialV17Done === "boolean") this.tutorialComplete = d.tutorialV17Done;
+    if (d.seenTutorialTips && typeof d.seenTutorialTips === "object") {
+      this.seenTutorialTips = Object.assign({}, d.seenTutorialTips);
+    }
+    if (typeof d.tipsEnabled === "boolean") this.tipsEnabled = d.tipsEnabled;
+    try {
+      if (localStorage.getItem("kk_tutorial_skipped_v1") === "1") this.tutorialComplete = true;
+    } catch (_) {}
+    if (d.stats && typeof d.stats === "object") {
+      this.stats.deliveries = Number(d.stats.deliveries) || 0;
+      this.stats.distanceKm = Number(d.stats.distanceKm) || 0;
+    }
+    if (d.claimedLandmarks && typeof d.claimedLandmarks === "object") {
+      this.claimedLandmarks = Object.assign({}, d.claimedLandmarks);
+      if (this.world) {
+        for (const lmId of Object.keys(this.claimedLandmarks)) this.world.hideLandmarkBeacon(lmId);
+      }
+    }
+    if (d.ownedTrailers && typeof d.ownedTrailers === "object") {
+      this.ownedTrailers = Object.assign({}, d.ownedTrailers);
+    }
+    if (d.ownedBoats && typeof d.ownedBoats === "object") {
+      this.ownedBoats = Object.assign({ patrol: false, strela: false, serna: false, zubr: false }, d.ownedBoats);
+    }
+    if (d.ownedPlanes && typeof d.ownedPlanes === "object") {
+      this.ownedPlanes = Object.assign({ an2: false, pelikan: false, sokol700: false, su25: false, f15e: false, falke140: false }, d.ownedPlanes);
+    }
+    if (d.progression && this.progression) {
+      this.progression.loadSave(d.progression);
+    }
+    if (d.ownedWeapons && typeof d.ownedWeapons === "object") {
+      this.ownedWeapons = Object.assign({ mosin: { mag: 5, reserve: 30 } }, d.ownedWeapons);
+    } else if (!this.ownedWeapons || !this.ownedWeapons.mosin) {
+      this.ownedWeapons = Object.assign({ mosin: { mag: 5, reserve: 30 } }, this.ownedWeapons || {});
+    }
+    if (d.characterProfile && typeof d.characterProfile === "object") {
+      this.characterProfile = Object.assign({}, KK.DEFAULT_CHARACTER || {}, this.characterProfile || {}, d.characterProfile);
+      try { localStorage.setItem("kk_char_profile_v1", JSON.stringify(this.characterProfile)); } catch (_) {}
+      if (this.localAvatar && this.scene) this.rebuildLocalAvatar();
+    }
+    if (typeof d.playerArmorTier === "string" && KK.BODY_ARMORS && KK.BODY_ARMORS[d.playerArmorTier]) {
+      this.playerArmorTier = d.playerArmorTier;
+      this.playerArmorMax = KK.BODY_ARMORS[d.playerArmorTier].maxAp;
+      this.playerArmor = Math.max(0, Math.min(this.playerArmorMax, Number(d.playerArmor) || 0));
+    } else if (typeof d.playerArmor === "number" && d.playerArmor > 0) {
+      this.playerArmorMax = Math.max(100, Number(d.playerArmorMax) || 100);
+      this.playerArmor = Math.max(0, Math.min(this.playerArmorMax, d.playerArmor));
+    }
+    if (d.ownedVehicles && typeof d.ownedVehicles === "object") {
+      const nextOwned = {};
+      for (const vid of Object.keys(d.ownedVehicles)) {
+        if (KK.VEHICLES[vid]) {
+          const def = KK.createDefaultVehicleState(vid);
+          const rawEntry = d.ownedVehicles[vid];
+          const merged = (rawEntry && rawEntry.vehicleId === vid && KK.ENGINES[rawEntry.engineId]) ? Object.assign(def, rawEntry) : def;
+          merged.upgrades = Object.assign(def.upgrades, d.ownedVehicles[vid].upgrades || {});
+          merged.tuning = Object.assign(def.tuning, d.ownedVehicles[vid].tuning || {});
+          merged.health = Object.assign(def.health, d.ownedVehicles[vid].health || {});
+          merged.parts = Object.assign(def.parts, d.ownedVehicles[vid].parts || {});
+          KK.ensurePartsInitialized(merged);
+          nextOwned[vid] = merged;
+        }
+      }
+      if (Object.keys(nextOwned).length > 0) this.ownedVehicles = nextOwned;
+    }
+    if (d.activeVehicleId && this.ownedVehicles[d.activeVehicleId]) {
+      this.activeVehicleId = d.activeVehicleId;
+    } else {
+      this.activeVehicleId = Object.keys(this.ownedVehicles)[0] || "uaz452";
+    }
+    if (this.vehicle && this.vehicleRig) {
+      this.switchVehicle(this.activeVehicleId, true);
+    }
+  },
+
+  _saveProgress(alsoPushServer = true) {
+    const payload = this._exportSavePayload();
+    try {
+      localStorage.setItem("kk_oblast_save_v5", JSON.stringify(payload));
+      if (this.account) localStorage.setItem("kk_oblast_account_v5", JSON.stringify(this.account));
+    } catch (e) {}
+    if (alsoPushServer && this.account && this.account.username && this.network) {
+      this.network.accountSave(this.account.username, this.account.pin, payload);
+    }
+  },
+
+  _loadProgress() {
+    try {
+      const accRaw = localStorage.getItem("kk_oblast_account_v5");
+      if (accRaw) {
+        const parsedAcc = JSON.parse(accRaw);
+        if (parsedAcc && parsedAcc.username && parsedAcc.pin) this.account = parsedAcc;
+      }
+      const raw = localStorage.getItem("kk_oblast_save_v5");
+      if (raw) this._applySavePayload(JSON.parse(raw));
+      if (localStorage.getItem("kk_tutorial_skipped_v1") === "1") this.tutorialComplete = true;
+    } catch (e) {}
+  },
+
+  async _autoLoginSavedAccount() {
+    if (!this.account || !this.account.username) return;
+    const res = await this.network.accountLogin(this.account.username, this.account.pin, "login");
+    if (res && res.ok) {
+      this.account.isDev = !!res.isDev;
+      if (res.saveData) this._applySavePayload(res.saveData);
+      this._syncDevFlagshipAccess();
+      this._saveProgress(true);
+      this.ui.toast(`Loaded server account "${res.username}" ($${Math.floor(this.money).toLocaleString()})!`);
+      if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
+    }
+  },
+
+  async submitAccountAuth(action, userOverride = null, pinOverride = null) {
+    const uEl = document.getElementById("acc-user-in");
+    const pEl = document.getElementById("acc-pin-in");
+    const errEl = document.getElementById("acc-err-msg");
+    const smErrEl = document.getElementById("sm-acc-err");
+    const username = (userOverride !== null ? String(userOverride) : (uEl ? uEl.value : "")).trim();
+    const pin = (pinOverride !== null ? String(pinOverride) : (pEl ? pEl.value : "")).trim();
+    if (!username || !pin) {
+      const msg = "Enter both username and PIN/password!";
+      if (errEl) errEl.textContent = msg;
+      if (smErrEl) smErrEl.textContent = msg;
+      return;
+    }
+    const res = await this.network.accountLogin(username, pin, action, this._exportSavePayload());
+    if (!res.ok) {
+      const msg = res.error || "Login failed (check LAN server connection).";
+      if (errEl) errEl.textContent = msg;
+      if (smErrEl) smErrEl.textContent = msg;
+      this.ui.toast(msg, true);
+      return;
+    }
+    this.account = { username: res.username, pin, isDev: !!res.isDev };
+    this.network.callsign = res.username;
+    const csInput = document.getElementById("lan-callsign-input");
+    if (csInput) csInput.value = res.username;
+    this.network.send({ type: "join_hello", callsign: res.username });
+
+    if (res.saveData && !res.isNew) {
+      this._applySavePayload(res.saveData);
+      this.ui.toast(`Welcome back, ${res.username}! Loaded $${Math.floor(this.money).toLocaleString()} & garage!`);
+    } else {
+      this._saveProgress(true);
+      this.ui.toast(`Registered account "${res.username}"! Progress is now saved on server!`);
+    }
+    this._syncDevFlagshipAccess();
+    this.ui.renderAccountModal();
+    if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
+  },
+
+  _syncDevFlagshipAccess() {
+    const allowed = !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
+    if (allowed) {
+      if (!this.ownedVehicles.pzkpfw_140a4 || this.ownedVehicles.pzkpfw_140a4.vehicleId !== "pzkpfw_140a4" || !KK.ENGINES[this.ownedVehicles.pzkpfw_140a4.engineId]) {
+        this.ownedVehicles.pzkpfw_140a4 = KK.createDefaultVehicleState("pzkpfw_140a4");
+      }
+      if (!this.ownedVehicles.nsx_typer || this.ownedVehicles.nsx_typer.vehicleId !== "nsx_typer" || !KK.ENGINES[this.ownedVehicles.nsx_typer.engineId]) {
+        this.ownedVehicles.nsx_typer = KK.createDefaultVehicleState("nsx_typer");
+      }
+      if (!this.ownedPlanes) this.ownedPlanes = {};
+      this.ownedPlanes.f205e = true;
+      if (!this.ownedWeapons) this.ownedWeapons = { mosin: { mag: 5, reserve: 30 } };
+      if (!this.ownedWeapons.zolotoy_mg3) this.ownedWeapons.zolotoy_mg3 = { mag: 250, reserve: 1000 };
+      // Dev testing grant: ensure verified Silver account has at least $2,000,000!
+      if (this.money < 2000000) {
+        this.money = 2000000;
+      }
+    } else {
+      if (this.ownedVehicles.pzkpfw_140a4) {
+        delete this.ownedVehicles.pzkpfw_140a4;
+        if (this.activeVehicleId === "pzkpfw_140a4") this.switchVehicle("uaz452", true);
+      }
+      if (this.ownedVehicles.nsx_typer) {
+        delete this.ownedVehicles.nsx_typer;
+        if (this.activeVehicleId === "nsx_typer") this.switchVehicle("uaz452", true);
+      }
+      if (this.ownedPlanes && this.ownedPlanes.f205e) delete this.ownedPlanes.f205e;
+      if (this.ownedWeapons && this.ownedWeapons.zolotoy_mg3) {
+        delete this.ownedWeapons.zolotoy_mg3;
+        if (this.equippedWeaponId === "zolotoy_mg3") this.equipWeapon(null);
+      }
+    }
+  },
+
+  async claimDevAccount(devKey) {
+    if (!this.account || !this.account.username) return { ok: false, error: "Login to Silver first." };
+    const res = await this.network.accountClaimDev(this.account.username, this.account.pin, devKey);
+    if (res.ok && res.isDev) {
+      this.account.isDev = true;
+      this._syncDevFlagshipAccess();
+      this._saveProgress(true);
+      this.ui.toast('VERIFIED DEV: PzKpfw 140A4 "Schreckensfürst" unlocked for Silver!');
+    }
+    return res;
+  },
+
+  grantDevTestFunds() {
+    const allowed = !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
+    if (!allowed) return;
+    this.money = Math.max(this.money, 0) + 2000000;
+    if (this.audio) this.audio.playCash();
+    this._saveProgress(true);
+    this.ui.renderAccountModal();
+    if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
+    this.ui.toast(`DEV TEST GRANT: +$2,000,000 (Balance: $${Math.floor(this.money).toLocaleString()})`);
+  },
+
+  async submitClaimDev() {
+    const k = document.getElementById("acc-dev-key")?.value?.trim() || "";
+    const msgEl = document.getElementById("acc-dev-msg");
+    const res = await this.claimDevAccount(k);
+    if (msgEl) { msgEl.style.color = res.ok ? "#2de08b" : "#ff5c77"; msgEl.textContent = res.ok ? 'PzKpfw 140A4 "Schreckensfürst" UNLOCKED!' : (res.error || "Denied."); }
+    if (res.ok) this.ui.renderAccountModal();
+  },
+
+  async changeAccountPassword(oldPin, newPin) {
+    if (!this.account || !this.account.username) return { ok: false, error: "Not logged in." };
+    const res = await this.network.accountChangePassword(this.account.username, oldPin, newPin);
+    if (res.ok) {
+      this.account.pin = newPin;
+      this._saveProgress(true);
+      this.ui.toast("Account password updated!");
+    }
+    return res;
+  },
+
+  async submitChangePassword() {
+    const o = document.getElementById("acc-old-pin")?.value?.trim() || "";
+    const n = document.getElementById("acc-new-pin")?.value?.trim() || "";
+    const msgEl = document.getElementById("acc-pw-msg");
+    const res = await this.changeAccountPassword(o, n);
+    if (msgEl) { msgEl.style.color = res.ok ? "#2de08b" : "#ff5c77"; msgEl.textContent = res.ok ? "Password changed!" : (res.error || "Failed."); }
+  },
+
+  async syncAccountSave(showToast = false) {
+    if (!this.account || !this.account.username) return;
+    const res = await this.network.accountSave(this.account.username, this.account.pin, this._exportSavePayload());
+    if (showToast) {
+      this.ui.toast(res.ok ? `Saved "${this.account.username}" to server accounts.json!` : "Server offline — saved locally in browser!", !res.ok);
+    }
+    if (this.ui.activeModal === "account") this.ui.renderAccountModal();
+  },
+
+  logoutAccount() {
+    this.account = null;
+    try { localStorage.removeItem("kk_oblast_account_v5"); } catch (e) {}
+    this.ui.toast("Logged out — playing as Guest (local save).");
+    this.ui.renderAccountModal();
+  },
+
+  // ==========================================================================
+  // v18.5 CHARACTER CUSTOMIZATION, HANDHELD FIREARMS & RADIAL INTERACTION WHEEL
+  // ==========================================================================
+  rebuildLocalAvatar() {
+    if (!this.scene) return;
+    const prevVis = this.localAvatar ? this.localAvatar.visible : false;
+    const prevPos = this.localAvatar ? this.localAvatar.position.clone() : new THREE.Vector3();
+    const prevRotY = this.localAvatar ? this.localAvatar.rotation.y : 0;
+    if (this.localAvatar) {
+      this.scene.remove(this.localAvatar);
+      if (this._disposeObject3D) this._disposeObject3D(this.localAvatar);
+    }
+    const cs = (this.network && this.network.callsign) ? this.network.callsign : "YOU";
+    this.localAvatar = KK.VehicleBuilder.buildHumanAvatar(cs, null, this.characterProfile);
+    this.localAvatar.position.copy(prevPos);
+    this.localAvatar.rotation.y = prevRotY;
+    this.localAvatar.visible = prevVis;
+    if (this.equippedWeaponId && this.localAvatar.userData && this.localAvatar.userData.setEquippedWeapon) {
+      this.localAvatar.userData.setEquippedWeapon(this.equippedWeaponId);
+    }
+    this.scene.add(this.localAvatar);
+  },
+
+  applyCharacterProfile(partial) {
+    if (!this.characterProfile) this.characterProfile = Object.assign({}, KK.DEFAULT_CHARACTER || {});
+    Object.assign(this.characterProfile, partial || {});
+    // Keep face expression matched to selected gender if gender toggled
+    const faces = KK.CHARACTER_FACES || [];
+    const curFace = faces.find((f) => f.id === this.characterProfile.faceId);
+    if (!curFace || curFace.gender !== this.characterProfile.gender) {
+      const firstMatch = faces.find((f) => f.gender === this.characterProfile.gender);
+      if (firstMatch) this.characterProfile.faceId = firstMatch.id;
+    }
+    try { localStorage.setItem("kk_char_profile_v1", JSON.stringify(this.characterProfile)); } catch (_) {}
+    this.rebuildLocalAvatar();
+    this._saveProgress(false);
+    this._forceCharSync = true;
+  },
+
+  buyWeapon(wid) {
+    const w = KK.WEAPONS && KK.WEAPONS[wid];
+    if (!w) return;
+    if (w.devOnly) {
+      const isDev = !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
+      if (!isDev) {
+        this.ui.toast(`🔒 ${w.name} is DEV-EXCLUSIVE (Silver account only)!`, true);
+        return;
+      }
+    }
+    if (!this.ownedWeapons) this.ownedWeapons = { mosin: { mag: 5, reserve: 30 } };
+    if (this.ownedWeapons[wid]) {
+      this.equipWeapon(wid);
+      return;
+    }
+    if (this.money < w.price) {
+      this.ui.toast(`Need $${w.price.toLocaleString()} to buy ${w.name}!`, true);
+      return;
+    }
+    this.money -= w.price;
+    const initReserve = Math.max(0, (w.starterAmmo || (w.magSize * 2)) - w.magSize);
+    this.ownedWeapons[wid] = { mag: w.magSize, reserve: initReserve };
+    if (this.audio) this.audio.playCash();
+    this._saveProgress(true);
+    this.ui.toast(`🔫 Purchased ${w.name} (+${w.magSize + initReserve} rds)! Equip anytime from [E] Inventory.`);
+    if (this.ui.activeModal === "gunshop") this.ui.renderGunShop();
+    if (this.ui.activeModal === "inventory") this.ui.renderInventory();
+  },
+
+  buyWeaponAmmo(wid) {
+    const w = KK.WEAPONS && KK.WEAPONS[wid];
+    if (!w) return;
+    if (!this.ownedWeapons || !this.ownedWeapons[wid]) {
+      this.ui.toast(`Buy ${w.name} first!`, true);
+      return;
+    }
+    const packPrice = w.ammoPrice || 200;
+    const packQty = w.ammoPack || 20;
+    if (this.money < packPrice) {
+      this.ui.toast(`Need $${packPrice.toLocaleString()} for ${w.caliber} ammo pack!`, true);
+      return;
+    }
+    this.money -= packPrice;
+    this.ownedWeapons[wid].reserve = (this.ownedWeapons[wid].reserve || 0) + packQty;
+    if (this.audio) this.audio.playCash();
+    this._saveProgress(true);
+    this.ui.toast(`📦 Bought +${packQty} rds for ${w.name} (${this.ownedWeapons[wid].reserve} reserve)!`);
+    if (this.ui.activeModal === "gunshop") this.ui.renderGunShop();
+    if (this.ui.activeModal === "inventory") this.ui.renderInventory();
+  },
+
+  equipWeapon(wid) {
+    if (!wid) {
+      this.equippedWeaponId = null;
+      this.footAiming = false;
+      this.footFireHeld = false;
+      this._gunReloadTimer = 0;
+      this.mouseFireHeld = false;
+      if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.setEquippedWeapon) {
+        this.localAvatar.userData.setEquippedWeapon(null);
+      }
+      this.ui.toast("✋ Weapon holstered — Right-Click opens Radial Interaction Circle!");
+      if (this.ui.activeModal === "inventory") this.ui.renderInventory();
+      if (this.ui.activeModal === "gunshop") this.ui.renderGunShop();
+      return;
+    }
+    if (!this.ownedWeapons || !this.ownedWeapons[wid] || !KK.WEAPONS[wid]) {
+      this.ui.toast("You do not own this firearm yet! Visit any Town Gun Shop & Armory.", true);
+      return;
+    }
+    this.equippedWeaponId = wid;
+    this.footAiming = false;
+    this.footFireHeld = false;
+    this._gunReloadTimer = 0;
+    this.closeRadialEmoteWheel();
+    this.showContextualTip("firearms", "🔫 FIELD TIP — FIREARMS & MILITSIYA", [
+      "* Armed and ready! While on foot: [LMB] fires, hold [RMB] to Aim Down Sights (ADS), [R] reloads, and [E] opens your Inventory to swap weapons or holster.",
+      "* Visit any Town Gun Shop & Armory for rifles, ammo packs, and Kevlar/ceramic body armor — and watch your wanted stars: causing chaos triggers 5-star Soviet Militsiya & OMON chases!"
+    ]);
+    if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.setEquippedWeapon) {
+      this.localAvatar.userData.setEquippedWeapon(wid);
+    }
+    if (this.audio && this.audio.playWrench) this.audio.playWrench();
+    const w = KK.WEAPONS[wid];
+    const st = this.ownedWeapons[wid];
+    if (this.ui.activeModal === "inventory") this.ui.closeModal();
+    else if (this.ui.activeModal === "gunshop") this.ui.renderGunShop();
+    this.ui.toast(`🔫 Equipped ${w.name} (${st.mag}/${st.reserve}) — [LMB] Fire • [RMB] Aim • [R] Reload`);
+  },
+
+  reloadEquippedWeapon() {
+    if (this.playerDead || !this.onFoot || !this.equippedWeaponId || (this.playerParachute && this.playerParachute.active)) return;
+    const w = KK.WEAPONS && KK.WEAPONS[this.equippedWeaponId];
+    const st = this.ownedWeapons && this.ownedWeapons[this.equippedWeaponId];
+    if (!w || !st) return;
+    if (this._gunReloadTimer > 0) return;
+    if (st.mag >= w.magSize) { this.ui.toast(`${w.name} magazine is already full!`); return; }
+    if ((st.reserve || 0) <= 0) { this.ui.toast(`Out of ${w.caliber} ammo! Buy ammo at any Town Gun Shop.`, true); return; }
+    this._gunReloadTotal = w.reloadTime || 2.0;
+    this._gunReloadTimer = this._gunReloadTotal;
+    this._gunReloadStage = 0;
+    this._gunBoltTimer = 0;
+    if (this.audio) {
+      if (this.audio.playGunMechClick) this.audio.playGunMechClick(this.equippedWeaponId === "mosin" ? "bolt_open" : "mag_out");
+      else if (this.audio.playWrench) this.audio.playWrench();
+    }
+    this.ui.toast(`🔄 Reloading ${w.name} (${this._gunReloadTotal.toFixed(1)}s)...`);
+  },
+
+  fireEquippedWeapon() {
+    if (this.playerDead || this._knockRagdoll || !this.onFoot || this.ridingWithPeerId || this.ridingPlanePeerId || !this.equippedWeaponId || (this.playerParachute && this.playerParachute.active)) return;
+    const w = KK.WEAPONS && KK.WEAPONS[this.equippedWeaponId];
+    const st = this.ownedWeapons && this.ownedWeapons[this.equippedWeaponId];
+    if (!w || !st) return;
+    if (this._gunReloadTimer > 0 || this._gunFireCd > 0) return;
+    if ((st.mag || 0) <= 0) {
+      if ((st.reserve || 0) > 0) this.reloadEquippedWeapon();
+      else {
+        this._gunFireCd = 0.35;
+        this.ui.toast(`*CLICK* ${w.name} empty! Restock at any Town Gun Shop.`, true);
+      }
+      return;
+    }
+
+    st.mag--;
+    this._gunFireCd = w.fireInterval || 0.25;
+    this._gunBoltTotal = (this.equippedWeaponId === "mosin") ? 0.82 : (this.equippedWeaponId === "toz34" ? 0.12 : 0.20);
+    this._gunBoltTimer = this._gunBoltTotal;
+    this._gunBoltStage = 0;
+    if (this.progression) this.progression.unlock("mosin_shot");
+    const dmgVal = w.damage || 35;
+    const calMm = (this.equippedWeaponId === "toz34") ? 18.5 : (parseFloat(String(w.caliber || "7.62")) || 7.62);
+    const recoilAmt = dmgVal >= 70 ? 0.055 : (w.pellets > 1 ? 0.065 : (w.auto ? 0.022 : 0.032));
+
+    this.playerFoot.yaw = this.camOrbitYaw;
+    this.footAimPitch = Math.max(-1.05, Math.min(1.15, -this.camOrbitPitch));
+    if (this.localAvatar && this.localAvatar.userData) {
+      this.world.toLocal(this.playerFoot.x, this.playerFoot.y, this.playerFoot.z, this.localAvatar.position);
+      this.localAvatar.rotation.y = this.playerFoot.yaw;
+      if (this.localAvatar.userData.animate) {
+        this.localAvatar.userData.animate(this.playerFoot.walkPhase || 0, false, false, false, false, this.equippedWeaponId, {
+          isAiming: this.footAiming, aimPitch: this.footAimPitch, isJumping: this._footJumpY > 0.08
+        });
+      }
+    }
+
+    const muzzleLocal = this._tmpMuzzle.set(0, 0, 0);
+    const barrelDir = this._tmpBarrelDir.set(0, 0, 1);
+    let ox, oy, oz;
+    if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.getMuzzleWorldRay &&
+        this.localAvatar.userData.getMuzzleWorldRay(muzzleLocal, barrelDir)) {
+      ox = muzzleLocal.x + this.world.originX;
+      oy = muzzleLocal.y;
+      oz = muzzleLocal.z + this.world.originZ;
+    } else {
+      const sinY = Math.sin(this.playerFoot.yaw), cosY = Math.cos(this.playerFoot.yaw);
+      const cp = Math.cos(this.footAimPitch || 0), sp = Math.sin(this.footAimPitch || 0);
+      barrelDir.set(sinY * cp, sp, cosY * cp).normalize();
+      ox = this.playerFoot.x + sinY * 0.65 - cosY * 0.24;
+      oy = this.playerFoot.y + 1.38;
+      oz = this.playerFoot.z + cosY * 0.65 + sinY * 0.24;
+    }
+
+    // #19/#25 CROSSHAIR-CONVERGED BALLISTICS: Aim point is traced from camera center reticle so ADS shots hit EXACTLY where aimed!
+    const range = w.range || 180;
+    if (this.camera && (this.footAiming || this.pointerLocked)) {
+      const cDir = this._tmpCamDir;
+      this.camera.getWorldDirection(cDir);
+      const cOx = this.camera.position.x + this.world.originX;
+      const cOy = this.camera.position.y;
+      const cOz = this.camera.position.z + this.world.originZ;
+      let aimDist = range;
+      // March camera ray to find nearest terrain hit so parallax converges accurately at close & far range
+      for (let s = 4; s <= range; s += 6) {
+        const tx = cOx + cDir.x * s, ty = cOy + cDir.y * s, tz = cOz + cDir.z * s;
+        if (ty <= this.world.getTerrainInfo(tx, tz, false).height) { aimDist = s; break; }
+      }
+      // Also check if crosshair is directly on a remote player, NPC, patrol, or cryptid closer than terrain
+      if (this.network && this.network.remotePlayers) {
+        for (const rp of this.network.remotePlayers.values()) {
+          const rxP = rp.onFoot ? (rp.footX !== undefined ? rp.footX : rp.gx) : rp.gx;
+          const ryP = (rp.onFoot ? (rp.footY !== undefined ? rp.footY : rp.gy) : rp.gy) + 1.05;
+          const rzP = rp.onFoot ? (rp.footZ !== undefined ? rp.footZ : rp.gz) : rp.gz;
+          const vx = rxP - cOx, vy = ryP - cOy, vz = rzP - cOz;
+          const pr = vx * cDir.x + vy * cDir.y + vz * cDir.z;
+          if (pr > 1.2 && pr < aimDist) {
+            const p2 = (vx - cDir.x * pr) ** 2 + (vy - cDir.y * pr) ** 2 + (vz - cDir.z * pr) ** 2;
+            const rRad = rp.onFoot ? 1.0 : 2.6;
+            if (p2 < rRad * rRad) aimDist = pr;
+          }
+        }
+      }
+      const ax = cOx + cDir.x * aimDist, ay = cOy + cDir.y * aimDist, az = cOz + cDir.z * aimDist;
+      const dxC = ax - ox, dyC = ay - oy, dzC = az - oz;
+      const lenC = Math.hypot(dxC, dyC, dzC);
+      if (lenC > 0.8) barrelDir.set(dxC / lenC, dyC / lenC, dzC / lenC);
+    }
+
+    if (this.localAvatar && this.localAvatar.userData && this.localAvatar.userData.triggerWeaponFlash) {
+      this.localAvatar.userData.triggerWeaponFlash();
+    }
+    if (this.particles && (!this.perfOpts || this.perfOpts.fxTrails !== false)) {
+      const rX = -Math.cos(this.playerFoot.yaw), rZ = Math.sin(this.playerFoot.yaw);
+      this.particles.emitRGB(
+        ox - barrelDir.x * 0.28 + rX * 0.08, oy + 0.03, oz - barrelDir.z * 0.28 + rZ * 0.08,
+        rX * (1.8 + Math.random() * 1.1), 1.6 + Math.random() * 0.9, rZ * (1.8 + Math.random() * 1.1),
+        0.98, 0.80, 0.24, 0.42, -9.8, 0.35
+      );
+    }
+    if (this.audio) {
+      if (this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(calMm, 0, this.equippedWeaponId);
+      else if (this.audio.playKPVTShot) this.audio.playKPVTShot(Math.min(18, Math.max(6.5, calMm * 1.15)));
+    }
+    if (!this.perfOpts || this.perfOpts.screenShake !== false) {
+      this.cameraShake = Math.max(this.cameraShake || 0, recoilAmt * 2.2);
+    }
+    this._gunRecoilKick = Math.min(0.14, (this._gunRecoilKick || 0) + recoilAmt * 0.65);
+    this.camOrbitPitch = Math.max(-0.85, this.camOrbitPitch - recoilAmt * 0.28);
+
+    // RPG-7V: Shoulder-fired explosive HEAT rocket (destroys Bastion-140 pillboxes, bunkers, vehicles & cryptids!)
+    if (w.isRpg) {
+      const rSpd = 128;
+      const rvx = barrelDir.x * rSpd, rvy = barrelDir.y * rSpd + 1.8, rvz = barrelDir.z * rSpd;
+      this._spawnBallisticRocket(ox + barrelDir.x * 0.6, oy, oz + barrelDir.z * 0.6, rvx, rvy, rvz, true, null, true);
+      if (this.audio && this.audio.playCryptidSound) this.audio.playCryptidSound("rpg_launch");
+      if (this.network && this.network.send) {
+        this.network.send({ type: "rocket_fire", x: +ox.toFixed(1), y: +oy.toFixed(1), z: +oz.toFixed(1), vx: +rvx.toFixed(1), vy: +rvy.toFixed(1), vz: +rvz.toFixed(1) });
+      }
+      if (st.mag <= 0 && (st.reserve || 0) > 0) this.reloadEquippedWeapon();
+      return;
+    }
+
+    // 9K38 Igla-S MANPADS: Shoulder-fired IR-homing SAM (locks Bastion-140 drones, patrol jets & enemy aircraft!)
+    if (w.isManpads && this.planes && this.planes._spawnGuidedMissile) {
+      let guideTgt = this.planes.getLockedTarget ? this.planes.getLockedTarget() : null;
+      if ((!guideTgt || guideTgt.kind !== "AIR") && Array.isArray(this.planes.radarTargets)) {
+        // Auto-acquire nearest air target in front hemisphere if player didn't manually cycle [Shift]
+        let bestDot = 0.45;
+        for (const t of this.planes.radarTargets) {
+          if (t.kind !== "AIR") continue;
+          const dx = t.gx - ox, dy = t.gy - oy, dz = t.gz - oz;
+          const dl = Math.hypot(dx, dy, dz) || 1;
+          const dot = (dx * barrelDir.x + dy * barrelDir.y + dz * barrelDir.z) / dl;
+          if (dot > bestDot) { bestDot = dot; guideTgt = t; }
+        }
+      }
+      const mSpd = 195;
+      const mvx = barrelDir.x * mSpd, mvy = barrelDir.y * mSpd, mvz = barrelDir.z * mSpd;
+      this.planes._spawnGuidedMissile(ox + barrelDir.x * 0.6, oy, oz + barrelDir.z * 0.6, mvx, mvy, mvz, "AAM", guideTgt, true, this);
+      if (this.audio && this.audio.playMissileLaunch) this.audio.playMissileLaunch(true);
+      if (this.ui) {
+        this.ui.toast(guideTgt
+          ? `🚀 IGLA-S MANPADS LAUNCHED — IR-Homing on ${guideTgt.name}!`
+          : "🚀 IGLA-S MANPADS LAUNCHED (Unguided — press [Shift] to lock an air target!)");
+      }
+      if (this.network && this.network.send) {
+        this.network.send({
+          type: "rocket_fire", x: +ox.toFixed(1), y: +oy.toFixed(1), z: +oz.toFixed(1),
+          vx: +mvx.toFixed(1), vy: +mvy.toFixed(1), vz: +mvz.toFixed(1), kind: "AAM",
+          tgtPeer: (guideTgt && guideTgt.peerId) ? guideTgt.peerId : null
+        });
+      }
+      if (st.mag <= 0 && (st.reserve || 0) > 0) this.reloadEquippedWeapon();
+      return;
+    }
+
+    const pellets = w.pellets || 1;
+    const spread = (w.spread || 0.01) * (this.footAiming ? 0.22 : 0.85);
+    let bestHitTag = null;
+    let bestHitKind = null;
+    let netEndPt = null;
+    let netHitPid = null;
+    let netHitDmg = 0;
+    let netHitCarInfo = null;
+
+    for (let p = 0; p < pellets; p++) {
+      const dx = barrelDir.x + (Math.random() - 0.5) * spread * 2;
+      const dy = barrelDir.y + (Math.random() - 0.5) * spread * 2;
+      const dz = barrelDir.z + (Math.random() - 0.5) * spread * 2;
+      const dl = Math.hypot(dx, dy, dz) || 1;
+      const rx = dx / dl, ry = dy / dl, rz = dz / dl;
+
+      // 0. TERRAIN OCCLUSION FIRST (eliminates shooting & phantom hits through hills/ridges!)
+      let bestT = range;
+      let hitEntity = null;
+      const tSteps = 32;
+      for (let s = 1; s <= tSteps; s++) {
+        const tS = (s / tSteps) * range;
+        const px = ox + rx * tS, py = oy + ry * tS, pz = oz + rz * tS;
+        const th = this.world.getTerrainInfo(px, pz, false).height;
+        if (py <= th) {
+          // Binary refine impact point cleanly
+          let lo = ((s - 1) / tSteps) * range, hi = tS;
+          for (let b = 0; b < 4; b++) {
+            const mid = (lo + hi) * 0.5;
+            if (oy + ry * mid <= this.world.getTerrainInfo(ox + rx * mid, oz + rz * mid, false).height) hi = mid;
+            else lo = mid;
+          }
+          bestT = hi;
+          hitEntity = { kind: "terrain" };
+          break;
+        }
+      }
+
+      // 1. Check Cryptids closer than terrain
+      if (this.cryptids && this.cryptids.allList) {
+        for (const c of this.cryptids.allList) {
+          if (c.state === "dormant") continue;
+          const cx = c.gx, cy = (c.gy || 0) + (c.hitH || 2.8), cz = c.gz;
+          const vx = cx - ox, vy = cy - oy, vz = cz - oz;
+          const proj = vx * rx + vy * ry + vz * rz;
+          if (proj < 0.8 || proj > bestT) continue;
+          const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+          const rad = c.kind === "godzilla" ? 12.0 : (c.kind === "sandworm" ? 6.5 : 3.2);
+          if (perp2 < rad * rad) { bestT = proj; hitEntity = { kind: "cryptid", obj: c }; }
+        }
+      }
+
+      // 2. Check Remote Players (EXACT standing cylinder when on foot, OBB when in vehicle!)
+      if (this.network && this.network.remotePlayers) {
+        const obbCar = this._raycastRemotePlayersOBB(ox, oy, oz, rx, ry, rz, bestT);
+        if (obbCar && obbCar.t < bestT) {
+          bestT = obbCar.t;
+          hitEntity = { kind: "remote_car", obb: obbCar };
+        }
+        for (const [pid, rp] of this.network.remotePlayers.entries()) {
+          if (!rp.onFoot || rp.ridingWithPeerId || rp.ridingPlanePeerId || rp.plane || rp.boat || rp.playerDead) continue;
+          const tx = rp.footX !== undefined ? rp.footX : rp.gx;
+          const ty = (rp.footY !== undefined ? rp.footY : rp.gy) + 0.96;
+          const tz = rp.footZ !== undefined ? rp.footZ : rp.gz;
+          const vx = tx - ox, vy = ty - oy, vz = tz - oz;
+          const proj = vx * rx + vy * ry + vz * rz;
+          if (proj < 0.6 || proj > bestT) continue;
+          const exP = vx - rx * proj, eyP = vy - ry * proj, ezP = vz - rz * proj;
+          const lat2 = exP * exP + ezP * ezP;
+          if (lat2 < 0.62 * 0.62 && Math.abs(eyP) < 1.02) {
+            bestT = proj;
+            const isHead = (eyP > 0.42);
+            hitEntity = { kind: "remote_foot", pid, rp, isHead };
+          }
+        }
+      }
+
+      // 2B. Check Militia Patrols (local + remote) closer than terrain
+      if (this.militiaPatrols && this.militiaPatrols.length > 0) {
+        for (const pat of this.militiaPatrols) {
+          if (pat.dead) continue;
+          const vx = pat.gx - ox, vy = (pat.gy + 1.15) - oy, vz = pat.gz - oz;
+          const proj = vx * rx + vy * ry + vz * rz;
+          if (proj < 0.8 || proj > bestT) continue;
+          const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+          const radP = pat.isTank ? 3.0 : (pat.isHeavy ? 2.6 : 2.0);
+          if (perp2 < radP * radP) { bestT = proj; hitEntity = { kind: "patrol", pat }; }
+        }
+      }
+
+      // 2C. Check Wildlife closer than terrain
+      if (this.aiEntities && this.aiEntities.animals) {
+        for (const an of this.aiEntities.animals) {
+          if (an.dead) continue;
+          const vx = an.gx - ox, vy = (an.gy + 0.9) - oy, vz = an.gz - oz;
+          const proj = vx * rx + vy * ry + vz * rz;
+          if (proj < 0.8 || proj > bestT) continue;
+          const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+          if (perp2 < 1.6 * 1.6) { bestT = proj; hitEntity = { kind: "animal", an }; }
+        }
+      }
+
+      // 2D. Check Town NPCs & Northern Island Hostiles closer than terrain (clamped to bestT!)
+      if (this.townNpcs && this.townNpcs.applyBulletHit) {
+        const npcHit = this.townNpcs.applyBulletHit(ox, oy, oz, rx, ry, rz, bestT, dmgVal, this.audio, this.particles, this.ui, this, w.name);
+        if (npcHit && npcHit.hit) { bestT = npcHit.t; hitEntity = { kind: "npc", npcHit }; }
+      }
+      if (this.northIslands && this.northIslands.applyBulletHit) {
+        const niHit = this.northIslands.applyBulletHit(ox, oy, oz, rx, ry, rz, bestT, dmgVal, this.audio, this.particles, this.ui, this);
+        if (niHit && niHit.hit) { bestT = niHit.dist; hitEntity = { kind: "north_hostile", niHit }; }
+      }
+      if (this.aiFortress && this.aiFortress.checkProjectileHit) {
+        const fHitFoot = this.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, dmgVal * (calMm >= 12 ? 1.15 : 0.45), calMm, this);
+        if (fHitFoot && fHitFoot.t < bestT) { bestT = fHitFoot.t; hitEntity = { kind: "fortress", fHitFoot }; }
+      }
+
+      // 2E. Check Own Vehicle closer than terrain
+      if (this.vehicle && this._raycastLocalVehicle) {
+        const ownHit = this._raycastLocalVehicle(ox, oy, oz, rx, ry, rz, bestT);
+        if (ownHit && ownHit.t < bestT) { bestT = ownHit.t; hitEntity = { kind: "own_car", ownHit }; }
+      }
+
+      // 2F. Check NPC Traffic Cars & Armed NPC Car Drivers closer than terrain!
+      if (this.entities && this.entities.npcTraffic) {
+        const trList = this.entities.npcTraffic;
+        for (let ti = 0; ti < trList.length; ti++) {
+          const tc = trList[ti];
+          if (!tc || !tc.active) continue;
+          // Armed driver outside car
+          if (tc.driver && !tc.driver.dead) {
+            const dr = tc.driver;
+            const vx = dr.gx - ox, vy = (dr.gy + 1.05) - oy, vz = dr.gz - oz;
+            const proj = vx * rx + vy * ry + vz * rz;
+            if (proj >= 0.8 && proj < bestT) {
+              const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+              if (perp2 < 0.72 * 0.72) { bestT = proj; hitEntity = { kind: "npc_car_driver", car: tc }; }
+            }
+          }
+          // NPC car body
+          if (!tc.exploded) {
+            const vx = tc.gx - ox, vy = (tc.gy + 1.05) - oy, vz = tc.gz - oz;
+            const proj = vx * rx + vy * ry + vz * rz;
+            if (proj >= 0.8 && proj < bestT) {
+              const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+              const radC = (tc.pers === "trucker") ? 2.75 : 2.15;
+              if (perp2 < radC * radC) { bestT = proj; hitEntity = { kind: "npc_car", car: tc }; }
+            }
+          }
+        }
+      }
+
+      const hx = ox + rx * bestT, hy = oy + ry * bestT, hz = oz + rz * bestT;
+      if (p === 0) netEndPt = { x: hx, y: hy, z: hz };
+      if (this._spawnTracerBeam) {
+        this._spawnTracerBeam(ox, oy, oz, hx, hy, hz, dmgVal >= 70 ? 0xffd166 : 0xffe89e, pellets > 1 ? 0.025 : 0.036);
+      }
+
+      if (hitEntity && hitEntity.kind === "cryptid") {
+        if (this.cryptids && this.cryptids.applyBulletHit) {
+          this.cryptids.applyBulletHit(hx, hy, hz, this.audio, dmgVal >= 65, Math.max(calMm, dmgVal * 0.28));
+        }
+        bestHitKind = dmgVal >= 70 ? "crit" : "pen";
+        bestHitTag = `HIT -${dmgVal}`;
+      } else if (hitEntity && hitEntity.kind === "own_car") {
+        const resC = this._applyGunHitToLocalVehicle(hx, hy, hz, rx, ry, rz, dmgVal, calMm, hitEntity.ownHit, w.name);
+        bestHitKind = resC.ricochet ? "ricochet" : (resC.crit ? "crit" : "pen");
+        bestHitTag = resC.tag;
+      } else if (hitEntity && hitEntity.kind === "animal") {
+        if (this.aiEntities && this.aiEntities.hitAnimalAt) {
+          const aRes = this.aiEntities.hitAnimalAt(hx, hy, hz, 2.8, dmgVal, w.name);
+          bestHitKind = (aRes && aRes.killed) ? "crit" : "pen";
+          bestHitTag = (aRes && aRes.killed) ? `${aRes.label} DOWN` : `HIT -${dmgVal}`;
+        }
+      } else if (hitEntity && hitEntity.kind === "npc") {
+        bestHitKind = "crit";
+        bestHitTag = "NPC HIT";
+      } else if (hitEntity && hitEntity.kind === "patrol") {
+        this._damageMilitiaPatrolsAt(hx, hy, hz, 3.6, dmgVal);
+        bestHitKind = "pen";
+        bestHitTag = `MILITIA -${dmgVal}`;
+      } else if (hitEntity && hitEntity.kind === "remote_foot") {
+        const shotDmg = Math.round(dmgVal * (hitEntity.isHead ? 1.55 : 1.0));
+        netHitPid = hitEntity.pid;
+        netHitDmg += shotDmg;
+        netEndPt = { x: hx, y: hy, z: hz };
+        bestHitKind = hitEntity.isHead ? "crit" : "pen";
+        bestHitTag = `${hitEntity.isHead ? "HEADSHOT" : "HIT"} ${hitEntity.rp.callsign || "PLAYER"} -${shotDmg}`;
+      } else if (hitEntity && hitEntity.kind === "remote_car") {
+        netHitCarInfo = hitEntity.obb;
+        netEndPt = { x: hx, y: hy, z: hz };
+        bestHitKind = "pen";
+        bestHitTag = `HIT ${hitEntity.obb.rp.callsign || "CAR"}`;
+      } else if (hitEntity && hitEntity.kind === "npc_car") {
+        const resT = (this.entities && this.entities.damageNpcTraffic)
+          ? this.entities.damageNpcTraffic(hitEntity.car, Math.round(dmgVal * 0.85), hx, hy, hz, this, w.name)
+          : null;
+        bestHitKind = (resT && resT.exploded) ? "crit" : "pen";
+        bestHitTag = (resT && resT.exploded) ? `💥 ${hitEntity.car.name} DESTROYED` : `${hitEntity.car.name} -${Math.round(dmgVal * 0.85)}`;
+      } else if (hitEntity && hitEntity.kind === "npc_car_driver") {
+        const resD = (this.entities && this.entities.damageNpcCarDriver)
+          ? this.entities.damageNpcCarDriver(hitEntity.car, dmgVal, hx, hy, hz, this)
+          : null;
+        bestHitKind = (resD && resD.killed) ? "crit" : "pen";
+        bestHitTag = (resD && resD.killed) ? `DRIVER DOWN` : `DRIVER -${dmgVal}`;
+      } else if (this.particles) {
+        this.particles.emitCrashBurst(hx, hy + 0.1, hz, 0.25, "rock", this.weather ? this.weather.weather : "clear");
+      }
+    }
+
+    if (bestHitTag && this.showCombatHitmarker) {
+      this.showCombatHitmarker(bestHitKind || "pen", bestHitTag);
+    }
+    // Broadcast exact clamped shot + confirmed hit metadata (zero phantom hits!)
+    if (this.network && this.network.send) {
+      const ep = netEndPt || { x: ox + barrelDir.x * range, y: oy + barrelDir.y * range, z: oz + barrelDir.z * range };
+      const wPkt = {
+        type: "weapon_fire",
+        x0: +ox.toFixed(2), y0: +oy.toFixed(2), z0: +oz.toFixed(2),
+        x1: +ep.x.toFixed(2), y1: +ep.y.toFixed(2), z1: +ep.z.toFixed(2),
+        cal: calMm,
+        wid: this.equippedWeaponId
+      };
+      if (netHitPid) {
+        wPkt.hitPid = netHitPid;
+        wPkt.hitDmg = Math.min(120, Math.round(netHitDmg));
+      }
+      if (netHitCarInfo && netHitCarInfo.rp) {
+        wPkt.hp = netHitCarInfo.rp.peerId;
+        wPkt.hlx = +netHitCarInfo.lx.toFixed(2); wPkt.hly = +netHitCarInfo.ly.toFixed(2); wPkt.hlz = +netHitCarInfo.lz.toFixed(2);
+        wPkt.hpart = netHitCarInfo.part;
+        wPkt.hnx = +netHitCarInfo.nx.toFixed(2); wPkt.hny = +netHitCarInfo.ny.toFixed(2); wPkt.hnz = +netHitCarInfo.nz.toFixed(2);
+      }
+      this.network.send(wPkt);
+    }
+    if (st.mag <= 0 && (st.reserve || 0) > 0) {
+      this.reloadEquippedWeapon();
+    }
+  },
+
+  openRadialEmoteWheel(screenX, screenY) {
+    const el = document.getElementById("radial-emote-wheel");
+    if (!el) return;
+    if (document.pointerLockElement && document.exitPointerLock) {
+      try { document.exitPointerLock(); } catch (_) {}
+    }
+    this._radialWheelOpen = true;
+    const cx = Math.max(135, Math.min(window.innerWidth - 135, screenX || window.innerWidth * 0.5));
+    const cy = Math.max(135, Math.min(window.innerHeight - 135, screenY || window.innerHeight * 0.5));
+    el.style.left = cx + "px";
+    el.style.top = cy + "px";
+    const centerBtn = document.getElementById("radial-center-btn");
+    if (centerBtn) {
+      centerBtn.innerHTML = "<span>✕</span><small>CLOSE</small>";
+    }
+    el.classList.remove("hidden");
+  },
+
+  closeRadialEmoteWheel() {
+    this._radialWheelOpen = false;
+    const el = document.getElementById("radial-emote-wheel");
+    if (el) el.classList.add("hidden");
+  },
+
+  selectRadialEmote(action) {
+    this.closeRadialEmoteWheel();
+    if (!this.ui.activeModal && !(this.startMenu && this.startMenu.isOpen) && this.canvas && this.canvas.requestPointerLock) {
+      try { const pl = this.canvas.requestPointerLock(); if (pl && typeof pl.catch === "function") pl.catch(() => {}); } catch (_) {}
+    }
+    if (!this.onFoot || action === "close") return;
+    if (this.progression) this.progression.unlock("social_emote");
+    if (action === "wave") {
+      this.onFootEmote = "wave"; this.onFootEmoteTimer = 2.4;
+      this.ui.toast("👋 Waving!");
+    } else if (action === "salute") {
+      this.onFootEmote = "salute"; this.onFootEmoteTimer = 2.6;
+      this.ui.toast("🫡 Military Salute!");
+    } else if (action === "kick") {
+      this.onFootEmote = "kick"; this.onFootEmoteTimer = 0.78;
+      let kickedName = null;
+      if (this.network && this.network.remotePlayers) {
+        for (const [pid, rp] of this.network.remotePlayers.entries()) {
+          if (!rp.onFoot || rp.ridingWithPeerId || rp.ridingPlanePeerId || rp.plane || rp.boat) continue;
+          const rfx = (rp.footX !== undefined) ? rp.footX : (rp.gx || 0);
+          const rfz = (rp.footZ !== undefined) ? rp.footZ : (rp.gz || 0);
+          const dK = Math.hypot(rfx - this.playerFoot.x, rfz - this.playerFoot.z);
+          if (dK < 3.4) {
+            kickedName = rp.callsign || "a friend";
+            const kx = (rfx - this.playerFoot.x) / Math.max(0.2, dK);
+            const kz = (rfz - this.playerFoot.z) / Math.max(0.2, dK);
+            if (this.network.sendCarBump) this.network.sendCarBump(pid, kx * 12.5, 6.8, kz * 12.5, 4.0, true, "kick");
+            if (this.audio) this.audio.playImpact(0.65);
+            break;
+          }
+        }
+      }
+      // Also allow kicking nearby town NPCs into ragdoll!
+      if (!kickedName && this.townNpcs && this.townNpcs.npcs) {
+        for (const n of this.townNpcs.npcs) {
+          if (n.state === "ragdoll" || n.state === "down") continue;
+          const dN = Math.hypot(n.gx - this.playerFoot.x, n.gz - this.playerFoot.z);
+          if (dN < 2.8) {
+            const kx = (n.gx - this.playerFoot.x) / Math.max(0.2, dN);
+            const kz = (n.gz - this.playerFoot.z) / Math.max(0.2, dN);
+            n.state = "ragdoll"; n.vx = kx * 11; n.vz = kz * 11; n.vy = 6.2; n.spinX = 11; n.spinZ = 6;
+            if (this.audio) this.audio.playImpact(0.55);
+            kickedName = "a townsfolk";
+            break;
+          }
+        }
+      }
+      this.ui.toast(kickedName ? `🦵 Kicked ${kickedName} into ragdoll!` : "🦵 High Kick!");
+    } else if (action === "dance") {
+      this.onFootEmote = "dance"; this.onFootEmoteTimer = 6.0;
+      this.ui.toast("🕺 Moskau! Moskau! (Kazachok Squat-Kick!)");
+    } else if (action === "squat") {
+      this.onFootEmote = (this.onFootEmote === "squat" && this.onFootEmoteTimer > 0) ? null : "squat";
+      this.onFootEmoteTimer = this.onFootEmote ? 8.0 : 0;
+      this.ui.toast(this.onFootEmote ? "🇷🇺 Slav Squat (Heels on Ground!)" : "Stood up.");
+    }
+  }
+
+});

@@ -1,0 +1,599 @@
+// Auto-modularized from js/world.js
+window.KK = window.KK || {};
+
+Object.assign(KK.World.prototype, {
+  _buildTropikaArchipelagoWorld() {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const matBasalt = new THREE.MeshStandardMaterial({ color: 0x36383b, roughness: 0.94 });
+    const matCamo   = new THREE.MeshStandardMaterial({ color: 0x3b5332, roughness: 0.92, side: THREE.DoubleSide });
+    const matVine   = new THREE.MeshStandardMaterial({ color: 0x226b2e, roughness: 0.88, side: THREE.DoubleSide });
+    const matWood   = new THREE.MeshStandardMaterial({ color: 0x6e4b2c, roughness: 0.94 });
+    const matWoodDk = new THREE.MeshStandardMaterial({ color: 0x452d18, roughness: 0.96 });
+    const matBamboo = new THREE.MeshStandardMaterial({ color: 0x76a83a, roughness: 0.78 });
+    const matRust   = new THREE.MeshStandardMaterial({ color: 0x6b3e26, roughness: 0.88, metalness: 0.42 });
+    const matSilver = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.35, metalness: 0.72 });
+    const matConc   = new THREE.MeshStandardMaterial({ color: 0x7e8488, roughness: 0.88 });
+    const matOlive  = new THREE.MeshStandardMaterial({ color: 0x43543a, roughness: 0.82 });
+    const matSand   = new THREE.MeshStandardMaterial({ color: 0xa89268, roughness: 0.94 });
+    const matTarp   = new THREE.MeshStandardMaterial({ color: 0x1e6091, roughness: 0.85 });
+    const matTarpR  = new THREE.MeshStandardMaterial({ color: 0xb5342a, roughness: 0.85 });
+    const matRubber = new THREE.MeshStandardMaterial({ color: 0x181a1d, roughness: 0.92 });
+    const matLamp   = new THREE.MeshBasicMaterial({ color: 0xffe49c });
+    const matCyan   = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const matRed    = new THREE.MeshBasicMaterial({ color: 0xff3b30 });
+    const matSteam  = new THREE.MeshBasicMaterial({ color: 0xeaf6ff, transparent: true, opacity: 0.36, depthWrite: false });
+    const matSulfur = new THREE.MeshBasicMaterial({ color: 0xe6e878, transparent: true, opacity: 0.34, depthWrite: false });
+
+    // Reusable helper: spawn ANY real vehicle grounded cleanly on sloped terrain (zero red jacks, solid collider!)
+    const spawnWorldMilVehicle = (vid, paintHex, wx, wz, yawY) => {
+      if (!KK.VehicleBuilder || !KK.createDefaultVehicleState || !KK.VEHICLES || !KK.VEHICLES[vid]) return;
+      try {
+        const spec = KK.VEHICLES[vid];
+        const vst = KK.createDefaultVehicleState(vid);
+        vst.paintColor = paintHex;
+        const rig = KK.VehicleBuilder.buildVehicle(vid, vst, false, true);
+        if (!rig || !rig.root) return;
+        rig.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+        if (rig.wheelAssemblies) {
+          for (const wa of rig.wheelAssemblies) {
+            if (wa.strutMesh) { wa.strutMesh.visible = false; if (wa.strutMesh.parent) wa.strutMesh.parent.remove(wa.strutMesh); }
+            if (wa.armMesh)   { wa.armMesh.visible = false;   if (wa.armMesh.parent) wa.armMesh.parent.remove(wa.armMesh); }
+          }
+        }
+        if (rig.chassis) rig.chassis.position.y = -0.34;
+        if (rig.updateVisuals) {
+          try { rig.updateVisuals(0.016, { rideHeight: 0, speedKmh: 0, steerAngle: 0, engineRunning: false, headlightsOn: false, dirtLevel: 0.22 }); } catch (_) {}
+        }
+        if (rig.wheelAssemblies) {
+          for (const wa of rig.wheelAssemblies) {
+            if (wa.strutMesh) wa.strutMesh.visible = false;
+            if (wa.armMesh) wa.armMesh.visible = false;
+          }
+        }
+        let minWB = -0.5;
+        if (spec.wheels && spec.wheels.length > 0) {
+          let minY = Infinity;
+          for (const w of spec.wheels) if (w.y < minY) minY = w.y;
+          minWB = minY - (spec.wheelRadius || 0.45);
+        }
+        const hl = (spec.bodyLen || 5.0) * 0.40, hw = (spec.bodyWidth || 2.3) * 0.42;
+        const cV = Math.cos(yawY), sV = Math.sin(yawY);
+        const hF = this.getTerrainInfo(wx + sV * hl, wz + cV * hl, false).height;
+        const hB = this.getTerrainInfo(wx - sV * hl, wz - cV * hl, false).height;
+        const hR = this.getTerrainInfo(wx + cV * hw, wz - sV * hw, false).height;
+        const hL = this.getTerrainInfo(wx - cV * hw, wz + sV * hw, false).height;
+        const hAvg = (hF + hB + hR + hL) * 0.25;
+        rig.root.rotation.order = "YXZ";
+        rig.root.rotation.set(-Math.atan2(hF - hB, hl * 2), yawY, Math.atan2(hL - hR, hw * 2));
+        rig.root.position.set(wx, hAvg - minWB - 0.06, wz);
+        this.rootGroup.add(rig.root);
+        this._addOrientedBoxCollider(wx, wz, hAvg - 2, hAvg + 3.4, (spec.bodyWidth || 2.4) + 0.3, (spec.bodyLen || 5.2) + 0.3, yawY, spec.name || "Pindad Vehicle");
+      } catch (_) {}
+    };
+
+    const islTrop = KK.ISLANDS && KK.ISLANDS[1];
+    this.tropikaSteamPuffs = [];
+    this.tropikaWarungs = [];
+    this.volcanicVents = [];
+
+    // ------------------------------------------------------------------------
+    // 1A. 4 CAMOUFLAGED VOLCANIC LAVA-TUBE CLIFF BATTERIES ("THE GREEN WALL")
+    // ------------------------------------------------------------------------
+    if (islTrop) {
+      for (let bi = 0; bi < 4; bi++) {
+        const ang = 0.65 + bi * 1.55;
+        const ux = Math.cos(ang), uz = Math.sin(ang);
+        let bx = islTrop.cx + ux * 11000, bz = islTrop.cz + uz * 9800, by = seaL + 10;
+        for (let t = 0.72; t <= 0.94; t += 0.02) {
+          const tx = islTrop.cx + ux * (islTrop.rx * t), tz = islTrop.cz + uz * (islTrop.rz * t);
+          const h = this._computeNaturalGroundHeight(tx, tz);
+          if (h > seaL + 4.5) { bx = tx; bz = tz; by = h; }
+          else break;
+        }
+        const yaw = Math.atan2(ux, uz);
+        const g = new THREE.Group();
+        g.position.set(bx, by, bz);
+        g.rotation.y = yaw;
+        // Volcanic basalt lava-tube cave mouth + draped jungle camo net & hanging vines!
+        const cave = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 12.5, 16, 8, 1, false, 0, Math.PI), matBasalt);
+        cave.rotation.z = Math.PI * 0.5; cave.rotation.y = Math.PI * 0.5; cave.position.set(0, 1.0, 0); g.add(cave);
+        const camoNet = new THREE.Mesh(new THREE.BoxGeometry(22, 0.35, 18), matCamo);
+        camoNet.position.set(0, 10.6, 2.5); camoNet.rotation.x = 0.24; g.add(camoNet);
+        for (let v = -8; v <= 8; v += 3.2) {
+          const vine = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.2, 0.25), matVine);
+          vine.position.set(v, 7.6, 11.2); g.add(vine);
+        }
+        // Concealed Twin Coastal Guns + Anti-Monster Missile Pod!
+        for (const gx of [-2.4, 2.4]) {
+          const gun = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 14.5, 8), matOlive);
+          gun.rotation.x = Math.PI * 0.5 - 0.10; gun.position.set(gx, 4.6, 11.5); g.add(gun);
+        }
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(3.4, 2.4, 4.8), matOlive);
+        pod.position.set(5.8, 5.2, 7.2); pod.rotation.x = -0.32; g.add(pod);
+        this.rootGroup.add(g);
+        this._addOrientedBoxCollider(bx, bz, by - 4, by + 12, 22, 18, yaw, "Camouflaged Lava-Tube Battery");
+      }
+    }
+
+    // ------------------------------------------------------------------------
+    // 1B. 6 STILT SEA-WATCH TOWERS ("MENARA PANTAU") IN TURQUOISE SHALLOWS!
+    // ------------------------------------------------------------------------
+    const watchSpots = [
+      [56800, 52000], [59200, 50200], [55400, 56200],
+      [56200, 62800], [57800, 66200], [63000, 74500]
+    ];
+    for (const [wx, wz] of watchSpots) {
+      const g = new THREE.Group();
+      g.position.set(wx, seaL, wz);
+      for (const sx of [-2.4, 2.4]) {
+        for (const sz of [-2.4, 2.4]) {
+          const stilt = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 16, 6), matWoodDk);
+          stilt.position.set(sx, 5.0, sz); g.add(stilt);
+        }
+      }
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(6.6, 0.45, 6.6), matWood);
+      deck.position.y = 12.8; g.add(deck);
+      const cabin = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.2, 4.6), matWood);
+      cabin.position.y = 14.6; g.add(cabin);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.5, 2.2, 4), matRust);
+      roof.rotation.y = Math.PI * 0.25; roof.position.y = 17.3; g.add(roof);
+      const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.12, 7.5, 5), matSilver);
+      mast.position.set(1.8, 20.5, 1.8); g.add(mast);
+      const lamp = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 6), matLamp);
+      lamp.position.set(0, 15.6, 2.6); g.add(lamp);
+      this.rootGroup.add(g);
+    }
+
+    // ------------------------------------------------------------------------
+    // 1C. 4 RIGGED MOUNTAIN SWITCHBACK AMBUSH REVETMENTS (Harimau & Komodo Nests!)
+    // ------------------------------------------------------------------------
+    const ambushSpots = [
+      { x: 66850, z: 59480, yaw: -2.2, vid: "harimau",       paint: "#3b4d30" },
+      { x: 71420, z: 63920, yaw: -2.5, vid: "komodo_turret", paint: "#3d5234" },
+      { x: 73150, z: 57620, yaw:  2.4, vid: "harimau",       paint: "#3b4d30" },
+      { x: 75480, z: 64350, yaw: -1.8, vid: "komodo_recon",  paint: "#46593b" }
+    ];
+    for (const ab of ambushSpots) {
+      const ay = this.getTerrainInfo(ab.x, ab.z, false).height;
+      const g = new THREE.Group();
+      g.position.set(ab.x, ay, ab.z);
+      g.rotation.y = ab.yaw;
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(6.8, 1.5, 1.2), matSand);
+      wall.position.set(0, 0.6, 4.2); g.add(wall);
+      const net = new THREE.Mesh(new THREE.BoxGeometry(7.2, 0.18, 7.6), matCamo);
+      net.position.set(0, 3.8, 0); g.add(net);
+      for (const px of [-3.4, 3.4]) {
+        for (const pz of [-3.4, 3.4]) {
+          const p = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.15, 4.2, 5), matBamboo);
+          p.position.set(px, 1.9, pz); g.add(p);
+        }
+      }
+      this.rootGroup.add(g);
+      spawnWorldMilVehicle(ab.vid, ab.paint, ab.x, ab.z, ab.yaw);
+    }
+
+    // ------------------------------------------------------------------------
+    // 2A. HUGE GUNUNG API VOLCANIC GEOTHERMAL POWER STATION (Silver Steam Pipes + Plumes!)
+    // ------------------------------------------------------------------------
+    const matBlkSmoke = new THREE.MeshBasicMaterial({ color: 0x16181c, transparent: true, opacity: 0.56, depthWrite: false });
+    const matFacWin   = new THREE.MeshStandardMaterial({ color: 0xffe49c, emissive: 0xffb703, emissiveIntensity: 0.65 });
+    const addBlackSmokestack = (parent, sx, sz, height, radius = 1.45) => {
+      const stack = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.72, radius, height, 10), matRust);
+      stack.position.set(sx, height * 0.5, sz); stack.castShadow = true; parent.add(stack);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(radius * 0.78, radius * 0.78, 1.8, 10), matTarpR);
+      band.position.set(sx, height - 3.2, sz); parent.add(band);
+      for (let sp = 0; sp < 5; sp++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(2.6 + sp * 1.4, 8, 6), matBlkSmoke);
+        puff.position.set(sx, height + 2.0 + sp * 6.0, sz);
+        parent.add(puff);
+        this.tropikaSteamPuffs.push({ mesh: puff, baseX: sx, baseY: height + 1.5, riseH: 38.0, driftX: 16.0, speed: 0.24, phase: sp * 0.20 + sx * 0.03 });
+      }
+    };
+
+    {
+      const gx = 71600, gz = 58200;
+      const gy = this.getBaseHeight(gx, gz);
+      this.tropikaGeothermal = { name: "Gunung Api Volcanic Geothermal Plant", x: gx, z: gz };
+      const g = new THREE.Group();
+      g.position.set(gx, gy, gz);
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(58, 22, 34), matConc);
+      hall.position.set(0, 10.5, 0); hall.castShadow = true; g.add(hall);
+      const winBand = new THREE.Mesh(new THREE.BoxGeometry(58.6, 3.2, 26), matFacWin);
+      winBand.position.set(0, 14.5, 0); g.add(winBand);
+      const roof = new THREE.Mesh(new THREE.BoxGeometry(60, 1.8, 36), matRust);
+      roof.position.set(0, 22.4, 0); g.add(roof);
+      for (let pi = -2; pi <= 2; pi++) {
+        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 78, 10), matSilver);
+        pipe.rotation.x = Math.PI * 0.5 - 0.18;
+        pipe.position.set(pi * 5.2, 14.5, 44); g.add(pipe);
+      }
+      for (const cx of [-18, 0, 18]) {
+        const ct = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 8.2, 32, 14), matConc);
+        ct.position.set(cx, 16, -28); g.add(ct);
+        for (let sp = 0; sp < 4; sp++) {
+          const puff = new THREE.Mesh(new THREE.SphereGeometry(4.2 + sp * 1.8, 8, 6), matSteam);
+          puff.position.set(cx, 34 + sp * 7.5, -28); g.add(puff);
+          this.tropikaSteamPuffs.push({ mesh: puff, baseY: 33, riseH: 34.0, phase: sp * 1.5 + cx });
+        }
+      }
+      const gSign = this._makeLoreSignMesh(30, 5.6, "#151a1e", "#38bdf8",
+        "TROPIKA ENERGY AUTHORITY", "GUNUNG API GEOTHERMAL", "VOLCANIC TURBINE STATION • ZERO OIL");
+      gSign.position.set(0, 26.8, 17.6); g.add(gSign);
+      this.rootGroup.add(g);
+      this._addOrientedBoxCollider(gx, gz, gy - 4, gy + 24, 59, 35, 0, "Gunung Api Geothermal Plant");
+    }
+
+    // ------------------------------------------------------------------------
+    // 2B. HUGE PALMA BAY RUBBER PLANTATION & VULCANIZING WORKS (Black Smokestacks!)
+    // ------------------------------------------------------------------------
+    {
+      const rx = 63400, rz = 58100;
+      const ry = this.getBaseHeight(rx, rz);
+      this.tropikaRubberWorks = { name: "Palma Bay Rubber & Vulcanizing Works", x: rx, z: rz };
+      const g = new THREE.Group();
+      g.position.set(rx, ry, rz);
+      const plant = new THREE.Mesh(new THREE.BoxGeometry(78, 20, 44), matConc);
+      plant.position.set(0, 9.6, 0); plant.castShadow = true; g.add(plant);
+      const winBand = new THREE.Mesh(new THREE.BoxGeometry(78.6, 3.0, 34), matFacWin);
+      winBand.position.set(0, 13.5, 0); g.add(winBand);
+      const sawRoof = new THREE.Mesh(new THREE.BoxGeometry(80, 3.2, 46), matRust);
+      sawRoof.position.set(0, 21.2, 0); g.add(sawRoof);
+      // Twin Towering 38m Smokestacks Belching Telltale Black Rubber-Curing Smoke!
+      addBlackSmokestack(g, -26, -26, 38, 1.85);
+      addBlackSmokestack(g,  26, -26, 42, 1.95);
+      // Stacks of Giant Molded Mud Tires & Tank Track Pads in the yard!
+      for (let ti = 0; ti < 16; ti++) {
+        const tire = new THREE.Mesh(new THREE.TorusGeometry(1.45, 0.55, 6, 12), matRubber);
+        tire.rotation.x = Math.PI * 0.5;
+        tire.position.set(-22 + (ti % 4) * 5.2, 0.65 + Math.floor(ti / 4) * 1.05, 28.0); g.add(tire);
+      }
+      for (let row = 0; row < 4; row++) {
+        for (let col = 0; col < 6; col++) {
+          const tx = -34 + col * 13, tz = -38 - row * 12;
+          const tGy = this.getTerrainInfo(rx + tx, rz + tz, false).height - ry;
+          const trk = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 7.5, 6), matWood);
+          trk.position.set(tx, tGy + 3.7, tz); g.add(trk);
+          const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.18, 0.45, 6), matSilver);
+          cup.position.set(tx + 0.34, tGy + 1.4, tz); g.add(cup);
+          const top = new THREE.Mesh(new THREE.DodecahedronGeometry(3.0, 0), matVine);
+          top.position.set(tx, tGy + 8.2, tz); g.add(top);
+        }
+      }
+      const rSign = this._makeLoreSignMesh(34, 6.2, "#141d15", "#4ade80",
+        "SOUTHERN DEFENSE PACT SUPPLIER", "PALMA BAY RUBBER CO.", "KEEPING THE OBLAST ROLLING • TIRES & TRACK PADS");
+      rSign.position.set(0, 26.5, 22.8); g.add(rSign);
+      this.rootGroup.add(g);
+      this._addOrientedBoxCollider(rx, rz, ry - 4, ry + 22, 79, 45, 0, "Palma Bay Vulcanizing Works");
+    }
+
+    // ------------------------------------------------------------------------
+    // 2C. SAWAH RICE BARGE WHARVES + HIGHLAND CLOVE DRYING COOPERATIVES!
+    // ------------------------------------------------------------------------
+    const sawahWharves = [[61400, 61000, -1.6], [62200, 65400, -2.1], [66200, 71800, 1.5]];
+    for (const [wx, wz, yaw] of sawahWharves) {
+      const wy = Math.max(seaL + 1.6, this.getBaseHeight(wx, wz));
+      const g = new THREE.Group();
+      g.position.set(wx, wy, wz); g.rotation.y = yaw;
+      const jetty = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.8, 22), matWood);
+      jetty.position.set(0, 0.4, 8); g.add(jetty);
+      // Stacked woven grain sacks + moored wooden coastal rice barge!
+      for (let s = 0; s < 6; s++) {
+        const sack = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.85, 2.0), matSand);
+        sack.position.set(-2.2 + (s % 3) * 1.7, 1.2 + Math.floor(s / 3) * 0.85, 2.5); g.add(sack);
+      }
+      const barge = new THREE.Mesh(new THREE.BoxGeometry(5.2, 1.8, 14.5), matWoodDk);
+      barge.position.set(7.5, -0.6, 13); g.add(barge);
+      this.rootGroup.add(g);
+    }
+    // Clove & Timber Highland Cooperatives at Desa Kabut (15) & Desa Lereng Api (23)
+    for (const [cx, cz] of [[69290, 62260], [73470, 57260]]) {
+      const cy = this.getBaseHeight(cx, cz);
+      const g = new THREE.Group(); g.position.set(cx, cy, cz);
+      for (let r = 0; r < 4; r++) {
+        const rack = new THREE.Mesh(new THREE.BoxGeometry(5.5, 1.1, 2.4), matWood);
+        rack.position.set(-8 + r * 6.2, 0.65, 0); g.add(rack);
+        const cloves = new THREE.Mesh(new THREE.BoxGeometry(5.1, 0.16, 2.0), matRust);
+        cloves.position.set(-8 + r * 6.2, 1.26, 0); g.add(cloves);
+      }
+      const shed = new THREE.Mesh(new THREE.BoxGeometry(12, 4.5, 8), matWoodDk);
+      shed.position.set(0, 2.25, -8.5); g.add(shed);
+      this.rootGroup.add(g);
+    }
+
+    // ------------------------------------------------------------------------
+    // 3. 6 INTERACTIVE LANTERN-LIT ROADSIDE WARUNG PIT STOPS & TRUCKER BILLBOARDS!
+    // ------------------------------------------------------------------------
+    const warungDefs = [
+      { id: "warung_palma",  name: "Warung Kopi Palma Bay",   x: 64620, z: 56980, yaw:  0.6 },
+      { id: "warung_kabut",  name: "Warung Kabut Switchback", x: 68450, z: 61550, yaw: -0.9 },
+      { id: "warung_api",    name: "Warung Lereng Api",       x: 72950, z: 57680, yaw:  1.2 },
+      { id: "warung_bambu",  name: "Warung Bukit Bambu",      x: 75320, z: 64580, yaw: -1.4 },
+      { id: "warung_danau",  name: "Warung Danau Merah",      x: 78180, z: 69180, yaw:  0.4 },
+      { id: "warung_nelayan",name: "Warung Pantai Nelayan",   x: 62120, z: 62350, yaw:  1.9 }
+    ];
+    for (const wd of warungDefs) {
+      const wy = this.getTerrainInfo(wd.x, wd.z, false).height;
+      const g = new THREE.Group();
+      g.position.set(wd.x, wy, wd.z); g.rotation.y = wd.yaw;
+      const stall = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.2, 4.4), matWood);
+      stall.position.set(0, 1.6, 0); g.add(stall);
+      const tarp = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.22, 6.4), matTarp);
+      tarp.position.set(0, 3.45, 0.8); tarp.rotation.x = 0.14; g.add(tarp);
+      for (const lx of [-3.2, 0, 3.2]) {
+        const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.26, 6, 6), matLamp);
+        bulb.position.set(lx, 3.1, 3.4); g.add(bulb);
+      }
+      const wSign = this._makeLoreSignMesh(7.6, 1.8, "#22160c", "#ffd166", "WARUNG PIT STOP • [F] SERVICE", wd.name.toUpperCase(), "FREE FUEL TOP-UP • MUD WASH • KOPI");
+      wSign.position.set(0, 4.5, 2.2); g.add(wSign);
+      this.rootGroup.add(g);
+      this._addOrientedBoxCollider(wd.x, wd.z, wy - 2, wy + 4.5, 7.0, 4.6, wd.yaw, wd.name);
+      this.tropikaWarungs.push({ id: wd.id, name: wd.name, x: wd.x, z: wd.z, y: wy });
+    }
+
+    // 6 Colorful Highland Trucker Slogan Billboards along Tropika's mountain roads!
+    const tropSigns = [
+      [65600, 58100,  0.6, "#1f180e", "#ffd166", "TROPIKA HIGHLAND TRUCKERS", "PELAN-PELAN ASAL SELAMAT", "SLOW IS SAFE • MIND THE MUD HAIRPINS!"],
+      [71100, 59800, -0.8, "#26120c", "#fb923c", "GUNUNG API VOLCANIC PASS", "WATCH YOUR BRAKE TEMP!", "LOW RANGE 4L ADVISED • TURBODIESEL COUNTRY"],
+      [64100, 57400,  0.3, "#0f2217", "#4ade80", "SOUTHERN DEFENSE COOPERATIVE", "PALMA BAY RUBBER CO.", "KEEPING THE OBLAST ROLLING SINCE DAY ONE"],
+      [74800, 63200,  1.2, "#121c26", "#38bdf8", "PT PINDAD ARCHIPELAGO", "HARIMAU & KOMODO TERRITORY", "LIGHT ARMOR DOMINATES THE GREEN WALL"],
+      [62400, 61900, -1.5, "#1f121f", "#f472b6", "WEST COAST NIGHT RUNNERS", "KAMPUNG NELAYAN HARBOR", "NO QUESTIONS ASKED AFTER MIDNIGHT"],
+      [77600, 68600,  0.5, "#1a1f10", "#a3e635", "VOLCANO RALLY FINISH", "DANAU MERAH CRATER LAKE", "GUNUNG API HILLCLIMB TIMED FINISH"]
+    ];
+    for (const [sx, sz, rotY, bg, acc, l1, l2, l3] of tropSigns) {
+      const sy = this.getTerrainInfo(sx, sz, false).height;
+      const sg = new THREE.Group(); sg.position.set(sx, sy, sz); sg.rotation.y = rotY;
+      for (const px of [-4.2, 4.2]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 6.2, 6), matWoodDk);
+        post.position.set(px, 3.0, 0); sg.add(post);
+      }
+      const board = this._makeLoreSignMesh(11.5, 4.8, bg, acc, l1, l2, l3);
+      board.position.set(0, 6.2, 0); sg.add(board);
+      this.rootGroup.add(sg);
+    }
+
+    // ------------------------------------------------------------------------
+    // 4A. GUNUNG API VOLCANO HILLCLIMB RALLY COURSE (Palma Bay -> Danau Merah!)
+    // ------------------------------------------------------------------------
+    const hcPts = [
+      { name: "START — PALMA BAY",     x: 64850, z: 57250, yaw: 0.65 },
+      { name: "CP 1 — SAWAH PASS",     x: 66800, z: 59450, yaw: 0.72 },
+      { name: "CP 2 — DESA KABUT",     x: 69350, z: 62050, yaw: 0.45 },
+      { name: "CP 3 — LERENG API",     x: 73100, z: 57550, yaw: 1.45 },
+      { name: "CP 4 — BUKIT BAMBU",    x: 75650, z: 64150, yaw: 0.62 },
+      { name: "FINISH — DANAU MERAH",  x: 78250, z: 69200, yaw: 0.55 }
+    ];
+    this.tropikaHillclimb = { points: hcPts, gateMats: [] };
+    for (let hi = 0; hi < hcPts.length; hi++) {
+      const hp = hcPts[hi];
+      const hy = this.getTerrainInfo(hp.x, hp.z, false).height;
+      const g = new THREE.Group(); g.position.set(hp.x, hy, hp.z); g.rotation.y = hp.yaw;
+      const isEnd = (hi === 0 || hi === hcPts.length - 1);
+      const colHex = hi === 0 ? 0x22ff66 : (hi === hcPts.length - 1 ? 0xffd166 : 0x00e5ff);
+      const gMat = new THREE.MeshBasicMaterial({ color: colHex });
+      this.tropikaHillclimb.gateMats.push(gMat);
+      for (const px of [-7.5, 7.5]) {
+        const p = new THREE.Mesh(new THREE.BoxGeometry(0.85, 8.8, 0.85), matBamboo);
+        p.position.set(px, 4.4, 0); g.add(p);
+      }
+      const bar = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.9, 0.9), gMat);
+      bar.position.set(0, 8.8, 0); g.add(bar);
+      if (isEnd) {
+        const hSign = this._makeLoreSignMesh(15.5, 3.0, "#121a14", hi === 0 ? "#22ff66" : "#ffd166",
+          "GUNUNG API VOLCANO HILLCLIMB", hp.name, hi === 0 ? "DRIVE THROUGH TO START CLOCK • LIGHT 4x4 & HARIMAU" : "TIMED RALLY FINISH • TOP-5 LEADERBOARD");
+        hSign.position.set(0, 10.6, 0); g.add(hSign);
+      }
+      this.rootGroup.add(g);
+    }
+
+    // ------------------------------------------------------------------------
+    // 4B. ACTIVE VOLCANIC SULFUR STEAM VENTS & ASH-DRIFT MICRO-HAZARDS!
+    // ------------------------------------------------------------------------
+    const ventCoords = [
+      [72200, 58600], [72900, 59400], [73500, 58100], [71800, 59900],
+      [66500, 64600], [65800, 65800], [74800, 62600], [77200, 67800]
+    ];
+    for (const [vx, vz] of ventCoords) {
+      const vy = this.getTerrainInfo(vx, vz, false).height;
+      const g = new THREE.Group(); g.position.set(vx, vy, vz);
+      const cone = new THREE.Mesh(new THREE.ConeGeometry(3.2, 2.2, 7), matBasalt);
+      cone.position.y = 0.8; g.add(cone);
+      for (let sp = 0; sp < 3; sp++) {
+        const puff = new THREE.Mesh(new THREE.SphereGeometry(2.2 + sp * 1.4, 7, 6), matSulfur);
+        puff.position.set(0, 3.2 + sp * 4.2, 0); g.add(puff);
+        this.tropikaSteamPuffs.push({ mesh: puff, baseY: 2.5, phase: sp * 2.1 + vx * 0.01 });
+      }
+      this.rootGroup.add(g);
+      this.volcanicVents.push({ x: vx, z: vz, y: vy, radius: 58 });
+    }
+
+    // ------------------------------------------------------------------------
+    // 5. SURROUNDING TROPIKA ARCHIPELAGO ISLANDS: HUGE PT PINDAD FACTORIES, BARRACKS,
+    //    SMOKING STACKS & KOMODO/HARIMAU GARRISONS (ZERO HUMVEES IN TROPIKA!)
+    // ------------------------------------------------------------------------
+    const buildBarracksBlock = (wx, wz, yaw, title, sub, accent) => {
+      const by = this.getBaseHeight(wx, wz);
+      const g = new THREE.Group(); g.position.set(wx, by, wz); g.rotation.y = yaw;
+      // HUGE 2-Story Multi-Wing Military Barracks Compound + Diesel Generator Smokestack!
+      for (const bz of [-20, 20]) {
+        const b = new THREE.Mesh(new THREE.BoxGeometry(40, 10.8, 15.0), matOlive);
+        b.position.set(0, 5.4, bz); b.castShadow = true; g.add(b);
+        const wRow = new THREE.Mesh(new THREE.BoxGeometry(40.6, 1.8, 11.5), matFacWin);
+        wRow.position.set(0, 7.6, bz); g.add(wRow);
+        const rf = new THREE.Mesh(new THREE.BoxGeometry(42, 1.1, 16.5), matRust);
+        rf.position.set(0, 11.3, bz); g.add(rf);
+        this._addOrientedBoxCollider(wx + Math.sin(yaw) * bz, wz + Math.cos(yaw) * bz, by - 2, by + 12.0, 41, 15.6, yaw, "Military Barracks Compound");
+      }
+      // Mess Hall & Command Block connecting the wings + Black-Smoke Power Generator Stack!
+      const cmd = new THREE.Mesh(new THREE.BoxGeometry(16, 12.5, 24), matConc);
+      cmd.position.set(-28, 6.25, 0); g.add(cmd);
+      this._addOrientedBoxCollider(wx - Math.cos(yaw) * 28, wz + Math.sin(yaw) * 28, by - 2, by + 13.0, 16.5, 24.5, yaw, "Camp Command HQ");
+      addBlackSmokestack(g, -30, -16, 26, 1.15);
+
+      const wt = new THREE.Mesh(new THREE.BoxGeometry(5.6, 22.0, 5.6), matConc);
+      wt.position.set(28, 11.0, 0); g.add(wt);
+      const wtLamp = new THREE.Mesh(new THREE.SphereGeometry(0.85, 6, 6), matLamp);
+      wtLamp.position.set(28, 23.0, 0); g.add(wtLamp);
+      this._addOrientedBoxCollider(wx + Math.cos(yaw) * 28, wz - Math.sin(yaw) * 28, by - 2, by + 24, 6.0, 6.0, yaw, "Camp Watchtower");
+      const sign = this._makeLoreSignMesh(24, 5.2, "#111b14", accent, "TROPIKA ARCHIPELAGO DEFENSE", title, sub);
+      sign.position.set(0, 15.5, 28.0); g.add(sign);
+      this.rootGroup.add(g);
+    };
+
+    // 5A. PULAU BATU API (Island #7): COLOSSAL PT PINDAD ARMOR ASSEMBLY FACTORY & MOTOR POOL BASE!
+    {
+      const fx = 65200, fz = 85800;
+      const fy = this.getBaseHeight(fx, fz);
+      this.pindadFactory = { name: "PT Pindad Armor Factory & Base (Pulau Batu Api)", x: fx, z: fz };
+      const g = new THREE.Group(); g.position.set(fx, fy, fz);
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(148, 0.8, 118), matConc);
+      pad.position.set(0, 0.2, 0); pad.receiveShadow = true; g.add(pad);
+      // COLOSSAL 112m x 54m x 26m PT Pindad Armored Vehicle Assembly Hall!
+      const hall = new THREE.Mesh(new THREE.BoxGeometry(112, 26, 54), matOlive);
+      hall.position.set(0, 13, -24); hall.castShadow = true; g.add(hall);
+      const winStrip = new THREE.Mesh(new THREE.BoxGeometry(113, 3.6, 42), matFacWin);
+      winStrip.position.set(0, 19.5, -24); g.add(winStrip);
+      const hallRoof = new THREE.Mesh(new THREE.BoxGeometry(116, 2.8, 58), matSilver);
+      hallRoof.position.set(0, 27.4, -24); g.add(hallRoof);
+      // 4 Giant Armored Vehicle Assembly Bay Doors!
+      for (const bx of [-36, -12, 12, 36]) {
+        const door = new THREE.Mesh(new THREE.BoxGeometry(14.5, 11.5, 1.0), matRubber);
+        door.position.set(bx, 5.75, 3.2); g.add(door);
+      }
+      // 3 Towering 46-Meter Foundry Smokestacks Belching Telltale Black Smoke Visible Across the Strait!
+      addBlackSmokestack(g, -44, -56, 46, 2.2);
+      addBlackSmokestack(g,   0, -58, 52, 2.4);
+      addBlackSmokestack(g,  44, -56, 46, 2.2);
+
+      const pSign = this._makeLoreSignMesh(48, 8.2, "#0f1c14", "#4ade80",
+        "TROPIKAN ARCHIPELAGO DEFENSE INDUSTRY",
+        "PT PINDAD ARMOR WORKS",
+        "HARIMAU MT & KOMODO 4x4 ASSEMBLY • PULAU BATU API");
+      pSign.position.set(0, 32.5, 3.8); g.add(pSign);
+      this.rootGroup.add(g);
+      this._addOrientedBoxCollider(fx, fz - 24, fy - 4, fy + 29, 114, 56, 0, "PT Pindad Assembly Hall");
+
+      // Huge Barracks Compound beside Factory + Parked Formation of Real Harimau Tanks, Komodos & Ural Trucks!
+      buildBarracksBlock(fx + 96, fz + 12, 0.0, "BATU API ARMOR GARRISON", "3RD TROPICAL MECHANIZED BATTALION", "#4ade80");
+      spawnWorldMilVehicle("harimau",       "#3c4f31", fx - 28, fz + 20, 0.0);
+      spawnWorldMilVehicle("harimau",       "#3c4f31", fx - 12, fz + 20, 0.0);
+      spawnWorldMilVehicle("komodo_turret", "#425737", fx +  6, fz + 20, 0.0);
+      spawnWorldMilVehicle("komodo_recon",  "#425737", fx + 22, fz + 20, 0.0);
+      spawnWorldMilVehicle("komodo_std",    "#384a2f", fx - 18, fz + 36, 0.25);
+      spawnWorldMilVehicle("komodo_turret", "#384a2f", fx +  0, fz + 36, 0.0);
+      spawnWorldMilVehicle("ural",          "#4a5838", fx + 20, fz + 36, -0.30);
+    }
+
+    // 5B. PULAU KELAPA BARAT (Island #8): WEST STRAIT GARRISON (100% KOMODOS & HARIMAUS — ZERO HUMVEES!)
+    {
+      const kx = 47200, kz = 75200;
+      buildBarracksBlock(kx, kz, 0.45, "KELAPA WEST STRAIT CAMP", "SAVANNA-TROPIKA SEA LANE GARRISON", "#6ee7b7");
+      spawnWorldMilVehicle("harimau",       "#3d5133", kx - 22, kz + 38, 0.65);
+      spawnWorldMilVehicle("komodo_turret", "#425737", kx + 18, kz + 40, 0.25);
+      spawnWorldMilVehicle("komodo_std",    "#3b4f32", kx +  2, kz - 38, -0.45);
+      spawnWorldMilVehicle("komodo_recon",  "#425737", kx - 16, kz - 36, -0.20);
+    }
+
+    // 5C. PULAU REMPAH (Island #6): EAST SPICE ISLE PATROL CAMP!
+    {
+      const rx = 91500, rz = 57100;
+      buildBarracksBlock(rx, rz, -0.5, "REMPAH EASTERN PATROL CAMP", "SPICE ARCHIPELAGO COASTAL GARRISON", "#34d399");
+      spawnWorldMilVehicle("komodo_recon",  "#43593a", rx - 20, rz + 36, 0.8);
+      spawnWorldMilVehicle("komodo_std",    "#43593a", rx + 16, rz + 38, -0.3);
+      spawnWorldMilVehicle("komodo_turret", "#3c4f31", rx +  0, rz - 38, 0.1);
+    }
+
+    // 5D. PULAU NAGA UTARA (Island #9): NAGA STRAIT ANTI-SMUGGLER INTERCEPT BASE (Watches Coral Cay!)
+    {
+      const nx = 78100, nz = 40900;
+      this.nagaPatrolBase = { name: "Naga Strait Anti-Smuggler Base (Pulau Naga)", x: nx, z: nz };
+      buildBarracksBlock(nx, nz, 0.15, "NAGA STRAIT INTERCEPT BASE", "WATCHING CORAL CAY SMUGGLER CORRIDOR", "#5eead4");
+      spawnWorldMilVehicle("komodo_turret", "#2f4f4f", nx - 18, nz - 38, 0.0);
+      spawnWorldMilVehicle("harimau",       "#364d36", nx + 18, nz - 38, 0.15);
+      spawnWorldMilVehicle("komodo_recon",  "#364d36", nx +  0, nz + 38, 0.0);
+    }
+  },
+
+  _buildTropikaPaddyfields() {
+    if (!KK.TROPIKA_PADDYFIELDS || !KK.TROPIKA_PADDYFIELDS.length) return;
+
+    const matBund   = new THREE.MeshStandardMaterial({ color: 0x5c4730, roughness: 0.95 });
+    const matWaterP = new THREE.MeshStandardMaterial({ color: 0x2f7d6e, roughness: 0.16, metalness: 0.35, transparent: true, opacity: 0.78 });
+    const matRiceGr = new THREE.MeshStandardMaterial({ color: 0x69b533, roughness: 0.86 });
+    const matRiceGd = new THREE.MeshStandardMaterial({ color: 0xa6c43a, roughness: 0.88 });
+    const matBamboo = new THREE.MeshStandardMaterial({ color: 0x9b7a44, roughness: 0.88 });
+    const matThatch = new THREE.MeshStandardMaterial({ color: 0x7b5c34, roughness: 0.96 });
+
+    const riceGeo = new THREE.ConeGeometry(0.65, 1.45, 5);
+    const _dm = new THREE.Object3D();
+
+    for (const pf of KK.TROPIKA_PADDYFIELDS) {
+      const grp = new THREE.Group();
+      const baseY = this.getBaseHeight(pf.x, pf.z);
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      if (baseY < seaL + 2.5) continue;
+
+      grp.position.set(pf.x, 0, pf.z);
+      grp.rotation.y = pf.yaw || 0;
+      const cY = Math.cos(pf.yaw || 0), sY = Math.sin(pf.yaw || 0);
+      const tiers = pf.tiers || 4;
+      const tierD = (pf.depth || 120) / tiers;
+      const tierW = pf.width || 150;
+
+      const riceMatricesGr = [];
+      const riceMatricesGd = [];
+
+      for (let t = 0; t < tiers; t++) {
+        const lz = -pf.depth * 0.5 + (t + 0.5) * tierD;
+        const wx = pf.x + lz * sY;
+        const wz = pf.z + lz * cY;
+        const ty = Math.max(seaL + 2.5, this.getBaseHeight(wx, wz));
+
+        const bundBase = new THREE.Mesh(new THREE.BoxGeometry(tierW + 2.4, 2.2, tierD + 1.8), matBund);
+        bundBase.position.set(0, ty - 0.85, lz); grp.add(bundBase);
+
+        const waterPl = new THREE.Mesh(new THREE.PlaneGeometry(tierW - 2.6, tierD - 2.6), matWaterP);
+        waterPl.rotation.x = -Math.PI / 2;
+        waterPl.position.set(0, ty + 0.30, lz); grp.add(waterPl);
+
+        const frontBerm = new THREE.Mesh(new THREE.BoxGeometry(tierW + 1.8, 0.52, 1.5), matBund);
+        frontBerm.position.set(0, ty + 0.38, lz + tierD * 0.5 - 0.6); grp.add(frontBerm);
+
+        const isGold = (t % 2 === 1);
+        for (let rx = -tierW * 0.44; rx <= tierW * 0.44; rx += 5.4) {
+          for (let rz = -tierD * 0.38; rz <= tierD * 0.38; rz += 5.0) {
+            _dm.position.set(rx + ((t * 1.7) % 1.4), ty + 0.88, lz + rz);
+            _dm.rotation.set(0, (rx + rz) * 0.5, 0);
+            _dm.scale.set(1.25, 0.95 + ((Math.abs(rx * rz) % 7) * 0.06), 1.25);
+            _dm.updateMatrix();
+            if (isGold) riceMatricesGd.push(_dm.matrix.clone());
+            else riceMatricesGr.push(_dm.matrix.clone());
+          }
+        }
+      }
+
+      if (riceMatricesGr.length > 0) {
+        const imG = new THREE.InstancedMesh(riceGeo, matRiceGr, riceMatricesGr.length);
+        for (let i = 0; i < riceMatricesGr.length; i++) imG.setMatrixAt(i, riceMatricesGr[i]);
+        imG.instanceMatrix.needsUpdate = true; imG.frustumCulled = false; grp.add(imG);
+      }
+      if (riceMatricesGd.length > 0) {
+        const imD = new THREE.InstancedMesh(riceGeo, matRiceGd, riceMatricesGd.length);
+        for (let i = 0; i < riceMatricesGd.length; i++) imD.setMatrixAt(i, riceMatricesGd[i]);
+        imD.instanceMatrix.needsUpdate = true; imD.frustumCulled = false; grp.add(imD);
+      }
+
+      const hx = tierW * 0.5 + 7.5, hz = 0;
+      const hY = Math.max(seaL + 2.5, this.getBaseHeight(pf.x + hx * cY, pf.z - hx * sY));
+      for (const [px, pz] of [[-2.0, -2.0], [2.0, -2.0], [-2.0, 2.0], [2.0, 2.0]]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.8, 6), matBamboo);
+        post.position.set(hx + px, hY + 1.9, hz + pz); grp.add(post);
+      }
+      const floor = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.25, 4.6), matBamboo);
+      floor.position.set(hx, hY + 1.0, hz); grp.add(floor);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.2, 2.6, 4), matThatch);
+      roof.rotation.y = Math.PI * 0.25; roof.position.set(hx, hY + 4.8, hz); grp.add(roof);
+
+      this.rootGroup.add(grp);
+    }
+  }
+});

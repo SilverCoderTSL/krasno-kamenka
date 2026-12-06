@@ -1,0 +1,2448 @@
+// ============================================================================
+// js/world.js (v6) — Zero-Leak Shared Geometries, Red Sands Desert Biome,
+// Collidable Trees & Rocks, 7 3D Landmarks & Driveable Stunt Ramps!
+// ============================================================================
+window.KK = window.KK || {};
+
+// Compact surface-code lookup tables for per-vertex baked chunk metadata
+const KK_SURFACE_NAMES = [
+  "grass",       // 0
+  "asphalt",     // 1
+  "race_tarmac", // 2
+  "tarmac_line", // 3
+  "kerb",        // 4
+  "gravel",      // 5
+  "shale",       // 6
+  "bad_road",    // 7
+  "mud",         // 8
+  "sand",        // 9
+  "snow",        // 10
+  "volcanic",    // 11
+  "rock",        // 12
+  "wood",        // 13
+  "pavement",    // 14
+  "sidewalk"     // 15
+];
+const KK_SURFACE_TO_CODE = {
+  grass: 0,
+  asphalt: 1,
+  race_tarmac: 2,
+  tarmac_line: 3,
+  kerb: 4,
+  gravel: 5,
+  shale: 6,
+  bad_road: 7,
+  mud: 8,
+  sand: 9,
+  snow: 10,
+  volcanic: 11,
+  rock: 12,
+  wood: 13,
+  pavement: 14,
+  sidewalk: 15
+};
+
+KK.World = class World {
+  constructor(scene, seed = 404911, deferred = false) {
+    this.scene = scene;
+    // IMMUTABLE terrain seed — NEVER changes mid-session so terrain meshes & physics NEVER desync!
+    this.terrainSeed = 404911;
+    this.seed = this.terrainSeed;
+    this.bridgeRngSeed = seed || 404911;
+    this.originX = 0;
+    this.originZ = 0;
+
+    this.rootGroup = new THREE.Group();
+    this.scene.add(this.rootGroup);
+
+    this.chunks = new Map();
+    this._chunkIntMap = new Map();
+    this._chunkGeoPool = [];
+    this._chunkQueue = [];
+    this._activeChunkBuild = null;
+    this._activeRoadSegs = null;
+    this._inChunkBuild = false;
+    this._chunkNeeded = new Set();
+    this._oceanTex = null;
+    this.bridgeMeshes = new Map();
+    this.townGroups = new Map();
+    this.settlementAnims = [];
+    this.townNightLights = [];
+    this.landmarkGroups = new Map();
+    this.waterMeshes = [];
+    this.roadSegments = [];
+    this._roadGrid = null;
+    this._roadGridCell = 500;
+    this._rQueryStamp = 0;
+    this.riverSegments = [];
+    this._riverGrid = null;
+    this._riverGridCell = 500;
+    this.winchTrees = [];
+    this.activeColliders = []; // Collidable trees, rocks, cacti & landmark pillars!
+    this.buildingColliders = []; // v15.0.1 Solid collidable boxes for ALL buildings, houses, skyscrapers, ports & reactor walls!
+    this._buildingGrid = null;
+    this._buildingGridCell = 200;
+    this._bQueryStamp = 0;
+    this._nearbyBuildingsScratch = [];
+    this._emptyArray = Object.freeze([]);
+    this._oceanBiome = Object.freeze({
+      mountains: 0, taiga: 0, desert: 0, volcanic: 0, rust: 0,
+      tropical: 0, savanna: 0, arctic: 0, radioactive: 0, ocean: 1.0
+    });
+    // Zero-GC scratch objects for internal terrain helpers
+    this._islOut = { mask: 0, island: null };
+    this._islNatOut = { mask: 0, island: null };
+    this._roadOut = { dist: 999999, seg: null, cx: 0, cz: 0 };
+    this._riverOut = { dist: 999999, seg: null, cx: 0, cz: 0, waterY: -9999 };
+    this._fordOut = { blend: 0, depth: 4.5, ford: null };
+    this._craterOut = { off: 0, scorch: 0 };
+    this.tramState = null;       // Working Zolotoy City Electric Tram!
+    this.metroState = null;      // Elevated Driverless Zolotoy Metro!
+    this.cityOverpasses = [];    // Elevated driveable city overpass bridges!
+    this.surfaceDecks = [];      // Unified multi-level driveable/walkable decks (slabs, curved ramps, spirals!)
+    this._surfaceDeckGrid = null;
+    this._surfaceDeckGridCell = 120;
+    this._sdQueryStamp = 0;
+    this.zolotoyDistrictGroups = []; // Frustum-culled per-district groups + interior streaming groups
+    this.zolotoyInteriorGroups = [];
+    this.cityFountainGlow = null;
+    this._hasDedicatedZolotoyCaller = false;
+    this.gpFloodlights = [];     // Stadium floodlights at Krasny-Ring / Zolotoy GP Circuit
+    this.megaBridge = null;      // Auto-snapped 6-Lane Ocean Mega-Bridge metadata
+    this.megaBridgeGroup = null;
+    this._mbSegPool = [];
+    this._mbPylonPool = [];
+    this._lastMbSegIdx = -999999;
+    this._lastMbPylonIdx = -999999;
+    this.brokenTrees = new Set();   // Knocked-down tree IDs (synced over LAN!)
+    this.fallingTrees = [];         // Active animated toppling trees!
+    this.treeMeshMap = new Map();   // treeId -> { mesh, chunkKey }
+    this.brokenFences = new Set();  // Smashed roadside fence IDs (synced over LAN!)
+    this.fallingFences = [];        // Animated flying/toppling broken fences!
+    this.fenceMeshMap = new Map();  // fenceId -> { mesh, chunkKey }
+    this.activeFences = [];
+    this.milCampPad = null; // legacy alias
+    this.secretPads = {};   // { t72, bm21, shilka } -> { x, z, baseH, radius }
+    this.craters = [];      // Permanent blast craters: { x, z, r, d }
+    this._structureFlattenZones = []; // 200m terrain-flattening zones around every structure
+    this._flattenGrid = null;
+    this._flattenGridCell = 500;
+    this._fQueryStamp = 0;
+
+    if (!deferred) {
+      this._initSync();
+    }
+  }
+
+  _initSync() {
+    this._snapPortsToRealShorelines();
+    this._initMegaBridge();
+    this._buildRoadNetwork();
+    this._buildGpCircuitSegments();
+    this._buildRiverNetwork();
+    this._computeTownAndLandmarkElevations();
+    this._initStructureFlattenZones();
+    this._initSharedAssets();
+    this._buildTowns();
+    this._buildBridges();
+    this._buildRivers();
+    this._buildLandmarks();
+    this._buildTarmacDetails();
+    this._buildOceanAndFarIslands();
+    this._initAviationMacroTerrain();
+    this._initMegaBridgeStreamPool();
+    this.updateMegaBridgeStream(0, 0);
+    this._buildZolotoyMetropolis();
+    this._buildOceanPorts();
+    this._buildIslandSetpieces();
+    this._buildLighthouses();
+    this._buildSavannaRefineries();
+    this._buildTropikaPaddyfields();
+    this._buildTropikaBridgeRuins();
+    this._buildMegaBridgeCheckpoints();
+    this._buildMainlandGhostCities();
+    this._buildSite140SmugglerDock();
+    this._buildSavannaIronRing();
+    this._buildSavannaHighwayInfrastructure();
+    this._buildTropikaArchipelagoWorld();
+    this._buildAirportsAndAirstrips();
+    this._extractBuildingColliders();
+    this._ensureAllStructuresFlattened();
+    this._initWorldDistanceCulling();
+    this.updateChunks(0, 0, true);
+  }
+
+  async initAsync(onProgress) {
+    const yieldFrame = () => new Promise((r) => requestAnimationFrame(r));
+    const report = async (pct, msg) => {
+      if (onProgress) onProgress(pct, msg);
+      await yieldFrame();
+    };
+    await report(10, "Survey & road/river network...");
+    this._snapPortsToRealShorelines();
+    this._initMegaBridge();
+    this._buildRoadNetwork();
+    this._buildGpCircuitSegments();
+    this._buildRiverNetwork();
+    this._computeTownAndLandmarkElevations();
+    this._initStructureFlattenZones();
+    this._initSharedAssets();
+
+    await report(24, "Constructing Oblast towns, bridges & rivers...");
+    this._buildTowns();
+    this._buildBridges();
+    this._buildRivers();
+    this._buildLandmarks();
+    this._buildTarmacDetails();
+
+    await report(38, "Generating ocean archipelago & mega-bridge...");
+    this._buildOceanAndFarIslands();
+    this._initAviationMacroTerrain();
+    this._initMegaBridgeStreamPool();
+    this.updateMegaBridgeStream(0, 0);
+
+    await report(52, "Building Zolotoy City metropolis...");
+    this._buildZolotoyMetropolis();
+
+    await report(64, "Constructing ports, refineries & Tropika islands...");
+    this._buildOceanPorts();
+    this._buildIslandSetpieces();
+    this._buildLighthouses();
+    this._buildSavannaRefineries();
+    this._buildTropikaPaddyfields();
+    this._buildTropikaBridgeRuins();
+    this._buildMegaBridgeCheckpoints();
+
+    await report(74, "Placing ruins, airstrips & savanna highways...");
+    this._buildMainlandGhostCities();
+    this._buildSite140SmugglerDock();
+    this._buildSavannaIronRing();
+    this._buildSavannaHighwayInfrastructure();
+    this._buildTropikaArchipelagoWorld();
+    this._buildAirportsAndAirstrips();
+
+    await report(82, "Baking colliders & initial terrain chunks...");
+    this._extractBuildingColliders();
+    this._ensureAllStructuresFlattened();
+    this._initWorldDistanceCulling();
+    this.updateChunks(0, 0, true);
+  }
+
+  hash2(ix, iz) {
+    let n = Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + Math.imul(this.terrainSeed, 1442695041);
+    n = (n ^ (n >>> 13)) * 1274126177;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+
+  hashBridge(ix, iz) {
+    let n = Math.imul(ix, 374761393) + Math.imul(iz, 668265263) + Math.imul(this.bridgeRngSeed, 1442695041);
+    n = (n ^ (n >>> 13)) * 1274126177;
+    return ((n ^ (n >>> 16)) >>> 0) / 4294967295;
+  }
+
+  valueNoise(x, z) {
+    const ix = Math.floor(x), iz = Math.floor(z);
+    const fx = x - ix, fz = z - iz;
+    const u = fx * fx * (3 - 2 * fx);
+    const v = fz * fz * (3 - 2 * fz);
+    const a = this.hash2(ix, iz), b = this.hash2(ix + 1, iz);
+    const c = this.hash2(ix, iz + 1), d = this.hash2(ix + 1, iz + 1);
+    return a + (b - a) * u + (c - a) * v + (a - b - c + d) * u * v;
+  }
+
+  fbm(x, z, octaves = 4) {
+    let val = 0, amp = 0.5, freq = 1.0, norm = 0;
+    for (let i = 0; i < octaves; i++) {
+      val += this.valueNoise(x * freq, z * freq) * amp;
+      norm += amp; amp *= 0.5; freq *= 2.04;
+    }
+    return val / norm;
+  }
+
+  _getIslandInfoInto(gx, gz, out) {
+    const islands = KK.ISLANDS || [];
+    let bestMask = 0, bestIsl = null;
+    for (let i = 0; i < islands.length; i++) {
+      const isl = islands[i];
+      const dx = (gx - isl.cx) / isl.rx;
+      const dz = (gz - isl.cz) / isl.rz;
+      const rSq = dx * dx + dz * dz;
+      if (rSq > 1.38) continue;
+      const r = Math.sqrt(rSq);
+      // Organic scalloped coastline noise
+      const ang = Math.atan2(dz, dx);
+      const coastNoise = (Math.sin(ang * 5.0 + isl.id * 1.7) * 0.055 + Math.cos(ang * 9.0 - isl.id * 2.3) * 0.032 +
+        (this.fbm(gx * 0.00018 + isl.id * 3.1, gz * 0.00018 - isl.id * 1.9, 2) - 0.5) * 0.14);
+      const effR = r + coastNoise;
+      const innerR = (isl.id === 0) ? 0.86 : 0.72;
+      const outerR = 1.04;
+      let mask = 0;
+      if (effR <= innerR) mask = 1.0;
+      else if (effR < outerR) {
+        const u = 1.0 - (effR - innerR) / (outerR - innerR);
+        mask = u * u * (3 - 2 * u);
+      }
+      if (mask > bestMask) {
+        bestMask = mask;
+        bestIsl = isl;
+      }
+    }
+    out.mask = bestMask;
+    out.island = bestIsl;
+    return out;
+  }
+
+  getIslandInfo(gx, gz) {
+    return this._getIslandInfoInto(gx, gz, { mask: 0, island: null });
+  }
+
+  getAirstripInfo(gx, gz) {
+    if (!KK.AIRSTRIPS) return null;
+    for (let i = 0; i < KK.AIRSTRIPS.length; i++) {
+      const a = KK.AIRSTRIPS[i];
+      const dx = gx - a.x, dz = gz - a.z;
+      const lim = a.len * 0.65;
+      if (Math.abs(dx) > lim || Math.abs(dz) > lim) continue;
+      const c = Math.cos(-a.yaw), s = Math.sin(-a.yaw);
+      const lx = dx * c - dz * s;
+      const lz = dx * s + dz * c;
+      const halfW = a.width * 0.5, halfL = a.len * 0.5;
+      if (Math.abs(lx) < halfW + 24 && Math.abs(lz) < halfL + 28) {
+        const bx = Math.abs(lx) <= halfW ? 1.0 : Math.max(0, 1.0 - (Math.abs(lx) - halfW) / 24);
+        const bz = Math.abs(lz) <= halfL ? 1.0 : Math.max(0, 1.0 - (Math.abs(lz) - halfL) / 28);
+        const b = bx * bz;
+        const blend = b * b * (3 - 2 * b);
+        const onRunway = (Math.abs(lx) <= halfW && Math.abs(lz) <= halfL);
+        const isCenterDash = onRunway && Math.abs(lx) < 0.75 && ((Math.floor((lz + halfL) / 18) % 2) === 0);
+        const isEdgeLine = onRunway && Math.abs(Math.abs(lx) - (halfW - 1.1)) < 0.45;
+        return { strip: a, blend, onRunway, isLine: isCenterDash || isEdgeLine, targetY: a._baseH };
+      }
+    }
+    return null;
+  }
+
+  getBiomeWeights(gx, gz, preIslInfo = null) {
+    const islInfo = preIslInfo || this._getIslandInfoInto(gx, gz, this._islOut);
+    const isl = islInfo.island;
+
+    // Outer Islands (Tropical Jungle, Golden Savanna, Arctic Glacier, Black Rock Volcanic Fortress)
+    if (isl && isl.id !== 0 && islInfo.mask > 0.02) {
+      const m = islInfo.mask;
+      const isTrop = isl.biome === "tropical" ? m : 0;
+      const isSav  = isl.biome === "savanna" ? m : 0;
+      const isArc  = isl.biome === "arctic" ? m : 0;
+      const isRad  = isl.biome === "radioactive" ? m : 0;
+      return {
+        mountains: isArc * 0.55,
+        taiga: 0,
+        desert: 0,
+        volcanic: 0,
+        rust: 0,
+        tropical: isTrop,
+        savanna: isSav,
+        arctic: isArc,
+        radioactive: isRad,
+        ocean: 1.0 - m
+      };
+    }
+
+    // Open Ocean outside all islands
+    if (!isl || islInfo.mask <= 0.02) {
+      return this._oceanBiome;
+    }
+
+    // Island 1: Classic Krasno-Kamenka Mainland (100% original biome math preserved!)
+    const mtn = Math.max(0, Math.min(1, (-gz - 2200) / 14000)) * 0.78 +
+                Math.max(0, Math.min(1, (-gx - 3000) / 16000)) * 0.35;
+    const nearMtnD = Math.hypot(gx + 1450, gz + 1350);
+    const nearMtn = Math.max(0, 1 - nearMtnD / 1200) * 0.78;
+
+    const taiga = Math.max(0, Math.min(1, (gx - 900) / 8500)) * (gz < 2400 ? 1.0 : Math.max(0, 1 - (gz - 2400) / 4000));
+
+    const farDesert = Math.max(0, Math.min(1, (gz - 4800) / 8500));
+    const nearDesertD = Math.hypot(gx - 2100, gz - 3000);
+    const nearDesert = Math.max(0, 1 - nearDesertD / 1750);
+    const desert = Math.min(1, Math.max(farDesert, nearDesert));
+
+    const nearVolcD = Math.hypot(gx + 4350, gz - 1300);
+    const nearVolc = Math.max(0, 1 - nearVolcD / 2300);
+    const farVolc = Math.max(0, Math.min(1, (-gx - 15000) / 14000)) * Math.max(0, 1 - Math.abs(gz - 2000) / 16000);
+    const volcanic = Math.min(1, Math.max(nearVolc, farVolc));
+
+    const mountains = Math.min(1, Math.max(mtn, nearMtn)) * (1 - volcanic * 0.8);
+    const rust = Math.max(0.08, 1.0 - Math.max(mountains, taiga, desert, volcanic));
+    return { mountains, taiga, desert, volcanic, rust, tropical: 0, savanna: 0, arctic: 0, radioactive: 0, ocean: 1.0 - islInfo.mask };
+  }
+
+  getBiomeName(gx, gz) {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const h = this._computeNaturalGroundHeight(gx, gz);
+    if (h < seaL) return "Krasno-Kamenka Open Sea";
+    const b = this.getBiomeWeights(gx, gz);
+    if (b.tropical > 0.35) {
+      const isl = this.getIslandInfo(gx, gz).island;
+      return (isl && isl.id === 4) ? "Coral Smuggler's Cay (Tropical)" : "Ostrov Tropika (Tropical Jungle)";
+    }
+    if (b.savanna > 0.35) return "Zolotoy Steppe (Golden Savanna)";
+    if (b.radioactive > 0.35) return "Site-140 Radioactive Exclusion Zone";
+    if (b.arctic > 0.35) return "Severnyy Arctic Glacier";
+    if (b.volcanic > 0.40) {
+      const isl = this.getIslandInfo(gx, gz).island;
+      return (isl && isl.id === 5) ? "Site-140 Black Rock (Volcanic Isle)" : "Mt. Vulkan Caldera (Volcanic)";
+    }
+    if (b.mountains > 0.45) return "Razorback Switchbacks";
+    if (b.desert > 0.46) return "Krasny Red Sands Desert";
+    if (b.taiga > 0.46) return "Black Timber Taiga";
+    return "The Rust Basin";
+  }
+
+  isMainlandDry(gx, gz, coastMarginM = 12.0, riverPadM = 18.0) {
+    const islInfo = this.getIslandInfo(gx, gz);
+    if (!islInfo || !islInfo.island || islInfo.island.id !== 0 || islInfo.mask < 0.72) return false;
+    return this.isDryInland(gx, gz, coastMarginM, riverPadM);
+  }
+
+  isDryInland(gx, gz, coastMarginM = 8.0, riverPadM = 16.0) {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const islInfo = this.getIslandInfo(gx, gz);
+    if (!islInfo || !islInfo.island || islInfo.mask < 0.55) return false;
+    const b = this.getBiomeWeights(gx, gz);
+    if ((b.ocean || 0) > 0.08) return false;
+    const rc = this.getRiverChannel(gx, gz);
+    if (rc && rc.seg && rc.dist < rc.seg.halfWidth + Math.max(riverPadM, 16.0)) return false;
+    if (KK.RIVERS) {
+      for (let i = 0; i < KK.RIVERS.length; i++) {
+        const rv = KK.RIVERS[i];
+        const dx = gx - rv.x, dz = gz - rv.z;
+        if (Math.abs(dx) < rv.rx + 18 && Math.abs(dz) < rv.rx + 18) {
+          if (Math.hypot(dx, dz) < Math.max(rv.rx, rv.rz) + 12) return false;
+        }
+      }
+    }
+    const ti = this.getTerrainInfo(gx, gz, false);
+    if (ti.waterDepth > 0.02) return false;
+    if (ti.height < seaL + coastMarginM) return false;
+    return true;
+  }
+
+  _computeNaturalGroundHeight(gx, gz, preIslInfo = null, preBiome = null) {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const seaFloor = seaL - 28.0; // -60m deep ocean bed
+    const islInfo = preIslInfo || this._getIslandInfoInto(gx, gz, this._islNatOut);
+    const mask = islInfo.mask;
+    const isl = islInfo.island;
+
+    if (!isl || mask <= 0.001) {
+      return seaFloor + (this.fbm(gx * 0.0004, gz * 0.0004, 2) - 0.5) * 6.0;
+    }
+
+    // OUTER ISLANDS (Tropical Jungle, Golden Savanna, Arctic Glacier, Coral Cay, Black Rock!)
+    if (isl.id !== 0) {
+      const macro = (this.fbm(gx * 0.00035, gz * 0.00035, 3) - 0.5) * 28;
+      const detail = (this.fbm(gx * 0.0024, gz * 0.0024, 3) - 0.5) * 7.5;
+      const ridge = 1.0 - Math.abs(this.fbm(gx * 0.00055 + isl.id * 4.1, gz * 0.00055 - isl.id * 2.7, 4) * 2 - 1);
+      let landH = seaL + 8.0 + macro + detail;
+
+      if (isl.biome === "tropical") {
+        // Very mountainous Tropikan jungle highlands + 2 dramatic volcanoes (Gunung Api + Gunung Danau crater lake!)
+        landH += Math.pow(ridge, 1.38) * (isl.peakH || 155) * 1.45 * mask;
+        if (isl.id === 1 && KK.TROPIKA_VOLCANOES) {
+          for (const v of KK.TROPIKA_VOLCANOES) {
+            const dv = Math.hypot(gx - v.x, gz - v.z);
+            if (dv < v.radius) {
+              const u = 1.0 - dv / v.radius;
+              let cone = Math.pow(u, 1.45) * v.peakH;
+              if (dv < (v.lakeRad || 420)) {
+                const cu = 1.0 - dv / (v.lakeRad || 420);
+                cone -= cu * cu * (v.active ? 55 : 78);
+              }
+              landH += cone;
+            }
+          }
+        }
+      } else if (isl.biome === "savanna") {
+        // Wide golden rolling grasslands + flat-top mesa plateaus!
+        const mesaRaw = Math.pow(ridge, 1.35) * (isl.peakH || 90);
+        const mesaFlat = Math.min(mesaRaw, 58) + Math.max(0, mesaRaw - 58) * 0.18;
+        landH += mesaFlat * mask;
+      } else if (isl.biome === "arctic") {
+        // Dramatic jagged alpine glacier peaks + frozen coastal ice shelf!
+        landH += Math.pow(ridge, 1.65) * (isl.peakH || 210) * mask + 14 * mask;
+      } else if (isl.isFortress) {
+        // v21.2 BASTION-140 ROGUE AI FORTRESS ISLAND:
+        // Steep armored basalt cliffs + tiered defensive rim + flat central citadel plateau & southern landing cove!
+        const fdx = gx - isl.cx, fdz = gz - isl.cz;
+        const rDist = Math.hypot(fdx, fdz);
+        const rNorm = rDist / Math.max(1, isl.rx);
+        const targetPlateau = (KK.AI_FORTRESS && KK.AI_FORTRESS.plateauY !== undefined) ? KK.AI_FORTRESS.plateauY : 22.0;
+        // Gentle southern amphibious beach ramp (fdz > 0, |fdx| < 260) so ships/boats can land vehicles & troops!
+        const inRamp = (fdz > 350 && Math.abs(fdx) < 280);
+        if (rNorm < 0.78) {
+          const innerFlat = Math.max(0, Math.min(1, (0.78 - rNorm) / 0.20));
+          const rimRidge = (rNorm > 0.44 && rNorm < 0.74) ? Math.sin(((rNorm - 0.44) / 0.30) * Math.PI) * 14.0 : 0;
+          landH = targetPlateau + rimRidge * (inRamp ? 0.08 : 1.0) + (ridge - 0.5) * 3.5 * (1.0 - innerFlat);
+          if (inRamp && fdz > 850) {
+            const rampT = Math.max(0, Math.min(1, (fdz - 850) / 920));
+            landH = landH * (1 - rampT) + (KK.SEA_LEVEL + 1.2) * rampT;
+          }
+        } else {
+          landH = targetPlateau * Math.max(0.15, mask) + Math.pow(ridge, 1.5) * 18 * mask;
+        }
+      } else if (isl.biome === "radioactive") {
+        // Bleak Chernobyl-style coastal wasteland plateau on Site-140 Black Rock!
+        landH += Math.pow(ridge, 1.8) * (isl.peakH || 58) * mask + 14 * mask;
+      }
+
+      // Smooth coastal beach drop-off into ocean floor
+      const coastBlend = Math.min(1.0, mask * 1.45);
+      const cb = coastBlend * coastBlend * (3 - 2 * coastBlend);
+      return seaFloor * (1 - cb) + landH * cb;
+    }
+
+    // ISLAND 1: CLASSIC KRASNO-KAMENKA MAINLAND (100% untouched interior!)
+    const b = preBiome || this.getBiomeWeights(gx, gz, islInfo);
+    const macro = (this.fbm(gx * 0.00028, gz * 0.00028, 3) - 0.5) * 42;
+    const detail = (this.fbm(gx * 0.0022, gz * 0.0022, 3) - 0.5) * 8.5;
+    const ridgeNoise = 1.0 - Math.abs(this.fbm(gx * 0.00045 + 11.3, gz * 0.00045 - 5.1, 4) * 2 - 1);
+    const mtnHeight = Math.pow(ridgeNoise, 1.7) * 560 * b.mountains + b.mountains * 120;
+    const desertDunes = (Math.sin(gx * 0.016 + Math.cos(gz * 0.012) * 2.0) * 5.8 + (this.fbm(gx * 0.0008, gz * 0.0008, 2) - 0.35) * 38) * b.desert;
+    const taigaHill = (this.fbm(gx * 0.0014, gz * 0.0014, 3) - 0.45) * 30 * b.taiga;
+
+    const southTougeEnv = Math.max(0, 1 - Math.abs(gz - 14500) / 9500) * Math.max(0, 1 - Math.abs(gx - 2500) / 17000);
+    const centralRidgeEnv = Math.max(0, 1 - Math.hypot((gx + 1400) / 3600, (gz - 4200) / 2900));
+    const tougeNoise = 1.0 - Math.abs(this.fbm(gx * 0.00062 - 3.4, gz * 0.00062 + 7.1, 4) * 2 - 1);
+    const southTougeH = Math.pow(tougeNoise, 1.45) * 195 * southTougeEnv + Math.pow(tougeNoise, 1.35) * 92 * centralRidgeEnv;
+
+    const rawMain = macro + detail + mtnHeight + desertDunes + taigaHill + southTougeH;
+    if (mask >= 0.999) return rawMain;
+    return seaFloor * (1 - mask) + rawMain * mask;
+  }
+
+  _computeTownAndLandmarkElevations() {
+    const sampleRingAvg = (cx, cz, rad) => {
+      let sum = this._computeNaturalGroundHeight(cx, cz) * 2.0;
+      let wt = 2.0;
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        sum += this._computeNaturalGroundHeight(cx + Math.cos(ang) * rad, cz + Math.sin(ang) * rad);
+        wt += 1.0;
+      }
+      return sum / wt;
+    };
+
+    for (const t of KK.TOWNS) {
+      let avgH = sampleRingAvg(t.x, t.z, 115);
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      avgH = Math.max(seaL + 3.2, avgH);
+      // Keep town dry if near a river channel
+      const rc = this.getRiverChannel(t.x, t.z);
+      if (rc.seg && rc.dist < 220) avgH = Math.max(avgH, rc.waterY + 2.6);
+      t._baseH = avgH;
+    }
+
+    for (const lm of KK.LANDMARKS) {
+      let avgH = sampleRingAvg(lm.x, lm.z, 42);
+      const rc = this.getRiverChannel(lm.x, lm.z);
+      if (rc.seg && rc.dist < 140) avgH = Math.max(avgH, rc.waterY + 2.2);
+      lm._baseH = avgH;
+    }
+
+    if (KK.SMOOTH_TARMAC_ZONES) {
+      for (const tz of KK.SMOOTH_TARMAC_ZONES) {
+        tz._baseH = sampleRingAvg(tz.cx, tz.cz, Math.max(tz.rx, tz.rz) * 0.75);
+      }
+    }
+    if (KK.FAT_APE_FARM) {
+      const cf = KK.FAT_APE_FARM;
+      let fH = sampleRingAvg(cf.x, cf.z, cf.radius * 0.78);
+      const rcF = this.getRiverChannel(cf.x, cf.z);
+      if (rcF.seg && rcF.dist < cf.radius + 80) fH = Math.max(fH, rcF.waterY + 2.8);
+      cf._baseH = fH;
+    }
+    if (KK.CAPTAIN_SLOW_BAR) {
+      const jb = KK.CAPTAIN_SLOW_BAR;
+      let bH = sampleRingAvg(jb.x, jb.z, jb.radius * 0.85);
+      const rcB = this.getRiverChannel(jb.x, jb.z);
+      if (rcB.seg && rcB.dist < jb.radius + 80) bH = Math.max(bH, rcB.waterY + 2.6);
+      jb._baseH = bH;
+    }
+    if (KK.ZOLOTOY_CITY) {
+      const zc = KK.ZOLOTOY_CITY;
+      zc._baseH = Math.max((KK.SEA_LEVEL || -32) + 8.0, sampleRingAvg(zc.cx, zc.cz, 180));
+    }
+    if (KK.ZOLOTOY_AIRPORT) {
+      const za = KK.ZOLOTOY_AIRPORT;
+      za._baseH = Math.max((KK.SEA_LEVEL || -32) + 8.0, sampleRingAvg(za.cx, za.cz, 160));
+    }
+    if (KK.AIRSTRIPS) {
+      for (const a of KK.AIRSTRIPS) {
+        if (a.isInternational && KK.ZOLOTOY_AIRPORT && KK.ZOLOTOY_AIRPORT._baseH !== undefined) {
+          a._baseH = KK.ZOLOTOY_AIRPORT._baseH;
+        } else {
+          a._baseH = Math.max((KK.SEA_LEVEL || -32) + 4.0, sampleRingAvg(a.x, a.z, 38));
+        }
+      }
+    }
+    if (KK.BUTTONS_MESA) {
+      const hm = KK.BUTTONS_MESA;
+      hm._baseH = sampleRingAvg(hm.x, hm.z, hm.radius * 0.9) + (hm.mesaHeightAdd || 16);
+    }
+    if (KK.SAVANNA_REFINERIES) {
+      for (const rf of KK.SAVANNA_REFINERIES) {
+        rf._baseH = Math.max((KK.SEA_LEVEL || -32) + 8.0, sampleRingAvg(rf.x, rf.z, 75));
+      }
+    }
+  }
+
+  registerStructureFlattenZone(x, z, flatR = 48, blendR = 200, baseH = null) {
+    if (!Number.isFinite(x) || !Number.isFinite(z)) return null;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const effFlatR = Math.max(20, flatR);
+    const effBlendR = Math.max(200, blendR, effFlatR + 40);
+
+    // Avoid duplicating an existing zone whose center is within 32m
+    for (let i = 0; i < this._structureFlattenZones.length; i++) {
+      const z0 = this._structureFlattenZones[i];
+      if (Math.hypot(x - z0.x, z - z0.z) < 32.0) {
+        z0.flatR = Math.max(z0.flatR, effFlatR);
+        z0.blendR = Math.max(z0.blendR, effBlendR);
+        return z0;
+      }
+    }
+
+    let hTarget = baseH;
+    if (hTarget === null || hTarget === undefined || !Number.isFinite(hTarget)) {
+      let sum = this._computeNaturalGroundHeight(x, z) * 2.0;
+      let wt = 2.0;
+      const sampleR = Math.min(85, Math.max(28, effFlatR * 0.85));
+      for (let i = 0; i < 8; i++) {
+        const ang = (i / 8) * Math.PI * 2;
+        sum += this._computeNaturalGroundHeight(x + Math.cos(ang) * sampleR, z + Math.sin(ang) * sampleR);
+        wt += 1.0;
+      }
+      hTarget = sum / wt;
+      const rc = this.getRiverChannel(x, z);
+      if (rc.seg && rc.dist < effFlatR + 60) hTarget = Math.max(hTarget, rc.waterY + 2.4);
+      hTarget = Math.max(seaL + 2.2, hTarget);
+    }
+
+    const zone = { x, z, flatR: effFlatR, blendR: effBlendR, baseH: hTarget, _fStamp: 0 };
+    this._structureFlattenZones.push(zone);
+    return zone;
+  }
+
+  _rebuildFlattenGrid() {
+    const cell = this._flattenGridCell || 500;
+    const grid = new Map();
+    const list = this._structureFlattenZones;
+    for (let i = 0; i < list.length; i++) {
+      const z = list[i];
+      z._fStamp = 0;
+      const r = z.blendR + 4;
+      const ix0 = Math.floor((z.x - r) / cell);
+      const ix1 = Math.floor((z.x + r) / cell);
+      const iz0 = Math.floor((z.z - r) / cell);
+      const iz1 = Math.floor((z.z + r) / cell);
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const kx = (ix + 32768) * 65536;
+        for (let iz = iz0; iz <= iz1; iz++) {
+          const key = kx + (iz + 32768);
+          let bucket = grid.get(key);
+          if (!bucket) { bucket = []; grid.set(key, bucket); }
+          bucket.push(z);
+        }
+      }
+    }
+    this._flattenGrid = grid;
+  }
+
+  _initStructureFlattenZones() {
+    if (!Array.isArray(this._structureFlattenZones)) this._structureFlattenZones = [];
+    // 1. Mainland Ghost Cities
+    if (KK.LORE_SITES && KK.LORE_SITES.ghostCities) {
+      for (const gc of KK.LORE_SITES.ghostCities) {
+        this.registerStructureFlattenZone(gc.x, gc.z, 72, 200);
+      }
+    }
+    // 2. Project EINHEIT Titan Drydock (Savanna)
+    this.registerStructureFlattenZone(-60800, 68200, 76, 200);
+    // 3. Site-140 Reactor Sarcophagus (Poligon-9 uses its authoritative town plateau!)
+    this.registerStructureFlattenZone(68065, -68048, 68, 200);
+    // 4. Ostrov Tropika & Outer Archipelago Major Structures (Geothermal, Rubber Works, Pindad Factory, Barracks, Warungs)
+    const tropikaSites = [
+      [71600, 58200, 72], // Gunung Api Geothermal Plant
+      [63400, 58100, 78], // Palma Bay Rubber & Vulcanizing Works
+      [65200, 85800, 98], // PT Pindad Armor Factory & Batu Api Barracks
+      [47200, 75200, 66], // Kelapa West Strait Garrison
+      [91500, 57100, 66], // Rempah Eastern Patrol Camp
+      [78100, 40900, 66], // Naga Strait Intercept Base
+      [69290, 62260, 42], // Desa Kabut Clove Coop
+      [73470, 57260, 42], // Desa Lereng Api Clove Coop
+      [64620, 56980, 34], // Warung Palma
+      [68450, 61550, 34], // Warung Kabut
+      [72950, 57680, 34], // Warung Lereng Api
+      [75320, 64580, 34], // Warung Bukit Bambu
+      [78180, 69180, 34], // Warung Danau Merah
+      [62120, 62350, 34]  // Warung Pantai Nelayan
+    ];
+    for (const [sx, sz, sr] of tropikaSites) {
+      this.registerStructureFlattenZone(sx, sz, sr, 200);
+    }
+    this._rebuildFlattenGrid();
+  }
+
+  _ensureAllStructuresFlattened() {
+    if (!this.buildingColliders || this.buildingColliders.length === 0) return;
+    const zc = KK.ZOLOTOY_CITY;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    let added = 0;
+
+    const alreadyCovered = (wx, wz) => {
+      if (zc && Math.max(Math.abs(wx - zc.cx), Math.abs(wz - zc.cz)) < zc.halfSpan + 220) return true;
+      for (let i = 0; i < KK.TOWNS.length; i++) {
+        if (Math.hypot(wx - KK.TOWNS[i].x, wz - KK.TOWNS[i].z) < 115) return true;
+      }
+      for (let i = 0; i < KK.LANDMARKS.length; i++) {
+        if (Math.hypot(wx - KK.LANDMARKS[i].x, wz - KK.LANDMARKS[i].z) < 75) return true;
+      }
+      if (KK.SAVANNA_REFINERIES) {
+        for (let i = 0; i < KK.SAVANNA_REFINERIES.length; i++) {
+          if (Math.hypot(wx - KK.SAVANNA_REFINERIES[i].x, wz - KK.SAVANNA_REFINERIES[i].z) < 155) return true;
+        }
+      }
+      if (KK.PORTS) {
+        for (let i = 0; i < KK.PORTS.length; i++) {
+          if (Math.hypot(wx - KK.PORTS[i].x, wz - KK.PORTS[i].z) < 120) return true;
+        }
+      }
+      if (KK.SMOOTH_TARMAC_ZONES) {
+        for (let i = 0; i < KK.SMOOTH_TARMAC_ZONES.length; i++) {
+          const tz = KK.SMOOTH_TARMAC_ZONES[i];
+          if (Math.hypot(wx - tz.cx, wz - tz.cz) < Math.max(tz.rx, tz.rz) + 120) return true;
+        }
+      }
+      for (let i = 0; i < this._structureFlattenZones.length; i++) {
+        const fz = this._structureFlattenZones[i];
+        if (Math.hypot(wx - fz.x, wz - fz.z) < Math.max(48, fz.flatR)) return true;
+      }
+      return false;
+    };
+
+    for (let i = 0; i < this.buildingColliders.length; i++) {
+      const b = this.buildingColliders[i];
+      if (!b) continue;
+      const lbl = b.label || "";
+      // Skip dynamic/bridge/pier/gate/checkpoint colliders that intentionally sit on slopes or water
+      if (lbl.includes("Flyover") || lbl.includes("GP ") || lbl.includes("Quarantine") || lbl.includes("Dragon") || lbl.includes("Sandbag") || lbl.includes("Port") || lbl.includes("Pier") || lbl.includes("Garrison Armor") || lbl.includes("Revetment")) continue;
+      const cx = (b.minX + b.maxX) * 0.5;
+      const cz = (b.minZ + b.maxZ) * 0.5;
+      if (alreadyCovered(cx, cz)) continue;
+      const natH = this._computeNaturalGroundHeight(cx, cz);
+      if (natH < seaL + 3.0) continue; // Don't flatten ocean/beach water props
+      const footR = Math.max(24, Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ) * 0.65 + 14);
+      const baseH = Number.isFinite(b.yMin) ? Math.max(seaL + 2.2, b.yMin + 1.0) : null;
+      this.registerStructureFlattenZone(cx, cz, footR, 200, baseH);
+      added++;
+    }
+    if (added > 0 || !this._flattenGrid) {
+      this._rebuildFlattenGrid();
+    }
+
+    // UNIVERSAL FOUNDATION PLINTH SKIRTS (1 single InstancedMesh draw call!)
+    // Roots EVERY inland building/warehouse/cabin solidly into sloped terrain so zero structures ever float!
+    if (this.buildingColliders && this.buildingColliders.length > 0 && this.matConcrete) {
+      const plinthMats = [];
+      const dummy = new THREE.Object3D();
+      for (let i = 0; i < this.buildingColliders.length; i++) {
+        const b = this.buildingColliders[i];
+        if (!b || !Number.isFinite(b.yMin)) continue;
+        const lbl = b.label || "";
+        if (lbl.includes("Flyover") || lbl.includes("Bridge") || lbl.includes("GP ") || lbl.includes("Port") || lbl.includes("Pier") || lbl.includes("Crane") || lbl.includes("Tower") || lbl.includes("Gate") || lbl.includes("Arch")) continue;
+        const w = b.maxX - b.minX;
+        const d = b.maxZ - b.minZ;
+        if (w < 2.2 || d < 2.2 || w > 95 || d > 95) continue;
+        const cx = (b.minX + b.maxX) * 0.5;
+        const cz = (b.minZ + b.maxZ) * 0.5;
+        if (b.yMin < seaL + 1.5) continue;
+        // Check 4 footprint corners: if any corner sits above terrain by > 0.12m, add a 4.5m deep concrete foundation skirt!
+        const h1 = this.getBaseHeight(b.minX, b.minZ);
+        const h2 = this.getBaseHeight(b.maxX, b.minZ);
+        const h3 = this.getBaseHeight(b.minX, b.maxZ);
+        const h4 = this.getBaseHeight(b.maxX, b.maxZ);
+        const minCornerH = Math.min(h1, h2, h3, h4);
+        const drop = b.yMin - minCornerH;
+        if (drop > 0.12) {
+          const skirtH = Math.min(10.0, Math.max(2.6, drop + 1.8));
+          dummy.position.set(cx, b.yMin - skirtH * 0.5 + 0.12, cz);
+          dummy.rotation.set(0, 0, 0);
+          dummy.scale.set(w + 0.28, skirtH, d + 0.28);
+          dummy.updateMatrix();
+          plinthMats.push(dummy.matrix.clone());
+        }
+      }
+      if (plinthMats.length > 0) {
+        const pGeo = new THREE.BoxGeometry(1, 1, 1);
+        const pInst = new THREE.InstancedMesh(pGeo, this.matConcrete, plinthMats.length);
+        for (let i = 0; i < plinthMats.length; i++) pInst.setMatrixAt(i, plinthMats[i]);
+        pInst.instanceMatrix.needsUpdate = true;
+        pInst.frustumCulled = false;
+        pInst.receiveShadow = true;
+        pInst.castShadow = false;
+        this.rootGroup.add(pInst);
+      }
+    }
+  }
+
+  getBadRoadInfo(gx, gz) {
+    if (!KK.BAD_ROAD_ZONES) return null;
+    for (const bz of KK.BAD_ROAD_ZONES) {
+      const d = Math.hypot(gx - bz.x, gz - bz.z);
+      if (d < bz.radius) {
+        const u = 1.0 - d / bz.radius;
+        const factor = (u * u * (3 - 2 * u)) * bz.severity;
+        // Intense washboard corrugation + deep asymmetric mud-filled bomb craters!
+        const washboard = Math.sin(gx * 0.55 + gz * 0.35) * 0.24 * factor;
+        const craterNoise = this.valueNoise(gx * 0.14, gz * 0.14);
+        const deepCrater = craterNoise < 0.34 ? (0.34 - craterNoise) * 2.2 * factor : 0;
+        return { zone: bz, factor, deltaH: washboard - deepCrater, mud: 0.58 * factor };
+      }
+    }
+    return null;
+  }
+
+  getBaseHeight(gx, gz, preIslInfo = null, preBiome = null) {
+    let h = this._computeNaturalGroundHeight(gx, gz, preIslInfo, preBiome);
+
+    // Smooth 200m Landmark Pad Blending (zero floating landmark bases!)
+    for (let i = 0; i < KK.LANDMARKS.length; i++) {
+      const lm = KK.LANDMARKS[i];
+      const dx = gx - lm.x, dz = gz - lm.z;
+      if (dx > 200 || dx < -200 || dz > 200 || dz < -200) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < 200 && lm._baseH !== undefined) {
+        const blend = d < 52 ? 1.0 : (1.0 - (d - 52) / 148);
+        const s = blend * blend * (3 - 2 * blend);
+        h = h * (1 - s) + lm._baseH * s;
+      }
+    }
+
+    // O(1) 200m Structure Flatten Checker (ghost cities, factories, drydocks, barracks, warungs, etc.)
+    if (this._flattenGrid) {
+      const fCell = this._flattenGridCell || 500;
+      const fix = Math.floor(gx / fCell);
+      const fiz = Math.floor(gz / fCell);
+      const fBucket = this._flattenGrid.get((fix + 32768) * 65536 + (fiz + 32768));
+      if (fBucket) {
+        for (let fi = 0; fi < fBucket.length; fi++) {
+          const fz = fBucket[fi];
+          const dxF = gx - fz.x, dzF = gz - fz.z;
+          if (dxF > fz.blendR || dxF < -fz.blendR || dzF > fz.blendR || dzF < -fz.blendR) continue;
+          const dF = Math.hypot(dxF, dzF);
+          if (dF < fz.blendR) {
+            const uF = dF <= fz.flatR ? 1.0 : (1.0 - (dF - fz.flatR) / Math.max(1, fz.blendR - fz.flatR));
+            const sF = uF * uF * (3 - 2 * uF);
+            h = h * (1 - sF) + fz.baseH * sF;
+          }
+        }
+      }
+    }
+
+    // Glass-smooth Krasny-Ring Tarmac Proving Grounds flattening
+    if (KK.SAVANNA_REFINERIES) {
+      for (let ri = 0; ri < KK.SAVANNA_REFINERIES.length; ri++) {
+        const rf = KK.SAVANNA_REFINERIES[ri];
+        if (rf._baseH === undefined) continue;
+        const dr = Math.hypot(gx - rf.x, gz - rf.z);
+        if (dr < rf.radius + 55) {
+          const br = dr < rf.radius ? 1.0 : Math.max(0, 1.0 - (dr - rf.radius) / 55);
+          const sr = br * br * (3 - 2 * br);
+          h = h * (1 - sr) + rf._baseH * sr;
+        }
+      }
+    }
+        if (KK.ZOLOTOY_CITY && KK.ZOLOTOY_CITY._baseH !== undefined) {
+      const zc = KK.ZOLOTOY_CITY;
+      const dxC = Math.abs(gx - zc.cx), dzC = Math.abs(gz - zc.cz);
+      const maxD = Math.max(dxC, dzC);
+      if (maxD < zc.halfSpan + 255) {
+        const bC = maxD < zc.halfSpan + 175 ? 1.0 : Math.max(0, 1.0 - (maxD - (zc.halfSpan + 175)) / 80);
+        const sC = bC * bC * (3 - 2 * bC);
+        h = h * (1 - sC) + zc._baseH * sC;
+      }
+    }
+    if (KK.ZOLOTOY_AIRPORT && KK.ZOLOTOY_AIRPORT._baseH !== undefined) {
+      const za = KK.ZOLOTOY_AIRPORT;
+      const ox = Math.max(0, Math.abs(gx - za.cx) - za.halfX);
+      const oz = Math.max(0, Math.abs(gz - za.cz) - za.halfZ);
+      const edgeD = Math.max(ox, oz);
+      if (edgeD < 120) {
+        const bA = edgeD <= 0 ? 1.0 : Math.max(0, 1.0 - edgeD / 120);
+        const sA = bA * bA * (3 - 2 * bA);
+        h = h * (1 - sA) + za._baseH * sA;
+      }
+    }
+    if (KK.PORTS) {
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      const targetPortY = seaL + 2.15;
+      for (let i = 0; i < KK.PORTS.length; i++) {
+        const pt = KK.PORTS[i];
+        const ax = pt.approachX !== undefined ? pt.approachX : pt.x;
+        const az = pt.approachZ !== undefined ? pt.approachZ : pt.z;
+        const dP = Math.min(Math.hypot(gx - ax, gz - az), Math.hypot(gx - pt.x, gz - pt.z));
+        if (dP < 110) {
+          const u = dP < 48 ? 1.0 : Math.max(0, 1.0 - (dP - 48) / 62);
+          const s = u * u * (3 - 2 * u);
+          h = h * (1 - s) + targetPortY * s;
+        }
+      }
+    }
+    const airInfo = this.getAirstripInfo(gx, gz);
+    if (airInfo && airInfo.blend > 0.001 && airInfo.targetY !== undefined) {
+      h = h * (1 - airInfo.blend) + airInfo.targetY * airInfo.blend;
+    }
+    const tzInfo = this.getSmoothTarmacInfo(gx, gz);
+    if (tzInfo && tzInfo.blend > 0.001) {
+      h = h * (1 - tzInfo.blend) + tzInfo.targetY * tzInfo.blend;
+    }
+
+    if (KK.FAT_APE_FARM && KK.FAT_APE_FARM._baseH !== undefined) {
+      const cf = KK.FAT_APE_FARM;
+      const dF = Math.hypot(gx - cf.x, gz - cf.z);
+      if (dF < cf.radius + 75) {
+        const blend = dF < cf.radius - 10 ? 1.0 : Math.max(0, 1.0 - (dF - (cf.radius - 10)) / 85.0);
+        const s = blend * blend * (3 - 2 * blend);
+        h = h * (1 - s) + cf._baseH * s;
+      }
+    }
+    if (KK.CAPTAIN_SLOW_BAR && KK.CAPTAIN_SLOW_BAR._baseH !== undefined) {
+      const jb = KK.CAPTAIN_SLOW_BAR;
+      const dB = Math.hypot(gx - jb.x, gz - jb.z);
+      if (dB < jb.radius + 55) {
+        const blend = dB < jb.radius - 6 ? 1.0 : Math.max(0, 1.0 - (dB - (jb.radius - 6)) / 61.0);
+        const s = blend * blend * (3 - 2 * blend);
+        h = h * (1 - s) + jb._baseH * s;
+      }
+    }
+    if (KK.BUTTONS_MESA && KK.BUTTONS_MESA._baseH !== undefined) {
+      const hm = KK.BUTTONS_MESA;
+      const dx = gx - hm.x, dz = gz - hm.z;
+      const dH = Math.hypot(dx, dz);
+      // Wide gentle driveable North access ramp (dz < 0, |dx| < 26) up onto the +16m rock mesa!
+      const onRamp = (dz < -hm.radius * 0.55 && dz > -(hm.radius + 105) && Math.abs(dx) < 28);
+      if (dH < hm.radius + 70 || onRamp) {
+        let blend = 0;
+        if (dH < hm.radius - 14) blend = 1.0;
+        else if (onRamp) {
+          const tZ = Math.max(0, Math.min(1, 1.0 - (-dz - (hm.radius - 14)) / 115.0));
+          const tX = Math.max(0, 1.0 - Math.max(0, Math.abs(dx) - 12) / 16.0);
+          blend = tZ * tX;
+        } else if (dH < hm.radius + 70) {
+          blend = Math.max(0, 1.0 - (dH - (hm.radius - 14)) / 84.0);
+        }
+        const s = blend * blend * (3 - 2 * blend);
+        h = h * (1 - s) + hm._baseH * s;
+      }
+    }
+
+    for (const key in this.secretPads) {
+      const mp = this.secretPads[key];
+      const dM = Math.hypot(gx - mp.x, gz - mp.z);
+      if (dM < mp.radius + 36) {
+        const blend = dM < mp.radius ? 1.0 : Math.max(0, 1.0 - (dM - mp.radius) / 36.0);
+        const s = blend * blend * (3 - 2 * blend);
+        h = h * (1 - s) + mp.baseH * s;
+      }
+    }
+
+    // FINAL AUTHORITATIVE 132m DEAD-FLAT VILLAGE/TOWN PLATEAU (runs LAST so ports, airstrips & nearby zones NEVER warp any town!)
+    for (let i = 0; i < KK.TOWNS.length; i++) {
+      const t = KK.TOWNS[i];
+      if (t.isMetro || t._baseH === undefined) continue;
+      const dx = gx - t.x, dz = gz - t.z;
+      if (dx > 245 || dx < -245 || dz > 245 || dz < -245) continue;
+      const d = Math.hypot(dx, dz);
+      if (d < 245) {
+        if (d <= 132) {
+          h = t._baseH;
+        } else {
+          const blend = 1.0 - (d - 132) / 113;
+          const s = blend * blend * (3 - 2 * blend);
+          h = h * (1 - s) + t._baseH * s;
+        }
+      }
+    }
+
+    if (this.craters.length > 0) {
+      h += this._getCraterOffsetInto(gx, gz, this._craterOut).off;
+    }
+
+    return h;
+  }
+
+  getRampElevation(gx, gz) {
+    for (let i = 0; i < KK.LANDMARKS.length; i++) {
+      const lm = KK.LANDMARKS[i];
+      if (!lm.hasRamp || lm._baseH === undefined) continue;
+      const dx = gx - lm.x, dz = gz - lm.z;
+      if (Math.abs(dx) > 36 || Math.abs(dz) > 36) continue;
+      const c = Math.cos(-lm.rampYaw), s = Math.sin(-lm.rampYaw);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      const halfL = lm.rampLen * 0.5, halfW = lm.rampWidth * 0.5;
+      if (lx >= -halfL && lx <= halfL && Math.abs(lz) <= halfW) {
+        const t = (lx + halfL) / lm.rampLen;
+        return lm._baseH + Math.pow(t, 1.25) * lm.rampHeight;
+      }
+    }
+    return null;
+  }
+
+  getRenderedChunkHeight(gx, gz) {
+    const size = KK.CHUNK_SIZE;
+    const segs = KK.CHUNK_SEGMENTS;
+    const cx = Math.floor(gx / size);
+    const cz = Math.floor(gz / size);
+    const chunk = this._chunkIntMap.get((cx + 32768) * 65536 + (cz + 32768));
+    if (!chunk || !chunk.heights) return null;
+
+    const fx = ((gx - cx * size) / size) * segs;
+    const fz = ((gz - cz * size) / size) * segs;
+    const ix = Math.max(0, Math.min(segs - 1, Math.floor(fx)));
+    const iz = Math.max(0, Math.min(segs - 1, Math.floor(fz)));
+    const u = Math.max(0, Math.min(1, fx - ix));
+    const v = Math.max(0, Math.min(1, fz - iz));
+
+    const stride = segs + 1;
+    const H = chunk.heights;
+    const idxA = iz * stride + ix;
+    const hA = H[idxA];           // (0,0)
+    const hD = H[idxA + 1];       // (1,0)
+    const hB = H[idxA + stride];  // (0,1)
+    const hC = H[idxA + stride + 1]; // (1,1)
+
+    // Matches Three.js PlaneGeometry diagonal split (b,d): u+v <= 1 vs u+v > 1!
+    if (u + v <= 1.0) {
+      return hA + u * (hD - hA) + v * (hB - hA);
+    } else {
+      return hC + (1.0 - u) * (hB - hC) + (1.0 - v) * (hD - hC);
+    }
+  }
+
+  getTerrainInfo(gx, gz, forVehicle = true, refY = Infinity) {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+
+    // ULTRA-FAST BAKED-CHUNK PATH: When the chunk is already loaded (and we are not inside a chunk build),
+    // read exact triangle height + baked surface/mud/pothole/water metadata directly from the chunk,
+    // skipping multi-octave fbm, town/landmark/mud/river loops, and road scans completely!
+    if (!this._inChunkBuild) {
+      const size = KK.CHUNK_SIZE;
+      const cx = Math.floor(gx / size);
+      const cz = Math.floor(gz / size);
+      const chunk = this._chunkIntMap.get((cx + 32768) * 65536 + (cz + 32768));
+      if (chunk) {
+        if (chunk.isPureOcean) {
+          let h = seaL - 28.0 + (this.fbm(gx * 0.0004, gz * 0.0004, 2) - 0.5) * 6.0;
+          let surface = "sand";
+          let waterSurfaceY = seaL;
+          let waterDepth = seaL - h;
+          let onBridge = false;
+          if (forVehicle) {
+            const mbInfo = this.getMegaBridgeInfo(gx, gz);
+            if (mbInfo && mbInfo.onDeck && refY >= (mbInfo.deckY - 4.0)) {
+              h = mbInfo.deckY;
+              surface = mbInfo.isLine ? "tarmac_line" : "race_tarmac";
+              waterDepth = 0;
+              onBridge = true;
+            } else if (this.boatsRef && this.boatsRef.getDriveableSurfaceAt) {
+              const bs = this.boatsRef.getDriveableSurfaceAt(gx, gz, h);
+              if (bs && bs.height >= h - 0.5) {
+                h = bs.height;
+                surface = "asphalt";
+                waterDepth = 0;
+                onBridge = true;
+              }
+            }
+          }
+          return { height: h, surface, roadDist: 999999, potholeDepth: 0, mudDepth: 0, waterDepth, waterSurfaceY, onBridge, bridgeHit: null, b: this._oceanBiome };
+        }
+        if (chunk.heights && chunk.surfaceCodes) {
+          const segs = KK.CHUNK_SEGMENTS;
+          const fx = ((gx - cx * size) / size) * segs;
+          const fz = ((gz - cz * size) / size) * segs;
+          const ix = Math.max(0, Math.min(segs - 1, Math.floor(fx)));
+          const iz = Math.max(0, Math.min(segs - 1, Math.floor(fz)));
+          const u = Math.max(0, Math.min(1, fx - ix));
+          const v = Math.max(0, Math.min(1, fz - iz));
+          const stride = segs + 1;
+          const idxA = iz * stride + ix;
+          const idxD = idxA + 1;
+          const idxB = idxA + stride;
+          const idxC = idxB + 1;
+          const H = chunk.heights;
+          const hA = H[idxA], hD = H[idxD], hB = H[idxB], hC = H[idxC];
+          let h = (u + v <= 1.0)
+            ? (hA + u * (hD - hA) + v * (hB - hA))
+            : (hC + (1.0 - u) * (hB - hC) + (1.0 - v) * (hD - hC));
+
+          const nix = u >= 0.5 ? (ix + 1) : ix;
+          const niz = v >= 0.5 ? (iz + 1) : iz;
+          const nIdx = niz * stride + nix;
+          let surface = KK_SURFACE_NAMES[chunk.surfaceCodes[nIdx]] || "grass";
+
+          let mudDepth = 0;
+          const M = chunk.mudDepths;
+          if (M !== null) {
+            const omu = 1 - u, omv = 1 - v;
+            mudDepth = (M[idxA] * omu * omv + M[idxD] * u * omv + M[idxB] * omu * v + M[idxC] * u * v) * 0.01;
+          }
+
+          let potholeDepth = 0;
+          if (forVehicle && (surface === "asphalt" || surface === "bad_road")) {
+            // Exact analytical pothole evaluation (zero 4m vertex aliasing — 100% synced to 3D craters!)
+            potholeDepth = this.getPotholeDepth(gx, gz, 0, null, h);
+          } else if (chunk.potholeDepths !== null) {
+            const P = chunk.potholeDepths;
+            const omu = 1 - u, omv = 1 - v;
+            potholeDepth = (P[idxA] * omu * omv + P[idxD] * u * omv + P[idxB] * omu * v + P[idxC] * u * v) * 0.005;
+          }
+
+          let waterSurfaceY = -9999, waterDepth = 0, onBridge = false, bridgeHit = null;
+          const W = chunk.waterSurfaceYs;
+          if (W !== null) {
+            const wA = W[idxA], wD = W[idxD], wB = W[idxB], wC = W[idxC];
+            let wSum = 0, wWt = 0;
+            const omu = 1 - u, omv = 1 - v;
+            if (wA > -5000) { const wt = omu * omv; wSum += wA * wt; wWt += wt; }
+            if (wD > -5000) { const wt = u * omv;   wSum += wD * wt; wWt += wt; }
+            if (wB > -5000) { const wt = omu * v;   wSum += wB * wt; wWt += wt; }
+            if (wC > -5000) { const wt = u * v;     wSum += wC * wt; wWt += wt; }
+            if (wWt > 0.0001) {
+              waterSurfaceY = wSum / wWt;
+              if (h < waterSurfaceY) waterDepth = waterSurfaceY - h;
+            }
+          }
+
+          if (forVehicle) {
+            // Layer 6-Lane Ocean Mega-Bridge Deck cleanly on top (fast AABB reject when away!)
+            if (chunk.hasMegaBridge) {
+              const mbInfo = this.getMegaBridgeInfo(gx, gz);
+              if (mbInfo && mbInfo.onDeck && refY >= (mbInfo.deckY - 4.0) && mbInfo.deckY >= h - 0.35) {
+                h = mbInfo.deckY;
+                surface = mbInfo.isLine ? "tarmac_line" : "race_tarmac";
+                waterDepth = 0;
+                mudDepth = 0;
+                potholeDepth = 0;
+                onBridge = true;
+              }
+            }
+
+            // Layer Zolotoy City Elevated Overpass Bridges (cars can drive OVER and UNDER!)
+            if (chunk.hasCityOverpass) {
+              const ovInfo = this.getCityOverpassInfo(gx, gz, refY);
+              if (ovInfo && ovInfo.onDeck && ovInfo.deckY >= h - 0.25) {
+                h = ovInfo.deckY;
+                surface = ovInfo.isCenterLine ? "tarmac_line" : "race_tarmac";
+                waterDepth = 0;
+                mudDepth = 0;
+                potholeDepth = 0;
+                onBridge = true;
+              }
+            }
+
+            // Layer exact analytical Bridge Deck cleanly on top (and allow BTR-80 swimming underneath!)
+            if (chunk.hasBridge) {
+              const bInfo = this.getBridgeInfo(gx, gz);
+              if (bInfo && bInfo.onDeck && bInfo.plankIntact && refY >= (bInfo.deckYAt - 3.2)) {
+                const sag = bInfo.bridgeObj ? (bInfo.bridgeObj.plankSag[bInfo.plankIdx] || 0) : 0;
+                const deckH = bInfo.deckYAt - sag;
+                if (deckH >= h - 0.15) {
+                  h = deckH;
+                  surface = bInfo.tDef.surface || "wood";
+                  waterDepth = 0;
+                  mudDepth = 0;
+                  potholeDepth = 0;
+                  onBridge = true;
+                  bridgeHit = bInfo;
+                }
+              }
+            }
+
+            // Layer Driveable Stunt Ramp cleanly on top
+            if (chunk.hasRamp) {
+              const rampY = this.getRampElevation(gx, gz);
+              if (rampY !== null && rampY > h) {
+                h = rampY;
+                surface = "asphalt";
+              }
+            }
+
+            // v15.4.2 SOLID COLLIDABLE PORT PIERS + LANDWARD APPROACH RAMPS + SIDE LAUNCH RAMPS!
+            if (chunk.hasPort && KK.PORTS) {
+              const pierY = seaL + 2.95;
+              for (let pi = 0; pi < KK.PORTS.length; pi++) {
+                const pt = KK.PORTS[pi];
+                const dxP = gx - pt.x, dzP = gz - pt.z;
+                if (Math.abs(dxP) > 76 || Math.abs(dzP) > 76) continue;
+                const cp = Math.cos(-(pt.yaw || 0)), sp = Math.sin(-(pt.yaw || 0));
+                const lxP = dxP * cp + dzP * sp;
+                const lzP = -dxP * sp + dzP * cp;
+                const iid = pt.islandId;
+                const halfW = (iid === 2) ? 22.0 : ((iid === 4) ? 7.5 : ((iid === 1 || iid === 5) ? 10.0 : 12.2));
+                const minZ  = (iid === 2) ? -16.0 : ((iid === 1 || iid === 4) ? -10.0 : -12.0);
+                const maxZ  = (iid === 2) ? 53.0 : ((iid === 4) ? 30.0 : ((iid === 1) ? 35.0 : ((iid === 5) ? 31.0 : 37.0)));
+
+                if (Math.abs(lxP) <= halfW && lzP >= minZ && lzP <= maxZ) {
+                  if (pierY >= h - 0.5) {
+                    h = pierY; surface = "asphalt"; waterDepth = 0; mudDepth = 0; potholeDepth = 0; onBridge = true;
+                    break;
+                  }
+                }
+                if (Math.abs(lxP) <= halfW && lzP < minZ && lzP >= minZ - 16.0) {
+                  const uR = 1.0 - (minZ - lzP) / 16.0;
+                  const rampH = h * (1.0 - uR) + pierY * uR;
+                  if (rampH >= h - 0.25) {
+                    h = rampH; surface = "asphalt"; waterDepth = 0; mudDepth = 0; potholeDepth = 0; onBridge = true;
+                    break;
+                  }
+                }
+                const rX = (iid === 2) ? 27.0 : ((iid === 4) ? 11.5 : ((iid === 1) ? 14.5 : ((iid === 5) ? 13.5 : 16.5)));
+                const rW = (iid === 2) ? 7.5 : 5.5;
+                const rZ0 = (iid === 2) ? 12.0 : 5.0;
+                const rZ1 = (iid === 2) ? 36.0 : 28.0;
+                if (Math.abs(lxP - rX) <= rW && lzP >= rZ0 && lzP <= rZ1) {
+                  const uL = (lzP - rZ0) / (rZ1 - rZ0);
+                  const launchH = pierY * (1.0 - uL) + (seaL - 0.6) * uL;
+                  if (launchH >= h - 0.5) {
+                    h = launchH; surface = "asphalt"; waterDepth = Math.max(0, seaL - h); mudDepth = 0; potholeDepth = 0; onBridge = true;
+                    break;
+                  }
+                }
+              }
+            }
+
+            // v15.4 DRIVE-ON PHYSICAL BOAT RAMPS & CARGO DECKS!
+            if (this.boatsRef && this.boatsRef.getDriveableSurfaceAt) {
+              const bs = this.boatsRef.getDriveableSurfaceAt(gx, gz, h);
+              if (bs && bs.height >= h - 0.5) {
+                h = bs.height;
+                surface = "asphalt";
+                waterDepth = 0;
+                mudDepth = 0;
+                potholeDepth = 0;
+                onBridge = true;
+              }
+            }
+          }
+
+          const b = chunk.biomeWeights;
+          if (!onBridge && h < seaL) {
+            waterSurfaceY = Math.max(waterSurfaceY, seaL);
+            waterDepth = Math.max(waterDepth, seaL - h);
+            surface = (b.volcanic > 0.4) ? "volcanic" : "sand";
+          }
+
+          return { height: h, surface, roadDist: 999999, potholeDepth, mudDepth, waterDepth, waterSurfaceY, onBridge, bridgeHit, b };
+        }
+      }
+    }
+
+    // ANALYTICAL FALLBACK PATH (Used during chunk baking or when target chunk is not yet loaded)
+    const islInfo = this._getIslandInfoInto(gx, gz, this._islOut);
+    const b = this.getBiomeWeights(gx, gz, islInfo);
+    let h = this.getBaseHeight(gx, gz, islInfo, b);
+    let surface = b.volcanic > 0.42 ? "volcanic"
+      : (b.arctic > 0.42 ? "snow"
+      : (b.desert > 0.45 ? "sand"
+      : (b.savanna > 0.42 ? "gravel"
+      : (b.tropical > 0.42 ? "grass" : "grass"))));
+    let potholeDepth = 0, mudDepth = 0;
+    let waterSurfaceY = -9999, waterDepth = 0, onBridge = false, bridgeHit = null;
+
+    const bInfo = this.getBridgeInfo(gx, gz);
+    const abutSuppress = bInfo ? bInfo.abutmentBlend : 0;
+
+    // 1. Road flattening + potholes (bridge causeways stay pothole-free)
+    const road = this._getNearestRoadInto(gx, gz, this._roadOut);
+    if (road.seg && road.dist < road.seg.width * 1.9) {
+      const centerH = this.getBaseHeight(road.cx, road.cz);
+      const inner = road.seg.width * 0.58, outer = road.seg.width * 1.9;
+      let blend = 1.0;
+      if (road.dist > inner) {
+        blend = 1.0 - (road.dist - inner) / (outer - inner);
+        blend = blend * blend * (3 - 2 * blend);
+      }
+      const camberTilt = road.seg.isMountain ? Math.sin(road.cx * 0.015) * 0.14 * (road.dist / road.seg.width) : 0;
+      h = h * (1 - blend) + (centerH + camberTilt) * blend;
+      if (road.dist < road.seg.width * 0.56) {
+        if (road.seg.isModernHwy || road.seg.isCityGrid) {
+          surface = road.dist < 0.45 ? "tarmac_line" : "race_tarmac";
+        } else if ((b.tropical || 0) > 0.45) {
+          surface = "bad_road";
+          if (abutSuppress < 0.15) {
+            potholeDepth = this.getPotholeDepth(gx, gz, road.dist, road.seg) * 1.45;
+            h -= potholeDepth;
+          }
+        } else if ((b.arctic || 0) > 0.45 || h > 185) {
+          surface = "snow";
+        } else if (road.seg.isDirtSpur || (b.desert || 0) > 0.46 || (b.volcanic || 0) > 0.46) {
+          surface = (b.desert || 0) > 0.46 ? "sand" : "gravel";
+          if (abutSuppress < 0.15) {
+            potholeDepth = this.getPotholeDepth(gx, gz, road.dist, road.seg) * 0.85;
+            h -= potholeDepth;
+          }
+        } else {
+          surface = "asphalt";
+          if (abutSuppress < 0.15) {
+            potholeDepth = this.getPotholeDepth(gx, gz, road.dist, road.seg);
+            h -= potholeDepth;
+          }
+        }
+      } else if (road.dist < road.seg.width * 0.95) {
+        surface = "gravel";
+      }
+    }
+
+    // 2. Continuous Great Krasnaya River (Clean Valley Trough Carving — NO Rim-Lift — + Wide Gentle Shallow Fords!)
+    const rc = this._getRiverChannelInto(gx, gz, this._riverOut);
+    if (rc.seg && rc.dist < rc.seg.halfWidth + 58) {
+      const rWaterY = rc.waterY;
+      const hw = rc.seg.halfWidth;
+      const ford = this._getRiverFordInfoInto(gx, gz, this._fordOut);
+      const targetDepth = rc.seg.depth * (1.0 - ford.blend) + ford.depth * ford.blend;
+      const bedY = rWaterY - targetDepth;
+
+      if (ford.blend > 0.01 && abutSuppress < 0.5) {
+        // Wide, gentle driveable gravel ramp approaches on BOTH banks (0 .. hw+52m) down to flat 0.44-0.52m cobble bed!
+        const fordBedHalf = hw * 0.85;
+        const fordOuter = hw + 52.0;
+        let rampBlend = 0;
+        if (rc.dist <= fordBedHalf) rampBlend = 1.0;
+        else if (rc.dist < fordOuter) {
+          const u = 1.0 - (rc.dist - fordBedHalf) / (fordOuter - fordBedHalf);
+          rampBlend = u * u * (3 - 2 * u);
+        }
+        const effFord = rampBlend * ford.blend * (1.0 - abutSuppress);
+        if (effFord > 0.001) {
+          const fordBedY = rWaterY - ford.depth;
+          h = h * (1.0 - effFord) + fordBedY * effFord;
+        }
+        // Also blend any residual normal-channel depth outside ford core cleanly downward only
+        if (ford.blend < 0.99 && rc.dist < hw + 56.0) {
+          let chB = rc.dist <= hw * 0.55 ? 1.0 : Math.max(0, 1.0 - (rc.dist - hw * 0.55) / (hw * 0.45 + 56.0));
+          chB = chB * chB * (3 - 2 * chB) * (1.0 - ford.blend) * (1.0 - abutSuppress);
+          const carvedH = h * (1.0 - chB) + bedY * chB;
+          if (carvedH < h) h = carvedH;
+        }
+      } else {
+        // Clean valley trough out to hw + 56m, blending terrain strictly DOWN to riverbed (never pushing banks up!)
+        let channelBlend = 0;
+        if (rc.dist <= hw * 0.55) channelBlend = 1.0;
+        else if (rc.dist < hw + 56.0) {
+          const u = 1.0 - (rc.dist - hw * 0.55) / (hw * 0.45 + 56.0);
+          channelBlend = u * u * (3 - 2 * u);
+        }
+        const effBlend = channelBlend * (1.0 - abutSuppress);
+        if (effBlend > 0.001) {
+          const carvedH = h * (1.0 - effBlend) + bedY * effBlend;
+          if (carvedH < h) h = carvedH;
+        }
+      }
+
+      if (h < rWaterY && rc.dist < hw + 24 && abutSuppress < 0.5) {
+        waterSurfaceY = Math.max(waterSurfaceY, rWaterY);
+        waterDepth = Math.max(waterDepth, rWaterY - h);
+        if (ford.blend > 0.20) {
+          surface = "gravel";
+          mudDepth = 0;
+          potholeDepth = 0;
+        } else {
+          surface = waterDepth < 0.9 ? "gravel" : "mud";
+          if (waterDepth < 0.9) mudDepth = 0;
+        }
+      } else if (ford.blend > 0.18 && rc.dist < hw + 52 && abutSuppress < 0.45) {
+        surface = "gravel";
+        mudDepth = 0;
+        potholeDepth = 0;
+      } else if (rc.dist < hw + 18 && abutSuppress < 0.35) {
+        surface = "gravel";
+      }
+    }
+
+    // 2B. Smooth High-Grip Tarmac Proving Grounds & Tropika Gravel Rally Stage!
+    const tarmac = this.getSmoothTarmacInfo(gx, gz);
+    if (tarmac && (tarmac.onTrack || tarmac.onKerb)) {
+      // Match exact 3D race mesh height (+0.085 track / +0.13 kerb) so wheels sit 100% FLUSH on pavement!
+      h = tarmac.targetY + (tarmac.onKerb ? 0.13 : 0.085);
+      potholeDepth = 0;
+      mudDepth = 0;
+      waterDepth = 0;
+      if (tarmac.zone && tarmac.zone.isRallyTrack) {
+        surface = tarmac.onKerb ? "kerb" : "gravel";
+      } else {
+        surface = tarmac.onKerb ? "kerb" : (tarmac.onCenterLine ? "tarmac_line" : "race_tarmac");
+      }
+    }
+
+    // 2B2. Buttons' Solid Rock Desert Mesa (Sandwyrm-Proof!)
+    if (KK.BUTTONS_MESA) {
+      const hm = KK.BUTTONS_MESA;
+      const dHm = Math.hypot(gx - hm.x, gz - hm.z);
+      if (dHm < hm.radius + 10) {
+        surface = "rock";
+        mudDepth = 0;
+        potholeDepth = 0;
+      }
+    }
+
+    // 2C. Really Bad Roads ("Devil's Washbasin" & "Rzhavsk Bomb-Crater Highway")
+    const badRoad = this.getBadRoadInfo(gx, gz);
+    if (badRoad && abutSuppress < 0.2) {
+      h += badRoad.deltaH;
+      mudDepth = Math.max(mudDepth, badRoad.mud);
+      if (badRoad.factor > 0.25) {
+        potholeDepth = Math.max(potholeDepth, Math.max(0, -badRoad.deltaH));
+        surface = badRoad.deltaH < -0.18 ? "mud" : "bad_road";
+      }
+    }
+
+    // 3. Isolated River Fords & Smooth Contoured Zolotoy Savanna Oasis Lakes (#15)
+    for (let i = 0; i < KK.RIVERS.length; i++) {
+      const rv = KK.RIVERS[i];
+      const dx = gx - rv.x, dz = gz - rv.z;
+      const maxR = Math.max(rv.rx, rv.rz) * 1.45 + 35;
+      if (Math.abs(dx) > maxR || Math.abs(dz) > maxR) continue;
+      const c = Math.cos(-rv.yaw), s = Math.sin(-rv.yaw);
+      const lx = dx * c - dz * s, lz = dx * s + dz * c;
+      const angL = Math.atan2(lz, lx);
+      const wobble = this._getLakeWobble(rv, i, angL);
+      const effRx = rv.rx * wobble, effRz = rv.rz * wobble;
+      const norm = (lx * lx) / (effRx * effRx) + (lz * lz) / (effRz * effRz);
+      if (norm < 1.65) {
+        const lakeY = this._getLakeWaterY(rv);
+        if (rv.isSavannaLake) {
+          const distF = Math.sqrt(norm);
+          if (distF < 1.28) {
+            const blend = distF <= 0.88 ? 1.0 : Math.max(0, 1.0 - (distF - 0.88) / 0.40);
+            const sm = blend * blend * (3.0 - 2.0 * blend);
+            const targetH = distF < 0.94
+              ? (lakeY - Math.pow(Math.max(0, 1.0 - distF / 0.94), 0.72) * (rv.depth + 0.6))
+              : (lakeY + 0.35 + (distF - 0.94) * 3.2);
+            const effSm = sm * (1.0 - abutSuppress);
+            h = h * (1.0 - effSm) + targetH * effSm;
+            if (distF >= 0.86 && distF <= 1.14 && abutSuppress < 0.5) surface = "sand";
+          }
+          if (norm < 1.04) {
+            waterSurfaceY = Math.max(waterSurfaceY, lakeY);
+            if (h < lakeY && abutSuppress < 0.5) {
+              waterDepth = Math.max(waterDepth, lakeY - h);
+              surface = (waterDepth < 0.55) ? "sand" : "mud";
+            }
+          }
+        } else if (norm < 1.35) {
+          const bedDrop = Math.max(0, 1 - norm / 1.15) * (rv.depth + 0.5) * (1.0 - abutSuppress);
+          h -= bedDrop;
+          waterSurfaceY = Math.max(waterSurfaceY, lakeY);
+          if (h < waterSurfaceY && abutSuppress < 0.5) { waterDepth = Math.max(waterDepth, waterSurfaceY - h); surface = "mud"; }
+        }
+      }
+    }
+
+    // 4. Mud Bogs (never spoil shallow cobble river fords!)
+    const fordMudChk = this._getRiverFordInfoInto(gx, gz, this._fordOut);
+    if (fordMudChk.blend < 0.25) {
+      for (let i = 0; i < KK.MUD_ZONES.length; i++) {
+        const m = KK.MUD_ZONES[i];
+        const d = Math.hypot(gx - m.x, gz - m.z);
+        if (d < m.r && abutSuppress < 0.35) {
+          const f = 1 - d / m.r;
+          const ruts = Math.sin(gx * 0.65) * 0.14 * f;
+          mudDepth = Math.max(mudDepth, m.depth * f);
+          h -= mudDepth * 0.45 + ruts;
+          surface = "mud";
+        }
+      }
+    }
+
+    // 5. Bridge Ravine + Smooth Graded Approach Abutments
+    if (bInfo) {
+      if (bInfo.ravineDrop > 0.01) {
+        h -= bInfo.ravineDrop * (1.0 - abutSuppress);
+      }
+      if (abutSuppress > 0.002) {
+        h = h * (1.0 - abutSuppress) + bInfo.abutmentTargetY * abutSuppress;
+        if (abutSuppress > 0.45) {
+          waterDepth = 0;
+          mudDepth = 0;
+          surface = bInfo.bridge.style === "concrete" ? "asphalt" : "gravel";
+        }
+      } else if (bInfo.ravineDrop > 2.5) {
+        surface = "rock";
+      }
+    }
+
+    // 5B. 6-Lane Ocean Mega-Bridge Coastal Approach Embankments (zero lip/seam at both bridgeheads!)
+    const mbInfo = this.getMegaBridgeInfo(gx, gz);
+    if (mbInfo && mbInfo.embankmentBlend > 0.002) {
+      h = h * (1.0 - mbInfo.embankmentBlend) + mbInfo.embankmentY * mbInfo.embankmentBlend;
+      if (mbInfo.embankmentBlend > 0.45) {
+        waterDepth = 0;
+        mudDepth = 0;
+        potholeDepth = 0;
+        surface = mbInfo.isLine ? "tarmac_line" : "race_tarmac";
+      }
+    }
+
+    // 6. For physics queries (`forVehicle = true`), SNAP base ground height to the EXACT rendered chunk triangle!
+    //    This guarantees ZERO visual/physics mismatch on mountains, slopes, hills, or bridge approaches!
+    if (forVehicle) {
+      const meshH = this.getRenderedChunkHeight(gx, gz);
+      if (meshH !== null) {
+        h = meshH;
+        if (waterSurfaceY > -5000 && h < waterSurfaceY) waterDepth = waterSurfaceY - h;
+        else if (waterSurfaceY > -5000 && h >= waterSurfaceY) waterDepth = 0;
+      }
+
+      // Layer 6-Lane Ocean Mega-Bridge Deck cleanly on top
+      if (mbInfo && mbInfo.onDeck && refY >= (mbInfo.deckY - 4.0) && mbInfo.deckY >= h - 0.35) {
+        h = mbInfo.deckY;
+        surface = mbInfo.isLine ? "tarmac_line" : "race_tarmac";
+        waterDepth = 0;
+        mudDepth = 0;
+        potholeDepth = 0;
+        onBridge = true;
+      }
+
+      // Layer Zolotoy City Elevated Overpass Bridges (drive OVER and UNDER!)
+      const ovInfo = this.getCityOverpassInfo(gx, gz, refY);
+      if (ovInfo && ovInfo.onDeck && ovInfo.deckY >= h - 0.25) {
+        h = ovInfo.deckY;
+        surface = ovInfo.isCenterLine ? "tarmac_line" : "race_tarmac";
+        waterDepth = 0;
+        mudDepth = 0;
+        potholeDepth = 0;
+        onBridge = true;
+      }
+
+      // Layer exact analytical Bridge Deck cleanly on top (and allow BTR-80 swimming underneath!)
+      if (bInfo && bInfo.onDeck && bInfo.plankIntact && refY >= (bInfo.deckYAt - 3.2)) {
+        const sag = bInfo.bridgeObj ? (bInfo.bridgeObj.plankSag[bInfo.plankIdx] || 0) : 0;
+        const deckH = bInfo.deckYAt - sag;
+        if (deckH >= h - 0.15) {
+          h = deckH;
+          surface = bInfo.tDef.surface || "wood";
+          waterDepth = 0;
+          mudDepth = 0;
+          onBridge = true;
+          bridgeHit = bInfo;
+        }
+      }
+
+      // Layer Driveable Stunt Ramp cleanly on top
+      const rampY = this.getRampElevation(gx, gz);
+      if (rampY !== null && rampY > h) {
+        h = rampY;
+        surface = "asphalt";
+      }
+
+      // v15.4.2 SOLID COLLIDABLE PORT PIERS + LANDWARD APPROACH RAMPS + SIDE LAUNCH RAMPS!
+      if (KK.PORTS) {
+        const pierY = seaL + 2.95;
+        for (let pi = 0; pi < KK.PORTS.length; pi++) {
+          const pt = KK.PORTS[pi];
+          const dxP = gx - pt.x, dzP = gz - pt.z;
+          if (Math.abs(dxP) > 76 || Math.abs(dzP) > 76) continue;
+          const cp = Math.cos(-(pt.yaw || 0)), sp = Math.sin(-(pt.yaw || 0));
+          const lxP = dxP * cp + dzP * sp;
+          const lzP = -dxP * sp + dzP * cp;
+          const iid = pt.islandId;
+          const halfW = (iid === 2) ? 22.0 : ((iid === 4) ? 7.5 : ((iid === 1 || iid === 5) ? 10.0 : 12.2));
+          const minZ  = (iid === 2) ? -16.0 : ((iid === 1 || iid === 4) ? -10.0 : -12.0);
+          const maxZ  = (iid === 2) ? 53.0 : ((iid === 4) ? 30.0 : ((iid === 1) ? 35.0 : ((iid === 5) ? 31.0 : 37.0)));
+
+          // 1) Main horizontal pier deck (extended +1m seaward to bridge seamlessly to ship ramps!)
+          if (Math.abs(lxP) <= halfW && lzP >= minZ && lzP <= maxZ) {
+            if (pierY >= h - 0.5) {
+              h = pierY; surface = "asphalt"; waterDepth = 0; mudDepth = 0; onBridge = true;
+              break;
+            }
+          }
+          // 2) Smooth sloped landward approach ramp (16m long) so cars climb cleanly onto the pier!
+          if (Math.abs(lxP) <= halfW && lzP < minZ && lzP >= minZ - 16.0) {
+            const u = 1.0 - (minZ - lzP) / 16.0;
+            const rampH = h * (1.0 - u) + pierY * u;
+            if (rampH >= h - 0.25) {
+              h = rampH; surface = "asphalt"; waterDepth = 0; mudDepth = 0; onBridge = true;
+              break;
+            }
+          }
+          // 3) Solid driveable side boat launch ramp!
+          const rX = (iid === 2) ? 27.0 : ((iid === 4) ? 11.5 : ((iid === 1) ? 14.5 : ((iid === 5) ? 13.5 : 16.5)));
+          const rW = (iid === 2) ? 7.5 : 5.5;
+          const rZ0 = (iid === 2) ? 12.0 : 5.0;
+          const rZ1 = (iid === 2) ? 36.0 : 28.0;
+          if (Math.abs(lxP - rX) <= rW && lzP >= rZ0 && lzP <= rZ1) {
+            const u = (lzP - rZ0) / (rZ1 - rZ0);
+            const launchH = pierY * (1.0 - u) + (seaL - 0.6) * u;
+            if (launchH >= h - 0.5) {
+              h = launchH; surface = "asphalt"; waterDepth = Math.max(0, seaL - h); mudDepth = 0; onBridge = true;
+              break;
+            }
+          }
+        }
+      }
+
+      // v15.4 DRIVE-ON PHYSICAL BOAT RAMPS & CARGO DECKS!
+      if (this.boatsRef && this.boatsRef.getDriveableSurfaceAt) {
+        const bs = this.boatsRef.getDriveableSurfaceAt(gx, gz, h);
+        if (bs && bs.height >= h - 0.5) {
+          h = bs.height;
+          surface = "asphalt";
+          waterDepth = 0;
+          mudDepth = 0;
+          onBridge = true;
+        }
+      }
+    }
+
+    const airInfo = this.getAirstripInfo(gx, gz);
+    if (airInfo && airInfo.onRunway) {
+      surface = airInfo.isLine ? "tarmac_line" : (airInfo.strip.surface === "asphalt" ? "race_tarmac" : "gravel");
+    }
+
+    // Coastal Sandy Beaches & Open Ocean Water Depth!
+    if (!onBridge) {
+      if (h < seaL) {
+        waterSurfaceY = Math.max(waterSurfaceY, seaL);
+        waterDepth = Math.max(waterDepth, seaL - h);
+        surface = (b.volcanic > 0.4) ? "volcanic" : "sand";
+      } else if (h < seaL + 4.8 && (b.arctic || 0) < 0.45 && b.volcanic < 0.45 && surface !== "asphalt" && surface !== "race_tarmac" && surface !== "tarmac_line") {
+        surface = "sand";
+      }
+    }
+
+    // Stage 2: Universal Urban, Suburban & Village Pavement (NEVER overwrites roads, tarmac, bridges or water!)
+    const isRoadOrProtected = (
+      onBridge || waterDepth > 0.05 ||
+      surface === "asphalt" || surface === "race_tarmac" || surface === "tarmac_line" ||
+      surface === "kerb" || surface === "bad_road" || surface === "wood"
+    );
+    if (!isRoadOrProtected) {
+      let paved = false;
+      if (KK.ZOLOTOY_CITY) {
+        const zc = KK.ZOLOTOY_CITY;
+        if (Math.abs(gx - zc.cx) < (zc.halfSpan + 24) && Math.abs(gz - zc.cz) < (zc.halfSpan + 24)) {
+          surface = "pavement";
+          paved = true;
+        }
+      }
+      if (!paved) {
+        for (let i = 0; i < KK.TOWNS.length; i++) {
+          const tw = KK.TOWNS[i];
+          const pRad = tw.isMetro ? 140 : (tw.biome === "savanna" ? 112 : 96);
+          const dxT = gx - tw.x, dzT = gz - tw.z;
+          if (dxT > pRad || dxT < -pRad || dzT > pRad || dzT < -pRad) continue;
+          if (dxT * dxT + dzT * dzT < pRad * pRad) {
+            surface = "pavement";
+            break;
+          }
+        }
+      }
+    }
+
+    return { height: h, surface, roadDist: road.dist, potholeDepth, mudDepth, waterDepth, waterSurfaceY, onBridge, bridgeHit, b };
+  }
+
+  toLocal(gx, gy, gz, outVec) {
+    const v = outVec || new THREE.Vector3();
+    v.set(gx - this.originX, gy, gz - this.originZ);
+    return v;
+  }
+
+  checkFloatingOrigin(playerGx, playerGz) {
+    const dx = playerGx - this.originX, dz = playerGz - this.originZ;
+    if (Math.hypot(dx, dz) < 450) return null;
+    const oldX = this.originX, oldZ = this.originZ;
+    this.originX = Math.round(playerGx);
+    this.originZ = Math.round(playerGz);
+    this.rootGroup.position.set(-this.originX, 0, -this.originZ);
+    return { dx: oldX - this.originX, dz: oldZ - this.originZ };
+  }
+
+  registerSurfaceDeck(deck) {
+    if (!deck) return;
+    if (deck.thickness === undefined) deck.thickness = 0.75;
+    if (deck.surface === undefined) deck.surface = "race_tarmac";
+    // Compute world AABB for O(1) spatial hash grid
+    if (deck.kind === "flat" || deck.kind === "ramp") {
+      const hx = deck.kind === "flat" ? deck.halfX : deck.halfLen;
+      const hz = deck.kind === "flat" ? deck.halfZ : deck.halfW;
+      const c = Math.abs(Math.cos(deck.rotY || 0));
+      const s = Math.abs(Math.sin(deck.rotY || 0));
+      const rx = hx * c + hz * s + 1.5;
+      const rz = hx * s + hz * c + 1.5;
+      deck._cos = Math.cos(deck.rotY || 0);
+      deck._sin = Math.sin(deck.rotY || 0);
+      deck.minX = deck.cx - rx; deck.maxX = deck.cx + rx;
+      deck.minZ = deck.cz - rz; deck.maxZ = deck.cz + rz;
+    } else if (deck.kind === "curve" && deck.pts && deck.pts.length >= 2) {
+      let minX = Infinity, maxX = -Infinity, minZ = Infinity, maxZ = -Infinity;
+      const pad = (deck.halfW || 6) + 2.0;
+      for (let i = 0; i < deck.pts.length; i++) {
+        const p = deck.pts[i];
+        if (p.x - pad < minX) minX = p.x - pad;
+        if (p.x + pad > maxX) maxX = p.x + pad;
+        if (p.z - pad < minZ) minZ = p.z - pad;
+        if (p.z + pad > maxZ) maxZ = p.z + pad;
+      }
+      deck.minX = minX; deck.maxX = maxX; deck.minZ = minZ; deck.maxZ = maxZ;
+    } else if (deck.kind === "helix") {
+      const rPad = (deck.rOuter || 16) + 2.0;
+      deck.minX = deck.cx - rPad; deck.maxX = deck.cx + rPad;
+      deck.minZ = deck.cz - rPad; deck.maxZ = deck.cz + rPad;
+    } else {
+      return;
+    }
+    this.surfaceDecks.push(deck);
+  }
+
+  _buildSurfaceDeckSpatialGrid() {
+    const cell = this._surfaceDeckGridCell || 120;
+    const grid = new Map();
+    const list = this.surfaceDecks || [];
+    for (let i = 0; i < list.length; i++) {
+      const d = list[i];
+      d._sdStamp = 0;
+      const ix0 = Math.floor(d.minX / cell);
+      const ix1 = Math.floor(d.maxX / cell);
+      const iz0 = Math.floor(d.minZ / cell);
+      const iz1 = Math.floor(d.maxZ / cell);
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const kx = (ix + 32768) * 65536;
+        for (let iz = iz0; iz <= iz1; iz++) {
+          const key = kx + (iz + 32768);
+          let bk = grid.get(key);
+          if (!bk) { bk = []; grid.set(key, bk); }
+          bk.push(d);
+        }
+      }
+    }
+    this._surfaceDeckGrid = grid;
+  }
+
+  _evalSurfaceDeckY(d, gx, gz, refY) {
+    if (gx < d.minX || gx > d.maxX || gz < d.minZ || gz > d.maxZ) return null;
+    if (d.kind === "flat") {
+      const dx = gx - d.cx, dz = gz - d.cz;
+      const lx = dx * d._cos - dz * d._sin;
+      const lz = dx * d._sin + dz * d._cos;
+      if (Math.abs(lx) > d.halfX || Math.abs(lz) > d.halfZ) return null;
+      return { y: d.y, isLine: false };
+    }
+    if (d.kind === "ramp") {
+      const dx = gx - d.cx, dz = gz - d.cz;
+      const lx = dx * d._cos - dz * d._sin;
+      const lz = dx * d._sin + dz * d._cos;
+      if (Math.abs(lx) > d.halfLen || Math.abs(lz) > d.halfW) return null;
+      let u = (lx + d.halfLen) / (d.halfLen * 2.0);
+      if (u < 0) u = 0; else if (u > 1) u = 1;
+      if (d.smoothStep) u = u * u * (3 - 2 * u);
+      const y = d.yStart + (d.yEnd - d.yStart) * u;
+      return { y, isLine: Math.abs(lz) < 0.24 };
+    }
+    if (d.kind === "curve") {
+      const pts = d.pts;
+      const hw = d.halfW || 6.0;
+      const hw2 = hw * hw;
+      let bestD2 = hw2;
+      let bestY = null;
+      let isLine = false;
+      for (let i = 0; i < pts.length - 1; i++) {
+        const a = pts[i], b = pts[i + 1];
+        const vx = b.x - a.x, vz = b.z - a.z;
+        const len2 = vx * vx + vz * vz;
+        if (len2 < 0.001) continue;
+        let t = ((gx - a.x) * vx + (gz - a.z) * vz) / len2;
+        if (t < 0) t = 0; else if (t > 1) t = 1;
+        const px = a.x + vx * t, pz = a.z + vz * t;
+        const d2 = (gx - px) * (gx - px) + (gz - pz) * (gz - pz);
+        if (d2 <= bestD2) {
+          bestD2 = d2;
+          bestY = a.y + (b.y - a.y) * t;
+          isLine = d2 < 0.06;
+        }
+      }
+      if (bestY === null) return null;
+      return { y: bestY, isLine };
+    }
+    if (d.kind === "helix") {
+      const dx = gx - d.cx, dz = gz - d.cz;
+      const r = Math.hypot(dx, dz);
+      if (r < d.rInner || r > d.rOuter) return null;
+      let ang = Math.atan2(dz, dx) - (d.startAng || 0);
+      const dir = d.dir || 1;
+      ang *= dir;
+      while (ang < 0) ang += Math.PI * 2;
+      while (ang >= Math.PI * 2) ang -= Math.PI * 2;
+      const turns = d.turns || 3;
+      const maxAng = d.totalAng !== undefined ? d.totalAng : (turns * Math.PI * 2);
+      const risePerRad = (d.risePerTurn || 5.5) / (Math.PI * 2);
+      // Multi-turn helix: pick the turn closest to refY without exceeding refY + 2.2
+      let bestY = null;
+      for (let k = 0; k <= Math.ceil(maxAng / (Math.PI * 2)); k++) {
+        const aTotal = ang + k * Math.PI * 2;
+        if (aTotal < -0.05 || aTotal > maxAng + 0.05) continue;
+        const y = d.baseY + aTotal * risePerRad;
+        if (y <= refY + 2.2) {
+          if (bestY === null || y > bestY) bestY = y;
+        }
+      }
+      if (bestY === null) return null;
+      return { y: bestY, isLine: Math.abs(r - (d.rInner + d.rOuter) * 0.5) < 0.22 };
+    }
+    return null;
+  }
+
+  getSurfaceDeckInfo(gx, gz, refY = Infinity) {
+    if (!this._surfaceDeckGrid || !this.surfaceDecks || this.surfaceDecks.length === 0) return null;
+    const cell = this._surfaceDeckGridCell || 120;
+    const ix = Math.floor(gx / cell);
+    const iz = Math.floor(gz / cell);
+    const bucket = this._surfaceDeckGrid.get((ix + 32768) * 65536 + (iz + 32768));
+    if (!bucket || bucket.length === 0) return null;
+
+    let bestY = -Infinity;
+    let bestDeck = null;
+    let bestLine = false;
+    for (let i = 0; i < bucket.length; i++) {
+      const d = bucket[i];
+      const hit = this._evalSurfaceDeckY(d, gx, gz, refY);
+      if (!hit) continue;
+      if (hit.y <= refY + 2.2 && hit.y > bestY) {
+        bestY = hit.y;
+        bestDeck = d;
+        bestLine = hit.isLine;
+      }
+    }
+    if (!bestDeck) return null;
+    return {
+      ov: bestDeck,
+      deckY: bestY,
+      deckOff: bestY,
+      onDeck: true,
+      surface: bestDeck.surface || "race_tarmac",
+      isCenterLine: bestLine
+    };
+  }
+
+  getOverheadCeilingAt(gx, gz, refY) {
+    if (!this._surfaceDeckGrid || !this.surfaceDecks || this.surfaceDecks.length === 0) return Infinity;
+    const cell = this._surfaceDeckGridCell || 120;
+    const ix = Math.floor(gx / cell);
+    const iz = Math.floor(gz / cell);
+    const bucket = this._surfaceDeckGrid.get((ix + 32768) * 65536 + (iz + 32768));
+    if (!bucket || bucket.length === 0) return Infinity;
+
+    let lowestCeil = Infinity;
+    for (let i = 0; i < bucket.length; i++) {
+      const d = bucket[i];
+      if (d.noCeiling) continue;
+      if (d.kind === "helix") {
+        const dx = gx - d.cx, dz = gz - d.cz;
+        const r = Math.hypot(dx, dz);
+        if (r < d.rInner || r > d.rOuter) continue;
+        let ang = (Math.atan2(dz, dx) - (d.startAng || 0)) * (d.dir || 1);
+        while (ang < 0) ang += Math.PI * 2;
+        while (ang >= Math.PI * 2) ang -= Math.PI * 2;
+        const maxAng = d.totalAng !== undefined ? d.totalAng : ((d.turns || 3) * Math.PI * 2);
+        const risePerRad = (d.risePerTurn || 5.5) / (Math.PI * 2);
+        for (let k = 0; k <= Math.ceil(maxAng / (Math.PI * 2)); k++) {
+          const aTotal = ang + k * Math.PI * 2;
+          if (aTotal < -0.05 || aTotal > maxAng + 0.05) continue;
+          const ceilY = d.baseY + aTotal * risePerRad - (d.thickness || 0.75);
+          if (ceilY > refY + 1.6 && ceilY < lowestCeil) lowestCeil = ceilY;
+        }
+        continue;
+      }
+      const hit = this._evalSurfaceDeckY(d, gx, gz, Infinity);
+      if (!hit) continue;
+      const ceilY = hit.y - (d.thickness || 0.75);
+      if (ceilY > refY + 1.6 && ceilY < lowestCeil) lowestCeil = ceilY;
+    }
+    return lowestCeil;
+  }
+
+  getCityOverpassInfo(gx, gz, refY = Infinity) {
+    let best = this.getSurfaceDeckInfo(gx, gz, refY);
+    if (!this.cityOverpasses || this.cityOverpasses.length === 0) return best;
+    for (let i = 0; i < this.cityOverpasses.length; i++) {
+      const ov = this.cityOverpasses[i];
+      const dx = gx - ov.cx, dz = gz - ov.cz;
+      const maxSpan = ov.flatHalf + ov.rampLen + 2.0;
+      const along = ov.axis === "x" ? dx : dz;
+      const across = ov.axis === "x" ? dz : dx;
+      const absA = Math.abs(along), absL = Math.abs(across);
+      if (absA > maxSpan || absL > ov.halfW) continue;
+
+      let deckOff = 0;
+      if (absA <= ov.flatHalf) {
+        deckOff = ov.deckOffY;
+      } else {
+        const u = Math.max(0, Math.min(1, 1.0 - (absA - ov.flatHalf) / ov.rampLen));
+        deckOff = ov.deckOffY * (u * u * (3 - 2 * u));
+      }
+      const deckY = ov.baseY + deckOff;
+      if (deckOff > 2.2 && refY < deckY - 2.4) continue;
+      if (!best || deckY > best.deckY) {
+        best = { ov, deckY, deckOff, onDeck: true, surface: "race_tarmac", isCenterLine: absL < 0.25 };
+      }
+    }
+    return best;
+  }
+
+  _addOrientedBoxCollider(cx, cz, yMin, yMax, lenX, lenZ, rotY, label = "Structure") {
+    const c = Math.cos(rotY || 0), s = Math.sin(rotY || 0);
+    const longX = (lenX >= lenZ);
+    const longDim = longX ? lenX : lenZ;
+    const shortDim = longX ? lenZ : lenX;
+    const segLen = Math.max(4.5, Math.min(10.0, shortDim * 1.4 + 3.0));
+    const segs = Math.max(1, Math.min(24, Math.ceil(longDim / segLen)));
+    const step = longDim / segs;
+    const halfShort = shortDim * 0.5;
+    const halfStep = step * 0.5;
+    for (let i = 0; i < segs; i++) {
+      const along = -longDim * 0.5 + (i + 0.5) * step;
+      const lx = longX ? along : 0;
+      const lz = longX ? 0 : along;
+      const wx = cx + lx * c + lz * s;
+      const wz = cz - lx * s + lz * c;
+      const hx = Math.abs(halfStep * (longX ? c : s)) + Math.abs(halfShort * (longX ? s : c));
+      const hz = Math.abs(halfStep * (longX ? s : c)) + Math.abs(halfShort * (longX ? c : s));
+      this.buildingColliders.push({
+        minX: wx - hx, maxX: wx + hx,
+        minZ: wz - hz, maxZ: wz + hz,
+        yMin, yMax, label
+      });
+    }
+  }
+
+  _extractBuildingColliders() {
+    this.rootGroup.updateMatrixWorld(true);
+    const box = new THREE.Box3();
+    const size = new THREE.Vector3();
+    for (const grp of this.townGroups.values()) {
+      grp.traverse((obj) => {
+        if (!obj.isMesh || !obj.geometry) return;
+        const mat = Array.isArray(obj.material) ? obj.material[0] : obj.material;
+        if (mat && mat.transparent && mat.opacity < 0.7) return;
+        if (mat && mat.isMeshBasicMaterial) return;
+        box.setFromObject(obj);
+        box.getSize(size);
+        if (size.x < 2.2 || size.z < 2.2 || size.y < 2.0) return;
+        if (size.x > 60 || size.z > 60) return;
+        const groundY = this.getBaseHeight((box.min.x + box.max.x) * 0.5, (box.min.z + box.max.z) * 0.5);
+        if (box.min.y > groundY + 2.8) return;
+        this.buildingColliders.push({
+          minX: box.min.x, maxX: box.max.x,
+          minZ: box.min.z, maxZ: box.max.z,
+          yMin: box.min.y - 1.0, yMax: box.max.y + 0.5,
+          label: "Building"
+        });
+      });
+    }
+    this._buildBuildingSpatialGrid();
+  }
+
+  _buildBuildingSpatialGrid() {
+    const cell = this._buildingGridCell || 200;
+    const pad = 16; // Covers any vehicle collision radius in a single O(1) cell lookup!
+    const grid = new Map();
+    const list = this.buildingColliders;
+    for (let i = 0; i < list.length; i++) {
+      const b = list[i];
+      b._bStamp = 0;
+      const ix0 = Math.floor((b.minX - pad) / cell);
+      const ix1 = Math.floor((b.maxX + pad) / cell);
+      const iz0 = Math.floor((b.minZ - pad) / cell);
+      const iz1 = Math.floor((b.maxZ + pad) / cell);
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const kx = (ix + 32768) * 65536;
+        for (let iz = iz0; iz <= iz1; iz++) {
+          const key = kx + (iz + 32768);
+          let bucket = grid.get(key);
+          if (!bucket) { bucket = []; grid.set(key, bucket); }
+          bucket.push(b);
+        }
+      }
+    }
+    this._buildingGrid = grid;
+  }
+
+  getNearbyBuildingColliders(gx, gz, radius = 12) {
+    if (!this._buildingGrid) return this.buildingColliders;
+    const cell = this._buildingGridCell;
+    if (radius <= 16) {
+      const ix = Math.floor(gx / cell);
+      const iz = Math.floor(gz / cell);
+      return this._buildingGrid.get((ix + 32768) * 65536 + (iz + 32768)) || this._emptyArray;
+    }
+    const out = this._nearbyBuildingsScratch;
+    out.length = 0;
+    const stamp = ++this._bQueryStamp;
+    const ix0 = Math.floor((gx - radius) / cell);
+    const ix1 = Math.floor((gx + radius) / cell);
+    const iz0 = Math.floor((gz - radius) / cell);
+    const iz1 = Math.floor((gz + radius) / cell);
+    for (let ix = ix0; ix <= ix1; ix++) {
+      const kx = (ix + 32768) * 65536;
+      for (let iz = iz0; iz <= iz1; iz++) {
+        const bucket = this._buildingGrid.get(kx + (iz + 32768));
+        if (!bucket) continue;
+        for (let i = 0; i < bucket.length; i++) {
+          const b = bucket[i];
+          if (b._bStamp !== stamp) {
+            b._bStamp = stamp;
+            out.push(b);
+          }
+        }
+      }
+    }
+    return out;
+  }
+
+  resolveBuildingCollision(gx, gz, gy, radius = 1.6, height = 2.6, out = null) {
+    const res = out || (this._bColOut || (this._bColOut = { hit: false, x: 0, z: 0, nx: 0, nz: 0 }));
+    res.hit = false;
+    res.x = gx; res.z = gz; res.nx = 0; res.nz = 0;
+    const cols = this.getNearbyBuildingColliders(gx, gz, Math.max(12, radius + 4));
+    if (!cols || cols.length === 0) return res;
+    let x = gx, z = gz;
+    let nxSum = 0, nzSum = 0;
+    const r2 = radius * radius;
+    for (let i = 0; i < cols.length; i++) {
+      const b = cols[i];
+      if (gy > b.yMax || (gy + height) < b.yMin) continue;
+      const cx = Math.max(b.minX, Math.min(b.maxX, x));
+      const cz = Math.max(b.minZ, Math.min(b.maxZ, z));
+      const dx = x - cx, dz = z - cz;
+      const d2 = dx * dx + dz * dz;
+      if (d2 < r2) {
+        res.hit = true;
+        if (d2 > 0.00001) {
+          const d = Math.sqrt(d2);
+          const nx = dx / d, nz = dz / d;
+          x += nx * (radius - d);
+          z += nz * (radius - d);
+          nxSum += nx; nzSum += nz;
+        } else {
+          const penL = Math.abs(x - b.minX);
+          const penR = Math.abs(b.maxX - x);
+          const penN = Math.abs(z - b.minZ);
+          const penS = Math.abs(b.maxZ - z);
+          const m = Math.min(penL, penR, penN, penS);
+          if (m === penL)      { x = b.minX - radius; nxSum -= 1; }
+          else if (m === penR) { x = b.maxX + radius; nxSum += 1; }
+          else if (m === penN) { z = b.minZ - radius; nzSum -= 1; }
+          else                 { z = b.maxZ + radius; nzSum += 1; }
+        }
+      }
+    }
+    if (res.hit) {
+      res.x = x; res.z = z;
+      const nLen = Math.hypot(nxSum, nzSum) || 1;
+      res.nx = nxSum / nLen;
+      res.nz = nzSum / nLen;
+    }
+    return res;
+  }
+
+  _initWorldDistanceCulling() {
+    this._worldCullGroups = [];
+    this._lastCullX = 1e9;
+    this._lastCullZ = 1e9;
+    const skipSet = new Set();
+    if (this.oceanMesh) skipSet.add(this.oceanMesh);
+    if (this.macroTerrainMesh) skipSet.add(this.macroTerrainMesh);
+    if (this.farIslandsGroup) skipSet.add(this.farIslandsGroup);
+    if (this.megaBridgeGroup) skipSet.add(this.megaBridgeGroup);
+    if (this.waterMeshes) { for (const wm of this.waterMeshes) if (wm) skipSet.add(wm); }
+    if (this.reconJets) { for (const j of this.reconJets) if (j && j.mesh) skipSet.add(j.mesh); }
+    const box = new THREE.Box3();
+    const center = new THREE.Vector3();
+    const size = new THREE.Vector3();
+
+    for (let i = 0; i < this.rootGroup.children.length; i++) {
+      const child = this.rootGroup.children[i];
+      if (!child || skipSet.has(child)) continue;
+      // v21.1 Build dynamic-object exclusion set so ONLY truly static world props get matrixAutoUpdate=false!
+      if (!this._dynMatrixSkipSet) {
+        const ds = new Set();
+        const addDyn = (x) => { if (x) ds.add(x); };
+        const addDynArr = (arr, prop = null) => {
+          if (!arr) return;
+          for (let k = 0; k < arr.length; k++) addDyn(prop ? (arr[k] && arr[k][prop]) : arr[k]);
+        };
+        addDyn(this.site140SmugglerLamp);
+        addDyn(this.zolotoyCityGroup);
+        addDynArr(this.megaBridgeStrobes);
+        addDynArr(this.gateSearchlights);
+        addDynArr(this.ironRingBeacons);
+        addDynArr(this.ironRingRadars);
+        addDynArr(this.burjBeacons);
+        addDynArr(this.citySirenLights);
+        addDynArr(this.townNightLights);
+        addDynArr(this.reconJets, "mesh");
+        if (this.tramState) {
+          addDynArr(this.tramState.cars, "mesh");
+          addDynArr(this.tramState.bellows);
+        }
+        if (this.metroState) {
+          if (this.metroState.mesh) addDyn(this.metroState.mesh);
+          addDynArr(this.metroState.cars);
+          addDynArr(this.metroState.bellows);
+        }
+        if (this.zolotoyAirportGroup) addDyn(this.zolotoyAirportGroup);
+        addDynArr(this.zolotoyAirportDynamic);
+        addDynArr(this.zolotoyAirportStreamGroups, "group");
+        addDynArr(this.cityFountainJets, "mesh");
+        addDynArr(this.aquariumFish, "mesh");
+        addDynArr(this.showroomPlinths);
+        addDynArr(this.zolotoyDistrictGroups, "group");
+        addDynArr(this.zolotoyInteriorGroups, "group");
+        addDynArr(this.cityTraffic, "mesh");
+        addDynArr(this.cityPeds, "mesh");
+        addDynArr(this.lighthouseAnims, "beamPivot");
+        addDynArr(this.refineryAnims, "beamPivot");
+        if (this.refineryAnims) {
+          for (const ra of this.refineryAnims) addDynArr(ra && ra.smPuffs);
+        }
+        if (this.settlementAnims) {
+          for (const sa of this.settlementAnims) {
+            if (!sa) continue;
+            addDyn(sa.mesh); addDyn(sa.pivot); addDyn(sa.rotor); addDyn(sa.radar); addDyn(sa.beam);
+          }
+        }
+        if (this.bridgeMeshes) {
+          for (const bObj of this.bridgeMeshes.values()) {
+            if (!bObj) continue;
+            addDyn(bObj.deckGrp);
+            addDynArr(bObj.planks);
+          }
+        }
+        this._dynMatrixSkipSet = ds;
+      }
+      // Strip stray Point/SpotLights, disable heavy static shadow-casting & freeze static transform matrices!
+      child.traverse((o) => {
+        if (o.isPointLight || o.isSpotLight) {
+          o.intensity = 0;
+          o.visible = false;
+        }
+        if (o.isMesh) {
+          o.castShadow = false;
+        }
+        if (!this._dynMatrixSkipSet.has(o)) {
+          o.updateMatrix();
+          o.matrixAutoUpdate = false;
+        }
+      });
+      child.updateMatrixWorld(true);
+      // v25.5 PERF: Merge static un-animated town/prop meshes by material into single draw calls!
+      if (child !== this.zolotoyCityGroup && child !== this.zolotoyAirportGroup) {
+        this._mergeStaticGroupByMaterial(child, this._dynMatrixSkipSet);
+      }
+      box.setFromObject(child);
+      if (box.isEmpty()) continue;
+      box.getCenter(center);
+      box.getSize(size);
+      const rad = Math.hypot(size.x, size.z) * 0.5;
+      // Tighter ground cull distance (rad + 820, min 1050m) cuts distant draw calls; airborne still multiplies by 2.6x!
+      const cullDist = Math.max(1050, rad + 820);
+      this._worldCullGroups.push({
+        obj: child,
+        gx: center.x,
+        gz: center.z,
+        cullDistSq: cullDist * cullDist
+      });
+    }
+  }
+
+  _mergeStaticGroupByMaterial(rootGrp, skipSet) {
+    if (!rootGrp || typeof THREE === "undefined") return;
+    const invRoot = new THREE.Matrix4().copy(rootGrp.matrixWorld).invert();
+    const relMat = new THREE.Matrix4();
+    const normMat = new THREE.Matrix3();
+    const vTmp = new THREE.Vector3();
+    const nTmp = new THREE.Vector3();
+
+    // Group eligible static meshes by material reference + attribute signature
+    const buckets = new Map();
+    const matIds = new WeakMap();
+    let nextMatId = 1;
+
+    rootGrp.traverse((o) => {
+      if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.geometry || !o.material) return;
+      if (Array.isArray(o.material)) return;
+      if (skipSet && skipSet.has(o)) return;
+      if (o.userData && (o.userData.dynamic || o.userData.keepSeparate)) return;
+      // Ensure no ancestor inside rootGrp is hidden or in skipSet
+      let p = o.parent;
+      while (p && p !== rootGrp) {
+        if (!p.visible || (skipSet && skipSet.has(p))) return;
+        p = p.parent;
+      }
+      const g = o.geometry;
+      if (!g.attributes || !g.attributes.position) return;
+      let mid = matIds.get(o.material);
+      if (!mid) { mid = nextMatId++; matIds.set(o.material, mid); }
+      const hasNorm = !!g.attributes.normal;
+      const hasUv = !!g.attributes.uv;
+      const hasCol = !!g.attributes.color;
+      const key = `${mid}|${hasNorm ? 1 : 0}|${hasUv ? 1 : 0}|${hasCol ? 1 : 0}`;
+      let bk = buckets.get(key);
+      if (!bk) {
+        bk = { mat: o.material, hasNorm, hasUv, hasCol, meshes: [] };
+        buckets.set(key, bk);
+      }
+      bk.meshes.push(o);
+    });
+
+    for (const bk of buckets.values()) {
+      if (bk.meshes.length < 3) continue;
+      let totalVerts = 0;
+      const parts = [];
+      for (let i = 0; i < bk.meshes.length; i++) {
+        const m = bk.meshes[i];
+        const src = m.geometry;
+        const idx = src.index;
+        const count = idx ? idx.count : src.attributes.position.count;
+        if (count <= 0) continue;
+        totalVerts += count;
+        parts.push({ mesh: m, src, idx, count });
+      }
+      if (totalVerts <= 0 || parts.length < 3) continue;
+
+      const posArr = new Float32Array(totalVerts * 3);
+      const normArr = bk.hasNorm ? new Float32Array(totalVerts * 3) : null;
+      const uvArr = bk.hasUv ? new Float32Array(totalVerts * 2) : null;
+      const colArr = bk.hasCol ? new Float32Array(totalVerts * 3) : null;
+
+      let vOff = 0;
+      for (let i = 0; i < parts.length; i++) {
+        const { mesh, src, idx, count } = parts[i];
+        relMat.multiplyMatrices(invRoot, mesh.matrixWorld);
+        if (bk.hasNorm) normMat.getNormalMatrix(relMat);
+        const pAttr = src.attributes.position;
+        const nAttr = bk.hasNorm ? src.attributes.normal : null;
+        const uAttr = bk.hasUv ? src.attributes.uv : null;
+        const cAttr = bk.hasCol ? src.attributes.color : null;
+
+        for (let k = 0; k < count; k++) {
+          const vi = idx ? idx.getX(k) : k;
+          vTmp.set(pAttr.getX(vi), pAttr.getY(vi), pAttr.getZ(vi)).applyMatrix4(relMat);
+          const o3 = (vOff + k) * 3;
+          posArr[o3] = vTmp.x; posArr[o3 + 1] = vTmp.y; posArr[o3 + 2] = vTmp.z;
+          if (normArr && nAttr) {
+            nTmp.set(nAttr.getX(vi), nAttr.getY(vi), nAttr.getZ(vi)).applyMatrix3(normMat).normalize();
+            normArr[o3] = nTmp.x; normArr[o3 + 1] = nTmp.y; normArr[o3 + 2] = nTmp.z;
+          }
+          if (uvArr && uAttr) {
+            const o2 = (vOff + k) * 2;
+            uvArr[o2] = uAttr.getX(vi); uvArr[o2 + 1] = uAttr.getY(vi);
+          }
+          if (colArr && cAttr) {
+            colArr[o3] = cAttr.getX(vi); colArr[o3 + 1] = cAttr.getY(vi); colArr[o3 + 2] = cAttr.getZ(vi);
+          }
+        }
+        vOff += count;
+        if (mesh.parent) mesh.parent.remove(mesh);
+      }
+
+      const mergedGeo = new THREE.BufferGeometry();
+      mergedGeo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+      if (normArr) mergedGeo.setAttribute("normal", new THREE.BufferAttribute(normArr, 3));
+      if (uvArr) mergedGeo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+      if (colArr) mergedGeo.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
+      mergedGeo.computeBoundingSphere();
+
+      const mergedMesh = new THREE.Mesh(mergedGeo, bk.mat);
+      mergedMesh.castShadow = false;
+      mergedMesh.receiveShadow = false;
+      mergedMesh.matrixAutoUpdate = false;
+      mergedMesh.updateMatrix();
+      rootGrp.add(mergedMesh);
+    }
+  }
+
+  _updateWorldCullGroups(playerGx, playerGz, force = false, airborne = false) {
+    if (!this._worldCullGroups || this._worldCullGroups.length === 0) return;
+    const modeChanged = (this._lastCullAirborne !== !!airborne);
+    if (!force && !modeChanged && ((playerGx - this._lastCullX) ** 2 + (playerGz - this._lastCullZ) ** 2) < 3600) return;
+    this._lastCullX = playerGx;
+    this._lastCullZ = playerGz;
+    this._lastCullAirborne = !!airborne;
+    const multSq = airborne ? 6.76 : 1.0;
+    const list = this._worldCullGroups;
+    for (let i = 0; i < list.length; i++) {
+      const e = list[i];
+      const dx = e.gx - playerGx, dz = e.gz - playerGz;
+      const show = (dx * dx + dz * dz) < (e.cullDistSq * multSq);
+      if (e.obj.visible !== show) e.obj.visible = show;
+    }
+  }
+
+  _makeLoreSignMesh(w, h, bg, accent, line1, line2, line3) {
+    const aspect = Math.max(1.5, Math.min(8.0, w / Math.max(0.5, h)));
+    const cw = 1024;
+    const ch = Math.max(160, Math.round(cw / aspect));
+    const cv = document.createElement("canvas"); cv.width = cw; cv.height = ch;
+    const ctx = cv.getContext("2d");
+
+    const fitDraw = (txt, y, maxW, maxPx, weight, family) => {
+      if (!txt) return;
+      let sz = Math.min(maxPx, Math.floor(ch * 0.30));
+      ctx.font = `${weight} ${sz}px ${family}`;
+      while (sz > 14 && ctx.measureText(txt).width > maxW) {
+        sz -= 2;
+        ctx.font = `${weight} ${sz}px ${family}`;
+      }
+      ctx.fillText(txt, cw * 0.5, y, maxW);
+    };
+
+    ctx.fillStyle = bg; ctx.fillRect(0, 0, cw, ch);
+    const pad = Math.max(8, Math.round(ch * 0.04));
+    ctx.strokeStyle = accent; ctx.lineWidth = Math.max(8, Math.round(ch * 0.032));
+    ctx.strokeRect(pad, pad, cw - pad * 2, ch - pad * 2);
+
+    const barH = Math.round(ch * 0.24);
+    ctx.fillStyle = accent;
+    ctx.fillRect(pad + 4, pad + 4, cw - (pad + 4) * 2, barH);
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+
+    ctx.fillStyle = "#080c12";
+    fitDraw(String(line1 || ""), pad + 4 + barH * 0.52, cw - pad * 6, Math.round(barH * 0.56), "900", "monospace");
+
+    ctx.fillStyle = "#ffffff";
+    fitDraw(String(line2 || ""), pad + barH + (ch - pad * 2 - barH) * 0.36, cw - pad * 6, Math.round(ch * 0.26), "900", "sans-serif");
+
+    ctx.fillStyle = accent;
+    fitDraw(String(line3 || ""), pad + barH + (ch - pad * 2 - barH) * 0.78, cw - pad * 6, Math.round(ch * 0.14), "bold", "monospace");
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = 4;
+    const grp = new THREE.Group();
+    const frameMat = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.78, metalness: 0.35 });
+    const frame = new THREE.Mesh(new THREE.BoxGeometry(w + 0.45, h + 0.45, 0.38), frameMat);
+    grp.add(frame);
+    const faceMat = new THREE.MeshBasicMaterial({ map: tex, side: THREE.FrontSide });
+    const front = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
+    front.position.z = 0.21;
+    grp.add(front);
+    const back = new THREE.Mesh(new THREE.PlaneGeometry(w, h), faceMat);
+    back.position.z = -0.21;
+    back.rotation.y = Math.PI; // Rotated 180 deg so back reads Left-to-Right (NEVER mirrored!)
+    grp.add(back);
+    return grp;
+  }
+
+  _initSharedAssets() {
+    // v25.5 PERF: Matte terrain, foliage, wood, rock & concrete use fast MeshLambertMaterial (3-4x faster fragment shader than GGX PBR!)
+    this.matTerrain = new THREE.MeshLambertMaterial({ vertexColors: true });
+    this.matWood = new THREE.MeshLambertMaterial({ color: 0x6b4c30 });
+    this.matWoodDark = new THREE.MeshLambertMaterial({ color: 0x45301d });
+    this.matRustSteel = new THREE.MeshLambertMaterial({ color: 0x5c3a2b });
+    this.matConcrete = new THREE.MeshLambertMaterial({ color: 0x7b7e7c });
+    this.matRoof = new THREE.MeshLambertMaterial({ color: 0x3b484f });
+    this.matGaragePad = new THREE.MeshLambertMaterial({ color: 0xe6b800, emissive: 0x4a3800 });
+    this.matDockPad = new THREE.MeshLambertMaterial({ color: 0x2c9c69, emissive: 0x0f3b26 });
+    this.matTrunk = new THREE.MeshLambertMaterial({ color: 0x4a3525 });
+    this.matPine = new THREE.MeshLambertMaterial({ color: 0x1e3f28 });
+    this.matSnowPine = new THREE.MeshLambertMaterial({ color: 0x9ab0b8 });
+    this.matCactus = new THREE.MeshLambertMaterial({ color: 0x2f6b3c });
+    this.matRock = new THREE.MeshLambertMaterial({ color: 0x5c5d5a });
+    this.matSandRock = new THREE.MeshLambertMaterial({ color: 0x9c6e46 });
+    this.matObsidian = new THREE.MeshLambertMaterial({ color: 0x222026, emissive: 0x2a0802 });
+    // v15.0 New Biome Materials (Tropical Palm, Golden Savanna Acacia, Arctic Glacier Spire!)
+    this.matPalmTrunk = new THREE.MeshLambertMaterial({ color: 0x765a3e });
+    this.matPalmLeaf  = new THREE.MeshLambertMaterial({ color: 0x256d34, side: THREE.DoubleSide });
+    this.matAcaciaLeaf = new THREE.MeshLambertMaterial({ color: 0x5d6b2d });
+    this.matAcaciaBark = new THREE.MeshLambertMaterial({ color: 0x5c4732 });
+    this.matGlacierIce = new THREE.MeshStandardMaterial({ color: 0xbce6ff, emissive: 0x123854, roughness: 0.28, metalness: 0.15 });
+    this.geoPalmSeg = new THREE.CylinderGeometry(0.18, 0.26, 2.8, 6);
+    this.geoPalmFrond = new THREE.BoxGeometry(0.62, 0.06, 3.6);
+    this.matBanyanBark = new THREE.MeshLambertMaterial({ color: 0x563f2b });
+    this.matBanyanLeaf = new THREE.MeshLambertMaterial({ color: 0x185226 });
+    this.matBamboo     = new THREE.MeshLambertMaterial({ color: 0x4d7e2e });
+    this.matFern       = new THREE.MeshLambertMaterial({ color: 0x236630, side: THREE.DoubleSide });
+    this.geoBanyanTop  = new THREE.DodecahedronGeometry(3.4, 0);
+    this.geoBambooStalk = new THREE.CylinderGeometry(0.11, 0.14, 9.5, 5);
+    this.geoFernBush   = new THREE.ConeGeometry(1.5, 1.8, 5);
+    this.geoAcaciaCanopy = new THREE.CylinderGeometry(3.8, 2.2, 0.95, 8);
+    this.geoIceSpire = new THREE.ConeGeometry(1.1, 7.8, 6);
+    // v15.0.2 Savanna Golden Tall Grass Tufts & Red-Clay Termite Mounds!
+    this.matSavGrass  = new THREE.MeshLambertMaterial({ color: 0xd9b842, side: THREE.DoubleSide });
+    this.matSavGrass2 = new THREE.MeshLambertMaterial({ color: 0xb8962e, side: THREE.DoubleSide });
+    this.matTermite   = new THREE.MeshLambertMaterial({ color: 0x9c5a34 });
+    this.geoSavGrass  = new THREE.ConeGeometry(0.68, 1.45, 5);
+    this.geoTermite   = new THREE.ConeGeometry(1.15, 2.8, 7);
+    this.matWater = new THREE.MeshStandardMaterial({ color: 0x1b6278, roughness: 0.18, metalness: 0.22, transparent: true, opacity: 0.76, side: THREE.DoubleSide });
+
+    // Shared reusable geometries (zero GPU leaks!)
+    // TALLER TOWERING SIBERIAN TAIGA PINES (22m base height -> 21m to 40m tall!)
+    this.geoTrunk = new THREE.CylinderGeometry(0.32, 0.56, 10.5, 6);
+    this.geoTrunk.translate(0, 5.25, 0);
+    this.geoPine1 = new THREE.ConeGeometry(3.8, 9.5, 7);
+    this.geoPine1.translate(0, 10.2, 0);
+    this.geoPine2 = new THREE.ConeGeometry(2.9, 8.2, 7);
+    this.geoPine2.translate(0, 15.2, 0);
+    this.geoPine3 = new THREE.ConeGeometry(1.9, 6.4, 7);
+    this.geoPine3.translate(0, 19.6, 0);
+
+    // Stage 3: Harmonized Biome-Cohesive Foliage Palette (Natural muted tones, zero color-blender clash!)
+    this.matBirchBark   = new THREE.MeshLambertMaterial({ color: 0xdde0da });
+    this.matBirchLeaf   = new THREE.MeshLambertMaterial({ color: 0x547c36 });
+    this.matOakBark     = new THREE.MeshLambertMaterial({ color: 0x4b3827 });
+    this.matOakLeaf     = new THREE.MeshLambertMaterial({ color: 0x8e5628 }); // Grounded russet autumn oak (clustered in groves)
+    this.matOakLeafGrn  = new THREE.MeshLambertMaterial({ color: 0x345b2c }); // Deep summer broadleaf oak
+    this.matLarchLeaf   = new THREE.MeshLambertMaterial({ color: 0x9c8230 }); // Natural golden-olive Siberian larch
+    this.matSavCypress  = new THREE.MeshLambertMaterial({ color: 0x7a7834 }); // Sun-baked savanna fever-tree cypress
+    this.matFlameLeaf   = new THREE.MeshLambertMaterial({ color: 0xa83824 }); // Rare tropical Poinciana accent
+    this.matBaobabBark  = new THREE.MeshLambertMaterial({ color: 0x7a6554 });
+    this.matBaobabLeaf  = new THREE.MeshLambertMaterial({ color: 0x4b6329 });
+    this.matCypressLeaf = new THREE.MeshLambertMaterial({ color: 0x24462c });
+    this.matDeadWood    = new THREE.MeshLambertMaterial({ color: 0x38312d });
+    this.geoBirchTrunk  = new THREE.CylinderGeometry(0.18, 0.28, 12.0, 6);
+    this.geoBirchTrunk.translate(0, 6.0, 0);
+    this.geoBroadCrown  = new THREE.DodecahedronGeometry(3.2, 1);
+    this.geoCypressCone = new THREE.ConeGeometry(1.85, 11.5, 7);
+    this.geoCypressCone.translate(0, 7.6, 0);
+    this.geoBaobabTrunk = new THREE.CylinderGeometry(1.25, 2.05, 8.2, 8);
+    this.geoBaobabTrunk.translate(0, 4.1, 0);
+    this.geoDeadBranch  = new THREE.CylinderGeometry(0.10, 0.24, 4.2, 5);
+    this.geoCactusArm   = new THREE.CylinderGeometry(0.20, 0.24, 2.2, 5);
+
+    // Taller Desert Saguaro Cactus
+    this.geoCactus = new THREE.CylinderGeometry(0.32, 0.38, 5.8, 6);
+    this.geoCactus.translate(0, 2.9, 0);
+    this.geoRock = new THREE.DodecahedronGeometry(1.0, 0);
+
+    // Breakable Roadside Fence Geometries & Materials (Wood Ranch Fence + Metal Highway Guardrail!)
+    this.matFenceWood  = new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.92 });
+    this.matFenceMetal = new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.45, metalness: 0.65 });
+    this.matBrokenSlab = new THREE.MeshStandardMaterial({ color: 0x5c5f61, roughness: 0.92 });
+    this.geoFencePost  = new THREE.BoxGeometry(0.16, 1.35, 0.16);
+    // v17.5 Zero-FPS-Hit Instanced Ground Wildflowers (Taiga, Valley, Savanna & Tropics!)
+    this.geoFlowerStem  = new THREE.BoxGeometry(0.06, 0.32, 0.06);
+    this.geoFlowerPetal = new THREE.DodecahedronGeometry(0.18, 0);
+    this.matFlowerStem  = new THREE.MeshStandardMaterial({ color: 0x3b6e34, roughness: 0.92 });
+    this.matFlPurple    = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.72 });
+    this.matFlBlue      = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.72 });
+    this.matFlYellow    = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.70 });
+    this.matFlWhite     = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
+    this.matFlRed       = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.68 });
+    this.geoFenceRailW = new THREE.BoxGeometry(5.6, 0.14, 0.10);
+    this.geoGuardRail  = new THREE.BoxGeometry(5.8, 0.34, 0.14);
+    this.geoBrokenSlab = new THREE.BoxGeometry(3.4, 0.35, 2.2);
+
+    // Stage 2: High-Resolution Procedural Road Variant & Sidewalk Materials (512x512 CanvasTextures, shared zero-leak!)
+    this._initRoadRibbonMaterials();
+  }
+};

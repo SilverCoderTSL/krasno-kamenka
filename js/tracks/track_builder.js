@@ -1,0 +1,1003 @@
+// ============================================================================
+// KRASNO-KAMENKA — 3D RACETRACK GEOMETRY, ELEVATION PROFILES, KERBS & CHECKPOINTS
+// ============================================================================
+window.KK = window.KK || {};
+
+Object.assign(KK.World.prototype, {
+  _buildGpCircuitSegments() {
+    this.gpCircuits = [];
+    if (!KK.SMOOTH_TARMAC_ZONES) return;
+    for (const tz of KK.SMOOTH_TARMAC_ZONES) {
+      if (!tz.isGpCircuit || !tz.waypoints || tz.waypoints.length < 4) continue;
+      const wp = tz.waypoints, n = wp.length, samples = [], subPerSeg = 14;
+      for (let i = 0; i < n; i++) {
+        const p0 = wp[(i - 1 + n) % n], p1 = wp[i], p2 = wp[(i + 1) % n], p3 = wp[(i + 2) % n];
+        const y0 = p0[2] || 0, y1 = p1[2] || 0, y2 = p2[2] || 0, y3 = p3[2] || 0;
+        for (let s = 0; s < subPerSeg; s++) {
+          const t = s / subPerSeg, t2 = t * t, t3 = t2 * t;
+          const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+          const z = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+          const dy = 0.5 * ((2 * y1) + (-y0 + y2) * t + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t2 + (-y0 + 3 * y1 - 3 * y2 + y3) * t3);
+          samples.push([x, z, dy]);
+        }
+      }
+      const segs = [], pad = tz.trackWidth + 95;
+      for (let i = 0; i < samples.length; i++) {
+        const a = samples[i], b = samples[(i + 1) % samples.length];
+        segs.push({
+          x0: a[0], z0: a[1], dy0: a[2],
+          x1: b[0], z1: b[1], dy1: b[2],
+          minX: Math.min(a[0], b[0]) - pad, maxX: Math.max(a[0], b[0]) + pad,
+          minZ: Math.min(a[1], b[1]) - pad, maxZ: Math.max(a[1], b[1]) + pad,
+          idx: i
+        });
+      }
+      this.gpCircuits.push({ zone: tz, segs, samples });
+    }
+  },
+
+  // Fast world-space distance check to any GP/Rally circuit centerline (used by tree/rock spawner too!)
+  getDistanceToAnyCircuit(gx, gz) {
+    if (!KK.SMOOTH_TARMAC_ZONES) return Infinity;
+    let bestD = Infinity;
+    for (let i = 0; i < KK.SMOOTH_TARMAC_ZONES.length; i++) {
+      const tz = KK.SMOOTH_TARMAC_ZONES[i];
+      const dx = gx - tz.cx, dz = gz - tz.cz;
+      const bound = Math.max(tz.rx, tz.rz) + 150;
+      if (Math.abs(dx) > bound || Math.abs(dz) > bound) continue;
+      const c = Math.cos(-tz.yaw), s = Math.sin(-tz.yaw);
+      const lx = dx * c - dz * s;
+      const lz = dx * s + dz * c;
+      if (tz.isGpCircuit && this.gpCircuits) {
+        const gp = this.gpCircuits.find((g) => g.zone === tz);
+        if (gp) {
+          for (let si = 0; si < gp.segs.length; si++) {
+            const sg = gp.segs[si];
+            if (lx < sg.minX || lx > sg.maxX || lz < sg.minZ || lz > sg.maxZ) continue;
+            const vx = sg.x1 - sg.x0, vz = sg.z1 - sg.z0, l2 = vx * vx + vz * vz;
+            const t = l2 > 0 ? Math.max(0, Math.min(1, ((lx - sg.x0) * vx + (lz - sg.z0) * vz) / l2)) : 0;
+            const d = Math.hypot(lx - (sg.x0 + vx * t), lz - (sg.z0 + vz * t)) - (tz.trackWidth * 0.5);
+            if (d < bestD) bestD = d;
+          }
+        }
+      } else {
+        const ellR = Math.hypot(lx / tz.rx, lz / tz.rz);
+        const d = Math.abs(ellR - 1.0) * ((tz.rx + tz.rz) * 0.5) - (tz.trackWidth * 0.5);
+        if (d < bestD) bestD = d;
+      }
+    }
+    return bestD;
+  },
+
+  getSmoothTarmacInfo(gx, gz) {
+    if (!KK.SMOOTH_TARMAC_ZONES) return null;
+    for (const tz of KK.SMOOTH_TARMAC_ZONES) {
+      const dx = gx - tz.cx, dz = gz - tz.cz;
+      const bound = Math.max(tz.rx, tz.rz) + 150;
+      if (Math.abs(dx) > bound || Math.abs(dz) > bound) continue;
+      const c = Math.cos(-tz.yaw), s = Math.sin(-tz.yaw);
+      const lx = dx * c - dz * s;
+      const lz = dx * s + dz * c;
+
+      const halfTrack = tz.trackWidth * 0.5;
+      let distFromTrack = 99999;
+      let splineDy = 0;
+
+      if (tz.isGpCircuit && this.gpCircuits) {
+        const gp = this.gpCircuits.find((g) => g.zone === tz);
+        if (gp) {
+          for (let si = 0; si < gp.segs.length; si++) {
+            const sg = gp.segs[si];
+            if (lx < sg.minX || lx > sg.maxX || lz < sg.minZ || lz > sg.maxZ) continue;
+            const vx = sg.x1 - sg.x0, vz = sg.z1 - sg.z0, l2 = vx * vx + vz * vz;
+            const t = l2 > 0 ? Math.max(0, Math.min(1, ((lx - sg.x0) * vx + (lz - sg.z0) * vz) / l2)) : 0;
+            const d = Math.hypot(lx - (sg.x0 + vx * t), lz - (sg.z0 + vz * t));
+            if (d < distFromTrack) {
+              distFromTrack = d;
+              splineDy = (sg.dy0 || 0) + ((sg.dy1 || 0) - (sg.dy0 || 0)) * t;
+            }
+          }
+        }
+      } else {
+        const ellR = Math.hypot(lx / tz.rx, lz / tz.rz);
+        distFromTrack = Math.abs(ellR - 1.0) * ((tz.rx + tz.rz) * 0.5);
+      }
+
+      const isZolGp = (tz.id === "zolotoy_gp_circuit");
+      const onSkidpad = isZolGp
+        ? (lx > -640 && lx < 580 && lz > -620 && lz < -335)
+        : (!tz.isGpCircuit && Math.abs(lx) < 95 && Math.abs(lz) < 65);
+      const onAccess = !tz.isGpCircuit && (lx >= 0 && lx <= tz.rx + 18 && Math.abs(lz) <= 9.5);
+      const onTrack = distFromTrack <= halfTrack;
+      const onKerb = !onTrack && distFromTrack <= (halfTrack + 2.2);
+
+      // Tighter shoulder corridor on Nordschleife & Tropika Rally so surrounding hills & valleys stay dramatic!
+      const isHillyCircuit = !!(tz.isNordschleife || tz.isRallyTrack);
+      const gpFlatApron = tz.isGpCircuit ? (halfTrack + (isHillyCircuit ? 12.0 : 54.0)) : (halfTrack + 2.0);
+      const gpBlendOuter = tz.isGpCircuit ? (halfTrack + (isHillyCircuit ? 52.0 : 118.0)) : (halfTrack + 36.0);
+      const inPaddockSkirt = isZolGp && (lx > -720 && lx < 660 && lz > -700 && lz < -255);
+      const onShoulder = distFromTrack <= gpBlendOuter || inPaddockSkirt || (!tz.isGpCircuit && Math.abs(lx) < 135 && Math.abs(lz) < 105);
+
+      if (onTrack || onKerb || onSkidpad || onAccess || onShoulder) {
+        let blend = 0;
+        if (onTrack || onKerb || onSkidpad || onAccess || distFromTrack <= gpFlatApron) blend = 1.0;
+        else {
+          const dTrack = Math.max(0, distFromTrack - gpFlatApron);
+          const uT = Math.max(0, 1.0 - dTrack / Math.max(1.0, gpBlendOuter - gpFlatApron));
+          let uS = 0;
+          if (isZolGp) {
+            const dxP = Math.max(0, Math.max(-640 - lx, lx - 580));
+            const dzP = Math.max(0, Math.max(-620 - lz, lz - (-335)));
+            uS = Math.max(0, 1.0 - Math.hypot(dxP, dzP) / 80.0);
+          } else if (!tz.isGpCircuit) {
+            const dSkid = Math.max(Math.max(0, Math.abs(lx) - 95), Math.max(0, Math.abs(lz) - 65));
+            uS = Math.max(0, 1.0 - dSkid / 40.0);
+          }
+          const u = Math.max(uT, uS);
+          blend = u * u * (3 - 2 * u);
+        }
+        const effectiveDy = (onSkidpad || inPaddockSkirt) ? 0 : splineDy;
+        return {
+          zone: tz,
+          onTrack: onTrack || onSkidpad || onAccess,
+          onCenterLine: (distFromTrack < 0.75) && (Math.floor((Math.atan2(lz, lx) + Math.PI) * 32) % 2 === 0),
+          onKerb,
+          blend,
+          targetY: (tz._baseH || 10.0) + effectiveDy
+        };
+      }
+    }
+    return null;
+  },
+
+  updateGpTrafficLights(secInMin, tz = null) {
+    const mats = (tz && tz._startLightMats) ? tz._startLightMats : this.gpStartLightMats;
+    if (!mats || mats.length < 5) return;
+    const isGreen = (secInMin >= 50.0);
+    const inSeq = (secInMin >= 45.0 && secInMin < 50.0);
+    const litCount = inSeq ? Math.min(5, Math.floor(secInMin - 45.0) + 1) : 5;
+    for (let i = 0; i < 5; i++) {
+      if (isGreen) mats[i].color.setHex(0x22ff55);
+      else if (inSeq) mats[i].color.setHex(i < litCount ? 0xff1e2a : 0x2b1214);
+      else mats[i].color.setHex(0xaa161c);
+    }
+  },
+
+  updateGpCheckpointColors(nextCpIdx, lapActive, tz = null) {
+    const mats = (tz && tz._checkpointMats) ? tz._checkpointMats : this.gpCheckpointMats;
+    if (!mats) return;
+    for (let i = 0; i < mats.length; i++) {
+      if (!lapActive) mats[i].color.setHex(0x00c8e6);
+      else if (i < nextCpIdx) mats[i].color.setHex(0x22ff55);
+      else if (i === nextCpIdx) mats[i].color.setHex(0xffd166);
+      else mats[i].color.setHex(0x0088aa);
+    }
+  },
+
+  updateGpLeaderboard(entries = [], lightStatus = "RED — WAIT FOR GREEN", tz = null) {
+    const lb = (tz && tz._leaderboard) ? tz._leaderboard : this.gpLeaderboard;
+    if (!lb) return;
+    const key = lightStatus + "|" + (entries || []).map((e) => `${e.callsign}:${e.carName}:${e.timeSec}`).join(",");
+    if (lb.lastKey === key) return;
+    lb.lastKey = key;
+
+    const cv = lb.canvas;
+    const ctx = cv.getContext("2d");
+    const W = cv.width, H = cv.height;
+
+    ctx.fillStyle = "#0a0f17";
+    ctx.fillRect(0, 0, W, H);
+    ctx.strokeStyle = (tz && tz.isRallyTrack) ? "#f97316" : "#e63946";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(6, 6, W - 12, H - 12);
+
+    ctx.fillStyle = "#161f2e";
+    ctx.fillRect(14, 14, W - 28, 76);
+    ctx.fillStyle = "#ffd166";
+    ctx.font = "900 30px monospace";
+    ctx.textAlign = "left";
+    const titleStr = (lb.title || "ZOLOTOY GP").toUpperCase();
+    ctx.fillText(`🏁 ${titleStr} — TOP 5`, 32, 62);
+
+    const isGrn = lightStatus.indexOf("GREEN") >= 0;
+    ctx.fillStyle = isGrn ? "#16a34a" : "#b91c1c";
+    ctx.fillRect(W - 350, 24, 322, 54);
+    ctx.fillStyle = "#ffffff";
+    ctx.font = "900 24px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText(lightStatus, W - 189, 59);
+
+    ctx.fillStyle = "#94a3b8";
+    ctx.font = "bold 20px monospace";
+    ctx.textAlign = "left";
+    ctx.fillText("POS", 34, 128);
+    ctx.fillText("DRIVER", 118, 128);
+    ctx.fillText("VEHICLE", 420, 128);
+    ctx.textAlign = "right";
+    ctx.fillText("TIME", W - 36, 128);
+
+    ctx.strokeStyle = "#334155";
+    ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.moveTo(28, 142); ctx.lineTo(W - 28, 142); ctx.stroke();
+
+    const rowCols = ["#ffd166", "#e2e8f0", "#fb923c", "#38bdf8", "#a7f3d0"];
+    for (let r = 0; r < 5; r++) {
+      const y = 198 + r * 62;
+      ctx.fillStyle = (r % 2 === 0) ? "rgba(30, 41, 59, 0.55)" : "rgba(15, 23, 42, 0.55)";
+      ctx.fillRect(24, y - 40, W - 48, 52);
+
+      const e = entries && entries[r];
+      ctx.font = "900 28px monospace";
+      ctx.textAlign = "left";
+      ctx.fillStyle = rowCols[r];
+      ctx.fillText(`#${r + 1}`, 36, y - 4);
+
+      if (e) {
+        const mm = Math.floor(e.timeSec / 60);
+        const ss = (e.timeSec % 60).toFixed(2).padStart(5, "0");
+        ctx.fillStyle = "#f8fafc";
+        ctx.fillText(String(e.callsign || "DRIVER").slice(0, 14), 118, y - 4);
+        ctx.fillStyle = "#93c5fd";
+        ctx.font = "bold 24px monospace";
+        ctx.fillText(String(e.carName || e.vehicleId || "CAR").slice(0, 20), 420, y - 5);
+        ctx.fillStyle = rowCols[r];
+        ctx.font = "900 28px monospace";
+        ctx.textAlign = "right";
+        ctx.fillText(`${mm}:${ss}`, W - 36, y - 4);
+      } else {
+        ctx.fillStyle = "#475569";
+        ctx.font = "bold 24px monospace";
+        ctx.fillText("--- VACANT SLOT ---", 118, y - 5);
+        ctx.textAlign = "right";
+        ctx.fillText("--:--.--", W - 36, y - 5);
+      }
+    }
+    lb.tex.needsUpdate = true;
+  },
+
+  _buildTarmacDetails() {
+    const matPillar = new THREE.MeshStandardMaterial({ color: 0xe6ebef, roughness: 0.48, metalness: 0.28 });
+    const matSteel  = new THREE.MeshStandardMaterial({ color: 0x38414a, roughness: 0.45, metalness: 0.65 });
+    const matBanner = new THREE.MeshStandardMaterial({ color: 0x0088cc, roughness: 0.42 });
+    const matWarn   = new THREE.MeshStandardMaterial({ color: 0xffb703, roughness: 0.60 });
+    const matStand  = new THREE.MeshStandardMaterial({ color: 0x3b444e, roughness: 0.78 });
+    const matConc   = new THREE.MeshStandardMaterial({ color: 0x9aa3ab, roughness: 0.84 });
+    const matRedGP  = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.44 });
+    const matWhtGP  = new THREE.MeshStandardMaterial({ color: 0xf4f7fa, roughness: 0.48 });
+    const matDarkGP = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.78 });
+    const matGlass  = new THREE.MeshStandardMaterial({ color: 0x2ec4e6, emissive: 0x0e5c73, emissiveIntensity: 0.72, roughness: 0.16, metalness: 0.72 });
+    const matRedLit = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+    const matCyanL  = new THREE.MeshBasicMaterial({ color: 0x00f0ff });
+    const matAmberL = new THREE.MeshBasicMaterial({ color: 0xffc83d });
+    const matSeatCols = [
+      new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.65 }),
+      new THREE.MeshStandardMaterial({ color: 0xffb703, roughness: 0.65 }),
+      new THREE.MeshStandardMaterial({ color: 0x219ebc, roughness: 0.65 }),
+      new THREE.MeshStandardMaterial({ color: 0xf1faee, roughness: 0.65 }),
+      new THREE.MeshStandardMaterial({ color: 0x2a9d8f, roughness: 0.65 })
+    ];
+
+    const makeBoardTex = (text, bg = "#f8fafc", fg = "#11161c", accent = "#d62828") => {
+      const cv = document.createElement("canvas");
+      cv.width = 256; cv.height = 128;
+      const ctx = cv.getContext("2d");
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 128);
+      ctx.fillStyle = accent; ctx.fillRect(0, 0, 256, 18); ctx.fillRect(0, 110, 256, 18);
+      ctx.fillStyle = fg; ctx.font = "900 56px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      ctx.fillText(text, 128, 66);
+      return new THREE.CanvasTexture(cv);
+    };
+
+    const brakeMats = {
+      150: new THREE.MeshBasicMaterial({ map: makeBoardTex("150", "#ffffff", "#111111", "#e63946") }),
+      100: new THREE.MeshBasicMaterial({ map: makeBoardTex("100", "#ffffff", "#111111", "#ffb703") }),
+      50:  new THREE.MeshBasicMaterial({ map: makeBoardTex("50",  "#ffffff", "#111111", "#d62828") })
+    };
+    const sponsorMats = [
+      new THREE.MeshBasicMaterial({ map: makeBoardTex("KRASNY-RING GP", "#141922", "#ffd166", "#e63946") }),
+      new THREE.MeshBasicMaterial({ map: makeBoardTex("KUROGANE R-SPEC", "#121820", "#ffffff", "#ffb703") }),
+      new THREE.MeshBasicMaterial({ map: makeBoardTex("VALKYRIE KEVLAR", "#1a1420", "#ff4d6d", "#00e5ff") }),
+      new THREE.MeshBasicMaterial({ map: makeBoardTex("VOLGAWORKS", "#102430", "#9cf6ff", "#2de08b") })
+    ];
+    const startBannerMat = new THREE.MeshBasicMaterial({ map: makeBoardTex("KRASNY-RING GP", "#141820", "#ffffff", "#e63946") });
+
+    this.gpFloodlights = [];
+    const floodLampMat = new THREE.MeshStandardMaterial({ color: 0xfff3cc, emissive: 0xffd275, emissiveIntensity: 0.35, roughness: 0.25 });
+    const floodConeMat = new THREE.MeshBasicMaterial({ color: 0xffe49e, transparent: true, opacity: 0.14, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+
+    if (KK.SMOOTH_TARMAC_ZONES) {
+      for (const tz of KK.SMOOTH_TARMAC_ZONES) {
+        const baseH = tz._baseH || 10;
+        const cw = Math.cos(tz.yaw || 0), sw = Math.sin(tz.yaw || 0);
+        const toWorld = (lx, lz) => [tz.cx + lx * cw - lz * sw, tz.cz + lx * sw + lz * cw];
+        const relYAt = (lx, lz) => {
+          const [wx, wz] = toWorld(lx, lz);
+          return this.getBaseHeight(wx, wz) - baseH;
+        };
+
+        const tGrp = new THREE.Group();
+        tGrp.position.set(tz.cx, baseH, tz.cz);
+        tGrp.rotation.y = -tz.yaw;
+
+        if (!tz.isGpCircuit) {
+          const g = new THREE.Group();
+          g.position.set(tz.rx, 0, 0);
+          g.rotation.y = Math.PI * 0.5;
+          for (const sx of [-9.5, 9.5]) {
+            const p = new THREE.Mesh(new THREE.BoxGeometry(1.0, 9.5, 1.0), matPillar);
+            p.position.set(sx, 4.75, 0); g.add(p);
+          }
+          const top = new THREE.Mesh(new THREE.BoxGeometry(21.2, 2.2, 1.4), matBanner);
+          top.position.set(0, 9.2, 0); g.add(top);
+          tGrp.add(g);
+          this.rootGroup.add(tGrp);
+          continue;
+        }
+
+        const gp = this.gpCircuits ? this.gpCircuits.find((x) => x.zone === tz) : null;
+        const halfT = (tz.trackWidth || 20.0) * 0.5;
+
+        // 0. 3D RACETRACK ROAD MODEL WITH FULL 3D ELEVATION PROFILE (dy) & KERBS!
+        if (gp && gp.samples && gp.samples.length > 8) {
+          const S = gp.samples;
+          const N = S.length;
+
+          const rcv = document.createElement("canvas");
+          rcv.width = 256; rcv.height = 256;
+          const rctx = rcv.getContext("2d");
+          let rsd = tz.isRallyTrack ? 8191 : 5151;
+          const rrnd = () => { rsd = (Math.imul(rsd, 1664525) + 1013904223) >>> 0; return rsd / 4294967296; };
+          if (tz.isRallyTrack) {
+            rctx.fillStyle = "#7c5236";
+            rctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 2800; i++) {
+              const d = Math.floor(rrnd() * 34) - 17;
+              rctx.fillStyle = `rgb(${124 + d},${82 + d},${54 + Math.floor(d * 0.7)})`;
+              rctx.fillRect(rrnd() * 256, rrnd() * 256, 3, 2);
+            }
+            rctx.fillStyle = "rgba(56,34,20,0.42)";
+            rctx.fillRect(54, 0, 38, 256);
+            rctx.fillRect(164, 0, 38, 256);
+            rctx.fillStyle = "#fb923c";
+            rctx.fillRect(4, 0, 6, 256);
+            rctx.fillRect(246, 0, 6, 256);
+          } else {
+            rctx.fillStyle = "#1d2026";
+            rctx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 2400; i++) {
+              const v = 24 + Math.floor(rrnd() * 20);
+              rctx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+              rctx.fillRect(rrnd() * 256, rrnd() * 256, 2, 2);
+            }
+            rctx.fillStyle = "rgba(8,10,14,0.34)";
+            rctx.fillRect(58, 0, 34, 256);
+            rctx.fillRect(164, 0, 34, 256);
+            rctx.fillStyle = "#f1f5f9";
+            rctx.fillRect(6, 0, 7, 256);
+            rctx.fillRect(243, 0, 7, 256);
+          }
+          const raceTex = new THREE.CanvasTexture(rcv);
+          raceTex.wrapS = raceTex.wrapT = THREE.RepeatWrapping;
+          raceTex.anisotropy = 2;
+
+          const kcv = document.createElement("canvas");
+          kcv.width = 128; kcv.height = 128;
+          const kctx = kcv.getContext("2d");
+          kctx.fillStyle = "#d62828"; kctx.fillRect(0, 0, 128, 64);
+          kctx.fillStyle = "#f4f7fa"; kctx.fillRect(0, 64, 128, 64);
+          kctx.fillStyle = "rgba(0,0,0,0.18)"; kctx.fillRect(0, 0, 14, 128);
+          const kerbTex = new THREE.CanvasTexture(kcv);
+          kerbTex.wrapS = kerbTex.wrapT = THREE.RepeatWrapping;
+          kerbTex.anisotropy = 2;
+
+          const matRaceRoad = new THREE.MeshLambertMaterial({
+            map: raceTex,
+            side: THREE.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -6,
+            polygonOffsetUnits: -6
+          });
+          const matRaceKerb = new THREE.MeshLambertMaterial({
+            map: kerbTex,
+            side: THREE.DoubleSide,
+            polygonOffset: true,
+            polygonOffsetFactor: -8,
+            polygonOffsetUnits: -8
+          });
+
+          const tPos = [], tUv = [], tIdx = [];
+          const kPos = [], kUv = [], kIdx = [];
+          const kerbW = 2.2;
+          let cumDist = 0;
+
+          const normX = new Float32Array(N), normZ = new Float32Array(N);
+          for (let i = 0; i < N; i++) {
+            const p0 = S[(i - 1 + N) % N], p2 = S[(i + 1) % N];
+            const dx = p2[0] - p0[0], dz = p2[1] - p0[1];
+            const l = Math.hypot(dx, dz) || 1;
+            normX[i] = -dz / l;
+            normZ[i] = dx / l;
+          }
+
+          const pushRaceQuad = (pos, uv, idx, ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz, v0, v1) => {
+            const b = pos.length / 3;
+            pos.push(ax, ay, az, bx, by, bz, cx, cy, cz, dx, dy, dz);
+            uv.push(0, v0, 1, v0, 0, v1, 1, v1);
+            idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
+          };
+
+          for (let i = 0; i < N; i++) {
+            const j = (i + 1) % N;
+            const p0 = S[i], p1 = S[j];
+            const dy0 = p0[2] || 0;
+            const dy1 = p1[2] || 0;
+            const segL = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], dy1 - dy0);
+            const v0 = cumDist / 14.0, v1 = (cumDist + segL) / 14.0;
+            const kv0 = cumDist / 4.5, kv1 = (cumDist + segL) / 4.5;
+            cumDist += segL;
+
+            const l0x = p0[0] - normX[i] * halfT, l0z = p0[1] - normZ[i] * halfT;
+            const r0x = p0[0] + normX[i] * halfT, r0z = p0[1] + normZ[i] * halfT;
+            const l1x = p1[0] - normX[j] * halfT, l1z = p1[1] - normZ[j] * halfT;
+            const r1x = p1[0] + normX[j] * halfT, r1z = p1[1] + normZ[j] * halfT;
+
+            pushRaceQuad(
+              tPos, tUv, tIdx,
+              l0x, dy0 + 0.085, l0z,
+              r0x, dy0 + 0.085, r0z,
+              l1x, dy1 + 0.085, l1z,
+              r1x, dy1 + 0.085, r1z,
+              v0, v1
+            );
+
+            const kl0x = p0[0] - normX[i] * (halfT + kerbW), kl0z = p0[1] - normZ[i] * (halfT + kerbW);
+            const kl1x = p1[0] - normX[j] * (halfT + kerbW), kl1z = p1[1] - normZ[j] * (halfT + kerbW);
+            pushRaceQuad(
+              kPos, kUv, kIdx,
+              kl0x, dy0 + 0.155, kl0z,
+              l0x,  dy0 + 0.095, l0z,
+              kl1x, dy1 + 0.155, kl1z,
+              l1x,  dy1 + 0.095, l1z,
+              kv0, kv1
+            );
+
+            const kr0x = p0[0] + normX[i] * (halfT + kerbW), kr0z = p0[1] + normZ[i] * (halfT + kerbW);
+            const kr1x = p1[0] + normX[j] * (halfT + kerbW), kr1z = p1[1] + normZ[j] * (halfT + kerbW);
+            pushRaceQuad(
+              kPos, kUv, kIdx,
+              r0x,  dy0 + 0.095, r0z,
+              kr0x, dy0 + 0.155, kr0z,
+              r1x,  dy1 + 0.095, r1z,
+              kr1x, dy1 + 0.155, kr1z,
+              kv0, kv1
+            );
+          }
+
+          const tGeo = new THREE.BufferGeometry();
+          tGeo.setAttribute("position", new THREE.Float32BufferAttribute(tPos, 3));
+          tGeo.setAttribute("uv", new THREE.Float32BufferAttribute(tUv, 2));
+          tGeo.setIndex(tIdx);
+          tGeo.computeVertexNormals();
+          const tMesh = new THREE.Mesh(tGeo, matRaceRoad);
+          tMesh.frustumCulled = false;
+          tGrp.add(tMesh);
+
+          const kGeo = new THREE.BufferGeometry();
+          kGeo.setAttribute("position", new THREE.Float32BufferAttribute(kPos, 3));
+          kGeo.setAttribute("uv", new THREE.Float32BufferAttribute(kUv, 2));
+          kGeo.setIndex(kIdx);
+          kGeo.computeVertexNormals();
+          const kMesh = new THREE.Mesh(kGeo, matRaceKerb);
+          kMesh.frustumCulled = false;
+          tGrp.add(kMesh);
+        }
+
+        // 1. ILLUMINATED START/FINISH GANTRY ALIGNED TO EXACT SPLINE CENTERLINE & ELEVATION!
+        let sfX = -260, sfZ = -524, sfDy = 0, sfRotY = 0;
+        let sfTx = 1, sfTz = 0, sfNx = 0, sfNz = 1;
+        if (gp && gp.samples && gp.samples.length > 8) {
+          const pPrev = gp.samples[5], pMid = gp.samples[6], pNext = gp.samples[7];
+          sfX = pMid[0];
+          sfZ = pMid[1];
+          sfDy = pMid[2] || 0;
+          const dtx = pNext[0] - pPrev[0], dtz = pNext[1] - pPrev[1];
+          const tLen = Math.hypot(dtx, dtz) || 1;
+          sfTx = dtx / tLen;
+          sfTz = dtz / tLen;
+          sfNx = -sfTz;
+          sfNz = sfTx;
+          sfRotY = Math.atan2(-sfTz, sfTx);
+        }
+        {
+          tz.startX = tz.cx + sfX * cw - sfZ * sw;
+          tz.startZ = tz.cz + sfX * sw + sfZ * cw;
+          const wDirX = sfTx * cw - sfTz * sw;
+          const wDirZ = sfTx * sw + sfTz * cw;
+          tz.startDirX = wDirX;
+          tz.startDirZ = wDirZ;
+          tz.startYaw = Math.atan2(wDirX, wDirZ);
+          if (gp && gp.samples && gp.samples.length > 4) {
+            tz.navPts = [];
+            for (let si = 0; si < gp.samples.length; si++) {
+              const sp = gp.samples[si];
+              tz.navPts.push({
+                x: tz.cx + sp[0] * cw - sp[1] * sw,
+                z: tz.cz + sp[0] * sw + sp[1] * cw,
+                y: baseH + (sp[2] || 0)
+              });
+            }
+          }
+        }
+
+        const sfGrp = new THREE.Group();
+        sfGrp.position.set(sfX, sfDy, sfZ);
+        sfGrp.rotation.y = sfRotY;
+        const span = halfT + 4.8;
+        for (const sz of [-span, span]) {
+          const pil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 11.2, 1.4), matPillar);
+          pil.position.set(0, 5.6, sz); sfGrp.add(pil);
+          const brace = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 1.8), matSteel);
+          brace.position.set(0, 0.5, sz); sfGrp.add(brace);
+        }
+        const trussTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, span * 2 + 2.6), [
+          startBannerMat, startBannerMat, matRedGP, matDarkGP, matRedGP, matRedGP
+        ]);
+        trussTop.position.set(0, 10.6, 0); sfGrp.add(trussTop);
+        const topCyanBar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.25, span * 2 + 2.0), matCyanL);
+        topCyanBar.position.set(0, 12.0, 0); sfGrp.add(topCyanBar);
+
+        tz._startLightMats = [];
+        this.gpStartLightMats = tz._startLightMats;
+        for (let li = 0; li < 5; li++) {
+          const lzPod = -6.4 + li * 3.2;
+          const pod = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.85, 1.12), matDarkGP);
+          pod.position.set(0, 8.2, lzPod); sfGrp.add(pod);
+          const podMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
+          this.gpStartLightMats.push(podMat);
+          for (const ly of [7.75, 8.55]) {
+            const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), podMat);
+            bulb.position.set(-0.48, ly, lzPod); sfGrp.add(bulb);
+            const bulbBack = new THREE.Mesh(new THREE.SphereGeometry(0.28, 6, 6), podMat);
+            bulbBack.position.set(0.48, ly, lzPod); sfGrp.add(bulbBack);
+          }
+        }
+        for (let ci = 0; ci < 10; ci++) {
+          for (let cj = 0; cj < 2; cj++) {
+            const sq = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 1.9), (ci + cj) % 2 === 0 ? matWhtGP : matDarkGP);
+            sq.position.set(-0.55 + cj * 1.1, 0.105, -9.0 + ci * 2.0);
+            sfGrp.add(sq);
+          }
+        }
+        const matRaceDirArrow = new THREE.MeshBasicMaterial({ color: 0xffe066 });
+        for (const ax of [-6.5, 6.0, 12.5, 19.0]) {
+          const wingL = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.045, 0.85), matRaceDirArrow);
+          wingL.position.set(ax, 0.112, -1.35);
+          wingL.rotation.y = -0.62;
+          sfGrp.add(wingL);
+          const wingR = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.045, 0.85), matRaceDirArrow);
+          wingR.position.set(ax, 0.112, 1.35);
+          wingR.rotation.y = 0.62;
+          sfGrp.add(wingR);
+        }
+        for (let gSlot = 0; gSlot < 12; gSlot++) {
+          const gxSlot = -12.0 - gSlot * 7.5;
+          const gzSlot = (gSlot % 2 === 0) ? -4.2 : 4.2;
+          const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 3.0), matWhtGP);
+          frontBar.position.set(gxSlot, 0.105, gzSlot); sfGrp.add(frontBar);
+          for (const side of [-1.45, 1.45]) {
+            const sideBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 0.24), matWhtGP);
+            sideBar.position.set(gxSlot - 1.3, 0.105, gzSlot + side); sfGrp.add(sideBar);
+          }
+        }
+        tGrp.add(sfGrp);
+
+        // 2. MULTI-TIER COVERED SPECTATOR GRANDSTANDS
+        const addGrandstand = (gxL, gzL, rotY, lenG, tiers = 6) => {
+          const gs = new THREE.Group();
+          const gsY = relYAt(gxL, gzL);
+          gs.position.set(gxL, gsY, gzL);
+          gs.rotation.y = rotY;
+          const gsDepth = tiers * 2.2 + 3.0;
+          const gsPlinth = new THREE.Mesh(new THREE.BoxGeometry(lenG + 1.0, 6.0, gsDepth), matStand);
+          gsPlinth.position.set(0, -2.9, -gsDepth * 0.5 - 0.5);
+          gs.add(gsPlinth);
+          const backW = new THREE.Mesh(new THREE.BoxGeometry(lenG, tiers * 1.55 + 3.5, 1.2), matStand);
+          backW.position.set(0, (tiers * 1.55 + 3.5) * 0.5, -tiers * 2.2 - 1.5);
+          gs.add(backW);
+          for (let ti = 0; ti < tiers; ti++) {
+            const stepY = 0.8 + ti * 1.45;
+            const stepZ = -2.0 - ti * 2.2;
+            const deck = new THREE.Mesh(new THREE.BoxGeometry(lenG, 1.35, 2.3), matConc);
+            deck.position.set(0, stepY, stepZ); gs.add(deck);
+            const seatRow = new THREE.Mesh(new THREE.BoxGeometry(lenG - 2.0, 0.55, 0.95), matSeatCols[ti % matSeatCols.length]);
+            seatRow.position.set(0, stepY + 0.85, stepZ - 0.35); gs.add(seatRow);
+          }
+          const roofH = tiers * 1.55 + 5.2;
+          const roof = new THREE.Mesh(new THREE.BoxGeometry(lenG + 2.5, 0.55, tiers * 2.4 + 4.0), matWhtGP);
+          roof.position.set(0, roofH, -tiers * 1.15 - 1.0);
+          roof.rotation.x = 0.08;
+          gs.add(roof);
+          const roofTrim = new THREE.Mesh(new THREE.BoxGeometry(lenG + 2.6, 0.32, 0.45), matRedGP);
+          roofTrim.position.set(0, roofH + 0.4, 0.8); gs.add(roofTrim);
+          for (let px = -lenG * 0.45; px <= lenG * 0.46; px += Math.max(16, lenG / 5)) {
+            const col = new THREE.Mesh(new THREE.BoxGeometry(0.65, roofH, 0.65), matSteel);
+            col.position.set(px, roofH * 0.5, -tiers * 2.2 - 1.0); gs.add(col);
+          }
+          tGrp.add(gs);
+        };
+        const gsOut = halfT + 14.0;
+        addGrandstand(sfX - sfTx * 75 - sfNx * gsOut, sfZ - sfTz * 75 - sfNz * gsOut, sfRotY, 125, 6);
+        addGrandstand(sfX + sfTx * 95 - sfNx * gsOut, sfZ + sfTz * 95 - sfNz * gsOut, sfRotY, 115, 6);
+        if (tz.id === "zolotoy_gp_circuit") {
+          addGrandstand(420, -562, -0.14, 92, 5);
+        }
+
+        // 3. PIT-LANE GARAGES, PIT WALL & RACE-CONTROL TOWER
+        const pitGrp = new THREE.Group();
+        const pitIn = halfT + 26.0;
+        const pCenterX = sfX + sfTx * 30 + sfNx * pitIn;
+        const pCenterZ = sfZ + sfTz * 30 + sfNz * pitIn;
+        const pitY = relYAt(pCenterX, pCenterZ);
+        pitGrp.position.set(pCenterX, pitY, pCenterZ);
+        pitGrp.rotation.y = sfRotY;
+        const pitWall = new THREE.Mesh(new THREE.BoxGeometry(156, 1.15, 0.75), matConc);
+        pitWall.position.set(0, 0.58, -11.5); pitGrp.add(pitWall);
+        const pitStrip = new THREE.Mesh(new THREE.BoxGeometry(156, 0.18, 0.82), matAmberL);
+        pitStrip.position.set(0, 1.05, -11.5); pitGrp.add(pitStrip);
+        for (let pi = -3; pi <= 3; pi++) {
+          const stand = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.6, 1.8), matSteel);
+          stand.position.set(pi * 22, 1.9, -10.2); pitGrp.add(stand);
+          const scr = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 0.2), matCyanL);
+          scr.position.set(pi * 22, 2.5, -11.15); pitGrp.add(scr);
+        }
+        const pitApron = new THREE.Mesh(new THREE.BoxGeometry(184, 0.14, 38), matDarkGP);
+        pitApron.position.set(-10, 0.02, -4.5); pitGrp.add(pitApron);
+        const pitPlinth = new THREE.Mesh(new THREE.BoxGeometry(176, 6.0, 20), matStand);
+        pitPlinth.position.set(-12, -3.0, 4.0); pitGrp.add(pitPlinth);
+        const pitMain = new THREE.Mesh(new THREE.BoxGeometry(144, 7.2, 16), matStand);
+        pitMain.position.set(0, 3.6, 4.0); pitMain.castShadow = true; pitGrp.add(pitMain);
+        const pitFascia = new THREE.Mesh(new THREE.BoxGeometry(144.8, 1.25, 16.8), matRedGP);
+        pitFascia.position.set(0, 7.4, 4.0); pitGrp.add(pitFascia);
+        const pitAwning = new THREE.Mesh(new THREE.BoxGeometry(144, 0.32, 5.2), matWhtGP);
+        pitAwning.position.set(0, 4.8, -6.2); pitGrp.add(pitAwning);
+        for (let b = 0; b < 8; b++) {
+          const bx = -63 + b * 18;
+          const bayDoor = new THREE.Mesh(new THREE.BoxGeometry(11.5, 4.2, 0.45), matDarkGP);
+          bayDoor.position.set(bx, 2.1, -4.05); pitGrp.add(bayDoor);
+          const bayLight = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.22, 0.35), matCyanL);
+          bayLight.position.set(bx, 4.45, -4.15); pitGrp.add(bayLight);
+        }
+        const rcBase = new THREE.Mesh(new THREE.BoxGeometry(15, 16, 13), matConc);
+        rcBase.position.set(-82, 8, 4.0); rcBase.castShadow = true; pitGrp.add(rcBase);
+        const rcDeck = new THREE.Mesh(new THREE.BoxGeometry(19, 4.4, 16), matGlass);
+        rcDeck.position.set(-82, 17.8, 2.5); pitGrp.add(rcDeck);
+        const rcRoof = new THREE.Mesh(new THREE.BoxGeometry(20.5, 0.9, 17.2), matRedGP);
+        rcRoof.position.set(-82, 20.4, 2.5); pitGrp.add(rcRoof);
+        const rcSign = new THREE.Mesh(new THREE.BoxGeometry(16, 2.4, 0.6), startBannerMat);
+        rcSign.position.set(-82, 22.1, -5.8); pitGrp.add(rcSign);
+        const rcMast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 8.5, 6), matSteel);
+        rcMast.position.set(-82, 25.0, 2.5); pitGrp.add(rcMast);
+        const gpGarPad = new THREE.Mesh(new THREE.BoxGeometry(16, 0.16, 12), this.matGaragePad);
+        gpGarPad.position.set(0, 0.10, -7.2); pitGrp.add(gpGarPad);
+        const gpGarBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 20, 8), new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.48 }));
+        gpGarBeacon.position.set(0, 10.0, -7.2); pitGrp.add(gpGarBeacon);
+        tGrp.add(pitGrp);
+        {
+          const pLocX = pCenterX - sfNx * 7.2;
+          const pLocZ = pCenterZ - sfNz * 7.2;
+          if (!this.gpGarages) this.gpGarages = [];
+          const garEntry = {
+            trackId: tz.id,
+            x: tz.cx + pLocX * cw - pLocZ * sw,
+            z: tz.cz + pLocX * sw + pLocZ * cw,
+            name: `${tz.name || "Racetrack"} Pit Garage`
+          };
+          this.gpGarages.push(garEntry);
+          tz.garageX = garEntry.x;
+          tz.garageZ = garEntry.z;
+          this.gpGaragePos = garEntry;
+        }
+
+        // SOLID COLLIDERS FOR GP BUILDINGS, GRANDSTANDS, PIT WALL & LEADERBOARD
+        {
+          const addGpBox = (lx, lz, lenX, lenZ, hBox, localRotY, lbl) => {
+            const [wx, wz] = toWorld(lx, lz);
+            const gY = this.getBaseHeight(wx, wz);
+            this._addOrientedBoxCollider(wx, wz, gY - 2.5, gY + hBox, lenX, lenZ, localRotY - (tz.yaw || 0), lbl);
+          };
+
+          for (const szP of [-span, span]) {
+            addGpBox(sfX + sfNx * szP, sfZ + sfNz * szP, 3.0, 2.2, 12.0, sfRotY, "GP Start Gantry Pillar");
+          }
+          const gsList = [
+            [sfX - sfTx * 75 - sfNx * gsOut, sfZ - sfTz * 75 - sfNz * gsOut, sfRotY, 125, 6],
+            [sfX + sfTx * 95 - sfNx * gsOut, sfZ + sfTz * 95 - sfNz * gsOut, sfRotY, 115, 6]
+          ];
+          if (tz.id === "zolotoy_gp_circuit") gsList.push([420, -562, -0.14, 92, 5]);
+          for (const [gxL, gzL, rY, lenG, tiers] of gsList) {
+            const cR = Math.cos(rY), sR = Math.sin(rY);
+            const depthG = tiers * 2.2 + 3.2;
+            const offZ = -(depthG * 0.5 + 1.0);
+            addGpBox(gxL + offZ * sR, gzL + offZ * cR, lenG, depthG, tiers * 1.6 + 6.0, rY, "GP Grandstand");
+          }
+          const cP = Math.cos(sfRotY), sP = Math.sin(sfRotY);
+          const pitWorldOff = (plx, plz) => [pCenterX + plx * cP + plz * sP, pCenterZ - plx * sP + plz * cP];
+          const [pwX, pwZ] = pitWorldOff(0, -11.5);
+          addGpBox(pwX, pwZ, 156, 1.3, 2.4, sfRotY, "GP Pit Wall");
+          const [pmX, pmZ] = pitWorldOff(0, 4.0);
+          addGpBox(pmX, pmZ, 144, 16.5, 9.0, sfRotY, "GP Pit Garage");
+          const [rcX, rcZ] = pitWorldOff(-82, 4.0);
+          addGpBox(rcX, rcZ, 16, 14, 24.0, sfRotY, "GP Race-Control Tower");
+
+          const lbX = sfX + sfTx * 12 - sfNx * (gsOut + 2.5);
+          const lbZ = sfZ + sfTz * 12 - sfNz * (gsOut + 2.5);
+          const lbGrp = new THREE.Group();
+          lbGrp.position.set(lbX, relYAt(lbX, lbZ), lbZ);
+          lbGrp.rotation.y = sfRotY;
+          for (const px of [-7.8, 7.8]) {
+            const lPil = new THREE.Mesh(new THREE.BoxGeometry(0.95, 13.5, 0.95), matSteel);
+            lPil.position.set(px, 6.75, 0); lbGrp.add(lPil);
+          }
+          const lbFrame = new THREE.Mesh(new THREE.BoxGeometry(19.2, 10.4, 0.95), matDarkGP);
+          lbFrame.position.set(0, 10.8, 0); lbGrp.add(lbFrame);
+          const lbHeaderTrim = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.45, 1.15), matRedGP);
+          lbHeaderTrim.position.set(0, 16.1, 0); lbGrp.add(lbHeaderTrim);
+
+          const lbCanvas = document.createElement("canvas");
+          lbCanvas.width = 1024; lbCanvas.height = 512;
+          const lbTex = new THREE.CanvasTexture(lbCanvas);
+          const lbFaceMat = new THREE.MeshBasicMaterial({ map: lbTex });
+          const lbFront = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 9.4), lbFaceMat);
+          lbFront.position.set(0, 10.8, 0.50); lbGrp.add(lbFront);
+          const lbBack = new THREE.Mesh(new THREE.PlaneGeometry(18.4, 9.4), lbFaceMat);
+          lbBack.position.set(0, 10.8, -0.50); lbBack.rotation.y = Math.PI; lbGrp.add(lbBack);
+          tGrp.add(lbGrp);
+          addGpBox(lbX, lbZ, 18.0, 1.6, 16.0, sfRotY, "GP Leaderboard Tower");
+          const shortTrackTitle = tz.isRallyTrack ? "TROPIKA RALLY" : (tz.isNordschleife ? "ZOLOTOY RING" : "ZOLOTOY GP");
+          tz._leaderboard = { canvas: lbCanvas, tex: lbTex, lastKey: "", title: shortTrackTitle };
+          this.gpLeaderboard = tz._leaderboard;
+          this.updateGpLeaderboard([], "RED — WAIT FOR GREEN", tz);
+        }
+
+        // 8 Sequential Anti-Cheat Checkpoints around each Circuit Spline (elevation-aware!)
+        if (gp && gp.samples && gp.samples.length >= 24) {
+          const S = gp.samples;
+          const N = S.length;
+          tz.checkpoints = [];
+          tz._checkpointMats = [];
+          this.gpCheckpointMats = tz._checkpointMats;
+          const cpCount = 8;
+          for (let ci = 0; ci < cpCount; ci++) {
+            const sIdx = Math.floor(((ci + 1) / (cpCount + 1)) * N) % N;
+            const pCur = S[sIdx], pNext = S[(sIdx + 1) % N];
+            const cpDy = pCur[2] || 0;
+            const dtx = pNext[0] - pCur[0], dtz = pNext[1] - pCur[1];
+            const tL = Math.hypot(dtx, dtz) || 1;
+            const txL = dtx / tL, tzL = dtz / tL;
+            const rotY = Math.atan2(-tzL, txL);
+            const wx = tz.cx + pCur[0] * cw - pCur[1] * sw;
+            const wz = tz.cz + pCur[0] * sw + pCur[1] * cw;
+            const wDirX = txL * cw - tzL * sw;
+            const wDirZ = txL * sw + tzL * cw;
+            tz.checkpoints.push({ idx: ci, x: wx, z: wz, dirX: wDirX, dirZ: wDirZ });
+
+            const cpGrp = new THREE.Group();
+            cpGrp.position.set(pCur[0], cpDy, pCur[1]);
+            cpGrp.rotation.y = rotY;
+            const cpSpan = halfT + 4.4;
+            const cpMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+            this.gpCheckpointMats.push(cpMat);
+            for (const szC of [-cpSpan, cpSpan]) {
+              const post = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), matSteel);
+              post.position.set(0, 3.1, szC); cpGrp.add(post);
+              const lightBar = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.4, 0.78), cpMat);
+              lightBar.position.set(0, 5.8, szC); cpGrp.add(lightBar);
+              const wxP = tz.cx + (pCur[0] - tzL * szC) * cw - (pCur[1] + txL * szC) * sw;
+              const wzP = tz.cz + (pCur[0] - tzL * szC) * sw + (pCur[1] + txL * szC) * cw;
+              this.buildingColliders.push({
+                minX: wxP - 0.6, maxX: wxP + 0.6,
+                minZ: wzP - 0.6, maxZ: wzP + 0.6,
+                yMin: baseH + cpDy - 2, yMax: baseH + cpDy + 7,
+                label: "GP Checkpoint Pylon"
+              });
+            }
+            const overhead = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.45, cpSpan * 2 + 0.6), cpMat);
+            overhead.position.set(0, 6.6, 0); cpGrp.add(overhead);
+            tGrp.add(cpGrp);
+          }
+        }
+
+        // 4. INSTANCED CORNER TIRE BARRIERS + BIOME-MATCHED TRACKSIDE TREES + SPONSOR BANNERS
+        if (gp && gp.samples && gp.samples.length > 10) {
+          const S = gp.samples;
+          const N = S.length;
+          const redTireMats = [], whtTireMats = [];
+          const treeTrunkMats = [], treeCanopyMats = [];
+          const _td = new THREE.Object3D();
+
+          for (let i = 0; i < N; i++) {
+            const pPrev = S[(i - 1 + N) % N], pCur = S[i], pNext = S[(i + 1) % N];
+            const curDy = pCur[2] || 0;
+            const v1x = pCur[0] - pPrev[0], v1z = pCur[1] - pPrev[1];
+            const v2x = pNext[0] - pCur[0], v2z = pNext[1] - pCur[1];
+            const l1 = Math.hypot(v1x, v1z) || 1, l2 = Math.hypot(v2x, v2z) || 1;
+            const u1x = v1x / l1, u1z = v1z / l1;
+            const u2x = v2x / l2, u2z = v2z / l2;
+            const cross = u1x * u2z - u1z * u2x;
+            const tx = (u1x + u2x) * 0.5, tzV = (u1z + u2z) * 0.5;
+            const tl = Math.hypot(tx, tzV) || 1;
+            const utx = tx / tl, utz = tzV / tl;
+            const nx = -utz, nz = utx;
+
+            if (Math.abs(cross) > 0.065) {
+              const outSign = cross > 0 ? -1 : 1;
+              const off = halfT + 5.6;
+              for (let sub = -1; sub <= 1; sub++) {
+                const bx = pCur[0] + nx * outSign * off + utx * sub * 2.1;
+                const bz = pCur[1] + nz * outSign * off + utz * sub * 2.1;
+                const bRelY = relYAt(bx, bz);
+                _td.position.set(bx, bRelY + 0.72, bz);
+                _td.rotation.set(0, 0, 0);
+                _td.scale.set(1, 1, 1);
+                _td.updateMatrix();
+                if (((i * 3 + sub) & 1) === 0) redTireMats.push(_td.matrix.clone());
+                else whtTireMats.push(_td.matrix.clone());
+                if (sub === 0) {
+                  const [wtbX, wtbZ] = toWorld(bx, bz);
+                  this.buildingColliders.push({
+                    minX: wtbX - 1.5, maxX: wtbX + 1.5,
+                    minZ: wtbZ - 1.5, maxZ: wtbZ + 1.5,
+                    yMin: baseH + bRelY - 1.5, yMax: baseH + bRelY + 2.4,
+                    label: "GP Tire Barrier"
+                  });
+                }
+              }
+            }
+
+            // Trackside trees strictly outside track + kerbs + runoff (safe from all track segments!)
+            if (i % 3 === 0) {
+              for (const side of [-1, 1]) {
+                const trOff = halfT + (tz.isRallyTrack ? 18 : 28) + (i % 4) * 5;
+                const trx = pCur[0] + nx * side * trOff;
+                const trz = pCur[1] + nz * side * trOff;
+                if (trx > -430 && trx < 460 && trz > -570 && trz < -420) continue;
+                const [wTrX, wTrZ] = toWorld(trx, trz);
+                // Ensure tree isn't near an adjacent switchback segment
+                if (this.getDistanceToAnyCircuit(wTrX, wTrZ) < 12.0) continue;
+                const relTrY = this.getBaseHeight(wTrX, wTrZ) - baseH;
+                const sc = (tz.isRallyTrack ? 1.25 : 0.95) + ((i * 7) % 5) * 0.14;
+                _td.position.set(trx, relTrY + 2.0 * sc, trz);
+                _td.rotation.set(0, i * 0.8, 0);
+                _td.scale.set(1.1 * sc, (tz.isRallyTrack ? 2.1 : 1.45) * sc, 1.1 * sc);
+                _td.updateMatrix();
+                treeTrunkMats.push(_td.matrix.clone());
+                _td.position.set(trx, relTrY + (tz.isRallyTrack ? 6.2 : 4.3) * sc, trz);
+                _td.scale.set(sc * (tz.isRallyTrack ? 1.2 : 1.0), sc * (tz.isRallyTrack ? 1.4 : 1.0), sc * (tz.isRallyTrack ? 1.2 : 1.0));
+                _td.updateMatrix();
+                treeCanopyMats.push(_td.matrix.clone());
+              }
+            }
+
+            if (i % 14 === 4) {
+              const sOff = halfT + 8.5;
+              const sx = pCur[0] + nx * sOff, sz = pCur[1] + nz * sOff;
+              if (!(sx > -420 && sx < 120 && sz > -560 && sz < -440)) {
+                const sb = new THREE.Mesh(new THREE.BoxGeometry(10.5, 2.4, 0.45), sponsorMats[(i / 14 | 0) % sponsorMats.length]);
+                sb.position.set(sx, curDy + 1.35, sz);
+                sb.rotation.y = Math.atan2(utx, utz) + Math.PI * 0.5;
+                tGrp.add(sb);
+              }
+            }
+          }
+
+          const geoTire = new THREE.CylinderGeometry(0.95, 0.95, 1.42, 10);
+          if (redTireMats.length > 0) {
+            const imR = new THREE.InstancedMesh(geoTire, matRedGP, redTireMats.length);
+            for (let k = 0; k < redTireMats.length; k++) imR.setMatrixAt(k, redTireMats[k]);
+            imR.instanceMatrix.needsUpdate = true;
+            imR.frustumCulled = false;
+            tGrp.add(imR);
+          }
+          if (whtTireMats.length > 0) {
+            const imW = new THREE.InstancedMesh(geoTire, matWhtGP, whtTireMats.length);
+            for (let k = 0; k < whtTireMats.length; k++) imW.setMatrixAt(k, whtTireMats[k]);
+            imW.instanceMatrix.needsUpdate = true;
+            imW.frustumCulled = false;
+            tGrp.add(imW);
+          }
+          if (treeTrunkMats.length > 0) {
+            const barkMat = tz.isRallyTrack ? this.matBanyanBark : this.matAcaciaBark;
+            const leafGeo = tz.isRallyTrack ? this.geoBanyanTop : this.geoAcaciaCanopy;
+            const leafMat = tz.isRallyTrack ? this.matBanyanLeaf : this.matAcaciaLeaf;
+            const imT = new THREE.InstancedMesh(this.geoPalmSeg, barkMat, treeTrunkMats.length);
+            for (let k = 0; k < treeTrunkMats.length; k++) imT.setMatrixAt(k, treeTrunkMats[k]);
+            imT.instanceMatrix.needsUpdate = true;
+            imT.frustumCulled = false;
+            tGrp.add(imT);
+            const imC = new THREE.InstancedMesh(leafGeo, leafMat, treeCanopyMats.length);
+            for (let k = 0; k < treeCanopyMats.length; k++) imC.setMatrixAt(k, treeCanopyMats[k]);
+            imC.instanceMatrix.needsUpdate = true;
+            imC.frustumCulled = false;
+            tGrp.add(imC);
+          }
+        }
+
+        // 5. 150m / 100m / 50m BRAKING MARKER BOARDS AT HEAVY-BRAKING ZONES
+        const addBrakingSet = (endX, endZ, dirX, dirZ, sideSign) => {
+          const nx = -dirZ * sideSign, nz = dirX * sideSign;
+          const rotY = Math.atan2(-dirX, -dirZ);
+          for (const distM of [150, 100, 50]) {
+            const bx = endX - dirX * distM + nx * (halfT + 3.8);
+            const bz = endZ - dirZ * distM + nz * (halfT + 3.8);
+            const bg = new THREE.Group();
+            bg.position.set(bx, relYAt(bx, bz), bz);
+            bg.rotation.y = rotY;
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 2.2, 6), matSteel);
+            post.position.y = 1.1; bg.add(post);
+            const brd = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.35, 0.16), brakeMats[distM]);
+            brd.position.y = 2.05; bg.add(brd);
+            tGrp.add(bg);
+          }
+        };
+        if (tz.id === "zolotoy_gp_circuit") {
+          addBrakingSet(380, -518, 1, 0, -1);
+          addBrakingSet(510, 565, 0.65, 0.76, 1);
+        }
+
+        // 6. 12 TALL STADIUM FLOODLIGHT TOWERS
+        const floodPos = [
+          [-460, -540], [-260, -540], [-60, -540], [180, -540], [420, -520],
+          [-260, -440], [80, -440], [960, -280], [960, 120],
+          [480, 580], [-380, 520], [-980, -140]
+        ];
+        const geoFloodMast = new THREE.CylinderGeometry(0.32, 0.72, 26, 8);
+        const geoFloodHead = new THREE.BoxGeometry(7.2, 2.2, 1.1);
+        const geoFloodCone = new THREE.ConeGeometry(16, 28, 10, 1, true);
+        for (const [fx, fz] of floodPos) {
+          const [wFlX, wFlZ] = toWorld(fx, fz);
+          if (this.getDistanceToAnyCircuit(wFlX, wFlZ) < 16.0) continue;
+          const relFlY = this.getBaseHeight(wFlX, wFlZ) - baseH;
+          const fg = new THREE.Group();
+          fg.position.set(fx, relFlY, fz);
+          fg.rotation.y = Math.atan2(-fx, -fz);
+          const mast = new THREE.Mesh(geoFloodMast, matSteel);
+          mast.position.y = 13.0; fg.add(mast);
+          const head = new THREE.Mesh(geoFloodHead, floodLampMat);
+          head.position.set(0, 26.2, 0.8);
+          head.rotation.x = 0.42;
+          fg.add(head);
+          const glowCone = new THREE.Mesh(geoFloodCone, floodConeMat);
+          glowCone.position.set(0, 14.5, 6.2);
+          glowCone.rotation.x = -0.36;
+          glowCone.visible = false;
+          fg.add(glowCone);
+          tGrp.add(fg);
+          this.gpFloodlights.push({ lampMat: floodLampMat, glowCone });
+        }
+
+        this.rootGroup.add(tGrp);
+      }
+    }
+
+    if (KK.BAD_ROAD_ZONES) {
+      for (const bz of KK.BAD_ROAD_ZONES) {
+        const g = new THREE.Group();
+        const by = this.getTerrainInfo(bz.x, bz.z, false).height;
+        g.position.set(bz.x, by, bz.z);
+        for (let i = 0; i < 16; i++) {
+          const ang = (i / 16) * Math.PI * 2;
+          const r = 35 + (i % 5) * 95;
+          const sx = Math.cos(ang) * r, sz = Math.sin(ang) * r;
+          const sy = this.getTerrainInfo(bz.x + sx, bz.z + sz, false).height - by;
+          const slab = new THREE.Mesh(this.geoBrokenSlab, this.matBrokenSlab);
+          slab.position.set(sx, sy + 0.08, sz);
+          slab.rotation.set((i % 3 - 1) * 0.22, ang, ((i + 1) % 3 - 1) * 0.18);
+          g.add(slab);
+        }
+        const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 24, 6), matWarn);
+        bcn.position.set(0, 12, 0); g.add(bcn);
+        this.rootGroup.add(g);
+      }
+    }
+  }
+});

@@ -192,7 +192,7 @@
       <div class="title-line">
         <span id="hud-cash" class="cash-badge">$18,000</span>
         <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 42 Achievements">LV.1</button>
-        <button id="btn-open-account" class="acc-pill" title="Login / Register Server Account &amp; Leaderboard [O]"><span id="hud-account-pill">GUEST (LOGIN)</span></button>
+        <button id="btn-open-account" class="acc-pill" title="Courier Profile &amp; Leaderboard [O]"><span id="hud-account-pill">DRIVER (LOCAL)</span></button>
       </div>
       <div class="env-strip"><span id="hud-time">08:30</span><span id="hud-weather">CLEAR</span><span id="hud-biome">The Rust Basin</span></div>
       <div id="hud-coords" class="small muted hud-coords-line">0.00km, 0.00km | Dirt 0%</div>
@@ -506,14 +506,47 @@
   <script src="js/zolotoy_city.js?v=28.0"></script>
   <script src="js/zolotoy_airport.js?v=28.0"></script>
   <script src="js/world.js?v=28.0"></script>
+  <script src="js/tracks/track_builder.js?v=28.0"></script>
   <script src="js/weather.js?v=28.0"></script>
   <script src="js/audio.js?v=28.0"></script>
   <script src="js/particles.js?v=28.0"></script>
-  <script src="js/cockpit.js?v=28.0"></script>
-  <script src="js/vehicle_builder.js?v=28.0"></script>
-  <script src="js/trailer.js?v=28.0"></script>
-  <script src="js/boats.js?v=28.0"></script>
-  <script src="js/planes.js?v=28.0"></script>
+  <script src="js/vehicles/cockpit.js?v=28.0"></script>
+  <script src="js/vehicles/registry.js?v=28.0"></script>
+  <script src="js/vehicles/builder_core.js?v=28.0"></script>
+  <script src="js/vehicles/cars/amgeneral/humvee.js?v=28.0"></script>
+  <script src="js/vehicles/cars/dacia/dacia_sandero.js?v=28.0"></script>
+  <script src="js/vehicles/cars/gaz/btr80.js?v=28.0"></script>
+  <script src="js/vehicles/cars/hokura/nsx_typer.js?v=28.0"></script>
+  <script src="js/vehicles/cars/jeep/jeep_wrangler.js?v=28.0"></script>
+  <script src="js/vehicles/cars/kamaz/kamaz.js?v=28.0"></script>
+  <script src="js/vehicles/cars/lamborghini/lambo_tractor.js?v=28.0"></script>
+  <script src="js/vehicles/cars/lamborghini/toroferro_v10.js?v=28.0"></script>
+  <script src="js/vehicles/cars/lamborghini/toroferro_v12.js?v=28.0"></script>
+  <script src="js/vehicles/cars/landrover/rangerover.js?v=28.0"></script>
+  <script src="js/vehicles/cars/maz/maz537.js?v=28.0"></script>
+  <script src="js/vehicles/cars/mitsubishi/delica.js?v=28.0"></script>
+  <script src="js/vehicles/cars/mitsubishi/evo.js?v=28.0"></script>
+  <script src="js/vehicles/cars/nissan/gtr_r35.js?v=28.0"></script>
+  <script src="js/vehicles/cars/nissan/patrol_y61.js?v=28.0"></script>
+  <script src="js/vehicles/cars/pindad/harimau.js?v=28.0"></script>
+  <script src="js/vehicles/cars/pindad/komodo.js?v=28.0"></script>
+  <script src="js/vehicles/cars/porsche/porsche_dakar.js?v=28.0"></script>
+  <script src="js/vehicles/cars/silver_directive/pzkpfw_140a4.js?v=28.0"></script>
+  <script src="js/vehicles/cars/subaru/wrx.js?v=28.0"></script>
+  <script src="js/vehicles/cars/suzuki/jimny.js?v=28.0"></script>
+  <script src="js/vehicles/cars/toyota/fortuner.js?v=28.0"></script>
+  <script src="js/vehicles/cars/toyota/gr_gt.js?v=28.0"></script>
+  <script src="js/vehicles/cars/toyota/hilux.js?v=28.0"></script>
+  <script src="js/vehicles/cars/toyota/lc100.js?v=28.0"></script>
+  <script src="js/vehicles/cars/toyota/mega_cruiser.js?v=28.0"></script>
+  <script src="js/vehicles/cars/toyota/toyota_coaster.js?v=28.0"></script>
+  <script src="js/vehicles/cars/uaz/uaz452.js?v=28.0"></script>
+  <script src="js/vehicles/cars/uvz/bm21.js?v=28.0"></script>
+  <script src="js/vehicles/cars/uvz/shilka.js?v=28.0"></script>
+  <script src="js/vehicles/cars/uvz/t72.js?v=28.0"></script>
+  <script src="js/vehicles/trailer.js?v=28.0"></script>
+  <script src="js/vehicles/boats/boats.js?v=28.0"></script>
+  <script src="js/vehicles/planes/planes.js?v=28.0"></script>
   <script src="js/progression.js?v=28.0"></script>
   <script src="js/physics.js?v=28.0"></script>
   <script src="js/ai_entities.js?v=28.0"></script>
@@ -533,6 +566,13 @@
   <script src="js/map_ui.js?v=28.0"></script>
   <script src="js/start_menu.js?v=28.0"></script>
   <script src="js/ui.js?v=28.0"></script>
+  <script src="js/core/game_boot.js?v=28.1"></script>
+  <script src="js/core/session_and_tutorial.js?v=28.0"></script>
+  <script src="js/core/input_and_boarding.js?v=28.0"></script>
+  <script src="js/core/garage_and_world_ops.js?v=28.0"></script>
+  <script src="js/core/combat_and_ballistics.js?v=28.0"></script>
+  <script src="js/core/game_loop.js?v=28.0"></script>
+  <script src="js/tracks/race_timer.js?v=28.0"></script>
   <script src="js/main.js?v=28.0"></script>
 
 </body>
