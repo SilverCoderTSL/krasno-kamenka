@@ -45,17 +45,28 @@ KK.AudioEngine = class AudioEngine {
   }
 
   _makeWarmSaturation(amount = 6) {
-    const n = 256, curve = new Float32Array(n);
+    if (!this._satCurveCache) this._satCurveCache = new Map();
+    const key = "w_" + amount;
+    let curve = this._satCurveCache.get(key);
+    if (curve) return curve;
+    const n = 256;
+    curve = new Float32Array(n);
     for (let i = 0; i < n; i++) {
       const x = (i * 2) / n - 1;
-      // Soft analog tanh saturation ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â adds warm harmonics without harsh digital buzzing!
+      // Soft analog tanh saturation — adds warm harmonics without harsh digital buzzing!
       curve[i] = Math.tanh(x * (1.0 + amount * 0.14));
     }
+    this._satCurveCache.set(key, curve);
     return curve;
   }
 
   _makeAsymmetricSaturation(amount = 8, asym = 0.28) {
-    const n = 512, curve = new Float32Array(n);
+    if (!this._satCurveCache) this._satCurveCache = new Map();
+    const key = "a_" + amount + "_" + asym;
+    let curve = this._satCurveCache.get(key);
+    if (curve) return curve;
+    const n = 512;
+    curve = new Float32Array(n);
     const drive = 1.0 + amount * 0.17;
     for (let i = 0; i < n; i++) {
       const x = (i * 2) / (n - 1) - 1;
@@ -63,6 +74,7 @@ KK.AudioEngine = class AudioEngine {
       const shaped = x + asym * (x * x - 0.32);
       curve[i] = Math.tanh(shaped * drive);
     }
+    this._satCurveCache.set(key, curve);
     return curve;
   }
 
@@ -2023,15 +2035,15 @@ KK.AudioEngine = class AudioEngine {
       osc.connect(g); g.connect(this.weaponBus || this.master);
       osc.start(now); osc.stop(now + 0.46 * scale);
     }
-    // Sharp steel impact crunch
-    const nBuf = this._noiseBuffer(0.14 * scale);
-    const nSrc = this.ctx.createBufferSource(); nSrc.buffer = nBuf;
-    const hp = this.ctx.createBiquadFilter(); hp.type = "bandpass"; hp.frequency.value = baseHz * 1.8; hp.Q.value = 1.6;
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(vol * 0.85, now);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + 0.13 * scale);
-    nSrc.connect(hp); hp.connect(ng); ng.connect(this.weaponBus || this.master);
-    nSrc.start(now);
+    // Sharp steel impact crunch (zero-GC pooled noise)
+    const nSrc = this._spawnWeaponNoise(now, 0.14 * scale, false, 1.0);
+    if (nSrc) {
+      const hp = this.ctx.createBiquadFilter(); hp.type = "bandpass"; hp.frequency.value = baseHz * 1.8; hp.Q.value = 1.6;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(vol * 0.85, now);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + 0.13 * scale);
+      nSrc.connect(hp); hp.connect(ng); ng.connect(this.weaponBus || this.master);
+    }
   }
 
   // v17.9 LASER WARNING RECEIVER (LWR) SHRILL BEEP!
@@ -2090,15 +2102,14 @@ KK.AudioEngine = class AudioEngine {
   playCookoffJet() {
     if (!this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
-    const buf = this._noiseBuffer(3.2);
-    const src = this.ctx.createBufferSource(); src.buffer = buf;
+    const src = this._spawnWeaponNoise(now, 3.2, false, 1.0);
+    if (!src) return;
     const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 620; bp.Q.value = 0.65;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.01, now);
     g.gain.linearRampToValueAtTime(0.68, now + 0.25);
     g.gain.exponentialRampToValueAtTime(0.001, now + 3.15);
     src.connect(bp); bp.connect(g); g.connect(this.master);
-    src.start(now);
   }
 
   // v17.8.4 INCOMING ARTILLERY / TANK SHELL DOPPLER WHISTLE!
@@ -2120,18 +2131,18 @@ KK.AudioEngine = class AudioEngine {
     osc.connect(g); g.connect(this.weaponBus || this.master);
     osc.start(now); osc.stop(now + dur + 0.02);
 
-    const nBuf = this._noiseBuffer(dur);
-    const nSrc = this.ctx.createBufferSource(); nSrc.buffer = nBuf;
-    const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass";
-    bp.frequency.setValueAtTime(startHz * 1.1, now);
-    bp.frequency.exponentialRampToValueAtTime(endHz * 1.1, now + dur);
-    bp.Q.value = 4.5;
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(0.001, now);
-    ng.gain.linearRampToValueAtTime(0.22, now + dur * 0.75);
-    ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    nSrc.connect(bp); bp.connect(ng); ng.connect(this.master);
-    nSrc.start(now);
+    const nSrc = this._spawnWeaponNoise(now, dur, false, 1.0);
+    if (nSrc) {
+      const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass";
+      bp.frequency.setValueAtTime(startHz * 1.1, now);
+      bp.frequency.exponentialRampToValueAtTime(endHz * 1.1, now + dur);
+      bp.Q.value = 4.5;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.001, now);
+      ng.gain.linearRampToValueAtTime(0.22, now + dur * 0.75);
+      ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      nSrc.connect(bp); bp.connect(ng); ng.connect(this.master);
+    }
   }
 
 
@@ -2761,28 +2772,29 @@ KK.AudioEngine = class AudioEngine {
       cl.connect(cg); cg.connect(out); cl.start(now); cl.stop(now + 0.42);
     }
 
-    // 4. Thunderous earth-shattering shock-roar & rolling dust wave
-    const nBuf = this._noiseBuffer(0.92);
-    const nSrc = this.ctx.createBufferSource(); nSrc.buffer = nBuf;
-    const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass";
-    lp.frequency.setValueAtTime(480, now); lp.frequency.exponentialRampToValueAtTime(68, now + 0.85);
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(v * 0.98, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
-    nSrc.connect(lp); lp.connect(ng); ng.connect(out); nSrc.start(now);
+    // 4. Thunderous earth-shattering shock-roar & rolling dust wave (zero-GC)
+    const nSrc = this._spawnWeaponNoise(now, 0.92, false, 1.0);
+    if (nSrc) {
+      const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass";
+      lp.frequency.setValueAtTime(480, now); lp.frequency.exponentialRampToValueAtTime(68, now + 0.85);
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(v * 0.98, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.88);
+      nSrc.connect(lp); lp.connect(ng); ng.connect(out);
+    }
 
-    // 5. Pneumatic shock-absorber release hiss
-    const hBuf = this._noiseBuffer(0.58);
-    const hSrc = this.ctx.createBufferSource(); hSrc.buffer = hBuf;
-    const hBp = this.ctx.createBiquadFilter(); hBp.type = "bandpass";
-    hBp.frequency.setValueAtTime(1650, now + 0.10);
-    hBp.frequency.exponentialRampToValueAtTime(460, now + 0.64);
-    hBp.Q.value = 1.6;
-    const hg = this.ctx.createGain();
-    hg.gain.setValueAtTime(0.001, now + 0.08);
-    hg.gain.linearRampToValueAtTime(v * 0.28, now + 0.16);
-    hg.gain.exponentialRampToValueAtTime(0.001, now + 0.66);
-    hSrc.connect(hBp); hBp.connect(hg); hg.connect(this.master);
-    hSrc.start(now + 0.08);
+    // 5. Pneumatic shock-absorber release hiss (zero-GC)
+    const hSrc = this._spawnWeaponNoise(now + 0.08, 0.60, false, 1.0);
+    if (hSrc) {
+      const hBp = this.ctx.createBiquadFilter(); hBp.type = "bandpass";
+      hBp.frequency.setValueAtTime(1650, now + 0.10);
+      hBp.frequency.exponentialRampToValueAtTime(460, now + 0.64);
+      hBp.Q.value = 1.6;
+      const hg = this.ctx.createGain();
+      hg.gain.setValueAtTime(0.001, now + 0.08);
+      hg.gain.linearRampToValueAtTime(v * 0.28, now + 0.16);
+      hg.gain.exponentialRampToValueAtTime(0.001, now + 0.66);
+      hSrc.connect(hBp); hBp.connect(hg); hg.connect(this.master);
+    }
   }
 
   // v18.3 HEAVY RESONANT HOLLOW-STEEL THUMP (When ramming or shooting a 68m Mecha!)
@@ -2807,12 +2819,13 @@ KK.AudioEngine = class AudioEngine {
       osc.connect(lp); lp.connect(g); g.connect(out);
       osc.start(now); osc.stop(now + dur + 0.06);
     }
-    const nBuf = this._noiseBuffer(0.22);
-    const nSrc = this.ctx.createBufferSource(); nSrc.buffer = nBuf;
-    const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 640; bp.Q.value = 1.4;
-    const ng = this.ctx.createGain();
-    ng.gain.setValueAtTime(v * 0.62, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
-    nSrc.connect(bp); bp.connect(ng); ng.connect(out); nSrc.start(now);
+    const nSrc = this._spawnWeaponNoise(now, 0.22, false, 1.0);
+    if (nSrc) {
+      const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 640; bp.Q.value = 1.4;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(v * 0.62, now); ng.gain.exponentialRampToValueAtTime(0.001, now + 0.20);
+      nSrc.connect(bp); bp.connect(ng); ng.connect(out);
+    }
   }
 
   // v18.3 EERIE COLOSSAL MECHA VICTORY HORN (Modeled on 140A4's A1/A2/E3/Bb3 horn, pitched cavernous & haunting!)
@@ -2956,17 +2969,17 @@ KK.AudioEngine = class AudioEngine {
       this._mechaValveCd = (this._mechaValveCd || 2.4) - dt;
       if (this._mechaValveCd <= 0 && p > 0.25) {
         this._mechaValveCd = 2.6 + Math.random() * 2.8;
-        const vBuf = this._noiseBuffer(0.32);
-        const vSrc = this.ctx.createBufferSource(); vSrc.buffer = vBuf;
-        const vBp = this.ctx.createBiquadFilter(); vBp.type = "bandpass";
-        vBp.frequency.setValueAtTime(1950, now); vBp.frequency.exponentialRampToValueAtTime(780, now + 0.28);
-        vBp.Q.value = 3.2;
-        const vg = this.ctx.createGain();
-        vg.gain.setValueAtTime(0.001, now);
-        vg.gain.linearRampToValueAtTime(0.11 * p, now + 0.04);
-        vg.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
-        vSrc.connect(vBp); vBp.connect(vg); vg.connect(this.master);
-        vSrc.start(now);
+        const vSrc = this._spawnWeaponNoise(now, 0.32, false, 1.0);
+        if (vSrc) {
+          const vBp = this.ctx.createBiquadFilter(); vBp.type = "bandpass";
+          vBp.frequency.setValueAtTime(1950, now); vBp.frequency.exponentialRampToValueAtTime(780, now + 0.28);
+          vBp.Q.value = 3.2;
+          const vg = this.ctx.createGain();
+          vg.gain.setValueAtTime(0.001, now);
+          vg.gain.linearRampToValueAtTime(0.11 * p, now + 0.04);
+          vg.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+          vSrc.connect(vBp); vBp.connect(vg); vg.connect(this.master);
+        }
       }
     } else if (this._mechaNodesReady) {
       this._mechaHumGain.gain.setTargetAtTime(0.0, now, 0.18);
@@ -3036,15 +3049,16 @@ KK.AudioEngine = class AudioEngine {
     this._cityChatCd = (this._cityChatCd || 0.7) - dt;
     if (this._cityChatCd <= 0) {
       this._cityChatCd = 0.55 + Math.random() * 0.90;
-      const cBuf = this._noiseBuffer(0.65);
-      const cSrc = this.ctx.createBufferSource(); cSrc.buffer = cBuf;
-      const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass";
-      bp.frequency.value = 540 + Math.random() * 480; bp.Q.value = 2.6;
-      const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.001, now);
-      g.gain.linearRampToValueAtTime(0.052 * prox, now + 0.18);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
-      cSrc.connect(bp); bp.connect(g); g.connect(this.master); cSrc.start(now);
+      const cSrc = this._spawnWeaponNoise(now, 0.65, false, 1.0);
+      if (cSrc) {
+        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass";
+        bp.frequency.value = 540 + Math.random() * 480; bp.Q.value = 2.6;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.001, now);
+        g.gain.linearRampToValueAtTime(0.052 * prox, now + 0.18);
+        g.gain.exponentialRampToValueAtTime(0.001, now + 0.62);
+        cSrc.connect(bp); bp.connect(g); g.connect(this.master);
+      }
     }
 
     this._cityHornCd = (this._cityHornCd || 3.2) - dt;
@@ -3146,14 +3160,15 @@ KK.AudioEngine = class AudioEngine {
       this._tropWaveCd = (this._tropWaveCd || 1.8) - dt;
       if (this._tropWaveCd <= 0) {
         this._tropWaveCd = 2.2 + Math.random() * 2.0;
-        const wBuf = this._noiseBuffer(0.75);
-        const wSrc = this.ctx.createBufferSource(); wSrc.buffer = wBuf;
-        const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 380; bp.Q.value = 1.4;
-        const wg = this.ctx.createGain();
-        wg.gain.setValueAtTime(0.0005, now);
-        wg.gain.linearRampToValueAtTime(0.040 * harborProx, now + 0.22);
-        wg.gain.exponentialRampToValueAtTime(0.0005, now + 0.72);
-        wSrc.connect(bp); bp.connect(wg); wg.connect(this.master); wSrc.start(now);
+        const wSrc = this._spawnWeaponNoise(now, 0.75, false, 1.0);
+        if (wSrc) {
+          const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 380; bp.Q.value = 1.4;
+          const wg = this.ctx.createGain();
+          wg.gain.setValueAtTime(0.0005, now);
+          wg.gain.linearRampToValueAtTime(0.040 * harborProx, now + 0.22);
+          wg.gain.exponentialRampToValueAtTime(0.0005, now + 0.72);
+          wSrc.connect(bp); bp.connect(wg); wg.connect(this.master);
+        }
       }
     }
 
@@ -4911,12 +4926,14 @@ KK.AudioEngine = class AudioEngine {
       const echoDest = this.shEchoIn || this.master;
       // Analog horror wave-shaper distortion bus
       const shaper = this.ctx.createWaveShaper();
-      const curve = new Float32Array(256);
-      for (let i = 0; i < 256; i++) {
-        const x = (i * 2) / 256 - 1;
-        curve[i] = Math.tanh(x * 4.8);
+      if (!this._morozCurve) {
+        this._morozCurve = new Float32Array(256);
+        for (let i = 0; i < 256; i++) {
+          const x = (i * 2) / 256 - 1;
+          this._morozCurve[i] = Math.tanh(x * 4.8);
+        }
       }
-      shaper.curve = curve;
+      shaper.curve = this._morozCurve;
       const shaperOut = this.ctx.createGain();
       shaperOut.gain.setValueAtTime(0.72, t);
       shaper.connect(shaperOut); shaperOut.connect(this.master); shaperOut.connect(echoDest);
@@ -6828,7 +6845,7 @@ KK.AudioEngine = class AudioEngine {
 
       // Silence pause between symphonies
       if ((s >= T1_END && s < T1_P) || (s >= T2_END && s < T2_P) || (s >= T3_END && s < T3_P) || (s >= T4_END && s < T4_P) || s >= T5_END) {
-        this.currentSymphonyTrack = "Ã°Å¸Å½Â» Intermission...";
+        this.currentSymphonyTrack = "🎻 Intermission...";
         return;
       }
 
@@ -6837,8 +6854,8 @@ KK.AudioEngine = class AudioEngine {
         // TRACK 1: BEETHOVEN'S ODE TO JOY (5 Rich Movements, ~4m 56s!)
         // ------------------------------------------------------------------
         const mvt = s < 192 ? 0 : (s < 384 ? 1 : (s < 640 ? 2 : (s < 896 ? 3 : 4)));
-        const mvtNames = ["Ode to Joy Ã¢â‚¬Â¢ I. Cellos", "Ode to Joy Ã¢â‚¬Â¢ II. Strings", "Ode to Joy Ã¢â‚¬Â¢ III. Joyous Brass", "Ode to Joy Ã¢â‚¬Â¢ IV. Alla Marcia", "Ode to Joy Ã¢â‚¬Â¢ V. Grand Finale"];
-        this.currentSymphonyTrack = "Ã°Å¸Å½Â» " + mvtNames[mvt];
+        const mvtNames = ["Ode to Joy • I. Cellos", "Ode to Joy • II. Strings", "Ode to Joy • III. Joyous Brass", "Ode to Joy • IV. Alla Marcia", "Ode to Joy • V. Grand Finale"];
+        this.currentSymphonyTrack = "🎻 " + mvtNames[mvt];
 
         const p = s % 128;
         const odeMel = [
@@ -6930,7 +6947,7 @@ KK.AudioEngine = class AudioEngine {
         // TRACK 2: STATE ANTHEM OF THE USSR (~2m 38s, Fanfare + 2 Verses + Modulated Finale!)
         // ------------------------------------------------------------------
         const k = s - T1_P;
-        this.currentSymphonyTrack = k >= 512 ? "Ã°Å¸Å½Âº Soviet Anthem Ã¢â‚¬Â¢ Grand Finale" : "Ã°Å¸Å½Âº State Anthem of the USSR";
+        this.currentSymphonyTrack = k >= 512 ? "🎺 Soviet Anthem • Grand Finale" : "🎺 State Anthem of the USSR";
         const p = k % 128;
         const semi = k >= 512 ? 2 : 0; // Key-lift to D Major for the final chorus!
         const ussrMel = [
@@ -6972,7 +6989,7 @@ KK.AudioEngine = class AudioEngine {
         // TRACK 3: ROSSINI'S WILLIAM TELL OVERTURE FINALE (~2m 38s, Galloping Brass!)
         // ------------------------------------------------------------------
         const k = s - T2_P;
-        this.currentSymphonyTrack = "Ã°Å¸ÂÅ½ William Tell Overture";
+        this.currentSymphonyTrack = "🐎 William Tell Overture";
         const p = k % 128;
         const semi = k >= 512 ? 2 : 0;
         const wtMel = [
@@ -7005,7 +7022,7 @@ KK.AudioEngine = class AudioEngine {
         // TRACK 4: YANKEE DOODLE SYMPHONIC FIFE & DRUM MARCH (~2m 35s!)
         // ------------------------------------------------------------------
         const k = s - T3_P;
-        this.currentSymphonyTrack = "Ã°Å¸Â¥Â Yankee Doodle March";
+        this.currentSymphonyTrack = "🥁 Yankee Doodle March";
         const p = k % 128;
         const semi = k >= 448 ? 2 : 0; // Grand parade modulation up +2!
         const ydMel = [
@@ -7042,7 +7059,7 @@ KK.AudioEngine = class AudioEngine {
         // TRACK 5: TCHAIKOVSKY'S 1812 OVERTURE FINALE (~2m 42s, Bells & Cannons!)
         // ------------------------------------------------------------------
         const k = s - T4_P;
-        this.currentSymphonyTrack = "Ã°Å¸â€â€ 1812 Overture Finale";
+        this.currentSymphonyTrack = "🔔 1812 Overture Finale";
         const p = k % 128;
         const semi = k >= 512 ? 2 : 0;
         const o1812Mel = [
