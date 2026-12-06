@@ -13,6 +13,21 @@ KK.TrackRegistry.register({
   yaw: -0.18,
   isGpCircuit: true,
   isNordschleife: true,
+  // ============================================================================
+// RACETRACK MODULE: Zolotoy Nordschleife (20.8 km Savanna "Green Hell")
+// Full-Scale 20,832m 3D Elevation Profile: [lx, lz, dy]
+// ============================================================================
+KK.TrackRegistry.register({
+  id: "zolotoy_nordschleife",
+  name: "Zolotoy Nordschleife (20.8 km Savanna Ring)",
+  cx: -74400,
+  cz: 54000,
+  rx: 2723,
+  rz: 1985,
+  trackWidth: 16.5,
+  yaw: -0.18,
+  isGpCircuit: true,
+  isNordschleife: true,
   waypoints: [
     [ -2477,  -1603,   0],
     [ -1940,  -1730,   8],
@@ -28,7 +43,6 @@ KK.TrackRegistry.register({
     [  2300,   -680,   5],
     [  1950,   -620,  15],
     [  1797,   -602,  22],
-    // Clean U-turn hairpin replacing the old intersecting dip
     [  1550,   -650,  28],
     [  1350,   -780,  32],
     [  1280,   -920,  35],
@@ -38,7 +52,11 @@ KK.TrackRegistry.register({
     [  2088,   -214,   4],
     [  2380,     80, -12],
     [  2603,    311, -26],
-    [  2480,    620,   0],
+    // Clean outer arc bypassing the old self-intersection pocket
+    [  2850,    500, -15],
+    [  2950,    750,   5],
+    [  2800,   1050,  20],
+    [  2500,   1180,  35],
     [  2156,    894,  24],
     [  2380,   1220,  45],
     [  2574,   1535,  62],
@@ -68,5 +86,5 @@ KK.TrackRegistry.register({
     [ -2603,  -1282,   2],
     [ -2550,  -1450,   1]
   ],
-  desc: "Full 20.8 km (1:1 Nordschleife length!) technical endurance circuit on the Northwest Savanna Plateau — 128m of vertical relief, Flugplatz jump crest, Fuchsröhre compression, Caracciola-Karussell, Hohe Acht summit & 2.1 km Döttinger Höhe back straight!"
+  desc: "Full 20.8 km (1:1 Nordschleife length!) technical endurance circuit on the Northwest Savanna Plateau — intersection-free outer sweep, high-density vertices, 128m of vertical relief, Flugplatz jump crest, Fuchsröhre compression, Caracciola-Karussell, Hohe Acht summit & 2.1 km Döttinger Höhe back straight!"
 });
