@@ -1296,18 +1296,34 @@ KK.VehiclePhysics = class VehiclePhysics {
         const fRoll = -vLong * rollingDrag * (fN * 0.055);
         fLong = Math.max(-maxLong, Math.min(maxLong, fLongTire + fRoll));
 
-        // Integrate per-wheel angular velocity (w.omega) with clean standstill brake clamping
+        // Semi-implicit wheel integration (unconditionally stable at standstill — eliminates 60Hz omega oscillation!)
+        const curOmega = w.omega || 0;
+        const omegaRoll = vLong / Math.max(0.15, thisRadW);
+        const dOmegaRoll = curOmega - omegaRoll;
         const tireReactionTorque = fLongTire * thisRadW;
-        const netNoBrake = driveTorque + diffTorque - tireReactionTorque - (w.omega * rollingDrag * 2.2);
-        let nextOmega = (w.omega || 0) + (netNoBrake / wheelInertia) * dt;
+        const slipDen = Math.max(Math.abs(vLong), 1.2);
+        const kTire = (Math.abs(dOmegaRoll) > 1e-3)
+          ? Math.abs(tireReactionTorque / dOmegaRoll)
+          : (maxLong * longC * longB * thisRadW * thisRadW / slipDen);
+        const kRollDamp = rollingDrag * 2.2;
+        const invI = dt / wheelInertia;
+        const implDenom = 1.0 + (kTire + kRollDamp) * invI;
+        let nextOmega = (curOmega + (driveTorque + diffTorque) * invI + kTire * invI * omegaRoll) / implDenom;
+
         if (brakeTorque > 0.1) {
-          const maxBrakeDv = (brakeTorque / wheelInertia) * dt;
+          const maxBrakeDv = brakeTorque * invI;
           if (Math.abs(nextOmega) <= maxBrakeDv) {
             nextOmega = 0;
             if (Math.abs(vLong) > 3.0 && !assists.abs) wheelBrakeLocked = true;
           } else {
             nextOmega -= Math.sign(nextOmega) * maxBrakeDv;
           }
+        }
+        // Clean standstill deadzone: zero out micro-jitter & phantom wheel spin when parked
+        if (Math.abs(vLong) < 0.08 && Math.abs(driveTorque) < 15 && Math.abs(nextOmega) < 0.25) {
+          nextOmega = 0;
+          fLong = 0;
+          w.slipRatio = 0;
         }
         // Cap wheel spin to engine redline when in gear (prevents runaway wheel omega during burnouts)
         if (isDriven && this.gear !== 0 && !launchHeld) {

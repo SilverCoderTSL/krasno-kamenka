@@ -606,10 +606,6 @@ KK.StartMenu = class StartMenu {
 
   quickDeploy() {
     this._applyMenuNetworkInputs();
-    if (this.game && !this.game.tutorialComplete) {
-      this.selectedTownId = 0;
-      this.selectedPortId = null;
-    }
     this.closeAndDeploy();
   }
 
@@ -664,11 +660,8 @@ KK.StartMenu = class StartMenu {
   }
 
   selectStartTown(tid) {
+    this.selectedPortId = null;
     this.selectedTownId = parseInt(tid, 10) || 0;
-    if (this.game && !this.game.tutorialComplete && this.selectedTownId !== 0) {
-      this.selectedTownId = 0;
-      if (this.game.ui) this.game.ui.toast("Complete (or Skip) the HQ Tutorial to unlock other spawn towns!", true);
-    }
     this._spawnTownChanged = true;
     this._drawSpawnMap();
     this._updateSpawnTownCard();
@@ -1020,11 +1013,7 @@ KK.StartMenu = class StartMenu {
         if (d < bestD) { bestD = d; bestPt = pt; }
       }
       if (bestPt) {
-        if (this.game && !this.game.tutorialComplete && (bestPt.portId || bestPt.id !== 0)) {
-          this.selectedPortId = null;
-          this.selectedTownId = 0;
-          if (this.game.ui) this.game.ui.toast("Complete (or Skip) the HQ Tutorial to unlock other spawn towns & ports!", true);
-        } else if (bestPt.portId) {
+        if (bestPt.portId) {
           this.selectedPortId = bestPt.portId;
         } else {
           this.selectedPortId = null;
@@ -1052,7 +1041,8 @@ KK.StartMenu = class StartMenu {
     const balEl = document.getElementById("sm-header-balance");
     if (balEl) balEl.textContent = "$" + Math.floor(g.money).toLocaleString();
     const accEl = document.getElementById("sm-header-account");
-    if (accEl) accEl.textContent = acc ? (acc.isDev ? `★ ${acc.username} (DEV)` : `${acc.username}`) : "GUEST (OFFLINE)";
+    const hdrCs = (g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER";
+    if (accEl) accEl.textContent = `${hdrCs} (LOCAL SAVE)`;
 
     this._updateStageRigCard();
 
@@ -1215,7 +1205,7 @@ KK.StartMenu = class StartMenu {
     }
 
     // =========================================================================
-    // TAB 3: IDENTITY & ACCOUNT ACCESS
+    // TAB 3: COURIER PROFILE (100% LOCAL BROWSER SAVE — NO SIGN-IN REQUIRED)
     // =========================================================================
     if (this.activeTab === "identity" || this.activeTab === "account") {
       const p = g.characterProfile || KK.DEFAULT_CHARACTER;
@@ -1226,7 +1216,7 @@ KK.StartMenu = class StartMenu {
           <img class="sm-universe-avatar-icon" src="${thumbUrl}" alt="Avatar" />
           <div style="flex:1;">
             <div class="sm-lbl" style="margin:0;color:#f59e0b;">COURIER PROFILE</div>
-            <div class="small muted">Sign in to sync fleet, cash &amp; armory.</div>
+            <div class="small muted">Fleet, cash &amp; armory save automatically in your browser.</div>
           </div>
         </div>
         <div class="sm-stat-strip">
@@ -1236,44 +1226,16 @@ KK.StartMenu = class StartMenu {
           <div><small>DIST</small><b>${(g.stats.distanceKm || 0).toFixed(1)}k</b></div>
         </div>
         <div class="sm-acc-box">
-          ${acc
-            ? `<div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-                <div><b style="color:#38bdf8;">${acc.username} ${acc.isDev ? '<span class="sm-secret-tag" style="background:#d62828;">DEV</span>' : ""}</b>
-                <div class="small muted">Cloud sync active.</div></div>
-                <button class="btn warn small" onclick="window.__GAME__.logoutAccount(); setTimeout(() => window.__GAME__.startMenu.renderTab(), 150);">SIGN OUT</button>
-              </div>
-              <div class="sm-grid-2" style="margin-top:6px;">
-                <input id="sm-old-pin" class="sm-input" type="password" placeholder="Current PIN" />
-                <input id="sm-new-pin" class="sm-input" type="password" placeholder="New PIN" />
-              </div>
-              <div class="btn-row" style="margin-top:6px;">
-                <button class="btn small accent" onclick="window.__GAME__.startMenu.doChangePass()">CHANGE PASSWORD</button>
-              </div>
-              ${(acc && acc.username && acc.username.toLowerCase() === "silver" && !acc.isDev) ? `
-                <div style="margin-top:10px;padding-top:8px;border-top:1px solid #2b3e52;">
-                  <label class="sm-lbl" style="color:#ff6b6b;">HOST DEV AUTHORIZATION</label>
-                  <div style="display:flex;gap:8px;">
-                    <input id="sm-dev-key" class="sm-input" type="password" placeholder="Secret Dev Key..." />
-                    <button class="btn warn small" onclick="window.__GAME__.startMenu.doClaimDev()">VERIFY</button>
-                  </div>
-                </div>` : ""}
-              <div id="sm-acc-err" class="small" style="color:#ffd166;margin-top:6px;"></div>`
-            : `<div style="display:flex;flex-direction:column;gap:8px;">
-                <div>
-                  <label class="sm-lbl">CALLSIGN / USERNAME</label>
-                  <input id="sm-acc-user" class="sm-input" type="text" maxlength="18" value="${curCs}" placeholder="Choose your name..." />
-                </div>
-                <div>
-                  <label class="sm-lbl">PASSWORD / PIN</label>
-                  <input id="sm-acc-pass" class="sm-input" type="password" placeholder="4+ char password..." />
-                </div>
-              </div>
-              <div class="btn-row" style="margin-top:10px;">
-                <button class="btn primary small" onclick="window.__GAME__.startMenu.doAuth('login')">LOGIN</button>
-                <button class="btn accent small" onclick="window.__GAME__.startMenu.doAuth('register')">REGISTER</button>
-                <button class="btn small" onclick="window.__GAME__.startMenu.continueAsFreelancer()">FREELANCER ▶</button>
-              </div>
-              <div id="sm-acc-err" class="small" style="color:#ff6b6b;margin-top:6px;"></div>`}
+          <div style="display:flex;flex-direction:column;gap:8px;">
+            <div>
+              <label class="sm-lbl">RADIO CALLSIGN</label>
+              <input id="sm-acc-user" class="sm-input" type="text" maxlength="18" value="${curCs}" placeholder="Choose your callsign..." />
+            </div>
+            <div class="small muted">No account or server needed — your progress stays right in this browser and carries into P2P rooms.</div>
+          </div>
+          <div class="btn-row" style="margin-top:10px;">
+            <button class="btn primary small" onclick="window.__GAME__.startMenu.continueAsFreelancer()">SAVE CALLSIGN &amp; DEPLOY ▶</button>
+          </div>
         </div>`;
       return;
     }
@@ -1312,39 +1274,11 @@ KK.StartMenu = class StartMenu {
       </div>`;
   }
 
-  async doAuth(mode) {
-    const u = document.getElementById("sm-acc-user")?.value?.trim() || "";
-    const p = document.getElementById("sm-acc-pass")?.value?.trim() || "";
-    if (!u || !p) {
-      const e = document.getElementById("sm-acc-err");
-      if (e) e.textContent = "Enter both username and PIN/password!";
-      return;
-    }
-    await this.game.submitAccountAuth(mode, u, p);
-    this.renderTab();
-  }
-
   hostOnlineFromMenu() {
     const g = this.game;
     const csInput = document.getElementById("sm-callsign-input");
     const cs = (csInput && csInput.value.trim()) ? csInput.value.trim().slice(0, 18) : (g.network ? g.network.callsign : "DRIVER");
     if (g.network) g.network.hostRoom(cs);
-  }
-
-  async doClaimDev() {
-    const key = document.getElementById("sm-dev-key")?.value?.trim() || "";
-    const res = await this.game.claimDevAccount(key);
-    const e = document.getElementById("sm-acc-err");
-    if (e) e.textContent = res.ok ? 'VERIFIED! PzKpfw 140A4 "Schreckensfürst" unlocked in your fleet!' : (res.error || "Failed.");
-    if (res.ok) this.renderTab();
-  }
-
-  async doChangePass() {
-    const oldP = document.getElementById("sm-old-pin")?.value?.trim() || "";
-    const newP = document.getElementById("sm-new-pin")?.value?.trim() || "";
-    const res = await this.game.changeAccountPassword(oldP, newP);
-    const e = document.getElementById("sm-acc-err");
-    if (e) e.textContent = res.ok ? "Password updated successfully!" : (res.error || "Failed.");
   }
 
   _tick(nowMs) {
@@ -1400,12 +1334,14 @@ KK.StartMenu = class StartMenu {
         this._stageParticles.position.y = Math.sin(this.animT * 0.45) * 0.25;
       }
 
-      // Subtle biome lighting mood shift
+      // Subtle biome lighting mood shift (zero-GC pre-allocated colors)
       if (this._stageRimLight && this._stageFog) {
-        const rimColors = [0x38bdf8, 0x7dd3fc, 0xf59e0b];
-        const fogColors = [0x070d14, 0x07101c, 0x120c08];
-        this._stageRimLight.color.lerp(new THREE.Color(rimColors[idx]), 0.015);
-        this._stageFog.color.lerp(new THREE.Color(fogColors[idx]), 0.015);
+        if (!this._stageRimTargets) {
+          this._stageRimTargets = [new THREE.Color(0x38bdf8), new THREE.Color(0x7dd3fc), new THREE.Color(0xf59e0b)];
+          this._stageFogTargets = [new THREE.Color(0x070d14), new THREE.Color(0x07101c), new THREE.Color(0x120c08)];
+        }
+        this._stageRimLight.color.lerp(this._stageRimTargets[idx], 0.015);
+        this._stageFog.color.lerp(this._stageFogTargets[idx], 0.015);
         this._stageScene.background.copy(this._stageFog.color);
       }
 

@@ -299,7 +299,7 @@ KK.UIManager = class UIManager {
       map: "200KM × 200KM ARCHIPELAGO GPS SATELLITE MAP",
       field_repair: "UNDER-THE-HOOD ROADSIDE FIELD REPAIRS",
       env: "OPTIONS, CONTROLS & WORLD COMMAND [O]",
-      account: "DRIVER ACCOUNT, PASSWORD & LEADERBOARD",
+      account: "COURIER PROFILE & LEADERBOARD",
       coop_pit: "CO-OP PIT CREW & FIELD ASSISTANCE",
       inventory: "ON-FOOT FIELD INVENTORY [E]",
       gunshop: "🔫 OBLAST TOWN ARMORY & GUN SHOP",
@@ -1073,58 +1073,29 @@ KK.UIManager = class UIManager {
   }
 
   // ==========================================================================
-  // PERSISTENT ACCOUNTS & LAN LEADERBOARD MODAL
+  // LOCAL COURIER PROFILE & LEADERBOARD MODAL (100% BROWSER SAVE — NO SIGN-IN)
   // ==========================================================================
   async renderAccountModal() {
     const el = document.getElementById("account-content");
     if (!el) return;
     const g = this.game;
-    const acc = g.account;
-    const loggedIn = !!(acc && acc.username);
+    const curCs = ((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER").replace(/"/g, "&quot;");
 
     el.innerHTML = `
       <div class="two-col">
         <div>
-          <h4>${loggedIn ? "LOGGED IN DRIVER PROFILE" : "LOGIN OR REGISTER ACCOUNT"}</h4>
+          <h4>COURIER PROFILE (LOCAL SAVE)</h4>
           <div class="info-box" style="margin-bottom:10px;">
-            ${loggedIn
-              ? `<div><b>Account:</b> <span style="color:#2de08b;">${acc.username}</span></div>
-                 <div><b>Balance:</b> $${Math.floor(g.money).toLocaleString()}</div>
-                 <div><b>Deliveries Completed:</b> ${g.stats.deliveries}</div>
-                 <div><b>Odometer:</b> ${g.stats.distanceKm.toFixed(1)} km</div>
-                 <div class="small muted" style="margin-top:4px;">Progress auto-saves to server <code>accounts.json</code> &amp; browser!</div>
-                 <div class="btn-row" style="margin-top:10px;">
-                   <button class="btn primary small" onclick="window.__GAME__.syncAccountSave(true)">SAVE PROFILE</button>${(acc && acc.isDev) ? `<button class="btn accent small" onclick="window.__GAME__.grantDevTestFunds()">DEV +$2,000,000</button>` : ""}
-                   <button class="btn warn small" onclick="window.__GAME__.logoutAccount()">SWITCH / LOGOUT</button>
-                 </div>
-                 <div style="margin-top:12px;padding-top:10px;border-top:1px solid #2a3a4d;">
-                   <b class="small" style="color:#ffd166;">CHANGE ACCOUNT PASSWORD / PIN</b>
-                   <div style="display:flex;gap:6px;margin-top:6px;">
-                     <input id="acc-old-pin" class="admin-search" type="password" placeholder="Current PIN" style="margin:0;" />
-                     <input id="acc-new-pin" class="admin-search" type="password" placeholder="New PIN" style="margin:0;" />
-                     <button class="btn accent small" onclick="window.__GAME__.submitChangePassword()">UPDATE</button>
-                   </div>
-                   <div id="acc-pw-msg" class="small" style="color:#2de08b;margin-top:4px;"></div>
-                 </div>
-                 ${(acc && acc.username && acc.username.toLowerCase() === "silver" && !acc.isDev) ? `
-                   <div style="margin-top:10px;padding-top:10px;border-top:1px solid #4a2328;">
-                     <b class="small" style="color:#ff6b6b;">DEV AUTHORIZATION (SILVER ONLY)</b>
-                     <div style="display:flex;gap:6px;margin-top:6px;">
-                       <input id="acc-dev-key" class="admin-search" type="password" placeholder="Enter Secret Dev Key" style="margin:0;" />
-                       <button class="btn warn small" onclick="window.__GAME__.submitClaimDev()">UNLOCK DEV</button>
-                     </div>
-                     <div id="acc-dev-msg" class="small" style="color:#ffd166;margin-top:4px;"></div>
-                   </div>` : ""}`
-              : `<p class="small muted" style="margin-bottom:8px;">Register or Login to save your cash balance, garage fleet, and branded CPM2 parts persistently on the LAN host server (<code>accounts.json</code>)!</p>
-                 <div class="slider-group"><label>Driver Username:</label>
-                   <input id="acc-user-in" class="text-in" type="text" placeholder="e.g. ComradeDrift" value="${g.network.callsign}" /></div>
-                 <div class="slider-group"><label>4+ Char PIN / Password:</label>
-                   <input id="acc-pin-in" class="text-in" type="password" placeholder="e.g. 1234" /></div>
-                 <div id="acc-err-msg" class="small" style="color:#ff5c77;margin-bottom:8px;"></div>
-                 <div class="btn-row">
-                   <button class="btn primary" onclick="window.__GAME__.submitAccountAuth('login')">LOGIN ACCOUNT</button>
-                   <button class="btn accent" onclick="window.__GAME__.submitAccountAuth('register')">REGISTER NEW ACCOUNT</button>
-                 </div>`}
+            <div><b>Callsign:</b> <span style="color:#2de08b;">${curCs}</span></div>
+            <div><b>Balance:</b> $${Math.floor(g.money).toLocaleString()}</div>
+            <div><b>Deliveries Completed:</b> ${g.stats.deliveries}</div>
+            <div><b>Odometer:</b> ${g.stats.distanceKm.toFixed(1)} km</div>
+            <div class="small muted" style="margin-top:4px;">No account needed — fleet, cash &amp; armory save automatically in your browser!</div>
+            <div class="slider-group" style="margin-top:10px;"><label>Radio Callsign:</label>
+              <input id="acc-user-in" class="text-in" type="text" maxlength="18" placeholder="e.g. ComradeDrift" value="${curCs}" /></div>
+            <div class="btn-row" style="margin-top:8px;">
+              <button class="btn primary small" onclick="const inp=document.getElementById('acc-user-in'); const cs=(inp&&inp.value.trim())?inp.value.trim().slice(0,18):'DRIVER'; if(window.__GAME__.network) window.__GAME__.network.callsign=cs; try{localStorage.setItem('kk_callsign',cs);}catch(_){} const hc=document.getElementById('lan-callsign-input'); if(hc) hc.value=cs; if(window.__GAME__._saveProgress) window.__GAME__._saveProgress(true); window.__GAME__.ui.toast('Callsign & local profile saved!'); window.__GAME__.ui.renderAccountModal();">SAVE CALLSIGN &amp; PROGRESS</button>
+            </div>
           </div>
         </div>
         <div>
@@ -1137,11 +1108,11 @@ KK.UIManager = class UIManager {
     const box = document.getElementById("leaderboard-box");
     if (!box) return;
     if (!lb.ok || !lb.drivers || lb.drivers.length === 0) {
-      box.innerHTML = `<div class="small muted">No registered server accounts yet — register yours on the left to claim #1!</div>`;
+      box.innerHTML = `<div class="small muted">No local leaderboard entries yet — complete deliveries to climb the ranks!</div>`;
       return;
     }
     box.innerHTML = lb.drivers.map((d, idx) => `
-      <div class="upg-row ${loggedIn && d.username.toLowerCase() === acc.username.toLowerCase() ? "installed" : ""}">
+      <div class="upg-row ${d.username.toLowerCase() === curCs.toLowerCase() ? "installed" : ""}">
         <div>
           <b>#${idx + 1} ${d.username}</b>
           <div class="small muted">${d.deliveries} deliveries • ${d.distanceKm} km • ${d.carsOwned} car(s)</div>
@@ -2573,7 +2544,7 @@ KK.UIManager = class UIManager {
       setTxt("hud-time", game.weather.getTimeString());
       setTxt("hud-weather", game.weather.weather.toUpperCase());
       setTxt("hud-biome", game.world.getBiomeName(activePlane.gx, activePlane.gz));
-      setTxt("hud-account-pill", game.account && game.account.username ? ("👤 " + game.account.username) : "👤 GUEST (LOGIN)");
+      setTxt("hud-account-pill", "👤 " + ((game.network && game.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER"));
       setCls("hud-cargo-box", "hidden", true);
       if (game.waypoint) {
         const dx = game.waypoint.x - activePlane.gx, dz = game.waypoint.z - activePlane.gz;
@@ -2637,7 +2608,7 @@ KK.UIManager = class UIManager {
       setTxt("hud-time", game.weather.getTimeString());
       setTxt("hud-weather", game.weather.weather.toUpperCase());
       setTxt("hud-biome", game.world.getBiomeName(activeBoat.gx, activeBoat.gz));
-      setTxt("hud-account-pill", game.account && game.account.username ? ("👤 " + game.account.username) : "👤 GUEST (LOGIN)");
+      setTxt("hud-account-pill", "👤 " + ((game.network && game.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER"));
       setCls("hud-cargo-box", "hidden", true);
       if (game.waypoint) {
         const dx = game.waypoint.x - activeBoat.gx, dz = game.waypoint.z - activeBoat.gz;
@@ -2702,7 +2673,7 @@ KK.UIManager = class UIManager {
     setTxt("hud-time", game.weather.getTimeString());
     setTxt("hud-weather", game.weather.weather.toUpperCase());
     setTxt("hud-biome", game.world.getBiomeName(v.pos.x, v.pos.z));
-    setTxt("hud-account-pill", game.account && game.account.username ? ("👤 " + game.account.username) : "👤 GUEST (LOGIN)");
+    setTxt("hud-account-pill", "👤 " + ((game.network && game.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER"));
 
     const totalCargo = v.cargoCount + (game.trailer ? game.trailer.cargoCount : 0);
     if (totalCargo > 0 || game.activeContract || game.trailer) {
