@@ -13,21 +13,6 @@ KK.TrackRegistry.register({
   yaw: -0.18,
   isGpCircuit: true,
   isNordschleife: true,
-  // ============================================================================
-// RACETRACK MODULE: Zolotoy Nordschleife (20.8 km Savanna "Green Hell")
-// Full-Scale 20,832m 3D Elevation Profile: [lx, lz, dy]
-// ============================================================================
-KK.TrackRegistry.register({
-  id: "zolotoy_nordschleife",
-  name: "Zolotoy Nordschleife (20.8 km Savanna Ring)",
-  cx: -74400,
-  cz: 54000,
-  rx: 2723,
-  rz: 1985,
-  trackWidth: 16.5,
-  yaw: -0.18,
-  isGpCircuit: true,
-  isNordschleife: true,
   waypoints: [
     [ -2477,  -1603,   0],
     [ -1940,  -1730,   8],
