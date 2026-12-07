@@ -727,6 +727,310 @@ KK.CockpitBuilder = {
     return { tex, draw };
   },
 
+  // EXCLUSIVE NISSAN GT-R R35 NISMO CLUSTER (340 KM/H Speedo + Red-Faced NISMO Tach + Center Boost/AWD LCD!)
+  _createGtrGaugeCanvas() {
+    const cv = document.createElement("canvas");
+    cv.width = 384; cv.height = 128;
+    const ctx = cv.getContext("2d");
+    const tex = new THREE.CanvasTexture(cv);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+
+    const drawGtrDial = (cx, cy, r, frac, ticks, valText, unitText, isNismoTach) => {
+      ctx.beginPath(); ctx.arc(cx, cy, r + 2, 0, Math.PI * 2);
+      ctx.fillStyle = "#1b1e24"; ctx.fill();
+      ctx.strokeStyle = isNismoTach ? "#d91e26" : "#6c7684"; ctx.lineWidth = 2.2; ctx.stroke();
+
+      ctx.beginPath(); ctx.arc(cx, cy, r - 1, 0, Math.PI * 2);
+      ctx.fillStyle = isNismoTach ? "#6e0f17" : "#0b0d12"; ctx.fill();
+
+      const startA = Math.PI * 0.78, endA = Math.PI * 2.22, span = endA - startA;
+      if (isNismoTach) {
+        const redA = startA + span * (7000 / 9000);
+        ctx.beginPath(); ctx.arc(cx, cy, r - 4, redA, endA);
+        ctx.strokeStyle = "#ff2a38"; ctx.lineWidth = 5; ctx.stroke();
+      }
+      for (let i = 0; i <= ticks; i++) {
+        const a = startA + span * (i / ticks);
+        const major = (i % 2 === 0);
+        ctx.beginPath();
+        ctx.moveTo(cx + Math.cos(a) * (r - (major ? 10 : 6)), cy + Math.sin(a) * (r - (major ? 10 : 6)));
+        ctx.lineTo(cx + Math.cos(a) * (r - 2), cy + Math.sin(a) * (r - 2));
+        ctx.strokeStyle = (isNismoTach && i >= ticks - 2) ? "#ffbe0b" : "#f4f7fb";
+        ctx.lineWidth = major ? 2.0 : 1.1;
+        ctx.stroke();
+      }
+      const ang = startA + span * Math.max(0, Math.min(1, frac));
+      ctx.beginPath();
+      ctx.moveTo(cx - Math.cos(ang) * 7, cy - Math.sin(ang) * 7);
+      ctx.lineTo(cx + Math.cos(ang) * (r - 6), cy + Math.sin(ang) * (r - 6));
+      ctx.strokeStyle = isNismoTach ? "#ffffff" : "#ff3b30"; ctx.lineWidth = 2.8; ctx.stroke();
+
+      ctx.beginPath(); ctx.arc(cx, cy, 4.5, 0, Math.PI * 2);
+      ctx.fillStyle = "#181a1f"; ctx.fill();
+      ctx.strokeStyle = "#d91e26"; ctx.lineWidth = 1.4; ctx.stroke();
+
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 13px monospace"; ctx.textAlign = "center";
+      ctx.fillText(valText, cx, cy + 22);
+      ctx.fillStyle = isNismoTach ? "#ffd6d8" : "#9aa6b8"; ctx.font = "bold 7.5px monospace";
+      ctx.fillText(unitText, cx, cy + 32);
+    };
+
+    const draw = (st) => {
+      ctx.fillStyle = "#080a0e"; ctx.fillRect(0, 0, 384, 128);
+      ctx.strokeStyle = "#c81d25"; ctx.lineWidth = 2; ctx.strokeRect(2, 2, 380, 124);
+
+      if (st.empGlitch > 0) {
+        drawGtrDial(84, 72, 48, Math.random(), 10, "ERR", "KM/H", false);
+        drawGtrDial(300, 72, 48, Math.random(), 9, "ERR", "NISMO RPM", true);
+        ctx.fillStyle = "#ff2a4a"; ctx.font = "bold 12px monospace"; ctx.textAlign = "center";
+        ctx.fillText("ATTESA FAULT", 192, 68);
+        tex.needsUpdate = true; return;
+      }
+
+      const rpm = st.rpm || 900;
+      const rpmFrac = Math.min(1, rpm / 9000);
+      const spdKmh = Math.round(st.speedKmh || 0);
+      const spdFrac = Math.min(1, spdKmh / 340);
+      const fuelF = Math.max(0, Math.min(1, st.fuelFrac !== undefined ? st.fuelFrac : 1));
+      const tempF = Math.max(0.1, Math.min(1, ((st.coolantTemp || 88) - 40) / 90));
+      const boostBar = Math.max(0, (rpmFrac - 0.25) * 2.1);
+
+      // Top 7-LED Shift Bar
+      for (let i = 0; i < 7; i++) {
+        const lit = rpmFrac >= 0.56 + i * 0.055;
+        ctx.fillStyle = lit ? (i >= 5 ? "#ff1f33" : (i >= 3 ? "#ffbe0b" : "#2de08b")) : "#1b2028";
+        ctx.fillRect(138 + i * 16, 6, 12, 6);
+      }
+
+      // Left 340 KM/H Speedo & Right Red-Faced NISMO Tachometer
+      drawGtrDial(78, 72, 49, spdFrac, 10, String(spdKmh), "KM/H", false);
+      drawGtrDial(306, 72, 49, rpmFrac, 9, (rpm / 1000).toFixed(1), "NISMO x1000", true);
+
+      // Center Polyphony Digital MFD Strip
+      ctx.fillStyle = "#0e1420"; ctx.fillRect(140, 17, 104, 102);
+      ctx.strokeStyle = "#2b4263"; ctx.lineWidth = 1.4; ctx.strokeRect(140, 17, 104, 102);
+      ctx.fillStyle = "#ff2e3b"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+      ctx.fillText("GT-R // R-MODE", 192, 28);
+
+      const gTxt = st.gear === -1 ? "R" : (st.gear === 0 ? "N" : String(st.gear || 1));
+      ctx.fillStyle = rpm >= 7400 ? "#ff2a38" : "#ffbe0b";
+      ctx.font = "bold 30px monospace";
+      ctx.fillText(gTxt, 192, 58);
+
+      // Live Twin-Turbo Boost Bar
+      ctx.fillStyle = "#8ecae6"; ctx.font = "bold 8px monospace"; ctx.textAlign = "left";
+      ctx.fillText(`BST +${boostBar.toFixed(1)}B`, 146, 73);
+      ctx.fillStyle = "#182436"; ctx.fillRect(146, 76, 92, 7);
+      ctx.fillStyle = boostBar > 1.2 ? "#ff4d4d" : "#00e5ff";
+      ctx.fillRect(146, 76, Math.round(92 * Math.min(1, boostBar / 1.6)), 7);
+
+      // ATTESA AWD Split + Fuel/Temp micro-bars
+      ctx.fillStyle = "#a3b5cc"; ctx.font = "bold 7.5px monospace";
+      ctx.fillText("FUEL", 146, 95); ctx.fillText("TEMP", 196, 95);
+      ctx.fillStyle = "#1a222d"; ctx.fillRect(146, 98, 42, 6); ctx.fillRect(196, 98, 42, 6);
+      ctx.fillStyle = fuelF < 0.2 ? "#ff2a4a" : "#2de08b"; ctx.fillRect(146, 98, Math.round(42 * fuelF), 6);
+      ctx.fillStyle = tempF > 0.8 ? "#ff2a4a" : "#ff9f43"; ctx.fillRect(196, 98, Math.round(42 * tempF), 6);
+
+      ctx.fillStyle = "#5a7290"; ctx.font = "bold 7px monospace"; ctx.textAlign = "center";
+      ctx.fillText("ATTESA E-TS PRO", 192, 114);
+      tex.needsUpdate = true;
+    };
+    draw({ rpm: 900, speedKmh: 0, gear: 1, coolantTemp: 88, fuelFrac: 1 });
+    return { tex, draw };
+  },
+
+  // EXCLUSIVE TOROFERRO V10/V12 ITALIAN FIGHTER-JET HEXAGONAL TFT CLUSTER!
+  _createToroferroGaugeCanvas(isV12 = false) {
+    const cv = document.createElement("canvas");
+    cv.width = 384; cv.height = 128;
+    const ctx = cv.getContext("2d");
+    const tex = new THREE.CanvasTexture(cv);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+    const maxRpm = isV12 ? 9500 : 9000;
+    const accent = isV12 ? "#ff2a38" : "#ffbe0b";
+
+    const drawHex = (cx, cy, r, fill, stroke, lw = 2) => {
+      ctx.beginPath();
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2 - Math.PI / 6;
+        const px = cx + Math.cos(a) * r, py = cy + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      if (fill) { ctx.fillStyle = fill; ctx.fill(); }
+      if (stroke) { ctx.strokeStyle = stroke; ctx.lineWidth = lw; ctx.stroke(); }
+    };
+
+    const draw = (st) => {
+      ctx.fillStyle = "#06070a"; ctx.fillRect(0, 0, 384, 128);
+      // Angular Italian stealth border
+      ctx.strokeStyle = accent; ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.moveTo(14, 3); ctx.lineTo(370, 3); ctx.lineTo(381, 14);
+      ctx.lineTo(381, 114); ctx.lineTo(370, 125); ctx.lineTo(14, 125);
+      ctx.lineTo(3, 114); ctx.lineTo(3, 14); ctx.closePath(); ctx.stroke();
+
+      if (st.empGlitch > 0) {
+        drawHex(192, 68, 46, "#14080a", "#ff2a4a", 2.5);
+        ctx.fillStyle = "#ff2a4a"; ctx.font = "bold 14px monospace"; ctx.textAlign = "center";
+        ctx.fillText("CORSA SYS ERR", 192, 72);
+        tex.needsUpdate = true; return;
+      }
+
+      const rpm = st.rpm || 1050;
+      const rpmFrac = Math.min(1, rpm / maxRpm);
+      const spdKmh = Math.round(st.speedKmh || 0);
+      const fuelF = Math.max(0, Math.min(1, st.fuelFrac !== undefined ? st.fuelFrac : 1));
+      const tempF = Math.max(0.1, Math.min(1, ((st.coolantTemp || 90) - 40) / 90));
+      const gTxt = st.gear === -1 ? "R" : (st.gear === 0 ? "N" : String(st.gear || 1));
+
+      // Top CORSA Mode Banner + Fighter-Jet Shift Bars
+      ctx.fillStyle = accent; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+      ctx.fillText(isV12 ? "CORSA // TOROFERRO SVJ V12" : "CORSA // TOROFERRO V10", 192, 14);
+
+      // Sweeping 24-segment digital tach arc around central hexagon
+      const segs = 24;
+      const startA = Math.PI * 0.80, endA = Math.PI * 2.20;
+      for (let i = 0; i < segs; i++) {
+        const sf = i / (segs - 1);
+        const a0 = startA + (endA - startA) * (i / segs);
+        const a1 = a0 + (endA - startA) * (0.76 / segs);
+        const lit = rpmFrac >= sf;
+        ctx.beginPath(); ctx.arc(192, 72, 50, a0, a1);
+        ctx.strokeStyle = lit
+          ? (sf > 0.84 ? "#ff1f33" : (sf > 0.65 ? "#ff7b00" : (sf > 0.40 ? "#ffbe0b" : "#2de08b")))
+          : "#1b2029";
+        ctx.lineWidth = 7.5; ctx.stroke();
+      }
+
+      // Central Hexagonal Core: Giant Gear + Digital Speed
+      drawHex(192, 72, 40, "#0d1016", rpmFrac > 0.86 ? "#ff1f33" : accent, 2.0);
+      ctx.fillStyle = rpmFrac > 0.86 ? "#ff2a38" : accent;
+      ctx.font = "bold 30px monospace"; ctx.textAlign = "center";
+      ctx.fillText(gTxt, 192, 68);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 17px monospace";
+      ctx.fillText(String(spdKmh), 192, 91);
+      ctx.fillStyle = "#8a94a6"; ctx.font = "bold 7.5px monospace";
+      ctx.fillText("KM/H", 192, 102);
+
+      // Left Hex Telemetry Wing: Slanted FUEL & H2O Bars
+      ctx.fillStyle = "#b8c2d0"; ctx.font = "bold 8px monospace"; ctx.textAlign = "left";
+      ctx.fillText("FUEL", 18, 38);
+      ctx.fillStyle = "#171c24"; ctx.fillRect(18, 42, 92, 9);
+      ctx.fillStyle = fuelF < 0.2 ? "#ff2a4a" : "#2de08b"; ctx.fillRect(18, 42, Math.round(92 * fuelF), 9);
+
+      ctx.fillStyle = "#b8c2d0"; ctx.fillText("H2O TEMP", 18, 70);
+      ctx.fillStyle = "#171c24"; ctx.fillRect(18, 74, 92, 9);
+      ctx.fillStyle = tempF > 0.8 ? "#ff2a4a" : "#ffbe0b"; ctx.fillRect(18, 74, Math.round(92 * tempF), 9);
+
+      ctx.fillStyle = accent; ctx.font = "bold 8px monospace";
+      ctx.fillText("LDVI: ACTIVE", 18, 108);
+
+      // Right Hex Telemetry Wing: RPM Digital + Power Output + Clock
+      ctx.fillStyle = "#b8c2d0"; ctx.font = "bold 8px monospace"; ctx.textAlign = "right";
+      ctx.fillText("ENGINE RPM", 366, 38);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 16px monospace";
+      ctx.fillText(String(Math.round(rpm)), 366, 56);
+
+      ctx.fillStyle = "#b8c2d0"; ctx.font = "bold 8px monospace";
+      ctx.fillText("AEROALA", 366, 76);
+      ctx.fillStyle = "#171c24"; ctx.fillRect(274, 80, 92, 9);
+      ctx.fillStyle = accent; ctx.fillRect(274, 80, Math.round(92 * Math.min(1, spdKmh / 320)), 9);
+
+      ctx.fillStyle = "#8a94a6"; ctx.font = "bold 8px monospace";
+      ctx.fillText(isV12 ? "770 CV" : "640 CV", 366, 108);
+
+      tex.needsUpdate = true;
+    };
+    draw({ rpm: 1050, speedKmh: 0, gear: 1, coolantTemp: 90, fuelFrac: 1 });
+    return { tex, draw };
+  },
+
+  // EXCLUSIVE GG-T / GR GT3 FULL MOTORSPORT MoTeC GAZOO RACING TELEMETRY DASH!
+  _createGrGtGaugeCanvas() {
+    const cv = document.createElement("canvas");
+    cv.width = 384; cv.height = 128;
+    const ctx = cv.getContext("2d");
+    const tex = new THREE.CanvasTexture(cv);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+
+    const draw = (st) => {
+      ctx.fillStyle = "#07090d"; ctx.fillRect(0, 0, 384, 128);
+      ctx.strokeStyle = "#2b323d"; ctx.lineWidth = 2; ctx.strokeRect(2, 2, 380, 124);
+
+      if (st.empGlitch > 0) {
+        ctx.fillStyle = "#ff1e32"; ctx.font = "bold 16px monospace"; ctx.textAlign = "center";
+        ctx.fillText("MOTEC CAN-BUS FAULT", 192, 68);
+        tex.needsUpdate = true; return;
+      }
+
+      const rpm = st.rpm || 1100;
+      const rpmFrac = Math.min(1, rpm / 9000);
+      const spdKmh = Math.round(st.speedKmh || 0);
+      const fuelF = Math.max(0, Math.min(1, st.fuelFrac !== undefined ? st.fuelFrac : 1));
+      const tempC = Math.round(st.coolantTemp || 92);
+      const gTxt = st.gear === -1 ? "R" : (st.gear === 0 ? "N" : String(st.gear || 1));
+
+      // Top 12-LED Progressive GT3 Shift Bar (4 green -> 4 amber -> 4 red/cyan!)
+      for (let i = 0; i < 12; i++) {
+        const lit = rpmFrac >= 0.48 + i * 0.042;
+        const col = i >= 8 ? (rpm >= 8200 ? "#00f0ff" : "#ff1f33") : (i >= 4 ? "#ffbe0b" : "#2de08b");
+        ctx.fillStyle = lit ? col : "#181d26";
+        ctx.fillRect(14 + i * 30, 6, 24, 9);
+      }
+
+      // Full-Width MoTeC Sweeping Horizontal RPM Ribbon
+      ctx.fillStyle = "#141922"; ctx.fillRect(12, 20, 360, 18);
+      const bars = 36;
+      for (let i = 0; i < bars; i++) {
+        const bf = i / bars;
+        if (rpmFrac >= bf) {
+          ctx.fillStyle = bf > 0.82 ? "#ff1f33" : (bf > 0.64 ? "#ff9f1c" : "#00e5ff");
+          ctx.fillRect(14 + i * 10, 22, 8, 14);
+        }
+      }
+
+      // Massive Center GT3 Boxed Gear Indicator
+      ctx.fillStyle = rpm >= 8100 ? "#e6192e" : "#11161f";
+      ctx.fillRect(156, 44, 72, 62);
+      ctx.strokeStyle = "#e6192e"; ctx.lineWidth = 2.4; ctx.strokeRect(156, 44, 72, 62);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 46px monospace"; ctx.textAlign = "center";
+      ctx.fillText(gTxt, 192, 90);
+
+      // Left Motorsport Telemetry Column: Speed + Fuel + Electronics
+      ctx.fillStyle = "#7a899e"; ctx.font = "bold 8px monospace"; ctx.textAlign = "left";
+      ctx.fillText("SPEED KM/H", 14, 54);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 28px monospace";
+      ctx.fillText(String(spdKmh).padStart(3, " "), 14, 80);
+      ctx.fillStyle = "#2de08b"; ctx.font = "bold 8.5px monospace";
+      ctx.fillText(`FUEL ${Math.round(fuelF * 100)}%`, 14, 96);
+      ctx.fillStyle = "#ffbe0b"; ctx.fillText("TC:2  ABS:1", 14, 108);
+
+      // Right Motorsport Telemetry Column: Exact RPM + Temps + Map
+      ctx.fillStyle = "#7a899e"; ctx.font = "bold 8px monospace"; ctx.textAlign = "right";
+      ctx.fillText("ENGINE RPM", 370, 54);
+      ctx.fillStyle = "#00e5ff"; ctx.font = "bold 22px monospace";
+      ctx.fillText(String(Math.round(rpm)), 370, 76);
+      ctx.fillStyle = tempC > 108 ? "#ff2a4a" : "#ff9f43"; ctx.font = "bold 8.5px monospace";
+      ctx.fillText(`H2O ${tempC}C  OIL ${tempC + 8}C`, 370, 96);
+      ctx.fillStyle = "#ff2a38"; ctx.fillText("MAP: GT3 RACE", 370, 108);
+
+      // Bottom Gazoo Racing Livery Strip
+      ctx.fillStyle = "#e6192e"; ctx.fillRect(12, 114, 86, 8);
+      ctx.fillStyle = "#f2f4f7"; ctx.fillRect(98, 114, 34, 8);
+      ctx.fillStyle = "#181c22"; ctx.fillRect(132, 114, 240, 8);
+      ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 7.5px monospace"; ctx.textAlign = "right";
+      ctx.fillText("GG-T // GAZOO RACING TELEMETRY", 368, 121);
+
+      tex.needsUpdate = true;
+    };
+    draw({ rpm: 1100, speedKmh: 0, gear: 1, coolantTemp: 92, fuelFrac: 1 });
+    return { tex, draw };
+  },
+
   _createTankGaugeCanvas(vehicleId = "t72") {
     const cv = document.createElement("canvas");
     cv.width = 320; cv.height = 128;
@@ -1144,7 +1448,15 @@ KK.CockpitBuilder = {
       binnacle.position.set(drvX, dashY + 0.155, dashZ - 0.04); cockpitGrp.add(binnacle);
 
       if (isLocal) {
-        gaugeSys = this._createGaugeCanvas(arch, style);
+        if (vehicleId === "gtr_r35") {
+          gaugeSys = this._createGtrGaugeCanvas();
+        } else if (vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") {
+          gaugeSys = this._createToroferroGaugeCanvas(vehicleId === "toroferro_v12");
+        } else if (vehicleId === "gr_gt") {
+          gaugeSys = this._createGrGtGaugeCanvas();
+        } else {
+          gaugeSys = this._createGaugeCanvas(arch, style);
+        }
         const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.46, 0.172), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
         // Recessed deep into binnacle (dashZ - 0.148) so steering wheel NEVER clips or hides figures!
         gPlane.position.set(drvX, dashY + 0.16, dashZ - 0.148);
