@@ -1487,12 +1487,13 @@ KK.UIManager = class UIManager {
             </div>
             <p class="small muted" style="margin:6px 0;">${sp.desc}</p>
             <div class="stat-row"><span>Max: <b>${sp.maxKmh} km/h</b></span><span>Seats: <b style="color:#2de08b;">${sp.passengerSeats ? `${sp.passengerSeats + 1} (${sp.passengerSeats} Pax)` : "1 Pilot"}</b></span><span>Fuel: <b>${sp.fuelCapacity || 2000}L</b></span></div>
-            <div class="stat-row"><span>Features: <b style="color:#ffd166;">${sp.vtol ? "VTOL [V]" : (sp.amphibious ? "Amphibious Floats" : (sp.retractableGear ? "Retractable Gear [G]" : "Fixed STOL Gear"))}</b></span></div>
+            <div class="stat-row"><span>Features: <b style="color:#ffd166;">${sp.cargoTransport ? (sp.rampType === "nose" ? "🚛 Nose Visor [U] • Airlifts Cars/Tanks [V]" : "🚛 Rear Ramp [U] • Airlifts Cars/Tanks [V]") : (sp.vtol ? "VTOL [V]" : (sp.amphibious ? "Amphibious Floats" : (sp.retractableGear ? "Retractable Gear [G]" : "Fixed STOL Gear")))}</b></span></div>
             ${sp.military ? `<div class="small" style="color:#ffbe0b;margin-top:3px;">⚔ ${sp.cannonName} (${sp.ammoCannon}) • ${sp.ordnanceName} (${sp.ammoOrdnance}) • Flares [B] (${sp.flaresMax})</div>` : ""}
           </div>
           <div class="card-actions" style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
             ${owned
               ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">🛫 SUMMON &amp; FLY</button>
+                 ${sp.cargoTransport ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnPlane('${pid}')">🚛 LOAD CAR/TANK &amp; FLY</button>` : ""}
                  <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT ON RUNWAY</button>
                  ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">🔧 REARM</button>` : ""}`
               : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">UNLOCK AIRCRAFT ($${effPrice.toLocaleString()})</button>`}

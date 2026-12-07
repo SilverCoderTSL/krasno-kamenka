@@ -42,7 +42,8 @@ Object.assign(KK.Game.prototype, {
     const modalOpen = !!this.ui.activeModal || !!(this.startMenu && this.startMenu.isOpen);
     const inBoatHelm = !!activeBoatNow || !!activePlaneNow;
     const localOwnBoatMount = this.boats ? this.boats.findLocalMountedBoat() : null;
-    const isCarOnAnyBoat = !!(localOwnBoatMount || this.remoteBoatMount);
+    const localOwnPlaneMount = (this.planes && this.planes.findLocalMountedPlane) ? this.planes.findLocalMountedPlane() : null;
+    const isCarOnAnyBoat = !!(localOwnBoatMount || this.remoteBoatMount || localOwnPlaneMount);
     this.xrayActive = (!modalOpen && !inBoatHelm && !!this.keys.KeyX);
     this._updateTimedWork(dt);
     if (this.coopBoostTimer > 0) this.coopBoostTimer = Math.max(0, this.coopBoostTimer - dt);
@@ -1661,9 +1662,20 @@ Object.assign(KK.Game.prototype, {
       this._prevStabVid = null;
     }
 
-    // STEP IN-FLIGHT BM-21 122mm KATYUSHA ROCKETS -> PERMANENT TERRAIN CRATER DEFORMATION!
+    // STEP IN-FLIGHT BM-21 122mm KATYUSHA & RPG-7V ROCKETS -> DIRECT VEHICLE/TANK/BUILDING HITS + CRATERS!
+    const _segHitsSphere = (ax, ay, az, bx, by, bz, cx, cy, cz, r) => {
+      const dx = bx - ax, dy = by - ay, dz = bz - az;
+      const lenSq = dx * dx + dy * dy + dz * dz;
+      let t = 0;
+      if (lenSq > 1e-6) t = Math.max(0, Math.min(1, ((cx - ax) * dx + (cy - ay) * dy + (cz - az) * dz) / lenSq));
+      const px = ax + dx * t, py = ay + dy * t, pz = az + dz * t;
+      const dSq = (cx - px) * (cx - px) + (cy - py) * (cy - py) + (cz - pz) * (cz - pz);
+      return dSq <= r * r ? { x: px, y: py, z: pz } : null;
+    };
     for (let i = this.rockets.length - 1; i >= 0; i--) {
       const rk = this.rockets[i];
+      const prevGx = rk.gx, prevGy = rk.gy, prevGz = rk.gz;
+      rk.age = (rk.age || 0) + dt;
       rk.life -= dt;
       rk.vy -= (rk.isRpg ? 8.5 : 26.0) * dt; // flat RPG-7V arc vs artillery arc!
       rk.gx += rk.vx * dt; rk.gy += rk.vy * dt; rk.gz += rk.vz * dt;
@@ -1684,7 +1696,52 @@ Object.assign(KK.Game.prototype, {
           }
         }
       }
-      if (rk.gy <= gh || cHit.hit || fortDirect || rk.life <= 0) {
+      // Swept direct-hit check against cars, tanks, police patrols, NPC traffic, remote vehicles & buildings!
+      let vehDirect = null;
+      if (!fortDirect && !cHit.hit) {
+        // 1. Police / Militia / OMON BTR / Spetsnaz T-72B patrols
+        if (this.militiaPatrols && this.militiaPatrols.length > 0) {
+          for (const pat of this.militiaPatrols) {
+            if (!pat || pat.dead) continue;
+            const pRad = pat.isTank ? 4.4 : (pat.isHeavy ? 3.8 : 2.8);
+            const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, pat.gx, pat.gy + 1.3, pat.gz, pRad);
+            if (h) { vehDirect = h; break; }
+          }
+        }
+        // 2. NPC Traffic cars (including ambient Zolotoy Police Lambos)
+        if (!vehDirect && this.aiEntities && this.aiEntities.npcCars) {
+          for (const nc of this.aiEntities.npcCars) {
+            if (!nc || nc.exploded) continue;
+            const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, nc.gx, nc.gy + 1.15, nc.gz, 2.7);
+            if (h) { vehDirect = h; break; }
+          }
+        }
+        // 3. Remote multiplayer vehicles
+        if (!vehDirect && this.network && this.network.remotePlayers) {
+          for (const rp of this.network.remotePlayers.values()) {
+            if (!rp || rp.onFoot || rp.plane || rp.boat) continue;
+            const rRad = (rp.vehicleId && KK.VEHICLES && KK.VEHICLES[rp.vehicleId] && KK.VEHICLES[rp.vehicleId].isTracked) ? 4.4 : 2.9;
+            const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, rp.gx, rp.gy + 1.2, rp.gz, rRad);
+            if (h) { vehDirect = h; break; }
+          }
+        }
+        // 4. Local vehicle (skip first 0.22s for owner so firing from/next to your own rig doesn't self-detonate!)
+        if (!vehDirect && this.vehicle && (!rk.isOwner || rk.age > 0.22 || this.onFoot)) {
+          const lRad = (this.vehicle.spec && this.vehicle.spec.isTracked) ? 4.4 : 2.9;
+          const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, this.vehicle.pos.x, this.vehicle.pos.y + 1.2, this.vehicle.pos.z, lRad);
+          if (h && (!rk.isOwner || rk.age > 0.14)) vehDirect = h;
+        }
+        // 5. Buildings
+        if (!vehDirect && this.world && this.world.getBuildingCollision) {
+          if (this.world.getBuildingCollision(rk.gx, rk.gz, rk.gy, 0.8)) {
+            vehDirect = { x: rk.gx, y: rk.gy, z: rk.gz };
+          }
+        }
+      }
+      if (vehDirect) {
+        rk.gx = vehDirect.x; rk.gy = vehDirect.y; rk.gz = vehDirect.z;
+      }
+      if (rk.gy <= gh || cHit.hit || fortDirect || vehDirect || rk.life <= 0) {
         const hitY = Math.max(gh, rk.gy);
         const dPlayer = Math.hypot(rk.gx - this.vehicle.pos.x, rk.gz - this.vehicle.pos.z);
         this.particles.emitCrashBurst(rk.gx, hitY + 1.8, rk.gz, rk.isRpg ? 3.4 : 4.2, "rock", this.weather.weather);
@@ -1692,7 +1749,21 @@ Object.assign(KK.Game.prototype, {
         if (rk.isOwner && this.aiFortress && this.aiFortress.applyExplosionAt) {
           this.aiFortress.applyExplosionAt(rk.gx, hitY, rk.gz, rk.isRpg ? 18.0 : 24.0, rk.isRpg ? 240 : 195, this);
         }
-        if (rk.isOwner && this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(rk.gx, hitY, rk.gz, 18.0, rk.isRpg ? 240 : 180);
+        if (rk.isOwner && this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(rk.gx, hitY, rk.gz, 18.0, rk.isRpg ? 280 : 180);
+        // Also blast nearby NPC traffic cars & ambient Zolotoy Police cars!
+        if (rk.isOwner && this.aiEntities && this.aiEntities.npcCars) {
+          for (const nc of this.aiEntities.npcCars) {
+            if (!nc || nc.exploded) continue;
+            const dNc = Math.hypot(nc.gx - rk.gx, nc.gz - rk.gz);
+            if (dNc < 14.0 && Math.abs((nc.gy + 1.0) - hitY) < 9.0) {
+              const dmgNc = (rk.isRpg ? 260 : 220) * Math.max(0.35, 1.0 - dNc / 15.0);
+              nc.hp = (nc.hp !== undefined ? nc.hp : 100) - dmgNc;
+              if (nc.hp <= 0 && this.aiEntities._explodeNpcTrafficCar) {
+                this.aiEntities._explodeNpcTrafficCar(nc, this, rk.isRpg ? "RPG-7V HEAT" : "122mm Rocket");
+              }
+            }
+          }
+        }
         if (rk.isOwner && this.townNpcs && this.townNpcs.applyExplosionBlast) {
           this.townNpcs.applyExplosionBlast(rk.gx, hitY, rk.gz, 16.0, 1.3, this.audio, this.particles, this.ui, this, rk.isRpg ? "RPG-7V HEAT" : "122mm Rocket");
         }
@@ -1702,7 +1773,7 @@ Object.assign(KK.Game.prototype, {
           this.audio.playArtilleryExplosion(Math.max(0.16, 1.0 - dPlayer / 950));
           this.cameraShake = Math.max(this.cameraShake, Math.max(0, 1.0 - dPlayer / 360) * 1.15);
         }
-        this._applyIncomingOrdnanceDamage(rk.gx, hitY, rk.gz, "rocket122", 122, rk.isOwner, rk.ox, rk.oy, rk.oz, rk.shooterPeerId || null);
+        this._applyIncomingOrdnanceDamage(rk.gx, hitY, rk.gz, rk.isRpg ? "heat" : "rocket122", rk.isRpg ? 85 : 122, rk.isOwner, rk.ox, rk.oy, rk.oz, rk.shooterPeerId || null);
         if (rk.isOwner) {
           if (!cHit.hit) {
             const splash = this.cryptids.applyCannonHit(rk.gx, hitY, rk.gz, "rocket122", this.audio, 122);

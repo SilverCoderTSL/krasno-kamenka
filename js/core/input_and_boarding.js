@@ -303,8 +303,8 @@ Object.assign(KK.Game.prototype, {
         const acted = this.handleContextInteract();
         if (!acted) this.toggleOnFoot();
       }
-      // 2. DEDICATED FLIGHT KEYBINDS (Q/E BLANK | Space = Airbrake/Wheel Brake | G = Gear | B = Flares | L = Lights | V = VTOL | C = Cam | H = Controls Card | Shift = Target | 1/2/3 = Wpn!)
-      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyV" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "KeyQ" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3")) {
+      // 2. DEDICATED FLIGHT KEYBINDS (Q/E BLANK | Space = Airbrake/Wheel Brake | G = Gear | B = Flares | L = Lights | U = Cargo Ramp | V = VTOL / Load-Unload Car | C = Cam | H = Controls Card | Shift = Target | 1/2/3 = Wpn!)
+      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyU" || code === "KeyV" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "KeyQ" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3")) {
         const apK = this.planes.activePlane;
         if (code === "Space") { e.preventDefault(); return; }
         if (code === "KeyQ" || code === "KeyE") return; // Intentionally blank in flight!
@@ -316,7 +316,27 @@ Object.assign(KK.Game.prototype, {
         else if (code === "KeyG" && !e.repeat) this.planes.toggleLandingGear(apK, this.ui, this.audio);
         else if (code === "KeyB" && !e.repeat) this.planes.deployFlares(apK, this);
         else if (code === "KeyL" && !e.repeat) this.planes.toggleLights(apK, this.ui, this.audio);
-        else if (code === "KeyV" && !e.repeat) this.planes.toggleVtol(apK, this);
+        else if (code === "KeyU" && !e.repeat && apK.spec.cargoTransport) this.planes.toggleCargoRamp(apK, this.ui, this.audio);
+        else if (code === "KeyV" && !e.repeat) {
+          if (apK.spec.cargoTransport) {
+            if (apK.loadedLocalVehicle) {
+              if (this.planes.unmountLocalVehicle(apK, this.vehicle, this.ui, this.audio)) {
+                this.planes.activePlane = null;
+                this.onFoot = false;
+                if (this._updatePlaneControlsCard) this._updatePlaneControlsCard();
+              }
+            } else if (this.vehicle) {
+              const dVeh = Math.hypot(apK.gx - this.vehicle.pos.x, apK.gz - this.vehicle.pos.z);
+              if (dVeh <= 75) {
+                this.planes.mountLocalVehicle(apK, this.vehicle, this.ui, this.audio);
+              } else if (this.ui) {
+                this.ui.toast(`⚠ Park your vehicle within 75m of ${apK.spec.name} to load it (currently ${Math.round(dVeh)}m away)!`, true);
+              }
+            }
+          } else {
+            this.planes.toggleVtol(apK, this);
+          }
+        }
         else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && apK.spec.military) {
           this.planes.cycleRadarTarget(this, false);
         }
@@ -660,6 +680,20 @@ Object.assign(KK.Game.prototype, {
       this.boardPlane(plane);
     } else {
       this.ui.renderHangar();
+    }
+  },
+
+  mountCurrentCarOnPlane(planeId) {
+    if (!this.planes || !this.ownedPlanes || !this.ownedPlanes[planeId] || !this.vehicle) return;
+    let plane = this.planes.spawnedPlanes.find((p) => p.id === planeId && !p.crashed);
+    if (!plane) {
+      const strip = (this.activeHangarStrip && this.activeHangarStrip.strip) || (KK.AIRSTRIPS && KK.AIRSTRIPS[0]);
+      plane = this.planes.spawnPlaneAtAirstrip(planeId, strip, this.ui, this.audio);
+    }
+    if (!plane) return;
+    if (this.planes.mountLocalVehicle(plane, this.vehicle, this.ui, this.audio)) {
+      this.ui.closeModal();
+      this.boardPlane(plane);
     }
   },
 

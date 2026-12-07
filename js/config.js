@@ -2364,9 +2364,37 @@ KK.PLANES = {
     radarName: "EDEL-AESA MK.V", radarRange: 9200, radarBlindspots: [[166, 194]],
     armor: { front: 95, sideFront: 80, sideRear: 65, rear: 55, roof: 75, belly: 110, turret: 85, label: "Dev Stealth Titanium-Carbon Composite (55–110mm)" },
     desc: "The Silver Directive's apex Mach 2.4+ stealth strike & air-superiority sovereign (Dev-Only: Silver)! Burnt-orange stealth canopy, twin 35mm rail-autocannons, 24× Hyper-AAMs, 24× Penetrator AGMs, VTOL, 9.2km near-360° AESA radar & 160 flares!"
+  },
+  il76: {
+    id: "il76", name: 'Ilyushin Il-76MD "Candid"', role: "Heavy Soviet 4-Engine Strategic Vehicle & Cargo Airlifter",
+    military: false, cargoTransport: true, rampType: "rear", enginesCount: 4, engineType: "jet", price: 195000,
+    maxKmh: 850, cruiseKmh: 760, stallKmh: 145, takeoffKmh: 185, accel: 30,
+    turnRate: 0.72, pitchRate: 0.92, rollRate: 1.25,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 36.0, length: 34.0, gearHeight: 3.15, passengerSeats: 18,
+    cargoDeckY: 1.45, cargoBayZ: -1.6,
+    fuelCapacity: 24000, fuelBurnPerSec: 3.6, maxHp: 340,
+    bodyColor: "#dde3ea", accentColor: "#1d4ed8",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 60,
+    armor: { front: 18, sideFront: 14, sideRear: 12, rear: 12, roof: 10, belly: 20, turret: 12, label: "Heavy Pressurized Aluminum-Alloy Transport Airframe (12–20mm)" },
+    desc: "Iconic Soviet 4-jet strategic airlifter! Glazed navigator's nose, T-tail, rear clamshell ramp [U] & cargo hold capable of airlifting cars, delivery trucks & tanks [V] across the Oblast!"
+  },
+  an225: {
+    id: "an225", name: 'Antonov An-225 "Mriya" (UR-82060)', role: "Super-Heavy 6-Engine Strategic Airlifter — World's Largest Aircraft",
+    military: false, cargoTransport: true, rampType: "nose", enginesCount: 6, engineType: "jet", price: 440000,
+    maxKmh: 850, cruiseKmh: 780, stallKmh: 155, takeoffKmh: 195, accel: 28,
+    turnRate: 0.60, pitchRate: 0.80, rollRate: 1.05,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 54.0, length: 51.0, gearHeight: 3.65, passengerSeats: 24,
+    cargoDeckY: 1.75, cargoBayZ: 1.8,
+    fuelCapacity: 48000, fuelBurnPerSec: 4.8, maxHp: 520,
+    bodyColor: "#f8fafc", accentColor: "#0057b7",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 80,
+    armor: { front: 24, sideFront: 18, sideRear: 16, rear: 16, roof: 14, belly: 26, turret: 16, label: "Colossal Reinforced Antonov Widebody Airframe (16–26mm)" },
+    desc: "The legendary 6-engine An-225 Mriya! Hinged upward-opening nose visor & cargo ramp [U], iconic twin H-tail, Buran dorsal mounts, 6× D-18T turbofans & cavernous hold for ANY truck or MBT [V]!"
   }
 };
-KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "su25", "f15e", "su34", "falke140", "f205e"];
+KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "an225", "su25", "f15e", "su34", "falke140", "f205e"];
 
 // ============================================================================
 // v25.5 RANKS (50 TIERS ACROSS 5 ERAS WITH REAL PERKS & CASH BONUSES) & ACHIEVEMENTS

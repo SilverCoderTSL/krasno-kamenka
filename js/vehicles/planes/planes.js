@@ -527,6 +527,9 @@ KK.PlaneManager = class PlaneManager {
 
   _buildAircraftMesh(planeId) {
     const sp = (KK.PLANES && KK.PLANES[planeId]) || KK.PLANES.an2;
+    if (KK.PLANE_BUILDERS && typeof KK.PLANE_BUILDERS[planeId] === "function") {
+      return KK.PLANE_BUILDERS[planeId](this, sp);
+    }
     const root = new THREE.Group();
     const exteriorGroup = new THREE.Group();
     const internalGroup = new THREE.Group();
@@ -2403,6 +2406,10 @@ KK.PlaneManager = class PlaneManager {
     if (!forceFirstDraw && (!isCockpitView || cr._mfdAccum < 0.10)) return;
     cr._mfdAccum = 0;
     cr._mfdDrawnOnce = true;
+    if (typeof cr.customUpdate === "function") {
+      cr.customUpdate(p, ctrlRoll, ctrlPitch);
+      return;
+    }
 
     const accentStr = tier === "primitive" ? "#f5c156" : ((p.id === "f205e") ? "#ff8c2b" : ((p.id === "falke140") ? "#00f0ff" : "#39ff88"));
     const avionicsGlitch = !!(mods && mods.avionics && mods.avionics.hp < 35 && Math.random() < 0.22);
@@ -2863,6 +2870,81 @@ KK.PlaneManager = class PlaneManager {
     if (this.lastPlane && this.spawnedPlanes.includes(this.lastPlane)) return { plane: this.lastPlane, occupied: false };
     if (this.spawnedPlanes.length > 0) return { plane: this.spawnedPlanes[this.spawnedPlanes.length - 1], occupied: false };
     return null;
+  }
+
+  // v29.6 HEAVY TRANSPORT AIRCRAFT VEHICLE AIRLIFT SYSTEM (Il-76MD & An-225 Mriya!)
+  findLocalMountedPlane() {
+    for (let i = 0; i < this.spawnedPlanes.length; i++) {
+      const p = this.spawnedPlanes[i];
+      if (p && !p.crashed && p.loadedLocalVehicle) return p;
+    }
+    return null;
+  }
+
+  toggleCargoRamp(plane, ui, audio) {
+    if (!plane || !plane.spec || !plane.spec.cargoTransport) return false;
+    if (!plane.onGround && (plane.agl || 0) > 6 && (plane.speedKmh || 0) > 120) {
+      if (ui) ui.toast("⚠ Slow down & land before opening the cargo ramp / nose visor!", true);
+      return false;
+    }
+    plane.rampOpen = !plane.rampOpen;
+    if (audio && audio.playWrench) audio.playWrench();
+    const label = plane.spec.rampType === "nose" ? "Nose Visor & Cargo Ramp" : "Rear Clamshell Cargo Ramp";
+    if (ui) ui.toast(`✈ ${plane.spec.name}: ${label} ${plane.rampOpen ? "OPENING" : "CLOSING"}!`);
+    return true;
+  }
+
+  mountLocalVehicle(plane, vehicle, ui, audio) {
+    if (!plane || !plane.spec || !plane.spec.cargoTransport || !vehicle) return false;
+    if (!plane.onGround && (plane.agl || 0) > 8) {
+      if (ui) ui.toast("⚠ Land the transport aircraft before loading a vehicle!", true);
+      return false;
+    }
+    // Unmount from any other plane first
+    for (const op of this.spawnedPlanes) {
+      if (op && op !== plane) op.loadedLocalVehicle = false;
+    }
+    plane.loadedLocalVehicle = true;
+    plane.rampOpen = false; // Seal cargo bay for takeoff!
+    vehicle.vel.set(0, 0, 0);
+    if (vehicle.angVel) vehicle.angVel.set(0, 0, 0);
+    if (audio && audio.playWrench) audio.playWrench();
+    const vName = (vehicle.spec && vehicle.spec.name) ? vehicle.spec.name : "Vehicle";
+    const cargoNote = (vehicle.cargoCount && vehicle.cargoCount > 0) ? ` (+ ${vehicle.cargoCount} delivery crates secured!)` : "";
+    if (ui) ui.toast(`🚛 ${vName} strapped inside ${plane.spec.name} cargo hold${cargoNote}! Press [U] for ramp, [V] on runway to unload!`);
+    return true;
+  }
+
+  unmountLocalVehicle(plane, vehicle, ui, audio) {
+    if (!plane || !plane.loadedLocalVehicle || !vehicle) return false;
+    if (!plane.onGround && (plane.agl || 0) > 8) {
+      if (ui) ui.toast("⚠ Land on a runway or flat ground before unloading your vehicle!", true);
+      return false;
+    }
+    if ((plane.speedKmh || 0) > 35) {
+      if (ui) ui.toast("⚠ Brake below 35 km/h to safely roll your vehicle down the ramp!", true);
+      return false;
+    }
+    plane.loadedLocalVehicle = false;
+    plane.rampOpen = true;
+    const isNose = (plane.spec && plane.spec.rampType === "nose");
+    const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(plane.quat);
+    const outDir = isNose ? 1 : -1;
+    const rollDist = (plane.spec.length * 0.5) + 5.8;
+    const dropX = plane.gx + fwd.x * outDir * rollDist;
+    const dropZ = plane.gz + fwd.z * outDir * rollDist;
+    const gh = this.world ? this.world.getTerrainInfo(dropX, dropZ, false).height : plane.gy;
+    vehicle.pos.set(dropX, gh + 1.15, dropZ);
+    vehicle.vel.set(fwd.x * outDir * 3.5, 0, fwd.z * outDir * 3.5);
+    if (vehicle.angVel) vehicle.angVel.set(0, 0, 0);
+    if (vehicle.quat) {
+      const exitYaw = Math.atan2(fwd.x * outDir, fwd.z * outDir);
+      vehicle.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), exitYaw);
+    }
+    if (audio && audio.playWrench) audio.playWrench();
+    const vName = (vehicle.spec && vehicle.spec.name) ? vehicle.spec.name : "Vehicle";
+    if (ui) ui.toast(`🚛 ${vName} rolled down the ${plane.spec.name} ramp! Ready to drive!`);
+    return true;
   }
 
   rearmAndRepair(plane, ui, audio) {
@@ -4992,6 +5074,34 @@ KK.PlaneManager = class PlaneManager {
           const sy = p.gy - this._tmpFwd.y * (sp.length * 0.52);
           const sz = p.gz - this._tmpFwd.z * (sp.length * 0.52);
           game.particles.emitRGB(sx, sy, sz, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.4, rgb[0], rgb[1], rgb[2], 2.2, 0.0, 2.8);
+        }
+      }
+
+      // v29.6 Cargo Transport Ramp / An-225 Hinged Nose Visor Animation & Carried Vehicle 6-DOF Sync!
+      if (sp.cargoTransport) {
+        const tgtRamp = p.rampOpen ? 1 : 0;
+        p.rampProgress = (p.rampProgress || 0) + (tgtRamp - (p.rampProgress || 0)) * Math.min(1, stepDt * 2.8);
+        if (ud) {
+          if (ud.noseVisorPivot) {
+            // An-225 Mriya iconic upward-opening nose visor (swings up 68 degrees!)
+            ud.noseVisorPivot.rotation.x = -p.rampProgress * 1.18;
+          }
+          if (ud.cargoRampPivot) {
+            if (sp.rampType === "nose") {
+              ud.cargoRampPivot.visible = p.rampProgress > 0.25;
+              ud.cargoRampPivot.rotation.x = Math.max(0, (p.rampProgress - 0.25) / 0.75) * 0.34;
+            } else {
+              // Il-76MD rear clamshell ramp swings downward to meet runway!
+              ud.cargoRampPivot.rotation.x = -p.rampProgress * 0.54;
+            }
+          }
+        }
+        if (p.loadedLocalVehicle && game && game.vehicle) {
+          const bayOff = this._tmpV1.set(0, (sp.cargoDeckY || 1.55) + 0.42, sp.cargoBayZ || 0).applyQuaternion(p.quat);
+          game.vehicle.pos.set(p.gx + bayOff.x, p.gy + bayOff.y, p.gz + bayOff.z);
+          game.vehicle.vel.set(p.vx || 0, p.vy || 0, p.vz || 0);
+          if (game.vehicle.angVel) game.vehicle.angVel.set(0, 0, 0);
+          if (game.vehicle.quat) game.vehicle.quat.copy(p.quat);
         }
       }
     }
