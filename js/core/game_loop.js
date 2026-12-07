@@ -777,8 +777,8 @@ Object.assign(KK.Game.prototype, {
     const focusVz = postPlaneNow ? postPlaneNow.vz : (ridingPlaneEntry ? ridingPlaneEntry.vz : (activeBoatNow ? activeBoatNow.vz : (this.onFoot ? 0 : this.vehicle.vel.z)));
     const inAviationNow = !!(postPlaneNow || ridingPlaneEntry);
     const desiredFar = inAviationNow ? (KK.LOW_END_LOD ? 7500 : 14500) : (KK.LOW_END_LOD ? 2000 : 4800);
-    // Raise camera.near while airborne (1.5m chase / 0.45m cockpit) or ground chase (0.38m) to improve Z-buffer precision!
-    const desiredNear = inAviationNow ? (this.planeCamMode === 1 ? 0.45 : 1.5) : (this.camMode === 2 ? 0.22 : 0.38);
+    // Keep camera.near ultra-tight (0.06m) in 1st-person cockpit cam so steering wheel & dash NEVER clip!
+    const desiredNear = inAviationNow ? (this.planeCamMode === 1 ? 0.45 : 1.5) : (this.camMode === 3 ? 0.06 : (this.camMode === 2 ? 0.22 : 0.38));
     if (Math.abs(this.camera.far - desiredFar) > 100 || Math.abs(this.camera.near - desiredNear) > 0.05) {
       this.camera.near = desiredNear;
       this.camera.far = desiredFar;

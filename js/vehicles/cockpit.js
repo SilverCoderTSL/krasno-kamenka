@@ -1166,15 +1166,100 @@ KK.CockpitBuilder = {
       cockpitGrp.add(shifterPivot);
 
       if (arch === "jdm") {
-        const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.08, 10), matDash);
-        pod.rotation.x = Math.PI / 2; pod.position.set(drvX + (cfg.rhd ? -0.22 : 0.22), dashY + 0.24, dashZ - 0.02); cockpitGrp.add(pod);
-        const podFace = new THREE.Mesh(new THREE.CircleGeometry(0.038, 10), new THREE.MeshBasicMaterial({ color: 0x00e5ff }));
-        podFace.rotation.y = Math.PI; podFace.position.set(drvX + (cfg.rhd ? -0.22 : 0.22), dashY + 0.24, dashZ - 0.065); cockpitGrp.add(podFace);
-        if (cfg.special === "r35_mfd") {
-          const mfd = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.16, 0.05), matDash);
-          mfd.position.set(0, dashY + 0.14, dashZ - 0.12); cockpitGrp.add(mfd);
-          const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.13), new THREE.MeshBasicMaterial({ color: 0x104c75 }));
-          scr.rotation.y = Math.PI; scr.position.set(0, dashY + 0.14, dashZ - 0.148); cockpitGrp.add(scr);
+        const matCarbDash = new THREE.MeshLambertMaterial({ color: 0x161920 });
+        const matStitch   = new THREE.MeshBasicMaterial({ color: (vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "porsche_dakar") ? 0xffbe0b : 0xff2238 });
+        const matCyanScr  = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
+        const matAmbScr   = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+        const matRedBtn   = new THREE.MeshBasicMaterial({ color: 0xff1e38 });
+
+        // Contrast stitching strip across the sculpted dash lip
+        const stitch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.012, 0.014), matStitch);
+        stitch.position.set(0, dashY + 0.095, dashZ - 0.145); cockpitGrp.add(stitch);
+
+        // Top binnacle shift-light bar
+        const sLed = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.012, 0.016), matRedBtn);
+        sLed.position.set(drvX, dashY + 0.245, dashZ - 0.13); cockpitGrp.add(sLed);
+
+        if (vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") {
+          // TOROFERRO V10/V12: Dramatic Italian Fighter-Jet Hexagonal Cockpit!
+          // Hexagonal air vents flanking center stack
+          for (const vx of [-0.14, 0.14]) {
+            const hexVent = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 0.04, 6), matCarbDash);
+            hexVent.rotation.x = Math.PI / 2; hexVent.position.set(vx, dashY + 0.06, dashZ - 0.15); cockpitGrp.add(hexVent);
+            const hexRim = new THREE.Mesh(new THREE.TorusGeometry(0.044, 0.006, 6, 6), matStitch);
+            hexRim.position.set(vx, dashY + 0.06, dashZ - 0.172); cockpitGrp.add(hexRim);
+          }
+          // Sweeping angled fighter-jet center spine + flip-up red missile-cover START switch + 3 toggle switches
+          const spine = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.15, 0.62), matCarbDash);
+          spine.position.set(0, dashY - 0.05, dashZ - 0.14); spine.rotation.x = -0.45; cockpitGrp.add(spine);
+          const startCover = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.052, 0.022), matRedBtn);
+          startCover.position.set(0, dashY + 0.01, dashZ - 0.245); startCover.rotation.x = -0.45; cockpitGrp.add(startCover);
+          for (let ti = -1; ti <= 1; ti++) {
+            const tog = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, 0.036, 6), matSpoke);
+            tog.rotation.x = Math.PI / 2 - 0.45; tog.position.set(ti * 0.048, dashY + 0.075, dashZ - 0.21); cockpitGrp.add(tog);
+          }
+        } else if (vehicleId === "porsche_dakar") {
+          // PORSCHE 911 DAKAR: Iconic Sport Chrono Stopwatch Pod on top-center dash + Rally Grab Bar!
+          const chronoPod = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.058, 0.068, 14), matCarbDash);
+          chronoPod.rotation.x = Math.PI / 2; chronoPod.position.set(0, dashY + 0.155, dashZ - 0.05); cockpitGrp.add(chronoPod);
+          const chronoFace = new THREE.Mesh(new THREE.CircleGeometry(0.044, 14), matAmbScr);
+          chronoFace.rotation.y = Math.PI; chronoFace.position.set(0, dashY + 0.155, dashZ - 0.088); cockpitGrp.add(chronoFace);
+          const chronoRing = new THREE.Mesh(new THREE.TorusGeometry(0.046, 0.006, 6, 14), matStitch);
+          chronoRing.position.set(0, dashY + 0.155, dashZ - 0.089); cockpitGrp.add(chronoRing);
+          // Center rally infotainment screen + passenger rally grab handle
+          const mfd = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.13, 0.04), matCarbDash);
+          mfd.position.set(0, dashY + 0.02, dashZ - 0.155); cockpitGrp.add(mfd);
+          const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.22, 0.10), matCyanScr);
+          scr.rotation.y = Math.PI; scr.position.set(0, dashY + 0.02, dashZ - 0.178); cockpitGrp.add(scr);
+          const rallyGrab = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.032, 0.05), matSpoke);
+          rallyGrab.position.set(pasX, dashY + 0.03, dashZ - 0.175); cockpitGrp.add(rallyGrab);
+        } else if (vehicleId === "gtr_r35") {
+          // NISSAN GT-R R35: Iconic Polyphony Digital Center Telemetry MFD + Twin Turbine Vents + Red Tunnel Start Button!
+          const mfd = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.17, 0.055), matCarbDash);
+          mfd.position.set(0, dashY + 0.135, dashZ - 0.115); cockpitGrp.add(mfd);
+          const scr = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.135), new THREE.MeshBasicMaterial({ color: 0x0d3b66 }));
+          scr.rotation.y = Math.PI; scr.position.set(0, dashY + 0.135, dashZ - 0.145); cockpitGrp.add(scr);
+          // 3 glowing telemetry bars on the R35 MFD screen
+          for (let bi = -1; bi <= 1; bi++) {
+            const bar = new THREE.Mesh(new THREE.PlaneGeometry(0.058, 0.09), bi === 0 ? matAmbScr : matCyanScr);
+            bar.rotation.y = Math.PI; bar.position.set(bi * 0.075, dashY + 0.135, dashZ - 0.147); cockpitGrp.add(bar);
+          }
+          for (const vx of [-0.21, 0.21]) {
+            const vent = new THREE.Mesh(new THREE.TorusGeometry(0.036, 0.008, 6, 12), matSpoke);
+            vent.position.set(vx, dashY + 0.08, dashZ - 0.155); cockpitGrp.add(vent);
+          }
+          const r35Start = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 10), matRedBtn);
+          r35Start.position.set(0, yF + tunnelH + 0.012, zC + 0.36); cockpitGrp.add(r35Start);
+        } else if (vehicleId === "gr_gt") {
+          // TOYOTA GR GT3: Full Motorsport Carbon Race Dash + Floating Telemetry Screen + Red Kill-Switch Bank!
+          const raceScr = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.035), matCarbDash);
+          raceScr.position.set(0, dashY + 0.15, dashZ - 0.11); raceScr.rotation.y = cfg.rhd ? 0.18 : -0.18; cockpitGrp.add(raceScr);
+          const raceDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.12), matCyanScr);
+          raceDisp.rotation.y = Math.PI + (cfg.rhd ? 0.18 : -0.18); raceDisp.position.set(0, dashY + 0.15, dashZ - 0.132); cockpitGrp.add(raceDisp);
+          // Motorsport toggle switch panel angled toward driver
+          const swPanel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.04), matCarbDash);
+          swPanel.position.set(0, dashY - 0.03, dashZ - 0.16); swPanel.rotation.x = -0.38; cockpitGrp.add(swPanel);
+          for (let si = 0; si < 4; si++) {
+            const sw = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.036, 0.022), si === 0 ? matRedBtn : matAmbScr);
+            sw.position.set(-0.075 + si * 0.05, dashY - 0.02, dashZ - 0.185); sw.rotation.x = -0.38; cockpitGrp.add(sw);
+          }
+        } else {
+          // WRX STI / LANCER EVO: JDM Rally Triple Auxiliary Boost/Oil/EGT Gauge Pod + Hydraulic Vertical Rally Handbrake!
+          const podBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.11), matCarbDash);
+          podBase.position.set(0, dashY + 0.145, dashZ - 0.04); cockpitGrp.add(podBase);
+          for (let gi = -1; gi <= 1; gi++) {
+            const ring = new THREE.Mesh(new THREE.TorusGeometry(0.034, 0.006, 6, 12), matStitch);
+            ring.position.set(gi * 0.095, dashY + 0.145, dashZ - 0.098); cockpitGrp.add(ring);
+            const face = new THREE.Mesh(new THREE.CircleGeometry(0.031, 10), gi === 0 ? matAmbScr : matCyanScr);
+            face.rotation.y = Math.PI; face.position.set(gi * 0.095, dashY + 0.145, dashZ - 0.097); cockpitGrp.add(face);
+          }
+          // Tall hydraulic vertical rally handbrake lever beside the shifter!
+          const hbStick = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.014, 0.34, 6), matSpoke);
+          hbStick.position.set(drvX > 0 ? 0.11 : -0.11, yF + tunnelH + 0.16, zC + 0.16);
+          hbStick.rotation.x = -0.18; cockpitGrp.add(hbStick);
+          const hbGrip = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.10, 8), matRedBtn);
+          hbGrip.position.set(drvX > 0 ? 0.11 : -0.11, yF + tunnelH + 0.32, zC + 0.13);
+          hbGrip.rotation.x = -0.18; cockpitGrp.add(hbGrip);
         }
       } else if (arch === "overland") {
         const grab = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.04, 0.06), matSpoke);
@@ -1226,7 +1311,7 @@ KK.CockpitBuilder = {
           lcd.rotation.y = Math.PI; lcd.position.set(0, dashY + 0.05, dashZ - 0.238); cockpitGrp.add(lcd);
         }
       }
-      // Style-specific interior cabin details (Luxury wood/clock, Supercar carbon spine, Minibus mirror/fare console)
+      // Style-specific interior cabin details (Luxury wood/clock, Minibus mirror/fare console)
       if (style === "luxury") {
         const woodVeneer = new THREE.Mesh(new THREE.BoxGeometry(w * 0.88, 0.075, 0.04), matTrim);
         woodVeneer.position.set(0, dashY + 0.03, dashZ - 0.20); cockpitGrp.add(woodVeneer);
@@ -1234,12 +1319,6 @@ KK.CockpitBuilder = {
         clockRing.rotation.x = Math.PI / 2; clockRing.position.set(0, dashY + 0.06, dashZ - 0.215); cockpitGrp.add(clockRing);
         const clockFace = new THREE.Mesh(new THREE.CircleGeometry(0.028, 12), new THREE.MeshBasicMaterial({ color: 0xf7efe0 }));
         clockFace.rotation.y = Math.PI; clockFace.position.set(0, dashY + 0.06, dashZ - 0.23); cockpitGrp.add(clockFace);
-      } else if (style === "supercar") {
-        // Fighter-jet center toggle bank + crimson engine start button
-        const spine = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.58), new THREE.MeshLambertMaterial({ color: 0x161920 }));
-        spine.position.set(0, dashY - 0.04, dashZ - 0.14); spine.rotation.x = -0.45; cockpitGrp.add(spine);
-        const startBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.018, 10), new THREE.MeshBasicMaterial({ color: 0xff1e38 }));
-        startBtn.position.set(0, dashY + 0.01, dashZ - 0.23); cockpitGrp.add(startBtn);
       } else if (style === "minibus") {
         const busMirror = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.07, 0.03), matDash);
         busMirror.position.set(0, cfg.roofY - 0.16, cfg.windZ - 0.14); cockpitGrp.add(busMirror);
@@ -1444,7 +1523,7 @@ KK.CockpitBuilder = {
     // Disable shadow maps on interior cockpit & wipers to keep 1st-person POV locked at 60 FPS!
     cockpitGrp.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
     wiperGroup.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-    const eyeLocal = new THREE.Vector3(drvX, isNsxR ? (cfg.roofY - 0.155) : Math.min(cfg.roofY - 0.175, cfg.beltY + 0.24), zC - 0.02);
+    const eyeLocal = new THREE.Vector3(drvX, isNsxR ? (cfg.roofY - 0.155) : Math.min(cfg.roofY - 0.175, cfg.beltY + 0.24), zC - 0.11);
 
     return {
       cfg, cockpitGrp, steerPivot, driverGroup, wiperL, wiperR, gaugeSys, eyeLocal,
