@@ -1,10 +1,10 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v28.0 ONLINE):
-// Oblast Free-Roam Edition — Zolotoy Mega-City & Airport, Kaiju Overhaul, Pro Tuning & Ranks
+// js/config.js — KRASNO-KAMENKA OBLAST (v29.1 ONLINE):
+// Oblast Free-Roam Edition — Modular World & Avatars, Personal Race Starts, Directional Damage & Audio Overhaul
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v28.0";
-KK.VERSION_FULL = "v28.0 ONLINE";
+KK.VERSION = "v29.1";
+KK.VERSION_FULL = "v29.1 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;

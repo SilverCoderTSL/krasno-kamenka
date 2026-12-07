@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v28.0 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v29.1 ONLINE — Open-World Sandbox
 
 A massive 200 km × 200 km browser-based open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox built with Three.js. Set across the Siberian frontier and a 10-island geopolitical archipelago, with zero-dependency WebSocket-over-TLS online multiplayer.
 
@@ -20,6 +20,7 @@ npx serve .
 | Mode | Keybinds |
 | :--- | :--- |
 | **Driving** | `W/A/S/D` Drive/Steer · `Space` Handbrake · `P` Park · `V` 2H/4H/4L · `2/3` Diff Locks · `I` Ignition · `T/Y` Winch/Cut · `U` Flip Rig · `X` 3D X-Ray |
+| **Racetracks** | Drive into the cyan **Start Circle** & press `G` (or click **GO**) for a personal 5→1 launch countdown |
 | **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
 | **Armor & Turrets** | `LMB` Cannon · `RMB` Scope · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Armor Viewer · `` ` `` LRF/FCS |
 | **Aviation** | `W/S` Throttle · `Arrow Keys` Pitch/Roll · `A/D` Rudder · `G` Gear · `V` VTOL · `1/2/3` Weapons · `B` Flares · `Space` Airbrake |
@@ -28,35 +29,35 @@ npx serve .
 
 ---
 
-## What's New in v28.0 ONLINE
+## What's New in v29.1 ONLINE
 
-### 1. Godzilla Kaiju Boss & Cryptid Combat Overhaul (`js/cryptids.js`)
-- **Full Multi-Joint Kaiju Articulation:** Articulated titan legs (hip → knee → ankle), 3-segment neck & head crane, 7-segment S-wave/whip tail, articulated arms, and sequential tail-to-neck glowing dorsal plates with dynamic cyan lighting.
-- **Signature Kaiju Attacks:** Sweeping **Thermal Meltdown Atomic Breath** (superheats coolant/EGT + Radiation EMP), **Close-Range Nuclear Pulse** radial shockwave ring (`<52m`), and **Coiled Tail Sweep** broadside smash, complete with combat fatigue, stagger immunity, and building collision across cryptids.
+### 1. Full Modular Architecture & Grounding Overhaul (`js/world/*`, `js/avatar/avatar_builder.js`)
+- **Modular World & Avatar Builders:** Replaced the legacy `js/world.js` monolith with 10 focused `js/world/*` modules and extracted human avatars into `js/avatar/avatar_builder.js`.
+- **Zero-Float Grounding & Restored Supercars:** Grounded regional/international airports, start-line grandstands, Zolotoy Airport parked jets, and North Islands compounds; restored full high-detail `Toroferro V10/V12` and `NSX Type-R` meshes; lowered 6×6 & 8×8 heavy trucks (`MAZ-537`, `KamAZ`, `BTR-80`, `BM-21`) to realistic IRL stances.
+- **Open-Bay Plane Hangars & Real NPC Aircraft:** Upgraded regional and Zolotoy maintenance hangars into open-front detailed workshops (roof trusses, bay lights, workbenches, tool chests, spare turbines, fuel drums, boarding stairs) and replaced primitive patrol jets with real in-game `F-15E`, `Su-34`, and `Su-25` aircraft models.
 
-### 2. Armored Collision Tiers, Physics Guards & Pro Garage Tuning (`js/physics.js`, `js/garage_blueprint.js`, `js/config.js`)
-- **Tiered Armored vs. Civilian Collision Physics:** Mass-weighted ramming across Civilian, APC, and Heavy MBT weight classes with low-bounce metallic grind, tire-pinch blowouts, headlight smashing, and exposed track wear.
-- **Multi-Point Anti-Underground Floor Guard & Bridge Rails:** Center, front-bumper, and rear-bumper terrain guards prevent chassis clipping on steep mountain inclines or bridge edges, paired with smooth high-speed guardrail deflection and self-straightening.
-- **Pro Tuning Studio Additions:** Live Garage controls for **AWD Center Torque Split**, **Aero Wing Downforce Trim**, **Brake Bias**, and selectable **Tire Compounds & Tire Brands**.
+### 2. Racetrack Clarity, Personal Start Circle & Sky/Night Visuals (`js/tracks/*`, `js/weather.js`, `js/settlements.js`, `js/zolotoy_city.js`)
+- **Crystal-Clear Circuits & Personal Launch:** Added 1-draw-call instanced glowing directional chevrons along circuits and a glowing floating **Start Circle** with a clickable **GO** button / `[G]` shortcut for a personal 5→1 countdown that never affects other players or auto-starts when cruising.
+- **Low Clouds, Smooth Sun Rays & Zero-PointLight Night Illumination:** Added world-wrapped low cloud decks with non-jittering crepuscular sun rays, fixed Zolotoy City distance pop-in jitter with hysteresis, and added weak-PC-friendly night streetlamp light pools & glowing Zolotoy skyscraper facades.
 
-### 3. Mechanical Foley & Engine Lifecycle Audio (`js/audio.js`)
-- **Authentic Vehicle Mechanical Soundscape:** Coolant-temperature and diesel/gas-aware engine starter cranking, realistic shutdown sequences, hot-engine metal cooling ticks, gear-shift clunks with exhaust pops, suspension thumps, handbrake clicks, and tire blowout pops.
+### 3. Directional Vehicle Damage, In-Place X-Ray Brakes & Realistic Workshop Timers (`js/physics.js`, `js/vehicles/builder_core.js`, `js/core/garage_and_world_ops.js`)
+- **Directional Damage & Damageable Taillights:** Rear impacts now damage taillights, exhaust manifold, and rear shocks with zero front radiator/headlight damage; cracked windshields render on both 3D exterior glass and 1st-person cockpit/hood view.
+- **In-Place X-Ray Brakes & Real Brake Wear:** X-Ray mode swaps the real wheel brake rotors/calipers in-place so alignment is 100% exact at every lift, camber, and steer angle, with real brake pad wear that persists after cooling.
+- **Workshop Repair Timers & No Auto-Refuel:** Garage part/system repairs now run timed workshop jobs, and Full Overhauls no longer auto-refuel tanks.
 
-### 4. Zolotoy Mega-City (4× Area) & Zolotoy International Mega-Airport (`js/zolotoy_city.js`, `js/zolotoy_airport.js`, `js/world.js`, `js/map_ui.js`)
-- **3.36 × 3.36 km Dubai-of-the-Savanna Metropolis:** 8-lane Sheikh Zolotoy Expressway, urban canal, elevated metro line, unified **Multi-Level Surface Deck Engine** (slabs, curved ramps, spirals), dark-concrete multi-level parking garages, flush-aligned Grand Mahiba Mall escalators, and a fully furnished enterable **Ski Zolotoy Galleria**.
-- **Zolotoy International Mega-Airport (ZIA):** Dual non-intersecting parallel runways (`RWY 36L/18R` at 1,520m & `RWY 36R/18L` at 1,420m), enterable 260m Midfield Terminal 1 with 10 glass jetbridges, elevated departures viaduct & 2-level parking deck, 92m ATC mega-tower with spinning radar, cargo hangars, Southern Defense Pact military wing, and ambient jet traffic.
-
-### 5. 3D Interactive Start Menu, Tactical HUD & 60+ FPS Optimization (`js/start_menu.js`, `css/style.css`, `index.html`, `js/world.js`, `js/vehicle_builder.js`, `js/ai_entities.js`)
-- **Full-Bleed 3D Showroom Stage:** Live interactive 3D vehicle + avatar turntable with orbit/zoom and camera presets (`HERO / DRIVER / LOW / OVERHEAD`), left-rail Command Hub (`GARAGE / CHARACTER / IDENTITY / SETTINGS`), boot loader, and `[F3]` performance monitor.
-- **60+ FPS Performance Pass:** Instanced East/West skyline batching, `<130m` proximity streaming for city interiors/props, static town mesh merging, fast `MeshLambertMaterial` shaders for matte terrain/foliage, unified headlight SpotLight, throttled distant POI hubs, 50% lighter Savanna tall grass, and disabled ambient wildlife for maximum frame rates.
+### 4. Audio, Combat, Zolotoy Police AI, Avatars & UI Polish (`js/audio.js`, `js/ai_entities.js`, `js/ui.js`, `js/start_menu.js`)
+- **Engine/Turbo Mixer & Miles-Away Jet Rumble:** Routed all turbocharger audio through the Engine volume slider, deepened fighter jet turbine rumble, added per-vehicle remote player & NPC engine/horn timbres, and extended distant plane rumble to **3.8 km**.
+- **320 km/h Zolotoy Police & Combat Fixes:** Upgraded Zolotoy Police supercars to 320 km/h with predictive PIT flanking, obstacle whiskers, ambient patrol chase-joining, dedicated **Police Uniforms** (`police_cap`, badge, epaulets, holster), working NPC gunfire damage to players, and tank hits on NPC cars/drivers.
+- **Articulated Avatars, Host-Only World Controls, Dev Verification & Start Menu Favorites:** Added elbow/knee joints, smooth Cossack dance, bouncy ragdolls, reorganized `[O]` Options with Host-only locks for weather/disasters/cryptids, standalone SHA-256 Dev Access verification (hiding dev-only items from non-dev shops), and Start Menu fleet search, category chips, and **★ Favorites**.
 
 ---
 
-## Previous Milestones (v22.0 – v25.5)
+## Previous Milestones (v22.0 – v28.0)
 
+- **v28.0 ONLINE — Godzilla Kaiju Boss, Zolotoy Mega-City & ZIA Mega-Airport (`js/cryptids.js`, `js/zolotoy_city.js`, `js/zolotoy_airport.js`, `js/start_menu.js`):** Multi-joint articulated Godzilla boss (Atomic Breath, Nuclear Pulse, Tail Sweep), 3.36 × 3.36 km Zolotoy Mega-City & dual-runway Zolotoy International Mega-Airport, tiered armored collision physics, mechanical foley soundscape, and full-bleed 3D Showroom Start Menu.
 - **50-Tier Progression & Garage Overhaul (`js/config.js`, `js/progression.js`, `js/garage_blueprint.js`, `css/style.css`):** Expanded progression to 50 ranks across 5 eras with real perks and cash bonuses, 42 tracked achievements, and a persistent garage service strip with quick-part pills.
-- **Enterable Interiors, Motels & Settlement Detail Pass (`js/settlements.js`, `js/main.js`, `js/world.js`):** Cached procedural architectural textures (0 external assets), enterable roadside motels (\$70/night sleep to 06:30 dawn with multiplayer sync), revamped log cabins & AZS gas stations, solid on-foot building wall collision, collision-free town ring layouts, flat level mountain roads, and terrain-conforming fences.
-- **Articulated 3D Trailers, Hi-Fi Procedural Radio & Armor/PvP (`js/trailer.js`, `js/audio.js`, `js/config.js`, `js/main.js`):** Full 3D articulated trailer physics, dedicated hi-fi radio music bus with ~95-second evolving procedural stations, 6-tier body armor for fortress raids, and shooter-confirmed zero-phantom-hit PvP registration.
+- **Enterable Interiors, Motels & Settlement Detail Pass (`js/settlements.js`, `js/core/*`):** Cached procedural architectural textures (0 external assets), enterable roadside motels (\$70/night sleep to 06:30 dawn with multiplayer sync), revamped log cabins & AZS gas stations, solid on-foot building wall collision, collision-free town ring layouts, flat level mountain roads, and terrain-conforming fences.
+- **Articulated 3D Trailers, Hi-Fi Procedural Radio & Armor/PvP (`js/trailer.js`, `js/audio.js`, `js/config.js`):** Full 3D articulated trailer physics, dedicated hi-fi radio music bus with ~95-second evolving procedural stations, 6-tier body armor for fortress raids, and shooter-confirmed zero-phantom-hit PvP registration.
 
 ---
 

@@ -405,6 +405,11 @@ Object.assign(KK.Game.prototype, {
         this.adjustCruiseSpeed(-10);
       }
       else if (code === "KeyG") {
+        // Inside a Racetrack Start Circle: [G] triggers the personal 5->1 race countdown (never throws a road flare!)
+        if (!this.onFoot && KK.RaceTimer && KK.RaceTimer.isInStartCircle && KK.RaceTimer.isInStartCircle(this)) {
+          KK.RaceTimer.triggerManualStart(this);
+          return;
+        }
         // v18.3 Garage is strictly [F] only — [G] is exclusively military/flare!
         const vidG = this.vehicle.vState.vehicleId;
         if (!this.onFoot && (vidG === "t72" || vidG === "harimau")) this.launchT72Smoke();

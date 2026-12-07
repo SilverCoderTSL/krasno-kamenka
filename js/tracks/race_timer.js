@@ -66,6 +66,21 @@ KK.RaceTimer = {
     if (el && !el.classList.contains("hidden")) el.classList.add("hidden");
   },
 
+  isInStartCircle(game) {
+    if (!game || !game.vehicle || game.onFoot) return false;
+    const gx = game.vehicle.pos.x, gz = game.vehicle.pos.z;
+    for (const z of (KK.SMOOTH_TARMAC_ZONES || [])) {
+      if (!z.isGpCircuit) continue;
+      const gateX = (z.startX !== undefined) ? z.startX : -62099;
+      const gateZ = (z.startZ !== undefined) ? z.startZ : 63132;
+      const gateFwd = this._getGateForward(z, gateX, gateZ);
+      const scX = (z.startCircleX !== undefined) ? z.startCircleX : (gateX - gateFwd.x * 16.0);
+      const scZ = (z.startCircleZ !== undefined) ? z.startCircleZ : (gateZ - gateFwd.z * 16.0);
+      if (Math.hypot(gx - scX, gz - scZ) < 10.5) return true;
+    }
+    return false;
+  },
+
   triggerManualStart(game) {
     if (!game || !game.vehicle || game.onFoot) return;
     const st = this._ensureState(game);
