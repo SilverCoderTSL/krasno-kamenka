@@ -3210,30 +3210,8 @@ Object.assign(KK.VehicleBuilder, {
         xrayGroup.add(drvGrp);
       }
 
-      // 6. Sculpted Coilover Shock Struts (Damper + Helical Spring) & Ventilated Brake Rotor + Caliper!
-      const xraySuspList = [];
-      const xrayBrakeList = [];
-      const initSuspY = -(spec.restLength || 0.35) * 0.45;
-      for (let wi = 0; wi < spec.wheels.length; wi++) {
-        const wd = spec.wheels[wi];
-        const cornerKey = (wd.z >= 0) ? (wd.x < 0 ? "shockFL" : "shockFR") : (wd.x < 0 ? "shockRL" : "shockRR");
-        const sMat = makeXrayMat(0x2de08b, 0.92);
-        const sk = new THREE.Group();
-        const hubY = (wd.y || 0.25) + initSuspY;
-        const baseY = hubY + 0.34;
-        sk.position.set(wd.x * 0.84, baseY, wd.z);
-        const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.042, 0.56, 8), sMat);
-        regXMesh(rod, cornerKey, 20); sk.add(rod);
-        for (let ci = -2; ci <= 2; ci++) {
-          const coil = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.016, 6, 12), sMat);
-          coil.rotation.x = Math.PI / 2 + 0.14;
-          coil.position.y = ci * 0.085;
-          coil.renderOrder = 20; sk.add(coil);
-        }
-        xrayGroup.add(sk);
-        xraySuspList.push({ mesh: sk, mat: sMat, baseY, partKey: cornerKey, wheelIdx: wi, wd });
-      }
-      xrayParts._suspList = xraySuspList;
+      // 6. Sculpted Coilover Shock Struts & Brakes are mounted directly on the real wheel assemblies (1:1 angle & alignment!)
+      xrayParts._suspList = [];
       xrayParts._brakeList = [];
     }
 
@@ -3710,7 +3688,34 @@ Object.assign(KK.VehicleBuilder, {
       if (!spec.isTracked && Math.abs(initTireScale - 1.0) > 0.002) {
         camberPivot.scale.set(0.90 + 0.10 * initTireScale, initTireScale, initTireScale);
       }
-      const strutMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.068, 1.0, 8), matSpring);
+      // Sculpted Coilover Shock Strut (Damper + Chrome Piston + 5 Helical Spring Coils) — angles 1:1 from shock tower to hub!
+      const strutMesh = new THREE.Group();
+      const strutBody = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.54, 8), matMetal);
+      strutBody.position.y = -0.22;
+      strutMesh.add(strutBody);
+      const strutRod = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.56, 8), matChrome);
+      strutRod.position.y = 0.22;
+      strutMesh.add(strutRod);
+      const springCoils = [];
+      for (let ci = -2; ci <= 2; ci++) {
+        const coil = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.016, 6, 12), matSpring);
+        coil.rotation.x = Math.PI / 2 + 0.14;
+        coil.position.y = ci * 0.145;
+        strutMesh.add(coil);
+        springCoils.push(coil);
+      }
+      if (!spec.isTracked && xrayParts._suspList) {
+        const cornerKey = (wDef.z >= 0) ? (wDef.x < 0 ? "shockFL" : "shockFR") : (wDef.x < 0 ? "shockRL" : "shockRR");
+        const sMat = makeXrayMat(0x2de08b, 0.92);
+        strutBody.userData.xrayPart = cornerKey;
+        for (let ci = 0; ci < springCoils.length; ci++) springCoils[ci].userData.xrayPart = cornerKey;
+        xrayParts._suspList.push({
+          partKey: cornerKey,
+          mat: sMat,
+          meshes: [strutBody, strutRod, ...springCoils],
+          origMats: [matMetal, matChrome, ...springCoils.map(() => matSpring)]
+        });
+      }
       const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 1.0), matMetal);
       if (isStaticProp) {
         strutMesh.visible = false;
@@ -4134,6 +4139,17 @@ Object.assign(KK.VehicleBuilder, {
               if (bit.realCaliper) bit.realCaliper.visible = !isXray;
             }
           }
+          if (xrayParts._suspList) {
+            for (let si = 0; si < xrayParts._suspList.length; si++) {
+              const sit = xrayParts._suspList[si];
+              if (!sit || !sit.meshes) continue;
+              for (let mi = 0; mi < sit.meshes.length; mi++) {
+                const m = sit.meshes[mi];
+                m.material = isXray ? sit.mat : sit.origMats[mi];
+                m.renderOrder = isXray ? 20 : 0;
+              }
+            }
+          }
           const applyGhost = (matList, ghostOpacity) => {
             for (let i = 0; i < matList.length; i++) {
               const sm = matList[i];
@@ -4184,15 +4200,6 @@ Object.assign(KK.VehicleBuilder, {
               const it = xrayParts._suspList[si];
               const sHp = (xh[it.partKey] !== undefined) ? xh[it.partKey] : (xh.shocksAvg !== undefined ? xh.shocksAvg : 100);
               setXCol(it.mat, hColor(sHp), sHp <= 10 ? 0.72 : 0.42);
-              const wd = it.wd || (spec.wheels && spec.wheels[si]);
-              const suspY = (wOffs[si] !== undefined) ? wOffs[si] : -(spec.restLength || 0.35) * 0.45;
-              if (wd) {
-                const sSign = wd.x < 0 ? -1 : 1;
-                const hubY = (wd.y || 0.25) + suspY;
-                const topY = (wd.y || 0.25) + 0.46 + chassisLiftY;
-                it.mesh.position.set((wd.x + sSign * effOffXXray) * 0.84, (hubY + topY) * 0.5, wd.z);
-                it.mesh.scale.y = Math.max(0.45, Math.min(1.45, Math.abs(topY - hubY) / 0.56));
-              }
             }
           }
           if (xrayParts._brakeList) {
