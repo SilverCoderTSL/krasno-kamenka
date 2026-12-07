@@ -2944,12 +2944,12 @@ Object.assign(KK.VehicleBuilder, {
         centerBeam.position.set(0, beamY, bbZ + 0.02);
         bullbarGroup.add(centerBeam);
 
-        // Swept armored outer bumper wings (wrapping slightly back along corners)
+        // Swept armored outer bumper wings (wrapping back cleanly around front corners)
         const wingW = Math.max(0.18, halfW - hlInnerX);
         for (const sx of [-1, 1]) {
           const wing = new THREE.Mesh(new THREE.BoxGeometry(wingW + 0.06, beamH, 0.15), matBbBody);
           wing.position.set(sx * (hlInnerX + wingW * 0.48), beamY, bbZ - 0.03);
-          wing.rotation.y = -sx * 0.22;
+          wing.rotation.y = sx * 0.22;
           bullbarGroup.add(wing);
 
           // Heavy vertical armored ram-stanchions with rubber push pads (strictly inside headlights!)
@@ -2973,7 +2973,7 @@ Object.assign(KK.VehicleBuilder, {
           const hlSpan = Math.max(0.14, hlOuterX - hlInnerX);
           const topWing = new THREE.Mesh(new THREE.BoxGeometry(hlSpan + 0.04, 0.042, 0.055), matBbBody);
           topWing.position.set(sx * (hlInnerX + hlSpan * 0.5), topBarY, bbZ - 0.01);
-          topWing.rotation.y = -sx * 0.14;
+          topWing.rotation.y = sx * 0.14;
           bullbarGroup.add(topWing);
 
           const outerPost = new THREE.Mesh(new THREE.BoxGeometry(0.045, guardH + 0.04, 0.055), matBbBody);
@@ -2989,10 +2989,10 @@ Object.assign(KK.VehicleBuilder, {
         cMid.position.set(0, beamY + guardH * 0.48, bbZ + 0.05);
         bullbarGroup.add(cMid);
 
-        // Heavy sloped under-bumper steel skid plate
+        // Heavy sloped under-bumper steel skid plate (angles up into bumper, tucks back under axle)
         const skid = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 1.9, 0.035, 0.34), matBbAccent);
         skid.position.set(0, Math.max(0.16, beamY - 0.13), bbZ - 0.08);
-        skid.rotation.x = 0.48;
+        skid.rotation.x = -0.48;
         bullbarGroup.add(skid);
       } else {
         // --- MODERN STANDARD / SAFARI TUBULAR BULLBAR & SKID PLATE ---
@@ -3007,10 +3007,10 @@ Object.assign(KK.VehicleBuilder, {
         fairSlot.position.set(0, beamY, bbZ + 0.088);
         bullbarGroup.add(fairSlot);
 
-        // Brushed aluminum angled front skid/bash plate
+        // Brushed aluminum angled front skid/bash plate (angles up into bumper, tucks cleanly under nose)
         const skid = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 1.75, 0.028, 0.30), matBbAccent);
         skid.position.set(0, Math.max(0.14, beamY - 0.11), bbZ - 0.07);
-        skid.rotation.x = 0.52;
+        skid.rotation.x = -0.52;
         bullbarGroup.add(skid);
 
         // Swept lower bumper wings + twin red recovery hooks
@@ -3018,7 +3018,7 @@ Object.assign(KK.VehicleBuilder, {
         for (const sx of [-1, 1]) {
           const wing = new THREE.Mesh(new THREE.BoxGeometry(wingW + 0.04, beamH * 0.78, 0.12), matBbBody);
           wing.position.set(sx * (hlInnerX + wingW * 0.46), beamY, bbZ - 0.035);
-          wing.rotation.y = -sx * 0.24;
+          wing.rotation.y = sx * 0.24;
           bullbarGroup.add(wing);
 
           const hook = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.010, 6, 10), matBbTow);
