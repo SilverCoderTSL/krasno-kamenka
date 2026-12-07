@@ -920,6 +920,7 @@ KK.Game = class Game {
     try { hasCustomPerf = !!localStorage.getItem("kk_perf_opts_v1"); } catch (_) {}
     let hasSavedGfx = false;
     try { hasSavedGfx = !!localStorage.getItem("kk_gfx_preset"); } catch (_) {}
+    this._userChoseGfx = !!(hasSavedGfx || hasCustomPerf);
     if (!hasCustomPerf && !hasSavedGfx && (KK.IS_INTEGRATED_GPU || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4))) {
       this.gfxPreset = "low";
     }

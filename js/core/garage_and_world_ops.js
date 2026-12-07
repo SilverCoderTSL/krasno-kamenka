@@ -278,6 +278,38 @@ Object.assign(KK.Game.prototype, {
     if (!skipSave) this._saveProgress();
   },
 
+  setLicensePlate(text, style, skipSave = false) {
+    if (!this.vehicle || !this.vehicle.vState) return;
+    const vs = this.vehicle.vState;
+    if (text !== undefined && text !== null) {
+      const clean = String(text).replace(/[^a-zA-Z0-9 \-_.]/g, "").toUpperCase().slice(0, 9);
+      vs.customPlate = clean.trim() ? clean : "";
+    }
+    if (style !== undefined && style !== null) {
+      vs.plateStyle = ["white", "black", "gold", "red", "green"].includes(style) ? style : "white";
+    }
+    if (this.vehicleRig && this.vehicleRig.setLicensePlate) {
+      this.vehicleRig.setLicensePlate(vs.customPlate, vs.plateStyle);
+    }
+    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) {
+      KK.GarageBlueprint.refreshRigVisuals(vs, false);
+    }
+    if (!skipSave) this._saveProgress();
+  },
+
+  resetLicensePlate() {
+    if (!this.vehicle || !this.vehicle.vState) return;
+    this.vehicle.vState.customPlate = "";
+    this.vehicle.vState.plateStyle = "white";
+    this.setLicensePlate("", "white", false);
+    const inp = document.getElementById("cos-plate-input");
+    if (inp) inp.value = "";
+    document.querySelectorAll(".plate-style-chip").forEach((b) => {
+      b.classList.toggle("active", b.dataset.pstyle === "white");
+    });
+    if (this.ui) this.ui.toast("License plate restored to factory!");
+  },
+
   setRimStyle(rimId) {
     if (!KK.RIM_STYLES || !KK.RIM_STYLES[rimId] || !this.vehicle || !this.vehicle.vState) return;
     this.vehicle.vState.rimStyle = rimId;
@@ -2719,6 +2751,8 @@ Object.assign(KK.Game.prototype, {
 
   togglePerfOpt(key) {
     if (!this.perfOpts || !(key in this.perfOpts)) return;
+    this._userChoseGfx = true;
+    this._lowFpsSec = 0; this._autoPerfApplied = false; this._autoPerfStage2 = false;
     this.perfOpts[key] = !this.perfOpts[key];
     this._savePerfOpts();
     this._applyPerfOpts(false);
@@ -2731,6 +2765,8 @@ Object.assign(KK.Game.prototype, {
 
   setResolutionScale(scale) {
     const s = Math.max(0.5, Math.min(2.0, Number(scale) || 1.0));
+    this._userChoseGfx = true;
+    this._lowFpsSec = 0; this._autoPerfApplied = false; this._autoPerfStage2 = false;
     if (!this.perfOpts) this.perfOpts = { resScale: s, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true, ambience: true };
     else this.perfOpts.resScale = s;
     this._savePerfOpts();
@@ -2741,6 +2777,10 @@ Object.assign(KK.Game.prototype, {
   setGraphicsPreset(preset, silent = false) {
     const p = ["potato", "low", "med", "high"].includes(preset) ? preset : "high";
     this.gfxPreset = p;
+    if (!silent) {
+      this._userChoseGfx = true;
+      this._lowFpsSec = 0; this._autoPerfApplied = false; this._autoPerfStage2 = false;
+    }
     try { localStorage.setItem("kk_gfx_preset", p); } catch (e) {}
 
     if (p === "potato") {

@@ -5,7 +5,7 @@ window.KK = window.KK || {};
 
 Object.assign(KK.Game.prototype, {
   _spawnRemoteVisuals(rp) {
-    const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.paintFinish) fakeState.paintFinish = rp.paintFinish; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle;
+    const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.paintFinish) fakeState.paintFinish = rp.paintFinish; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle; if (rp.customPlate) fakeState.customPlate = rp.customPlate; if (rp.plateStyle) fakeState.plateStyle = rp.plateStyle;
     rp.rig = KK.VehicleBuilder.buildVehicle(rp.vehicleId, fakeState, false);
     rp.rig.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
     const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4"); tag.position.set(0, 3.1, 0); rp.rig.root.add(tag);
@@ -18,7 +18,7 @@ Object.assign(KK.Game.prototype, {
 
   _rebuildRemoteRig(rp) {
     if (rp.rig) { this.scene.remove(rp.rig.root); this._disposeObject3D(rp.rig.root); }
-    const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.paintFinish) fakeState.paintFinish = rp.paintFinish; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle;
+    const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.paintFinish) fakeState.paintFinish = rp.paintFinish; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle; if (rp.customPlate) fakeState.customPlate = rp.customPlate; if (rp.plateStyle) fakeState.plateStyle = rp.plateStyle;
     rp.rig = KK.VehicleBuilder.buildVehicle(rp.vehicleId, fakeState, false);
     const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4"); tag.position.set(0, 3.1, 0); rp.rig.root.add(tag);
     this.scene.add(rp.rig.root);
@@ -2114,6 +2114,9 @@ Object.assign(KK.Game.prototype, {
           if (rp.paintFinish && rp.rig.paintFinish !== rp.paintFinish && rp.rig.applyPaintFinish) {
             rp.rig.applyPaintFinish(rp.paintFinish);
           }
+          if (rp.rig.setLicensePlate) {
+            rp.rig.setLicensePlate(rp.customPlate || "", rp.plateStyle || "white");
+          }
           rp.rig.updateVisuals(dt, {
           wheelOffsets: rp.wheelOffsets, wheelSpins: rp.wheelSpins, blownTires: rp.blownTires, steerAngle: rp.steerAngle,
           camberDeg: rp.camberDeg, toeDeg: 0, headlights: rp.headlights, glassHp: rp.glassHp !== undefined ? rp.glassHp : 100, lightbar: rp.lightbar, hasLightbar: rp.hasLightbar, headlightL: rp.headlightL, headlightR: rp.headlightR, wipersOn: rp.wipersOn, inCockpitCam: false, isEmpty: !!(rp.onFoot || rp.plane || rp.boat || rp.ridingWithPeerId || rp.ridingPlanePeerId), hasPassenger: rpPasCnt > 0, passengerCount: rpPasCnt, hasBtrTurret: !!rp.hasBtrTurret, turretYaw: rp.turretYaw || 0, gunPitch: rp.gunPitch || 0, rwsYaw: rp.rwsYaw !== undefined ? rp.rwsYaw : (rp.turretYaw || 0), rwsPitch: rp.rwsPitch || 0, autoBarrelHeat: rp.autoBarrelHeat || 0, t72Upgrades: { sturmKit: false }, isSchreckensfurst: rp.vehicleId === "pzkpfw_140a4",
@@ -2331,33 +2334,34 @@ Object.assign(KK.Game.prototype, {
         hurricaneEffect: hEff
       });
     }
-    // Rolling FPS monitor for weaker/iGPU PCs: keep sustained FPS >= 45 by relaxing shadow/res/LOD automatically!
+    // Rolling FPS monitor: only gently assists first-time sessions where user has NOT explicitly chosen a graphics preset
     if (dt > 0.002) {
       this._fpsSmooth = this._fpsSmooth * 0.94 + (1.0 / dt) * 0.06;
-      if (this._fpsSmooth < 42) {
-        this._lowFpsSec = (this._lowFpsSec || 0) + dt;
-        if (!this._autoPerfApplied && this._lowFpsSec > 3.5) {
-          this._autoPerfApplied = true;
-          KK.LOW_END_LOD = true;
-          if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow && this.weather.sunLight.shadow.mapSize.width > 1024) {
-            this.weather.sunLight.shadow.mapSize.set(1024, 1024);
-            if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
+      if (!this._userChoseGfx) {
+        if (this._fpsSmooth < 28) {
+          this._lowFpsSec = (this._lowFpsSec || 0) + dt;
+          if (!this._autoPerfApplied && this._lowFpsSec > 6.0) {
+            this._autoPerfApplied = true;
+            if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow && this.weather.sunLight.shadow.mapSize.width > 1024) {
+              this.weather.sunLight.shadow.mapSize.set(1024, 1024);
+              if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
+            }
+            this._shadowStride = Math.max(this._shadowStride || 1, 2);
+            if (this.renderer && this.renderer.getPixelRatio() > 0.85) {
+              this.renderer.setPixelRatio(0.85);
+            }
+          } else if (this._autoPerfApplied && !this._autoPerfStage2 && this._lowFpsSec > 12.0 && this._fpsSmooth < 20) {
+            this._autoPerfStage2 = true;
+            KK.LOW_END_LOD = true;
+            if (this.renderer) {
+              this.renderer.shadowMap.enabled = false;
+              if (this.renderer.getPixelRatio() > 0.75) this.renderer.setPixelRatio(0.75);
+            }
+            if (this.particles && this.particles.setQuality) this.particles.setQuality("low");
           }
-          this._shadowStride = Math.max(this._shadowStride || 1, 2);
-          if (this.renderer && this.renderer.getPixelRatio() > 0.80) {
-            this.renderer.setPixelRatio(0.80);
-          }
-          if (KK.CHUNK_RADIUS > 2) KK.CHUNK_RADIUS = 2;
-        } else if (this._autoPerfApplied && !this._autoPerfStage2 && this._lowFpsSec > 7.5 && this._fpsSmooth < 38) {
-          this._autoPerfStage2 = true;
-          if (this.renderer) {
-            this.renderer.shadowMap.enabled = false;
-            if (this.renderer.getPixelRatio() > 0.72) this.renderer.setPixelRatio(0.72);
-          }
-          if (this.particles && this.particles.setQuality) this.particles.setQuality("low");
+        } else {
+          this._lowFpsSec = Math.max(0, (this._lowFpsSec || 0) - dt * 0.5);
         }
-      } else {
-        this._lowFpsSec = Math.max(0, (this._lowFpsSec || 0) - dt * 0.5);
       }
     }
 

@@ -1238,6 +1238,31 @@ KK.GarageBlueprint = {
 
           <div class="cos-card">
             <div class="cos-card-title">
+              <span>🪪 CUSTOM LICENSE PLATE</span>
+              <button class="btn small" onclick="window.__GAME__.resetLicensePlate()">↺ FACTORY</button>
+            </div>
+            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+              <input id="cos-plate-input" type="text" maxlength="9"
+                value="${(vs.customPlate || "").replace(/"/g, "&quot;")}"
+                placeholder="${(g.vehicleRig && g.vehicleRig.defaultPlateText) ? g.vehicleRig.defaultPlateText : "KK-452"}"
+                onkeydown="event.stopPropagation()" onkeyup="event.stopPropagation()"
+                oninput="window.__GAME__.setLicensePlate(this.value, undefined, true)"
+                onchange="window.__GAME__.setLicensePlate(this.value, undefined, false)"
+                style="flex:1;background:#10151c;color:#f2f6fb;border:1px solid #304254;border-radius:6px;padding:6px 10px;font-family:monospace;font-weight:700;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;outline:none;" />
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;">
+              ${[
+                { id: "white", label: "CLASSIC", bg: "#f2f4f7", fg: "#111418" },
+                { id: "black", label: "BLACKOUT", bg: "#14171d", fg: "#f4f7fb" },
+                { id: "gold",  label: "VIP GOLD", bg: "#e8c452", fg: "#16120a" },
+                { id: "red",   label: "DIPLOMAT", bg: "#b51d29", fg: "#ffffff" },
+                { id: "green", label: "MILITARY", bg: "#293b26", fg: "#e8eee2" }
+              ].map((ps) => `<button class="rim-chip plate-style-chip ${(vs.plateStyle || "white") === ps.id ? "active" : ""}" data-pstyle="${ps.id}" onclick="window.__GAME__.setLicensePlate(undefined, '${ps.id}', false); this.parentNode.querySelectorAll('.plate-style-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active');" style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:${ps.bg};border:1px solid rgba(255,255,255,0.35);display:inline-block;"></span>${ps.label}</button>`).join("")}
+            </div>
+          </div>
+
+          <div class="cos-card">
+            <div class="cos-card-title">
               <span>📏 LIVE STANCE &amp; FITMENT</span>
               <button class="btn small" onclick="window.__GAME__.resetSuspensionDefaults()">↺ FACTORY</button>
             </div>

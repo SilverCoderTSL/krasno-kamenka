@@ -424,17 +424,32 @@ Object.assign(KK.VehicleBuilder, {
     return spr;
   },
 
-  createPlateTexture(plateText) {
+  createPlateTexture(plateText, plateStyle = "white") {
     const cv = document.createElement("canvas");
-    cv.width = 160; cv.height = 48;
+    cv.width = 256; cv.height = 72;
     const ctx = cv.getContext("2d");
-    ctx.fillStyle = "#f2f4f7"; ctx.fillRect(0, 0, 160, 48);
-    ctx.strokeStyle = "#182026"; ctx.lineWidth = 5; ctx.strokeRect(2, 2, 156, 44);
-    ctx.fillStyle = "#184e9e"; ctx.fillRect(4, 4, 22, 40);
-    ctx.fillStyle = "#ffffff"; ctx.font = "bold 11px monospace"; ctx.fillText("KK", 8, 28);
-    ctx.fillStyle = "#111418"; ctx.font = "bold 24px monospace"; ctx.textAlign = "center";
-    ctx.fillText(plateText, 92, 32);
-    return new THREE.CanvasTexture(cv);
+    const styles = {
+      white: { bg: "#f2f4f7", border: "#182026", band: "#184e9e", bandTxt: "#ffffff", txt: "#111418" },
+      black: { bg: "#14171d", border: "#3c4452", band: "#252b36", bandTxt: "#d8dee8", txt: "#f4f7fb" },
+      gold:  { bg: "#e8c452", border: "#3d2d08", band: "#1b160c", bandTxt: "#f5d76e", txt: "#16120a" },
+      red:   { bg: "#b51d29", border: "#f2f4f7", band: "#780e17", bandTxt: "#ffffff", txt: "#ffffff" },
+      green: { bg: "#293b26", border: "#131c12", band: "#1a2618", bandTxt: "#cfd8c8", txt: "#e8eee2" }
+    };
+    const st = styles[plateStyle] || styles.white;
+    const raw = String(plateText || "KK-452").trim().toUpperCase().slice(0, 9) || "KK-452";
+    ctx.fillStyle = st.bg; ctx.fillRect(0, 0, 256, 72);
+    ctx.strokeStyle = st.border; ctx.lineWidth = 7; ctx.strokeRect(3.5, 3.5, 249, 65);
+    ctx.fillStyle = st.band; ctx.fillRect(6, 6, 34, 60);
+    ctx.fillStyle = st.bandTxt; ctx.font = "bold 16px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText("KK", 23, 38);
+    ctx.fillStyle = st.txt;
+    const fontSize = raw.length <= 6 ? 38 : (raw.length === 7 ? 34 : (raw.length === 8 ? 30 : 27));
+    ctx.font = `bold ${fontSize}px monospace`;
+    ctx.textAlign = "center"; ctx.textBaseline = "middle";
+    ctx.fillText(raw, 145, 39, 204);
+    const tex = new THREE.CanvasTexture(cv);
+    tex.anisotropy = 4;
+    return tex;
   },
 
   // Builds a custom faceted stealth-polyhedral 3D armor hull/turret from vertices & quad/tri faces
@@ -2588,8 +2603,11 @@ Object.assign(KK.VehicleBuilder, {
     chassis.add(blGroundGlow);
 
     // License plates (raycast-verified clearances across all vehicles + polygonOffset against distant z-fighting)
+    const defaultPlateText = plateText;
+    const activePlateText = (vState && vState.customPlate && String(vState.customPlate).trim()) ? String(vState.customPlate).trim() : defaultPlateText;
+    const activePlateStyle = (vState && vState.plateStyle) ? vState.plateStyle : "white";
     const plateMat = new THREE.MeshBasicMaterial({
-      map: this.createPlateTexture(plateText),
+      map: this.createPlateTexture(activePlateText, activePlateStyle),
       polygonOffset: true,
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2
@@ -4068,6 +4086,19 @@ Object.assign(KK.VehicleBuilder, {
       snorkelGroup, bullbarGroup, lightbarGroup, spotL, spotR, ledSpot, remoteHeadLight, hlGlows, ledGlow, flameMesh,
       hoodOpenTarget: 0, hoodOpenCurrent: 0, baseColor: basePaintColor, _baseRimColor: matRim.color.clone(),
       paintFinish: (vState && vState.paintFinish) ? vState.paintFinish : "gloss",
+      defaultPlateText,
+      plateText: activePlateText,
+      plateStyle: activePlateStyle,
+      setLicensePlate(customText, style) {
+        const nextText = (customText && String(customText).trim()) ? String(customText).trim().toUpperCase().slice(0, 9) : defaultPlateText;
+        const nextStyle = (style && ["white", "black", "gold", "red", "green"].includes(style)) ? style : (this.plateStyle || "white");
+        if (nextText === this.plateText && nextStyle === this.plateStyle) return;
+        this.plateText = nextText;
+        this.plateStyle = nextStyle;
+        if (plateMat.map && plateMat.map.dispose) plateMat.map.dispose();
+        plateMat.map = KK.VehicleBuilder.createPlateTexture(nextText, nextStyle);
+        plateMat.needsUpdate = true;
+      },
       _paintBaseRoughness: matPaint.roughness,
       _paintBaseClearcoat: matPaint.clearcoat || 0,
 
@@ -4144,6 +4175,7 @@ Object.assign(KK.VehicleBuilder, {
         matPaint.color.copy(this.baseColor);
         matRim.color.set(state.rimColor || defaultRimHex);
         matBrake.color.set(state.caliperColor || defaultBrakeHex);
+        if (this.setLicensePlate) this.setLicensePlate(state.customPlate, state.plateStyle || "white");
         if (state.paintFinish) this.applyPaintFinish(state.paintFinish);
         else if (this.paintFinish) this.applyPaintFinish(this.paintFinish);
         const stw = state.stowedUpgrades || {};

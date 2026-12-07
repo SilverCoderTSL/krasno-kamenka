@@ -1346,7 +1346,7 @@ KK.LanNetwork = class LanNetwork {
         tqx: pkt.qx || 0, tqy: pkt.qy || 0, tqz: pkt.qz || 0, tqw: pkt.qw || 1,
         _rxTime: performance.now(), _planeRxTime: pkt.plane ? performance.now() : 0,
         _predX: pkt.x || 0, _predY: pkt.y || 5, _predZ: pkt.z || 0,
-        vehicleId: pkt.vid || "uaz452", paintColor: pkt.col || "#5b6d5b", paintFinish: pkt.pf || "gloss", rimStyle: pkt.rim || "", glassHp: typeof pkt.gl === "number" ? pkt.gl : 100,
+        vehicleId: pkt.vid || "uaz452", paintColor: pkt.col || "#5b6d5b", paintFinish: pkt.pf || "gloss", rimStyle: pkt.rim || "", customPlate: pkt.pl || "", plateStyle: pkt.pls || "white", glassHp: typeof pkt.gl === "number" ? pkt.gl : 100,
         onFoot: !!pkt.foot, footX: pkt.fx || 0, footY: pkt.fy || 5, footZ: pkt.fz || 0, footYaw: pkt.fyaw || 0,
         charProfile: pkt.cp || null, eqWeapon: pkt.ew || null, footReloadFrac: pkt.fr || 0, footBoltFrac: pkt.fb || 0, footAiming: !!pkt.fa, footAimPitch: pkt.fp || 0, footEmote: pkt.em || null, parachuting: !!pkt.pa, chuteOpen: !!pkt.po, wantedStars: pkt.wst || 0, playerHp: pkt.php !== undefined ? pkt.php : 100, bounty: pkt.bnt || 0, playerDead: (pkt.rag === 1), isRagdoll: !!pkt.rag,
         wheelOffsets: pkt.wo || [], wheelSpins: pkt.ws || [], blownTires: pkt.bt || [], steerAngle: pkt.st || 0,
@@ -1384,6 +1384,8 @@ KK.LanNetwork = class LanNetwork {
       if (typeof pkt.gl === "number") entry.glassHp = pkt.gl;
       if (pkt.col) entry.paintColor = pkt.col;
       if (pkt.pf) entry.paintFinish = pkt.pf;
+      if (pkt.pl !== undefined) entry.customPlate = pkt.pl || "";
+      if (pkt.pls) entry.plateStyle = pkt.pls;
       entry.onFoot = !!pkt.foot;
       if (pkt.fx !== undefined) { entry.footX = pkt.fx; entry.footY = pkt.fy; entry.footZ = pkt.fz; entry.footYaw = pkt.fyaw || 0; }
       else if (pkt.x !== undefined && !entry.onFoot) { entry.footX = pkt.x; entry.footY = pkt.y; entry.footZ = pkt.z; }
@@ -1489,6 +1491,8 @@ KK.LanNetwork = class LanNetwork {
       pkt.col = vehicle.vState.paintColor;
       if (vehicle.vState.paintFinish) pkt.pf = vehicle.vState.paintFinish;
       if (vehicle.vState.rimStyle) pkt.rim = vehicle.vState.rimStyle;
+      if (vehicle.vState.customPlate) pkt.pl = vehicle.vState.customPlate;
+      if (vehicle.vState.plateStyle && vehicle.vState.plateStyle !== "white") pkt.pls = vehicle.vState.plateStyle;
       pkt.eid = vehicle.vState.engineId;
       pkt.gl = vehicle.vState.health.glass !== undefined ? Math.round(vehicle.vState.health.glass) : 100;
       pkt.hll = Math.round(vehicle.vState.health.headlightL ?? 100);
@@ -1511,13 +1515,15 @@ KK.LanNetwork = class LanNetwork {
         if (combatSync?.charProfile) pkt.cp = combatSync.charProfile;
       }
     } else {
-      const sig = `${vehicle.vState.vehicleId}|${vehicle.vState.paintColor}|${vehicle.vState.paintFinish || "gloss"}|${vehicle.vState.rimStyle || ""}`;
+      const sig = `${vehicle.vState.vehicleId}|${vehicle.vState.paintColor}|${vehicle.vState.paintFinish || "gloss"}|${vehicle.vState.rimStyle || ""}|${vehicle.vState.customPlate || ""}|${vehicle.vState.plateStyle || "white"}`;
       if (sig !== this._lastStaticSig) {
         this._lastStaticSig = sig;
         pkt.vid = vehicle.vState.vehicleId;
         pkt.col = vehicle.vState.paintColor;
         pkt.pf = vehicle.vState.paintFinish || "gloss";
         pkt.rim = vehicle.vState.rimStyle || "";
+        pkt.pl = vehicle.vState.customPlate || "";
+        pkt.pls = vehicle.vState.plateStyle || "white";
       }
     }
 
