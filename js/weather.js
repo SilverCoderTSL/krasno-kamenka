@@ -31,15 +31,15 @@ KK.WeatherSystem = class WeatherSystem {
     this.sunLight.castShadow = true;
     this.sunLight.shadow.mapSize.width = 2048;
     this.sunLight.shadow.mapSize.height = 2048;
-    this.sunLight.shadow.camera.near = 2;
-    this.sunLight.shadow.camera.far = 340;
-    const d = 68;
+    this.sunLight.shadow.camera.near = 24;
+    this.sunLight.shadow.camera.far = 260;
+    const d = 54;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.00025;
-    this.sunLight.shadow.normalBias = 0.035;
+    this.sunLight.shadow.bias = -0.00035;
+    this.sunLight.shadow.normalBias = 0.05;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
     // Reusable scratch vectors for zero-GC world-space texel grid snapping (eliminates shadow swimming & jitter!)
@@ -239,26 +239,31 @@ KK.WeatherSystem = class WeatherSystem {
 
     const originX = (stormMods && typeof stormMods.originX === "number") ? stormMods.originX : 0;
     const originZ = (stormMods && typeof stormMods.originZ === "number") ? stormMods.originZ : 0;
-    this._focusWorld.set(focusLocalPos.x + originX, focusLocalPos.y, focusLocalPos.z + originZ);
+    const skipShadowPos = !!(stormMods && stormMods.skipShadowPosUpdate);
+    if (!skipShadowPos) {
+      this._focusWorld.set(focusLocalPos.x + originX, focusLocalPos.y, focusLocalPos.z + originZ);
 
-    const shadowW = (this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left) || 136;
-    const mapRes = (this.sunLight.shadow.mapSize && this.sunLight.shadow.mapSize.width) || 2048;
-    const texelSize = shadowW / mapRes;
-    const uProj = Math.round(this._focusWorld.dot(this._sunRight) / texelSize) * texelSize;
-    const vProj = Math.round(this._focusWorld.dot(this._sunUp) / texelSize) * texelSize;
-    const wProj = this._focusWorld.dot(this._sunDir);
+      const shadowW = (this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left) || 108;
+      const mapRes = (this.sunLight.shadow.mapSize && this.sunLight.shadow.mapSize.width) || 2048;
+      const texelSize = shadowW / mapRes;
+      const uProj = Math.floor(this._focusWorld.dot(this._sunRight) / texelSize + 0.5) * texelSize;
+      const vProj = Math.floor(this._focusWorld.dot(this._sunUp) / texelSize + 0.5) * texelSize;
+      // Quantize depth axis too (2m steps) so suspension bounce & driving don't swim shadow depth-buffer values!
+      const wProj = Math.floor(this._focusWorld.dot(this._sunDir) / 2.0 + 0.5) * 2.0;
 
-    const snapX = (this._sunRight.x * uProj + this._sunUp.x * vProj + this._sunDir.x * wProj) - originX;
-    const snapY = (this._sunRight.y * uProj + this._sunUp.y * vProj + this._sunDir.y * wProj);
-    const snapZ = (this._sunRight.z * uProj + this._sunUp.z * vProj + this._sunDir.z * wProj) - originZ;
+      const snapX = (this._sunRight.x * uProj + this._sunUp.x * vProj + this._sunDir.x * wProj) - originX;
+      const snapY = (this._sunRight.y * uProj + this._sunUp.y * vProj + this._sunDir.y * wProj);
+      const snapZ = (this._sunRight.z * uProj + this._sunUp.z * vProj + this._sunDir.z * wProj) - originZ;
 
-    this.sunLight.target.position.set(snapX, snapY, snapZ);
-    this.sunLight.position.set(
-      snapX + this._sunDir.x * orbitDist,
-      snapY + this._sunDir.y * orbitDist,
-      snapZ + this._sunDir.z * orbitDist
-    );
-    this.sunLight.target.updateMatrixWorld();
+      this.sunLight.target.position.set(snapX, snapY, snapZ);
+      this.sunLight.position.set(
+        snapX + this._sunDir.x * orbitDist,
+        snapY + this._sunDir.y * orbitDist,
+        snapZ + this._sunDir.z * orbitDist
+      );
+      this.sunLight.target.updateMatrixWorld();
+      this.sunLight.updateMatrixWorld();
+    }
 
     const skyBlocked = !inEye && (this.weather === "storm" || this.weather === "fog" || effHurr > 0.35);
     this.sunOrb.position.set(focusLocalPos.x + sunX * 400, focusLocalPos.y + sunY * 400, focusLocalPos.z + sunZ * 400);

@@ -2737,19 +2737,19 @@ Object.assign(KK.Game.prototype, {
     if (p === "potato") {
       KK.LOW_END_LOD = true;
       Object.assign(this.perfOpts, { resScale: 0.65, shadows: false, weatherFx: false, cityDetail: false, fxTrails: false, screenShake: false });
-      this._shadowStride = 6;
+      this._shadowStride = 2;
       KK.CHUNK_RADIUS = 1;
       this.particles.setQuality("low");
     } else if (p === "low") {
       KK.LOW_END_LOD = true;
       Object.assign(this.perfOpts, { resScale: 0.85, shadows: false, weatherFx: true, cityDetail: true, fxTrails: false, screenShake: true });
-      this._shadowStride = 6;
+      this._shadowStride = 2;
       KK.CHUNK_RADIUS = 2;
       this.particles.setQuality("low");
     } else if (p === "med") {
       KK.LOW_END_LOD = false;
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
-      this._shadowStride = 2;
+      this._shadowStride = 1;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }

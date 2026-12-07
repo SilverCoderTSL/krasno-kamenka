@@ -1123,6 +1123,13 @@ Object.assign(KK.Game.prototype, {
     }, { x: this.cryptids.sirenhead.gx, z: this.cryptids.sirenhead.gz }, activeBoatNow ? { x: activeBoatNow.gx, z: activeBoatNow.gz } : null, !!(postPlaneNow && (postPlaneNow.agl || 0) > 85));
 
     const focusLocal = this.world.toLocal(focusGx, focusGy, focusGz, this._tmpFocusLocal);
+    const skipHighAltShadowPre = !!(postPlaneNow && (postPlaneNow.agl || 0) > 95);
+    let willUpdateShadow = false;
+    if (this.renderer && this.renderer.shadowMap && this.renderer.shadowMap.enabled && !skipHighAltShadowPre) {
+      const stride = Math.max(1, this._shadowStride || 1);
+      this._shadowFrame = (this._shadowFrame + 1) % stride;
+      willUpdateShadow = (stride <= 1 || this._shadowFrame === 0);
+    }
     const stormMods = {
       hurricaneIntensity: hEff ? (hEff.intensity || 0) : 0,
       inEye: !!(hEff && hEff.inEye),
@@ -1132,7 +1139,8 @@ Object.assign(KK.Game.prototype, {
       airborne: inAviationNow,
       agl: postPlaneNow ? (postPlaneNow.agl || 0) : (ridingPlaneEntry ? Math.max(0, (ridingPlaneEntry.gy || 0) - (KK.SEA_LEVEL || -32)) : 0),
       originX: this.world ? (this.world.originX || 0) : 0,
-      originZ: this.world ? (this.world.originZ || 0) : 0
+      originZ: this.world ? (this.world.originZ || 0) : 0,
+      skipShadowPosUpdate: !willUpdateShadow
     };
     this.weather.update(dt, focusLocal, this.audio, stormMods);
     this.hazards.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.boats);
@@ -2229,7 +2237,12 @@ Object.assign(KK.Game.prototype, {
         this._lowFpsSec = (this._lowFpsSec || 0) + dt;
         if (this._lowFpsSec > 5.0) {
           this._autoPerfApplied = true;
-          this._shadowStride = Math.max(this._shadowStride || 3, 6);
+          // Prefer halving shadow resolution (4x cheaper) over high frame-skip stride that causes shadow stutter!
+          if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow && this.weather.sunLight.shadow.mapSize.width > 1024) {
+            this.weather.sunLight.shadow.mapSize.set(1024, 1024);
+            if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
+          }
+          this._shadowStride = Math.min(2, Math.max(this._shadowStride || 1, 2));
           if (this.renderer && this.renderer.getPixelRatio() > 0.85) {
             this.renderer.setPixelRatio(0.85);
           }
@@ -2244,14 +2257,9 @@ Object.assign(KK.Game.prototype, {
     }
     this._hudAccum += dt;
     if (this._hudAccum >= 0.05) { this._hudAccum = 0; this.ui.updateHUD(this); }
-    // Honor _shadowStride so low/med/auto-perf presets genuinely save GPU shadow-pass cost!
-    const skipHighAltShadow = !!(postPlaneNow && (postPlaneNow.agl || 0) > 95);
-    if (this.renderer.shadowMap.enabled && !skipHighAltShadow) {
-      const stride = Math.max(1, this._shadowStride || 1);
-      this._shadowFrame = (this._shadowFrame + 1) % stride;
-      if (stride <= 1 || this._shadowFrame === 0) {
-        this.renderer.shadowMap.needsUpdate = true;
-      }
+    // Keep shadowMap.needsUpdate strictly synchronized with weather.update()'s sunLight placement!
+    if (willUpdateShadow) {
+      this.renderer.shadowMap.needsUpdate = true;
     }
     if (!this._contextLost) {
       this.renderer.render(this.scene, this.camera);
