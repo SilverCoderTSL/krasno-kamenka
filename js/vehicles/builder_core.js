@@ -1527,6 +1527,7 @@ Object.assign(KK.VehicleBuilder, {
       const L = engLayout || this._getEngineLayout(spec);
       bellyY = Math.max(0.24, (L && L.axleY ? L.axleY : 0.32) + 0.08);
     }
+    chassis.userData._bellyY = bellyY;
 
     // Collect unique axle Z positions sorted rear -> front
     const axleZs = [];
@@ -3541,7 +3542,7 @@ Object.assign(KK.VehicleBuilder, {
     }
 
     // Detailed 3D Wheels
-    const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _yUp = new THREE.Vector3(0, 1, 0);
+    const _v1 = new THREE.Vector3(), _v2 = new THREE.Vector3(), _v3 = new THREE.Vector3(), _v4 = new THREE.Vector3(), _v5 = new THREE.Vector3(), _yUp = new THREE.Vector3(0, 1, 0), _zFwd = new THREE.Vector3(0, 0, 1);
     const wheelAssemblies = [];
     const mudTiresActive = !!(vState && vState.upgrades && vState.upgrades.mudTires && !(vState.stowedUpgrades && vState.stowedUpgrades.mudTires));
     const initTireScale = Math.max(0.75, Math.min(1.35, (vState && vState.tuning && typeof vState.tuning.tireSizeScale === "number") ? vState.tuning.tireSizeScale : 1.0));
@@ -4649,11 +4650,14 @@ Object.assign(KK.VehicleBuilder, {
           _v3.copy(_v1).sub(_v2).normalize();
           wa.strutMesh.quaternion.setFromUnitVectors(_yUp, _v3);
 
-          const armIn = _v4.set(sideSign * spec.bodyWidth * 0.25, 0.20 + chassisLiftY, wa.def.z);
-          const armOut = _v5.set(effWx * 0.92, wa.def.y + suspY, wa.def.z);
+          const armInY = (chassis.userData._bellyY !== undefined ? chassis.userData._bellyY : 0.24) + chassisLiftY;
+          const armIn = _v4.set(sideSign * spec.bodyWidth * 0.23, armInY, wa.def.z);
+          const armOut = _v5.set(effWx * 0.90, wa.def.y + suspY, wa.def.z);
           wa.armMesh.position.copy(armIn).add(armOut).multiplyScalar(0.5);
-          wa.armMesh.scale.set(1, 1, Math.max(0.15, armIn.distanceTo(armOut)));
-          wa.armMesh.lookAt(armOut);
+          const armLen = Math.max(0.15, armIn.distanceTo(armOut));
+          wa.armMesh.scale.set(1, 1, armLen);
+          _v3.copy(armOut).sub(armIn).divideScalar(armLen);
+          wa.armMesh.quaternion.setFromUnitVectors(_zFwd, _v3);
         }
 
         // Sync physical LED lightbar mesh on remote LAN cars!
