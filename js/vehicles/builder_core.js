@@ -3232,22 +3232,9 @@ Object.assign(KK.VehicleBuilder, {
         }
         xrayGroup.add(sk);
         xraySuspList.push({ mesh: sk, mat: sMat, baseY, partKey: cornerKey, wheelIdx: wi, wd });
-
-        const bMat = makeXrayMat(0x2de08b, 0.92);
-        const brkGrp = new THREE.Group();
-        brkGrp.position.set(wd.x * 0.92, hubY, wd.z);
-        const rotorR = Math.max(0.15, (spec.wheelRadius || 0.38) * 0.50);
-        const rotor = new THREE.Mesh(new THREE.CylinderGeometry(rotorR, rotorR, 0.07, 14), bMat);
-        rotor.rotation.z = Math.PI / 2;
-        regXMesh(rotor, "brakeSystem", 20); brkGrp.add(rotor);
-        const calip = new THREE.Mesh(new THREE.BoxGeometry(0.11, rotorR * 0.62, rotorR * 0.52), bMat);
-        calip.position.set(0, rotorR * 0.52, -rotorR * 0.54);
-        regXMesh(calip, "brakeSystem", 21); brkGrp.add(calip);
-        xrayGroup.add(brkGrp);
-        xrayBrakeList.push({ mesh: brkGrp, mat: bMat, wheelIdx: wi, wd });
       }
       xrayParts._suspList = xraySuspList;
-      xrayParts._brakeList = xrayBrakeList;
+      xrayParts._brakeList = [];
     }
 
     // Tracked Tank X-Ray: Left & Right Destroyable Track Runs
@@ -3637,6 +3624,7 @@ Object.assign(KK.VehicleBuilder, {
         rotorDisc.rotation.z = Math.PI / 2;
         rotorDisc.position.x = sideSign * (wWid * 0.22);
         spinGroup.add(rotorDisc);
+        camberPivot.userData._realRotor = rotorDisc;
 
         const rimStyle = (vState && vState.rimStyle) || (KK.getDefaultRimStyle ? KK.getDefaultRimStyle(vehicleId) : "sport5");
         const isDish   = (rimStyle === "oz_rally" || rimStyle === "soviet_dish" || rimStyle === "aero_disc" || rimStyle === "turbofan");
@@ -3698,6 +3686,26 @@ Object.assign(KK.VehicleBuilder, {
 
       const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.075, wRad * 0.26, wRad * 0.19), matBrake);
       caliper.position.set(sideSign * (wWid * 0.24), 0.04, wRad * 0.34); camberPivot.add(caliper);
+
+      if (!spec.isTracked && xrayParts._brakeList) {
+        const bMat = makeXrayMat(0x2de08b, 0.92);
+        const xrayBrkGrp = new THREE.Group();
+        xrayBrkGrp.visible = false;
+        const xRotor = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.44, wRad * 0.44, 0.044, 16), bMat);
+        xRotor.rotation.z = Math.PI / 2;
+        xRotor.position.x = sideSign * (wWid * 0.22);
+        regXMesh(xRotor, "brakeSystem", 20); xrayBrkGrp.add(xRotor);
+        const xCalip = new THREE.Mesh(new THREE.BoxGeometry(0.082, wRad * 0.28, wRad * 0.21), bMat);
+        xCalip.position.set(sideSign * (wWid * 0.24), 0.04, wRad * 0.34);
+        regXMesh(xCalip, "brakeSystem", 21); xrayBrkGrp.add(xCalip);
+        camberPivot.add(xrayBrkGrp);
+        xrayParts._brakeList.push({
+          grp: xrayBrkGrp,
+          mat: bMat,
+          realRotor: camberPivot.userData._realRotor || null,
+          realCaliper: caliper
+        });
+      }
 
       if (!spec.isTracked && Math.abs(initTireScale - 1.0) > 0.002) {
         camberPivot.scale.set(0.90 + 0.10 * initTireScale, initTireScale, initTireScale);
@@ -4118,6 +4126,14 @@ Object.assign(KK.VehicleBuilder, {
         if (isXray !== _wasXrayActive) {
           _wasXrayActive = isXray;
           for (let i = 0; i < staticEngMeshes.length; i++) staticEngMeshes[i].visible = !isXray;
+          if (xrayParts._brakeList) {
+            for (let bi = 0; bi < xrayParts._brakeList.length; bi++) {
+              const bit = xrayParts._brakeList[bi];
+              if (bit.grp) bit.grp.visible = isXray;
+              if (bit.realRotor) bit.realRotor.visible = !isXray;
+              if (bit.realCaliper) bit.realCaliper.visible = !isXray;
+            }
+          }
           const applyGhost = (matList, ghostOpacity) => {
             for (let i = 0; i < matList.length; i++) {
               const sm = matList[i];
@@ -4185,17 +4201,7 @@ Object.assign(KK.VehicleBuilder, {
             const bCol = hotBrk ? ((state.brakeHeat > 0.75) ? 0xff4d00 : 0xff7b1a) : hColor(bHp);
             const bEm  = hotBrk ? 0.85 : (bHp <= 10 ? 0.72 : 0.42);
             for (let bi = 0; bi < xrayParts._brakeList.length; bi++) {
-              const bit = xrayParts._brakeList[bi];
-              setXCol(bit.mat, bCol, bEm);
-              const wd = bit.wd || (spec.wheels && spec.wheels[bi]);
-              const suspY = (wOffs[bi] !== undefined) ? wOffs[bi] : -(spec.restLength || 0.35) * 0.45;
-              if (wd) {
-                const sSign = wd.x < 0 ? -1 : 1;
-                const effWx = wd.x + sSign * effOffXXray;
-                bit.mesh.position.set(effWx * 0.92, (wd.y || 0.25) + suspY, wd.z);
-                const stScale = wd.steerScale !== undefined ? wd.steerScale : 1.0;
-                bit.mesh.rotation.y = (!spec.isTracked && wd.steer) ? (state.steerAngle || 0) * stScale : 0;
-              }
+              setXCol(xrayParts._brakeList[bi].mat, bCol, bEm);
             }
           }
           if (xrayParts.engine)      setXCol(xrayParts.engine,      hColor(xh.engine));
