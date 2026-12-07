@@ -4425,6 +4425,7 @@ Object.assign(KK.VehicleBuilder, {
         this.baseColor.set(state.paintColor || spec.color);
         matPaint.color.copy(this.baseColor);
         matRim.color.set(state.rimColor || defaultRimHex);
+        if (this._baseRimColor) this._baseRimColor.copy(matRim.color);
         matBrake.color.set(state.caliperColor || defaultBrakeHex);
         if (this.setLicensePlate) this.setLicensePlate(state.customPlate, state.plateStyle || "white");
         if (state.paintFinish) this.applyPaintFinish(state.paintFinish);
