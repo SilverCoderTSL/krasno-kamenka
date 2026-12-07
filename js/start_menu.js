@@ -370,7 +370,7 @@ KK.StartMenu = class StartMenu {
     const vid = this.selectedVehicleId || g.activeVehicleId || "uaz452";
     const vst = (g.ownedVehicles && g.ownedVehicles[vid]) ? g.ownedVehicles[vid] : KK.createDefaultVehicleState(vid);
     const rig = KK.VehicleBuilder && KK.VehicleBuilder.buildVehicle
-      ? KK.VehicleBuilder.buildVehicle(vid, vst, false, true)
+      ? KK.VehicleBuilder.buildVehicle(vid, vst, true, true)
       : null;
     if (!rig || !rig.root) return;
 

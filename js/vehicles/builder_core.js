@@ -3748,12 +3748,15 @@ Object.assign(KK.VehicleBuilder, {
         camberPivot.userData._realRotor = rotorDisc;
 
         const rimStyle = (vState && vState.rimStyle) || (KK.getDefaultRimStyle ? KK.getDefaultRimStyle(vehicleId) : "sport5");
-        // Fast 2-mesh LOD wheel face for AI traffic / distant non-local cars (saves 60-150 draw calls per AI car!)
-        if (!isLocal) {
-          const fastFace = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.54, wRad * 0.54, 0.036, 12), matRim);
-          fastFace.rotation.z = Math.PI / 2;
-          fastFace.position.x = sideSign * (wWid * 0.40);
-          spinGroup.add(fastFace);
+        // Lightweight open 5-spoke rim ONLY for distant static/AI prop cars (never Garage, Start Menu, local, or online players!)
+        if (isStaticProp && !isLocal) {
+          for (let sp = 0; sp < 5; sp++) {
+            const ang = (sp / 5) * Math.PI * 2;
+            const s = new THREE.Mesh(new THREE.BoxGeometry(0.036, wRad * 0.46, 0.056 * rScale), matRim);
+            s.position.set(sideSign * (wWid * 0.40), Math.cos(ang) * (wRad * 0.31), Math.sin(ang) * (wRad * 0.31));
+            s.rotation.x = ang;
+            spinGroup.add(s);
+          }
         } else {
         const addBoltRing = (cnt, radFrac, xFrac, sz, mat = matChrome) => {
           for (let bi = 0; bi < cnt; bi++) {
@@ -3974,6 +3977,7 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
         }
+        this._optimizeStaticChassis(spinGroup, new Set([rotorDisc]));
       }
 
       const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.075, wRad * 0.26, wRad * 0.19), matBrake);
