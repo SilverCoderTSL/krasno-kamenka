@@ -3779,19 +3779,20 @@ Object.assign(KK.VehicleBuilder, {
         strutMesh.add(coil);
         springCoils.push(coil);
       }
+      const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 1.0), matMetal);
       if (!spec.isTracked && xrayParts._suspList) {
         const cornerKey = (wDef.z >= 0) ? (wDef.x < 0 ? "shockFL" : "shockFR") : (wDef.x < 0 ? "shockRL" : "shockRR");
         const sMat = makeXrayMat(0x2de08b, 0.92);
         strutBody.userData.xrayPart = cornerKey;
+        armMesh.userData.xrayPart = cornerKey;
         for (let ci = 0; ci < springCoils.length; ci++) springCoils[ci].userData.xrayPart = cornerKey;
         xrayParts._suspList.push({
           partKey: cornerKey,
           mat: sMat,
-          meshes: [strutBody, strutRod, ...springCoils],
-          origMats: [matMetal, matChrome, ...springCoils.map(() => matSpring)]
+          meshes: [strutBody, strutRod, ...springCoils, armMesh],
+          origMats: [matMetal, matChrome, ...springCoils.map(() => matSpring), matMetal]
         });
       }
-      const armMesh = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.075, 1.0), matMetal);
       if (isStaticProp) {
         strutMesh.visible = false;
         armMesh.visible = false;
