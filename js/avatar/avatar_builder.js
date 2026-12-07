@@ -249,6 +249,24 @@ KK.AvatarBuilder = {
     const wrench = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.42), new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.8, roughness: 0.3 }));
     wrench.position.set(0, -0.26, 0.18); wrench.visible = false; wrench.castShadow = true; elbowR.add(wrench);
 
+    // Handheld Tactical LED Flashlight attached to right hand (elbowR)
+    const flashlight = new THREE.Group();
+    const flMatBody = new THREE.MeshStandardMaterial({ color: 0x1b2028, metalness: 0.72, roughness: 0.32 });
+    const flMatRing = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.85, roughness: 0.25 });
+    const flMatLens = new THREE.MeshBasicMaterial({ color: 0xfff6d6 });
+    const flBody = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.021, 0.20, 8), flMatBody);
+    flBody.rotation.x = Math.PI * 0.5;
+    flashlight.add(flBody);
+    const flHead = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.025, 0.065, 10), flMatRing);
+    flHead.rotation.x = Math.PI * 0.5; flHead.position.z = 0.115;
+    flashlight.add(flHead);
+    const flLens = new THREE.Mesh(new THREE.CircleGeometry(0.031, 10), flMatLens);
+    flLens.position.z = 0.149;
+    flashlight.add(flLens);
+    flashlight.position.set(0, -0.27, 0.12);
+    flashlight.visible = false;
+    elbowR.add(flashlight);
+
     // v19.6 3D PARACHUTE HARNESS PACK + INFLATABLE CANOPY & SHROUD LINES (Hidden until mid-air bailout!)
     const paraPack = new THREE.Group();
     if (!(opts && opts.isNpc)) {
@@ -404,17 +422,16 @@ KK.AvatarBuilder = {
         }
         if (root.userData.recoilKick > 0) root.userData.recoilKick = Math.max(0, root.userData.recoilKick - stepDt * 2.0);
         if (root.userData.ejectTimer > 0) root.userData.ejectTimer = Math.max(0, root.userData.ejectTimer - stepDt);
-        // Natural knee flexion during walking/running (resets smoothly when standing still)
-        if (isMoving && !parachuting) {
-          const swingL = Math.sin(walkPhase);
-          const swingR = -swingL;
-          kneeL.rotation.x = swingL < 0 ? Math.min(0.85, -swingL * (isSprinting ? 0.82 : 0.45)) : 0.04;
-          kneeR.rotation.x = swingR < 0 ? Math.min(0.85, -swingR * (isSprinting ? 0.82 : 0.45)) : 0.04;
-        } else {
-          kneeL.rotation.x = 0;
-          kneeR.rotation.x = 0;
-        }
+        // Smooth locomotion & sprint blending so start/stop/sprint transitions feel fluid and natural
+        const moveTarget = (isMoving && !parachuting && !isJumping) ? 1 : 0;
+        const sprintTarget = (isMoving && isSprinting && !parachuting && !isJumping) ? 1 : 0;
+        root.userData._moveBlend = (root.userData._moveBlend || 0) + (moveTarget - (root.userData._moveBlend || 0)) * Math.min(1, stepDt * 12);
+        root.userData._sprintBlend = (root.userData._sprintBlend || 0) + (sprintTarget - (root.userData._sprintBlend || 0)) * Math.min(1, stepDt * 9);
+        const mb = root.userData._moveBlend;
+        const sb = root.userData._sprintBlend;
+
         elbowL.rotation.set(0, 0, 0);
+        elbowR.rotation.set(0, 0, 0);
 
         // Parachute canopy & harness visibility + inflation + skydiving pose!
         paraPack.visible = parachuting;
@@ -425,7 +442,7 @@ KK.AvatarBuilder = {
             const inf = Math.min(1, ex.chuteInflate !== undefined ? ex.chuteInflate : 1);
             parachuteCanopy.scale.set(0.25 + inf * 0.75, 0.35 + inf * 0.65, 0.25 + inf * 0.75);
             parachuteCanopy.rotation.set(0.06 + (ex.glideFwd || 0) * 0.14, 0, sway * 0.85);
-            pelvis.position.y = 0.78;
+            pelvis.position.set(0, 0.78, 0);
             pelvis.rotation.set(0.12 + (ex.glideFwd || 0) * 0.12, 0, -sway * 0.55);
             torsoPiv.rotation.set(0.08, 0, 0);
             headPiv.rotation.set(-0.22, 0, 0);
@@ -435,9 +452,10 @@ KK.AvatarBuilder = {
             // Dangling bent legs swaying gently in the wind
             legL.rotation.set(0.24 + Math.sin(now * 2.6) * 0.12, 0, -0.08);
             legR.rotation.set(0.16 - Math.sin(now * 2.6) * 0.12, 0,  0.08);
+            kneeL.rotation.x = 0.26; kneeR.rotation.x = 0.26;
           } else {
             // Dramatic belly-down freefall ejection arc before canopy pops!
-            pelvis.position.y = 0.82;
+            pelvis.position.set(0, 0.82, 0);
             pelvis.rotation.set(0.85, 0, Math.sin(now * 6) * 0.12);
             torsoPiv.rotation.set(-0.22, 0, 0);
             headPiv.rotation.set(-0.45, 0, 0);
@@ -445,42 +463,70 @@ KK.AvatarBuilder = {
             armR.rotation.set(-1.35, 0,  1.05 + Math.sin(now * 14) * 0.16);
             legL.rotation.set(0.45 + Math.sin(now * 13) * 0.18, 0, -0.28);
             legR.rotation.set(0.45 - Math.sin(now * 13) * 0.18, 0,  0.28);
+            kneeL.rotation.x = 0.45; kneeR.rotation.x = 0.45;
           }
-          heldCrate.visible = false; wrench.visible = false;
+          heldCrate.visible = false; wrench.visible = false; flashlight.visible = false;
           return;
         }
 
         pelvis.rotation.x = 0;
         if (isJumping) {
-          pelvis.position.y = 0.80;
-          pelvis.rotation.z = 0;
-          torsoPiv.rotation.set(0.10, 0, 0);
-          headPiv.rotation.set(-0.06, 0, 0);
-          legL.rotation.set(-0.55, 0, 0);
-          legR.rotation.set(0.38, 0, 0);
-        } else if (isMoving) {
-          const amp = isSprinting ? 0.96 : 0.62;
-          const sw = Math.sin(walkPhase) * amp;
-          const bob = Math.abs(Math.cos(walkPhase)) * (isSprinting ? 0.095 : 0.048);
-          pelvis.position.y = 0.78 + bob;
-          pelvis.rotation.z = Math.sin(walkPhase) * (isSprinting ? 0.065 : 0.032);
-          torsoPiv.rotation.x = isSprinting ? 0.22 : 0.06;
-          torsoPiv.rotation.y = -Math.sin(walkPhase) * (isSprinting ? 0.16 : 0.09);
-          torsoPiv.rotation.z = 0;
-          headPiv.rotation.x = isSprinting ? -0.14 : -0.03;
-          headPiv.rotation.z = 0;
-          legL.rotation.set(sw, 0, 0);
-          legR.rotation.set(-sw, 0, 0);
+          pelvis.position.set(0, 0.80, 0);
+          pelvis.rotation.set(0.06, 0, 0);
+          torsoPiv.rotation.set(0.12, 0, 0);
+          headPiv.rotation.set(-0.08, 0, 0);
+          legL.rotation.set(-0.58, 0, 0);
+          kneeL.rotation.x = 0.62;
+          legR.rotation.set(0.32, 0, 0);
+          kneeR.rotation.x = 0.28;
+        } else if (mb > 0.015) {
+          // Athletic biomechanical walk/run gait cycle:
+          // - Phase-shifted knee lift during swing-through + soft stance heel-strike cushion
+          // - Double-frequency vertical stride arc + lateral hip weight shift + hip/torso counter-rotation
+          const legAmp = (0.58 + sb * 0.44) * mb;
+          const sinP = Math.sin(walkPhase);
+          const cosP = Math.cos(walkPhase);
+          const hipL = sinP * legAmp;
+          const hipR = -sinP * legAmp;
+
+          // Knee bends most when leg swings forward/under body (phase shifted by -0.65 rad) + slight stance cushion
+          const swingBendL = Math.max(0, Math.sin(walkPhase - 0.65));
+          const swingBendR = Math.max(0, Math.sin(walkPhase + Math.PI - 0.65));
+          const cushionL = Math.max(0, Math.sin(walkPhase + 0.55)) * 0.14;
+          const cushionR = Math.max(0, Math.sin(walkPhase + Math.PI + 0.55)) * 0.14;
+          const kScale = (0.62 + sb * 0.58) * mb;
+          kneeL.rotation.x = Math.min(1.25, swingBendL * kScale + cushionL * mb);
+          kneeR.rotation.x = Math.min(1.25, swingBendR * kScale + cushionR * mb);
+
+          // Natural stride bob (peaks at mid-stance, dips at contact) + subtle hip sway & counter-twist
+          const strideBob = (Math.abs(cosP) - 0.35) * (0.048 + sb * 0.052) * mb;
+          const hipSwayX = sinP * (0.022 + sb * 0.012) * mb;
+          pelvis.position.set(hipSwayX, 0.78 + strideBob, 0);
+          pelvis.rotation.set(0, sinP * (0.075 + sb * 0.045) * mb, sinP * (0.036 + sb * 0.028) * mb);
+
+          // Forward athletic lean + counter-rotating shoulders + stabilized head
+          torsoPiv.rotation.set(
+            (0.065 + sb * 0.175) * mb + Math.abs(cosP) * 0.02 * mb,
+            -sinP * (0.12 + sb * 0.09) * mb,
+            -sinP * (0.028 + sb * 0.022) * mb
+          );
+          headPiv.rotation.set(
+            -(0.04 + sb * 0.12) * mb,
+            sinP * (0.045 + sb * 0.035) * mb,
+            0
+          );
+          legL.rotation.set(hipL, 0, -0.02 * mb);
+          legR.rotation.set(hipR, 0,  0.02 * mb);
         } else {
-          const breath = Math.sin(now * 2.4);
-          pelvis.position.y = 0.78 + breath * 0.012;
-          pelvis.rotation.z = 0;
-          torsoPiv.rotation.x = 0.02 + breath * 0.012;
-          torsoPiv.rotation.y = Math.sin(now * 0.9) * 0.025;
-          torsoPiv.rotation.z = 0;
-          headPiv.rotation.set(0, 0, 0);
-          legL.rotation.set(legL.rotation.x * 0.82, 0, 0);
-          legR.rotation.set(legR.rotation.x * 0.82, 0, 0);
+          const breath = Math.sin(now * 2.3);
+          pelvis.position.set(0, 0.78 + breath * 0.010, 0);
+          pelvis.rotation.set(0, 0, 0);
+          torsoPiv.rotation.set(0.015 + breath * 0.014, Math.sin(now * 0.85) * 0.028, 0);
+          headPiv.rotation.set(breath * 0.008, Math.sin(now * 0.55) * 0.035, 0);
+          legL.rotation.set(legL.rotation.x * 0.80, 0, -0.02);
+          legR.rotation.set(legR.rotation.x * 0.80, 0,  0.02);
+          kneeL.rotation.x *= 0.80;
+          kneeR.rotation.x *= 0.80;
         }
 
         // Reset weapon mount default pose before applying firearm / reload / bolt choreography!
@@ -732,20 +778,34 @@ KK.AvatarBuilder = {
             wd.ejectCasing.position.set(eo[0] + dirX * ep * 0.46, eo[1] + ep * 0.24 - ep * ep * 0.54, eo[2] - ep * 0.14);
             wd.ejectCasing.rotation.set(ep * 13, ep * 9, ep * 16);
           }
-        } else if (isMoving) {
-          const amp = isSprinting ? 0.96 : 0.62;
-          const sw = Math.sin(walkPhase) * amp;
-          armL.rotation.set(-sw * (isSprinting ? 1.05 : 0.82), 0, -0.05);
-          armR.rotation.set( sw * (isSprinting ? 1.05 : 0.82), 0,  0.05);
+        } else if (mb > 0.015) {
+          const armAmp = (0.56 + sb * 0.46) * mb;
+          const sw = Math.sin(walkPhase) * armAmp;
+          // Natural counter-swinging shoulders + bent elbows (more bent when sprinting or swinging forward!)
+          armL.rotation.set(-sw * (0.85 + sb * 0.25) - sb * 0.12, 0, -0.06 - sb * 0.05);
+          armR.rotation.set( sw * (0.85 + sb * 0.25) - sb * 0.12, 0,  0.06 + sb * 0.05);
+          const ebBase = (0.24 + sb * 0.78) * mb;
+          elbowL.rotation.set(-(ebBase + Math.max(0, -Math.sin(walkPhase - 0.35)) * (0.28 + sb * 0.22) * mb), 0, 0);
+          elbowR.rotation.set(-(ebBase + Math.max(0,  Math.sin(walkPhase - 0.35)) * (0.28 + sb * 0.22) * mb), 0, 0);
         } else {
-          const breath = Math.sin(now * 2.4);
-          armL.rotation.set(breath * 0.04, 0, -0.07);
-          armR.rotation.set(-breath * 0.04, 0,  0.07);
+          const breath = Math.sin(now * 2.3);
+          armL.rotation.set(breath * 0.035, 0, -0.07);
+          armR.rotation.set(-breath * 0.035, 0,  0.07);
+          elbowL.rotation.set(-0.10 - breath * 0.02, 0, 0);
+          elbowR.rotation.set(-0.10 - breath * 0.02, 0, 0);
+        }
+
+        // Handheld Flashlight Pose (when flashlight is ON and hands are free)
+        const showFlashlight = !!(ex.flashlightOn && !carrying && !repairing && !parachuting && !currentWeaponMesh);
+        flashlight.visible = showFlashlight;
+        if (showFlashlight) {
+          armR.rotation.set(-0.62 - aimPitch * 0.72, 0.06, 0.05);
+          elbowR.rotation.set(-0.88 - aimPitch * 0.28, 0, 0);
         }
 
         // Optional remote/local emote pose override
-        elbowR.rotation.set(0, 0, 0);
         if (ex.emote && (ex.emoteTimer === undefined || ex.emoteTimer > 0)) {
+          elbowR.rotation.set(0, 0, 0);
           const tE = now * 12.0;
           if (ex.emote === "wave") {
             armR.rotation.set(-2.68, 0, 0.35 + Math.sin(tE * 1.6) * 0.42);

@@ -531,6 +531,27 @@ Object.assign(KK.Game.prototype, {
         }
           this.playerFoot.yaw = Math.atan2(dir.x, dir.z); this.playerFoot.walkPhase += dt * spd * 2.2;
         }
+        // Prevent on-foot player from ever entering settlement centerpieces (even during knockback or corner slides)
+        if (this.world && this.world.townCenterColliders && this.world.townCenterColliders.length > 0) {
+          const centers = this.world.townCenterColliders;
+          const pRad = 0.55;
+          for (let ci = 0; ci < centers.length; ci++) {
+            const cc = centers[ci];
+            const dx = this.playerFoot.x - cc.x;
+            const dz = this.playerFoot.z - cc.z;
+            const minD = cc.r + pRad;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < minD * minD) {
+              const d = Math.sqrt(d2);
+              if (d > 0.001) {
+                this.playerFoot.x = cc.x + (dx / d) * minD;
+                this.playerFoot.z = cc.z + (dz / d) * minD;
+              } else {
+                this.playerFoot.z = cc.z + minD;
+              }
+            }
+          }
+        }
         const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
         if (this._footKnock) {
           const fk = this._footKnock;
@@ -581,10 +602,10 @@ Object.assign(KK.Game.prototype, {
         }
       }
       if (this.playerFoot.repairingTimer > 0) this.playerFoot.repairingTimer -= dt;
-      // Live vertical gun pitch tracking in BOTH aiming AND holding modes!
-      const tgtPitch = this.equippedWeaponId ? Math.max(-1.05, Math.min(1.15, -this.camOrbitPitch)) : 0;
+      // Live vertical gun & flashlight pitch tracking!
+      const tgtPitch = (this.equippedWeaponId || this.flashlightOn) ? Math.max(-1.05, Math.min(1.15, -this.camOrbitPitch)) : 0;
       this.footAimPitch += (tgtPitch - this.footAimPitch) * Math.min(1, dt * 18);
-      if (this.equippedWeaponId && (this.footAiming || !isMoving)) this.playerFoot.yaw = this.camOrbitYaw;
+      if ((this.equippedWeaponId && (this.footAiming || !isMoving)) || (this.flashlightOn && !isMoving)) this.playerFoot.yaw = this.camOrbitYaw;
       const isSprinting = !!(this.keys.ShiftLeft || this.keys.ShiftRight) && isMoving;
       const locReloadFrac = (this._gunReloadTimer > 0 && this._gunReloadTotal > 0) ? Math.max(0, Math.min(1, 1 - this._gunReloadTimer / this._gunReloadTotal)) : 0;
       const locBoltFrac = (this._gunBoltTimer > 0 && this._gunBoltTotal > 0) ? Math.max(0, Math.min(1, 1 - this._gunBoltTimer / this._gunBoltTotal)) : 0;
@@ -603,9 +624,112 @@ Object.assign(KK.Game.prototype, {
           aimPitch: this.footAimPitch,
           isJumping: this._footJumpY > 0.08,
           hasArmor: (this.playerArmor || 0) > 0,
-          armorTier: this.playerArmorTier || null
+          armorTier: this.playerArmorTier || null,
+          flashlightOn: !!this.flashlightOn
         }
       );
+    }
+
+    // Dynamic 3D Player Handheld Flashlight SpotLight + Close Fill Light
+    if (!this._flashlightSpot && this.scene) {
+      this._flashlightSpot = new THREE.SpotLight(0xfff4dc, 0, 95, Math.PI * 0.23, 0.52, 1.15);
+      this._flashlightTarget = new THREE.Object3D();
+      this.scene.add(this._flashlightSpot);
+      this.scene.add(this._flashlightTarget);
+      this._flashlightSpot.target = this._flashlightTarget;
+      this._flashlightFill = new THREE.PointLight(0xffecc8, 0, 14, 1.6);
+      this.scene.add(this._flashlightFill);
+    }
+    if (this._flashlightSpot) {
+      const flActive = !!(this.onFoot && this.flashlightOn && !this.ridingWithPeerId && !activePlaneNow && !(this.boats && this.boats.activeBoat));
+      if (flActive && this.playerFoot) {
+        const yaw = this.camOrbitYaw !== undefined ? this.camOrbitYaw : (this.playerFoot.yaw || 0);
+        const pitch = Math.max(-1.1, Math.min(1.1, -(this.camOrbitPitch || 0)));
+        const cosP = Math.cos(pitch);
+        const dirX = Math.sin(yaw) * cosP;
+        const dirY = Math.sin(pitch);
+        const dirZ = Math.cos(yaw) * cosP;
+        const rightX = -Math.cos(yaw);
+        const rightZ = Math.sin(yaw);
+        const lx = this.playerFoot.x - this.world.originX + rightX * 0.26 + dirX * 0.35;
+        const ly = this.playerFoot.y + 1.38;
+        const lz = this.playerFoot.z - this.world.originZ + rightZ * 0.26 + dirZ * 0.35;
+        this._flashlightSpot.position.set(lx, ly, lz);
+        this._flashlightTarget.position.set(lx + dirX * 24, ly + dirY * 24, lz + dirZ * 24);
+        this._flashlightSpot.intensity = 3.8;
+        this._flashlightSpot.visible = true;
+        this._flashlightFill.position.set(lx + dirX * 1.2, ly + 0.1, lz + dirZ * 1.2);
+        this._flashlightFill.intensity = 0.75;
+        this._flashlightFill.visible = true;
+      } else {
+        this._flashlightSpot.intensity = 0;
+        this._flashlightSpot.visible = false;
+        this._flashlightFill.intensity = 0;
+        this._flashlightFill.visible = false;
+      }
+    }
+
+    // Dynamic 6-Light Pooled Night Lighting for Settlements & Zolotoy City (zero shader bloat, lush real night lighting!)
+    if (!this._cityNightLightPool && this.scene) {
+      this._cityNightLightPool = [];
+      for (let li = 0; li < 6; li++) {
+        const pl = new THREE.PointLight(0xffd28a, 0, 90, 1.45);
+        pl.visible = false;
+        this.scene.add(pl);
+        this._cityNightLightPool.push(pl);
+      }
+    }
+    if (this._cityNightLightPool && this.world && this.world.settlementLightAnchors && this.world.settlementLightAnchors.length > 0) {
+      const tod = this.weather ? (this.weather.timeOfDay || 12) : 12;
+      let nightFactor = 0;
+      if (tod >= 19.0 || tod <= 5.4) nightFactor = 1.0;
+      else if (tod > 17.4 && tod < 19.0) nightFactor = (tod - 17.4) / 1.6;
+      else if (tod > 5.4 && tod < 7.0) nightFactor = (7.0 - tod) / 1.6;
+
+      if (nightFactor > 0.01) {
+        const apN = this.planes && this.planes.activePlane;
+        const abN = this.boats && this.boats.activeBoat;
+        const fx = apN ? apN.gx : (abN ? abN.gx : (this.onFoot && this.playerFoot ? this.playerFoot.x : this.vehicle.pos.x));
+        const fz = apN ? apN.gz : (abN ? abN.gz : (this.onFoot && this.playerFoot ? this.playerFoot.z : this.vehicle.pos.z));
+        const anchors = this.world.settlementLightAnchors;
+        const maxR2 = 250 * 250;
+        const top = [];
+        for (let i = 0; i < anchors.length; i++) {
+          const a = anchors[i];
+          const dx = a.x - fx, dz = a.z - fz;
+          const d2 = dx * dx + dz * dz;
+          if (d2 > maxR2) continue;
+          if (top.length < 6) {
+            top.push({ a, d2 });
+            if (top.length === 6) top.sort((u, v) => u.d2 - v.d2);
+          } else if (d2 < top[5].d2) {
+            top[5] = { a, d2 };
+            top.sort((u, v) => u.d2 - v.d2);
+          }
+        }
+        top.sort((u, v) => u.d2 - v.d2);
+        const ox = this.world.originX, oz = this.world.originZ;
+        for (let li = 0; li < 6; li++) {
+          const pl = this._cityNightLightPool[li];
+          if (li < top.length) {
+            const { a, d2 } = top[li];
+            const fade = Math.max(0, Math.min(1, (250 - Math.sqrt(d2)) / 55));
+            pl.position.set(a.x - ox, a.y, a.z - oz);
+            pl.color.setHex(a.color || 0xffd28a);
+            pl.distance = a.distance || 80;
+            pl.intensity = (a.intensity || 2.5) * nightFactor * fade;
+            pl.visible = pl.intensity > 0.03;
+          } else {
+            pl.intensity = 0;
+            pl.visible = false;
+          }
+        }
+      } else {
+        for (let li = 0; li < 6; li++) {
+          const pl = this._cityNightLightPool[li];
+          if (pl.visible) { pl.intensity = 0; pl.visible = false; }
+        }
+      }
     }
 
     // Step local AND remote planes FIRST so passenger lock, focusGx/Gy/Gz, chunks & camera have ZERO 1-frame lag/rubberbanding!

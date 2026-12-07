@@ -496,8 +496,49 @@ KK.CockpitBuilder = {
         ctx.fillStyle = fuelF < 0.2 ? "#ff2a4a" : "#2de08b"; ctx.fillRect(376, 114, 100 * fuelF, 12);
         ctx.fillStyle = "#cbd5e1"; ctx.font = "bold 11px monospace";
         ctx.fillText("FUEL", 426, 142);
+      } else if (stKey === "jdm_sports") {
+        // SPORTS CAR LAYOUT: Sequential LED shift bar + sweeping sport tach + oversized digital speedo & gear + live boost bar
+        const leds = 12;
+        for (let i = 0; i < leds; i++) {
+          const lit = rpmNorm > (0.48 + i * 0.042);
+          ctx.fillStyle = !lit ? "#18202c" : (i >= 9 ? "#ff1744" : (i >= 6 ? "#ffbe0b" : "#00f0ff"));
+          ctx.fillRect(112 + i * 24, 8, 19, 7);
+        }
+        // Left: Large high-contrast sport tachometer
+        drawDial(122, 110, 76, rpmNorm, Math.ceil(redline / 1000), Math.min(10, Math.ceil(redline / 1000)), (rpm / 1000).toFixed(1), "x1000 RPM", 0.84);
+
+        // Center: Oversized glowing gear box + SPORT/TRACK mode pill
+        ctx.fillStyle = "rgba(217, 38, 56, 0.16)";
+        ctx.fillRect(216, 38, 80, 78);
+        ctx.strokeStyle = "#d92638"; ctx.lineWidth = 2;
+        ctx.strokeRect(216, 38, 80, 78);
+        ctx.textAlign = "center";
+        ctx.fillStyle = "#ffbe0b"; ctx.font = "bold 54px monospace";
+        ctx.fillText(gTxt, 256, 95);
+        ctx.fillStyle = "#00f0ff"; ctx.font = "bold 11px monospace";
+        ctx.fillText(st.driveMode || "SPORT", 256, 111);
+
+        // Center bottom: Live turbo boost bar
+        const boostNorm = Math.max(0, Math.min(1, ((st.boostPsi || 0) + 5) / 30));
+        ctx.fillStyle = "#141c26"; ctx.fillRect(208, 128, 96, 12);
+        ctx.fillStyle = boostNorm > 0.72 ? "#ff2a4a" : "#00f0ff";
+        ctx.fillRect(208, 128, 96 * boostNorm, 12);
+        ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 11px monospace";
+        ctx.fillText(`BOOST ${(st.boostPsi || 0).toFixed(1)} PSI`, 256, 155);
+
+        // Right: Giant digital speedometer + temp/fuel telemetry
+        ctx.fillStyle = "#ffffff"; ctx.font = "bold 56px monospace";
+        ctx.fillText(String(spdKmh), 404, 96);
+        ctx.fillStyle = "#00f0ff"; ctx.font = "bold 14px monospace";
+        ctx.fillText("KM/H", 404, 118);
+
+        const fuelF = Math.max(0, Math.min(1, st.fuelFrac !== undefined ? st.fuelFrac : 1));
+        ctx.fillStyle = "#18222e"; ctx.fillRect(344, 132, 120, 10);
+        ctx.fillStyle = fuelF < 0.2 ? "#ff2a4a" : "#2de08b"; ctx.fillRect(344, 132, 120 * fuelF, 10);
+        ctx.fillStyle = "#94a3b8"; ctx.font = "bold 11px monospace";
+        ctx.fillText(`${Math.round(st.coolantTemp || 85)}°C  •  FUEL ${Math.round(fuelF * 100)}%`, 404, 158);
       } else {
-        // CLASSIC / SPORTS / LUXURY / SOVIET TWIN-DIAL LAYOUT with wide unobstructed center MFD
+        // CLASSIC / LUXURY / SOVIET TWIN-DIAL LAYOUT with wide unobstructed center MFD
         drawDial(104, 100, 76, rpmNorm, Math.ceil(redline / 1000), Math.min(9, Math.ceil(redline / 1000)), (rpm / 1000).toFixed(1), "x1000 RPM", 0.82);
         drawDial(408, 100, 76, Math.min(1, spdKmh / maxSpdDial), maxSpdDial, 6, String(spdKmh), "KM/H", 1.1);
 
@@ -989,8 +1030,8 @@ KK.CockpitBuilder = {
       const matRedGlow   = new THREE.MeshBasicMaterial({ color: 0xff2233 });
       nsxShiftLedMat     = new THREE.MeshBasicMaterial({ color: 0x2a1416 });
 
-      // 1. Ultra-Low Fighter-Jet NA1 Suede Dashboard (tucked cleanly INSIDE windshield with wide clear view over the hood!)
-      const nDashY = dashY - 0.135;
+      // 1. Sleek NA1 Suede Dashboard with Raised Driver Gauge Binnacle (clearly visible above steering wheel!)
+      const nDashY = dashY - 0.068;
       const nDashZ = dashZ - 0.04;
       const dashBase = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.13, 0.22), matSuede);
       dashBase.position.set(0, nDashY, nDashZ + 0.08); cockpitGrp.add(dashBase);
@@ -999,19 +1040,19 @@ KK.CockpitBuilder = {
       const redStitch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.90, 0.012, 0.016), matRedAlcan);
       redStitch.position.set(0, nDashY + 0.056, nDashZ - 0.032); cockpitGrp.add(redStitch);
 
-      // Compact low-profile driver gauge binnacle + top LED VTEC shift bar (clear sightline straight over the nose!)
-      const nsxBinnacle = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.125, 0.14), matSuede);
-      nsxBinnacle.position.set(drvX, nDashY + 0.095, nDashZ + 0.01); cockpitGrp.add(nsxBinnacle);
-      const nsxHoodLip = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.016, 0.06), matCarbonIn);
-      nsxHoodLip.position.set(drvX, nDashY + 0.160, nDashZ - 0.045); cockpitGrp.add(nsxHoodLip);
+      // Raised driver gauge binnacle + top LED VTEC shift bar (clear sightline right above steering hub!)
+      const nsxBinnacle = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.140, 0.14), matSuede);
+      nsxBinnacle.position.set(drvX, nDashY + 0.118, nDashZ + 0.01); cockpitGrp.add(nsxBinnacle);
+      const nsxHoodLip = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.016, 0.06), matCarbonIn);
+      nsxHoodLip.position.set(drvX, nDashY + 0.190, nDashZ - 0.045); cockpitGrp.add(nsxHoodLip);
       const shiftBar = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.014, 0.016), nsxShiftLedMat);
-      shiftBar.position.set(drvX, nDashY + 0.172, nDashZ - 0.068); cockpitGrp.add(shiftBar);
+      shiftBar.position.set(drvX, nDashY + 0.202, nDashZ - 0.068); cockpitGrp.add(shiftBar);
 
       if (isLocal) {
         gaugeSys = this._createNsxGaugeCanvas();
-        const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.44, 0.115), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
-        gPlane.position.set(drvX, nDashY + 0.095, nDashZ - 0.064);
-        gPlane.rotation.y = Math.PI; gPlane.rotation.x = 0.10;
+        const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.455, 0.128), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
+        gPlane.position.set(drvX, nDashY + 0.120, nDashZ - 0.064);
+        gPlane.rotation.y = Math.PI; gPlane.rotation.x = 0.08;
         cockpitGrp.add(gPlane);
       }
 
@@ -1084,10 +1125,12 @@ KK.CockpitBuilder = {
       rearWallR.position.set( 0.54, yF + 0.33, zC - 0.46); cockpitGrp.add(rearWallR);
       const rearWallBot = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.16, 0.07), matCarbonIn);
       rearWallBot.position.set(0, yF + 0.21, zC - 0.46); cockpitGrp.add(rearWallBot);
-      const rearMirror = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.048, 0.024), matSuede);
-      rearMirror.position.set(0, cfg.roofY - 0.09, cfg.windZ - 0.12); cockpitGrp.add(rearMirror);
-      const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.185, 0.038), new THREE.MeshBasicMaterial({ color: 0x7ea6be }));
-      mirrorGlass.rotation.y = Math.PI; mirrorGlass.position.set(0, cfg.roofY - 0.09, cfg.windZ - 0.134); cockpitGrp.add(mirrorGlass);
+      const mirrorStalk = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.055, 0.016), matDarkTi);
+      mirrorStalk.position.set(0, cfg.roofY - 0.058, 0.075); cockpitGrp.add(mirrorStalk);
+      const rearMirror = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.044, 0.020), matSuede);
+      rearMirror.position.set(0, cfg.roofY - 0.092, 0.062); cockpitGrp.add(rearMirror);
+      const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.176, 0.035), new THREE.MeshBasicMaterial({ color: 0x7ea6be }));
+      mirrorGlass.rotation.y = Math.PI; mirrorGlass.position.set(0, cfg.roofY - 0.092, 0.050); cockpitGrp.add(mirrorGlass);
 
       // 7. Passenger-side brushed aluminum Type-R dash badge & knee bolster
       const pasBolster = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.055, 0.10), matRedAlcan);

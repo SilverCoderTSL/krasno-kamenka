@@ -224,7 +224,6 @@
 
     <div class="hud-top-right">
       <div class="toolbar-btns">
-        <button id="btn-open-garage" class="btn accent" title="Drive into a Town Garage Bay &amp; press [F]"><kbd>F</kbd> GARAGE</button>
         <button id="btn-open-contracts" class="btn primary"><kbd>J</kbd> CONTRACTS</button>
         <button id="btn-open-map" class="btn"><kbd>M</kbd> MAP</button>
         <button id="btn-open-env" class="btn btn-opt-gleam" title="Options, Controls &amp; World Settings [O]"><kbd>O</kbd> OPTIONS</button>
@@ -278,7 +277,47 @@
 
   <!-- GROUND VEHICLE INSTRUMENT CLUSTER -->
   <div id="hud-dash" class="hud-cluster-3d">
-    <div class="cpm-cluster">
+    <div id="hud-sport-cluster" class="sport-cluster-wrap hidden">
+      <div class="sport-shift-leds" id="sport-shift-leds">
+        <span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span><span></span>
+      </div>
+      <div class="sport-main-row">
+        <svg class="sport-svg" viewBox="0 0 240 132" width="240" height="132">
+          <defs>
+            <linearGradient id="sportArcGrad" x1="0%" y1="100%" x2="100%" y2="0%">
+              <stop offset="0%" stop-color="#00f0ff"/>
+              <stop offset="55%" stop-color="#ffd166"/>
+              <stop offset="85%" stop-color="#ff3b5c"/>
+              <stop offset="100%" stop-color="#ff0033"/>
+            </linearGradient>
+          </defs>
+          <!-- Sweeping digital tachometer track -->
+          <path d="M 22 108 A 96 96 0 0 1 218 108" fill="none" stroke="rgba(255,255,255,0.10)" stroke-width="11" stroke-linecap="round"/>
+          <!-- Redline danger zone highlight -->
+          <path d="M 188 42 A 96 96 0 0 1 218 108" fill="none" stroke="rgba(255,28,60,0.38)" stroke-width="11" stroke-linecap="round"/>
+          <!-- Active animated RPM arc -->
+          <path id="sport-rpm-arc" d="M 22 108 A 96 96 0 0 1 218 108" fill="none" stroke="url(#sportArcGrad)" stroke-width="11" stroke-linecap="round" stroke-dasharray="302" stroke-dashoffset="302"/>
+          <!-- Crisp RPM numbers -->
+          <g fill="#94a3b8" font-family="monospace" font-size="9.5" font-weight="800" text-anchor="middle">
+            <text x="34" y="106">0</text><text x="48" y="68">2</text><text x="80" y="38">4</text>
+            <text x="120" y="28">6</text><text x="160" y="38" fill="#ffd166">7</text>
+            <text x="190" y="66" fill="#ff4d6d">8</text><text x="206" y="106" fill="#ff2a3c">9</text>
+          </g>
+          <!-- Center speed + gear -->
+          <text id="sport-tag" x="120" y="54" fill="#ff4d6d" font-family="monospace" font-size="9" font-weight="900" letter-spacing="1.8" text-anchor="middle">SPORT</text>
+          <text id="sport-speed" x="108" y="96" fill="#ffffff" font-family="monospace" font-size="38" font-weight="900" font-style="italic" text-anchor="middle">0</text>
+          <text x="108" y="111" fill="#8da2b8" font-family="monospace" font-size="8.5" font-weight="800" letter-spacing="1.2" text-anchor="middle">KM/H</text>
+          <rect x="150" y="64" width="32" height="40" rx="5" fill="rgba(255,42,60,0.16)" stroke="#ff3b5c" stroke-width="1.6"/>
+          <text id="sport-gear" x="166" y="93" fill="#ffd166" font-family="monospace" font-size="26" font-weight="900" text-anchor="middle">1</text>
+        </svg>
+      </div>
+      <div class="sport-boost-row">
+        <span class="sport-boost-lbl">BOOST</span>
+        <div class="sport-boost-track"><div id="sport-boost-bar"></div></div>
+        <span id="sport-odo" class="sport-odo-lbl">0000.0</span>
+      </div>
+    </div>
+    <div id="hud-std-cluster" class="cpm-cluster">
       <svg class="cpm-svg" viewBox="0 0 220 205" width="220" height="205">
         <defs>
           <linearGradient id="cpmDialGlow" x1="0%" y1="0%" x2="100%" y2="100%">
@@ -331,6 +370,9 @@
     </div>
     <div id="hud-military-panel" class="hud-military-panel hidden"></div>
   </div>
+
+  <!-- STANDALONE ON-FOOT EQUIPMENT / PARACHUTE HUD (shown only when on foot with item/chute) -->
+  <div id="hud-foot-panel" class="hud-foot-panel hidden"></div>
 
   <!-- DEDICATED NAUTICAL HELM HUD -->
   <div id="hud-helm" class="hud-cluster-3d hidden">

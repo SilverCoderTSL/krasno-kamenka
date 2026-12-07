@@ -5770,68 +5770,89 @@ KK.AudioEngine = class AudioEngine {
     propSat.connect(propFlt); propFlt.connect(propChop); propChop.connect(propGain); propGain.connect(planeBus);
     propOsc.start(); propHarm.start(); propSub.start(); bpfLfo.start();
 
-    // 2. JET EXHAUST DEEP SUB-RUMBLE + TURBINE CORE BASS (Heavy chest-rattling jet roar!)
-    const jetSubNoise = ctx.createBufferSource(); jetSubNoise.buffer = this.noiseBuf; jetSubNoise.loop = true;
-    const jetSubFlt   = ctx.createBiquadFilter(); jetSubFlt.type = "lowpass"; jetSubFlt.frequency.value = 145; jetSubFlt.Q.value = 1.25;
-    const jetSubDrive = ctx.createGain(); jetSubDrive.gain.value = 7.2;
-    const jetSubShelf = ctx.createBiquadFilter(); jetSubShelf.type = "lowshelf"; jetSubShelf.frequency.value = 95; jetSubShelf.gain.value = 14.0;
-    const jetSubSat   = ctx.createWaveShaper(); jetSubSat.curve = satCurve;
+    // Dedicated 4-second Turbulent Brown-Noise Jet Exhaust Buffer (ZERO white-noise fan hiss!)
+    const sr = ctx.sampleRate || 44100;
+    const jLen = sr * 4;
+    const jetRumbleBuf = ctx.createBuffer(1, jLen, sr);
+    const jData = jetRumbleBuf.getChannelData(0);
+    let brown = 0, brown2 = 0;
+    for (let i = 0; i < jLen; i++) {
+      const w = Math.random() * 2 - 1;
+      brown = (brown + 0.032 * w) / 1.032;
+      brown2 = (brown2 + 0.11 * w) / 1.11;
+      // Seamless loop cross-modulating slow exhaust churn (3.5 Hz, 7.25 Hz, 11.75 Hz)
+      const ph = (i / jLen) * Math.PI * 2;
+      const churn = 0.72 + 0.16 * Math.sin(ph * 14) + 0.12 * Math.sin(ph * 29 + 1.3) + 0.08 * Math.sin(ph * 47 + 2.6);
+      jData[i] = Math.max(-1, Math.min(1, (brown * 3.8 + brown2 * 1.15) * churn));
+    }
+
+    // 2. JET EXHAUST MASSIVE SUB-BASS RUMBLE (Chest-rattling 30–145 Hz jet thunder!)
+    const jetSubNoise = ctx.createBufferSource(); jetSubNoise.buffer = jetRumbleBuf; jetSubNoise.loop = true;
+    const jetSubFlt   = ctx.createBiquadFilter(); jetSubFlt.type = "lowpass"; jetSubFlt.frequency.value = 125; jetSubFlt.Q.value = 1.1;
+    const jetSubDrive = ctx.createGain(); jetSubDrive.gain.value = 8.5;
+    const jetSubShelf = ctx.createBiquadFilter(); jetSubShelf.type = "lowshelf"; jetSubShelf.frequency.value = 72; jetSubShelf.gain.value = 16.5;
+    const jetSubSat   = ctx.createWaveShaper(); jetSubSat.curve = abCurve;
     const jetSubGain  = ctx.createGain(); jetSubGain.gain.value = 0.0;
     jetSubNoise.connect(jetSubFlt); jetSubFlt.connect(jetSubDrive); jetSubDrive.connect(jetSubShelf); jetSubShelf.connect(jetSubSat); jetSubSat.connect(jetSubGain); jetSubGain.connect(planeBus);
     jetSubNoise.start();
 
-    // 2B. LOW-END JET TURBINE CORE RUMBLE (38-88 Hz saturated rumble so jets feel heavy, never thin/fan-like!)
-    const jetCoreOsc  = ctx.createOscillator(); jetCoreOsc.type = "sawtooth"; jetCoreOsc.frequency.value = 46;
-    const jetCoreSub  = ctx.createOscillator(); jetCoreSub.type = "sine"; jetCoreSub.frequency.value = 31;
-    const jetCoreLP   = ctx.createBiquadFilter(); jetCoreLP.type = "lowpass"; jetCoreLP.frequency.value = 128; jetCoreLP.Q.value = 0.9;
+    // 2B. ULTRA-DEEP TURBINE CORE SUB-HARMONIC PRESSURE (26–58 Hz felt rumble, never buzzy!)
+    const jetCoreOsc  = ctx.createOscillator(); jetCoreOsc.type = "triangle"; jetCoreOsc.frequency.value = 38;
+    const jetCoreSub  = ctx.createOscillator(); jetCoreSub.type = "sine"; jetCoreSub.frequency.value = 26;
+    const jetCoreLP   = ctx.createBiquadFilter(); jetCoreLP.type = "lowpass"; jetCoreLP.frequency.value = 92; jetCoreLP.Q.value = 0.85;
     const jetCoreSat  = ctx.createWaveShaper(); jetCoreSat.curve = satCurve;
     const jetCoreGain = ctx.createGain(); jetCoreGain.gain.value = 0.0;
     jetCoreOsc.connect(jetCoreLP); jetCoreSub.connect(jetCoreLP);
     jetCoreLP.connect(jetCoreSat); jetCoreSat.connect(jetCoreGain); jetCoreGain.connect(planeBus);
     jetCoreOsc.start(); jetCoreSub.start();
 
-    // 3. JET MID-LOW EFFLUX ROAR (Lower center frequency so it roars instead of hissing like a fan!)
-    const jetNoise = ctx.createBufferSource(); jetNoise.buffer = this.noiseBuf; jetNoise.loop = true;
-    const jetFlt   = ctx.createBiquadFilter(); jetFlt.type = "bandpass"; jetFlt.frequency.value = 240; jetFlt.Q.value = 0.62;
-    const jetDrive = ctx.createGain(); jetDrive.gain.value = 3.4;
-    const jetSat   = ctx.createWaveShaper(); jetSat.curve = satCurve;
+    // 3. JET PIPE CAVITY ROAR (Warm low-passed turbulent roar with organic churn — NO fan hiss!)
+    const jetNoise = ctx.createBufferSource(); jetNoise.buffer = jetRumbleBuf; jetNoise.loop = true;
+    jetNoise.playbackRate.value = 1.18;
+    const jetFlt   = ctx.createBiquadFilter(); jetFlt.type = "lowpass"; jetFlt.frequency.value = 280; jetFlt.Q.value = 0.9;
+    const jetDrive = ctx.createGain(); jetDrive.gain.value = 4.2;
+    const jetSat   = ctx.createWaveShaper(); jetSat.curve = abCurve;
+    const jetChurn = ctx.createGain(); jetChurn.gain.value = 0.85;
+    const jetChurnLfo = ctx.createOscillator(); jetChurnLfo.type = "sine"; jetChurnLfo.frequency.value = 6.5;
+    const jetChurnDepth = ctx.createGain(); jetChurnDepth.gain.value = 0.18;
+    jetChurnLfo.connect(jetChurnDepth); jetChurnDepth.connect(jetChurn.gain);
     const jetGain  = ctx.createGain(); jetGain.gain.value = 0.0;
-    jetNoise.connect(jetFlt); jetFlt.connect(jetDrive); jetDrive.connect(jetSat); jetSat.connect(jetGain); jetGain.connect(planeBus);
-    jetNoise.start();
+    jetNoise.connect(jetFlt); jetFlt.connect(jetDrive); jetDrive.connect(jetSat); jetSat.connect(jetChurn); jetChurn.connect(jetGain); jetGain.connect(planeBus);
+    jetNoise.start(); jetChurnLfo.start();
 
-    // 4. AUTHENTIC FIGHTER COMPRESSOR TURBINE WHINE (Subtle narrow-band sines tucked under the rumble)
-    const turbOsc   = ctx.createOscillator(); turbOsc.type  = "sine"; turbOsc.frequency.value = 1450;
-    const turbOsc2  = ctx.createOscillator(); turbOsc2.type = "sine"; turbOsc2.frequency.value = 2910;
-    const turbOsc2G = ctx.createGain(); turbOsc2G.gain.value = 0.30;
-    const turbFlt   = ctx.createBiquadFilter(); turbFlt.type = "bandpass"; turbFlt.frequency.value = 2200; turbFlt.Q.value = 3.0;
+    // 4. BARE-MINIMUM COMPRESSOR SPOOL WHISPER (Strictly subdued so it never sounds like a fan!)
+    const turbOsc   = ctx.createOscillator(); turbOsc.type  = "sine"; turbOsc.frequency.value = 1350;
+    const turbOsc2  = ctx.createOscillator(); turbOsc2.type = "sine"; turbOsc2.frequency.value = 2705;
+    const turbOsc2G = ctx.createGain(); turbOsc2G.gain.value = 0.18;
+    const turbFlt   = ctx.createBiquadFilter(); turbFlt.type = "bandpass"; turbFlt.frequency.value = 1900; turbFlt.Q.value = 4.0;
     const turbGain  = ctx.createGain(); turbGain.gain.value = 0.0;
     turbOsc.connect(turbFlt);
     turbOsc2.connect(turbOsc2G); turbOsc2G.connect(turbFlt);
     turbFlt.connect(turbGain); turbGain.connect(planeBus);
     turbOsc.start(); turbOsc2.start();
 
-    // 5. STOCHASTIC AFTERBURNER CRACKLE & DEEP SHOCK-DIAMOND ROAR (42Hz HP keeps massive sub-bass!)
-    const abNoise = ctx.createBufferSource(); abNoise.buffer = this.crackleBuf || this.noiseBuf; abNoise.loop = true;
-    const abHP    = ctx.createBiquadFilter(); abHP.type = "highpass"; abHP.frequency.value = 42;
-    const abFlt   = ctx.createBiquadFilter(); abFlt.type = "lowpass"; abFlt.frequency.value = 1150; abFlt.Q.value = 0.95;
-    const abDrive = ctx.createGain(); abDrive.gain.value = 3.6;
+    // 5. STOCHASTIC JET TEAR & AFTERBURNER SHOCK-DIAMOND CRACKLE (Iconic ripping-sky jet roar!)
+    const abNoise = ctx.createBufferSource(); abNoise.buffer = this.crackleBuf || jetRumbleBuf; abNoise.loop = true;
+    const abHP    = ctx.createBiquadFilter(); abHP.type = "highpass"; abHP.frequency.value = 48;
+    const abFlt   = ctx.createBiquadFilter(); abFlt.type = "lowpass"; abFlt.frequency.value = 820; abFlt.Q.value = 0.85;
+    const abDrive = ctx.createGain(); abDrive.gain.value = 4.4;
     const abSat   = ctx.createWaveShaper(); abSat.curve = abCurve;
     const abGain  = ctx.createGain(); abGain.gain.value = 0.0;
     abNoise.connect(abHP); abHP.connect(abFlt); abFlt.connect(abDrive); abDrive.connect(abSat); abSat.connect(abGain); abGain.connect(planeBus);
     abNoise.start();
 
-    // 6. AERODYNAMIC AIRFRAME WIND / HIGH-SPEED SLIPSTREAM
-    const windNoise = ctx.createBufferSource(); windNoise.buffer = this.noiseBuf; windNoise.loop = true;
-    const windFlt   = ctx.createBiquadFilter(); windFlt.type = "bandpass"; windFlt.frequency.value = 780; windFlt.Q.value = 0.85;
+    // 6. MINIMAL AERODYNAMIC SLIPSTREAM (Low-passed so it never mimics a fan)
+    const windNoise = ctx.createBufferSource(); windNoise.buffer = jetRumbleBuf; windNoise.loop = true;
+    const windFlt   = ctx.createBiquadFilter(); windFlt.type = "lowpass"; windFlt.frequency.value = 420; windFlt.Q.value = 0.55;
     const windGain  = ctx.createGain(); windGain.gain.value = 0.0;
     windNoise.connect(windFlt); windFlt.connect(windGain); windGain.connect(planeBus);
     windNoise.start();
 
-    // 7. External / Bystander THUNDEROUS Doppler Flyover Engine!
-    const flyNoise = ctx.createBufferSource(); flyNoise.buffer = this.noiseBuf; flyNoise.loop = true;
-    const flyFlt = ctx.createBiquadFilter(); flyFlt.type = "bandpass"; flyFlt.frequency.value = 540; flyFlt.Q.value = 0.65;
-    const flySub = ctx.createOscillator(); flySub.type = "sawtooth"; flySub.frequency.value = 64;
-    const flySubFlt = ctx.createBiquadFilter(); flySubFlt.type = "lowpass"; flySubFlt.frequency.value = 185;
+    // 7. External / Bystander THUNDEROUS Doppler Flyover Jet Rumble!
+    const flyNoise = ctx.createBufferSource(); flyNoise.buffer = jetRumbleBuf; flyNoise.loop = true;
+    const flyFlt = ctx.createBiquadFilter(); flyFlt.type = "lowpass"; flyFlt.frequency.value = 340; flyFlt.Q.value = 0.75;
+    const flySub = ctx.createOscillator(); flySub.type = "triangle"; flySub.frequency.value = 52;
+    const flySubFlt = ctx.createBiquadFilter(); flySubFlt.type = "lowpass"; flySubFlt.frequency.value = 140;
     const flyGain = ctx.createGain(); flyGain.gain.value = 0.0;
     const flyPan = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
     flyNoise.connect(flyFlt); flyFlt.connect(flyGain);
@@ -5847,7 +5868,7 @@ KK.AudioEngine = class AudioEngine {
       propOsc, propHarm, propSub, propFlt, propChop, bpfLfo, bpfDepth, propGain,
       jetSubNoise, jetSubFlt, jetSubGain,
       jetCoreOsc, jetCoreSub, jetCoreLP, jetCoreGain,
-      jetNoise, jetFlt, jetGain,
+      jetNoise, jetFlt, jetGain, jetChurnLfo,
       turbOsc, turbOsc2, turbFlt, turbGain,
       abNoise, abFlt, abGain,
       windNoise, windFlt, windGain,
@@ -5942,40 +5963,47 @@ KK.AudioEngine = class AudioEngine {
       // COMPLETELY MUTE prop oscillators on jets
       n.propGain.gain.setTargetAtTime(0.0, t, 0.08);
 
-      // 1. Deep Jet Sub-Rumble (Heavy chest-felt thrust wash)
-      n.jetSubFlt.frequency.setTargetAtTime((95 + spN * 115 + (isAB ? 75 : 0)) * (isCockpit ? 0.88 : 1.0), t, 0.07);
-      n.jetSubGain.gain.setTargetAtTime((0.40 + spN * 0.72 + (isAB ? 0.48 : 0)) * cabinAtten, t, 0.07);
+      // 1. Massive Deep Jet Sub-Rumble (Chest-shaking thrust thunder!)
+      n.jetSubFlt.frequency.setTargetAtTime((82 + spN * 95 + (isAB ? 68 : 0)) * (isCockpit ? 0.85 : 1.0), t, 0.07);
+      n.jetSubGain.gain.setTargetAtTime((0.52 + spN * 0.92 + (isAB ? 0.58 : 0)) * cabinAtten, t, 0.07);
 
-      // 1B. Deep Turbine Core Bass Rumble (replaces thin fan feel with massive jet-engine growl!)
+      // 1B. Deep Turbine Core Sub-Harmonic Pressure (felt sub-bass, never buzzy!)
       if (n.jetCoreOsc && n.jetCoreSub && n.jetCoreGain) {
-        const coreF = (isFighter ? 42 : 38) + spN * (isFighter ? 46 : 34) + (isAB ? 14 : 0);
+        const coreF = (isFighter ? 34 : 30) + spN * (isFighter ? 28 : 22) + (isAB ? 10 : 0);
         n.jetCoreOsc.frequency.setTargetAtTime(coreF, t, 0.08);
-        n.jetCoreSub.frequency.setTargetAtTime(coreF * 0.62, t, 0.08);
-        n.jetCoreLP.frequency.setTargetAtTime((110 + spN * 95 + (isAB ? 65 : 0)) * (isCockpit ? 0.85 : 1.0), t, 0.08);
-        n.jetCoreGain.gain.setTargetAtTime((0.20 + spN * 0.34 + (isAB ? 0.24 : 0)) * cabinAtten, t, 0.08);
+        n.jetCoreSub.frequency.setTargetAtTime(coreF * 0.65, t, 0.08);
+        n.jetCoreLP.frequency.setTargetAtTime((80 + spN * 65 + (isAB ? 45 : 0)) * (isCockpit ? 0.85 : 1.0), t, 0.08);
+        n.jetCoreGain.gain.setTargetAtTime((0.24 + spN * 0.36 + (isAB ? 0.26 : 0)) * cabinAtten, t, 0.08);
       }
 
-      // 2. Mid-Low Jet Efflux Roar (Tuned lower so it's warm jet-wash, not high-pitched fan hiss!)
-      n.jetFlt.frequency.setTargetAtTime((175 + spN * 265 + spdNorm * 110 + (isAB ? 130 : 0)) * cutoffMult, t, 0.07);
-      n.jetGain.gain.setTargetAtTime((0.14 + spN * 0.32 + (isAB ? 0.22 : 0)) * cabinAtten, t, 0.07);
+      // 2. Turbulent Jet-Pipe Cavity Roar (Deep rippling exhaust roar, ZERO fan hiss!)
+      n.jetFlt.frequency.setTargetAtTime((145 + spN * 230 + spdNorm * 85 + (isAB ? 155 : 0)) * cutoffMult, t, 0.07);
+      n.jetGain.gain.setTargetAtTime((0.22 + spN * 0.44 + (isAB ? 0.30 : 0)) * cabinAtten, t, 0.07);
+      if (n.jetChurnLfo) {
+        n.jetChurnLfo.frequency.setTargetAtTime(4.8 + spN * 6.5 + (isAB ? 4.0 : 0), t, 0.1);
+      }
 
-      // 3. Subtle Fighter Turbine Spool Whine (tucked cleanly beneath the deep rumble)
-      const whineFreq = (isFighter ? 1450 : 1200) + spN * (isFighter ? 1950 : 1350);
+      // 3. Bare-Minimum Compressor Spool Whisper (Only faintly audible at low idle, vanishes under thrust!)
+      const whineFreq = (isFighter ? 1320 : 1120) + spN * (isFighter ? 1650 : 1150);
       n.turbOsc.frequency.setTargetAtTime(whineFreq, t, 0.09);
       n.turbOsc2.frequency.setTargetAtTime(whineFreq * 1.995, t, 0.09);
-      n.turbFlt.frequency.setTargetAtTime(Math.min(4800, whineFreq * 1.12), t, 0.09);
-      const speedMask = Math.max(0.22, 1.0 - spdNorm * 0.62);
-      const whineEnv = (0.045 + spN * 0.055) * speedMask * (isAB ? 0.35 : 1.0) * (isCockpit ? 0.78 : 1.0);
+      n.turbFlt.frequency.setTargetAtTime(Math.min(4000, whineFreq * 1.08), t, 0.09);
+      const lowIdleMask = Math.max(0.08, 1.0 - spN * 0.72) * Math.max(0.15, 1.0 - spdNorm * 0.75);
+      const whineEnv = (0.014 + spN * 0.008) * lowIdleMask * (isAB ? 0.15 : 1.0) * (isCockpit ? 0.65 : 1.0);
       n.turbGain.gain.setTargetAtTime(whineEnv, t, 0.10);
 
-      // 4. Deep Stochastic Afterburner Crackle & Shock-Diamond Roar (>86% throttle)
-      n.abFlt.frequency.setTargetAtTime((780 + spdNorm * 680) * cutoffMult, t, 0.06);
-      n.abGain.gain.setTargetAtTime(isAB ? (isCockpit ? 0.42 : 0.72) : 0.0, t, isAB ? 0.06 : 0.16);
+      // 4. Tearing Jet Exhaust Crackle & Afterburner Shock-Diamond Roar (engages progressively above 62% throttle, roars in AB!)
+      const highThrustTear = Math.max(0, (spN - 0.60) / 0.40);
+      n.abFlt.frequency.setTargetAtTime((520 + spN * 360 + spdNorm * 320 + (isAB ? 340 : 0)) * cutoffMult, t, 0.06);
+      const abLvl = isAB
+        ? (isCockpit ? 0.48 : 0.82)
+        : (highThrustTear * highThrustTear * (isCockpit ? 0.16 : 0.28));
+      n.abGain.gain.setTargetAtTime(abLvl, t, isAB ? 0.05 : 0.12);
 
-      // 5. High-Speed Slipstream / Transonic Rush (tamed so it doesn't sound like a fan)
+      // 5. Bare-Minimum Airframe Wind (no fan sound!)
       const transonic = spdKmh > 950 ? Math.min(1, (spdKmh - 950) / 350) : 0;
-      n.windFlt.frequency.setTargetAtTime((520 + spdNorm * 780 + transonic * 420) * cutoffMult, t, 0.08);
-      n.windGain.gain.setTargetAtTime((0.015 + spdNorm * 0.075 + transonic * 0.09) * cabinAtten, t, 0.08);
+      n.windFlt.frequency.setTargetAtTime((240 + spdNorm * 320 + transonic * 280) * cutoffMult, t, 0.08);
+      n.windGain.gain.setTargetAtTime((0.004 + spdNorm * 0.022 + transonic * 0.055) * cabinAtten, t, 0.08);
     }
   }
 

@@ -2692,7 +2692,7 @@ Object.assign(KK.Game.prototype, {
       }
     });
 
-    // Twin golden-white headlight halos + forward soft light beams (for Stage 2 Double High-Beam Flash!)
+    // Twin golden-white headlight halos (no volumetric light cones)
     const spec = this.vehicle.spec || { bodyWidth: 2.0, bodyLen: 4.6, bodyHeight: 1.8 };
     const halfW = (spec.bodyWidth || 2.0) * 0.36;
     const frontZ = (spec.bodyLen || 4.6) * 0.50;
@@ -2700,10 +2700,7 @@ Object.assign(KK.Game.prototype, {
     const lightY = Math.min(1.25, (spec.bodyHeight || 1.8) * 0.48);
 
     const haloGeo = new THREE.SphereGeometry(0.36, 12, 10);
-    const beamGeo = new THREE.ConeGeometry(1.65, 11.5, 12, 1, true);
-    beamGeo.translate(0, -5.75, 0);
-    beamGeo.rotateX(-Math.PI * 0.5);
-    ghostGeos.push(haloGeo, beamGeo);
+    ghostGeos.push(haloGeo);
 
     const haloMeshes = [];
     const haloMats = [];
@@ -2718,15 +2715,6 @@ Object.assign(KK.Game.prototype, {
       hMesh.position.set(sx, lightY, frontZ + 0.08);
       cloneRig.root.add(hMesh);
       haloMeshes.push(hMesh); haloMats.push(hMat);
-
-      const bMat = new THREE.MeshBasicMaterial({
-        color: 0xffe49e, transparent: true, opacity: 0.0,
-        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
-      });
-      const bMesh = new THREE.Mesh(beamGeo, bMat);
-      bMesh.position.set(sx, lightY, frontZ + 0.14);
-      cloneRig.root.add(bMesh);
-      beamMeshes.push(bMesh); beamMats.push(bMat);
     }
 
     // Twin luminous starlight aurora ribbon trails behind taillights!
@@ -2777,6 +2765,14 @@ Object.assign(KK.Game.prototype, {
     if (Math.abs(targetLat) < 1.9) targetLat = (targetLat >= 0 ? 3.8 : -3.8);
     targetLat = Math.max(-halfWBridge, Math.min(halfWBridge, targetLat));
 
+    const poses = ["classic", "sideways_drift", "front_drift_flash"];
+    if (this._megaBridgeGhostPoseIdx === undefined) {
+      this._megaBridgeGhostPoseIdx = Math.floor(Math.random() * poses.length);
+    }
+    const pose = poses[this._megaBridgeGhostPoseIdx % poses.length];
+    this._megaBridgeGhostPoseIdx++;
+    const driftSign = (targetLat >= curLat) ? 1 : -1;
+
     this._megaBridgeGhost = {
       rig: cloneRig,
       ghostMats,
@@ -2791,11 +2787,13 @@ Object.assign(KK.Game.prototype, {
       tailY: lightY,
       tailZ: rearZ,
       travelSign,
+      pose,
+      driftSign,
       stage: 1,
       stageTimer: 0,
       totalTimer: 0,
-      alongOffset: -65.0,
-      latOffset: curLat,
+      alongOffset: pose === "front_drift_flash" ? -42.0 : -65.0,
+      latOffset: pose === "sideways_drift" ? targetLat : curLat,
       overtakeTargetLat: targetLat,
       ascendY: 0,
       opacity: 0.0,
@@ -2907,9 +2905,14 @@ Object.assign(KK.Game.prototype, {
 
     let flashBoost = 0.0;
     let steerVisualYaw = 0.0;
+    let wheelSteerYaw = 0.0;
+    let bodyRoll = 0.0;
     let nosePitch = 0.0;
+    let isDrifting = false;
     const playerAlongSpd = Math.max(0, (this.vehicle.vel.x * mbRef.dirX + this.vehicle.vel.z * mbRef.dirZ) * g.travelSign);
     let ghostSpdMs = Math.max(55, playerAlongSpd);
+    const pose = g.pose || "classic";
+    const dSign = g.driftSign || 1;
 
     if (g.fadingOut) {
       g.opacity = Math.max(0, g.opacity - dt * 0.72);
@@ -2920,8 +2923,149 @@ Object.assign(KK.Game.prototype, {
         this._megaBridgeGhostCooldown = 90.0;
         return;
       }
+    } else if (pose === "sideways_drift") {
+      // =====================================================================
+      // POSE 2 — SIDEWAYS TANDEM DRIFT OVERTAKE (Manji / Touge Drift Slide!)
+      // =====================================================================
+      if (g.stage === 1) {
+        // Slide up in adjacent lane already kicking the tail out into a wide 32° drift!
+        g.opacity = Math.min(0.64, g.opacity + dt * 0.65);
+        const tNorm = Math.min(1, g.stageTimer / 3.8);
+        const eased = 1.0 - Math.pow(1.0 - tNorm, 2.2);
+        g.alongOffset = -65.0 + 67.0 * eased; // glides smoothly to +2m right beside your door!
+        const manji = Math.sin(g.stageTimer * 2.15);
+        const targetL = g.overtakeTargetLat + manji * 1.15;
+        g.latOffset += (targetL - g.latOffset) * Math.min(1, dt * 4.5);
+        const driftAng = (0.48 + 0.14 * Math.sin(g.stageTimer * 2.15)) * dSign;
+        steerVisualYaw = driftAng;
+        wheelSteerYaw = -driftAng * 0.95; // crisp opposite-lock counter-steer!
+        bodyRoll = -driftAng * 0.18;
+        isDrifting = true;
+        if (g.stageTimer >= 3.8) { g.stage = 2; g.stageTimer = 0; }
+      } else if (g.stage === 2) {
+        // Hold tandem drift right beside your window, transition drift angle + double flash!
+        g.opacity = 0.64;
+        g.alongOffset += (3.5 - g.alongOffset) * Math.min(1, dt * 3.0);
+        const trans = Math.cos((g.stageTimer / 2.2) * Math.PI); // sweeps smoothly from +drift to -drift!
+        const driftAng = trans * 0.56 * dSign;
+        const targetL = g.overtakeTargetLat + Math.sin((g.stageTimer / 2.2) * Math.PI) * 1.35 * dSign;
+        g.latOffset += (targetL - g.latOffset) * Math.min(1, dt * 5.0);
+        steerVisualYaw = driftAng;
+        wheelSteerYaw = -driftAng * 0.95;
+        bodyRoll = -driftAng * 0.20;
+        isDrifting = true;
+        if (g.stageTimer >= 0.25 && g.stageTimer <= 0.60) {
+          flashBoost = Math.sin(((g.stageTimer - 0.25) / 0.35) * Math.PI);
+          if (!g.flash1Done) { g.flash1Done = true; if (this.audio && this.audio.playGhostEasterEgg) this.audio.playGhostEasterEgg("flash"); }
+        } else if (g.stageTimer >= 1.05 && g.stageTimer <= 1.45) {
+          flashBoost = Math.sin(((g.stageTimer - 1.05) / 0.40) * Math.PI) * 1.15;
+          if (!g.flash2Done) { g.flash2Done = true; if (this.audio && this.audio.playGhostEasterEgg) this.audio.playGhostEasterEgg("flash"); }
+        }
+        if (g.stageTimer >= 0.85 && !g.echoShown) {
+          g.echoShown = true;
+          const msg = this._ghostEchoMessages[this._megaBridgeGhostMsgIdx % this._ghostEchoMessages.length];
+          this._megaBridgeGhostMsgIdx++;
+          if (this.ui && this.ui.showSurrealEcho) this.ui.showSurrealEcho(msg, "✨ DRIFT ECHO // 200+ KM/H");
+          else if (this.ui) this.ui.toast(`✨ DRIFT ECHO // 200+ KM/H — ${msg}`);
+        }
+        if (g.stageTimer >= 2.2) { g.stage = 3; g.stageTimer = 0; }
+      } else {
+        // Snap straight from drift, squat nose-up, and rocket away into stardust!
+        const snapT = Math.min(1, g.stageTimer / 0.65);
+        const remDrift = (1 - snapT) * -0.52 * dSign;
+        steerVisualYaw = remDrift;
+        wheelSteerYaw = -remDrift * 0.9;
+        isDrifting = snapT < 0.7;
+        ghostSpdMs = Math.max(310 / 3.6, ((this.vehicle.speedKmh || 200) / 3.6) * 1.55);
+        g.alongOffset += Math.max(30.0, ghostSpdMs - playerAlongSpd) * dt;
+        nosePitch = -0.07 * Math.sin(Math.min(1, g.stageTimer / 1.4) * Math.PI);
+        if (!g.overtakeSfxDone) {
+          g.overtakeSfxDone = true;
+          if (this.audio && this.audio.playGhostEasterEgg) this.audio.playGhostEasterEgg("overtake");
+        }
+        if (g.stageTimer > 2.6) {
+          const fadeT = Math.min(1, (g.stageTimer - 2.6) / 2.0);
+          g.ascendY += dt * (4.5 + fadeT * 10.5);
+          nosePitch = -0.15 * fadeT;
+          g.opacity = 0.64 * (1.0 - fadeT);
+        }
+        if (g.stageTimer >= 4.6) {
+          this._disposeMegaBridgeGhost();
+          this._megaBridgeGhostCooldown = 90.0;
+          return;
+        }
+      }
+    } else if (pose === "front_drift_flash") {
+      // =====================================================================
+      // POSE 3 — COOL FRONT DRIFT & DOUBLE FLASH BEFORE REARING AWAY!
+      // =====================================================================
+      if (g.stage === 1) {
+        // Blast past in the adjacent lane to 16m AHEAD of the player, then cut smoothly in front!
+        g.opacity = Math.min(0.64, g.opacity + dt * 0.85);
+        const tNorm = Math.min(1, g.stageTimer / 2.6);
+        const eased = 1.0 - Math.pow(1.0 - tNorm, 2.4);
+        g.alongOffset = -42.0 + 58.0 * eased; // -42m -> +16m directly ahead!
+        const targetL = tNorm < 0.62 ? g.overtakeTargetLat : curLatOffset;
+        const prevLat = g.latOffset;
+        g.latOffset += (targetL - g.latOffset) * Math.min(1, dt * 5.2);
+        steerVisualYaw = Math.max(-0.28, Math.min(0.28, (g.latOffset - prevLat) / Math.max(0.01, dt * 20)));
+        wheelSteerYaw = steerVisualYaw * 0.65;
+        if (g.stageTimer >= 2.6) { g.stage = 2; g.stageTimer = 0; }
+      } else if (g.stage === 2) {
+        // Swing into a stylish 38° showcase drift right in front of you & double-flash!
+        g.opacity = 0.64;
+        g.alongOffset += (15.5 - g.alongOffset) * Math.min(1, dt * 4.0);
+        const sway = Math.sin((g.stageTimer / 3.0) * Math.PI * 1.5);
+        const targetL = curLatOffset + sway * 1.45 * dSign;
+        g.latOffset += (targetL - g.latOffset) * Math.min(1, dt * 4.5);
+        const driftEnv = Math.sin(Math.min(1, g.stageTimer / 0.45) * Math.PI * 0.5);
+        const driftAng = (0.62 * driftEnv * (g.stageTimer > 1.65 ? -1 : 1)) * dSign;
+        steerVisualYaw += (driftAng - steerVisualYaw) * Math.min(1, dt * 6.5);
+        steerVisualYaw = driftAng;
+        wheelSteerYaw = -driftAng * 0.92; // full counter-steer pose!
+        bodyRoll = -driftAng * 0.22;
+        isDrifting = true;
+
+        if (g.stageTimer >= 0.55 && g.stageTimer <= 0.92) {
+          flashBoost = Math.sin(((g.stageTimer - 0.55) / 0.37) * Math.PI) * 1.1;
+          if (!g.flash1Done) { g.flash1Done = true; if (this.audio && this.audio.playGhostEasterEgg) this.audio.playGhostEasterEgg("flash"); }
+        } else if (g.stageTimer >= 1.35 && g.stageTimer <= 1.78) {
+          flashBoost = Math.sin(((g.stageTimer - 1.35) / 0.43) * Math.PI) * 1.25;
+          if (!g.flash2Done) { g.flash2Done = true; if (this.audio && this.audio.playGhostEasterEgg) this.audio.playGhostEasterEgg("flash"); }
+        }
+        if (g.stageTimer >= 1.10 && !g.echoShown) {
+          g.echoShown = true;
+          const msg = this._ghostEchoMessages[this._megaBridgeGhostMsgIdx % this._ghostEchoMessages.length];
+          this._megaBridgeGhostMsgIdx++;
+          if (this.ui && this.ui.showSurrealEcho) this.ui.showSurrealEcho(msg, "✨ PHANTOM DRIFT // 200+ KM/H");
+          else if (this.ui) this.ui.toast(`✨ PHANTOM DRIFT // 200+ KM/H — ${msg}`);
+        }
+        if (g.stageTimer >= 3.0) { g.stage = 3; g.stageTimer = 0; }
+      } else {
+        // Whip straight, rear the nose up aggressively, and rocket away into the horizon!
+        const snapT = Math.min(1, g.stageTimer / 0.55);
+        steerVisualYaw = (1 - snapT) * -0.58 * dSign;
+        wheelSteerYaw = -steerVisualYaw * 0.85;
+        nosePitch = -0.11 * Math.sin(Math.min(1, g.stageTimer / 1.2) * Math.PI) - (g.stageTimer > 2.0 ? 0.14 * Math.min(1, (g.stageTimer - 2.0) / 1.8) : 0);
+        ghostSpdMs = Math.max(335 / 3.6, ((this.vehicle.speedKmh || 200) / 3.6) * 1.68);
+        g.alongOffset += Math.max(36.0, ghostSpdMs - playerAlongSpd) * dt;
+        if (!g.overtakeSfxDone) {
+          g.overtakeSfxDone = true;
+          if (this.audio && this.audio.playGhostEasterEgg) this.audio.playGhostEasterEgg("overtake");
+        }
+        if (g.stageTimer > 2.0) {
+          const fadeT = Math.min(1, (g.stageTimer - 2.0) / 1.9);
+          g.ascendY += dt * (5.2 + fadeT * 11.5);
+          g.opacity = 0.64 * (1.0 - fadeT);
+        }
+        if (g.stageTimer >= 3.9) {
+          this._disposeMegaBridgeGhost();
+          this._megaBridgeGhostCooldown = 90.0;
+          return;
+        }
+      }
     } else if (g.stage === 1) {
-      // STAGE 1 — MATERIALIZE & TAILGATE (~4.5s)
+      // POSE 1 (CLASSIC) — STAGE 1 — MATERIALIZE & TAILGATE (~4.5s)
       g.opacity = Math.min(0.62, g.opacity + dt * 0.55);
       const tNorm = Math.min(1, g.stageTimer / 4.5);
       const eased = 1.0 - Math.pow(1.0 - tNorm, 2.4);
@@ -2931,18 +3075,20 @@ Object.assign(KK.Game.prototype, {
       const prevLat = g.latOffset;
       g.latOffset += (targetLat - g.latOffset) * Math.min(1, dt * 4.5);
       steerVisualYaw = Math.max(-0.12, Math.min(0.12, (g.latOffset - prevLat) / Math.max(0.01, dt * 28)));
+      wheelSteerYaw = steerVisualYaw * 0.55;
 
       if (g.stageTimer >= 4.5) {
         g.stage = 2;
         g.stageTimer = 0;
       }
     } else if (g.stage === 2) {
-      // STAGE 2 — DOUBLE HIGH-BEAM FLASH (~1.8s: FLASH... pause... FLASH!)
+      // POSE 1 (CLASSIC) — STAGE 2 — DOUBLE HIGH-BEAM FLASH (~1.8s: FLASH... pause... FLASH!)
       g.opacity = 0.62;
       g.alongOffset += (-12.5 - g.alongOffset) * Math.min(1, dt * 4.0);
       const prevLat = g.latOffset;
       g.latOffset += (curLatOffset - g.latOffset) * Math.min(1, dt * 5.0);
       steerVisualYaw = Math.max(-0.10, Math.min(0.10, (g.latOffset - prevLat) / Math.max(0.01, dt * 28)));
+      wheelSteerYaw = steerVisualYaw * 0.55;
 
       if (g.stageTimer >= 0.15 && g.stageTimer <= 0.50) {
         flashBoost = Math.sin(((g.stageTimer - 0.15) / 0.35) * Math.PI);
@@ -2969,10 +3115,11 @@ Object.assign(KK.Game.prototype, {
         g.overtakeTargetLat = Math.max(-hWB, Math.min(hWB, tL));
       }
     } else if (g.stage === 3) {
-      // STAGE 3 — SURREAL WHOLESOME OVERTAKE (~6.2s)
+      // POSE 1 (CLASSIC) — STAGE 3 — SURREAL WHOLESOME OVERTAKE (~6.2s)
       const prevLat = g.latOffset;
       g.latOffset += (g.overtakeTargetLat - g.latOffset) * Math.min(1, dt * 3.4);
       steerVisualYaw = Math.max(-0.18, Math.min(0.18, (g.latOffset - prevLat) / Math.max(0.01, dt * 24)));
+      wheelSteerYaw = steerVisualYaw * 0.55;
 
       if (g.stageTimer >= 1.25 && !g.echoShown) {
         g.echoShown = true;
@@ -3044,8 +3191,9 @@ Object.assign(KK.Game.prototype, {
     const gy = baseDeckY + rideOffY + g.ascendY;
 
     const bridgeYaw = Math.atan2(mbRef.dirX * g.travelSign, mbRef.dirZ * g.travelSign);
+    const finalYaw = bridgeYaw + steerVisualYaw * g.travelSign;
     this.world.toLocal(gx, gy, gz, g.rig.root.position);
-    g.rig.root.rotation.set(nosePitch, bridgeYaw + steerVisualYaw * g.travelSign, -steerVisualYaw * 0.35, "YXZ");
+    g.rig.root.rotation.set(nosePitch, finalYaw, bodyRoll || (-steerVisualYaw * 0.32), "YXZ");
 
     // Pulse iridescent ghost materials & headlight halos
     const shimmer = 0.82 + 0.22 * Math.sin(g.totalTimer * 4.5);
@@ -3059,23 +3207,21 @@ Object.assign(KK.Game.prototype, {
     for (let i = 0; i < g.haloMeshes.length; i++) {
       g.haloMeshes[i].scale.setScalar(haloScale);
       g.haloMats[i].opacity = Math.min(1.0, (0.58 + flashBoost * 0.42) * opNorm);
-      g.beamMeshes[i].scale.set(1.0 + flashBoost * 1.4, 1.0 + flashBoost * 1.4, 1.0 + flashBoost * 1.6);
-      g.beamMats[i].opacity = Math.min(0.85, (0.16 + flashBoost * 0.65) * opNorm);
     }
 
-    // Spin cloned wheels smoothly without invoking smoke/dirt/thermal side-effects
+    // Spin cloned wheels smoothly & apply opposite-lock counter-steering when drifting!
     g.wheelSpin += (ghostSpdMs / 0.42) * dt;
     if (g.rig.wheelAssemblies) {
       for (let wi = 0; wi < g.rig.wheelAssemblies.length; wi++) {
         const wa = g.rig.wheelAssemblies[wi];
         if (wa.spinGroup) wa.spinGroup.rotation.x = g.wheelSpin;
-        if (wa.steerPivot && wa.def && wa.def.steer) wa.steerPivot.rotation.y = steerVisualYaw * 0.55;
+        if (wa.steerPivot && wa.def && wa.def.steer) wa.steerPivot.rotation.y = wheelSteerYaw;
       }
     }
 
-    // Update twin starlight aurora ribbon trails behind taillights
-    const fwdX = Math.sin(bridgeYaw), fwdZ = Math.cos(bridgeYaw);
-    const rgtX = Math.cos(bridgeYaw), rgtZ = -Math.sin(bridgeYaw);
+    // Update twin starlight aurora ribbon trails behind actual rotated taillights!
+    const fwdX = Math.sin(finalYaw), fwdZ = Math.cos(finalYaw);
+    const rgtX = Math.cos(finalYaw), rgtZ = -Math.sin(finalYaw);
     const tlX = gx + fwdX * g.tailZ - rgtX * g.tailHalfW;
     const tlZ = gz + fwdZ * g.tailZ - rgtZ * g.tailHalfW;
     const trX = gx + fwdX * g.tailZ + rgtX * g.tailHalfW;
@@ -3083,20 +3229,20 @@ Object.assign(KK.Game.prototype, {
     this._updateGhostRibbon(g.ribbonL, tlX, gy + g.tailY, tlZ, opNorm);
     this._updateGhostRibbon(g.ribbonR, trX, gy + g.tailY, trZ, opNorm);
 
-    // Emit gentle golden-cyan stardust particles behind ghost!
+    // Emit gentle golden-cyan stardust (and thick sideways drift smoke/sparks when drifting!)
     g.stardustCd -= dt;
     if (g.stardustCd <= 0 && this.particles) {
-      g.stardustCd = g.stage === 3 ? 0.04 : 0.075;
+      g.stardustCd = isDrifting ? 0.028 : (g.stage === 3 ? 0.04 : 0.075);
       const isGold = Math.random() < 0.52;
       this.particles.emitRGB(
-        gx + fwdX * (g.tailZ - 0.6) + (Math.random() - 0.5) * 1.8,
-        gy + 0.5 + Math.random() * 0.9,
-        gz + fwdZ * (g.tailZ - 0.6) + (Math.random() - 0.5) * 1.8,
-        -fwdX * 3.5 + (Math.random() - 0.5) * 2.2,
+        gx + fwdX * (g.tailZ - 0.6) + (Math.random() - 0.5) * (isDrifting ? 2.6 : 1.8),
+        gy + (isDrifting ? 0.25 : 0.5) + Math.random() * 0.8,
+        gz + fwdZ * (g.tailZ - 0.6) + (Math.random() - 0.5) * (isDrifting ? 2.6 : 1.8),
+        -fwdX * 3.5 + (Math.random() - 0.5) * (isDrifting ? 5.2 : 2.2),
         0.9 + Math.random() * 1.8,
-        -fwdZ * 3.5 + (Math.random() - 0.5) * 2.2,
+        -fwdZ * 3.5 + (Math.random() - 0.5) * (isDrifting ? 5.2 : 2.2),
         isGold ? 1.0 : 0.32, isGold ? 0.88 : 0.96, isGold ? 0.44 : 1.0,
-        0.72 + Math.random() * 0.45, 0.35, 1.5
+        (isDrifting ? 1.15 : 0.72) + Math.random() * 0.45, 0.35, 1.5
       );
     }
   }

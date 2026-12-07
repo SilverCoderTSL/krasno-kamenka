@@ -522,7 +522,13 @@ Object.assign(KK.Game.prototype, {
         this.wipersOn = !this.wipersOn;
         this.audio.playWrench();
       }
-      else if (code === "KeyL") { this.vehicle.headlights = !this.vehicle.headlights; }
+      else if (code === "KeyL") {
+        if (this.onFoot && !this.ridingWithPeerId) {
+          this.toggleFlashlight();
+        } else {
+          this.vehicle.headlights = !this.vehicle.headlights;
+        }
+      }
       else if (code === "KeyK") {
         const isTankSL = !!this.vehicle.spec.isTracked;
         if (!this.vehicle.vState.upgrades.ledLightbar) {
@@ -1703,6 +1709,20 @@ Object.assign(KK.Game.prototype, {
     this.trailerRig.setCarriedCarVisual(this.trailer.carriedCar);
     this.audio.playWrench();
     this.ui.toast(`Loaded ${this.trailer.carriedCar.label} onto Car-Carrier Trailer! Press [5] to unload.`);
+  },
+
+  toggleFlashlight(forceState) {
+    if (!this.onFoot) {
+      if (this.ui) this.ui.toast("Step out of your vehicle [Q] to use your handheld flashlight!", true);
+      return;
+    }
+    this.flashlightOn = (typeof forceState === "boolean") ? forceState : !this.flashlightOn;
+    if (this.audio && this.audio.playSwitch) this.audio.playSwitch();
+    else if (this.audio && this.audio.playWrench) this.audio.playWrench();
+    if (this.ui) {
+      this.ui.toast(this.flashlightOn ? "🔦 Tactical Flashlight ON [L]" : "🔦 Tactical Flashlight OFF");
+      if (this.ui.activeModal === "inventory") this.ui.renderInventory();
+    }
   }
 
 });

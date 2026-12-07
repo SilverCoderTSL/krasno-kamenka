@@ -1069,10 +1069,12 @@ KK.StartMenu = class StartMenu {
 
   _classifyStartVehicle(v) {
     if (!v) return "offroad";
+    const id = String(v.id || "").toLowerCase();
     const hay = `${v.category || ""} ${v.name || ""} ${v.desc || ""}`.toLowerCase();
     if (v.isTracked || /tank|apc|btr|military|missile|anti-air|sam|armored|spaa|howitzer|flak/.test(hay)) return "military";
     if ((v.massKg || 0) >= 5000 || /truck|haul|heavy|8x8|6x6|tractor|bus|semi/.test(hay)) return "heavy";
-    if (/supercar|hypercar|sport|gt3|rally|sedan|coupe|drift|race|muscle|jdm|track|v12|v10/.test(hay)) return "street";
+    if (["nsx_typer", "gtr_r35", "gr_gt", "toroferro_v10", "toroferro_v12", "porsche_dakar", "wrx", "evo", "dacia_sandero"].includes(id) ||
+        /supercar|hypercar|sport|gt3|rally|sedan|coupe|drift|race|muscle|jdm|track|v12|v10|mid-engine|vtec|type-r|nsx|na1|exotic|roadster/.test(hay)) return "street";
     return "offroad";
   }
 

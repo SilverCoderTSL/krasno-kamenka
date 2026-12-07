@@ -628,11 +628,6 @@ KK.PlaneManager = class PlaneManager {
       lBeacon.position.set(0, tailY * 0.45, 0); navLightsGroup.add(lBeacon);
       const lNose = new THREE.Mesh(new THREE.SphereGeometry(0.30, 8, 8), matWhtL);
       lNose.position.set(0, noseY, noseZ); navLightsGroup.add(lNose);
-      // Visible 78m volumetric headlight cone extending forward when Lights [L] are ON!
-      const beam = new THREE.Mesh(new THREE.ConeGeometry(8.5, 78, 12, 1, true), matBeam);
-      beam.rotation.x = -Math.PI * 0.5 + 0.08;
-      beam.position.set(0, noseY - 2.6, noseZ + 39);
-      navLightsGroup.add(beam);
       navLightsGroup.userData.beacon = lBeacon;
       navLightsGroup.userData.wingLightL = lRed;
       navLightsGroup.userData.wingLightR = lGrn;

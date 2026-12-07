@@ -1530,6 +1530,184 @@ KK.SettlementBuilder = {
         }
       }
     }
+
+    // Add illuminated central plaza centerpiece + full settlement streetlamp lighting rings!
+    this._addTownCenterpiece(grp, town, mats, animList, nightLights, world);
+    this._addTownLightingRing(grp, town, mats, nightLights, world);
+  },
+
+  _addTownCenterpiece(grp, town, mats, animList, nightLights, world) {
+    const style = (town.id || 0) % 3;
+    const cGrp = new THREE.Group();
+    cGrp.position.set(0, 0, 0);
+
+    // Circular decorative stone roundabout curb & apron (r = 5.4m, wide 30m road ring around it!)
+    const apron = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 5.8, 0.22, 16), mats.concrete);
+    apron.position.y = 0.11;
+    cGrp.add(apron);
+
+    // Wide warm ground glow pool around centerpiece at night
+    if (mats.lampPool && this._lampPoolGeo) {
+      const cPool = new THREE.Mesh(this._lampPoolGeo, mats.lampPool);
+      cPool.scale.set(2.4, 1, 2.4);
+      cPool.position.set(0, 0.24, 0);
+      cGrp.add(cPool);
+      if (nightLights) nightLights.push(cPool);
+    }
+
+    let anchorColor = 0xffd28a;
+    if (style === 0) {
+      // STYLE 0: TIERED ILLUMINATED STONE FOUNTAIN WITH ANIMATED GLOWING WATER JET
+      anchorColor = 0x7ef2ff;
+      const basinWall = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.3, 0.95, 16), mats.concreteLt);
+      basinWall.position.y = 0.65;
+      cGrp.add(basinWall);
+      const waterMat = new THREE.MeshStandardMaterial({ color: 0x1ec8e8, emissive: 0x00b4d8, emissiveIntensity: 1.15, roughness: 0.15 });
+      const waterDisc = new THREE.Mesh(new THREE.CylinderGeometry(3.75, 3.75, 0.14, 16), waterMat);
+      waterDisc.position.y = 1.08;
+      cGrp.add(waterDisc);
+      const ped1 = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.95, 1.9, 10), mats.concreteLt);
+      ped1.position.y = 1.75;
+      cGrp.add(ped1);
+      const bowl1 = new THREE.Mesh(new THREE.CylinderGeometry(1.95, 1.15, 0.42, 14), mats.concrete);
+      bowl1.position.y = 2.65;
+      cGrp.add(bowl1);
+      const bowlWater = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.75, 0.10, 14), waterMat);
+      bowlWater.position.y = 2.84;
+      cGrp.add(bowlWater);
+      const ped2 = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.48, 1.35, 10), mats.concreteLt);
+      ped2.position.y = 3.45;
+      cGrp.add(ped2);
+      const jetMat = new THREE.MeshBasicMaterial({ color: 0xb8f6ff, transparent: true, opacity: 0.78 });
+      const jet = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.42, 2.2, 10), jetMat);
+      jet.position.y = 4.95;
+      cGrp.add(jet);
+      if (animList) animList.push({ type: "fountain", mesh: jet, baseY: 4.95 });
+      // 4 glowing stone bollard lanterns around the fountain rim
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const bx = Math.cos(a) * 4.75, bz = Math.sin(a) * 4.75;
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.18, 1.45, 6), mats.steel);
+        post.position.set(bx, 0.92, bz);
+        cGrp.add(post);
+        const orb = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), mats.lampBulb);
+        orb.position.set(bx, 1.78, bz);
+        cGrp.add(orb);
+        if (nightLights) nightLights.push(orb);
+      }
+    } else if (style === 1) {
+      // STYLE 1: ILLUMINATED HERITAGE LANTERN GAZEBO / TOWN PAVILION
+      anchorColor = 0xffcf77;
+      const deck = new THREE.Mesh(new THREE.CylinderGeometry(4.4, 4.7, 0.45, 8), mats.concreteLt);
+      deck.position.y = 0.42;
+      cGrp.add(deck);
+      for (let i = 0; i < 6; i++) {
+        const a = (i / 6) * Math.PI * 2;
+        const col = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 3.8, 6), mats.woodDark);
+        col.position.set(Math.cos(a) * 3.6, 2.5, Math.sin(a) * 3.6);
+        cGrp.add(col);
+        if (i % 2 === 0) {
+          const lant = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.45, 0.32), mats.lampBulb);
+          lant.position.set(Math.cos(a) * 3.25, 3.85, Math.sin(a) * 3.25);
+          cGrp.add(lant);
+          if (nightLights) nightLights.push(lant);
+        }
+      }
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(4.85, 2.3, 6), mats.rust);
+      roof.position.y = 5.5;
+      cGrp.add(roof);
+      // Glowing central lantern chandelier suspended under gazebo cupola
+      const coreOrb = new THREE.Mesh(new THREE.SphereGeometry(0.58, 10, 10), mats.lampBulb);
+      coreOrb.position.y = 3.75;
+      cGrp.add(coreOrb);
+      if (nightLights) nightLights.push(coreOrb);
+      const centerPlinth = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 1.1, 8), mats.concrete);
+      centerPlinth.position.y = 1.15;
+      cGrp.add(centerPlinth);
+    } else {
+      // STYLE 2: ILLUMINATED STAR OBELISK & ETERNAL FLAME PLAZA
+      anchorColor = 0xffb74d;
+      const step = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 4.4, 0.65, 8), mats.concrete);
+      step.position.y = 0.52;
+      cGrp.add(step);
+      const obelisk = new THREE.Mesh(new THREE.CylinderGeometry(0.35, 1.05, 7.6, 4), mats.concreteLt);
+      obelisk.position.y = 4.55;
+      obelisk.rotation.y = Math.PI * 0.25;
+      cGrp.add(obelisk);
+      const crown = new THREE.Mesh(new THREE.OctahedronGeometry(0.72, 0), mats.lampBulb);
+      crown.position.y = 8.95;
+      cGrp.add(crown);
+      if (nightLights) nightLights.push(crown);
+      if (animList) animList.push({ type: "spinY", mesh: crown, speed: 0.7 });
+      // 4 glowing eternal flame braziers surrounding the obelisk
+      const flameMat = new THREE.MeshBasicMaterial({ color: 0xffa726 });
+      for (let i = 0; i < 4; i++) {
+        const a = (i / 4) * Math.PI * 2 + Math.PI * 0.25;
+        const bx = Math.cos(a) * 3.15, bz = Math.sin(a) * 3.15;
+        const bowl = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.25, 0.85, 8), mats.steel);
+        bowl.position.set(bx, 1.18, bz);
+        cGrp.add(bowl);
+        const flame = new THREE.Mesh(new THREE.ConeGeometry(0.34, 0.95, 6), flameMat);
+        flame.position.set(bx, 1.95, bz);
+        cGrp.add(flame);
+        if (animList) animList.push({ type: "flame", mesh: flame });
+      }
+    }
+
+    grp.add(cGrp);
+
+    // Register real dynamic night light anchor & solid colliders at the centerpiece
+    if (world) {
+      world.settlementLightAnchors = world.settlementLightAnchors || [];
+      world.settlementLightAnchors.push({
+        x: town.x, y: (town.y || 0) + 6.5, z: town.z,
+        color: anchorColor, intensity: 3.4, distance: 82
+      });
+      const ty = town.y || 0;
+      const colR = style === 0 ? 4.85 : (style === 1 ? 4.55 : 4.25);
+      const colH = style === 0 ? 6.2 : (style === 1 ? 6.8 : 9.4);
+      world.buildingColliders = world.buildingColliders || [];
+      world.buildingColliders.push({
+        minX: town.x - colR, maxX: town.x + colR,
+        minZ: town.z - colR, maxZ: town.z + colR,
+        yMin: ty - 1.0, yMax: ty + colH,
+        label: `${town.name} Plaza Centerpiece`
+      });
+      world.townCenterColliders = world.townCenterColliders || [];
+      world.townCenterColliders.push({
+        x: town.x, z: town.z, r: colR + 0.45
+      });
+    }
+  },
+
+  _addTownLightingRing(grp, town, mats, nightLights, world) {
+    // Inner plaza streetlamp ring (8 warm lamps around r = 29m)
+    const innerR = 29;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2 + Math.PI * 0.125;
+      const lx = Math.cos(a) * innerR;
+      const lz = Math.sin(a) * innerR;
+      this._addStreetLamp(grp, lx, lz, mats, nightLights);
+    }
+    // Outer settlement streetlamp ring (8 warm lamps around r = 56m)
+    const outerR = 56;
+    for (let i = 0; i < 8; i++) {
+      const a = (i / 8) * Math.PI * 2;
+      const lx = Math.cos(a) * outerR;
+      const lz = Math.sin(a) * outerR;
+      this._addStreetLamp(grp, lx, lz, mats, nightLights);
+    }
+    // Register 4 surrounding plaza/street dynamic light anchors so the whole town glows warmly at night!
+    if (world) {
+      world.settlementLightAnchors = world.settlementLightAnchors || [];
+      const offsets = [[28, 0], [-28, 0], [0, 28], [0, -28]];
+      for (const [ox, oz] of offsets) {
+        world.settlementLightAnchors.push({
+          x: town.x + ox, y: (town.y || 0) + 7.5, z: town.z + oz,
+          color: 0xffd28a, intensity: 2.35, distance: 66
+        });
+      }
+    }
   },
 
   updateAnimations(dt, isNight, animList, nightLights) {
@@ -1537,15 +1715,15 @@ KK.SettlementBuilder = {
     if (!mats) return;
     // Smoothly glow windows, streetlamp light pools & cones warm amber at dusk/night!
     const alpha = Math.min(1, (dt || 0.016) * 2.5);
-    const tgtWin = isNight ? 1.55 : 0.06;
+    const tgtWin = isNight ? 2.15 : 0.06;
     mats.windowGlow.emissiveIntensity += (tgtWin - mats.windowGlow.emissiveIntensity) * alpha;
-    mats.lampBulb.color.setHex(isNight ? 0xfff0b3 : 0x6b7075);
+    mats.lampBulb.color.setHex(isNight ? 0xfff3be : 0x6b7075);
     if (mats.lampPool) {
-      const tgtPool = isNight ? 0.52 : 0.0;
+      const tgtPool = isNight ? 0.68 : 0.0;
       mats.lampPool.opacity += (tgtPool - mats.lampPool.opacity) * alpha;
     }
     if (mats.lampCone) {
-      const tgtCone = (isNight && !KK.LOW_END_LOD) ? 0.12 : 0.0;
+      const tgtCone = (isNight && !KK.LOW_END_LOD) ? 0.14 : 0.0;
       mats.lampCone.opacity += (tgtCone - mats.lampCone.opacity) * alpha;
     }
 
@@ -1561,6 +1739,9 @@ KK.SettlementBuilder = {
       else if (a.type === "flame") {
         const sc = 0.85 + Math.sin(t * 14 + i) * 0.22;
         a.mesh.scale.set(sc, sc * 1.15, sc);
+      } else if (a.type === "fountain") {
+        const pulse = 0.86 + Math.sin(t * 5.2 + i) * 0.16;
+        a.mesh.scale.set(0.92 + Math.cos(t * 4.1 + i) * 0.08, pulse, 0.92 + Math.cos(t * 4.1 + i) * 0.08);
       }
     }
   }

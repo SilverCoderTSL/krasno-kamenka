@@ -1122,21 +1122,72 @@ KK.ZolotoyCityBuilder = {
     halfBatchers[0].flush(halfGroups[0]);
     halfBatchers[1].flush(halfGroups[1]);
 
-    // Expressway Palms, Streetlamps & Curved Tram Rails (batched into bInfra)
+    // Expressway Palms, Dense Boulevard & Roundabout Streetlamps, and Curved Tram Rails (batched into bInfra)
+    world.settlementLightAnchors = world.settlementLightAnchors || [];
+
+    // 1) Central Burj Fountain Roundabout Streetlamps (16 ornate lamps ringing the central plaza!)
+    for (let bi = 0; bi < 16; bi++) {
+      const a = (bi / 16) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
+      const rRb = rbRad + 11.5;
+      bInfra.push("c_pole", geoUnitCyl, matPole, ca * rRb, 5.0, sa * rRb, 0, 0, 0, 0.30, 10.0, 0.30);
+      bInfra.push("c_lamp", geoLampOrb, matLamp, ca * (rRb - 1.4), 9.9, sa * (rRb - 1.4), 0, 0, 0, 1.65, 1.65, 1.65);
+    }
+    // Register bright central Burj Fountain + 8 roundabout real dynamic light anchors!
+    world.settlementLightAnchors.push({ x: zc.cx, y: baseY + 14, z: zc.cz, color: 0x7ef2ff, intensity: 4.5, distance: 165 });
+    for (let bi = 0; bi < 8; bi++) {
+      const a = (bi / 8) * Math.PI * 2;
+      world.settlementLightAnchors.push({
+        x: zc.cx + Math.cos(a) * (rbRad + 8), y: baseY + 10.5, z: zc.cz + Math.sin(a) * (rbRad + 8),
+        color: 0xffd68a, intensity: 3.4, distance: 120
+      });
+    }
+
+    // 2) Outer Ring Road Streetlamps & Palms (48 lamps + 12 real dynamic light anchors)
     for (let ri = 0; ri < 48; ri++) {
       const a = (ri / 48) * Math.PI * 2, ca = Math.cos(a), sa = Math.sin(a);
       bInfra.push("c_pole", geoUnitCyl, matPole, ca * (ringR + 14.5), 4.8, sa * (ringR + 14.5), 0, 0, 0, 0.30, 9.6, 0.30);
-      bInfra.push("c_lamp", geoLampOrb, matLamp, ca * (ringR + 13.0), 9.5, sa * (ringR + 13.0), 0, 0, 0, 1.5, 1.5, 1.5);
+      bInfra.push("c_lamp", geoLampOrb, matLamp, ca * (ringR + 13.0), 9.5, sa * (ringR + 13.0), 0, 0, 0, 1.6, 1.6, 1.6);
       if (ri % 2 === 0) addPalm(bInfra, ca * (ringR + 20), sa * (ringR + 20), 1.25, a);
+      if (ri % 4 === 0) {
+        world.settlementLightAnchors.push({
+          x: zc.cx + ca * ringR, y: baseY + 11.0, z: zc.cz + sa * ringR,
+          color: 0xffd280, intensity: 3.0, distance: 115
+        });
+      }
     }
-    for (let d = -1520; d <= 1520; d += 110) {
-      if (Math.abs(d) < 135) continue;
+
+    // 3) Dense N/S/E/W Grand Boulevard Streetlamps (every 65m!) + real dynamic light anchors every 130m
+    for (let d = -1520; d <= 1520; d += 65) {
+      if (Math.abs(d) < 132) continue;
       for (const side of [-16.5, 16.5]) {
         bInfra.push("c_pole", geoUnitCyl, matPole, d, 4.8, side, 0, 0, 0, 0.28, 9.6, 0.28);
-        bInfra.push("c_lamp", geoLampOrb, matLamp, d, 9.5, side * 0.9, 0, 0, 0, 1.45, 1.45, 1.45);
+        bInfra.push("c_lamp", geoLampOrb, matLamp, d, 9.5, side * 0.9, 0, 0, 0, 1.55, 1.55, 1.55);
         bInfra.push("c_pole", geoUnitCyl, matPole, side, 4.8, d, 0, 0, 0, 0.28, 9.6, 0.28);
-        bInfra.push("c_lamp", geoLampOrb, matLamp, side * 0.9, 9.5, d, 0, 0, 0, 1.45, 1.45, 1.45);
+        bInfra.push("c_lamp", geoLampOrb, matLamp, side * 0.9, 9.5, d, 0, 0, 0, 1.55, 1.55, 1.55);
       }
+      if (Math.abs(d) % 130 < 65) {
+        world.settlementLightAnchors.push({ x: zc.cx + d, y: baseY + 10.5, z: zc.cz, color: 0xffd88c, intensity: 3.2, distance: 115 });
+        world.settlementLightAnchors.push({ x: zc.cx, y: baseY + 10.5, z: zc.cz + d, color: 0xffd88c, intensity: 3.2, distance: 115 });
+      }
+    }
+
+    // 4) Key Downtown District Plazas (Grand Mahiba Mall, Ski Zolotoy Galleria, Tram Stops & Skyscraper Quadrants!)
+    const zolPlazas = [
+      [390, 214, 0xffe099, 3.6, 130],   // Grand Mahiba Mall Plaza
+      [-390, -214, 0x99ecff, 3.5, 130], // Ski Zolotoy Galleria Plaza
+      [390, -214, 0xffd685, 3.2, 120],
+      [-390, 214, 0xffd685, 3.2, 120],
+      [R, 0, 0xffd685, 3.2, 120],
+      [-R, 0, 0xffd685, 3.2, 120],
+      [0, R, 0xffd685, 3.2, 120],
+      [0, -R, 0xffd685, 3.2, 120],
+      [680, 680, 0xffd280, 3.0, 115],
+      [-680, 680, 0xffd280, 3.0, 115],
+      [680, -680, 0xffd280, 3.0, 115],
+      [-680, -680, 0xffd280, 3.0, 115]
+    ];
+    for (const [px, pz, col, inten, dist] of zolPlazas) {
+      world.settlementLightAnchors.push({ x: zc.cx + px, y: baseY + 11.5, z: zc.cz + pz, color: col, intensity: inten, distance: dist });
     }
     const Ls = hTram * 2.0, Lc = Math.PI * 0.5 * rc, tramPerim = (Ls + Lc) * 4.0;
     const pA = { x: 0, z: 0 }, pB = { x: 0, z: 0 };

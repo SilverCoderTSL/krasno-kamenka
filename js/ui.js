@@ -1223,11 +1223,11 @@ KK.UIManager = class UIManager {
     const abSelf = g.boats && g.boats.activeBoat;
     const myX = apSelf ? apSelf.gx : (abSelf ? abSelf.gx : (g.onFoot ? g.playerFoot.x : g.vehicle.pos.x));
     const myZ = apSelf ? apSelf.gz : (abSelf ? abSelf.gz : (g.onFoot ? g.playerFoot.z : g.vehicle.pos.z));
-    const myActive = apSelf ? ("✈ " + apSelf.spec.name) : (abSelf ? ("⚓ " + abSelf.spec.name) : ((KK.VEHICLES[g.activeVehicleId] && KK.VEHICLES[g.activeVehicleId].name) || g.activeVehicleId));
+    const myActive = apSelf ? ("✈ " + apSelf.spec.name) : (abSelf ? ("⚓ " + abSelf.spec.name) : (g.onFoot ? "On Foot" : ((KK.VEHICLES[g.activeVehicleId] && KK.VEHICLES[g.activeVehicleId].name) || g.activeVehicleId)));
     const myBiome = g.world ? g.world.getBiomeName(myX, myZ) : "Oblast";
     const myProf = g.getLocalProfileSummary ? g.getLocalProfileSummary() : { cash: Math.floor(g.money), nw: Math.floor(g.money), del: g.stats.deliveries || 0, km: +(g.stats.distanceKm || 0).toFixed(1), lv: 1, xp: 0, ach: [], vehs: Object.keys(g.ownedVehicles || {}), pls: [], bts: [], guns: ["mosin"], face: "m_stoic", skin: "#e6b89c", gen: "male" };
 
-    // Merge roster + remotePlayers so every connected driver appears cleanly!
+    // Merge roster + remotePlayers so every connected driver appears cleanly
     const peerMap = new Map();
     if (net && Array.isArray(net.roster)) {
       for (const r of net.roster) {
@@ -1249,75 +1249,91 @@ KK.UIManager = class UIManager {
     }
     const selId = this.selectedPlayerProfileId;
     const totalOnline = 1 + peerMap.size;
-    const roomBadge = (net && net.mode !== "offline")
-      ? `<span style="padding:2px 8px;border-radius:4px;background:#163d2d;color:#2de08b;font-family:monospace;font-size:11px;font-weight:800;">ONLINE • ROOM ${net.roomCode || "LIVE"} (${totalOnline} DRIVER${totalOnline === 1 ? "" : "S"})</span>`
-      : `<span style="padding:2px 8px;border-radius:4px;background:#3a2818;color:#ffd166;font-family:monospace;font-size:11px;font-weight:800;">OFFLINE SOLO — CLICK YOUR PROFILE BELOW TO INSPECT</span>`;
+    const isOnline = !!(net && net.mode !== "offline");
 
     const esc = (s) => String(s || "").replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;").replace(/"/g, "&quot;").replace(/'/g, "&#39;");
     const getRankDef = (lv) => (KK.RANKS || []).find((r) => r.level === (lv || 1)) || { level: 1, title: "Oblast Rookie", badge: "🥉", color: "#94a3b8", xp: 0 };
 
-    // LEFT COLUMN: Clickable Roster List (YOU + Online Peers)
+    // Build modern scoreboard rows (YOU + Online Peers)
     const myRank = getRankDef(myProf.lv);
-    let rosterHtml = `
-      <div class="roster-item ${selId === "__SELF__" ? "selected" : ""}" onclick="window.__GAME__.ui.selectPlayerProfile('__SELF__')">
-        <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-          <img class="roster-avatar" src="${this._getProfileAvatarUrl(myProf.face, myProf.skin)}" alt="YOU" />
-          <div style="min-width:0;">
-            <div style="display:flex;align-items:center;gap:5px;flex-wrap:wrap;">
-              <b style="color:#2de08b;font-size:13.5px;">${esc((net && net.callsign) || "YOU")}</b>
-              <span style="padding:1px 5px;border-radius:4px;background:#2de08b;color:#081016;font-size:9.5px;font-weight:900;">YOU</span>
-              ${net && net.isHost ? '<span style="padding:1px 5px;border-radius:4px;background:#ffd166;color:#081016;font-size:9.5px;font-weight:900;">HOST</span>' : ""}
+    const myCs = (net && net.callsign) || localStorage.getItem("kk_callsign") || "DRIVER";
+    let rowsHtml = `
+      <div class="sb-row ${selId === "__SELF__" ? "active" : ""}" onclick="window.__GAME__.ui.selectPlayerProfile('__SELF__')">
+        <div class="sb-cell-player">
+          <div class="sb-avatar-wrap">
+            <img class="sb-avatar" src="${this._getProfileAvatarUrl(myProf.face, myProf.skin)}" alt="YOU" />
+            <span class="sb-status-dot online"></span>
+          </div>
+          <div class="sb-name-col">
+            <div class="sb-name-line">
+              <span class="sb-callsign self">${esc(myCs)}</span>
+              <span class="sb-pill you">YOU</span>
+              ${net && net.isHost ? '<span class="sb-pill host">HOST</span>' : ""}
             </div>
-            <div class="small muted">${myRank.badge} Lv.${myRank.level} • ${esc(myActive)}</div>
+            <div class="sb-subline">${myRank.badge} Lv.${myRank.level} ${esc(myRank.title)}</div>
           </div>
         </div>
-        <div style="text-align:right;font-family:monospace;flex-shrink:0;">
-          <b style="color:#2de08b;font-size:12.5px;">$${myProf.cash.toLocaleString()}</b>
-          <div class="small muted">NW $${(myProf.nw / 1000).toFixed(0)}k</div>
+        <div class="sb-cell-veh">${esc(myActive)}</div>
+        <div class="sb-cell-loc">${esc(myBiome)}</div>
+        <div class="sb-cell-meta">
+          <span class="sb-cash">$${myProf.cash.toLocaleString()}</span>
+          <span class="sb-dist">LOCAL</span>
         </div>
       </div>`;
 
-    if (peerMap.size === 0) {
-      rosterHtml += `
-        <div class="card" style="padding:12px;text-align:center;color:#9ab0c4;border:1px dashed #2b3e52;margin-top:6px;font-size:12px;">
-          No other players online yet. Share your Room Code from <b>[O] Options</b> to inspect friends' profiles!
-        </div>`;
-    } else {
-      for (const p of peerMap.values()) {
-        const rp = p.rp;
-        const safePid = esc(p.peerId);
-        const safeCs  = esc(p.callsign);
-        const fKey    = String(p.callsign || p.peerId).trim().toLowerCase();
-        const isFr    = !!friends[fKey];
-        const pr      = (rp && rp.profile) || null;
-        const rk      = getRankDef(pr ? pr.lv : 1);
-        const activeR = (rp && rp.plane && KK.PLANES[rp.plane.id]) ? ("✈ " + KK.PLANES[rp.plane.id].name)
-          : ((rp && rp.boat && KK.BOATS[rp.boat.id]) ? ("⚓ " + KK.BOATS[rp.boat.id].name)
-          : (rp ? ((KK.VEHICLES[rp.vehicleId] && KK.VEHICLES[rp.vehicleId].name) || rp.vehicleId) : "Connecting..."));
-        const distM   = rp ? Math.hypot(rp.gx - myX, rp.gz - myZ) : null;
-        const distTxt = distM !== null ? (distM >= 1000 ? `${(distM / 1000).toFixed(1)} km` : `${Math.round(distM)} m`) : "...";
-        rosterHtml += `
-          <div class="roster-item ${selId === p.peerId ? "selected" : ""}" onclick="window.__GAME__.ui.selectPlayerProfile('${safePid}')">
-            <div style="display:flex;align-items:center;gap:9px;min-width:0;">
-              <img class="roster-avatar" src="${this._getProfileAvatarUrl(pr ? pr.face : "m_stoic", pr ? pr.skin : "#e6b89c")}" alt="${safeCs}" />
-              <div style="min-width:0;">
-                <div style="display:flex;align-items:center;gap:4px;flex-wrap:wrap;">
-                  <b style="color:#f0f6fc;font-size:13.5px;">${safeCs}</b>
-                  ${p.isHost ? '<span style="padding:1px 5px;border-radius:4px;background:#ffd166;color:#081016;font-size:9.5px;font-weight:900;">HOST</span>' : ""}
-                  ${isFr ? '<span style="padding:1px 5px;border-radius:4px;background:#2b4a2f;color:#80ed99;font-size:9.5px;font-weight:800;">★</span>' : ""}
-                </div>
-                <div class="small muted">${rk.badge} Lv.${rk.level} • ${esc(activeR)}</div>
+    for (const p of peerMap.values()) {
+      const rp = p.rp;
+      const safePid = esc(p.peerId);
+      const safeCs  = esc(p.callsign);
+      const fKey    = String(p.callsign || p.peerId).trim().toLowerCase();
+      const isFr    = !!friends[fKey];
+      const pr      = (rp && rp.profile) || null;
+      const rk      = getRankDef(pr ? pr.lv : 1);
+      const activeR = (rp && rp.plane && KK.PLANES[rp.plane.id]) ? ("✈ " + KK.PLANES[rp.plane.id].name)
+        : ((rp && rp.boat && KK.BOATS[rp.boat.id]) ? ("⚓ " + KK.BOATS[rp.boat.id].name)
+        : (rp && rp.onFoot ? "On Foot"
+        : (rp ? ((KK.VEHICLES[rp.vehicleId] && KK.VEHICLES[rp.vehicleId].name) || rp.vehicleId) : "Connecting...")));
+      const locTxt  = (rp && g.world) ? g.world.getBiomeName(rp.gx, rp.gz) : "Syncing...";
+      const distM   = rp ? Math.hypot(rp.gx - myX, rp.gz - myZ) : null;
+      const distTxt = distM !== null ? (distM >= 1000 ? `${(distM / 1000).toFixed(1)} km` : `${Math.round(distM)} m`) : "...";
+      rowsHtml += `
+        <div class="sb-row ${selId === p.peerId ? "active" : ""}" onclick="window.__GAME__.ui.selectPlayerProfile('${safePid}')">
+          <div class="sb-cell-player">
+            <div class="sb-avatar-wrap">
+              <img class="sb-avatar" src="${this._getProfileAvatarUrl(pr ? pr.face : "m_stoic", pr ? pr.skin : "#e6b89c")}" alt="${safeCs}" />
+              <span class="sb-status-dot ${rp ? "online" : "sync"}"></span>
+            </div>
+            <div class="sb-name-col">
+              <div class="sb-name-line">
+                <span class="sb-callsign">${safeCs}</span>
+                ${p.isHost ? '<span class="sb-pill host">HOST</span>' : ""}
+                ${isFr ? '<span class="sb-pill friend">★ FRIEND</span>' : ""}
+                ${(rp && rp.wantedStars > 0) ? `<span class="sb-pill wanted">${"★".repeat(rp.wantedStars)}</span>` : ""}
               </div>
+              <div class="sb-subline">${rk.badge} Lv.${rk.level} ${esc(rk.title)}</div>
             </div>
-            <div style="text-align:right;font-family:monospace;flex-shrink:0;">
-              <b style="color:#ffd166;font-size:12px;">${pr ? "$" + pr.cash.toLocaleString() : "LIVE"}</b>
-              <div class="small" style="color:#80faff;">${distTxt}</div>
-            </div>
-          </div>`;
-      }
+          </div>
+          <div class="sb-cell-veh">${esc(activeR)}</div>
+          <div class="sb-cell-loc">${esc(locTxt)}</div>
+          <div class="sb-cell-meta">
+            <span class="sb-cash">${pr ? "$" + pr.cash.toLocaleString() : "LIVE"}</span>
+            <span class="sb-dist">${distTxt}</span>
+          </div>
+        </div>`;
     }
 
-    // RIGHT COLUMN: Detailed Profile Inspector for Clicked Player (Self OR Remote!)
+    if (peerMap.size === 0) {
+      rowsHtml += `
+        <div class="sb-empty-hint">
+          <span>🌐</span>
+          <div>
+            <b>Solo Session Active</b>
+            <div class="small muted">Host or join a room from the top-right <b>ONLINE / LAN</b> bar to drive &amp; fly with friends.</div>
+          </div>
+        </div>`;
+    }
+
+    // RIGHT DRAWER: Selected Player Profile Inspector
     const isSelf = (selId === "__SELF__");
     const selPeer = isSelf ? null : peerMap.get(selId);
     const selRp = selPeer ? selPeer.rp : null;
@@ -1326,34 +1342,35 @@ KK.UIManager = class UIManager {
       vehs: selRp && selRp.vehicleId ? [selRp.vehicleId] : [], pls: [], bts: [], guns: ["mosin"],
       face: "m_stoic", skin: "#e6b89c", gen: "male", syncing: true
     });
-    const pName = isSelf ? ((net && net.callsign) || "YOU") : (selPeer ? selPeer.callsign : "DRIVER");
+    const pName = isSelf ? myCs : (selPeer ? selPeer.callsign : "DRIVER");
     const pRank = getRankDef(prof.lv);
     const nextRank = (KK.RANKS || []).find((r) => r.level === pRank.level + 1) || null;
     const xpPct = nextRank ? Math.min(100, Math.round(((prof.xp - pRank.xp) / Math.max(1, nextRank.xp - pRank.xp)) * 100)) : 100;
     const pActive = isSelf ? myActive
       : ((selRp && selRp.plane && KK.PLANES[selRp.plane.id]) ? ("✈ " + KK.PLANES[selRp.plane.id].name)
       : ((selRp && selRp.boat && KK.BOATS[selRp.boat.id]) ? ("⚓ " + KK.BOATS[selRp.boat.id].name)
-      : (selRp ? ((KK.VEHICLES[selRp.vehicleId] && KK.VEHICLES[selRp.vehicleId].name) || selRp.vehicleId) : "Connecting...")));
+      : (selRp && selRp.onFoot ? "On Foot"
+      : (selRp ? ((KK.VEHICLES[selRp.vehicleId] && KK.VEHICLES[selRp.vehicleId].name) || selRp.vehicleId) : "Connecting..."))));
     const pLoc = isSelf ? myBiome : ((selRp && g.world) ? g.world.getBiomeName(selRp.gx, selRp.gz) : "Syncing...");
 
-    const vehChips = (prof.vehs || []).map((v) => `<span class="prof-chip">🚗 ${esc((KK.VEHICLES[v] && KK.VEHICLES[v].name) || v)}</span>`).join("") || `<span class="small muted">None</span>`;
-    const plChips  = (prof.pls || []).map((p) => `<span class="prof-chip plane">✈ ${esc((KK.PLANES[p] && KK.PLANES[p].name) || p)}</span>`).join("") || `<span class="small muted">No aircraft unlocked yet</span>`;
-    const btChips  = (prof.bts || []).map((b) => `<span class="prof-chip boat">⚓ ${esc((KK.BOATS[b] && KK.BOATS[b].name) || b)}</span>`).join("");
-    const gunChips = (prof.guns || []).map((w) => `<span class="prof-chip gun">🔫 ${esc((KK.WEAPONS[w] && KK.WEAPONS[w].name) || w)}</span>`).join("");
+    const vehChips = (prof.vehs || []).map((v) => `<span class="sb-chip">🚗 ${esc((KK.VEHICLES[v] && KK.VEHICLES[v].name) || v)}</span>`).join("");
+    const plChips  = (prof.pls || []).map((p) => `<span class="sb-chip plane">✈ ${esc((KK.PLANES[p] && KK.PLANES[p].name) || p)}</span>`).join("");
+    const btChips  = (prof.bts || []).map((b) => `<span class="sb-chip boat">⚓ ${esc((KK.BOATS[b] && KK.BOATS[b].name) || b)}</span>`).join("");
+    const gunChips = (prof.guns || []).map((w) => `<span class="sb-chip gun">🔫 ${esc((KK.WEAPONS[w] && KK.WEAPONS[w].name) || w)}</span>`).join("");
 
     const achSet = new Set(prof.ach || []);
     const allAch = KK.ACHIEVEMENTS || [];
-    const achHtml = allAch.map((a) => {
-      const has = achSet.has(a.id);
-      return `<span class="prof-ach-badge ${has ? "done" : ""}" title="${esc(a.name)}: ${esc(a.desc)}">${a.icon} ${esc(a.name)}</span>`;
-    }).join("");
+    const unlockedAch = allAch.filter((a) => achSet.has(a.id));
+    const achHtml = unlockedAch.length > 0
+      ? unlockedAch.map((a) => `<span class="sb-ach-pill" title="${esc(a.name)}: ${esc(a.desc)}">${a.icon} ${esc(a.name)}</span>`).join("")
+      : `<span class="small muted">No achievements unlocked yet.</span>`;
 
     let actionsHtml = "";
     if (isSelf) {
       actionsHtml = `
-        <div style="display:flex;gap:8px;flex-wrap:wrap;margin-top:10px;">
-          <button class="btn primary small" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');">🏆 VIEW ALL RANKS &amp; PERKS</button>
-          <button class="btn accent small" onclick="window.__GAME__.ui.closeModal(); window.__GAME__.startMenu.activeTab='character'; window.__GAME__.startMenu.open();">🧑 CUSTOMIZE CHARACTER</button>
+        <div class="sb-actions">
+          <button class="btn primary small" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');">🏆 RANKS &amp; PERKS</button>
+          <button class="btn accent small" onclick="window.__GAME__.ui.closeModal(); window.__GAME__.startMenu.activeTab='character'; window.__GAME__.startMenu.open();">🧑 CUSTOMIZE AVATAR</button>
         </div>`;
     } else if (selPeer) {
       const safePid = esc(selPeer.peerId);
@@ -1362,16 +1379,17 @@ KK.UIManager = class UIManager {
       const isFr = !!friends[fKey];
       const inpId = "cash-amt-" + selPeer.peerId.replace(/[^a-zA-Z0-9_-]/g, "");
       actionsHtml = `
-        <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;margin-top:10px;padding-top:10px;border-top:1px solid #26394d;">
-          ${selRp ? `<button class="btn primary small" onclick="window.__GAME__.setWaypoint(${selRp.onFoot ? selRp.footX : (selRp.plane ? selRp.plane.x : selRp.gx)}, ${selRp.onFoot ? selRp.footZ : (selRp.plane ? selRp.plane.z : selRp.gz)}, '${safeCs}'); window.__GAME__.ui.closeModal();">📍 SET GPS</button>` : ""}
+        <div class="sb-actions">
+          ${selRp ? `<button class="btn primary small" onclick="window.__GAME__.setWaypoint(${selRp.onFoot ? selRp.footX : (selRp.plane ? selRp.plane.x : selRp.gx)}, ${selRp.onFoot ? selRp.footZ : (selRp.plane ? selRp.plane.z : selRp.gz)}, '${safeCs}'); window.__GAME__.ui.closeModal();">📍 GPS</button>` : ""}
           ${selRp ? `<button class="btn accent small" onclick="window.__GAME__.teleportToFriend('${safePid}')">⚡ TELEPORT</button>` : ""}
-          <button class="btn small ${isFr ? "warn" : "accent"}" onclick="window.__GAME__.toggleFriend('${safePid}', '${safeCs}')">${isFr ? "★ UNFRIEND" : "+ ADD FRIEND"}</button>
-          <button class="btn warn small" onclick="window.__GAME__.placeBountyOnPeer('${safePid}', '${safeCs}', 2500)">🎯 BOUNTY ($2.5K)</button>
-          ${(selRp && selRp.wantedStars > 0) ? `<span class="badge" style="border-color:#ff3b5c;color:#ff3b5c;">${"★".repeat(selRp.wantedStars)} WANTED</span>` : ""}
-          ${(selRp && selRp.bounty > 0) ? `<span class="badge" style="border-color:#ffd166;color:#ffd166;">🎯 $${selRp.bounty.toLocaleString()}</span>` : ""}
-          <div style="display:flex;align-items:center;gap:4px;background:#0d1620;padding:4px 6px;border-radius:6px;border:1px solid #26394d;margin-left:auto;">
-            <span class="small" style="color:#ffd166;font-weight:800;">$</span>
-            <input id="${inpId}" type="number" min="1000" step="500" value="1000" style="width:74px;background:#142230;color:#f0f6fc;border:1px solid #304963;border-radius:4px;padding:3px 5px;font-family:monospace;font-size:12px;" />
+          <button class="btn small ${isFr ? "warn" : "accent"}" onclick="window.__GAME__.toggleFriend('${safePid}', '${safeCs}')">${isFr ? "★ UNFRIEND" : "+ FRIEND"}</button>
+          <button class="btn warn small" onclick="window.__GAME__.placeBountyOnPeer('${safePid}', '${safeCs}', 2500)">🎯 BOUNTY</button>
+        </div>
+        <div class="sb-transfer-bar">
+          <span class="small muted">TRANSFER CASH</span>
+          <div class="sb-transfer-inputs">
+            <span style="color:#ffd166;font-weight:800;">$</span>
+            <input id="${inpId}" type="number" min="1000" step="500" value="1000" />
             <button class="btn primary small" onclick="window.__GAME__.sendCashToPeer('${safePid}', '${safeCs}', document.getElementById('${inpId}').value)">SEND</button>
             <button class="btn small" onclick="window.__GAME__.sendCashToPeer('${safePid}', '${safeCs}', 5000)">$5K</button>
           </div>
@@ -1379,41 +1397,59 @@ KK.UIManager = class UIManager {
     }
 
     el.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;margin-bottom:10px;">
-        <div>${roomBadge}</div>
-        <div class="small muted">Click any player (including yourself!) to inspect full stats &amp; achievements • <b>[TAB]</b> or <b>[ESC]</b> to close</div>
-      </div>
-      <div class="tab-profile-layout">
-        <div class="tab-roster-col">${rosterHtml}</div>
-        <div class="tab-inspector-col">
-          <div style="display:flex;align-items:center;gap:12px;margin-bottom:10px;">
-            <img class="sm-universe-avatar-icon" src="${this._getProfileAvatarUrl(prof.face, prof.skin)}" alt="${esc(pName)}" />
-            <div style="flex:1;min-width:0;">
-              <div style="display:flex;align-items:center;gap:6px;flex-wrap:wrap;">
-                <b style="font-size:17px;color:#ffffff;">${esc(pName)}</b>
-                ${isSelf ? '<span class="tag-ok">YOU</span>' : ""}
-                <span class="badge" style="border-color:${pRank.color};color:${pRank.color};">${pRank.badge} LV.${pRank.level} ${pRank.title.toUpperCase()}</span>
-              </div>
-              <div class="small muted" style="margin-top:3px;">Active: <b style="color:#80faff;">${esc(pActive)}</b> &nbsp;•&nbsp; Region: <b>${esc(pLoc)}</b></div>
-              <div class="sm-surv-track" style="height:6px;margin-top:5px;"><div class="sm-surv-fill" style="width:${xpPct}%;background:${pRank.color};"></div></div>
+      <div class="sb-shell">
+        <div class="sb-topbar">
+          <div class="sb-server-info">
+            <span class="sb-live-dot ${isOnline ? "online" : "solo"}"></span>
+            <span class="sb-server-title">${isOnline ? `ROOM ${esc(net.roomCode || "LIVE")}` : "SOLO SANDBOX"}</span>
+            <span class="sb-count-pill">${totalOnline} ${totalOnline === 1 ? "PLAYER" : "PLAYERS"}</span>
+            ${g.weather ? `<span class="sb-env-pill">${g.weather.getTimeString()} • ${esc(g.weather.weather.toUpperCase())}</span>` : ""}
+          </div>
+          <div class="sb-key-hint"><kbd>TAB</kbd> or <kbd>ESC</kbd> to close</div>
+        </div>
+
+        <div class="sb-grid">
+          <div class="sb-table-card">
+            <div class="sb-table-head">
+              <span>PLAYER</span>
+              <span>VEHICLE / STATUS</span>
+              <span>REGION</span>
+              <span style="text-align:right;">CASH / DIST</span>
             </div>
+            <div class="sb-table-body">${rowsHtml}</div>
           </div>
-          ${prof.syncing ? `<div class="small" style="color:#ffd166;margin-bottom:8px;">⏳ Syncing live profile telemetry from ${esc(pName)}...</div>` : ""}
-          <div class="prof-stat-grid">
-            <div class="prof-stat-box"><small>CASH ON HAND</small><b style="color:#2de08b;">$${(prof.cash || 0).toLocaleString()}</b></div>
-            <div class="prof-stat-box"><small>TOTAL NET WORTH</small><b style="color:#ffd166;">$${(prof.nw || 0).toLocaleString()}</b></div>
-            <div class="prof-stat-box"><small>DELIVERIES</small><b style="color:#80faff;">${prof.del || 0}</b></div>
-            <div class="prof-stat-box"><small>ODOMETER</small><b style="color:#f8fafc;">${(prof.km || 0).toFixed(1)} km</b></div>
-            <div class="prof-stat-box"><small>ACHIEVEMENTS</small><b style="color:#ffd166;">${achSet.size} / ${allAch.length}</b></div>
-            <div class="prof-stat-box"><small>TOTAL XP</small><b style="color:${pRank.color};">${(prof.xp || 0).toLocaleString()} XP</b></div>
+
+          <div class="sb-inspector-card">
+            <div class="sb-hero">
+              <img class="sb-hero-avatar" src="${this._getProfileAvatarUrl(prof.face, prof.skin)}" alt="${esc(pName)}" />
+              <div class="sb-hero-meta">
+                <div class="sb-hero-name-row">
+                  <b class="sb-hero-name">${esc(pName)}</b>
+                  ${isSelf ? '<span class="sb-pill you">YOU</span>' : ""}
+                </div>
+                <div class="sb-rank-tag" style="color:${pRank.color};">${pRank.badge} LV.${pRank.level} ${esc(pRank.title)}</div>
+                <div class="sb-xp-bar"><div class="sb-xp-fill" style="width:${xpPct}%;background:${pRank.color};"></div></div>
+                <div class="sb-hero-sub">${esc(pActive)} &nbsp;•&nbsp; ${esc(pLoc)}</div>
+              </div>
+            </div>
+
+            ${prof.syncing ? `<div class="small" style="color:#ffd166;margin-bottom:8px;">⏳ Syncing live telemetry...</div>` : ""}
+
+            <div class="sb-kpi-grid">
+              <div class="sb-kpi"><small>CASH</small><b style="color:#2de08b;">$${(prof.cash || 0).toLocaleString()}</b></div>
+              <div class="sb-kpi"><small>NET WORTH</small><b style="color:#ffd166;">$${(prof.nw || 0).toLocaleString()}</b></div>
+              <div class="sb-kpi"><small>DELIVERIES</small><b style="color:#38bdf8;">${prof.del || 0}</b></div>
+              <div class="sb-kpi"><small>DISTANCE</small><b>${(prof.km || 0).toFixed(1)} km</b></div>
+            </div>
+
+            <div class="sb-sec-title">FLEET &amp; ARMORY <span>${(prof.vehs || []).length}V • ${(prof.pls || []).length}A • ${(prof.guns || []).length}W</span></div>
+            <div class="sb-chip-list">${vehChips}${plChips}${btChips}${gunChips || '<span class="small muted">Standard Issue</span>'}</div>
+
+            <div class="sb-sec-title">ACHIEVEMENTS <span>${achSet.size} / ${allAch.length}</span></div>
+            <div class="sb-ach-list">${achHtml}</div>
+
+            ${actionsHtml}
           </div>
-          <div class="prof-section-lbl">VEHICLES (${(prof.vehs || []).length}) &amp; AIRCRAFT (${(prof.pls || []).length}) &amp; NAVAL (${(prof.bts || []).length})</div>
-          <div class="prof-chip-wrap">${vehChips}${plChips}${btChips}</div>
-          <div class="prof-section-lbl">FIREARMS ARMORY (${(prof.guns || []).length} / ${(KK.WEAPON_ORDER || []).length || 7})</div>
-          <div class="prof-chip-wrap">${gunChips || '<span class="small muted">Mosin-Nagant</span>'}</div>
-          <div class="prof-section-lbl">ACHIEVEMENTS (${achSet.size} / ${allAch.length} UNLOCKED)</div>
-          <div class="prof-ach-wrap">${achHtml}</div>
-          ${actionsHtml}
         </div>
       </div>`;
   }
@@ -1965,6 +2001,14 @@ KK.UIManager = class UIManager {
       <div class="upgrade-list" style="margin-bottom:12px;">${weaponRows}</div>
       <div class="small" style="color:#80faff;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">FIELD SUPPLIES &amp; TOOLS</div>
       <div class="upgrade-list">
+        <div class="upg-row ${g.flashlightOn ? "installed" : ""}">
+          <div>
+            <b style="color:${g.flashlightOn ? "#ffd166" : "#f8fafc"};">🔦 Tactical LED Flashlight</b>
+            <span class="badge" style="margin-left:6px;border-color:${g.flashlightOn ? "#2de08b" : "#64748b"};color:${g.flashlightOn ? "#2de08b" : "#94a3b8"};">${g.flashlightOn ? "ON" : "OFF"}</span>
+            <div class="small muted">High-output 95m beam for exploring dark settlements, forests &amp; ruins on foot. Press <b>[L]</b> anytime on foot to toggle.</div>
+          </div>
+          <button class="btn ${g.flashlightOn ? "warn" : "primary"} small" onclick="window.__GAME__.toggleFlashlight(); window.__GAME__.ui.renderInventory();">${g.flashlightOn ? "🔦 TURN OFF [L]" : "🔦 TURN ON [L]"}</button>
+        </div>
         <div class="upg-row">
           <div><b>🔥 Road Flares (${g.flareCount || 0} remaining)</b>
             <div class="small muted">Illuminates dense fog/night, lures Vulkan T-Rex &amp; repels Skinwalkers. Restocks in towns.</div>
@@ -2583,9 +2627,10 @@ KK.UIManager = class UIManager {
       const ri = game.progression.getRankInfo();
       setTxt("hud-rank-pill", `${ri.badge} LV.${ri.level}`);
     }
-    setCls("hud-dash", "hidden", !!activeBoat || !!activePlane);
+    setCls("hud-dash", "hidden", !!activeBoat || !!activePlane || !!game.onFoot);
     setCls("hud-helm", "hidden", !activeBoat || !!activePlane);
     setCls("hud-flight", "hidden", !activePlane);
+    if (activeBoat || activePlane) setCls("hud-foot-panel", "hidden", true);
 
     if (activePlane) {
       const sp = activePlane.spec;
@@ -2750,6 +2795,36 @@ KK.UIManager = class UIManager {
       setAttr("hud-cel-icon", "opacity", celOn ? "1.0" : "0.18");
       const odoKm = (((vs.odometerM || 0) / 1000) || (game.stats ? game.stats.distanceKm : 0)).toFixed(1).padStart(6, "0");
       setTxt("hud-odo", odoKm);
+
+      // Special Sports Car 2D HUD Speedometer (NSX, GT-R, GR GT, ToroFerro V10/V12, Porsche, WRX, Evo)
+      const vidNow = vs.vehicleId;
+      const isSportsHud = (vidNow === "nsx_typer" || vidNow === "gtr_r35" || vidNow === "gr_gt" || vidNow === "toroferro_v10" || vidNow === "toroferro_v12" || vidNow === "porsche_dakar" || vidNow === "wrx" || vidNow === "evo");
+      setCls("hud-dash", "sport-cluster", isSportsHud);
+      setCls("hud-sport-cluster", "hidden", !isSportsHud);
+      setCls("hud-std-cluster", "hidden", isSportsHud);
+      if (isSportsHud) {
+        const spRpmNorm = Math.max(0, Math.min(1, (v.rpm || 0) / Math.max(7000, eng.redlineRpm || 8500)));
+        const arcOff = Math.max(0, 302 * (1 - spRpmNorm));
+        setAttr("sport-rpm-arc", "stroke-dashoffset", arcOff.toFixed(1));
+        setTxt("sport-speed", Math.round(v.speedKmh));
+        setTxt("sport-gear", v.gear === -1 ? "R" : (v.gear === 0 ? "N" : String(v.gear)));
+        setTxt("sport-odo", odoKm);
+        const tagTxt = vidNow === "nsx_typer" ? ((v.rpm || 0) > 5800 ? "⚡ VTEC ENGAGED" : "TYPE-R NA1")
+          : ((vidNow === "toroferro_v10" || vidNow === "toroferro_v12") ? "CORSA" : "SPORT GT");
+        setTxt("sport-tag", tagTxt);
+        const boostPct = Math.max(0, Math.min(100, ((v.boostPsi || 0) / 24) * 100));
+        setStyle("sport-boost-bar", "width", boostPct.toFixed(1) + "%");
+        const ledWrap = getEl("sport-shift-leds");
+        if (ledWrap && ledWrap.children) {
+          const redFlash = spRpmNorm > 0.93 && (Math.floor(performance.now() / 85) % 2 === 0);
+          for (let li = 0; li < ledWrap.children.length; li++) {
+            const on = redFlash || spRpmNorm >= (0.48 + li * 0.052);
+            const c = !on ? "rgba(255,255,255,0.10)" : (li >= 7 ? "#ff1744" : (li >= 4 ? "#ffd166" : "#00f0ff"));
+            ledWrap.children[li].style.background = c;
+            ledWrap.children[li].style.boxShadow = on ? `0 0 8px ${c}` : "none";
+          }
+        }
+      }
       setTxt("hud-temp", Math.round(v.coolantTemp) + "°C");
       setStyle("hud-temp", "color", v.coolantTemp > 112 ? "#ff4d6d" : "#dce6f2");
       setTxt("hud-egt", Math.round(v.egtTemp) + "°C");
@@ -2814,30 +2889,32 @@ KK.UIManager = class UIManager {
     // 3D X-ray lives directly on the vehicle rig — keep 2D box hidden without short-circuiting below!
     setCls("xray-hud-panel", "hidden", true);
 
-    // v14.0B: TOP RED STRIP (#hud-warnings) SHOWS STRICTLY BROKEN / CRITICAL CAR FAULTS ONLY!
+    // v14.0B: TOP RED STRIP (#hud-warnings) SHOWS STRICTLY BROKEN / CRITICAL CAR FAULTS ONLY (hidden when on foot!)
     this.drawShilkaRadar(game);
     const warns = [];
-    const blownList = (vs.blownTires || []).map((b, i) => b ? spec.wheels[i].id : null).filter(Boolean);
-    // #21 Show only truly critical vehicle emergencies (no cluttered laundry list!)
-    if (blownList.length > 0) warns.push(`FLAT TIRE`);
-    if (vs.burnedOut) warns.push("BURNED OUT");
-    else if (v.hydrolocked) warns.push("HYDROLOCKED");
-    else if (engOverall < 18) warns.push("ENGINE DEAD");
-    else if (v.coolantTemp > 118) warns.push("OVERHEAT");
-    if ((vs.fuel / spec.fuelCapacity) < 0.10) warns.push("LOW FUEL");
+    if (!game.onFoot) {
+      const blownList = (vs.blownTires || []).map((b, i) => b ? spec.wheels[i].id : null).filter(Boolean);
+      if (blownList.length > 0) warns.push(`FLAT TIRE`);
+      if (vs.burnedOut) warns.push("BURNED OUT");
+      else if (v.hydrolocked) warns.push("HYDROLOCKED");
+      else if (engOverall < 18) warns.push("ENGINE DEAD");
+      else if (v.coolantTemp > 118) warns.push("OVERHEAT");
+      if ((vs.fuel / spec.fuelCapacity) < 0.10) warns.push("LOW FUEL");
+    }
 
-    // v14.1A: DEDICATED BOTTOM-RIGHT MILITARY / TANK / ON-FOOT FIREARM INTERFACE
+    // DEDICATED BOTTOM-RIGHT MILITARY / TANK INTERFACE (inside #hud-dash) & STANDALONE ON-FOOT PANEL (#hud-foot-panel)
     const vid = vs.vehicleId;
     const isFootGun = !!(game.onFoot && !game.ridingWithPeerId);
     const isMil = !game.onFoot && (vid === "t72" || vid === "pzkpfw_140a4" || vid === "bm21" || vid === "shilka" || (vid === "btr80" && !!vs.upgrades.btrTurret));
-    setCls("hud-military-panel", "hidden", !isMil && !isFootGun);
-    if (isFootGun) {
+    setCls("hud-military-panel", "hidden", !isMil);
+    if (isFootGun && !game.photoMode) {
       const para = game.playerParachute;
       if (para && para.active) {
         const gH = Math.max(KK.SEA_LEVEL || -32, game.world.getTerrainInfo(game.playerFoot.x, game.playerFoot.z, false).height);
         const aglM = Math.max(0, Math.round(game.playerFoot.y - gH));
         const pct = Math.min(100, Math.round((aglM / 250) * 100));
-        setHtml("hud-military-panel", `
+        setCls("hud-foot-panel", "hidden", false);
+        setHtml("hud-foot-panel", `
           <div class="mil-row-top">
             <span class="mil-title" style="color:#ff9f1c;">🪂 ${para.deployed ? "PARACHUTE DESCENT" : "FREEFALL — CHUTE DEPLOYING"}</span>
             <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${pct}%;background:#38bdf8;"></div><span>AGL ${aglM}m</span></div>
@@ -2847,20 +2924,33 @@ KK.UIManager = class UIManager {
         const wid = game.equippedWeaponId;
         const wDef = wid && KK.WEAPONS ? KK.WEAPONS[wid] : null;
         const wSt = wid && game.ownedWeapons ? game.ownedWeapons[wid] : null;
+        const flChip = game.flashlightOn ? ` • <b style="color:#ffd166;">🔦 LIGHT ON [L]</b>` : "";
         if (wDef && wSt) {
           const rRem = game._gunReloadTimer || 0, rTot = game._gunReloadTotal || wDef.reloadTime || 2.0;
           const rPct = rRem > 0 ? Math.max(0, Math.min(100, (1 - rRem / rTot) * 100)) : Math.round((wSt.mag / Math.max(1, wDef.magSize)) * 100);
-          setHtml("hud-military-panel", `
+          setCls("hud-foot-panel", "hidden", false);
+          setHtml("hud-foot-panel", `
             <div class="mil-row-top">
               <span class="mil-title" style="color:${game.footAiming ? "#00f5ff" : "#ffd166"};">🔫 ${wDef.name.split(" ")[0].toUpperCase()}${game.footAiming ? " [AIMING]" : ""}</span>
               <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "RELOAD " + rRem.toFixed(1) + "s" : (wSt.mag + " / " + wSt.reserve)}</span></div>
             </div>
-            <div class="mil-sub">[LMB] Fire • [RMB] Aim • [R] Reload • [E] Holster/Pack</div>`);
+            <div class="mil-sub">[LMB] Fire • [RMB] Aim • [R] Reload • [E] Pack${flChip}</div>`);
+        } else if (game.flashlightOn) {
+          setCls("hud-foot-panel", "hidden", false);
+          setHtml("hud-foot-panel", `
+            <div class="mil-row-top">
+              <span class="mil-title" style="color:#ffd166;">🔦 TACTICAL FLASHLIGHT</span>
+              <span class="mil-chip active">ON</span>
+            </div>
+            <div class="mil-sub">[L] Toggle Beam • [E] Field Inventory</div>`);
         } else {
-          setCls("hud-military-panel", "hidden", true);
+          setCls("hud-foot-panel", "hidden", true);
         }
       }
-    } else if (isMil) {
+    } else {
+      setCls("hud-foot-panel", "hidden", true);
+    }
+    if (isMil) {
       let htmlM = "";
       const thMode = game.thermalMode || 0;
       const slewErr = Math.round(game.turretSlewErrorDeg || 0);
