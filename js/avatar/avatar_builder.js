@@ -178,28 +178,139 @@ KK.AvatarBuilder = {
     const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.072, 0.03), matBuckle);
     buckle.position.set(0, 0.03, (isFem ? 0.12 : 0.14)); torsoPiv.add(buckle);
 
-    // Visible Tactical Body Armor Plate Carrier (shown automatically when playerArmor > 0!)
+    // v29.6 6-Tier Dynamic Body Armor Overshirts / Tactical Rigs (lazy-built per tier!)
     const armorVest = new THREE.Group();
-    const matVest = new THREE.MeshStandardMaterial({ color: 0x263029, roughness: 0.82, metalness: 0.18 });
-    const matPlate = new THREE.MeshStandardMaterial({ color: 0x181f1a, roughness: 0.68, metalness: 0.32 });
-    const vestW = isFem ? 0.36 : 0.46, vestD = isFem ? 0.25 : 0.29;
-    const vestBody = new THREE.Mesh(new THREE.BoxGeometry(vestW, 0.42, vestD), matVest);
-    vestBody.position.set(0, 0.36, 0); vestBody.castShadow = true; vestBody.receiveShadow = true;
-    armorVest.add(vestBody);
-    for (const pz of [vestD * 0.5 + 0.012, -vestD * 0.5 - 0.012]) {
-      const plate = new THREE.Mesh(new THREE.BoxGeometry(vestW * 0.72, 0.30, 0.028), matPlate);
-      plate.position.set(0, 0.38, pz); plate.castShadow = true; armorVest.add(plate);
-    }
-    for (const sx of [-0.12, 0.12]) {
-      const strap = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.14, vestD * 0.88), matPlate);
-      strap.position.set(sx, 0.59, 0); armorVest.add(strap);
-    }
-    for (let pi = -1; pi <= 1; pi++) {
-      const pouch = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.13, 0.055), matPlate);
-      pouch.position.set(pi * 0.105, 0.22, vestD * 0.5 + 0.035); armorVest.add(pouch);
-    }
     armorVest.visible = false;
     torsoPiv.add(armorVest);
+    const _armorTierCache = {};
+    let _activeArmorTier = null;
+    const vestW = isFem ? 0.37 : 0.47, vestD = isFem ? 0.255 : 0.295;
+    const _getOrBuildArmorTier = (tierId) => {
+      const tid = (tierId && ["kevlar_light", "militsiya_tac", "ratnik_6b45", "ceramic_iv", "eod_juggernaut", "silver_exo"].includes(tierId))
+        ? tierId : "militsiya_tac";
+      if (_armorTierCache[tid]) return _armorTierCache[tid];
+      const grp = new THREE.Group();
+      const addPart = (w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        m.position.set(x, y, z);
+        if (rx || ry || rz) m.rotation.set(rx, ry, rz);
+        m.castShadow = true; m.receiveShadow = true;
+        grp.add(m);
+        return m;
+      };
+      if (tid === "kevlar_light") {
+        // TIER I: Concealed Sleek Slate Kevlar Aramid Overshirt / Under-Vest
+        const mBase  = new THREE.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.88, metalness: 0.08 });
+        const mTrim  = new THREE.MeshStandardMaterial({ color: 0x242a32, roughness: 0.78, metalness: 0.14 });
+        addPart(vestW * 0.94, 0.38, vestD * 0.94, mBase, 0, 0.34, 0);
+        for (const pz of [vestD * 0.48, -vestD * 0.48]) {
+          addPart(vestW * 0.66, 0.25, 0.022, mTrim, 0, 0.35, pz);
+        }
+        for (const sx of [-0.115, 0.115]) {
+          addPart(0.062, 0.13, vestD * 0.84, mTrim, sx, 0.57, 0);
+        }
+        addPart(vestW * 0.98, 0.055, vestD * 0.96, mTrim, 0, 0.17, 0); // sleek cummerbund belt
+      } else if (tid === "militsiya_tac") {
+        // TIER II: Militsiya Deep-Navy Patrol Tactical Vest + Reflective Stripe & Badge
+        const mNavy  = new THREE.MeshStandardMaterial({ color: 0x1a2c47, roughness: 0.80, metalness: 0.16 });
+        const mDark  = new THREE.MeshStandardMaterial({ color: 0x111a28, roughness: 0.72, metalness: 0.24 });
+        const mStrip = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.2 });
+        const mGold  = new THREE.MeshStandardMaterial({ color: 0xf4c430, roughness: 0.30, metalness: 0.78 });
+        addPart(vestW, 0.42, vestD, mNavy, 0, 0.35, 0);
+        for (const pz of [vestD * 0.51, -vestD * 0.51]) {
+          addPart(vestW * 0.76, 0.30, 0.026, mDark, 0, 0.36, pz);
+          addPart(vestW * 0.78, 0.036, 0.032, mStrip, 0, 0.43, pz); // patrol reflective stripe
+        }
+        addPart(0.052, 0.062, 0.024, mGold, 0.095, 0.46, vestD * 0.53); // chest shield badge
+        addPart(0.048, 0.088, 0.038, mDark, -0.14, 0.51, vestD * 0.50); // shoulder radio mic
+        for (const sx of [-0.125, 0.125]) addPart(0.074, 0.14, vestD * 0.88, mDark, sx, 0.59, 0);
+        for (let pi = -1; pi <= 1; pi++) addPart(0.082, 0.115, 0.050, mDark, pi * 0.105, 0.21, vestD * 0.5 + 0.032);
+      } else if (tid === "ratnik_6b45") {
+        // TIER III: 6B45 Ratnik EMR Olive Plate Carrier + Granit-5A Plates + Shoulder Pads + Radio Whip!
+        const mOlive = new THREE.MeshStandardMaterial({ color: 0x384a32, roughness: 0.84, metalness: 0.14 });
+        const mPlate = new THREE.MeshStandardMaterial({ color: 0x253221, roughness: 0.72, metalness: 0.25 });
+        const mMolle = new THREE.MeshStandardMaterial({ color: 0x1e261c, roughness: 0.85, metalness: 0.15 });
+        addPart(vestW * 1.03, 0.44, vestD * 1.02, mOlive, 0, 0.36, 0);
+        for (const pz of [vestD * 0.52, -vestD * 0.52]) {
+          addPart(vestW * 0.74, 0.32, 0.038, mPlate, 0, 0.38, pz); // Granit-5A plate bag
+          for (let r = 0; r < 3; r++) addPart(vestW * 0.76, 0.016, 0.044, mMolle, 0, 0.29 + r * 0.075, pz);
+        }
+        for (const sx of [-1, 1]) {
+          addPart(0.084, 0.14, vestD * 0.90, mPlate, sx * 0.13, 0.59, 0);
+          // Olive tactical shoulder pads over upper sleeves
+          addPart(0.115, 0.12, 0.165, mOlive, sx * (vestW * 0.54), 0.53, 0, 0, 0, -sx * 0.18);
+        }
+        for (let pi = -1; pi <= 1; pi++) addPart(0.086, 0.145, 0.062, mPlate, pi * 0.108, 0.22, vestD * 0.52 + 0.035);
+        // Back radio pouch + tactical whip antenna!
+        addPart(0.082, 0.15, 0.065, mMolle, 0.12, 0.42, -vestD * 0.54 - 0.03);
+        const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.42, 6), mMolle);
+        whip.position.set(0.14, 0.68, -vestD * 0.54 - 0.03);
+        whip.rotation.x = -0.14;
+        grp.add(whip);
+      } else if (tid === "ceramic_iv") {
+        // TIER IV: Coyote-Tan & Charcoal Level-IV Ceramic Assault Rig + Side Plates + Admin Pouch + Pauldrons
+        const mTan   = new THREE.MeshStandardMaterial({ color: 0x8f7a56, roughness: 0.78, metalness: 0.14 });
+        const mChar  = new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.60, metalness: 0.38 });
+        const mGold  = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.42, metalness: 0.50 });
+        addPart(vestW * 1.05, 0.45, vestD * 1.05, mTan, 0, 0.36, 0);
+        for (const pz of [vestD * 0.54, -vestD * 0.54]) {
+          addPart(vestW * 0.78, 0.34, 0.048, mChar, 0, 0.38, pz); // heavy boron-carbide trauma plate
+        }
+        for (const sx of [-1, 1]) {
+          addPart(0.045, 0.24, vestD * 0.72, mChar, sx * (vestW * 0.54), 0.30, 0); // side cummerbund plates
+          addPart(0.088, 0.14, vestD * 0.92, mChar, sx * 0.135, 0.60, 0);
+          addPart(0.13, 0.14, 0.18, mTan, sx * (vestW * 0.56), 0.53, 0, 0, 0, -sx * 0.20); // heavy shoulder pauldrons
+        }
+        addPart(0.16, 0.095, 0.052, mTan, 0, 0.47, vestD * 0.55 + 0.032); // chest admin pouch
+        addPart(0.085, 0.032, 0.058, mGold, 0, 0.49, vestD * 0.55 + 0.035); // unit morale patch
+        for (let pi = -1; pi <= 1; pi++) addPart(0.092, 0.155, 0.072, mTan, pi * 0.112, 0.22, vestD * 0.54 + 0.04);
+      } else if (tid === "eod_juggernaut") {
+        // TIER V: Heavy EOD Juggernaut Blast Suit — High Ballistic Neck Collar + Layered Plates + Pauldrons + Groin Flap!
+        const mEod   = new THREE.MeshStandardMaterial({ color: 0x3b4238, roughness: 0.74, metalness: 0.28 });
+        const mHeavy = new THREE.MeshStandardMaterial({ color: 0x1e231d, roughness: 0.58, metalness: 0.44 });
+        const mAmb   = new THREE.MeshStandardMaterial({ color: 0xff9f1c, emissive: 0x7c2d12, emissiveIntensity: 0.25, roughness: 0.45, metalness: 0.30 });
+        addPart(vestW * 1.12, 0.48, vestD * 1.14, mEod, 0, 0.36, 0);
+        for (const pz of [vestD * 0.59, -vestD * 0.59]) {
+          addPart(vestW * 0.86, 0.36, 0.058, mHeavy, 0, 0.38, pz);
+          addPart(vestW * 0.88, 0.036, 0.064, mAmb, 0, 0.48, pz); // amber EOD blast stripe
+        }
+        // Iconic high wrap-around EOD ballistic blast collar!
+        addPart(vestW * 0.74, 0.13, 0.048, mHeavy, 0, 0.64,  vestD * 0.48, -0.18);
+        addPart(vestW * 0.78, 0.15, 0.052, mHeavy, 0, 0.65, -vestD * 0.46,  0.14);
+        for (const sx of [-1, 1]) {
+          addPart(0.052, 0.14, vestD * 0.82, mHeavy, sx * (vestW * 0.38), 0.64, 0);
+          // Massive armored blast pauldrons
+          addPart(0.16, 0.18, 0.22, mEod,   sx * (vestW * 0.60), 0.53, 0, 0, 0, -sx * 0.22);
+          addPart(0.17, 0.04, 0.23, mAmb,   sx * (vestW * 0.61), 0.56, 0, 0, 0, -sx * 0.22);
+        }
+        // Front abdomen/groin blast flap
+        addPart(vestW * 0.64, 0.16, 0.052, mHeavy, 0, 0.08, vestD * 0.56, 0.10);
+      } else {
+        // TIER VI: Silver Directive Exo-Plate — Faceted Titanium-Obsidian Rig + Glowing Violet Core + Dorsal Exo-Struts!
+        const mExo   = new THREE.MeshStandardMaterial({ color: 0x1a1e26, roughness: 0.32, metalness: 0.74 });
+        const mTi    = new THREE.MeshStandardMaterial({ color: 0x566170, roughness: 0.28, metalness: 0.82 });
+        const mGlow  = new THREE.MeshBasicMaterial({ color: 0xe879f9 });
+        addPart(vestW * 1.10, 0.46, vestD * 1.10, mExo, 0, 0.36, 0);
+        // Angular faceted titanium chest & back cuirass
+        addPart(vestW * 0.84, 0.22, 0.065, mTi,  0, 0.45,  vestD * 0.57, -0.12);
+        addPart(vestW * 0.74, 0.18, 0.056, mExo, 0, 0.25,  vestD * 0.56,  0.10);
+        addPart(vestW * 0.82, 0.36, 0.062, mTi,  0, 0.38, -vestD * 0.57);
+        // Glowing Silver Directive magenta-violet reactor core & dorsal power spine
+        addPart(0.11, 0.075, 0.072, mGlow, 0, 0.45,  vestD * 0.58);
+        addPart(0.042, 0.30, 0.072, mGlow, 0, 0.38, -vestD * 0.58);
+        // Twin dorsal exo-frame hydraulic struts + armored shoulder guards
+        for (const sx of [-1, 1]) {
+          addPart(0.058, 0.52, 0.068, mTi,  sx * 0.14, 0.40, -vestD * 0.64);
+          addPart(0.044, 0.16, 0.14,  mTi,  sx * 0.14, 0.64, -vestD * 0.46, 0.35);
+          addPart(0.15, 0.15, 0.21,   mExo, sx * (vestW * 0.58), 0.55, 0, 0, 0, -sx * 0.22);
+          addPart(0.155, 0.028, 0.18, mGlow, sx * (vestW * 0.59), 0.59, 0, 0, 0, -sx * 0.22);
+        }
+      }
+      grp.visible = false;
+      armorVest.add(grp);
+      _armorTierCache[tid] = grp;
+      return grp;
+    };
 
     // Avatar faces +Z: +X is Character LEFT, -X is Character RIGHT!
     // Articulated Left Arm + Left Elbow
@@ -412,7 +523,16 @@ KK.AvatarBuilder = {
         }
 
         root.userData.setEquippedWeapon((carrying || repairing || parachuting) ? null : equippedWid);
-        armorVest.visible = !!ex.hasArmor;
+        const showArm = !!ex.hasArmor;
+        armorVest.visible = showArm;
+        if (showArm) {
+          const wantTier = ex.armorTier || "militsiya_tac";
+          if (_activeArmorTier !== wantTier) {
+            if (_activeArmorTier && _armorTierCache[_activeArmorTier]) _armorTierCache[_activeArmorTier].visible = false;
+            _getOrBuildArmorTier(wantTier).visible = true;
+            _activeArmorTier = wantTier;
+          }
+        }
         const stepDt = Math.min(0.05, Math.max(0.001, Number(ex.dt) || 0.016));
         if (root.userData.muzzleTimer > 0) {
           root.userData.muzzleTimer -= stepDt;
@@ -529,15 +649,15 @@ KK.AvatarBuilder = {
           kneeR.rotation.x *= 0.80;
         }
 
-        // Reset weapon mount default pose before applying firearm / reload / bolt choreography!
-        weaponMount.position.set(0, -0.52, 0.12);
+        // Reset weapon mount cleanly inside handR (child of elbowR at y=-0.26!) before applying firearm / reload / bolt choreography!
+        weaponMount.position.set(0, -0.26, 0.08);
         weaponMount.rotation.set(Math.PI * 0.5, 0, 0);
         if (currentWeaponMesh && currentWeaponMesh.userData) {
           const wd = currentWeaponMesh.userData;
           if (wd.gunBody) { wd.gunBody.position.set(0, 0, 0); wd.gunBody.rotation.set(0, 0, 0); }
           if (wd.boltGroup) { wd.boltGroup.position.set(0, wd.weaponId === "mosin" ? 0.068 : 0, wd.weaponId === "mosin" ? 0.11 : 0); wd.boltGroup.rotation.set(0, 0, 0); }
           if (wd.slideGroup) wd.slideGroup.position.set(0, 0, 0);
-          if (wd.magGroup) { wd.magGroup.position.y = (wd.weaponId === "pkm" ? -0.088 : (wd.weaponId === "makarov" ? 0 : -0.01)); wd.magGroup.rotation.set(0, 0, 0); wd.magGroup.visible = true; }
+          if (wd.magGroup) { wd.magGroup.position.set(wd.weaponId === "pkm" ? 0.088 : 0, wd.weaponId === "pkm" ? -0.088 : (wd.weaponId === "makarov" || wd.weaponId === "zolotoy_mg3" || wd.weaponId === "ppsh41" || wd.weaponId === "rpg7" ? 0 : -0.01), wd.weaponId === "pkm" ? 0.22 : (wd.weaponId === "ak74" || wd.weaponId === "ss2_pindad" ? 0.22 : (wd.weaponId === "saiga12" ? 0.23 : (wd.weaponId === "asval" || wd.weaponId === "svd" ? 0.21 : (wd.weaponId === "ksvk" ? -0.10 : 0))))); wd.magGroup.rotation.set(0, 0, 0); wd.magGroup.visible = true; }
           if (wd.clipGroup) wd.clipGroup.visible = false;
           if (wd.barrelHinge) wd.barrelHinge.rotation.set(0, 0, 0);
           if (wd.shellsGroup) wd.shellsGroup.visible = false;
@@ -547,70 +667,114 @@ KK.AvatarBuilder = {
         }
 
         if (carrying) {
-          armL.rotation.set(-1.32, 0, -0.12); armR.rotation.set(-1.32, 0, 0.12);
+          armL.rotation.set(-0.82, -0.18, -0.10); armR.rotation.set(-0.82, 0.18, 0.10);
+          elbowL.rotation.set(-0.68, 0, 0); elbowR.rotation.set(-0.68, 0, 0);
         } else if (repairing) {
-          armL.rotation.set(-0.7, 0, 0); armR.rotation.set(-1.1 + Math.sin(now * 18) * 0.45, 0, 0);
+          armL.rotation.set(-0.55, -0.22, -0.08); elbowL.rotation.set(-0.55, 0, 0);
+          armR.rotation.set(-0.72 + Math.sin(now * 16) * 0.28, 0.18, 0.08); elbowR.rotation.set(-0.65 - Math.sin(now * 16) * 0.22, 0, 0);
         } else if (equippedWid && currentWeaponMesh && currentWeaponMesh.userData) {
           const wd = currentWeaponMesh.userData;
           const widNow = wd.weaponId || equippedWid;
-          const isPistol = (widNow === "makarov");
-          const isHeavy  = (widNow === "pkm");
+          const isPistol   = (widNow === "makarov");
+          const isHeavy    = (widNow === "pkm" || widNow === "zolotoy_mg3");
+          const isLauncher = (widNow === "rpg7" || widNow === "igla");
           const rk = root.userData.recoilKick;
-          const swWalk = isMoving ? Math.sin(walkPhase) * (isSprinting ? 0.65 : 0.42) : Math.sin(now * 2.4) * 0.03;
+          const swWalk = isMoving ? Math.sin(walkPhase) * (isSprinting ? 0.55 : 0.34) : Math.sin(now * 2.2) * 0.025;
+          const bobWalk = isMoving ? Math.abs(Math.sin(walkPhase)) * (isSprinting ? 0.08 : 0.035) : Math.sin(now * 2.2) * 0.012;
 
-          // v19.9 ZERO-ERROR CURSOR-ALIGNED STANCES + FULL UP/DOWN PITCH IN BOTH AIMING & HOLDING MODES!
-          // Using YXZ rotation order on armR so armR.y = -torsoPiv.y cancels torso turn 100%,
-          // leaving barrel forward EXACTLY equal to (0, +sin(aimPitch), +cos(aimPitch))!
+          // v29.6 ARTICULATED BENT-ELBOW GUN STANCES (armR.x + elbowR.x = -PI/2 - aimPitch keeps barrel 100% crosshair-locked!)
           if (reloadFrac <= 0) {
             if (isPistol) {
-              // MAKAROV PISTOL: Authentic ONE-HANDED hold! Left arm hangs/swings naturally at side!
               if (isAiming) {
-                torsoPiv.rotation.set(0, -0.22, 0);
-                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.65, 0.22, 0);
-                armL.rotation.set(0.16 - swWalk * 0.35, 0, -0.14);
-                headPiv.rotation.set(0.08 - aimPitch * 0.72, 0.22, 0.18);
+                // Crisp two-handed Weaver/Isosceles pistol stance with slightly bent elbows
+                torsoPiv.rotation.set(0.04, -0.22, 0);
+                armR.rotation.set(-1.22 - aimPitch * 0.65 - rk * 0.55, 0.22, 0.04);
+                elbowR.rotation.set(-0.35 - aimPitch * 0.35 - rk * 0.25, 0, 0);
+                armL.rotation.set(-1.12 - aimPitch * 0.65 - rk * 0.45, -0.46, -0.10);
+                elbowL.rotation.set(-0.46 - aimPitch * 0.35, 0, -0.14);
+                headPiv.rotation.set(0.06 - aimPitch * 0.72, 0.22, 0.14);
+              } else if (isSprinting) {
+                // Tactical high-ready pistol sprint
+                torsoPiv.rotation.set(0.14, -0.10, 0);
+                armR.rotation.set(-0.55 - bobWalk, 0.16, 0.10);
+                elbowR.rotation.set(-1.15 + swWalk * 0.22, 0, 0);
+                armL.rotation.set(-swWalk * 0.75 - 0.15, 0, -0.08);
+                elbowL.rotation.set(-0.72 - Math.max(0, -swWalk) * 0.35, 0, 0);
+                headPiv.rotation.set(-aimPitch * 0.50, 0.08, 0);
               } else {
-                // One-handed ready carry — barrel tracks FULL up & down pitch!
-                torsoPiv.rotation.set(0, -0.06, 0);
-                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.75, 0.06, 0);
-                armL.rotation.set(-swWalk * 0.75, 0, -0.09);
-                headPiv.rotation.set(-aimPitch * 0.62, 0.06, 0);
+                // Relaxed one-handed tactical ready pistol carry
+                torsoPiv.rotation.set(0.02, -0.08, 0);
+                armR.rotation.set(-0.88 - aimPitch * 0.55 - rk * 0.55 + bobWalk, 0.08, 0.05);
+                elbowR.rotation.set(-0.69 - aimPitch * 0.45 - rk * 0.25, 0, 0);
+                armL.rotation.set(-swWalk * 0.68, 0, -0.08);
+                elbowL.rotation.set(-0.22 - Math.max(0, -swWalk) * 0.30, 0, 0);
+                headPiv.rotation.set(-aimPitch * 0.60, 0.08, 0);
               }
+            } else if (isLauncher) {
+              // RPG-7 / IGLA: Authentic Over-The-Shoulder Tube Stance!
+              weaponMount.position.set(-0.02, -0.22, 0.02);
+              torsoPiv.rotation.set(-0.04, -0.30, 0);
+              armR.rotation.set(-1.12 - aimPitch * 0.55 - rk * 0.45, 0.30, 0.06);
+              elbowR.rotation.set(-0.45 - aimPitch * 0.45 - rk * 0.20, 0, 0);
+              armL.rotation.set(-1.05 - aimPitch * 0.55, -0.52, -0.12);
+              elbowL.rotation.set(-0.52 - aimPitch * 0.45, 0, -0.10);
+              headPiv.rotation.set(0.04 - aimPitch * 0.70, 0.28, 0.18);
             } else if (isHeavy) {
-              // PKM HEAVY LMG: Two-handed braced carry & aim — tracks FULL up & down pitch!
+              // PKM & ZOLOTOY MG-3: Heavy Braced Two-Handed Hip/Chest LMG Carry & Aim!
+              weaponMount.position.set(0, -0.24, 0.10);
               if (isAiming) {
-                torsoPiv.rotation.set(0, -0.20, 0);
-                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.55, 0.20, 0);
-                armL.rotation.set(-1.46 - aimPitch - rk * 0.40, -0.46, -0.10);
-                headPiv.rotation.set(0.10 - aimPitch * 0.72, 0.20, 0.22);
+                torsoPiv.rotation.set(0.06, -0.24, 0);
+                armR.rotation.set(-0.48 - aimPitch * 0.45 - rk * 0.40, 0.24, 0.06);
+                elbowR.rotation.set(-1.09 - aimPitch * 0.55 - rk * 0.22, 0, 0);
+                armL.rotation.set(-0.62 - aimPitch * 0.45 - rk * 0.30, -0.54, -0.14);
+                elbowL.rotation.set(-0.92 - aimPitch * 0.50, 0, -0.12);
+                headPiv.rotation.set(0.08 - aimPitch * 0.72, 0.24, 0.20);
               } else {
-                torsoPiv.rotation.set(0, -0.12, 0);
-                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.65, 0.12, 0);
-                armL.rotation.set(-1.38 - aimPitch - rk * 0.40, -0.52, -0.14);
-                headPiv.rotation.set(-aimPitch * 0.62, 0.10, 0);
+                torsoPiv.rotation.set(0.08 + bobWalk * 0.4, -0.16, 0);
+                armR.rotation.set(-0.28 - aimPitch * 0.45 - rk * 0.45 + bobWalk, 0.16, 0.08);
+                elbowR.rotation.set(-1.29 - aimPitch * 0.55 - rk * 0.25, 0, 0);
+                armL.rotation.set(-0.48 - aimPitch * 0.45 + bobWalk, -0.58, -0.16);
+                elbowL.rotation.set(-1.02 - aimPitch * 0.48, 0, -0.14);
+                headPiv.rotation.set(-aimPitch * 0.60, 0.14, 0);
               }
             } else {
-              // RIFLES / SHOTGUN / SNIPER (Mosin, AK-74M, SS2-V4, SVD, TOZ-34):
-              // Always TWO-HANDED! Both aiming AND holding track FULL up & down pitch!
+              // RIFLES / SMGs / SHOTGUNS / SNIPERS: Articulated Bent-Elbow Tactical Stances!
               if (isAiming) {
-                torsoPiv.rotation.set(0, -0.24, 0);
-                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.65, 0.24, 0);
-                armL.rotation.set(-1.50 - aimPitch - rk * 0.45, -0.44, -0.08);
-                // Distinct cheek-weld head tilt onto right-shoulder stock (visible to all MP players!)
-                headPiv.rotation.set(0.12 - aimPitch * 0.75, 0.24, 0.28);
+                // Crisp shouldered cheek-weld ADS stance with bent support elbow gripping handguard
+                torsoPiv.rotation.set(0.04, -0.26, 0);
+                armR.rotation.set(-0.56 - aimPitch * 0.45 - rk * 0.45, 0.26, 0.06);
+                elbowR.rotation.set(-1.01 - aimPitch * 0.55 - rk * 0.24, 0, 0);
+                armL.rotation.set(-0.74 - aimPitch * 0.50 - rk * 0.35, -0.52, -0.10);
+                elbowL.rotation.set(-0.78 - aimPitch * 0.45, 0, -0.14);
+                headPiv.rotation.set(0.11 - aimPitch * 0.75, 0.26, 0.26);
+              } else if (isSprinting && rk < 0.05) {
+                // Tactical sprint carry — rifle tucked diagonally across chest!
+                torsoPiv.rotation.set(0.16, -0.22 + swWalk * 0.10, 0);
+                armR.rotation.set(-0.34 + bobWalk * 1.4, 0.52, 0.14);
+                elbowR.rotation.set(-1.12 - bobWalk, 0, 0.18);
+                armL.rotation.set(-0.52 - bobWalk * 1.2, -0.62, -0.18);
+                elbowL.rotation.set(-0.98, 0, -0.22);
+                headPiv.rotation.set(0.04 - aimPitch * 0.45, 0.18, 0);
               } else {
-                torsoPiv.rotation.set(0, -0.14, 0);
-                armR.rotation.set(-Math.PI * 0.5 - aimPitch - rk * 0.70, 0.14, 0);
-                armL.rotation.set(-1.44 - aimPitch - rk * 0.45, -0.52, -0.12);
-                headPiv.rotation.set(-aimPitch * 0.62, 0.14, 0.05);
+                // Natural tactical ready carry — bent elbows + subtle walk sway, crosshair-aligned!
+                torsoPiv.rotation.set(0.04, -0.16, 0);
+                armR.rotation.set(-0.44 - aimPitch * 0.45 - rk * 0.48 + bobWalk, 0.16, 0.08);
+                elbowR.rotation.set(-1.13 - aimPitch * 0.55 - rk * 0.26, 0, 0);
+                armL.rotation.set(-0.62 - aimPitch * 0.45 - rk * 0.32 + bobWalk, -0.56, -0.14);
+                elbowL.rotation.set(-0.88 - aimPitch * 0.48, 0, -0.16);
+                headPiv.rotation.set(-aimPitch * 0.62, 0.16, 0.05);
               }
             }
           } else {
-            armR.rotation.set(-1.44 - rk, 0.08, 0);
-            armL.rotation.set(-1.28 - rk * 0.6, -0.44, -0.10);
+            torsoPiv.rotation.set(0.06, -0.18, 0);
+            headPiv.rotation.set(0.24, 0.14, 0.08); // glance down at magwell during reload!
+            armR.rotation.set(-0.46 - rk * 0.5, 0.18, 0.08);
+            elbowR.rotation.set(-1.04, 0, 0);
+            armL.rotation.set(-0.58, -0.48, -0.14);
+            elbowL.rotation.set(-0.84, 0, -0.12);
           }
 
-          // 1. MULTI-STAGE RELOAD CHOREOGRAPHY (Unique mechanical animation per firearm!)
+          // 1. MULTI-STAGE RELOAD CHOREOGRAPHY (Articulated elbows + unique mechanics per weapon!)
           if (reloadFrac > 0) {
             const t = Math.max(0, Math.min(1, reloadFrac));
             const wid = wd.weaponId || equippedWid;
@@ -626,8 +790,10 @@ KK.AvatarBuilder = {
                 const p = t / 0.18;
                 boltRot = -Math.min(1, p * 2.0) * 1.45;
                 boltBack = Math.max(0, (p - 0.42) / 0.58) * 0.135;
-                armR.rotation.set(-1.42 + p * 0.18, 0.22, 0.15 * p);
-                armL.rotation.set(-1.30, -0.44, -0.12);
+                armR.rotation.set(-0.42 + p * 0.22, 0.24, 0.16 * p);
+                elbowR.rotation.set(-1.08 - p * 0.24, 0, 0);
+                armL.rotation.set(-0.62, -0.50, -0.14);
+                elbowL.rotation.set(-0.82, 0, -0.14);
               } else if (t < 0.82) {
                 boltRot = -1.45; boltBack = 0.135;
                 if (wd.clipGroup) {
@@ -637,7 +803,8 @@ KK.AvatarBuilder = {
                     wd.clipGroup.position.set(0.06 * (1 - p), 0.118 + 0.14 * (1 - p), 0.135);
                     wd.clipGroup.rotation.set(0, 0, 0.35 * (1 - p));
                     for (const rd of wd.clipRounds) { rd.position.y = 0.016; rd.visible = true; }
-                    armL.rotation.set(-1.52 - 0.25 * (1 - p), -0.52, -0.22);
+                    armL.rotation.set(-0.82 - 0.25 * (1 - p), -0.56, -0.22);
+                    elbowL.rotation.set(-0.92 + 0.20 * p, 0, -0.22);
                   } else if (t < 0.68) {
                     const p = (t - 0.36) / 0.32;
                     wd.clipGroup.position.set(0, 0.118, 0.135);
@@ -648,21 +815,25 @@ KK.AvatarBuilder = {
                       rd.position.y = 0.016 - drop * 0.072;
                       rd.visible = drop < 0.94;
                     }
-                    armL.rotation.set(-1.48 + p * 0.16, -0.56, -0.16);
+                    armL.rotation.set(-0.76 + p * 0.16, -0.58, -0.18);
+                    elbowL.rotation.set(-0.78 - p * 0.18, 0, -0.20);
                   } else {
                     const p = (t - 0.68) / 0.14;
                     wd.clipGroup.position.set(-0.08 * p, 0.118 + 0.22 * p, 0.135 - 0.06 * p);
                     wd.clipGroup.rotation.set(p * 2.2, 0, -p * 3.4);
                     for (const rd of wd.clipRounds) rd.visible = false;
-                    armL.rotation.set(-1.32, -0.42, -0.14);
+                    armL.rotation.set(-0.60, -0.46, -0.14);
+                    elbowL.rotation.set(-0.82, 0, -0.14);
                   }
                 }
               } else {
                 const p = (t - 0.82) / 0.18;
                 boltBack = Math.max(0, 1 - p * 1.9) * 0.135;
                 boltRot = -(p > 0.52 ? Math.max(0, 1 - (p - 0.52) / 0.48) : 1) * 1.45;
-                armR.rotation.set(-1.44 + (1 - p) * 0.16, 0.18, 0.12 * (1 - p));
-                armL.rotation.set(-1.28, -0.38, -0.10);
+                armR.rotation.set(-0.44 + (1 - p) * 0.18, 0.22, 0.14 * (1 - p));
+                elbowR.rotation.set(-1.08 - (1 - p) * 0.20, 0, 0);
+                armL.rotation.set(-0.58, -0.46, -0.12);
+                elbowL.rotation.set(-0.84, 0, -0.12);
               }
               if (wd.boltGroup) {
                 wd.boltGroup.rotation.z = boltRot;
@@ -688,48 +859,73 @@ KK.AvatarBuilder = {
                   wd.shellsGroup.position.set(0, 0, 0);
                 }
               }
-              armL.rotation.set(-1.12 - Math.sin(t * Math.PI) * 0.38, -0.48, -0.16);
-              armR.rotation.set(-1.38, 0.10, 0);
-            } else if (wid === "pkm") {
-              // PKM TOP FEED COVER + AMMO BOX + BRASS BELT RELOAD!
+              armL.rotation.set(-0.48 - Math.sin(t * Math.PI) * 0.36, -0.52, -0.16);
+              elbowL.rotation.set(-0.78 - Math.sin(t * Math.PI) * 0.34, 0, -0.18);
+              armR.rotation.set(-0.46, 0.16, 0.06);
+              elbowR.rotation.set(-1.02, 0, 0);
+            } else if (wid === "pkm" || wid === "zolotoy_mg3") {
+              // PKM & ZOLOTOY MG-3: TOP FEED COVER + AMMO BOX / SADDLE DRUM + BRASS BELT RELOAD!
               let lidAng = 0;
               if (t < 0.18) lidAng = (t / 0.18) * 1.25;
               else if (t < 0.78) lidAng = 1.25;
               else lidAng = (1 - (t - 0.78) / 0.22) * 1.25;
               if (wd.topCover) wd.topCover.rotation.x = -lidAng;
               if (wd.ammoBelt) wd.ammoBelt.visible = (t > 0.56 || t < 0.22);
+              const baseY = (wid === "pkm") ? -0.088 : 0;
               if (wd.magGroup) {
                 if (t >= 0.20 && t < 0.45) {
                   const p = (t - 0.20) / 0.25;
-                  wd.magGroup.position.y = -0.088 - p * 0.28;
+                  wd.magGroup.position.y = baseY - p * 0.28;
                 } else if (t >= 0.45 && t < 0.68) {
                   const p = (t - 0.45) / 0.23;
-                  wd.magGroup.position.y = -0.368 + p * 0.28;
+                  wd.magGroup.position.y = baseY - 0.28 + p * 0.28;
                 }
               }
               if (wd.boltGroup && t > 0.80) {
                 const p = (t - 0.80) / 0.20;
                 wd.boltGroup.position.z = -Math.sin(p * Math.PI) * 0.12;
               }
-              armL.rotation.set(-1.18 - Math.sin(t * Math.PI) * 0.34, -0.45, -0.12);
-              armR.rotation.set(-1.42, 0.08, 0);
+              armL.rotation.set(-0.42 - Math.sin(t * Math.PI) * 0.38, -0.52, -0.14);
+              elbowL.rotation.set(-0.88 - Math.sin(t * Math.PI) * 0.32, 0, -0.18);
+              armR.rotation.set(-0.36, 0.18, 0.08);
+              elbowR.rotation.set(-1.12, 0, 0);
+            } else if (wid === "rpg7") {
+              // RPG-7 FRONT WARHEAD LOAD!
+              if (wd.gunBody) wd.gunBody.rotation.set(0.28 * Math.sin(t * Math.PI), 0.12 * Math.sin(t * Math.PI), 0);
+              if (wd.magGroup) {
+                if (t < 0.40) {
+                  wd.magGroup.visible = false;
+                } else {
+                  const p = Math.min(1, (t - 0.40) / 0.45);
+                  wd.magGroup.visible = true;
+                  wd.magGroup.position.z = (1 - p) * 0.45;
+                }
+              }
+              armL.rotation.set(-0.82 - Math.sin(t * Math.PI) * 0.35, -0.45, -0.14);
+              elbowL.rotation.set(-0.55 - Math.sin(t * Math.PI) * 0.38, 0, -0.12);
+              armR.rotation.set(-0.72, 0.22, 0.08);
+              elbowR.rotation.set(-0.78, 0, 0);
             } else {
-              // AK-74M / PT PINDAD SS2-V4 / SVD / MAKAROV TACTICAL MAGAZINE SWAP + CHARGING RACK!
+              // AK-74M / SS2-V4 / SAIGA-12 / AS VAL / PPSH-41 / SVD / KSVK / MAKAROV TACTICAL MAG SWAP + RACK!
               const tilt = Math.sin(t * Math.PI);
-              if (wd.gunBody) wd.gunBody.rotation.set(0.12 * tilt, -0.10 * tilt, 0.34 * tilt);
-              const baseMagY = (wid === "makarov") ? 0 : -0.01;
+              const lockBump = (t >= 0.72 && t <= 0.80) ? Math.sin(((t - 0.72) / 0.08) * Math.PI) * 0.055 : 0;
+              if (wd.gunBody) {
+                wd.gunBody.rotation.set(0.14 * tilt - lockBump, -0.12 * tilt, 0.38 * tilt);
+                wd.gunBody.position.y = lockBump * 0.45;
+              }
+              const baseMagY = (wid === "makarov" || wid === "ppsh41") ? 0 : -0.01;
               if (wd.magGroup) {
                 if (t < 0.34) {
                   const p = t / 0.34;
-                  wd.magGroup.position.y = baseMagY - p * 0.30;
-                  wd.magGroup.rotation.x = p * 0.35;
+                  wd.magGroup.position.y = baseMagY - p * 0.32;
+                  wd.magGroup.rotation.x = p * 0.34;
                 } else if (t < 0.50) {
                   wd.magGroup.visible = false;
-                } else if (t < 0.78) {
-                  const p = (t - 0.50) / 0.28;
+                } else if (t < 0.76) {
+                  const p = (t - 0.50) / 0.26;
                   wd.magGroup.visible = true;
-                  wd.magGroup.position.y = baseMagY - (1 - p) * 0.30;
-                  wd.magGroup.rotation.x = (1 - p) * 0.28;
+                  wd.magGroup.position.y = baseMagY - (1 - p) * 0.32;
+                  wd.magGroup.rotation.x = (1 - p) * 0.26;
                 }
               }
               if (t >= 0.78) {
@@ -738,8 +934,27 @@ KK.AvatarBuilder = {
                 if (wd.boltGroup) wd.boltGroup.position.z = -rack * 0.11;
                 if (wd.slideGroup) wd.slideGroup.position.z = -rack * 0.055;
               }
-              armL.rotation.set(t < 0.55 ? (-0.88 - 0.42 * (1 - t / 0.55)) : (-1.30 - 0.22 * Math.sin(((t - 0.55) / 0.45) * Math.PI)), -0.42, -0.14);
-              armR.rotation.set(-1.42, 0.10, 0);
+              // Smooth 3-phase support-arm choreography: strip mag -> grab from belt pouch -> slam in & rack charging handle!
+              if (t < 0.34) {
+                const p = t / 0.34;
+                armL.rotation.set(-0.62 + p * 0.48, -0.48 + p * 0.18, -0.14);
+                elbowL.rotation.set(-0.88 + p * 0.42, 0, -0.16);
+              } else if (t < 0.54) {
+                const p = (t - 0.34) / 0.20;
+                armL.rotation.set(-0.14 - p * 0.28, -0.30 - p * 0.16, -0.18);
+                elbowL.rotation.set(-0.46 - p * 0.28, 0, -0.18);
+              } else if (t < 0.78) {
+                const p = (t - 0.54) / 0.24;
+                armL.rotation.set(-0.42 - p * 0.30, -0.46 - p * 0.08, -0.14);
+                elbowL.rotation.set(-0.74 - p * 0.26, 0, -0.16);
+              } else {
+                const p = (t - 0.78) / 0.22;
+                const rack = Math.sin(p * Math.PI);
+                armL.rotation.set(-0.72 + rack * 0.18, -0.54, -0.12);
+                elbowL.rotation.set(-0.96 - rack * 0.22, 0, -0.16);
+              }
+              armR.rotation.set(-0.46 - lockBump * 0.8, 0.20, 0.10 * tilt);
+              elbowR.rotation.set(-1.02, 0, 0);
             }
           } else if (boltFrac > 0) {
             // 2. POST-SHOT BOLT-ACTION CYCLE / SLIDE BLOWBACK + SPINNING BRASS EJECTION!
@@ -805,6 +1020,7 @@ KK.AvatarBuilder = {
 
         // Optional remote/local emote pose override
         if (ex.emote && (ex.emoteTimer === undefined || ex.emoteTimer > 0)) {
+          elbowL.rotation.set(0, 0, 0);
           elbowR.rotation.set(0, 0, 0);
           const tE = now * 12.0;
           if (ex.emote === "wave") {
@@ -820,23 +1036,34 @@ KK.AvatarBuilder = {
           } else if (ex.emote === "squat") {
             pelvis.position.y = 0.42;
             legL.rotation.x = -1.08; legR.rotation.x = -1.08;
-            armL.rotation.x = -0.55; armR.rotation.x = -0.55;
+            kneeL.rotation.x = 1.65; kneeR.rotation.x = 1.65;
+            armL.rotation.set(-0.55, -0.22, -0.10); elbowL.rotation.set(-0.45, 0, 0);
+            armR.rotation.set(-0.55,  0.22,  0.10); elbowR.rotation.set(-0.45, 0, 0);
           } else if (ex.emote === "dance") {
-            // ICONIC MOSCOW MOSCOW (KAZACHOK COSSACK SQUAT-KICK DANCE! ~130 BPM) — Multiplayer Synced!
+            // ICONIC KAZACHOK COSSACK SQUAT-KICK DANCE! Proper inward-folded arms across chest + crisp alternating kicks!
             const beat = tE * 0.56;
             const kick = Math.sin(beat);
             const hop  = Math.abs(Math.sin(beat));
-            pelvis.position.y = 0.48 + hop * 0.13;
-            legL.rotation.x = kick > 0 ? (-0.65 - kick * 0.78) : -0.68;
-            legR.rotation.x = kick < 0 ? (-0.65 + kick * 0.78) : -0.68;
-            armL.rotation.set(-1.08 + hop * 0.08, 0,  0.42);
-            armR.rotation.set(-1.08 + hop * 0.08, 0, -0.42);
-            torsoPiv.rotation.x = 0.08 - hop * 0.05;
-            torsoPiv.rotation.y = kick * 0.22;
-            torsoPiv.rotation.z = -kick * 0.08;
+            pelvis.position.y = 0.46 + hop * 0.13;
+            // Alternating straight kick out front + deep crouch bend on supporting knee!
+            const lOut = Math.max(0, kick);
+            const rOut = Math.max(0, -kick);
+            legL.rotation.x  = -0.95 - lOut * 0.62;
+            kneeL.rotation.x = 1.55 * (1 - lOut) + 0.08 * lOut;
+            legR.rotation.x  = -0.95 - rOut * 0.62;
+            kneeR.rotation.x = 1.55 * (1 - rOut) + 0.08 * rOut;
+            // Arms folded INWARD across chest (negative Z/Y for +X left arm, positive Z/Y for -X right arm!)
+            armL.rotation.set(-1.12 + hop * 0.08, -0.34, -0.18);
+            elbowL.rotation.set(-0.18, 0, -1.38);
+            armR.rotation.set(-1.22 + hop * 0.08,  0.34,  0.18);
+            elbowR.rotation.set(-0.18, 0,  1.38);
+            torsoPiv.rotation.x = 0.06 - hop * 0.04;
+            torsoPiv.rotation.y = kick * 0.20;
+            torsoPiv.rotation.z = -kick * 0.07;
           } else if (ex.emote === "kick") {
             const kArc = Math.sin(Math.min(1, (0.78 - (ex.emoteTimer || 0.35)) / 0.36) * Math.PI);
             legR.rotation.x = -kArc * 1.55;
+            kneeR.rotation.x = (1 - kArc) * 0.25;
             torsoPiv.rotation.x = -kArc * 0.24;
             armL.rotation.x = kArc * 0.55; armR.rotation.x = -kArc * 0.45;
           }

@@ -1,10 +1,10 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v29.4 ONLINE):
-// Oblast Free-Roam Edition — iGPU 45-60 FPS Optimization, Settlement Lighting, Jet Rumble & 25 Rim Styles
+// js/config.js — KRASNO-KAMENKA OBLAST (v29.6 ONLINE):
+// Oblast Free-Roam Edition — Dynamic Bullbars, Armor Overshirts, Gun Overhaul & Custom Plates
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v29.4";
-KK.VERSION_FULL = "v29.4 ONLINE";
+KK.VERSION = "v29.6";
+KK.VERSION_FULL = "v29.6 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;

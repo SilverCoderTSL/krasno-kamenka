@@ -1796,9 +1796,15 @@ Object.assign(KK.VehicleBuilder, {
       addBox(gunBody, 0.062, 0.130, 0.028, matChrome, 0, -0.022, -0.37, 0.06); // steel buttplate
       addBox(gunBody, 0.044, 0.125, 0.056, matBake, 0, -0.058, 0.02, 0.20); // pistol grip
       addBox(gunBody, 0.072, 0.095, 0.38, matGun, 0, 0.050, 0.16); // chunky receiver
-      addBox(gunBody, 0.076, 0.026, 0.34, matGunLt, 0, 0.106, 0.18); // top feed cover
-      // Iconic long rectangular perforated MG-42/MG-3 barrel jacket + recoil booster cone!
+      // Articulated hinged top feed cover!
+      const topCover = new THREE.Group();
+      topCover.position.set(0, 0.098, 0.34);
+      addBox(topCover, 0.076, 0.026, 0.34, matGunLt, 0, 0.008, -0.16);
+      gunBody.add(topCover);
+      parts.topCover = topCover;
+      // Iconic long rectangular perforated MG-42/MG-3 barrel jacket + crimson racing stripe + recoil booster cone!
       addBox(gunBody, 0.062, 0.068, 0.68, matGunLt, 0, 0.056, 0.68);
+      addBox(gunBody, 0.068, 0.014, 0.30, matRedSh, 0, 0.056, 0.68); // Zolotoy crimson racing stripe (fixed on shroud!)
       for (let si = 0; si < 6; si++) {
         addBox(gunBody, 0.066, 0.028, 0.055, matGun, 0, 0.056, 0.42 + si * 0.095); // cooling slots
       }
@@ -1808,12 +1814,26 @@ Object.assign(KK.VehicleBuilder, {
       for (const bx of [-0.042, 0.042]) {
         addCyl(gunBody, 0.010, 0.010, 0.44, 6, matGun, bx, -0.012, 0.72);
       }
-      // Massive 250-round supersoldier twin-drum saddle magazine + exposed brass ammo belt!
+      // Charging handle
+      const boltGroup = new THREE.Group();
+      addBox(boltGroup, 0.038, 0.018, 0.026, matChrome, -0.052, 0.056, 0.22);
+      gunBody.add(boltGroup);
+      parts.boltGroup = boltGroup;
+      // Visible brass 7.92mm ammo belt feeding into tray
+      const ammoBelt = new THREE.Group();
+      for (let i = 0; i < 5; i++) {
+        addCyl(ammoBelt, 0.008, 0.008, 0.058, 6, matBrass, 0.042 + i * 0.015, 0.044 - i * 0.014, 0.22, Math.PI * 0.5, 0, 0);
+      }
+      gunBody.add(ammoBelt);
+      parts.ammoBelt = ammoBelt;
+      // Massive 250-round supersoldier twin-drum saddle magazine (drums properly oriented with flat faces forward/back along Z!)
       const magGroup = new THREE.Group();
-      addCyl(magGroup, 0.105, 0.105, 0.082, 14, matGun,  0.115, -0.025, 0.22, 0, 0, Math.PI * 0.5);
-      addCyl(magGroup, 0.105, 0.105, 0.082, 14, matGun, -0.115, -0.025, 0.22, 0, 0, Math.PI * 0.5);
-      addBox(magGroup, 0.16, 0.042, 0.075, matBrass, 0.04, 0.032, 0.22); // gleaming 7.92mm brass belt
-      addBox(magGroup, 0.074, 0.014, 0.30, matRedSh, 0, 0.052, 0.68); // Zolotoy crimson racing stripe
+      for (const sx of [-0.112, 0.112]) {
+        addCyl(magGroup, 0.102, 0.102, 0.080, 16, matGun,   sx, -0.022, 0.22, Math.PI * 0.5, 0, 0);
+        addCyl(magGroup, 0.106, 0.106, 0.014, 16, matGunLt, sx, -0.022, 0.258, Math.PI * 0.5, 0, 0); // front rim flange
+        addCyl(magGroup, 0.032, 0.032, 0.090, 10, matChrome, sx, -0.022, 0.22, Math.PI * 0.5, 0, 0); // center winding hub
+      }
+      addBox(magGroup, 0.16, 0.036, 0.072, matGunLt, 0, 0.012, 0.22); // saddle bridge linking twin drums
       gunBody.add(magGroup);
       parts.magGroup = magGroup;
 
@@ -1823,11 +1843,22 @@ Object.assign(KK.VehicleBuilder, {
       addBox(gunBody, 0.044, 0.068, 0.14, matWoodDk, 0, -0.002, -0.02, 0.18);
       addBox(gunBody, 0.048, 0.064, 0.30, matGun, 0, 0.046, 0.18);
       addCyl(gunBody, 0.024, 0.026, 0.42, 10, matGunLt, 0, 0.052, 0.52); // perforated shroud
+      for (let si = 0; si < 5; si++) {
+        addBox(gunBody, 0.052, 0.016, 0.036, matGun, 0, 0.052, 0.37 + si * 0.068); // cooling slots
+      }
       addCyl(gunBody, 0.011, 0.011, 0.44, 8, matGun, 0, 0.052, 0.54);
-      // Iconic 71-round circular drum magazine!
+      // Articulated side bolt handle
+      const boltGroup = new THREE.Group();
+      addBox(boltGroup, 0.034, 0.014, 0.018, matChrome, -0.038, 0.052, 0.14);
+      gunBody.add(boltGroup);
+      parts.boltGroup = boltGroup;
+      // Iconic 71-round circular PPSh-41 drum magazine (flat circular face properly facing forward/back along Z!)
       const magGroup = new THREE.Group();
-      addCyl(magGroup, 0.095, 0.095, 0.056, 14, matGun, 0, -0.065, 0.28, 0, 0, Math.PI * 0.5);
-      addCyl(magGroup, 0.032, 0.032, 0.062, 10, matGunLt, 0, -0.065, 0.28, 0, 0, Math.PI * 0.5);
+      addBox(magGroup, 0.042, 0.048, 0.054, matGunLt, 0, 0.006, 0.28); // feed tower neck
+      addCyl(magGroup, 0.098, 0.098, 0.054, 18, matGun,   0, -0.072, 0.28, Math.PI * 0.5, 0, 0);
+      addCyl(magGroup, 0.102, 0.102, 0.012, 18, matGunLt, 0, -0.072, 0.304, Math.PI * 0.5, 0, 0); // stamped front lip
+      addCyl(magGroup, 0.034, 0.034, 0.064, 10, matGunLt, 0, -0.072, 0.28, Math.PI * 0.5, 0, 0); // center winding hub
+      addBox(magGroup, 0.018, 0.052, 0.066, matChrome, 0, -0.072, 0.28); // winding key bar
       gunBody.add(magGroup);
       parts.magGroup = magGroup;
 
@@ -1839,8 +1870,19 @@ Object.assign(KK.VehicleBuilder, {
       addBox(gunBody, 0.054, 0.066, 0.28, matPoly, 0, 0.044, 0.44); // tactical handguard
       addCyl(gunBody, 0.018, 0.019, 0.50, 8, matGunLt, 0, 0.056, 0.62); // wide 12G barrel
       addBox(gunBody, 0.036, 0.042, 0.09, matGun, 0, 0.102, 0.16); // red-dot optic
+      const boltGroup = new THREE.Group();
+      addBox(boltGroup, 0.036, 0.014, 0.018, matChrome, -0.042, 0.052, 0.18);
+      gunBody.add(boltGroup);
+      parts.boltGroup = boltGroup;
+      // Chunky ribbed 12-gauge rock-and-lock polymer box magazine
       const magGroup = new THREE.Group();
-      addBox(magGroup, 0.042, 0.22, 0.088, matPoly, 0, -0.095, 0.24, 0.10);
+      magGroup.position.set(0, -0.01, 0.23);
+      addBox(magGroup, 0.046, 0.032, 0.092, matGunLt, 0, -0.008, 0.002, 0.08); // reinforced magwell collar
+      addBox(magGroup, 0.040, 0.195, 0.086, matPoly,  0, -0.102, 0.014, 0.11); // main 12G mag body
+      for (let ri = 0; ri < 3; ri++) {
+        addBox(magGroup, 0.045, 0.014, 0.089, matGun, 0, -0.055 - ri * 0.048, 0.009 + ri * 0.005, 0.11); // polymer ribs
+      }
+      addBox(magGroup, 0.046, 0.018, 0.094, matGunLt, 0, -0.202, 0.025, 0.11); // flared floorplate
       gunBody.add(magGroup);
       parts.magGroup = magGroup;
 
@@ -1856,8 +1898,18 @@ Object.assign(KK.VehicleBuilder, {
       // Thick matte-black integral suppressor barrel!
       addCyl(gunBody, 0.026, 0.026, 0.56, 10, matGun, 0, 0.056, 0.62);
       addCyl(gunBody, 0.020, 0.020, 0.22, 8, matGunLt, 0, 0.118, 0.16); // compact optic
+      const boltGroup = new THREE.Group();
+      addBox(boltGroup, 0.034, 0.014, 0.018, matChrome, -0.038, 0.052, 0.16);
+      gunBody.add(boltGroup);
+      parts.boltGroup = boltGroup;
+      // Curved 20-rd 9x39mm waffle-ribbed plum polymer magazine
       const magGroup = new THREE.Group();
-      addBox(magGroup, 0.032, 0.16, 0.062, matPlum, 0, -0.072, 0.22, 0.14);
+      magGroup.position.set(0, -0.01, 0.21);
+      addBox(magGroup, 0.034, 0.095, 0.062, matPlum, 0, -0.048, 0.006, 0.10);
+      addBox(magGroup, 0.034, 0.090, 0.060, matPlum, 0, -0.130, 0.024, 0.24);
+      addBox(magGroup, 0.038, 0.012, 0.064, matGun,  0, -0.068, 0.008, 0.10); // waffle band
+      addBox(magGroup, 0.038, 0.012, 0.062, matGun,  0, -0.122, 0.022, 0.24); // waffle band
+      addBox(magGroup, 0.038, 0.015, 0.066, matGunLt, 0, -0.176, 0.036, 0.24); // floorplate
       gunBody.add(magGroup);
       parts.magGroup = magGroup;
 
@@ -1872,9 +1924,18 @@ Object.assign(KK.VehicleBuilder, {
       // Long sniper scope
       addCyl(gunBody, 0.024, 0.020, 0.36, 8, matGun, 0, 0.135, 0.24);
       addCyl(gunBody, 0.028, 0.024, 0.08, 8, matLens, 0, 0.135, 0.42);
-      // Bullpup rear 5-rd 12.7mm mag
+      const boltGroup = new THREE.Group();
+      addBox(boltGroup, 0.042, 0.016, 0.022, matChrome, -0.048, 0.060, -0.02);
+      gunBody.add(boltGroup);
+      parts.boltGroup = boltGroup;
+      // Bullpup rear 5-rd 12.7mm heavy ribbed steel magazine
       const magGroup = new THREE.Group();
-      addBox(magGroup, 0.044, 0.16, 0.11, matGunLt, 0, -0.082, -0.10);
+      magGroup.position.set(0, -0.01, -0.10);
+      addBox(magGroup, 0.050, 0.028, 0.122, matGun,   0, -0.020, 0); // magwell collar
+      addBox(magGroup, 0.042, 0.145, 0.112, matGunLt, 0, -0.096, 0.004, 0.05); // steel box body
+      addBox(magGroup, 0.047, 0.125, 0.018, matGun,   0, -0.096, 0.032, 0.05); // vertical stamping rib
+      addBox(magGroup, 0.047, 0.125, 0.018, matGun,   0, -0.096, -0.024, 0.05); // vertical stamping rib
+      addBox(magGroup, 0.048, 0.018, 0.120, matGun,   0, -0.172, 0.008, 0.05); // heavy floorplate
       gunBody.add(magGroup);
       parts.magGroup = magGroup;
 
@@ -2008,12 +2069,17 @@ Object.assign(KK.VehicleBuilder, {
       addBox(boltGroup, 0.042, 0.014, 0.018, matChrome, -0.048, 0.056, 0.19);
       gunBody.add(boltGroup);
       parts.boltGroup = boltGroup;
-      // Removable curved 30-round magazine!
+      // Removable smoothly curved 30-round banana magazine!
       const magGroup = new THREE.Group();
       magGroup.position.set(0, -0.01, 0.22);
-      const magUpper = addBox(magGroup, 0.038, 0.13, 0.076, isPindad ? matGunLt : matPlum, 0, -0.065, 0.01, 0.16);
-      const magLower = addBox(magGroup, 0.038, 0.13, 0.074, isPindad ? matGunLt : matPlum, 0, -0.175, 0.042, 0.34);
-      addBox(magGroup, 0.042, 0.014, 0.080, matGun, 0, -0.238, 0.064, 0.34);
+      const magMat = isPindad ? matGunLt : matPlum;
+      addBox(magGroup, 0.042, 0.026, 0.080, matGun, 0, -0.006, 0.002, 0.08); // magwell locking collar
+      addBox(magGroup, 0.036, 0.088, 0.074, magMat, 0, -0.052, 0.008, 0.12); // upper curve
+      addBox(magGroup, 0.036, 0.088, 0.072, magMat, 0, -0.130, 0.026, 0.26); // mid curve
+      addBox(magGroup, 0.036, 0.082, 0.070, magMat, 0, -0.200, 0.054, 0.40); // lower curve
+      addBox(magGroup, 0.040, 0.012, 0.074, matGun, 0, -0.092, 0.016, 0.19); // reinforcing rib
+      addBox(magGroup, 0.040, 0.012, 0.072, matGun, 0, -0.165, 0.040, 0.33); // reinforcing rib
+      addBox(magGroup, 0.042, 0.016, 0.078, matGun, 0, -0.242, 0.072, 0.40); // steel floorplate
       gunBody.add(magGroup);
       parts.magGroup = magGroup;
 
@@ -2045,15 +2111,19 @@ Object.assign(KK.VehicleBuilder, {
       // Visible brass linked 7.62mm ammo belt feeding into tray!
       const ammoBelt = new THREE.Group();
       for (let i = 0; i < 6; i++) {
-        addCyl(ammoBelt, 0.008, 0.008, 0.062, 6, matBrass, 0.045 + i * 0.016, 0.040 - i * 0.016, 0.22, 0, 0, Math.PI * 0.5);
+        addCyl(ammoBelt, 0.008, 0.008, 0.062, 6, matBrass, 0.045 + i * 0.016, 0.040 - i * 0.016, 0.22, Math.PI * 0.5, 0, 0);
       }
       gunBody.add(ammoBelt);
       parts.ammoBelt = ammoBelt;
-      // Removable 100-round olive belt box!
+      // Removable 100-round olive stamped steel belt box!
       const magGroup = new THREE.Group();
       magGroup.position.set(0.088, -0.088, 0.22);
       addBox(magGroup, 0.145, 0.165, 0.125, matPoly, 0, 0, 0);
-      addBox(magGroup, 0.150, 0.016, 0.130, matGunLt, 0, 0.082, 0);
+      addBox(magGroup, 0.150, 0.018, 0.130, matGunLt, 0, 0.082, 0); // steel lid
+      addBox(magGroup, 0.150, 0.016, 0.130, matGun,   0, -0.078, 0); // bottom rim
+      addBox(magGroup, 0.152, 0.014, 0.098, matGun,   0, 0.018, 0); // stamped side rib
+      addBox(magGroup, 0.152, 0.014, 0.098, matGun,   0, -0.030, 0); // stamped side rib
+      addBox(magGroup, 0.032, 0.034, 0.016, matBrass, 0.074, 0.062, 0); // feed latch
       gunBody.add(magGroup);
       parts.magGroup = magGroup;
       // Charging handle
@@ -2092,11 +2162,14 @@ Object.assign(KK.VehicleBuilder, {
       addBox(boltGroup, 0.038, 0.012, 0.016, matChrome, -0.046, 0.056, 0.19);
       gunBody.add(boltGroup);
       parts.boltGroup = boltGroup;
-      // Removable 10-round steel box magazine
+      // Removable 10-round stamped steel Dragunov magazine with waffle ribs
       const magGroup = new THREE.Group();
       magGroup.position.set(0, -0.01, 0.21);
-      addBox(magGroup, 0.036, 0.145, 0.095, matGunLt, 0, -0.072, 0.006, 0.10);
-      addBox(magGroup, 0.040, 0.014, 0.100, matGun, 0, -0.146, 0.014, 0.10);
+      addBox(magGroup, 0.040, 0.022, 0.098, matGun,   0, -0.006, 0.002, 0.08);
+      addBox(magGroup, 0.035, 0.138, 0.094, matGunLt, 0, -0.074, 0.008, 0.12);
+      addBox(magGroup, 0.040, 0.012, 0.096, matGun,   0, -0.055, 0.006, 0.12); // stamped rib
+      addBox(magGroup, 0.040, 0.012, 0.096, matGun,   0, -0.098, 0.011, 0.12); // stamped rib
+      addBox(magGroup, 0.042, 0.015, 0.102, matGun,   0, -0.146, 0.018, 0.12); // flared steel baseplate
       gunBody.add(magGroup);
       parts.magGroup = magGroup;
 
@@ -2808,11 +2881,185 @@ Object.assign(KK.VehicleBuilder, {
     }
     chassis.add(snorkelGroup);
 
+    // ========================================================================
+    // v29.6 DYNAMIC MILITARY & STANDARD BULLBARS / FRONT SHIELDS
+    // Adapts to every vehicle's true bumper Z, width, hlY & hlSpread,
+    // leaving 100% unobstructed open cutouts around the headlights!
+    // ========================================================================
     const bullbarGroup = new THREE.Group();
-    const bbMain = new THREE.Mesh(new THREE.BoxGeometry(spec.bodyWidth * 0.96, 0.26, 0.22), matMetal);
-    bbMain.position.set(0, 0.56, halfLen + 0.22); bullbarGroup.add(bbMain);
-    const bbLoop = new THREE.Mesh(new THREE.BoxGeometry(spec.bodyWidth * 0.65, 0.44, 0.09), matMetal);
-    bbLoop.position.set(0, 0.86, halfLen + 0.26); bullbarGroup.add(bbLoop);
+    {
+      const fPlateRef = FRONT_PLATE_POS[vehicleId];
+      const noseZ = fPlateRef ? fPlateRef[2] : Math.max(halfLen + 0.06, hlZ + 0.14);
+      const bbZ = noseZ + 0.10;
+      const bbW = spec.bodyWidth * 0.94;
+      const halfW = bbW * 0.5;
+      const effHlY = Number.isFinite(hlY) ? hlY : 0.78;
+      const effHlSpread = Number.isFinite(hlSpread) ? hlSpread : (halfW * 0.68);
+      const hlInnerX = Math.max(0.20, Math.min(halfW * 0.56, effHlSpread - 0.21));
+      const hlOuterX = Math.min(halfW - 0.02, Math.max(hlInnerX + 0.24, effHlSpread + 0.19));
+      const beamH = 0.16;
+      const beamY = Math.max(0.32, effHlY - 0.24);
+      const topBarY = effHlY + 0.15;
+      const guardH = Math.max(0.26, topBarY - (beamY + beamH * 0.35));
+
+      const isMilBullbar = !!(
+        spec.isTracked ||
+        vehicleId === "humvee" || vehicleId === "btr80" || vehicleId === "maz537" ||
+        vehicleId === "kamaz" || vehicleId === "bm21" || vehicleId === "uaz452" ||
+        vehicleId === "mega_cruiser" || vehicleId === "komodo_std" ||
+        vehicleId === "komodo_recon" || vehicleId === "komodo_turret"
+      );
+
+      const matBbBody = isMilBullbar
+        ? new THREE.MeshStandardMaterial({ color: 0x2a3128, roughness: 0.76, metalness: 0.42 })
+        : new THREE.MeshStandardMaterial({ color: 0x191d22, roughness: 0.38, metalness: 0.68 });
+      const matBbAccent = isMilBullbar
+        ? new THREE.MeshStandardMaterial({ color: 0x1a1e1a, roughness: 0.88, metalness: 0.22 })
+        : new THREE.MeshStandardMaterial({ color: 0xbec7d2, roughness: 0.30, metalness: 0.78 });
+      const matBbTow = new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.45, metalness: 0.35 });
+      const matBbPad = new THREE.MeshLambertMaterial({ color: 0x111316 });
+
+      const addTube = (x1, y1, z1, x2, y2, z2, r, mat) => {
+        const dx = x2 - x1, dy = y2 - y1, dz = z2 - z1;
+        const len = Math.hypot(dx, dy, dz);
+        if (len < 0.005) return;
+        const m = new THREE.Mesh(new THREE.CylinderGeometry(r, r, len, 8), mat);
+        m.position.set((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5);
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / len, dy / len, dz / len));
+        bullbarGroup.add(m);
+        return m;
+      };
+
+      // Shared mounting frame brackets tying bullbar cleanly back into the bumper
+      for (const sx of [-1, 1]) {
+        const brk = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.075, 0.22), matBbBody);
+        brk.position.set(sx * hlInnerX, beamY, bbZ - 0.11);
+        bullbarGroup.add(brk);
+      }
+
+      if (isMilBullbar) {
+        // --- HEAVY MILITARY ARMORED PUSH-BUMPER & BRUSH GUARD ---
+        // Faceted center armored push-beam
+        const centerBeam = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 2.15, beamH * 1.15, 0.18), matBbBody);
+        centerBeam.position.set(0, beamY, bbZ + 0.02);
+        bullbarGroup.add(centerBeam);
+
+        // Swept armored outer bumper wings (wrapping slightly back along corners)
+        const wingW = Math.max(0.18, halfW - hlInnerX);
+        for (const sx of [-1, 1]) {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(wingW + 0.06, beamH, 0.15), matBbBody);
+          wing.position.set(sx * (hlInnerX + wingW * 0.48), beamY, bbZ - 0.03);
+          wing.rotation.y = -sx * 0.22;
+          bullbarGroup.add(wing);
+
+          // Heavy vertical armored ram-stanchions with rubber push pads (strictly inside headlights!)
+          const stan = new THREE.Mesh(new THREE.BoxGeometry(0.075, guardH + 0.12, 0.12), matBbBody);
+          stan.position.set(sx * hlInnerX, beamY + guardH * 0.5, bbZ + 0.04);
+          bullbarGroup.add(stan);
+          const pad = new THREE.Mesh(new THREE.BoxGeometry(0.062, guardH + 0.06, 0.045), matBbPad);
+          pad.position.set(sx * hlInnerX, beamY + guardH * 0.5, bbZ + 0.11);
+          bullbarGroup.add(pad);
+
+          // Forged heavy recovery D-ring tow shackle
+          const shackleBase = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.05), matBbAccent);
+          shackleBase.position.set(sx * (hlInnerX * 0.62), beamY - 0.01, bbZ + 0.12);
+          bullbarGroup.add(shackleBase);
+          const dRing = new THREE.Mesh(new THREE.TorusGeometry(0.042, 0.013, 6, 12), matBbTow);
+          dRing.position.set(sx * (hlInnerX * 0.62), beamY - 0.04, bbZ + 0.145);
+          dRing.rotation.y = Math.PI * 0.5;
+          bullbarGroup.add(dRing);
+
+          // Open-frame headlight brush-guard cage (TOP bar above hlY, OUTER post outside hlSpread — ZERO headlight blockage!)
+          const hlSpan = Math.max(0.14, hlOuterX - hlInnerX);
+          const topWing = new THREE.Mesh(new THREE.BoxGeometry(hlSpan + 0.04, 0.042, 0.055), matBbBody);
+          topWing.position.set(sx * (hlInnerX + hlSpan * 0.5), topBarY, bbZ - 0.01);
+          topWing.rotation.y = -sx * 0.14;
+          bullbarGroup.add(topWing);
+
+          const outerPost = new THREE.Mesh(new THREE.BoxGeometry(0.045, guardH + 0.04, 0.055), matBbBody);
+          outerPost.position.set(sx * hlOuterX, beamY + guardH * 0.52, bbZ - 0.045);
+          bullbarGroup.add(outerPost);
+        }
+
+        // Center upper & mid horizontal armored brush bars (strictly between headlights)
+        const cTop = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 2.04, 0.052, 0.065), matBbBody);
+        cTop.position.set(0, topBarY + 0.02, bbZ + 0.04);
+        bullbarGroup.add(cTop);
+        const cMid = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 2.0, 0.036, 0.048), matBbAccent);
+        cMid.position.set(0, beamY + guardH * 0.48, bbZ + 0.05);
+        bullbarGroup.add(cMid);
+
+        // Heavy sloped under-bumper steel skid plate
+        const skid = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 1.9, 0.035, 0.34), matBbAccent);
+        skid.position.set(0, Math.max(0.16, beamY - 0.13), bbZ - 0.08);
+        skid.rotation.x = 0.48;
+        bullbarGroup.add(skid);
+      } else {
+        // --- MODERN STANDARD / SAFARI TUBULAR BULLBAR & SKID PLATE ---
+        // Sleek tapered center bumper channel + recessed winch fairlead
+        const centerBar = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 2.1, beamH * 0.92, 0.14), matBbBody);
+        centerBar.position.set(0, beamY, bbZ + 0.01);
+        bullbarGroup.add(centerBar);
+        const fairlead = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.062, 0.032), matChrome);
+        fairlead.position.set(0, beamY, bbZ + 0.085);
+        bullbarGroup.add(fairlead);
+        const fairSlot = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.024, 0.038), matBbPad);
+        fairSlot.position.set(0, beamY, bbZ + 0.088);
+        bullbarGroup.add(fairSlot);
+
+        // Brushed aluminum angled front skid/bash plate
+        const skid = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 1.75, 0.028, 0.30), matBbAccent);
+        skid.position.set(0, Math.max(0.14, beamY - 0.11), bbZ - 0.07);
+        skid.rotation.x = 0.52;
+        bullbarGroup.add(skid);
+
+        // Swept lower bumper wings + twin red recovery hooks
+        const wingW = Math.max(0.16, halfW - hlInnerX);
+        for (const sx of [-1, 1]) {
+          const wing = new THREE.Mesh(new THREE.BoxGeometry(wingW + 0.04, beamH * 0.78, 0.12), matBbBody);
+          wing.position.set(sx * (hlInnerX + wingW * 0.46), beamY, bbZ - 0.035);
+          wing.rotation.y = -sx * 0.24;
+          bullbarGroup.add(wing);
+
+          const hook = new THREE.Mesh(new THREE.TorusGeometry(0.032, 0.010, 6, 10), matBbTow);
+          hook.position.set(sx * (hlInnerX * 0.68), beamY - 0.055, bbZ + 0.07);
+          hook.rotation.y = Math.PI * 0.5;
+          bullbarGroup.add(hook);
+        }
+
+        // Tubular angled center A-frame bull hoop (strictly between headlights!)
+        const aTopX = hlInnerX * 0.78;
+        const aTopY = topBarY + 0.04;
+        const tubeR = 0.028;
+        addTube(-hlInnerX, beamY + 0.04, bbZ + 0.02, -aTopX, aTopY, bbZ + 0.04, tubeR, matBbBody);
+        addTube( hlInnerX, beamY + 0.04, bbZ + 0.02,  aTopX, aTopY, bbZ + 0.04, tubeR, matBbBody);
+        addTube(-aTopX, aTopY, bbZ + 0.04, aTopX, aTopY, bbZ + 0.04, tubeR, matBbBody);
+        // Subtle lower grille crossbar
+        addTube(-hlInnerX * 0.94, beamY + 0.11, bbZ + 0.03, hlInnerX * 0.94, beamY + 0.11, bbZ + 0.03, 0.018, matBbBody);
+
+        // Swept tubular headlight wrap-around hoops (passes ABOVE & OUTSIDE each headlight — 100% open lens cutout!)
+        for (const sx of [-1, 1]) {
+          addTube(sx * (hlInnerX * 0.88), topBarY, bbZ + 0.03, sx * hlOuterX, topBarY - 0.02, bbZ - 0.04, 0.022, matBbBody);
+          addTube(sx * hlOuterX, topBarY - 0.02, bbZ - 0.04, sx * hlOuterX, beamY + 0.02, bbZ - 0.06, 0.022, matBbBody);
+        }
+
+        // Twin compact round auxiliary rally fog pods tucked neatly inside the center A-frame
+        const fogSpread = Math.min(0.19, hlInnerX * 0.52);
+        const fogY = beamY + 0.145;
+        const matFogLens = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
+        for (const sx of [-1, 1]) {
+          const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.048, 0.062, 10), matBbBody);
+          pod.rotation.x = Math.PI * 0.5;
+          pod.position.set(sx * fogSpread, fogY, bbZ + 0.045);
+          bullbarGroup.add(pod);
+          const lens = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 0.012, 10), matFogLens);
+          lens.rotation.x = Math.PI * 0.5;
+          lens.position.set(sx * fogSpread, fogY, bbZ + 0.075);
+          bullbarGroup.add(lens);
+        }
+      }
+      this._optimizeStaticChassis(bullbarGroup);
+    }
     chassis.add(bullbarGroup);
 
     const lightbarGroup = new THREE.Group();
