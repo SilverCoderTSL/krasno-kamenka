@@ -258,32 +258,41 @@ Object.assign(KK.Game.prototype, {
     this.scene.add(this.vehicleRig.root);
   },
 
-  setRimColor(hex) {
+  setRimColor(hex, skipSave = false) {
+    if (!hex || !this.vehicle || !this.vehicle.vState) return;
     this.vehicle.vState.rimColor = hex;
-    this._rebuildActiveVehicleMesh();
-    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, true);
-    this._saveProgress();
+    if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(this.vehicle.vState);
+    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
+    const pk = document.getElementById("cos-rim-picker");
+    if (pk && pk.value.toLowerCase() !== String(hex).toLowerCase()) pk.value = hex;
+    if (!skipSave) this._saveProgress();
   },
 
-  setCaliperColor(hex) {
+  setCaliperColor(hex, skipSave = false) {
+    if (!hex || !this.vehicle || !this.vehicle.vState) return;
     this.vehicle.vState.caliperColor = hex;
-    this._rebuildActiveVehicleMesh();
-    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, true);
-    this._saveProgress();
+    if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(this.vehicle.vState);
+    if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
+    const pk = document.getElementById("cos-caliper-picker");
+    if (pk && pk.value.toLowerCase() !== String(hex).toLowerCase()) pk.value = hex;
+    if (!skipSave) this._saveProgress();
   },
 
   setRimStyle(rimId) {
-    if (!KK.RIM_STYLES || !KK.RIM_STYLES[rimId]) return;
+    if (!KK.RIM_STYLES || !KK.RIM_STYLES[rimId] || !this.vehicle || !this.vehicle.vState) return;
     this.vehicle.vState.rimStyle = rimId;
     this._rebuildActiveVehicleMesh();
     if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, true);
+    const lbl = document.getElementById("val-rimstyle-cos");
+    if (lbl) lbl.textContent = KK.RIM_STYLES[rimId].name;
     this._saveProgress();
     this.ui.toast(`Installed Rims: ${KK.RIM_STYLES[rimId].name}!`);
   },
 
   setPaintColor(hex, skipSave = false) {
+    if (!hex || !this.vehicle || !this.vehicle.vState) return;
     this.vehicle.vState.paintColor = hex;
-    this.vehicleRig.applyUpgrades(this.vehicle.vState);
+    if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(this.vehicle.vState);
     if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
     if (this.wantedStars > 0) {
       if (this.progression) this.progression.unlock("pay_n_spray");

@@ -2355,9 +2355,11 @@ Object.assign(KK.VehicleBuilder, {
     const matSpring = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.42, metalness: 0.25 });
     const matTire = new THREE.MeshStandardMaterial({ color: cleanTireColor.clone(), roughness: 0.95, metalness: 0.03, side: THREE.DoubleSide });
     const rimHex = (vehicleId === "nsx_typer") ? 0xf4f6f8 : ((vehicleId === "porsche_dakar") ? 0xa3854c : ((vehicleId === "wrx") ? 0xd4af37 : ((vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0x14171c : ((vehicleId === "fortuner" || vehicleId === "hilux" || vehicleId === "patrol_y61" || vehicleId === "lc100" || vehicleId === "rangerover" || vehicleId === "jeep_wrangler" || vehicleId === "dacia_sandero") ? 0xd8dfe8 : ((vehicleId === "evo") ? 0x24282e : ((vehicleId === "humvee" || vehicleId === "btr80" || vehicleId === "maz537") ? 0x454a3d : 0xadb6c0))))));
+    const defaultRimHex = rimHex;
     const matRim = new THREE.MeshStandardMaterial({ color: rimHex, roughness: 0.28, metalness: 0.72 });
     if (vState && vState.rimColor) matRim.color.set(vState.rimColor);
-    const matBrake = new THREE.MeshStandardMaterial({ color: (vehicleId === "nsx_typer" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0xe01824 : ((vehicleId === "gtr_r35" || vehicleId === "porsche_dakar") ? 0xf4be16 : ((vehicleId === "wrx") ? 0xe89c1c : 0xc92a2a)), roughness: 0.38, metalness: 0.34 });
+    const defaultBrakeHex = (vehicleId === "nsx_typer" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0xe01824 : ((vehicleId === "gtr_r35" || vehicleId === "porsche_dakar") ? 0xf4be16 : ((vehicleId === "wrx") ? 0xe89c1c : 0xc92a2a));
+    const matBrake = new THREE.MeshStandardMaterial({ color: defaultBrakeHex, roughness: 0.38, metalness: 0.34 });
     if (vState && vState.caliperColor) matBrake.color.set(vState.caliperColor);
     const matBrakeRotor = new THREE.MeshStandardMaterial({ color: 0x7a828c, emissive: 0xff2a00, emissiveIntensity: 0.0, roughness: 0.34, metalness: 0.84 });
     const matBarrelIn = matRubber.clone(); matBarrelIn.side = THREE.DoubleSide;
@@ -3680,60 +3682,223 @@ Object.assign(KK.VehicleBuilder, {
         camberPivot.userData._realRotor = rotorDisc;
 
         const rimStyle = (vState && vState.rimStyle) || (KK.getDefaultRimStyle ? KK.getDefaultRimStyle(vehicleId) : "sport5");
-        const isDish   = (rimStyle === "oz_rally" || rimStyle === "soviet_dish" || rimStyle === "aero_disc" || rimStyle === "turbofan");
-        const isSplitY = (rimStyle === "mesh" || rimStyle === "bbs_lm" || rimStyle === "rpf1" || rimStyle === "split_y10" || rimStyle === "rotiform");
-        const isBead   = (rimStyle === "beadlock12" || rimStyle === "humvee_mil" || rimStyle === "steel_mil");
-        const spokeCnt = rimStyle === "advan_sa3r" ? 3 : (rimStyle === "wire_classic" ? 16 : (rimStyle === "turbine" ? 12
-          : (rimStyle === "ce28n" || rimStyle === "mesh" || rimStyle === "bbs_lm" || rimStyle === "split_y10" ? 10
-          : (rimStyle === "watanabe" || rimStyle === "steel_mil" || rimStyle === "rotiform" ? 8
-          : (rimStyle === "forged_7" ? 7 : (rimStyle === "te37" || rimStyle === "rpf1" ? 6 : 5))))));
-        const spokeW   = (rimStyle === "wire_classic" ? 0.022 : (isSplitY ? 0.034 : (rimStyle === "advan_sa3r" ? 0.115
-          : (rimStyle === "steel_mil" || rimStyle === "watanabe" ? 0.085 : (rimStyle === "te37" || rimStyle === "meister_s1" ? 0.072 : 0.056))))) * rScale;
-        const dishInset = (rimStyle === "meister_s1" || rimStyle === "deep_star5" || rimStyle === "ssr_prof") ? 0.36 : 0.41;
+        const addBoltRing = (cnt, radFrac, xFrac, sz, mat = matChrome) => {
+          for (let bi = 0; bi < cnt; bi++) {
+            const ba = (bi / cnt) * Math.PI * 2;
+            const b = new THREE.Mesh(new THREE.BoxGeometry(0.032, sz * rScale, sz * rScale), mat);
+            b.position.set(sideSign * (wWid * xFrac), Math.cos(ba) * (wRad * radFrac), Math.sin(ba) * (wRad * radFrac));
+            spinGroup.add(b);
+          }
+        };
+        const addRadialSpokes = (cnt, lenFrac, wid, xFrac, opts = {}) => {
+          const rMid = opts.rMid !== undefined ? opts.rMid : 0.31;
+          const depth = opts.depth || 0.038;
+          const tiltZ = opts.concave ? sideSign * opts.concave : 0;
+          const mat = opts.mat || matRim;
+          for (let sp = 0; sp < cnt; sp++) {
+            const ang = (sp / cnt) * Math.PI * 2 + (opts.phase || 0);
+            const s = new THREE.Mesh(new THREE.BoxGeometry(depth, wRad * lenFrac, wid * rScale), mat);
+            s.position.set(sideSign * (wWid * xFrac), Math.cos(ang) * (wRad * rMid), Math.sin(ang) * (wRad * rMid));
+            s.rotation.x = ang + (opts.twist || 0);
+            if (tiltZ) {
+              // Concave spoke angle pulling hub inward
+              const piv = new THREE.Group();
+              piv.rotation.x = ang;
+              s.position.set(sideSign * (wWid * xFrac), wRad * rMid, 0);
+              s.rotation.set(0, 0, tiltZ);
+              piv.add(s);
+              spinGroup.add(piv);
+            } else {
+              spinGroup.add(s);
+            }
+          }
+        };
+        const addYPairs = (pairs, wid, xFrac, spread = 0.24, rMid = 0.32) => {
+          for (let p = 0; p < pairs; p++) {
+            const baseA = (p / pairs) * Math.PI * 2;
+            for (const dir of [-1, 1]) {
+              const ang = baseA + dir * (Math.PI / (pairs * 2.2));
+              const s = new THREE.Mesh(new THREE.BoxGeometry(0.036, wRad * 0.44, wid * rScale), matRim);
+              s.position.set(sideSign * (wWid * xFrac), Math.cos(ang) * (wRad * rMid), Math.sin(ang) * (wRad * rMid));
+              s.rotation.x = baseA + dir * spread;
+              spinGroup.add(s);
+            }
+          }
+        };
+        const addSteppedLip = () => {
+          const lip = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.555, 0.044 * rScale, 8, 22), matChrome);
+          lip.rotation.y = Math.PI / 2;
+          lip.position.x = sideSign * (wWid * 0.445);
+          spinGroup.add(lip);
+          const step = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.49, 0.022 * rScale, 6, 20), matChrome);
+          step.rotation.y = Math.PI / 2;
+          step.position.x = sideSign * (wWid * 0.395);
+          spinGroup.add(step);
+        };
 
-        if (isDish) {
-          const disc = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.56, wRad * 0.56, 0.035, 16), matRim);
-          disc.rotation.z = Math.PI / 2;
-          disc.position.set(sideSign * (wWid * 0.41), 0, 0);
-          spinGroup.add(disc);
-        }
-        if (vehicleId === "nsx_typer") {
-          // Exclusive Championship White 5-Spoke Forged Type-R Alloy Wheel + Crimson Type-R Center Cap!
-          for (let sp = 0; sp < 5; sp++) {
-            const ang = (sp / 5) * Math.PI * 2;
-            const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.042, wRad * 0.46, 0.056 * rScale), matRim);
-            spoke.position.set(sideSign * (wWid * 0.40), Math.cos(ang) * (wRad * 0.31), Math.sin(ang) * (wRad * 0.31));
-            spoke.rotation.x = ang;
-            spinGroup.add(spoke);
+        if (rimStyle === "te37") {
+          // Volk TE37: 6 bold flat-faced concave spokes + stepped rim lip + deep center pocket
+          addRadialSpokes(6, 0.46, 0.076, 0.40, { concave: 0.16, depth: 0.044 });
+          const ring = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.19, 0.018 * rScale, 6, 14), matRim);
+          ring.rotation.y = Math.PI / 2; ring.position.x = sideSign * (wWid * 0.36); spinGroup.add(ring);
+        } else if (rimStyle === "rpf1") {
+          // Enkei RPF1: 6 parallel twin-spoke pairs (12 crisp thin paired spokes!)
+          for (let p = 0; p < 6; p++) {
+            const baseA = (p / 6) * Math.PI * 2;
+            const piv = new THREE.Group(); piv.rotation.x = baseA;
+            for (const offZ of [-0.044 * rScale, 0.044 * rScale]) {
+              const s = new THREE.Mesh(new THREE.BoxGeometry(0.036, wRad * 0.45, 0.026 * rScale), matRim);
+              s.position.set(sideSign * (wWid * 0.41), wRad * 0.32, offZ);
+              piv.add(s);
+            }
+            spinGroup.add(piv);
           }
-          const capRed = new THREE.Mesh(new THREE.CylinderGeometry(0.068 * rScale, 0.068 * rScale, 0.055, 14), matBrake);
-          capRed.rotation.z = Math.PI / 2;
-          capRed.position.set(sideSign * (wWid * 0.43), 0, 0);
-          spinGroup.add(capRed);
+        } else if (rimStyle === "ce28n") {
+          // Volk CE28N: 10 slender straight concave motorsport spokes
+          addRadialSpokes(10, 0.46, 0.036, 0.40, { concave: 0.14 });
+        } else if (rimStyle === "meister_s1") {
+          // Work Meister S1: Deep stepped polished chrome lip + 5 chunky muscular deep-inset spokes + rivets
+          addSteppedLip();
+          addRadialSpokes(5, 0.41, 0.095, 0.31, { depth: 0.052, rMid: 0.29 });
+          addBoltRing(15, 0.48, 0.38, 0.018);
+        } else if (rimStyle === "watanabe") {
+          // RS Watanabe: 8 rounded vintage JDM banana-profile cylindrical spokes + polished lip
+          addSteppedLip();
+          for (let sp = 0; sp < 8; sp++) {
+            const ang = (sp / 8) * Math.PI * 2;
+            const piv = new THREE.Group(); piv.rotation.x = ang;
+            const s = new THREE.Mesh(new THREE.CylinderGeometry(0.034 * rScale, 0.044 * rScale, wRad * 0.42, 7), matRim);
+            s.position.set(sideSign * (wWid * 0.36), wRad * 0.30, 0);
+            piv.add(s);
+            spinGroup.add(piv);
+          }
+        } else if (rimStyle === "oz_rally") {
+          // OZ Rally Racing: Flat rally dish with 12 perimeter cooling vent slots + central rally hub
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.55, wRad * 0.55, 0.038, 20), matRim);
+          disc.rotation.z = Math.PI / 2; disc.position.x = sideSign * (wWid * 0.41); spinGroup.add(disc);
+          addBoltRing(12, 0.46, 0.435, 0.034, matBarrelIn);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.16, wRad * 0.16, 0.05, 14), matBrake);
+          cap.rotation.z = Math.PI / 2; cap.position.x = sideSign * (wWid * 0.43); spinGroup.add(cap);
+        } else if (rimStyle === "turbofan") {
+          // Rally Turbofan: Outer finned cooling shroud (18 angled turbine blades) + smooth aero center cover
+          const centerDisc = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.34, wRad * 0.34, 0.044, 18), matRim);
+          centerDisc.rotation.z = Math.PI / 2; centerDisc.position.x = sideSign * (wWid * 0.42); spinGroup.add(centerDisc);
+          const outerCollar = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.53, 0.028 * rScale, 6, 20), matRim);
+          outerCollar.rotation.y = Math.PI / 2; outerCollar.position.x = sideSign * (wWid * 0.43); spinGroup.add(outerCollar);
+          for (let f = 0; f < 18; f++) {
+            const ang = (f / 18) * Math.PI * 2;
+            const fin = new THREE.Mesh(new THREE.BoxGeometry(0.052, wRad * 0.21, 0.024 * rScale), matRim);
+            fin.position.set(sideSign * (wWid * 0.41), Math.cos(ang) * (wRad * 0.43), Math.sin(ang) * (wRad * 0.43));
+            fin.rotation.x = ang + 0.42;
+            spinGroup.add(fin);
+          }
+        } else if (rimStyle === "bbs_lm") {
+          // BBS LM: 2-piece stepped chrome lip + 20 assembly bolts + 10 crisp Y-split mesh pairs
+          addSteppedLip();
+          addYPairs(10, 0.026, 0.35, 0.22, 0.30);
+          addBoltRing(20, 0.48, 0.40, 0.016);
+          const hexCap = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * rScale, 0.08 * rScale, 0.055, 6), matChrome);
+          hexCap.rotation.z = Math.PI / 2; hexCap.position.x = sideSign * (wWid * 0.41); spinGroup.add(hexCap);
+        } else if (rimStyle === "mesh") {
+          // BBS Classic Multi-Spoke Mesh: Dense 8-pair crisscrossed honeycomb lattice
+          addYPairs(8, 0.028, 0.40, 0.34, 0.32);
+          const innerRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.34, 0.014 * rScale, 6, 16), matRim);
+          innerRing.rotation.y = Math.PI / 2; innerRing.position.x = sideSign * (wWid * 0.40); spinGroup.add(innerRing);
+        } else if (rimStyle === "advan_gt") {
+          // Advan GT: Aggressive deep-concave 5-spoke forged track wheel
+          addRadialSpokes(5, 0.47, 0.062, 0.37, { concave: 0.28, depth: 0.040 });
+        } else if (rimStyle === "advan_sa3r") {
+          // Advan SA3R: Iconic 3 massive split tri-spokes!
+          for (let p = 0; p < 3; p++) {
+            const baseA = (p / 3) * Math.PI * 2;
+            const piv = new THREE.Group(); piv.rotation.x = baseA;
+            for (const offZ of [-0.058 * rScale, 0.058 * rScale]) {
+              const s = new THREE.Mesh(new THREE.BoxGeometry(0.044, wRad * 0.45, 0.056 * rScale), matRim);
+              s.position.set(sideSign * (wWid * 0.41), wRad * 0.31, offZ);
+              piv.add(s);
+            }
+            spinGroup.add(piv);
+          }
+          const triRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.54, 0.024 * rScale, 6, 18), matBrake);
+          triRing.rotation.y = Math.PI / 2; triRing.position.x = sideSign * (wWid * 0.445); spinGroup.add(triRing);
+        } else if (rimStyle === "ssr_prof") {
+          // SSR Professor SP1: Deep polished barrel + 5 wide flat-spokes + 16 perimeter rivets
+          addSteppedLip();
+          addRadialSpokes(5, 0.40, 0.082, 0.30, { depth: 0.040, rMid: 0.28 });
+          addBoltRing(16, 0.47, 0.38, 0.017);
+        } else if (rimStyle === "rotiform") {
+          // Rotiform LAS-R: 8 aero-bladed spokes + distinctive outer aero ring collar
+          addRadialSpokes(8, 0.44, 0.048, 0.40, { twist: 0.16 });
+          const aeroRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.46, 0.045 * rScale, 6, 20), matRim);
+          aeroRing.rotation.y = Math.PI / 2; aeroRing.position.x = sideSign * (wWid * 0.42); spinGroup.add(aeroRing);
+        } else if (rimStyle === "beadlock12") {
+          // 12-Bolt Offroad Beadlock: Thick outer beadlock clamp ring + 12 heavy bolts + 6 rugged spokes
+          addRadialSpokes(6, 0.43, 0.072, 0.36, { depth: 0.048 });
+          const clampRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.535, 0.048 * rScale, 6, 18), matChrome);
+          clampRing.rotation.y = Math.PI / 2; clampRing.position.x = sideSign * (wWid * 0.445); spinGroup.add(clampRing);
+          addBoltRing(12, 0.535, 0.47, 0.030);
+        } else if (rimStyle === "humvee_mil") {
+          // HMMWV Armored Beadlock: Solid military flat armored plate + heavy 8-bolt central runflat hub
+          const plate = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.54, wRad * 0.54, 0.045, 16), matRim);
+          plate.rotation.z = Math.PI / 2; plate.position.x = sideSign * (wWid * 0.38); spinGroup.add(plate);
+          const hubPlate = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.24, wRad * 0.26, 0.08, 12), matMetal);
+          hubPlate.rotation.z = Math.PI / 2; hubPlate.position.x = sideSign * (wWid * 0.43); spinGroup.add(hubPlate);
+          addBoltRing(8, 0.48, 0.42, 0.036);
+          addBoltRing(8, 0.20, 0.47, 0.024);
+        } else if (rimStyle === "steel_mil") {
+          // Heavy 8-Lug Military Steel: Deep stamped steel wheel with 8 chunky lugs + 8 perimeter reliefs
+          const dish = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.53, wRad * 0.47, 0.06, 16), matRim);
+          dish.rotation.z = Math.PI / 2; dish.position.x = sideSign * (wWid * 0.37); spinGroup.add(dish);
+          addBoltRing(8, 0.40, 0.415, 0.044, matBarrelIn);
+          addBoltRing(8, 0.22, 0.43, 0.028);
+        } else if (rimStyle === "soviet_dish") {
+          // Soviet Stamped Steel Dish: Classic convex chrome hubcap dome + 6 vent reliefs
+          const dish = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.55, wRad * 0.51, 0.045, 16), matRim);
+          dish.rotation.z = Math.PI / 2; dish.position.x = sideSign * (wWid * 0.39); spinGroup.add(dish);
+          const dome = new THREE.Mesh(new THREE.SphereGeometry(wRad * 0.24, 12, 8), matChrome);
+          dome.scale.set(0.45, 1, 1); dome.position.x = sideSign * (wWid * 0.42); spinGroup.add(dome);
+          addBoltRing(6, 0.42, 0.42, 0.036, matBarrelIn);
+        } else if (rimStyle === "deep_star5") {
+          // Deep-Dish 5-Star: Extra-deep chrome barrel lip + 5 sharp star arms inset deep
+          addSteppedLip();
+          addRadialSpokes(5, 0.43, 0.062, 0.28, { concave: 0.18, depth: 0.042, rMid: 0.29 });
+        } else if (rimStyle === "split_y10") {
+          // GT-R NISMO Split-Y 10: 5 crisp V-split pairs (10 sharp spokes) + red/caliper accent cap ring
+          addYPairs(5, 0.036, 0.40, 0.26, 0.32);
+          const capRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.14, 0.016 * rScale, 6, 14), matBrake);
+          capRing.rotation.y = Math.PI / 2; capRing.position.x = sideSign * (wWid * 0.43); spinGroup.add(capRing);
+        } else if (rimStyle === "turbine") {
+          // Directional Turbine 12: 12 steeply swept curved-look turbine blades
+          addRadialSpokes(12, 0.46, 0.034, 0.40, { twist: 0.46, depth: 0.044 });
+        } else if (rimStyle === "aero_disc") {
+          // Group-B Full Aero Disc: Smooth domed full-face aerodynamic wheel cover + centerlock nut
+          const aeroDome = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.56, wRad * 0.50, 0.055, 22), matRim);
+          aeroDome.rotation.z = Math.PI / 2; aeroDome.position.x = sideSign * (wWid * 0.42); spinGroup.add(aeroDome);
+          const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * rScale, 0.08 * rScale, 0.07, 6), matChrome);
+          nut.rotation.z = Math.PI / 2; nut.position.x = sideSign * (wWid * 0.45); spinGroup.add(nut);
+        } else if (rimStyle === "wire_classic") {
+          // Classic 16-Wire Spoke: Ultra-thin laced chrome wire spokes + knock-off spinner bar!
+          addRadialSpokes(16, 0.45, 0.015, 0.41, { twist: 0.22, depth: 0.016, mat: matChrome });
+          addRadialSpokes(16, 0.45, 0.015, 0.37, { twist: -0.22, depth: 0.016, mat: matChrome });
+          const spinner = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18 * rScale, 0.032 * rScale), matChrome);
+          spinner.position.x = sideSign * (wWid * 0.45); spinGroup.add(spinner);
+        } else if (rimStyle === "forged_7") {
+          // Forged Monoblock 7-Spoke: 7 razor-sharp slim concave spokes
+          addRadialSpokes(7, 0.46, 0.044, 0.40, { concave: 0.18 });
+        } else if (rimStyle === "centerlock") {
+          // GT3 Centerlock: 5 motorsport Y-pairs (10 slim spokes) + oversized red/gold hex centerlock nut
+          addYPairs(5, 0.030, 0.39, 0.22, 0.32);
+          const hexNut = new THREE.Mesh(new THREE.CylinderGeometry(0.105 * rScale, 0.105 * rScale, 0.068, 6), matBrake);
+          hexNut.rotation.z = Math.PI / 2; hexNut.position.set(sideSign * (wWid * 0.44), 0, 0); spinGroup.add(hexNut);
         } else {
-          for (let sp = 0; sp < spokeCnt; sp++) {
-            const ang = (sp / spokeCnt) * Math.PI * 2;
-            const spoke = new THREE.Mesh(new THREE.BoxGeometry(0.038, wRad * 0.44, spokeW), matRim);
-            spoke.position.set(sideSign * (wWid * dishInset), Math.cos(ang) * (wRad * 0.32), Math.sin(ang) * (wRad * 0.32));
-            const twist = isSplitY ? (sp % 2 === 0 ? 0.24 : -0.24) : (rimStyle === "turbine" ? 0.35 : 0);
-            spoke.rotation.x = ang + twist;
-            spinGroup.add(spoke);
+          // Classic 5-Spoke Alloy ("sport5" & NSX Type-R default with red center cap!)
+          addRadialSpokes(5, 0.46, 0.058, 0.40, { depth: 0.042 });
+          if (vehicleId === "nsx_typer") {
+            const capRed = new THREE.Mesh(new THREE.CylinderGeometry(0.068 * rScale, 0.068 * rScale, 0.055, 14), matBrake);
+            capRed.rotation.z = Math.PI / 2;
+            capRed.position.set(sideSign * (wWid * 0.43), 0, 0);
+            spinGroup.add(capRed);
           }
-        }
-        if (isBead) {
-          const boltCnt = rimStyle === "beadlock12" ? 12 : 8;
-          for (let bi = 0; bi < boltCnt; bi++) {
-            const ba = (bi / boltCnt) * Math.PI * 2;
-            const bolt = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.032 * rScale, 0.032 * rScale), matChrome);
-            bolt.position.set(sideSign * (wWid * 0.45), Math.cos(ba) * (wRad * 0.53), Math.sin(ba) * (wRad * 0.53));
-            spinGroup.add(bolt);
-          }
-        }
-        if (rimStyle === "centerlock") {
-          const hexNut = new THREE.Mesh(new THREE.CylinderGeometry(0.095 * rScale, 0.095 * rScale, 0.06, 6), matBrake);
-          hexNut.rotation.z = Math.PI / 2;
-          hexNut.position.set(sideSign * (wWid * 0.44), 0, 0);
-          spinGroup.add(hexNut);
         }
       }
 
@@ -3920,6 +4085,9 @@ Object.assign(KK.VehicleBuilder, {
       applyUpgrades(state) {
         if (!state) return;
         this.baseColor.set(state.paintColor || spec.color);
+        matPaint.color.copy(this.baseColor);
+        matRim.color.set(state.rimColor || defaultRimHex);
+        matBrake.color.set(state.caliperColor || defaultBrakeHex);
         if (state.paintFinish) this.applyPaintFinish(state.paintFinish);
         else if (this.paintFinish) this.applyPaintFinish(this.paintFinish);
         const stw = state.stowedUpgrades || {};

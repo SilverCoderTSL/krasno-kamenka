@@ -1205,7 +1205,7 @@ KK.GarageBlueprint = {
           <div class="cos-card">
             <div class="cos-card-title">
               <span>🛞 RIM STYLE (${rimList.length} DESIGNS)</span>
-              <span class="small muted">${(KK.RIM_STYLES && KK.RIM_STYLES[curRim]) ? KK.RIM_STYLES[curRim].name : curRim}</span>
+              <span id="val-rimstyle-cos" class="small muted">${(KK.RIM_STYLES && KK.RIM_STYLES[curRim]) ? KK.RIM_STYLES[curRim].name : curRim}</span>
             </div>
             <div class="rim-grid">
               ${rimList.map((r) => `<button class="rim-chip ${curRim === r.id ? "active" : ""}" onclick="window.__GAME__.setRimStyle('${r.id}'); this.parentNode.querySelectorAll('.rim-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active');">${r.name}</button>`).join("")}
@@ -1218,19 +1218,19 @@ KK.GarageBlueprint = {
               <div>
                 <div class="small muted" style="margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
                   <span>Rim Color</span>
-                  <input type="color" value="${vs.rimColor || "#c8d0d8"}" oninput="window.__GAME__.setRimColor(this.value)" style="width:28px;height:18px;cursor:pointer;" />
+                  <input id="cos-rim-picker" type="color" value="${vs.rimColor || "#c8d0d8"}" oninput="window.__GAME__.setRimColor(this.value, true)" onchange="window.__GAME__.setRimColor(this.value, false)" style="width:28px;height:18px;cursor:pointer;" />
                 </div>
                 <div class="swatch-row">
-                  ${rimSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setRimColor('${hex}')"></button>`).join("")}
+                  ${rimSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setRimColor('${hex}', false)"></button>`).join("")}
                 </div>
               </div>
               <div>
                 <div class="small muted" style="margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
                   <span>Brake Caliper</span>
-                  <input type="color" value="${vs.caliperColor || "#d92626"}" oninput="window.__GAME__.setCaliperColor(this.value)" style="width:28px;height:18px;cursor:pointer;" />
+                  <input id="cos-caliper-picker" type="color" value="${vs.caliperColor || "#d92626"}" oninput="window.__GAME__.setCaliperColor(this.value, true)" onchange="window.__GAME__.setCaliperColor(this.value, false)" style="width:28px;height:18px;cursor:pointer;" />
                 </div>
                 <div class="swatch-row">
-                  ${caliperSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setCaliperColor('${hex}')"></button>`).join("")}
+                  ${caliperSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setCaliperColor('${hex}', false)"></button>`).join("")}
                 </div>
               </div>
             </div>
