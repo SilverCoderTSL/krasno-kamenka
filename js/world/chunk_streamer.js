@@ -22,9 +22,8 @@ Object.assign(KK.World.prototype, {
     this._oceanTex = new THREE.CanvasTexture(ocv);
     this._oceanTex.wrapS = this._oceanTex.wrapT = THREE.RepeatWrapping;
     this._oceanTex.repeat.set(520, 520);
-    const oceanMat = new THREE.MeshStandardMaterial({
-      map: this._oceanTex, color: 0x16648c, emissive: 0x052032,
-      roughness: 0.26, metalness: 0.32, transparent: false
+    const oceanMat = new THREE.MeshLambertMaterial({
+      map: this._oceanTex, color: 0x16648c, emissive: 0x052032, transparent: false
     });
     this.oceanMesh = new THREE.Mesh(new THREE.PlaneGeometry(42000, 42000, 1, 1), oceanMat);
     this.oceanMesh.rotation.x = -Math.PI / 2;

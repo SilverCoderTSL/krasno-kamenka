@@ -2745,20 +2745,24 @@ Object.assign(KK.Game.prototype, {
 
     if (p === "potato") {
       KK.LOW_END_LOD = true;
+      KK.CHUNK_SEGMENTS = 24;
       Object.assign(this.perfOpts, { resScale: 0.65, shadows: false, weatherFx: false, cityDetail: false, fxTrails: false, screenShake: false });
       this._shadowStride = 2;
       KK.CHUNK_RADIUS = 1;
       this.particles.setQuality("low");
     } else if (p === "low") {
       KK.LOW_END_LOD = true;
+      KK.CHUNK_SEGMENTS = 28;
       Object.assign(this.perfOpts, { resScale: 0.85, shadows: false, weatherFx: true, cityDetail: true, fxTrails: false, screenShake: true });
       this._shadowStride = 2;
       KK.CHUNK_RADIUS = 2;
       this.particles.setQuality("low");
     } else if (p === "med") {
       KK.LOW_END_LOD = false;
+      KK.CHUNK_SEGMENTS = 36;
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
-      this._shadowStride = 1;
+      this._shadowStride = 2;
+      if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.type = THREE.PCFShadowMap;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
@@ -2767,8 +2771,10 @@ Object.assign(KK.Game.prototype, {
       this.particles.setQuality("med");
     } else {
       KK.LOW_END_LOD = false;
+      KK.CHUNK_SEGMENTS = 45;
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
       this._shadowStride = 1;
+      if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.type = KK.IS_INTEGRATED_GPU ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(2048, 2048);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }

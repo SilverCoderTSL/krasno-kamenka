@@ -2338,16 +2338,22 @@ Object.assign(KK.VehicleBuilder, {
     const mudBrownColor = new THREE.Color(0x523b26);
     const snowWhiteColor = new THREE.Color(0xeef6ff);
 
-    const _usePhysicalPaint = !!(isLocal || (vState && vState.paintFinish));
+    const _usePhysicalPaint = !KK.LOW_END_LOD && !!(isLocal || (vState && vState.paintFinish));
     const matPaint = _usePhysicalPaint
       ? new THREE.MeshPhysicalMaterial({
           color: basePaintColor.clone(), roughness: 0.36, metalness: 0.12,
           clearcoat: 0.65, clearcoatRoughness: 0.12, envMap: this._getPaintEnvMap(), envMapIntensity: 0.95
         })
-      : new THREE.MeshStandardMaterial({ color: basePaintColor.clone(), roughness: 0.36, metalness: 0.12 });
-    const matTrim = new THREE.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.78, metalness: 0.14 });
-    const matRubber = new THREE.MeshStandardMaterial({ color: 0x191c20, roughness: 0.94, metalness: 0.04 });
-    const matCarbon = new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.38, metalness: 0.32 });
+      : ((!isLocal || KK.LOW_END_LOD)
+          ? new THREE.MeshLambertMaterial({ color: basePaintColor.clone() })
+          : new THREE.MeshStandardMaterial({ color: basePaintColor.clone(), roughness: 0.36, metalness: 0.12 }));
+    const matTrim = (!isLocal || KK.LOW_END_LOD)
+      ? new THREE.MeshLambertMaterial({ color: spec.accentColor })
+      : new THREE.MeshStandardMaterial({ color: spec.accentColor, roughness: 0.78, metalness: 0.14 });
+    const matRubber = new THREE.MeshLambertMaterial({ color: 0x191c20 });
+    const matCarbon = (!isLocal || KK.LOW_END_LOD)
+      ? new THREE.MeshLambertMaterial({ color: 0x1c1f24 })
+      : new THREE.MeshStandardMaterial({ color: 0x1c1f24, roughness: 0.38, metalness: 0.32 });
     const matGlass = new THREE.MeshLambertMaterial({ color: 0x9cd2f0, transparent: true, opacity: 0.22, depthWrite: false, side: THREE.DoubleSide });
     const matMetal = new THREE.MeshStandardMaterial({ color: 0x383e45, roughness: 0.62, metalness: 0.52 });
     const matGalv = new THREE.MeshStandardMaterial({ color: 0x8f969e, roughness: 0.52, metalness: 0.48 });
@@ -3682,6 +3688,13 @@ Object.assign(KK.VehicleBuilder, {
         camberPivot.userData._realRotor = rotorDisc;
 
         const rimStyle = (vState && vState.rimStyle) || (KK.getDefaultRimStyle ? KK.getDefaultRimStyle(vehicleId) : "sport5");
+        // Fast 2-mesh LOD wheel face for AI traffic / distant non-local cars (saves 60-150 draw calls per AI car!)
+        if (!isLocal) {
+          const fastFace = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.54, wRad * 0.54, 0.036, 12), matRim);
+          fastFace.rotation.z = Math.PI / 2;
+          fastFace.position.x = sideSign * (wWid * 0.40);
+          spinGroup.add(fastFace);
+        } else {
         const addBoltRing = (cnt, radFrac, xFrac, sz, mat = matChrome) => {
           for (let bi = 0; bi < cnt; bi++) {
             const ba = (bi / cnt) * Math.PI * 2;
@@ -3899,6 +3912,7 @@ Object.assign(KK.VehicleBuilder, {
             capRed.position.set(sideSign * (wWid * 0.43), 0, 0);
             spinGroup.add(capRed);
           }
+        }
         }
       }
 

@@ -315,31 +315,31 @@ KK.SettlementBuilder = {
   initMaterials() {
     if (this.mats) return this.mats;
     this.mats = {
-      concrete:   new THREE.MeshStandardMaterial({ map: this._makeArchTex("concrete_panel", "#7f8482", "#6e7371", "#484d4b", 2, 2), roughness: 0.92 }),
-      concreteLt: new THREE.MeshStandardMaterial({ map: this._makeArchTex("concrete_panel", "#a6aba8", "#949996", "#646966", 3, 2), roughness: 0.88 }),
-      brick:      new THREE.MeshStandardMaterial({ map: this._makeArchTex("brick", "#8a4836", "#763b2b", "#4e281e", 2, 2), roughness: 0.90 }),
-      sandstone:  new THREE.MeshStandardMaterial({ map: this._makeArchTex("adobe", "#cfa670", "#be945e", "#8f693e", 2, 2), roughness: 0.88 }),
-      woodLog:    new THREE.MeshStandardMaterial({ map: this._makeArchTex("wood_planks", "#6e4a2d", "#5e3d24", "#362212", 2, 2), roughness: 0.94 }),
-      woodDark:   new THREE.MeshStandardMaterial({ color: 0x452d1a, roughness: 0.95 }),
-      rust:       new THREE.MeshStandardMaterial({ map: this._makeArchTex("corrugated", "#6e402c", "#593221", "#381e13", 3, 2), roughness: 0.82, metalness: 0.35 }),
-      steel:      new THREE.MeshStandardMaterial({ color: 0x444c54, roughness: 0.62, metalness: 0.55 }),
-      whiteDome:  new THREE.MeshStandardMaterial({ color: 0xeaf0f5, roughness: 0.45 }),
-      yellowInd:  new THREE.MeshStandardMaterial({ color: 0xdba018, roughness: 0.52, metalness: 0.25 }),
-      redMetal:   new THREE.MeshStandardMaterial({ color: 0xb52b2b, roughness: 0.58 }),
-      blueMetal:  new THREE.MeshStandardMaterial({ color: 0x2b5e8a, roughness: 0.58 }),
-      greenMetal: new THREE.MeshStandardMaterial({ color: 0x356b46, roughness: 0.62 }),
-      fabric:     new THREE.MeshStandardMaterial({ color: 0xd9532f, roughness: 0.92 }),
-      fabricAlt:  new THREE.MeshStandardMaterial({ color: 0x2a8c82, roughness: 0.92 }),
-      palmLeaf:   new THREE.MeshStandardMaterial({ color: 0x2d6b35, roughness: 0.85 }),
-      oasisWater: new THREE.MeshStandardMaterial({ color: 0x1eb8b8, roughness: 0.18, metalness: 0.2, transparent: true, opacity: 0.82 }),
-      obsidian:   new THREE.MeshStandardMaterial({ color: 0x26242b, roughness: 0.88 }),
+      concrete:   new THREE.MeshLambertMaterial({ map: this._makeArchTex("concrete_panel", "#7f8482", "#6e7371", "#484d4b", 2, 2) }),
+      concreteLt: new THREE.MeshLambertMaterial({ map: this._makeArchTex("concrete_panel", "#a6aba8", "#949996", "#646966", 3, 2) }),
+      brick:      new THREE.MeshLambertMaterial({ map: this._makeArchTex("brick", "#8a4836", "#763b2b", "#4e281e", 2, 2) }),
+      sandstone:  new THREE.MeshLambertMaterial({ map: this._makeArchTex("adobe", "#cfa670", "#be945e", "#8f693e", 2, 2) }),
+      woodLog:    new THREE.MeshLambertMaterial({ map: this._makeArchTex("wood_planks", "#6e4a2d", "#5e3d24", "#362212", 2, 2) }),
+      woodDark:   new THREE.MeshLambertMaterial({ color: 0x452d1a }),
+      rust:       new THREE.MeshLambertMaterial({ map: this._makeArchTex("corrugated", "#6e402c", "#593221", "#381e13", 3, 2) }),
+      steel:      new THREE.MeshLambertMaterial({ color: 0x444c54 }),
+      whiteDome:  new THREE.MeshLambertMaterial({ color: 0xeaf0f5 }),
+      yellowInd:  new THREE.MeshLambertMaterial({ color: 0xdba018 }),
+      redMetal:   new THREE.MeshLambertMaterial({ color: 0xb52b2b }),
+      blueMetal:  new THREE.MeshLambertMaterial({ color: 0x2b5e8a }),
+      greenMetal: new THREE.MeshLambertMaterial({ color: 0x356b46 }),
+      fabric:     new THREE.MeshLambertMaterial({ color: 0xd9532f }),
+      fabricAlt:  new THREE.MeshLambertMaterial({ color: 0x2a8c82 }),
+      palmLeaf:   new THREE.MeshLambertMaterial({ color: 0x2d6b35 }),
+      oasisWater: new THREE.MeshLambertMaterial({ color: 0x1eb8b8, transparent: true, opacity: 0.82 }),
+      obsidian:   new THREE.MeshLambertMaterial({ color: 0x26242b }),
       lavaPipe:   new THREE.MeshBasicMaterial({ color: 0xff5a14 }),
       // Shared night-lit glowing window & lamp materials (updated live at dusk/night!)
-      windowGlow: new THREE.MeshStandardMaterial({ color: 0x32404e, emissive: 0xffb84d, emissiveIntensity: 0.15, roughness: 0.3 }),
+      windowGlow: new THREE.MeshLambertMaterial({ color: 0x32404e, emissive: 0xffb84d, emissiveIntensity: 0.15 }),
       lampBulb:   new THREE.MeshBasicMaterial({ color: 0xffe4a1 }),
       blinkRed:   new THREE.MeshBasicMaterial({ color: 0xff2222 }),
       fireGlow:   new THREE.MeshBasicMaterial({ color: 0xff7b1c }),
-      helipad:    new THREE.MeshStandardMaterial({ color: 0xd96b18, roughness: 0.72 }),
+      helipad:    new THREE.MeshLambertMaterial({ color: 0xd96b18 }),
       lampPool:   (() => {
         const cv = document.createElement("canvas");
         cv.width = 64; cv.height = 64;
@@ -379,21 +379,18 @@ KK.SettlementBuilder = {
     const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), mats.lampBulb);
     bulb.position.set(0.90, 5.96, 0);
     lGrp.add(bulb);
-    // Zero-PointLight warm ground light pool & soft downward light cone (lit automatically at night!)
+    // Shared-material ground light pool & soft cone — NOT pushed to nightLights so _mergeStaticGroupByMaterial batches all town lamps into 3 draw calls!
     if (mats.lampPool && this._lampPoolGeo) {
       const pool = new THREE.Mesh(this._lampPoolGeo, mats.lampPool);
       pool.position.set(0.90, 0.12, 0);
       lGrp.add(pool);
-      if (nightLights) nightLights.push(pool);
     }
     if (mats.lampCone && this._lampConeGeo) {
       const cone = new THREE.Mesh(this._lampConeGeo, mats.lampCone);
       cone.position.set(0.90, 3.05, 0);
       lGrp.add(cone);
-      if (nightLights) nightLights.push(cone);
     }
     grp.add(lGrp);
-    if (nightLights) nightLights.push(bulb);
   },
 
   _addWelcomeSign(grp, town, x, z, rotY, subtitle, accent) {

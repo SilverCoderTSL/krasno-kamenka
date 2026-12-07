@@ -27,7 +27,10 @@ Object.assign(KK.Game.prototype, {
   _loop(now) {
     requestAnimationFrame(this._loop);
     if (document.hidden) { this.lastTime = now; return; }
-    const dt = Math.min(0.05, (now - this.lastTime) / 1000);
+    // Smooth 60 FPS max cap (keeps iGPUs & high-refresh laptops cool with steady frame pacing!)
+    const elapsedMs = now - this.lastTime;
+    if (elapsedMs < 15.2) return;
+    const dt = Math.min(0.05, elapsedMs / 1000);
     this.lastTime = now;
 
     // v18.5 PERF: When the fullscreen Start Menu is covering 100% of the screen,
@@ -630,16 +633,7 @@ Object.assign(KK.Game.prototype, {
       );
     }
 
-    // Dynamic 3D Player Handheld Flashlight SpotLight + Close Fill Light
-    if (!this._flashlightSpot && this.scene) {
-      this._flashlightSpot = new THREE.SpotLight(0xfff4dc, 0, 95, Math.PI * 0.23, 0.52, 1.15);
-      this._flashlightTarget = new THREE.Object3D();
-      this.scene.add(this._flashlightSpot);
-      this.scene.add(this._flashlightTarget);
-      this._flashlightSpot.target = this._flashlightTarget;
-      this._flashlightFill = new THREE.PointLight(0xffecc8, 0, 14, 1.6);
-      this.scene.add(this._flashlightFill);
-    }
+    // Dynamic 3D Player Handheld Flashlight SpotLight (pre-allocated at boot; intensity-only toggle = ZERO shader recompiles!)
     if (this._flashlightSpot) {
       const flActive = !!(this.onFoot && this.flashlightOn && !this.ridingWithPeerId && !activePlaneNow && !(this.boats && this.boats.activeBoat));
       if (flActive && this.playerFoot) {
@@ -657,29 +651,14 @@ Object.assign(KK.Game.prototype, {
         this._flashlightSpot.position.set(lx, ly, lz);
         this._flashlightTarget.position.set(lx + dirX * 24, ly + dirY * 24, lz + dirZ * 24);
         this._flashlightSpot.intensity = 3.8;
-        this._flashlightSpot.visible = true;
-        this._flashlightFill.position.set(lx + dirX * 1.2, ly + 0.1, lz + dirZ * 1.2);
-        this._flashlightFill.intensity = 0.75;
-        this._flashlightFill.visible = true;
-      } else {
+      } else if (this._flashlightSpot.intensity !== 0) {
         this._flashlightSpot.intensity = 0;
-        this._flashlightSpot.visible = false;
-        this._flashlightFill.intensity = 0;
-        this._flashlightFill.visible = false;
       }
     }
 
-    // Dynamic 6-Light Pooled Night Lighting for Settlements & Zolotoy City (zero shader bloat, lush real night lighting!)
-    if (!this._cityNightLightPool && this.scene) {
-      this._cityNightLightPool = [];
-      for (let li = 0; li < 6; li++) {
-        const pl = new THREE.PointLight(0xffd28a, 0, 90, 1.45);
-        pl.visible = false;
-        this.scene.add(pl);
-        this._cityNightLightPool.push(pl);
-      }
-    }
-    if (this._cityNightLightPool && this.world && this.world.settlementLightAnchors && this.world.settlementLightAnchors.length > 0) {
+    // Dynamic Pooled Night Lighting for Settlements & Zolotoy City (pre-allocated 1-2 lights; intensity-only = ZERO shader recompiles!)
+    if (this._cityNightLightPool && this._cityNightLightPool.length > 0 && this.world && this.world.settlementLightAnchors && this.world.settlementLightAnchors.length > 0) {
+      const poolLen = this._cityNightLightPool.length;
       const tod = this.weather ? (this.weather.timeOfDay || 12) : 12;
       let nightFactor = 0;
       if (tod >= 19.0 || tod <= 5.4) nightFactor = 1.0;
@@ -692,42 +671,40 @@ Object.assign(KK.Game.prototype, {
         const fx = apN ? apN.gx : (abN ? abN.gx : (this.onFoot && this.playerFoot ? this.playerFoot.x : this.vehicle.pos.x));
         const fz = apN ? apN.gz : (abN ? abN.gz : (this.onFoot && this.playerFoot ? this.playerFoot.z : this.vehicle.pos.z));
         const anchors = this.world.settlementLightAnchors;
-        const maxR2 = 250 * 250;
+        const maxR2 = 240 * 240;
         const top = [];
         for (let i = 0; i < anchors.length; i++) {
           const a = anchors[i];
           const dx = a.x - fx, dz = a.z - fz;
           const d2 = dx * dx + dz * dz;
           if (d2 > maxR2) continue;
-          if (top.length < 6) {
+          if (top.length < poolLen) {
             top.push({ a, d2 });
-            if (top.length === 6) top.sort((u, v) => u.d2 - v.d2);
-          } else if (d2 < top[5].d2) {
-            top[5] = { a, d2 };
+            if (top.length === poolLen) top.sort((u, v) => u.d2 - v.d2);
+          } else if (d2 < top[poolLen - 1].d2) {
+            top[poolLen - 1] = { a, d2 };
             top.sort((u, v) => u.d2 - v.d2);
           }
         }
         top.sort((u, v) => u.d2 - v.d2);
         const ox = this.world.originX, oz = this.world.originZ;
-        for (let li = 0; li < 6; li++) {
+        for (let li = 0; li < poolLen; li++) {
           const pl = this._cityNightLightPool[li];
           if (li < top.length) {
             const { a, d2 } = top[li];
-            const fade = Math.max(0, Math.min(1, (250 - Math.sqrt(d2)) / 55));
+            const fade = Math.max(0, Math.min(1, (240 - Math.sqrt(d2)) / 55));
             pl.position.set(a.x - ox, a.y, a.z - oz);
             pl.color.setHex(a.color || 0xffd28a);
-            pl.distance = a.distance || 80;
-            pl.intensity = (a.intensity || 2.5) * nightFactor * fade;
-            pl.visible = pl.intensity > 0.03;
-          } else {
+            pl.distance = a.distance || 90;
+            pl.intensity = (a.intensity || 2.8) * nightFactor * fade;
+          } else if (pl.intensity !== 0) {
             pl.intensity = 0;
-            pl.visible = false;
           }
         }
       } else {
-        for (let li = 0; li < 6; li++) {
+        for (let li = 0; li < poolLen; li++) {
           const pl = this._cityNightLightPool[li];
-          if (pl.visible) { pl.intensity = 0; pl.visible = false; }
+          if (pl.intensity !== 0) pl.intensity = 0;
         }
       }
     }
@@ -799,7 +776,7 @@ Object.assign(KK.Game.prototype, {
     const focusVx = postPlaneNow ? postPlaneNow.vx : (ridingPlaneEntry ? ridingPlaneEntry.vx : (activeBoatNow ? activeBoatNow.vx : (this.onFoot ? 0 : this.vehicle.vel.x)));
     const focusVz = postPlaneNow ? postPlaneNow.vz : (ridingPlaneEntry ? ridingPlaneEntry.vz : (activeBoatNow ? activeBoatNow.vz : (this.onFoot ? 0 : this.vehicle.vel.z)));
     const inAviationNow = !!(postPlaneNow || ridingPlaneEntry);
-    const desiredFar = inAviationNow ? 14500 : 4800;
+    const desiredFar = inAviationNow ? (KK.LOW_END_LOD ? 7500 : 14500) : (KK.LOW_END_LOD ? 2000 : 4800);
     // Raise camera.near while airborne (1.5m chase / 0.45m cockpit) or ground chase (0.38m) to improve Z-buffer precision!
     const desiredNear = inAviationNow ? (this.planeCamMode === 1 ? 0.45 : 1.5) : (this.camMode === 2 ? 0.22 : 0.38);
     if (Math.abs(this.camera.far - desiredFar) > 100 || Math.abs(this.camera.near - desiredNear) > 0.05) {
@@ -2354,22 +2331,30 @@ Object.assign(KK.Game.prototype, {
         hurricaneEffect: hEff
       });
     }
-    // Rolling FPS monitor for weaker PCs: relax shadow stride automatically if sustained <25 FPS
+    // Rolling FPS monitor for weaker/iGPU PCs: keep sustained FPS >= 45 by relaxing shadow/res/LOD automatically!
     if (dt > 0.002) {
       this._fpsSmooth = this._fpsSmooth * 0.94 + (1.0 / dt) * 0.06;
-      if (!this._autoPerfApplied && this._fpsSmooth < 25) {
+      if (this._fpsSmooth < 42) {
         this._lowFpsSec = (this._lowFpsSec || 0) + dt;
-        if (this._lowFpsSec > 5.0) {
+        if (!this._autoPerfApplied && this._lowFpsSec > 3.5) {
           this._autoPerfApplied = true;
-          // Prefer halving shadow resolution (4x cheaper) over high frame-skip stride that causes shadow stutter!
+          KK.LOW_END_LOD = true;
           if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow && this.weather.sunLight.shadow.mapSize.width > 1024) {
             this.weather.sunLight.shadow.mapSize.set(1024, 1024);
             if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
           }
-          this._shadowStride = Math.min(2, Math.max(this._shadowStride || 1, 2));
-          if (this.renderer && this.renderer.getPixelRatio() > 0.85) {
-            this.renderer.setPixelRatio(0.85);
+          this._shadowStride = Math.max(this._shadowStride || 1, 2);
+          if (this.renderer && this.renderer.getPixelRatio() > 0.80) {
+            this.renderer.setPixelRatio(0.80);
           }
+          if (KK.CHUNK_RADIUS > 2) KK.CHUNK_RADIUS = 2;
+        } else if (this._autoPerfApplied && !this._autoPerfStage2 && this._lowFpsSec > 7.5 && this._fpsSmooth < 38) {
+          this._autoPerfStage2 = true;
+          if (this.renderer) {
+            this.renderer.shadowMap.enabled = false;
+            if (this.renderer.getPixelRatio() > 0.72) this.renderer.setPixelRatio(0.72);
+          }
+          if (this.particles && this.particles.setQuality) this.particles.setQuality("low");
         }
       } else {
         this._lowFpsSec = Math.max(0, (this._lowFpsSec || 0) - dt * 0.5);

@@ -45,14 +45,40 @@ KK.Game = class Game {
     this._loadProgress();
 
     this.canvas = document.getElementById("game-canvas");
+    // Probe GPU vendor/renderer BEFORE creating WebGLRenderer so integrated GPUs skip expensive 4x MSAA!
+    let _isIntegratedGpu = false;
+    try {
+      const probeCv = document.createElement("canvas");
+      const probeGl = probeCv.getContext("webgl2") || probeCv.getContext("webgl");
+      if (probeGl) {
+        const dbg = probeGl.getExtension("WEBGL_debug_renderer_info");
+        const gpuStr = dbg ? String(probeGl.getParameter(dbg.UNMASKED_RENDERER_WEBGL) || "") : "";
+        if (/intel|uhd|iris|hd graphics|radeon\(tm\) graphics|vega|mali|adreno|swiftshader|llvmpipe|microsoft basic/i.test(gpuStr) &&
+            !/rtx|gtx|rx\s*[56789]\d{2,3}|arc\s*a[57]/i.test(gpuStr)) {
+          _isIntegratedGpu = true;
+        }
+      }
+    } catch (_) {}
+    KK.IS_INTEGRATED_GPU = _isIntegratedGpu;
     let _bootGfx = "high";
-    try { _bootGfx = localStorage.getItem("kk_gfx_preset") || ((navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) ? "low" : "high"); } catch (_) {}
-    const _useAA = (_bootGfx !== "potato" && _bootGfx !== "low");
+    try {
+      const savedGfx = localStorage.getItem("kk_gfx_preset");
+      if (savedGfx && ["potato", "low", "med", "high"].includes(savedGfx)) {
+        _bootGfx = savedGfx;
+      } else {
+        _bootGfx = (_isIntegratedGpu || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4)) ? "low" : "high";
+      }
+    } catch (_) {}
+    const _useAA = (_bootGfx !== "potato" && _bootGfx !== "low" && !_isIntegratedGpu);
+    if (_bootGfx === "potato" || _bootGfx === "low") {
+      KK.LOW_END_LOD = true;
+      KK.CHUNK_SEGMENTS = 28;
+    }
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: _useAA, powerPreference: "high-performance", stencil: false });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.0));
-    this.renderer.shadowMap.enabled = true;
-    this.renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _bootGfx === "low" ? 0.85 : (_bootGfx === "potato" ? 0.65 : 1.0)));
+    this.renderer.shadowMap.enabled = (_bootGfx !== "potato" && _bootGfx !== "low");
+    this.renderer.shadowMap.type = (_bootGfx === "high" && !_isIntegratedGpu) ? THREE.PCFSoftShadowMap : THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;
     this.renderer.shadowMap.needsUpdate = true;
     this.renderer.toneMapping = THREE.ACESFilmicToneMapping;
@@ -81,7 +107,26 @@ KK.Game = class Game {
     });
 
     this.scene = new THREE.Scene();
-    this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.25, 4800);
+    this.camera = new THREE.PerspectiveCamera(65, window.innerWidth / window.innerHeight, 0.25, KK.LOW_END_LOD ? 2200 : 4800);
+
+    // Pre-allocate dynamic lights ONCE at boot with visible=true & intensity=0 (ZERO runtime GLSL shader recompiles!)
+    this._flashlightSpot = new THREE.SpotLight(0xfff4dc, 0, 95, Math.PI * 0.23, 0.52, 1.15);
+    this._flashlightSpot.visible = true;
+    this._flashlightTarget = new THREE.Object3D();
+    this.scene.add(this._flashlightSpot);
+    this.scene.add(this._flashlightTarget);
+    this._flashlightSpot.target = this._flashlightTarget;
+
+    // 2 pooled settlement/city night lights on discrete GPUs (0 on iGPU/low-end — emissive pools light towns cleanly at 0 shader cost!)
+    this._cityNightLightPool = [];
+    const poolCnt = (_bootGfx === "potato" || _bootGfx === "low" || _isIntegratedGpu) ? 1 : 2;
+    for (let li = 0; li < poolCnt; li++) {
+      const pl = new THREE.PointLight(0xffd28a, 0, 95, 1.45);
+      pl.visible = true;
+      this.scene.add(pl);
+      this._cityNightLightPool.push(pl);
+    }
+
     // Zero-GC scratch math objects for hot loops
     this._tmpQ1 = new THREE.Quaternion();
     this._tmpQ2 = new THREE.Quaternion();
@@ -98,7 +143,7 @@ KK.Game = class Game {
     this._tmpLookLocal = new THREE.Vector3();
     this._tmpMuzzle = new THREE.Vector3();
     this._tmpBarrelDir = new THREE.Vector3();
-    this._shadowStride = 1;
+    this._shadowStride = (_bootGfx === "potato" || _bootGfx === "low") ? 2 : 1;
     this._gunRecoilKick = 0;
     this._driveSwayX = 0;
   }
@@ -876,7 +921,7 @@ KK.Game = class Game {
     try { hasCustomPerf = !!localStorage.getItem("kk_perf_opts_v1"); } catch (_) {}
     let hasSavedGfx = false;
     try { hasSavedGfx = !!localStorage.getItem("kk_gfx_preset"); } catch (_) {}
-    if (!hasCustomPerf && !hasSavedGfx && navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4) {
+    if (!hasCustomPerf && !hasSavedGfx && (KK.IS_INTEGRATED_GPU || (navigator.hardwareConcurrency && navigator.hardwareConcurrency <= 4))) {
       this.gfxPreset = "low";
     }
     if (hasCustomPerf) {
