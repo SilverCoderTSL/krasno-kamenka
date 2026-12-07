@@ -1034,6 +1034,7 @@ Object.assign(KK.Game.prototype, {
   },
 
   addWantedStars(delta = 1, reason = "Crime") {
+    if (KK.RaceTimer && KK.RaceTimer.isRacingOrStaged && KK.RaceTimer.isRacingOrStaged(this)) return;
     const prev = this.wantedStars || 0;
     this.wantedStars = Math.min(5, Math.max(prev, prev + (delta || 1)));
     this.wantedDecayTimer = 38 + this.wantedStars * 8;

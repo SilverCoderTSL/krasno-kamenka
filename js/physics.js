@@ -859,7 +859,7 @@ KK.VehiclePhysics = class VehiclePhysics {
       const effWheelRad = isBlown ? Math.max(0.20, baseWRad - 0.14) : (trackGone ? Math.max(0.20, baseWRad - 0.08) : baseWRad);
       const distToGround = worldMount.y - tInfo.height;
       const fullDrop = effectiveRest + effWheelRad;
-      if (distToGround < fullDrop) {
+      if (up.y > 0.25 && distToGround < fullDrop) {
         w.grounded = true; groundedWheels++;
         const rawComp = fullDrop - distToGround;
         w.compression = Math.min(effectiveMaxTravel + 0.18, rawComp);

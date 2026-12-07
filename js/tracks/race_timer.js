@@ -81,10 +81,34 @@ KK.RaceTimer = {
     return false;
   },
 
+  isRacingOrStaged(game) {
+    if (!game || !game._raceTimerState) return false;
+    const p = game._raceTimerState.phase;
+    return p === "STAGED" || p === "GO" || p === "RACING";
+  },
+
+  quitRace(game) {
+    if (!game) return;
+    this.resetRun(game, "IDLE");
+    this._hideHud();
+    if (game._updateTrackNavArrow) game._updateTrackNavArrow(0, null, 0, 0, null);
+    if (game.ui) game.ui.toast("🏁 Race cancelled.");
+  },
+
   triggerManualStart(game) {
     if (!game || !game.vehicle || game.onFoot) return;
     const st = this._ensureState(game);
-    if (st.phase === "STAGED" || st.phase === "RACING") return;
+    if (st.phase === "STAGED" || st.phase === "GO" || st.phase === "RACING") return;
+    // Immediately end all active police chases when starting a race!
+    if (game.clearWantedLevel && (game.wantedStars || 0) > 0) {
+      game.clearWantedLevel("🏁 Race Start — Police chase called off!");
+    }
+    if (game.entities && game.entities.npcTraffic) {
+      for (let i = 0; i < game.entities.npcTraffic.length; i++) {
+        const c = game.entities.npcTraffic[i];
+        if (c && c.isPolice) c.chasingPlayer = false;
+      }
+    }
     st.phase = "STAGED";
     st.countdownStartMs = performance.now();
     st.lastLightPod = 0;
@@ -109,6 +133,7 @@ KK.RaceTimer = {
     const pbEl = document.getElementById("rt-pb-readout");
     const podsWrap = document.getElementById("rt-lights");
     const goBtn = document.getElementById("rt-go-btn");
+    const quitBtn = document.getElementById("rt-quit-btn");
 
     const shortTitle = gpZone.shortTitle || (gpZone.isRallyTrack ? "TROPIKA RALLY" : (gpZone.isNordschleife ? "ZOLOTOY RING" : "ZOLOTOY GP"));
     if (nameEl && nameEl.textContent !== shortTitle) nameEl.textContent = shortTitle;
@@ -137,6 +162,10 @@ KK.RaceTimer = {
     if (goBtn) {
       const showGo = inStartCircle && (st.phase === "IDLE" || st.phase === "PARKED" || st.phase === "COOLDOWN");
       goBtn.classList.toggle("hidden", !showGo);
+    }
+    if (quitBtn) {
+      const showQuit = (st.phase === "STAGED" || st.phase === "GO" || st.phase === "RACING");
+      quitBtn.classList.toggle("hidden", !showQuit);
     }
 
     if (podsWrap) {

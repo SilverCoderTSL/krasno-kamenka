@@ -2950,3 +2950,20 @@ body.gfx-low *::after {
 }
 .rt-go-btn:hover { transform: scale(1.03); box-shadow: 0 0 22px rgba(52, 211, 153, 0.85); }
 .rt-go-btn.hidden { display: none !important; }
+.rt-quit-btn {
+  pointer-events: auto;
+  cursor: pointer;
+  margin-top: 4px;
+  padding: 5px 12px;
+  border: 1px solid #ff5c77;
+  border-radius: 6px;
+  background: rgba(127, 29, 29, 0.88);
+  color: #fecaca;
+  font-weight: 800;
+  font-size: 11px;
+  letter-spacing: 0.05em;
+  text-transform: uppercase;
+  transition: transform 0.1s ease, background 0.15s ease;
+}
+.rt-quit-btn:hover { transform: scale(1.03); background: rgba(185, 28, 28, 0.96); color: #ffffff; }
+.rt-quit-btn.hidden { display: none !important; }
