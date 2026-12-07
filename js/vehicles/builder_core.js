@@ -2587,19 +2587,61 @@ Object.assign(KK.VehicleBuilder, {
     blGroundGlow.visible = false;
     chassis.add(blGroundGlow);
 
-    // License plates
-    const plateMat = new THREE.MeshBasicMaterial({ map: this.createPlateTexture(plateText) });
+    // License plates (raycast-verified clearances across all vehicles + polygonOffset against distant z-fighting)
+    const plateMat = new THREE.MeshBasicMaterial({
+      map: this.createPlateTexture(plateText),
+      polygonOffset: true,
+      polygonOffsetFactor: -2,
+      polygonOffsetUnits: -2
+    });
+    const NO_FRONT_PLATE = new Set(["gtr_r35", "nsx_typer", "gr_gt", "porsche_dakar", "wrx", "evo", "toroferro_v10", "toroferro_v12"]);
+    const FRONT_PLATE_POS = {
+      fortuner:       [0, 0.515, 2.368],
+      hilux:          [0, 0.465, 2.660],
+      patrol_y61:     [0, 0.515, 2.522],
+      lc100:          [0, 0.460, 2.588],
+      rangerover:     [0, 0.505, 2.518],
+      jeep_wrangler:  [0, 0.495, 2.418],
+      mega_cruiser:   [0, 0.545, 2.685],
+      uaz452:         [0, 0.545, 2.280],
+      toyota_coaster: [0, 0.545, 3.529],
+      jimny:          [0, 0.425, 1.776],
+      dacia_sandero:  [0, 0.420, 2.081],
+      delica:         [0, 0.525, 2.303]
+    };
+    const REAR_PLATE_POS = {
+      nsx_typer:      [0,     0.355, -2.265],
+      gr_gt:          [0,     0.445, -2.420],
+      porsche_dakar:  [0,     0.505, -2.328],
+      wrx:            [0,     0.455, -2.249],
+      evo:            [0,     0.465, -2.285],
+      fortuner:       [0,     0.790, -2.350],
+      hilux:          [0,     0.465, -2.653],
+      patrol_y61:     [0.375, 0.805, -2.393],
+      lc100:          [0,     0.845, -2.494],
+      rangerover:     [0,     0.855, -2.480],
+      jeep_wrangler:  [0.560, 0.475, -2.263],
+      mega_cruiser:   [0.240, 0.855, -2.489],
+      uaz452:         [0.420, 0.785, -2.204],
+      toyota_coaster: [0,     0.840, -3.506],
+      jimny:          [0,     0.455, -1.686],
+      toroferro_v10:  [0,     0.340, -2.298],
+      toroferro_v12:  [0,     0.335, -2.508],
+      dacia_sandero:  [0,     0.445, -2.069],
+      delica:         [0,     0.730, -2.222],
+      gtr_r35:        [0,     0.585, -2.377],
+      humvee:         [0,     0.580, -2.504]
+    };
     const fPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.15), plateMat);
-    if (vehicleId !== "gtr_r35" && vehicleId !== "nsx_typer" && vehicleId !== "gr_gt" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12") {
-      fPlate.position.set(0, vehicleId === "fortuner" ? 0.515 : (vehicleId === "hilux" ? 0.465 : (vehicleId === "patrol_y61" ? 0.515 : (vehicleId === "lc100" ? 0.460 : (vehicleId === "rangerover" ? 0.505 : (vehicleId === "jeep_wrangler" ? 0.495 : (vehicleId === "mega_cruiser" ? 0.545 : (vehicleId === "uaz452" ? 0.545 : (vehicleId === "toyota_coaster" ? 0.545 : (vehicleId === "jimny" ? 0.425 : (vehicleId === "dacia_sandero" ? 0.420 : (vehicleId === "delica" ? 0.525 : 0.48))))))))))), vehicleId === "fortuner" ? 2.368 : (vehicleId === "hilux" ? 2.634 : (vehicleId === "patrol_y61" ? 2.502 : (vehicleId === "lc100" ? 2.574 : (vehicleId === "rangerover" ? 2.506 : (vehicleId === "jeep_wrangler" ? 2.382 : (vehicleId === "mega_cruiser" ? 2.615 : (vehicleId === "uaz452" ? 2.266 : (vehicleId === "toyota_coaster" ? 3.516 : (vehicleId === "jimny" ? 1.758 : (vehicleId === "dacia_sandero" ? 2.044 : (vehicleId === "delica" ? 2.275 : (halfLen + 0.18)))))))))))));
+    if (!NO_FRONT_PLATE.has(vehicleId)) {
+      const fp = FRONT_PLATE_POS[vehicleId] || [0, 0.48, halfLen + 0.18];
+      fPlate.position.set(fp[0], fp[1], fp[2]);
       chassis.add(fPlate);
     }
-    const rPlate = fPlate.clone(); rPlate.rotation.y = Math.PI;
-    rPlate.position.set(
-      vehicleId === "patrol_y61" ? 0.375 : (vehicleId === "jeep_wrangler" ? 0.56 : (vehicleId === "mega_cruiser" ? 0.24 : (vehicleId === "uaz452" ? 0.42 : 0))),
-      vehicleId === "nsx_typer" ? 0.355 : (vehicleId === "gr_gt" ? 0.445 : (vehicleId === "porsche_dakar" ? 0.505 : (vehicleId === "wrx" ? 0.455 : (vehicleId === "evo" ? 0.465 : (vehicleId === "fortuner" ? 0.790 : (vehicleId === "hilux" ? 0.465 : (vehicleId === "patrol_y61" ? 0.805 : (vehicleId === "lc100" ? 0.845 : (vehicleId === "rangerover" ? 0.855 : (vehicleId === "jeep_wrangler" ? 0.475 : (vehicleId === "mega_cruiser" ? 0.855 : (vehicleId === "uaz452" ? 0.785 : (vehicleId === "toyota_coaster" ? 0.840 : (vehicleId === "jimny" ? 0.455 : (vehicleId === "toroferro_v10" ? 0.340 : (vehicleId === "toroferro_v12" ? 0.335 : (vehicleId === "dacia_sandero" ? 0.445 : (vehicleId === "delica" ? 0.730 : (vehicleId === "gtr_r35" ? 0.585 : 0.58))))))))))))))))))),
-      vehicleId === "nsx_typer" ? -2.216 : (vehicleId === "gr_gt" ? -2.392 : (vehicleId === "porsche_dakar" ? -2.275 : (vehicleId === "wrx" ? -2.222 : (vehicleId === "evo" ? -2.252 : (vehicleId === "fortuner" ? -2.334 : (vehicleId === "hilux" ? -2.615 : (vehicleId === "patrol_y61" ? -2.376 : (vehicleId === "lc100" ? -2.479 : (vehicleId === "rangerover" ? -2.444 : (vehicleId === "jeep_wrangler" ? -2.248 : (vehicleId === "mega_cruiser" ? -2.475 : (vehicleId === "uaz452" ? -2.186 : (vehicleId === "toyota_coaster" ? -3.488 : (vehicleId === "jimny" ? -1.668 : (vehicleId === "toroferro_v10" ? -2.244 : (vehicleId === "toroferro_v12" ? -2.454 : (vehicleId === "dacia_sandero" ? -2.018 : (vehicleId === "delica" ? -2.208 : (vehicleId === "gtr_r35" ? -2.362 : (-halfLen - 0.12))))))))))))))))))))
-    );
+    const rPlate = fPlate.clone();
+    rPlate.rotation.y = Math.PI;
+    const rp = REAR_PLATE_POS[vehicleId] || [0, 0.58, -halfLen - 0.12];
+    rPlate.position.set(rp[0], rp[1], rp[2]);
     chassis.add(rPlate);
 
     // ========================================================================

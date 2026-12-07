@@ -72,7 +72,6 @@ KK.Game = class Game {
     const _useAA = (_bootGfx !== "potato" && _bootGfx !== "low" && !_isIntegratedGpu);
     if (_bootGfx === "potato" || _bootGfx === "low") {
       KK.LOW_END_LOD = true;
-      KK.CHUNK_SEGMENTS = 28;
     }
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: _useAA, powerPreference: "high-performance", stencil: false });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
