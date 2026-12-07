@@ -1428,13 +1428,8 @@ KK.World = class World {
     // 2B. Smooth High-Grip Tarmac Proving Grounds & Tropika Gravel Rally Stage!
     const tarmac = this.getSmoothTarmacInfo(gx, gz);
     if (tarmac && (tarmac.onTrack || tarmac.onKerb)) {
-      // Depress baked terrain mesh (-0.14m) underneath 3D GP/Rally ribbon (+0.085m) to eliminate coplanar Z-fighting;
-      // vehicles & physics sample the exact 3D ribbon surface (+0.085m track / +0.125m kerb).
-      if (!forVehicle && tarmac.zone && tarmac.zone.isGpCircuit) {
-        h = tarmac.targetY - 0.14;
-      } else {
-        h = tarmac.targetY + (tarmac.onKerb ? 0.125 : 0.085);
-      }
+      // Match exact 3D race mesh height (+0.085 track / +0.125 kerb) for all queries so ground normals stay 100% flat & smooth!
+      h = tarmac.targetY + (tarmac.onKerb ? 0.125 : 0.085);
       potholeDepth = 0;
       mudDepth = 0;
       waterDepth = 0;

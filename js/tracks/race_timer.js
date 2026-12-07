@@ -80,7 +80,8 @@ KK.RaceTimer = {
   _updateHud(game, gpZone, st, nowMs, litPods, isGreen, cps, inStartCircle = false) {
     const el = document.getElementById("hud-race-timer");
     if (!el) return;
-    if (!gpZone) {
+    const isActivePhase = (st.phase === "STAGED" || st.phase === "GO" || st.phase === "RACING" || st.phase === "COOLDOWN");
+    if (!gpZone || (!inStartCircle && !isActivePhase)) {
       if (!el.classList.contains("hidden")) el.classList.add("hidden");
       return;
     }
@@ -434,7 +435,7 @@ KK.RaceTimer = {
           }
           this.resetRun(game, "COOLDOWN", 2500);
         }
-      } else if (st.phase === "GO" || st.phase === "IDLE" || st.phase === "PARKED") {
+      } else if (st.phase === "GO") {
         st.phase = "RACING";
         st.lapStartMs = nowMs;
         st.nextCheckpoint = 0;

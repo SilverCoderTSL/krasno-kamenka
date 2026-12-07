@@ -873,8 +873,8 @@ KK.VehiclePhysics = class VehiclePhysics {
           w.groundNormal.copy(up);
         } else {
           const nEps = 0.35;
-          const hX = world.getTerrainInfo(worldMount.x + nEps, worldMount.z, false, worldMount.y).height;
-          const hZ = world.getTerrainInfo(worldMount.x, worldMount.z + nEps, false, worldMount.y).height;
+          const hX = world.getTerrainInfo(worldMount.x + nEps, worldMount.z, true, worldMount.y).height;
+          const hZ = world.getTerrainInfo(worldMount.x, worldMount.z + nEps, true, worldMount.y).height;
           const dhx = hX - tInfo.height;
           const dhz = hZ - tInfo.height;
           if (Math.abs(dhx) < 1.0 && Math.abs(dhz) < 1.0) {
