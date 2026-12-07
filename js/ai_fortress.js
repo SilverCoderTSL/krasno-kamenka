@@ -1158,7 +1158,7 @@ KK.AiFortressSystem = class AiFortressSystem {
           game.progression.addXp(2500, "Extracted Bastion-140 $5M Gold Vault");
           game.progression.unlock("fortress_gold");
         }
-        if (game.audio && game.audio.playCashRegister) game.audio.playCashRegister();
+        if (game.audio && game.audio.playCash) game.audio.playCash();
         if (game.ui) {
           game.ui.toast(`💰🏆 ${claimerName} EXTRACTED BASTION-140 GOLD VAULT! +$5,000,000 CASH & +2,500 XP!`);
         }

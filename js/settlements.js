@@ -339,8 +339,31 @@ KK.SettlementBuilder = {
       lampBulb:   new THREE.MeshBasicMaterial({ color: 0xffe4a1 }),
       blinkRed:   new THREE.MeshBasicMaterial({ color: 0xff2222 }),
       fireGlow:   new THREE.MeshBasicMaterial({ color: 0xff7b1c }),
-      helipad:    new THREE.MeshStandardMaterial({ color: 0xd96b18, roughness: 0.72 })
+      helipad:    new THREE.MeshStandardMaterial({ color: 0xd96b18, roughness: 0.72 }),
+      lampPool:   (() => {
+        const cv = document.createElement("canvas");
+        cv.width = 64; cv.height = 64;
+        const c = cv.getContext("2d");
+        const g = c.createRadialGradient(32, 32, 2, 32, 32, 31);
+        g.addColorStop(0.0, "rgba(255, 224, 150, 0.95)");
+        g.addColorStop(0.42, "rgba(255, 190, 95, 0.42)");
+        g.addColorStop(1.0, "rgba(255, 160, 60, 0.0)");
+        c.fillStyle = g; c.fillRect(0, 0, 64, 64);
+        return new THREE.MeshBasicMaterial({
+          map: new THREE.CanvasTexture(cv),
+          transparent: true, opacity: 0.0,
+          blending: THREE.AdditiveBlending,
+          depthWrite: false, side: THREE.DoubleSide
+        });
+      })(),
+      lampCone:   new THREE.MeshBasicMaterial({
+        color: 0xffd584, transparent: true, opacity: 0.0,
+        blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide
+      })
     };
+    this._lampPoolGeo = new THREE.PlaneGeometry(11.5, 11.5);
+    this._lampPoolGeo.rotateX(-Math.PI * 0.5);
+    this._lampConeGeo = new THREE.ConeGeometry(3.6, 5.8, 8, 1, true);
     return this.mats;
   },
 
@@ -356,6 +379,19 @@ KK.SettlementBuilder = {
     const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 0.24), mats.lampBulb);
     bulb.position.set(0.90, 5.96, 0);
     lGrp.add(bulb);
+    // Zero-PointLight warm ground light pool & soft downward light cone (lit automatically at night!)
+    if (mats.lampPool && this._lampPoolGeo) {
+      const pool = new THREE.Mesh(this._lampPoolGeo, mats.lampPool);
+      pool.position.set(0.90, 0.12, 0);
+      lGrp.add(pool);
+      if (nightLights) nightLights.push(pool);
+    }
+    if (mats.lampCone && this._lampConeGeo) {
+      const cone = new THREE.Mesh(this._lampConeGeo, mats.lampCone);
+      cone.position.set(0.90, 3.05, 0);
+      lGrp.add(cone);
+      if (nightLights) nightLights.push(cone);
+    }
     grp.add(lGrp);
     if (nightLights) nightLights.push(bulb);
   },
@@ -1499,9 +1535,19 @@ KK.SettlementBuilder = {
   updateAnimations(dt, isNight, animList, nightLights) {
     const mats = this.mats;
     if (!mats) return;
-    // Automatically glow windows & streetlamps warm amber at dusk/night!
-    mats.windowGlow.emissiveIntensity = isNight ? 1.35 : 0.08;
+    // Smoothly glow windows, streetlamp light pools & cones warm amber at dusk/night!
+    const alpha = Math.min(1, (dt || 0.016) * 2.5);
+    const tgtWin = isNight ? 1.55 : 0.06;
+    mats.windowGlow.emissiveIntensity += (tgtWin - mats.windowGlow.emissiveIntensity) * alpha;
     mats.lampBulb.color.setHex(isNight ? 0xfff0b3 : 0x6b7075);
+    if (mats.lampPool) {
+      const tgtPool = isNight ? 0.52 : 0.0;
+      mats.lampPool.opacity += (tgtPool - mats.lampPool.opacity) * alpha;
+    }
+    if (mats.lampCone) {
+      const tgtCone = (isNight && !KK.LOW_END_LOD) ? 0.12 : 0.0;
+      mats.lampCone.opacity += (tgtCone - mats.lampCone.opacity) * alpha;
+    }
 
     const t = performance.now() * 0.001;
     const blinkOn = (Math.floor(t * 2.2) % 2) === 0;

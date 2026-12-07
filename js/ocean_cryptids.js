@@ -1501,6 +1501,8 @@ KK.OceanCryptidManager = class OceanCryptidManager {
           }
         }
         this.scene.remove(sh.mesh);
+        if (sh.mesh.geometry) sh.mesh.geometry.dispose();
+        if (sh.mesh.material) sh.mesh.material.dispose();
         this.shells.splice(i, 1);
       }
     }
@@ -1746,6 +1748,8 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       this.world.toLocal(sp.gx, sp.gy, sp.gz, sp.mesh.position);
       if (sp.age >= sp.maxAge) {
         this.scene.remove(sp.mesh);
+        sp.mesh.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
+        if (sp.mat) sp.mat.dispose();
         this.spouts.splice(i, 1);
       }
     }

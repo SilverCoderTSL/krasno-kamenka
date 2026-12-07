@@ -112,17 +112,17 @@ KK.ZolotoyCityBuilder = {
     const texShopFront = makeFacadeTex("#222730", "#111419", "#ffe8a3", "#1e3a52", 4, 2, 3, 1);
     const texMarble    = makeMarbleTex();
 
-    // Fast MeshLambertMaterial palette for high FPS!
-    const matGlass1    = new THREE.MeshLambertMaterial({ color: 0x62a8cc, map: texGlassBlue });
-    const matGlassTeal = new THREE.MeshLambertMaterial({ color: 0x38b4c4, map: texGlassTeal });
-    const matGlassGold = new THREE.MeshLambertMaterial({ color: 0xe8c16b, map: texGlassGold });
-    const matTitanium  = new THREE.MeshLambertMaterial({ color: 0xcbd5e1, map: texStoneGrid });
+    // Fast MeshLambertMaterial palette with night-illuminated window emissiveMaps (0 extra draw calls!)
+    const matGlass1    = new THREE.MeshLambertMaterial({ color: 0x62a8cc, map: texGlassBlue, emissive: 0x99e0ff, emissiveMap: texGlassBlue, emissiveIntensity: 0.05 });
+    const matGlassTeal = new THREE.MeshLambertMaterial({ color: 0x38b4c4, map: texGlassTeal, emissive: 0x7ef2f2, emissiveMap: texGlassTeal, emissiveIntensity: 0.05 });
+    const matGlassGold = new THREE.MeshLambertMaterial({ color: 0xe8c16b, map: texGlassGold, emissive: 0xffd27a, emissiveMap: texGlassGold, emissiveIntensity: 0.05 });
+    const matTitanium  = new THREE.MeshLambertMaterial({ color: 0xcbd5e1, map: texStoneGrid, emissive: 0xffdfa0, emissiveMap: texStoneGrid, emissiveIntensity: 0.04 });
     const matConc      = new THREE.MeshLambertMaterial({ color: 0x8f98a3 }); // Realistic medium concrete
     const matParkDeck  = new THREE.MeshLambertMaterial({ color: 0x3a4048 }); // Dark weathered garage concrete!
     const matParkBeam  = new THREE.MeshLambertMaterial({ color: 0x525a64 }); // Structural concrete I-beams & columns
     const matConcDk    = new THREE.MeshLambertMaterial({ color: 0x2c3138 }); // Dark structural trim
     const matHazardYel = new THREE.MeshLambertMaterial({ color: 0xeab308 }); // Parking column safety bumpers
-    const matSandB     = new THREE.MeshLambertMaterial({ color: 0xdcc496, map: texStoneGrid });
+    const matSandB     = new THREE.MeshLambertMaterial({ color: 0xdcc496, map: texStoneGrid, emissive: 0xffd480, emissiveMap: texStoneGrid, emissiveIntensity: 0.04 });
     const matSandPlain = new THREE.MeshLambertMaterial({ color: 0xd4b884 });
     const matTerra     = new THREE.MeshLambertMaterial({ color: 0xb8724e });
     const matShopfront = new THREE.MeshLambertMaterial({ color: 0xffffff, map: texShopFront, emissive: 0xffd27d, emissiveMap: texShopFront, emissiveIntensity: 0.45 });
@@ -157,7 +157,9 @@ KK.ZolotoyCityBuilder = {
     world.cityNightMats = {
       winWarm: matWinLit, winCyan: matWinCyan, burjStrip: matBurjStrip,
       lamp: matLamp, carHL: matCarHL, redBeacon: matRedL,
-      cyanGlow: matCyanGlow, amberGlow: matAmberGlow, magGlow: matMagGlow
+      cyanGlow: matCyanGlow, amberGlow: matAmberGlow, magGlow: matMagGlow,
+      shopfront: matShopfront,
+      facades: [matGlass1, matGlassTeal, matGlassGold, matTitanium, matSandB]
     };
 
     // Strict tiny pool of shared geometries (keeps total GEOS super low!)
@@ -1197,34 +1199,41 @@ KK.ZolotoyCityBuilder = {
     world.zolotoyCityGroup = grp;
   },
 
-  stepExtras(world, dt, vehicle, nowS) {
+  stepExtras(world, dt, vehicle, nowS, focusGx = null, focusGz = null, airborne = false) {
     const zc = KK.ZOLOTOY_CITY;
     if (!zc) return;
-    const vxP = vehicle ? vehicle.pos.x : 0;
-    const vzP = vehicle ? vehicle.pos.z : 0;
+    const vxP = (focusGx !== null && focusGx !== undefined) ? focusGx : (vehicle ? vehicle.pos.x : 0);
+    const vzP = (focusGz !== null && focusGz !== undefined) ? focusGz : (vehicle ? vehicle.pos.z : 0);
 
-    // 1. Tight Throttled District & Interior Culling (4x/sec + hard city cutoff so Airport pays 0 city draws!)
+    // 1. Hysteresis-buffered District & Interior Culling (eliminates rapid pop-in/out jitter!)
     world._zolCullTimer = (world._zolCullTimer || 0) - dt;
     if (world._zolCullTimer <= 0) {
       world._zolCullTimer = 0.25;
       const dCity = Math.hypot(vxP - zc.cx, vzP - zc.cz);
-      const padMul = KK.LOW_END_LOD ? 0.55 : 1.0;
+      const padMul = (KK.LOW_END_LOD ? 0.65 : 1.0) * (airborne ? 1.85 : 1.0);
       if (world.zolotoyCityGroup) {
-        const showCity = dCity < (KK.LOW_END_LOD ? 2450 : 3200);
-        if (world.zolotoyCityGroup.visible !== showCity) world.zolotoyCityGroup.visible = showCity;
+        const allowCity = !(window.__GAME__ && window.__GAME__.perfOpts && window.__GAME__.perfOpts.cityDetail === false);
+        const baseCutoff = (KK.LOW_END_LOD ? 2600 : 3600) * (airborne ? 1.85 : 1.0);
+        const wasVis = world.zolotoyCityGroup.visible;
+        const showCity = allowCity && (wasVis ? (dCity < baseCutoff + 260) : (dCity < baseCutoff));
+        if (wasVis !== showCity) world.zolotoyCityGroup.visible = showCity;
         if (!showCity) return;
       }
       if (world.zolotoyDistrictGroups) {
         for (let i = 0; i < world.zolotoyDistrictGroups.length; i++) {
           const d = world.zolotoyDistrictGroups[i];
-          const show = Math.hypot(vxP - d.gx, vzP - d.gz) < ((d.cullRad + 820) * padMul);
+          const distD = Math.hypot(vxP - d.gx, vzP - d.gz);
+          const limD = (d.cullRad + 860) * padMul;
+          const show = d.group.visible ? (distD < limD + 140) : (distD < limD);
           if (d.group.visible !== show) d.group.visible = show;
         }
       }
       if (world.zolotoyInteriorGroups) {
         for (let i = 0; i < world.zolotoyInteriorGroups.length; i++) {
           const ig = world.zolotoyInteriorGroups[i];
-          const show = Math.hypot(vxP - ig.gx, vzP - ig.gz) < (ig.cullRad * padMul);
+          const distI = Math.hypot(vxP - ig.gx, vzP - ig.gz);
+          const limI = ig.cullRad * (KK.LOW_END_LOD ? 0.65 : 1.0);
+          const show = ig.group.visible ? (distI < limI + 35) : (distI < limI);
           if (ig.group.visible !== show) ig.group.visible = show;
         }
       }

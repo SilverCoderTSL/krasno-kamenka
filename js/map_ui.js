@@ -403,18 +403,20 @@ KK.MapController = class MapController {
         list.push({
           type: "tarmac", priority: 104,
           x: tz.cx, z: tz.cz,
-          name: "Krasny-Ring GP Circuit",
-          sub: tz.desc || "5.6 km High-Grip Grand Prix Circuit • Pit Garages, Grandstands & Floodlights",
-          color: "#00f5ff", icon: "🏁", zone: tz
+          name: tz.name || "Grand Prix Circuit",
+          sub: tz.desc || "High-Grip Racing Circuit • Pit Garages, Grandstands & Floodlights",
+          color: tz.isRallyTrack ? "#f97316" : "#00f5ff", icon: "🏁", zone: tz
         });
       }
-      if (this.game.world && this.game.world.gpGaragePos) {
-        const gpG = this.game.world.gpGaragePos;
+      const gpGars = (this.game.world && this.game.world.gpGarages && this.game.world.gpGarages.length)
+        ? this.game.world.gpGarages
+        : (this.game.world && this.game.world.gpGaragePos ? [this.game.world.gpGaragePos] : []);
+      for (const gpG of gpGars) {
         list.push({
           type: "gp_garage", priority: 103,
           x: gpG.x, z: gpG.z,
-          name: "GP Paddock Garage & Wash",
-          sub: "Zolotoy GP Circuit Pit Lane • Swap, Tune, Repair & Pressure-Wash Cars On-Site",
+          name: gpG.name || "GP Paddock Garage & Wash",
+          sub: "Pit Lane Garage • Swap, Tune, Repair & Pressure-Wash Cars On-Site",
           color: "#ffd166", icon: "🔧",
           pinX: gpG.x, pinZ: gpG.z
         });
@@ -1063,8 +1065,8 @@ KK.MapController = class MapController {
 
     const apMap = this.game.planes && this.game.planes.activePlane;
     const abMap = this.game.boats && this.game.boats.activeBoat;
-    const curPx = apMap ? apMap.gx : (abMap ? abMap.gx : this.game.vehicle.pos.x);
-    const curPz = apMap ? apMap.gz : (abMap ? abMap.gz : this.game.vehicle.pos.z);
+    const curPx = apMap ? apMap.gx : (abMap ? abMap.gx : (this.game.onFoot && this.game.playerFoot ? this.game.playerFoot.x : this.game.vehicle.pos.x));
+    const curPz = apMap ? apMap.gz : (abMap ? abMap.gz : (this.game.onFoot && this.game.playerFoot ? this.game.playerFoot.z : this.game.vehicle.pos.z));
     const [vx, vy] = this._toPx(curPx, curPz, W, H);
     if (this.game.waypoint) {
       const [wx, wy] = this._toPx(this.game.waypoint.x, this.game.waypoint.z, W, H);
@@ -1080,7 +1082,8 @@ KK.MapController = class MapController {
     else if (abMap) headAng = abMap.yaw || 0;
     else if (this.game.onFoot) headAng = (this.game.playerFoot && this.game.playerFoot.yaw) || 0;
     else {
-      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.game.vehicle.quat);
+      if (!this._tmpFwd) this._tmpFwd = new THREE.Vector3();
+      const fwd = this._tmpFwd.set(0, 0, 1).applyQuaternion(this.game.vehicle.quat);
       headAng = Math.atan2(fwd.x, fwd.z);
     }
     ctx.save();

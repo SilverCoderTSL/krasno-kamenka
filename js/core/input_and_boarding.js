@@ -611,9 +611,8 @@ Object.assign(KK.Game.prototype, {
     const sp = KK.PLANES && KK.PLANES[planeId];
     if (!sp) return;
     if (sp.devOnly) {
-      const isDev = !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
-      if (!isDev) {
-        this.ui.toast(`🔒 ${sp.name} is DEV-EXCLUSIVE (Silver account only)!`, true);
+      if (!this.isDevVerifiedUser || !this.isDevVerifiedUser()) {
+        this.ui.toast(`🔒 ${sp.name} is DEV-EXCLUSIVE!`, true);
         return;
       }
     }

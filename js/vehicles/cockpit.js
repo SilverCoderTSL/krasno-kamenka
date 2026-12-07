@@ -1312,15 +1312,35 @@ KK.CockpitBuilder = {
     driverGroup.position.set(drvX, drvSeatBaseY, zC - 0.04);
     driverGroup.scale.set(drvScaleXZ, drvScaleY, drvScaleXZ);
     if (drvScaleY < 0.85) driverGroup.rotation.x = -0.15;
-    const matJacket = new THREE.MeshLambertMaterial({ color: isLocal ? 0x26547c : 0x8f3926 });
-    const matHead   = new THREE.MeshLambertMaterial({ color: 0xe2b490 });
-    const matCap    = new THREE.MeshLambertMaterial({ color: 0x1d232a });
-    const dTorso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.48, 0.22), matJacket); dTorso.position.y = 0.24; driverGroup.add(dTorso);
-    const dHead = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.24, 0.22), matHead); dHead.position.set(0, 0.62, 0.02); driverGroup.add(dHead);
-    const dCap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.26), matCap); dCap.position.set(0, 0.74, 0.04); driverGroup.add(dCap);
-    for (const ax of [-0.18, 0.18]) {
-      const arm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.10, 0.44), matJacket);
-      arm.position.set(ax, 0.36, 0.24); arm.rotation.x = -0.18; driverGroup.add(arm);
+    const prof = (isLocal && window.__GAME__ && window.__GAME__.characterProfile) ? window.__GAME__.characterProfile : null;
+    const matJacket = new THREE.MeshStandardMaterial({ color: (prof && prof.shirtColor) ? prof.shirtColor : (isLocal ? 0x26547c : 0x8f3926), roughness: 0.78 });
+    const matDrvPants = new THREE.MeshStandardMaterial({ color: (prof && prof.pantsColor) ? prof.pantsColor : 0x1e293b, roughness: 0.86 });
+    const matHead   = new THREE.MeshStandardMaterial({ color: (prof && prof.skinColor) ? prof.skinColor : 0xe2b490, roughness: 0.72 });
+    const matCap    = new THREE.MeshStandardMaterial({ color: (prof && (prof.hatColor || prof.hairColor)) ? (prof.hatColor || prof.hairColor) : 0x1d232a, roughness: 0.75 });
+    const matShades = new THREE.MeshStandardMaterial({ color: 0x0b1018, roughness: 0.14, metalness: 0.75 });
+    const dTorso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.46, 0.22), matJacket); dTorso.position.y = 0.24; driverGroup.add(dTorso);
+    const dCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.105, 0.055, 8), matJacket); dCollar.position.set(0, 0.49, 0.01); driverGroup.add(dCollar);
+    const dNeck = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.062, 0.08, 8), matHead); dNeck.position.set(0, 0.53, 0.015); driverGroup.add(dNeck);
+    const dHead = new THREE.Mesh(new THREE.BoxGeometry(0.21, 0.23, 0.21), matHead); dHead.position.set(0, 0.65, 0.02); driverGroup.add(dHead);
+    const dShades = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.052, 0.04), matShades); dShades.position.set(0, 0.67, 0.125); driverGroup.add(dShades);
+    const dCap = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.085, 0.24), matCap); dCap.position.set(0, 0.77, 0.02); driverGroup.add(dCap);
+    const dBrim = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.022, 0.10), matCap); dBrim.position.set(0, 0.74, 0.16); driverGroup.add(dBrim);
+    // Seated driver thighs & calves
+    for (const sx of [-0.11, 0.11]) {
+      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.135, 0.125, 0.34), matDrvPants);
+      thigh.position.set(sx, 0.06, 0.18); driverGroup.add(thigh);
+      const calf = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.28, 0.12), matDrvPants);
+      calf.position.set(sx, -0.08, 0.33); driverGroup.add(calf);
+    }
+    // Steering-linked driver arms & hands
+    const drvArmL = new THREE.Group(); drvArmL.position.set( 0.19, 0.38, 0.05); driverGroup.add(drvArmL);
+    const drvArmR = new THREE.Group(); drvArmR.position.set(-0.19, 0.38, 0.05); driverGroup.add(drvArmR);
+    for (const ag of [drvArmL, drvArmR]) {
+      const sh = new THREE.Mesh(new THREE.SphereGeometry(0.068, 7, 6), matJacket); ag.add(sh);
+      const slv = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.095, 0.38), matJacket);
+      slv.position.set(0, -0.02, 0.19); slv.rotation.x = -0.14; ag.add(slv);
+      const hnd = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.072, 0.095), matHead);
+      hnd.position.set(0, -0.04, 0.40); ag.add(hnd);
     }
     cockpitGrp.add(driverGroup);
     // v18.3 MULTI-SEAT SOLID SEATED PASSENGER AVATARS (Auto-scaled to exact cabin headroom too!)
@@ -1387,8 +1407,13 @@ KK.CockpitBuilder = {
       cfg, cockpitGrp, steerPivot, driverGroup, wiperL, wiperR, gaugeSys, eyeLocal,
       wiperPhase: 0, gaugeAccum: 0,
       update(dt, state) {
-        steerPivot.rotation.z = -(state.steerAngle || 0) * 3.6;
+        const stAng = state.steerAngle || 0;
+        steerPivot.rotation.z = -stAng * 3.6;
         driverGroup.visible = !state.inCockpitCam && !state.isEmpty;
+        if (driverGroup.visible) {
+          drvArmL.rotation.x = -stAng * 0.55;
+          drvArmR.rotation.x =  stAng * 0.55;
+        }
         if (shifterPivot && typeof state.gear === "number") {
           const g = state.gear;
           const targetPitch = g === 0 ? 0.0 : ((g === -1 || g % 2 === 1) ? 0.24 : -0.22);

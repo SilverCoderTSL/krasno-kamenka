@@ -1231,7 +1231,7 @@ Object.assign(KK.Game.prototype, {
       flankSide: Math.random() < 0.5 ? -1 : 1,
       hp: isTank ? 1200 : (isHeavy ? 680 : (tier === "toroferro_v12" ? 340 : 280)),
       maxHp: isTank ? 1200 : (isHeavy ? 680 : (tier === "toroferro_v12" ? 340 : 280)),
-      maxSpd: isTank ? 22 : (isHeavy ? 29 : (tier === "toroferro_v12" ? 74 : 42)),
+      maxSpd: isTank ? 22 : (isHeavy ? 29 : (tier === "toroferro_v12" ? 89 : 42)),
       spinVel: 0,
       stuckTime: 0,
       reverseTimer: 0,
@@ -1623,25 +1623,25 @@ Object.assign(KK.Game.prototype, {
         p.spinVel *= Math.max(0, 1 - dt * 3.2);
       } else {
         p.spinVel = 0;
-        const baseTurn = p.isTank ? 1.05 : (p.isHeavy ? 1.35 : (isLambo ? 2.35 : 2.10));
-        const speedTurnDamp = p.isTank ? 1.0 : (1.0 / (1.0 + Math.abs(p.spd) * 0.034));
+        const baseTurn = p.isTank ? 1.05 : (p.isHeavy ? 1.35 : (isLambo ? 2.85 : 2.10));
+        const speedTurnDamp = p.isTank ? 1.0 : (1.0 / (1.0 + Math.abs(p.spd) * (isLambo ? 0.022 : 0.034)));
         const maxTurnRate = baseTurn * speedTurnDamp;
         const turnAmt = Math.max(-maxTurnRate * dt, Math.min(maxTurnRate * dt, dy));
         p.steerAngle = Math.max(-0.55, Math.min(0.55, dy * 0.9));
         if (p.spd > 0.6 || p.isTank) p.yaw += turnAmt * (p.isTank ? 1.0 : Math.min(1.0, p.spd / 4.0));
       }
 
-      // High-adrenaline per-tier speed & blistering V12 supercar acceleration!
-      const tierCapSpd = p.isTank ? 22.0 : (p.isHeavy ? 29.0 : (isLambo ? 74.0 : 42.0));
+      // High-adrenaline per-tier speed & blistering 320 km/h Zolotoy V12 interceptor acceleration!
+      const tierCapSpd = p.isTank ? 22.0 : (p.isHeavy ? 29.0 : (isLambo ? 89.0 : 42.0));
       const effMaxSpd = Math.min(p.maxSpd || tierCapSpd, tierCapSpd);
       const standOff = (intel && intel.antiRam && !p.isHeavy && !p.isTank) ? 20.0 : (p.isTank ? 36.0 : (p.isHeavy ? 22.0 : (role === 2 ? 3.5 : 5.5)));
       const desiredSpd = dist < standOff
         ? Math.min(effMaxSpd, Math.max(14, tgtSpdNow * (role === 0 ? 1.08 : 1.00)))
-        : Math.min(effMaxSpd, 18 + (dist - standOff) * 0.68 + this.wantedStars * 2.5);
-      const sharpTurnSlow = Math.max(0.42, 1.0 - Math.abs(dy) * 0.42);
-      const tgtSpd = (p.reverseTimer > 0) ? -9.5 : (desiredSpd * sharpTurnSlow);
+        : Math.min(effMaxSpd, 20 + (dist - standOff) * 0.78 + this.wantedStars * 3.0);
+      const sharpTurnSlow = Math.max(isLambo ? 0.56 : 0.42, 1.0 - Math.abs(dy) * (isLambo ? 0.34 : 0.42));
+      const tgtSpd = (p.reverseTimer > 0) ? -10.5 : (desiredSpd * sharpTurnSlow);
       const braking = (tgtSpd < p.spd - 2.0 && p.reverseTimer <= 0);
-      const accelMs2 = braking ? 26.0 : (p.isTank ? 8.0 : (p.isHeavy ? 11.5 : (isLambo ? 24.5 : 15.0)));
+      const accelMs2 = braking ? (isLambo ? 34.0 : 26.0) : (p.isTank ? 8.0 : (p.isHeavy ? 11.5 : (isLambo ? 31.5 : 15.0)));
       if (p.reverseTimer <= 0) {
         if (p.spd < tgtSpd) p.spd = Math.min(tgtSpd, p.spd + accelMs2 * dt);
         else p.spd = Math.max(tgtSpd, p.spd - accelMs2 * dt);
@@ -1653,10 +1653,10 @@ Object.assign(KK.Game.prototype, {
         this.particles.emitRGB(p.gx, p.gy + 1.05, p.gz, (Math.random() - 0.5) * 0.8, 2.4, (Math.random() - 0.5) * 0.8, dark, dark, dark, 0.48, 0.9, 0.9);
       }
 
-      // Finite lateral tire grip (velocity inertia): fast Lambos launch hard AND slide wide / overshoot sharp jukes!
+      // Finite lateral tire grip (Zolotoy interceptors have active aero + AWD track grip!)
       const fx = Math.sin(p.yaw), fz = Math.cos(p.yaw);
       const desVx = fx * p.spd, desVz = fz * p.spd;
-      const gripRate = p.isTank ? 8.0 : (p.isHeavy ? 4.2 : (Math.abs(p.spinVel || 0) > 0.2 ? 1.4 : (isLambo ? 3.1 : 3.3)));
+      const gripRate = p.isTank ? 8.0 : (p.isHeavy ? 4.2 : (Math.abs(p.spinVel || 0) > 0.2 ? 1.6 : (isLambo ? 5.2 : 3.3)));
       const gripAlpha = Math.min(1, dt * gripRate);
       p.vx = (p.vx || 0) + (desVx - (p.vx || 0)) * gripAlpha;
       p.vz = (p.vz || 0) + (desVz - (p.vz || 0)) * gripAlpha;
@@ -2272,7 +2272,7 @@ Object.assign(KK.Game.prototype, {
       this.money -= cost;
       const vs = this.vehicle.vState;
       for (const pid of Object.keys(KK.PARTS_CATALOG)) vs.parts[pid].hp = 100;
-      vs.burnedOut = false; if ((vs.fuel || 0) < 25) vs.fuel = 100;
+      vs.burnedOut = false;
       vs.health.mudClog = 0; vs.health.tieRodBias = 0; vs.health.tires = 100; vs.health.body = 100;
       vs.health.headlightL = 100; vs.health.headlightR = 100; vs.health.trackL = 100; vs.health.trackR = 100; this._trkAlreadySnapped = {}; vs.health.glass = 100; vs.health.lightbar = 100; vs.health.taillightL = 100; vs.health.taillightR = 100;
       for (let i = 0; i < vs.blownTires.length; i++) { vs.blownTires[i] = false; vs.tiresHP[i] = 100; }
@@ -2285,43 +2285,58 @@ Object.assign(KK.Game.prototype, {
     });
   },
 
-  // v18.3 1-CLICK VISUAL SYSTEM REPAIR (Engine / Cooling / Drivetrain / Suspension / Body+Glass / Tires+Tracks)
+  // v18.3 TIMED WORKSHOP SYSTEM REPAIR (Engine / Cooling / Drivetrain / Suspension / Body+Glass / Tires+Tracks)
   garageRepairSystem(sysKey, cost = 80) {
     const c = Math.max(0, Math.round(Number(cost) || 0));
     if (this.money < c) { this.ui.toast(`Need $${c.toLocaleString()} to repair ${sysKey}!`, true); return; }
-    this.money -= c;
-    const vs = this.vehicle.vState, p = vs.parts || {}, h = vs.health || {};
-    const fixIds = (ids) => { for (const id of ids) if (p[id]) p[id].hp = 100; };
-    if (sysKey === "engine") {
-      fixIds(["airFilter", "fuelRails", "fuelInjectors", "sparkPlugs", "pistons", "crankshaft", "camshaft", "headGasket", "turbocharger"]);
-      vs.burnedOut = false;
-      this.vehicle.hydrolocked = false;
-      this.vehicle.engineRunning = this.vehicle.ignitionOn;
-      this._resetTankCombatState(false);
-    } else if (sysKey === "cooling") {
-      fixIds(["radiator", "waterPump", "intercooler", "exhaustManifold"]);
-      h.mudClog = 0;
-      this.vehicle.coolantTemp = 82;
-    } else if (sysKey === "drivetrain") {
-      fixIds(["flywheel", "clutchPack", "gearboxGears", "transferCase", "driveshaft"]);
-    } else if (sysKey === "suspension") {
-      fixIds(["shockFL", "shockFR", "shockRL", "shockRR", "tieRods", "wheelHubs", "brakePads", "brakeSystem"]);
-      h.tieRodBias = 0;
-    } else if (sysKey === "body_lights") {
-      h.body = 100; h.glass = 100; h.headlightL = 100; h.headlightR = 100;
-      h.taillightL = 100; h.taillightR = 100; h.lightbar = 100;
-      this._resetEraCharges();
-    } else if (sysKey === "tires_tracks") {
-      h.tires = 100; h.trackL = 100; h.trackR = 100; this._trkAlreadySnapped = {};
-      if (vs.blownTires) { for (let i = 0; i < vs.blownTires.length; i++) { vs.blownTires[i] = false; vs.tiresHP[i] = 100; } }
-      vs.spareTires = this.vehicle.spec.wheels.length >= 6 ? 3 : 2;
-    }
-    if (this.audio) this.audio.playCash();
-    this._saveProgress(true);
-    if (this.ui) {
-      this.ui.renderGarage();
-      this.ui.toast(`✅ ${sysKey.replace("_", " / ").toUpperCase()} restored to 100%!`);
-    }
+    const labelMap = {
+      engine: "ENGINE BLOCK & FUEL SYSTEM",
+      cooling: "RADIATOR & EXHAUST SYSTEM",
+      drivetrain: "GEARBOX & DRIVETRAIN",
+      suspension: "SUSPENSION & BRAKE SYSTEM",
+      body_lights: "BODYWORK, GLASS & LIGHTS",
+      tires_tracks: "TIRES & TRACK ASSEMBLY"
+    };
+    const niceLabel = labelMap[sysKey] || sysKey.replace("_", " / ").toUpperCase();
+    this.ui.closeModal();
+    this.startTimedWork(`GARAGE REPAIR: ${niceLabel}`, [
+      { label: `Inspecting & stripping worn ${niceLabel.toLowerCase()}...`, dur: 1.4, sfx: "wrench" },
+      { label: `Fitting new OEM parts & torquing to spec...`, dur: 1.8, sfx: "impact" }
+    ], () => {
+      if (this.money < c) return;
+      this.money -= c;
+      const vs = this.vehicle.vState, p = vs.parts || {}, h = vs.health || {};
+      const fixIds = (ids) => { for (const id of ids) if (p[id]) p[id].hp = 100; };
+      if (sysKey === "engine") {
+        fixIds(["airFilter", "fuelRails", "fuelInjectors", "sparkPlugs", "pistons", "crankshaft", "camshaft", "headGasket", "turbocharger"]);
+        vs.burnedOut = false;
+        this.vehicle.hydrolocked = false;
+        this.vehicle.engineRunning = this.vehicle.ignitionOn;
+        this._resetTankCombatState(false);
+      } else if (sysKey === "cooling") {
+        fixIds(["radiator", "waterPump", "intercooler", "exhaustManifold"]);
+        h.mudClog = 0;
+        this.vehicle.coolantTemp = 82;
+      } else if (sysKey === "drivetrain") {
+        fixIds(["flywheel", "clutchPack", "gearboxGears", "transferCase", "driveshaft"]);
+      } else if (sysKey === "suspension") {
+        fixIds(["shockFL", "shockFR", "shockRL", "shockRR", "tieRods", "wheelHubs", "brakePads", "brakeSystem"]);
+        h.tieRodBias = 0;
+      } else if (sysKey === "body_lights") {
+        h.body = 100; h.glass = 100; h.headlightL = 100; h.headlightR = 100;
+        h.taillightL = 100; h.taillightR = 100; h.lightbar = 100;
+        this._resetEraCharges();
+      } else if (sysKey === "tires_tracks") {
+        h.tires = 100; h.trackL = 100; h.trackR = 100; this._trkAlreadySnapped = {};
+        if (vs.blownTires) { for (let i = 0; i < vs.blownTires.length; i++) { vs.blownTires[i] = false; vs.tiresHP[i] = 100; } }
+        vs.spareTires = this.vehicle.spec.wheels.length >= 6 ? 3 : 2;
+      }
+      if (this.audio) this.audio.playCash();
+      this._saveProgress(true);
+      if (this.ui) {
+        this.ui.toast(`✅ ${niceLabel} restored to 100%!`);
+      }
+    });
   },
 
   garageRefuel(cost) {
@@ -2613,8 +2628,16 @@ Object.assign(KK.Game.prototype, {
     this._saveProgress(true);
   },
 
+  canControlWorldSettings() {
+    return !this.network || this.network.mode === "offline" || !!this.network.isHost;
+  },
+
   setWaypoint(gx, gz, label, trackMechaId = null) { this.waypoint = { x: gx, z: gz, label, trackMechaId }; this.ui.toast(trackMechaId ? ("📡 LIVE GPS TRACKING: " + label) : ("GPS Waypoint set: " + label)); },
   setServerEnv(patch) {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can change weather or time in multiplayer!", true);
+      return;
+    }
     if (patch && patch.weather === "hurricane") {
       const ab = this.boats ? this.boats.activeBoat : null;
       const px = ab ? ab.gx : (this.onFoot ? this.playerFoot.x : this.vehicle.pos.x);
@@ -2624,7 +2647,13 @@ Object.assign(KK.Game.prototype, {
         return;
       }
     } this.weather.setEnvironment(patch.timeOfDay, patch.weather, patch.timeScale); this.network.send(Object.assign({ type: "env_control" }, patch)); if (this.ui.activeModal === "env") this.ui.renderEnvControls(); },
-  repairAllBridgesLAN() { this.world.repairAllBridges(); this.network.send({ type: "bridge_repair", bridgeId: "__ALL__" }); this.ui.toast("Rebuilt all broken bridges across Krasno-Kamenka!"); },
+  repairAllBridgesLAN() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can rebuild world bridges in multiplayer!", true);
+      return;
+    }
+    this.world.repairAllBridges(); this.network.send({ type: "bridge_repair", bridgeId: "__ALL__" }); this.ui.toast("Rebuilt all broken bridges across Krasno-Kamenka!");
+  },
 
   claimLandmarkCash(lm) {
     if (!lm || this.claimedLandmarks[lm.id]) return;
@@ -2719,7 +2748,7 @@ Object.assign(KK.Game.prototype, {
     } else if (p === "med") {
       KK.LOW_END_LOD = false;
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
-      this._shadowStride = 5;
+      this._shadowStride = 2;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
@@ -2729,9 +2758,9 @@ Object.assign(KK.Game.prototype, {
     } else {
       KK.LOW_END_LOD = false;
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
-      this._shadowStride = 4;
+      this._shadowStride = 1;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
-        this.weather.sunLight.shadow.mapSize.set(1024, 1024);
+        this.weather.sunLight.shadow.mapSize.set(2048, 2048);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
       }
       KK.CHUNK_RADIUS = 3;
@@ -2798,6 +2827,10 @@ Object.assign(KK.Game.prototype, {
   },
 
   spawnTornadoNow() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can summon tornadoes in multiplayer!", true);
+      return;
+    }
     const allP = this.hazards._collectAllPlayers(this.vehicle, this.network);
     const victim = allP[Math.floor(Math.random() * allP.length)];
     const ang = Math.random() * Math.PI * 2;
@@ -2812,8 +2845,24 @@ Object.assign(KK.Game.prototype, {
   },
 
   triggerAvalancheNow() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can trigger avalanches in multiplayer!", true);
+      return;
+    }
     this.hazards.triggerAvalancheNear(this.vehicle.pos.x, this.vehicle.pos.z, this.ui, this.audio, true);
     this.ui.closeModal();
+  },
+
+  summonMorozWraithNow() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can summon cryptids in multiplayer!", true);
+      return;
+    }
+    if (this.cryptids && this.cryptids.summonMorozNear) {
+      const p = (this.onFoot && this.playerFoot) ? this.playerFoot : this.vehicle.pos;
+      this.cryptids.summonMorozNear(p.x, p.z, this.audio, this.ui);
+      if (this.ui) this.ui.closeModal();
+    }
   },
 
   // Zero-GC active cryptid threat cache for Town NPCs & AI Traffic panic reactions

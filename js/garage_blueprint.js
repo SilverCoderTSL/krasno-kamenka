@@ -97,6 +97,17 @@ KK.GarageBlueprint = {
       this._xrayScene.add(newRig.root);
       this._xrayRig = newRig;
       this._xrayMeshes = Array.isArray(newRig.xrayMeshes) ? newRig.xrayMeshes.slice() : [];
+      if (this._xrayPins && this._xrayPins.length > 0) {
+        const byMod = {};
+        for (const m of this._xrayMeshes) {
+          if (m && m.userData && m.userData.xrayModId && !byMod[m.userData.xrayModId]) {
+            byMod[m.userData.xrayModId] = m;
+          }
+        }
+        for (const pin of this._xrayPins) {
+          if (pin.modId && byMod[pin.modId]) pin.mesh = byMod[pin.modId];
+        }
+      }
     } else {
       if (this._xrayRig.applyUpgrades) this._xrayRig.applyUpgrades(vs);
       if (vs.tuning) {
@@ -136,6 +147,13 @@ KK.GarageBlueprint = {
         window.__GAME__._disposeObject3D(this._xrayRig.root);
       }
       this._xrayRig = null;
+    }
+    if (this._xrayScene && Array.isArray(this._xrayStageExtras)) {
+      for (const obj of this._xrayStageExtras) {
+        this._xrayScene.remove(obj);
+        if (window.__GAME__ && window.__GAME__._disposeObject3D) window.__GAME__._disposeObject3D(obj);
+      }
+      this._xrayStageExtras = [];
     }
     this._xrayMeshes = [];
     this._xrayPins = [];
@@ -191,6 +209,7 @@ KK.GarageBlueprint = {
     const ringMesh = new THREE.Mesh(ringGeo, ringMat);
     ringMesh.position.y = 0.005;
     scene.add(ringMesh);
+    this._xrayStageExtras = [grid, ringMesh];
 
     // Build the REAL vehicle rig with full built-in 3D X-Ray internals AND live engineBay!
     const rig = KK.VehicleBuilder.buildVehicle(vs.vehicleId, vs, false, false);
@@ -314,9 +333,12 @@ KK.GarageBlueprint = {
           this._xrayHoveredMod = modId;
           cv.style.cursor = "pointer";
           if (tip && modId) {
-            const hp = getModHp(modId);
+            const liveVs = (window.__GAME__ && window.__GAME__.vehicle && window.__GAME__.vehicle.vState) || vs;
+            const liveHp = (liveVs && liveVs.health && typeof liveVs.health[modId] === "number")
+              ? Math.round(liveVs.health[modId])
+              : getModHp(modId);
             tip.style.display = "block";
-            tip.innerHTML = `<b style="color:#00f5ff;">${modLabels[modId] || modId}</b> • <span style="color:${this._hpColor(hp)};font-weight:800;">${hp}% HP</span> <span class="muted">• Click to Inspect</span>`;
+            tip.innerHTML = `<b style="color:#00f5ff;">${modLabels[modId] || modId}</b> • <span style="color:${this._hpColor(liveHp)};font-weight:800;">${liveHp}% HP</span> <span class="muted">• Click to Inspect</span>`;
           }
         } else {
           this._xrayHovered = null;
@@ -403,8 +425,8 @@ KK.GarageBlueprint = {
       renderer.render(scene, cam);
 
       // Project real 3D X-Ray part world positions into crisp 2D holographic callout pins!
-      if (this._xrayPins.length > 0 && pinLayer) {
-        rig.root.updateMatrixWorld(true);
+      if (this._xrayPins.length > 0 && pinLayer && this._xrayRig && this._xrayRig.root) {
+        this._xrayRig.root.updateMatrixWorld(true);
         for (let i = 0; i < this._xrayPins.length; i++) {
           const pin = this._xrayPins[i];
           pin.mesh.getWorldPosition(tmpV);

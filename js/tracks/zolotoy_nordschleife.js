@@ -5,6 +5,7 @@
 KK.TrackRegistry.register({
   id: "zolotoy_nordschleife",
   name: "Zolotoy Nordschleife (20.8 km Savanna Ring)",
+  shortTitle: "ZOLOTOY RING",
   cx: -74400,
   cz: 54000,
   rx: 2723,

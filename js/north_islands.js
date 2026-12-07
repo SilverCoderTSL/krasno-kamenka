@@ -25,6 +25,12 @@ KK.NorthIslandsManager = class NorthIslandsManager {
     this.timers = { borehole: 0, uvb76: 0, radTick: 0, radToast: 0, houndSnarl: 0, packToast: 0 };
     this._signCache = {};
 
+    if (this.world && this.world.registerStructureFlattenZone) {
+      this.world.registerStructureFlattenZone(-62200, -64200, 44, 130); // Syndicate Black Site
+      this.world.registerStructureFlattenZone( 69800, -69200, 40, 120); // Anomaly Crater
+      this.world.registerStructureFlattenZone( 64800, -69400, 42, 125); // Smuggler Stronghold
+      if (this.world._rebuildFlattenGrid) this.world._rebuildFlattenGrid();
+    }
     this._initMaterials();
     this._buildSuperdeepBorehole();
     this._buildFrozenEkranoplan();
@@ -34,6 +40,9 @@ KK.NorthIslandsManager = class NorthIslandsManager {
     this._buildAnomalyCrater();
     this._buildLiquidatorConvoy();
     this._buildSmugglerStrongholdAndHounds();
+    if (this.world && this.world._buildBuildingSpatialGrid) {
+      this.world._buildBuildingSpatialGrid();
+    }
   }
 
   _initMaterials() {
@@ -802,8 +811,8 @@ KK.NorthIslandsManager = class NorthIslandsManager {
       h.alive = false;
       if (h.kind === "turret") {
         h.mesh.visible = false;
-        if (audio && audio.playExplosion) audio.playExplosion(0.9);
-        if (particles && particles.emitExplosion) particles.emitExplosion(h.gx, h.gy + 1.5, h.gz, 1.1);
+        if (audio && audio.playCrash) audio.playCrash(0.95);
+        if (particles && particles.emitCrashBurst) particles.emitCrashBurst(h.gx, h.gy + 1.5, h.gz, 1.35, "volcanic", "clear");
       } else {
         h.mesh.rotation.x = Math.PI * 0.5;
         h.mesh.position.y = h.gy + 0.25;
@@ -1079,9 +1088,9 @@ KK.NorthIslandsManager = class NorthIslandsManager {
       const gh = this._h(rk.x, rk.z);
       const dP = Math.hypot(rk.x - px, rk.y - (py + 1.0), rk.z - pz);
       if (rk.life <= 0 || rk.y <= gh + 0.3 || dP < 3.6) {
-        if (audio && audio.playExplosion) audio.playExplosion(1.0);
-        if (game && game.particles && game.particles.emitExplosion) {
-          game.particles.emitExplosion(rk.x, Math.max(gh + 0.5, rk.y), rk.z, 1.35);
+        if (audio && audio.playCrash) audio.playCrash(1.0);
+        if (game && game.particles && game.particles.emitCrashBurst) {
+          game.particles.emitCrashBurst(rk.x, Math.max(gh + 0.5, rk.y), rk.z, 1.55, "volcanic", "clear");
         }
         if (dP < 12.0) {
           if (game) game.cameraShake = Math.max(game.cameraShake || 0, 1.15);

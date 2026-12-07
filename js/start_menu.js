@@ -20,6 +20,9 @@ KK.StartMenu = class StartMenu {
     this._mapLastX = 0;
     this._mapLastY = 0;
     this.selectedVehicleId = game.activeVehicleId || "uaz452";
+    this.garageSearch = "";
+    this.garageCategory = "all";
+    this.favoriteVehicles = this._loadFavoriteVehicles();
     this.animT = 0;
     this._raf = null;
     this._faceDataUrlCache = {};
@@ -981,26 +984,33 @@ KK.StartMenu = class StartMenu {
       this._mapLastY = e.clientY;
       cv.style.cursor = "grabbing";
     });
-    window.addEventListener("mousemove", (e) => {
-      if (!this._mapDragging) return;
-      const dx = e.clientX - this._mapLastX;
-      const dy = e.clientY - this._mapLastY;
-      if (Math.hypot(dx, dy) > 3) this._mapDragMoved = true;
-      this._mapLastX = e.clientX;
-      this._mapLastY = e.clientY;
-      const rect = cv.getBoundingClientRect();
-      const spanX = 196000 / this.mapZoom;
-      const spanZ = (spanX * cv.height) / cv.width;
-      this.mapPanX -= (dx / rect.width) * spanX;
-      this.mapPanZ -= (dy / rect.height) * spanZ;
-      this._drawSpawnMap();
-    });
-    window.addEventListener("mouseup", () => {
-      if (this._mapDragging) {
-        this._mapDragging = false;
-        cv.style.cursor = "grab";
-      }
-    });
+    if (!this._spawnMapWinBound) {
+      this._spawnMapWinBound = true;
+      window.addEventListener("mousemove", (e) => {
+        if (!this._mapDragging) return;
+        const liveCv = document.getElementById("sm-spawn-map-canvas");
+        if (!liveCv) { this._mapDragging = false; return; }
+        const dx = e.clientX - this._mapLastX;
+        const dy = e.clientY - this._mapLastY;
+        if (Math.hypot(dx, dy) > 3) this._mapDragMoved = true;
+        this._mapLastX = e.clientX;
+        this._mapLastY = e.clientY;
+        const rect = liveCv.getBoundingClientRect();
+        if (!rect.width) return;
+        const spanX = 196000 / this.mapZoom;
+        const spanZ = (spanX * liveCv.height) / liveCv.width;
+        this.mapPanX -= (dx / rect.width) * spanX;
+        this.mapPanZ -= (dy / rect.height) * spanZ;
+        this._drawSpawnMap();
+      });
+      window.addEventListener("mouseup", () => {
+        if (this._mapDragging) {
+          this._mapDragging = false;
+          const liveCv = document.getElementById("sm-spawn-map-canvas");
+          if (liveCv) liveCv.style.cursor = "grab";
+        }
+      });
+    }
 
     cv.addEventListener("click", (e) => {
       if (this._mapDragMoved) return;
@@ -1027,6 +1037,45 @@ KK.StartMenu = class StartMenu {
     });
   }
 
+  _loadFavoriteVehicles() {
+    try {
+      const raw = localStorage.getItem("kk_fav_vehicles_v1");
+      if (raw) {
+        const arr = JSON.parse(raw);
+        if (Array.isArray(arr)) {
+          const map = {};
+          for (const id of arr) if (typeof id === "string") map[id] = true;
+          return map;
+        }
+      }
+    } catch (_) {}
+    return {};
+  }
+
+  _saveFavoriteVehicles() {
+    try {
+      localStorage.setItem("kk_fav_vehicles_v1", JSON.stringify(Object.keys(this.favoriteVehicles).filter((k) => this.favoriteVehicles[k])));
+    } catch (_) {}
+  }
+
+  toggleFavoriteVehicle(vid, ev) {
+    if (ev && ev.stopPropagation) ev.stopPropagation();
+    if (!vid) return;
+    if (this.favoriteVehicles[vid]) delete this.favoriteVehicles[vid];
+    else this.favoriteVehicles[vid] = true;
+    this._saveFavoriteVehicles();
+    this.renderTab();
+  }
+
+  _classifyStartVehicle(v) {
+    if (!v) return "offroad";
+    const hay = `${v.category || ""} ${v.name || ""} ${v.desc || ""}`.toLowerCase();
+    if (v.isTracked || /tank|apc|btr|military|missile|anti-air|sam|armored|spaa|howitzer|flak/.test(hay)) return "military";
+    if ((v.massKg || 0) >= 5000 || /truck|haul|heavy|8x8|6x6|tractor|bus|semi/.test(hay)) return "heavy";
+    if (/supercar|hypercar|sport|gt3|rally|sedan|coupe|drift|race|muscle|jdm|track|v12|v10/.test(hay)) return "street";
+    return "offroad";
+  }
+
   renderTab() {
     const body = document.getElementById("sm-tab-body");
     const shell = document.querySelector(".start-menu-shell");
@@ -1051,20 +1100,51 @@ KK.StartMenu = class StartMenu {
     // =========================================================================
     if (this.activeTab === "deploy") {
       if (this.deployStep === "rig") {
-        const rigChips = ownedIds.map((vid) => {
+        const searchQ = (this.garageSearch || "").trim().toLowerCase();
+        const cat = this.garageCategory || "all";
+        const favCount = ownedIds.filter((id) => !!this.favoriteVehicles[id]).length;
+
+        const filteredIds = ownedIds.filter((vid) => {
+          const v = KK.VEHICLES[vid];
+          if (!v) return false;
+          if (cat === "fav" && !this.favoriteVehicles[vid]) return false;
+          if (cat !== "all" && cat !== "fav" && this._classifyStartVehicle(v) !== cat) return false;
+          if (searchQ) {
+            const hay = `${v.name} ${v.category || ""} ${v.brand || ""}`.toLowerCase();
+            if (!hay.includes(searchQ)) return false;
+          }
+          return true;
+        });
+
+        filteredIds.sort((a, b) => {
+          const fa = this.favoriteVehicles[a] ? 1 : 0;
+          const fb = this.favoriteVehicles[b] ? 1 : 0;
+          if (fa !== fb) return fb - fa;
+          const va = KK.VEHICLES[a], vb = KK.VEHICLES[b];
+          return (va ? va.name : a).localeCompare(vb ? vb.name : b);
+        });
+
+        const rigChips = filteredIds.length > 0 ? filteredIds.map((vid) => {
           const v = KK.VEHICLES[vid];
           if (!v) return "";
           const sel = vid === this.selectedVehicleId;
+          const isFav = !!this.favoriteVehicles[vid];
           const badge = v.devOnly
             ? `<span class="sm-secret-tag" style="background:#d62828;">DEV</span>`
             : (v.secretUnlock ? `<span class="sm-secret-tag">CLASSIFIED</span>` : "");
-          return `<div class="sm-rig-chip ${sel ? "selected" : ""}" data-vid="${vid}" onclick="window.__GAME__.startMenu.selectStartRig('${vid}')">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;">
-              <b>${v.name}</b>${badge}
+          return `<div class="sm-rig-chip ${sel ? "selected" : ""} ${isFav ? "favorited" : ""}" data-vid="${vid}" onclick="window.__GAME__.startMenu.selectStartRig('${vid}')">
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+              <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${v.name}</b>
+              <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+                ${badge}
+                <button class="sm-fav-btn ${isFav ? "active" : ""}" title="${isFav ? "Remove from Favorites" : "Pin to Favorites"}" onclick="window.__GAME__.startMenu.toggleFavoriteVehicle('${vid}', event)">${isFav ? "★" : "☆"}</button>
+              </div>
             </div>
-            <div class="small muted">${v.category}</div>
+            <div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${v.category}</div>
           </div>`;
-        }).join("");
+        }).join("") : `<div class="small muted" style="grid-column:1/-1;text-align:center;padding:18px 8px;">No vehicles match this filter. Try clearing search or switching category.</div>`;
+
+        const catChip = (cid, lbl) => `<button class="sm-cat-chip ${cat === cid ? "active" : ""}" onclick="window.__GAME__.startMenu.garageCategory='${cid}'; window.__GAME__.startMenu.renderTab();">${lbl}</button>`;
 
         body.innerHTML = `
           <div class="sm-section-card">
@@ -1087,7 +1167,19 @@ KK.StartMenu = class StartMenu {
           </div>
 
           <div class="sm-section-card" style="margin-top:10px;">
-            <label class="sm-lbl">YOUR FLEET (${ownedIds.length} OWNED • CLICK TO INSPECT IN 3D)</label>
+            <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
+              <label class="sm-lbl" style="margin:0;">YOUR FLEET (${filteredIds.length}/${ownedIds.length} OWNED)</label>
+              <input id="sm-garage-search" class="sm-input sm-garage-search" type="text" placeholder="Search cars..." value="${(this.garageSearch || "").replace(/"/g, "&quot;")}"
+                oninput="window.__GAME__.startMenu.garageSearch=this.value; window.__GAME__.startMenu.renderTab(); const el=document.getElementById('sm-garage-search'); if(el){el.focus(); el.setSelectionRange(el.value.length, el.value.length);}" />
+            </div>
+            <div class="sm-cat-bar">
+              ${catChip("all", "ALL")}
+              ${catChip("fav", `★ FAVS${favCount > 0 ? " (" + favCount + ")" : ""}`)}
+              ${catChip("offroad", "4×4")}
+              ${catChip("street", "STREET")}
+              ${catChip("heavy", "HEAVY")}
+              ${catChip("military", "MILITARY")}
+            </div>
             <div class="sm-rig-grid">${rigChips}</div>
           </div>
 
@@ -1178,11 +1270,26 @@ KK.StartMenu = class StartMenu {
             }).join("")}
           </div>
 
+          <label class="sm-lbl">HEADWEAR</label>
+          <div class="sm-chip-wrap">
+            ${[
+              { id: "none", name: "None" },
+              { id: "ushanka", name: "Ushanka" },
+              { id: "cap", name: "Cap" },
+              { id: "beanie", name: "Beanie" }
+            ].map((ht) => {
+              const curHat = p.hatStyle || "none";
+              const act = (curHat === ht.id);
+              return `<button class="btn small ${act ? "primary" : ""}" onclick="window.__GAME__.startMenu.updateCharField('hatStyle','${ht.id}',true)">${ht.name}</button>`;
+            }).join("")}
+          </div>
+
           <label class="sm-lbl">PALETTE</label>
           <div class="sm-color-row">
             <label class="sm-color-pill"><span>Shirt</span><input type="color" value="${p.shirtColor || "#d96b27"}" oninput="window.__GAME__.startMenu.updateCharField('shirtColor',this.value,false)" /></label>
             <label class="sm-color-pill"><span>Pants</span><input type="color" value="${p.pantsColor || "#24303c"}" oninput="window.__GAME__.startMenu.updateCharField('pantsColor',this.value,false)" /></label>
             <label class="sm-color-pill"><span>Hair</span><input type="color" value="${p.hairColor || "#2a1d15"}" oninput="window.__GAME__.startMenu.updateCharField('hairColor',this.value,false)" /></label>
+            <label class="sm-color-pill"><span>Hat</span><input type="color" value="${p.hatColor || "#2a313b"}" oninput="window.__GAME__.startMenu.updateCharField('hatColor',this.value,false)" /></label>
             <label class="sm-color-pill"><span>Skin</span><input type="color" value="${p.skinColor || "#e6b89c"}" onchange="window.__GAME__.startMenu.updateCharField('skinColor',this.value,true)" /></label>
           </div>
 
@@ -1211,6 +1318,7 @@ KK.StartMenu = class StartMenu {
       const p = g.characterProfile || KK.DEFAULT_CHARACTER;
       const thumbUrl = this._getFaceThumbUrl(p.faceId || "m_stoic", p.skinColor || "#e6b89c");
       const curCs = ((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER").replace(/"/g, "&quot;");
+      const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
       body.innerHTML = `
         <div class="sm-universe-banner">
           <img class="sm-universe-avatar-icon" src="${thumbUrl}" alt="Avatar" />
@@ -1236,6 +1344,20 @@ KK.StartMenu = class StartMenu {
           <div class="btn-row" style="margin-top:10px;">
             <button class="btn primary small" onclick="window.__GAME__.startMenu.continueAsFreelancer()">SAVE CALLSIGN &amp; DEPLOY ▶</button>
           </div>
+        </div>
+        <div class="sm-acc-box" style="margin-top:10px;border-color:${isDev ? 'rgba(45,224,139,0.55)' : 'rgba(245,158,11,0.4)'};">
+          <label class="sm-lbl" style="color:${isDev ? '#2de08b' : '#f59e0b'};">🔑 DEVELOPER ACCESS CODE ${isDev ? "— VERIFIED ✓" : ""}</label>
+          ${isDev ? `
+            <div class="small muted" style="margin-bottom:8px;">Dev vehicles, F-205E &amp; Zolotoy MG-3 are unlocked in your fleet.</div>
+            <div class="btn-row">
+              <button class="btn accent small" onclick="window.__GAME__.grantDevTestFunds()">+$2M TEST FUNDS</button>
+              <button class="btn warn small" onclick="window.__GAME__.revokeDevAccess()">🔒 LOCK DEV MODE</button>
+            </div>` : `
+            <div style="display:flex;gap:6px;margin-top:4px;">
+              <input id="sm-dev-code" class="sm-input" type="password" placeholder="Enter dev access code..." onkeydown="if(event.key==='Enter') window.__GAME__.submitDevAccessCode('sm-dev-code','sm-dev-msg')" />
+              <button class="btn primary small" style="white-space:nowrap;" onclick="window.__GAME__.submitDevAccessCode('sm-dev-code','sm-dev-msg')">VERIFY</button>
+            </div>
+            <div id="sm-dev-msg" class="small" style="margin-top:5px;min-height:14px;"></div>`}
         </div>`;
       return;
     }

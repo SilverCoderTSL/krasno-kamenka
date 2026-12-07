@@ -1091,17 +1091,17 @@ Object.assign(KK.World.prototype, {
     }
   },
 
-  updateZolotoyCity(dt, vehicle, audio, hornActive = false, isNight = false) {
+  updateZolotoyCity(dt, vehicle, audio, hornActive = false, isNight = false, focusGx = null, focusGz = null, airborne = false) {
     this._hasDedicatedZolotoyCaller = true;
-    this._stepZolotoyCity(dt, vehicle, audio, hornActive, isNight);
+    this._stepZolotoyCity(dt, vehicle, audio, hornActive, isNight, focusGx, focusGz, airborne);
   },
 
   updateTram(dt, vehicle, audio) {
     if (this._hasDedicatedZolotoyCaller) return;
-    this._stepZolotoyCity(dt, vehicle, audio, false, false);
+    this._stepZolotoyCity(dt, vehicle, audio, false, false, null, null, false);
   },
 
-  _stepZolotoyCity(dt, vehicle, audio, hornActive = false, isNight = false) {
+  _stepZolotoyCity(dt, vehicle, audio, hornActive = false, isNight = false, focusGx = null, focusGz = null, airborne = false) {
     const tr = this.tramState;
     if (!tr || !tr.cars) return;
     const stepDt = Math.min(Math.max(dt || 0.016, 0.001), 0.05);
@@ -1191,11 +1191,16 @@ Object.assign(KK.World.prototype, {
       KK.ZolotoyAirportBuilder.step(this, stepDt, vehicle, nowS);
     }
 
-    // Skip ALL Zolotoy City AI, metro, pedestrians, 3-car tram, sirens & Burj beacons when > 7.0 km from 4x city!
+    // Skip ALL Zolotoy City AI, metro, pedestrians, 3-car tram, sirens & Burj beacons when > 8.0 km from city!
     const zcRef = KK.ZOLOTOY_CITY;
-    if (zcRef && Math.hypot(vxP - zcRef.cx, vzP - zcRef.cz) > 7000) return;
+    const fX = (focusGx !== null && focusGx !== undefined) ? focusGx : vxP;
+    const fZ = (focusGz !== null && focusGz !== undefined) ? focusGz : vzP;
+    if (zcRef && Math.hypot(fX - zcRef.cx, fZ - zcRef.cz) > (airborne ? 9500 : 7500)) {
+      if (this.zolotoyCityGroup && this.zolotoyCityGroup.visible) this.zolotoyCityGroup.visible = false;
+      return;
+    }
     if (KK.ZolotoyCityBuilder && KK.ZolotoyCityBuilder.stepExtras) {
-      KK.ZolotoyCityBuilder.stepExtras(this, stepDt, vehicle, nowS);
+      KK.ZolotoyCityBuilder.stepExtras(this, stepDt, vehicle, nowS, fX, fZ, airborne);
     }
 
     if (this.citySirenLights && this.citySirenLights.length > 0) {
@@ -1210,9 +1215,20 @@ Object.assign(KK.World.prototype, {
       const nm = this.cityNightMats;
       const targetWin = isNight ? 1.55 : 0.38;
       const targetStrip = isNight ? 1.85 : 0.45;
-      nm.winWarm.emissiveIntensity += (targetWin - nm.winWarm.emissiveIntensity) * Math.min(1, stepDt * 3.0);
-      nm.winCyan.emissiveIntensity += (targetWin - nm.winCyan.emissiveIntensity) * Math.min(1, stepDt * 3.0);
-      nm.burjStrip.emissiveIntensity += (targetStrip - nm.burjStrip.emissiveIntensity) * Math.min(1, stepDt * 3.0);
+      const targetFacade = isNight ? 0.82 : 0.03;
+      const alpha = Math.min(1, stepDt * 3.0);
+      nm.winWarm.emissiveIntensity += (targetWin - nm.winWarm.emissiveIntensity) * alpha;
+      nm.winCyan.emissiveIntensity += (targetWin - nm.winCyan.emissiveIntensity) * alpha;
+      nm.burjStrip.emissiveIntensity += (targetStrip - nm.burjStrip.emissiveIntensity) * alpha;
+      if (nm.shopfront) {
+        const tgtShop = isNight ? 1.15 : 0.35;
+        nm.shopfront.emissiveIntensity += (tgtShop - nm.shopfront.emissiveIntensity) * alpha;
+      }
+      if (nm.facades) {
+        for (let fi = 0; fi < nm.facades.length; fi++) {
+          nm.facades[fi].emissiveIntensity += (targetFacade - nm.facades[fi].emissiveIntensity) * alpha;
+        }
+      }
       nm.lamp.color.setHex(isNight ? 0xfff4c2 : 0xc8c0a2);
       nm.carHL.color.setHex(isNight ? 0xffffff : 0xd0ccc0);
     }

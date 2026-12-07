@@ -98,7 +98,7 @@ KK.Game = class Game {
     this._tmpLookLocal = new THREE.Vector3();
     this._tmpMuzzle = new THREE.Vector3();
     this._tmpBarrelDir = new THREE.Vector3();
-    this._shadowStride = 2;
+    this._shadowStride = 1;
     this._gunRecoilKick = 0;
     this._driveSwayX = 0;
   }
@@ -173,9 +173,9 @@ KK.Game = class Game {
     this._policeSyncAccum = 0;
     this._militiaSirenCd = 0;
     this.playerHp = 100;
-    this.playerArmor = 0;
-    this.playerArmorMax = 100;
-    this.playerArmorTier = null;
+    if (typeof this.playerArmor !== "number" || !Number.isFinite(this.playerArmor)) this.playerArmor = 0;
+    if (typeof this.playerArmorMax !== "number" || !Number.isFinite(this.playerArmorMax)) this.playerArmorMax = 100;
+    if (this.playerArmorTier === undefined) this.playerArmorTier = null;
     this.playerBounty = 0;
     this.playerDead = false;
     this._ragdollState = null;
@@ -204,7 +204,7 @@ KK.Game = class Game {
     this.entities = new KK.EntityManager(this.scene, this.world);
     this.boats = new KK.BoatManager(this.scene, this.world);
     if (this.world) this.world.boatsRef = this.boats;
-    this.ownedBoats = { patrol: false, strela: false, serna: false, zubr: false };
+    this.ownedBoats = this.ownedBoats || { patrol: false, strela: false, serna: false, zubr: false };
     this.activeHarborPort = null;
     this.planes = KK.PlaneManager ? new KK.PlaneManager(this.scene, this.world) : null;
     this.ownedPlanes = this.ownedPlanes || { an2: false, pelikan: false, sokol700: false, su25: false, f15e: false, falke140: false };
@@ -229,7 +229,6 @@ KK.Game = class Game {
     this.savannaMechas = KK.SavannaMechaManager ? new KK.SavannaMechaManager(this.scene, this.world) : null;
     this.aiFortress = KK.AiFortressSystem ? new KK.AiFortressSystem(this.scene, this.world) : null;
     this.northIslands = KK.NorthIslandsManager ? new KK.NorthIslandsManager(this.scene, this.world) : null;
-    if (this.world && this.world.updateGpLeaderboard) this.world.updateGpLeaderboard(this.gpTop5, "RED — WAIT FOR GREEN");
     this.hazards = new KK.HazardManager(this.scene, this.world);
     this.fatApeFarm = new KK.FatApeFarm(this.scene, this.world);
     this.captainSlowBar = new KK.CaptainSlowBar(this.scene, this.world);
@@ -341,6 +340,11 @@ KK.Game = class Game {
     this.gpInGate = false;
     try { this.gpBestLaps = JSON.parse(localStorage.getItem("kk_gp_best_laps_v1") || "{}"); } catch (_) { this.gpBestLaps = {}; }
     try { this.gpTop5 = JSON.parse(localStorage.getItem("kk_gp_leaderboard_v2") || "[]"); if (!Array.isArray(this.gpTop5)) this.gpTop5 = []; } catch (_) { this.gpTop5 = []; }
+    if (this.world && this.world.updateGpLeaderboard && KK.SMOOTH_TARMAC_ZONES) {
+      for (const tz of KK.SMOOTH_TARMAC_ZONES) {
+        if (tz && tz._leaderboard) this.world.updateGpLeaderboard(this.gpTop5, "READY — STAGE ON GRID", tz);
+      }
+    }
     this.gpNextCheckpoint = 0;
     this.gpLastCountdownSec = -1;
     this.gpWasGreen = false;
@@ -395,6 +399,7 @@ KK.Game = class Game {
     this._bindInputs();
     this.ui = new KK.UIManager(this);
     this.startMenu = null;
+    if (this._syncDevFlagshipAccess) this._syncDevFlagshipAccess();
 
     this.network = new KK.LanNetwork({
       onStatus: (txt, online) => {

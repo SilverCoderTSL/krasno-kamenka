@@ -342,6 +342,59 @@ KK.VehiclePhysics = class VehiclePhysics {
     else { applySide("taillightL", 0.9); applySide("taillightR", 0.9); }
   }
 
+  // Directional impact damage: front hits wear radiator/intercooler/headlights;
+  // rear hits wear exhaustManifold/rear shocks/taillights (never front parts!);
+  // side hits wear body & side shocks without damaging the front radiator.
+  _applyDirectionalImpactDamage(dmg, hitDirX, hitDirZ, opts = {}) {
+    if (!dmg || dmg <= 0) return "none";
+    const len = Math.hypot(hitDirX || 0, hitDirZ || 0);
+    const hx = len > 1e-4 ? hitDirX / len : 0;
+    const hz = len > 1e-4 ? hitDirZ / len : 1;
+    const fwd = this._vFwd.set(0, 0, 1).applyQuaternion(this.quat);
+    const rgt = this._vRight.set(1, 0, 0).applyQuaternion(this.quat);
+    const dotFwd = fwd.x * hx + fwd.z * hz;
+    const sideHint = -(rgt.x * hx + rgt.z * hz); // < 0 left, > 0 right
+    const isTracked = !!this.spec.isTracked;
+    const radMult = opts.radMult !== undefined ? opts.radMult : 0.55;
+    const icMult = opts.icMult !== undefined ? opts.icMult : 0.35;
+    const lightMult = opts.lightMult !== undefined ? opts.lightMult : 1.4;
+    const rearMult = opts.rearMult !== undefined ? opts.rearMult : 0.55;
+    const shockMult = opts.shockMult !== undefined ? opts.shockMult : 0;
+    const canDmgLights = (!isTracked || !!opts.allowTrackedLights) && lightMult > 0;
+
+    if (dotFwd > 0.32) {
+      if (radMult > 0) this._wearPart("radiator", dmg * radMult);
+      if (icMult > 0) this._wearPart("intercooler", dmg * icMult);
+      if (shockMult > 0) {
+        if (sideHint < -0.15) this._wearPart("shockFL", dmg * shockMult * 1.2);
+        else if (sideHint > 0.15) this._wearPart("shockFR", dmg * shockMult * 1.2);
+        else { this._wearPart("shockFL", dmg * shockMult); this._wearPart("shockFR", dmg * shockMult); }
+      }
+      if (canDmgLights) this.damageHeadlights(dmg * lightMult, sideHint);
+      return "front";
+    }
+    if (dotFwd < -0.32) {
+      if (rearMult > 0) this._wearPart("exhaustManifold", dmg * rearMult);
+      if (shockMult > 0) {
+        if (sideHint < -0.15) this._wearPart("shockRL", dmg * shockMult * 1.2);
+        else if (sideHint > 0.15) this._wearPart("shockRR", dmg * shockMult * 1.2);
+        else { this._wearPart("shockRL", dmg * shockMult); this._wearPart("shockRR", dmg * shockMult); }
+      }
+      if (canDmgLights) this.damageTaillights(dmg * lightMult, sideHint);
+      return "rear";
+    }
+    // Side impact: wear side shocks and only clip corner lights if angled toward front or rear
+    if (shockMult > 0) {
+      if (sideHint < 0) { this._wearPart("shockFL", dmg * shockMult * 0.65); this._wearPart("shockRL", dmg * shockMult * 0.65); }
+      else { this._wearPart("shockFR", dmg * shockMult * 0.65); this._wearPart("shockRR", dmg * shockMult * 0.65); }
+    }
+    if (canDmgLights) {
+      if (dotFwd > 0.10) this.damageHeadlights(dmg * lightMult * 0.45, sideHint);
+      else if (dotFwd < -0.10) this.damageTaillights(dmg * lightMult * 0.45, sideHint);
+    }
+    return "side";
+  }
+
   step(dt, input, world, weatherGrip, remotePlayersMap, weatherName, cryptidMods) {
     const clampedDt = Math.min(0.04, dt);
     this.distanceMetersFrame = 0;
@@ -713,8 +766,10 @@ KK.VehiclePhysics = class VehiclePhysics {
       if (throttle > 0.85 && this.speedKmh < 5 && this.gear > 0) {
         this._wearPart("clutchPack", 0.16 * dt);
       }
-      if (brake > 0.3 && this.speedKmh > 12) {
-        this._wearPart("brakeSystem", brake * (this.speedKmh / 55) * 0.075 * dt);
+      if ((brake > 0.25 || handbrake) && this.speedKmh > 10) {
+        const heatWear = 1.0 + Math.max(0, (this.brakeHeat || 0) - 0.35) * 2.2;
+        const brkAmt = Math.max(brake, handbrake ? 0.85 : 0);
+        this._wearPart("brakeSystem", brkAmt * (this.speedKmh / 42) * 0.42 * heatWear * dt);
       }
 
       const fuelEff = Math.max(0.75, Math.min(1.25, KK.getPartPerf(vs, "fuelInjectors")));
@@ -1732,10 +1787,13 @@ KK.VehiclePhysics = class VehiclePhysics {
           this.vel.x *= spec.isTracked ? 0.94 : 0.80;
           this.vel.z *= spec.isTracked ? 0.94 : 0.80;
           const treeDmg = Math.min(18, impactSpd * 0.72 * bullShield);
-          this._wearPart("radiator", treeDmg * (spec.isTracked ? 0.15 : 0.45));
-          this._wearPart("intercooler", treeDmg * (spec.isTracked ? 0.15 : 0.30));
+          this._applyDirectionalImpactDamage(treeDmg, -nx, -nz, {
+            radMult: spec.isTracked ? 0.15 : 0.45,
+            icMult: spec.isTracked ? 0.15 : 0.30,
+            lightMult: 1.4,
+            rearMult: spec.isTracked ? 0.15 : 0.45
+          });
           hlth.body = Math.max(0, hlth.body - treeDmg * 0.65);
-          if (!spec.isTracked) this.damageHeadlights(treeDmg * 1.4, (forward.x * nz - forward.z * nx));
           this.emit("tree_break", { treeId: c.id, x: c.x, y: c.y, z: c.z, dirX: this.vel.x, dirZ: this.vel.z });
           this.emit("impact", Math.min(0.95, impactSpd / 16));
           this.emit("crash_burst", { x: c.x, y: c.y + 0.9, z: c.z, strength: 1.0, surface: "gravel" });
@@ -1760,34 +1818,42 @@ KK.VehiclePhysics = class VehiclePhysics {
           if (impactSpd > 3.2 && this.treeHitCooldown <= 0) {
             this.treeHitCooldown = 0.45;
             const isRock = (c.kind === "rock");
-            // High-speed boulder impacts deal REAL damage to radiator, front shocks, tie-rods & body!
+            // High-speed boulder impacts deal REAL directional damage to the impacted end of the vehicle!
             const hitDmg = Math.min(42, (impactSpd - 2.2) * (isRock ? 2.15 : 1.45) * bullShield);
-            this._wearPart("radiator", hitDmg * 0.75);
-            this._wearPart("intercooler", hitDmg * 0.55);
-            if (impactSpd > 8.5) {
+            const hitZone = this._applyDirectionalImpactDamage(hitDmg, -nx, -nz, {
+              radMult: 0.75,
+              icMult: 0.55,
+              lightMult: spec.isTracked ? 0.45 : 1.6,
+              allowTrackedLights: impactSpd > 14.0,
+              rearMult: 0.65,
+              shockMult: impactSpd > 10.5 ? 0.55 : 0
+            });
+            if (impactSpd > 8.5 && (hitZone === "front" || impactSpd > 13.5)) {
               const prevGl = hlth.glass !== undefined ? hlth.glass : 100;
-              hlth.glass = Math.max(0, prevGl - hitDmg * 1.45);
+              hlth.glass = Math.max(0, prevGl - hitDmg * (hitZone === "front" ? 1.45 : 0.65));
               if (!this.spec.isTracked && prevGl >= 55 && hlth.glass < 55) this.emit("toast", "💥 WINDSHIELD CRACKED ON IMPACT!");
             }
             if (impactSpd > 10.5) {
-              this._wearPart("shockFL", hitDmg * 0.55);
-              this._wearPart("shockFR", hitDmg * 0.55);
-              this._wearPart("tieRods", hitDmg * (spec.isTracked ? 0.25 : 0.65));
-              if (isRock && !spec.isTracked && Math.random() < 0.45 * bullShield) {
-                hlth.tieRodBias = Math.max(-0.18, Math.min(0.18, hlth.tieRodBias + (Math.random() - 0.5) * 0.08));
+              if (hitZone !== "rear") {
+                this._wearPart("tieRods", hitDmg * (spec.isTracked ? 0.25 : 0.65));
+                if (isRock && !spec.isTracked && Math.random() < 0.45 * bullShield) {
+                  hlth.tieRodBias = Math.max(-0.18, Math.min(0.18, hlth.tieRodBias + (Math.random() - 0.5) * 0.08));
+                }
               }
-              if (isRock && impactSpd > 13.5) {
-                const hitCorner = sideSign >= 0 ? 1 : 0;
-                this._damageTire(hitCorner, hitDmg * 2.2, "boulder");
+              if (isRock && impactSpd > 13.5 && this.wheels.length > 0) {
+                const hitCorner = hitZone === "rear"
+                  ? (sideSign >= 0 ? Math.max(0, this.wheels.length - 1) : Math.max(0, this.wheels.length - 2))
+                  : (sideSign >= 0 ? 1 : 0);
+                this._damageTire(Math.min(this.wheels.length - 1, hitCorner), hitDmg * 2.2, "boulder");
               }
             }
             hlth.body = Math.max(0, hlth.body - hitDmg * 0.95);
-            if (!spec.isTracked || impactSpd > 14.0) this.damageHeadlights(hitDmg * (spec.isTracked ? 0.45 : 1.6), sideSign);
             this.emit("impact", Math.min(1.0, impactSpd / 16));
-            if (this.tutorialSensitiveDmg && impactSpd > 2.8) { this._wearPart("radiator", 16); this.emit("tutorial_first_dmg"); }
+            if (this.tutorialSensitiveDmg && impactSpd > 2.8) { this._wearPart(hitZone === "rear" ? "exhaustManifold" : "radiator", 16); this.emit("tutorial_first_dmg"); }
             this.emit("crash_burst", { x: c.x, y: c.y + 0.6, z: c.z, strength: Math.min(1.5, impactSpd / 11), surface: isRock ? "rock" : "gravel" });
             if (impactSpd > 10.0 && !spec.isTracked) {
-              this.emit("toast", isRock ? `BRUTAL BOULDER SLAM (-${Math.round(hitDmg)}% front-end)!` : "THUD! Hit a tree — hit it >48 km/h to smash through!");
+              const zoneLbl = hitZone === "rear" ? "rear-end" : (hitZone === "side" ? "side" : "front-end");
+              this.emit("toast", isRock ? `BRUTAL BOULDER SLAM (-${Math.round(hitDmg)}% ${zoneLbl})!` : "THUD! Hit a tree — hit it >48 km/h to smash through!");
             }
           }
         }
@@ -1904,8 +1970,13 @@ KK.VehiclePhysics = class VehiclePhysics {
             this.treeHitCooldown = 0.35;
             const bDmg = Math.min(36, Math.max(2.0, (impactSpd - 1.8) * 1.85) * ((upg.bullbar && !(vs.stowedUpgrades && vs.stowedUpgrades.bullbar)) ? 0.45 : 1.0) * tankArmB);
             hlth.body = Math.max(0, hlth.body - bDmg * 0.85);
-            this._wearPart("radiator", bDmg * 0.55);
-            if (!spec.isTracked) this.damageHeadlights(bDmg * 1.4, 0);
+            this._applyDirectionalImpactDamage(bDmg, -nx, -nz, {
+              radMult: 0.55,
+              icMult: 0.30,
+              lightMult: 1.4,
+              rearMult: 0.55,
+              shockMult: impactSpd > 9.0 ? 0.40 : 0
+            });
             this.emit("impact", Math.min(1.0, Math.max(0.28, impactSpd / 13)));
             this.emit("crash_burst", { x: cx, y: this.pos.y + 0.85, z: cz, strength: Math.min(1.65, Math.max(0.55, impactSpd / 10)), surface: "rock" });
           }
@@ -2024,18 +2095,19 @@ KK.VehiclePhysics = class VehiclePhysics {
               const scratchScale = (myTier === 3) ? 0.08 : 0.14;
               const dmg = Math.min(8, impactMag * 0.9 * scratchScale * bullShield);
               hlth.body = Math.max(0, hlth.body - dmg);
-              this._wearPart("radiator", dmg * 0.12);
-              if (!spec.isTracked && impactMag > 12.0) this.damageHeadlights(dmg * 0.8, sideSpin);
+              this._applyDirectionalImpactDamage(dmg, -nx, -nz, {
+                radMult: 0.12, icMult: 0, lightMult: impactMag > 12.0 ? 0.8 : 0, rearMult: 0.12
+              });
             } else if (myTier === 1 && otherTier >= 2) {
-              // Light civilian car crunched by Tank/APC: heavy body, radiator, headlight & tire pinch damage!
+              // Light civilian car crunched by Tank/APC: heavy directional damage!
               const dmg = Math.min(44, impactMag * (otherTier === 3 ? 2.35 : 1.75) * bullShield);
               hlth.body = Math.max(0, hlth.body - dmg);
-              this._wearPart("radiator", dmg * 0.55);
-              this._wearPart("intercooler", dmg * 0.35);
-              this.damageHeadlights(dmg * 2.0, sideSpin);
-              if (impactMag > 8.0) {
+              const carZone = this._applyDirectionalImpactDamage(dmg, -nx, -nz, {
+                radMult: 0.55, icMult: 0.35, lightMult: 2.0, rearMult: 0.65, shockMult: 0.45
+              });
+              if (impactMag > 8.0 && (carZone === "front" || impactMag > 13.0)) {
                 const prevGlR = hlth.glass !== undefined ? hlth.glass : 100;
-                hlth.glass = Math.max(0, prevGlR - dmg * 0.95);
+                hlth.glass = Math.max(0, prevGlR - dmg * (carZone === "front" ? 0.95 : 0.45));
                 if (!this.spec.isTracked && prevGlR >= 55 && hlth.glass < 55) this.emit("toast", "💥 WINDSHIELD SHATTERED BY ARMORED COLLISION!");
               }
               if (impactMag > 6.5 && this.wheels.length > 0) {
@@ -2052,10 +2124,11 @@ KK.VehiclePhysics = class VehiclePhysics {
               const eraRamMult = upg.t72Kontakt5 ? 0.78 : 1.0;
               const dmg = Math.min(28, impactMag * 0.88 * tierDmgMult * sturmBladeMult * eraRamMult);
               hlth.body = Math.max(0, hlth.body - dmg);
-              this._wearPart("radiator", dmg * 0.24);
+              this._applyDirectionalImpactDamage(dmg, -nx, -nz, {
+                radMult: 0.24, icMult: 0, lightMult: 0.85, rearMult: 0.24
+              });
               this._wearPart("gearboxGears", dmg * 0.20);
               if (!spec.isTracked) {
-                this.damageHeadlights(dmg * 0.85, sideSpin);
                 if (otherTier === 3 && impactMag > 8.5 && this.wheels.length > 0) {
                   const isLeftSide = rightDotN >= 0;
                   const wIdx = (dotFwdN < 0.15) ? (isLeftSide ? 0 : 1) : (isLeftSide ? Math.max(0, this.wheels.length - 2) : this.wheels.length - 1);
@@ -2087,8 +2160,9 @@ KK.VehiclePhysics = class VehiclePhysics {
               // Civilian vs Civilian: classic multiplayer metal crunch!
               const dmg = Math.min(20, impactMag * 0.9 * bullShield);
               hlth.body = Math.max(0, hlth.body - dmg);
-              this._wearPart("radiator", dmg * 0.35);
-              this.damageHeadlights(dmg * 1.5, sideSpin);
+              this._applyDirectionalImpactDamage(dmg, -nx, -nz, {
+                radMult: 0.35, icMult: 0.20, lightMult: 1.5, rearMult: 0.45, shockMult: 0.25
+              });
             }
 
             // Send opposing ram impulse straight to your friend's PC over LAN!
@@ -2184,8 +2258,9 @@ KK.VehiclePhysics = class VehiclePhysics {
               const armorScale = (myTier === 3) ? 0.25 : ((myTier === 2) ? 0.55 : 1.35);
               const tDmg = Math.min(34, impactMag * 1.15 * armorScale * bullShield);
               hlth.body = Math.max(0, hlth.body - tDmg);
-              this._wearPart("radiator", tDmg * 0.35);
-              if (!spec.isTracked) this.damageHeadlights(tDmg * 1.4, sideSpinT);
+              this._applyDirectionalImpactDamage(tDmg, -nx, -nz, {
+                radMult: 0.35, icMult: 0.20, lightMult: 1.4, rearMult: 0.45, shockMult: 0.30
+              });
               const hitX = this.pos.x - nx * vehRadT;
               const hitZ = this.pos.z - nz * vehRadT;
               this.emit("impact", Math.min(1.0, impactMag / 13));

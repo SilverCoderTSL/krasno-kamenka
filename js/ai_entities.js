@@ -840,9 +840,9 @@ KK.EntityManager = class EntityManager {
       { vid: "wrx",           col: "#1d4ed8", pers: "racer",    name: "Rally Drifter",        baseSpd: 30.0, maxSpd: 58.0 }, // ~209 km/h
       { vid: "gtr_r35",       col: "#e2e8f0", pers: "racer",    name: "Street Racer GT-R",    baseSpd: 35.0, maxSpd: 68.0 }, // ~245 km/h
       { vid: "nsx_typer",     col: "#dc2626", pers: "racer",    name: "Street Racer NSX",     baseSpd: 34.0, maxSpd: 65.0 }, // ~234 km/h
-      { vid: "ural",          col: "#4d5e4a", pers: "trucker",  name: "Timber Hauler",        baseSpd: 12.0, maxSpd: 25.0 }, // ~90 km/h
-      { vid: "toroferro_v12", col: "#f8fafc", pers: "police_savanna", name: "ZOLOTOY POLICE LAMBO", baseSpd: 26.0, maxSpd: 74.0, savannaOnly: true },
-      { vid: "toroferro_v12", col: "#f8fafc", pers: "police_savanna", name: "ZOLOTOY INTERCEPTOR",  baseSpd: 28.0, maxSpd: 74.0, savannaOnly: true }
+      { vid: "maz537",        col: "#4d5e4a", pers: "trucker",  name: "Timber Hauler",        baseSpd: 12.0, maxSpd: 25.0 }, // ~90 km/h
+      { vid: "toroferro_v12", col: "#f8fafc", pers: "police_savanna", name: "ZOLOTOY POLICE LAMBO", baseSpd: 30.0, maxSpd: 89.0, savannaOnly: true },
+      { vid: "toroferro_v12", col: "#f8fafc", pers: "police_savanna", name: "ZOLOTOY INTERCEPTOR",  baseSpd: 32.0, maxSpd: 89.0, savannaOnly: true }
     ];
     for (let i = 0; i < roster.length; i++) {
       const def = roster[i];
@@ -952,11 +952,21 @@ KK.EntityManager = class EntityManager {
     let mesh = null;
     if (KK.VehicleBuilder && KK.VehicleBuilder.buildHumanAvatar) {
       const jacketCols = ["#2a3439", "#4a3b2c", "#1e3a5f", "#3f3f46", "#5c2b29"];
-      const prof = {
-        skin: "#d6a784",
-        jacket: c.pers === "police_savanna" ? "#0f2e24" : jacketCols[Math.floor(Math.random() * jacketCols.length)],
-        pants: "#1f2429",
-        hat: c.pers === "police_savanna" ? "ushanka" : (Math.random() < 0.4 ? "ushanka" : "none")
+      const isCop = (c.pers === "police_savanna");
+      const prof = isCop ? {
+        skinColor: "#d6a784",
+        shirtColor: "#0e2238",
+        pantsColor: "#0c1522",
+        hatStyle: "police_cap",
+        hatColor: "#0b1a2e",
+        isPoliceUniform: true,
+        policeRegion: "zolotoy"
+      } : {
+        skinColor: "#d6a784",
+        shirtColor: jacketCols[Math.floor(Math.random() * jacketCols.length)],
+        pantsColor: "#1f2429",
+        hatStyle: Math.random() < 0.4 ? "ushanka" : "none",
+        hatColor: "#262b30"
       };
       mesh = KK.VehicleBuilder.buildHumanAvatar("", null, prof, { hideTag: true, isNpc: true });
       if (mesh && mesh.userData && mesh.userData.setEquippedWeapon) {
@@ -1018,8 +1028,8 @@ KK.EntityManager = class EntityManager {
     // Splash damage to player if standing right next to exploding car
     if (game && game.onFoot && !game.playerDead && game.playerFoot) {
       const dp = Math.hypot(game.playerFoot.x - c.gx, game.playerFoot.z - c.gz);
-      if (dp < 7.5 && game.damagePlayerFoot) {
-        game.damagePlayerFoot(Math.round((1.0 - dp / 7.5) * 55), "Exploding Car");
+      if (dp < 7.5 && game.damageLocalPlayer) {
+        game.damageLocalPlayer(Math.round((1.0 - dp / 7.5) * 55), "Exploding Car", null, true);
       }
     }
     if (game) {
@@ -1419,17 +1429,26 @@ KK.EntityManager = class EntityManager {
             if (game.audio && game.audio.playRealisticGunshot) {
               game.audio.playRealisticGunshot(dr.weaponId === "makarov" ? 9 : (dr.weaponId === "toz34" ? 18.5 : 7.62), dToP, dr.weaponId || null);
             }
-            const hitChance = Math.max(0.14, 0.52 - dToP * 0.008) * (game.onFoot ? 1.0 : 0.35);
+            const hitChance = Math.max(0.18, 0.58 - dToP * 0.007) * (game.onFoot ? 1.0 : 0.42);
             if (Math.random() < hitChance) {
-              if (game.onFoot && game.damagePlayerFoot) {
-                game.damagePlayerFoot(dr.dmg, `${c.name} (${dr.weaponName})`);
+              if (game.onFoot && game.damageLocalPlayer) {
+                game.damageLocalPlayer(dr.dmg, `${c.name} (${dr.weaponName})`);
               } else if (vehicle && vehicle.vState && vehicle.vState.health) {
-                vehicle.vState.health.body = Math.max(5, vehicle.vState.health.body - Math.round(dr.dmg * 0.25));
+                vehicle.vState.health.body = Math.max(5, vehicle.vState.health.body - Math.round(dr.dmg * 0.28));
               }
             }
           }
           if (dToP > 130) this._clearNpcCarDriver(c);
         }
+      }
+
+      // Ambient road police immediately react and join active chases whenever player has Wanted Stars!
+      const isPoliceCar = (c.pers === "police_savanna");
+      if (isPoliceCar && game && (game.wantedStars || 0) > 0 && dP < 650 && !c.exploded && !c.isStranded && c.gunReaction !== "combat") {
+        if (c.grudgeTimer < 5.0 && game.ui && dP < 240) {
+          game.ui.toast(`🚨 ${c.name} spotted you and joined the pursuit!`);
+        }
+        c.grudgeTimer = Math.max(c.grudgeTimer || 0, 35.0);
       }
 
       let targetYaw = c.yaw;
@@ -1438,14 +1457,34 @@ KK.EntityManager = class EntityManager {
         : (c.panicTimer > 0 ? (c.maxSpd * 1.18) : (c.racing ? Math.max(46, c.baseSpd * 1.48) : c.baseSpd));
       let braking = (c.gunReaction === "surrender" || c.gunReaction === "combat");
 
-      if (c.grudgeTimer > 0 && dP < 240) {
-        // PREDATOR-SMART INTERCEPT & PIT-MANEUVER AI (Pure-pursuit lead target, brake to pivot, reverse if boxed in!)
+      const maxChaseDist = isPoliceCar ? 560 : 240;
+      if (c.grudgeTimer > 0 && dP < maxChaseDist) {
+        // ELITE PREDICTIVE INTERCEPT & PIT-MANEUVER AI with obstacle-avoidance whiskers!
         const pvx = vehicle ? (vehicle.vel.x || 0) : 0;
         const pvz = vehicle ? (vehicle.vel.z || 0) : 0;
-        const leadT = Math.min(0.85, Math.max(0, (dP - 6) / Math.max(18, c.baseSpd * 1.4)));
-        const aimX = px + pvx * leadT;
-        const aimZ = pz + pvz * leadT;
+        const pSpd = Math.hypot(pvx, pvz);
+        const leadT = Math.min(isPoliceCar ? 1.35 : 0.85, Math.max(0, (dP - 5) / Math.max(22, (c.maxSpd || 40) * 0.95)));
+        let aimX = px + pvx * leadT;
+        let aimZ = pz + pvz * leadT;
+        // Coordinated PIT-flank offset when closing in at high speed so Zolotoy Police clip rear quarters!
+        if (isPoliceCar && dP < 36 && pSpd > 10) {
+          const pnx = -pvz / pSpd, pnz = pvx / pSpd;
+          const flankSide = ((c.id || 0) % 2 === 0) ? 1 : -1;
+          aimX += pnx * flankSide * 2.4 - (pvx / pSpd) * 1.6;
+          aimZ += pnz * flankSide * 2.4 - (pvz / pSpd) * 1.6;
+        }
         targetYaw = Math.atan2(aimX - c.gx, aimZ - c.gz);
+
+        // Building obstacle-avoidance whiskers so high-speed 320 km/h police steer cleanly around structures
+        if (isPoliceCar && this.world && this.world.getBuildingCollision) {
+          const probeD = Math.max(12, Math.min(34, c.curSpd * 0.45));
+          const hitFwd = this.world.getBuildingCollision(c.gx + Math.sin(targetYaw) * probeD, c.gz + Math.cos(targetYaw) * probeD, c.gy + 1.0, 2.2);
+          if (hitFwd) {
+            const hitL = this.world.getBuildingCollision(c.gx + Math.sin(targetYaw + 0.55) * probeD, c.gz + Math.cos(targetYaw + 0.55) * probeD, c.gy + 1.0, 2.2);
+            const hitR = this.world.getBuildingCollision(c.gx + Math.sin(targetYaw - 0.55) * probeD, c.gz + Math.cos(targetYaw - 0.55) * probeD, c.gy + 1.0, 2.2);
+            targetYaw += (!hitL ? 0.65 : (!hitR ? -0.65 : 1.05));
+          }
+        }
 
         let errYaw = targetYaw - c.yaw;
         while (errYaw > Math.PI) errYaw -= Math.PI * 2;
@@ -1454,27 +1493,28 @@ KK.EntityManager = class EntityManager {
 
         if (c.reverseTimer > 0) {
           c.reverseTimer = Math.max(0, c.reverseTimer - dt);
-          desiredSpd = -8.5;
+          desiredSpd = -10.5;
           targetYaw = c.yaw - Math.sign(errYaw || 1) * 0.9;
         } else if (dP < 9.5 && absErr > 1.35) {
-          c.reverseTimer = 0.85;
-          desiredSpd = -8.5;
+          c.reverseTimer = 0.75;
+          desiredSpd = -10.5;
         } else {
-          // STRICT REALISTIC TOP SPEED CAP — Bukhankas stay ~104 km/h, only supercars/Lambos keep up with fast rigs!
           const maxPursuitSpd = c.maxSpd || (c.baseSpd * 1.5);
-          const alignFactor = absErr < 0.30 ? 1.0 : (absErr < 0.85 ? 0.56 : 0.26);
-          desiredSpd = (c.bumpCd > 0.35) ? Math.min(12, maxPursuitSpd * 0.45) : (maxPursuitSpd * alignFactor);
+          const alignFactor = isPoliceCar
+            ? (absErr < 0.35 ? 1.0 : (absErr < 0.95 ? 0.74 : 0.40))
+            : (absErr < 0.30 ? 1.0 : (absErr < 0.85 ? 0.56 : 0.26));
+          desiredSpd = (c.bumpCd > 0.35) ? Math.min(14, maxPursuitSpd * 0.45) : (maxPursuitSpd * alignFactor);
           braking = alignFactor < 0.6;
         }
-        c.curSpd += (desiredSpd - c.curSpd) * Math.min(1, dt * (braking ? 6.5 : 3.8));
+        c.curSpd += (desiredSpd - c.curSpd) * Math.min(1, dt * (braking ? 7.5 : (isPoliceCar ? 5.6 : 3.8)));
         if (c.grudgeTimer <= 0.12) {
           const rBack = this.world._getNearestRoadInto(c.gx, c.gz, this.world._roadOut);
           if (rBack && rBack.seg) { c.seg = rBack.seg; c.segT = 0.5; }
         }
       } else {
-        if (c.grudgeTimer > 0 && dP >= 240) {
+        if (c.grudgeTimer > 0 && dP >= maxChaseDist) {
           c.grudgeTimer = 0;
-          if (game && game.ui) game.ui.toast(`💨 You shook off angry ${c.name}!`);
+          if (game && game.ui) game.ui.toast(`💨 You shook off ${c.name}!`);
         }
         const seg = c.seg;
         const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;

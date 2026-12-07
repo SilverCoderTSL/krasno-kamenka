@@ -279,7 +279,14 @@ Object.assign(KK.Game.prototype, {
       }
       else if (ev.kind === "glass_shatter") {
         this.audio.playGlassShatter();
-        this.ui.toast(`CRACK! ${ev.data.side === "headlightL" ? "Left" : "Right"} headlight shattered!`, true);
+        const s = ev.data && ev.data.side;
+        const label = s === "headlightL" ? "Left headlight"
+          : s === "headlightR" ? "Right headlight"
+          : s === "taillightL" ? "Left taillight"
+          : s === "taillightR" ? "Right taillight"
+          : s === "lightbar" ? "Roof lightbar"
+          : "Light glass";
+        this.ui.toast(`CRACK! ${label} shattered!`, true);
       }
       else if (ev.kind === "tire_blowout") {
         this.audio.playTireBlowout();
@@ -408,24 +415,27 @@ Object.assign(KK.Game.prototype, {
       const ghK = Math.max(seaLK - 0.1, this.world.getTerrainInfo(this.playerFoot.x, this.playerFoot.z, false).height);
       if (this.playerFoot.y <= ghK + 0.14) {
         this.playerFoot.y = ghK + 0.14;
-        if (kr.vy < -3.2) {
-          kr.vy = -kr.vy * 0.34;
+        if (kr.vy < -2.6) {
+          kr.vy = -kr.vy * 0.48; // Bouncier comedic ragdoll impact!
+          kr.spinX += (Math.random() - 0.5) * 6.5;
+          kr.spinZ += (Math.random() - 0.5) * 6.5;
           if (this.audio) this.audio.playImpact(0.28);
         } else {
           kr.vy = 0;
         }
-        const fric = Math.exp(-5.2 * dt);
+        const fric = Math.exp(-3.6 * dt);
         kr.vx *= fric; kr.vz *= fric;
         kr.spinX *= fric; kr.spinZ *= fric;
       }
-      kr.rotX = Math.min(Math.PI * 0.48, kr.rotX + kr.spinX * dt);
+      kr.rotX += kr.spinX * dt;
       kr.rotZ += kr.spinZ * dt;
+      const ragSpd = Math.hypot(kr.vx || 0, kr.vy || 0, kr.vz || 0);
       if (this.localAvatar) {
         this.localAvatar.visible = true;
         this.world.toLocal(this.playerFoot.x, this.playerFoot.y, this.playerFoot.z, this.localAvatar.position);
         this.localAvatar.rotation.set(kr.rotX, this.playerFoot.yaw || 0, kr.rotZ);
         if (this.localAvatar.userData && this.localAvatar.userData.animate) {
-          this.localAvatar.userData.animate(0, false, false, false, false, null, { isDead: true });
+          this.localAvatar.userData.animate(0, false, false, false, false, null, { isDead: true, ragdollSpd: ragSpd });
         }
       }
       if (kr.timer <= 0) {
@@ -585,7 +595,16 @@ Object.assign(KK.Game.prototype, {
         this.playerFoot.repairingTimer > 0,
         isSprinting,
         this.equippedWeaponId,
-        { reloadFrac: locReloadFrac, boltFrac: locBoltFrac, isAiming: this.footAiming, aimPitch: this.footAimPitch, isJumping: this._footJumpY > 0.08 }
+        {
+          dt,
+          reloadFrac: locReloadFrac,
+          boltFrac: locBoltFrac,
+          isAiming: this.footAiming,
+          aimPitch: this.footAimPitch,
+          isJumping: this._footJumpY > 0.08,
+          hasArmor: (this.playerArmor || 0) > 0,
+          armorTier: this.playerArmorTier || null
+        }
       );
     }
 
@@ -649,13 +668,16 @@ Object.assign(KK.Game.prototype, {
     if (shift) {
       this.camPosSmooth.x += shift.dx; this.camPosSmooth.z += shift.dz;
       if (postPlaneNow && postPlaneNow.mesh) this.world.toLocal(postPlaneNow.gx, postPlaneNow.gy, postPlaneNow.gz, postPlaneNow.mesh.position);
+      if (this.renderer && this.renderer.shadowMap && this.renderer.shadowMap.enabled) {
+        this.renderer.shadowMap.needsUpdate = true;
+      }
     }
     const focusVx = postPlaneNow ? postPlaneNow.vx : (ridingPlaneEntry ? ridingPlaneEntry.vx : (activeBoatNow ? activeBoatNow.vx : (this.onFoot ? 0 : this.vehicle.vel.x)));
     const focusVz = postPlaneNow ? postPlaneNow.vz : (ridingPlaneEntry ? ridingPlaneEntry.vz : (activeBoatNow ? activeBoatNow.vz : (this.onFoot ? 0 : this.vehicle.vel.z)));
     const inAviationNow = !!(postPlaneNow || ridingPlaneEntry);
     const desiredFar = inAviationNow ? 14500 : 4800;
-    // Raise camera.near while airborne (1.5m chase / 0.45m cockpit) to increase distant Z-buffer precision ~7x!
-    const desiredNear = inAviationNow ? (this.planeCamMode === 1 ? 0.45 : 1.5) : 0.25;
+    // Raise camera.near while airborne (1.5m chase / 0.45m cockpit) or ground chase (0.38m) to improve Z-buffer precision!
+    const desiredNear = inAviationNow ? (this.planeCamMode === 1 ? 0.45 : 1.5) : (this.camMode === 2 ? 0.22 : 0.38);
     if (Math.abs(this.camera.far - desiredFar) > 100 || Math.abs(this.camera.near - desiredNear) > 0.05) {
       this.camera.near = desiredNear;
       this.camera.far = desiredFar;
@@ -664,7 +686,7 @@ Object.assign(KK.Game.prototype, {
     this.world.updateChunks(focusGx, focusGz, false, focusVx, focusVz, inAviationNow);
     if (this.progression) this.progression.update(dt, focusGx, focusGz);
     if (this.world && this.world.updateMegaBridgeStream) this.world.updateMegaBridgeStream(focusGx, focusGz);
-    if (this.world && this.world.updateZolotoyCity) this.world.updateZolotoyCity(dt, this.vehicle, this.audio, horn, !!(this.weather && this.weather.isNight));
+    if (this.world && this.world.updateZolotoyCity) this.world.updateZolotoyCity(dt, this.vehicle, this.audio, horn, !!(this.weather && this.weather.isNight), focusGx, focusGz, inAviationNow);
     this._updateMegaBridgeGhost(dt);
 
     if (this.vehicle._hitClosedRampFlag) {
@@ -875,32 +897,39 @@ Object.assign(KK.Game.prototype, {
         if (ud.armL) ud.armL.rotation.x = kArc * 0.55;
         if (ud.armR) ud.armR.rotation.x = -kArc * 0.45;
       } else if (this.onFootEmote === "squat") {
-        this.localAvatar.position.y -= 0.40;
-        if (ud.legL) ud.legL.rotation.x = -1.08;
-        if (ud.legR) ud.legR.rotation.x = -1.08;
+        if (ud.pelvis) ud.pelvis.position.y = 0.42;
+        if (ud.legL) ud.legL.rotation.x = -1.12;
+        if (ud.legR) ud.legR.rotation.x = -1.12;
+        if (ud.kneeL) ud.kneeL.rotation.x = 1.15;
+        if (ud.kneeR) ud.kneeR.rotation.x = 1.15;
         if (ud.armL) ud.armL.rotation.x = -0.55;
         if (ud.armR) ud.armR.rotation.x = -0.55;
       } else if (this.onFootEmote === "dance") {
-        // ICONIC MOSCOW MOSCOW (KAZACHOK COSSACK SQUAT-KICK DANCE! ~130 BPM)
-        const beat = tE * 0.56;
+        // SMOOTH COSSACK KAZACHOK SQUAT-KICK DANCE (clean 2.1 Hz beat, articulated knees & folded elbows!)
+        const beat = performance.now() * 0.0064;
         const kick = Math.sin(beat);
+        const lExt = Math.max(0, kick);
+        const rExt = Math.max(0, -kick);
         const hop  = Math.abs(Math.sin(beat));
-        this.localAvatar.position.y -= (0.30 - hop * 0.13);
-        // Alternating clean forward Cossack kicks!
-        if (ud.legL) ud.legL.rotation.x = kick > 0 ? (-0.65 - kick * 0.78) : -0.68;
-        if (ud.legR) ud.legR.rotation.x = kick < 0 ? (-0.65 + kick * 0.78) : -0.68;
-        // Clean folded Cossack arms across the chest, bobbing gently with the hop
-        if (ud.armL) ud.armL.rotation.set(-1.08 + hop * 0.08, 0,  0.42);
-        if (ud.armR) ud.armR.rotation.set(-1.08 + hop * 0.08, 0, -0.42);
-        if (ud.elbowR) ud.elbowR.rotation.set(0, 0, -0.85);
+        if (ud.pelvis) ud.pelvis.position.y = 0.46 + hop * 0.11;
+        // Smooth alternating kicks: kicking leg straightens knee, plant leg bends deeply!
+        if (ud.legL) ud.legL.rotation.x = -0.78 - lExt * 0.58;
+        if (ud.legR) ud.legR.rotation.x = -0.78 - rExt * 0.58;
+        if (ud.kneeL) ud.kneeL.rotation.x = 1.05 * (1.0 - lExt * 0.88);
+        if (ud.kneeR) ud.kneeR.rotation.x = 1.05 * (1.0 - rExt * 0.88);
+        // Clean folded Cossack arms across the chest
+        if (ud.armL) ud.armL.rotation.set(-0.98 + hop * 0.06, 0,  0.34);
+        if (ud.armR) ud.armR.rotation.set(-0.98 + hop * 0.06, 0, -0.34);
+        if (ud.elbowL) ud.elbowL.rotation.set(-0.18, 0,  1.05);
+        if (ud.elbowR) ud.elbowR.rotation.set(-0.18, 0, -1.05);
         if (ud.torsoPiv) {
-          ud.torsoPiv.rotation.x = 0.08 - hop * 0.05;
-          ud.torsoPiv.rotation.y = kick * 0.22;
-          ud.torsoPiv.rotation.z = -kick * 0.08;
+          ud.torsoPiv.rotation.x = 0.06 - hop * 0.04;
+          ud.torsoPiv.rotation.y = kick * 0.16;
+          ud.torsoPiv.rotation.z = -kick * 0.05;
         }
         if (ud.headPiv) {
-          ud.headPiv.rotation.y = -kick * 0.14;
-          ud.headPiv.rotation.x = -0.04 + hop * 0.06;
+          ud.headPiv.rotation.y = -kick * 0.10;
+          ud.headPiv.rotation.x = -0.02 + hop * 0.04;
         }
       } else if (this.onFootEmote === "salute") {
         // Crisp bent-elbow military forehead salute (elbow out to right, hand snaps right to right brow!)
@@ -910,7 +939,11 @@ Object.assign(KK.Game.prototype, {
         if (ud.torsoPiv) ud.torsoPiv.rotation.x = -0.03;
       }
       if (this.onFootEmoteTimer <= 0) {
+        if (ud.pelvis) ud.pelvis.position.y = 0.76;
         if (ud.armL) ud.armL.rotation.set(0, 0, 0);
+        if (ud.elbowL) ud.elbowL.rotation.set(0, 0, 0);
+        if (ud.kneeL) ud.kneeL.rotation.set(0, 0, 0);
+        if (ud.kneeR) ud.kneeR.rotation.set(0, 0, 0);
         if (ud.armR) ud.armR.rotation.set(0, 0, 0);
         if (ud.elbowR) ud.elbowR.rotation.set(0, 0, 0);
         if (ud.legL) ud.legL.rotation.set(0, 0, 0);
@@ -1028,7 +1061,8 @@ Object.assign(KK.Game.prototype, {
         shockFR: this.vehicle.vState.parts.shockFR ? this.vehicle.vState.parts.shockFR.hp : 100,
         shockRL: this.vehicle.vState.parts.shockRL ? this.vehicle.vState.parts.shockRL.hp : 100,
         shockRR: this.vehicle.vState.parts.shockRR ? this.vehicle.vState.parts.shockRR.hp : 100,
-        brakePads: this.vehicle.vState.parts.brakePads ? this.vehicle.vState.parts.brakePads.hp : 100,
+        brakePads: this.vehicle.vState.parts.brakeSystem ? this.vehicle.vState.parts.brakeSystem.hp : 100,
+        brakeSystem: this.vehicle.vState.parts.brakeSystem ? this.vehicle.vState.parts.brakeSystem.hp : 100,
         shocksAvg: (this.vehicle.vState.parts.shockFL.hp + this.vehicle.vState.parts.shockFR.hp + this.vehicle.vState.parts.shockRL.hp + this.vehicle.vState.parts.shockRR.hp) / 4
       }
     });
@@ -1073,15 +1107,18 @@ Object.assign(KK.Game.prototype, {
         this.ui.toast(`THUD! Rolled over a ${animalName} at ${Math.round(hitKmh)} km/h (Armor held!)`);
       } else {
         const dmg = Math.min(38, hitKmh * 0.42 * (this.vehicle.vState.upgrades.bullbar ? 0.35 : 1.0));
-        this.vehicle.vState.parts.radiator.hp = Math.max(0, this.vehicle.vState.parts.radiator.hp - dmg);
-        this.vehicle.vState.parts.intercooler.hp = Math.max(0, this.vehicle.vState.parts.intercooler.hp - dmg * 0.6);
+        const hx = (dgx !== undefined ? dgx - this.vehicle.pos.x : 0);
+        const hz = (dgz !== undefined ? dgz - this.vehicle.pos.z : 1);
+        const zone = this.vehicle._applyDirectionalImpactDamage(dmg, hx, hz, {
+          radMult: 1.0, icMult: 0.6, lightMult: 1.6, rearMult: 0.65
+        });
         this.vehicle.vState.health.body = Math.max(0, this.vehicle.vState.health.body - dmg * 0.7);
-        this.vehicle.damageHeadlights(dmg * 1.6, 0);
         this.vehicle.peakGForce = Math.max(this.vehicle.peakGForce, 2.8);
         if (this.vehicle.cargoCount > 0) this.vehicle.cargoIntegrity = Math.max(0, this.vehicle.cargoIntegrity - dmg * 0.4);
         this.particles.emitCrashBurst(this.vehicle.pos.x, this.vehicle.pos.y, this.vehicle.pos.z, 0.85, "gravel", this.weather.weather);
         this.audio.playImpact(0.9);
-        this.ui.toast(`SMASH!! You hit a ${animalName} at ${Math.round(hitKmh)} km/h! Radiator -${Math.round(dmg)}%!`, true);
+        const zoneMsg = zone === "rear" ? `Rear end -${Math.round(dmg)}%!` : (zone === "side" ? `Side panel -${Math.round(dmg)}%!` : `Radiator -${Math.round(dmg)}%!`);
+        this.ui.toast(`SMASH!! You hit a ${animalName} at ${Math.round(hitKmh)} km/h! ${zoneMsg}`, true);
       }
     }, { x: this.cryptids.sirenhead.gx, z: this.cryptids.sirenhead.gz }, activeBoatNow ? { x: activeBoatNow.gx, z: activeBoatNow.gz } : null, !!(postPlaneNow && (postPlaneNow.agl || 0) > 85));
 
@@ -1093,7 +1130,9 @@ Object.assign(KK.Game.prototype, {
       windX: hEff ? (hEff.windX || 0) : 0,
       windZ: hEff ? (hEff.windZ || 0) : 0,
       airborne: inAviationNow,
-      agl: postPlaneNow ? (postPlaneNow.agl || 0) : (ridingPlaneEntry ? Math.max(0, (ridingPlaneEntry.gy || 0) - (KK.SEA_LEVEL || -32)) : 0)
+      agl: postPlaneNow ? (postPlaneNow.agl || 0) : (ridingPlaneEntry ? Math.max(0, (ridingPlaneEntry.gy || 0) - (KK.SEA_LEVEL || -32)) : 0),
+      originX: this.world ? (this.world.originX || 0) : 0,
+      originZ: this.world ? (this.world.originZ || 0) : 0
     };
     this.weather.update(dt, focusLocal, this.audio, stormMods);
     this.hazards.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.boats);
@@ -1842,14 +1881,28 @@ Object.assign(KK.Game.prototype, {
     }
     const lPos = activePlaneNow ? { x: activePlaneNow.gx, y: activePlaneNow.gy, z: activePlaneNow.gz } : (this.onFoot ? { x: this.playerFoot.x, y: this.playerFoot.y, z: this.playerFoot.z } : this.vehicle.pos);
     const lRight = this._tmpLRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
-    this.audio.updateRemoteEngines(this.network.remotePlayers, lPos, lRight);
+    this.audio.updateRemoteEngines(this.network.remotePlayers, lPos, lRight, this.entities ? this.entities.npcTraffic : null);
     if (this.planes && _syncedFlyList) {
       // Re-sync remote plane local meshes if world floating-origin shifted this frame (zero passenger jump!)
       for (const entryP of this.planes.remotePlanes.values()) {
         if (entryP.mesh) this.world.toLocal(entryP.gx, entryP.gy, entryP.gz, entryP.mesh.position);
       }
+      // Include ambient/NPC flying jets (recon patrol jets + Zolotoy Airport ambient airliner) for miles-away jet rumble!
+      const allFlyList = _syncedFlyList.slice();
+      if (this.world && this.world.reconJets) {
+        for (let rj = 0; rj < this.world.reconJets.length; rj++) {
+          const j = this.world.reconJets[rj];
+          if (j && !j.dead) {
+            allFlyList.push({ gx: j.gx, gy: j.gy, gz: j.gz, vx: j.vx || 0, vy: j.vy || 0, vz: j.vz || 0, engineType: j.engineType || "afterburner" });
+          }
+        }
+      }
+      const zAj = this.world && this.world.zolotoyAmbientJet;
+      if (zAj && zAj.active && zAj.gx !== undefined) {
+        allFlyList.push({ gx: zAj.gx, gy: zAj.gy, gz: zAj.gz, vx: zAj.vx || 0, vy: zAj.vy || 0, vz: zAj.vz || 0, engineType: "jet" });
+      }
       if (this.audio && this.audio.updateRemotePlaneFlyovers) {
-        this.audio.updateRemotePlaneFlyovers(_syncedFlyList, lPos, lRight, dt);
+        this.audio.updateRemotePlaneFlyovers(allFlyList, lPos, lRight, dt);
       }
     }
 

@@ -303,6 +303,17 @@ KK.ZolotoyAirportBuilder = {
       bMain.push("hg_st", geoBox, matSteel, hx + 26, 10, hz, 0, 0, 0, 2.0, 20, 48);
       bMain.push("hg_rf", geoBox, matRoof,  hx, 20.8, hz,    0, 0, 0, 56, 1.8, 50);
       bMain.push("hg_gd", geoBox, matGold,  hx, 22.0, hz + 24.5, 0, 0, 0, 56, 1.4, 1.4);
+      // Hangar interior details: workbenches, tool chests, spare jet turbine cradle, fuel barrels & overhead ceiling lights
+      bMain.push("hg_bn", geoBox, matDark,    hx - 10, 0.7,  hz - 20.5, 0, 0, 0, 14, 1.1, 2.2);
+      bMain.push("hg_tc", geoBox, matRedBox,  hx + 6,  1.0,  hz - 20.8, 0, 0, 0, 3.2, 1.8, 1.8);
+      bMain.push("hg_cr", geoBox, matHazard,  hx + 16, 0.6,  hz - 14,   0, 0, 0, 3.6, 0.9, 2.2);
+      bMain.push("hg_tb", geoCyl, matDark,    hx + 16, 1.75, hz - 14,   0, 0, Math.PI * 0.5, 1.5, 4.2, 1.5);
+      bMain.push("hg_dr", geoCyl, matBlueBox, hx - 21, 0.85, hz - 8,    0, 0, 0, 1.1, 1.4, 1.1);
+      bMain.push("hg_dr", geoCyl, matRedBox,  hx - 21, 0.85, hz - 5.5,  0, 0, 0, 1.1, 1.4, 1.1);
+      for (const lz of [-12, 6]) {
+        bMain.push("hg_lt", geoBox, matGold,  hx - 12, 19.6, hz + lz,   0, 0, 0, 8.0, 0.3, 1.1);
+        bMain.push("hg_lt", geoBox, matGold,  hx + 12, 19.6, hz + lz,   0, 0, 0, 8.0, 0.3, 1.1);
+      }
       world.buildingColliders.push(
         { minX: za.cx + hx - 27, maxX: za.cx + hx + 27, minZ: za.cz + hz - 25.5, maxZ: za.cz + hz - 22.5, yMin: baseY - 1, yMax: baseY + 22, label: "Maintenance Hangar" },
         { minX: za.cx + hx - 27.5, maxX: za.cx + hx - 24.5, minZ: za.cz + hz - 24, maxZ: za.cz + hz + 24, yMin: baseY - 1, yMax: baseY + 22, label: "Maintenance Hangar" },
@@ -375,8 +386,10 @@ KK.ZolotoyAirportBuilder = {
       const root = buildInGamePlane(planeId);
       if (!root) return;
       const sp = (KK.PLANES && KK.PLANES[planeId]) || {};
-      root.position.set(lx, (sp.groundClearance || 1.4), lz);
+      root.position.set(lx, (sp.gearHeight || 2.2), lz);
+      root.rotation.order = "YXZ";
       root.rotation.y = yaw;
+      if (sp.isTaildragger && sp.groundPitchRad) root.rotation.x = sp.groundPitchRad;
       target.add(root);
     };
     // Terminal 1 Concourse A & B Glass Jetbridges (Real in-game Sokol-700 jets!)
@@ -461,14 +474,15 @@ KK.ZolotoyAirportBuilder = {
       const aj = world.zolotoyAmbientJet;
       aj.t = (aj.t + dt) % 44.0;
       const m = aj.mesh;
-      let lx = za.rwyWestX, ly = 3.8, lz = 680, yaw = Math.PI, pitch = 0, roll = 0;
+      const jetGroundY = (KK.PLANES && KK.PLANES.sokol700 && KK.PLANES.sokol700.gearHeight) || 2.2;
+      let lx = za.rwyWestX, ly = jetGroundY, lz = 680, yaw = Math.PI, pitch = 0, roll = 0;
       if (aj.t < 12.0) {
         // Takeoff roll + climb on West Runway 36L (z: +680 -> -1100)
         const u = aj.t / 12.0;
         lz = 680 - u * u * 1780;
         if (u > 0.58) {
           const cu = (u - 0.58) / 0.42;
-          ly = 3.8 + cu * cu * 240;
+          ly = jetGroundY + cu * cu * 240;
           pitch = cu * 0.24;
         }
         yaw = Math.PI;
@@ -488,17 +502,25 @@ KK.ZolotoyAirportBuilder = {
         lz = -1100 + u * 1720;
         if (u < 0.62) {
           const du = 1.0 - (u / 0.62);
-          ly = 3.8 + du * du * 196;
+          ly = jetGroundY + du * du * 196;
           pitch = -0.14 * du;
         } else {
-          ly = 3.8;
+          ly = jetGroundY;
         }
         yaw = 0;
       } else {
         // Smooth taxi/reset invisible far south before next takeoff
         m.visible = false;
+        aj.active = false;
         return;
       }
+      const prevGx = aj.gx, prevGy = aj.gy, prevGz = aj.gz;
+      const newGx = za.cx + lx, newGy = (za.baseY || 0) + ly, newGz = za.cz + lz;
+      const invDt = dt > 1e-4 ? (1 / dt) : 0;
+      aj.vx = (prevGx !== undefined) ? (newGx - prevGx) * invDt : 0;
+      aj.vy = (prevGy !== undefined) ? (newGy - prevGy) * invDt : 0;
+      aj.vz = (prevGz !== undefined) ? (newGz - prevGz) * invDt : 0;
+      aj.gx = newGx; aj.gy = newGy; aj.gz = newGz; aj.active = true;
       m.visible = true;
       m.position.set(lx, ly, lz);
       m.rotation.order = "YXZ";

@@ -1494,18 +1494,18 @@ KK.VEHICLES = {
     compatibleEngines: ["kamaz_7403", "kamaz_740", "d12a_v12", "toyota_1vd"],
     driveType: "8WD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 5.45, defaultGears: [5.62, 3.15, 1.98, 1.28, 0.85],
-    wheelRadius: 0.56, wheelWidth: 0.36, restLength: 0.56, maxTravel: 0.44,
+    wheelRadius: 0.56, wheelWidth: 0.36, restLength: 0.40, maxTravel: 0.32,
     baseSpringK: 86000, baseDamperC: 9600, baseAntiRoll: 24000, maxSteerDeg: 35, brakeForce: 58000,
     bedOffset: { x: 0, y: 0.92, z: -0.50 },
     wheels: [
-      { id: "F1L", x: -1.34, y: 0.26, z:  2.45, steer: true,  steerScale: 1.00, axle: "front" },
-      { id: "F1R", x:  1.34, y: 0.26, z:  2.45, steer: true,  steerScale: 1.00, axle: "front" },
-      { id: "F2L", x: -1.34, y: 0.26, z:  0.88, steer: true,  steerScale: 0.58, axle: "front2" },
-      { id: "F2R", x:  1.34, y: 0.26, z:  0.88, steer: true,  steerScale: 0.58, axle: "front2" },
-      { id: "R1L", x: -1.34, y: 0.26, z: -0.82, steer: false, axle: "rear" },
-      { id: "R1R", x:  1.34, y: 0.26, z: -0.82, steer: false, axle: "rear" },
-      { id: "R2L", x: -1.34, y: 0.26, z: -2.35, steer: false, axle: "rear2" },
-      { id: "R2R", x:  1.34, y: 0.26, z: -2.35, steer: false, axle: "rear2" }
+      { id: "F1L", x: -1.34, y: 0.48, z:  2.45, steer: true,  steerScale: 1.00, axle: "front" },
+      { id: "F1R", x:  1.34, y: 0.48, z:  2.45, steer: true,  steerScale: 1.00, axle: "front" },
+      { id: "F2L", x: -1.34, y: 0.48, z:  0.88, steer: true,  steerScale: 0.58, axle: "front2" },
+      { id: "F2R", x:  1.34, y: 0.48, z:  0.88, steer: true,  steerScale: 0.58, axle: "front2" },
+      { id: "R1L", x: -1.34, y: 0.48, z: -0.82, steer: false, axle: "rear" },
+      { id: "R1R", x:  1.34, y: 0.48, z: -0.82, steer: false, axle: "rear" },
+      { id: "R2L", x: -1.34, y: 0.48, z: -2.35, steer: false, axle: "rear2" },
+      { id: "R2R", x:  1.34, y: 0.48, z: -2.35, steer: false, axle: "rear2" }
     ],
     desc: "ACTUALLY AMPHIBIOUS 8x8 rescue beast! Floats & waterjet-drives straight across the Great Krasnaya River without bridges or hydrolocking!"
   },
@@ -1519,18 +1519,18 @@ KK.VEHICLES = {
     compatibleEngines: ["d12a_v12", "kamaz_740"],
     driveType: "8WD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 7.45, defaultGears: [6.80, 3.65, 2.20, 1.38, 0.92],
-    wheelRadius: 0.69, wheelWidth: 0.48, restLength: 0.68, maxTravel: 0.52,
+    wheelRadius: 0.69, wheelWidth: 0.48, restLength: 0.44, maxTravel: 0.36,
     baseSpringK: 175000, baseDamperC: 19500, baseAntiRoll: 42000, maxSteerDeg: 34, brakeForce: 96000,
     bedOffset: { x: 0, y: 1.47, z: -2.42 },
     wheels: [
-      { id: "F1L", x: -1.38, y: 0.28, z:  3.05, steer: true,  steerScale: 1.00, axle: "front" },
-      { id: "F1R", x:  1.38, y: 0.28, z:  3.05, steer: true,  steerScale: 1.00, axle: "front" },
-      { id: "F2L", x: -1.38, y: 0.28, z:  1.15, steer: true,  steerScale: 0.55, axle: "front2" },
-      { id: "F2R", x:  1.38, y: 0.28, z:  1.15, steer: true,  steerScale: 0.55, axle: "front2" },
-      { id: "R1L", x: -1.38, y: 0.28, z: -1.45, steer: false, axle: "rear" },
-      { id: "R1R", x:  1.38, y: 0.28, z: -1.45, steer: false, axle: "rear" },
-      { id: "R2L", x: -1.38, y: 0.28, z: -3.25, steer: false, axle: "rear2" },
-      { id: "R2R", x:  1.38, y: 0.28, z: -3.25, steer: false, axle: "rear2" }
+      { id: "F1L", x: -1.38, y: 0.54, z:  3.05, steer: true,  steerScale: 1.00, axle: "front" },
+      { id: "F1R", x:  1.38, y: 0.54, z:  3.05, steer: true,  steerScale: 1.00, axle: "front" },
+      { id: "F2L", x: -1.38, y: 0.54, z:  1.15, steer: true,  steerScale: 0.55, axle: "front2" },
+      { id: "F2R", x:  1.38, y: 0.54, z:  1.15, steer: true,  steerScale: 0.55, axle: "front2" },
+      { id: "R1L", x: -1.38, y: 0.54, z: -1.45, steer: false, axle: "rear" },
+      { id: "R1R", x:  1.38, y: 0.54, z: -1.45, steer: false, axle: "rear" },
+      { id: "R2L", x: -1.38, y: 0.54, z: -3.25, steer: false, axle: "rear2" },
+      { id: "R2R", x:  1.38, y: 0.54, z: -3.25, steer: false, axle: "rear2" }
     ],
     desc: "525 HP / 2,150 Nm 38.8L Tank V12 8x8 leviathan! Hauls 14 crates or Giant Logs through lethal mud like dry pavement — WILL shred wooden bridges!"
   },
@@ -1655,16 +1655,16 @@ KK.VEHICLES = {
     compatibleEngines: ["kamaz_740", "v84ms_v12", "d12a_v12"],
     driveType: "6WD_LOCK", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 5.40, defaultGears: [6.40, 4.10, 2.75, 1.85, 1.32, 0.96],
-    wheelRadius: 0.56, wheelWidth: 0.40, restLength: 0.52, maxTravel: 0.42,
+    wheelRadius: 0.56, wheelWidth: 0.40, restLength: 0.44, maxTravel: 0.34,
     baseSpringK: 135000, baseDamperC: 16500, baseAntiRoll: 52000, maxSteerDeg: 34, brakeForce: 115000,
     bedOffset: { x: 0, y: 1.6, z: -1.6 },
     wheels: [
-      { id: "FL", x: -1.06, y: 0.50, z:  2.28, steer: true,  axle: "front" },
-      { id: "FR", x:  1.06, y: 0.50, z:  2.28, steer: true,  axle: "front" },
-      { id: "ML", x: -1.06, y: 0.50, z: -0.95, steer: false, axle: "mid"   },
-      { id: "MR", x:  1.06, y: 0.50, z: -0.95, steer: false, axle: "mid"   },
-      { id: "RL", x: -1.06, y: 0.50, z: -2.35, steer: false, axle: "rear"  },
-      { id: "RR", x:  1.06, y: 0.50, z: -2.35, steer: false, axle: "rear"  }
+      { id: "FL", x: -1.06, y: 0.54, z:  2.28, steer: true,  axle: "front" },
+      { id: "FR", x:  1.06, y: 0.54, z:  2.28, steer: true,  axle: "front" },
+      { id: "ML", x: -1.06, y: 0.54, z: -0.95, steer: false, axle: "mid"   },
+      { id: "MR", x:  1.06, y: 0.54, z: -0.95, steer: false, axle: "mid"   },
+      { id: "RL", x: -1.06, y: 0.54, z: -2.35, steer: false, axle: "rear"  },
+      { id: "RR", x:  1.06, y: 0.54, z: -2.35, steer: false, axle: "rear"  }
     ],
     desc: "Salvaged from the secret Desert Rocket Battery & restored by Buttons! 40-Tube 122mm Katyusha/Grad MLRS — fire precision rockets or full ripple salvos [R] that carve PERMANENT blast craters into the terrain!"
   },
@@ -1779,16 +1779,16 @@ KK.VEHICLES = {
     compatibleEngines: ["kamaz_740", "toyota_1vd", "rover_ajv8", "toyota_2jz"],
     driveType: "6WD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
     defaultFinalDrive: 6.53, defaultGears: [7.82, 4.03, 2.50, 1.53, 1.00, 0.81],
-    wheelRadius: 0.62, wheelWidth: 0.42, restLength: 0.66, maxTravel: 0.52,
+    wheelRadius: 0.62, wheelWidth: 0.42, restLength: 0.44, maxTravel: 0.36,
     baseSpringK: 138000, baseDamperC: 15500, baseAntiRoll: 32000, maxSteerDeg: 33, brakeForce: 72000,
     bedOffset: { x: 0, y: 1.38, z: -1.60 },
     wheels: [
-      { id: "FL",  x: -1.22, y: 0.26, z:  2.35, steer: true,  axle: "front" },
-      { id: "FR",  x:  1.22, y: 0.26, z:  2.35, steer: true,  axle: "front" },
-      { id: "ML",  x: -1.22, y: 0.26, z: -1.15, steer: false, axle: "mid"   },
-      { id: "MR",  x:  1.22, y: 0.26, z: -1.15, steer: false, axle: "mid"   },
-      { id: "RL",  x: -1.22, y: 0.26, z: -2.55, steer: false, axle: "rear"  },
-      { id: "RR",  x:  1.22, y: 0.26, z: -2.55, steer: false, axle: "rear"  }
+      { id: "FL",  x: -1.22, y: 0.50, z:  2.35, steer: true,  axle: "front" },
+      { id: "FR",  x:  1.22, y: 0.50, z:  2.35, steer: true,  axle: "front" },
+      { id: "ML",  x: -1.22, y: 0.50, z: -1.15, steer: false, axle: "mid"   },
+      { id: "MR",  x:  1.22, y: 0.50, z: -1.15, steer: false, axle: "mid"   },
+      { id: "RL",  x: -1.22, y: 0.50, z: -2.55, steer: false, axle: "rear"  },
+      { id: "RR",  x:  1.22, y: 0.50, z: -2.55, steer: false, axle: "rear"  }
     ],
     desc: "850 Nm 10.8L Twin-Turbo V8 diesel 6x6 titan. Unstoppable pulling power — WILL smash wooden bridges!"
   },

@@ -724,14 +724,33 @@ Object.assign(KK.Game.prototype, {
         if (p2 < r * r) { bestT = pr; hit = { kind: "patrol", t: pr, x: ox + dx * pr, y: oy + dy * pr, z: oz + dz * pr, pat }; }
       }
     }
-    if (this.aiEntities && this.aiEntities.animals) {
-      for (const an of this.aiEntities.animals) {
-        if (an.dead) continue;
-        const vx = an.gx - ox, vy = (an.gy + 0.9) - oy, vz = an.gz - oz;
+    if (this.entities && this.entities.npcTraffic) {
+      for (const tc of this.entities.npcTraffic) {
+        if (!tc || tc.exploded) continue;
+        // Check dismounted NPC driver / police officer on foot
+        if (tc.driver && !tc.driver.dead) {
+          const vx = tc.driver.gx - ox, vy = (tc.driver.gy + 1.05) - oy, vz = tc.driver.gz - oz;
+          const pr = vx * dx + vy * dy + vz * dz;
+          if (pr >= 1.2 && pr <= bestT) {
+            const p2 = (vx - dx * pr) ** 2 + (vy - dy * pr) ** 2 + (vz - dz * pr) ** 2;
+            const rad = cal >= 100 ? 1.55 : 0.95;
+            if (p2 < rad * rad) {
+              bestT = pr;
+              hit = { kind: "npc_driver", t: pr, x: ox + dx * pr, y: oy + dy * pr, z: oz + dz * pr, tc };
+            }
+          }
+        }
+        // Check NPC vehicle body
+        const vx = tc.gx - ox, vy = (tc.gy + 1.1) - oy, vz = tc.gz - oz;
         const pr = vx * dx + vy * dy + vz * dz;
-        if (pr < 1.5 || pr > bestT) continue;
-        const p2 = (vx - dx * pr) ** 2 + (vy - dy * pr) ** 2 + (vz - dz * pr) ** 2;
-        if (p2 < 2.2 * 2.2) { bestT = pr; hit = { kind: "animal", t: pr, x: ox + dx * pr, y: oy + dy * pr, z: oz + dz * pr }; }
+        if (pr >= 1.5 && pr <= bestT) {
+          const p2 = (vx - dx * pr) ** 2 + (vy - dy * pr) ** 2 + (vz - dz * pr) ** 2;
+          const r = 2.6;
+          if (p2 < r * r) {
+            bestT = pr;
+            hit = { kind: "npc_car", t: pr, x: ox + dx * pr, y: oy + dy * pr, z: oz + dz * pr, tc };
+          }
+        }
       }
     }
     if (this.network && this.network.remotePlayers) {
@@ -755,8 +774,14 @@ Object.assign(KK.Game.prototype, {
       if (hit.kind === "patrol" && this._damageMilitiaPatrolsAt) {
         this._damageMilitiaPatrolsAt(hit.x, hit.y, hit.z, cal >= 100 ? 7.5 : 4.2, dmg);
         if (this.showCombatHitmarker) this.showCombatHitmarker("crit", `MILITIA -${dmg}`);
-      } else if (hit.kind === "animal" && this.aiEntities && this.aiEntities.hitAnimalAt) {
-        this.aiEntities.hitAnimalAt(hit.x, hit.y, hit.z, 3.8, dmg, label);
+      } else if (hit.kind === "npc_driver" && this.entities && this.entities.damageNpcCarDriver) {
+        this.entities.damageNpcCarDriver(hit.tc, dmg, hit.x, hit.y, hit.z, this, label);
+        if (this.showCombatHitmarker) this.showCombatHitmarker("crit", `NPC -${dmg}`);
+      } else if (hit.kind === "npc_car" && this.entities && this.entities.damageNpcTraffic) {
+        this.entities.damageNpcTraffic(hit.tc, dmg, hit.x, hit.y, hit.z, this, label);
+        if (this.showCombatHitmarker) this.showCombatHitmarker("crit", `${hit.tc.name || "VEHICLE"} -${dmg}`);
+      } else if (hit.kind === "animal" && this.entities && this.entities.hitAnimalAt) {
+        this.entities.hitAnimalAt(hit.x, hit.y, hit.z, 3.8, dmg, label);
         if (this.showCombatHitmarker) this.showCombatHitmarker("crit", "TARGET HIT");
       } else if (hit.kind === "npc") {
         if (this.showCombatHitmarker) this.showCombatHitmarker("crit", "NPC HIT");
@@ -884,6 +909,24 @@ Object.assign(KK.Game.prototype, {
       }
       if (this._damageMilitiaPatrolsAt) {
         this._damageMilitiaPatrolsAt(hx, hy, hz, blastRad, caliberMm >= 100 ? 160 : (caliberMm >= 23 ? 48 : 25));
+      }
+      if (this.entities && this.entities.npcTraffic) {
+        const ordDmg = caliberMm >= 100 ? 220 : (caliberMm >= 23 ? 65 : 32);
+        for (const tc of this.entities.npcTraffic) {
+          if (!tc || tc.exploded) continue;
+          const dCar = Math.hypot(tc.gx - hx, tc.gz - hz);
+          if (dCar <= blastRad && this.entities.damageNpcTraffic) {
+            const fall = Math.max(0.25, 1.0 - dCar / blastRad);
+            this.entities.damageNpcTraffic(tc, Math.round(ordDmg * fall), hx, hy, hz, this, srcLbl);
+          }
+          if (tc.driver && !tc.driver.dead && this.entities.damageNpcCarDriver) {
+            const dDr = Math.hypot(tc.driver.gx - hx, tc.driver.gz - hz);
+            if (dDr <= blastRad) {
+              const fall = Math.max(0.3, 1.0 - dDr / blastRad);
+              this.entities.damageNpcCarDriver(tc, Math.round(ordDmg * fall), hx, hy, hz, this, srcLbl);
+            }
+          }
+        }
       }
     }
     // v19.2 AIRCRAFT DAMAGE ROUTING (Shilka AA flak, tank cannons, fighter cannons & AAMs vs active local plane!)
@@ -2452,6 +2495,10 @@ Object.assign(KK.Game.prototype, {
   },
 
   triggerTestHurricane(cat = 5) {
+    if (this.canControlWorldSettings && !this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can summon hurricanes in multiplayer!", true);
+      return;
+    }
     if (this.audio) this.audio.init();
     const catNum = Math.max(1, Math.min(5, Math.round(Number(cat) || 5)));
     const ab = this.boats ? this.boats.activeBoat : null;
@@ -2483,6 +2530,10 @@ Object.assign(KK.Game.prototype, {
   },
 
   triggerTestOceanCryptid(kind = "kraken") {
+    if (this.canControlWorldSettings && !this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can summon ocean cryptids in multiplayer!", true);
+      return;
+    }
     if (this.audio) this.audio.init();
     const k = String(kind || "kraken").toLowerCase();
     const labels = { kraken: "TRENCH LEVIATHAN (Abyssal Kraken)", megalodon: "ABYSSAL MEGALODON (34m Apex Shark)", yamato: "GHOST DREADNOUGHT KUROSHIO" };

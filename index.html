@@ -191,7 +191,7 @@
     <div class="hud-panel hud-top-left">
       <div class="title-line">
         <span id="hud-cash" class="cash-badge">$18,000</span>
-        <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 42 Achievements">LV.1</button>
+        <button id="hud-rank-pill" class="rank-pill" onclick="window.__GAME__.ui.envTab='ranks'; window.__GAME__.ui.openModal('env');" title="View Ranks, Perks &amp; 49 Achievements">LV.1</button>
         <button id="btn-open-account" class="acc-pill" title="Courier Profile &amp; Leaderboard [O]"><span id="hud-account-pill">DRIVER (LOCAL)</span></button>
       </div>
       <div class="env-strip"><span id="hud-time">08:30</span><span id="hud-weather">CLEAR</span><span id="hud-biome">The Rust Basin</span></div>
@@ -204,6 +204,21 @@
       <div id="hud-warnings"></div>
       <div id="sea-threat-banner" class="sea-threat-banner hidden"></div>
       <div id="cryptid-alert" class="cryptid-alert hidden"></div>
+      <div id="hud-race-timer" class="hud-race-timer hidden">
+        <div class="rt-top-row">
+          <span id="rt-track-name" class="rt-track-name">ZOLOTOY GP</span>
+          <span id="rt-phase-badge" class="rt-badge">READY</span>
+        </div>
+        <div id="rt-lights" class="rt-lights" aria-label="Starting Lights">
+          <span class="rt-pod"></span><span class="rt-pod"></span><span class="rt-pod"></span><span class="rt-pod"></span><span class="rt-pod"></span>
+        </div>
+        <div class="rt-metrics-row">
+          <span id="rt-live-time" class="rt-live-time">00:00.00</span>
+          <span id="rt-cp-readout" class="rt-meta">CP 0/8</span>
+          <span id="rt-pb-readout" class="rt-meta rt-pb">PB --:--.--</span>
+        </div>
+        <button id="rt-go-btn" class="rt-go-btn hidden" onclick="window.__GAME__ && KK.RaceTimer && KK.RaceTimer.triggerManualStart(window.__GAME__)">🏁 GO — START 5s COUNTDOWN [G]</button>
+      </div>
     </div>
 
     <div class="hud-top-right">
@@ -506,8 +521,17 @@
   <script src="js/gas_stations.js?v=28.0"></script>
   <script src="js/zolotoy_city.js?v=28.0"></script>
   <script src="js/zolotoy_airport.js?v=28.0"></script>
-  <script src="js/world.js?v=28.0"></script>
-  <script src="js/tracks/track_builder.js?v=28.0"></script>
+  <script src="js/world/world_core.js?v=28.1"></script>
+  <script src="js/world/road_river_network.js?v=28.1"></script>
+  <script src="js/world/chunk_streamer.js?v=28.1"></script>
+  <script src="js/world/mainland/settlements.js?v=28.1"></script>
+  <script src="js/world/outer_islands/ports_airports.js?v=28.1"></script>
+  <script src="js/world/outer_islands/site140_arctic.js?v=28.1"></script>
+  <script src="js/world/tropika_archipelago/tropika_world.js?v=28.1"></script>
+  <script src="js/world/tropika_archipelago/tropika_ruins.js?v=28.1"></script>
+  <script src="js/world/zolotoy_savanna/savanna_infra.js?v=28.1"></script>
+  <script src="js/world/zolotoy_savanna/zolotoy_city.js?v=28.1"></script>
+  <script src="js/tracks/track_builder.js?v=28.1"></script>
   <script src="js/tracks/zolotoy_gp_circuit.js?v=28.0"></script>
   <script src="js/tracks/zolotoy_nordschleife.js?v=28.0"></script>
   <script src="js/tracks/tropika_rally_stage.js?v=28.0"></script>
@@ -516,7 +540,8 @@
   <script src="js/particles.js?v=28.0"></script>
   <script src="js/vehicles/cockpit.js?v=28.0"></script>
   <script src="js/vehicles/registry.js?v=28.0"></script>
-  <script src="js/vehicles/builder_core.js?v=28.0"></script>
+  <script src="js/vehicles/builder_core.js?v=28.1"></script>
+  <script src="js/avatar/avatar_builder.js?v=28.1"></script>
   <script src="js/vehicles/cars/amgeneral/humvee.js?v=28.0"></script>
   <script src="js/vehicles/cars/dacia/dacia_sandero.js?v=28.0"></script>
   <script src="js/vehicles/cars/gaz/btr80.js?v=28.0"></script>

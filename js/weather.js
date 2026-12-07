@@ -29,24 +29,25 @@ KK.WeatherSystem = class WeatherSystem {
 
     this.sunLight = new THREE.DirectionalLight(0xfff5e0, 1.3);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 1024;
-    this.sunLight.shadow.mapSize.height = 1024;
-    this.sunLight.shadow.camera.near = 5;
-    this.sunLight.shadow.camera.far = 260;
-    const d = 85;
+    this.sunLight.shadow.mapSize.width = 2048;
+    this.sunLight.shadow.mapSize.height = 2048;
+    this.sunLight.shadow.camera.near = 2;
+    this.sunLight.shadow.camera.far = 340;
+    const d = 68;
     this.sunLight.shadow.camera.left = -d;
     this.sunLight.shadow.camera.right = d;
     this.sunLight.shadow.camera.top = d;
     this.sunLight.shadow.camera.bottom = -d;
-    this.sunLight.shadow.bias = -0.00035;
-    this.sunLight.shadow.normalBias = 0.045;
+    this.sunLight.shadow.bias = -0.00025;
+    this.sunLight.shadow.normalBias = 0.035;
     this.scene.add(this.sunLight);
     this.scene.add(this.sunLight.target);
-    // Reusable scratch vectors for zero-GC light-space texel grid snapping (eliminates shadow swimming & jitter!)
+    // Reusable scratch vectors for zero-GC world-space texel grid snapping (eliminates shadow swimming & jitter!)
     this._sunDir = new THREE.Vector3();
     this._sunRight = new THREE.Vector3();
     this._sunUp = new THREE.Vector3();
     this._worldUp = new THREE.Vector3(0, 1, 0);
+    this._focusWorld = new THREE.Vector3();
 
     this.hemiLight = new THREE.HemisphereLight(0x9fc2e6, 0x3b352a, 0.55);
     this.scene.add(this.hemiLight);
@@ -89,6 +90,95 @@ KK.WeatherSystem = class WeatherSystem {
     this.precipMat = new THREE.PointsMaterial({ color: 0xc2dcf5, size: 0.35, transparent: true, opacity: 0.0, depthWrite: false });
     this.precipPoints = new THREE.Points(pGeo, this.precipMat);
     this.scene.add(this.precipPoints);
+
+    // ========================================================================
+    // LOW FLOATING CLOUD DECK + NON-JITTERING CREPUSCULAR SUN LIGHT RAYS
+    // World-space modulo anchored so clouds & shafts NEVER jump on origin rebase
+    // and use smooth continuous sun direction so rays NEVER jitter or shimmer!
+    // ========================================================================
+    const cloudCv = document.createElement("canvas");
+    cloudCv.width = 128; cloudCv.height = 128;
+    const cc = cloudCv.getContext("2d");
+    const cg = cc.createRadialGradient(64, 64, 8, 64, 64, 62);
+    cg.addColorStop(0.0, "rgba(255,255,255,0.92)");
+    cg.addColorStop(0.45, "rgba(235,244,255,0.58)");
+    cg.addColorStop(0.78, "rgba(215,228,244,0.18)");
+    cg.addColorStop(1.0, "rgba(215,228,244,0.0)");
+    cc.fillStyle = cg; cc.fillRect(0, 0, 128, 128);
+    this._cloudTex = new THREE.CanvasTexture(cloudCv);
+    this._cloudMat = new THREE.MeshBasicMaterial({
+      map: this._cloudTex, color: 0xf4f8ff, transparent: true, opacity: 0.42,
+      depthWrite: false, side: THREE.DoubleSide, fog: true
+    });
+    this.cloudGroup = new THREE.Group();
+    this._cloudCells = [];
+    const cloudGeo = new THREE.PlaneGeometry(1, 1);
+    cloudGeo.rotateX(Math.PI * 0.5);
+    const cloudSpan = 1600;
+    for (let i = 0; i < 24; i++) {
+      // Deterministic golden-angle spread with intentional open gaps for sun rays!
+      const ang = i * 2.3999632;
+      const rad = 140 + (i / 24) * 620;
+      const wx = Math.cos(ang) * rad;
+      const wz = Math.sin(ang) * rad;
+      const alt = 165 + (i % 5) * 14;
+      const scX = 145 + (i % 4) * 48;
+      const scZ = 115 + ((i * 3) % 4) * 42;
+      const m = new THREE.Mesh(cloudGeo, this._cloudMat);
+      m.scale.set(scX, 1, scZ);
+      m.rotation.y = (i * 0.7) % Math.PI;
+      m.frustumCulled = false;
+      this.cloudGroup.add(m);
+      this._cloudCells.push({ mesh: m, bx: wx, bz: wz, alt, span: cloudSpan });
+    }
+    this.scene.add(this.cloudGroup);
+
+    // Crepuscular Sun Light Rays (God-Ray Shafts) streaming cleanly from cloud gaps!
+    const rayCv = document.createElement("canvas");
+    rayCv.width = 64; rayCv.height = 256;
+    const rc = rayCv.getContext("2d");
+    const rgY = rc.createLinearGradient(0, 0, 0, 256);
+    rgY.addColorStop(0.0, "rgba(255, 240, 195, 0.0)");
+    rgY.addColorStop(0.18, "rgba(255, 236, 185, 0.55)");
+    rgY.addColorStop(0.62, "rgba(255, 224, 155, 0.24)");
+    rgY.addColorStop(1.0, "rgba(255, 210, 130, 0.0)");
+    rc.fillStyle = rgY; rc.fillRect(0, 0, 64, 256);
+    rc.globalCompositeOperation = "destination-in";
+    const rgX = rc.createLinearGradient(0, 0, 64, 0);
+    rgX.addColorStop(0.0, "rgba(0,0,0,0)");
+    rgX.addColorStop(0.32, "rgba(0,0,0,1)");
+    rgX.addColorStop(0.68, "rgba(0,0,0,1)");
+    rgX.addColorStop(1.0, "rgba(0,0,0,0)");
+    rc.fillStyle = rgX; rc.fillRect(0, 0, 64, 256);
+    this._sunRayTex = new THREE.CanvasTexture(rayCv);
+    this._sunRayMat = new THREE.MeshBasicMaterial({
+      map: this._sunRayTex, color: 0xffe4a8, transparent: true, opacity: 0.0,
+      blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide, fog: false
+    });
+    this.sunRayGroup = new THREE.Group();
+    this._sunRays = [];
+    const rayGeo = new THREE.PlaneGeometry(1, 1);
+    const raySpan = 960;
+    for (let i = 0; i < 8; i++) {
+      const ang = i * 2.3999632 + 1.1;
+      const rad = 110 + (i / 8) * 320;
+      const rGrp = new THREE.Group();
+      const wRay = 36 + (i % 3) * 16;
+      const hRay = 260;
+      const p1 = new THREE.Mesh(rayGeo, this._sunRayMat);
+      p1.scale.set(wRay, hRay, 1);
+      const p2 = new THREE.Mesh(rayGeo, this._sunRayMat);
+      p2.scale.set(wRay, hRay, 1);
+      p2.rotation.y = Math.PI * 0.5; // Cross-quad volumetric shaft visible from any angle!
+      rGrp.add(p1, p2);
+      rGrp.frustumCulled = false;
+      this.sunRayGroup.add(rGrp);
+      this._sunRays.push({ grp: rGrp, bx: Math.cos(ang) * rad, bz: Math.sin(ang) * rad, span: raySpan });
+    }
+    this.scene.add(this.sunRayGroup);
+    this._smoothSunDir = new THREE.Vector3(0.5, 0.7, 0.3).normalize();
+    this._rayQuat = new THREE.Quaternion();
+    this._cloudDrift = 0;
   }
 
   getGripModifier() {
@@ -131,29 +221,36 @@ KK.WeatherSystem = class WeatherSystem {
     const isHurricaneWeather = (this.weather === "hurricane");
     const effHurr = inEye ? 0 : Math.max(isHurricaneWeather ? 0.78 : 0, hIntensity);
 
-    // Light-space texel grid snapping: aligns the shadow camera strictly to its own texel grid
-    // so shadows NEVER swim, shimmer, or jitter as the vehicle moves!
-    const orbitDist = 115;
-    if (sunY >= -0.05) {
-      this._sunDir.set(sunX * orbitDist, Math.max(22, sunY * orbitDist), sunZ * orbitDist).normalize();
+    // Quantize shadow light direction to discrete ~0.3° steps so the shadow texel grid
+    // does NOT rotate every single frame while stationary (eliminates static edge crawling!).
+    const orbitDist = 140;
+    const qTime = Math.round(this.timeOfDay * 48) / 48;
+    const qAng = ((qTime - 6) / 24) * Math.PI * 2;
+    const qSunY = Math.sin(qAng), qSunX = Math.cos(qAng), qSunZ = 0.32;
+    if (qSunY >= -0.05) {
+      this._sunDir.set(qSunX * orbitDist, Math.max(32, qSunY * orbitDist), qSunZ * orbitDist).normalize();
     } else {
-      this._sunDir.set(-sunX * orbitDist, Math.max(22, -sunY * orbitDist), -sunZ * orbitDist).normalize();
+      this._sunDir.set(-qSunX * orbitDist, Math.max(32, -qSunY * orbitDist), -qSunZ * orbitDist).normalize();
     }
     this._sunRight.crossVectors(this._worldUp, this._sunDir);
     if (this._sunRight.lengthSq() < 1e-6) this._sunRight.set(1, 0, 0);
     else this._sunRight.normalize();
     this._sunUp.crossVectors(this._sunDir, this._sunRight).normalize();
 
-    const shadowW = (this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left) || 170;
-    const mapRes = (this.sunLight.shadow.mapSize && this.sunLight.shadow.mapSize.width) || 1024;
-    const texelSize = shadowW / mapRes;
-    const uProj = Math.round(focusLocalPos.dot(this._sunRight) / texelSize) * texelSize;
-    const vProj = Math.round(focusLocalPos.dot(this._sunUp) / texelSize) * texelSize;
-    const wProj = focusLocalPos.dot(this._sunDir);
+    const originX = (stormMods && typeof stormMods.originX === "number") ? stormMods.originX : 0;
+    const originZ = (stormMods && typeof stormMods.originZ === "number") ? stormMods.originZ : 0;
+    this._focusWorld.set(focusLocalPos.x + originX, focusLocalPos.y, focusLocalPos.z + originZ);
 
-    const snapX = this._sunRight.x * uProj + this._sunUp.x * vProj + this._sunDir.x * wProj;
-    const snapY = this._sunRight.y * uProj + this._sunUp.y * vProj + this._sunDir.y * wProj;
-    const snapZ = this._sunRight.z * uProj + this._sunUp.z * vProj + this._sunDir.z * wProj;
+    const shadowW = (this.sunLight.shadow.camera.right - this.sunLight.shadow.camera.left) || 136;
+    const mapRes = (this.sunLight.shadow.mapSize && this.sunLight.shadow.mapSize.width) || 2048;
+    const texelSize = shadowW / mapRes;
+    const uProj = Math.round(this._focusWorld.dot(this._sunRight) / texelSize) * texelSize;
+    const vProj = Math.round(this._focusWorld.dot(this._sunUp) / texelSize) * texelSize;
+    const wProj = this._focusWorld.dot(this._sunDir);
+
+    const snapX = (this._sunRight.x * uProj + this._sunUp.x * vProj + this._sunDir.x * wProj) - originX;
+    const snapY = (this._sunRight.y * uProj + this._sunUp.y * vProj + this._sunDir.y * wProj);
+    const snapZ = (this._sunRight.z * uProj + this._sunUp.z * vProj + this._sunDir.z * wProj) - originZ;
 
     this.sunLight.target.position.set(snapX, snapY, snapZ);
     this.sunLight.position.set(
@@ -174,6 +271,55 @@ KK.WeatherSystem = class WeatherSystem {
     this.starMat.opacity = (this.weather === "clear" && effHurr < 0.15) || inEye
       ? Math.max(0, Math.min(1, (-sunY - 0.05) * 3.5)) * (inEye ? 0.75 : 1.0)
       : 0;
+
+    // Update Low Floating Cloud Deck + Non-Jittering Crepuscular Sun Light Rays!
+    this._cloudDrift += dt * (4.5 + Math.hypot(modWindX, modWindZ) * 0.45);
+    const wrapMod = (v, span) => {
+      let r = ((v % span) + span) % span;
+      if (r > span * 0.5) r -= span;
+      return r;
+    };
+    const showClouds = !(window.__GAME__ && window.__GAME__.perfOpts && window.__GAME__.perfOpts.weatherFx === false);
+    if (this.cloudGroup) {
+      this.cloudGroup.visible = showClouds;
+      if (showClouds) {
+        const isOver = (this.weather === "rain" || this.weather === "storm" || this.weather === "fog" || effHurr > 0.25);
+        const cloudOp = isOver ? 0.62 : (this.weather === "snow" ? 0.52 : 0.38);
+        this._cloudMat.opacity = cloudOp * (sunY > -0.1 ? 1.0 : 0.42);
+        this._cloudMat.color.copy(this._skyOut).lerp(this._flashCol, isOver ? 0.28 : 0.68);
+        const fwX = focusLocalPos.x + originX;
+        const fwZ = focusLocalPos.z + originZ;
+        const baseCloudY = Math.max(focusLocalPos.y + 80, 165);
+        for (let i = 0; i < this._cloudCells.length; i++) {
+          const c = this._cloudCells[i];
+          const relX = wrapMod(c.bx + this._cloudDrift - fwX, c.span);
+          const relZ = wrapMod(c.bz + this._cloudDrift * 0.35 - fwZ, c.span);
+          c.mesh.position.set(focusLocalPos.x + relX, baseCloudY + (c.alt - 165), focusLocalPos.z + relZ);
+        }
+      }
+    }
+    if (this.sunRayGroup) {
+      const raysAllowed = showClouds && !KK.LOW_END_LOD && !skyBlocked && sunY > 0.06 && this.opticMode === 0;
+      this.sunRayGroup.visible = raysAllowed;
+      if (raysAllowed) {
+        // Use SMOOTH continuous sun vector (NOT quantized shadow light!) so rays glide with zero jitter!
+        this._smoothSunDir.set(sunX, Math.max(0.18, sunY), sunZ).normalize();
+        this._rayQuat.setFromUnitVectors(this._worldUp, this._smoothSunDir);
+        const rayVis = Math.min(1.0, (sunY - 0.06) / 0.25) * (1.0 - Math.min(1, effHurr * 2.0));
+        this._sunRayMat.opacity = 0.145 * rayVis;
+        this._sunRayMat.color.setHex(sunY < 0.28 ? 0xffb96e : 0xffe8b0);
+        const fwX = focusLocalPos.x + originX;
+        const fwZ = focusLocalPos.z + originZ;
+        const rayMidY = focusLocalPos.y + 85;
+        for (let i = 0; i < this._sunRays.length; i++) {
+          const r = this._sunRays[i];
+          const relX = wrapMod(r.bx + this._cloudDrift * 0.85 - fwX, r.span);
+          const relZ = wrapMod(r.bz + this._cloudDrift * 0.30 - fwZ, r.span);
+          r.grp.position.set(focusLocalPos.x + relX, rayMidY, focusLocalPos.z + relZ);
+          r.grp.quaternion.copy(this._rayQuat);
+        }
+      }
+    }
 
     const dayFactor = Math.max(0, Math.min(1, (sunY + 0.12) / 0.42));
     const twilight = Math.max(0, 1 - Math.abs(sunY - 0.02) / 0.22);
@@ -254,7 +400,8 @@ KK.WeatherSystem = class WeatherSystem {
       this._skyOut.lerp(this._flashCol, Math.min(0.85, this.lightningFlash * 0.7));
     }
 
-    const sunInt = (sunY > 0) ? (0.15 + dayFactor * 1.35) * lightMult : (0.10 * lightMult);
+    const flipFade = Math.min(1.0, Math.abs(sunY + 0.05) / 0.05);
+    const sunInt = ((sunY > -0.05) ? (0.15 + dayFactor * 1.35) * lightMult : (0.10 * lightMult)) * flipFade;
 
     if (this.opticMode === 2 || this.opticMode === 3) {
       // v14.2 TRUE LIGHT-AMPLIFYING NIGHT VISION (1PN51 Green NVG or 140A4 Crimson RED NVD!)

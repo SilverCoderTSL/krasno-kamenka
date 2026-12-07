@@ -359,10 +359,12 @@ KK.SkinwalkerManager = class SkinwalkerManager {
       this.grabTimer -= dt;
       if (ov) ov.classList.add("active");
 
-      const sideOff = new THREE.Vector3(-vehicle.spec.bodyWidth * 0.54 - 0.12, 0.38, 0.25).applyQuaternion(vehicle.quat);
+      if (!this._tmpSideOff) this._tmpSideOff = new THREE.Vector3();
+      if (!this._tmpFwd) this._tmpFwd = new THREE.Vector3();
+      const sideOff = this._tmpSideOff.set(-vehicle.spec.bodyWidth * 0.54 - 0.12, 0.38, 0.25).applyQuaternion(vehicle.quat);
       this.gx = px + sideOff.x; this.gy = py + sideOff.y; this.gz = pz + sideOff.z;
       this.world.toLocal(this.gx, this.gy, this.gz, this.mesh.position);
-      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.quat);
+      const fwd = this._tmpFwd.set(0, 0, 1).applyQuaternion(vehicle.quat);
       const vehYaw = Math.atan2(fwd.x, fwd.z);
       this.mesh.rotation.set(0, vehYaw + Math.PI * 0.5, 0);
       this.bodyPivot.rotation.x = -1.28 + Math.sin(performance.now() * 0.038) * 0.16;

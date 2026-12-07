@@ -274,10 +274,14 @@ KK.UIManager = class UIManager {
     const el = document.getElementById("lan-roster");
     if (!el) return;
     if (!peers || peers.length === 0) { el.innerHTML = `<span class="muted">Solo / Click HOST to play online</span>`; return; }
-    el.innerHTML = peers.map((p) => `<span class="peer-pill ${p.isHost ? "host" : ""}">${p.callsign}${p.isHost ? " ★" : ""}</span>`).join("");
+    const esc = (s) => String(s || "").replace(/[&<>"']/g, (c) => ({ "&": "&amp;", "<": "&lt;", ">": "&gt;", "\"": "&quot;", "'": "&#39;" }[c]));
+    el.innerHTML = peers.map((p) => `<span class="peer-pill ${p.isHost ? "host" : ""}">${esc(p.callsign)}${p.isHost ? " ★" : ""}</span>`).join("");
   }
 
   openModal(name) {
+    if (name !== "garage" && KK.GarageBlueprint && KK.GarageBlueprint.unmount3D) {
+      KK.GarageBlueprint.unmount3D();
+    }
     if (name === "garage") {
       if (!this.game.isInGarageZone()) {
         this.toast("GARAGE ACCESS DENIED! Drive to a Town Garage Bay, Fat Ape's Farm, or Buttons' Mesa & press [F]!", true);
@@ -839,11 +843,13 @@ KK.UIManager = class UIManager {
 
       if (sb === null) {
         // Clickable Manufacturer Brand Cards with Custom SVG Logos!
+        const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
         html += `<div class="brand-dealer-grid">`;
         for (const bid of Object.keys(KK.MANUFACTURERS)) {
           const m = KK.MANUFACTURERS[bid];
-          const models = Object.values(KK.VEHICLES).filter((v) => v.brand === bid && (!v.secretUnlock || !!g.ownedVehicles[v.id]));
-          if (m.secretOnly && models.length === 0) continue;
+          if (m.devOnly && !isDev) continue;
+          const models = Object.values(KK.VEHICLES).filter((v) => v.brand === bid && (!v.devOnly || isDev) && (!v.secretUnlock || !!g.ownedVehicles[v.id]));
+          if ((m.secretOnly || m.devOnly) && models.length === 0) continue;
           const ownedCnt = models.filter((v) => !!g.ownedVehicles[v.id]).length;
           html += `
             <div class="brand-dealer-card" style="border-color:${m.color}66;" onclick="window.__GAME__.ui.selectedBrand='${bid}'; window.__GAME__.ui.renderGarage();">
@@ -856,6 +862,7 @@ KK.UIManager = class UIManager {
         }
         html += `</div>`;
       } else {
+        const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
         const classChip = (cid, lbl) => `<button class="btn small ${gClass === cid ? "primary" : ""}" onclick="window.__GAME__.ui.garageClassFilter='${cid}'; window.__GAME__.ui.renderGarage();">${lbl}</button>`;
         html += `
           <div class="garage-filter-bar">
@@ -880,6 +887,7 @@ KK.UIManager = class UIManager {
 
         let list = Object.keys(KK.VEHICLES).filter((vid) => {
           const vDef = KK.VEHICLES[vid];
+          if (vDef.devOnly && !isDev) return false;
           if (vDef.secretUnlock && !g.ownedVehicles[vid]) return false;
           if (sb === "owned" && !g.ownedVehicles[vid]) return false;
           if (sb !== "all" && sb !== "owned" && vDef.brand !== sb) return false;
@@ -939,7 +947,11 @@ KK.UIManager = class UIManager {
     const body = document.getElementById("gunshop-content");
     if (!body) return;
     const g = this.game;
-    const order = KK.WEAPON_ORDER || Object.keys(KK.WEAPONS || {});
+    const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
+    const order = (KK.WEAPON_ORDER || Object.keys(KK.WEAPONS || {})).filter((wid) => {
+      const w = KK.WEAPONS && KK.WEAPONS[wid];
+      return w && (!w.devOnly || isDev);
+    });
     const owned = g.ownedWeapons || { mosin: { mag: 5, reserve: 30 } };
     const eqId = g.equippedWeaponId || null;
     const cards = order.map((wid) => {
@@ -977,9 +989,7 @@ KK.UIManager = class UIManager {
                   ? `<button class="btn warn small" onclick="window.__GAME__.equipWeapon(null)">✋ HOLSTER</button>`
                   : `<button class="btn primary small" onclick="window.__GAME__.equipWeapon('${wid}')">🔫 EQUIP</button>`}
                  <button class="btn accent small" onclick="window.__GAME__.buyWeaponAmmo('${wid}')">+${w.ammoPack || 20} AMMO ($${w.ammoPrice || 200})</button>`
-              : (w.devOnly
-                  ? `<button class="btn warn small" disabled style="opacity:0.75;cursor:not-allowed;">🔒 DEV-EXCLUSIVE (SILVER)</button>`
-                  : `<button class="btn accent small" onclick="window.__GAME__.buyWeapon('${wid}')">BUY WEAPON ($${w.price.toLocaleString()})</button>`)}
+              : `<button class="btn accent small" onclick="window.__GAME__.buyWeapon('${wid}')">BUY WEAPON ($${w.price.toLocaleString()})</button>`}
           </div>
         </div>`;
     }).join("");
@@ -1421,11 +1431,12 @@ KK.UIManager = class UIManager {
       <button class="smoke-swatch ${curSmoke === c.id ? "active" : ""}" style="background:${c.hex};color:${c.hex};"
         title="Aerobatic Smoke: ${c.name}" onclick="window.__GAME__.setPlaneSmokeColor('${c.id}')"></button>`).join("");
 
+    const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
     const cards = (KK.PLANE_ORDER || []).map((pid) => {
       const sp = KK.PLANES[pid];
       if (!sp) return "";
-      const isDevSilver = !!(g.account && g.account.isDev && g.account.username && g.account.username.toLowerCase() === "silver");
-      const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDevSilver);
+      if (sp.devOnly && !isDev) return "";
+      const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
       const effPrice = sp.devOnly ? 0 : Math.round(sp.price * discMult);
       const spawned = g.planes && g.planes.spawnedPlanes.find((p) => p.id === pid);
       return `
@@ -1448,9 +1459,7 @@ KK.UIManager = class UIManager {
               ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">🛫 SUMMON &amp; FLY</button>
                  <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT ON RUNWAY</button>
                  ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">🔧 REARM</button>` : ""}`
-              : (sp.devOnly
-                  ? `<button class="btn warn small" disabled style="opacity:0.75;cursor:not-allowed;">🔒 DEV-EXCLUSIVE (SILVER)</button>`
-                  : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">UNLOCK AIRCRAFT ($${effPrice.toLocaleString()})</button>`)}
+              : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">UNLOCK AIRCRAFT ($${effPrice.toLocaleString()})</button>`}
           </div>
         </div>`;
     }).join("");
@@ -1754,9 +1763,64 @@ KK.UIManager = class UIManager {
 
   // Live 2D Windshield Raindrops, Mud Splatters & Sweeping Wiper Arcs (Cockpit Cam ONLY!)
   updateWindshieldOverlay(dt, game) {
-    // v15.9.1: Strictly NO 2D screen-space wipers or mud — all wipers & mud live on the 3D windshield glass!
+    // 2D wipers/mud stay on the 3D glass; show crisp 2D spiderweb cracks in cockpit/hood cam when windshield is cracked!
     const cv = this._getEl("windshield-canvas");
-    if (cv && !this._wsHiddenOnce) { cv.classList.add("hidden"); this._wsHiddenOnce = true; }
+    if (!cv) return;
+    const vs = game && game.vehicle && game.vehicle.vState;
+    const glassHp = (vs && vs.health && typeof vs.health.glass === "number") ? vs.health.glass : 100;
+    const isTracked = !!(game && game.vehicle && game.vehicle.spec && game.vehicle.spec.isTracked);
+    const inCabCam = (!game.onFoot && !game.ridingWithPeerId && !(game.planes && game.planes.activePlane) && !(game.boats && game.boats.activeBoat) && (game.camMode === 1 || game.camMode === 3));
+    const showCrack = inCabCam && !isTracked && glassHp < 55;
+    cv.classList.toggle("hidden", !showCrack);
+    if (!showCrack) { this._lastDrawnCrackTier = -1; return; }
+
+    const tier = glassHp < 20 ? 2 : 1;
+    const resized = (cv.width !== window.innerWidth || cv.height !== window.innerHeight);
+    if (resized) { cv.width = window.innerWidth; cv.height = window.innerHeight; }
+    if (!resized && this._lastDrawnCrackTier === tier) return;
+    this._lastDrawnCrackTier = tier;
+
+    const c2d = cv.getContext("2d");
+    const cw = cv.width, ch = cv.height;
+    c2d.clearRect(0, 0, cw, ch);
+    const drawWeb = (cx, cy, maxR, rays, rings) => {
+      c2d.save();
+      c2d.strokeStyle = "rgba(235, 248, 255, 0.72)";
+      c2d.shadowColor = "rgba(10, 20, 35, 0.75)";
+      c2d.shadowBlur = 3;
+      c2d.lineWidth = 2.0;
+      for (let r = 0; r < rays; r++) {
+        const a = (r / rays) * Math.PI * 2 + 0.18;
+        const len = maxR * (0.62 + ((r * 37) % 10) * 0.045);
+        c2d.beginPath();
+        c2d.moveTo(cx, cy);
+        const mx = cx + Math.cos(a + 0.05) * len * 0.52;
+        const my = cy + Math.sin(a + 0.05) * len * 0.52;
+        c2d.lineTo(mx, my);
+        c2d.lineTo(cx + Math.cos(a) * len, cy + Math.sin(a) * len);
+        c2d.stroke();
+      }
+      c2d.lineWidth = 1.4;
+      for (let k = 1; k <= rings; k++) {
+        const rad = (maxR * 0.72 * k) / rings;
+        c2d.beginPath();
+        for (let r = 0; r <= rays; r++) {
+          const a = (r / rays) * Math.PI * 2 + 0.18;
+          const jitter = 0.88 + (((r + k) * 19) % 5) * 0.05;
+          const px = cx + Math.cos(a) * rad * jitter;
+          const py = cy + Math.sin(a) * rad * jitter;
+          if (r === 0) c2d.moveTo(px, py); else c2d.lineTo(px, py);
+        }
+        c2d.stroke();
+      }
+      c2d.restore();
+    };
+    const scale = Math.min(cw, ch);
+    drawWeb(cw * 0.24, ch * 0.34, scale * 0.26, 11, 3);
+    if (tier >= 2) {
+      drawWeb(cw * 0.74, ch * 0.42, scale * 0.30, 13, 4);
+      drawWeb(cw * 0.48, ch * 0.22, scale * 0.20, 9, 2);
+    }
     return;
     const inCockpit = (!game.onFoot && !game.ridingWithPeerId && game.camMode === 3);
     cv.classList.toggle("hidden", !inCockpit);
@@ -1938,8 +2002,16 @@ KK.UIManager = class UIManager {
     const el = document.getElementById("env-content");
     if (!el) return;
     const g = this.game, w = g.weather, ps = g.particles;
-    const tab = (this.envTab && this.envTab !== "gps" && this.envTab !== "lore") ? this.envTab : "world";
+    const canControlWorld = !g.canControlWorldSettings || g.canControlWorldSettings();
+    const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
+    const tab = (this.envTab && this.envTab !== "gps" && this.envTab !== "lore") ? this.envTab : "audio";
     const tabBtn = (id, lbl) => `<button class="sub-tab-btn ${tab === id ? "active" : ""}" onclick="window.__GAME__.ui.envTab='${id}'; window.__GAME__.ui.renderEnvControls();">${lbl}</button>`;
+    const hostLockBanner = canControlWorld
+      ? ""
+      : `<div class="info-box small" style="margin-bottom:10px;border-color:#ff5c7788;background:rgba(127,29,29,0.28);color:#fecaca;">
+           <b>🔒 HOST-ONLY CONTROLS</b> — You are connected as a guest in multiplayer. Only the <b>Room Host</b> can change weather, time of day, rebuild world bridges, or summon disasters &amp; cryptids.
+         </div>`;
+    const disAttr = canControlWorld ? "" : 'disabled style="opacity:0.45;cursor:not-allowed;"';
 
     let bodyHtml = "";
 
@@ -1961,43 +2033,44 @@ KK.UIManager = class UIManager {
       const speeds = [[0, "PAUSED (0x)"], [0.5, "SLOW (0.5x)"], [1, "NORMAL (1x)"], [3, "FAST (3x)"]];
 
       bodyHtml = `
+        ${hostLockBanner}
         <div class="admin-grid">
           <div class="admin-card">
-            <div class="admin-card-title">🕒 TIME OF DAY &amp; SKY CLOCK (LAN SYNCED)</div>
+            <div class="admin-card-title">🕒 TIME OF DAY &amp; SKY CLOCK ${canControlWorld ? "(HOST SYNCED)" : "(LOCKED — HOST ONLY)"}</div>
             <div class="admin-clock-readout">
               <span class="clock-big" id="env-time-lbl">${w.getTimeString()}</span>
               <span class="badge">${w.isNight ? "NIGHTTIME" : "DAYLIGHT"} • ${w.timeScale}x SPEED</span>
             </div>
             <div class="slider-group" style="margin:8px 0 12px 0;">
-              <input type="range" min="0" max="23.95" step="0.15" value="${w.timeOfDay.toFixed(2)}"
+              <input type="range" min="0" max="23.95" step="0.15" value="${w.timeOfDay.toFixed(2)}" ${canControlWorld ? "" : "disabled"}
                 oninput="document.getElementById('env-time-lbl').textContent=parseFloat(this.value).toFixed(1)+'h'; window.__GAME__.setServerEnv({ timeOfDay: parseFloat(this.value) })" />
             </div>
             <div class="admin-pill-grid4">
               ${times.map(([hr, ic, nm, sub]) => `
-                <button class="admin-tile" onclick="window.__GAME__.setServerEnv({ timeOfDay: ${hr} })">
+                <button class="admin-tile" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: ${hr} })">
                   <span class="tile-ic">${ic}</span><b>${nm}</b><span class="small muted">${sub}</span>
                 </button>`).join("")}
             </div>
             <div class="small muted" style="margin:10px 0 5px 0;"><b>Day/Night Cycle Speed:</b></div>
             <div class="btn-row">
-              ${speeds.map(([sp, lbl]) => `<button class="btn small ${Math.abs((w.timeScale ?? 1) - sp) < 0.05 ? "primary" : ""}" onclick="window.__GAME__.setServerEnv({ timeScale: ${sp} })">${lbl}</button>`).join("")}
+              ${speeds.map(([sp, lbl]) => `<button class="btn small ${Math.abs((w.timeScale ?? 1) - sp) < 0.05 ? "primary" : ""}" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeScale: ${sp} })">${lbl}</button>`).join("")}
             </div>
           </div>
 
           <div class="admin-card">
-            <div class="admin-card-title">🌦 DYNAMIC WEATHER CONTROL (LAN SYNCED)</div>
+            <div class="admin-card-title">🌦 DYNAMIC WEATHER CONTROL ${canControlWorld ? "(HOST SYNCED)" : "(LOCKED — HOST ONLY)"}</div>
             <div class="admin-pill-grid3">
               ${weathers.map(([id, ic, nm]) => `
-                <button class="admin-tile ${id === "hurricane" ? "admin-tile-wide" : ""} ${w.weather === id ? "active" : ""}" onclick="window.__GAME__.setServerEnv({ weather: '${id}' })">
+                <button class="admin-tile ${w.weather === id ? "active" : ""}" ${disAttr} onclick="window.__GAME__.setServerEnv({ weather: '${id}' })">
                   <span class="tile-ic">${ic}</span><b>${nm}</b>
                 </button>`).join("")}
             </div>
             <div class="admin-card-title" style="margin-top:14px;">🎬 1-CLICK ATMOSPHERE PRESETS</div>
             <div class="btn-row">
-              <button class="btn small primary" onclick="window.__GAME__.setServerEnv({ timeOfDay: 12.5, weather: 'clear' })">☀ SUNNY CRUISE</button>
-              <button class="btn small warn" onclick="window.__GAME__.setServerEnv({ timeOfDay: 23.0, weather: 'fog' })">👻 HORROR FOG NIGHT</button>
-              <button class="btn small accent" onclick="window.__GAME__.setServerEnv({ timeOfDay: 22.0, weather: 'storm' })">⛈ MONSOON STORM</button>
-              <button class="btn small" onclick="window.__GAME__.setServerEnv({ timeOfDay: 16.5, weather: 'snow' })">❄ BLIZZARD EXPEDITION</button>
+              <button class="btn small primary" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 12.5, weather: 'clear' })">☀ SUNNY CRUISE</button>
+              <button class="btn small warn" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 23.0, weather: 'fog' })">👻 HORROR FOG NIGHT</button>
+              <button class="btn small accent" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 22.0, weather: 'storm' })">⛈ MONSOON STORM</button>
+              <button class="btn small" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 16.5, weather: 'snow' })">❄ BLIZZARD EXPEDITION</button>
             </div>
           </div>
         </div>`;
@@ -2005,7 +2078,7 @@ KK.UIManager = class UIManager {
       bodyHtml = `
         <div class="admin-grid">
           <div class="admin-card">
-            <div class="admin-card-title">🔊 AUDIO MIXER (MASTER, ENGINE, RADIO, WEAPONS &amp; AMBIENCE)</div>
+            <div class="admin-card-title">🔊 AUDIO MIXER (MASTER, ENGINE &amp; TURBO, RADIO, WEAPONS, AMBIENCE)</div>
             <div class="slider-group" style="margin-bottom:9px;">
               <label>Master Output Volume: <b id="env-vol-lbl">${Math.round(g.audio.volume * 100)}%</b> ${g.audio.muted ? '<span style="color:#ff5c77;">(MUTED)</span>' : ""}</label>
               <div style="display:flex;gap:8px;align-items:center;margin-top:4px;">
@@ -2015,7 +2088,7 @@ KK.UIManager = class UIManager {
               </div>
             </div>
             <div class="slider-group" style="margin-bottom:8px;">
-              <label>🏎️ Engine &amp; Exhaust Volume: <b id="env-eng-vol-lbl">${Math.round((g.audio.engineVol ?? 0.85) * 100)}%</b></label>
+              <label>🏎️ Engine, Exhaust &amp; Turbo Volume: <b id="env-eng-vol-lbl">${Math.round((g.audio.engineVol ?? 0.85) * 100)}%</b></label>
               <input type="range" min="0" max="1" step="0.05" value="${(g.audio.engineVol ?? 0.85).toFixed(2)}"
                 oninput="document.getElementById('env-eng-vol-lbl').textContent=Math.round(this.value*100)+'%'; window.__GAME__.audio.setChannelVolume('engine', parseFloat(this.value))" />
             </div>
@@ -2108,9 +2181,10 @@ KK.UIManager = class UIManager {
         </div>`;
     } else if (tab === "tools") {
       bodyHtml = `
+        ${hostLockBanner}
         <div class="admin-grid">
           <div class="admin-card">
-            <div class="admin-card-title">🛠 FLEET RECOVERY &amp; INFRASTRUCTURE</div>
+            <div class="admin-card-title">🛠 PERSONAL RECOVERY &amp; RIG TOOLS</div>
             <div class="admin-action-list">
               <div class="admin-action-row">
                 <div><b>Emergency Tow to Nearest Town Garage</b><div class="small muted">Extracts your rig out of ravines or rivers cleanly ($350)</div></div>
@@ -2133,53 +2207,50 @@ KK.UIManager = class UIManager {
                 <button class="btn small" onclick="window.__GAME__.toggleActiveSnorkel(); window.__GAME__.ui.renderEnvControls();">TOGGLE SNORKEL</button>
               </div>
               <div class="admin-action-row">
-                <div><b>Rebuild All Broken Wooden Bridges (LAN)</b><div class="small muted">Restores every snapped plank across the Oblast for all players</div></div>
-                <button class="btn small" onclick="window.__GAME__.repairAllBridgesLAN()">REBUILD ALL</button>
-              </div>
-              <div class="admin-action-row">
                 <div><b>Teleport to Connected LAN Friend</b><div class="small muted">Regroup beside a teammate on the 200 km map</div></div>
                 <button class="btn primary small" onclick="window.__GAME__.teleportToFriend()">TELEPORT</button>
               </div>
             </div>
           </div>
 
-          <div class="admin-card" style="border-color:#ff5c7744;">
-            <div class="admin-card-title" style="color:#ff8fa3;">🌪 DISASTER &amp; SHENANIGANS TRIGGERS</div>
+          <div class="admin-card" style="border-color:${canControlWorld ? '#ff5c7744' : '#334155'};">
+            <div class="admin-card-title" style="color:${canControlWorld ? '#ff8fa3' : '#94a3b8'};">🌪 HOST WORLD &amp; DISASTER SUMMONS ${canControlWorld ? "" : "(🔒 HOST ONLY)"}</div>
             <div class="admin-action-list">
               <div class="admin-action-row">
+                <div><b>Rebuild All Broken Wooden Bridges (LAN)</b><div class="small muted">Restores every snapped plank across the Oblast for all players</div></div>
+                <button class="btn small" ${disAttr} onclick="window.__GAME__.repairAllBridgesLAN()">REBUILD ALL</button>
+              </div>
+              <div class="admin-action-row">
                 <div><b>Spawn Realistic Tornado (LAN Synced)</b><div class="small muted">Touches down near a random driver with mass-scaled suction</div></div>
-                <button class="btn warn small" onclick="window.__GAME__.spawnTornadoNow()">🌪 TORNADO</button>
+                <button class="btn warn small" ${disAttr} onclick="window.__GAME__.spawnTornadoNow()">🌪 TORNADO</button>
               </div>
               <div class="admin-action-row">
                 <div><b>Trigger Mountain Snow Avalanche</b><div class="small muted">Sends cascading snow &amp; ice rolling downhill across your path</div></div>
-                <button class="btn small" onclick="window.__GAME__.triggerAvalancheNow()">❄ AVALANCHE</button>
+                <button class="btn small" ${disAttr} onclick="window.__GAME__.triggerAvalancheNow()">❄ AVALANCHE</button>
               </div>
               <div class="admin-action-row">
                 <div><b>Summon Moroz-Wraith (Borehole Stalker)</b><div class="small muted">Spawns the Severnyy ice cryptid 95m away — shine headlights [L] to make it recoil!</div></div>
-                <button class="btn warn small" onclick="const g=window.__GAME__; if(g&&g.cryptids&&g.cryptids.summonMorozNear){const p=g.onFoot&&g.playerFoot?g.playerFoot:g.vehicle.pos; g.cryptids.summonMorozNear(p.x,p.z,g.audio,g.ui); g.ui.closeModal();}">❄️ MOROZ-WRAITH</button>
+                <button class="btn warn small" ${disAttr} onclick="window.__GAME__.summonMorozWraithNow()">❄️ MOROZ-WRAITH</button>
               </div>
             </div>
-            <div class="admin-card-title" style="color:#7dd3fc;margin-top:14px;">🌊 OPEN-SEA ABYSSAL &amp; HURRICANE SUMMONS (SEA ONLY)</div>
+            <div class="admin-card-title" style="color:#7dd3fc;margin-top:14px;">🌊 OPEN-SEA ABYSSAL &amp; HURRICANE SUMMONS (HOST • SEA ONLY)</div>
             <div class="sea-trigger-grid">
-              <button class="btn btn-abyssal hurricane" onclick="window.__GAME__?.triggerTestHurricane?.(5);">
+              <button class="btn btn-abyssal hurricane" ${disAttr} onclick="window.__GAME__?.triggerTestHurricane?.(5);">
                 <b>🌀 SPAWN CAT-5 HURRICANE</b>
                 <small>Open ocean only — eyewall winds &amp; calm eye</small>
               </button>
-              <button class="btn btn-abyssal megalodon" onclick="window.__GAME__?.triggerTestOceanCryptid?.('megalodon');">
+              <button class="btn btn-abyssal megalodon" ${disAttr} onclick="window.__GAME__?.triggerTestOceanCryptid?.('megalodon');">
                 <b>🦈 SPAWN MEGALODON</b>
                 <small>Open ocean only — Abyssal Megalodon (34m)</small>
               </button>
-              <button class="btn btn-abyssal kraken" onclick="window.__GAME__?.triggerTestOceanCryptid?.('kraken');">
+              <button class="btn btn-abyssal kraken" ${disAttr} onclick="window.__GAME__?.triggerTestOceanCryptid?.('kraken');">
                 <b>🦑 SPAWN ABYSSAL KRAKEN</b>
                 <small>Open ocean only — 120m+ Abyssal Kraken</small>
               </button>
-              <button class="btn btn-abyssal yamato" onclick="window.__GAME__?.triggerTestOceanCryptid?.('yamato');">
+              <button class="btn btn-abyssal yamato" ${disAttr} onclick="window.__GAME__?.triggerTestOceanCryptid?.('yamato');">
                 <b>⚓ SPAWN YAMATO</b>
                 <small>Open ocean only — Ghost Battleship</small>
               </button>
-            </div>
-            <div class="info-box small" style="margin-top:12px;line-height:1.5;">
-              <b>Radio Folklore:</b> Listen closely to wind shifts, sudden bird silence, earth tremors, and distant static. Southwest of HQ lies <b>Fat Ape's Farm Sanctuary</b>—nothing unnatural crosses his fence, and Fat Ape repairs rigs for free if his sheep stay safe.
             </div>
           </div>
         </div>`;
@@ -2189,16 +2260,34 @@ KK.UIManager = class UIManager {
       const steps = [
         ["1", "DRIVE, DRIVETRAIN & WINCH", "Engine starts idling — press <b>[WASD]</b> to drive, <b>[Space]</b> handbrake, <b>[P]</b> park hold, <b>[V]</b> 2H/4H/4L transfer case, <b>[2]/[3]</b> diff locks, <b>[T]/[Y]</b> winch/cut, <b>[U]</b> flip rig, and <b>[I]</b> ignition."],
         ["2", "CONTRACTS, TRAILERS & CO-OP", "Pull into any Town Cargo Warehouse (<b>[F]</b>) or open <b>[J]</b> to haul intra-island or cross-ocean freight. Hitch Flatbed, Log, Car-Carrier, or Fuel/Repair trailers — or run shared LAN/Online Convoys."],
-        ["3", "3D X-RAY & FIELD REPAIR", "Individual parts (radiator, shocks, pistons, injectors, tires) wear and break. Hold <b>[X]</b> for live 3D X-Ray diagnostics, or exit (<b>[Shift+F]</b>) and press <b>[F]</b> at your engine bay to field-repair."],
+        ["3", "3D X-RAY & FIELD REPAIR", "Individual parts (radiator, shocks, pistons, injectors, tires, taillights) wear and break directionally. Hold <b>[X]</b> for live 3D X-Ray diagnostics, or exit (<b>[Shift+F]</b>) and press <b>[F]</b> at your engine bay to field-repair."],
         ["4", "GARAGE, TUNING & FLEET", "Drive into any Town Garage (<b>[F]</b>) for Tab 1 Dealership, Tab 2 <b>3D X-Ray Blueprint &amp; Parts</b> (tires, brands, engine swaps, turbos, lifts), and Tab 3 Dyno &amp; Tuning Presets."],
         ["5", "200 × 200 KM ARCHIPELAGO", "Explore 31 towns across 10 islands: Krasno-Kamenka Mainland, <b>Zolotoy City</b> (Burj Mahiba &amp; GP circuit), <b>Ostrov Tropika</b> &amp; 4 outer spice/volcanic isles, Arctic ports, and radioactive <b>Site-140</b>. Open Map with <b>[M]</b>."],
-        ["6", "AVIATION & PARACHUTES", "Visit any Airstrip Hangar (<b>[F]</b>) to summon 8 aircraft (An-2, jets &amp; Falke-140 VTOL). Fly 6-DOF with <b>[W/S]</b> throttle, <b>Arrow Keys</b> pitch/roll, <b>[G]</b> gear, <b>[B]</b> flares, <b>[1/2/3]</b> weapons, and <b>[F×2]</b> / <b>[Shift+F]</b> to parachute eject."],
+        ["6", "AVIATION & PARACHUTES", "Visit any Airstrip Hangar (<b>[F]</b>) to summon aircraft (An-2, jets &amp; Falke-140 VTOL). Fly 6-DOF with <b>[W/S]</b> throttle, <b>Arrow Keys</b> pitch/roll, <b>[G]</b> gear, <b>[B]</b> flares, <b>[1/2/3]</b> weapons, and <b>[F×2]</b> / <b>[Shift+F]</b> to parachute eject."],
         ["7", "NAVAL PORTS & BARGES", "Drive onto cyan Ocean Port pads (<b>[F]</b>) to summon Patrol Boats, Strela-X1, Serna Landing Barge, or Zubr Hovercraft. Press <b>[U]</b> to drop barge ramps and ferry vehicles across the sea!"],
-        ["8", "FIREARMS, ARMORIES & MILITSIYA", "Visit Town Gun Shops (<b>[F]</b>) for 7 firearms &amp; Kevlar/ceramic armor. On foot: <b>[E]</b> Inventory, <b>[LMB/RMB]</b> shoot/ADS, <b>[R]</b> reload. Causing chaos triggers 5-star Soviet Militsiya, OMON BTR-80 &amp; Spetsnaz chases."],
-        ["9", "ARMORED COMBAT & CRYPTIDS", "Tanks &amp; APCs use mouse-aim turrets (<b>[LMB]</b> cannon, <b>[RMB]</b> scope, <b>[Z]</b> FLIR/NVD, <b>[G]</b> smoke/APS, <b>[;]</b> Armor Viewer, <b>[`]</b> LRF/FCS). Beware Cat 1–5 Hurricanes, Sea Cryptids (Yamato, Megalodon, The Bloop), Yeti, Sandwyrm &amp; Vulkan T-Rex!"]
+        ["8", "FIREARMS, ARMORIES & MILITSIYA", "Visit Town Gun Shops (<b>[F]</b>) for firearms &amp; Kevlar/ceramic armor. On foot: <b>[E]</b> Inventory, <b>[LMB/RMB]</b> shoot/ADS, <b>[R]</b> reload. Causing chaos triggers 5-star Militsiya &amp; high-speed Zolotoy Police chases."],
+        ["9", "RACE TRACKS & START CIRCLE", "Drive into the glowing green <b>Start Circle</b> on any circuit and click <b>GO</b> (or press <b>[G]</b>) for a personal 5→1 countdown without affecting other players!"]
       ];
       const tipsOn = g.tipsEnabled !== false;
       bodyHtml = `
+        <div class="admin-card" style="margin-bottom:10px;border-color:${isDev ? 'rgba(45,224,139,0.55)' : 'rgba(245,158,11,0.45)'};">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
+            <div>
+              <div class="admin-card-title" style="margin:0;color:${isDev ? '#2de08b' : '#f59e0b'};">🔑 DEVELOPER ACCESS VERIFICATION ${isDev ? "— VERIFIED ✓" : ""}</div>
+              <div class="small muted" style="margin-top:2px;">${isDev ? "Dev vehicles, F-205E & Zolotoy MG-3 are unlocked in your garage, hangar & armory (hidden from non-dev shops)." : "Enter your developer access code to unlock dev-exclusive test vehicles, aircraft & weapons."}</div>
+            </div>
+            ${isDev ? `
+              <div style="display:flex;gap:6px;flex-wrap:wrap;">
+                <button class="btn accent small" onclick="window.__GAME__.grantDevTestFunds()">+$2M TEST FUNDS</button>
+                <button class="btn warn small" onclick="window.__GAME__.revokeDevAccess()">🔒 LOCK DEV MODE</button>
+              </div>` : `
+              <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+                <input id="opt-dev-code" type="password" class="admin-search" style="width:200px;" placeholder="Enter dev access code..." onkeydown="if(event.key==='Enter') window.__GAME__.submitDevAccessCode('opt-dev-code','opt-dev-msg')" />
+                <button class="btn primary small" onclick="window.__GAME__.submitDevAccessCode('opt-dev-code','opt-dev-msg')">VERIFY CODE</button>
+              </div>`}
+          </div>
+          <div id="opt-dev-msg" class="small" style="margin-top:6px;min-height:14px;"></div>
+        </div>
         <div class="admin-card" style="border-color:rgba(168,85,247,0.55); background:linear-gradient(135deg,rgba(20,16,38,0.92),rgba(10,15,24,0.94));">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <div class="admin-card-title" style="color:#c084fc;margin:0;">📖 FIELD MANUAL — ${KK.VERSION || "v28.0"} ARCHIPELAGO EDITION</div>
@@ -2252,7 +2341,7 @@ KK.UIManager = class UIManager {
               <div><b>R</b><span>Switch Shell / Fire Mode (Strap Cargo on Trucks)</span></div>
               <div><b>Shift (Hold)</b><span>Secondary 14.5mm Roof MG / 40mm AutoKanone</span></div>
               <div><b>Z</b><span>Cycle Optics (Day / FLIR Thermal / Green or Crimson Red NVD)</span></div>
-              <div><b>G</b><span>81mm Smoke / Shilka Radar / Donnerschild APS / Road Flare</span></div>
+              <div><b>G</b><span>81mm Smoke / Shilka Radar / Donnerschild APS / Race GO</span></div>
               <div><b>Hold X</b><span>Live X-Ray Mechanical &amp; Autoloader View</span></div>
               <div><b>; (Semicolon)</b><span>Toggle Armor Viewer (True Silhouette + Live Mouse Raycast)</span></div>
               <div><b>&#96; (Backquote)</b><span>Toggle Laser Rangefinder / FCS Lead &amp; LWR</span></div>
@@ -2348,12 +2437,12 @@ KK.UIManager = class UIManager {
 
     el.innerHTML = `
       <div class="sub-tabs" style="margin-bottom:12px;">
-        ${tabBtn("world",    "🌍 WORLD & WEATHER")}
-        ${tabBtn("ranks",    "🏆 RANKS & ACHIEVEMENTS")}
         ${tabBtn("audio",    "🔊 AUDIO & GRAPHICS")}
-        ${tabBtn("guide",    "📖 WHAT AM I DOING?")}
+        ${tabBtn("world",    canControlWorld ? "🌍 WORLD & WEATHER" : "🔒 WORLD & WEATHER")}
+        ${tabBtn("tools",    "⚡ TOOLS & SUMMONS")}
         ${tabBtn("controls", "🎮 CONTROLS")}
-        ${tabBtn("tools",    "⚡ RECOVERY & CHAOS")}
+        ${tabBtn("ranks",    "🏆 RANKS")}
+        ${tabBtn("guide",    "📖 GUIDE & DEV")}
       </div>
       ${bodyHtml}`;
   }

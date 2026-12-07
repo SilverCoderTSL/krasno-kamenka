@@ -432,8 +432,71 @@ Object.assign(KK.Game.prototype, {
     if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
   },
 
+  isDevVerifiedUser() {
+    if (this.isDevVerified) return true;
+    try {
+      if (localStorage.getItem("kk_dev_verified_v1") === "1") {
+        this.isDevVerified = true;
+        return true;
+      }
+    } catch (_) {}
+    return !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
+  },
+
+  async verifyDevCode(devKey) {
+    const raw = String(devKey || "").trim();
+    if (!raw) return { ok: false, error: "Enter a developer access code." };
+    const salt = (this.network && this.network._devKeySalt) || "kk-dev-v14:";
+    const targetHash = (this.network && this.network._devKeyHash) || "40e3962198517b21a3a977f83d248e88325c116e877c8023caa12f5e9a2a26f1";
+    let hashed = "";
+    if (this.network && typeof this.network._sha256Hex === "function") {
+      hashed = await this.network._sha256Hex(salt + raw);
+    } else if (window.crypto && window.crypto.subtle && window.TextEncoder) {
+      const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + raw));
+      hashed = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
+    }
+    if (hashed !== targetHash) {
+      return { ok: false, error: "Invalid developer access code." };
+    }
+    this.isDevVerified = true;
+    try { localStorage.setItem("kk_dev_verified_v1", "1"); } catch (_) {}
+    this._syncDevFlagshipAccess();
+    this._saveProgress(true);
+    if (this.ui) {
+      this.ui.toast("VERIFIED DEVELOPER: Dev vehicles, F-205E & Zolotoy MG-3 unlocked!");
+      if (this.ui.activeModal === "env") this.ui.renderEnvControls();
+      if (this.ui.activeModal === "garage") this.ui.renderGarage();
+      if (this.ui.activeModal === "gunshop") this.ui.renderGunShop();
+      if (this.ui.activeModal === "hangar") this.ui.renderHangar();
+    }
+    if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
+    return { ok: true };
+  },
+
+  revokeDevAccess() {
+    this.isDevVerified = false;
+    try { localStorage.removeItem("kk_dev_verified_v1"); } catch (_) {}
+    this._syncDevFlagshipAccess();
+    this._saveProgress(true);
+    if (this.ui) {
+      this.ui.toast("Developer mode locked. Dev-only items hidden from menus.");
+      if (this.ui.activeModal === "env") this.ui.renderEnvControls();
+    }
+    if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
+  },
+
+  async submitDevAccessCode(inputId = "dev-code-input", msgId = "dev-code-msg") {
+    const el = document.getElementById(inputId);
+    const msgEl = document.getElementById(msgId);
+    const res = await this.verifyDevCode(el ? el.value : "");
+    if (msgEl) {
+      msgEl.style.color = res.ok ? "#2de08b" : "#ff5c77";
+      msgEl.textContent = res.ok ? "VERIFIED! Dev fleet & armory unlocked." : (res.error || "Invalid code.");
+    }
+  },
+
   _syncDevFlagshipAccess() {
-    const allowed = !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
+    const allowed = this.isDevVerifiedUser();
     if (allowed) {
       if (!this.ownedVehicles.pzkpfw_140a4 || this.ownedVehicles.pzkpfw_140a4.vehicleId !== "pzkpfw_140a4" || !KK.ENGINES[this.ownedVehicles.pzkpfw_140a4.engineId]) {
         this.ownedVehicles.pzkpfw_140a4 = KK.createDefaultVehicleState("pzkpfw_140a4");
@@ -445,7 +508,7 @@ Object.assign(KK.Game.prototype, {
       this.ownedPlanes.f205e = true;
       if (!this.ownedWeapons) this.ownedWeapons = { mosin: { mag: 5, reserve: 30 } };
       if (!this.ownedWeapons.zolotoy_mg3) this.ownedWeapons.zolotoy_mg3 = { mag: 250, reserve: 1000 };
-      // Dev testing grant: ensure verified Silver account has at least $2,000,000!
+      // Dev testing grant: ensure verified dev has at least $2,000,000!
       if (this.money < 2000000) {
         this.money = 2000000;
       }
@@ -467,34 +530,21 @@ Object.assign(KK.Game.prototype, {
   },
 
   async claimDevAccount(devKey) {
-    if (!this.account || !this.account.username) return { ok: false, error: "Login to Silver first." };
-    const res = await this.network.accountClaimDev(this.account.username, this.account.pin, devKey);
-    if (res.ok && res.isDev) {
-      this.account.isDev = true;
-      this._syncDevFlagshipAccess();
-      this._saveProgress(true);
-      this.ui.toast('VERIFIED DEV: PzKpfw 140A4 "Schreckensfürst" unlocked for Silver!');
-    }
-    return res;
+    return this.verifyDevCode(devKey);
   },
 
   grantDevTestFunds() {
-    const allowed = !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
-    if (!allowed) return;
+    if (!this.isDevVerifiedUser()) return;
     this.money = Math.max(this.money, 0) + 2000000;
     if (this.audio) this.audio.playCash();
     this._saveProgress(true);
-    this.ui.renderAccountModal();
+    if (this.ui && this.ui.activeModal === "env") this.ui.renderEnvControls();
     if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
     this.ui.toast(`DEV TEST GRANT: +$2,000,000 (Balance: $${Math.floor(this.money).toLocaleString()})`);
   },
 
   async submitClaimDev() {
-    const k = document.getElementById("acc-dev-key")?.value?.trim() || "";
-    const msgEl = document.getElementById("acc-dev-msg");
-    const res = await this.claimDevAccount(k);
-    if (msgEl) { msgEl.style.color = res.ok ? "#2de08b" : "#ff5c77"; msgEl.textContent = res.ok ? 'PzKpfw 140A4 "Schreckensfürst" UNLOCKED!' : (res.error || "Denied."); }
-    if (res.ok) this.ui.renderAccountModal();
+    return this.submitDevAccessCode("acc-dev-key", "acc-dev-msg");
   },
 
   async changeAccountPassword(oldPin, newPin) {
@@ -575,9 +625,8 @@ Object.assign(KK.Game.prototype, {
     const w = KK.WEAPONS && KK.WEAPONS[wid];
     if (!w) return;
     if (w.devOnly) {
-      const isDev = !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
-      if (!isDev) {
-        this.ui.toast(`🔒 ${w.name} is DEV-EXCLUSIVE (Silver account only)!`, true);
+      if (!this.isDevVerifiedUser()) {
+        this.ui.toast(`🔒 ${w.name} is DEV-EXCLUSIVE!`, true);
         return;
       }
     }

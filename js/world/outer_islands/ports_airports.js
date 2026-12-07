@@ -210,17 +210,74 @@ Object.assign(KK.World.prototype, {
         this._addOrientedBoxCollider(a.x + cY * atcX + sY * atcZ, a.z - sY * atcX + cY * atcZ, by - 4, by + 76, 22, 22, a.yaw || 0, "Zolotoy ATC Tower");
       } else {
         // ====================================================================
-        // REGIONAL AIRSTRIP HANGAR, CONTROL SHACK & SIGN (Mainland/Tropika/Arctic/Cay)
+        // REGIONAL AIRSTRIP OPEN-BAY HANGAR (DETAILED INTERIOR!), TOWER & SIGN
         // ====================================================================
         const hX = sideOff + 26;
-        const hang = new THREE.Mesh(new THREE.BoxGeometry(28, 12.5, 32), matSteel);
-        hang.position.set(hX, 6.25, 0); hang.castShadow = true; grp.add(hang);
-        const hDoor = new THREE.Mesh(new THREE.BoxGeometry(1.2, 9.8, 22), matDark);
-        hDoor.position.set(hX - 14.1, 4.9, 0); grp.add(hDoor);
-        const hRoof = new THREE.Mesh(new THREE.BoxGeometry(30, 1.4, 34), matRoof);
+        // Subterranean concrete foundation plinths + clean hangar floor slab
+        const hangPlinth = new THREE.Mesh(new THREE.BoxGeometry(30, 4.0, 34), matConc);
+        hangPlinth.position.set(hX, -2.0, 0); grp.add(hangPlinth);
+        const hangFloor = new THREE.Mesh(new THREE.BoxGeometry(28.4, 0.25, 32.4), matConc);
+        hangFloor.position.set(hX, 0.12, 0); grp.add(hangFloor);
+
+        // Open-front hollow hangar shell (Back wall +X, Side walls ±Z, Retracted sliding doors, Roof)
+        const backWall = new THREE.Mesh(new THREE.BoxGeometry(1.4, 12.5, 32), matSteel);
+        backWall.position.set(hX + 13.3, 6.25, 0); backWall.castShadow = true; grp.add(backWall);
+        const leftWall = new THREE.Mesh(new THREE.BoxGeometry(28, 12.5, 1.4), matSteel);
+        leftWall.position.set(hX, 6.25, -15.3); leftWall.castShadow = true; grp.add(leftWall);
+        const rightWall = new THREE.Mesh(new THREE.BoxGeometry(28, 12.5, 1.4), matSteel);
+        rightWall.position.set(hX, 6.25, 15.3); rightWall.castShadow = true; grp.add(rightWall);
+        const hRoof = new THREE.Mesh(new THREE.BoxGeometry(30, 1.2, 34), matRoof);
         hRoof.position.set(hX, 13.0, 0); grp.add(hRoof);
+        // Retracted sliding hangar door panels flanking the wide open entrance (-X side)
+        for (const ds of [-1, 1]) {
+          const doorPanel = new THREE.Mesh(new THREE.BoxGeometry(0.7, 11.2, 5.2), matDark);
+          doorPanel.position.set(hX - 13.8, 5.6, ds * 12.4); grp.add(doorPanel);
+        }
+
+        // Interior Workshop Detail: Steel Roof Trusses + Overhead Bay Lights + Yellow Safety Floor Markings
+        const matBayGlow = new THREE.MeshBasicMaterial({ color: 0xfff0c2 });
+        const matRedTool = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.45, metalness: 0.35 });
+        const matBlueDrum = new THREE.MeshStandardMaterial({ color: 0x1d4ed8, roughness: 0.52, metalness: 0.4 });
+        const matYellowStripe = new THREE.MeshBasicMaterial({ color: 0xf59e0b });
+        for (let ti = -1; ti <= 1; ti++) {
+          const truss = new THREE.Mesh(new THREE.BoxGeometry(26.5, 0.55, 0.55), matDark);
+          truss.position.set(hX, 11.9, ti * 9.5); grp.add(truss);
+          for (const lx of [-6, 4]) {
+            const lamp = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.18, 0.7), matBayGlow);
+            lamp.position.set(hX + lx, 11.55, ti * 9.5); grp.add(lamp);
+          }
+        }
+        for (const sz of [-1, 1]) {
+          const bayLine = new THREE.Mesh(new THREE.BoxGeometry(22, 0.05, 0.35), matYellowStripe);
+          bayLine.position.set(hX - 1.5, 0.27, sz * 9.8); grp.add(bayLine);
+        }
+        // Back-wall workbenches, red tool chests & spare parts shelving
+        const bench = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.05, 11.0), matDark);
+        bench.position.set(hX + 11.2, 0.72, -6.5); grp.add(bench);
+        const toolChest = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.55, 2.2), matRedTool);
+        toolChest.position.set(hX + 11.4, 1.0, 1.2); grp.add(toolChest);
+        const shelfRack = new THREE.Mesh(new THREE.BoxGeometry(1.6, 3.8, 5.5), matSteel);
+        shelfRack.position.set(hX + 11.5, 2.1, 8.2); grp.add(shelfRack);
+        // Spare jet turbine engine mounted on a yellow maintenance cradle
+        const engStand = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.8, 1.8), matYellowStripe);
+        engStand.position.set(hX + 5.5, 0.65, -11.2); grp.add(engStand);
+        const spareTurb = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.82, 3.4, 12), matDark);
+        spareTurb.rotation.z = Math.PI * 0.5;
+        spareTurb.position.set(hX + 5.5, 1.65, -11.2); grp.add(spareTurb);
+        // Aviation fuel drums along the right wall
+        for (let di = 0; di < 4; di++) {
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 1.25, 10), di % 2 === 0 ? matBlueDrum : matRedTool);
+          drum.position.set(hX + 3.5 + di * 1.4, 0.86, 12.6); grp.add(drum);
+        }
+        // Rolling aircraft boarding stairs inside left bay
+        const stairBase = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.35, 1.6), matYellowStripe);
+        stairBase.position.set(hX - 5.5, 0.4, 11.8); grp.add(stairBase);
+        const stairSlope = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 1.4), matSteel);
+        stairSlope.rotation.z = 0.58; stairSlope.position.set(hX - 5.3, 1.65, 11.8); grp.add(stairSlope);
 
         // Regional Control Tower
+        const twrPlinth = new THREE.Mesh(new THREE.BoxGeometry(8.0, 4.0, 8.0), matConc);
+        twrPlinth.position.set(hX - 4, -2.0, -26); grp.add(twrPlinth);
         const twr = new THREE.Mesh(new THREE.BoxGeometry(6.5, 18, 6.5), matConc);
         twr.position.set(hX - 4, 9, -26); grp.add(twr);
         const tCab = new THREE.Mesh(new THREE.BoxGeometry(8.4, 4.2, 8.4), matGlass);
@@ -234,8 +291,12 @@ Object.assign(KK.World.prototype, {
         rSign.rotation.y = -Math.PI * 0.5;
         grp.add(rSign);
 
+        // 3-wall colliders so players & planes can walk/taxi straight inside the detailed hangar bay!
         const cY = Math.cos(a.yaw || 0), sY = Math.sin(a.yaw || 0);
-        this._addOrientedBoxCollider(a.x + cY * hX, a.z - sY * hX, by - 4, by + 14, 29, 33, a.yaw || 0, a.name + " Hangar");
+        const addHCol = (lx, lz, w, d) => this._addOrientedBoxCollider(a.x + cY * lx + sY * lz, a.z - sY * lx + cY * lz, by - 4, by + 14, w, d, a.yaw || 0, a.name + " Hangar");
+        addHCol(hX + 13.3, 0, 2.0, 32.5);
+        addHCol(hX, -15.3, 28.5, 2.0);
+        addHCol(hX,  15.3, 28.5, 2.0);
       }
 
       this.rootGroup.add(grp);

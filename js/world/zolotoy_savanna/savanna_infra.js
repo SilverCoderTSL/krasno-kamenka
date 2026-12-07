@@ -415,38 +415,40 @@ Object.assign(KK.World.prototype, {
 
     // 4. OBLAST INTERCEPTOR & TARGET PATROL AIRCRAFT (Savanna + Mainland + Tropika — Radar-Lockable & Shootable!)
     const patrolDefs = [
-      { id: "patrol_sav_1", callsign: "IRON-RING 01 (MiG-29)", cx: islSav.cx, cz: islSav.cz, rx: 6200, rz: 5400, alt: 320, angle: 0.2, angSpeed: 0.026, maxHp: 120 },
-      { id: "patrol_sav_2", callsign: "IRON-RING 02 (Su-27)", cx: islSav.cx, cz: islSav.cz, rx: 9800, rz: 8200, alt: 430, angle: 3.3, angSpeed: -0.020, maxHp: 135 },
-      { id: "patrol_main_1", callsign: "OBLAST DRONE-01 (Tu-143)", cx: 1200, cz: 400, rx: 2800, rz: 2400, alt: 195, angle: 0.7, angSpeed: 0.036, maxHp: 85 },
-      { id: "patrol_main_2", callsign: "NORTH-PATROL 04 (Su-25)", cx: -1600, cz: -1200, rx: 4200, rz: 3600, alt: 265, angle: 2.4, angSpeed: -0.028, maxHp: 130 },
-      { id: "patrol_trop_1", callsign: "GARUDA-01 (Hawk-209)", cx: 68000, cz: 68000, rx: 5200, rz: 4600, alt: 270, angle: 1.1, angSpeed: 0.025, maxHp: 110 }
+      { id: "patrol_sav_1", callsign: "IRON-RING 01 (F-15E)", planeId: "f15e", cx: islSav.cx, cz: islSav.cz, rx: 6200, rz: 5400, alt: 320, angle: 0.2, angSpeed: 0.026, maxHp: 120 },
+      { id: "patrol_sav_2", callsign: "IRON-RING 02 (Su-34)", planeId: "su34", cx: islSav.cx, cz: islSav.cz, rx: 9800, rz: 8200, alt: 430, angle: 3.3, angSpeed: -0.020, maxHp: 135 },
+      { id: "patrol_main_1", callsign: "OBLAST PATROL-01 (Su-34)", planeId: "su34", cx: 1200, cz: 400, rx: 2800, rz: 2400, alt: 195, angle: 0.7, angSpeed: 0.036, maxHp: 85 },
+      { id: "patrol_main_2", callsign: "NORTH-PATROL 04 (Su-25)",  planeId: "su25", cx: -1600, cz: -1200, rx: 4200, rz: 3600, alt: 265, angle: 2.4, angSpeed: -0.028, maxHp: 130 },
+      { id: "patrol_trop_1", callsign: "GARUDA-01 (F-15E)",        planeId: "f15e", cx: 68000, cz: 68000, rx: 5200, rz: 4600, alt: 270, angle: 1.1, angSpeed: 0.025, maxHp: 110 }
     ];
-    const matJetGlass = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x082f49, emissiveIntensity: 0.4, roughness: 0.15, metalness: 0.8 });
-    const matJetBurn  = new THREE.MeshBasicMaterial({ color: 0xff7b1c, transparent: true, opacity: 0.82 });
+    const PM = KK.PlaneManager;
     for (let ji = 0; ji < patrolDefs.length; ji++) {
       const pd = patrolDefs[ji];
-      const jet = new THREE.Group();
-      const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.05, 15.5, 10), matTi);
-      fuse.rotation.x = Math.PI * 0.5; jet.add(fuse);
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.65, 3.8, 10), matSteel);
-      nose.rotation.x = Math.PI * 0.5; nose.position.set(0, 0, 9.6); jet.add(nose);
-      const canopy = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.58, 3.1), matJetGlass);
-      canopy.position.set(0, 0.78, 3.6); jet.add(canopy);
-      for (const s of [-1, 1]) {
-        const wing = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.22, 3.4), matSteel);
-        wing.position.set(s * 3.4, 0.05, -0.8); wing.rotation.y = -s * 0.36; jet.add(wing);
-        const tail = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.8, 2.3), matSteel);
-        tail.position.set(s * 1.15, 1.5, -6.2); tail.rotation.z = -s * 0.16; jet.add(tail);
-        const hStab = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.14, 1.5), matSteel);
-        hStab.position.set(s * 2.1, 0.0, -6.8); hStab.rotation.y = -s * 0.28; jet.add(hStab);
-        const ab = new THREE.Mesh(new THREE.ConeGeometry(0.38, 2.8, 8), matJetBurn);
-        ab.rotation.x = -Math.PI * 0.5; ab.position.set(s * 0.65, 0, -9.0); jet.add(ab);
-        const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 240), matTrail);
-        trail.rotation.x = Math.PI * 0.5; trail.position.set(s * 1.3, 0, -130); jet.add(trail);
+      let jet = null;
+      if (PM && PM.prototype && typeof PM.prototype._buildAircraftMesh === "function") {
+        try {
+          const built = PM.prototype._buildAircraftMesh.call(PM.prototype, pd.planeId || "su25");
+          if (built && built.root) {
+            jet = built.root;
+            if (built.gearGroup) built.gearGroup.visible = false; // Retracted gear in flight!
+            if (built.afterburner) built.afterburner.visible = true;
+            for (const s of [-1, 1]) {
+              const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 240), matTrail);
+              trail.rotation.x = Math.PI * 0.5; trail.position.set(s * 1.5, 0, -130); jet.add(trail);
+            }
+          }
+        } catch (_) { jet = null; }
+      }
+      if (!jet) {
+        jet = new THREE.Group();
+        const fuse = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.05, 15.5, 10), matTi);
+        fuse.rotation.x = Math.PI * 0.5; jet.add(fuse);
       }
       this.rootGroup.add(jet);
       this.reconJets.push({
         id: pd.id,
+        planeId: pd.planeId || "su25",
+        engineType: "afterburner",
         callsign: pd.callsign,
         mesh: jet,
         cx: pd.cx, cz: pd.cz,

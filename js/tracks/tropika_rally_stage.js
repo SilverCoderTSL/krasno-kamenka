@@ -5,6 +5,7 @@
 KK.TrackRegistry.register({
   id: "tropika_rally_stage",
   name: "Sirkuit Reli Gunung Api (9.8 km Tropika Rally)",
+  shortTitle: "TROPIKA RALLY",
   cx: 74400,
   cz: 67600,
   rx: 2050,

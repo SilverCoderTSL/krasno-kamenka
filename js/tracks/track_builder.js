@@ -9,7 +9,7 @@ Object.assign(KK.World.prototype, {
     if (!KK.SMOOTH_TARMAC_ZONES) return;
     for (const tz of KK.SMOOTH_TARMAC_ZONES) {
       if (!tz.isGpCircuit || !tz.waypoints || tz.waypoints.length < 4) continue;
-      const wp = tz.waypoints, n = wp.length, samples = [], subPerSeg = 14;
+      const wp = tz.waypoints, n = wp.length, raw = [], subPerSeg = 24;
       for (let i = 0; i < n; i++) {
         const p0 = wp[(i - 1 + n) % n], p1 = wp[i], p2 = wp[(i + 1) % n], p3 = wp[(i + 2) % n];
         const y0 = p0[2] || 0, y1 = p1[2] || 0, y2 = p2[2] || 0, y3 = p3[2] || 0;
@@ -18,9 +18,64 @@ Object.assign(KK.World.prototype, {
           const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
           const z = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
           const dy = 0.5 * ((2 * y1) + (-y0 + y2) * t + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t2 + (-y0 + 3 * y1 - 3 * y2 + y3) * t3);
-          samples.push([x, z, dy]);
+          raw.push([x, z, dy]);
         }
       }
+      // Arc-length resample to uniform ~12m chords so 3D road matches terrain curvature within <2cm everywhere
+      const cum = new Float64Array(raw.length + 1);
+      for (let i = 0; i < raw.length; i++) {
+        const a = raw[i], b = raw[(i + 1) % raw.length];
+        cum[i + 1] = cum[i] + Math.hypot(b[0] - a[0], b[1] - a[1], b[2] - a[2]);
+      }
+      const totalLen = cum[raw.length] || 1;
+      const targetStep = 12.0;
+      const numSamples = Math.max(120, Math.round(totalLen / targetStep));
+      const stepLen = totalLen / numSamples;
+      const samples = [];
+      let rIdx = 0;
+      for (let i = 0; i < numSamples; i++) {
+        const dist = i * stepLen;
+        while (rIdx < raw.length - 1 && cum[rIdx + 1] < dist) rIdx++;
+        const a = raw[rIdx], b = raw[(rIdx + 1) % raw.length];
+        const segD = (cum[rIdx + 1] - cum[rIdx]) || 1;
+        const u = Math.max(0, Math.min(1, (dist - cum[rIdx]) / segD));
+        samples.push([
+          a[0] + (b[0] - a[0]) * u,
+          a[1] + (b[1] - a[1]) * u,
+          a[2] + (b[2] - a[2]) * u
+        ]);
+      }
+
+      // Compute start/finish frame (~3% along lap) and smoothly level the start/grid/pit straight
+      // so starting grid slots, gantries, grandstands & pit complex sit on level ground on EVERY track!
+      const sfIdx = Math.min(samples.length - 2, Math.max(2, Math.round((tz.startSampleFrac || 0.03) * samples.length)));
+      const pPrev = samples[(sfIdx - 1 + samples.length) % samples.length];
+      const pMid = samples[sfIdx];
+      const pNext = samples[(sfIdx + 1) % samples.length];
+      const sfX = pMid[0], sfZ = pMid[1], sfDy = pMid[2] || 0;
+      const dtx = pNext[0] - pPrev[0], dtz = pNext[1] - pPrev[1];
+      const tLen = Math.hypot(dtx, dtz) || 1;
+      const sfTx = dtx / tLen, sfTz = dtz / tLen;
+      const sfNx = -sfTz, sfNz = sfTx;
+      const sfRotY = Math.atan2(-sfTz, sfTx);
+
+      // Level spline dy within [-135m, +165m] of start line with a smooth 65m transition ramp
+      for (let i = 0; i < samples.length; i++) {
+        let di = i - sfIdx;
+        if (di > samples.length * 0.5) di -= samples.length;
+        if (di < -samples.length * 0.5) di += samples.length;
+        const arcD = di * stepLen;
+        if (arcD >= -200 && arcD <= 230) {
+          let wFlat = 0;
+          if (arcD >= -135 && arcD <= 165) wFlat = 1.0;
+          else if (arcD < -135) wFlat = Math.max(0, 1.0 - (-135 - arcD) / 65.0);
+          else wFlat = Math.max(0, 1.0 - (arcD - 165) / 65.0);
+          const sm = wFlat * wFlat * (3 - 2 * wFlat);
+          samples[i][2] = samples[i][2] * (1 - sm) + sfDy * sm;
+        }
+      }
+
+      const startFrame = { idx: sfIdx, x: sfX, z: sfZ, dy: sfDy, tx: sfTx, tz: sfTz, nx: sfNx, nz: sfNz, rotY: sfRotY, stepLen, totalLen };
       const segs = [], pad = tz.trackWidth + 95;
       for (let i = 0; i < samples.length; i++) {
         const a = samples[i], b = samples[(i + 1) % samples.length];
@@ -32,7 +87,8 @@ Object.assign(KK.World.prototype, {
           idx: i
         });
       }
-      this.gpCircuits.push({ zone: tz, segs, samples });
+      tz._circuitLengthM = Math.round(totalLen);
+      this.gpCircuits.push({ zone: tz, segs, samples, startFrame });
     }
   },
 
@@ -73,7 +129,7 @@ Object.assign(KK.World.prototype, {
     if (!KK.SMOOTH_TARMAC_ZONES) return null;
     for (const tz of KK.SMOOTH_TARMAC_ZONES) {
       const dx = gx - tz.cx, dz = gz - tz.cz;
-      const bound = Math.max(tz.rx, tz.rz) + 150;
+      const bound = Math.max(tz.rx, tz.rz) + 180;
       if (Math.abs(dx) > bound || Math.abs(dz) > bound) continue;
       const c = Math.cos(-tz.yaw), s = Math.sin(-tz.yaw);
       const lx = dx * c - dz * s;
@@ -82,9 +138,10 @@ Object.assign(KK.World.prototype, {
       const halfTrack = tz.trackWidth * 0.5;
       let distFromTrack = 99999;
       let splineDy = 0;
+      let gp = null;
 
       if (tz.isGpCircuit && this.gpCircuits) {
-        const gp = this.gpCircuits.find((g) => g.zone === tz);
+        gp = this.gpCircuits.find((g) => g.zone === tz);
         if (gp) {
           for (let si = 0; si < gp.segs.length; si++) {
             const sg = gp.segs[si];
@@ -103,9 +160,31 @@ Object.assign(KK.World.prototype, {
         distFromTrack = Math.abs(ellR - 1.0) * ((tz.rx + tz.rz) * 0.5);
       }
 
-      const isZolGp = (tz.id === "zolotoy_gp_circuit");
-      const onSkidpad = isZolGp
-        ? (lx > -640 && lx < 580 && lz > -620 && lz < -335)
+      // Universal Start/Paddock/Grandstand Apron around every circuit's startFrame (prevents floating structures!)
+      let startApronBlend = 0;
+      let onStartComplex = false;
+      let startComplexDy = 0;
+      if (gp && gp.startFrame) {
+        const sf = gp.startFrame;
+        const rdx = lx - sf.x, rdz = lz - sf.z;
+        const sAlong = rdx * sf.tx + rdz * sf.tz;
+        const sAcross = rdx * sf.nx + rdz * sf.nz;
+        const minA = -148, maxA = 175;
+        const minC = -(halfTrack + 38), maxC = halfTrack + 52;
+        const bMargin = 48;
+        if (sAlong > minA - bMargin && sAlong < maxA + bMargin && sAcross > minC - bMargin && sAcross < maxC + bMargin) {
+          const oa = sAlong < minA ? (minA - sAlong) : (sAlong > maxA ? (sAlong - maxA) : 0);
+          const oc = sAcross < minC ? (minC - sAcross) : (sAcross > maxC ? (sAcross - maxC) : 0);
+          const uA = Math.max(0, 1.0 - Math.hypot(oa, oc) / bMargin);
+          startApronBlend = uA * uA * (3 - 2 * uA);
+          onStartComplex = (oa === 0 && oc === 0);
+          startComplexDy = sf.dy;
+        }
+      }
+
+      const pr = tz.paddockRect || null;
+      const onSkidpad = pr
+        ? (lx > pr.minX && lx < pr.maxX && lz > pr.minZ && lz < pr.maxZ)
         : (!tz.isGpCircuit && Math.abs(lx) < 95 && Math.abs(lz) < 65);
       const onAccess = !tz.isGpCircuit && (lx >= 0 && lx <= tz.rx + 18 && Math.abs(lz) <= 9.5);
       const onTrack = distFromTrack <= halfTrack;
@@ -115,28 +194,32 @@ Object.assign(KK.World.prototype, {
       const isHillyCircuit = !!(tz.isNordschleife || tz.isRallyTrack);
       const gpFlatApron = tz.isGpCircuit ? (halfTrack + (isHillyCircuit ? 12.0 : 54.0)) : (halfTrack + 2.0);
       const gpBlendOuter = tz.isGpCircuit ? (halfTrack + (isHillyCircuit ? 52.0 : 118.0)) : (halfTrack + 36.0);
-      const inPaddockSkirt = isZolGp && (lx > -720 && lx < 660 && lz > -700 && lz < -255);
-      const onShoulder = distFromTrack <= gpBlendOuter || inPaddockSkirt || (!tz.isGpCircuit && Math.abs(lx) < 135 && Math.abs(lz) < 105);
+      const prBlend = pr ? (pr.blend || 80) : 0;
+      const inPaddockSkirt = !!(pr && lx > pr.minX - prBlend && lx < pr.maxX + prBlend && lz > pr.minZ - prBlend && lz < pr.maxZ + prBlend);
+      const onShoulder = distFromTrack <= gpBlendOuter || inPaddockSkirt || startApronBlend > 0.001 || (!tz.isGpCircuit && Math.abs(lx) < 135 && Math.abs(lz) < 105);
 
       if (onTrack || onKerb || onSkidpad || onAccess || onShoulder) {
         let blend = 0;
-        if (onTrack || onKerb || onSkidpad || onAccess || distFromTrack <= gpFlatApron) blend = 1.0;
+        if (onTrack || onKerb || onSkidpad || onAccess || onStartComplex || distFromTrack <= gpFlatApron) blend = 1.0;
         else {
           const dTrack = Math.max(0, distFromTrack - gpFlatApron);
           const uT = Math.max(0, 1.0 - dTrack / Math.max(1.0, gpBlendOuter - gpFlatApron));
           let uS = 0;
-          if (isZolGp) {
-            const dxP = Math.max(0, Math.max(-640 - lx, lx - 580));
-            const dzP = Math.max(0, Math.max(-620 - lz, lz - (-335)));
-            uS = Math.max(0, 1.0 - Math.hypot(dxP, dzP) / 80.0);
+          if (pr) {
+            const dxP = Math.max(0, Math.max(pr.minX - lx, lx - pr.maxX));
+            const dzP = Math.max(0, Math.max(pr.minZ - lz, lz - pr.maxZ));
+            uS = Math.max(0, 1.0 - Math.hypot(dxP, dzP) / prBlend);
           } else if (!tz.isGpCircuit) {
             const dSkid = Math.max(Math.max(0, Math.abs(lx) - 95), Math.max(0, Math.abs(lz) - 65));
             uS = Math.max(0, 1.0 - dSkid / 40.0);
           }
           const u = Math.max(uT, uS);
-          blend = u * u * (3 - 2 * u);
+          blend = Math.max(u * u * (3 - 2 * u), startApronBlend);
         }
-        const effectiveDy = (onSkidpad || inPaddockSkirt) ? 0 : splineDy;
+        let effectiveDy = (onSkidpad || inPaddockSkirt) ? 0 : splineDy;
+        if (startApronBlend > 0.001 && !onTrack && !onKerb) {
+          effectiveDy = effectiveDy * (1 - startApronBlend) + startComplexDy * startApronBlend;
+        }
         return {
           zone: tz,
           onTrack: onTrack || onSkidpad || onAccess,
@@ -150,26 +233,40 @@ Object.assign(KK.World.prototype, {
     return null;
   },
 
-  updateGpTrafficLights(secInMin, tz = null) {
+  updateGpTrafficLights(litCountOrSec, isGreenOrTz = null, tzOpt = null) {
+    let litCount = 0, isGreen = false, tz = tzOpt;
+    if (typeof isGreenOrTz === "boolean") {
+      litCount = Math.max(0, Math.min(5, Math.floor(litCountOrSec || 0)));
+      isGreen = isGreenOrTz;
+    } else {
+      // Legacy fallback: (secInMin, tz)
+      tz = isGreenOrTz;
+      const secInMin = litCountOrSec || 0;
+      isGreen = (secInMin >= 50.0);
+      const inSeq = (secInMin >= 45.0 && secInMin < 50.0);
+      litCount = inSeq ? Math.min(5, Math.floor(secInMin - 45.0) + 1) : 5;
+    }
     const mats = (tz && tz._startLightMats) ? tz._startLightMats : this.gpStartLightMats;
     if (!mats || mats.length < 5) return;
-    const isGreen = (secInMin >= 50.0);
-    const inSeq = (secInMin >= 45.0 && secInMin < 50.0);
-    const litCount = inSeq ? Math.min(5, Math.floor(secInMin - 45.0) + 1) : 5;
     for (let i = 0; i < 5; i++) {
       if (isGreen) mats[i].color.setHex(0x22ff55);
-      else if (inSeq) mats[i].color.setHex(i < litCount ? 0xff1e2a : 0x2b1214);
-      else mats[i].color.setHex(0xaa161c);
+      else if (litCount > 0) mats[i].color.setHex(i < litCount ? 0xff1e2a : 0x241012);
+      else mats[i].color.setHex(0x241012);
     }
   },
 
-  updateGpCheckpointColors(nextCpIdx, lapActive, tz = null) {
+  updateGpCheckpointColors(nextCpIdx, lapActive, tz = null, reverseDir = false) {
     const mats = (tz && tz._checkpointMats) ? tz._checkpointMats : this.gpCheckpointMats;
     if (!mats) return;
-    for (let i = 0; i < mats.length; i++) {
-      if (!lapActive) mats[i].color.setHex(0x00c8e6);
-      else if (i < nextCpIdx) mats[i].color.setHex(0x22ff55);
-      else if (i === nextCpIdx) mats[i].color.setHex(0xffd166);
+    const n = mats.length;
+    for (let i = 0; i < n; i++) {
+      if (!lapActive) {
+        mats[i].color.setHex(0x00c8e6);
+        continue;
+      }
+      const orderIdx = reverseDir ? (n - 1 - i) : i;
+      if (orderIdx < nextCpIdx) mats[i].color.setHex(0x22ff55);
+      else if (orderIdx === nextCpIdx) mats[i].color.setHex(0xffd166);
       else mats[i].color.setHex(0x0088aa);
     }
   },
@@ -492,21 +589,20 @@ Object.assign(KK.World.prototype, {
           tGrp.add(kMesh);
         }
 
-        // 1. ILLUMINATED START/FINISH GANTRY ALIGNED TO EXACT SPLINE CENTERLINE & ELEVATION!
+        // 1. ILLUMINATED START/FINISH GANTRY ALIGNED TO EXACT SPLINE CENTERLINE & LEVEL START APRON!
+        const shortTrackTitle = tz.shortTitle || (tz.isRallyTrack ? "TROPIKA RALLY" : (tz.isNordschleife ? "ZOLOTOY RING" : "ZOLOTOY GP"));
+        const trackBannerMat = new THREE.MeshBasicMaterial({ map: makeBoardTex(shortTrackTitle, "#141820", "#ffffff", tz.isRallyTrack ? "#f97316" : "#e63946") });
         let sfX = -260, sfZ = -524, sfDy = 0, sfRotY = 0;
         let sfTx = 1, sfTz = 0, sfNx = 0, sfNz = 1;
-        if (gp && gp.samples && gp.samples.length > 8) {
-          const pPrev = gp.samples[5], pMid = gp.samples[6], pNext = gp.samples[7];
-          sfX = pMid[0];
-          sfZ = pMid[1];
-          sfDy = pMid[2] || 0;
-          const dtx = pNext[0] - pPrev[0], dtz = pNext[1] - pPrev[1];
-          const tLen = Math.hypot(dtx, dtz) || 1;
-          sfTx = dtx / tLen;
-          sfTz = dtz / tLen;
-          sfNx = -sfTz;
-          sfNz = sfTx;
-          sfRotY = Math.atan2(-sfTz, sfTx);
+        if (gp && gp.startFrame) {
+          sfX = gp.startFrame.x;
+          sfZ = gp.startFrame.z;
+          sfDy = gp.startFrame.dy;
+          sfTx = gp.startFrame.tx;
+          sfTz = gp.startFrame.tz;
+          sfNx = gp.startFrame.nx;
+          sfNz = gp.startFrame.nz;
+          sfRotY = gp.startFrame.rotY;
         }
         {
           tz.startX = tz.cx + sfX * cw - sfZ * sw;
@@ -516,6 +612,9 @@ Object.assign(KK.World.prototype, {
           tz.startDirX = wDirX;
           tz.startDirZ = wDirZ;
           tz.startYaw = Math.atan2(wDirX, wDirZ);
+          // Interactive Glowing Floating Start Circle (16m behind start line on Pole Position)
+          tz.startCircleX = tz.startX - wDirX * 16.0;
+          tz.startCircleZ = tz.startZ - wDirZ * 16.0;
           if (gp && gp.samples && gp.samples.length > 4) {
             tz.navPts = [];
             for (let si = 0; si < gp.samples.length; si++) {
@@ -532,15 +631,71 @@ Object.assign(KK.World.prototype, {
         const sfGrp = new THREE.Group();
         sfGrp.position.set(sfX, sfDy, sfZ);
         sfGrp.rotation.y = sfRotY;
+
+        // Glowing Floating Start Circle on Pole Position (-16m behind start line)
+        {
+          const scRingGeo = new THREE.RingGeometry(4.8, 6.0, 32);
+          scRingGeo.rotateX(-Math.PI * 0.5);
+          const scRingMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+          const scRing = new THREE.Mesh(scRingGeo, scRingMat);
+          scRing.position.set(-16.0, 0.24, 0);
+          sfGrp.add(scRing);
+          const scHaloGeo = new THREE.CylinderGeometry(5.4, 5.4, 1.35, 24, 1, true);
+          const scHaloMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+          const scHalo = new THREE.Mesh(scHaloGeo, scHaloMat);
+          scHalo.position.set(-16.0, 0.92, 0);
+          sfGrp.add(scHalo);
+        }
+
+        // Crystal-Clear Glowing Directional Path Chevrons along the entire circuit (1 InstancedMesh draw call!)
+        if (gp && gp.samples && gp.samples.length > 16) {
+          const S = gp.samples;
+          const N = S.length;
+          const chevMats = [];
+          const _cd = new THREE.Object3D();
+          for (let i = 0; i < N; i += 6) {
+            const p0 = S[i], p1 = S[(i + 1) % N];
+            const dtx = p1[0] - p0[0], dtz = p1[1] - p0[1];
+            const ang = Math.atan2(dtx, dtz);
+            const cy = (p0[2] || 0) + 0.22;
+            _cd.position.set(p0[0], cy, p0[1]);
+            _cd.rotation.set(0, ang, 0);
+            _cd.scale.set(1, 1, 1);
+            _cd.updateMatrix();
+            chevMats.push(_cd.matrix.clone());
+          }
+          if (chevMats.length > 0) {
+            const chevShape = new THREE.Shape();
+            chevShape.moveTo(0, 2.2);
+            chevShape.lineTo(2.4, -0.8);
+            chevShape.lineTo(1.3, -1.6);
+            chevShape.lineTo(0, 0.2);
+            chevShape.lineTo(-1.3, -1.6);
+            chevShape.lineTo(-2.4, -0.8);
+            chevShape.closePath();
+            const chevGeo = new THREE.ShapeGeometry(chevShape);
+            chevGeo.rotateX(Math.PI * 0.5);
+            const chevMat = new THREE.MeshBasicMaterial({
+              color: tz.isRallyTrack ? 0xffb703 : 0x00f5ff,
+              transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false
+            });
+            const imChev = new THREE.InstancedMesh(chevGeo, chevMat, chevMats.length);
+            for (let k = 0; k < chevMats.length; k++) imChev.setMatrixAt(k, chevMats[k]);
+            imChev.instanceMatrix.needsUpdate = true;
+            imChev.frustumCulled = false;
+            tGrp.add(imChev);
+          }
+        }
         const span = halfT + 4.8;
         for (const sz of [-span, span]) {
-          const pil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 11.2, 1.4), matPillar);
-          pil.position.set(0, 5.6, sz); sfGrp.add(pil);
-          const brace = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.0, 1.8), matSteel);
-          brace.position.set(0, 0.5, sz); sfGrp.add(brace);
+          // Deep subterranean footing (-4m) so gantry pillars never float on sloped shoulders
+          const pil = new THREE.Mesh(new THREE.BoxGeometry(1.4, 15.2, 1.4), matPillar);
+          pil.position.set(0, 3.6, sz); sfGrp.add(pil);
+          const brace = new THREE.Mesh(new THREE.BoxGeometry(2.8, 3.0, 2.0), matSteel);
+          brace.position.set(0, -0.5, sz); sfGrp.add(brace);
         }
         const trussTop = new THREE.Mesh(new THREE.BoxGeometry(2.2, 2.6, span * 2 + 2.6), [
-          startBannerMat, startBannerMat, matRedGP, matDarkGP, matRedGP, matRedGP
+          trackBannerMat, trackBannerMat, matRedGP, matDarkGP, matRedGP, matRedGP
         ]);
         trussTop.position.set(0, 10.6, 0); sfGrp.add(trussTop);
         const topCyanBar = new THREE.Mesh(new THREE.BoxGeometry(2.4, 0.25, span * 2 + 2.0), matCyanL);
@@ -552,8 +707,8 @@ Object.assign(KK.World.prototype, {
           const lzPod = -6.4 + li * 3.2;
           const pod = new THREE.Mesh(new THREE.BoxGeometry(0.95, 1.85, 1.12), matDarkGP);
           pod.position.set(0, 8.2, lzPod); sfGrp.add(pod);
-          const podMat = new THREE.MeshBasicMaterial({ color: 0xff2222 });
-          this.gpStartLightMats.push(podMat);
+          const podMat = new THREE.MeshBasicMaterial({ color: 0x241012 });
+          tz._startLightMats.push(podMat);
           for (const ly of [7.75, 8.55]) {
             const bulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), podMat);
             bulb.position.set(-0.48, ly, lzPod); sfGrp.add(bulb);
@@ -564,18 +719,18 @@ Object.assign(KK.World.prototype, {
         for (let ci = 0; ci < 10; ci++) {
           for (let cj = 0; cj < 2; cj++) {
             const sq = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 1.9), (ci + cj) % 2 === 0 ? matWhtGP : matDarkGP);
-            sq.position.set(-0.55 + cj * 1.1, 0.105, -9.0 + ci * 2.0);
+            sq.position.set(-0.55 + cj * 1.1, 0.11, -9.0 + ci * 2.0);
             sfGrp.add(sq);
           }
         }
         const matRaceDirArrow = new THREE.MeshBasicMaterial({ color: 0xffe066 });
         for (const ax of [-6.5, 6.0, 12.5, 19.0]) {
           const wingL = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.045, 0.85), matRaceDirArrow);
-          wingL.position.set(ax, 0.112, -1.35);
+          wingL.position.set(ax, 0.115, -1.35);
           wingL.rotation.y = -0.62;
           sfGrp.add(wingL);
           const wingR = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.045, 0.85), matRaceDirArrow);
-          wingR.position.set(ax, 0.112, 1.35);
+          wingR.position.set(ax, 0.115, 1.35);
           wingR.rotation.y = 0.62;
           sfGrp.add(wingR);
         }
@@ -583,23 +738,23 @@ Object.assign(KK.World.prototype, {
           const gxSlot = -12.0 - gSlot * 7.5;
           const gzSlot = (gSlot % 2 === 0) ? -4.2 : 4.2;
           const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 3.0), matWhtGP);
-          frontBar.position.set(gxSlot, 0.105, gzSlot); sfGrp.add(frontBar);
+          frontBar.position.set(gxSlot, 0.11, gzSlot); sfGrp.add(frontBar);
           for (const side of [-1.45, 1.45]) {
             const sideBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 0.24), matWhtGP);
-            sideBar.position.set(gxSlot - 1.3, 0.105, gzSlot + side); sfGrp.add(sideBar);
+            sideBar.position.set(gxSlot - 1.3, 0.11, gzSlot + side); sfGrp.add(sideBar);
           }
         }
         tGrp.add(sfGrp);
 
-        // 2. MULTI-TIER COVERED SPECTATOR GRANDSTANDS
-        const addGrandstand = (gxL, gzL, rotY, lenG, tiers = 6) => {
+        // 2. MULTI-TIER COVERED SPECTATOR GRANDSTANDS (with 10m subterranean plinths!)
+        const addGrandstand = (gxL, gzL, rotY, lenG, tiers = 6, forcedY = null) => {
           const gs = new THREE.Group();
-          const gsY = relYAt(gxL, gzL);
+          const gsY = (forcedY !== null) ? forcedY : relYAt(gxL, gzL);
           gs.position.set(gxL, gsY, gzL);
           gs.rotation.y = rotY;
           const gsDepth = tiers * 2.2 + 3.0;
-          const gsPlinth = new THREE.Mesh(new THREE.BoxGeometry(lenG + 1.0, 6.0, gsDepth), matStand);
-          gsPlinth.position.set(0, -2.9, -gsDepth * 0.5 - 0.5);
+          const gsPlinth = new THREE.Mesh(new THREE.BoxGeometry(lenG + 1.4, 10.0, gsDepth + 1.0), matStand);
+          gsPlinth.position.set(0, -4.9, -gsDepth * 0.5 - 0.5);
           gs.add(gsPlinth);
           const backW = new THREE.Mesh(new THREE.BoxGeometry(lenG, tiers * 1.55 + 3.5, 1.2), matStand);
           backW.position.set(0, (tiers * 1.55 + 3.5) * 0.5, -tiers * 2.2 - 1.5);
@@ -626,18 +781,20 @@ Object.assign(KK.World.prototype, {
           tGrp.add(gs);
         };
         const gsOut = halfT + 14.0;
-        addGrandstand(sfX - sfTx * 75 - sfNx * gsOut, sfZ - sfTz * 75 - sfNz * gsOut, sfRotY, 125, 6);
-        addGrandstand(sfX + sfTx * 95 - sfNx * gsOut, sfZ + sfTz * 95 - sfNz * gsOut, sfRotY, 115, 6);
-        if (tz.id === "zolotoy_gp_circuit") {
-          addGrandstand(420, -562, -0.14, 92, 5);
+        addGrandstand(sfX - sfTx * 75 - sfNx * gsOut, sfZ - sfTz * 75 - sfNz * gsOut, sfRotY, 125, 6, sfDy);
+        addGrandstand(sfX + sfTx * 95 - sfNx * gsOut, sfZ + sfTz * 95 - sfNz * gsOut, sfRotY, 115, 6, sfDy);
+        if (tz.extraGrandstands) {
+          for (const eg of tz.extraGrandstands) {
+            addGrandstand(eg.x, eg.z, eg.rotY || 0, eg.len || 90, eg.tiers || 5);
+          }
         }
 
-        // 3. PIT-LANE GARAGES, PIT WALL & RACE-CONTROL TOWER
+        // 3. PIT-LANE GARAGES, PIT WALL & RACE-CONTROL TOWER (Full-footprint subterranean plinth!)
         const pitGrp = new THREE.Group();
         const pitIn = halfT + 26.0;
         const pCenterX = sfX + sfTx * 30 + sfNx * pitIn;
         const pCenterZ = sfZ + sfTz * 30 + sfNz * pitIn;
-        const pitY = relYAt(pCenterX, pCenterZ);
+        const pitY = sfDy;
         pitGrp.position.set(pCenterX, pitY, pCenterZ);
         pitGrp.rotation.y = sfRotY;
         const pitWall = new THREE.Mesh(new THREE.BoxGeometry(156, 1.15, 0.75), matConc);
@@ -650,10 +807,11 @@ Object.assign(KK.World.prototype, {
           const scr = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 0.2), matCyanL);
           scr.position.set(pi * 22, 2.5, -11.15); pitGrp.add(scr);
         }
-        const pitApron = new THREE.Mesh(new THREE.BoxGeometry(184, 0.14, 38), matDarkGP);
-        pitApron.position.set(-10, 0.02, -4.5); pitGrp.add(pitApron);
-        const pitPlinth = new THREE.Mesh(new THREE.BoxGeometry(176, 6.0, 20), matStand);
-        pitPlinth.position.set(-12, -3.0, 4.0); pitGrp.add(pitPlinth);
+        const pitApron = new THREE.Mesh(new THREE.BoxGeometry(184, 0.22, 38), matDarkGP);
+        pitApron.position.set(-10, 0.06, -4.5); pitGrp.add(pitApron);
+        // Full-footprint 8m deep concrete foundation under entire pit apron, pit wall, garages & RC tower!
+        const pitPlinth = new THREE.Mesh(new THREE.BoxGeometry(186, 8.0, 40), matStand);
+        pitPlinth.position.set(-10, -4.02, -4.5); pitGrp.add(pitPlinth);
         const pitMain = new THREE.Mesh(new THREE.BoxGeometry(144, 7.2, 16), matStand);
         pitMain.position.set(0, 3.6, 4.0); pitMain.castShadow = true; pitGrp.add(pitMain);
         const pitFascia = new THREE.Mesh(new THREE.BoxGeometry(144.8, 1.25, 16.8), matRedGP);
@@ -673,12 +831,12 @@ Object.assign(KK.World.prototype, {
         rcDeck.position.set(-82, 17.8, 2.5); pitGrp.add(rcDeck);
         const rcRoof = new THREE.Mesh(new THREE.BoxGeometry(20.5, 0.9, 17.2), matRedGP);
         rcRoof.position.set(-82, 20.4, 2.5); pitGrp.add(rcRoof);
-        const rcSign = new THREE.Mesh(new THREE.BoxGeometry(16, 2.4, 0.6), startBannerMat);
+        const rcSign = new THREE.Mesh(new THREE.BoxGeometry(16, 2.4, 0.6), trackBannerMat);
         rcSign.position.set(-82, 22.1, -5.8); pitGrp.add(rcSign);
         const rcMast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 8.5, 6), matSteel);
         rcMast.position.set(-82, 25.0, 2.5); pitGrp.add(rcMast);
         const gpGarPad = new THREE.Mesh(new THREE.BoxGeometry(16, 0.16, 12), this.matGaragePad);
-        gpGarPad.position.set(0, 0.10, -7.2); pitGrp.add(gpGarPad);
+        gpGarPad.position.set(0, 0.19, -7.2); pitGrp.add(gpGarPad);
         const gpGarBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 20, 8), new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.48 }));
         gpGarBeacon.position.set(0, 10.0, -7.2); pitGrp.add(gpGarBeacon);
         tGrp.add(pitGrp);
@@ -713,7 +871,9 @@ Object.assign(KK.World.prototype, {
             [sfX - sfTx * 75 - sfNx * gsOut, sfZ - sfTz * 75 - sfNz * gsOut, sfRotY, 125, 6],
             [sfX + sfTx * 95 - sfNx * gsOut, sfZ + sfTz * 95 - sfNz * gsOut, sfRotY, 115, 6]
           ];
-          if (tz.id === "zolotoy_gp_circuit") gsList.push([420, -562, -0.14, 92, 5]);
+          if (tz.extraGrandstands) {
+            for (const eg of tz.extraGrandstands) gsList.push([eg.x, eg.z, eg.rotY || 0, eg.len || 90, eg.tiers || 5]);
+          }
           for (const [gxL, gzL, rY, lenG, tiers] of gsList) {
             const cR = Math.cos(rY), sR = Math.sin(rY);
             const depthG = tiers * 2.2 + 3.2;
@@ -732,11 +892,12 @@ Object.assign(KK.World.prototype, {
           const lbX = sfX + sfTx * 12 - sfNx * (gsOut + 2.5);
           const lbZ = sfZ + sfTz * 12 - sfNz * (gsOut + 2.5);
           const lbGrp = new THREE.Group();
-          lbGrp.position.set(lbX, relYAt(lbX, lbZ), lbZ);
+          lbGrp.position.set(lbX, sfDy, lbZ);
           lbGrp.rotation.y = sfRotY;
           for (const px of [-7.8, 7.8]) {
-            const lPil = new THREE.Mesh(new THREE.BoxGeometry(0.95, 13.5, 0.95), matSteel);
-            lPil.position.set(px, 6.75, 0); lbGrp.add(lPil);
+            // Deep subterranean footing (-4.5m) so leaderboard tower pillars never float!
+            const lPil = new THREE.Mesh(new THREE.BoxGeometry(0.95, 18.0, 0.95), matSteel);
+            lPil.position.set(px, 4.5, 0); lbGrp.add(lPil);
           }
           const lbFrame = new THREE.Mesh(new THREE.BoxGeometry(19.2, 10.4, 0.95), matDarkGP);
           lbFrame.position.set(0, 10.8, 0); lbGrp.add(lbFrame);
@@ -753,10 +914,9 @@ Object.assign(KK.World.prototype, {
           lbBack.position.set(0, 10.8, -0.50); lbBack.rotation.y = Math.PI; lbGrp.add(lbBack);
           tGrp.add(lbGrp);
           addGpBox(lbX, lbZ, 18.0, 1.6, 16.0, sfRotY, "GP Leaderboard Tower");
-          const shortTrackTitle = tz.isRallyTrack ? "TROPIKA RALLY" : (tz.isNordschleife ? "ZOLOTOY RING" : "ZOLOTOY GP");
           tz._leaderboard = { canvas: lbCanvas, tex: lbTex, lastKey: "", title: shortTrackTitle };
           this.gpLeaderboard = tz._leaderboard;
-          this.updateGpLeaderboard([], "RED — WAIT FOR GREEN", tz);
+          this.updateGpLeaderboard([], "READY — STAGE ON GRID", tz);
         }
 
         // 8 Sequential Anti-Cheat Checkpoints around each Circuit Spline (elevation-aware!)
@@ -788,8 +948,8 @@ Object.assign(KK.World.prototype, {
             const cpMat = new THREE.MeshBasicMaterial({ color: 0x00e5ff });
             this.gpCheckpointMats.push(cpMat);
             for (const szC of [-cpSpan, cpSpan]) {
-              const post = new THREE.Mesh(new THREE.BoxGeometry(0.65, 6.2, 0.65), matSteel);
-              post.position.set(0, 3.1, szC); cpGrp.add(post);
+              const post = new THREE.Mesh(new THREE.BoxGeometry(0.65, 10.2, 0.65), matSteel);
+              post.position.set(0, 1.1, szC); cpGrp.add(post);
               const lightBar = new THREE.Mesh(new THREE.BoxGeometry(0.78, 1.4, 0.78), cpMat);
               lightBar.position.set(0, 5.8, szC); cpGrp.add(lightBar);
               const wxP = tz.cx + (pCur[0] - tzL * szC) * cw - (pCur[1] + txL * szC) * sw;
@@ -807,6 +967,14 @@ Object.assign(KK.World.prototype, {
           }
         }
 
+        // Track-relative start/paddock exclusion helper so trees & banners NEVER clip grandstands/pits on ANY track!
+        const inStartComplexZone = (px, pz) => {
+          const rdx = px - sfX, rdz = pz - sfZ;
+          const sAlong = rdx * sfTx + rdz * sfTz;
+          const sAcross = rdx * sfNx + rdz * sfNz;
+          return (sAlong > -165 && sAlong < 195 && sAcross > -(halfT + 46) && sAcross < (halfT + 60));
+        };
+
         // 4. INSTANCED CORNER TIRE BARRIERS + BIOME-MATCHED TRACKSIDE TREES + SPONSOR BANNERS
         if (gp && gp.samples && gp.samples.length > 10) {
           const S = gp.samples;
@@ -817,7 +985,6 @@ Object.assign(KK.World.prototype, {
 
           for (let i = 0; i < N; i++) {
             const pPrev = S[(i - 1 + N) % N], pCur = S[i], pNext = S[(i + 1) % N];
-            const curDy = pCur[2] || 0;
             const v1x = pCur[0] - pPrev[0], v1z = pCur[1] - pPrev[1];
             const v2x = pNext[0] - pCur[0], v2z = pNext[1] - pCur[1];
             const l1 = Math.hypot(v1x, v1z) || 1, l2 = Math.hypot(v2x, v2z) || 1;
@@ -829,7 +996,7 @@ Object.assign(KK.World.prototype, {
             const utx = tx / tl, utz = tzV / tl;
             const nx = -utz, nz = utx;
 
-            if (Math.abs(cross) > 0.065) {
+            if (Math.abs(cross) > 0.045) {
               const outSign = cross > 0 ? -1 : 1;
               const off = halfT + 5.6;
               for (let sub = -1; sub <= 1; sub++) {
@@ -854,15 +1021,14 @@ Object.assign(KK.World.prototype, {
               }
             }
 
-            // Trackside trees strictly outside track + kerbs + runoff (safe from all track segments!)
-            if (i % 3 === 0) {
+            // Trackside trees strictly outside track + kerbs + runoff + start complex!
+            if (i % 5 === 0) {
               for (const side of [-1, 1]) {
                 const trOff = halfT + (tz.isRallyTrack ? 18 : 28) + (i % 4) * 5;
                 const trx = pCur[0] + nx * side * trOff;
                 const trz = pCur[1] + nz * side * trOff;
-                if (trx > -430 && trx < 460 && trz > -570 && trz < -420) continue;
+                if (inStartComplexZone(trx, trz)) continue;
                 const [wTrX, wTrZ] = toWorld(trx, trz);
-                // Ensure tree isn't near an adjacent switchback segment
                 if (this.getDistanceToAnyCircuit(wTrX, wTrZ) < 12.0) continue;
                 const relTrY = this.getBaseHeight(wTrX, wTrZ) - baseH;
                 const sc = (tz.isRallyTrack ? 1.25 : 0.95) + ((i * 7) % 5) * 0.14;
@@ -878,14 +1044,23 @@ Object.assign(KK.World.prototype, {
               }
             }
 
-            if (i % 14 === 4) {
+            // Grounded sponsor boards with steel support legs extending -1.5m into terrain
+            if (i % 24 === 6) {
               const sOff = halfT + 8.5;
               const sx = pCur[0] + nx * sOff, sz = pCur[1] + nz * sOff;
-              if (!(sx > -420 && sx < 120 && sz > -560 && sz < -440)) {
-                const sb = new THREE.Mesh(new THREE.BoxGeometry(10.5, 2.4, 0.45), sponsorMats[(i / 14 | 0) % sponsorMats.length]);
-                sb.position.set(sx, curDy + 1.35, sz);
-                sb.rotation.y = Math.atan2(utx, utz) + Math.PI * 0.5;
-                tGrp.add(sb);
+              if (!inStartComplexZone(sx, sz)) {
+                const sbGrp = new THREE.Group();
+                sbGrp.position.set(sx, relYAt(sx, sz), sz);
+                sbGrp.rotation.y = Math.atan2(utx, utz) + Math.PI * 0.5;
+                const sb = new THREE.Mesh(new THREE.BoxGeometry(10.5, 2.4, 0.45), sponsorMats[(i / 24 | 0) % sponsorMats.length]);
+                sb.position.y = 1.45;
+                sbGrp.add(sb);
+                for (const legX of [-4.2, 4.2]) {
+                  const leg = new THREE.Mesh(new THREE.BoxGeometry(0.26, 3.6, 0.26), matSteel);
+                  leg.position.set(legX, 0.2, 0);
+                  sbGrp.add(leg);
+                }
+                tGrp.add(sbGrp);
               }
             }
           }
@@ -932,25 +1107,29 @@ Object.assign(KK.World.prototype, {
             const bg = new THREE.Group();
             bg.position.set(bx, relYAt(bx, bz), bz);
             bg.rotation.y = rotY;
-            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 2.2, 6), matSteel);
-            post.position.y = 1.1; bg.add(post);
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 3.2, 6), matSteel);
+            post.position.y = 0.6; bg.add(post);
             const brd = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.35, 0.16), brakeMats[distM]);
             brd.position.y = 2.05; bg.add(brd);
             tGrp.add(bg);
           }
         };
-        if (tz.id === "zolotoy_gp_circuit") {
-          addBrakingSet(380, -518, 1, 0, -1);
-          addBrakingSet(510, 565, 0.65, 0.76, 1);
+        if (tz.brakingZones) {
+          for (const bz of tz.brakingZones) {
+            addBrakingSet(bz.endX, bz.endZ, bz.dirX, bz.dirZ, bz.side || -1);
+          }
         }
 
-        // 6. 12 TALL STADIUM FLOODLIGHT TOWERS
-        const floodPos = [
-          [-460, -540], [-260, -540], [-60, -540], [180, -540], [420, -520],
-          [-260, -440], [80, -440], [960, -280], [960, 120],
-          [480, 580], [-380, 520], [-980, -140]
+        // 6. STADIUM FLOODLIGHT TOWERS (Declarative per track, or 6 start/pit towers relative to startFrame)
+        const floodPos = tz.floodlights || [
+          [sfX - sfTx * 110 - sfNx * (halfT + 34), sfZ - sfTz * 110 - sfNz * (halfT + 34)],
+          [sfX + sfTx * 20  - sfNx * (halfT + 34), sfZ + sfTz * 20  - sfNz * (halfT + 34)],
+          [sfX + sfTx * 145 - sfNx * (halfT + 34), sfZ + sfTz * 145 - sfNz * (halfT + 34)],
+          [sfX - sfTx * 65  + sfNx * (halfT + 44), sfZ - sfTz * 65  + sfNz * (halfT + 44)],
+          [sfX + sfTx * 45  + sfNx * (halfT + 44), sfZ + sfTz * 45  + sfNz * (halfT + 44)],
+          [sfX + sfTx * 125 + sfNx * (halfT + 44), sfZ + sfTz * 125 + sfNz * (halfT + 44)]
         ];
-        const geoFloodMast = new THREE.CylinderGeometry(0.32, 0.72, 26, 8);
+        const geoFloodMast = new THREE.CylinderGeometry(0.32, 0.72, 29, 8);
         const geoFloodHead = new THREE.BoxGeometry(7.2, 2.2, 1.1);
         const geoFloodCone = new THREE.ConeGeometry(16, 28, 10, 1, true);
         for (const [fx, fz] of floodPos) {
@@ -959,9 +1138,9 @@ Object.assign(KK.World.prototype, {
           const relFlY = this.getBaseHeight(wFlX, wFlZ) - baseH;
           const fg = new THREE.Group();
           fg.position.set(fx, relFlY, fz);
-          fg.rotation.y = Math.atan2(-fx, -fz);
+          fg.rotation.y = Math.atan2(sfX - fx, sfZ - fz);
           const mast = new THREE.Mesh(geoFloodMast, matSteel);
-          mast.position.y = 13.0; fg.add(mast);
+          mast.position.y = 11.5; fg.add(mast);
           const head = new THREE.Mesh(geoFloodHead, floodLampMat);
           head.position.set(0, 26.2, 0.8);
           head.rotation.x = 0.42;

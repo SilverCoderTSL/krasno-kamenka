@@ -301,17 +301,43 @@ KK.World = class World {
     for (let i = 0; i < KK.AIRSTRIPS.length; i++) {
       const a = KK.AIRSTRIPS[i];
       const dx = gx - a.x, dz = gz - a.z;
-      const lim = a.len * 0.65;
+      const lim = Math.max(a.len * 0.65, 130);
       if (Math.abs(dx) > lim || Math.abs(dz) > lim) continue;
-      const c = Math.cos(-a.yaw), s = Math.sin(-a.yaw);
+      // Three.js rotation.y = yaw maps local (lx,lz) -> world (lx*c + lz*s, -lx*s + lz*c),
+      // so the inverse world -> local transform uses +yaw with (dx*c - dz*s, dx*s + dz*c).
+      const yaw = a.yaw || 0;
+      const c = Math.cos(yaw), s = Math.sin(yaw);
       const lx = dx * c - dz * s;
       const lz = dx * s + dz * c;
       const halfW = a.width * 0.5, halfL = a.len * 0.5;
-      if (Math.abs(lx) < halfW + 24 && Math.abs(lz) < halfL + 28) {
-        const bx = Math.abs(lx) <= halfW ? 1.0 : Math.max(0, 1.0 - (Math.abs(lx) - halfW) / 24);
-        const bz = Math.abs(lz) <= halfL ? 1.0 : Math.max(0, 1.0 - (Math.abs(lz) - halfL) / 28);
+      const rwyMarginX = 24, rwyMarginZ = 32;
+      let blend = 0;
+      // 1. Runway + PAPI + windsock corridor
+      const negFlatX = halfW + 15;
+      const posFlatX = halfW + 8;
+      const flatZ = halfL + 16;
+      if (lx > -(negFlatX + rwyMarginX) && lx < (posFlatX + rwyMarginX) && Math.abs(lz) < flatZ + rwyMarginZ) {
+        const overX = lx < -negFlatX ? (-negFlatX - lx) : (lx > posFlatX ? (lx - posFlatX) : 0);
+        const overZ = Math.max(0, Math.abs(lz) - flatZ);
+        const bx = Math.max(0, 1.0 - overX / rwyMarginX);
+        const bz = Math.max(0, 1.0 - overZ / rwyMarginZ);
         const b = bx * bz;
-        const blend = b * b * (3 - 2 * b);
+        blend = b * b * (3 - 2 * b);
+      }
+      // 2. Regional airstrip facility apron (Summon Pad at lx=34, Tower at lx=56/lz=-26, Hangar at lx=60)
+      if (!a.isInternational) {
+        const apMinX = 0, apMaxX = 82, apMinZ = -42, apMaxZ = 28, apBlend = 28;
+        if (lx > apMinX - apBlend && lx < apMaxX + apBlend && lz > apMinZ - apBlend && lz < apMaxZ + apBlend) {
+          const ox = lx < apMinX ? (apMinX - lx) : (lx > apMaxX ? (lx - apMaxX) : 0);
+          const oz = lz < apMinZ ? (apMinZ - lz) : (lz > apMaxZ ? (lz - apMaxZ) : 0);
+          const bx = Math.max(0, 1.0 - ox / apBlend);
+          const bz = Math.max(0, 1.0 - oz / apBlend);
+          const b = bx * bz;
+          const apB = b * b * (3 - 2 * b);
+          if (apB > blend) blend = apB;
+        }
+      }
+      if (blend > 0.001) {
         const onRunway = (Math.abs(lx) <= halfW && Math.abs(lz) <= halfL);
         const isCenterDash = onRunway && Math.abs(lx) < 0.75 && ((Math.floor((lz + halfL) / 18) % 2) === 0);
         const isEdgeLine = onRunway && Math.abs(Math.abs(lx) - (halfW - 1.1)) < 0.45;
@@ -721,6 +747,16 @@ KK.World = class World {
           if (Math.hypot(wx - tz.cx, wz - tz.cz) < Math.max(tz.rx, tz.rz) + 120) return true;
         }
       }
+      if (KK.ZOLOTOY_AIRPORT) {
+        const za = KK.ZOLOTOY_AIRPORT;
+        if (Math.abs(wx - za.cx) < (za.halfX || 740) + 120 && Math.abs(wz - za.cz) < (za.halfZ || 980) + 120) return true;
+      }
+      if (KK.AIRSTRIPS) {
+        for (let i = 0; i < KK.AIRSTRIPS.length; i++) {
+          const a = KK.AIRSTRIPS[i];
+          if (Math.hypot(wx - a.x, wz - a.z) < Math.max(a.len * 0.65, 140)) return true;
+        }
+      }
       for (let i = 0; i < this._structureFlattenZones.length; i++) {
         const fz = this._structureFlattenZones[i];
         if (Math.hypot(wx - fz.x, wz - fz.z) < Math.max(48, fz.flatR)) return true;
@@ -740,7 +776,12 @@ KK.World = class World {
       const natH = this._computeNaturalGroundHeight(cx, cz);
       if (natH < seaL + 3.0) continue; // Don't flatten ocean/beach water props
       const footR = Math.max(24, Math.hypot(b.maxX - b.minX, b.maxZ - b.minZ) * 0.65 + 14);
-      const baseH = Number.isFinite(b.yMin) ? Math.max(seaL + 2.2, b.yMin + 1.0) : null;
+      // Guard against manual colliders whose yMin is set 2-4m subterranean (prevents excavating a pit under the building!)
+      let baseH = null;
+      if (Number.isFinite(b.yMin)) {
+        const estGround = b.yMin + 1.0;
+        baseH = (estGround < natH - 1.2) ? Math.max(seaL + 2.2, natH) : Math.max(seaL + 2.2, estGround);
+      }
       this.registerStructureFlattenZone(cx, cz, footR, 200, baseH);
       added++;
     }
@@ -1177,7 +1218,6 @@ KK.World = class World {
 
             // v15.4.2 SOLID COLLIDABLE PORT PIERS + LANDWARD APPROACH RAMPS + SIDE LAUNCH RAMPS!
             if (chunk.hasPort && KK.PORTS) {
-              const pierY = seaL + 2.95;
               for (let pi = 0; pi < KK.PORTS.length; pi++) {
                 const pt = KK.PORTS[pi];
                 const dxP = gx - pt.x, dzP = gz - pt.z;
@@ -1186,9 +1226,12 @@ KK.World = class World {
                 const lxP = dxP * cp + dzP * sp;
                 const lzP = -dxP * sp + dzP * cp;
                 const iid = pt.islandId;
-                const halfW = (iid === 2) ? 22.0 : ((iid === 4) ? 7.5 : ((iid === 1 || iid === 5) ? 10.0 : 12.2));
-                const minZ  = (iid === 2) ? -16.0 : ((iid === 1 || iid === 4) ? -10.0 : -12.0);
-                const maxZ  = (iid === 2) ? 53.0 : ((iid === 4) ? 30.0 : ((iid === 1) ? 35.0 : ((iid === 5) ? 31.0 : 37.0)));
+                const isTropPier = (iid === 1 || iid === 4 || iid === 6 || iid === 7 || iid === 8 || iid === 9);
+                const isSmallCay = (iid === 4 || iid === 9);
+                const pierY = isTropPier ? (seaL + 2.825) : (seaL + 2.95);
+                const halfW = (iid === 2) ? 22.0 : (isSmallCay ? 7.2 : ((iid === 1 || iid === 5 || iid === 6 || iid === 7 || iid === 8) ? 10.0 : 12.2));
+                const minZ  = (iid === 2) ? -16.0 : (isTropPier ? -10.0 : -12.0);
+                const maxZ  = (iid === 2) ? 53.0 : (isSmallCay ? 29.0 : ((iid === 1 || iid === 6 || iid === 7 || iid === 8) ? 34.0 : ((iid === 5) ? 31.0 : 37.0)));
 
                 if (Math.abs(lxP) <= halfW && lzP >= minZ && lzP <= maxZ) {
                   if (pierY >= h - 0.5) {
@@ -1204,7 +1247,7 @@ KK.World = class World {
                     break;
                   }
                 }
-                const rX = (iid === 2) ? 27.0 : ((iid === 4) ? 11.5 : ((iid === 1) ? 14.5 : ((iid === 5) ? 13.5 : 16.5)));
+                const rX = (iid === 2) ? 27.0 : (isSmallCay ? 11.5 : ((iid === 1 || iid === 6 || iid === 7 || iid === 8) ? 14.5 : ((iid === 5) ? 13.5 : 16.5)));
                 const rW = (iid === 2) ? 7.5 : 5.5;
                 const rZ0 = (iid === 2) ? 12.0 : 5.0;
                 const rZ1 = (iid === 2) ? 36.0 : 28.0;
@@ -1229,6 +1272,21 @@ KK.World = class World {
                 mudDepth = 0;
                 potholeDepth = 0;
                 onBridge = true;
+              }
+            }
+            // Analytical racetrack ribbon height & crisp kerb surface (eliminates 4m grid aliasing & matches depressed terrain!)
+            if (this.getSmoothTarmacInfo) {
+              const tFast = this.getSmoothTarmacInfo(gx, gz);
+              if (tFast && (tFast.onTrack || tFast.onKerb)) {
+                h = tFast.targetY + (tFast.onKerb ? 0.125 : 0.085);
+                potholeDepth = 0;
+                mudDepth = 0;
+                waterDepth = 0;
+                if (tFast.zone && tFast.zone.isRallyTrack) {
+                  surface = tFast.onKerb ? "kerb" : "gravel";
+                } else {
+                  surface = tFast.onKerb ? "kerb" : (tFast.onCenterLine ? "tarmac_line" : "race_tarmac");
+                }
               }
             }
           }
@@ -1370,8 +1428,13 @@ KK.World = class World {
     // 2B. Smooth High-Grip Tarmac Proving Grounds & Tropika Gravel Rally Stage!
     const tarmac = this.getSmoothTarmacInfo(gx, gz);
     if (tarmac && (tarmac.onTrack || tarmac.onKerb)) {
-      // Match exact 3D race mesh height (+0.085 track / +0.13 kerb) so wheels sit 100% FLUSH on pavement!
-      h = tarmac.targetY + (tarmac.onKerb ? 0.13 : 0.085);
+      // Depress baked terrain mesh (-0.14m) underneath 3D GP/Rally ribbon (+0.085m) to eliminate coplanar Z-fighting;
+      // vehicles & physics sample the exact 3D ribbon surface (+0.085m track / +0.125m kerb).
+      if (!forVehicle && tarmac.zone && tarmac.zone.isGpCircuit) {
+        h = tarmac.targetY - 0.14;
+      } else {
+        h = tarmac.targetY + (tarmac.onKerb ? 0.125 : 0.085);
+      }
       potholeDepth = 0;
       mudDepth = 0;
       waterDepth = 0;
@@ -1545,7 +1608,6 @@ KK.World = class World {
 
       // v15.4.2 SOLID COLLIDABLE PORT PIERS + LANDWARD APPROACH RAMPS + SIDE LAUNCH RAMPS!
       if (KK.PORTS) {
-        const pierY = seaL + 2.95;
         for (let pi = 0; pi < KK.PORTS.length; pi++) {
           const pt = KK.PORTS[pi];
           const dxP = gx - pt.x, dzP = gz - pt.z;
@@ -1554,9 +1616,12 @@ KK.World = class World {
           const lxP = dxP * cp + dzP * sp;
           const lzP = -dxP * sp + dzP * cp;
           const iid = pt.islandId;
-          const halfW = (iid === 2) ? 22.0 : ((iid === 4) ? 7.5 : ((iid === 1 || iid === 5) ? 10.0 : 12.2));
-          const minZ  = (iid === 2) ? -16.0 : ((iid === 1 || iid === 4) ? -10.0 : -12.0);
-          const maxZ  = (iid === 2) ? 53.0 : ((iid === 4) ? 30.0 : ((iid === 1) ? 35.0 : ((iid === 5) ? 31.0 : 37.0)));
+          const isTropPier = (iid === 1 || iid === 4 || iid === 6 || iid === 7 || iid === 8 || iid === 9);
+          const isSmallCay = (iid === 4 || iid === 9);
+          const pierY = isTropPier ? (seaL + 2.825) : (seaL + 2.95);
+          const halfW = (iid === 2) ? 22.0 : (isSmallCay ? 7.2 : ((iid === 1 || iid === 5 || iid === 6 || iid === 7 || iid === 8) ? 10.0 : 12.2));
+          const minZ  = (iid === 2) ? -16.0 : (isTropPier ? -10.0 : -12.0);
+          const maxZ  = (iid === 2) ? 53.0 : (isSmallCay ? 29.0 : ((iid === 1 || iid === 6 || iid === 7 || iid === 8) ? 34.0 : ((iid === 5) ? 31.0 : 37.0)));
 
           // 1) Main horizontal pier deck (extended +1m seaward to bridge seamlessly to ship ramps!)
           if (Math.abs(lxP) <= halfW && lzP >= minZ && lzP <= maxZ) {
@@ -1575,7 +1640,7 @@ KK.World = class World {
             }
           }
           // 3) Solid driveable side boat launch ramp!
-          const rX = (iid === 2) ? 27.0 : ((iid === 4) ? 11.5 : ((iid === 1) ? 14.5 : ((iid === 5) ? 13.5 : 16.5)));
+          const rX = (iid === 2) ? 27.0 : (isSmallCay ? 11.5 : ((iid === 1 || iid === 6 || iid === 7 || iid === 8) ? 14.5 : ((iid === 5) ? 13.5 : 16.5)));
           const rW = (iid === 2) ? 7.5 : 5.5;
           const rZ0 = (iid === 2) ? 12.0 : 5.0;
           const rZ1 = (iid === 2) ? 36.0 : 28.0;
@@ -2063,6 +2128,8 @@ KK.World = class World {
     if (this.macroTerrainMesh) skipSet.add(this.macroTerrainMesh);
     if (this.farIslandsGroup) skipSet.add(this.farIslandsGroup);
     if (this.megaBridgeGroup) skipSet.add(this.megaBridgeGroup);
+    if (this.zolotoyCityGroup) skipSet.add(this.zolotoyCityGroup);
+    if (this.zolotoyAirportGroup) skipSet.add(this.zolotoyAirportGroup);
     if (this.waterMeshes) { for (const wm of this.waterMeshes) if (wm) skipSet.add(wm); }
     if (this.reconJets) { for (const j of this.reconJets) if (j && j.mesh) skipSet.add(j.mesh); }
     const box = new THREE.Box3();

@@ -55,7 +55,7 @@ Object.assign(KK.World.prototype, {
   _buildTowns() {
     for (const town of KK.TOWNS) {
       const grp = new THREE.Group();
-      const ty = this.getTerrainInfo(town.x, town.z, false).height;
+      const ty = Number.isFinite(town._baseH) ? town._baseH : this.getBaseHeight(town.x, town.z);
       grp.position.set(town.x, ty, town.z);
 
       // Stage 2: Helper to guarantee Garage, Dock & Armory NEVER overlap any road segment!
