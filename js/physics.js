@@ -2350,7 +2350,13 @@ KK.VehiclePhysics = class VehiclePhysics {
     const frontTerrain  = world.getTerrainInfo(fPt.x, fPt.z, true, fPt.y);
     const rearTerrain   = world.getTerrainInfo(rPt.x, rPt.z, true, rPt.y);
 
-    let maxPen = (centerTerrain.height + 0.36) - this.pos.y;
+    // Derive floor guard from actual full-bump suspension height so vehicles with high wheel-mount Y
+    // (BM-21 Grad, Shilka, BTR-80) or lowered sports cars never scrape the floor guard on flat ground!
+    const refWheelY = (this.wheels.length > 0 && this.wheels[0].def) ? this.wheels[0].def.y : 0.24;
+    const fullBumpPosY = wheelRad + Math.max(0.02, effectiveRest - effectiveMaxTravel) - refWheelY;
+    const floorGuardY = (up.y < 0.25) ? 0.36 : Math.max(0.06, Math.min(0.28, fullBumpPosY - 0.04));
+
+    let maxPen = (centerTerrain.height + floorGuardY) - this.pos.y;
     const penF = (frontTerrain.height + 0.22) - fPt.y;
     const penR = (rearTerrain.height  + 0.22) - rPt.y;
     if (penF > maxPen) maxPen = penF;
