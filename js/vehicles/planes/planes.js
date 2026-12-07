@@ -4454,7 +4454,48 @@ KK.PlaneManager = class PlaneManager {
         p.airbraking = !p.onGround && braking;
         p.groundBraking = p.onGround && braking;
 
-        if (p.vtolMode && sp.vtol && p.fuel > 0) {
+        if (sp.isHelicopter && p.fuel > 0) {
+          // v29.8 HELICOPTER FLIGHT DYNAMICS (Uses default plane controls: W/S Collective, Arrows Cyclic, A/D Tail Rotor, Space Auto-Hover!)
+          this._tmpE.setFromQuaternion(p.quat, "YXZ");
+          let yv = this._tmpE.y;
+          const tailAuthH = 0.35 + 0.65 * tailFrac;
+          yv += ((ctrlYaw * 1.55 - ctrlRoll * 0.55) * (sp.turnRate || 1.5) * tailAuthH) * stepDt;
+          const maxBank = braking ? 0.08 : 0.48;
+          const maxPitch = braking ? 0.08 : 0.38;
+          const tRoll = braking ? 0 : (ctrlRoll * maxBank);
+          const tPitch = braking ? 0 : (ctrlPitch * maxPitch);
+          this._tmpQ.setFromEuler(this._tmpE.set(tPitch, yv, tRoll, "YXZ"));
+          p.quat.slerp(this._tmpQ, Math.min(1, stepDt * (braking ? 7.5 : 5.2)));
+
+          const heliPwr = Math.max(0.18, 0.35 + 0.65 * avgEngFrac);
+          const collLift = (p.throttle - 0.47) * 44.0 * heliPwr;
+          if (p.onGround && p.throttle > 0.50) {
+            p.onGround = false;
+            p.vy = Math.max(p.vy, (p.throttle - 0.46) * 14.0 * heliPwr);
+          } else if (!p.onGround) {
+            const vDamp = braking ? 3.2 : 1.65;
+            p.vy = (p.vy + collLift * stepDt) * Math.exp(-vDamp * stepDt);
+          }
+
+          const sY = Math.sin(yv), cY = Math.cos(yv);
+          const maxMsH = (sp.maxKmh || 280) / 3.6;
+          // Tilting nose forward (ctrlPitch < 0) or banking (ctrlRoll) generates smooth horizontal rotor thrust!
+          const fwdThrust = braking ? 0 : (-ctrlPitch * (sp.accel || 30) * 1.85 * heliPwr);
+          const sideThrust = braking ? 0 : (-ctrlRoll * (sp.accel || 30) * 0.85 * heliPwr);
+          const dragH = braking ? 3.8 : 0.62;
+          p.vx += (sY * fwdThrust + cY * sideThrust - p.vx * dragH) * stepDt;
+          p.vz += (cY * fwdThrust - sY * sideThrust - p.vz * dragH) * stepDt;
+          const hSpd = Math.hypot(p.vx, p.vz);
+          if (hSpd > maxMsH) {
+            const sc = maxMsH / hSpd;
+            p.vx *= sc; p.vz *= sc;
+          }
+          p.gx += p.vx * stepDt; p.gy += p.vy * stepDt; p.gz += p.vz * stepDt;
+          p.speedMs = Math.hypot(p.vx, p.vy, p.vz);
+          p.speedKmh = p.speedMs * 3.6;
+          p.gLoad = 1.0 + Math.min(1.5, Math.abs(tRoll) * 1.4);
+          p.pitch = tPitch; p.roll = tRoll; p.yaw = yv;
+        } else if (p.vtolMode && sp.vtol && p.fuel > 0) {
           // FALKE-140 VTOL HOVER PHYSICS (Fixed runway liftoff + Lift-Fan & Engine Health Scaling!)
           this._tmpE.setFromQuaternion(p.quat, "YXZ");
           let yv = this._tmpE.y;
@@ -4921,6 +4962,14 @@ KK.PlaneManager = class PlaneManager {
         if (ud.props) {
           const propSpd = (p.fuel > 0 ? (0.8 + p.throttle * 30.0) : 0.25) * stepDt;
           for (let k = 0; k < ud.props.length; k++) ud.props[k].rotation.z += propSpd;
+        }
+        if (ud.mainRotor) {
+          const rSpd = (p.fuel > 0 ? (8.5 + p.throttle * 26.0) : 0.4) * stepDt;
+          ud.mainRotor.rotation.y += rSpd;
+        }
+        if (ud.tailRotor) {
+          const trSpd = (p.fuel > 0 ? (18.0 + p.throttle * 38.0) : 0.6) * stepDt;
+          ud.tailRotor.rotation.x += trSpd;
         }
         if (ud.afterburners) {
           const abVis = p.fuel > 0 && p.throttle > 0.35;

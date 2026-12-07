@@ -968,6 +968,15 @@ KK.EntityManager = class EntityManager {
         hatStyle: Math.random() < 0.4 ? "ushanka" : "none",
         hatColor: "#262b30"
       };
+      if (isCop) {
+        const zWeps = [
+          { id: "asval",      name: "AS Val 9x39mm", dmg: 22, rate: 0.19, range: 115 },
+          { id: "ss2_pindad", name: "SS2-V4 Carbine", dmg: 20, rate: 0.20, range: 120 },
+          { id: "saiga12",    name: "Saiga-12 SWAT",  dmg: 28, rate: 0.42, range: 72 }
+        ];
+        const zw = zWeps[Math.floor(Math.random() * zWeps.length)];
+        weaponId = zw.id; weaponName = zw.name; dmg = zw.dmg; fireRate = zw.rate; range = zw.range;
+      }
       mesh = KK.VehicleBuilder.buildHumanAvatar("", null, prof, { hideTag: true, isNpc: true });
       if (mesh && mesh.userData && mesh.userData.setEquippedWeapon) {
         mesh.userData.setEquippedWeapon(weaponId);
@@ -978,13 +987,16 @@ KK.EntityManager = class EntityManager {
       }
     }
 
+    const isZCop = (c.pers === "police_savanna");
     c.driver = {
       mesh, gx: dgx, gy: dgy, gz: dgz, yaw: c.yaw,
-      hp: c.pers === "police_savanna" ? 110 : 75,
-      maxHp: c.pers === "police_savanna" ? 110 : 75,
+      hp: isZCop ? 280 : 75,
+      maxHp: isZCop ? 280 : 75,
+      hasArmor: isZCop,
+      armorTier: isZCop ? (Math.random() < 0.35 ? "silver_exo" : "ceramic_iv") : null,
       dead: false, deadTimer: 0,
       weaponId, weaponName, dmg, fireRate, range,
-      fireCd: 0.65 + Math.random() * 0.45,
+      fireCd: isZCop ? (0.45 + Math.random() * 0.30) : (0.65 + Math.random() * 0.45),
       walkPhase: 0
     };
     if (game && game.ui) {
@@ -1285,10 +1297,25 @@ KK.EntityManager = class EntityManager {
         const ux0 = ddx / sl0, uz0 = ddz / sl0;
         const rx0 = -uz0, rz0 = ux0;
         const lane0 = c.isStranded ? ((seg.width || 7.4) * 0.5 + 2.6) : Math.min(2.3, (seg.width || 7.4) * 0.25);
+        const candGx = seg.x0 + (seg.x1 - seg.x0) * c.segT + rx0 * lane0;
+        const candGz = seg.z0 + (seg.z1 - seg.z0) * c.segT + rz0 * lane0;
+        const dToPlayer0 = Math.hypot(candGx - px, candGz - pz);
+        const minSafeDist = (c.pers === "police_savanna") ? 280 : 175;
+        let inFrontCone = false;
+        if (vehicle && vehicle.vel) {
+          const pSpd0 = Math.hypot(vehicle.vel.x || 0, vehicle.vel.z || 0);
+          if (pSpd0 > 10 && dToPlayer0 < 420) {
+            const dotFwd = ((candGx - px) * (vehicle.vel.x || 0) + (candGz - pz) * (vehicle.vel.z || 0)) / (Math.max(1, dToPlayer0) * pSpd0);
+            if (dotFwd > 0.72) inFrontCone = true; // Never pop in right ahead of the player's nose!
+          }
+        }
+        if (dToPlayer0 < minSafeDist || (c.pers === "police_savanna" && inFrontCone)) {
+          c.active = false; c.rig.root.visible = false; continue;
+        }
         c.yaw = Math.atan2(ux0, uz0) + (c.isStranded ? 0.10 : 0);
         c.yawVel = 0; c.pitch = 0;
-        c.gx = seg.x0 + (seg.x1 - seg.x0) * c.segT + rx0 * lane0;
-        c.gz = seg.z0 + (seg.z1 - seg.z0) * c.segT + rz0 * lane0;
+        c.gx = candGx;
+        c.gz = candGz;
         const ti0 = this.world.getTerrainInfo(c.gx, c.gz, false);
         c.gy = ti0.height + c.groundLiftY;
         c.active = true;
@@ -1414,7 +1441,11 @@ KK.EntityManager = class EntityManager {
             dr.mesh.position.set(dr.gx - this.world.originX, dr.gy, dr.gz - this.world.originZ);
             dr.mesh.rotation.set(0, dr.yaw, 0);
             if (dr.mesh.userData && dr.mesh.userData.animate) {
-              dr.mesh.userData.animate(dr.walkPhase, moving, false, false, false, dr.weaponId, { aiming: true });
+              dr.mesh.userData.animate(dr.walkPhase, moving, false, false, false, dr.weaponId, {
+                aiming: true,
+                hasArmor: !!dr.hasArmor,
+                armorTier: dr.armorTier || null
+              });
             }
           }
           dr.fireCd -= dt;

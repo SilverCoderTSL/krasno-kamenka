@@ -327,8 +327,15 @@ Object.assign(KK.Game.prototype, {
     if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(this.vehicle.vState);
     if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
     if (this.wantedStars > 0) {
-      if (this.progression) this.progression.unlock("pay_n_spray");
-      this.clearWantedLevel("🎨 PAY 'N' SPRAY! Fresh paint fooled the Militia — Wanted Level CLEARED!");
+      const zcP = KK.ZOLOTOY_CITY;
+      const inZolP = !!(zcP && this.vehicle && Math.hypot(this.vehicle.pos.x - zcP.cx, this.vehicle.pos.z - zcP.cz) < 17500);
+      const zolClose = inZolP && this.militiaPatrols && this.militiaPatrols.some((p) => !p.dead && Math.hypot(p.gx - this.vehicle.pos.x, p.gz - this.vehicle.pos.z) < 120);
+      if (zolClose) {
+        if (this.ui) this.ui.toast("🚔 ZOLOTOY POLICE HAVE VISUAL (<120m)! Break line of sight before repainting!", true);
+      } else {
+        if (this.progression) this.progression.unlock("pay_n_spray");
+        this.clearWantedLevel("🎨 PAY 'N' SPRAY! Fresh paint fooled the Police — Wanted Level CLEARED!");
+      }
     }
     if (!skipSave) this._saveProgress();
   },
@@ -1131,11 +1138,19 @@ Object.assign(KK.Game.prototype, {
       reused.rig.root.visible = true;
       return reused;
     }
-    const isHeavy = (vid === "btr80");
-    const isTank  = (vid === "t72");
-    const isLambo = (vid === "toroferro_v12");
+    const isHeavy   = (vid === "btr80");
+    const isTank    = (vid === "t72");
+    const isLambo   = (vid === "toroferro_v12");
+    const isGtr     = (vid === "gtr_r35");
+    const isRover   = (vid === "rangerover");
+    const isKomodo  = (vid === "komodo_turret");
+    const isZolotoy = isLambo || isGtr || isRover || isKomodo;
     const fakeState = KK.createDefaultVehicleState(vid);
-    fakeState.paintColor = isLambo ? "#f8fafc" : (isTank ? "#1f2822" : (isHeavy ? "#2e3d2e" : "#e8b923"));
+    fakeState.paintColor = isLambo ? "#f8fafc"
+      : (isGtr ? "#0f172a"
+      : (isRover ? "#064e3b"
+      : (isKomodo ? "#111827"
+      : (isTank ? "#1f2822" : (isHeavy ? "#2e3d2e" : "#e8b923")))));
     fakeState.upgrades.ledLightbar = false;
     if (isHeavy) fakeState.upgrades.btrTurret = true;
 
@@ -1147,7 +1162,9 @@ Object.assign(KK.Game.prototype, {
     if (!this._militsiyaSharedMats) {
       this._militsiyaSharedMats = {
         blue: new THREE.MeshStandardMaterial({ color: 0x154c9e, roughness: 0.42, metalness: 0.18 }),
-        bar:  new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.55, metalness: 0.65 })
+        bar:  new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.55, metalness: 0.65 }),
+        zolGreen: new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.30, metalness: 0.35 }),
+        zolGold:  new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.28, metalness: 0.65 })
       };
     }
     const matBlue   = this._militsiyaSharedMats.blue;
@@ -1159,9 +1176,14 @@ Object.assign(KK.Game.prototype, {
       const dCv = document.createElement("canvas");
       dCv.width = 256; dCv.height = 64;
       const dCtx = dCv.getContext("2d");
-      dCtx.fillStyle = isTank ? "#7f1d1d" : "#154c9e"; dCtx.fillRect(0, 0, 256, 64);
-      dCtx.fillStyle = "#ffffff"; dCtx.font = "bold 34px sans-serif"; dCtx.textAlign = "center"; dCtx.textBaseline = "middle";
-      dCtx.fillText(isTank ? "СПЕЦНАЗ • Т-72Б" : (isHeavy ? "ОМОН • МИЛИЦИЯ" : "МИЛИЦИЯ  02"), 128, 34);
+      dCtx.fillStyle = isZolotoy ? "#065f46" : (isTank ? "#7f1d1d" : "#154c9e");
+      dCtx.fillRect(0, 0, 256, 64);
+      dCtx.fillStyle = isZolotoy ? "#fcd34d" : "#ffffff";
+      dCtx.font = "bold 30px sans-serif"; dCtx.textAlign = "center"; dCtx.textBaseline = "middle";
+      dCtx.fillText(
+        isZolotoy ? "ZOLOTOY POLICE" : (isTank ? "СПЕЦНАЗ • Т-72Б" : (isHeavy ? "ОМОН • МИЛИЦИЯ" : "МИЛИЦИЯ  02")),
+        128, 34
+      );
       this._militsiyaDecalCache[vid] = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(dCv), roughness: 0.45 });
     }
     const decalMat = this._militsiyaDecalCache[vid];
@@ -1185,18 +1207,30 @@ Object.assign(KK.Game.prototype, {
       bulbR.position.set(0.36, 1.97, 0.08); parentTarget.add(bulbR);
       const speaker = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.22), matBar);
       speaker.position.set(0, 1.95, 0.10); parentTarget.add(speaker);
-    } else if (isLambo) {
-      const matPolGreen = new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.3, metalness: 0.35 });
-      for (const sx of [-0.99, 0.99]) {
-        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 2.8), matPolGreen);
-        stripe.position.set(sx, 0.56, 0.0); parentTarget.add(stripe);
+    } else if (isZolotoy) {
+      const matPolGreen = this._militsiyaSharedMats.zolGreen;
+      const matPolGold  = this._militsiyaSharedMats.zolGold;
+      const sideX   = isKomodo ? 1.24 : (isRover ? 1.05 : (isGtr ? 0.98 : 0.99));
+      const stripeY = isKomodo ? 1.18 : (isRover ? 0.88 : (isGtr ? 0.62 : 0.56));
+      const stripeL = isKomodo ? 3.40 : (isRover ? 3.20 : 2.80);
+      for (const sx of [-sideX, sideX]) {
+        const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, stripeL), isRover ? matPolGold : matPolGreen);
+        stripe.position.set(sx, stripeY, 0.0); parentTarget.add(stripe);
+        if (isRover || isKomodo) {
+          const sign = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.32), decalMat);
+          sign.position.set(sx + (sx > 0 ? 0.025 : -0.025), stripeY + 0.12, 0.0);
+          sign.rotation.y = sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+          parentTarget.add(sign);
+        }
       }
-      const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 0.20), matBar);
-      barBase.position.set(0, 1.18, -0.10); parentTarget.add(barBase);
-      const bulbL = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.18), matLightB);
-      bulbL.position.set(-0.32, 1.24, -0.10); parentTarget.add(bulbL);
-      const bulbR = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.11, 0.18), matLightR);
-      bulbR.position.set(0.32, 1.24, -0.10); parentTarget.add(bulbR);
+      const barY = isKomodo ? 2.26 : (isRover ? 1.88 : (isGtr ? 1.38 : 1.18));
+      const barZ = isKomodo ? 0.95 : (isRover ? 0.12 : (isGtr ? -0.12 : -0.10));
+      const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.06, 0.20), matBar);
+      barBase.position.set(0, barY, barZ); parentTarget.add(barBase);
+      const bulbL = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.18), matLightB);
+      bulbL.position.set(-0.34, barY + 0.06, barZ); parentTarget.add(bulbL);
+      const bulbR = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.18), matLightR);
+      bulbR.position.set(0.34, barY + 0.06, barZ); parentTarget.add(bulbR);
     } else if (isHeavy) {
       for (const sx of [-1.46, 1.46]) {
         const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 0.44), decalMat);
@@ -1215,9 +1249,14 @@ Object.assign(KK.Game.prototype, {
       bulbR.position.set(0.95, 2.48, -0.9); parentTarget.add(bulbR);
     }
 
-    const tagLbl = isLambo ? "🚔 ZOLOTOY POLICE LAMBO" : (isTank ? "★★★★★ SPETSNAZ T-72B" : (isHeavy ? "OMON BTR-80" : "МИЛИЦИЯ 02"));
-    const tag = KK.VehicleBuilder.createNameSprite(tagLbl, isLambo ? "#34d399" : (isTank ? "#ff2a48" : (isHeavy ? "#ff9f1c" : "#60a5fa")));
-    tag.position.set(0, isLambo ? 2.2 : (isTank ? 3.8 : (isHeavy ? 3.45 : 2.65)), 0);
+    const tagLbl = isLambo ? "🚔 ZOLOTOY INTERCEPTOR V12"
+      : (isGtr ? "🚔 ZOLOTOY GT-R PURSUIT"
+      : (isRover ? "🚔 ZOLOTOY SWAT 4x4"
+      : (isKomodo ? "🚔 ZOLOTOY KOMODO 30mm"
+      : (isTank ? "★★★★★ SPETSNAZ T-72B" : (isHeavy ? "OMON BTR-80" : "МИЛИЦИЯ 02")))));
+    const tagCol = isKomodo ? "#fbbf24" : (isZolotoy ? "#34d399" : (isTank ? "#ff2a48" : (isHeavy ? "#ff9f1c" : "#60a5fa")));
+    const tag = KK.VehicleBuilder.createNameSprite(tagLbl, tagCol);
+    tag.position.set(0, isKomodo ? 3.55 : (isRover ? 2.75 : (isZolotoy ? 2.25 : (isTank ? 3.8 : (isHeavy ? 3.45 : 2.65)))), 0);
     rig.root.add(tag);
     this.scene.add(rig.root);
 
@@ -1228,14 +1267,38 @@ Object.assign(KK.Game.prototype, {
     const zc = KK.ZOLOTOY_CITY;
     const inZolotoy = !!(zc && Math.hypot(focusGx - zc.cx, focusGz - zc.cz) < 17500);
     const intel = this._pursuitIntel;
-    // Adaptive Commander: if suspect fled off-road, deploy rugged 4x4 Jimnys/BTRs even in Zolotoy!
-    let tier = (inZolotoy && !(intel && intel.offroadMode) && KK.VEHICLES && KK.VEHICLES.toroferro_v12) ? "toroferro_v12" : "jimny";
-    if (this.wantedStars >= 5 && !this.militiaPatrols.some((p) => p.isTank && !p.dead)) tier = "t72";
-    else if ((this.wantedStars >= 3 || (intel && intel.antiRam && this.wantedStars >= 2)) && Math.random() < 0.65) tier = "btr80";
-    const isHeavy = (tier === "btr80");
+    let tier = "jimny";
+    if (inZolotoy) {
+      // DEDICATED ELITE ZOLOTOY TASK FORCE FLEET (Never downgrades to mainland Jimnys or slow OMON BTRs!)
+      if (this.wantedStars >= 4 && Math.random() < 0.40 && KK.VEHICLES && KK.VEHICLES.komodo_turret) {
+        tier = "komodo_turret"; // Zolotoy 30mm Komodo SWAT APC!
+      } else if (intel && intel.offroadMode && KK.VEHICLES && KK.VEHICLES.rangerover) {
+        tier = "rangerover"; // Zolotoy Tactical SWAT Range Rover (200 km/h off-road pursuit!)
+      } else if (Math.random() < 0.42 && KK.VEHICLES && KK.VEHICLES.gtr_r35) {
+        tier = "gtr_r35"; // Zolotoy GT-R R35 Highway Interceptor!
+      } else {
+        tier = "toroferro_v12"; // Zolotoy Police Toroferro V12 Interceptor!
+      }
+    } else {
+      if (this.wantedStars >= 5 && !this.militiaPatrols.some((p) => p.isTank && !p.dead)) tier = "t72";
+      else if ((this.wantedStars >= 3 || (intel && intel.antiRam && this.wantedStars >= 2)) && Math.random() < 0.65) tier = "btr80";
+    }
+    const isHeavy = (tier === "btr80" || tier === "komodo_turret");
     const isTank  = (tier === "t72");
-    const ang = Math.random() * Math.PI * 2;
-    const dist = 440 + Math.random() * 180; // Spawn far enough away so fast Lambos never pop up right on top of you!
+    const isZolotoyUnit = inZolotoy;
+    // Safe spawn distance (450–640m away) & NEVER spawn directly ahead of a moving player's nose!
+    let ang = Math.random() * Math.PI * 2;
+    const dist = 450 + Math.random() * 190;
+    if (this.vehicle && this.vehicle.vel) {
+      const pv = Math.hypot(this.vehicle.vel.x || 0, this.vehicle.vel.z || 0);
+      if (pv > 15) {
+        const pYaw = Math.atan2(this.vehicle.vel.x || 0, this.vehicle.vel.z || 0);
+        let dA = ang - pYaw;
+        while (dA > Math.PI) dA -= Math.PI * 2;
+        while (dA < -Math.PI) dA += Math.PI * 2;
+        if (Math.abs(dA) < 0.65) ang = pYaw + (dA >= 0 ? 0.95 : -0.95);
+      }
+    }
     const gx = focusGx + Math.cos(ang) * dist;
     const gz = focusGz + Math.sin(ang) * dist;
     // Never spawn police inside any racetrack perimeter!
@@ -1249,10 +1312,12 @@ Object.assign(KK.Game.prototype, {
     const built = this._buildMilitiaPatrolRig(tier);
     this.world.toLocal(gx, gy + 0.55, gz, built.rig.root.position);
     const wCnt = (built.spec && built.spec.wheels) ? built.spec.wheels.length : 4;
+    const unitHp = isTank ? 1200 : (tier === "komodo_turret" ? 950 : (isHeavy ? 680 : (isZolotoyUnit ? 600 : 280)));
+    const unitSpd = isTank ? 22 : (tier === "komodo_turret" ? 48 : (isHeavy ? 29 : (tier === "rangerover" ? 58 : ((tier === "toroferro_v12" || tier === "gtr_r35") ? 93 : 42))));
     this.militiaPatrols.push({
       id: this._nextPatrolId++,
       _built: built,
-      tier, isHeavy, isTank,
+      tier, isHeavy, isTank, isZolotoyUnit,
       rig: built.rig,
       spec: built.spec,
       matLightB: built.matLightB,
@@ -1268,12 +1333,14 @@ Object.assign(KK.Game.prototype, {
       wheelSpins: new Array(wCnt).fill(0),
       turretYaw: 0,
       gunPitch: 0,
-      fireCd: 1.4 + Math.random() * 1.1,
+      fireCd: isZolotoyUnit ? (0.85 + Math.random() * 0.55) : (1.4 + Math.random() * 1.1),
       burstLeft: 0,
+      empLockSec: 0,
+      empCd: 0,
       flankSide: Math.random() < 0.5 ? -1 : 1,
-      hp: isTank ? 1200 : (isHeavy ? 680 : (tier === "toroferro_v12" ? 340 : 280)),
-      maxHp: isTank ? 1200 : (isHeavy ? 680 : (tier === "toroferro_v12" ? 340 : 280)),
-      maxSpd: isTank ? 22 : (isHeavy ? 29 : (tier === "toroferro_v12" ? 89 : 42)),
+      hp: unitHp,
+      maxHp: unitHp,
+      maxSpd: unitSpd,
       spinVel: 0,
       stuckTime: 0,
       reverseTimer: 0,
@@ -1495,14 +1562,19 @@ Object.assign(KK.Game.prototype, {
       intel.prevPlayerYaw = curYaw;
     }
 
-    // 1. Spawn up to 1–4 pursuing units (adaptive squad scales slightly harder when suspect is evasive!)
-    const maxPatrols = Math.min(4, Math.ceil(this.wantedStars * 0.8));
+    // 1. Spawn pursuing units (Zolotoy Task Force deploys elite 5-6 unit packs at 4-5★; mainland caps at 4!)
+    const zcNow = KK.ZOLOTOY_CITY;
+    const inZolotoyNow = !!(zcNow && Math.hypot(focusGx - zcNow.cx, focusGz - zcNow.cz) < 17500);
+    const maxPatrols = inZolotoyNow
+      ? Math.min(6, Math.ceil(this.wantedStars * 1.25))
+      : Math.min(4, Math.ceil(this.wantedStars * 0.8));
     const alivePatrols = this.militiaPatrols.filter((p) => !p.dead);
-    if (!inPlane && !inBoat && alivePatrols.length < maxPatrols && Math.random() < dt * 0.45) {
+    if (!inPlane && !inBoat && alivePatrols.length < maxPatrols && Math.random() < dt * (inZolotoyNow ? 0.65 : 0.45)) {
       this._spawnMilitiaPatrol(focusGx, focusGz);
     }
-    // Spawn 3★+ Police Roadblocks (with 4★+ Spike Strips!) ahead of moving vehicle
-    if (this.wantedStars >= 3 && !this.onFoot && !inPlane && !inBoat && this.vehicle && (this.vehicle.speedKmh || 0) > 35 && this.policeRoadblocks.length < 1 && Math.random() < dt * 0.14) {
+    // Spawn 3★+ Police Roadblocks (up to 2 staggered roadblocks in Zolotoy with full-lane 9.5m spike strips!)
+    const maxRoadblocks = inZolotoyNow ? 2 : 1;
+    if (this.wantedStars >= 3 && !this.onFoot && !inPlane && !inBoat && this.vehicle && (this.vehicle.speedKmh || 0) > 35 && this.policeRoadblocks.length < maxRoadblocks && Math.random() < dt * (inZolotoyNow ? 0.22 : 0.14)) {
       const fwdV = this._tmpLoopV1.set(0, 0, 1).applyQuaternion(this.vehicle.quat);
       this._spawnPoliceRoadblock(focusGx, focusGz, Math.atan2(fwdV.x, fwdV.z));
     }
@@ -1533,13 +1605,14 @@ Object.assign(KK.Game.prototype, {
           lc.matLightR.color.setHex(blinkPhase === 1 ? 0xff1e38 : 0x3b0a12);
         }
       }
-      if (rb.hasSpikes && !rb.spikesUsed && !this.onFoot && !inPlane && !inBoat && this.vehicle && !this.vehicle.spec.isTracked && dRb < 4.2) {
+      const spikeRad = inZolotoyNow ? 9.5 : 4.8;
+      if (rb.hasSpikes && !rb.spikesUsed && !this.onFoot && !inPlane && !inBoat && this.vehicle && !this.vehicle.spec.isTracked && dRb < spikeRad) {
         rb.spikesUsed = true;
         if (!this.vehicle.vState.blownTires) this.vehicle.vState.blownTires = this.vehicle.spec.wheels.map(() => false);
         this.vehicle.vState.blownTires[0] = true;
         if (this.vehicle.vState.blownTires.length > 1) this.vehicle.vState.blownTires[1] = true;
         if (this.audio && this.audio.playTirePop) this.audio.playTirePop();
-        this.ui.toast("🛞 HIT MILITSIYA SPIKE STRIP! Front tires shredded!", true);
+        this.ui.toast(inZolotoyNow ? "🛞 HIT ZOLOTOY FULL-LANE SPIKE STRIP! Front tires shredded!" : "🛞 HIT MILITSIYA SPIKE STRIP! Front tires shredded!", true);
       }
     }
 
@@ -1719,7 +1792,8 @@ Object.assign(KK.Game.prototype, {
           sepX += nxP * push;
           sepZ += nzP * push;
           const relCopSpd = Math.hypot((p.vx || 0) - (o.vx || 0), (p.vz || 0) - (o.vz || 0));
-          if (relCopSpd > 8.0 && !(p._copHitCd > 0)) {
+          const bothZolotoy = !!(p.isZolotoyUnit && o.isZolotoyUnit);
+          if (!bothZolotoy && relCopSpd > 8.0 && !(p._copHitCd > 0)) {
             p._copHitCd = 0.75; o._copHitCd = 0.75;
             p.hp -= relCopSpd * 1.45;
             o.hp -= relCopSpd * 1.45;
@@ -1736,7 +1810,7 @@ Object.assign(KK.Game.prototype, {
               this.audio.playCrash(Math.min(0.85, relCopSpd / 28), "npc", { isPolice: true, isHeavy: !!(p.isHeavy || p.isTank), distAtten: Math.max(0.15, 1.0 - dist / 90) });
             }
           } else if ((o.gx - p.gx) * fx + (o.gz - p.gz) * fz > 0.5) {
-            p.spd *= 0.90;
+            p.spd *= bothZolotoy ? 0.96 : 0.90;
           }
         }
       }
@@ -1919,30 +1993,55 @@ Object.assign(KK.Game.prototype, {
             if (vsP.parts && vsP.parts.shockRL) vsP.parts.shockRL.hp = Math.max(10, vsP.parts.shockRL.hp - relSpd * 0.35 * dmgScale);
             if (vsP.parts && vsP.parts.shockRR) vsP.parts.shockRR.hp = Math.max(10, vsP.parts.shockRR.hp - relSpd * 0.35 * dmgScale);
           }
-          // Authentic PIT-maneuver yaw impulse trying to spin the player out + police car fishtails (NEVER freezes!)
+          // Optimized PIT-maneuver yaw impulse: clipping rear quarter applies crisp spinout torque without sticky clipping!
           const sideSign = ((p.gx - focusGx) * tgtRx + (p.gz - focusGz) * tgtRz) >= 0 ? 1 : -1;
+          const pFwdNow = this._tmpLoopV1.set(0, 0, 1).applyQuaternion(this.vehicle.quat);
+          const rearDot = ((p.gx - focusGx) * pFwdNow.x + (p.gz - focusGz) * pFwdNow.z) / Math.max(0.5, dist);
+          const isCleanPit = (rearDot < -0.15 && (p.isZolotoyUnit || this.wantedStars >= 2));
           if (this.vehicle.angVel) {
-            this.vehicle.angVel.y += sideSign * Math.min(2.4, relSpd * 0.085) * (p.isTank ? 1.5 : 1.0);
+            const pitMult = isCleanPit ? (p.isZolotoyUnit ? 1.55 : 1.25) : 0.85;
+            this.vehicle.angVel.y += sideSign * Math.min(3.2, relSpd * 0.095 * pitMult) * (p.isTank ? 1.5 : 1.0);
           }
           if (!p.isTank) {
-            p.vx -= pushX * Math.min(16, relSpd * 0.55);
-            p.vz -= pushZ * Math.min(16, relSpd * 0.55);
-            p.spinVel = -sideSign * Math.min(4.8, relSpd * 0.16);
-            p.spd = Math.max(10, Math.hypot(p.vx, p.vz) * 0.72);
+            p.vx -= pushX * Math.min(14, relSpd * (p.isZolotoyUnit ? 0.36 : 0.55));
+            p.vz -= pushZ * Math.min(14, relSpd * (p.isZolotoyUnit ? 0.36 : 0.55));
+            p.spinVel = -sideSign * Math.min(p.isZolotoyUnit ? 2.4 : 4.8, relSpd * (p.isZolotoyUnit ? 0.09 : 0.16));
+            p.spd = Math.max(12, Math.hypot(p.vx, p.vz) * (p.isZolotoyUnit ? 0.84 : 0.72));
           }
           if (this.audio && this.audio.playCrash) {
             this.audio.playCrash(Math.min(1.0, Math.max(0.32, relSpd * 0.048)), "npc", { isPolice: true, isHeavy: !!(p.isHeavy || p.isTank) });
           }
           if (this.particles) this.particles.emitCrashBurst((p.gx + focusGx) * 0.5, focusGy + 1.0, (p.gz + focusGz) * 0.5, 0.9, "rock", this.weather ? this.weather.weather : "clear");
         }
-        const pushF = p.isTank ? 18.0 : (p.isHeavy ? 12.0 : 8.5);
+        const pushF = p.isTank ? 18.0 : (p.isHeavy ? 12.0 : (p.isZolotoyUnit ? 10.5 : 8.5));
         this.vehicle.vel.x += pushX * pushF * dt;
         this.vehicle.vel.z += pushZ * pushF * dt;
-        const sep = (colRad - dist) * 0.58;
+        const sep = Math.min(1.2, (colRad - dist) * 0.72);
         p.gx -= pushX * sep; p.gz -= pushZ * sep;
       }
 
-      // LIVE BTR-80 14.5mm KPVT & 5★ T-72B 125mm CANNON + OFFICER TIRE-TARGETING GUNFIRE!
+      // v29.8 ZOLOTOY TASK FORCE EMP KILL-SWITCH PULSE (3★+ Interceptor holds <26m for 3.5s -> cuts engine for 3.0s!)
+      if (p.isZolotoyUnit && !p.isHeavy && !p.isTank && this.wantedStars >= 3 && !this.onFoot && !inPlane && !inBoat && this.vehicle && !this.playerDead) {
+        if (p.empCd > 0) p.empCd = Math.max(0, p.empCd - dt);
+        if (dist < 26 && p.empCd <= 0) {
+          p.empLockSec = (p.empLockSec || 0) + dt;
+          if (p.empLockSec >= 1.2 && p.empLockSec - dt < 1.2 && this.ui) {
+            this.ui.toast("⚡ WARNING: ZOLOTOY INTERCEPTOR LOCKING EMP KILL-SWITCH! BREAK RANGE (>26m)!", true);
+          }
+          if (p.empLockSec >= 3.5) {
+            p.empLockSec = 0;
+            p.empCd = 16.0;
+            this.vehicle.empStallTimer = Math.max(this.vehicle.empStallTimer || 0, 3.0);
+            this.vehicle.vel.multiplyScalar(0.65);
+            if (this.audio && this.audio.playEmpZap) this.audio.playEmpZap();
+            if (this.ui) this.ui.toast("⚡ ZOLOTOY EMP PULSE HIT! Engine electronics disrupted for 3s!", true);
+          }
+        } else {
+          p.empLockSec = Math.max(0, (p.empLockSec || 0) - dt * 1.5);
+        }
+      }
+
+      // LIVE BTR-80 14.5mm, KOMODO 30mm, 5★ T-72B 125mm & ZOLOTOY PRECISION TIRE-SHREDDER BURSTS!
       const aimWorldYaw = Math.atan2(rawDx, rawDz);
       let relTurYaw = aimWorldYaw - p.yaw;
       while (relTurYaw > Math.PI) relTurYaw -= Math.PI * 2;
@@ -1955,7 +2054,8 @@ Object.assign(KK.Game.prototype, {
       p.gunPitch = Math.max(-0.12, Math.min(0.45, dElev));
 
       p.fireCd -= dt;
-      const canShoot = !this.playerDead && ((p.isTank && dist < 195 && Math.abs(tDiff) < 0.22) || (p.isHeavy && dist < 145 && Math.abs(tDiff) < 0.25) || (!p.isHeavy && !p.isTank && this.wantedStars >= 2 && dist < 56));
+      const zolShootRange = p.isZolotoyUnit ? 85 : 56;
+      const canShoot = !this.playerDead && ((p.isTank && dist < 195 && Math.abs(tDiff) < 0.22) || (p.isHeavy && dist < 145 && Math.abs(tDiff) < 0.25) || (!p.isHeavy && !p.isTank && this.wantedStars >= 2 && dist < zolShootRange));
       if (canShoot && p.fireCd <= 0) {
         if (p.isTank) {
           p.fireCd = 4.4 + Math.random() * 1.4;
@@ -1963,6 +2063,23 @@ Object.assign(KK.Game.prototype, {
           if (p.burstLeft <= 0) p.burstLeft = 3;
           p.burstLeft--;
           p.fireCd = p.burstLeft > 0 ? 0.16 : (1.50 + Math.random() * 0.8);
+        } else if (p.isZolotoyUnit) {
+          if (p.burstLeft <= 0) p.burstLeft = 3;
+          p.burstLeft--;
+          p.fireCd = p.burstLeft > 0 ? 0.14 : (1.20 + Math.random() * 0.55);
+          // Zolotoy Precision Tire-Shredder Bursts (actively shreds tires within 58m!)
+          if (!this.onFoot && !inPlane && !inBoat && this.vehicle && dist < 58 && Math.random() < 0.34) {
+            const vsT = this.vehicle.vState;
+            if (vsT && Array.isArray(vsT.tiresHP) && vsT.tiresHP.length >= 4 && !this.vehicle.spec.isTracked) {
+              const tIdx = Math.random() < 0.5 ? 2 : 3;
+              vsT.tiresHP[tIdx] = Math.max(0, vsT.tiresHP[tIdx] - 42);
+              if (vsT.tiresHP[tIdx] <= 0 && vsT.blownTires && !vsT.blownTires[tIdx]) {
+                vsT.blownTires[tIdx] = true;
+                if (this.audio && this.audio.playTirePop) this.audio.playTirePop();
+                if (this.ui) this.ui.toast("🚔 ZOLOTOY INTERCEPTOR SHREDDED YOUR REAR TIRE!", true);
+              }
+            }
+          }
         } else {
           p.fireCd = 2.0 + Math.random() * 1.2;
           // At 2+ stars within 40m, officers actively aim for your rear tires to stop you!
@@ -1982,7 +2099,7 @@ Object.assign(KK.Game.prototype, {
         const mOx = p.gx + Math.sin(aimWorldYaw) * (p.isTank ? 3.2 : (p.isHeavy ? 1.8 : 0.8));
         const mOy = p.gy + (p.isTank ? 2.25 : (p.isHeavy ? 2.42 : 1.55));
         const mOz = p.gz + Math.cos(aimWorldYaw) * (p.isTank ? 3.2 : (p.isHeavy ? 1.8 : 0.8));
-        const spreadA = p.isTank ? 0.048 : (p.isHeavy ? 0.036 : 0.068);
+        const spreadA = p.isTank ? 0.048 : (p.isHeavy ? 0.036 : (p.isZolotoyUnit ? 0.032 : 0.068));
         const aimTgtY = focusGy + (this.onFoot ? 1.02 : 1.15);
         const toX = focusGx - mOx, toY = aimTgtY - mOy, toZ = focusGz - mOz;
         const toL = Math.hypot(toX, toY, toZ) || 1;
@@ -1991,8 +2108,8 @@ Object.assign(KK.Game.prototype, {
         const dirZ = toZ / toL + (Math.random() - 0.5) * spreadA;
         const dLen = Math.hypot(dirX, dirY, dirZ) || 1;
         const rxB = dirX / dLen, ryB = dirY / dLen, rzB = dirZ / dLen;
-        const calB = p.isTank ? 125 : (p.isHeavy ? 14.5 : 9.0);
-        const dmgB = p.isTank ? 72 : (p.isHeavy ? 28 : 14);
+        const calB = p.isTank ? 125 : (p.tier === "komodo_turret" ? 30 : (p.isHeavy ? 14.5 : (p.isZolotoyUnit ? 9.39 : 9.0)));
+        const dmgB = p.isTank ? 72 : (p.tier === "komodo_turret" ? 36 : (p.isHeavy ? 28 : (p.isZolotoyUnit ? 18 : 14)));
 
         let hitT = Math.min(220, dist + 14);
         let hitCar = null;

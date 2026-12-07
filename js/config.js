@@ -1,10 +1,10 @@
 // ============================================================================
-// js/config.js — KRASNO-KAMENKA OBLAST (v29.6 ONLINE):
-// Oblast Free-Roam Edition — Dynamic Bullbars, Armor Overshirts, Gun Overhaul & Custom Plates
+// js/config.js — KRASNO-KAMENKA OBLAST (v29.8 ONLINE):
+// Oblast Free-Roam Edition — Elite Zolotoy Police Task Force, Mi-8, Mi-24 Hind & UH-60Z Blackhawk
 // ============================================================================
 window.KK = window.KK || {};
-KK.VERSION = "v29.6";
-KK.VERSION_FULL = "v29.6 ONLINE";
+KK.VERSION = "v29.8";
+KK.VERSION_FULL = "v29.8 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -2392,9 +2392,54 @@ KK.PLANES = {
     ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 80,
     armor: { front: 24, sideFront: 18, sideRear: 16, rear: 16, roof: 14, belly: 26, turret: 16, label: "Colossal Reinforced Antonov Widebody Airframe (16–26mm)" },
     desc: "The legendary 6-engine An-225 Mriya! Hinged upward-opening nose visor & cargo ramp [U], iconic twin H-tail, Buran dorsal mounts, 6× D-18T turbofans & cavernous hold for ANY truck or MBT [V]!"
+  },
+  mi8: {
+    id: "mi8", name: 'Mil Mi-8MT "Hip" Utility Helicopter', role: "Soviet Twin-Turbine Heavy Transport Helicopter",
+    military: false, isHelicopter: true, engineType: "prop", price: 115000,
+    maxKmh: 260, cruiseKmh: 225, stallKmh: 0, takeoffKmh: 0, accel: 24,
+    turnRate: 1.45, pitchRate: 1.35, rollRate: 1.65,
+    amphibious: false, retractableGear: false, vtol: true,
+    wingspan: 21.3, length: 18.4, gearHeight: 2.05, passengerSeats: 16,
+    fuelCapacity: 3700, fuelBurnPerSec: 1.4, maxHp: 195,
+    bodyColor: "#d8e0e8", accentColor: "#d9534f",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 40,
+    armor: { front: 10, sideFront: 8, sideRear: 8, rear: 8, roof: 8, belly: 12, turret: 8, label: "Riveted Soviet Transport Airframe (8–12mm)" },
+    desc: "Legendary Soviet workhorse twin-turbine helicopter! 5-blade main rotor, glazed cockpit, 16 passenger seats & effortless vertical takeoff/hover anywhere ([W/S] Collective, [Space] Auto-Hover)!"
+  },
+  mi24: {
+    id: "mi24", name: 'Mil Mi-24P "Hind-F" Gunship', role: "Soviet Armored Flying-Tank Attack Helicopter",
+    military: true, isHelicopter: true, engineType: "prop", price: 325000,
+    maxKmh: 335, cruiseKmh: 280, stallKmh: 0, takeoffKmh: 0, accel: 34,
+    turnRate: 1.55, pitchRate: 1.50, rollRate: 1.95,
+    amphibious: false, retractableGear: true, vtol: true,
+    wingspan: 17.3, length: 17.5, gearHeight: 2.05, passengerSeats: 8,
+    fuelCapacity: 4200, fuelBurnPerSec: 2.1, maxHp: 310,
+    bodyColor: "#46543f", accentColor: "#2d3828",
+    cannonName: "30mm GSh-30-2K Twin", cannonCal: 30, cannonRpm: 750, ammoCannon: 350,
+    ordnanceName: "9M114 Shturm AGM / R-60M AAM", ordnanceType: "missile", ammoOrdnance: 12,
+    aamName: "R-60M AAM", ammoAAM: 4, agmName: "9M114 Shturm ATGM", ammoAGM: 8, flaresMax: 80,
+    radarName: "RADUGA-SH FLIR", radarRange: 3800, radarBlindspots: [[110, 250]],
+    armor: { front: 32, sideFront: 26, sideRear: 18, rear: 16, roof: 18, belly: 34, turret: 28, label: "Titanium Flying-Tank Armored Tub (18–34mm RHA)" },
+    desc: "The feared Soviet 'Crocodile' Flying Tank! Tandem double-bubble armored cockpit, fixed twin 30mm GSh-30-2K autocannon, 8× Shturm ATGMs, 4× R-60M AAMs, 8 troop seats & 335 km/h gunship speed!"
+  },
+  uh60_zolotoy: {
+    id: "uh60_zolotoy", name: 'UH-60Z "Blackhawk Sovereign" (Zolotoy Task Force)', role: "Western Stealth Metropolitan Tactical Police Gunship",
+    military: true, isHelicopter: true, isPoliceHeli: true, engineType: "prop", price: 365000,
+    maxKmh: 315, cruiseKmh: 270, stallKmh: 0, takeoffKmh: 0, accel: 36,
+    turnRate: 1.72, pitchRate: 1.62, rollRate: 2.15,
+    amphibious: false, retractableGear: false, vtol: true,
+    wingspan: 16.4, length: 15.6, gearHeight: 1.95, passengerSeats: 10,
+    fuelCapacity: 4600, fuelBurnPerSec: 1.9, maxHp: 280,
+    bodyColor: "#141c24", accentColor: "#10b981",
+    cannonName: "20mm M197 / Twin M134", cannonCal: 20, cannonRpm: 1100, ammoCannon: 600,
+    ordnanceName: "AGM-114 Hellfire / AIM-92 Stinger", ordnanceType: "missile", ammoOrdnance: 12,
+    aamName: "AIM-92 Stinger AAM", ammoAAM: 4, agmName: "AGM-114 Hellfire AGM", ammoAGM: 8, flaresMax: 90,
+    radarName: "ZTF-FLIR/AESA", radarRange: 4600, radarBlindspots: [[130, 230]],
+    armor: { front: 26, sideFront: 22, sideRear: 18, rear: 16, roof: 16, belly: 28, turret: 22, label: "Kevlar-Titanium Western Tactical Airframe (18–28mm)" },
+    desc: "Flagship Western helicopter of the Zolotoy Metropolitan Task Force! Emerald-obsidian stealth livery, flashing police strobes, canted 20° tail rotor, twin rotary cannons, 8× Hellfires & 10 SWAT seats!"
   }
 };
-KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "an225", "su25", "f15e", "su34", "falke140", "f205e"];
+KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "an225", "mi8", "mi24", "uh60_zolotoy", "su25", "f15e", "su34", "falke140", "f205e"];
 
 // ============================================================================
 // v25.5 RANKS (50 TIERS ACROSS 5 ERAS WITH REAL PERKS & CASH BONUSES) & ACHIEVEMENTS
