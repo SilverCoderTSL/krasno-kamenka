@@ -1625,8 +1625,21 @@ KK.EntityManager = class EntityManager {
         const carrotT = Math.max(0, Math.min(1, curProj + (lookM / nLen) * c.dir));
         const carrotX = curSeg.x0 + ndx * carrotT + nrx * nLane;
         const carrotZ = curSeg.z0 + ndz * carrotT + nrz * nLane;
-        // Gentle lateral lane-keeping spring so cars never drift off the road edge on long curves
-        if (!c.isStranded) {
+        // Check if near any settlement central fountain/monument roundabout
+        let nearCenter = null, nearCenterDist = Infinity;
+        if (this.world && this.world.townCenterColliders && this.world.townCenterColliders.length > 0) {
+          const centers = this.world.townCenterColliders;
+          for (let ci = 0; ci < centers.length; ci++) {
+            const cc = centers[ci];
+            const dC = Math.hypot(c.gx - cc.x, c.gz - cc.z);
+            if (dC < 26.0 && dC < nearCenterDist) {
+              nearCenter = cc;
+              nearCenterDist = dC;
+            }
+          }
+        }
+        // Gentle lateral lane-keeping spring (paused inside town roundabouts so cars curve cleanly around the fountain!)
+        if (!c.isStranded && !nearCenter) {
           const idealX = curSeg.x0 + ndx * curProj + nrx * nLane;
           const idealZ = curSeg.z0 + ndz * curProj + nrz * nLane;
           const latErr = (idealX - c.gx) * nrx + (idealZ - c.gz) * nrz;
@@ -1634,6 +1647,39 @@ KK.EntityManager = class EntityManager {
           c.gz += nrz * latErr * Math.min(0.4, dt * 2.2);
         }
         targetYaw = c.isStranded ? (Math.atan2(nux, nuz) + 0.10) : Math.atan2(carrotX - c.gx, carrotZ - c.gz);
+
+        // Proper right-hand-traffic roundabout guidance around settlement centerpieces!
+        if (!c.isStranded && nearCenter) {
+          const rbR = nearCenter.r + 5.6;
+          const rx = c.gx - nearCenter.x, rz = c.gz - nearCenter.z;
+          const dC = Math.max(0.01, nearCenterDist);
+          const urx = rx / dC, urz = rz / dC;
+          // Check if straight path toward carrot passes within rbR - 1.2m of the centerpiece
+          const toCX = carrotX - c.gx, toCZ = carrotZ - c.gz;
+          const toCLen = Math.hypot(toCX, toCZ) || 1;
+          const uxT = toCX / toCLen, uzT = toCZ / toCLen;
+          const projCenter = (-rx) * uxT + (-rz) * uzT;
+          let blocked = (dC < rbR + 1.8);
+          if (!blocked && projCenter > 0 && projCenter < toCLen + rbR) {
+            const perp = Math.abs((-rx) * (-uzT) + (-rz) * uxT);
+            if (perp < rbR - 0.8) blocked = true;
+          }
+          if (blocked) {
+            // Counter-clockwise tangent (keeps fountain/monument on the driver's left!)
+            const tanX = urz, tanZ = -urx;
+            // Exit smoothly once our desired exit direction aligns with moving away from the center
+            const exitDotOut = uxT * urx + uzT * urz;
+            const exitDotTan = uxT * tanX + uzT * tanZ;
+            if (!(dC >= rbR - 0.8 && exitDotOut > 0.35 && exitDotTan > -0.15)) {
+              const radCorr = Math.max(-0.85, Math.min(1.1, (rbR - dC) * 0.24));
+              const aimDX = tanX + urx * radCorr;
+              const aimDZ = tanZ + urz * radCorr;
+              targetYaw = Math.atan2(aimDX, aimDZ);
+              // Civilized roundabout speed
+              if (c.curSpd > 10.5) c.curSpd = Math.max(10.5, c.curSpd - 14.0 * dt);
+            }
+          }
+        }
       }
 
       // Critically-damped smooth steering OR uncontrolled spin-out/slide when struck!
@@ -1712,6 +1758,24 @@ KK.EntityManager = class EntityManager {
           if (fwdInto < 0) {
             c.curSpd *= 0.35;
             if (c.grudgeTimer > 0 && c.reverseTimer <= 0) c.reverseTimer = 0.75;
+          }
+        }
+      }
+      if (this.world && this.world.townCenterColliders && this.world.townCenterColliders.length > 0) {
+        const centers = this.world.townCenterColliders;
+        const cRad = Math.max(1.8, ((c.spec && c.spec.bodyWidth) ? c.spec.bodyWidth : 1.9) * 0.85);
+        for (let ci = 0; ci < centers.length; ci++) {
+          const cc = centers[ci];
+          const dx = c.gx - cc.x, dz = c.gz - cc.z;
+          const minD = cc.r + cRad;
+          const d2 = dx * dx + dz * dz;
+          if (d2 < minD * minD) {
+            const d = Math.sqrt(d2) || 0.001;
+            const nx = dx / d, nz = dz / d;
+            c.gx = cc.x + nx * minD;
+            c.gz = cc.z + nz * minD;
+            // Align heading gently along counter-clockwise roundabout tangent
+            c.yaw = Math.atan2(nz, -nx);
           }
         }
       }
