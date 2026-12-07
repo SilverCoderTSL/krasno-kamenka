@@ -1495,23 +1495,94 @@ Object.assign(KK.VehicleBuilder, {
     }
   },
 
-  _addUndercarriage(chassis, spec, matMetal) {
-    const railLen = (spec.id === "uaz452" || spec.id === "jimny") ? spec.bodyLen * 0.72 : spec.bodyLen * 0.82;
-    const railY   = (spec.id === "uaz452") ? 0.34 : 0.21;
-    const railGeo = new THREE.BoxGeometry(0.12, 0.12, railLen);
-    const railL = new THREE.Mesh(railGeo, matMetal); railL.position.set(-spec.bodyWidth * 0.22, railY, 0); chassis.add(railL);
-    const railR = railL.clone(); railR.position.x = spec.bodyWidth * 0.25; chassis.add(railR);
+  _addUndercarriage(chassis, spec, matMetal, engLayout = null) {
+    // Tracked tanks/SPAA have full armored belly hulls, not wheeled ladder rails or axle diffs
+    if (!spec || spec.isTracked || !spec.wheels || spec.wheels.length === 0) return;
 
-    const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 0.65, 8), matMetal);
-    muffler.rotation.x = Math.PI / 2; muffler.position.set(spec.bodyWidth * 0.22, 0.22, -spec.bodyLen * 0.25); chassis.add(muffler);
+    // Dynamically measure the vehicle body's actual underside (bellyY) in chassis-local space
+    // so rails, driveshaft, muffler, and diffs stick flush to the body on every car, bus, SUV, and truck!
+    chassis.updateMatrixWorld(true);
+    const bodyW = spec.bodyWidth || 2.0;
+    const bodyL = spec.bodyLen || 4.4;
+    const tmpBox = new THREE.Box3();
+    let bellyY = Infinity;
+    chassis.traverse((obj) => {
+      if (!obj.isMesh || !obj.geometry || !obj.visible) return;
+      if (obj.material && obj.material.transparent && obj.material.opacity < 0.5) return;
+      if (!obj.geometry.boundingBox) obj.geometry.computeBoundingBox();
+      tmpBox.copy(obj.geometry.boundingBox).applyMatrix4(obj.matrixWorld);
+      const sx = tmpBox.max.x - tmpBox.min.x;
+      const sy = tmpBox.max.y - tmpBox.min.y;
+      const sz = tmpBox.max.z - tmpBox.min.z;
+      const cx = (tmpBox.min.x + tmpBox.max.x) * 0.5;
+      // Match structural body/floor/frame/tub meshes; skip tiny mudflaps, stirrup steps, mirrors, antennas
+      const isStructural =
+        (sz >= Math.min(0.90, bodyL * 0.22) && sx >= Math.min(0.65, bodyW * 0.30)) ||
+        (sz >= bodyL * 0.45 && sx >= 0.22);
+      if (isStructural && Math.abs(cx) < bodyW * 0.42 && sy >= 0.04 && tmpBox.min.y > 0.05 && tmpBox.min.y < 1.85) {
+        if (tmpBox.min.y < bellyY) bellyY = tmpBox.min.y;
+      }
+    });
+    if (!isFinite(bellyY)) {
+      const L = engLayout || this._getEngineLayout(spec);
+      bellyY = Math.max(0.24, (L && L.axleY ? L.axleY : 0.32) + 0.08);
+    }
+
+    // Collect unique axle Z positions sorted rear -> front
+    const axleZs = [];
+    const seenZ = new Set();
+    for (const w of spec.wheels) {
+      const kz = Math.round(w.z * 100);
+      if (!seenZ.has(kz)) { seenZ.add(kz); axleZs.push(w.z); }
+    }
+    axleZs.sort((a, b) => a - b);
+    const rearWz = axleZs[0];
+    const frontWz = axleZs[axleZs.length - 1];
+    const midZ = (rearWz + frontWz) * 0.5;
+    const wheelbase = Math.max(0.6, frontWz - rearWz);
+
+    // Two symmetric steel ladder-frame rails welded flush against the body underside
+    const railLen = Math.min(bodyL * 0.78, wheelbase + 0.55);
+    const railY = bellyY + 0.02;
+    const railX = bodyW * 0.22;
+    const railGeo = new THREE.BoxGeometry(0.11, 0.10, railLen);
+    const railL = new THREE.Mesh(railGeo, matMetal);
+    railL.position.set(-railX, railY, midZ);
+    chassis.add(railL);
+    const railR = new THREE.Mesh(railGeo, matMetal);
+    railR.position.set(railX, railY, midZ);
+    chassis.add(railR);
+
+    // Muffler tucked directly against the belly between axles
+    const muffler = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, Math.min(0.65, wheelbase * 0.30), 8), matMetal);
+    muffler.rotation.x = Math.PI / 2;
+    muffler.position.set(bodyW * 0.20, bellyY + 0.01, rearWz + wheelbase * 0.26);
+    chassis.add(muffler);
     // v16.3 Removed hardcoded default tailPipe — exhausts are built dynamically per vehicle!
 
-    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, spec.bodyLen * 0.58, 6), matMetal);
-    shaft.rotation.x = Math.PI / 2; shaft.position.set(0, 0.16, 0); chassis.add(shaft);
-    const diffF = new THREE.Mesh(new THREE.SphereGeometry(0.15, 8, 8), matMetal);
-    diffF.position.set(0, 0.14, spec.wheels[0].z); chassis.add(diffF);
-    const diffR = new THREE.Mesh(new THREE.SphereGeometry(0.17, 8, 8), matMetal);
-    diffR.position.set(0, 0.14, spec.wheels[spec.wheels.length - 1].z); chassis.add(diffR);
+    // Driveshaft + per-axle differentials & cross-tubes tucked tightly into the underside (never floating!)
+    const isLowCar = bellyY < 0.35;
+    const diffR = isLowCar ? 0.10 : Math.min(0.15, Math.max(0.11, (spec.wheelRadius || 0.38) * 0.25));
+    const diffY = isLowCar ? (bellyY + 0.02) : (bellyY - 0.02);
+
+    const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, wheelbase, 6), matMetal);
+    shaft.rotation.x = Math.PI / 2;
+    shaft.position.set(0, diffY, midZ);
+    chassis.add(shaft);
+
+    const diffGeo = new THREE.SphereGeometry(diffR, 8, 8);
+    const axleTubeGeo = new THREE.CylinderGeometry(0.036, 0.036, bodyW * 0.62, 6);
+    for (let i = 0; i < axleZs.length; i++) {
+      const wz = axleZs[i];
+      const diff = new THREE.Mesh(diffGeo, matMetal);
+      diff.position.set(0, diffY, wz);
+      chassis.add(diff);
+
+      const tube = new THREE.Mesh(axleTubeGeo, matMetal);
+      tube.rotation.z = Math.PI / 2;
+      tube.position.set(0, diffY, wz);
+      chassis.add(tube);
+    }
   },
 
   // v18.5 10 HAND-CRAFTED 2D ART FACIAL EXPRESSIONS (5 MALE, 5 FEMALE) FOR CHARACTER HEADS!
@@ -2304,8 +2375,8 @@ Object.assign(KK.VehicleBuilder, {
       color: 0x4a3420, roughness: 0.98, metalness: 0.0, transparent: true, opacity: 0.0
     });
 
-    this._addUndercarriage(chassis, spec, matMetal);
-
+    // Undercarriage is built right after the per-vehicle body builder finishes so it
+    // dynamically measures the actual body underside (bellyY) and sticks flush to every body.
     // Static engineBlock & valveCover are placed right after hoodPivot/body using _getEngineLayout()
     // so cab-overs, rear-engine cars, tractors, and trucks align 100% with their actual engine bay!
 
@@ -2441,6 +2512,9 @@ Object.assign(KK.VehicleBuilder, {
     } else {
       console.warn("[KK.VehicleBuilder] No registered builder for:", vehicleId);
     }
+
+    // Dynamically build undercarriage rails, driveshaft & differentials flush against the body belly
+    this._addUndercarriage(chassis, spec, matMetal);
 
     // ========================================================================
     // LOWER-BODY DYNAMIC MUD SPLATTER PANELS + BACKFIRE EXHAUST FLAME
