@@ -251,6 +251,7 @@ KK.Game = class Game {
     this.ownedBoats = this.ownedBoats || { patrol: false, strela: false, serna: false, zubr: false };
     this.activeHarborPort = null;
     this.planes = KK.PlaneManager ? new KK.PlaneManager(this.scene, this.world) : null;
+    if (this.world) this.world.planesRef = this.planes;
     this.ownedPlanes = this.ownedPlanes || { an2: false, pelikan: false, sokol700: false, su25: false, f15e: false, falke140: false };
     this.activeHangarStrip = null;
     this.planeCamMode = 0;

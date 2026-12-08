@@ -3003,6 +3003,51 @@ KK.PlaneManager = class PlaneManager {
     return true;
   }
 
+  // v29.8 PHYSICAL DRIVE-ON CARGO AIRCRAFT RAMPS & HOLLOW HOLD DECKS (An-225 & Il-76MD!)
+  getDriveableSurfaceAt(gx, gz, baseGroundY, refY = Infinity) {
+    if (!this.spawnedPlanes || this.spawnedPlanes.length === 0) return null;
+    let bestH = -Infinity;
+    let hitPlane = null;
+    for (let i = 0; i < this.spawnedPlanes.length; i++) {
+      const p = this.spawnedPlanes[i];
+      if (!p || !p.spec || !p.spec.cargoTransport || !p.onGround) continue;
+      const dx = gx - p.gx, dz = gz - p.gz;
+      if (dx * dx + dz * dz > 58 * 58) continue;
+      const yaw = p.yaw || 0;
+      const cY = Math.cos(yaw), sY = Math.sin(yaw);
+      // Transform world offset into plane-local (lx right/left, lz nose/tail)
+      const lx = dx * cY - dz * sY;
+      const lz = dx * sY + dz * cY;
+      const deckY = p.gy + (p.spec.cargoDeckY !== undefined ? p.spec.cargoDeckY : -1.0);
+      const rampReady = (p.rampProgress || 0) > 0.35;
+      let surfY = null;
+
+      if (p.id === "an225") {
+        // 1:1 IRL An-225 43.35m x 6.4m Cargo Hold Floor + Deploying Front Nose Ramp!
+        if (Math.abs(lx) <= 3.18 && lz >= -16.85 && lz <= 26.35) {
+          surfY = deckY;
+        } else if (rampReady && Math.abs(lx) <= 3.15 && lz > 26.35 && lz <= 35.0) {
+          const t = Math.max(0, Math.min(1, (lz - 26.35) / 8.65));
+          surfY = deckY * (1 - t) + baseGroundY * t;
+        }
+      } else if (p.id === "il76") {
+        // Il-76MD Cargo Hold Floor + Deploying Rear Clamshell Ramp!
+        if (Math.abs(lx) <= 1.85 && lz >= -8.85 && lz <= 8.20) {
+          surfY = deckY;
+        } else if (rampReady && Math.abs(lx) <= 1.82 && lz < -8.85 && lz >= -14.60) {
+          const t = Math.max(0, Math.min(1, (-8.85 - lz) / 5.75));
+          surfY = deckY * (1 - t) + baseGroundY * t;
+        }
+      }
+
+      if (surfY !== null && refY >= (surfY - 2.8) && surfY > bestH) {
+        bestH = surfY;
+        hitPlane = p;
+      }
+    }
+    return hitPlane ? { height: bestH, plane: hitPlane } : null;
+  }
+
   mountLocalVehicle(plane, vehicle, ui, audio) {
     if (!plane || !plane.spec || !plane.spec.cargoTransport || !vehicle) return false;
     if (!plane.onGround && (plane.agl || 0) > 8) {
@@ -4155,9 +4200,24 @@ KK.PlaneManager = class PlaneManager {
       oz = plane.gz + this._tmpFwd.z * 8.6;
     }
     const spread = 0.011;
-    const dx = this._tmpFwd.x + (Math.random() - 0.5) * spread;
-    const dy = this._tmpFwd.y + (Math.random() - 0.5) * spread;
-    const dz = this._tmpFwd.z + (Math.random() - 0.5) * spread;
+    let aimX = this._tmpFwd.x, aimY = this._tmpFwd.y, aimZ = this._tmpFwd.z;
+    // Mouse / Camera-Crosshair Gimbal Aiming for Armed Gunship Helicopters (Mi-24P, UH-60Z, Ka-52M)!
+    if (plane.spec.isHelicopter && game && game.camera) {
+      this._tmpV2.set(0, 0, -1).applyQuaternion(game.camera.quaternion).normalize();
+      this._tmpQ.copy(plane.quat).invert();
+      this._tmpV3.copy(this._tmpV2).applyQuaternion(this._tmpQ).normalize();
+      // Clamp to realistic chin/cheek gunship turret cone: ±55° azimuth, -52°..+20° elevation
+      let az = Math.atan2(this._tmpV3.x, Math.max(0.05, this._tmpV3.z));
+      let el = Math.asin(Math.max(-1, Math.min(1, this._tmpV3.y)));
+      az = Math.max(-0.96, Math.min(0.96, az));
+      el = Math.max(-0.90, Math.min(0.35, el));
+      const cEl = Math.cos(el);
+      this._tmpV3.set(Math.sin(az) * cEl, Math.sin(el), Math.cos(az) * cEl).applyQuaternion(plane.quat).normalize();
+      aimX = this._tmpV3.x; aimY = this._tmpV3.y; aimZ = this._tmpV3.z;
+    }
+    const dx = aimX + (Math.random() - 0.5) * spread;
+    const dy = aimY + (Math.random() - 0.5) * spread;
+    const dz = aimZ + (Math.random() - 0.5) * spread;
     const dl = Math.hypot(dx, dy, dz) || 1;
     const rx = dx / dl, ry = dy / dl, rz = dz / dl;
 
@@ -5373,11 +5433,11 @@ KK.PlaneManager = class PlaneManager {
           }
           if (ud.cargoRampPivot) {
             if (sp.rampType === "nose") {
-              ud.cargoRampPivot.visible = p.rampProgress > 0.25;
-              ud.cargoRampPivot.rotation.x = Math.max(0, (p.rampProgress - 0.25) / 0.75) * 0.34;
+              ud.cargoRampPivot.visible = p.rampProgress > 0.20;
+              ud.cargoRampPivot.rotation.x = Math.max(0, (p.rampProgress - 0.20) / 0.80) * 0.47;
             } else {
               // Il-76MD rear clamshell ramp swings downward to meet runway!
-              ud.cargoRampPivot.rotation.x = -p.rampProgress * 0.54;
+              ud.cargoRampPivot.rotation.x = -p.rampProgress * 0.49;
             }
           }
         }

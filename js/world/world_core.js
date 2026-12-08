@@ -1274,6 +1274,18 @@ KK.World = class World {
                 onBridge = true;
               }
             }
+            // v29.8 DRIVE-ON PHYSICAL CARGO AIRCRAFT RAMPS & HOLD DECKS (An-225 & Il-76MD!)
+            if (this.planesRef && this.planesRef.getDriveableSurfaceAt) {
+              const ps = this.planesRef.getDriveableSurfaceAt(gx, gz, h, refY);
+              if (ps && ps.height >= h - 0.5) {
+                h = ps.height;
+                surface = "asphalt";
+                waterDepth = 0;
+                mudDepth = 0;
+                potholeDepth = 0;
+                onBridge = true;
+              }
+            }
             // Analytical racetrack ribbon height & crisp kerb surface (eliminates 4m grid aliasing & matches depressed terrain!)
             if (this.getSmoothTarmacInfo) {
               const tFast = this.getSmoothTarmacInfo(gx, gz);
@@ -1655,6 +1667,17 @@ KK.World = class World {
         const bs = this.boatsRef.getDriveableSurfaceAt(gx, gz, h);
         if (bs && bs.height >= h - 0.5) {
           h = bs.height;
+          surface = "asphalt";
+          waterDepth = 0;
+          mudDepth = 0;
+          onBridge = true;
+        }
+      }
+      // v29.8 DRIVE-ON PHYSICAL CARGO AIRCRAFT RAMPS & HOLD DECKS (An-225 & Il-76MD!)
+      if (this.planesRef && this.planesRef.getDriveableSurfaceAt) {
+        const ps = this.planesRef.getDriveableSurfaceAt(gx, gz, h, refY);
+        if (ps && ps.height >= h - 0.5) {
+          h = ps.height;
           surface = "asphalt";
           waterDepth = 0;
           mudDepth = 0;
