@@ -1623,22 +1623,40 @@ KK.SavannaMechaManager = class SavannaMechaManager {
         }
       }
       const floorY = rk.isKrasno ? this.world.getTerrainInfo(rk.gx, rk.gz, false).height : seaL;
-      if (rk.life <= 0 || rk.gy <= floorY) {
+      let hitTargetNow = false;
+      if (rk.isKrasno) {
+        const curTx = (rk.targetObj && rk.targetObj.gx !== undefined) ? rk.targetObj.gx : rk.tx;
+        const curTy = (rk.targetObj && rk.targetObj.gy !== undefined) ? (rk.targetObj.gy + 6.5) : rk.ty;
+        const curTz = (rk.targetObj && rk.targetObj.gz !== undefined) ? rk.targetObj.gz : rk.tz;
+        if (curTx !== undefined && Math.hypot(rk.gx - curTx, rk.gy - curTy, rk.gz - curTz) < 7.5) {
+          hitTargetNow = true;
+        }
+      }
+      if (rk.life <= 0 || rk.gy <= floorY || hitTargetNow) {
         if (particles) {
           const impY = Math.max(floorY + 1.0, rk.gy);
-          particles.emitCrashBurst(rk.gx, impY, rk.gz, rk.isKrasno ? 4.2 : 3.6, rk.isKrasno ? "water" : "water", "clear");
+          particles.emitCrashBurst(rk.gx, impY, rk.gz, rk.isKrasno ? 5.8 : 3.6, "water", "clear");
           if (rk.isKrasno) {
-            for (let fb = 0; fb < 8; fb++) {
+            // Massive multi-layered fiery explosion + thick dark smoke coating the Klaxon Stalker!
+            for (let fb = 0; fb < 16; fb++) {
               particles.emitRGB(
-                rk.gx + (Math.random() - 0.5) * 6, impY + Math.random() * 4, rk.gz + (Math.random() - 0.5) * 6,
-                (Math.random() - 0.5) * 18, 6 + Math.random() * 14, (Math.random() - 0.5) * 18,
-                1.0, 0.42 + Math.random() * 0.25, 0.12, 0.8 + Math.random() * 0.5, -5.0, 3.4
+                rk.gx + (Math.random() - 0.5) * 7.5, impY + (Math.random() - 0.3) * 6.5, rk.gz + (Math.random() - 0.5) * 7.5,
+                (Math.random() - 0.5) * 20, 5 + Math.random() * 16, (Math.random() - 0.5) * 20,
+                1.0, 0.36 + Math.random() * 0.38, 0.08, 0.95 + Math.random() * 0.65, -3.5, 4.6 + Math.random() * 2.2
+              );
+            }
+            for (let sm = 0; sm < 10; sm++) {
+              particles.emitRGB(
+                rk.gx + (Math.random() - 0.5) * 9.0, impY + 1.5 + Math.random() * 6.0, rk.gz + (Math.random() - 0.5) * 9.0,
+                (Math.random() - 0.5) * 11, 6 + Math.random() * 10, (Math.random() - 0.5) * 11,
+                0.18, 0.16, 0.15, 1.45 + Math.random() * 0.95, 1.2, 5.8 + Math.random() * 2.4
               );
             }
           }
         }
-        if (rk.isKrasno && audio && audio.playImpact && Math.hypot(rk.gx - playerGx, rk.gz - playerGz) < 1200) {
-          audio.playImpact(0.92);
+        if (rk.isKrasno && Math.hypot(rk.gx - playerGx, rk.gz - playerGz) < 1200) {
+          this.cameraShakeOut = Math.max(this.cameraShakeOut, 0.85);
+          if (audio && audio.playImpact) audio.playImpact(1.0);
         }
         this.scene.remove(rk.grp);
         this.rockets.splice(r, 1);

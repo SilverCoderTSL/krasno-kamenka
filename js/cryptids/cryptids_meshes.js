@@ -341,148 +341,200 @@ Object.assign(KK.CryptidManager.prototype, {
     const grp = new THREE.Group();
     const skinTex = this._makeMummifiedSkinTex();
     const rustTex = this._makeRustSirenTex();
-    const matSkin  = new THREE.MeshStandardMaterial({ color: 0x3b2620, map: skinTex, bumpMap: skinTex, bumpScale: 0.28, roughness: 0.95 });
-    const matDark  = new THREE.MeshStandardMaterial({ color: 0x1b110f, map: skinTex, roughness: 0.97 });
-    const matSinew = new THREE.MeshStandardMaterial({ color: 0x4d1f1b, roughness: 0.85 });
-    const matSiren = new THREE.MeshStandardMaterial({ color: 0x524941, map: rustTex, bumpMap: rustTex, bumpScale: 0.22, roughness: 0.68, metalness: 0.45 });
+    const matSkin  = new THREE.MeshStandardMaterial({ color: 0x452b23, map: skinTex, bumpMap: skinTex, bumpScale: 0.36, roughness: 0.92 });
+    const matDark  = new THREE.MeshStandardMaterial({ color: 0x211310, map: skinTex, roughness: 0.95 });
+    const matSinew = new THREE.MeshStandardMaterial({ color: 0x5c1916, map: skinTex, roughness: 0.52, metalness: 0.08 }); // Wet raw muscle/sinew!
+    const matBone  = new THREE.MeshStandardMaterial({ color: 0x8c7b67, roughness: 0.78 });
+    const matSiren = new THREE.MeshStandardMaterial({ color: 0x524941, map: rustTex, bumpMap: rustTex, bumpScale: 0.24, roughness: 0.68, metalness: 0.45 });
     const matWire  = new THREE.MeshStandardMaterial({ color: 0x100f0f, roughness: 0.88 });
     const matMaw   = new THREE.MeshBasicMaterial({ color: 0x050101 });
     const matTooth = new THREE.MeshStandardMaterial({ color: 0xc9bba4, roughness: 0.58 });
-    const matTongue = new THREE.MeshStandardMaterial({ color: 0x541818, roughness: 0.62 });
+    const matTongue = new THREE.MeshStandardMaterial({ color: 0x6b1818, roughness: 0.45 });
 
     const bodyPivot = new THREE.Group(); bodyPivot.position.y = 8.4; grp.add(bodyPivot);
-    // Skeletal protruding pelvis
-    const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.76, 10, 8), matSkin);
-    pelvis.scale.set(1.12, 0.58, 0.65); bodyPivot.add(pelvis);
+    // Meatier gnarled pelvis with exposed hip bones & stretched sinew
+    const pelvis = new THREE.Mesh(new THREE.SphereGeometry(0.96, 11, 9), matSkin);
+    pelvis.scale.set(1.18, 0.72, 0.78); bodyPivot.add(pelvis);
+    const pelvisSinew = new THREE.Mesh(new THREE.SphereGeometry(0.74, 9, 8), matSinew);
+    pelvisSinew.scale.set(1.05, 0.65, 0.86); pelvisSinew.position.set(0, 0.12, 0.14); bodyPivot.add(pelvisSinew);
 
-    const torsoPivot = new THREE.Group(); torsoPivot.position.y = 0.42; bodyPivot.add(torsoPivot);
-    // Razor-thin mummified lumbar spine with jagged vertebrae
-    const lowerSpine = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.38, 2.7, 8), matDark);
-    lowerSpine.position.set(0, 1.32, -0.08); lowerSpine.rotation.x = 0.14; torsoPivot.add(lowerSpine);
-    for (let v = 0; v < 7; v++) {
-      const vert = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.34, 5), matSkin);
-      vert.rotation.x = -Math.PI * 0.45;
-      vert.position.set(0, 0.48 + v * 0.48, -0.32 - v * 0.02); torsoPivot.add(vert);
+    const torsoPivot = new THREE.Group(); torsoPivot.position.y = 0.44; bodyPivot.add(torsoPivot);
+    // Gnarled mummified lumbar spine wrapped in raw red-brown muscle cords & jagged vertebrae
+    const lowerSpine = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.58, 2.75, 9), matDark);
+    lowerSpine.position.set(0, 1.32, -0.04); lowerSpine.rotation.x = 0.14; torsoPivot.add(lowerSpine);
+    // Exposed abdominal sinew cords & sunken necrotic gut mass
+    for (const sx of [-0.30, 0, 0.30]) {
+      const gutCord = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.15, 2.5, 7), matSinew);
+      gutCord.position.set(sx, 1.38, 0.24 - Math.abs(sx) * 0.25);
+      gutCord.rotation.x = 0.18; gutCord.rotation.z = -sx * 0.18;
+      torsoPivot.add(gutCord);
     }
-    // Emaciated hollow ribcage (thin core + protruding arched skeletal ribs!)
-    const chestCore = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.26, 3.0, 9), matDark);
-    chestCore.position.set(0, 3.75, 0.12); chestCore.rotation.x = 0.22; chestCore.castShadow = true; torsoPivot.add(chestCore);
+    for (let v = 0; v < 8; v++) {
+      const vert = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.44, 5), matBone);
+      vert.rotation.x = -Math.PI * 0.44;
+      vert.position.set(0, 0.46 + v * 0.54, -0.44 - v * 0.03); torsoPivot.add(vert);
+    }
+
+    // Repulsive meatier hunched ribcage: raw muscle core + gnarled dorsal hump + thick protruding ribs + hanging flesh lumps!
+    const chestCore = new THREE.Mesh(new THREE.CylinderGeometry(0.96, 0.48, 3.15, 10), matSinew);
+    chestCore.position.set(0, 3.72, 0.14); chestCore.rotation.x = 0.22; chestCore.castShadow = true; torsoPivot.add(chestCore);
+    const chestSkin = new THREE.Mesh(new THREE.SphereGeometry(1.12, 11, 9), matSkin);
+    chestSkin.scale.set(1.18, 1.38, 0.88);
+    chestSkin.position.set(0, 3.92, 0.08); chestSkin.castShadow = true; torsoPivot.add(chestSkin);
+    // Hunched muscular back hump (gives iconic menacing top-heavy silhouette!)
+    const backHump = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), matDark);
+    backHump.scale.set(1.22, 1.05, 0.82);
+    backHump.position.set(0, 4.62, -0.42); torsoPivot.add(backHump);
+    // Protruding gnarled sternum & thick arched skeletal ribs bursting through mummified skin
+    const sternum = new THREE.Mesh(new THREE.BoxGeometry(0.28, 2.35, 0.34), matBone);
+    sternum.position.set(0, 3.85, 0.82); sternum.rotation.x = 0.20; torsoPivot.add(sternum);
     for (let r = 0; r < 6; r++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.62 + r * 0.055, 0.085, 6, 14), matSkin);
-      rib.rotation.x = Math.PI * 0.5 + 0.18; rib.scale.set(1.25, 0.72, 1.0);
-      rib.position.set(0, 2.38 + r * 0.44, 0.12 + r * 0.05); torsoPivot.add(rib);
+      const rib = new THREE.Mesh(new THREE.TorusGeometry(0.78 + r * 0.068, 0.125, 7, 14), r % 2 === 0 ? matSkin : matBone);
+      rib.rotation.x = Math.PI * 0.5 + 0.18; rib.scale.set(1.30, 0.78, 1.0);
+      rib.position.set(0, 2.42 + r * 0.44, 0.14 + r * 0.05); torsoPivot.add(rib);
     }
-    // Wrapped black tendril/wire bands binding the torso
+    // Gross asymmetrical flesh blisters & necrotic tumors along torso
+    for (const [lx, ly, lz, lr] of [[-0.65, 3.3, 0.62, 0.28], [0.72, 4.1, 0.48, 0.32], [-0.48, 2.6, 0.44, 0.24], [0.55, 4.8, -0.46, 0.34]]) {
+      const lump = new THREE.Mesh(new THREE.SphereGeometry(lr, 7, 6), matSinew);
+      lump.scale.set(1.2, 0.85, 0.75);
+      lump.position.set(lx, ly, lz); torsoPivot.add(lump);
+    }
+    // Wrapped black tendril/wire bands biting into the flesh
     for (let tw = 0; tw < 3; tw++) {
-      const wrap = new THREE.Mesh(new THREE.TorusGeometry(0.72, 0.042, 5, 12), matWire);
+      const wrap = new THREE.Mesh(new THREE.TorusGeometry(1.06, 0.055, 5, 14), matWire);
       wrap.rotation.x = Math.PI * 0.44 + (tw - 1) * 0.24; wrap.rotation.y = tw * 0.4;
-      wrap.position.set(0, 2.8 + tw * 0.9, 0.14); torsoPivot.add(wrap);
+      wrap.position.set(0, 2.9 + tw * 0.88, 0.14); torsoPivot.add(wrap);
     }
-    // Bony gaunt clavicles & jutting shoulder blades
+    // Thick knotted deltoid humps, clavicles & jutting shoulder blades
     for (const sx of [-1, 1]) {
-      const clav = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.18, 1.68, 7), matSkin);
+      const clav = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 1.88, 7), matBone);
       clav.rotation.z = sx * 1.40; clav.rotation.y = sx * 0.18;
-      clav.position.set(sx * 0.82, 5.20, 0.32); torsoPivot.add(clav);
-      const scap = new THREE.Mesh(new THREE.SphereGeometry(0.40, 7, 6), matDark);
-      scap.scale.set(0.68, 1.35, 0.40); scap.position.set(sx * 0.62, 4.78, -0.36); torsoPivot.add(scap);
+      clav.position.set(sx * 0.88, 5.20, 0.36); torsoPivot.add(clav);
+      const trap = new THREE.Mesh(new THREE.SphereGeometry(0.62, 8, 7), matSinew);
+      trap.scale.set(1.25, 0.85, 0.92); trap.position.set(sx * 0.92, 5.12, 0.02); torsoPivot.add(trap);
+      const scap = new THREE.Mesh(new THREE.SphereGeometry(0.56, 7, 6), matDark);
+      scap.scale.set(0.78, 1.42, 0.52); scap.position.set(sx * 0.72, 4.76, -0.44); torsoPivot.add(scap);
     }
 
-    // CANONICAL SIREN HEAD: Dark rusted metal pole + TWO OPPOSITE-FACING ANTIQUE MEGAPHONES (teeth + tongue, NO sci-fi LEDs!)
-    const headPivot = new THREE.Group(); headPivot.position.set(0, 5.38, 0.34); torsoPivot.add(headPivot);
-    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.28, 4.3, 9), matSiren);
-    pole.position.y = 2.1; headPivot.add(pole);
+    // CANONICAL SIREN HEAD: Dark rusted metal pole + TWO OPPOSITE-FACING ANTIQUE MEGAPHONES (teeth + tongue!)
+    const headPivot = new THREE.Group(); headPivot.position.set(0, 5.42, 0.34); torsoPivot.add(headPivot);
+    const neckFlesh = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.54, 1.55, 9), matSinew);
+    neckFlesh.position.y = 0.70; headPivot.add(neckFlesh);
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.32, 4.3, 9), matSiren);
+    pole.position.y = 2.15; headPivot.add(pole);
     // Tightly coiled black wires spiraling up the pole
     for (let w = 0; w < 7; w++) {
-      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.28, 0.038, 5, 10), matWire);
+      const coil = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.046, 5, 10), matWire);
       coil.rotation.x = Math.PI * 0.42 + (w % 2 === 0 ? 0.18 : -0.18);
       coil.position.y = 0.45 + w * 0.56; headPivot.add(coil);
     }
     for (const sx of [-1, 1]) {
-      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 3.1, 5), matWire);
-      cable.position.set(sx * 0.52, 1.25, -0.05); cable.rotation.z = -sx * 0.22;
+      const cable = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 3.2, 5), matWire);
+      cable.position.set(sx * 0.58, 1.25, -0.05); cable.rotation.z = -sx * 0.22;
       headPivot.add(cable);
     }
 
     const tongues = [];
     const buildSirenHorn = (sx, sy, rotY) => {
       const h = new THREE.Group(); h.position.set(sx, sy, 0.04); h.rotation.y = rotY;
-      // Rusted rear siren housing / motor canister
-      const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.85, 10), matSiren);
+      const canister = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 0.92, 10), matSiren);
       canister.rotation.x = Math.PI / 2; canister.position.z = -0.15; h.add(canister);
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.34, 0.85, 9), matSiren);
+      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.38, 0.88, 9), matSiren);
       neck.rotation.x = Math.PI / 2; neck.position.z = 0.48; h.add(neck);
-      // Wide antique flared megaphone bell (open cone)
-      const bell = new THREE.Mesh(new THREE.ConeGeometry(1.28, 2.55, 14, 1, true), matSiren);
-      bell.rotation.x = -Math.PI / 2; bell.position.z = 1.65; h.add(bell);
-      // Pitch-black abyssal throat inside the siren bell
-      const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.14, 14), matMaw);
-      mouth.position.z = 2.68; h.add(mouth);
-      // Irregular jagged teeth lining the megaphone rim
-      for (let ti = 0; ti < 12; ti++) {
-        const ta = (ti / 12) * Math.PI * 2;
-        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.085, 0.32 + (ti % 3) * 0.09, 4), matTooth);
-        tooth.position.set(Math.cos(ta) * 0.96, Math.sin(ta) * 0.96, 2.72);
+      const bell = new THREE.Mesh(new THREE.ConeGeometry(1.42, 2.75, 14, 1, true), matSiren);
+      bell.rotation.x = -Math.PI / 2; bell.position.z = 1.72; h.add(bell);
+      const mouth = new THREE.Mesh(new THREE.CircleGeometry(1.26, 14), matMaw);
+      mouth.position.z = 2.82; h.add(mouth);
+      for (let ti = 0; ti < 14; ti++) {
+        const ta = (ti / 14) * Math.PI * 2;
+        const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.095, 0.38 + (ti % 3) * 0.11, 4), matTooth);
+        tooth.position.set(Math.cos(ta) * 1.06, Math.sin(ta) * 1.06, 2.86);
         tooth.rotation.z = ta + Math.PI * 0.5;
         tooth.rotation.x = -0.25;
         h.add(tooth);
       }
-      // Dark fleshy writhing tongue lolling slightly from the black speaker maw!
       const tonguePiv = new THREE.Group();
-      tonguePiv.position.set(0, -0.15, 2.55);
-      const tMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.20, 1.35, 7), matTongue);
-      tMesh.rotation.x = Math.PI * 0.5 + 0.22; tMesh.position.set(0, -0.18, 0.58);
+      tonguePiv.position.set(0, -0.16, 2.68);
+      const tMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.24, 1.55, 7), matTongue);
+      tMesh.rotation.x = Math.PI * 0.5 + 0.22; tMesh.position.set(0, -0.18, 0.64);
       tonguePiv.add(tMesh);
       h.add(tonguePiv);
       tongues.push(tonguePiv);
       headPivot.add(h);
     };
-    // Canonical staggered OPPOSITE-FACING sirens (left-facing upper, right-facing lower!)
-    buildSirenHorn(-0.22, 3.45, -Math.PI * 0.44);
-    buildSirenHorn( 0.22, 2.15,  Math.PI * 0.46);
+    buildSirenHorn(-0.24, 3.48, -Math.PI * 0.44);
+    buildSirenHorn( 0.24, 2.15,  Math.PI * 0.46);
 
-    // ABSURDLY LONG GROUND-SCRAPING SKELETAL ARMS (~11m total arm span hanging past knees to ankles!)
+    // MEATIER, GNARLED, SINEW-WRAPPED LONG ARMS (Still ground-scraping, zero twig look!)
     const buildJointedArm = (side) => {
-      const shoulder = new THREE.Group(); shoulder.position.set(side * 1.54, 5.05, 0.28); torsoPivot.add(shoulder);
-      shoulder.add(new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), matSkin));
-      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.15, 5.4, 8), matSkin);
+      const shoulder = new THREE.Group(); shoulder.position.set(side * 1.66, 5.05, 0.28); torsoPivot.add(shoulder);
+      const delt = new THREE.Mesh(new THREE.SphereGeometry(0.56, 9, 8), matSkin);
+      delt.scale.set(0.95, 1.25, 0.95); shoulder.add(delt);
+      const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 5.4, 9), matSkin);
       upper.position.y = -2.7; upper.castShadow = true; shoulder.add(upper);
-      // Twisted cable wrapping upper arm
-      const armWire = new THREE.Mesh(new THREE.TorusGeometry(0.22, 0.032, 4, 9), matWire);
-      armWire.rotation.x = 1.25; armWire.position.y = -1.8; shoulder.add(armWire);
+      // Exposed sinew bicep strip & grotesque muscle knots
+      const bicep = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 7), matSinew);
+      bicep.scale.set(0.82, 2.2, 0.85); bicep.position.set(side * 0.10, -1.9, 0.14); shoulder.add(bicep);
+      const armWire = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.048, 5, 10), matWire);
+      armWire.rotation.x = 1.25; armWire.position.y = -2.2; shoulder.add(armWire);
+
       const elbow = new THREE.Group(); elbow.position.y = -5.4; shoulder.add(elbow);
-      elbow.add(new THREE.Mesh(new THREE.SphereGeometry(0.20, 7, 7), matDark));
-      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.10, 5.6, 8), matSkin);
+      const elbowKnob = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 7), matDark);
+      elbowKnob.scale.set(1.05, 1.15, 1.10); elbow.add(elbowKnob);
+      const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.22, 5.6, 9), matSkin);
       forearm.position.y = -2.8; forearm.castShadow = true; elbow.add(forearm);
-      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.72, 0.16), matDark);
-      palm.position.y = -5.85; elbow.add(palm);
-      // Long gnarled multi-jointed skeletal claws
+      // Forearm flexor tendon cord & swollen wrist knot
+      const flexCord = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 4.8, 6), matSinew);
+      flexCord.position.set(0, -2.5, 0.20); elbow.add(flexCord);
+      const wrist = new THREE.Mesh(new THREE.SphereGeometry(0.28, 7, 6), matDark);
+      wrist.position.y = -5.45; elbow.add(wrist);
+
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.92, 0.28), matDark);
+      palm.position.y = -5.92; elbow.add(palm);
+      // Long gnarled curved bony claws!
       for (let f = -1.5; f <= 1.5; f += 1) {
-        const finger = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.010, 1.45, 5), matDark);
-        finger.position.set(f * 0.095, -6.78, 0.18); finger.rotation.x = 0.36; elbow.add(finger);
+        const fUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.042, 1.05, 5), matSkin);
+        fUpper.position.set(f * 0.14, -6.72, 0.16); fUpper.rotation.x = 0.28; elbow.add(fUpper);
+        const fTip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.95, 5), matBone);
+        fTip.position.set(f * 0.14, -7.52, 0.44); fTip.rotation.x = Math.PI + 0.58; elbow.add(fTip);
       }
       return { shoulder, elbow };
     };
 
+    // MEATIER, SINEWY, KNOBBY-KNEED LEGS!
     const buildJointedLeg = (side) => {
-      const hip = new THREE.Group(); hip.position.set(side * 0.66, -0.20, 0); bodyPivot.add(hip);
-      hip.add(new THREE.Mesh(new THREE.SphereGeometry(0.30, 8, 8), matSkin));
-      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.19, 4.2, 8), matSkin);
+      const hip = new THREE.Group(); hip.position.set(side * 0.74, -0.20, 0); bodyPivot.add(hip);
+      const hipBall = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), matSkin);
+      hip.add(hipBall);
+      const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.34, 4.2, 9), matSkin);
       thigh.position.y = -2.1; thigh.castShadow = true; hip.add(thigh);
+      const quad = new THREE.Mesh(new THREE.SphereGeometry(0.44, 8, 7), matSinew);
+      quad.scale.set(0.88, 2.05, 0.92); quad.position.set(side * 0.06, -1.6, 0.18); hip.add(quad);
+
       const knee = new THREE.Group(); knee.position.y = -4.2; hip.add(knee);
-      knee.add(new THREE.Mesh(new THREE.SphereGeometry(0.23, 7, 7), matDark));
-      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.19, 0.13, 4.1, 8), matSkin);
+      const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.40, 8, 7), matDark);
+      kneeCap.scale.set(1.05, 1.15, 1.15); knee.add(kneeCap);
+      const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 4.1, 9), matSkin);
       shin.position.y = -2.05; shin.castShadow = true; knee.add(shin);
+      const calf = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 7), matSinew);
+      calf.scale.set(0.82, 1.85, 0.92); calf.position.set(0, -1.35, -0.22); knee.add(calf);
+
       const ankle = new THREE.Group(); ankle.position.y = -4.1; knee.add(ankle);
-      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.22, 1.38), matDark);
-      foot.position.set(0, 0.05, 0.40); ankle.add(foot);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.30, 1.65), matDark);
+      foot.position.set(0, 0.08, 0.44); ankle.add(foot);
+      for (const tx of [-0.22, 0, 0.22]) {
+        const toeClaw = new THREE.Mesh(new THREE.ConeGeometry(0.075, 0.48, 5), matBone);
+        toeClaw.rotation.x = Math.PI * 0.5;
+        toeClaw.position.set(tx, 0.06, 1.38); ankle.add(toeClaw);
+      }
       return { hip, knee, ankle };
     };
 
     const armL = buildJointedArm(-1), armR = buildJointedArm(1);
     const legL = buildJointedLeg(-1), legR = buildJointedLeg(1);
 
-    // Canonical Trevor Henderson height: ~40 ft (~13.4m) so he blends right at pine treetop height!
-    grp.scale.setScalar(0.76);
+    // Canonical towering height (~13.8m) so it looms menacingly over the bridge & truck!
+    grp.scale.setScalar(0.78);
     this.scene.add(grp);
     const startX = 3650, startZ = -350;
     return {

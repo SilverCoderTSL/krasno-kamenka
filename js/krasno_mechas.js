@@ -454,10 +454,10 @@ window.KK = window.KK || {};
       return this.mechas.find((m) => m.id === id) || null;
     },
 
-    // Fire a Soviet Grad crimson-orange rocket salvo from a Krasno-Division mecha!
-    _fireKrasnoGradVolley(mecha, targetX, targetY, targetZ, audio, particles, count = 8) {
+    // Fire a pinpoint Soviet Grad rocket salvo that coats the target in massive fiery explosions!
+    _fireKrasnoGradVolley(mecha, targetX, targetY, targetZ, audio, particles, count = 8, targetObj = null) {
       mecha.root.updateMatrixWorld(true);
-      mecha.flashTimer = 0.45;
+      mecha.flashTimer = 0.55;
       const tipW = new THREE.Vector3();
       for (let i = 0; i < count; i++) {
         const pod = mecha.podTips[i % 2];
@@ -465,27 +465,37 @@ window.KK = window.KK || {};
         const sx = tipW.x + this.world.originX;
         const sy = tipW.y;
         const sz = tipW.z + this.world.originZ;
-        const spreadX = (Math.random() - 0.5) * 18;
-        const spreadZ = (Math.random() - 0.5) * 18;
-        const dx = (targetX + spreadX) - sx;
-        const dy = (targetY + 4.5) - sy;
-        const dz = (targetZ + spreadZ) - sz;
-        const dist = Math.max(12, Math.hypot(dx, dy, dz));
-        const spd = 185 + Math.random() * 45;
+        // Tight pinpoint spread around Klaxon Stalker's torso/head so every rocket coats it!
+        const spreadX = (Math.random() - 0.5) * 4.2;
+        const spreadY = (Math.random() - 0.5) * 3.6;
+        const spreadZ = (Math.random() - 0.5) * 4.2;
+        const tx = targetX + spreadX;
+        const ty = targetY + spreadY;
+        const tz = targetZ + spreadZ;
+        const dx = tx - sx;
+        const dy = ty - sy;
+        const dz = tz - sz;
+        const dist = Math.max(8, Math.hypot(dx, dy, dz));
+        const spd = 140 + (i * 8) + Math.random() * 14; // Staggered arrival for rolling thunder barrage!
+        const flightTime = dist / spd;
         const mesh = new THREE.Mesh(this._rocketGeo, new THREE.MeshBasicMaterial({ color: 0xff3b2f }));
-        mesh.scale.setScalar(0.68);
+        mesh.scale.setScalar(0.72);
         mesh.rotation.x = Math.PI / 2;
         const grp = new THREE.Group();
         grp.add(mesh);
         this.scene.add(grp);
         this.rockets.push({
           grp, gx: sx, gy: sy, gz: sz,
-          vx: (dx / dist) * spd, vy: (dy / dist) * spd + 12, vz: (dz / dist) * spd,
-          life: Math.min(6.5, dist / spd + 0.35),
-          isKrasno: true
+          vx: (dx / dist) * spd,
+          vy: (dy / dist) * spd + 0.5 * 9.5 * flightTime, // Exact ballistic gravity compensation!
+          vz: (dz / dist) * spd,
+          life: flightTime + 0.25,
+          isKrasno: true,
+          targetObj,
+          tx, ty, tz
         });
         if (particles) {
-          particles.emitCrashBurst(sx, sy, sz, 1.5, "rock", "clear");
+          particles.emitCrashBurst(sx, sy, sz, 1.8, "rock", "clear");
         }
       }
       if (audio && audio.playTank125mmBlast) audio.playTank125mmBlast(125);

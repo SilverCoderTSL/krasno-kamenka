@@ -199,7 +199,7 @@ Object.assign(KK.Game.prototype, {
       ]);
     }
     if (this.tutorialStep === 2 && !this._tutBridgeDone && !this._bridgeIntro && this.vehicle
-      && this.vehicle.pos.x > 392 && this.vehicle.pos.x < 495 && Math.abs(this.vehicle.pos.z - 58) < 34) {
+      && this.vehicle.pos.x > 426 && this.vehicle.pos.x < 468 && Math.abs(this.vehicle.pos.z - 58) < 22) {
       this._startBridgeIntro();
     }
     if (this._bridgeIntro) {
@@ -444,20 +444,24 @@ Object.assign(KK.Game.prototype, {
       if (k1 && !bi.salvoFired && bi.t >= 0.20) {
         bi.salvoFired = true;
         const ax = sh ? sh.gx : px;
-        const ay = sh ? (sh.gy + 7.5) : 12;
+        const ay = sh ? (sh.gy + 6.8) : 12;
         const az = sh ? sh.gz : (pz - 12);
         if (this.savannaMechas && this.savannaMechas._fireKrasnoGradVolley) {
-          this.savannaMechas._fireKrasnoGradVolley(k1, ax, ay, az, this.audio, this.particles, 8);
+          this.savannaMechas._fireKrasnoGradVolley(k1, ax, ay, az, this.audio, this.particles, 8, sh);
         }
         this.cameraShake = Math.max(this.cameraShake || 0, 0.95);
       }
       if (sh) {
-        if (bi.t >= 0.75 && !bi.recoilTriggered) {
+        if (bi.t >= 0.55 && !bi.recoilTriggered) {
           bi.recoilTriggered = true;
           sh.state = "recoil";
           if (this.audio && this.audio.playCryptidSound) this.audio.playCryptidSound("sirenhead");
         }
-        if (bi.t >= 1.75) {
+        if (bi.t >= 0.55 && bi.t < 1.65) {
+          // Staggers backward under the barrage of explosions!
+          sh.gz -= 9.0 * dt;
+        }
+        if (bi.t >= 1.65) {
           sh.state = "flee";
           sh.yaw = Math.atan2(12, -100);
           sh.gx += 4.5 * dt;
