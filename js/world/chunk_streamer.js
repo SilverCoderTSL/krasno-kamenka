@@ -591,6 +591,30 @@ Object.assign(KK.World.prototype, {
         col.setRGB(0.24 + b.rust * 0.12 + gv, 0.32 + b.taiga * 0.05 + gv, 0.18 + gv);
       }
     }
+    // Lush British Motorsport Green manicured turf across Silverstone airfield complex & perimeter!
+    if (KK.SMOOTH_TARMAC_ZONES && info.surface !== "race_tarmac" && info.surface !== "tarmac_line" && info.surface !== "kerb" && info.surface !== "asphalt" && info.surface !== "pavement" && info.surface !== "sidewalk") {
+      for (let zi = 0; zi < KK.SMOOTH_TARMAC_ZONES.length; zi++) {
+        const tz = KK.SMOOTH_TARMAC_ZONES[zi];
+        if (!tz || !tz.isAirfieldComplex) continue;
+        const dx = gx - tz.cx, dz = gz - tz.cz;
+        const maxBound = Math.max(tz.rx, tz.rz) * 1.45;
+        if (Math.abs(dx) > maxBound || Math.abs(dz) > maxBound) continue;
+        const airR = Math.hypot(dx / (tz.rx * 1.12), dz / (tz.rz * 1.12));
+        if (airR < 1.24) {
+          const u = airR <= 1.0 ? 1.0 : Math.max(0, 1.0 - (airR - 1.0) / 0.24);
+          const gb = u * u * (3 - 2 * u);
+          const stripe = Math.sin(dx * 0.085) * 0.022;
+          const n = (this.hash2(Math.floor(gx * 0.35), Math.floor(gz * 0.35)) - 0.5) * 0.045;
+          const gr = 0.17 + stripe + n;
+          const gg = 0.47 + stripe * 1.35 + n;
+          const gbl = 0.14 + n * 0.55;
+          col.r = col.r * (1 - gb) + gr * gb;
+          col.g = col.g * (1 - gb) + gg * gb;
+          col.b = col.b * (1 - gb) + gbl * gb;
+          break;
+        }
+      }
+    }
     if (this.craters.length > 0) {
       const cr = this._getCraterOffsetInto(gx, gz, this._craterOut);
       if (cr.scorch > 0.05) {

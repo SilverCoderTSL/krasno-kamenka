@@ -28,7 +28,12 @@ KK.RaceTimer = {
         parkedZ: 0,
         cooldownUntilMs: 0,
         lastFrameMs: performance.now(),
-        lastStatusTxt: "READY — STAGE ON GRID"
+        lastStatusTxt: "READY — STAGE ON GRID",
+        offTrackSec: 0,
+        airborneSec: 0,
+        offTrackWarn: false,
+        lockedVehicleId: null,
+        voidReason: ""
       };
     }
     return game._raceState;
@@ -41,7 +46,7 @@ KK.RaceTimer = {
     return `${String(mm).padStart(2, "0")}:${ss}`;
   },
 
-  resetRun(game, newPhase = "IDLE", cooldownMs = 0) {
+  resetRun(game, newPhase = "IDLE", cooldownMs = 0, voidReason = "") {
     const st = this._ensureState(game);
     st.phase = newPhase;
     st.lapStartMs = 0;
@@ -49,6 +54,11 @@ KK.RaceTimer = {
     st.lastLightPod = 0;
     st.nextCheckpoint = 0;
     st.reverseDir = false;
+    st.offTrackSec = 0;
+    st.airborneSec = 0;
+    st.offTrackWarn = false;
+    st.lockedVehicleId = null;
+    st.voidReason = voidReason || "";
     st.cooldownUntilMs = cooldownMs > 0 ? (performance.now() + cooldownMs) : 0;
 
     // Sync legacy fields so any external HUD/world readers stay compatible
@@ -82,8 +92,8 @@ KK.RaceTimer = {
   },
 
   isRacingOrStaged(game) {
-    if (!game || !game._raceTimerState) return false;
-    const p = game._raceTimerState.phase;
+    if (!game || !game._raceState) return false;
+    const p = game._raceState.phase;
     return p === "STAGED" || p === "GO" || p === "RACING";
   },
 
@@ -92,7 +102,6 @@ KK.RaceTimer = {
     this.resetRun(game, "IDLE");
     this._hideHud();
     if (game._updateTrackNavArrow) game._updateTrackNavArrow(0, null, 0, 0, null);
-    if (game.ui) game.ui.toast("🏁 Race cancelled.");
   },
 
   triggerManualStart(game) {
@@ -101,7 +110,7 @@ KK.RaceTimer = {
     if (st.phase === "STAGED" || st.phase === "GO" || st.phase === "RACING") return;
     // Immediately end all active police chases when starting a race!
     if (game.clearWantedLevel && (game.wantedStars || 0) > 0) {
-      game.clearWantedLevel("🏁 Race Start — Police chase called off!");
+      game.clearWantedLevel();
     }
     if (game.entities && game.entities.npcTraffic) {
       for (let i = 0; i < game.entities.npcTraffic.length; i++) {
@@ -112,8 +121,8 @@ KK.RaceTimer = {
     st.phase = "STAGED";
     st.countdownStartMs = performance.now();
     st.lastLightPod = 0;
+    st.voidReason = "";
     if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
-    if (game.ui) game.ui.toast("🏁 PERSONAL 5-SECOND LAUNCH SEQUENCE STARTED — HOLD FOR GREEN!");
   },
 
   _updateHud(game, gpZone, st, nowMs, litPods, isGreen, cps, inStartCircle = false) {
@@ -146,14 +155,19 @@ KK.RaceTimer = {
       badgeTxt = `STARTING IN ${rem}...`;
       badgeCls = "rt-badge rt-red";
     } else if (st.phase === "GO") {
-      badgeTxt = "GREEN — ZOOM!";
+      badgeTxt = "GREEN — GO!";
       badgeCls = "rt-badge rt-green";
     } else if (st.phase === "RACING") {
-      badgeTxt = st.reverseDir ? "RACING (REV)" : "RACING";
-      badgeCls = "rt-badge rt-racing";
+      if (st.offTrackWarn) {
+        badgeTxt = "⚠ OFF TRACK";
+        badgeCls = "rt-badge rt-red";
+      } else {
+        badgeTxt = st.reverseDir ? "RACING (REV)" : "RACING";
+        badgeCls = "rt-badge rt-racing";
+      }
     } else if (st.phase === "COOLDOWN") {
-      badgeTxt = "LAP COMPLETE";
-      badgeCls = "rt-badge rt-gold";
+      badgeTxt = st.voidReason ? `VOID: ${st.voidReason}` : "LAP COMPLETE";
+      badgeCls = st.voidReason ? "rt-badge rt-red" : "rt-badge rt-gold";
     }
     if (phaseEl) {
       if (phaseEl.textContent !== badgeTxt) phaseEl.textContent = badgeTxt;
@@ -367,13 +381,11 @@ KK.RaceTimer = {
           if (podsNow !== st.lastLightPod) {
             st.lastLightPod = podsNow;
             if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
-            if (game.ui) game.ui.toast(`🔴 ${rem}...`);
           }
           // Jump-start check
           if (!teleported) {
             const cross = this._crossedGate(st.prevX, st.prevZ, gx, gz, gateX, gateZ, gateFwd.x, gateFwd.z, gateHalfW);
             if (cross !== 0) {
-              if (game.ui) game.ui.toast("⚠ JUMP START! Countdown reset — hold for GREEN!", true);
               st.countdownStartMs = nowMs;
               st.lastLightPod = 0;
             }
@@ -384,13 +396,12 @@ KK.RaceTimer = {
           litPods = 5;
           isGreen = true;
           if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
-          if (game.ui) game.ui.toast("🟢 GO!! ZOOM!!", true);
         }
       }
     }
 
     if (st.phase === "GO") {
-      lightTxt = "GREEN — ZOOM!";
+      lightTxt = "GREEN — GO!";
       litPods = 5;
       isGreen = true;
       if ((nowMs - st.countdownStartMs) > 15000 && speedKmh < 5) {
@@ -399,9 +410,60 @@ KK.RaceTimer = {
       }
     }
 
+    // ========================================================================
+    // ANTI-CHEAT: TRACK LIMITS, SHORTCUT CUTS, AIRBORNE & VEHICLE-SWAP GUARDS
+    // ========================================================================
+    if (st.phase === "RACING") {
+      const curVid = game.vehicle && game.vehicle.vState ? game.vehicle.vState.vehicleId : null;
+      if (st.lockedVehicleId && curVid && curVid !== st.lockedVehicleId) {
+        this.resetRun(game, "COOLDOWN", 3000, "CAR SWAPPED");
+      } else {
+        // Measure distance strictly to the OFFICIAL timed main GP spline (NOT auxTracks/shortcuts!)
+        const navPts = gpZone.navPts;
+        if (navPts && navPts.length > 6) {
+          let bestD2 = Infinity;
+          for (let i = 0; i < navPts.length; i++) {
+            const dx = navPts[i].x - gx, dz = navPts[i].z - gz;
+            const d2 = dx * dx + dz * dz;
+            if (d2 < bestD2) bestD2 = d2;
+          }
+          const distToMain = Math.sqrt(bestD2);
+          const halfW = (gpZone.trackWidth || 20) * 0.5;
+          const allowedOff = halfW + 14.0;
+          const hardCut = halfW + 36.0;
+          if (distToMain > hardCut) {
+            this.resetRun(game, "COOLDOWN", 3000, "TRACK CUT");
+          } else if (distToMain > allowedOff) {
+            st.offTrackWarn = true;
+            st.offTrackSec = (st.offTrackSec || 0) + (dt || 0.016);
+            if (st.offTrackSec > 2.5) {
+              this.resetRun(game, "COOLDOWN", 3000, "OFF TRACK");
+            }
+          } else {
+            st.offTrackWarn = false;
+            st.offTrackSec = Math.max(0, (st.offTrackSec || 0) - (dt || 0.016) * 1.5);
+          }
+        }
+        // Airborne / flying anti-cheat
+        if (st.phase === "RACING" && game.world && game.world.getTerrainInfo) {
+          const groundY = game.world.getTerrainInfo(gx, gz, false).height;
+          if ((game.vehicle.pos.y - groundY) > 7.5) {
+            st.airborneSec = (st.airborneSec || 0) + (dt || 0.016);
+            if (st.airborneSec > 1.2) {
+              this.resetRun(game, "COOLDOWN", 3000, "AIRBORNE");
+            }
+          } else {
+            st.airborneSec = 0;
+          }
+        }
+      }
+    }
+
     if (st.phase === "RACING") {
       const wholeSec = Math.floor((nowMs - st.lapStartMs) / 1000);
-      lightTxt = `RACING — ${wholeSec}s (CP ${st.nextCheckpoint}/${cps.length})`;
+      lightTxt = st.offTrackWarn
+        ? `OFF TRACK — RETURN!`
+        : `RACING — ${wholeSec}s (CP ${st.nextCheckpoint}/${cps.length})`;
       litPods = 5;
       isGreen = true;
     }
@@ -417,7 +479,7 @@ KK.RaceTimer = {
     }
 
     // ========================================================================
-    // CHECKPOINT PROGRESSION (Strict Order + Direction Lock)
+    // CHECKPOINT PROGRESSION (Strict Order + Direction Lock — No Toasts!)
     // ========================================================================
     if (st.phase === "RACING" && st.lapStartMs > 0 && cps.length > 0 && st.nextCheckpoint < cps.length) {
       const CP_RADIUS = Math.max(24, (gpZone.trackWidth || 20) * 0.5 + 16);
@@ -427,14 +489,6 @@ KK.RaceTimer = {
         st.nextCheckpoint++;
         game.gpNextCheckpoint = st.nextCheckpoint;
         if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
-        const elap = ((nowMs - st.lapStartMs) / 1000).toFixed(1);
-        if (game.ui) {
-          game.ui.toast(
-            st.nextCheckpoint >= cps.length
-              ? `✅ FINAL CHECKPOINT (${cps.length}/${cps.length}) — ${elap}s! SPRINT TO FINISH!`
-              : `✅ CHECKPOINT ${st.nextCheckpoint}/${cps.length}${st.reverseDir ? " (REV)" : ""} — ${elap}s`
-          );
-        }
       }
     }
 
@@ -450,9 +504,10 @@ KK.RaceTimer = {
     if (crossDir !== 0 && speedKmh >= 8) {
       if (st.phase === "RACING") {
         const elapsedMs = nowMs - st.lapStartMs;
+        const minValidSec = Math.max(12, Math.round((gpZone._circuitLengthM || 2000) / 145));
         const allCpsCleared = (cps.length === 0 || st.nextCheckpoint >= cps.length);
 
-        if (allCpsCleared && elapsedMs >= 8000) {
+        if (allCpsCleared && elapsedMs >= minValidSec * 1000) {
           const lapSec = elapsedMs / 1000;
           game.gpLastLapSec = lapSec;
 
@@ -467,44 +522,35 @@ KK.RaceTimer = {
             try { localStorage.setItem("kk_gp_best_laps_v1", JSON.stringify(game.gpBestLaps)); } catch (_) {}
           }
 
-          const madeTop5 = game._recordGpLeaderboardEntry(driverName, carName, vid, lapSec, true, gpZone);
-          const tShort = gpZone.shortTitle || (gpZone.isRallyTrack ? "RALLY STAGE" : (gpZone.isNordschleife ? "NORDSCHLEIFE" : "GP"));
-
-          if (game.ui) {
-            game.ui.toast(
-              `🏁 OFFICIAL ${tShort} LAP: ${this.formatTime(lapSec)}${madeTop5 ? " — TOP 5 LEADERBOARD!" : (isPB ? " — NEW PERSONAL BEST!" : "")}`,
-              isPB || madeTop5
-            );
-          }
-
-          this.resetRun(game, "COOLDOWN", 4000);
-        } else if (!allCpsCleared && elapsedMs >= 8000) {
-          if (game.ui) {
-            game.ui.toast(`⚠ LAP INVALID — Missed checkpoints (${st.nextCheckpoint}/${cps.length}). Timer reset.`, true);
-          }
-          this.resetRun(game, "COOLDOWN", 2500);
+          game._recordGpLeaderboardEntry(driverName, carName, vid, lapSec, true, gpZone);
+          if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
+          this.resetRun(game, "COOLDOWN", 4000, "");
+        } else if (elapsedMs >= 8000) {
+          this.resetRun(game, "COOLDOWN", 2500, allCpsCleared ? "INVALID TIME" : "MISSED CP");
         }
       } else if (st.phase === "GO") {
         st.phase = "RACING";
         st.lapStartMs = nowMs;
         st.nextCheckpoint = 0;
         st.reverseDir = (crossDir === -1);
+        st.offTrackSec = 0;
+        st.airborneSec = 0;
+        st.offTrackWarn = false;
+        st.voidReason = "";
+        st.lockedVehicleId = (game.vehicle && game.vehicle.vState) ? game.vehicle.vState.vehicleId : null;
         game.gpLapStartMs = nowMs;
         game.gpNextCheckpoint = 0;
         game.gpReverseDir = st.reverseDir;
         if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
-        if (game.ui) {
-          game.ui.toast(`🟢 TIMED LAP STARTED${st.reverseDir ? " (REVERSE)" : ""}! Hit all ${cps.length} checkpoints!`);
-        }
       }
     }
 
     // Update Live Race Timer HUD
     this._updateHud(game, gpZone, st, nowMs, litPods, isGreen, cps, inStartCircle);
 
-    // Update 3D navigation chevron
+    // Keep floating 3D top nav arrow hidden (ground chevrons + HUD are cleaner!)
     if (game._updateTrackNavArrow) {
-      game._updateTrackNavArrow(dt, gpZone, gateX, gateZ, cps);
+      game._updateTrackNavArrow(dt, null, 0, 0, null);
     }
 
     st.prevX = gx;
@@ -514,123 +560,12 @@ KK.RaceTimer = {
 
 Object.assign(KK.Game.prototype, {
   _ensureTrackNavArrow() {
-    if (this._trackNavArrow) return this._trackNavArrow;
-    const grp = new THREE.Group();
-    const coreMat = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.92 });
-    const glowMat = new THREE.MeshBasicMaterial({ color: 0x0f172a, transparent: true, opacity: 0.58 });
-
-    const tipGeo = new THREE.ConeGeometry(0.56, 1.35, 4);
-    tipGeo.rotateX(Math.PI * 0.5);
-    tipGeo.rotateZ(Math.PI * 0.25);
-    const tip = new THREE.Mesh(tipGeo, coreMat);
-    tip.scale.set(1.0, 0.36, 1.0);
-    tip.position.set(0, 0, 0.72);
-    grp.add(tip);
-
-    const shaftGeo = new THREE.BoxGeometry(0.36, 0.16, 1.05);
-    const shaft = new THREE.Mesh(shaftGeo, coreMat);
-    shaft.position.set(0, 0, -0.32);
-    grp.add(shaft);
-
-    const backTipGeo = new THREE.ConeGeometry(0.66, 1.50, 4);
-    backTipGeo.rotateX(Math.PI * 0.5);
-    backTipGeo.rotateZ(Math.PI * 0.25);
-    const backTip = new THREE.Mesh(backTipGeo, glowMat);
-    backTip.scale.set(1.0, 0.22, 1.0);
-    backTip.position.set(0, -0.09, 0.72);
-    grp.add(backTip);
-
-    grp.userData.coreMat = coreMat;
-    grp.visible = false;
-    grp.frustumCulled = false;
-    grp.renderOrder = 6;
-    this.scene.add(grp);
-    this._trackNavArrow = grp;
-    return grp;
+    return this._trackNavArrow || null;
   },
 
-  _updateTrackNavArrow(dt, gpZone, gateX, gateZ, cps) {
-    const arrow = this._ensureTrackNavArrow();
-    const isRacing = !!(this._raceState && this._raceState.phase === "RACING");
-    const shouldShow = !!(
-      this.gpNearTrack && gpZone && !this.onFoot &&
-      !(this.boats && this.boats.activeBoat) &&
-      !(this.planes && this.planes.activePlane) &&
-      this.vehicle
-    );
-    if (!shouldShow) {
-      arrow.visible = false;
-      return;
-    }
-
-    const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y, vz = this.vehicle.pos.z;
-    const navPts = gpZone.navPts;
-    let tx = gateX, tz = gateZ;
-    let colorHex = 0x00f5ff;
-
-    if (navPts && navPts.length > 6) {
-      let bestI = 0, bestD2 = Infinity;
-      for (let i = 0; i < navPts.length; i++) {
-        const dx = navPts[i].x - vx, dz = navPts[i].z - vz;
-        const d2 = dx * dx + dz * dz;
-        if (d2 < bestD2) { bestD2 = d2; bestI = i; }
-      }
-      const distToTrack = Math.sqrt(bestD2);
-      const allCpsCleared = (isRacing && cps && cps.length > 0 && this.gpNextCheckpoint >= cps.length);
-
-      if (distToTrack > 48 && !isRacing) {
-        tx = gateX; tz = gateZ;
-        colorHex = 0x00f5ff;
-      } else {
-        const spdKmh = this.vehicle.speedKmh || 0;
-        const lookDistM = Math.max(70, Math.min(185, 72 + spdKmh * 0.45));
-        const dirStep = this.gpReverseDir ? -1 : 1;
-        const nLen = navPts.length;
-        let accum = 0, curI = bestI, guard = 0;
-        while (accum < lookDistM && guard < nLen) {
-          const nextI = (curI + dirStep + nLen) % nLen;
-          accum += Math.hypot(navPts[nextI].x - navPts[curI].x, navPts[nextI].z - navPts[curI].z);
-          curI = nextI;
-          guard++;
-        }
-        tx = navPts[curI].x;
-        tz = navPts[curI].z;
-        if (allCpsCleared) {
-          colorHex = 0x2de08b;
-          if (Math.hypot(gateX - vx, gateZ - vz) < 220) {
-            tx = gateX; tz = gateZ;
-          }
-        } else {
-          colorHex = 0xffd166;
-        }
-      }
-    } else if (isRacing && cps && cps.length > 0 && this.gpNextCheckpoint < cps.length) {
-      const targetIdx = this.gpReverseDir ? (cps.length - 1 - this.gpNextCheckpoint) : this.gpNextCheckpoint;
-      const cp = cps[targetIdx];
-      if (cp) { tx = cp.x; tz = cp.z; colorHex = 0xffd166; }
-    }
-
-    const dx = tx - vx, dz = tz - vz;
-    if (dx * dx + dz * dz < 4.0) {
-      arrow.visible = false;
-      return;
-    }
-
-    const targetYaw = Math.atan2(dx, dz);
-    if (this._trackArrowYaw === undefined || !arrow.visible) {
-      this._trackArrowYaw = targetYaw;
-    } else {
-      let diff = targetYaw - this._trackArrowYaw;
-      while (diff > Math.PI) diff -= Math.PI * 2;
-      while (diff < -Math.PI) diff += Math.PI * 2;
-      this._trackArrowYaw += diff * Math.min(1, dt * 11.0);
-    }
-
-    const bob = Math.sin(performance.now() * 0.0055) * 0.14;
-    this.world.toLocal(vx, vy + 2.85 + bob, vz, arrow.position);
-    arrow.rotation.set(0, this._trackArrowYaw, 0);
-    if (arrow.userData.coreMat) arrow.userData.coreMat.color.setHex(colorHex);
-    arrow.visible = true;
+  _updateTrackNavArrow() {
+    // Floating 3D top arrow intentionally disabled — ground path chevrons & HUD timer are used instead
+    if (this._trackNavArrow) this._trackNavArrow.visible = false;
   },
 
   _getTrackTop5(trackId = "zolotoy_gp_circuit") {

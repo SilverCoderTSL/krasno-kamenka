@@ -641,6 +641,34 @@ Object.assign(KK.World.prototype, {
             idx.push(b, b + 1, b + 2, b + 1, b + 3, b + 2);
           };
 
+          const isNearAnyAux = (px, pz, padExtra = 4.5) => {
+            if (!gp.auxCurves || gp.auxCurves.length === 0) return false;
+            for (let ai = 0; ai < gp.auxCurves.length; ai++) {
+              const ac = gp.auxCurves[ai];
+              const lim = ac.width * 0.5 + padExtra;
+              for (let si = 0; si < ac.segs.length; si++) {
+                const sg = ac.segs[si];
+                if (px < sg.minX - padExtra || px > sg.maxX + padExtra || pz < sg.minZ - padExtra || pz > sg.maxZ + padExtra) continue;
+                const vx = sg.x1 - sg.x0, vz = sg.z1 - sg.z0, l2 = vx * vx + vz * vz;
+                const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - sg.x0) * vx + (pz - sg.z0) * vz) / l2)) : 0;
+                if (Math.hypot(px - (sg.x0 + vx * t), pz - (sg.z0 + vz * t)) < lim) return true;
+              }
+            }
+            return false;
+          };
+
+          const isNearMainTrack = (px, pz, padExtra = 4.5) => {
+            const lim = halfT + padExtra;
+            for (let si = 0; si < gp.segs.length; si++) {
+              const sg = gp.segs[si];
+              if (px < sg.minX || px > sg.maxX || pz < sg.minZ || pz > sg.maxZ) continue;
+              const vx = sg.x1 - sg.x0, vz = sg.z1 - sg.z0, l2 = vx * vx + vz * vz;
+              const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - sg.x0) * vx + (pz - sg.z0) * vz) / l2)) : 0;
+              if (Math.hypot(px - (sg.x0 + vx * t), pz - (sg.z0 + vz * t)) < lim) return true;
+            }
+            return false;
+          };
+
           for (let i = 0; i < N; i++) {
             const j = (i + 1) % N;
             const p0 = S[i], p1 = S[j];
@@ -665,27 +693,32 @@ Object.assign(KK.World.prototype, {
               v0, v1
             );
 
+            // Open kerb mouths cleanly wherever an auxiliary track / pit lane branches off!
             const kl0x = p0[0] - normX[i] * (halfT + kerbW), kl0z = p0[1] - normZ[i] * (halfT + kerbW);
             const kl1x = p1[0] - normX[j] * (halfT + kerbW), kl1z = p1[1] - normZ[j] * (halfT + kerbW);
-            pushRaceQuad(
-              kPos, kUv, kIdx,
-              kl0x, dy0 + 0.155, kl0z,
-              l0x,  dy0 + 0.095, l0z,
-              kl1x, dy1 + 0.155, kl1z,
-              l1x,  dy1 + 0.095, l1z,
-              kv0, kv1
-            );
+            if (!isNearAnyAux((kl0x + kl1x) * 0.5, (kl0z + kl1z) * 0.5, 4.5)) {
+              pushRaceQuad(
+                kPos, kUv, kIdx,
+                kl0x, dy0 + 0.155, kl0z,
+                l0x,  dy0 + 0.095, l0z,
+                kl1x, dy1 + 0.155, kl1z,
+                l1x,  dy1 + 0.095, l1z,
+                kv0, kv1
+              );
+            }
 
             const kr0x = p0[0] + normX[i] * (halfT + kerbW), kr0z = p0[1] + normZ[i] * (halfT + kerbW);
             const kr1x = p1[0] + normX[j] * (halfT + kerbW), kr1z = p1[1] + normZ[j] * (halfT + kerbW);
-            pushRaceQuad(
-              kPos, kUv, kIdx,
-              r0x,  dy0 + 0.095, r0z,
-              kr0x, dy0 + 0.155, kr0z,
-              r1x,  dy1 + 0.095, r1z,
-              kr1x, dy1 + 0.155, kr1z,
-              kv0, kv1
-            );
+            if (!isNearAnyAux((kr0x + kr1x) * 0.5, (kr0z + kr1z) * 0.5, 4.5)) {
+              pushRaceQuad(
+                kPos, kUv, kIdx,
+                r0x,  dy0 + 0.095, r0z,
+                kr0x, dy0 + 0.155, kr0z,
+                r1x,  dy1 + 0.095, r1z,
+                kr1x, dy1 + 0.155, kr1z,
+                kv0, kv1
+              );
+            }
           }
 
           const tGeo = new THREE.BufferGeometry();
@@ -706,22 +739,38 @@ Object.assign(KK.World.prototype, {
           kMesh.frustumCulled = false;
           tGrp.add(kMesh);
 
-          // Auxiliary Silverstone tracks/links (National, International, Historic Bridge, Stowe Inner, NE Handling, Pit Lane)
+          // Auxiliary Silverstone tracks/links (seamless junction-matched asphalt, zero crossing edge lines or kerbs!)
           if (gp.auxCurves && gp.auxCurves.length > 0) {
+            const acv = document.createElement("canvas");
+            acv.width = 256; acv.height = 256;
+            const actx = acv.getContext("2d");
+            actx.fillStyle = "#1d2026";
+            actx.fillRect(0, 0, 256, 256);
+            for (let i = 0; i < 2200; i++) {
+              const v = 24 + Math.floor(rrnd() * 20);
+              actx.fillStyle = `rgb(${v},${v + 2},${v + 4})`;
+              actx.fillRect(rrnd() * 256, rrnd() * 256, 2, 2);
+            }
+            actx.fillStyle = "rgba(8,10,14,0.28)";
+            actx.fillRect(62, 0, 30, 256);
+            actx.fillRect(164, 0, 30, 256);
+            const auxRaceTex = new THREE.CanvasTexture(acv);
+            auxRaceTex.wrapS = auxRaceTex.wrapT = THREE.RepeatWrapping;
+            auxRaceTex.anisotropy = 2;
+
             const matAuxRoad = new THREE.MeshLambertMaterial({
-              map: raceTex,
-              color: 0xd0d6de,
+              map: auxRaceTex,
               side: THREE.DoubleSide,
               polygonOffset: true,
-              polygonOffsetFactor: -5,
-              polygonOffsetUnits: -5
+              polygonOffsetFactor: -5.5,
+              polygonOffsetUnits: -5.5
             });
             const matAuxKerb = new THREE.MeshLambertMaterial({
               map: kerbTex,
               side: THREE.DoubleSide,
               polygonOffset: true,
-              polygonOffsetFactor: -6,
-              polygonOffsetUnits: -6
+              polygonOffsetFactor: -7,
+              polygonOffsetUnits: -7
             });
             const aPos = [], aUv = [], aIdx = [];
             const akPos = [], akUv = [], akIdx = [];
@@ -759,33 +808,35 @@ Object.assign(KK.World.prototype, {
 
                 pushRaceQuad(
                   aPos, aUv, aIdx,
-                  l0x, dy0 + 0.068, l0z,
-                  r0x, dy0 + 0.068, r0z,
-                  l1x, dy1 + 0.068, l1z,
-                  r1x, dy1 + 0.068, r1z,
+                  l0x, dy0 + 0.080, l0z,
+                  r0x, dy0 + 0.080, r0z,
+                  l1x, dy1 + 0.080, l1z,
+                  r1x, dy1 + 0.080, r1z,
                   v0, v1
                 );
 
-                // Add kerbs on closed standalone circuits (Stowe, NE Handling) and mid-sections of link roads
-                if (ac.closed || (i >= 2 && i < segLim - 2)) {
-                  const kl0x = p0[0] - aNormX[i] * (aHalf + aKerbW), kl0z = p0[1] - aNormZ[i] * (aHalf + aKerbW);
-                  const kl1x = p1[0] - aNormX[j] * (aHalf + aKerbW), kl1z = p1[1] - aNormZ[j] * (aHalf + aKerbW);
+                // Add kerbs only cleanly outside the main GP circuit merge mouths!
+                const kl0x = p0[0] - aNormX[i] * (aHalf + aKerbW), kl0z = p0[1] - aNormZ[i] * (aHalf + aKerbW);
+                const kl1x = p1[0] - aNormX[j] * (aHalf + aKerbW), kl1z = p1[1] - aNormZ[j] * (aHalf + aKerbW);
+                if (ac.closed || !isNearMainTrack((kl0x + kl1x) * 0.5, (kl0z + kl1z) * 0.5, 4.5)) {
                   pushRaceQuad(
                     akPos, akUv, akIdx,
-                    kl0x, dy0 + 0.125, kl0z,
-                    l0x,  dy0 + 0.075, l0z,
-                    kl1x, dy1 + 0.125, kl1z,
-                    l1x,  dy1 + 0.075, l1z,
+                    kl0x, dy0 + 0.140, kl0z,
+                    l0x,  dy0 + 0.085, l0z,
+                    kl1x, dy1 + 0.140, kl1z,
+                    l1x,  dy1 + 0.085, l1z,
                     kv0, kv1
                   );
-                  const kr0x = p0[0] + aNormX[i] * (aHalf + aKerbW), kr0z = p0[1] + aNormZ[i] * (aHalf + aKerbW);
-                  const kr1x = p1[0] + aNormX[j] * (aHalf + aKerbW), kr1z = p1[1] + aNormZ[j] * (aHalf + aKerbW);
+                }
+                const kr0x = p0[0] + aNormX[i] * (aHalf + aKerbW), kr0z = p0[1] + aNormZ[i] * (aHalf + aKerbW);
+                const kr1x = p1[0] + aNormX[j] * (aHalf + aKerbW), kr1z = p1[1] + aNormZ[j] * (aHalf + aKerbW);
+                if (ac.closed || !isNearMainTrack((kr0x + kr1x) * 0.5, (kr0z + kr1z) * 0.5, 4.5)) {
                   pushRaceQuad(
                     akPos, akUv, akIdx,
-                    r0x,  dy0 + 0.075, r0z,
-                    kr0x, dy0 + 0.125, kr0z,
-                    r1x,  dy1 + 0.075, r1z,
-                    kr1x, dy1 + 0.125, kr1z,
+                    r0x,  dy0 + 0.085, r0z,
+                    kr0x, dy0 + 0.140, kr0z,
+                    r1x,  dy1 + 0.085, r1z,
+                    kr1x, dy1 + 0.140, kr1z,
                     kv0, kv1
                   );
                 }
@@ -857,22 +908,25 @@ Object.assign(KK.World.prototype, {
         sfGrp.position.set(sfX, sfDy, sfZ);
         sfGrp.rotation.y = sfRotY;
 
-        // Glowing Floating Start Circle on Pole Position (-16m behind start line)
+        // Glowing Floating Start Circle on Pole Position (-16m behind start line) — raised with polygonOffset for long-range visibility!
         {
-          const scRingGeo = new THREE.RingGeometry(4.8, 6.0, 32);
+          const scRingGeo = new THREE.RingGeometry(4.8, 6.2, 32);
           scRingGeo.rotateX(-Math.PI * 0.5);
-          const scRingMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.88, side: THREE.DoubleSide });
+          const scRingMat = new THREE.MeshBasicMaterial({
+            color: 0x00f5d4, transparent: true, opacity: 0.92, side: THREE.DoubleSide,
+            polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -14
+          });
           const scRing = new THREE.Mesh(scRingGeo, scRingMat);
-          scRing.position.set(-16.0, 0.24, 0);
+          scRing.position.set(-16.0, 0.30, 0);
           sfGrp.add(scRing);
-          const scHaloGeo = new THREE.CylinderGeometry(5.4, 5.4, 1.35, 24, 1, true);
-          const scHaloMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.24, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+          const scHaloGeo = new THREE.CylinderGeometry(5.5, 5.5, 1.55, 24, 1, true);
+          const scHaloMat = new THREE.MeshBasicMaterial({ color: 0x00f5d4, transparent: true, opacity: 0.28, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
           const scHalo = new THREE.Mesh(scHaloGeo, scHaloMat);
-          scHalo.position.set(-16.0, 0.92, 0);
+          scHalo.position.set(-16.0, 1.05, 0);
           sfGrp.add(scHalo);
         }
 
-        // Crystal-Clear Glowing Directional Path Chevrons along the entire circuit (1 InstancedMesh draw call!)
+        // Crystal-Clear Glowing Directional Path Chevrons along the entire circuit (raised + polygonOffset so visible from afar!)
         if (gp && gp.samples && gp.samples.length > 16) {
           const S = gp.samples;
           const N = S.length;
@@ -882,10 +936,10 @@ Object.assign(KK.World.prototype, {
             const p0 = S[i], p1 = S[(i + 1) % N];
             const dtx = p1[0] - p0[0], dtz = p1[1] - p0[1];
             const ang = Math.atan2(dtx, dtz);
-            const cy = (p0[2] || 0) + 0.22;
+            const cy = (p0[2] || 0) + 0.28;
             _cd.position.set(p0[0], cy, p0[1]);
             _cd.rotation.set(0, ang, 0);
-            _cd.scale.set(1, 1, 1);
+            _cd.scale.set(1.1, 1, 1.1);
             _cd.updateMatrix();
             chevMats.push(_cd.matrix.clone());
           }
@@ -902,7 +956,8 @@ Object.assign(KK.World.prototype, {
             chevGeo.rotateX(Math.PI * 0.5);
             const chevMat = new THREE.MeshBasicMaterial({
               color: tz.isRallyTrack ? 0xffb703 : 0x00f5ff,
-              transparent: true, opacity: 0.72, side: THREE.DoubleSide, depthWrite: false
+              transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false,
+              polygonOffset: true, polygonOffsetFactor: -14, polygonOffsetUnits: -14
             });
             const imChev = new THREE.InstancedMesh(chevGeo, chevMat, chevMats.length);
             for (let k = 0; k < chevMats.length; k++) imChev.setMatrixAt(k, chevMats[k]);
@@ -941,32 +996,43 @@ Object.assign(KK.World.prototype, {
             bulbBack.position.set(0.48, ly, lzPod); sfGrp.add(bulbBack);
           }
         }
-        for (let ci = 0; ci < 10; ci++) {
+        // High-visibility raised Finish Line, Start Arrows & Starting Grid Boxes (visible from 300m+ away!)
+        const matWhtMark = new THREE.MeshBasicMaterial({
+          color: 0xf8fafc, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12
+        });
+        const matBlkMark = new THREE.MeshBasicMaterial({
+          color: 0x0b0e14, polygonOffset: true, polygonOffsetFactor: -12, polygonOffsetUnits: -12
+        });
+        const matRaceDirArrow = new THREE.MeshBasicMaterial({
+          color: 0xffe066, polygonOffset: true, polygonOffsetFactor: -13, polygonOffsetUnits: -13
+        });
+        const sqCols = Math.max(10, Math.round((halfT * 2) / 2.0));
+        const sqZ0 = -halfT + 1.0;
+        for (let ci = 0; ci < sqCols; ci++) {
           for (let cj = 0; cj < 2; cj++) {
-            const sq = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.04, 1.9), (ci + cj) % 2 === 0 ? matWhtGP : matDarkGP);
-            sq.position.set(-0.55 + cj * 1.1, 0.11, -9.0 + ci * 2.0);
+            const sq = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.08, 1.95), (ci + cj) % 2 === 0 ? matWhtMark : matBlkMark);
+            sq.position.set(-0.7 + cj * 1.4, 0.19, sqZ0 + ci * 2.0);
             sfGrp.add(sq);
           }
         }
-        const matRaceDirArrow = new THREE.MeshBasicMaterial({ color: 0xffe066 });
         for (const ax of [-6.5, 6.0, 12.5, 19.0]) {
-          const wingL = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.045, 0.85), matRaceDirArrow);
-          wingL.position.set(ax, 0.115, -1.35);
+          const wingL = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.08, 0.92), matRaceDirArrow);
+          wingL.position.set(ax, 0.20, -1.4);
           wingL.rotation.y = -0.62;
           sfGrp.add(wingL);
-          const wingR = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.045, 0.85), matRaceDirArrow);
-          wingR.position.set(ax, 0.115, 1.35);
+          const wingR = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.08, 0.92), matRaceDirArrow);
+          wingR.position.set(ax, 0.20, 1.4);
           wingR.rotation.y = 0.62;
           sfGrp.add(wingR);
         }
         for (let gSlot = 0; gSlot < 12; gSlot++) {
           const gxSlot = -12.0 - gSlot * 7.5;
-          const gzSlot = (gSlot % 2 === 0) ? -4.2 : 4.2;
-          const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.03, 3.0), matWhtGP);
-          frontBar.position.set(gxSlot, 0.11, gzSlot); sfGrp.add(frontBar);
-          for (const side of [-1.45, 1.45]) {
-            const sideBar = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.03, 0.24), matWhtGP);
-            sideBar.position.set(gxSlot - 1.3, 0.11, gzSlot + side); sfGrp.add(sideBar);
+          const gzSlot = (gSlot % 2 === 0) ? -4.5 : 4.5;
+          const frontBar = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.07, 3.2), matWhtMark);
+          frontBar.position.set(gxSlot, 0.18, gzSlot); sfGrp.add(frontBar);
+          for (const side of [-1.55, 1.55]) {
+            const sideBar = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.07, 0.34), matWhtMark);
+            sideBar.position.set(gxSlot - 1.4, 0.18, gzSlot + side); sfGrp.add(sideBar);
           }
         }
         tGrp.add(sfGrp);
@@ -1014,60 +1080,126 @@ Object.assign(KK.World.prototype, {
           }
         }
 
-        // 3. PIT-LANE GARAGES, PIT WALL & RACE-CONTROL TOWER (Full-footprint subterranean plinth!)
+        // 3. SUPER-DETAILED WIDE TARMAC PIT-STOP COMPLEX, PIT WALL & RACE-CONTROL TOWER
+        // Wide 24.5m unobstructed drive-through tarmac pit lane & pit boxes between Pit Wall and 10-Bay Team Garages!
         const pitGrp = new THREE.Group();
-        const pitIn = halfT + 26.0;
-        const pCenterX = sfX + sfTx * 30 + sfNx * pitIn;
-        const pCenterZ = sfZ + sfTz * 30 + sfNz * pitIn;
+        const pitIn = halfT + 27.0;
+        const pCenterX = sfX + sfTx * 16 + sfNx * pitIn;
+        const pCenterZ = sfZ + sfTz * 16 + sfNz * pitIn;
         const pitY = sfDy;
         pitGrp.position.set(pCenterX, pitY, pCenterZ);
         pitGrp.rotation.y = sfRotY;
-        const pitWall = new THREE.Mesh(new THREE.BoxGeometry(156, 1.15, 0.75), matConc);
-        pitWall.position.set(0, 0.58, -11.5); pitGrp.add(pitWall);
-        const pitStrip = new THREE.Mesh(new THREE.BoxGeometry(156, 0.18, 0.82), matAmberL);
-        pitStrip.position.set(0, 1.05, -11.5); pitGrp.add(pitStrip);
-        for (let pi = -3; pi <= 3; pi++) {
-          const stand = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.6, 1.8), matSteel);
-          stand.position.set(pi * 22, 1.9, -10.2); pitGrp.add(stand);
-          const scr = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.9, 0.2), matCyanL);
-          scr.position.set(pi * 22, 2.5, -11.15); pitGrp.add(scr);
+
+        // Massive wide tarmac pit apron & rear paddock plaza (240m long x 58m wide)
+        const pitApron = new THREE.Mesh(new THREE.BoxGeometry(240, 0.24, 58), matDarkGP);
+        pitApron.position.set(-4, 0.04, 5.5); pitGrp.add(pitApron);
+        const pitPlinth = new THREE.Mesh(new THREE.BoxGeometry(242, 8.0, 60), matStand);
+        pitPlinth.position.set(-4, -4.05, 5.5); pitGrp.add(pitPlinth);
+
+        // Crisp painted tarmac pit-lane markings (raised with polygonOffset so always sharp!)
+        const pitLineWht = new THREE.MeshBasicMaterial({ color: 0xf1f5f9, polygonOffset: true, polygonOffsetFactor: -11, polygonOffsetUnits: -11 });
+        const pitLineYel = new THREE.MeshBasicMaterial({ color: 0xffd166, polygonOffset: true, polygonOffsetFactor: -11, polygonOffsetUnits: -11 });
+        const pitLineRed = new THREE.MeshBasicMaterial({ color: 0xe63946, polygonOffset: true, polygonOffsetFactor: -11, polygonOffsetUnits: -11 });
+        // Fast-lane / working-lane divider lines along the wide pit lane
+        const fastLaneLine = new THREE.Mesh(new THREE.BoxGeometry(226, 0.06, 0.36), pitLineWht);
+        fastLaneLine.position.set(-4, 0.17, -11.5); pitGrp.add(fastLaneLine);
+        const workLaneLine = new THREE.Mesh(new THREE.BoxGeometry(226, 0.06, 0.32), pitLineYel);
+        workLaneLine.position.set(-4, 0.17, -4.2); pitGrp.add(workLaneLine);
+        const pitEntryBar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 20.0), pitLineRed);
+        pitEntryBar.position.set(-112, 0.17, -12.0); pitGrp.add(pitEntryBar);
+        const pitExitBar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 0.06, 20.0), pitLineRed);
+        pitExitBar.position.set(104, 0.17, -12.0); pitGrp.add(pitExitBar);
+
+        // Pit Wall separating main straight from wide Pit Lane (at z = -22.0 -> 5m off track edge)
+        const pitWall = new THREE.Mesh(new THREE.BoxGeometry(196, 1.25, 0.85), matConc);
+        pitWall.position.set(-2, 0.62, -22.0); pitGrp.add(pitWall);
+        const pitStrip = new THREE.Mesh(new THREE.BoxGeometry(196, 0.20, 0.92), matAmberL);
+        pitStrip.position.set(-2, 1.18, -22.0); pitGrp.add(pitStrip);
+        // FIA-style safety catch-fence stanchions along Pit Wall
+        for (let fx = -96; fx <= 92; fx += 12) {
+          const stPost = new THREE.Mesh(new THREE.BoxGeometry(0.18, 2.8, 0.18), matSteel);
+          stPost.position.set(fx, 2.4, -22.0); pitGrp.add(stPost);
         }
-        const pitApron = new THREE.Mesh(new THREE.BoxGeometry(184, 0.22, 38), matDarkGP);
-        pitApron.position.set(-10, 0.06, -4.5); pitGrp.add(pitApron);
-        // Full-footprint 8m deep concrete foundation under entire pit apron, pit wall, garages & RC tower!
-        const pitPlinth = new THREE.Mesh(new THREE.BoxGeometry(186, 8.0, 40), matStand);
-        pitPlinth.position.set(-10, -4.02, -4.5); pitGrp.add(pitPlinth);
-        const pitMain = new THREE.Mesh(new THREE.BoxGeometry(144, 7.2, 16), matStand);
-        pitMain.position.set(0, 3.6, 4.0); pitMain.castShadow = true; pitGrp.add(pitMain);
-        const pitFascia = new THREE.Mesh(new THREE.BoxGeometry(144.8, 1.25, 16.8), matRedGP);
-        pitFascia.position.set(0, 7.4, 4.0); pitGrp.add(pitFascia);
-        const pitAwning = new THREE.Mesh(new THREE.BoxGeometry(144, 0.32, 5.2), matWhtGP);
-        pitAwning.position.set(0, 4.8, -6.2); pitGrp.add(pitAwning);
-        for (let b = 0; b < 8; b++) {
-          const bx = -63 + b * 18;
-          const bayDoor = new THREE.Mesh(new THREE.BoxGeometry(11.5, 4.2, 0.45), matDarkGP);
-          bayDoor.position.set(bx, 2.1, -4.05); pitGrp.add(bayDoor);
-          const bayLight = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.22, 0.35), matCyanL);
-          bayLight.position.set(bx, 4.45, -4.15); pitGrp.add(bayLight);
+        const topFenceRail = new THREE.Mesh(new THREE.BoxGeometry(196, 0.12, 0.12), matSteel);
+        topFenceRail.position.set(-2, 3.8, -22.0); pitGrp.add(topFenceRail);
+
+        // 6 Covered Team Pit-Wall Command Bunkers with dual glowing telemetry screens
+        for (let pi = -3; pi <= 2; pi++) {
+          const px = pi * 30 + 12;
+          const stand = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.5, 2.2), matSteel);
+          stand.position.set(px, 1.85, -20.4); pitGrp.add(stand);
+          const canopy = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.22, 2.8), matWhtGP);
+          canopy.position.set(px, 3.65, -20.4); pitGrp.add(canopy);
+          const scr = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.95, 0.2), matCyanL);
+          scr.position.set(px, 2.55, -21.55); pitGrp.add(scr);
         }
-        const rcBase = new THREE.Mesh(new THREE.BoxGeometry(15, 16, 13), matConc);
-        rcBase.position.set(-82, 8, 4.0); rcBase.castShadow = true; pitGrp.add(rcBase);
-        const rcDeck = new THREE.Mesh(new THREE.BoxGeometry(19, 4.4, 16), matGlass);
-        rcDeck.position.set(-82, 17.8, 2.5); pitGrp.add(rcDeck);
-        const rcRoof = new THREE.Mesh(new THREE.BoxGeometry(20.5, 0.9, 17.2), matRedGP);
-        rcRoof.position.set(-82, 20.4, 2.5); pitGrp.add(rcRoof);
-        const rcSign = new THREE.Mesh(new THREE.BoxGeometry(16, 2.4, 0.6), trackBannerMat);
-        rcSign.position.set(-82, 22.1, -5.8); pitGrp.add(rcSign);
-        const rcMast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.32, 8.5, 6), matSteel);
-        rcMast.position.set(-82, 25.0, 2.5); pitGrp.add(rcMast);
-        const gpGarPad = new THREE.Mesh(new THREE.BoxGeometry(16, 0.16, 12), this.matGaragePad);
-        gpGarPad.position.set(0, 0.19, -7.2); pitGrp.add(gpGarPad);
-        const gpGarBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 20, 8), new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.48 }));
-        gpGarBeacon.position.set(0, 10.0, -7.2); pitGrp.add(gpGarBeacon);
+
+        // 10-Bay Team Pit Garage Building (196m long!) with VIP Hospitality Glass Terrace & Overhead Fuel/Air Booms
+        const pitMain = new THREE.Mesh(new THREE.BoxGeometry(196, 7.6, 17), matStand);
+        pitMain.position.set(0, 3.8, 11.5); pitMain.castShadow = true; pitGrp.add(pitMain);
+        const pitFascia = new THREE.Mesh(new THREE.BoxGeometry(196.8, 1.35, 17.8), matRedGP);
+        pitFascia.position.set(0, 7.8, 11.5); pitGrp.add(pitFascia);
+        // Rooftop VIP Glass Hospitality Deck & Safety Railing
+        const vipGlass = new THREE.Mesh(new THREE.BoxGeometry(176, 3.4, 12.5), matGlass);
+        vipGlass.position.set(0, 10.1, 13.0); pitGrp.add(vipGlass);
+        const vipRoof = new THREE.Mesh(new THREE.BoxGeometry(182, 0.55, 16.5), matWhtGP);
+        vipRoof.position.set(0, 12.0, 11.5); pitGrp.add(vipRoof);
+        const vipRail = new THREE.Mesh(new THREE.BoxGeometry(194, 0.95, 0.16), matSteel);
+        vipRail.position.set(0, 8.95, 3.2); pitGrp.add(vipRail);
+        // Cantilevered Pit-Box Awning
+        const pitAwning = new THREE.Mesh(new THREE.BoxGeometry(196, 0.34, 6.2), matWhtGP);
+        pitAwning.position.set(0, 5.1, 0.0); pitGrp.add(pitAwning);
+
+        const pitTireGeo = new THREE.CylinderGeometry(0.42, 0.42, 0.34, 10);
+        for (let b = 0; b < 10; b++) {
+          const bx = -85.5 + b * 19;
+          // Recessed garage bay door + glowing cyan overhead work light
+          const bayDoor = new THREE.Mesh(new THREE.BoxGeometry(12.4, 4.4, 0.55), matDarkGP);
+          bayDoor.position.set(bx, 2.2, 2.95); pitGrp.add(bayDoor);
+          const bayLight = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.24, 0.35), matCyanL);
+          bayLight.position.set(bx, 4.65, 2.75); pitGrp.add(bayLight);
+          // Painted yellow pit-stop box right in front of each bay
+          const pbFront = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 4.8), pitLineYel);
+          pbFront.position.set(bx + 5.6, 0.17, -7.8); pitGrp.add(pbFront);
+          const pbRear = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.06, 4.8), pitLineYel);
+          pbRear.position.set(bx - 5.6, 0.17, -7.8); pitGrp.add(pbRear);
+          const pbSide = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.06, 0.28), pitLineYel);
+          pbSide.position.set(bx, 0.17, -10.2); pitGrp.add(pbSide);
+          // Overhead F1-style fuel/air pit gantry boom extending over the pit box
+          const boomArm = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.35, 9.5), matSteel);
+          boomArm.position.set(bx, 4.6, -2.5); pitGrp.add(boomArm);
+          const boomDrop = new THREE.Mesh(new THREE.BoxGeometry(0.22, 1.4, 0.22), matRedGP);
+          boomDrop.position.set(bx, 3.9, -7.0); pitGrp.add(boomDrop);
+          // Stacked fresh race tires & red tool cabinet beside each bay
+          const toolCab = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.25, 0.9), matRedGP);
+          toolCab.position.set(bx + 7.4, 0.65, 1.9); pitGrp.add(toolCab);
+          for (let ty = 0; ty < 3; ty++) {
+            const tMesh = new THREE.Mesh(pitTireGeo, matDarkGP);
+            tMesh.position.set(bx - 7.3, 0.22 + ty * 0.35, 1.8); pitGrp.add(tMesh);
+          }
+        }
+
+        // Iconic Race Control Tower & Podium Balcony at the south end of the Pit Building
+        const rcBase = new THREE.Mesh(new THREE.BoxGeometry(17, 17, 14), matConc);
+        rcBase.position.set(-108, 8.5, 11.5); rcBase.castShadow = true; pitGrp.add(rcBase);
+        const rcDeck = new THREE.Mesh(new THREE.BoxGeometry(21, 4.6, 17), matGlass);
+        rcDeck.position.set(-108, 19.0, 10.0); pitGrp.add(rcDeck);
+        const rcRoof = new THREE.Mesh(new THREE.BoxGeometry(22.5, 0.95, 18.2), matRedGP);
+        rcRoof.position.set(-108, 21.8, 10.0); pitGrp.add(rcRoof);
+        const rcSign = new THREE.Mesh(new THREE.BoxGeometry(18, 2.6, 0.6), trackBannerMat);
+        rcSign.position.set(-108, 23.6, 1.2); pitGrp.add(rcSign);
+        const rcMast = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.35, 9.5, 6), matSteel);
+        rcMast.position.set(-108, 27.0, 10.0); pitGrp.add(rcMast);
+
+        // Drive-Through Pit Garage Repair/Tune Pad right in the wide pit-box lane (z = -7.8)
+        const gpGarPad = new THREE.Mesh(new THREE.BoxGeometry(18, 0.16, 10), this.matGaragePad);
+        gpGarPad.position.set(0, 0.18, -7.8); pitGrp.add(gpGarPad);
+        const gpGarBeacon = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 22, 8), new THREE.MeshBasicMaterial({ color: 0xffcc00, transparent: true, opacity: 0.48 }));
+        gpGarBeacon.position.set(0, 11.0, -7.8); pitGrp.add(gpGarBeacon);
         tGrp.add(pitGrp);
         {
-          const pLocX = pCenterX - sfNx * 7.2;
-          const pLocZ = pCenterZ - sfNz * 7.2;
+          const pLocX = pCenterX - sfNx * 7.8;
+          const pLocZ = pCenterZ - sfNz * 7.8;
           if (!this.gpGarages) this.gpGarages = [];
           const garEntry = {
             trackId: tz.id,
@@ -1107,12 +1239,12 @@ Object.assign(KK.World.prototype, {
           }
           const cP = Math.cos(sfRotY), sP = Math.sin(sfRotY);
           const pitWorldOff = (plx, plz) => [pCenterX + plx * cP + plz * sP, pCenterZ - plx * sP + plz * cP];
-          const [pwX, pwZ] = pitWorldOff(0, -11.5);
-          addGpBox(pwX, pwZ, 156, 1.3, 2.4, sfRotY, "GP Pit Wall");
-          const [pmX, pmZ] = pitWorldOff(0, 4.0);
-          addGpBox(pmX, pmZ, 144, 16.5, 9.0, sfRotY, "GP Pit Garage");
-          const [rcX, rcZ] = pitWorldOff(-82, 4.0);
-          addGpBox(rcX, rcZ, 16, 14, 24.0, sfRotY, "GP Race-Control Tower");
+          const [pwX, pwZ] = pitWorldOff(-2, -22.0);
+          addGpBox(pwX, pwZ, 196, 1.3, 3.8, sfRotY, "GP Pit Wall");
+          const [pmX, pmZ] = pitWorldOff(0, 11.5);
+          addGpBox(pmX, pmZ, 196, 17.5, 12.5, sfRotY, "GP Pit Garage");
+          const [rcX, rcZ] = pitWorldOff(-108, 11.5);
+          addGpBox(rcX, rcZ, 18, 15, 25.0, sfRotY, "GP Race-Control Tower");
 
           const lbX = sfX + sfTx * 12 - sfNx * (gsOut + 2.5);
           const lbZ = sfZ + sfTz * 12 - sfNz * (gsOut + 2.5);
@@ -1144,14 +1276,14 @@ Object.assign(KK.World.prototype, {
           this.updateGpLeaderboard([], "READY — STAGE ON GRID", tz);
         }
 
-        // 8 Sequential Anti-Cheat Checkpoints around each Circuit Spline (elevation-aware!)
+        // Sequential Anti-Cheat Checkpoints around each Circuit Spline (16 on Silverstone GP, 12 on others!)
         if (gp && gp.samples && gp.samples.length >= 24) {
           const S = gp.samples;
           const N = S.length;
           tz.checkpoints = [];
           tz._checkpointMats = [];
           this.gpCheckpointMats = tz._checkpointMats;
-          const cpCount = 8;
+          const cpCount = tz.isAirfieldComplex ? 16 : 12;
           for (let ci = 0; ci < cpCount; ci++) {
             const sIdx = Math.floor(((ci + 1) / (cpCount + 1)) * N) % N;
             const pCur = S[sIdx], pNext = S[(sIdx + 1) % N];
@@ -1308,6 +1440,74 @@ Object.assign(KK.World.prototype, {
                 }
                 tGrp.add(sbGrp);
               }
+            }
+          }
+
+          // Nicely planted lush British European woodland groves around the outer perimeter of Silverstone airfield!
+          if (tz.isAirfieldComplex) {
+            const engTrunkMats = [], engCrownMats = [];
+            let pSeed = 918273;
+            const pRnd = () => { pSeed = (Math.imul(pSeed, 1664525) + 1013904223) >>> 0; return pSeed / 4294967296; };
+            // 1. Dense perimeter woodland ring (ellR 1.02..1.20, like the green woods framing Silverstone!)
+            for (let k = 0; k < 260; k++) {
+              const ang = (k / 260) * Math.PI * 2 + (pRnd() - 0.5) * 0.04;
+              const radMul = 1.02 + pRnd() * 0.19;
+              const tx = Math.cos(ang) * tz.rx * radMul;
+              const tzP = Math.sin(ang) * tz.rz * radMul;
+              if (inStartComplexZone(tx, tzP)) continue;
+              const [wTx, wTz] = toWorld(tx, tzP);
+              if (this.getDistanceToAnyCircuit(wTx, wTz) < 42.0) continue;
+              const relY = this.getBaseHeight(wTx, wTz) - baseH;
+              const sc = 1.05 + pRnd() * 0.85;
+              _td.position.set(tx, relY + 2.6 * sc, tzP);
+              _td.rotation.set(0, pRnd() * Math.PI * 2, 0);
+              _td.scale.set(0.85 * sc, 2.2 * sc, 0.85 * sc);
+              _td.updateMatrix();
+              engTrunkMats.push(_td.matrix.clone());
+              _td.position.set(tx, relY + 6.4 * sc, tzP);
+              _td.scale.set(1.35 * sc, 1.15 * sc, 1.35 * sc);
+              _td.updateMatrix();
+              engCrownMats.push(_td.matrix.clone());
+            }
+            // 2. Neat landscaped treeline along outer straights (strictly >= 48m from all tracks/auxTracks/pits!)
+            for (let i = 0; i < N; i += 8) {
+              const pPrev = S[(i - 1 + N) % N], pCur = S[i], pNext = S[(i + 1) % N];
+              const dtx = pNext[0] - pPrev[0], dtz = pNext[1] - pPrev[1];
+              const tl = Math.hypot(dtx, dtz) || 1;
+              const nx = -dtz / tl, nz = dtx / tl;
+              for (const side of [-1, 1]) {
+                const off = halfT + 56 + pRnd() * 26;
+                const tx = pCur[0] + nx * side * off;
+                const tzP = pCur[1] + nz * side * off;
+                if (inStartComplexZone(tx, tzP)) continue;
+                const [wTx, wTz] = toWorld(tx, tzP);
+                if (this.getDistanceToAnyCircuit(wTx, wTz) < 48.0) continue;
+                const relY = this.getBaseHeight(wTx, wTz) - baseH;
+                const sc = 0.9 + pRnd() * 0.6;
+                _td.position.set(tx, relY + 2.3 * sc, tzP);
+                _td.rotation.set(0, pRnd() * Math.PI * 2, 0);
+                _td.scale.set(0.75 * sc, 1.9 * sc, 0.75 * sc);
+                _td.updateMatrix();
+                engTrunkMats.push(_td.matrix.clone());
+                _td.position.set(tx, relY + 5.6 * sc, tzP);
+                _td.scale.set(1.25 * sc, 1.05 * sc, 1.25 * sc);
+                _td.updateMatrix();
+                engCrownMats.push(_td.matrix.clone());
+              }
+            }
+            if (engTrunkMats.length > 0) {
+              const engBarkMat = new THREE.MeshLambertMaterial({ color: 0x4a3728 });
+              const engLeafMat = new THREE.MeshLambertMaterial({ color: 0x2a6e28 });
+              const crownGeo = this.geoBroadCrown || new THREE.DodecahedronGeometry(3.2, 1);
+              const trunkGeo = this.geoPalmSeg || new THREE.CylinderGeometry(0.32, 0.48, 2.5, 6);
+              const imET = new THREE.InstancedMesh(trunkGeo, engBarkMat, engTrunkMats.length);
+              for (let k = 0; k < engTrunkMats.length; k++) imET.setMatrixAt(k, engTrunkMats[k]);
+              imET.instanceMatrix.needsUpdate = true; imET.frustumCulled = false;
+              tGrp.add(imET);
+              const imEC = new THREE.InstancedMesh(crownGeo, engLeafMat, engCrownMats.length);
+              for (let k = 0; k < engCrownMats.length; k++) imEC.setMatrixAt(k, engCrownMats[k]);
+              imEC.instanceMatrix.needsUpdate = true; imEC.frustumCulled = false;
+              tGrp.add(imEC);
             }
           }
 
