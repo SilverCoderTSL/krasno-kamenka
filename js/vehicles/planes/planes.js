@@ -498,15 +498,35 @@ KK.PlaneManager = class PlaneManager {
   // v21.2 PER-MODULE AIRCRAFT DAMAGE MODEL (Each aircraft has core modules + its own UNIQUE SPECIAL MODULE!)
   _createPlaneModules(planeId, sp) {
     const isTwin = (planeId !== "an2" && planeId !== "pelikan");
+    const isQuad = (planeId === "il76");
+    const isSix  = (planeId === "an225");
     const mods = {
-      wingL:    { hp: 100, max: 100, label: "Left Wing" },
-      wingR:    { hp: 100, max: 100, label: "Right Wing" },
-      engineL:  { hp: 100, max: 100, label: isTwin ? "Left Engine" : "Radial Engine" },
+      wingL:    { hp: 100, max: 100, label: isSix ? "Left Inboard Wing" : "Left Wing" },
+      wingR:    { hp: 100, max: 100, label: isSix ? "Right Inboard Wing" : "Right Wing" },
       fuelTank: { hp: 100, max: 100, label: "Fuel Tanks" },
       tail:     { hp: 100, max: 100, label: "Tail & Rudder" },
       pilot:    { hp: 100, max: 100, label: "Pilot" }
     };
-    if (isTwin) mods.engineR = { hp: 100, max: 100, label: "Right Engine" };
+    if (isSix) {
+      // An-225 Mriya: 4-section modular wings (Inboard + Outboard per side) & 6 individual D-18T engines!
+      mods.wingLOut = { hp: 100, max: 100, label: "Left Outboard Wing" };
+      mods.wingROut = { hp: 100, max: 100, label: "Right Outboard Wing" };
+      mods.engine1  = { hp: 100, max: 100, label: "Engine #1 (L-Outer)", isEngine: true, side:  1, arm: 1.00, wing: "wingLOut" };
+      mods.engine2  = { hp: 100, max: 100, label: "Engine #2 (L-Mid)",   isEngine: true, side:  1, arm: 0.68, wing: "wingLOut" };
+      mods.engine3  = { hp: 100, max: 100, label: "Engine #3 (L-Inner)", isEngine: true, side:  1, arm: 0.38, wing: "wingL" };
+      mods.engine4  = { hp: 100, max: 100, label: "Engine #4 (R-Inner)", isEngine: true, side: -1, arm: 0.38, wing: "wingR" };
+      mods.engine5  = { hp: 100, max: 100, label: "Engine #5 (R-Mid)",   isEngine: true, side: -1, arm: 0.68, wing: "wingROut" };
+      mods.engine6  = { hp: 100, max: 100, label: "Engine #6 (R-Outer)", isEngine: true, side: -1, arm: 1.00, wing: "wingROut" };
+    } else if (isQuad) {
+      // Il-76MD Candid: 4 individual Soloviev D-30KP turbofan engines!
+      mods.engine1  = { hp: 100, max: 100, label: "Engine #1 (L-Outer)", isEngine: true, side:  1, arm: 1.00, wing: "wingL" };
+      mods.engine2  = { hp: 100, max: 100, label: "Engine #2 (L-Inner)", isEngine: true, side:  1, arm: 0.52, wing: "wingL" };
+      mods.engine3  = { hp: 100, max: 100, label: "Engine #3 (R-Inner)", isEngine: true, side: -1, arm: 0.52, wing: "wingR" };
+      mods.engine4  = { hp: 100, max: 100, label: "Engine #4 (R-Outer)", isEngine: true, side: -1, arm: 1.00, wing: "wingR" };
+    } else {
+      mods.engineL = { hp: 100, max: 100, label: isTwin ? "Left Engine" : "Radial Engine", isEngine: true, side: isTwin ? 1 : 0, arm: isTwin ? 0.6 : 0 };
+      if (isTwin) mods.engineR = { hp: 100, max: 100, label: "Right Engine", isEngine: true, side: -1, arm: 0.6 };
+    }
     if (sp && sp.military) mods.guns = { hp: 100, max: 100, label: "Weapons & Guns" };
 
     // Unique Special Module per Aircraft!
@@ -527,7 +547,7 @@ KK.PlaneManager = class PlaneManager {
     };
     const sd = specDefs[planeId] || { key: "avionics", label: "Avionics Core" };
     mods[sd.key] = { hp: 100, max: 100, label: sd.label, isSpecial: true };
-    return { mods, specialKey: sd.key, specialLabel: sd.label, isTwin };
+    return { mods, specialKey: sd.key, specialLabel: sd.label, isTwin: isTwin || isQuad || isSix };
   }
 
   _makeXrayMat(moduleXrayMats, key, hex, emHex = 0x111111, op = 1.0, isHot = false) {
@@ -2313,6 +2333,8 @@ KK.PlaneManager = class PlaneManager {
     if (mods) {
       const showL = !mods.wingL || mods.wingL.hp > 0;
       const showR = !mods.wingR || mods.wingR.hp > 0;
+      const showLOut = showL && (!mods.wingLOut || mods.wingLOut.hp > 0);
+      const showROut = showR && (!mods.wingROut || mods.wingROut.hp > 0);
       const showT = !mods.tail  || mods.tail.hp  > 0;
       if (ud.wingMeshesL) {
         for (let k = 0; k < ud.wingMeshesL.length; k++) {
@@ -2322,6 +2344,16 @@ KK.PlaneManager = class PlaneManager {
       if (ud.wingMeshesR) {
         for (let k = 0; k < ud.wingMeshesR.length; k++) {
           if (ud.wingMeshesR[k].visible !== showR) ud.wingMeshesR[k].visible = showR;
+        }
+      }
+      if (ud.wingOutMeshesL) {
+        for (let k = 0; k < ud.wingOutMeshesL.length; k++) {
+          if (ud.wingOutMeshesL[k].visible !== showLOut) ud.wingOutMeshesL[k].visible = showLOut;
+        }
+      }
+      if (ud.wingOutMeshesR) {
+        for (let k = 0; k < ud.wingOutMeshesR.length; k++) {
+          if (ud.wingOutMeshesR[k].visible !== showROut) ud.wingOutMeshesR[k].visible = showROut;
         }
       }
       if (ud.tailMeshes) {
@@ -3942,8 +3974,10 @@ KK.PlaneManager = class PlaneManager {
     let hitKey = (targetModKey && mods[targetModKey]) ? targetModKey : null;
     if (!hitKey) {
       const weights = {
-        wingL: 20, wingR: 20, engineL: 16, engineR: 16,
-        fuelTank: 15, tail: 13, guns: 10, pilot: 6
+        wingL: 16, wingR: 16, wingLOut: 18, wingROut: 18,
+        engineL: 16, engineR: 16,
+        engine1: 11, engine2: 11, engine3: 11, engine4: 11, engine5: 11, engine6: 11,
+        fuelTank: 14, tail: 13, guns: 10, pilot: 5
       };
       if (ap.specialModKey) weights[ap.specialModKey] = 14;
       const pool = [];
@@ -3966,27 +4000,38 @@ KK.PlaneManager = class PlaneManager {
       }
     }
 
-    // Special Module: Su-25 Ti-6Al-4V Armored Pilot Tub absorbs 80% of Pilot hits!
+    // Special Module: Su-25 / Mi-24 Ti-6Al-4V Armored Pilot Tub absorbs 80% of Pilot hits!
     let extraNote = "";
     if (hitKey === "pilot" && mods.titaniumTub && mods.titaniumTub.hp > 0) {
       const absorbed = modDmg * 0.80;
       mods.titaniumTub.hp = Math.max(0, mods.titaniumTub.hp - absorbed);
       mods.pilot.hp = Math.max(0, mods.pilot.hp - modDmg * 0.20);
-      extraNote = ` (🛡 Ti-6Al-4V Tub absorbed 80%! Tub: ${Math.round(mods.titaniumTub.hp)}%)`;
+      extraNote = ` (🛡 Armored Tub absorbed 80%! Tub: ${Math.round(mods.titaniumTub.hp)}%)`;
     } else {
       const prevHp = mods[hitKey].hp;
       mods[hitKey].hp = Math.max(0, prevHp - modDmg);
-      // Wing or Tail sheared off visually + flying debris!
-      if ((hitKey === "wingL" || hitKey === "wingR") && prevHp > 0 && mods[hitKey].hp <= 0) {
+      // Outboard or Inboard Wing sheared off visually + cascade to attached outer engines!
+      if ((hitKey === "wingLOut" || hitKey === "wingROut") && prevHp > 0 && mods[hitKey].hp <= 0) {
+        this._spawnDetachedWingDebris(ap, hitKey === "wingLOut" ? 1 : -1, game);
+        for (const ek in mods) { if (mods[ek].wing === hitKey) mods[ek].hp = 0; }
+        extraNote = " — OUTER WING SECTION TORN OFF! Inboard wing intact — counter-roll & fly home!";
+      } else if ((hitKey === "wingL" || hitKey === "wingR") && prevHp > 0 && mods[hitKey].hp <= 0) {
         this._spawnDetachedWingDebris(ap, hitKey === "wingL" ? 1 : -1, game);
+        const outKey = hitKey === "wingL" ? "wingLOut" : "wingROut";
+        if (mods[outKey]) mods[outKey].hp = 0;
+        for (const ek in mods) { if (mods[ek].wing === hitKey || mods[ek].wing === outKey) mods[ek].hp = 0; }
         extraNote = " — WING TORN OFF! Counter-roll & keep speed up to limp home!";
       } else if (hitKey === "tail" && prevHp > 0 && mods.tail.hp <= 0) {
         this._spawnDetachedWingDebris(ap, 0, game);
         extraNote = " — RUDDER & TAIL FIN SHEARED OFF! Severely degraded yaw/pitch!";
       } else if (hitKey === "fuelTank" && mods[hitKey].hp < 65) {
         extraNote = " — ⛽ FUEL TANK PUNCTURED & LEAKING!";
-      } else if ((hitKey === "engineL" || hitKey === "engineR") && mods[hitKey].hp <= 0) {
-        extraNote = ap.isTwinEng ? " — 🔥 ENGINE DEAD! Limp home on remaining engine!" : " — 🔥 ENGINE DESTROYED! Dead-stick glide!";
+      } else if (mods[hitKey].isEngine && mods[hitKey].hp <= 0) {
+        let aliveEng = 0, totalEng = 0;
+        for (const ek in mods) { if (mods[ek].isEngine) { totalEng++; if (mods[ek].hp > 0) aliveEng++; } }
+        extraNote = aliveEng > 0
+          ? ` — 🔥 ENGINE DEAD! ${aliveEng}/${totalEng} engines online — fly home!`
+          : " — 🔥 ALL ENGINES DEAD! Dead-stick glide!";
       } else if (hitKey === "guns" && mods[hitKey].hp <= 0) {
         extraNote = " — 🚫 WEAPONS OFFLINE!";
       }
@@ -4403,12 +4448,32 @@ KK.PlaneManager = class PlaneManager {
       const prevGx = p.gx, prevGy = p.gy, prevGz = p.gz;
       const prevSpeedMs = p.speedMs || 0;
       const mods = p.modules || null;
-      const wLFrac = (mods && mods.wingL) ? (mods.wingL.hp / 100) : 1.0;
-      const wRFrac = (mods && mods.wingR) ? (mods.wingR.hp / 100) : 1.0;
+      // Split-wing modularity (An-225 has Inboard 62% + Outboard 38% per side; standard planes use single wingL/wingR)
+      const wLInF = (mods && mods.wingL) ? (mods.wingL.hp / 100) : 1.0;
+      const wRInF = (mods && mods.wingR) ? (mods.wingR.hp / 100) : 1.0;
+      const wLFrac = (mods && mods.wingLOut) ? (wLInF > 0 ? (0.62 * wLInF + 0.38 * (mods.wingLOut.hp / 100)) : 0) : wLInF;
+      const wRFrac = (mods && mods.wingROut) ? (wRInF > 0 ? (0.62 * wRInF + 0.38 * (mods.wingROut.hp / 100)) : 0) : wRInF;
       const wingLiftFrac = (wLFrac + wRFrac) * 0.5;
-      const engLFrac = (mods && mods.engineL) ? (mods.engineL.hp / 100) : 1.0;
-      const engRFrac = (mods && mods.engineR) ? (mods.engineR.hp / 100) : engLFrac;
-      const avgEngFrac = (engLFrac + engRFrac) * 0.5;
+
+      // Generalized N-engine thrust & lever-arm-weighted asymmetric yaw torque (1, 2, 4, or 6 individual engines!)
+      let avgEngFrac = 1.0;
+      let engAsymTorque = 0.0;
+      if (mods) {
+        let engSum = 0, engCnt = 0, asymSum = 0;
+        for (const ek in mods) {
+          const em = mods[ek];
+          if (em && em.isEngine) {
+            const ef = Math.max(0, em.hp / 100);
+            engSum += ef;
+            engCnt++;
+            asymSum += ef * (em.side || 0) * (em.arm || 0.6);
+          }
+        }
+        if (engCnt > 0) {
+          avgEngFrac = engSum / engCnt;
+          engAsymTorque = asymSum / Math.max(1, engCnt * 0.5);
+        }
+      }
       const tailFrac = (mods && mods.tail) ? (mods.tail.hp / 100) : 1.0;
       const fuelTankFrac = (mods && mods.fuelTank) ? (mods.fuelTank.hp / 100) : 1.0;
       const liftFanFrac = (mods && mods.liftFan) ? (mods.liftFan.hp / 100) : 1.0;
@@ -4645,8 +4710,8 @@ KK.PlaneManager = class PlaneManager {
             //   High-speed lifting-body jets can counter-roll and limp home; slow props / stalling jets spiral!
             const wingDiff = wLFrac - wRFrac;
             const wingRollTorque = wingDiff * (sp.military ? 1.32 : 1.72) * (0.65 + 0.35 * Math.min(1.2, stallMs / Math.max(12, p.speedMs)));
-            // Twin-engine single-engine-out gentle yaw pull toward dead engine
-            const engYawPull = p.isTwinEng ? (engLFrac - engRFrac) * 0.32 * Math.max(0.15, p.throttle) : 0;
+            // Multi-engine asymmetric engine-out yaw pull (weighted by wing lever arm for 2/4/6-engine aircraft!)
+            const engYawPull = p.isTwinEng ? engAsymTorque * 0.34 * Math.max(0.15, p.throttle) : 0;
             // Tail/Avionics flutter when badly damaged
             const tailFlutter = (tailFrac < 0.45 ? Math.sin(performance.now() * 0.014) * (0.45 - tailFrac) * 0.55 : 0)
               + ((mods && mods.avionics && avionicsFrac < 0.40) ? Math.sin(performance.now() * 0.009) * 0.14 : 0);
@@ -5049,23 +5114,34 @@ KK.PlaneManager = class PlaneManager {
       const ud = p.mesh.userData;
       if (ud) {
         if (ud.props) {
-          const propSpd = (p.fuel > 0 ? (0.8 + p.throttle * 30.0) : 0.25) * stepDt;
-          for (let k = 0; k < ud.props.length; k++) ud.props[k].rotation.z += propSpd;
+          const baseSpd = (p.fuel > 0 ? (0.8 + p.throttle * 30.0) : 0.25) * stepDt;
+          for (let k = 0; k < ud.props.length; k++) {
+            const pr = ud.props[k];
+            const ek = pr.userData && pr.userData.engineKey;
+            const eMod = (ek && mods && mods[ek]) ? mods[ek] : null;
+            const eMult = eMod ? (eMod.hp > 0 ? (0.25 + 0.75 * (eMod.hp / 100)) : 0.04) : (avgEngFrac > 0.02 ? 1.0 : 0.05);
+            pr.rotation.z += baseSpd * eMult;
+          }
         }
         if (ud.mainRotor) {
-          const rSpd = (p.fuel > 0 ? (8.5 + p.throttle * 26.0) : 0.4) * stepDt;
+          const rSpd = (p.fuel > 0 && avgEngFrac > 0.02 ? (8.5 + p.throttle * 26.0 * (0.35 + 0.65 * avgEngFrac)) : 0.45) * stepDt;
           ud.mainRotor.rotation.y += rSpd;
         }
         if (ud.tailRotor) {
-          const trSpd = (p.fuel > 0 ? (18.0 + p.throttle * 38.0) : 0.6) * stepDt;
+          const trSpd = (p.fuel > 0 && avgEngFrac > 0.02 && tailFrac > 0.05 ? (18.0 + p.throttle * 38.0 * tailFrac) : 0.4) * stepDt;
           ud.tailRotor.rotation.x += trSpd;
         }
         if (ud.afterburners) {
-          const abVis = p.fuel > 0 && p.throttle > 0.35;
+          const abVisBase = p.fuel > 0 && p.throttle > 0.35;
           const abOp = Math.min(0.95, Math.max(0, (p.throttle - 0.30) * 1.05));
           const abSc = 0.65 + p.throttle * 0.98 + Math.sin(performance.now() * 0.05) * 0.12;
           for (let k = 0; k < ud.afterburners.length; k++) {
-            const c = ud.afterburners[k]; c.visible = abVis; c.material.opacity = abOp; c.scale.set(1, abSc, 1);
+            const c = ud.afterburners[k];
+            const ek = c.userData && c.userData.engineKey;
+            const eAlive = !(ek && mods && mods[ek] && mods[ek].hp <= 0);
+            c.visible = abVisBase && eAlive;
+            c.material.opacity = abOp;
+            c.scale.set(1, abSc, 1);
           }
         }
         if (ud.ailerons) {

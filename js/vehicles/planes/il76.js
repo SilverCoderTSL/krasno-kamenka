@@ -165,7 +165,7 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   exteriorGroup.add(cargoRampPivot);
 
   // 3. HIGH-MOUNTED SWEPT ANHEDRAL EXTRUDED WINGS + FLAP-TRACK CANOES + 4x LOFTED D-30KP TURBOFANS!
-  const addTurbofanPod = (x, y, z) => {
+  const addTurbofanPod = (x, y, z, engineKey) => {
     const nGrp = new THREE.Group();
     nGrp.position.set(x, y, z);
     // Swept forward-canted underwing pylon
@@ -186,6 +186,7 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
     lip.position.z = 2.22; nGrp.add(lip);
     const fanGrp = new THREE.Group();
     fanGrp.position.z = 1.85;
+    fanGrp.userData.engineKey = engineKey;
     const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.56, 12), matChrome);
     spinner.rotation.x = Math.PI * 0.5; spinner.position.z = 0.18; fanGrp.add(spinner);
     for (let b = 0; b < 12; b++) {
@@ -206,7 +207,7 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
       new THREE.ConeGeometry(0.46, 2.2, 10),
       new THREE.MeshBasicMaterial({ color: 0xff9b38, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    glow.rotation.x = -Math.PI * 0.5; glow.position.z = -4.25; glow.userData.isAfterburner = true; nGrp.add(glow);
+    glow.rotation.x = -Math.PI * 0.5; glow.position.z = -4.25; glow.userData.isAfterburner = true; glow.userData.engineKey = engineKey; nGrp.add(glow);
     afterburners.push(glow);
     return nGrp;
   };
@@ -245,9 +246,9 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
     wPivot.add(flapPiv);
     airbrakes.push({ mesh: flapPiv, axis: "x", openAngle: -0.68 });
 
-    // Twin Soloviev D-30KP Turbofans per wing (4 total!)
-    wPivot.add(addTurbofanPod(s * 6.8,  -1.45,  1.25));
-    wPivot.add(addTurbofanPod(s * 13.2, -1.35, -1.15));
+    // Twin Soloviev D-30KP Turbofans per wing (4 individual engines: engine1..engine4!)
+    wPivot.add(addTurbofanPod(s * 6.8,  -1.45,  1.25, s > 0 ? "engine2" : "engine3"));
+    wPivot.add(addTurbofanPod(s * 13.2, -1.35, -1.15, s > 0 ? "engine1" : "engine4"));
 
     wGrp.add(wPivot);
     exteriorGroup.add(wGrp);
@@ -347,11 +348,13 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   lNose.position.set(0, fY - 1.4, 15.8); navLightsGroup.add(lNose);
   navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: 4x D-30KP Cores, Swept Wing Spars, Fuel Bladders, T-Tail Spar, Pilots & Ramp Hydraulics!)
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: 4 Individual D-30KP Cores, Swept Wing Spars, Fuel Bladders, T-Tail Spar, Pilots & Ramp Hydraulics!)
   const mXFrame = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
   const mXFuel  = pm._makeXrayMat(moduleXrayMats, "fuelTank",        0x38bdf8, 0x0c4a6e, 0.82, false);
-  const mXEngL  = pm._makeXrayMat(moduleXrayMats, "engineL",         0xf97316, 0xc2410c, 1.0,  true);
-  const mXEngR  = pm._makeXrayMat(moduleXrayMats, "engineR",         0xf97316, 0xc2410c, 1.0,  true);
+  const mXEng1  = pm._makeXrayMat(moduleXrayMats, "engine1",         0xf97316, 0xc2410c, 1.0,  true);
+  const mXEng2  = pm._makeXrayMat(moduleXrayMats, "engine2",         0xf97316, 0xc2410c, 1.0,  true);
+  const mXEng3  = pm._makeXrayMat(moduleXrayMats, "engine3",         0xf97316, 0xc2410c, 1.0,  true);
+  const mXEng4  = pm._makeXrayMat(moduleXrayMats, "engine4",         0xf97316, 0xc2410c, 1.0,  true);
   const mXWingL = pm._makeXrayMat(moduleXrayMats, "wingL",           0x22c55e, 0x14532d, 1.0,  false);
   const mXWingR = pm._makeXrayMat(moduleXrayMats, "wingR",           0x22c55e, 0x14532d, 1.0,  false);
   const mXTail  = pm._makeXrayMat(moduleXrayMats, "tail",            0x22d3ee, 0x155e75, 1.0,  false);
@@ -373,8 +376,8 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
     spar.rotation.y = s * 0.33; spar.rotation.z = -s * 0.055;
     internalGroup.add(spar);
   }
-  // 4x Soloviev D-30KP Engine Cores
-  for (const [ex, ez, mE, mk] of [[8.2, 4.4, mXEngL, "engineL"], [14.6, 2.0, mXEngL, "engineL"], [-8.2, 4.4, mXEngR, "engineR"], [-14.6, 2.0, mXEngR, "engineR"]]) {
+  // 4 Individual Soloviev D-30KP Engine Cores (engine1..engine4)
+  for (const [ex, ez, mE, mk] of [[14.6, 2.0, mXEng1, "engine1"], [8.2, 4.4, mXEng2, "engine2"], [-8.2, 4.4, mXEng3, "engine3"], [-14.6, 2.0, mXEng4, "engine4"]]) {
     const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 3.9, 12), mE);
     ec.rotation.x = Math.PI * 0.5; ec.position.set(ex, fY + 0.55, ez);
     internalGroup.add(ec);
@@ -469,16 +472,18 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
     ctx.strokeStyle = "#9fb8c2"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(146, 72, 42, 0, Math.PI * 2); ctx.stroke();
     dial(236, 72, 38, "ALT", `${Math.round(Math.max(0, p.agl || 0))}m`, Math.min(1, (p.agl || 0) / 1000), "#facc15");
 
-    // 4x Soloviev D-30KP N1 bars
+    // 4x Individual Soloviev D-30KP N1 bars (reflects live engine1..engine4 HP!)
     for (let e = 0; e < 4; e++) {
       const bx = 290 + e * 25;
-      const n1 = Math.round(28 + (p.throttle || 0) * 72);
+      const eMod = p.modules && p.modules[`engine${e + 1}`];
+      const eHp = eMod ? (eMod.hp / 100) : 1.0;
+      const n1 = eHp <= 0 ? 0 : Math.round((28 + (p.throttle || 0) * 72) * (0.35 + 0.65 * eHp));
       ctx.fillStyle = "#0a1214"; ctx.fillRect(bx, 38, 18, 92);
-      ctx.fillStyle = n1 > 92 ? "#fb923c" : "#2de08b";
+      ctx.fillStyle = eHp <= 0 ? "#ef4444" : (eHp < 0.5 ? "#facc15" : (n1 > 92 ? "#fb923c" : "#2de08b"));
       const bh = Math.round((n1 / 100) * 92);
       ctx.fillRect(bx, 38 + (92 - bh), 18, bh);
-      ctx.fillStyle = "#e2f0ea"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
-      ctx.fillText(`E${e + 1}`, bx + 9, 144);
+      ctx.fillStyle = eHp <= 0 ? "#ef4444" : "#e2f0ea"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+      ctx.fillText(eHp <= 0 ? "XX" : `E${e + 1}`, bx + 9, 144);
     }
     ctx.fillStyle = "#0a1012"; ctx.fillRect(398, 18, 102, 156);
     ctx.strokeStyle = "#4d787a"; ctx.lineWidth = 2; ctx.strokeRect(398, 18, 102, 156);

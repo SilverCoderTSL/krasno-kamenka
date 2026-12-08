@@ -46,7 +46,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   const ailerons = [], elevators = [], rudders = [], airbrakes = [];
   const gearLegs = [], fuelVisuals = [], xrayRotors = [], xrayLiftFans = [], xrayHotCores = [];
   const moduleXrayMats = {}, pilotBodyMeshes = [];
-  const wingMeshesL = [], wingMeshesR = [], tailMeshes = [];
+  const wingMeshesL = [], wingMeshesR = [], wingOutMeshesL = [], wingOutMeshesR = [], tailMeshes = [];
 
   const gearGroup = new THREE.Group();
   const navLightsGroup = new THREE.Group();
@@ -153,7 +153,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   exteriorGroup.add(cargoRampPivot);
 
   // 3. COLOSSAL HIGH-MOUNTED ANHEDRAL EXTRUDED WINGS + 6x LOFTED LOTAREV D-18T TURBOFANS!
-  const addD18TPod = (x, y, z) => {
+  const addD18TPod = (x, y, z, engineKey) => {
     const nGrp = new THREE.Group();
     nGrp.position.set(x, y, z);
     const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.55, 3.85), matBodyAlt);
@@ -170,6 +170,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     // Spinning high-bypass D-18T fan stage!
     const fanGrp = new THREE.Group();
     fanGrp.position.z = 2.10;
+    fanGrp.userData.engineKey = engineKey;
     const spin = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.65, 12), matChrome);
     spin.rotation.x = Math.PI * 0.5; spin.position.z = 0.22; fanGrp.add(spin);
     for (let b = 0; b < 14; b++) {
@@ -186,51 +187,61 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
       new THREE.ConeGeometry(0.56, 2.6, 10),
       new THREE.MeshBasicMaterial({ color: 0xffa03b, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false })
     );
-    glow.rotation.x = -Math.PI * 0.5; glow.position.z = -4.65; glow.userData.isAfterburner = true; nGrp.add(glow);
+    glow.rotation.x = -Math.PI * 0.5; glow.position.z = -4.65; glow.userData.isAfterburner = true; glow.userData.engineKey = engineKey; nGrp.add(glow);
     afterburners.push(glow);
     return nGrp;
   };
 
   for (const s of [-1, 1]) {
-    const wGrp = new THREE.Group();
-    const wPivot = new THREE.Group();
-    wPivot.position.set(s * 2.10, fY + 2.62, 4.10);
-    wPivot.rotation.z = -s * 0.060; // Signature Antonov anhedral wing droop!
-    const wing = pm._makeExtrudedWing(8.85, 2.85, 34.5, 12.2, 0.72, matBody);
-    wing.scale.x = s;
-    wPivot.add(wing);
-
-    // 5 underwing flap-track canoe fairings per wing
-    for (const [fx, fz] of [[6.2, -4.4], [11.8, -6.2], [17.4, -8.2], [23.0, -10.2], [28.4, -12.0]]) {
+    // 4-SECTION MODULAR WING: Inboard Wing (0..13.5m, carries Inner Engine #3/#4) + Outboard Wing (13.5..34.5m, carries Mid & Outer Engines #1/#2 & #5/#6)!
+    const wInGrp = new THREE.Group();
+    const wInPivot = new THREE.Group();
+    wInPivot.position.set(s * 2.10, fY + 2.62, 4.10);
+    wInPivot.rotation.z = -s * 0.060; // Signature Antonov anhedral wing droop!
+    const wingIn = pm._makeExtrudedWing(8.85, 6.40, 13.5, 4.77, 0.72, matBody);
+    wingIn.scale.x = s;
+    wInPivot.add(wingIn);
+    for (const [fx, fz] of [[6.2, -4.4], [11.8, -6.2]]) {
       const canoe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 3.2, 8), matBodyAlt);
-      canoe.rotation.x = Math.PI * 0.5; canoe.position.set(s * fx, -0.36, fz); wPivot.add(canoe);
+      canoe.rotation.x = Math.PI * 0.5; canoe.position.set(s * fx, -0.36, fz); wInPivot.add(canoe);
     }
+    const flapPiv = new THREE.Group();
+    flapPiv.position.set(s * 7.8, 0.16, -4.8);
+    flapPiv.rotation.y = s * 0.32;
+    const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.22, 1.45), matBelly);
+    flapMesh.position.z = -0.72; flapPiv.add(flapMesh);
+    wInPivot.add(flapPiv);
+    airbrakes.push({ mesh: flapPiv, axis: "x", openAngle: -0.68 });
+    wInPivot.add(addD18TPod(s * 8.4, -1.85, 1.85, s > 0 ? "engine3" : "engine4"));
+    wInGrp.add(wInPivot);
+    exteriorGroup.add(wInGrp);
+    if (s > 0) wingMeshesL.push(wInGrp); else wingMeshesR.push(wInGrp);
 
-    // Animated outer ailerons + inboard flaps
+    // Independent Outboard Wing Section (can shear off cleanly while Inboard Wing + Inner Engine keep flying!)
+    const wOutGrp = new THREE.Group();
+    const wOutPivot = new THREE.Group();
+    wOutPivot.position.set(s * 2.10, fY + 2.62, 4.10);
+    wOutPivot.rotation.z = -s * 0.060;
+    const wingOut = pm._makeExtrudedWing(6.40, 2.85, 21.0, 7.43, 0.54, matBody);
+    wingOut.scale.x = s;
+    wingOut.position.set(s * 13.5, 0.08, -4.77);
+    wOutPivot.add(wingOut);
+    for (const [fx, fz] of [[17.4, -8.2], [23.0, -10.2], [28.4, -12.0]]) {
+      const canoe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 3.2, 8), matBodyAlt);
+      canoe.rotation.x = Math.PI * 0.5; canoe.position.set(s * fx, -0.36, fz); wOutPivot.add(canoe);
+    }
     const ailPiv = new THREE.Group();
     ailPiv.position.set(s * 27.2, 0.20, -11.4);
     ailPiv.rotation.y = s * 0.34;
     const ailMesh = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.20, 1.15), matBodyAlt);
     ailMesh.position.z = -0.58; ailPiv.add(ailMesh);
-    wPivot.add(ailPiv);
+    wOutPivot.add(ailPiv);
     ailerons.push({ mesh: ailPiv, side: s });
-
-    const flapPiv = new THREE.Group();
-    flapPiv.position.set(s * 13.5, 0.16, -6.8);
-    flapPiv.rotation.y = s * 0.32;
-    const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.22, 1.45), matBelly);
-    flapMesh.position.z = -0.72; flapPiv.add(flapMesh);
-    wPivot.add(flapPiv);
-    airbrakes.push({ mesh: flapPiv, axis: "x", openAngle: -0.68 });
-
-    // 3x Lotarev D-18T High-Bypass Turbofans per wing (6 engines total!)
-    wPivot.add(addD18TPod(s * 8.4,  -1.85,  1.85));
-    wPivot.add(addD18TPod(s * 15.8, -1.78, -0.95));
-    wPivot.add(addD18TPod(s * 23.2, -1.70, -3.75));
-
-    wGrp.add(wPivot);
-    exteriorGroup.add(wGrp);
-    if (s > 0) wingMeshesL.push(wGrp); else wingMeshesR.push(wGrp);
+    wOutPivot.add(addD18TPod(s * 15.8, -1.78, -0.95, s > 0 ? "engine2" : "engine5"));
+    wOutPivot.add(addD18TPod(s * 23.2, -1.70, -3.75, s > 0 ? "engine1" : "engine6"));
+    wOutGrp.add(wOutPivot);
+    exteriorGroup.add(wOutGrp);
+    if (s > 0) wingOutMeshesL.push(wOutGrp); else wingOutMeshesR.push(wOutGrp);
   }
 
   // 4. ICONIC TWIN-BOOM H-TAIL (Wide Extruded Stabilizer + Twin Swept Extruded Endplate Fins!)
@@ -309,16 +320,22 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   lNose.position.set(0, fY - 2.2, 16.5); navLightsGroup.add(lNose);
   navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: 6x D-18T Cores, Colossal Wing Spars, Fuel Cells, H-Tail Spars, Pilots & Nose Visor Hydraulics!)
-  const mXFrame  = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
-  const mXFuel   = pm._makeXrayMat(moduleXrayMats, "fuelTank",     0x38bdf8, 0x0c4a6e, 0.82, false);
-  const mXEngL   = pm._makeXrayMat(moduleXrayMats, "engineL",      0xf97316, 0xc2410c, 1.0,  true);
-  const mXEngR   = pm._makeXrayMat(moduleXrayMats, "engineR",      0xf97316, 0xc2410c, 1.0,  true);
-  const mXWingL  = pm._makeXrayMat(moduleXrayMats, "wingL",        0x22c55e, 0x14532d, 1.0,  false);
-  const mXWingR  = pm._makeXrayMat(moduleXrayMats, "wingR",        0x22c55e, 0x14532d, 1.0,  false);
-  const mXTail   = pm._makeXrayMat(moduleXrayMats, "tail",         0x22d3ee, 0x155e75, 1.0,  false);
-  const mXPilot  = pm._makeXrayMat(moduleXrayMats, "pilot",        0xfacc15, 0x713f12, 1.0,  false);
-  const mXVisorH = pm._makeXrayMat(moduleXrayMats, "noseVisorHyd", 0xa855f7, 0x581c87, 1.0,  false);
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: 6 Individual D-18T Cores, 4-Section Modular Wing Spars, Fuel Cells, H-Tail Spars, Pilots & Nose Visor Hydraulics!)
+  const mXFrame    = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
+  const mXFuel     = pm._makeXrayMat(moduleXrayMats, "fuelTank",     0x38bdf8, 0x0c4a6e, 0.82, false);
+  const mXEng1     = pm._makeXrayMat(moduleXrayMats, "engine1",      0xf97316, 0xc2410c, 1.0,  true);
+  const mXEng2     = pm._makeXrayMat(moduleXrayMats, "engine2",      0xf97316, 0xc2410c, 1.0,  true);
+  const mXEng3     = pm._makeXrayMat(moduleXrayMats, "engine3",      0xf97316, 0xc2410c, 1.0,  true);
+  const mXEng4     = pm._makeXrayMat(moduleXrayMats, "engine4",      0xf97316, 0xc2410c, 1.0,  true);
+  const mXEng5     = pm._makeXrayMat(moduleXrayMats, "engine5",      0xf97316, 0xc2410c, 1.0,  true);
+  const mXEng6     = pm._makeXrayMat(moduleXrayMats, "engine6",      0xf97316, 0xc2410c, 1.0,  true);
+  const mXWingL    = pm._makeXrayMat(moduleXrayMats, "wingL",        0x22c55e, 0x14532d, 1.0,  false);
+  const mXWingLOut = pm._makeXrayMat(moduleXrayMats, "wingLOut",     0x34d399, 0x065f46, 1.0,  false);
+  const mXWingR    = pm._makeXrayMat(moduleXrayMats, "wingR",        0x22c55e, 0x14532d, 1.0,  false);
+  const mXWingROut = pm._makeXrayMat(moduleXrayMats, "wingROut",     0x34d399, 0x065f46, 1.0,  false);
+  const mXTail     = pm._makeXrayMat(moduleXrayMats, "tail",         0x22d3ee, 0x155e75, 1.0,  false);
+  const mXPilot    = pm._makeXrayMat(moduleXrayMats, "pilot",        0xfacc15, 0x713f12, 1.0,  false);
+  const mXVisorH   = pm._makeXrayMat(moduleXrayMats, "noseVisorHyd", 0xa855f7, 0x581c87, 1.0,  false);
 
   const keelX = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.30, 42.0), mXFrame);
   keelX.position.set(0, fY - 2.30, -2.0); internalGroup.add(keelX);
@@ -328,21 +345,29 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   }
   const wingBoxX = new THREE.Mesh(new THREE.BoxGeometry(36.0, 0.58, 4.4), mXFuel);
   wingBoxX.position.set(0, fY + 2.60, 2.2); internalGroup.add(wingBoxX);
-  // Swept Colossal Wing Spars + 6x D-18T Cores
-  for (const [s, mW, mE, mk] of [[1, mXWingL, mXEngL, "engineL"], [-1, mXWingR, mXEngR, "engineR"]]) {
-    const spar = new THREE.Mesh(new THREE.BoxGeometry(32.5, 0.36, 0.48), mW);
-    spar.position.set(s * 17.5, fY + 1.65, -1.8);
-    spar.rotation.y = s * 0.34; spar.rotation.z = -s * 0.060;
-    internalGroup.add(spar);
-    for (const [ex, ez] of [[10.5, 5.9], [17.9, 3.1], [25.3, 0.3]]) {
-      const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 4.4, 12), mE);
-      ec.rotation.x = Math.PI * 0.5; ec.position.set(s * ex, fY + 0.75, ez);
-      internalGroup.add(ec);
-      xrayHotCores.push({ mesh: ec, modKey: mk });
-    }
+  // 4-Section Modular Wing Spars (Inboard + Outboard per side!) + 6 Individual D-18T Cores
+  for (const [s, mWIn, mWOut] of [[1, mXWingL, mXWingLOut], [-1, mXWingR, mXWingROut]]) {
+    const sparIn = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.38, 0.50), mWIn);
+    sparIn.position.set(s * 8.6, fY + 2.20, 1.6);
+    sparIn.rotation.y = s * 0.34; sparIn.rotation.z = -s * 0.060;
+    internalGroup.add(sparIn);
+    const sparOut = new THREE.Mesh(new THREE.BoxGeometry(20.0, 0.30, 0.42), mWOut);
+    sparOut.position.set(s * 24.4, fY + 1.25, -4.3);
+    sparOut.rotation.y = s * 0.34; sparOut.rotation.z = -s * 0.060;
+    internalGroup.add(sparOut);
     // Twin-Boom H-Tail vertical fin spars
     const finSparX = new THREE.Mesh(new THREE.BoxGeometry(0.28, 8.8, 0.40), mXTail);
     finSparX.position.set(s * 13.25, fY + 5.25, -28.6); finSparX.rotation.x = -0.38; internalGroup.add(finSparX);
+  }
+  const engCoreDefs = [
+    [ 25.3, 0.3, mXEng1, "engine1"], [ 17.9, 3.1, mXEng2, "engine2"], [ 10.5, 5.9, mXEng3, "engine3"],
+    [-10.5, 5.9, mXEng4, "engine4"], [-17.9, 3.1, mXEng5, "engine5"], [-25.3, 0.3, mXEng6, "engine6"]
+  ];
+  for (const [ex, ez, mE, mk] of engCoreDefs) {
+    const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 4.4, 12), mE);
+    ec.rotation.x = Math.PI * 0.5; ec.position.set(ex, fY + 0.75, ez);
+    internalGroup.add(ec);
+    xrayHotCores.push({ mesh: ec, modKey: mk });
   }
   const hTailSparX = new THREE.Mesh(new THREE.BoxGeometry(26.5, 0.24, 0.36), mXTail);
   hTailSparX.position.set(0, fY + 2.52, -25.4); internalGroup.add(hTailSparX);
@@ -431,16 +456,18 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     ctx.strokeStyle = "#9fb8c2"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(138, 72, 42, 0, Math.PI * 2); ctx.stroke();
     dial(222, 72, 36, "ALT", `${Math.round(Math.max(0, p.agl || 0))}m`, Math.min(1, (p.agl || 0) / 1000), "#facc15");
 
-    // 6x Lotarev D-18T N1 Engine Bars!
+    // 6x Individual Lotarev D-18T N1 Engine Bars (reflects live engine1..engine6 HP!)
     for (let e = 0; e < 6; e++) {
       const bx = 272 + e * 21;
-      const n1 = Math.round(26 + (p.throttle || 0) * 74);
+      const eMod = p.modules && p.modules[`engine${e + 1}`];
+      const eHp = eMod ? (eMod.hp / 100) : 1.0;
+      const n1 = eHp <= 0 ? 0 : Math.round((26 + (p.throttle || 0) * 74) * (0.35 + 0.65 * eHp));
       ctx.fillStyle = "#081014"; ctx.fillRect(bx, 38, 16, 94);
-      ctx.fillStyle = n1 > 92 ? "#fb923c" : "#2de08b";
+      ctx.fillStyle = eHp <= 0 ? "#ef4444" : (eHp < 0.5 ? "#facc15" : (n1 > 92 ? "#fb923c" : "#2de08b"));
       const bh = Math.round((n1 / 100) * 94);
       ctx.fillRect(bx, 38 + (94 - bh), 16, bh);
-      ctx.fillStyle = "#e2f0ea"; ctx.font = "bold 8.5px monospace"; ctx.textAlign = "center";
-      ctx.fillText(`E${e + 1}`, bx + 8, 146);
+      ctx.fillStyle = eHp <= 0 ? "#ef4444" : "#e2f0ea"; ctx.font = "bold 8.5px monospace"; ctx.textAlign = "center";
+      ctx.fillText(eHp <= 0 ? "XX" : `E${e + 1}`, bx + 8, 146);
     }
     ctx.fillStyle = "#080f12"; ctx.fillRect(404, 16, 98, 160);
     ctx.strokeStyle = "#4d7882"; ctx.lineWidth = 1.8; ctx.strokeRect(404, 16, 98, 160);
@@ -478,7 +505,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     ailerons, elevators, rudders, airbrakes, gearLegs, fuelVisuals,
     xrayRotors, xrayLiftFans, xrayHotCores, gearGroup, navLightsGroup,
     pilotBodyMeshes, cockpitRig, cockpitEye, cockpitTier: 2, moduleXrayMats,
-    wingMeshesL, wingMeshesR, tailMeshes, damageVisuals: {},
+    wingMeshesL, wingMeshesR, wingOutMeshesL, wingOutMeshesR, tailMeshes, damageVisuals: {},
     cargoRampPivot, noseVisorPivot,
     canopyGlassMat: matGlass,
     canopyBaseOpacity: matGlass.opacity
