@@ -63,7 +63,7 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
     [-2.55, fY + 0.04, 1.14, 0.92, 0.78, 0.28],
     [-4.15, fY + 0.14, 0.78, 0.68, 0.52, 0.22],
     [-5.35, fY + 0.26, 0.48, 0.46, 0.34, 0.15]
-  ], 22, matObsid, { zF: 4.55, zR: 2.35, yFloor: fY - 0.24, halfW: 0.96 }));
+  ], 22, matObsid, { zF: 4.90, zR: 2.15, yFloor: fY - 0.34, halfW: 1.08 }));
 
   // Sculpted Low-Profile Wraparound Blackhawk Canopy + 4-Pane Mullions + Wire-Strike Cutters!
   exteriorGroup.add(pm._makeSculptedCanopy(4.95, 2.25, fY + 0.16, 1.08, 0.80, matGlass, matObsid, 3));

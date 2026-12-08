@@ -61,7 +61,7 @@ KK.PLANE_BUILDERS.mi8 = function buildMi8Mesh(pm, sp) {
     [-3.15, fY + 0.08, 1.24, 1.16, 0.96, 0.08],
     [-4.55, fY + 0.24, 0.92, 0.88, 0.62, 0.04],
     [-5.55, fY + 0.44, 0.58, 0.56, 0.36, 0.00]
-  ], 24, matBody, { zF: 4.85, zR: 2.55, yFloor: fY - 0.22, halfW: 1.06 }));
+  ], 24, matBody, { zF: 5.25, zR: 2.35, yFloor: fY - 0.34, halfW: 1.22 }));
 
   // Sculpted Panoramic Mi-8 Greenhouse Canopy + Multi-Pane Mullions + Chin Glazing
   exteriorGroup.add(pm._makeSculptedCanopy(5.38, 2.35, fY + 0.20, 1.18, 0.94, matGlass, matDark, 3));

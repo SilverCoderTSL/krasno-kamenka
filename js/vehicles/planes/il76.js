@@ -57,7 +57,7 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   const fY = 0.89;
   const fR = 2.15;
 
-  // 1. SCULPTED MULTI-STATION LOFTED IL-76MD WIDEBODY FUSELAGE (Rounded nose -> wide cargo barrel -> upswept beaver-tail!)
+  // 1. SCULPTED MULTI-STATION LOFTED IL-76MD WIDEBODY FUSELAGE (Widened cockpitCut + hollow rear cargo bay!)
   exteriorGroup.add(pm._makeLoftedFuselage([
     [ 18.20, fY - 0.36, 0.12, 0.14, 0.14, 0.0],
     [ 17.10, fY - 0.28, 0.96, 0.72, 0.76, 0.0],
@@ -66,11 +66,30 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
     [ 10.60, fY + 0.12, fR,   2.22, 2.04, 0.0],
     [  2.40, fY + 0.14, fR,   2.28, 2.05, 0.0],
     [ -6.80, fY + 0.14, fR,   2.24, 2.04, 0.0],
-    [-11.20, fY + 0.48, 1.84, 1.96, 1.48, 0.0],
-    [-15.40, fY + 0.96, 1.22, 1.42, 0.88, 0.0],
+    [ -8.85, fY + 0.22, 2.04, 2.16, 1.86, 0.0]
+  ], 24, matBody, { zF: 15.10, zR: 11.20, yFloor: fY + 0.44, halfW: 1.56 }, { openFront: false, openRear: true }));
+
+  // Upswept rear tailcone (open front above rear cargo portal so tanks drive right into the hollow hold!)
+  exteriorGroup.add(pm._makeLoftedFuselage([
+    [ -8.85, fY + 0.85, 1.85, 1.55, 0.82, 0.0],
+    [-12.20, fY + 0.95, 1.62, 1.50, 0.86, 0.0],
+    [-15.60, fY + 1.15, 1.18, 1.28, 0.76, 0.0],
     [-18.80, fY + 1.42, 0.56, 0.76, 0.44, 0.0],
     [-20.15, fY + 1.56, 0.22, 0.34, 0.22, 0.0]
-  ], 24, matBody, { zF: 14.35, zR: 11.45, yFloor: fY + 0.48, halfW: 1.38 }));
+  ], 20, matBody, null, { openFront: true, openRear: false }));
+
+  // Hollow interior cargo hold liner + ribs + overhead LEDs
+  const matCargoIn = new THREE.MeshStandardMaterial({ color: 0x3b444c, roughness: 0.72, metalness: 0.25, side: THREE.BackSide });
+  const cargoShell = new THREE.Mesh(new THREE.CylinderGeometry(1.98, 1.98, 17.5, 18, 1, true), matCargoIn);
+  cargoShell.rotation.x = Math.PI * 0.5;
+  cargoShell.position.set(0, fY + 0.12, -0.1);
+  exteriorGroup.add(cargoShell);
+  const matBayLed = new THREE.MeshBasicMaterial({ color: 0xffe8a3 });
+  for (let rz = 6.5; rz >= -7.5; rz -= 3.5) {
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.05, 0.32), matBayLed);
+    led.position.set(0, fY + 1.92, rz);
+    exteriorGroup.add(led);
+  }
 
   // Black nose weather radome cap + chin radar pod + iconic glazed navigator's chin greenhouse!
   const radome = new THREE.Mesh(new THREE.SphereGeometry(0.92, 14, 12), matDark);
@@ -99,7 +118,7 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   }
 
   // Sculpted Wraparound Pilot Flight Deck Canopy (matches Sokol-700 / An-2 craftsmanship!)
-  exteriorGroup.add(pm._makeSculptedCanopy(14.95, 11.15, fY + 1.24, 1.42, 0.94, matGlass, matBody, 3));
+  exteriorGroup.add(pm._makeSculptedCanopy(14.95, 11.15, fY + 1.24, 1.44, 0.96, matGlass, matBody, 3));
   for (const mx of [-0.72, 0, 0.72]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.032, 0.95, 6), matDark);
     post.position.set(mx, fY + 1.62, 14.28 - Math.abs(mx) * 0.25);
@@ -164,41 +183,43 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   }
   exteriorGroup.add(cargoRampPivot);
 
-  // 3. HIGH-MOUNTED SWEPT ANHEDRAL EXTRUDED WINGS + FLAP-TRACK CANOES + 4x LOFTED D-30KP TURBOFANS!
+  // 3. HIGH-MOUNTED SWEPT ANHEDRAL EXTRUDED WINGS (Root at x=0 -> ZERO gap!) + 4x OPEN-INTAKE D-30KP TURBOFANS!
+  const matIntakeIn = new THREE.MeshLambertMaterial({ color: 0x10141a, side: THREE.BackSide });
   const addTurbofanPod = (x, y, z, engineKey) => {
     const nGrp = new THREE.Group();
     nGrp.position.set(x, y, z);
-    // Swept forward-canted underwing pylon
     const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.32, 1.28, 3.25), matBodyAlt);
     pylon.position.set(0, 0.92, -0.45);
     nGrp.add(pylon);
-    // Sculpted lofted Soloviev D-30KP nacelle
+    // OPEN-ENDED lofted Soloviev D-30KP nacelle (NO white cap blocking the fan!)
     const nac = pm._makeLoftedFuselage([
       [ 2.25, 0, 0.72, 0.72, 0.72, 0.0],
       [ 1.35, 0, 0.84, 0.84, 0.84, 0.0],
       [-0.85, 0, 0.82, 0.82, 0.82, 0.0],
       [-2.45, 0, 0.62, 0.62, 0.62, 0.0]
-    ], 18, matBodyAlt);
+    ], 18, matBodyAlt, null, { openFront: true, openRear: true });
     nac.userData.thermalHot = true;
     nGrp.add(nac);
-    // Chrome intake lip + spinning 12-blade turbofan spinner!
+    const throat = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 0.68, 1.35, 16, 1, true), matIntakeIn);
+    throat.rotation.x = Math.PI * 0.5; throat.position.z = 1.55; nGrp.add(throat);
+    const backing = new THREE.Mesh(new THREE.CircleGeometry(0.66, 14), matDark);
+    backing.position.z = 1.15; nGrp.add(backing);
     const lip = new THREE.Mesh(new THREE.TorusGeometry(0.70, 0.09, 8, 20), matChrome);
     lip.position.z = 2.22; nGrp.add(lip);
     const fanGrp = new THREE.Group();
-    fanGrp.position.z = 1.85;
+    fanGrp.position.z = 1.82;
     fanGrp.userData.engineKey = engineKey;
-    const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.56, 12), matChrome);
-    spinner.rotation.x = Math.PI * 0.5; spinner.position.z = 0.18; fanGrp.add(spinner);
+    const spinner = new THREE.Mesh(new THREE.ConeGeometry(0.22, 0.52, 12), matChrome);
+    spinner.rotation.x = Math.PI * 0.5; spinner.position.z = 0.20; fanGrp.add(spinner);
     for (let b = 0; b < 12; b++) {
-      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.66, 0.03), matTi);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.64, 0.035), matTi);
       const a = (b / 12) * Math.PI * 2;
-      bl.position.set(Math.cos(a) * 0.34, Math.sin(a) * 0.34, 0);
-      bl.rotation.z = a; bl.rotation.y = 0.32;
+      bl.position.set(Math.cos(a) * 0.32, Math.sin(a) * 0.32, 0);
+      bl.rotation.z = a; bl.rotation.y = 0.34;
       fanGrp.add(bl);
     }
     nGrp.add(fanGrp);
     props.push(fanGrp);
-    // Clamshell thrust-reverser collar & hot exhaust core
     const exhaust = new THREE.Mesh(new THREE.CylinderGeometry(0.54, 0.44, 1.05, 14), matTi);
     exhaust.rotation.x = Math.PI * 0.5; exhaust.position.z = -2.82; exhaust.userData.thermalHot = true; nGrp.add(exhaust);
     const core = new THREE.Mesh(new THREE.ConeGeometry(0.32, 0.85, 12), matDark);
@@ -215,67 +236,49 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   for (const s of [-1, 1]) {
     const wGrp = new THREE.Group();
     const wPivot = new THREE.Group();
-    wPivot.position.set(s * 1.45, fY + 2.08, 3.15);
+    wPivot.position.set(0, fY + 2.12, 3.45);
     wPivot.rotation.z = -s * 0.055; // Signature Il-76 high-wing anhedral droop!
-    const wing = pm._makeExtrudedWing(6.25, 2.15, 21.8, 7.65, 0.52, matBody);
+    const wing = pm._makeExtrudedWing(6.50, 2.15, 23.2, 8.15, 0.52, matBody);
     wing.scale.x = s;
     wPivot.add(wing);
 
-    // 4 aerodynamic underwing flap-track canoe fairings per wing!
-    for (const [fx, fz] of [[4.8, -3.2], [9.2, -4.6], [13.5, -6.0], [17.5, -7.2]]) {
+    for (const [fx, fz] of [[6.2, -3.4], [10.6, -4.8], [15.0, -6.2], [19.0, -7.4]]) {
       const canoe = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 2.65, 8), matBodyAlt);
       canoe.rotation.x = Math.PI * 0.5;
       canoe.position.set(s * fx, -0.26, fz);
       wPivot.add(canoe);
     }
 
-    // Animated outer ailerons + inboard flaps/spoilers
-    const ailPiv = new THREE.Group();
-    ailPiv.position.set(s * 17.6, 0.14, -7.35);
-    ailPiv.rotation.y = s * 0.32;
-    const ailMesh = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 0.92), matBodyAlt);
-    ailMesh.position.z = -0.46; ailPiv.add(ailMesh);
-    wPivot.add(ailPiv);
+    // 100% FLUSH swept ailerons & inboard flaps!
+    const ailPiv = pm._makeWingTrailingSurface(wPivot, 0, 0.22, 0, s, 6.50, 2.15, 23.2, 8.15, 0.62, 0.94, 0.88, 0.16, matBodyAlt);
     ailerons.push({ mesh: ailPiv, side: s });
 
-    const flapPiv = new THREE.Group();
-    flapPiv.position.set(s * 8.4, 0.12, -4.45);
-    flapPiv.rotation.y = s * 0.30;
-    const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.18, 1.18), matBelly);
-    flapMesh.position.z = -0.58; flapPiv.add(flapMesh);
-    wPivot.add(flapPiv);
+    const flapPiv = pm._makeWingTrailingSurface(wPivot, 0, 0.20, 0, s, 6.50, 2.15, 23.2, 8.15, 0.16, 0.58, 1.12, 0.18, matBelly);
     airbrakes.push({ mesh: flapPiv, axis: "x", openAngle: -0.68 });
 
     // Twin Soloviev D-30KP Turbofans per wing (4 individual engines: engine1..engine4!)
-    wPivot.add(addTurbofanPod(s * 6.8,  -1.45,  1.25, s > 0 ? "engine2" : "engine3"));
-    wPivot.add(addTurbofanPod(s * 13.2, -1.35, -1.15, s > 0 ? "engine1" : "engine4"));
+    wPivot.add(addTurbofanPod(s * 8.2,  -1.45,  0.95, s > 0 ? "engine2" : "engine3"));
+    wPivot.add(addTurbofanPod(s * 14.6, -1.35, -1.45, s > 0 ? "engine1" : "engine4"));
 
     wGrp.add(wPivot);
     exteriorGroup.add(wGrp);
     if (s > 0) wingMeshesL.push(wGrp); else wingMeshesR.push(wGrp);
   }
 
-  // 4. TOWERING SWEPT EXTRUDED T-TAIL + DORSAL BULLET FAIRING + TAIL GUNNER TURRET!
+  // 4. TOWERING SWEPT EXTRUDED T-TAIL + DORSAL BULLET FAIRING + FLUSH RUDDER & ELEVATORS!
   const tailGrp = new THREE.Group();
   const vFin = pm._makeExtrudedTailFin(6.45, 3.25, 8.65, 4.45, 0.46, matBody);
   vFin.position.set(0, fY + 1.55, -14.85);
   tailGrp.add(vFin);
-  // Aeroflot / VKS blue & red tail flash stripes
   const tailFlag = new THREE.Mesh(new THREE.BoxGeometry(0.52, 1.35, 3.85), matBlue);
   tailFlag.position.set(0, fY + 6.85, -17.65); tailGrp.add(tailFlag);
   const tailFlagR = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.42, 3.65), matRed);
   tailFlagR.position.set(0, fY + 7.72, -17.85); tailGrp.add(tailFlagR);
 
-  // Animated Rudder along fin trailing edge
-  const rudPiv = new THREE.Group();
-  rudPiv.position.set(0, fY + 5.65, -19.55);
-  rudPiv.rotation.x = -0.45;
-  const rudMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 6.85, 1.25), matBodyAlt);
-  rudMesh.position.z = -0.62; rudPiv.add(rudMesh);
-  tailGrp.add(rudPiv);
+  // 100% FLUSH Swept T-Tail Rudder!
+  const rudPiv = pm._makeFinTrailingRudder(tailGrp, 0, fY + 1.55, -14.85, 6.45, 3.25, 8.65, 4.45, 1.18, 0.26, matBodyAlt);
   rudders.push(rudPiv);
 
-  // Iconic T-Tail Dorsal Bullet Fairing
   const bullet = pm._makeLoftedFuselage([
     [-14.60, fY + 10.15, 0.10, 0.10, 0.10, 0.0],
     [-16.40, fY + 10.15, 0.56, 0.52, 0.52, 0.0],
@@ -284,21 +287,14 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   ], 14, matBodyAlt);
   tailGrp.add(bullet);
 
-  // High-mounted Swept Extruded Horizontal Stabilizers + Animated Elevators
   for (const s of [-1, 1]) {
     const hStab = pm._makeExtrudedWing(3.45, 1.55, 8.25, 2.95, 0.26, matBody);
     hStab.scale.x = s;
     hStab.position.set(0, fY + 9.95, -18.25);
     tailGrp.add(hStab);
-    const elevPiv = new THREE.Group();
-    elevPiv.position.set(s * 4.2, fY + 10.08, -21.15);
-    elevPiv.rotation.y = s * 0.30;
-    const elevMesh = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.14, 0.82), matBodyAlt);
-    elevMesh.position.z = -0.42; elevPiv.add(elevMesh);
-    tailGrp.add(elevPiv);
+    const elevPiv = pm._makeWingTrailingSurface(tailGrp, 0, fY + 10.08, -18.25, s, 3.45, 1.55, 8.25, 2.95, 0.10, 0.94, 0.78, 0.14, matBodyAlt);
     elevators.push({ mesh: elevPiv, isCanard: false });
   }
-  // Iconic Il-76MD Rear Tail-Gunner Turret Glazing at extreme tailcone!
   const gunnerGlass = new THREE.Mesh(new THREE.SphereGeometry(0.56, 12, 10), matGlass);
   gunnerGlass.scale.set(0.95, 0.85, 1.35);
   gunnerGlass.position.set(0, fY + 1.55, -20.15);
@@ -348,7 +344,7 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   lNose.position.set(0, fY - 1.4, 15.8); navLightsGroup.add(lNose);
   navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: 4 Individual D-30KP Cores, Swept Wing Spars, Fuel Bladders, T-Tail Spar, Pilots & Ramp Hydraulics!)
+  // 7. INTERNAL X-RAY [X] CUTAWAY (4 Individual D-30KP Cores, Swept Wing Spars, SWEPT Wing Fuel Bladders, T-Tail Spar, Pilots & Ramp Hyd!)
   const mXFrame = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
   const mXFuel  = pm._makeXrayMat(moduleXrayMats, "fuelTank",        0x38bdf8, 0x0c4a6e, 0.82, false);
   const mXEng1  = pm._makeXrayMat(moduleXrayMats, "engine1",         0xf97316, 0xc2410c, 1.0,  true);
@@ -367,16 +363,22 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.06, 6, 20), mXFrame);
     ring.position.set(0, fY + 0.12, bz); internalGroup.add(ring);
   }
-  const wingBoxX = new THREE.Mesh(new THREE.BoxGeometry(24.0, 0.42, 3.2), mXFuel);
-  wingBoxX.position.set(0, fY + 2.05, 1.8); internalGroup.add(wingBoxX);
-  // Swept Wing Spars (Left +X / Right -X)
+  const centerFuelX = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.40, 3.8), mXFuel);
+  centerFuelX.position.set(0, fY + 2.12, 2.8); internalGroup.add(centerFuelX);
   for (const [s, mW] of [[1, mXWingL], [-1, mXWingR]]) {
+    const wfPivot = new THREE.Group();
+    wfPivot.position.set(0, fY + 2.18, 3.35);
+    wfPivot.rotation.z = -s * 0.055;
+    const wingFuel = pm._makeExtrudedWing(3.2, 1.1, 18.0, 6.2, 0.32, mXFuel);
+    wingFuel.scale.x = s;
+    wfPivot.add(wingFuel);
+    internalGroup.add(wfPivot);
+
     const spar = new THREE.Mesh(new THREE.BoxGeometry(20.5, 0.26, 0.36), mW);
     spar.position.set(s * 11.2, fY + 1.55, -0.4);
     spar.rotation.y = s * 0.33; spar.rotation.z = -s * 0.055;
     internalGroup.add(spar);
   }
-  // 4 Individual Soloviev D-30KP Engine Cores (engine1..engine4)
   for (const [ex, ez, mE, mk] of [[14.6, 2.0, mXEng1, "engine1"], [8.2, 4.4, mXEng2, "engine2"], [-8.2, 4.4, mXEng3, "engine3"], [-14.6, 2.0, mXEng4, "engine4"]]) {
     const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 3.9, 12), mE);
     ec.rotation.x = Math.PI * 0.5; ec.position.set(ex, fY + 0.55, ez);

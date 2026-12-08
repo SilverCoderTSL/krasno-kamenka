@@ -57,29 +57,53 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   const fY = 1.50;
   const fR = 2.95;
 
-  // 1. SCULPTED MULTI-STATION LOFTED DOUBLE-BUBBLE AN-225 WIDEBODY FUSELAGE!
+  // 1. HOLLOW OPEN-FRONT WIDEBODY FUSELAGE (Scaled to IRL An-225 43.35m x 6.4m x 4.4m cargo hold -> ~26m x 5.2m x 4.0m!)
+  const matCargoIn = new THREE.MeshStandardMaterial({ color: 0x3b444c, roughness: 0.72, metalness: 0.25, side: THREE.BackSide });
   exteriorGroup.add(pm._makeLoftedFuselage([
-    [ 16.20, fY + 0.18, 2.78, 3.15, 2.70, 0.06],
-    [ 12.20, fY + 0.20, fR,   3.28, 2.82, 0.06],
-    [  4.50, fY + 0.16, fR,   3.18, 2.84, 0.06],
-    [ -7.50, fY + 0.14, fR,   3.06, 2.82, 0.05],
-    [-14.50, fY + 0.36, 2.65, 2.75, 2.25, 0.04],
+    [ 16.20, fY + 0.14, 2.90, 2.75, 2.75, 0.06],
+    [ 12.20, fY + 0.16, fR,   2.85, 2.82, 0.06],
+    [  4.50, fY + 0.16, fR,   2.85, 2.84, 0.06],
+    [ -7.50, fY + 0.14, fR,   2.82, 2.82, 0.05],
+    [-14.50, fY + 0.36, 2.65, 2.65, 2.25, 0.04],
     [-20.80, fY + 0.92, 1.85, 2.02, 1.38, 0.02],
     [-26.20, fY + 1.62, 0.92, 1.18, 0.68, 0.00],
     [-28.80, fY + 1.98, 0.24, 0.36, 0.24, 0.00]
-  ], 24, matBody, { zF: 15.80, zR: 12.20, yFloor: fY + 1.68, halfW: 1.55 }));
+  ], 24, matBody, null, { openFront: true, openRear: false }));
 
-  // Seamless Lofted Upper Flight Deck Hump + Sculpted 6-Pane Antonov Canopy!
+  // Hollow interior cargo bay liner (BackSide so looking in through open nose visor shows a real lit ribbed hold!)
+  const cargoInnerShell = new THREE.Mesh(
+    new THREE.CylinderGeometry(2.74, 2.74, 26.5, 20, 1, true),
+    matCargoIn
+  );
+  cargoInnerShell.rotation.x = Math.PI * 0.5;
+  cargoInnerShell.position.set(0, fY + 0.15, 2.9);
+  exteriorGroup.add(cargoInnerShell);
+  const cargoRearBulk = new THREE.Mesh(new THREE.CircleGeometry(2.74, 20), new THREE.MeshLambertMaterial({ color: 0x2d353c }));
+  cargoRearBulk.position.set(0, fY + 0.15, -10.35);
+  exteriorGroup.add(cargoRearBulk);
+  // Structural interior ribs + warm overhead cargo bay LED strips
+  const matBayLed = new THREE.MeshBasicMaterial({ color: 0xffe8a3 });
+  for (let rz = 14.0; rz >= -8.0; rz -= 3.6) {
+    const rib = new THREE.Mesh(new THREE.TorusGeometry(2.68, 0.08, 6, 18, Math.PI * 1.15), matTi);
+    rib.rotation.z = -Math.PI * 0.075;
+    rib.position.set(0, fY + 0.16, rz);
+    exteriorGroup.add(rib);
+    const led = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.06, 0.35), matBayLed);
+    led.position.set(0, fY + 2.58, rz);
+    exteriorGroup.add(led);
+  }
+
+  // Seamless Lofted Upper Flight Deck Hump WITH COCKPIT CUTOUT (zero white hull clipping through cockpit!)
   exteriorGroup.add(pm._makeLoftedFuselage([
-    [ 20.15, fY + 1.68, 0.92, 0.48, 0.32, 0.18],
-    [ 18.60, fY + 2.05, 1.58, 0.92, 0.52, 0.18],
-    [ 15.60, fY + 2.38, 1.82, 1.12, 0.58, 0.16],
-    [  9.20, fY + 2.48, 1.86, 1.12, 0.58, 0.15],
-    [  2.40, fY + 2.42, 1.65, 0.92, 0.48, 0.12],
-    [ -4.20, fY + 2.18, 0.95, 0.48, 0.32, 0.08]
-  ], 18, matBody));
+    [ 20.15, fY + 1.72, 0.92, 0.48, 0.26, 0.18],
+    [ 18.80, fY + 2.02, 1.58, 0.92, 0.38, 0.18],
+    [ 15.60, fY + 2.38, 1.82, 1.12, 0.44, 0.16],
+    [  9.20, fY + 2.48, 1.86, 1.12, 0.44, 0.15],
+    [  2.40, fY + 2.42, 1.65, 0.92, 0.40, 0.12],
+    [ -4.20, fY + 2.18, 0.95, 0.48, 0.28, 0.08]
+  ], 18, matBody, { zF: 19.85, zR: 16.05, yFloor: fY + 1.58, halfW: 1.65 }));
 
-  exteriorGroup.add(pm._makeSculptedCanopy(20.15, 16.05, fY + 2.22, 1.52, 0.98, matGlass, matBody, 3));
+  exteriorGroup.add(pm._makeSculptedCanopy(20.15, 16.05, fY + 2.22, 1.54, 1.02, matGlass, matBody, 3));
   for (const mx of [-0.88, -0.28, 0.28, 0.88]) {
     const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.96, 6), matDark);
     post.position.set(mx, fY + 2.60, 19.38 - Math.abs(mx) * 0.24);
@@ -113,16 +137,16 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     }
   }
 
-  // 2. WORKING UPWARD-HINGED SCULPTED NOSE VISOR + DEPLOYING NOSE CARGO RAMP (Loads tanks & trucks!)
+  // 2. WORKING UPWARD-HINGED SCULPTED NOSE VISOR (Open Rear!) + DEPLOYING NOSE CARGO RAMP (Loads tanks & trucks!)
   const noseVisorPivot = new THREE.Group();
   noseVisorPivot.position.set(0, fY + 2.35, 16.05);
   const visorHull = pm._makeLoftedFuselage([
     [ 8.20, -2.62, 0.16, 0.18, 0.18, 0.0],
     [ 6.95, -2.55, 1.38, 1.18, 1.15, 0.0],
     [ 4.45, -2.38, 2.38, 2.08, 2.08, 0.0],
-    [ 1.45, -2.22, 2.78, 2.52, 2.56, 0.0],
-    [ 0.00, -2.18, 2.82, 2.60, 2.64, 0.0]
-  ], 22, matBody);
+    [ 1.45, -2.22, 2.82, 2.52, 2.56, 0.0],
+    [ 0.00, -2.18, 2.90, 2.60, 2.64, 0.0]
+  ], 22, matBody, null, { openFront: false, openRear: true });
   noseVisorPivot.add(visorHull);
   const visorRadome = new THREE.Mesh(new THREE.SphereGeometry(1.18, 14, 12), matDark);
   visorRadome.scale.set(1.0, 0.86, 1.35);
@@ -136,48 +160,55 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   }
   exteriorGroup.add(noseVisorPivot);
 
-  const cargoDeck = new THREE.Mesh(new THREE.BoxGeometry(4.85, 0.22, 24.5), matDeck);
-  cargoDeck.position.set(0, fY - 2.22, 2.0); exteriorGroup.add(cargoDeck);
-  for (const rx of [-2.05, 2.05]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 24.0), matRail);
-    rail.position.set(rx, fY - 2.08, 2.0); exteriorGroup.add(rail);
+  const cargoDeck = new THREE.Mesh(new THREE.BoxGeometry(4.95, 0.22, 26.2), matDeck);
+  cargoDeck.position.set(0, fY - 2.22, 2.9); exteriorGroup.add(cargoDeck);
+  for (const rx of [-2.15, 2.15]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 25.8), matRail);
+    rail.position.set(rx, fY - 2.08, 2.9); exteriorGroup.add(rail);
   }
   const cargoRampPivot = new THREE.Group();
   cargoRampPivot.position.set(0, fY - 2.18, 15.95);
-  const rampPlate = new THREE.Mesh(new THREE.BoxGeometry(4.65, 0.22, 6.2), matDeck);
+  const rampPlate = new THREE.Mesh(new THREE.BoxGeometry(4.75, 0.22, 6.2), matDeck);
   rampPlate.position.set(0, 0, 3.1); cargoRampPivot.add(rampPlate);
-  for (const rx of [-2.15, 2.15]) {
+  for (const rx of [-2.20, 2.20]) {
     const rRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 6.0), matRail);
     rRail.position.set(rx, 0.16, 3.1); cargoRampPivot.add(rRail);
   }
   exteriorGroup.add(cargoRampPivot);
 
-  // 3. COLOSSAL HIGH-MOUNTED ANHEDRAL EXTRUDED WINGS + 6x LOFTED LOTAREV D-18T TURBOFANS!
+  // 3. COLOSSAL HIGH-MOUNTED ANHEDRAL EXTRUDED WINGS (Root at x=0 -> ZERO gap!) + 6x OPEN-INTAKE LOTAREV D-18T TURBOFANS!
+  const matIntakeIn = new THREE.MeshLambertMaterial({ color: 0x10141a, side: THREE.BackSide });
   const addD18TPod = (x, y, z, engineKey) => {
     const nGrp = new THREE.Group();
     nGrp.position.set(x, y, z);
     const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.55, 3.85), matBodyAlt);
     pylon.position.set(0, 1.15, -0.55); nGrp.add(pylon);
+    // OPEN-ENDED lofted D-18T nacelle (NO white cap blocking the fan!)
     const nac = pm._makeLoftedFuselage([
       [ 2.55, 0, 0.96, 0.96, 0.96, 0.0],
       [ 1.45, 0, 1.16, 1.16, 1.16, 0.0],
       [-0.85, 0, 1.12, 1.12, 1.12, 0.0],
       [-2.65, 0, 0.82, 0.82, 0.82, 0.0]
-    ], 18, matBodyAlt);
+    ], 18, matBodyAlt, null, { openFront: true, openRear: true });
     nac.userData.thermalHot = true; nGrp.add(nac);
+    // Dark recessed inner intake throat + chrome lip so you see straight into the spinning fan!
+    const throat = new THREE.Mesh(new THREE.CylinderGeometry(0.92, 0.92, 1.65, 18, 1, true), matIntakeIn);
+    throat.rotation.x = Math.PI * 0.5; throat.position.z = 1.72; nGrp.add(throat);
+    const backing = new THREE.Mesh(new THREE.CircleGeometry(0.90, 16), matDark);
+    backing.position.z = 1.25; nGrp.add(backing);
     const lip = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.11, 8, 20), matChrome);
     lip.position.z = 2.52; nGrp.add(lip);
-    // Spinning high-bypass D-18T fan stage!
+    // Spinning high-bypass 14-blade D-18T fan stage (clearly visible in the open intake!)
     const fanGrp = new THREE.Group();
-    fanGrp.position.z = 2.10;
+    fanGrp.position.z = 2.02;
     fanGrp.userData.engineKey = engineKey;
-    const spin = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.65, 12), matChrome);
-    spin.rotation.x = Math.PI * 0.5; spin.position.z = 0.22; fanGrp.add(spin);
+    const spin = new THREE.Mesh(new THREE.ConeGeometry(0.28, 0.62, 12), matChrome);
+    spin.rotation.x = Math.PI * 0.5; spin.position.z = 0.24; fanGrp.add(spin);
     for (let b = 0; b < 14; b++) {
-      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.88, 0.035), matTi);
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.86, 0.04), matTi);
       const a = (b / 14) * Math.PI * 2;
-      bl.position.set(Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0);
-      bl.rotation.z = a; bl.rotation.y = 0.34; fanGrp.add(bl);
+      bl.position.set(Math.cos(a) * 0.44, Math.sin(a) * 0.44, 0);
+      bl.rotation.z = a; bl.rotation.y = 0.36; fanGrp.add(bl);
     }
     nGrp.add(fanGrp);
     props.push(fanGrp);
@@ -193,58 +224,49 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   };
 
   for (const s of [-1, 1]) {
-    // 4-SECTION MODULAR WING: Inboard Wing (0..13.5m, carries Inner Engine #3/#4) + Outboard Wing (13.5..34.5m, carries Mid & Outer Engines #1/#2 & #5/#6)!
+    // 4-SECTION MODULAR WING starting at x=0 (embedded cleanly inside fuselage -> ZERO gap!)
     const wInGrp = new THREE.Group();
     const wInPivot = new THREE.Group();
-    wInPivot.position.set(s * 2.10, fY + 2.62, 4.10);
-    wInPivot.rotation.z = -s * 0.060; // Signature Antonov anhedral wing droop!
-    const wingIn = pm._makeExtrudedWing(8.85, 6.40, 13.5, 4.77, 0.72, matBody);
+    wInPivot.position.set(0, fY + 2.68, 4.45);
+    wInPivot.rotation.z = -s * 0.060;
+    const wingIn = pm._makeExtrudedWing(9.10, 6.40, 15.6, 5.52, 0.72, matBody);
     wingIn.scale.x = s;
     wInPivot.add(wingIn);
-    for (const [fx, fz] of [[6.2, -4.4], [11.8, -6.2]]) {
+    for (const [fx, fz] of [[8.2, -4.6], [13.8, -6.5]]) {
       const canoe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 3.2, 8), matBodyAlt);
       canoe.rotation.x = Math.PI * 0.5; canoe.position.set(s * fx, -0.36, fz); wInPivot.add(canoe);
     }
-    const flapPiv = new THREE.Group();
-    flapPiv.position.set(s * 7.8, 0.16, -4.8);
-    flapPiv.rotation.y = s * 0.32;
-    const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(9.8, 0.22, 1.45), matBelly);
-    flapMesh.position.z = -0.72; flapPiv.add(flapMesh);
-    wInPivot.add(flapPiv);
+    // 100% FLUSH swept inboard flap along wingIn trailing edge!
+    const flapPiv = pm._makeWingTrailingSurface(wInPivot, 0, 0.24, 0, s, 9.10, 6.40, 15.6, 5.52, 0.22, 0.94, 1.35, 0.22, matBelly);
     airbrakes.push({ mesh: flapPiv, axis: "x", openAngle: -0.68 });
-    wInPivot.add(addD18TPod(s * 8.4, -1.85, 1.85, s > 0 ? "engine3" : "engine4"));
+    wInPivot.add(addD18TPod(s * 10.4, -1.85, 1.45, s > 0 ? "engine3" : "engine4"));
     wInGrp.add(wInPivot);
     exteriorGroup.add(wInGrp);
     if (s > 0) wingMeshesL.push(wInGrp); else wingMeshesR.push(wInGrp);
 
-    // Independent Outboard Wing Section (can shear off cleanly while Inboard Wing + Inner Engine keep flying!)
+    // Independent Outboard Wing Section (15.6m..36.6m) with FLUSH swept aileron!
     const wOutGrp = new THREE.Group();
     const wOutPivot = new THREE.Group();
-    wOutPivot.position.set(s * 2.10, fY + 2.62, 4.10);
+    wOutPivot.position.set(0, fY + 2.68, 4.45);
     wOutPivot.rotation.z = -s * 0.060;
     const wingOut = pm._makeExtrudedWing(6.40, 2.85, 21.0, 7.43, 0.54, matBody);
     wingOut.scale.x = s;
-    wingOut.position.set(s * 13.5, 0.08, -4.77);
+    wingOut.position.set(s * 15.6, 0.08, -5.52);
     wOutPivot.add(wingOut);
-    for (const [fx, fz] of [[17.4, -8.2], [23.0, -10.2], [28.4, -12.0]]) {
+    for (const [fx, fz] of [[19.5, -8.5], [25.0, -10.5], [30.4, -12.3]]) {
       const canoe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 3.2, 8), matBodyAlt);
       canoe.rotation.x = Math.PI * 0.5; canoe.position.set(s * fx, -0.36, fz); wOutPivot.add(canoe);
     }
-    const ailPiv = new THREE.Group();
-    ailPiv.position.set(s * 27.2, 0.20, -11.4);
-    ailPiv.rotation.y = s * 0.34;
-    const ailMesh = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.20, 1.15), matBodyAlt);
-    ailMesh.position.z = -0.58; ailPiv.add(ailMesh);
-    wOutPivot.add(ailPiv);
+    const ailPiv = pm._makeWingTrailingSurface(wOutPivot, s * 15.6, 0.26, -5.52, s, 6.40, 2.85, 21.0, 7.43, 0.42, 0.94, 1.10, 0.20, matBodyAlt);
     ailerons.push({ mesh: ailPiv, side: s });
-    wOutPivot.add(addD18TPod(s * 15.8, -1.78, -0.95, s > 0 ? "engine2" : "engine5"));
-    wOutPivot.add(addD18TPod(s * 23.2, -1.70, -3.75, s > 0 ? "engine1" : "engine6"));
+    wOutPivot.add(addD18TPod(s * 17.8, -1.78, -1.25, s > 0 ? "engine2" : "engine5"));
+    wOutPivot.add(addD18TPod(s * 25.2, -1.70, -4.05, s > 0 ? "engine1" : "engine6"));
     wOutGrp.add(wOutPivot);
     exteriorGroup.add(wOutGrp);
     if (s > 0) wingOutMeshesL.push(wOutGrp); else wingOutMeshesR.push(wOutGrp);
   }
 
-  // 4. ICONIC TWIN-BOOM H-TAIL (Wide Extruded Stabilizer + Twin Swept Extruded Endplate Fins!)
+  // 4. ICONIC TWIN-BOOM H-TAIL (Wide Extruded Stabilizer + Twin Swept Endplate Fins + FLUSH Elevators & Rudders!)
   const tailGrp = new THREE.Group();
   for (const s of [-1, 1]) {
     const hStab = pm._makeExtrudedWing(4.45, 2.85, 13.4, 3.85, 0.38, matBody);
@@ -252,12 +274,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     hStab.position.set(0, fY + 2.35, -23.6);
     tailGrp.add(hStab);
 
-    const elevPiv = new THREE.Group();
-    elevPiv.position.set(s * 6.5, fY + 2.52, -26.8);
-    elevPiv.rotation.y = s * 0.26;
-    const elevMesh = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.18, 1.02), matBodyAlt);
-    elevMesh.position.z = -0.52; elevPiv.add(elevMesh);
-    tailGrp.add(elevPiv);
+    const elevPiv = pm._makeWingTrailingSurface(tailGrp, 0, fY + 2.54, -23.6, s, 4.45, 2.85, 13.4, 3.85, 0.12, 0.92, 0.95, 0.18, matBodyAlt);
     elevators.push({ mesh: elevPiv, isCanard: false });
 
     // Twin Huge Swept Endplate Vertical Fins with Ukrainian Blue/Yellow Flashes!
@@ -269,13 +286,8 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     const finY = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.72, 3.5), matYellow);
     finY.position.set(s * 13.25, fY + 6.12, -28.9); tailGrp.add(finY);
 
-    // Animated Twin Rudders
-    const rudPiv = new THREE.Group();
-    rudPiv.position.set(s * 13.25, fY + 5.25, -30.7);
-    rudPiv.rotation.x = -0.38;
-    const rudMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 7.6, 1.18), matBodyAlt);
-    rudMesh.position.z = -0.58; rudPiv.add(rudMesh);
-    tailGrp.add(rudPiv);
+    // 100% FLUSH Swept Twin Rudders!
+    const rudPiv = pm._makeFinTrailingRudder(tailGrp, s * 13.25, fY + 0.85, -26.8, 5.65, 2.75, 9.45, 3.85, 1.15, 0.28, matBodyAlt);
     rudders.push(rudPiv);
   }
   exteriorGroup.add(tailGrp);
@@ -320,7 +332,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   lNose.position.set(0, fY - 2.2, 16.5); navLightsGroup.add(lNose);
   navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: 6 Individual D-18T Cores, 4-Section Modular Wing Spars, Fuel Cells, H-Tail Spars, Pilots & Nose Visor Hydraulics!)
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: 6 Individual D-18T Cores, 4-Section Wing Spars, SWEPT Wing Fuel Bladders, H-Tail Spars, Pilots & Nose Visor Hyd!)
   const mXFrame    = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
   const mXFuel     = pm._makeXrayMat(moduleXrayMats, "fuelTank",     0x38bdf8, 0x0c4a6e, 0.82, false);
   const mXEng1     = pm._makeXrayMat(moduleXrayMats, "engine1",      0xf97316, 0xc2410c, 1.0,  true);
@@ -343,15 +355,23 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     const ring = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.08, 6, 22), mXFrame);
     ring.position.set(0, fY + 0.16, bz); internalGroup.add(ring);
   }
-  const wingBoxX = new THREE.Mesh(new THREE.BoxGeometry(36.0, 0.58, 4.4), mXFuel);
-  wingBoxX.position.set(0, fY + 2.60, 2.2); internalGroup.add(wingBoxX);
-  // 4-Section Modular Wing Spars (Inboard + Outboard per side!) + 6 Individual D-18T Cores
+  // Center wing-box collector tank + SWEPT wing fuel bladders (100% flush inside the swept wings!)
+  const centerFuelX = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.56, 5.2), mXFuel);
+  centerFuelX.position.set(0, fY + 2.68, 3.8); internalGroup.add(centerFuelX);
   for (const [s, mWIn, mWOut] of [[1, mXWingL, mXWingLOut], [-1, mXWingR, mXWingROut]]) {
-    const sparIn = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.38, 0.50), mWIn);
-    sparIn.position.set(s * 8.6, fY + 2.20, 1.6);
+    const wfPivot = new THREE.Group();
+    wfPivot.position.set(0, fY + 2.74, 4.35);
+    wfPivot.rotation.z = -s * 0.060;
+    const wingFuel = pm._makeExtrudedWing(4.4, 1.6, 26.5, 9.3, 0.42, mXFuel);
+    wingFuel.scale.x = s;
+    wfPivot.add(wingFuel);
+    internalGroup.add(wfPivot);
+
+    const sparIn = new THREE.Mesh(new THREE.BoxGeometry(14.5, 0.38, 0.48), mWIn);
+    sparIn.position.set(s * 7.6, fY + 2.25, 1.8);
     sparIn.rotation.y = s * 0.34; sparIn.rotation.z = -s * 0.060;
     internalGroup.add(sparIn);
-    const sparOut = new THREE.Mesh(new THREE.BoxGeometry(20.0, 0.30, 0.42), mWOut);
+    const sparOut = new THREE.Mesh(new THREE.BoxGeometry(20.0, 0.30, 0.40), mWOut);
     sparOut.position.set(s * 24.4, fY + 1.25, -4.3);
     sparOut.rotation.y = s * 0.34; sparOut.rotation.z = -s * 0.060;
     internalGroup.add(sparOut);
@@ -360,8 +380,8 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     finSparX.position.set(s * 13.25, fY + 5.25, -28.6); finSparX.rotation.x = -0.38; internalGroup.add(finSparX);
   }
   const engCoreDefs = [
-    [ 25.3, 0.3, mXEng1, "engine1"], [ 17.9, 3.1, mXEng2, "engine2"], [ 10.5, 5.9, mXEng3, "engine3"],
-    [-10.5, 5.9, mXEng4, "engine4"], [-17.9, 3.1, mXEng5, "engine5"], [-25.3, 0.3, mXEng6, "engine6"]
+    [ 25.2, 0.4, mXEng1, "engine1"], [ 17.8, 3.2, mXEng2, "engine2"], [ 10.4, 5.9, mXEng3, "engine3"],
+    [-10.4, 5.9, mXEng4, "engine4"], [-17.8, 3.2, mXEng5, "engine5"], [-25.2, 0.4, mXEng6, "engine6"]
   ];
   for (const [ex, ez, mE, mk] of engCoreDefs) {
     const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 4.4, 12), mE);

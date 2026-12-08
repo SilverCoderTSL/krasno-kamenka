@@ -59,7 +59,7 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
     [-1.45, fY + 0.08, 1.06, 1.10, 0.92, 0.18],
     [-3.65, fY + 0.18, 0.84, 0.86, 0.64, 0.12],
     [-5.10, fY + 0.36, 0.56, 0.54, 0.38, 0.05]
-  ], 22, matCamoA, { zF: 6.45, zR: 2.35, yFloor: fY - 0.05, halfW: 0.66 }));
+  ], 22, matCamoA, { zF: 6.95, zR: 2.05, yFloor: fY - 0.16, halfW: 0.78 }));
 
   // Classic Soviet Pale-Blue Belly Fairing
   exteriorGroup.add(pm._makeLoftedFuselage([

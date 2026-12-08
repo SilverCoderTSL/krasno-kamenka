@@ -262,8 +262,9 @@ KK.PlaneManager = class PlaneManager {
   }
 
   // v21.2 MUSEUM-GRADE MULTI-STATION LOFTED AERODYNAMIC FUSELAGE GENERATOR
-  // Supports optional `cockpitCut = { zF, zR, yFloor, halfW }` to carve a real hollow recessed cockpit bay!
-  _makeLoftedFuselage(stations, segs = 22, mat = null, cockpitCut = null) {
+  // Supports optional `cockpitCut = { zF, zR, yFloor, halfW }` to carve a real hollow recessed cockpit bay,
+  // and optional `openEnds = { openFront, openRear }` for hollow cargo holds & open turbofan nacelles!
+  _makeLoftedFuselage(stations, segs = 22, mat = null, cockpitCut = null, openEnds = null) {
     let stList = stations;
     if (cockpitCut && stations.length >= 2) {
       const sampleAtZ = (zTgt) => {
@@ -317,7 +318,7 @@ KK.PlaneManager = class PlaneManager {
           x *= 1.0 + chine * 0.14 * (1.0 - Math.abs(sa) / 0.28);
         }
         // Recess upper fuselage deck cleanly down to cockpit floor inside [zR, zF] so pilot NEVER swims in metal!
-        if (inCut && sa > 0.18 && Math.abs(x) < cockpitCut.halfW) {
+        if (inCut && sa > 0.12 && Math.abs(x) < cockpitCut.halfW) {
           y = Math.min(y, cockpitCut.yFloor);
         }
         positions.push(x, y, z);
@@ -334,14 +335,18 @@ KK.PlaneManager = class PlaneManager {
       }
     }
 
-    const frontIdx = positions.length / 3;
-    positions.push(0, stList[0][1], stList[0][0]);
-    const rearIdx = positions.length / 3;
-    positions.push(0, stList[nS - 1][1], stList[nS - 1][0]);
-    const lastR = (nS - 1) * ringVerts;
-    for (let vi = 0; vi < segs; vi++) {
-      indices.push(frontIdx, vi, vi + 1);
-      indices.push(rearIdx, lastR + vi + 1, lastR + vi);
+    const skipFront = !!(openEnds && openEnds.openFront);
+    const skipRear  = !!(openEnds && openEnds.openRear);
+    if (!skipFront) {
+      const frontIdx = positions.length / 3;
+      positions.push(0, stList[0][1], stList[0][0]);
+      for (let vi = 0; vi < segs; vi++) indices.push(frontIdx, vi, vi + 1);
+    }
+    if (!skipRear) {
+      const rearIdx = positions.length / 3;
+      positions.push(0, stList[nS - 1][1], stList[nS - 1][0]);
+      const lastR = (nS - 1) * ringVerts;
+      for (let vi = 0; vi < segs; vi++) indices.push(rearIdx, lastR + vi + 1, lastR + vi);
     }
 
     const geo = new THREE.BufferGeometry();
@@ -352,6 +357,55 @@ KK.PlaneManager = class PlaneManager {
     mesh.castShadow = true;
     mesh.receiveShadow = true;
     return mesh;
+  }
+
+  // Shared helper: FLUSH SWEPT TRAILING-EDGE HINGED CONTROL SURFACE (Ailerons, Flaps, Elevators — ZERO misalignment!)
+  _makeWingTrailingSurface(parent, wX, wY, wZ, s, rootChord, tipChord, span, sweepBack, f0, f1, chord, thick, mat, dihedralZ = 0) {
+    const ptAt = (f) => ({
+      x: wX + s * span * f,
+      y: wY + Math.sin(dihedralZ) * (s * span * f),
+      z: wZ + (-rootChord * 0.5) * (1 - f) + (-tipChord * 0.5 - sweepBack) * f
+    });
+    let p0 = ptAt(f0), p1 = ptAt(f1);
+    if (p0.x > p1.x) { const t = p0; p0 = p1; p1 = t; }
+    const dx = p1.x - p0.x, dz = p1.z - p0.z;
+    const len = Math.hypot(dx, dz);
+    const alignGrp = new THREE.Group();
+    alignGrp.position.set((p0.x + p1.x) * 0.5, (p0.y + p1.y) * 0.5, (p0.z + p1.z) * 0.5);
+    alignGrp.rotation.y = -Math.atan2(dz, dx);
+    if (dihedralZ !== 0) alignGrp.rotation.z = dihedralZ;
+    const hinge = new THREE.Group();
+    const surf = new THREE.Mesh(new THREE.BoxGeometry(Math.max(0.25, len - 0.08), thick, chord), mat);
+    surf.position.set(0, 0, -chord * 0.52);
+    hinge.add(surf);
+    alignGrp.add(hinge);
+    parent.add(alignGrp);
+    return hinge;
+  }
+
+  // Shared helper: FLUSH SWEPT VERTICAL FIN TRAILING-EDGE RUDDER!
+  _makeFinTrailingRudder(parent, fX, fY, fZ, rootChord, tipChord, height, sweepBack, chord, thick, mat, cantZ = 0) {
+    const zBot = -rootChord * 0.5;
+    const zTop = rootChord * 0.5 - sweepBack - tipChord;
+    const fBase = new THREE.Group();
+    fBase.position.set(fX, fY, fZ);
+    fBase.rotation.z = cantZ;
+    const midY = height * 0.46;
+    const zAtMid = zBot + (zTop - zBot) * 0.46;
+    const dzEdge = zTop - zBot;
+    const tiltX = Math.atan2(dzEdge, height);
+    const align = new THREE.Group();
+    align.position.set(0, midY, zAtMid);
+    align.rotation.x = tiltX;
+    const hinge = new THREE.Group();
+    const rLen = Math.hypot(height, dzEdge) * 0.78;
+    const rMesh = new THREE.Mesh(new THREE.BoxGeometry(thick, rLen, chord), mat);
+    rMesh.position.set(0, 0, -chord * 0.52);
+    hinge.add(rMesh);
+    align.add(hinge);
+    fBase.add(align);
+    parent.add(fBase);
+    return hinge;
   }
 
   // v21.0 SCULPTED AERODYNAMIC TEARDROP BUBBLE CANOPY + METALLIC FRAME BOWS
