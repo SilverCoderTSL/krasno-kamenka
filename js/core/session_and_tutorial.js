@@ -506,6 +506,7 @@ Object.assign(KK.Game.prototype, {
       }
       if (!this.ownedPlanes) this.ownedPlanes = {};
       this.ownedPlanes.f205e = true;
+      this.ownedPlanes.ka52_dev = true;
       if (!this.ownedWeapons) this.ownedWeapons = { mosin: { mag: 5, reserve: 30 } };
       if (!this.ownedWeapons.zolotoy_mg3) this.ownedWeapons.zolotoy_mg3 = { mag: 250, reserve: 1000 };
       // Dev testing grant: ensure verified dev has at least $2,000,000!
@@ -522,6 +523,7 @@ Object.assign(KK.Game.prototype, {
         if (this.activeVehicleId === "nsx_typer") this.switchVehicle("uaz452", true);
       }
       if (this.ownedPlanes && this.ownedPlanes.f205e) delete this.ownedPlanes.f205e;
+      if (this.ownedPlanes && this.ownedPlanes.ka52_dev) delete this.ownedPlanes.ka52_dev;
       if (this.ownedWeapons && this.ownedWeapons.zolotoy_mg3) {
         delete this.ownedWeapons.zolotoy_mg3;
         if (this.equippedWeaponId === "zolotoy_mg3") this.equipWeapon(null);

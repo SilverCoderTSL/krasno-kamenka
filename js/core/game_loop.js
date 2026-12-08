@@ -2828,7 +2828,7 @@ Object.assign(KK.Game.prototype, {
     const armed = !!(this._planeEjectConfirmUntil && performance.now() < this._planeEjectConfirmUntil);
     const col = !!this._planeCardCollapsed;
     const sig = ap
-      ? `P|${ap.id}|${ap.spec.military ? 1 : 0}|${ap.spec.vtol ? 1 : 0}|${col ? 1 : 0}|${armed ? 1 : 0}`
+      ? `P|${ap.id}|${ap.spec.military ? 1 : 0}|${ap.spec.vtol ? 1 : 0}|${this.planeControlMode === 2 ? 2 : 1}|${col ? 1 : 0}|${armed ? 1 : 0}`
       : `R|${rp.id}|${rp.callsign}|${col ? 1 : 0}|${armed ? 1 : 0}`;
     if (sig === this._lastPlaneCardSig) return;
     this._lastPlaneCardSig = sig;
@@ -2861,6 +2861,7 @@ Object.assign(KK.Game.prototype, {
             <div class="pcc-row"><span class="pcc-k">↑/↓</span> Pitch</div>
             <div class="pcc-row"><span class="pcc-k">←/→</span> Roll</div>
             <div class="pcc-row"><span class="pcc-k">A/D</span> Rudder</div>
+            <div class="pcc-row"><span class="pcc-k">N</span> ${this.planeControlMode === 2 ? "Mouse-Aim ✓" : "Keyboard"}</div>
             <div class="pcc-row"><span class="pcc-k">SPC</span> Airbrake</div>
             <div class="pcc-row"><span class="pcc-k">C</span> Camera</div>
           </div>

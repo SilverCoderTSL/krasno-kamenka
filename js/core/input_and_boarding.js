@@ -308,8 +308,8 @@ Object.assign(KK.Game.prototype, {
         const acted = this.handleContextInteract();
         if (!acted) this.toggleOnFoot();
       }
-      // 2. DEDICATED FLIGHT KEYBINDS (Q/E BLANK | Space = Airbrake/Wheel Brake | G = Gear | B = Flares | L = Lights | U = Cargo Ramp | V = VTOL / Load-Unload Car | C = Cam | H = Controls Card | Shift = Target | 1/2/3 = Wpn!)
-      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyU" || code === "KeyV" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "KeyQ" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3")) {
+      // 2. DEDICATED FLIGHT KEYBINDS (Q/E BLANK | Space = Airbrake/Wheel Brake | G = Gear | B = Flares | L = Lights | U = Cargo Ramp | V = VTOL / Load-Unload Car | N = Keyboard/Mouse-Aim | C = Cam | H = Controls Card | Shift = Target | 1/2/3 = Wpn!)
+      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyU" || code === "KeyV" || code === "KeyN" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "KeyQ" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3")) {
         const apK = this.planes.activePlane;
         if (code === "Space") { e.preventDefault(); return; }
         if (code === "KeyQ" || code === "KeyE") return; // Intentionally blank in flight!
@@ -342,20 +342,26 @@ Object.assign(KK.Game.prototype, {
             this.planes.toggleVtol(apK, this);
           }
         }
+        else if (code === "KeyN" && !e.repeat) {
+          this.planeControlMode = (this.planeControlMode === 2) ? 1 : 2;
+          if (this.planeControlMode === 2) {
+            this.camOrbitYaw = 0; this.camOrbitPitch = 0;
+            if (this.ui) this.ui.toast("🎯 Flight Controls [N]: MOUSE-AIM MODE (Aim nose & guns with Mouse! W/S Throttle, LMB Fire)");
+          } else {
+            if (this.ui) this.ui.toast("✈ Flight Controls [N]: KEYBOARD MODE (Arrows Pitch/Roll, W/S Throttle, A/D Yaw)");
+          }
+        }
         else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && apK.spec.military) {
           this.planes.cycleRadarTarget(this, false);
         }
-        else if (code === "Digit1" && !e.repeat) {
-          this.planeControlMode = 1;
-          if (this.ui) this.ui.toast("✈ Flight Controls [1]: KEYBOARD MODE (Arrows Pitch/Roll, W/S Throttle, A/D Yaw)");
+        else if (code === "Digit1" && !e.repeat && apK.spec.military) {
+          this.planes.cycleWeaponMode(apK, 0, this.ui, this.audio, "CANNON");
         }
-        else if (code === "Digit2" && !e.repeat) {
-          this.planeControlMode = 2;
-          this.camOrbitYaw = 0; this.camOrbitPitch = 0;
-          if (this.ui) this.ui.toast("🎯 Flight Controls [2]: MOUSE-AIM MODE (Aim nose & guns with Mouse! W/S Throttle, LMB Fire)");
+        else if (code === "Digit2" && !e.repeat && apK.spec.military) {
+          this.planes.cycleWeaponMode(apK, 0, this.ui, this.audio, "AAM");
         }
         else if (code === "Digit3" && !e.repeat && apK.spec.military) {
-          this.planes.cycleWeaponMode(apK, 1, this.ui, this.audio);
+          this.planes.cycleWeaponMode(apK, 0, this.ui, this.audio, "AGM");
         }
         else if (code === "KeyC" && !e.repeat) {
           this.planeCamMode = (this.planeCamMode + 1) % 4;
@@ -1142,6 +1148,12 @@ Object.assign(KK.Game.prototype, {
       if (wasRunning && this.audio && this.audio.playEngineShutdown) {
         this.audio.playEngineShutdown(KK.ENGINES && KK.ENGINES[this.vehicle.vState.engineId], this.vehicle.spec && this.vehicle.spec.id);
       }
+      if (this.planes && this.planes.getDriveableSurfaceAt) {
+        const onPlane = this.planes.getDriveableSurfaceAt(this.vehicle.pos.x, this.vehicle.pos.z, this.vehicle.pos.y, -9999);
+        if (onPlane && onPlane.plane && !onPlane.plane.loadedLocalVehicle) {
+          if (this.planes.mountLocalVehicle(onPlane.plane, this.vehicle, this.ui, this.audio)) return;
+        }
+      }
       if (this.boats && !this.boats.findLocalMountedBoat() && !this.remoteBoatMount) {
         const under = this.boats.findBoatUnderPoint(this.vehicle.pos.x, this.vehicle.pos.z, true);
         if (under && under.boat) {
@@ -1155,6 +1167,18 @@ Object.assign(KK.Game.prototype, {
       }
       this.ui.toast("Engine Ignition [I]: OFF");
     } else {
+      if (this.planes && this.planes.spawnedPlanes) {
+        const strappedPlane = this.planes.spawnedPlanes.find((p) => p && p.loadedLocalVehicle);
+        if (strappedPlane) {
+          strappedPlane.loadedLocalVehicle = false;
+          this.vehicle.ignitionOn = true;
+          if (this.audio && this.audio.playWrench) this.audio.playWrench();
+          this.ui.toast(strappedPlane.rampOpen
+            ? `🔓 IGNITION ON — Vehicle unstrapped inside ${strappedPlane.spec.name}! Drive straight down the ramp!`
+            : `🔓 IGNITION ON — Vehicle unstrapped inside ${strappedPlane.spec.name}! (Ramp is CLOSED — open [U] from cockpit before driving out!)`, !strappedPlane.rampOpen);
+          return;
+        }
+      }
       if (this.boats) {
         const ownM = this.boats.findLocalMountedBoat();
         if (ownM) {
