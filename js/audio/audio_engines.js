@@ -886,7 +886,10 @@ Object.assign(KK.AudioEngine.prototype, {
     }
 
     const ambScale = (this.ambientVol !== undefined ? this.ambientVol : 1.0);
-    const rainVol = ((weather === "hurricane") ? 0.18 : ((weather === "storm") ? 0.13 : (weather === "rain" ? 0.07 : 0.0))) * ambScale;
+    const wState = (window.__GAME__ && window.__GAME__.weather && window.__GAME__.weather.state) || null;
+    const rainInt = wState ? Math.max(0, Math.min(1, wState.rainIntensity || 0))
+      : ((weather === "hurricane") ? 1.0 : ((weather === "storm") ? 0.85 : (weather === "rain" ? 0.5 : 0.0)));
+    const rainVol = (rainInt * (weather === "hurricane" ? 0.18 : 0.14)) * ambScale;
     if (this.rainGain) this.rainGain.gain.setTargetAtTime(rainVol, t, 0.35);
   },
 

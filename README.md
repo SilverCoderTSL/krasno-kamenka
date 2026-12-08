@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v29.1 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v30.5 ONLINE — Open-World Sandbox
 
 A massive 200 km × 200 km browser-based open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox built with Three.js. Set across the Siberian frontier and a 10-island geopolitical archipelago, with zero-dependency WebSocket-over-TLS online multiplayer.
 
@@ -25,35 +25,31 @@ npx serve .
 | **Armor & Turrets** | `LMB` Cannon · `RMB` Scope · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Armor Viewer · `` ` `` LRF/FCS |
 | **Aviation** | `W/S` Throttle · `Arrow Keys` Pitch/Roll · `A/D` Rudder · `G` Gear · `V` VTOL · `1/2/3` Weapons · `B` Flares · `Space` Airbrake |
 | **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `L/K` Nav Lights / Searchlight |
-| **Camera & Menus** | `C` / `Scroll` Camera / Zoom · `M` 200 km GPS Map · `J` Contracts · `O` Options & Field Manual · `F3` Perf HUD · `F9` Screenshot |
+| **Camera & Menus** | `C` / `Scroll` Camera / Zoom · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
 
 ---
 
-## What's New in v29.1 ONLINE
+## What's New in v30.5 ONLINE
 
-### 1. Full Modular Architecture & Grounding Overhaul (`js/world/*`, `js/avatar/avatar_builder.js`)
-- **Modular World & Avatar Builders:** Replaced the legacy `js/world.js` monolith with 10 focused `js/world/*` modules and extracted human avatars into `js/avatar/avatar_builder.js`.
-- **Zero-Float Grounding & Restored Supercars:** Grounded regional/international airports, start-line grandstands, Zolotoy Airport parked jets, and North Islands compounds; restored full high-detail `Toroferro V10/V12` and `NSX Type-R` meshes; lowered 6×6 & 8×8 heavy trucks (`MAZ-537`, `KamAZ`, `BTR-80`, `BM-21`) to realistic IRL stances.
-- **Open-Bay Plane Hangars & Real NPC Aircraft:** Upgraded regional and Zolotoy maintenance hangars into open-front detailed workshops (roof trusses, bay lights, workbenches, tool chests, spare turbines, fuel drums, boarding stairs) and replaced primitive patrol jets with real in-game `F-15E`, `Su-34`, and `Su-25` aircraft models.
+### 1. Synergistic Dynamic Weather & Fixed-Altitude Clouds (`js/weather.js`, `js/audio/audio_world_and_sfx.js`, `js/audio/audio_engines.js`)
+- **Auto-Evolving Weather Fronts:** Weather evolves naturally every **3.5–6.5 minutes** (`Clear ↔ Overcast ↔ Rain ↔ Storm`, plus `Fog` & `Snow`), synced by the Room Host and toggleable in `[O] World & Weather`.
+- **20–30 Second Staged Buildups:** Replaced instant weather snaps with a continuous atmospheric state (`cloudCover`, `cloudDarkness`, `windSpeed`, `gust`, `rainIntensity`, `snowIntensity`, `stormEnergy`, `wetness`). Clouds thicken and wind rises before rain starts, and road wetness smoothly alters tire grip and dries gradually afterward.
+- **Fixed World-Altitude Multi-Layer Clouds:** Clouds stay at true world altitudes (**248–304m** low cumulus/storm deck with sunlit tops & dark storm bases, **585–640m** high cirrus deck) instead of chasing player height—pilots can climb into cloud mist, punch through storms, and break out into bright sunlight above the cloud layer.
+- **Gradient Sky Dome & Grounded Sun Shafts:** Added a custom shader Sky Dome (zenith-to-horizon gradient, golden-hour warmth belt, Mie sun halo) and replaced random midday light streaks with subtle, sun-anchored shafts appearing **strictly during golden hour or post-storm clearing**.
+- **Slanted Rain, Snow Sprites & Distance-Delayed Thunder:** Wind-slanted `LineSegments` rain streaks, soft circular snowflakes, double-flicker sheet lightning with distant horizon bolts, and **0.4s–2.5s distance-delayed thunder** paired with continuous wind/rain audio crossfading.
 
-### 2. Racetrack Clarity, Personal Start Circle & Sky/Night Visuals (`js/tracks/*`, `js/weather.js`, `js/settlements.js`, `js/zolotoy_city.js`)
-- **Crystal-Clear Circuits & Personal Launch:** Added 1-draw-call instanced glowing directional chevrons along circuits and a glowing floating **Start Circle** with a clickable **GO** button / `[G]` shortcut for a personal 5→1 countdown that never affects other players or auto-starts when cruising.
-- **Low Clouds, Smooth Sun Rays & Zero-PointLight Night Illumination:** Added world-wrapped low cloud decks with non-jittering crepuscular sun rays, fixed Zolotoy City distance pop-in jitter with hysteresis, and added weak-PC-friendly night streetlamp light pools & glowing Zolotoy skyscraper facades.
-
-### 3. Directional Vehicle Damage, In-Place X-Ray Brakes & Realistic Workshop Timers (`js/physics.js`, `js/vehicles/builder_core.js`, `js/core/garage_and_world_ops.js`)
-- **Directional Damage & Damageable Taillights:** Rear impacts now damage taillights, exhaust manifold, and rear shocks with zero front radiator/headlight damage; cracked windshields render on both 3D exterior glass and 1st-person cockpit/hood view.
-- **In-Place X-Ray Brakes & Real Brake Wear:** X-Ray mode swaps the real wheel brake rotors/calipers in-place so alignment is 100% exact at every lift, camber, and steer angle, with real brake pad wear that persists after cooling.
-- **Workshop Repair Timers & No Auto-Refuel:** Garage part/system repairs now run timed workshop jobs, and Full Overhauls no longer auto-refuel tanks.
-
-### 4. Audio, Combat, Zolotoy Police AI, Avatars & UI Polish (`js/audio.js`, `js/ai_entities.js`, `js/ui.js`, `js/start_menu.js`)
-- **Engine/Turbo Mixer & Miles-Away Jet Rumble:** Routed all turbocharger audio through the Engine volume slider, deepened fighter jet turbine rumble, added per-vehicle remote player & NPC engine/horn timbres, and extended distant plane rumble to **3.8 km**.
-- **320 km/h Zolotoy Police & Combat Fixes:** Upgraded Zolotoy Police supercars to 320 km/h with predictive PIT flanking, obstacle whiskers, ambient patrol chase-joining, dedicated **Police Uniforms** (`police_cap`, badge, epaulets, holster), working NPC gunfire damage to players, and tank hits on NPC cars/drivers.
-- **Articulated Avatars, Host-Only World Controls, Dev Verification & Start Menu Favorites:** Added elbow/knee joints, smooth Cossack dance, bouncy ragdolls, reorganized `[O]` Options with Host-only locks for weather/disasters/cryptids, standalone SHA-256 Dev Access verification (hiding dev-only items from non-dev shops), and Start Menu fleet search, category chips, and **★ Favorites**.
+### 2. Tactical Telemetry UI/UX Revamp & Contracts Route Filtering (`css/tokens.css`, `css/hud.css`, `css/menu.css`, `css/map.css`, `css/modals.css`, `js/ui/*`, `js/map_ui.js`, `js/start_menu.js`)
+- **Full-Screen 200 km Tactical Map (`[M]`):** Edge-to-edge viewport map with floating **Island Quick-Jump bar**, collapsible glass POI/Layer drawer, sharper biome cache, and dynamic resize.
+- **Unified Context Action Dock & Adaptive Mini-Radar:** Bottom-center on-screen dock adapts across **Driving, Naval, Aviation, and On-Foot** modes with a live `HUD: FULL / MINIMAL / CLEAN` toggle and dynamic active-mode `CONTROLS ?` popover; mini-radar scales automatically by domain & speed (`300m` on foot up to `6.0 km` in jets); Solo radio chat collapses cleanly.
+- **7-Section Sidebar Command Center (`[O]`):** Reorganized Options into **Controls & Input** (searchable single-source `KK.KEYBINDS` directory), **Graphics & HUD** (HUD Density/Scale/Opacity + toggle switches), **Audio & Radio**, **World & Weather** (with live Cloud/Wind/Wetness/Grip telemetry), **Tools & Summons**, **Ranks & Records**, and **Manual & Dev**.
+- **Contracts Island & Route Filters (`[J]`):** Intra-island contracts now filter by **Island chips** + Start/Destination towns; Inter-island & All contracts support **From Island / Start Point / To Island / Destination** dropdowns, **`⇄ SWAP`**, **`Nearest`** pickup sorting, and 1-click Reset.
+- **Streamlined 3D Showroom Start Menu:** Added `STAGE VIEW` toggle, fixed live fleet search focus, and synced Settings with the in-game Command Center.
 
 ---
 
-## Previous Milestones (v22.0 – v28.0)
+## Previous Milestones (v22.0 – v30.3)
 
+- **v29.1 – v30.3 ONLINE — Modular World & Avatar Builders, Realistic Part Failures & Racetrack Polish (`js/world/*`, `js/tracks/*`, `js/physics.js`):** Split world generation into 10 modular `js/world/*` files, added realistic part failure physics (brakes, drivetrain, steering, engine, suspension, hubs, tires), open-bay hangars, real 3D AI patrol jets (`F-15E`, `Su-34`, `Su-25`, `Falke-140`), personal Start Circle racing with 2× off-track penalty, directional vehicle damage, and 320 km/h Zolotoy Police AI.
 - **v28.0 ONLINE — Godzilla Kaiju Boss, Zolotoy Mega-City & ZIA Mega-Airport (`js/cryptids.js`, `js/zolotoy_city.js`, `js/zolotoy_airport.js`, `js/start_menu.js`):** Multi-joint articulated Godzilla boss (Atomic Breath, Nuclear Pulse, Tail Sweep), 3.36 × 3.36 km Zolotoy Mega-City & dual-runway Zolotoy International Mega-Airport, tiered armored collision physics, mechanical foley soundscape, and full-bleed 3D Showroom Start Menu.
 - **50-Tier Progression & Garage Overhaul (`js/config.js`, `js/progression.js`, `js/garage_blueprint.js`, `css/style.css`):** Expanded progression to 50 ranks across 5 eras with real perks and cash bonuses, 42 tracked achievements, and a persistent garage service strip with quick-part pills.
 - **Enterable Interiors, Motels & Settlement Detail Pass (`js/settlements.js`, `js/core/*`):** Cached procedural architectural textures (0 external assets), enterable roadside motels (\$70/night sleep to 06:30 dawn with multiplayer sync), revamped log cabins & AZS gas stations, solid on-foot building wall collision, collision-free town ring layouts, flat level mountain roads, and terrain-conforming fences.

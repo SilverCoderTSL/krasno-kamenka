@@ -527,6 +527,61 @@ Object.assign(KK.UIManager.prototype, {
 
   setContractFilter(f) {
     this.contractFilter = f || "all";
+    this.contractIsland = "all";
+    this.contractFromIsland = "all";
+    this.contractToIsland = "all";
+    this.contractFromTown = "all";
+    this.contractToTown = "all";
+    this.renderContracts();
+  },
+
+  setContractIsland(islId) {
+    this.contractIsland = islId || "all";
+    this.contractFromTown = "all";
+    this.contractToTown = "all";
+    this.renderContracts();
+  },
+
+  setContractFromIsland(islId) {
+    this.contractFromIsland = islId || "all";
+    this.contractFromTown = "all";
+    this.renderContracts();
+  },
+
+  setContractToIsland(islId) {
+    this.contractToIsland = islId || "all";
+    this.contractToTown = "all";
+    this.renderContracts();
+  },
+
+  setContractFromTown(townKey) {
+    this.contractFromTown = townKey || "all";
+    this.renderContracts();
+  },
+
+  setContractToTown(townKey) {
+    this.contractToTown = townKey || "all";
+    this.renderContracts();
+  },
+
+  swapContractRouteFilters() {
+    const fi = this.contractFromIsland || "all";
+    const ti = this.contractToIsland || "all";
+    const ft = this.contractFromTown || "all";
+    const tt = this.contractToTown || "all";
+    this.contractFromIsland = ti;
+    this.contractToIsland = fi;
+    this.contractFromTown = tt;
+    this.contractToTown = ft;
+    this.renderContracts();
+  },
+
+  resetContractSubFilters() {
+    this.contractIsland = "all";
+    this.contractFromIsland = "all";
+    this.contractToIsland = "all";
+    this.contractFromTown = "all";
+    this.contractToTown = "all";
     this.renderContracts();
   },
 
@@ -952,6 +1007,11 @@ Object.assign(KK.UIManager.prototype, {
     </div>`;
     const filterMode = this.contractFilter || "all";
     const sortMode   = this.contractSort   || "val_desc";
+    const selIsland     = this.contractIsland     || "all";
+    const selFromIsland = this.contractFromIsland || "all";
+    const selToIsland   = this.contractToIsland   || "all";
+    const selFromTown   = this.contractFromTown   || "all";
+    const selToTown     = this.contractToTown     || "all";
     const myPos = (g._getLiveListenerPos) ? g._getLiveListenerPos() : { x: g.vehicle.pos.x, z: g.vehicle.pos.z };
     const rawList = (g && !g.tutorialComplete)
       ? this.availableContracts.filter((ct) => ct.id === "starter_bridge")
@@ -959,56 +1019,178 @@ Object.assign(KK.UIManager.prototype, {
 
     const enriched = rawList.map((c) => {
       const tFrom = KK.TOWNS[c.fromTown] || KK.TOWNS[0];
-      const tTo = c.toBar ? { id: 0, name: "Captain Slow's Pub", x: KK.CAPTAIN_SLOW_BAR.dockX, z: KK.CAPTAIN_SLOW_BAR.dockZ } : (KK.TOWNS[c.toTown] || KK.TOWNS[1]);
+      const tTo = c.toBar ? { id: "bar", name: "Captain Slow's Pub", x: KK.CAPTAIN_SLOW_BAR.dockX, z: KK.CAPTAIN_SLOW_BAR.dockZ } : (KK.TOWNS[c.toTown] || KK.TOWNS[1]);
+      const fromKey = String(c.fromTown);
+      const toKey   = c.toBar ? "bar" : String(c.toTown);
       const islFrom = this.getTownIsland(c.fromTown);
       const islTo   = this.getTownIsland(c.toBar ? 0 : c.toTown);
       const isInter = (islFrom.id !== islTo.id);
       const distKm  = Math.max(0.1, Math.hypot(tTo.x - tFrom.x, tTo.z - tFrom.z) / 1000);
       const pickupKm = Math.hypot(tFrom.x - myPos.x, tFrom.z - myPos.z) / 1000;
       const ratePerKm = c.reward / distKm;
-      return { c, tFrom, tTo, islFrom, islTo, isInter, distKm, pickupKm, ratePerKm };
+      return { c, tFrom, tTo, fromKey, toKey, islFrom, islTo, isInter, distKm, pickupKm, ratePerKm };
     });
 
-    const intraCount = enriched.filter((e) => !e.isInter).length;
-    const interCount = enriched.filter((e) =>  e.isInter).length;
-    let cList = enriched.filter((e) => filterMode === "all" ? true : (filterMode === "inter" ? e.isInter : !e.isInter));
+    const intraItems = enriched.filter((e) => !e.isInter);
+    const interItems = enriched.filter((e) =>  e.isInter);
+    const scopeItems = filterMode === "all" ? enriched : (filterMode === "inter" ? interItems : intraItems);
+
+    // Build unique sorted island & town option lists for the current scope
+    const collectMap = (arr, getKey, getObj) => {
+      const map = new Map();
+      for (const it of arr) {
+        const k = getKey(it);
+        if (!map.has(k)) map.set(k, { key: k, obj: getObj(it), count: 0 });
+        map.get(k).count++;
+      }
+      return Array.from(map.values()).sort((a, b) => a.obj.name.localeCompare(b.obj.name));
+    };
+
+    const intraIslands = collectMap(intraItems, (e) => e.islFrom.id, (e) => e.islFrom);
+    const fromIslands  = collectMap(scopeItems, (e) => e.islFrom.id, (e) => e.islFrom);
+    const toIslands    = collectMap(scopeItems, (e) => e.islTo.id,   (e) => e.islTo);
+
+    const fromTownPool = filterMode === "intra"
+      ? (selIsland === "all" ? intraItems : intraItems.filter((e) => e.islFrom.id === selIsland))
+      : (selFromIsland === "all" ? scopeItems : scopeItems.filter((e) => e.islFrom.id === selFromIsland));
+    const toTownPool = filterMode === "intra"
+      ? (selIsland === "all" ? intraItems : intraItems.filter((e) => e.islTo.id === selIsland))
+      : (selToIsland === "all" ? scopeItems : scopeItems.filter((e) => e.islTo.id === selToIsland));
+
+    const fromTowns = collectMap(fromTownPool, (e) => e.fromKey, (e) => ({ name: e.tFrom.name }));
+    const toTowns   = collectMap(toTownPool,   (e) => e.toKey,   (e) => ({ name: e.tTo.name }));
+
+    let cList = scopeItems.filter((e) => {
+      if (filterMode === "intra") {
+        if (selIsland !== "all" && e.islFrom.id !== selIsland) return false;
+      } else {
+        if (selFromIsland !== "all" && e.islFrom.id !== selFromIsland) return false;
+        if (selToIsland !== "all" && e.islTo.id !== selToIsland) return false;
+      }
+      if (selFromTown !== "all" && e.fromKey !== selFromTown) return false;
+      if (selToTown !== "all" && e.toKey !== selToTown) return false;
+      return true;
+    });
 
     cList.sort((a, b) => {
-      if (sortMode === "val_asc")   return a.c.reward - b.c.reward;
-      if (sortMode === "dist_asc")  return a.distKm - b.distKm;
-      if (sortMode === "dist_desc") return b.distKm - a.distKm;
-      if (sortMode === "rate_desc") return b.ratePerKm - a.ratePerKm;
+      if (sortMode === "val_asc")    return a.c.reward - b.c.reward;
+      if (sortMode === "dist_asc")   return a.distKm - b.distKm;
+      if (sortMode === "dist_desc")  return b.distKm - a.distKm;
+      if (sortMode === "pickup_asc") return a.pickupKm - b.pickupKm;
+      if (sortMode === "rate_desc")  return b.ratePerKm - a.ratePerKm;
       return b.c.reward - a.c.reward; // val_desc default
     });
 
+    const hasSubFilter = (filterMode === "intra" ? selIsland !== "all" : (selFromIsland !== "all" || selToIsland !== "all")) || selFromTown !== "all" || selToTown !== "all";
+
+    let subFilterHtml = "";
+    if (filterMode === "intra") {
+      subFilterHtml = `
+        <div class="ct-subfilter-row">
+          <span class="ct-filter-lbl">ISLAND:</span>
+          <div class="ct-island-chips">
+            <button class="ct-island-chip ${selIsland === "all" ? "active" : ""}" onclick="window.__GAME__.ui.setContractIsland('all')">ALL ISLANDS (${intraItems.length})</button>
+            ${intraIslands.map((isl) => `
+              <button class="ct-island-chip ${selIsland === isl.key ? "active" : ""}" style="${selIsland === isl.key ? "" : "border-color:" + isl.obj.color + "44;color:" + isl.obj.color + ";"}" onclick="window.__GAME__.ui.setContractIsland('${isl.key}')">${isl.obj.badge} (${isl.count})</button>
+            `).join("")}
+          </div>
+        </div>
+        <div class="ct-subfilter-row">
+          <div class="ct-route-field">
+            <span class="ct-filter-lbl">START:</span>
+            <select class="ct-select" onchange="window.__GAME__.ui.setContractFromTown(this.value)">
+              <option value="all"${selFromTown === "all" ? " selected" : ""}>Any Starting Town</option>
+              ${fromTowns.map((t) => `<option value="${t.key}"${selFromTown === t.key ? " selected" : ""}>${t.obj.name} (${t.count})</option>`).join("")}
+            </select>
+          </div>
+          <div class="ct-route-field">
+            <span class="ct-filter-lbl">DEST:</span>
+            <select class="ct-select" onchange="window.__GAME__.ui.setContractToTown(this.value)">
+              <option value="all"${selToTown === "all" ? " selected" : ""}>Any Destination</option>
+              ${toTowns.map((t) => `<option value="${t.key}"${selToTown === t.key ? " selected" : ""}>${t.obj.name} (${t.count})</option>`).join("")}
+            </select>
+          </div>
+          ${hasSubFilter ? `<button class="btn small warn" style="margin-left:auto;" onclick="window.__GAME__.ui.resetContractSubFilters()">✕ RESET FILTERS</button>` : ""}
+        </div>`;
+    } else {
+      subFilterHtml = `
+        <div class="ct-subfilter-row">
+          <div class="ct-route-field">
+            <span class="ct-filter-lbl">FROM ISLAND:</span>
+            <select class="ct-select" onchange="window.__GAME__.ui.setContractFromIsland(this.value)">
+              <option value="all"${selFromIsland === "all" ? " selected" : ""}>Any Origin Island</option>
+              ${fromIslands.map((isl) => `<option value="${isl.key}"${selFromIsland === isl.key ? " selected" : ""}>${isl.obj.name} (${isl.count})</option>`).join("")}
+            </select>
+          </div>
+          <div class="ct-route-field">
+            <span class="ct-filter-lbl">START POINT:</span>
+            <select class="ct-select" onchange="window.__GAME__.ui.setContractFromTown(this.value)">
+              <option value="all"${selFromTown === "all" ? " selected" : ""}>Any Starting Town</option>
+              ${fromTowns.map((t) => `<option value="${t.key}"${selFromTown === t.key ? " selected" : ""}>${t.obj.name} (${t.count})</option>`).join("")}
+            </select>
+          </div>
+          <button class="btn small" title="Swap Starting Point &amp; Destination" onclick="window.__GAME__.ui.swapContractRouteFilters()">⇄ SWAP</button>
+          <div class="ct-route-field">
+            <span class="ct-filter-lbl">TO ISLAND:</span>
+            <select class="ct-select" onchange="window.__GAME__.ui.setContractToIsland(this.value)">
+              <option value="all"${selToIsland === "all" ? " selected" : ""}>Any Destination Island</option>
+              ${toIslands.map((isl) => `<option value="${isl.key}"${selToIsland === isl.key ? " selected" : ""}>${isl.obj.name} (${isl.count})</option>`).join("")}
+            </select>
+          </div>
+          <div class="ct-route-field">
+            <span class="ct-filter-lbl">DESTINATION:</span>
+            <select class="ct-select" onchange="window.__GAME__.ui.setContractToTown(this.value)">
+              <option value="all"${selToTown === "all" ? " selected" : ""}>Any Destination Town</option>
+              ${toTowns.map((t) => `<option value="${t.key}"${selToTown === t.key ? " selected" : ""}>${t.obj.name} (${t.count})</option>`).join("")}
+            </select>
+          </div>
+          ${hasSubFilter ? `<button class="btn small warn" style="margin-left:auto;" onclick="window.__GAME__.ui.resetContractSubFilters()">✕ RESET</button>` : ""}
+        </div>`;
+    }
+
     html += `
-    <div style="display:flex;flex-wrap:wrap;justify-content:space-between;align-items:center;gap:10px;padding:10px 12px;margin-bottom:12px;background:rgba(15,23,42,0.82);border:1px solid rgba(148,163,184,0.28);border-radius:10px;">
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-        <span class="small muted" style="font-weight:700;margin-right:4px;">SCOPE:</span>
-        <button class="btn small ${filterMode === "all" ? "primary" : ""}" onclick="window.__GAME__.ui.setContractFilter('all')">ALL (${enriched.length})</button>
-        <button class="btn small ${filterMode === "intra" ? "primary" : ""}" onclick="window.__GAME__.ui.setContractFilter('intra')">🛣️ INTRA-ISLAND (${intraCount})</button>
-        <button class="btn small ${filterMode === "inter" ? "accent" : ""}" onclick="window.__GAME__.ui.setContractFilter('inter')">🚢✈ INTER-ISLAND (${interCount})</button>
+    <div class="ct-filter-panel">
+      <div class="ct-filter-row">
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span class="ct-filter-lbl" style="margin-right:2px;">SCOPE:</span>
+          <div class="kk-seg">
+            <button class="kk-seg-btn ${filterMode === "all" ? "active amber" : ""}" onclick="window.__GAME__.ui.setContractFilter('all')">ALL (${enriched.length})</button>
+            <button class="kk-seg-btn ${filterMode === "intra" ? "active" : ""}" onclick="window.__GAME__.ui.setContractFilter('intra')">INTRA-ISLAND (${intraItems.length})</button>
+            <button class="kk-seg-btn ${filterMode === "inter" ? "active amber" : ""}" onclick="window.__GAME__.ui.setContractFilter('inter')">INTER-ISLAND (${interItems.length})</button>
+          </div>
+        </div>
+        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
+          <span class="ct-filter-lbl" style="margin-right:2px;">SORT:</span>
+          <div class="kk-seg">
+            <button class="kk-seg-btn ${sortMode === "val_desc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('val_desc')">Value ↓</button>
+            <button class="kk-seg-btn ${sortMode === "val_asc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('val_asc')">Value ↑</button>
+            <button class="kk-seg-btn ${sortMode === "dist_asc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('dist_asc')">Dist ↑</button>
+            <button class="kk-seg-btn ${sortMode === "dist_desc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('dist_desc')">Dist ↓</button>
+            <button class="kk-seg-btn ${sortMode === "pickup_asc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('pickup_asc')">Nearest</button>
+            <button class="kk-seg-btn ${sortMode === "rate_desc" ? "active amber" : ""}" onclick="window.__GAME__.ui.setContractSort('rate_desc')">$/km</button>
+          </div>
+        </div>
       </div>
-      <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-        <span class="small muted" style="font-weight:700;margin-right:4px;">SORT:</span>
-        <button class="btn small ${sortMode === "val_desc" ? "primary" : ""}" onclick="window.__GAME__.ui.setContractSort('val_desc')">💰 Value ↓</button>
-        <button class="btn small ${sortMode === "val_asc" ? "primary" : ""}" onclick="window.__GAME__.ui.setContractSort('val_asc')">💰 Value ↑</button>
-        <button class="btn small ${sortMode === "dist_asc" ? "primary" : ""}" onclick="window.__GAME__.ui.setContractSort('dist_asc')">📏 Dist ↑</button>
-        <button class="btn small ${sortMode === "dist_desc" ? "primary" : ""}" onclick="window.__GAME__.ui.setContractSort('dist_desc')">📏 Dist ↓</button>
-        <button class="btn small ${sortMode === "rate_desc" ? "accent" : ""}" onclick="window.__GAME__.ui.setContractSort('rate_desc')">⚡ $/km</button>
-      </div>
+      ${subFilterHtml}
     </div>
     <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <h4 style="margin:0;">${filterMode === "intra" ? "🛣️ INTRA-ISLAND OVERLAND CONTRACTS (Same Landmass)" : (filterMode === "inter" ? "🚢✈ INTER-ISLAND CROSS-OCEAN CONTRACTS (Boat / Ferry / Air)" : "📦 ALL SOLO &amp; SHARED DISPATCH CONTRACTS")}</h4>
-      <span class="small muted">Showing ${cList.length} contract${cList.length === 1 ? "" : "s"}</span>
+      <h4 style="margin:0;">${filterMode === "intra" ? "INTRA-ISLAND OVERLAND CONTRACTS (Same Landmass)" : (filterMode === "inter" ? "INTER-ISLAND CROSS-OCEAN CONTRACTS (Boat / Ferry / Air)" : "ALL SOLO &amp; SHARED DISPATCH CONTRACTS")}</h4>
+      <span class="small muted">Showing ${cList.length} of ${scopeItems.length} contract${scopeItems.length === 1 ? "" : "s"}</span>
     </div>
     <div class="fleet-grid">`;
+    if (cList.length === 0) {
+      html += `<div class="card" style="grid-column:1/-1;text-align:center;padding:24px;">
+        <b>No contracts match this route filter.</b>
+        <div class="small muted" style="margin:6px 0 12px 0;">Try clearing your island or origin/destination selection to view available hauls.</div>
+        <div><button class="btn primary small" onclick="window.__GAME__.ui.resetContractSubFilters()">RESET ROUTE FILTERS</button></div>
+      </div>`;
+    }
     for (const item of cList) {
       const { c, tFrom, tTo, islFrom, islTo, isInter, distKm, pickupKm, ratePerKm } = item;
       const cDef = KK.CARGO_TYPES[c.cargoType] || KK.CARGO_TYPES.standard;
       const routeTag = isInter
-        ? `<span style="display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;background:rgba(249,115,22,0.22);color:#fdba74;border:1px solid rgba(249,115,22,0.5);">🚢 INTER-ISLAND</span>`
-        : `<span style="display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;background:rgba(45,224,139,0.16);color:#6ee7b7;border:1px solid rgba(45,224,139,0.45);">🛣️ INTRA-ISLAND</span>`;
+        ? `<span style="display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;background:rgba(249,115,22,0.22);color:#fdba74;border:1px solid rgba(249,115,22,0.5);">INTER-ISLAND</span>`
+        : `<span style="display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;background:rgba(45,224,139,0.16);color:#6ee7b7;border:1px solid rgba(45,224,139,0.45);">INTRA-ISLAND</span>`;
       const islandLine = isInter
         ? `<span style="color:${islFrom.color};font-weight:700;">${islFrom.badge}</span> <span class="muted">➔</span> <span style="color:${islTo.color};font-weight:700;">${islTo.badge}</span>`
         : `<span style="color:${islFrom.color};font-weight:700;">${islFrom.badge}</span>`;
@@ -1477,13 +1659,22 @@ Object.assign(KK.UIManager.prototype, {
 
           <div class="admin-card">
             <div class="admin-card-title">${ic("cloud")} DYNAMIC WEATHER ${canControlWorld ? "" : "(HOST ONLY)"}</div>
+            <div class="admin-stat-strip" style="margin-bottom:10px;">
+              <div><span>CLOUDS</span><b>${Math.round(((w.state && w.state.cloudCover) || 0) * 100)}%</b></div>
+              <div><span>WIND</span><b>${Math.round(((w.state && w.state.windSpeed) || 0) * 3.6)} km/h</b></div>
+              <div><span>WETNESS</span><b>${Math.round(((w.state && w.state.wetness) || 0) * 100)}%</b></div>
+              <div><span>GRIP</span><b>${Math.round((w.getGripModifier ? w.getGripModifier() : 1) * 100)}%</b></div>
+            </div>
             <div class="admin-pill-grid3">
               ${weathers.map(([id, icSvg, nm]) => `
                 <button class="admin-tile ${w.weather === id ? "active" : ""}" ${disAttr} onclick="window.__GAME__.setServerEnv({ weather: '${id}' })">
                   <span class="tile-ic">${icSvg}</span><b>${nm}</b>
                 </button>`).join("")}
             </div>
-            <div class="admin-card-title" style="margin-top:14px;">1-CLICK ATMOSPHERE PRESETS</div>
+            <div style="margin-top:10px;">
+              ${toggleRow("Auto-Evolving Weather Fronts", "Natural 20–30s buildups evolving every 3.5–6.5 min", w.autoWeather !== false, canControlWorld ? "window.__GAME__.weather.autoWeather = !(window.__GAME__.weather.autoWeather !== false); window.__GAME__.ui.renderEnvControls();" : "")}
+            </div>
+            <div class="admin-card-title" style="margin-top:12px;">1-CLICK ATMOSPHERE PRESETS</div>
             <div class="btn-row">
               <button class="btn small primary" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 12.5, weather: 'clear' })">SUNNY CRUISE</button>
               <button class="btn small warn" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 23.0, weather: 'fog' })">HORROR FOG</button>
@@ -1627,7 +1818,7 @@ Object.assign(KK.UIManager.prototype, {
       bodyHtml = `
         <div class="admin-card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <div class="admin-card-title" style="color:#c084fc;margin:0;">${ic("book")} FIELD MANUAL — ${KK.VERSION || "v30.4"} ARCHIPELAGO</div>
+            <div class="admin-card-title" style="color:#c084fc;margin:0;">${ic("book")} FIELD MANUAL — ${KK.VERSION || "v30.5"} ARCHIPELAGO</div>
             <div class="btn-row">
               ${(g.isRookieProtected && g.isRookieProtected()) || (g.money || 0) < 500 ? `<button class="btn primary small" onclick="window.__GAME__.freeRookieTowToNearestTown()">FREE ROOKIE TOW ($0)</button>` : ""}
               ${(g.canClaimReliefGrant && g.canClaimReliefGrant().eligible) ? `<button class="btn accent small" onclick="window.__GAME__.claimReliefGrant(); window.__GAME__.ui.renderEnvControls();">+$2,500 RELIEF GRANT</button>` : ""}

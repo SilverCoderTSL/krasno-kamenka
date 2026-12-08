@@ -350,3 +350,88 @@
 @media (max-width: 720px) {
   .cmd-toggle-grid { grid-template-columns: 1fr; }
 }
+
+/* Contracts Filter & Route Selector Bar */
+.ct-filter-panel {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 12px 14px;
+  margin-bottom: 12px;
+  background: rgba(12, 18, 29, 0.88);
+  border: 1px solid var(--kk-border-strong);
+  border-radius: 11px;
+  box-shadow: var(--kk-specular);
+}
+.ct-filter-row {
+  display: flex;
+  flex-wrap: wrap;
+  justify-content: space-between;
+  align-items: center;
+  gap: 10px;
+}
+.ct-subfilter-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 8px;
+  padding-top: 9px;
+  border-top: 1px solid var(--kk-border);
+}
+.ct-filter-lbl {
+  font-family: var(--kk-mono);
+  font-size: 10px;
+  font-weight: 800;
+  letter-spacing: 0.7px;
+  color: var(--kk-muted);
+  text-transform: uppercase;
+}
+.ct-route-field {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+}
+.ct-select {
+  background: rgba(8, 12, 19, 0.92);
+  border: 1px solid var(--kk-border-strong);
+  color: var(--kk-text);
+  border-radius: 7px;
+  padding: 5px 9px;
+  font-family: var(--kk-mono);
+  font-size: 11px;
+  font-weight: 700;
+  outline: none;
+  cursor: pointer;
+}
+.ct-select:focus {
+  border-color: var(--kk-cyan);
+}
+.ct-island-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+  align-items: center;
+}
+.ct-island-chip {
+  padding: 4px 10px;
+  border-radius: var(--kk-radius-pill);
+  border: 1px solid var(--kk-border);
+  background: rgba(15, 23, 36, 0.78);
+  color: var(--kk-text-soft);
+  font-family: var(--kk-mono);
+  font-size: 10.5px;
+  font-weight: 800;
+  cursor: pointer;
+  transition: all 0.12s ease;
+}
+.ct-island-chip:hover {
+  border-color: var(--kk-border-bright);
+  color: #ffffff;
+  box-shadow: none;
+}
+.ct-island-chip.active {
+  background: var(--kk-amber-soft);
+  border-color: rgba(245, 158, 11, 0.58);
+  color: #fef3c7;
+}
+

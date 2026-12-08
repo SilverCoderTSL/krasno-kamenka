@@ -1183,10 +1183,15 @@ Object.assign(KK.AudioEngine.prototype, {
     const biomes = (info && info.biomes) || { mountains: 0, taiga: 0, desert: 0, volcanic: 0, rust: 1 };
     const riverDist = (info && typeof info.riverDist === "number") ? info.riverDist : 999;
 
-    let windBase = 0.022 + Math.min(0.06, alt / 3200) + Math.min(0.045, spdKmh / 2200);
-    if (weather === "hurricane") windBase += 0.105;
-    else if (weather === "storm") windBase += 0.075;
-    else if (weather === "snow" || weather === "rain") windBase += 0.032;
+    const wState = (window.__GAME__ && window.__GAME__.weather && window.__GAME__.weather.state) || null;
+    let windBase = 0.020 + Math.min(0.06, alt / 3200) + Math.min(0.045, spdKmh / 2200);
+    if (wState) {
+      windBase += Math.min(0.11, (wState.windSpeed / 30) * 0.095);
+    } else {
+      if (weather === "hurricane") windBase += 0.105;
+      else if (weather === "storm") windBase += 0.075;
+      else if (weather === "snow" || weather === "rain") windBase += 0.032;
+    }
     if (biomes.desert > 0.45) windBase += 0.024;
     const hurrEff = info && info.hurricaneEffect;
     const hurrInt = Math.max(0, Math.min(1, (info && typeof info.hurricaneIntensity === "number")
@@ -1197,9 +1202,10 @@ Object.assign(KK.AudioEngine.prototype, {
     if (inEye) windBase = 0.012;
     if (underwater) windBase = 0.008;
 
+    const effGust = wState ? (0.55 * gust + 0.45 * (wState.gust || 1.0)) : gust;
     const windFreq = 240 + Math.min(340, alt * 0.8 + spdKmh * 1.4) + Math.sin(this.windPhase * 1.3) * 65;
     this.windFilter.frequency.setTargetAtTime(windFreq, t, 0.15);
-    this.windGain.gain.setTargetAtTime(Math.min(0.16, windBase * gust), t, 0.18);
+    this.windGain.gain.setTargetAtTime(Math.min(0.16, windBase * effGust), t, 0.18);
 
     // Layer 1: Hurricane Roar (howling cyclonic wind + sub-bass eyewall pressure rumble; eerie hush inside Eye!)
     if (this.hurrWindGain && this.hurrSubGain) {
@@ -2402,15 +2408,24 @@ Object.assign(KK.AudioEngine.prototype, {
     }
   },
 
-  playThunder() {
+  playThunder(distNorm = 0.5) {
     if (!this.started || this.muted) return;
+    const d = Math.max(0, Math.min(1, typeof distNorm === "number" ? distNorm : 0.5));
     const t = this.ctx.currentTime;
-    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
     const flt = this.ctx.createBiquadFilter(); flt.type = "lowpass";
-    flt.frequency.setValueAtTime(150, t); flt.frequency.exponentialRampToValueAtTime(42, t + 1.8);
+    const startHz = 360 - d * 240; // Close strike = sharp 360Hz crack; distant = muffled 120Hz roll
+    const endHz = 48 - d * 14;
+    const dur = 1.9 + d * 1.4;     // Distant thunder rolls longer
+    const peakGain = (0.48 - d * 0.24) * (this.ambientVol !== undefined ? this.ambientVol : 1.0);
+    flt.frequency.setValueAtTime(startHz, t);
+    flt.frequency.exponentialRampToValueAtTime(endHz, t + dur * 0.92);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.01, t); g.gain.linearRampToValueAtTime(0.40, t + 0.15); g.gain.exponentialRampToValueAtTime(0.001, t + 1.9);
-    src.connect(flt); flt.connect(g); g.connect(this.master); src.start(t); src.stop(t + 1.95);
+    g.gain.setValueAtTime(0.008, t);
+    g.gain.linearRampToValueAtTime(Math.max(0.06, peakGain), t + (0.04 + d * 0.22));
+    g.gain.exponentialRampToValueAtTime(0.001, t + dur);
+    src.connect(flt); flt.connect(g); g.connect(this.master);
+    src.start(t); src.stop(t + dur + 0.05);
   },
 
   playCash() {
