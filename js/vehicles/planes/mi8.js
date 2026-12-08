@@ -48,7 +48,7 @@ KK.PLANE_BUILDERS.mi8 = function buildMi8Mesh(pm, sp) {
 
   const gearLegs = [];
   const pilotBodyMeshes = [];
-  const fY = 2.05;
+  const fY = 0.30;
 
   // 1. SCULPTED MULTI-STATION LOFTED MI-8MT FUSELAGE (Rounded nose -> plump cabin -> clamshell rear!)
   exteriorGroup.add(pm._makeLoftedFuselage([
@@ -279,16 +279,23 @@ KK.PLANE_BUILDERS.mi8 = function buildMi8Mesh(pm, sp) {
   }
   exteriorGroup.add(mainRotor);
 
-  // 5. ARTICULATED OLEO TRICYCLE LANDING GEAR (Dual Nose Wheel + Wide Splayed Main Struts!)
-  const addHeliGear = (x, yTop, z, h, wR, dual, role, splayZ = 0) => {
+  // 5. ARTICULATED OLEO TRICYCLE LANDING GEAR (Dual Nose Wheel + Wide Main Struts with Inward A-Frame Hull Braces!)
+  const addHeliGear = (x, yTop, z, h, wR, dual, role) => {
     const g = new THREE.Group();
     g.position.set(x, yTop, z);
     const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.075, h * 0.56, 10), matTi);
     upper.position.y = -h * 0.28;
-    upper.rotation.z = splayZ;
     g.add(upper);
-    const dragBrace = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, h * 0.68, 8), matDark);
-    dragBrace.position.set(x > 0 ? -0.22 : (x < 0 ? 0.22 : 0), -h * 0.30, -0.26);
+    // Inward diagonal A-frame strut connecting cleanly into lower fuselage belly!
+    if (Math.abs(x) > 0.2) {
+      const sgn = x > 0 ? 1 : -1;
+      const braceIn = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 1.05, 8), matTi);
+      braceIn.position.set(-sgn * 0.44, -0.22, 0);
+      braceIn.rotation.z = sgn * 1.08;
+      g.add(braceIn);
+    }
+    const dragBrace = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, h * 0.62, 8), matDark);
+    dragBrace.position.set(0, -h * 0.28, -0.24);
     dragBrace.rotation.x = 0.42;
     g.add(dragBrace);
     const lowerGrp = new THREE.Group();
@@ -313,9 +320,9 @@ KK.PLANE_BUILDERS.mi8 = function buildMi8Mesh(pm, sp) {
     gearGroup.add(g);
     gearLegs.push({ lowerGrp, role, travel: Math.min(0.32, h * 0.25) });
   };
-  addHeliGear( 0.0,  fY - 0.92,  3.72, 1.05, 0.32, true,  "nose", 0);
-  addHeliGear( 2.02, fY - 0.78, -0.35, 1.16, 0.42, false, "left", -0.18);
-  addHeliGear(-2.02, fY - 0.78, -0.35, 1.16, 0.42, false, "right", 0.18);
+  addHeliGear( 0.0,  fY - 0.92,  3.72, 1.12, 0.32, true,  "nose");
+  addHeliGear( 1.92, fY - 0.78, -0.35, 1.16, 0.42, false, "left");
+  addHeliGear(-1.92, fY - 0.78, -0.35, 1.16, 0.42, false, "right");
 
   // 6. AVIATION NAV LIGHTS + ANTI-COLLISION BEACON + NOSE LANDING SPOTLIGHT
   const lRed = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), matRedL);

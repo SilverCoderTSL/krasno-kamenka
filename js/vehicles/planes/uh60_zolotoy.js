@@ -51,7 +51,7 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
 
   const gearLegs = [];
   const pilotBodyMeshes = [];
-  const fY = 1.92;
+  const fY = 0.21;
 
   // 1. SCULPTED LOFTED STEALTH-CHINED UH-60 BLACKHAWK FUSELAGE!
   exteriorGroup.add(pm._makeLoftedFuselage([
@@ -255,16 +255,22 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
   }
   exteriorGroup.add(mainRotor);
 
-  // 5. SIGNATURE BLACKHAWK SPLAYED TRAILING-ARM MAIN OLEO GEAR + AFT TAILWHEEL!
-  const addHawkGear = (x, yTop, z, h, wR, role, splayZ = 0) => {
+  // 5. SIGNATURE BLACKHAWK TRAILING-ARM MAIN OLEO GEAR + LEVEL AFT TAILWHEEL!
+  const addHawkGear = (x, yTop, z, h, wR, role) => {
     const g = new THREE.Group();
     g.position.set(x, yTop, z);
-    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.072, h * 0.65, 10), matTi);
-    arm.position.set(0, -h * 0.30, 0);
-    arm.rotation.z = splayZ;
+    const arm = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.072, h * 0.56, 10), matTi);
+    arm.position.set(0, -h * 0.28, 0);
     g.add(arm);
+    if (Math.abs(x) > 0.2) {
+      const sgn = x > 0 ? 1 : -1;
+      const braceIn = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.85, 8), matTi);
+      braceIn.position.set(-sgn * 0.36, -0.22, 0);
+      braceIn.rotation.z = sgn * 1.05;
+      g.add(braceIn);
+    }
     const lowerGrp = new THREE.Group();
-    const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, h * 0.50, 10), matChrome);
+    const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.054, 0.054, h * 0.52, 10), matChrome);
     piston.position.y = -h * 0.72; lowerGrp.add(piston);
     const wh = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.28, 16), matTire);
     wh.rotation.z = Math.PI * 0.5; wh.position.set(0, -h, 0); lowerGrp.add(wh);
@@ -274,9 +280,9 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
     gearGroup.add(g);
     gearLegs.push({ lowerGrp, role, travel: Math.min(0.28, h * 0.24) });
   };
-  addHawkGear( 1.55, fY - 0.62,  2.15, 1.18, 0.36, "left",  -0.28);
-  addHawkGear(-1.55, fY - 0.62,  2.15, 1.18, 0.36, "right",  0.28);
-  addHawkGear( 0.0,  fY - 0.20, -11.45, 1.38, 0.24, "nose",  0.0);
+  addHawkGear( 1.52, fY - 0.62,   2.15, 1.18, 0.36, "left");
+  addHawkGear(-1.52, fY - 0.62,   2.15, 1.18, 0.36, "right");
+  addHawkGear( 0.0,  fY - 0.20, -11.45, 1.72, 0.24, "nose");
 
   // 6. NAV LIGHTS
   const lRed = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), matRedL);

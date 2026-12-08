@@ -47,7 +47,7 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
 
   const gearLegs = [];
   const pilotBodyMeshes = [];
-  const fY = 2.05;
+  const fY = 0.27;
 
   // 1. SCULPTED LOFTED CHINED "FLYING TANK" FUSELAGE (Narrow armored nose -> wide troop bay -> tapered rear!)
   exteriorGroup.add(pm._makeLoftedFuselage([
@@ -286,7 +286,7 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
     gearGroup.add(g);
     gearLegs.push({ lowerGrp, role, travel: Math.min(0.30, h * 0.24) });
   };
-  addHindGear( 0.0,  fY - 0.85,  4.45, 1.12, 0.28, true,  "nose");
+  addHindGear( 0.0,  fY - 0.85,  4.45, 1.20, 0.28, true,  "nose");
   addHindGear( 1.48, fY - 0.80, -0.35, 1.15, 0.38, false, "left");
   addHindGear(-1.48, fY - 0.80, -0.35, 1.15, 0.38, false, "right");
 

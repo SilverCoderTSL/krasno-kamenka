@@ -54,7 +54,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   exteriorGroup.add(gearGroup);
   root.add(navLightsGroup);
 
-  const fY = 3.35;
+  const fY = 1.50;
   const fR = 2.95;
 
   // 1. SCULPTED MULTI-STATION LOFTED DOUBLE-BUBBLE AN-225 WIDEBODY FUSELAGE!
@@ -300,7 +300,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     gearGroup.add(g);
     gearLegs.push({ lowerGrp, role, travel: Math.min(0.45, h * 0.22) });
   };
-  for (const nx of [-1.15, 1.15]) addMriyaGear(nx, fY - 2.35, 14.2, 2.25, 0.48, "nose");
+  for (const nx of [-1.15, 1.15]) addMriyaGear(nx, fY - 2.35, 14.2, 2.33, 0.48, "nose");
   for (const sx of [-1, 1]) {
     for (let r = 0; r < 7; r++) {
       addMriyaGear(sx * 3.15, fY - 2.30, 3.2 - r * 1.95, 2.30, 0.56, sx > 0 ? "left" : "right");

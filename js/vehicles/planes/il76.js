@@ -54,7 +54,7 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   exteriorGroup.add(gearGroup);
   root.add(navLightsGroup);
 
-  const fY = 2.65;
+  const fY = 0.89;
   const fR = 2.15;
 
   // 1. SCULPTED MULTI-STATION LOFTED IL-76MD WIDEBODY FUSELAGE (Rounded nose -> wide cargo barrel -> upswept beaver-tail!)
@@ -329,7 +329,7 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
     gearGroup.add(g);
     gearLegs.push({ lowerGrp, role, travel: Math.min(0.45, h * 0.22) });
   };
-  addMultiGear( 0.0,  fY - 1.68, 12.6, 1.82, 0.46, [[-0.58, 0], [-0.22, 0], [0.22, 0], [0.58, 0]], "nose");
+  addMultiGear( 0.0,  fY - 1.68, 12.6, 1.90, 0.46, [[-0.58, 0], [-0.22, 0], [0.22, 0], [0.58, 0]], "nose");
   addMultiGear( 2.38, fY - 1.62,  0.6, 1.88, 0.54, [[-0.56, 0], [-0.18, 0], [0.18, 0], [0.56, 0]], "left");
   addMultiGear(-2.38, fY - 1.62,  0.6, 1.88, 0.54, [[-0.56, 0], [-0.18, 0], [0.18, 0], [0.56, 0]], "right");
   addMultiGear( 2.38, fY - 1.62, -2.4, 1.88, 0.54, [[-0.56, 0], [-0.18, 0], [0.18, 0], [0.56, 0]], "left");
