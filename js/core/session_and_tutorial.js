@@ -181,6 +181,13 @@ Object.assign(KK.Game.prototype, {
       if (this._tutArrow) this._tutArrow.visible = false;
       return;
     }
+    // Full tutorial protection: zero Militsiya wanted stars, no busts, full player HP until tutorial ends!
+    if (this.wantedStars > 0) { this.wantedStars = 0; this.bustedTimer = 0; }
+    if (this.playerHp !== undefined && this.playerHp < 100) this.playerHp = 100;
+    if (this.vehicle && this.vehicle.vState && this.vehicle.vState.health) {
+      if (this.vehicle.vState.health.body < 35) this.vehicle.vState.health.body = 35;
+    }
+
     if (!this._tutStarted && (!this.startMenu || !this.startMenu.isOpen)) {
       this._tutStarted = true;
       this.tutorialStep = 1;
@@ -293,12 +300,12 @@ Object.assign(KK.Game.prototype, {
     }
     this.cameraShake = Math.max(this.cameraShake || 0, 1.05);
 
-    // Position Klaxon Stalker on the HIGH FAR (EAST) RIVERBANK angled front-left — full 18.5m height silhouetted above the trees!
+    // Position Klaxon Stalker well out on the HIGH DRY EASTERN GROUND angled front-left — full 18.5m legs & body clearly visible!
     const sh = this.cryptids && this.cryptids.sirenhead;
     if (sh) {
       sh.introScripted = true;
-      sh.gx = 518;
-      sh.gz = -52;
+      sh.gx = 556;
+      sh.gz = -48;
       sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
       sh.yaw = Math.atan2(440 - sh.gx, 58 - sh.gz);
       sh.state = "stalk";
@@ -348,12 +355,12 @@ Object.assign(KK.Game.prototype, {
       this.vehicle.vel.z *= Math.exp(-dt * 2.5);
     }
 
-    // Helper: Klaxon Stalker stalks SLOWLY & IMPOSINGLY along the high far riverbank (never sinking into the river!),
-    // giving pure aura of dread & a clean battle-between-giants view across the ravine!
+    // Helper: Klaxon Stalker stalks SLOWLY & IMPOSINGLY on dry elevated ground well past the eastern riverbank,
+    // so its full towering legs & stride are clearly visible for a true battle-between-giants!
     const advanceStalkerFarBank = () => {
       if (!sh) return;
-      const tx = 502;
-      const tz = 4; // High dry eastern bank ~65-80m front-left of the stalled truck
+      const tx = 538;
+      const tz = 12; // Well clear of river bank on high dry ground!
       const dx = tx - sh.gx, dz = tz - sh.gz;
       const d = Math.hypot(dx, dz);
       if (d > 2.5) {

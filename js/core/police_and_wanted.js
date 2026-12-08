@@ -404,6 +404,12 @@ Object.assign(KK.Game.prototype, {
   },
 
   _triggerStatusOverlay(kind = "ELIMINATED", subtitle = "", fee = 400, knockVec = null) {
+    if (!this.tutorialComplete) {
+      this.playerHp = 100;
+      this.wantedStars = 0;
+      this.bustedTimer = 0;
+      return;
+    }
     if (this._wastedTimer > 0) return;
     const isElim = (kind === "ELIMINATED" || kind === "WASTED");
     this._wastedTimer = 3.1;
@@ -763,6 +769,7 @@ Object.assign(KK.Game.prototype, {
   },
 
   addWantedStars(delta = 1, reason = "Crime") {
+    if (!this.tutorialComplete) { this.wantedStars = 0; this.bustedTimer = 0; return; }
     if (KK.RaceTimer && KK.RaceTimer.isRacingOrStaged && KK.RaceTimer.isRacingOrStaged(this)) return;
     const prev = this.wantedStars || 0;
     this.wantedStars = Math.min(5, Math.max(prev, prev + (delta || 1)));

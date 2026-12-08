@@ -316,6 +316,7 @@ KK.SkinwalkerManager = class SkinwalkerManager {
       this.isGrabbing = false;
       this.mesh.visible = false;
       if (ov) ov.classList.remove("active");
+      if (game && !game.tutorialComplete) return;
       if (this.deerKills >= 3 && this.spawnCooldown <= 0 && inWoods && !inSanctuary && Math.random() < dt * 0.14) {
         const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(vehicle.quat);
         const side = (Math.random() > 0.5 ? 1 : -1) * (10 + Math.random() * 14);
