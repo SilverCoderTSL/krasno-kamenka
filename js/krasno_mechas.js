@@ -317,338 +317,76 @@ window.KK = window.KK || {};
       return geo;
     },
 
-    // Build a single ~41.8m (scale 3.2) Soviet Krasno-Division Heavy Mecha
+    // Crisp pure Soviet Red Star decal for the SSh-40 helmet brow!
+    _makeHelmStarTex() {
+      const cv = document.createElement("canvas");
+      cv.width = 128; cv.height = 128;
+      const ctx = cv.getContext("2d");
+      ctx.clearRect(0, 0, 128, 128);
+      ctx.beginPath();
+      for (let i = 0; i < 10; i++) {
+        const r = (i % 2 === 0) ? 54 : 22;
+        const a = -Math.PI / 2 + (i * Math.PI) / 5;
+        const px = 64 + Math.cos(a) * r;
+        const py = 66 + Math.sin(a) * r;
+        if (i === 0) ctx.moveTo(px, py); else ctx.lineTo(px, py);
+      }
+      ctx.closePath();
+      ctx.fillStyle = "#c81d25";
+      ctx.fill();
+      ctx.lineWidth = 4;
+      ctx.strokeStyle = "#e8d59e";
+      ctx.stroke();
+      return new THREE.CanvasTexture(cv);
+    },
+
+    // Build a single ~41.8m (scale 3.2) Museum-Grade Soviet Krasno-Division Heavy Mecha
+    // Uses the exact sculpted EINHEIT heavy frame from _buildSingleMecha (matching the lore:
+    // Zolotoy blueprints retrofitted in Kamenka-Central with Soviet SSh-40 helmet, worn 4BO
+    // olive-drab steel, crimson visor, Red Star pauldrons & Grad rocket pod stencils!)
     _buildKrasnoMecha(hullNum = "01") {
       if (!this._krasnoOliveTex) this._krasnoOliveTex = this._makeKrasnoOliveTex();
       if (!this._krasnoHelmTex) this._krasnoHelmTex = this._makeKrasnoHelmTex();
       if (!this._gradPodStencilTex) this._gradPodStencilTex = this._makeGradPodStencilTex();
+      if (!this._krasnoHelmStarTex) this._krasnoHelmStarTex = this._makeHelmStarTex();
       if (!this._ssh40Geo) this._ssh40Geo = this._buildSolidSSh40Geo();
 
-      const root = new THREE.Group();
-      const matArmor = new THREE.MeshStandardMaterial({
-        map: this._krasnoOliveTex, color: 0xd2d8c8,
-        roughness: 0.82, metalness: 0.34
+      const kScale = 3.2; // ~41.8m tall (shorter & stockier than Zolotoy's 68m EINHEIT colossi!)
+      const m = this._buildSingleMecha(true, {
+        isKrasno: true,
+        scale: kScale,
+        camoTex: this._krasnoOliveTex,
+        helmTex: this._krasnoHelmTex,
+        emblemTex: this._makeRedStarEmblemTex(hullNum),
+        helmStarTex: this._krasnoHelmStarTex,
+        podStencilTex: this._gradPodStencilTex,
+        helmGeo: this._ssh40Geo,
+        armorColor: 0xcbd2be,
+        armorRoughness: 0.84,
+        armorMetalness: 0.34,
+        helmColor: 0xc8d0bc,
+        helmRoughness: 0.58,
+        helmMetalness: 0.46,
+        faceColor: 0x9ea695,
+        stripeColor: 0xb2242a,     // Weathered Soviet tactical crimson stripes
+        visorColor: 0xff1e2d,      // Glowing crimson visor
+        visorHotColor: 0xff8a8a,
+        reactorColor: 0xff2b2b,
+        warheadColor: 0x6b2822,
+        flashColor: 0xff521b
       });
-      const matHelm = new THREE.MeshStandardMaterial({
-        map: this._krasnoHelmTex, color: 0xd0d8c4,
-        roughness: 0.56, metalness: 0.48, side: THREE.DoubleSide
-      });
-      const matRust = new THREE.MeshStandardMaterial({ color: 0x5c3622, roughness: 0.90, metalness: 0.38 });
-      const matDark = new THREE.MeshStandardMaterial({ color: 0x1a1d19, roughness: 0.80, metalness: 0.52 });
-      const matJoint = new THREE.MeshStandardMaterial({ color: 0x2c3029, roughness: 0.62, metalness: 0.72 });
-      const matBolt = new THREE.MeshStandardMaterial({ color: 0x6b6f62, roughness: 0.48, metalness: 0.78 });
-      const matPiston = new THREE.MeshStandardMaterial({ color: 0x8d948a, roughness: 0.32, metalness: 0.88 });
-      const matRedAccent = new THREE.MeshStandardMaterial({ color: 0xb81d24, roughness: 0.62, metalness: 0.22 });
-      const matEra = new THREE.MeshStandardMaterial({ color: 0x353f29, roughness: 0.86, metalness: 0.32 });
-      const matEmblem = new THREE.MeshBasicMaterial({
-        map: this._makeRedStarEmblemTex(hullNum), transparent: true, opacity: 0.94, side: THREE.DoubleSide
-      });
-      const matStencil = new THREE.MeshBasicMaterial({
-        map: this._gradPodStencilTex, transparent: true, opacity: 0.88, side: THREE.DoubleSide
-      });
-      const matVisor = new THREE.MeshBasicMaterial({ color: 0xff1e2d });
-      const matVisorHot = new THREE.MeshBasicMaterial({ color: 0xff8a8a });
-      const matReactor = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
-      const matBeaconRed = new THREE.MeshBasicMaterial({ color: 0xff2233 });
-      const matTubeIn = new THREE.MeshBasicMaterial({ color: 0x090a09 });
-      const matWarhead = new THREE.MeshStandardMaterial({ color: 0x6b2822, roughness: 0.58, metalness: 0.42 });
-      const matFlash = new THREE.MeshBasicMaterial({ color: 0xff5a1f, transparent: true, opacity: 0.94 });
 
-      const makeJointDrum = (outerR, width, parent, px, py, pz) => {
-        const g = new THREE.Group();
-        g.position.set(px, py, pz);
-        const outer = new THREE.Mesh(new THREE.CylinderGeometry(outerR, outerR, width, 14), matJoint);
-        outer.rotation.z = Math.PI / 2; g.add(outer);
-        const flange = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.82, outerR * 0.82, width + 0.14, 14), matDark);
-        flange.rotation.z = Math.PI / 2; g.add(flange);
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(outerR * 0.45, outerR * 0.45, width + 0.24, 10), matBolt);
-        hub.rotation.z = Math.PI / 2; g.add(hub);
-        parent.add(g);
-        return g;
-      };
-
-      const rig = new THREE.Group();
-      root.add(rig);
-
-      // 1. PELVIS & SOVIET WELDED ARMOR SKIRT (Slimmed V-taper!)
-      const pelvisGrp = new THREE.Group();
-      pelvisGrp.position.y = 5.38;
-      rig.add(pelvisGrp);
-
-      const pelvisCore = new THREE.Mesh(new THREE.BoxGeometry(2.85, 1.18, 1.78), matArmor);
-      pelvisGrp.add(pelvisCore);
-      const groinGuard = new THREE.Mesh(new THREE.BoxGeometry(1.16, 1.56, 1.92), matArmor);
-      groinGuard.position.set(0, -0.26, 0.14); pelvisGrp.add(groinGuard);
-      const groinEra = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.46, 0.22), matEra);
-      groinEra.position.set(0, -0.16, 1.15); pelvisGrp.add(groinEra);
-
-      for (const sx of [-1, 1]) {
-        const hipPlate = new THREE.Mesh(new THREE.BoxGeometry(0.34, 1.38, 1.76), matArmor);
-        hipPlate.position.set(sx * 1.66, -0.16, 0); hipPlate.rotation.z = -sx * 0.12;
-        pelvisGrp.add(hipPlate);
-        const rustPatch = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.68), matRust);
-        rustPatch.position.set(sx * 1.68, -0.42, 0.36);
-        pelvisGrp.add(rustPatch);
-      }
-
-      // 2. UPPER TORSO (LEANER ATHLETIC SOVIET ARMORED HULL + ERA BRICKS + DIESEL STACKS!)
-      const torsoGrp = new THREE.Group();
-      torsoGrp.position.y = 1.04;
-      pelvisGrp.add(torsoGrp);
-
-      const waistCol = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 1.02, 1.10, 12), matDark);
-      waistCol.position.y = 0.42; torsoGrp.add(waistCol);
-      for (const sx of [-1, 1]) {
-        const pCyl = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.28, 8), matPiston);
-        pCyl.position.set(sx * 0.78, 0.52, 0.48); torsoGrp.add(pCyl);
-      }
-
-      const chestMain = new THREE.Mesh(new THREE.BoxGeometry(3.82, 3.08, 2.18), matArmor);
-      chestMain.position.set(0, 2.52, 0.04); torsoGrp.add(chestMain);
-
-      // Sloped Soviet T-series glacis breastplate + Kontakt-style ERA reactive armor bricks
-      const glacis = new THREE.Mesh(new THREE.BoxGeometry(3.38, 1.56, 0.72), matArmor);
-      glacis.position.set(0, 2.48, 1.08); glacis.rotation.x = 0.22; torsoGrp.add(glacis);
-      for (let bx = -1.20; bx <= 1.20; bx += 0.60) {
-        const eraBrick = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.40, 0.20), matEra);
-        eraBrick.position.set(bx, 2.94, 1.44); eraBrick.rotation.x = 0.22; torsoGrp.add(eraBrick);
-      }
-      // Red tactical chest stripe + glowing crimson reactor core slit
-      const redStripe = new THREE.Mesh(new THREE.BoxGeometry(3.46, 0.18, 0.12), matRedAccent);
-      redStripe.position.set(0, 2.08, 1.46); torsoGrp.add(redStripe);
-      const reactorBox = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.58, 0.24), matDark);
-      reactorBox.position.set(0, 2.48, 1.42); torsoGrp.add(reactorBox);
-      const reactorCore = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.30, 0.12), matReactor);
-      reactorCore.position.set(0, 2.48, 1.54); torsoGrp.add(reactorCore);
-
-      // Compact Rear Diesel-Reactor Pack + Twin Soviet Exhaust Stacks & Antenna Whip
-      const backpack = new THREE.Mesh(new THREE.BoxGeometry(2.86, 2.52, 1.12), matArmor);
-      backpack.position.set(0, 2.58, -1.46); torsoGrp.add(backpack);
-      for (const sx of [-0.95, 0.95]) {
-        const stack = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 2.15, 10), matRust);
-        stack.position.set(sx, 4.02, -1.68); stack.rotation.x = -0.14; torsoGrp.add(stack);
-        const cap = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.16, 10), matDark);
-        cap.position.set(sx, 5.08, -1.82); torsoGrp.add(cap);
-      }
-      const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.05, 3.2, 6), matDark);
-      whip.position.set(-1.25, 5.4, -1.35); torsoGrp.add(whip);
-      const strobeMesh = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), matBeaconRed);
-      strobeMesh.position.set(-1.25, 7.05, -1.35); torsoGrp.add(strobeMesh);
-
-      // 3. SHOULDER BM-21 GRAD-STYLE ROCKET LAUNCHER PODS (SCORCHED SOVIET TUBES!)
-      const podTips = [];
-      const podPivots = [];
-      const podFlashes = [];
-      for (const sx of [-1, 1]) {
-        const podMount = new THREE.Group();
-        podMount.position.set(sx * 1.98, 4.28, -0.18);
-        torsoGrp.add(podMount);
-
-        const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.85, 0.96), matJoint);
-        pylon.position.set(0, -0.16, 0); podMount.add(pylon);
-
-        const podPivot = new THREE.Group();
-        podPivot.position.set(0, 0.50, 0);
-        podMount.add(podPivot);
-        podPivots.push(podPivot);
-
-        const podBox = new THREE.Mesh(new THREE.BoxGeometry(1.42, 1.20, 2.18), matArmor);
-        podPivot.add(podBox);
-        const sootCollar = new THREE.Mesh(new THREE.BoxGeometry(1.48, 1.26, 0.30), matDark);
-        sootCollar.position.set(0, 0, 1.00); podPivot.add(sootCollar);
-
-        const stPl = new THREE.Mesh(new THREE.PlaneGeometry(1.68, 0.78), matStencil);
-        stPl.position.set(sx * 0.74, 0.02, 0);
-        stPl.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
-        podPivot.add(stPl);
-
-        for (let r = 0; r < 2; r++) {
-          for (let c = 0; c < 3; c++) {
-            const tx = -0.36 + c * 0.36;
-            const ty = -0.22 + r * 0.44;
-            const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.13, 0.28, 8), matTubeIn);
-            tube.rotation.x = Math.PI / 2;
-            tube.position.set(tx, ty, 1.10);
-            podPivot.add(tube);
-            const tip = new THREE.Mesh(new THREE.ConeGeometry(0.09, 0.22, 7), matWarhead);
-            tip.rotation.x = Math.PI / 2;
-            tip.position.set(tx, ty, 1.08);
-            podPivot.add(tip);
-          }
-        }
-
-        const tipAnchor = new THREE.Object3D();
-        tipAnchor.position.set(0, 0, 1.34);
-        podPivot.add(tipAnchor);
-        podTips.push(tipAnchor);
-
-        const flash = new THREE.Mesh(new THREE.SphereGeometry(0.85, 8, 8), matFlash);
-        flash.position.set(0, 0, 1.48);
-        flash.visible = false;
-        podPivot.add(flash);
-        podFlashes.push(flash);
-      }
-
-      // 4. HEAD — SCULPTED SOVIET SSh-40 HELMET + GLOWING CRIMSON VISOR!
-      const headGrp = new THREE.Group();
-      headGrp.position.set(0, 4.24, 0.14);
-      torsoGrp.add(headGrp);
-
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.70, 0.68, 10), matDark);
-      neck.position.y = 0.16; headGrp.add(neck);
-
-      const skull = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.96, 1.36), matDark);
-      skull.position.set(0, 0.68, 0.04); headGrp.add(skull);
-
-      const visor = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.26, 0.20), matVisor);
-      visor.position.set(0, 0.64, 0.72); headGrp.add(visor);
-      const visorHot = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.11, 0.24), matVisorHot);
-      visorHot.position.set(0, 0.64, 0.74); headGrp.add(visorHot);
-
-      const jaw = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.42, 0.50), matArmor);
-      jaw.position.set(0, 0.32, 0.60); headGrp.add(jaw);
-      for (const vx of [-0.32, 0.32]) {
-        const filterCan = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 0.30, 8), matDark);
-        filterCan.rotation.x = Math.PI / 2;
-        filterCan.position.set(vx, 0.30, 0.86); headGrp.add(filterCan);
-      }
-
-      // SSh-40 Helmet shell + cleanly offset unclipped Red Star on the front brow!
-      const ssh40 = new THREE.Mesh(this._ssh40Geo, matHelm);
-      ssh40.position.set(0, 0.12, 0.02);
-      ssh40.scale.set(1.00, 0.98, 1.00);
-      headGrp.add(ssh40);
-
-      const helmStar = new THREE.Mesh(new THREE.PlaneGeometry(0.38, 0.38), matEmblem);
-      helmStar.position.set(0, 1.38, 1.18);
-      helmStar.rotation.x = -0.36;
-      headGrp.add(helmStar);
-
-      // 5. SLEEKER ARTICULATED ARMS + UNCLIPPED RED STAR PAULDRONS!
-      const arms = [];
-      for (const sx of [-1, 1]) {
-        const shPivot = new THREE.Group();
-        shPivot.position.set(sx * 2.46, 3.56, 0.02);
-        torsoGrp.add(shPivot);
-
-        makeJointDrum(0.58, 0.92, shPivot, -sx * 0.22, 0, 0);
-
-        // Tilted pauldron group so the Red Star decal sits 100% flush & proud of the outer armor face (ZERO clipping!)
-        const pauldronGrp = new THREE.Group();
-        pauldronGrp.position.set(sx * 0.32, 0.18, 0);
-        pauldronGrp.rotation.z = -sx * 0.12;
-        shPivot.add(pauldronGrp);
-
-        const pauldron = new THREE.Mesh(new THREE.BoxGeometry(1.14, 1.38, 1.78), matArmor);
-        pauldronGrp.add(pauldron);
-        const pauldronTrim = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.16, 1.82), matRedAccent);
-        pauldronTrim.position.set(0, -0.58, 0);
-        pauldronGrp.add(pauldronTrim);
-
-        const embPl = new THREE.Mesh(new THREE.PlaneGeometry(1.12, 1.12), matEmblem);
-        embPl.position.set(sx * 0.61, 0.04, 0);
-        embPl.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
-        pauldronGrp.add(embPl);
-
-        const upperArm = new THREE.Mesh(new THREE.BoxGeometry(0.92, 2.18, 0.98), matArmor);
-        upperArm.position.set(sx * 0.22, -1.24, 0);
-        shPivot.add(upperArm);
-
-        const elPivot = new THREE.Group();
-        elPivot.position.set(sx * 0.22, -2.36, 0.06);
-        shPivot.add(elPivot);
-        makeJointDrum(0.46, 1.04, elPivot, 0, 0, 0);
-
-        const forearm = new THREE.Mesh(new THREE.BoxGeometry(1.02, 2.24, 1.10), matArmor);
-        forearm.position.set(0, -1.22, 0.05);
-        elPivot.add(forearm);
-        const cuff = new THREE.Mesh(new THREE.BoxGeometry(1.08, 0.38, 1.16), matRust);
-        cuff.position.set(0, -2.14, 0.05);
-        elPivot.add(cuff);
-
-        // Heavy articulated open hand / fingers (for the "All Clear" wave-through gesture!)
-        const handGrp = new THREE.Group();
-        handGrp.position.set(0, -2.48, 0.06);
-        elPivot.add(handGrp);
-        const palm = new THREE.Mesh(new THREE.BoxGeometry(0.86, 0.66, 0.48), matDark);
-        handGrp.add(palm);
-        for (let fi = -1.5; fi <= 1.5; fi += 1.0) {
-          const finger = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.54, 0.18), matJoint);
-          finger.position.set(fi * 0.20, -0.52, 0.06);
-          handGrp.add(finger);
-        }
-        const thumb = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.42, 0.20), matJoint);
-        thumb.position.set(-sx * 0.46, -0.18, 0.14);
-        thumb.rotation.z = sx * 0.45;
-        handGrp.add(thumb);
-
-        arms.push({ shoulder: shPivot, elbow: elPivot, hand: handGrp });
-      }
-
-      // 6. ARTICULATED LEGS (MATCHES _solveLegIK L1=2.56, L2=2.44 EXACTLY, SLIGHTLY LEANER!)
-      const legs = [];
-      for (const sx of [-1, 1]) {
-        const hipPivot = new THREE.Group();
-        hipPivot.position.set(sx * 1.24, -0.40, 0);
-        pelvisGrp.add(hipPivot);
-
-        makeJointDrum(0.58, 1.12, hipPivot, -sx * 0.20, 0, 0);
-        const thigh = new THREE.Mesh(new THREE.BoxGeometry(1.28, 2.64, 1.46), matArmor);
-        thigh.position.set(0, -1.28, 0.04); hipPivot.add(thigh);
-        const thighGuard = new THREE.Mesh(new THREE.BoxGeometry(1.36, 1.14, 0.28), matEra);
-        thighGuard.position.set(0, -1.16, 0.80); hipPivot.add(thighGuard);
-
-        const kneePivot = new THREE.Group();
-        kneePivot.position.set(0, -2.56, 0.04);
-        hipPivot.add(kneePivot);
-        makeJointDrum(0.52, 1.44, kneePivot, 0, 0, 0);
-
-        const kneeCap = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.84, 0.52), matRust);
-        kneeCap.position.set(0, 0.04, 0.74); kneePivot.add(kneeCap);
-
-        const shin = new THREE.Mesh(new THREE.BoxGeometry(1.38, 2.48, 1.62), matArmor);
-        shin.position.set(0, -1.22, -0.02); kneePivot.add(shin);
-        const calfPiston = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 1.90, 8), matPiston);
-        calfPiston.position.set(0, -1.15, -0.90); kneePivot.add(calfPiston);
-
-        const anklePivot = new THREE.Group();
-        anklePivot.position.set(0, -2.44, 0.22);
-        kneePivot.add(anklePivot);
-        makeJointDrum(0.52, 1.60, anklePivot, 0, 0.24, -0.16);
-
-        const foot = new THREE.Mesh(new THREE.BoxGeometry(1.82, 0.80, 2.86), matDark);
-        foot.position.set(0, 0.0, 0.20); anklePivot.add(foot);
-        const footTop = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.36, 2.08), matArmor);
-        footTop.position.set(0, 0.48, 0.30); footTop.rotation.x = 0.14; anklePivot.add(footTop);
-        for (const tx of [-0.48, 0.48]) {
-          const toe = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.54, 1.08), matArmor);
-          toe.position.set(tx, -0.04, 1.50); anklePivot.add(toe);
-        }
-        legs.push({ hip: hipPivot, knee: kneePivot, ankle: anklePivot });
-      }
-
-      // ~41.8 METERS TALL (Visibly shorter & stockier than Zolotoy's 68m EINHEIT colossi!)
-      const kScale = 3.2;
-      rig.scale.setScalar(kScale);
-      this.scene.add(root);
-
-      return {
-        root, rig, pelvisGrp, torsoGrp, headGrp, arms, legs,
-        podTips, podPivots, podFlashes, strobeMesh, matBeaconRed,
-        matVisor, matVisorHot,
-        isActive: true,
-        faction: "krasno",
-        mechaScale: kScale,
-        flashTimer: 0,
-        salvoCd: 0,
-        stepPhase: 0,
-        lastStepHalf: 0,
-        torsoYaw: 0,
-        podPitch: 0,
-        hornTimer: 0,
-        waveTimer: 0,
-        _smoothRootY: null
-      };
+      m.faction = "krasno";
+      m.mechaScale = kScale;
+      m.salvoCd = 0;
+      m.stepPhase = 0;
+      m.lastStepHalf = 0;
+      m.torsoYaw = 0;
+      m.podPitch = 0;
+      m.hornTimer = 0;
+      m.waveTimer = 0;
+      m._smoothRootY = null;
+      return m;
     },
 
     _buildKrasnoDivision() {

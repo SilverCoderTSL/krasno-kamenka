@@ -319,42 +319,55 @@ KK.SavannaMechaManager = class SavannaMechaManager {
     return geo;
   }
 
-  _buildSingleMecha(isActive) {
+  _buildSingleMecha(isActive, opts = null) {
+    const o = opts || {};
     const root = new THREE.Group();
     const matCamo = new THREE.MeshStandardMaterial({
-      map: this._camoTex, color: isActive ? 0xdde4e8 : 0x9aa2a8,
-      roughness: isActive ? 0.66 : 0.88, metalness: 0.38
+      map: o.camoTex || this._camoTex,
+      color: o.armorColor !== undefined ? o.armorColor : (isActive ? 0xdde4e8 : 0x9aa2a8),
+      roughness: o.armorRoughness !== undefined ? o.armorRoughness : (isActive ? 0.66 : 0.88),
+      metalness: o.armorMetalness !== undefined ? o.armorMetalness : 0.38
     });
-    // Museum-grade solid dark forged gunmetal steel for the Stahlhelm (DoubleSide safety!)
+    // Museum-grade solid forged steel for the helmet (Stahlhelm or Soviet SSh-40!)
     const matHelmSteel = new THREE.MeshStandardMaterial({
-      map: this._helmSteelTex, color: isActive ? 0xd4dde2 : 0x929aa0,
-      roughness: isActive ? 0.40 : 0.72, metalness: isActive ? 0.64 : 0.44,
+      map: o.helmTex || this._helmSteelTex,
+      color: o.helmColor !== undefined ? o.helmColor : (isActive ? 0xd4dde2 : 0x929aa0),
+      roughness: o.helmRoughness !== undefined ? o.helmRoughness : (isActive ? 0.40 : 0.72),
+      metalness: o.helmMetalness !== undefined ? o.helmMetalness : (isActive ? 0.64 : 0.44),
       side: THREE.DoubleSide
     });
     const matFaceArmor = new THREE.MeshStandardMaterial({
-      map: this._helmSteelTex, color: isActive ? 0xb8c2c8 : 0x80888e,
-      roughness: 0.52, metalness: 0.58
+      map: o.helmTex || this._helmSteelTex,
+      color: o.faceColor !== undefined ? o.faceColor : (isActive ? 0xb8c2c8 : 0x80888e),
+      roughness: 0.54, metalness: 0.56
     });
     const matDark = new THREE.MeshStandardMaterial({ color: 0x171a1e, roughness: 0.74, metalness: 0.56 });
     const matJoint = new THREE.MeshStandardMaterial({ color: 0x2c333a, roughness: 0.52, metalness: 0.76 });
     const matBolt = new THREE.MeshStandardMaterial({ color: 0x626c74, roughness: 0.36, metalness: 0.85 });
     const matPiston = new THREE.MeshStandardMaterial({ color: 0x9aa6b0, roughness: 0.24, metalness: 0.92 });
-    const matStripe = new THREE.MeshStandardMaterial({ color: isActive ? 0xd9e0e6 : 0x8e969c, roughness: 0.62, metalness: 0.16 });
-    const matEmblem = new THREE.MeshBasicMaterial({ map: this._emblemTex, transparent: true, opacity: isActive ? 0.96 : 0.56, side: THREE.DoubleSide });
-    const matStencil = new THREE.MeshBasicMaterial({ map: this._podStencilTex, transparent: true, opacity: isActive ? 0.88 : 0.45, side: THREE.DoubleSide });
+    const matStripe = new THREE.MeshStandardMaterial({
+      color: o.stripeColor !== undefined ? o.stripeColor : (isActive ? 0xd9e0e6 : 0x8e969c),
+      roughness: 0.66, metalness: 0.16
+    });
+    const matEmblem = new THREE.MeshBasicMaterial({
+      map: o.emblemTex || this._emblemTex, transparent: true, opacity: isActive ? 0.96 : 0.56, side: THREE.DoubleSide
+    });
+    const matStencil = new THREE.MeshBasicMaterial({
+      map: o.podStencilTex || this._podStencilTex, transparent: true, opacity: isActive ? 0.88 : 0.45, side: THREE.DoubleSide
+    });
     const matVisor = isActive
-      ? new THREE.MeshBasicMaterial({ color: 0xffa61a })
+      ? new THREE.MeshBasicMaterial({ color: o.visorColor !== undefined ? o.visorColor : 0xffa61a })
       : new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.42, metalness: 0.65 });
     const matVisorHot = isActive
-      ? new THREE.MeshBasicMaterial({ color: 0xffe478 })
+      ? new THREE.MeshBasicMaterial({ color: o.visorHotColor !== undefined ? o.visorHotColor : 0xffe478 })
       : new THREE.MeshStandardMaterial({ color: 0x1b1917, roughness: 0.45, metalness: 0.6 });
     const matReactor = isActive
-      ? new THREE.MeshBasicMaterial({ color: 0xff9214 })
+      ? new THREE.MeshBasicMaterial({ color: o.reactorColor !== undefined ? o.reactorColor : 0xff9214 })
       : new THREE.MeshStandardMaterial({ color: 0x151414, roughness: 0.6 });
     const matBeaconRed = new THREE.MeshBasicMaterial({ color: isActive ? 0xff2a3c : 0x2a1416 });
     const matTubeIn = new THREE.MeshBasicMaterial({ color: 0x07090b });
-    const matWarhead = new THREE.MeshStandardMaterial({ color: 0x4b533b, roughness: 0.55, metalness: 0.45 });
-    const matFlash = new THREE.MeshBasicMaterial({ color: 0xffbe3b, transparent: true, opacity: 0.92 });
+    const matWarhead = new THREE.MeshStandardMaterial({ color: o.warheadColor !== undefined ? o.warheadColor : 0x4b533b, roughness: 0.55, metalness: 0.45 });
+    const matFlash = new THREE.MeshBasicMaterial({ color: o.flashColor !== undefined ? o.flashColor : 0xffbe3b, transparent: true, opacity: 0.92 });
 
     // Helper: Build a detailed concentric mechanical bearing/servo drum (used on shoulders, elbows, knees & ankles!)
     const makeJointDrum = (outerR, width, parent, px, py, pz) => {
@@ -568,24 +581,40 @@ KK.SavannaMechaManager = class SavannaMechaManager {
       cBolt.position.set(sx * 0.44, 0.26, 0.90); headGrp.add(cBolt);
     }
 
-    // WATERTIGHT SCULPTED SOLID GERMAN STAHLHELM SHELL + SIDE AIR-VENT LUGS + LINER RIVETS!
-    const stahlhelm = new THREE.Mesh(this._stahlhelmGeo, matHelmSteel);
+    // WATERTIGHT SCULPTED SOLID HELMET SHELL (M35/M42 Stahlhelm OR Soviet SSh-40!)
+    const stahlhelm = new THREE.Mesh(o.helmGeo || this._stahlhelmGeo, matHelmSteel);
     headGrp.add(stahlhelm);
-    for (const sx of [-1, 1]) {
-      // Classic M35/M42 Stahlhelm side ventilation lug + dark bore hole
-      const ventLug = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.22, 10), matHelmSteel);
-      ventLug.rotation.z = Math.PI / 2;
-      ventLug.position.set(sx * 1.07, 1.04, 0.26); headGrp.add(ventLug);
-      const ventHole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.24, 8), matTubeIn);
-      ventHole.rotation.z = Math.PI / 2;
-      ventHole.position.set(sx * 1.08, 1.04, 0.26); headGrp.add(ventHole);
-      // Side liner rivet stud
-      const rStud = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 6), matBolt);
-      rStud.position.set(sx * 1.09, 0.92, -0.28); headGrp.add(rStud);
+    if (o.isKrasno) {
+      // SSh-40 characteristic low-set 6-rivet liner studs + crisp unclipped brow Red Star!
+      for (const ang of [-2.45, -1.55, -0.78, 0.78, 1.55, 2.45]) {
+        const rStud = new THREE.Mesh(new THREE.SphereGeometry(0.055, 7, 6), matBolt);
+        rStud.position.set(Math.sin(ang) * 1.18, 0.80, Math.cos(ang) * 1.18);
+        headGrp.add(rStud);
+      }
+      if (o.helmStarTex) {
+        const hStarMat = new THREE.MeshBasicMaterial({ map: o.helmStarTex, transparent: true, opacity: 0.96, side: THREE.DoubleSide });
+        const hStar = new THREE.Mesh(new THREE.PlaneGeometry(0.36, 0.36), hStarMat);
+        hStar.position.set(0, 1.38, 1.16);
+        hStar.rotation.x = -0.34;
+        headGrp.add(hStar);
+      }
+    } else {
+      for (const sx of [-1, 1]) {
+        // Classic M35/M42 Stahlhelm side ventilation lug + dark bore hole
+        const ventLug = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.12, 0.22, 10), matHelmSteel);
+        ventLug.rotation.z = Math.PI / 2;
+        ventLug.position.set(sx * 1.07, 1.04, 0.26); headGrp.add(ventLug);
+        const ventHole = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 0.24, 8), matTubeIn);
+        ventHole.rotation.z = Math.PI / 2;
+        ventHole.position.set(sx * 1.08, 1.04, 0.26); headGrp.add(ventHole);
+        // Side liner rivet stud
+        const rStud = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 6), matBolt);
+        rStud.position.set(sx * 1.09, 0.92, -0.28); headGrp.add(rStud);
+      }
+      // Rear liner rivet stud
+      const rearStud = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 6), matBolt);
+      rearStud.position.set(0, 0.88, -1.16); headGrp.add(rearStud);
     }
-    // Rear liner rivet stud
-    const rearStud = new THREE.Mesh(new THREE.SphereGeometry(0.068, 8, 6), matBolt);
-    rearStud.position.set(0, 0.88, -1.16); headGrp.add(rearStud);
 
     // 4. TWIN ARTICULATED 6-TUBE (2x3) SHOULDER ROCKET PODS WITH RECESSED WARHEADS & HYDRAULIC STRUTS!
     const podTips = [];
@@ -803,11 +832,12 @@ KK.SavannaMechaManager = class SavannaMechaManager {
       legs.push({ hip: hipPivot, knee: kneePivot, ankle: anklePivot });
     }
 
-    rig.scale.setScalar(5.2); // ~68 METERS EXTREMELY TALL MUSEUM-GRADE COLOSSUS!
+    const finalScale = o.scale || 5.2;
+    rig.scale.setScalar(finalScale); // 5.2 = ~68m Zolotoy Colossus, 3.2 = ~42m Krasno Division Mecha!
     this.scene.add(root);
     return {
       root, rig, pelvisGrp, torsoGrp, headGrp, arms, legs,
-      podTips, podPivots, podFlashes, strobeMesh, matBeaconRed, isActive, flashTimer: 0
+      podTips, podPivots, podFlashes, strobeMesh, matBeaconRed, matVisor, matVisorHot, isActive, flashTimer: 0
     };
   }
 
