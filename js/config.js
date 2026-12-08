@@ -2380,18 +2380,18 @@ KK.PLANES = {
     desc: "Iconic Soviet 4-jet strategic airlifter! Glazed navigator's nose, T-tail, rear clamshell ramp [U] & cargo hold capable of airlifting cars, delivery trucks & tanks [V] across the Oblast!"
   },
   an225: {
-    id: "an225", name: 'Antonov An-225 "Mriya" (UR-82060)', role: "Super-Heavy 6-Engine Strategic Airlifter — World's Largest Aircraft",
+    id: "an225", name: 'Antonov An-225 "Mriya" (UR-82060)', role: "Super-Heavy 6-Engine Strategic Airlifter — World's Largest Aircraft (1:1 IRL Scale)",
     military: false, cargoTransport: true, rampType: "nose", enginesCount: 6, engineType: "jet", price: 440000,
     maxKmh: 850, cruiseKmh: 780, stallKmh: 155, takeoffKmh: 195, accel: 28,
-    turnRate: 0.60, pitchRate: 0.80, rollRate: 1.05,
+    turnRate: 0.56, pitchRate: 0.76, rollRate: 0.98,
     amphibious: false, retractableGear: true, vtol: false,
-    wingspan: 54.0, length: 51.0, gearHeight: 3.65, passengerSeats: 24,
-    cargoDeckY: -0.61, cargoBayZ: 1.8,
-    fuelCapacity: 48000, fuelBurnPerSec: 4.8, maxHp: 520,
+    wingspan: 88.4, length: 84.0, gearHeight: 4.95, passengerSeats: 24,
+    cargoDeckY: -1.15, cargoBayZ: 4.5,
+    fuelCapacity: 48000, fuelBurnPerSec: 4.8, maxHp: 640,
     bodyColor: "#f8fafc", accentColor: "#0057b7",
     ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 80,
     armor: { front: 24, sideFront: 18, sideRear: 16, rear: 16, roof: 14, belly: 26, turret: 16, label: "Colossal Reinforced Antonov Widebody Airframe (16–26mm)" },
-    desc: "The legendary 6-engine An-225 Mriya! Hinged upward-opening nose visor & cargo ramp [U], iconic twin H-tail, Buran dorsal mounts, 6× D-18T turbofans & cavernous hold for ANY truck or MBT [V]!"
+    desc: "TRUE 1:1 IRL SCALE (88.4m wingspan, 84m length, 43.35m × 6.4m × 4.4m hollow hold)! Hinged nose visor & ramp [U], twin H-tail, 6 individual D-18T turbofans & 4-section modular wings!"
   },
   mi8: {
     id: "mi8", name: 'Mil Mi-8MT "Hip" Utility Helicopter', role: "Soviet Twin-Turbine Heavy Transport Helicopter",
@@ -2420,7 +2420,7 @@ KK.PLANES = {
     aamName: "R-60M AAM", ammoAAM: 4, agmName: "9M114 Shturm ATGM", ammoAGM: 8, flaresMax: 80,
     radarName: "RADUGA-SH FLIR", radarRange: 3800, radarBlindspots: [[110, 250]],
     armor: { front: 32, sideFront: 26, sideRear: 18, rear: 16, roof: 18, belly: 34, turret: 28, label: "Titanium Flying-Tank Armored Tub (18–34mm RHA)" },
-    desc: "The feared Soviet 'Crocodile' Flying Tank! Tandem double-bubble armored cockpit, fixed twin 30mm GSh-30-2K autocannon, 8× Shturm ATGMs, 4× R-60M AAMs, 8 troop seats & 335 km/h gunship speed!"
+    desc: "The feared Soviet 'Crocodile' Flying Tank! Faceted tandem armored cockpit, starboard twin 30mm GSh-30-2K autocannon, 8× Shturm ATGMs, 4× R-60M AAMs, 8 troop seats & 335 km/h gunship speed!"
   },
   uh60_zolotoy: {
     id: "uh60_zolotoy", name: 'UH-60Z "Blackhawk Sovereign" (Zolotoy Task Force)', role: "Western Stealth Metropolitan Tactical Police Gunship",
@@ -2437,9 +2437,25 @@ KK.PLANES = {
     radarName: "ZTF-FLIR/AESA", radarRange: 4600, radarBlindspots: [[130, 230]],
     armor: { front: 26, sideFront: 22, sideRear: 18, rear: 16, roof: 16, belly: 28, turret: 22, label: "Kevlar-Titanium Western Tactical Airframe (18–28mm)" },
     desc: "Flagship Western helicopter of the Zolotoy Metropolitan Task Force! Emerald-obsidian stealth livery, flashing police strobes, canted 20° tail rotor, twin rotary cannons, 8× Hellfires & 10 SWAT seats!"
+  },
+  ka52_dev: {
+    id: "ka52_dev", name: 'Kamov Ka-52M "Alligator" (Silver Directive Dev)', role: "Dev-Exclusive Coaxial Stealth Reconnaissance & Heavy Attack Gunship",
+    military: true, devOnly: true, isHelicopter: true, isCoaxial: true, engineType: "prop", price: 0,
+    maxKmh: 385, cruiseKmh: 315, stallKmh: 0, takeoffKmh: 0, accel: 46,
+    turnRate: 2.15, pitchRate: 1.95, rollRate: 2.45,
+    amphibious: false, retractableGear: true, vtol: true,
+    wingspan: 14.5, length: 16.0, gearHeight: 1.95, passengerSeats: 2,
+    fuelCapacity: 6400, fuelBurnPerSec: 1.8, maxHp: 460,
+    bodyColor: "#141820", accentColor: "#dc2626",
+    cannonName: "30mm Shipunov 2A42 Autocannon", cannonCal: 30, cannonRpm: 900, ammoCannon: 900,
+    ordnanceName: "9K121 Vikhr-M Hyper-ATGM / R-73 AAM", ordnanceType: "missile", ammoOrdnance: 36,
+    aamName: "R-73 Archer AAM", ammoAAM: 12, agmName: "9K121 Vikhr-M ATGM", ammoAGM: 24, flaresMax: 160,
+    radarName: "ARBALET-52 AESA", radarRange: 6800, radarBlindspots: [[155, 205]],
+    armor: { front: 58, sideFront: 46, sideRear: 36, rear: 32, roof: 38, belly: 64, turret: 48, label: "Dev-Grade Ceramic-Titanium Coaxial Armor (32–64mm)" },
+    desc: "Dev-Exclusive Kamov Ka-52M Alligator! True contra-rotating coaxial twin 3-blade rotors (zero tail rotor!), side-by-side armored glass cockpit, starboard 30mm 2A42 autocannon, 24× Vikhr-M ATGMs & 12× R-73 AAMs!"
   }
 };
-KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "an225", "mi8", "mi24", "uh60_zolotoy", "su25", "f15e", "su34", "falke140", "f205e"];
+KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "an225", "mi8", "mi24", "uh60_zolotoy", "ka52_dev", "su25", "f15e", "su34", "falke140", "f205e"];
 
 // ============================================================================
 // v25.5 RANKS (50 TIERS ACROSS 5 ERAS WITH REAL PERKS & CASH BONUSES) & ACHIEVEMENTS

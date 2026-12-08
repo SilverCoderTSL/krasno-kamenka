@@ -453,6 +453,10 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
     wingMeshesL, wingMeshesR, tailMeshes: [tailGrp],
     damageVisuals: {},
     canopyGlassMat: matGlass, canopyBaseOpacity: matGlass.opacity,
+    gunMuzzles: [
+      { x:  1.85, y: fY - 0.18, z: 2.18 },
+      { x: -1.85, y: fY - 0.18, z: 2.18 }
+    ],
     mainRotor, tailRotor, isHelicopter: true
   };
   return root;

@@ -379,9 +379,21 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
     spar.rotation.y = s * 0.33; spar.rotation.z = -s * 0.055;
     internalGroup.add(spar);
   }
-  for (const [ex, ez, mE, mk] of [[14.6, 2.0, mXEng1, "engine1"], [8.2, 4.4, mXEng2, "engine2"], [-8.2, 4.4, mXEng3, "engine3"], [-14.6, 2.0, mXEng4, "engine4"]]) {
+  // 4 Individual Soloviev D-30KP Engine Cores placed at EXACT anhedral-transformed nacelle centers (0.00m offset!)
+  const anhed = 0.055;
+  const engDefsIl = [
+    [ 1, 14.6, -1.35, -1.45, mXEng1, "engine1"],
+    [ 1,  8.2, -1.45,  0.95, mXEng2, "engine2"],
+    [-1,  8.2, -1.45,  0.95, mXEng3, "engine3"],
+    [-1, 14.6, -1.35, -1.45, mXEng4, "engine4"]
+  ];
+  for (const [s, lx, ly, lz, mE, mk] of engDefsIl) {
+    const a = -s * anhed;
+    const wx = (s * lx) * Math.cos(a) - ly * Math.sin(a);
+    const wy = (fY + 2.12) + (s * lx) * Math.sin(a) + ly * Math.cos(a);
+    const wz = 3.45 + lz;
     const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 3.9, 12), mE);
-    ec.rotation.x = Math.PI * 0.5; ec.position.set(ex, fY + 0.55, ez);
+    ec.rotation.x = Math.PI * 0.5; ec.position.set(wx, wy, wz);
     internalGroup.add(ec);
     xrayHotCores.push({ mesh: ec, modKey: mk });
   }

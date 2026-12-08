@@ -597,7 +597,8 @@ KK.PlaneManager = class PlaneManager {
       an225:        { key: "noseVisorHyd",    label: "Nose Visor Hydraulics" },
       mi8:          { key: "vr14Gearbox",     label: "VR-14 Main Gearbox" },
       mi24:         { key: "titaniumTub",     label: "Armored Cockpit Tub" },
-      uh60_zolotoy: { key: "flirPod",         label: "FLIR & Tactical Suite" }
+      uh60_zolotoy: { key: "flirPod",         label: "FLIR & Tactical Suite" },
+      ka52_dev:     { key: "coaxGearbox",     label: "Coaxial Counter-Rotor Hub" }
     };
     const sd = specDefs[planeId] || { key: "avionics", label: "Avionics Core" };
     mods[sd.key] = { hp: 100, max: 100, label: sd.label, isSpecial: true };
@@ -4139,9 +4140,20 @@ KK.PlaneManager = class PlaneManager {
     if (game && game.progression) game.progression.unlock("air_strike");
 
     this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
-    const ox = plane.gx + this._tmpFwd.x * 8.6;
-    const oy = plane.gy + this._tmpFwd.y * 8.6 - 0.4;
-    const oz = plane.gz + this._tmpFwd.z * 8.6;
+    let ox, oy, oz;
+    const ud = plane.mesh && plane.mesh.userData;
+    if (ud && ud.gunMuzzles && ud.gunMuzzles.length > 0) {
+      plane._gunMuzzleIdx = ((plane._gunMuzzleIdx || 0) + 1) % ud.gunMuzzles.length;
+      const mz = ud.gunMuzzles[plane._gunMuzzleIdx];
+      this._tmpV1.set(mz.x, mz.y, mz.z).applyQuaternion(plane.quat);
+      ox = plane.gx + this._tmpV1.x;
+      oy = plane.gy + this._tmpV1.y;
+      oz = plane.gz + this._tmpV1.z;
+    } else {
+      ox = plane.gx + this._tmpFwd.x * 8.6;
+      oy = plane.gy + this._tmpFwd.y * 8.6 - 0.4;
+      oz = plane.gz + this._tmpFwd.z * 8.6;
+    }
     const spread = 0.011;
     const dx = this._tmpFwd.x + (Math.random() - 0.5) * spread;
     const dy = this._tmpFwd.y + (Math.random() - 0.5) * spread;
@@ -5184,6 +5196,7 @@ KK.PlaneManager = class PlaneManager {
         if (ud.mainRotor) {
           const rSpd = (p.fuel > 0 && avgEngFrac > 0.02 ? (8.5 + p.throttle * 26.0 * (0.35 + 0.65 * avgEngFrac)) : 0.45) * stepDt;
           ud.mainRotor.rotation.y += rSpd;
+          if (ud.mainRotorUpper) ud.mainRotorUpper.rotation.y -= rSpd;
         }
         if (ud.tailRotor) {
           const trSpd = (p.fuel > 0 && avgEngFrac > 0.02 && tailFrac > 0.05 ? (18.0 + p.throttle * 38.0 * tailFrac) : 0.4) * stepDt;
