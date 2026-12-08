@@ -416,10 +416,10 @@ Object.assign(KK.World.prototype, {
     // 4. OBLAST INTERCEPTOR & TARGET PATROL AIRCRAFT (Savanna + Mainland + Tropika — Full Advanced Non-Dev Aircraft!)
     const patrolDefs = [
       { id: "patrol_sav_1", callsign: "IRON-RING 01 (F-15E)",      planeId: "f15e",     cx: islSav.cx, cz: islSav.cz, rx: 6200, rz: 5400, alt: 320, angle: 0.2, angSpeed: 0.026, maxHp: 120 },
-      { id: "patrol_sav_2", callsign: "IRON-RING 02 (F-205E)",     planeId: "f205e",    cx: islSav.cx, cz: islSav.cz, rx: 9800, rz: 8200, alt: 430, angle: 3.3, angSpeed: -0.020, maxHp: 140 },
+      { id: "patrol_sav_2", callsign: "IRON-RING 02 (FALKE-140)",  planeId: "falke140", cx: islSav.cx, cz: islSav.cz, rx: 9800, rz: 8200, alt: 430, angle: 3.3, angSpeed: -0.020, maxHp: 135 },
       { id: "patrol_main_1", callsign: "OBLAST PATROL-01 (Su-34)", planeId: "su34",     cx: 1200,      cz: 400,       rx: 2800, rz: 2400, alt: 195, angle: 0.7, angSpeed: 0.036, maxHp: 95 },
       { id: "patrol_main_2", callsign: "NORTH-PATROL 04 (Su-25)",  planeId: "su25",     cx: -1600,     cz: -1200,     rx: 4200, rz: 3600, alt: 265, angle: 2.4, angSpeed: -0.028, maxHp: 130 },
-      { id: "patrol_trop_1", callsign: "GARUDA-01 (FALKE-140)",    planeId: "falke140", cx: 68000,     cz: 68000,     rx: 5200, rz: 4600, alt: 270, angle: 1.1, angSpeed: 0.025, maxHp: 125 }
+      { id: "patrol_trop_1", callsign: "GARUDA-01 (F-15E)",        planeId: "f15e",     cx: 68000,     cz: 68000,     rx: 5200, rz: 4600, alt: 270, angle: 1.1, angSpeed: 0.025, maxHp: 120 }
     ];
     const PM = KK.PlaneManager;
     for (let ji = 0; ji < patrolDefs.length; ji++) {
