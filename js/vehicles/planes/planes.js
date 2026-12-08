@@ -4458,6 +4458,8 @@ KK.PlaneManager = class PlaneManager {
       // Generalized N-engine thrust & lever-arm-weighted asymmetric yaw torque (1, 2, 4, or 6 individual engines!)
       let avgEngFrac = 1.0;
       let engAsymTorque = 0.0;
+      let engLFrac = 1.0;
+      let engRFrac = 1.0;
       if (mods) {
         let engSum = 0, engCnt = 0, asymSum = 0;
         for (const ek in mods) {
@@ -4467,6 +4469,8 @@ KK.PlaneManager = class PlaneManager {
             engSum += ef;
             engCnt++;
             asymSum += ef * (em.side || 0) * (em.arm || 0.6);
+            if ((em.side || 0) >= 0) engLFrac = Math.min(engLFrac, ef);
+            if ((em.side || 0) <= 0) engRFrac = Math.min(engRFrac, ef);
           }
         }
         if (engCnt > 0) {
