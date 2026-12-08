@@ -533,8 +533,8 @@ Object.assign(KK.CryptidManager.prototype, {
     const armL = buildJointedArm(-1), armR = buildJointedArm(1);
     const legL = buildJointedLeg(-1), legR = buildJointedLeg(1);
 
-    // Canonical towering height (~13.8m) so it looms menacingly over the bridge & truck!
-    grp.scale.setScalar(0.78);
+    // Towering ~18.5m giant silhouette (33% taller!) so it looms terrifyingly above the treeline!
+    grp.scale.setScalar(1.04);
     this.scene.add(grp);
     const startX = 3650, startZ = -350;
     return {

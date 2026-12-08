@@ -293,15 +293,15 @@ Object.assign(KK.Game.prototype, {
     }
     this.cameraShake = Math.max(this.cameraShake || 0, 1.05);
 
-    // Position Klaxon Stalker in the northern treeline/riverbank — close enough to rush straight at you!
+    // Position Klaxon Stalker on the HIGH FAR (EAST) RIVERBANK angled front-left — full 18.5m height silhouetted above the trees!
     const sh = this.cryptids && this.cryptids.sirenhead;
     if (sh) {
       sh.introScripted = true;
-      sh.gx = 448;
-      sh.gz = -68;
+      sh.gx = 518;
+      sh.gz = -52;
       sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
-      sh.yaw = Math.atan2(442 - sh.gx, 54 - sh.gz);
-      sh.state = "strike";
+      sh.yaw = Math.atan2(440 - sh.gx, 58 - sh.gz);
+      sh.state = "stalk";
       sh.phase = 0;
     }
 
@@ -324,8 +324,8 @@ Object.assign(KK.Game.prototype, {
 
     this._setBridgeIntroBanner("⚠ ACOUSTIC STALL! ENGINE DEAD — MASH [I] TO CRANK IGNITION!");
     this.showTutorialDialog([
-      "* OH BLYAT—LOOK LEFT!! UP THE RIVER!!",
-      "* THAT'S A KLAXON STALKER CHARGING OUT OF THE TREES! Its siren fried your ignition — MASH [I] LIKE YOUR LIFE DEPENDS ON IT!!"
+      "* OH BLYAT—LOOK FRONT-LEFT ACROSS THE RIVER!!",
+      "* A TOWERING KLAXON STALKER ON THE FAR BANK! Its siren fried your ignition — MASH [I] TO CRANK THE STARTER!!"
     ]);
   },
 
@@ -348,42 +348,34 @@ Object.assign(KK.Game.prototype, {
       this.vehicle.vel.z *= Math.exp(-dt * 2.5);
     }
 
-    // Helper: Klaxon Stalker rushes FAST from the trees down the riverbed, then slows to a terrifying stalk right up beside your car!
-    const advanceStalkerUpClose = () => {
+    // Helper: Klaxon Stalker stalks SLOWLY & IMPOSINGLY along the high far riverbank (never sinking into the river!),
+    // giving pure aura of dread & a clean battle-between-giants view across the ravine!
+    const advanceStalkerFarBank = () => {
       if (!sh) return;
-      const tx = px + 2;
-      const tz = pz - 11.5; // Right beside the north edge of the bridge — towering over your windshield!
+      const tx = 502;
+      const tz = 4; // High dry eastern bank ~65-80m front-left of the stalled truck
       const dx = tx - sh.gx, dz = tz - sh.gz;
       const d = Math.hypot(dx, dz);
-      if (d > 2.2) {
-        if (d > 34) {
-          // Fast predatory sprint from the treeline straight down the river!
-          sh.state = "strike";
-          const spd = 34.0;
-          sh.gx += (dx / d) * Math.min(d, spd * dt);
-          sh.gz += (dz / d) * Math.min(d, spd * dt);
-          sh.phase += dt * 7.2;
-        } else {
-          // Slows down right near the bridge to savor its helpless prey!
-          sh.state = "stalk";
-          const spd = 4.6;
-          sh.gx += (dx / d) * Math.min(d, spd * dt);
-          sh.gz += (dz / d) * Math.min(d, spd * dt);
-          sh.phase += dt * 2.6;
-        }
-        sh.yaw = Math.atan2(px - sh.gx, pz - sh.gz);
+      if (d > 2.5) {
+        sh.state = "stalk";
+        const spd = 4.2; // Slow, heavy, dread-inducing deliberate strides!
+        sh.gx += (dx / d) * Math.min(d, spd * dt);
+        sh.gz += (dz / d) * Math.min(d, spd * dt);
+        sh.phase += dt * 1.9;
       } else {
-        // Towering right over the car, cocking its siren-head!
         sh.state = "confused";
-        sh.yaw = Math.atan2(px - sh.gx, pz - sh.gz);
-        sh.phase += dt * 1.8;
+        sh.phase += dt * 1.2;
       }
+      // Keep its siren-head locked onto the helpless truck on the bridge
+      const aimYaw = Math.atan2(px - sh.gx, pz - sh.gz);
+      let dy = aimYaw - sh.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+      sh.yaw += dy * Math.min(1, dt * 2.5);
       sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
     };
 
     if (bi.phase === "stall") {
-      advanceStalkerUpClose();
-      if (sh && Math.random() < dt * 1.6) this.cameraShake = Math.max(this.cameraShake || 0, 0.25);
+      advanceStalkerFarBank();
+      if (sh && Math.random() < dt * 1.2) this.cameraShake = Math.max(this.cameraShake || 0, 0.22);
 
       if (bi.t >= 4.2) {
         bi.phase = "rush";
@@ -393,17 +385,17 @@ Object.assign(KK.Game.prototype, {
             phase: "rush",
             targetX: 376,
             targetZ: 108,
-            aimX: sh ? sh.gx : px,
-            aimZ: sh ? sh.gz : (pz - 12),
+            aimX: sh ? sh.gx : 506,
+            aimZ: sh ? sh.gz : -18,
             rushSpeed: 40.0,
             arrived: false
           };
         }
-        this._setBridgeIntroBanner("⚠ IT'S RIGHT ON TOP OF YOU! KEEP CRANKING [I] — MECHA INBOUND!");
+        this._setBridgeIntroBanner("⚠ KEEP CRANKING [I] — KRASNO-01 IS SCRAMBLING FROM HQ!");
         if (this.ui) this.ui.toast("📻 DISPATCH: HANG TIGHT! FEEL THE GROUND SHAKING?! KRASNO-01 IS SPRINTING IN FROM HQ!", true);
       }
     } else if (bi.phase === "rush") {
-      advanceStalkerUpClose();
+      advanceStalkerFarBank();
       if (sh && k1 && k1.introState) {
         k1.introState.aimX = sh.gx;
         k1.introState.aimZ = sh.gz;
@@ -415,15 +407,14 @@ Object.assign(KK.Game.prototype, {
         if (k1) {
           k1.introState = {
             phase: "analyze",
-            aimX: sh ? sh.gx : px,
-            aimZ: sh ? sh.gz : (pz - 12)
+            aimX: sh ? sh.gx : 506,
+            aimZ: sh ? sh.gz : -10
           };
         }
-        this._setBridgeIntroBanner("🎯 KRASNO-01 ACQUIRING TARGET LOCK — HOLD ON!!");
+        this._setBridgeIntroBanner("🎯 KRASNO-01 ACQUIRING TARGET LOCK ACROSS THE RAVINE!!");
       }
     } else if (bi.phase === "analyze") {
-      // KRASNO-01 takes a tense beat to lock onto the threat while Klaxon Stalker looms right beside your truck!
-      advanceStalkerUpClose();
+      advanceStalkerFarBank();
       if (sh && k1 && k1.introState) {
         k1.introState.aimX = sh.gx;
         k1.introState.aimZ = sh.gz;
@@ -434,8 +425,8 @@ Object.assign(KK.Game.prototype, {
         if (k1) {
           k1.introState = {
             phase: "salvo",
-            aimX: sh ? sh.gx : px,
-            aimZ: sh ? sh.gz : (pz - 12)
+            aimX: sh ? sh.gx : 506,
+            aimZ: sh ? sh.gz : -10
           };
         }
         this._setBridgeIntroBanner("🚀 KRASNO-01 'CHASOVOY' LOCKED ON — FIRING GRAD SALVO!");
@@ -443,32 +434,33 @@ Object.assign(KK.Game.prototype, {
     } else if (bi.phase === "salvo") {
       if (k1 && !bi.salvoFired && bi.t >= 0.20) {
         bi.salvoFired = true;
-        const ax = sh ? sh.gx : px;
-        const ay = sh ? (sh.gy + 6.8) : 12;
-        const az = sh ? sh.gz : (pz - 12);
+        const ax = sh ? sh.gx : 506;
+        const ay = sh ? (sh.gy + 9.2) : 16;
+        const az = sh ? sh.gz : -10;
         if (this.savannaMechas && this.savannaMechas._fireKrasnoGradVolley) {
           this.savannaMechas._fireKrasnoGradVolley(k1, ax, ay, az, this.audio, this.particles, 8, sh);
         }
         this.cameraShake = Math.max(this.cameraShake || 0, 0.95);
       }
       if (sh) {
-        if (bi.t >= 0.55 && !bi.recoilTriggered) {
+        if (bi.t >= 0.65 && !bi.recoilTriggered) {
           bi.recoilTriggered = true;
           sh.state = "recoil";
           if (this.audio && this.audio.playCryptidSound) this.audio.playCryptidSound("sirenhead");
         }
-        if (bi.t >= 0.55 && bi.t < 1.65) {
-          // Staggers backward under the barrage of explosions!
-          sh.gz -= 9.0 * dt;
+        if (bi.t >= 0.65 && bi.t < 1.75) {
+          // Staggers backward into the northern treeline under the rocket barrage!
+          sh.gx += 5.5 * dt;
+          sh.gz -= 8.0 * dt;
         }
-        if (bi.t >= 1.65) {
+        if (bi.t >= 1.75) {
           sh.state = "flee";
-          sh.yaw = Math.atan2(12, -100);
-          sh.gx += 4.5 * dt;
-          sh.gz -= 36.0 * dt;
+          sh.yaw = Math.atan2(35, -100);
+          sh.gx += 10.5 * dt;
+          sh.gz -= 28.0 * dt;
         }
         sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
-        sh.phase += dt * 6.2;
+        sh.phase += dt * 3.8;
       }
       if (bi.t >= 3.0) {
         bi.phase = "wave";

@@ -1040,31 +1040,43 @@ Object.assign(KK.CryptidManager.prototype, {
         }
       }
 
-      // Helper for grounded bipedal stride (bend knee on swing-recovery, straighten on stance, counter-twist torso!)
+      // Revamped grounded, heavy, eerie giant-biped gait (no goofy scissor-legs or flailing arms!)
       const applyBipedGait = (hipAmp, kneeAmp, leanFwd, bobAmp, armStyle) => {
         const sL = Math.sin(ph), sR = Math.sin(ph + Math.PI);
         const cL = Math.cos(ph), cR = Math.cos(ph + Math.PI);
-        sh.bodyPivot.position.y = 8.15 - Math.abs(sL) * bobAmp;
-        sh.bodyPivot.rotation.z = sL * 0.065;
-        sh.torsoPivot.rotation.x = leanFwd + Math.sin(ph * 2) * 0.03;
-        sh.torsoPivot.rotation.y = -sL * 0.16;
-        sh.legL.hip.rotation.x = -sL * hipAmp - leanFwd * 0.25;
-        sh.legL.knee.rotation.x = Math.max(0.06, cL * kneeAmp);
-        if (sh.legL.ankle) sh.legL.ankle.rotation.x = -sh.legL.hip.rotation.x * 0.45 - sh.legL.knee.rotation.x * 0.5;
-        sh.legR.hip.rotation.x = -sR * hipAmp - leanFwd * 0.25;
-        sh.legR.knee.rotation.x = Math.max(0.06, cR * kneeAmp);
-        if (sh.legR.ankle) sh.legR.ankle.rotation.x = -sh.legR.hip.rotation.x * 0.45 - sh.legR.knee.rotation.x * 0.5;
+        // Subtle weighted vertical drop on footstrike & restrained hip shift
+        sh.bodyPivot.position.y = 8.28 - Math.pow(Math.abs(sL), 1.4) * bobAmp;
+        sh.bodyPivot.rotation.z = sL * 0.028;
+        sh.torsoPivot.rotation.x = leanFwd + Math.sin(ph * 2) * 0.018;
+        sh.torsoPivot.rotation.y = -sL * 0.085;
+        sh.torsoPivot.rotation.z = -sL * 0.022;
 
-        if (armStyle === "limp") {
-          sh.armL.shoulder.rotation.x = -leanFwd * 0.7 + sL * 0.14;
-          sh.armL.elbow.rotation.x = -0.10 - Math.max(0, -sL) * 0.14;
-          sh.armR.shoulder.rotation.x = -leanFwd * 0.7 + sR * 0.14;
-          sh.armR.elbow.rotation.x = -0.10 - Math.max(0, -sR) * 0.14;
+        // Weighted stride: smooth knee flexion during swing recovery, planted straight-ish stance leg
+        const swingL = Math.max(0, cL);
+        const swingR = Math.max(0, cR);
+        sh.legL.hip.rotation.x = -sL * hipAmp - leanFwd * 0.18;
+        sh.legL.knee.rotation.x = 0.08 + swingL * swingL * kneeAmp;
+        if (sh.legL.ankle) sh.legL.ankle.rotation.x = -sh.legL.hip.rotation.x * 0.55 - sh.legL.knee.rotation.x * 0.55;
+        sh.legR.hip.rotation.x = -sR * hipAmp - leanFwd * 0.18;
+        sh.legR.knee.rotation.x = 0.08 + swingR * swingR * kneeAmp;
+        if (sh.legR.ankle) sh.legR.ankle.rotation.x = -sh.legR.hip.rotation.x * 0.55 - sh.legR.knee.rotation.x * 0.55;
+
+        // Heavy, dead-weight hanging arms with subtle eerie pendulum drag (never goofy jogging arms!)
+        if (armStyle === "stalk") {
+          sh.armL.shoulder.rotation.x = -leanFwd * 0.85 + sL * 0.09;
+          sh.armL.shoulder.rotation.z = 0.10;
+          sh.armL.elbow.rotation.x = -0.14 - Math.max(0, -sL) * 0.08;
+          sh.armR.shoulder.rotation.x = -leanFwd * 0.85 + sR * 0.09;
+          sh.armR.shoulder.rotation.z = -0.10;
+          sh.armR.elbow.rotation.x = -0.14 - Math.max(0, -sR) * 0.08;
         } else {
-          sh.armL.shoulder.rotation.x = -0.68 + sL * 0.52;
-          sh.armL.elbow.rotation.x = -0.32 - Math.max(0, -sL) * 0.48;
-          sh.armR.shoulder.rotation.x = -0.68 + sR * 0.52;
-          sh.armR.elbow.rotation.x = -0.32 - Math.max(0, -sR) * 0.48;
+          // Heavy predatory forward-reaching stride when sprinting/fleeing
+          sh.armL.shoulder.rotation.x = -0.34 + sL * 0.24;
+          sh.armL.shoulder.rotation.z = 0.14;
+          sh.armL.elbow.rotation.x = -0.26 - Math.max(0, -sL) * 0.20;
+          sh.armR.shoulder.rotation.x = -0.34 + sR * 0.24;
+          sh.armR.shoulder.rotation.z = -0.14;
+          sh.armR.elbow.rotation.x = -0.26 - Math.max(0, -sR) * 0.20;
         }
       };
 
@@ -1074,45 +1086,47 @@ Object.assign(KK.CryptidManager.prototype, {
         sh.bodyPivot.rotation.z = 0;
         sh.torsoPivot.rotation.x = 0.02;
         sh.torsoPivot.rotation.y = 0;
+        sh.torsoPivot.rotation.z = 0;
         sh.headPivot.rotation.y = 0;
         sh.legL.hip.rotation.x = 0; sh.legL.knee.rotation.x = 0.02;
         sh.legR.hip.rotation.x = 0; sh.legR.knee.rotation.x = 0.02;
         if (sh.legL.ankle) sh.legL.ankle.rotation.x = 0;
         if (sh.legR.ankle) sh.legR.ankle.rotation.x = 0;
-        sh.armL.shoulder.rotation.x = 0; sh.armL.elbow.rotation.x = -0.04;
-        sh.armR.shoulder.rotation.x = 0; sh.armR.elbow.rotation.x = -0.04;
+        sh.armL.shoulder.rotation.x = 0; sh.armL.shoulder.rotation.z = 0; sh.armL.elbow.rotation.x = -0.04;
+        sh.armR.shoulder.rotation.x = 0; sh.armR.shoulder.rotation.z = 0; sh.armR.elbow.rotation.x = -0.04;
       } else if (sh.state === "recoil") {
-        sh.bodyPivot.position.y = 7.9 + Math.sin(ph * 2.0) * 0.20;
-        sh.bodyPivot.rotation.z = Math.sin(ph * 2.5) * 0.10;
-        sh.torsoPivot.rotation.x = -0.32 + Math.sin(ph * 2.8) * 0.12;
-        sh.torsoPivot.rotation.y = Math.sin(ph * 3.0) * 0.18;
+        sh.bodyPivot.position.y = 7.9 + Math.sin(ph * 2.0) * 0.16;
+        sh.bodyPivot.rotation.z = Math.sin(ph * 2.5) * 0.08;
+        sh.torsoPivot.rotation.x = -0.30 + Math.sin(ph * 2.8) * 0.10;
+        sh.torsoPivot.rotation.y = Math.sin(ph * 3.0) * 0.16;
         sh.headPivot.rotation.y = Math.sin(ph * 4.2) * 0.35;
-        sh.armL.shoulder.rotation.x = -2.10; sh.armL.elbow.rotation.x = -1.25;
-        sh.armR.shoulder.rotation.x = -2.10; sh.armR.elbow.rotation.x = -1.25;
-        sh.legL.hip.rotation.x = -0.22; sh.legL.knee.rotation.x = 0.25;
-        sh.legR.hip.rotation.x =  0.22; sh.legR.knee.rotation.x = 0.25;
+        sh.armL.shoulder.rotation.x = -1.75; sh.armL.shoulder.rotation.z = 0.28; sh.armL.elbow.rotation.x = -1.05;
+        sh.armR.shoulder.rotation.x = -1.75; sh.armR.shoulder.rotation.z = -0.28; sh.armR.elbow.rotation.x = -1.05;
+        sh.legL.hip.rotation.x = -0.18; sh.legL.knee.rotation.x = 0.24;
+        sh.legR.hip.rotation.x =  0.18; sh.legR.knee.rotation.x = 0.24;
       } else if (sh.state === "victory") {
         // Towering triumph broadcast over the wreck
-        sh.bodyPivot.position.y = 8.35 + Math.sin(ph * 1.5) * 0.08;
+        sh.bodyPivot.position.y = 8.35 + Math.sin(ph * 1.5) * 0.06;
         sh.bodyPivot.rotation.z = 0;
-        sh.torsoPivot.rotation.x = -0.18 + Math.sin(ph * 2.0) * 0.06;
-        sh.torsoPivot.rotation.y = Math.sin(ph * 1.2) * 0.25;
-        sh.headPivot.rotation.y = Math.sin(ph * 1.8) * 0.55;
-        sh.legL.hip.rotation.x = 0.08; sh.legL.knee.rotation.x = 0.10;
-        sh.legR.hip.rotation.x = -0.08; sh.legR.knee.rotation.x = 0.10;
-        sh.armL.shoulder.rotation.x = -0.35; sh.armL.elbow.rotation.x = -0.20;
-        sh.armR.shoulder.rotation.x = -0.35; sh.armR.elbow.rotation.x = -0.20;
+        sh.torsoPivot.rotation.x = -0.16 + Math.sin(ph * 2.0) * 0.05;
+        sh.torsoPivot.rotation.y = Math.sin(ph * 1.2) * 0.22;
+        sh.headPivot.rotation.y = Math.sin(ph * 1.8) * 0.50;
+        sh.legL.hip.rotation.x = 0.06; sh.legL.knee.rotation.x = 0.08;
+        sh.legR.hip.rotation.x = -0.06; sh.legR.knee.rotation.x = 0.08;
+        sh.armL.shoulder.rotation.x = -0.28; sh.armL.shoulder.rotation.z = 0.18; sh.armL.elbow.rotation.x = -0.18;
+        sh.armR.shoulder.rotation.x = -0.28; sh.armR.shoulder.rotation.z = -0.18; sh.armR.elbow.rotation.x = -0.18;
       } else if (sh.state === "confused") {
         // Slow wary searching prowl + sweeping siren-head scan
-        applyBipedGait(0.32, 0.45, 0.22, 0.14, "limp");
-        sh.headPivot.rotation.y = Math.sin(ph * 1.35) * 0.72;
+        applyBipedGait(0.24, 0.32, 0.16, 0.10, "stalk");
+        sh.headPivot.rotation.y = Math.sin(ph * 1.1) * 0.58;
       } else if (sh.state === "patrol" || sh.state === "stalk") {
-        applyBipedGait(0.46, 0.58, sh.state === "stalk" ? 0.28 : 0.14, 0.22, "limp");
-        sh.headPivot.rotation.y = Math.sin(ph * 0.6) * 0.24;
+        // Slow, heavy, imposing predatory stalk — eerie weighted gait!
+        applyBipedGait(0.32, 0.42, sh.state === "stalk" ? 0.20 : 0.12, 0.14, "stalk");
+        sh.headPivot.rotation.y = Math.sin(ph * 0.55) * 0.22;
       } else {
-        // Heavy predatory loping sprint (long strides, hunched forward, reaching claws!)
-        applyBipedGait(0.76, 0.92, 0.36, 0.36, "lunge");
-        sh.headPivot.rotation.y = Math.sin(ph * 0.8) * 0.10;
+        // Heavy, grounded predatory pursuit/retreat stride (controlled, imposing, never goofy!)
+        applyBipedGait(0.46, 0.56, 0.26, 0.22, "stride");
+        sh.headPivot.rotation.y = Math.sin(ph * 0.65) * 0.08;
       }
       // Emit dramatic river water splashes when Klaxon Stalker wades through rivers!
       if (particles && sh.state !== "camouflage" && sh.state !== "dormant") {
