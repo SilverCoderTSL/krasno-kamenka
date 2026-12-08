@@ -818,9 +818,9 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         }
         this._provokeYamato(
           attackerX, attackerZ, attackerPeerId, audio, ui,
-          "⚠ YOU FIRED ON THE PHANTOM YAMATO!! GENERAL QUARTERS — 460mm TURRETS SLEWING (3 SALVOS INCOMING)!!"
+          "⚠ YOU FIRED ON THE PHANTOM DREADNOUGHT!! GENERAL QUARTERS — 460mm TURRETS SLEWING (3 SALVOS INCOMING)!!"
         );
-        return { hit: true, name: "Phantom Yamato" };
+        return { hit: true, name: "Phantom Dreadnought" };
       }
     }
 
@@ -1068,7 +1068,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         if (ym.provokeTimer >= 5.5) {
           this._provokeYamato(
             closestP.x, closestP.z, closestP.peerId, audio, ui,
-            "⚠ YOU LINGERED TOO CLOSE TO THE PHANTOM YAMATO!! ITS 460mm TURRETS LOCK ON — 3 SALVOS INCOMING!!"
+            "⚠ YOU LINGERED TOO CLOSE TO THE PHANTOM DREADNOUGHT!! ITS 460mm TURRETS LOCK ON — 3 SALVOS INCOMING!!"
           );
         }
       } else {
@@ -1448,7 +1448,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
             if (ym.provokeTimer >= 5.5) {
               this._provokeYamato(
                 ab.gx, ab.gz, "__local__", audio, ui,
-                "⚠ RAMMING THE PHANTOM YAMATO AWAKENED ITS WRATH!! 460mm BROADSIDE INCOMING!!"
+                "⚠ RAMMING THE PHANTOM DREADNOUGHT AWAKENED ITS WRATH!! 460mm BROADSIDE INCOMING!!"
               );
             } else if (ui) {
 
@@ -1777,7 +1777,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       if (ym.state === "retaliating" && dYm < 950) {
         targetDread = Math.max(targetDread, 0.94);
         considerWarn(3, {
-          title: "PHANTOM YAMATO — 460mm SALVO INCOMING",
+          title: "PHANTOM DREADNOUGHT — 460mm SALVO INCOMING",
           detail: `${Math.round(dYm)}m • ${ym.salvosLeft} salvo${ym.salvosLeft === 1 ? "" : "s"} remaining • EVADE!`,
           severity: "critical", kind: "yamato"
         });
@@ -1792,7 +1792,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
           });
         } else {
           considerWarn(1, {
-            title: "RADAR CONTACT: PHANTOM YAMATO",
+            title: "RADAR CONTACT: PHANTOM DREADNOUGHT",
             detail: `${Math.round(dYm)}m • 263m battleship drifting in mist — DO NOT FIRE`,
             severity: "omen", kind: "yamato"
           });

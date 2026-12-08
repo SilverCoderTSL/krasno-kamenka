@@ -118,12 +118,12 @@ Object.assign(KK.CryptidManager.prototype, {
       heardDist = Math.hypot(bumpedTarget.x - sh.gx, bumpedTarget.z - sh.gz);
     }
 
-    // Strict hunting-ground separation: Siren Head stays in Taiga SOUTH of z = -5200 (never overlaps Godzilla's z < -8200 peaks!)
+    // Strict hunting-ground separation: Klaxon Stalker stays in Taiga SOUTH of z = -5200 (never overlaps Godzilla's z < -8200 peaks!)
     const shLandCheck = (nx, nz) => nz > -5200 && !this._inSanctuary(nx, nz, 40) && this.world.getBiomeWeights(nx, nz).taiga > 0.24;
     const dShToGz = Math.hypot(sh.gx - this.godzilla.gx, sh.gz - this.godzilla.gz);
 
     if (dShToGz < 560) {
-      // APEX PREDATOR HIERARCHY: Siren Head panics and bolts away from Godzilla!
+      // APEX PREDATOR HIERARCHY: Klaxon Stalker panics and bolts away from Godzilla!
       sh.state = "flee";
       sh.fleeTimer = Math.max(sh.fleeTimer || 0, 14.0);
       sh.disengageTimer = Math.max(sh.disengageTimer || 0, 14.0);
@@ -1126,7 +1126,7 @@ Object.assign(KK.CryptidManager.prototype, {
           this.cameraShakeOut = Math.max(this.cameraShakeOut, 0.96);
           this.empTrigger = { dur: 3.4, kind: "sonic" };
           vehicle.applyExternalImpulse((Math.random() - 0.5) * 6.0, 1.4, (Math.random() - 0.5) * 6.0, (Math.random() > 0.5 ? 1 : -1) * 2.4);
-          if (ui) ui.toast("📢 HULL RESONANCE! Siren Head's scream rattled your 140A4 optics & aim!", true);
+          if (ui) ui.toast("📢 HULL RESONANCE! Klaxon Stalker's scream rattled your 140A4 optics & aim!", true);
         } else {
           const sShake = hasAcousticJam ? 0.52 : 1.18;
           const sDur = hasEmpShield ? 2.2 : (hasAcousticJam ? 3.2 : 6.0);
@@ -1755,8 +1755,8 @@ Object.assign(KK.CryptidManager.prototype, {
             ap.pitchRate = (ap.pitchRate || 0) + (Math.random() - 0.4) * 1.4;
             if (particles) particles.emitCrashBurst(px, py, pz, 1.8, "rock", weatherSys ? weatherSys.weather : "clear");
             if (audio) audio.playImpact(0.95);
-            if (ui) ui.toast(`☢ GODZILLA ATOMIC BREATH HIT! Airframe ${Math.round(ap.hp)}% — Evade & pop flares [B]!`, true);
-            if (ap.hp <= 0) this.planeCrashReason = "GODZILLA ATOMIC BREATH";
+            if (ui) ui.toast(`☢ KAMEN-KAIJU PLASMA BREATH HIT! Airframe ${Math.round(ap.hp)}% — Evade & pop flares [B]!`, true);
+            if (ap.hp <= 0) this.planeCrashReason = "KAMEN-KAIJU PLASMA BREATH";
           }
         } else {
           // SIGNATURE THERMAL MELTDOWN ATOMIC BREATH (Superheats coolant/EGT + Radiation EMP — grounded push!)
@@ -1812,7 +1812,7 @@ Object.assign(KK.CryptidManager.prototype, {
           if (ap && dGz < 145 && (py - gz.gy) < 120) {
             this.cameraShakeOut = Math.max(this.cameraShakeOut, 0.92);
             ap.rollRate = (ap.rollRate || 0) + (Math.random() > 0.5 ? 1 : -1) * 1.9;
-            if (ui) ui.toast("☢ KAIJU ROAR SHOCKWAVE! Severe turbulence near Godzilla!", true);
+            if (ui) ui.toast("☢ KAIJU ROAR SHOCKWAVE! Severe turbulence near Kamen-Kaiju!", true);
           }
         } else {
           audio.playStagedCue("godzilla_hum", 0.35 + prox * 0.5);
@@ -1821,7 +1821,7 @@ Object.assign(KK.CryptidManager.prototype, {
       }
       if (ap && gz.state === "beam_charge" && gz._airWarnCd !== true) {
         gz._airWarnCd = true;
-        if (ui) ui.toast("⚠ KAIJU ATOMIC BEAM LOCKED ON AIRCRAFT! Pull high-G evasive turn!", true);
+        if (ui) ui.toast("⚠ KAIJU PLASMA BEAM LOCKED ON AIRCRAFT! Pull high-G evasive turn!", true);
       } else if (gz.state !== "beam_charge") {
         gz._airWarnCd = false;
       }
@@ -1839,8 +1839,8 @@ Object.assign(KK.CryptidManager.prototype, {
         ap.vz = (ap.vz || 0) + Math.cos(sAng) * 34;
         ap.rollRate = (ap.rollRate || 0) + (Math.random() > 0.5 ? 1 : -1) * 3.8;
         if (particles) particles.emitCrashBurst(px, py, pz, 2.2, "rock", weatherSys ? weatherSys.weather : "clear");
-        if (ui) ui.toast(`🦖 GODZILLA SWATTED YOUR AIRCRAFT! Hull ${Math.round(ap.hp)}% — Pull UP!`, true);
-        if (ap.hp <= 0) this.planeCrashReason = "GODZILLA KAIJU SWAT";
+        if (ui) ui.toast(`🦖 KAMEN-KAIJU SWATTED YOUR AIRCRAFT! Hull ${Math.round(ap.hp)}% — Pull UP!`, true);
+        if (ap.hp <= 0) this.planeCrashReason = "KAMEN-KAIJU AERIAL SWAT";
       }
 
       const kaijuFling = isP140 ? 0.55 : (hasKontakt5 ? 0.65 : 1.0);
@@ -1870,7 +1870,7 @@ Object.assign(KK.CryptidManager.prototype, {
         );
         vehicle.coolantTemp = Math.min(132, (vehicle.coolantTemp || 85) + 24 * empScale);
         vehicle.vState.health.body = Math.max(5, vehicle.vState.health.body - Math.round(24 * k5Dmg));
-        if (ui) ui.toast("☢ GODZILLA NUCLEAR PULSE! Engine stalled & thermal spike!", true);
+        if (ui) ui.toast("☢ KAMEN-KAIJU NUCLEAR PULSE! Engine stalled & thermal spike!", true);
         particles.emitFrostOrSand(px, py + 1.5, pz, true, 28);
       }
 

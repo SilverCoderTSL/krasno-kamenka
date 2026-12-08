@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v30.5";
-KK.VERSION_FULL = "v30.5 ONLINE";
+KK.VERSION = "v30.6";
+KK.VERSION_FULL = "v30.6 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -564,7 +564,7 @@ KK.BAD_ROAD_ZONES = [
 // ============================================================================
 KK.FAT_APE_FARM = {
   id: "fat_apes_farm",
-  name: "Fat Ape's Farm (Diddly Squat Oblast)",
+  name: "Fat Ape's Farm (Mud-Plot Oblast)",
   x: -1150,
   z: 1450,
   radius: 175,       // Safe sanctuary perimeter — NO cryptid or tornado can enter!

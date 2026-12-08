@@ -1,10 +1,10 @@
 // ============================================================================
-// RACETRACK MODULE: Zolotoy Nordschleife (20.8 km Savanna "Green Hell")
+// RACETRACK MODULE: Zolotoy Nord-Ring (20.8 km Savanna Gauntlet)
 // Full-Scale 20,832m 3D Elevation Profile: [lx, lz, dy]
 // ============================================================================
 KK.TrackRegistry.register({
   id: "zolotoy_nordschleife",
-  name: "Zolotoy Nordschleife (20.8 km Savanna Ring)",
+  name: "Zolotoy Nord-Ring (20.8 km Savanna Loop)",
   shortTitle: "ZOLOTOY RING",
   cx: -74400,
   cz: 54000,

@@ -125,17 +125,17 @@ KK.TrackRegistry.register({
   // Full Silverstone Complex Auxiliary Tracks (driveable free-roam / trackdays; NOT timed on leaderboard)
   auxTracks: [
     // 1. Wide Branching Pit Lane (branches off Woodcote exit, runs through the Pit Stop apron, rejoins before Copse!)
-    { name: "Silverstone Pit Lane", closed: false, width: 18, waypoints: [[-698, 178], [-680, 118], [-686, 48], [-699, -78], [-713, -206], [-724, -278], [-757, -338]] },
+    { name: "Zolotoy Pit Lane", closed: false, width: 18, waypoints: [[-698, 178], [-680, 118], [-686, 48], [-699, -78], [-713, -206], [-724, -278], [-757, -338]] },
     // 2. National Circuit Cut-Through (Maggotts -> Wellington Straight, forms 2.64 km National Circuit)
     { name: "National Circuit Link", closed: false, width: 18, waypoints: [[-220, -547], [-192, -489], [-188, -409]] },
     // 3. International Circuit Cut-Through (The Loop -> Hangar Straight, forms 2.98 km International Circuit)
     { name: "International Circuit Link", closed: false, width: 18, waypoints: [[-28, -373], [14, -431], [49, -476], [98, -462]] },
     // 4. Historic Bridge & Priory Link (classic Abbey -> Bridge -> Priory -> Brooklands bypass)
     { name: "Historic Bridge & Priory Link", closed: false, width: 16, waypoints: [[-3, 94], [-10, 205], [-64, 295], [-169, 319], [-274, 310], [-356, 234], [-422, 158], [-495, 145], [-555, 176]] },
-    // 5. Stowe Inner Circuit (1.74 km infield handling & trackday circuit inside Hangar/Stowe/Vale)
-    { name: "Stowe Inner Circuit", closed: true, width: 14, waypoints: [[80, -168], [206, -65], [363, 11], [429, 83], [377, 225], [290, 252], [255, 145], [202, 114], [162, 47], [77, -56], [46, -132]] },
+    // 5. Zolotoy Infield Circuit (1.74 km infield handling & trackday circuit inside Hangar/Stowe/Vale)
+    { name: "Zolotoy Infield Circuit", closed: true, width: 14, waypoints: [[80, -168], [206, -65], [363, 11], [429, 83], [377, 225], [290, 252], [255, 145], [202, 114], [162, 47], [77, -56], [46, -132]] },
     // 6. North-East Handling & Rallycross Circuit (outside Becketts / Hangar Straight)
     { name: "NE Handling Circuit", closed: true, width: 14, waypoints: [[162, -688], [267, -703], [339, -627], [391, -502], [429, -426], [366, -386], [279, -404], [216, -480], [178, -569], [145, -641]] }
   ],
-  desc: "1:1 Scale 5.89 km Silverstone GP Complex — classic Western Start/Finish straight with wide branching tarmac Pit Stop, lush British green turf, anti-cheat timed GP Circuit + full auxiliary track network!"
+  desc: "1:1 Scale 5.89 km Zolotoy GP Complex — classic Western Start/Finish straight with wide branching tarmac Pit Stop, lush British green turf, anti-cheat timed GP Circuit + full auxiliary track network!"
 });

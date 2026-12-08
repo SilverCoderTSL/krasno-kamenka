@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v30.5 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v30.6 ONLINE — Open-World Sandbox
 
 A massive 200 km × 200 km browser-based open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox built with Three.js. Set across the Siberian frontier and a 10-island geopolitical archipelago, with zero-dependency WebSocket-over-TLS online multiplayer.
 
@@ -29,7 +29,10 @@ npx serve .
 
 ---
 
-## What's New in v30.5 ONLINE
+## What's New in v30.6 ONLINE
+
+### 0. Original In-Universe Branding & IP Clean-Room Pass (`js/config/*`, `js/tracks/*`, `js/cryptids/*`, `js/ocean_cryptids.js`)
+- Replaced all real-world car trims (`NISMO` → `TRAMO`, `STI` → `STR`, `Type-R/VTEC` → `Spec-R/V-CAM`, etc.), 11 aftermarket rim brands, engine codes, circuit trademarks (`Zolotoy Nord-Ring`, `Zolotoy GP Complex`), aircraft & firearm designations, `Aramid` armor/tires, and cryptids (`Kamen-Kaiju`, `Klaxon Stalker`, `Phantom Dreadnought`) with 100% original in-universe lore names while preserving full save compatibility.
 
 ### 1. Synergistic Dynamic Weather & Fixed-Altitude Clouds (`js/weather.js`, `js/audio/audio_world_and_sfx.js`, `js/audio/audio_engines.js`)
 - **Auto-Evolving Weather Fronts:** Weather evolves naturally every **3.5–6.5 minutes** (`Clear ↔ Overcast ↔ Rain ↔ Storm`, plus `Fog` & `Snow`), synced by the Room Host and toggleable in `[O] World & Weather`.
@@ -49,8 +52,8 @@ npx serve .
 
 ## Previous Milestones (v22.0 – v30.3)
 
-- **v29.1 – v30.3 ONLINE — Modular World & Avatar Builders, Realistic Part Failures & Racetrack Polish (`js/world/*`, `js/tracks/*`, `js/physics.js`):** Split world generation into 10 modular `js/world/*` files, added realistic part failure physics (brakes, drivetrain, steering, engine, suspension, hubs, tires), open-bay hangars, real 3D AI patrol jets (`F-15E`, `Su-34`, `Su-25`, `Falke-140`), personal Start Circle racing with 2× off-track penalty, directional vehicle damage, and 320 km/h Zolotoy Police AI.
-- **v28.0 ONLINE — Godzilla Kaiju Boss, Zolotoy Mega-City & ZIA Mega-Airport (`js/cryptids.js`, `js/zolotoy_city.js`, `js/zolotoy_airport.js`, `js/start_menu.js`):** Multi-joint articulated Godzilla boss (Atomic Breath, Nuclear Pulse, Tail Sweep), 3.36 × 3.36 km Zolotoy Mega-City & dual-runway Zolotoy International Mega-Airport, tiered armored collision physics, mechanical foley soundscape, and full-bleed 3D Showroom Start Menu.
+- **v29.1 – v30.3 ONLINE — Modular World & Avatar Builders, Realistic Part Failures & Racetrack Polish (`js/world/*`, `js/tracks/*`, `js/physics.js`):** Split world generation into 10 modular `js/world/*` files, added realistic part failure physics (brakes, drivetrain, steering, engine, suspension, hubs, tires), open-bay hangars, real 3D AI patrol jets (`Z-15E`, `K-34`, `K-25`, `Falke-140`), personal Start Circle racing with 2× off-track penalty, directional vehicle damage, and 320 km/h Zolotoy Police AI.
+- **v28.0 ONLINE — Kamen-Kaiju Boss, Zolotoy Mega-City & ZIA Mega-Airport (`js/cryptids.js`, `js/zolotoy_city.js`, `js/zolotoy_airport.js`, `js/start_menu.js`):** Multi-joint articulated Kamen-Kaiju boss (Plasma Breath, Nuclear Pulse, Tail Sweep), 3.36 × 3.36 km Zolotoy Mega-City & dual-runway Zolotoy International Mega-Airport, tiered armored collision physics, mechanical foley soundscape, and full-bleed 3D Showroom Start Menu.
 - **50-Tier Progression & Garage Overhaul (`js/config.js`, `js/progression.js`, `js/garage_blueprint.js`, `css/style.css`):** Expanded progression to 50 ranks across 5 eras with real perks and cash bonuses, 42 tracked achievements, and a persistent garage service strip with quick-part pills.
 - **Enterable Interiors, Motels & Settlement Detail Pass (`js/settlements.js`, `js/core/*`):** Cached procedural architectural textures (0 external assets), enterable roadside motels (\$70/night sleep to 06:30 dawn with multiplayer sync), revamped log cabins & AZS gas stations, solid on-foot building wall collision, collision-free town ring layouts, flat level mountain roads, and terrain-conforming fences.
 - **Articulated 3D Trailers, Hi-Fi Procedural Radio & Armor/PvP (`js/trailer.js`, `js/audio.js`, `js/config.js`):** Full 3D articulated trailer physics, dedicated hi-fi radio music bus with ~95-second evolving procedural stations, 6-tier body armor for fortress raids, and shooter-confirmed zero-phantom-hit PvP registration.
@@ -61,8 +64,8 @@ npx serve .
 <summary><strong>Archive: Earlier Milestones (v16.5 – v21.1)</strong></summary>
 
 ### v21.1 ONLINE
-- **Aviation Overhaul (`js/planes.js`):** 7+ detailed aircraft (including Su-34 Fullback & Falke-140 VTOL), unrestricted 6-DOF quaternion flight, high-G speed bleed & wingtip condensation, fuel simulation with dead-stick glide, spring-damper landing gear, 5-flare salvos, tracking radar & AAM/AGM missiles, and Godzilla anti-air encounters.
-- **On-Foot Firearms, Parachutes & Oblast Pursuit Chases (`js/main.js`, `js/vehicle_builder.js`, `js/town_npcs.js`):** Mid-air parachute ejection, 7 articulated right-handed firearms with barrel-line ballistics, Village Gun Shops & Armories, HP/Kevlar armor with shell-shock & tinnitus, WASTED/BUSTED flow, 5-star Soviet Militsiya chases (Suzuki Jimny, OMON BTR-80, Spetsnaz T-72B, spike strips), and full multiplayer sync.
+- **Aviation Overhaul (`js/planes.js`):** 7+ detailed aircraft (including K-34 Utkonos & Falke-140 VTOL), unrestricted 6-DOF quaternion flight, high-G speed bleed & wingtip condensation, fuel simulation with dead-stick glide, spring-damper landing gear, 5-flare salvos, tracking radar & AAM/AGM missiles, and Kamen-Kaiju anti-air encounters.
+- **On-Foot Firearms, Parachutes & Oblast Pursuit Chases (`js/main.js`, `js/vehicle_builder.js`, `js/town_npcs.js`):** Mid-air parachute ejection, 7 articulated right-handed firearms with barrel-line ballistics, Village Gun Shops & Armories, HP/Aramid armor with shell-shock & tinnitus, WASTED/BUSTED flow, 5-star Soviet Militsiya chases (Sushizi Kimo, OMON VTR-80, Spetsnaz K-72B, spike strips), and full multiplayer sync.
 - **Weak-PC Optimization & Polish (`js/main.js`, `js/ui.js`, `js/particles.js`, `js/weather.js`):** Zero shader-recompile freezes, pooled police rigs, `POTATO / LOW / MED / HIGH` presets + live resolution scaling, universal pointer-lock, and weathered in-game models for secret Soviet wreck sites (T-72B, BM-21 Grad, ZSU-23-4 Shilka).
 
 ### v18.5 ONLINE
@@ -72,7 +75,7 @@ npx serve .
 
 ### v17.6.1 – v18.3
 - **Engine & Driving Physics (`js/physics.js`, `js/world.js`, `js/ui.js`):** Zero-GC 120 Hz physics & weather loops, 2D spatial hash grids for roads/buildings, dirty-checked HUD DOM updates, Kamm friction circle & slip-angle tires, mud wheelspin & turbo spool, and keyboard counter-steer assist.
-- **Abyssal Sea Cryptids & Cat 1–5 Hurricanes (`js/ocean_cryptids.js`, `js/hazards.js`, `js/audio.js`):** Possessed Yamato ghost dreadnought, El Gran Maja (34m Megalodon), The Bloop (120m+ Kraken), volumetric Cat 1–5 hurricanes with calm eyes and storm soundscapes.
+- **Abyssal Sea Cryptids & Cat 1–5 Hurricanes (`js/ocean_cryptids.js`, `js/hazards.js`, `js/audio.js`):** Phantom Ghost Dreadnought, El Gran Maja (34m Megalodon), The Bloop (120m+ Kraken), volumetric Cat 1–5 hurricanes with calm eyes and storm soundscapes.
 - **UX Polish:** 1-click Quick Deploy, collapsible solo ONLINE/LAN panel, bottom-center quick vehicle controls dock, and sea-threat / hurricane barometer banner.
 
 ### v16.5 – v17.6

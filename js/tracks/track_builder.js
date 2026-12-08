@@ -511,7 +511,7 @@ Object.assign(KK.World.prototype, {
     const sponsorMats = [
       new THREE.MeshBasicMaterial({ map: makeBoardTex("KRASNY-RING GP", "#141922", "#ffd166", "#e63946", 512, 128) }),
       new THREE.MeshBasicMaterial({ map: makeBoardTex("KUROGANE R-SPEC", "#121820", "#ffffff", "#ffb703", 512, 128) }),
-      new THREE.MeshBasicMaterial({ map: makeBoardTex("VALKYRIE KEVLAR", "#1a1420", "#ff4d6d", "#00e5ff", 512, 128) }),
+      new THREE.MeshBasicMaterial({ map: makeBoardTex("VALKYRIE ARAMID", "#1a1420", "#ff4d6d", "#00e5ff", 512, 128) }),
       new THREE.MeshBasicMaterial({ map: makeBoardTex("VOLGAWORKS", "#102430", "#9cf6ff", "#2de08b", 512, 128) })
     ];
     const startBannerMat = new THREE.MeshBasicMaterial({ map: makeBoardTex("KRASNY-RING GP", "#141820", "#ffffff", "#e63946", 1024, 128) });
