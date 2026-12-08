@@ -770,8 +770,17 @@ Object.assign(KK.Game.prototype, {
         }
       }
     }
+    if (this.planes && this.planes.checkLocalSpawnedPlaneRayHit) {
+      const lpH = this.planes.checkLocalSpawnedPlaneRayHit(ox, oy, oz, dx, dy, dz, bestT, cal, dmg, this, label, false);
+      if (lpH && lpH.t < bestT) {
+        bestT = lpH.t;
+        hit = lpH;
+      }
+    }
     if (hit) {
-      if (hit.kind === "patrol" && this._damageMilitiaPatrolsAt) {
+      if (hit.kind === "local_plane" && this.planes && this.planes._applyLocalSpawnedPlaneHit) {
+        this.planes._applyLocalSpawnedPlaneHit(hit, cal, dmg, this, label);
+      } else if (hit.kind === "patrol" && this._damageMilitiaPatrolsAt) {
         this._damageMilitiaPatrolsAt(hit.x, hit.y, hit.z, cal >= 100 ? 7.5 : 4.2, dmg);
         if (this.showCombatHitmarker) this.showCombatHitmarker("crit", `MILITIA -${dmg}`);
       } else if (hit.kind === "npc_driver" && this.entities && this.entities.damageNpcCarDriver) {

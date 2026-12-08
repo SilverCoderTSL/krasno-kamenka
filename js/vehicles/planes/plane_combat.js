@@ -688,6 +688,11 @@ Object.assign(KK.PlaneManager.prototype, {
         }
       }
     }
+    const lpHit = this.checkLocalSpawnedPlaneRayHit(ox, oy, oz, dx, dy, dz, bestT, cal, dmg, game, isShilka ? "ZSU-23-4 SHILKA" : "AIRCRAFT CANNON", false);
+    if (lpHit && lpHit.t < bestT) {
+      this._applyLocalSpawnedPlaneHit(lpHit, cal, dmg, game, isShilka ? "ZSU-23-4 SHILKA" : "AIRCRAFT CANNON");
+      return lpHit;
+    }
     if (!bestHit) return null;
 
     if (game && game.particles) {
@@ -766,8 +771,131 @@ Object.assign(KK.PlaneManager.prototype, {
     }
   },
 
-  damageLocalPlane(dmg, sourceName, game, targetModKey = null) {
-    const ap = this.activePlane;
+  // Raycast bullets / tank cannons / MGs against ALL spawned local aircraft (for testing/shooting your own parked planes!)
+  checkLocalSpawnedPlaneRayHit(ox, oy, oz, dx, dy, dz, maxDist, cal, dmg, game, sourceLabel = "GUNFIRE", applyDamage = true) {
+    if (!this.spawnedPlanes || this.spawnedPlanes.length === 0) return null;
+    let bestHit = null, bestT = maxDist;
+    const invQ = this._tmpQ;
+    const rayO = this._tmpV1;
+    const rayD = this._tmpV2;
+
+    const rayBox = (ro, rd, minX, maxX, minY, maxY, minZ, maxZ) => {
+      let tmin = 0.6, tmax = bestT;
+      for (const [o, d, mn, mx] of [[ro.x, rd.x, minX, maxX], [ro.y, rd.y, minY, maxY], [ro.z, rd.z, minZ, maxZ]]) {
+        if (Math.abs(d) < 1e-6) {
+          if (o < mn || o > mx) return -1;
+        } else {
+          let t1 = (mn - o) / d, t2 = (mx - o) / d;
+          if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+          if (t1 > tmin) tmin = t1;
+          if (t2 < tmax) tmax = t2;
+          if (tmin > tmax) return -1;
+        }
+      }
+      return tmin;
+    };
+
+    for (let i = 0; i < this.spawnedPlanes.length; i++) {
+      const p = this.spawnedPlanes[i];
+      if (!p || !p.spec || p === this.activePlane) continue;
+      const sp = p.spec;
+      const len = sp.length || 16;
+      const span = sp.wingspan || 14;
+      const isHeavy = !!sp.cargoTransport;
+      const fHalfW = isHeavy ? (p.id === "an225" ? 3.9 : 2.5) : (sp.isHelicopter ? 1.55 : 1.35);
+      const fHalfH = isHeavy ? (p.id === "an225" ? 4.4 : 2.8) : (sp.isHelicopter ? 2.1 : 1.55);
+
+      // Quick sphere pre-check
+      const rx = p.gx - ox, ry = p.gy - oy, rz = p.gz - oz;
+      const proj = rx * dx + ry * dy + rz * dz;
+      const boundR = Math.max(len, span) * 0.62 + 3.0;
+      if (proj < -boundR || proj > bestT + boundR) continue;
+      const cx = rx - dx * Math.max(0, proj), cy = ry - dy * Math.max(0, proj), cz = rz - dz * Math.max(0, proj);
+      if (cx * cx + cy * cy + cz * cz > boundR * boundR) continue;
+
+      invQ.copy(p.quat).invert();
+      rayO.set(ox - p.gx, oy - p.gy, oz - p.gz).applyQuaternion(invQ);
+      rayD.set(dx, dy, dz).applyQuaternion(invQ);
+
+      // Test Fuselage, Wings, and Tail OBBs in plane-local coordinates
+      let tHit = -1;
+      const tFuse = rayBox(rayO, rayD, -fHalfW, fHalfW, -fHalfH, fHalfH, -len * 0.50, len * 0.50);
+      if (tFuse > 0) tHit = tFuse;
+      const tWing = rayBox(rayO, rayD, -span * 0.50, span * 0.50, -1.6, 2.2, -len * 0.22, len * 0.22);
+      if (tWing > 0 && (tHit < 0 || tWing < tHit)) tHit = tWing;
+      const tTail = rayBox(rayO, rayD, -Math.max(2.6, span * 0.18), Math.max(2.6, span * 0.18), -1.0, Math.max(3.6, len * 0.22), -len * 0.52, -len * 0.26);
+      if (tTail > 0 && (tHit < 0 || tTail < tHit)) tHit = tTail;
+
+      if (tHit > 0 && tHit < bestT) {
+        const lx = rayO.x + rayD.x * tHit;
+        const ly = rayO.y + rayD.y * tHit;
+        const lz = rayO.z + rayD.z * tHit;
+        // Map exact local hit point to the matching aircraft module!
+        if (!p.modules) {
+          const initM = this._createPlaneModules(p.id, sp);
+          p.modules = initM.mods; p.specialModKey = initM.specialKey; p.specialModLabel = initM.specialLabel; p.isTwinEng = initM.isTwin;
+        }
+        const mods = p.modules;
+        let modKey = "fuelTank";
+        if (lz < -len * 0.28) {
+          modKey = "tail";
+        } else if (Math.abs(lx) > fHalfW * 1.05) {
+          // Wing or wing-mounted engine pod!
+          const isLeft = lx > 0;
+          const absX = Math.abs(lx);
+          if (p.id === "an225") {
+            if (ly < 1.1 && absX > 9.5 && absX < 16.5) modKey = isLeft ? "engine1" : "engine4";
+            else if (ly < 1.1 && absX >= 16.5 && absX < 23.5) modKey = isLeft ? "engine2" : "engine5";
+            else if (ly < 1.1 && absX >= 23.5 && absX < 30.5) modKey = isLeft ? "engine3" : "engine6";
+            else modKey = absX > span * 0.27 ? (isLeft ? "wingLOut" : "wingROut") : (isLeft ? "wingL" : "wingR");
+          } else if (p.id === "il76" && ly < 1.2) {
+            if (absX > 4.0 && absX < 8.5) modKey = isLeft ? "engine1" : "engine3";
+            else if (absX >= 8.5 && absX < 13.5) modKey = isLeft ? "engine2" : "engine4";
+            else modKey = isLeft ? "wingL" : "wingR";
+          } else {
+            modKey = isLeft ? "wingL" : "wingR";
+          }
+        } else if (lz > len * 0.24) {
+          modKey = (mods.guns && ly < 0.2) ? "guns" : "pilot";
+        } else if (lz < -len * 0.06) {
+          modKey = mods.engineL ? (lx >= 0 ? "engineL" : "engineR") : (mods.engine ? "engine" : "fuelTank");
+        } else {
+          modKey = "fuelTank";
+        }
+        if (!mods[modKey]) modKey = Object.keys(mods)[0] || null;
+        bestT = tHit;
+        bestHit = {
+          kind: "local_plane", plane: p, modKey, t: tHit,
+          x: ox + dx * tHit, y: oy + dy * tHit, z: oz + dz * tHit
+        };
+      }
+    }
+    if (!bestHit) return null;
+    if (applyDamage) this._applyLocalSpawnedPlaneHit(bestHit, cal, dmg, game, sourceLabel);
+    return bestHit;
+  },
+
+  _applyLocalSpawnedPlaneHit(hit, cal, dmg, game, sourceLabel = "GUNFIRE") {
+    if (!hit || !hit.plane) return;
+    const p = hit.plane;
+    if (game && game.particles) {
+      game.particles.emitCrashBurst(hit.x, hit.y, hit.z, cal >= 25 ? 1.4 : 0.75, "rock", game.weather ? game.weather.weather : "clear");
+    }
+    if (game && game.audio) {
+      if (cal >= 20 && game.audio.playArmorClang) game.audio.playArmorClang(cal, false);
+      else if (game.audio.playImpact) game.audio.playImpact(0.55);
+    }
+    const scaledDmg = Math.max(6, dmg * (cal >= 100 ? 1.35 : (cal >= 20 ? 0.95 : 0.65)));
+    this.damageLocalPlane(scaledDmg, sourceLabel, game, hit.modKey, p);
+    const mObj = (p.modules && hit.modKey) ? p.modules[hit.modKey] : null;
+    if (game && game.showCombatHitmarker) {
+      const mLbl = mObj ? `${mObj.label} (${Math.round(Math.max(0, mObj.hp))}%)` : "AIRFRAME";
+      game.showCombatHitmarker((mObj && mObj.hp <= 0) ? "crit" : "pen", `${p.spec.name.split(" ")[0]} • ${mLbl}`);
+    }
+  },
+
+  damageLocalPlane(dmg, sourceName, game, targetModKey = null, targetPlane = null) {
+    const ap = targetPlane || this.activePlane;
     if (!ap) return;
     if (!ap.modules) {
       const initM = this._createPlaneModules(ap.id, ap.spec);

@@ -1010,6 +1010,12 @@ Object.assign(KK.Game.prototype, {
         if (ownHit && ownHit.t < bestT) { bestT = ownHit.t; hitEntity = { kind: "own_car", ownHit }; }
       }
 
+      // 2E2. Check Own Spawned Planes closer than terrain (Shoot engines, wings, tail on your own aircraft!)
+      if (this.planes && this.planes.checkLocalSpawnedPlaneRayHit) {
+        const ownPlHit = this.planes.checkLocalSpawnedPlaneRayHit(ox, oy, oz, rx, ry, rz, bestT, calMm, dmgVal * (calMm >= 12 ? 0.65 : 0.35), this, w.name, false);
+        if (ownPlHit && ownPlHit.t < bestT) { bestT = ownPlHit.t; hitEntity = { kind: "own_plane", ownPlHit }; }
+      }
+
       // 2F. Check NPC Traffic Cars & Armed NPC Car Drivers closer than terrain!
       if (this.entities && this.entities.npcTraffic) {
         const trList = this.entities.npcTraffic;
@@ -1055,6 +1061,13 @@ Object.assign(KK.Game.prototype, {
         const resC = this._applyGunHitToLocalVehicle(hx, hy, hz, rx, ry, rz, dmgVal, calMm, hitEntity.ownHit, w.name);
         bestHitKind = resC.ricochet ? "ricochet" : (resC.crit ? "crit" : "pen");
         bestHitTag = resC.tag;
+      } else if (hitEntity && hitEntity.kind === "own_plane") {
+        if (this.planes && this.planes._applyLocalSpawnedPlaneHit) {
+          this.planes._applyLocalSpawnedPlaneHit(hitEntity.ownPlHit, calMm, dmgVal * (calMm >= 12 ? 0.65 : 0.35), this, w.name);
+        }
+        const mObj = (hitEntity.ownPlHit.plane.modules && hitEntity.ownPlHit.modKey) ? hitEntity.ownPlHit.plane.modules[hitEntity.ownPlHit.modKey] : null;
+        bestHitKind = (mObj && mObj.hp <= 0) ? "crit" : "pen";
+        bestHitTag = mObj ? `${mObj.label} (${Math.round(Math.max(0, mObj.hp))}%)` : "AIRFRAME HIT";
       } else if (hitEntity && hitEntity.kind === "animal") {
         if (this.aiEntities && this.aiEntities.hitAnimalAt) {
           const aRes = this.aiEntities.hitAnimalAt(hx, hy, hz, 2.8, dmgVal, w.name);
