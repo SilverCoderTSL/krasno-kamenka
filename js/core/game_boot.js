@@ -387,7 +387,7 @@ KK.Game = class Game {
     try { this.gpTop5 = JSON.parse(localStorage.getItem("kk_gp_leaderboard_v2") || "[]"); if (!Array.isArray(this.gpTop5)) this.gpTop5 = []; } catch (_) { this.gpTop5 = []; }
     if (this.world && this.world.updateGpLeaderboard && KK.SMOOTH_TARMAC_ZONES) {
       for (const tz of KK.SMOOTH_TARMAC_ZONES) {
-        if (tz && tz._leaderboard) this.world.updateGpLeaderboard(this.gpTop5, "READY — STAGE ON GRID", tz);
+        if (tz && tz._leaderboard) this.world.updateGpLeaderboard(this._getTrackTop5(tz.id), "READY — STAGE ON GRID", tz);
       }
     }
     this.gpNextCheckpoint = 0;
@@ -563,6 +563,11 @@ KK.Game = class Game {
         if (!msg || typeof msg.timeSec !== "number" || msg.timeSec < 8) return;
         const tz = (KK.SMOOTH_TARMAC_ZONES || []).find((z) => z.id === (msg.trackId || "zolotoy_gp_circuit")) || null;
         this._recordGpLeaderboardEntry(msg.callsign || "DRIVER", msg.carName || "CAR", msg.vehicleId || "", msg.timeSec, false, tz);
+      },
+      onGpClear: (msg) => {
+        if (!msg || !this.clearTrackLeaderboard) return;
+        this.clearTrackLeaderboard(msg.trackId || "all", false, true);
+        if (this.ui) this.ui.toast(`🗑 ${msg.callsign || "A player"} cleared racetrack leaderboard (${msg.trackId || "all"})!`);
       },
       onCarBump: (msg) => {
         if (!msg) return;

@@ -1519,6 +1519,26 @@ Object.assign(KK.UIManager.prototype, {
           </div>
           <div id="opt-dev-msg" class="small" style="margin-top:6px;min-height:14px;"></div>
         </div>
+        <div class="admin-card" style="border-color:rgba(251,191,36,0.48); background:linear-gradient(135deg,rgba(28,20,10,0.90),rgba(10,15,24,0.94));">
+          <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:8px;">
+            <div class="admin-card-title" style="color:#fbbf24;margin:0;">🏁 RACETRACK LEADERBOARDS</div>
+            <button class="btn warn small" onclick="if(window.__GAME__.clearTrackLeaderboard('all', true, false)) window.__GAME__.ui.renderEnvControls();">🗑 CLEAR ALL TRACKS</button>
+          </div>
+          <div style="display:grid;grid-template-columns:repeat(auto-fit,minmax(220px,1fr));gap:8px;">
+            ${(KK.SMOOTH_TARMAC_ZONES || []).filter((z) => z && z.isGpCircuit).map((tz) => {
+              const board = (g._getTrackTop5 ? g._getTrackTop5(tz.id) : []) || [];
+              const top = board[0];
+              const topTxt = top ? `#1 ${KK.RaceTimer.formatTime(top.timeSec)} (${top.callsign})` : "No times set";
+              return `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;background:rgba(15,23,36,0.85);border:1px solid rgba(251,191,36,0.28);border-radius:7px;padding:7px 10px;">
+                <div>
+                  <div style="font-weight:900;font-size:11px;color:#fef3c7;">${tz.shortTitle || tz.name}</div>
+                  <div class="small muted" style="font-size:10px;">${board.length}/5 entries · ${topTxt}</div>
+                </div>
+                <button class="btn small" style="border-color:rgba(251,191,36,0.5);color:#fde68a;" onclick="if(window.__GAME__.clearTrackLeaderboard('${tz.id}', true, false)) window.__GAME__.ui.renderEnvControls();">🗑 CLEAR</button>
+              </div>`;
+            }).join("")}
+          </div>
+        </div>
         <div class="admin-card" style="border-color:rgba(168,85,247,0.55); background:linear-gradient(135deg,rgba(20,16,38,0.92),rgba(10,15,24,0.94));">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
             <div class="admin-card-title" style="color:#c084fc;margin:0;">📖 FIELD MANUAL — ${KK.VERSION || "v28.0"} ARCHIPELAGO EDITION</div>

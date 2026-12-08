@@ -134,6 +134,7 @@ KK.RaceTimer = {
     const podsWrap = document.getElementById("rt-lights");
     const goBtn = document.getElementById("rt-go-btn");
     const quitBtn = document.getElementById("rt-quit-btn");
+    const clearBtn = document.getElementById("rt-clear-btn");
 
     const shortTitle = gpZone.shortTitle || (gpZone.isRallyTrack ? "TROPIKA RALLY" : (gpZone.isNordschleife ? "ZOLOTOY RING" : "ZOLOTOY GP"));
     if (nameEl && nameEl.textContent !== shortTitle) nameEl.textContent = shortTitle;
@@ -166,6 +167,10 @@ KK.RaceTimer = {
     if (quitBtn) {
       const showQuit = (st.phase === "STAGED" || st.phase === "GO" || st.phase === "RACING");
       quitBtn.classList.toggle("hidden", !showQuit);
+    }
+    if (clearBtn) {
+      const showClear = inStartCircle && (st.phase === "IDLE" || st.phase === "PARKED" || st.phase === "COOLDOWN");
+      clearBtn.classList.toggle("hidden", !showClear);
     }
 
     if (podsWrap) {
@@ -689,6 +694,71 @@ Object.assign(KK.Game.prototype, {
       });
     }
     return madeTop5;
+  },
+
+  clearTrackLeaderboard(trackId = null, broadcast = true, skipConfirm = false) {
+    const zones = (KK.SMOOTH_TARMAC_ZONES || []).filter((z) => z && z.isGpCircuit);
+    const activeId = (this._raceState && this._raceState.trackId) ? this._raceState.trackId : null;
+    const targetId = trackId || activeId || "all";
+    const isAll = (targetId === "all");
+    const targetZones = isAll ? zones : zones.filter((z) => z.id === targetId);
+    if (targetZones.length === 0) return false;
+
+    const label = isAll
+      ? "ALL racetrack leaderboards & personal bests"
+      : `${targetZones[0].shortTitle || targetZones[0].name} leaderboard & personal bests`;
+
+    if (!skipConfirm && typeof window !== "undefined" && typeof window.confirm === "function") {
+      if (!window.confirm(`Clear ${label}? This removes old lap times so everyone starts fresh.`)) {
+        return false;
+      }
+    }
+
+    if (!this.trackLeaderboards) this.trackLeaderboards = {};
+    if (!this.gpBestLaps) this.gpBestLaps = {};
+
+    for (const tz of targetZones) {
+      this.trackLeaderboards[tz.id] = [];
+      if (tz.id === "zolotoy_gp_circuit") {
+        this.gpTop5 = [];
+        try { localStorage.removeItem("kk_gp_leaderboard_v2"); } catch (_) {}
+      }
+      try { localStorage.removeItem("kk_track_lb_" + tz.id); } catch (_) {}
+
+      // Also clear personal bests belonging to this track
+      const prefix = `${tz.id}:`;
+      for (const k of Object.keys(this.gpBestLaps)) {
+        if (k.startsWith(prefix) || (tz.id === "zolotoy_gp_circuit" && !k.includes(":"))) {
+          delete this.gpBestLaps[k];
+        }
+      }
+
+      if (this.world && this.world.updateGpLeaderboard) {
+        const keepStatus = (this._raceState && this._raceState.trackId === tz.id && this._raceState.lastStatusTxt)
+          ? this._raceState.lastStatusTxt
+          : "READY — STAGE ON GRID";
+        if (tz._leaderboard) tz._leaderboard.lastKey = "";
+        this.world.updateGpLeaderboard([], keepStatus, tz);
+      }
+    }
+
+    try { localStorage.setItem("kk_gp_best_laps_v1", JSON.stringify(this.gpBestLaps)); } catch (_) {}
+    if (isAll || (this._raceState && this._raceState.trackId === targetId)) {
+      this.gpLastLapSec = 0;
+    }
+
+    if (broadcast && this.network && this.network.mode !== "offline") {
+      this.network.send({
+        type: "gp_clear",
+        trackId: targetId,
+        callsign: (this.network && this.network.callsign) || "DRIVER"
+      });
+    }
+
+    if (this.ui && !skipConfirm) {
+      this.ui.toast(`🗑 Cleared ${label}!`);
+    }
+    return true;
   },
 
   warpToRaceTrack(trackId = null) {

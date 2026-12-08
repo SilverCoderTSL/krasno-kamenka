@@ -294,15 +294,22 @@ Object.assign(KK.World.prototype, {
     ctx.font = "900 30px monospace";
     ctx.textAlign = "left";
     const titleStr = (lb.title || "ZOLOTOY GP").toUpperCase();
-    ctx.fillText(`🏁 ${titleStr} — TOP 5`, 32, 62);
+    ctx.fillText(`🏁 ${titleStr} — TOP 5`, 32, 62, W - 400);
 
     const isGrn = lightStatus.indexOf("GREEN") >= 0;
     ctx.fillStyle = isGrn ? "#16a34a" : "#b91c1c";
     ctx.fillRect(W - 350, 24, 322, 54);
     ctx.fillStyle = "#ffffff";
-    ctx.font = "900 24px monospace";
+    let statusFontPx = 22;
+    ctx.font = `900 ${statusFontPx}px monospace`;
+    while (statusFontPx > 12 && ctx.measureText(lightStatus).width > 300) {
+      statusFontPx -= 1;
+      ctx.font = `900 ${statusFontPx}px monospace`;
+    }
     ctx.textAlign = "center";
-    ctx.fillText(lightStatus, W - 189, 59);
+    ctx.textBaseline = "middle";
+    ctx.fillText(lightStatus, W - 189, 51, 304);
+    ctx.textBaseline = "alphabetic";
 
     ctx.fillStyle = "#94a3b8";
     ctx.font = "bold 20px monospace";
@@ -374,29 +381,44 @@ Object.assign(KK.World.prototype, {
       new THREE.MeshStandardMaterial({ color: 0x2a9d8f, roughness: 0.65 })
     ];
 
-    const makeBoardTex = (text, bg = "#f8fafc", fg = "#11161c", accent = "#d62828") => {
+    const makeBoardTex = (text, bg = "#f8fafc", fg = "#11161c", accent = "#d62828", canvasW = 512, canvasH = 128) => {
       const cv = document.createElement("canvas");
-      cv.width = 256; cv.height = 128;
+      cv.width = canvasW; cv.height = canvasH;
       const ctx = cv.getContext("2d");
-      ctx.fillStyle = bg; ctx.fillRect(0, 0, 256, 128);
-      ctx.fillStyle = accent; ctx.fillRect(0, 0, 256, 18); ctx.fillRect(0, 110, 256, 18);
-      ctx.fillStyle = fg; ctx.font = "900 56px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
-      ctx.fillText(text, 128, 66);
-      return new THREE.CanvasTexture(cv);
+      ctx.fillStyle = bg; ctx.fillRect(0, 0, canvasW, canvasH);
+      const barH = Math.max(12, Math.round(canvasH * 0.14));
+      ctx.fillStyle = accent;
+      ctx.fillRect(0, 0, canvasW, barH);
+      ctx.fillRect(0, canvasH - barH, canvasW, barH);
+      ctx.fillStyle = fg;
+      const padX = Math.round(canvasW * 0.07);
+      const maxTextW = canvasW - padX * 2;
+      let fontPx = Math.round(canvasH * 0.46);
+      ctx.font = `900 ${fontPx}px monospace`;
+      while (fontPx > 16 && ctx.measureText(text).width > maxTextW) {
+        fontPx -= 2;
+        ctx.font = `900 ${fontPx}px monospace`;
+      }
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.fillText(text, canvasW * 0.5, canvasH * 0.52, maxTextW);
+      const tex = new THREE.CanvasTexture(cv);
+      tex.anisotropy = 4;
+      return tex;
     };
 
     const brakeMats = {
-      150: new THREE.MeshBasicMaterial({ map: makeBoardTex("150", "#ffffff", "#111111", "#e63946") }),
-      100: new THREE.MeshBasicMaterial({ map: makeBoardTex("100", "#ffffff", "#111111", "#ffb703") }),
-      50:  new THREE.MeshBasicMaterial({ map: makeBoardTex("50",  "#ffffff", "#111111", "#d62828") })
+      150: new THREE.MeshBasicMaterial({ map: makeBoardTex("150", "#ffffff", "#111111", "#e63946", 256, 128) }),
+      100: new THREE.MeshBasicMaterial({ map: makeBoardTex("100", "#ffffff", "#111111", "#ffb703", 256, 128) }),
+      50:  new THREE.MeshBasicMaterial({ map: makeBoardTex("50",  "#ffffff", "#111111", "#d62828", 256, 128) })
     };
     const sponsorMats = [
-      new THREE.MeshBasicMaterial({ map: makeBoardTex("KRASNY-RING GP", "#141922", "#ffd166", "#e63946") }),
-      new THREE.MeshBasicMaterial({ map: makeBoardTex("KUROGANE R-SPEC", "#121820", "#ffffff", "#ffb703") }),
-      new THREE.MeshBasicMaterial({ map: makeBoardTex("VALKYRIE KEVLAR", "#1a1420", "#ff4d6d", "#00e5ff") }),
-      new THREE.MeshBasicMaterial({ map: makeBoardTex("VOLGAWORKS", "#102430", "#9cf6ff", "#2de08b") })
+      new THREE.MeshBasicMaterial({ map: makeBoardTex("KRASNY-RING GP", "#141922", "#ffd166", "#e63946", 512, 128) }),
+      new THREE.MeshBasicMaterial({ map: makeBoardTex("KUROGANE R-SPEC", "#121820", "#ffffff", "#ffb703", 512, 128) }),
+      new THREE.MeshBasicMaterial({ map: makeBoardTex("VALKYRIE KEVLAR", "#1a1420", "#ff4d6d", "#00e5ff", 512, 128) }),
+      new THREE.MeshBasicMaterial({ map: makeBoardTex("VOLGAWORKS", "#102430", "#9cf6ff", "#2de08b", 512, 128) })
     ];
-    const startBannerMat = new THREE.MeshBasicMaterial({ map: makeBoardTex("KRASNY-RING GP", "#141820", "#ffffff", "#e63946") });
+    const startBannerMat = new THREE.MeshBasicMaterial({ map: makeBoardTex("KRASNY-RING GP", "#141820", "#ffffff", "#e63946", 1024, 128) });
 
     this.gpFloodlights = [];
     const floodLampMat = new THREE.MeshStandardMaterial({ color: 0xfff3cc, emissive: 0xffd275, emissiveIntensity: 0.35, roughness: 0.25 });
@@ -591,7 +613,7 @@ Object.assign(KK.World.prototype, {
 
         // 1. ILLUMINATED START/FINISH GANTRY ALIGNED TO EXACT SPLINE CENTERLINE & LEVEL START APRON!
         const shortTrackTitle = tz.shortTitle || (tz.isRallyTrack ? "TROPIKA RALLY" : (tz.isNordschleife ? "ZOLOTOY RING" : "ZOLOTOY GP"));
-        const trackBannerMat = new THREE.MeshBasicMaterial({ map: makeBoardTex(shortTrackTitle, "#141820", "#ffffff", tz.isRallyTrack ? "#f97316" : "#e63946") });
+        const trackBannerMat = new THREE.MeshBasicMaterial({ map: makeBoardTex(shortTrackTitle, "#141820", "#ffffff", tz.isRallyTrack ? "#f97316" : "#e63946", 1024, 128) });
         let sfX = -260, sfZ = -524, sfDy = 0, sfRotY = 0;
         let sfTx = 1, sfTz = 0, sfNx = 0, sfNz = 1;
         if (gp && gp.startFrame) {

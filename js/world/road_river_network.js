@@ -515,6 +515,57 @@ Object.assign(KK.World.prototype, {
         }
         pts.push({ x: px, z: pz });
       }
+      // Smoothly detour any inter-town highway away from all racetracks (zero roads near tracks -> zero NPC crashes!)
+      if (KK.SMOOTH_TARMAC_ZONES && KK.SMOOTH_TARMAC_ZONES.length > 0) {
+        for (const tz of KK.SMOOTH_TARMAC_ZONES) {
+          if (!tz || !tz.isGpCircuit) continue;
+          const shieldR = Math.max(tz.rx || 1100, tz.rz || 1100) + 620;
+          // Check if any point on this road enters the racetrack exclusion zone
+          let enters = false;
+          for (let i = 1; i < pts.length - 1; i++) {
+            if (Math.hypot(pts[i].x - tz.cx, pts[i].z - tz.cz) < shieldR) { enters = true; break; }
+          }
+          if (!enters) continue;
+          // Pick a consistent detour side (whichever side the road midpoint lies on relative to track center)
+          const rdx = bx - ax, rdz = bz - az;
+          const rLen = Math.hypot(rdx, rdz) || 1;
+          const rnx = -rdz / rLen, rnz = rdx / rLen;
+          const midX = (ax + bx) * 0.5, midZ = (az + bz) * 0.5;
+          const side = ((midX - tz.cx) * rnx + (midZ - tz.cz) * rnz) >= 0 ? 1 : -1;
+          for (let i = 1; i < pts.length - 1; i++) {
+            const dxC = pts[i].x - tz.cx, dzC = pts[i].z - tz.cz;
+            const dC = Math.hypot(dxC, dzC);
+            if (dC < shieldR + 260) {
+              const pushTarget = shieldR + 80;
+              if (dC < pushTarget) {
+                // Smoothly push outward along the chosen side normal blended with radial vector
+                const rx = dC > 10 ? (dxC / dC) : (rnx * side);
+                const rz = dC > 10 ? (dzC / dC) : (rnz * side);
+                let ox = rx * 0.45 + rnx * side * 0.55;
+                let oz = rz * 0.45 + rnz * side * 0.55;
+                const ol = Math.hypot(ox, oz) || 1;
+                ox /= ol; oz /= ol;
+                pts[i].x = tz.cx + ox * pushTarget;
+                pts[i].z = tz.cz + oz * pushTarget;
+              }
+            }
+          }
+          // 2 light smoothing passes so the highway curves gracefully around the track perimeter
+          for (let pass = 0; pass < 2; pass++) {
+            for (let i = 1; i < pts.length - 1; i++) {
+              const sx = pts[i - 1].x * 0.25 + pts[i].x * 0.5 + pts[i + 1].x * 0.25;
+              const sz = pts[i - 1].z * 0.25 + pts[i].z * 0.5 + pts[i + 1].z * 0.25;
+              const dS = Math.hypot(sx - tz.cx, sz - tz.cz);
+              if (dS >= shieldR) {
+                pts[i].x = sx; pts[i].z = sz;
+              } else if (dS > 1) {
+                pts[i].x = tz.cx + ((sx - tz.cx) / dS) * (shieldR + 20);
+                pts[i].z = tz.cz + ((sz - tz.cz) / dS) * (shieldR + 20);
+              }
+            }
+          }
+        }
+      }
       for (let i = 0; i < pts.length - 1; i++) {
         const p0 = pts[i], p1 = pts[i + 1];
         this.roadSegments.push({
@@ -815,34 +866,7 @@ Object.assign(KK.World.prototype, {
       }
     }
 
-    // 7. ACCESS ROADS TO ZOLOTOY GP CIRCUIT, ZOLOTOY NORDSCHLEIFE & TROPIKA JUNGLE RALLY STAGE
-    // Each access road intentionally stops 150m short of the racetrack perimeter so NPC traffic never spawns inside!
-    const tMar = KK.TOWNS[19], tSolGp = KK.TOWNS[17];
-    if (tMar) {
-      addSmoothRoad([
-        [tMar.x, tMar.z], [-63550, 65150], [-63180, 64320]
-      ], { width: 11.2, isModernHwy: true, priority: 2, subs: 5 });
-    }
-    if (tSolGp) {
-      addSmoothRoad([
-        [-64900, 61600], [-63900, 62150], [-63220, 62520]
-      ], { width: 10.6, isModernHwy: true, priority: 2, subs: 5 });
-    }
-    const tLog = KK.TOWNS[18];
-    if (tLog) {
-      addSmoothRoad([
-        [tLog.x, tLog.z], [-77650, 55000], [-76820, 54620]
-      ], { width: 10.5, isModernHwy: true, priority: 2, subs: 5 });
-    }
-    const tDanau = KK.TOWNS[16], tUjung = KK.TOWNS[25];
-    if (tDanau && tUjung) {
-      addSmoothRoad([
-        [tDanau.x, tDanau.z], [77350, 68750], [76620, 68320]
-      ], { width: 6.4, isDirtSpur: true, subs: 5 });
-      addSmoothRoad([
-        [tUjung.x, tUjung.z], [71650, 69450], [72220, 68850]
-      ], { width: 6.4, isDirtSpur: true, subs: 5 });
-    }
+    // 7. Racetracks are intentionally road-free zones (no access spurs near perimeters -> zero NPC traffic collisions!)
 
     this._bendRoadsAroundStructures();
     this._snapRoadEndpoints();
@@ -1130,12 +1154,27 @@ Object.assign(KK.World.prototype, {
     const zolRingShieldR = zc ? ((zc.ringRadius || 680) - 6.0) : 0;
 
     // 1. Hard-block any non-city-grid segment from cutting inside Zolotoy's outer ring road
+    //    or coming within 450m of any racetrack perimeter (zero NPC traffic near racetracks!)
+    const isTooCloseToTrack = (x, z) => {
+      if (this.getDistanceToAnyCircuit && this.getDistanceToAnyCircuit(x, z) < 450) return true;
+      if (KK.SMOOTH_TARMAC_ZONES) {
+        for (let zi = 0; zi < KK.SMOOTH_TARMAC_ZONES.length; zi++) {
+          const tz = KK.SMOOTH_TARMAC_ZONES[zi];
+          if (!tz || !tz.isGpCircuit) continue;
+          const shieldR = Math.max(tz.rx || 1100, tz.rz || 1100) + 450;
+          if (Math.hypot(x - tz.cx, z - tz.cz) < shieldR) return true;
+        }
+      }
+      return false;
+    };
+
     let filtered = [];
     for (let i = 0; i < this.roadSegments.length; i++) {
       const s = this.roadSegments[i];
-      if (zc && !s.isCityGrid) {
+      if (!s.isCityGrid) {
         const mx = (s.x0 + s.x1) * 0.5, mz = (s.z0 + s.z1) * 0.5;
-        if (Math.hypot(mx - zc.cx, mz - zc.cz) < zolRingShieldR) continue;
+        if (zc && Math.hypot(mx - zc.cx, mz - zc.cz) < zolRingShieldR) continue;
+        if (isTooCloseToTrack(s.x0, s.z0) || isTooCloseToTrack(mx, mz) || isTooCloseToTrack(s.x1, s.z1)) continue;
       }
       filtered.push(s);
     }

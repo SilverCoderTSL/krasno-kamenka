@@ -1168,11 +1168,12 @@ KK.EntityManager = class EntityManager {
           : (nearTownDist < 1200 ? 2 : 1)));
 
     const isNearRacetrack = (wx, wz) => {
+      if (this.world && this.world.getDistanceToAnyCircuit && this.world.getDistanceToAnyCircuit(wx, wz) < 420) return true;
       const zones = KK.SMOOTH_TARMAC_ZONES || [];
       for (let zi = 0; zi < zones.length; zi++) {
         const z = zones[zi];
         if (!z || !z.isGpCircuit) continue;
-        const maxR = Math.max(z.rx || 1200, z.rz || 1200) + 150;
+        const maxR = Math.max(z.rx || 1200, z.rz || 1200) + 450;
         if (Math.hypot(wx - z.cx, wz - z.cz) < maxR) return true;
       }
       return false;
@@ -1261,6 +1262,12 @@ KK.EntityManager = class EntityManager {
         if (rCalm && rCalm.seg) { c.seg = rCalm.seg; c.segT = 0.5; }
       }
 
+      // Hard runtime guard: immediately clear any NPC traffic car that drifts near a racetrack!
+      if (c.active && isNearRacetrack(c.gx, c.gz)) {
+        this._clearNpcCarDriver(c);
+        c.active = false; c.rig.root.visible = false; continue;
+      }
+
       const dP = c.active ? Math.hypot(c.gx - px, c.gz - pz) : 99999;
       if (!c.active || (!c.seg && c.grudgeTimer <= 0 && !(c.wreckTimer > 0)) || (dP > 640 && !c.racing && c.grudgeTimer <= 0)) {
         // Spawn well away (300..520m) so fast traffic never pops up right in front of you!
@@ -1309,7 +1316,7 @@ KK.EntityManager = class EntityManager {
             if (dotFwd > 0.72) inFrontCone = true; // Never pop in right ahead of the player's nose!
           }
         }
-        if (dToPlayer0 < minSafeDist || (c.pers === "police_savanna" && inFrontCone)) {
+        if (dToPlayer0 < minSafeDist || isNearRacetrack(candGx, candGz) || (c.pers === "police_savanna" && inFrontCone)) {
           c.active = false; c.rig.root.visible = false; continue;
         }
         c.yaw = Math.atan2(ux0, uz0) + (c.isStranded ? 0.10 : 0);

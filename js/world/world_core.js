@@ -137,8 +137,8 @@ KK.World = class World {
   _initSync() {
     this._snapPortsToRealShorelines();
     this._initMegaBridge();
-    this._buildRoadNetwork();
     this._buildGpCircuitSegments();
+    this._buildRoadNetwork();
     this._buildRiverNetwork();
     this._computeTownAndLandmarkElevations();
     this._initStructureFlattenZones();
@@ -181,8 +181,8 @@ KK.World = class World {
     await report(10, "Survey & road/river network...");
     this._snapPortsToRealShorelines();
     this._initMegaBridge();
-    this._buildRoadNetwork();
     this._buildGpCircuitSegments();
+    this._buildRoadNetwork();
     this._buildRiverNetwork();
     this._computeTownAndLandmarkElevations();
     this._initStructureFlattenZones();

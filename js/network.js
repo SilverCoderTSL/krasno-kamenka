@@ -1233,6 +1233,9 @@ KK.LanNetwork = class LanNetwork {
       case "gp_record":
         if (this.cb.onGpRecord) this.cb.onGpRecord(msg);
         break;
+      case "gp_clear":
+        if (this.cb.onGpClear) this.cb.onGpClear(msg);
+        break;
       case "fence_break":
         if (this.cb.onFenceBreak) this.cb.onFenceBreak(msg);
         break;
