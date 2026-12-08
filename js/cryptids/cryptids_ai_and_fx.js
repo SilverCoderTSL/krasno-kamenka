@@ -122,7 +122,11 @@ Object.assign(KK.CryptidManager.prototype, {
     const shLandCheck = (nx, nz) => nz > -5200 && !this._inSanctuary(nx, nz, 40) && this.world.getBiomeWeights(nx, nz).taiga > 0.24;
     const dShToGz = Math.hypot(sh.gx - this.godzilla.gx, sh.gz - this.godzilla.gz);
 
-    if (dShToGz < 560) {
+    if (sh.introScripted) {
+      // Controlled by v30.7 Devil's Plank Bridge intro set-piece; keep terrain Y synced!
+      const tiSh = this.world.getTerrainInfo(sh.gx, sh.gz, false);
+      sh.gy = tiSh ? tiSh.height : sh.gy;
+    } else if (dShToGz < 560) {
       // APEX PREDATOR HIERARCHY: Klaxon Stalker panics and bolts away from Godzilla!
       sh.state = "flee";
       sh.fleeTimer = Math.max(sh.fleeTimer || 0, 14.0);
@@ -1110,10 +1114,17 @@ Object.assign(KK.CryptidManager.prototype, {
         applyBipedGait(0.76, 0.92, 0.36, 0.36, "lunge");
         sh.headPivot.rotation.y = Math.sin(ph * 0.8) * 0.10;
       }
+      // Emit dramatic river water splashes when Klaxon Stalker wades through rivers!
+      if (particles && sh.state !== "camouflage" && sh.state !== "dormant") {
+        const tiW = this.world.getTerrainInfo(sh.gx, sh.gz, false);
+        if (tiW && tiW.waterDepth > 0.25 && Math.random() < dt * 9.0) {
+          particles.emitCrashBurst(sh.gx, tiW.height + tiW.waterDepth, sh.gz, 1.45, "water", "clear");
+        }
+      }
     }
 
     if (sh.sonicCd > 0) sh.sonicCd -= dt;
-    if (dSH < 420) {
+    if (dSH < 420 && !sh.introScripted) {
       this.anyThreatNear = (sh.state === "stalk" || sh.state === "strike" || sh.state === "confused");
 
       // SIGNATURE ATTACK 1 — SONIC ENGINE BLACKOUT / HEAVY TANK HULL RESONANCE (0–95m during strike):

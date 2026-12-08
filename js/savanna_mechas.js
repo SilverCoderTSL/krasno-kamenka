@@ -875,6 +875,8 @@ KK.SavannaMechaManager = class SavannaMechaManager {
     m3._footL = { x: m3.gx, y: 0, z: m3.gz, planted: true };
     m3._footR = { x: m3.gx, y: 0, z: m3.gz, planted: true };
     this.mechas.push(m3);
+
+    if (this._buildKrasnoDivision) this._buildKrasnoDivision();
   }
 
   _sampleGroundAndSlope(gx, gz, yaw, seaL) {
@@ -1194,7 +1196,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
   // MULTIPLAYER HOST-AUTHORITATIVE SYNC EXPORT / APPLY
   // ==========================================================================
   exportSyncState() {
-    const m = this.mechas.find((x) => x.isPatrol);
+    const m = this.mechas.find((x) => x.isPatrol && x.faction !== "krasno");
     if (!m) return null;
     const out = {
       x: +m.gx.toFixed(1),
@@ -1217,7 +1219,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
 
   applySyncState(d, audio = null, particles = null, ui = null, playerGx = 0, playerGz = 0) {
     if (!d) return;
-    const m = this.mechas.find((x) => x.isPatrol);
+    const m = this.mechas.find((x) => x.isPatrol && x.faction !== "krasno");
     if (!m) return;
     const prevMode = m.mode;
     if (!m._netTarget) {
@@ -1252,7 +1254,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
     }
   }
 
-  update(dt, playerGx, playerGz, oceanCryptids, particles, audio, ui = null, network = null) {
+  update(dt, playerGx, playerGz, oceanCryptids, particles, audio, ui = null, network = null, cryptids = null, skinwalker = null) {
     this.cameraShakeOut = 0;
     if (this._salvoCd > 0) this._salvoCd = Math.max(0, this._salvoCd - dt);
     this._headScanT += dt;
@@ -1266,6 +1268,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
 
     for (let i = 0; i < this.mechas.length; i++) {
       const m = this.mechas[i];
+      if (m.faction === "krasno") continue;
       if (m.isPatrol) {
         let isSprinting = false;
         let isMoving = true;
@@ -1562,6 +1565,15 @@ KK.SavannaMechaManager = class SavannaMechaManager {
       }
     }
 
+    if (this._updateKrasnoMechas) {
+      const kRes = this._updateKrasnoMechas(dt, playerGx, playerGz, cryptids, skinwalker, particles, audio, ui, seaL);
+      if (kRes) {
+        activeProx = Math.max(activeProx, kRes.activeProx || 0);
+        strideEffort = Math.max(strideEffort, kRes.strideEffort || 0);
+        if (kRes.isEngaging) isEngaging = true;
+      }
+    }
+
     if (audio && audio.updateMechaAmbience) {
       audio.updateMechaAmbience(dt, activeProx, strideEffort, isEngaging, dormantProx);
     }
@@ -1573,11 +1585,31 @@ KK.SavannaMechaManager = class SavannaMechaManager {
       rk.gx += rk.vx * dt; rk.gy += rk.vy * dt; rk.gz += rk.vz * dt;
       this.world.toLocal(rk.gx, rk.gy, rk.gz, rk.grp.position);
       rk.grp.lookAt(rk.grp.position.x + rk.vx, rk.grp.position.y + rk.vy, rk.grp.position.z + rk.vz);
-      if (particles && Math.random() < 0.72) {
-        particles.emitRGB(rk.gx, rk.gy, rk.gz, (Math.random() - 0.5) * 3.5, 2.5, (Math.random() - 0.5) * 3.5, 1.0, 0.72, 0.25, 0.50, 0.5, 2.2);
+      if (particles && Math.random() < 0.78) {
+        if (rk.isKrasno) {
+          particles.emitRGB(rk.gx, rk.gy, rk.gz, (Math.random() - 0.5) * 3.5, 2.8, (Math.random() - 0.5) * 3.5, 1.0, 0.34, 0.14, 0.55, 0.6, 2.4);
+        } else {
+          particles.emitRGB(rk.gx, rk.gy, rk.gz, (Math.random() - 0.5) * 3.5, 2.5, (Math.random() - 0.5) * 3.5, 1.0, 0.72, 0.25, 0.50, 0.5, 2.2);
+        }
       }
-      if (rk.life <= 0 || rk.gy <= seaL) {
-        if (particles) particles.emitCrashBurst(rk.gx, Math.max(seaL + 1.0, rk.gy), rk.gz, 3.6, "water", "clear");
+      const floorY = rk.isKrasno ? this.world.getTerrainInfo(rk.gx, rk.gz, false).height : seaL;
+      if (rk.life <= 0 || rk.gy <= floorY) {
+        if (particles) {
+          const impY = Math.max(floorY + 1.0, rk.gy);
+          particles.emitCrashBurst(rk.gx, impY, rk.gz, rk.isKrasno ? 4.2 : 3.6, rk.isKrasno ? "water" : "water", "clear");
+          if (rk.isKrasno) {
+            for (let fb = 0; fb < 8; fb++) {
+              particles.emitRGB(
+                rk.gx + (Math.random() - 0.5) * 6, impY + Math.random() * 4, rk.gz + (Math.random() - 0.5) * 6,
+                (Math.random() - 0.5) * 18, 6 + Math.random() * 14, (Math.random() - 0.5) * 18,
+                1.0, 0.42 + Math.random() * 0.25, 0.12, 0.8 + Math.random() * 0.5, -5.0, 3.4
+              );
+            }
+          }
+        }
+        if (rk.isKrasno && audio && audio.playImpact && Math.hypot(rk.gx - playerGx, rk.gz - playerGz) < 1200) {
+          audio.playImpact(0.92);
+        }
         this.scene.remove(rk.grp);
         this.rockets.splice(r, 1);
       }

@@ -82,6 +82,7 @@ Object.assign(KK.Game.prototype, {
     this.tutorialComplete = true;
     this.tutorialStep = 99;
     this._tutQueue = [];
+    this._cancelBridgeIntro(true);
     if (this.vehicle) this.vehicle.tutorialSensitiveDmg = false;
     const box = document.getElementById("tutorial-box");
     if (box) { box.classList.add("hidden"); box.style.display = "none"; }
@@ -97,6 +98,8 @@ Object.assign(KK.Game.prototype, {
     this._tutStarted = false;
     this._tutDmgTriggered = false;
     this._tutTipShown = false;
+    this._tutBridgeDone = false;
+    this._cancelBridgeIntro(true);
     this._tutQueue = [];
     this._cachedTutKey = null;
     try { localStorage.removeItem("kk_tutorial_skipped_v1"); } catch (_) {}
@@ -135,10 +138,10 @@ Object.assign(KK.Game.prototype, {
     if (this._tutArrow) this._tutArrow.visible = false;
     this._saveProgress(true);
     this.showTutorialDialog([
-      "* Look at you — a certified Oblast courier. All 31 towns, contracts, ports, airstrips, and dealerships are now unlocked.",
-      "* This archipelago is 200 × 200 km: Zolotoy City megacity, Ostrov Tropika, Site-140, Ocean Ports (drive-on barges & hovercraft), Airstrips (jets & VTOLs), and Town Armories (firearms & armor).",
-      "* Keep an eye on the Militsiya if you cause trouble, and check [O] Options → Field Manual anytime for full driving, flight, naval, and combat guides.",
-      "* Oh, and one last thing: if the trees start blaring sirens, the ocean starts glowing, or something massive moves near Mt. Vulkan — don't stop to say hi. Good luck out there, comrade."
+      "* HA! Survived a Klaxon Stalker on your VERY FIRST BRIDGE and still delivered on time?! Certified Krasno-Division courier right here. All 31 towns, ports, airstrips & dealerships are unlocked!",
+      "* This archipelago is 200 × 200 km: Zolotoy City's neon megacity (our rich southern sponsor), Ostrov Tropika, Site-140, Ocean Ports (barges & hovercraft), Airstrips (jets & VTOLs), and Town Armories.",
+      "* Pro tip: if a Klaxon Stalker or a Skinwalker ever chases you, haul tail back to the Rust Basin — our 3 Krasno mechas love target practice. Check [O] Options → Field Manual anytime.",
+      "* Keep the rubber side down, watch out for Militsiya, and if Mt. Vulkan starts walking... yeah, don't stop for selfies. Good luck out there, comrade!"
     ]);
   },
 
@@ -183,19 +186,26 @@ Object.assign(KK.Game.prototype, {
       this.tutorialStep = 1;
       if (this.vehicle) this.vehicle.tutorialSensitiveDmg = true;
       this.showTutorialDialog([
-        "* Welcome to Krasno-Kamenka Oblast, rookie! I'm the guy who coded this place, so if a bridge eats your axle, legally it's a 'feature.'",
-        "* Your engine's already idling: [WASD] drives, [SPACE] handbrake, [V] cycles 2H/4H/4L, [C] swaps cameras, [I] kills/cranks ignition, and [Shift+F] force-exits anytime.",
-        "* See that HQ Cargo Warehouse with the bouncing arrow? Pull into the bay and hit [F] — your main interact key — to grab your first contract."
+        "* Rise and shine, rookie! Welcome to Kamenka-Central HQ — yeah, we upgraded from a rusty shack to a whole Soviet city with our own Kremlin. Zolotoy's money, our concrete!",
+        "* Your engine's already purring: [WASD] drives, [SPACE] handbrake, [V] cycles 2H/4H/4L, [C] swaps cameras, [I] kills/cranks ignition (remember that one...), and [Shift+F] bails out.",
+        "* See that HQ Cargo Warehouse with the bouncing purple arrow? Pull into the bay and hit [F] to grab your first milk run to Outpost East. Totally peaceful drive. Probably."
       ]);
     }
     if (this.tutorialStep === 2 && !this._tutTipShown && this.vehicle && Math.hypot(this.vehicle.pos.x, this.vehicle.pos.z) > 120) {
       this._tutTipShown = true;
       this.showTutorialDialog([
-        "* Couple of road rules out here: mud will swallow stock tires (try [V] for 4L and [2]/[3] for diff locks), and old wooden bridges WILL snap if you're too heavy or too fast.",
-        "* Drive smart, watch your temp gauge, and try not to kiss any boulders."
+        "* Quick road rules: mud eats stock tires for breakfast (tap [V] for 4L + [2]/[3] diff locks), and Devil's Plank Bridge up ahead is held together by prayers and Soviet splinters.",
+        "* Don't worry though — Rust Basin's the safest valley on the Mainland. Just roll across the bridge nice and easy and... wait, is my radio picking up static?"
       ]);
     }
-    if (this.tutorialStep === 2 && !this._tutDmgTriggered && this.vehicle && this.vehicle.pos.x > 650) {
+    if (this.tutorialStep === 2 && !this._tutBridgeDone && !this._bridgeIntro && this.vehicle
+      && this.vehicle.pos.x > 392 && this.vehicle.pos.x < 495 && Math.abs(this.vehicle.pos.z - 58) < 34) {
+      this._startBridgeIntro();
+    }
+    if (this._bridgeIntro) {
+      this._updateBridgeIntro(dt);
+    }
+    if (this.tutorialStep === 2 && !this._tutDmgTriggered && this.vehicle && this.vehicle.pos.x > 720) {
       this._triggerTutorialHoodStep();
     }
     if (this._tutArrow) {
@@ -210,7 +220,11 @@ Object.assign(KK.Game.prototype, {
       } else if (this.tutorialStep === 2) {
         ax = (tE && tE.dockX !== undefined) ? tE.dockX : 1350;
         az = (tE && tE.dockZ !== undefined) ? tE.dockZ : 180;
-        if (objEl) objEl.textContent = "STEP 2/4: Follow PURPLE GPS to Outpost East Warehouse";
+        if (objEl) {
+          objEl.textContent = this._introEngineLocked
+            ? "⚠ ENGINE STALLED! MASH [I] TO CRANK IGNITION!"
+            : "STEP 2/4: Follow PURPLE GPS to Outpost East Warehouse";
+        }
       } else if (this.tutorialStep === 3) {
         ax = (tE && tE.dockX !== undefined) ? tE.dockX : 1350;
         az = (tE && tE.dockZ !== undefined) ? tE.dockZ : 180;
@@ -233,6 +247,280 @@ Object.assign(KK.Game.prototype, {
         this._tutArrow.visible = true;
       } else {
         this._tutArrow.visible = false;
+      }
+    }
+  },
+
+  // ==========================================================================
+  // v30.7 DEVIL'S PLANK BRIDGE CINEMATIC INTRO SET-PIECE
+  //   Klaxon Stalker wades down The Great Krasnaya River -> acoustic engine
+  //   stall (mash [I]!) -> KRASNO-01 rushes in from HQ -> Grad rocket salvo ->
+  //   deep Soviet horn + open-palm "All Clear" wave -> retreats to HQ East Gate!
+  // ==========================================================================
+  _setBridgeIntroBanner(text) {
+    let el = document.getElementById("bridge-intro-banner");
+    if (!text) {
+      if (el) el.style.display = "none";
+      return;
+    }
+    if (!el) {
+      el = document.createElement("div");
+      el.id = "bridge-intro-banner";
+      el.style.cssText = "position:fixed;top:18%;left:50%;transform:translateX(-50%);z-index:9998;background:rgba(120,12,18,0.92);border:2px solid #ff4d4d;border-radius:8px;padding:10px 22px;color:#fff;font-family:monospace;font-size:15px;font-weight:900;letter-spacing:0.8px;text-shadow:0 0 8px #ff2222;box-shadow:0 0 24px rgba(255,30,30,0.45);pointer-events:none;text-align:center;";
+      document.body.appendChild(el);
+    }
+    el.textContent = text;
+    el.style.display = "block";
+  },
+
+  _startBridgeIntro() {
+    this._tutBridgeDone = true;
+    this._introEngineLocked = true;
+    this._introCrankCount = 0;
+
+    // Stall player's engine dramatically on Devil's Plank Bridge!
+    if (this.vehicle) {
+      this.vehicle.ignitionOn = false;
+      this.vehicle.engineRunning = false;
+      this.vehicle.rpm = 0;
+      this.vehicle.vel.multiplyScalar(0.25);
+    }
+    if (this.audio) {
+      if (this.audio.playCryptidSound) {
+        this.audio.playCryptidSound("siren_sonic_blast");
+        this.audio.playCryptidSound("sirenhead");
+      }
+    }
+    this.cameraShake = Math.max(this.cameraShake || 0, 1.05);
+
+    // Position Klaxon Stalker up-river (North, to player's left as they cross East!)
+    const sh = this.cryptids && this.cryptids.sirenhead;
+    if (sh) {
+      sh.introScripted = true;
+      sh.gx = 458;
+      sh.gz = -128;
+      sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
+      sh.yaw = Math.atan2(442 - sh.gx, 54 - sh.gz);
+      sh.state = "strike";
+      sh.phase = 0;
+    }
+
+    // Ensure KRASNO-01 starts back at HQ (NOT already at the bridge — it will rush in!)
+    const k1 = this.savannaMechas && this.savannaMechas.getKrasnoMecha && this.savannaMechas.getKrasnoMecha("krasno_01");
+    if (k1) {
+      k1.gx = k1.homeX;
+      k1.gz = k1.homeZ;
+      k1.yaw = 1.44;
+      k1.introState = null;
+    }
+
+    this._bridgeIntro = {
+      phase: "stall",
+      t: 0,
+      salvoFired: false,
+      recoilTriggered: false,
+      hornPlayed: false
+    };
+
+    this._setBridgeIntroBanner("⚠ ACOUSTIC STALL! ENGINE DEAD — MASH [I] TO CRANK IGNITION!");
+    this.showTutorialDialog([
+      "* OH BLYAT—LOOK LEFT!! UP THE RIVER!!",
+      "* THAT'S A KLAXON STALKER WADING STRAIGHT AT YOU! Its siren fried your ignition — MASH [I] LIKE YOUR LIFE DEPENDS ON IT!!"
+    ]);
+  },
+
+  _updateBridgeIntro(dt) {
+    const bi = this._bridgeIntro;
+    if (!bi) return;
+    bi.t += dt;
+
+    const sh = this.cryptids && this.cryptids.sirenhead;
+    const k1 = this.savannaMechas && this.savannaMechas.getKrasnoMecha && this.savannaMechas.getKrasnoMecha("krasno_01");
+    const px = this.vehicle ? this.vehicle.pos.x : 440;
+    const pz = this.vehicle ? this.vehicle.pos.z : 58;
+
+    // Keep truck stalled & braking gently while locked so player doesn't roll off the bridge
+    if (this._introEngineLocked && this.vehicle) {
+      this.vehicle.ignitionOn = false;
+      this.vehicle.engineRunning = false;
+      this.vehicle.rpm = 0;
+      this.vehicle.vel.x *= Math.exp(-dt * 2.5);
+      this.vehicle.vel.z *= Math.exp(-dt * 2.5);
+    }
+
+    if (bi.phase === "stall") {
+      // Klaxon Stalker wades steadily down the Great Krasnaya River toward Devil's Plank Bridge!
+      if (sh) {
+        const tx = 444, tz = 4;
+        const dx = tx - sh.gx, dz = tz - sh.gz;
+        const d = Math.hypot(dx, dz);
+        if (d > 4) {
+          sh.gx += (dx / d) * Math.min(d, 17.5 * dt);
+          sh.gz += (dz / d) * Math.min(d, 17.5 * dt);
+          sh.yaw = Math.atan2(dx, dz);
+        }
+        sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
+        sh.phase += dt * 4.6;
+        this._introCamLookTarget = { x: sh.gx, y: sh.gy + 9.0, z: sh.gz, weight: 0.42 };
+        if (Math.random() < dt * 1.4) this.cameraShake = Math.max(this.cameraShake || 0, 0.28);
+      }
+
+      if (bi.t >= 3.2) {
+        bi.phase = "rush";
+        bi.t = 0;
+        if (k1) {
+          k1.introState = {
+            phase: "rush",
+            targetX: 378,
+            targetZ: 108,
+            aimX: sh ? sh.gx : 446,
+            aimZ: sh ? sh.gz : -20,
+            rushSpeed: 58.0,
+            arrived: false
+          };
+        }
+        this._setBridgeIntroBanner("⚠ KEEP CRANKING [I]! HEAVY FOOTSTEPS INBOUND FROM HQ!!");
+        if (this.ui) this.ui.toast("📻 DISPATCH: HANG TIGHT! FEEL THE GROUND SHAKING?! KRASNO-01 IS SPRINTING IN FROM HQ!", true);
+      }
+    } else if (bi.phase === "rush") {
+      // Klaxon Stalker closes in on the bridge while KRASNO-01 thunders in from the west!
+      if (sh) {
+        const tx = 442, tz = 10;
+        const dx = tx - sh.gx, dz = tz - sh.gz;
+        const d = Math.hypot(dx, dz);
+        if (d > 3) {
+          sh.gx += (dx / d) * Math.min(d, 14.5 * dt);
+          sh.gz += (dz / d) * Math.min(d, 14.5 * dt);
+          sh.yaw = Math.atan2(dx, dz);
+        }
+        sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
+        sh.phase += dt * 4.2;
+        if (k1 && k1.introState) {
+          k1.introState.aimX = sh.gx;
+          k1.introState.aimZ = sh.gz;
+        }
+        // Soft-focus blends toward the approaching Stalker & rushing Mecha
+        this._introCamLookTarget = { x: sh.gx, y: sh.gy + 9.5, z: sh.gz, weight: 0.36 };
+      }
+
+      if ((k1 && k1.introState && k1.introState.arrived) || bi.t >= 4.8) {
+        bi.phase = "salvo";
+        bi.t = 0;
+        if (k1) {
+          k1.introState = {
+            phase: "salvo",
+            aimX: sh ? sh.gx : 444,
+            aimZ: sh ? sh.gz : -5
+          };
+        }
+        this._setBridgeIntroBanner("🚀 KRASNO-01 'CHASOVOY' ON STATION — FIRING GRAD SALVO!");
+      }
+    } else if (bi.phase === "salvo") {
+      if (k1 && !bi.salvoFired && bi.t >= 0.25) {
+        bi.salvoFired = true;
+        const ax = sh ? sh.gx : 444;
+        const ay = sh ? (sh.gy + 7.5) : 12;
+        const az = sh ? sh.gz : -5;
+        if (this.savannaMechas && this.savannaMechas._fireKrasnoGradVolley) {
+          this.savannaMechas._fireKrasnoGradVolley(k1, ax, ay, az, this.audio, this.particles, 8);
+        }
+        this.cameraShake = Math.max(this.cameraShake || 0, 0.95);
+      }
+      if (sh) {
+        if (bi.t >= 0.85 && !bi.recoilTriggered) {
+          bi.recoilTriggered = true;
+          sh.state = "recoil";
+          if (this.audio && this.audio.playCryptidSound) this.audio.playCryptidSound("sirenhead");
+        }
+        if (bi.t >= 1.85) {
+          sh.state = "flee";
+          sh.yaw = Math.atan2(12, -100);
+          sh.gx += 4.5 * dt;
+          sh.gz -= 34.0 * dt;
+        }
+        sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
+        sh.phase += dt * 6.2;
+        this._introCamLookTarget = { x: sh.gx, y: sh.gy + 8.5, z: sh.gz, weight: 0.32 };
+      }
+      if (bi.t >= 3.1) {
+        bi.phase = "wave";
+        bi.t = 0;
+        this._introEngineLocked = false;
+        this._setBridgeIntroBanner(null);
+
+        // Engine finally catches with a roar!
+        if (this.vehicle) {
+          this.vehicle.ignitionOn = true;
+          this.vehicle.engineRunning = true;
+          this.vehicle.rpm = Math.max(this.vehicle.rpm || 0, 1400);
+        }
+        if (this.audio && this.audio.playMechaVictoryHorn) {
+          this.audio.playMechaVictoryHorn(0.95);
+        }
+        if (k1) {
+          k1.waveTimer = 0;
+          k1.introState = { phase: "wave", playerX: px, playerZ: pz };
+        }
+        this.showTutorialDialog([
+          "* BOOOOOOM!! EAT SOVIET ROCKETS, YOU WALKING AIR-RAID SIREN! Haha, did you see that?!",
+          "* Meet KRASNO-01 'Chasovoy' — he's waving you through! Zolotoy City gave HQ their fancy EINHEIT mecha blueprints, and when the cryptids cut our supply lines, we went semi-independent and welded our own 42-meter Krasno Division Iron Ring.",
+          "* Three of those bad boys guard the Rust Basin (check your map [M] for the red-star markers). Your engine caught — punch it to Outpost East, comrade!"
+        ]);
+      }
+    } else if (bi.phase === "wave") {
+      // Keep Klaxon Stalker fleeing north out of sight
+      if (sh) {
+        sh.gz -= 38.0 * dt;
+        sh.gx += 6.0 * dt;
+        sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
+        sh.phase += dt * 6.5;
+      }
+      if (k1 && k1.introState) {
+        k1.introState.playerX = px;
+        k1.introState.playerZ = pz;
+        // Gently look at KRASNO-01 waving during the first 2.6 seconds, then release camera fully!
+        if (bi.t < 2.6) {
+          this._introCamLookTarget = { x: k1.gx, y: (k1._rootY || 0) + 28, z: k1.gz, weight: 0.30 };
+        } else {
+          this._introCamLookTarget = null;
+        }
+      }
+      // Once player clears the bridge (or 8s after wave), KRASNO-01 marches back to HQ East Gate!
+      if ((this.vehicle && this.vehicle.pos.x > 515) || bi.t >= 8.5) {
+        this._introCamLookTarget = null;
+        if (k1) k1.introState = { phase: "return" };
+        if (sh) {
+          sh.introScripted = false;
+          sh.state = "patrol";
+          sh.gx = 18400;
+          sh.gz = 2600;
+          sh.gy = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
+        }
+        this._bridgeIntro = null;
+      }
+    }
+  },
+
+  _cancelBridgeIntro(resetMechaHome = false) {
+    this._bridgeIntro = null;
+    this._introEngineLocked = false;
+    this._introCamLookTarget = null;
+    this._setBridgeIntroBanner(null);
+    const sh = this.cryptids && this.cryptids.sirenhead;
+    if (sh && sh.introScripted) {
+      sh.introScripted = false;
+      sh.state = "patrol";
+      sh.gx = 18400;
+      sh.gz = 2600;
+    }
+    const k1 = this.savannaMechas && this.savannaMechas.getKrasnoMecha && this.savannaMechas.getKrasnoMecha("krasno_01");
+    if (k1) {
+      k1.introState = null;
+      if (resetMechaHome) {
+        k1.gx = k1.homeX;
+        k1.gz = k1.homeZ;
+        k1.yaw = k1.homeYaw;
+        k1.mode = "sentry";
       }
     }
   },

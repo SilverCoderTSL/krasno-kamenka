@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v30.6";
-KK.VERSION_FULL = "v30.6 ONLINE";
+KK.VERSION = "v30.7";
+KK.VERSION_FULL = "v30.7 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -185,7 +185,7 @@ KK.CHUNK_SEGMENTS = 45;      // Exact 4.0m crisp vertex spacing (180 / 45 = 4m)
 KK.CHUNK_RADIUS = 3;
 
 KK.TOWNS = [
-  { id: 0, name: "Kamenka-Central HQ", survivability: "HIGH", survScore: 92, survColor: "#2de08b", survNote: "Fortified valley HQ • Low threat • Full garage & fuel", biome: "rust_basin", x: 0, z: 0, hasGarage: true, hasDock: true, desc: "Crumbling Soviet depot. Devil's Bridge 440m East, Stunt Ramp 950m NE, Desert Dunes SE!" },
+  { id: 0, name: "Kamenka-Central HQ", survivability: "HIGH", survScore: 92, survColor: "#2de08b", survNote: "Fortified Soviet HQ City • Kamenka Kremlin & 3 Krasno-Division Mechas guarding Rust Basin", biome: "rust_basin", x: 0, z: 0, hasGarage: true, hasDock: true, desc: "Fortified Soviet administrative city & semi-independent Krasno Division headquarters (originally sponsored by Zolotoy City). Crowned by the red-brick Kamenka Kremlin, Stalinkas, watchtowers & 3 Soviet-spec Krasno mechas keeping the Rust Basin safe. Devil's Plank Bridge lies 440m East!" },
   { id: 1, name: "Kamenka Outpost East", survivability: "MODERATE", survScore: 70, survColor: "#ffd166", survNote: "Taiga edge • Occasional Yeti & deer herds • Quick bridge run", biome: "taiga", x: 1350, z: 180, hasGarage: true, hasDock: true, desc: "Quick starter haul across Devil's Plank Bridge. Watch out for the Forest Yeti just beyond!" },
   { id: 2, name: "Rzhavsk Flooded Depot", survivability: "MODERATE", survScore: 64, survColor: "#ffd166", survNote: "Flooded river crossings & deep mud • Snorkel advised", biome: "rust_basin", x: -11800, z: 14200, hasGarage: true, hasDock: true, desc: "Rust Basin lowlands. Deep river crossings — bring a Snorkel or a friend's winch." },
   { id: 3, name: "Gorge Oasis Crossing", survivability: "LOW", survScore: 38, survColor: "#ff9f1c", survNote: "Deep Red Sands Desert • Active subterranean Sandwyrm tremors", biome: "desert", x: 6200, z: 25800, hasGarage: true, hasDock: true, desc: "Red Sands Desert canyon hub. Kill your engine [I] if the Sandworm starts vibrating the dunes!" },

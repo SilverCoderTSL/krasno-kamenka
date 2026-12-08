@@ -48,18 +48,29 @@ KK.CryptidManager = class CryptidManager {
 
   // Handle KPVT 14.5mm autocannon hit from a rearmed BTR-80 (Staggers & retreats — never permakills!)
   // v14.2 EXPONENTIAL CALIBER STUN FORMULA (Anchored to T-72B 125mm = 9.5s base!)
-  _isLandSafe(gx, gz, coastM = 10.0, riverPad = 18.0, mainlandOnly = true) {
+  _isLandSafe(gx, gz, coastM = 10.0, riverPad = 18.0, mainlandOnly = true, allowRivers = false) {
+    if (allowRivers) {
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      const islInfo = this.world.getIslandInfo ? this.world.getIslandInfo(gx, gz) : null;
+      if (mainlandOnly && (!islInfo || !islInfo.island || islInfo.island.id !== 0 || islInfo.mask < 0.72)) return false;
+      const b = this.world.getBiomeWeights ? this.world.getBiomeWeights(gx, gz) : null;
+      if (b && (b.ocean || 0) > 0.08) return false;
+      const ti = this.world.getTerrainInfo ? this.world.getTerrainInfo(gx, gz, false) : null;
+      if (ti && ti.height < seaL + coastM) return false;
+      return true;
+    }
     if (mainlandOnly && this.world.isMainlandDry) return this.world.isMainlandDry(gx, gz, coastM, riverPad);
     return this.world.isDryInland ? this.world.isDryInland(gx, gz, coastM, riverPad) : true;
   }
 
   _moveDryLand(ent, desiredAng, stepDist, extraCheck = null, allowSlide = true) {
+    const allowRivers = !!(ent && (ent.canCrossRivers || ent.kind === "sirenhead"));
     const offsets = allowSlide ? [0, 0.55, -0.55, 1.15, -1.15, 1.65, -1.65] : [0];
     for (let i = 0; i < offsets.length; i++) {
       const a = desiredAng + offsets[i];
       const nx = ent.gx + Math.sin(a) * stepDist;
       const nz = ent.gz + Math.cos(a) * stepDist;
-      if (!this._isLandSafe(nx, nz)) continue;
+      if (!this._isLandSafe(nx, nz, 10.0, 18.0, true, allowRivers)) continue;
       if (extraCheck && !extraCheck(nx, nz)) continue;
       ent.gx = nx;
       ent.gz = nz;

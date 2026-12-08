@@ -1134,6 +1134,24 @@ Object.assign(KK.Game.prototype, {
   // v18.3 SATISFYING IGNITION [I] WITH REALISTIC STARTER CRANK PAUSE + AUTO-LOCK ON SHIP DECKS!
   toggleVehicleIgnition() {
     if (this.onFoot || this.ridingWithPeerId || (this.boats && this.boats.activeBoat)) return;
+    if (this._introEngineLocked) {
+      this._introCrankCount = (this._introCrankCount || 0) + 1;
+      this.vehicle.ignitionOn = false;
+      this.vehicle.engineRunning = false;
+      this.cameraShake = Math.max(this.cameraShake || 0, 0.24);
+      const engSp = KK.ENGINES && KK.ENGINES[this.vehicle.vState.engineId];
+      const isDiesel = !!(engSp && engSp.fuelType === "diesel");
+      if (this.audio && this.audio.playEngineStarter) {
+        this.audio.playEngineStarter(0.42, isDiesel, engSp, this.vehicle.spec && this.vehicle.spec.id, this.vehicle.coolantTemp);
+      }
+      const msgs = [
+        "🔑 *KRR-KRR-KRR!* Starter won't catch! Keep mashing [I]!",
+        "🔑 *CHUG-CLUNK!* Acoustic interference — keep cranking [I]!",
+        "🔑 *KRR-SPUTTER!* Almost... come on, turn over! [I]!"
+      ];
+      if (this.ui) this.ui.toast(msgs[(this._introCrankCount - 1) % msgs.length], true);
+      return;
+    }
     if (this._engineCrankingTimer > 0) {
       this._engineCrankingTimer = 0;
       this.vehicle.ignitionOn = false;

@@ -401,6 +401,9 @@ Object.assign(KK.World.prototype, {
       if (KK.SettlementBuilder) {
         KK.SettlementBuilder.decorateTown(town, grp, this.settlementAnims, this.townNightLights, this);
       }
+      if (town.id === 0 && this._buildKamenkaHQCity) {
+        this._buildKamenkaHQCity(town, grp, ty);
+      }
       this.rootGroup.add(grp);
       this.townGroups.set(town.id, grp);
     }

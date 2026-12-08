@@ -585,10 +585,30 @@ KK.MapController = class MapController {
         list.push({ type: "ford", priority: 45, x: fd.x, z: fd.z, name: fd.name, sub: "Shallow 0.6m Rocky Cobble Crossing", color: "#48cae4", icon: "≈" });
       }
     }
-    // v18.1.2 3 Colossal Zolotoy Savanna Stahlhelm Mechas (2 Dormant Statues + 1 Live Patrol EINHEIT-03!)
+    // v18.1.2 + v30.7 Colossal Zolotoy Savanna EINHEIT Mechas + Krasno-Division Soviet Basin Mechas!
     if ((this.layers.zones || this.layers.landmarks) && this.game.savannaMechas && Array.isArray(this.game.savannaMechas.mechas)) {
       for (const m of this.game.savannaMechas.mechas) {
-        if (m.isPatrol) {
+        if (m.faction === "krasno") {
+          if (m.isPatrol) {
+            list.push({
+              type: "krasno_patrol", priority: 108,
+              x: m.gx, z: m.gz, yaw: m.yaw || 0,
+              mechaId: m.id, isPatrol: true,
+              name: m.displayName || 'KRASNO-03 "Bogatyr" (Basin Patrol)',
+              sub: "42m Krasno-Division Soviet Mecha • Active Rust Basin Patrol • Intercepts Klaxon Stalker & Skinwalker",
+              color: "#ff3b3b", icon: "★"
+            });
+          } else {
+            list.push({
+              type: "krasno_sentry", priority: 102,
+              x: m.gx, z: m.gz, yaw: m.yaw || 0,
+              mechaId: m.id, isPatrol: true,
+              name: m.displayName || "KRASNO Sentry Mecha",
+              sub: "42m Krasno-Division Soviet Guard Mecha • Iron Ring Perimeter Defense • Fires Grad Rockets at Cryptids",
+              color: "#ff4d4d", icon: "★"
+            });
+          }
+        } else if (m.isPatrol) {
           list.push({
             type: "mecha_patrol", priority: 107,
             x: m.gx, z: m.gz, yaw: m.yaw || 0,
@@ -652,12 +672,13 @@ KK.MapController = class MapController {
       const px = it.pinX !== undefined ? it.pinX : it.x;
       const pz = it.pinZ !== undefined ? it.pinZ : it.z;
       const safeName = it.name.split("'").join("");
-      const focusZ = it.type === "megabridge" ? 3.2 : (it.type === "airstrip" ? 8.5 : (it.type === "mecha_patrol" || it.type === "mecha_dormant" ? 6.5 : (it.type === "gp_garage" ? 12 : (it.type === "town" ? 8 : 11))));
-      const prefix = (it.type === "megabridge" || it.type === "tarmac" || it.type === "gp_garage" || it.type === "mecha_patrol" || it.type === "mecha_dormant" || it.icon === "🏙") ? (it.icon + " ") : "";
-      const rowClick = (it.type === "mecha_patrol" || it.type === "mecha_dormant")
+      const isMechaType = (it.type === "mecha_patrol" || it.type === "mecha_dormant" || it.type === "krasno_patrol" || it.type === "krasno_sentry");
+      const focusZ = it.type === "megabridge" ? 3.2 : (it.type === "airstrip" ? 8.5 : (isMechaType ? 6.5 : (it.type === "gp_garage" ? 12 : (it.type === "town" ? 8 : 11))));
+      const prefix = (it.type === "megabridge" || it.type === "tarmac" || it.type === "gp_garage" || isMechaType || it.icon === "🏙") ? (it.icon + " ") : "";
+      const rowClick = isMechaType
         ? `window.__GAME__.ui.mapCtrl.focusLiveMecha('${it.mechaId}')`
         : `window.__GAME__.ui.mapCtrl.focusOn(${it.x}, ${it.z}, ${focusZ})`;
-      const gpsClick = (it.type === "mecha_patrol" || it.type === "mecha_dormant")
+      const gpsClick = isMechaType
         ? `event.stopPropagation(); window.__GAME__.ui.mapCtrl.trackLiveMecha('${it.mechaId}');`
         : `event.stopPropagation(); window.__GAME__.setWaypoint(${px}, ${pz}, '${safeName}'); window.__GAME__.ui.mapCtrl.render();`;
       return `
@@ -972,10 +993,10 @@ KK.MapController = class MapController {
       ctx.restore();
     }
 
-    // v18.1.2 Draw EINHEIT-03 dashed amber coastal patrol loop around Zolotoy Savanna!
+    // v18.1.2 + v30.7 Draw dashed patrol loops for both EINHEIT-03 (amber) and KRASNO-03 (crimson)!
     if ((this.layers.zones || this.layers.landmarks) && this.game.savannaMechas && Array.isArray(this.game.savannaMechas.mechas)) {
-      const patrolM = this.game.savannaMechas.mechas.find((m) => m.isPatrol && m.patrolWaypoints && m.patrolWaypoints.length >= 3);
-      if (patrolM) {
+      for (const patrolM of this.game.savannaMechas.mechas) {
+        if (!patrolM.isPatrol || !patrolM.patrolWaypoints || patrolM.patrolWaypoints.length < 3) continue;
         ctx.save();
         ctx.beginPath();
         for (let wi = 0; wi < patrolM.patrolWaypoints.length; wi++) {
@@ -984,7 +1005,7 @@ KK.MapController = class MapController {
           if (wi === 0) ctx.moveTo(ppx, ppy); else ctx.lineTo(ppx, ppy);
         }
         ctx.closePath();
-        ctx.strokeStyle = "rgba(255, 166, 26, 0.42)";
+        ctx.strokeStyle = patrolM.faction === "krasno" ? "rgba(255, 59, 59, 0.48)" : "rgba(255, 166, 26, 0.42)";
         ctx.lineWidth = Math.max(1.4, Math.min(2.6, this.zoom * 0.45));
         ctx.setLineDash([6, 6]);
         ctx.stroke();
@@ -1025,6 +1046,39 @@ KK.MapController = class MapController {
         ctx.closePath();
         ctx.fill();
         ctx.stroke();
+      } else if (item.type === "krasno_patrol" || item.type === "krasno_sentry") {
+        // v30.7 Krasno-Division Soviet SSh-40 Mecha Marker (crimson radar ring on patrol + olive dome + red visor!)
+        if (item.type === "krasno_patrol") {
+          const pulseK = (performance.now() % 1400) / 1400;
+          ctx.strokeStyle = "#ff3b3b";
+          ctx.globalAlpha = (1 - pulseK) * 0.85;
+          ctx.lineWidth = 2.0;
+          ctx.beginPath(); ctx.arc(px, py, 6 + pulseK * 16, 0, Math.PI * 2); ctx.stroke();
+          ctx.globalAlpha = 1.0;
+
+          const hAng = item.yaw || 0;
+          const hxDir = Math.sin(hAng), hyDir = Math.cos(hAng);
+          ctx.save();
+          ctx.translate(px + hxDir * 10.5, py + hyDir * 10.5);
+          ctx.rotate(Math.atan2(hyDir, hxDir));
+          ctx.fillStyle = "#ff3b3b";
+          ctx.beginPath(); ctx.moveTo(5.0, 0); ctx.lineTo(-3.2, -3.2); ctx.lineTo(-1.4, 0); ctx.lineTo(-3.2, 3.2); ctx.closePath();
+          ctx.fill();
+          ctx.restore();
+        }
+        // Rounded SSh-40 olive dome + crimson visor slit
+        const rK = isHov ? 8.8 : 7.0;
+        ctx.fillStyle = "#3f4a32";
+        ctx.strokeStyle = "#ff3b3b";
+        ctx.lineWidth = 1.9;
+        ctx.beginPath();
+        ctx.arc(px, py - 0.5, rK * 0.88, Math.PI, 0);
+        ctx.lineTo(px + rK * 1.02, py + rK * 0.36);
+        ctx.lineTo(px - rK * 1.02, py + rK * 0.36);
+        ctx.closePath();
+        ctx.fill(); ctx.stroke();
+        ctx.fillStyle = "#ff2233";
+        ctx.fillRect(px - rK * 0.52, py - 0.6, rK * 1.04, 2.5);
       } else if (item.type === "mecha_patrol") {
         // Pulsing amber radar ring + heading arrow + Stahlhelm silhouette with glowing visor!
         const pulseM = (performance.now() % 1400) / 1400;
@@ -1116,8 +1170,8 @@ KK.MapController = class MapController {
       }
 
       const showLabel = isHov || item.type === "town" || item.type === "friend" || item.type === "airstrip"
-        || (item.type === "mecha_patrol" && this.zoom >= 1.05)
-        || (item.type === "mecha_dormant" && this.zoom >= 1.45)
+        || ((item.type === "mecha_patrol" || item.type === "krasno_patrol") && this.zoom >= 1.05)
+        || ((item.type === "mecha_dormant" || item.type === "krasno_sentry") && this.zoom >= 1.45)
         || (item.type === "gp_garage" && this.zoom >= 1.8)
         || (item.type === "tarmac" && this.zoom >= 1.4)
         || (item.type === "zone" && this.zoom >= 1.8)
