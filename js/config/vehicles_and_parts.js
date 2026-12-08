@@ -1454,7 +1454,12 @@ KK.getPartPerf = function(vState, partId) {
   KK.ensurePartsInitialized(vState);
   const p = vState.parts[partId];
   const br = KK.BRANDS[p.brand] || KK.BRANDS.volgaworks;
-  return br.perfMult * (0.25 + 0.75 * Math.max(0, Math.min(1, p.hp / 100)));
+  const frac = Math.max(0, Math.min(1, p.hp / 100));
+  // Smooth progressive falloff: healthy above 35% HP, steep mechanical failure below 35% down to 0 at 0% HP
+  const condMult = frac >= 0.35
+    ? (0.35 + 0.65 * ((frac - 0.35) / 0.65))
+    : Math.pow(frac / 0.35, 1.45) * 0.35;
+  return br.perfMult * condMult;
 };
 KK.getPartWearMult = function(vState, partId) {
   KK.ensurePartsInitialized(vState);
@@ -1488,8 +1493,8 @@ KK.computeEngineOutput = function(vState, rpm, throttle, currentBoostPsi) {
   const stockB = eng.stockTurbo ? (eng.stockBoostPsi || 12) : 0;
   const extraBoost = Math.max(0, currentBoostPsi - stockB);
   const ttBonus = (vState.upgrades.twinTurboKit || eng.isTwinTurbo) ? 1.08 : 1.0;
-  const boostMult = (1.0 + extraBoost * 0.044 * Math.max(0.5, exhaustMult)) * ttBonus;
-  const totalPartsMult = (0.5 + 0.5 * fuelAirMult) * (0.45 + 0.55 * internalsMult);
+  const boostMult = (1.0 + extraBoost * 0.044 * Math.max(0.25, exhaustMult)) * ttBonus;
+  const totalPartsMult = (0.14 + 0.86 * fuelAirMult) * (0.10 + 0.90 * internalsMult);
   const torqueNm = eng.baseTorqueNm * curve * boostMult * totalPartsMult * Math.max(0, throttle);
   const hp = (torqueNm * rpm) / 7127.0;
   return { torqueNm, hp, redline: effectiveRedline, idle: eng.idleRpm, limiter: false };

@@ -498,13 +498,18 @@ KK.VehiclePhysics = class VehiclePhysics {
     const assists = (gRef && gRef.driverAssists) ? gRef.driverAssists : { abs: true, tcs: false, esc: false };
     const steerSens = (gRef && typeof gRef.steerSensitivity === "number") ? gRef.steerSensitivity : 1.0;
     const steerClamp = Math.max(0.55, Math.min(1.25, 0.72 + steerSens * 0.28));
-    const targetSteer = input.steer * maxSteerRad * speedSteerFactor * steerClamp + counterSteer + hlth.tieRodBias + flatPull;
-    const steerRate = (spec.agileSteer ? 11.8 : 8.5) * steerSens * (driftKitOn ? 1.35 : 1.0);
+    // Damaged tie rods reduce steering authority & cause steering pull/slop!
+    const tieRodHp = parts.tieRods ? parts.tieRods.hp : 100;
+    const tieSteerAuth = prof.tieRodImmune ? 1.0 : (tieRodHp < 25 ? (0.24 + 0.76 * (tieRodHp / 25)) : 1.0);
+    const tiePullExtra = (!prof.tieRodImmune && tieRodHp < 20) ? ((20 - tieRodHp) / 20) * 0.085 : 0;
+    const targetSteer = input.steer * maxSteerRad * speedSteerFactor * steerClamp * tieSteerAuth + counterSteer + hlth.tieRodBias + tiePullExtra + flatPull;
+    const steerRate = (spec.agileSteer ? 11.8 : 8.5) * steerSens * (driftKitOn ? 1.35 : 1.0) * (0.35 + 0.65 * tieSteerAuth);
     this.steerAngle += (targetSteer - this.steerAngle) * Math.min(1, dt * steerRate);
     this.steerAngle = Math.max(-maxSteerRad * 1.1, Math.min(maxSteerRad * 1.1, this.steerAngle));
 
     const hasFuel = vs.fuel > 0.05;
-    const coreAlive = !vs.burnedOut && parts.headGasket.hp > 4 && parts.crankshaft.hp > 4 && parts.pistons.hp > 4 && !this.hydrolocked && hasFuel;
+    const fuelDeliveryAlive = (parts.fuelRails ? parts.fuelRails.hp : 100) > 4 && (parts.fuelInjectors ? parts.fuelInjectors.hp : 100) > 4 && (parts.sparkPlugs ? parts.sparkPlugs.hp : 100) > 4;
+    const coreAlive = !vs.burnedOut && parts.headGasket.hp > 4 && parts.crankshaft.hp > 4 && parts.pistons.hp > 4 && fuelDeliveryAlive && !this.hydrolocked && hasFuel;
     if (!this.ignitionOn) {
       this.engineRunning = false;
     } else if (!coreAlive && this.engineRunning) {
@@ -561,18 +566,22 @@ KK.VehiclePhysics = class VehiclePhysics {
     this.prevRawThrottle = rawThrottle;
     this.throttle = throttle;
 
-    // Worn Spark Plugs or Injectors cause realistic brief misfire sputters under load!
-    if (this.engineRunning && throttle > 0.5 && (parts.sparkPlugs.hp < 35 || parts.fuelInjectors.hp < 35)) {
-      if (this.misfireTimer <= 0 && Math.random() < dt * 1.4) {
-        this.misfireTimer = 0.22;
+    // Worn Spark Plugs, Injectors, or Fuel Rails cause severe misfire sputters under load!
+    const minFuelIgnHp = Math.min(parts.sparkPlugs.hp, parts.fuelInjectors.hp, parts.fuelRails ? parts.fuelRails.hp : 100);
+    if (this.engineRunning && throttle > 0.35 && minFuelIgnHp < 35) {
+      const misfireRate = minFuelIgnHp < 15 ? 4.2 : 1.5;
+      if (this.misfireTimer <= 0 && Math.random() < dt * misfireRate) {
+        this.misfireTimer = minFuelIgnHp < 15 ? 0.38 : 0.22;
       }
     }
-    if (this.misfireTimer > 0) throttle *= 0.25;
+    if (this.misfireTimer > 0) throttle *= (minFuelIgnHp < 15 ? 0.08 : 0.25);
 
     this.braking = brake > 0.1 || handbrake;
     if (this.brakeHeat === undefined) this.brakeHeat = 0;
+    const brakeHpNow = parts.brakeSystem ? parts.brakeSystem.hp : 100;
     if (this.braking && this.speedKmh > 22 && this.lastGroundedWheels > 0) {
-      const heatRate = (0.28 + Math.min(1.5, this.speedKmh / 140)) * (handbrake ? 1.25 : 1.0);
+      const wornHeatBoost = brakeHpNow < 35 ? (1.0 + (35 - brakeHpNow) * 0.045) : 1.0;
+      const heatRate = (0.28 + Math.min(1.5, this.speedKmh / 140)) * (handbrake ? 1.25 : 1.0) * wornHeatBoost;
       this.brakeHeat = Math.min(1.0, this.brakeHeat + dt * heatRate * 0.55);
     } else {
       const coolRate = 0.14 + Math.min(0.35, this.speedKmh / 240);
@@ -593,8 +602,12 @@ KK.VehiclePhysics = class VehiclePhysics {
     const outProbe = KK.computeEngineOutput(vs, this.rpm, throttle, this.boostPsi);
     const effRedline = outProbe.redline;
 
-    // Clutch slip based on clutchPack health + wheelspin / torque-converter slip model!
-    const clutchSlip = 1.0 + (100 - parts.clutchPack.hp) * 0.0055;
+    // Clutch slip based on clutchPack health (severe RPM flare when clutch < 25% HP or driveshaft snapped!)
+    const clutchHpNow = parts.clutchPack ? parts.clutchPack.hp : 100;
+    const shaftSnapped = (parts.driveshaft ? parts.driveshaft.hp : 100) < 10;
+    const clutchSlip = shaftSnapped
+      ? 4.0
+      : (clutchHpNow < 25 ? (1.42 + (25 - clutchHpNow) * 0.065) : (1.0 + (100 - clutchHpNow) * 0.0055));
     const wheelRpm = (Math.abs(fwdSpeed) / (2 * Math.PI * wheelRad)) * 60;
     let targetRpm = 0;
     if (this.engineRunning) {
@@ -795,18 +808,41 @@ KK.VehiclePhysics = class VehiclePhysics {
     }
     const driveSign = this.gear === -1 ? -1 : 1;
 
-    // Transmission & Drivetrain mechanical efficiency (pure RWD/FWD omit transfer case!)
+    // Transmission & Drivetrain mechanical efficiency (snapped driveshaft, burned clutch, stripped gearbox, busted transfer case!)
+    const driveshaftHp = parts.driveshaft ? parts.driveshaft.hp : 100;
+    const gearboxHp = parts.gearboxGears ? parts.gearboxGears.hp : 100;
+    const tcaseHp = parts.transferCase ? parts.transferCase.hp : 100;
+    // Busted transfer case (<15% HP) drops 4WD/AWD to 2WD limp!
+    const tcaseBroken = !(isRWDOnly || isFWD) && tcaseHp < 15;
+    if (tcaseBroken && isAllWheel) {
+      drivenCount = 0;
+      for (let i = 0; i < this.wheels.length; i++) {
+        const wAx = this.wheels[i].def.axle;
+        const wFront = (wAx === "front" || wAx === "front2");
+        if (!wFront) drivenCount++;
+      }
+    }
+    // Stripped gearbox (<16% HP) can pop out of gear into Neutral under hard throttle!
+    if (gearboxHp < 16 && this.gear > 0 && throttle > 0.65 && Math.random() < dt * (16 - gearboxHp) * 0.14) {
+      this.gear = 0;
+    }
     const transEff = (isRWDOnly || isFWD)
       ? (KK.getPartPerf(vs, "clutchPack") * 0.35 + KK.getPartPerf(vs, "gearboxGears") * 0.40 + KK.getPartPerf(vs, "driveshaft") * 0.25)
       : (KK.getPartPerf(vs, "clutchPack") * 0.30 + KK.getPartPerf(vs, "gearboxGears") * 0.30 + KK.getPartPerf(vs, "transferCase") * 0.20 + KK.getPartPerf(vs, "driveshaft") * 0.20);
-    const rawWheelTorqueTotal = out.torqueNm * totalRatio * (0.95 + 0.28 * transEff);
+    const clutchTransmit = clutchHpNow < 10
+      ? (0.05 * (clutchHpNow / 10))
+      : (clutchHpNow < 25 ? (0.05 + 0.55 * ((clutchHpNow - 10) / 15)) : 1.0);
+    const shaftAlive = driveshaftHp < 10 ? 0.0 : (driveshaftHp < 25 ? (0.25 + 0.75 * ((driveshaftHp - 10) / 15)) : 1.0);
+    const gearAlive = gearboxHp < 8 ? (0.06 * (gearboxHp / 8)) : (gearboxHp < 22 ? (0.06 + 0.64 * ((gearboxHp - 8) / 14)) : 1.0);
+    // Healthy (transEff=1.0) -> 1.23 (identical to before); destroyed (0% HP) -> 0.0!
+    const rawWheelTorqueTotal = out.torqueNm * totalRatio * Math.max(0, 0.08 + 1.15 * transEff) * clutchTransmit * shaftAlive * gearAlive;
     // Phase 1: Real Engine Compression Braking (off-throttle in gear — scales naturally with RPM & 4L low-range!)
     let engineBrakeTorqueTotal = 0;
-    if (this.engineRunning && this.gear !== 0 && !launchHeld && throttle < 0.06 && !handbrake) {
+    if (this.engineRunning && this.gear !== 0 && !launchHeld && throttle < 0.06 && !handbrake && !shaftSnapped) {
       const rpmOverIdle = Math.max(0, (this.rpm - eng.idleRpm) / Math.max(500, effRedline - eng.idleRpm));
       const peakTq = eng.peakTorqueNm || eng.maxTorqueNm || 260;
       const offFrac = 1.0 - throttle / 0.06;
-      engineBrakeTorqueTotal = peakTq * (0.14 + 0.14 * rpmOverIdle) * totalRatio * offFrac;
+      engineBrakeTorqueTotal = peakTq * (0.14 + 0.14 * rpmOverIdle) * totalRatio * offFrac * clutchTransmit * shaftAlive;
     }
 
     const liftHeight = Math.max(-0.08, Math.min(upg.hdSuspension ? 0.28 : 0.16, tun.rideHeight));
@@ -886,9 +922,9 @@ KK.VehiclePhysics = class VehiclePhysics {
 
         const sId = shockPartIds[i] || "shockRL";
         const shockPerf = KK.getPartPerf(vs, sId);
-        const kSpring = spec.baseSpringK * tun.springStiffness * (0.70 + 0.30 * springPartMult);
+        const kSpring = spec.baseSpringK * tun.springStiffness * (0.25 + 0.75 * springPartMult);
         // Phase 4A: 4-Way Split Damping (Slow/Fast Bump & Rebound with high-speed blow-off valve!)
-        const cBase = spec.baseDamperC * tun.damperRebound * (0.28 + 0.72 * shockPerf);
+        const cBase = spec.baseDamperC * tun.damperRebound * (0.08 + 0.92 * shockPerf);
         const cSlow = (compVel >= 0) ? (cBase * prof.bumpDampMult) : (cBase * prof.reboundDampMult); // Rebound ~1.83x firmer than bump
         const kneeVel = 1.45; // m/s high-speed blow-off threshold for sharp kerb/pothole hits
         const absCv = Math.abs(compVel);
@@ -993,7 +1029,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     for (let i = 0; i < this.wheels.length; i += 2) {
       const wL = this.wheels[i], wR = this.wheels[i + 1];
       if (!wL || !wR) continue;
-      const arbForce = (wL.compression - wR.compression) * spec.baseAntiRoll * tun.antiRoll * (0.65 + 0.35 * arbPartMult);
+      const arbForce = (wL.compression - wR.compression) * spec.baseAntiRoll * tun.antiRoll * (0.12 + 0.88 * arbPartMult);
       if (wL.grounded) wheelForcesY[i] = Math.max(0, wheelForcesY[i] + arbForce);
       if (wR.grounded) wheelForcesY[i + 1] = Math.max(0, wheelForcesY[i + 1] - arbForce);
     }
@@ -1006,10 +1042,16 @@ KK.VehiclePhysics = class VehiclePhysics {
       if (this.wheels[i].grounded && wheelForcesY[i] > 0) groundedDriveCount++;
     }
     const brakeBias = Math.max(0.45, Math.min(0.85, (typeof tun.brakeBias === "number" ? tun.brakeBias : 0.68)));
-    const frontBrakePerWheel = (spec.brakeForce * brakeBias / Math.max(1, frontWheelCnt)) * brakePartMult;
-    const rearBrakePerWheel  = (spec.brakeForce * (1.0 - brakeBias) / Math.max(1, rearWheelCnt)) * brakePartMult;
-    const hbRearBaseBrake    = (spec.brakeForce * 0.50 / Math.max(1, rearWheelCnt)) * brakePartMult;
-    const hbFrontBaseBrake   = (spec.brakeForce * 0.50 / Math.max(1, frontWheelCnt)) * brakePartMult;
+    // Nonlinear hydraulic brake failure: drops sharply below 30% HP down to 6% metal-on-metal grinding at 0%!
+    const hydBrakeEff = brakeHpNow < 10
+      ? (0.05 + 0.05 * (brakeHpNow / 10))
+      : (brakeHpNow < 35 ? (0.10 + 0.55 * ((brakeHpNow - 10) / 25)) * Math.max(0.45, brakePartMult) : brakePartMult);
+    // Mechanical cable handbrake stays usable at ~32% as a weak emergency backup when hydraulic brakes fail!
+    const mechHbEff = Math.max(0.32, brakePartMult);
+    const frontBrakePerWheel = (spec.brakeForce * brakeBias / Math.max(1, frontWheelCnt)) * hydBrakeEff;
+    const rearBrakePerWheel  = (spec.brakeForce * (1.0 - brakeBias) / Math.max(1, rearWheelCnt)) * hydBrakeEff;
+    const hbRearBaseBrake    = (spec.brakeForce * 0.50 / Math.max(1, rearWheelCnt)) * mechHbEff;
+    const hbFrontBaseBrake   = (spec.brakeForce * 0.50 / Math.max(1, frontWheelCnt)) * hydBrakeEff;
     const getTireTempGrip = (tC) => {
       if (tC < 65) return 0.93 + Math.max(0, (tC - 30) / 35) * 0.07;        // Cold: 0.93 -> 1.00
       if (tC <= 105) return 1.00 + Math.sin(((tC - 65) / 40) * Math.PI) * 0.06; // Optimal: up to 1.06 sticky!
@@ -1091,18 +1133,20 @@ KK.VehiclePhysics = class VehiclePhysics {
 
       const vLong = patchVel.dot(wFwd), vLat = patchVel.dot(wRight);
       const psi = isFrontAxle ? tun.frontPsi : tun.rearPsi;
-      let mu = 0.78, rollingDrag = (0.018 / Math.max(0.6, hubPartMult)) + Math.max(0, (28 - psi) * 0.0014);
+      const hubHp = parts.wheelHubs ? parts.wheelHubs.hp : 100;
+      const hubBearingDrag = hubHp < 25 ? (25 - hubHp) * 0.0065 : 0;
+      let mu = 0.78, rollingDrag = (0.018 / Math.max(0.25, hubPartMult)) + hubBearingDrag + Math.max(0, (28 - psi) * 0.0014);
 
       if (w.surface === "race_tarmac" || w.surface === "tarmac_line") {
         mu = 1.28 * (psi < 18 ? 0.88 : 1.0); // Glassy high-grip proving grounds tarmac!
-        rollingDrag = 0.009;
+        rollingDrag = 0.009 + hubBearingDrag;
       } else if (w.surface === "kerb") {
         mu = 1.12;
       } else if (w.surface === "bad_road") {
         mu = 0.44 + Math.max(0, (30 - psi) / 22) * 0.25 + (mudTiresActive ? 0.24 : 0);
         rollingDrag += 0.26;
       } else if (w.surface === "asphalt") mu = 1.08 * (psi < 18 ? 0.85 : 1.0);
-      else if (w.surface === "pavement" || w.surface === "sidewalk") { mu = 1.05 * (psi < 18 ? 0.88 : 1.0); rollingDrag = 0.012; }
+      else if (w.surface === "pavement" || w.surface === "sidewalk") { mu = 1.05 * (psi < 18 ? 0.88 : 1.0); rollingDrag = 0.012 + hubBearingDrag; }
       else if (w.surface === "wood") mu = 0.90;
       else if (w.surface === "gravel") mu = 0.86;
       else if (w.surface === "shale") mu = 0.68;
@@ -1134,6 +1178,8 @@ KK.VehiclePhysics = class VehiclePhysics {
         if (this.speedKmh > 14 && Math.random() < dt * 16) {
           this.emit("rim_spark", { x: w.worldContact.x, y: w.worldContact.y + 0.08, z: w.worldContact.z });
         }
+      } else if (wTireHp < 12) {
+        rollingDrag += 0.10;
       } else if (this.speedKmh > 12) {
         // Gentle realistic tire wear on rough rocky/volcanic/shale trails
         const surfWear = (w.surface === "volcanic" || w.surface === "rock") ? 0.055 : (w.surface === "shale" ? 0.028 : 0.010);
@@ -1148,7 +1194,8 @@ KK.VehiclePhysics = class VehiclePhysics {
         const hydroLoss = Math.min(heavyRain ? 0.24 : 0.18, hydroSpeed * (heavyRain ? 0.24 : 0.18));
         wetTarmacFactor = Math.max(0.38, (heavyRain ? 0.56 : 0.68) - hydroLoss);
       }
-      mu *= weatherGrip * wetTarmacFactor * iceFactor * (0.55 + 0.45 * (wTireHp / 100)) * (0.85 + 0.15 * hubPartMult);
+      const tireCondGrip = wTireHp < 12 ? (0.24 + 0.36 * (wTireHp / 12)) : (0.55 + 0.45 * (wTireHp / 100));
+      mu *= weatherGrip * wetTarmacFactor * iceFactor * tireCondGrip * (0.55 + 0.45 * hubPartMult);
 
       const tCompObj = KK.TIRE_COMPOUNDS[vs.tireCompound] || KK.TIRE_COMPOUNDS.all_terrain;
       const tBrndObj = KK.TIRE_BRANDS[vs.tireBrand] || KK.TIRE_BRANDS.volgaworks;

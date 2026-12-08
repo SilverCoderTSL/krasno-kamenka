@@ -413,13 +413,13 @@ Object.assign(KK.World.prototype, {
       yMin: dy - 4, yMax: dy + 88, label: "EINHEIT Titan Drydock"
     });
 
-    // 4. OBLAST INTERCEPTOR & TARGET PATROL AIRCRAFT (Savanna + Mainland + Tropika — Radar-Lockable & Shootable!)
+    // 4. OBLAST INTERCEPTOR & TARGET PATROL AIRCRAFT (Savanna + Mainland + Tropika — Full Advanced Non-Dev Aircraft!)
     const patrolDefs = [
-      { id: "patrol_sav_1", callsign: "IRON-RING 01 (F-15E)", planeId: "f15e", cx: islSav.cx, cz: islSav.cz, rx: 6200, rz: 5400, alt: 320, angle: 0.2, angSpeed: 0.026, maxHp: 120 },
-      { id: "patrol_sav_2", callsign: "IRON-RING 02 (Su-34)", planeId: "su34", cx: islSav.cx, cz: islSav.cz, rx: 9800, rz: 8200, alt: 430, angle: 3.3, angSpeed: -0.020, maxHp: 135 },
-      { id: "patrol_main_1", callsign: "OBLAST PATROL-01 (Su-34)", planeId: "su34", cx: 1200, cz: 400, rx: 2800, rz: 2400, alt: 195, angle: 0.7, angSpeed: 0.036, maxHp: 85 },
-      { id: "patrol_main_2", callsign: "NORTH-PATROL 04 (Su-25)",  planeId: "su25", cx: -1600, cz: -1200, rx: 4200, rz: 3600, alt: 265, angle: 2.4, angSpeed: -0.028, maxHp: 130 },
-      { id: "patrol_trop_1", callsign: "GARUDA-01 (F-15E)",        planeId: "f15e", cx: 68000, cz: 68000, rx: 5200, rz: 4600, alt: 270, angle: 1.1, angSpeed: 0.025, maxHp: 110 }
+      { id: "patrol_sav_1", callsign: "IRON-RING 01 (F-15E)",      planeId: "f15e",     cx: islSav.cx, cz: islSav.cz, rx: 6200, rz: 5400, alt: 320, angle: 0.2, angSpeed: 0.026, maxHp: 120 },
+      { id: "patrol_sav_2", callsign: "IRON-RING 02 (F-205E)",     planeId: "f205e",    cx: islSav.cx, cz: islSav.cz, rx: 9800, rz: 8200, alt: 430, angle: 3.3, angSpeed: -0.020, maxHp: 140 },
+      { id: "patrol_main_1", callsign: "OBLAST PATROL-01 (Su-34)", planeId: "su34",     cx: 1200,      cz: 400,       rx: 2800, rz: 2400, alt: 195, angle: 0.7, angSpeed: 0.036, maxHp: 95 },
+      { id: "patrol_main_2", callsign: "NORTH-PATROL 04 (Su-25)",  planeId: "su25",     cx: -1600,     cz: -1200,     rx: 4200, rz: 3600, alt: 265, angle: 2.4, angSpeed: -0.028, maxHp: 130 },
+      { id: "patrol_trop_1", callsign: "GARUDA-01 (FALKE-140)",    planeId: "falke140", cx: 68000,     cz: 68000,     rx: 5200, rz: 4600, alt: 270, angle: 1.1, angSpeed: 0.025, maxHp: 125 }
     ];
     const PM = KK.PlaneManager;
     for (let ji = 0; ji < patrolDefs.length; ji++) {
@@ -428,16 +428,36 @@ Object.assign(KK.World.prototype, {
       if (PM && PM.prototype && typeof PM.prototype._buildAircraftMesh === "function") {
         try {
           const built = PM.prototype._buildAircraftMesh.call(PM.prototype, pd.planeId || "su25");
-          if (built && built.root) {
-            jet = built.root;
-            if (built.gearGroup) built.gearGroup.visible = false; // Retracted gear in flight!
-            if (built.afterburner) built.afterburner.visible = true;
+          // _buildAircraftMesh returns the THREE.Group directly!
+          const rootObj = (built && built.isObject3D) ? built : ((built && built.root) ? built.root : null);
+          if (rootObj) {
+            jet = rootObj;
+            const ud = jet.userData || {};
+            // Retract landing gear in flight
+            if (ud.gearGroup) ud.gearGroup.visible = false;
+            if (Array.isArray(ud.gearLegs)) {
+              for (const gl of ud.gearLegs) {
+                if (gl && gl.lowerGrp) gl.lowerGrp.visible = false;
+                if (gl && gl.mesh) gl.mesh.visible = false;
+              }
+            }
+            // Light up afterburners in cruise
+            if (Array.isArray(ud.afterburners)) {
+              for (const ab of ud.afterburners) {
+                if (ab) ab.visible = true;
+              }
+            } else if (ud.afterburner) {
+              ud.afterburner.visible = true;
+            }
             for (const s of [-1, 1]) {
-              const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.4, 240), matTrail);
-              trail.rotation.x = Math.PI * 0.5; trail.position.set(s * 1.5, 0, -130); jet.add(trail);
+              const trail = new THREE.Mesh(new THREE.PlaneGeometry(1.2, 220), matTrail);
+              trail.rotation.x = Math.PI * 0.5; trail.position.set(s * 1.4, 0, -125); jet.add(trail);
             }
           }
-        } catch (_) { jet = null; }
+        } catch (err) {
+          console.warn("[PatrolJet] Failed to build advanced mesh for", pd.planeId, err);
+          jet = null;
+        }
       }
       if (!jet) {
         jet = new THREE.Group();
