@@ -1,0 +1,323 @@
+/* ============================================================================
+   css/tokens.css — Unified "Tactical Telemetry" Design Tokens & UI Primitives
+   ============================================================================ */
+:root {
+  /* Core Surfaces */
+  --kk-bg: #070b11;
+  --kk-surface: rgba(11, 16, 24, 0.80);
+  --kk-surface-strong: rgba(8, 12, 19, 0.94);
+  --kk-surface-elevated: rgba(16, 23, 35, 0.88);
+  --kk-surface-hover: rgba(24, 35, 52, 0.92);
+  --kk-glass: rgba(10, 15, 23, 0.76);
+  --kk-glass-blur: 14px;
+
+  /* Hairline Borders */
+  --kk-border: rgba(148, 163, 184, 0.17);
+  --kk-border-strong: rgba(148, 163, 184, 0.30);
+  --kk-border-bright: rgba(56, 189, 248, 0.52);
+  --kk-specular: inset 0 1px 0 rgba(255, 255, 255, 0.06);
+
+  /* Semantic Accents */
+  --kk-amber: #f59e0b;
+  --kk-amber-bright: #fbbf24;
+  --kk-amber-soft: rgba(245, 158, 11, 0.16);
+  --kk-cyan: #38bdf8;
+  --kk-cyan-bright: #7dd3fc;
+  --kk-cyan-soft: rgba(56, 189, 248, 0.16);
+  --kk-green: #22c55e;
+  --kk-green-bright: #4ade80;
+  --kk-green-soft: rgba(34, 197, 94, 0.16);
+  --kk-red: #ef4444;
+  --kk-red-bright: #fb7185;
+  --kk-red-soft: rgba(239, 68, 68, 0.18);
+  --kk-purple: #a855f7;
+
+  /* Typography */
+  --kk-text: #f1f5f9;
+  --kk-text-soft: #cbd5e1;
+  --kk-muted: #8b9eb3;
+  --kk-sans: "Inter", "Segoe UI", system-ui, -apple-system, Roboto, sans-serif;
+  --kk-mono: "JetBrains Mono", "Cascadia Mono", ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+
+  /* Radii & Shadows */
+  --kk-radius-sm: 6px;
+  --kk-radius-md: 10px;
+  --kk-radius-lg: 14px;
+  --kk-radius-pill: 999px;
+  --kk-shadow-sm: 0 4px 14px rgba(0, 0, 0, 0.36);
+  --kk-shadow-md: 0 12px 32px rgba(0, 0, 0, 0.52);
+  --kk-shadow-lg: 0 24px 64px rgba(0, 0, 0, 0.72);
+
+  /* Z-Index Layer Contract */
+  --z-canvas: 0;
+  --z-fx: 10;
+  --z-hud: 20;
+  --z-hud-float: 30;
+  --z-dock: 35;
+  --z-modal: 60;
+  --z-map: 70;
+  --z-menu: 80;
+  --z-toast: 90;
+  --z-boot: 100;
+
+  /* User-Configurable HUD Scale & Opacity */
+  --kk-hud-scale: 1;
+  --kk-hud-opacity: 1;
+}
+
+/* Global Typography & Thin Custom Scrollbars */
+html, body {
+  font-family: var(--kk-sans);
+  background: var(--kk-bg);
+  color: var(--kk-text);
+  -webkit-font-smoothing: antialiased;
+}
+
+*::-webkit-scrollbar {
+  width: 6px;
+  height: 6px;
+}
+*::-webkit-scrollbar-track {
+  background: rgba(8, 12, 19, 0.45);
+  border-radius: 99px;
+}
+*::-webkit-scrollbar-thumb {
+  background: rgba(148, 163, 184, 0.28);
+  border-radius: 99px;
+}
+*::-webkit-scrollbar-thumb:hover {
+  background: rgba(56, 189, 248, 0.52);
+}
+
+/* Inline SVG Icon Utility */
+.kk-ic {
+  display: inline-block;
+  width: 15px;
+  height: 15px;
+  flex-shrink: 0;
+  vertical-align: -2px;
+  stroke: currentColor;
+  fill: none;
+  stroke-width: 1.9;
+  stroke-linecap: round;
+  stroke-linejoin: round;
+}
+.kk-ic-sm { width: 13px; height: 13px; }
+.kk-ic-lg { width: 18px; height: 18px; }
+
+/* Unified Keycap Badge */
+kbd, .kk-kbd {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 20px;
+  height: 19px;
+  padding: 0 5px;
+  border-radius: 4px;
+  background: rgba(15, 23, 36, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.30);
+  border-bottom-width: 2px;
+  color: #e2e8f0;
+  font-family: var(--kk-mono);
+  font-size: 10px;
+  font-weight: 800;
+  line-height: 1;
+  letter-spacing: 0.3px;
+  box-shadow: 0 1px 2px rgba(0, 0, 0, 0.45);
+}
+
+/* Unified Button Refinement */
+.btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  background: rgba(20, 30, 44, 0.88);
+  color: var(--kk-text);
+  border: 1px solid var(--kk-border-strong);
+  padding: 7px 12px;
+  border-radius: var(--kk-radius-sm);
+  cursor: pointer;
+  font-family: var(--kk-sans);
+  font-weight: 700;
+  font-size: 12px;
+  letter-spacing: 0.25px;
+  box-shadow: var(--kk-specular);
+  transition: background 0.14s ease, border-color 0.14s ease, transform 0.08s ease, box-shadow 0.14s ease, color 0.14s ease;
+}
+.btn:hover {
+  background: var(--kk-surface-hover);
+  border-color: var(--kk-border-bright);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.18), 0 4px 14px rgba(0, 0, 0, 0.35);
+  filter: none;
+}
+.btn:active {
+  transform: scale(0.97);
+}
+.btn.small {
+  padding: 5px 9px;
+  font-size: 11px;
+  gap: 5px;
+}
+.btn.primary {
+  background: linear-gradient(180deg, rgba(16, 150, 108, 0.92), rgba(11, 118, 86, 0.96));
+  border-color: rgba(74, 222, 128, 0.55);
+  color: #ffffff;
+}
+.btn.primary:hover {
+  background: linear-gradient(180deg, rgba(20, 174, 125, 0.96), rgba(14, 136, 98, 0.98));
+  border-color: var(--kk-green-bright);
+  box-shadow: 0 0 16px rgba(34, 197, 94, 0.28);
+}
+.btn.accent {
+  background: linear-gradient(180deg, #f59e0b, #d97706);
+  border-color: rgba(253, 230, 138, 0.72);
+  color: #0b0f16;
+  font-weight: 800;
+}
+.btn.accent:hover {
+  background: linear-gradient(180deg, #fbbf24, #f59e0b);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.36);
+}
+.btn.warn {
+  background: linear-gradient(180deg, rgba(153, 27, 45, 0.92), rgba(120, 20, 36, 0.96));
+  border-color: rgba(251, 113, 133, 0.55);
+  color: #fff1f2;
+}
+.btn.warn:hover {
+  background: linear-gradient(180deg, rgba(185, 32, 54, 0.95), rgba(145, 24, 43, 0.98));
+  border-color: var(--kk-red-bright);
+  box-shadow: 0 0 16px rgba(239, 68, 68, 0.32);
+}
+.btn.ghost {
+  background: transparent;
+  border-color: transparent;
+  color: var(--kk-text-soft);
+  box-shadow: none;
+}
+.btn.ghost:hover {
+  background: rgba(148, 163, 184, 0.12);
+  border-color: var(--kk-border);
+  color: #ffffff;
+}
+
+/* Modern Toggle Switch */
+.kk-toggle-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 9px 11px;
+  border-radius: 8px;
+  background: rgba(15, 23, 36, 0.65);
+  border: 1px solid var(--kk-border);
+  cursor: pointer;
+  transition: border-color 0.14s ease, background 0.14s ease;
+}
+.kk-toggle-row:hover {
+  border-color: var(--kk-border-strong);
+  background: rgba(20, 31, 48, 0.80);
+}
+.kk-toggle-meta {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+.kk-toggle-meta b {
+  font-size: 12px;
+  color: var(--kk-text);
+  font-weight: 700;
+}
+.kk-toggle-meta span {
+  font-size: 11px;
+  color: var(--kk-muted);
+}
+.kk-switch {
+  position: relative;
+  width: 38px;
+  height: 21px;
+  border-radius: 999px;
+  background: rgba(51, 65, 85, 0.85);
+  border: 1px solid rgba(148, 163, 184, 0.25);
+  flex-shrink: 0;
+  transition: background 0.16s ease, border-color 0.16s ease;
+}
+.kk-switch::after {
+  content: "";
+  position: absolute;
+  top: 2px;
+  left: 2px;
+  width: 15px;
+  height: 15px;
+  border-radius: 50%;
+  background: #cbd5e1;
+  transition: transform 0.16s cubic-bezier(0.22, 1, 0.36, 1), background 0.16s ease;
+}
+.kk-switch.on {
+  background: rgba(34, 197, 94, 0.28);
+  border-color: var(--kk-green);
+}
+.kk-switch.on::after {
+  transform: translateX(17px);
+  background: var(--kk-green-bright);
+  box-shadow: 0 0 8px rgba(74, 222, 128, 0.7);
+}
+
+/* Segmented Control */
+.kk-seg {
+  display: inline-flex;
+  background: rgba(9, 14, 22, 0.88);
+  border: 1px solid var(--kk-border);
+  border-radius: 8px;
+  padding: 3px;
+  gap: 3px;
+  flex-wrap: wrap;
+}
+.kk-seg-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--kk-muted);
+  font-family: var(--kk-mono);
+  font-size: 11px;
+  font-weight: 700;
+  padding: 5px 10px;
+  border-radius: 6px;
+  cursor: pointer;
+  transition: all 0.14s ease;
+}
+.kk-seg-btn:hover {
+  color: var(--kk-text);
+  background: rgba(148, 163, 184, 0.10);
+}
+.kk-seg-btn.active {
+  background: rgba(56, 189, 248, 0.18);
+  border-color: rgba(56, 189, 248, 0.45);
+  color: #e0f2fe;
+}
+.kk-seg-btn.active.amber {
+  background: var(--kk-amber-soft);
+  border-color: rgba(245, 158, 11, 0.55);
+  color: #fef3c7;
+}
+.kk-seg-btn.active.warn {
+  background: var(--kk-red-soft);
+  border-color: rgba(239, 68, 68, 0.55);
+  color: #fecdd3;
+}
+
+/* Range Slider Polish */
+input[type="range"] {
+  accent-color: var(--kk-cyan);
+  cursor: pointer;
+}
+
+/* Keyframes */
+@keyframes kkFadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+@keyframes kkModalPop {
+  from { opacity: 0; transform: translateY(8px) scale(0.985); }
+  to { opacity: 1; transform: translateY(0) scale(1); }
+}

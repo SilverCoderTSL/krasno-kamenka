@@ -43,7 +43,7 @@ KK.MapController = class MapController {
 
   _ensureBiomeCache() {
     if (this.biomeCanvas) return;
-    const size = 400;
+    const size = 560;
     const cv = document.createElement("canvas");
     cv.width = size; cv.height = size;
     const ctx = cv.getContext("2d");
@@ -216,16 +216,41 @@ KK.MapController = class MapController {
       const lp = this.game._getLiveListenerPos ? this.game._getLiveListenerPos() : this.game.vehicle.pos;
       this.focusOn(lp.x, lp.z, Math.max(this.zoom, 4.0));
     };
-    if (q("btn-map-fit")) q("btn-map-fit").onclick = () => { this.panX = 0; this.panZ = 0; this.zoom = 1.05; this.render(); };
+    if (q("btn-map-fit")) q("btn-map-fit").onclick = () => this.focusIsland("all");
     if (q("btn-map-clear-wp")) q("btn-map-clear-wp").onclick = () => { this.game.waypoint = null; this.ui.toast("GPS Waypoint cleared."); this.render(); };
     if (q("btn-map-zoom-in")) q("btn-map-zoom-in").onclick = () => { this.zoom = Math.min(38, this.zoom * 1.45); this.render(); };
     if (q("btn-map-zoom-out")) q("btn-map-zoom-out").onclick = () => { this.zoom = Math.max(0.75, this.zoom / 1.45); this.render(); };
+    if (q("btn-map-close")) q("btn-map-close").onclick = () => this.ui.closeModal();
+
+    const setDrawerCollapsed = (collapsed) => {
+      const sb = q("map-sidebar");
+      const openBtn = q("btn-map-drawer-open");
+      if (sb) sb.classList.toggle("collapsed", collapsed);
+      if (openBtn) openBtn.classList.toggle("hidden", !collapsed);
+    };
+    if (q("btn-map-drawer-close")) q("btn-map-drawer-close").onclick = () => setDrawerCollapsed(true);
+    if (q("btn-map-drawer-open")) q("btn-map-drawer-open").onclick = () => setDrawerCollapsed(false);
+
+    document.querySelectorAll("#map-island-bar .map-island-btn").forEach((btn) => {
+      btn.onclick = () => {
+        const val = btn.dataset.island;
+        this.focusIsland(val === "all" ? "all" : parseInt(val, 10));
+      };
+    });
+
     if (q("map-search-input")) {
       q("map-search-input").addEventListener("input", (e) => {
         this.searchQuery = e.target.value.trim().toLowerCase();
         this.renderSidebar();
       });
     }
+
+    window.addEventListener("resize", () => {
+      if (this.ui.activeModal === "map") {
+        this._resizeCanvas();
+        this.render();
+      }
+    });
 
     // Secret Dev/Test Combination while Map [M] is open: type T -> 7 -> 2 to intercept exact T-72 Camp for 6.0s!
     window.addEventListener("keydown", (e) => {
@@ -243,6 +268,38 @@ KK.MapController = class MapController {
         }
       }
     });
+  }
+
+  _resizeCanvas() {
+    const cv = this._getCanvas();
+    if (!cv) return;
+    const w = Math.max(640, Math.round(window.innerWidth));
+    const h = Math.max(420, Math.round(window.innerHeight));
+    if (cv.width !== w || cv.height !== h) {
+      cv.width = w;
+      cv.height = h;
+    }
+  }
+
+  focusIsland(islandId) {
+    document.querySelectorAll("#map-island-bar .map-island-btn").forEach((b) => {
+      b.classList.toggle("active", String(b.dataset.island) === String(islandId));
+    });
+    if (islandId === "all") {
+      this.panX = 0;
+      this.panZ = 0;
+      this.zoom = 1.05;
+      this.render();
+      return;
+    }
+    const isl = (KK.ISLANDS || []).find((x) => x.id === islandId);
+    if (!isl) {
+      this.panX = 0; this.panZ = 0; this.zoom = 1.05;
+      this.render();
+      return;
+    }
+    const z = islandId === 0 ? 2.4 : (isl.rx < 7000 ? 7.0 : 4.2);
+    this.focusOn(isl.cx, isl.cz, z);
   }
 
   triggerSecretCampReveal() {
@@ -264,6 +321,7 @@ KK.MapController = class MapController {
   }
 
   open() {
+    this._resizeCanvas();
     this._ensureBiomeCache();
     const lp = this.game._getLiveListenerPos ? this.game._getLiveListenerPos() : this.game.vehicle.pos;
     this.panX = lp.x;
@@ -1216,11 +1274,13 @@ KK.MapController = class MapController {
 
     const scaleKm = spanX > 30000 ? 10 : (spanX > 10000 ? 5 : (spanX > 3000 ? 1 : 0.5));
     const scalePx = (scaleKm * 1000 / spanX) * W;
-    ctx.fillStyle = "rgba(8, 13, 20, 0.78)"; ctx.fillRect(10, H - 28, scalePx + 24, 20);
+    const sbX = Math.max(330, W - scalePx - 44);
+    const sbY = H - 68;
+    ctx.fillStyle = "rgba(8, 13, 20, 0.84)"; ctx.fillRect(sbX, sbY, scalePx + 24, 22);
     ctx.strokeStyle = "#dce6f0"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(16, H - 15); ctx.lineTo(16 + scalePx, H - 15); ctx.stroke();
-    ctx.fillStyle = "#eef6ff"; ctx.font = "bold 10px monospace";
-    ctx.fillText(`${scaleKm} km`, 18, H - 19);
+    ctx.beginPath(); ctx.moveTo(sbX + 8, sbY + 15); ctx.lineTo(sbX + 8 + scalePx, sbY + 15); ctx.stroke();
+    ctx.fillStyle = "#eef6ff"; ctx.font = "bold 10px monospace"; ctx.textAlign = "left";
+    ctx.fillText(`${scaleKm} km`, sbX + 10, sbY + 11);
 
     const info = document.getElementById("gps-map-info");
     if (info) {

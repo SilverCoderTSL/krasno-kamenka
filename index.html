@@ -3,8 +3,13 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krasno-Kamenka Oblast v30.3 ONLINE — Oblast Free-Roam Edition</title>
-  <link rel="stylesheet" href="css/style.css?v=30.3" />
+  <title>Krasno-Kamenka Oblast v30.4 ONLINE — Oblast Free-Roam Edition</title>
+  <link rel="stylesheet" href="css/style.css?v=30.4" />
+  <link rel="stylesheet" href="css/tokens.css?v=30.4" />
+  <link rel="stylesheet" href="css/hud.css?v=30.4" />
+  <link rel="stylesheet" href="css/menu.css?v=30.4" />
+  <link rel="stylesheet" href="css/map.css?v=30.4" />
+  <link rel="stylesheet" href="css/modals.css?v=30.4" />
   <script src="js/vendor/three.min.js?v=128"
           onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';"></script>
 </head>
@@ -14,7 +19,7 @@
        ======================================================================== -->
   <div id="kk-boot-loader" class="kk-boot-loader">
     <div class="kk-boot-card">
-      <div class="kk-boot-kicker">KRASNO-KAMENKA OBLAST // v30.3 ONLINE</div>
+      <div class="kk-boot-kicker">KRASNO-KAMENKA OBLAST // v30.4 ONLINE</div>
       <div id="kk-boot-stage" class="kk-boot-stage">Initializing 3D engine...</div>
       <div class="kk-boot-bar-track"><div id="kk-boot-bar-fill" class="kk-boot-bar-fill"></div></div>
       <div class="kk-boot-meta">
@@ -39,15 +44,12 @@
     <header class="sm-topbar">
       <div class="sm-brand-lockup">
         <div class="sm-kicker">OPEN-WORLD SANDBOX // 200KM ARCHIPELAGO</div>
-        <h1 class="sm-title">KRASNO-KAMENKA <span class="sm-title-accent">OBLAST</span> <span class="sm-ver-badge">v30.3 ONLINE</span></h1>
+        <h1 class="sm-title">KRASNO-KAMENKA <span class="sm-title-accent">OBLAST</span> <span class="sm-ver-badge">v30.4 ONLINE</span></h1>
       </div>
       <div class="sm-header-pills">
         <span id="sm-header-balance" class="cash-badge">$18,000</span>
         <span id="sm-header-account" class="acc-pill">GUEST</span>
-        <button id="sm-topbar-deploy" class="btn sm-quick-deploy-btn sm-top-cta" onclick="window.__GAME__ && window.__GAME__.startMenu && window.__GAME__.startMenu.quickDeploy()">
-          <svg class="ui-ic" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><polygon points="6 4 20 12 6 20 6 4"/></svg>
-          <span>QUICK DEPLOY</span>
-        </button>
+        <button id="sm-stage-only-btn" class="btn ghost sm-hide-ui-btn" title="Toggle pure 3D showroom view" onclick="const ov=document.getElementById('start-menu-overlay'); if(ov){const on=ov.classList.toggle('sm-stage-only'); this.textContent=on?'SHOW UI':'STAGE VIEW';}">STAGE VIEW</button>
       </div>
     </header>
 
@@ -225,9 +227,10 @@
 
     <div class="hud-top-right">
       <div class="toolbar-btns">
-        <button id="btn-open-contracts" class="btn primary"><kbd>J</kbd> CONTRACTS</button>
-        <button id="btn-open-map" class="btn"><kbd>M</kbd> MAP</button>
-        <button id="btn-open-env" class="btn btn-opt-gleam" title="Options, Controls &amp; World Settings [O]"><kbd>O</kbd> OPTIONS</button>
+        <button id="btn-open-contracts" class="btn primary" title="Freight Contracts &amp; Convoys [J]"><kbd>J</kbd> JOBS</button>
+        <button id="btn-open-map" class="btn" title="200km Full-Screen Tactical Map [M]"><kbd>M</kbd> MAP</button>
+        <button id="btn-open-players" class="btn" title="Online Lobby, Friends &amp; Transfers [TAB]"><kbd>TAB</kbd> LOBBY</button>
+        <button id="btn-open-env" class="btn btn-opt-gleam" title="Command Center, Controls &amp; Settings [O]"><kbd>O</kbd> MENU</button>
       </div>
       <div id="hud-wanted" class="hud-panel hud-wanted-bar hidden"></div>
       <div id="hud-vitals" class="hud-panel hud-vitals-bar hidden"></div>
@@ -235,7 +238,7 @@
       <div id="lan-box" class="hud-panel lan-box collapsed">
         <div class="lan-header-row">
           <button id="btn-lan-toggle" class="btn small lan-toggle-btn" title="Expand / Collapse Online &amp; LAN Multiplayer Controls">ONLINE / LAN <span id="lan-toggle-caret">▾</span></button>
-          <span id="lan-status-pill" class="lan-pill offline" title="Click to expand or copy Room Code &amp; Invite Link!">SOLO MODE — HOST OR JOIN</span>
+          <span id="lan-status-pill" class="lan-pill offline" title="Click to expand or copy Room Code &amp; Invite Link!">SOLO MODE</span>
         </div>
         <div id="lan-expandable" class="lan-expandable">
           <div class="lan-row">
@@ -250,10 +253,10 @@
     </div>
   </div>
 
-  <!-- ROTATING LOCAL RADAR -->
+  <!-- ROTATING ADAPTIVE LOCAL RADAR -->
   <div id="mini-radar-wrap" onclick="window.__GAME__.ui.openModal('map')" title="Click to open full 200km GPS Map [M]">
-    <canvas id="mini-radar-canvas" width="136" height="136"></canvas>
-    <div class="radar-caption">1.6KM RADAR [M]</div>
+    <canvas id="mini-radar-canvas" width="142" height="142"></canvas>
+    <div id="mini-radar-caption" class="radar-caption">1.6KM RADAR [M]</div>
   </div>
 
   <div id="toast-banner" class="toast-banner"></div>
@@ -264,7 +267,13 @@
   <div id="xray-hud-panel" class="xray-hud hidden"></div>
   <div id="work-progress-box" class="work-progress-box hidden"></div>
 
-  <div id="chat-box">
+  <div id="chat-box" class="chat-collapsed">
+    <div class="chat-hdr-row">
+      <button id="btn-chat-toggle" class="chat-hdr-btn" title="Toggle Radio Chat [Enter]">
+        <svg class="kk-ic kk-ic-sm" viewBox="0 0 24 24"><path d="M21 15a2 2 0 0 1-2 2H7l-4 4V5a2 2 0 0 1 2-2h14a2 2 0 0 1 2 2z"/></svg>
+        <span id="chat-toggle-lbl">RADIO [ENTER]</span>
+      </button>
+    </div>
     <div id="chat-log"></div>
     <input id="chat-input" type="text" placeholder="Press [Enter] for LAN Radio Chat..." />
   </div>
@@ -437,47 +446,60 @@
     </div>
   </div>
 
-  <!-- COMPACT ON-SCREEN CONTROLS DOCK -->
+  <!-- CONTEXT-AWARE ON-SCREEN ACTION DOCK & QUICK CONTROLS POPOVER -->
   <div id="quick-controls-popover" class="quick-controls-popover hidden">
     <div class="qpop-head">
-      <span>⌨ QUICK FIELD CONTROLS</span>
-      <button id="btn-qpop-all" class="btn small primary">ALL KEYBINDS [O]</button>
+      <span id="qpop-mode-title">QUICK CONTROLS</span>
+      <button id="btn-qpop-all" class="btn small primary">ALL CONTROLS [O]</button>
     </div>
-    <div class="qpop-grid">
-      <div><b>W/A/S/D</b> Drive / Steer</div>
-      <div><b>Space / P</b> Handbrake / Park</div>
-      <div><b>F / Shift+F</b> Interact / Exit-Eject</div>
-      <div><b>L / K / B</b> Lights / Roof / Wipers</div>
-      <div><b>V / 2 / 3</b> 2H-4H-4L / Diff Locks</div>
-      <div><b>T / Y</b> Aim Winch / Cut</div>
-      <div><b>U / X</b> Flip Rig / 3D X-Ray</div>
-      <div><b>C / Scroll</b> Camera / Zoom</div>
-      <div><b>M / J / O</b> 200km Map / Jobs / Options</div>
-      <div><b>On-Foot</b> E Inv • LMB/RMB Shoot/ADS • R Reload</div>
-      <div><b>Boat</b> WASD Helm • U Ramp • P Anchor • Spc Deck</div>
-      <div><b>Plane</b> W/S Thr • Arrows Pitch/Roll • G Gear • H Card</div>
-    </div>
+    <div id="qpop-grid" class="qpop-grid"></div>
   </div>
   <div id="quick-controls-dock" class="quick-controls-dock">
+    <!-- Ground Vehicle Actions -->
     <div id="quick-veh-btns" class="qdock-group">
-      <button id="qbtn-lights" class="qdock-btn" title="Toggle Headlights [L]">LIGHTS <span>[L]</span></button>
-      <button id="qbtn-4wd" class="qdock-btn" title="Cycle Transfer Case 2H / 4H / 4L [V]"><b id="qbtn-4wd-lbl">4H</b> <span>[V]</span></button>
-      <button id="qbtn-diffs" class="qdock-btn" title="Toggle Front &amp; Rear Diff Locks [2/3]">DIFFS <span>[2/3]</span></button>
-      <button id="qbtn-winch" class="qdock-btn" title="Attach or Cut Winch [T/Y]">WINCH <span>[T]</span></button>
-      <button id="qbtn-flip" class="qdock-btn" title="Right Overturned Rig [U]">FLIP <span>[U]</span></button>
-      <button id="qbtn-cam" class="qdock-btn" title="Cycle Camera View [C]">CAM <span>[C]</span></button>
+      <button id="qbtn-lights" class="qdock-btn" title="Toggle Headlights [L]">LIGHTS <span class="qkey">L</span></button>
+      <button id="qbtn-4wd" class="qdock-btn" title="Cycle Transfer Case 2H / 4H / 4L [V]"><b id="qbtn-4wd-lbl">4H</b> <span class="qkey">V</span></button>
+      <button id="qbtn-diffs" class="qdock-btn" title="Toggle Front &amp; Rear Diff Locks [2/3]">DIFFS <span class="qkey">2/3</span></button>
+      <button id="qbtn-winch" class="qdock-btn" title="Attach or Cut Winch [T/Y]">WINCH <span class="qkey">T</span></button>
+      <button id="qbtn-flip" class="qdock-btn" title="Right Overturned Rig [U]">FLIP <span class="qkey">U</span></button>
+      <button id="qbtn-cam" class="qdock-btn" title="Cycle Camera View [C]">CAM <span class="qkey">C</span></button>
     </div>
-    <button id="qbtn-help" class="qdock-btn qdock-help-btn" title="Show / Hide Quick Controls Guide">[?] CONTROLS</button>
+    <!-- Naval Vessel Actions -->
+    <div id="quick-boat-btns" class="qdock-group hidden">
+      <button id="qbtn-boat-ramp" class="qdock-btn" title="Open / Close Barge Ramp [U]">RAMP <span class="qkey">U</span></button>
+      <button id="qbtn-boat-anchor" class="qdock-btn" title="Drop / Weigh Anchor [P]">ANCHOR <span class="qkey">P</span></button>
+      <button id="qbtn-boat-lights" class="qdock-btn" title="Toggle Navigation Lights [L]">NAV <span class="qkey">L</span></button>
+      <button id="qbtn-boat-deck" class="qdock-btn" title="Walk On Boat Deck [Space]">DECK <span class="qkey">SPC</span></button>
+      <button id="qbtn-boat-cam" class="qdock-btn" title="Cycle Naval Camera [C]">CAM <span class="qkey">C</span></button>
+    </div>
+    <!-- Aviation Actions -->
+    <div id="quick-plane-btns" class="qdock-group hidden">
+      <button id="qbtn-flt-gear" class="qdock-btn" title="Toggle Landing Gear [G]">GEAR <span class="qkey">G</span></button>
+      <button id="qbtn-flt-flares" class="qdock-btn" title="Deploy Countermeasure Flares [B]">FLARES <span class="qkey">B</span></button>
+      <button id="qbtn-flt-lights" class="qdock-btn" title="Toggle Aircraft Lights [L]">LIGHTS <span class="qkey">L</span></button>
+      <button id="qbtn-flt-smoke" class="qdock-btn" title="Toggle Aerobatic Smoke [,]">SMOKE <span class="qkey">,</span></button>
+      <button id="qbtn-flt-vtol" class="qdock-btn hidden" title="Toggle VTOL Hover [V]">VTOL <span class="qkey">V</span></button>
+      <button id="qbtn-flt-cam" class="qdock-btn" title="Cycle Flight Camera [C]">CAM <span class="qkey">C</span></button>
+    </div>
+    <!-- On-Foot Actions -->
+    <div id="quick-foot-btns" class="qdock-group hidden">
+      <button id="qbtn-foot-inv" class="qdock-btn" title="Open Field Inventory [E]">INVENTORY <span class="qkey">E</span></button>
+      <button id="qbtn-foot-emote" class="qdock-btn" title="Open Emote Wheel [RMB]">EMOTES <span class="qkey">RMB</span></button>
+      <button id="qbtn-foot-cam" class="qdock-btn" title="Cycle Camera [C]">CAM <span class="qkey">C</span></button>
+    </div>
+    <span class="qdock-divider" aria-hidden="true"></span>
+    <button id="qbtn-hud-mode" class="qdock-btn" title="Cycle HUD Density (Full / Minimal / Clean)">HUD: <b id="qbtn-hud-lbl">FULL</b></button>
+    <button id="qbtn-help" class="qdock-btn qdock-help-btn" title="Show / Hide Context Controls Guide">CONTROLS <span class="qkey">?</span></button>
   </div>
 
   <!-- ========================================================================
-       LAYER 4: MODALS (GARAGE, CONTRACTS, 100KM MAP, OPTIONS, ETC.)
+       LAYER 4: MODALS (GARAGE, CONTRACTS, 200KM MAP, COMMAND CENTER, ETC.)
        ======================================================================== -->
   <div id="modal-overlay" class="hidden">
     <div class="modal-box modal-box-wide">
       <div class="modal-header">
         <h3 id="modal-title">MENU</h3>
-        <button id="btn-close-modal" class="btn warn small">CLOSE [ESC]</button>
+        <button id="btn-close-modal" class="btn warn small">CLOSE <kbd>ESC</kbd></button>
       </div>
       <div class="modal-body">
         <div id="pane-garage" class="modal-pane hidden">
@@ -495,27 +517,47 @@
           <div class="map-ergo-layout">
             <div class="map-canvas-col">
               <div class="map-canvas-frame">
-                <canvas id="gps-map-canvas" width="780" height="500"></canvas>
+                <canvas id="gps-map-canvas" width="1440" height="900"></canvas>
+                <button id="btn-map-drawer-open" class="btn small map-drawer-reopen hidden" title="Show Locations &amp; Filters">LOCATIONS &amp; LAYERS</button>
+                <div id="map-island-bar" class="map-island-bar">
+                  <button class="map-island-btn active" data-island="all">ALL 200KM</button>
+                  <button class="map-island-btn" data-island="0">MAINLAND</button>
+                  <button class="map-island-btn" data-island="1">TROPIKA</button>
+                  <button class="map-island-btn" data-island="2">SAVANNA</button>
+                  <button class="map-island-btn" data-island="3">ARCTIC</button>
+                  <button class="map-island-btn" data-island="4">CORAL CAY</button>
+                  <button class="map-island-btn" data-island="5">SITE-140</button>
+                </div>
                 <div class="map-floating-ctrls">
                   <button id="btn-map-zoom-in" class="btn small" title="Zoom In">+</button>
                   <button id="btn-map-zoom-out" class="btn small" title="Zoom Out">−</button>
-                  <button id="btn-map-center" class="btn small primary">⌖ ME</button>
-                  <button id="btn-map-fit" class="btn small">FIT 200KM</button>
-                  <button id="btn-map-clear-wp" class="btn small warn">✕ CLEAR GPS</button>
+                  <button id="btn-map-center" class="btn small primary" title="Center on Player">⌖ ME</button>
+                  <button id="btn-map-fit" class="btn small" title="Fit Entire 200km Archipelago">FIT</button>
+                  <button id="btn-map-clear-wp" class="btn small warn" title="Clear Active Waypoint">✕ GPS</button>
+                  <button id="btn-map-close" class="btn small warn" title="Close Map [M / ESC]">CLOSE <kbd>M</kbd></button>
+                </div>
+                <div class="map-bottom-bar">
+                  <div id="gps-map-info" class="map-status-bar"></div>
+                  <div class="map-biome-legend">
+                    <span><i style="background:#38462c;"></i>Rust Basin</span>
+                    <span><i style="background:#1c452d;"></i>Taiga</span>
+                    <span><i style="background:#9e743f;"></i>Red Sands</span>
+                    <span><i style="background:#b8cad8;"></i>Mountains</span>
+                    <span><i style="background:#8a2c16;"></i>Mt. Vulkan</span>
+                    <span><i style="background:#26a5e0;"></i>Krasnaya River</span>
+                  </div>
                 </div>
               </div>
-              <div id="gps-map-info" class="map-status-bar small"></div>
-              <div class="map-biome-legend small muted">
-                <span><i style="background:#38462c;"></i>Rust Basin</span>
-                <span><i style="background:#1c452d;"></i>Black Timber Taiga</span>
-                <span><i style="background:#9e743f;"></i>Red Sands Desert</span>
-                <span><i style="background:#b8cad8;"></i>Snowy Mountains</span>
-                <span><i style="background:#8a2c16;"></i>Mt. Vulkan</span>
-                <span><i style="background:#26a5e0;"></i>Great Krasnaya River</span>
-              </div>
             </div>
-            <div class="map-sidebar">
-              <input id="map-search-input" type="text" class="admin-search" placeholder="Search places, bridges, stashes..." />
+            <div id="map-sidebar" class="map-sidebar">
+              <div class="map-sidebar-head">
+                <span class="map-sidebar-title">TACTICAL GPS // 200KM</span>
+                <button id="btn-map-drawer-close" class="btn ghost small" title="Collapse Panel">◀</button>
+              </div>
+              <div class="map-search-wrap">
+                <svg class="kk-ic kk-ic-sm" viewBox="0 0 24 24"><circle cx="11" cy="11" r="8"/><line x1="21" y1="21" x2="16.65" y2="16.65"/></svg>
+                <input id="map-search-input" type="text" class="admin-search" placeholder="Search towns, ports, airstrips..." />
+              </div>
               <div id="map-layer-chips" class="map-layer-chips"></div>
               <div id="map-poi-list" class="map-poi-list"></div>
             </div>
@@ -558,121 +600,123 @@
   <!-- ========================================================================
        GAME MODULES
        ======================================================================== -->
-  <script src="js/config/world_and_map.js?v=30.3"></script>
-  <script src="js/config/vehicles_and_parts.js?v=30.3"></script>
-  <script src="js/config/weapons_and_planes.js?v=30.3"></script>
-  <script src="js/tracks/registry.js?v=30.3"></script>
-  <script src="js/settlements.js?v=30.3"></script>
-  <script src="js/town_npcs.js?v=30.3"></script>
-  <script src="js/gas_stations.js?v=30.3"></script>
-  <script src="js/zolotoy_city.js?v=30.3"></script>
-  <script src="js/zolotoy_airport.js?v=30.3"></script>
-  <script src="js/world/world_core.js?v=30.3"></script>
-  <script src="js/world/road_river_network.js?v=30.3"></script>
-  <script src="js/world/chunk_streamer.js?v=30.3"></script>
-  <script src="js/world/mainland/settlements.js?v=30.3"></script>
-  <script src="js/world/outer_islands/ports_airports.js?v=30.3"></script>
-  <script src="js/world/outer_islands/site140_arctic.js?v=30.3"></script>
-  <script src="js/world/tropika_archipelago/tropika_world.js?v=30.3"></script>
-  <script src="js/world/tropika_archipelago/tropika_ruins.js?v=30.3"></script>
-  <script src="js/world/zolotoy_savanna/savanna_infra.js?v=30.3"></script>
-  <script src="js/world/zolotoy_savanna/zolotoy_city.js?v=30.3"></script>
-  <script src="js/tracks/track_builder.js?v=30.3"></script>
-  <script src="js/tracks/zolotoy_gp_circuit.js?v=30.3"></script>
-  <script src="js/tracks/zolotoy_nordschleife.js?v=30.3"></script>
-  <script src="js/tracks/tropika_rally_stage.js?v=30.3"></script>
-  <script src="js/weather.js?v=30.3"></script>
-  <script src="js/audio/audio_core.js?v=30.3"></script>
-  <script src="js/audio/audio_engines.js?v=30.3"></script>
-  <script src="js/audio/audio_weapons.js?v=30.3"></script>
-  <script src="js/audio/audio_aviation.js?v=30.3"></script>
-  <script src="js/audio/audio_world_and_sfx.js?v=30.3"></script>
-  <script src="js/particles.js?v=30.3"></script>
-  <script src="js/vehicles/cockpit.js?v=30.3"></script>
-  <script src="js/vehicles/registry.js?v=30.3"></script>
-  <script src="js/vehicles/builder_materials_and_helpers.js?v=30.3"></script>
-  <script src="js/vehicles/builder_weapons_and_avatar.js?v=30.3"></script>
-  <script src="js/vehicles/builder_vehicle_assembly.js?v=30.3"></script>
-  <script src="js/avatar/avatar_builder.js?v=30.3"></script>
-  <script src="js/vehicles/cars/amgeneral/humvee.js?v=30.3"></script>
-  <script src="js/vehicles/cars/dacia/dacia_sandero.js?v=30.3"></script>
-  <script src="js/vehicles/cars/gaz/btr80.js?v=30.3"></script>
-  <script src="js/vehicles/cars/hokura/nsx_typer.js?v=30.3"></script>
-  <script src="js/vehicles/cars/jeep/jeep_wrangler.js?v=30.3"></script>
-  <script src="js/vehicles/cars/kamaz/kamaz.js?v=30.3"></script>
-  <script src="js/vehicles/cars/lamborghini/lambo_tractor.js?v=30.3"></script>
-  <script src="js/vehicles/cars/lamborghini/toroferro_v10.js?v=30.3"></script>
-  <script src="js/vehicles/cars/lamborghini/toroferro_v12.js?v=30.3"></script>
-  <script src="js/vehicles/cars/landrover/rangerover.js?v=30.3"></script>
-  <script src="js/vehicles/cars/maz/maz537.js?v=30.3"></script>
-  <script src="js/vehicles/cars/mitsubishi/delica.js?v=30.3"></script>
-  <script src="js/vehicles/cars/mitsubishi/evo.js?v=30.3"></script>
-  <script src="js/vehicles/cars/nissan/gtr_r35.js?v=30.3"></script>
-  <script src="js/vehicles/cars/nissan/patrol_y61.js?v=30.3"></script>
-  <script src="js/vehicles/cars/pindad/harimau.js?v=30.3"></script>
-  <script src="js/vehicles/cars/pindad/komodo.js?v=30.3"></script>
-  <script src="js/vehicles/cars/porsche/porsche_dakar.js?v=30.3"></script>
-  <script src="js/vehicles/cars/silver_directive/pzkpfw_140a4.js?v=30.3"></script>
-  <script src="js/vehicles/cars/subaru/wrx.js?v=30.3"></script>
-  <script src="js/vehicles/cars/suzuki/jimny.js?v=30.3"></script>
-  <script src="js/vehicles/cars/toyota/fortuner.js?v=30.3"></script>
-  <script src="js/vehicles/cars/toyota/gr_gt.js?v=30.3"></script>
-  <script src="js/vehicles/cars/toyota/hilux.js?v=30.3"></script>
-  <script src="js/vehicles/cars/toyota/lc100.js?v=30.3"></script>
-  <script src="js/vehicles/cars/toyota/mega_cruiser.js?v=30.3"></script>
-  <script src="js/vehicles/cars/toyota/toyota_coaster.js?v=30.3"></script>
-  <script src="js/vehicles/cars/uaz/uaz452.js?v=30.3"></script>
-  <script src="js/vehicles/cars/uvz/bm21.js?v=30.3"></script>
-  <script src="js/vehicles/cars/uvz/shilka.js?v=30.3"></script>
-  <script src="js/vehicles/cars/uvz/t72.js?v=30.3"></script>
-  <script src="js/vehicles/trailer.js?v=30.3"></script>
-  <script src="js/vehicles/boats/boats.js?v=30.3"></script>
-  <script src="js/vehicles/planes/plane_core.js?v=30.3"></script>
-  <script src="js/vehicles/planes/plane_mesh_builder.js?v=30.3"></script>
-  <script src="js/vehicles/planes/plane_cockpit_hud.js?v=30.3"></script>
-  <script src="js/vehicles/planes/plane_combat.js?v=30.3"></script>
-  <script src="js/vehicles/planes/plane_physics.js?v=30.3"></script>
-  <script src="js/vehicles/planes/il76.js?v=30.3"></script>
-  <script src="js/vehicles/planes/an225.js?v=30.3"></script>
-  <script src="js/vehicles/planes/mi8.js?v=30.3"></script>
-  <script src="js/vehicles/planes/mi24.js?v=30.3"></script>
-  <script src="js/vehicles/planes/uh60_zolotoy.js?v=30.3"></script>
-  <script src="js/vehicles/planes/ka52_dev.js?v=30.3"></script>
-  <script src="js/progression.js?v=30.3"></script>
-  <script src="js/physics.js?v=30.3"></script>
-  <script src="js/ai_entities.js?v=30.3"></script>
-  <script src="js/hazards.js?v=30.3"></script>
-  <script src="js/fat_ape_farm.js?v=30.3"></script>
-  <script src="js/captain_slow_bar.js?v=30.3"></script>
-  <script src="js/buttons_mesa.js?v=30.3"></script>
-  <script src="js/military_camp.js?v=30.3"></script>
-  <script src="js/skinwalker.js?v=30.3"></script>
-  <script src="js/cryptids/cryptids_core.js?v=30.3"></script>
-  <script src="js/cryptids/cryptids_meshes.js?v=30.3"></script>
-  <script src="js/cryptids/cryptids_ai_and_fx.js?v=30.3"></script>
-  <script src="js/ocean_cryptids.js?v=30.3"></script>
-  <script src="js/savanna_mechas.js?v=30.3"></script>
-  <script src="js/ai_fortress.js?v=30.3"></script>
-  <script src="js/north_islands.js?v=30.3"></script>
-  <script src="js/network.js?v=30.3"></script>
-  <script src="js/garage_blueprint.js?v=30.3"></script>
-  <script src="js/map_ui.js?v=30.3"></script>
-  <script src="js/start_menu.js?v=30.3"></script>
-  <script src="js/ui/ui_core.js?v=30.3"></script>
-  <script src="js/ui/ui_modals.js?v=30.3"></script>
-  <script src="js/ui/ui_hud_and_radar.js?v=30.3"></script>
-  <script src="js/core/game_boot.js?v=30.3"></script>
-  <script src="js/core/session_and_tutorial.js?v=30.3"></script>
-  <script src="js/core/input_and_boarding.js?v=30.3"></script>
-  <script src="js/core/garage_and_tuning.js?v=30.3"></script>
-  <script src="js/core/police_and_wanted.js?v=30.3"></script>
-  <script src="js/core/world_and_settings.js?v=30.3"></script>
-  <script src="js/core/ballistics_and_armor.js?v=30.3"></script>
-  <script src="js/core/vehicle_weapons_and_events.js?v=30.3"></script>
-  <script src="js/core/game_loop_main.js?v=30.3"></script>
-  <script src="js/core/game_camera_and_prompts.js?v=30.3"></script>
-  <script src="js/tracks/race_timer.js?v=30.3"></script>
-  <script src="js/main.js?v=30.3"></script>
+  <script src="js/config/world_and_map.js?v=30.4"></script>
+  <script src="js/config/vehicles_and_parts.js?v=30.4"></script>
+  <script src="js/config/weapons_and_planes.js?v=30.4"></script>
+  <script src="js/tracks/registry.js?v=30.4"></script>
+  <script src="js/settlements.js?v=30.4"></script>
+  <script src="js/town_npcs.js?v=30.4"></script>
+  <script src="js/gas_stations.js?v=30.4"></script>
+  <script src="js/zolotoy_city.js?v=30.4"></script>
+  <script src="js/zolotoy_airport.js?v=30.4"></script>
+  <script src="js/world/world_core.js?v=30.4"></script>
+  <script src="js/world/road_river_network.js?v=30.4"></script>
+  <script src="js/world/chunk_streamer.js?v=30.4"></script>
+  <script src="js/world/mainland/settlements.js?v=30.4"></script>
+  <script src="js/world/outer_islands/ports_airports.js?v=30.4"></script>
+  <script src="js/world/outer_islands/site140_arctic.js?v=30.4"></script>
+  <script src="js/world/tropika_archipelago/tropika_world.js?v=30.4"></script>
+  <script src="js/world/tropika_archipelago/tropika_ruins.js?v=30.4"></script>
+  <script src="js/world/zolotoy_savanna/savanna_infra.js?v=30.4"></script>
+  <script src="js/world/zolotoy_savanna/zolotoy_city.js?v=30.4"></script>
+  <script src="js/tracks/track_builder.js?v=30.4"></script>
+  <script src="js/tracks/zolotoy_gp_circuit.js?v=30.4"></script>
+  <script src="js/tracks/zolotoy_nordschleife.js?v=30.4"></script>
+  <script src="js/tracks/tropika_rally_stage.js?v=30.4"></script>
+  <script src="js/weather.js?v=30.4"></script>
+  <script src="js/audio/audio_core.js?v=30.4"></script>
+  <script src="js/audio/audio_engines.js?v=30.4"></script>
+  <script src="js/audio/audio_weapons.js?v=30.4"></script>
+  <script src="js/audio/audio_aviation.js?v=30.4"></script>
+  <script src="js/audio/audio_world_and_sfx.js?v=30.4"></script>
+  <script src="js/particles.js?v=30.4"></script>
+  <script src="js/vehicles/cockpit.js?v=30.4"></script>
+  <script src="js/vehicles/registry.js?v=30.4"></script>
+  <script src="js/vehicles/builder_materials_and_helpers.js?v=30.4"></script>
+  <script src="js/vehicles/builder_weapons_and_avatar.js?v=30.4"></script>
+  <script src="js/vehicles/builder_vehicle_assembly.js?v=30.4"></script>
+  <script src="js/avatar/avatar_builder.js?v=30.4"></script>
+  <script src="js/vehicles/cars/amgeneral/humvee.js?v=30.4"></script>
+  <script src="js/vehicles/cars/dacia/dacia_sandero.js?v=30.4"></script>
+  <script src="js/vehicles/cars/gaz/btr80.js?v=30.4"></script>
+  <script src="js/vehicles/cars/hokura/nsx_typer.js?v=30.4"></script>
+  <script src="js/vehicles/cars/jeep/jeep_wrangler.js?v=30.4"></script>
+  <script src="js/vehicles/cars/kamaz/kamaz.js?v=30.4"></script>
+  <script src="js/vehicles/cars/lamborghini/lambo_tractor.js?v=30.4"></script>
+  <script src="js/vehicles/cars/lamborghini/toroferro_v10.js?v=30.4"></script>
+  <script src="js/vehicles/cars/lamborghini/toroferro_v12.js?v=30.4"></script>
+  <script src="js/vehicles/cars/landrover/rangerover.js?v=30.4"></script>
+  <script src="js/vehicles/cars/maz/maz537.js?v=30.4"></script>
+  <script src="js/vehicles/cars/mitsubishi/delica.js?v=30.4"></script>
+  <script src="js/vehicles/cars/mitsubishi/evo.js?v=30.4"></script>
+  <script src="js/vehicles/cars/nissan/gtr_r35.js?v=30.4"></script>
+  <script src="js/vehicles/cars/nissan/patrol_y61.js?v=30.4"></script>
+  <script src="js/vehicles/cars/pindad/harimau.js?v=30.4"></script>
+  <script src="js/vehicles/cars/pindad/komodo.js?v=30.4"></script>
+  <script src="js/vehicles/cars/porsche/porsche_dakar.js?v=30.4"></script>
+  <script src="js/vehicles/cars/silver_directive/pzkpfw_140a4.js?v=30.4"></script>
+  <script src="js/vehicles/cars/subaru/wrx.js?v=30.4"></script>
+  <script src="js/vehicles/cars/suzuki/jimny.js?v=30.4"></script>
+  <script src="js/vehicles/cars/toyota/fortuner.js?v=30.4"></script>
+  <script src="js/vehicles/cars/toyota/gr_gt.js?v=30.4"></script>
+  <script src="js/vehicles/cars/toyota/hilux.js?v=30.4"></script>
+  <script src="js/vehicles/cars/toyota/lc100.js?v=30.4"></script>
+  <script src="js/vehicles/cars/toyota/mega_cruiser.js?v=30.4"></script>
+  <script src="js/vehicles/cars/toyota/toyota_coaster.js?v=30.4"></script>
+  <script src="js/vehicles/cars/uaz/uaz452.js?v=30.4"></script>
+  <script src="js/vehicles/cars/uvz/bm21.js?v=30.4"></script>
+  <script src="js/vehicles/cars/uvz/shilka.js?v=30.4"></script>
+  <script src="js/vehicles/cars/uvz/t72.js?v=30.4"></script>
+  <script src="js/vehicles/trailer.js?v=30.4"></script>
+  <script src="js/vehicles/boats/boats.js?v=30.4"></script>
+  <script src="js/vehicles/planes/plane_core.js?v=30.4"></script>
+  <script src="js/vehicles/planes/plane_mesh_builder.js?v=30.4"></script>
+  <script src="js/vehicles/planes/plane_cockpit_hud.js?v=30.4"></script>
+  <script src="js/vehicles/planes/plane_combat.js?v=30.4"></script>
+  <script src="js/vehicles/planes/plane_physics.js?v=30.4"></script>
+  <script src="js/vehicles/planes/il76.js?v=30.4"></script>
+  <script src="js/vehicles/planes/an225.js?v=30.4"></script>
+  <script src="js/vehicles/planes/mi8.js?v=30.4"></script>
+  <script src="js/vehicles/planes/mi24.js?v=30.4"></script>
+  <script src="js/vehicles/planes/uh60_zolotoy.js?v=30.4"></script>
+  <script src="js/vehicles/planes/ka52_dev.js?v=30.4"></script>
+  <script src="js/progression.js?v=30.4"></script>
+  <script src="js/physics.js?v=30.4"></script>
+  <script src="js/ai_entities.js?v=30.4"></script>
+  <script src="js/hazards.js?v=30.4"></script>
+  <script src="js/fat_ape_farm.js?v=30.4"></script>
+  <script src="js/captain_slow_bar.js?v=30.4"></script>
+  <script src="js/buttons_mesa.js?v=30.4"></script>
+  <script src="js/military_camp.js?v=30.4"></script>
+  <script src="js/skinwalker.js?v=30.4"></script>
+  <script src="js/cryptids/cryptids_core.js?v=30.4"></script>
+  <script src="js/cryptids/cryptids_meshes.js?v=30.4"></script>
+  <script src="js/cryptids/cryptids_ai_and_fx.js?v=30.4"></script>
+  <script src="js/ocean_cryptids.js?v=30.4"></script>
+  <script src="js/savanna_mechas.js?v=30.4"></script>
+  <script src="js/ai_fortress.js?v=30.4"></script>
+  <script src="js/north_islands.js?v=30.4"></script>
+  <script src="js/network.js?v=30.4"></script>
+  <script src="js/garage_blueprint.js?v=30.4"></script>
+  <script src="js/ui/ui_icons.js?v=30.4"></script>
+  <script src="js/ui/ui_keybinds.js?v=30.4"></script>
+  <script src="js/map_ui.js?v=30.4"></script>
+  <script src="js/start_menu.js?v=30.4"></script>
+  <script src="js/ui/ui_core.js?v=30.4"></script>
+  <script src="js/ui/ui_modals.js?v=30.4"></script>
+  <script src="js/ui/ui_hud_and_radar.js?v=30.4"></script>
+  <script src="js/core/game_boot.js?v=30.4"></script>
+  <script src="js/core/session_and_tutorial.js?v=30.4"></script>
+  <script src="js/core/input_and_boarding.js?v=30.4"></script>
+  <script src="js/core/garage_and_tuning.js?v=30.4"></script>
+  <script src="js/core/police_and_wanted.js?v=30.4"></script>
+  <script src="js/core/world_and_settings.js?v=30.4"></script>
+  <script src="js/core/ballistics_and_armor.js?v=30.4"></script>
+  <script src="js/core/vehicle_weapons_and_events.js?v=30.4"></script>
+  <script src="js/core/game_loop_main.js?v=30.4"></script>
+  <script src="js/core/game_camera_and_prompts.js?v=30.4"></script>
+  <script src="js/tracks/race_timer.js?v=30.4"></script>
+  <script src="js/main.js?v=30.4"></script>
 
 </body>
 </html>

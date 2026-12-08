@@ -1078,6 +1078,58 @@ KK.StartMenu = class StartMenu {
     return "offroad";
   }
 
+  _renderRigGrid() {
+    const grid = document.getElementById("sm-rig-grid");
+    const countLbl = document.getElementById("sm-fleet-count");
+    if (!grid) return;
+    const g = this.game;
+    const ownedIds = Object.keys(g.ownedVehicles || {});
+    const searchQ = (this.garageSearch || "").trim().toLowerCase();
+    const cat = this.garageCategory || "all";
+
+    const filteredIds = ownedIds.filter((vid) => {
+      const v = KK.VEHICLES[vid];
+      if (!v) return false;
+      if (cat === "fav" && !this.favoriteVehicles[vid]) return false;
+      if (cat !== "all" && cat !== "fav" && this._classifyStartVehicle(v) !== cat) return false;
+      if (searchQ) {
+        const hay = `${v.name} ${v.category || ""} ${v.brand || ""}`.toLowerCase();
+        if (!hay.includes(searchQ)) return false;
+      }
+      return true;
+    });
+
+    filteredIds.sort((a, b) => {
+      const fa = this.favoriteVehicles[a] ? 1 : 0;
+      const fb = this.favoriteVehicles[b] ? 1 : 0;
+      if (fa !== fb) return fb - fa;
+      const va = KK.VEHICLES[a], vb = KK.VEHICLES[b];
+      return (va ? va.name : a).localeCompare(vb ? vb.name : b);
+    });
+
+    if (countLbl) countLbl.textContent = `YOUR FLEET (${filteredIds.length}/${ownedIds.length} OWNED)`;
+
+    grid.innerHTML = filteredIds.length > 0 ? filteredIds.map((vid) => {
+      const v = KK.VEHICLES[vid];
+      if (!v) return "";
+      const sel = vid === this.selectedVehicleId;
+      const isFav = !!this.favoriteVehicles[vid];
+      const badge = v.devOnly
+        ? `<span class="sm-secret-tag" style="background:#d62828;">DEV</span>`
+        : (v.secretUnlock ? `<span class="sm-secret-tag">CLASSIFIED</span>` : "");
+      return `<div class="sm-rig-chip ${sel ? "selected" : ""} ${isFav ? "favorited" : ""}" data-vid="${vid}" onclick="window.__GAME__.startMenu.selectStartRig('${vid}')">
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
+          <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${v.name}</b>
+          <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
+            ${badge}
+            <button class="sm-fav-btn ${isFav ? "active" : ""}" title="${isFav ? "Remove from Favorites" : "Pin to Favorites"}" onclick="window.__GAME__.startMenu.toggleFavoriteVehicle('${vid}', event)">${isFav ? "★" : "☆"}</button>
+          </div>
+        </div>
+        <div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${v.category}</div>
+      </div>`;
+    }).join("") : `<div class="small muted" style="grid-column:1/-1;text-align:center;padding:18px 8px;">No vehicles match this filter. Try clearing search or switching category.</div>`;
+  }
+
   renderTab() {
     const body = document.getElementById("sm-tab-body");
     const shell = document.querySelector(".start-menu-shell");
@@ -1102,50 +1154,8 @@ KK.StartMenu = class StartMenu {
     // =========================================================================
     if (this.activeTab === "deploy") {
       if (this.deployStep === "rig") {
-        const searchQ = (this.garageSearch || "").trim().toLowerCase();
         const cat = this.garageCategory || "all";
         const favCount = ownedIds.filter((id) => !!this.favoriteVehicles[id]).length;
-
-        const filteredIds = ownedIds.filter((vid) => {
-          const v = KK.VEHICLES[vid];
-          if (!v) return false;
-          if (cat === "fav" && !this.favoriteVehicles[vid]) return false;
-          if (cat !== "all" && cat !== "fav" && this._classifyStartVehicle(v) !== cat) return false;
-          if (searchQ) {
-            const hay = `${v.name} ${v.category || ""} ${v.brand || ""}`.toLowerCase();
-            if (!hay.includes(searchQ)) return false;
-          }
-          return true;
-        });
-
-        filteredIds.sort((a, b) => {
-          const fa = this.favoriteVehicles[a] ? 1 : 0;
-          const fb = this.favoriteVehicles[b] ? 1 : 0;
-          if (fa !== fb) return fb - fa;
-          const va = KK.VEHICLES[a], vb = KK.VEHICLES[b];
-          return (va ? va.name : a).localeCompare(vb ? vb.name : b);
-        });
-
-        const rigChips = filteredIds.length > 0 ? filteredIds.map((vid) => {
-          const v = KK.VEHICLES[vid];
-          if (!v) return "";
-          const sel = vid === this.selectedVehicleId;
-          const isFav = !!this.favoriteVehicles[vid];
-          const badge = v.devOnly
-            ? `<span class="sm-secret-tag" style="background:#d62828;">DEV</span>`
-            : (v.secretUnlock ? `<span class="sm-secret-tag">CLASSIFIED</span>` : "");
-          return `<div class="sm-rig-chip ${sel ? "selected" : ""} ${isFav ? "favorited" : ""}" data-vid="${vid}" onclick="window.__GAME__.startMenu.selectStartRig('${vid}')">
-            <div style="display:flex;justify-content:space-between;align-items:center;gap:4px;">
-              <b style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${v.name}</b>
-              <div style="display:flex;align-items:center;gap:4px;flex-shrink:0;">
-                ${badge}
-                <button class="sm-fav-btn ${isFav ? "active" : ""}" title="${isFav ? "Remove from Favorites" : "Pin to Favorites"}" onclick="window.__GAME__.startMenu.toggleFavoriteVehicle('${vid}', event)">${isFav ? "★" : "☆"}</button>
-              </div>
-            </div>
-            <div class="small muted" style="overflow:hidden;text-overflow:ellipsis;white-space:nowrap;">${v.category}</div>
-          </div>`;
-        }).join("") : `<div class="small muted" style="grid-column:1/-1;text-align:center;padding:18px 8px;">No vehicles match this filter. Try clearing search or switching category.</div>`;
-
         const catChip = (cid, lbl) => `<button class="sm-cat-chip ${cat === cid ? "active" : ""}" onclick="window.__GAME__.startMenu.garageCategory='${cid}'; window.__GAME__.startMenu.renderTab();">${lbl}</button>`;
 
         body.innerHTML = `
@@ -1164,15 +1174,15 @@ KK.StartMenu = class StartMenu {
               </div>
             </div>
             <div class="small muted" style="margin-top:6px;">
-              <b>SESSION:</b> ${(!g.network || g.network.mode === "offline") ? '<span style="color:#f59e0b;">SOLO SANDBOX</span>' : '<span style="color:#2de08b;">' + (g.network.isHost ? "HOSTING " : "JOINED ") + (g.network.roomCode || "") + '</span>'}
+              <b>SESSION:</b> ${(!g.network || g.network.mode === "offline") ? '<span style="color:#f59e0b;">SOLO SANDBOX</span>' : '<span style="color:#4ade80;">' + (g.network.isHost ? "HOSTING " : "JOINED ") + (g.network.roomCode || "") + '</span>'}
             </div>
           </div>
 
           <div class="sm-section-card" style="margin-top:10px;">
             <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-              <label class="sm-lbl" style="margin:0;">YOUR FLEET (${filteredIds.length}/${ownedIds.length} OWNED)</label>
+              <label id="sm-fleet-count" class="sm-lbl" style="margin:0;">YOUR FLEET (${ownedIds.length} OWNED)</label>
               <input id="sm-garage-search" class="sm-input sm-garage-search" type="text" placeholder="Search cars..." value="${(this.garageSearch || "").replace(/"/g, "&quot;")}"
-                oninput="window.__GAME__.startMenu.garageSearch=this.value; window.__GAME__.startMenu.renderTab(); const el=document.getElementById('sm-garage-search'); if(el){el.focus(); el.setSelectionRange(el.value.length, el.value.length);}" />
+                oninput="window.__GAME__.startMenu.garageSearch=this.value; window.__GAME__.startMenu._renderRigGrid();" />
             </div>
             <div class="sm-cat-bar">
               ${catChip("all", "ALL")}
@@ -1182,13 +1192,14 @@ KK.StartMenu = class StartMenu {
               ${catChip("heavy", "HEAVY")}
               ${catChip("military", "MILITARY")}
             </div>
-            <div class="sm-rig-grid">${rigChips}</div>
+            <div id="sm-rig-grid" class="sm-rig-grid"></div>
           </div>
 
           <div class="sm-deploy-actions">
-            <button class="btn sm-deploy-btn sm-quick-deploy-btn" style="flex:1.15;" onclick="window.__GAME__.startMenu.quickDeploy()">LAUNCH INTO OBLAST</button>
+            <button class="btn accent sm-deploy-btn" style="flex:1.15;" onclick="window.__GAME__.startMenu.quickDeploy()">LAUNCH INTO OBLAST</button>
             <button class="btn primary sm-deploy-btn" style="flex:0.95;" onclick="window.__GAME__.startMenu.goToSpawnMap()">SPAWN MAP ▶</button>
           </div>`;
+        this._renderRigGrid();
         return;
       }
 
@@ -1365,36 +1376,60 @@ KK.StartMenu = class StartMenu {
     }
 
     // =========================================================================
-    // TAB 4: SETTINGS & KEYBINDS
+    // TAB 4: SETTINGS & KEYBINDS (Synced with In-Game Command Center [O])
     // =========================================================================
+    const hudDens = (g.ui && g.ui.hudDensity) || "full";
+    const quickKbs = (KK.KEYBINDS || []).filter((k) => ["interact", "force_exit", "drive", "drivemode", "winch", "map", "contracts", "options", "players", "flt_stick", "inventory"].includes(k.id));
     body.innerHTML = `
-      <div class="sm-acc-box" style="margin-bottom:10px;">
+      <div class="sm-section-card" style="margin-bottom:10px;">
         <label class="sm-lbl">GRAPHICS PRESET</label>
-        <div class="btn-row" style="margin-top:5px;">
-          <button class="btn small ${g.gfxPreset === 'potato' ? 'accent' : ''}" onclick="window.__GAME__.setGraphicsPreset('potato'); window.__GAME__.startMenu.renderTab();">POTATO</button>
-          <button class="btn small ${g.gfxPreset === 'low' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('low'); window.__GAME__.startMenu.renderTab();">LOW</button>
-          <button class="btn small ${g.gfxPreset === 'med' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('med'); window.__GAME__.startMenu.renderTab();">MED</button>
-          <button class="btn small ${g.gfxPreset === 'high' ? 'primary' : ''}" onclick="window.__GAME__.setGraphicsPreset('high'); window.__GAME__.startMenu.renderTab();">HIGH</button>
+        <div class="kk-seg" style="margin-top:4px;">
+          <button class="kk-seg-btn ${g.gfxPreset === 'potato' ? 'active amber' : ''}" onclick="window.__GAME__.setGraphicsPreset('potato'); window.__GAME__.startMenu.renderTab();">POTATO</button>
+          <button class="kk-seg-btn ${g.gfxPreset === 'low' ? 'active' : ''}" onclick="window.__GAME__.setGraphicsPreset('low'); window.__GAME__.startMenu.renderTab();">LOW</button>
+          <button class="kk-seg-btn ${g.gfxPreset === 'med' ? 'active' : ''}" onclick="window.__GAME__.setGraphicsPreset('med'); window.__GAME__.startMenu.renderTab();">MED</button>
+          <button class="kk-seg-btn ${g.gfxPreset === 'high' ? 'active' : ''}" onclick="window.__GAME__.setGraphicsPreset('high'); window.__GAME__.startMenu.renderTab();">HIGH</button>
         </div>
+
         <label class="sm-lbl" style="margin-top:10px;">PARTICLES &amp; EFFECTS</label>
-        <div class="btn-row" style="margin-top:5px;">
-          <button class="btn small ${g.particles.quality === 'off' ? 'warn' : ''}" onclick="window.__GAME__.setParticleQuality('off'); window.__GAME__.startMenu.renderTab();">OFF</button>
-          <button class="btn small ${g.particles.quality === 'low' ? 'primary' : ''}" onclick="window.__GAME__.setParticleQuality('low'); window.__GAME__.startMenu.renderTab();">LOW</button>
-          <button class="btn small ${g.particles.quality === 'med' ? 'primary' : ''}" onclick="window.__GAME__.setParticleQuality('med'); window.__GAME__.startMenu.renderTab();">MED</button>
-          <button class="btn small ${g.particles.quality === 'high' ? 'primary' : ''}" onclick="window.__GAME__.setParticleQuality('high'); window.__GAME__.startMenu.renderTab();">HIGH</button>
+        <div class="kk-seg" style="margin-top:4px;">
+          <button class="kk-seg-btn ${g.particles.quality === 'off' ? 'active warn' : ''}" onclick="window.__GAME__.setParticleQuality('off'); window.__GAME__.startMenu.renderTab();">OFF</button>
+          <button class="kk-seg-btn ${g.particles.quality === 'low' ? 'active' : ''}" onclick="window.__GAME__.setParticleQuality('low'); window.__GAME__.startMenu.renderTab();">LOW</button>
+          <button class="kk-seg-btn ${g.particles.quality === 'med' ? 'active' : ''}" onclick="window.__GAME__.setParticleQuality('med'); window.__GAME__.startMenu.renderTab();">MED</button>
+          <button class="kk-seg-btn ${g.particles.quality === 'high' ? 'active' : ''}" onclick="window.__GAME__.setParticleQuality('high'); window.__GAME__.startMenu.renderTab();">HIGH</button>
         </div>
-        <div class="btn-row" style="margin-top:10px;">
-          <button class="btn small ${g.perfOpts && g.perfOpts.weatherFx ? 'primary' : ''}" onclick="window.__GAME__.togglePerfOpt('weatherFx'); window.__GAME__.startMenu.renderTab();">WEATHER: ${g.perfOpts && g.perfOpts.weatherFx ? 'ON' : 'OFF'}</button>
-          <button class="btn small ${g.perfOpts && g.perfOpts.cityDetail ? 'primary' : ''}" onclick="window.__GAME__.togglePerfOpt('cityDetail'); window.__GAME__.startMenu.renderTab();">SKYLINE: ${g.perfOpts && g.perfOpts.cityDetail ? 'ON' : 'OFF'}</button>
-          <button class="btn small" onclick="window.__GAME__.toggleAudioMute(); window.__GAME__.startMenu.renderTab();">AUDIO: ${g.audio.muted ? 'MUTED' : 'ON'}</button>
+
+        <label class="sm-lbl" style="margin-top:10px;">HUD DENSITY</label>
+        <div class="kk-seg" style="margin-top:4px;">
+          <button class="kk-seg-btn ${hudDens === 'full' ? 'active amber' : ''}" onclick="if(window.__GAME__.ui){window.__GAME__.ui.hudDensity='full'; window.__GAME__.ui.applyHudPrefs(); window.__GAME__.ui._saveHudPrefs();} window.__GAME__.startMenu.renderTab();">FULL</button>
+          <button class="kk-seg-btn ${hudDens === 'minimal' ? 'active amber' : ''}" onclick="if(window.__GAME__.ui){window.__GAME__.ui.hudDensity='minimal'; window.__GAME__.ui.applyHudPrefs(); window.__GAME__.ui._saveHudPrefs();} window.__GAME__.startMenu.renderTab();">MINIMAL</button>
+          <button class="kk-seg-btn ${hudDens === 'clean' ? 'active amber' : ''}" onclick="if(window.__GAME__.ui){window.__GAME__.ui.hudDensity='clean'; window.__GAME__.ui.applyHudPrefs(); window.__GAME__.ui._saveHudPrefs();} window.__GAME__.startMenu.renderTab();">CLEAN</button>
+        </div>
+
+        <div style="display:flex;flex-direction:column;gap:6px;margin-top:10px;">
+          <div class="kk-toggle-row" onclick="window.__GAME__.togglePerfOpt('weatherFx'); window.__GAME__.startMenu.renderTab();">
+            <div class="kk-toggle-meta"><b>Weather FX</b><span>3D rain &amp; snow particles</span></div>
+            <div class="kk-switch ${g.perfOpts && g.perfOpts.weatherFx ? 'on' : ''}"></div>
+          </div>
+          <div class="kk-toggle-row" onclick="window.__GAME__.togglePerfOpt('cityDetail'); window.__GAME__.startMenu.renderTab();">
+            <div class="kk-toggle-meta"><b>City Skyline Detail</b><span>Zolotoy towers &amp; props</span></div>
+            <div class="kk-switch ${g.perfOpts && g.perfOpts.cityDetail ? 'on' : ''}"></div>
+          </div>
+          <div class="kk-toggle-row" onclick="window.__GAME__.toggleAudioMute(); window.__GAME__.startMenu.renderTab();">
+            <div class="kk-toggle-meta"><b>Master Audio</b><span>Engines, radio, weapons &amp; ambience</span></div>
+            <div class="kk-switch ${!g.audio.muted ? 'on' : ''}"></div>
+          </div>
         </div>
       </div>
-      <div class="sm-acc-box small" style="line-height:1.55;">
-        <label class="sm-lbl">KEYBIND QUICK REFERENCE</label>
-        <b>[F]</b> Interact / Garage / Harbor / Hangar • <b>[Shift+F]</b> Force Exit<br/>
-        <b>[W/A/S/D]</b> Drive • <b>[V]</b> 2H/4H/4L • <b>[T/Y]</b> Winch • <b>[M]</b> 200km Map<br/>
-        <b>[Planes]</b> W/S Throttle • Arrows Pitch/Roll • G Gear • B Flares<br/>
-        <b>[On Foot]</b> E Inventory • LMB/RMB Fire/Aim • RMB Unarmed Emotes
+
+      <div class="sm-section-card">
+        <label class="sm-lbl">CORE KEYBINDS</label>
+        <div style="display:flex;flex-direction:column;gap:4px;margin-top:4px;">
+          ${quickKbs.map((kb) => `
+            <div class="qpop-row">
+              <span>${kb.label}</span>
+              <span class="qpop-keys">${kb.keys.map((k) => `<kbd>${k}</kbd>`).join("")}</span>
+            </div>`).join("")}
+        </div>
       </div>`;
   }
 

@@ -123,11 +123,28 @@ Object.assign(KK.UIManager.prototype, {
     const rcv = this._getEl("mini-radar-canvas");
     if (rcv) {
       const rctx = this._miniRadarCtx || (this._miniRadarCtx = rcv.getContext("2d")), RW = rcv.width, RH = rcv.height;
-      const cx = RW * 0.5, cy = RH * 0.5, R = RW * 0.46, radarRange = 1600, headRad = (headingDeg * Math.PI) / 180;
+      const cx = RW * 0.5, cy = RH * 0.5, R = RW * 0.46, headRad = (headingDeg * Math.PI) / 180;
+      let radarRange = 1200;
+      if (ap) {
+        radarRange = (ap.speedKmh || 0) > 450 ? 6000 : 4000;
+      } else if (ab) {
+        radarRange = 2500;
+      } else if (game.onFoot) {
+        radarRange = 300;
+      } else if (game.vehicle) {
+        const spd = Math.abs(game.vehicle.speedKmh || 0);
+        radarRange = spd > 140 ? 1800 : (spd > 65 ? 1200 : 800);
+      }
+      const capEl = this._getEl("mini-radar-caption");
+      const capTxt = (radarRange >= 1000 ? `${(radarRange / 1000).toFixed(1)}KM` : `${radarRange}M`) + (ap ? " AIR [M]" : (ab ? " SEA [M]" : " RADAR [M]"));
+      if (capEl && this._hudLastVal._radarCap !== capTxt) {
+        this._hudLastVal._radarCap = capTxt;
+        capEl.textContent = capTxt;
+      }
       rctx.clearRect(0, 0, RW, RH); rctx.save();
       rctx.beginPath(); rctx.arc(cx, cy, R, 0, Math.PI * 2); rctx.clip();
-      rctx.fillStyle = "rgba(11, 18, 25, 0.88)"; rctx.fillRect(0, 0, RW, RH);
-      rctx.strokeStyle = "rgba(120, 160, 195, 0.16)"; rctx.lineWidth = 1;
+      rctx.fillStyle = "rgba(9, 14, 22, 0.90)"; rctx.fillRect(0, 0, RW, RH);
+      rctx.strokeStyle = "rgba(148, 163, 184, 0.16)"; rctx.lineWidth = 1;
       rctx.beginPath(); rctx.arc(cx, cy, R * 0.5, 0, Math.PI * 2); rctx.stroke();
 
       const worldToRadar = (gx, gz) => {
@@ -551,10 +568,19 @@ Object.assign(KK.UIManager.prototype, {
       setHtml("sea-threat-banner", bannerHtml);
     }
 
-    // 3. Compact Quick Vehicle Systems Bar state sync
+    // 3. Unified Context Action Dock state sync (Car / Naval / Aviation / On-Foot)
+    const activePlane = game.planes ? game.planes.activePlane : null;
     const activeBoat = game.boats ? game.boats.activeBoat : null;
-    const showCarBtns = !activeBoat && !game.onFoot && !game.ridingWithPeerId;
+    const showPlaneBtns = !!activePlane;
+    const showBoatBtns = !activePlane && !!activeBoat;
+    const showFootBtns = !activePlane && !activeBoat && !!game.onFoot;
+    const showCarBtns = !activePlane && !activeBoat && !game.onFoot && !game.ridingWithPeerId;
+
     setCls("quick-veh-btns", "hidden", !showCarBtns);
+    setCls("quick-boat-btns", "hidden", !showBoatBtns);
+    setCls("quick-plane-btns", "hidden", !showPlaneBtns);
+    setCls("quick-foot-btns", "hidden", !showFootBtns);
+
     if (showCarBtns && game.vehicle) {
       const veh = game.vehicle;
       setCls("qbtn-lights", "on", !!veh.headlights);
@@ -563,6 +589,18 @@ Object.assign(KK.UIManager.prototype, {
       setCls("qbtn-4wd", "warn", veh.driveMode === "4L");
       setCls("qbtn-diffs", "on", !!(veh.frontLock || veh.rearLock));
       setCls("qbtn-winch", "on", !!(veh.winch && veh.winch.active));
+    } else if (showBoatBtns && activeBoat) {
+      setCls("qbtn-boat-ramp", "on", !activeBoat.deckLocked);
+      setCls("qbtn-boat-anchor", "warn", !!activeBoat.anchored);
+      setCls("qbtn-boat-lights", "on", !!activeBoat.navLightsOn);
+    } else if (showPlaneBtns && activePlane) {
+      setCls("qbtn-flt-gear", "on", !!activePlane.gearDown);
+      setCls("qbtn-flt-lights", "on", !!activePlane.lightsOn);
+      setCls("qbtn-flt-smoke", "on", !!activePlane.smokeOn);
+      setCls("qbtn-flt-flares", "warn", !!(activePlane.spec && activePlane.spec.military && activePlane.flares > 0));
+      const hasVtol = !!(activePlane.spec && activePlane.spec.vtol);
+      setCls("qbtn-flt-vtol", "hidden", !hasVtol);
+      setCls("qbtn-flt-vtol", "on", !!activePlane.vtolMode);
     }
   },
 

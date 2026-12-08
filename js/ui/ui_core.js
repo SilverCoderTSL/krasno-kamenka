@@ -11,8 +11,10 @@ KK.UIManager = class UIManager {
     this.selectedBrand = null; // null = Brand Logos Grid | "owned" | "all" | manufacturerId
     this.bpFilter = "all"; // all | engine | transmission | suspension | addons
     this.selectedModuleId = "pistons";
-    this.envTab = "world"; // world | audio | tools | gps
+    this.envTab = "controls"; // controls | graphics | audio | world | tools | ranks | guide
     this.envSearch = "";
+    this.kbFilterCat = "active";
+    this.kbSearch = "";
     this.availableContracts = [];
     this.toastTimeout = null;
     this._hudCache = {};
@@ -22,9 +24,76 @@ KK.UIManager = class UIManager {
     this._lanUserCollapsedOnline = false;
     this._lanLastOnline = false;
     this._quickHelpOpen = false;
+    this._chatExpanded = false;
+    this._loadHudPrefs();
     this._bindButtons();
     this.mapCtrl = KK.MapController ? new KK.MapController(game, this) : null;
     this.generateContracts();
+  }
+
+  _loadHudPrefs() {
+    this.hudDensity = "full";
+    this.hudScale = 1.0;
+    this.hudOpacity = 1.0;
+    try {
+      const raw = localStorage.getItem("kk_hud_prefs_v1");
+      if (raw) {
+        const p = JSON.parse(raw);
+        if (p && ["full", "minimal", "clean"].includes(p.density)) this.hudDensity = p.density;
+        if (p && typeof p.scale === "number") this.hudScale = Math.max(0.85, Math.min(1.15, p.scale));
+        if (p && typeof p.opacity === "number") this.hudOpacity = Math.max(0.55, Math.min(1.0, p.opacity));
+      }
+    } catch (_) {}
+    this.applyHudPrefs();
+  }
+
+  _saveHudPrefs() {
+    try {
+      localStorage.setItem("kk_hud_prefs_v1", JSON.stringify({
+        density: this.hudDensity,
+        scale: this.hudScale,
+        opacity: this.hudOpacity
+      }));
+    } catch (_) {}
+  }
+
+  applyHudPrefs() {
+    document.body.classList.toggle("hud-minimal", this.hudDensity === "minimal");
+    document.body.classList.toggle("hud-clean", this.hudDensity === "clean");
+    document.documentElement.style.setProperty("--kk-hud-scale", String(this.hudScale));
+    document.documentElement.style.setProperty("--kk-hud-opacity", String(this.hudOpacity));
+    const lbl = document.getElementById("qbtn-hud-lbl");
+    if (lbl) lbl.textContent = this.hudDensity.toUpperCase();
+  }
+
+  cycleHudDensity() {
+    const order = ["full", "minimal", "clean"];
+    const next = order[(order.indexOf(this.hudDensity) + 1) % order.length];
+    this.hudDensity = next;
+    this.applyHudPrefs();
+    this._saveHudPrefs();
+    this.toast(`HUD Density: ${next.toUpperCase()}`);
+  }
+
+  setHudScale(val) {
+    this.hudScale = Math.max(0.85, Math.min(1.15, parseFloat(val) || 1.0));
+    this.applyHudPrefs();
+    this._saveHudPrefs();
+  }
+
+  setHudOpacity(val) {
+    this.hudOpacity = Math.max(0.55, Math.min(1.0, parseFloat(val) || 1.0));
+    this.applyHudPrefs();
+    this._saveHudPrefs();
+  }
+
+  toggleChatPanel(forceOpen) {
+    const next = typeof forceOpen === "boolean" ? forceOpen : !this._chatExpanded;
+    this._chatExpanded = next;
+    const box = this._getEl("chat-box");
+    if (box) box.classList.toggle("chat-collapsed", !next);
+    const lbl = this._getEl("chat-toggle-lbl");
+    if (lbl) lbl.textContent = next ? "RADIO CHAT ▾" : "RADIO [ENTER]";
   }
 
   _getEl(id) {
@@ -43,9 +112,26 @@ KK.UIManager = class UIManager {
     if (caret) caret.textContent = next ? "▴" : "▾";
   }
 
+  renderQuickHelpPopover() {
+    const grid = this._getEl("qpop-grid");
+    const title = this._getEl("qpop-mode-title");
+    if (!grid || !KK.KEYBINDS) return;
+    const activeCat = KK.getActiveControlCategory ? KK.getActiveControlCategory(this.game) : "driving";
+    const catMeta = (KK.KEYBIND_CATEGORIES || []).find((c) => c.id === activeCat);
+    if (title) title.textContent = `ACTIVE CONTROLS — ${(catMeta ? catMeta.label : activeCat).toUpperCase()}`;
+    const list = KK.KEYBINDS.filter((k) => k.cat === activeCat).slice(0, 10)
+      .concat(KK.KEYBINDS.filter((k) => k.cat === "menus").slice(0, 4));
+    grid.innerHTML = list.map((kb) => `
+      <div class="qpop-row">
+        <span>${kb.label}</span>
+        <span class="qpop-keys">${kb.keys.map((k) => `<kbd>${k}</kbd>`).join("")}</span>
+      </div>`).join("");
+  }
+
   toggleQuickHelp(forceOpen) {
     const next = typeof forceOpen === "boolean" ? forceOpen : !this._quickHelpOpen;
     this._quickHelpOpen = next;
+    if (next) this.renderQuickHelpPopover();
     const pop = this._getEl("quick-controls-popover");
     if (pop) pop.classList.toggle("hidden", !next);
     const btn = this._getEl("qbtn-help");
@@ -57,9 +143,14 @@ KK.UIManager = class UIManager {
     if (q("btn-open-garage")) q("btn-open-garage").onclick = () => this.openModal("garage");
     if (q("btn-open-contracts")) q("btn-open-contracts").onclick = () => this.openModal("contracts");
     if (q("btn-open-map")) q("btn-open-map").onclick = () => this.openModal("map");
+    if (q("btn-open-players")) q("btn-open-players").onclick = () => this.openModal("players");
     if (q("btn-open-env")) q("btn-open-env").onclick = () => this.openModal("env");
     if (q("btn-open-account")) q("btn-open-account").onclick = () => this.openModal("account");
     if (q("btn-close-modal")) q("btn-close-modal").onclick = () => this.closeModal();
+    if (q("btn-chat-toggle")) q("btn-chat-toggle").onclick = (e) => {
+      this.toggleChatPanel();
+      if (e && e.currentTarget) e.currentTarget.blur();
+    };
 
     document.querySelectorAll(".garage-tab-btn").forEach((btn) => {
       btn.onclick = () => {
@@ -71,6 +162,15 @@ KK.UIManager = class UIManager {
 
     const chatIn = q("chat-input");
     if (chatIn) {
+      chatIn.addEventListener("focus", () => {
+        this.toggleChatPanel(true);
+        const box = this._getEl("chat-box");
+        if (box) box.classList.add("chat-focused");
+      });
+      chatIn.addEventListener("blur", () => {
+        const box = this._getEl("chat-box");
+        if (box) box.classList.remove("chat-focused");
+      });
       chatIn.addEventListener("keydown", (e) => {
         e.stopPropagation();
         if (e.key === "Enter") {
@@ -125,18 +225,32 @@ KK.UIManager = class UIManager {
       };
     }
 
-    // Quick Vehicle Systems & Controls Bar (blur after click so Space/Enter stay bound to driving)
+    // Unified Context Action Dock bindings (blur after click so Space/Enter stay bound to driving)
     const bindQuick = (id, fn) => {
       const btn = q(id);
       if (!btn) return;
       btn.onclick = () => { fn(); btn.blur(); };
     };
+    const cycleCam = () => {
+      const g = this.game;
+      if (g.planes && g.planes.activePlane) {
+        g.planeCamMode = ((g.planeCamMode || 0) + 1) % 3;
+        this.toast("Flight Camera [C]: " + ["Chase Cam", "Cockpit View", "Orbit / Wide Cam"][g.planeCamMode]);
+      } else if (g.boats && g.boats.activeBoat) {
+        g.boatCamMode = ((g.boatCamMode || 0) + 1) % 4;
+        g.camOrbitYaw = 0; g.camOrbitPitch = 0;
+        this.toast("Naval Camera [C]: " + ["Wide Helm Chase Cam", "Bridge / First-Person Helm", "Cargo Deck / Loading Cam", "Low Waterline Cinematic Cam"][g.boatCamMode]);
+      } else {
+        g.camMode = ((g.camMode || 0) + 1) % 4;
+        g.camOrbitYaw = 0; g.camOrbitPitch = 0;
+        this.toast("Camera [C]: " + ["Chase Cam", "Hood / Bumper Cam", "Wide Convoy Cam", "First-Person Cockpit Cam"][g.camMode]);
+      }
+    };
+
+    // Ground Vehicle Actions
     bindQuick("qbtn-lights", () => {
       const g = this.game;
-      if (g.boats && g.boats.activeBoat) {
-        g.boats.activeBoat.navLightsOn = !g.boats.activeBoat.navLightsOn;
-        this.toast("Nav Lights [L]: " + (g.boats.activeBoat.navLightsOn ? "ON" : "OFF"));
-      } else if (g.vehicle) {
+      if (g.vehicle) {
         g.vehicle.headlights = !g.vehicle.headlights;
         this.toast("Headlights [L]: " + (g.vehicle.headlights ? "ON" : "OFF"));
       }
@@ -162,14 +276,8 @@ KK.UIManager = class UIManager {
       const canR = !KK.canLockAxle || KK.canLockAxle(g.vehicle.spec, "rear");
       const hasF = canF && !!(g.vehicle.spec.hasFactoryFrontLock || g.vehicle.vState.upgrades.diffLocks);
       const hasR = canR && !!(g.vehicle.spec.hasFactoryRearLock || g.vehicle.vState.upgrades.diffLocks);
-      if (!canF && !canR) {
-        this.toast("Tracked drive has no axle diff locks!", true);
-        return;
-      }
-      if (!hasF && !hasR) {
-        this.toast("Buy Air Diff Locks at a Town Garage!", true);
-        return;
-      }
+      if (!canF && !canR) { this.toast("Tracked drive has no axle diff locks!", true); return; }
+      if (!hasF && !hasR) { this.toast("Buy Air Diff Locks at a Town Garage!", true); return; }
       const anyLocked = (hasF && g.vehicle.frontLock) || (hasR && g.vehicle.rearLock);
       const nextLock = !anyLocked;
       if (hasF) g.vehicle.frontLock = nextLock;
@@ -192,18 +300,62 @@ KK.UIManager = class UIManager {
       const g = this.game;
       if (g.vehicle && typeof g.vehicle.flipUpright === "function") g.vehicle.flipUpright(g.world);
     });
-    bindQuick("qbtn-cam", () => {
-      const g = this.game;
-      if (g.boats && g.boats.activeBoat) {
-        g.boatCamMode = ((g.boatCamMode || 0) + 1) % 4;
-        g.camOrbitYaw = 0; g.camOrbitPitch = 0;
-        this.toast("Naval Camera [C]: " + ["Wide Helm Chase Cam", "Bridge / First-Person Helm", "Cargo Deck / Loading Cam", "Low Waterline Cinematic Cam"][g.boatCamMode]);
-      } else {
-        g.camMode = ((g.camMode || 0) + 1) % 4;
-        g.camOrbitYaw = 0; g.camOrbitPitch = 0;
-        this.toast("Camera [C]: " + ["Chase Cam", "Hood / Bumper Cam", "Wide Convoy Cam", "First-Person Cockpit Cam"][g.camMode]);
-      }
+    bindQuick("qbtn-cam", cycleCam);
+
+    // Naval Vessel Actions
+    bindQuick("qbtn-boat-ramp", () => {
+      const ab = this.game.boats && this.game.boats.activeBoat;
+      if (ab && typeof this.game.boats.toggleRamp === "function") this.game.boats.toggleRamp(ab, this);
+      else if (ab) { ab.deckLocked = !ab.deckLocked; this.toast("Barge Ramp [U]: " + (ab.deckLocked ? "RAISED" : "LOWERED")); }
     });
+    bindQuick("qbtn-boat-anchor", () => {
+      const ab = this.game.boats && this.game.boats.activeBoat;
+      if (ab) { ab.anchored = !ab.anchored; this.toast("Anchor [P]: " + (ab.anchored ? "DROPPED" : "WEIGHED")); }
+    });
+    bindQuick("qbtn-boat-lights", () => {
+      const ab = this.game.boats && this.game.boats.activeBoat;
+      if (ab) { ab.navLightsOn = !ab.navLightsOn; this.toast("Nav Lights [L]: " + (ab.navLightsOn ? "ON" : "OFF")); }
+    });
+    bindQuick("qbtn-boat-deck", () => {
+      const g = this.game;
+      if (typeof g._toggleBoatDeckWalk === "function") g._toggleBoatDeckWalk();
+      else window.dispatchEvent(new KeyboardEvent("keydown", { code: "Space", key: " " }));
+    });
+    bindQuick("qbtn-boat-cam", cycleCam);
+
+    // Aviation Actions
+    bindQuick("qbtn-flt-gear", () => {
+      const ap = this.game.planes && this.game.planes.activePlane;
+      if (ap) { ap.gearDown = !ap.gearDown; this.toast("Landing Gear [G]: " + (ap.gearDown ? "DOWN" : "UP")); }
+    });
+    bindQuick("qbtn-flt-flares", () => {
+      const ap = this.game.planes && this.game.planes.activePlane;
+      if (ap && this.game.planes.deployFlares) this.game.planes.deployFlares(ap, this.game);
+    });
+    bindQuick("qbtn-flt-lights", () => {
+      const ap = this.game.planes && this.game.planes.activePlane;
+      if (ap) { ap.lightsOn = !ap.lightsOn; this.toast("Aircraft Lights [L]: " + (ap.lightsOn ? "ON" : "OFF")); }
+    });
+    bindQuick("qbtn-flt-smoke", () => {
+      const ap = this.game.planes && this.game.planes.activePlane;
+      if (ap) { ap.smokeOn = !ap.smokeOn; this.toast("Aerobatic Smoke [,]: " + (ap.smokeOn ? "ON" : "OFF")); }
+    });
+    bindQuick("qbtn-flt-vtol", () => {
+      const ap = this.game.planes && this.game.planes.activePlane;
+      if (ap && ap.spec && ap.spec.vtol) { ap.vtolMode = !ap.vtolMode; this.toast("VTOL Hover [V]: " + (ap.vtolMode ? "ACTIVE" : "OFF")); }
+    });
+    bindQuick("qbtn-flt-cam", cycleCam);
+
+    // On-Foot Actions
+    bindQuick("qbtn-foot-inv", () => this.openModal("inventory"));
+    bindQuick("qbtn-foot-emote", () => {
+      const wheel = document.getElementById("radial-emote-wheel");
+      if (wheel) wheel.classList.toggle("hidden");
+    });
+    bindQuick("qbtn-foot-cam", cycleCam);
+
+    // Shared Dock Utilities
+    bindQuick("qbtn-hud-mode", () => this.cycleHudDensity());
     bindQuick("qbtn-help", () => this.toggleQuickHelp());
     bindQuick("btn-qpop-all", () => {
       this.toggleQuickHelp(false);
@@ -267,6 +419,9 @@ KK.UIManager = class UIManager {
     log.appendChild(div);
     while (log.children.length > 28) log.removeChild(log.firstChild);
     log.scrollTop = log.scrollHeight;
+    if (!isSystem || (this.game.network && this.game.network.mode !== "offline")) {
+      this.toggleChatPanel(true);
+    }
   }
 
   updateRoster(peers) {
@@ -278,6 +433,7 @@ KK.UIManager = class UIManager {
   }
 
   openModal(name) {
+    if (this._quickHelpOpen) this.toggleQuickHelp(false);
     if (name !== "garage" && KK.GarageBlueprint && KK.GarageBlueprint.unmount3D) {
       KK.GarageBlueprint.unmount3D();
     }
@@ -292,7 +448,11 @@ KK.UIManager = class UIManager {
     }
     if (document.pointerLockElement && document.exitPointerLock) { try { document.exitPointerLock(); } catch (e) {} }
     this.activeModal = name;
-    document.getElementById("modal-overlay").classList.remove("hidden");
+    const overlay = document.getElementById("modal-overlay");
+    if (overlay) {
+      overlay.classList.remove("hidden");
+      overlay.classList.toggle("map-fullscreen-mode", name === "map");
+    }
     document.querySelectorAll(".modal-pane").forEach((p) => p.classList.add("hidden"));
     const pane = document.getElementById("pane-" + name);
     if (pane) pane.classList.remove("hidden");
@@ -301,14 +461,14 @@ KK.UIManager = class UIManager {
       contracts: "KRASNO-KAMENKA DISPATCH & LAN CONVOYS",
       map: "200KM × 200KM ARCHIPELAGO GPS SATELLITE MAP",
       field_repair: "UNDER-THE-HOOD ROADSIDE FIELD REPAIRS",
-      env: "OPTIONS, CONTROLS & WORLD COMMAND [O]",
+      env: "COMMAND CENTER — CONTROLS, SETTINGS & WORLD [O]",
       account: "COURIER PROFILE & LEADERBOARD",
       coop_pit: "CO-OP PIT CREW & FIELD ASSISTANCE",
       inventory: "ON-FOOT FIELD INVENTORY [E]",
-      gunshop: "🔫 OBLAST TOWN ARMORY & GUN SHOP",
+      gunshop: "OBLAST TOWN ARMORY & GUN SHOP",
       harbor: "OCEAN PORT — BOAT DOCK & HOVERCRAFT SUMMON",
       hangar: "AIRSTRIP HANGAR — AIRCRAFT SUMMON & AEROBATIC SMOKE",
-      players: "ONLINE PLAYERS — FRIENDS & CASH TRANSFER [TAB]"
+      players: "ONLINE LOBBY — FRIENDS & CASH TRANSFER [TAB]"
     };
     document.getElementById("modal-title").textContent = titles[name] || "MENU";
     if (name === "garage") {
@@ -340,6 +500,10 @@ KK.UIManager = class UIManager {
   closeModal() {
     this.activeModal = null;
     if (KK.GarageBlueprint && KK.GarageBlueprint.unmount3D) KK.GarageBlueprint.unmount3D();
-    document.getElementById("modal-overlay").classList.add("hidden");
+    const overlay = document.getElementById("modal-overlay");
+    if (overlay) {
+      overlay.classList.add("hidden");
+      overlay.classList.remove("map-fullscreen-mode");
+    }
   }
 };

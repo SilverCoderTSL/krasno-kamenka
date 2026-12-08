@@ -1,0 +1,352 @@
+/* ============================================================================
+   css/modals.css — Modernized Sidebar Command Center [O] & Harmonized Modals
+   ============================================================================ */
+
+#modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(4, 7, 13, 0.78);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  z-index: var(--z-modal);
+  backdrop-filter: blur(8px);
+  -webkit-backdrop-filter: blur(8px);
+  animation: kkFadeIn 0.14s ease-out;
+}
+#modal-overlay.hidden {
+  display: none !important;
+}
+
+.modal-box {
+  width: min(1040px, 95vw);
+  max-height: 90vh;
+  background: rgba(11, 16, 25, 0.94);
+  border: 1px solid var(--kk-border-strong);
+  border-radius: var(--kk-radius-lg);
+  display: flex;
+  flex-direction: column;
+  overflow: hidden;
+  box-shadow: var(--kk-shadow-lg), var(--kk-specular);
+  animation: kkModalPop 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+}
+.modal-box-wide {
+  width: min(1160px, 96vw);
+}
+
+.modal-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  gap: 12px;
+  padding: 13px 18px;
+  background: rgba(8, 12, 19, 0.96);
+  border-bottom: 1px solid var(--kk-border);
+}
+.modal-header h3 {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 13.5px;
+  font-weight: 900;
+  letter-spacing: 0.9px;
+  color: var(--kk-text);
+  font-family: var(--kk-mono);
+}
+.modal-body {
+  padding: 16px 18px;
+  overflow-y: auto;
+  flex: 1;
+}
+
+/* ── Command Center [O] Sidebar Layout ────────────────────────────────────── */
+.cmd-shell {
+  display: grid;
+  grid-template-columns: 224px minmax(0, 1fr);
+  gap: 16px;
+  align-items: start;
+  min-height: 520px;
+}
+@media (max-width: 860px) {
+  .cmd-shell {
+    grid-template-columns: 1fr;
+    min-height: 0;
+  }
+}
+
+.cmd-nav {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  background: rgba(8, 12, 19, 0.72);
+  border: 1px solid var(--kk-border);
+  border-radius: 12px;
+  padding: 8px;
+  position: sticky;
+  top: 0;
+}
+@media (max-width: 860px) {
+  .cmd-nav {
+    flex-direction: row;
+    flex-wrap: wrap;
+    position: static;
+  }
+}
+.cmd-nav-group {
+  font-family: var(--kk-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  letter-spacing: 1px;
+  color: #64748b;
+  padding: 8px 10px 3px 10px;
+  text-transform: uppercase;
+}
+@media (max-width: 860px) {
+  .cmd-nav-group { display: none; }
+}
+.cmd-nav-btn {
+  display: flex;
+  align-items: center;
+  gap: 9px;
+  width: 100%;
+  padding: 9px 11px;
+  border-radius: 8px;
+  border: 1px solid transparent;
+  background: transparent;
+  color: var(--kk-text-soft);
+  font-family: var(--kk-sans);
+  font-size: 12.5px;
+  font-weight: 700;
+  text-align: left;
+  cursor: pointer;
+  transition: background 0.12s ease, border-color 0.12s ease, color 0.12s ease;
+}
+@media (max-width: 860px) {
+  .cmd-nav-btn { width: auto; flex: 1 1 auto; justify-content: center; }
+}
+.cmd-nav-btn:hover {
+  background: rgba(148, 163, 184, 0.10);
+  color: #ffffff;
+  box-shadow: none;
+}
+.cmd-nav-btn.active {
+  background: linear-gradient(90deg, rgba(245, 158, 11, 0.18), rgba(245, 158, 11, 0.05));
+  border-color: rgba(245, 158, 11, 0.45);
+  color: #fef3c7;
+}
+.cmd-nav-btn.active .kk-ic {
+  color: var(--kk-amber-bright);
+}
+.cmd-nav-badge {
+  margin-left: auto;
+  font-family: var(--kk-mono);
+  font-size: 9.5px;
+  font-weight: 800;
+  padding: 1px 6px;
+  border-radius: var(--kk-radius-pill);
+  background: rgba(148, 163, 184, 0.14);
+  color: var(--kk-muted);
+}
+
+.cmd-main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  min-width: 0;
+}
+
+/* Harmonized Cards inside Modals */
+.admin-card,
+.card {
+  background: rgba(15, 22, 34, 0.84);
+  border: 1px solid var(--kk-border);
+  border-radius: 11px;
+  padding: 13px 15px;
+  box-shadow: var(--kk-specular);
+}
+.card.selected {
+  border-color: var(--kk-cyan);
+  box-shadow: 0 0 0 1px rgba(56, 189, 248, 0.25), 0 8px 24px rgba(56, 189, 248, 0.12);
+}
+.admin-card-title {
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-size: 11px;
+  font-weight: 800;
+  color: var(--kk-cyan-bright);
+  letter-spacing: 0.8px;
+  margin-bottom: 10px;
+  font-family: var(--kk-mono);
+  text-transform: uppercase;
+}
+
+/* Controls Search & Keybind Cards */
+.kb-toolbar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  flex-wrap: wrap;
+}
+.kb-search-wrap {
+  position: relative;
+  flex: 1;
+  min-width: 220px;
+}
+.kb-search-wrap .kk-ic {
+  position: absolute;
+  left: 10px;
+  top: 50%;
+  transform: translateY(-50%);
+  color: var(--kk-muted);
+  pointer-events: none;
+}
+.kb-search-wrap input {
+  width: 100%;
+  padding: 8px 10px 8px 36px;
+  border-radius: 8px;
+  background: rgba(8, 12, 19, 0.85);
+  border: 1px solid var(--kk-border-strong);
+  color: var(--kk-text);
+  font-family: var(--kk-mono);
+  font-size: 12px;
+  outline: none;
+}
+.kb-search-wrap input:focus {
+  border-color: var(--kk-cyan);
+}
+.kb-cat-chips {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 5px;
+}
+.kb-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 5px 10px;
+  border-radius: var(--kk-radius-pill);
+  border: 1px solid var(--kk-border);
+  background: rgba(15, 23, 36, 0.72);
+  color: var(--kk-text-soft);
+  font-family: var(--kk-mono);
+  font-size: 10.5px;
+  font-weight: 700;
+  cursor: pointer;
+}
+.kb-chip:hover {
+  border-color: var(--kk-border-bright);
+  color: #ffffff;
+  box-shadow: none;
+}
+.kb-chip.active {
+  background: var(--kk-amber-soft);
+  border-color: rgba(245, 158, 11, 0.58);
+  color: #fef3c7;
+}
+.kb-chip.live-mode {
+  border-color: rgba(34, 197, 94, 0.45);
+}
+
+.kb-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 8px;
+}
+@media (max-width: 780px) {
+  .kb-grid { grid-template-columns: 1fr; }
+}
+.kb-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  padding: 9px 11px;
+  border-radius: 9px;
+  background: rgba(12, 18, 29, 0.86);
+  border: 1px solid var(--kk-border);
+}
+.kb-row-meta {
+  min-width: 0;
+}
+.kb-row-meta b {
+  display: block;
+  font-size: 12px;
+  color: var(--kk-text);
+  font-weight: 700;
+}
+.kb-row-meta span {
+  display: block;
+  font-size: 11px;
+  color: var(--kk-muted);
+  margin-top: 2px;
+  line-height: 1.3;
+}
+.kb-keys {
+  display: flex;
+  gap: 4px;
+  flex-shrink: 0;
+  flex-wrap: wrap;
+  justify-content: flex-end;
+}
+
+/* Harmonized Garage Tabs & Sub-Tabs */
+.garage-tabs,
+.sub-tabs {
+  display: flex;
+  gap: 5px;
+  margin-bottom: 12px;
+  align-items: center;
+  flex-wrap: wrap;
+  padding: 4px;
+  background: rgba(8, 12, 19, 0.72);
+  border: 1px solid var(--kk-border);
+  border-radius: 10px;
+}
+.garage-tab-btn,
+.sub-tab-btn {
+  background: transparent;
+  border: 1px solid transparent;
+  color: var(--kk-muted);
+  padding: 7px 12px;
+  border-radius: 7px;
+  cursor: pointer;
+  font-weight: 800;
+  font-size: 11.5px;
+  font-family: var(--kk-mono);
+  transition: all 0.14s ease;
+}
+.garage-tab-btn:hover,
+.sub-tab-btn:hover {
+  color: var(--kk-text);
+  background: rgba(148, 163, 184, 0.10);
+  box-shadow: none;
+}
+.garage-tab-btn.active,
+.sub-tab-btn.active {
+  background: var(--kk-amber-soft);
+  border-color: rgba(245, 158, 11, 0.52);
+  color: #fef3c7;
+}
+.garage-cash-pill {
+  margin-left: auto;
+  padding: 4px 10px;
+  border-radius: 7px;
+  background: rgba(16, 48, 32, 0.85);
+  border: 1px solid rgba(34, 197, 94, 0.45);
+  font-family: var(--kk-mono);
+  font-size: 14px;
+  font-weight: 800;
+  color: #4ade80;
+}
+
+/* Toggles Grid in Graphics Tab */
+.cmd-toggle-grid {
+  display: grid;
+  grid-template-columns: repeat(2, minmax(0, 1fr));
+  gap: 7px;
+}
+@media (max-width: 720px) {
+  .cmd-toggle-grid { grid-template-columns: 1fr; }
+}
