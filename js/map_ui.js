@@ -824,6 +824,22 @@ KK.MapController = class MapController {
       for (const tz of (KK.SMOOTH_TARMAC_ZONES || [])) {
         if (tz.waypoints && tz.waypoints.length >= 3) {
           const cyaw = Math.cos(tz.yaw || 0), syaw = Math.sin(tz.yaw || 0);
+          if (Array.isArray(tz.auxTracks)) {
+            for (const at of tz.auxTracks) {
+              if (!at || !at.waypoints || at.waypoints.length < 2) continue;
+              ctx.beginPath();
+              for (let wi = 0; wi < at.waypoints.length; wi++) {
+                const [lx, lz] = at.waypoints[wi];
+                const wx = tz.cx + lx * cyaw - lz * syaw;
+                const wz = tz.cz + lx * syaw + lz * cyaw;
+                const [tx, ty] = this._toPx(wx, wz, W, H);
+                if (wi === 0) ctx.moveTo(tx, ty); else ctx.lineTo(tx, ty);
+              }
+              if (at.closed) ctx.closePath();
+              ctx.strokeStyle = "rgba(15, 23, 42, 0.75)"; ctx.lineWidth = Math.max(3.0, Math.min(6.2, this.zoom * 1.0)); ctx.stroke();
+              ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = Math.max(1.5, Math.min(3.2, this.zoom * 0.55)); ctx.stroke();
+            }
+          }
           ctx.beginPath();
           for (let wi = 0; wi < tz.waypoints.length; wi++) {
             const [lx, lz] = tz.waypoints[wi];

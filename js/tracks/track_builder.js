@@ -88,18 +88,60 @@ Object.assign(KK.World.prototype, {
         });
       }
       tz._circuitLengthM = Math.round(totalLen);
-      this.gpCircuits.push({ zone: tz, segs, samples, startFrame });
+
+      // Build optional auxiliary tracks/links (e.g. Silverstone National, International, Historic Bridge, Stowe, NE Handling)
+      const auxCurves = [];
+      if (Array.isArray(tz.auxTracks)) {
+        for (const at of tz.auxTracks) {
+          if (!at || !at.waypoints || at.waypoints.length < 2) continue;
+          const awp = at.waypoints, an = awp.length, closed = !!at.closed;
+          const aRaw = [], aSub = 16;
+          const segCount = closed ? an : (an - 1);
+          for (let i = 0; i < segCount; i++) {
+            const p0 = closed ? awp[(i - 1 + an) % an] : awp[Math.max(0, i - 1)];
+            const p1 = awp[i];
+            const p2 = closed ? awp[(i + 1) % an] : awp[Math.min(an - 1, i + 1)];
+            const p3 = closed ? awp[(i + 2) % an] : awp[Math.min(an - 1, i + 2)];
+            const y0 = p0[2] || 0, y1 = p1[2] || 0, y2 = p2[2] || 0, y3 = p3[2] || 0;
+            for (let s = 0; s < aSub; s++) {
+              const t = s / aSub, t2 = t * t, t3 = t2 * t;
+              const x = 0.5 * ((2 * p1[0]) + (-p0[0] + p2[0]) * t + (2 * p0[0] - 5 * p1[0] + 4 * p2[0] - p3[0]) * t2 + (-p0[0] + 3 * p1[0] - 3 * p2[0] + p3[0]) * t3);
+              const z = 0.5 * ((2 * p1[1]) + (-p0[1] + p2[1]) * t + (2 * p0[1] - 5 * p1[1] + 4 * p2[1] - p3[1]) * t2 + (-p0[1] + 3 * p1[1] - 3 * p2[1] + p3[1]) * t3);
+              const dy = 0.5 * ((2 * y1) + (-y0 + y2) * t + (2 * y0 - 5 * y1 + 4 * y2 - y3) * t2 + (-y0 + 3 * y1 - 3 * y2 + y3) * t3);
+              aRaw.push([x, z, dy]);
+            }
+          }
+          if (!closed) {
+            const last = awp[an - 1];
+            aRaw.push([last[0], last[1], last[2] || 0]);
+          }
+          const aSegs = [], aWidth = at.width || 14, aPad = aWidth + 32;
+          const aLim = closed ? aRaw.length : (aRaw.length - 1);
+          for (let i = 0; i < aLim; i++) {
+            const a = aRaw[i], b = aRaw[(i + 1) % aRaw.length];
+            aSegs.push({
+              x0: a[0], z0: a[1], dy0: a[2],
+              x1: b[0], z1: b[1], dy1: b[2],
+              minX: Math.min(a[0], b[0]) - aPad, maxX: Math.max(a[0], b[0]) + aPad,
+              minZ: Math.min(a[1], b[1]) - aPad, maxZ: Math.max(a[1], b[1]) + aPad
+            });
+          }
+          auxCurves.push({ name: at.name || "Aux Track", closed, width: aWidth, samples: aRaw, segs: aSegs });
+        }
+      }
+
+      this.gpCircuits.push({ zone: tz, segs, samples, startFrame, auxCurves });
     }
   },
 
-  // Fast world-space distance check to any GP/Rally circuit centerline (used by tree/rock spawner too!)
+  // Fast world-space distance check to any GP/Rally circuit centerline (including auxiliary tracks!)
   getDistanceToAnyCircuit(gx, gz) {
     if (!KK.SMOOTH_TARMAC_ZONES) return Infinity;
     let bestD = Infinity;
     for (let i = 0; i < KK.SMOOTH_TARMAC_ZONES.length; i++) {
       const tz = KK.SMOOTH_TARMAC_ZONES[i];
       const dx = gx - tz.cx, dz = gz - tz.cz;
-      const bound = Math.max(tz.rx, tz.rz) + 150;
+      const bound = Math.max(tz.rx, tz.rz) + 180;
       if (Math.abs(dx) > bound || Math.abs(dz) > bound) continue;
       const c = Math.cos(-tz.yaw), s = Math.sin(-tz.yaw);
       const lx = dx * c - dz * s;
@@ -114,6 +156,20 @@ Object.assign(KK.World.prototype, {
             const t = l2 > 0 ? Math.max(0, Math.min(1, ((lx - sg.x0) * vx + (lz - sg.z0) * vz) / l2)) : 0;
             const d = Math.hypot(lx - (sg.x0 + vx * t), lz - (sg.z0 + vz * t)) - (tz.trackWidth * 0.5);
             if (d < bestD) bestD = d;
+          }
+          if (gp.auxCurves) {
+            for (let ai = 0; ai < gp.auxCurves.length; ai++) {
+              const ac = gp.auxCurves[ai];
+              const aHalf = ac.width * 0.5;
+              for (let si = 0; si < ac.segs.length; si++) {
+                const sg = ac.segs[si];
+                if (lx < sg.minX || lx > sg.maxX || lz < sg.minZ || lz > sg.maxZ) continue;
+                const vx = sg.x1 - sg.x0, vz = sg.z1 - sg.z0, l2 = vx * vx + vz * vz;
+                const t = l2 > 0 ? Math.max(0, Math.min(1, ((lx - sg.x0) * vx + (lz - sg.z0) * vz) / l2)) : 0;
+                const d = Math.hypot(lx - (sg.x0 + vx * t), lz - (sg.z0 + vz * t)) - aHalf;
+                if (d < bestD) bestD = d;
+              }
+            }
           }
         }
       } else {
@@ -139,6 +195,8 @@ Object.assign(KK.World.prototype, {
       let distFromTrack = 99999;
       let splineDy = 0;
       let gp = null;
+      let onAuxTrack = false;
+      let onAuxKerb = false;
 
       if (tz.isGpCircuit && this.gpCircuits) {
         gp = this.gpCircuits.find((g) => g.zone === tz);
@@ -152,6 +210,34 @@ Object.assign(KK.World.prototype, {
             if (d < distFromTrack) {
               distFromTrack = d;
               splineDy = (sg.dy0 || 0) + ((sg.dy1 || 0) - (sg.dy0 || 0)) * t;
+            }
+          }
+          if (gp.auxCurves) {
+            for (let ai = 0; ai < gp.auxCurves.length; ai++) {
+              const ac = gp.auxCurves[ai];
+              const aHalf = ac.width * 0.5;
+              for (let si = 0; si < ac.segs.length; si++) {
+                const sg = ac.segs[si];
+                if (lx < sg.minX || lx > sg.maxX || lz < sg.minZ || lz > sg.maxZ) continue;
+                const vx = sg.x1 - sg.x0, vz = sg.z1 - sg.z0, l2 = vx * vx + vz * vz;
+                const t = l2 > 0 ? Math.max(0, Math.min(1, ((lx - sg.x0) * vx + (lz - sg.z0) * vz) / l2)) : 0;
+                const d = Math.hypot(lx - (sg.x0 + vx * t), lz - (sg.z0 + vz * t));
+                if (d <= aHalf) {
+                  onAuxTrack = true;
+                  if (d < distFromTrack) {
+                    distFromTrack = d;
+                    splineDy = (sg.dy0 || 0) + ((sg.dy1 || 0) - (sg.dy0 || 0)) * t;
+                  }
+                } else if (d <= aHalf + 2.0) {
+                  onAuxKerb = true;
+                  if (d < distFromTrack) {
+                    distFromTrack = d;
+                    splineDy = (sg.dy0 || 0) + ((sg.dy1 || 0) - (sg.dy0 || 0)) * t;
+                  }
+                } else if (d < distFromTrack) {
+                  distFromTrack = d;
+                }
+              }
             }
           }
         }
@@ -182,13 +268,23 @@ Object.assign(KK.World.prototype, {
         }
       }
 
+      // Flat open WWII airfield plateau for Silverstone complex so all infields & aux circuits are smoothly level!
+      let airfieldBlend = 0;
+      if (tz.isAirfieldComplex) {
+        const airR = Math.hypot(lx / (tz.rx * 1.02), lz / (tz.rz * 1.02));
+        if (airR < 1.18) {
+          const uAir = airR <= 1.0 ? 1.0 : Math.max(0, 1.0 - (airR - 1.0) / 0.18);
+          airfieldBlend = uAir * uAir * (3 - 2 * uAir);
+        }
+      }
+
       const pr = tz.paddockRect || null;
       const onSkidpad = pr
         ? (lx > pr.minX && lx < pr.maxX && lz > pr.minZ && lz < pr.maxZ)
         : (!tz.isGpCircuit && Math.abs(lx) < 95 && Math.abs(lz) < 65);
       const onAccess = !tz.isGpCircuit && (lx >= 0 && lx <= tz.rx + 18 && Math.abs(lz) <= 9.5);
-      const onTrack = distFromTrack <= halfTrack;
-      const onKerb = !onTrack && distFromTrack <= (halfTrack + 2.2);
+      const onTrack = distFromTrack <= halfTrack || onAuxTrack;
+      const onKerb = !onTrack && (distFromTrack <= (halfTrack + 2.2) || onAuxKerb);
 
       // Tighter shoulder corridor on Nordschleife & Tropika Rally so surrounding hills & valleys stay dramatic!
       const isHillyCircuit = !!(tz.isNordschleife || tz.isRallyTrack);
@@ -196,11 +292,11 @@ Object.assign(KK.World.prototype, {
       const gpBlendOuter = tz.isGpCircuit ? (halfTrack + (isHillyCircuit ? 52.0 : 118.0)) : (halfTrack + 36.0);
       const prBlend = pr ? (pr.blend || 80) : 0;
       const inPaddockSkirt = !!(pr && lx > pr.minX - prBlend && lx < pr.maxX + prBlend && lz > pr.minZ - prBlend && lz < pr.maxZ + prBlend);
-      const onShoulder = distFromTrack <= gpBlendOuter || inPaddockSkirt || startApronBlend > 0.001 || (!tz.isGpCircuit && Math.abs(lx) < 135 && Math.abs(lz) < 105);
+      const onShoulder = distFromTrack <= gpBlendOuter || inPaddockSkirt || startApronBlend > 0.001 || airfieldBlend > 0.001 || (!tz.isGpCircuit && Math.abs(lx) < 135 && Math.abs(lz) < 105);
 
       if (onTrack || onKerb || onSkidpad || onAccess || onShoulder) {
         let blend = 0;
-        if (onTrack || onKerb || onSkidpad || onAccess || onStartComplex || distFromTrack <= gpFlatApron) blend = 1.0;
+        if (onTrack || onKerb || onSkidpad || onAccess || onStartComplex || distFromTrack <= gpFlatApron || airfieldBlend >= 0.999) blend = 1.0;
         else {
           const dTrack = Math.max(0, distFromTrack - gpFlatApron);
           const uT = Math.max(0, 1.0 - dTrack / Math.max(1.0, gpBlendOuter - gpFlatApron));
@@ -214,9 +310,9 @@ Object.assign(KK.World.prototype, {
             uS = Math.max(0, 1.0 - dSkid / 40.0);
           }
           const u = Math.max(uT, uS);
-          blend = Math.max(u * u * (3 - 2 * u), startApronBlend);
+          blend = Math.max(u * u * (3 - 2 * u), startApronBlend, airfieldBlend);
         }
-        let effectiveDy = (onSkidpad || inPaddockSkirt) ? 0 : splineDy;
+        let effectiveDy = (onSkidpad || inPaddockSkirt || tz.isAirfieldComplex) ? 0 : splineDy;
         if (startApronBlend > 0.001 && !onTrack && !onKerb) {
           effectiveDy = effectiveDy * (1 - startApronBlend) + startComplexDy * startApronBlend;
         }
@@ -609,6 +705,113 @@ Object.assign(KK.World.prototype, {
           const kMesh = new THREE.Mesh(kGeo, matRaceKerb);
           kMesh.frustumCulled = false;
           tGrp.add(kMesh);
+
+          // Auxiliary Silverstone tracks/links (National, International, Historic Bridge, Stowe Inner, NE Handling, Pit Lane)
+          if (gp.auxCurves && gp.auxCurves.length > 0) {
+            const matAuxRoad = new THREE.MeshLambertMaterial({
+              map: raceTex,
+              color: 0xd0d6de,
+              side: THREE.DoubleSide,
+              polygonOffset: true,
+              polygonOffsetFactor: -5,
+              polygonOffsetUnits: -5
+            });
+            const matAuxKerb = new THREE.MeshLambertMaterial({
+              map: kerbTex,
+              side: THREE.DoubleSide,
+              polygonOffset: true,
+              polygonOffsetFactor: -6,
+              polygonOffsetUnits: -6
+            });
+            const aPos = [], aUv = [], aIdx = [];
+            const akPos = [], akUv = [], akIdx = [];
+            for (const ac of gp.auxCurves) {
+              const AS = ac.samples;
+              const AN = AS.length;
+              if (AN < 2) continue;
+              const aHalf = ac.width * 0.5;
+              const aKerbW = 1.6;
+              const aNormX = new Float32Array(AN), aNormZ = new Float32Array(AN);
+              for (let i = 0; i < AN; i++) {
+                const p0 = ac.closed ? AS[(i - 1 + AN) % AN] : AS[Math.max(0, i - 1)];
+                const p2 = ac.closed ? AS[(i + 1) % AN] : AS[Math.min(AN - 1, i + 1)];
+                const dx = p2[0] - p0[0], dz = p2[1] - p0[1];
+                const l = Math.hypot(dx, dz) || 1;
+                aNormX[i] = -dz / l;
+                aNormZ[i] = dx / l;
+              }
+              let aCum = 0;
+              const segLim = ac.closed ? AN : (AN - 1);
+              for (let i = 0; i < segLim; i++) {
+                const j = (i + 1) % AN;
+                const p0 = AS[i], p1 = AS[j];
+                const dy0 = tz.isAirfieldComplex ? 0 : (p0[2] || 0);
+                const dy1 = tz.isAirfieldComplex ? 0 : (p1[2] || 0);
+                const segL = Math.hypot(p1[0] - p0[0], p1[1] - p0[1], dy1 - dy0);
+                const v0 = aCum / 14.0, v1 = (aCum + segL) / 14.0;
+                const kv0 = aCum / 4.5, kv1 = (aCum + segL) / 4.5;
+                aCum += segL;
+
+                const l0x = p0[0] - aNormX[i] * aHalf, l0z = p0[1] - aNormZ[i] * aHalf;
+                const r0x = p0[0] + aNormX[i] * aHalf, r0z = p0[1] + aNormZ[i] * aHalf;
+                const l1x = p1[0] - aNormX[j] * aHalf, l1z = p1[1] - aNormZ[j] * aHalf;
+                const r1x = p1[0] + aNormX[j] * aHalf, r1z = p1[1] + aNormZ[j] * aHalf;
+
+                pushRaceQuad(
+                  aPos, aUv, aIdx,
+                  l0x, dy0 + 0.068, l0z,
+                  r0x, dy0 + 0.068, r0z,
+                  l1x, dy1 + 0.068, l1z,
+                  r1x, dy1 + 0.068, r1z,
+                  v0, v1
+                );
+
+                // Add kerbs on closed standalone circuits (Stowe, NE Handling) and mid-sections of link roads
+                if (ac.closed || (i >= 2 && i < segLim - 2)) {
+                  const kl0x = p0[0] - aNormX[i] * (aHalf + aKerbW), kl0z = p0[1] - aNormZ[i] * (aHalf + aKerbW);
+                  const kl1x = p1[0] - aNormX[j] * (aHalf + aKerbW), kl1z = p1[1] - aNormZ[j] * (aHalf + aKerbW);
+                  pushRaceQuad(
+                    akPos, akUv, akIdx,
+                    kl0x, dy0 + 0.125, kl0z,
+                    l0x,  dy0 + 0.075, l0z,
+                    kl1x, dy1 + 0.125, kl1z,
+                    l1x,  dy1 + 0.075, l1z,
+                    kv0, kv1
+                  );
+                  const kr0x = p0[0] + aNormX[i] * (aHalf + aKerbW), kr0z = p0[1] + aNormZ[i] * (aHalf + aKerbW);
+                  const kr1x = p1[0] + aNormX[j] * (aHalf + aKerbW), kr1z = p1[1] + aNormZ[j] * (aHalf + aKerbW);
+                  pushRaceQuad(
+                    akPos, akUv, akIdx,
+                    r0x,  dy0 + 0.075, r0z,
+                    kr0x, dy0 + 0.125, kr0z,
+                    r1x,  dy1 + 0.075, r1z,
+                    kr1x, dy1 + 0.125, kr1z,
+                    kv0, kv1
+                  );
+                }
+              }
+            }
+            if (aPos.length > 0) {
+              const aGeo = new THREE.BufferGeometry();
+              aGeo.setAttribute("position", new THREE.Float32BufferAttribute(aPos, 3));
+              aGeo.setAttribute("uv", new THREE.Float32BufferAttribute(aUv, 2));
+              aGeo.setIndex(aIdx);
+              aGeo.computeVertexNormals();
+              const aMesh = new THREE.Mesh(aGeo, matAuxRoad);
+              aMesh.frustumCulled = false;
+              tGrp.add(aMesh);
+            }
+            if (akPos.length > 0) {
+              const akGeo = new THREE.BufferGeometry();
+              akGeo.setAttribute("position", new THREE.Float32BufferAttribute(akPos, 3));
+              akGeo.setAttribute("uv", new THREE.Float32BufferAttribute(akUv, 2));
+              akGeo.setIndex(akIdx);
+              akGeo.computeVertexNormals();
+              const akMesh = new THREE.Mesh(akGeo, matAuxKerb);
+              akMesh.frustumCulled = false;
+              tGrp.add(akMesh);
+            }
+          }
         }
 
         // 1. ILLUMINATED START/FINISH GANTRY ALIGNED TO EXACT SPLINE CENTERLINE & LEVEL START APRON!
@@ -1018,33 +1221,54 @@ Object.assign(KK.World.prototype, {
             const utx = tx / tl, utz = tzV / tl;
             const nx = -utz, nz = utx;
 
-            if (Math.abs(cross) > 0.045) {
+            const isNearAuxCurve = (px, pz, clearance = 14.0) => {
+              if (!gp || !gp.auxCurves) return false;
+              for (let ai = 0; ai < gp.auxCurves.length; ai++) {
+                const ac = gp.auxCurves[ai];
+                const lim = ac.width * 0.5 + clearance;
+                for (let si = 0; si < ac.segs.length; si++) {
+                  const sg = ac.segs[si];
+                  if (px < sg.minX - clearance || px > sg.maxX + clearance || pz < sg.minZ - clearance || pz > sg.maxZ + clearance) continue;
+                  const vx = sg.x1 - sg.x0, vz = sg.z1 - sg.z0, l2 = vx * vx + vz * vz;
+                  const t = l2 > 0 ? Math.max(0, Math.min(1, ((px - sg.x0) * vx + (pz - sg.z0) * vz) / l2)) : 0;
+                  if (Math.hypot(px - (sg.x0 + vx * t), pz - (sg.z0 + vz * t)) < lim) return true;
+                }
+              }
+              return false;
+            };
+
+            if (Math.abs(cross) > (tz.isAirfieldComplex ? 0.065 : 0.045)) {
               const outSign = cross > 0 ? -1 : 1;
-              const off = halfT + 5.6;
-              for (let sub = -1; sub <= 1; sub++) {
-                const bx = pCur[0] + nx * outSign * off + utx * sub * 2.1;
-                const bz = pCur[1] + nz * outSign * off + utz * sub * 2.1;
-                const bRelY = relYAt(bx, bz);
-                _td.position.set(bx, bRelY + 0.72, bz);
-                _td.rotation.set(0, 0, 0);
-                _td.scale.set(1, 1, 1);
-                _td.updateMatrix();
-                if (((i * 3 + sub) & 1) === 0) redTireMats.push(_td.matrix.clone());
-                else whtTireMats.push(_td.matrix.clone());
-                if (sub === 0) {
-                  const [wtbX, wtbZ] = toWorld(bx, bz);
-                  this.buildingColliders.push({
-                    minX: wtbX - 1.5, maxX: wtbX + 1.5,
-                    minZ: wtbZ - 1.5, maxZ: wtbZ + 1.5,
-                    yMin: baseH + bRelY - 1.5, yMax: baseH + bRelY + 2.4,
-                    label: "GP Tire Barrier"
-                  });
+              const off = halfT + (tz.isAirfieldComplex ? 14.0 : 5.6);
+              const testBx = pCur[0] + nx * outSign * off;
+              const testBz = pCur[1] + nz * outSign * off;
+              if (!isNearAuxCurve(testBx, testBz, 10.0)) {
+                for (let sub = -1; sub <= 1; sub++) {
+                  const bx = testBx + utx * sub * 2.1;
+                  const bz = testBz + utz * sub * 2.1;
+                  const bRelY = relYAt(bx, bz);
+                  _td.position.set(bx, bRelY + 0.72, bz);
+                  _td.rotation.set(0, 0, 0);
+                  _td.scale.set(1, 1, 1);
+                  _td.updateMatrix();
+                  if (((i * 3 + sub) & 1) === 0) redTireMats.push(_td.matrix.clone());
+                  else whtTireMats.push(_td.matrix.clone());
+                  if (sub === 0) {
+                    const [wtbX, wtbZ] = toWorld(bx, bz);
+                    this.buildingColliders.push({
+                      minX: wtbX - 1.5, maxX: wtbX + 1.5,
+                      minZ: wtbZ - 1.5, maxZ: wtbZ + 1.5,
+                      yMin: baseH + bRelY - 1.5, yMax: baseH + bRelY + 2.4,
+                      label: "GP Tire Barrier"
+                    });
+                  }
                 }
               }
             }
 
             // Trackside trees strictly outside track + kerbs + runoff + start complex!
-            if (i % 5 === 0) {
+            // Skip interior trees on open WWII airfield complexes (like Silverstone) so sightlines stay wide open!
+            if (i % 5 === 0 && !tz.isAirfieldComplex) {
               for (const side of [-1, 1]) {
                 const trOff = halfT + (tz.isRallyTrack ? 18 : 28) + (i % 4) * 5;
                 const trx = pCur[0] + nx * side * trOff;
@@ -1068,9 +1292,9 @@ Object.assign(KK.World.prototype, {
 
             // Grounded sponsor boards with steel support legs extending -1.5m into terrain
             if (i % 24 === 6) {
-              const sOff = halfT + 8.5;
+              const sOff = halfT + (tz.isAirfieldComplex ? 14.5 : 8.5);
               const sx = pCur[0] + nx * sOff, sz = pCur[1] + nz * sOff;
-              if (!inStartComplexZone(sx, sz)) {
+              if (!inStartComplexZone(sx, sz) && !isNearAuxCurve(sx, sz, 10.0)) {
                 const sbGrp = new THREE.Group();
                 sbGrp.position.set(sx, relYAt(sx, sz), sz);
                 sbGrp.rotation.y = Math.atan2(utx, utz) + Math.PI * 0.5;

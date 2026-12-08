@@ -1303,7 +1303,14 @@ Object.assign(KK.World.prototype, {
         || (KK.ZOLOTOY_AIRPORT && Math.abs(gx - KK.ZOLOTOY_AIRPORT.cx) < (KK.ZOLOTOY_AIRPORT.halfX + 30) && Math.abs(gz - KK.ZOLOTOY_AIRPORT.cz) < (KK.ZOLOTOY_AIRPORT.halfZ + 30));
       if (inZCity) continue;
       const aChk = this.getAirstripInfo(gx, gz);
-      if ((this.getDistanceToAnyCircuit && this.getDistanceToAnyCircuit(gx, gz) < 10) || info.roadDist < 12 || info.waterDepth > 0.1 || info.height > 290 || info.surface === "race_tarmac" || info.surface === "kerb" || info.surface === "tarmac_line" || info.surface === "pavement" || info.surface === "sidewalk" || (aChk && aChk.blend > 0.1)) continue;
+      let inAirfieldTrack = false;
+      if (KK.SMOOTH_TARMAC_ZONES) {
+        for (let zi = 0; zi < KK.SMOOTH_TARMAC_ZONES.length; zi++) {
+          const tz = KK.SMOOTH_TARMAC_ZONES[zi];
+          if (tz && tz.isAirfieldComplex && Math.hypot((gx - tz.cx) / (tz.rx * 1.05), (gz - tz.cz) / (tz.rz * 1.05)) < 1.0) { inAirfieldTrack = true; break; }
+        }
+      }
+      if (inAirfieldTrack || (this.getDistanceToAnyCircuit && this.getDistanceToAnyCircuit(gx, gz) < 10) || info.roadDist < 12 || info.waterDepth > 0.1 || info.height > 290 || info.surface === "race_tarmac" || info.surface === "kerb" || info.surface === "tarmac_line" || info.surface === "pavement" || info.surface === "sidewalk" || (aChk && aChk.blend > 0.1)) continue;
       if (this.getMegaBridgeInfo(gx, gz)) continue;
       if (this._getRiverFordInfoInto(gx, gz, this._fordOut).blend > 0.08) continue;
 
@@ -1554,7 +1561,14 @@ Object.assign(KK.World.prototype, {
       const rz = (this.hash2(cx * 61, cz * 71 + r) - 0.5) * (size - 12);
       const gx = startX + size * 0.5 + rx, gz = startZ + size * 0.5 + rz;
       const info = this.getTerrainInfo(gx, gz, false);
-      if ((this.getDistanceToAnyCircuit && this.getDistanceToAnyCircuit(gx, gz) < 8) || info.roadDist < 8.5 || info.surface === "gravel" || info.surface === "race_tarmac" || info.surface === "tarmac_line" || info.surface === "kerb" || info.surface === "pavement" || info.surface === "sidewalk") continue;
+      let inAirfieldRock = false;
+      if (KK.SMOOTH_TARMAC_ZONES) {
+        for (let zi = 0; zi < KK.SMOOTH_TARMAC_ZONES.length; zi++) {
+          const tz = KK.SMOOTH_TARMAC_ZONES[zi];
+          if (tz && tz.isAirfieldComplex && Math.hypot((gx - tz.cx) / (tz.rx * 1.05), (gz - tz.cz) / (tz.rz * 1.05)) < 1.0) { inAirfieldRock = true; break; }
+        }
+      }
+      if (inAirfieldRock || (this.getDistanceToAnyCircuit && this.getDistanceToAnyCircuit(gx, gz) < 8) || info.roadDist < 8.5 || info.surface === "gravel" || info.surface === "race_tarmac" || info.surface === "tarmac_line" || info.surface === "kerb" || info.surface === "pavement" || info.surface === "sidewalk") continue;
       if (KK.ZOLOTOY_CITY && Math.abs(gx - KK.ZOLOTOY_CITY.cx) < (KK.ZOLOTOY_CITY.halfSpan + 28) && Math.abs(gz - KK.ZOLOTOY_CITY.cz) < (KK.ZOLOTOY_CITY.halfSpan + 28)) continue;
       if (KK.ZOLOTOY_AIRPORT && Math.abs(gx - KK.ZOLOTOY_AIRPORT.cx) < (KK.ZOLOTOY_AIRPORT.halfX + 25) && Math.abs(gz - KK.ZOLOTOY_AIRPORT.cz) < (KK.ZOLOTOY_AIRPORT.halfZ + 25)) continue;
       if (this.getMegaBridgeInfo(gx, gz)) continue;
