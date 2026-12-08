@@ -1,0 +1,1260 @@
+// ============================================================================
+// js/vehicles/planes/plane_combat.js — Aircraft Weapons, Radar Lock-On, Guided Missiles, Cannons, Flares & Damage Model
+// ============================================================================
+window.KK = window.KK || {};
+
+Object.assign(KK.PlaneManager.prototype, {
+  cycleMissileMode(plane, ui, audio, forceMode = null) {
+    if (!plane || !plane.spec.military) return;
+    const modes = ["AUTO", "AAM", "AGM"];
+    plane.missileMode = (forceMode && modes.includes(forceMode))
+      ? forceMode
+      : modes[(modes.indexOf(plane.missileMode || "AUTO") + 1) % modes.length];
+    if (audio && audio.playThermalClick) audio.playThermalClick();
+    if (ui) ui.toast(`🎯 Missile Mode: ${plane.missileMode} (AAM: ${plane.ammoAAM} • AGM: ${plane.ammoAGM})`);
+  },
+
+  // v21.0 MOUSE-WHEEL / KEY WEAPON CYCLER (GUNS <-> AAM <-> AGM) + UNIFIED FIRE!
+  cycleWeaponMode(plane, dir = 1, ui = null, audio = null, forceMode = null) {
+    if (!plane || !plane.spec.military) return;
+    const modes = ["CANNON", "AAM", "AGM"];
+    if (forceMode && modes.includes(forceMode)) {
+      plane.weaponMode = forceMode;
+    } else {
+      const curIdx = Math.max(0, modes.indexOf(plane.weaponMode || "CANNON"));
+      plane.weaponMode = modes[(curIdx + (dir >= 0 ? 1 : -1) + modes.length) % modes.length];
+    }
+    if (plane.weaponMode === "AAM" || plane.weaponMode === "AGM") {
+      plane.missileMode = plane.weaponMode;
+    }
+    if (audio && audio.playThermalClick) audio.playThermalClick();
+    if (ui) {
+      const lbl = plane.weaponMode === "CANNON"
+        ? `🔫 GUNS: ${plane.spec.cannonName || "Autocannon"} (${plane.ammoCannon} rds)`
+        : (plane.weaponMode === "AAM"
+          ? `🚀 AAM: ${plane.spec.aamName || "AAM"} (${plane.ammoAAM || 0} left)`
+          : `🎯 AGM: ${plane.spec.agmName || "AGM"} (${plane.ammoAGM || 0} left)`);
+      ui.toast(`SELECTED WEAPON → ${lbl}`);
+    }
+  },
+
+  fireSelectedWeapon(plane, game) {
+    if (!plane || !plane.spec.military) return;
+    const wm = plane.weaponMode || "CANNON";
+    if (wm === "CANNON") {
+      this.fireCannon(plane, game);
+    } else {
+      plane.missileMode = wm;
+      this.fireOrdnance(plane, game);
+    }
+  },
+
+  // EPIC 5-FLARE CASCADING SALVO WITH THICK SMOKE TRAILS!
+  deployFlares(plane, game) {
+    if (!plane) return;
+    if (!plane.spec.military || plane.spec.flaresMax <= 0) {
+      if (game && game.ui) game.ui.toast("Civilian aircraft have no countermeasure flares — use [,] for Aerobatic Smoke!", true);
+      return;
+    }
+    if (plane.flareCd > 0) return;
+    if (plane.flares <= 0) {
+      if (game && game.ui) game.ui.toast("Countermeasure flares empty! Rearm at any Airstrip Hangar.", true);
+      return;
+    }
+    const count = Math.min(10, plane.flares);
+    plane.flareSalvoLeft = count;
+    plane.flareSalvoTimer = 0;
+    plane.flareCd = 1.05;
+    if (game && game.progression) game.progression.unlock("flare_show");
+    if (game && game.ui) game.ui.toast(`🎇 ${count}-FLARE SALVO [B] DEPLOYED! (${Math.max(0, plane.flares - count)} left)`);
+  },
+
+  _ejectSingleFlare(plane, sideSign, game) {
+    plane.flares = Math.max(0, plane.flares - 1);
+    if (game && game.audio && game.audio.playFlarePop) game.audio.playFlarePop();
+    this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat);
+    this._tmpRight.set(1, 0, 0).applyQuaternion(plane.quat);
+    this._tmpUp.set(0, 1, 0).applyQuaternion(plane.quat);
+
+    const pa = this._getSharedProjectileAssets();
+    const grp = new THREE.Group();
+    const core = new THREE.Mesh(pa.flareCoreGeo, pa.flareCoreMat);
+    const halo = new THREE.Mesh(pa.flareHaloGeo, pa.flareHaloMat);
+    grp.add(core); grp.add(halo);
+
+    const gx = plane.gx - this._tmpFwd.x * 4.5 + this._tmpRight.x * sideSign * 1.6 - this._tmpUp.x * 0.9;
+    const gy = plane.gy - this._tmpFwd.y * 4.5 + this._tmpRight.y * sideSign * 1.6 - this._tmpUp.y * 0.9;
+    const gz = plane.gz - this._tmpFwd.z * 4.5 + this._tmpRight.z * sideSign * 1.6 - this._tmpUp.z * 0.9;
+    this.world.toLocal(gx, gy, gz, grp.position);
+    this.scene.add(grp);
+
+    const kickOut = 18 + Math.random() * 9;
+    const kickDn  = 11 + Math.random() * 5;
+    const vx = plane.vx * 0.52 + this._tmpRight.x * sideSign * kickOut - this._tmpUp.x * kickDn;
+    const vy = plane.vy * 0.42 + this._tmpRight.y * sideSign * kickOut - this._tmpUp.y * kickDn;
+    const vz = plane.vz * 0.52 + this._tmpRight.z * sideSign * kickOut - this._tmpUp.z * kickDn;
+    this.activeFlares.push({ mesh: grp, gx, gy, gz, vx, vy, vz, life: 4.4, smokeCd: 0 });
+    if (game && game.network && game.network.send) {
+      game.network.send({ type: "plane_flare", x: +gx.toFixed(1), y: +gy.toFixed(1), z: +gz.toFixed(1), vx: +vx.toFixed(1), vy: +vy.toFixed(1), vz: +vz.toFixed(1) });
+    }
+  },
+
+  spawnRemoteFlare(msg, game) {
+    const pa = this._getSharedProjectileAssets();
+    const grp = new THREE.Group();
+    const core = new THREE.Mesh(pa.flareCoreGeo, pa.flareCoreMat);
+    const halo = new THREE.Mesh(pa.flareHaloGeo, pa.flareHaloMat);
+    grp.add(core); grp.add(halo);
+    const gx = msg.x || 0, gy = msg.y || 20, gz = msg.z || 0;
+    this.world.toLocal(gx, gy, gz, grp.position);
+    this.scene.add(grp);
+    this.activeFlares.push({ mesh: grp, gx, gy, gz, vx: msg.vx || 0, vy: msg.vy || -8, vz: msg.vz || 0, life: 4.4, smokeCd: 0 });
+    if (game && game.audio && game.audio.playFlarePop) {
+      const lp = this.activePlane ? this.activePlane : (game.vehicle ? { gx: game.vehicle.pos.x, gz: game.vehicle.pos.z } : null);
+      if (lp && Math.hypot(gx - lp.gx, gz - lp.gz) < 900) game.audio.playFlarePop();
+    }
+  },
+
+  spawnRemoteCrash(msg, game) {
+    const cx = msg.x || 0, cy = msg.y || 0, cz = msg.z || 0;
+    this._spawnPlaneExplosionDebris(cx, cy, cz, 0, 0, 0, "#47515c", "#262d36", game);
+        if (game && game.particles) {
+      game.particles.emitCrashBurst(cx, cy + 1.5, cz, 7.5, "rock", game.weather ? game.weather.weather : "clear");
+      for (let k = 0; k < 22; k++) {
+        const ang = Math.random() * Math.PI * 2, spd = 8 + Math.random() * 32, isFire = k < 14;
+        game.particles.emitRGB(cx, cy + 2, cz, Math.cos(ang) * spd, 8 + Math.random() * 24, Math.sin(ang) * spd, isFire ? 1.0 : 0.14, isFire ? 0.45 : 0.14, isFire ? 0.08 : 0.16, 4.0, isFire ? -5.0 : 1.8, 3.0);
+      }
+    }
+    if (game && game.audio && game.audio.playArtilleryExplosion) {
+      const lp = this.activePlane ? this.activePlane : (game.vehicle ? { gx: game.vehicle.pos.x, gz: game.vehicle.pos.z } : null);
+      const d = lp ? Math.hypot(cx - lp.gx, cz - lp.gz) : 500;
+      if (d < 2400) game.audio.playArtilleryExplosion(Math.max(0.2, 1.2 - d / 2400));
+    }
+    if (game && game.ui) game.ui.toast(`💥 ${msg.callsign || "A pilot"} crashed their aircraft in a fireball!`);
+  },
+
+  // ==========================================================================
+  // DESTRUCTIVE CRASH EXPLOSION -> MASSIVE FIREBALL + STRANDED ON FOOT!
+  // ==========================================================================
+  // v21.0 HUGE MULTI-LAYER FIREBALL + PHYSICAL 3D FLYING WING, ENGINE, TAIL & FUSELAGE DEBRIS!
+  _spawnPlaneExplosionDebris(cx, cy, cz, baseVx = 0, baseVy = 0, baseVz = 0, bodyHex = "#47515c", accHex = "#262d36", game = null) {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+
+    const fbGrp = new THREE.Group();
+    const coreM = new THREE.Mesh(
+      new THREE.SphereGeometry(2.6, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.96, depthWrite: false })
+    );
+    const midM = new THREE.Mesh(
+      new THREE.SphereGeometry(4.4, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xff6a00, transparent: true, opacity: 0.84, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const outM = new THREE.Mesh(
+      new THREE.SphereGeometry(6.2, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xd62828, transparent: true, opacity: 0.52, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    const ringM = new THREE.Mesh(
+      new THREE.RingGeometry(2.2, 4.6, 28),
+      new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    ringM.rotation.x = -Math.PI * 0.5;
+    fbGrp.add(coreM, midM, outM, ringM);
+    this.world.toLocal(cx, cy + 1.2, cz, fbGrp.position);
+    this.scene.add(fbGrp);
+    this.activeFireballs.push({ grp: fbGrp, coreM, midM, outM, ringM, gx: cx, gy: cy + 1.2, gz: cz, age: 0, maxAge: 2.1 });
+
+    const pa = this._getSharedProjectileAssets();
+    const dg = pa.debrisGeos;
+    const matBodyD = pa.debrisMatBody, matAccD = pa.debrisMatAcc, matChar = pa.debrisMatChar, matEngD = pa.debrisMatEng;
+    const pieceDefs = [
+      { geo: dg[0], mat: matBodyD, speed: 34, up: 22, flaming: true },
+      { geo: dg[1], mat: matBodyD, speed: 32, up: 25, flaming: true },
+      { geo: dg[2], mat: matEngD,  speed: 40, up: 28, flaming: true },
+      { geo: dg[2], mat: matEngD,  speed: 38, up: 24, flaming: true },
+      { geo: dg[3], mat: matAccD,  speed: 30, up: 27, flaming: true },
+      { geo: dg[4], mat: matBodyD, speed: 36, up: 19, flaming: true },
+      { geo: dg[5], mat: matChar,  speed: 24, up: 20, flaming: true },
+      { geo: dg[6], mat: matChar,  speed: 28, up: 23, flaming: false },
+      { geo: dg[7], mat: matAccD,  speed: 42, up: 30, flaming: false },
+      { geo: dg[7], mat: matBodyD, speed: 39, up: 26, flaming: false },
+      { geo: dg[8], mat: matChar,  speed: 45, up: 32, flaming: true },
+      { geo: dg[9], mat: matChar,  speed: 31, up: 18, flaming: false }
+    ];
+
+    for (let i = 0; i < pieceDefs.length; i++) {
+      const pd = pieceDefs[i];
+      const m = new THREE.Mesh(pd.geo, pd.mat);
+      const ang = (i / pieceDefs.length) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = pd.speed * (0.75 + Math.random() * 0.55);
+      const gx = cx + Math.cos(ang) * 2.2;
+      const gy = Math.max(seaL + 0.8, cy + 1.5 + Math.random() * 2.0);
+      const gz = cz + Math.sin(ang) * 2.2;
+      this.world.toLocal(gx, gy, gz, m.position);
+      this.scene.add(m);
+      this.activeDebris.push({
+        mesh: m, gx, gy, gz,
+        vx: baseVx * 0.28 + Math.cos(ang) * spd,
+        vy: Math.max(10, baseVy * 0.2 + pd.up * (0.75 + Math.random() * 0.55)),
+        vz: baseVz * 0.28 + Math.sin(ang) * spd,
+        rx: (Math.random() - 0.5) * 11,
+        ry: (Math.random() - 0.5) * 11,
+        rz: (Math.random() - 0.5) * 11,
+        flaming: pd.flaming,
+        trailCd: 0,
+        life: 6.5 + Math.random() * 3.0
+      });
+    }
+
+    if (game && game.particles) {
+      game.particles.emitCrashBurst(cx, cy + 1.8, cz, 9.5, "rock", game.weather ? game.weather.weather : "clear");
+      for (let k = 0; k < 44; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 6 + Math.random() * 44;
+        const isFire = k < 26;
+        game.particles.emitRGB(
+          cx + (Math.random() - 0.5) * 7, cy + 1.8 + Math.random() * 5, cz + (Math.random() - 0.5) * 7,
+          Math.cos(ang) * spd, 10 + Math.random() * 34, Math.sin(ang) * spd,
+          isFire ? 1.0 : 0.12, isFire ? (0.30 + Math.random() * 0.50) : 0.12, isFire ? 0.05 : 0.14,
+          isFire ? (4.0 + Math.random() * 3.5) : (5.5 + Math.random() * 4.0),
+          isFire ? -5.5 : 2.2, isFire ? 3.0 : 4.8
+        );
+      }
+    }
+  },
+
+  _crashPlane(plane, reason, game) {
+    if (!plane) return;
+    const cx = plane.gx, cy = plane.gy, cz = plane.gz;
+    const name = plane.spec ? plane.spec.name : "Aircraft";
+
+    this._spawnPlaneExplosionDebris(
+      cx, cy, cz, plane.vx || 0, plane.vy || 0, plane.vz || 0,
+      (plane.spec && plane.spec.bodyColor) || "#47515c",
+      (plane.spec && plane.spec.accentColor) || "#262d36",
+      game
+    );
+    if (game && game.audio && game.audio.playArtilleryExplosion) {
+      game.audio.playArtilleryExplosion(1.35);
+    }
+    if (game) game.cameraShake = Math.max(game.cameraShake || 0, 1.5);
+    if (this.world && this.world.addCrater) this.world.addCrater(cx, cz, 8.5, 2.2);
+    if (game && game.network && game.network.send) {
+      game.network.send({ type: "plane_crash", x: +cx.toFixed(1), y: +cy.toFixed(1), z: +cz.toFixed(1), callsign: game.network.callsign || "PILOT" });
+    }
+
+    // Destroy the aircraft mesh & remove from world (must re-summon at an Airstrip Hangar!)
+    this.scene.remove(plane.mesh);
+    this._disposePlaneMesh(plane.mesh);
+    const idx = this.spawnedPlanes.indexOf(plane);
+    if (idx >= 0) this.spawnedPlanes.splice(idx, 1);
+    if (this.lastPlane === plane) {
+      this.lastPlane = this.spawnedPlanes.length > 0 ? this.spawnedPlanes[this.spawnedPlanes.length - 1] : null;
+    }
+
+    if (this.activePlane === plane) {
+      this.activePlane = null;
+      if (this.waterWake) this.waterWake.grp.visible = false;
+      if (this.groundDust) this.groundDust.grp.visible = false;
+      if (game) {
+        game._planeCannonHeld = false;
+        if (game.audio && game.audio.updatePlaneEngine) game.audio.updatePlaneEngine(null, 0, 0.016);
+        const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+        const ex = cx + 12.0, ez = cz + 12.0;
+        const gy = Math.max(seaL, this.world.getTerrainInfo(ex, ez, false).height);
+        game.onFoot = true;
+        game.playerFoot.x = ex;
+        game.playerFoot.z = ez;
+        game.playerFoot.y = gy;
+        if (game.localAvatar) {
+          game.localAvatar.visible = true;
+          this.world.toLocal(ex, gy, ez, game.localAvatar.position);
+        }
+        if (game.ui) {
+          game.ui.toast(`💥 ${name.toUpperCase()} CRASHED (${reason})! Massive fireball — you crawled out stranded in the wilderness!`, true);
+        }
+      }
+    }
+  },
+
+  // ==========================================================================
+  // TRACKING RADAR, [SHIFT] TARGET CYCLING & 3D-TO-2D HUD LOCK BOX + LEAD PIPPER
+  // Includes Remote Planes, Oblast Patrol Jets, Ground Vehicles, Cryptids & SAVANNA MECHAS!
+  // ==========================================================================
+  isBearingInBlindspot(relDeg, blindspots) {
+    if (!blindspots || !blindspots.length) return false;
+    const d = ((relDeg % 360) + 360) % 360;
+    for (let i = 0; i < blindspots.length; i++) {
+      const a = blindspots[i][0], b = blindspots[i][1];
+      if (a <= b) { if (d >= a && d <= b) return true; }
+      else { if (d >= a || d <= b) return true; }
+    }
+    return false;
+  },
+
+  _collectRadarTargets(game, originX, originY, originZ, maxRange, airOnly = false, headRad = null, blindspots = null) {
+    const out = this.radarTargets;
+    out.length = 0;
+
+    const passSector = (tx, tz) => {
+      if (headRad === null || !blindspots || !blindspots.length) return true;
+      const worldAng = Math.atan2(tx - originX, tz - originZ);
+      const relDeg = (((headRad - worldAng) * 180 / Math.PI) % 360 + 360) % 360;
+      return !this.isBearingInBlindspot(relDeg, blindspots);
+    };
+
+    if (game && game.network && game.network.remotePlayers) {
+      for (const [pid, rp] of game.network.remotePlayers.entries()) {
+        if (rp.plane && rp.plane.id && KK.PLANES[rp.plane.id]) {
+          const d = Math.hypot(rp.plane.x - originX, rp.plane.y - originY, rp.plane.z - originZ);
+          if (d <= maxRange && passSector(rp.plane.x, rp.plane.z)) {
+            out.push({
+              id: "rplane:" + pid, kind: "AIR", source: "remote_plane", peerId: pid,
+              name: `${rp.callsign || "PILOT"} (${KK.PLANES[rp.plane.id].id.toUpperCase()})`,
+              gx: rp.plane.x, gy: rp.plane.y, gz: rp.plane.z,
+              vx: rp.plane.vx || 0, vy: rp.plane.vy || 0, vz: rp.plane.vz || 0,
+              dist: d, hp: 100, maxHp: 100, ref: rp
+            });
+          }
+        } else if (!airOnly && !rp.onFoot) {
+          const d = Math.hypot((rp.gx || 0) - originX, (rp.gy || 0) - originY, (rp.gz || 0) - originZ);
+          if (d <= maxRange && passSector(rp.gx || 0, rp.gz || 0)) {
+            const vSpec = KK.VEHICLES && KK.VEHICLES[rp.vehicleId];
+            out.push({
+              id: "rveh:" + pid, kind: "GND", source: "remote_veh", peerId: pid,
+              name: `${rp.callsign || "DRIVER"} (${vSpec ? vSpec.name : (rp.vehicleId || "RIG")})`,
+              gx: rp.gx || 0, gy: (rp.gy || 0) + 1.4, gz: rp.gz || 0,
+              vx: rp.vx || 0, vy: 0, vz: rp.vz || 0,
+              dist: d, hp: 100, maxHp: 100, ref: rp
+            });
+          }
+        }
+      }
+    }
+
+    if (this.world && this.world.reconJets) {
+      for (let i = 0; i < this.world.reconJets.length; i++) {
+        const j = this.world.reconJets[i];
+        if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
+        const d = Math.hypot(j.gx - originX, j.gy - originY, j.gz - originZ);
+        if (d <= maxRange && passSector(j.gx, j.gz)) {
+          out.push({
+            id: "patrol:" + (j.id || i), kind: "AIR", source: "patrol_jet",
+            name: j.callsign || `PATROL-0${i + 1}`,
+            gx: j.gx, gy: j.gy, gz: j.gz,
+            vx: j.vx || 0, vy: j.vy || 0, vz: j.vz || 0,
+            dist: d, hp: j.hp || 100, maxHp: j.maxHp || 100, ref: j
+          });
+        }
+      }
+    }
+
+    if (game && game.cryptids && Array.isArray(game.cryptids.allList)) {
+      for (let i = 0; i < game.cryptids.allList.length; i++) {
+        const c = game.cryptids.allList[i];
+        if (!c || c.state === "dormant" || !c.mesh || !c.mesh.visible) continue;
+        const isKaiju = (c.kind === "godzilla");
+        if (!isKaiju && c.state === "resting") continue;
+        if (airOnly && !isKaiju) continue;
+        const cx = c.gx || 0;
+        const cz = c.gz || 0;
+        const cy = (c.gy !== undefined ? c.gy : this.world.getTerrainInfo(cx, cz, false).height) + (isKaiju ? 34.0 : (c.kind === "sandworm" ? 8.0 : 5.0));
+        const d = Math.hypot(cx - originX, cy - originY, cz - originZ);
+        const effRange = isKaiju ? Math.max(maxRange, 7200) : maxRange;
+        if (d <= effRange && passSector(cx, cz)) {
+          out.push({
+            id: "cryptid:" + (c.kind || i), kind: isKaiju ? "KAIJU" : "GND", source: "cryptid",
+            name: isKaiju ? "KAIJU: TETSUJIRA" : (c.kind || "CRYPTID").toUpperCase(),
+            gx: cx, gy: cy, gz: cz,
+            vx: 0, vy: 0, vz: 0,
+            dist: d, hp: c.hp || 100, maxHp: c.maxHp || 100, ref: c
+          });
+        }
+      }
+    }
+
+    if (!airOnly && game && game.oceanCryptids) {
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      const seaList = [
+        { key: "yamato", obj: game.oceanCryptids.yamato, lbl: "IJN YAMATO", yOff: 16 },
+        { key: "megalodon", obj: game.oceanCryptids.megalodon, lbl: "MEGALODON", yOff: 3 },
+        { key: "kraken", obj: game.oceanCryptids.kraken, lbl: "THE BLOOP", yOff: 6 }
+      ];
+      for (const s of seaList) {
+        if (!s.obj || s.obj.state === "dormant" || !s.obj.mesh || !s.obj.mesh.visible) continue;
+        const d = Math.hypot(s.obj.gx - originX, (seaL + s.yOff) - originY, s.obj.gz - originZ);
+        if (d <= maxRange && passSector(s.obj.gx, s.obj.gz)) {
+          out.push({
+            id: "sea:" + s.key, kind: "KAIJU", source: "ocean_cryptid",
+            name: s.lbl, gx: s.obj.gx, gy: seaL + s.yOff, gz: s.obj.gz,
+            vx: 0, vy: 0, vz: 0, dist: d, hp: s.obj.hp || 150, maxHp: 150, ref: s.obj
+          });
+        }
+      }
+    }
+
+    if (!airOnly && game && game.savannaMechas && Array.isArray(game.savannaMechas.mechas)) {
+      for (const m of game.savannaMechas.mechas) {
+        if (!m || !m.isPatrol || !m.root || !m.root.visible) continue;
+        const my = (m._rootY !== undefined ? m._rootY : 0) + 34.0;
+        const d = Math.hypot(m.gx - originX, my - originY, m.gz - originZ);
+        if (d <= maxRange && passSector(m.gx, m.gz)) {
+          out.push({
+            id: "mecha:" + m.id, kind: "GND", source: "mecha",
+            name: "MECHA " + (m.id || "EINHEIT").toUpperCase(),
+            gx: m.gx, gy: my, gz: m.gz, vx: 0, vy: 0, vz: 0, dist: d, hp: 100, maxHp: 100, ref: m
+          });
+        }
+      }
+    }
+    if (!airOnly && game && Array.isArray(game.militiaPatrols)) {
+      for (let i = 0; i < game.militiaPatrols.length; i++) {
+        const p = game.militiaPatrols[i];
+        if (!p || p.dead) continue;
+        const d = Math.hypot(p.gx - originX, (p.gy || 0) - originY, p.gz - originZ);
+        if (d <= Math.min(maxRange, 3600) && passSector(p.gx, p.gz)) {
+          out.push({
+            id: "pol:" + (p.id || i), kind: "GND", source: "police",
+            name: p.isTank ? "MILITSIYA TANK" : (p.isHeavy ? "OMON BTR" : "MILITSIYA PATROL"),
+            gx: p.gx, gy: (p.gy || 0) + 1.5, gz: p.gz, vx: p.vx || 0, vy: 0, vz: p.vz || 0,
+            dist: d, hp: p.hp || 100, maxHp: p.maxHp || 100, ref: p
+          });
+        }
+      }
+    }
+
+    // v21.2 Bastion-140 Rogue AI Fortress Installations (15) & Patrol Drones (4) — Individually Targetable!
+    if (game && game.aiFortress && game.aiFortress.appendRadarTargets) {
+      game.aiFortress.appendRadarTargets(out, originX, originY, originZ, maxRange, airOnly, passSector);
+    }
+
+    out.sort((a, b) => a.dist - b.dist);
+    return out;
+  },
+
+  getLockedTarget() {
+    if (!this.lockedTargetId) return null;
+    for (let i = 0; i < this.radarTargets.length; i++) {
+      if (this.radarTargets[i].id === this.lockedTargetId) return this.radarTargets[i];
+    }
+    return null;
+  },
+
+  cycleRadarTarget(game, airOnly = false) {
+    const ap = this.activePlane;
+    const ox = ap ? ap.gx : (game && game.vehicle ? game.vehicle.pos.x : 0);
+    const oy = ap ? ap.gy : (game && game.vehicle ? game.vehicle.pos.y + 2.2 : 0);
+    const oz = ap ? ap.gz : (game && game.vehicle ? game.vehicle.pos.z : 0);
+    const list = this._collectRadarTargets(game, ox, oy, oz, airOnly ? 2800 : 4800, airOnly);
+    if (list.length === 0) {
+      this.lockedTargetId = null;
+      this.lockProgress = 0;
+      if (game && game.ui) game.ui.toast("📡 RADAR: No targets in range.", true);
+      return null;
+    }
+    const curIdx = list.findIndex((t) => t.id === this.lockedTargetId);
+    const next = list[(curIdx + 1) % list.length];
+    this.lockedTargetId = next.id;
+    this.lockProgress = 0.25;
+    if (game && game.audio && game.audio.playRadarCycle) game.audio.playRadarCycle();
+    if (game && game.ui) {
+      game.ui.toast(`📡 RADAR TRACKING [${next.kind}]: ${next.name} (${(next.dist / 1000).toFixed(2)} km)`);
+    }
+    return next;
+  },
+
+  _ensureRadarDom() {
+    if (this._radarDomReady) return true;
+    const ov = document.getElementById("radar-hud-overlay");
+    if (!ov) return false;
+    this._radarOverlayEl = ov;
+    this._radarBoxEl = document.getElementById("radar-lock-box");
+    this._radarLeadEl = document.getElementById("radar-lead-pip");
+    this._radarOffEl = document.getElementById("radar-offscreen-arrow");
+    this._radarWarnEl = document.getElementById("radar-rwr-banner");
+    this._radarContactEls = [];
+    for (let i = 0; i < 12; i++) {
+      const d = document.createElement("div");
+      d.className = "radar-contact-diamond hidden";
+      ov.appendChild(d);
+      this._radarContactEls.push(d);
+    }
+    this._radarDomReady = true;
+    return true;
+  },
+
+  hideRadarHUD() {
+    if (!this._ensureRadarDom()) return;
+    if (this._radarOverlayEl) this._radarOverlayEl.classList.add("hidden");
+  },
+
+  updateRadarHUD(camera, game, dt, mode = "plane") {
+    if (!this._ensureRadarDom() || !camera) return;
+    const ap = this.activePlane;
+    const isShilka = (mode === "shilka");
+    if (!isShilka && (!ap || !ap.spec.military)) {
+      this._radarOverlayEl.classList.add("hidden");
+      return;
+    }
+    this._radarOverlayEl.classList.remove("hidden");
+
+    const ox = ap ? ap.gx : game.vehicle.pos.x;
+    const oy = ap ? ap.gy : (game.vehicle.pos.y + 2.4);
+    const oz = ap ? ap.gz : game.vehicle.pos.z;
+    const cftRdrHp = (ap && ap.modules && ap.modules.cftRadar) ? ap.modules.cftRadar.hp : 100;
+    const rdrRangeScale = cftRdrHp <= 0 ? 0.25 : (cftRdrHp < 40 ? 0.50 : 1.0);
+    const maxR = isShilka ? 2800 : (((ap && ap.spec && ap.spec.radarRange) || 4800) * rdrRangeScale);
+    let headRad = null, blindspots = null;
+    if (!isShilka && ap && ap.quat) {
+      this._tmpFwd.set(0, 0, 1).applyQuaternion(ap.quat);
+      headRad = Math.atan2(this._tmpFwd.x, this._tmpFwd.z);
+      blindspots = (ap.spec && ap.spec.radarBlindspots) || null;
+    }
+    // Throttle full entity radar sweep + sort to 10 Hz (6x less CPU!) while projecting 3D lock boxes smoothly at 60 FPS!
+    this._radarScanAccum = (this._radarScanAccum || 0) + dt;
+    if (this._radarScanAccum >= 0.10 || this._lastRadarMode !== mode || !this.radarTargets.length) {
+      this._radarScanAccum = 0;
+      this._lastRadarMode = mode;
+      this._collectRadarTargets(game, ox, oy, oz, maxR, isShilka, headRad, blindspots);
+    }
+    const list = this.radarTargets;
+
+    let locked = this.getLockedTarget();
+    if (!locked && list.length > 0) {
+      this.lockedTargetId = list[0].id;
+      this.lockProgress = 0;
+      locked = list[0];
+    } else if (!locked) {
+      this.lockedTargetId = null;
+      this.lockProgress = 0;
+    }
+
+    const W = window.innerWidth, H = window.innerHeight;
+    let cIdx = 0;
+    for (let i = 0; i < list.length; i++) {
+      const t = list[i];
+      if (locked && t.id === locked.id) continue;
+      if (cIdx >= this._radarContactEls.length) break;
+      const el = this._radarContactEls[cIdx];
+      this.world.toLocal(t.gx, t.gy, t.gz, this._tmpV1);
+      this._tmpV1.project(camera);
+      if (this._tmpV1.z < 1.0 && Math.abs(this._tmpV1.x) <= 0.98 && Math.abs(this._tmpV1.y) <= 0.98) {
+        const sx = (this._tmpV1.x * 0.5 + 0.5) * W;
+        const sy = (-this._tmpV1.y * 0.5 + 0.5) * H;
+        el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+        const cSig = `${t.kind}|${(t.dist / 1000).toFixed(1)}`;
+        if (el._lastSig !== cSig) {
+          el._lastSig = cSig;
+          el.dataset.kind = t.kind;
+          el.innerHTML = `<span>${t.kind === "AIR" ? "◇" : "▢"}</span><small>${(t.dist / 1000).toFixed(1)}k</small>`;
+        }
+        el.classList.remove("hidden");
+        cIdx++;
+      }
+    }
+    for (let i = cIdx; i < this._radarContactEls.length; i++) this._radarContactEls[i].classList.add("hidden");
+
+    if (this._lockBeepCd > 0) this._lockBeepCd -= dt;
+    if (locked) {
+      this.world.toLocal(locked.gx, locked.gy, locked.gz, this._tmpV1);
+      this._tmpV1.project(camera);
+      const inFront = (this._tmpV1.z < 1.0);
+      const onScreen = inFront && Math.abs(this._tmpV1.x) <= 0.95 && Math.abs(this._tmpV1.y) <= 0.95;
+
+      if (onScreen) {
+        const prevL = this.lockProgress;
+        this.lockProgress = Math.min(1.0, this.lockProgress + dt * 1.65);
+        if (this.lockProgress >= 1.0 && prevL < 1.0 && game.audio && game.audio.playRadarLockTone) {
+          game.audio.playRadarLockTone(true);
+        } else if (this.lockProgress >= 1.0 && this._lockBeepCd <= 0 && game.audio && game.audio.playRadarLockTone) {
+          this._lockBeepCd = 1.4;
+          game.audio.playRadarLockTone(true);
+        }
+      } else {
+        this.lockProgress = Math.max(0.25, this.lockProgress - dt * 0.6);
+      }
+
+      if (onScreen) {
+        const sx = (this._tmpV1.x * 0.5 + 0.5) * W;
+        const sy = (-this._tmpV1.y * 0.5 + 0.5) * H;
+        const isLocked = this.lockProgress >= 0.98;
+        this._radarBoxEl.classList.remove("hidden");
+        this._radarBoxEl.classList.toggle("locked", isLocked);
+        this._radarBoxEl.classList.toggle("air-tgt", locked.kind === "AIR");
+        this._radarBoxEl.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
+        const altM = Math.max(0, Math.round(locked.gy - (KK.SEA_LEVEL || -32)));
+        const hpPct = Math.max(0, Math.round(((locked.hp || 100) / Math.max(1, locked.maxHp || 100)) * 100));
+        const distTxt = locked.dist >= 1000 ? `${(locked.dist / 1000).toFixed(2)} km` : `${Math.round(locked.dist)} m`;
+        const wpnTag = isShilka ? "RPK-2 AA LOCK" : (locked.kind === "AIR" ? "AAM READY" : "AGM READY");
+        const lbSig = `${locked.id}|${distTxt}|${altM}|${isLocked ? 1 : 0}|${hpPct}|${wpnTag}`;
+        if (this._lastLockBoxSig !== lbSig) {
+          this._lastLockBoxSig = lbSig;
+          this._radarBoxEl.innerHTML = `
+            <div class="rlb-top">[${locked.kind}] ${locked.name}</div>
+            <div class="rlb-bot">${distTxt} • ALT ${altM}m • ${isLocked ? `● ${wpnTag}` : "LOCKING..."}</div>
+            <div class="rlb-hp"><i style="width:${hpPct}%"></i></div>`;
+        }
+        if (this._radarOffEl) this._radarOffEl.classList.add("hidden");
+
+        if (this._radarLeadEl && locked.dist < 1650) {
+          const projSpd = isShilka ? 980 : 920;
+          const tof = locked.dist / projSpd;
+          const lx = locked.gx + (locked.vx || 0) * tof;
+          const ly = locked.gy + (locked.vy || 0) * tof;
+          const lz = locked.gz + (locked.vz || 0) * tof;
+          this.world.toLocal(lx, ly, lz, this._tmpV2);
+          this._tmpV2.project(camera);
+          if (this._tmpV2.z < 1.0 && Math.abs(this._tmpV2.x) <= 0.96 && Math.abs(this._tmpV2.y) <= 0.96) {
+            const px = (this._tmpV2.x * 0.5 + 0.5) * W;
+            const py = (-this._tmpV2.y * 0.5 + 0.5) * H;
+            this._radarLeadEl.style.transform = `translate3d(${px.toFixed(1)}px, ${py.toFixed(1)}px, 0)`;
+            this._radarLeadEl.classList.remove("hidden");
+          } else {
+            this._radarLeadEl.classList.add("hidden");
+          }
+        } else if (this._radarLeadEl) {
+          this._radarLeadEl.classList.add("hidden");
+        }
+      } else {
+        this._radarBoxEl.classList.add("hidden");
+        if (this._radarLeadEl) this._radarLeadEl.classList.add("hidden");
+        if (this._radarOffEl) {
+          let nx = this._tmpV1.x, ny = -this._tmpV1.y;
+          if (!inFront) { nx = -nx; ny = -ny; }
+          const ang = Math.atan2(ny, nx);
+          const rx = W * 0.5 + Math.cos(ang) * (W * 0.42);
+          const ry = H * 0.5 + Math.sin(ang) * (H * 0.40);
+          this._radarOffEl.style.transform = `translate3d(${rx.toFixed(1)}px, ${ry.toFixed(1)}px, 0) rotate(${(ang * 180 / Math.PI + 90).toFixed(1)}deg)`;
+          this._radarOffEl.classList.remove("hidden");
+        }
+      }
+    } else {
+      if (this._radarBoxEl) this._radarBoxEl.classList.add("hidden");
+      if (this._radarLeadEl) this._radarLeadEl.classList.add("hidden");
+      if (this._radarOffEl) this._radarOffEl.classList.add("hidden");
+    }
+
+    let incomingThreat = false;
+    if (ap) {
+      for (let i = 0; i < this.activeMissiles.length; i++) {
+        const m = this.activeMissiles[i];
+        if (!m.fromLocal && m.targetId === "__LOCAL_PLANE__") { incomingThreat = true; break; }
+      }
+    }
+    if (this._radarWarnEl) {
+      this._radarWarnEl.classList.toggle("hidden", !incomingThreat);
+      if (incomingThreat) {
+        if (this._rwrBeepCd > 0) this._rwrBeepCd -= dt;
+        if (this._rwrBeepCd <= 0 && game.audio && game.audio.playRwrWarning) {
+          game.audio.playRwrWarning();
+          this._rwrBeepCd = 0.55;
+        }
+      }
+    }
+  },
+
+  // ==========================================================================
+  // AIR-TO-AIR & GROUND-TO-AIR HIT DETECTION
+  // ==========================================================================
+  checkAirTargetRayHit(ox, oy, oz, dx, dy, dz, maxDist, proxRadius, cal, dmg, game, isShilka = false) {
+    let bestHit = null, bestT = maxDist;
+    if (this.world && this.world.reconJets) {
+      for (let i = 0; i < this.world.reconJets.length; i++) {
+        const j = this.world.reconJets[i];
+        if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
+        const rx = j.gx - ox, ry = j.gy - oy, rz = j.gz - oz;
+        const proj = rx * dx + ry * dy + rz * dz;
+        if (proj < 5 || proj > bestT) continue;
+        const cx = ox + dx * proj, cy = oy + dy * proj, cz = oz + dz * proj;
+        const distSq = (j.gx - cx) ** 2 + (j.gy - cy) ** 2 + (j.gz - cz) ** 2;
+        const hitR = 9.5 + proxRadius;
+        if (distSq <= hitR * hitR) {
+          bestT = proj;
+          bestHit = { kind: "patrol", jet: j, t: proj, x: cx, y: cy, z: cz };
+        }
+      }
+    }
+    if (game && game.network && game.network.remotePlayers) {
+      for (const [pid, rp] of game.network.remotePlayers.entries()) {
+        if (!rp.plane || !rp.plane.id) continue;
+        const rx = rp.plane.x - ox, ry = rp.plane.y - oy, rz = rp.plane.z - oz;
+        const proj = rx * dx + ry * dy + rz * dz;
+        if (proj < 5 || proj > bestT) continue;
+        const cx = ox + dx * proj, cy = oy + dy * proj, cz = oz + dz * proj;
+        const distSq = (rp.plane.x - cx) ** 2 + (rp.plane.y - cy) ** 2 + (rp.plane.z - cz) ** 2;
+        const hitR = 8.5 + proxRadius;
+        if (distSq <= hitR * hitR) {
+          bestT = proj;
+          bestHit = { kind: "remote_plane", rp, peerId: pid, t: proj, x: cx, y: cy, z: cz };
+        }
+      }
+    }
+    if (!bestHit) return null;
+
+    if (game && game.particles) {
+      game.particles.emitCrashBurst(bestHit.x, bestHit.y, bestHit.z, isShilka ? 1.85 : 2.2, "rock", game.weather ? game.weather.weather : "clear");
+    }
+    if (game && game.audio && game.audio.playFlakBurst) game.audio.playFlakBurst(isShilka ? 0.85 : 0.65);
+
+    if (bestHit.kind === "patrol") {
+      const j = bestHit.jet;
+      j.hp -= dmg * (isShilka ? 1.75 : 1.0);
+      if (game && game.showCombatHitmarker) {
+        game.showCombatHitmarker(j.hp <= 0 ? "kill" : "pen", j.hp <= 0 ? `AIR KILL: ${j.callsign}` : `AIR HIT (${Math.max(0, Math.round(j.hp))} HP)`);
+      }
+      if (j.hp <= 0) this._destroyPatrolJet(j, game, isShilka ? "ZSU-23-4 SHILKA" : "AIR-TO-AIR");
+    } else if (bestHit.kind === "remote_plane") {
+      if (game && game.showCombatHitmarker) game.showCombatHitmarker("pen", `AIR HIT: ${bestHit.rp.callsign || "PILOT"}`);
+    }
+    return bestHit;
+  },
+
+  _destroyPatrolJet(j, game, weaponLabel = "MISSILE") {
+    if (!j || j.dead) return;
+    j.dead = true; j.hp = 0; j.respawnTimer = 35.0;
+    if (j.mesh) j.mesh.visible = false;
+    this._spawnPlaneExplosionDebris(j.gx, j.gy, j.gz, j.vx || 0, j.vy || 0, j.vz || 0, "#47515c", "#1e293b", game);
+        if (game && game.particles) {
+      game.particles.emitCrashBurst(j.gx, j.gy, j.gz, 5.2, "rock", game.weather ? game.weather.weather : "clear");
+    }
+    if (game && game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(0.75);
+    if (game) {
+      game.money = (game.money || 0) + 4500;
+      if (game.progression) {
+        if (game.progression.addXp) game.progression.addXp(250, `Shot down ${j.callsign}`);
+        game.progression.unlock("splash_patrol");
+      }
+      if (game.ui) game.ui.toast(`💥 SPLASH ONE! Destroyed ${j.callsign} (${weaponLabel})! +$4,500 & +250 XP!`);
+    }
+  },
+
+  recomputePlaneIntegrity(plane) {
+    if (!plane || !plane.modules) return 1.0;
+    let sum = 0, cnt = 0;
+    for (const mk in plane.modules) {
+      const m = plane.modules[mk];
+      sum += Math.max(0, Math.min(1, m.hp / Math.max(1, m.max || 100)));
+      cnt++;
+    }
+    const frac = cnt > 0 ? (sum / cnt) : 1.0;
+    plane.hp = Math.round(frac * (plane.maxHp || 120));
+    return frac;
+  },
+
+  _spawnDetachedWingDebris(plane, sideSign, game) {
+    if (!plane) return;
+    const pa = this._getSharedProjectileAssets();
+    const isTail = (sideSign === 0);
+    const m = new THREE.Mesh(isTail ? pa.debrisGeos[3] : pa.debrisGeos[0], pa.debrisMatBody);
+    this._tmpRight.set(1, 0, 0).applyQuaternion(plane.quat);
+    this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat);
+    const gx = plane.gx + (isTail ? -this._tmpFwd.x * 6.2 : this._tmpRight.x * sideSign * 4.5);
+    const gy = plane.gy + (isTail ? -this._tmpFwd.y * 6.2 + 1.4 : this._tmpRight.y * sideSign * 4.5);
+    const gz = plane.gz + (isTail ? -this._tmpFwd.z * 6.2 : this._tmpRight.z * sideSign * 4.5);
+    this.world.toLocal(gx, gy, gz, m.position);
+    m.quaternion.copy(plane.quat);
+    this.scene.add(m);
+    this.activeDebris.push({
+      mesh: m, gx, gy, gz,
+      vx: (plane.vx || 0) * 0.55 + (isTail ? -this._tmpFwd.x * 8 : this._tmpRight.x * sideSign * 14),
+      vy: (plane.vy || 0) * 0.55 + 7.5,
+      vz: (plane.vz || 0) * 0.55 + (isTail ? -this._tmpFwd.z * 8 : this._tmpRight.z * sideSign * 14),
+      rx: 4.5, ry: 3.2 * (sideSign || 1), rz: 6.5 * (sideSign || 1),
+      flaming: true, trailCd: 0, life: 7.5
+    });
+    if (game && game.particles) {
+      game.particles.emitCrashBurst(gx, gy, gz, 2.8, "rock", game.weather ? game.weather.weather : "clear");
+    }
+  },
+
+  damageLocalPlane(dmg, sourceName, game, targetModKey = null) {
+    const ap = this.activePlane;
+    if (!ap) return;
+    if (!ap.modules) {
+      const initM = this._createPlaneModules(ap.id, ap.spec);
+      ap.modules = initM.mods;
+      ap.specialModKey = initM.specialKey;
+      ap.specialModLabel = initM.specialLabel;
+      ap.isTwinEng = initM.isTwin;
+    }
+
+    const mods = ap.modules;
+    const arm = (ap.spec.armor && ap.spec.armor.front) || 10;
+    const modDmg = Math.max(10, dmg * (1.22 - Math.min(0.45, arm / 95)));
+
+    // Pick hit module (explicit target OR weighted random hit across intact modules!)
+    let hitKey = (targetModKey && mods[targetModKey]) ? targetModKey : null;
+    if (!hitKey) {
+      const weights = {
+        wingL: 16, wingR: 16, wingLOut: 18, wingROut: 18,
+        engineL: 16, engineR: 16,
+        engine1: 11, engine2: 11, engine3: 11, engine4: 11, engine5: 11, engine6: 11,
+        fuelTank: 14, tail: 13, guns: 10, pilot: 5
+      };
+      if (ap.specialModKey) weights[ap.specialModKey] = 14;
+      const pool = [];
+      let totalW = 0;
+      for (const mk in mods) {
+        if (mods[mk].hp <= 0) continue;
+        const w = weights[mk] || 10;
+        pool.push({ k: mk, w });
+        totalW += w;
+      }
+      if (pool.length === 0) {
+        this._crashPlane(ap, `AIRFRAME DESTROYED BY ${sourceName}`, game);
+        return;
+      }
+      let r = Math.random() * totalW;
+      hitKey = pool[0].k;
+      for (let i = 0; i < pool.length; i++) {
+        r -= pool[i].w;
+        if (r <= 0) { hitKey = pool[i].k; break; }
+      }
+    }
+
+    // Special Module: Su-25 / Mi-24 Ti-6Al-4V Armored Pilot Tub absorbs 80% of Pilot hits!
+    let extraNote = "";
+    if (hitKey === "pilot" && mods.titaniumTub && mods.titaniumTub.hp > 0) {
+      const absorbed = modDmg * 0.80;
+      mods.titaniumTub.hp = Math.max(0, mods.titaniumTub.hp - absorbed);
+      mods.pilot.hp = Math.max(0, mods.pilot.hp - modDmg * 0.20);
+      extraNote = ` (🛡 Armored Tub absorbed 80%! Tub: ${Math.round(mods.titaniumTub.hp)}%)`;
+    } else {
+      const prevHp = mods[hitKey].hp;
+      mods[hitKey].hp = Math.max(0, prevHp - modDmg);
+      // Outboard or Inboard Wing sheared off visually + cascade to attached outer engines!
+      if ((hitKey === "wingLOut" || hitKey === "wingROut") && prevHp > 0 && mods[hitKey].hp <= 0) {
+        this._spawnDetachedWingDebris(ap, hitKey === "wingLOut" ? 1 : -1, game);
+        for (const ek in mods) { if (mods[ek].wing === hitKey) mods[ek].hp = 0; }
+        extraNote = " — OUTER WING SECTION TORN OFF! Inboard wing intact — counter-roll & fly home!";
+      } else if ((hitKey === "wingL" || hitKey === "wingR") && prevHp > 0 && mods[hitKey].hp <= 0) {
+        this._spawnDetachedWingDebris(ap, hitKey === "wingL" ? 1 : -1, game);
+        const outKey = hitKey === "wingL" ? "wingLOut" : "wingROut";
+        if (mods[outKey]) mods[outKey].hp = 0;
+        for (const ek in mods) { if (mods[ek].wing === hitKey || mods[ek].wing === outKey) mods[ek].hp = 0; }
+        extraNote = " — WING TORN OFF! Counter-roll & keep speed up to limp home!";
+      } else if (hitKey === "tail" && prevHp > 0 && mods.tail.hp <= 0) {
+        this._spawnDetachedWingDebris(ap, 0, game);
+        extraNote = " — RUDDER & TAIL FIN SHEARED OFF! Severely degraded yaw/pitch!";
+      } else if (hitKey === "fuelTank" && mods[hitKey].hp < 65) {
+        extraNote = " — ⛽ FUEL TANK PUNCTURED & LEAKING!";
+      } else if (mods[hitKey].isEngine && mods[hitKey].hp <= 0) {
+        let aliveEng = 0, totalEng = 0;
+        for (const ek in mods) { if (mods[ek].isEngine) { totalEng++; if (mods[ek].hp > 0) aliveEng++; } }
+        extraNote = aliveEng > 0
+          ? ` — 🔥 ENGINE DEAD! ${aliveEng}/${totalEng} engines online — fly home!`
+          : " — 🔥 ALL ENGINES DEAD! Dead-stick glide!";
+      } else if (hitKey === "guns" && mods[hitKey].hp <= 0) {
+        extraNote = " — 🚫 WEAPONS OFFLINE!";
+      }
+    }
+
+    const avgIntegrity = this.recomputePlaneIntegrity(ap);
+    const modObj = mods[hitKey];
+    if (game) {
+      game.cameraShake = Math.max(game.cameraShake || 0, modObj.hp <= 0 ? 0.72 : 0.42);
+      if (game.audio && game.audio.playFlakBurst) game.audio.playFlakBurst(0.92);
+      if (game.progression) game.progression.unlock("plane_hit_first");
+      if (game.ui) {
+        game.ui.toast(`⚠ ${modObj.label.toUpperCase()} HIT by ${sourceName}! (${Math.round(modObj.hp)}%)${extraNote}`, true);
+      }
+      // Realistic catastrophic failure triggers (instead of arbitrary flat HP = 0!)
+      if (mods.pilot && mods.pilot.hp <= 0) {
+        this._crashPlane(ap, `PILOT KNOCKED OUT BY ${sourceName}`, game);
+      } else if (mods.wingL && mods.wingR && mods.wingL.hp <= 0 && mods.wingR.hp <= 0) {
+        this._crashPlane(ap, `BOTH WINGS SHEARED OFF BY ${sourceName}`, game);
+      } else if (avgIntegrity < 0.12) {
+        this._crashPlane(ap, `CATASTROPHIC AIRFRAME BREAKUP (${sourceName})`, game);
+      }
+    }
+  },
+
+  // ==========================================================================
+  // MILITARY AIRCRAFT WEAPONS: LMB CANNON (HITS MECHAS TOO!) + RMB AAM / AGM!
+  // ==========================================================================
+  fireCannon(plane, game) {
+    if (!plane || !plane.spec.military || !plane.spec.cannonCal) return;
+    if (plane.cannonCd > 0) return;
+    if (plane.modules && plane.modules.guns) {
+      if (plane.modules.guns.hp <= 0) {
+        plane.cannonCd = 0.55;
+        if (game && game.ui) game.ui.toast("🚫 WEAPONS / GUNS DESTROYED! Repair at an Airstrip Hangar!", true);
+        return;
+      }
+      if (plane.modules.guns.hp < 35 && Math.random() < 0.32) {
+        plane.cannonCd = 0.25;
+        if (game && game.ui) game.ui.toast("⚠ CANNON JAMMED (Weapons damaged!)", true);
+        return;
+      }
+    }
+    if (plane.ammoCannon <= 0) {
+      plane.cannonCd = 0.4;
+      if (game && game.ui) game.ui.toast("Cannon ammo depleted! Rearm at any Airstrip Hangar.", true);
+      return;
+    }
+    plane.ammoCannon--;
+    plane.cannonCd = 60 / Math.max(240, plane.spec.cannonRpm || 720);
+    if (game && game.progression) game.progression.unlock("air_strike");
+
+    this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
+    let ox, oy, oz;
+    const ud = plane.mesh && plane.mesh.userData;
+    if (ud && ud.gunMuzzles && ud.gunMuzzles.length > 0) {
+      plane._gunMuzzleIdx = ((plane._gunMuzzleIdx || 0) + 1) % ud.gunMuzzles.length;
+      const mz = ud.gunMuzzles[plane._gunMuzzleIdx];
+      if (plane.mesh) {
+        plane.mesh.updateMatrixWorld(true);
+        plane.mesh.localToWorld(this._tmpV1.set(mz.x, mz.y, mz.z));
+        ox = this._tmpV1.x + (this.world.originX || 0);
+        oy = this._tmpV1.y;
+        oz = this._tmpV1.z + (this.world.originZ || 0);
+      } else {
+        this._tmpV1.set(mz.x, mz.y, mz.z).applyQuaternion(plane.quat);
+        ox = plane.gx + this._tmpV1.x;
+        oy = plane.gy + this._tmpV1.y;
+        oz = plane.gz + this._tmpV1.z;
+      }
+    } else {
+      ox = plane.gx + this._tmpFwd.x * 8.6;
+      oy = plane.gy + this._tmpFwd.y * 8.6 - 0.4;
+      oz = plane.gz + this._tmpFwd.z * 8.6;
+    }
+    const spread = 0.011;
+    let aimX = this._tmpFwd.x, aimY = this._tmpFwd.y, aimZ = this._tmpFwd.z;
+    // Mouse / Camera-Crosshair Gimbal Aiming for Armed Gunship Helicopters (Mi-24P, UH-60Z, Ka-52M)!
+    if (plane.spec.isHelicopter && game && game.camera) {
+      this._tmpV2.set(0, 0, -1).applyQuaternion(game.camera.quaternion).normalize();
+      this._tmpQ.copy(plane.quat).invert();
+      this._tmpV3.copy(this._tmpV2).applyQuaternion(this._tmpQ).normalize();
+      // Clamp to realistic chin/cheek gunship turret cone: ±55° azimuth, -52°..+20° elevation
+      let az = Math.atan2(this._tmpV3.x, Math.max(0.05, this._tmpV3.z));
+      let el = Math.asin(Math.max(-1, Math.min(1, this._tmpV3.y)));
+      az = Math.max(-0.96, Math.min(0.96, az));
+      el = Math.max(-0.90, Math.min(0.35, el));
+      const cEl = Math.cos(el);
+      this._tmpV3.set(Math.sin(az) * cEl, Math.sin(el), Math.cos(az) * cEl).applyQuaternion(plane.quat).normalize();
+      aimX = this._tmpV3.x; aimY = this._tmpV3.y; aimZ = this._tmpV3.z;
+    }
+    const dx = aimX + (Math.random() - 0.5) * spread;
+    const dy = aimY + (Math.random() - 0.5) * spread;
+    const dz = aimZ + (Math.random() - 0.5) * spread;
+    const dl = Math.hypot(dx, dy, dz) || 1;
+    const rx = dx / dl, ry = dy / dl, rz = dz / dl;
+
+    let bestT = 1550;
+    const airHit = this.checkAirTargetRayHit(ox, oy, oz, rx, ry, rz, bestT, 5.5, plane.spec.cannonCal, plane.spec.cannonCal * 0.78, game, false);
+    let hitRemote = null;
+    if (airHit) {
+      bestT = airHit.t;
+      if (airHit.kind === "remote_plane") hitRemote = { rp: airHit.rp, lx: 0, ly: 0, lz: 0, part: "hull", nx: 0, ny: 1, nz: 0 };
+    } else if (game && game._raycastRemotePlayersOBB) {
+      const obb = game._raycastRemotePlayersOBB(ox, oy, oz, rx, ry, rz, bestT);
+      if (obb) { bestT = obb.t; hitRemote = obb; }
+    }
+    // Check direct Savanna Mecha hit (Deals real Titan damage!)
+    const mHit = (game && game.savannaMechas) ? game.savannaMechas.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, plane.spec.cannonCal, game.particles, game.audio, game) : null;
+    if (mHit) { bestT = mHit.t; hitRemote = null; }
+    // Check direct Bastion-140 Fortress Installation / Patrol Drone hit!
+    const fHit = (game && game.aiFortress) ? game.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, plane.spec.cannonCal * 1.45, plane.spec.cannonCal, game) : null;
+    if (fHit) { bestT = fHit.t; hitRemote = null; }
+
+    if (!airHit && !hitRemote && !mHit) {
+      for (let s = 1; s <= 24; s++) {
+        const tS = (s / 24) * bestT;
+        const px = ox + rx * tS, py = oy + ry * tS, pz = oz + rz * tS;
+        if (py <= this.world.getTerrainInfo(px, pz, false).height) { bestT = tS; break; }
+      }
+    }
+    const hx = ox + rx * bestT, hy = oy + ry * bestT, hz = oz + rz * bestT;
+
+    if (game) {
+      if (game._spawnTracerBeam) game._spawnTracerBeam(ox, oy, oz, hx, hy, hz, 0xffc83d, 0.13);
+      if (game.particles) {
+        game.particles.emitRGB(ox, oy, oz, (plane.vx || 0) + rx * 14, (plane.vy || 0) + ry * 14, (plane.vz || 0) + rz * 14, 1.0, 0.85, 0.35, 0.14, 0.0, 0.95);
+      }
+      if (game.audio) {
+        if (game.audio.playPlaneCannon) {
+          game.audio.playPlaneCannon(plane.spec.cannonCal, game.planeCamMode === 1, 0, 1.0);
+        } else if (plane.spec.cannonCal >= 25 && game.audio.playShilka23mm) game.audio.playShilka23mm();
+        else if (game.audio.playKPVTShot) game.audio.playKPVTShot(plane.spec.cannonCal);
+      }
+      if (!airHit && !mHit && game.cryptids && game.cryptids.applyBulletHit) {
+        const cRes = game.cryptids.applyBulletHit(hx, hy, hz, game.audio, true, plane.spec.cannonCal);
+        if (cRes && cRes.hit && game.showCombatHitmarker) {
+          game.showCombatHitmarker(cRes.staggered ? "crit" : "pen", cRes.kind === "godzilla" ? (cRes.staggered ? "KAIJU STAGGERED!" : "GODZILLA HIT!") : "CRYPTID HIT!");
+        }
+      }
+      if (!airHit && !mHit && game.townNpcs && game.townNpcs.applyExplosionBlast) {
+        game.townNpcs.applyExplosionBlast(hx, hy, hz, plane.spec.cannonCal >= 25 ? 10.5 : 6.5, 0.85, game.audio, game.particles, game.ui, game, `${plane.spec.name} Cannon`);
+      }
+      if (!airHit && !mHit && game._damageMilitiaPatrolsAt) {
+        game._damageMilitiaPatrolsAt(hx, hy, hz, 8.5, 55);
+      }
+      if (!airHit && !mHit && game.particles && bestT < 1500) {
+        game.particles.emitCrashBurst(hx, hy + 0.5, hz, 0.95, "rock", game.weather ? game.weather.weather : "clear");
+      }
+      if (game.network && game.network.send) {
+        const pkt = { type: "weapon_fire", x0: ox, y0: oy, z0: oz, x1: hx, y1: hy, z1: hz, cal: plane.spec.cannonCal };
+        if (hitRemote && hitRemote.rp) {
+          pkt.hp = hitRemote.rp.peerId;
+          pkt.hlx = hitRemote.lx; pkt.hly = hitRemote.ly; pkt.hlz = hitRemote.lz;
+          pkt.hpart = hitRemote.part; pkt.hnx = hitRemote.nx; pkt.hny = hitRemote.ny; pkt.hnz = hitRemote.nz;
+        }
+        game.network.send(pkt);
+      }
+    }
+  },
+
+  fireOrdnance(plane, game) {
+    if (!plane || !plane.spec.military) return;
+    if (plane.ordnanceCd > 0) return;
+    if (plane.modules && plane.modules.guns && plane.modules.guns.hp <= 0) {
+      plane.ordnanceCd = 0.65;
+      if (game && game.ui) game.ui.toast("🚫 WEAPONS PYLONS DESTROYED! Repair at an Airstrip Hangar!", true);
+      return;
+    }
+
+    const locked = this.getLockedTarget();
+    let kind = "AGM";
+    if (plane.missileMode === "AAM") kind = "AAM";
+    else if (plane.missileMode === "AGM") kind = "AGM";
+    else {
+      if (locked && locked.kind === "AIR" && plane.ammoAAM > 0) kind = "AAM";
+      else if (locked && (locked.kind === "GND" || locked.kind === "KAIJU") && plane.ammoAGM > 0) kind = "AGM";
+      else if (plane.ammoAGM > 0) kind = "AGM";
+      else kind = "AAM";
+    }
+
+    if (kind === "AAM") {
+      if (plane.ammoAAM <= 0) {
+        plane.ordnanceCd = 0.4;
+        if (game && game.ui) game.ui.toast(`${plane.spec.aamName || "AAM"} empty! Switch mode [1/2/3] or rearm at Hangar.`, true);
+        return;
+      }
+      plane.ammoAAM--;
+    } else {
+      if (plane.ammoAGM <= 0) {
+        plane.ordnanceCd = 0.4;
+        if (game && game.ui) game.ui.toast(`${plane.spec.agmName || "AGM"} empty! Switch mode [1/2/3] or rearm at Hangar.`, true);
+        return;
+      }
+      plane.ammoAGM--;
+    }
+    plane.ammoOrdnance = plane.ammoAAM + plane.ammoAGM;
+    plane.ordnanceCd = 0.85;
+    if (game && game.progression) game.progression.unlock("air_strike");
+
+    this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
+    this._tmpRight.set(1, 0, 0).applyQuaternion(plane.quat).normalize();
+    const side = (plane.ammoOrdnance % 2 === 0) ? 1 : -1;
+    const ox = plane.gx + this._tmpRight.x * side * 3.4 + this._tmpFwd.x * 2.5;
+    const oy = plane.gy - 0.85;
+    const oz = plane.gz + this._tmpRight.z * side * 3.4 + this._tmpFwd.z * 2.5;
+    const initSpd = Math.max(195, plane.speedMs + 95);
+    const vx = this._tmpFwd.x * initSpd, vy = this._tmpFwd.y * initSpd, vz = this._tmpFwd.z * initSpd;
+
+    const guideTarget = (locked && (locked.kind === "KAIJU" || (kind === "AAM" && locked.kind === "AIR") || (kind === "AGM" && locked.kind === "GND"))) ? locked : null;
+    this._spawnGuidedMissile(ox, oy, oz, vx, vy, vz, kind, guideTarget, true, game);
+
+    if (game && game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(kind === "AAM");
+    if (game && game.ui) {
+      const mLabel = kind === "AAM" ? (plane.spec.aamName || "AAM") : (plane.spec.agmName || "AGM");
+      game.ui.toast(guideTarget
+        ? `🚀 FOX-${kind === "AAM" ? "3" : "2"}! ${mLabel} tracking ${guideTarget.name}!`
+        : `🚀 ${mLabel} launched (boresight — press [Shift] to lock radar target!)`);
+    }
+    if (game && game.network && game.network.send) {
+      game.network.send({
+        type: "rocket_fire", x: +ox.toFixed(1), y: +oy.toFixed(1), z: +oz.toFixed(1),
+        vx: +vx.toFixed(1), vy: +vy.toFixed(1), vz: +vz.toFixed(1), kind,
+        tgtPeer: (guideTarget && guideTarget.peerId) ? guideTarget.peerId : null
+      });
+    }
+  },
+
+  spawnRemoteMissile(msg, game) {
+    const kind = msg.kind === "AAM" ? "AAM" : "AGM";
+    const isTargetingMe = !!(msg.tgtPeer && game && game.network && msg.tgtPeer === game.network.peerId && this.activePlane);
+    const tgtObj = isTargetingMe ? { id: "__LOCAL_PLANE__", source: "local_plane", ref: this.activePlane } : null;
+    this._spawnGuidedMissile(msg.x || 0, msg.y || 20, msg.z || 0, msg.vx || 0, msg.vy || 0, msg.vz || 0, kind, tgtObj, false, game);
+    if (game && game.audio && game.audio.playMissileLaunch) {
+      const lp = this.activePlane ? this.activePlane : (game.vehicle ? { gx: game.vehicle.pos.x, gz: game.vehicle.pos.z } : null);
+      if (lp && Math.hypot((msg.x || 0) - lp.gx, (msg.z || 0) - lp.gz) < 1200) game.audio.playMissileLaunch(kind === "AAM");
+    }
+  },
+
+  _spawnGuidedMissile(x, y, z, vx, vy, vz, kind, targetObj, fromLocal, game) {
+    const pa = this._getSharedProjectileAssets();
+    const grp = new THREE.Group();
+    const isAam = (kind === "AAM");
+    const body = new THREE.Mesh(isAam ? pa.aamBodyGeo : pa.agmBodyGeo, isAam ? pa.aamBodyMat : pa.agmBodyMat);
+    body.rotation.x = Math.PI * 0.5; grp.add(body);
+    const flame = new THREE.Mesh(isAam ? pa.aamFlameGeo : pa.agmFlameGeo, isAam ? pa.aamFlameMat : pa.agmFlameMat);
+    flame.rotation.x = -Math.PI * 0.5; flame.position.z = -2.3; grp.add(flame);
+    this.world.toLocal(x, y, z, grp.position);
+    this.scene.add(grp);
+
+    this.activeMissiles.push({
+      mesh: grp, kind,
+      gx: x, gy: y, gz: z,
+      ox: x, oy: y, oz: z,
+      vx, vy, vz,
+      maxSpd: isAam ? 475 : 375,
+      turnRate: isAam ? 5.0 : 3.4,
+      targetId: targetObj ? targetObj.id : null,
+      targetRef: targetObj || null,
+      fromLocal,
+      life: isAam ? 11.5 : 13.0,
+      smokeCd: 0,
+      spoofedByFlare: false
+    });
+  },
+
+  _updateGuidedMissiles(dt, game) {
+    for (let i = this.activeMissiles.length - 1; i >= 0; i--) {
+      const m = this.activeMissiles[i];
+      m.life -= dt;
+      const curSpd = Math.hypot(m.vx, m.vy, m.vz) || 1;
+      const newSpd = Math.min(m.maxSpd, curSpd + 190 * dt);
+      let dirX = m.vx / curSpd, dirY = m.vy / curSpd, dirZ = m.vz / curSpd;
+
+      let tx = null, ty = null, tz = null, tgtValid = false;
+      if (m.targetRef && !m.spoofedByFlare) {
+        const ref = m.targetRef.ref;
+        if (m.targetRef.source === "patrol_jet" && ref && !ref.dead) {
+          tx = ref.gx; ty = ref.gy; tz = ref.gz; tgtValid = true;
+        } else if (m.targetRef.source === "local_plane" && this.activePlane) {
+          tx = this.activePlane.gx; ty = this.activePlane.gy; tz = this.activePlane.gz; tgtValid = true;
+        } else if (m.targetRef.source === "remote_plane" && ref && ref.plane) {
+          tx = ref.plane.x; ty = ref.plane.y; tz = ref.plane.z; tgtValid = true;
+        } else if (m.targetRef.source === "remote_veh" && ref && !ref.onFoot) {
+          tx = ref.gx; ty = (ref.gy || 0) + 1.5; tz = ref.gz; tgtValid = true;
+        } else if (m.targetRef.source === "mecha" && ref && ref.root && ref.root.visible) {
+          tx = ref.gx; ty = (ref._rootY || 0) + 36.0; tz = ref.gz; tgtValid = true;
+        } else if (m.targetRef.source === "cryptid" && ref && !ref.dead && (ref.hp === undefined || ref.hp > 0)) {
+          tx = ref.x !== undefined ? ref.x : (ref.gx || 0);
+          tz = ref.z !== undefined ? ref.z : (ref.gz || 0);
+          const yAimOff = (ref.kind === "godzilla") ? 32.0 : (ref.kind === "sandworm" ? 8.0 : 4.5);
+          ty = (ref.gy !== undefined ? ref.gy : (ref.y !== undefined ? ref.y : this.world.getTerrainInfo(tx, tz, false).height)) + yAimOff;
+          tgtValid = true;
+        } else if (m.targetRef.source === "ocean_cryptid" && ref && ref.state !== "dormant" && ref.mesh && ref.mesh.visible) {
+          const seaL0 = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+          tx = ref.gx || 0;
+          tz = ref.gz || 0;
+          ty = seaL0 + (m.targetRef.id === "sea:yamato" ? 16.0 : 5.0);
+          tgtValid = true;
+        } else if (m.targetRef.source === "police" && ref && !ref.dead) {
+          tx = ref.gx || 0;
+          tz = ref.gz || 0;
+          ty = (ref.gy !== undefined ? ref.gy : this.world.getTerrainInfo(tx, tz, false).height) + 1.5;
+          tgtValid = true;
+        } else if ((m.targetRef.source === "fortress_inst" || m.targetRef.source === "fortress_drone") && ref && !ref.dead) {
+          tx = ref.gx || 0;
+          ty = (ref.gy || 0) + (m.targetRef.source === "fortress_inst" ? 3.0 : 0);
+          tz = ref.gz || 0;
+          tgtValid = true;
+        }
+      }
+
+      if (m.kind === "AAM" && this.activeFlares.length > 0 && !m.spoofedByFlare && m.life < 10.8) {
+        const ecmMod = (this.activePlane && this.activePlane.modules && this.activePlane.modules.ecmPod) ? this.activePlane.modules.ecmPod : null;
+        const flareSpoofR = (ecmMod && ecmMod.hp < 40) ? 45 : (ecmMod && ecmMod.hp > 70 ? 125 : 95);
+        for (let f = 0; f < this.activeFlares.length; f++) {
+          const fl = this.activeFlares[f];
+          if (Math.hypot(fl.gx - m.gx, fl.gy - m.gy, fl.gz - m.gz) < flareSpoofR) {
+            m.spoofedByFlare = true;
+            m.targetRef = null;
+            tx = fl.gx; ty = fl.gy; tz = fl.gz; tgtValid = true;
+            break;
+          }
+        }
+      }
+
+      if (tgtValid && tx !== null) {
+        const toX = tx - m.gx, toY = ty - m.gy, toZ = tz - m.gz;
+        const dist = Math.hypot(toX, toY, toZ) || 1;
+        const steer = Math.min(1, m.turnRate * dt);
+        dirX += (toX / dist - dirX) * steer;
+        dirY += (toY / dist - dirY) * steer;
+        dirZ += (toZ / dist - dirZ) * steer;
+        const nl = Math.hypot(dirX, dirY, dirZ) || 1;
+        dirX /= nl; dirY /= nl; dirZ /= nl;
+      } else if (m.kind === "AGM") {
+        dirY -= 0.045 * dt;
+      }
+
+      m.vx = dirX * newSpd; m.vy = dirY * newSpd; m.vz = dirZ * newSpd;
+      m.gx += m.vx * dt; m.gy += m.vy * dt; m.gz += m.vz * dt;
+      this.world.toLocal(m.gx, m.gy, m.gz, m.mesh.position);
+      m.mesh.lookAt(m.mesh.position.x + m.vx, m.mesh.position.y + m.vy, m.mesh.position.z + m.vz);
+
+      m.smokeCd -= dt;
+      if (m.smokeCd <= 0 && game && game.particles) {
+        m.smokeCd = 0.024;
+        game.particles.emitRGB(m.gx, m.gy, m.gz, 0, 0.4, 0, 0.94, 0.96, 1.0, 1.35, 0.0, 1.8);
+      }
+
+      const gh = this.world.getTerrainInfo(m.gx, m.gz, false).height;
+      let detonated = (m.gy <= gh + 0.4 || m.life <= 0);
+      let directTarget = null;
+      if (!detonated && tgtValid && tx !== null) {
+        const prox = (m.targetRef && (m.targetRef.kind === "KAIJU" || m.targetRef.source === "ocean_cryptid")) ? 32.0 : ((m.targetRef && m.targetRef.source === "mecha") ? 22.0 : (m.kind === "AAM" ? 16.5 : 12.5));
+        if (Math.hypot(tx - m.gx, ty - m.gy, tz - m.gz) < prox) {
+          detonated = true;
+          directTarget = m.targetRef;
+        }
+      }
+
+      if (detonated) {
+        const hitY = Math.max(gh + 0.5, m.gy);
+        if (game && game.particles) {
+          game.particles.emitCrashBurst(m.gx, hitY, m.gz, m.kind === "AGM" ? 4.8 : 3.6, "rock", game.weather ? game.weather.weather : "clear");
+        }
+        if (game && game.audio && game.audio.playArtilleryExplosion) {
+          game.audio.playArtilleryExplosion(m.kind === "AGM" ? 0.85 : 0.65);
+        }
+        if (m.fromLocal && game) {
+          if (directTarget && directTarget.source === "patrol_jet") {
+            this._destroyPatrolJet(directTarget.ref, game, m.kind === "AAM" ? "AAM SEEKER" : "AGM");
+          } else if (directTarget && directTarget.source === "mecha" && game.savannaMechas && game.savannaMechas.checkProjectileHit) {
+            game.savannaMechas.checkProjectileHit(m.gx - dirX * 14, hitY - dirY * 14, m.gz - dirZ * 14, dirX, dirY, dirZ, 75, 152, game.particles, game.audio, game);
+            if (game.showCombatHitmarker) game.showCombatHitmarker("crit", "ATGM HIT MECHA!");
+          } else if (directTarget && (directTarget.source === "remote_plane" || directTarget.source === "remote_veh")) {
+            if (game.showCombatHitmarker) game.showCombatHitmarker("kill", `${m.kind} DIRECT HIT!`);
+            if (game.network && game.network.send) {
+              game.network.send({
+                type: "cannon_fire", shell: m.kind === "AGM" ? "he" : "ap", cal: m.kind === "AGM" ? 155 : 120,
+                x0: m.ox, y0: m.oy, z0: m.oz, x1: m.gx, y1: hitY, z1: m.gz,
+                hp: directTarget.peerId, hlx: 0, hly: 1.8, hlz: 0, hpart: "turret", hnx: 0, hny: 1, hnz: 0
+              });
+            }
+          }
+          if (game.cryptids && game.cryptids.applyCannonHit) {
+            const cRes = game.cryptids.applyCannonHit(m.gx, hitY, m.gz, "he", game.audio, m.kind === "AGM" ? 155 : 120);
+            if (cRes && cRes.hit) {
+              if (game.showCombatHitmarker) game.showCombatHitmarker("crit", cRes.kind === "godzilla" ? (cRes.staggered ? "KAIJU STAGGERED!" : "GODZILLA DIRECT HIT!") : "CRYPTID HIT!");
+              if (cRes.kind === "godzilla" && game.ui && cRes.staggered) {
+                game.ui.toast("☢ AIRSTRIKE DIRECT HIT! Tetsujira staggered by missile salvo!");
+              }
+            }
+          }
+          if (game._hitOceanCryptids) game._hitOceanCryptids(m.gx, hitY, m.gz, m.kind === "AGM" ? 72 : 45);
+          if (m.kind === "AGM" && game.gasStations) game.gasStations.checkProjectileHit(m.gx, hitY, m.gz, 18.0, game, false);
+          if (game.townNpcs && game.townNpcs.applyExplosionBlast) {
+            game.townNpcs.applyExplosionBlast(m.gx, hitY, m.gz, m.kind === "AGM" ? 26.0 : 14.0, 1.45, game.audio, game.particles, game.ui, game, m.kind === "AGM" ? "Air-to-Ground Missile" : "Air-to-Air Missile");
+          }
+          if (game._damageMilitiaPatrolsAt) game._damageMilitiaPatrolsAt(m.gx, hitY, m.gz, m.kind === "AGM" ? 24.0 : 14.0, 140);
+          if (game.aiFortress && game.aiFortress.applyExplosionAt) {
+            game.aiFortress.applyExplosionAt(m.gx, hitY, m.gz, m.kind === "AGM" ? 26.0 : 18.0, m.kind === "AGM" ? 265 : 145, game);
+          }
+          if (m.kind === "AGM" && game._applyIncomingOrdnanceDamage) {
+            game._applyIncomingOrdnanceDamage(m.gx, hitY, m.gz, "rocket122", 155, true, m.ox, m.oy, m.oz, null);
+          }
+        } else if (!m.fromLocal && game && directTarget && directTarget.source === "local_plane" && this.activePlane) {
+          this.damageLocalPlane(m._fortressSam ? 32 : 54, m._fortressSam ? "BASTION-140 SAM MISSILE" : "INCOMING AAM", game);
+        }
+        this.scene.remove(m.mesh);
+        this.activeMissiles.splice(i, 1);
+      }
+    }
+  }
+});

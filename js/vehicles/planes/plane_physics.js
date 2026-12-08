@@ -1,0 +1,1179 @@
+// ============================================================================
+// js/vehicles/planes/plane_physics.js — 6-DOF Fixed-Wing & Rotor-Disk Helicopter Flight Physics, Surface FX & Remote Sync
+// ============================================================================
+window.KK = window.KK || {};
+
+Object.assign(KK.PlaneManager.prototype, {
+  // ==========================================================================
+  // REVAMPED 6-DOF QUATERNION FLIGHT PHYSICS, SUSPENSION, FUEL, BRAKES & CRASHES!
+  // ==========================================================================
+  update(dt, input, game) {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const stepDt = Math.min(0.05, Math.max(0.001, dt));
+    if (this._stallBeepCd > 0) this._stallBeepCd -= stepDt;
+    if (this._wakeSprayCd > 0) this._wakeSprayCd -= stepDt;
+    if (this._dustSprayCd > 0) this._dustSprayCd -= stepDt;
+    if (this._brakeSmokeCd > 0) this._brakeSmokeCd -= stepDt;
+
+    let wakeVisible = false;
+    let dustVisible = false;
+
+    for (let i = this.spawnedPlanes.length - 1; i >= 0; i--) {
+      const p = this.spawnedPlanes[i];
+      const sp = p.spec;
+      const isActive = (this.activePlane === p);
+      if (p.cannonCd > 0) p.cannonCd = Math.max(0, p.cannonCd - stepDt);
+      if (p.ordnanceCd > 0) p.ordnanceCd = Math.max(0, p.ordnanceCd - stepDt);
+      if (p.flareCd > 0) p.flareCd = Math.max(0, p.flareCd - stepDt);
+      if (p.spawnGrace > 0) p.spawnGrace = Math.max(0, p.spawnGrace - stepDt);
+
+      // Process Cascading 5-Flare Salvo!
+      if (p.flareSalvoLeft > 0) {
+        p.flareSalvoTimer -= stepDt;
+        if (p.flareSalvoTimer <= 0) {
+          const sideSign = (p.flareSalvoLeft % 2 === 0) ? -1 : 1;
+          this._ejectSingleFlare(p, sideSign, game);
+          p.flareSalvoLeft--;
+          p.flareSalvoTimer = 0.052;
+        }
+      }
+
+      let ctrlRoll = 0, ctrlPitch = 0, ctrlYaw = 0, braking = false;
+      const prevGx = p.gx, prevGy = p.gy, prevGz = p.gz;
+      const prevSpeedMs = p.speedMs || 0;
+      const mods = p.modules || null;
+      // Split-wing modularity (An-225 has Inboard 62% + Outboard 38% per side; standard planes use single wingL/wingR)
+      const wLInF = (mods && mods.wingL) ? (mods.wingL.hp / 100) : 1.0;
+      const wRInF = (mods && mods.wingR) ? (mods.wingR.hp / 100) : 1.0;
+      const wLFrac = (mods && mods.wingLOut) ? (wLInF > 0 ? (0.62 * wLInF + 0.38 * (mods.wingLOut.hp / 100)) : 0) : wLInF;
+      const wRFrac = (mods && mods.wingROut) ? (wRInF > 0 ? (0.62 * wRInF + 0.38 * (mods.wingROut.hp / 100)) : 0) : wRInF;
+      const wingLiftFrac = (wLFrac + wRFrac) * 0.5;
+
+      // Generalized N-engine thrust & lever-arm-weighted asymmetric yaw torque (1, 2, 4, or 6 individual engines!)
+      let avgEngFrac = 1.0;
+      let engAsymTorque = 0.0;
+      let engLFrac = 1.0;
+      let engRFrac = 1.0;
+      if (mods) {
+        let engSum = 0, engCnt = 0, asymSum = 0;
+        for (const ek in mods) {
+          const em = mods[ek];
+          if (em && em.isEngine) {
+            const ef = Math.max(0, em.hp / 100);
+            engSum += ef;
+            engCnt++;
+            asymSum += ef * (em.side || 0) * (em.arm || 0.6);
+            if ((em.side || 0) >= 0) engLFrac = Math.min(engLFrac, ef);
+            if ((em.side || 0) <= 0) engRFrac = Math.min(engRFrac, ef);
+          }
+        }
+        if (engCnt > 0) {
+          avgEngFrac = engSum / engCnt;
+          engAsymTorque = asymSum / Math.max(1, engCnt * 0.5);
+        }
+      }
+      const tailFrac = (mods && mods.tail) ? (mods.tail.hp / 100) : 1.0;
+      const fuelTankFrac = (mods && mods.fuelTank) ? (mods.fuelTank.hp / 100) : 1.0;
+      const liftFanFrac = (mods && mods.liftFan) ? (mods.liftFan.hp / 100) : 1.0;
+      const oilCoolerFrac = (mods && mods.oilCooler) ? (mods.oilCooler.hp / 100) : 1.0;
+      const tvcFrac = (mods && mods.tvcCore) ? (mods.tvcCore.hp / 100) : 1.0;
+      const pontoonFrac = (mods && mods.pontoons) ? (mods.pontoons.hp / 100) : 1.0;
+      const avionicsFrac = (mods && mods.avionics) ? (mods.avionics.hp / 100) : 1.0;
+      const cftFrac = (mods && mods.cftRadar) ? (mods.cftRadar.hp / 100) : 1.0;
+
+      if (p.vtolMode && sp.vtol && mods && mods.liftFan && liftFanFrac <= 0) {
+        p.vtolMode = false;
+        if (isActive && game && game.ui) game.ui.toast("⚠ VTOL LIFT-FAN DESTROYED! Hover offline — fly conventionally!", true);
+      }
+      const vtolLifting = !!(isActive && p.vtolMode && sp.vtol && p.fuel > 0 && p.throttle > 0.50 && liftFanFrac > 0.20 && avgEngFrac > 0.10);
+
+      if (isActive && input) {
+        ctrlRoll = input.roll || 0;
+        ctrlPitch = input.pitch || 0;
+        ctrlYaw = input.yaw || 0;
+        braking = !!input.brake;
+        p._lastCtrlRoll = ctrlRoll;
+        p._lastCtrlPitch = ctrlPitch;
+        p._lastCtrlYaw = ctrlYaw;
+
+        // Fuel Check, Realistic Consumption + Punctured Fuel Tank / CFT Leak!
+        if (p.fuel <= 0) {
+          p.fuel = 0;
+          p.throttle = Math.max(0, p.throttle - 0.8 * stepDt);
+          if (p.vtolMode) {
+            p.vtolMode = false;
+            if (game && game.ui) game.ui.toast("⚠ VTOL HOVER LOST — Fuel exhausted! Glide carefully!", true);
+          }
+        } else {
+          const thrDelta = (input.thrUp ? 0.58 : 0) - (input.thrDown ? 0.68 : 0);
+          let maxThr = sp.engineType === "afterburner" ? 1.15 : 1.0;
+          // Special Module: An-2 Oil Cooler overheating limits radial throttle!
+          if (mods && mods.oilCooler && oilCoolerFrac < 0.50) maxThr = Math.min(maxThr, 0.58 + oilCoolerFrac * 0.45);
+          p.throttle = Math.max(0, Math.min(maxThr, p.throttle + thrDelta * stepDt));
+          const abMult = p.throttle > 1.0 ? 2.6 : 1.0;
+          let burn = (sp.fuelBurnPerSec || 2.0) * (0.08 + p.throttle * 0.92) * abMult * stepDt;
+          // Punctured fuel tank OR damaged F-15E CFT actively leaks fuel!
+          if (fuelTankFrac < 0.65) burn += (sp.fuelBurnPerSec || 2.0) * (1.0 - fuelTankFrac / 0.65) * 4.2 * stepDt;
+          if (mods && mods.cftRadar && cftFrac < 0.45) burn += (sp.fuelBurnPerSec || 2.0) * 1.4 * stepDt;
+          p.fuel = Math.max(0, p.fuel - burn);
+          if (p.fuel <= p.fuelCapacity * 0.18 && !p.lowFuelWarned) {
+            p.lowFuelWarned = true;
+            if (game && game.ui) game.ui.toast(`⛽ LOW FUEL (<18%)! Land at any Airstrip Hangar or AZS Station to refuel!`, true);
+          }
+          if (p.fuel <= 0) {
+            if (p.vtolMode) p.vtolMode = false;
+            if (game && game.ui) game.ui.toast(`⚠ FUEL EXHAUSTED — ENGINE FLAMEOUT! Glide carefully to an emergency landing!`, true);
+          }
+        }
+
+        // Auto-refuel if parked/taxiing slowly near an Airstrip Hangar OR AZS Gas Station!
+        if (p.onGround && p.speedKmh < 12 && p.fuel < p.fuelCapacity * 0.99) {
+          const nearStrip = this.findNearbyAirstrip(p.gx, p.gz, 95);
+          const nearGas = game && game.gasStations && game.gasStations.getNearbyStation ? game.gasStations.getNearbyStation(p.gx, p.gz, 35) : null;
+          if (nearStrip || nearGas) {
+            p.fuel = Math.min(p.fuelCapacity, p.fuel + p.fuelCapacity * 0.25 * stepDt);
+            p.lowFuelWarned = false;
+          }
+        }
+
+        p.airbraking = !p.onGround && braking;
+        p.groundBraking = p.onGround && braking;
+
+        if (sp.isHelicopter) {
+          // v29.9 REWORKED HELICOPTER FLIGHT DYNAMICS (True 3D Rotor-Disk Thrust Vector + SAS + ETL + Ground Effect!)
+          // Default plane controls:
+          //   W / S        = Collective Up / Down (0.50 = hover neutral)
+          //   ArrowUp/Down = Cyclic Nose Down (accelerate forward) / Nose Up (flare, brake, reverse)
+          //   ArrowL / R   = Cyclic Bank Left / Right (strafe at low speed, coordinated turn at cruise)
+          //   A / D        = Tail Rotor Yaw Left / Right
+          //   Space        = Auto-Hover Stabilizer & Airbrake
+          const hasPwr = (p.fuel > 0);
+          const heliPwr = hasPwr ? Math.max(0.22, 0.35 + 0.65 * avgEngFrac) : 0.0;
+          const tailAuthH = 0.35 + 0.65 * tailFrac;
+
+          if (p.heliPitch === undefined) {
+            this._tmpE.setFromQuaternion(p.quat, "YXZ");
+            p.heliPitch = this._tmpE.x || 0;
+            p.heliRoll  = this._tmpE.z || 0;
+            p.heliYaw   = this._tmpE.y || 0;
+          }
+
+          const hSpdNow = Math.hypot(p.vx, p.vz);
+          const maxMsH = (sp.maxKmh || 280) / 3.6;
+
+          if (p.onGround) {
+            // Stay planted cleanly on landing gear while spooling up collective!
+            p.heliPitch += (0 - p.heliPitch) * Math.min(1, stepDt * 7.0);
+            p.heliRoll  += (0 - p.heliRoll)  * Math.min(1, stepDt * 7.0);
+            p.heliYaw   += (ctrlYaw * 0.65 * tailAuthH) * stepDt;
+            p.vx *= Math.exp(-6.5 * stepDt);
+            p.vz *= Math.exp(-6.5 * stepDt);
+            if (hasPwr && p.throttle > 0.51) {
+              p.onGround = false;
+              p.vy = Math.max(p.vy, (p.throttle - 0.48) * 14.0 * heliPwr);
+            }
+          } else {
+            // 1. CYCLIC PITCH & ROLL with Smooth Stability Augmentation (SAS)
+            const maxPitch = braking ? 0.06 : 0.44; // ~25° nose down/up
+            const maxBank  = braking ? 0.06 : 0.60; // ~34° bank
+            const tgtPitch = braking ? 0 : (ctrlPitch * maxPitch);
+            const tgtRoll  = braking ? 0 : (ctrlRoll  * maxBank);
+            const respP = braking ? 7.0 : (Math.abs(ctrlPitch) > 0.05 ? 4.8 : 2.6);
+            const respR = braking ? 7.0 : (Math.abs(ctrlRoll)  > 0.05 ? 5.2 : 2.8);
+            p.heliPitch += (tgtPitch - p.heliPitch) * Math.min(1, stepDt * respP);
+            p.heliRoll  += (tgtRoll  - p.heliRoll)  * Math.min(1, stepDt * respR);
+
+            // 2. TAIL ROTOR YAW + COORDINATED BANK TURN AT CRUISE SPEED
+            const cruiseBlend = Math.min(1.0, hSpdNow / 24.0);
+            const bankTurnYaw = -Math.sin(p.heliRoll) * (sp.turnRate || 1.55) * 0.95 * cruiseBlend;
+            const pedalYaw    = ctrlYaw * (sp.turnRate || 1.55) * (1.28 - 0.35 * cruiseBlend) * tailAuthH;
+            p.heliYaw += (pedalYaw + bankTurnYaw) * stepDt;
+
+            this._tmpQ.setFromEuler(this._tmpE.set(p.heliPitch, p.heliYaw, p.heliRoll, "YXZ"));
+            p.quat.slerp(this._tmpQ, Math.min(1, stepDt * 12.0));
+
+            // 3. TRUE 3D ROTOR-DISK THRUST VECTOR ALONG LOCAL +Y MAST!
+            // ArrowUp (ctrlPitch > 0) pitches nose DOWN -> local +Y tilts FORWARD (+Z) -> smooth forward flight!
+            // ArrowDown (ctrlPitch < 0) pitches nose UP -> local +Y tilts BACKWARD (-Z) -> flare/brake/reverse!
+            this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat).normalize();
+            const gAcc = 19.6;
+            const aglNow = Math.max(0, p.agl || 0);
+            const groundEffect = aglNow < 9.0 ? (1.0 + (1.0 - aglNow / 9.0) * 0.14) : 1.0;
+            const etlBoost = 1.0 + Math.min(0.20, (hSpdNow / 26.0) * 0.20); // Effective Translational Lift!
+
+            if (hasPwr) {
+              // Auto-hover collective stabilization when holding Spacebar
+              if (braking) {
+                p.throttle += (0.50 - p.throttle) * Math.min(1, stepDt * 3.8);
+              }
+              const tiltCos = Math.max(0.72, this._tmpUp.y);
+              // Collective mapping: 0.50 = hover neutral (1.0g), 1.0 = ~1.88g strong climb, 0.0 = ~0.22g controlled descent
+              const collScale = (p.throttle >= 0.50)
+                ? (1.0 + (p.throttle - 0.50) * 1.76)
+                : (0.22 + (p.throttle / 0.50) * 0.78);
+              const totalLiftAcc = (gAcc / tiltCos) * collScale * heliPwr * groundEffect * etlBoost;
+
+              // Vertical acceleration + gentle hover deadband damping near 50% collective
+              let ay = totalLiftAcc * this._tmpUp.y - gAcc;
+              const inHoverBand = Math.abs(p.throttle - 0.50) < 0.055;
+              const vDamp = braking ? 4.2 : (inHoverBand ? 2.8 : 0.95);
+              p.vy = (p.vy + ay * stepDt) * Math.exp(-vDamp * stepDt);
+
+              // Horizontal rotor-disk thrust vector!
+              const horizBoost = 1.55 + ((sp.accel || 30) - 24) * 0.025;
+              const ax = braking ? 0 : (this._tmpUp.x * totalLiftAcc * horizBoost);
+              const az = braking ? 0 : (this._tmpUp.z * totalLiftAcc * horizBoost);
+              const dragLin = braking ? 3.9 : 0.34;
+              const dragQuad = braking ? 0.02 : (0.0085 * (hSpdNow / Math.max(10, maxMsH)));
+              const dragTotal = dragLin + dragQuad * hSpdNow;
+              p.vx += (ax - p.vx * dragTotal) * stepDt;
+              p.vz += (az - p.vz * dragTotal) * stepDt;
+            } else {
+              // Fuel-out Autorotation: survivable cushioned descent instead of brick nose-dive!
+              p.vy = Math.max(-9.5, p.vy - 6.8 * stepDt);
+              p.vx *= Math.exp(-0.55 * stepDt);
+              p.vz *= Math.exp(-0.55 * stepDt);
+            }
+
+            const newHSpd = Math.hypot(p.vx, p.vz);
+            if (newHSpd > maxMsH) {
+              const sc = maxMsH / newHSpd;
+              p.vx *= sc; p.vz *= sc;
+            }
+          }
+
+          p.gx += p.vx * stepDt; p.gy += p.vy * stepDt; p.gz += p.vz * stepDt;
+          p.speedMs = Math.hypot(p.vx, p.vy, p.vz);
+          p.speedKmh = p.speedMs * 3.6;
+          p.gLoad = 1.0 + Math.min(1.8, Math.abs(p.heliRoll) * 1.45 + Math.max(0, p.vy) * 0.04);
+          p.pitch = p.heliPitch; p.roll = p.heliRoll; p.yaw = p.heliYaw;
+        } else if (p.vtolMode && sp.vtol && p.fuel > 0) {
+          // FALKE-140 VTOL HOVER PHYSICS (Fixed runway liftoff + Lift-Fan & Engine Health Scaling!)
+          this._tmpE.setFromQuaternion(p.quat, "YXZ");
+          let yv = this._tmpE.y;
+          yv += ((ctrlYaw || -ctrlRoll * 0.75) * 1.25 * (0.35 + 0.65 * tailFrac)) * stepDt;
+          const tRoll = ctrlRoll * 0.28 + (wLFrac - wRFrac) * 0.18;
+          const tPitch = ctrlPitch * 0.22;
+          this._tmpQ.setFromEuler(this._tmpE.set(tPitch, yv, tRoll, "YXZ"));
+          p.quat.slerp(this._tmpQ, Math.min(1, stepDt * 6.0));
+          const vtolPwr = Math.max(0.12, liftFanFrac * (0.35 + 0.65 * avgEngFrac));
+          const liftAcc = (p.throttle - 0.46) * 48.0 * vtolPwr;
+          if (p.onGround && vtolLifting) {
+            // Immediate clean breakaway from runway surface when throttling past 50% in VTOL Hover!
+            p.onGround = false;
+            p.vy = Math.max(p.vy, (p.throttle - 0.45) * 14.0 * vtolPwr);
+          } else {
+            p.vy = (p.vy + liftAcc * stepDt) * Math.exp(-1.85 * stepDt);
+          }
+          const fwdCmd = (ctrlPitch < 0 ? 1 : (ctrlPitch > 0 ? -1 : 0)) * 52 * vtolPwr;
+          const sY = Math.sin(yv), cY = Math.cos(yv);
+          const dragV = braking ? 3.8 : 1.4;
+          p.vx += (sY * fwdCmd - p.vx * dragV) * stepDt;
+          p.vz += (cY * fwdCmd - p.vz * dragV) * stepDt;
+          p.gx += p.vx * stepDt; p.gy += p.vy * stepDt; p.gz += p.vz * stepDt;
+          p.speedMs = Math.hypot(p.vx, p.vy, p.vz);
+          p.speedKmh = p.speedMs * 3.6;
+          p.gLoad = 1.0;
+        } else {
+          // TRUE 6-DOF QUATERNION AERODYNAMICS + PER-MODULE DAMAGE PHYSICS (Wings, Engines, Tail, Special Modules!)
+          const tvcSpeedMult = (mods && mods.tvcCore && tvcFrac < 0.45) ? (0.80 + tvcFrac * 0.44) : 1.0;
+          const tvcAgilMult  = (mods && mods.tvcCore && tvcFrac < 0.45) ? (0.68 + tvcFrac * 0.70) : 1.0;
+          const maxMs = ((sp.maxKmh || 300) / 3.6) * tvcSpeedMult;
+          const baseStallMs = (sp.stallKmh || 70) / 3.6;
+          // Losing wing lift raises effective stall speed — keep speed high to limp home on one wing!
+          const stallMs = baseStallMs / Math.max(0.46, Math.sqrt(Math.max(0.18, wingLiftFrac)));
+          const takeoffMs = (sp.takeoffKmh || 95) / 3.6;
+
+          const ctrlAuth = p.onGround
+            ? Math.min(1, p.speedMs / Math.max(8, takeoffMs * 0.55))
+            : Math.max(0.28, Math.min(1.05, p.speedMs / takeoffMs));
+          const tailAuth = 0.24 + 0.76 * tailFrac;
+
+          if (p.onGround) {
+            // Ground Rollout: A/D steers nosewheel, ArrowDown rotates nose up for liftoff!
+            const steer = ctrlYaw * (1.05 * Math.min(1, p.speedMs / 10 + 0.20)) * stepDt;
+            this._tmpQ2.setFromAxisAngle(this._tmpUp.set(0, 1, 0), steer);
+            p.quat.premultiply(this._tmpQ2).normalize();
+
+            if (p.speedMs >= takeoffMs * 0.72 && ctrlPitch < 0) {
+              const dp = ctrlPitch * sp.pitchRate * 0.62 * tailAuth * stepDt;
+              this._tmpQ2.setFromAxisAngle(this._tmpRight.set(1, 0, 0), dp);
+              p.quat.multiply(this._tmpQ2).normalize();
+            }
+            p.angRoll = 0; p.angPitch = 0; p.angYaw = 0; p.gLoad = 1.0;
+          } else {
+            // FULL 360° UNRESTRICTED FLIGHT ROTATIONS IN LOCAL AIRCRAFT FRAME!
+            // Asymmetric wing damage creates real roll torque toward the damaged/missing wing:
+            //   wingL lost (wLFrac=0, wRFrac=1) -> wingDiff = -1 -> rolls LEFT wing DOWN (negative Z).
+            //   High-speed lifting-body jets can counter-roll and limp home; slow props / stalling jets spiral!
+            const wingDiff = wLFrac - wRFrac;
+            const wingRollTorque = wingDiff * (sp.military ? 1.32 : 1.72) * (0.65 + 0.35 * Math.min(1.2, stallMs / Math.max(12, p.speedMs)));
+            // Multi-engine asymmetric engine-out yaw pull (weighted by wing lever arm for 2/4/6-engine aircraft!)
+            const engYawPull = p.isTwinEng ? engAsymTorque * 0.34 * Math.max(0.15, p.throttle) : 0;
+            // Tail/Avionics flutter when badly damaged
+            const tailFlutter = (tailFrac < 0.45 ? Math.sin(performance.now() * 0.014) * (0.45 - tailFrac) * 0.55 : 0)
+              + ((mods && mods.avionics && avionicsFrac < 0.40) ? Math.sin(performance.now() * 0.009) * 0.14 : 0);
+
+            const rollCtrlScale = (0.35 + 0.65 * wingLiftFrac) * tvcAgilMult;
+            const tRollRate  = ctrlRoll * (sp.rollRate || 2.2) * ctrlAuth * rollCtrlScale + wingRollTorque;
+            const tPitchRate = ctrlPitch * (sp.pitchRate || 1.5) * ctrlAuth * tailAuth * tvcAgilMult + tailFlutter;
+            const tYawRate   = ctrlYaw * (sp.turnRate || 1.1) * 0.72 * ctrlAuth * tailAuth + engYawPull;
+
+            p.angRoll  += (tRollRate  - p.angRoll)  * Math.min(1, stepDt * 7.5);
+            p.angPitch += (tPitchRate - p.angPitch) * Math.min(1, stepDt * 7.0);
+            p.angYaw   += (tYawRate   - p.angYaw)   * Math.min(1, stepDt * 6.0);
+
+            this._tmpQ2.setFromEuler(this._tmpE.set(p.angPitch * stepDt, p.angYaw * stepDt, p.angRoll * stepDt, "YXZ"));
+            p.quat.multiply(this._tmpQ2).normalize();
+
+            if (input.autopilotHold) {
+              this._tmpE.setFromQuaternion(p.quat, "YXZ");
+              this._tmpE.z *= Math.exp(-2.4 * stepDt);
+              this._tmpE.x *= Math.exp(-1.5 * stepDt);
+              p.quat.setFromEuler(this._tmpE);
+            }
+
+            this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
+            this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat).normalize();
+            const liftYawDelta = (this._tmpUp.x * this._tmpFwd.z - this._tmpUp.z * this._tmpFwd.x);
+            this._tmpQ2.setFromAxisAngle(this._tmpV3.set(0, 1, 0), +liftYawDelta * (sp.turnRate || 1.1) * 0.95 * ctrlAuth * Math.max(0.35, wingLiftFrac) * stepDt);
+            p.quat.premultiply(this._tmpQ2).normalize();
+
+            const turnOmega = Math.abs(p.angPitch) + Math.abs(liftYawDelta) * 0.95;
+            p.gLoad = Math.min(9.5, 1.0 + (turnOmega * p.speedMs) / 9.81 * 0.55);
+          }
+
+          this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
+          this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat).normalize();
+
+          // Thrust (scaled by Engine Module HP!), Drag (increased by missing wing / damaged pontoons), Gravity & Brakes!
+          const gearDrag = p.gearDown ? 0.14 : 0.0;
+          const dmgDrag = (1.0 - wingLiftFrac) * 0.22 + ((p.onWater && mods && mods.pontoons && pontoonFrac < 0.45) ? 0.55 : 0);
+          const airbrakeDrag = p.airbraking ? 26.5 : 0.0;
+          const wheelBrakeDrag = p.groundBraking ? 30.0 : 0.0;
+          const gBleedDrag = (!p.onGround && p.gLoad > 1.35) ? Math.pow(p.gLoad - 1.2, 1.55) * 4.4 : 0.0;
+          const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - dmgDrag);
+          const thrustAcc = (p.fuel > 0 ? p.throttle * (sp.accel || 24) * avgEngFrac : 0);
+          const aeroDrag = (p.speedMs / Math.max(1, effMaxMs)) * (sp.accel || 24) * (0.88 + gearDrag + dmgDrag);
+          const gravAcc = p.onGround ? 0 : (-this._tmpFwd.y * 19.5);
+          const totalAcc = thrustAcc - aeroDrag - gBleedDrag - airbrakeDrag - wheelBrakeDrag + gravAcc;
+
+          p.speedMs = Math.max(0, Math.min(maxMs * 1.12, p.speedMs + totalAcc * stepDt));
+          if (p.groundBraking && p.speedMs < 1.2) p.speedMs = 0;
+          p.speedKmh = p.speedMs * 3.6;
+
+          if (p.airbraking && game && p.speedKmh > 140) {
+            game.cameraShake = Math.max(game.cameraShake || 0, 0.08);
+          }
+          if (p.groundBraking && p.speedKmh > 25 && this._brakeSmokeCd <= 0 && game && game.particles) {
+            this._brakeSmokeCd = 0.055;
+            game.particles.emitRGB(p.gx, p.gy - sp.gearHeight + 0.3, p.gz, (Math.random() - 0.5) * 2, 1.8, (Math.random() - 0.5) * 2, 0.85, 0.85, 0.88, 1.3, 0.0, 1.2);
+          }
+
+          let sinkVy = 0;
+          // Reduced wing lift causes steady sink if airspeed isn't high enough to compensate!
+          if (!p.onGround && wingLiftFrac < 0.85) {
+            const liftSpdBoost = Math.min(1.0, p.speedMs / Math.max(15, stallMs * 1.35));
+            sinkVy -= (1.0 - wingLiftFrac) * (1.0 - liftSpdBoost * 0.72) * 14.5;
+          }
+          if (!p.onGround && !p.vtolMode && p.speedMs < stallMs) {
+            const axX = this._axisX || (this._axisX = new THREE.Vector3(1, 0, 0));
+            const axZ = this._axisZ || (this._axisZ = new THREE.Vector3(0, 0, 1));
+            const stallDef = Math.min(1.0, (stallMs - p.speedMs) / Math.max(1, stallMs));
+            sinkVy -= stallDef * 21.0;
+            if (this._tmpFwd.y > -0.62) {
+              this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
+              const invSign = this._tmpUp.y >= -0.05 ? 1 : -1;
+              const noseDropRate = (0.38 + stallDef * 1.15) * stepDt * invSign;
+              this._tmpQ.setFromAxisAngle(axX, noseDropRate);
+              p.quat.multiply(this._tmpQ);
+            }
+            const buffetRoll = Math.sin(performance.now() * 0.011 + p.gx * 0.05) * stallDef * 0.55 * stepDt;
+            this._tmpQ.setFromAxisAngle(axZ, buffetRoll);
+            p.quat.multiply(this._tmpQ).normalize();
+            this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
+            if (this._stallBeepCd <= 0 && game && game.audio && game.audio.playStallBeep) {
+              game.audio.playStallBeep();
+              this._stallBeepCd = 0.45;
+            }
+          }
+          p.vx = this._tmpFwd.x * p.speedMs;
+          p.vy = this._tmpFwd.y * p.speedMs + sinkVy;
+          p.vz = this._tmpFwd.z * p.speedMs;
+
+          if (p.onGround && (p.speedMs < takeoffMs * 0.92 || p.vy < 1.5)) p.vy = 0;
+          p.gx += p.vx * stepDt;
+          p.gy += p.vy * stepDt;
+          p.gz += p.vz * stepDt;
+        }
+      } else if (!p.onGround) {
+        // REALISTIC PILOTLESS AIRBORNE PHYSICS (Exiting mid-air NEVER freezes the plane in the sky!)
+        // Engines gradually spool down, aircraft noses into a ballistic glide/dive until ground/water impact -> FIREBALL!
+        p.throttle *= Math.exp(-0.22 * stepDt);
+        p.vtolMode = false;
+        p.airbraking = false;
+        p.groundBraking = false;
+        const maxMs = (sp.maxKmh || 300) / 3.6;
+        // Slowly pitch nose downward under unpiloted gravity
+        this._tmpQ2.setFromAxisAngle(this._tmpRight.set(1, 0, 0), 0.16 * stepDt);
+        p.quat.multiply(this._tmpQ2).normalize();
+        this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
+        const gravAcc = -this._tmpFwd.y * 19.5;
+        const dragAcc = (p.speedMs / Math.max(1, maxMs)) * (sp.accel || 22) * 0.72;
+        p.speedMs = Math.max(24, Math.min(maxMs * 1.15, p.speedMs + (p.throttle * (sp.accel || 22) - dragAcc + gravAcc) * stepDt));
+        p.speedKmh = p.speedMs * 3.6;
+        p.vx = this._tmpFwd.x * p.speedMs;
+        p.vy = this._tmpFwd.y * p.speedMs - 9.8 * stepDt * 2.2;
+        p.vz = this._tmpFwd.z * p.speedMs;
+        p.gx += p.vx * stepDt;
+        p.gy += p.vy * stepDt;
+        p.gz += p.vz * stepDt;
+      } else {
+        // Parked on runway: gently coast to a complete stop
+        p.throttle *= Math.exp(-2.8 * stepDt);
+        p.speedMs *= Math.exp(-1.8 * stepDt);
+        if (p.speedMs < 0.35) p.speedMs = 0;
+        p.speedKmh = p.speedMs * 3.6;
+        this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
+        p.vx = this._tmpFwd.x * p.speedMs;
+        p.vy = 0;
+        p.vz = this._tmpFwd.z * p.speedMs;
+        p.gx += p.vx * stepDt;
+        p.gz += p.vz * stepDt;
+        p.airbraking = false; p.groundBraking = false;
+      }
+
+      // Extract Euler angles (yaw/pitch/roll) from Quaternion for HUD, Camera & Multiplayer sync
+      this._tmpE.setFromQuaternion(p.quat, "YXZ");
+      p.pitch = this._tmpE.x;
+      p.yaw   = this._tmpE.y;
+      p.roll  = this._tmpE.z;
+
+      // 1. SWEPT MECHA & SOLID BUILDING COLLISIONS (Substepped to prevent Mach 2.4 tunneling; includes pilotless airborne planes!)
+      const checkCol = (isActive || !p.onGround) && (p.spawnGrace || 0) <= 0 && !p.crashed;
+      if (checkCol) {
+        const moveDist = Math.hypot(p.gx - prevGx, p.gy - prevGy, p.gz - prevGz);
+        const colSteps = Math.max(1, Math.min(6, Math.ceil(moveDist / 6.0)));
+        const hasMecha = !!(game && game.savannaMechas && game.savannaMechas.checkPlaneCollision);
+        const hasBldg = !!(this.world && this.world.getNearbyBuildingColliders);
+        const pRad = Math.max(3.8, (sp.wingspan || 11.0) * 0.32);
+        const bCols = hasBldg
+          ? this.world.getNearbyBuildingColliders((prevGx + p.gx) * 0.5, (prevGz + p.gz) * 0.5, pRad + moveDist * 0.5 + 4.0)
+          : null;
+        let crashedCol = false;
+        for (let cs = 1; cs <= colSteps; cs++) {
+          const t = cs / colSteps;
+          const sx = prevGx + (p.gx - prevGx) * t;
+          const sy = prevGy + (p.gy - prevGy) * t;
+          const sz = prevGz + (p.gz - prevGz) * t;
+          if (hasMecha) {
+            const hitM = game.savannaMechas.checkPlaneCollision(sx, sy, sz, 6.5, game.particles, game.audio, game);
+            if (hitM) {
+              p.gx = sx; p.gy = sy; p.gz = sz;
+              this._crashPlane(p, `COLLISION WITH ${hitM.name || "EINHEIT TITAN"}`, game);
+              crashedCol = true;
+              break;
+            }
+          }
+          if (bCols && bCols.length > 0) {
+            let hitB = null;
+            for (let bi = 0; bi < bCols.length; bi++) {
+              const b = bCols[bi];
+              if (sy - 1.6 > b.yMax || sy + 2.2 < b.yMin) continue;
+              if (sx + pRad < b.minX || sx - pRad > b.maxX) continue;
+              if (sz + pRad < b.minZ || sz - pRad > b.maxZ) continue;
+              hitB = b;
+              break;
+            }
+            if (hitB) {
+              p.gx = sx; p.gy = sy; p.gz = sz;
+              this._crashPlane(p, `COLLISION WITH ${(hitB.label || "BUILDING").toUpperCase()}`, game);
+              crashedCol = true;
+              break;
+            }
+          }
+        }
+        if (crashedCol) continue;
+      }
+
+      // 2. GROUND, WATER SURFACE, UNEVEN SLOPE ALIGNMENT, OLEO SUSPENSION & DESTRUCTIVE CRASH CHECK!
+      const gInfo = this.world.getTerrainInfo(p.gx, p.gz, false);
+      const nextGroundY = gInfo.height;
+      const rc = this.world.getRiverChannel ? this.world.getRiverChannel(p.gx, p.gz) : null;
+      const overRiver = !!(rc && rc.seg && rc.dist < rc.seg.halfWidth + 1.5 && nextGroundY < rc.waterY + 0.25);
+      const overRiverFx = !!(rc && rc.seg && rc.dist < rc.seg.halfWidth + 14);
+      const overOcean = (nextGroundY < seaL - 0.25);
+      const overWater = overOcean || overRiver;
+      const overWaterFx = overOcean || overRiverFx;
+      const waterSurfY = (overRiver || overRiverFx) ? Math.max(seaL, rc.waterY) : seaL;
+      // Always clamp surface height to water level over ocean/rivers so non-amphibious planes cannot fly underwater!
+      const nextSurfY = overWater ? Math.max(nextGroundY, waterSurfY + (sp.amphibious ? 0.15 : 0.0)) : nextGroundY;
+      // v21.0.4 Exact 3-point taildragger height offset (-0.34m at rest -> +0.09m as tail lifts on takeoff roll!)
+      let tdHOff = 0;
+      if (sp.isTaildragger && p.gearDown) {
+        const toMsTd = (sp.takeoffKmh || 76) / 3.6;
+        const tailLiftTd = Math.max(0, Math.min(1, (p.speedMs - toMsTd * 0.42) / (toMsTd * 0.44)));
+        tdHOff = -0.34 * (1.0 - tailLiftTd) + 0.09 * tailLiftTd;
+      }
+      const floorY = nextSurfY + (p.gearDown ? (sp.gearHeight + tdHOff) : (sp.amphibious ? 1.85 : 1.05));
+      p.agl = Math.max(0, p.gy - floorY);
+
+      const groundSnapTol = p.onGround ? 0.55 : 0.14;
+      if (p.gy <= floorY + groundSnapTol && !vtolLifting && p.vy <= 0.35) {
+        const impactVy = Math.abs(p.vy);
+        this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
+        const invertedHit = (this._tmpUp.y < 0.35);
+
+        // REAL CRASH CONDITIONS (Respect 1.5s spawnGrace so freshly spawned planes never explode on runway!)
+        if (!p.onGround && !(p.spawnGrace > 0)) {
+          if (!isActive) {
+            this._crashPlane(p, "PILOTLESS CRASH", game);
+            continue;
+          }
+          if (overWater && (!sp.amphibious || (mods && mods.pontoons && pontoonFrac < 0.30))) {
+            this._crashPlane(p, sp.amphibious ? "PONTOONS DESTROYED — WATER FLOODING" : "WATER IMPACT", game);
+            continue;
+          }
+          if (invertedHit || impactVy > 15.5 || (!p.gearDown && !sp.amphibious && p.speedMs > 24 && impactVy > 5.5)) {
+            this._crashPlane(p, invertedHit ? "INVERTED GROUND IMPACT" : (!p.gearDown ? "GEAR-UP BELLY CRASH" : "HARD IMPACT"), game);
+            continue;
+          }
+        }
+
+        // SAFE TOUCHDOWN -> 3-POINT UNEVEN TERRAIN SLOPE ALIGNMENT & SPRING-DAMPER OLEO COMPRESSION!
+        if (!p.onGround && impactVy > 1.2) {
+          const shock = Math.min(1.0, impactVy / 10.5);
+          p.gearComp.nose = Math.min(1.0, p.gearComp.nose + shock * 0.85);
+          p.gearComp.left = Math.min(1.0, p.gearComp.left + shock * 0.95);
+          p.gearComp.right = Math.min(1.0, p.gearComp.right + shock * 0.95);
+          if (game && game.audio && game.audio.playImpact) game.audio.playImpact(Math.min(0.65, impactVy * 0.06));
+          if (game && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
+            // Twin main-gear touchdown rubber smoke puffs!
+            const sYt = Math.sin(p.yaw), cYt = Math.cos(p.yaw);
+            const tSpan = Math.min(2.8, sp.wingspan * 0.16);
+            const tdY = floorY - sp.gearHeight + 0.25;
+            const puffs = overWater ? 2 : 3;
+            for (let tp = 0; tp < puffs; tp++) {
+              const side = (tp % 2 === 0) ? 1 : -1;
+              game.particles.emitRGB(
+                p.gx + cYt * tSpan * side, tdY, p.gz - sYt * tSpan * side,
+                -sYt * (2 + Math.random() * 3), 1.4 + Math.random() * 1.4, -cYt * (2 + Math.random() * 3),
+                overWater ? 0.80 : 0.90, overWater ? 0.92 : 0.90, overWater ? 1.0 : 0.92,
+                1.25, -0.5, 1.8
+              );
+            }
+          }
+          if (isActive && game) {
+            game.cameraShake = Math.max(game.cameraShake || 0, Math.min(0.42, shock * 0.38));
+          }
+          if (p.wasAirborne && p.maxAltThisFlight >= 55 && isActive && game && game.progression) {
+            p.wasAirborne = false;
+            if (overWater && sp.amphibious) game.progression.unlock("water_skimmer");
+            else game.progression.unlock("butter_landing");
+            if (mods && ((mods.wingL && mods.wingL.hp <= 0) || (mods.wingR && mods.wingR.hp <= 0) || (mods.engineL && mods.engineL.hp <= 0) || (mods.engineR && mods.engineR.hp <= 0))) {
+              game.progression.unlock("wing_miracle");
+            }
+            if ((p.fuel / Math.max(1, p.fuelCapacity)) < 0.15 || (mods && mods.fuelTank && mods.fuelTank.hp < 65)) {
+              game.progression.unlock("fuel_leaker");
+            }
+            p.maxAltThisFlight = 0;
+          }
+        }
+
+        p.gy = floorY;
+        p.onGround = true;
+        p.onWater = overWater && sp.amphibious;
+        if (p.vy < 0) p.vy = 0;
+
+        // Sample terrain heights at Nose (+Z), Left Main (+X), and Right Main (-X) to tilt chassis onto uneven ground!
+        const sY = Math.sin(p.yaw), cY = Math.cos(p.yaw);
+        const fSpan = sp.length * 0.32, wSpan = Math.min(3.5, sp.wingspan * 0.22);
+        const hNose = p.onWater ? waterSurfY : this.world.getTerrainInfo(p.gx + sY * fSpan, p.gz + cY * fSpan, false).height;
+        const hTail = p.onWater ? waterSurfY : this.world.getTerrainInfo(p.gx - sY * fSpan, p.gz - cY * fSpan, false).height;
+        const hLeft = p.onWater ? waterSurfY : this.world.getTerrainInfo(p.gx + cY * wSpan, p.gz - sY * wSpan, false).height;
+        const hRght = p.onWater ? waterSurfY : this.world.getTerrainInfo(p.gx - cY * wSpan, p.gz + sY * wSpan, false).height;
+
+        const slopePitch = -Math.atan2(hNose - hTail, fSpan * 2);
+        const slopeRoll  =  Math.atan2(hLeft - hRght, wSpan * 2);
+
+        // REAL PHYSICS-BASED GROUND SUSPENSION & WEIGHT TRANSFER (Like Cars — ZERO nose dip at 0 km/h!)
+        const longDecel = (prevSpeedMs - p.speedMs) / stepDt; // Only >0 when ACTUALLY decelerating from motion!
+        const brakeTorque = (p.speedMs > 0.6 && longDecel > 0.2) ? Math.min(0.065, longDecel * 0.0022) : 0;
+        const accelSquat  = (p.speedMs > 0.6 && longDecel < -0.5) ? Math.max(-0.042, longDecel * 0.0014) : 0;
+        const latRollBias = (p.speedMs > 2.0) ? Math.max(-0.06, Math.min(0.06, -ctrlYaw * Math.min(1, p.speedMs / 35) * 0.045)) : 0;
+
+        // Smooth damped harmonic spring-damper for chassis pitch & roll suspension
+        const targetSuspP = brakeTorque + accelSquat;
+        const targetSuspR = latRollBias;
+        p.suspPitchVel += ((targetSuspP - (p.suspPitch || 0)) * 34.0 - (p.suspPitchVel || 0) * 8.5) * stepDt;
+        p.suspPitch = (p.suspPitch || 0) + p.suspPitchVel * stepDt;
+        p.suspRollVel  += ((targetSuspR - (p.suspRoll  || 0)) * 32.0 - (p.suspRollVel  || 0) * 8.2) * stepDt;
+        p.suspRoll  = (p.suspRoll  || 0) + p.suspRollVel  * stepDt;
+
+        let gearBiasPitch = 0;
+        if (sp.isTaildragger && !p.onWater) {
+          const toMs = (sp.takeoffKmh || 76) / 3.6;
+          const tailLiftFrac = Math.max(0, Math.min(1, (p.speedMs - toMs * 0.42) / (toMs * 0.44)));
+          gearBiasPitch = (sp.groundPitchRad !== undefined ? sp.groundPitchRad : -0.184) * (1.0 - tailLiftFrac);
+        }
+        const wantPitch = (p.speedMs >= (sp.takeoffKmh || 95) / 3.6 * 0.72 && ctrlPitch < 0)
+          ? Math.min(slopePitch + gearBiasPitch, p.pitch)
+          : (slopePitch + gearBiasPitch + p.suspPitch);
+        this._tmpQ.setFromEuler(this._tmpE.set(wantPitch, p.yaw, slopeRoll + p.suspRoll, "YXZ"));
+        p.quat.slerp(this._tmpQ, Math.min(1, stepDt * 8.5));
+
+        // Individual oleo suspension compression driven by real slope + weight transfer (ZERO fake jump at 0 km/h!)
+        const diveLoad = Math.max(0, p.suspPitch * 7.5);
+        const rollLoad = p.suspRoll * 5.0;
+        const bumpL = Math.max(0, Math.min(1, 0.20 + (hLeft - nextGroundY) * 0.35 + Math.max(0, -rollLoad)));
+        const bumpR = Math.max(0, Math.min(1, 0.20 + (hRght - nextGroundY) * 0.35 + Math.max(0,  rollLoad)));
+        const bumpN = Math.max(0, Math.min(1, 0.20 + (hNose - nextGroundY) * 0.35 + diveLoad));
+        p.gearComp.left  += (bumpL - p.gearComp.left)  * Math.min(1, stepDt * 12);
+        p.gearComp.right += (bumpR - p.gearComp.right) * Math.min(1, stepDt * 12);
+        p.gearComp.nose  += (bumpN - p.gearComp.nose)  * Math.min(1, stepDt * 12);
+      } else {
+        p.onGround = false;
+        p.onWater = false;
+        // Gear relaxes to full unloaded extension in flight
+        p.gearComp.nose  += (0 - p.gearComp.nose)  * Math.min(1, stepDt * 8);
+        p.gearComp.left  += (0 - p.gearComp.left)  * Math.min(1, stepDt * 8);
+        p.gearComp.right += (0 - p.gearComp.right) * Math.min(1, stepDt * 8);
+        if (p.agl > 10) p.wasAirborne = true;
+        if (p.agl > p.maxAltThisFlight) p.maxAltThisFlight = p.agl;
+      }
+
+      // 3A. LOW-ALTITUDE WATER GROUND-EFFECT (<100m over sea or river!)
+      if (isActive && overWater && !p.onGround) {
+        const altAboveWater = p.gy - waterSurfY;
+        if (altAboveWater > 0.5 && altAboveWater < 100.0 && (p.speedKmh > 55 || p.vtolMode || sp.isHelicopter)) {
+          wakeVisible = true;
+          const prox = Math.pow(1.0 - altAboveWater / 100.0, 1.28);
+          const spdF = Math.min(1.15, (p.speedKmh / 280) + ((p.vtolMode || sp.isHelicopter) ? 0.85 : 0.15));
+          const eff = Math.min(1.0, prox * spdF);
+          const wk = this.waterWake;
+          wk.phase = (wk.phase + stepDt * (1.8 + eff * 2.6)) % 1.0;
+          this.world.toLocal(p.gx, waterSurfY + 0.18, p.gz, wk.grp.position);
+          wk.grp.rotation.y = p.yaw; wk.grp.visible = true;
+          const baseSc = 0.65 + (altAboveWater / 100.0) * 1.15 + eff * 0.65;
+          const p1 = wk.phase, p2 = (wk.phase + 0.5) % 1.0;
+          wk.ring1.scale.setScalar(baseSc * (0.55 + p1 * 1.55)); wk.ring1.material.opacity = (1.0 - p1) * eff * 0.68;
+          wk.ring2.scale.setScalar(baseSc * (0.55 + p2 * 1.55)); wk.ring2.material.opacity = (1.0 - p2) * eff * 0.55;
+          const vLen = 0.55 + eff * 1.35;
+          wk.wakeL.scale.set(0.75 + eff * 0.75, vLen, 1); wk.wakeR.scale.set(0.75 + eff * 0.75, vLen, 1); wk.wakeC.scale.set(0.8 + eff * 0.8, vLen * 0.9, 1);
+          wk.wakeL.material.opacity = eff * 0.52; wk.wakeR.material.opacity = eff * 0.52; wk.wakeC.material.opacity = eff * 0.48;
+
+          if (this._wakeSprayCd <= 0 && game && game.particles) {
+            this._wakeSprayCd = Math.max(0.018, 0.065 - eff * 0.045);
+            const sY = Math.sin(p.yaw), cY = Math.cos(p.yaw), rX = cY, rZ = -sY;
+            const spreadW = 4.5 + altAboveWater * 0.18;
+            for (const side of [-1, 1]) {
+              const px = p.gx - sY * (8 + Math.random() * 14) + rX * side * (spreadW * (0.45 + Math.random() * 0.55));
+              const pz = p.gz - cY * (8 + Math.random() * 14) + rZ * side * (spreadW * (0.45 + Math.random() * 0.55));
+              game.particles.emitRGB(px, waterSurfY + 0.5, pz, rX * (4 + eff * 12) * side - sY * 4, 3.5 + eff * 14.5 + Math.random() * 4.5, rZ * (4 + eff * 12) * side - cY * 4, 0.86, 0.96, 1.0, 1.8 + eff * 2.8, -5.5, 1.45 + eff * 1.1);
+            }
+          }
+        }
+      }
+
+      // 3B. LOW-ALTITUDE GROUND / DIRT / SAND / SNOW DOWNWASH VORTEX (<55m over land!)
+      if (isActive && !overWater && p.agl < 55.0 && (p.speedKmh > 65 || (p.vtolMode && p.throttle > 0.35))) {
+        dustVisible = true;
+        const proxD = Math.pow(1.0 - p.agl / 55.0, 1.35);
+        const effD = Math.min(1.0, proxD * ((p.speedKmh / 240) + (p.vtolMode ? 0.95 : 0.20)));
+        const gd = this.groundDust;
+        gd.phase = (gd.phase + stepDt * (2.2 + effD * 2.4)) % 1.0;
+        this.world.toLocal(p.gx, nextGroundY + 0.25, p.gz, gd.grp.position);
+        gd.grp.visible = true;
+        // Biome-matched dust color (Arctic Snow, Savanna Gold Sand, Taiga Dirt)
+        const bio = (this.world.getBiomeName ? this.world.getBiomeName(p.gx, p.gz) : "").toLowerCase();
+        const dRgb = bio.includes("arctic") || bio.includes("ice") || bio.includes("snow") ? [0.92, 0.96, 1.0]
+          : (bio.includes("savanna") || bio.includes("zolotoy") || bio.includes("dune") ? [0.84, 0.72, 0.48] : [0.56, 0.45, 0.33]);
+        gd.ring1.material.color.setRGB(dRgb[0], dRgb[1], dRgb[2]);
+        gd.ring2.material.color.setRGB(dRgb[0], dRgb[1], dRgb[2]);
+        const dp1 = gd.phase, dp2 = (gd.phase + 0.5) % 1.0;
+        gd.ring1.scale.setScalar(0.6 + dp1 * 1.65); gd.ring1.material.opacity = (1.0 - dp1) * effD * 0.55;
+        gd.ring2.scale.setScalar(0.6 + dp2 * 1.65); gd.ring2.material.opacity = (1.0 - dp2) * effD * 0.44;
+
+        if (this._dustSprayCd <= 0 && game && game.particles) {
+          this._dustSprayCd = Math.max(0.022, 0.07 - effD * 0.045);
+          const sY = Math.sin(p.yaw), cY = Math.cos(p.yaw), rX = cY, rZ = -sY;
+          for (const side of [-1, 1]) {
+            const ang = Math.random() * Math.PI * 2;
+            const px = p.gx - sY * (6 + Math.random() * 10) + rX * side * (4 + Math.random() * 8);
+            const pz = p.gz - cY * (6 + Math.random() * 10) + rZ * side * (4 + Math.random() * 8);
+            game.particles.emitRGB(px, nextGroundY + 0.6, pz, Math.cos(ang) * (5 + effD * 10), 2.5 + effD * 10.5, Math.sin(ang) * (5 + effD * 10), dRgb[0], dRgb[1], dRgb[2], 2.0 + effD * 2.6, -2.8, 1.6 + effD * 1.0);
+          }
+        }
+      }
+
+      // 4. ANIMATE 3D MESH (Quaternion, Control Surfaces, Airbrakes, Spring-Damper Gear, Fuel Bar, Lights!)
+      this.world.toLocal(p.gx, p.gy, p.gz, p.mesh.position);
+      p.mesh.quaternion.copy(p.quat);
+      const ud = p.mesh.userData;
+      if (ud) {
+        if (ud.props) {
+          const baseSpd = (p.fuel > 0 ? (0.8 + p.throttle * 30.0) : 0.25) * stepDt;
+          for (let k = 0; k < ud.props.length; k++) {
+            const pr = ud.props[k];
+            const ek = pr.userData && pr.userData.engineKey;
+            const eMod = (ek && mods && mods[ek]) ? mods[ek] : null;
+            const eMult = eMod ? (eMod.hp > 0 ? (0.25 + 0.75 * (eMod.hp / 100)) : 0.04) : (avgEngFrac > 0.02 ? 1.0 : 0.05);
+            pr.rotation.z += baseSpd * eMult;
+          }
+        }
+        if (ud.mainRotor) {
+          const rSpd = (p.fuel > 0 && avgEngFrac > 0.02 ? (8.5 + p.throttle * 26.0 * (0.35 + 0.65 * avgEngFrac)) : 0.45) * stepDt;
+          ud.mainRotor.rotation.y += rSpd;
+          if (ud.mainRotorUpper) ud.mainRotorUpper.rotation.y -= rSpd;
+        }
+        if (ud.tailRotor) {
+          const trSpd = (p.fuel > 0 && avgEngFrac > 0.02 && tailFrac > 0.05 ? (18.0 + p.throttle * 38.0 * tailFrac) : 0.4) * stepDt;
+          ud.tailRotor.rotation.x += trSpd;
+        }
+        if (ud.afterburners) {
+          const abVisBase = p.fuel > 0 && p.throttle > 0.35;
+          const abOp = Math.min(0.95, Math.max(0, (p.throttle - 0.30) * 1.05));
+          const abSc = 0.65 + p.throttle * 0.98 + Math.sin(performance.now() * 0.05) * 0.12;
+          for (let k = 0; k < ud.afterburners.length; k++) {
+            const c = ud.afterburners[k];
+            const ek = c.userData && c.userData.engineKey;
+            const eAlive = !(ek && mods && mods[ek] && mods[ek].hp <= 0);
+            c.visible = abVisBase && eAlive;
+            c.material.opacity = abOp;
+            c.scale.set(1, abSc, 1);
+          }
+        }
+        if (ud.ailerons) {
+          for (let k = 0; k < ud.ailerons.length; k++) {
+            const a = ud.ailerons[k];
+            // ArrowLeft (ctrlRoll = -1) -> Left (+1) aileron trails UP (+), Right (-1) trails DOWN (-)!
+            const tgt = -ctrlRoll * a.side * 0.44;
+            a.mesh.rotation.x += (tgt - a.mesh.rotation.x) * Math.min(1, stepDt * 14);
+          }
+        }
+        if (ud.elevators) {
+          for (let k = 0; k < ud.elevators.length; k++) {
+            const ev = ud.elevators[k];
+            const meshEv = ev.mesh || ev;
+            // FIXED ELEVATOR SIGN: ArrowDown (ctrlPitch = -1, pull nose UP) -> rear elevator trailing edge swings UP (+) !
+            // Forward canards sit ahead of CG -> trailing edge swings DOWN (-) to lift nose UP!
+            const tgt = ev.isCanard ? (ctrlPitch * 0.34) : (-ctrlPitch * 0.42);
+            meshEv.rotation.x += (tgt - meshEv.rotation.x) * Math.min(1, stepDt * 14);
+          }
+        }
+        if (ud.rudders) {
+          for (let k = 0; k < ud.rudders.length; k++) {
+            // FIXED RUDDER SIGN: A (ctrlYaw = +1, yaw nose LEFT +X) -> rudder trailing edge (-Z) swings LEFT (+X) via NEGATIVE rotY!
+            const tgt = -ctrlYaw * 0.44;
+            ud.rudders[k].rotation.y += (tgt - ud.rudders[k].rotation.y) * Math.min(1, stepDt * 14);
+          }
+        }
+        // Animate Airbrake Panels [SPACE]
+        const tgtAb = p.airbraking ? 1.0 : 0.0;
+        p.airbrakeAnim += (tgtAb - p.airbrakeAnim) * Math.min(1, stepDt * 8.0);
+        if (ud.airbrakes) {
+          for (let k = 0; k < ud.airbrakes.length; k++) {
+            const ab = ud.airbrakes[k];
+            ab.mesh.rotation[ab.axis] = ab.openAngle * p.airbrakeAnim;
+          }
+        }
+        // Animate Spring-Damper Oleo Landing Gear Legs + Gear Retraction [G]
+        if (ud.gearLegs) {
+          for (let k = 0; k < ud.gearLegs.length; k++) {
+            const gl = ud.gearLegs[k];
+            const comp = p.gearComp[gl.role] || 0;
+            gl.lowerGrp.position.y = comp * gl.travel;
+          }
+        }
+        if (ud.gearGroup && sp.retractableGear) {
+          const targetG = p.gearDown ? 1.0 : 0.0;
+          p.gearAnim += (targetG - p.gearAnim) * Math.min(1, stepDt * 4.5);
+          ud.gearGroup.scale.y = Math.max(0.01, p.gearAnim);
+          ud.gearGroup.visible = p.gearAnim > 0.04;
+        }
+        if (ud.vtolNozzles && ud.vtolNozzles.length > 0) {
+          const tRot = p.vtolMode ? -Math.PI * 0.48 : 0;
+          for (let k = 0; k < ud.vtolNozzles.length; k++) ud.vtolNozzles[k].rotation.x += (tRot - ud.vtolNozzles[k].rotation.x) * Math.min(1, stepDt * 5.0);
+        }
+        if (ud.vtolDoors && ud.vtolDoors.length > 0) {
+          const dRot = p.vtolMode ? -0.92 : 0;
+          for (let k = 0; k < ud.vtolDoors.length; k++) ud.vtolDoors[k].rotation.x += (dRot - ud.vtolDoors[k].rotation.x) * Math.min(1, stepDt * 5.0);
+        }
+        if (p.xrayOn) {
+          // Bottom-anchored fuel drain (drops cleanly toward floor of center & swept wing bladders!)
+          if (ud.fuelVisuals) {
+            const fFrac = Math.max(0.02, p.fuel / Math.max(1, p.fuelCapacity));
+            for (let k = 0; k < ud.fuelVisuals.length; k++) {
+              const fv = ud.fuelVisuals[k];
+              fv.mesh.scale.y = fFrac;
+              fv.mesh.position.y = fv.baseY - fv.fullH * 0.5 * (1.0 - fFrac);
+            }
+          }
+          // Spinning turbine fan blades / radial prop driveshaft
+          if (ud.xrayRotors) {
+            const rSpd = (p.fuel > 0 && avgEngFrac > 0.05 ? (2.5 + p.throttle * 26.0 * avgEngFrac) : 0.2) * stepDt;
+            for (let k = 0; k < ud.xrayRotors.length; k++) ud.xrayRotors[k].rotation.z += rSpd;
+          }
+          // Spinning VTOL dorsal lift-fan when hover mode is engaged
+          if (ud.xrayLiftFans && ud.xrayLiftFans.length > 0) {
+            const lfSpd = (p.vtolMode && p.fuel > 0 && liftFanFrac > 0.1 ? (10.0 + p.throttle * 24.0) : 0.4) * stepDt;
+            for (let k = 0; k < ud.xrayLiftFans.length; k++) ud.xrayLiftFans[k].rotation.y += lfSpd;
+          }
+          // Throttle-driven combustion / exhaust heat glow (only on healthy/intact engines)
+          if (ud.xrayHotCores && ud.xrayHotCores.length > 0) {
+            const heatI = p.fuel > 0 ? (0.35 + p.throttle * 1.15) : 0.12;
+            for (let k = 0; k < ud.xrayHotCores.length; k++) {
+              const hc = ud.xrayHotCores[k];
+              const mHp = (mods && mods[hc.modKey]) ? mods[hc.modKey].hp : 100;
+              if (mHp >= 72 && hc.mesh && hc.mesh.material) hc.mesh.material.emissiveIntensity = heatI;
+            }
+          }
+        }
+        if (ud.navLightsGroup) {
+          ud.navLightsGroup.visible = !!p.lightsOn;
+          if (p.lightsOn && ud.navLightsGroup.userData.beacon) {
+            ud.navLightsGroup.userData.beacon.visible = (Math.floor(performance.now() * 0.004) % 2 === 0);
+          }
+        }
+        const inLocalCockpit = !!(isActive && game && game.planeCamMode === 1);
+        this._updateCockpitInstruments(p, ud, stepDt, inLocalCockpit, isActive, ctrlRoll, ctrlPitch, ctrlYaw, game);
+      }
+
+      // Live Module Damage Visual FX: Engine Smoke/Fire, Fuel-Leak Mist Trail, Oil-Cooler Smoke!
+      if (game && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
+        if ((engLFrac < 0.65 || engRFrac < 0.65 || oilCoolerFrac < 0.50) && Math.random() < 0.42) {
+          const isFire = (engLFrac < 0.25 || engRFrac < 0.25);
+          this._tmpRight.set(1, 0, 0).applyQuaternion(p.quat);
+          const sideX = p.isTwinEng ? ((engLFrac <= engRFrac) ? 1.5 : -1.5) : 0;
+          const sx = p.gx + this._tmpRight.x * sideX;
+          const sy = p.gy + this._tmpRight.y * sideX;
+          const sz = p.gz + this._tmpRight.z * sideX;
+          game.particles.emitRGB(sx, sy, sz, 0, 1.3, 0, isFire ? 1.0 : 0.20, isFire ? 0.42 : 0.20, isFire ? 0.08 : 0.22, isFire ? 2.1 : 1.9, 0.0, 2.2);
+        }
+        if (fuelTankFrac < 0.65 && p.fuel > 0 && Math.random() < 0.38) {
+          game.particles.emitRGB(p.gx, p.gy - 0.5, p.gz, (Math.random() - 0.5) * 1.2, -0.4, (Math.random() - 0.5) * 1.2, 0.90, 0.95, 1.0, 1.35, -0.2, 1.9);
+        }
+      }
+
+      // High-G Wingtip Condensation Ribbons (when pulling tight high-speed maneuvers!)
+      if (!p.onGround && p.speedKmh > 250 && (Math.abs(ctrlPitch) > 0.45 || Math.abs(ctrlRoll) > 0.65) &&
+          game && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
+        p._vortexCd = (p._vortexCd || 0) - stepDt;
+        if (p._vortexCd <= 0) {
+          p._vortexCd = 0.032;
+          this._tmpRight.set(1, 0, 0).applyQuaternion(p.quat);
+          this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat);
+          const halfSpan = sp.wingspan * 0.47;
+          const tailShift = -sp.length * 0.14;
+          for (const side of [-1, 1]) {
+            // Never emit wingtip condensation trails from a wing that has been torn off!
+            if (side === 1 && wLFrac <= 0) continue;
+            if (side === -1 && wRFrac <= 0) continue;
+            const wx = p.gx + this._tmpRight.x * halfSpan * side + this._tmpFwd.x * tailShift;
+            const wy = p.gy + this._tmpRight.y * halfSpan * side + this._tmpFwd.y * tailShift;
+            const wz = p.gz + this._tmpRight.z * halfSpan * side + this._tmpFwd.z * tailShift;
+            game.particles.emitRGB(wx, wy, wz, 0, 0.25, 0, 0.94, 0.97, 1.0, 0.55, 0.0, 2.2);
+          }
+        }
+      }
+
+      if (p.smokeOn && game && game.particles) {
+        p.smokeCd -= stepDt;
+        if (p.smokeCd <= 0) {
+          p.smokeCd = 0.024;
+          const rgb = this.getSmokeRgb(p.smokeColorId);
+          this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat);
+          const sx = p.gx - this._tmpFwd.x * (sp.length * 0.52);
+          const sy = p.gy - this._tmpFwd.y * (sp.length * 0.52);
+          const sz = p.gz - this._tmpFwd.z * (sp.length * 0.52);
+          game.particles.emitRGB(sx, sy, sz, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.4, rgb[0], rgb[1], rgb[2], 2.2, 0.0, 2.8);
+        }
+      }
+
+      // v29.6 Cargo Transport Ramp / An-225 Hinged Nose Visor Animation & Carried Vehicle 6-DOF Sync!
+      if (sp.cargoTransport) {
+        const tgtRamp = p.rampOpen ? 1 : 0;
+        p.rampProgress = (p.rampProgress || 0) + (tgtRamp - (p.rampProgress || 0)) * Math.min(1, stepDt * 2.8);
+        if (ud) {
+          if (ud.noseVisorPivot) {
+            // An-225 Mriya iconic upward-opening nose visor (swings up 68 degrees!)
+            ud.noseVisorPivot.rotation.x = -p.rampProgress * 1.18;
+          }
+          if (ud.cargoRampPivot) {
+            if (sp.rampType === "nose") {
+              ud.cargoRampPivot.visible = p.rampProgress > 0.20;
+              ud.cargoRampPivot.rotation.x = Math.max(0, (p.rampProgress - 0.20) / 0.80) * 0.44;
+            } else {
+              // Il-76MD rear clamshell ramp folds UP flush (+0.36 rad) when closed, swings DOWN (-0.56 rad) onto runway when open!
+              ud.cargoRampPivot.rotation.x = 0.36 - p.rampProgress * 0.92;
+            }
+          }
+        }
+        if (p.loadedLocalVehicle && game && game.vehicle) {
+          const bayOff = this._tmpV1.set(0, (sp.cargoDeckY || 1.55) + 0.42, sp.cargoBayZ || 0).applyQuaternion(p.quat);
+          game.vehicle.pos.set(p.gx + bayOff.x, p.gy + bayOff.y, p.gz + bayOff.z);
+          game.vehicle.vel.set(p.vx || 0, p.vy || 0, p.vz || 0);
+          if (game.vehicle.angVel) game.vehicle.angVel.set(0, 0, 0);
+          if (game.vehicle.quat) game.vehicle.quat.copy(p.quat);
+        }
+      }
+    }
+
+    if (!wakeVisible && this.waterWake && this.waterWake.grp.visible) this.waterWake.grp.visible = false;
+    if (!dustVisible && this.groundDust && this.groundDust.grp.visible) this.groundDust.grp.visible = false;
+
+    // 5. High-Intensity Pooled Landing Light [L] (Illuminates Runways & Ground Ahead!)
+    if (this.activePlane && this.activePlane.lightsOn) {
+      const ap = this.activePlane;
+      this._tmpFwd.set(0, 0, 1).applyQuaternion(ap.quat);
+      this._tmpUp.set(0, 1, 0).applyQuaternion(ap.quat);
+      this.world.toLocal(ap.gx + this._tmpFwd.x * 7.5 - this._tmpUp.x * 0.7, ap.gy + this._tmpFwd.y * 7.5 - this._tmpUp.y * 0.7, ap.gz + this._tmpFwd.z * 7.5 - this._tmpUp.z * 0.7, this.sharedLandingLight.position);
+      this.sharedLandingTarget.position.set(
+        this.sharedLandingLight.position.x + (this._tmpFwd.x - this._tmpUp.x * 0.18) * 140,
+        this.sharedLandingLight.position.y + (this._tmpFwd.y - this._tmpUp.y * 0.18) * 140,
+        this.sharedLandingLight.position.z + (this._tmpFwd.z - this._tmpUp.z * 0.18) * 140
+      );
+      this.sharedLandingLight.intensity = 10.5;
+    } else if (this.sharedLandingLight.intensity > 0) {
+      this.sharedLandingLight.intensity = 0;
+    }
+
+    // 6. Step Epic 5-Flare Salvos w/ Thick Curling Smoke Trails!
+    for (let i = this.activeFlares.length - 1; i >= 0; i--) {
+      const fl = this.activeFlares[i];
+      fl.life -= stepDt;
+      fl.vy -= 9.2 * stepDt;
+      fl.vx *= Math.exp(-0.85 * stepDt);
+      fl.vz *= Math.exp(-0.85 * stepDt);
+      fl.gx += fl.vx * stepDt; fl.gy += fl.vy * stepDt; fl.gz += fl.vz * stepDt;
+      this.world.toLocal(fl.gx, fl.gy, fl.gz, fl.mesh.position);
+      const flick = 0.85 + Math.sin(performance.now() * 0.08 + i) * 0.25;
+      fl.mesh.scale.setScalar(flick);
+      fl.smokeCd -= stepDt;
+      if (fl.smokeCd <= 0 && game && game.particles) {
+        fl.smokeCd = 0.022;
+        game.particles.emitRGB(fl.gx, fl.gy, fl.gz, (Math.random() - 0.5) * 1.5, 0.9, (Math.random() - 0.5) * 1.5, 1.0, 0.92, 0.72, 1.65, 0.0, 2.6);
+      }
+      if (fl.life <= 0) {
+        this.scene.remove(fl.mesh);
+        this.activeFlares.splice(i, 1);
+      }
+    }
+
+    if (this.activeMissiles.length > 0) this._updateGuidedMissiles(stepDt, game);
+    // v21.0 ANIMATE EXPANDING PLANE FIREBALLS & PHYSICAL 3D TUMBLING CRASH DEBRIS!
+    for (let i = this.activeFireballs.length - 1; i >= 0; i--) {
+      const fb = this.activeFireballs[i];
+      fb.age += stepDt;
+      const frac = fb.age / fb.maxAge;
+      if (frac >= 1.0) {
+        this.scene.remove(fb.grp);
+        fb.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+        this.activeFireballs.splice(i, 1);
+        continue;
+      }
+      this.world.toLocal(fb.gx, fb.gy + frac * 14.0, fb.gz, fb.grp.position);
+      const grow = 1.0 + Math.pow(frac, 0.45) * 4.8;
+      fb.coreM.scale.setScalar(grow * 0.72);
+      fb.midM.scale.setScalar(grow * 1.05);
+      fb.outM.scale.setScalar(grow * 1.38);
+      fb.ringM.scale.setScalar(1.0 + Math.pow(frac, 0.55) * 14.5);
+      fb.coreM.material.opacity = Math.max(0, 1.0 - frac * 1.9);
+      fb.midM.material.opacity  = Math.max(0, 0.85 * (1.0 - frac * 1.25));
+      fb.outM.material.opacity  = Math.max(0, 0.55 * (1.0 - frac));
+      fb.ringM.material.opacity = Math.max(0, 0.80 * (1.0 - frac * 1.35));
+    }
+    for (let i = this.activeDebris.length - 1; i >= 0; i--) {
+      const d = this.activeDebris[i];
+      d.life -= stepDt;
+      if (d.life <= 0) {
+        this.scene.remove(d.mesh);
+        this.activeDebris.splice(i, 1);
+        continue;
+      }
+      d.vy -= 24.5 * stepDt;
+      d.gx += d.vx * stepDt; d.gy += d.vy * stepDt; d.gz += d.vz * stepDt;
+      const gH = Math.max(seaL, this.world.getTerrainInfo(d.gx, d.gz, false).height);
+      if (d.gy < gH + 0.35) {
+        d.gy = gH + 0.35;
+        d.vy = -d.vy * 0.36;
+        d.vx *= 0.68; d.vz *= 0.68;
+        d.rx *= 0.62; d.ry *= 0.62; d.rz *= 0.62;
+      }
+      d.mesh.rotation.x += d.rx * stepDt;
+      d.mesh.rotation.y += d.ry * stepDt;
+      d.mesh.rotation.z += d.rz * stepDt;
+      this.world.toLocal(d.gx, d.gy, d.gz, d.mesh.position);
+      d.trailCd -= stepDt;
+      if (d.trailCd <= 0 && game && game.particles) {
+        d.trailCd = d.flaming ? 0.045 : 0.085;
+        if (d.flaming && d.life > 2.0) {
+          game.particles.emitRGB(d.gx, d.gy, d.gz, (Math.random() - 0.5) * 2.5, 4.5, (Math.random() - 0.5) * 2.5, 1.0, 0.45, 0.08, 1.6, 0.4, 0.65);
+        }
+        game.particles.emitRGB(d.gx, d.gy + 0.3, d.gz, (Math.random() - 0.5) * 2.0, 3.2, (Math.random() - 0.5) * 2.0, 0.16, 0.16, 0.18, 2.2, 1.0, 1.4);
+      }
+    }
+  },
+
+  // ==========================================================================
+  // MULTIPLAYER REMOTE PLANE SYNC + THUNDEROUS FLYOVER FEED
+  // ==========================================================================
+  syncRemotePlanes(remotePlayersMap, dt, game) {
+    const activeIds = new Set();
+    const flyList = this._remoteFlyoverScratch;
+    flyList.length = 0;
+
+    if (remotePlayersMap) {
+      for (const [pid, rp] of remotePlayersMap.entries()) {
+        if (!rp.plane || !rp.plane.id || !KK.PLANES[rp.plane.id]) continue;
+        activeIds.add(pid);
+        let entry = this.remotePlanes.get(pid);
+        if (!entry || entry.id !== rp.plane.id) {
+          if (entry && entry.mesh) this.scene.remove(entry.mesh);
+          const mesh = this._buildAircraftMesh(rp.plane.id);
+          const spR = KK.PLANES[rp.plane.id];
+          const tagSpr = this._makePlaneTagSprite(`✈ ${rp.callsign || "PILOT"} • ${spR ? spR.id.toUpperCase() : "JET"}`);
+          mesh.add(tagSpr);
+          this.scene.add(mesh);
+          entry = {
+            id: rp.plane.id,
+            callsign: rp.callsign || "PILOT",
+            engineType: spR.engineType,
+            mesh,
+            quat: new THREE.Quaternion(),
+            gx: rp.plane.x, gy: rp.plane.y, gz: rp.plane.z,
+            vx: rp.plane.vx || 0, vy: rp.plane.vy || 0, vz: rp.plane.vz || 0,
+            abAnim: 0, smokeCd: 0
+          };
+          if (this._thermalEnabled) this._applyThermalToMesh(mesh, true);
+          this.remotePlanes.set(pid, entry);
+        }
+        const lf = Math.min(1, dt * 12);
+        entry.vx = rp.plane.vx || 0; entry.vy = rp.plane.vy || 0; entry.vz = rp.plane.vz || 0;
+        if (Math.hypot((rp.plane.x || 0) - entry.gx, (rp.plane.z || 0) - entry.gz) > 280) {
+          entry.gx = rp.plane.x || 0; entry.gy = rp.plane.y || 0; entry.gz = rp.plane.z || 0;
+        } else {
+          entry.gx += entry.vx * dt * 0.65 + (rp.plane.x - entry.gx) * lf;
+          entry.gy += entry.vy * dt * 0.65 + (rp.plane.y - entry.gy) * lf;
+          entry.gz += entry.vz * dt * 0.65 + (rp.plane.z - entry.gz) * lf;
+        }
+        this.world.toLocal(entry.gx, entry.gy, entry.gz, entry.mesh.position);
+        if (rp.plane.qw !== undefined) {
+          this._tmpQ.set(rp.plane.qx || 0, rp.plane.qy || 0, rp.plane.qz || 0, rp.plane.qw || 1).normalize();
+          entry.quat.slerp(this._tmpQ, Math.min(1, dt * 14));
+          entry.mesh.quaternion.copy(entry.quat);
+        } else {
+          entry.mesh.rotation.set(rp.plane.p || 0, rp.plane.yaw || 0, rp.plane.r || 0, "YXZ");
+        }
+        const ud = entry.mesh.userData;
+        const isRemOcc = (rp.plane.occ !== 0);
+        const remSpd = Math.hypot(entry.vx || 0, entry.vy || 0, entry.vz || 0);
+        if (ud) {
+          const rThr = rp.plane.thr !== undefined ? rp.plane.thr : (isRemOcc ? 0.7 : 0);
+          if (ud.pilotBodyMeshes) {
+            for (let pk = 0; pk < ud.pilotBodyMeshes.length; pk++) {
+              if (ud.pilotBodyMeshes[pk].visible !== isRemOcc) ud.pilotBodyMeshes[pk].visible = isRemOcc;
+            }
+          }
+          if (ud.props) {
+            const pSpin = (isRemOcc || rThr > 0.05 || remSpd > 6) ? dt * (2 + rThr * 28) : 0;
+            if (pSpin > 0) for (const pr of ud.props) pr.rotation.z += pSpin;
+          }
+          if (ud.afterburners) {
+            const abVis = (isRemOcc || rThr > 0.35) && rThr > 0.35;
+            const abOp = Math.min(0.92, Math.max(0, (rThr - 0.30) * 1.05));
+            for (const c of ud.afterburners) { c.visible = abVis; c.material.opacity = abOp; c.scale.set(1, 0.7 + rThr * 0.9, 1); }
+          }
+          if (ud.ailerons) {
+            const rCr = rp.plane.cr || 0;
+            for (const a of ud.ailerons) a.mesh.rotation.x += (-rCr * a.side * 0.42 - a.mesh.rotation.x) * Math.min(1, dt * 12);
+          }
+          if (ud.elevators) {
+            const rCp = rp.plane.cp || 0;
+            for (const ev of ud.elevators) {
+              const mEv = ev.mesh || ev;
+              mEv.rotation.x += ((ev.isCanard ? rCp * 0.34 : -rCp * 0.42) - mEv.rotation.x) * Math.min(1, dt * 12);
+            }
+          }
+          if (ud.rudders) {
+            const rCy = rp.plane.cy || 0;
+            for (const rd of ud.rudders) rd.rotation.y += (-rCy * 0.42 - rd.rotation.y) * Math.min(1, dt * 12);
+          }
+          if (ud.airbrakes) {
+            entry.abAnim += ((rp.plane.ab ? 1 : 0) - entry.abAnim) * Math.min(1, dt * 8);
+            for (const ab of ud.airbrakes) ab.mesh.rotation[ab.axis] = ab.openAngle * entry.abAnim;
+          }
+          if (ud.vtolNozzles) {
+            const tRot = rp.plane.vt ? -Math.PI * 0.48 : 0;
+            for (const vn of ud.vtolNozzles) vn.rotation.x += (tRot - vn.rotation.x) * Math.min(1, dt * 5);
+          }
+          if (ud.vtolDoors) {
+            const dRot = rp.plane.vt ? -0.92 : 0;
+            for (const vd of ud.vtolDoors) vd.rotation.x += (dRot - vd.rotation.x) * Math.min(1, dt * 5);
+          }
+          if (ud.navLightsGroup) ud.navLightsGroup.visible = !!rp.plane.l;
+          if (ud.gearGroup) ud.gearGroup.visible = !!rp.plane.g;
+          // Sync visible missing wing / tail battle damage on remote multiplayer aircraft!
+          const rShowL = (rp.plane.wl !== 0);
+          const rShowR = (rp.plane.wr !== 0);
+          const rShowT = (rp.plane.wt !== 0);
+          if (ud.wingMeshesL) for (let k = 0; k < ud.wingMeshesL.length; k++) ud.wingMeshesL[k].visible = rShowL;
+          if (ud.wingMeshesR) for (let k = 0; k < ud.wingMeshesR.length; k++) ud.wingMeshesR[k].visible = rShowR;
+          if (ud.tailMeshes)  for (let k = 0; k < ud.tailMeshes.length; k++)  ud.tailMeshes[k].visible  = rShowT;
+          if (ud.damageVisuals) {
+            if (ud.damageVisuals.wingLStub) ud.damageVisuals.wingLStub.visible = !rShowL;
+            if (ud.damageVisuals.wingRStub) ud.damageVisuals.wingRStub.visible = !rShowR;
+          }
+        }
+        if (rp.plane.sm && game && game.particles) {
+          entry.smokeCd -= dt;
+          if (entry.smokeCd <= 0) {
+            entry.smokeCd = 0.04;
+            const rgb = this.getSmokeRgb(rp.plane.sc || "cyan");
+            game.particles.emitRGB(entry.gx, entry.gy, entry.gz, 0, 0, 0, rgb[0], rgb[1], rgb[2], 2.0, 0.0, 2.4);
+          }
+        }
+        // Only feed loud flyover engine audio when occupied OR moving / throttle up!
+        if (isRemOcc || (rp.plane.thr || 0) > 0.10 || remSpd > 10) {
+          flyList.push(entry);
+        }
+      }
+    }
+
+    if (this.world && this.world.reconJets) {
+      for (let i = 0; i < this.world.reconJets.length; i++) {
+        const j = this.world.reconJets[i];
+        if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
+        flyList.push({
+          gx: j.gx, gy: j.gy, gz: j.gz,
+          vx: j.vx || 0, vy: j.vy || 0, vz: j.vz || 0,
+          engineType: "afterburner"
+        });
+      }
+    }
+
+    // Also include any unmanned/gliding local planes in flyList so bystanders hear their own plane screaming past!
+    for (let i = 0; i < this.spawnedPlanes.length; i++) {
+      const lp = this.spawnedPlanes[i];
+      if (!lp || lp === this.activePlane) continue;
+      if ((lp.speedMs || 0) > 8 || (lp.throttle || 0) > 0.12) {
+        flyList.push({
+          gx: lp.gx, gy: lp.gy, gz: lp.gz,
+          vx: lp.vx || 0, vy: lp.vy || 0, vz: lp.vz || 0,
+          engineType: (lp.spec && lp.spec.engineType) || "jet"
+        });
+      }
+    }
+
+    for (const [pid, entry] of this.remotePlanes.entries()) {
+      if (!activeIds.has(pid)) {
+        if (entry.mesh) {
+          this.scene.remove(entry.mesh);
+          this._disposePlaneMesh(entry.mesh);
+        }
+        this.remotePlanes.delete(pid);
+      }
+    }
+    return flyList;
+  }
+});

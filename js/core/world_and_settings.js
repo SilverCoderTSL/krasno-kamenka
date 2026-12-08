@@ -1,0 +1,419 @@
+// ============================================================================
+// js/core/world_and_settings.js — World Controls, Waypoints, Graphics/Audio Settings, Hazard Triggers & Motel Sleep Sync
+// ============================================================================
+window.KK = window.KK || {};
+
+Object.assign(KK.Game.prototype, {
+  canControlWorldSettings() {
+    return !this.network || this.network.mode === "offline" || !!this.network.isHost;
+  },
+
+  setWaypoint(gx, gz, label, trackMechaId = null) { this.waypoint = { x: gx, z: gz, label, trackMechaId }; this.ui.toast(trackMechaId ? ("📡 LIVE GPS TRACKING: " + label) : ("GPS Waypoint set: " + label)); },
+
+  setServerEnv(patch) {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can change weather or time in multiplayer!", true);
+      return;
+    }
+    if (patch && patch.weather === "hurricane") {
+      const ab = this.boats ? this.boats.activeBoat : null;
+      const px = ab ? ab.gx : (this.onFoot ? this.playerFoot.x : this.vehicle.pos.x);
+      const pz = ab ? ab.gz : (this.onFoot ? this.playerFoot.z : this.vehicle.pos.z);
+      if (!this._isPosInOpenSea || !this._isPosInOpenSea(px, pz)) {
+        if (this.ui) this.ui.toast("❌ Hurricanes only form over open ocean!", true);
+        return;
+      }
+    } this.weather.setEnvironment(patch.timeOfDay, patch.weather, patch.timeScale); this.network.send(Object.assign({ type: "env_control" }, patch)); if (this.ui.activeModal === "env") this.ui.renderEnvControls(); },
+
+  repairAllBridgesLAN() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can rebuild world bridges in multiplayer!", true);
+      return;
+    }
+    this.world.repairAllBridges(); this.network.send({ type: "bridge_repair", bridgeId: "__ALL__" }); this.ui.toast("Rebuilt all broken bridges across Krasno-Kamenka!");
+  },
+
+  claimLandmarkCash(lm) {
+    if (!lm || this.claimedLandmarks[lm.id]) return;
+    this.claimedLandmarks[lm.id] = true;
+    this.money += lm.rewardCash;
+    this.world.hideLandmarkBeacon(lm.id);
+    this.audio.playCash();
+    if (this.progression) this.progression.addXp(120, "Treasure Stash");
+    this.particles.emitCrashBurst(lm.x, lm._baseH + 1.5, lm.z, 1.0, "sand", "clear");
+    this._saveProgress(true);
+    this.ui.toast(`TREASURE CLAIMED at ${lm.name}! +$${lm.rewardCash.toLocaleString()}!`);
+    this.network.send({
+      type: "chat_msg",
+      sender: "DISPATCH",
+      text: `${this.network.callsign} raided ${lm.name} for $${lm.rewardCash.toLocaleString()}!`,
+      system: true
+    });
+  },
+
+  _savePerfOpts() {
+    try { localStorage.setItem("kk_perf_opts_v1", JSON.stringify(this.perfOpts)); } catch (e) {}
+  },
+
+  _applyPerfOpts(silent = false) {
+    const o = this.perfOpts || (this.perfOpts = { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true, ambience: true });
+    const dpr = window.devicePixelRatio || 1;
+    const effRatio = o.resScale <= 1.0 ? Math.max(0.5, o.resScale) : Math.min(dpr, o.resScale);
+    if (this.renderer) {
+      this.renderer.setPixelRatio(effRatio);
+      this.renderer.shadowMap.enabled = !!o.shadows;
+      this.renderer.shadowMap.needsUpdate = true;
+    }
+    if (this.weather) this.weather.precipEnabled = !!o.weatherFx;
+    if (!o.weatherFx) {
+      const wsCv = document.getElementById("windshield-canvas");
+      if (wsCv) wsCv.classList.add("hidden");
+    }
+    if (this.world && this.world.zolotoyCityGroup) {
+      this.world.zolotoyCityGroup.visible = !!o.cityDetail;
+    }
+    if (this.audio) this.audio.ambienceEnabled = !!o.ambience;
+    const ssEl = document.getElementById("shellshock-overlay");
+    if (ssEl) {
+      ssEl.style.backdropFilter = o.screenShake ? "blur(3px) saturate(0.35) contrast(1.18)" : "none";
+    }
+    if (document.body) {
+      document.body.classList.toggle("gfx-low", this.gfxPreset === "potato" || this.gfxPreset === "low");
+    }
+    if (!silent && this.ui && this.ui.activeModal === "env" && this.ui.renderEnvControls) {
+      this.ui.renderEnvControls();
+    }
+  },
+
+  togglePerfOpt(key) {
+    if (!this.perfOpts || !(key in this.perfOpts)) return;
+    this._userChoseGfx = true;
+    this._lowFpsSec = 0; this._autoPerfApplied = false; this._autoPerfStage2 = false;
+    this.perfOpts[key] = !this.perfOpts[key];
+    this._savePerfOpts();
+    this._applyPerfOpts(false);
+    const labels = {
+      shadows: "Shadows", weatherFx: "Rain/Snow & Windshield FX", cityDetail: "Zolotoy City Skyline",
+      fxTrails: "Air Trails & Shell Casings", screenShake: "Screen Shake & Blur", ambience: "Biome Ambience"
+    };
+    if (this.ui) this.ui.toast(`${labels[key] || key}: ${this.perfOpts[key] ? "ON" : "OFF"}`);
+  },
+
+  setResolutionScale(scale) {
+    const s = Math.max(0.5, Math.min(2.0, Number(scale) || 1.0));
+    this._userChoseGfx = true;
+    this._lowFpsSec = 0; this._autoPerfApplied = false; this._autoPerfStage2 = false;
+    if (!this.perfOpts) this.perfOpts = { resScale: s, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true, ambience: true };
+    else this.perfOpts.resScale = s;
+    this._savePerfOpts();
+    this._applyPerfOpts(false);
+    if (this.ui) this.ui.toast(`Resolution Scale: ${s > 1.0 ? "NATIVE" : (s + "x")} (PixelRatio ${this.renderer.getPixelRatio().toFixed(2)})`);
+  },
+
+  setGraphicsPreset(preset, silent = false) {
+    const p = ["potato", "low", "med", "high"].includes(preset) ? preset : "high";
+    this.gfxPreset = p;
+    if (!silent) {
+      this._userChoseGfx = true;
+      this._lowFpsSec = 0; this._autoPerfApplied = false; this._autoPerfStage2 = false;
+    }
+    try { localStorage.setItem("kk_gfx_preset", p); } catch (e) {}
+
+    if (p === "potato") {
+      KK.LOW_END_LOD = true;
+      Object.assign(this.perfOpts, { resScale: 0.65, shadows: false, weatherFx: false, cityDetail: false, fxTrails: false, screenShake: false });
+      this._shadowStride = 2;
+      KK.CHUNK_RADIUS = 1;
+      this.particles.setQuality("low");
+    } else if (p === "low") {
+      KK.LOW_END_LOD = true;
+      Object.assign(this.perfOpts, { resScale: 0.85, shadows: false, weatherFx: true, cityDetail: true, fxTrails: false, screenShake: true });
+      this._shadowStride = 2;
+      KK.CHUNK_RADIUS = 2;
+      this.particles.setQuality("low");
+    } else if (p === "med") {
+      KK.LOW_END_LOD = false;
+      Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
+      this._shadowStride = 2;
+      if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.type = THREE.PCFShadowMap;
+      if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
+        this.weather.sunLight.shadow.mapSize.set(1024, 1024);
+        if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
+      }
+      KK.CHUNK_RADIUS = 3;
+      this.particles.setQuality("med");
+    } else {
+      KK.LOW_END_LOD = false;
+      Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
+      this._shadowStride = 1;
+      if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.type = KK.IS_INTEGRATED_GPU ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+      if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
+        this.weather.sunLight.shadow.mapSize.set(2048, 2048);
+        if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
+      }
+      KK.CHUNK_RADIUS = 3;
+      this.particles.setQuality("high");
+    }
+    this._savePerfOpts();
+    this._applyPerfOpts(true);
+    if (this.world && this.vehicle) {
+      const ab = this.boats ? this.boats.activeBoat : null;
+      const fx = ab ? ab.gx : this.vehicle.pos.x;
+      const fz = ab ? ab.gz : this.vehicle.pos.z;
+      this.world.updateChunks(fx, fz, true);
+    }
+    if (!silent) {
+      this.ui.toast(`Graphics Preset: ${p.toUpperCase()} (PixelRatio ${this.renderer.getPixelRatio().toFixed(2)} • Shadows ${this.renderer.shadowMap.enabled ? "ON" : "OFF"} • Radius ${KK.CHUNK_RADIUS})`);
+      if (this.ui.activeModal === "env" && this.ui.renderEnvControls) this.ui.renderEnvControls();
+    }
+  },
+
+  setParticleQuality(mode) {
+    this.particles.setQuality(mode);
+    this.ui.toast("Particle Quality set to " + mode.toUpperCase() + " (Max " + this.particles.budget + " active)");
+    if (this.ui.activeModal === "env") this.ui.renderEnvControls();
+  },
+
+  setAudioVolume(val) {
+    this.audio.setVolume(val);
+  },
+
+  toggleAudioMute() {
+    this.audio.muted = !this.audio.muted;
+    this.audio.setVolume(this.audio.volume);
+    this.ui.toast(this.audio.muted ? "Audio Muted" : "Audio Unmuted");
+    if (this.ui.activeModal === "env") this.ui.renderEnvControls();
+  },
+
+  throwRoadFlare() {
+    if (this.flareCount <= 0) {
+      this.ui.toast("Out of Road Flares! Drive through any Town to restock (6 flares)!", true);
+      return;
+    }
+    this.flareCount--;
+    let sx, sy, sz, vx, vy, vz;
+    if (this.ridingWithPeerId) {
+      const rp = this.network.remotePlayers.get(this.ridingWithPeerId);
+      sx = rp ? rp.gx : this.playerFoot.x; sy = (rp ? rp.gy : this.playerFoot.y) + 1.6; sz = rp ? rp.gz : this.playerFoot.z;
+      const cd = new THREE.Vector3(); this.camera.getWorldDirection(cd);
+      vx = cd.x * 16 + (rp ? (rp.vx || 0) : 0); vy = 7.0; vz = cd.z * 16 + (rp ? (rp.vz || 0) : 0);
+    } else if (this.onFoot) {
+      sx = this.playerFoot.x; sy = this.playerFoot.y + 1.4; sz = this.playerFoot.z;
+      vx = Math.sin(this.playerFoot.yaw) * 14; vy = 6.5; vz = Math.cos(this.playerFoot.yaw) * 14;
+    } else {
+      const fwd = new THREE.Vector3(0, 0, 1).applyQuaternion(this.vehicle.quat);
+      const right = new THREE.Vector3(1, 0, 0).applyQuaternion(this.vehicle.quat);
+      sx = this.vehicle.pos.x + right.x * 1.1; sy = this.vehicle.pos.y + 1.3; sz = this.vehicle.pos.z + right.z * 1.1;
+      vx = this.vehicle.vel.x + (fwd.x * 11 + right.x * 7);
+      vy = this.vehicle.vel.y + 6.8;
+      vz = this.vehicle.vel.z + (fwd.z * 11 + right.z * 7);
+    }
+    this.hazards.spawnFlare(sx, sy, sz, vx, vy, vz, false);
+    this.network.send({ type: "flare_throw", x: +sx.toFixed(2), y: +sy.toFixed(2), z: +sz.toFixed(2), vx: +vx.toFixed(2), vy: +vy.toFixed(2), vz: +vz.toFixed(2) });
+    this.audio.playWrench();
+    this.ui.toast(`Threw Road Flare! (${this.flareCount} left — lures T-Rex & lights fog!)`);
+  },
+
+  spawnTornadoNow() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can summon tornadoes in multiplayer!", true);
+      return;
+    }
+    const allP = this.hazards._collectAllPlayers(this.vehicle, this.network);
+    const victim = allP[Math.floor(Math.random() * allP.length)];
+    const ang = Math.random() * Math.PI * 2;
+    const tx = victim.x + Math.cos(ang) * 165, tz = victim.z + Math.sin(ang) * 165;
+    const drift = Math.atan2(victim.z - tz, victim.x - tx);
+    if (this.network.mode !== "offline") {
+      this.network.send({ type: "hazard_event", kind: "tornado", x: +tx.toFixed(1), z: +tz.toFixed(1), vx: +(Math.cos(drift) * 11.5).toFixed(2), vz: +(Math.sin(drift) * 11.5).toFixed(2), life: 72, target: victim.callsign });
+    } else {
+      this.hazards.spawnTornadoNear(victim.x, victim.z, this.ui, this.audio);
+    }
+    this.ui.closeModal();
+  },
+
+  triggerAvalancheNow() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can trigger avalanches in multiplayer!", true);
+      return;
+    }
+    this.hazards.triggerAvalancheNear(this.vehicle.pos.x, this.vehicle.pos.z, this.ui, this.audio, true);
+    this.ui.closeModal();
+  },
+
+  summonMorozWraithNow() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can summon cryptids in multiplayer!", true);
+      return;
+    }
+    if (this.cryptids && this.cryptids.summonMorozNear) {
+      const p = (this.onFoot && this.playerFoot) ? this.playerFoot : this.vehicle.pos;
+      this.cryptids.summonMorozNear(p.x, p.z, this.audio, this.ui);
+      if (this.ui) this.ui.closeModal();
+    }
+  },
+
+  // Zero-GC active cryptid threat cache for Town NPCs & AI Traffic panic reactions
+  getActiveCryptidThreats() {
+    const now = performance.now();
+    if (this._cryptidThreats && (now - (this._cryptidThreatsTs || 0)) < 120) {
+      return this._cryptidThreats;
+    }
+    this._cryptidThreatsTs = now;
+    const out = this._cryptidThreats || (this._cryptidThreats = []);
+    out.length = 0;
+
+    if (this.cryptids && this.cryptids.allList) {
+      for (let i = 0; i < this.cryptids.allList.length; i++) {
+        const cr = this.cryptids.allList[i];
+        if (!cr || cr.state === "dormant" || cr.state === "submerged" || cr.state === "resting") continue;
+        const rad = cr.kind === "godzilla" ? 340 : ((cr.kind === "trex" || cr.kind === "sandworm" || cr.kind === "sirenhead") ? 195 : 115);
+        out.push({ kind: cr.kind, x: cr.gx, z: cr.gz, r: rad });
+      }
+    }
+    if (this.skinwalker && this.skinwalker.state && this.skinwalker.state !== "dormant" && this.skinwalker.state !== "disguised") {
+      out.push({ kind: "skinwalker", x: this.skinwalker.gx, z: this.skinwalker.gz, r: 115 });
+    }
+    if (this.savannaMechas && this.savannaMechas.mechas) {
+      for (let i = 0; i < this.savannaMechas.mechas.length; i++) {
+        const m = this.savannaMechas.mechas[i];
+        if (m && m.isPatrol && m.mode && m.mode !== "dormant") {
+          out.push({ kind: "mecha", x: m.gx, z: m.gz, r: 240 });
+        }
+      }
+    }
+    if (this.oceanCryptids) {
+      const oc = this.oceanCryptids;
+      for (const k of ["yamato", "megalodon", "kraken"]) {
+        const c = oc[k];
+        if (c && c.active && c.state && c.state !== "dormant" && c.state !== "submerged") {
+          out.push({ kind: k, x: c.gx, z: c.gz, r: 210 });
+        }
+      }
+    }
+    return out;
+  },
+
+  // ============================================================================
+  // v22 MOTEL ROOM RENTAL ($70/night, Night-Only, Dawn 06:30 + Full HP & Partial Armor + MP All-Sleeping Sync!)
+  // ============================================================================
+  rentMotelRoom(town) {
+    if (this.isSleeping) {
+      this.wakeUpFromMotel(true);
+      return;
+    }
+    const tod = this.weather ? this.weather.timeOfDay : 12;
+    const isNightWindow = (tod >= 19.0 || tod < 5.5);
+    if (!isNightWindow) {
+      this.ui.toast("☀️ Too bright to sleep! Motels accept overnight guests from 19:00 to 05:30.", true);
+      return;
+    }
+    const NIGHT_RATE = 70;
+    if ((this.money || 0) < NIGHT_RATE) {
+      this.ui.toast(`Need $${NIGHT_RATE} to rent a motel room for the night!`, true);
+      return;
+    }
+    this.money -= NIGHT_RATE;
+    this._saveProgress();
+    if (this.audio && this.audio.playCash) this.audio.playCash();
+
+    this.isSleeping = true;
+    this._sleepMotelName = (town && town.name) ? `${town.name} Motel` : "Oblast Motel";
+    if (this.network && this.network.mode !== "offline") {
+      this._updateSleepOverlay(1, 1 + (this.network.remotePlayers ? this.network.remotePlayers.size : 0), true);
+      this.network.send({
+        type: "sleep_state",
+        sleeping: true,
+        motelName: this._sleepMotelName,
+        callsign: this.network.callsign
+      });
+    } else {
+      // Solo mode: brief restful fade -> skip straight to 06:30 AM with Full HP & Partial Armor!
+      this._updateSleepOverlay(1, 1, true);
+      setTimeout(() => {
+        if (!this.isSleeping) return;
+        this._finishMotelSleep(6.5, this.weather ? this.weather.weather : "clear", this.weather ? this.weather.timeScale : 1.0);
+      }, 1350);
+    }
+  },
+
+  wakeUpFromMotel(earlyCancel = false) {
+    if (!this.isSleeping) return;
+    this.isSleeping = false;
+    this._hideSleepOverlay();
+    if (earlyCancel && this.network && this.network.mode !== "offline") {
+      this.network.send({ type: "sleep_state", sleeping: false, callsign: this.network.callsign });
+      this.ui.toast("🛏️ You got out of bed early.");
+    }
+  },
+
+  _finishMotelSleep(targetTime = 6.5, weatherName = null, timeScale = null) {
+    this.isSleeping = false;
+    this._hideSleepOverlay();
+    if (this.weather) {
+      this.weather.setEnvironment(
+        targetTime,
+        weatherName || this.weather.weather,
+        typeof timeScale === "number" ? timeScale : this.weather.timeScale
+      );
+    }
+    // Full HP regen + partial Armor restoration (+35 armor, up to max!)
+    this.playerHp = 100;
+    const maxArm = Math.max(this.playerArmorMax || 100, 100);
+    this.playerArmorMax = maxArm;
+    this.playerArmor = Math.min(maxArm, (this.playerArmor || 0) + 35);
+    if (this.ui) {
+      this.ui.toast(`🌅 Good morning (06:30)! Rested at ${this._sleepMotelName || "Motel"} — Full HP (100) & +35 Armor restored!`, false);
+    }
+  },
+
+  _onNetworkSleepSync(msg) {
+    if (!msg) return;
+    const sc = msg.sleepingCount || 0;
+    const tot = msg.totalPlayers || 1;
+    if (this.isSleeping) {
+      this._updateSleepOverlay(sc, tot, true);
+    } else if (sc > 0 && sc < tot && this.ui) {
+      this.ui.toast(`🌙 ${sc} / ${tot} players are sleeping at a Motel — rent a room ($70) to skip to 06:30!`);
+    }
+  },
+
+  _onNetworkSleepComplete(msg) {
+    if (this.isSleeping) {
+      this._finishMotelSleep(msg.timeOfDay || 6.5, msg.weather, msg.timeScale);
+    } else {
+      if (this.weather) this.weather.setEnvironment(msg.timeOfDay || 6.5, msg.weather || this.weather.weather, msg.timeScale);
+      if (this.ui) this.ui.toast("🌅 Everyone slept! Time advanced to 06:30.");
+    }
+  },
+
+  _updateSleepOverlay(sleepingCount, totalPlayers, visible) {
+    let ov = document.getElementById("motel-sleep-overlay");
+    if (!ov) {
+      ov = document.createElement("div");
+      ov.id = "motel-sleep-overlay";
+      ov.style.cssText = "position:fixed;inset:0;z-index:9200;background:rgba(6,9,16,0.88);display:flex;flex-direction:column;align-items:center;justify-content:center;color:#f1f5f9;font-family:monospace;backdrop-filter:blur(4px);";
+      ov.innerHTML = `<div style="border:2px solid #f43f5e;border-radius:12px;padding:28px 36px;background:rgba(15,20,32,0.95);text-align:center;max-width:440px;">
+        <div style="font-size:24px;font-weight:700;color:#fda4af;margin-bottom:10px;">🌙 RESTING IN MOTEL ROOM</div>
+        <div id="motel-sleep-sub" style="font-size:14px;color:#cbd5e1;margin-bottom:16px;"></div>
+        <div id="motel-sleep-cnt" style="font-size:16px;font-weight:700;color:#67e8f9;margin-bottom:20px;"></div>
+        <button id="motel-wake-btn" style="padding:10px 22px;border-radius:6px;border:1px solid #f43f5e;background:#881337;color:#fff;font-family:monospace;font-weight:700;cursor:pointer;">GET OUT OF BED</button>
+      </div>`;
+      document.body.appendChild(ov);
+      const btn = document.getElementById("motel-wake-btn");
+      if (btn) btn.addEventListener("click", () => this.wakeUpFromMotel(true));
+    }
+    const sub = document.getElementById("motel-sleep-sub");
+    const cnt = document.getElementById("motel-sleep-cnt");
+    if (sub) sub.textContent = `${this._sleepMotelName || "Oblast Motel"} • Skipping to 06:30 (Full HP + Partial Armor)`;
+    if (cnt) cnt.textContent = totalPlayers > 1
+      ? `WAITING FOR PLAYERS: ${sleepingCount} / ${totalPlayers} SLEEPING`
+      : "DRIFTING OFF TO SLEEP...";
+    ov.style.display = visible ? "flex" : "none";
+  },
+
+  _hideSleepOverlay() {
+    const ov = document.getElementById("motel-sleep-overlay");
+    if (ov) ov.style.display = "none";
+  }
+});

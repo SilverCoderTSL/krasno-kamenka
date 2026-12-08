@@ -1,0 +1,544 @@
+// ============================================================================
+// js/config/weapons_and_planes.js — Characters, Firearms, Body Armor, Aircraft & Helicopter Catalog, Ranks & Achievements
+// ============================================================================
+window.KK = window.KK || {};
+
+KK.CHARACTER_FACES = [
+  // 5 Male 2D Art Expressions
+  { id: "m_stoic",     gender: "male",   name: "Stoic Frontier", icon: "😐" },
+  { id: "m_smirk",     gender: "male",   name: "Smug Courier",   icon: "😏" },
+  { id: "m_grit",      gender: "male",   name: "Battle Grit",    icon: "😠" },
+  { id: "m_tired",     gender: "male",   name: "Night Shift",    icon: "😑" },
+  { id: "m_cheer",     gender: "male",   name: "Happy Slav",     icon: "😄" },
+  // 5 Female 2D Art Expressions
+  { id: "f_confident", gender: "female", name: "Confident Ace",  icon: "😌" },
+  { id: "f_smile",     gender: "female", name: "Warm Smile",     icon: "😊" },
+  { id: "f_fierce",    gender: "female", name: "Valkyrie Glare", icon: "😤" },
+  { id: "f_cool",      gender: "female", name: "Chill Shades",   icon: "😎" },
+  { id: "f_wink",      gender: "female", name: "Playful Wink",   icon: "😉" }
+];
+
+KK.SHIRT_PATTERNS = {
+  male: [
+    { id: "m_top_camo",   name: "Woodland Camo",  cat: "Military" },
+    { id: "m_top_tac",    name: "Tactical Rig",   cat: "Military" },
+    { id: "m_top_racer",  name: "Racing Stripes", cat: "Civilian" },
+    { id: "m_top_star",   name: "Frontier Crest", cat: "Civilian" },
+    { id: "m_top_plaid",  name: "Flannel Plaid",  cat: "Civilian" }
+  ],
+  female: [
+    { id: "f_top_digicam", name: "Digital Camo",  cat: "Military" },
+    { id: "f_top_pilot",   name: "Aviator Jacket",cat: "Military" },
+    { id: "f_top_floral",  name: "Tropika Floral",cat: "Civilian" },
+    { id: "f_top_wave",    name: "Street Wave",   cat: "Civilian" },
+    { id: "f_top_stripe",  name: "Sailor Stripes",cat: "Civilian" }
+  ]
+};
+KK.PANTS_PATTERNS = {
+  male: [
+    { id: "m_bot_camo",   name: "Combat Camo",    cat: "Military" },
+    { id: "m_bot_cargo",  name: "Tactical Cargo", cat: "Military" },
+    { id: "m_bot_denim",  name: "Stitched Denim", cat: "Civilian" },
+    { id: "m_bot_track",  name: "Track Stripes",  cat: "Civilian" },
+    { id: "m_bot_work",   name: "Mechanic Utility",cat: "Civilian" }
+  ],
+  female: [
+    { id: "f_bot_digicam", name: "Urban Digital", cat: "Military" },
+    { id: "f_bot_tactical",name: "Ranger Kneepad",cat: "Military" },
+    { id: "f_bot_denim",   name: "Classic Jeans", cat: "Civilian" },
+    { id: "f_bot_athl",    name: "Sport Stripe",  cat: "Civilian" },
+    { id: "f_bot_safari",  name: "Safari Belted", cat: "Civilian" }
+  ]
+};
+KK.DEFAULT_CHARACTER = {
+  gender: "male",
+  faceId: "m_smirk",
+  shirtColor: "#d96b27",
+  pantsColor: "#26323e",
+  shirtPattern: "m_top_racer",
+  pantsPattern: "m_bot_cargo",
+  hairColor: "#2b211a",
+  skinColor: "#e3b38a",
+  height: 1.0,
+  width: 1.0
+};
+
+// ============================================================================
+// v18.5 PERSONAL FIREARMS & TOWN GUN SHOP (7 DISTINCT WEAPONS + STARTER MOSIN!)
+// ============================================================================
+KK.WEAPONS = {
+  mosin: {
+    id: "mosin", name: "Mosin-Nagant M91/30", category: "Bolt-Action Rifle (Starter)",
+    price: 0, starterAmmo: 35, ammoPack: 20, ammoPrice: 280,
+    damage: 78, fireInterval: 1.05, magSize: 5, reloadTime: 2.2, range: 280, spread: 0.008, pellets: 1, auto: false,
+    caliber: "7.62×54mmR", color: "#6e4726",
+    desc: "Classic Soviet bolt-action service rifle issued to every frontier courier with 35 starter rounds. Hard-hitting & razor accurate!"
+  },
+  makarov: {
+    id: "makarov", name: "Makarov PM 9mm", category: "Sidearm Pistol",
+    price: 850, starterAmmo: 24, ammoPack: 24, ammoPrice: 160,
+    damage: 28, fireInterval: 0.24, magSize: 8, reloadTime: 1.3, range: 110, spread: 0.024, pellets: 1, auto: false,
+    caliber: "9×18mm", color: "#2b3036",
+    desc: "Compact, reliable Oblast sidearm for quick close-quarters defense."
+  },
+  toz34: {
+    id: "toz34", name: "TOZ-34 Double-Barrel", category: "12G Hunting Shotgun",
+    price: 2200, starterAmmo: 16, ammoPack: 12, ammoPrice: 240,
+    damage: 20, fireInterval: 0.45, magSize: 2, reloadTime: 1.8, range: 68, spread: 0.075, pellets: 6, auto: false,
+    caliber: "12 Gauge (6 Pellets)", color: "#5c3b22",
+    desc: "Devastating 6-pellet buckshot blast (120 max dmg) that staggers charging forest cryptids up close!"
+  },
+  ak74: {
+    id: "ak74", name: "AK-74M Assault Rifle", category: "Full-Auto Rifle",
+    price: 4800, starterAmmo: 60, ammoPack: 60, ammoPrice: 420,
+    damage: 36, fireInterval: 0.11, magSize: 30, reloadTime: 2.0, range: 210, spread: 0.026, pellets: 1, auto: true,
+    caliber: "5.45×39mm", color: "#3b3026",
+    desc: "Rugged full-auto frontier workhorse. High rate of fire & 30-round polymer magazines."
+  },
+  ss2_pindad: {
+    id: "ss2_pindad", name: "PT Pindad SS2-V4", category: "Tropika Tactical Rifle",
+    price: 6400, starterAmmo: 60, ammoPack: 60, ammoPrice: 480,
+    damage: 44, fireInterval: 0.105, magSize: 30, reloadTime: 1.85, range: 245, spread: 0.017, pellets: 1, auto: true,
+    caliber: "5.56×45mm NATO", color: "#2f3d2e",
+    desc: "Ostrov Tropika's precision PT Pindad rifle — tighter grouping, higher velocity & crisp tactical ergonomics."
+  },
+  svd: {
+    id: "svd", name: "SVD Dragunov DMR", category: "Marksman Sniper Rifle",
+    price: 9500, starterAmmo: 30, ammoPack: 20, ammoPrice: 520,
+    damage: 94, fireInterval: 0.42, magSize: 10, reloadTime: 2.3, range: 380, spread: 0.004, pellets: 1, auto: false,
+    caliber: "7.62×54mmR Match", color: "#4a3726",
+    desc: "Semi-auto 10-round precision sniper rifle capable of punching through cryptids & light vehicle tires at 380m!"
+  },
+  pkm: {
+    id: "pkm", name: "PKM 7.62mm Heavy LMG", category: "Belt-Fed Machine Gun",
+    price: 14500, starterAmmo: 100, ammoPack: 100, ammoPrice: 850,
+    damage: 48, fireInterval: 0.095, magSize: 100, reloadTime: 3.4, range: 260, spread: 0.032, pellets: 1, auto: true,
+    caliber: "7.62×54mmR Belt", color: "#262b30",
+    desc: "100-round belt-fed general-purpose machine gun. Turns lone couriers into a mobile suppression squad!"
+  },
+  ppsh41: {
+    id: "ppsh41", name: "PPSh-41 Drum SMG", category: "Submachine Gun (900 RPM)",
+    price: 3200, starterAmmo: 142, ammoPack: 71, ammoPrice: 360,
+    damage: 24, fireInterval: 0.068, magSize: 71, reloadTime: 2.3, range: 135, spread: 0.038, pellets: 1, auto: true,
+    caliber: "7.62×25mm Tokarev", color: "#5e3a20",
+    desc: "Legendary 71-round drum Soviet bullet hose. Built for clearing D-Day trenches & ruined houses at 900 RPM!"
+  },
+  saiga12: {
+    id: "saiga12", name: "Saiga-12K Tactical", category: "Semi-Auto 12G Shotgun",
+    price: 5400, starterAmmo: 24, ammoPack: 16, ammoPrice: 320,
+    damage: 21, fireInterval: 0.28, magSize: 8, reloadTime: 2.1, range: 78, spread: 0.068, pellets: 6, auto: false,
+    caliber: "12 Gauge (6 Pellets)", color: "#24282e",
+    desc: "8-round mag-fed semi-auto buckshot shredder — rapid close-quarters firepower for bunkers & cryptids!"
+  },
+  asval: {
+    id: "asval", name: "AS VAL Suppressed", category: "Integrally Suppressed AP",
+    price: 8200, starterAmmo: 60, ammoPack: 40, ammoPrice: 520,
+    damage: 46, fireInterval: 0.092, magSize: 20, reloadTime: 1.9, range: 235, spread: 0.015, pellets: 1, auto: true,
+    caliber: "9×39mm SP-6 AP", color: "#1d2228",
+    desc: "Whisper-quiet Spetsnaz integrally suppressed carbine firing heavy subsonic armor-piercing 9×39mm rounds."
+  },
+  ksvk: {
+    id: "ksvk", name: "KSVK 12.7mm Anti-Materiel", category: "Heavy .50-Cal Sniper",
+    price: 18500, starterAmmo: 15, ammoPack: 10, ammoPrice: 750,
+    damage: 155, fireInterval: 1.25, magSize: 5, reloadTime: 2.8, range: 460, spread: 0.0025, pellets: 1, auto: false,
+    caliber: "12.7×108mm", color: "#2c332d",
+    desc: "Brutal bullpup 12.7mm anti-materiel rifle. Punches through light armor, tires & Bastion-140 pillboxes at 460m!"
+  },
+  rpg7: {
+    id: "rpg7", name: "RPG-7V Anti-Tank", category: "Explosive Rocket Launcher",
+    price: 22000, starterAmmo: 4, ammoPack: 3, ammoPrice: 1200,
+    damage: 240, fireInterval: 1.6, magSize: 1, reloadTime: 2.6, range: 380, spread: 0.012, pellets: 1, auto: false,
+    isRpg: true, caliber: "85mm PG-7V HEAT", color: "#4d3822",
+    desc: "Shoulder-fired 85mm HEAT rocket launcher! Cracks D-Day MG pillboxes, coastal bunkers, BTRs & cryptids!"
+  },
+  igla: {
+    id: "igla", name: "9K38 Igla-S MANPADS", category: "IR-Homing Anti-Air SAM",
+    price: 28500, starterAmmo: 4, ammoPack: 2, ammoPrice: 1650,
+    damage: 210, fireInterval: 1.8, magSize: 1, reloadTime: 2.9, range: 2800, spread: 0.004, pellets: 1, auto: false,
+    isManpads: true, caliber: "72mm IR-SAM", color: "#3b4a32",
+    desc: "Man-Portable Air-Defense System! Press [Shift] to lock Bastion-140 UCAV drones & warplanes, [LMB] to fire IR SAM!"
+  },
+  zolotoy_mg3: {
+    id: "zolotoy_mg3", name: "Zolotoy MG-3/42 'Buzzsaw'", category: "DEV-ONLY Supersoldier GPMG",
+    devOnly: true, price: 0, starterAmmo: 1000, ammoPack: 500, ammoPrice: 0,
+    damage: 62, fireInterval: 0.050, magSize: 250, reloadTime: 2.6, range: 340, spread: 0.022, pellets: 1, auto: true,
+    caliber: "7.92×57mm Heavy", color: "#2b3038",
+    desc: "DEV-EXCLUSIVE (Silver): Oversized Zolotoy-forged MG-42/MG-3 rotary buzzsaw built for power-armored supersoldiers. 1,200 RPM & 250-round twin-drum!"
+  }
+};
+KK.WEAPON_ORDER = ["mosin", "makarov", "toz34", "ppsh41", "ak74", "saiga12", "ss2_pindad", "asval", "svd", "pkm", "ksvk", "rpg7", "igla", "zolotoy_mg3"];
+
+// v22.0 STAGE 2: 6 Tiered Body Armors for AI Fortress Island Raids (#13)
+KK.BODY_ARMORS = {
+  kevlar_light: {
+    id: "kevlar_light", name: "Concealed Kevlar Vest", short: "KEVLAR-I",
+    price: 450, maxAp: 80, ballisticMit: 0.12, blastMit: 0.05, color: "#64748b",
+    desc: "Lightweight soft aramid weave. Stops pistol rounds and stray shrapnel."
+  },
+  militsiya_tac: {
+    id: "militsiya_tac", name: "Militsiya Tactical Vest", short: "TAC-II",
+    price: 1100, maxAp: 130, ballisticMit: 0.20, blastMit: 0.12, color: "#38bdf8",
+    desc: "Standard-issue patrol vest with steel trauma insert for town firefights."
+  },
+  ratnik_6b45: {
+    id: "ratnik_6b45", name: "6B45 Ratnik Plate Carrier", short: "RATNIK-III",
+    price: 2600, maxAp: 190, ballisticMit: 0.30, blastMit: 0.25, color: "#2de08b",
+    desc: "Granit-5A composite rifle plates + shoulder pads. Built for coastal raids."
+  },
+  ceramic_iv: {
+    id: "ceramic_iv", name: "Level-IV Ceramic Assault Rig", short: "CERAMIC-IV",
+    price: 5200, maxAp: 260, ballisticMit: 0.40, blastMit: 0.35, color: "#ffd166",
+    desc: "Multi-hit boron-carbide rifle armor. Shrugs off 7.62mm bursts & grenades."
+  },
+  eod_juggernaut: {
+    id: "eod_juggernaut", name: "Heavy EOD Juggernaut Suit", short: "EOD-V",
+    price: 11000, maxAp: 360, ballisticMit: 0.50, blastMit: 0.58, color: "#ff9f1c",
+    desc: "Full blast-collar & ballistic visor suit engineered for AI Island artillery."
+  },
+  silver_exo: {
+    id: "silver_exo", name: "Silver Directive Exo-Plate", short: "EXO-VI",
+    price: 21000, maxAp: 480, ballisticMit: 0.60, blastMit: 0.68, color: "#e879f9",
+    desc: "Prototype titanium-ceramic exoskeleton plates for deep fortress assaults."
+  }
+};
+KK.BODY_ARMOR_ORDER = ["kevlar_light", "militsiya_tac", "ratnik_6b45", "ceramic_iv", "eod_juggernaut", "silver_exo"];
+
+// ============================================================================
+// v19.0 AIRCRAFT FLEET (3 CIVILIAN + 3 MILITARY, SPAWNED AT AIRSTRIPS ONLY!)
+// ============================================================================
+KK.SMOKE_COLORS = [
+  { id: "white",   name: "Pure White",    hex: "#f1f5f9", rgb: [0.95, 0.97, 1.00] },
+  { id: "red",     name: "Crimson Red",   hex: "#ff3b5c", rgb: [1.00, 0.22, 0.36] },
+  { id: "gold",    name: "Zolotoy Gold",  hex: "#ffd166", rgb: [1.00, 0.82, 0.40] },
+  { id: "cyan",    name: "Arctic Cyan",   hex: "#00f0ff", rgb: [0.00, 0.94, 1.00] },
+  { id: "emerald", name: "Tropika Green", hex: "#2de08b", rgb: [0.18, 0.88, 0.55] },
+  { id: "orange",  name: "Frontier Blaze",hex: "#ff7b1c", rgb: [1.00, 0.48, 0.11] },
+  { id: "violet",  name: "Aurora Violet", hex: "#c084fc", rgb: [0.75, 0.52, 0.99] },
+  { id: "blue",    name: "Royal Cobalt",  hex: "#3b82f6", rgb: [0.23, 0.51, 0.96] }
+];
+
+KK.PLANES = {
+  an2: {
+    id: "an2", name: 'Antonov An-2 "Kukuruznik"', role: "Civilian STOL Bush Biplane",
+    military: false, engineType: "prop", price: 18000,
+    maxKmh: 245, cruiseKmh: 195, stallKmh: 58, takeoffKmh: 76, accel: 16,
+    turnRate: 1.05, pitchRate: 1.35, rollRate: 1.95,
+    amphibious: false, retractableGear: false, vtol: false, isTaildragger: true, groundPitchRad: -0.184,
+    wingspan: 18.2, length: 12.7, gearHeight: 2.35, passengerSeats: 12,
+    fuelCapacity: 1200, fuelBurnPerSec: 0.75, maxHp: 80,
+    bodyColor: "#d9e2ec", accentColor: "#2e7d32",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 0,
+    armor: { front: 6, sideFront: 4, sideRear: 4, rear: 4, roof: 4, belly: 8, turret: 6, label: "Aluminum Fabric Skin (4–8mm)" },
+    desc: "Legendary Soviet bush biplane. Ultra-forgiving STOL takeoff on short gravel strips like Coral Cay!"
+  },
+  pelikan: {
+    id: "pelikan", name: 'DHC-2 "Pelikan" Floatplane', role: "Civilian Amphibious Seaplane",
+    military: false, engineType: "prop", price: 46000,
+    maxKmh: 315, cruiseKmh: 255, stallKmh: 74, takeoffKmh: 94, accel: 20,
+    turnRate: 1.12, pitchRate: 1.42, rollRate: 2.10,
+    amphibious: true, retractableGear: true, vtol: false,
+    wingspan: 14.6, length: 10.4, gearHeight: 2.25, passengerSeats: 6,
+    fuelCapacity: 950, fuelBurnPerSec: 0.82, maxHp: 85,
+    bodyColor: "#f8fafc", accentColor: "#00b4d8",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 0,
+    armor: { front: 8, sideFront: 5, sideRear: 5, rear: 5, roof: 5, belly: 12, turret: 6, label: "Reinforced Marine Alloy & Floats (5–12mm)" },
+    desc: "Tropikan archipelago floatplane — lands smoothly on BOTH runways AND open ocean, rivers, or Crater Lake!"
+  },
+  sokol700: {
+    id: "sokol700", name: 'Zolotoy "Sokol-700" BizJet', role: "Civilian Supersonic-Class Executive Jet",
+    military: false, engineType: "jet", price: 135000,
+    maxKmh: 790, cruiseKmh: 640, stallKmh: 138, takeoffKmh: 175, accel: 38,
+    turnRate: 0.96, pitchRate: 1.38, rollRate: 2.25,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 19.6, length: 21.4, gearHeight: 2.20, passengerSeats: 8,
+    fuelCapacity: 5600, fuelBurnPerSec: 3.1, maxHp: 110,
+    bodyColor: "#f1f5f9", accentColor: "#d4a017",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 0,
+    armor: { front: 12, sideFront: 8, sideRear: 8, rear: 8, roof: 8, belly: 10, turret: 10, label: "Pressurized Carbon-Titanium Fuselage (8–12mm)" },
+    desc: "Flagship Zolotoy Savanna twin-turbofan executive jet. Crosses the entire 100 km sea gap in minutes!"
+  },
+  su25: {
+    id: "su25", name: 'Su-25SM "Grach" (Frogfoot)', role: "IRL Military Close-Air-Support Attack Jet",
+    military: true, engineType: "jet", price: 295000,
+    maxKmh: 950, cruiseKmh: 760, stallKmh: 150, takeoffKmh: 190, accel: 46,
+    turnRate: 1.08, pitchRate: 1.55, rollRate: 2.65,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 14.4, length: 15.5, gearHeight: 2.15,
+    fuelCapacity: 3800, fuelBurnPerSec: 3.4, maxHp: 175,
+    bodyColor: "#4a5844", accentColor: "#2c3528",
+    cannonName: "30mm GSh-30-2", cannonCal: 30, cannonRpm: 720, ammoCannon: 250,
+    ordnanceName: "Kh-29T AGM / R-60M AAM", ordnanceType: "missile", ammoOrdnance: 12,
+    aamName: "R-60M AAM", ammoAAM: 4, agmName: "Kh-29T AGM", ammoAGM: 8, flaresMax: 60,
+    radarName: "KOPYO-25", radarRange: 2600, radarBlindspots: [[95, 265]],
+    armor: { front: 28, sideFront: 24, sideRear: 14, rear: 12, roof: 16, belly: 34, turret: 26, label: "Welded Titanium Cockpit Bathtub (24–34mm RHA)" },
+    desc: "Armored Soviet ground-attack beast with titanium cockpit tub, 30mm GSh-30-2 autocannon, 8× Kh-29T AGMs, 4× R-60M AAMs & 5-flare salvos [B]!"
+  },
+  f15e: {
+    id: "f15e", name: 'F-15E "Strike Eagle"', role: "IRL Military Twin-Engine Strike Fighter",
+    military: true, engineType: "afterburner", price: 410000,
+    maxKmh: 1460, cruiseKmh: 1080, stallKmh: 162, takeoffKmh: 205, accel: 68,
+    turnRate: 1.28, pitchRate: 1.75, rollRate: 3.25,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 13.1, length: 19.4, gearHeight: 2.25, passengerSeats: 1,
+    fuelCapacity: 7800, fuelBurnPerSec: 5.2, maxHp: 145,
+    bodyColor: "#47515c", accentColor: "#262d36",
+    cannonName: "20mm M61A1 Vulcan", cannonCal: 20, cannonRpm: 1100, ammoCannon: 510,
+    ordnanceName: "AIM-120 AAM / AGM-65 AGM", ordnanceType: "missile", ammoOrdnance: 14,
+    aamName: "AIM-120 AMRAAM", ammoAAM: 8, agmName: "AGM-65E Maverick", ammoAGM: 6, flaresMax: 80,
+    radarName: "AN/APG-70", radarRange: 5400, radarBlindspots: [[115, 245]],
+    armor: { front: 22, sideFront: 18, sideRear: 14, rear: 16, roof: 14, belly: 20, turret: 20, label: "Titanium-Alloy Twin-Spar Airframe (14–22mm)" },
+    desc: "Iconic Mach 1.3+ twin-tail strike fighter! Twin afterburners, 20mm Vulcan rotary cannon, 8× AIM-120 AAMs & 6× AGM-65 Mavericks!"
+  },
+  su34: {
+    id: "su34", name: 'Su-34 "Fullback" (Hellduck)', role: "IRL Military Twin-Seat Fighter-Bomber",
+    military: true, engineType: "afterburner", price: 485000,
+    maxKmh: 1420, cruiseKmh: 1040, stallKmh: 158, takeoffKmh: 200, accel: 64,
+    turnRate: 1.24, pitchRate: 1.68, rollRate: 2.95,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 14.7, length: 23.3, gearHeight: 2.38, passengerSeats: 1,
+    fuelCapacity: 11200, fuelBurnPerSec: 5.4, maxHp: 195,
+    bodyColor: "#5b89a6", accentColor: "#2b4252",
+    cannonName: "30mm GSh-30-1", cannonCal: 30, cannonRpm: 850, ammoCannon: 320,
+    ordnanceName: "R-77 AAM / Kh-59 AGM", ordnanceType: "missile", ammoOrdnance: 16,
+    aamName: "R-77 Adder AAM", ammoAAM: 6, agmName: "Kh-59 Ovod AGM", ammoAGM: 10, flaresMax: 100,
+    radarName: "SH-141+TAIL", radarRange: 6200, radarBlindspots: [[85, 145], [215, 275]],
+    armor: { front: 34, sideFront: 28, sideRear: 18, rear: 16, roof: 20, belly: 36, turret: 30, label: "Armored Side-by-Side Titanium Cockpit (28–36mm)" },
+    desc: "Legendary Sukhoi duckbill-nose side-by-side strike bomber! Huge 11,200L fuel range, forward canards, giant tail radar sting, 6× R-77 AAMs & 10× Kh-59 AGMs!"
+  },
+  falke140: {
+    id: "falke140", name: 'EINHEIT-Sky "Falke-140" VTOL', role: "Savanna Military VTOL Strike Fighter",
+    military: true, engineType: "afterburner", price: 560000,
+    maxKmh: 1320, cruiseKmh: 980, stallKmh: 120, takeoffKmh: 155, accel: 62,
+    turnRate: 1.35, pitchRate: 1.82, rollRate: 3.15,
+    amphibious: false, retractableGear: true, vtol: true,
+    wingspan: 13.8, length: 17.8, gearHeight: 2.20,
+    fuelCapacity: 6800, fuelBurnPerSec: 4.8, maxHp: 165,
+    bodyColor: "#1f2937", accentColor: "#00e5ff",
+    cannonName: "25mm GAU-22 Rotary", cannonCal: 25, cannonRpm: 900, ammoCannon: 360,
+    ordnanceName: "EINHEIT AAM / AGM Seekers", ordnanceType: "missile", ammoOrdnance: 16,
+    aamName: "EINHEIT-AA Seeker", ammoAAM: 8, agmName: "EINHEIT-AG Anti-Armor", ammoAGM: 8, flaresMax: 100,
+    radarName: "EINHEIT-AESA", radarRange: 6800, radarBlindspots: [[140, 220]],
+    armor: { front: 32, sideFront: 26, sideRear: 20, rear: 18, roof: 22, belly: 30, turret: 28, label: "Composite Stealth Titanium-Ceramic (18–32mm)" },
+    desc: "Southern Defense Pact flagship! Press [V] for VTOL Hover Mode, lock targets with [Shift], & launch 8× AAM + 8× AGM smart missiles!"
+  },
+  f205e: {
+    id: "f205e", name: 'Mehrzweckbomber F-205 E "Edelklinge"', role: "Dev-Exclusive Deep Penetration Strike & Air Superiority Fighter",
+    military: true, devOnly: true, engineType: "afterburner", price: 0,
+    maxKmh: 2880, cruiseKmh: 1680, stallKmh: 112, takeoffKmh: 145, accel: 112,
+    turnRate: 1.56, pitchRate: 2.18, rollRate: 3.85,
+    amphibious: false, retractableGear: true, vtol: true,
+    wingspan: 16.4, length: 22.8, gearHeight: 2.25, passengerSeats: 1,
+    fuelCapacity: 18500, fuelBurnPerSec: 3.8, maxHp: 420,
+    bodyColor: "#1a1e24", accentColor: "#e85d1a",
+    cannonName: "35mm Twin Rail-Autocannon", cannonCal: 35, cannonRpm: 1200, ammoCannon: 960,
+    ordnanceName: "Edel-AA / Edel-AG Hypersonic Seekers", ordnanceType: "missile", ammoOrdnance: 48,
+    aamName: "Edel-AA Hyper-AAM", ammoAAM: 24, agmName: "Edel-AG Penetrator AGM", ammoAGM: 24, flaresMax: 160,
+    radarName: "EDEL-AESA MK.V", radarRange: 9200, radarBlindspots: [[166, 194]],
+    armor: { front: 95, sideFront: 80, sideRear: 65, rear: 55, roof: 75, belly: 110, turret: 85, label: "Dev Stealth Titanium-Carbon Composite (55–110mm)" },
+    desc: "The Silver Directive's apex Mach 2.4+ stealth strike & air-superiority sovereign (Dev-Only: Silver)! Burnt-orange stealth canopy, twin 35mm rail-autocannons, 24× Hyper-AAMs, 24× Penetrator AGMs, VTOL, 9.2km near-360° AESA radar & 160 flares!"
+  },
+  il76: {
+    id: "il76", name: 'Ilyushin Il-76MD "Candid"', role: "Heavy Soviet 4-Engine Strategic Vehicle & Cargo Airlifter",
+    military: false, cargoTransport: true, rampType: "rear", enginesCount: 4, engineType: "jet", price: 195000,
+    maxKmh: 850, cruiseKmh: 760, stallKmh: 145, takeoffKmh: 185, accel: 30,
+    turnRate: 0.72, pitchRate: 0.92, rollRate: 1.25,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 36.0, length: 34.0, gearHeight: 3.15, passengerSeats: 18,
+    cargoDeckY: -0.58, cargoBayZ: -1.6,
+    fuelCapacity: 24000, fuelBurnPerSec: 3.6, maxHp: 340,
+    bodyColor: "#dde3ea", accentColor: "#1d4ed8",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 60,
+    armor: { front: 18, sideFront: 14, sideRear: 12, rear: 12, roof: 10, belly: 20, turret: 12, label: "Heavy Pressurized Aluminum-Alloy Transport Airframe (12–20mm)" },
+    desc: "Iconic Soviet 4-jet strategic airlifter! Glazed navigator's nose, T-tail, rear clamshell ramp [U] & cargo hold capable of airlifting cars, delivery trucks & tanks [V] across the Oblast!"
+  },
+  an225: {
+    id: "an225", name: 'Antonov An-225 "Mriya" (UR-82060)', role: "Super-Heavy 6-Engine Strategic Airlifter — World's Largest Aircraft (1:1 IRL Scale)",
+    military: false, cargoTransport: true, rampType: "nose", enginesCount: 6, engineType: "jet", price: 440000,
+    maxKmh: 850, cruiseKmh: 780, stallKmh: 155, takeoffKmh: 195, accel: 28,
+    turnRate: 0.56, pitchRate: 0.76, rollRate: 0.98,
+    amphibious: false, retractableGear: true, vtol: false,
+    wingspan: 88.4, length: 84.0, gearHeight: 4.95, passengerSeats: 24,
+    cargoDeckY: -1.15, cargoBayZ: 4.5,
+    fuelCapacity: 48000, fuelBurnPerSec: 4.8, maxHp: 640,
+    bodyColor: "#f8fafc", accentColor: "#0057b7",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 80,
+    armor: { front: 24, sideFront: 18, sideRear: 16, rear: 16, roof: 14, belly: 26, turret: 16, label: "Colossal Reinforced Antonov Widebody Airframe (16–26mm)" },
+    desc: "TRUE 1:1 IRL SCALE (88.4m wingspan, 84m length, 43.35m × 6.4m × 4.4m hollow hold)! Hinged nose visor & ramp [U], twin H-tail, 6 individual D-18T turbofans & 4-section modular wings!"
+  },
+  mi8: {
+    id: "mi8", name: 'Mil Mi-8MT "Hip" Utility Helicopter', role: "Soviet Twin-Turbine Heavy Transport Helicopter",
+    military: false, isHelicopter: true, engineType: "prop", price: 115000,
+    maxKmh: 260, cruiseKmh: 225, stallKmh: 0, takeoffKmh: 0, accel: 24,
+    turnRate: 1.45, pitchRate: 1.35, rollRate: 1.65,
+    amphibious: false, retractableGear: false, vtol: true,
+    wingspan: 21.3, length: 18.4, gearHeight: 2.05, passengerSeats: 16,
+    fuelCapacity: 3700, fuelBurnPerSec: 1.4, maxHp: 195,
+    bodyColor: "#d8e0e8", accentColor: "#d9534f",
+    ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 40,
+    armor: { front: 10, sideFront: 8, sideRear: 8, rear: 8, roof: 8, belly: 12, turret: 8, label: "Riveted Soviet Transport Airframe (8–12mm)" },
+    desc: "Legendary Soviet workhorse twin-turbine helicopter! 5-blade main rotor, glazed cockpit, 16 passenger seats & effortless vertical takeoff/hover anywhere ([W/S] Collective, [Space] Auto-Hover)!"
+  },
+  mi24: {
+    id: "mi24", name: 'Mil Mi-24P "Hind-F" Gunship', role: "Soviet Armored Flying-Tank Attack Helicopter",
+    military: true, isHelicopter: true, engineType: "prop", price: 325000,
+    maxKmh: 335, cruiseKmh: 280, stallKmh: 0, takeoffKmh: 0, accel: 34,
+    turnRate: 1.55, pitchRate: 1.50, rollRate: 1.95,
+    amphibious: false, retractableGear: true, vtol: true,
+    wingspan: 17.3, length: 17.5, gearHeight: 2.05, passengerSeats: 8,
+    fuelCapacity: 4200, fuelBurnPerSec: 2.1, maxHp: 310,
+    bodyColor: "#46543f", accentColor: "#2d3828",
+    cannonName: "30mm GSh-30-2K Twin", cannonCal: 30, cannonRpm: 750, ammoCannon: 350,
+    ordnanceName: "9M114 Shturm AGM / R-60M AAM", ordnanceType: "missile", ammoOrdnance: 12,
+    aamName: "R-60M AAM", ammoAAM: 4, agmName: "9M114 Shturm ATGM", ammoAGM: 8, flaresMax: 80,
+    radarName: "RADUGA-SH FLIR", radarRange: 3800, radarBlindspots: [[110, 250]],
+    armor: { front: 32, sideFront: 26, sideRear: 18, rear: 16, roof: 18, belly: 34, turret: 28, label: "Titanium Flying-Tank Armored Tub (18–34mm RHA)" },
+    desc: "The feared Soviet 'Crocodile' Flying Tank! Faceted tandem armored cockpit, starboard twin 30mm GSh-30-2K autocannon, 8× Shturm ATGMs, 4× R-60M AAMs, 8 troop seats & 335 km/h gunship speed!"
+  },
+  uh60_zolotoy: {
+    id: "uh60_zolotoy", name: 'UH-60Z "Blackhawk Sovereign" (Zolotoy Task Force)', role: "Western Stealth Metropolitan Tactical Police Gunship",
+    military: true, isHelicopter: true, isPoliceHeli: true, engineType: "prop", price: 365000,
+    maxKmh: 315, cruiseKmh: 270, stallKmh: 0, takeoffKmh: 0, accel: 36,
+    turnRate: 1.72, pitchRate: 1.62, rollRate: 2.15,
+    amphibious: false, retractableGear: false, vtol: true,
+    wingspan: 16.4, length: 15.6, gearHeight: 1.95, passengerSeats: 10,
+    fuelCapacity: 4600, fuelBurnPerSec: 1.9, maxHp: 280,
+    bodyColor: "#141c24", accentColor: "#10b981",
+    cannonName: "20mm M197 / Twin M134", cannonCal: 20, cannonRpm: 1100, ammoCannon: 600,
+    ordnanceName: "AGM-114 Hellfire / AIM-92 Stinger", ordnanceType: "missile", ammoOrdnance: 12,
+    aamName: "AIM-92 Stinger AAM", ammoAAM: 4, agmName: "AGM-114 Hellfire AGM", ammoAGM: 8, flaresMax: 90,
+    radarName: "ZTF-FLIR/AESA", radarRange: 4600, radarBlindspots: [[130, 230]],
+    armor: { front: 26, sideFront: 22, sideRear: 18, rear: 16, roof: 16, belly: 28, turret: 22, label: "Kevlar-Titanium Western Tactical Airframe (18–28mm)" },
+    desc: "Flagship Western helicopter of the Zolotoy Metropolitan Task Force! Emerald-obsidian stealth livery, flashing police strobes, canted 20° tail rotor, twin rotary cannons, 8× Hellfires & 10 SWAT seats!"
+  },
+  ka52_dev: {
+    id: "ka52_dev", name: 'Kamov Ka-52M "Alligator" (Silver Directive Dev)', role: "Dev-Exclusive Coaxial Stealth Reconnaissance & Heavy Attack Gunship",
+    military: true, devOnly: true, isHelicopter: true, isCoaxial: true, engineType: "prop", price: 0,
+    maxKmh: 385, cruiseKmh: 315, stallKmh: 0, takeoffKmh: 0, accel: 46,
+    turnRate: 2.15, pitchRate: 1.95, rollRate: 2.45,
+    amphibious: false, retractableGear: true, vtol: true,
+    wingspan: 14.5, length: 16.0, gearHeight: 1.95, passengerSeats: 2,
+    fuelCapacity: 6400, fuelBurnPerSec: 1.8, maxHp: 460,
+    bodyColor: "#141820", accentColor: "#dc2626",
+    cannonName: "30mm Shipunov 2A42 Autocannon", cannonCal: 30, cannonRpm: 900, ammoCannon: 900,
+    ordnanceName: "9K121 Vikhr-M Hyper-ATGM / R-73 AAM", ordnanceType: "missile", ammoOrdnance: 36,
+    aamName: "R-73 Archer AAM", ammoAAM: 12, agmName: "9K121 Vikhr-M ATGM", ammoAGM: 24, flaresMax: 160,
+    radarName: "ARBALET-52 AESA", radarRange: 6800, radarBlindspots: [[155, 205]],
+    armor: { front: 58, sideFront: 46, sideRear: 36, rear: 32, roof: 38, belly: 64, turret: 48, label: "Dev-Grade Ceramic-Titanium Coaxial Armor (32–64mm)" },
+    desc: "Dev-Exclusive Kamov Ka-52M Alligator! True contra-rotating coaxial twin 3-blade rotors (zero tail rotor!), side-by-side armored glass cockpit, starboard 30mm 2A42 autocannon, 24× Vikhr-M ATGMs & 12× R-73 AAMs!"
+  }
+};
+KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "an225", "mi8", "mi24", "uh60_zolotoy", "ka52_dev", "su25", "f15e", "su34", "falke140", "f205e"];
+
+// ============================================================================
+// v25.5 RANKS (50 TIERS ACROSS 5 ERAS WITH REAL PERKS & CASH BONUSES) & ACHIEVEMENTS
+// ============================================================================
+KK.RANKS = (function build50Ranks() {
+  const tierDefs = [
+    // Levels 1..10: Oblast Frontier
+    { max: 2,  title: "Oblast Rookie",         badge: "🥉", color: "#94a3b8" },
+    { max: 4,  title: "Mud Runner",            badge: "🛞", color: "#a3e635" },
+    { max: 6,  title: "Bridge Crosser",        badge: "🌉", color: "#4ade80" },
+    { max: 8,  title: "Frontier Courier",      badge: "📦", color: "#34d399" },
+    { max: 10, title: "Kamenka Hauler",        badge: "🚛", color: "#2dd4bf" },
+    // Levels 11..20: Taiga & Highway
+    { max: 12, title: "Convoy Specialist",     badge: "🚚", color: "#22d3ee" },
+    { max: 14, title: "Taiga Pathfinder",      badge: "🌲", color: "#38bdf8" },
+    { max: 16, title: "Desert Raider",         badge: "🏜", color: "#60a5fa" },
+    { max: 18, title: "Alpine Mountaineer",    badge: "🏔", color: "#818cf8" },
+    { max: 20, title: "Zolotoy Highway Ace",   badge: "🏎", color: "#a78bfa" },
+    // Levels 21..30: Sea & Sky
+    { max: 22, title: "Barge Quartermaster",   badge: "⚓", color: "#38bdf8" },
+    { max: 24, title: "Archipelago Captain",   badge: "🚢", color: "#0ea5e9" },
+    { max: 26, title: "Bush Pilot",            badge: "🛩", color: "#fbbf24" },
+    { max: 28, title: "Tropika Navigator",     badge: "🌴", color: "#f59e0b" },
+    { max: 30, title: "Sky & Sea Commander",   badge: "✈", color: "#fb923c" },
+    // Levels 31..40: Heavy Combat & Cryptids
+    { max: 32, title: "Storm Chaser",          badge: "🌀", color: "#fb923c" },
+    { max: 34, title: "Cryptid Stalker",       badge: "🎯", color: "#f97316" },
+    { max: 36, title: "Iron Ring Veteran",     badge: "🛡", color: "#ef4444" },
+    { max: 38, title: "Armor Commander",       badge: "⚔", color: "#e879f9" },
+    { max: 40, title: "Site-140 Survivor",     badge: "☢", color: "#c084fc" },
+    // Levels 41..50: Silver Directive Elite
+    { max: 42, title: "Wing Commander",        badge: "🦅", color: "#f43f5e" },
+    { max: 44, title: "Directive Vanguard",    badge: "⭐", color: "#fb7185" },
+    { max: 46, title: "Silver Directive Ace",  badge: "🌟", color: "#f59e0b" },
+    { max: 48, title: "Archipelago Marshal",   badge: "🎖", color: "#facc15" },
+    { max: 50, title: "Supreme Oblast Legend", badge: "👑", color: "#ffd166" }
+  ];
+  const milestoneCash = { 5: 6000, 10: 15000, 15: 25000, 20: 35000, 25: 50000, 30: 65000, 35: 80000, 40: 95000, 45: 115000, 50: 150000 };
+  const out = [];
+  for (let lvl = 1; lvl <= 50; lvl++) {
+    const t = tierDefs.find((d) => lvl <= d.max) || tierDefs[tierDefs.length - 1];
+    const xp = (lvl === 1) ? 0 : (lvl === 2 ? 200 : (lvl === 50 ? 250000 : Math.round((Math.pow(lvl - 1, 2.05) * 86) / 50) * 50));
+    const contractBonus = (lvl === 1) ? 0 : +(Math.min(0.75, ((lvl - 1) / 49) * 0.75)).toFixed(2);
+    const discount = (lvl <= 2) ? 0 : +(Math.min(0.40, ((lvl - 2) / 48) * 0.40)).toFixed(2);
+    const cashBonus = (lvl === 1) ? 0 : (milestoneCash[lvl] || (1200 + lvl * 450));
+    const perk = (lvl === 1)
+      ? "Starter Mosin-Nagant • Rookie Insurance (-50% Repairs/Fuel thru Lv 5)"
+      : `+${Math.round(contractBonus * 100)}% Contracts${discount > 0 ? ` • -${Math.round(discount * 100)}% Costs` : ""} • +$${cashBonus.toLocaleString()} Rank Bonus`;
+    out.push({ level: lvl, xp, title: t.title, badge: t.badge, color: t.color, contractBonus, discount, cashBonus, perk });
+  }
+  return out;
+})();
+
+KK.ACHIEVEMENTS = [
+  // Aviation (v19.0)
+  { id: "first_flight",     cat: "Aviation",    name: "Cleared for Takeoff",   icon: "🛫", xp: 180, cash: 5000,  desc: "Lift off from any airstrip in an aircraft." },
+  { id: "butter_landing",   cat: "Aviation",    name: "Butter Landing",        icon: "🛬", xp: 240, cash: 7500,  desc: "Touch down smoothly after reaching 60m+ altitude." },
+  { id: "water_skimmer",    cat: "Aviation",    name: "Water Skimmer",         icon: "🌊", xp: 260, cash: 8000,  desc: "Land the Pelikan Floatplane on open water." },
+  { id: "supersonic",       cat: "Aviation",    name: "Sound Barrier Shattered",icon: "⚡", xp: 400, cash: 18000, desc: "Break Mach 1 (1,225+ km/h) in a military jet." },
+  { id: "sky_artist",       cat: "Aviation",    name: "Sky Painter",           icon: "🌈", xp: 140, cash: 3500,  desc: "Activate colored aerobatic smoke [,] in flight." },
+  { id: "flare_show",       cat: "Aviation",    name: "Angel Wings",           icon: "🎇", xp: 160, cash: 4000,  desc: "Deploy countermeasure flares [B] in a military warplane." },
+  { id: "vtol_ace",         cat: "Aviation",    name: "Hover Ace",             icon: "🛸", xp: 300, cash: 12000, desc: "Engage VTOL Hover Mode [V] in the Falke-140." },
+  { id: "burj_flyby",       cat: "Aviation",    name: "Tower Buzz",            icon: "🏙", xp: 320, cash: 15000, desc: "Fly past the 828m Burj Mahiba spire in Zolotoy City." },
+  { id: "air_strike",       cat: "Aviation",    name: "Danger Close",          icon: "🎯", xp: 350, cash: 16000, desc: "Fire autocannon or missiles from a military warplane." },
+  // Exploration & Driving
+  { id: "first_delivery",   cat: "Driving",     name: "First Haul",            icon: "📦", xp: 150, cash: 3000,  desc: "Complete your first cargo delivery contract." },
+  { id: "veteran_hauler",   cat: "Driving",     name: "Oblast Logistics",      icon: "🚛", xp: 420, cash: 15000, desc: "Complete 5 delivery contracts." },
+  { id: "speed_demon",      cat: "Driving",     name: "200 km/h Autobahn",     icon: "🏎", xp: 220, cash: 6000,  desc: "Hit 200+ km/h on land." },
+  { id: "island_hopper",    cat: "Exploration", name: "Island Hopper",         icon: "🏝", xp: 300, cash: 10000, desc: "Visit at least 3 distinct islands of the archipelago." },
+  { id: "archipelago_tour", cat: "Exploration", name: "Master Explorer",       icon: "🧭", xp: 600, cash: 30000, desc: "Visit 6 or more islands across the 200 km map." },
+  { id: "zolotoy_airport",  cat: "Exploration", name: "Zolotoy International", icon: "✈", xp: 200, cash: 6000,  desc: "Arrive at the massive Zolotoy International Airport." },
+  { id: "stash_hunter",     cat: "Exploration", name: "Treasure Raider",       icon: "💰", xp: 240, cash: 5000,  desc: "Claim any secret treasure stash landmark." },
+  // Combat & Character
+  { id: "mosin_shot",       cat: "Combat",      name: "Frontier Marksman",     icon: "🔫", xp: 140, cash: 3000,  desc: "Equip a firearm from [E] Inventory and fire a shot." },
+  { id: "armory_collector", cat: "Combat",      name: "Oblast Armory",         icon: "🧰", xp: 320, cash: 12000, desc: "Own 3 or more firearms from the Town Gun Shop." },
+  { id: "armor_inspector",  cat: "Combat",      name: "Ballistics Analyst",    icon: "🛡", xp: 120, cash: 2500,  desc: "Inspect vehicle or aircraft armor with [;]." },
+  { id: "social_emote",     cat: "Social",      name: "Friendly Courier",      icon: "👋", xp: 100, cash: 2000,  desc: "Perform an on-foot emote via the Radial Circle." },
+  // Naval & Wealth
+  { id: "sea_captain",      cat: "Naval",       name: "Sea Captain",           icon: "⚓", xp: 200, cash: 6000,  desc: "Take the helm of any boat or hovercraft." },
+  { id: "collector_fleet",  cat: "Wealth",      name: "Garage Mogul",          icon: "🔑", xp: 360, cash: 15000, desc: "Own 4 or more vehicles in your fleet." },
+  { id: "air_baron",        cat: "Wealth",      name: "Aviation Baron",        icon: "🛩", xp: 500, cash: 25000, desc: "Own 3 or more aircraft in your Hangar." },
+  { id: "millionaire",      cat: "Wealth",      name: "Savanna Tycoon",        icon: "💎", xp: 750, cash: 50000, desc: "Hold $1,000,000 or more in cash." },
+  // v20.0 Oblast Pursuit Mayhem, Militsiya Pursuits, Heists & Survival (18 New Achievements!)
+  { id: "wanted_1",         cat: "Outlaw",      name: "Oblast Troublemaker",   icon: "🚨", xp: 120, cash: 2000,  desc: "Attract your first Soviet Militsiya Wanted Star (â˜…)." },
+  { id: "wanted_3",         cat: "Outlaw",      name: "OMON Most Wanted",      icon: "🚓", xp: 260, cash: 6500,  desc: "Escalate to a 3-Star (â˜…â˜…â˜…) OMON BTR-80 pursuit." },
+  { id: "wanted_5",         cat: "Outlaw",      name: "Public Enemy #1",       icon: "â˜ ️", xp: 550, cash: 22000, desc: "Reach maximum 5-Star (â˜…â˜…â˜…â˜…â˜…) heat and summon the Spetsnaz T-72B!" },
+  { id: "escape_militia",   cat: "Outlaw",      name: "Ghost of the Oblast",   icon: "💨", xp: 240, cash: 7500,  desc: "Successfully outrun and evade an active Soviet Militsiya pursuit." },
+  { id: "pay_n_spray",      cat: "Outlaw",      name: "Fresh Coat, New Identity",icon: "🎨", xp: 180, cash: 4000, desc: "Clear an active Wanted Level by respraying your car at a Town Garage." },
+  { id: "first_holdup",     cat: "Outlaw",      name: "Armory Bandit",         icon: "💰", xp: 300, cash: 9000,  desc: "Complete a Village Armory Vault Holdup [H] and bag the cash." },
+  { id: "heist_master",     cat: "Outlaw",      name: "Mastermind of Kamenka", icon: "🏦", xp: 620, cash: 28000, desc: "Complete 3 Village Armory Vault Holdups." },
+  { id: "cop_breaker",      cat: "Combat",      name: "Cruiser Crusher",       icon: "💥", xp: 200, cash: 5000,  desc: "Disable a pursuing Soviet Militsiya Suzuki Jimny." },
+  { id: "btr_killer",       cat: "Combat",      name: "BTR Buster",            icon: "🔥", xp: 360, cash: 14000, desc: "Destroy an armored OMON BTR-80 patrol vehicle." },
+  { id: "tank_duelist",     cat: "Combat",      name: "Spetsnaz Slayer",       icon: "🛡ï¸", xp: 680, cash: 32000, desc: "Disable a 5-Star Spetsnaz T-72B Tank Interceptor!" },
+  { id: "bounty_hunter",    cat: "Combat",      name: "Oblast Bounty Hunter",  icon: "🎯", xp: 340, cash: 12000, desc: "Claim a live Multiplayer Bounty on another driver." },
+  { id: "pvp_marksman",     cat: "Combat",      name: "Duelist of the Steppe", icon: "⚔️", xp: 280, cash: 8500,  desc: "Eliminate another player in multiplayer combat." },
+  { id: "insane_stunt",     cat: "Driving",     name: "Gravity Optional",      icon: "🚀", xp: 260, cash: 8000,  desc: "Land a massive 40m+ Insane Stunt Jump in any vehicle." },
+  { id: "skydiver_ace",     cat: "Aviation",    name: "Airborne Desantnik",    icon: "🪂", xp: 220, cash: 6500,  desc: "Eject mid-flight and touch down safely under your parachute canopy." },
+  { id: "shell_shocked",    cat: "Survival",    name: "Ears Still Ringing",    icon: "🔔", xp: 150, cash: 3000,  desc: "Survive a close-range blast or bullet crack with tinnitus shell shock." },
+  { id: "wasted_first",     cat: "Survival",    name: "Clinic Regular",        icon: "🏥", xp: 100, cash: 1500,  desc: "Experience your first WASTED ragdoll recovery at an Oblast Garage." },
+  { id: "busted_first",     cat: "Survival",    name: "Hands Behind Your Back",icon: "⛓️", xp: 100, cash: 1500,  desc: "Get cornered and BUSTED by the Soviet Militsiya." },
+  { id: "self_sabotage",    cat: "Survival",    name: "Check Your Safety!",    icon: "🛞", xp: 140, cash: 2500,  desc: "Accidentally shoot out a tire on your own parked vehicle." },
+  // Bastion-140 Rogue AI Fortress Raid
+  { id: "fortress_sight",   cat: "Fortress",    name: "Into the Hornet's Nest",icon: "☠️", xp: 220, cash: 6000,  desc: "Enter the contested airspace or waters of Bastion-140 AI Fortress." },
+  { id: "fortress_sam",     cat: "Fortress",    name: "Wild Weasel",           icon: "🚀", xp: 380, cash: 14000, desc: "Destroy a Bastion-140 SAM Missile Battery." },
+  { id: "fortress_aa",      cat: "Fortress",    name: "Flak Suppressor",       icon: "🔫", xp: 300, cash: 10000, desc: "Destroy a Bastion-140 AA Autocannon Tower." },
+  { id: "fortress_coast",   cat: "Fortress",    name: "Shore Bombardment",     icon: "💣", xp: 360, cash: 12500, desc: "Destroy a Bastion-140 Heavy Coastal Artillery Gun." },
+  { id: "fortress_drone",   cat: "Fortress",    name: "Drone Swatter",         icon: "🛸", xp: 340, cash: 12000, desc: "Shoot down a patrolling Bastion-140 AI UCAV Combat Drone." },
+  { id: "fortress_clear",   cat: "Fortress",    name: "Citadel Breaker",       icon: "🏰", xp: 900, cash: 65000, desc: "Neutralize all 15 defense installations on Bastion-140!" },
+  { id: "fortress_gold",    cat: "Fortress",    name: "Five Million in Gold",  icon: "🏆", xp: 1500, cash: 100000, desc: "Extract the $5,000,000 Gold Bullion Vault from Bastion-140!" }
+];
+
+// ============================================================================
+// HITCHABLE TRAILERS (Press [1] to Hitch / Unhitch, or spawn at Dock/Garage!)
+// ============================================================================
