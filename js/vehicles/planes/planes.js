@@ -1095,6 +1095,7 @@ KK.PlaneManager = class PlaneManager {
     //   • Airframe-accurate nose sensors (AESA / Parabolic / Klen-PS Laser / Firewall Avionics)
     //   • Complete rotary/twin-barrel cannons + feed chutes + flare cassettes + hydraulic runs
     //   • Every module registered into moduleXrayMats for live HP coloring + unique bespoke special modules!
+    const gunMuzzles = [];
     const addInternalXrayModules = (cfg) => {
       const regModMat = (key, hex, emHex = 0x111111, op = 1.0, metal = 0.65, rough = 0.35, isHot = false) => {
         const mat = new THREE.MeshStandardMaterial({
@@ -1387,11 +1388,13 @@ KK.PlaneManager = class PlaneManager {
         breech.position.set(cn.x, cn.y, cn.z + 0.35);
         internalGroup.add(breech);
         if (cn.twin) {
+          const bLen = cn.len || 1.7;
           for (const bx of [-0.07, 0.07]) {
-            const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, cn.len || 1.7, 8), mGunBrl);
+            const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, bLen, 8), mGunBrl);
             brl.rotation.x = Math.PI * 0.5;
-            brl.position.set(cn.x + bx, cn.y, cn.z + 0.74 + (cn.len || 1.7) * 0.5);
+            brl.position.set(cn.x + bx, cn.y, cn.z + 0.74 + bLen * 0.5);
             internalGroup.add(brl);
+            gunMuzzles.push({ x: cn.x + bx, y: cn.y, z: cn.z + 0.74 + bLen });
           }
         } else {
           const bLen = cn.len || 1.8;
@@ -1402,6 +1405,7 @@ KK.PlaneManager = class PlaneManager {
             brl.position.set(cn.x + Math.cos(ba) * 0.065, cn.y + Math.sin(ba) * 0.065, cn.z + 0.74 + bLen * 0.5);
             internalGroup.add(brl);
           }
+          gunMuzzles.push({ x: cn.x, y: cn.y, z: cn.z + 0.74 + bLen });
         }
         // Countermeasure Flare/Chaff Dispensers near tail
         for (const sx of [-1, 1]) {
@@ -2361,7 +2365,8 @@ KK.PlaneManager = class PlaneManager {
       pilotBodyMeshes, cockpitRig, cockpitEye, cockpitTier, moduleXrayMats,
       wingMeshesL, wingMeshesR, tailMeshes, damageVisuals,
       canopyGlassMat: matGlass,
-      canopyBaseOpacity: matGlass.opacity
+      canopyBaseOpacity: matGlass.opacity,
+      gunMuzzles
     };
     return root;
   }
@@ -3026,8 +3031,8 @@ KK.PlaneManager = class PlaneManager {
         // 1:1 IRL An-225 43.35m x 6.4m Cargo Hold Floor + Deploying Front Nose Ramp!
         if (Math.abs(lx) <= 3.18 && lz >= -16.85 && lz <= 26.35) {
           surfY = deckY;
-        } else if (rampReady && Math.abs(lx) <= 3.15 && lz > 26.35 && lz <= 35.0) {
-          const t = Math.max(0, Math.min(1, (lz - 26.35) / 8.65));
+        } else if (rampReady && Math.abs(lx) <= 3.15 && lz > 26.35 && lz <= 36.4) {
+          const t = Math.max(0, Math.min(1, (lz - 26.35) / 10.05));
           surfY = deckY * (1 - t) + baseGroundY * t;
         }
       } else if (p.id === "il76") {
@@ -4190,10 +4195,18 @@ KK.PlaneManager = class PlaneManager {
     if (ud && ud.gunMuzzles && ud.gunMuzzles.length > 0) {
       plane._gunMuzzleIdx = ((plane._gunMuzzleIdx || 0) + 1) % ud.gunMuzzles.length;
       const mz = ud.gunMuzzles[plane._gunMuzzleIdx];
-      this._tmpV1.set(mz.x, mz.y, mz.z).applyQuaternion(plane.quat);
-      ox = plane.gx + this._tmpV1.x;
-      oy = plane.gy + this._tmpV1.y;
-      oz = plane.gz + this._tmpV1.z;
+      if (plane.mesh) {
+        plane.mesh.updateMatrixWorld(true);
+        plane.mesh.localToWorld(this._tmpV1.set(mz.x, mz.y, mz.z));
+        ox = this._tmpV1.x + (this.world.originX || 0);
+        oy = this._tmpV1.y;
+        oz = this._tmpV1.z + (this.world.originZ || 0);
+      } else {
+        this._tmpV1.set(mz.x, mz.y, mz.z).applyQuaternion(plane.quat);
+        ox = plane.gx + this._tmpV1.x;
+        oy = plane.gy + this._tmpV1.y;
+        oz = plane.gz + this._tmpV1.z;
+      }
     } else {
       ox = plane.gx + this._tmpFwd.x * 8.6;
       oy = plane.gy + this._tmpFwd.y * 8.6 - 0.4;
@@ -4249,6 +4262,9 @@ KK.PlaneManager = class PlaneManager {
 
     if (game) {
       if (game._spawnTracerBeam) game._spawnTracerBeam(ox, oy, oz, hx, hy, hz, 0xffc83d, 0.13);
+      if (game.particles) {
+        game.particles.emitRGB(ox, oy, oz, (plane.vx || 0) + rx * 14, (plane.vy || 0) + ry * 14, (plane.vz || 0) + rz * 14, 1.0, 0.85, 0.35, 0.14, 0.0, 0.95);
+      }
       if (game.audio) {
         if (game.audio.playPlaneCannon) {
           game.audio.playPlaneCannon(plane.spec.cannonCal, game.planeCamMode === 1, 0, 1.0);
@@ -5434,10 +5450,10 @@ KK.PlaneManager = class PlaneManager {
           if (ud.cargoRampPivot) {
             if (sp.rampType === "nose") {
               ud.cargoRampPivot.visible = p.rampProgress > 0.20;
-              ud.cargoRampPivot.rotation.x = Math.max(0, (p.rampProgress - 0.20) / 0.80) * 0.47;
+              ud.cargoRampPivot.rotation.x = Math.max(0, (p.rampProgress - 0.20) / 0.80) * 0.44;
             } else {
-              // Il-76MD rear clamshell ramp swings downward to meet runway!
-              ud.cargoRampPivot.rotation.x = -p.rampProgress * 0.49;
+              // Il-76MD rear clamshell ramp folds UP flush (+0.36 rad) when closed, swings DOWN (-0.56 rad) onto runway when open!
+              ud.cargoRampPivot.rotation.x = 0.36 - p.rampProgress * 0.92;
             }
           }
         }

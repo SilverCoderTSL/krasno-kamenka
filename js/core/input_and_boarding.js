@@ -216,6 +216,9 @@ Object.assign(KK.Game.prototype, {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
       const inPlane = !!(this.ridingPlanePeerId || (this.planes && this.planes.activePlane));
       const armedOnFoot = !!(this.onFoot && this.equippedWeaponId && !this._radialWheelOpen && !this.ridingWithPeerId && !this.ridingPlanePeerId && !(this.playerParachute && this.playerParachute.active));
+      // In Mode 2 Mouse-Aim without pointer lock, free cursor steers the aircraft instead of spinning the chase camera
+      const inMouseFlightFree = !!(this.planes && this.planes.activePlane && this.planeControlMode === 2 && !this.pointerLocked && !this.isDraggingMouse);
+      if (inMouseFlightFree) return;
       // In planes OR holding a firearm on foot, moving the mouse freely aims/pitches up & down even without dragging!
       if (!inPlane && !armedOnFoot && !this.pointerLocked && !this.isDraggingMouse && !this.mouseAimHeld) return;
       const sens = this.mouseAimHeld ? 0.55 : ((inPlane || armedOnFoot) && !this.pointerLocked && !this.isDraggingMouse ? 0.72 : 1.0);
@@ -244,6 +247,8 @@ Object.assign(KK.Game.prototype, {
       this._armorMousePx.y = e.clientY;
       this._armorMouseNdc.x = (e.clientX / window.innerWidth) * 2 - 1;
       this._armorMouseNdc.y = -(e.clientY / window.innerHeight) * 2 + 1;
+      this._mouseNdcX = this._armorMouseNdc.x;
+      this._mouseNdcY = (e.clientY / window.innerHeight) * 2 - 1;
     });
     window.addEventListener("keydown", (e) => {
       if (e.code === "Semicolon" && !this.ui.activeModal && !(this.startMenu && this.startMenu.isOpen)) {
@@ -340,9 +345,18 @@ Object.assign(KK.Game.prototype, {
         else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && apK.spec.military) {
           this.planes.cycleRadarTarget(this, false);
         }
-        else if (code === "Digit1" && !e.repeat && apK.spec.military) this.planes.cycleWeaponMode(apK, 1, this.ui, this.audio, "CANNON");
-        else if (code === "Digit2" && !e.repeat && apK.spec.military) this.planes.cycleWeaponMode(apK, 1, this.ui, this.audio, "AAM");
-        else if (code === "Digit3" && !e.repeat && apK.spec.military) this.planes.cycleWeaponMode(apK, 1, this.ui, this.audio, "AGM");
+        else if (code === "Digit1" && !e.repeat) {
+          this.planeControlMode = 1;
+          if (this.ui) this.ui.toast("✈ Flight Controls [1]: KEYBOARD MODE (Arrows Pitch/Roll, W/S Throttle, A/D Yaw)");
+        }
+        else if (code === "Digit2" && !e.repeat) {
+          this.planeControlMode = 2;
+          this.camOrbitYaw = 0; this.camOrbitPitch = 0;
+          if (this.ui) this.ui.toast("🎯 Flight Controls [2]: MOUSE-AIM MODE (Aim nose & guns with Mouse! W/S Throttle, LMB Fire)");
+        }
+        else if (code === "Digit3" && !e.repeat && apK.spec.military) {
+          this.planes.cycleWeaponMode(apK, 1, this.ui, this.audio);
+        }
         else if (code === "KeyC" && !e.repeat) {
           this.planeCamMode = (this.planeCamMode + 1) % 4;
           this.camOrbitYaw = 0; this.camOrbitPitch = 0;

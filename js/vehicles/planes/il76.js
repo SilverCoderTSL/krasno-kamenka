@@ -170,6 +170,7 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   }
   const cargoRampPivot = new THREE.Group();
   cargoRampPivot.position.set(0, fY - 1.52, -8.85);
+  cargoRampPivot.rotation.x = 0.36;
   const rampPlate = new THREE.Mesh(new THREE.BoxGeometry(3.38, 0.20, 5.4), matDeck);
   rampPlate.position.set(0, 0, -2.7);
   cargoRampPivot.add(rampPlate);

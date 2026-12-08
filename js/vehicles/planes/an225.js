@@ -167,11 +167,11 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   }
   const cargoRampPivot = new THREE.Group();
   cargoRampPivot.position.set(0, fY - 2.88, 26.35);
-  const rampPlate = new THREE.Mesh(new THREE.BoxGeometry(6.15, 0.28, 8.2), matDeck);
-  rampPlate.position.set(0, 0, 4.1); cargoRampPivot.add(rampPlate);
+  const rampPlate = new THREE.Mesh(new THREE.BoxGeometry(6.15, 0.28, 10.2), matDeck);
+  rampPlate.position.set(0, 0, 5.1); cargoRampPivot.add(rampPlate);
   for (const rx of [-2.85, 2.85]) {
-    const rRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 8.0), matRail);
-    rRail.position.set(rx, 0.20, 4.1); cargoRampPivot.add(rRail);
+    const rRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 10.0), matRail);
+    rRail.position.set(rx, 0.20, 5.1); cargoRampPivot.add(rRail);
   }
   exteriorGroup.add(cargoRampPivot);
 

@@ -713,17 +713,78 @@ Object.assign(KK.Game.prototype, {
     // Step local AND remote planes FIRST so passenger lock, focusGx/Gy/Gz, chunks & camera have ZERO 1-frame lag/rubberbanding!
     let _syncedFlyList = null;
     if (this.planes) {
-      const planeIn = activePlaneNow ? (modalOpen ? {
-        thrUp: false, thrDown: false, roll: 0, pitch: 0, yaw: 0, brake: false, autopilotHold: true
-      } : {
-        thrUp: !!this.keys.KeyW,
-        thrDown: !!this.keys.KeyS,
-        roll: (this.keys.ArrowRight ? 1 : 0) - (this.keys.ArrowLeft ? 1 : 0),
-        pitch: (this.keys.ArrowDown ? -1 : 0) + (this.keys.ArrowUp ? 1 : 0),
-        yaw: (this.keys.KeyA ? 1 : 0) - (this.keys.KeyD ? 1 : 0),
-        brake: !!this.keys.Space,
-        autopilotHold: false
-      }) : null;
+      let planeIn = null;
+      if (activePlaneNow) {
+        if (modalOpen) {
+          planeIn = { thrUp: false, thrDown: false, roll: 0, pitch: 0, yaw: 0, brake: false, autopilotHold: true };
+        } else {
+          let kbRoll  = (this.keys.ArrowRight ? 1 : 0) - (this.keys.ArrowLeft ? 1 : 0);
+          let kbPitch = (this.keys.ArrowDown ? -1 : 0) + (this.keys.ArrowUp ? 1 : 0);
+          let kbYaw   = (this.keys.KeyA ? 1 : 0) - (this.keys.KeyD ? 1 : 0);
+          let mRoll = 0, mPitch = 0, mYaw = 0;
+
+          // [2] Mouse-Aim Flight Mode (War-Thunder-style instructor + free-cursor mouse-joystick)
+          if (this.planeControlMode === 2 && this.camera) {
+            const isHeli = !!(activePlaneNow.spec && activePlaneNow.spec.isHelicopter);
+            if (!this._mAimV1) {
+              this._mAimV1 = new THREE.Vector3();
+              this._mAimV2 = new THREE.Vector3();
+              this._mAimQ  = new THREE.Quaternion();
+            }
+            if (this.pointerLocked || this.isDraggingMouse) {
+              this._mAimV1.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+              this._mAimQ.copy(activePlaneNow.quat).invert();
+              this._mAimV1.applyQuaternion(this._mAimQ).normalize();
+              const errYaw   = Math.atan2(this._mAimV1.x, Math.max(0.08, this._mAimV1.z));
+              const errPitch = Math.atan2(this._mAimV1.y, Math.max(0.08, Math.hypot(this._mAimV1.x, this._mAimV1.z)));
+              if (isHeli) {
+                mYaw   = Math.max(-1, Math.min(1, errYaw * 2.6));
+                mPitch = Math.max(-1, Math.min(1, -errPitch * 1.85));
+                mRoll  = Math.max(-1, Math.min(1, -errYaw * 0.65));
+              } else {
+                this._mAimV2.set(0, 1, 0).applyQuaternion(this._mAimQ);
+                const curBank = Math.atan2(this._mAimV2.x, this._mAimV2.y);
+                const desiredBank = Math.max(-1.05, Math.min(1.05, -errYaw * 2.0));
+                mRoll  = Math.max(-1, Math.min(1, (desiredBank - curBank) * 2.2));
+                mPitch = Math.max(-1, Math.min(1, -errPitch * 2.6));
+                mYaw   = Math.max(-1, Math.min(1, errYaw * 2.4));
+              }
+              // Smoothly recenter chase camera orbit as the aircraft turns onto the aim vector
+              const decay = Math.exp(-dt * 2.8);
+              this.camOrbitYaw *= decay;
+              this.camOrbitPitch *= decay;
+            } else {
+              // Free-cursor proportional mouse-joystick with 0.05 center deadzone
+              const nx = this._mouseNdcX || 0;
+              const ny = this._mouseNdcY || 0;
+              const dz = 0.05;
+              const ax = Math.abs(nx) > dz ? (nx - Math.sign(nx) * dz) / (1 - dz) : 0;
+              const ay = Math.abs(ny) > dz ? (ny - Math.sign(ny) * dz) / (1 - dz) : 0;
+              const sx = Math.sign(ax) * Math.pow(Math.min(1, Math.abs(ax)), 1.25);
+              const sy = Math.sign(ay) * Math.pow(Math.min(1, Math.abs(ay)), 1.25);
+              if (isHeli) {
+                mYaw   = Math.max(-1, Math.min(1, -sx * 1.15));
+                mPitch = Math.max(-1, Math.min(1,  sy * 1.0));
+                mRoll  = Math.max(-1, Math.min(1,  sx * 0.55));
+              } else {
+                mRoll  = Math.max(-1, Math.min(1,  sx * 1.15));
+                mPitch = Math.max(-1, Math.min(1,  sy * 1.10));
+                mYaw   = Math.max(-1, Math.min(1, -sx * 0.55));
+              }
+            }
+          }
+
+          planeIn = {
+            thrUp: !!this.keys.KeyW,
+            thrDown: !!this.keys.KeyS,
+            roll:  kbRoll  !== 0 ? kbRoll  : mRoll,
+            pitch: kbPitch !== 0 ? kbPitch : mPitch,
+            yaw:   kbYaw   !== 0 ? kbYaw   : mYaw,
+            brake: !!this.keys.Space,
+            autopilotHold: false
+          };
+        }
+      }
       if (activePlaneNow && this.planes.setPlaneXray) {
         this.planes.setPlaneXray(activePlaneNow, !modalOpen && !!this.keys.KeyX);
       }
