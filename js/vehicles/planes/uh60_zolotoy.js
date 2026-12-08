@@ -139,6 +139,7 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
 
   // 2. EXTRUDED ESSS STUB WINGS + 6-BARREL M134 ROTARY MINIGUN PODS + QUAD HELLFIRE RACKS!
   const wingMeshesL = [], wingMeshesR = [];
+  const gunTurrets = [];
   for (const sx of [-1, 1]) {
     const wGrp = new THREE.Group();
     const wing = pm._makeExtrudedWing(1.22, 0.86, 2.25, 0.22, 0.16, matObsid);
@@ -148,19 +149,34 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
     const wStripe = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.04, 0.16), matEmer);
     wStripe.position.set(sx * 2.10, fY + 0.42, 0.36); wGrp.add(wStripe);
 
-    // 6-barrel M134 rotary minigun pod on inboard station
+    // Articulated 2-axis gimbaled 6-barrel M134 rotary minigun turret on inboard station
     const mPylon = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.38, 0.95), matDark);
     mPylon.position.set(sx * 1.85, fY + 0.08, 0.45); wGrp.add(mPylon);
+    const tYaw = new THREE.Group();
+    tYaw.position.set(sx * 1.85, fY - 0.18, 0.50);
+    const tCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.14, 10), matDark);
+    tCollar.position.set(0, 0.14, 0); tYaw.add(tCollar);
+    const tPitch = new THREE.Group();
     const miniPod = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 1.55, 12), matSlate);
     miniPod.rotation.x = Math.PI * 0.5;
-    miniPod.position.set(sx * 1.85, fY - 0.18, 0.50); wGrp.add(miniPod);
+    tPitch.add(miniPod);
+    const spinGroup = new THREE.Group();
     for (let bi = 0; bi < 6; bi++) {
       const ba = (bi / 6) * Math.PI * 2;
       const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 1.05, 6), matChrome);
       brl.rotation.x = Math.PI * 0.5;
-      brl.position.set(sx * 1.85 + Math.cos(ba) * 0.068, fY - 0.18 + Math.sin(ba) * 0.068, 1.62);
-      wGrp.add(brl);
+      brl.position.set(Math.cos(ba) * 0.068, Math.sin(ba) * 0.068, 1.12);
+      spinGroup.add(brl);
     }
+    const clampRing = new THREE.Mesh(new THREE.TorusGeometry(0.072, 0.016, 6, 12), matDark);
+    clampRing.position.set(0, 0, 1.48); spinGroup.add(clampRing);
+    tPitch.add(spinGroup);
+    const mzNode = new THREE.Object3D();
+    mzNode.position.set(0, 0, 1.68);
+    tPitch.add(mzNode);
+    tYaw.add(tPitch);
+    wGrp.add(tYaw);
+    gunTurrets.push({ yawPivot: tYaw, pitchPivot: tPitch, spinGroup, muzzles: [mzNode] });
 
     // Quad AGM-114 Hellfire rack on outboard station
     const hPylon = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.38, 1.05), matDark);
@@ -457,6 +473,7 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
       { x:  1.85, y: fY - 0.18, z: 2.18 },
       { x: -1.85, y: fY - 0.18, z: 2.18 }
     ],
+    gunTurrets,
     mainRotor, tailRotor, isHelicopter: true
   };
   return root;

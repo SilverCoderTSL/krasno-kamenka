@@ -897,43 +897,51 @@ Object.assign(KK.PlaneManager.prototype, {
 
     this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
     let ox, oy, oz;
+    let aimX = this._tmpFwd.x, aimY = this._tmpFwd.y, aimZ = this._tmpFwd.z;
     const ud = plane.mesh && plane.mesh.userData;
-    if (ud && ud.gunMuzzles && ud.gunMuzzles.length > 0) {
-      plane._gunMuzzleIdx = ((plane._gunMuzzleIdx || 0) + 1) % ud.gunMuzzles.length;
-      const mz = ud.gunMuzzles[plane._gunMuzzleIdx];
-      if (plane.mesh) {
+    let firedFromTurret = false;
+    if (ud && ud.gunTurrets && ud.gunTurrets.length > 0 && plane.mesh) {
+      const allMuzzles = [];
+      for (let ti = 0; ti < ud.gunTurrets.length; ti++) {
+        const ms = ud.gunTurrets[ti].muzzles;
+        if (ms) for (let mi = 0; mi < ms.length; mi++) allMuzzles.push(ms[mi]);
+      }
+      if (allMuzzles.length > 0) {
+        plane._gunMuzzleIdx = ((plane._gunMuzzleIdx || 0) + 1) % allMuzzles.length;
+        const mzNode = allMuzzles[plane._gunMuzzleIdx];
         plane.mesh.updateMatrixWorld(true);
-        plane.mesh.localToWorld(this._tmpV1.set(mz.x, mz.y, mz.z));
+        mzNode.getWorldPosition(this._tmpV1);
         ox = this._tmpV1.x + (this.world.originX || 0);
         oy = this._tmpV1.y;
         oz = this._tmpV1.z + (this.world.originZ || 0);
-      } else {
-        this._tmpV1.set(mz.x, mz.y, mz.z).applyQuaternion(plane.quat);
-        ox = plane.gx + this._tmpV1.x;
-        oy = plane.gy + this._tmpV1.y;
-        oz = plane.gz + this._tmpV1.z;
+        mzNode.getWorldDirection(this._tmpV3).normalize();
+        aimX = this._tmpV3.x; aimY = this._tmpV3.y; aimZ = this._tmpV3.z;
+        firedFromTurret = true;
       }
-    } else {
-      ox = plane.gx + this._tmpFwd.x * 8.6;
-      oy = plane.gy + this._tmpFwd.y * 8.6 - 0.4;
-      oz = plane.gz + this._tmpFwd.z * 8.6;
+    }
+    if (!firedFromTurret) {
+      if (ud && ud.gunMuzzles && ud.gunMuzzles.length > 0) {
+        plane._gunMuzzleIdx = ((plane._gunMuzzleIdx || 0) + 1) % ud.gunMuzzles.length;
+        const mz = ud.gunMuzzles[plane._gunMuzzleIdx];
+        if (plane.mesh) {
+          plane.mesh.updateMatrixWorld(true);
+          plane.mesh.localToWorld(this._tmpV1.set(mz.x, mz.y, mz.z));
+          ox = this._tmpV1.x + (this.world.originX || 0);
+          oy = this._tmpV1.y;
+          oz = this._tmpV1.z + (this.world.originZ || 0);
+        } else {
+          this._tmpV1.set(mz.x, mz.y, mz.z).applyQuaternion(plane.quat);
+          ox = plane.gx + this._tmpV1.x;
+          oy = plane.gy + this._tmpV1.y;
+          oz = plane.gz + this._tmpV1.z;
+        }
+      } else {
+        ox = plane.gx + this._tmpFwd.x * 8.6;
+        oy = plane.gy + this._tmpFwd.y * 8.6 - 0.4;
+        oz = plane.gz + this._tmpFwd.z * 8.6;
+      }
     }
     const spread = 0.011;
-    let aimX = this._tmpFwd.x, aimY = this._tmpFwd.y, aimZ = this._tmpFwd.z;
-    // Mouse / Camera-Crosshair Gimbal Aiming for Armed Gunship Helicopters (Mi-24P, UH-60Z, Ka-52M)!
-    if (plane.spec.isHelicopter && game && game.camera) {
-      this._tmpV2.set(0, 0, -1).applyQuaternion(game.camera.quaternion).normalize();
-      this._tmpQ.copy(plane.quat).invert();
-      this._tmpV3.copy(this._tmpV2).applyQuaternion(this._tmpQ).normalize();
-      // Clamp to realistic chin/cheek gunship turret cone: ±55° azimuth, -52°..+20° elevation
-      let az = Math.atan2(this._tmpV3.x, Math.max(0.05, this._tmpV3.z));
-      let el = Math.asin(Math.max(-1, Math.min(1, this._tmpV3.y)));
-      az = Math.max(-0.96, Math.min(0.96, az));
-      el = Math.max(-0.90, Math.min(0.35, el));
-      const cEl = Math.cos(el);
-      this._tmpV3.set(Math.sin(az) * cEl, Math.sin(el), Math.cos(az) * cEl).applyQuaternion(plane.quat).normalize();
-      aimX = this._tmpV3.x; aimY = this._tmpV3.y; aimZ = this._tmpV3.z;
-    }
     const dx = aimX + (Math.random() - 0.5) * spread;
     const dy = aimY + (Math.random() - 0.5) * spread;
     const dz = aimZ + (Math.random() - 0.5) * spread;

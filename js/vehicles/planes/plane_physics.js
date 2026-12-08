@@ -730,6 +730,27 @@ Object.assign(KK.PlaneManager.prototype, {
           const trSpd = (p.fuel > 0 && avgEngFrac > 0.02 && tailFrac > 0.05 ? (18.0 + p.throttle * 38.0 * tailFrac) : 0.4) * stepDt;
           ud.tailRotor.rotation.x += trSpd;
         }
+        if (ud.gunTurrets && ud.gunTurrets.length > 0) {
+          let tgtAz = 0, tgtEl = 0;
+          if (isActive && game && game.camera) {
+            this._tmpV2.set(0, 0, -1).applyQuaternion(game.camera.quaternion).normalize();
+            this._tmpQ.copy(p.quat).invert();
+            this._tmpV3.copy(this._tmpV2).applyQuaternion(this._tmpQ).normalize();
+            tgtAz = Math.max(-0.96, Math.min(0.96, Math.atan2(this._tmpV3.x, Math.max(0.05, this._tmpV3.z))));
+            tgtEl = Math.max(-0.90, Math.min(0.35, Math.asin(Math.max(-1, Math.min(1, this._tmpV3.y)))));
+          }
+          const slew = Math.min(1, stepDt * 12.0);
+          p._turretAz = (p._turretAz || 0) + (tgtAz - (p._turretAz || 0)) * slew;
+          p._turretEl = (p._turretEl || 0) + (tgtEl - (p._turretEl || 0)) * slew;
+          const firing = !!(isActive && game && game._planeCannonHeld && (p.weaponMode || "CANNON") === "CANNON" && p.ammoCannon > 0);
+          p._barrelSpinVel = firing ? 38.0 : Math.max(0, (p._barrelSpinVel || 0) - stepDt * 24.0);
+          for (let ti = 0; ti < ud.gunTurrets.length; ti++) {
+            const tr = ud.gunTurrets[ti];
+            if (tr.yawPivot) tr.yawPivot.rotation.y = p._turretAz;
+            if (tr.pitchPivot) tr.pitchPivot.rotation.x = -p._turretEl;
+            if (tr.spinGroup && p._barrelSpinVel > 0.05) tr.spinGroup.rotation.z += p._barrelSpinVel * stepDt;
+          }
+        }
         if (ud.afterburners) {
           const abVisBase = p.fuel > 0 && p.throttle > 0.35;
           const abOp = Math.min(0.95, Math.max(0, (p.throttle - 0.30) * 1.05));

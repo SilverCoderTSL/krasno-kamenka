@@ -116,20 +116,33 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
   const duasHead = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), matDark);
   duasHead.position.set(0.34, fY - 0.20, 9.65); exteriorGroup.add(duasHead);
 
-  // SIGNATURE MI-24P STARBOARD FIXED TWIN-BARREL 30mm GSh-30-2K AUTOCANNON (With cooling shroud & muzzle brakes!)
+  // ARTICULATED 2-AXIS GIMBALED TWIN-BARREL 30mm AUTOCANNON TURRET (Tracks player aim in azimuth & elevation!)
   const gunX = -0.94, gunY = fY - 0.24;
-  const gunReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.40, 1.85), matDark);
-  gunReceiver.position.set(gunX, gunY, 4.95); exteriorGroup.add(gunReceiver);
   const gunFair = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 1.55), matCamoB);
   gunFair.position.set(gunX + 0.08, gunY, 3.55); exteriorGroup.add(gunFair);
+  const gunTurretYaw = new THREE.Group();
+  gunTurretYaw.position.set(gunX, gunY, 5.15);
+  const gunSwivelCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.22, 12), matDark);
+  gunTurretYaw.add(gunSwivelCollar);
+  const gunTurretPitch = new THREE.Group();
+  const gunReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.40, 1.65), matDark);
+  gunReceiver.position.set(0, 0, 0.05); gunTurretPitch.add(gunReceiver);
   const gunShroud = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 1.15), matTi);
-  gunShroud.position.set(gunX, gunY, 6.25); exteriorGroup.add(gunShroud);
+  gunShroud.position.set(0, 0, 1.10); gunTurretPitch.add(gunShroud);
+  const mi24MuzzleNodes = [];
   for (const gy of [-0.08, 0.08]) {
     const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 2.65, 10), matTi);
-    brl.rotation.x = Math.PI * 0.5; brl.position.set(gunX, gunY + gy, 6.92); exteriorGroup.add(brl);
+    brl.rotation.x = Math.PI * 0.5; brl.position.set(0, gy, 1.77); gunTurretPitch.add(brl);
     const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.28, 8), matDark);
-    muzzle.rotation.x = Math.PI * 0.5; muzzle.position.set(gunX, gunY + gy, 8.28); exteriorGroup.add(muzzle);
+    muzzle.rotation.x = Math.PI * 0.5; muzzle.position.set(0, gy, 3.13); gunTurretPitch.add(muzzle);
+    const mzNode = new THREE.Object3D();
+    mzNode.position.set(0, gy, 3.28);
+    gunTurretPitch.add(mzNode);
+    mi24MuzzleNodes.push(mzNode);
   }
+  gunTurretYaw.add(gunTurretPitch);
+  exteriorGroup.add(gunTurretYaw);
+  const gunTurrets = [{ yawPivot: gunTurretYaw, pitchPivot: gunTurretPitch, muzzles: mi24MuzzleNodes }];
 
   // LOFTED DORSAL TWIN TV3-117 ENGINE COWLING + PZU DUST-SEPARATOR MUSHROOMS + EVU IR EXHAUST SUPPRESSORS!
   exteriorGroup.add(pm._makeLoftedFuselage([
@@ -449,6 +462,7 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
       { x: gunX, y: gunY + 0.08, z: 8.42 },
       { x: gunX, y: gunY - 0.08, z: 8.42 }
     ],
+    gunTurrets,
     mainRotor, tailRotor, isHelicopter: true
   };
   return root;

@@ -142,11 +142,27 @@ Object.assign(KK.AudioEngine.prototype, {
     else { flyGain.connect(planeBus); }
     flyNoise.start(); flySub.start();
 
+    // 1B. DEDICATED WARM HELICOPTER ROTOR BLADE-SLAP ("Wop-Wop-Wop") & SUB-BASS THUMP (ZERO harsh sawtooth buzz!)
+    const heliNoise = ctx.createBufferSource(); heliNoise.buffer = jetRumbleBuf; heliNoise.loop = true;
+    const heliFlt   = ctx.createBiquadFilter(); heliFlt.type = "lowpass"; heliFlt.frequency.value = 165; heliFlt.Q.value = 0.85;
+    const heliChop  = ctx.createGain(); heliChop.gain.value = 0.62;
+    const heliLfo   = ctx.createOscillator(); heliLfo.type = "sine"; heliLfo.frequency.value = 7.5;
+    const heliLfoD  = ctx.createGain(); heliLfoD.gain.value = 0.38;
+    heliLfo.connect(heliLfoD); heliLfoD.connect(heliChop.gain);
+    const heliSub   = ctx.createOscillator(); heliSub.type = "sine"; heliSub.frequency.value = 36;
+    const heliSubG  = ctx.createGain(); heliSubG.gain.value = 0.32;
+    const heliGain  = ctx.createGain(); heliGain.gain.value = 0.0;
+    heliNoise.connect(heliFlt); heliFlt.connect(heliChop); heliChop.connect(heliGain);
+    heliSub.connect(heliSubG); heliSubG.connect(heliChop);
+    heliGain.connect(planeBus);
+    heliNoise.start(); heliLfo.start(); heliSub.start();
+
     this._planeSpool = 0.15;
     this._planeWasAB = false;
     this._planeNodes = {
       planeBus, planeLP,
       propOsc, propHarm, propSub, propFlt, propChop, bpfLfo, bpfDepth, propGain,
+      heliNoise, heliFlt, heliChop, heliLfo, heliLfoD, heliSub, heliGain,
       jetSubNoise, jetSubFlt, jetSubGain,
       jetCoreOsc, jetCoreSub, jetCoreLP, jetCoreGain,
       jetNoise, jetFlt, jetGain, jetChurnLfo,
@@ -188,6 +204,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
     if (!plane || this.muted) {
       n.propGain.gain.setTargetAtTime(0, t, 0.12);
+      if (n.heliGain) n.heliGain.gain.setTargetAtTime(0, t, 0.12);
       n.jetSubGain.gain.setTargetAtTime(0, t, 0.12);
       if (n.jetCoreGain) n.jetCoreGain.gain.setTargetAtTime(0, t, 0.12);
       n.jetGain.gain.setTargetAtTime(0, t, 0.12);
@@ -217,7 +234,37 @@ Object.assign(KK.AudioEngine.prototype, {
     this._planeSpool += (targetSpool - this._planeSpool) * Math.min(1, dt * spoolRate);
     const spN = this._planeSpool;
 
-    if (sp.engineType === "prop") {
+    if (sp.isHelicopter) {
+      // Dedicated warm, deep, pleasant turboshaft + main-rotor blade-slap ("whup-whup-whup") — ZERO grating sawtooth!
+      n.propGain.gain.setTargetAtTime(0.0, t, 0.08);
+      if (n.jetCoreGain) n.jetCoreGain.gain.setTargetAtTime(0.0, t, 0.10);
+      n.jetGain.gain.setTargetAtTime(0.0, t, 0.10);
+      n.abGain.gain.setTargetAtTime(0.0, t, 0.10);
+
+      const isCoax = !!sp.isCoaxial;
+      const bpf = (isCoax ? 6.8 : 5.4) + spN * (isCoax ? 7.2 : 5.8) + spdNorm * 1.4;
+      if (n.heliGain) {
+        n.heliLfo.frequency.setTargetAtTime(bpf, t, 0.07);
+        n.heliLfoD.gain.setTargetAtTime(0.36 + spN * 0.14, t, 0.08);
+        n.heliSub.frequency.setTargetAtTime(30 + spN * 16 + spdNorm * 4, t, 0.08);
+        n.heliFlt.frequency.setTargetAtTime((120 + spN * 95 + spdNorm * 40) * cutoffMult, t, 0.08);
+        n.heliGain.gain.setTargetAtTime((0.36 + spN * 0.42) * cabinAtten, t, 0.08);
+      }
+      // Smooth warm turboshaft exhaust rumble
+      n.jetSubFlt.frequency.setTargetAtTime((85 + spN * 65) * cutoffMult, t, 0.08);
+      n.jetSubGain.gain.setTargetAtTime((0.18 + spN * 0.24) * cabinAtten, t, 0.08);
+      // Gentle low-mid turboshaft hum (420–680 Hz pure sine, never piercing!)
+      const shaftFreq = 420 + spN * 240;
+      n.turbOsc.frequency.setTargetAtTime(shaftFreq, t, 0.10);
+      n.turbOsc2.frequency.setTargetAtTime(shaftFreq * 1.5, t, 0.10);
+      n.turbFlt.frequency.setTargetAtTime(shaftFreq, t, 0.10);
+      n.turbGain.gain.setTargetAtTime((0.008 + spN * 0.010) * cabinAtten, t, 0.10);
+      // Soft downwash air
+      n.windFlt.frequency.setTargetAtTime((240 + spN * 180 + spdNorm * 160) * cutoffMult, t, 0.10);
+      n.windGain.gain.setTargetAtTime((0.04 + spN * 0.09 + spdNorm * 0.08) * cabinAtten, t, 0.10);
+      this._planeWasAB = false;
+    } else if (sp.engineType === "prop") {
+      if (n.heliGain) n.heliGain.gain.setTargetAtTime(0.0, t, 0.08);
       const baseFreq = 26 + spN * 64 + spdNorm * 14;
       n.propOsc.frequency.setTargetAtTime(baseFreq, t, 0.06);
       n.propHarm.frequency.setTargetAtTime(baseFreq * 1.505, t, 0.06);
@@ -236,6 +283,7 @@ Object.assign(KK.AudioEngine.prototype, {
       n.windGain.gain.setTargetAtTime((0.03 + spdNorm * 0.14) * cabinAtten, t, 0.1);
       this._planeWasAB = false;
     } else {
+      if (n.heliGain) n.heliGain.gain.setTargetAtTime(0.0, t, 0.08);
       const isFighter = (sp.engineType === "afterburner");
       const isAB = (isFighter && thr > 0.86);
       if (isAB && !this._planeWasAB) this._playAfterburnerIgnite(isCockpit);

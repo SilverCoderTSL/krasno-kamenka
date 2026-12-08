@@ -85,14 +85,25 @@ KK.PLANE_BUILDERS.ka52_dev = function buildKa52DevMesh(pm, sp) {
   const dircmBelly = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), matChrome);
   dircmBelly.position.set(0, fY - 0.82, -1.85); exteriorGroup.add(dircmBelly);
 
-  // STARBOARD 30mm SHIPUNOV 2A42 AUTOCANNON (Semi-rigid right-side mount, exact gunMuzzles!)
+  // ARTICULATED 2-AXIS GIMBALED STARBOARD 30mm SHIPUNOV 2A42 AUTOCANNON TURRET (Tracks player aim!)
   const gunX = -1.16, gunY = fY - 0.16;
+  const gunTurretYaw = new THREE.Group();
+  gunTurretYaw.position.set(gunX, gunY, 2.05);
+  const gunCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.22, 12), matDark);
+  gunTurretYaw.add(gunCollar);
+  const gunTurretPitch = new THREE.Group();
   const gunMount = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 1.55), matDark);
-  gunMount.position.set(gunX, gunY, 2.05); exteriorGroup.add(gunMount);
+  gunTurretPitch.add(gunMount);
   const gunBrl = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 2.55, 10), matTi);
-  gunBrl.rotation.x = Math.PI * 0.5; gunBrl.position.set(gunX, gunY, 3.65); exteriorGroup.add(gunBrl);
+  gunBrl.rotation.x = Math.PI * 0.5; gunBrl.position.set(0, 0, 1.60); gunTurretPitch.add(gunBrl);
   const gunBrake = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.062, 0.28, 8), matCrim);
-  gunBrake.rotation.x = Math.PI * 0.5; gunBrake.position.set(gunX, gunY, 4.96); exteriorGroup.add(gunBrake);
+  gunBrake.rotation.x = Math.PI * 0.5; gunBrake.position.set(0, 0, 2.91); gunTurretPitch.add(gunBrake);
+  const ka52MuzzleNode = new THREE.Object3D();
+  ka52MuzzleNode.position.set(0, 0, 3.07);
+  gunTurretPitch.add(ka52MuzzleNode);
+  gunTurretYaw.add(gunTurretPitch);
+  exteriorGroup.add(gunTurretYaw);
+  const gunTurrets = [{ yawPivot: gunTurretYaw, pitchPivot: gunTurretPitch, muzzles: [ka52MuzzleNode] }];
 
   // Twin Dorsal Klimov VK-2500 Turboshaft Nacelles + Side-Facing IR Exhaust Baffles
   for (const sx of [-0.88, 0.88]) {
@@ -384,6 +395,7 @@ KK.PLANE_BUILDERS.ka52_dev = function buildKa52DevMesh(pm, sp) {
     damageVisuals: {},
     canopyGlassMat: matGlass, canopyBaseOpacity: matGlass.opacity,
     gunMuzzles: [{ x: gunX, y: gunY, z: 5.12 }],
+    gunTurrets,
     mainRotor, mainRotorUpper, tailRotor: null, isHelicopter: true
   };
   return root;
