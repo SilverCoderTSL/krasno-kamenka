@@ -25,16 +25,16 @@ KK.TrackRegistry.register({
     { x: 825, z: 32, rotY: -1.45, len: 105, tiers: 5 },
     // Club / Vale outer grandstand
     { x: 475, z: 635, rotY: 2.75, len: 95, tiers: 5 },
-    // Hamilton Straight (The Wing) outer grandstand
-    { x: 135, z: 455, rotY: -2.42, len: 115, tiers: 5 },
+    // Hamilton Straight (The Wing) outer grandstand (cleanly SW outside Hamilton Straight!)
+    { x: 118, z: 482, rotY: 2.38, len: 115, tiers: 5 },
     // Becketts / Maggotts north grandstand
     { x: -95, z: -635, rotY: 0.05, len: 105, tiers: 5 }
   ],
   brakingZones: [
     // Copse (end of Western Start/Finish Straight, heading N)
     { endX: -757, endZ: -333, dirX: -0.10, dirZ: -0.995, side: -1 },
-    // Stowe (end of Hangar Straight, heading ESE)
-    { endX: 726, endZ: -34, dirX: 0.85, dirZ: 0.53, side: -1 },
+    // Stowe (end of Hangar Straight, heading ESE along [502,-199]->[642,-105])
+    { endX: 675, endZ: -83, dirX: 0.83, dirZ: 0.56, side: -1 },
     // Vale (end of Stowe-Vale straight, heading SW)
     { endX: 468, endZ: 400, dirX: -0.77, dirZ: 0.64, side: -1 },
     // Brooklands (end of Wellington Straight, heading SW)

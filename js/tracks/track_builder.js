@@ -1543,13 +1543,17 @@ Object.assign(KK.World.prototype, {
           }
         }
 
-        // 5. 150m / 100m / 50m BRAKING MARKER BOARDS AT HEAVY-BRAKING ZONES
+        // 5. 150m / 100m / 50m BRAKING MARKER BOARDS AT HEAVY-BRAKING ZONES (strictly off-track!)
         const addBrakingSet = (endX, endZ, dirX, dirZ, sideSign) => {
-          const nx = -dirZ * sideSign, nz = dirX * sideSign;
-          const rotY = Math.atan2(-dirX, -dirZ);
+          const dLen = Math.hypot(dirX, dirZ) || 1;
+          const udx = dirX / dLen, udz = dirZ / dLen;
+          const nx = -udz * sideSign, nz = udx * sideSign;
+          const rotY = Math.atan2(-udx, -udz);
           for (const distM of [150, 100, 50]) {
-            const bx = endX - dirX * distM + nx * (halfT + 3.8);
-            const bz = endZ - dirZ * distM + nz * (halfT + 3.8);
+            const bx = endX - udx * distM + nx * (halfT + 5.8);
+            const bz = endZ - udz * distM + nz * (halfT + 5.8);
+            const [wBx, wBz] = toWorld(bx, bz);
+            if (this.getDistanceToAnyCircuit(wBx, wBz) < 3.5) continue;
             const bg = new THREE.Group();
             bg.position.set(bx, relYAt(bx, bz), bz);
             bg.rotation.y = rotY;
