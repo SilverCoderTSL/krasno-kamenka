@@ -724,18 +724,6 @@ Object.assign(KK.Game.prototype, {
       this.camera.position.z += (Math.random() - 0.5) * sh;
     }
     const skyTiltY = elev < -0.05 ? ((-elev - 0.05) * 16.5) : 0;
-    let lookX = focusLocal.x;
-    let lookY = focusLocal.y + 1.35 + up.y * 0.2 + skyTiltY;
-    let lookZ = focusLocal.z;
-    if (this._introCamLookTarget) {
-      const tgt = this._introCamLookTarget;
-      const w = Math.max(0, Math.min(0.65, tgt.weight || 0.35));
-      const tl = this._tmpCamIntro || (this._tmpCamIntro = new THREE.Vector3());
-      this.world.toLocal(tgt.x, tgt.y, tgt.z, tl);
-      lookX = lookX * (1 - w) + tl.x * w;
-      lookY = lookY * (1 - w) + tl.y * w;
-      lookZ = lookZ * (1 - w) + tl.z * w;
-    }
-    this.camera.lookAt(lookX, lookY, lookZ);
+    this.camera.lookAt(focusLocal.x, focusLocal.y + 1.35 + up.y * 0.2 + skyTiltY, focusLocal.z);
   }
 });
