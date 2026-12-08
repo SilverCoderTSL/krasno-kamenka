@@ -4454,47 +4454,114 @@ KK.PlaneManager = class PlaneManager {
         p.airbraking = !p.onGround && braking;
         p.groundBraking = p.onGround && braking;
 
-        if (sp.isHelicopter && p.fuel > 0) {
-          // v29.8 HELICOPTER FLIGHT DYNAMICS (Uses default plane controls: W/S Collective, Arrows Cyclic, A/D Tail Rotor, Space Auto-Hover!)
-          this._tmpE.setFromQuaternion(p.quat, "YXZ");
-          let yv = this._tmpE.y;
+        if (sp.isHelicopter) {
+          // v29.9 REWORKED HELICOPTER FLIGHT DYNAMICS (True 3D Rotor-Disk Thrust Vector + SAS + ETL + Ground Effect!)
+          // Default plane controls:
+          //   W / S        = Collective Up / Down (0.50 = hover neutral)
+          //   ArrowUp/Down = Cyclic Nose Down (accelerate forward) / Nose Up (flare, brake, reverse)
+          //   ArrowL / R   = Cyclic Bank Left / Right (strafe at low speed, coordinated turn at cruise)
+          //   A / D        = Tail Rotor Yaw Left / Right
+          //   Space        = Auto-Hover Stabilizer & Airbrake
+          const hasPwr = (p.fuel > 0);
+          const heliPwr = hasPwr ? Math.max(0.22, 0.35 + 0.65 * avgEngFrac) : 0.0;
           const tailAuthH = 0.35 + 0.65 * tailFrac;
-          yv += ((ctrlYaw * 1.55 - ctrlRoll * 0.55) * (sp.turnRate || 1.5) * tailAuthH) * stepDt;
-          const maxBank = braking ? 0.08 : 0.48;
-          const maxPitch = braking ? 0.08 : 0.38;
-          const tRoll = braking ? 0 : (ctrlRoll * maxBank);
-          const tPitch = braking ? 0 : (ctrlPitch * maxPitch);
-          this._tmpQ.setFromEuler(this._tmpE.set(tPitch, yv, tRoll, "YXZ"));
-          p.quat.slerp(this._tmpQ, Math.min(1, stepDt * (braking ? 7.5 : 5.2)));
 
-          const heliPwr = Math.max(0.18, 0.35 + 0.65 * avgEngFrac);
-          const collLift = (p.throttle - 0.47) * 44.0 * heliPwr;
-          if (p.onGround && p.throttle > 0.50) {
-            p.onGround = false;
-            p.vy = Math.max(p.vy, (p.throttle - 0.46) * 14.0 * heliPwr);
-          } else if (!p.onGround) {
-            const vDamp = braking ? 3.2 : 1.65;
-            p.vy = (p.vy + collLift * stepDt) * Math.exp(-vDamp * stepDt);
+          if (p.heliPitch === undefined) {
+            this._tmpE.setFromQuaternion(p.quat, "YXZ");
+            p.heliPitch = this._tmpE.x || 0;
+            p.heliRoll  = this._tmpE.z || 0;
+            p.heliYaw   = this._tmpE.y || 0;
           }
 
-          const sY = Math.sin(yv), cY = Math.cos(yv);
+          const hSpdNow = Math.hypot(p.vx, p.vz);
           const maxMsH = (sp.maxKmh || 280) / 3.6;
-          // Tilting nose forward (ctrlPitch < 0) or banking (ctrlRoll) generates smooth horizontal rotor thrust!
-          const fwdThrust = braking ? 0 : (-ctrlPitch * (sp.accel || 30) * 1.85 * heliPwr);
-          const sideThrust = braking ? 0 : (-ctrlRoll * (sp.accel || 30) * 0.85 * heliPwr);
-          const dragH = braking ? 3.8 : 0.62;
-          p.vx += (sY * fwdThrust + cY * sideThrust - p.vx * dragH) * stepDt;
-          p.vz += (cY * fwdThrust - sY * sideThrust - p.vz * dragH) * stepDt;
-          const hSpd = Math.hypot(p.vx, p.vz);
-          if (hSpd > maxMsH) {
-            const sc = maxMsH / hSpd;
-            p.vx *= sc; p.vz *= sc;
+
+          if (p.onGround) {
+            // Stay planted cleanly on landing gear while spooling up collective!
+            p.heliPitch += (0 - p.heliPitch) * Math.min(1, stepDt * 7.0);
+            p.heliRoll  += (0 - p.heliRoll)  * Math.min(1, stepDt * 7.0);
+            p.heliYaw   += (ctrlYaw * 0.65 * tailAuthH) * stepDt;
+            p.vx *= Math.exp(-6.5 * stepDt);
+            p.vz *= Math.exp(-6.5 * stepDt);
+            if (hasPwr && p.throttle > 0.51) {
+              p.onGround = false;
+              p.vy = Math.max(p.vy, (p.throttle - 0.48) * 14.0 * heliPwr);
+            }
+          } else {
+            // 1. CYCLIC PITCH & ROLL with Smooth Stability Augmentation (SAS)
+            const maxPitch = braking ? 0.06 : 0.44; // ~25° nose down/up
+            const maxBank  = braking ? 0.06 : 0.60; // ~34° bank
+            const tgtPitch = braking ? 0 : (ctrlPitch * maxPitch);
+            const tgtRoll  = braking ? 0 : (ctrlRoll  * maxBank);
+            const respP = braking ? 7.0 : (Math.abs(ctrlPitch) > 0.05 ? 4.8 : 2.6);
+            const respR = braking ? 7.0 : (Math.abs(ctrlRoll)  > 0.05 ? 5.2 : 2.8);
+            p.heliPitch += (tgtPitch - p.heliPitch) * Math.min(1, stepDt * respP);
+            p.heliRoll  += (tgtRoll  - p.heliRoll)  * Math.min(1, stepDt * respR);
+
+            // 2. TAIL ROTOR YAW + COORDINATED BANK TURN AT CRUISE SPEED
+            const cruiseBlend = Math.min(1.0, hSpdNow / 24.0);
+            const bankTurnYaw = -Math.sin(p.heliRoll) * (sp.turnRate || 1.55) * 0.95 * cruiseBlend;
+            const pedalYaw    = ctrlYaw * (sp.turnRate || 1.55) * (1.28 - 0.35 * cruiseBlend) * tailAuthH;
+            p.heliYaw += (pedalYaw + bankTurnYaw) * stepDt;
+
+            this._tmpQ.setFromEuler(this._tmpE.set(p.heliPitch, p.heliYaw, p.heliRoll, "YXZ"));
+            p.quat.slerp(this._tmpQ, Math.min(1, stepDt * 12.0));
+
+            // 3. TRUE 3D ROTOR-DISK THRUST VECTOR ALONG LOCAL +Y MAST!
+            // ArrowUp (ctrlPitch > 0) pitches nose DOWN -> local +Y tilts FORWARD (+Z) -> smooth forward flight!
+            // ArrowDown (ctrlPitch < 0) pitches nose UP -> local +Y tilts BACKWARD (-Z) -> flare/brake/reverse!
+            this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat).normalize();
+            const gAcc = 19.6;
+            const aglNow = Math.max(0, p.agl || 0);
+            const groundEffect = aglNow < 9.0 ? (1.0 + (1.0 - aglNow / 9.0) * 0.14) : 1.0;
+            const etlBoost = 1.0 + Math.min(0.20, (hSpdNow / 26.0) * 0.20); // Effective Translational Lift!
+
+            if (hasPwr) {
+              // Auto-hover collective stabilization when holding Spacebar
+              if (braking) {
+                p.throttle += (0.50 - p.throttle) * Math.min(1, stepDt * 3.8);
+              }
+              const tiltCos = Math.max(0.72, this._tmpUp.y);
+              // Collective mapping: 0.50 = hover neutral (1.0g), 1.0 = ~1.88g strong climb, 0.0 = ~0.22g controlled descent
+              const collScale = (p.throttle >= 0.50)
+                ? (1.0 + (p.throttle - 0.50) * 1.76)
+                : (0.22 + (p.throttle / 0.50) * 0.78);
+              const totalLiftAcc = (gAcc / tiltCos) * collScale * heliPwr * groundEffect * etlBoost;
+
+              // Vertical acceleration + gentle hover deadband damping near 50% collective
+              let ay = totalLiftAcc * this._tmpUp.y - gAcc;
+              const inHoverBand = Math.abs(p.throttle - 0.50) < 0.055;
+              const vDamp = braking ? 4.2 : (inHoverBand ? 2.8 : 0.95);
+              p.vy = (p.vy + ay * stepDt) * Math.exp(-vDamp * stepDt);
+
+              // Horizontal rotor-disk thrust vector!
+              const horizBoost = 1.55 + ((sp.accel || 30) - 24) * 0.025;
+              const ax = braking ? 0 : (this._tmpUp.x * totalLiftAcc * horizBoost);
+              const az = braking ? 0 : (this._tmpUp.z * totalLiftAcc * horizBoost);
+              const dragLin = braking ? 3.9 : 0.34;
+              const dragQuad = braking ? 0.02 : (0.0085 * (hSpdNow / Math.max(10, maxMsH)));
+              const dragTotal = dragLin + dragQuad * hSpdNow;
+              p.vx += (ax - p.vx * dragTotal) * stepDt;
+              p.vz += (az - p.vz * dragTotal) * stepDt;
+            } else {
+              // Fuel-out Autorotation: survivable cushioned descent instead of brick nose-dive!
+              p.vy = Math.max(-9.5, p.vy - 6.8 * stepDt);
+              p.vx *= Math.exp(-0.55 * stepDt);
+              p.vz *= Math.exp(-0.55 * stepDt);
+            }
+
+            const newHSpd = Math.hypot(p.vx, p.vz);
+            if (newHSpd > maxMsH) {
+              const sc = maxMsH / newHSpd;
+              p.vx *= sc; p.vz *= sc;
+            }
           }
+
           p.gx += p.vx * stepDt; p.gy += p.vy * stepDt; p.gz += p.vz * stepDt;
           p.speedMs = Math.hypot(p.vx, p.vy, p.vz);
           p.speedKmh = p.speedMs * 3.6;
-          p.gLoad = 1.0 + Math.min(1.5, Math.abs(tRoll) * 1.4);
-          p.pitch = tPitch; p.roll = tRoll; p.yaw = yv;
+          p.gLoad = 1.0 + Math.min(1.8, Math.abs(p.heliRoll) * 1.45 + Math.max(0, p.vy) * 0.04);
+          p.pitch = p.heliPitch; p.roll = p.heliRoll; p.yaw = p.heliYaw;
         } else if (p.vtolMode && sp.vtol && p.fuel > 0) {
           // FALKE-140 VTOL HOVER PHYSICS (Fixed runway liftoff + Lift-Fan & Engine Health Scaling!)
           this._tmpE.setFromQuaternion(p.quat, "YXZ");
@@ -4893,10 +4960,10 @@ KK.PlaneManager = class PlaneManager {
       // 3A. LOW-ALTITUDE WATER GROUND-EFFECT (<100m over sea or river!)
       if (isActive && overWater && !p.onGround) {
         const altAboveWater = p.gy - waterSurfY;
-        if (altAboveWater > 0.5 && altAboveWater < 100.0 && (p.speedKmh > 55 || p.vtolMode)) {
+        if (altAboveWater > 0.5 && altAboveWater < 100.0 && (p.speedKmh > 55 || p.vtolMode || sp.isHelicopter)) {
           wakeVisible = true;
           const prox = Math.pow(1.0 - altAboveWater / 100.0, 1.28);
-          const spdF = Math.min(1.15, (p.speedKmh / 280) + (p.vtolMode ? 0.85 : 0.15));
+          const spdF = Math.min(1.15, (p.speedKmh / 280) + ((p.vtolMode || sp.isHelicopter) ? 0.85 : 0.15));
           const eff = Math.min(1.0, prox * spdF);
           const wk = this.waterWake;
           wk.phase = (wk.phase + stepDt * (1.8 + eff * 2.6)) % 1.0;

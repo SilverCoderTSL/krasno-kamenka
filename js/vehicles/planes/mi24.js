@@ -1,10 +1,14 @@
 // ============================================================================
 // js/vehicles/planes/mi24.js — MIL Mi-24P "HIND-F" SOVIET ASSAULT GUNSHIP
-// IRL Details: Tandem stepped double-bubble armored cockpit, anhedral stub
-// weapon wings with 4x UB-32 rocket pods + 9M114 Shturm ATGM racks, fixed
-// starboard twin-barrel 30mm GSh-30-2K autocannon, chin FLIR/targeting domes,
-// twin dorsal turbine intakes + IR exhaust suppressors, 5-blade main rotor,
-// tail rotor, retractable tricycle gear & Soviet armored gunship cockpit!
+// Museum-Grade Sculpted Lofted Airframe:
+//  • Multi-station lofted chined armored "Flying Tank" fuselage + pale-blue belly
+//  • Iconic stepped tandem double-bubble sculpted armored canopies (Gunner + Pilot)
+//  • Lofted twin TV3-117 turbine cowling, PZU dust domes & EVU IR exhaust suppressors
+//  • Extruded anhedral stub weapon wings (-12° droop) with 4x UB-32 rocket pods +
+//    4x 9M114 Shturm ATGM racks + starboard twin-barrel 30mm GSh-30-2K autocannon
+//  • Chin Raduga-Sh FLIR/guidance domes, DUAS air-data probe, lofted tailboom,
+//    extruded swept tail pylon & stabilizer, detailed 5-blade main & 3-blade tail
+//    rotors, articulated oleo gear, X-Ray cutaway & armored gunship 3D cockpit!
 // ============================================================================
 window.KK = window.KK || {};
 KK.PLANE_BUILDERS = KK.PLANE_BUILDERS || {};
@@ -17,241 +21,404 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
   root.add(exteriorGroup);
   root.add(internalGroup);
 
-  const matCamoA  = new THREE.MeshStandardMaterial({ color: 0x46543f, roughness: 0.56, metalness: 0.24 });
-  const matCamoB  = new THREE.MeshStandardMaterial({ color: 0x2d3828, roughness: 0.60, metalness: 0.26 });
-  const matBelly  = new THREE.MeshStandardMaterial({ color: 0x6c8ca0, roughness: 0.46, metalness: 0.24 }); // Classic Soviet pale-blue belly!
-  const matDark   = new THREE.MeshStandardMaterial({ color: 0x181c20, roughness: 0.54, metalness: 0.66 });
-  const matChrome = new THREE.MeshStandardMaterial({ color: 0xd6e0ec, roughness: 0.20, metalness: 0.88 });
-  const matBlade  = new THREE.MeshStandardMaterial({ color: 0x252c32, roughness: 0.45, metalness: 0.42 });
+  const matCamoA  = new THREE.MeshStandardMaterial({ color: 0x4a5942, roughness: 0.52, metalness: 0.26 });
+  const matCamoB  = new THREE.MeshStandardMaterial({ color: 0x2f3b2a, roughness: 0.56, metalness: 0.28 });
+  const matBelly  = new THREE.MeshStandardMaterial({ color: 0x6f94ab, roughness: 0.44, metalness: 0.26 }); // Soviet pale-blue underside!
+  const matDark   = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.54, metalness: 0.66 });
+  const matTi     = new THREE.MeshStandardMaterial({ color: 0x5c6670, roughness: 0.34, metalness: 0.82 });
+  const matChrome = new THREE.MeshStandardMaterial({ color: 0xdbe5f0, roughness: 0.16, metalness: 0.92 });
+  const matBlade  = new THREE.MeshStandardMaterial({ color: 0x242b31, roughness: 0.44, metalness: 0.46 });
   const matStar   = new THREE.MeshBasicMaterial({ color: 0xdc2626 });
   const matTipYel = new THREE.MeshBasicMaterial({ color: 0xffd700 });
-  const matTire   = new THREE.MeshLambertMaterial({ color: 0x131518 });
+  const matTire   = new THREE.MeshStandardMaterial({ color: 0x121417, roughness: 0.94 });
   const matGlass  = new THREE.MeshStandardMaterial({
-    color: 0x22688f, emissive: 0x051a2a, emissiveIntensity: 0.38,
-    roughness: 0.07, metalness: 0.82, transparent: true, opacity: 0.54, side: THREE.DoubleSide
+    color: 0x2b7cb3, emissive: 0x061f33, emissiveIntensity: 0.40,
+    roughness: 0.06, metalness: 0.84, transparent: true, opacity: 0.54, side: THREE.DoubleSide
   });
-  const matRedL = new THREE.MeshBasicMaterial({ color: 0xff2233 });
-  const matGrnL = new THREE.MeshBasicMaterial({ color: 0x22ff66 });
-  const matWhtL = new THREE.MeshBasicMaterial({ color: 0xffffff });
+  const matRedL   = new THREE.MeshBasicMaterial({ color: 0xff2233 });
+  const matGrnL   = new THREE.MeshBasicMaterial({ color: 0x22ff66 });
+  const matWhtL   = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
   const gearGroup = new THREE.Group();
   const navLightsGroup = new THREE.Group();
+  navLightsGroup.visible = false;
   exteriorGroup.add(gearGroup);
-  exteriorGroup.add(navLightsGroup);
+  root.add(navLightsGroup);
 
+  const gearLegs = [];
+  const pilotBodyMeshes = [];
   const fY = 2.05;
 
-  // 1. ARMORED FLYING-TANK FUSELAGE + TANDEM DOUBLE-BUBBLE COCKPIT!
-  const hull = new THREE.Mesh(new THREE.BoxGeometry(1.95, 2.05, 7.8), matCamoA);
-  hull.position.set(0, fY, -0.4);
-  exteriorGroup.add(hull);
-  const belly = new THREE.Mesh(new THREE.BoxGeometry(1.98, 0.42, 7.9), matBelly);
-  belly.position.set(0, fY - 0.92, -0.4);
-  exteriorGroup.add(belly);
+  // 1. SCULPTED LOFTED CHINED "FLYING TANK" FUSELAGE (Narrow armored nose -> wide troop bay -> tapered rear!)
+  exteriorGroup.add(pm._makeLoftedFuselage([
+    [ 8.25, fY - 0.38, 0.08, 0.12, 0.10, 0.25],
+    [ 7.15, fY - 0.32, 0.58, 0.42, 0.40, 0.28],
+    [ 5.65, fY - 0.16, 0.78, 0.62, 0.58, 0.28],
+    [ 4.15, fY + 0.02, 0.92, 0.88, 0.76, 0.24],
+    [ 2.25, fY + 0.08, 1.08, 1.12, 0.94, 0.20],
+    [-1.45, fY + 0.08, 1.06, 1.10, 0.92, 0.18],
+    [-3.65, fY + 0.18, 0.84, 0.86, 0.64, 0.12],
+    [-5.10, fY + 0.36, 0.56, 0.54, 0.38, 0.05]
+  ], 22, matCamoA, { zF: 6.45, zR: 2.35, yFloor: fY - 0.05, halfW: 0.66 }));
 
-  // Narrow tapered gunship nose
-  const nose = new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.38, 3.8), matCamoA);
-  nose.position.set(0, fY - 0.18, 5.1);
-  exteriorGroup.add(nose);
-  const noseTip = new THREE.Mesh(new THREE.ConeGeometry(0.72, 1.45, 8), matCamoB);
-  noseTip.rotation.x = Math.PI * 0.5;
-  noseTip.position.set(0, fY - 0.25, 7.65);
-  exteriorGroup.add(noseTip);
+  // Classic Soviet Pale-Blue Belly Fairing
+  exteriorGroup.add(pm._makeLoftedFuselage([
+    [ 6.80, fY - 0.56, 0.48, 0.08, 0.22, 0.20],
+    [ 3.80, fY - 0.74, 0.86, 0.12, 0.28, 0.18],
+    [-1.80, fY - 0.78, 0.94, 0.12, 0.28, 0.18],
+    [-4.20, fY - 0.42, 0.52, 0.10, 0.18, 0.10]
+  ], 16, matBelly));
 
-  // Iconic Stepped Tandem Double-Bubble Armored Canopies (Gunner Front + Pilot Elevated Behind!)
-  const gunnerBubble = new THREE.Mesh(new THREE.SphereGeometry(0.78, 12, 10), matGlass);
-  gunnerBubble.scale.set(0.88, 0.82, 1.65);
-  gunnerBubble.position.set(0, fY + 0.55, 5.45);
-  exteriorGroup.add(gunnerBubble);
+  // ICONIC STEPPED TANDEM DOUBLE-BUBBLE ARMORED CANOPIES (Gunner Front + Elevated Pilot Behind!)
+  exteriorGroup.add(pm._makeSculptedCanopy(7.15, 4.35, fY + 0.14, 0.70, 0.72, matGlass, matCamoB, 2));
+  exteriorGroup.add(pm._makeSculptedCanopy(4.78, 2.05, fY + 0.58, 0.78, 0.82, matGlass, matCamoB, 2));
 
-  const pilotBubble = new THREE.Mesh(new THREE.SphereGeometry(0.86, 12, 10), matGlass);
-  pilotBubble.scale.set(0.92, 0.88, 1.72);
-  pilotBubble.position.set(0, fY + 1.05, 3.35);
-  exteriorGroup.add(pilotBubble);
+  // Chin Raduga-Sh Electro-Optical Targeting & Shturm Guidance Domes + DUAS Nose Air-Data Boom!
+  const eoPodL = new THREE.Mesh(new THREE.SphereGeometry(0.27, 12, 10), matDark);
+  eoPodL.scale.set(1.0, 0.95, 1.25);
+  eoPodL.position.set(0.36, fY - 0.80, 6.45);
+  exteriorGroup.add(eoPodL);
+  const eoLens = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.08, 10), matGlass);
+  eoLens.rotation.x = Math.PI * 0.5;
+  eoLens.position.set(0.36, fY - 0.80, 6.76);
+  exteriorGroup.add(eoLens);
+  const flirPodR = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.24, 0.65, 10), matCamoB);
+  flirPodR.rotation.x = Math.PI * 0.5;
+  flirPodR.position.set(-0.34, fY - 0.78, 6.38);
+  exteriorGroup.add(flirPodR);
+  const duasBoom = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.026, 1.35, 6), matChrome);
+  duasBoom.rotation.x = Math.PI * 0.5;
+  duasBoom.position.set(0.32, fY - 0.22, 8.65);
+  exteriorGroup.add(duasBoom);
 
-  // Chin Raduga-Sh FLIR & Electro-Optical Targeting Domes
-  for (const fx of [-0.36, 0.36]) {
-    const pod = new THREE.Mesh(new THREE.SphereGeometry(0.28, 10, 8), matDark);
-    pod.position.set(fx, fY - 0.86, 6.25);
-    exteriorGroup.add(pod);
-  }
-
-  // Signature Mi-24P Starboard Fixed Twin-Barrel 30mm GSh-30-2K Autocannon!
-  const gunBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 1.45), matDark);
-  gunBox.position.set(-0.92, fY - 0.35, 5.05);
-  exteriorGroup.add(gunBox);
-  for (const gy of [-0.08, 0.08]) {
-    const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.052, 2.35, 8), matChrome);
+  // SIGNATURE Mi-24P STARBOARD FIXED TWIN-BARREL 30mm GSh-30-2K AUTOCANNON!
+  const gunHousing = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.38, 1.75), matDark);
+  gunHousing.position.set(-0.92, fY - 0.28, 4.95);
+  exteriorGroup.add(gunHousing);
+  const gunFair = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.28, 1.45), matCamoB);
+  gunFair.position.set(-0.82, fY - 0.28, 3.65);
+  exteriorGroup.add(gunFair);
+  for (const gy of [-0.085, 0.085]) {
+    const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 2.55, 10), matTi);
     brl.rotation.x = Math.PI * 0.5;
-    brl.position.set(-0.92, fY - 0.35 + gy, 6.65);
+    brl.position.set(-0.92, fY - 0.28 + gy, 6.72);
     exteriorGroup.add(brl);
+    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.055, 0.24, 8), matDark);
+    muzzle.rotation.x = Math.PI * 0.5;
+    muzzle.position.set(-0.92, fY - 0.28 + gy, 8.02);
+    exteriorGroup.add(muzzle);
   }
 
-  // Twin Dorsal TV3-117 Turbine Intakes + Boxy EVU IR Exhaust Suppressors
-  const doghouse = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.92, 4.6), matCamoB);
-  doghouse.position.set(0, fY + 1.45, 0.2);
-  exteriorGroup.add(doghouse);
+  // LOFTED DORSAL TWIN TV3-117 ENGINE COWLING + PZU DUST DOMES + EVU IR EXHAUST SUPPRESSORS!
+  exteriorGroup.add(pm._makeLoftedFuselage([
+    [ 2.95, fY + 1.32, 0.52, 0.26, 0.20, 0.20],
+    [ 2.15, fY + 1.48, 0.84, 0.44, 0.30, 0.22],
+    [ 0.15, fY + 1.54, 0.88, 0.48, 0.32, 0.22],
+    [-2.05, fY + 1.42, 0.74, 0.38, 0.26, 0.18],
+    [-3.65, fY + 1.12, 0.44, 0.24, 0.18, 0.12]
+  ], 18, matCamoB));
   for (const sx of [-0.46, 0.46]) {
-    const intk = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.30, 0.72, 10), matDark);
+    const intk = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.30, 0.72, 14), matDark);
     intk.rotation.x = Math.PI * 0.5;
-    intk.position.set(sx, fY + 1.48, 2.65);
+    intk.position.set(sx, fY + 1.52, 2.55);
     exteriorGroup.add(intk);
-    const irSup = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.46, 0.95), matDark);
-    irSup.position.set(sx * 2.15, fY + 1.38, -0.5);
-    exteriorGroup.add(irSup);
+    const pzu = new THREE.Mesh(new THREE.SphereGeometry(0.22, 10, 8), matCamoA);
+    pzu.scale.set(1.0, 1.0, 0.75);
+    pzu.position.set(sx, fY + 1.52, 2.90);
+    exteriorGroup.add(pzu);
+    // Boxy EVU IR Exhaust Suppressors flanking the doghouse
+    const evu = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.48, 1.15), matDark);
+    evu.position.set(sx * 2.15, fY + 1.38, -0.45);
+    evu.userData.thermalHot = true;
+    exteriorGroup.add(evu);
+    const evuLouv = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.36, 0.18), matTi);
+    evuLouv.position.set(sx * 2.15, fY + 1.38, -1.04);
+    exteriorGroup.add(evuLouv);
+  }
+  // Troop bay porthole windows
+  for (const sx of [-1, 1]) {
+    for (const wz of [1.15, 0.25]) {
+      const tw = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.32, 0.42), matGlass);
+      tw.position.set(sx * 1.07, fY + 0.18, wz);
+      exteriorGroup.add(tw);
+    }
   }
 
-  // 2. ICONIC ANHEDRAL STUB WEAPON WINGS + 4x UB-32 ROCKET PODS + 9M114 SHTURM ATGM RACKS!
+  // 2. EXTRUDED ANHEDRAL STUB WEAPON WINGS (-12° DROOP!) + 4x UB-32 ROCKET PODS + 9M114 SHTURM ATGMs!
   const wingMeshesL = [], wingMeshesR = [];
   for (const sx of [-1, 1]) {
     const wGrp = new THREE.Group();
-    const wing = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.22, 1.65), matCamoA);
-    wing.position.set(sx * 2.45, fY + 0.25, 0.45);
-    wing.rotation.z = -sx * 0.24; // Signature sharp Hind anhedral droop!
-    wGrp.add(wing);
+    const wPivot = new THREE.Group();
+    wPivot.position.set(sx * 0.92, fY + 0.52, 0.45);
+    wPivot.rotation.z = -sx * 0.22; // Signature sharp Hind anhedral droop!
+    const wing = pm._makeExtrudedWing(1.75, 1.12, 2.75, 0.35, 0.18, matCamoA);
+    wing.scale.x = sx;
+    wPivot.add(wing);
+    wGrp.add(wPivot);
 
-    // 2x UB-32 57mm Rocket Pods under each wing
-    for (const px of [1.85, 2.95]) {
-      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 1.75, 10), matCamoB);
+    // 2x UB-32 57mm Rocket Pods under each wing with pylons & recessed rocket tubes
+    for (const [px, py] of [[1.85, -0.14], [2.88, -0.36]]) {
+      const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.42, 1.15), matCamoB);
+      pylon.position.set(sx * px, fY + py + 0.28, 0.45);
+      wGrp.add(pylon);
+      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.78, 14), matCamoB);
       pod.rotation.x = Math.PI * 0.5;
-      pod.position.set(sx * px, fY - 0.18 - (px - 1.85) * 0.22, 0.55);
+      pod.position.set(sx * px, fY + py, 0.52);
       wGrp.add(pod);
-      const podNose = new THREE.Mesh(new THREE.ConeGeometry(0.26, 0.42, 10), matDark);
-      podNose.rotation.x = Math.PI * 0.5;
-      podNose.position.set(sx * px, fY - 0.18 - (px - 1.85) * 0.22, 1.60);
-      wGrp.add(podNose);
+      const podCone = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.42, 12), matTi);
+      podCone.rotation.x = Math.PI * 0.5;
+      podCone.position.set(sx * px, fY + py, 1.62);
+      wGrp.add(podCone);
+      const podFace = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.06, 12), matDark);
+      podFace.rotation.x = Math.PI * 0.5;
+      podFace.position.set(sx * px, fY + py, 1.42);
+      wGrp.add(podFace);
     }
-    // Wingtip twin 9M114 Shturm ATGM launch tubes!
-    for (const ty of [-0.14, 0.14]) {
-      const atgm = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 1.85, 8), matCamoB);
-      atgm.rotation.x = Math.PI * 0.5;
-      atgm.position.set(sx * 4.05, fY - 0.12 + ty, 0.55);
-      wGrp.add(atgm);
-    }
-    const nl = new THREE.Mesh(new THREE.SphereGeometry(0.12, 8, 8), sx > 0 ? matRedL : matGrnL);
-    nl.position.set(sx * 4.18, fY - 0.10, 0.65);
-    navLightsGroup.add(nl);
 
+    // Wingtip Dual 9M114 Shturm ATGM Launch Tubes
+    const tipRack = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.14, 1.25), matDark);
+    tipRack.position.set(sx * 3.68, fY - 0.12, 0.18);
+    wGrp.add(tipRack);
+    for (const mx of [-0.14, 0.14]) {
+      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 1.98, 10), matCamoB);
+      tube.rotation.x = Math.PI * 0.5;
+      tube.position.set(sx * 3.68 + mx, fY - 0.28, 0.22);
+      wGrp.add(tube);
+      const mTip = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.26, 8), matTipYel);
+      mTip.rotation.x = Math.PI * 0.5;
+      mTip.position.set(sx * 3.68 + mx, fY - 0.28, 1.32);
+      wGrp.add(mTip);
+    }
     exteriorGroup.add(wGrp);
-    (sx > 0 ? wingMeshesL : wingMeshesR).push(wGrp);
+    if (sx > 0) wingMeshesL.push(wGrp); else wingMeshesR.push(wGrp);
   }
 
-  // 3. TAPERED TAILBOOM + SWEPT FIN + RED SOVIET STAR + 3-BLADE TAIL ROTOR
+  // 3. LOFTED TAILBOOM + EXTRUDED SWEPT TAIL PYLON + STABILIZER + 3-BLADE TAIL ROTOR!
   const tailGrp = new THREE.Group();
-  const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.28, 8.6, 12), matCamoA);
-  boom.rotation.x = Math.PI * 0.5;
-  boom.position.set(0, fY + 0.38, -8.2);
-  tailGrp.add(boom);
-  const hStab = new THREE.Mesh(new THREE.BoxGeometry(3.0, 0.12, 0.85), matCamoB);
-  hStab.position.set(0, fY + 0.38, -10.5);
-  tailGrp.add(hStab);
-  const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.26, 2.55, 1.55), matCamoA);
-  vFin.position.set(0, fY + 1.58, -12.6);
-  vFin.rotation.x = -0.40;
-  tailGrp.add(vFin);
-  const star = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.62, 0.62), matStar);
-  star.position.set(0, fY + 1.62, -12.6);
-  tailGrp.add(star);
+  tailGrp.add(pm._makeLoftedFuselage([
+    [ -4.20, fY + 0.44, 0.56, 0.54, 0.50, 0.05],
+    [ -7.20, fY + 0.48, 0.42, 0.42, 0.38, 0.04],
+    [-10.40, fY + 0.52, 0.30, 0.32, 0.28, 0.02],
+    [-12.95, fY + 0.56, 0.22, 0.24, 0.20, 0.00]
+  ], 18, matCamoA));
+  const shaftRun = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.14, 8.2), matCamoB);
+  shaftRun.position.set(0, fY + 0.94, -8.35);
+  tailGrp.add(shaftRun);
 
+  const vFin = pm._makeExtrudedTailFin(1.48, 0.78, 2.65, 0.96, 0.22, matCamoA);
+  vFin.position.set(0, fY + 0.56, -12.60);
+  tailGrp.add(vFin);
+  // Soviet Red Star Insignia on Tail Fin
+  for (const sx of [-0.15, 0.15]) {
+    const star = new THREE.Mesh(new THREE.CircleGeometry(0.32, 5), matStar);
+    star.rotation.y = sx > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+    star.position.set(sx, fY + 1.85, -12.95);
+    tailGrp.add(star);
+  }
+  for (const s of [-1, 1]) {
+    const hStab = pm._makeExtrudedWing(0.76, 0.56, 1.75, 0.14, 0.09, matCamoB);
+    hStab.scale.x = s;
+    hStab.position.set(0, fY + 0.52, -10.85);
+    tailGrp.add(hStab);
+  }
   const tailRotor = new THREE.Group();
-  tailRotor.position.set(0.30, fY + 2.48, -13.05);
-  const trHub = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.15, 0.22, 8), matChrome);
-  trHub.rotation.z = Math.PI * 0.5; tailRotor.add(trHub);
+  tailRotor.position.set(0.42, fY + 2.72, -13.25);
+  const tHub = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.18, 10), matTi);
+  tHub.rotation.z = Math.PI * 0.5;
+  tailRotor.add(tHub);
   for (let b = 0; b < 3; b++) {
-    const bGrp = new THREE.Group();
-    bGrp.rotation.x = (b / 3) * Math.PI * 2;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.06, 1.68, 0.20), matBlade);
-    blade.position.y = 0.84; bGrp.add(blade);
-    tailRotor.add(bGrp);
+    const bw = new THREE.Group();
+    bw.rotation.x = (b / 3) * Math.PI * 2;
+    const bl = new THREE.Mesh(new THREE.BoxGeometry(0.036, 1.65, 0.19), matBlade);
+    bl.position.y = 0.86; bl.rotation.y = 0.16; bw.add(bl);
+    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.24, 0.20), matTipYel);
+    tip.position.y = 1.60; tip.rotation.y = 0.16; bw.add(tip);
+    tailRotor.add(bw);
   }
   tailGrp.add(tailRotor);
   exteriorGroup.add(tailGrp);
 
-  // 4. 5-BLADE MAIN ROTOR
-  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.26, 1.15, 10), matDark);
-  mast.position.set(0, fY + 2.25, 0.25);
-  exteriorGroup.add(mast);
-
+  // 4. DETAILED 5-BLADE MAIN ROTOR HEAD (Mast, Swashplate, Pitch Links, Hinges & Airfoil Blades!)
   const mainRotor = new THREE.Group();
-  mainRotor.position.set(0, fY + 2.82, 0.25);
-  const mrHub = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.42, 0.30, 12), matDark);
-  mainRotor.add(mrHub);
+  mainRotor.position.set(0, fY + 2.48, 0.35);
+  const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.17, 0.22, 0.90, 14), matTi);
+  mast.position.y = -0.34;
+  mainRotor.add(mast);
+  const swash = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.40, 0.10, 14), matChrome);
+  swash.position.y = -0.22;
+  mainRotor.add(swash);
+  const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.56, 0.28, 16), matDark);
+  mainRotor.add(hubCap);
   for (let b = 0; b < 5; b++) {
-    const bGrp = new THREE.Group();
-    bGrp.rotation.y = (b / 5) * Math.PI * 2;
-    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.065, 8.6), matBlade);
-    blade.position.z = 4.5; bGrp.add(blade);
-    const tip = new THREE.Mesh(new THREE.BoxGeometry(0.41, 0.07, 0.48), matTipYel);
-    tip.position.z = 8.55; bGrp.add(tip);
-    mainRotor.add(bGrp);
+    const bw = new THREE.Group();
+    bw.rotation.y = (b / 5) * Math.PI * 2;
+    const hinge = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.62), matTi);
+    hinge.position.set(0, 0.02, 0.58); bw.add(hinge);
+    const link = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.34, 6), matChrome);
+    link.position.set(0.14, -0.10, 0.34); bw.add(link);
+    const blade = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.052, 8.25), matBlade);
+    blade.position.set(0, 0.02, 4.72); blade.rotation.z = 0.08; bw.add(blade);
+    const tipBand = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.058, 0.50), matTipYel);
+    tipBand.position.set(0, 0.02, 8.64); tipBand.rotation.z = 0.08; bw.add(tipBand);
+    mainRotor.add(bw);
   }
   exteriorGroup.add(mainRotor);
 
-  // 5. RETRACTABLE TRICYCLE GEAR
-  const addLeg = (gx, gz, dual) => {
-    const lg = new THREE.Group();
-    const st = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, 1.3, 8), matChrome);
-    st.position.set(gx, 0.92, gz); lg.add(st);
-    for (const ox of (dual ? [-0.18, 0.18] : [0])) {
-      const w = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.38, 0.26, 10), matTire);
-      w.rotation.z = Math.PI * 0.5; w.position.set(gx + ox, 0.38, gz); lg.add(w);
+  // 5. RETRACTABLE ARTICULATED OLEO TRICYCLE GEAR
+  const addHindGear = (x, yTop, z, h, wR, dual, role) => {
+    const g = new THREE.Group();
+    g.position.set(x, yTop, z);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.07, h * 0.55, 10), matTi);
+    upper.position.y = -h * 0.28; g.add(upper);
+    const brace = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.038, h * 0.65, 6), matDark);
+    brace.position.set(0, -h * 0.30, -0.24); brace.rotation.x = 0.42; g.add(brace);
+    const lowerGrp = new THREE.Group();
+    const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, h * 0.52, 10), matChrome);
+    piston.position.y = -h * 0.72; lowerGrp.add(piston);
+    const offs = dual ? [-0.18, 0.18] : [0];
+    for (const ox of offs) {
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.24, 14), matTire);
+      wh.rotation.z = Math.PI * 0.5; wh.position.set(ox, -h, 0); lowerGrp.add(wh);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(wR * 0.48, wR * 0.48, 0.27, 10), matChrome);
+      hub.rotation.z = Math.PI * 0.5; hub.position.set(ox, -h, 0); lowerGrp.add(hub);
     }
-    gearGroup.add(lg);
+    g.add(lowerGrp);
+    gearGroup.add(g);
+    gearLegs.push({ lowerGrp, role, travel: Math.min(0.30, h * 0.24) });
   };
-  addLeg(0, 4.45, true);
-  addLeg(-1.35, -0.35, false);
-  addLeg( 1.35, -0.35, false);
+  addHindGear( 0.0,  fY - 0.85,  4.45, 1.12, 0.28, true,  "nose");
+  addHindGear( 1.48, fY - 0.80, -0.35, 1.15, 0.38, false, "left");
+  addHindGear(-1.48, fY - 0.80, -0.35, 1.15, 0.38, false, "right");
 
-  const nlT = new THREE.Mesh(new THREE.SphereGeometry(0.14, 8, 8), matWhtL);
-  nlT.position.set(0, fY + 2.80, -13.15); navLightsGroup.add(nlT);
+  // 6. NAV LIGHTS
+  const lRed = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), matRedL);
+  lRed.position.set(3.75, fY - 0.06, 0.22); navLightsGroup.add(lRed);
+  const lGrn = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), matGrnL);
+  lGrn.position.set(-3.75, fY - 0.06, 0.22); navLightsGroup.add(lGrn);
+  const lTail = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), matWhtL);
+  lTail.position.set(0, fY + 3.15, -13.55); navLightsGroup.add(lTail);
+  const lBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.16, 8, 8), matRedL);
+  lBeacon.position.set(0, fY + 1.12, -4.4); navLightsGroup.add(lBeacon);
+  navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 6. ARMORED SOVIET Mi-24P GUNSHIP COCKPIT + LIVE HUD/WEAPONS PANEL!
-  const cockpitEye = { x: 0, y: fY + 1.12, z: 3.10 };
-  const ckGrp = new THREE.Group();
-  const matTurq = new THREE.MeshLambertMaterial({ color: 0x295c5e });
-  const dashBox = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 0.44), matTurq);
-  dashBox.position.set(0, fY + 0.68, 3.92); ckGrp.add(dashBox);
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Twin TV3-117 Turbines, Titanium Cockpit Armor Tub, 30mm Ammo Drum & Gearbox!)
+  const mXEng  = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.65 });
+  const mXArm  = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.55 });
+  const mXAmmo = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.65 });
+  const mXFuel = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 });
+  for (const sx of [-0.46, 0.46]) {
+    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.27, 2.2, 12), mXEng);
+    eng.rotation.x = Math.PI * 0.5; eng.position.set(sx, fY + 1.48, 1.25); internalGroup.add(eng);
+  }
+  const tiTub = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.82, 3.6), mXArm);
+  tiTub.position.set(0, fY + 0.15, 4.35); internalGroup.add(tiTub);
+  const ammoDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 12), mXAmmo);
+  ammoDrum.rotation.x = Math.PI * 0.5; ammoDrum.position.set(-0.55, fY - 0.18, 3.25); internalGroup.add(ammoDrum);
+  const fTank = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 2.8), mXFuel);
+  fTank.position.set(0, fY - 0.38, -0.65); internalGroup.add(fTank);
+
+  // 8. ARMORED GUNSHIP 3D COCKPIT (Elevated Pilot Seat + HUD Sight + Live Gunship Dash!)
+  const matDash = new THREE.MeshLambertMaterial({ color: 0x1e282d });
+  const matPilot = new THREE.MeshLambertMaterial({ color: 0x263529 });
+  const cY = fY + 0.58, cZ = 3.25;
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.44, 0.38), matDash);
+  dash.position.set(0, cY + 0.12, cZ + 0.85); root.add(dash);
+  const glare = new THREE.Mesh(new THREE.BoxGeometry(1.22, 0.05, 0.45), matDark);
+  glare.position.set(0, cY + 0.36, cZ + 0.83); root.add(glare);
+
+  // Pilot & Gunner avatars (hidden in 1st-person cockpit view!)
+  for (const [py, pz] of [[cY + 0.06, cZ], [fY + 0.18, 5.45]]) {
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.40, 0.22), matPilot);
+    torso.position.set(0, py, pz); root.add(torso);
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), matDark);
+    helm.position.set(0, py + 0.36, pz + 0.02); root.add(helm);
+    pilotBodyMeshes.push(torso, helm);
+  }
+
+  const dashCv = document.createElement("canvas");
+  dashCv.width = 384; dashCv.height = 192;
+  const dashCtx = dashCv.getContext("2d");
+  const dashTex = new THREE.CanvasTexture(dashCv);
+  const dashScr = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.38), new THREE.MeshBasicMaterial({ map: dashTex }));
+  dashScr.position.set(0, cY + 0.14, cZ + 0.65);
+  dashScr.rotation.y = Math.PI;
+  root.add(dashScr);
+
+  const hudGlass = new THREE.Mesh(
+    new THREE.PlaneGeometry(0.34, 0.26),
+    new THREE.MeshBasicMaterial({ color: 0x22ff88, transparent: true, opacity: 0.22, side: THREE.DoubleSide })
+  );
+  hudGlass.position.set(0, cY + 0.50, cZ + 0.78);
+  hudGlass.rotation.x = -0.24;
+  root.add(hudGlass);
+
   const stickPivot = new THREE.Group();
-  stickPivot.position.set(0, fY + 0.45, 3.58);
-  const cyc = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.38, 6), matDark);
-  cyc.position.y = 0.19; stickPivot.add(cyc); ckGrp.add(stickPivot);
+  stickPivot.position.set(0, cY - 0.24, cZ + 0.40);
+  const stick = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.024, 0.50, 8), matDark);
+  stick.position.y = 0.25; stickPivot.add(stick);
+  root.add(stickPivot);
 
-  const dashCv = document.createElement("canvas"); dashCv.width = 384; dashCv.height = 128;
-  const dCtx = dashCv.getContext("2d");
-  const dashTex = new THREE.CanvasTexture(dashCv); dashTex.generateMipmaps = false; dashTex.minFilter = THREE.LinearFilter;
-  const dashPlane = new THREE.Mesh(new THREE.PlaneGeometry(1.08, 0.36), new THREE.MeshBasicMaterial({ map: dashTex }));
-  dashPlane.position.set(0, fY + 0.72, 3.68); dashPlane.rotation.y = Math.PI; ckGrp.add(dashPlane);
-  exteriorGroup.add(ckGrp);
+  const drawMi24Dash = (p) => {
+    const ctx = dashCtx;
+    ctx.fillStyle = "#162024"; ctx.fillRect(0, 0, 384, 192);
+    ctx.fillStyle = "#08120e"; ctx.fillRect(10, 12, 120, 118);
+    ctx.strokeStyle = "#22c55e"; ctx.lineWidth = 2; ctx.strokeRect(10, 12, 120, 118);
+    ctx.fillStyle = "#34d399"; ctx.font = "bold 12px monospace"; ctx.textAlign = "left";
+    ctx.fillText("GSh-30-2K", 18, 32);
+    ctx.fillText("UB-32 x4", 18, 52);
+    ctx.fillText("SHTURM x4", 18, 72);
+    ctx.fillStyle = "#fbbf24";
+    ctx.fillText(`IAS ${Math.round(p.speedKmh || 0)}`, 18, 98);
+    ctx.fillText(`AGL ${Math.round(Math.max(0, p.agl || 0))}m`, 18, 118);
+
+    ctx.save(); ctx.beginPath(); ctx.arc(198, 72, 46, 0, Math.PI * 2); ctx.clip();
+    ctx.translate(198, 72); ctx.rotate(-(p.roll || 0));
+    const py = Math.max(-36, Math.min(36, -(p.pitch || 0) * 60));
+    ctx.fillStyle = "#1d70a2"; ctx.fillRect(-52, -52 + py, 104, 52);
+    ctx.fillStyle = "#6e4726"; ctx.fillRect(-52, py, 104, 52);
+    ctx.strokeStyle = "#34d399"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-48, py); ctx.lineTo(48, py); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(198, 72, 46, 0, Math.PI * 2); ctx.stroke();
+
+    ctx.fillStyle = "#08120e"; ctx.fillRect(256, 12, 118, 118);
+    ctx.strokeStyle = "#ef4444"; ctx.strokeRect(256, 12, 118, 118);
+    ctx.fillStyle = "#f87171"; ctx.font = "bold 12px monospace";
+    ctx.fillText("ARMED", 268, 34);
+    ctx.fillStyle = "#34d399";
+    ctx.fillText(`COLL ${Math.round((p.throttle || 0) * 100)}%`, 268, 62);
+    ctx.fillText(`V/S ${(p.vy || 0) >= 0 ? "+" : ""}${(p.vy || 0).toFixed(1)}`, 268, 86);
+    ctx.fillText("SPO-15 OK", 268, 112);
+
+    ctx.fillStyle = "#0a1014"; ctx.fillRect(10, 140, 364, 40);
+    ctx.fillStyle = "#ef4444"; ctx.font = "bold 14px monospace";
+    ctx.fillText("MI-24P HIND-F  •  [LMB] 30MM  •  [RMB] ROCKETS", 18, 165);
+    dashTex.needsUpdate = true;
+  };
+  drawMi24Dash({ speedKmh: 0, agl: 0, throttle: 0, pitch: 0, roll: 0, vy: 0 });
 
   const cockpitRig = {
-    isMilitary: true, stickPivot,
+    tier: "standard",
+    stickPivot,
     customUpdate: (p, ctrlRoll, ctrlPitch) => {
-      stickPivot.rotation.z = -(ctrlRoll || 0) * 0.35;
+      stickPivot.rotation.z = (ctrlRoll || 0) * 0.28;
       stickPivot.rotation.x = (ctrlPitch || 0) * 0.28;
-      const ctx = dCtx;
-      ctx.fillStyle = "#182a2c"; ctx.fillRect(0, 0, 384, 128);
-      ctx.fillStyle = "#080f10"; ctx.fillRect(6, 6, 372, 116);
-      const spd = Math.round(p.speedKmh || 0), alt = Math.round(Math.max(0, p.agl || 0));
-      ctx.fillStyle = "#ff4d4d"; ctx.font = "bold 11px monospace"; ctx.textAlign = "left";
-      ctx.fillText("Mi-24P HIND-F // GSh-30-2K", 16, 22);
-      ctx.fillStyle = "#39ff88"; ctx.font = "bold 19px monospace";
-      ctx.fillText(`IAS ${spd}  ALT ${alt}M`, 16, 52);
-      ctx.fillStyle = "#ffd166"; ctx.font = "bold 13px monospace";
-      ctx.fillText(`30MM:${p.ammoCannon || 0}  ATGM:${p.ammoAGM || 0}  AAM:${p.ammoAAM || 0}`, 16, 82);
-      ctx.fillStyle = "#9ef0e8"; ctx.font = "bold 12px monospace";
-      ctx.fillText(`COLL:${Math.round((p.throttle || 0) * 100)}%  FLR:${p.flares || 0}  GR:${p.gearDown ? "DN" : "UP"}`, 16, 108);
-      dashTex.needsUpdate = true;
-    }
+      drawMi24Dash(p);
+    },
+    _mfdAccum: 0
   };
 
   root.userData = {
-    exteriorGroup, internalGroup, props: [], afterburners: [], vtolNozzles: [], vtolDoors: [],
-    ailerons: [], elevators: [], rudders: [], airbrakes: [], gearLegs: [], fuelVisuals: [],
-    xrayRotors: [], xrayLiftFans: [], xrayHotCores: [], gearGroup, navLightsGroup,
-    pilotBodyMeshes: [], cockpitRig, cockpitEye, cockpitTier: 2, moduleXrayMats: {},
-    wingMeshesL, wingMeshesR, tailMeshes: [tailGrp], damageVisuals: {},
-    mainRotor, tailRotor,
-    canopyGlassMat: matGlass, canopyBaseOpacity: matGlass.opacity
+    exteriorGroup, internalGroup,
+    props: [], afterburners: [], vtolNozzles: [], vtolDoors: [],
+    ailerons: [], elevators: [], rudders: [], airbrakes: [],
+    gearLegs, fuelVisuals: [], xrayRotors: [], xrayLiftFans: [], xrayHotCores: [],
+    gearGroup, navLightsGroup, pilotBodyMeshes,
+    cockpitRig, cockpitEye: { x: 0, y: cY + 0.56, z: cZ + 0.08 },
+    cockpitTier: "standard", moduleXrayMats: {},
+    wingMeshesL, wingMeshesR, tailMeshes: [tailGrp],
+    damageVisuals: {},
+    canopyGlassMat: matGlass, canopyBaseOpacity: matGlass.opacity,
+    mainRotor, tailRotor, isHelicopter: true
   };
   return root;
 };

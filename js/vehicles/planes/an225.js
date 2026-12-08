@@ -1,10 +1,16 @@
 // ============================================================================
 // js/vehicles/planes/an225.js — ANTONOV An-225 "MRIYA" (UR-82060)
-// World's Largest Strategic Airlifter — IRL Details:
-// 6x Lotarev D-18T high-bypass turbofans (3 per wing), iconic Twin-Boom H-Tail,
-// upward-hinged Nose Visor + deploying Nose Cargo Ramp, Buran orbiter dorsal
-// hardpoint mounts, 14-wheel twin-row main gear bogies, Antonov white/blue/yellow
-// livery, and realistic 6-engine turquoise-slate flight deck!
+// World's Largest Strategic Airlifter — Museum-Grade Sculpted Lofted Airframe:
+//  • Multi-station lofted pear-section widebody fuselage + seamless lofted
+//    upper flight-deck hump + Buran orbiter dorsal hardpoint mounts
+//  • Working upward-hinged sculpted Nose Visor + deploying Nose Cargo Ramp
+//  • Sculpted 6-pane flight deck canopy + Antonov white/cobalt-blue/yellow livery
+//  • Colossal high-mounted swept anhedral extruded wings with flap-track canoes,
+//    animated ailerons & flaps, and 6x lofted Lotarev D-18T high-bypass turbofans
+//    with chrome intake lips & spinning fan blades!
+//  • Iconic Twin-Boom H-Tail (wide extruded stabilizer + twin huge swept
+//    extruded endplate vertical fins with animated twin rudders & elevators!)
+//  • Lofted twin-row 14-wheel main gear sponsons, X-Ray cutaway & 6-engine deck!
 // ============================================================================
 window.KK = window.KK || {};
 KK.PLANE_BUILDERS = KK.PLANE_BUILDERS || {};
@@ -17,461 +23,430 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   root.add(exteriorGroup);
   root.add(internalGroup);
 
-  // Authentic Antonov Airlines UR-82060 White / Cobalt Blue / Sunflower Yellow Livery
-  const matBody    = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.26, metalness: 0.24 });
-  const matBelly   = new THREE.MeshStandardMaterial({ color: 0xadb7c4, roughness: 0.36, metalness: 0.38 });
-  const matBlue    = new THREE.MeshStandardMaterial({ color: 0x0057b7, roughness: 0.30, metalness: 0.32 });
-  const matYellow  = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.32, metalness: 0.28 });
-  const matDark    = new THREE.MeshStandardMaterial({ color: 0x181d24, roughness: 0.54, metalness: 0.64 });
+  const matBody    = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.26, metalness: 0.26 });
+  const matBodyAlt = new THREE.MeshStandardMaterial({ color: 0xd0dae6, roughness: 0.34, metalness: 0.34 });
+  const matBelly   = new THREE.MeshStandardMaterial({ color: 0xa4b0be, roughness: 0.38, metalness: 0.38 });
+  const matBlue    = new THREE.MeshStandardMaterial({ color: 0x0057b7, roughness: 0.28, metalness: 0.32 });
+  const matYellow  = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.30, metalness: 0.28 });
+  const matDark    = new THREE.MeshStandardMaterial({ color: 0x181d24, roughness: 0.54, metalness: 0.65 });
   const matChrome  = new THREE.MeshStandardMaterial({ color: 0xdce6f2, roughness: 0.16, metalness: 0.92 });
-  const matTi      = new THREE.MeshStandardMaterial({ color: 0x56606c, roughness: 0.34, metalness: 0.80 });
-  const matTire    = new THREE.MeshLambertMaterial({ color: 0x131519 });
+  const matTi      = new THREE.MeshStandardMaterial({ color: 0x56606c, roughness: 0.34, metalness: 0.82 });
+  const matTire    = new THREE.MeshStandardMaterial({ color: 0x121417, roughness: 0.94 });
   const matDeck    = new THREE.MeshLambertMaterial({ color: 0x353c42 });
   const matRail    = new THREE.MeshBasicMaterial({ color: 0xffd700 });
-  const matCabin   = new THREE.MeshLambertMaterial({ color: 0x424c54, side: THREE.BackSide });
   const matGlass   = new THREE.MeshStandardMaterial({
-    color: 0x256fa8, emissive: 0x061d34, emissiveIntensity: 0.36,
-    roughness: 0.08, metalness: 0.80, transparent: true, opacity: 0.52, side: THREE.DoubleSide
+    color: 0x2b7cb3, emissive: 0x061d34, emissiveIntensity: 0.38,
+    roughness: 0.06, metalness: 0.84, transparent: true, opacity: 0.52, side: THREE.DoubleSide
   });
   const matRedL    = new THREE.MeshBasicMaterial({ color: 0xff2233 });
   const matGrnL    = new THREE.MeshBasicMaterial({ color: 0x22ff66 });
   const matWhtL    = new THREE.MeshBasicMaterial({ color: 0xffffff });
 
-  const props = [];
-  const afterburners = [];
-  const vtolNozzles = [];
-  const vtolDoors = [];
-  const ailerons = [];
-  const elevators = [];
-  const rudders = [];
-  const airbrakes = [];
-  const gearLegs = [];
-  const fuelVisuals = [];
-  const xrayRotors = [];
-  const xrayLiftFans = [];
-  const xrayHotCores = [];
-  const moduleXrayMats = {};
-  const pilotBodyMeshes = [];
-  const wingMeshesL = [];
-  const wingMeshesR = [];
-  const tailMeshes = [];
+  const props = [], afterburners = [], vtolNozzles = [], vtolDoors = [];
+  const ailerons = [], elevators = [], rudders = [], airbrakes = [];
+  const gearLegs = [], fuelVisuals = [], xrayRotors = [], xrayLiftFans = [], xrayHotCores = [];
+  const moduleXrayMats = {}, pilotBodyMeshes = [];
+  const wingMeshesL = [], wingMeshesR = [], tailMeshes = [];
 
   const gearGroup = new THREE.Group();
   const navLightsGroup = new THREE.Group();
+  navLightsGroup.visible = false;
   exteriorGroup.add(gearGroup);
-  exteriorGroup.add(navLightsGroup);
+  root.add(navLightsGroup);
 
-  const fY = 3.35; // High widebody fuselage centerline
-  const fR = 2.95; // Colossal 5.9m wide fuselage (swallows even a PzKpfw-140A4 / T-72B / MAZ-537!)
+  const fY = 3.35;
+  const fR = 2.95;
 
-  // 1. COLOSSAL WIDEBODY FUSELAGE + BURAN ORBITER DORSAL HARDPOINTS!
-  const fuseMain = new THREE.Mesh(new THREE.CylinderGeometry(fR, fR, 30.0, 20), matBody);
-  fuseMain.rotation.x = Math.PI * 0.5;
-  fuseMain.position.set(0, fY, 0.5);
-  exteriorGroup.add(fuseMain);
+  // 1. SCULPTED MULTI-STATION LOFTED DOUBLE-BUBBLE AN-225 WIDEBODY FUSELAGE!
+  exteriorGroup.add(pm._makeLoftedFuselage([
+    [ 16.20, fY + 0.18, 2.78, 3.15, 2.70, 0.06],
+    [ 12.20, fY + 0.20, fR,   3.28, 2.82, 0.06],
+    [  4.50, fY + 0.16, fR,   3.18, 2.84, 0.06],
+    [ -7.50, fY + 0.14, fR,   3.06, 2.82, 0.05],
+    [-14.50, fY + 0.36, 2.65, 2.75, 2.25, 0.04],
+    [-20.80, fY + 0.92, 1.85, 2.02, 1.38, 0.02],
+    [-26.20, fY + 1.62, 0.92, 1.18, 0.68, 0.00],
+    [-28.80, fY + 1.98, 0.24, 0.36, 0.24, 0.00]
+  ], 24, matBody, { zF: 15.80, zR: 12.20, yFloor: fY + 1.68, halfW: 1.55 }));
 
-  // Lower metallic belly fairing
-  const fuseBelly = new THREE.Mesh(new THREE.CylinderGeometry(fR + 0.03, fR + 0.03, 29.8, 18, 1, true, Math.PI * 0.65, Math.PI * 0.70), matBelly);
-  fuseBelly.rotation.x = Math.PI * 0.5;
-  fuseBelly.position.set(0, fY, 0.5);
-  exteriorGroup.add(fuseBelly);
+  // Seamless Lofted Upper Flight Deck Hump + Sculpted 6-Pane Antonov Canopy!
+  exteriorGroup.add(pm._makeLoftedFuselage([
+    [ 20.15, fY + 1.68, 0.92, 0.48, 0.32, 0.18],
+    [ 18.60, fY + 2.05, 1.58, 0.92, 0.52, 0.18],
+    [ 15.60, fY + 2.38, 1.82, 1.12, 0.58, 0.16],
+    [  9.20, fY + 2.48, 1.86, 1.12, 0.58, 0.15],
+    [  2.40, fY + 2.42, 1.65, 0.92, 0.48, 0.12],
+    [ -4.20, fY + 2.18, 0.95, 0.48, 0.32, 0.08]
+  ], 18, matBody));
 
-  // Signature Antonov Blue & Yellow Cheatline Stripes along both flanks!
-  for (const sx of [-1, 1]) {
-    const bLine = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.52, 32.0), matBlue);
-    bLine.position.set(sx * (fR + 0.01), fY + 0.12, 0.2);
-    exteriorGroup.add(bLine);
-    const yLine = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 32.0), matYellow);
-    yLine.position.set(sx * (fR + 0.015), fY - 0.24, 0.2);
-    exteriorGroup.add(yLine);
-  }
-
-  // Upper flight deck hump (real An-225 cockpit sits HIGH above the nose cargo bay!)
-  const upperDeck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.75, 11.0), matBody);
-  upperDeck.position.set(0, fY + 2.15, 11.2);
-  exteriorGroup.add(upperDeck);
-  const deckFore = new THREE.Mesh(new THREE.BoxGeometry(3.1, 1.35, 3.6), matBody);
-  deckFore.position.set(0, fY + 1.85, 17.6);
-  deckFore.rotation.x = 0.26;
-  exteriorGroup.add(deckFore);
-
-  // High wrap-around 6-pane Antonov flight deck windshield
-  const windshield = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.86, 1.35), matGlass);
-  windshield.position.set(0, fY + 2.02, 18.6);
-  windshield.rotation.x = -0.44;
-  exteriorGroup.add(windshield);
-  for (const mx of [-1.02, -0.34, 0.34, 1.02]) {
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.90, 0.14), matDark);
-    post.position.set(mx, fY + 2.04, 19.12);
-    post.rotation.x = -0.44;
+  exteriorGroup.add(pm._makeSculptedCanopy(20.15, 16.05, fY + 2.22, 1.52, 0.98, matGlass, matBody, 3));
+  for (const mx of [-0.88, -0.28, 0.28, 0.88]) {
+    const post = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.036, 0.96, 6), matDark);
+    post.position.set(mx, fY + 2.60, 19.38 - Math.abs(mx) * 0.24);
+    post.rotation.x = -0.60;
     exteriorGroup.add(post);
   }
 
-  // Iconic Dorsal Buran Space-Shuttle Mounting Hardpoints on upper fuselage spine!
-  for (const bz of [5.5, -2.5]) {
-    for (const bx of [-1.05, 1.05]) {
-      const mount = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.65, 1.35), matBelly);
-      mount.position.set(bx, fY + fR + 0.18, bz);
-      exteriorGroup.add(mount);
+  // Signature Antonov Airlines Blue & Sunflower Yellow Flowing Cheatlines + Buran Orbiter Dorsal Hardpoints!
+  for (const sx of [-1, 1]) {
+    const bLine = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.54, 32.0), matBlue);
+    bLine.position.set(sx * (fR + 0.01), fY + 0.16, 0.2); exteriorGroup.add(bLine);
+    const yLine = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.24, 32.0), matYellow);
+    yLine.position.set(sx * (fR + 0.015), fY - 0.22, 0.2); exteriorGroup.add(yLine);
+    // Lofted colossal 14-wheel main landing gear sponsons!
+    const sponson = pm._makeLoftedFuselage([
+      [  6.80, fY - 1.95, 0.18, 0.24, 0.24, 0.22],
+      [  3.60, fY - 2.02, 1.18, 0.92, 0.84, 0.24],
+      [ -9.80, fY - 2.02, 1.18, 0.92, 0.84, 0.24],
+      [-13.40, fY - 1.92, 0.18, 0.24, 0.24, 0.20]
+    ], 16, matBelly);
+    sponson.position.x = sx * 2.86;
+    exteriorGroup.add(sponson);
+  }
+  // Iconic Dorsal Buran Space-Shuttle Mounting Hardpoints
+  for (const bz of [5.8, -2.6]) {
+    for (const bx of [-1.18, 1.18]) {
+      const mount = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 1.55), matTi);
+      mount.position.set(bx, fY + 3.25, bz); exteriorGroup.add(mount);
+      const pin = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.36, 10), matChrome);
+      pin.position.set(bx, fY + 3.68, bz); exteriorGroup.add(pin);
     }
   }
 
-  // Tapered aft tailcone
-  const aftCone = new THREE.Mesh(new THREE.CylinderGeometry(fR, 1.05, 14.0, 18), matBody);
-  aftCone.rotation.x = Math.PI * 0.5 - 0.08;
-  aftCone.position.set(0, fY + 0.72, -21.2);
-  exteriorGroup.add(aftCone);
-
-  // Cavernous Illuminated Internal Cargo Hold Deck (sized for ANY truck or MBT!)
-  const cargoDeck = new THREE.Mesh(new THREE.BoxGeometry(4.6, 0.24, 24.0), matDeck);
-  cargoDeck.position.set(0, sp.cargoDeckY || 1.75, 2.5);
-  exteriorGroup.add(cargoDeck);
-  for (const rx of [-1.85, 1.85]) {
-    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 23.0), matRail);
-    rail.position.set(rx, (sp.cargoDeckY || 1.75) + 0.14, 2.5);
-    exteriorGroup.add(rail);
-  }
-  const cargoBayShell = new THREE.Mesh(new THREE.CylinderGeometry(fR - 0.18, fR - 0.18, 22.0, 16, 1, true), matCabin);
-  cargoBayShell.rotation.x = Math.PI * 0.5;
-  cargoBayShell.position.set(0, fY, 3.0);
-  exteriorGroup.add(cargoBayShell);
-
-  // ANIMATED HINGED UPWARD-OPENING NOSE VISOR + DEPLOYING NOSE CARGO RAMP (Iconic IRL An-225!)
+  // 2. WORKING UPWARD-HINGED SCULPTED NOSE VISOR + DEPLOYING NOSE CARGO RAMP (Loads tanks & trucks!)
   const noseVisorPivot = new THREE.Group();
-  noseVisorPivot.position.set(0, fY + 1.45, 15.6); // hinges upward right below the flight deck!
-  const visorCone = new THREE.Mesh(new THREE.CylinderGeometry(1.45, fR, 6.2, 18), matBody);
-  visorCone.rotation.x = Math.PI * 0.5;
-  visorCone.position.set(0, -1.55, 3.1);
-  noseVisorPivot.add(visorCone);
-  const visorRadome = new THREE.Mesh(new THREE.SphereGeometry(1.45, 14, 12), matBody);
-  visorRadome.scale.set(1.0, 0.94, 1.55);
-  visorRadome.position.set(0, -1.62, 6.0);
+  noseVisorPivot.position.set(0, fY + 2.35, 16.05);
+  const visorHull = pm._makeLoftedFuselage([
+    [ 8.20, -2.62, 0.16, 0.18, 0.18, 0.0],
+    [ 6.95, -2.55, 1.38, 1.18, 1.15, 0.0],
+    [ 4.45, -2.38, 2.38, 2.08, 2.08, 0.0],
+    [ 1.45, -2.22, 2.78, 2.52, 2.56, 0.0],
+    [ 0.00, -2.18, 2.82, 2.60, 2.64, 0.0]
+  ], 22, matBody);
+  noseVisorPivot.add(visorHull);
+  const visorRadome = new THREE.Mesh(new THREE.SphereGeometry(1.18, 14, 12), matDark);
+  visorRadome.scale.set(1.0, 0.86, 1.35);
+  visorRadome.position.set(0, -2.58, 7.65);
   noseVisorPivot.add(visorRadome);
-  const visorStripeB = new THREE.Mesh(new THREE.CylinderGeometry(1.65, fR + 0.04, 1.4, 16, 1, true), matBlue);
-  visorStripeB.rotation.x = Math.PI * 0.5;
-  visorStripeB.position.set(0, -1.55, 1.4);
-  noseVisorPivot.add(visorStripeB);
+  for (const sx of [-1, 1]) {
+    const vb = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.50, 5.2), matBlue);
+    vb.position.set(sx * 2.58, -2.20, 2.4); noseVisorPivot.add(vb);
+    const vy = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.22, 5.0), matYellow);
+    vy.position.set(sx * 2.59, -2.56, 2.4); noseVisorPivot.add(vy);
+  }
   exteriorGroup.add(noseVisorPivot);
 
-  const cargoRampPivot = new THREE.Group();
-  cargoRampPivot.position.set(0, sp.cargoDeckY || 1.75, 14.5);
-  const noseRamp = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.24, 6.4), matBelly);
-  noseRamp.position.set(0, 0.10, 3.2);
-  noseRamp.rotation.x = 0.0;
-  cargoRampPivot.add(noseRamp);
-  for (const sx of [-2.05, 2.05]) {
-    const rRail = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.38, 6.0), matRail);
-    rRail.position.set(sx, 0.30, 3.15);
-    cargoRampPivot.add(rRail);
+  const cargoDeck = new THREE.Mesh(new THREE.BoxGeometry(4.85, 0.22, 24.5), matDeck);
+  cargoDeck.position.set(0, fY - 2.22, 2.0); exteriorGroup.add(cargoDeck);
+  for (const rx of [-2.05, 2.05]) {
+    const rail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.08, 24.0), matRail);
+    rail.position.set(rx, fY - 2.08, 2.0); exteriorGroup.add(rail);
   }
-  cargoRampPivot.visible = false; // stowed cleanly inside closed visor, deploys smoothly when visor opens!
+  const cargoRampPivot = new THREE.Group();
+  cargoRampPivot.position.set(0, fY - 2.18, 15.95);
+  const rampPlate = new THREE.Mesh(new THREE.BoxGeometry(4.65, 0.22, 6.2), matDeck);
+  rampPlate.position.set(0, 0, 3.1); cargoRampPivot.add(rampPlate);
+  for (const rx of [-2.15, 2.15]) {
+    const rRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 6.0), matRail);
+    rRail.position.set(rx, 0.16, 3.1); cargoRampPivot.add(rRail);
+  }
   exteriorGroup.add(cargoRampPivot);
 
-  // Massive Twin Main Landing Gear Sponson Fairings
-  for (const sx of [-1, 1]) {
-    const spon = new THREE.Mesh(new THREE.BoxGeometry(1.55, 1.65, 14.8), matBelly);
-    spon.position.set(sx * (fR + 0.35), fY - 1.55, -0.8);
-    exteriorGroup.add(spon);
-  }
+  // 3. COLOSSAL HIGH-MOUNTED ANHEDRAL EXTRUDED WINGS + 6x LOFTED LOTAREV D-18T TURBOFANS!
+  const addD18TPod = (x, y, z) => {
+    const nGrp = new THREE.Group();
+    nGrp.position.set(x, y, z);
+    const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.38, 1.55, 3.85), matBodyAlt);
+    pylon.position.set(0, 1.15, -0.55); nGrp.add(pylon);
+    const nac = pm._makeLoftedFuselage([
+      [ 2.55, 0, 0.96, 0.96, 0.96, 0.0],
+      [ 1.45, 0, 1.16, 1.16, 1.16, 0.0],
+      [-0.85, 0, 1.12, 1.12, 1.12, 0.0],
+      [-2.65, 0, 0.82, 0.82, 0.82, 0.0]
+    ], 18, matBodyAlt);
+    nac.userData.thermalHot = true; nGrp.add(nac);
+    const lip = new THREE.Mesh(new THREE.TorusGeometry(0.94, 0.11, 8, 20), matChrome);
+    lip.position.z = 2.52; nGrp.add(lip);
+    // Spinning high-bypass D-18T fan stage!
+    const fanGrp = new THREE.Group();
+    fanGrp.position.z = 2.10;
+    const spin = new THREE.Mesh(new THREE.ConeGeometry(0.30, 0.65, 12), matChrome);
+    spin.rotation.x = Math.PI * 0.5; spin.position.z = 0.22; fanGrp.add(spin);
+    for (let b = 0; b < 14; b++) {
+      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.88, 0.035), matTi);
+      const a = (b / 14) * Math.PI * 2;
+      bl.position.set(Math.cos(a) * 0.46, Math.sin(a) * 0.46, 0);
+      bl.rotation.z = a; bl.rotation.y = 0.34; fanGrp.add(bl);
+    }
+    nGrp.add(fanGrp);
+    props.push(fanGrp);
+    const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.66, 0.54, 1.15, 14), matTi);
+    exh.rotation.x = Math.PI * 0.5; exh.position.z = -3.05; exh.userData.thermalHot = true; nGrp.add(exh);
+    const glow = new THREE.Mesh(
+      new THREE.ConeGeometry(0.56, 2.6, 10),
+      new THREE.MeshBasicMaterial({ color: 0xffa03b, transparent: true, opacity: 0.0, blending: THREE.AdditiveBlending, depthWrite: false })
+    );
+    glow.rotation.x = -Math.PI * 0.5; glow.position.z = -4.65; glow.userData.isAfterburner = true; nGrp.add(glow);
+    afterburners.push(glow);
+    return nGrp;
+  };
 
-  // 2. MASSIVE ANHEDRAL SWEPT HIGH WINGS + 6x LOTAREV D-18T HIGH-BYPASS TURBOFANS!
-  for (const sx of [-1, 1]) {
+  for (const s of [-1, 1]) {
     const wGrp = new THREE.Group();
-    const wArr = sx > 0 ? wingMeshesL : wingMeshesR;
+    const wPivot = new THREE.Group();
+    wPivot.position.set(s * 2.10, fY + 2.62, 4.10);
+    wPivot.rotation.z = -s * 0.060; // Signature Antonov anhedral wing droop!
+    const wing = pm._makeExtrudedWing(8.85, 2.85, 34.5, 12.2, 0.72, matBody);
+    wing.scale.x = s;
+    wPivot.add(wing);
 
-    const wIn = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.68, 6.8), matBody);
-    wIn.position.set(sx * 8.4, fY + 2.05, 2.2);
-    wIn.rotation.set(0, -sx * 0.34, -sx * 0.055);
-    wGrp.add(wIn);
-
-    const wOut = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.42, 4.0), matBody);
-    wOut.position.set(sx * 20.2, fY + 1.25, -2.6);
-    wOut.rotation.set(0, -sx * 0.38, -sx * 0.065);
-    wGrp.add(wOut);
-
-    const slat = new THREE.Mesh(new THREE.BoxGeometry(24.5, 0.22, 0.45), matChrome);
-    slat.position.set(sx * 14.5, fY + 1.68, 2.4);
-    slat.rotation.set(0, -sx * 0.36, -sx * 0.06);
-    wGrp.add(slat);
-
-    // Articulated aileron
-    const ail = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.18, 0.95), matBelly);
-    ail.position.set(sx * 21.5, fY + 1.15, -5.0);
-    ail.rotation.y = -sx * 0.38;
-    wGrp.add(ail);
-    ailerons.push({ mesh: ail, side: sx });
-
-    const nLight = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), sx > 0 ? matRedL : matGrnL);
-    nLight.position.set(sx * 26.8, fY + 0.85, -4.6);
-    navLightsGroup.add(nLight);
-
-    // 3x HUGE LOTAREV D-18T TURBOFANS PER WING (6 TOTAL — SIGNATURE AN-225!)
-    for (const eng of [
-      { ex: 6.8,  ey: fY + 0.40, ez: 4.5 },
-      { ex: 11.8, ey: fY + 0.05, ez: 2.5 },
-      { ex: 16.8, ey: fY - 0.32, ez: 0.5 }
-    ]) {
-      const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.42, 1.45, 3.0), matBelly);
-      pylon.position.set(sx * eng.ex, eng.ey + 1.05, eng.ez - 0.35);
-      wGrp.add(pylon);
-
-      const nac = new THREE.Mesh(new THREE.CylinderGeometry(1.02, 0.92, 5.2, 14), matBody);
-      nac.rotation.x = Math.PI * 0.5;
-      nac.position.set(sx * eng.ex, eng.ey, eng.ez);
-      wGrp.add(nac);
-
-      const nacStripe = new THREE.Mesh(new THREE.CylinderGeometry(1.04, 1.01, 0.85, 14), matBlue);
-      nacStripe.rotation.x = Math.PI * 0.5;
-      nacStripe.position.set(sx * eng.ex, eng.ey, eng.ez + 0.6);
-      wGrp.add(nacStripe);
-
-      const lip = new THREE.Mesh(new THREE.TorusGeometry(1.01, 0.14, 8, 16), matChrome);
-      lip.position.set(sx * eng.ex, eng.ey, eng.ez + 2.58);
-      wGrp.add(lip);
-
-      const fan = new THREE.Mesh(new THREE.CylinderGeometry(0.88, 0.88, 0.16, 12), matTi);
-      fan.rotation.x = Math.PI * 0.5;
-      fan.position.set(sx * eng.ex, eng.ey, eng.ez + 2.2);
-      wGrp.add(fan);
-      props.push(fan);
-
-      const noz = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.56, 1.2, 12), matDark);
-      noz.rotation.x = Math.PI * 0.5;
-      noz.position.set(sx * eng.ex, eng.ey, eng.ez - 2.95);
-      wGrp.add(noz);
+    // 5 underwing flap-track canoe fairings per wing
+    for (const [fx, fz] of [[6.2, -4.4], [11.8, -6.2], [17.4, -8.2], [23.0, -10.2], [28.4, -12.0]]) {
+      const canoe = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.25, 3.2, 8), matBodyAlt);
+      canoe.rotation.x = Math.PI * 0.5; canoe.position.set(s * fx, -0.36, fz); wPivot.add(canoe);
     }
 
+    // Animated outer ailerons + inboard flaps
+    const ailPiv = new THREE.Group();
+    ailPiv.position.set(s * 27.2, 0.20, -11.4);
+    ailPiv.rotation.y = s * 0.34;
+    const ailMesh = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.20, 1.15), matBodyAlt);
+    ailMesh.position.z = -0.58; ailPiv.add(ailMesh);
+    wPivot.add(ailPiv);
+    ailerons.push({ mesh: ailPiv, side: s });
+
+    const flapPiv = new THREE.Group();
+    flapPiv.position.set(s * 13.5, 0.16, -6.8);
+    flapPiv.rotation.y = s * 0.32;
+    const flapMesh = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.22, 1.45), matBelly);
+    flapMesh.position.z = -0.72; flapPiv.add(flapMesh);
+    wPivot.add(flapPiv);
+    airbrakes.push({ mesh: flapPiv, axis: "x", openAngle: -0.68 });
+
+    // 3x Lotarev D-18T High-Bypass Turbofans per wing (6 engines total!)
+    wPivot.add(addD18TPod(s * 8.4,  -1.85,  1.85));
+    wPivot.add(addD18TPod(s * 15.8, -1.78, -0.95));
+    wPivot.add(addD18TPod(s * 23.2, -1.70, -3.75));
+
+    wGrp.add(wPivot);
     exteriorGroup.add(wGrp);
-    wArr.push(wGrp);
+    if (s > 0) wingMeshesL.push(wGrp); else wingMeshesR.push(wGrp);
   }
 
-  // 3. ICONIC TWIN-BOOM H-TAIL (Wide horizontal stabilizer + HUGE twin vertical fins at tips!)
+  // 4. ICONIC TWIN-BOOM H-TAIL (Wide Extruded Stabilizer + Twin Swept Extruded Endplate Fins!)
   const tailGrp = new THREE.Group();
-  for (const sx of [-1, 1]) {
-    const hStab = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.42, 3.6), matBody);
-    hStab.position.set(sx * 5.1, fY + 2.35, -24.2);
-    hStab.rotation.y = -sx * 0.22;
+  for (const s of [-1, 1]) {
+    const hStab = pm._makeExtrudedWing(4.45, 2.85, 13.4, 3.85, 0.38, matBody);
+    hStab.scale.x = s;
+    hStab.position.set(0, fY + 2.35, -23.6);
     tailGrp.add(hStab);
 
-    const elev = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.18, 0.92), matBelly);
-    elev.position.set(sx * 4.8, fY + 2.32, -26.2);
-    elev.rotation.y = -sx * 0.22;
-    tailGrp.add(elev);
-    elevators.push(elev);
+    const elevPiv = new THREE.Group();
+    elevPiv.position.set(s * 6.5, fY + 2.52, -26.8);
+    elevPiv.rotation.y = s * 0.26;
+    const elevMesh = new THREE.Mesh(new THREE.BoxGeometry(10.5, 0.18, 1.02), matBodyAlt);
+    elevMesh.position.z = -0.52; elevPiv.add(elevMesh);
+    tailGrp.add(elevPiv);
+    elevators.push({ mesh: elevPiv, isCanard: false });
 
-    // Massive Twin Vertical Stabilizers at Stabilizer Tips (the unmistakable An-225 silhouette!)
-    const finX = sx * 9.8;
-    const vFin = new THREE.Mesh(new THREE.BoxGeometry(0.56, 8.2, 5.0), matBody);
-    vFin.position.set(finX, fY + 5.3, -25.4);
-    vFin.rotation.x = -0.38;
-    tailGrp.add(vFin);
+    // Twin Huge Swept Endplate Vertical Fins with Ukrainian Blue/Yellow Flashes!
+    const endFin = pm._makeExtrudedTailFin(5.65, 2.75, 9.45, 3.85, 0.44, matBody);
+    endFin.position.set(s * 13.25, fY + 0.85, -26.8);
+    tailGrp.add(endFin);
+    const finB = new THREE.Mesh(new THREE.BoxGeometry(0.48, 1.55, 3.6), matBlue);
+    finB.position.set(s * 13.25, fY + 7.25, -29.2); tailGrp.add(finB);
+    const finY = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.72, 3.5), matYellow);
+    finY.position.set(s * 13.25, fY + 6.12, -28.9); tailGrp.add(finY);
 
-    // Ukrainian Blue & Yellow Stripes on both twin tails!
-    const tBlue = new THREE.Mesh(new THREE.BoxGeometry(0.60, 1.15, 4.6), matBlue);
-    tBlue.position.set(finX, fY + 6.9, -26.0);
-    tBlue.rotation.x = -0.38;
-    tailGrp.add(tBlue);
-    const tYel = new THREE.Mesh(new THREE.BoxGeometry(0.60, 0.85, 4.6), matYellow);
-    tYel.position.set(finX, fY + 5.9, -25.6);
-    tYel.rotation.x = -0.38;
-    tailGrp.add(tYel);
-
-    const rud = new THREE.Mesh(new THREE.BoxGeometry(0.34, 6.8, 1.45), matBelly);
-    rud.position.set(finX, fY + 5.2, -28.1);
-    rud.rotation.x = -0.38;
-    tailGrp.add(rud);
-    rudders.push(rud);
+    // Animated Twin Rudders
+    const rudPiv = new THREE.Group();
+    rudPiv.position.set(s * 13.25, fY + 5.25, -30.7);
+    rudPiv.rotation.x = -0.38;
+    const rudMesh = new THREE.Mesh(new THREE.BoxGeometry(0.28, 7.6, 1.18), matBodyAlt);
+    rudMesh.position.z = -0.58; rudPiv.add(rudMesh);
+    tailGrp.add(rudPiv);
+    rudders.push(rudPiv);
   }
-  const tailStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.28, 8, 8), matWhtL);
-  tailStrobe.position.set(0, fY + 2.8, -26.8);
-  navLightsGroup.add(tailStrobe);
-
   exteriorGroup.add(tailGrp);
   tailMeshes.push(tailGrp);
 
-  // 4. ICONIC 14-WHEEL TWIN-ROW MAIN GEAR BOGIES + TWIN-STRUT NOSE GEAR!
-  const addMultiBogie = (gx, gz, rows, role) => {
-    const legGrp = new THREE.Group();
-    for (let r = 0; r < rows; r++) {
-      const wz = gz + (r - (rows - 1) * 0.5) * 1.65;
-      const strut = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 2.2, 8), matChrome);
-      strut.position.set(gx, 1.45, wz);
-      legGrp.add(strut);
-      for (const wx of [-0.46, 0.46]) {
-        const wheel = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.40, 12), matTire);
-        wheel.rotation.z = Math.PI * 0.5;
-        wheel.position.set(gx + wx, 0.62, wz);
-        legGrp.add(wheel);
-      }
+  // 5. 14-WHEEL TWIN-ROW MAIN GEAR BOGIES + TWIN NOSE GEAR STRUTS!
+  const addMriyaGear = (x, yTop, z, h, wR, role) => {
+    const g = new THREE.Group();
+    g.position.set(x, yTop, z);
+    const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, h * 0.56, 8), matTi);
+    upper.position.y = -h * 0.28; g.add(upper);
+    const lowerGrp = new THREE.Group();
+    const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, h * 0.50, 8), matChrome);
+    piston.position.y = -h * 0.72; lowerGrp.add(piston);
+    for (const ox of [-0.36, 0.36]) {
+      const wh = new THREE.Mesh(new THREE.CylinderGeometry(wR, wR, 0.34, 14), matTire);
+      wh.rotation.z = Math.PI * 0.5; wh.position.set(ox, -h, 0); lowerGrp.add(wh);
+      const hub = new THREE.Mesh(new THREE.CylinderGeometry(wR * 0.48, wR * 0.48, 0.38, 8), matChrome);
+      hub.rotation.z = Math.PI * 0.5; hub.position.set(ox, -h, 0); lowerGrp.add(hub);
     }
-    gearGroup.add(legGrp);
-    gearLegs.push({ lowerGrp: legGrp, role, baseY: 0, travel: 0.55 });
+    g.add(lowerGrp);
+    gearGroup.add(g);
+    gearLegs.push({ lowerGrp, role, travel: Math.min(0.45, h * 0.22) });
   };
-  addMultiBogie(-1.05, 13.8, 1, "nose");
-  addMultiBogie( 1.05, 13.8, 1, "nose");
-  addMultiBogie(-3.45, -1.0, 5, "left");
-  addMultiBogie( 3.45, -1.0, 5, "right");
+  for (const nx of [-1.15, 1.15]) addMriyaGear(nx, fY - 2.35, 14.2, 2.25, 0.48, "nose");
+  for (const sx of [-1, 1]) {
+    for (let r = 0; r < 7; r++) {
+      addMriyaGear(sx * 3.15, fY - 2.30, 3.2 - r * 1.95, 2.30, 0.56, sx > 0 ? "left" : "right");
+    }
+  }
 
-  // 5. REALISTIC 6-ENGINE ANTONOV An-225 MRIYA UPPER-DECK FLIGHT DECK!
-  const cockpitEye = { x: 0.68, y: fY + 2.02, z: 17.15 };
+  // 6. AVIATION NAV LIGHTS + BEACON + LANDING LIGHTS
+  const lRed = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), matRedL);
+  lRed.position.set(36.5, fY + 0.65, -8.2); navLightsGroup.add(lRed);
+  const lGrn = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), matGrnL);
+  lGrn.position.set(-36.5, fY + 0.65, -8.2); navLightsGroup.add(lGrn);
+  const lTail = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 8), matWhtL);
+  lTail.position.set(0, fY + 2.8, -28.8); navLightsGroup.add(lTail);
+  const lBeacon = new THREE.Mesh(new THREE.SphereGeometry(0.30, 8, 8), matRedL);
+  lBeacon.position.set(0, fY + 3.65, 9.2); navLightsGroup.add(lBeacon);
+  const lNose = new THREE.Mesh(new THREE.SphereGeometry(0.34, 8, 8), matWhtL);
+  lNose.position.set(0, fY - 2.2, 16.5); navLightsGroup.add(lNose);
+  navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
+
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Colossal Wing Spar, 6x D-18T Cores, Fuel Cells & Cargo Keel!)
+  const mXFrame = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42 });
+  const mXFuel  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.55, transparent: true, opacity: 0.80 });
+  const mXEng   = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.65 });
+  const keelX = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.30, 42.0), mXFrame);
+  keelX.position.set(0, fY - 2.30, -2.0); internalGroup.add(keelX);
+  const wingBoxX = new THREE.Mesh(new THREE.BoxGeometry(36.0, 0.58, 4.4), mXFuel);
+  wingBoxX.position.set(0, fY + 2.60, 2.2); internalGroup.add(wingBoxX);
+  for (const s of [-1, 1]) {
+    for (const [ex, ez] of [[10.5, 5.9], [17.9, 3.1], [25.3, 0.3]]) {
+      const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 4.4, 12), mXEng);
+      ec.rotation.x = Math.PI * 0.5; ec.position.set(s * ex, fY + 0.75, ez); internalGroup.add(ec);
+    }
+  }
+
+  // 8. 6-ENGINE ANTONOV TURQUOISE-SLATE UPPER FLIGHT DECK!
   const ckGrp = new THREE.Group();
-  const matAntPanel = new THREE.MeshLambertMaterial({ color: 0x356b73 });
-  const matGlare = new THREE.MeshLambertMaterial({ color: 0x14181d });
+  const cY = fY + 2.08, cZ = 17.55;
+  const matTurq = new THREE.MeshLambertMaterial({ color: 0x2c6876 });
+  const matSeat = new THREE.MeshLambertMaterial({ color: 0x1c232a });
+  const matPilot = new THREE.MeshLambertMaterial({ color: 0x1d3557 });
+  const ckFloor = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.10, 2.85), matSeat);
+  ckFloor.position.set(0, cY - 0.42, cZ + 0.35); ckGrp.add(ckFloor);
+  const dash = new THREE.Mesh(new THREE.BoxGeometry(2.82, 0.58, 0.54), matTurq);
+  dash.position.set(0, cY + 0.14, cZ + 1.25); ckGrp.add(dash);
+  const glare = new THREE.Mesh(new THREE.BoxGeometry(2.90, 0.07, 0.64), matDark);
+  glare.position.set(0, cY + 0.46, cZ + 1.22); ckGrp.add(glare);
 
-  const mainDash = new THREE.Mesh(new THREE.BoxGeometry(2.95, 0.68, 0.65), matAntPanel);
-  mainDash.position.set(0, fY + 1.48, 18.25);
-  ckGrp.add(mainDash);
-  const glareShield = new THREE.Mesh(new THREE.BoxGeometry(3.05, 0.12, 0.74), matGlare);
-  glareShield.position.set(0, fY + 1.85, 18.22);
-  ckGrp.add(glareShield);
-  const centerPed = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.56, 1.15), matAntPanel);
-  centerPed.position.set(0, fY + 1.12, 17.65);
-  ckGrp.add(centerPed);
+  for (const sx of [0.68, -0.68]) {
+    const sb = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.12, 0.48), matSeat);
+    sb.position.set(sx, cY - 0.28, cZ); ckGrp.add(sb);
+    const bk = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.72, 0.10), matSeat);
+    bk.position.set(sx, cY + 0.10, cZ - 0.24); ckGrp.add(bk);
+    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.42, 0.22), matPilot);
+    torso.position.set(sx, cY + 0.04, cZ + 0.02); ckGrp.add(torso);
+    const helm = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), matDark);
+    helm.position.set(sx, cY + 0.40, cZ + 0.03); ckGrp.add(helm);
+    pilotBodyMeshes.push(torso, helm);
+  }
 
-  // Iconic 6-Lever An-225 Throttle Quadrant (ENG 1–6!)
+  const stickPivot = new THREE.Group();
+  stickPivot.position.set(0.68, cY - 0.34, cZ + 0.58);
+  const col = new THREE.Mesh(new THREE.CylinderGeometry(0.030, 0.034, 0.60, 8), matDark);
+  col.position.y = 0.30; stickPivot.add(col);
+  const yoke = new THREE.Mesh(new THREE.TorusGeometry(0.17, 0.024, 6, 14, Math.PI * 1.25), matDark);
+  yoke.position.set(0, 0.60, 0); yoke.rotation.z = -Math.PI * 0.125; stickPivot.add(yoke);
+  ckGrp.add(stickPivot);
+
   const throttleLever = new THREE.Group();
-  throttleLever.position.set(0, fY + 1.42, 17.80);
-  for (let ei = 0; ei < 6; ei++) {
-    const lx = -0.25 + ei * 0.10;
-    const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.011, 0.24, 6), matChrome);
-    stem.position.set(lx, 0.12, 0);
-    throttleLever.add(stem);
-    const knob = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.036, 0.050), matDark);
-    knob.position.set(lx, 0.24, 0);
-    throttleLever.add(knob);
+  throttleLever.position.set(0.0, cY - 0.06, cZ + 0.68);
+  for (let e = 0; e < 6; e++) {
+    const lx = -0.20 + e * 0.08;
+    const arm = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.22, 0.026), matChrome);
+    arm.position.set(lx, 0.11, 0); throttleLever.add(arm);
+    const knob = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.055, 8), matDark);
+    knob.rotation.z = Math.PI * 0.5; knob.position.set(lx, 0.23, 0); throttleLever.add(knob);
   }
   ckGrp.add(throttleLever);
 
-  // Pilot Control Yoke
-  const stickPivot = new THREE.Group();
-  stickPivot.position.set(0.68, fY + 1.32, 17.72);
-  const yokeCol = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.030, 0.38, 8), matDark);
-  yokeCol.position.y = 0.18; stickPivot.add(yokeCol);
-  const yokeBar = new THREE.Mesh(new THREE.TorusGeometry(0.16, 0.022, 6, 12, Math.PI * 1.25), matDark);
-  yokeBar.position.set(0, 0.34, -0.02); yokeBar.rotation.z = Math.PI * 0.875; stickPivot.add(yokeBar);
-  ckGrp.add(stickPivot);
-
-  const overhead = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.14, 0.82), matAntPanel);
-  overhead.position.set(0, fY + 2.65, 17.75);
-  overhead.rotation.x = 0.32;
-  ckGrp.add(overhead);
-
-  // LIVE 512x192 ANTONOV An-225 6-ENGINE FLIGHT INSTRUMENT CANVAS!
   const dashCv = document.createElement("canvas");
   dashCv.width = 512; dashCv.height = 192;
-  const dCtx = dashCv.getContext("2d");
+  const dashCtx = dashCv.getContext("2d");
   const dashTex = new THREE.CanvasTexture(dashCv);
-  dashTex.generateMipmaps = false; dashTex.minFilter = THREE.LinearFilter;
-  const dashPlane = new THREE.Mesh(new THREE.PlaneGeometry(2.82, 0.58), new THREE.MeshBasicMaterial({ map: dashTex }));
-  dashPlane.position.set(0, fY + 1.54, 17.90);
-  dashPlane.rotation.y = Math.PI;
-  ckGrp.add(dashPlane);
+  const dashScr = new THREE.Mesh(new THREE.PlaneGeometry(2.65, 0.48), new THREE.MeshBasicMaterial({ map: dashTex }));
+  dashScr.position.set(0, cY + 0.16, cZ + 0.96); dashScr.rotation.y = Math.PI;
+  ckGrp.add(dashScr);
 
   const drawAn225Dash = (p) => {
-    const ctx = dCtx;
-    ctx.fillStyle = "#24545c"; ctx.fillRect(0, 0, 512, 192);
-    ctx.strokeStyle = "#0e1a1e"; ctx.lineWidth = 4; ctx.strokeRect(2, 2, 508, 188);
-
-    const drawDial = (cx, cy, r, frac, lbl, val, col = "#ffd700") => {
-      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
-      ctx.fillStyle = "#090d10"; ctx.fill();
-      ctx.strokeStyle = "#54767d"; ctx.lineWidth = 2.4; ctx.stroke();
-      const a = Math.PI * 0.75 + Math.max(0, Math.min(1, frac)) * Math.PI * 1.5;
-      ctx.beginPath(); ctx.moveTo(cx, cy);
-      ctx.lineTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6));
-      ctx.strokeStyle = col; ctx.lineWidth = 2.6; ctx.stroke();
-      ctx.fillStyle = "#f2f7fa"; ctx.font = "bold 11px monospace"; ctx.textAlign = "center";
-      ctx.fillText(val, cx, cy + 16);
-      ctx.fillStyle = "#9ad8e0"; ctx.font = "bold 8px monospace";
-      ctx.fillText(lbl, cx, cy - r + 14);
+    const ctx = dashCtx;
+    ctx.fillStyle = "#225866"; ctx.fillRect(0, 0, 512, 192);
+    const dial = (cx, cy, r, lbl, val, frac, col) => {
+      ctx.fillStyle = "#0a1014"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#8aa8b6"; ctx.lineWidth = 2.2; ctx.stroke();
+      const a = -Math.PI * 1.2 + Math.max(0, Math.min(1, frac)) * Math.PI * 1.4;
+      ctx.strokeStyle = col; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6)); ctx.stroke();
+      ctx.fillStyle = "#e2f1f5"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
+      ctx.fillText(lbl, cx, cy - r + 13); ctx.fillStyle = col; ctx.fillText(val, cx, cy + r - 6);
     };
-
-    const spdKmh = Math.round(p.speedKmh || 0);
-    const altM = Math.round(Math.max(0, p.agl || 0));
-    const thr = Math.max(0, Math.min(1, p.throttle || 0));
-    const fuelPct = Math.round(((p.fuel || 0) / Math.max(1, p.fuelCapacity || 48000)) * 100);
-
-    // Artificial Horizon (ADI)
-    const ax = 122, ay = 86, ar = 42;
-    ctx.save();
-    ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2); ctx.clip();
-    ctx.translate(ax, ay);
-    ctx.rotate(-(p.roll || 0));
-    const pOff = Math.max(-30, Math.min(30, (p.pitch || 0) * 55));
-    ctx.fillStyle = "#0057b7"; ctx.fillRect(-58, -58 + pOff, 116, 58);
-    ctx.fillStyle = "#704220"; ctx.fillRect(-58, pOff, 116, 58);
-    ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2;
-    ctx.beginPath(); ctx.moveTo(-46, pOff); ctx.lineTo(46, pOff); ctx.stroke();
+    dial(52, 72, 36, "IAS", `${Math.round(p.speedKmh || 0)}`, (p.speedKmh || 0) / 850, "#38bdf8");
+    ctx.save(); ctx.beginPath(); ctx.arc(138, 72, 42, 0, Math.PI * 2); ctx.clip();
+    ctx.translate(138, 72); ctx.rotate(-(p.roll || 0));
+    const py = Math.max(-34, Math.min(34, -(p.pitch || 0) * 58));
+    ctx.fillStyle = "#1d70a2"; ctx.fillRect(-52, -52 + py, 104, 52);
+    ctx.fillStyle = "#6e4726"; ctx.fillRect(-52, py, 104, 52);
+    ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-48, py); ctx.lineTo(48, py); ctx.stroke();
     ctx.restore();
-    ctx.beginPath(); ctx.arc(ax, ay, ar, 0, Math.PI * 2);
-    ctx.strokeStyle = "#10181b"; ctx.lineWidth = 4; ctx.stroke();
-    ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2.5;
-    ctx.beginPath(); ctx.moveTo(ax - 18, ay); ctx.lineTo(ax - 5, ay); ctx.lineTo(ax, ay + 5); ctx.lineTo(ax + 5, ay); ctx.lineTo(ax + 18, ay); ctx.stroke();
+    ctx.strokeStyle = "#9fb8c2"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(138, 72, 42, 0, Math.PI * 2); ctx.stroke();
+    dial(222, 72, 36, "ALT", `${Math.round(Math.max(0, p.agl || 0))}m`, Math.min(1, (p.agl || 0) / 1000), "#facc15");
 
-    drawDial(48, 60, 32, spdKmh / 900, "IAS KM/H", String(spdKmh));
-    drawDial(48, 138, 30, fuelPct / 100, "FUEL %", `${fuelPct}%`, fuelPct < 20 ? "#ff3b30" : "#2de08b");
-    drawDial(196, 60, 32, (altM % 1000) / 1000, "ALT M", String(altM));
-    drawDial(196, 138, 30, 0.5 + Math.max(-0.5, Math.min(0.5, (p.vy || 0) / 40)), "VSI", `${Math.round(p.vy || 0)}`);
-
-    // Center 6-ENGINE LOTAREV D-18T N1% BANK (ENG 1–6!)
-    ctx.fillStyle = "#080f12"; ctx.fillRect(238, 16, 158, 160);
-    ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 1.8; ctx.strokeRect(238, 16, 158, 160);
-    ctx.fillStyle = "#ffd700"; ctx.font = "bold 9.5px monospace"; ctx.textAlign = "center";
-    ctx.fillText("AN-225 D-18T N1% (1-6)", 317, 30);
+    // 6x Lotarev D-18T N1 Engine Bars!
     for (let e = 0; e < 6; e++) {
-      const bx = 247 + e * 24;
-      const n1 = Math.round(22 + thr * 78);
-      ctx.fillStyle = "#172429"; ctx.fillRect(bx, 40, 16, 94);
-      ctx.fillStyle = n1 > 92 ? "#ff4d4d" : "#00e5ff";
+      const bx = 272 + e * 21;
+      const n1 = Math.round(26 + (p.throttle || 0) * 74);
+      ctx.fillStyle = "#081014"; ctx.fillRect(bx, 38, 16, 94);
+      ctx.fillStyle = n1 > 92 ? "#fb923c" : "#2de08b";
       const bh = Math.round((n1 / 100) * 94);
-      ctx.fillRect(bx, 40 + (94 - bh), 16, bh);
-      ctx.fillStyle = "#e8f4f8"; ctx.font = "bold 8.5px monospace";
-      ctx.fillText(`${e + 1}`, bx + 8, 148);
-      ctx.fillText(`${n1}`, bx + 8, 162);
+      ctx.fillRect(bx, 38 + (94 - bh), 16, bh);
+      ctx.fillStyle = "#e2f0ea"; ctx.font = "bold 8.5px monospace"; ctx.textAlign = "center";
+      ctx.fillText(`E${e + 1}`, bx + 8, 146);
     }
-
-    // Right Annunciator Panel: UR-82060 Nose Visor, Gear & Airlift Status
     ctx.fillStyle = "#080f12"; ctx.fillRect(404, 16, 98, 160);
     ctx.strokeStyle = "#4d7882"; ctx.lineWidth = 1.8; ctx.strokeRect(404, 16, 98, 160);
     ctx.fillStyle = "#ffd700"; ctx.font = "bold 9.5px monospace"; ctx.textAlign = "center";
     ctx.fillText("UR-82060", 453, 32);
     const pill = (y, txt, on, col) => {
-      ctx.fillStyle = on ? col : "#1a2226";
-      ctx.fillRect(411, y, 84, 22);
-      ctx.fillStyle = on ? "#080d10" : "#56686c";
-      ctx.font = "bold 9px monospace";
-      ctx.fillText(txt, 453, y + 15);
+      ctx.fillStyle = on ? col : "#1a2226"; ctx.fillRect(411, y, 84, 22);
+      ctx.fillStyle = on ? "#080d10" : "#56686c"; ctx.font = "bold 9px monospace"; ctx.fillText(txt, 453, y + 15);
     };
     pill(42,  p.gearDown ? "14-WHL DN" : "GEAR UP", p.gearDown, "#2de08b");
     pill(72,  p.rampOpen ? "VISOR OPEN" : "VISOR SHUT", p.rampOpen, "#ffd700");
     pill(102, p.loadedLocalVehicle ? "VEH LOCKED" : "BAY EMPTY", !!p.loadedLocalVehicle, "#38bdf8");
     pill(132, p.onGround ? "RUNWAY" : "AIRBORNE", !p.onGround, "#a78bfa");
-
     dashTex.needsUpdate = true;
   };
+  drawAn225Dash({ speedKmh: 0, agl: 0, throttle: 0, pitch: 0, roll: 0, gearDown: true, rampOpen: false, onGround: true });
 
   exteriorGroup.add(ckGrp);
 
+  const cockpitEye = { x: 0.68, y: cY + 0.56, z: cZ + 0.14 };
   const cockpitRig = {
     isMilitary: false,
-    stickPivot,
-    throttleLever,
+    stickPivot, throttleLever,
     customUpdate: (p, ctrlRoll, ctrlPitch) => {
       stickPivot.rotation.z = -(ctrlRoll || 0) * 0.42;
       stickPivot.rotation.x = (ctrlPitch || 0) * 0.24;
       throttleLever.rotation.x = -0.35 + (p.throttle || 0) * 0.85;
       drawAn225Dash(p);
-    }
+    },
+    _mfdAccum: 0
   };
-
-  const damageVisuals = {};
 
   root.userData = {
     exteriorGroup, internalGroup, props, afterburners, vtolNozzles, vtolDoors,
     ailerons, elevators, rudders, airbrakes, gearLegs, fuelVisuals,
     xrayRotors, xrayLiftFans, xrayHotCores, gearGroup, navLightsGroup,
     pilotBodyMeshes, cockpitRig, cockpitEye, cockpitTier: 2, moduleXrayMats,
-    wingMeshesL, wingMeshesR, tailMeshes, damageVisuals,
+    wingMeshesL, wingMeshesR, tailMeshes, damageVisuals: {},
     cargoRampPivot, noseVisorPivot,
     canopyGlassMat: matGlass,
     canopyBaseOpacity: matGlass.opacity
