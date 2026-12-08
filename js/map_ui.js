@@ -631,6 +631,7 @@ KK.MapController = class MapController {
       }
     }
         for (const rp of this.game.network.remotePlayers.values()) {
+      if (rp.inTutorial) continue;
       list.push({ type: "friend", priority: 110, x: rp.gx, z: rp.gz, name: rp.callsign, sub: `LAN Driver • ${(KK.VEHICLES[rp.vehicleId] || {}).name || rp.vehicleId}`, color: "#ffd166", icon: "👤" });
     }
     return list;

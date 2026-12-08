@@ -2182,7 +2182,8 @@ Object.assign(KK.Game.prototype, {
       playerHp: this.playerHp !== undefined ? this.playerHp : 100,
       bounty: this.playerBounty || 0,
       playerDead: !!this.playerDead,
-      knockRagdoll: !!this._knockRagdoll
+      knockRagdoll: !!this._knockRagdoll,
+      inTutorial: !this.tutorialComplete
     }, postPlaneNow, this.getLocalProfileSummary());
     const lerpF = 1.0 - Math.exp(-11.0 * dt);
     const nowLoopMs = performance.now();
@@ -2202,6 +2203,15 @@ Object.assign(KK.Game.prototype, {
         rp.gy += (rp._predY - rp.gy) * lerpF;
         rp.gz += (rp.vz || 0) * dt + (rp._predZ - rp.gz) * lerpF;
       }
+
+      // Tutorial Instancing in Multiplayer: players currently in the tutorial are invisible & phased out to others!
+      if (rp.inTutorial) {
+        if (rp.rig && rp.rig.root) rp.rig.root.visible = false;
+        if (rp.avatar) rp.avatar.visible = false;
+        if (rp.trailerRig && rp.trailerRig.root) rp.trailerRig.root.visible = false;
+        continue;
+      }
+
       let weldedQuat = null;
 
       // 2. ZERO-LAG 60 FPS LOCAL PARENT-LOCK: If this comrade's car is loaded on OUR trailer, glue it directly to our 60 FPS trailer deck!
@@ -2243,12 +2253,20 @@ Object.assign(KK.Game.prototype, {
           }
           rp.qx = qCur.x; rp.qy = qCur.y; rp.qz = qCur.z; rp.qw = qCur.w;
           rp.rig.root.quaternion.copy(qCur);
-          rp.rig.baseColor.set(rp.paintColor || "#5b6d5b");
+          const pCol = rp.paintColor || "#5b6d5b";
+          if (rp._lastPaintColor !== pCol) {
+            rp._lastPaintColor = pCol;
+            rp.rig.baseColor.set(pCol);
+          }
           if (rp.paintFinish && rp.rig.paintFinish !== rp.paintFinish && rp.rig.applyPaintFinish) {
             rp.rig.applyPaintFinish(rp.paintFinish);
           }
           if (rp.rig.setLicensePlate) {
-            rp.rig.setLicensePlate(rp.customPlate || "", rp.plateStyle || "white");
+            const plateSig = `${rp.customPlate || ""}|${rp.plateStyle || "white"}`;
+            if (rp._lastPlateSig !== plateSig) {
+              rp._lastPlateSig = plateSig;
+              rp.rig.setLicensePlate(rp.customPlate || "", rp.plateStyle || "white");
+            }
           }
           rp.rig.updateVisuals(dt, {
           wheelOffsets: rp.wheelOffsets, wheelSpins: rp.wheelSpins, blownTires: rp.blownTires, steerAngle: rp.steerAngle,
@@ -2320,8 +2338,8 @@ Object.assign(KK.Game.prototype, {
           }
         }
       }
-      // v18.3 SOLID FRIEND CAR-TO-CAR COLLISION (Only when BOTH players are actually driving their cars!)
-      if (!this.onFoot && !this.ridingWithPeerId && !this.ridingPlanePeerId && !postPlaneNow && !activeBoatNow && !this.carriedByPeerId && !rp.onFoot && !rp.plane && !rp.boat && !rp.carriedByPeerId && !this.remoteBoatMount && !rp.boatMount && this.vehicle) {
+      // v18.3 SOLID FRIEND CAR-TO-CAR COLLISION (Only when BOTH players are actually driving their cars & NOT in tutorial!)
+      if (this.tutorialComplete && !this.onFoot && !this.ridingWithPeerId && !this.ridingPlanePeerId && !postPlaneNow && !activeBoatNow && !this.carriedByPeerId && !rp.onFoot && !rp.plane && !rp.boat && !rp.carriedByPeerId && !this.remoteBoatMount && !rp.boatMount && this.vehicle) {
         const dxC = this.vehicle.pos.x - rp.gx;
         const dzC = this.vehicle.pos.z - rp.gz;
         const dyC = Math.abs(this.vehicle.pos.y - rp.gy);

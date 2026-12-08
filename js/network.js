@@ -1406,6 +1406,7 @@ KK.LanNetwork = class LanNetwork {
       if (pkt.bnt !== undefined) entry.bounty = pkt.bnt;
       entry.playerDead = (pkt.rag === 1);
       entry.isRagdoll = !!pkt.rag;
+      entry.inTutorial = !!pkt.tut;
       if (pkt.wo) entry.wheelOffsets = pkt.wo;
       if (pkt.ws) entry.wheelSpins = pkt.ws;
       if (pkt.bt) entry.blownTires = pkt.bt;
@@ -1636,6 +1637,7 @@ KK.LanNetwork = class LanNetwork {
     if (combatSync?.ridingWithPeerId) pkt.rwp = combatSync.ridingWithPeerId;
     if (combatSync?.ridingPlanePeerId) pkt.rpp = combatSync.ridingPlanePeerId;
     if (combatSync?.cookoff) pkt.cof = 1;
+    if (combatSync?.inTutorial) pkt.tut = 1;
     if (combatSync?.reloadFrac > 0) pkt.rf = +combatSync.reloadFrac.toFixed(2);
     if (combatSync?.turretPopY) {
       pkt.tpy = +combatSync.turretPopY.toFixed(2);

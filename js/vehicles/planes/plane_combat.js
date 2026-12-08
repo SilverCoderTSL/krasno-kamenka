@@ -778,19 +778,49 @@ Object.assign(KK.PlaneManager.prototype, {
     const invQ = this._tmpQ;
     const rayO = this._tmpV1;
     const rayD = this._tmpV2;
+    if (!this._planeRaycaster) this._planeRaycaster = new THREE.Raycaster();
+    if (!this._planeRayOrigL) this._planeRayOrigL = new THREE.Vector3();
+    if (!this._planeRayDirL) this._planeRayDirL = new THREE.Vector3();
+    if (!this._planeLocalPt) this._planeLocalPt = new THREE.Vector3();
+
+    const isObjHierarchyVisible = (obj, stopAt) => {
+      let cur = obj;
+      while (cur) {
+        if (!cur.visible) return false;
+        if (cur === stopAt) return true;
+        cur = cur.parent;
+      }
+      return true;
+    };
 
     const rayBox = (ro, rd, minX, maxX, minY, maxY, minZ, maxZ) => {
       let tmin = 0.6, tmax = bestT;
-      for (const [o, d, mn, mx] of [[ro.x, rd.x, minX, maxX], [ro.y, rd.y, minY, maxY], [ro.z, rd.z, minZ, maxZ]]) {
-        if (Math.abs(d) < 1e-6) {
-          if (o < mn || o > mx) return -1;
-        } else {
-          let t1 = (mn - o) / d, t2 = (mx - o) / d;
-          if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
-          if (t1 > tmin) tmin = t1;
-          if (t2 < tmax) tmax = t2;
-          if (tmin > tmax) return -1;
-        }
+      // X slab
+      if (Math.abs(rd.x) < 1e-6) { if (ro.x < minX || ro.x > maxX) return -1; }
+      else {
+        let t1 = (minX - ro.x) / rd.x, t2 = (maxX - ro.x) / rd.x;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return -1;
+      }
+      // Y slab
+      if (Math.abs(rd.y) < 1e-6) { if (ro.y < minY || ro.y > maxY) return -1; }
+      else {
+        let t1 = (minY - ro.y) / rd.y, t2 = (maxY - ro.y) / rd.y;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return -1;
+      }
+      // Z slab
+      if (Math.abs(rd.z) < 1e-6) { if (ro.z < minZ || ro.z > maxZ) return -1; }
+      else {
+        let t1 = (minZ - ro.z) / rd.z, t2 = (maxZ - ro.z) / rd.z;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        if (t1 > tmin) tmin = t1;
+        if (t2 < tmax) tmax = t2;
+        if (tmin > tmax) return -1;
       }
       return tmin;
     };
@@ -813,54 +843,138 @@ Object.assign(KK.PlaneManager.prototype, {
       const cx = rx - dx * Math.max(0, proj), cy = ry - dy * Math.max(0, proj), cz = rz - dz * Math.max(0, proj);
       if (cx * cx + cy * cy + cz * cz > boundR * boundR) continue;
 
-      invQ.copy(p.quat).invert();
-      rayO.set(ox - p.gx, oy - p.gy, oz - p.gz).applyQuaternion(invQ);
-      rayD.set(dx, dy, dz).applyQuaternion(invQ);
-
-      // Test Fuselage, Wings, and Tail OBBs in plane-local coordinates
       let tHit = -1;
-      const tFuse = rayBox(rayO, rayD, -fHalfW, fHalfW, -fHalfH, fHalfH, -len * 0.50, len * 0.50);
-      if (tFuse > 0) tHit = tFuse;
-      const tWing = rayBox(rayO, rayD, -span * 0.50, span * 0.50, -1.6, 2.2, -len * 0.22, len * 0.22);
-      if (tWing > 0 && (tHit < 0 || tWing < tHit)) tHit = tWing;
-      const tTail = rayBox(rayO, rayD, -Math.max(2.6, span * 0.18), Math.max(2.6, span * 0.18), -1.0, Math.max(3.6, len * 0.22), -len * 0.52, -len * 0.26);
-      if (tTail > 0 && (tHit < 0 || tTail < tHit)) tHit = tTail;
+      let hitObj = null;
+      let lx = 0, ly = 0, lz = 0;
+
+      // 1. Exact 3D mesh raycast (hits real wings, engines, tail, fuselage — ZERO empty-air OBB hits!)
+      if (p.mesh && p.mesh.visible && this.world && this.world.toLocal) {
+        p.mesh.updateMatrixWorld(true);
+        this.world.toLocal(ox, oy, oz, this._planeRayOrigL);
+        this._planeRayDirL.set(dx, dy, dz).normalize();
+        this._planeRaycaster.near = 0.6;
+        this._planeRaycaster.far = bestT;
+        this._planeRaycaster.set(this._planeRayOrigL, this._planeRayDirL);
+        const hits = this._planeRaycaster.intersectObject(p.mesh, true);
+        const ud = p.mesh.userData || {};
+        const xrayGrp = ud.xrayGroup || null;
+        for (let hi = 0; hi < hits.length; hi++) {
+          const h = hits[hi];
+          const o = h.object;
+          if (!o || !o.isMesh || !isObjHierarchyVisible(o, p.mesh)) continue;
+          if (o.renderOrder >= 10) continue;
+          // Skip internal X-ray meshes, transparent FX cones, rotor blur disks
+          let skipFx = false;
+          let anc = o;
+          while (anc && anc !== p.mesh) {
+            if (anc === xrayGrp || (anc.userData && (anc.userData.isXray || anc.userData.isAfterburner))) { skipFx = true; break; }
+            anc = anc.parent;
+          }
+          if (skipFx) continue;
+          const m0 = Array.isArray(o.material) ? o.material[0] : o.material;
+          if (!m0 || m0.blending === THREE.AdditiveBlending || (m0.transparent && m0.opacity < 0.25)) continue;
+          tHit = h.distance;
+          hitObj = o;
+          this._planeLocalPt.copy(h.point);
+          p.mesh.worldToLocal(this._planeLocalPt);
+          lx = this._planeLocalPt.x;
+          ly = this._planeLocalPt.y;
+          lz = this._planeLocalPt.z;
+          break;
+        }
+      } else {
+        // Fallback OBB when plane mesh is unavailable
+        invQ.copy(p.quat).invert();
+        rayO.set(ox - p.gx, oy - p.gy, oz - p.gz).applyQuaternion(invQ);
+        rayD.set(dx, dy, dz).applyQuaternion(invQ);
+        const tFuse = rayBox(rayO, rayD, -fHalfW, fHalfW, -fHalfH, fHalfH, -len * 0.50, len * 0.50);
+        if (tFuse > 0) tHit = tFuse;
+        const tWing = rayBox(rayO, rayD, -span * 0.50, span * 0.50, -1.6, 2.2, -len * 0.22, len * 0.22);
+        if (tWing > 0 && (tHit < 0 || tWing < tHit)) tHit = tWing;
+        const tTail = rayBox(rayO, rayD, -Math.max(2.6, span * 0.18), Math.max(2.6, span * 0.18), -1.0, Math.max(3.6, len * 0.22), -len * 0.52, -len * 0.26);
+        if (tTail > 0 && (tHit < 0 || tTail < tHit)) tHit = tTail;
+        if (tHit > 0) {
+          lx = rayO.x + rayD.x * tHit;
+          ly = rayO.y + rayD.y * tHit;
+          lz = rayO.z + rayD.z * tHit;
+        }
+      }
 
       if (tHit > 0 && tHit < bestT) {
-        const lx = rayO.x + rayD.x * tHit;
-        const ly = rayO.y + rayD.y * tHit;
-        const lz = rayO.z + rayD.z * tHit;
-        // Map exact local hit point to the matching aircraft module!
         if (!p.modules) {
           const initM = this._createPlaneModules(p.id, sp);
           p.modules = initM.mods; p.specialModKey = initM.specialKey; p.specialModLabel = initM.specialLabel; p.isTwinEng = initM.isTwin;
         }
         const mods = p.modules;
-        let modKey = "fuelTank";
-        if (lz < -len * 0.28) {
-          modKey = "tail";
-        } else if (Math.abs(lx) > fHalfW * 1.05) {
-          // Wing or wing-mounted engine pod!
-          const isLeft = lx > 0;
-          const absX = Math.abs(lx);
-          if (p.id === "an225") {
-            if (ly < 1.1 && absX > 9.5 && absX < 16.5) modKey = isLeft ? "engine1" : "engine4";
-            else if (ly < 1.1 && absX >= 16.5 && absX < 23.5) modKey = isLeft ? "engine2" : "engine5";
-            else if (ly < 1.1 && absX >= 23.5 && absX < 30.5) modKey = isLeft ? "engine3" : "engine6";
-            else modKey = absX > span * 0.27 ? (isLeft ? "wingLOut" : "wingROut") : (isLeft ? "wingL" : "wingR");
-          } else if (p.id === "il76" && ly < 1.2) {
-            if (absX > 4.0 && absX < 8.5) modKey = isLeft ? "engine1" : "engine3";
-            else if (absX >= 8.5 && absX < 13.5) modKey = isLeft ? "engine2" : "engine4";
-            else modKey = isLeft ? "wingL" : "wingR";
-          } else {
-            modKey = isLeft ? "wingL" : "wingR";
+        const ud = (p.mesh && p.mesh.userData) ? p.mesh.userData : null;
+        let modKey = null;
+
+        // 1. Direct mesh/ancestor tag lookup (100% exact when hitting tagged wings, engines, or tail!)
+        if (hitObj && ud) {
+          let anc = hitObj;
+          while (anc && anc !== p.mesh) {
+            if (anc.userData && anc.userData.engineKey && mods[anc.userData.engineKey]) {
+              modKey = anc.userData.engineKey;
+              break;
+            }
+            anc = anc.parent;
           }
-        } else if (lz > len * 0.24) {
-          modKey = (mods.guns && ly < 0.2) ? "guns" : "pilot";
-        } else if (lz < -len * 0.06) {
-          modKey = mods.engineL ? (lx >= 0 ? "engineL" : "engineR") : (mods.engine ? "engine" : "fuelTank");
-        } else {
-          modKey = "fuelTank";
+          if (!modKey && ud.tailMeshes && ud.tailMeshes.includes(hitObj) && mods.tail) {
+            modKey = "tail";
+          } else if (!modKey && ud.wingMeshesL && ud.wingMeshesL.includes(hitObj)) {
+            modKey = (p.id === "an225" && Math.abs(lx) > span * 0.27 && mods.wingLOut) ? "wingLOut" : "wingL";
+          } else if (!modKey && ud.wingMeshesR && ud.wingMeshesR.includes(hitObj)) {
+            modKey = (p.id === "an225" && Math.abs(lx) > span * 0.27 && mods.wingROut) ? "wingROut" : "wingR";
+          }
+        }
+
+        // 2. Accurate plane-local spatial classification for fuselage, cockpit, engines, wings & tail
+        if (!modKey) {
+          const absX = Math.abs(lx);
+          const isLeft = lx > 0;
+          if (sp.isHelicopter) {
+            if (lz < -len * 0.18 && mods.tail) {
+              modKey = "tail";
+            } else if (lz > len * 0.14) {
+              modKey = (mods.guns && ly < 0.05) ? "guns" : "pilot";
+            } else if (ly > 0.75 && (mods.engineL || mods.engine)) {
+              modKey = mods.engineL ? (isLeft ? "engineL" : "engineR") : "engine";
+            } else {
+              modKey = "fuelTank";
+            }
+          } else if (absX > fHalfW * 1.02) {
+            // Wings & under-wing engine pods
+            if (p.id === "an225") {
+              if (ly < 1.3 && absX > 9.5 && absX < 16.5 && lz > -4) modKey = isLeft ? "engine1" : "engine4";
+              else if (ly < 1.3 && absX >= 16.5 && absX < 23.5 && lz > -7) modKey = isLeft ? "engine2" : "engine5";
+              else if (ly < 1.3 && absX >= 23.5 && absX < 30.5 && lz > -10) modKey = isLeft ? "engine3" : "engine6";
+              else modKey = absX > span * 0.27 ? (isLeft ? "wingLOut" : "wingROut") : (isLeft ? "wingL" : "wingR");
+            } else if (p.id === "il76" && ly < 1.4 && lz > -2) {
+              if (absX > 4.0 && absX < 8.5) modKey = isLeft ? "engine1" : "engine3";
+              else if (absX >= 8.5 && absX < 13.5) modKey = isLeft ? "engine2" : "engine4";
+              else modKey = isLeft ? "wingL" : "wingR";
+            } else {
+              modKey = isLeft ? "wingL" : "wingR";
+            }
+          } else if (lz > len * 0.18) {
+            // Nose / Cockpit / Nose Engine (prop) / Nose Guns
+            if (sp.engineType === "prop" && lz > len * 0.34 && mods.engine) modKey = "engine";
+            else if (mods.guns && ly < 0.05 && lz > len * 0.28) modKey = "guns";
+            else modKey = "pilot";
+          } else if (lz < -len * 0.14) {
+            // Distinguish vertical tail fin / aft empennage from rear jet engines!
+            const isVerticalTail = ly > (isHeavy ? 3.2 : 1.15);
+            const isFarTail = lz < -len * (isHeavy ? 0.34 : 0.42);
+            if ((isVerticalTail || isFarTail) && mods.tail) {
+              modKey = "tail";
+            } else if (mods.engineL || mods.engine) {
+              modKey = mods.engineL ? (isLeft ? "engineL" : "engineR") : "engine";
+            } else {
+              modKey = mods.tail ? "tail" : "fuelTank";
+            }
+          } else {
+            modKey = "fuelTank";
+          }
         }
         if (!mods[modKey]) modKey = Object.keys(mods)[0] || null;
         bestT = tHit;

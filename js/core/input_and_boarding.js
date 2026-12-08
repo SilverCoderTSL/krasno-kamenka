@@ -293,7 +293,7 @@ Object.assign(KK.Game.prototype, {
         if (this.photoMode) { this.togglePhotoMode(); return; }
         return;
       }
-      if (this.ui.activeModal) { if (code === "KeyE" && this.ui.activeModal === "inventory") this.ui.closeModal(); else if (code === "Tab" && this.ui.activeModal === "players") { e.preventDefault(); this.ui.closeModal(); } return; }
+      if (this.ui.activeModal) { if (code === "KeyE" && this.ui.activeModal === "inventory") this.ui.closeModal(); else if (code === "KeyM" && this.ui.activeModal === "map") { e.preventDefault(); this.ui.closeModal(); } else if (code === "Tab" && this.ui.activeModal === "players") { e.preventDefault(); this.ui.closeModal(); } return; }
 
       // 1. UNIVERSAL INTERACT [F] (In flight: exit / parachute eject; Shift+F always force-exits!)
       if (code === "KeyF") {

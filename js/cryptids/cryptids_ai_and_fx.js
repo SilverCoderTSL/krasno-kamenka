@@ -34,12 +34,15 @@ Object.assign(KK.CryptidManager.prototype, {
         const syncRate = anyRagdoll ? 0.08 : (anyActive ? 0.25 : 2.5);
         if (this.syncAccum >= syncRate) {
           this.syncAccum = 0;
-          network.send({ type: "cryptid_sync", cryptids: this.exportSyncState() });
+          if (!(this.sirenhead && this.sirenhead.introScripted)) {
+            network.send({ type: "cryptid_sync", cryptids: this.exportSyncState() });
+          }
         }
       }
     } else {
       const lf = Math.min(1, dt * 11);
       for (const c of this.allList) {
+        if (c.introScripted) continue;
         const rLf = c.state === "ragdoll" ? Math.min(1, dt * 16) : lf;
         c.gx += (c.tx - c.gx) * rLf; c.gy += (c.ty - c.gy) * rLf; c.gz += (c.tz - c.gz) * rLf;
         let dy = c.tyaw - c.yaw;

@@ -458,21 +458,22 @@ Object.assign(KK.Game.prototype, {
       return null;
     };
 
-    const invQ = new THREE.Quaternion();
-    const roL = new THREE.Vector3();
-    const rdL = new THREE.Vector3();
+    const invQ = this._tmpObbQ || (this._tmpObbQ = new THREE.Quaternion());
+    const roL  = this._tmpObbRo || (this._tmpObbRo = new THREE.Vector3());
+    const rdL  = this._tmpObbRd || (this._tmpObbRd = new THREE.Vector3());
     for (const rp of this.network.remotePlayers.values()) {
-      if (!rp.rig || rp.plane || rp.boat) continue;
+      if (!rp.rig || rp.plane || rp.boat || rp.inTutorial) continue;
       const sp = (KK.VEHICLES && KK.VEHICLES[rp.vehicleId]) ? KK.VEHICLES[rp.vehicleId] : null;
-      const hw = ((sp && sp.bodyWidth) || 2.8) * 0.58;
-      const hl = ((sp && sp.bodyLen) || 5.8) * 0.55;
-      const hullH = (sp && sp.isSchreckensfurst) ? 1.68 : ((sp && sp.isTracked) ? 1.58 : 1.95);
+      const hw = ((sp && sp.bodyWidth) || 2.8) * 0.54;
+      const hl = ((sp && sp.bodyLen) || 5.8) * 0.53;
+      const rideOff = (typeof rp.rideHeight === "number") ? rp.rideHeight : 0;
+      const hullTop = ((sp && sp.isSchreckensfurst) ? 1.38 : ((sp && sp.isTracked) ? 1.32 : 1.72)) + rideOff;
       invQ.set(rp.qx || 0, rp.qy || 0, rp.qz || 0, rp.qw || 1).normalize().invert();
       roL.set(ox - (rp.gx || 0), oy - (rp.gy || 0), oz - (rp.gz || 0)).applyQuaternion(invQ);
       rdL.set(dx, dy, dz).applyQuaternion(invQ).normalize();
 
       let chosen = null;
-      const hHit = rayBoxNormal(roL.x, roL.y, roL.z, rdL.x, rdL.y, rdL.z, -hw, -0.25, -hl, hw, hullH, hl);
+      const hHit = rayBoxNormal(roL.x, roL.y, roL.z, rdL.x, rdL.y, rdL.z, -hw, -0.25, -hl, hw, hullTop, hl);
       if (hHit) {
         chosen = {
           t: hHit.t, part: "hull",
@@ -482,8 +483,11 @@ Object.assign(KK.Game.prototype, {
       }
       const isArm = !!(sp && (sp.isTracked || sp.id === "bm21" || sp.id === "btr80" || sp.id === "komodo_turret"));
       if (isArm) {
-        const tw = hw * 0.72, tl = hl * 0.56;
-        const tZOff = (sp.id === "pzkpfw_140a4") ? -0.40 : (sp.id === "btr80" ? 0.90 : 0.10);
+        const is140 = (sp.id === "pzkpfw_140a4");
+        const tw = is140 ? 1.66 : (hw * 0.72);
+        const tlF = is140 ? 2.28 : (hl * 0.56);
+        const tlR = is140 ? 2.58 : (hl * 0.56);
+        const tZOff = is140 ? -0.38 : (sp.id === "btr80" ? 0.90 : 0.12);
         const tYaw = rp.turretYaw || 0;
         const cT = Math.cos(-tYaw), sT = Math.sin(-tYaw);
         // Transform ray into turret's rotated local frame!
@@ -491,7 +495,9 @@ Object.assign(KK.Game.prototype, {
         const roTz = (roL.x) * sT + (roL.z - tZOff) * cT;
         const rdTx = rdL.x * cT - rdL.z * sT;
         const rdTz = rdL.x * sT + rdL.z * cT;
-        const tHit = rayBoxNormal(roTx, roL.y, roTz, rdTx, rdL.y, rdTz, -tw, hullH - 0.12, -tl, tw, hullH + 1.18, tl);
+        const turMinY = hullTop - 0.04;
+        const turMaxY = hullTop + (is140 ? 1.02 : 0.96);
+        const tHit = rayBoxNormal(roTx, roL.y, roTz, rdTx, rdL.y, rdTz, -tw, turMinY, -tlR, tw, turMaxY, tlF);
         if (tHit && (!chosen || tHit.t < chosen.t)) {
           chosen = {
             t: tHit.t, part: "turret",
@@ -755,7 +761,7 @@ Object.assign(KK.Game.prototype, {
     }
     if (this.network && this.network.remotePlayers) {
       for (const [pid, rp] of this.network.remotePlayers.entries()) {
-        if (!rp.onFoot || rp.ridingWithPeerId || rp.ridingPlanePeerId || rp.plane || rp.boat || rp.playerDead) continue;
+        if (!rp.onFoot || rp.inTutorial || rp.ridingWithPeerId || rp.ridingPlanePeerId || rp.plane || rp.boat || rp.playerDead) continue;
         const tx = rp.footX !== undefined ? rp.footX : rp.gx;
         const ty = (rp.footY !== undefined ? rp.footY : rp.gy) + 1.0;
         const tz = rp.footZ !== undefined ? rp.footZ : rp.gz;
@@ -834,50 +840,88 @@ Object.assign(KK.Game.prototype, {
   },
 
   _updateArmorViewerTooltip() {
-    const tip = document.getElementById("armor-viewer-tooltip");
+    const tip = this._elArmorTip || (this._elArmorTip = document.getElementById("armor-viewer-tooltip"));
     if (!tip || !this.armorViewerActive || !this.vehicleRig || !this.camera) return;
+    this.vehicleRig.root.updateMatrixWorld(true);
     this._armorRaycaster.setFromCamera(this._armorMouseNdc, this.camera);
     const rawHits = this._armorRaycaster.intersectObject(this.vehicleRig.root, true);
+    const rootObj = this.vehicleRig.root;
+    const isHierarchyVisible = (obj) => {
+      let cur = obj;
+      while (cur) {
+        if (!cur.visible) return false;
+        if (cur === rootObj) return true;
+        cur = cur.parent;
+      }
+      return true;
+    };
     const hit = rawHits.find((h) => {
       const o = h.object;
-      if (!o || !o.visible || o.renderOrder >= 10) return false;
+      if (!o || !isHierarchyVisible(o) || o.renderOrder >= 10) return false;
       const m0 = Array.isArray(o.material) ? o.material[0] : o.material;
       return !!(m0 && !m0.transparent && m0.depthWrite !== false);
     });
     if (!hit) { tip.classList.add("hidden"); return; }
+
     const sp = this.vehicle.spec;
     const prof = this._getArmorProfile(sp, this.vehicle.vState);
-    const localPt = this.vehicleRig.root.worldToLocal(hit.point.clone());
+    const activeTurret = this.vehicleRig.armorTurretPivot || null;
+    const hullRef = this.vehicleRig.armorChassis || rootObj;
+
+    let inTurret = false;
+    if (activeTurret) {
+      let cur = hit.object;
+      while (cur) {
+        if (cur === activeTurret) { inTurret = true; break; }
+        if (cur === rootObj) break;
+        cur = cur.parent;
+      }
+    }
+
+    const localPt = this._tmpArmPt || (this._tmpArmPt = new THREE.Vector3());
+    localPt.copy(hit.point);
+    (inTurret ? activeTurret : hullRef).worldToLocal(localPt);
+
     const halfW = (sp.bodyWidth || 3.2) * 0.42;
     const halfL = (sp.bodyLen || 6.2) * 0.34;
-    const turretY = sp.isSchreckensfurst ? 1.52 : (sp.isTracked ? 1.46 : 1.65);
-    const roofY   = sp.isSchreckensfurst ? 2.48 : (sp.isTracked ? 2.28 : 2.30);
+    const is140 = !!sp.isSchreckensfurst;
+    const hullRoofY = is140 ? 1.56 : (sp.isTracked ? 1.52 : 1.72);
+    const turRoofY  = is140 ? 0.78 : (sp.isTracked ? 0.68 : 0.62);
+    const turSideW  = is140 ? 1.05 : Math.max(0.65, halfW * 0.56);
+    const turRearZ  = is140 ? -1.15 : -Math.max(0.75, halfL * 0.45);
+    const turFrontZ = is140 ? 1.05 : Math.max(0.65, halfL * 0.38);
+
     let zoneName = "FRONT GLACIS", nominal = prof.front;
-    if (localPt.y > roofY) { zoneName = "ROOF ARMOR"; nominal = prof.roof; }
-    else if (localPt.y > turretY) {
-      const tSideW = halfW * 0.62, tRearZ = -halfL * 0.55;
-      if (localPt.z < tRearZ) { zoneName = "TURRET REAR / BUSTLE"; nominal = prof.turretRear; }
-      else if (Math.abs(localPt.x) > tSideW && localPt.z < halfL * 0.45) { zoneName = "TURRET SIDE"; nominal = prof.turretSide; }
+    if (inTurret) {
+      if (localPt.y > turRoofY) { zoneName = "TURRET ROOF"; nominal = prof.roof; }
+      else if (localPt.z < turRearZ) { zoneName = "TURRET REAR / BUSTLE"; nominal = prof.turretRear; }
+      else if (Math.abs(localPt.x) > turSideW && localPt.z < turFrontZ) { zoneName = "TURRET SIDE"; nominal = prof.turretSide; }
       else { zoneName = "TURRET FRONT / MANTLET"; nominal = prof.turretFront; }
+    } else {
+      if (localPt.y < 0.56) { zoneName = "BELLY PLATE"; nominal = prof.belly; }
+      else if (localPt.y > hullRoofY && localPt.z < halfL * 0.52) { zoneName = "HULL ROOF / ENGINE DECK"; nominal = prof.roof; }
+      else if (Math.abs(localPt.x) > halfW) {
+        zoneName = localPt.z >= 0 ? "FRONT-SIDE HULL" : "REAR-SIDE HULL";
+        nominal = localPt.z >= 0 ? prof.sideFront : prof.sideRear;
+      } else if (localPt.z < -halfL) { zoneName = "REAR HULL / ENGINE DECK"; nominal = prof.rear; }
     }
-    else if (localPt.y < 0.34) { zoneName = "BELLY PLATE"; nominal = prof.belly; }
-    else if (Math.abs(localPt.x) > halfW) {
-      zoneName = localPt.z >= 0 ? "FRONT-SIDE HULL" : "REAR-SIDE HULL";
-      nominal = localPt.z >= 0 ? prof.sideFront : prof.sideRear;
-    } else if (localPt.z < -halfL) { zoneName = "REAR HULL / ENGINE DECK"; nominal = prof.rear; }
 
     let angleDeg = 0;
     if (hit.face && hit.object) {
-      const worldN = hit.face.normal.clone().transformDirection(hit.object.matrixWorld).normalize();
-      const viewDir = this.camera.position.clone().sub(hit.point).normalize();
+      const worldN = (this._tmpArmN || (this._tmpArmN = new THREE.Vector3())).copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
+      const viewDir = (this._tmpArmDir || (this._tmpArmDir = new THREE.Vector3())).copy(this.camera.position).sub(hit.point).normalize();
       const cosT = Math.max(0.15, Math.min(1.0, Math.abs(worldN.dot(viewDir))));
       angleDeg = Math.acos(cosT) * (180 / Math.PI);
     }
     const effMm = Math.round(nominal / Math.max(0.28, Math.cos(angleDeg * Math.PI / 180)));
-    tip.innerHTML = `<div style="color:#38bdf8;font-weight:900;">${zoneName}</div>`
+    const html = `<div style="color:#38bdf8;font-weight:900;">${zoneName}</div>`
       + `<div>Nominal: <b>${nominal} mm</b> RHA</div>`
       + `<div>Impact Angle: <b>${angleDeg.toFixed(1)}°</b></div>`
       + `<div style="color:#fde047;">Effective LOS: <b>${effMm} mm</b></div>`;
+    if (this._lastArmorTipHtml !== html) {
+      this._lastArmorTipHtml = html;
+      tip.innerHTML = html;
+    }
     tip.style.left = Math.min(window.innerWidth - 230, this._armorMousePx.x + 16) + "px";
     tip.style.top = Math.min(window.innerHeight - 110, this._armorMousePx.y + 16) + "px";
     tip.classList.remove("hidden");
