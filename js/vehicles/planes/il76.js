@@ -347,18 +347,51 @@ KK.PLANE_BUILDERS.il76 = function buildIl76Mesh(pm, sp) {
   lNose.position.set(0, fY - 1.4, 15.8); navLightsGroup.add(lNose);
   navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 7. INTERNAL X-RAY [X] CUTAWAY (Wing Spars, 4 Turbofan Cores, Fuel Bladders & Cargo Keel!)
-  const mXFrame = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42 });
-  const mXFuel  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.55, transparent: true, opacity: 0.80 });
-  const mXEng   = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.65 });
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: 4x D-30KP Cores, Swept Wing Spars, Fuel Bladders, T-Tail Spar, Pilots & Ramp Hydraulics!)
+  const mXFrame = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
+  const mXFuel  = pm._makeXrayMat(moduleXrayMats, "fuelTank",        0x38bdf8, 0x0c4a6e, 0.82, false);
+  const mXEngL  = pm._makeXrayMat(moduleXrayMats, "engineL",         0xf97316, 0xc2410c, 1.0,  true);
+  const mXEngR  = pm._makeXrayMat(moduleXrayMats, "engineR",         0xf97316, 0xc2410c, 1.0,  true);
+  const mXWingL = pm._makeXrayMat(moduleXrayMats, "wingL",           0x22c55e, 0x14532d, 1.0,  false);
+  const mXWingR = pm._makeXrayMat(moduleXrayMats, "wingR",           0x22c55e, 0x14532d, 1.0,  false);
+  const mXTail  = pm._makeXrayMat(moduleXrayMats, "tail",            0x22d3ee, 0x155e75, 1.0,  false);
+  const mXPilot = pm._makeXrayMat(moduleXrayMats, "pilot",           0xfacc15, 0x713f12, 1.0,  false);
+  const mXRampH = pm._makeXrayMat(moduleXrayMats, "cargoHydraulics", 0xa855f7, 0x581c87, 1.0,  false);
+
   const keelX = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 30.0), mXFrame);
   keelX.position.set(0, fY - 1.62, 0.5); internalGroup.add(keelX);
+  for (const bz of [10.0, 4.0, -2.5, -8.5, -14.5]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.05, 0.06, 6, 20), mXFrame);
+    ring.position.set(0, fY + 0.12, bz); internalGroup.add(ring);
+  }
   const wingBoxX = new THREE.Mesh(new THREE.BoxGeometry(24.0, 0.42, 3.2), mXFuel);
   wingBoxX.position.set(0, fY + 2.05, 1.8); internalGroup.add(wingBoxX);
-  for (const ex of [-14.6, -8.2, 8.2, 14.6]) {
-    const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, 3.8, 12), mXEng);
-    ec.rotation.x = Math.PI * 0.5; ec.position.set(ex, fY + 0.55, Math.abs(ex) > 10 ? 2.0 : 4.4);
+  // Swept Wing Spars (Left +X / Right -X)
+  for (const [s, mW] of [[1, mXWingL], [-1, mXWingR]]) {
+    const spar = new THREE.Mesh(new THREE.BoxGeometry(20.5, 0.26, 0.36), mW);
+    spar.position.set(s * 11.2, fY + 1.55, -0.4);
+    spar.rotation.y = s * 0.33; spar.rotation.z = -s * 0.055;
+    internalGroup.add(spar);
+  }
+  // 4x Soloviev D-30KP Engine Cores
+  for (const [ex, ez, mE, mk] of [[8.2, 4.4, mXEngL, "engineL"], [14.6, 2.0, mXEngL, "engineL"], [-8.2, 4.4, mXEngR, "engineR"], [-14.6, 2.0, mXEngR, "engineR"]]) {
+    const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.56, 3.9, 12), mE);
+    ec.rotation.x = Math.PI * 0.5; ec.position.set(ex, fY + 0.55, ez);
     internalGroup.add(ec);
+    xrayHotCores.push({ mesh: ec, modKey: mk });
+  }
+  // T-Tail vertical spar + hydraulic runs + Rear Cargo Ramp Hydraulic Actuators + Pilots
+  const tailSparX = new THREE.Mesh(new THREE.BoxGeometry(0.24, 8.2, 0.36), mXTail);
+  tailSparX.position.set(0, fY + 5.65, -17.2); tailSparX.rotation.x = -0.45; internalGroup.add(tailSparX);
+  const tailHydX = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 16.5, 8), mXTail);
+  tailHydX.rotation.x = Math.PI * 0.5; tailHydX.position.set(0, fY + 1.65, -7.8); internalGroup.add(tailHydX);
+  for (const hx of [-1.55, 1.55]) {
+    const act = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.6, 8), mXRampH);
+    act.rotation.x = Math.PI * 0.5; act.position.set(hx, fY - 1.20, -9.8); internalGroup.add(act);
+  }
+  for (const px of [0.58, -0.58]) {
+    const xp = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.78, 0.36), mXPilot);
+    xp.position.set(px, fY + 1.25, 12.85); internalGroup.add(xp);
   }
 
   // 8. AUTHENTIC SOVIET TURQUOISE-BLUE 4-ENGINE IL-76MD FLIGHT DECK!

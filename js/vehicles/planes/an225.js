@@ -309,19 +309,51 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   lNose.position.set(0, fY - 2.2, 16.5); navLightsGroup.add(lNose);
   navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 7. INTERNAL X-RAY [X] CUTAWAY (Colossal Wing Spar, 6x D-18T Cores, Fuel Cells & Cargo Keel!)
-  const mXFrame = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42 });
-  const mXFuel  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.55, transparent: true, opacity: 0.80 });
-  const mXEng   = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.65 });
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: 6x D-18T Cores, Colossal Wing Spars, Fuel Cells, H-Tail Spars, Pilots & Nose Visor Hydraulics!)
+  const mXFrame  = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
+  const mXFuel   = pm._makeXrayMat(moduleXrayMats, "fuelTank",     0x38bdf8, 0x0c4a6e, 0.82, false);
+  const mXEngL   = pm._makeXrayMat(moduleXrayMats, "engineL",      0xf97316, 0xc2410c, 1.0,  true);
+  const mXEngR   = pm._makeXrayMat(moduleXrayMats, "engineR",      0xf97316, 0xc2410c, 1.0,  true);
+  const mXWingL  = pm._makeXrayMat(moduleXrayMats, "wingL",        0x22c55e, 0x14532d, 1.0,  false);
+  const mXWingR  = pm._makeXrayMat(moduleXrayMats, "wingR",        0x22c55e, 0x14532d, 1.0,  false);
+  const mXTail   = pm._makeXrayMat(moduleXrayMats, "tail",         0x22d3ee, 0x155e75, 1.0,  false);
+  const mXPilot  = pm._makeXrayMat(moduleXrayMats, "pilot",        0xfacc15, 0x713f12, 1.0,  false);
+  const mXVisorH = pm._makeXrayMat(moduleXrayMats, "noseVisorHyd", 0xa855f7, 0x581c87, 1.0,  false);
+
   const keelX = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.30, 42.0), mXFrame);
   keelX.position.set(0, fY - 2.30, -2.0); internalGroup.add(keelX);
+  for (const bz of [12.0, 4.0, -4.0, -12.0, -20.0]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(2.85, 0.08, 6, 22), mXFrame);
+    ring.position.set(0, fY + 0.16, bz); internalGroup.add(ring);
+  }
   const wingBoxX = new THREE.Mesh(new THREE.BoxGeometry(36.0, 0.58, 4.4), mXFuel);
   wingBoxX.position.set(0, fY + 2.60, 2.2); internalGroup.add(wingBoxX);
-  for (const s of [-1, 1]) {
+  // Swept Colossal Wing Spars + 6x D-18T Cores
+  for (const [s, mW, mE, mk] of [[1, mXWingL, mXEngL, "engineL"], [-1, mXWingR, mXEngR, "engineR"]]) {
+    const spar = new THREE.Mesh(new THREE.BoxGeometry(32.5, 0.36, 0.48), mW);
+    spar.position.set(s * 17.5, fY + 1.65, -1.8);
+    spar.rotation.y = s * 0.34; spar.rotation.z = -s * 0.060;
+    internalGroup.add(spar);
     for (const [ex, ez] of [[10.5, 5.9], [17.9, 3.1], [25.3, 0.3]]) {
-      const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 4.4, 12), mXEng);
-      ec.rotation.x = Math.PI * 0.5; ec.position.set(s * ex, fY + 0.75, ez); internalGroup.add(ec);
+      const ec = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 4.4, 12), mE);
+      ec.rotation.x = Math.PI * 0.5; ec.position.set(s * ex, fY + 0.75, ez);
+      internalGroup.add(ec);
+      xrayHotCores.push({ mesh: ec, modKey: mk });
     }
+    // Twin-Boom H-Tail vertical fin spars
+    const finSparX = new THREE.Mesh(new THREE.BoxGeometry(0.28, 8.8, 0.40), mXTail);
+    finSparX.position.set(s * 13.25, fY + 5.25, -28.6); finSparX.rotation.x = -0.38; internalGroup.add(finSparX);
+  }
+  const hTailSparX = new THREE.Mesh(new THREE.BoxGeometry(26.5, 0.24, 0.36), mXTail);
+  hTailSparX.position.set(0, fY + 2.52, -25.4); internalGroup.add(hTailSparX);
+  // Nose Visor Hydraulic Actuators + Pilots
+  for (const hx of [-2.15, 2.15]) {
+    const act = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 4.2, 8), mXVisorH);
+    act.rotation.x = Math.PI * 0.32; act.position.set(hx, fY + 0.85, 16.5); internalGroup.add(act);
+  }
+  for (const px of [0.68, -0.68]) {
+    const xp = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.80, 0.38), mXPilot);
+    xp.position.set(px, fY + 2.30, 17.55); internalGroup.add(xp);
   }
 
   // 8. 6-ENGINE ANTONOV TURQUOISE-SLATE UPPER FLIGHT DECK!

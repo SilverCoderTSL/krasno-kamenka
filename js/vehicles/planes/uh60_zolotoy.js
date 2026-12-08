@@ -289,18 +289,49 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
   lBeacon.position.set(0, fY + 0.92, -4.6); navLightsGroup.add(lBeacon);
   navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 7. INTERNAL X-RAY [X] CUTAWAY (Twin GE T700 Engines, Main Transmission, Avionics & Fuel Cells!)
-  const mXEng  = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.65 });
-  const mXGear = new THREE.MeshStandardMaterial({ color: 0x10b981, emissive: 0x065f46, emissiveIntensity: 0.60 });
-  const mXFuel = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 });
-  for (const sx of [-0.74, 0.74]) {
-    const t700 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 2.05, 12), mXEng);
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: Twin GE T700 Engines, Transmission, FLIR Suite, ESSS Spars, Minigun Drives & Fuel!)
+  const moduleXrayMats = {};
+  const xrayHotCores = [];
+  const mXFrame = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
+  const mXEngL  = pm._makeXrayMat(moduleXrayMats, "engineL",  0xf97316, 0xc2410c, 1.0, true);
+  const mXEngR  = pm._makeXrayMat(moduleXrayMats, "engineR",  0xf97316, 0xc2410c, 1.0, true);
+  const mXFlir  = pm._makeXrayMat(moduleXrayMats, "flirPod",  0x10b981, 0x065f46, 1.0, false);
+  const mXFuel  = pm._makeXrayMat(moduleXrayMats, "fuelTank", 0x38bdf8, 0x0c4a6e, 0.86, false);
+  const mXWingL = pm._makeXrayMat(moduleXrayMats, "wingL",    0x22c55e, 0x14532d, 1.0, false);
+  const mXWingR = pm._makeXrayMat(moduleXrayMats, "wingR",    0x22c55e, 0x14532d, 1.0, false);
+  const mXTail  = pm._makeXrayMat(moduleXrayMats, "tail",     0x22d3ee, 0x155e75, 1.0, false);
+  const mXPilot = pm._makeXrayMat(moduleXrayMats, "pilot",    0xfacc15, 0x713f12, 1.0, false);
+  const mXGuns  = pm._makeXrayMat(moduleXrayMats, "guns",     0xef4444, 0x7f1d1d, 1.0, false);
+
+  for (const [sx, mE, mk] of [[0.74, mXEngL, "engineL"], [-0.74, mXEngR, "engineR"]]) {
+    const t700 = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 2.05, 12), mE);
     t700.rotation.x = Math.PI * 0.5; t700.position.set(sx, fY + 1.16, 0.55); internalGroup.add(t700);
+    xrayHotCores.push({ mesh: t700, modKey: mk });
   }
-  const xTrans = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.55, 0.72, 14), mXGear);
+  const xTrans = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.55, 0.72, 14), mXFlir);
   xTrans.position.set(0, fY + 1.18, 0.52); internalGroup.add(xTrans);
+  const xFlirCore = new THREE.Mesh(new THREE.SphereGeometry(0.26, 10, 8), mXFlir);
+  xFlirCore.position.set(0, fY - 0.98, 5.15); internalGroup.add(xFlirCore);
+  const xAvion = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.44, 1.35), mXFlir);
+  xAvion.position.set(0, fY - 0.35, 4.75); internalGroup.add(xAvion);
   const xFuel = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.46, 2.35), mXFuel);
   xFuel.position.set(0, fY - 0.32, -1.25); internalGroup.add(xFuel);
+  for (const [s, mW] of [[1, mXWingL], [-1, mXWingR]]) {
+    const esssSpar = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.12, 0.20), mW);
+    esssSpar.position.set(s * 2.08, fY + 0.38, 0.45); internalGroup.add(esssSpar);
+    const gunDrive = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.35, 8), mXGuns);
+    gunDrive.rotation.x = Math.PI * 0.5; gunDrive.position.set(s * 1.85, fY - 0.18, 0.55); internalGroup.add(gunDrive);
+  }
+  const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 12.6, 8), mXTail);
+  tShaft.rotation.x = Math.PI * 0.5; tShaft.position.set(0, fY + 0.68, -6.1); internalGroup.add(tShaft);
+  const tSpar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.65, 0.18), mXTail);
+  tSpar.position.set(0, fY + 1.82, -12.45); tSpar.rotation.x = -0.38; internalGroup.add(tSpar);
+  for (const px of [0.44, -0.44]) {
+    const xp = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.68, 0.30), mXPilot);
+    xp.position.set(px, fY + 0.18, 3.22); internalGroup.add(xp);
+  }
+  const keel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 8.2), mXFrame);
+  keel.position.set(0, fY - 0.68, 0.2); internalGroup.add(keel);
 
   // 8. MODERN WESTERN GLASS COCKPIT (4x Digital MFDs + Tactical Emerald/Cyan HUD!)
   const matSeat = new THREE.MeshLambertMaterial({ color: 0x11161c });
@@ -409,10 +440,10 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
     exteriorGroup, internalGroup,
     props: [], afterburners: [], vtolNozzles: [], vtolDoors: [],
     ailerons: [], elevators: [], rudders: [], airbrakes: [],
-    gearLegs, fuelVisuals: [], xrayRotors: [], xrayLiftFans: [], xrayHotCores: [],
+    gearLegs, fuelVisuals: [], xrayRotors: [], xrayLiftFans: [], xrayHotCores,
     gearGroup, navLightsGroup, pilotBodyMeshes,
     cockpitRig, cockpitEye: { x: 0.44, y: cY + 0.52, z: cZ + 0.08 },
-    cockpitTier: "modern", moduleXrayMats: {},
+    cockpitTier: "modern", moduleXrayMats,
     wingMeshesL, wingMeshesR, tailMeshes: [tailGrp],
     damageVisuals: {},
     canopyGlassMat: matGlass, canopyBaseOpacity: matGlass.opacity,

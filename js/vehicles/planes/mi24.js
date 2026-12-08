@@ -301,21 +301,49 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
   lBeacon.position.set(0, fY + 1.12, -4.4); navLightsGroup.add(lBeacon);
   navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 7. INTERNAL X-RAY [X] CUTAWAY (Twin TV3-117 Turbines, Titanium Cockpit Armor Tub, 30mm Ammo Drum & Gearbox!)
-  const mXEng  = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.65 });
-  const mXArm  = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.55 });
-  const mXAmmo = new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0x7f1d1d, emissiveIntensity: 0.65 });
-  const mXFuel = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 });
-  for (const sx of [-0.46, 0.46]) {
-    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.27, 2.2, 12), mXEng);
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: Twin TV3-117 Turbines, Armored Cockpit Tub, 30mm Ammo Drum, Wing Spars & Tail Shaft!)
+  const moduleXrayMats = {};
+  const xrayHotCores = [];
+  const mXFrame = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
+  const mXEngL  = pm._makeXrayMat(moduleXrayMats, "engineL",     0xf97316, 0xc2410c, 1.0, true);
+  const mXEngR  = pm._makeXrayMat(moduleXrayMats, "engineR",     0xf97316, 0xc2410c, 1.0, true);
+  const mXArm   = pm._makeXrayMat(moduleXrayMats, "titaniumTub", 0xfacc15, 0x854d0e, 0.85, false);
+  const mXAmmo  = pm._makeXrayMat(moduleXrayMats, "guns",        0xef4444, 0x7f1d1d, 1.0, false);
+  const mXFuel  = pm._makeXrayMat(moduleXrayMats, "fuelTank",    0x38bdf8, 0x0c4a6e, 0.86, false);
+  const mXWingL = pm._makeXrayMat(moduleXrayMats, "wingL",       0x22c55e, 0x14532d, 1.0, false);
+  const mXWingR = pm._makeXrayMat(moduleXrayMats, "wingR",       0x22c55e, 0x14532d, 1.0, false);
+  const mXTail  = pm._makeXrayMat(moduleXrayMats, "tail",        0x22d3ee, 0x155e75, 1.0, false);
+  const mXPilot = pm._makeXrayMat(moduleXrayMats, "pilot",       0xfacc15, 0x713f12, 1.0, false);
+
+  for (const [sx, mE, mk] of [[0.46, mXEngL, "engineL"], [-0.46, mXEngR, "engineR"]]) {
+    const eng = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.27, 2.25, 12), mE);
     eng.rotation.x = Math.PI * 0.5; eng.position.set(sx, fY + 1.48, 1.25); internalGroup.add(eng);
+    xrayHotCores.push({ mesh: eng, modKey: mk });
   }
   const tiTub = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.82, 3.6), mXArm);
   tiTub.position.set(0, fY + 0.15, 4.35); internalGroup.add(tiTub);
+  for (const [py, pz] of [[fY + 0.72, 3.25], [fY + 0.34, 5.45]]) {
+    const xp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.68, 0.32), mXPilot);
+    xp.position.set(0, py, pz); internalGroup.add(xp);
+  }
   const ammoDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 12), mXAmmo);
   ammoDrum.rotation.x = Math.PI * 0.5; ammoDrum.position.set(-0.55, fY - 0.18, 3.25); internalGroup.add(ammoDrum);
-  const fTank = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 2.8), mXFuel);
+  const xGunBrl = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.85, 8), mXAmmo);
+  xGunBrl.rotation.x = Math.PI * 0.5; xGunBrl.position.set(-0.90, fY - 0.28, 6.2); internalGroup.add(xGunBrl);
+  const fTank = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 2.85), mXFuel);
   fTank.position.set(0, fY - 0.38, -0.65); internalGroup.add(fTank);
+  // Stub-wing spars
+  for (const [s, mW] of [[1, mXWingL], [-1, mXWingR]]) {
+    const spMesh = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.12, 0.22), mW);
+    spMesh.position.set(s * 2.25, fY + 0.22, 0.45); spMesh.rotation.z = -s * 0.22; internalGroup.add(spMesh);
+  }
+  // Tail driveshaft + tail fin spar + keel
+  const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 13.0, 8), mXTail);
+  tShaft.rotation.x = Math.PI * 0.5; tShaft.position.set(0, fY + 0.86, -6.4); internalGroup.add(tShaft);
+  const tSpar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.45, 0.18), mXTail);
+  tSpar.position.set(0, fY + 1.85, -13.0); tSpar.rotation.x = -0.35; internalGroup.add(tSpar);
+  const keel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 9.2), mXFrame);
+  keel.position.set(0, fY - 0.78, 0.4); internalGroup.add(keel);
 
   // 8. ARMORED GUNSHIP 3D COCKPIT (Elevated Pilot Seat + HUD Sight + Live Gunship Dash!)
   const matDash = new THREE.MeshLambertMaterial({ color: 0x1e282d });
@@ -411,10 +439,10 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
     exteriorGroup, internalGroup,
     props: [], afterburners: [], vtolNozzles: [], vtolDoors: [],
     ailerons: [], elevators: [], rudders: [], airbrakes: [],
-    gearLegs, fuelVisuals: [], xrayRotors: [], xrayLiftFans: [], xrayHotCores: [],
+    gearLegs, fuelVisuals: [], xrayRotors: [], xrayLiftFans: [], xrayHotCores,
     gearGroup, navLightsGroup, pilotBodyMeshes,
     cockpitRig, cockpitEye: { x: 0, y: cY + 0.56, z: cZ + 0.08 },
-    cockpitTier: "standard", moduleXrayMats: {},
+    cockpitTier: "standard", moduleXrayMats,
     wingMeshesL, wingMeshesR, tailMeshes: [tailGrp],
     damageVisuals: {},
     canopyGlassMat: matGlass, canopyBaseOpacity: matGlass.opacity,

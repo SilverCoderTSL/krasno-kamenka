@@ -330,34 +330,58 @@ KK.PLANE_BUILDERS.mi8 = function buildMi8Mesh(pm, sp) {
   lNose.position.set(0, fY - 0.88, 5.25); navLightsGroup.add(lNose);
   navLightsGroup.userData = { beacon: lBeacon, wingLightL: lRed, wingLightR: lGrn };
 
-  // 7. INTERNAL X-RAY [X] CUTAWAY (Twin TV3-117 Turbines, Main VR-14 Gearbox, Fuel Tanks & Driveshaft!)
+  // 7. INTERNAL X-RAY [X] CUTAWAY (Live HP-Colored Modules: Twin TV3-117 Turbines, VR-14 Gearbox, Fuel Tanks, Driveshaft, Pilots & Bulkheads!)
+  const moduleXrayMats = {};
+  const xrayHotCores = [];
   const mXFrame = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x1e293b, emissiveIntensity: 0.42, metalness: 0.78, roughness: 0.35 });
-  const mXEng   = new THREE.MeshStandardMaterial({ color: 0xf97316, emissive: 0xc2410c, emissiveIntensity: 0.65, metalness: 0.72, roughness: 0.32 });
-  const mXGear  = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.55, metalness: 0.80, roughness: 0.28 });
-  const mXFuel  = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.55, transparent: true, opacity: 0.85 });
-  const mXTail  = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x155e75, emissiveIntensity: 0.55 });
-  for (const sx of [-0.46, 0.46]) {
-    const turb = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 2.25, 12), mXEng);
+  const mXEngL  = pm._makeXrayMat(moduleXrayMats, "engineL",     0xf97316, 0xc2410c, 1.0, true);
+  const mXEngR  = pm._makeXrayMat(moduleXrayMats, "engineR",     0xf97316, 0xc2410c, 1.0, true);
+  const mXGear  = pm._makeXrayMat(moduleXrayMats, "vr14Gearbox", 0xfacc15, 0x854d0e, 1.0, false);
+  const mXFuel  = pm._makeXrayMat(moduleXrayMats, "fuelTank",    0x38bdf8, 0x0c4a6e, 0.86, false);
+  const mXTail  = pm._makeXrayMat(moduleXrayMats, "tail",        0x22d3ee, 0x155e75, 1.0, false);
+  const mXWingL = pm._makeXrayMat(moduleXrayMats, "wingL",       0x22c55e, 0x14532d, 1.0, false);
+  const mXWingR = pm._makeXrayMat(moduleXrayMats, "wingR",       0x22c55e, 0x14532d, 1.0, false);
+  const mXPilot = pm._makeXrayMat(moduleXrayMats, "pilot",       0xfacc15, 0x713f12, 1.0, false);
+
+  for (const [sx, mE, mk] of [[0.46, mXEngL, "engineL"], [-0.46, mXEngR, "engineR"]]) {
+    const turb = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.28, 2.35, 12), mE);
     turb.rotation.x = Math.PI * 0.5;
     turb.position.set(sx, fY + 1.52, 1.85);
     internalGroup.add(turb);
+    xrayHotCores.push({ mesh: turb, modKey: mk });
   }
-  const gbox = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.62, 0.95, 14), mXGear);
+  const gbox = new THREE.Mesh(new THREE.CylinderGeometry(0.56, 0.64, 0.98, 14), mXGear);
   gbox.position.set(0, fY + 1.55, 0.85);
   internalGroup.add(gbox);
-  const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 13.6, 8), mXTail);
-  tShaft.rotation.x = Math.PI * 0.5;
-  tShaft.position.set(0, fY + 0.96, -6.2);
-  internalGroup.add(tShaft);
+  const xMast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 1.15, 10), mXGear);
+  xMast.position.set(0, fY + 2.25, 0.85);
+  internalGroup.add(xMast);
+  // Left & Right rotor-load structural ribs
+  const ribL = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 0.24), mXWingL);
+  ribL.position.set(0.62, fY + 1.15, 0.85); internalGroup.add(ribL);
+  const ribR = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.16, 0.24), mXWingR);
+  ribR.position.set(-0.62, fY + 1.15, 0.85); internalGroup.add(ribR);
+  // Tail-rotor driveshaft + vertical fin spar
+  const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 13.6, 8), mXTail);
+  tShaft.rotation.x = Math.PI * 0.5; tShaft.position.set(0, fY + 0.96, -6.2); internalGroup.add(tShaft);
+  const tSpar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 2.15, 0.18), mXTail);
+  tSpar.position.set(0, fY + 1.78, -12.95); tSpar.rotation.x = -0.32; internalGroup.add(tSpar);
   for (const sx of [-1.48, 1.48]) {
     const fCell = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 3.2, 10), mXFuel);
-    fCell.rotation.x = Math.PI * 0.5;
-    fCell.position.set(sx, fY - 0.78, 0.25);
-    internalGroup.add(fCell);
+    fCell.rotation.x = Math.PI * 0.5; fCell.position.set(sx, fY - 0.78, 0.25); internalGroup.add(fCell);
   }
-  const keel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 8.2), mXFrame);
-  keel.position.set(0, fY - 0.85, 0.2);
-  internalGroup.add(keel);
+  const topFuel = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.34, 1.85), mXFuel);
+  topFuel.position.set(0, fY + 1.02, -0.95); internalGroup.add(topFuel);
+  for (const px of [0.46, -0.46]) {
+    const xp = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.72, 0.32), mXPilot);
+    xp.position.set(px, fY + 0.25, 3.58); internalGroup.add(xp);
+  }
+  const keel = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.16, 8.6), mXFrame);
+  keel.position.set(0, fY - 0.88, 0.2); internalGroup.add(keel);
+  for (const bz of [2.4, 0.4, -1.8, -3.6]) {
+    const ring = new THREE.Mesh(new THREE.TorusGeometry(1.12, 0.045, 6, 18), mXFrame);
+    ring.scale.set(1.10, 0.94, 1.0); ring.position.set(0, fY + 0.05, bz); internalGroup.add(ring);
+  }
 
   // 8. SOVIET TURQUOISE-BLUE 3D HELICOPTER COCKPIT + LIVE CYCLIC, COLLECTIVE & INSTRUMENT PANEL!
   const matTurq = new THREE.MeshLambertMaterial({ color: 0x2c6e78 });
@@ -463,10 +487,10 @@ KK.PLANE_BUILDERS.mi8 = function buildMi8Mesh(pm, sp) {
     exteriorGroup, internalGroup,
     props: [], afterburners: [], vtolNozzles: [], vtolDoors: [],
     ailerons: [], elevators: [], rudders: [], airbrakes: [],
-    gearLegs, fuelVisuals: [], xrayRotors: [], xrayLiftFans: [], xrayHotCores: [],
+    gearLegs, fuelVisuals: [], xrayRotors: [], xrayLiftFans: [], xrayHotCores,
     gearGroup, navLightsGroup, pilotBodyMeshes,
     cockpitRig, cockpitEye: { x: 0.46, y: cY + 0.56, z: cZ + 0.10 },
-    cockpitTier: "standard", moduleXrayMats: {},
+    cockpitTier: "standard", moduleXrayMats,
     wingMeshesL: [], wingMeshesR: [], tailMeshes: [tailGrp],
     damageVisuals: {},
     canopyGlassMat: matGlass, canopyBaseOpacity: matGlass.opacity,

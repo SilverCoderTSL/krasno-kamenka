@@ -511,18 +511,40 @@ KK.PlaneManager = class PlaneManager {
 
     // Unique Special Module per Aircraft!
     const specDefs = {
-      an2:      { key: "oilCooler",   label: "Oil Cooler & Sprayer" },
-      pelikan:  { key: "pontoons",    label: "Amphibious Pontoons" },
-      sokol700: { key: "avionics",    label: "Executive Avionics" },
-      su25:     { key: "titaniumTub", label: "Ti-6Al-4V Pilot Tub" },
-      f15e:     { key: "cftRadar",    label: "CFT & APG-70 Radar" },
-      su34:     { key: "ecmPod",      label: "Khibiny ECM Pods" },
-      falke140: { key: "liftFan",     label: "VTOL Lift-Fan Core" },
-      f205e:    { key: "tvcCore",     label: "Plasma TVC Core" }
+      an2:          { key: "oilCooler",       label: "Oil Cooler & Sprayer" },
+      pelikan:      { key: "pontoons",        label: "Amphibious Pontoons" },
+      sokol700:     { key: "avionics",        label: "Executive Avionics" },
+      su25:         { key: "titaniumTub",     label: "Ti-6Al-4V Pilot Tub" },
+      f15e:         { key: "cftRadar",        label: "CFT & APG-70 Radar" },
+      su34:         { key: "ecmPod",          label: "Khibiny ECM Pods" },
+      falke140:     { key: "liftFan",         label: "VTOL Lift-Fan Core" },
+      f205e:        { key: "tvcCore",         label: "Plasma TVC Core" },
+      il76:         { key: "cargoHydraulics", label: "Rear Ramp Hydraulics" },
+      an225:        { key: "noseVisorHyd",    label: "Nose Visor Hydraulics" },
+      mi8:          { key: "vr14Gearbox",     label: "VR-14 Main Gearbox" },
+      mi24:         { key: "titaniumTub",     label: "Armored Cockpit Tub" },
+      uh60_zolotoy: { key: "flirPod",         label: "FLIR & Tactical Suite" }
     };
     const sd = specDefs[planeId] || { key: "avionics", label: "Avionics Core" };
     mods[sd.key] = { hp: 100, max: 100, label: sd.label, isSpecial: true };
     return { mods, specialKey: sd.key, specialLabel: sd.label, isTwin };
+  }
+
+  _makeXrayMat(moduleXrayMats, key, hex, emHex = 0x111111, op = 1.0, isHot = false) {
+    const mat = new THREE.MeshStandardMaterial({
+      color: hex, emissive: emHex, emissiveIntensity: isHot ? 0.65 : 0.55,
+      roughness: 0.34, metalness: 0.68,
+      transparent: op < 1.0, opacity: op,
+      depthWrite: op >= 0.99
+    });
+    mat.userData._baseColorHex = hex;
+    mat.userData._baseEmissiveHex = emHex;
+    if (isHot) mat.userData._isHotCore = true;
+    if (moduleXrayMats && key) {
+      if (!moduleXrayMats[key]) moduleXrayMats[key] = [];
+      moduleXrayMats[key].push(mat);
+    }
+    return mat;
   }
 
   _buildAircraftMesh(planeId) {
