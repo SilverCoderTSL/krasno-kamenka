@@ -159,7 +159,7 @@ KK.RaceTimer = {
       badgeCls = "rt-badge rt-green";
     } else if (st.phase === "RACING") {
       if (st.offTrackWarn) {
-        badgeTxt = "⚠ OFF TRACK";
+        badgeTxt = "⚠ OFF TRACK (2× TIME)";
         badgeCls = "rt-badge rt-red";
       } else {
         badgeTxt = st.reverseDir ? "RACING (REV)" : "RACING";
@@ -411,7 +411,7 @@ KK.RaceTimer = {
     }
 
     // ========================================================================
-    // ANTI-CHEAT: TRACK LIMITS, SHORTCUT CUTS, AIRBORNE & VEHICLE-SWAP GUARDS
+    // ANTI-CHEAT: 2x OFF-TRACK TIME PENALTY + AIRBORNE & VEHICLE-SWAP GUARDS
     // ========================================================================
     if (st.phase === "RACING") {
       const curVid = game.vehicle && game.vehicle.vState ? game.vehicle.vState.vehicleId : null;
@@ -429,19 +429,17 @@ KK.RaceTimer = {
           }
           const distToMain = Math.sqrt(bestD2);
           const halfW = (gpZone.trackWidth || 20) * 0.5;
-          const allowedOff = halfW + 14.0;
-          const hardCut = halfW + 36.0;
-          if (distToMain > hardCut) {
-            this.resetRun(game, "COOLDOWN", 3000, "TRACK CUT");
-          } else if (distToMain > allowedOff) {
+          const allowedOff = halfW + 10.0;
+          if (distToMain > allowedOff) {
             st.offTrackWarn = true;
-            st.offTrackSec = (st.offTrackSec || 0) + (dt || 0.016);
-            if (st.offTrackSec > 2.5) {
-              this.resetRun(game, "COOLDOWN", 3000, "OFF TRACK");
+            // Run lap timer at 2x speed while off-track by adding 1x extra frame time!
+            const penaltyMs = Math.min(200, Math.max(0, frameGap));
+            if (st.lapStartMs > 0) {
+              st.lapStartMs -= penaltyMs;
+              game.gpLapStartMs = st.lapStartMs;
             }
           } else {
             st.offTrackWarn = false;
-            st.offTrackSec = Math.max(0, (st.offTrackSec || 0) - (dt || 0.016) * 1.5);
           }
         }
         // Airborne / flying anti-cheat
@@ -462,7 +460,7 @@ KK.RaceTimer = {
     if (st.phase === "RACING") {
       const wholeSec = Math.floor((nowMs - st.lapStartMs) / 1000);
       lightTxt = st.offTrackWarn
-        ? `OFF TRACK — RETURN!`
+        ? `OFF TRACK — 2x TIME!`
         : `RACING — ${wholeSec}s (CP ${st.nextCheckpoint}/${cps.length})`;
       litPods = 5;
       isGreen = true;
