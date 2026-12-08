@@ -731,23 +731,30 @@ Object.assign(KK.PlaneManager.prototype, {
           ud.tailRotor.rotation.x += trSpd;
         }
         if (ud.gunTurrets && ud.gunTurrets.length > 0) {
-          let tgtAz = 0, tgtEl = 0;
+          let rawAz = 0, rawEl = 0;
           if (isActive && game && game.camera) {
             this._tmpV2.set(0, 0, -1).applyQuaternion(game.camera.quaternion).normalize();
             this._tmpQ.copy(p.quat).invert();
             this._tmpV3.copy(this._tmpV2).applyQuaternion(this._tmpQ).normalize();
-            tgtAz = Math.max(-0.96, Math.min(0.96, Math.atan2(this._tmpV3.x, Math.max(0.05, this._tmpV3.z))));
-            tgtEl = Math.max(-0.90, Math.min(0.35, Math.asin(Math.max(-1, Math.min(1, this._tmpV3.y)))));
+            rawAz = Math.atan2(this._tmpV3.x, Math.max(0.05, this._tmpV3.z));
+            rawEl = Math.asin(Math.max(-1, Math.min(1, this._tmpV3.y)));
           }
           const slew = Math.min(1, stepDt * 12.0);
-          p._turretAz = (p._turretAz || 0) + (tgtAz - (p._turretAz || 0)) * slew;
-          p._turretEl = (p._turretEl || 0) + (tgtEl - (p._turretEl || 0)) * slew;
           const firing = !!(isActive && game && game._planeCannonHeld && (p.weaponMode || "CANNON") === "CANNON" && p.ammoCannon > 0);
           p._barrelSpinVel = firing ? 38.0 : Math.max(0, (p._barrelSpinVel || 0) - stepDt * 24.0);
           for (let ti = 0; ti < ud.gunTurrets.length; ti++) {
             const tr = ud.gunTurrets[ti];
-            if (tr.yawPivot) tr.yawPivot.rotation.y = p._turretAz;
-            if (tr.pitchPivot) tr.pitchPivot.rotation.x = -p._turretEl;
+            const maxAz = tr.maxAz !== undefined ? tr.maxAz : 0.96;
+            const minEl = tr.minEl !== undefined ? tr.minEl : -0.85;
+            const maxEl = tr.maxEl !== undefined ? tr.maxEl : 0.35;
+            const tgtAz = Math.max(-maxAz, Math.min(maxAz, rawAz));
+            const tgtEl = Math.max(minEl, Math.min(maxEl, rawEl));
+            tr._az = (tr._az || 0) + (tgtAz - (tr._az || 0)) * slew;
+            tr._el = (tr._el || 0) + (tgtEl - (tr._el || 0)) * slew;
+            if (tr.yawPivot) tr.yawPivot.rotation.y = tr._az;
+            if (tr.pitchPivot) tr.pitchPivot.rotation.x = -tr._el;
+            if (tr.xrayYawPivot) tr.xrayYawPivot.rotation.y = tr._az;
+            if (tr.xrayPitchPivot) tr.xrayPitchPivot.rotation.x = -tr._el;
             if (tr.spinGroup && p._barrelSpinVel > 0.05) tr.spinGroup.rotation.z += p._barrelSpinVel * stepDt;
           }
         }

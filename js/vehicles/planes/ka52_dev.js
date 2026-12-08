@@ -85,25 +85,42 @@ KK.PLANE_BUILDERS.ka52_dev = function buildKa52DevMesh(pm, sp) {
   const dircmBelly = new THREE.Mesh(new THREE.SphereGeometry(0.18, 10, 8), matChrome);
   dircmBelly.position.set(0, fY - 0.82, -1.85); exteriorGroup.add(dircmBelly);
 
-  // ARTICULATED 2-AXIS GIMBALED STARBOARD 30mm SHIPUNOV 2A42 AUTOCANNON TURRET (Tracks player aim!)
-  const gunX = -1.16, gunY = fY - 0.16;
+  // DEDICATED STEALTH-FACETED UNDER-NOSE ARMORED CHIN TURRET (30mm Shipunov 2A42 Autocannon!)
+  const gunX = 0, gunY = fY - 0.88, gunZ = 3.65;
+  const turretBase = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.52, 0.16, 12), matDark);
+  turretBase.position.set(gunX, gunY + 0.28, gunZ); exteriorGroup.add(turretBase);
+  const turretRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.032, 6, 16), matCrim);
+  turretRing.rotation.x = Math.PI * 0.5; turretRing.position.set(gunX, gunY + 0.20, gunZ); exteriorGroup.add(turretRing);
+
   const gunTurretYaw = new THREE.Group();
-  gunTurretYaw.position.set(gunX, gunY, 2.05);
-  const gunCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.22, 12), matDark);
-  gunTurretYaw.add(gunCollar);
+  gunTurretYaw.position.set(gunX, gunY, gunZ);
+  const yokeCrown = new THREE.Mesh(new THREE.CylinderGeometry(0.40, 0.36, 0.22, 10), matSlate);
+  yokeCrown.position.set(0, 0.12, 0); gunTurretYaw.add(yokeCrown);
+  for (const sx of [-1, 1]) {
+    const cheek = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.42, 0.58), matDark);
+    cheek.position.set(sx * 0.28, -0.04, 0.04); gunTurretYaw.add(cheek);
+    const trun = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.085, 0.08, 10), matCrim);
+    trun.rotation.z = Math.PI * 0.5; trun.position.set(sx * 0.35, -0.10, 0.06); gunTurretYaw.add(trun);
+  }
   const gunTurretPitch = new THREE.Group();
-  const gunMount = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.36, 1.55), matDark);
-  gunTurretPitch.add(gunMount);
-  const gunBrl = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 2.55, 10), matTi);
-  gunBrl.rotation.x = Math.PI * 0.5; gunBrl.position.set(0, 0, 1.60); gunTurretPitch.add(gunBrl);
-  const gunBrake = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.062, 0.28, 8), matCrim);
-  gunBrake.rotation.x = Math.PI * 0.5; gunBrake.position.set(0, 0, 2.91); gunTurretPitch.add(gunBrake);
+  gunTurretPitch.position.set(0, -0.10, 0.06);
+  const gunMount = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.30, 0.96), matDark);
+  gunMount.position.set(0, 0, 0.18); gunTurretPitch.add(gunMount);
+  const gunJacket = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.102, 0.72, 10), matSlate);
+  gunJacket.rotation.x = Math.PI * 0.5; gunJacket.position.set(0, 0, 0.96); gunTurretPitch.add(gunJacket);
+  const gunBrl = new THREE.Mesh(new THREE.CylinderGeometry(0.046, 0.056, 1.95, 10), matTi);
+  gunBrl.rotation.x = Math.PI * 0.5; gunBrl.position.set(0, 0, 1.98); gunTurretPitch.add(gunBrl);
+  const gunBrake = new THREE.Mesh(new THREE.CylinderGeometry(0.074, 0.060, 0.28, 8), matCrim);
+  gunBrake.rotation.x = Math.PI * 0.5; gunBrake.position.set(0, 0, 3.02); gunTurretPitch.add(gunBrake);
   const ka52MuzzleNode = new THREE.Object3D();
-  ka52MuzzleNode.position.set(0, 0, 3.07);
+  ka52MuzzleNode.position.set(0, 0, 3.18);
   gunTurretPitch.add(ka52MuzzleNode);
   gunTurretYaw.add(gunTurretPitch);
   exteriorGroup.add(gunTurretYaw);
-  const gunTurrets = [{ yawPivot: gunTurretYaw, pitchPivot: gunTurretPitch, muzzles: [ka52MuzzleNode] }];
+  const gunTurrets = [{
+    yawPivot: gunTurretYaw, pitchPivot: gunTurretPitch,
+    muzzles: [ka52MuzzleNode], maxAz: 1.05, minEl: -0.82, maxEl: 0.30
+  }];
 
   // Twin Dorsal Klimov VK-2500 Turboshaft Nacelles + Side-Facing IR Exhaust Baffles
   for (const sx of [-0.88, 0.88]) {
@@ -269,10 +286,22 @@ KK.PLANE_BUILDERS.ka52_dev = function buildKa52DevMesh(pm, sp) {
   coaxShaft.position.set(0, fY + 2.15, 0.35); internalGroup.add(coaxShaft);
   const xFuel = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.48, 2.65), mXFuel);
   xFuel.position.set(0, fY - 0.22, -0.85); internalGroup.add(xFuel);
-  const xAmmo = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 1.15), mXGuns);
-  xAmmo.position.set(-0.72, fY - 0.16, 1.85); internalGroup.add(xAmmo);
-  const xGun = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.07, 2.75, 8), mXGuns);
-  xGun.rotation.x = Math.PI * 0.5; xGun.position.set(gunX, gunY, 3.65); internalGroup.add(xGun);
+  const xAmmo = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.38, 1.15), mXGuns);
+  xAmmo.position.set(0, fY - 0.54, 2.35); internalGroup.add(xAmmo);
+  const xGunYaw = new THREE.Group();
+  xGunYaw.position.set(gunX, gunY, gunZ);
+  const xRing = new THREE.Mesh(new THREE.TorusGeometry(0.38, 0.048, 6, 14), mXGuns);
+  xRing.rotation.x = Math.PI * 0.5; xRing.position.set(0, 0.20, 0); xGunYaw.add(xRing);
+  const xGunPitch = new THREE.Group();
+  xGunPitch.position.set(0, -0.10, 0.06);
+  const xBreech = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.26, 0.88), mXGuns);
+  xBreech.position.set(0, 0, 0.18); xGunPitch.add(xBreech);
+  const xGun = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 2.25, 8), mXGuns);
+  xGun.rotation.x = Math.PI * 0.5; xGun.position.set(0, 0, 1.85); xGunPitch.add(xGun);
+  xGunYaw.add(xGunPitch);
+  internalGroup.add(xGunYaw);
+  gunTurrets[0].xrayYawPivot = xGunYaw;
+  gunTurrets[0].xrayPitchPivot = xGunPitch;
   for (const [s, mW] of [[1, mXWingL], [-1, mXWingR]]) {
     const ws = new THREE.Mesh(new THREE.BoxGeometry(3.45, 0.12, 0.22), mW);
     ws.position.set(s * 1.82, fY + 0.16, 0.25); ws.rotation.z = -s * 0.10; internalGroup.add(ws);

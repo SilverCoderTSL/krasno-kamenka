@@ -149,13 +149,19 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
     const wStripe = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.04, 0.16), matEmer);
     wStripe.position.set(sx * 2.10, fY + 0.42, 0.36); wGrp.add(wStripe);
 
-    // Articulated 2-axis gimbaled 6-barrel M134 rotary minigun turret on inboard station
-    const mPylon = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.38, 0.95), matDark);
-    mPylon.position.set(sx * 1.85, fY + 0.08, 0.45); wGrp.add(mPylon);
+    // Custom articulated yoke-and-cradle gimbaled 6-barrel M134 rotary minigun turret on inboard station
+    const mPylon = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.34, 0.95), matDark);
+    mPylon.position.set(sx * 1.85, fY + 0.10, 0.45); wGrp.add(mPylon);
     const tYaw = new THREE.Group();
-    tYaw.position.set(sx * 1.85, fY - 0.18, 0.50);
-    const tCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.14, 10), matDark);
-    tCollar.position.set(0, 0.14, 0); tYaw.add(tCollar);
+    tYaw.position.set(sx * 1.85, fY - 0.22, 0.50);
+    const tCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 0.12, 12), matObsid);
+    tCollar.position.set(0, 0.20, 0); tYaw.add(tCollar);
+    for (const ux of [-1, 1]) {
+      const yokeArm = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.28, 0.24), matDark);
+      yokeArm.position.set(ux * 0.24, 0.06, 0); tYaw.add(yokeArm);
+      const bolt = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.045, 0.06, 8), matGold);
+      bolt.rotation.z = Math.PI * 0.5; bolt.position.set(ux * 0.27, -0.02, 0); tYaw.add(bolt);
+    }
     const tPitch = new THREE.Group();
     const miniPod = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 1.55, 12), matSlate);
     miniPod.rotation.x = Math.PI * 0.5;
@@ -176,7 +182,7 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
     tPitch.add(mzNode);
     tYaw.add(tPitch);
     wGrp.add(tYaw);
-    gunTurrets.push({ yawPivot: tYaw, pitchPivot: tPitch, spinGroup, muzzles: [mzNode] });
+    gunTurrets.push({ yawPivot: tYaw, pitchPivot: tPitch, spinGroup, muzzles: [mzNode], maxAz: 0.45, minEl: -0.62, maxEl: 0.24 });
 
     // Quad AGM-114 Hellfire rack on outboard station
     const hPylon = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.38, 1.05), matDark);
@@ -338,11 +344,24 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
   xAvion.position.set(0, fY - 0.35, 4.75); internalGroup.add(xAvion);
   const xFuel = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.46, 2.35), mXFuel);
   xFuel.position.set(0, fY - 0.32, -1.25); internalGroup.add(xFuel);
-  for (const [s, mW] of [[1, mXWingL], [-1, mXWingR]]) {
+  for (let wi = 0; wi < 2; wi++) {
+    const s = wi === 0 ? -1 : 1;
+    const mW = s > 0 ? mXWingL : mXWingR;
     const esssSpar = new THREE.Mesh(new THREE.BoxGeometry(2.15, 0.12, 0.20), mW);
     esssSpar.position.set(s * 2.08, fY + 0.38, 0.45); internalGroup.add(esssSpar);
+    const xYaw = new THREE.Group();
+    xYaw.position.set(s * 1.85, fY - 0.22, 0.50);
+    const xPitch = new THREE.Group();
     const gunDrive = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.16, 1.35, 8), mXGuns);
-    gunDrive.rotation.x = Math.PI * 0.5; gunDrive.position.set(s * 1.85, fY - 0.18, 0.55); internalGroup.add(gunDrive);
+    gunDrive.rotation.x = Math.PI * 0.5; xPitch.add(gunDrive);
+    const xBrl = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.065, 1.05, 8), mXGuns);
+    xBrl.rotation.x = Math.PI * 0.5; xBrl.position.set(0, 0, 1.12); xPitch.add(xBrl);
+    xYaw.add(xPitch);
+    internalGroup.add(xYaw);
+    if (gunTurrets[wi]) {
+      gunTurrets[wi].xrayYawPivot = xYaw;
+      gunTurrets[wi].xrayPitchPivot = xPitch;
+    }
   }
   const tShaft = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 12.6, 8), mXTail);
   tShaft.rotation.x = Math.PI * 0.5; tShaft.position.set(0, fY + 0.68, -6.1); internalGroup.add(tShaft);

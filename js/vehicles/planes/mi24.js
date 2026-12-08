@@ -116,33 +116,50 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
   const duasHead = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), matDark);
   duasHead.position.set(0.34, fY - 0.20, 9.65); exteriorGroup.add(duasHead);
 
-  // ARTICULATED 2-AXIS GIMBALED TWIN-BARREL 30mm AUTOCANNON TURRET (Tracks player aim in azimuth & elevation!)
-  const gunX = -0.94, gunY = fY - 0.24;
-  const gunFair = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.32, 1.55), matCamoB);
-  gunFair.position.set(gunX + 0.08, gunY, 3.55); exteriorGroup.add(gunFair);
+  // ICONIC MI-24V USPU-24 CHIN BALL TURRET (Dedicated armored chin turret ring + slotted ball + spinning 4-barrel rotary gun!)
+  const gunX = 0, gunY = fY - 0.64, gunZ = 6.72;
+  const chinRing = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.44, 0.16, 16), matBelly);
+  chinRing.position.set(gunX, gunY + 0.34, gunZ); exteriorGroup.add(chinRing);
+  const chinCollar = new THREE.Mesh(new THREE.TorusGeometry(0.44, 0.035, 8, 18), matDark);
+  chinCollar.rotation.x = Math.PI * 0.5; chinCollar.position.set(gunX, gunY + 0.26, gunZ); exteriorGroup.add(chinCollar);
+
   const gunTurretYaw = new THREE.Group();
-  gunTurretYaw.position.set(gunX, gunY, 5.15);
-  const gunSwivelCollar = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.24, 0.22, 12), matDark);
-  gunTurretYaw.add(gunSwivelCollar);
-  const gunTurretPitch = new THREE.Group();
-  const gunReceiver = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.40, 1.65), matDark);
-  gunReceiver.position.set(0, 0, 0.05); gunTurretPitch.add(gunReceiver);
-  const gunShroud = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.26, 1.15), matTi);
-  gunShroud.position.set(0, 0, 1.10); gunTurretPitch.add(gunShroud);
-  const mi24MuzzleNodes = [];
-  for (const gy of [-0.08, 0.08]) {
-    const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.052, 2.65, 10), matTi);
-    brl.rotation.x = Math.PI * 0.5; brl.position.set(0, gy, 1.77); gunTurretPitch.add(brl);
-    const muzzle = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.056, 0.28, 8), matDark);
-    muzzle.rotation.x = Math.PI * 0.5; muzzle.position.set(0, gy, 3.13); gunTurretPitch.add(muzzle);
-    const mzNode = new THREE.Object3D();
-    mzNode.position.set(0, gy, 3.28);
-    gunTurretPitch.add(mzNode);
-    mi24MuzzleNodes.push(mzNode);
+  gunTurretYaw.position.set(gunX, gunY, gunZ);
+  // Spherical USPU-24 armored chin ball housing + vertical elevation slot + side trunnion caps
+  const chinBall = new THREE.Mesh(new THREE.SphereGeometry(0.42, 16, 12), matBelly);
+  chinBall.scale.set(1.02, 0.92, 1.08); gunTurretYaw.add(chinBall);
+  const chinSlot = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 0.36), matDark);
+  chinSlot.position.set(0, -0.04, 0.32); gunTurretYaw.add(chinSlot);
+  for (const sx of [-1, 1]) {
+    const trun = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 10), matDark);
+    trun.rotation.z = Math.PI * 0.5; trun.position.set(sx * 0.42, 0, 0.05); gunTurretYaw.add(trun);
   }
+  const gunTurretPitch = new THREE.Group();
+  gunTurretPitch.position.set(0, -0.04, 0.12);
+  const gunMantlet = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.22, 0.55), matDark);
+  gunMantlet.position.set(0, 0, 0.28); gunTurretPitch.add(gunMantlet);
+  const mi24SpinGroup = new THREE.Group();
+  for (let bi = 0; bi < 4; bi++) {
+    const ba = (bi / 4) * Math.PI * 2 + Math.PI * 0.25;
+    const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.026, 1.55, 8), matTi);
+    brl.rotation.x = Math.PI * 0.5;
+    brl.position.set(Math.cos(ba) * 0.044, Math.sin(ba) * 0.044, 1.18);
+    mi24SpinGroup.add(brl);
+  }
+  for (const cz of [1.15, 1.72]) {
+    const clamp = new THREE.Mesh(new THREE.TorusGeometry(0.056, 0.014, 6, 12), matDark);
+    clamp.position.set(0, 0, cz); mi24SpinGroup.add(clamp);
+  }
+  gunTurretPitch.add(mi24SpinGroup);
+  const mi24MuzzleNode = new THREE.Object3D();
+  mi24MuzzleNode.position.set(0, 0, 1.98);
+  gunTurretPitch.add(mi24MuzzleNode);
   gunTurretYaw.add(gunTurretPitch);
   exteriorGroup.add(gunTurretYaw);
-  const gunTurrets = [{ yawPivot: gunTurretYaw, pitchPivot: gunTurretPitch, muzzles: mi24MuzzleNodes }];
+  const gunTurrets = [{
+    yawPivot: gunTurretYaw, pitchPivot: gunTurretPitch, spinGroup: mi24SpinGroup,
+    muzzles: [mi24MuzzleNode], maxAz: 1.05, minEl: -0.72, maxEl: 0.35
+  }];
 
   // LOFTED DORSAL TWIN TV3-117 ENGINE COWLING + PZU DUST-SEPARATOR MUSHROOMS + EVU IR EXHAUST SUPPRESSORS!
   exteriorGroup.add(pm._makeLoftedFuselage([
@@ -347,9 +364,23 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
     xp.position.set(0, py, pz); internalGroup.add(xp);
   }
   const ammoDrum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.95, 12), mXAmmo);
-  ammoDrum.rotation.x = Math.PI * 0.5; ammoDrum.position.set(-0.58, fY - 0.18, 3.45); internalGroup.add(ammoDrum);
-  const xGunBrl = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 2.85, 8), mXAmmo);
-  xGunBrl.rotation.x = Math.PI * 0.5; xGunBrl.position.set(gunX, gunY, 6.4); internalGroup.add(xGunBrl);
+  ammoDrum.rotation.x = Math.PI * 0.5; ammoDrum.position.set(0, fY - 0.52, 5.45); internalGroup.add(ammoDrum);
+  const xFeedChute = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.14, 0.85), mXAmmo);
+  xFeedChute.position.set(0, fY - 0.58, 6.18); internalGroup.add(xFeedChute);
+  const xGunYaw = new THREE.Group();
+  xGunYaw.position.set(gunX, gunY, gunZ);
+  const xRing = new THREE.Mesh(new THREE.TorusGeometry(0.36, 0.045, 6, 14), mXAmmo);
+  xRing.rotation.x = Math.PI * 0.5; xRing.position.set(0, 0.24, 0); xGunYaw.add(xRing);
+  const xGunPitch = new THREE.Group();
+  xGunPitch.position.set(0, -0.04, 0.12);
+  const xBreech = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.24, 0.62), mXAmmo);
+  xBreech.position.set(0, 0, 0.18); xGunPitch.add(xBreech);
+  const xGunBrl = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.075, 1.65, 8), mXAmmo);
+  xGunBrl.rotation.x = Math.PI * 0.5; xGunBrl.position.set(0, 0, 1.18); xGunPitch.add(xGunBrl);
+  xGunYaw.add(xGunPitch);
+  internalGroup.add(xGunYaw);
+  gunTurrets[0].xrayYawPivot = xGunYaw;
+  gunTurrets[0].xrayPitchPivot = xGunPitch;
   const fTank = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.52, 2.85), mXFuel);
   fTank.position.set(0, fY - 0.38, -0.65); internalGroup.add(fTank);
   for (const [s, mW] of [[1, mXWingL], [-1, mXWingR]]) {
