@@ -1818,7 +1818,7 @@ Object.assign(KK.UIManager.prototype, {
       bodyHtml = `
         <div class="admin-card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <div class="admin-card-title" style="color:#c084fc;margin:0;">${ic("book")} FIELD MANUAL — ${KK.VERSION || "v30.8"} ARCHIPELAGO</div>
+            <div class="admin-card-title" style="color:#c084fc;margin:0;">${ic("book")} FIELD MANUAL — ${KK.VERSION || "v30.9"} ARCHIPELAGO</div>
             <div class="btn-row">
               ${(g.isRookieProtected && g.isRookieProtected()) || (g.money || 0) < 500 ? `<button class="btn primary small" onclick="window.__GAME__.freeRookieTowToNearestTown()">FREE ROOKIE TOW ($0)</button>` : ""}
               ${(g.canClaimReliefGrant && g.canClaimReliefGrant().eligible) ? `<button class="btn accent small" onclick="window.__GAME__.claimReliefGrant(); window.__GAME__.ui.renderEnvControls();">+$2,500 RELIEF GRANT</button>` : ""}

@@ -840,7 +840,7 @@ KK.PlaneManager = class PlaneManager {
     return hitPlane ? { height: bestH, plane: hitPlane } : null;
   }
 
-  mountLocalVehicle(plane, vehicle, ui, audio) {
+  mountLocalVehicle(plane, vehicle, ui, audio, opts = null) {
     if (!plane || !plane.spec || !plane.spec.cargoTransport || !vehicle) return false;
     if (!plane.onGround && (plane.agl || 0) > 8) {
       if (ui) ui.toast("⚠ Land the transport aircraft before loading a vehicle!", true);
@@ -851,13 +851,18 @@ KK.PlaneManager = class PlaneManager {
       if (op && op !== plane) op.loadedLocalVehicle = false;
     }
     plane.loadedLocalVehicle = true;
-    plane.rampOpen = false; // Seal cargo bay for takeoff!
+    const keepRampOpen = !!(opts && opts.keepRampOpen);
+    if (!keepRampOpen) plane.rampOpen = false; // Seal cargo bay for takeoff when loaded from cockpit/hangar
     vehicle.vel.set(0, 0, 0);
     if (vehicle.angVel) vehicle.angVel.set(0, 0, 0);
     if (audio && audio.playWrench) audio.playWrench();
     const vName = (vehicle.spec && vehicle.spec.name) ? vehicle.spec.name : "Vehicle";
     const cargoNote = (vehicle.cargoCount && vehicle.cargoCount > 0) ? ` (+ ${vehicle.cargoCount} delivery crates secured!)` : "";
-    if (ui) ui.toast(`🚛 ${vName} strapped inside ${plane.spec.name} cargo hold${cargoNote}! Press [U] for ramp, [V] on runway to unload!`);
+    if (ui) {
+      ui.toast(keepRampOpen
+        ? `🔒 ${vName} STRAPPED inside ${plane.spec.name} cargo hold${cargoNote}! [F] Exit car to board cockpit, or [I] Ignition ON to unstrap!`
+        : `🚛 ${vName} strapped inside ${plane.spec.name} cargo hold${cargoNote}! Press [U] for ramp, [V] on runway to unload!`);
+    }
     return true;
   }
 

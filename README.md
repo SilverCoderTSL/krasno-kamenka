@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v30.8 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v30.9 ONLINE — Open-World Sandbox
 
 A massive 200 km × 200 km browser-based open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox built with Three.js. Set across the Siberian frontier and a 10-island geopolitical archipelago, with zero-dependency WebSocket-over-TLS online multiplayer.
 
@@ -26,6 +26,18 @@ npx serve .
 | **Aviation** | `W/S` Throttle · `Arrow Keys` Pitch/Roll · `A/D` Rudder · `G` Gear · `V` VTOL · `1/2/3` Weapons · `B` Flares · `Space` Airbrake |
 | **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `L/K` Nav Lights / Searchlight |
 | **Camera & Menus** | `C` / `Scroll` Camera / Zoom · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v30.9 ONLINE
+
+### Quality-of-Life & Polish Pass (`js/avatar/avatar_builder.js`, `js/core/game_loop_main.js`, `js/garage_blueprint.js`, `js/krasno_mechas.js`, `js/audio/audio_aviation.js`, `js/core/input_and_boarding.js`, `js/vehicles/planes/plane_core.js`)
+- **Moscow / Kazachok Dance Fix:** Fixed inverted arm Z-rotations on the local player avatar so both forearms cross cleanly across the chest during the Cossack dance emote.
+- **Live 3D Garage Suspension Preview:** Wired live smoothed `rideHeight` tuning into the 3D garage X-Ray/Showroom viewer so dragging the Ride Height / Lift slider visibly raises and lowers the chassis in real time.
+- **Handheld Flashlight Orientation:** Rotated the handheld LED flashlight mesh forward along the forearm/aim axis instead of pointing straight up.
+- **Krasno-Division Mecha Dance Easter Egg:** Dancing near a Krasno-Division mecha causes it to look down at you, shrug, and join in with a heavy Soviet Kazachok squat-kick (Zolotoy mechas remain stoic).
+- **Aviation Engine Audio Overhaul:** Removed metallic grating waveshaper brickwalling and gunfire `crackleBuf` spikes from aircraft audio—fighter jets now deliver a deep, chest-filling jet rumble & smooth afterburner roar, while standard jets and prop planes run warm and smooth.
+- **Seamless Transport Plane Auto-Strapping:** Fixed the ignition-off `[I]` (and added parking-brake `[P]`) auto-strap check on Il-76MD & An-225 cargo holds so strapping/unstrapping vehicles inside transport planes works seamlessly just like naval barges.
 
 ---
 

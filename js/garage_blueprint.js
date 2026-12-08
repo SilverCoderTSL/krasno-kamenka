@@ -278,6 +278,7 @@ KK.GarageBlueprint = {
     this._xrayRig = rig;
     this._xrayMeshes = realXrayMeshes;
     this._xrayPins = pins;
+    this._xrayRideHeight = (vs && vs.tuning && typeof vs.tuning.rideHeight === "number") ? vs.tuning.rideHeight : 0;
     this._xrayRaycaster = this._xrayRaycaster || new THREE.Raycaster();
     const baseRadius = Math.max(4.8, (spec.bodyLen || 4.4) * 1.18);
     const tmpV = new THREE.Vector3();
@@ -369,13 +370,17 @@ KK.GarageBlueprint = {
       const liveRig = this._xrayRig;
       const liveVs = (window.__GAME__ && window.__GAME__.vehicle) ? window.__GAME__.vehicle.vState : vs;
 
-      // Drive the vehicle's REAL built-in X-Ray + Engine Bay + Hood animation!
+      // Drive the vehicle's REAL built-in X-Ray + Engine Bay + Hood + Live Suspension Ride Height animation!
+      const tgtRideH = (liveVs && liveVs.tuning && typeof liveVs.tuning.rideHeight === "number") ? liveVs.tuning.rideHeight : 0;
+      if (this._xrayRideHeight === undefined) this._xrayRideHeight = tgtRideH;
+      this._xrayRideHeight += (tgtRideH - this._xrayRideHeight) * Math.min(1, dt * 11.0);
       if (liveRig.updateVisuals) {
         liveRig.updateVisuals(dt, {
           xrayActive: this._xrayMode === "showroom" ? false : this._xrayShellOn,
           hoodOpen: this._xrayMode === "showroom" ? false : this._xrayHoodOpen,
           engineRunning: true,
           rpm: 920,
+          rideHeight: this._xrayRideHeight,
           parts: liveVs.parts,
           health: liveVs.health,
           tiresHP: liveVs.tiresHP,

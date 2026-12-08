@@ -532,6 +532,27 @@ Object.assign(KK.Game.prototype, {
         }
         this.vehicle.parkingBrake = !this.vehicle.parkingBrake;
         this.audio.playWrench();
+        if (this.planes && !this.planes.activePlane && !this.onFoot) {
+          if (this.vehicle.parkingBrake && this.planes.getDriveableSurfaceAt) {
+            const gInfoPP = this.world ? this.world.getTerrainInfo(this.vehicle.pos.x, this.vehicle.pos.z, false) : null;
+            const baseGHPP = gInfoPP ? gInfoPP.height : this.vehicle.pos.y;
+            const onPlP = this.planes.getDriveableSurfaceAt(this.vehicle.pos.x, this.vehicle.pos.z, baseGHPP, this.vehicle.pos.y + 2.0);
+            if (onPlP && onPlP.plane && !onPlP.plane.loadedLocalVehicle) {
+              if (this.planes.mountLocalVehicle(onPlP.plane, this.vehicle, this.ui, this.audio, { keepRampOpen: true })) return;
+            }
+          } else if (!this.vehicle.parkingBrake && this.planes.spawnedPlanes) {
+            const strappedPlP = this.planes.spawnedPlanes.find((p) => p && p.loadedLocalVehicle);
+            if (strappedPlP) {
+              strappedPlP.loadedLocalVehicle = false;
+              if (this.ui) {
+                this.ui.toast(strappedPlP.rampOpen
+                  ? `🔓 PARKING BRAKE OFF — Vehicle unstrapped inside ${strappedPlP.spec.name}! Drive straight down the ramp!`
+                  : `🔓 PARKING BRAKE OFF — Vehicle unstrapped inside ${strappedPlP.spec.name}! (Ramp is CLOSED — open [U] from cockpit!)`, !strappedPlP.rampOpen);
+              }
+              return;
+            }
+          }
+        }
         if (this.boats && !this.boats.activeBoat && !this.onFoot) {
           if (this.vehicle.parkingBrake && !this.boats.findLocalMountedBoat() && !this.remoteBoatMount) {
             const underP = this.boats.findBoatUnderPoint(this.vehicle.pos.x, this.vehicle.pos.z, true);
@@ -1167,9 +1188,11 @@ Object.assign(KK.Game.prototype, {
         this.audio.playEngineShutdown(KK.ENGINES && KK.ENGINES[this.vehicle.vState.engineId], this.vehicle.spec && this.vehicle.spec.id);
       }
       if (this.planes && this.planes.getDriveableSurfaceAt) {
-        const onPlane = this.planes.getDriveableSurfaceAt(this.vehicle.pos.x, this.vehicle.pos.z, this.vehicle.pos.y, -9999);
+        const gInfoP = this.world ? this.world.getTerrainInfo(this.vehicle.pos.x, this.vehicle.pos.z, false) : null;
+        const baseGHP = gInfoP ? gInfoP.height : this.vehicle.pos.y;
+        const onPlane = this.planes.getDriveableSurfaceAt(this.vehicle.pos.x, this.vehicle.pos.z, baseGHP, this.vehicle.pos.y + 2.0);
         if (onPlane && onPlane.plane && !onPlane.plane.loadedLocalVehicle) {
-          if (this.planes.mountLocalVehicle(onPlane.plane, this.vehicle, this.ui, this.audio)) return;
+          if (this.planes.mountLocalVehicle(onPlane.plane, this.vehicle, this.ui, this.audio, { keepRampOpen: true })) return;
         }
       }
       if (this.boats && !this.boats.findLocalMountedBoat() && !this.remoteBoatMount) {

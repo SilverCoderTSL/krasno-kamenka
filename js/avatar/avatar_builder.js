@@ -374,7 +374,8 @@ KK.AvatarBuilder = {
     const flLens = new THREE.Mesh(new THREE.CircleGeometry(0.031, 10), flMatLens);
     flLens.position.z = 0.149;
     flashlight.add(flLens);
-    flashlight.position.set(0, -0.27, 0.12);
+    flashlight.position.set(0, -0.33, 0.02);
+    flashlight.rotation.x = Math.PI * 0.5;
     flashlight.visible = false;
     elbowR.add(flashlight);
 

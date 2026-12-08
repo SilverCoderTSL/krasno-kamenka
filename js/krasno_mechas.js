@@ -526,8 +526,19 @@ window.KK = window.KK || {};
     },
 
     // Update all 3 Krasno-Division Soviet Mechas (called inside SavannaMechaManager.update)
-    _updateKrasnoMechas(dt, playerGx, playerGz, cryptids, skinwalker, particles, audio, ui, seaL) {
+    _updateKrasnoMechas(dt, playerGx, playerGz, cryptids, skinwalker, particles, audio, ui, seaL, playerDancing = null, network = null) {
       let maxActiveProx = 0, maxStride = 0, anyEngaging = false;
+
+      // Collect any nearby dancing players (local + multiplayer comrades) for the Krasno-Division Kazachok Easter Egg!
+      const dancers = [];
+      if (playerDancing) dancers.push(playerDancing);
+      if (network && network.remotePlayers) {
+        for (const rp of network.remotePlayers.values()) {
+          if (rp && rp.onFoot && rp.footEmote === "dance") {
+            dancers.push({ gx: rp.gx, gz: rp.gz });
+          }
+        }
+      }
 
       for (let i = 0; i < this.mechas.length; i++) {
         const m = this.mechas[i];
@@ -545,12 +556,22 @@ window.KK = window.KK || {};
         let isSprinting = false;
         let isEngaging = false;
         let isWaving = false;
+        let dancePhase = null; // null | "look" | "shrug" | "dance"
         let lookWorldX = null, lookWorldZ = null;
+
+        // Check if any dancer is within 115m of this Krasno mecha
+        let nearDancer = null;
+        let nearDancerDist = 115;
+        for (let di = 0; di < dancers.length; di++) {
+          const dd = Math.hypot(dancers[di].gx - m.gx, dancers[di].gz - m.gz);
+          if (dd < nearDancerDist) { nearDancerDist = dd; nearDancer = dancers[di]; }
+        }
 
         // ------------------------------------------------------------------
         // A. SCRIPTED BRIDGE INTRO CHOREOGRAPHY (KRASNO-01 "Chasovoy")
         // ------------------------------------------------------------------
         if (m.introState) {
+          m.danceEgg = null;
           const st = m.introState;
           if (st.phase === "rush") {
             const dx = st.targetX - m.gx, dz = st.targetZ - m.gz;
@@ -605,9 +626,57 @@ window.KK = window.KK || {};
           }
         }
         // ------------------------------------------------------------------
+        // A2. KRASNO-DIVISION KAZACHOK DANCE EASTER EGG (Look -> Shrug -> Dance!)
+        //     Only Krasno mechas respond (Zolotoy remain stoic/emotionless).
+        //     Immediately yields to any cryptid threat!
+        // ------------------------------------------------------------------
+        else if ((nearDancer || m.danceEgg) && !this._detectBasinCryptidThreat(m, cryptids, skinwalker)) {
+          if (!m.danceEgg && nearDancer) {
+            m.danceEgg = { phase: "look", timer: 0, dancerX: nearDancer.gx, dancerZ: nearDancer.gz, linger: 1.8, lastKickHalf: -1, toasted: false };
+          }
+          const de = m.danceEgg;
+          if (nearDancer) {
+            de.dancerX = nearDancer.gx;
+            de.dancerZ = nearDancer.gz;
+            de.linger = 2.0;
+          } else {
+            de.linger -= dt;
+          }
+          de.timer += dt;
+          lookWorldX = de.dancerX;
+          lookWorldZ = de.dancerZ;
+          // Smoothly rotate chassis toward the dancing comrade
+          const tYaw = Math.atan2(de.dancerX - m.gx, de.dancerZ - m.gz);
+          let dy = tYaw - m.yaw; while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
+          m.yaw += dy * Math.min(1, dt * 2.6);
+
+          if (de.phase === "look") {
+            if (de.timer >= 1.35) {
+              de.phase = "shrug";
+              de.timer = 0;
+              if (!de.toasted && ui && dP < 160) {
+                de.toasted = true;
+                ui.toast(`🤖 ${m.displayName} looks down, shrugs... and joins the Kazachok!!`);
+              }
+            }
+          } else if (de.phase === "shrug") {
+            if (de.timer >= 1.45) {
+              de.phase = "dance";
+              de.timer = 0;
+            }
+          } else if (de.phase === "dance") {
+            // Keep dancing for at least 5.5s, and continue while the player keeps dancing + short linger
+            if (de.timer >= 5.5 && de.linger <= 0) {
+              m.danceEgg = null;
+            }
+          }
+          if (m.danceEgg) dancePhase = m.danceEgg.phase;
+        }
+        // ------------------------------------------------------------------
         // B. LIVE PERIMETER PATROL & THREAT REACTION (KRASNO-03 "Bogatyr")
         // ------------------------------------------------------------------
         else if (m.isPatrol) {
+          m.danceEgg = null;
           const threat = this._detectBasinCryptidThreat(m, cryptids, skinwalker);
           const wps = m.patrolWaypoints;
           const patrolSpd = 12.5;
@@ -769,20 +838,61 @@ window.KK = window.KK || {};
         const gWeightL = Math.max(0, 1.0 - liftL * 2.2);
         const gWeightR = Math.max(0, 1.0 - liftR * 2.2);
         const liftH = isSprinting ? 1.85 : 1.35;
-        const ankleLocalYL = (gL.h - m._smoothRootY) / sc + 0.48 + Math.pow(liftL, 0.85) * liftH;
-        const ankleLocalYR = (gR.h - m._smoothRootY) / sc + 0.48 + Math.pow(liftR, 0.85) * liftH;
+        let ankleLocalYL = (gL.h - m._smoothRootY) / sc + 0.48 + Math.pow(liftL, 0.85) * liftH;
+        let ankleLocalYR = (gR.h - m._smoothRootY) / sc + 0.48 + Math.pow(liftR, 0.85) * liftH;
         const stanceAnkleY = (liftL < liftR) ? ((gL.h - m._smoothRootY) / sc + 0.48) : ((gR.h - m._smoothRootY) / sc + 0.48);
         const minFootAnkleY = Math.min((gL.h - m._smoothRootY) / sc, (gR.h - m._smoothRootY) / sc) + 0.48;
         const breathe = Math.sin(this._headScanT * 1.4 + i * 2.1) * 0.05;
-        const pelvY = Math.min(minFootAnkleY + 4.90, stanceAnkleY + (isSprinting ? 4.45 : 4.76) + (isMoving ? Math.abs(Math.sin(ph)) * 0.22 : breathe));
+        let pelvY = Math.min(minFootAnkleY + 4.90, stanceAnkleY + (isSprinting ? 4.45 : 4.76) + (isMoving ? Math.abs(Math.sin(ph)) * 0.22 : breathe));
+        let legZL = zL, legZR = zR;
+        let danceKick = 0, danceHop = 0;
+
+        if (dancePhase === "dance" && m.danceEgg) {
+          const dBeat = m.danceEgg.timer * 4.4;
+          danceKick = Math.sin(dBeat);
+          danceHop = Math.abs(Math.sin(dBeat));
+          const lExt = Math.max(0, danceKick);
+          const rExt = Math.max(0, -danceKick);
+          // Heavy Soviet Cossack squat + alternating straight kicks forward!
+          pelvY = minFootAnkleY + 3.05 + danceHop * 0.44;
+          legZL = lExt * 3.15 - rExt * 0.35;
+          legZR = rExt * 3.15 - lExt * 0.35;
+          ankleLocalYL = (gL.h - m._smoothRootY) / sc + 0.48 + lExt * 1.15;
+          ankleLocalYR = (gR.h - m._smoothRootY) / sc + 0.48 + rExt * 1.15;
+          m.pelvisGrp.rotation.z = -danceKick * 0.09;
+          m.pelvisGrp.rotation.x = 0.08 - danceHop * 0.05;
+          // Heavy rhythmic foot-thump & dust burst on every alternating beat!
+          const kHalf = Math.floor(dBeat / Math.PI);
+          if (kHalf !== m.danceEgg.lastKickHalf) {
+            m.danceEgg.lastKickHalf = kHalf;
+            if (dP < 500) {
+              const prox = Math.max(0, 1.0 - dP / 500);
+              this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * 0.36);
+              if (audio && audio.playMechaFootstep) audio.playMechaFootstep(prox * 0.58, false);
+            }
+            if (particles && dP < 700) {
+              const plantL = (kHalf % 2 === 0);
+              this._emitBehemothFootDust(plantL ? lFootWx : rFootWx, plantL ? gL.h : gR.h, plantL ? lFootWz : rFootWz, particles, false);
+            }
+          }
+        } else {
+          m.pelvisGrp.rotation.z = isMoving ? sL * (isSprinting ? 0.10 : 0.055) : 0;
+          m.pelvisGrp.rotation.x = isSprinting ? 0.20 : 0.02;
+        }
         m.pelvisGrp.position.y = pelvY;
-        m.pelvisGrp.rotation.z = isMoving ? sL * (isSprinting ? 0.10 : 0.055) : 0;
-        m.pelvisGrp.rotation.x = isSprinting ? 0.20 : 0.02;
 
-        this._solveLegIK(m.legs[0], zL, ankleLocalYL - (pelvY - 0.40), gL.pitch, gL.roll, gWeightL);
-        this._solveLegIK(m.legs[1], zR, ankleLocalYR - (pelvY - 0.40), gR.pitch, gR.roll, gWeightR);
+        this._solveLegIK(m.legs[0], legZL, ankleLocalYL - (pelvY - 0.40), gL.pitch, gL.roll, dancePhase === "dance" ? Math.max(0, 1 - Math.max(0, danceKick)) : gWeightL);
+        this._solveLegIK(m.legs[1], legZR, ankleLocalYR - (pelvY - 0.40), gR.pitch, gR.roll, dancePhase === "dance" ? Math.max(0, 1 - Math.max(0, -danceKick)) : gWeightR);
 
-        // Torso tracking + Head scan + Arm wave gesture!
+        // Torso tracking + Head scan + Arm wave / Kazachok gesture!
+        const headTargetX = (dancePhase === "look") ? 0.32
+          : (dancePhase === "shrug") ? 0.26
+          : (dancePhase === "dance") ? (0.14 - danceHop * 0.08)
+          : (isWaving ? 0.16 : 0.0);
+        const headTargetZ = (dancePhase === "shrug") ? 0.24
+          : (dancePhase === "look") ? -0.10
+          : (dancePhase === "dance") ? (-danceKick * 0.10)
+          : 0.0;
         if (lookWorldX !== null && lookWorldZ !== null) {
           const worldBear = Math.atan2(lookWorldX - m.gx, lookWorldZ - m.gz);
           let relBear = worldBear - m.yaw;
@@ -790,38 +900,83 @@ window.KK = window.KK || {};
           while (relBear < -Math.PI) relBear += Math.PI * 2;
           relBear = Math.max(-1.25, Math.min(1.25, relBear));
           m.torsoYaw += (relBear - m.torsoYaw) * Math.min(1, dt * 4.2);
-          m.headGrp.rotation.y += (0 - m.headGrp.rotation.y) * Math.min(1, dt * 5.0);
-          m.headGrp.rotation.x += ((isWaving ? 0.16 : 0.0) - m.headGrp.rotation.x) * Math.min(1, dt * 4.0);
+          const dHeadY = (dancePhase === "dance") ? (-danceKick * 0.16) : 0;
+          m.headGrp.rotation.y += (dHeadY - m.headGrp.rotation.y) * Math.min(1, dt * 5.0);
+          m.headGrp.rotation.x += (headTargetX - m.headGrp.rotation.x) * Math.min(1, dt * 4.2);
         } else {
           const idleTorso = isMoving ? -sL * 0.08 : Math.sin(this._headScanT * 0.28 + i) * 0.14;
           m.torsoYaw += (idleTorso - m.torsoYaw) * Math.min(1, dt * 2.5);
           m.headGrp.rotation.y = isSprinting ? 0 : Math.sin(this._headScanT * 0.55 + i * 1.7) * 0.42;
           m.headGrp.rotation.x += ((m.mode === "victory_horn" ? -0.20 : 0.04) - m.headGrp.rotation.x) * Math.min(1, dt * 3.5);
         }
-        m.torsoGrp.rotation.y = m.torsoYaw;
-        m.torsoGrp.rotation.x = (isSprinting ? 0.22 : 0.04) + (isMoving ? Math.abs(Math.cos(ph)) * 0.05 : 0);
-        m.torsoGrp.rotation.z = isMoving ? -sL * 0.04 : 0;
+        m.headGrp.rotation.z += (headTargetZ - m.headGrp.rotation.z) * Math.min(1, dt * 5.0);
+        m.torsoGrp.rotation.y = m.torsoYaw + (dancePhase === "dance" ? danceKick * 0.20 : 0);
+        m.torsoGrp.rotation.x = (dancePhase === "dance")
+          ? (0.06 - danceHop * 0.05)
+          : ((isSprinting ? 0.22 : 0.04) + (isMoving ? Math.abs(Math.cos(ph)) * 0.05 : 0));
+        m.torsoGrp.rotation.z = (dancePhase === "dance") ? (-danceKick * 0.07) : (isMoving ? -sL * 0.04 : 0);
 
-        // Arm animation: dramatic open-palm "All Clear / Proceed" wave-through gesture!
+        // Arm animation: Wave-through, Shrug, Kazachok Crossed Arms, or Walk/Idle!
         const armSw = isSprinting ? 0.68 : 0.30;
+        const armBlend = Math.min(1, dt * 6.0);
+        const targetShY = (dancePhase === "shrug") ? (3.16 + Math.sin(Math.min(1, (m.danceEgg ? m.danceEgg.timer : 0) / 1.45) * Math.PI) * 0.46) : 3.16;
+        m.arms[0].shoulder.position.y += (targetShY - m.arms[0].shoulder.position.y) * armBlend;
+        m.arms[1].shoulder.position.y += (targetShY - m.arms[1].shoulder.position.y) * armBlend;
+
         if (isWaving) {
           // Left arm braced steadily at side; Right arm lifts high and sweeps smoothly toward Outpost East!
           const wT = m.waveTimer || 0;
           const waveSweep = Math.sin(wT * 2.6) * 0.42;
           m.arms[0].shoulder.rotation.x += (-0.18 - m.arms[0].shoulder.rotation.x) * Math.min(1, dt * 5);
+          m.arms[0].shoulder.rotation.y += (0 - m.arms[0].shoulder.rotation.y) * armBlend;
           m.arms[0].shoulder.rotation.z += (0.08 - m.arms[0].shoulder.rotation.z) * Math.min(1, dt * 5);
           m.arms[0].elbow.rotation.x += (-0.32 - m.arms[0].elbow.rotation.x) * Math.min(1, dt * 5);
+          m.arms[0].elbow.rotation.z += (0 - m.arms[0].elbow.rotation.z) * armBlend;
 
           m.arms[1].shoulder.rotation.x += (-1.55 - m.arms[1].shoulder.rotation.x) * Math.min(1, dt * 4.5);
+          m.arms[1].shoulder.rotation.y += (0 - m.arms[1].shoulder.rotation.y) * armBlend;
           m.arms[1].shoulder.rotation.z += (-0.42 + waveSweep - m.arms[1].shoulder.rotation.z) * Math.min(1, dt * 5.0);
           m.arms[1].elbow.rotation.x += (-0.65 - m.arms[1].elbow.rotation.x) * Math.min(1, dt * 4.5);
+          m.arms[1].elbow.rotation.z += (0 - m.arms[1].elbow.rotation.z) * armBlend;
+        } else if (dancePhase === "shrug") {
+          // Expressive giant-mecha shoulder shrug: arms flare outward, elbows bent up & open!
+          const shCurve = Math.sin(Math.min(1, (m.danceEgg ? m.danceEgg.timer : 0) / 1.45) * Math.PI);
+          m.arms[0].shoulder.rotation.x += ((-0.32 * shCurve - 0.12) - m.arms[0].shoulder.rotation.x) * armBlend;
+          m.arms[0].shoulder.rotation.y += (0 - m.arms[0].shoulder.rotation.y) * armBlend;
+          m.arms[0].shoulder.rotation.z += ((-0.58 * shCurve) - m.arms[0].shoulder.rotation.z) * armBlend;
+          m.arms[0].elbow.rotation.x += ((-1.38 * shCurve - 0.25) - m.arms[0].elbow.rotation.x) * armBlend;
+          m.arms[0].elbow.rotation.z += ((-0.38 * shCurve) - m.arms[0].elbow.rotation.z) * armBlend;
+
+          m.arms[1].shoulder.rotation.x += ((-0.32 * shCurve - 0.12) - m.arms[1].shoulder.rotation.x) * armBlend;
+          m.arms[1].shoulder.rotation.y += (0 - m.arms[1].shoulder.rotation.y) * armBlend;
+          m.arms[1].shoulder.rotation.z += (( 0.58 * shCurve) - m.arms[1].shoulder.rotation.z) * armBlend;
+          m.arms[1].elbow.rotation.x += ((-1.38 * shCurve - 0.25) - m.arms[1].elbow.rotation.x) * armBlend;
+          m.arms[1].elbow.rotation.z += (( 0.38 * shCurve) - m.arms[1].elbow.rotation.z) * armBlend;
+        } else if (dancePhase === "dance") {
+          // Cossack Kazachok folded arms crossed INWARD across the armored chest!
+          m.arms[0].shoulder.rotation.x += ((-1.18 + danceHop * 0.08) - m.arms[0].shoulder.rotation.x) * armBlend;
+          m.arms[0].shoulder.rotation.y += ( 0.38 - m.arms[0].shoulder.rotation.y) * armBlend;
+          m.arms[0].shoulder.rotation.z += ( 0.26 - m.arms[0].shoulder.rotation.z) * armBlend;
+          m.arms[0].elbow.rotation.x += (-0.22 - m.arms[0].elbow.rotation.x) * armBlend;
+          m.arms[0].elbow.rotation.z += ( 1.38 - m.arms[0].elbow.rotation.z) * armBlend;
+
+          m.arms[1].shoulder.rotation.x += ((-1.04 + danceHop * 0.08) - m.arms[1].shoulder.rotation.x) * armBlend;
+          m.arms[1].shoulder.rotation.y += (-0.38 - m.arms[1].shoulder.rotation.y) * armBlend;
+          m.arms[1].shoulder.rotation.z += (-0.26 - m.arms[1].shoulder.rotation.z) * armBlend;
+          m.arms[1].elbow.rotation.x += (-0.22 - m.arms[1].elbow.rotation.x) * armBlend;
+          m.arms[1].elbow.rotation.z += (-1.38 - m.arms[1].elbow.rotation.z) * armBlend;
         } else {
-          m.arms[0].shoulder.rotation.x = isMoving ? sL * armSw : -0.12;
-          m.arms[0].shoulder.rotation.z = 0.06;
-          m.arms[0].elbow.rotation.x = isSprinting ? -0.95 : (-0.30 - Math.max(0, -sL) * 0.24);
-          m.arms[1].shoulder.rotation.x = isMoving ? sR * armSw : -0.12;
-          m.arms[1].shoulder.rotation.z = -0.06;
-          m.arms[1].elbow.rotation.x = isSprinting ? -0.95 : (-0.30 - Math.max(0, -sR) * 0.24);
+          m.arms[0].shoulder.rotation.x += ((isMoving ? sL * armSw : -0.12) - m.arms[0].shoulder.rotation.x) * armBlend;
+          m.arms[0].shoulder.rotation.y += (0 - m.arms[0].shoulder.rotation.y) * armBlend;
+          m.arms[0].shoulder.rotation.z += (0.06 - m.arms[0].shoulder.rotation.z) * armBlend;
+          m.arms[0].elbow.rotation.x += ((isSprinting ? -0.95 : (-0.30 - Math.max(0, -sL) * 0.24)) - m.arms[0].elbow.rotation.x) * armBlend;
+          m.arms[0].elbow.rotation.z += (0 - m.arms[0].elbow.rotation.z) * armBlend;
+
+          m.arms[1].shoulder.rotation.x += ((isMoving ? sR * armSw : -0.12) - m.arms[1].shoulder.rotation.x) * armBlend;
+          m.arms[1].shoulder.rotation.y += (0 - m.arms[1].shoulder.rotation.y) * armBlend;
+          m.arms[1].shoulder.rotation.z += (-0.06 - m.arms[1].shoulder.rotation.z) * armBlend;
+          m.arms[1].elbow.rotation.x += ((isSprinting ? -0.95 : (-0.30 - Math.max(0, -sR) * 0.24)) - m.arms[1].elbow.rotation.x) * armBlend;
+          m.arms[1].elbow.rotation.z += (0 - m.arms[1].elbow.rotation.z) * armBlend;
         }
 
         // Rocket pods pitch up during engagement
@@ -831,9 +986,9 @@ window.KK = window.KK || {};
         for (const pf of m.podFlashes) pf.visible = m.flashTimer > 0;
         if (m.strobeMesh) m.strobeMesh.visible = (Math.floor(this._headScanT * (isSprinting || isEngaging ? 6.0 : 1.5)) % 2 === 0);
 
-        // Visor brightness pulse during engagement or wave-through!
+        // Visor brightness pulse during engagement, wave-through, or Kazachok dance!
         if (m.matVisorHot) {
-          const pulse = (isEngaging || isWaving) ? (0.5 + 0.5 * Math.sin(this._headScanT * 10.0)) : 0.0;
+          const pulse = (isEngaging || isWaving || dancePhase === "dance" || dancePhase === "shrug") ? (0.5 + 0.5 * Math.sin(this._headScanT * 10.0)) : 0.0;
           m.matVisorHot.color.setHex(pulse > 0.55 ? 0xffffff : 0xff8a8a);
         }
 

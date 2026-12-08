@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v30.8";
-KK.VERSION_FULL = "v30.8 ONLINE";
+KK.VERSION = "v30.9";
+KK.VERSION_FULL = "v30.9 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;

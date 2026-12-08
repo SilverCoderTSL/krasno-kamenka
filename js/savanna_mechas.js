@@ -1284,7 +1284,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
     }
   }
 
-  update(dt, playerGx, playerGz, oceanCryptids, particles, audio, ui = null, network = null, cryptids = null, skinwalker = null) {
+  update(dt, playerGx, playerGz, oceanCryptids, particles, audio, ui = null, network = null, cryptids = null, skinwalker = null, playerDancing = null) {
     this.cameraShakeOut = 0;
     if (this._salvoCd > 0) this._salvoCd = Math.max(0, this._salvoCd - dt);
     this._headScanT += dt;
@@ -1596,7 +1596,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
     }
 
     if (this._updateKrasnoMechas) {
-      const kRes = this._updateKrasnoMechas(dt, playerGx, playerGz, cryptids, skinwalker, particles, audio, ui, seaL);
+      const kRes = this._updateKrasnoMechas(dt, playerGx, playerGz, cryptids, skinwalker, particles, audio, ui, seaL, playerDancing, network);
       if (kRes) {
         activeProx = Math.max(activeProx, kRes.activeProx || 0);
         strideEffort = Math.max(strideEffort, kRes.strideEffort || 0);

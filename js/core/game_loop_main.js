@@ -1080,11 +1080,11 @@ Object.assign(KK.Game.prototype, {
         if (ud.legR) ud.legR.rotation.x = -0.78 - rExt * 0.58;
         if (ud.kneeL) ud.kneeL.rotation.x = 1.05 * (1.0 - lExt * 0.88);
         if (ud.kneeR) ud.kneeR.rotation.x = 1.05 * (1.0 - rExt * 0.88);
-        // Clean folded Cossack arms across the chest
-        if (ud.armL) ud.armL.rotation.set(-0.98 + hop * 0.06, 0,  0.34);
-        if (ud.armR) ud.armR.rotation.set(-0.98 + hop * 0.06, 0, -0.34);
-        if (ud.elbowL) ud.elbowL.rotation.set(-0.18, 0,  1.05);
-        if (ud.elbowR) ud.elbowR.rotation.set(-0.18, 0, -1.05);
+        // Clean folded Cossack arms crossed INWARD across the chest (staggered X so forearms layer cleanly!)
+        if (ud.armL) ud.armL.rotation.set(-1.12 + hop * 0.08, -0.34, -0.18);
+        if (ud.armR) ud.armR.rotation.set(-1.24 + hop * 0.08,  0.34,  0.18);
+        if (ud.elbowL) ud.elbowL.rotation.set(-0.32, 0, -1.36);
+        if (ud.elbowR) ud.elbowR.rotation.set(-0.26, 0,  1.36);
         if (ud.torsoPiv) {
           ud.torsoPiv.rotation.x = 0.06 - hop * 0.04;
           ud.torsoPiv.rotation.y = kick * 0.16;
@@ -1315,7 +1315,8 @@ Object.assign(KK.Game.prototype, {
     }
     if (this.oceanCryptids) this.oceanCryptids.update(dt, this.vehicle, this.boats, this.particles, this.audio, this.ui, this.network, this.hazards);
     if (this.savannaMechas) {
-      this.savannaMechas.update(dt, focusGx, focusGz, this.oceanCryptids, this.particles, this.audio, this.ui, this.network, this.cryptids, this.skinwalker);
+      const localDancing = !!(this.onFoot && this.onFootEmote === "dance" && this.onFootEmoteTimer > 0);
+      this.savannaMechas.update(dt, focusGx, focusGz, this.oceanCryptids, this.particles, this.audio, this.ui, this.network, this.cryptids, this.skinwalker, localDancing ? { gx: this.playerFoot.x, gz: this.playerFoot.z } : null);
       if (this.savannaMechas.cameraShakeOut > 0) this.cameraShake = Math.max(this.cameraShake, this.savannaMechas.cameraShakeOut);
       // v18.3 Solid Mecha Collision + Cartoonish 10-Second Foot Squash & Elastic Boing Rebound!
       if (!this.ridingWithPeerId && !(this.boats && this.boats.activeBoat)) {
