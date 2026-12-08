@@ -276,7 +276,7 @@ Object.assign(KK.CryptidManager.prototype, {
         sh.phase += dt * 2.5;
       }
     }
-    if (!this._isLandSafe(sh.gx, sh.gz, 8.0, 14.0, true)) {
+    if (!sh.introScripted && !this._isLandSafe(sh.gx, sh.gz, 8.0, 14.0, true, true)) {
       sh.state = "patrol";
       const wp = sh.patrolWaypoints[0];
       sh.gx = wp[0]; sh.gz = wp[1]; sh.patrolIdx = 1;
