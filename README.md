@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v30.6 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v30.8 ONLINE — Open-World Sandbox
 
 A massive 200 km × 200 km browser-based open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox built with Three.js. Set across the Siberian frontier and a 10-island geopolitical archipelago, with zero-dependency WebSocket-over-TLS online multiplayer.
 
@@ -29,7 +29,7 @@ npx serve .
 
 ---
 
-## What's New in v30.6 ONLINE
+## What's New in v30.8 ONLINE
 
 ### 0. Original In-Universe Branding & IP Clean-Room Pass (`js/config/*`, `js/tracks/*`, `js/cryptids/*`, `js/ocean_cryptids.js`)
 - Replaced all real-world car trims (`NISMO` → `TRAMO`, `STI` → `STR`, `Type-R/VTEC` → `Spec-R/V-CAM`, etc.), 11 aftermarket rim brands, engine codes, circuit trademarks (`Zolotoy Nord-Ring`, `Zolotoy GP Complex`), aircraft & firearm designations, `Aramid` armor/tires, and cryptids (`Kamen-Kaiju`, `Klaxon Stalker`, `Phantom Dreadnought`) with 100% original in-universe lore names while preserving full save compatibility.
