@@ -1286,13 +1286,25 @@ KK.VehiclePhysics = class VehiclePhysics {
             const frontPerWheel = baseF + slipAdd;
             axleSplit = isFrontAxle ? frontPerWheel : (0.5 - frontPerWheel);
           } else if (isAttesaAwd) {
-            // v6.1 Proactive ATTESA E-TS Pro (GT-R R35): 5:95 cruise/turn-in, proactively pre-loads center clutch
-            // under hard throttle, cornering load (steering + lateral G), launch, or rear slip up to 50:50!
-            const cornerLoad = Math.min(1.0, Math.abs(this.steerAngle) * 2.2 + latMag * 0.18);
-            const proactivePreload = throttle * (0.28 + 0.42 * cornerLoad) + (throttle > 0.55 && absSpd < 22 ? 0.28 : 0);
-            const slipDemand = Math.min(1.0, proactivePreload + (this._rearSlipEst || 0) * 1.65 + (mu < 0.78 ? 0.35 : 0));
-            const frontPerWheel = 0.025 + slipDemand * 0.225; // 5:95 -> 50:50
+            // Authentic ATTESA E-TS Pro (GT-R R35 NISMO/TRAMO):
+            // Keeps front torque low at apex lock so front tires retain full lateral grip (no power-on understeer),
+            // ramps front drive smoothly on straight-line launch, corner-exit unwind, rear slip, or loose surfaces (3:97 -> 50:50),
+            // and actively vectors rear torque to the outside wheel under throttle to rotate cleanly around the apex!
+            const steerNorm = Math.min(1.0, Math.abs(this.steerAngle) / 0.16);
+            const straightFactor = 1.0 - steerNorm * 0.85;
+            const launchPreload = (throttle > 0.55 && absSpd < 24) ? (0.45 * (1.0 - steerNorm * 0.78)) : 0;
+            const exitPreload = throttle * 0.24 * straightFactor;
+            const slipTransfer = (this._rearSlipEst || 0) * (1.55 - steerNorm * 0.45);
+            const looseSurfBias = (mu < 0.78) ? 0.32 : 0;
+            const maxCornerFront = 0.25 - steerNorm * 0.11;
+            const slipDemand = Math.min(1.0, launchPreload + exitPreload + slipTransfer + looseSurfBias);
+            const frontPerWheel = Math.min(maxCornerFront, 0.015 + slipDemand * 0.235); // 3:97 -> 50:50
             axleSplit = isFrontAxle ? frontPerWheel : (0.5 - frontPerWheel);
+            if (isRear && throttle > 0.12 && Math.abs(this.steerAngle) > 0.03) {
+              const outsideSign = (this.steerAngle > 0) ? -1 : 1;
+              const tvShift = Math.min(0.065, Math.abs(this.steerAngle) * 0.26 * throttle);
+              axleSplit += (sideSign === outsideSign ? tvShift : -tvShift);
+            }
           } else if (isSupercarAwd) {
             // v6.1 Proactive Haldex / Supercar AWD (Toroferro V10/V12): 15:85 -> 40:60 under throttle, cornering & slip
             const cornerLoad = Math.min(1.0, Math.abs(this.steerAngle) * 2.0 + latMag * 0.16);
@@ -1760,7 +1772,7 @@ KK.VehiclePhysics = class VehiclePhysics {
         this.vel.addScaledVector(right, -latSpeed * 1.15 * dt);
       }
       // v6.1: Light physical yaw damping — planted high-speed transitions without sluggish turn-in!
-      const baseYawDamp = isTracked ? 1.85 : (isAllWheel ? 0.55 : (isRWDOnly ? 0.42 : 0.48));
+      const baseYawDamp = isTracked ? 1.85 : (isAttesaAwd ? 0.44 : (isAllWheel ? 0.55 : (isRWDOnly ? 0.42 : 0.48)));
       const yawDamp = Math.exp(-baseYawDamp * dt);
       this.angVel.x *= rpDamp; this.angVel.y *= yawDamp; this.angVel.z *= rpDamp;
     } else {
