@@ -156,7 +156,9 @@ class LiveTrailer {
     this._snapshot = null;
     this._hiddenWorldObjs = [];
     this._audioEchoSnap = null;
-    this._activeTrailerNodes = [];
+    this._engineBusSnap = null;
+    this._activeTrailerNodes = [];  // Scene-scoped beds (stopped on scene change)
+    this._transitionNodes = [];     // Transition one-shots (jet wipe, breaker trip — play across cuts!)
     this._dom = null;
 
     this._tmpCamPos = new THREE.Vector3();
@@ -225,6 +227,9 @@ class LiveTrailer {
         fbL: g.audio.echoFbL.gain.value,
         fbR: g.audio.echoFbR.gain.value
       };
+    }
+    if (g.audio && g.audio.engineBus) {
+      this._engineBusSnap = g.audio.engineBus.gain.value;
     }
 
     if (g.weather) g.weather.autoCycle = false;
@@ -387,19 +392,36 @@ class LiveTrailer {
 
   _restoreAudioEcho() {
     this._setExhaustEchoBoost(false);
+    const g = this.game;
+    if (g && g.audio && g.audio.engineBus && typeof this._engineBusSnap === "number") {
+      try {
+        const now = g.audio.ctx ? g.audio.ctx.currentTime : 0;
+        g.audio.engineBus.gain.setTargetAtTime(this._engineBusSnap, now, 0.05);
+      } catch (_) {}
+    }
   }
 
-  _stopCustomTrailerNodes() {
+  _stopCustomTrailerNodes(includeTransitions = false) {
     for (let i = 0; i < this._activeTrailerNodes.length; i++) {
       const n = this._activeTrailerNodes[i];
       try { if (n.stop) n.stop(); } catch (_) {}
       try { if (n.disconnect) n.disconnect(); } catch (_) {}
     }
     this._activeTrailerNodes = [];
+
+    if (includeTransitions) {
+      for (let i = 0; i < this._transitionNodes.length; i++) {
+        const n = this._transitionNodes[i];
+        try { if (n.stop) n.stop(); } catch (_) {}
+        try { if (n.disconnect) n.disconnect(); } catch (_) {}
+      }
+      this._transitionNodes = [];
+    }
   }
 
   _silenceTrailerAudio(hardStop = false) {
-    this._stopCustomTrailerNodes();
+    // Only kill transition one-shots (jet wipe / breaker trip) on full trailer stop(), NEVER mid-cut!
+    this._stopCustomTrailerNodes(hardStop);
     const g = this.game;
     if (!g || !g.audio) return;
     const a = g.audio;
@@ -444,45 +466,62 @@ class LiveTrailer {
     } catch (_) {}
   }
 
-  // Continuous echoing racetrack ambient engine bed (eliminates dead silence between flybys!)
-  _startRacetrackAmbience(duration = 7.4) {
+  // Drives the REAL Krasno-Kamenka KK.ENGINES synthesizer with physical Doppler RPM shift
+  // and outdoor distance attenuation on engineBus so GT-R (V6-TT), GR-GT (V8-TT), and
+  // Viper (8.4L V10) sound 100% authentic and intimidating!
+  _driveRealCarDopplerAudio(dt, camGx, camGz, carSamples) {
     const g = this.game;
-    if (!g || !g.audio || !g.audio.ctx || g.audio.muted) return;
+    if (!g || !g.audio || !g.audio.updateEngine || !carSamples || !carSamples.length) return;
+
+    // Pick whichever beast is closest to the trackside mic right now
+    let best = null;
+    let bestDist = Infinity;
+    for (let i = 0; i < carSamples.length; i++) {
+      const cs = carSamples[i];
+      const d = Math.hypot(cs.x - camGx, cs.z - camGz);
+      if (d < bestDist) { bestDist = d; best = cs; }
+    }
+    if (!best) return;
+
+    // Physical Doppler factor: approaching car pitches UP, receding car drops DOWN!
+    const rx = best.x - camGx;
+    const rz = best.z - camGz;
+    const rLen = Math.hypot(rx, rz) || 1;
+    // Radial velocity toward camera (> 0 approaching, < 0 receding)
+    const vToward = -((best.vx * rx + best.vz * rz) / rLen);
+    const doppler = Math.max(0.70, Math.min(1.32, 343 / Math.max(180, 343 - vToward)));
+
+    const baseRpm = best.baseRpm || 6800;
+    const dopplerRpm = Math.max(1400, Math.min(9600, baseRpm * doppler));
+
+    // Smooth outdoor distance gain curve (audible from 220m away -> roaring right past the lens!)
+    const baseBus = (typeof this._engineBusSnap === "number" && this._engineBusSnap > 0.05) ? this._engineBusSnap : 0.55;
+    const distAtten = Math.max(0.18, Math.min(1.25, 1.35 / (1.0 + Math.pow(bestDist / 38, 1.45))));
     try {
-      const ctx = g.audio.ctx;
-      const now = ctx.currentTime;
-      const dest = g.audio.master || ctx.destination;
-
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.value = 540;
-
-      const gn = ctx.createGain();
-      gn.gain.setValueAtTime(0.001, now);
-      gn.gain.linearRampToValueAtTime(0.095, now + 0.55);
-      gn.gain.setValueAtTime(0.090, now + Math.max(0.8, duration - 0.7));
-      gn.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-
-      lp.connect(gn);
-      gn.connect(dest);
-
-      // Warm distant multi-car exhaust hum echoing across the GP circuit grandstands
-      [92, 138, 184].forEach((f, idx) => {
-        const osc = ctx.createOscillator();
-        osc.type = idx === 1 ? "triangle" : "sawtooth";
-        osc.frequency.setValueAtTime(f, now);
-        osc.frequency.linearRampToValueAtTime(f * 1.14, now + duration * 0.55);
-        osc.frequency.linearRampToValueAtTime(f * 0.96, now + duration);
-        osc.connect(lp);
-        osc.start(now);
-        osc.stop(now + duration + 0.05);
-        this._activeTrailerNodes.push(osc);
-      });
-      this._activeTrailerNodes.push(gn);
+      const now = g.audio.ctx ? g.audio.ctx.currentTime : 0;
+      if (g.audio.engineBus) {
+        g.audio.engineBus.gain.setTargetAtTime(baseBus * distAtten, now, 0.045);
+      }
+      this._setExhaustEchoBoost(true);
+      g.audio.updateEngine(
+        dopplerRpm,
+        best.throttle !== undefined ? best.throttle : 1.0,
+        best.boostPsi || 0,
+        best.engSpec,
+        true,
+        false,
+        "clear",
+        !!best.twinTurbo,
+        false,
+        best.speedKmh || 240,
+        dt,
+        null
+      );
     } catch (_) {}
   }
 
-  // Loud, unmistakable industrial switchgear CLACK + heavy grid power-down whine!
+  // Loud, unmistakable industrial switchgear CLACK + heavy grid power-down whine
+  // Tracked in _transitionNodes so it plays COMPLETELY UNINTERRUPTED across the black cut!
   _playPowerOutageSfx() {
     const g = this.game;
     if (!g || !g.audio || !g.audio.ctx || g.audio.muted) return;
@@ -492,136 +531,47 @@ class LiveTrailer {
       const dest = g.audio.master || ctx.destination;
 
       // 1. Heavy metallic breaker SNAP / CLACK
-      const snapBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.09), ctx.sampleRate);
+      const snapBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * 0.11), ctx.sampleRate);
       const sd = snapBuf.getChannelData(0);
       for (let i = 0; i < sd.length; i++) {
-        sd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.014));
+        sd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.016));
       }
       const snap = ctx.createBufferSource();
       snap.buffer = snapBuf;
       const snapBP = ctx.createBiquadFilter();
-      snapBP.type = "bandpass"; snapBP.frequency.value = 1150; snapBP.Q.value = 1.1;
+      snapBP.type = "bandpass"; snapBP.frequency.value = 1050; snapBP.Q.value = 1.0;
       const snapG = ctx.createGain();
-      snapG.gain.value = 0.58;
+      snapG.gain.value = 0.72;
       snap.connect(snapBP); snapBP.connect(snapG); snapG.connect(dest);
       snap.start(now);
 
-      // 2. Heavy transformer / grid power-down groan sweeping 320Hz -> 24Hz
+      // 2. Heavy transformer / megacity grid power-down groan sweeping 340Hz -> 20Hz over 1.25s!
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
-      lp.frequency.setValueAtTime(1850, now);
-      lp.frequency.exponentialRampToValueAtTime(85, now + 0.82);
+      lp.frequency.setValueAtTime(1950, now);
+      lp.frequency.exponentialRampToValueAtTime(75, now + 1.22);
 
       const gn = ctx.createGain();
-      gn.gain.setValueAtTime(0.42, now);
-      gn.gain.exponentialRampToValueAtTime(0.18, now + 0.38);
-      gn.gain.exponentialRampToValueAtTime(0.0008, now + 0.88);
+      gn.gain.setValueAtTime(0.48, now);
+      gn.gain.exponentialRampToValueAtTime(0.24, now + 0.55);
+      gn.gain.exponentialRampToValueAtTime(0.0008, now + 1.28);
       lp.connect(gn); gn.connect(dest);
 
-      [320, 160, 80].forEach((f, idx) => {
+      [340, 170, 85].forEach((f, idx) => {
         const osc = ctx.createOscillator();
         osc.type = idx === 2 ? "sine" : "sawtooth";
         osc.frequency.setValueAtTime(f, now);
-        osc.frequency.exponentialRampToValueAtTime(Math.max(22, f * 0.11), now + 0.85);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(20, f * 0.09), now + 1.25);
         osc.connect(lp);
         osc.start(now);
-        osc.stop(now + 0.90);
-        this._activeTrailerNodes.push(osc);
+        osc.stop(now + 1.32);
+        this._transitionNodes.push(osc);
       });
-      this._activeTrailerNodes.push(snap, gn);
+      this._transitionNodes.push(snap, gn);
     } catch (_) {}
   }
 
-  // Distinct, wide-reach, intimidating outdoor Doppler pass-by per engine architecture!
-  //   "v6_tt" -> GT-R: High-rev twin-turbo V6 howl + shrill turbo compressor spool
-  //   "v8_tt" -> GR-GT: Deep cross-plane V8 bark & throaty bass growl
-  //   "v10"   -> Viper: Raw screaming 8.4L V10 odd-harmonic wail!
-  _playCarDopplerPass(engineType, panDir = 1, { withTireScreech = false, duration = 2.85, volume = 0.36 } = {}) {
-    const g = this.game;
-    if (!g || !g.audio || !g.audio.ctx || g.audio.muted) return;
-    try {
-      const ctx = g.audio.ctx;
-      const now = ctx.currentTime;
-      const dest = g.audio.master || ctx.destination;
-
-      const peakT = duration * 0.44; // Long intimidating approach build -> thunderous pass -> echoing tail!
-      const panner = ctx.createStereoPanner ? ctx.createStereoPanner() : null;
-      const outGain = ctx.createGain();
-      outGain.gain.setValueAtTime(0.018, now); // Audible immediately from afar!
-      outGain.gain.exponentialRampToValueAtTime(volume, now + peakT);
-      outGain.gain.exponentialRampToValueAtTime(volume * 0.28, now + duration * 0.78);
-      outGain.gain.exponentialRampToValueAtTime(0.001, now + duration);
-
-      if (panner) {
-        panner.pan.setValueAtTime(-0.85 * panDir, now);
-        panner.pan.linearRampToValueAtTime(0.85 * panDir, now + duration * 0.88);
-        outGain.connect(panner);
-        panner.connect(dest);
-      } else {
-        outGain.connect(dest);
-      }
-
-      const lp = ctx.createBiquadFilter();
-      lp.type = "lowpass";
-      lp.frequency.setValueAtTime(780, now);
-      lp.frequency.exponentialRampToValueAtTime(engineType === "v10" ? 5200 : (engineType === "v6_tt" ? 4200 : 2800), now + peakT);
-      lp.frequency.exponentialRampToValueAtTime(480, now + duration);
-      lp.connect(outGain);
-
-      const addVoice = (type, fStart, fPeak, fEnd, gainVal) => {
-        const osc = ctx.createOscillator();
-        const vg = ctx.createGain();
-        osc.type = type;
-        osc.frequency.setValueAtTime(fStart, now);
-        osc.frequency.linearRampToValueAtTime(fPeak, now + peakT * 0.94);
-        osc.frequency.exponentialRampToValueAtTime(fEnd, now + duration);
-        vg.gain.value = gainVal;
-        osc.connect(vg);
-        vg.connect(lp);
-        osc.start(now);
-        osc.stop(now + duration + 0.05);
-        this._activeTrailerNodes.push(osc, vg);
-      };
-
-      if (engineType === "v6_tt") {
-        addVoice("sawtooth", 255, 295, 114, 0.58);
-        addVoice("triangle", 510, 590, 228, 0.38);
-        addVoice("sine",    2500, 3050, 1400, 0.16);
-      } else if (engineType === "v8_tt") {
-        addVoice("sawtooth", 136, 158, 64, 0.74);
-        addVoice("square",   204, 237, 96, 0.30);
-        addVoice("sawtooth", 272, 316, 128, 0.38);
-      } else {
-        addVoice("sawtooth", 182, 212, 84, 0.55);
-        addVoice("sawtooth", 455, 530, 210, 0.48);
-        addVoice("triangle", 728, 848, 336, 0.26);
-      }
-
-      if (withTireScreech) {
-        const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * duration), ctx.sampleRate);
-        const d = buf.getChannelData(0);
-        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
-        const src = ctx.createBufferSource();
-        src.buffer = buf;
-        const bp = ctx.createBiquadFilter();
-        bp.type = "bandpass";
-        bp.frequency.setValueAtTime(1650, now);
-        bp.frequency.linearRampToValueAtTime(1250, now + duration);
-        bp.Q.value = 5.5;
-        const sg = ctx.createGain();
-        sg.gain.setValueAtTime(0.001, now);
-        sg.gain.linearRampToValueAtTime(0.11, now + peakT);
-        sg.gain.exponentialRampToValueAtTime(0.0008, now + duration);
-        src.connect(bp); bp.connect(sg); sg.connect(outGain);
-        src.start(now);
-        this._activeTrailerNodes.push(src, sg);
-      }
-
-      this._activeTrailerNodes.push(outGain);
-    } catch (_) {}
-  }
-
-  // Loud, unmistakable lightning crack + chest-shaking rolling thunderstorm rumble!
+  // Scary, deep, earth-shaking rolling ocean thunderstorm rumble (NO cartoonish clap!)
   _playThunderRumble() {
     const g = this.game;
     if (!g || !g.audio || !g.audio.ctx || g.audio.muted) return;
@@ -630,59 +580,52 @@ class LiveTrailer {
       const now = ctx.currentTime;
       const dest = g.audio.master || ctx.destination;
 
-      // 1. Sharp overhead lightning CRACK
-      const crackDur = 0.32;
-      const cBuf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * crackDur), ctx.sampleRate);
-      const cd = cBuf.getChannelData(0);
-      for (let i = 0; i < cd.length; i++) {
-        cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / (ctx.sampleRate * 0.055));
-      }
-      const crack = ctx.createBufferSource();
-      crack.buffer = cBuf;
-      const cBP = ctx.createBiquadFilter();
-      cBP.type = "bandpass"; cBP.frequency.value = 1150; cBP.Q.value = 0.7;
-      const cG = ctx.createGain();
-      cG.gain.value = 0.85;
-      crack.connect(cBP); cBP.connect(cG); cG.connect(dest);
-      crack.start(now);
+      const dur = 4.2;
 
-      // 2. Deep booming sub-bass thunder impact
+      // 1. Dark seismic sub-rumble tremor (38Hz -> 24Hz)
       const subOsc = ctx.createOscillator();
       const subG = ctx.createGain();
       subOsc.type = "sine";
-      subOsc.frequency.setValueAtTime(72, now);
-      subOsc.frequency.exponentialRampToValueAtTime(28, now + 1.4);
+      subOsc.frequency.setValueAtTime(48, now);
+      subOsc.frequency.exponentialRampToValueAtTime(24, now + 2.8);
       subG.gain.setValueAtTime(0.001, now);
-      subG.gain.linearRampToValueAtTime(0.55, now + 0.05);
-      subG.gain.exponentialRampToValueAtTime(0.001, now + 1.6);
+      subG.gain.linearRampToValueAtTime(0.52, now + 0.28);
+      subG.gain.exponentialRampToValueAtTime(0.22, now + 1.4);
+      subG.gain.exponentialRampToValueAtTime(0.0008, now + 3.4);
       subOsc.connect(subG); subG.connect(dest);
-      subOsc.start(now); subOsc.stop(now + 1.65);
+      subOsc.start(now); subOsc.stop(now + 3.5);
 
-      // 3. Long rolling storm thunder surges cutting cleanly through the rain & boat motor
-      const dur = 3.5;
+      // 2. Scary cavernous low-end rolling thunder wall (heavy brown-noise, zero bright clap!)
       const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
       const d = buf.getChannelData(0);
-      for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      let lastOut = 0;
+      for (let i = 0; i < d.length; i++) {
+        const w = Math.random() * 2 - 1;
+        lastOut = (lastOut + 0.075 * w) / 1.075;
+        d[i] = lastOut * 3.8;
+      }
 
       const src = ctx.createBufferSource();
       src.buffer = buf;
 
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
-      lp.frequency.setValueAtTime(680, now);
-      lp.frequency.exponentialRampToValueAtTime(125, now + dur);
+      lp.frequency.setValueAtTime(210, now);
+      lp.frequency.linearRampToValueAtTime(340, now + 0.35);
+      lp.frequency.exponentialRampToValueAtTime(95, now + 1.8);
+      lp.frequency.linearRampToValueAtTime(240, now + 2.25); // Ominous echoing second roll!
+      lp.frequency.exponentialRampToValueAtTime(58, now + dur);
 
       const gn = ctx.createGain();
       gn.gain.setValueAtTime(0.001, now);
-      gn.gain.linearRampToValueAtTime(0.92, now + 0.06);
-      gn.gain.exponentialRampToValueAtTime(0.45, now + 0.65);
-      gn.gain.linearRampToValueAtTime(0.72, now + 1.15); // Secondary rolling surge!
-      gn.gain.exponentialRampToValueAtTime(0.28, now + 2.1);
+      gn.gain.linearRampToValueAtTime(0.95, now + 0.25);
+      gn.gain.exponentialRampToValueAtTime(0.42, now + 1.35);
+      gn.gain.linearRampToValueAtTime(0.78, now + 1.95);
       gn.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
       src.connect(lp); lp.connect(gn); gn.connect(dest);
       src.start(now);
-      this._activeTrailerNodes.push(crack, subOsc, src, gn);
+      this._transitionNodes.push(subOsc, subG, src, gn);
     } catch (_) {}
   }
 
@@ -698,12 +641,12 @@ class LiveTrailer {
       const dur = 3.6;
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
-      lp.frequency.value = 340; // Heavy fog air-absorption!
+      lp.frequency.value = 340;
 
       const gn = ctx.createGain();
       gn.gain.setValueAtTime(0.001, now);
-      gn.gain.linearRampToValueAtTime(0.16, now + 0.65);
-      gn.gain.setValueAtTime(0.15, now + 2.1);
+      gn.gain.linearRampToValueAtTime(0.18, now + 0.65);
+      gn.gain.setValueAtTime(0.17, now + 2.1);
       gn.gain.exponentialRampToValueAtTime(0.0008, now + dur);
 
       lp.connect(gn);
@@ -723,7 +666,8 @@ class LiveTrailer {
     } catch (_) {}
   }
 
-  // Loud, chest-shaking fighter jet afterburner rumble + Doppler scream for the K-34 lens wipe!
+  // Massive, chest-shaking fighter jet afterburner rumble for the K-34 lens wipe!
+  // Tracked in _transitionNodes so it roars COMPLETELY UNINTERRUPTED across the black cut!
   _playJetLensWipeSfx() {
     const g = this.game;
     if (!g || !g.audio || !g.audio.ctx || g.audio.muted) return;
@@ -732,67 +676,53 @@ class LiveTrailer {
       const now = ctx.currentTime;
       const dest = g.audio.master || ctx.destination;
 
-      const dur = 1.65;
+      const dur = 2.1;
 
-      // 1. Massive deep afterburner broadband roar (lowpass sweep!)
+      // 1. Massive deep afterburner broadband thrust roar
       const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
       const data = buf.getChannelData(0);
       let lastOut = 0;
       for (let i = 0; i < data.length; i++) {
-        // Warm brown-ish rumble noise for heavy jet thrust weight
         const white = Math.random() * 2 - 1;
-        lastOut = (lastOut + 0.14 * white) / 1.14;
-        data[i] = white * 0.45 + lastOut * 2.2;
+        lastOut = (lastOut + 0.11 * white) / 1.11;
+        data[i] = white * 0.35 + lastOut * 2.9;
       }
       const src = ctx.createBufferSource();
       src.buffer = buf;
 
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
-      lp.frequency.setValueAtTime(220, now);
-      lp.frequency.exponentialRampToValueAtTime(1850, now + 0.62);
-      lp.frequency.exponentialRampToValueAtTime(140, now + dur);
+      lp.frequency.setValueAtTime(190, now);
+      lp.frequency.exponentialRampToValueAtTime(2100, now + 0.85);
+      lp.frequency.exponentialRampToValueAtTime(120, now + dur);
 
       const roarG = ctx.createGain();
-      roarG.gain.setValueAtTime(0.01, now);
-      roarG.gain.exponentialRampToValueAtTime(0.78, now + 0.60);
+      roarG.gain.setValueAtTime(0.02, now);
+      roarG.gain.exponentialRampToValueAtTime(0.95, now + 0.82);
       roarG.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
       src.connect(lp); lp.connect(roarG); roarG.connect(dest);
       src.start(now);
 
-      // 2. Chest-filling sub-bass jet turbine rumble
+      // 2. Heavy sub-bass jet turbine shockwave rumble
       const subOsc = ctx.createOscillator();
       const subG = ctx.createGain();
       subOsc.type = "sawtooth";
-      subOsc.frequency.setValueAtTime(68, now);
-      subOsc.frequency.linearRampToValueAtTime(118, now + 0.58);
-      subOsc.frequency.exponentialRampToValueAtTime(36, now + dur);
+      subOsc.frequency.setValueAtTime(62, now);
+      subOsc.frequency.linearRampToValueAtTime(115, now + 0.82);
+      subOsc.frequency.exponentialRampToValueAtTime(32, now + dur);
 
       const subLP = ctx.createBiquadFilter();
-      subLP.type = "lowpass"; subLP.frequency.value = 180;
+      subLP.type = "lowpass"; subLP.frequency.value = 175;
 
-      subG.gain.setValueAtTime(0.005, now);
-      subG.gain.linearRampToValueAtTime(0.55, now + 0.58);
+      subG.gain.setValueAtTime(0.01, now);
+      subG.gain.linearRampToValueAtTime(0.65, now + 0.80);
       subG.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
       subOsc.connect(subLP); subLP.connect(subG); subG.connect(dest);
       subOsc.start(now); subOsc.stop(now + dur + 0.05);
 
-      // 3. Sharp supersonic Doppler turbine whine cutting past the lens
-      const whine = ctx.createOscillator();
-      const whineG = ctx.createGain();
-      whine.type = "triangle";
-      whine.frequency.setValueAtTime(980, now);
-      whine.frequency.linearRampToValueAtTime(1120, now + 0.52);
-      whine.frequency.exponentialRampToValueAtTime(240, now + dur);
-      whineG.gain.setValueAtTime(0.001, now);
-      whineG.gain.linearRampToValueAtTime(0.14, now + 0.55);
-      whineG.gain.exponentialRampToValueAtTime(0.0008, now + dur);
-      whine.connect(whineG); whineG.connect(dest);
-      whine.start(now); whine.stop(now + dur + 0.05);
-
-      this._activeTrailerNodes.push(src, roarG, subOsc, subG, whine, whineG);
+      this._transitionNodes.push(src, roarG, subOsc, subG);
     } catch (_) {}
   }
 
@@ -934,7 +864,7 @@ class LiveTrailer {
     const cutSec = KK.LIVE_TRAILER_CONFIG.shutterCutSec || 1.05;
 
     if (this._phase === "shutter") {
-      if (!this._scenePrepared && this._timer >= 0.18) {
+      if (!this._scenePrepared && this._timer >= 0.28) {
         this._scenePrepared = true;
         this._prepareSceneBehindCurtain(sc);
         this._renderSceneFrame(sc, 0, 0.016, true);
@@ -1086,7 +1016,10 @@ class LiveTrailer {
     vState.paintFinish = "metallic";
     const rig = KK.VehicleBuilder.buildVehicle(vehicleId, vState, false);
     this._addActor(rig.root);
-    return { rig, vState, wheelRot: 0 };
+    const engSpec = (KK.ENGINES && vState.engineId && KK.ENGINES[vState.engineId]) || (KK.ENGINES && Object.values(KK.ENGINES)[0]) || null;
+    const twinTurbo = (vehicleId === "gtr_r35" || vehicleId === "gr_gt");
+    const boostPsi = vehicleId === "gtr_r35" ? 19.5 : (vehicleId === "gr_gt" ? 16.0 : 0.0);
+    return { rig, vState, engSpec, twinTurbo, boostPsi, wheelRot: 0 };
   }
 
   _animateCarVisuals(carObj, dt, { speedKmh, rpm, steerAngle, roll, bounceY, throttle = 1, brake = 0 }) {
@@ -1460,14 +1393,9 @@ class LiveTrailer {
     // SCENE 1: MAESTRO STARTING-LINE FLYBY (CARS BLAST FROM BEHIND CAMERA!)
     // ------------------------------------------------------------------------
     if (sc.id === "gp_startline_flyby" && s.cars) {
-      if (!isWarmup && !s.startedTrackBed) {
-        s.startedTrackBed = true;
-        this._startRacetrackAmbience(sc.duration);
-      }
-
       const p = t / sc.duration;
-      // Subtle dynamic broadcast drift + air-buffet rumble shake when each 400 km/h beast rips past!
       let flybyShake = 0;
+      const carSamples = [];
       for (let i = 0; i < s.cars.length; i++) {
         const c = s.cars[i];
         const age = t - c.launchT;
@@ -1476,27 +1404,31 @@ class LiveTrailer {
         const cz = s.midPt.z + s.dir.z * distAlong + s.right.z * c.laneOff;
         const cy = g.world.getTerrainInfo(cx, cz, false).height + 0.14;
 
-        // Always keep visible=true (parked behind camera until launch) so GPU never stalls mid-shot!
         g.world.toLocal(cx, cy, cz, c.rig.root.position);
         const bounce = Math.sin(t * 26 + i * 2.1) * 0.018;
         c.rig.root.rotation.set(bounce * 0.4, s.yaw, 0);
 
         this._animateCarVisuals(c, dt, {
           speedKmh: c.speed * 3.6,
-          rpm: 8200,
+          rpm: 7600,
           steerAngle: 0,
           roll: 0,
           bounceY: bounce
         });
 
-        // Proximity air-buffet shake as each car tears past the tripod (-20m..+15m)
         const prox = Math.max(0, 1 - Math.abs(distAlong + 12) / 36);
         flybyShake = Math.max(flybyShake, prox * prox);
 
-        if (!isWarmup && !c.fired && distAlong > -155) {
-          c.fired = true;
-          this._playCarDopplerPass(c.engType, i % 2 === 0 ? 1 : -1, { duration: 2.75, volume: 0.36 });
-        }
+        carSamples.push({
+          x: cx, z: cz,
+          vx: s.dir.x * c.speed, vz: s.dir.z * c.speed,
+          baseRpm: i === 2 ? 6600 : (i === 1 ? 6900 : 7200),
+          speedKmh: c.speed * 3.6,
+          engSpec: c.engSpec,
+          twinTurbo: c.twinTurbo,
+          boostPsi: c.boostPsi,
+          throttle: 1.0
+        });
       }
 
       const shakeX = Math.sin(t * 58) * 0.14 * flybyShake;
@@ -1508,6 +1440,10 @@ class LiveTrailer {
       const lookGz = s.midPt.z + s.dir.z * (44 + p * 24) - s.right.z * (1.2 - p * 2.4);
       const lookGy = g.world.getTerrainInfo(lookGx, lookGz, false).height + 1.1;
 
+      if (!isWarmup) {
+        this._driveRealCarDopplerAudio(dt, camGx, camGz, carSamples);
+      }
+
       g.world.toLocal(camGx, camGy, camGz, this._tmpCamPos);
       g.world.toLocal(lookGx, lookGy, lookGz, this._tmpLookAt);
       lockCameraDirect = true;
@@ -1517,17 +1453,13 @@ class LiveTrailer {
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 2: COPSE APEX — AWD GT-R vs RWD GR-GT & VIPER (WIDE TRACKSIDE DOPPLER!)
+    // SCENE 2: COPSE APEX — AWD GT-R vs RWD GR-GT & VIPER (REAL KK.ENGINES DOPPLER!)
     // ------------------------------------------------------------------------
     else if (sc.id === "gp_apex_drift" && s.cars && s.curve) {
-      if (!isWarmup && !s.startedTrackBed) {
-        s.startedTrackBed = true;
-        this._startRacetrackAmbience(sc.duration);
-      }
-
       const p = t / sc.duration;
       const baseU = Math.min(0.82, 0.08 + p * 0.72);
       let leadGx = s.apexPt.x, leadGy = 10, leadGz = s.apexPt.z;
+      const carSamples = [];
 
       for (let i = 0; i < s.cars.length; i++) {
         const c = s.cars[i];
@@ -1557,28 +1489,29 @@ class LiveTrailer {
         const bodyRoll = Math.max(-0.075, Math.min(0.075, -dYaw * 0.75 * (i === 0 ? 0.6 : 1.15)));
         const counterSteer = i === 0 ? dYaw * 1.4 : -slipAngle * 0.85;
         const bounce = Math.sin(t * 18 + i * 1.7) * 0.022;
+        const carSpd = i === 0 ? 52 : 49;
 
         g.world.toLocal(vx, vy, vz, c.rig.root.position);
         c.rig.root.rotation.set(0.018 + bounce * 0.3, c.smoothYaw + slipAngle, bodyRoll);
 
         this._animateCarVisuals(c, dt, {
-          speedKmh: i === 0 ? 185 : 172,
-          rpm: 7200 + (i > 0 ? 650 : 0),
+          speedKmh: carSpd * 3.6,
+          rpm: 6800 + (i > 0 ? 600 : 0),
           steerAngle: Math.max(-0.42, Math.min(0.42, counterSteer)),
           roll: bodyRoll,
           bounceY: bounce
         });
 
-        // Cleanly staggered trackside Doppler + tire screech so all 3 engines (V6-TT, V8, V10) sing distinctly!
-        const fireAtT = i === 0 ? 0.35 : (i === 1 ? 1.65 : 2.95);
-        if (!isWarmup && !c.passFired && t >= fireAtT) {
-          c.passFired = true;
-          this._playCarDopplerPass(c.engType, 1, {
-            withTireScreech: i > 0,
-            duration: 3.15,
-            volume: i === 2 ? 0.36 : 0.30
-          });
-        }
+        carSamples.push({
+          x: vx, z: vz,
+          vx: tang.x * carSpd, vz: tang.z * carSpd,
+          baseRpm: i === 2 ? 6400 : (i === 1 ? 6700 : 7000),
+          speedKmh: carSpd * 3.6,
+          engSpec: c.engSpec,
+          twinTurbo: c.twinTurbo,
+          boostPsi: c.boostPsi,
+          throttle: 0.92
+        });
 
         if (!isWarmup && i > 0 && Math.abs(slipAngle) > 0.12 && g.particles && g.particles.emitFrostOrSand && Math.random() < 0.55) {
           g.particles.emitFrostOrSand(vx, vy + 0.25, vz, true, 1);
@@ -1590,6 +1523,11 @@ class LiveTrailer {
       const camGx = s.apexPt.x - 18 + p * 6;
       const camGz = s.apexPt.z - 22 + p * 5;
       const camGy = g.world.getTerrainInfo(camGx, camGz, false).height + 2.35;
+
+      if (!isWarmup) {
+        this._driveRealCarDopplerAudio(dt, camGx, camGz, carSamples);
+      }
+
       g.world.toLocal(camGx, camGy, camGz, this._tmpCamPos);
       g.world.toLocal(leadGx, leadGy + 0.95, leadGz, this._tmpLookAt);
       camLerpSpeed = 6.5;
@@ -1613,7 +1551,6 @@ class LiveTrailer {
         s.an225.rotation.set(0.02, Math.PI, bank);
       }
 
-      // ONLY ONE K-34 escorting the An-225 on its left wingtip!
       if (s.escL) {
         g.world.toLocal(ax - 58, ay + 4 + Math.sin(t * 1.1) * 0.9, az + 14, s.escL.position);
         s.escL.rotation.set(0.01, Math.PI, bank + Math.sin(t * 1.1) * 0.05);
@@ -1626,7 +1563,6 @@ class LiveTrailer {
       g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
       g.world.toLocal(ax + 6, ay + 2, az - 4, this._tmpLookAt);
 
-      // Surprise 2nd K-34 rockets out of nowhere in the final 1.35s, whizzing past the formation & camera lens!
       if (s.escR) {
         const wipeStart = sc.duration - 1.35;
         if (t < wipeStart) {
@@ -1638,7 +1574,6 @@ class LiveTrailer {
             s.firedWipeSfx = true;
             this._playJetLensWipeSfx();
           }
-          // Streaks in fast from behind-left-high past the An-225 straight across the lens!
           const startX = ax - 140, startY = ay + 55, startZ = az + 180;
           const endX   = camX + 26, endY   = camY - 6,  endZ   = camZ - 36;
           const jx = startX + (endX - startX) * wp;
@@ -1663,10 +1598,9 @@ class LiveTrailer {
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 4: TWO BOATS IN REAL THUNDERSTORM (VISIBLE SKY BOLTS + THUNDER!)
+    // SCENE 4: TWO BOATS IN REAL THUNDERSTORM (1.7S REALISTIC THUNDER DELAY!)
     // ------------------------------------------------------------------------
     else if (sc.id === "twin_boats_storm") {
-      // Keep thunderstorm intensity maxed throughout the scene
       if (g.weather) {
         g.weather.stormEnergy = 1.0;
         g.weather.rainIntensity = 1.0;
@@ -1706,9 +1640,10 @@ class LiveTrailer {
       g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
       g.world.toLocal(lookX, lookY, lookZ, this._tmpLookAt);
 
-      // Position thick 3D forked lightning bolt squarely in the storm sky AHEAD of the camera!
-      const bolt1On = (t > 1.75 && t < 1.98) || (t > 2.04 && t < 2.16);
-      const bolt2On = (t > 4.55 && t < 4.78) || (t > 4.84 && t < 4.96);
+      // Bolt 1 strikes at t=1.15s -> scary thunder rolls in 1.7s later at t=2.85s!
+      // Bolt 2 strikes at t=3.85s -> scary thunder rolls in 1.7s later at t=5.55s!
+      const bolt1On = (t > 1.15 && t < 1.36) || (t > 1.42 && t < 1.54);
+      const bolt2On = (t > 3.85 && t < 4.06) || (t > 4.12 && t < 4.24);
       if (s.boltGroup) {
         s.boltGroup.visible = (!isWarmup && (bolt1On || bolt2On));
         if (s.boltGroup.visible) {
@@ -1723,8 +1658,8 @@ class LiveTrailer {
         }
       }
       if (!isWarmup) {
-        if (!s.thunder1 && t > 1.95) { s.thunder1 = true; this._playThunderRumble(); }
-        if (!s.thunder2 && t > 4.75) { s.thunder2 = true; this._playThunderRumble(); }
+        if (!s.thunder1 && t > 2.85) { s.thunder1 = true; this._playThunderRumble(); }
+        if (!s.thunder2 && t > 5.55) { s.thunder2 = true; this._playThunderRumble(); }
         if (g.audio && g.audio.updateBoatAudio && s.fakeBoat) {
           g.audio.updateBoatAudio(s.fakeBoat, 0.92, false);
         }
