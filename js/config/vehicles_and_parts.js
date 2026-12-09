@@ -65,7 +65,7 @@ KK.RIM_STYLES = {
 };
 KK.getDefaultRimStyle = function(vid) {
   if (vid === "kamaz" || vid === "ural" || vid === "maz537" || vid === "btr80" || vid === "komodo_std" || vid === "komodo_recon" || vid === "komodo_turret" || vid === "uaz_buhanka" || vid === "lc79") return "steel_mil";
-  if (vid === "gtr_r35" || vid === "gr_gt") return "split_y10";
+  if (vid === "gtr_r35" || vid === "gr_gt" || vid === "adder_vx") return "split_y10";
   if (vid === "wrx") return "ce28n";
   if (vid === "evo") return "split_y10";
   if (vid === "supra") return "te37";
@@ -215,6 +215,10 @@ KK.MANUFACTURERS = {
   hokura: {
     id: "hokura", name: "Hokura Motorsport", country: "Japan", tagline: "Dev-Exclusive 1990 HK-1 Spec-R Heritage", color: "#c81d25", secretOnly: true, devOnly: true,
     logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="12" y="8" width="56" height="34" rx="8" fill="#c81d25" stroke="#f8fafc" stroke-width="3"/><path d="M25 14 L32 14 L35 23 L45 23 L48 14 L55 14 L52 36 L45 36 L44 28 L36 28 L35 36 L28 36 Z" fill="#ffffff"/></svg>`
+  },
+  dagger: {
+    id: "dagger", name: "Dagger Performance", country: "USA", tagline: "Raw 8.4L V10 American Venom", color: "#b8121c",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M18 7 L62 7 L58 31 L40 45 L22 31 Z" fill="#181216" stroke="#b8121c" stroke-width="3"/><polygon points="28,15 36,27 32,27" fill="#e6ecf2"/><polygon points="52,15 44,27 48,27" fill="#e6ecf2"/><polygon points="40,12 45,25 40,39 35,25" fill="#e01824"/></svg>`
   }
 };
 
@@ -481,6 +485,13 @@ KK.ENGINES = {
     peakTorqueRpm: 4400, redlineRpm: 8000, idleRpm: 760, basePitch: 0.72, heatRate: 0.90,
     throttleResp: 17.0, stockTurbo: true, stockBoostPsi: 19, antiLag: true, isTwinTurbo: true, isHybridV8: true,
     soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.25, subLvl: 0.86, bodyLvl: 0.68, growlLvl: 0.52, filterBase: 195, filterMax: 1720, wobbleHz: 11.0, wobbleAmt: 0.24, airLvl: 0.125, warmth: 12 }
+  },
+  dagger_v10_84: {
+    id: "dagger_v10_84", name: "8.4L Dagger V10-84 Pushrod NA (Adder VX-1 Factory)", layout: "8.4L OHV 90° Naturally Aspirated V10",
+    price: 48000, fuelType: "petrol", stockHp: 645, baseTorqueNm: 814,
+    peakTorqueRpm: 5000, redlineRpm: 6400, idleRpm: 740, basePitch: 0.62, heatRate: 1.15,
+    throttleResp: 16.5, stockTurbo: false, stockBoostPsi: 0, antiLag: true,
+    soundProfile: { subWave: "sawtooth", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 1.25, subLvl: 0.88, bodyLvl: 0.64, growlLvl: 0.46, filterBase: 155, filterMax: 1180, wobbleHz: 13.5, wobbleAmt: 0.28, airLvl: 0.085, warmth: 11 }
   }
 };
 
@@ -1213,6 +1224,28 @@ KK.VEHICLES = {
       { id: "RR", x:  0.855, y: 0.23, z: -1.250, steer: false, axle: "rear",  radiusScale: 1.01 }
     ],
     desc: "Flagship 2026 Oregga GG-T! True 1:1 4,820 × 2,000 × 1,195 mm all-aluminum spaceframe with CFRP panels (1,750 kg), 650 PS / 850 Nm 4.0L Hot-Vee Twin-Turbo V8 Hybrid, 8-speed wet-clutch rear transaxle, 320+ km/h Hammerhead aero, massive fender extractor vents, boomerang full-width LED tail & quad exhausts!"
+  },
+  adder_vx: {
+    id: "adder_vx", brand: "dagger", name: "2015 Dagger Adder VX-1 GTS (8.4L V10)", category: "Raw American Front-Mid V10 Supercar",
+    suspensionType: "Forged Aluminum Double-Wishbone + Bilstein DampTronic",
+    price: 118000, color: "#b8121c", accentColor: "#14161a", massKg: 1520, cargoSlots: 1, enclosedCargo: true,
+    agileSteer: true,
+    bodyLen: 4.462, bodyWidth: 1.940, bodyHeight: 1.247, cogOffsetY: -0.34, intakeHeight: 0.86,
+    fuelCapacity: 61, stockEngineId: "dagger_v10_84",
+    compatibleEngines: ["dagger_v10_84", "toro_v10", "toyota_g40e", "nissan_vr38", "toro_v12"],
+    driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
+    engineLayout: "front", aeroDownforceCl: 0.42, aeroRearBias: 0.56,
+    defaultFinalDrive: 3.55, defaultGears: [2.66, 1.78, 1.30, 1.00, 0.74, 0.50],
+    wheelRadius: 0.342, wheelWidth: 0.30, restLength: 0.34, maxTravel: 0.22,
+    baseSpringK: 58000, baseDamperC: 7200, baseAntiRoll: 32000, maxSteerDeg: 38, brakeForce: 35500, aeroDrag: 0.34,
+    bedOffset: { x: 0, y: 0.24, z: -1.56 },
+    wheels: [
+      { id: "FL", x: -0.805, y: 0.21, z:  1.305, steer: true,  axle: "front", radiusScale: 0.985 },
+      { id: "FR", x:  0.805, y: 0.21, z:  1.305, steer: true,  axle: "front", radiusScale: 0.985 },
+      { id: "RL", x: -0.818, y: 0.21, z: -1.204, steer: false, axle: "rear",  radiusScale: 1.015 },
+      { id: "RR", x:  0.818, y: 0.21, z: -1.204, steer: false, axle: "rear",  radiusScale: 1.015 }
+    ],
+    desc: "True 1:1 2015 Dagger Adder VX-1 GTS! 4,462 × 1,940 × 1,247 mm, 2,509 mm wheelbase (1,520 kg), thunderous 645 HP / 814 Nm 8.4L NA pushrod V10, 6-speed RWD manual, double-bubble roof, snout NACA hood scoop, deep side gills, side-exit sill exhausts & integrated ducktail!"
   }
 };
 
@@ -1341,7 +1374,7 @@ KK.TRAILERS = {
 KK.ensurePartsInitialized = function(vState) {
   if (!vState.parts || typeof vState.parts !== "object") vState.parts = {};
   const defaultBrand = (vState.vehicleId === "uaz452") ? "krasnyscrap"
-    : ((vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt") ? "kurogane"
+    : ((vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "adder_vx") ? "kurogane"
       : ((vState.vehicleId === "rangerover" || vState.vehicleId === "humvee" || vState.vehicleId === "btr80" || vState.vehicleId === "maz537" || vState.vehicleId === "patrol_y61" || vState.vehicleId === "mega_cruiser" || vState.vehicleId === "lambo_tractor" || vState.vehicleId === "jeep_wrangler" || vState.vehicleId === "t72" || vState.vehicleId === "bm21" || vState.vehicleId === "shilka" || vState.vehicleId === "pzkpfw_140a4") ? "boreal" : "volgaworks"));
   for (const pid of Object.keys(KK.PARTS_CATALOG)) {
     if (!vState.parts[pid]) vState.parts[pid] = { brand: defaultBrand, hp: 100 };
@@ -1371,10 +1404,10 @@ KK.ensurePartsInitialized = function(vState) {
   if (typeof vState.health.headlightR !== "number") vState.health.headlightR = 100;
   if (!vState.tireCompound || !KK.TIRE_COMPOUNDS[vState.tireCompound]) {
     vState.tireCompound = (vState.upgrades && vState.upgrades.mudTires) ? "mud_terrain"
-      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "street_sport" : "all_terrain");
+      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "adder_vx" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "street_sport" : "all_terrain");
   }
   if (!vState.tireBrand || !KK.TIRE_BRANDS[vState.tireBrand]) {
-    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "kurogane"
+    vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "adder_vx" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "kurogane"
       : ((vState.vehicleId === "btr80" || vState.vehicleId === "humvee" || vState.vehicleId === "mega_cruiser") ? "boreal" : "volgaworks");
   }
   if (vState.upgrades && typeof vState.upgrades.btrTurret === "undefined") vState.upgrades.btrTurret = false;

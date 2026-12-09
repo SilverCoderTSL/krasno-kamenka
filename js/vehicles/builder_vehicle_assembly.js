@@ -41,11 +41,11 @@ Object.assign(KK.VehicleBuilder, {
     const matChrome = new THREE.MeshStandardMaterial({ color: 0xdce3eb, roughness: 0.18, metalness: 0.88 });
     const matSpring = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.42, metalness: 0.25 });
     const matTire = new THREE.MeshStandardMaterial({ color: cleanTireColor.clone(), roughness: 0.95, metalness: 0.03, side: THREE.DoubleSide });
-    const rimHex = (vehicleId === "nsx_typer") ? 0xf4f6f8 : ((vehicleId === "porsche_dakar") ? 0xa3854c : ((vehicleId === "wrx") ? 0xd4af37 : ((vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0x14171c : ((vehicleId === "fortuner" || vehicleId === "hilux" || vehicleId === "patrol_y61" || vehicleId === "lc100" || vehicleId === "rangerover" || vehicleId === "jeep_wrangler" || vehicleId === "dacia_sandero") ? 0xd8dfe8 : ((vehicleId === "evo") ? 0x24282e : ((vehicleId === "humvee" || vehicleId === "btr80" || vehicleId === "maz537") ? 0x454a3d : 0xadb6c0))))));
+    const rimHex = (vehicleId === "nsx_typer") ? 0xf4f6f8 : ((vehicleId === "porsche_dakar") ? 0xa3854c : ((vehicleId === "wrx") ? 0xd4af37 : ((vehicleId === "adder_vx") ? 0x6f7680 : ((vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0x14171c : ((vehicleId === "fortuner" || vehicleId === "hilux" || vehicleId === "patrol_y61" || vehicleId === "lc100" || vehicleId === "rangerover" || vehicleId === "jeep_wrangler" || vehicleId === "dacia_sandero") ? 0xd8dfe8 : ((vehicleId === "evo") ? 0x24282e : ((vehicleId === "humvee" || vehicleId === "btr80" || vehicleId === "maz537") ? 0x454a3d : 0xadb6c0)))))));
     const defaultRimHex = rimHex;
     const matRim = new THREE.MeshStandardMaterial({ color: rimHex, roughness: 0.28, metalness: 0.72 });
     if (vState && vState.rimColor) matRim.color.set(vState.rimColor);
-    const defaultBrakeHex = (vehicleId === "nsx_typer" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0xe01824 : ((vehicleId === "gtr_r35" || vehicleId === "porsche_dakar") ? 0xf4be16 : ((vehicleId === "wrx") ? 0xe89c1c : 0xc92a2a));
+    const defaultBrakeHex = (vehicleId === "nsx_typer" || vehicleId === "gr_gt" || vehicleId === "adder_vx" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0xe01824 : ((vehicleId === "gtr_r35" || vehicleId === "porsche_dakar") ? 0xf4be16 : ((vehicleId === "wrx") ? 0xe89c1c : 0xc92a2a));
     const matBrake = new THREE.MeshStandardMaterial({ color: defaultBrakeHex, roughness: 0.38, metalness: 0.34 });
     if (vState && vState.caliperColor) matBrake.color.set(vState.caliperColor);
     const matBrakeRotor = new THREE.MeshStandardMaterial({ color: 0x7a828c, emissive: 0xff2a00, emissiveIntensity: 0.0, roughness: 0.34, metalness: 0.84 });
@@ -241,6 +241,7 @@ Object.assign(KK.VehicleBuilder, {
       const tp = tipList[ti];
       const fm = new THREE.Mesh(flameGeo, flameMat);
       if (tp.dir === "left") fm.rotation.z = Math.PI / 2;
+      else if (tp.dir === "right") fm.rotation.z = -Math.PI / 2;
       else fm.rotation.x = -Math.PI / 2;
       fm.position.set(tp.x, tp.y, tp.z);
       fm.visible = false;
@@ -278,7 +279,7 @@ Object.assign(KK.VehicleBuilder, {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2
     });
-    const NO_FRONT_PLATE = new Set(["gtr_r35", "nsx_typer", "gr_gt", "porsche_dakar", "wrx", "evo", "toroferro_v10", "toroferro_v12"]);
+    const NO_FRONT_PLATE = new Set(["gtr_r35", "nsx_typer", "gr_gt", "adder_vx", "porsche_dakar", "wrx", "evo", "toroferro_v10", "toroferro_v12"]);
     const FRONT_PLATE_POS = {
       fortuner:       [0, 0.515, 2.368],
       hilux:          [0, 0.465, 2.660],
@@ -296,6 +297,7 @@ Object.assign(KK.VehicleBuilder, {
     const REAR_PLATE_POS = {
       nsx_typer:      [0,     0.355, -2.265],
       gr_gt:          [0,     0.445, -2.420],
+      adder_vx:       [0,     0.620, -2.238],
       porsche_dakar:  [0,     0.505, -2.328],
       wrx:            [0,     0.455, -2.249],
       evo:            [0,     0.465, -2.285],
@@ -341,7 +343,7 @@ Object.assign(KK.VehicleBuilder, {
     const hlGlows = [];
     for (const sx of [-1, 1]) {
       const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
-      if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica") {
+      if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica") {
         if (roundHL) {
           const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 14), matChrome);
           bezel.rotation.x = Math.PI / 2; bezel.position.set(sx * hlSpread, hlY, hlZ); chassis.add(bezel);
@@ -361,13 +363,13 @@ Object.assign(KK.VehicleBuilder, {
     }
 
     // Taillights (Skip default square taillights on cars with bespoke LED taillights!)
-    if (vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "dacia_sandero" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "nsx_typer" && vehicleId !== "delica") {
+    if (vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "dacia_sandero" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "nsx_typer" && vehicleId !== "delica") {
       const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.08), matTaillightL);
       tlL.position.set(-halfW * 0.72, 0.72, -halfLen - 0.04); chassis.add(tlL);
       const tlR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.08), matTaillightR);
       tlR.position.set(halfW * 0.72, 0.72, -halfLen - 0.04); chassis.add(tlR);
     }
-    if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica") {
+    if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica") {
       const revL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), matReverse);
       revL.position.set(-halfW * 0.45, 0.72, -halfLen - 0.04); chassis.add(revL);
       const revR = revL.clone(); revR.position.x = halfW * 0.45; chassis.add(revR);
@@ -1126,7 +1128,7 @@ Object.assign(KK.VehicleBuilder, {
 
       // 1. Sculpted Engine Block + V-Bank / Inline Cylinder Heads
       const engM = addXPart("engine", new THREE.BoxGeometry(L.engW * 0.76, L.engH * 0.72, L.engL * 0.92), 0, L.engY - L.engH * 0.06, L.engZ);
-      const isVEng = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "nsx_typer" || vehicleId === "maz537" || vehicleId === "kamaz" || vehicleId === "btr80" || vehicleId === "humvee" || vehicleId === "rangerover");
+      const isVEng = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "adder_vx" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "nsx_typer" || vehicleId === "maz537" || vehicleId === "kamaz" || vehicleId === "btr80" || vehicleId === "humvee" || vehicleId === "rangerover");
       if (isVEng) {
         for (const sx of [-1, 1]) {
           const bank = new THREE.Mesh(new THREE.BoxGeometry(L.engW * 0.34, L.engH * 0.34, L.engL * 0.88), xrayParts.engine);
@@ -1546,7 +1548,7 @@ Object.assign(KK.VehicleBuilder, {
         chassis.userData._swCoatMeshes.push(swCoat);
 
         // Compound-specific 3D tread lugs: deep staggered mud-boggers on M/T or 37" lift; scoop paddles on Sand!
-        const isSportCar = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "nsx_typer" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "wrx" || vehicleId === "evo" || vehicleId === "porsche_dakar" || vehicleId === "dacia_sandero");
+        const isSportCar = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "adder_vx" || vehicleId === "nsx_typer" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "wrx" || vehicleId === "evo" || vehicleId === "porsche_dakar" || vehicleId === "dacia_sandero");
         if (mudTiresActive || tCompId === "mud_terrain") {
           const lugGeo = new THREE.BoxGeometry(wWid * 0.78, (mudTiresActive ? 0.044 : 0.032) * rScale, wRad * 0.16);
           for (let l = 0; l < 14; l++) {
@@ -1920,6 +1922,7 @@ Object.assign(KK.VehicleBuilder, {
           const tp = tipList[i];
           _exhTmpPos.set(tp.x, tp.y, tp.z).applyMatrix4(chassis.matrixWorld);
           if (tp.dir === "left") _exhTmpDir.set(-1, 0.15, 0);
+          else if (tp.dir === "right") _exhTmpDir.set(1, 0.15, 0);
           else _exhTmpDir.set(0, 0.08, -1);
           _exhTmpDir.transformDirection(chassis.matrixWorld).normalize();
           out.push({ x: _exhTmpPos.x + ox, y: _exhTmpPos.y, z: _exhTmpPos.z + oz, dir: _exhTmpDir.clone() });

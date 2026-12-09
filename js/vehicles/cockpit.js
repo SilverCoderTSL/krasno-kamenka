@@ -12,6 +12,7 @@ KK.CockpitBuilder = {
     gtr_r35:       { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
     nsx_typer:     { arch: "jdm",      style: "nsx_typer",      rhd: true,  beltY: 0.730, roofY: 1.11, seatZ: -0.02, yFloor: 0.34, cabW: 1.50, windZ: 0.62, windY: 0.91, windTilt: -0.98, special: "nsx_typer" },
     gr_gt:         { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.785, roofY: 1.13, seatZ: -0.26, yFloor: 0.34, cabW: 1.54, windZ: 0.44, windY: 0.95, windTilt: -1.00, dashDrop: 0.145, dashBack: 0.08, special: "r35_mfd" },
+    adder_vx:      { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.800, roofY: 1.18, seatZ: -0.32, yFloor: 0.34, cabW: 1.48, windZ: 0.30, windY: 1.00, windTilt: -1.02, dashDrop: 0.125, dashBack: 0.08, special: "r35_mfd" },
     toroferro_v10: { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.73, roofY: 1.07, seatZ: -0.14, yFloor: 0.30, cabW: 1.44, windZ: 0.62, windY: 0.90, windTilt: -1.08, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
     toroferro_v12: { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.72, roofY: 1.03, seatZ: -0.10, yFloor: 0.28, cabW: 1.50, windZ: 0.68, windY: 0.87, windTilt: -1.10, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
     wrx:           { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.04, yFloor: 0.44, cabW: 1.44, windZ: 0.58, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
@@ -96,7 +97,7 @@ KK.CockpitBuilder = {
       seats.push({ x: -0.45, y: yF + 0.48, z: zC - 0.95 });
       return seats;
     }
-    if (vehicleId === "nsx_typer" || vehicleId === "gr_gt" || vehicleId === "porsche_dakar" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "kamaz" || vehicleId === "maz537" || vehicleId === "bm21" || vehicleId === "lambo_tractor") {
+    if (vehicleId === "nsx_typer" || vehicleId === "gr_gt" || vehicleId === "adder_vx" || vehicleId === "porsche_dakar" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "kamaz" || vehicleId === "maz537" || vehicleId === "bm21" || vehicleId === "lambo_tractor") {
       // Classic 2-seat cab (1 passenger seat)
       seats.push({ x: pasX, y: yF + 0.09, z: zC - 0.06 });
       return seats;
@@ -1452,7 +1453,7 @@ KK.CockpitBuilder = {
           gaugeSys = this._createGtrGaugeCanvas();
         } else if (vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") {
           gaugeSys = this._createToroferroGaugeCanvas(vehicleId === "toroferro_v12");
-        } else if (vehicleId === "gr_gt") {
+        } else if (vehicleId === "gr_gt" || vehicleId === "adder_vx") {
           gaugeSys = this._createGrGtGaugeCanvas();
         } else {
           gaugeSys = this._createGaugeCanvas(arch, style);
@@ -1542,13 +1543,12 @@ KK.CockpitBuilder = {
           }
           const r35Start = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 10), matRedBtn);
           r35Start.position.set(0, yF + tunnelH + 0.012, zC + 0.36); cockpitGrp.add(r35Start);
-        } else if (vehicleId === "gr_gt") {
-          // TOYOTA GR GT3: Full Motorsport Carbon Race Dash + Floating Telemetry Screen + Red Kill-Switch Bank!
+        } else if (vehicleId === "gr_gt" || vehicleId === "adder_vx") {
+          // TOYOTA GR GT3 / DAGGER ADDER VX-1: Motorsport Carbon Race Dash + Telemetry Screen + Red Start/Switch Bank!
           const raceScr = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.035), matCarbDash);
           raceScr.position.set(0, dashY + 0.15, dashZ - 0.11); raceScr.rotation.y = cfg.rhd ? 0.18 : -0.18; cockpitGrp.add(raceScr);
-          const raceDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.12), matCyanScr);
+          const raceDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.12), vehicleId === "adder_vx" ? matRedBtn : matCyanScr);
           raceDisp.rotation.y = Math.PI + (cfg.rhd ? 0.18 : -0.18); raceDisp.position.set(0, dashY + 0.15, dashZ - 0.132); cockpitGrp.add(raceDisp);
-          // Motorsport toggle switch panel angled toward driver
           const swPanel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.04), matCarbDash);
           swPanel.position.set(0, dashY - 0.03, dashZ - 0.16); swPanel.rotation.x = -0.38; cockpitGrp.add(swPanel);
           for (let si = 0; si < 4; si++) {

@@ -823,19 +823,20 @@ Object.assign(KK.UIManager.prototype, {
 
       // Special Sports Car 2D HUD Speedometer (NSX, GT-R, GR GT, ToroFerro V10/V12, Porsche, WRX, Evo)
       const vidNow = vs.vehicleId;
-      const isSportsHud = (vidNow === "nsx_typer" || vidNow === "gtr_r35" || vidNow === "gr_gt" || vidNow === "toroferro_v10" || vidNow === "toroferro_v12" || vidNow === "porsche_dakar" || vidNow === "wrx" || vidNow === "evo");
+      const isSportsHud = (vidNow === "nsx_typer" || vidNow === "gtr_r35" || vidNow === "gr_gt" || vidNow === "adder_vx" || vidNow === "toroferro_v10" || vidNow === "toroferro_v12" || vidNow === "porsche_dakar" || vidNow === "wrx" || vidNow === "evo");
       setCls("hud-dash", "sport-cluster", isSportsHud);
       setCls("hud-sport-cluster", "hidden", !isSportsHud);
       setCls("hud-std-cluster", "hidden", isSportsHud);
       if (isSportsHud) {
-        const spRpmNorm = Math.max(0, Math.min(1, (v.rpm || 0) / Math.max(7000, eng.redlineRpm || 8500)));
+        const spRpmNorm = Math.max(0, Math.min(1, (v.rpm || 0) / Math.max(6200, eng.redlineRpm || 8500)));
         const arcOff = Math.max(0, 302 * (1 - spRpmNorm));
         setAttr("sport-rpm-arc", "stroke-dashoffset", arcOff.toFixed(1));
         setTxt("sport-speed", Math.round(v.speedKmh));
         setTxt("sport-gear", v.gear === -1 ? "R" : (v.gear === 0 ? "N" : String(v.gear)));
         setTxt("sport-odo", odoKm);
         const tagTxt = vidNow === "nsx_typer" ? ((v.rpm || 0) > 5800 ? "⚡ VTEC ENGAGED" : "TYPE-R NA1")
-          : ((vidNow === "toroferro_v10" || vidNow === "toroferro_v12") ? "CORSA" : "SPORT GT");
+          : (vidNow === "adder_vx" ? "VX-1 V10"
+            : ((vidNow === "toroferro_v10" || vidNow === "toroferro_v12") ? "CORSA" : "SPORT GT"));
         setTxt("sport-tag", tagTxt);
         const boostPct = Math.max(0, Math.min(100, ((v.boostPsi || 0) / 24) * 100));
         setStyle("sport-boost-bar", "width", boostPct.toFixed(1) + "%");

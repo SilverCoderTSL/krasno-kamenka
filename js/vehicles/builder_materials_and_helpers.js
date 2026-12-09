@@ -513,6 +513,7 @@ Object.assign(KK.VehicleBuilder, {
       toroferro_v12  : { x: 0, y: 0.19, z: 1.40, w: 0.66, h: 0.34, l: 0.52, cols: 1, rows: 1, tiers: 1, open: false },
       nsx_typer      : { x: 0, y: 0.22, z: -1.86, w: 0.82, h: 0.38, l: 0.38, cols: 1, rows: 1, tiers: 1, open: false },
       gr_gt          : { x: 0, y: 0.24, z: -1.68, w: 0.90, h: 0.42, l: 0.54, cols: 1, rows: 1, tiers: 1, open: false },
+      adder_vx       : { x: 0, y: 0.24, z: -1.56, w: 0.86, h: 0.38, l: 0.52, cols: 1, rows: 1, tiers: 1, open: false },
       porsche_dakar  : { x: 0, y: 0.38, z: -0.88, w: 0.84, h: 0.36, l: 0.42, cols: 1, rows: 1, tiers: 1, open: false },
       fortuner       : { x: 0, y: 0.56, z: -1.56, w: 1.04, h: 0.64, l: 0.92, cols: 2, rows: 2, tiers: 1, open: false },
       lc100          : { x: 0, y: 0.60, z: -1.62, w: 1.10, h: 0.86, l: 1.04, cols: 2, rows: 2, tiers: 2, open: false },
@@ -1094,12 +1095,12 @@ Object.assign(KK.VehicleBuilder, {
     bay.position.set(0, L.engY, L.engZ);
 
     const engId = (vState && vState.engineId) || "i4_stock";
-    const isV = engId.includes("v6") || engId.includes("v8") || engId.includes("v10") || engId.includes("vr38") || engId.includes("g40e") || engId.includes("v12") || vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12";
+    const isV = engId.includes("v6") || engId.includes("v8") || engId.includes("v10") || engId.includes("vr38") || engId.includes("g40e") || engId.includes("v12") || vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "adder_vx" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12";
     const isTurbo = engId.includes("turbo") || engId.includes("tt") || engId.includes("vr38") || (vState && vState.upgrades && vState.upgrades.turbo);
     const isJdm = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "evo" || vehicleId === "wrx" || vehicleId === "supra" || vehicleId === "silvia");
 
     const matBlock = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.72, metalness: 0.58 });
-    const matCover = new THREE.MeshStandardMaterial({ color: isJdm ? 0xc92a2a : (isV ? 0xd9a016 : 0x2a6f97), roughness: 0.35, metalness: 0.48 });
+    const matCover = new THREE.MeshStandardMaterial({ color: (isJdm || vehicleId === "adder_vx") ? 0xc92a2a : (isV ? 0xd9a016 : 0x2a6f97), roughness: 0.35, metalness: 0.48 });
     const matPipe  = new THREE.MeshStandardMaterial({ color: 0xcbd5e1, roughness: 0.24, metalness: 0.85 });
     const matRad   = new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.85, metalness: 0.35 });
     const matBat   = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.8 });
@@ -1267,6 +1268,27 @@ Object.assign(KK.VehicleBuilder, {
           bore.rotation.y = Math.PI; bore.position.set(tx, ty, tz - 0.112); chassis.add(bore);
           tips.push({ x: tx, y: ty, z: tz - 0.19, dir: "rear" });
         }
+      }
+    } else if (vehicleId === "adder_vx") {
+      // Iconic VX-1 Dual Side-Exit Sill Exhausts tucked into the rocker sills just ahead of the rear wheels!
+      const matChromeTip = new THREE.MeshStandardMaterial({ color: 0xd8e0ea, roughness: 0.18, metalness: 0.90 });
+      const matHeatBezel = new THREE.MeshStandardMaterial({ color: 0x12151a, roughness: 0.55, metalness: 0.35 });
+      const matBoreIn = new THREE.MeshBasicMaterial({ color: 0x07090b });
+      for (const sx of [-1, 1]) {
+        const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.088, 0.24), matHeatBezel);
+        bezel.position.set(sx * 0.920, 0.172, -0.66);
+        chassis.add(bezel);
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.038, 0.12, 14), matChromeTip);
+        barrel.rotation.z = Math.PI / 2;
+        barrel.scale.set(0.82, 1.0, 1.45);
+        barrel.position.set(sx * 0.918, 0.172, -0.66);
+        chassis.add(barrel);
+        const bore = new THREE.Mesh(new THREE.CircleGeometry(0.030, 12), matBoreIn);
+        bore.scale.set(1.38, 0.78, 1.0);
+        bore.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
+        bore.position.set(sx * 0.980, 0.172, -0.66);
+        chassis.add(bore);
+        tips.push({ x: sx * 1.04, y: 0.172, z: -0.66, dir: sx > 0 ? "right" : "left" });
       }
     } else if (vehicleId === "porsche_dakar") {
       // Iconic 992 GT3 Twin Center-Exit Circular Titanium Exhaust Tips!

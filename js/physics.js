@@ -148,7 +148,7 @@ KK.VehiclePhysics = class VehiclePhysics {
 
     let handlingClass = spec && spec.handlingClass;
     if (!handlingClass) {
-      if (id === "gtr_r35" || id === "gr_gt" || id === "porsche_dakar" || id === "toroferro_v10" || id === "toroferro_v12" || id === "nsx_typer") {
+      if (id === "gtr_r35" || id === "gr_gt" || id === "adder_vx" || id === "porsche_dakar" || id === "toroferro_v10" || id === "toroferro_v12" || id === "nsx_typer") {
         handlingClass = "sport";
       } else if (id === "wrx" || id === "evo") {
         handlingClass = "rally";
@@ -172,7 +172,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     if (aeroCd === null) {
       if (id === "uaz452" || id === "kamaz" || id === "humvee") aeroCd = 0.78;
       else if (id === "gr_gt" || id === "nsx_typer" || id === "toroferro_v10" || id === "toroferro_v12") aeroCd = 0.28;
-      else if (id === "wrx" || id === "evo" || id === "gtr_r35") aeroCd = 0.34;
+      else if (id === "wrx" || id === "evo" || id === "gtr_r35" || id === "adder_vx") aeroCd = 0.34;
       else aeroCd = 0.55;
     }
 
