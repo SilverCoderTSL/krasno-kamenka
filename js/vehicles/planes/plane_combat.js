@@ -242,6 +242,19 @@ Object.assign(KK.PlaneManager.prototype, {
       game.network.send({ type: "plane_crash", x: +cx.toFixed(1), y: +cy.toFixed(1), z: +cz.toFixed(1), callsign: game.network.callsign || "PILOT" });
     }
 
+    // Release any carried/slung local vehicle safely near crash site so it never stays frozen in midair
+    if (plane.loadedLocalVehicle) {
+      plane.loadedLocalVehicle = false;
+      plane.slungMassKg = 0;
+      if (game && game.vehicle && this.world) {
+        const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+        const dropX = cx + 8.0, dropZ = cz - 8.0;
+        const dropY = Math.max(seaL, this.world.getTerrainInfo(dropX, dropZ, false).height) + 1.2;
+        game.vehicle.pos.set(dropX, dropY, dropZ);
+        game.vehicle.vel.set(0, 0, 0);
+      }
+    }
+
     // Destroy the aircraft mesh & remove from world (must re-summon at an Airstrip Hangar!)
     this.scene.remove(plane.mesh);
     this._disposePlaneMesh(plane.mesh);
@@ -831,7 +844,7 @@ Object.assign(KK.PlaneManager.prototype, {
       const sp = p.spec;
       const len = sp.length || 16;
       const span = sp.wingspan || 14;
-      const isHeavy = !!sp.cargoTransport;
+      const isHeavy = !!sp.cargoTransport && !sp.isHelicopter;
       const fHalfW = isHeavy ? (p.id === "an225" ? 3.9 : 2.5) : (sp.isHelicopter ? 1.55 : 1.35);
       const fHalfH = isHeavy ? (p.id === "an225" ? 4.4 : 2.8) : (sp.isHelicopter ? 2.1 : 1.55);
 

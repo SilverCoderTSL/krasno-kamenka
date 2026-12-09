@@ -132,7 +132,9 @@ Object.assign(KK.PlaneManager.prototype, {
     }
 
     // 4. Flashing Master Caution / Stall Warning LED + Fuel / Gear / RWR Annunciators
-    const isStall = !p.onGround && !p.vtolMode && (p.speedKmh || 0) < ((p.spec && p.spec.stallKmh) || 70);
+    const isStall = p.isStalling !== undefined
+      ? !!p.isStalling
+      : (!p.onGround && !p.vtolMode && !(p.spec && p.spec.isHelicopter) && (p.speedKmh || 0) < ((p.spec && p.spec.stallKmh) || 70) * (p.gearDown ? 0.84 : 1.0));
     const fuelFrac = (p.fuel !== undefined ? p.fuel : 100) / Math.max(1, p.fuelCapacity || 100);
     const hpFrac = (p.hp !== undefined ? p.hp : 100) / Math.max(1, p.maxHp || 100);
     let anyModCrit = false;

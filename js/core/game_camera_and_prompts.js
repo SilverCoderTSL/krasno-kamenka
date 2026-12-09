@@ -260,7 +260,7 @@ Object.assign(KK.Game.prototype, {
     const armed = !!(this._planeEjectConfirmUntil && performance.now() < this._planeEjectConfirmUntil);
     const col = !!this._planeCardCollapsed;
     const sig = ap
-      ? `P|${ap.id}|${ap.spec.military ? 1 : 0}|${ap.spec.vtol ? 1 : 0}|${this.planeControlMode === 2 ? 2 : 1}|${col ? 1 : 0}|${armed ? 1 : 0}`
+      ? `P|${ap.id}|${ap.spec.military ? 1 : 0}|${ap.spec.vtol ? 1 : 0}|${ap.loadedLocalVehicle ? 1 : 0}|${this.planeControlMode === 2 ? 2 : 1}|${col ? 1 : 0}|${armed ? 1 : 0}`
       : `R|${rp.id}|${rp.callsign}|${col ? 1 : 0}|${armed ? 1 : 0}`;
     if (sig === this._lastPlaneCardSig) return;
     this._lastPlaneCardSig = sig;
@@ -283,7 +283,11 @@ Object.assign(KK.Game.prototype, {
             <div class="pcc-row"><span class="pcc-k">B</span> 10x Flares</div>
           </div>
         </div>` : "";
-      const vtolRow = ap.spec.vtol ? `<div class="pcc-row"><span class="pcc-k">V</span> VTOL Hover</div>` : `<div class="pcc-row"><span class="pcc-k">2×RMB</span> Center Cam</div>`;
+      const vtolRow = ap.spec.slingTransport
+        ? `<div class="pcc-row"><span class="pcc-k">V</span> ${ap.loadedLocalVehicle ? "Drop Sling" : "Hook Sling (35t)"}</div>`
+        : (ap.spec.cargoTransport
+          ? `<div class="pcc-row"><span class="pcc-k">U/V</span> Ramp / ${ap.loadedLocalVehicle ? "Unload" : "Load"}</div>`
+          : (ap.spec.vtol ? `<div class="pcc-row"><span class="pcc-k">V</span> VTOL Hover</div>` : `<div class="pcc-row"><span class="pcc-k">2×RMB</span> Center Cam</div>`));
       card.innerHTML = `
         <div class="pcc-hdr"><span class="pcc-title">✈ ${ap.spec.name}</span><span class="pcc-hint">[H] Hide</span></div>
         <div class="pcc-sec">

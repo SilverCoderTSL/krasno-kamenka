@@ -140,16 +140,25 @@ Object.assign(KK.PlaneManager.prototype, {
         p.groundBraking = p.onGround && braking;
 
         if (sp.isHelicopter) {
-          // v29.9 REWORKED HELICOPTER FLIGHT DYNAMICS (True 3D Rotor-Disk Thrust Vector + SAS + ETL + Ground Effect!)
+          // v29.9 REWORKED HELICOPTER FLIGHT DYNAMICS (True 3D Rotor-Disk Thrust Vector + SAS + ETL + Ground Effect + Sling Load!)
           // Default plane controls:
-          //   W / S        = Collective Up / Down (0.50 = hover neutral)
+          //   W / S        = Collective Up / Down (0.50 = hover neutral unloaded)
           //   ArrowUp/Down = Cyclic Nose Down (accelerate forward) / Nose Up (flare, brake, reverse)
           //   ArrowL / R   = Cyclic Bank Left / Right (strafe at low speed, coordinated turn at cruise)
           //   A / D        = Tail Rotor Yaw Left / Right
           //   Space        = Auto-Hover Stabilizer & Airbrake
+          p.isStalling = false;
           const hasPwr = (p.fuel > 0);
           const heliPwr = hasPwr ? Math.max(0.22, 0.35 + 0.65 * avgEngFrac) : 0.0;
           const tailAuthH = 0.35 + 0.65 * tailFrac;
+
+          // Underslung cargo weight factor (0.0 unloaded -> 1.0 at max sling weight)
+          const slingLoadFrac = (sp.slingTransport && p.loadedLocalVehicle)
+            ? Math.max(0, Math.min(1.0, (p.slungMassKg || 2000) / Math.max(1000, sp.slingMaxKg || 35000)))
+            : 0.0;
+          const slingLiftMult = 1.0 - slingLoadFrac * 0.22;
+          const slingAgilMult = 1.0 - slingLoadFrac * 0.18;
+          const hoverThrNeutral = 0.50 + slingLoadFrac * 0.14;
 
           if (p.heliPitch === undefined) {
             this._tmpE.setFromQuaternion(p.quat, "YXZ");
@@ -159,7 +168,7 @@ Object.assign(KK.PlaneManager.prototype, {
           }
 
           const hSpdNow = Math.hypot(p.vx, p.vz);
-          const maxMsH = (sp.maxKmh || 280) / 3.6;
+          const maxMsH = ((sp.maxKmh || 280) / 3.6) * slingAgilMult;
 
           if (p.onGround) {
             // Stay planted cleanly on landing gear while spooling up collective!
@@ -168,14 +177,14 @@ Object.assign(KK.PlaneManager.prototype, {
             p.heliYaw   += (ctrlYaw * 0.65 * tailAuthH) * stepDt;
             p.vx *= Math.exp(-6.5 * stepDt);
             p.vz *= Math.exp(-6.5 * stepDt);
-            if (hasPwr && p.throttle > 0.51) {
+            if (hasPwr && p.throttle > hoverThrNeutral + 0.01) {
               p.onGround = false;
-              p.vy = Math.max(p.vy, (p.throttle - 0.48) * 14.0 * heliPwr);
+              p.vy = Math.max(p.vy, (p.throttle - (hoverThrNeutral - 0.02)) * 13.5 * heliPwr * slingLiftMult);
             }
           } else {
             // 1. CYCLIC PITCH & ROLL with Smooth Stability Augmentation (SAS)
-            const maxPitch = braking ? 0.06 : 0.44; // ~25° nose down/up
-            const maxBank  = braking ? 0.06 : 0.60; // ~34° bank
+            const maxPitch = braking ? 0.06 : (0.44 * slingAgilMult); // ~25° nose down/up
+            const maxBank  = braking ? 0.06 : (0.60 * slingAgilMult); // ~34° bank
             const tgtPitch = braking ? 0 : (ctrlPitch * maxPitch);
             const tgtRoll  = braking ? 0 : (ctrlRoll  * maxBank);
             const respP = braking ? 7.0 : (Math.abs(ctrlPitch) > 0.05 ? 4.8 : 2.6);
@@ -185,8 +194,8 @@ Object.assign(KK.PlaneManager.prototype, {
 
             // 2. TAIL ROTOR YAW + COORDINATED BANK TURN AT CRUISE SPEED
             const cruiseBlend = Math.min(1.0, hSpdNow / 24.0);
-            const bankTurnYaw = -Math.sin(p.heliRoll) * (sp.turnRate || 1.55) * 0.95 * cruiseBlend;
-            const pedalYaw    = ctrlYaw * (sp.turnRate || 1.55) * (1.28 - 0.35 * cruiseBlend) * tailAuthH;
+            const bankTurnYaw = -Math.sin(p.heliRoll) * (sp.turnRate || 1.55) * 0.95 * cruiseBlend * slingAgilMult;
+            const pedalYaw    = ctrlYaw * (sp.turnRate || 1.55) * (1.28 - 0.35 * cruiseBlend) * tailAuthH * slingAgilMult;
             p.heliYaw += (pedalYaw + bankTurnYaw) * stepDt;
 
             this._tmpQ.setFromEuler(this._tmpE.set(p.heliPitch, p.heliYaw, p.heliRoll, "YXZ"));
@@ -198,29 +207,29 @@ Object.assign(KK.PlaneManager.prototype, {
             this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat).normalize();
             const gAcc = 19.6;
             const aglNow = Math.max(0, p.agl || 0);
-            const groundEffect = aglNow < 9.0 ? (1.0 + (1.0 - aglNow / 9.0) * 0.14) : 1.0;
+            const groundEffect = aglNow < 9.0 ? (1.0 + (1.0 - aglNow / 9.0) * 0.16) : 1.0;
             const etlBoost = 1.0 + Math.min(0.20, (hSpdNow / 26.0) * 0.20); // Effective Translational Lift!
 
             if (hasPwr) {
               // Auto-hover collective stabilization when holding Spacebar
               if (braking) {
-                p.throttle += (0.50 - p.throttle) * Math.min(1, stepDt * 3.8);
+                p.throttle += (hoverThrNeutral - p.throttle) * Math.min(1, stepDt * 3.8);
               }
               const tiltCos = Math.max(0.72, this._tmpUp.y);
-              // Collective mapping: 0.50 = hover neutral (1.0g), 1.0 = ~1.88g strong climb, 0.0 = ~0.22g controlled descent
+              // Collective mapping: 0.50 = hover neutral (1.0g unloaded), 1.0 = ~1.88g climb, 0.0 = ~0.36g safe controlled descent
               const collScale = (p.throttle >= 0.50)
                 ? (1.0 + (p.throttle - 0.50) * 1.76)
-                : (0.22 + (p.throttle / 0.50) * 0.78);
-              const totalLiftAcc = (gAcc / tiltCos) * collScale * heliPwr * groundEffect * etlBoost;
+                : (0.36 + (p.throttle / 0.50) * 0.64);
+              const totalLiftAcc = (gAcc / tiltCos) * collScale * heliPwr * slingLiftMult * groundEffect * etlBoost;
 
-              // Vertical acceleration + gentle hover deadband damping near 50% collective
+              // Vertical acceleration + gentle hover deadband damping near hover neutral collective
               let ay = totalLiftAcc * this._tmpUp.y - gAcc;
-              const inHoverBand = Math.abs(p.throttle - 0.50) < 0.055;
+              const inHoverBand = Math.abs(p.throttle - hoverThrNeutral) < 0.055;
               const vDamp = braking ? 4.2 : (inHoverBand ? 2.8 : 0.95);
               p.vy = (p.vy + ay * stepDt) * Math.exp(-vDamp * stepDt);
 
               // Horizontal rotor-disk thrust vector!
-              const horizBoost = 1.55 + ((sp.accel || 30) - 24) * 0.025;
+              const horizBoost = (1.55 + ((sp.accel || 30) - 24) * 0.025) * slingAgilMult;
               const ax = braking ? 0 : (this._tmpUp.x * totalLiftAcc * horizBoost);
               const az = braking ? 0 : (this._tmpUp.z * totalLiftAcc * horizBoost);
               const dragLin = braking ? 3.9 : 0.34;
@@ -248,6 +257,7 @@ Object.assign(KK.PlaneManager.prototype, {
           p.gLoad = 1.0 + Math.min(1.8, Math.abs(p.heliRoll) * 1.45 + Math.max(0, p.vy) * 0.04);
           p.pitch = p.heliPitch; p.roll = p.heliRoll; p.yaw = p.heliYaw;
         } else if (p.vtolMode && sp.vtol && p.fuel > 0) {
+          p.isStalling = false;
           // FALKE-140 VTOL HOVER PHYSICS (Fixed runway liftoff + Lift-Fan & Engine Health Scaling!)
           this._tmpE.setFromQuaternion(p.quat, "YXZ");
           let yv = this._tmpE.y;
@@ -279,14 +289,18 @@ Object.assign(KK.PlaneManager.prototype, {
           const tvcSpeedMult = (mods && mods.tvcCore && tvcFrac < 0.45) ? (0.80 + tvcFrac * 0.44) : 1.0;
           const tvcAgilMult  = (mods && mods.tvcCore && tvcFrac < 0.45) ? (0.68 + tvcFrac * 0.70) : 1.0;
           const maxMs = ((sp.maxKmh || 300) / 3.6) * tvcSpeedMult;
-          const baseStallMs = (sp.stallKmh || 70) / 3.6;
+          // Extending gear deploys landing flaps/slats (-16% stall speed), and ground effect within ~0.65 wingspans adds up to -12% stall cushion!
+          const flapStallMult = p.gearDown ? 0.84 : 1.0;
+          const geSpan = Math.max(8.0, (sp.wingspan || 14.0) * 0.65);
+          const geProx = (!p.onGround && (p.agl || 0) < geSpan) ? Math.max(0, 1.0 - (p.agl || 0) / geSpan) : 0.0;
+          const baseStallMs = ((sp.stallKmh || 70) / 3.6) * flapStallMult * (1.0 - geProx * 0.12);
           // Losing wing lift raises effective stall speed — keep speed high to limp home on one wing!
           const stallMs = baseStallMs / Math.max(0.46, Math.sqrt(Math.max(0.18, wingLiftFrac)));
           const takeoffMs = (sp.takeoffKmh || 95) / 3.6;
 
           const ctrlAuth = p.onGround
             ? Math.min(1, p.speedMs / Math.max(8, takeoffMs * 0.55))
-            : Math.max(0.28, Math.min(1.05, p.speedMs / takeoffMs));
+            : Math.max(0.32, Math.min(1.05, p.speedMs / takeoffMs));
           const tailAuth = 0.24 + 0.76 * tailFrac;
 
           if (p.onGround) {
@@ -349,7 +363,8 @@ Object.assign(KK.PlaneManager.prototype, {
           // Thrust (scaled by Engine Module HP!), Drag (increased by missing wing / damaged pontoons), Gravity & Brakes!
           const gearDrag = p.gearDown ? 0.14 : 0.0;
           const dmgDrag = (1.0 - wingLiftFrac) * 0.22 + ((p.onWater && mods && mods.pontoons && pontoonFrac < 0.45) ? 0.55 : 0);
-          const airbrakeDrag = p.airbraking ? 26.5 : 0.0;
+          // Speed-proportional airbrake: full 26.5 m/s² bite at jet cruise, gentle ~14 m/s² on landing approach so it won't snap-stall!
+          const airbrakeDrag = p.airbraking ? (9.5 + 17.0 * Math.min(1.0, p.speedMs / 100.0)) : 0.0;
           const wheelBrakeDrag = p.groundBraking ? 30.0 : 0.0;
           const gBleedDrag = (!p.onGround && p.gLoad > 1.35) ? Math.pow(p.gLoad - 1.2, 1.55) * 4.4 : 0.0;
           const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - dmgDrag);
@@ -376,32 +391,37 @@ Object.assign(KK.PlaneManager.prototype, {
             const liftSpdBoost = Math.min(1.0, p.speedMs / Math.max(15, stallMs * 1.35));
             sinkVy -= (1.0 - wingLiftFrac) * (1.0 - liftSpdBoost * 0.72) * 14.5;
           }
-          if (!p.onGround && !p.vtolMode && p.speedMs < stallMs) {
+          const isStallingNow = !p.onGround && !p.vtolMode && p.speedMs < stallMs;
+          p.isStalling = isStallingNow;
+          if (isStallingNow) {
             const axX = this._axisX || (this._axisX = new THREE.Vector3(1, 0, 0));
             const axZ = this._axisZ || (this._axisZ = new THREE.Vector3(0, 0, 1));
             const stallDef = Math.min(1.0, (stallMs - p.speedMs) / Math.max(1, stallMs));
-            sinkVy -= stallDef * 21.0;
-            if (this._tmpFwd.y > -0.62) {
+            // Progressive stall mush (gentle near stall speed, firmer in deep stall) cushioned by ground effect on landing flare!
+            const geSinkMult = 1.0 - geProx * 0.45;
+            sinkVy -= Math.pow(stallDef, 1.45) * 13.5 * geSinkMult;
+            if (this._tmpFwd.y > -0.58) {
               this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
               const invSign = this._tmpUp.y >= -0.05 ? 1 : -1;
-              const noseDropRate = (0.38 + stallDef * 1.15) * stepDt * invSign;
+              const noseDropRate = (0.10 + Math.pow(stallDef, 1.25) * 0.78) * stepDt * invSign;
               this._tmpQ.setFromAxisAngle(axX, noseDropRate);
               p.quat.multiply(this._tmpQ);
             }
-            const buffetRoll = Math.sin(performance.now() * 0.011 + p.gx * 0.05) * stallDef * 0.55 * stepDt;
+            const buffetRoll = Math.sin(performance.now() * 0.011 + p.gx * 0.05) * stallDef * 0.34 * stepDt;
             this._tmpQ.setFromAxisAngle(axZ, buffetRoll);
             p.quat.multiply(this._tmpQ).normalize();
             this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
-            if (this._stallBeepCd <= 0 && game && game.audio && game.audio.playStallBeep) {
+            if (this._stallBeepCd <= 0 && stallDef > 0.06 && game && game.audio && game.audio.playStallBeep) {
               game.audio.playStallBeep();
-              this._stallBeepCd = 0.45;
+              this._stallBeepCd = 0.50;
             }
           }
           p.vx = this._tmpFwd.x * p.speedMs;
           p.vy = this._tmpFwd.y * p.speedMs + sinkVy;
           p.vz = this._tmpFwd.z * p.speedMs;
 
-          if (p.onGround && (p.speedMs < takeoffMs * 0.92 || p.vy < 1.5)) p.vy = 0;
+          // Keep aircraft planted during landing rollout when braking or low throttle; only lift off above rotation speed!
+          if (p.onGround && (p.groundBraking || p.throttle < 0.25 || p.speedMs < takeoffMs * 0.88 || p.vy < 1.5)) p.vy = 0;
           p.gx += p.vx * stepDt;
           p.gy += p.vy * stepDt;
           p.gz += p.vz * stepDt;
@@ -519,12 +539,16 @@ Object.assign(KK.PlaneManager.prototype, {
       p.agl = Math.max(0, p.gy - floorY);
 
       const groundSnapTol = p.onGround ? 0.55 : 0.14;
+      // Prevent clipping beneath runway/terrain during a last-second landing flare
+      if (p.gy < floorY && !vtolLifting && p.vy > 0.35) {
+        p.gy = floorY;
+      }
       if (p.gy <= floorY + groundSnapTol && !vtolLifting && p.vy <= 0.35) {
         const impactVy = Math.abs(p.vy);
         this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
-        const invertedHit = (this._tmpUp.y < 0.35);
+        const invertedHit = (this._tmpUp.y < 0.25);
 
-        // REAL CRASH CONDITIONS (Respect 1.5s spawnGrace so freshly spawned planes never explode on runway!)
+        // TIERED LANDING & CRASH CONDITIONS (Respect 1.5s spawnGrace so freshly spawned planes never explode on runway!)
         if (!p.onGround && !(p.spawnGrace > 0)) {
           if (!isActive) {
             this._crashPlane(p, "PILOTLESS CRASH", game);
@@ -534,9 +558,52 @@ Object.assign(KK.PlaneManager.prototype, {
             this._crashPlane(p, sp.amphibious ? "PONTOONS DESTROYED — WATER FLOODING" : "WATER IMPACT", game);
             continue;
           }
-          if (invertedHit || impactVy > 15.5 || (!p.gearDown && !sp.amphibious && p.speedMs > 24 && impactVy > 5.5)) {
-            this._crashPlane(p, invertedHit ? "INVERTED GROUND IMPACT" : (!p.gearDown ? "GEAR-UP BELLY CRASH" : "HARD IMPACT"), game);
+          if (invertedHit) {
+            this._crashPlane(p, "INVERTED GROUND IMPACT", game);
             continue;
+          }
+          const isBellyTouch = (!p.gearDown && !sp.amphibious && !sp.isHelicopter && p.speedMs > 24);
+          const maxSurvivableVy = sp.isHelicopter ? 22.0 : 24.0;
+          if (isBellyTouch && impactVy > 12.5) {
+            this._crashPlane(p, "GEAR-UP BELLY CRASH", game);
+            continue;
+          }
+          if (impactVy > maxSurvivableVy) {
+            this._crashPlane(p, "HARD IMPACT", game);
+            continue;
+          }
+          // Survivable Gear-Up Belly Landing OR Hard Landing (14.5..24 m/s): hull damage + sparks + warning instead of instant fireball!
+          if (isBellyTouch || impactVy > 14.5) {
+            const maxHpVal = p.maxHp || 120;
+            const dmgFrac = isBellyTouch
+              ? (0.24 + Math.min(0.28, (impactVy / 12.5) * 0.28))
+              : (0.12 + Math.min(0.42, ((impactVy - 14.5) / Math.max(1, maxSurvivableVy - 14.5)) * 0.42));
+            const dmgAmt = Math.max(8, Math.round(maxHpVal * dmgFrac));
+            p.hp = Math.max(0, (p.hp !== undefined ? p.hp : maxHpVal) - dmgAmt);
+            if (isBellyTouch) p.speedMs *= 0.72;
+            if (game && game.particles) {
+              for (let spk = 0; spk < 8; spk++) {
+                game.particles.emitRGB(
+                  p.gx + (Math.random() - 0.5) * 3.0, nextSurfY + 0.35, p.gz + (Math.random() - 0.5) * 3.0,
+                  (Math.random() - 0.5) * 9, 2.5 + Math.random() * 5.0, (Math.random() - 0.5) * 9,
+                  1.0, 0.72, 0.22, 1.15, -9.5, 0.75
+                );
+              }
+            }
+            if (game && game.audio && game.audio.playImpact) game.audio.playImpact(0.85);
+            if (game) game.cameraShake = Math.max(game.cameraShake || 0, 0.65);
+            if (p.hp <= 0) {
+              this._crashPlane(p, isBellyTouch ? "GEAR-UP BELLY CRASH" : "HARD IMPACT", game);
+              continue;
+            }
+            if (game && game.ui) {
+              game.ui.toast(
+                isBellyTouch
+                  ? `⚠ GEAR-UP BELLY LANDING (-${dmgAmt} HP)! Lower landing gear [G] before touchdown!`
+                  : `⚠ HARD LANDING (-${dmgAmt} HP, ${impactVy.toFixed(1)} m/s)! Flare earlier to soften touchdown!`,
+                true
+              );
+            }
           }
         }
 
@@ -918,31 +985,139 @@ Object.assign(KK.PlaneManager.prototype, {
         }
       }
 
-      // v29.6 Cargo Transport Ramp / An-225 Hinged Nose Visor Animation & Carried Vehicle 6-DOF Sync!
+      // v29.6 Cargo Transport Ramp / An-225 Hinged Nose Visor Animation & Carried Vehicle 6-DOF Sync + Mi-8 Underslung Hoist!
       if (sp.cargoTransport) {
-        const tgtRamp = p.rampOpen ? 1 : 0;
-        p.rampProgress = (p.rampProgress || 0) + (tgtRamp - (p.rampProgress || 0)) * Math.min(1, stepDt * 2.8);
-        if (ud) {
-          if (ud.noseVisorPivot) {
-            // An-225 Mriya iconic upward-opening nose visor (swings up 68 degrees!)
-            ud.noseVisorPivot.rotation.x = -p.rampProgress * 1.18;
-          }
-          if (ud.cargoRampPivot) {
-            if (sp.rampType === "nose") {
-              ud.cargoRampPivot.visible = p.rampProgress > 0.20;
-              ud.cargoRampPivot.rotation.x = Math.max(0, (p.rampProgress - 0.20) / 0.80) * 0.44;
+        if (sp.slingTransport) {
+          const rig = ud && ud.slingRig;
+          const hasLoad = !!(p.loadedLocalVehicle && game && game.vehicle);
+          if (rig && rig.group) rig.group.visible = hasLoad;
+          if (hasLoad) {
+            const veh = game.vehicle;
+            const vsp = veh.spec || {};
+            const vehHalfH = ((vsp.bodyHeight || 1.55) * 0.5) + (vsp.wheelRadius || 0.45);
+            const hookLoc = (rig && rig.attachLocal) ? rig.attachLocal : this._tmpV1.set(0, sp.slingAttachY || -0.78, sp.slingAttachZ || 0.65);
+            const hookOffW = this._tmpV2.copy(hookLoc).applyQuaternion(p.quat);
+            const hookWx = p.gx + hookOffW.x;
+            const hookWy = p.gy + hookOffW.y;
+            const hookWz = p.gz + hookOffW.z;
+
+            // Damped pendulum swing driven by helicopter horizontal acceleration
+            const prevVx = p._prevSlingVx !== undefined ? p._prevSlingVx : (p.vx || 0);
+            const prevVz = p._prevSlingVz !== undefined ? p._prevSlingVz : (p.vz || 0);
+            const axH = Math.max(-22, Math.min(22, ((p.vx || 0) - prevVx) / stepDt));
+            const azH = Math.max(-22, Math.min(22, ((p.vz || 0) - prevVz) / stepDt));
+            p._prevSlingVx = p.vx || 0;
+            p._prevSlingVz = p.vz || 0;
+
+            const slingLen = (sp.slingLength || 5.8) + vehHalfH * 0.85;
+            if (p.onGround) {
+              p.slingSwingX = (p.slingSwingX || 0) * Math.exp(-8.0 * stepDt);
+              p.slingSwingZ = (p.slingSwingZ || 0) * Math.exp(-8.0 * stepDt);
+              p.slingSwingVx = 0;
+              p.slingSwingVz = 0;
             } else {
-              // Il-76MD rear clamshell ramp folds UP flush (+0.36 rad) when closed, swings DOWN (-0.56 rad) onto runway when open!
-              ud.cargoRampPivot.rotation.x = 0.36 - p.rampProgress * 0.92;
+              const kPend = 7.2, cPend = 3.4;
+              const drvX = -axH * 0.042;
+              const drvZ = -azH * 0.042;
+              p.slingSwingVx = ((p.slingSwingVx || 0) + (drvX - (p.slingSwingX || 0) * kPend - (p.slingSwingVx || 0) * cPend) * stepDt);
+              p.slingSwingVz = ((p.slingSwingVz || 0) + (drvZ - (p.slingSwingZ || 0) * kPend - (p.slingSwingVz || 0) * cPend) * stepDt);
+              p.slingSwingX = Math.max(-0.30, Math.min(0.30, (p.slingSwingX || 0) + p.slingSwingVx * stepDt));
+              p.slingSwingZ = Math.max(-0.30, Math.min(0.30, (p.slingSwingZ || 0) + p.slingSwingVz * stepDt));
+            }
+
+            const sx = p.slingSwingX || 0;
+            const sz = p.slingSwingZ || 0;
+            const sMag = Math.min(0.42, Math.hypot(sx, sz));
+            const vehX = hookWx + Math.sin(sx) * slingLen;
+            const vehZ = hookWz + Math.sin(sz) * slingLen;
+            const rawVehY = hookWy - Math.cos(sMag) * slingLen;
+            const ghVeh = this.world ? this.world.getTerrainInfo(vehX, vehZ, false).height : (p.gy - 10);
+            const minVehY = ghVeh + vehHalfH * 0.92;
+            const touchingGround = rawVehY <= minVehY + 0.05;
+            const vehY = Math.max(rawVehY, minVehY);
+
+            veh.pos.set(vehX, vehY, vehZ);
+            veh.vel.set(p.vx || 0, p.vy || 0, p.vz || 0);
+            if (veh.angVel) veh.angVel.set(0, 0, 0);
+            if (veh.quat) {
+              const swayScale = touchingGround ? 0.0 : 0.42;
+              this._tmpE.set(-sz * swayScale, p.yaw || 0, sx * swayScale, "YXZ");
+              veh.quat.setFromEuler(this._tmpE);
+            }
+
+            // Update 3D steel cable + spreader ring + 4 corner straps in Mi-8 local space!
+            if (rig && rig.mainCable && rig.straps && rig.straps.length === 4) {
+              const invQ = (this._slingInvQ || (this._slingInvQ = new THREE.Quaternion())).copy(p.quat).invert();
+              const vTopW = (this._slingV1 || (this._slingV1 = new THREE.Vector3()));
+              const vSprL = (this._slingV2 || (this._slingV2 = new THREE.Vector3()));
+              const vCorL = (this._slingV3 || (this._slingV3 = new THREE.Vector3()));
+              const segDir = (this._slingDir || (this._slingDir = new THREE.Vector3()));
+              const upY = (this._slingUpY || (this._slingUpY = new THREE.Vector3(0, 1, 0)));
+
+              const placeSeg = (mesh, aL, bL, rad) => {
+                segDir.subVectors(bL, aL);
+                const len = segDir.length();
+                if (len < 0.04) {
+                  mesh.visible = false;
+                  return;
+                }
+                mesh.visible = true;
+                mesh.position.addVectors(aL, bL).multiplyScalar(0.5);
+                mesh.scale.set(rad, len, rad);
+                segDir.multiplyScalar(1 / len);
+                mesh.quaternion.setFromUnitVectors(upY, segDir);
+              };
+
+              const attachH = (vsp.bodyHeight || 1.55) * 0.46;
+              const spreadRise = Math.min(1.55, Math.max(0.55, (hookWy - (vehY + attachH)) * 0.35));
+              vTopW.set(vehX - p.gx, (vehY + attachH + spreadRise) - p.gy, vehZ - p.gz);
+              vSprL.copy(vTopW).applyQuaternion(invQ);
+
+              placeSeg(rig.mainCable, hookLoc, vSprL, 0.045);
+              if (rig.spreaderRing) rig.spreaderRing.position.copy(vSprL);
+
+              const hw = (vsp.bodyWidth || 2.1) * 0.42;
+              const hl = (vsp.bodyLen || 4.4) * 0.36;
+              const corners = [
+                [ hw, attachH,  hl],
+                [-hw, attachH,  hl],
+                [ hw, attachH, -hl],
+                [-hw, attachH, -hl]
+              ];
+              for (let ci = 0; ci < 4; ci++) {
+                vCorL.set(corners[ci][0], corners[ci][1], corners[ci][2]);
+                if (veh.quat) vCorL.applyQuaternion(veh.quat);
+                vCorL.set(vehX + vCorL.x - p.gx, vehY + vCorL.y - p.gy, vehZ + vCorL.z - p.gz);
+                vCorL.applyQuaternion(invQ);
+                placeSeg(rig.straps[ci], vSprL, vCorL, 0.032);
+              }
             }
           }
-        }
-        if (p.loadedLocalVehicle && game && game.vehicle) {
-          const bayOff = this._tmpV1.set(0, (sp.cargoDeckY || 1.55) + 0.42, sp.cargoBayZ || 0).applyQuaternion(p.quat);
-          game.vehicle.pos.set(p.gx + bayOff.x, p.gy + bayOff.y, p.gz + bayOff.z);
-          game.vehicle.vel.set(p.vx || 0, p.vy || 0, p.vz || 0);
-          if (game.vehicle.angVel) game.vehicle.angVel.set(0, 0, 0);
-          if (game.vehicle.quat) game.vehicle.quat.copy(p.quat);
+        } else {
+          const tgtRamp = p.rampOpen ? 1 : 0;
+          p.rampProgress = (p.rampProgress || 0) + (tgtRamp - (p.rampProgress || 0)) * Math.min(1, stepDt * 2.8);
+          if (ud) {
+            if (ud.noseVisorPivot) {
+              // An-225 Mriya iconic upward-opening nose visor (swings up 68 degrees!)
+              ud.noseVisorPivot.rotation.x = -p.rampProgress * 1.18;
+            }
+            if (ud.cargoRampPivot) {
+              if (sp.rampType === "nose") {
+                ud.cargoRampPivot.visible = p.rampProgress > 0.20;
+                ud.cargoRampPivot.rotation.x = Math.max(0, (p.rampProgress - 0.20) / 0.80) * 0.44;
+              } else {
+                // Il-76MD rear clamshell ramp folds UP flush (+0.36 rad) when closed, swings DOWN (-0.56 rad) onto runway when open!
+                ud.cargoRampPivot.rotation.x = 0.36 - p.rampProgress * 0.92;
+              }
+            }
+          }
+          if (p.loadedLocalVehicle && game && game.vehicle) {
+            const bayOff = this._tmpV1.set(0, (sp.cargoDeckY || 1.55) + 0.42, sp.cargoBayZ || 0).applyQuaternion(p.quat);
+            game.vehicle.pos.set(p.gx + bayOff.x, p.gy + bayOff.y, p.gz + bayOff.z);
+            game.vehicle.vel.set(p.vx || 0, p.vy || 0, p.vz || 0);
+            if (game.vehicle.angVel) game.vehicle.angVel.set(0, 0, 0);
+            if (game.vehicle.quat) game.vehicle.quat.copy(p.quat);
+          }
         }
       }
     }

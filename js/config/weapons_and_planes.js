@@ -366,8 +366,10 @@ KK.PLANES = {
     desc: "TRUE 1:1 IRL SCALE (88.4m wingspan, 84m length, 43.35m × 6.4m × 4.4m hollow hold)! Hinged nose visor & ramp [U], twin H-tail, 6 individual D-18T turbofans & 4-section modular wings!"
   },
   mi8: {
-    id: "mi8", name: 'Oblast M-8MT Utility Helicopter', role: "Soviet Twin-Turbine Heavy Transport Helicopter",
-    military: false, isHelicopter: true, engineType: "prop", price: 115000,
+    id: "mi8", name: 'Oblast M-8MT Utility Helicopter', role: "Soviet Twin-Turbine Heavy Transport & Crane Helicopter",
+    military: false, isHelicopter: true, cargoTransport: true, slingTransport: true,
+    slingMaxKg: 35000, slingLength: 5.8, slingAttachY: -0.78, slingAttachZ: 0.65,
+    engineType: "prop", price: 115000,
     maxKmh: 260, cruiseKmh: 225, stallKmh: 0, takeoffKmh: 0, accel: 24,
     turnRate: 1.45, pitchRate: 1.35, rollRate: 1.65,
     amphibious: false, retractableGear: false, vtol: true,
@@ -376,7 +378,7 @@ KK.PLANES = {
     bodyColor: "#d8e0e8", accentColor: "#d9534f",
     ammoCannon: 0, ammoOrdnance: 0, ammoAAM: 0, ammoAGM: 0, flaresMax: 40,
     armor: { front: 10, sideFront: 8, sideRear: 8, rear: 8, roof: 8, belly: 12, turret: 8, label: "Riveted Soviet Transport Airframe (8–12mm)" },
-    desc: "Legendary Soviet workhorse twin-turbine helicopter! 5-blade main rotor, glazed cockpit, 16 passenger seats & effortless vertical takeoff/hover anywhere ([W/S] Collective, [Space] Auto-Hover)!"
+    desc: "Legendary Soviet workhorse twin-turbine crane helicopter! 5-blade main rotor, 16 passenger seats, vertical hover ([W/S] Collective, [Space] Auto-Hover) & heavy underslung cargo sling [V] capable of airlifting 1 car, truck, APC, or light/medium tank up to 35t!"
   },
   mi24: {
     id: "mi24", name: 'Oblast M-24P "Krokodil" Gunship', role: "Soviet Armored Flying-Tank Attack Helicopter",

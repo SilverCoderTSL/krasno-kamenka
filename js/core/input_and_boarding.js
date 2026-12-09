@@ -326,16 +326,26 @@ Object.assign(KK.Game.prototype, {
           if (apK.spec.cargoTransport) {
             if (apK.loadedLocalVehicle) {
               if (this.planes.unmountLocalVehicle(apK, this.vehicle, this.ui, this.audio)) {
-                this.planes.activePlane = null;
-                this.onFoot = false;
+                if (!apK.spec.slingTransport) {
+                  this.planes.activePlane = null;
+                  this.onFoot = false;
+                }
                 if (this._updatePlaneControlsCard) this._updatePlaneControlsCard();
               }
             } else if (this.vehicle) {
               const dVeh = Math.hypot(apK.gx - this.vehicle.pos.x, apK.gz - this.vehicle.pos.z);
-              if (dVeh <= 75) {
-                this.planes.mountLocalVehicle(apK, this.vehicle, this.ui, this.audio);
+              const maxDist = (apK.spec.slingTransport && !apK.onGround) ? 28 : 75;
+              if (dVeh <= maxDist) {
+                if (this.planes.mountLocalVehicle(apK, this.vehicle, this.ui, this.audio) && this._updatePlaneControlsCard) {
+                  this._updatePlaneControlsCard();
+                }
               } else if (this.ui) {
-                this.ui.toast(`⚠ Park your vehicle within 75m of ${apK.spec.name} to load it (currently ${Math.round(dVeh)}m away)!`, true);
+                this.ui.toast(
+                  apK.spec.slingTransport && !apK.onGround
+                    ? `⚠ Hover within ${maxDist}m of your vehicle to hook the sling (currently ${Math.round(dVeh)}m away)!`
+                    : `⚠ Park your vehicle within ${maxDist}m of ${apK.spec.name} to load it (currently ${Math.round(dVeh)}m away)!`,
+                  true
+                );
               }
             }
           } else {

@@ -782,8 +782,19 @@ KK.PlaneManager = class PlaneManager {
     return null;
   }
 
+  getVehicleTotalMassKg(vehicle) {
+    if (!vehicle || !vehicle.spec) return 0;
+    const baseKg = vehicle.spec.massKg || 2000;
+    const cargoKg = (vehicle.cargoCount || 0) * 450;
+    return baseKg + cargoKg;
+  }
+
   toggleCargoRamp(plane, ui, audio) {
     if (!plane || !plane.spec || !plane.spec.cargoTransport) return false;
+    if (plane.spec.slingTransport) {
+      if (ui) ui.toast(`🪝 ${plane.spec.name} uses an underslung cargo hoist — press [V] to hook or release a vehicle (Max ${((plane.spec.slingMaxKg || 35000) / 1000).toFixed(0)}t)!`);
+      return false;
+    }
     if (!plane.onGround && (plane.agl || 0) > 6 && (plane.speedKmh || 0) > 120) {
       if (ui) ui.toast("⚠ Slow down & land before opening the cargo ramp / nose visor!", true);
       return false;
@@ -802,7 +813,7 @@ KK.PlaneManager = class PlaneManager {
     let hitPlane = null;
     for (let i = 0; i < this.spawnedPlanes.length; i++) {
       const p = this.spawnedPlanes[i];
-      if (!p || !p.spec || !p.spec.cargoTransport || !p.onGround) continue;
+      if (!p || !p.spec || !p.spec.cargoTransport || p.spec.slingTransport || !p.onGround) continue;
       const dx = gx - p.gx, dz = gz - p.gz;
       if (dx * dx + dz * dz > 58 * 58) continue;
       const yaw = p.yaw || 0;
@@ -842,32 +853,99 @@ KK.PlaneManager = class PlaneManager {
 
   mountLocalVehicle(plane, vehicle, ui, audio, opts = null) {
     if (!plane || !plane.spec || !plane.spec.cargoTransport || !vehicle) return false;
-    if (!plane.onGround && (plane.agl || 0) > 8) {
-      if (ui) ui.toast("⚠ Land the transport aircraft before loading a vehicle!", true);
-      return false;
+    const isSling = !!plane.spec.slingTransport;
+    const vName = (vehicle.spec && vehicle.spec.name) ? vehicle.spec.name : "Vehicle";
+
+    if (isSling) {
+      if (!plane.onGround && (plane.agl || 0) > 24) {
+        if (ui) ui.toast(`⚠ Descend below 24m AGL to hook ${vName} onto the ${plane.spec.name} sling!`, true);
+        return false;
+      }
+      if (!plane.onGround && (plane.speedKmh || 0) > 45) {
+        if (ui) ui.toast("⚠ Slow to a hover (<45 km/h) before hooking the cargo sling!", true);
+        return false;
+      }
+      const totalKg = this.getVehicleTotalMassKg(vehicle);
+      const maxKg = plane.spec.slingMaxKg || 35000;
+      if (totalKg > maxKg) {
+        if (ui) ui.toast(
+          `⚠ TOO HEAVY FOR ${plane.spec.name}! ${vName} weighs ${(totalKg / 1000).toFixed(1)}t (Max sling limit: ${(maxKg / 1000).toFixed(1)}t — use Il-76 or An-225 for heavy MBTs!)`,
+          true
+        );
+        return false;
+      }
+      plane.slungMassKg = totalKg;
+      plane.slingSwingX = 0;
+      plane.slingSwingZ = 0;
+      plane.slingSwingVx = 0;
+      plane.slingSwingVz = 0;
+    } else {
+      if (!plane.onGround && (plane.agl || 0) > 8) {
+        if (ui) ui.toast("⚠ Land the transport aircraft before loading a vehicle!", true);
+        return false;
+      }
     }
-    // Unmount from any other plane first
+
+    // Unmount from any other plane first (only one vehicle per aircraft)
     for (const op of this.spawnedPlanes) {
-      if (op && op !== plane) op.loadedLocalVehicle = false;
+      if (op && op !== plane) {
+        op.loadedLocalVehicle = false;
+        op.slungMassKg = 0;
+      }
     }
     plane.loadedLocalVehicle = true;
     const keepRampOpen = !!(opts && opts.keepRampOpen);
-    if (!keepRampOpen) plane.rampOpen = false; // Seal cargo bay for takeoff when loaded from cockpit/hangar
+    if (!isSling && !keepRampOpen) plane.rampOpen = false; // Seal cargo bay for takeoff when loaded from cockpit/hangar
     vehicle.vel.set(0, 0, 0);
     if (vehicle.angVel) vehicle.angVel.set(0, 0, 0);
     if (audio && audio.playWrench) audio.playWrench();
-    const vName = (vehicle.spec && vehicle.spec.name) ? vehicle.spec.name : "Vehicle";
     const cargoNote = (vehicle.cargoCount && vehicle.cargoCount > 0) ? ` (+ ${vehicle.cargoCount} delivery crates secured!)` : "";
     if (ui) {
-      ui.toast(keepRampOpen
-        ? `🔒 ${vName} STRAPPED inside ${plane.spec.name} cargo hold${cargoNote}! [F] Exit car to board cockpit, or [I] Ignition ON to unstrap!`
-        : `🚛 ${vName} strapped inside ${plane.spec.name} cargo hold${cargoNote}! Press [U] for ramp, [V] on runway to unload!`);
+      if (isSling) {
+        const massT = ((plane.slungMassKg || 0) / 1000).toFixed(1);
+        const maxT = ((plane.spec.slingMaxKg || 35000) / 1000).toFixed(0);
+        ui.toast(`🪝 ${vName} (${massT}t / ${maxT}t) HOOKED under ${plane.spec.name}${cargoNote}! Raise collective [W] to lift, press [V] to release!`);
+      } else {
+        ui.toast(keepRampOpen
+          ? `🔒 ${vName} STRAPPED inside ${plane.spec.name} cargo hold${cargoNote}! [F] Exit car to board cockpit, or [I] Ignition ON to unstrap!`
+          : `🚛 ${vName} strapped inside ${plane.spec.name} cargo hold${cargoNote}! Press [U] for ramp, [V] on runway to unload!`);
+      }
     }
     return true;
   }
 
   unmountLocalVehicle(plane, vehicle, ui, audio) {
     if (!plane || !plane.loadedLocalVehicle || !vehicle) return false;
+    const isSling = !!(plane.spec && plane.spec.slingTransport);
+    const vName = (vehicle.spec && vehicle.spec.name) ? vehicle.spec.name : "Vehicle";
+
+    if (isSling) {
+      if (!plane.onGround && (plane.agl || 0) > 24) {
+        if (ui) ui.toast("⚠ Descend below 24m AGL before releasing the slung vehicle!", true);
+        return false;
+      }
+      if ((plane.speedKmh || 0) > 45) {
+        if (ui) ui.toast("⚠ Slow below 45 km/h to safely set down the slung vehicle!", true);
+        return false;
+      }
+      plane.loadedLocalVehicle = false;
+      plane.slungMassKg = 0;
+      const vehHalfH = ((vehicle.spec && vehicle.spec.bodyHeight) || 1.6) * 0.5 + ((vehicle.spec && vehicle.spec.wheelRadius) || 0.45);
+      const dropX = vehicle.pos.x;
+      const dropZ = vehicle.pos.z;
+      const gh = this.world ? this.world.getTerrainInfo(dropX, dropZ, false).height : plane.gy;
+      const dropY = Math.max(vehicle.pos.y, gh + vehHalfH * 0.92);
+      vehicle.pos.set(dropX, dropY, dropZ);
+      vehicle.vel.set((plane.vx || 0) * 0.45, Math.min(0, plane.vy || 0), (plane.vz || 0) * 0.45);
+      if (vehicle.angVel) vehicle.angVel.set(0, 0, 0);
+      if (vehicle.quat) {
+        vehicle.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), plane.yaw || 0);
+      }
+      if (audio && audio.playWrench) audio.playWrench();
+      if (ui) ui.toast(`🪝 ${vName} released from ${plane.spec.name} sling! Land & press [F] to drive it!`);
+      return true;
+    }
+
     if (!plane.onGround && (plane.agl || 0) > 8) {
       if (ui) ui.toast("⚠ Land on a runway or flat ground before unloading your vehicle!", true);
       return false;
@@ -893,7 +971,6 @@ KK.PlaneManager = class PlaneManager {
       vehicle.quat.setFromAxisAngle(new THREE.Vector3(0, 1, 0), exitYaw);
     }
     if (audio && audio.playWrench) audio.playWrench();
-    const vName = (vehicle.spec && vehicle.spec.name) ? vehicle.spec.name : "Vehicle";
     if (ui) ui.toast(`🚛 ${vName} rolled down the ${plane.spec.name} ramp! Ready to drive!`);
     return true;
   }

@@ -288,6 +288,32 @@ KK.PLANE_BUILDERS.mi8 = function buildMi8Mesh(pm, sp) {
   addHeliGear( 1.92, fY - 0.78, -0.35, 1.16, 0.42, false, "left");
   addHeliGear(-1.92, fY - 0.78, -0.35, 1.16, 0.42, false, "right");
 
+  // 5B. EXTERNAL BELLY CARGO HOIST HOOK & DYNAMIC 4-STRAP UNDERSLUNG SLING RIG (MAX 35T)
+  const slingAttachPos = new THREE.Vector3(0, fY - 1.08, 0.65);
+  const hookMount = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.14, 0.56), matTi);
+  hookMount.position.set(0, fY - 0.96, 0.65); exteriorGroup.add(hookMount);
+  const hookShackle = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.036, 8, 14), matAmbL);
+  hookShackle.position.copy(slingAttachPos); exteriorGroup.add(hookShackle);
+
+  const slingGroup = new THREE.Group();
+  slingGroup.visible = false;
+  const matCable = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.42, metalness: 0.78 });
+  const matStrap = new THREE.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.55, metalness: 0.25 });
+  const unitCylGeo = new THREE.CylinderGeometry(1, 1, 1, 8);
+  const mainCable = new THREE.Mesh(unitCylGeo, matCable);
+  slingGroup.add(mainCable);
+  const spreaderRing = new THREE.Mesh(new THREE.TorusGeometry(0.32, 0.055, 8, 16), matTi);
+  spreaderRing.rotation.x = Math.PI * 0.5;
+  slingGroup.add(spreaderRing);
+  const straps = [];
+  for (let si = 0; si < 4; si++) {
+    const st = new THREE.Mesh(unitCylGeo, matStrap);
+    slingGroup.add(st);
+    straps.push(st);
+  }
+  root.add(slingGroup);
+  const slingRig = { group: slingGroup, attachLocal: slingAttachPos, mainCable, spreaderRing, straps };
+
   // 6. AVIATION NAV LIGHTS
   const lRed = new THREE.Mesh(new THREE.SphereGeometry(0.18, 8, 8), matRedL);
   lRed.position.set(1.62, fY - 0.52, 1.95); navLightsGroup.add(lRed);
@@ -512,8 +538,15 @@ KK.PLANE_BUILDERS.mi8 = function buildMi8Mesh(pm, sp) {
 
     const fuelPct = p.fuelCapacity ? Math.max(0, Math.min(1, (p.fuel || 0) / p.fuelCapacity)) : 1.0;
     ctx.fillStyle = "#0a161a"; ctx.fillRect(14, 134, 482, 58);
-    ctx.fillStyle = "#34d399"; ctx.font = "bold 13px monospace"; ctx.textAlign = "left";
-    ctx.fillText(`MI-8MT HIP  •  V/S:${(p.vy || 0) >= 0 ? "+" : ""}${(p.vy || 0).toFixed(1)}m/s  •  FUEL:${Math.round(fuelPct * 100)}%`, 24, 158);
+    ctx.fillStyle = "#34d399"; ctx.font = "bold 12px monospace"; ctx.textAlign = "left";
+    const slingTxt = p.loadedLocalVehicle
+      ? `SLING: ${((p.slungMassKg || 0) / 1000).toFixed(1)}t/${((p.spec && p.spec.slingMaxKg ? p.spec.slingMaxKg : 35000) / 1000).toFixed(0)}t`
+      : "SLING: READY (35t)";
+    ctx.fillText(`MI-8MT  V/S:${(p.vy || 0) >= 0 ? "+" : ""}${(p.vy || 0).toFixed(1)}m/s  FUEL:${Math.round(fuelPct * 100)}%`, 22, 155);
+    ctx.fillStyle = p.loadedLocalVehicle ? "#38bdf8" : "#94a3b8";
+    ctx.textAlign = "right";
+    ctx.fillText(slingTxt, 488, 155);
+    ctx.textAlign = "left";
     ctx.fillStyle = "#14242a"; ctx.fillRect(24, 168, 456, 14);
     ctx.fillStyle = fuelPct < 0.2 ? "#ef4444" : "#38bdf8"; ctx.fillRect(25, 169, Math.round(454 * fuelPct), 12);
 
@@ -585,7 +618,7 @@ KK.PLANE_BUILDERS.mi8 = function buildMi8Mesh(pm, sp) {
     cockpitRig, cockpitEye: { x: 0.46, y: cY + 0.56, z: cZ + 0.10 },
     cockpitTier: "standard", moduleXrayMats,
     wingMeshesL: [], wingMeshesR: [], tailMeshes,
-    damageVisuals,
+    damageVisuals, slingRig,
     canopyGlassMat: matGlass, canopyBaseOpacity: matGlass.opacity,
     mainRotor, tailRotor, isHelicopter: true
   };
