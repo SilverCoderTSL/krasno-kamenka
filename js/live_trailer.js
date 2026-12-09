@@ -666,8 +666,8 @@ class LiveTrailer {
     } catch (_) {}
   }
 
-  // Massive, chest-shaking fighter jet afterburner rumble for the K-34 lens wipe!
-  // Tracked in _transitionNodes so it roars COMPLETELY UNINTERRUPTED across the black cut!
+  // Massive, deep, chest-rattling military fighter jet afterburner roar + stereo echo tail!
+  // Tracked in _transitionNodes so it roars & echoes COMPLETELY UNINTERRUPTED through the black cut!
   _playJetLensWipeSfx() {
     const g = this.game;
     if (!g || !g.audio || !g.audio.ctx || g.audio.muted) return;
@@ -676,53 +676,108 @@ class LiveTrailer {
       const now = ctx.currentTime;
       const dest = g.audio.master || ctx.destination;
 
-      const dur = 2.1;
+      const dur = 3.2;
 
-      // 1. Massive deep afterburner broadband thrust roar
+      // Dedicated wet+dry jet wipe bus with stereo ping-pong stratosphere/valley echo!
+      const dryBus = ctx.createGain();
+      dryBus.gain.value = 1.0;
+      dryBus.connect(dest);
+
+      const echoIn = ctx.createGain();
+      echoIn.gain.value = 0.72;
+      const dL = ctx.createDelay(1.0); dL.delayTime.value = 0.19;
+      const dR = ctx.createDelay(1.0); dR.delayTime.value = 0.31;
+      const fbL = ctx.createGain(); fbL.gain.value = 0.48;
+      const fbR = ctx.createGain(); fbR.gain.value = 0.48;
+      const echoLP = ctx.createBiquadFilter();
+      echoLP.type = "lowpass"; echoLP.frequency.value = 520;
+      const echoOut = ctx.createGain();
+      echoOut.gain.setValueAtTime(0.85, now);
+      echoOut.gain.setValueAtTime(0.85, now + 2.4);
+      echoOut.gain.exponentialRampToValueAtTime(0.001, now + 3.6);
+
+      echoIn.connect(echoLP);
+      echoLP.connect(dL);
+      echoLP.connect(dR);
+      dL.connect(fbL); fbL.connect(dR);
+      dR.connect(fbR); fbR.connect(dL);
+
+      if (ctx.createStereoPanner) {
+        const pL = ctx.createStereoPanner(); pL.pan.value = -0.65;
+        const pR = ctx.createStereoPanner(); pR.pan.value =  0.65;
+        dL.connect(pL); pL.connect(echoOut);
+        dR.connect(pR); pR.connect(echoOut);
+      } else {
+        dL.connect(echoOut);
+        dR.connect(echoOut);
+      }
+      echoOut.connect(dest);
+
+      // Soft-clipping waveshaper gives that raw, tearing military afterburner crackle (NOT a soft swish!)
+      const shaper = ctx.createWaveShaper();
+      const curve = new Float32Array(256);
+      for (let i = 0; i < 256; i++) {
+        const x = (i * 2) / 256 - 1;
+        curve[i] = Math.tanh(x * 3.2);
+      }
+      shaper.curve = curve;
+
+      // 1. Deep, tearing low-end afterburner thrust wall (brown noise, dark LP ceiling = zero airy swish!)
       const buf = ctx.createBuffer(1, Math.floor(ctx.sampleRate * dur), ctx.sampleRate);
       const data = buf.getChannelData(0);
       let lastOut = 0;
       for (let i = 0; i < data.length; i++) {
         const white = Math.random() * 2 - 1;
-        lastOut = (lastOut + 0.11 * white) / 1.11;
-        data[i] = white * 0.35 + lastOut * 2.9;
+        lastOut = (lastOut + 0.065 * white) / 1.065;
+        data[i] = lastOut * 4.2 + white * 0.12;
       }
       const src = ctx.createBufferSource();
       src.buffer = buf;
 
       const lp = ctx.createBiquadFilter();
       lp.type = "lowpass";
-      lp.frequency.setValueAtTime(190, now);
-      lp.frequency.exponentialRampToValueAtTime(2100, now + 0.85);
-      lp.frequency.exponentialRampToValueAtTime(120, now + dur);
+      lp.frequency.setValueAtTime(140, now);
+      lp.frequency.exponentialRampToValueAtTime(680, now + 0.88); // Deep roaring thrust, never tinny!
+      lp.frequency.exponentialRampToValueAtTime(95, now + dur);
 
       const roarG = ctx.createGain();
-      roarG.gain.setValueAtTime(0.02, now);
-      roarG.gain.exponentialRampToValueAtTime(0.95, now + 0.82);
+      roarG.gain.setValueAtTime(0.03, now);
+      roarG.gain.exponentialRampToValueAtTime(1.15, now + 0.85);
+      roarG.gain.exponentialRampToValueAtTime(0.32, now + 1.75);
       roarG.gain.exponentialRampToValueAtTime(0.001, now + dur);
 
-      src.connect(lp); lp.connect(roarG); roarG.connect(dest);
+      src.connect(shaper);
+      shaper.connect(lp);
+      lp.connect(roarG);
+      roarG.connect(dryBus);
+      roarG.connect(echoIn);
       src.start(now);
 
-      // 2. Heavy sub-bass jet turbine shockwave rumble
-      const subOsc = ctx.createOscillator();
-      const subG = ctx.createGain();
-      subOsc.type = "sawtooth";
-      subOsc.frequency.setValueAtTime(62, now);
-      subOsc.frequency.linearRampToValueAtTime(115, now + 0.82);
-      subOsc.frequency.exponentialRampToValueAtTime(32, now + dur);
-
+      // 2. Massive chest-shaking dual-engine sub-bass shockwave (36Hz + 58Hz)
       const subLP = ctx.createBiquadFilter();
-      subLP.type = "lowpass"; subLP.frequency.value = 175;
-
-      subG.gain.setValueAtTime(0.01, now);
-      subG.gain.linearRampToValueAtTime(0.65, now + 0.80);
+      subLP.type = "lowpass"; subLP.frequency.value = 145;
+      const subG = ctx.createGain();
+      subG.gain.setValueAtTime(0.02, now);
+      subG.gain.linearRampToValueAtTime(0.88, now + 0.82);
+      subG.gain.exponentialRampToValueAtTime(0.28, now + 1.65);
       subG.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      subLP.connect(subG);
+      subG.connect(dryBus);
+      subG.connect(echoIn);
 
-      subOsc.connect(subLP); subLP.connect(subG); subG.connect(dest);
-      subOsc.start(now); subOsc.stop(now + dur + 0.05);
+      [56, 84, 38].forEach((baseF, idx) => {
+        const osc = ctx.createOscillator();
+        osc.type = idx === 2 ? "sine" : "sawtooth";
+        osc.frequency.setValueAtTime(baseF * 1.15, now);
+        osc.frequency.linearRampToValueAtTime(baseF * 1.32, now + 0.82);
+        osc.frequency.exponentialRampToValueAtTime(Math.max(22, baseF * 0.48), now + dur);
+        osc.connect(subLP);
+        osc.start(now);
+        osc.stop(now + dur + 0.05);
+        this._transitionNodes.push(osc);
+      });
 
-      this._transitionNodes.push(src, roarG, subOsc, subG);
+      this._transitionNodes.push(src, roarG, subG, dryBus, echoOut);
     } catch (_) {}
   }
 
