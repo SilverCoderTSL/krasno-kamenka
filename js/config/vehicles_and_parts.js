@@ -489,9 +489,9 @@ KK.ENGINES = {
   dagger_v10_84: {
     id: "dagger_v10_84", name: "8.4L Dagger V10-84 Pushrod NA (Adder VX-1 Factory)", layout: "8.4L OHV 90° Naturally Aspirated V10",
     price: 48000, fuelType: "petrol", stockHp: 645, baseTorqueNm: 814,
-    peakTorqueRpm: 5000, redlineRpm: 6400, idleRpm: 740, basePitch: 0.62, heatRate: 1.15,
+    peakTorqueRpm: 5000, redlineRpm: 6400, idleRpm: 740, basePitch: 0.68, heatRate: 1.15,
     throttleResp: 16.5, stockTurbo: false, stockBoostPsi: 0, antiLag: true,
-    soundProfile: { subWave: "sawtooth", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 1.25, subLvl: 0.88, bodyLvl: 0.64, growlLvl: 0.46, filterBase: 155, filterMax: 1180, wobbleHz: 13.5, wobbleAmt: 0.28, airLvl: 0.085, warmth: 11 }
+    soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.252, subLvl: 1.08, bodyLvl: 0.78, growlLvl: 0.68, filterBase: 215, filterMax: 3450, wobbleHz: 11.5, wobbleAmt: 0.30, airLvl: 0.15, warmth: 16 }
   }
 };
 
@@ -662,7 +662,7 @@ KK.VEHICLES = {
   gtr_r35: {
     id: "gtr_r35", brand: "nissan", name: 'Travolt Garuda PT-R TRAMO', category: "Twin-Turbo AWD Track Supercar",
     suspensionType: "Bilstein DampTronic Track Coilovers + ATTESA E-TS AWD",
-    price: 46500, color: "#edf0f5", accentColor: "#d61c24", massKg: 1680, cargoSlots: 3, enclosedCargo: true,
+    price: 175000, color: "#edf0f5", accentColor: "#d61c24", massKg: 1680, cargoSlots: 3, enclosedCargo: true,
     bodyLen: 4.70, bodyWidth: 1.895, bodyHeight: 1.37, cogOffsetY: -0.30, intakeHeight: 0.90,
     fuelCapacity: 78, stockEngineId: "nissan_vr38",
     compatibleEngines: ["nissan_vr38", "toyota_2jz", "rover_ajv8"],
@@ -683,14 +683,14 @@ KK.VEHICLES = {
   fortuner: {
     id: "fortuner", brand: "toyota", name: "Oregga Atlas (AN60) 4x4 SUV", category: "Legendary 7-Seat Body-on-Frame 4x4 SUV",
     suspensionType: "IFS Double-Wishbone Coilovers + 4-Link Rear Coil Suspension",
-    price: 24500, color: "#eef1f5", accentColor: "#1f252b", massKg: 1960, cargoSlots: 4, enclosedCargo: true,
-    bodyLen: 4.705, bodyWidth: 1.84, bodyHeight: 1.795, cogOffsetY: 0.18, intakeHeight: 1.08,
-    fuelCapacity: 80, stockEngineId: "toyota_1gd",
+    price: 24500, color: "#eef1f5", accentColor: "#1f252b", massKg: 1960, cargoSlots: 4, enclosedCargo: true, wearMult: 0.85,
+    bodyLen: 4.705, bodyWidth: 1.84, bodyHeight: 1.795, cogOffsetY: 0.14, intakeHeight: 1.08,
+    fuelCapacity: 90, stockEngineId: "toyota_1gd",
     compatibleEngines: ["toyota_1gd", "toyota_1vd", "toyota_1hz", "toyota_2jz"],
-    driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
+    driveType: "4WD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
     defaultFinalDrive: 3.91, defaultGears: [4.31, 2.33, 1.44, 1.00, 0.84, 0.70],
     wheelRadius: 0.388, wheelWidth: 0.265, restLength: 0.44, maxTravel: 0.34,
-    baseSpringK: 49000, baseDamperC: 6100, baseAntiRoll: 13200, maxSteerDeg: 48, agileSteer: true, brakeForce: 27500,
+    baseSpringK: 49000, baseDamperC: 6400, baseAntiRoll: 16200, maxSteerDeg: 50, agileSteer: true, brakeForce: 29500,
     bedOffset: { x: 0, y: 0.56, z: -1.56 },
     wheels: [
       { id: "FL", x: -0.770, y: 0.24, z:  1.425, steer: true,  axle: "front" },
@@ -698,7 +698,7 @@ KK.VEHICLES = {
       { id: "RL", x: -0.770, y: 0.24, z: -1.325, steer: false, axle: "rear"  },
       { id: "RR", x:  0.770, y: 0.24, z: -1.325, steer: false, axle: "rear"  }
     ],
-    desc: "True 1:1 2012–2015 AN60 Oregga Atlas! 4,705 × 1,840 × 1,795 mm (1,850 mm w/ roof rails), 2,750 mm wheelbase, 265/65R17 silver alloys, iconic 3-bar chrome grille, side running boards, clear dual-circle taillights & unbreakable family-hauler 4x4 poise!"
+    desc: "True 1:1 2012–2015 AN60 Oregga Atlas! Full-Time 4WD w/ Torsen center diff & factory rear LSD, 90L expedition tank, plush 4-link coil rear (-15% wear), tighter 2.75m turning radius & stronger brakes than the Taurus pickup!"
   },
   lc100: {
     id: "lc100", brand: "toyota", name: "Oregga Frontier 100 GXR (4500 EFI)", category: "Flagship GCC 7-Seat Desert Station Wagon",
@@ -875,7 +875,7 @@ KK.VEHICLES = {
   t72: {
     id: "t72", brand: "uvz", name: "K-72B Main Battle Tank (Kontakt-1)", category: "43.5T Tracked Apex Counter-Threat",
     suspensionType: "12 Independent Torsion-Bar Roadwheels + Articulated Closed-Loop Steel Tracks",
-    price: 75000, secretUnlock: true, isTracked: true, rearEngine: true,
+    price: 275000, secretUnlock: true, isTracked: true, rearEngine: true,
     color: "#3d4c33", accentColor: "#242c1e", massKg: 43500, cargoSlots: 0, enclosedCargo: true,
     bodyLen: 6.95, bodyWidth: 3.59, bodyHeight: 2.23, cogOffsetY: 0.36, intakeHeight: 2.05,
     fuelCapacity: 1200, stockEngineId: "v84ms_v12",
@@ -904,7 +904,7 @@ KK.VEHICLES = {
   bm21: {
     id: "bm21", brand: "uvz", name: 'KM-21 "Grad" 6x6 Rocket MLRS', category: "13.7T 40-Tube 122mm Rocket Artillery",
     suspensionType: "Heavy Ural-4320 6x6 Solid-Axle Leaf Springs",
-    price: 65000, secretUnlock: true, isArtillery: true,
+    price: 125000, secretUnlock: true, isArtillery: true,
     color: "#43533a", accentColor: "#283322", massKg: 13700, cargoSlots: 0, enclosedCargo: true,
     bodyLen: 7.35, bodyWidth: 2.48, bodyHeight: 2.85, cogOffsetY: 0.42, intakeHeight: 1.72,
     fuelCapacity: 600, stockEngineId: "kamaz_740",
@@ -927,7 +927,7 @@ KK.VEHICLES = {
   shilka: {
     id: "shilka", brand: "uvz", name: 'KSU-23-4 "Shilka" Quad-23mm SPAAG', category: "19T Tracked Radar Cryptid Shredder",
     suspensionType: "12 Independent Torsion-Bar Roadwheels + Articulated Steel Tracks",
-    price: 70000, secretUnlock: true, isTracked: true, rearEngine: true, isShilka: true,
+    price: 145000, secretUnlock: true, isTracked: true, rearEngine: true, isShilka: true,
     color: "#4a5942", accentColor: "#273123", massKg: 19000, cargoSlots: 0, enclosedCargo: true,
     bodyLen: 6.54, bodyWidth: 3.12, bodyHeight: 2.58, cogOffsetY: 0.36, intakeHeight: 1.85,
     fuelCapacity: 520, stockEngineId: "kamaz_740",

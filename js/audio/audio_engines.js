@@ -30,6 +30,22 @@ Object.assign(KK.AudioEngine.prototype, {
         gainBoost: 1.36, highRpmRoar: 0.72
       };
     }
+    // 1B. 2015 Dagger Adder VX-1 GTS 8.4L OHV 90° Odd-Fire Side-Pipe V10 (`dagger_v10_84`)
+    if (id === "dagger_v10_84") {
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.252, overtoneMult: 2.506,
+        subLvl: 1.08, bodyLvl: 0.78, growlLvl: 0.68, overtoneLvl: 0.40,
+        formantBase: 215, formantSpan: 640, formantQ: 2.2, formantDb: 13.0,
+        formant2Base: 940, formant2Span: 980, formant2Q: 2.3, formant2Db: 8.2,
+        filterBase: 225, filterMax: 3450, filterQ: 1.9,
+        wobbleWave: "sine", wobbleHz: 11.5, wobbleAmt: 0.30,
+        gritAmt: 18.5, gritHighBoost: 22.0, gritHz: 92,
+        clatterLvl: 0.022, clatterHz: 2150, gearWhine: 0.022, gearPitch: 1.18, fanLvl: 0.0,
+        warmth: 16, airLvl: 0.155, popChance: 1.0, popDeep: true, echoSend: 0.96,
+        gainBoost: 1.48, highRpmRoar: 0.84
+      };
+    }
     // 2. Lamborghini Aventador SVJ 6.5L NA V12 (`toro_v12`)
     if (id === "toro_v12") {
       return {
@@ -459,6 +475,7 @@ Object.assign(KK.AudioEngine.prototype, {
     // Bespoke harmonic spectra (replaces uniform sawtooth/square buzz with authentic firing-order overtones)
     this._engWaves.v8_crossplane = build([1.00, 0.72, 0.44, 0.56, 0.34, 0.20, 0.16, 0.11, 0.07, 0.04], 0.18);
     this._engWaves.v10_exotic    = build([0.88, 0.54, 0.76, 0.38, 0.62, 0.28, 0.40, 0.22, 0.16, 0.12, 0.08], 0.08);
+    this._engWaves.v10_viper     = build([1.00, 0.78, 0.72, 0.44, 0.74, 0.34, 0.46, 0.26, 0.20, 0.15, 0.10], 0.22);
     this._engWaves.i6_v12_howl   = build([1.00, 0.48, 0.78, 0.26, 0.42, 0.54, 0.20, 0.18, 0.24, 0.10, 0.08], 0.05);
     this._engWaves.flat6_gt3     = build([0.82, 0.52, 0.74, 0.40, 0.50, 0.46, 0.34, 0.22, 0.16, 0.11], 0.12);
     this._engWaves.boxer_uel     = build([1.00, 0.86, 0.42, 0.48, 0.22, 0.24, 0.12, 0.09, 0.05], 0.42);
@@ -469,6 +486,7 @@ Object.assign(KK.AudioEngine.prototype, {
   _resolveEngineWaveKey(engSpec, ch) {
     const id = (engSpec && engSpec.id) || "";
     if (id === "toro_v10") return "v10_exotic";
+    if (id === "dagger_v10_84") return "v10_viper";
     if (id === "toro_v12" || id === "toyota_2jz" || id === "nissan_tb48" || id === "hokura_c30a" || id === "nissan_vr38" || id === "d12a_v12" || id === "v84ms_v12" || id === "cat_c13_711") return "i6_v12_howl";
     if (id === "porsche_f6_tt") return "flat6_gt3";
     if (id === "subaru_ej257" || (engSpec && engSpec.isBoxer)) return "boxer_uel";
@@ -1253,7 +1271,7 @@ Object.assign(KK.AudioEngine.prototype, {
   // ============================================================================
   _classifyStarterArchetype(engSpec, isDiesel = false) {
     const id = (engSpec && engSpec.id) || "";
-    if (id === "toro_v12" || id === "toro_v10" || id === "porsche_f6_tt" || id === "hokura_c30a" || id === "nissan_vr38" || id === "toyota_g40e") {
+    if (id === "toro_v12" || id === "toro_v10" || id === "dagger_v10_84" || id === "porsche_f6_tt" || id === "hokura_c30a" || id === "nissan_vr38" || id === "toyota_g40e") {
       return "exotic";
     }
     if (id === "rover_ajv8" || id === "subaru_ej257" || id === "toyota_2jz" || id === "nissan_tb48" || id === "mitsu_4g63t") {

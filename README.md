@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v31.5 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v31.6 ONLINE — Open-World Sandbox
 
 A massive 200 km × 200 km browser-based open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox built with Three.js. Set across the Siberian frontier and a 10-island geopolitical archipelago, with zero-dependency WebSocket-over-TLS online multiplayer.
 
