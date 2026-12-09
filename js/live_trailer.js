@@ -206,6 +206,18 @@ class LiveTrailer {
       if (smOv) smOv.classList.add("hidden");
     }
 
+    // Close any active modal (Garage, Map, Options, etc.) so NOTHING blocks the trailer!
+    if (g.ui && g.ui.closeModal) {
+      try { g.ui.closeModal(); } catch (_) {}
+    }
+    if (KK.GarageBlueprint && KK.GarageBlueprint.unmount3D) {
+      try { KK.GarageBlueprint.unmount3D(); } catch (_) {}
+    }
+    const modalOv = document.getElementById("modal-overlay");
+    if (modalOv) modalOv.classList.add("hidden");
+    const tutBox = document.getElementById("tutorial-box");
+    if (tutBox) tutBox.classList.add("hidden");
+
     if (document.pointerLockElement && document.exitPointerLock) {
       try { document.exitPointerLock(); } catch (_) {}
     }
@@ -2015,7 +2027,9 @@ class LiveTrailer {
       "hud-foot-panel", "hud-helm", "hud-flight", "quick-controls-popover",
       "quick-controls-dock", "tutorial-box", "armor-viewer-banner",
       "armor-viewer-tooltip", "lwr-fcs-banner", "radar-hud-overlay",
-      "shilka-radar-wrap", "aim-reticle", "combat-hitmarker"
+      "shilka-radar-wrap", "aim-reticle", "combat-hitmarker",
+      "modal-overlay", "radial-emote-wheel", "status-overlay",
+      "gunner-sight-overlay", "underwater-overlay", "windshield-canvas"
     ];
     if (hide) {
       const saved = [];
@@ -2043,7 +2057,7 @@ class LiveTrailer {
     style.id = "kk-live-trailer-style";
     style.textContent = `
       .lt-root {
-        position: fixed; inset: 0; z-index: 9500;
+        position: fixed; inset: 0; z-index: 99999;
         pointer-events: none; overflow: hidden;
         font-family: ui-sans-serif, system-ui, -apple-system, "Segoe UI", Roboto, sans-serif;
         color: #f8fafc;
