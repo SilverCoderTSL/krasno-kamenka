@@ -142,7 +142,11 @@ Object.assign(KK.Game.prototype, {
       "* This archipelago is 200 × 200 km: Zolotoy City's neon megacity (our rich southern sponsor), Ostrov Tropika, Site-140, Ocean Ports (barges & hovercraft), Airstrips (jets & VTOLs), and Town Armories.",
       "* Pro tip: if a Klaxon Stalker or a Skinwalker ever chases you, haul tail back to the Rust Basin — our 3 Krasno mechas love target practice. Check [O] Options → Field Manual anytime.",
       "* Keep the rubber side down, watch out for Militsiya, and if Mt. Vulkan starts walking... yeah, don't stop for selfies. Good luck out there, comrade!"
-    ]);
+    ], () => {
+      if (this.liveTrailer && !this.liveTrailer.active) {
+        this.liveTrailer.start({ fromStartMenu: false });
+      }
+    });
   },
 
   showContextualTip(tipId, title, lines) {

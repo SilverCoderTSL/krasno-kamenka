@@ -275,6 +275,7 @@ KK.Game = class Game {
     this.aiFortress = KK.AiFortressSystem ? new KK.AiFortressSystem(this.scene, this.world) : null;
     this.northIslands = KK.NorthIslandsManager ? new KK.NorthIslandsManager(this.scene, this.world) : null;
     this.hazards = new KK.HazardManager(this.scene, this.world);
+    this.liveTrailer = KK.LiveTrailer ? new KK.LiveTrailer(this) : null;
     this.fatApeFarm = new KK.FatApeFarm(this.scene, this.world);
     this.captainSlowBar = new KK.CaptainSlowBar(this.scene, this.world);
     this.buttonsMesa = new KK.ButtonsMesa(this.scene, this.world);
