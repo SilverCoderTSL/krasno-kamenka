@@ -84,33 +84,37 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
 
   {
       // ======================================================================
-      // 2015 DAGGER ADDER VX-1 GTS — EXACT 1:1 SCULPTED V10 SUPERCAR MODEL!
+      // 2015 DAGGER ADDER VX-1 GTS — BLUEPRINT-ACCURATE GEN V VIPER SRT COUPE
       // Length: 4,462 mm | Width: 1,940 mm | Height: 1,247 mm | Wheelbase: 2,509 mm
       // Curb Weight: 1,520 kg | 8.4L OHV NA V10 (645 HP / 814 Nm) | 6-Speed RWD
       // ======================================================================
       plateText = "ADDER VX";
       roundHL = false;
-      hlY = 0.56; hlZ = 2.08; hlSpread = 0.66;
+      hlY = 0.56; hlZ = 2.02; hlSpread = 0.65;
 
       matPaint.roughness = 0.14;
-      matPaint.metalness = 0.40;
+      matPaint.metalness = 0.42;
       const matGlossCarbon = new THREE.MeshStandardMaterial({
-        color: 0xffffff, map: this._getCarbonWeaveTex(), roughness: 0.24, metalness: 0.34
+        color: 0xffffff, map: this._getCarbonWeaveTex(), roughness: 0.22, metalness: 0.36
       });
       const matHoneycomb = new THREE.MeshStandardMaterial({
         color: 0xffffff, map: this._getHoneycombTex(), roughness: 0.78, metalness: 0.20
       });
-      const matJetBlack   = new THREE.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.14, metalness: 0.45 });
-      const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.84, metalness: 0.12 });
-      const matInteriorDk = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.90, metalness: 0.08, side: THREE.DoubleSide });
-      const matDarkChrome = new THREE.MeshStandardMaterial({ color: 0x525a66, roughness: 0.20, metalness: 0.86 });
+      const matJetBlack   = new THREE.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.16, metalness: 0.45 });
+      const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x151920, roughness: 0.84, metalness: 0.12 });
+      const matInteriorDk = new THREE.MeshStandardMaterial({ color: 0x14171c, roughness: 0.90, metalness: 0.08, side: THREE.DoubleSide });
+      const matDarkChrome = new THREE.MeshStandardMaterial({ color: 0x525a66, roughness: 0.18, metalness: 0.88 });
       const matBilletAlu  = new THREE.MeshStandardMaterial({ color: 0xd8dfe6, roughness: 0.18, metalness: 0.92 });
       const matCrimson    = new THREE.MeshStandardMaterial({ color: 0xd61422, roughness: 0.22, metalness: 0.35 });
       const matDrl        = new THREE.MeshBasicMaterial({ color: 0xf4faff });
       const matTurnAmber  = new THREE.MeshBasicMaterial({ color: 0xff8c0a });
       const matRedRefl    = new THREE.MeshBasicMaterial({ color: 0xc8121c });
+      const matSmokedLens = new THREE.MeshStandardMaterial({
+        color: 0x12151a, roughness: 0.08, metalness: 0.72,
+        transparent: true, opacity: 0.58, depthWrite: false
+      });
       const matVxGlass    = new THREE.MeshStandardMaterial({
-        color: 0x2c688f, emissive: 0x071a29, emissiveIntensity: 0.20,
+        color: 0x265e82, emissive: 0x061624, emissiveIntensity: 0.20,
         roughness: 0.06, metalness: 0.68,
         transparent: true, opacity: 0.42, depthWrite: false, side: THREE.DoubleSide
       });
@@ -123,46 +127,61 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
       const clamp01 = (x) => Math.max(0, Math.min(1, x));
       const sstep = (e0, e1, x) => { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 
-      // Exact Coke-bottle Viper VX-1 half-width profile (max = 0.970 m -> 1,940 mm exact!)
+      // ----------------------------------------------------------------------
+      // BLUEPRINT-MATCHED BODY PROFILE FUNCTIONS
+      // Flanks terminate cleanly at z = -2.02 (rear) and z = +2.02 (front),
+      // where the rounded wraparound fascias seamlessly continue the curvature
+      // to z = -2.18 (rear center) and z = +2.22 (front nose tip).
+      // ----------------------------------------------------------------------
+      const Z_REAR_CORNER  = -2.02;
+      const Z_FRONT_CORNER =  2.02;
+
+      // Exact Coke-bottle Gen V Viper half-width profile (max = 0.970 m -> 1,940 mm)
       const vxHW = (z) => {
-        let hw = 0.924;
-        hw += 0.034 * Math.exp(-Math.pow((z - 1.305) / 0.44, 2)); // Muscular front fender flare (~0.958m)
-        hw += 0.046 * Math.exp(-Math.pow((z + 1.204) / 0.52, 2)); // Voluptuous rear haunch (0.970m exact!)
-        hw -= 0.026 * Math.exp(-Math.pow((z - 0.18) / 0.50, 2));  // Classic cinched Coke-bottle waist
-        if (z > 1.66) {
-          const u = clamp01((z - 1.66) / 0.57);
-          hw -= 0.255 * Math.pow(u, 2.05);
+        let hw = 0.922;
+        hw += 0.036 * Math.exp(-Math.pow((z - 1.305) / 0.42, 2)); // Muscular front fender flare (~0.958m)
+        hw += 0.048 * Math.exp(-Math.pow((z + 1.204) / 0.48, 2)); // Voluptuous rear haunch (0.970m exact)
+        hw -= 0.032 * Math.exp(-Math.pow((z - 0.16) / 0.48, 2));  // Deep Coke-bottle waist
+        if (z > 1.56) {
+          const u = clamp01((z - 1.56) / (Z_FRONT_CORNER - 1.56));
+          hw -= 0.185 * Math.pow(u, 1.85); // Smoothly tapers to ~0.755m at front corner
         }
-        if (z < -1.62) {
-          const u = clamp01((-1.62 - z) / 0.61);
-          hw -= 0.195 * Math.pow(u, 1.95);
+        if (z < -1.52) {
+          const u = clamp01((-1.52 - z) / (-Z_REAR_CORNER - 1.52));
+          hw -= 0.155 * Math.pow(u, 1.80); // Smoothly tapers to ~0.785m at rear corner
         }
         return hw;
       };
 
-      // Exact side shoulder / beltline height profile (long sweeping nose + muscular rising rear haunch!)
+      // Blueprint side shoulder / beltline height profile
       const vxBeltY = (z) => {
         if (z >= 0.36) {
-          const u = clamp01((z - 0.36) / (2.23 - 0.36));
-          const base = 0.810 - 0.240 * Math.pow(u, 1.42);
-          const fenderCrest = 0.068 * Math.exp(-Math.pow((z - 1.305) / 0.42, 2));
+          const u = clamp01((z - 0.36) / (2.22 - 0.36));
+          // Long sweeping nose dropping cleanly toward the low Viper snout
+          const base = 0.815 - 0.305 * Math.pow(u, 1.48);
+          const fenderCrest = 0.068 * Math.exp(-Math.pow((z - 1.305) / 0.38, 2));
           return base + fenderCrest;
-        } else if (z >= -1.52) {
-          const u = clamp01((0.36 - z) / (0.36 + 1.52));
-          // Slight dip along door then strong swell over rear wheel haunch!
-          const haunch = 0.095 * sstep(0.24, 0.88, u) + 0.018 * Math.exp(-Math.pow((z + 1.204) / 0.45, 2));
-          return 0.810 + haunch;
+        } else if (z >= -1.48) {
+          const u = clamp01((0.36 - z) / (0.36 + 1.48));
+          // Classic Viper rising rear fender haunch
+          const haunch = 0.092 * sstep(0.22, 0.86, u) + 0.022 * Math.exp(-Math.pow((z + 1.204) / 0.42, 2));
+          return 0.815 + haunch;
         } else {
-          const u = clamp01((-1.52 - z) / (2.23 - 1.52));
-          return 0.905 - 0.048 * Math.pow(u, 1.35);
+          const u = clamp01((-1.48 - z) / (-Z_REAR_CORNER - 1.48));
+          // Gentle taper toward rear deck before ducktail kick-up
+          return 0.910 - 0.042 * Math.pow(u, 1.30);
         }
       };
 
-      // Lower sill + crisp circular wheel-arch cutouts (front z=+1.305, rear z=-1.204)
+      // Lower sill + crisp circular wheel arches + blueprint upswept rear valance!
       const vxBotY = (z) => {
-        let y = 0.125;
-        if (z > 1.92) y += 0.022 * sstep(1.92, 2.23, z);
-        else if (z < -1.82) y += 0.062 * sstep(-1.82, -2.23, z);
+        let y = 0.130;
+        if (z > 1.72) {
+          y += 0.032 * sstep(1.72, Z_FRONT_CORNER, z);
+        } else if (z < -1.60) {
+          // Blueprint: rear lower bumper sweeps sharply upward behind rear wheel!
+          y += 0.145 * Math.pow(sstep(-1.60, Z_REAR_CORNER, z), 1.15);
+        }
         const df = Math.abs(z - 1.305);
         if (df < 0.395) y = Math.max(y, 0.285 + Math.sqrt(Math.max(0, 0.395 * 0.395 - df * df)));
         const dr = Math.abs(z + 1.204);
@@ -172,80 +191,84 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
 
       const vxTopInnerX = (z) => {
         if (z > 0.36) {
-          const u = clamp01((z - 0.36) / (2.23 - 0.36));
-          return 0.725 - 0.185 * Math.pow(u, 1.35);
-        } else if (z > -1.52) {
-          const u = clamp01((0.36 - z) / (0.36 + 1.52));
-          return 0.725 + 0.035 * Math.sin(u * Math.PI);
+          const u = clamp01((z - 0.36) / (2.22 - 0.36));
+          return 0.725 - 0.200 * Math.pow(u, 1.38);
+        } else if (z > -1.48) {
+          const u = clamp01((0.36 - z) / (0.36 + 1.48));
+          return 0.725 + 0.032 * Math.sin(u * Math.PI);
         } else {
-          const u = clamp01((-1.52 - z) / (2.23 - 1.52));
-          return 0.735 - 0.105 * Math.pow(u, 1.35);
+          const u = clamp01((-1.48 - z) / (-Z_REAR_CORNER - 1.48));
+          return 0.735 - 0.085 * Math.pow(u, 1.30);
         }
       };
 
-      // Sculpted long clamshell hood surface (power dome + gentle taper to low nose)
+      // Sculpted long clamshell hood surface (sweeping power dome + low snout)
       const vxHoodY = (px, lz) => {
         const wz = 0.36 + lz;
-        const uZ = clamp01(lz / 1.85);
-        const halfW = vxTopInnerX(wz) + 0.020;
+        const uZ = clamp01(lz / 1.84);
+        const halfW = vxTopInnerX(wz) + 0.024;
         const tx = Math.max(-1, Math.min(1, px / Math.max(0.1, halfW)));
-        const baseY = vxBeltY(wz) - 0.810;
-        const noseBlend = sstep(0.72, 1.0, uZ);
-        const camber = (0.032 * (1 - noseBlend) + 0.015 * noseBlend) * (1 - tx * tx);
-        const powerDome = 0.032 * Math.sin(clamp01(uZ * 1.08) * Math.PI) * Math.exp(-Math.pow(tx / 0.40, 2));
-        const frontTuck = -0.016 * Math.pow(noseBlend, 1.5);
-        return baseY + camber + powerDome + frontTuck + 0.005;
+        const baseY = vxBeltY(wz) - 0.815;
+        const noseBlend = sstep(0.66, 1.0, uZ);
+        const camber = (0.034 * (1 - noseBlend) + 0.016 * noseBlend) * (1 - tx * tx);
+        const powerDome = 0.028 * Math.sin(clamp01(uZ * 1.05) * Math.PI) * Math.exp(-Math.pow(tx / 0.38, 2));
+        const frontDrop = -0.024 * Math.pow(noseBlend, 1.6);
+        return baseY + camber + powerDome + frontDrop + 0.004;
+      };
+
+      // Shared flank cross-section helper so front & rear wraparound bumpers match 100% seamlessly
+      const vSteps = 10;
+      const buildFlankRing = (z, sx) => {
+        const hw = vxHW(z);
+        const yb = vxBotY(z);
+        const yt = vxBeltY(z);
+        const inX = vxTopInnerX(z);
+        const spanY = Math.max(0.055, yt - yb);
+        const inArch = (Math.abs(z - 1.305) < 0.395) || (Math.abs(z + 1.204) < 0.408);
+        const ring = [];
+        for (let j = 0; j <= vSteps; j++) {
+          const v = j / vSteps;
+          let px, py;
+          if (v <= 0.78) {
+            const u = v / 0.78;
+            py = yb + spanY * Math.pow(u, 0.94);
+            const tuckBot = inArch ? 0.014 : 0.050;
+            let xMag = hw - tuckBot * Math.pow(1 - u, 1.85) + 0.036 * Math.sin(u * Math.PI) - 0.032 * Math.pow(u, 2.8);
+            // Iconic Gen V Viper scalloped boomerang side gill cove behind front wheel
+            if (z > 0.34 && z < 0.89 && py > 0.19 && py < 0.71) {
+              const uV = sstep(0.34, 0.62, z) * sstep(0.89, 0.74, z);
+              const uH = Math.sin(clamp01((py - 0.19) / 0.52) * Math.PI);
+              xMag -= 0.088 * uV * uH;
+            }
+            // Sculpted lower rocker character line sweeping back toward side-exit exhaust
+            if (z > -0.78 && z < 0.56) {
+              xMag -= 0.020 * Math.exp(-Math.pow((py - 0.29) / 0.095, 2));
+            }
+            px = sx * xMag;
+          } else {
+            const u = (v - 0.78) / 0.22;
+            const edgeX = hw - 0.032;
+            px = sx * (edgeX + (inX - edgeX) * Math.pow(u, 0.90));
+            py = yt + Math.sin(u * Math.PI) * 0.020 - 0.006 * u;
+          }
+          ring.push([px, py, z]);
+        }
+        return ring;
       };
 
       const zStations = [
-        -2.22, -2.10, -1.94, -1.78, -1.64,
+        Z_REAR_CORNER, -1.94, -1.84, -1.72, -1.64,
         -1.612, -1.580, -1.525, -1.445, -1.350, -1.280, -1.204, -1.128, -1.055, -0.960, -0.880, -0.825, -0.796,
         -0.775, -0.52, -0.22, 0.08, 0.36, 0.56, 0.76, 0.885,
         0.910, 0.942, 0.995, 1.075, 1.165, 1.235, 1.305, 1.375, 1.445, 1.535, 1.615, 1.670, 1.700,
-        1.730, 1.86, 1.98, 2.08, 2.16
+        1.730, 1.84, 1.94, Z_FRONT_CORNER
       ];
 
-      // 1. SCULPTED COKE-BOTTLE FLANKS + DEEP BOOMERANG SIDE GILLS + WHEEL ARCH LINERS!
-      const vSteps = 10;
+      // 1. SCULPTED COKE-BOTTLE FLANKS + BOOMERANG SIDE GILLS + WHEEL ARCH LINERS
       for (const sx of [-1, 1]) {
         const rings = [];
         for (let zi = 0; zi < zStations.length; zi++) {
-          const z = zStations[zi];
-          const hw = vxHW(z);
-          const yb = vxBotY(z);
-          const yt = vxBeltY(z);
-          const inX = vxTopInnerX(z);
-          const spanY = Math.max(0.055, yt - yb);
-          const inArch = (Math.abs(z - 1.305) < 0.395) || (Math.abs(z + 1.204) < 0.408);
-          const ring = [];
-          for (let j = 0; j <= vSteps; j++) {
-            const v = j / vSteps;
-            let px, py;
-            if (v <= 0.78) {
-              const u = v / 0.78;
-              py = yb + spanY * Math.pow(u, 0.95);
-              const tuckBot = inArch ? 0.015 : 0.052;
-              let xMag = hw - tuckBot * Math.pow(1 - u, 1.9) + 0.036 * Math.sin(u * Math.PI) - 0.032 * Math.pow(u, 2.9);
-              // Iconic VX-1 deep scalloped boomerang side gill cove behind front wheel!
-              if (z > 0.34 && z < 0.90 && py > 0.18 && py < 0.72) {
-                const uV = sstep(0.34, 0.64, z) * sstep(0.90, 0.76, z);
-                const uH = Math.sin(clamp01((py - 0.18) / 0.54) * Math.PI);
-                xMag -= 0.082 * uV * uH;
-              }
-              // Sculpted lower rocker character line sweeping back toward side exhaust port
-              if (z > -0.78 && z < 0.58) {
-                xMag -= 0.022 * Math.exp(-Math.pow((py - 0.30) / 0.10, 2));
-              }
-              px = sx * xMag;
-            } else {
-              const u = (v - 0.78) / 0.22;
-              const edgeX = hw - 0.032;
-              px = sx * (edgeX + (inX - edgeX) * Math.pow(u, 0.90));
-              py = yt + Math.sin(u * Math.PI) * 0.020 - 0.006 * u;
-            }
-            ring.push([px, py, z]);
-          }
-          rings.push(ring);
+          rings.push(buildFlankRing(zStations[zi], sx));
         }
         chassis.add(this._buildSmoothLoft(rings, matPaint, sx > 0, 1.2, true));
 
@@ -256,212 +279,255 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
             const ang = Math.PI * (1.0 - ai / 18);
             const pz = az + Math.cos(ang) * rArch;
             const py = 0.285 + Math.sin(ang) * rArch;
-            const xOut = vxHW(pz) - 0.015;
+            const xOut = vxHW(pz) - 0.014;
             const xIn  = xOut - 0.095;
             archRings.push([[sx * xOut, py, pz], [sx * xIn, py - 0.010, pz]]);
           }
           chassis.add(this._buildSmoothLoft(archRings, matJetBlack, sx < 0, 1.0, false));
         }
 
-        // Deep Boomerang Side Gill Extractor Vent (recessed dark mesh + painted leading edge!)
-        const gillBack = new THREE.Mesh(new THREE.BoxGeometry(0.060, 0.42, 0.22), matHoneycomb);
-        gillBack.position.set(sx * (vxHW(0.76) - 0.070), 0.44, 0.76);
-        gillBack.rotation.x = 0.22;
-        chassis.add(gillBack);
-        const gillLeading = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.46, 0.085), matPaint);
-        gillLeading.position.set(sx * (vxHW(0.86) - 0.018), 0.44, 0.86);
-        gillLeading.rotation.x = 0.22;
-        chassis.add(gillLeading);
+        // Sleek Recessed Boomerang Side Gill Extractor Vent (matches blueprint curve!)
+        const gillMesh = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.38, 0.16), matHoneycomb);
+        gillMesh.position.set(sx * (vxHW(0.75) - 0.072), 0.44, 0.75);
+        gillMesh.rotation.x = 0.26;
+        chassis.add(gillMesh);
+        const gillStrake = new THREE.Mesh(new THREE.BoxGeometry(0.028, 0.40, 0.065), matPaint);
+        gillStrake.position.set(sx * (vxHW(0.84) - 0.022), 0.44, 0.84);
+        gillStrake.rotation.x = 0.26;
+        chassis.add(gillStrake);
 
-        // Lower Rocker Sill + Recessed Side-Exit Exhaust Pocket (actual pipes added in _buildDynamicExhaust!)
-        const sillSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.062, 1.66), matPaint);
-        sillSkirt.position.set(sx * 0.905, 0.145, 0.05);
+        // Lower Rocker Sill + Side-Exit Exhaust Cutout Trim
+        const sillSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.058, 1.62), matPaint);
+        sillSkirt.position.set(sx * 0.895, 0.148, 0.05);
         chassis.add(sillSkirt);
-        const sillCarbon = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.026, 1.64), matGlossCarbon);
-        sillCarbon.position.set(sx * 0.912, 0.118, 0.05);
+        const sillCarbon = new THREE.Mesh(new THREE.BoxGeometry(0.110, 0.024, 1.60), matGlossCarbon);
+        sillCarbon.position.set(sx * 0.902, 0.122, 0.05);
         chassis.add(sillCarbon);
 
-        // Front Amber & Rear Red Side Marker Reflectors (exact VX-1 placement)
-        const fRefl = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.135, 0.024), matTurnAmber);
-        fRefl.position.set(sx * (vxHW(1.76) - 0.008), 0.39, 1.76);
-        fRefl.rotation.x = 0.20;
+        // Side-exit exhaust bezel pocket ahead of rear wheel (blueprint detail!)
+        const exhBezel = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.078, 0.24), matJetBlack);
+        exhBezel.position.set(sx * (vxHW(-0.62) - 0.024), 0.175, -0.62);
+        chassis.add(exhBezel);
+        const exhTip = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.030, 0.05, 12), matDarkChrome);
+        exhTip.rotation.z = Math.PI / 2;
+        exhTip.position.set(sx * (vxHW(-0.62) - 0.015), 0.175, -0.62);
+        chassis.add(exhTip);
+
+        // Front Amber & Rear Red Side Marker Reflectors
+        const fRefl = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.095, 0.022), matTurnAmber);
+        fRefl.position.set(sx * (vxHW(1.78) - 0.008), 0.36, 1.78);
+        fRefl.rotation.x = 0.22;
         chassis.add(fRefl);
-        const rRefl = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.125, 0.024), matRedRefl);
-        rRefl.position.set(sx * (vxHW(-1.66) - 0.006), 0.46, -1.66);
+        const rRefl = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.090, 0.022), matRedRefl);
+        rRefl.position.set(sx * (vxHW(-1.74) - 0.006), 0.45, -1.74);
         rRefl.rotation.x = -0.14;
         chassis.add(rRefl);
 
-        // Sleek Aerodynamic Viper Side Mirrors (body-colored cap on sculpted stalk!)
+        // Sleek Aerodynamic Gen V Viper Side Mirrors
         const mGrp = new THREE.Group();
-        mGrp.position.set(sx * 0.830, 0.835, 0.12);
-        const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.030, 0.062), matPaint);
-        stalk.position.set(sx * 0.032, -0.020, 0); stalk.rotation.z = sx * 0.32; mGrp.add(stalk);
-        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.082, 12, 8), matPaint);
-        cap.scale.set(1.36, 0.66, 0.94); cap.position.set(sx * 0.105, 0.015, -0.01); mGrp.add(cap);
-        const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.125, 0.068), matDarkChrome);
-        mirrorGlass.rotation.y = Math.PI; mirrorGlass.position.set(sx * 0.108, 0.015, -0.082); mGrp.add(mirrorGlass);
+        mGrp.position.set(sx * 0.825, 0.835, 0.12);
+        const stalk = new THREE.Mesh(new THREE.BoxGeometry(0.105, 0.028, 0.056), matPaint);
+        stalk.position.set(sx * 0.030, -0.018, 0); stalk.rotation.z = sx * 0.30; mGrp.add(stalk);
+        const cap = new THREE.Mesh(new THREE.SphereGeometry(0.076, 12, 8), matPaint);
+        cap.scale.set(1.38, 0.64, 0.92); cap.position.set(sx * 0.100, 0.014, -0.01); mGrp.add(cap);
+        const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.115, 0.062), matDarkChrome);
+        mirrorGlass.rotation.y = Math.PI; mirrorGlass.position.set(sx * 0.102, 0.014, -0.078); mGrp.add(mirrorGlass);
         chassis.add(mGrp);
       }
 
-      // Iconic Machined Billet Aluminum Racing Fuel Filler Cap on Right Rear Quarter Shoulder!
+      // Machined Billet Aluminum Racing Fuel Filler Cap on Right Rear Quarter Shoulder
       {
-        const fuelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.074, 0.022, 18), matBilletAlu);
-        fuelCap.position.set(-0.795, 0.862, -1.36);
+        const fuelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.070, 0.020, 18), matBilletAlu);
+        fuelCap.position.set(-0.790, 0.865, -1.36);
         fuelCap.rotation.z = 0.72;
         fuelCap.rotation.x = -0.10;
         chassis.add(fuelCap);
-        const fuelRing = new THREE.Mesh(new THREE.TorusGeometry(0.073, 0.008, 8, 18), matJetBlack);
-        fuelRing.position.set(-0.798, 0.864, -1.36);
+        const fuelRing = new THREE.Mesh(new THREE.TorusGeometry(0.069, 0.007, 8, 18), matJetBlack);
+        fuelRing.position.set(-0.793, 0.867, -1.36);
         fuelRing.rotation.y = Math.PI / 2;
         fuelRing.rotation.x = 0.72;
         chassis.add(fuelRing);
       }
 
-      // 2. ICONIC VX-1 FRONT FASCIA: CROSSHAIR FANG GRILLE, SWEPT-BACK HID HEADLIGHTS & CHIN SPLITTER!
+      // ======================================================================
+      // 2. SEAMLESS WRAPAROUND GEN V VIPER FRONT FASCIA (MATCHES BLUEPRINT!)
+      // Smoothly wraps from left flank corner (z=2.02) -> pointed snout (z=2.22)
+      // -> right flank corner (z=2.02) with ZERO boxy overhang!
+      // ======================================================================
       {
-        const nX = 16;
-        // Sculpted curved upper nose cap seamlessly meeting hood leading edge
-        const noseRings = [];
-        for (let ix = 0; ix <= nX; ix++) {
-          const tx = -1 + (2 * ix) / nX;
-          const xW = tx * 0.745;
-          const zCurve = 2.230 - 0.155 * (tx * tx);
-          const yTop = 0.568 + 0.020 * (1 - tx * tx);
-          noseRings.push([
-            [xW, yTop + 0.012, zCurve - 0.14],
-            [xW, yTop,         zCurve - 0.02],
-            [xW, yTop - 0.048, zCurve + 0.014],
-            [xW, yTop - 0.118, zCurve - 0.005]
-          ]);
-        }
-        chassis.add(this._buildSmoothLoft(noseRings, matPaint, true, 1.0, true));
+        const nFX = 24;
+        const cornerX = vxHW(Z_FRONT_CORNER) - 0.032; // ~0.725m
+        const cornerTopY = vxBeltY(Z_FRONT_CORNER);   // ~0.585m
+        const cornerBotY = vxBotY(Z_FRONT_CORNER);    // ~0.162m
 
-        // Lower carbon-fiber aerodynamic chin splitter
+        const frontBumperRings = [];
+        for (let ix = 0; ix <= nFX; ix++) {
+          const tx = -1 + (2 * ix) / nFX; // -1 (left) to +1 (right)
+          const a = Math.abs(tx);
+          // Smooth elliptical plan-view nose curve from blueprint top view
+          const x = tx * (cornerX + 0.030 * Math.sin(a * Math.PI));
+          const zEdge = Z_FRONT_CORNER + 0.205 * Math.pow(1 - tx * tx, 0.72);
+          const yTop = cornerTopY - 0.048 * (1 - tx * tx); // Lowers smoothly to sleek snout tip
+          const yBot = cornerBotY - 0.022 * (1 - tx * tx);
+
+          const ring = [];
+          for (let jy = 0; jy <= 6; jy++) {
+            const v = jy / 6;
+            const y = yBot + v * (yTop - yBot);
+            // Blueprint side profile: nose bulges forward around mid-height, tucks neatly at top & chin
+            const profileBulge = 0.042 * Math.sin(v * Math.PI) - 0.018 * (1 - v);
+            const zPt = zEdge + profileBulge * (1 - 0.55 * tx * tx);
+            ring.push([x, y, zPt]);
+          }
+          frontBumperRings.push(ring);
+        }
+        chassis.add(this._buildSmoothLoft(frontBumperRings, matPaint, true, 1.0, true));
+
+        // Sleek Carbon-Fiber Front Chin Splitter tucked cleanly under the rounded nose
         const lipRings = [];
-        for (let ix = 0; ix <= nX; ix++) {
-          const tx = -1 + (2 * ix) / nX;
-          const xW = tx * 0.855;
-          const zTip = 2.236 - 0.22 * (tx * tx);
+        for (let ix = 0; ix <= nFX; ix++) {
+          const tx = -1 + (2 * ix) / nFX;
+          const xW = tx * (cornerX + 0.045);
+          const zTip = Z_FRONT_CORNER + 0.215 * Math.pow(1 - tx * tx, 0.72);
           lipRings.push([
-            [xW, 0.155, zTip - 0.24],
-            [xW, 0.152, zTip],
-            [xW, 0.122, zTip + 0.012],
-            [xW, 0.122, zTip - 0.24]
+            [xW, 0.152, zTip - 0.22],
+            [xW, 0.148, zTip + 0.018],
+            [xW, 0.122, zTip + 0.024],
+            [xW, 0.122, zTip - 0.22]
           ]);
         }
         chassis.add(this._buildSmoothLoft(lipRings, matGlossCarbon, true, 1.0, true));
-      }
 
-      // Solid front inner bulkhead so ZERO gap exposes the engine bay through the nose
-      const frontBulk = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.42, 0.08), matJetBlack);
-      frontBulk.position.set(0, 0.34, 2.08);
-      chassis.add(frontBulk);
+        // Solid inner front bulkhead behind grille
+        const frontBulk = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.36, 0.08), matJetBlack);
+        frontBulk.position.set(0, 0.32, 2.02);
+        chassis.add(frontBulk);
 
-      // Wide-Mouth Iconic VX-1 Fang / Crosshair Grille!
-      const mainMouth = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.245, 0.08), matHoneycomb);
-      mainMouth.position.set(0, 0.275, 2.175);
-      chassis.add(mainMouth);
-      // Black upper & lower grille surround lips
-      const mouthTopLip = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.026, 0.06), matJetBlack);
-      mouthTopLip.position.set(0, 0.398, 2.202); chassis.add(mouthTopLip);
-      const mouthBotLip = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.026, 0.06), matJetBlack);
-      mouthBotLip.position.set(0, 0.160, 2.210); chassis.add(mouthBotLip);
-      // Signature Crosshair Divider (vertical fang post + sleek horizontal bar)
-      const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.245, 0.055), matPaint);
-      crossV.position.set(0, 0.278, 2.208); chassis.add(crossV);
-      const crossH = new THREE.Mesh(new THREE.BoxGeometry(1.04, 0.026, 0.045), matJetBlack);
-      crossH.position.set(0, 0.278, 2.204); chassis.add(crossH);
+        // Iconic Gen V Viper Wide Smiling Lower Grille (low & sleek, NOT a tall boxy rectangle!)
+        const grilleRings = [];
+        const nGX = 14;
+        for (let ix = 0; ix <= nGX; ix++) {
+          const tx = -1 + (2 * ix) / nGX;
+          const x = tx * 0.47;
+          const zBase = 2.238 - 0.068 * (tx * tx);
+          // Taper height gently at outer corners for the signature Viper grin
+          const hHalf = 0.072 * (1 - 0.28 * tx * tx);
+          const yMid = 0.258 + 0.010 * (tx * tx);
+          grilleRings.push([
+            [x, yMid - hHalf, zBase + 0.008],
+            [x, yMid,         zBase + 0.014],
+            [x, yMid + hHalf, zBase + 0.006]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(grilleRings, matHoneycomb, true, 1.0, false));
 
-      // Front Dagger Fang Shield Emblem centered on nose tip!
-      const fBadgeBack = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.072, 0.022), matJetBlack);
-      fBadgeBack.position.set(0, 0.475, 2.238); fBadgeBack.rotation.x = -0.25; chassis.add(fBadgeBack);
-      const fBadgeCore = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.048, 0.024), matCrimson);
-      fBadgeCore.position.set(0, 0.475, 2.242); fBadgeCore.rotation.x = -0.25; chassis.add(fBadgeCore);
-
-      for (const sx of [-1, 1]) {
-        const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
-
-        // Sculpted Front Bumper Corner Cheeks flanking the main mouth & meeting flanks cleanly at z=2.16!
-        const cPts = [
-          [vxHW(2.16) - 0.012, 2.160],
-          [0.745,              2.185],
-          [0.655,              2.204],
-          [0.560,              2.214],
-          [0.515,              2.218]
-        ];
-        const cRings = [];
-        for (let ci = 0; ci < cPts.length; ci++) {
-          const [cx, cz] = cPts[ci];
-          const u = ci / (cPts.length - 1);
-          const yTopC = 0.462 + 0.020 * u;
-          const ring = [];
-          for (let jy = 0; jy <= 5; jy++) {
-            const v = jy / 5;
-            const y = 0.148 + v * (yTopC - 0.148);
-            const pxMag = (ci === cPts.length - 1) ? (0.535 - v * 0.045) : (cx - 0.018 * Math.pow(1 - v, 2));
-            ring.push([sx * pxMag, y, cz + 0.012 * Math.sin(v * Math.PI)]);
+        // Sculpted Gloss-Black Grille Surround Rim (top & bottom curved lips)
+        for (const yOff of [-0.076, 0.076]) {
+          const rimRings = [];
+          for (let ix = 0; ix <= nGX; ix++) {
+            const tx = -1 + (2 * ix) / nGX;
+            const x = tx * 0.485;
+            const zBase = 2.244 - 0.068 * (tx * tx);
+            const yMid = 0.258 + 0.010 * (tx * tx) + yOff * (1 - 0.26 * tx * tx);
+            rimRings.push([
+              [x, yMid - 0.010, zBase + 0.014],
+              [x, yMid + 0.010, zBase + 0.014]
+            ]);
           }
-          cRings.push(ring);
+          chassis.add(this._buildSmoothLoft(rimRings, matJetBlack, true, 1.0, false));
         }
-        chassis.add(this._buildSmoothLoft(cRings, matPaint, sx > 0, 1.0, true));
 
-        // Outer brake-cooling cheek duct tucked cleanly into bumper corner
-        const cheekDuct = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.15, 0.045), matJetBlack);
-        cheekDuct.position.set(sx * 0.655, 0.255, 2.192);
-        cheekDuct.rotation.y = sx * 0.34;
-        chassis.add(cheekDuct);
+        // Signature Center Viper Crosshair / Fang Divider
+        const crossV = new THREE.Mesh(new THREE.BoxGeometry(0.044, 0.155, 0.036), matPaint);
+        crossV.position.set(0, 0.258, 2.246);
+        crossV.rotation.x = -0.15;
+        chassis.add(crossV);
+        const crossH = new THREE.Mesh(new THREE.BoxGeometry(0.90, 0.018, 0.028), matJetBlack);
+        crossH.position.set(0, 0.258, 2.232);
+        chassis.add(crossH);
 
-        // Swept-back Aggressive VX-1 Projector Headlights + Signature White Eyebrow LED DRLs!
-        const hlGrp = new THREE.Group();
-        hlGrp.position.set(sx * 0.640, 0.565, 2.095);
-        hlGrp.rotation.set(0.32, sx * 0.38, sx * -0.14);
-        const hlHousing = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.095, 0.16), matJetBlack);
-        hlGrp.add(hlHousing);
-        // Dual HID/LED projector pods inside dark housing
-        for (const [lx, rPod] of [[-0.065, 0.032], [0.048, 0.026]]) {
-          const pod = new THREE.Mesh(new THREE.CylinderGeometry(rPod, rPod, 0.035, 14), sideLensMat);
-          pod.rotation.x = Math.PI / 2;
-          pod.position.set(sx * lx, 0.002, 0.072);
-          hlGrp.add(pod);
+        // Front Viper Fang Shield Emblem centered on sleek nose tip
+        const fBadgeBack = new THREE.Mesh(new THREE.BoxGeometry(0.058, 0.062, 0.018), matJetBlack);
+        fBadgeBack.position.set(0, 0.425, 2.248); fBadgeBack.rotation.x = -0.45; chassis.add(fBadgeBack);
+        const fBadgeCore = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.042, 0.020), matCrimson);
+        fBadgeCore.position.set(0, 0.425, 2.251); fBadgeCore.rotation.x = -0.45; chassis.add(fBadgeCore);
+
+        // Outer Brake-Cooling Cheek Scoops & Swept-Back Cat-Eye HID Headlights
+        for (const sx of [-1, 1]) {
+          const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
+
+          // Sleek rounded outer brake-duct intake flanking the main grille
+          const cheekDuct = new THREE.Mesh(new THREE.SphereGeometry(0.068, 12, 8), matJetBlack);
+          cheekDuct.scale.set(1.45, 0.85, 0.45);
+          cheekDuct.position.set(sx * 0.615, 0.245, 2.138);
+          cheekDuct.rotation.y = sx * 0.48;
+          chassis.add(cheekDuct);
+
+          // Blueprint-Accurate Swept-Back Gen V Viper Cat-Eye Headlight Pod!
+          const hlGrp = new THREE.Group();
+          hlGrp.position.set(sx * 0.610, 0.505, 2.045);
+          hlGrp.rotation.set(0.42, sx * 0.44, sx * -0.18);
+
+          // Tapered dark smoked teardrop housing
+          const hlHousing = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), matJetBlack);
+          hlHousing.scale.set(1.65, 0.42, 0.72);
+          hlGrp.add(hlHousing);
+
+          // Dual HID projector lenses
+          const podMain = new THREE.Mesh(new THREE.CylinderGeometry(0.028, 0.028, 0.032, 14), sideLensMat);
+          podMain.rotation.x = Math.PI / 2;
+          podMain.position.set(sx * -0.042, 0.004, 0.064);
+          hlGrp.add(podMain);
+
+          const podInner = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.032, 14), sideLensMat);
+          podInner.rotation.x = Math.PI / 2;
+          podInner.position.set(sx * 0.048, -0.002, 0.060);
+          hlGrp.add(podInner);
+
+          // Signature Gen V Viper sweeping white LED DRL eyebrow blade
+          const drlBlade = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.012, 0.020), matDrl);
+          drlBlade.position.set(0, -0.026, 0.072);
+          drlBlade.rotation.z = sx * 0.10;
+          hlGrp.add(drlBlade);
+
+          // Smoked aerodynamic outer lens cover
+          const hlCover = new THREE.Mesh(new THREE.SphereGeometry(0.118, 14, 10), matSmokedLens);
+          hlCover.scale.set(1.68, 0.44, 0.75);
+          hlGrp.add(hlCover);
+
+          chassis.add(hlGrp);
         }
-        // Signature VX-1 white LED eyebrow DRL blade along upper/outer edge
-        const drlTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.014, 0.024), matDrl);
-        drlTop.position.set(0, 0.038, 0.078);
-        hlGrp.add(drlTop);
-        const drlWing = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.072, 0.024), matDrl);
-        drlWing.position.set(sx * 0.152, 0.005, 0.078);
-        drlWing.rotation.z = sx * -0.22;
-        hlGrp.add(drlWing);
-        chassis.add(hlGrp);
       }
 
-      // 3. ULTRA-LONG CLAMSHELL VIPER HOOD ON `hoodPivot` (SNOUT NACA SCOOP + TWIN HEAT VENTS!)
-      hoodPivot.position.set(0, 0.810, 0.36);
+      // 3. ULTRA-LONG CLAMSHELL VIPER HOOD ON `hoodPivot` (SLEEK NACA SCOOP + CURVED GILL VENTS!)
+      hoodPivot.position.set(0, 0.815, 0.36);
       hoodPivot.rotation.x = 0;
       {
         const matHoodUnder = new THREE.MeshStandardMaterial({ color: 0x707882, map: this._getCarbonWeaveTex(), roughness: 0.58, metalness: 0.30 });
         const hoodTopRings = [];
         const hoodBotRings = [];
-        const hZ = [0.00, 0.24, 0.50, 0.78, 1.06, 1.34, 1.60, 1.855];
-        const nHX = 14;
+        const hZ = [0.00, 0.24, 0.50, 0.78, 1.06, 1.34, 1.60, 1.84];
+        const nHX = 16;
+        const cornerX = vxHW(Z_FRONT_CORNER) - 0.032;
         for (let hi = 0; hi < hZ.length; hi++) {
           const isFront = (hi === hZ.length - 1);
           const lzBase = hZ[hi];
-          const uZ = clamp01(lzBase / 1.855);
-          const noseArc = sstep(0.50, 1.0, uZ);
+          const uZ = clamp01(lzBase / 1.84);
+          const noseArc = sstep(0.45, 1.0, uZ);
           const topRing = [];
           const botRing = [];
           for (let j = 0; j <= nHX; j++) {
             const tx = -1 + (2 * j) / nHX;
-            const lz = isFront ? (1.855 - 0.155 * (tx * tx)) : (lzBase - 0.155 * (tx * tx) * noseArc);
+            const frontZ = (Z_FRONT_CORNER - 0.36) + 0.205 * Math.pow(1 - tx * tx, 0.72);
+            const lz = isFront ? frontZ : (lzBase + (frontZ - 1.84) * noseArc * 0.65);
             const wz = 0.36 + lz;
-            const halfW = isFront ? 0.745 : (vxTopInnerX(wz) + 0.044);
+            const halfW = isFront ? cornerX : (vxTopInnerX(wz) + 0.044);
             const px = tx * halfW;
             const yTop = isFront
-              ? ((0.568 + 0.020 * (1 - tx * tx)) - 0.810 + 0.005)
+              ? ((vxBeltY(Z_FRONT_CORNER) - 0.048 * (1 - tx * tx)) - 0.815 + 0.003)
               : vxHoodY(px, lz);
             topRing.push([px, yTop, lz]);
-            botRing.push([px * 0.985, yTop - 0.022, lz]);
+            botRing.push([px * 0.985, yTop - 0.020, lz]);
           }
           hoodTopRings.push(topRing);
           hoodBotRings.push(botRing);
@@ -479,37 +545,34 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         hoodPivot.add(this._buildSmoothLoft([hoodTopRings[hZ.length - 1], hoodBotRings[hZ.length - 1]], matHoodUnder, false, 1.0, false));
         hoodPivot.add(this._buildSmoothLoft([hoodTopRings[0], hoodBotRings[0]], matHoodUnder, true, 1.0, false));
 
-        // Signature Central Snout NACA Intake Scoop (front center of hood!)
+        // Signature Central Snout NACA Intake Scoop (sleek tapered triangle matching blueprint!)
         const nacaRings = [];
-        for (const [lz, wHalf] of [[1.38, 0.135], [1.62, 0.088]]) {
+        for (const [lz, wHalf] of [[1.38, 0.105], [1.56, 0.068], [1.68, 0.036]]) {
           const ring = [];
           for (let j = 0; j <= 6; j++) {
             const tx = -1 + (2 * j) / 6;
             const px = tx * wHalf;
-            ring.push([px, vxHoodY(px, lz) + 0.008, lz]);
+            ring.push([px, vxHoodY(px, lz) + 0.006, lz]);
           }
           nacaRings.push(ring);
         }
         hoodPivot.add(this._buildSmoothLoft(nacaRings, matJetBlack, false, 1.0, false));
-        const nacaMouth = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.022, 0.036), matHoneycomb);
-        nacaMouth.position.set(0, vxHoodY(0, 1.40) + 0.012, 1.40);
+        const nacaMouth = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.018, 0.030), matHoneycomb);
+        nacaMouth.position.set(0, vxHoodY(0, 1.40) + 0.010, 1.40);
         hoodPivot.add(nacaMouth);
 
-        // Twin Angled V10 Heat-Extractor Hood Vents flanking the power dome!
+        // Blueprint-Accurate Twin Swept V10 Heat-Extractor Hood Louvers
         for (const sx of [-1, 1]) {
           const eVentRings = [];
-          for (const [lz, xShift] of [[0.78, 0.34], [1.14, 0.39]]) {
+          for (const [lz, xShift, wHalf] of [[0.82, 0.34, 0.055], [1.06, 0.38, 0.048], [1.28, 0.37, 0.030]]) {
             const ring = [];
-            for (const dx of [-0.085, 0, 0.085]) {
+            for (const dx of [-wHalf, 0, wHalf]) {
               const px = sx * xShift + dx;
-              ring.push([px, vxHoodY(px, lz) + 0.008, lz]);
+              ring.push([px, vxHoodY(px, lz) + 0.006, lz]);
             }
             eVentRings.push(ring);
           }
           hoodPivot.add(this._buildSmoothLoft(eVentRings, matHoneycomb, false, 1.0, false));
-          const vFrame = new THREE.Mesh(new THREE.BoxGeometry(0.19, 0.014, 0.028), matJetBlack);
-          vFrame.position.set(sx * 0.34, vxHoodY(sx * 0.34, 0.78) + 0.010, 0.78);
-          hoodPivot.add(vFrame);
         }
       }
 
@@ -538,7 +601,7 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         for (let row = 0; row <= 5; row++) {
           const v = row / 5;
           const zBase = 0.38 + (-0.14 - 0.38) * v;
-          const yBase = 0.805 + (1.185 - 0.805) * Math.pow(v, 0.88);
+          const yBase = 0.808 + (1.185 - 0.808) * Math.pow(v, 0.88);
           const halfW = 0.755 + (0.600 - 0.755) * v;
           const bowZ  = 0.115 * (1 - 0.20 * v);
           const ring = [];
@@ -551,10 +614,10 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         chassis.add(this._buildSmoothLoft(wsRings, matVxGlass, true, 1.0, false));
 
         const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.042, 0.14), matJetBlack);
-        cowl.position.set(0, 0.806, 0.40); chassis.add(cowl);
+        cowl.position.set(0, 0.808, 0.40); chassis.add(cowl);
       }
 
-      // Iconic Double-Bubble Roof (twin subtle raised domes over driver & passenger, max y = 1.247 m!)
+      // Iconic Double-Bubble Roof (twin raised domes over driver & passenger, max y = 1.247 m!)
       {
         const roofRings = [];
         const headRings = [];
@@ -568,10 +631,9 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
           const hRing = [];
           for (let j = 0; j <= nRX; j++) {
             const tx = -1 + (2 * j) / nRX;
-            // Double-bubble cross-section: two domes centered at tx = ±0.45 with shallow centerline valley!
             const baseCrown = 0.018 * (1 - tx * tx);
-            const bubbleL = 0.020 * Math.exp(-Math.pow((tx + 0.44) / 0.34, 2));
-            const bubbleR = 0.020 * Math.exp(-Math.pow((tx - 0.44) / 0.34, 2));
+            const bubbleL = 0.022 * Math.exp(-Math.pow((tx + 0.44) / 0.34, 2));
+            const bubbleR = 0.022 * Math.exp(-Math.pow((tx - 0.44) / 0.34, 2));
             const dome = baseCrown + bubbleL + bubbleR;
             ring.push([tx * halfW, yEdge + dome, z]);
             hRing.push([tx * (halfW - 0.012), yEdge + dome - 0.020, z]);
@@ -596,7 +658,7 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
       for (const sx of [-1, 1]) {
         // Painted A-Pillar
         chassis.add(makeVxPillar(
-          new THREE.Vector3(sx * 0.752, 0.808, 0.37),
+          new THREE.Vector3(sx * 0.752, 0.810, 0.37),
           new THREE.Vector3(sx * 0.600, 1.183, -0.14),
           0.034, 0.032, matPaint
         ));
@@ -616,9 +678,9 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
           const u = ci / 8;
           const yS = 1.172 + (0.875 - 1.172) * Math.pow(u, 0.92);
           const zFront = -0.60 + (-0.98 - (-0.60)) * Math.pow(u, 0.85);
-          const zRear  = -0.72 + (-1.84 - (-0.72)) * u;
-          const xOut   = 0.568 + (0.825 - 0.568) * Math.pow(u, 0.86);
-          const xIn    = 0.495 + (0.655 - 0.495) * u;
+          const zRear  = -0.72 + (-1.82 - (-0.72)) * u;
+          const xOut   = 0.568 + (0.810 - 0.568) * Math.pow(u, 0.86);
+          const xIn    = 0.495 + (0.640 - 0.495) * u;
           cSail.push([
             [sx * xOut, yS - 0.008, zFront],
             [sx * (xOut + 0.012), yS - 0.002, (zFront + zRear) * 0.5],
@@ -631,15 +693,15 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
 
         // Teardrop Side Window Glass
         const sideGlassRings = [
-          [[sx * 0.752, 0.806,  0.36], [sx * 0.600, 1.180, -0.14]],
-          [[sx * 0.768, 0.832, -0.16], [sx * 0.585, 1.212, -0.40]],
-          [[sx * 0.785, 0.868, -0.82], [sx * 0.568, 1.172, -0.60]]
+          [[sx * 0.752, 0.808,  0.36], [sx * 0.600, 1.180, -0.14]],
+          [[sx * 0.768, 0.835, -0.16], [sx * 0.585, 1.212, -0.40]],
+          [[sx * 0.782, 0.870, -0.82], [sx * 0.568, 1.172, -0.60]]
         ];
         chassis.add(this._buildSmoothLoft(sideGlassRings, matVxGlass, sx < 0, 1.0, false));
 
-        // Iconic VX-1 Black Scalloped Rear-Quarter Window Bezel / Vent Notch!
-        const qNotch = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.145, 0.22), matJetBlack);
-        qNotch.position.set(sx * 0.710, 0.995, -0.82);
+        // Iconic Gen V Viper Scalloped Rear-Quarter Window Kick-Up Accent
+        const qNotch = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.135, 0.20), matJetBlack);
+        qNotch.position.set(sx * 0.708, 0.995, -0.82);
         qNotch.rotation.set(-0.22, sx * -0.18, sx * -0.28);
         chassis.add(qNotch);
       }
@@ -650,9 +712,9 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         const nRX = 10;
         for (let row = 0; row <= 5; row++) {
           const v = row / 5;
-          const z = -0.72 + (-1.82 - (-0.72)) * v;
+          const z = -0.72 + (-1.80 - (-0.72)) * v;
           const y = vxRoofY(z);
-          const halfW = 0.495 + (0.640 - 0.495) * v;
+          const halfW = 0.495 + (0.630 - 0.495) * v;
           const ring = [];
           for (let j = 0; j <= nRX; j++) {
             const tx = -1 + (2 * j) / nRX;
@@ -663,7 +725,7 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         chassis.add(this._buildSmoothLoft(rwRings, matVxGlass, true, 1.0, false));
       }
 
-      // 100% Solid Dark Interior Cabin Shell (zero wheel-well clipping!)
+      // 100% Solid Dark Interior Cabin Shell (zero wheel-well clipping)
       {
         for (const sx of [-1, 1]) {
           const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.60, 1.56), matInteriorDk);
@@ -675,136 +737,169 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         }
         const firewall = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.64, 0.08), matInteriorDk);
         firewall.position.set(0, 0.48, 0.36); chassis.add(firewall);
-        const parcelShelf = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.06, 0.92), matInteriorDk);
-        parcelShelf.position.set(0, 0.84, -1.32); chassis.add(parcelShelf);
+        const parcelShelf = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.06, 0.90), matInteriorDk);
+        parcelShelf.position.set(0, 0.84, -1.30); chassis.add(parcelShelf);
         const rearBulkhead = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.64, 0.08), matInteriorDk);
         rearBulkhead.position.set(0, 0.48, -1.04); chassis.add(rearBulkhead);
-        const innerTailWall = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.60, 0.06), matInteriorDk);
-        innerTailWall.position.set(0, 0.50, -2.14); chassis.add(innerTailWall);
+        const innerTailWall = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.56, 0.06), matInteriorDk);
+        innerTailWall.position.set(0, 0.52, -2.02); chassis.add(innerTailWall);
       }
 
-      // 5. ICONIC VX-1 REAR END: UPSWEPT DUCKTAIL SPOILER, SMOKED LED LOOP TAILLIGHTS & DIFFUSER!
+      // ======================================================================
+      // 5. SEAMLESS WRAPAROUND GEN V VIPER REAR END (NO PROTRUDING SIDES!)
+      // Smoothly wraps from left flank corner (z=-2.02) -> curved tail (z=-2.18)
+      // -> right flank corner (z=-2.02), with integrated upswept ducktail,
+      // smoked cat-eye LED loop taillights & arched carbon diffuser!
+      // ======================================================================
       {
-        const nRX = 16;
-        // Rear Decklid flowing into Ducktail
+        const nRX = 24;
+        const rCornerX = vxHW(Z_REAR_CORNER) - 0.032; // ~0.755m
+        const rCornerTopY = vxBeltY(Z_REAR_CORNER);   // ~0.868m
+        const rCornerBotY = vxBotY(Z_REAR_CORNER);    // ~0.275m
+
+        // Rear Decklid flowing seamlessly from rear glass to ducktail base
         const deckRings = [];
-        const dZ = [-1.80, -1.96, -2.10, -2.210];
+        const dZ = [-1.78, -1.90, Z_REAR_CORNER];
         for (let di = 0; di < dZ.length; di++) {
-          const isLip = (di === dZ.length - 1);
+          const isEdge = (di === dZ.length - 1);
           const zBase = dZ[di];
           const ring = [];
           for (let j = 0; j <= nRX; j++) {
             const tx = -1 + (2 * j) / nRX;
-            const halfW = isLip ? 0.775 : (vxTopInnerX(zBase) + 0.042);
-            const zCurve = isLip ? (-2.210 + 0.082 * (tx * tx)) : (zBase + 0.048 * (tx * tx));
-            const yBase = isLip ? 0.858 : vxBeltY(zBase);
+            const halfW = isEdge ? rCornerX : (vxTopInnerX(zBase) + 0.040);
+            const zCurve = isEdge
+              ? (Z_REAR_CORNER - 0.145 * Math.pow(1 - tx * tx, 0.78))
+              : (zBase - 0.055 * (1 - tx * tx));
+            const yBase = isEdge ? rCornerTopY : vxBeltY(zBase);
             ring.push([tx * halfW, yBase + 0.018 * (1 - tx * tx), zCurve]);
           }
           deckRings.push(ring);
         }
         chassis.add(this._buildSmoothLoft(deckRings, matPaint, true, 1.0, true));
 
-        // Signature Tall Upswept Integrated VX-1 Ducktail Spoiler!
+        // Signature Integrated Upswept Gen V Viper Ducktail Spoiler
         const duckRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.785;
-          const zC = -2.200 + 0.082 * (tx * tx);
-          const yB = 0.858 + 0.018 * (1 - tx * tx);
-          const lipLift = 0.086 * (1.0 - 0.20 * tx * tx);
+          const xW = tx * rCornerX;
+          const zC = Z_REAR_CORNER - 0.145 * Math.pow(1 - tx * tx, 0.78);
+          const yB = rCornerTopY + 0.018 * (1 - tx * tx);
+          const lipLift = 0.078 * (1.0 - 0.35 * tx * tx);
           duckRings.push([
-            [xW, yB,                   zC + 0.16],
+            [xW, yB,                   zC + 0.14],
             [xW, yB + lipLift,         zC - 0.032],
-            [xW, yB + lipLift - 0.024, zC - 0.042],
-            [xW, yB - 0.010,           zC]
+            [xW, yB + lipLift - 0.022, zC - 0.040],
+            [xW, yB - 0.012,           zC]
           ]);
         }
         chassis.add(this._buildSmoothLoft(duckRings, matPaint, true, 1.0, true));
 
-        // Rear Fascia Panel
+        // Seamless Curved Wraparound Rear Fascia (matches flank edges 100%!)
         const rearRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.775;
-          const zCurve = -2.210 + 0.082 * (tx * tx);
-          const yTop = 0.858 + 0.018 * (1 - tx * tx);
+          const a = Math.abs(tx);
+          const xW = tx * (rCornerX + 0.022 * Math.sin(a * Math.PI));
+          const zEdge = Z_REAR_CORNER - 0.145 * Math.pow(1 - tx * tx, 0.78);
+          const yTop = rCornerTopY + 0.018 * (1 - tx * tx);
+          const yBot = rCornerBotY + 0.065 * (1 - tx * tx); // Arches up cleanly over center diffuser!
           const ring = [];
-          for (let iy = 0; iy <= 5; iy++) {
-            const v = iy / 5;
-            const y = 0.36 + v * (yTop - 0.36);
-            const zPush = -0.025 * Math.sin(v * Math.PI);
-            ring.push([xW, y, zCurve + zPush]);
+          for (let iy = 0; iy <= 6; iy++) {
+            const v = iy / 6;
+            const y = yBot + v * (yTop - yBot);
+            // Blueprint side profile: rear bumper bulges subtly at mid-height and tucks under at bottom
+            const zPush = -0.028 * Math.sin(v * Math.PI) + 0.022 * (1 - v);
+            ring.push([xW, y, zEdge + zPush * (1 - 0.45 * tx * tx)]);
           }
           rearRings.push(ring);
         }
         chassis.add(this._buildSmoothLoft(rearRings, matPaint, true, 1.0, true));
 
-        // Recessed Smoked Wraparound VX-1 LED Taillight Pods (Left & Right)!
+        // Blueprint-Accurate Smoked Cat-Eye LED Loop Taillights (Left & Right)
         for (const sx of [-1, 1]) {
           const tMat = sx < 0 ? matTaillightL : matTaillightR;
           const tlGrp = new THREE.Group();
-          tlGrp.position.set(sx * 0.545, 0.715, -2.195);
-          tlGrp.rotation.y = sx * -0.18;
-          // Dark smoked teardrop bezel
-          const pod = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.115, 0.065), matJetBlack);
+          tlGrp.position.set(sx * 0.515, 0.720, -2.125);
+          tlGrp.rotation.y = sx * -0.26;
+
+          // Sleek tapered dark smoked bezel
+          const pod = new THREE.Mesh(new THREE.SphereGeometry(0.115, 14, 10), matJetBlack);
+          pod.scale.set(1.75, 0.42, 0.35);
           tlGrp.add(pod);
-          // Upper & lower glowing red LED light-blade loops
-          const ledTop = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.020, 0.028), tMat);
-          ledTop.position.set(0, 0.034, -0.028); tlGrp.add(ledTop);
-          const ledBot = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.020, 0.028), tMat);
-          ledBot.position.set(sx * -0.01, -0.032, -0.028); tlGrp.add(ledBot);
-          const ledOut = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.086, 0.028), tMat);
-          ledOut.position.set(sx * 0.180, 0.001, -0.028); tlGrp.add(ledOut);
-          const ledIn = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.068, 0.028), tMat);
-          ledIn.position.set(sx * -0.180, 0.002, -0.028); tlGrp.add(ledIn);
+
+          // Glowing continuous red LED light-blade loop
+          const ledTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.015, 0.024), tMat);
+          ledTop.position.set(0, 0.026, -0.028);
+          ledTop.rotation.z = sx * 0.06;
+          tlGrp.add(ledTop);
+
+          const ledBot = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.015, 0.024), tMat);
+          ledBot.position.set(sx * -0.01, -0.024, -0.028);
+          ledBot.rotation.z = sx * -0.04;
+          tlGrp.add(ledBot);
+
+          const ledOut = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.060, 0.024), tMat);
+          ledOut.position.set(sx * 0.155, 0.002, -0.028);
+          tlGrp.add(ledOut);
+
+          const ledIn = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.052, 0.024), tMat);
+          ledIn.position.set(sx * -0.150, 0.002, -0.028);
+          tlGrp.add(ledIn);
+
           // Crisp inner reverse light bar
-          const revBar = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.022, 0.024), matReverse);
-          revBar.position.set(sx * -0.06, 0.0, -0.026); tlGrp.add(revBar);
+          const revBar = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.016, 0.022), matReverse);
+          revBar.position.set(sx * -0.04, 0.001, -0.026);
+          tlGrp.add(revBar);
+
           chassis.add(tlGrp);
         }
 
-        // Center Rear Shield Emblem & Recessed License Plate Pocket
-        const rBadgeBack = new THREE.Mesh(new THREE.BoxGeometry(0.072, 0.076, 0.022), matJetBlack);
-        rBadgeBack.position.set(0, 0.805, -2.230); chassis.add(rBadgeBack);
-        const rBadgeCore = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.050, 0.024), matCrimson);
-        rBadgeCore.position.set(0, 0.805, -2.234); chassis.add(rBadgeCore);
+        // Center Rear Viper Shield Emblem & Sculpted Trapezoidal License Plate Pocket
+        const rBadgeBack = new THREE.Mesh(new THREE.BoxGeometry(0.064, 0.068, 0.018), matJetBlack);
+        rBadgeBack.position.set(0, 0.815, -2.172); chassis.add(rBadgeBack);
+        const rBadgeCore = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.046, 0.020), matCrimson);
+        rBadgeCore.position.set(0, 0.815, -2.175); chassis.add(rBadgeCore);
 
-        const platePocket = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.20, 0.045), matJetBlack);
-        platePocket.position.set(0, 0.620, -2.212);
+        const platePocket = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.175, 0.036), matJetBlack);
+        platePocket.position.set(0, 0.635, -2.166);
         chassis.add(platePocket);
 
-        // Aggressive Full-Width Lower Rear Diffuser (clean — exhaust exits the side sills!)
+        // Blueprint-Accurate Arched Lower Rear Diffuser (clean — exhaust exits the side sills!)
         const diffRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.81;
-          const zCurve = -2.195 + 0.135 * (tx * tx);
+          const xW = tx * (rCornerX - 0.02);
+          const zCurve = Z_REAR_CORNER - 0.125 * Math.pow(1 - tx * tx, 0.78);
+          const yTop = rCornerBotY + 0.065 * (1 - tx * tx) + 0.010;
+          const yBot = 0.195 + 0.065 * (tx * tx);
           diffRings.push([
-            [xW, 0.145, zCurve + 0.06],
-            [xW, 0.245, zCurve - 0.025],
-            [xW, 0.375, zCurve - 0.012]
+            [xW, yBot, zCurve + 0.08],
+            [xW, yBot + 0.035, zCurve - 0.010],
+            [xW, yTop, zCurve + 0.008]
           ]);
         }
         chassis.add(this._buildSmoothLoft(diffRings, matMatteBlk, true, 1.0, true));
 
-        for (const fx of [-0.46, -0.28, -0.10, 0.10, 0.28, 0.46]) {
-          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.175, 0.22), matGlossCarbon);
-          fin.position.set(fx, 0.230, -2.14);
+        // Vertical Carbon-Fiber Diffuser Strakes
+        for (const fx of [-0.42, -0.25, -0.085, 0.085, 0.25, 0.42]) {
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.020, 0.145, 0.18), matGlossCarbon);
+          fin.position.set(fx, 0.260, -2.08);
           chassis.add(fin);
         }
-        // Rear lower red reflectors
+
+        // Rear lower red reflectors tucked along bumper lower edge
         for (const sx of [-1, 1]) {
-          const rBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.022, 0.024), matRedRefl);
-          rBar.position.set(sx * 0.62, 0.395, -2.185);
-          rBar.rotation.y = sx * -0.20;
+          const rBar = new THREE.Mesh(new THREE.BoxGeometry(0.15, 0.018, 0.020), matRedRefl);
+          rBar.position.set(sx * 0.56, 0.365, -2.105);
+          rBar.rotation.y = sx * -0.28;
           chassis.add(rBar);
         }
       }
 
-      // Wheel-well-free Floor Tub (narrow center spine + cabin pan strictly between arches!)
-      const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.075, 4.02), matJetBlack);
+      // Wheel-well-free Floor Tub (narrow center spine + cabin pan strictly between arches)
+      const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.10, 0.075, 3.88), matJetBlack);
       floorSpine.position.set(0, 0.145, 0.00); chassis.add(floorSpine);
-      const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.66, 0.075, 1.66), matJetBlack);
+      const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.075, 1.64), matJetBlack);
       floorMid.position.set(0, 0.145, 0.05); chassis.add(floorMid);
 
       cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, true) : null;
