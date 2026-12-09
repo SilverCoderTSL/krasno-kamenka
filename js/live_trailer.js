@@ -1,7 +1,7 @@
 // ============================================================================
 // js/live_trailer.js — KRASNO-KAMENKA OBLAST v30.12 LIVE IN-ENGINE TRAILER
 // Standalone, easily editable 3D documentary / cinematic intro powered live
-// by the Three.js game engine, AI props, weather, audio, and chunk streamer.
+// by the Three.js game engine, AI props, weather, rich audio, and chunk streamer.
 //
 // EDITING GUIDE:
 //   - Tweak global timing (like shutterCutSec: 0.8) in KK.LIVE_TRAILER_CONFIG.
@@ -20,18 +20,18 @@ KK.LIVE_TRAILER_CONFIG = {
   shutterCutSec: 0.8,   // 0.8s black documentary shutter cut (zero-lag staged swap!)
   letterboxHeight: "9vh",
 
-  // Ordered playlist of live in-engine scenes (edit durations, weather, time, or captions freely!)
+  // Ordered playlist: Land -> Air -> Sea synergy -> Relic Mecha -> City -> Horror -> Cheeky Mecha -> Grand Finale!
   scenes: [
     {
-      id: "gp_viper",
-      duration: 6.6,
+      id: "gp_gtr",
+      duration: 6.8,
       shutterCode: "06:55 // ZOLOTOY GP COMPLEX",
       kicker: "SECTOR 01 // MOTORSPORT",
       title: "ZOLOTOY INTERNATIONAL GP CIRCUIT",
-      sub: "DAGGER ADDER VX-1 GTS • 120HZ PHYSICS • LIVE 3D X-RAY",
+      sub: "GT-R • TWIN-TURBO 120HZ PHYSICS • LIVE 3D X-RAY",
       timeOfDay: 6.9,
       weather: "clear",
-      fov: 52
+      fov: 48
     },
     {
       id: "an225_escort",
@@ -45,43 +45,10 @@ KK.LIVE_TRAILER_CONFIG = {
       fov: 50
     },
     {
-      id: "zolotoy_city",
-      duration: 6.4,
-      shutterCode: "19:35 // ZOLOTOY MEGA-CITY",
-      kicker: "SECTOR 03 // METROPOLIS",
-      title: "828M BURJ MAHIBA & SAVANNA SKYLINE",
-      sub: "3.36 × 3.36 KM MEGACITY • ARTICULATED METRO • LIVE AI TRAFFIC",
-      timeOfDay: 19.6,
-      weather: "clear",
-      fov: 58
-    },
-    {
-      id: "kneeling_mecha_fog",
-      duration: 6.2,
-      shutterCode: "05:35 // NE SAVANNA OVERLOOK",
-      kicker: "SECTOR 04 // RELIC COLOSSUS",
-      title: 'EINHEIT-01 — DEACTIVATED SENTINEL',
-      sub: "DENSE COASTAL FOG • MONUMENTAL ARCHIPELAGO LORE",
-      timeOfDay: 5.58,
-      weather: "fog",
-      fov: 36
-    },
-    {
-      id: "taiga_cryptid",
-      duration: 6.4,
-      shutterCode: "01:45 // KRASNAYA TAIGA",
-      kicker: "SECTOR 05 // ANOMALY DETECTED",
-      title: "DEEP SIBERIAN FRONTIER — NIGHT",
-      sub: "KLAXON STALKER SIGHTING • PROCEDURAL CRYPTID HORROR",
-      timeOfDay: 1.75,
-      weather: "fog",
-      fov: 48
-    },
-    {
       id: "ocean_bridge_storm",
-      duration: 5.8,
+      duration: 6.0,
       shutterCode: "18:25 // SAVANNA STRAIT",
-      kicker: "SECTOR 06 // NAVAL & EXTREME WEATHER",
+      kicker: "SECTOR 03 // NAVAL & EXTREME WEATHER",
       title: "KRASNO-ZOLOTOY OCEAN MEGA-BRIDGE",
       sub: "DYNAMIC STORM FRONTS • NAVAL BARGES • ABYSSAL WATERS",
       timeOfDay: 18.4,
@@ -89,8 +56,52 @@ KK.LIVE_TRAILER_CONFIG = {
       fov: 54
     },
     {
-      id: "frontier_title",
+      id: "kneeling_mecha_fog",
       duration: 6.4,
+      shutterCode: "05:35 // SW SAVANNA BLUFF",
+      kicker: "SECTOR 04 // RELIC COLOSSUS",
+      title: 'EINHEIT-02 — DEACTIVATED SENTINEL',
+      sub: "DENSE COASTAL FOG • MONUMENTAL ARCHIPELAGO LORE",
+      timeOfDay: 5.58,
+      weather: "fog",
+      fov: 35
+    },
+    {
+      id: "zolotoy_city",
+      duration: 6.4,
+      shutterCode: "19:35 // ZOLOTOY MEGA-CITY",
+      kicker: "SECTOR 05 // METROPOLIS",
+      title: "828M BURJ MAHIBA & SAVANNA SKYLINE",
+      sub: "3.36 × 3.36 KM MEGACITY • ARTICULATED METRO • LIVE AI TRAFFIC",
+      timeOfDay: 19.6,
+      weather: "clear",
+      fov: 58
+    },
+    {
+      id: "taiga_cryptid",
+      duration: 6.4,
+      shutterCode: "01:45 // KRASNAYA TAIGA",
+      kicker: "SECTOR 06 // ANOMALY DETECTED",
+      title: "DEEP SIBERIAN FRONTIER — NIGHT",
+      sub: "KLAXON STALKER SIGHTING • PROCEDURAL CRYPTID HORROR",
+      timeOfDay: 1.75,
+      weather: "fog",
+      fov: 48
+    },
+    {
+      id: "mecha_dance_stinger",
+      duration: 6.6,
+      shutterCode: "08:30 // RUST BASIN HQ",
+      kicker: "SECTOR 07 // KRASNO-DIVISION",
+      title: 'KRASNO-01 "CHASOVOY" — MORALE PROTOCOL',
+      sub: "42M SOVIET MECHA • KAZACHOK EASTER EGG",
+      timeOfDay: 8.5,
+      weather: "clear",
+      fov: 52
+    },
+    {
+      id: "frontier_title",
+      duration: 6.8,
       shutterCode: "06:30 // KRASNO-KAMENKA OBLAST",
       kicker: "OPEN-WORLD SANDBOX",
       title: "200 × 200 KM ARCHIPELAGO",
@@ -99,17 +110,6 @@ KK.LIVE_TRAILER_CONFIG = {
       weather: "clear",
       fov: 58,
       isTitleDrop: true
-    },
-    {
-      id: "mecha_dance_stinger",
-      duration: 6.6,
-      shutterCode: "08:30 // RUST BASIN HQ",
-      kicker: "SECTOR 00 // KRASNO-DIVISION",
-      title: 'KRASNO-01 "CHASOVOY" — MORALE PROTOCOL',
-      sub: "42M SOVIET MECHA • KAZACHOK EASTER EGG",
-      timeOfDay: 8.5,
-      weather: "clear",
-      fov: 52
     }
   ]
 };
@@ -122,13 +122,14 @@ class LiveTrailer {
     this._onFinish = null;
 
     this._sceneIdx = -1;
-    this._phase = "idle"; // "shutter_in" | "shutter_load" | "playing"
+    this._phase = "idle"; // "shutter" | "playing"
     this._timer = 0;
     this._scenePrepared = false;
     this._actors = [];
     this._sceneState = {};
     this._snapshot = null;
     this._hiddenWorldObjs = [];
+    this._audioEchoSnap = null;
     this._dom = null;
 
     this._tmpCamPos = new THREE.Vector3();
@@ -163,9 +164,12 @@ class LiveTrailer {
     this._fromStartMenu = !!opts.fromStartMenu;
     this._onFinish = typeof opts.onFinish === "function" ? opts.onFinish : null;
 
-    // Unlock WebAudio context on user gesture so engine/jet/cryptid audio plays immediately
-    if (g.audio && g.audio.init) {
-      try { g.audio.init(); } catch (_) {}
+    // Unlock WebAudio context on user gesture so every scene's audio is rich & alive
+    if (g.audio) {
+      try {
+        if (g.audio.init) g.audio.init();
+        if (g.audio.ctx && g.audio.ctx.state === "suspended") g.audio.ctx.resume();
+      } catch (_) {}
     }
 
     // If launched from Start Menu, temporarily hide the Start Menu overlay
@@ -180,7 +184,7 @@ class LiveTrailer {
       try { document.exitPointerLock(); } catch (_) {}
     }
 
-    // Snapshot player & environment state so everything restores 100% cleanly
+    // Snapshot player, audio echo & environment state so everything restores 100% cleanly
     this._snapshot = {
       timeOfDay: g.weather ? g.weather.timeOfDay : 8.5,
       weather: g.weather ? g.weather.weather : "clear",
@@ -194,12 +198,19 @@ class LiveTrailer {
       hudHidden: this._hideGameHUD(true)
     };
 
+    if (g.audio && g.audio.echoReturn && g.audio.echoFbL && g.audio.echoFbR) {
+      this._audioEchoSnap = {
+        ret: g.audio.echoReturn.gain.value,
+        fbL: g.audio.echoFbL.gain.value,
+        fbR: g.audio.echoFbR.gain.value
+      };
+    }
+
     if (g.rig && g.rig.root) g.rig.root.visible = false;
     if (g.localAvatar) g.localAvatar.visible = false;
     if (g.weather) g.weather.autoCycle = false;
 
-    // Hide all world-resident mechas, cryptids, boats, planes so they NEVER photobomb
-    // when floating origin shifts between distant biomes!
+    // Hide all world-resident mechas, cryptids, GPS beacons, boats, planes, NPCs
     this._isolateWorldEntities();
 
     this._ensureDOM();
@@ -220,19 +231,18 @@ class LiveTrailer {
     window.removeEventListener("keydown", this._onKeyDown, true);
 
     this._silenceTrailerAudio();
+    this._restoreAudioEcho();
     this._cleanupSceneActors();
     this._restoreWorldEntities();
 
     const g = this.game;
     const snap = this._snapshot;
 
-    // Reset Krasno-01 dance egg if we nudged it
     if (g && g.savannaMechas && g.savannaMechas.getKrasnoMecha) {
       const k1 = g.savannaMechas.getKrasnoMecha("krasno_01");
       if (k1) k1.danceEgg = null;
     }
 
-    // Restore player visuals, camera, weather, and chunks at real player position
     if (g && snap) {
       if (g.rig && g.rig.root) g.rig.root.visible = snap.rigVisible;
       if (g.localAvatar) g.localAvatar.visible = snap.avatarVisible;
@@ -251,7 +261,6 @@ class LiveTrailer {
         }
       }
 
-      // Snap floating origin & chunks back to the player's actual location
       const pGx = g.onFoot && g.playerFoot ? g.playerFoot.x : (g.vehicle ? g.vehicle.pos.x : 0);
       const pGz = g.onFoot && g.playerFoot ? g.playerFoot.z : (g.vehicle ? g.vehicle.pos.z : 0);
       if (g.world) {
@@ -269,7 +278,6 @@ class LiveTrailer {
       this._dom.shutter.classList.remove("active");
     }
 
-    // Return to Start Menu if launched from Start Menu
     if (this._fromStartMenu && g && g.startMenu) {
       g.startMenu.open();
     }
@@ -282,7 +290,7 @@ class LiveTrailer {
   }
 
   // --------------------------------------------------------------------------
-  // WORLD ENTITY ISOLATION (Prevents photobombing mechas & stacked cryptids!)
+  // WORLD ENTITY & GPS MARKER ISOLATION
   // --------------------------------------------------------------------------
   _isolateWorldEntities() {
     this._hiddenWorldObjs = [];
@@ -292,6 +300,10 @@ class LiveTrailer {
       this._hiddenWorldObjs.push([obj, obj.visible]);
       obj.visible = false;
     };
+
+    // Hide 3D GPS waypoint beacon & tutorial arrow completely!
+    hideObj(g.wpBeacon);
+    hideObj(g._tutArrow);
 
     if (g.savannaMechas && Array.isArray(g.savannaMechas.mechas)) {
       for (const m of g.savannaMechas.mechas) hideObj(m && m.root);
@@ -313,6 +325,9 @@ class LiveTrailer {
     if (g.planes && Array.isArray(g.planes.spawnedPlanes)) {
       for (const p of g.planes.spawnedPlanes) hideObj(p && p.mesh);
     }
+    if (g.townNpcs && g.townNpcs.group) {
+      hideObj(g.townNpcs.group);
+    }
   }
 
   _hideAllResidentMechas() {
@@ -322,6 +337,18 @@ class LiveTrailer {
         if (m && m.root) m.root.visible = false;
       }
     }
+    if (g.wpBeacon) g.wpBeacon.visible = false;
+    if (g._tutArrow) g._tutArrow.visible = false;
+  }
+
+  _hideSpritesOn(obj) {
+    if (!obj || !obj.traverse) return;
+    obj.traverse((child) => {
+      if (child.isSprite) {
+        this._hiddenWorldObjs.push([child, child.visible]);
+        child.visible = false;
+      }
+    });
   }
 
   _restoreWorldEntities() {
@@ -330,6 +357,31 @@ class LiveTrailer {
       if (obj) obj.visible = wasVis;
     }
     this._hiddenWorldObjs = [];
+  }
+
+  // --------------------------------------------------------------------------
+  // RICH AUDIO HELPERS (Echoing Exhaust, Jet, Boat, City, Mecha, Horror)
+  // --------------------------------------------------------------------------
+  _setExhaustEchoBoost(boosted) {
+    const g = this.game;
+    if (!g || !g.audio || !this._audioEchoSnap) return;
+    try {
+      const a = g.audio;
+      const now = a.ctx ? a.ctx.currentTime : 0;
+      if (boosted) {
+        a.echoReturn.gain.setTargetAtTime(1.45, now, 0.06);
+        a.echoFbL.gain.setTargetAtTime(0.52, now, 0.06);
+        a.echoFbR.gain.setTargetAtTime(0.54, now, 0.06);
+      } else {
+        a.echoReturn.gain.setTargetAtTime(this._audioEchoSnap.ret, now, 0.08);
+        a.echoFbL.gain.setTargetAtTime(this._audioEchoSnap.fbL, now, 0.08);
+        a.echoFbR.gain.setTargetAtTime(this._audioEchoSnap.fbR, now, 0.08);
+      }
+    } catch (_) {}
+  }
+
+  _restoreAudioEcho() {
+    this._setExhaustEchoBoost(false);
   }
 
   _silenceTrailerAudio() {
@@ -341,6 +393,12 @@ class LiveTrailer {
       }
       if (g.audio.updatePlaneEngine) {
         g.audio.updatePlaneEngine(null, 0, 0.016);
+      }
+      if (g.audio.updateBoatAudio) {
+        g.audio.updateBoatAudio(null, 0, false);
+      }
+      if (g.audio.updateCityAmbience) {
+        g.audio.updateCityAmbience(0.016, 0.0);
       }
     } catch (_) {}
   }
@@ -358,22 +416,18 @@ class LiveTrailer {
     const cutSec = KK.LIVE_TRAILER_CONFIG.shutterCutSec || 0.8;
 
     if (this._phase === "shutter") {
-      // Stage 1 (0 -> 0.16s): Let CSS smoothly paint pure black BEFORE doing heavy scene setup!
       if (!this._scenePrepared && this._timer >= 0.16) {
         this._scenePrepared = true;
         this._prepareSceneBehindCurtain(sc);
-        // Render 1 warm-up frame behind black curtain so GPU uploads shaders/geometries invisibly
         this._renderSceneFrame(sc, 0, 0.016, true);
         return;
       }
 
-      // Stage 2 (0.16s -> cutSec): Gently warm-up while holding crisp black shutter card
       if (this._scenePrepared && this._timer < cutSec) {
         this._renderSceneFrame(sc, 0, Math.min(dt, 0.016), true);
         return;
       }
 
-      // Stage 3 (cutSec): Open shutter smoothly!
       if (this._scenePrepared && this._timer >= cutSec) {
         this._phase = "playing";
         this._timer = 0;
@@ -388,11 +442,9 @@ class LiveTrailer {
       return;
     }
 
-    // Playing phase
     const t = this._timer;
     this._renderSceneFrame(sc, t, dt, false);
 
-    // Fade lower-third out slightly before the next shutter cut
     if (this._dom && t > sc.duration - 0.55) {
       this._dom.lowerThird.classList.remove("visible");
     }
@@ -407,6 +459,7 @@ class LiveTrailer {
   // --------------------------------------------------------------------------
   _advanceScene() {
     this._silenceTrailerAudio();
+    this._setExhaustEchoBoost(false);
     this._sceneIdx++;
     const scenes = KK.LIVE_TRAILER_CONFIG.scenes;
     if (this._sceneIdx >= scenes.length) {
@@ -420,7 +473,6 @@ class LiveTrailer {
     this._scenePrepared = false;
     this._camInitialized = false;
 
-    // Immediately engage black shutter curtain (lightweight DOM only -> zero frame hitch!)
     if (this._dom) {
       this._dom.shutterCode.textContent = sc.shutterCode || "";
       this._dom.shutter.classList.add("active");
@@ -461,7 +513,10 @@ class LiveTrailer {
 
   _addActor(obj) {
     if (!obj) return null;
-    obj.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
+    obj.traverse((o) => {
+      if (o.isMesh) o.frustumCulled = false;
+      if (o.isSprite) o.visible = false; // Strip any floating GPS/name sprites on trailer actors!
+    });
     this.game.scene.add(obj);
     this._actors.push(obj);
     return obj;
@@ -485,11 +540,10 @@ class LiveTrailer {
     const seaL = KK.SEA_LEVEL || -32;
 
     // ------------------------------------------------------------------------
-    // SCENE 1: DAGGER ADDER VX-1 GTS (VIPER) CARVING ZOLOTOY GP ON SMOOTH SPLINE
+    // SCENE 1: ICONIC GT-R (gtr_r35) CARVING ZOLOTOY GP WITH ECHOING EXHAUST
     // ------------------------------------------------------------------------
-    if (sc.id === "gp_viper") {
+    if (sc.id === "gp_gtr") {
       const cx = -61800, cz = 63600;
-      // Smooth Catmull-Rom curve along Western Straight -> Copse -> Maggotts approach
       const ctrlPts = [
         new THREE.Vector3(cx - 701, 0, cz + 172),
         new THREE.Vector3(cx - 715, 0, cz + 60),
@@ -504,10 +558,11 @@ class LiveTrailer {
       const midPt = curve.getPoint(0.45);
       this._anchorWorld(midPt.x, midPt.z, false);
 
-      const vState = KK.createDefaultVehicleState ? KK.createDefaultVehicleState("adder_vx") : { paintColor: "#dc2626" };
-      vState.paintColor = "#dc2626";
+      // Always build the iconic GT-R (gtr_r35) in unmistakable Bayside Blue / Pearl White spec!
+      const vState = KK.createDefaultVehicleState ? KK.createDefaultVehicleState("gtr_r35") : { paintColor: "#1d4ed8" };
+      vState.paintColor = "#1d4ed8"; // Definitive Bayside Blue GT-R!
       vState.paintFinish = "metallic";
-      const rig = KK.VehicleBuilder.buildVehicle("adder_vx", vState, false);
+      const rig = KK.VehicleBuilder.buildVehicle("gtr_r35", vState, false);
       this._addActor(rig.root);
 
       const engSpec = (KK.ENGINES && vState.engineId && KK.ENGINES[vState.engineId]) || (KK.ENGINES && Object.values(KK.ENGINES)[0]) || null;
@@ -523,7 +578,6 @@ class LiveTrailer {
       const gx = -22000, gz = 18000, gy = 335;
       this._anchorWorld(gx, gz, true);
 
-      // NOTE: _buildAircraftMesh returns the THREE.Group directly!
       const an225 = g.planes && g.planes._buildAircraftMesh ? g.planes._buildAircraftMesh("an225") : null;
       const escL  = g.planes && g.planes._buildAircraftMesh ? g.planes._buildAircraftMesh("su34")  : null;
       const escR  = g.planes && g.planes._buildAircraftMesh ? g.planes._buildAircraftMesh("su34")  : null;
@@ -547,9 +601,9 @@ class LiveTrailer {
 
       const fakePlane = {
         spec: (KK.PLANES && KK.PLANES.su34) || { id: "su34", jet: true, military: true },
-        throttle: 0.90,
+        throttle: 0.92,
         afterburner: true,
-        speedKmh: 760,
+        speedKmh: 780,
         engineRunning: true,
         altitude: gy
       };
@@ -559,7 +613,58 @@ class LiveTrailer {
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 3: ZOLOTOY MEGA-CITY & 828M BURJ MAHIBA AT DUSK
+    // SCENE 3: SAVANNA OCEAN MEGA-BRIDGE & NAVAL BARGE IN STORM (WITH MOTOR AUDIO!)
+    // ------------------------------------------------------------------------
+    if (sc.id === "ocean_bridge_storm") {
+      const mb = KK.MEGA_BRIDGE || { midX: -45000, midZ: 40350 };
+      const gx = mb.midX + 95, gz = mb.midZ - 85;
+      this._anchorWorld(gx, gz, false);
+
+      const boat = (g.boats && g.boats._buildBoatMesh) ? g.boats._buildBoatMesh("serna") : null;
+      const boatMesh = boat ? (boat.grp || boat.root || boat) : null;
+      if (boatMesh) this._addActor(boatMesh);
+
+      const fakeBoat = {
+        id: "serna",
+        spec: (KK.BOATS && KK.BOATS.serna) || { id: "serna", maxSpeed: 28 },
+        speedKmh: 48,
+        throttle: 0.90,
+        anchored: false
+      };
+
+      this._sceneState = { gx, gz, seaL, boatMesh, fakeBoat, bridgeX: mb.midX, bridgeZ: mb.midZ };
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // SCENE 4: SECOND MECHA ("EINHEIT-02") IN DENSE FOG + SPOOKY MECHA HORN!
+    // ------------------------------------------------------------------------
+    if (sc.id === "kneeling_mecha_fog") {
+      const m2 = (g.savannaMechas && Array.isArray(g.savannaMechas.mechas))
+        ? g.savannaMechas.mechas.find((m) => m && (m.id === "einheit_02" || m.dormantStyle === "slump"))
+        : null;
+      const mx = m2 ? m2.gx : -52000;
+      const mz = m2 ? m2.gz : 66000;
+      this._anchorWorld(mx, mz, false);
+
+      if (m2 && m2.root) {
+        m2.root.visible = true;
+        this._hideSpritesOn(m2.root);
+        if (g.savannaMechas.update) {
+          g.savannaMechas.update(0.016, mx, mz, null, null, null, null, null, null, null, null);
+        }
+        for (const m of g.savannaMechas.mechas) {
+          if (m && m.root) m.root.visible = (m === m2);
+        }
+      }
+
+      const baseH = g.world.getTerrainInfo(mx, mz, false).height;
+      this._sceneState = { m2, mx, mz, baseH, yaw: m2 ? m2.yaw : -1.15, playedHorn: false };
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // SCENE 5: ZOLOTOY MEGA-CITY & 828M BURJ MAHIBA AT DUSK (WITH CITY AMBIENCE!)
     // ------------------------------------------------------------------------
     if (sc.id === "zolotoy_city") {
       const zc = KK.ZOLOTOY_CITY || { cx: -68000, cz: 61000 };
@@ -570,35 +675,7 @@ class LiveTrailer {
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 4 (NEW): KNEELING MECHA ("EINHEIT-01") IN DENSE FOG FROM AFAR
-    // ------------------------------------------------------------------------
-    if (sc.id === "kneeling_mecha_fog") {
-      const m1 = (g.savannaMechas && Array.isArray(g.savannaMechas.mechas))
-        ? g.savannaMechas.mechas.find((m) => m && (m.id === "einheit_01" || m.dormantStyle === "kneel"))
-        : null;
-      const mx = m1 ? m1.gx : -47200;
-      const mz = m1 ? m1.gz : 52600;
-      this._anchorWorld(mx, mz, false);
-
-      if (m1 && m1.root) {
-        m1.root.visible = true;
-        // Run one savannaMechas update at m1's location so its kneeling pose & local transform snap cleanly
-        if (g.savannaMechas.update) {
-          g.savannaMechas.update(0.016, mx, mz, null, null, null, null, null, null, null, null);
-        }
-        // Keep ONLY einheit_01 visible
-        for (const m of g.savannaMechas.mechas) {
-          if (m && m.root) m.root.visible = (m === m1);
-        }
-      }
-
-      const baseH = g.world.getTerrainInfo(mx, mz, false).height;
-      this._sceneState = { m1, mx, mz, baseH, yaw: m1 ? m1.yaw : 0.52 };
-      return;
-    }
-
-    // ------------------------------------------------------------------------
-    // SCENE 5: KLAXON STALKER WALKING IN SIBERIAN TAIGA TREES AT NIGHT
+    // SCENE 6: KLAXON STALKER IN SIBERIAN TAIGA AT NIGHT (NO GPS MARKER!)
     // ------------------------------------------------------------------------
     if (sc.id === "taiga_cryptid") {
       const gx = -540, gz = -480;
@@ -623,40 +700,12 @@ class LiveTrailer {
         this._addActor(sh.mesh);
       }
 
-      this._sceneState = { gx, gz, truck, truckGx, truckGy, truckGz, spot, spotTarget, sh, playedBurst: false };
+      this._sceneState = { gx, gz, truck, truckGx, truckGy, truckGz, spot, spotTarget, sh, burst1: false, burst2: false };
       return;
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 6: SAVANNA OCEAN MEGA-BRIDGE & NAVAL VESSEL IN STORM
-    // ------------------------------------------------------------------------
-    if (sc.id === "ocean_bridge_storm") {
-      const mb = KK.MEGA_BRIDGE || { midX: -45000, midZ: 40350 };
-      const gx = mb.midX + 95, gz = mb.midZ - 85;
-      this._anchorWorld(gx, gz, false);
-
-      // NOTE: _buildBoatMesh returns { grp, ... }!
-      const boat = (g.boats && g.boats._buildBoatMesh) ? g.boats._buildBoatMesh("serna") : null;
-      const boatMesh = boat ? (boat.grp || boat.root || boat) : null;
-      if (boatMesh) this._addActor(boatMesh);
-
-      this._sceneState = { gx, gz, seaL, boatMesh, bridgeX: mb.midX, bridgeZ: mb.midZ };
-      return;
-    }
-
-    // ------------------------------------------------------------------------
-    // SCENE 7: SUNLIT SIBERIAN FRONTIER PANORAMA & TITLE DROP
-    // ------------------------------------------------------------------------
-    if (sc.id === "frontier_title") {
-      const gx = 120, gz = -180;
-      this._anchorWorld(gx, gz, true);
-      const baseH = g.world.getTerrainInfo(gx, gz, false).height;
-      this._sceneState = { gx, gz, baseH };
-      return;
-    }
-
-    // ------------------------------------------------------------------------
-    // SCENE 8: CHEEKY DANCING KRASNO-01 MECHA STINGER
+    // SCENE 7: CHEEKY DANCING KRASNO-01 MECHA (NOW BEFORE THE FINALE + FULL SFX!)
     // ------------------------------------------------------------------------
     if (sc.id === "mecha_dance_stinger") {
       const k1 = (g.savannaMechas && g.savannaMechas.getKrasnoMecha) ? g.savannaMechas.getKrasnoMecha("krasno_01") : null;
@@ -669,7 +718,10 @@ class LiveTrailer {
       const dancerGy = g.world.getTerrainInfo(dancerGx, dancerGz, false).height;
 
       if (k1) {
-        if (k1.root) k1.root.visible = true;
+        if (k1.root) {
+          k1.root.visible = true;
+          this._hideSpritesOn(k1.root);
+        }
         k1.gx = mx;
         k1.gz = mz;
         k1.mode = "sentry";
@@ -688,25 +740,36 @@ class LiveTrailer {
       const avatar = KK.VehicleBuilder.buildHumanAvatar("COURIER", 0x3a86ff, g.charProfile || null);
       this._addActor(avatar);
 
-      this._sceneState = { k1, mx, mz, dancerGx, dancerGy, dancerGz, avatar };
+      this._sceneState = { k1, mx, mz, dancerGx, dancerGy, dancerGz, avatar, lastStompIdx: -1, playedServo: false };
+      return;
+    }
+
+    // ------------------------------------------------------------------------
+    // SCENE 8: GRAND FINALE — SUNLIT SIBERIAN FRONTIER PANORAMA & TITLE DROP
+    // ------------------------------------------------------------------------
+    if (sc.id === "frontier_title") {
+      const gx = 120, gz = -180;
+      this._anchorWorld(gx, gz, true);
+      const baseH = g.world.getTerrainInfo(gx, gz, false).height;
+      this._sceneState = { gx, gz, baseH };
     }
   }
 
   // --------------------------------------------------------------------------
-  // PER-FRAME SCENE ANIMATION, AUDIO & RENDER
+  // PER-FRAME SCENE ANIMATION, RICH AUDIO & RENDER
   // --------------------------------------------------------------------------
   _renderSceneFrame(sc, t, dt, isWarmup = false) {
     const g = this.game;
     const s = this._sceneState;
     let focusGx = 0, focusGy = 10, focusGz = 0;
     let stormMods = { originX: g.world.originX, originZ: g.world.originZ };
-    let camLerpSpeed = 5.5; // Smooth camera damping (0 = instant snap)
+    let camLerpSpeed = 5.5;
+    let envAudioOpts = null;
 
     // ------------------------------------------------------------------------
-    // SCENE 1: VIPER ON ZOLOTOY GP CIRCUIT (SMOOTH SPLINE + DRIFT + V10 AUDIO)
+    // SCENE 1: GT-R CARVING ZOLOTOY GP — TIGHT FRONT/SIDE/REAR ORBIT + ECHOING EXHAUST
     // ------------------------------------------------------------------------
-    if (sc.id === "gp_viper" && s.rig && s.curve) {
-      // Smooth eased progress along the Catmull-Rom track spline
+    if (sc.id === "gp_gtr" && s.rig && s.curve) {
       const u = Math.min(0.985, 0.04 + (t / sc.duration) * 0.88);
       const pos = s.curve.getPointAt(u);
       const tang = s.curve.getTangentAt(u);
@@ -719,7 +782,6 @@ class LiveTrailer {
       const targetYaw = Math.atan2(tang.x, tang.z);
       const aheadYaw = Math.atan2(tangAhead.x, tangAhead.z);
 
-      // Compute signed curvature into Copse for lively steering, slip angle & body roll!
       let dYaw = aheadYaw - targetYaw;
       while (dYaw > Math.PI) dYaw -= Math.PI * 2;
       while (dYaw < -Math.PI) dYaw += Math.PI * 2;
@@ -730,29 +792,29 @@ class LiveTrailer {
       while (yawErr < -Math.PI) yawErr += Math.PI * 2;
       s.smoothYaw += yawErr * Math.min(1, dt * 8.0);
 
-      const targetSlip = Math.max(-0.18, Math.min(0.18, dYaw * 1.45));
-      const targetRoll = Math.max(-0.065, Math.min(0.065, -dYaw * 0.55));
+      const targetSlip = Math.max(-0.19, Math.min(0.19, dYaw * 1.55));
+      const targetRoll = Math.max(-0.068, Math.min(0.068, -dYaw * 0.58));
       s.smoothSlip += (targetSlip - s.smoothSlip) * Math.min(1, dt * 6.0);
       s.smoothRoll += (targetRoll - s.smoothRoll) * Math.min(1, dt * 6.0);
 
       const cornerLoad = Math.min(1, Math.abs(dYaw) * 6.5);
-      const speedKmh = 258 - cornerLoad * 68;
-      const rpm = 7600 - cornerLoad * 1850 + Math.sin(t * 9.0) * 120;
-      const throttle = cornerLoad > 0.45 ? 0.55 : 1.0;
+      const speedKmh = 264 - cornerLoad * 65;
+      const rpm = 7850 - cornerLoad * 1800 + Math.sin(t * 10.5) * 140;
+      const throttle = cornerLoad > 0.45 ? 0.62 : 1.0;
 
       g.world.toLocal(vx, vy, vz, s.rig.root.position);
       s.rig.root.rotation.set(cornerLoad * 0.025, s.smoothYaw + s.smoothSlip, s.smoothRoll);
 
-      // Pulse live 3D X-Ray for 1.8 seconds mid-corner!
-      const xrayOn = (t >= 2.2 && t <= 4.1);
-      s.wheelRot += dt * (speedKmh * 0.19);
+      // Pulse live 3D X-Ray right as camera sweeps tight along the side!
+      const xrayOn = (t >= 2.4 && t <= 4.2);
+      s.wheelRot += dt * (speedKmh * 0.20);
       if (s.rig.updateVisuals) {
         s.rig.updateVisuals({
           speedKmh,
           rpm,
           throttle,
           brake: cornerLoad > 0.55 ? 0.35 : 0,
-          steerAngle: Math.max(-0.32, Math.min(0.32, dYaw * 1.8 - s.smoothSlip * 0.6)),
+          steerAngle: Math.max(-0.32, Math.min(0.32, dYaw * 1.85 - s.smoothSlip * 0.6)),
           wheelSpin: s.wheelRot,
           headlightsOn: true,
           xrayActive: xrayOn,
@@ -765,24 +827,35 @@ class LiveTrailer {
         }, dt);
       }
 
-      // Live roaring V10 engine sound!
+      // Rich echoing twin-turbo GT-R exhaust audio!
       if (!isWarmup && g.audio && g.audio.updateEngine) {
-        g.audio.updateEngine(rpm, throttle, 8.5, s.engSpec, true, false, "clear", false, false, speedKmh, dt, null);
+        this._setExhaustEchoBoost(true);
+        g.audio.updateEngine(rpm, throttle, 18.5, s.engSpec, true, false, "clear", true, false, speedKmh, dt, null);
       }
 
-      // Silky broadcast tracking camera sweeping smoothly from front-left to rear-right
+      // Close-up dynamic hero orbit: sweeps smoothly from FRONT-quarter -> tight SIDE -> tight REAR-quarter!
+      const p = t / sc.duration;
+      // Orbit angle around the car: starts at +0.58 rad (front-right), swings past +1.57 (side), ends at +2.65 (rear-right)
+      const orbitAng = 0.52 + p * 2.15;
+      const dist = 4.65 + Math.sin(p * Math.PI) * 0.55; // Nice & close!
       const fwdX = Math.sin(s.smoothYaw), fwdZ = Math.cos(s.smoothYaw);
       const rightX = Math.cos(s.smoothYaw), rightZ = -Math.sin(s.smoothYaw);
-      const p = t / sc.duration;
-      const camSide = -5.0 + p * 9.8;
-      const camBack = 7.6 - Math.sin(p * Math.PI) * 1.8;
-      const camH = 1.55 + p * 1.05;
 
-      g.world.toLocal(vx - fwdX * camBack + rightX * camSide, vy + camH, vz - fwdZ * camBack + rightZ * camSide, this._tmpCamPos);
-      g.world.toLocal(vx + fwdX * 7.5, vy + 0.88, vz + fwdZ * 7.5, this._tmpLookAt);
-      camLerpSpeed = 4.2;
+      const relFwd = Math.cos(orbitAng) * dist;
+      const relRight = Math.sin(orbitAng) * dist;
+      const camH = 1.18 + Math.sin(p * Math.PI) * 0.48;
+
+      g.world.toLocal(
+        vx + fwdX * relFwd + rightX * relRight,
+        vy + camH,
+        vz + fwdZ * relFwd + rightZ * relRight,
+        this._tmpCamPos
+      );
+      g.world.toLocal(vx + fwdX * 0.55, vy + 0.78, vz + fwdZ * 0.55, this._tmpLookAt);
+      camLerpSpeed = 6.2;
 
       focusGx = vx; focusGy = vy; focusGz = vz;
+      envAudioOpts = { weather: "clear", isNight: false, speedKmh };
     }
 
     // ------------------------------------------------------------------------
@@ -800,13 +873,11 @@ class LiveTrailer {
         s.an225.rotation.set(0.02, Math.PI, bank);
       }
 
-      // Left escort K-34 holds tight off An-225's left wingtip (An-225 wingspan is ~88m -> ±44m!)
       if (s.escL) {
         g.world.toLocal(ax - 58, ay + 4 + Math.sin(t * 1.1) * 0.9, az + 14, s.escL.position);
         s.escL.rotation.set(0.01, Math.PI, bank + Math.sin(t * 1.1) * 0.05);
       }
 
-      // Right escort K-34 peels off in a dramatic barrel roll after t = 3.2s!
       if (s.escR) {
         const peel = Math.max(0, t - 3.2);
         const peelX = ax + 58 + peel * peel * 15;
@@ -818,13 +889,10 @@ class LiveTrailer {
         s.escR.rotation.set(pitch, Math.PI - peel * 0.14, roll);
       }
 
-      // Live jet rumble & afterburner audio!
       if (!isWarmup && g.audio && g.audio.updatePlaneEngine && s.fakePlane) {
         g.audio.updatePlaneEngine(s.fakePlane, 0, dt);
       }
 
-      // Hero formation shot: starts ahead-right looking back at the An-225 nose & both K-34s,
-      // then glides smoothly along the massive wing!
       const p = t / sc.duration;
       const camX = ax + 48 + p * 44;
       const camY = ay + 20 - p * 8;
@@ -834,10 +902,66 @@ class LiveTrailer {
       camLerpSpeed = 5.0;
 
       focusGx = ax; focusGy = ay; focusGz = az;
+      envAudioOpts = { weather: "overcast", isNight: false, altitude: ay, speedKmh: 620 };
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 3: ZOLOTOY MEGA-CITY & 828M BURJ MAHIBA
+    // SCENE 3: SAVANNA OCEAN MEGA-BRIDGE & NAVAL BARGE (BOAT MOTOR + STORM AUDIO!)
+    // ------------------------------------------------------------------------
+    else if (sc.id === "ocean_bridge_storm") {
+      const bx = s.gx - t * 11;
+      const bz = s.gz + t * 9;
+      const swell = Math.sin(t * 2.4) * 1.15;
+      const by = s.seaL + 0.3 + swell;
+
+      if (s.boatMesh) {
+        g.world.toLocal(bx, by, bz, s.boatMesh.position);
+        s.boatMesh.rotation.set(Math.cos(t * 2.1) * 0.07, -0.85, Math.sin(t * 1.7) * 0.09);
+      }
+
+      // Live naval barge diesel motor + storm ocean soundscape!
+      if (!isWarmup && g.audio && g.audio.updateBoatAudio && s.fakeBoat) {
+        g.audio.updateBoatAudio(s.fakeBoat, 0.90, false);
+      }
+
+      const camX = bx + 36 - t * 2.2;
+      const camZ = bz + 28 - t * 2.8;
+      const camY = s.seaL + 15 + Math.sin(t * 1.3) * 1.3;
+      g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
+      g.world.toLocal((bx + s.bridgeX) * 0.5, s.seaL + 14, (bz + s.bridgeZ) * 0.5, this._tmpLookAt);
+
+      focusGx = bx; focusGy = by + 6; focusGz = bz;
+      envAudioOpts = { weather: "storm", isNight: false, speedKmh: 48, hurricaneIntensity: 0.72, seaDread: 0.35 };
+    }
+
+    // ------------------------------------------------------------------------
+    // SCENE 4: SECOND MECHA ("EINHEIT-02") IN DENSE FOG + SPOOKY MECHA HORN!
+    // ------------------------------------------------------------------------
+    else if (sc.id === "kneeling_mecha_fog") {
+      const p = t / sc.duration;
+      const viewAng = s.yaw + 0.42 + p * 0.16;
+      const dist = 165 - p * 20;
+      const camX = s.mx + Math.sin(viewAng) * dist;
+      const camZ = s.mz + Math.cos(viewAng) * dist;
+      const camGround = g.world.getTerrainInfo(camX, camZ, false).height;
+      const camY = Math.max(camGround + 7.5, s.baseH + 14 + p * 6);
+
+      // Trigger the haunting deep mecha war-horn echoing through the coastal fog!
+      if (!isWarmup && !s.playedHorn && t > 0.65 && g.audio && g.audio.playMechaVictoryHorn) {
+        s.playedHorn = true;
+        try { g.audio.playMechaVictoryHorn(0.88); } catch (_) {}
+      }
+
+      g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
+      g.world.toLocal(s.mx, s.baseH + 22, s.mz, this._tmpLookAt);
+      camLerpSpeed = 3.2;
+
+      focusGx = s.mx; focusGy = s.baseH + 18; focusGz = s.mz;
+      envAudioOpts = { weather: "fog", isNight: true, speedKmh: 0, seaDread: 0.25 };
+    }
+
+    // ------------------------------------------------------------------------
+    // SCENE 5: ZOLOTOY MEGA-CITY & 828M BURJ MAHIBA (RICH CITY AMBIENCE!)
     // ------------------------------------------------------------------------
     else if (sc.id === "zolotoy_city") {
       const p = t / sc.duration;
@@ -851,34 +975,20 @@ class LiveTrailer {
       g.world.toLocal(s.cx, s.baseH + 140 + p * 260, s.cz, this._tmpLookAt);
 
       if (g.world.updateZolotoyCity) {
-        g.world.updateZolotoyCity(dt, g.vehicle, null, false, true, s.cx, s.cz, false);
+        g.world.updateZolotoyCity(dt, g.vehicle, isWarmup ? null : g.audio, false, true, s.cx, s.cz, false);
+      }
+
+      // Live Zolotoy Mega-City urban hum, traffic, and metropolis ambience!
+      if (!isWarmup && g.audio && g.audio.updateCityAmbience) {
+        g.audio.updateCityAmbience(dt, 1.0);
       }
 
       focusGx = s.cx; focusGy = s.baseH + 80; focusGz = s.cz;
+      envAudioOpts = { weather: "clear", isNight: true, speedKmh: 35 };
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 4 (NEW): KNEELING MECHA ("EINHEIT-01") IN FOG FROM AFAR
-    // ------------------------------------------------------------------------
-    else if (sc.id === "kneeling_mecha_fog") {
-      const p = t / sc.duration;
-      // Distant dramatic telephoto drift (~165m away) through thick misty fog
-      const viewAng = s.yaw + 0.35 + p * 0.16;
-      const dist = 168 - p * 18;
-      const camX = s.mx + Math.sin(viewAng) * dist;
-      const camZ = s.mz + Math.cos(viewAng) * dist;
-      const camGround = g.world.getTerrainInfo(camX, camZ, false).height;
-      const camY = Math.max(camGround + 7.5, s.baseH + 14 + p * 6);
-
-      g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
-      g.world.toLocal(s.mx, s.baseH + 22, s.mz, this._tmpLookAt);
-      camLerpSpeed = 3.2;
-
-      focusGx = s.mx; focusGy = s.baseH + 18; focusGz = s.mz;
-    }
-
-    // ------------------------------------------------------------------------
-    // SCENE 5: KLAXON STALKER IN SIBERIAN TAIGA AT NIGHT (SOLO — NO STACKED CRYPTIDS!)
+    // SCENE 6: KLAXON STALKER IN SIBERIAN TAIGA AT NIGHT (ANALOG HORROR AUDIO!)
     // ------------------------------------------------------------------------
     else if (sc.id === "taiga_cryptid") {
       if (s.truck && s.truck.root) {
@@ -916,10 +1026,16 @@ class LiveTrailer {
         if (s.sh.headPivot) s.sh.headPivot.rotation.y = Math.sin(t * 0.9) * 0.35;
       }
 
-      // Eerie Klaxon broadcast chime once mid-shot
-      if (!isWarmup && !s.playedBurst && t > 1.2 && g.audio && g.audio.playSirenHeadAnalogBurst) {
-        s.playedBurst = true;
-        try { g.audio.playSirenHeadAnalogBurst("ghost_voice", 0.55, 0); } catch (_) {}
+      // Layered analog horror Klaxon broadcasts echoing through the dark pines!
+      if (!isWarmup && g.audio && g.audio.playSirenHeadAnalogBurst) {
+        if (!s.burst1 && t > 0.85) {
+          s.burst1 = true;
+          try { g.audio.playSirenHeadAnalogBurst("eas_header", 0.72, -0.2); } catch (_) {}
+        }
+        if (!s.burst2 && t > 3.25) {
+          s.burst2 = true;
+          try { g.audio.playSirenHeadAnalogBurst("ghost_voice", 0.78, 0.25); } catch (_) {}
+        }
       }
 
       const camX = s.gx - 22 + t * 0.7;
@@ -929,48 +1045,11 @@ class LiveTrailer {
       g.world.toLocal(shGx, shGy + 5.8 + (t / sc.duration) * 5.2, shGz, this._tmpLookAt);
 
       focusGx = shGx; focusGy = shGy + 6; focusGz = shGz;
+      envAudioOpts = { weather: "fog", isNight: true, threatNear: true, speedKmh: 0 };
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 6: SAVANNA OCEAN MEGA-BRIDGE & NAVAL BARGE IN STORM (NO MECHA!)
-    // ------------------------------------------------------------------------
-    else if (sc.id === "ocean_bridge_storm") {
-      const bx = s.gx - t * 11;
-      const bz = s.gz + t * 9;
-      const swell = Math.sin(t * 2.4) * 1.15;
-      const by = s.seaL + 0.3 + swell;
-
-      if (s.boatMesh) {
-        g.world.toLocal(bx, by, bz, s.boatMesh.position);
-        s.boatMesh.rotation.set(Math.cos(t * 2.1) * 0.07, -0.85, Math.sin(t * 1.7) * 0.09);
-      }
-
-      const camX = bx + 36 - t * 2.2;
-      const camZ = bz + 28 - t * 2.8;
-      const camY = s.seaL + 15 + Math.sin(t * 1.3) * 1.3;
-      g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
-      g.world.toLocal((bx + s.bridgeX) * 0.5, s.seaL + 14, (bz + s.bridgeZ) * 0.5, this._tmpLookAt);
-
-      focusGx = bx; focusGy = by + 6; focusGz = bz;
-    }
-
-    // ------------------------------------------------------------------------
-    // SCENE 7: SUNLIT SIBERIAN FRONTIER PANORAMA & TITLE DROP
-    // ------------------------------------------------------------------------
-    else if (sc.id === "frontier_title") {
-      const p = t / sc.duration;
-      const camX = s.gx - 180 - p * 180;
-      const camZ = s.gz + 240 + p * 160;
-      const camY = s.baseH + 85 + p * 115;
-
-      g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
-      g.world.toLocal(s.gx + 220, s.baseH + 22, s.gz - 180, this._tmpLookAt);
-
-      focusGx = s.gx; focusGy = camY; focusGz = s.gz;
-    }
-
-    // ------------------------------------------------------------------------
-    // SCENE 8: CHEEKY DANCING KRASNO-01 MECHA STINGER
+    // SCENE 7: CHEEKY DANCING KRASNO-01 MECHA (WITH MECHANICAL WHIRS & STOMPS!)
     // ------------------------------------------------------------------------
     else if (sc.id === "mecha_dance_stinger") {
       if (s.avatar) {
@@ -987,15 +1066,34 @@ class LiveTrailer {
         if (ud.legR) { ud.legR.rotation.x = -Math.max(0, -kick) * 1.15 - 0.35; }
       }
 
+      // Pass live g.audio into savannaMechas.update so all native servo whirs & stomps fire!
       if (g.savannaMechas && g.savannaMechas.update) {
         g.savannaMechas.update(
           dt, s.dancerGx, s.dancerGz,
-          null, g.particles, null, null, null, null, null,
+          null, g.particles, isWarmup ? null : g.audio, null, null, null, null,
           { gx: s.dancerGx, gz: s.dancerGz }
         );
-        // Ensure ONLY Krasno-01 stays visible during the stinger
         for (const m of g.savannaMechas.mechas) {
           if (m && m.root) m.root.visible = (m === s.k1);
+        }
+      }
+
+      // Extra crisp mechanical hydraulic clank on shrug + synced heavy stomps on each Kazachok kick!
+      if (!isWarmup && g.audio && s.k1 && s.k1.danceEgg) {
+        const de = s.k1.danceEgg;
+        if (de.phase === "shrug" && !s.playedServo && g.audio.playMechaMetalThump) {
+          s.playedServo = true;
+          try { g.audio.playMechaMetalThump(0.72); } catch (_) {}
+        }
+        if (de.phase === "dance") {
+          const stompIdx = Math.floor((de.timer * 4.4) / Math.PI);
+          if (stompIdx !== s.lastStompIdx) {
+            s.lastStompIdx = stompIdx;
+            try {
+              if (g.audio.playMechaFootstep) g.audio.playMechaFootstep(0.92, false);
+              if (g.audio.playMechaMetalThump) g.audio.playMechaMetalThump(0.55);
+            } catch (_) {}
+          }
         }
       }
 
@@ -1007,9 +1105,26 @@ class LiveTrailer {
       g.world.toLocal((s.mx + s.dancerGx) * 0.5, s.dancerGy + 11.5, (s.mz + s.dancerGz) * 0.5, this._tmpLookAt);
 
       focusGx = s.mx; focusGy = s.dancerGy + 10; focusGz = s.mz;
+      envAudioOpts = { weather: "clear", isNight: false, speedKmh: 0 };
     }
 
-    // Smooth camera interpolation (eliminates abrupt angle snaps!)
+    // ------------------------------------------------------------------------
+    // SCENE 8: GRAND FINALE — SUNLIT SIBERIAN FRONTIER PANORAMA & TITLE DROP
+    // ------------------------------------------------------------------------
+    else if (sc.id === "frontier_title") {
+      const p = t / sc.duration;
+      const camX = s.gx - 180 - p * 180;
+      const camZ = s.gz + 240 + p * 160;
+      const camY = s.baseH + 85 + p * 115;
+
+      g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
+      g.world.toLocal(s.gx + 220, s.baseH + 22, s.gz - 180, this._tmpLookAt);
+
+      focusGx = s.gx; focusGy = camY; focusGz = s.gz;
+      envAudioOpts = { weather: "clear", isNight: false, altitude: camY, speedKmh: 160 };
+    }
+
+    // Smooth camera interpolation
     if (!this._camInitialized || isWarmup) {
       this._smoothCamPos.copy(this._tmpCamPos);
       this._smoothLookAt.copy(this._tmpLookAt);
@@ -1027,6 +1142,27 @@ class LiveTrailer {
     if (g.weather && g.weather.update) {
       g.weather.update(dt, this._tmpFocusLocal, isWarmup ? null : g.audio, stormMods);
     }
+    if (!isWarmup && envAudioOpts && g.audio && g.audio.updateEnvironment) {
+      try {
+        g.audio.updateEnvironment(dt, Object.assign({
+          underwater: false,
+          altitude: focusGy,
+          speedKmh: 0,
+          weather: sc.weather || "clear",
+          isNight: false,
+          biomes: g.world.getBiomeWeights ? g.world.getBiomeWeights(focusGx, focusGz) : {},
+          riverDist: 999,
+          inSanctuary: false,
+          threatNear: false,
+          sandwormDist: 9999,
+          sandwormActive: false,
+          hurricaneIntensity: 0,
+          inEye: false,
+          seaDread: 0,
+          hurricaneEffect: null
+        }, envAudioOpts));
+      } catch (_) {}
+    }
     if (g.particles && g.particles.update) {
       g.particles.update(dt);
     }
@@ -1039,13 +1175,17 @@ class LiveTrailer {
   }
 
   // --------------------------------------------------------------------------
-  // HUD HIDING & SELF-CONTAINED CINEMATIC DOM OVERLAY
+  // COMPLETE GAME HUD HIDING (Removes ALL bottom text, GPS markers, docks, etc.)
   // --------------------------------------------------------------------------
   _hideGameHUD(hide, prevList = null) {
     const ids = [
-      "hud-top-bar", "hud-bottom-dock", "minimap-wrap", "tutorial-box",
-      "hud-left-stack", "hud-right-stack", "speedometer-wrap", "context-prompt",
-      "radio-widget", "online-panel", "weather-banner", "wanted-stars"
+      "hud-top", "mini-radar-wrap", "toast-banner", "achievement-banner",
+      "context-prompt", "plane-controls-card", "boat-deck-bar", "xray-hud-panel",
+      "work-progress-box", "chat-box", "hud-cargo-box", "hud-dash",
+      "hud-foot-panel", "hud-helm", "hud-flight", "quick-controls-popover",
+      "quick-controls-dock", "tutorial-box", "armor-viewer-banner",
+      "armor-viewer-tooltip", "lwr-fcs-banner", "radar-hud-overlay",
+      "shilka-radar-wrap", "aim-reticle", "combat-hitmarker"
     ];
     if (hide) {
       const saved = [];
