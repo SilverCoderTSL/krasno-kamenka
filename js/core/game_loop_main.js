@@ -37,7 +37,7 @@ Object.assign(KK.Game.prototype, {
     // pause heavy 3D world simulation & main WebGL rendering so the intro & 3D turntables run at locked 60 FPS!
     if (this.startMenu && this.startMenu.isOpen) return;
 
-    // v30.12 LIVE IN-ENGINE TRAILER: Drives live Three.js documentary tour without disturbing player state
+    // v31.2 LIVE IN-ENGINE TRAILER: Drives live Three.js documentary tour without disturbing player state
     if (this.liveTrailer && this.liveTrailer.active) {
       this.liveTrailer.update(dt);
       return;
