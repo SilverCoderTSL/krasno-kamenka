@@ -90,7 +90,7 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
       // ======================================================================
       plateText = "ADDER VX";
       roundHL = false;
-      hlY = 0.50; hlZ = 2.12; hlSpread = 0.58;
+      hlY = 0.63; hlZ = 1.84; hlSpread = 0.67;
 
       matPaint.roughness = 0.14;
       matPaint.metalness = 0.42;
@@ -518,105 +518,104 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         fBadgeCore.position.set(0, bPt[1], bPt[2] + 0.016); fBadgeCore.rotation.x = -0.25; chassis.add(fBadgeCore);
 
         // --------------------------------------------------------------------
-        // BOLD, UNCLIPPED GEN V VIPER CAT-EYE HEADLIGHTS!
-        // Built directly in evalFrontBumper(tx, u) coordinates on the upper
-        // front bumper face (tx = 0.46..0.98, u = 0.66..0.99) so the entire
-        // fierce almond shape, LED DRL fang & dual HID projectors are 100%
-        // visible from the front with ZERO hood clipping!
+        // REAL-PHOTO-MATCHED GEN V VIPER HOOD / FENDER-MOUNTED HEADLIGHTS!
+        // Sweeps dramatically back along the sloped upper fender & hood crest
+        // (z = 2.06 -> 1.50) with dark gloss housing, outer-rim white LED DRL
+        // boomerang, chrome-shrouded HID projector & domed clear lens cover!
         // --------------------------------------------------------------------
+        const vxUpperSurfY = (xAbs, z) => {
+          const zc = Math.min(z, Z_FRONT_CORNER);
+          const hw = vxHW(zc);
+          const yt = vxBeltY(zc);
+          const inX = vxTopInnerX(zc);
+          const edgeX = hw - 0.032;
+          let yF = yt - 0.006;
+          if (xAbs >= inX) {
+            const u = clamp01((edgeX - xAbs) / Math.max(0.02, edgeX - inX));
+            yF = yt + Math.sin(u * Math.PI) * 0.020 - 0.006 * u;
+          }
+          const yH = 0.815 + vxHoodY(xAbs, zc - 0.36);
+          let yBase = Math.max(yF, yH);
+          if (z > Z_FRONT_CORNER) {
+            yBase -= (z - Z_FRONT_CORNER) * 0.42;
+          }
+          return yBase;
+        };
+
         for (const sx of [-1, 1]) {
           const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
 
           const hlBackRings  = [];
           const hlDrlRings   = [];
-          const hlTopTrim    = [];
           const hlGlassRings = [];
-          const nHL = 12;
+          const nHL = 16;
 
           for (let ih = 0; ih <= nHL; ih++) {
-            const w = ih / nHL; // 0 = inner fang tip near nose, 1 = outer corner near fender
-            const tx = sx * (0.46 + w * 0.52); // x ≈ 0.36m -> 0.74m
-            // Blueprint Gen V Viper cat-eye slant: inner corner lower, outer corner swept higher!
-            const uCenter = 0.78 + 0.12 * w;
-            const uHalf   = 0.125 * Math.sin(Math.pow(w, 0.72) * Math.PI * 0.96 + 0.08) + 0.018;
-            const uLo = Math.max(0.64, uCenter - uHalf);
-            const uHi = Math.min(0.99, uCenter + uHalf);
+            const w = ih / nHL; // 0 = sharp inner-front tip near nose seam, 1 = sharp rear-outer fender tip
+            const z = 2.06 - w * 0.56; // 56 cm long swept-back teardrop along fender crest
+            const xCenter = 0.50 + 0.34 * Math.pow(w, 0.78);
+            const halfW = 0.086 * Math.sin(Math.pow(w, 0.72) * Math.PI) + 0.005;
+            const xIn  = xCenter - halfW * 0.90;
+            const maxEdge = vxHW(Math.min(z, Z_FRONT_CORNER)) - 0.022;
+            const xOut = Math.min(xCenter + halfW * 1.05, maxEdge);
+            const xMid = 0.5 * (xIn + xOut);
 
-            const pLo  = evalFrontBumper(tx, uLo);
-            const pMid = evalFrontBumper(tx, (uLo + uHi) * 0.5);
-            const pHi  = evalFrontBumper(tx, uHi);
+            const yIn  = vxUpperSurfY(xIn,  z);
+            const yMid = vxUpperSurfY(xMid, z);
+            const yOut = vxUpperSurfY(xOut, z);
 
-            // Recessed jet-black cat-eye housing (strictly proud of front bumper!)
+            // Deep glossy black teardrop headlight housing sitting flush on fender/hood
             hlBackRings.push([
-              [pLo[0],  pLo[1],  pLo[2]  + 0.012],
-              [pMid[0], pMid[1], pMid[2] + 0.014],
-              [pHi[0],  pHi[1],  pHi[2]  + 0.012]
+              [sx * xIn,  yIn  + 0.009, z],
+              [sx * xMid, yMid + 0.011, z],
+              [sx * xOut, yOut + 0.009, z]
             ]);
 
-            // Signature bright white Gen V Viper LED DRL blade tracing the lower edge!
-            const pDrlHi = evalFrontBumper(tx, Math.min(uHi, uLo + 0.042));
+            // Signature Gen V Viper bright white LED DRL boomerang tracing the outer rim
+            const xDrlIn = xOut - 0.020 * (0.4 + 0.6 * Math.sin(w * Math.PI));
+            const yDrlIn = vxUpperSurfY(xDrlIn, z);
             hlDrlRings.push([
-              [pLo[0],    pLo[1],    pLo[2]    + 0.019],
-              [pDrlHi[0], pDrlHi[1], pDrlHi[2] + 0.020]
+              [sx * xDrlIn, yDrlIn + 0.015, z + 0.003],
+              [sx * xOut,   yOut   + 0.015, z + 0.004]
             ]);
 
-            // Crisp gloss-black upper eyeliner border
-            const pEyelineLo = evalFrontBumper(tx, Math.max(uLo, uHi - 0.024));
-            hlTopTrim.push([
-              [pEyelineLo[0], pEyelineLo[1], pEyelineLo[2] + 0.017],
-              [pHi[0],        pHi[1],        pHi[2]        + 0.017]
-            ]);
-
-            // Smooth clear aerodynamic outer lens cover
+            // Smooth, slightly domed clear aerodynamic outer lens cover
             hlGlassRings.push([
-              [pLo[0],  pLo[1],  pLo[2]  + 0.023],
-              [pMid[0], pMid[1], pMid[2] + 0.026],
-              [pHi[0],  pHi[1],  pHi[2]  + 0.021]
+              [sx * xIn,  yIn  + 0.013, z],
+              [sx * xMid, yMid + 0.026, z],
+              [sx * xOut, yOut + 0.013, z]
             ]);
           }
-          // When sx=+1, tx increases -> T1=+X, T2=+Y => +Z outward => flip=false. When sx=-1 -> flip=true.
-          chassis.add(this._buildSmoothLoft(hlBackRings, matJetBlack, sx < 0, 1.0, false));
-          chassis.add(this._buildSmoothLoft(hlDrlRings, matDrl, sx < 0, 1.0, false));
-          chassis.add(this._buildSmoothLoft(hlTopTrim, matJetBlack, sx < 0, 1.0, false));
-          chassis.add(this._buildSmoothLoft(hlGlassRings, matHlGlass, sx < 0, 1.0, false));
+          // Audited normals: flip = (sx > 0) gives (+Y ≈ +0.93, +Z ≈ +0.29) UP + FORWARD!
+          const hlFlip = (sx > 0);
+          chassis.add(this._buildSmoothLoft(hlBackRings, matJetBlack, hlFlip, 1.0, false));
+          chassis.add(this._buildSmoothLoft(hlDrlRings, matDrl, hlFlip, 1.0, false));
+          chassis.add(this._buildSmoothLoft(hlGlassRings, matHlGlass, hlFlip, 1.0, false));
 
-          // Sleek swept-back upper fender tail accent continuing the cat-eye onto the fender crest!
-          const tailRings = [];
-          for (let it = 0; it <= 5; it++) {
-            const wt = it / 5;
-            const zT = Z_FRONT_CORNER - wt * 0.14;
-            const xIn  = sx * (0.66 + wt * 0.06);
-            const xOut = sx * (0.74 + wt * 0.03);
-            const yTop = vxBeltY(zT) + 0.022;
-            tailRings.push([
-              [xIn,  yTop + 0.002, zT],
-              [xOut, yTop - 0.006, zT]
-            ]);
-          }
-          chassis.add(this._buildSmoothLoft(tailRings, matJetBlack, sx > 0, 1.0, false));
+          // Main Chrome-Shrouded HID Projector Lens + Secondary Inner Projector
+          for (const [wPod, rPod, xBias] of [[0.44, 0.030, 0.006], [0.22, 0.020, -0.004]]) {
+            const zP = 2.06 - wPod * 0.56;
+            const xP = 0.50 + 0.34 * Math.pow(wPod, 0.78) + xBias;
+            const yP = vxUpperSurfY(xP, zP) + 0.018;
 
-          // Dual Crisp HID Projector Lenses + Chrome Shroud Rings mounted cleanly inside the cat-eye!
-          for (const [wPod, rPod] of [[0.38, 0.026], [0.68, 0.022]]) {
-            const txP = sx * (0.46 + wPod * 0.52);
-            const uP  = 0.78 + 0.12 * wPod + 0.015;
-            const pP  = evalFrontBumper(txP, uP);
-
-            const shroud = new THREE.Mesh(new THREE.TorusGeometry(rPod + 0.004, 0.0045, 8, 16), matBilletAlu);
-            shroud.position.set(pP[0], pP[1], pP[2] + 0.020);
-            shroud.rotation.set(-0.10, sx * 0.24, 0);
+            const shroud = new THREE.Mesh(new THREE.TorusGeometry(rPod + 0.005, 0.005, 8, 18), matBilletAlu);
+            shroud.position.set(sx * xP, yP + 0.002, zP + 0.005);
+            shroud.rotation.set(-0.48, sx * 0.28, 0);
             chassis.add(shroud);
 
-            const lens = new THREE.Mesh(new THREE.CylinderGeometry(rPod, rPod, 0.016, 14), sideLensMat);
-            lens.rotation.set(Math.PI / 2 - 0.10, sx * 0.24, 0);
-            lens.position.set(pP[0], pP[1], pP[2] + 0.016);
+            const lens = new THREE.Mesh(new THREE.CylinderGeometry(rPod, rPod, 0.018, 14), sideLensMat);
+            lens.rotation.set(Math.PI / 2 - 0.48, sx * 0.28, 0);
+            lens.position.set(sx * xP, yP, zP);
             chassis.add(lens);
           }
 
-          // Amber turn-signal accent tucked cleanly at outer headlight corner
-          const pAmb = evalFrontBumper(sx * 0.94, 0.90);
-          const hlAmber = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.015, 0.014), matTurnAmber);
-          hlAmber.position.set(pAmb[0], pAmb[1], pAmb[2] + 0.016);
-          hlAmber.rotation.set(0.10, sx * 0.42, sx * 0.14);
+          // Subtle amber side-accent marker tucked in the rear-outer corner of the lens
+          const zAmb = 2.06 - 0.76 * 0.56;
+          const xAmb = Math.min(0.50 + 0.34 * Math.pow(0.76, 0.78) + 0.036, vxHW(zAmb) - 0.030);
+          const yAmb = vxUpperSurfY(xAmb, zAmb) + 0.015;
+          const hlAmber = new THREE.Mesh(new THREE.BoxGeometry(0.014, 0.010, 0.055), matTurnAmber);
+          hlAmber.position.set(sx * xAmb, yAmb, zAmb);
+          hlAmber.rotation.set(0.32, sx * -0.45, 0);
           chassis.add(hlAmber);
         }
       }
