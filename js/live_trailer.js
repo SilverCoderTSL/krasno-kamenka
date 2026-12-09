@@ -1569,13 +1569,14 @@ class LiveTrailer {
           bounceY: bounce
         });
 
-        // Early wide trackside Doppler + tire screech as each beast approaches and carves Copse!
-        if (!isWarmup && !c.passFired && u > 0.16) {
+        // Cleanly staggered trackside Doppler + tire screech so all 3 engines (V6-TT, V8, V10) sing distinctly!
+        const fireAtT = i === 0 ? 0.35 : (i === 1 ? 1.65 : 2.95);
+        if (!isWarmup && !c.passFired && t >= fireAtT) {
           c.passFired = true;
           this._playCarDopplerPass(c.engType, 1, {
             withTireScreech: i > 0,
             duration: 3.15,
-            volume: 0.30
+            volume: i === 2 ? 0.36 : 0.30
           });
         }
 
