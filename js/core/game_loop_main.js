@@ -42,6 +42,10 @@ Object.assign(KK.Game.prototype, {
       this.liveTrailer.update(dt);
       return;
     }
+    if (this.liveTrailerV2 && this.liveTrailerV2.active) {
+      this.liveTrailerV2.update(dt);
+      return;
+    }
 
     const activePlaneNow = this.planes ? this.planes.activePlane : null;
     const activeBoatNow = this.boats ? this.boats.activeBoat : null;
