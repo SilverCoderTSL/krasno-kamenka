@@ -84,12 +84,12 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
 
   {
       // ======================================================================
-      // DEV-EXCLUSIVE: 1991 HOKURA AXL-R TYPE-R (NA1 HONDA NSX) ââ‚¬” EXACT 1:1 REMODEL!
+      // DEV-EXCLUSIVE: 1991 HOKURA AXL-R TYPE-R (NA1 HONDA NSX) — EXACT 1:1 REMODEL!
       // Length: 4,420 mm | Width: 1,810 mm | Height: 1,172 mm | Wheelbase: 2,530 mm
       // Multi-section smooth-lofted curved aluminum monocoque, F-16 jet-black canopy,
-      // flush curved pop-up headlights, deep mid-engine side intakes, panoramic rear
-      // glass hatch revealing transverse 3.0L C30A DOHC VTEC V6, integrated hoop wing
-      // & infamous full-width smoked-ruby rear light bar!
+      // flush curved pop-up headlights with enclosed fender buckets, deep mid-engine
+      // side intakes, panoramic rear glass hatch revealing transverse 3.0L C30A
+      // DOHC VTEC V6, integrated hoop wing & full-width smoked-ruby rear light bar!
       // ======================================================================
       plateText = "AXL-R90";
       roundHL = false;
@@ -136,11 +136,11 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         hw -= 0.022 * Math.exp(-Math.pow((z + 0.08) / 0.52, 2)); // Sleek concave door waist
         if (z > 1.56) {
           const u = clamp01((z - 1.56) / 0.66);
-          hw -= 0.245 * Math.pow(u, 2.1); // Smooth curved wedge nose corner taper
+          hw -= 0.245 * Math.pow(u, 2.1); // Smooth curved wedge nose corner taper (0.630m at tip)
         }
         if (z < -1.62) {
           const u = clamp01((-1.62 - z) / 0.60);
-          hw -= 0.140 * Math.pow(u, 2.0); // Sleek long tail corner taper
+          hw -= 0.140 * Math.pow(u, 2.0); // Sleek long tail corner taper (0.735m at tip)
         }
         return hw;
       };
@@ -196,6 +196,16 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         return baseY + camber + frontTuck;
       };
 
+      // Exact front & rear bumper plan-view Z contours so flank corners terminate cleanly inside bumpers!
+      const nsxFrontCornerZ = (xAbs) => {
+        const tx = clamp01(xAbs / 0.635);
+        return 2.205 - 0.115 * (tx * tx);
+      };
+      const nsxRearCornerZ = (xAbs) => {
+        const tx = clamp01(xAbs / 0.742);
+        return -2.200 + 0.055 * (tx * tx);
+      };
+
       const zStations = [
         -2.20, -2.10, -1.96, -1.80, -1.615,
         -1.592, -1.560, -1.510, -1.440, -1.355, -1.285, -1.220, -1.155, -1.085, -1.000, -0.930, -0.880, -0.848,
@@ -206,6 +216,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
 
       // ----------------------------------------------------------------------
       // 1. SCULPTED CURVED LEFT & RIGHT NA1 ALUMINUM BODY FLANKS + SIDE AIR INTAKE SCOOPS!
+      //    Corner Z is swept dynamically by radial X so side corners never poke past front/rear bumpers!
       // ----------------------------------------------------------------------
       const vSteps = 10;
       for (const sx of [-1, 1]) {
@@ -218,15 +229,17 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           const inX = nsxTopInnerX(z);
           const spanY = Math.max(0.055, yt - yb);
           const inArch = (Math.abs(z - 1.31) < 0.355) || (Math.abs(z + 1.22) < 0.372);
+          const frontCornerBlend = sstep(1.88, 2.20, z);
+          const rearCornerBlend  = sstep(-1.82, -2.20, z);
           const ring = [];
           for (let j = 0; j <= vSteps; j++) {
             const v = j / vSteps;
-            let px, py;
+            let px, py, xMag;
             if (v <= 0.78) {
               const u = v / 0.78;
               py = yb + spanY * Math.pow(u, 0.96);
               const tuckBot = inArch ? 0.012 : 0.052;
-              let xMag = hw - tuckBot * Math.pow(1 - u, 2.0) + 0.028 * Math.sin(u * Math.PI) - 0.032 * Math.pow(u, 3.0);
+              xMag = hw - tuckBot * Math.pow(1 - u, 2.0) + 0.028 * Math.sin(u * Math.PI) - 0.032 * Math.pow(u, 3.0);
               // Iconic sculpted NA1 mid-engine side air intake recess (z = -0.30 .. -0.78, y = 0.25 .. 0.62)!
               if (z < -0.26 && z > -0.82 && py > 0.24 && py < 0.64) {
                 const uScoopZ = sstep(-0.26, -0.68, z) * sstep(-0.82, -0.74, z);
@@ -237,13 +250,25 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
             } else {
               const u = (v - 0.78) / 0.22;
               const edgeX = hw - 0.032;
-              px = sx * (edgeX + (inX - edgeX) * Math.pow(u, 0.92));
+              xMag = edgeX + (inX - edgeX) * Math.pow(u, 0.92);
+              px = sx * xMag;
               const popDip = (z > 1.56 && z < 1.98)
                 ? 0.022 * Math.sin(clamp01((z - 1.56) / 0.42) * Math.PI) * Math.sin(u * Math.PI)
                 : 0;
               py = yt + Math.sin(u * Math.PI) * 0.016 - 0.006 * u - popDip;
             }
-            ring.push([px, py, z]);
+
+            // Sweep corner Z smoothly into the front/rear bumper curve so ZERO side flank pokes out!
+            let pz = z;
+            if (frontCornerBlend > 0) {
+              const zCap = nsxFrontCornerZ(xMag) - 0.006;
+              pz = z * (1 - frontCornerBlend) + Math.min(z, zCap) * frontCornerBlend;
+            }
+            if (rearCornerBlend > 0) {
+              const zCap = nsxRearCornerZ(xMag) + 0.006;
+              pz = z * (1 - rearCornerBlend) + Math.max(z, zCap) * rearCornerBlend;
+            }
+            ring.push([px, py, pz]);
           }
           rings.push(ring);
         }
@@ -263,7 +288,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           chassis.add(this._buildSmoothLoft(archRings, matJetBlack, sx < 0, 1.0, false));
         }
 
-        // Sleek Recessed NA1 Mid-Engine Side Air Duct (tucked inside curved flank cove like image_06d648.jpg!)
+        // Sleek Recessed NA1 Mid-Engine Side Air Duct
         const scoopIn = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.29, 0.14), matJetBlack);
         scoopIn.position.set(sx * (nsxHW(-0.69) - 0.068), 0.435, -0.69);
         chassis.add(scoopIn);
@@ -287,19 +312,21 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
 
       // ----------------------------------------------------------------------
       // 2. SLEEK CURVED NA1 FRONT BUMPER, 3-PORT RADIATOR GRILLE, CLEAR+AMBER TURNS & CHIN LIP
+      //    Outer width (0.635m) & lower edge (0.142m) sealed flush with swept flank ends!
       // ----------------------------------------------------------------------
       {
         const nFX = 18;
         const frontRings = [];
         for (let j = 0; j <= nFX; j++) {
           const tx = -1 + (2 * j) / nFX;
-          const xW = tx * 0.655;
+          const xW = tx * 0.635;
           const zNose = 2.210 - 0.115 * (tx * tx);
           const yTop  = 0.473 + 0.012 * (1 - tx * tx);
+          const yBot  = 0.142 + 0.006 * (tx * tx);
           const ring = [];
           for (let iy = 0; iy <= 6; iy++) {
             const v = iy / 6;
-            const y = 0.155 + v * (yTop - 0.155);
+            const y = yBot + v * (yTop - yBot);
             const bulge = 0.036 * Math.sin(Math.pow(v, 0.82) * Math.PI);
             ring.push([xW, y, zNose + bulge]);
           }
@@ -307,17 +334,17 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         }
         chassis.add(this._buildSmoothLoft(frontRings, matPaint, false, 1.0, true));
 
-        // Matte-Black Wrap-Around NA1 Front Chin Lip Spoiler
+        // Matte-Black Wrap-Around NA1 Front Chin Lip Spoiler (tucked cleanly under front bumper)
         const chinRings = [];
         for (let j = 0; j <= nFX; j++) {
           const tx = -1 + (2 * j) / nFX;
-          const xW = tx * 0.785;
-          const zTip = 2.215 - 0.215 * (tx * tx);
+          const xW = tx * 0.765;
+          const zTip = 2.212 - 0.215 * (tx * tx);
           chinRings.push([
-            [xW, 0.158, zTip - 0.20],
-            [xW, 0.155, zTip],
-            [xW, 0.115, zTip + 0.008],
-            [xW, 0.115, zTip - 0.20]
+            [xW, 0.148, zTip - 0.22],
+            [xW, 0.146, zTip],
+            [xW, 0.112, zTip + 0.006],
+            [xW, 0.112, zTip - 0.22]
           ]);
         }
         chassis.add(this._buildSmoothLoft(chinRings, matMatteBlk, true, 1.0, true));
@@ -358,23 +385,38 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
       }
 
       // ----------------------------------------------------------------------
-      // 3. AUTHENTIC REAR-HINGED PURE-PIVOT POP-UP HEADLIGHTS (ZERO FLOATING, ZERO CLOSED POKE!)
-      //    Hinged flush at z = 1.60; rotates smoothly around X (-0.44 rad) so the deep black
-      //    side shrouds stay planted inside the fender well while twin projectors aim dead-ahead!
+      // 3. AUTHENTIC REAR-HINGED PURE-PIVOT POP-UP HEADLIGHTS + FULL ENCLOSED WELL TUBS
+      //    Hinged flush at z = 1.60; rotates smoothly around X (-0.44 rad).
+      //    Deep side cheeks, full bottom/rear pod belly, and 5-walled static fender bay
+      //    eliminate ALL see-through gaps from any side or low camera angle!
       // ----------------------------------------------------------------------
       for (const sx of [-1, 1]) {
         const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
         const zHinge = 1.60;
         const yHinge = nsxHoodY(sx * 0.555, zHinge);
+        const bayCenterX = sx * 0.555;
 
-        // Deep dark recessed headlamp bay pocket tucked strictly below closed lid
-        const bayFloor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.024, 0.36), matJetBlack);
-        bayFloor.position.set(sx * 0.555, nsxHoodY(sx * 0.555, 1.77) - 0.095, 1.77);
-        bayFloor.rotation.x = 0.24;
-        chassis.add(bayFloor);
+        // 3-Bay: Complete 5-sided recessed matte-black headlamp well tub inside the fender
+        const bayTub = new THREE.Group();
+        bayTub.position.set(bayCenterX, yHinge - 0.145, 1.77);
+        const bayBottom = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.022, 0.38), matJetBlack);
+        bayBottom.position.set(0, -0.085, 0);
+        bayTub.add(bayBottom);
+        const bayRearWall = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.22, 0.024), matJetBlack);
+        bayRearWall.position.set(0, 0.015, -0.18);
+        bayTub.add(bayRearWall);
+        const bayFrontWall = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.16, 0.024), matJetBlack);
+        bayFrontWall.position.set(0, -0.015, 0.18);
+        bayTub.add(bayFrontWall);
+        for (const wsx of [-1, 1]) {
+          const baySideWall = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.22, 0.38), matJetBlack);
+          baySideWall.position.set(wsx * 0.148, 0.015, 0);
+          bayTub.add(baySideWall);
+        }
+        chassis.add(bayTub);
 
         const popPivot = new THREE.Group();
-        popPivot.position.set(sx * 0.555, yHinge, zHinge);
+        popPivot.position.set(bayCenterX, yHinge, zHinge);
         popPivot.userData.baseY = yHinge;
         popPivot.userData.purePivot = true;
         popPivot.userData.openAngle = 0.44;
@@ -388,7 +430,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           for (let lj = 0; lj <= 4; lj++) {
             const tx = -1 + (2 * lj) / 4;
             const lx = tx * 0.142;
-            const wy = nsxHoodY(sx * 0.555 + lx, wz) - yHinge;
+            const wy = nsxHoodY(bayCenterX + lx, wz) - yHinge;
             ring.push([lx, wy + 0.004, lz]);
           }
           lidRings.push(ring);
@@ -396,31 +438,47 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         popPivot.add(this._buildSmoothLoft(lidRings, matPaint, false, 1.0, true));
         popPivot.add(this._buildSmoothLoft(lidRings, matJetBlack, true, 1.0, false));
 
-        // 3B. Deep Enclosed Black Shroud Walls reaching from lid edges straight down (-0.255m at front)
-        //     so when pivoted open, the entire housing stays planted inside the fender (ZERO floating!)
-        const leftSideRings = [], rightSideRings = [];
+        // 3B. Deep Enclosed Black Shroud Walls + Full Bottom Belly Pan!
+        //     Reaches down to -0.225m at the hinge and -0.285m at the front so even when rotated
+        //     upward by -0.44 rad (+0.15m lift at nose), the lower lip stays buried well below the fender!
+        const leftSideRings = [], rightSideRings = [], bellyRings = [], rearPodRings = [];
         for (let li = 0; li <= 4; li++) {
           const u = li / 4;
           const lz = u * 0.34;
           const pL = lidRings[li][0], pR = lidRings[li][4];
-          const botY = -0.155 - 0.100 * u; // deep enough to stay buried below fender at -0.44 rad open!
+          const botY = -0.225 - 0.060 * u;
           leftSideRings.push([pL, [pL[0], botY, lz]]);
           rightSideRings.push([pR, [pR[0], botY, lz]]);
+          bellyRings.push([
+            [pL[0], botY, lz],
+            [pR[0], botY, lz]
+          ]);
         }
+        // Close the rear face of the pod at lz = 0 so nothing peeks through from behind the hinge
+        rearPodRings.push([
+          [lidRings[0][0][0], lidRings[0][0][1], 0.002],
+          [lidRings[0][4][0], lidRings[0][4][1], 0.002]
+        ]);
+        rearPodRings.push([
+          [lidRings[0][0][0], -0.225, 0.002],
+          [lidRings[0][4][0], -0.225, 0.002]
+        ]);
         popPivot.add(this._buildSmoothLoft(leftSideRings, matJetBlack, false, 1.0, false));
         popPivot.add(this._buildSmoothLoft(rightSideRings, matJetBlack, true, 1.0, false));
+        popPivot.add(this._buildSmoothLoft(bellyRings, matJetBlack, true, 1.0, false));
+        popPivot.add(this._buildSmoothLoft(rearPodRings, matJetBlack, true, 1.0, false));
 
         // 3C. Forward-Aimed Twin Rectangular Projector Faceplate (pre-pitched +0.44 rad to aim straight +Z when open!)
         const lampHead = new THREE.Group();
         lampHead.position.set(0, -0.152, 0.295);
         lampHead.rotation.x = 0.44;
-        const faceBack = new THREE.Mesh(new THREE.BoxGeometry(0.278, 0.118, 0.045), matJetBlack);
+        const faceBack = new THREE.Mesh(new THREE.BoxGeometry(0.282, 0.145, 0.055), matJetBlack);
         lampHead.add(faceBack);
         for (const lx of [-0.064, 0.064]) {
           const bezel = new THREE.Mesh(new THREE.BoxGeometry(0.114, 0.072, 0.022), matChrome);
-          bezel.position.set(lx, 0.006, 0.018); lampHead.add(bezel);
+          bezel.position.set(lx, 0.006, 0.022); lampHead.add(bezel);
           const proj = new THREE.Mesh(new THREE.BoxGeometry(0.098, 0.058, 0.026), sideLensMat);
-          proj.position.set(lx, 0.006, 0.022); lampHead.add(proj);
+          proj.position.set(lx, 0.006, 0.026); lampHead.add(proj);
         }
         popPivot.add(lampHead);
 
@@ -432,13 +490,13 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
       // 4. STATIONARY SEAMLESS CURVED NA1 FRONT HOOD (ZERO GAP AROUND POP-UP HEADLIGHTS!)
       // ----------------------------------------------------------------------
       {
-        // 4A. Rear Wide Hood Deck (z = 0.72 .. 1.605) ââ‚¬” full width all the way to the pop-up hinge line!
+        // 4A. Rear Wide Hood Deck (z = 0.72 .. 1.605) — full width all the way to the pop-up hinge line!
         const rearHoodRings = [];
         const rHZ = [0.72, 0.94, 1.18, 1.40, 1.54, 1.605];
         const nHX = 12;
         for (let hi = 0; hi < rHZ.length; hi++) {
           const wz = rHZ[hi];
-          const halfHoodW = nsxTopInnerX(wz) + 0.068;
+          const halfHoodW = nsxTopInnerX(wz) + 0.072;
           const topRing = [];
           for (let j = 0; j <= nHX; j++) {
             const tx = -1 + (2 * j) / nHX;
@@ -449,14 +507,14 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         }
         chassis.add(this._buildSmoothLoft(rearHoodRings, matPaint, false, 1.0, true));
 
-        // 4B. Center Hood Tongue cleanly filling between left & right pop-up headlights (x = -0.416..+0.416)!
+        // 4B. Center Hood Tongue cleanly filling between left & right pop-up headlights (x = -0.418..+0.418)!
         const frontHoodRings = [];
         const fHZ = [1.595, 1.74, 1.88, 2.02, 2.18];
         for (let hi = 0; hi < fHZ.length; hi++) {
           const wzBase = fHZ[hi];
           const uZ = clamp01((wzBase - 1.595) / (2.18 - 1.595));
           const noseArc = sstep(0.45, 1.0, uZ);
-          const halfW = 0.416;
+          const halfW = 0.418;
           const topRing = [];
           for (let j = 0; j <= 10; j++) {
             const tx = -1 + (2 * j) / 10;
@@ -471,15 +529,15 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         }
         chassis.add(this._buildSmoothLoft(frontHoodRings, matPaint, false, 1.0, true));
 
-        // 4C. Outer Fender Trim Strips beside both pop-up lids (seals outer edge x = 0.694..fender crown!)
+        // 4C. Outer Fender Trim Strips beside both pop-up lids (seals outer edge x = 0.692..fender crown!)
         for (const sx of [-1, 1]) {
           const stripRings = [];
-          for (const wz of [1.59, 1.72, 1.84, 1.95]) {
-            const xIn  = 0.694;
-            const xOut = nsxHW(wz) - 0.026;
+          for (const wz of [1.59, 1.72, 1.84, 1.96]) {
+            const xIn  = 0.692;
+            const xOut = nsxHW(wz) - 0.024;
             stripRings.push([
-              [sx * xIn,  nsxHoodY(sx * xIn, wz) - 0.002, wz],
-              [sx * xOut, nsxBeltY(wz) - 0.002,           wz]
+              [sx * xIn,  nsxHoodY(sx * xIn, wz) - 0.001, wz],
+              [sx * xOut, nsxBeltY(wz) - 0.001,           wz]
             ]);
           }
           chassis.add(this._buildSmoothLoft(stripRings, matPaint, sx < 0, 1.0, true));
@@ -495,7 +553,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           for (let j = 0; j <= 14; j++) {
             const tx = -1 + (2 * j) / 14;
             const z = zBase - 0.115 * (tx * tx) * u;
-            const px = tx * (ni === nbZ.length - 1 ? 0.655 : (nsxHW(Math.min(2.19, z)) - 0.024));
+            const px = tx * (ni === nbZ.length - 1 ? 0.635 : (nsxHW(Math.min(2.19, z)) - 0.022));
             const y = (ni === nbZ.length - 1)
               ? (0.473 + 0.012 * (1 - tx * tx))
               : (nsxHoodY(px, Math.min(2.19, z)) - 0.002);
@@ -507,17 +565,14 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
       }
 
       // ----------------------------------------------------------------------
-      // 5. AUTHENTIC F-16 SMOOTH-ARCHING CANOPY, SWEEPING B-PILLAR SAIL (image_06d648.jpg!)
+      // 5. AUTHENTIC F-16 SMOOTH-ARCHING CANOPY, SWEEPING B-PILLAR SAIL
       //    & OPENING CURVED WRAP-AROUND REAR GLASS ENGINE HATCH ON `hoodPivot`!
       // ----------------------------------------------------------------------
-      // Continuous smooth canopy side-profile spine curve from windshield top (z=+0.18) -> rear deck (z=-1.68)!
       const canopyProfileY = (z) => {
         if (z >= -0.52) {
-          // Smooth arched dome over cabin: (0.18, 1.078) -> peak (-0.18, 1.106) -> (-0.52, 1.084)
           const u = clamp01((0.18 - z) / 0.70);
           return 1.078 + 0.032 * Math.sin(u * Math.PI) + 0.006 * u;
         }
-        // Silky concave-to-convex fastback drop from (-0.52, 1.084) smoothly into rear deck (-1.68, 0.778)!
         const u = clamp01((-0.52 - z) / 1.16);
         return 1.084 + (0.778 - 1.084) * Math.pow(u, 1.12);
       };
@@ -551,7 +606,6 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
 
         const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.038, 0.13), matJetBlack);
         cowl.position.set(0, 0.732, 0.75); chassis.add(cowl);
-        // Animated wipers handled cleanly by CockpitBuilder.wiperGroup
       }
 
       // 5B. Smoothly Arched Glossy Piano-Black F-16 Roof (z = +0.18..-0.54) + Solid Dark Headliner!
@@ -607,15 +661,12 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           ));
         }
 
-        // ICONIC NA1 SWEEPING GLOSSY-BLACK B/C PILLAR SAIL (Matches image_06d648.jpg!)
-        // Sweeps forward-angled at top (-0.34..-0.54) and flares smoothly wider into the rear fender beltline (-0.54..-0.86)!
+        // ICONIC NA1 SWEEPING GLOSSY-BLACK B/C PILLAR SAIL
         const sailRings = [];
         for (let si = 0; si <= 7; si++) {
-          const u = si / 7; // 0 = roof edge (y=1.084), 1 = fender beltline (y=0.752)
+          const u = si / 7;
           const yS = 1.086 + (0.748 - 1.086) * Math.pow(u, 0.94);
-          // Front edge curves smoothly down & back from rear of door glass (-0.34 -> -0.54)
           const zFront = -0.34 + (-0.54 - (-0.34)) * Math.pow(u, 0.85);
-          // Rear edge sweeps cleanly back along the teardrop rear glass opening (-0.54 -> -0.88)
           const zRear  = -0.54 + (-0.88 - (-0.54)) * Math.pow(u, 0.92);
           const xOut   = 0.572 + (0.744 - 0.572) * Math.pow(u, 0.88);
           sailRings.push([
@@ -624,7 +675,6 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
             [sx * (xOut - 0.008), yS, zRear]
           ]);
         }
-        // i goes top->bottom (-Y), j goes front->rear (-Z): (-Y x -Z) = +X -> outward for sx=+1 (flip = sx < 0)
         chassis.add(this._buildSmoothLoft(sailRings, matJetBlack, sx < 0, 1.0, true));
         chassis.add(this._buildSmoothLoft(sailRings, matInteriorDk, sx > 0, 1.0, false));
 
@@ -634,39 +684,52 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           const u = ti / 6;
           const z = -0.84 + (-1.68 - (-0.84)) * u;
           const yB = nsxBeltY(z);
-          const xO = nsxTopInnerX(z) + 0.022;
+          const xO = nsxTopInnerX(z) + 0.026;
           sillRings.push([
-            [sx * xO, yB + 0.004, z],
-            [sx * (xO - 0.032), yB + 0.022, z]
+            [sx * xO, yB + 0.003, z],
+            [sx * (xO - 0.036), yB + 0.022, z]
           ]);
         }
         chassis.add(this._buildSmoothLoft(sillRings, matJetBlack, sx > 0, 1.0, false));
 
-        // Curved Reflective Blue-Smoked Door Side Glass sealing tightly to the A-pillar & B-pillar sail!
-        const sideGlassRings = [
-          [[sx * 0.732, 0.730,  0.72], [sx * 0.585, 1.076,  0.18]],
-          [[sx * 0.738, 0.735,  0.14], [sx * 0.578, 1.104, -0.08]],
-          [[sx * 0.742, 0.746, -0.53], [sx * 0.572, 1.086, -0.34]]
+        // Curved Reflective Blue-Smoked Door Side Glass sampled along exact canopyProfileY curve!
+        const sideGlassRings = [];
+        const sgStations = [
+          [0.72,  0.18],
+          [0.42,  0.05],
+          [0.14, -0.08],
+          [-0.20, -0.21],
+          [-0.53, -0.34]
         ];
+        for (let gi = 0; gi < sgStations.length; gi++) {
+          const [zBot, zTop] = sgStations[gi];
+          const u = gi / (sgStations.length - 1);
+          const xBot = 0.732 + 0.010 * u;
+          const yBot = 0.730 + 0.016 * u;
+          const xTop = canopyHalfW(zTop);
+          const yTop = canopyProfileY(zTop);
+          sideGlassRings.push([
+            [sx * xBot, yBot, zBot],
+            [sx * xTop, yTop, zTop]
+          ]);
+        }
         chassis.add(this._buildSmoothLoft(sideGlassRings, matNsxGlass, sx < 0, 1.0, false));
       }
 
       // 5C. OPENING CURVED WRAP-AROUND PANORAMIC REAR GLASS ENGINE HATCH (On `hoodPivot`!)
-      //     Hinged cleanly at the rear roof header (z = -0.52, y = 1.084) and lifts UP (+0.85 rad)
-      //     when you walk behind the NSX and press [F] ââ‚¬” complete with curved glass dome & black frame!
       const zHatchHinge = -0.52;
       const yHatchHinge = canopyProfileY(zHatchHinge);
       hoodPivot.position.set(0, yHatchHinge, zHatchHinge);
       hoodPivot.rotation.x = 0;
-      hoodPivot.userData.openDir = 1;       // Positive X rotation swings rear (z < 0) hatch UP!
-      hoodPivot.userData.openAngle = 0.85;  // Opens ~49 deg cleanly clear of the C30A VTEC bay!
+      hoodPivot.userData.openDir = 1;
+      hoodPivot.userData.openAngle = 0.85;
       {
         const nHX = 16;
         const hatchGlassRings = [];
         const zList = [-0.52, -0.68, -0.86, -1.06, -1.28, -1.48, -1.66];
         for (let row = 0; row < zList.length; row++) {
           const wz = zList[row];
-          const lz = wz - zHatchHinge; // 0 .. -1.14
+          const lz = wz - zHatchHinge;
           const u = row / (zList.length - 1);
           const yTop = canopyProfileY(wz) - yHatchHinge;
           const ySill = (nsxBeltY(wz) + 0.010) - yHatchHinge;
@@ -674,10 +737,9 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           const xBotW = nsxTopInnerX(wz) + 0.012;
           const ring = [];
           for (let j = 0; j <= nHX; j++) {
-            const tx = -1 + (2 * j) / nHX; // -1..+1
+            const tx = -1 + (2 * j) / nHX;
             const absT = Math.abs(tx);
             const signT = tx < 0 ? -1 : 1;
-            // Smooth wrap-around dome profile: flat-arched top glass curving gracefully down the sides to the red fender!
             let px, py, pz = lz;
             if (absT <= 0.72) {
               const s = tx / 0.72;
@@ -685,12 +747,10 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
               py = yTop + 0.022 * (1 - s * s);
               pz = lz - 0.024 * (1 - s * s) * (0.35 + 0.65 * u);
             } else {
-              // Wrap-around curved side flank of the teardrop glass canopy!
-              const wU = (absT - 0.72) / 0.28; // 0 = upper shoulder -> 1 = lower fender trim sill
+              const wU = (absT - 0.72) / 0.28;
               const easeW = wU * wU * (3 - 2 * wU);
               px = signT * (xTopW + (xBotW - xTopW) * Math.pow(wU, 0.85));
               py = yTop + (ySill - yTop) * easeW;
-              // Front of side glass tapers smoothly along the B-pillar sail rear edge (-0.54 -> -0.86)
               const sailEdgeWz = -0.54 + (-0.86 - (-0.54)) * easeW;
               const effWz = Math.min(wz, sailEdgeWz);
               pz = effWz - zHatchHinge;
@@ -701,17 +761,16 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         }
         hoodPivot.add(this._buildSmoothLoft(hatchGlassRings, matNsxGlass, true, 1.0, false));
 
-        // Sleek Glossy-Black Curved Perimeter Gasket Frame hugging the rear hatch glass edges!
         const leftFrameRings = [], rightFrameRings = [];
         for (let row = 0; row < zList.length; row++) {
-          const pL0 = hatchGlassRings[row][0], pL1 = hatchGlassRings[row][1];
-          const pR0 = hatchGlassRings[row][nHX], pR1 = hatchGlassRings[row][nHX - 1];
+          const pL0 = hatchGlassRings[row][0];
+          const pR0 = hatchGlassRings[row][nHX];
           leftFrameRings.push([pL0, [pL0[0] + 0.032, pL0[1] + 0.012, pL0[2]]]);
           rightFrameRings.push([[pR0[0] - 0.032, pR0[1] + 0.012, pR0[2]], pR0]);
         }
         hoodPivot.add(this._buildSmoothLoft(leftFrameRings, matJetBlack, true, 1.0, false));
         hoodPivot.add(this._buildSmoothLoft(rightFrameRings, matJetBlack, true, 1.0, false));
-        // Rear bottom black trim strip along trailing edge of the hatch glass
+
         const lastRow = hatchGlassRings[zList.length - 1];
         const prevRow = hatchGlassRings[zList.length - 2];
         const rearTrimRings = [[], []];
@@ -728,7 +787,6 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
       // ----------------------------------------------------------------------
       {
         for (const sx of [-1, 1]) {
-          // Door card strictly between front & rear wheel wells (ZERO arch intersection!)
           const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.54, 1.56), matInteriorDk);
           doorCard.position.set(sx * 0.750, 0.44, -0.02);
           chassis.add(doorCard);
@@ -748,7 +806,6 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const rearTrunkWall = new THREE.Mesh(new THREE.BoxGeometry(1.44, 0.56, 0.06), matInteriorDk);
         rearTrunkWall.position.set(0, 0.44, -2.14); chassis.add(rearTrunkWall);
 
-        // Authentic Transverse 3.0L C30A DOHC VTEC V6 visible through rear glass hatch!
         const vtecCv = document.createElement("canvas");
         vtecCv.width = 256; vtecCv.height = 96;
         const vctx = vtecCv.getContext("2d");
@@ -782,6 +839,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
 
       // ----------------------------------------------------------------------
       // 6. SEAMLESS LONG NA1 REAR TRUNK DECK, INTEGRATED HOOP WING & FULL-WIDTH TAIL LIGHT BAR!
+      //    Outer width (0.736m) & swept Z curve match swept flank rear corners with zero overhang!
       // ----------------------------------------------------------------------
       {
         const nRX = 16;
@@ -793,7 +851,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           const ring = [];
           for (let j = 0; j <= nRX; j++) {
             const tx = -1 + (2 * j) / nRX;
-            const halfW = isLip ? 0.745 : (nsxTopInnerX(zBase) + 0.035);
+            const halfW = isLip ? 0.736 : (nsxTopInnerX(zBase) + 0.048);
             const zCurve = isLip
               ? (-2.205 + 0.055 * (tx * tx))
               : (zBase + 0.025 * (tx * tx));
@@ -809,7 +867,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const tailBarRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.745;
+          const xW = tx * 0.736;
           const zCurve = -2.205 + 0.055 * (tx * tx);
           const yTop = 0.748 + 0.014 * (1 - tx * tx);
           const yBot = 0.565 + 0.010 * (1 - tx * tx);
@@ -826,7 +884,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           const segRings = [];
           for (let k = 0; k <= 6; k++) {
             const tx = sx * (0.24 + (k / 6) * 0.68);
-            const xW = tx * 0.742;
+            const xW = tx * 0.734;
             const zCurve = -2.222 + 0.055 * (tx * tx);
             segRings.push([
               [xW, 0.585, zCurve],
@@ -842,7 +900,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const browRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.744;
+          const xW = tx * 0.735;
           const zCurve = -2.222 + 0.055 * (tx * tx);
           browRings.push([[xW, 0.692, zCurve], [xW, 0.714, zCurve]]);
         }
@@ -852,14 +910,16 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         chassis.add(rearH);
 
         // 6B. SMOOTH ROUNDED NA1 REAR BUMPER STEP + RECESSED PLATE POCKET + BLACK LOWER VALANCE!
+        //     Outer width (0.738m) & bottom height (0.180m) sealed flush with swept flank rear edge!
         const rearBumperRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.760;
+          const xW = tx * 0.738;
           const zTop = -2.205 + 0.055 * (tx * tx);
           const yTop = 0.565 + 0.010 * (1 - tx * tx);
           rearBumperRings.push([
-            [xW, 0.255, zTop + 0.045],
+            [xW, 0.180, zTop + 0.055],
+            [xW, 0.255, zTop + 0.030],
             [xW, 0.340, zTop - 0.032],
             [xW, 0.475, zTop - 0.048],
             [xW, 0.538, zTop - 0.038],
@@ -884,7 +944,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const wingRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.795;
+          const xW = tx * 0.775;
           const zW = -2.135 + 0.060 * (tx * tx);
           const sideDrop = 0.075 * Math.pow(Math.abs(tx), 3.6);
           const yW = 0.855 + 0.016 * (1 - tx * tx) - sideDrop;
@@ -900,9 +960,9 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         chassis.add(this._buildSmoothLoft(wingRings, matPaint, false, 1.0, true));
 
         for (const sx of [-1, 1]) {
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.088, 0.165, 0.21), matPaint);
-          leg.position.set(sx * 0.770, 0.775, -2.075);
-          leg.rotation.z = sx * 0.24;
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.078, 0.145, 0.19), matPaint);
+          leg.position.set(sx * 0.742, 0.768, -2.075);
+          leg.rotation.z = sx * 0.18;
           leg.castShadow = true;
           chassis.add(leg);
         }

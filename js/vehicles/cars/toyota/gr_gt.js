@@ -191,6 +191,16 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         return baseY + camber + bulge + frontTuck + 0.004;
       };
 
+      // Exact front & rear bumper plan-view Z contours so flank corners terminate cleanly inside bumpers!
+      const grFrontCornerZ = (xAbs) => {
+        const tx = clamp01(xAbs / 0.785);
+        return 2.405 - 0.135 * (tx * tx);
+      };
+      const grRearCornerZ = (xAbs) => {
+        const tx = clamp01(xAbs / 0.805);
+        return -2.385 + 0.075 * (tx * tx);
+      };
+
       const zStations = [
         -2.40, -2.28, -2.12, -1.94, -1.70,
         -1.665, -1.630, -1.575, -1.495, -1.400, -1.325, -1.250, -1.175, -1.100, -1.005, -0.925, -0.870, -0.835,
@@ -211,15 +221,17 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           const inX = grTopInnerX(z);
           const spanY = Math.max(0.055, yt - yb);
           const inArch = (Math.abs(z - 1.475) < 0.405) || (Math.abs(z + 1.250) < 0.415);
+          const frontCornerBlend = sstep(1.98, 2.27, z);
+          const rearCornerBlend  = sstep(-2.02, -2.40, z);
           const ring = [];
           for (let j = 0; j <= vSteps; j++) {
             const v = j / vSteps;
-            let px, py;
+            let px, py, xMag;
             if (v <= 0.78) {
               const u = v / 0.78;
               py = yb + spanY * Math.pow(u, 0.96);
               const tuckBot = inArch ? 0.014 : 0.056;
-              let xMag = hw - tuckBot * Math.pow(1 - u, 2.0) + 0.032 * Math.sin(u * Math.PI) - 0.034 * Math.pow(u, 3.0);
+              xMag = hw - tuckBot * Math.pow(1 - u, 2.0) + 0.032 * Math.sin(u * Math.PI) - 0.034 * Math.pow(u, 3.0);
               if (z > 0.68 && z < 1.06 && py > 0.14 && py < 0.72) {
                 const uV = sstep(0.68, 0.86, z) * sstep(1.06, 0.96, z);
                 const uH = Math.sin(clamp01((py - 0.14) / 0.58) * Math.PI);
@@ -232,10 +244,22 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
             } else {
               const u = (v - 0.78) / 0.22;
               const edgeX = hw - 0.034;
-              px = sx * (edgeX + (inX - edgeX) * Math.pow(u, 0.92));
+              xMag = edgeX + (inX - edgeX) * Math.pow(u, 0.92);
+              px = sx * xMag;
               py = yt + Math.sin(u * Math.PI) * 0.018 - 0.008 * u;
             }
-            ring.push([px, py, z]);
+
+            // Sweep corner Z smoothly into the front/rear bumper curve so ZERO side flank pokes out!
+            let pz = z;
+            if (frontCornerBlend > 0) {
+              const zCap = grFrontCornerZ(xMag) - 0.006;
+              pz = z * (1 - frontCornerBlend) + Math.min(z, zCap) * frontCornerBlend;
+            }
+            if (rearCornerBlend > 0) {
+              const zCap = grRearCornerZ(xMag) + 0.006;
+              pz = z * (1 - rearCornerBlend) + Math.max(z, zCap) * rearCornerBlend;
+            }
+            ring.push([px, py, pz]);
           }
           rings.push(ring);
         }
@@ -261,11 +285,24 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         fVentBlade.position.set(sx * (grHW(1.02) - 0.018), 0.42, 1.02);
         chassis.add(fVentBlade);
 
-        const skirt = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.055, 1.78), matGlossCarbon);
-        skirt.position.set(sx * 0.945, 0.135, 0.12);
-        chassis.add(skirt);
+        // Contour-following carbon side skirt matching grHW(z) waist and haunch!
+        const skirtRings = [];
+        const skZ = [-0.76, -0.42, -0.10, 0.14, 0.44, 0.72, 0.98];
+        for (let si = 0; si < skZ.length; si++) {
+          const sz = skZ[si];
+          const xOut = grHW(sz) - 0.012;
+          const xIn  = xOut - 0.095;
+          skirtRings.push([
+            [sx * xIn,  0.162, sz],
+            [sx * xOut, 0.158, sz],
+            [sx * xOut, 0.115, sz],
+            [sx * xIn,  0.115, sz]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(skirtRings, matGlossCarbon, sx > 0, 1.0, true));
+
         const rearScoop = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.11, 0.24), matJetBlack);
-        rearScoop.position.set(sx * 0.935, 0.22, -0.66);
+        rearScoop.position.set(sx * (grHW(-0.66) - 0.045), 0.22, -0.66);
         chassis.add(rearScoop);
 
         const fRefl = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.145, 0.026), matTurnAmber);
@@ -320,7 +357,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         const lipRings = [];
         for (let ix = 0; ix <= nX; ix++) {
           const tx = -1 + (2 * ix) / nX;
-          const xW = tx * 0.89;
+          const xW = tx * 0.855;
           const zTip = 2.412 - 0.22 * (tx * tx);
           lipRings.push([
             [xW, 0.155, zTip - 0.24],
@@ -343,7 +380,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         // Lower Front Bumper Corner Cheek stopping CLEANLY below the Hammerhead headlight visor (y = 0.14..0.468)!
         // Matches exact side flank edge (grHW(2.27), z=2.27) so ZERO gap & headlights are 100% uncovered!
         const cPts = [
-          [grHW(2.27) - 0.012, 2.270],
+          [grHW(2.27) - 0.008, 2.270],
           [0.775,              2.316],
           [0.675,              2.348],
           [0.560,              2.370],
@@ -353,7 +390,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         for (let ci = 0; ci < cPts.length; ci++) {
           const [cx, cz] = cPts[ci];
           const u = ci / (cPts.length - 1);
-          const yTopC = 0.466 + 0.012 * u; // stops right at bottom edge of Hammerhead headlight visor!
+          const yTopC = 0.468 + 0.012 * u;
           const ring = [];
           for (let jy = 0; jy <= 5; jy++) {
             const v = jy / 5;
@@ -370,14 +407,26 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         for (let bi = 0; bi < cPts.length; bi++) {
           const [cx, cz] = cPts[bi];
           const u = bi / (cPts.length - 1);
-          const yBotB = 0.530 + 0.008 * u;
+          const yBotB = 0.526 + 0.008 * u;
           const yTopB = grBeltY(2.27) * (1 - u) + 0.576 * u;
           browRings.push([
-            [sx * (cx - 0.010), yBotB, cz + 0.002],
-            [sx * (cx - 0.018), yTopB, cz - 0.016]
+            [sx * (cx - 0.008), yBotB, cz + 0.004],
+            [sx * (cx - 0.016), yTopB, cz - 0.016]
           ]);
         }
         chassis.add(this._buildSmoothLoft(browRings, matPaint, sx > 0, 1.0, true));
+
+        // Dark recessed inner headlight backing strip sealing the 5cm headlight slot behind the LEDs
+        const hlBackRings = [];
+        for (let bi = 0; bi < cPts.length; bi++) {
+          const [cx, cz] = cPts[bi];
+          const u = bi / (cPts.length - 1);
+          hlBackRings.push([
+            [sx * (cx - 0.014), 0.466 + 0.012 * u, cz - 0.006],
+            [sx * (cx - 0.014), 0.530 + 0.008 * u, cz - 0.006]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(hlBackRings, matJetBlack, sx > 0, 1.0, false));
 
         // Recessed Slatted Outer Brake-Cooling Duct sitting PROUD on the front bumper cheek (never covered!)
         const ductGrp = new THREE.Group();
@@ -437,16 +486,16 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           const botRing = [];
           for (let j = 0; j <= nHX; j++) {
             const tx = -1 + (2 * j) / nHX;
-            // Lock front hood edge seamlessly onto exact Hammerhead noseRings (wz = 2.408 - 0.135*tx^2) -> ZERO gap!
-            const lz = isFront ? (1.848 - 0.135 * (tx * tx)) : (lzBase - 0.135 * (tx * tx) * noseArc);
+            // Lock front hood edge seamlessly onto exact Hammerhead noseRings (wz = 2.410 - 0.135*tx^2) -> ZERO gap!
+            const lz = isFront ? (1.850 - 0.135 * (tx * tx)) : (lzBase - 0.135 * (tx * tx) * noseArc);
             const wz = 0.56 + lz;
-            const halfW = isFront ? 0.785 : (grTopInnerX(wz) + 0.042);
+            const halfW = isFront ? 0.785 : (grTopInnerX(wz) + 0.048);
             const px = tx * halfW;
             const yTop = isFront
-              ? ((0.560 + 0.016 * (1 - tx * tx)) - 0.805 + 0.003)
+              ? ((0.560 + 0.016 * (1 - tx * tx)) - 0.805 + 0.002)
               : grHoodY(px, lz);
             topRing.push([px, yTop, lz]);
-            botRing.push([px * 0.985, yTop - 0.022, lz]);
+            botRing.push([px * 0.992, yTop - 0.022, lz]);
           }
           hoodTopRings.push(topRing);
           hoodBotRings.push(botRing);
@@ -531,7 +580,6 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
 
         const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.040, 0.14), matJetBlack);
         cowl.position.set(0, 0.802, 0.60); chassis.add(cowl);
-        // Animated wipers handled cleanly by CockpitBuilder.wiperGroup
       }
 
       {
@@ -594,7 +642,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           const zFront = -0.64 + (-0.98 - (-0.64)) * Math.pow(u, 0.85);
           const zRear  = -0.78 + (-1.94 - (-0.78)) * u;
           const xOut   = 0.595 + (0.835 - 0.595) * Math.pow(u, 0.86);
-          const xIn    = 0.525 + (0.685 - 0.525) * u;
+          const xIn    = 0.525 + (0.670 - 0.525) * u;
           cSail.push([
             [sx * xOut, yS - 0.008, zFront],
             [sx * (xOut + 0.012), yS - 0.002, (zFront + zRear) * 0.5],
@@ -605,11 +653,27 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         chassis.add(this._buildSmoothLoft(cSail, matPaint, sx < 0, 1.0, true));
         chassis.add(this._buildSmoothLoft(cSail, matInteriorDk, sx > 0, 1.0, false));
 
-        const sideGlassRings = [
-          [[sx * 0.778, 0.798,  0.56], [sx * 0.625, 1.108, -0.02]],
-          [[sx * 0.785, 0.812, -0.05], [sx * 0.610, 1.136, -0.34]],
-          [[sx * 0.795, 0.836, -0.94], [sx * 0.595, 1.108, -0.64]]
+        // Sampled 5-station door glass following exact grRoofY(z) arch so ZERO gap at roof cantrail!
+        const sideGlassRings = [];
+        const sgStations = [
+          [0.56,  -0.02],
+          [0.26,  -0.18],
+          [-0.05, -0.34],
+          [-0.50, -0.49],
+          [-0.94, -0.64]
         ];
+        for (let gi = 0; gi < sgStations.length; gi++) {
+          const [zBot, zTop] = sgStations[gi];
+          const u = gi / (sgStations.length - 1);
+          const xBot = 0.778 + 0.017 * u;
+          const yBot = 0.798 + 0.038 * u;
+          const xTop = grRoofW(zTop);
+          const yTop = grRoofY(zTop);
+          sideGlassRings.push([
+            [sx * xBot, yBot, zBot],
+            [sx * xTop, yTop, zTop]
+          ]);
+        }
         chassis.add(this._buildSmoothLoft(sideGlassRings, matGrGlass, sx < 0, 1.0, false));
       }
 
@@ -619,8 +683,8 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         for (let row = 0; row <= 5; row++) {
           const v = row / 5;
           const z = -0.78 + (-1.94 - (-0.78)) * v;
-          const y = grRoofY(z);
-          const halfW = 0.530 + (0.675 - 0.530) * v;
+          const y = grRoofY(z) + 0.002;
+          const halfW = 0.532 + (0.680 - 0.532) * v;
           const ring = [];
           for (let j = 0; j <= nRX; j++) {
             const tx = -1 + (2 * j) / nRX;
@@ -663,7 +727,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           const ring = [];
           for (let j = 0; j <= nRX; j++) {
             const tx = -1 + (2 * j) / nRX;
-            const halfW = isLip ? 0.805 : (grTopInnerX(zBase) + 0.045);
+            const halfW = isLip ? 0.785 : (grTopInnerX(zBase) + 0.085);
             const zCurve = isLip ? (-2.385 + 0.075 * (tx * tx)) : (zBase + 0.045 * (tx * tx));
             const yBase = isLip ? 0.835 : grBeltY(zBase);
             ring.push([tx * halfW, yBase + 0.016 * (1 - tx * tx), zCurve]);
@@ -675,7 +739,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         const duckRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.815;
+          const xW = tx * 0.790;
           const zC = -2.375 + 0.075 * (tx * tx);
           const yB = 0.835 + 0.016 * (1 - tx * tx);
           const lipLift = 0.068 * (1.0 - 0.18 * tx * tx);
@@ -694,7 +758,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         const rearRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.805;
+          const xW = tx * 0.785;
           const zCurve = -2.385 + 0.075 * (tx * tx);
           const yTop = 0.835 + 0.016 * (1 - tx * tx);
           const ring = [];
@@ -711,7 +775,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         const tailSlotRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.805;
+          const xW = tx * 0.785;
           const zCurve = -2.404 + 0.075 * (tx * tx);
           const hookUp = Math.pow(Math.max(0, Math.abs(tx) - 0.72) / 0.28, 1.5) * 0.055;
           tailSlotRings.push([
@@ -726,7 +790,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           const bladeRings = [];
           for (let k = 0; k <= 8; k++) {
             const tx = sx * (k / 8);
-            const xW = tx * 0.798;
+            const xW = tx * 0.780;
             const zCurve = -2.412 + 0.075 * (tx * tx);
             const absT = Math.abs(tx);
             const dip = (absT > 0.74) ? (Math.sin(((absT - 0.74) / 0.26) * Math.PI) * -0.042) : 0;
@@ -740,11 +804,11 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           chassis.add(this._buildSmoothLoft(bladeRings, tMat, sx > 0, 1.0, false));
 
           const rvGrp = new THREE.Group();
-          rvGrp.position.set(sx * 0.61, 0.515, -2.352);
+          rvGrp.position.set(sx * 0.595, 0.515, -2.352);
           rvGrp.rotation.y = sx * -0.20;
-          rvGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.26, 0.065), matJetBlack));
+          rvGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.065), matJetBlack));
           for (let sl = 0; sl < 3; sl++) {
-            const vane = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.015, 0.036), matDarkChrome);
+            const vane = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.015, 0.036), matDarkChrome);
             vane.position.set(0, -0.055 + sl * 0.065, -0.025); rvGrp.add(vane);
           }
           const rBar = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.024, 0.028), matRedRefl);
@@ -763,15 +827,16 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         grRearTag.position.set(-0.34, 0.385, -2.392);
         chassis.add(grRearTag);
 
+        // Rear diffuser aligned to exact 0.785m swept flank rear width so zero side step!
         const diffRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.84;
-          const zCurve = -2.365 + 0.13 * (tx * tx);
+          const xW = tx * 0.785;
+          const zCurve = -2.385 + 0.075 * (tx * tx);
           diffRings.push([
-            [xW, 0.14, zCurve + 0.06],
-            [xW, 0.24, zCurve - 0.025],
-            [xW, 0.425, zCurve - 0.010]
+            [xW, 0.175, zCurve + 0.075],
+            [xW, 0.255, zCurve - 0.015],
+            [xW, 0.425, zCurve - 0.005]
           ]);
         }
         chassis.add(this._buildSmoothLoft(diffRings, matMatteBlk, true, 1.0, true));

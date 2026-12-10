@@ -88,9 +88,9 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
       // Long-Nose Ural-4320 Cab, 8-Slot Vertical Radiator Grille, Beveled
       // Fender-Cheek Headlights, Heavy Steel Bumper w/ Lower Radiator Cage,
       // Right-Side Mushroom Air Filter, Split Windshield w/ 3 Amber Roof Lamps,
-      // Behind-Cab Spare Tire Cradle, Side Fuel Tanks & Stowage Boxes, Curved
-      // Tandem Rear Fenders, Rotating/Elevating 40-Tube (4x10) 122mm Launch
-      // Rack w/ Clamping Bands, Dark Bore Tubes & Rear Aiming Handwheels!
+      // Behind-Cab Spare Tire Cradle, Side Fuel Tanks & Stowage Boxes, True
+      // Top-Arc Tandem Rear Fenders (no reversed/flipped arch!), Rotating/
+      // Elevating 40-Tube (4x10) 122mm Launch Rack & Rear Aiming Handwheels!
       // ======================================================================
       plateText = "BM-21"; roundHL = true; hlY = 1.38; hlZ = 3.48; hlSpread = 0.88;
 
@@ -116,13 +116,35 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         matArmorDk, matTube, matSteel, matMatteBlk, matInteriorDk
       ];
 
+      // True concentric top-arc fender helper (theta = 0 at +Y top crown, +Z forward, -Z rear)
+      const buildTopArcFender = (cx, cy, cz, innerR, thickness, width, thetaStart, thetaEnd, segs, mat) => {
+        const rings = [];
+        const outerR = innerR + thickness;
+        const xL = cx - width * 0.5, xR = cx + width * 0.5;
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const th = thetaStart + (thetaEnd - thetaStart) * t;
+          const sy = Math.cos(th);
+          const sz = Math.sin(th);
+          const yIn = cy + innerR * sy, zIn = cz + innerR * sz;
+          const yOut = cy + outerR * sy, zOut = cz + outerR * sz;
+          rings.push([
+            [xL, yIn,  zIn],
+            [xL, yOut, zOut],
+            [xR, yOut, zOut],
+            [xR, yIn,  zIn],
+            [xL, yIn,  zIn]
+          ]);
+        }
+        return this._buildSmoothLoft(rings, mat, false, 1.0, true);
+      };
+
       // 1. HEAVY URAL-4320 STEEL LADDER FRAME, FRONT BUMPER & LOWER RADIATOR BRUSH GUARD!
       const frame = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.30, 7.10), matSteel);
       frame.position.set(0, 0.96, 0.0); frame.castShadow = true; chassis.add(frame);
 
       const bumper = new THREE.Mesh(new THREE.BoxGeometry(2.38, 0.30, 0.28), matSteel);
       bumper.position.set(0, 1.08, 3.64); bumper.castShadow = true; chassis.add(bumper);
-      // Iconic Ural-4320 lower radiator/sump tubular brush guard cage under front bumper
       const guardBar = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.04, 0.05), matSteel);
       guardBar.position.set(0, 0.72, 3.56); chassis.add(guardBar);
       for (let gi = -4; gi <= 4; gi++) {
@@ -131,13 +153,11 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
       }
 
       // 2. LONG-NOSE URAL-4320 ENGINE HOOD, 8-SLOT VERTICAL GRILLE & SWEPT FRONT FENDERS!
-      // Main sculpted Ural hood nose block (z = 2.18 .. 3.52)
       const noseMain = new THREE.Mesh(new THREE.BoxGeometry(1.32, 0.78, 1.36), matPaint);
       noseMain.position.set(0, 1.54, 2.84); noseMain.castShadow = true; noseMain.receiveShadow = true; chassis.add(noseMain);
       const hoodCrown = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.12, 1.32), matPaint);
       hoodCrown.position.set(0, 1.96, 2.82); hoodCrown.rotation.x = 0.05; hoodCrown.castShadow = true; chassis.add(hoodCrown);
 
-      // Iconic Ural-4320 8-Slot Vertical Armored Radiator Grille
       const grBg = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.56, 0.06), matMatteBlk);
       grBg.position.set(0, 1.54, 3.52); chassis.add(grBg);
       for (let gi = -3; gi <= 3; gi++) {
@@ -145,10 +165,8 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         bar.position.set(gi * 0.145, 1.54, 3.535); chassis.add(bar);
       }
 
-      // Swept Front Fenders, Beveled Headlight Cheek Housings, Side Hood Louvres & Cab Steps!
       for (const sx of [-1, 1]) {
         const sideHL = (sx < 0) ? matHeadlightL : matHeadlightR;
-        // Flat-top Ural front fender + sloped rear apron down to cab step
         const fTop = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 1.32), matPaint);
         fTop.position.set(sx * 0.92, 1.56, 2.74); fTop.castShadow = true; chassis.add(fTop);
         const fDrop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.78), matPaint);
@@ -156,7 +174,6 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         const fStep = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.42), matSteel);
         fStep.position.set(sx * 0.96, 0.88, 1.52); chassis.add(fStep);
 
-        // Beveled front fender headlight housing + recessed round headlamp + upper marker
         const hlBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.30, 0.24), matPaint);
         hlBox.position.set(sx * 0.88, 1.38, 3.36); hlBox.castShadow = true; chassis.add(hlBox);
         const hlRim = new THREE.Mesh(new THREE.TorusGeometry(0.095, 0.015, 8, 18), matChromeRing);
@@ -166,18 +183,15 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         const mBulb = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.03, 10), matAmberMil);
         mBulb.rotation.x = Math.PI / 2; mBulb.position.set(sx * 1.02, 1.46, 3.485); chassis.add(mBulb);
 
-        // 7 side engine-bay cooling louvres on Ural hood flanks
         for (let li = 0; li < 7; li++) {
           const luv = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.14, 0.05), matMatteBlk);
           luv.position.set(sx * 0.665, 1.72, 2.34 + li * 0.12); chassis.add(luv);
         }
       }
-      // Iconic Right-Side (-X) External Mushroom-Cap Air Cleaner Filter on Ural-4320 Fender!
       const airBody = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.26, 12), matMatteBlk);
       airBody.position.set(-0.92, 1.72, 3.16); chassis.add(airBody);
       const airCap = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.06, 12), matMatteBlk);
       airCap.position.set(-0.92, 1.88, 3.16); chassis.add(airCap);
-      // Red fire extinguisher on left cowl (+X)
       const fireExt = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.34, 10), matRedExt);
       fireExt.position.set(0.98, 1.74, 2.08); chassis.add(fireExt);
 
@@ -194,7 +208,6 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         cl.position.set(rx, 2.65, 2.04); chassis.add(cl);
       }
 
-      // Split 2-Piece Raked Ural Windshield + Center Mullion + Twin Wipers
       const wsR = [
         [[-cabHW + 0.08, 1.90, 2.18], [cabHW - 0.08, 1.90, 2.18]],
         [[-cabHW + 0.08, 2.54, 2.04], [cabHW - 0.08, 2.54, 2.04]]
@@ -210,7 +223,6 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         const sWin = new THREE.Mesh(new THREE.PlaneGeometry(0.96, 0.56), matCabGlass);
         sWin.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
         sWin.position.set(sx * (cabHW - 0.02), 2.22, 1.58); chassis.add(sWin);
-        // Tubular outrigger wing mirrors
         for (const my of [2.42, 1.98]) {
           const mArm = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.30, 6), matSteel);
           mArm.rotation.z = Math.PI / 2; mArm.position.set(sx * (cabHW + 0.14), my, 2.02); chassis.add(mArm);
@@ -219,7 +231,7 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         mHead.position.set(sx * (cabHW + 0.28), 2.20, 2.00); chassis.add(mHead);
       }
 
-      // 4. BEHIND-CAB SPARE TIRE CRADLE, FUEL TANKS, STOWAGE BOXES & TANDEM REAR FENDERS!
+      // 4. BEHIND-CAB SPARE TIRE CRADLE, FUEL TANKS, STOWAGE BOXES & TRUE TOP-ARC TANDEM REAR FENDERS!
       const spareCradle = new THREE.Mesh(new THREE.BoxGeometry(1.12, 1.10, 0.38), matArmorDk);
       spareCradle.position.set(0.0, 1.72, 0.52); chassis.add(spareCradle);
       const spare = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.34, 16), matTire);
@@ -227,18 +239,37 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
       const spareRim = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.26, 0.36, 12), matArmorDk);
       spareRim.rotation.x = Math.PI / 2; spareRim.position.set(0.0, 1.98, 0.52); chassis.add(spareRim);
 
+      // Tandem rear wheel Z coordinates from spec.wheels if present (default Ural-4320 tandem -1.55 and -2.75)
+      const rearWheels = (spec.wheels || []).filter((wItem) => wItem.z < 0.2);
+      const rAxle1Z = rearWheels.length >= 2 ? rearWheels[0].z : -1.55;
+      const rAxle2Z = rearWheels.length >= 2 ? rearWheels[rearWheels.length - 1].z : -2.75;
+      const rAxleY  = rearWheels.length > 0 && rearWheels[0].y !== undefined ? rearWheels[0].y : 0.62;
+      const rWheelR = rearWheels.length > 0 && rearWheels[0].radius ? rearWheels[0].radius : 0.62;
+      const rArchR  = rWheelR + 0.10;
+
       for (const sx of [-1, 1]) {
-        // Side diesel fuel tank + top-mounted tool/stowage box
         const ft = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.46, 1.12), matMatteBlk);
         ft.position.set(sx * 0.92, 0.98, 0.28); ft.castShadow = true; chassis.add(ft);
         const sBox = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.26, 0.92), matPaint);
         sBox.position.set(sx * 0.92, 1.36, -0.32); chassis.add(sBox);
-        // Curved rear tandem mudguard covering rear dual axles
-        const rFend = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.10, 2.86), matPaint);
-        rFend.position.set(sx * 0.96, 1.46, -2.02); rFend.castShadow = true; chassis.add(rFend);
-        const rMud = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.04), matMatteBlk);
-        rMud.position.set(sx * 0.96, 1.12, -3.44); chassis.add(rMud);
-        // Horizontal military taillights
+
+        // True top-arc curved tandem rear fenders over both rear axles (no reversed arch!)
+        const fnd1 = buildTopArcFender(sx * 0.96, rAxleY, rAxle1Z, rArchR, 0.045, 0.58, -0.95, 0.95, 16, matPaint);
+        chassis.add(fnd1);
+        const fnd2 = buildTopArcFender(sx * 0.96, rAxleY, rAxle2Z, rArchR, 0.045, 0.58, -0.95, 0.95, 16, matPaint);
+        chassis.add(fnd2);
+        const fndBridge = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.045, Math.abs(rAxle1Z - rAxle2Z)), matPaint);
+        fndBridge.position.set(sx * 0.96, rAxleY + rArchR + 0.022, (rAxle1Z + rAxle2Z) * 0.5);
+        fndBridge.castShadow = true;
+        chassis.add(fndBridge);
+
+        // Rear mudflap hanging cleanly at rear of second axle
+        const flapZ = rAxle2Z - rArchR * Math.sin(0.95);
+        const flapY = rAxleY + rArchR * Math.cos(0.95);
+        const rMud = new THREE.Mesh(new THREE.BoxGeometry(0.54, Math.max(0.28, flapY - 0.52), 0.035), matMatteBlk);
+        rMud.position.set(sx * 0.96, (flapY + 0.52) * 0.5, flapZ - 0.02);
+        chassis.add(rMud);
+
         const tMat = sx < 0 ? matTaillightL : matTaillightR;
         const tl = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.11, 0.05), tMat);
         tl.position.set(sx * 0.88, 1.06, -3.56); chassis.add(tl);
@@ -255,7 +286,6 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
       gradTurretPivot.position.set(0, 1.38, -2.05);
       chassis.add(gradTurretPivot);
 
-      // Detailed Turntable Pedestal + Armored Traverse/Elevation Gearbox Housing
       const pedestal = new THREE.Mesh(new THREE.CylinderGeometry(0.76, 0.88, 0.32, 16), matArmorDk);
       pedestal.position.y = 0.16; gradTurretPivot.add(pedestal);
       const gearHouse = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.46, 1.62), matPaint);
@@ -265,7 +295,6 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         cradle.position.set(sx, 0.72, -0.34); gradTurretPivot.add(cradle);
       }
 
-      // Rear-Left Gunner's Aiming Station (Handwheels + PG-1M Panoramic Sight Arm!)
       const aimArm = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 0.96), matSteel);
       aimArm.position.set(0.86, 0.46, -1.16); gradTurretPivot.add(aimArm);
       const handWheel = new THREE.Mesh(new THREE.TorusGeometry(0.14, 0.022, 6, 12), matMatteBlk);
@@ -275,7 +304,6 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
       gradPodPitch.position.set(0, 0.94, -0.34);
       gradTurretPivot.add(gradPodPitch);
 
-      // Ribbed Steel Rocket Pack Side Armour Plates & Clamping Frames (front & rear open for 40 tubes!)
       for (const sx of [-0.95, 0.95]) {
         const sPlate = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.80, 2.38), matPaint);
         sPlate.position.set(sx, 0.24, 0.46); sPlate.castShadow = true; gradPodPitch.add(sPlate);
@@ -287,7 +315,6 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
       const rackBase = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.10, 2.42), matArmorDk);
       rackBase.position.set(0, -0.18, 0.46); gradPodPitch.add(rackBase);
 
-      // 4 Rows x 10 Columns = 40 Authentic 122mm Launch Tubes w/ Dark Bore Rings!
       const tubeGeo = new THREE.CylinderGeometry(0.072, 0.072, 3.16, 8);
       tubeGeo.rotateX(Math.PI / 2);
       const boreGeo = new THREE.CircleGeometry(0.056, 8);
@@ -305,7 +332,6 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         }
       }
 
-      // Rear Backblast Flame Cone!
       gradFlashMesh = new THREE.Mesh(
         new THREE.ConeGeometry(1.05, 3.4, 9),
         new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.90 })

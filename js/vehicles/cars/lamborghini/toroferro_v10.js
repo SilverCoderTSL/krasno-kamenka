@@ -84,9 +84,9 @@ KK.VehicleBuilder.registerCar("toroferro_v10", function(ctx) {
 
   {
       // ======================================================================
-      // TOROFERRO TEMPESTA EVO V10 (1:1 LAMBORGHINI HURACÃƒN EVO) ââ‚¬” WATERTIGHT!
+      // TOROFERRO TEMPESTA EVO V10 (1:1 LAMBORGHINI HURACÁN EVO) — WATERTIGHT!
       // Length: 4,520 mm | Width: 1,933 mm | Height: 1,165 mm | WB: 2,620 mm
-      // Track: 1,650 mm (Ã‚±0.825 m) | Tires: 245/30R20 & 305/30R20 on Black Y-Spokes
+      // Track: 1,650 mm (±0.825 m) | Tires: 245/30R20 & 305/30R20 on Black Y-Spokes
       // ======================================================================
       plateText = "TMP-EVO"; roundHL = false; hlY = 0.62; hlZ = 2.02; hlSpread = 0.68;
 
@@ -177,7 +177,7 @@ KK.VehicleBuilder.registerCar("toroferro_v10", function(ctx) {
         1.82, 1.98, 2.14
       ];
 
-      // 1. SINGLE 360Ã‚° WATERTIGHT HURACÃƒN EVO WEDGE HULL!
+      // 1. SINGLE 360° WATERTIGHT HURACÁN EVO WEDGE HULL (front & rear corners swept cleanly with zero clipping!)
       {
         const vSteps = 12, nEnd = 16;
         const hullRings = [];
@@ -185,8 +185,16 @@ KK.VehicleBuilder.registerCar("toroferro_v10", function(ctx) {
           const yB = 0.145, yT = 0.505 - 0.012 * (tx * tx), ring = [];
           for (let j = 0; j <= vSteps; j++) {
             const v = j / vSteps;
-            if (v <= 0.84) { const u = v / 0.84; ring.push([tx * hSideX(2.14, u), yB + (yT - yB) * u, hFrontZ(tx, u)]); }
-            else { const u = (v - 0.84) / 0.16; const x0 = tx * (hFrontCornerX - 0.028), z0 = hFrontZ(tx, 1.0); ring.push([x0 * (1 - 0.05 * u), yT + 0.008 * Math.sin(u * Math.PI), z0 - 0.045 * u]); }
+            if (v <= 0.84) {
+              const u = v / 0.84;
+              const xM = hSideX(2.14, u);
+              const zCap = hFrontZ(tx, u) - 0.004;
+              ring.push([tx * xM, yB + (yT - yB) * u, Math.min(2.14, zCap)]);
+            } else {
+              const u = (v - 0.84) / 0.16;
+              const x0 = tx * (hFrontCornerX - 0.028), z0 = hFrontZ(tx, 1.0) - 0.004;
+              ring.push([x0 * (1 - 0.05 * u), yT + 0.008 * Math.sin(u * Math.PI), z0 - 0.045 * u]);
+            }
           }
           hullRings.push(ring);
         };
@@ -194,17 +202,43 @@ KK.VehicleBuilder.registerCar("toroferro_v10", function(ctx) {
           const yB = 0.195, yT = 0.845, ring = [];
           for (let j = 0; j <= vSteps; j++) {
             const v = j / vSteps;
-            if (v <= 0.84) { const u = v / 0.84; ring.push([tx * hSideX(-2.18, u), yB + (yT - yB) * u, hRearZ(tx, u)]); }
-            else { const u = (v - 0.84) / 0.16; const x0 = tx * (hRearCornerX - 0.028), z0 = hRearZ(tx, 1.0); ring.push([x0 * (1 - 0.04 * u), yT, z0 + 0.04 * u]); }
+            if (v <= 0.84) {
+              const u = v / 0.84;
+              const xM = hSideX(-2.18, u);
+              const zCap = hRearZ(tx, u) + 0.004;
+              ring.push([tx * xM, yB + (yT - yB) * u, Math.max(-2.18, zCap)]);
+            } else {
+              const u = (v - 0.84) / 0.16;
+              const x0 = tx * (hRearCornerX - 0.028), z0 = hRearZ(tx, 1.0) + 0.004;
+              ring.push([x0 * (1 - 0.04 * u), yT, z0 + 0.04 * u]);
+            }
           }
           hullRings.push(ring);
         };
         const pushSideCol = (sx, z) => {
           const hw = hHW(z), yb = hBotY(z), yt = hBeltY(z), inX = hTopInX(z), spanY = Math.max(0.08, yt - yb), ring = [];
+          const frontBlend = sstep(1.88, 2.14, z);
+          const rearBlend  = sstep(-1.90, -2.18, z);
           for (let j = 0; j <= vSteps; j++) {
             const v = j / vSteps;
-            if (v <= 0.84) { const u = v / 0.84; ring.push([sx * hSideX(z, u), yb + spanY * u, z]); }
-            else { const u = (v - 0.84) / 0.16; const edgeX = hw - 0.028; ring.push([sx * (edgeX + (inX - edgeX) * u), yt + 0.012 * Math.sin(u * Math.PI), z]); }
+            let px, py, pz = z;
+            if (v <= 0.84) {
+              const u = v / 0.84;
+              const xM = hSideX(z, u);
+              px = sx * xM;
+              py = yb + spanY * u;
+              if (frontBlend > 0) pz = pz * (1 - frontBlend) + Math.min(pz, hFrontZ(sx * (xM / hFrontCornerX), u) - 0.004) * frontBlend;
+              if (rearBlend > 0)  pz = pz * (1 - rearBlend)  + Math.max(pz, hRearZ(sx * (xM / hRearCornerX), u) + 0.004)  * rearBlend;
+            } else {
+              const u = (v - 0.84) / 0.16;
+              const edgeX = hw - 0.028;
+              const xM = edgeX + (inX - edgeX) * u;
+              px = sx * xM;
+              py = yt + 0.012 * Math.sin(u * Math.PI);
+              if (frontBlend > 0) pz = pz * (1 - frontBlend) + Math.min(pz, hFrontZ(sx * (xM / hFrontCornerX), 1.0) - 0.004) * frontBlend;
+              if (rearBlend > 0)  pz = pz * (1 - rearBlend)  + Math.max(pz, hRearZ(sx * (xM / hRearCornerX), 1.0) + 0.004)  * rearBlend;
+            }
+            ring.push([px, py, pz]);
           }
           hullRings.push(ring);
         };
@@ -216,31 +250,31 @@ KK.VehicleBuilder.registerCar("toroferro_v10", function(ctx) {
         chassis.add(this._buildSmoothLoft(hullRings, matPaint, true, 1.6, true));
       }
 
-      // 2. HURACÃƒN EVO FRONT BUMPER: Y-FIN SPLITTER & DOUBLE-Y HEADLIGHTS!
+      // 2. HURACÁN EVO FRONT BUMPER: Y-FIN SPLITTER & DOUBLE-Y HEADLIGHTS (UNCLIPPED & FLUSH!)
       {
         const mR = [];
         for (let j = 0; j <= 14; j++) {
           const tx = -0.92 + (1.84 * j) / 14;
-          mR.push([[tx * hFrontCornerX, 0.165, hFrontZ(tx, 0.06) + 0.008], [tx * hFrontCornerX, 0.375, hFrontZ(tx, 0.65) + 0.008]]);
+          mR.push([[tx * hFrontCornerX, 0.165, hFrontZ(tx, 0.06) + 0.006], [tx * hFrontCornerX, 0.375, hFrontZ(tx, 0.65) + 0.006]]);
         }
         chassis.add(this._buildSmoothLoft(mR, matGlossBlack, false, 1.0, false));
         const spR = [];
         for (let j = 0; j <= 14; j++) {
-          const tx = -0.96 + (1.92 * j) / 14;
-          const xW = tx * hFrontCornerX, zF = hFrontZ(tx, 0.02) + 0.022;
+          const tx = -0.94 + (1.88 * j) / 14;
+          const xW = tx * hFrontCornerX, zF = hFrontZ(tx, 0.02) + 0.016;
           spR.push([[xW, 0.165, zF - 0.22], [xW, 0.165, zF], [xW, 0.138, zF + 0.008], [xW, 0.138, zF - 0.22]]);
         }
         chassis.add(this._buildSmoothLoft(spR, matGlossBlack, true, 1.0, true));
 
         const ctrBridge = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.036, 0.055), matPaint);
-        ctrBridge.position.set(0, 0.265, 2.255); chassis.add(ctrBridge);
+        ctrBridge.position.set(0, 0.265, hFrontZ(0, 0.35) + 0.012); chassis.add(ctrBridge);
         for (const sx of [-1, 1]) {
           const yLeg1 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.036, 0.055), matPaint);
-          yLeg1.position.set(sx * 0.43, 0.225, 2.225); yLeg1.rotation.set(0, sx * 0.28, sx * -0.34); chassis.add(yLeg1);
-          const yLeg2 = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.036, 0.055), matPaint);
-          yLeg2.position.set(sx * 0.64, 0.205, 2.165); yLeg2.rotation.set(0, sx * 0.36, sx * 0.12); chassis.add(yLeg2);
+          yLeg1.position.set(sx * 0.42, 0.225, hFrontZ(sx * 0.52, 0.25) + 0.008); yLeg1.rotation.set(0, sx * 0.28, sx * -0.34); chassis.add(yLeg1);
+          const yLeg2 = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.036, 0.055), matPaint);
+          yLeg2.position.set(sx * 0.61, 0.205, hFrontZ(sx * 0.76, 0.20) + 0.008); yLeg2.rotation.set(0, sx * 0.36, sx * 0.12); chassis.add(yLeg2);
           const yArmUp = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.185, 0.055), matPaint);
-          yArmUp.position.set(sx * 0.69, 0.285, 2.155); yArmUp.rotation.set(0, sx * 0.34, sx * 0.24); chassis.add(yArmUp);
+          yArmUp.position.set(sx * 0.65, 0.285, hFrontZ(sx * 0.80, 0.35) + 0.008); yArmUp.rotation.set(0, sx * 0.34, sx * 0.24); chassis.add(yArmUp);
 
           const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
           const hlZ = [1.56, 1.72, 1.88, 2.02, 2.10];
@@ -256,7 +290,6 @@ KK.VehicleBuilder.registerCar("toroferro_v10", function(ctx) {
           chassis.add(this._buildSmoothLoft(hlBowl, matSmokedHL, sx < 0, 1.0, false));
           chassis.add(this._buildSmoothLoft(hlGlass, matHeadGlass, sx < 0, 1.0, false));
 
-          // Compute exact lens-cavity center xMid & yMid at each Z so bulbs & double-Y DRLs sit 100% INSIDE the smoked lens!
           for (const zC of [1.96, 1.80]) {
             const uC = clamp01((zC - 1.56) / (2.10 - 1.56));
             const wFC = Math.max(0.08, Math.sin(Math.pow(uC, 0.72) * Math.PI * 0.92));
@@ -274,7 +307,7 @@ KK.VehicleBuilder.registerCar("toroferro_v10", function(ctx) {
         }
       }
 
-      // 3. OPENING CLAMSHELL HURACÃƒN FRUNK ON `hoodPivot`
+      // 3. OPENING CLAMSHELL HURACÁN FRUNK ON `hoodPivot`
       hoodPivot.position.set(0, 0.725, 1.00);
       hoodPivot.rotation.x = 0;
       {
@@ -400,11 +433,11 @@ KK.VehicleBuilder.registerCar("toroferro_v10", function(ctx) {
           chassis.add(this._buildSmoothLoft(bPil, matInteriorDk, sx < 0, 1.0, false));
 
           const loScoop = new THREE.Mesh(new THREE.BoxGeometry(0.085, 0.165, 0.44), matGlossBlack);
-          loScoop.position.set(sx * 0.905, 0.305, -0.72); loScoop.rotation.y = sx * 0.14; chassis.add(loScoop);
+          loScoop.position.set(sx * (hHW(-0.72) - 0.045), 0.305, -0.72); loScoop.rotation.y = sx * 0.14; chassis.add(loScoop);
           const upScoop = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.085, 0.38), matGlossBlack);
-          upScoop.position.set(sx * 0.775, 0.885, -1.02); upScoop.rotation.x = 0.18; chassis.add(upScoop);
+          upScoop.position.set(sx * (hHW(-1.02) - 0.085), 0.885, -1.02); upScoop.rotation.x = 0.18; chassis.add(upScoop);
           const sideSkirt = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.045, 1.80), matGlossCarbon);
-          sideSkirt.position.set(sx * 0.915, 0.155, 0.02); chassis.add(sideSkirt);
+          sideSkirt.position.set(sx * (hHW(0.02) - 0.025), 0.155, 0.02); chassis.add(sideSkirt);
 
           const mSt = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.032, 0.06), matPaint);
           mSt.position.set(sx * 0.81, 0.76, 0.54); mSt.rotation.z = sx * 0.38; chassis.add(mSt);
@@ -420,7 +453,7 @@ KK.VehicleBuilder.registerCar("toroferro_v10", function(ctx) {
       const rearBh = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.58, 0.08), matInteriorDk); rearBh.position.set(0, 0.52, -0.78); chassis.add(rearBh);
       const underTray = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.06, 4.10), matGlossCarbon); underTray.position.set(0, 0.15, 0.0); chassis.add(underTray);
 
-      // 5. HURACÃƒN EVO/STO REAR: SWAN-NECK CARBON WING, Y-LED TAILLIGHTS, HEX MESH & 4-FIN DIFFUSER!
+      // 5. HURACÁN EVO/STO REAR: SWAN-NECK CARBON WING, Y-LED TAILLIGHTS, HEX MESH & 4-FIN DIFFUSER!
       {
         const rBand = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.095, 0.025), matRearScript);
         rBand.rotation.y = Math.PI; rBand.position.set(0, 0.755, -2.238); chassis.add(rBand);

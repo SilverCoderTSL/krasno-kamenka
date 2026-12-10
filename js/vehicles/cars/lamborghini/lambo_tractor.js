@@ -84,15 +84,35 @@ KK.VehicleBuilder.registerCar("lambo_tractor", function(ctx) {
 
   {
       // ======================================================================
-      // LAMBORGHINI R8.270 DCR TRACTOR — 1:1 ACCURATE ITALIAN REDESIGN!
-      // Sculpted Tapered Silver-Metallic Hood, 4-Light Upper Grille Row + 2 Lower
-      // Work Lamps, 5 Angled Side Cooling Gills, Front Ballast Weight & Hitch,
-      // Curved Black Front Fenders & Swept Silver/Black Rear Arch Fenders w/
-      // Integrated Taillight Pods, Panoramic 4-Pillar Glass Cab, Contoured Roof
-      // w/ Work Lights & Amber Beacons, A-Pillar Curved Exhaust Stack, 4-Step
-      // Entry Ladder, Side Fuel Tank & Detailed Rear 3-Point Hydraulic Hitch!
+      // LAMBORGHINI R8.270 DCR TRACTOR — 1:1 ACCURATE ITALIAN OVERHAUL!
+      // Cohesive curved bonnet + solid end-caps + zero hoodPivot clipping,
+      // closed cab walls/floor/rear bulkhead, larger front tires with true
+      // concentric top-arc front & rear fenders, properly oriented taillights,
+      // work lights & beacons, and solid rear 3-point hitch!
       // ======================================================================
       plateText = "TORO-R8"; roundHL = false; hlY = 1.62; hlZ = 2.48; hlSpread = 0.42;
+
+      // Enlarge front tires if spec.wheels is defined (tractor front ag-tires ~0.72m radius)
+      const fWheel = (spec.wheels && spec.wheels.length > 0) ? spec.wheels[0] : null;
+      const rWheel = (spec.wheels && spec.wheels.length > 0) ? spec.wheels[spec.wheels.length - 1] : null;
+      if (fWheel) {
+        const targetFrontRad = Math.max(fWheel.radius || 0.56, 0.72);
+        fWheel.radius = targetFrontRad;
+        if (fWheel.width) fWheel.width = Math.max(fWheel.width, 0.48);
+        if (spec.wheels.length >= 2 && spec.wheels[1].z === fWheel.z) {
+          spec.wheels[1].radius = targetFrontRad;
+          if (spec.wheels[1].width) spec.wheels[1].width = Math.max(spec.wheels[1].width, 0.48);
+        }
+      }
+      const fWz  = fWheel ? fWheel.z : 1.56;
+      const fWy  = fWheel ? (fWheel.y !== undefined ? fWheel.y : fWheel.radius) : 0.72;
+      const fRad = fWheel ? (fWheel.radius || 0.72) : 0.72;
+      const fWx  = fWheel ? Math.abs(fWheel.x || 1.12) : 1.12;
+
+      const rWz  = rWheel ? rWheel.z : -1.32;
+      const rWy  = rWheel ? (rWheel.y !== undefined ? rWheel.y : rWheel.radius) : 0.98;
+      const rRad = rWheel ? (rWheel.radius || 0.98) : 0.98;
+      const rWx  = rWheel ? Math.abs(rWheel.x || 1.24) : 1.24;
 
       matPaint.roughness = 0.20;
       matPaint.metalness = 0.34;
@@ -109,7 +129,6 @@ KK.VehicleBuilder.registerCar("lambo_tractor", function(ctx) {
         transparent: true, opacity: 0.38, depthWrite: false, side: THREE.DoubleSide
       });
 
-      // Procedural Rear "50" Speed-Limit Disc & "R8.270" Side Badge
       const spCv = document.createElement("canvas");
       spCv.width = 128; spCv.height = 128;
       const spCtx = spCv.getContext("2d");
@@ -128,98 +147,144 @@ KK.VehicleBuilder.registerCar("lambo_tractor", function(ctx) {
         matBlackCab, matMatteBlk, matSteel, matBrightAlu, matInteriorDk
       ];
 
-      // 1. HEAVY CAST-IRON LOWER TRACTOR CHASSIS SPINE, FRONT BALLAST WEIGHT & FRONT HITCH!
+      const clamp01 = (x) => Math.max(0, Math.min(1, x));
+      const bonnetProfile = (z) => {
+        const u = clamp01((z + 0.05) / 2.53);
+        const hw = 0.64 - 0.13 * Math.pow(u, 1.35);
+        const yBot = 1.04 + 0.06 * u;
+        const yTop = 2.14 - 0.30 * Math.pow(u, 1.35);
+        return { u, hw, yBot, yTop };
+      };
+      const bonnetPoint = (z, ang) => {
+        const { hw, yBot, yTop } = bonnetProfile(z);
+        const cx = Math.cos(ang);
+        const sy = Math.sin(ang);
+        const px = cx * hw * (0.94 + 0.06 * sy);
+        const py = yBot + (yTop - yBot) * Math.pow(sy, 0.62);
+        return [px, py, z];
+      };
+
+      // Helper: build a true concentric curved fender arch over the TOP of a tire (theta from +Y=0 forward/backward)
+      const buildTireFender = (cx, cy, cz, innerR, thickness, width, thetaStart, thetaEnd, segs, mat) => {
+        const rings = [];
+        const outerR = innerR + thickness;
+        for (let i = 0; i <= segs; i++) {
+          const t = i / segs;
+          const th = thetaStart + (thetaEnd - thetaStart) * t; // 0 = top (+Y), + = forward (+Z), - = rear (-Z)
+          const sy = Math.cos(th);
+          const sz = Math.sin(th);
+          const yIn = cy + innerR * sy, zIn = cz + innerR * sz;
+          const yOut = cy + outerR * sy, zOut = cz + outerR * sz;
+          const xL = cx - width * 0.5, xR = cx + width * 0.5;
+          rings.push([
+            [xL, yIn,  zIn],
+            [xL, yOut, zOut],
+            [xR, yOut, zOut],
+            [xR, yIn,  zIn],
+            [xL, yIn,  zIn]
+          ]);
+        }
+        return this._buildSmoothLoft(rings, mat, false, 1.0, true);
+      };
+
+      // 1. HEAVY CAST-IRON LOWER TRACTOR CHASSIS SPINE, FRONT BALLAST WEIGHT & FRONT HITCH
       const spine = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.56, 4.10), matSteel);
       spine.position.set(0, 0.96, 0.28); spine.castShadow = true; chassis.add(spine);
 
-      // Front cast-iron ballast weight block + twin lower front 3-point hitch arms
       const fWeight = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.52, 0.48), matSteel);
       fWeight.position.set(0, 0.98, 2.54); fWeight.castShadow = true; chassis.add(fWeight);
       for (const sx of [-0.42, 0.42]) {
         const fArm = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.12, 0.56), matBlackCab);
-        fArm.position.set(sx, 0.78, 2.74); fArm.rotation.x = -0.18; chassis.add(fArm);
+        fArm.position.set(sx, 0.78, 2.74); fArm.rotation.x = 0.18; chassis.add(fArm);
       }
 
-      // 2. SCULPTED TAPERED SILVER-METALLIC ITALIAN BONNET (z = -0.05 .. +2.48)!
+      // 2. SCULPTED TAPERED SILVER-METALLIC BONNET + HOOD PIVOT LID + CLOSED UNDERSIDE
       {
-        const nU = 10;
-        const hoodRings = [];
+        const nU = 12;
         const zList = [-0.05, 0.35, 0.85, 1.35, 1.85, 2.25, 2.48];
-        for (let zi = 0; zi < zList.length; zi++) {
-          const z = zList[zi];
-          const u = (z + 0.05) / 2.53; // 0 at cab, 1 at nose tip
-          const hw = 0.64 - 0.13 * Math.pow(u, 1.35);
-          const yBot = 1.04 + 0.06 * u;
-          const yTop = 2.14 - 0.30 * Math.pow(u, 1.35);
+        const hoodRings = zList.map((z) => {
           const ring = [];
           for (let j = 0; j <= nU; j++) {
-            const ang = Math.PI * (j / nU); // 0 (+X side) -> PI/2 (crown) -> PI (-X side)
-            const cx = Math.cos(ang);
-            const sy = Math.sin(ang);
-            const px = cx * hw * (0.94 + 0.06 * Math.sin(ang));
-            const py = yBot + (yTop - yBot) * Math.pow(sy, 0.62);
-            ring.push([px, py, z]);
+            ring.push(bonnetPoint(z, Math.PI * (j / nU)));
           }
-          hoodRings.push(ring);
-        }
+          return ring;
+        });
         chassis.add(this._buildSmoothLoft(hoodRings, matPaint, true, 1.2, true));
+        const hoodUnder = hoodRings.map((r) => r.map((p) => [p[0] * 0.97, Math.max(1.02, p[1] - 0.03), p[2]]));
+        chassis.add(this._buildSmoothLoft(hoodUnder, matInteriorDk, false, 1.0, false));
 
-        // Front Nose Grille Faceplate + 4 Iconic Upper Rectangular Headlights + Vertical Grille Slats + 2 Lower Work Lamps!
-        const grBg = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.68, 0.06), matBlackCab);
-        grBg.position.set(0, 1.44, 2.46); grBg.rotation.x = -0.14; chassis.add(grBg);
-        // 4 iconic upper-row rectangular headlights across top of grille (exact R8.270 signature!)
+        const hPivotY = bonnetProfile(-0.05).yTop + 0.008;
+        hoodPivot.position.set(0, hPivotY, -0.05);
+        hoodPivot.rotation.x = 0;
+        const pivotRings = zList.map((z) => {
+          const lz = z + 0.05;
+          const ring = [];
+          for (let j = 2; j <= nU - 2; j++) {
+            const pt = bonnetPoint(z, Math.PI * (j / nU));
+            ring.push([pt[0] * 0.99, pt[1] - hPivotY + 0.004, lz]);
+          }
+          return ring;
+        });
+        hoodPivot.add(this._buildSmoothLoft(pivotRings, matPaint, true, 1.0, true));
+
+        // Front Nose Grille Faceplate + 4 Upper Headlights + Vertical Slats + 2 Lower Work Lamps
+        const grBg = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.64, 0.06), matBlackCab);
+        grBg.position.set(0, 1.44, 2.46); grBg.rotation.x = 0.12; chassis.add(grBg);
         for (let hi = 0; hi < 4; hi++) {
           const hx = -0.27 + hi * 0.18;
           const hMat = hi < 2 ? matHeadlightR : matHeadlightL;
           const hl = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.095, 0.04), hMat);
-          hl.position.set(hx, 1.67, 2.46); hl.rotation.x = -0.14; chassis.add(hl);
+          hl.position.set(hx, 1.67, 2.47); hl.rotation.x = 0.12; chassis.add(hl);
         }
-        // Vertical silver-grey radiator grille slats
         for (let si = -5; si <= 5; si++) {
           const slat = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.36, 0.03), matPaint);
-          slat.position.set(si * 0.072, 1.44, 2.49); slat.rotation.x = -0.14; chassis.add(slat);
+          slat.position.set(si * 0.072, 1.44, 2.495); slat.rotation.x = 0.12; chassis.add(slat);
         }
-        // Twin lower recessed rectangular bumper work lights
         for (const sx of [-0.26, 0.26]) {
           const loL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.085, 0.04), matWorkLight);
-          loL.position.set(sx, 1.18, 2.50); loL.rotation.x = -0.14; chassis.add(loL);
+          loL.position.set(sx, 1.18, 2.50); loL.rotation.x = 0.12; chassis.add(loL);
         }
 
-        // 5 Iconic Angled Black Side Cooling Gills along both hood flanks!
+        // 5 Angled Black Side Cooling Gills along both hood flanks
         for (const sx of [-1, 1]) {
-          const gPanel = new THREE.Mesh(new THREE.BoxGeometry(0.04, 0.42, 1.38), matBlackCab);
-          gPanel.position.set(sx * 0.59, 1.54, 1.02); gPanel.rotation.y = sx * -0.05; chassis.add(gPanel);
           for (let gi = 0; gi < 5; gi++) {
             const gz = 0.50 + gi * 0.26;
-            const gill = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.34, 0.065), matPaint);
-            gill.position.set(sx * 0.595, 1.54, gz); gill.rotation.x = 0.34; chassis.add(gill);
+            const gPt = bonnetPoint(gz, sx > 0 ? 0.35 : Math.PI - 0.35);
+            const gill = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.32, 0.065), matBlackCab);
+            gill.position.set(gPt[0] + sx * 0.012, gPt[1] - 0.05, gz);
+            gill.rotation.x = 0.34;
+            chassis.add(gill);
           }
         }
       }
 
-      // 3. PANORAMIC 4-PILLAR GLASS CAB, CONTOURED ROOF, WORK LIGHTS, AMBER BEACONS & A-PILLAR EXHAUST!
+      // 3. PANORAMIC 4-PILLAR GLASS CAB, ENCLOSED WALLS, CONTOURED ROOF, WORK LIGHTS, BEACONS & EXHAUST
       const cabFloor = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.16, 1.88), matBlackCab);
       cabFloor.position.set(0, 1.52, -0.96); chassis.add(cabFloor);
 
-      // Sleek overhanging silver-and-black contoured tractor roof canopy
+      const cabRearBulkhead = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.62, 0.10), matInteriorDk);
+      cabRearBulkhead.position.set(0, 1.86, -1.86); chassis.add(cabRearBulkhead);
+      for (const sx of [-1, 1]) {
+        const cabLowerSide = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.56, 1.82), matInteriorDk);
+        cabLowerSide.position.set(sx * 0.84, 1.84, -0.96); chassis.add(cabLowerSide);
+      }
+
       const roofLower = new THREE.Mesh(new THREE.BoxGeometry(1.94, 0.12, 2.06), matBlackCab);
       roofLower.position.set(0, 3.12, -0.96); roofLower.castShadow = true; chassis.add(roofLower);
       const roofUpper = new THREE.Mesh(new THREE.BoxGeometry(1.86, 0.12, 1.98), matPaint);
       roofUpper.position.set(0, 3.23, -0.96); roofUpper.castShadow = true; chassis.add(roofUpper);
 
-      // Front & Rear Recessed Roof Work Lights + Twin Amber Rotating Beacons on Stalks!
       for (const sx of [-0.62, 0.62]) {
         const fWl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.06), matWorkLight);
         fWl.position.set(sx, 3.14, 0.08); chassis.add(fWl);
         const rWl = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.08, 0.06), matWorkLight);
         rWl.position.set(sx, 3.14, -2.00); chassis.add(rWl);
         const bStalk = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.020, 0.24, 8), matBlackCab);
-        bStalk.position.set(sx * 1.48, 3.28, -0.22); chassis.add(bStalk);
+        bStalk.position.set(sx * 0.78, 3.38, -1.78); chassis.add(bStalk);
         const bDome = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.074, 0.16, 12), matAmberBcn);
-        bDome.position.set(sx * 1.48, 3.46, -0.22); chassis.add(bDome);
+        bDome.position.set(sx * 0.78, 3.56, -1.78); chassis.add(bDome);
       }
 
-      // 4 Slim Gloss-Black Structural Pillars + Panoramic Wrap Glass!
       for (const [cx, cz] of [[-0.84, -0.06], [0.84, -0.06], [-0.84, -1.86], [0.84, -1.86]]) {
         const post = new THREE.Mesh(new THREE.BoxGeometry(0.095, 1.56, 0.095), matBlackCab);
         post.position.set(cx, 2.34, cz); post.castShadow = true; chassis.add(post);
@@ -232,59 +297,60 @@ KK.VehicleBuilder.registerCar("lambo_tractor", function(ctx) {
         const sGlass = new THREE.Mesh(new THREE.PlaneGeometry(1.74, 1.48), matCabGlass);
         sGlass.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
         sGlass.position.set(sx * 0.85, 2.34, -0.96); chassis.add(sGlass);
-        // Tubular outrigger tractor mirrors
         const mArm = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.014, 0.36, 6), matBlackCab);
         mArm.rotation.z = Math.PI / 2; mArm.position.set(sx * 1.02, 2.94, -0.08); chassis.add(mArm);
         const mHead = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.30, 0.06), matBlackCab);
         mHead.position.set(sx * 1.18, 2.94, -0.08); chassis.add(mHead);
       }
 
-      // Iconic Right-Side (-X) Vertical Matte-Black Exhaust Stack hugging A-Pillar w/ Angled Rain Tip!
       const exhPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.095, 1.72, 12), matMatteBlk);
       exhPipe.position.set(-0.98, 2.48, 0.08); exhPipe.castShadow = true; chassis.add(exhPipe);
       const exhTip = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.085, 0.26, 10), matMatteBlk);
-      exhTip.position.set(-1.04, 3.38, 0.08); exhTip.rotation.z = 0.42; chassis.add(exhTip);
+      exhTip.position.set(-1.02, 3.38, 0.08); exhTip.rotation.z = -0.35; chassis.add(exhTip);
 
-      // Left-Side (+X) 4-Step Angled Aluminum Cab Entry Ladder + Molded Black Diesel Fuel Tank!
       const fTank = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.68, 0.72), matMatteBlk);
       fTank.position.set(0.84, 1.18, 0.14); fTank.castShadow = true; chassis.add(fTank);
       for (const lz of [-0.14, -0.54]) {
         const sRail = new THREE.Mesh(new THREE.BoxGeometry(0.04, 1.05, 0.05), matBlackCab);
-        sRail.position.set(0.96, 1.08, lz); sRail.rotation.z = 0.22; chassis.add(sRail);
+        sRail.position.set(0.96, 1.08, lz); sRail.rotation.z = -0.22; chassis.add(sRail);
       }
       for (let si = 0; si < 4; si++) {
         const rung = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.026, 0.42), matBrightAlu);
         rung.position.set(1.06 - si * 0.06, 0.66 + si * 0.24, -0.34); chassis.add(rung);
       }
 
-      // 4. CURVED FRONT FENDERS, SWEPT SILVER/BLACK REAR ARCH FENDERS w/ TAILLIGHT PODS & 3-POINT REAR HITCH!
-      const fWz = (spec.wheels && spec.wheels.length > 0) ? spec.wheels[0].z : 1.56;
-      const rWz = (spec.wheels && spec.wheels.length > 0) ? spec.wheels[spec.wheels.length - 1].z : -1.32;
+      // 4. TRUE TOP-ARC CURVED FRONT & REAR FENDERS (CONCENTRIC WITH WHEELS, ZERO SIDEWAYS TILT!)
       for (const sx of [-1, 1]) {
-        // Curved black front mudguard over front tire
-        const fGuard = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.84, 0.56, 14, 1, true, -0.75, 1.50), matMatteBlk);
-        fGuard.rotation.z = Math.PI / 2;
-        fGuard.position.set(sx * 1.14, 0.78, fWz); chassis.add(fGuard);
+        // Front mudguard hugging top of enlarged front tire (theta -0.82 to +0.82 rad around +Y crown)
+        const fInnerR = fRad + 0.09;
+        const fGuard = buildTireFender(sx * fWx, fWy, fWz, fInnerR, 0.032, 0.56, -0.82, 0.82, 16, matMatteBlk);
+        chassis.add(fGuard);
+        // Front fender mounting bracket arm to axle hub
+        const fBracket = new THREE.Mesh(new THREE.BoxGeometry(0.05, fInnerR * 0.85, 0.06), matSteel);
+        fBracket.position.set(sx * (fWx - 0.22), fWy + fInnerR * 0.42, fWz);
+        chassis.add(fBracket);
 
-        // Iconic Swept Silver-and-Black Curved Rear Arch Fender wrapping over massive rear tire!
-        const rArchSilver = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 1.18, 0.62, 18, 1, true, -0.95, 1.85), matPaint);
-        rArchSilver.rotation.z = Math.PI / 2;
-        rArchSilver.position.set(sx * 1.24, 1.02, rWz); rArchSilver.castShadow = true; chassis.add(rArchSilver);
-        const rArchTrim = new THREE.Mesh(new THREE.CylinderGeometry(1.195, 1.195, 0.14, 18, 1, true, -0.95, 1.85), matBlackCab);
-        rArchTrim.rotation.z = Math.PI / 2;
-        rArchTrim.position.set(sx * 1.50, 1.02, rWz); chassis.add(rArchTrim);
+        // Swept Silver-and-Black Rear Arch Fender wrapping cleanly over top of rear tire (-1.05 to +0.95 rad)
+        const rInnerR = rRad + 0.14;
+        const rArchSilver = buildTireFender(sx * rWx, rWy, rWz, rInnerR, 0.042, 0.62, -1.08, 0.95, 20, matPaint);
+        chassis.add(rArchSilver);
+        const rArchTrim = buildTireFender(sx * (rWx + 0.28), rWy, rWz, rInnerR - 0.01, 0.048, 0.14, -1.08, 0.95, 20, matBlackCab);
+        chassis.add(rArchTrim);
 
-        // Integrated Oval Rear Taillight/Turn Pod on Rear Fender Tip (exact image_265acd.jpg!)
+        // Integrated Rear Taillight/Turn Pod mounted cleanly on the rear tip of the swept rear fender!
         const tMat = sx < 0 ? matTaillightL : matTaillightR;
+        const tipAngle = -1.05;
+        const podR = rInnerR + 0.04;
+        const podY = rWy + podR * Math.cos(tipAngle);
+        const podZ = rWz + podR * Math.sin(tipAngle);
         const tlPod = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.13, 0.10), matBlackCab);
-        tlPod.position.set(sx * 1.24, 1.98, rWz - 0.88); chassis.add(tlPod);
+        tlPod.position.set(sx * rWx, podY, podZ); chassis.add(tlPod);
         const tlRed = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.04), tMat);
-        tlRed.position.set(sx * 1.29, 1.98, rWz - 0.93); chassis.add(tlRed);
+        tlRed.position.set(sx * (rWx + 0.05), podY, podZ - 0.055); chassis.add(tlRed);
         const tlAmb = new THREE.Mesh(new THREE.BoxGeometry(0.09, 0.08, 0.04), matAmberBcn);
-        tlAmb.position.set(sx * 1.18, 1.98, rWz - 0.93); chassis.add(tlAmb);
+        tlAmb.position.set(sx * (rWx - 0.06), podY, podZ - 0.055); chassis.add(tlAmb);
       }
 
-      // Rear Cab Fascia + "50" Speed Disc + Heavy 3-Point Hydraulic Rear Hitch Assembly!
       const rFascia = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.56, 0.12), matBlackCab);
       rFascia.position.set(0, 1.72, -1.94); chassis.add(rFascia);
       const spDisc = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.26), matSpeed50);
@@ -292,7 +358,6 @@ KK.VehicleBuilder.registerCar("lambo_tractor", function(ctx) {
 
       const hitchBlock = new THREE.Mesh(new THREE.BoxGeometry(0.88, 0.84, 0.44), matSteel);
       hitchBlock.position.set(0, 1.04, -2.06); hitchBlock.castShadow = true; chassis.add(hitchBlock);
-      // Central top-link turnbuckle + twin lower hydraulic draft arms + lift cylinders
       const topLink = new THREE.Mesh(new THREE.CylinderGeometry(0.042, 0.042, 0.58, 8), matBrightAlu);
       topLink.rotation.x = Math.PI / 2 - 0.24; topLink.position.set(0, 1.38, -2.36); chassis.add(topLink);
       for (const sx of [-0.36, 0.36]) {
@@ -302,9 +367,6 @@ KK.VehicleBuilder.registerCar("lambo_tractor", function(ctx) {
         hCyl.position.set(sx, 1.12, -2.30); chassis.add(hCyl);
       }
 
-      hoodPivot.position.set(0, 2.14, -0.05);
-      const hPanel = new THREE.Mesh(new THREE.BoxGeometry(1.06, 0.06, 2.18), matPaint);
-      hPanel.position.set(0, 0.02, 1.08); hoodPivot.add(hPanel);
       cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, false) : null;
   }
 

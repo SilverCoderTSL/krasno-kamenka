@@ -86,7 +86,7 @@ KK.VehicleBuilder.registerCar("toroferro_v12", function(ctx) {
       // ======================================================================
       // TOROFERRO APOCALISSE V12 SVJ (1:1 LAMBORGHINI AVENTADOR SVJ!)
       // Length: 4,943 mm | Width: 2,098 mm | Height: 1,136 mm | WB: 2,700 mm
-      // Track: 1,770 mm (Ã‚±0.885 m) | Tires: 255/30ZR20 & 355/25ZR21 on Black Y-Spokes
+      // Track: 1,770 mm (±0.885 m) | Tires: 255/30ZR20 & 355/25ZR21 on Black Y-Spokes
       // ======================================================================
       plateText = "SVJ-V12"; roundHL = false; hlY = 0.62; hlZ = 2.18; hlSpread = 0.74;
 
@@ -177,7 +177,7 @@ KK.VehicleBuilder.registerCar("toroferro_v12", function(ctx) {
         1.92, 2.12, 2.26, 2.38
       ];
 
-      // 1. SINGLE 360Ã‚° WATERTIGHT ULTRA-WIDE AVENTADOR SVJ STEALTH HULL!
+      // 1. SINGLE 360° WATERTIGHT ULTRA-WIDE AVENTADOR SVJ STEALTH HULL (swept cleanly with zero clipping!)
       {
         const vSteps = 12, nEnd = 16;
         const hullRings = [];
@@ -185,8 +185,16 @@ KK.VehicleBuilder.registerCar("toroferro_v12", function(ctx) {
           const yB = 0.135, yT = 0.488 - 0.012 * (tx * tx), ring = [];
           for (let j = 0; j <= vSteps; j++) {
             const v = j / vSteps;
-            if (v <= 0.84) { const u = v / 0.84; ring.push([tx * aSideX(2.38, u), yB + (yT - yB) * u, aFrontZ(tx, u)]); }
-            else { const u = (v - 0.84) / 0.16; const x0 = tx * (aFrontCornerX - 0.032), z0 = aFrontZ(tx, 1.0); ring.push([x0 * (1 - 0.05 * u), yT + 0.008 * Math.sin(u * Math.PI), z0 - 0.048 * u]); }
+            if (v <= 0.84) {
+              const u = v / 0.84;
+              const xM = aSideX(2.38, u);
+              const zCap = aFrontZ(tx, u) - 0.004;
+              ring.push([tx * xM, yB + (yT - yB) * u, Math.min(2.38, zCap)]);
+            } else {
+              const u = (v - 0.84) / 0.16;
+              const x0 = tx * (aFrontCornerX - 0.032), z0 = aFrontZ(tx, 1.0) - 0.004;
+              ring.push([x0 * (1 - 0.05 * u), yT + 0.008 * Math.sin(u * Math.PI), z0 - 0.048 * u]);
+            }
           }
           hullRings.push(ring);
         };
@@ -194,17 +202,43 @@ KK.VehicleBuilder.registerCar("toroferro_v12", function(ctx) {
           const yB = 0.190, yT = 0.838, ring = [];
           for (let j = 0; j <= vSteps; j++) {
             const v = j / vSteps;
-            if (v <= 0.84) { const u = v / 0.84; ring.push([tx * aSideX(-2.40, u), yB + (yT - yB) * u, aRearZ(tx, u)]); }
-            else { const u = (v - 0.84) / 0.16; const x0 = tx * (aRearCornerX - 0.032), z0 = aRearZ(tx, 1.0); ring.push([x0 * (1 - 0.04 * u), yT, z0 + 0.042 * u]); }
+            if (v <= 0.84) {
+              const u = v / 0.84;
+              const xM = aSideX(-2.40, u);
+              const zCap = aRearZ(tx, u) + 0.004;
+              ring.push([tx * xM, yB + (yT - yB) * u, Math.max(-2.40, zCap)]);
+            } else {
+              const u = (v - 0.84) / 0.16;
+              const x0 = tx * (aRearCornerX - 0.032), z0 = aRearZ(tx, 1.0) + 0.004;
+              ring.push([x0 * (1 - 0.04 * u), yT, z0 + 0.042 * u]);
+            }
           }
           hullRings.push(ring);
         };
         const pushSideCol = (sx, z) => {
           const hw = aHW(z), yb = aBotY(z), yt = aBeltY(z), inX = aTopInX(z), spanY = Math.max(0.08, yt - yb), ring = [];
+          const frontBlend = sstep(2.05, 2.38, z);
+          const rearBlend  = sstep(-2.08, -2.40, z);
           for (let j = 0; j <= vSteps; j++) {
             const v = j / vSteps;
-            if (v <= 0.84) { const u = v / 0.84; ring.push([sx * aSideX(z, u), yb + spanY * u, z]); }
-            else { const u = (v - 0.84) / 0.16; const edgeX = hw - 0.032; ring.push([sx * (edgeX + (inX - edgeX) * u), yt + 0.012 * Math.sin(u * Math.PI), z]); }
+            let px, py, pz = z;
+            if (v <= 0.84) {
+              const u = v / 0.84;
+              const xM = aSideX(z, u);
+              px = sx * xM;
+              py = yb + spanY * u;
+              if (frontBlend > 0) pz = pz * (1 - frontBlend) + Math.min(pz, aFrontZ(sx * (xM / aFrontCornerX), u) - 0.004) * frontBlend;
+              if (rearBlend > 0)  pz = pz * (1 - rearBlend)  + Math.max(pz, aRearZ(sx * (xM / aRearCornerX), u) + 0.004)  * rearBlend;
+            } else {
+              const u = (v - 0.84) / 0.16;
+              const edgeX = hw - 0.032;
+              const xM = edgeX + (inX - edgeX) * u;
+              px = sx * xM;
+              py = yt + 0.012 * Math.sin(u * Math.PI);
+              if (frontBlend > 0) pz = pz * (1 - frontBlend) + Math.min(pz, aFrontZ(sx * (xM / aFrontCornerX), 1.0) - 0.004) * frontBlend;
+              if (rearBlend > 0)  pz = pz * (1 - rearBlend)  + Math.max(pz, aRearZ(sx * (xM / aRearCornerX), 1.0) + 0.004)  * rearBlend;
+            }
+            ring.push([px, py, pz]);
           }
           hullRings.push(ring);
         };
@@ -216,20 +250,20 @@ KK.VehicleBuilder.registerCar("toroferro_v12", function(ctx) {
         chassis.add(this._buildSmoothLoft(hullRings, matPaint, true, 1.7, true));
       }
 
-      // 2. AVENTADOR SVJ FRONT: TWIN NOSE NOSTRIL VENTS, ALA 2.0 CARBON SPLITTER & Y-HEADLIGHTS!
+      // 2. AVENTADOR SVJ FRONT: TWIN NOSE NOSTRIL VENTS, ALA 2.0 CARBON SPLITTER & Y-HEADLIGHTS (UNCLIPPED!)
       {
         const mR = [];
         for (let j = 0; j <= 14; j++) {
           const tx = -0.94 + (1.88 * j) / 14;
-          mR.push([[tx * aFrontCornerX, 0.155, aFrontZ(tx, 0.05) + 0.008], [tx * aFrontCornerX, 0.355, aFrontZ(tx, 0.62) + 0.008]]);
+          mR.push([[tx * aFrontCornerX, 0.155, aFrontZ(tx, 0.05) + 0.006], [tx * aFrontCornerX, 0.355, aFrontZ(tx, 0.62) + 0.006]]);
         }
         chassis.add(this._buildSmoothLoft(mR, matGlossBlack, false, 1.0, false));
 
         const spR = [];
         for (let j = 0; j <= 16; j++) {
           const tx = -1 + (2 * j) / 16;
-          const xW = tx * (aFrontCornerX + 0.045);
-          const zTip = aFrontZ(tx * 0.92, 0.02) + 0.055;
+          const xW = tx * (aFrontCornerX + 0.025);
+          const zTip = aFrontZ(tx * 0.92, 0.02) + 0.032;
           const tipCurl = Math.pow(Math.max(0, Math.abs(tx) - 0.86) / 0.14, 1.5) * 0.095;
           spR.push([[xW, 0.158 + tipCurl, zTip - 0.28], [xW, 0.158 + tipCurl, zTip], [xW, 0.128 + tipCurl, zTip + 0.010], [xW, 0.128 + tipCurl, zTip - 0.28]]);
         }
@@ -237,12 +271,12 @@ KK.VehicleBuilder.registerCar("toroferro_v12", function(ctx) {
 
         for (const sx of [-1, 1]) {
           const nostril = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.032, 0.088), matGlossBlack);
-          nostril.position.set(sx * 0.255, 0.448, 2.382); nostril.rotation.set(0.28, sx * 0.14, sx * -0.06); chassis.add(nostril);
+          nostril.position.set(sx * 0.255, 0.448, aFrontZ(sx * 0.255 / aFrontCornerX, 0.82) + 0.006); nostril.rotation.set(0.28, sx * 0.14, sx * -0.06); chassis.add(nostril);
 
-          const inBlade = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.024, 0.068), matGlossCarbon);
-          inBlade.position.set(sx * 0.56, 0.265, 2.375); inBlade.rotation.y = sx * 0.26; chassis.add(inBlade);
+          const inBlade = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.024, 0.068), matGlossCarbon);
+          inBlade.position.set(sx * 0.54, 0.265, aFrontZ(sx * 0.54 / aFrontCornerX, 0.32) + 0.008); inBlade.rotation.y = sx * 0.26; chassis.add(inBlade);
           const fang = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.185, 0.14), matPaint);
-          fang.position.set(sx * 0.84, 0.245, 2.245); fang.rotation.set(0.18, sx * 0.32, sx * -0.22); chassis.add(fang);
+          fang.position.set(sx * 0.81, 0.245, aFrontZ(sx * 0.81 / aFrontCornerX, 0.25) + 0.008); fang.rotation.set(0.18, sx * 0.32, sx * -0.22); chassis.add(fang);
 
           const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
           const hlZ = [1.66, 1.84, 2.02, 2.18, 2.28];
@@ -399,16 +433,16 @@ KK.VehicleBuilder.registerCar("toroferro_v12", function(ctx) {
           chassis.add(this._buildSmoothLoft(bPil, matInteriorDk, sx < 0, 1.0, false));
 
           const sideIntMesh = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.44, 0.56), matHoneycomb);
-          sideIntMesh.position.set(sx * 0.975, 0.485, -0.64); sideIntMesh.rotation.y = sx * 0.22; chassis.add(sideIntMesh);
+          sideIntMesh.position.set(sx * (aHW(-0.64) - 0.045), 0.485, -0.64); sideIntMesh.rotation.y = sx * 0.22; chassis.add(sideIntMesh);
           const sideIntBlade = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.48, 0.14), matGlossCarbon);
-          sideIntBlade.position.set(sx * 1.028, 0.495, -0.84); sideIntBlade.rotation.x = 0.28; chassis.add(sideIntBlade);
+          sideIntBlade.position.set(sx * (aHW(-0.84) - 0.015), 0.495, -0.84); sideIntBlade.rotation.x = 0.28; chassis.add(sideIntBlade);
           const sideRedSlash = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.44, 0.042), matSvjRed);
-          sideRedSlash.position.set(sx * 1.040, 0.485, -0.88); sideRedSlash.rotation.x = 0.28; chassis.add(sideRedSlash);
+          sideRedSlash.position.set(sx * (aHW(-0.88) - 0.006), 0.485, -0.88); sideRedSlash.rotation.x = 0.28; chassis.add(sideRedSlash);
 
           const skBlade = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.046, 1.92), matGlossCarbon);
-          skBlade.position.set(sx * 0.985, 0.148, 0.04); chassis.add(skBlade);
+          skBlade.position.set(sx * (aHW(0.04) - 0.025), 0.148, 0.04); chassis.add(skBlade);
           const skRed = new THREE.Mesh(new THREE.BoxGeometry(0.024, 0.018, 1.76), matSvjRed);
-          skRed.position.set(sx * 1.025, 0.185, 0.04); chassis.add(skRed);
+          skRed.position.set(sx * (aHW(0.04) - 0.006), 0.185, 0.04); chassis.add(skRed);
 
           const mSt = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.032, 0.065), matGlossCarbon);
           mSt.position.set(sx * 0.86, 0.76, 0.58); mSt.rotation.z = sx * 0.36; chassis.add(mSt);
