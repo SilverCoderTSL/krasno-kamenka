@@ -316,12 +316,16 @@ KK.VehicleBuilder.registerCar("humvee", function(ctx) {
         ];
         chassis.add(this._buildSmoothLoft(sbTop, matPaint, false, 1.2, true));
         chassis.add(this._buildSmoothLoft(sbTop, matInteriorDk, true, 1.0, false));
-        // Rear slant-back end wall closing z = -2.28 down to beltline (y = 1.13..1.14)
-        const sbBackWall = [
-          [[-cabHW + 0.01, 1.14, -2.28], [cabHW - 0.01, 1.14, -2.28]],
-          [[-cabHW + 0.01, 1.13, -2.28], [cabHW - 0.01, 1.13, -2.28]]
-        ];
-        chassis.add(this._buildSmoothLoft(sbBackWall, matPaint, false, 1.0, false));
+        // Rear slant-back end wall + full-width rear deck & side shoulder ledges closing ALL rear gaps!
+        const sbBackWall = new THREE.Mesh(new THREE.BoxGeometry(cabHW * 2.0, 0.14, 0.06), matPaint);
+        sbBackWall.position.set(0, 1.18, -2.26); chassis.add(sbBackWall);
+        const rearDeckCap = new THREE.Mesh(new THREE.BoxGeometry(w, 0.05, 0.18), matPaint);
+        rearDeckCap.position.set(0, 1.135, -2.20); chassis.add(rearDeckCap);
+        for (const sx of [-1, 1]) {
+          const shoulderLedge = new THREE.Mesh(new THREE.BoxGeometry(hwBody - cabHW + 0.04, 0.05, 3.08), matPaint);
+          shoulderLedge.position.set(sx * ((hwBody + cabHW) * 0.5), 1.135, -0.74);
+          chassis.add(shoulderLedge);
+        }
 
         const sbLatch = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.065, 0.042), matSteel);
         sbLatch.position.set(0, 1.19, -2.28); chassis.add(sbLatch);

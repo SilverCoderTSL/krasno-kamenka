@@ -170,7 +170,7 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
         const fTop = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.08, 1.32), matPaint);
         fTop.position.set(sx * 0.92, 1.56, 2.74); fTop.castShadow = true; chassis.add(fTop);
         const fDrop = new THREE.Mesh(new THREE.BoxGeometry(0.54, 0.08, 0.78), matPaint);
-        fDrop.position.set(sx * 0.92, 1.24, 1.92); fDrop.rotation.x = 0.92; chassis.add(fDrop);
+        fDrop.position.set(sx * 0.92, 1.24, 1.90); fDrop.rotation.x = -0.92; chassis.add(fDrop);
         const fStep = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.06, 0.42), matSteel);
         fStep.position.set(sx * 0.96, 0.88, 1.52); chassis.add(fStep);
 

@@ -99,6 +99,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
       matPaint.roughness = 0.13;
       matPaint.metalness = 0.30;
       const matJetBlack   = new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.11, metalness: 0.48 });
+      const matShroudBlk  = new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.25, metalness: 0.35, side: THREE.DoubleSide });
       const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x16191f, roughness: 0.86, metalness: 0.10 });
       const matInteriorDk = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.90, metalness: 0.08, side: THREE.DoubleSide });
       const matSmokedTail = new THREE.MeshStandardMaterial({ color: 0x3b080e, emissive: 0x180204, emissiveIntensity: 0.25, roughness: 0.10, metalness: 0.56 });
@@ -198,11 +199,11 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
 
       // Exact front & rear bumper plan-view Z contours so flank corners terminate cleanly inside bumpers!
       const nsxFrontCornerZ = (xAbs) => {
-        const tx = clamp01(xAbs / 0.635);
+        const tx = clamp01(xAbs / 0.725);
         return 2.205 - 0.115 * (tx * tx);
       };
       const nsxRearCornerZ = (xAbs) => {
-        const tx = clamp01(xAbs / 0.742);
+        const tx = clamp01(xAbs / 0.775);
         return -2.200 + 0.055 * (tx * tx);
       };
 
@@ -319,7 +320,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const frontRings = [];
         for (let j = 0; j <= nFX; j++) {
           const tx = -1 + (2 * j) / nFX;
-          const xW = tx * 0.635;
+          const xW = tx * 0.725;
           const zNose = 2.210 - 0.115 * (tx * tx);
           const yTop  = 0.473 + 0.012 * (1 - tx * tx);
           const yBot  = 0.142 + 0.006 * (tx * tx);
@@ -396,24 +397,11 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const yHinge = nsxHoodY(sx * 0.555, zHinge);
         const bayCenterX = sx * 0.555;
 
-        // 3-Bay: Complete 5-sided recessed matte-black headlamp well tub inside the fender
-        const bayTub = new THREE.Group();
-        bayTub.position.set(bayCenterX, yHinge - 0.145, 1.77);
-        const bayBottom = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.022, 0.38), matJetBlack);
-        bayBottom.position.set(0, -0.085, 0);
-        bayTub.add(bayBottom);
-        const bayRearWall = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.22, 0.024), matJetBlack);
-        bayRearWall.position.set(0, 0.015, -0.18);
-        bayTub.add(bayRearWall);
-        const bayFrontWall = new THREE.Mesh(new THREE.BoxGeometry(0.31, 0.16, 0.024), matJetBlack);
-        bayFrontWall.position.set(0, -0.015, 0.18);
-        bayTub.add(bayFrontWall);
-        for (const wsx of [-1, 1]) {
-          const baySideWall = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.22, 0.38), matJetBlack);
-          baySideWall.position.set(wsx * 0.148, 0.015, 0);
-          bayTub.add(baySideWall);
-        }
-        chassis.add(bayTub);
+        // Recessed tilted floor strictly below the closed hood contour (zero permanent poke-through!)
+        const bayFloor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.024, 0.36), matJetBlack);
+        bayFloor.position.set(bayCenterX, nsxHoodY(bayCenterX, 1.77) - 0.115, 1.77);
+        bayFloor.rotation.x = 0.24;
+        chassis.add(bayFloor);
 
         const popPivot = new THREE.Group();
         popPivot.position.set(bayCenterX, yHinge, zHinge);
@@ -447,8 +435,8 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           const lz = u * 0.34;
           const pL = lidRings[li][0], pR = lidRings[li][4];
           const botY = -0.225 - 0.060 * u;
-          leftSideRings.push([pL, [pL[0], botY, lz]]);
-          rightSideRings.push([pR, [pR[0], botY, lz]]);
+          leftSideRings.push([[pL[0], pL[1] - 0.004, lz], [pL[0], botY, lz]]);
+          rightSideRings.push([[pR[0], pR[1] - 0.004, lz], [pR[0], botY, lz]]);
           bellyRings.push([
             [pL[0], botY, lz],
             [pR[0], botY, lz]
@@ -463,10 +451,10 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           [lidRings[0][0][0], -0.225, 0.002],
           [lidRings[0][4][0], -0.225, 0.002]
         ]);
-        popPivot.add(this._buildSmoothLoft(leftSideRings, matJetBlack, false, 1.0, false));
-        popPivot.add(this._buildSmoothLoft(rightSideRings, matJetBlack, true, 1.0, false));
-        popPivot.add(this._buildSmoothLoft(bellyRings, matJetBlack, true, 1.0, false));
-        popPivot.add(this._buildSmoothLoft(rearPodRings, matJetBlack, true, 1.0, false));
+        popPivot.add(this._buildSmoothLoft(leftSideRings, matShroudBlk, false, 1.0, false));
+        popPivot.add(this._buildSmoothLoft(rightSideRings, matShroudBlk, true, 1.0, false));
+        popPivot.add(this._buildSmoothLoft(bellyRings, matShroudBlk, true, 1.0, false));
+        popPivot.add(this._buildSmoothLoft(rearPodRings, matShroudBlk, true, 1.0, false));
 
         // 3C. Forward-Aimed Twin Rectangular Projector Faceplate (pre-pitched +0.44 rad to aim straight +Z when open!)
         const lampHead = new THREE.Group();
@@ -553,7 +541,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           for (let j = 0; j <= 14; j++) {
             const tx = -1 + (2 * j) / 14;
             const z = zBase - 0.115 * (tx * tx) * u;
-            const px = tx * (ni === nbZ.length - 1 ? 0.635 : (nsxHW(Math.min(2.19, z)) - 0.022));
+            const px = tx * (ni === nbZ.length - 1 ? 0.725 : (nsxHW(Math.min(2.19, z)) - 0.016));
             const y = (ni === nbZ.length - 1)
               ? (0.473 + 0.012 * (1 - tx * tx))
               : (nsxHoodY(px, Math.min(2.19, z)) - 0.002);
@@ -851,7 +839,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           const ring = [];
           for (let j = 0; j <= nRX; j++) {
             const tx = -1 + (2 * j) / nRX;
-            const halfW = isLip ? 0.736 : (nsxTopInnerX(zBase) + 0.048);
+            const halfW = isLip ? 0.775 : (nsxTopInnerX(zBase) + 0.065);
             const zCurve = isLip
               ? (-2.205 + 0.055 * (tx * tx))
               : (zBase + 0.025 * (tx * tx));
@@ -867,7 +855,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const tailBarRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.736;
+          const xW = tx * 0.775;
           const zCurve = -2.205 + 0.055 * (tx * tx);
           const yTop = 0.748 + 0.014 * (1 - tx * tx);
           const yBot = 0.565 + 0.010 * (1 - tx * tx);
@@ -884,7 +872,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           const segRings = [];
           for (let k = 0; k <= 6; k++) {
             const tx = sx * (0.24 + (k / 6) * 0.68);
-            const xW = tx * 0.734;
+            const xW = tx * 0.770;
             const zCurve = -2.222 + 0.055 * (tx * tx);
             segRings.push([
               [xW, 0.585, zCurve],
@@ -900,7 +888,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const browRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.735;
+          const xW = tx * 0.772;
           const zCurve = -2.222 + 0.055 * (tx * tx);
           browRings.push([[xW, 0.692, zCurve], [xW, 0.714, zCurve]]);
         }
@@ -914,7 +902,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const rearBumperRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.738;
+          const xW = tx * 0.778;
           const zTop = -2.205 + 0.055 * (tx * tx);
           const yTop = 0.565 + 0.010 * (1 - tx * tx);
           rearBumperRings.push([

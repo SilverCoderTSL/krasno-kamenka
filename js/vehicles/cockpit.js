@@ -38,7 +38,7 @@ KK.CockpitBuilder = {
     mega_cruiser:  { arch: "military", style: "military_apc",   rhd: true,  beltY: 1.14, roofY: 1.76, seatZ:  0.18, yFloor: 0.66, cabW: 1.82, windZ: 0.90, windY: 1.44, windTilt: -0.24, dashDrop: 0.055, dashBack: 0.04, splitWind: false },
     btr80:         { arch: "military", style: "military_apc",   rhd: false, beltY: 1.48, roofY: 2.02, seatZ:  1.75, yFloor: 1.10, cabW: 1.92, windZ: 2.58, windY: 1.84, windTilt: -0.45, special: "btr_visor" },
     t72:           { arch: "military", style: "military_apc",   rhd: false, beltY: 1.54, roofY: 1.98, seatZ:  1.95, yFloor: 0.96, cabW: 1.76, windZ: 2.48, windY: 1.70, windTilt: -0.25, special: "t72_periscope" },
-    bm21:          { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.92, roofY: 2.52, seatZ:  1.65, yFloor: 1.32, cabW: 2.04, windZ: 2.38, windY: 2.22, windTilt: -0.18 },
+    bm21:          { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.90, roofY: 2.52, seatZ:  1.50, yFloor: 1.32, cabW: 1.88, windZ: 2.02, windY: 2.22, windTilt: -0.18, dashDrop: 0.04, dashBack: 0.12 },
     shilka:        { arch: "military", style: "military_apc",   rhd: false, beltY: 1.44, roofY: 1.88, seatZ:  1.80, yFloor: 0.92, cabW: 1.74, windZ: 2.32, windY: 1.62, windTilt: -0.25, special: "t72_periscope" },
     porsche_dakar: { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.80, roofY: 1.21, seatZ: -0.12, yFloor: 0.36, cabW: 1.48, windZ: 0.56, windY: 1.00, windTilt: -0.94, dashDrop: 0.050, dashBack: 0.06, special: "r35_mfd" },
     toyota_coaster:{ arch: "overland", style: "minibus",        rhd: true,  beltY: 1.32, roofY: 2.38, seatZ:  2.52, yFloor: 0.82, cabW: 1.84, windZ: 3.30, windY: 1.82, windTilt: -0.22, dashDrop: 0.06, dashBack: 0.05 },
@@ -1309,7 +1309,8 @@ KK.CockpitBuilder = {
     const matWheelRim = new THREE.MeshLambertMaterial({ color: wheelRimCol });
     const matSpoke = new THREE.MeshLambertMaterial({ color: spokeCol });
 
-    const floorPan = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.08, 1.55),
+    const floorLen = (vehicleId === "bm21") ? 1.18 : 1.55;
+    const floorPan = new THREE.Mesh(new THREE.BoxGeometry(w * 0.96, 0.08, floorLen),
       cfg.special === "nsx_typer" ? new THREE.MeshLambertMaterial({ color: 0x8e141b }) : matDash
     );
     floorPan.position.set(0, yF - 0.02, zC - 0.05); cockpitGrp.add(floorPan);
