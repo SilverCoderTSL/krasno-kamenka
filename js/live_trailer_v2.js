@@ -1142,10 +1142,12 @@ class LiveTrailerV2 {
     }
 
     if (sc.id === "taiga_mud_offroad") {
+      // Muddy Siberian trail: KamAZ 6x6 leading a Toyota Hilux with real terrain-conforming suspension!
       const gx = -1150, gz = 620;
       this._anchorWorld(gx, gz, false);
-      const rig = this._buildTrailerCar("kamaz", "#4d5d42");
-      this._sceneState = { gx, gz, rig };
+      const kamaz = this._buildTrailerCar("kamaz", "#4d5d42");
+      const hilux = this._buildTrailerCar("hilux", "#b91c1c");
+      this._sceneState = { gx, gz, kamaz, hilux };
       return;
     }
 
@@ -1204,7 +1206,8 @@ class LiveTrailerV2 {
       return;
     }
 
-    if (sc.id === "bastion_dogfight_1" || sc.id === "bastion_dogfight_2") {
+    if (sc.id === "bastion_dogfight_1") {
+      // Pure close-quarters aerial dogfight (NO AA tracers — just K-34 vs Falke-140, missiles & flares!)
       const bf = KK.AI_FORTRESS || { cx: 2000, cz: -67500 };
       const gx = bf.cx, gz = bf.cz;
       this._anchorWorld(gx, gz, true);
@@ -1212,63 +1215,132 @@ class LiveTrailerV2 {
 
       const k34 = this._prepJet("su34", true);
       const falke = this._prepJet("falke140", true);
-
-      // Glowing AA tracer bolts rising from Bastion-140 + missile & flare meshes!
-      const tracers = [];
-      const matTracer = new THREE.MeshBasicMaterial({ color: 0xfef08a });
-      const geoTracer = new THREE.CylinderGeometry(0.45, 0.45, 18, 5);
-      for (let i = 0; i < 14; i++) {
-        const m = new THREE.Mesh(geoTracer, matTracer);
-        this._addActor(m);
-        tracers.push({ mesh: m, seed: i * 1.37 });
-      }
       const flares = [];
       const matFlare = new THREE.MeshBasicMaterial({ color: 0xfffbeb });
-      const geoFlare = new THREE.SphereGeometry(1.1, 6, 6);
+      const geoFlare = new THREE.SphereGeometry(1.15, 6, 6);
       for (let i = 0; i < 6; i++) {
         const fl = new THREE.Mesh(geoFlare, matFlare);
         fl.visible = false;
         this._addActor(fl);
         flares.push(fl);
       }
-      const missile = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.32, 6.5, 6), new THREE.MeshBasicMaterial({ color: 0xffedd5 }));
-      missile.rotation.x = Math.PI * 0.5;
+      const missile = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 7.0, 6), new THREE.MeshBasicMaterial({ color: 0xffedd5 }));
       this._addActor(missile);
 
-      const fakePlane = { spec: (KK.PLANES && KK.PLANES.su34) || { id: "su34", jet: true }, throttle: 1.0, afterburner: true, speedKmh: 920, engineRunning: true, altitude: 220 };
-      this._sceneState = { gx, gz, k34, falke, tracers, flares, missile, fakePlane, rwrFired: false, flak1: false, flak2: false };
+      const fakePlane = { spec: (KK.PLANES && KK.PLANES.su34) || { id: "su34", jet: true }, throttle: 1.0, afterburner: true, speedKmh: 920, engineRunning: true, altitude: 250 };
+      this._sceneState = { gx, gz, k34, falke, flares, missile, fakePlane, rwrFired: false };
+      return;
+    }
+
+    if (sc.id === "bastion_dogfight_2") {
+      // Flak Dive over Bastion-140 seawall with laser-straight velocity-aligned AA tracer streams!
+      const bf = KK.AI_FORTRESS || { cx: 2000, cz: -67500 };
+      const gx = bf.cx, gz = bf.cz;
+      this._anchorWorld(gx, gz, true);
+      if (g.aiFortress && g.aiFortress.group) g.aiFortress.group.visible = true;
+
+      const k34 = this._prepJet("su34", true);
+      const falke = this._prepJet("falke140", true);
+      const tracers = [];
+      const matTracer = new THREE.MeshBasicMaterial({ color: 0xfef08a });
+      const geoTracer = new THREE.CylinderGeometry(0.40, 0.40, 22, 5);
+      for (let i = 0; i < 12; i++) {
+        const m = new THREE.Mesh(geoTracer, matTracer);
+        this._addActor(m);
+        // Each AA battery fires along a fixed straight vector from ground -> sky!
+        const originX = gx + ((i % 4) - 1.5) * 140;
+        const originZ = gz + 1250 + Math.floor(i / 4) * 120;
+        const dir = new THREE.Vector3(((i % 3) - 1) * 0.22, 1.0, 0.18).normalize();
+        const q = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
+        m.quaternion.copy(q);
+        tracers.push({ mesh: m, originX, originZ, dir, seed: i * 0.37 });
+      }
+      const missile = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 7.0, 6), new THREE.MeshBasicMaterial({ color: 0xffedd5 }));
+      this._addActor(missile);
+
+      const fakePlane = { spec: (KK.PLANES && KK.PLANES.su34) || { id: "su34", jet: true }, throttle: 1.0, afterburner: true, speedKmh: 940, engineRunning: true, altitude: 110 };
+      this._sceneState = { gx, gz, k34, falke, tracers, missile, fakePlane, flak1: false, flak2: false };
       return;
     }
 
     if (sc.id === "bastion_dday_assault") {
+      // Pindad Harimau Medium Tank advancing on Bastion-140 beachhead with animated tracks, turret & main cannon fire!
       const bf = KK.AI_FORTRESS || { cx: 2000, cz: -67500 };
-      const gx = bf.cx, gz = bf.cz + 1460; // Southern D-Day beachhead & seawall!
+      const gx = bf.cx, gz = bf.cz + 1460;
       this._anchorWorld(gx, gz, false);
       if (g.aiFortress && g.aiFortress.group) g.aiFortress.group.visible = true;
 
-      const btr = this._buildTrailerCar("btr80", "#3f4f38");
+      const harimau = this._buildTrailerCar("harimau", "#3f4f38");
+      harimau.isTracked = true;
+
+      // Straight horizontal tracer streams & a bright cannon shell flash!
       const tracers = [];
       const matT = new THREE.MeshBasicMaterial({ color: 0xf97316 });
-      const geoT = new THREE.CylinderGeometry(0.18, 0.18, 12, 5);
-      for (let i = 0; i < 8; i++) {
+      const geoT = new THREE.CylinderGeometry(0.18, 0.18, 14, 5);
+      for (let i = 0; i < 6; i++) {
         const m = new THREE.Mesh(geoT, matT);
+        const dir = new THREE.Vector3(((i % 3) - 1) * 0.08, 0.06, 1.0).normalize();
+        m.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), dir);
         this._addActor(m);
-        tracers.push({ mesh: m, seed: i * 0.91 });
+        tracers.push({ mesh: m, dir, seed: i * 0.43, offX: ((i % 3) - 1) * 18 });
       }
-      this._sceneState = { gx, gz, btr, tracers, boom1: false, boom2: false };
+      const shellOrb = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+      shellOrb.visible = false;
+      this._addActor(shellOrb);
+      const muzzleLight = new THREE.PointLight(0xffb703, 0, 55);
+      this._addActor(muzzleLight);
+
+      this._sceneState = { gx, gz, harimau, tracers, shellOrb, muzzleLight, shot1: false, shot2: false };
       return;
     }
 
     if (sc.id === "militsiya_pursuit") {
-      const gx = 520, gz = -360;
-      this._anchorWorld(gx, gz, false);
+      // Find a REAL dry mainland road segment (ZERO rivers!) from g.world.roadSegments
+      let pA = { x: -420, z: -260 }, pB = { x: -120, z: -260 };
+      if (g.world && Array.isArray(g.world.roadSegments) && g.world.roadSegments.length > 0) {
+        let bestSeg = null;
+        for (let i = 0; i < g.world.roadSegments.length; i++) {
+          const seg = g.world.roadSegments[i];
+          if (!seg || seg.a === undefined) continue;
+          const ax = seg.ax !== undefined ? seg.ax : (seg.a && seg.a.x);
+          const az = seg.az !== undefined ? seg.az : (seg.a && seg.a.z);
+          const bx = seg.bx !== undefined ? seg.bx : (seg.b && seg.b.x);
+          const bz = seg.bz !== undefined ? seg.bz : (seg.b && seg.b.z);
+          if (typeof ax !== "number" || typeof bx !== "number") continue;
+          const len = Math.hypot(bx - ax, bz - az);
+          const mx = (ax + bx) * 0.5, mz = (az + bz) * 0.5;
+          if (len > 220 && Math.hypot(mx, mz) < 4000) {
+            const rc = g.world.getRiverChannel ? g.world.getRiverChannel(mx, mz) : { dist: 999 };
+            if (!rc.seg || rc.dist > 140) {
+              bestSeg = { ax, az, bx, bz };
+              break;
+            }
+          }
+        }
+        if (bestSeg) { pA = { x: bestSeg.ax, z: bestSeg.az }; pB = { x: bestSeg.bx, z: bestSeg.bz }; }
+      }
+      const midX = (pA.x + pB.x) * 0.5, midZ = (pA.z + pB.z) * 0.5;
+      this._anchorWorld(midX, midZ, false);
+
+      const dir = new THREE.Vector3(pB.x - pA.x, 0, pB.z - pA.z).normalize();
+      const yaw = Math.atan2(dir.x, dir.z);
+      const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
+
       const runner = this._buildTrailerCar("evo", "#eab308");
-      const cop1 = this._buildTrailerCar("btr80", "#1e3a8a");
-      const cop2 = this._buildTrailerCar("jimny", "#1e293b");
+      // Armed OMON BTR-80 (with mounted KPVT turret!) + twin Militsiya Jimnys!
+      const btrState = KK.createDefaultVehicleState ? KK.createDefaultVehicleState("btr80") : { paintColor: "#1e3a8a" };
+      btrState.paintColor = "#1e3a8a";
+      btrState.upgrades = Object.assign({}, btrState.upgrades || {}, { btrTurret: true });
+      const btrRig = KK.VehicleBuilder.buildVehicle("btr80", btrState, false);
+      this._addActor(btrRig.root);
+      const armedBtr = { rig: btrRig, vState: btrState, engSpec: (KK.ENGINES && btrState.engineId && KK.ENGINES[btrState.engineId]) || null, wheelRot: 0 };
+
+      const jimny1 = this._buildTrailerCar("jimny", "#1e293b");
+      const jimny2 = this._buildTrailerCar("jimny", "#1d4ed8");
       const sirenL = new THREE.PointLight(0xef4444, 6, 45);
       const sirenR = new THREE.PointLight(0x3b82f6, 6, 45);
       this._addActor(sirenL); this._addActor(sirenR);
-      this._sceneState = { gx, gz, runner, cop1, cop2, sirenL, sirenR, sirenStarted: false };
+      this._sceneState = { pA, dir, right, yaw, runner, armedBtr, jimny1, jimny2, sirenL, sirenR, sirenStarted: false };
       return;
     }
 
@@ -1297,24 +1369,16 @@ class LiveTrailerV2 {
     }
 
     if (sc.id === "abyssal_dreadnought") {
+      // Use the REAL 263m Ghost Yamato mesh from g.oceanCryptids.yamato!
       const gx = -24000, gz = 34000;
       this._anchorWorld(gx, gz, false);
-      // Reveal real Ghost Dreadnought mesh if present, else build imposing 263m dark silhouette hull!
-      let shipMesh = null;
-      if (g.oceanCryptids && g.oceanCryptids.dreadnought && g.oceanCryptids.dreadnought.mesh) {
-        shipMesh = g.oceanCryptids.dreadnought.mesh;
+      const ym = (g.oceanCryptids && g.oceanCryptids.yamato) ? g.oceanCryptids.yamato : null;
+      const shipMesh = ym ? ym.mesh : null;
+      if (shipMesh) {
         shipMesh.visible = true;
-      } else {
-        const hull = new THREE.Group();
-        const matDark = new THREE.MeshStandardMaterial({ color: 0x1e293b, roughness: 0.7, metalness: 0.5 });
-        const matGlow = new THREE.MeshBasicMaterial({ color: 0x38bdf8 });
-        const body = new THREE.Mesh(new THREE.BoxGeometry(36, 18, 240), matDark); body.position.y = 8; hull.add(body);
-        const tower = new THREE.Mesh(new THREE.BoxGeometry(20, 46, 48), matDark); tower.position.set(0, 34, -10); hull.add(tower);
-        const bridgeGlow = new THREE.Mesh(new THREE.BoxGeometry(22, 3, 8), matGlow); bridgeGlow.position.set(0, 52, 8); hull.add(bridgeGlow);
-        this._addActor(hull);
-        shipMesh = hull;
+        this._hideSpritesOn(shipMesh);
       }
-      const searchSpot = new THREE.SpotLight(0xbae6fd, 8.0, 260, Math.PI * 0.16, 0.45, 1.0);
+      const searchSpot = new THREE.SpotLight(0xbae6fd, 9.0, 320, Math.PI * 0.16, 0.45, 1.0);
       const searchTarget = new THREE.Object3D();
       this._addActor(searchSpot); this._addActor(searchTarget);
       searchSpot.target = searchTarget;
@@ -1338,66 +1402,47 @@ class LiveTrailerV2 {
     }
 
     if (sc.id === "skinwalker_road") {
+      // Use the REAL Skinwalker mesh from g.skinwalker.mesh!
       const gx = -920, gz = -920;
       this._anchorWorld(gx, gz, false);
       const gy = g.world.getTerrainInfo(gx, gz, false).height;
-      // Uncanny too-tall gaunt deer silhouette with pale forward-facing glowing predator eyes!
-      const sw = new THREE.Group();
-      const matFur = new THREE.MeshStandardMaterial({ color: 0x3b2f26, roughness: 0.92 });
-      const matEye = new THREE.MeshBasicMaterial({ color: 0xe0f2fe });
-      const torso = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.62, 1.65), matFur); torso.position.y = 2.05; sw.add(torso);
-      [[-0.22, 0.65], [0.22, 0.65], [-0.22, -0.65], [0.22, -0.65]].forEach(([lx, lz]) => {
-        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.045, 2.05, 6), matFur);
-        leg.position.set(lx, 1.02, lz); sw.add(leg);
-      });
-      const headPivot = new THREE.Group(); headPivot.position.set(0, 2.55, 0.72);
-      const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.14, 0.78, 6), matFur); neck.position.set(0, 0.22, 0.1); headPivot.add(neck);
-      const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.58), matFur); head.position.set(0, 0.58, 0.24); headPivot.add(head);
-      const eyeL = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), matEye); eyeL.position.set(-0.11, 0.62, 0.52); headPivot.add(eyeL);
-      const eyeR = new THREE.Mesh(new THREE.SphereGeometry(0.055, 6, 6), matEye); eyeR.position.set( 0.11, 0.62, 0.52); headPivot.add(eyeR);
-      sw.add(headPivot);
-      this._addActor(sw);
-
-      const spot = new THREE.SpotLight(0xfff7ed, 7.0, 70, Math.PI * 0.22, 0.5, 1.0);
+      const swMesh = (g.skinwalker && g.skinwalker.mesh) ? g.skinwalker.mesh : null;
+      if (swMesh) {
+        swMesh.visible = true;
+        this._hideSpritesOn(swMesh);
+      }
+      const spot = new THREE.SpotLight(0xfff7ed, 7.5, 70, Math.PI * 0.22, 0.5, 1.0);
       const spotTarget = new THREE.Object3D();
       this._addActor(spot); this._addActor(spotTarget); spot.target = spotTarget;
-      this._sceneState = { gx, gy, gz, sw, headPivot, spot, spotTarget, screechFired: false };
+      this._sceneState = { gx, gy, gz, swMesh, spot, spotTarget, screechFired: false };
       return;
     }
 
     if (sc.id === "arctic_kaiju_cookoff") {
-      // Severnyy Proving Ground — Snowy Arctic Pass!
       const gx = -64500, gz = -66400;
       this._anchorWorld(gx, gz, false);
       const tanks = [
-        { ...this._buildTrailerCar("t72", "#94a3b8"), offZ: 0 },
-        { ...this._buildTrailerCar("t72", "#94a3b8"), offZ: -16 },
-        { ...this._buildTrailerCar("t72", "#94a3b8"), offZ: -32 }
+        { ...this._buildTrailerCar("t72", "#94a3b8"), offZ: 0,   offX: 0,    evadeDir: 0 },
+        { ...this._buildTrailerCar("t72", "#94a3b8"), offZ: -16, offX: 2.2,  evadeDir: 1 },
+        { ...this._buildTrailerCar("t72", "#94a3b8"), offZ: -32, offX: -2.2, evadeDir: -1 }
       ];
-      // Seering Cherenkov cyan-blue Atomic Breath beam (from UNSEEN Kamen-Kaiju off-screen!)
+      // Atomic Breath beam angled STEEPLY DOWN FROM THE SKY (42° elevation from high off-screen!)
       const beamGrp = new THREE.Group();
-      const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.6, 180, 10), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
-      beamCore.rotation.z = Math.PI * 0.5;
-      const beamOuter = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.8, 180, 10), new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.45 }));
-      beamOuter.rotation.z = Math.PI * 0.5;
+      const beamDir = new THREE.Vector3(0.74, -0.67, 0.0).normalize(); // Coming down from high sky left!
+      const beamQ = new THREE.Quaternion().setFromUnitVectors(new THREE.Vector3(0, 1, 0), beamDir);
+      const beamCore = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.7, 220, 10), new THREE.MeshBasicMaterial({ color: 0xe0f2fe }));
+      beamCore.quaternion.copy(beamQ);
+      const beamOuter = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 4.0, 220, 10), new THREE.MeshBasicMaterial({ color: 0x06b6d4, transparent: true, opacity: 0.45 }));
+      beamOuter.quaternion.copy(beamQ);
       beamGrp.add(beamCore, beamOuter);
       beamGrp.visible = false;
       this._addActor(beamGrp);
 
-      // Catastrophic T-72 Carousel Ammo Cook-Off Fireball + Flying Turret!
-      const fireball = new THREE.Mesh(
-        new THREE.SphereGeometry(1.0, 14, 12),
-        new THREE.MeshBasicMaterial({ color: 0xffedd5, transparent: true, opacity: 0.95 })
-      );
-      const fireOuter = new THREE.Mesh(
-        new THREE.SphereGeometry(1.45, 14, 12),
-        new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.65 })
-      );
-      fireball.add(fireOuter);
+      const fireball = new THREE.Mesh(new THREE.SphereGeometry(1.0, 14, 12), new THREE.MeshBasicMaterial({ color: 0xffedd5, transparent: true, opacity: 0.95 }));
+      fireball.add(new THREE.Mesh(new THREE.SphereGeometry(1.45, 14, 12), new THREE.MeshBasicMaterial({ color: 0xf97316, transparent: true, opacity: 0.65 })));
       fireball.visible = false;
       this._addActor(fireball);
 
-      // Flying detached T-72 turret silhouette launching skyward in the cook-off!
       const flyingTurret = new THREE.Group();
       const matT = new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.6 });
       flyingTurret.add(new THREE.Mesh(new THREE.CylinderGeometry(1.3, 1.5, 0.85, 10), matT));
@@ -1407,7 +1452,7 @@ class LiveTrailerV2 {
       flyingTurret.visible = false;
       this._addActor(flyingTurret);
 
-      const cyanSkyLight = new THREE.PointLight(0x00f0ff, 0, 260);
+      const cyanSkyLight = new THREE.PointLight(0x00f0ff, 0, 280);
       const blastLight = new THREE.PointLight(0xff7b00, 0, 180);
       this._addActor(cyanSkyLight); this._addActor(blastLight);
 
@@ -1423,8 +1468,11 @@ class LiveTrailerV2 {
       const gx = f.x || f.cx || -2400, gz = f.z || f.cz || 1850;
       this._anchorWorld(gx, gz, false);
       if (g.fatApeFarm && g.fatApeFarm.group) g.fatApeFarm.group.visible = true;
+      // Add a peaceful turboprop (An-2 / Pelikan) flying lazily over Fat Ape's Farm!
+      const propPlane = this._prepJet("pelikan", false) || this._prepJet("an2", false);
       const baseH = g.world.getTerrainInfo(gx, gz, false).height;
-      this._sceneState = { gx, gz, baseH };
+      const fakeProp = { spec: (KK.PLANES && (KK.PLANES.pelikan || KK.PLANES.an2)) || { id: "pelikan" }, throttle: 0.65, speedKmh: 210, engineRunning: true, altitude: baseH + 45 };
+      this._sceneState = { gx, gz, baseH, propPlane, fakeProp };
       return;
     }
 
@@ -1439,7 +1487,7 @@ class LiveTrailerV2 {
         k1.gx = k1.homeX; k1.gz = k1.homeZ; k1.yaw = k1.homeYaw; k1.mode = "sentry"; k1.danceEgg = null;
       }
       const baseH = g.world.getTerrainInfo(hqGx, hqGz, false).height;
-      const fakeHeli = { spec: (KK.PLANES && KK.PLANES.mi8) || { id: "mi8", isHelicopter: true }, throttle: 0.85, speedKmh: 165, engineRunning: true, altitude: baseH + 34 };
+      const fakeHeli = { spec: (KK.PLANES && KK.PLANES.mi8) || { id: "mi8", isHelicopter: true }, throttle: 0.85, speedKmh: 165, engineRunning: true, altitude: baseH + 56 };
       this._sceneState = { hqGx, hqGz, baseH, mi8, k1, fakeHeli };
       return;
     }
@@ -1551,26 +1599,48 @@ class LiveTrailerV2 {
       envAudioOpts = { weather: "clear", isNight: false, speedKmh: 20 };
     }
 
-    // 3. OFF-ROAD MUD KAMAZ
-    else if (sc.id === "taiga_mud_offroad" && s.rig) {
+    // 3. OFF-ROAD MUD — KAMAZ FOLLOWED BY HILUX WITH REAL TERRAIN-DRIVEN SUSPENSION (NO ARTIFICIAL BOUNCE!)
+    else if (sc.id === "taiga_mud_offroad" && s.kamaz && s.hilux) {
       const p = t / sc.duration;
-      const vx = s.gx + t * 8.5, vz = s.gz + Math.sin(t * 0.9) * 3.5;
-      const vy = g.world.getTerrainInfo(vx, vz, false).height + 0.22;
-      const pitch = Math.sin(t * 4.2) * 0.06, roll = Math.cos(t * 3.4) * 0.085;
-      g.world.toLocal(vx, vy, vz, s.rig.rig.root.position);
-      s.rig.rig.root.rotation.set(pitch, Math.PI * 0.45, roll);
-      this._animateCarVisuals(s.rig, dt, { speedKmh: 38, rpm: 2450, steerAngle: Math.sin(t * 1.4) * 0.18, roll, bounceY: Math.sin(t * 7.5) * 0.06 });
-      const camGx = vx + 5.5 - p * 3.5, camGz = vz + 6.5;
-      const camGy = g.world.getTerrainInfo(camGx, camGz, false).height + 1.55;
+      const yaw = Math.PI * 0.45;
+      const fwdX = Math.sin(yaw), fwdZ = Math.cos(yaw);
+      const rX = Math.cos(yaw), rZ = -Math.sin(yaw);
+
+      const sampleTerrainPose = (cx, cz, halfL, halfW) => {
+        const hC = g.world.getTerrainInfo(cx, cz, false).height;
+        const hF = g.world.getTerrainInfo(cx + fwdX * halfL, cz + fwdZ * halfL, false).height;
+        const hB = g.world.getTerrainInfo(cx - fwdX * halfL, cz - fwdZ * halfL, false).height;
+        const hL = g.world.getTerrainInfo(cx - rX * halfW,   cz - rZ * halfW,   false).height;
+        const hR = g.world.getTerrainInfo(cx + rX * halfW,   cz + rZ * halfW,   false).height;
+        const pitch = Math.atan2(hB - hF, halfL * 2);
+        const roll  = Math.atan2(hL - hR, halfW * 2);
+        return { hC, pitch, roll };
+      };
+
+      const kx = s.gx + fwdX * (t * 8.2), kz = s.gz + fwdZ * (t * 8.2);
+      const kPose = sampleTerrainPose(kx, kz, 3.1, 1.3);
+      g.world.toLocal(kx, kPose.hC + 0.16, kz, s.kamaz.rig.root.position);
+      s.kamaz.rig.root.rotation.set(kPose.pitch, yaw, kPose.roll);
+      this._animateCarVisuals(s.kamaz, dt, { speedKmh: 34, rpm: 2350, steerAngle: 0, roll: kPose.roll * 0.5, bounceY: 0 });
+
+      const hx = kx - fwdX * 12.5 + rX * 1.4, hz = kz - fwdZ * 12.5 + rZ * 1.4;
+      const hPose = sampleTerrainPose(hx, hz, 2.2, 1.0);
+      g.world.toLocal(hx, hPose.hC + 0.14, hz, s.hilux.rig.root.position);
+      s.hilux.rig.root.rotation.set(hPose.pitch, yaw, hPose.roll);
+      this._animateCarVisuals(s.hilux, dt, { speedKmh: 34, rpm: 2800, steerAngle: 0, roll: hPose.roll * 0.5, bounceY: 0 });
+
+      const camGx = kx - fwdX * 5.0 + rX * (9.5 - p * 3.0);
+      const camGz = kz - fwdZ * 5.0 + rZ * (9.5 - p * 3.0);
+      const camGy = g.world.getTerrainInfo(camGx, camGz, false).height + 2.1;
       if (!isWarmup) {
-        this._driveRealCarDopplerAudio(dt, camGx, camGz, [{ x: vx, z: vz, vx: 8.5, vz: 0, baseRpm: 2450, speedKmh: 38, engSpec: s.rig.engSpec, throttle: 1.0 }]);
-        if (g.particles && g.particles.emitFrostOrSand && Math.random() < 0.65) g.particles.emitFrostOrSand(vx - 2, vy + 0.3, vz, false, 1);
+        this._driveRealCarDopplerAudio(dt, camGx, camGz, [{ x: kx, z: kz, vx: fwdX * 8.2, vz: fwdZ * 8.2, baseRpm: 2350, speedKmh: 34, engSpec: s.kamaz.engSpec, throttle: 1.0 }]);
+        if (g.particles && g.particles.emitFrostOrSand && Math.random() < 0.65) g.particles.emitFrostOrSand(kx - fwdX * 3, kPose.hC + 0.3, kz - fwdZ * 3, false, 1);
       }
       g.world.toLocal(camGx, camGy, camGz, this._tmpCamPos);
-      g.world.toLocal(vx, vy + 1.2, vz, this._tmpLookAt);
+      g.world.toLocal((kx + hx) * 0.5, (kPose.hC + hPose.hC) * 0.5 + 1.4, (kz + hz) * 0.5, this._tmpLookAt);
       lockCameraDirect = true;
-      focusGx = vx; focusGy = vy; focusGz = vz;
-      envAudioOpts = { weather: "overcast", isNight: false, speedKmh: 38 };
+      focusGx = kx; focusGy = kPose.hC; focusGz = kz;
+      envAudioOpts = { weather: "overcast", isNight: false, speedKmh: 34 };
     }
 
     // 4. OSTROV TROPIKA VOLCANO RALLY
@@ -1655,159 +1725,215 @@ class LiveTrailerV2 {
       envAudioOpts = { weather: "storm", isNight: false, speedKmh: 50, hurricaneIntensity: 0.85, seaDread: 0.35 };
     }
 
-    // 7. DOGFIGHT PART 1 — HIGH OVER BASTION-140 (MISSILES + FLARES + RISING AA TRACERS!)
+    // 7. DOGFIGHT PART 1 — TIGHT CLOSE-QUARTERS SCISSOR FIGHT (NO AA TRACERS, ACCURATE CAMERA!)
     else if (sc.id === "bastion_dogfight_1") {
       const p = t / sc.duration;
-      const ang = p * 1.45;
-      const rad = 280;
-      const jx = s.gx + Math.sin(ang) * rad, jz = s.gz + Math.cos(ang) * rad, jy = 225 + Math.sin(t * 1.2) * 18;
+      // Tight sweeping combat arc so BOTH jets fill the frame clearly and dynamically!
+      const ang = p * 1.85;
+      const rad = 165;
+      const jx = s.gx + Math.sin(ang) * rad;
+      const jz = s.gz + Math.cos(ang) * rad;
+      const jy = 250 + Math.sin(p * Math.PI * 2) * 28;
       const jYaw = ang + Math.PI * 0.5;
-      if (s.k34) { g.world.toLocal(jx, jy, jz, s.k34.position); s.k34.rotation.set(0.08, jYaw, -0.78); }
+      const jRoll = -0.95 * Math.cos(p * Math.PI);
+      if (s.k34) { g.world.toLocal(jx, jy, jz, s.k34.position); s.k34.rotation.set(Math.cos(p * Math.PI * 2) * 0.22, jYaw, jRoll); }
 
-      // Falke-140 VTOL pursuing hard on the K-34's six!
-      const fAng = ang - 0.28;
-      const fx = s.gx + Math.sin(fAng) * (rad + 22), fz = s.gz + Math.cos(fAng) * (rad + 22), fy = jy + 12;
-      if (s.falke) { g.world.toLocal(fx, fy, fz, s.falke.position); s.falke.rotation.set(0.05, fAng + Math.PI * 0.5, -0.82); }
+      // Falke-140 VTOL right on K-34's six, weaving aggressively in a tight ~32m rolling scissors!
+      const fAng = ang - 0.19;
+      const weave = Math.sin(t * 2.2) * 14;
+      const fx = s.gx + Math.sin(fAng) * (rad + weave);
+      const fz = s.gz + Math.cos(fAng) * (rad + weave);
+      const fy = jy + 7 + Math.cos(t * 2.2) * 8;
+      const fYaw = fAng + Math.PI * 0.5;
+      if (s.falke) { g.world.toLocal(fx, fy, fz, s.falke.position); s.falke.rotation.set(Math.cos(p * Math.PI * 2) * 0.18, fYaw, -0.85 + Math.sin(t * 2.2) * 0.45); }
 
-      // Incoming missile streaking between them + 5-flare salvo popping out of K-34!
-      const mAng = fAng + ((t * 0.55) % 0.35);
+      // Incoming missile aligned strictly along its velocity vector between Falke and K-34!
+      const mT = (t * 0.65) % 1.0;
+      const mx = fx + (jx - fx) * mT, my = fy + (jy - fy) * mT, mz = fz + (jz - fz) * mT;
       if (s.missile) {
-        g.world.toLocal(s.gx + Math.sin(mAng) * (rad + 8), jy + 4, s.gz + Math.cos(mAng) * (rad + 8), s.missile.position);
-        s.missile.rotation.y = mAng + Math.PI * 0.5;
+        g.world.toLocal(mx, my, mz, s.missile.position);
+        const mDir = new THREE.Vector3(jx - fx, jy - fy, jz - fz).normalize();
+        s.missile.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), mDir);
       }
       if (s.flares) {
         s.flares.forEach((fl, idx) => {
-          const flAge = t - (1.8 + idx * 0.18);
+          const flAge = t - (1.8 + idx * 0.16);
           fl.visible = (flAge > 0 && flAge < 2.2);
           if (fl.visible) {
-            g.world.toLocal(jx - Math.sin(jYaw) * flAge * 26 + (idx - 2.5) * 4, jy - flAge * flAge * 6.5, jz - Math.cos(jYaw) * flAge * 26, fl.position);
+            g.world.toLocal(jx - Math.sin(jYaw) * flAge * 22 + (idx - 2.5) * 3.5, jy - flAge * flAge * 5.5, jz - Math.cos(jYaw) * flAge * 22, fl.position);
           }
-        });
-      }
-      // Rising AA tracer streams from Bastion-140 below!
-      if (s.tracers) {
-        s.tracers.forEach((tr) => {
-          const cyc = ((t * 2.1 + tr.seed) % 1.0);
-          const tx = s.gx + Math.sin(tr.seed * 4) * 340 + cyc * 90;
-          const tz = s.gz + Math.cos(tr.seed * 4) * 340 - cyc * 70;
-          const ty = 25 + cyc * 310;
-          g.world.toLocal(tx, ty, tz, tr.mesh.position);
-          tr.mesh.rotation.set(0.22, tr.seed, -0.22);
         });
       }
 
       if (!isWarmup) {
-        if (!s.rwrFired && t > 1.3) { s.rwrFired = true; this._playCombatSfx("rwr_chirp"); }
-        if (!s.flak1 && t > 2.4) { s.flak1 = true; this._playCombatSfx("flak_boom"); }
-        if (!s.flak2 && t > 4.6) { s.flak2 = true; this._playCombatSfx("flak_boom"); }
+        if (!s.rwrFired && t > 1.2) { s.rwrFired = true; this._playCombatSfx("rwr_chirp"); }
         if (g.audio && g.audio.updatePlaneEngine && s.fakePlane) g.audio.updatePlaneEngine(s.fakePlane, 0, dt);
       }
 
-      const camX = jx - Math.sin(jYaw) * 42 + Math.cos(jYaw) * 26;
-      const camZ = jz - Math.cos(jYaw) * 42 - Math.sin(jYaw) * 26;
-      g.world.toLocal(camX, jy + 10, camZ, this._tmpCamPos);
-      g.world.toLocal((jx + fx) * 0.5, jy + 2, (jz + fz) * 0.5, this._tmpLookAt);
-      camRollRad = -0.20 * Math.sin(p * Math.PI); // G-load bank roll!
-      focusGx = jx; focusGy = jy; focusGz = jz;
-      envAudioOpts = { weather: "overcast", isNight: false, altitude: jy, speedKmh: 900 };
+      // Direct zero-lag chase camera tucked close (~28m) behind & slightly outside Falke looking right through BOTH jets!
+      const midX = (jx + fx) * 0.5, midY = (jy + fy) * 0.5, midZ = (jz + fz) * 0.5;
+      const camX = fx - Math.sin(fYaw) * 26 + Math.cos(fYaw) * (16 - p * 10);
+      const camZ = fz - Math.cos(fYaw) * 26 - Math.sin(fYaw) * (16 - p * 10);
+      const camY = fy + 8 - p * 4;
+      g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
+      g.world.toLocal(midX, midY, midZ, this._tmpLookAt);
+      lockCameraDirect = true;
+      camRollRad = -0.18 * Math.sin(p * Math.PI);
+      focusGx = midX; focusGy = midY; focusGz = midZ;
+      envAudioOpts = { weather: "overcast", isNight: false, altitude: midY, speedKmh: 920 };
     }
 
-    // 8. DOGFIGHT PART 2 — LOW FLAK DIVE OVER BASTION-140 SEAWALL
+    // 8. DOGFIGHT PART 2 — FLAK DIVE (LASER-STRAIGHT VELOCITY-ALIGNED AA TRACERS!)
     else if (sc.id === "bastion_dogfight_2") {
       const p = t / sc.duration;
       const jx = s.gx - 80 + p * 180;
       const jz = s.gz + 1650 - p * 480;
-      const jy = 115 - Math.sin(p * Math.PI * 0.85) * 62; // Low screaming dive over seawall -> pull up!
+      const jy = 115 - Math.sin(p * Math.PI * 0.85) * 62;
       const jYaw = Math.atan2(180, -480);
       if (s.k34) { g.world.toLocal(jx, jy, jz, s.k34.position); s.k34.rotation.set(p > 0.6 ? 0.25 : -0.18, jYaw, Math.sin(p * Math.PI * 2) * 0.65); }
-      if (s.falke) { g.world.toLocal(jx + 55, jy + 28, jz + 95, s.falke.position); s.falke.rotation.set(-0.15, jYaw, 0.35); }
-      if (s.missile) { g.world.toLocal(jx - 8 + p * 35, jy - 4, jz + 120 - p * 190, s.missile.position); s.missile.rotation.y = jYaw; }
+      if (s.falke) { g.world.toLocal(jx + 42, jy + 20, jz + 65, s.falke.position); s.falke.rotation.set(-0.15, jYaw, 0.35); }
+      if (s.missile) {
+        const mPos = new THREE.Vector3(jx - 8 + p * 35, jy - 4, jz + 90 - p * 160);
+        g.world.toLocal(mPos.x, mPos.y, mPos.z, s.missile.position);
+        const mDir = new THREE.Vector3(35, 0, -160).normalize();
+        s.missile.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), mDir);
+      }
+      // Advance each tracer STRICTLY along its own straight flight direction vector (origin + dir * dist)!
       if (s.tracers) {
         s.tracers.forEach((tr) => {
-          const cyc = ((t * 2.6 + tr.seed) % 1.0);
-          g.world.toLocal(jx + (tr.seed - 7) * 28, 12 + cyc * 170, jz - 60 + Math.sin(tr.seed) * 90, tr.mesh.position);
-          tr.mesh.rotation.set(0.3, tr.seed, 0.2);
+          const dist = ((t * 280 + tr.seed * 260) % 340);
+          const tx = tr.originX + tr.dir.x * dist;
+          const ty = 12 + tr.dir.y * dist;
+          const tz = tr.originZ + tr.dir.z * dist;
+          g.world.toLocal(tx, ty, tz, tr.mesh.position);
         });
       }
-      const shake = Math.sin(t * 48) * 0.35;
+      const shake = Math.sin(t * 48) * 0.32;
       if (!isWarmup) {
         if (!s.flak1 && t > 1.2) { s.flak1 = true; this._playCombatSfx("flak_boom"); }
         if (!s.flak2 && t > 3.1) { s.flak2 = true; this._playCombatSfx("flak_boom"); }
         if (g.audio && g.audio.updatePlaneEngine && s.fakePlane) g.audio.updatePlaneEngine(s.fakePlane, 0, dt);
       }
-      g.world.toLocal(jx - Math.sin(jYaw) * 30 + 14 + shake, jy + 7 + shake * 0.5, jz - Math.cos(jYaw) * 30 + 10, this._tmpCamPos);
+      g.world.toLocal(jx - Math.sin(jYaw) * 28 + 12 + shake, jy + 7 + shake * 0.5, jz - Math.cos(jYaw) * 28 + 8, this._tmpCamPos);
       g.world.toLocal(jx + Math.sin(jYaw) * 35, jy - 5, jz + Math.cos(jYaw) * 35, this._tmpLookAt);
-      camRollRad = 0.16 * Math.sin(p * Math.PI * 1.5);
+      lockCameraDirect = true;
+      camRollRad = 0.14 * Math.sin(p * Math.PI * 1.5);
       focusGx = jx; focusGy = jy; focusGz = jz;
       envAudioOpts = { weather: "overcast", isNight: false, altitude: jy, speedKmh: 940 };
     }
 
-    // 9. BASTION-140 D-DAY BEACHHEAD ASSAULT + 1.2s FLIR SNAP!
-    else if (sc.id === "bastion_dday_assault" && s.btr) {
+    // 9. BASTION-140 D-DAY ASSAULT — PINDAD HARIMAU (ANIMATED TRACKS, TURRET & 105MM CANNON FIRE!)
+    else if (sc.id === "bastion_dday_assault" && s.harimau) {
       const p = t / sc.duration;
-      const vx = s.gx + Math.sin(t * 0.6) * 4, vz = s.gz - t * 11;
+      const vx = s.gx + Math.sin(t * 0.5) * 3.5, vz = s.gz - t * 10.5;
       const vy = g.world.getTerrainInfo(vx, vz, false).height + 0.18;
-      g.world.toLocal(vx, vy, vz, s.btr.rig.root.position);
-      s.btr.rig.root.rotation.set(Math.sin(t * 5) * 0.03, Math.PI, Math.cos(t * 4) * 0.03);
-      this._animateCarVisuals(s.btr, dt, { speedKmh: 42, rpm: 2400, steerAngle: 0, roll: 0, bounceY: Math.sin(t * 8) * 0.04 });
+      g.world.toLocal(vx, vy, vz, s.harimau.rig.root.position);
+      s.harimau.rig.root.rotation.set(0, Math.PI, 0);
 
-      if (s.tracers) {
-        s.tracers.forEach((tr) => {
-          const cyc = ((t * 2.4 + tr.seed) % 1.0);
-          g.world.toLocal(vx + (tr.seed - 3.5) * 14, vy + 2.5 + cyc * 14, vz - 90 + cyc * 130, tr.mesh.position);
-          tr.mesh.rotation.x = Math.PI * 0.48;
+      // Smoothly sweep turret onto Bastion-140 bunkers and fire 105mm main gun at t=1.9s & t=4.5s!
+      const turYaw = Math.sin(t * 0.75) * 0.38;
+      const shot1Age = t - 1.9, shot2Age = t - 4.5;
+      const flashOn = (shot1Age >= 0 && shot1Age < 0.18) || (shot2Age >= 0 && shot2Age < 0.18);
+      s.harimau.wheelRot += dt * 18.0;
+      const sp = s.harimau.wheelRot;
+      if (s.harimau.rig.updateVisuals) {
+        s.harimau.rig.updateVisuals(dt, {
+          rideHeight: 0.34, hoodOpen: false, xrayActive: false, engineRunning: true,
+          speedKmh: 38, rpm: 2300, throttle: 0.9, brake: 0, steerAngle: 0, headlightsOn: true,
+          turretYaw: turYaw, gunPitch: 0.08,
+          btrFlashTimer: flashOn ? 0.15 : 0,
+          t72FlashTimer: flashOn ? 0.15 : 0,
+          wheelSpins: [sp, sp, sp, sp, sp, sp, sp, sp, sp, sp, sp, sp]
         });
       }
 
-      // Brief 1.2s green/white FLIR thermal-sight snap mid-assault!
-      if (this._dom) this._dom.flir.classList.toggle("active", !isWarmup && t >= 3.0 && t <= 4.3);
-      if (!isWarmup) {
-        if (!s.boom1 && t > 1.5) { s.boom1 = true; this._playCombatSfx("flak_boom"); }
-        if (!s.boom2 && t > 3.6) { s.boom2 = true; this._playCombatSfx("flak_boom"); }
-        this._driveRealCarDopplerAudio(dt, vx + 12, vz + 14, [{ x: vx, z: vz, vx: 0, vz: -11, baseRpm: 2400, speedKmh: 42, engSpec: s.btr.engSpec, throttle: 0.9 }]);
+      // Glowing outgoing 105mm shell streaking out of the barrel + muzzle flash light!
+      const activeShotAge = (shot2Age >= 0 && shot2Age < 0.85) ? shot2Age : ((shot1Age >= 0 && shot1Age < 0.85) ? shot1Age : -1);
+      if (s.shellOrb && s.muzzleLight) {
+        s.shellOrb.visible = (!isWarmup && activeShotAge >= 0);
+        const fireYaw = Math.PI + turYaw;
+        if (s.shellOrb.visible) {
+          const dS = 5.5 + activeShotAge * 165;
+          g.world.toLocal(vx + Math.sin(fireYaw) * dS, vy + 2.25 + activeShotAge * 4, vz + Math.cos(fireYaw) * dS, s.shellOrb.position);
+        }
+        g.world.toLocal(vx + Math.sin(fireYaw) * 5.2, vy + 2.3, vz + Math.cos(fireYaw) * 5.2, s.muzzleLight.position);
+        s.muzzleLight.intensity = (!isWarmup && flashOn) ? 28 : 0;
       }
-      const camGx = vx + 12 - p * 4, camGz = vz + 14;
-      const camGy = g.world.getTerrainInfo(camGx, camGz, false).height + 2.4 + Math.sin(t * 14) * 0.08;
+
+      if (s.tracers) {
+        s.tracers.forEach((tr) => {
+          const dist = ((t * 160 + tr.seed * 120) % 150);
+          g.world.toLocal(vx + tr.offX + tr.dir.x * dist, vy + 3.0 + tr.dir.y * dist, vz - 110 + tr.dir.z * dist, tr.mesh.position);
+        });
+      }
+
+      if (this._dom) this._dom.flir.classList.toggle("active", !isWarmup && t >= 3.1 && t <= 4.3);
+      if (!isWarmup) {
+        if (!s.shot1 && t >= 1.9) { s.shot1 = true; this._playCombatSfx("flak_boom"); }
+        if (!s.shot2 && t >= 4.5) { s.shot2 = true; this._playCombatSfx("flak_boom"); }
+        this._driveRealCarDopplerAudio(dt, vx + 12, vz + 14, [{ x: vx, z: vz, vx: 0, vz: -10.5, baseRpm: 2300, speedKmh: 38, engSpec: s.harimau.engSpec, isTracked: true, throttle: 0.9 }]);
+      }
+      const camGx = vx + 11 - p * 4, camGz = vz + 13;
+      const camGy = g.world.getTerrainInfo(camGx, camGz, false).height + 2.4 + (flashOn ? 0.25 : 0);
       g.world.toLocal(camGx, camGy, camGz, this._tmpCamPos);
-      g.world.toLocal(vx, vy + 1.8, vz - 12, this._tmpLookAt);
-      camRollRad = 0.07; // Gritty Dutch tilt!
+      g.world.toLocal(vx, vy + 1.8, vz - 10, this._tmpLookAt);
+      camRollRad = 0.065;
       focusGx = vx; focusGy = vy; focusGz = vz;
-      envAudioOpts = { weather: "overcast", isNight: false, speedKmh: 42 };
+      envAudioOpts = { weather: "overcast", isNight: false, speedKmh: 38 };
     }
 
-    // 10. 5-STAR MILITSIYA PURSUIT
+    // 10. 5-STAR MILITSIYA PURSUIT — REAL DRY ROAD ONLY + ARMED BTR-80 + TWIN JIMNYS!
     else if (sc.id === "militsiya_pursuit" && s.runner) {
       const p = t / sc.duration;
-      const rx = s.gx + t * 34, rz = s.gz + Math.sin(t * 1.1) * 8;
+      const dist = 35 + t * 30;
+      const rx = s.pA.x + s.dir.x * dist, rz = s.pA.z + s.dir.z * dist;
       const ry = g.world.getTerrainInfo(rx, rz, false).height + 0.14;
-      const yaw = Math.PI * 0.5;
       g.world.toLocal(rx, ry, rz, s.runner.rig.root.position);
-      s.runner.rig.root.rotation.set(0, yaw + Math.sin(t * 2.2) * 0.12, Math.sin(t * 2.2) * 0.05);
-      this._animateCarVisuals(s.runner, dt, { speedKmh: 165, rpm: 7100, steerAngle: 0, roll: 0, bounceY: Math.sin(t * 20) * 0.02 });
+      s.runner.rig.root.rotation.set(0, s.yaw, 0);
+      this._animateCarVisuals(s.runner, dt, { speedKmh: 155, rpm: 7100, steerAngle: 0, roll: 0, bounceY: 0 });
 
-      const c1x = rx - 14, c1z = rz - 2.4, c1y = g.world.getTerrainInfo(c1x, c1z, false).height + 0.16;
-      const c2x = rx - 24, c2z = rz + 2.6, c2y = g.world.getTerrainInfo(c2x, c2z, false).height + 0.16;
-      g.world.toLocal(c1x, c1y, c1z, s.cop1.rig.root.position); s.cop1.rig.root.rotation.set(0, yaw, 0);
-      g.world.toLocal(c2x, c2y, c2z, s.cop2.rig.root.position); s.cop2.rig.root.rotation.set(0, yaw, 0);
-      this._animateCarVisuals(s.cop1, dt, { speedKmh: 160, rpm: 3200, steerAngle: 0, roll: 0, bounceY: 0 });
-      this._animateCarVisuals(s.cop2, dt, { speedKmh: 162, rpm: 5800, steerAngle: 0, roll: 0, bounceY: 0 });
+      const bDist = dist - 14;
+      const bx = s.pA.x + s.dir.x * bDist - s.right.x * 2.2, bz = s.pA.z + s.dir.z * bDist - s.right.z * 2.2;
+      const by = g.world.getTerrainInfo(bx, bz, false).height + 0.16;
+      g.world.toLocal(bx, by, bz, s.armedBtr.rig.root.position); s.armedBtr.rig.root.rotation.set(0, s.yaw, 0);
+      s.armedBtr.wheelRot += dt * 36;
+      if (s.armedBtr.rig.updateVisuals) {
+        const sp = s.armedBtr.wheelRot;
+        s.armedBtr.rig.updateVisuals(dt, {
+          rideHeight: 0.34, hoodOpen: false, xrayActive: false, engineRunning: true,
+          speedKmh: 150, rpm: 3200, throttle: 1, brake: 0, steerAngle: 0, headlightsOn: true,
+          hasBtrTurret: true, turretYaw: Math.sin(t * 1.5) * 0.25, gunPitch: 0.04,
+          wheelSpins: [sp, sp, sp, sp, sp, sp, sp, sp]
+        });
+      }
 
-      // Strobing red & blue police lightbars across the wet road!
+      const j1Dist = dist - 22, j2Dist = dist - 30;
+      const j1x = s.pA.x + s.dir.x * j1Dist + s.right.x * 2.3, j1z = s.pA.z + s.dir.z * j1Dist + s.right.z * 2.3;
+      const j2x = s.pA.x + s.dir.x * j2Dist - s.right.x * 2.1, j2z = s.pA.z + s.dir.z * j2Dist - s.right.z * 2.1;
+      const j1y = g.world.getTerrainInfo(j1x, j1z, false).height + 0.14;
+      const j2y = g.world.getTerrainInfo(j2x, j2z, false).height + 0.14;
+      g.world.toLocal(j1x, j1y, j1z, s.jimny1.rig.root.position); s.jimny1.rig.root.rotation.set(0, s.yaw, 0);
+      g.world.toLocal(j2x, j2y, j2z, s.jimny2.rig.root.position); s.jimny2.rig.root.rotation.set(0, s.yaw, 0);
+      this._animateCarVisuals(s.jimny1, dt, { speedKmh: 152, rpm: 5900, steerAngle: 0, roll: 0, bounceY: 0 });
+      this._animateCarVisuals(s.jimny2, dt, { speedKmh: 150, rpm: 5800, steerAngle: 0, roll: 0, bounceY: 0 });
+
       const flash = Math.floor(t * 10) % 2 === 0;
-      g.world.toLocal(c1x, c1y + 3.2, c1z, s.sirenL.position); s.sirenL.intensity = flash ? 9 : 0;
-      g.world.toLocal(c2x, c2y + 3.2, c2z, s.sirenR.position); s.sirenR.intensity = flash ? 0 : 9;
+      g.world.toLocal(j1x, j1y + 2.8, j1z, s.sirenL.position); s.sirenL.intensity = flash ? 10 : 0;
+      g.world.toLocal(bx,  by  + 3.4, bz,  s.sirenR.position); s.sirenR.intensity = flash ? 0 : 10;
 
-      const camGx = rx + 10 - p * 22, camGz = rz + 9.5;
-      const camGy = ry + 1.85;
+      const camDist = dist + 14 - p * 26;
+      const camGx = s.pA.x + s.dir.x * camDist + s.right.x * 8.5;
+      const camGz = s.pA.z + s.dir.z * camDist + s.right.z * 8.5;
+      const camGy = g.world.getTerrainInfo(camGx, camGz, false).height + 1.95;
       if (!isWarmup) {
         if (!s.sirenStarted && t > 0.2) { s.sirenStarted = true; this._playCombatSfx("siren_wail"); }
-        this._driveRealCarDopplerAudio(dt, camGx, camGz, [{ x: rx, z: rz, vx: 34, vz: 0, baseRpm: 7100, speedKmh: 165, engSpec: s.runner.engSpec, twinTurbo: true, boostPsi: 18, throttle: 1.0 }]);
+        this._driveRealCarDopplerAudio(dt, camGx, camGz, [{ x: rx, z: rz, vx: s.dir.x * 30, vz: s.dir.z * 30, baseRpm: 7100, speedKmh: 155, engSpec: s.runner.engSpec, twinTurbo: true, boostPsi: 18, throttle: 1.0 }]);
       }
       g.world.toLocal(camGx, camGy, camGz, this._tmpCamPos);
-      g.world.toLocal(rx - 8, ry + 1.2, rz, this._tmpLookAt);
+      g.world.toLocal(bx, by + 1.3, bz, this._tmpLookAt);
       lockCameraDirect = true;
-      focusGx = rx; focusGy = ry; focusGz = rz;
-      envAudioOpts = { weather: "rain", isNight: true, speedKmh: 165 };
+      focusGx = bx; focusGy = by; focusGz = bz;
+      envAudioOpts = { weather: "rain", isNight: true, speedKmh: 155 };
     }
 
     // 11. ZOLOTOY MEGA-CITY -> BREAKER-TRIP BLACKOUT
@@ -1829,7 +1955,6 @@ class LiveTrailerV2 {
     // 12. FORGOTTEN COLOSSUS (DOLLY-ZOOM FOV CREEP + ANSWERING HORN!)
     else if (sc.id === "kneeling_mecha_fog") {
       const p = t / sc.duration;
-      // Subtle Vertigo dolly-zoom: tighten FOV 38 -> 32 while drifting back so EINHEIT-02 looms HUGE!
       if (g.camera && !isWarmup) { g.camera.fov = 38 - p * 6.0; g.camera.updateProjectionMatrix(); }
       const viewAng = s.yaw + 0.42 + p * 0.16, dist = 152 + p * 24;
       const camX = s.mx + Math.sin(viewAng) * dist, camZ = s.mz + Math.cos(viewAng) * dist;
@@ -1842,19 +1967,23 @@ class LiveTrailerV2 {
       envAudioOpts = { weather: "fog", isNight: true, speedKmh: 0, seaDread: 0.25 };
     }
 
-    // 13. ABYSSAL DREADNOUGHT
+    // 13. ABYSSAL DREADNOUGHT — REAL 263M GHOST YAMATO MESH!
     else if (sc.id === "abyssal_dreadnought") {
       const p = t / sc.duration;
-      const sx = s.gx, sz = s.gz - t * 6, sy = s.seaL + 0.2 + Math.sin(t * 1.1) * 0.7;
-      if (s.shipMesh) { g.world.toLocal(sx, sy, sz, s.shipMesh.position); s.shipMesh.rotation.set(0, 0.25, Math.sin(t * 0.9) * 0.03); }
-      const camX = sx + 125 - p * 22, camZ = sz + 115 - p * 28, camY = s.seaL + 7.5 + Math.sin(t * 1.8) * 1.1;
+      const sx = s.gx, sz = s.gz - t * 6.5, sy = s.seaL + 0.2 + Math.sin(t * 1.1) * 0.7;
+      if (s.shipMesh) {
+        s.shipMesh.visible = true;
+        g.world.toLocal(sx, sy, sz, s.shipMesh.position);
+        s.shipMesh.rotation.set(0, 0.28, Math.sin(t * 0.9) * 0.03);
+      }
+      const camX = sx + 135 - p * 24, camZ = sz + 125 - p * 30, camY = s.seaL + 9.0 + Math.sin(t * 1.8) * 1.1;
       if (s.searchSpot && s.searchTarget) {
         g.world.toLocal(sx, sy + 42, sz, s.searchSpot.position);
         g.world.toLocal(camX + Math.sin(t * 0.9) * 55, camY - 2, camZ, s.searchTarget.position);
       }
       if (!isWarmup && !s.hornFired && t > 0.6) { s.hornFired = true; this._playCombatSfx("dreadnought_horn"); }
       g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
-      g.world.toLocal(sx, sy + 22, sz, this._tmpLookAt);
+      g.world.toLocal(sx, sy + 20, sz, this._tmpLookAt);
       camRollRad = Math.sin(t * 1.4) * 0.055;
       focusGx = sx; focusGy = sy + 18; focusGz = sz;
       envAudioOpts = { weather: "fog", isNight: true, speedKmh: 0, seaDread: 0.75 };
@@ -1888,29 +2017,34 @@ class LiveTrailerV2 {
       envAudioOpts = { weather: "fog", isNight: true, threatNear: true, speedKmh: 0 };
     }
 
-    // 15. SKINWALKER — "DON'T HIT THE DEER" (4.4s MICRO-CHILLER!)
-    else if (sc.id === "skinwalker_road" && s.sw) {
-      g.world.toLocal(s.gx, s.gy, s.gz, s.sw.position);
-      s.sw.rotation.y = Math.PI * 0.45; // Body sideways across road...
-      // ...then ONLY its head slowly snaps straight toward the camera headlights!
-      const headTurn = Math.min(1, Math.max(0, (t - 1.4) / 1.4));
-      if (s.headPivot) s.headPivot.rotation.y = -Math.PI * 0.45 * headTurn;
-      const camGx = s.gx, camGz = s.gz + 16 - t * 0.8, camGy = s.gy + 1.45;
-      if (s.spot && s.spotTarget) { g.world.toLocal(camGx, camGy + 0.3, camGz, s.spot.position); g.world.toLocal(s.gx, s.gy + 2.2, s.gz, s.spotTarget.position); }
+    // 15. SKINWALKER — REAL g.skinwalker.mesh!
+    else if (sc.id === "skinwalker_road") {
+      if (s.swMesh) {
+        s.swMesh.visible = true;
+        g.world.toLocal(s.gx, s.gy, s.gz, s.swMesh.position);
+        // Starts sideways in headlights, then slowly turns straight into the camera!
+        const turn = Math.min(1, Math.max(0, (t - 1.3) / 1.5));
+        s.swMesh.rotation.set(0, Math.PI * 0.48 * (1 - turn), 0);
+        if (g.skinwalker && g.skinwalker.headGroup) {
+          g.skinwalker.headGroup.rotation.y = -Math.PI * 0.45 * turn;
+        }
+      }
+      const camGx = s.gx, camGz = s.gz + 14.5 - t * 0.9, camGy = s.gy + 1.45;
+      if (s.spot && s.spotTarget) { g.world.toLocal(camGx, camGy + 0.3, camGz, s.spot.position); g.world.toLocal(s.gx, s.gy + 2.0, s.gz, s.spotTarget.position); }
       if (!isWarmup && !s.screechFired && t > sc.duration - 0.35) { s.screechFired = true; this._playCombatSfx("skinwalker_screech"); }
       g.world.toLocal(camGx, camGy, camGz, this._tmpCamPos);
-      g.world.toLocal(s.gx, s.gy + 2.4, s.gz, this._tmpLookAt);
+      g.world.toLocal(s.gx, s.gy + 2.1, s.gz, this._tmpLookAt);
       lockCameraDirect = true;
       focusGx = s.gx; focusGy = s.gy + 2; focusGz = s.gz;
       envAudioOpts = { weather: "fog", isNight: true, threatNear: true, speedKmh: 0 };
     }
 
-    // 16. ARCTIC T-72 CONVOY -> UNSEEN KAIJU SCREECH -> ATOMIC BREATH -> CAROUSEL COOK-OFF!
+    // 16. ARCTIC T-72 CONVOY -> SKY-ANGLED ATOMIC BREATH -> CAROUSEL COOK-OFF + SURVIVING TANKS EVADING!
     else if (sc.id === "arctic_kaiju_cookoff" && s.tanks) {
       const p = t / sc.duration;
-      const boomT = 5.45;
-      const beamStart = 4.25;
-      const roarStart = 2.55;
+      const boomT = 5.15;
+      const beamStart = 4.05;
+      const roarStart = 2.40;
       const moveT = Math.min(t, boomT);
       const leadZ = s.gz + moveT * 9.5;
       const leadX = s.gx;
@@ -1918,36 +2052,45 @@ class LiveTrailerV2 {
 
       for (let i = 0; i < s.tanks.length; i++) {
         const tk = s.tanks[i];
-        const tz = (i === 0 ? leadZ : s.gz + t * 9.5) + tk.offZ;
-        const tx = s.gx + (i === 1 ? 1.5 : (i === 2 ? -1.5 : 0));
+        let tx = s.gx + tk.offX;
+        let tz = (i === 0 ? leadZ : s.gz + t * 9.5) + tk.offZ;
+        let tYaw = 0;
+        let tSpd = 34;
+
+        // Surviving T-72 #2 & #3 react smoothly to the carousel detonation — swerving hard away & accelerating!
+        if (i > 0 && t > boomT + 0.15) {
+          const evT = t - (boomT + 0.15);
+          const turnEase = Math.min(1, evT / 1.1);
+          tYaw = tk.evadeDir * 1.15 * turnEase;
+          tx += tk.evadeDir * (evT * evT * 5.8);
+          tz -= evT * 4.5 * turnEase; // Peel back and away from the blast!
+          tSpd = 46;
+        }
         const ty = g.world.getTerrainInfo(tx, tz, false).height + 0.16;
         g.world.toLocal(tx, ty, tz, tk.rig.root.position);
-        tk.rig.root.rotation.set(0, 0, 0);
-        this._animateCarVisuals(tk, dt, { speedKmh: (i === 0 && t >= boomT) ? 0 : 34, rpm: 2100, steerAngle: 0, roll: 0, bounceY: Math.sin(t * 9 + i) * 0.02 });
+        tk.rig.root.rotation.set(0, tYaw, 0);
+        this._animateCarVisuals(tk, dt, { speedKmh: (i === 0 && t >= boomT) ? 0 : tSpd, rpm: 2300, steerAngle: 0, roll: 0, bounceY: 0 });
       }
 
-      // Unseen Kamen-Kaiju roar + Cherenkov cyan glow from behind the snowy ridge!
       if (!isWarmup && !s.roarFired && t >= roarStart) { s.roarFired = true; this._playCombatSfx("kaiju_screech"); }
       if (!isWarmup && !s.beamFired && t >= beamStart) { s.beamFired = true; this._playCombatSfx("atomic_beam"); }
       if (!isWarmup && !s.boomFired && t >= boomT)     { s.boomFired = true; this._playCombatSfx("carousel_detonation"); }
 
       const glowBuild = Math.max(0, Math.min(1, (t - roarStart) / 1.5));
       if (s.cyanSkyLight) {
-        g.world.toLocal(leadX - 75, leadY + 35, leadZ + 18, s.cyanSkyLight.position);
-        s.cyanSkyLight.intensity = (!isWarmup && t >= roarStart && t < boomT + 0.5) ? glowBuild * 22 : 0;
+        g.world.toLocal(leadX - 75, leadY + 65, leadZ + 12, s.cyanSkyLight.position);
+        s.cyanSkyLight.intensity = (!isWarmup && t >= roarStart && t < boomT + 0.5) ? glowBuild * 24 : 0;
       }
 
-      // Searing Atomic Breath beam ripping horizontally from off-screen left into the lead T-72!
+      // Sky-angled Atomic Breath ripping steeply DOWN from high sky-left onto lead T-72!
       if (s.beamGrp) {
         s.beamGrp.visible = (!isWarmup && t >= beamStart && t < boomT + 0.35);
         if (s.beamGrp.visible) {
-          const bp = Math.min(1, (t - beamStart) / 0.35);
-          g.world.toLocal(leadX - 90 + bp * 45, leadY + 2.2, leadZ, s.beamGrp.position);
-          s.beamGrp.scale.set(1, 0.8 + Math.sin(t * 45) * 0.25, 0.8 + Math.cos(t * 45) * 0.25);
+          g.world.toLocal(leadX - 78, leadY + 72, leadZ, s.beamGrp.position);
+          s.beamGrp.scale.set(0.85 + Math.sin(t * 45) * 0.25, 1, 0.85 + Math.cos(t * 45) * 0.25);
         }
       }
 
-      // CATASTROPHIC T-72 CAROUSEL AMMO COOK-OFF (Fireball + Turret launching sky-high!)
       const postBoom = t - boomT;
       if (s.fireball && s.flyingTurret && s.blastLight) {
         const exploded = (!isWarmup && postBoom >= 0);
@@ -1957,47 +2100,61 @@ class LiveTrailerV2 {
           const fScale = 2.0 + Math.min(22, postBoom * 18);
           g.world.toLocal(leadX, leadY + 1.8 + postBoom * 4.5, leadZ, s.fireball.position);
           s.fireball.scale.set(fScale, fScale * 1.25, fScale);
-          // Turret blasts vertically into the blizzard spinning end-over-end!
           const turY = leadY + 2.2 + postBoom * 28 - postBoom * postBoom * 4.9;
           g.world.toLocal(leadX + postBoom * 3.5, turY, leadZ - postBoom * 2.0, s.flyingTurret.position);
           s.flyingTurret.rotation.set(postBoom * 6.5, postBoom * 4.2, postBoom * 5.0);
           g.world.toLocal(leadX, leadY + 6, leadZ, s.blastLight.position);
-          s.blastLight.intensity = Math.max(0, 35 * (1 - postBoom * 0.4));
+          s.blastLight.intensity = Math.max(0, 35 * (1 - postBoom * 0.35));
         } else {
           s.blastLight.intensity = 0;
         }
       }
 
-      const camGx = leadX + 26 - p * 6, camGz = leadZ + 22 - p * 8;
-      const shakeAmt = (t >= boomT) ? 1.4 : ((t >= roarStart) ? 0.38 : 0.04);
-      const camGy = g.world.getTerrainInfo(camGx, camGz, false).height + 3.8 + Math.sin(t * 52) * shakeAmt;
+      const camGx = leadX + 30 - p * 6, camGz = leadZ + 18 - p * 12;
+      const shakeAmt = (t >= boomT) ? 1.3 : ((t >= roarStart) ? 0.35 : 0.03);
+      const camGy = g.world.getTerrainInfo(camGx, camGz, false).height + 5.2 + Math.sin(t * 52) * shakeAmt;
       if (!isWarmup && t < boomT) {
         this._driveRealCarDopplerAudio(dt, camGx, camGz, [{ x: leadX, z: leadZ, vx: 0, vz: 9.5, baseRpm: 2100, speedKmh: 34, engSpec: s.tanks[0].engSpec, isTracked: true, throttle: 0.85 }]);
       }
       g.world.toLocal(camGx + Math.cos(t * 47) * shakeAmt, camGy, camGz, this._tmpCamPos);
-      g.world.toLocal(leadX, leadY + 2.6 + (postBoom > 0 ? postBoom * 3.5 : 0), leadZ - 6, this._tmpLookAt);
+      g.world.toLocal(leadX, leadY + 4.0 + (postBoom > 0 ? postBoom * 2.5 : 0), leadZ - 10, this._tmpLookAt);
       lockCameraDirect = true;
       focusGx = leadX; focusGy = leadY + 4; focusGz = leadZ;
       envAudioOpts = { weather: "snow", isNight: true, speedKmh: 34 };
     }
 
-    // 17. FAT APE'S FARM SANCTUARY
+    // 17. FAT APE'S FARM SANCTUARY + PEACEFUL TURBOPROP FLYOVER!
     else if (sc.id === "fat_ape_sanctuary") {
       const p = t / sc.duration;
-      const camX = s.gx + 46 - p * 26, camZ = s.gz + 42 - p * 14, camY = s.baseH + 14 - p * 3.5;
+      if (s.propPlane) {
+        const px = s.gx - 130 + p * 270;
+        const pz = s.gz - 45 + Math.sin(p * Math.PI) * 28;
+        const py = s.baseH + 46 + Math.sin(t * 0.9) * 1.5;
+        g.world.toLocal(px, py, pz, s.propPlane.position);
+        s.propPlane.rotation.set(0.02, Math.PI * 0.48, -0.14 * Math.sin(p * Math.PI));
+        const ud = s.propPlane.userData || {};
+        if (Array.isArray(ud.props)) ud.props.forEach((pr) => { if (pr) pr.rotation.z += dt * 38; });
+      }
+      if (!isWarmup && g.audio && g.audio.updatePlaneEngine && s.fakeProp) {
+        g.audio.updatePlaneEngine(s.fakeProp, 0, dt);
+      }
+      const camX = s.gx + 46 - p * 24, camZ = s.gz + 44 - p * 14, camY = s.baseH + 14 - p * 2.5;
       g.world.toLocal(camX, camY, camZ, this._tmpCamPos);
-      g.world.toLocal(s.gx, s.baseH + 3.5, s.gz, this._tmpLookAt);
-      focusGx = s.gx; focusGy = s.baseH + 5; focusGz = s.gz;
+      g.world.toLocal(s.gx, s.baseH + 12, s.gz, this._tmpLookAt);
+      focusGx = s.gx; focusGy = s.baseH + 12; focusGz = s.gz;
       envAudioOpts = { weather: "clear", isNight: false, inSanctuary: true, speedKmh: 0 };
     }
 
-    // 18. MIL-8 HQ PASS WITH STOIC KRASNO-01
+    // 18. MIL-8 HQ PASS — SAFE HIGH TRAJECTORY WELL CLEAR OF STOIC KRASNO-01!
     else if (sc.id === "mi8_hq_pass") {
       const p = t / sc.duration;
-      const hx = -95 + p * 270, hz = -30 + p * 95 + Math.sin(p * Math.PI) * 18, hy = s.baseH + 34 - p * 8 + Math.sin(t * 1.4) * 1.1;
+      // Sweeps high (baseH + 58m) and well north of KRASNO-01 (185, 82) so it NEVER looks like crashing into it!
+      const hx = -110 + p * 340;
+      const hz = -55 + p * 40 - Math.sin(p * Math.PI) * 28;
+      const hy = s.baseH + 58 + Math.sin(t * 1.2) * 1.2;
       if (s.mi8) {
         g.world.toLocal(hx, hy, hz, s.mi8.position);
-        s.mi8.rotation.set(0.14, Math.atan2(270, 95), -0.18 * Math.sin(p * Math.PI));
+        s.mi8.rotation.set(0.12, Math.atan2(340, 40), -0.16 * Math.sin(p * Math.PI));
         const ud = s.mi8.userData || {};
         if (ud.mainRotor) ud.mainRotor.rotation.y += dt * 26.0;
         if (ud.tailRotor) ud.tailRotor.rotation.x += dt * 42.0;
@@ -2008,9 +2165,9 @@ class LiveTrailerV2 {
         for (const m of g.savannaMechas.mechas) if (m && m.root) m.root.visible = (m === s.k1);
       }
       if (!isWarmup && g.audio && g.audio.updatePlaneEngine && s.fakeHeli) g.audio.updatePlaneEngine(s.fakeHeli, 0, dt);
-      const camX = s.hqGx + 18 - p * 12, camZ = s.hqGz + 58 - p * 18;
+      const camX = s.hqGx + 14 - p * 10, camZ = s.hqGz + 62 - p * 16;
       g.world.toLocal(camX, g.world.getTerrainInfo(camX, camZ, false).height + 5.5, camZ, this._tmpCamPos);
-      g.world.toLocal(hx, hy - 1.5, hz, this._tmpLookAt);
+      g.world.toLocal(hx * 0.65 + 185 * 0.35, hy * 0.65 + (s.baseH + 22) * 0.35, hz * 0.65 + 82 * 0.35, this._tmpLookAt);
       focusGx = hx; focusGy = hy; focusGz = hz;
       envAudioOpts = { weather: "clear", isNight: false, altitude: hy, speedKmh: 165 };
     }
