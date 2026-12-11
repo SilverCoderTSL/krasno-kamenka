@@ -79,9 +79,16 @@ Object.assign(KK.World.prototype, {
       const segs = [], pad = tz.trackWidth + 95;
       for (let i = 0; i < samples.length; i++) {
         const a = samples[i], b = samples[(i + 1) % samples.length];
+        const u0 = i / samples.length;
+        const u1 = ((i + 1) % samples.length) / samples.length;
+        const uMid = (i + 0.5) / samples.length;
+        const isLooseSeg = this.isCircuitLooseAtU(tz, uMid);
         segs.push({
           x0: a[0], z0: a[1], dy0: a[2],
           x1: b[0], z1: b[1], dy1: b[2],
+          u0, u1,
+          isLoose: isLooseSeg,
+          surfaceType: isLooseSeg ? "loose" : (tz.isRallyTrack ? "loose" : "tarmac"),
           minX: Math.min(a[0], b[0]) - pad, maxX: Math.max(a[0], b[0]) + pad,
           minZ: Math.min(a[1], b[1]) - pad, maxZ: Math.max(a[1], b[1]) + pad,
           idx: i
@@ -132,6 +139,22 @@ Object.assign(KK.World.prototype, {
 
       this.gpCircuits.push({ zone: tz, segs, samples, startFrame, auxCurves });
     }
+  },
+
+
+  isCircuitLooseAtU(tz, u) {
+    if (!tz || !Array.isArray(tz.looseZones) || tz.looseZones.length === 0) return false;
+    const normU = ((u % 1) + 1) % 1;
+    for (let i = 0; i < tz.looseZones.length; i++) {
+      const z = tz.looseZones[i];
+      if (!Array.isArray(z) || z.length < 2) continue;
+      if (z[0] <= z[1]) {
+        if (normU >= z[0] && normU <= z[1]) return true;
+      } else {
+        if (normU >= z[0] || normU <= z[1]) return true;
+      }
+    }
+    return false;
   },
 
   // Fast world-space distance check to any GP/Rally circuit centerline (including auxiliary tracks!)
@@ -316,11 +339,29 @@ Object.assign(KK.World.prototype, {
         if (startApronBlend > 0.001 && !onTrack && !onKerb) {
           effectiveDy = effectiveDy * (1 - startApronBlend) + startComplexDy * startApronBlend;
         }
+        let segLoose = false;
+        if (gp && gp.segs && distFromTrack <= halfTrack + 2.5) {
+          let bestSegD = Infinity;
+          for (let si = 0; si < gp.segs.length; si++) {
+            const sg = gp.segs[si];
+            if (lx < sg.minX || lx > sg.maxX || lz < sg.minZ || lz > sg.maxZ) continue;
+            const vx = sg.x1 - sg.x0, vz = sg.z1 - sg.z0, l2 = vx * vx + vz * vz;
+            const t = l2 > 0 ? Math.max(0, Math.min(1, ((lx - sg.x0) * vx + (lz - sg.z0) * vz) / l2)) : 0;
+            const d = Math.hypot(lx - (sg.x0 + vx * t), lz - (sg.z0 + vz * t));
+            if (d < bestSegD) {
+              bestSegD = d;
+              segLoose = !!sg.isLoose;
+            }
+          }
+        }
+        const isLoosePatch = !onAuxTrack && (segLoose || this.isCircuitLooseAtU(tz, ((Math.atan2(lz, lx) + Math.PI) / (Math.PI * 2))));
         return {
           zone: tz,
           onTrack: onTrack || onSkidpad || onAccess,
           onCenterLine: (distFromTrack < 0.75) && (Math.floor((Math.atan2(lz, lx) + Math.PI) * 32) % 2 === 0),
           onKerb,
+          isLoose: isLoosePatch,
+          surfaceType: (onTrack && isLoosePatch) ? "loose" : "tarmac",
           blend,
           targetY: (tz._baseH || 10.0) + effectiveDy
         };
@@ -621,6 +662,7 @@ Object.assign(KK.World.prototype, {
           });
 
           const tPos = [], tUv = [], tIdx = [];
+          const lPos = [], lUv = [], lIdx = [];
           const kPos = [], kUv = [], kIdx = [];
           const kerbW = 2.2;
           let cumDist = 0;
@@ -684,14 +726,27 @@ Object.assign(KK.World.prototype, {
             const l1x = p1[0] - normX[j] * halfT, l1z = p1[1] - normZ[j] * halfT;
             const r1x = p1[0] + normX[j] * halfT, r1z = p1[1] + normZ[j] * halfT;
 
-            pushRaceQuad(
-              tPos, tUv, tIdx,
-              l0x, dy0 + 0.085, l0z,
-              r0x, dy0 + 0.085, r0z,
-              l1x, dy1 + 0.085, l1z,
-              r1x, dy1 + 0.085, r1z,
-              v0, v1
-            );
+            const segUMid = (i + 0.5) / N;
+            const isSegLoose = this.isCircuitLooseAtU(tz, segUMid);
+            if (isSegLoose) {
+              pushRaceQuad(
+                lPos, lUv, lIdx,
+                l0x, dy0 + 0.095, l0z,
+                r0x, dy0 + 0.095, r0z,
+                l1x, dy1 + 0.095, l1z,
+                r1x, dy1 + 0.095, r1z,
+                v0, v1
+              );
+            } else {
+              pushRaceQuad(
+                tPos, tUv, tIdx,
+                l0x, dy0 + 0.085, l0z,
+                r0x, dy0 + 0.085, r0z,
+                l1x, dy1 + 0.085, l1z,
+                r1x, dy1 + 0.085, r1z,
+                v0, v1
+              );
+            }
 
             // Open kerb mouths cleanly wherever an auxiliary track / pit lane branches off!
             const kl0x = p0[0] - normX[i] * (halfT + kerbW), kl0z = p0[1] - normZ[i] * (halfT + kerbW);
@@ -729,6 +784,39 @@ Object.assign(KK.World.prototype, {
           const tMesh = new THREE.Mesh(tGeo, matRaceRoad);
           tMesh.frustumCulled = false;
           tGrp.add(tMesh);
+
+          if (lPos.length > 0) {
+            const lcv = document.createElement("canvas");
+            lcv.width = 256; lcv.height = 256;
+            const lctx = lcv.getContext("2d");
+            lctx.fillStyle = "#875c3c";
+            lctx.fillRect(0, 0, 256, 256);
+            let lsd = 4421;
+            const lrnd = () => { lsd = (Math.imul(lsd, 1664525) + 1013904223) >>> 0; return lsd / 4294967296; };
+            for (let k = 0; k < 2600; k++) {
+              const d = Math.floor(lrnd() * 36) - 18;
+              lctx.fillStyle = `rgb(${135 + d},${92 + d},${60 + Math.floor(d * 0.7)})`;
+              lctx.fillRect(lrnd() * 256, lrnd() * 256, 3, 2);
+            }
+            const looseTex = new THREE.CanvasTexture(lcv);
+            looseTex.wrapS = looseTex.wrapT = THREE.RepeatWrapping;
+            looseTex.anisotropy = 2;
+            const matLooseRoad = new THREE.MeshLambertMaterial({
+              map: looseTex,
+              side: THREE.DoubleSide,
+              polygonOffset: true,
+              polygonOffsetFactor: -6.5,
+              polygonOffsetUnits: -6.5
+            });
+            const lGeo = new THREE.BufferGeometry();
+            lGeo.setAttribute("position", new THREE.Float32BufferAttribute(lPos, 3));
+            lGeo.setAttribute("uv", new THREE.Float32BufferAttribute(lUv, 2));
+            lGeo.setIndex(lIdx);
+            lGeo.computeVertexNormals();
+            const lMesh = new THREE.Mesh(lGeo, matLooseRoad);
+            lMesh.frustumCulled = false;
+            tGrp.add(lMesh);
+          }
 
           const kGeo = new THREE.BufferGeometry();
           kGeo.setAttribute("position", new THREE.Float32BufferAttribute(kPos, 3));
@@ -1283,7 +1371,7 @@ Object.assign(KK.World.prototype, {
           tz.checkpoints = [];
           tz._checkpointMats = [];
           this.gpCheckpointMats = tz._checkpointMats;
-          const cpCount = tz.isAirfieldComplex ? 16 : 12;
+          const cpCount = tz.checkpointCount || (tz.isNordschleife ? 28 : (tz.isAirfieldComplex ? 16 : 12));
           for (let ci = 0; ci < cpCount; ci++) {
             const sIdx = Math.floor(((ci + 1) / (cpCount + 1)) * N) % N;
             const pCur = S[sIdx], pNext = S[(sIdx + 1) % N];

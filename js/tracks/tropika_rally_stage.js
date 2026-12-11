@@ -1,38 +1,52 @@
 // ============================================================================
-// RACETRACK MODULE: Sirkuit Reli Gunung Api (9.8 km Tropika Rally)
-// Volcanic Foothill Elevation Profile + Cleared Jungle Stage Corridor!
+// RACETRACK MODULE: Sirkuit Reli Gunung Api (Original Volcanic Rally Stage)
+// Reworked at cx: 74400, cz: 67600, yaw: 0.24 with switchbacks, hairpins,
+// volcanic ridge climbs/drops (-24m to +84m), 22 checkpoints, and no crossings.
 // ============================================================================
 KK.TrackRegistry.register({
   id: "tropika_rally_stage",
-  name: "Sirkuit Reli Gunung Api (9.8 km Tropika Rally)",
+  name: "Sirkuit Reli Gunung Api (Volcanic Rally Stage)",
   shortTitle: "TROPIKA RALLY",
   cx: 74400,
   cz: 67600,
-  rx: 2050,
-  rz: 1550,
-  trackWidth: 13.5,
+  rx: 2150,
+  rz: 1650,
+  trackWidth: 12.5,
   yaw: 0.24,
+  checkpointCount: 22,
   isGpCircuit: true,
   isRallyTrack: true,
   waypoints: [
-    [-1680,  -920,   0],   // Base Camp Start
-    [ -880, -1240,  18],   // Foothill Climb
-    [  120, -1120,  38],   // Bamboo Ridge Crest
-    [  860, -1340,  54],   // Upper Caldera Approach
-    [ 1680,  -980,  68],   // Gunung Api High Saddle (+68m)
-    [ 1880,  -340,  46],   // Lava-Flow Switchback
-    [ 1180,  -120,  32],   // Hairpin Entry
-    [ 1620,   420,  16],   // Jungle Canopy Descent
-    [ 1820,  1040,  -8],   // River Gorge Compression
-    [ 1140,  1380,  12],   // Sawah Terrace Rise
-    [  420,  1020,  28],   // Mid-Stage Crest
-    [  -80,  1420,   6],   // Mud-Hollow Chicane
-    [ -860,  1260, -10],   // Lower Fern Valley
-    [-1480,   920,  14],   // West Ridge Climb
-    [-1040,   440,  26],   // Technical Hairpin
-    [-1740,   120,  10],   // Fast Gravel Sweep
-    [-1360,  -380,  18],   // Final Crest
-    [-1820,  -660,   4]    // Finish Sprint
+    [ -1740,   -980,    0],
+    [ -1160,  -1240,   16],
+    [  -540,  -1020,   28],
+    [    60,  -1280,   46],
+    [   740,  -1060,   58],
+    [  1320,  -1340,   74],
+    [  1860,  -1040,   84],
+    [  1980,   -460,   62],
+    [  1260,   -620,   50],
+    [  1760,   -160,   36],
+    [  1080,   -260,   26],
+    [  1680,    180,   12],
+    [  1120,    240,    4],
+    [  1860,    680,  -14],
+    [  1640,   1240,  -24],
+    [  1060,   1040,  -10],
+    [  1280,   1440,    8],
+    [   620,   1480,   24],
+    [   440,    980,   34],
+    [   -40,   1120,   20],
+    [  -260,   1480,    4],
+    [  -840,   1420,  -12],
+    [ -1360,   1160,    6],
+    [  -920,    840,   22],
+    [ -1560,    680,   34],
+    [ -1080,    380,   42],
+    [ -1780,    240,   26],
+    [ -1240,    -60,   18],
+    [ -1840,   -420,   10],
+    [ -1420,   -720,    5]
   ],
-  desc: "Long 9.8 km Tropikan Jungle Gravel Rally Stage — volcanic ridge climbs, gorge compressions, fast red-clay sweeps & tight switchback hairpins built for WRC / AWD drift machines!"
+  desc: "Original volcanic gravel rally stage with zig-zag caldera switchbacks, tight hairpins, gorge compressions, -24m to +84m elevation relief, and 22 checkpoints."
 });

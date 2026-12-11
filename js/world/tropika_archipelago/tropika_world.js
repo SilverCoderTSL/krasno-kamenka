@@ -172,6 +172,299 @@ Object.assign(KK.World.prototype, {
       spawnWorldMilVehicle(ab.vid, ab.paint, ab.x, ab.z, ab.yaw);
     }
 
+
+    // ------------------------------------------------------------------------
+    // 1D. INCONSISTENT INDONESIAN HIGHLAND SHORTCUTS: SELECTIVE MOUNTAIN TUNNELS
+    //     & BLASTED BASALT ROCK CUTS (Sparse, uneven infrastructure — not everywhere!)
+    // ------------------------------------------------------------------------
+    this.tropikaTunnels = [
+      // 1. Terowongan Gunung Api (Old Dutch/SOE single-bore mountain shortcut near Lereng Api pass)
+      {
+        id: "terowongan_gunung_api",
+        name: "Terowongan Gunung Api (180m Bore)",
+        x: 72180, z: 58050, yaw: 1.18,
+        length: 180, width: 10.2, height: 6.4,
+        lining: "patched_concrete", litRatio: 0.45,
+        signTop: "TEROWONGAN GUNUNG API • 180M",
+        signSub: "AWAS LICIN & BATU JATUH • LAMPU NYALAKAN!"
+      },
+      // 2. Terowongan Kabut (Raw half-unlined basalt bore cutting under Kabut ridge)
+      {
+        id: "terowongan_kabut",
+        name: "Terowongan Kabut (135m Unlined Bore)",
+        x: 68920, z: 61780, yaw: 0.52,
+        length: 135, width: 9.2, height: 5.8,
+        lining: "raw_basalt", litRatio: 0.25,
+        signTop: "TEROWONGAN KABUT • SEMPIT",
+        signSub: "BERGANTIAN MASUK • KLAKSON SEBELUM TIKUNGAN"
+      },
+      // 3. Terowongan Danau Merah (Short 95m crater-rim cut tunnel on upper rally route)
+      {
+        id: "terowongan_danau_merah",
+        name: "Terowongan Danau Merah (95m Bore)",
+        x: 76950, z: 66850, yaw: 0.58,
+        length: 95, width: 10.8, height: 6.6,
+        lining: "patched_concrete", litRatio: 0.70,
+        signTop: "TEROWONGAN DANAU MERAH",
+        signSub: "JALUR PINTAS KALDERA • BATAS 50 KM/JAM"
+      }
+    ];
+
+    this.tropikaRockCuts = [
+      // 1. Belah Bukit Sawah Pass (narrow blasted basalt trench bypassing steep switchback crest)
+      {
+        id: "cut_sawah_pass",
+        name: "Tebing Belah Sawah Pass",
+        x: 66420, z: 59080, yaw: 0.70,
+        length: 145, width: 10.5, wallH: 13.5, finished: false
+      },
+      // 2. Jalan Belah Lereng Api (deep volcanic rock cut with partial concrete retaining blocks)
+      {
+        id: "cut_lereng_api",
+        name: "Jalan Belah Lereng Api",
+        x: 73420, z: 57920, yaw: 1.42,
+        length: 170, width: 11.4, wallH: 16.0, finished: true
+      },
+      // 3. Celahan Bukit Bambu (cramped single-lane rock cut with bamboo poles & fallen scree)
+      {
+        id: "cut_bukit_bambu",
+        name: "Celahan Bukit Bambu",
+        x: 75180, z: 63680, yaw: 0.64,
+        length: 115, width: 9.4, wallH: 11.0, finished: false
+      },
+      // 4. Tebing Batu Pantai Barat (coastal cliff cut near Kampung Nelayan)
+      {
+        id: "cut_pantai_barat",
+        name: "Tebing Batu Pantai Barat",
+        x: 62550, z: 61420, yaw: -1.45,
+        length: 105, width: 10.0, wallH: 10.5, finished: false
+      }
+    ];
+
+    // Query helper so terrain/physics/camera systems can detect when the player is inside a Tropika tunnel or rock cut
+    this.getTropikaTunnelInfo = (wx, wz) => {
+      for (let i = 0; i < this.tropikaTunnels.length; i++) {
+        const tn = this.tropikaTunnels[i];
+        const dx = wx - tn.x, dz = wz - tn.z;
+        const c = Math.cos(-tn.yaw), s = Math.sin(-tn.yaw);
+        const lx = dx * c - dz * s;
+        const lz = dx * s + dz * c;
+        const halfW = tn.width * 0.5;
+        const halfL = tn.length * 0.5;
+        if (Math.abs(lx) <= halfW + 1.5 && Math.abs(lz) <= halfL + 4.0) {
+          return {
+            type: "tunnel",
+            tunnel: tn,
+            inBore: Math.abs(lz) <= halfL && Math.abs(lx) <= halfW,
+            floorY: tn._floorY,
+            ceilingY: tn._floorY + tn.height,
+            blend: Math.max(0, Math.min(1, 1.0 - Math.max(0, Math.abs(lz) - halfL) / 4.0))
+          };
+        }
+      }
+      for (let i = 0; i < this.tropikaRockCuts.length; i++) {
+        const rc = this.tropikaRockCuts[i];
+        const dx = wx - rc.x, dz = wz - rc.z;
+        const c = Math.cos(-rc.yaw), s = Math.sin(-rc.yaw);
+        const lx = dx * c - dz * s;
+        const lz = dx * s + dz * c;
+        const halfW = rc.width * 0.5;
+        const halfL = rc.length * 0.5;
+        if (Math.abs(lx) <= halfW + 2.0 && Math.abs(lz) <= halfL + 6.0) {
+          return {
+            type: "rock_cut",
+            cut: rc,
+            inCut: Math.abs(lz) <= halfL && Math.abs(lx) <= halfW,
+            floorY: rc._floorY,
+            blend: Math.max(0, Math.min(1, 1.0 - Math.max(0, Math.abs(lz) - halfL) / 6.0))
+          };
+        }
+      }
+      return null;
+    };
+
+    // Build the 3 Selective Mountain Tunnels (inconsistent concrete vs raw basalt, sparse bulbs, solid side walls)
+    const matDarkAsphalt = new THREE.MeshStandardMaterial({ color: 0x26292e, roughness: 0.90 });
+    const matPatchConc   = new THREE.MeshStandardMaterial({ color: 0x6b7075, roughness: 0.92, side: THREE.DoubleSide });
+    const matRawBore     = new THREE.MeshStandardMaterial({ color: 0x2e3033, roughness: 0.96, side: THREE.DoubleSide });
+    const matDeadBulb    = new THREE.MeshStandardMaterial({ color: 0x3b3f45, roughness: 0.60 });
+
+    for (let ti = 0; ti < this.tropikaTunnels.length; ti++) {
+      const tn = this.tropikaTunnels[ti];
+      const hStart = this.getBaseHeight(tn.x - Math.sin(tn.yaw) * (tn.length * 0.5), tn.z - Math.cos(tn.yaw) * (tn.length * 0.5));
+      const hEnd   = this.getBaseHeight(tn.x + Math.sin(tn.yaw) * (tn.length * 0.5), tn.z + Math.cos(tn.yaw) * (tn.length * 0.5));
+      const floorY = Math.min(hStart, hEnd) + 0.35;
+      tn._floorY = floorY;
+
+      const g = new THREE.Group();
+      g.position.set(tn.x, floorY, tn.z);
+      g.rotation.y = tn.yaw;
+
+      const halfW = tn.width * 0.5;
+      const halfL = tn.length * 0.5;
+      const boreMat = tn.lining === "raw_basalt" ? matRawBore : matPatchConc;
+
+      // Cracked, patched roadbed through the bore
+      const roadSlab = new THREE.Mesh(new THREE.BoxGeometry(tn.width, 0.36, tn.length + 14), matDarkAsphalt);
+      roadSlab.position.set(0, 0.05, 0);
+      g.add(roadSlab);
+
+      // Faded yellow center dashes (only on patched concrete tunnels; raw basalt bore has none!)
+      if (tn.lining === "patched_concrete") {
+        for (let dz = -halfL + 6; dz <= halfL - 6; dz += 12) {
+          const dash = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 4.2), matLamp);
+          dash.position.set(0, 0.24, dz);
+          g.add(dash);
+        }
+      }
+
+      // Arched tunnel roof & uneven ribs
+      const archRad = halfW + 0.55;
+      const arch = new THREE.Mesh(
+        new THREE.CylinderGeometry(archRad, archRad, tn.length, 14, 1, true, 0, Math.PI),
+        boreMat
+      );
+      arch.rotation.z = Math.PI * 0.5;
+      arch.rotation.y = Math.PI * 0.5;
+      arch.position.set(0, tn.height - archRad * 0.72, 0);
+      g.add(arch);
+
+      // Lower side walls + concrete drainage curbs + solid colliders
+      for (const side of [-1, 1]) {
+        const wallX = side * (halfW + 0.55);
+        const sWall = new THREE.Mesh(new THREE.BoxGeometry(1.1, tn.height * 0.65, tn.length), boreMat);
+        sWall.position.set(wallX, tn.height * 0.325, 0);
+        g.add(sWall);
+
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.42, tn.length + 10), matConc);
+        curb.position.set(side * (halfW - 0.15), 0.28, 0);
+        g.add(curb);
+
+        const wxWall = tn.x + Math.cos(tn.yaw) * wallX;
+        const wzWall = tn.z - Math.sin(tn.yaw) * wallX;
+        this._addOrientedBoxCollider(wxWall, wzWall, floorY - 2.0, floorY + tn.height + 2.0, 1.4, tn.length + 2.0, tn.yaw, `${tn.name} Wall`);
+      }
+
+      // Irregular structural ribs & inconsistent ceiling lamps (some working, some dead!)
+      const ribStep = tn.lining === "raw_basalt" ? 18 : 14;
+      let ribIdx = 0;
+      for (let dz = -halfL + 8; dz <= halfL - 8; dz += ribStep) {
+        ribIdx++;
+        if (tn.lining === "patched_concrete" || (ribIdx % 2 === 0)) {
+          const rib = new THREE.Mesh(new THREE.BoxGeometry(tn.width + 1.4, 0.45, 0.85), matConc);
+          rib.position.set(0, tn.height - 0.35, dz);
+          g.add(rib);
+        }
+        const isLit = ((ribIdx * 37 + ti * 13) % 100) < (tn.litRatio * 100);
+        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.18, 0.35), isLit ? matLamp : matDeadBulb);
+        bulb.position.set(((ribIdx % 2 === 0) ? -1.4 : 1.4), tn.height - 0.62, dz);
+        g.add(bulb);
+      }
+
+      // Entry & Exit Portals (weathered concrete headwalls + hand-painted Indonesian warning boards)
+      for (const endSign of [-1, 1]) {
+        const pz = endSign * halfL;
+        const headWall = new THREE.Mesh(new THREE.BoxGeometry(tn.width + 5.6, tn.height + 3.8, 2.2), matConc);
+        headWall.position.set(0, (tn.height + 3.8) * 0.5, pz);
+        g.add(headWall);
+
+        // Dark portal recess cutout frame
+        for (const sx of [-(halfW + 1.2), (halfW + 1.2)]) {
+          const buttress = new THREE.Mesh(new THREE.BoxGeometry(1.8, tn.height + 1.6, 3.6), matBasalt);
+          buttress.position.set(sx, (tn.height + 1.6) * 0.5, pz + endSign * 0.9);
+          g.add(buttress);
+        }
+
+        // Chevron clearance stripes + lore sign facing approaching traffic
+        const pSign = this._makeLoreSignMesh(
+          Math.min(10.2, tn.width), 2.1, "#1e1b16", "#ffb703",
+          "PU BINA MARGA • TROPIKA", tn.signTop, tn.signSub
+        );
+        pSign.position.set(0, tn.height + 1.4, pz + endSign * 1.25);
+        if (endSign < 0) pSign.rotation.y = Math.PI;
+        g.add(pSign);
+      }
+
+      this.rootGroup.add(g);
+    }
+
+    // Build the 4 Selective Blasted Volcanic Rock Cuts (cragged basalt cliffs, partial retaining walls & scree)
+    for (let ci = 0; ci < this.tropikaRockCuts.length; ci++) {
+      const rc = this.tropikaRockCuts[ci];
+      const floorY = this.getBaseHeight(rc.x, rc.z) + 0.15;
+      rc._floorY = floorY;
+
+      const g = new THREE.Group();
+      g.position.set(rc.x, floorY, rc.z);
+      g.rotation.y = rc.yaw;
+
+      const halfW = rc.width * 0.5;
+      const halfL = rc.length * 0.5;
+
+      // Narrow graded gravel/worn-tarmac floor strip through the cut
+      const cutBed = new THREE.Mesh(new THREE.BoxGeometry(rc.width, 0.28, rc.length + 10), rc.finished ? matDarkAsphalt : matSand);
+      cutBed.position.set(0, 0.04, 0);
+      g.add(cutBed);
+
+      // Jagged stepped basalt cliff walls along both sides of the cut
+      const segs = Math.max(6, Math.floor(rc.length / 16));
+      const segLen = rc.length / segs;
+      for (let si = 0; si < segs; si++) {
+        const sz = -halfL + (si + 0.5) * segLen;
+        const taper = Math.sin((si / Math.max(1, segs - 1)) * Math.PI); // tallest in middle of ridge
+        const hL = Math.max(4.5, rc.wallH * (0.45 + 0.65 * taper) + ((si * 17) % 3) * 0.9);
+        const hR = Math.max(4.5, rc.wallH * (0.42 + 0.68 * taper) + ((si * 23) % 3) * 0.8);
+
+        for (const [side, hSide] of [[-1, hL], [1, hR]]) {
+          const jagX = side * (halfW + 1.8 - ((si % 2) * 0.35));
+          const rockBlock = new THREE.Mesh(
+            new THREE.BoxGeometry(4.2, hSide, segLen + 1.4),
+            (si % 3 === 0) ? matRawBore : matBasalt
+          );
+          rockBlock.position.set(jagX, hSide * 0.46, sz);
+          rockBlock.rotation.z = side * -0.09; // slight outward blast batter
+          rockBlock.rotation.y = ((si % 3) - 1) * 0.06;
+          g.add(rockBlock);
+
+          // Inconsistent partial concrete retaining wall only at base of some sections
+          if (rc.finished && (si % 2 === 0)) {
+            const retWall = new THREE.Mesh(new THREE.BoxGeometry(0.9, 2.6, segLen * 0.92), matConc);
+            retWall.position.set(side * (halfW + 0.15), 1.3, sz);
+            g.add(retWall);
+          }
+
+          // Fallen scree boulders & bamboo hazard poles on unfinished cuts
+          if (!rc.finished && (si % 2 === 1)) {
+            const boulder = new THREE.Mesh(new THREE.DodecahedronGeometry(0.85, 0), matBasalt);
+            boulder.position.set(side * (halfW - 0.45), 0.55, sz + 1.5);
+            g.add(boulder);
+
+            const bPole = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 2.4, 5), matBamboo);
+            bPole.position.set(side * (halfW - 0.25), 1.2, sz - 2.0);
+            g.add(bPole);
+          }
+
+          const wxRock = rc.x + Math.cos(rc.yaw) * (side * (halfW + 1.9));
+          const wzRock = rc.z - Math.sin(rc.yaw) * (side * (halfW + 1.9));
+          // Single continuous side collider per side added outside loop below
+        }
+      }
+
+      for (const side of [-1, 1]) {
+        const wxRock = rc.x + Math.cos(rc.yaw) * (side * (halfW + 1.9));
+        const wzRock = rc.z - Math.sin(rc.yaw) * (side * (halfW + 1.9));
+        this._addOrientedBoxCollider(wxRock, wzRock, floorY - 2.0, floorY + rc.wallH, 3.8, rc.length, rc.yaw, `${rc.name} Cliff Wall`);
+      }
+
+      // Entry warning sign on one end only (inconsistent rural signage)
+      const cutSign = this._makeLoreSignMesh(6.2, 1.8, "#22160c", "#fb923c", "JALAN BELAH TEBING", rc.name.toUpperCase(), "RAWAN LONGSOR • JALAN SEMPIT");
+      cutSign.position.set(-(halfW + 0.8), 3.2, -halfL - 2.5);
+      cutSign.rotation.y = Math.PI + 0.25;
+      g.add(cutSign);
+
+      this.rootGroup.add(g);
+    }
+
     // ------------------------------------------------------------------------
     // 2A. HUGE GUNUNG API VOLCANIC GEOTHERMAL POWER STATION (Silver Steam Pipes + Plumes!)
     // ------------------------------------------------------------------------
