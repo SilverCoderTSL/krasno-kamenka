@@ -33,6 +33,46 @@ KK.GarageBlueprint = {
   _xrayHoveredMod: null,
   _xrayRaycaster: null,
   _xrayFocusPreset: "all",
+  _xrayVs: null,
+
+  _syncToggleButtons() {
+    const bShell = document.getElementById("gx-btn-shell");
+    if (bShell) bShell.classList.toggle("active", this._xrayShellOn);
+    const bHood = document.getElementById("gx-btn-hood");
+    if (bHood) bHood.classList.toggle("active", this._xrayHoodOpen);
+    const bSpin = document.getElementById("gx-btn-spin");
+    if (bSpin) bSpin.classList.toggle("active", this._xrayAutoSpin);
+    const bLights = document.getElementById("gx-btn-lights");
+    if (bLights) bLights.classList.toggle("active", this._xrayLightsOn);
+  },
+
+  _getModHp(vs, modId) {
+    if (!vs) return 100;
+    if (modId === "engine_swap") return Math.round(KK.getEngineOverallHealth(vs));
+    if (modId === "tires_psi") {
+      const arr = vs.tiresHP || [100];
+      return Math.round(arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length));
+    }
+    if (vs.parts && vs.parts[modId] && typeof vs.parts[modId].hp === "number") {
+      return Math.round(vs.parts[modId].hp);
+    }
+    if (vs.health && typeof vs.health[modId] === "number") {
+      return Math.round(vs.health[modId]);
+    }
+    return 100;
+  },
+
+  _getAddonIds(vehicleId, modId) {
+    if (vehicleId === "pzkpfw_140a4") {
+      return modId === "addon_front" ? ["sturmKit", "hdWinch"] : ["ledLightbar"];
+    }
+    if (vehicleId === "t72") {
+      return modId === "addon_front"
+        ? ["t72Kontakt5", "t72EmpShield", "hdWinch", "bullbar"]
+        : ["t72Snorkel", "t72AcousticJammer", "t72SeismicFcs", "ledLightbar"];
+    }
+    return modId === "addon_front" ? ["bullbar", "hdWinch"] : ["snorkel", "ledLightbar"];
+  },
 
   setViewMode(mode) {
     this.viewMode = (mode === "2d") ? "2d" : "3d";
@@ -66,6 +106,7 @@ KK.GarageBlueprint = {
       this._xrayHoodOpen = false;
     }
     document.querySelectorAll(".gx-cam-btn").forEach((b) => b.classList.toggle("active", b.dataset.preset === this._xrayFocusPreset));
+    this._syncToggleButtons();
   },
 
   toggleShowroomLights() {
@@ -86,6 +127,7 @@ KK.GarageBlueprint = {
 
   refreshRigVisuals(vs, rebuildMesh = false) {
     if (!this._xrayScene || !this._xrayRig || !vs) return;
+    this._xrayVs = vs;
     if (rebuildMesh) {
       if (this._xrayRig.root) {
         this._xrayScene.remove(this._xrayRig.root);
@@ -104,8 +146,15 @@ KK.GarageBlueprint = {
             byMod[m.userData.xrayModId] = m;
           }
         }
+        const wheelMount = (newRig.wheelAssemblies && newRig.wheelAssemblies.length > 0)
+          ? newRig.wheelAssemblies[newRig.wheelAssemblies.length - 1].mount
+          : null;
         for (const pin of this._xrayPins) {
-          if (pin.modId && byMod[pin.modId]) pin.mesh = byMod[pin.modId];
+          if (pin.modId && byMod[pin.modId]) {
+            pin.mesh = byMod[pin.modId];
+          } else if (pin.modId === "tires_psi" && wheelMount) {
+            pin.mesh = wheelMount;
+          }
         }
       }
     } else {
@@ -155,6 +204,9 @@ KK.GarageBlueprint = {
       }
       this._xrayStageExtras = [];
     }
+    this._xrayScene = null;
+    this._xrayCam = null;
+    this._xrayVs = null;
     this._xrayMeshes = [];
     this._xrayPins = [];
     this._xrayHovered = null;
@@ -178,6 +230,7 @@ KK.GarageBlueprint = {
     this.unmount3D();
     this._xrayMode = isShowroom ? "showroom" : "xray";
     this._xraySelectedMod = selId || "engine_swap";
+    this._xrayVs = vs;
     const renderer = game.startMenu._previewRenderer;
     const cv = game.startMenu._sharedPreviewCanvas;
     const W = 560, H = 430;
@@ -224,15 +277,6 @@ KK.GarageBlueprint = {
       shockFL: "FL SHOCK", shockFR: "FR SHOCK", shockRL: "RL SHOCK", shockRR: "RR SHOCK",
       brakeSystem: "BRAKES", tires_psi: "TIRES"
     };
-    const getModHp = (modId) => {
-      if (modId === "engine_swap") return Math.round(KK.getEngineOverallHealth(vs));
-      if (modId === "tires_psi") {
-        const arr = vs.tiresHP || [100];
-        return Math.round(arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length));
-      }
-      return vs.parts && vs.parts[modId] ? Math.round(vs.parts[modId].hp) : 100;
-    };
-
     // Pick 1 clean anchor mesh per key assembly for floating 3D-to-2D holographic pins (X-Ray mode only)
     const pinOrder = ["radiator", "engine_swap", "gearboxGears", "transferCase", "shockFL", "brakeSystem", "tires_psi"];
     const pins = [];
@@ -243,7 +287,7 @@ KK.GarageBlueprint = {
         const modId = m.userData && m.userData.xrayModId;
         if (!modId || usedMods.has(modId) || !pinOrder.includes(modId)) continue;
         usedMods.add(modId);
-        const hp = getModHp(modId);
+        const hp = this._getModHp(vs, modId);
         const el = document.createElement("button");
         el.className = "gx-pin" + (modId === selId ? " selected" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
         el.innerHTML = `<span class="gx-pin-dot"></span><b>${modLabels[modId] || modId}</b><em>${hp}%</em>`;
@@ -260,7 +304,7 @@ KK.GarageBlueprint = {
       if (!usedMods.has("tires_psi") && rig.wheelAssemblies && rig.wheelAssemblies.length > 0) {
         const wRef = rig.wheelAssemblies[rig.wheelAssemblies.length - 1];
         if (wRef && wRef.mount) {
-          const hp = getModHp("tires_psi");
+          const hp = this._getModHp(vs, "tires_psi");
           const el = document.createElement("button");
           el.className = "gx-pin" + (selId === "tires_psi" ? " selected" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
           el.innerHTML = `<span class="gx-pin-dot"></span><b>TIRES</b><em>${hp}%</em>`;
@@ -291,6 +335,7 @@ KK.GarageBlueprint = {
       cv.addEventListener("mousedown", (e) => {
         if (cv.id !== "gbp-xray-canvas") return;
         this._xrayDragging = true; this._xrayAutoSpin = false;
+        this._syncToggleButtons();
         downX = e.clientX; downY = e.clientY; moved = false;
       });
       cv.addEventListener("wheel", (e) => {
@@ -334,10 +379,8 @@ KK.GarageBlueprint = {
           this._xrayHoveredMod = modId;
           cv.style.cursor = "pointer";
           if (tip && modId) {
-            const liveVs = (window.__GAME__ && window.__GAME__.vehicle && window.__GAME__.vehicle.vState) || vs;
-            const liveHp = (liveVs && liveVs.health && typeof liveVs.health[modId] === "number")
-              ? Math.round(liveVs.health[modId])
-              : getModHp(modId);
+            const liveVs = (window.__GAME__ && window.__GAME__.vehicle && window.__GAME__.vehicle.vState) || this._xrayVs;
+            const liveHp = this._getModHp(liveVs, modId);
             tip.style.display = "block";
             tip.innerHTML = `<b style="color:#00f5ff;">${modLabels[modId] || modId}</b> • <span style="color:${this._hpColor(liveHp)};font-weight:800;">${liveHp}% HP</span> <span class="muted">• Click to Inspect</span>`;
           }
@@ -523,15 +566,11 @@ KK.GarageBlueprint = {
     const selId = ui.selectedModuleId || "pistons";
     const curEng = KK.ENGINES[vs.engineId];
 
-    let avgHp = 0, wornCnt = 0;
     const brandCounts = {};
     for (const pid of Object.keys(KK.PARTS_CATALOG)) {
       const p = vs.parts[pid];
-      avgHp += p.hp;
-      if (p.hp < 55) wornCnt++;
       brandCounts[p.brand] = (brandCounts[p.brand] || 0) + 1;
     }
-    avgHp = Math.round(avgHp / Object.keys(KK.PARTS_CATALOG).length);
 
     const svgNodes = this.MODULES.map((m) => {
       const isSelected = (m.id === selId);
@@ -561,9 +600,7 @@ KK.GarageBlueprint = {
         hpPct = Math.round(KK.getEngineOverallHealth(vs));
         showHpBar = true;
       } else if (m.kind === "addon") {
-        const listIds = (vs.vehicleId === "t72")
-          ? (m.id === "addon_front" ? ["t72Kontakt5", "t72EmpShield", "hdWinch"] : ["t72Snorkel", "t72AcousticJammer", "t72SeismicFcs"])
-          : (m.id === "addon_front" ? ["bullbar", "hdWinch"] : ["snorkel", "ledLightbar"]);
+        const listIds = this._getAddonIds(vs.vehicleId, m.id);
         const cnt = listIds.filter((id) => !!vs.upgrades[id]).length;
         strokeCol = cnt === listIds.length ? "#2de08b" : (cnt > 0 ? "#ffd166" : "#647a91");
         fillCol = cnt > 0 ? "#2de08b1f" : "#151f2b";
@@ -850,9 +887,7 @@ KK.GarageBlueprint = {
     }
 
     if (mod.kind === "addon") {
-      const uids = (vs.vehicleId === "pzkpfw_140a4") ? (mod.id === "addon_front" ? ["sturmKit", "hdWinch"] : ["ledLightbar"]) : (vs.vehicleId === "t72")
-        ? (mod.id === "addon_front" ? ["t72Kontakt5", "t72EmpShield", "hdWinch", "bullbar"] : ["t72Snorkel", "t72AcousticJammer", "t72SeismicFcs", "ledLightbar"])
-        : (mod.id === "addon_front" ? ["bullbar", "hdWinch"] : ["snorkel", "ledLightbar"]);
+      const uids = this._getAddonIds(vs.vehicleId, mod.id);
       return `
         <div class="insp-head" style="border-color:#2de08b;">
           <div>
@@ -1213,7 +1248,7 @@ KK.GarageBlueprint = {
               <span id="val-rimstyle-cos" class="small muted">${(KK.RIM_STYLES && KK.RIM_STYLES[curRim]) ? KK.RIM_STYLES[curRim].name : curRim}</span>
             </div>
             <div class="rim-grid">
-              ${rimList.map((r) => `<button class="rim-chip ${curRim === r.id ? "active" : ""}" onclick="window.__GAME__.setRimStyle('${r.id}'); this.parentNode.querySelectorAll('.rim-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active');">${r.name}</button>`).join("")}
+              ${rimList.map((r) => `<button class="rim-chip ${curRim === r.id ? "active" : ""}" onclick="window.__GAME__.setRimStyle('${r.id}'); this.parentNode.querySelectorAll('.rim-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active'); const lbl=document.getElementById('val-rimstyle-cos'); if(lbl) lbl.textContent='${r.name.replace(/'/g, "\\'")}';">${r.name}</button>`).join("")}
             </div>
           </div>
 

@@ -647,7 +647,10 @@ KK.HazardManager = class HazardManager {
     // ------------------------------------------------------------------------
     // 2. VOLCANIC LAVA BOMBS (Active when near Mt. Vulkan Caldera!)
     // ------------------------------------------------------------------------
-    const volcLm = KK.LANDMARKS.find((l) => l.id === "mt_vulkan_caldera");
+    if (this._volcLm === undefined) {
+      this._volcLm = (KK.LANDMARKS && KK.LANDMARKS.find((l) => l.id === "mt_vulkan_caldera")) || null;
+    }
+    const volcLm = this._volcLm;
     if (volcLm && Math.hypot(px - volcLm.x, pz - volcLm.z) < 420) {
       this.lavaTimer -= dt;
       if (this.lavaTimer <= 0 && this.lavaBombs.length < 7) {
@@ -764,10 +767,11 @@ KK.HazardManager = class HazardManager {
           this.avalancheTimer = 46 + Math.random() * 52;
           if (Math.random() < 0.55) {
             const victim = snowPlayers[Math.floor(Math.random() * snowPlayers.length)];
+            if (Math.hypot(px - victim.x, pz - victim.z) < 280) {
+              this.triggerAvalancheNear(victim.x, victim.z, ui, audio, false);
+            }
             if (network && network.mode !== "offline") {
               network.send({ type: "hazard_event", kind: "avalanche", x: +victim.x.toFixed(1), z: +victim.z.toFixed(1), target: victim.callsign });
-            } else {
-              this.triggerAvalancheNear(victim.x, victim.z, ui, audio, false);
             }
           }
         }
@@ -856,8 +860,8 @@ KK.HazardManager = class HazardManager {
           av.vz * 0.85 * avScale,
           (Math.random() - 0.5) * 4.2 * avScale
         );
-        if (vehicle.vState && typeof vehicle.vState.health === "number") {
-          vehicle.vState.health = Math.max(8, vehicle.vState.health - (6.0 + av.r * 3.5) * avScale);
+        if (vehicle.vState && vehicle.vState.health && typeof vehicle.vState.health.body === "number") {
+          vehicle.vState.health.body = Math.max(0, vehicle.vState.health.body - (6.0 + av.r * 3.5) * avScale);
         }
         particles.emitFrostOrSand(av.gx, av.gy, av.gz, true, 14);
         if (ui && ui.toast && this._avToastCd <= 0) {
@@ -876,11 +880,12 @@ KK.HazardManager = class HazardManager {
     if (isAuth) {
       if (!this.tornado) {
         this.tornadoCheckTimer -= dt;
-        if (this.tornadoCheckTimer <= 0 && (!this.world.isDryInland || this.world.isDryInland(px, pz, 8.0, 4.0))) {
+        if (this.tornadoCheckTimer <= 0) {
           this.tornadoCheckTimer = 80 + Math.random() * 70;
           const chance = (weatherSys.weather === "storm" || weatherSys.weather === "hurricane") ? 0.42 : (weatherSys.weather === "overcast" || weatherSys.weather === "rain" ? 0.16 : 0.06);
           const allP = this._collectAllPlayers(vehicle, network);
           const valleyPlayers = allP.filter((pl) => {
+            if (this.world.isDryInland && !this.world.isDryInland(pl.x, pl.z, 8.0, 4.0)) return false;
             if (this.world.getBiomeWeights(pl.x, pl.z).mountains >= 0.38) return false;
             if (KK.ZOLOTOY_CITY) {
               const zc = KK.ZOLOTOY_CITY;
@@ -899,12 +904,18 @@ KK.HazardManager = class HazardManager {
             const tx = victim.x + Math.cos(ang) * dist;
             const tz = victim.z + Math.sin(ang) * dist;
             const driftAng = Math.atan2(victim.z - tz, victim.x - tx) + (Math.random() - 0.5) * 0.7;
-            const vx = Math.cos(driftAng) * 11.5, vz = Math.sin(driftAng) * 11.5;
+            const efRoll = 1 + Math.floor(Math.random() * 5);
+            const scRoll = +(0.52 + efRoll * 0.30).toFixed(2);
+            const tSpd = 9.0 + efRoll * 1.4;
+            const vx = Math.cos(driftAng) * tSpd, vz = Math.sin(driftAng) * tSpd;
+            const life = 54 + efRoll * 12;
+            this.tornado = {
+              gx: tx, gz: tz, vx, vz, life,
+              ef: efRoll, scale: scRoll, strength: 0.55 + efRoll * 0.34
+            };
+            if (Math.hypot(px - tx, pz - tz) < 380 && audio) audio.playThunder();
             if (network && network.mode !== "offline") {
-              const efRoll = 1 + Math.floor(Math.random() * 5); const scRoll = +(0.52 + efRoll * 0.30).toFixed(2);
-              network.send({ type: "hazard_event", kind: "tornado", x: +tx.toFixed(1), z: +tz.toFixed(1), vx: +vx.toFixed(2), vz: +vz.toFixed(2), life: 54 + efRoll * 12, ef: efRoll, scale: scRoll, target: victim.callsign });
-            } else {
-              this.spawnTornadoNear(victim.x, victim.z, ui, audio);
+              network.send({ type: "hazard_event", kind: "tornado", x: +tx.toFixed(1), z: +tz.toFixed(1), vx: +vx.toFixed(2), vz: +vz.toFixed(2), life, ef: efRoll, scale: scRoll, target: victim.callsign });
             }
           }
         }
@@ -942,21 +953,6 @@ KK.HazardManager = class HazardManager {
           this.tornado = null;
         }
       }
-      if (network && network.mode === "wss_host" && network.hostPeers && network.hostPeers.size > 0) {
-        const hasHaz = !!(this.tornado || this.hurricane);
-        if (hasHaz || this._hadSyncedHazard) {
-          this.syncAccum += dt;
-          if (!hasHaz || this.syncAccum >= 0.50) {
-            this.syncAccum = 0;
-            this._hadSyncedHazard = hasHaz;
-            network.send({
-              type: "hazard_sync",
-              tornado: this.tornado ? { x: +this.tornado.gx.toFixed(1), z: +this.tornado.gz.toFixed(1), vx: +this.tornado.vx.toFixed(1), vz: +this.tornado.vz.toFixed(1), l: +this.tornado.life.toFixed(1), ef: this.tornado.ef || 3, sc: +(this.tornado.scale || 1.2).toFixed(2) } : null,
-              hurricane: this.hurricane ? { x: +this.hurricane.gx.toFixed(1), z: +this.hurricane.gz.toFixed(1), vx: +this.hurricane.vx.toFixed(1), vz: +this.hurricane.vz.toFixed(1), c: this.hurricane.cat, r: +this.hurricane.radius.toFixed(0), l: +this.hurricane.life.toFixed(1), f: this.hurricane.forced ? 1 : 0 } : null
-            });
-          }
-        }
-      }
     }
 
     // Render Tornado Visual + Apply Realistic Mass-Scaled Suction & Swirl Physics!
@@ -983,18 +979,21 @@ KK.HazardManager = class HazardManager {
       if (dTor < 220 && Math.random() < 0.55) {
         particles.emitCrashBurst(this.tornado.gx + (Math.random() - 0.5) * 14, tGround + 1.5, this.tornado.gz + (Math.random() - 0.5) * 14, 0.5, "gravel", weatherSys.weather);
       }
-      if (dTor < 88) {
-        const pull = Math.pow(1 - dTor / 88, 1.5);
+      const torRad = 88 * Math.max(0.7, tSc);
+      const liftRad = 28 * Math.max(0.7, tSc);
+      const tStr = this.tornado.strength || 1.0;
+      if (dTor < torRad) {
+        const pull = Math.pow(1 - dTor / torRad, 1.5);
         const massResist = Math.min(1.3, 2100 / Math.max(950, vehicle.getTotalMassKg()));
         const dx = (this.tornado.gx - px) / Math.max(1, dTor);
         const dz = (this.tornado.gz - pz) / Math.max(1, dTor);
         const swirlX = -dz, swirlZ = dx;
-        const accel = pull * 26.0 * massResist;
+        const accel = pull * 26.0 * tStr * massResist;
         vehicle.vel.x += (dx * 0.75 + swirlX * 0.65) * accel * dt;
         vehicle.vel.z += (dz * 0.75 + swirlZ * 0.65) * accel * dt;
-        if (dTor < 28) {
-          vehicle.vel.y += pull * 24.0 * massResist * dt;
-          vehicle.angVel.y += pull * 2.2 * massResist * dt;
+        if (dTor < liftRad) {
+          vehicle.vel.y += pull * 24.0 * tStr * massResist * dt;
+          vehicle.angVel.y += pull * 2.2 * tStr * massResist * dt;
         }
       }
     } else {
@@ -1166,14 +1165,14 @@ KK.HazardManager = class HazardManager {
       const isVehMounted = ab && boats && boats.getLocalMountedEntry && boats.getLocalMountedEntry(ab);
       if (vehicle && !isVehMounted) {
         const vEff = ab ? this.getHurricaneEffectAt(px, pz) : eff;
-      // v17.9.2 Hurricanes overpower parking brakes & lift/toss vehicles in strong eyewall winds!
-      if (!ab && vehicle && vEff && vEff.windStrength > 0.35) {
-        if (vehicle.parkBrake) vehicle.parkBrake = false;
-        const liftF = (vEff.windStrength - 0.30) * (14.5 + (h.cat || 3) * 3.8);
-        vehicle.vel.y = Math.max(vehicle.vel.y, Math.min(18.0, vehicle.vel.y + liftF * dt));
-        vehicle.vel.x += (vEff.windX || 0) * dt * 1.45;
-        vehicle.vel.z += (vEff.windZ || 0) * dt * 1.45;
-      }
+        // v17.9.2 Hurricanes overpower parking brakes & lift/toss vehicles in strong eyewall winds!
+        if (!ab && vehicle && vEff && !vEff.inEye && vEff.intensity > 0.35) {
+          if (vehicle.parkBrake) vehicle.parkBrake = false;
+          const liftF = (vEff.intensity - 0.30) * (14.5 + (h.cat || 3) * 3.8);
+          vehicle.vel.y = Math.max(vehicle.vel.y, Math.min(18.0, vehicle.vel.y + liftF * dt));
+          vehicle.vel.x += (vEff.windX || 0) * dt * 1.45;
+          vehicle.vel.z += (vEff.windZ || 0) * dt * 1.45;
+        }
         if (vEff.intensity > 0.02 && !vEff.inEye) {
           const massResist = Math.min(1.25, 2200 / Math.max(950, vehicle.getTotalMassKg ? vehicle.getTotalMassKg() : 2000));
           const inWater = (vehicle.inWaterDepth || 0) > 0.25 || py < seaL + 2.5;
@@ -1194,6 +1193,23 @@ KK.HazardManager = class HazardManager {
     } else if (this.hurricaneVisual) {
       this.hurricaneVisual.grp.visible = false;
       this._lastHurricaneZone = "none";
+    }
+
+    // Broadcast authoritative tornado + hurricane state after both have updated this tick
+    if (isAuth && network && network.mode === "wss_host" && network.hostPeers && network.hostPeers.size > 0) {
+      const hasHaz = !!(this.tornado || this.hurricane);
+      if (hasHaz || this._hadSyncedHazard) {
+        this.syncAccum += dt;
+        if (!hasHaz || this.syncAccum >= 0.50) {
+          this.syncAccum = 0;
+          this._hadSyncedHazard = hasHaz;
+          network.send({
+            type: "hazard_sync",
+            tornado: this.tornado ? { x: +this.tornado.gx.toFixed(1), z: +this.tornado.gz.toFixed(1), vx: +this.tornado.vx.toFixed(1), vz: +this.tornado.vz.toFixed(1), l: +this.tornado.life.toFixed(1), ef: this.tornado.ef || 3, sc: +(this.tornado.scale || 1.2).toFixed(2) } : null,
+            hurricane: this.hurricane ? { x: +this.hurricane.gx.toFixed(1), z: +this.hurricane.gz.toFixed(1), vx: +this.hurricane.vx.toFixed(1), vz: +this.hurricane.vz.toFixed(1), c: this.hurricane.cat, r: +this.hurricane.radius.toFixed(0), l: +this.hurricane.life.toFixed(1), f: this.hurricane.forced ? 1 : 0 } : null
+          });
+        }
+      }
     }
   }
 };

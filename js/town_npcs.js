@@ -271,8 +271,8 @@ KK.TownNPCManager = class TownNPCManager {
 
         if (this.fineCooldown <= 0 && game) {
           this.fineCooldown = 2.0;
-          const fine = Math.min(game.money, 350);
-          game.money = Math.max(0, game.money - fine);
+          const fine = Math.min(game.money || 0, 350);
+          game.money = Math.max(0, (game.money || 0) - fine);
           if (ui) ui.toast(`WHOA! You rammed a local townsfolk! -$${fine} Militia Fine — locals are fleeing!`, true);
           if (game.addWantedStars) game.addWantedStars(1, "Vehicular Assault");
         }
@@ -303,10 +303,19 @@ KK.TownNPCManager = class TownNPCManager {
         }
       }
 
+      const prevGx = n.gx, prevGz = n.gz;
       if (n.state === "panic") {
         if (n.timer <= 0) { n.state = "walk"; n.timer = 4 + Math.random() * 4; }
         n.gx += Math.sin(n.yaw) * 6.4 * dt;
         n.gz += Math.cos(n.yaw) * 6.4 * dt;
+        const homeDx = n.gx - n.homeX, homeDz = n.gz - n.homeZ;
+        const homeDist = Math.hypot(homeDx, homeDz);
+        if (homeDist > 85) {
+          const outAng = Math.atan2(homeDx, homeDz);
+          n.gx = n.homeX + Math.sin(outAng) * 85;
+          n.gz = n.homeZ + Math.cos(outAng) * 85;
+          n.yaw = outAng + (n.townId % 2 === 0 ? 1.35 : -1.35);
+        }
         n.phase += dt * 12.0;
         if (dFocus <= 220) {
           if (limbs.animate) {
@@ -376,9 +385,33 @@ KK.TownNPCManager = class TownNPCManager {
           }
         }
       }
+      // Prevent NPCs from walking or fleeing through town buildings
+      if (this.world && this.world.resolveBuildingCollision) {
+        const bHit = this.world.resolveBuildingCollision(n.gx, n.gz, n.gy, 0.45, 1.8);
+        if (bHit && bHit.hit) {
+          const pushDx = bHit.x - n.gx, pushDz = bHit.z - n.gz;
+          n.gx = bHit.x;
+          n.gz = bHit.z;
+          if (pushDx * pushDx + pushDz * pushDz > 1e-6) {
+            n.yaw = Math.atan2(pushDx, pushDz) + (n.townId % 2 === 0 ? 0.85 : -0.85);
+          } else {
+            n.yaw += Math.PI * 0.75;
+          }
+        }
+      }
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
       n._terrTick = ((n._terrTick || 0) + 1) & 3;
-      if (n._terrTick === 0 || dFocus < 55) {
+      if (n._terrTick === 0 || dFocus < 55 || n.gy < seaL + 1.2) {
         n.gy = this.world.getTerrainInfo(n.gx, n.gz, false).height;
+      }
+      // Keep townsfolk out of ocean water and river channels
+      const inWater = (n.gy < seaL + 0.4) || (this.world && this.world.isDryInland && !this.world.isDryInland(n.gx, n.gz, 1.2, 1.2));
+      if (inWater) {
+        const toHomeAng = Math.atan2(n.homeX - n.gx, n.homeZ - n.gz);
+        n.gx = prevGx + Math.sin(toHomeAng) * 0.5;
+        n.gz = prevGz + Math.cos(toHomeAng) * 0.5;
+        n.gy = this.world.getTerrainInfo(n.gx, n.gz, false).height;
+        n.yaw = toHomeAng + (Math.random() - 0.5) * 0.5;
       }
       this.world.toLocal(n.gx, n.gy, n.gz, n.mesh.position);
       n.mesh.rotation.set(0, n.yaw, 0);

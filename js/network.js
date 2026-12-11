@@ -482,13 +482,13 @@ KK.LanNetwork = class LanNetwork {
     return `${base}?room=${encodeURIComponent(this.roomCode)}`;
   }
 
-  disconnect() {
+  disconnect(preserveReconnect = false) {
     if (this.worldClockTimer) { clearInterval(this.worldClockTimer); this.worldClockTimer = null; }
     if (this._joinRetryTimer) { clearInterval(this._joinRetryTimer); this._joinRetryTimer = null; }
     if (this._joinTimeout) { clearTimeout(this._joinTimeout); this._joinTimeout = null; }
     if (this._clientPingTimer) { clearInterval(this._clientPingTimer); this._clientPingTimer = null; }
     if (this._reconnectTimer) { clearTimeout(this._reconnectTimer); this._reconnectTimer = null; }
-    this._reconnectAttempts = 0;
+    if (!preserveReconnect) this._reconnectAttempts = 0;
     if (this.mqtt) { this.mqtt.close(); this.mqtt = null; }
 
     this.hostPeers.clear();
@@ -720,7 +720,7 @@ KK.LanNetwork = class LanNetwork {
       ws.lastTick = now;
       ws.timeOfDay = (ws.timeOfDay + dt * 0.02 * ws.timeScale) % 24.0;
 
-      // Prune timed-out disconnected clients (> 14s silent)
+      // Prune timed-out disconnected clients (> 35s silent)
       let rosterDirty = false;
       for (const [cid, entry] of this.hostPeers.entries()) {
         if (now - entry.lastSeen > 35000) {
@@ -772,7 +772,7 @@ KK.LanNetwork = class LanNetwork {
     this._tryHostBroker(0, suffix);
   }
 
-  _tryHostBroker(brokerIdx, suffix) {
+  _tryHostBroker(brokerIdx, suffix, allowFailover = true) {
     if (brokerIdx >= this._brokers.length) {
       if (this.cb.onStatus) this.cb.onStatus("ALL ONLINE RELAYS BLOCKED — SOLO MODE", false);
       return;
@@ -786,6 +786,31 @@ KK.LanNetwork = class LanNetwork {
     console.log(`[ONLINE] Attempting Host via ${br.name} (${br.url}) for room ${roomCode}...`);
 
     let settled = false;
+    const scheduleHostReconnect = () => {
+      if (this.mode !== "wss_host") return;
+      if (this._reconnectAttempts < 3) {
+        const delayMs = 1500 * Math.pow(2, this._reconnectAttempts++);
+        if (this.cb.onStatus) this.cb.onStatus(`RELAY BLIP — RECONNECTING ${roomCode} (${this._reconnectAttempts}/3)...`, false);
+        this._reconnectTimer = setTimeout(() => {
+          if (this.mode !== "wss_host") return;
+          this._tryHostBroker(brokerIdx, suffix, false);
+        }, delayMs);
+      } else {
+        if (this.cb.onStatus) this.cb.onStatus("RELAY DROPPED — CLICK HOST TO RE-OPEN", false);
+      }
+    };
+    const handleHostFail = () => {
+      if (settled) return;
+      settled = true;
+      clearTimeout(failTimer);
+      mqtt.close();
+      if (allowFailover) {
+        this._tryHostBroker(brokerIdx + 1, suffix, true);
+      } else {
+        scheduleHostReconnect();
+      }
+    };
+
     const mqtt = new KK._MiniMqttWss(br.url, clientId, {
       onConnect: () => {
         if (settled) return;
@@ -815,7 +840,7 @@ KK.LanNetwork = class LanNetwork {
         if (smIn) smIn.value = roomCode;
 
         if (this.cb.onStatus) this.cb.onStatus("HOSTING: " + roomCode + " (COPY)", true);
-        if (this.cb.onWelcome) this.cb.onWelcome({ type: "welcome", peerId: myPeerId, isHost: true, roomCode });
+        if (this.cb.onWelcome) this.cb.onWelcome({ type: "welcome", peerId: this.peerId, isHost: true, roomCode });
         if (this.cb.onSnapshot) this.cb.onSnapshot(this._buildHostSnapshot());
         const rPkt = this._buildHostRosterPacket();
         this.roster = rPkt.peers;
@@ -890,44 +915,25 @@ KK.LanNetwork = class LanNetwork {
         }
       },
       onError: () => {
-        if (settled) return;
-        settled = true;
-        clearTimeout(failTimer);
-        mqtt.close();
-        this._tryHostBroker(brokerIdx + 1, suffix);
+        handleHostFail();
       },
       onClose: (wasConn) => {
         if (!settled) {
-          settled = true;
-          clearTimeout(failTimer);
-          this._tryHostBroker(brokerIdx + 1, suffix);
+          handleHostFail();
         } else if (wasConn && this.mode === "wss_host") {
-          if (this._reconnectAttempts < 3) {
-            const delayMs = 1500 * Math.pow(2, this._reconnectAttempts++);
-            if (this.cb.onStatus) this.cb.onStatus(`RELAY BLIP — RECONNECTING ${roomCode} (${this._reconnectAttempts}/3)...`, false);
-            this._reconnectTimer = setTimeout(() => {
-              if (this.mode !== "wss_host") return;
-              this._tryHostBroker(brokerIdx, suffix);
-            }, delayMs);
-          } else {
-            if (this.cb.onStatus) this.cb.onStatus("RELAY DROPPED — CLICK HOST TO RE-OPEN", false);
-          }
+          scheduleHostReconnect();
         }
       }
     });
 
     const failTimer = setTimeout(() => {
-      if (!settled) {
-        settled = true;
-        mqtt.close();
-        this._tryHostBroker(brokerIdx + 1, suffix);
-      }
+      handleHostFail();
     }, 2500);
 
     mqtt.connect();
   }
 
-  joinRoom(rawCode, callsign = null) {
+  joinRoom(rawCode, callsign = null, isReconnect = false) {
     if (callsign) {
       this.callsign = callsign.slice(0, 20);
       localStorage.setItem("kk_callsign", this.callsign);
@@ -940,7 +946,7 @@ KK.LanNetwork = class LanNetwork {
       if (this.cb.onStatus) this.cb.onStatus("ALREADY HOSTING: " + code + " (COPY)", true);
       return;
     }
-    this.disconnect();
+    this.disconnect(isReconnect);
     this.roomCode = code;
     this.hostAddr = code;
     localStorage.setItem("kk_room_code", code);
@@ -950,7 +956,7 @@ KK.LanNetwork = class LanNetwork {
     const smIn = document.getElementById("sm-host-input");
     if (smIn) smIn.value = code;
 
-    // Pick exact broker encoded by room prefix (`KK-` -> EMQX, `K2-` -> HiveMQ, `K3-` -> Eclipse 443)
+    // Pick exact broker encoded by room prefix (`KK-` -> HiveMQ, `K2-` -> EMQX, `K3-` -> Eclipse 443)
     const prefix = code.split("-")[0];
     const br = this._brokers.find((b) => b.prefix === prefix) || this._brokers[0];
     const myPeerId = `P-${this._randCode(6)}`;
@@ -1064,7 +1070,7 @@ KK.LanNetwork = class LanNetwork {
             const delayMs = 1500 * Math.pow(2, this._reconnectAttempts++);
             if (this.cb.onStatus) this.cb.onStatus(`RELAY BLIP — REJOINING ${savedCode} (${this._reconnectAttempts}/3)...`, false);
             this._reconnectTimer = setTimeout(() => {
-              this.joinRoom(savedCode, this.callsign);
+              this.joinRoom(savedCode, this.callsign, true);
             }, delayMs);
             return;
           }
@@ -1411,8 +1417,10 @@ KK.LanNetwork = class LanNetwork {
       if (pkt.ws) entry.wheelSpins = pkt.ws;
       if (pkt.bt) entry.blownTires = pkt.bt;
       if (pkt.st !== undefined) entry.steerAngle = pkt.st;
+      const hasDriveBlock = (pkt.eng !== undefined);
       if (pkt.hl !== undefined) entry.headlights = !!pkt.hl;
-      if (pkt.lb !== undefined) entry.lightbar = !!pkt.lb;
+      if (hasDriveBlock) entry.lightbar = !!pkt.lb;
+      else if (pkt.lb !== undefined) entry.lightbar = !!pkt.lb;
       if (pkt.ulb !== undefined) entry.hasLightbar = !!pkt.ulb;
       if (pkt.hll !== undefined) entry.headlightL = pkt.hll;
       if (pkt.hlr !== undefined) entry.headlightR = pkt.hlr;
@@ -1424,7 +1432,8 @@ KK.LanNetwork = class LanNetwork {
       if (pkt.rwsy !== undefined) entry.rwsYaw = pkt.rwsy; else if (pkt.tyaw !== undefined) entry.rwsYaw = pkt.tyaw;
       if (pkt.rwsp !== undefined) entry.rwsPitch = pkt.rwsp;
       if (pkt.gp !== undefined) entry.gunPitch = pkt.gp;
-      if (pkt.abh !== undefined) entry.autoBarrelHeat = pkt.abh;
+      if (hasDriveBlock) entry.autoBarrelHeat = pkt.abh || 0;
+      else if (pkt.abh !== undefined) entry.autoBarrelHeat = pkt.abh;
       entry.wipersOn = !!pkt.wp; entry.repairing = !!pkt.rep;
       if (pkt.btur !== undefined) entry.hasBtrTurret = !!pkt.btur;
       if (pkt.tyaw !== undefined) entry.turretYaw = pkt.tyaw;
@@ -1432,18 +1441,22 @@ KK.LanNetwork = class LanNetwork {
       entry.ridingWithPeerId = pkt.rwp || null;
       entry.ridingPlanePeerId = pkt.rpp || null;
       entry.braking = !!pkt.br;
-      if (pkt.smk !== undefined) entry.smokeLevel = pkt.smk;
+      if (hasDriveBlock) entry.smokeLevel = pkt.smk || 0;
+      else if (pkt.smk !== undefined) entry.smokeLevel = pkt.smk;
       if (pkt.tl !== undefined) entry.trackL = pkt.tl;
       if (pkt.trh !== undefined) entry.trackR = pkt.trh;
       entry.turretPopY = pkt.tpy || 0; entry.turretPopPitch = pkt.tpp || 0; entry.turretPopRoll = pkt.tpr || 0;
-      entry.cookoff = !!pkt.cof; entry.burnedOut = !!pkt.brn;
+      entry.cookoff = !!pkt.cof;
+      if (hasDriveBlock) entry.burnedOut = !!pkt.brn;
+      else if (pkt.brn !== undefined) entry.burnedOut = !!pkt.brn;
       entry.reloadFrac = pkt.rf || 0;
       if (pkt.dirt !== undefined) entry.dirtLevel = pkt.dirt;
       if (pkt.snw !== undefined) entry.snowLevel = pkt.snw;
       entry.backfireTimer = pkt.bf || 0;
       if (pkt.etmp !== undefined) entry.coolantTemp = pkt.etmp;
       if (pkt.egt !== undefined) entry.egtTemp = pkt.egt;
-      if (pkt.bh !== undefined) entry.barrelHeat = pkt.bh;
+      if (hasDriveBlock) entry.barrelHeat = pkt.bh || 0;
+      else if (pkt.bh !== undefined) entry.barrelHeat = pkt.bh;
       if (pkt.cc !== undefined) entry.cargoCount = pkt.cc;
       if (pkt.ct !== undefined) entry.cargoType = pkt.ct;
       if (pkt.rh !== undefined) entry.rideHeight = pkt.rh;

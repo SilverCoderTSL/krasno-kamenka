@@ -212,7 +212,8 @@ class LiveTrailerV2 {
     this._actors = [];
     this._sceneState = {};
     this._snapshot = null;
-    this._hiddenWorldObjs = [];
+    this._hiddenWorldObjs = new Map();
+    this._borrowedTransforms = new Map();
     this._audioEchoSnap = null;
     this._engineBusSnap = null;
     this._activeTrailerNodes = [];
@@ -225,6 +226,8 @@ class LiveTrailerV2 {
     this._smoothLookAt = new THREE.Vector3();
     this._camInitialized = false;
     this._tmpFocusLocal = new THREE.Vector3();
+    this._tmpUp = new THREE.Vector3(0, 1, 0);
+    this._tmpDir = new THREE.Vector3();
 
     // Secret "TR2" keyboard trigger buffer (works on Start Menu & in-game!)
     this._cheatBuf = "";
@@ -395,8 +398,23 @@ class LiveTrailerV2 {
   // --------------------------------------------------------------------------
   // SCENE ISOLATION
   // --------------------------------------------------------------------------
+  _recordHiddenObj(obj) {
+    if (obj && !this._hiddenWorldObjs.has(obj)) {
+      this._hiddenWorldObjs.set(obj, obj.visible);
+    }
+  }
+
+  _snapshotTransform(obj) {
+    if (!obj || this._borrowedTransforms.has(obj)) return;
+    this._borrowedTransforms.set(obj, {
+      pos: obj.position ? obj.position.clone() : null,
+      rot: obj.rotation ? obj.rotation.clone() : null
+    });
+  }
+
   _isolateWorldEntities() {
-    this._hiddenWorldObjs = [];
+    this._hiddenWorldObjs.clear();
+    this._borrowedTransforms.clear();
     const g = this.game;
     const keepSet = new Set();
     if (g.world && g.world.rootGroup) keepSet.add(g.world.rootGroup);
@@ -416,7 +434,7 @@ class LiveTrailerV2 {
       const child = g.scene.children[i];
       if (!child || child.isLight || keepSet.has(child)) continue;
       if (g.weather && g.weather.sunLight && child === g.weather.sunLight.target) continue;
-      this._hiddenWorldObjs.push([child, child.visible]);
+      this._recordHiddenObj(child);
       child.visible = false;
     }
   }
@@ -428,6 +446,12 @@ class LiveTrailerV2 {
         if (m && m.root) m.root.visible = false;
       }
     }
+    if (g.aiFortress && g.aiFortress.group) g.aiFortress.group.visible = false;
+    if (g.oceanCryptids && g.oceanCryptids.yamato && g.oceanCryptids.yamato.mesh) {
+      g.oceanCryptids.yamato.mesh.visible = false;
+    }
+    if (g.skinwalker && g.skinwalker.mesh) g.skinwalker.mesh.visible = false;
+    if (g.fatApeFarm && g.fatApeFarm.group) g.fatApeFarm.group.visible = false;
     if (g.wpBeacon) g.wpBeacon.visible = false;
     if (g._tutArrow) g._tutArrow.visible = false;
   }
@@ -436,18 +460,23 @@ class LiveTrailerV2 {
     if (!obj || !obj.traverse) return;
     obj.traverse((child) => {
       if (child.isSprite) {
-        this._hiddenWorldObjs.push([child, child.visible]);
+        this._recordHiddenObj(child);
         child.visible = false;
       }
     });
   }
 
   _restoreWorldEntities() {
-    for (let i = 0; i < this._hiddenWorldObjs.length; i++) {
-      const [obj, wasVis] = this._hiddenWorldObjs[i];
+    for (const [obj, saved] of this._borrowedTransforms.entries()) {
+      if (!obj) continue;
+      if (saved.pos && obj.position) obj.position.copy(saved.pos);
+      if (saved.rot && obj.rotation) obj.rotation.copy(saved.rot);
+    }
+    this._borrowedTransforms.clear();
+    for (const [obj, wasVis] of this._hiddenWorldObjs.entries()) {
       if (obj) obj.visible = wasVis;
     }
-    this._hiddenWorldObjs = [];
+    this._hiddenWorldObjs.clear();
   }
 
   // --------------------------------------------------------------------------
@@ -479,6 +508,17 @@ class LiveTrailerV2 {
         const now = g.audio.ctx ? g.audio.ctx.currentTime : 0;
         g.audio.engineBus.gain.setTargetAtTime(this._engineBusSnap, now, 0.05);
       } catch (_) {}
+    }
+  }
+
+  _trackTransitionNode(node) {
+    if (!node) return;
+    this._transitionNodes.push(node);
+    if ("onended" in node) {
+      node.onended = () => {
+        const idx = this._transitionNodes.indexOf(node);
+        if (idx >= 0) this._transitionNodes.splice(idx, 1);
+      };
     }
   }
 
@@ -632,9 +672,10 @@ class LiveTrailerV2 {
         osc.frequency.linearRampToValueAtTime(baseF * 1.32, now + 0.82);
         osc.frequency.exponentialRampToValueAtTime(Math.max(22, baseF * 0.48), now + dur);
         osc.connect(subLP); osc.start(now); osc.stop(now + dur + 0.05);
-        this._transitionNodes.push(osc);
+        this._trackTransitionNode(osc);
       });
-      this._transitionNodes.push(src, roarG, subG, dryBus, echoOut);
+      this._trackTransitionNode(src);
+      this._transitionNodes.push(roarG, subG, dryBus, echoOut);
     } catch (_) {}
   }
 
@@ -661,9 +702,10 @@ class LiveTrailerV2 {
         osc.type = idx === 2 ? "sine" : "sawtooth";
         osc.frequency.setValueAtTime(f, now); osc.frequency.exponentialRampToValueAtTime(Math.max(20, f * 0.09), now + 1.25);
         osc.connect(lp); osc.start(now); osc.stop(now + 1.32);
-        this._transitionNodes.push(osc);
+        this._trackTransitionNode(osc);
       });
-      this._transitionNodes.push(snap, gn);
+      this._trackTransitionNode(snap);
+      this._transitionNodes.push(gn);
     } catch (_) {}
   }
 
@@ -690,7 +732,9 @@ class LiveTrailerV2 {
       gn.gain.setValueAtTime(0.001, now); gn.gain.linearRampToValueAtTime(0.95, now + 0.25);
       gn.gain.exponentialRampToValueAtTime(0.42, now + 1.35); gn.gain.linearRampToValueAtTime(0.78, now + 1.95); gn.gain.exponentialRampToValueAtTime(0.0008, now + dur);
       src.connect(lp); lp.connect(gn); gn.connect(dest); src.start(now);
-      this._transitionNodes.push(subOsc, subG, src, gn);
+      this._trackTransitionNode(subOsc);
+      this._trackTransitionNode(src);
+      this._transitionNodes.push(subG, gn);
     } catch (_) {}
   }
 
@@ -774,7 +818,8 @@ class LiveTrailerV2 {
         gn.gain.setValueAtTime(0.01, now); gn.gain.linearRampToValueAtTime(0.34, now + 0.08);
         gn.gain.exponentialRampToValueAtTime(0.001, now + 0.38);
         osc.connect(gn); gn.connect(dest); osc.start(now); osc.stop(now + 0.42);
-        this._transitionNodes.push(osc, gn);
+        this._trackTransitionNode(osc);
+        this._transitionNodes.push(gn);
       } else if (kind === "kaiju_screech") {
         // Iconic metallic-organic Kaiju roar echoing across the Arctic blizzard!
         const shaper = ctx.createWaveShaper();
@@ -810,7 +855,9 @@ class LiveTrailerV2 {
         sg.gain.setValueAtTime(0.01, now); sg.gain.linearRampToValueAtTime(0.45, now + 0.12);
         sg.gain.exponentialRampToValueAtTime(0.001, now + 1.5);
         sub.connect(sg); sg.connect(dest); sub.start(now); sub.stop(now + 1.55);
-        this._transitionNodes.push(src, gn, sub, sg);
+        this._trackTransitionNode(src);
+        this._trackTransitionNode(sub);
+        this._transitionNodes.push(gn, sg);
       } else if (kind === "carousel_detonation") {
         // Catastrophic T-72 ammo carousel cook-off explosion ringing into the black cut!
         const dur = 2.6;
@@ -829,7 +876,9 @@ class LiveTrailerV2 {
         boom.type = "sine"; boom.frequency.setValueAtTime(68, now); boom.frequency.exponentialRampToValueAtTime(20, now + 1.6);
         bg.gain.setValueAtTime(0.85, now); bg.gain.exponentialRampToValueAtTime(0.001, now + 1.8);
         boom.connect(bg); bg.connect(dest); boom.start(now); boom.stop(now + 1.85);
-        this._transitionNodes.push(src, gn, boom, bg);
+        this._trackTransitionNode(src);
+        this._trackTransitionNode(boom);
+        this._transitionNodes.push(gn, bg);
       }
     } catch (_) {}
   }
@@ -1077,7 +1126,7 @@ class LiveTrailerV2 {
     const rollOff = roll * 0.95;
     carObj.rig.updateVisuals(dt, {
       rideHeight: 0.34, hoodOpen: false, xrayActive: false, engineRunning: true,
-      speedKmh, rpm, throttle, brake, steerAngle, headlightsOn: true,
+      speedKmh, rpm, throttle, brake, steerAngle, headlights: true, headlightsOn: true,
       wheelSpins: [s, s, s, s],
       wheelOffsets: [baseOff - rollOff, baseOff + rollOff, baseOff - rollOff * 0.85, baseOff + rollOff * 0.85]
     });
@@ -1301,7 +1350,7 @@ class LiveTrailerV2 {
         let bestSeg = null;
         for (let i = 0; i < g.world.roadSegments.length; i++) {
           const seg = g.world.roadSegments[i];
-          if (!seg || seg.a === undefined) continue;
+          if (!seg || (seg.a === undefined && seg.ax === undefined)) continue;
           const ax = seg.ax !== undefined ? seg.ax : (seg.a && seg.a.x);
           const az = seg.az !== undefined ? seg.az : (seg.a && seg.a.z);
           const bx = seg.bx !== undefined ? seg.bx : (seg.b && seg.b.x);
@@ -1375,6 +1424,8 @@ class LiveTrailerV2 {
       const ym = (g.oceanCryptids && g.oceanCryptids.yamato) ? g.oceanCryptids.yamato : null;
       const shipMesh = ym ? ym.mesh : null;
       if (shipMesh) {
+        this._recordHiddenObj(shipMesh);
+        this._snapshotTransform(shipMesh);
         shipMesh.visible = true;
         this._hideSpritesOn(shipMesh);
       }
@@ -1408,6 +1459,9 @@ class LiveTrailerV2 {
       const gy = g.world.getTerrainInfo(gx, gz, false).height;
       const swMesh = (g.skinwalker && g.skinwalker.mesh) ? g.skinwalker.mesh : null;
       if (swMesh) {
+        this._recordHiddenObj(swMesh);
+        this._snapshotTransform(swMesh);
+        if (g.skinwalker && g.skinwalker.headGroup) this._snapshotTransform(g.skinwalker.headGroup);
         swMesh.visible = true;
         this._hideSpritesOn(swMesh);
       }
@@ -1752,8 +1806,8 @@ class LiveTrailerV2 {
       const mx = fx + (jx - fx) * mT, my = fy + (jy - fy) * mT, mz = fz + (jz - fz) * mT;
       if (s.missile) {
         g.world.toLocal(mx, my, mz, s.missile.position);
-        const mDir = new THREE.Vector3(jx - fx, jy - fy, jz - fz).normalize();
-        s.missile.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), mDir);
+        this._tmpDir.set(jx - fx, jy - fy, jz - fz).normalize();
+        s.missile.quaternion.setFromUnitVectors(this._tmpUp, this._tmpDir);
       }
       if (s.flares) {
         s.flares.forEach((fl, idx) => {
@@ -1793,10 +1847,9 @@ class LiveTrailerV2 {
       if (s.k34) { g.world.toLocal(jx, jy, jz, s.k34.position); s.k34.rotation.set(p > 0.6 ? 0.25 : -0.18, jYaw, Math.sin(p * Math.PI * 2) * 0.65); }
       if (s.falke) { g.world.toLocal(jx + 42, jy + 20, jz + 65, s.falke.position); s.falke.rotation.set(-0.15, jYaw, 0.35); }
       if (s.missile) {
-        const mPos = new THREE.Vector3(jx - 8 + p * 35, jy - 4, jz + 90 - p * 160);
-        g.world.toLocal(mPos.x, mPos.y, mPos.z, s.missile.position);
-        const mDir = new THREE.Vector3(35, 0, -160).normalize();
-        s.missile.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), mDir);
+        g.world.toLocal(jx - 8 + p * 35, jy - 4, jz + 90 - p * 160, s.missile.position);
+        this._tmpDir.set(35, 0, -160).normalize();
+        s.missile.quaternion.setFromUnitVectors(this._tmpUp, this._tmpDir);
       }
       // Advance each tracer STRICTLY along its own straight flight direction vector (origin + dir * dist)!
       if (s.tracers) {
@@ -1839,7 +1892,7 @@ class LiveTrailerV2 {
       if (s.harimau.rig.updateVisuals) {
         s.harimau.rig.updateVisuals(dt, {
           rideHeight: 0.34, hoodOpen: false, xrayActive: false, engineRunning: true,
-          speedKmh: 38, rpm: 2300, throttle: 0.9, brake: 0, steerAngle: 0, headlightsOn: true,
+          speedKmh: 38, rpm: 2300, throttle: 0.9, brake: 0, steerAngle: 0, headlights: true, headlightsOn: true,
           turretYaw: turYaw, gunPitch: 0.08,
           btrFlashTimer: flashOn ? 0.15 : 0,
           t72FlashTimer: flashOn ? 0.15 : 0,
@@ -1901,7 +1954,7 @@ class LiveTrailerV2 {
         const sp = s.armedBtr.wheelRot;
         s.armedBtr.rig.updateVisuals(dt, {
           rideHeight: 0.34, hoodOpen: false, xrayActive: false, engineRunning: true,
-          speedKmh: 150, rpm: 3200, throttle: 1, brake: 0, steerAngle: 0, headlightsOn: true,
+          speedKmh: 150, rpm: 3200, throttle: 1, brake: 0, steerAngle: 0, headlights: true, headlightsOn: true,
           hasBtrTurret: true, turretYaw: Math.sin(t * 1.5) * 0.25, gunPitch: 0.04,
           wheelSpins: [sp, sp, sp, sp, sp, sp, sp, sp]
         });
