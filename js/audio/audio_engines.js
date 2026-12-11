@@ -4,8 +4,15 @@
 window.KK = window.KK || {};
 
 Object.assign(KK.AudioEngine.prototype, {
+  // Safe random buffer start offset so short noise buffers never clip or play silently
+  _noiseOffset(dur = 0.25) {
+    if (!this.noiseBuf || !this.noiseBuf.duration) return 0;
+    const maxOff = Math.max(0, this.noiseBuf.duration - Math.max(0.05, dur) - 0.02);
+    return maxOff > 0 ? Math.random() * maxOff : 0;
+  },
+
   // ============================================================================
-  // v8.0 BESPOKE FLEET ENGINE PERSONALITIES (24+ Distinct Engines & Chassis!)
+  // v8.1 BESPOKE FLEET ENGINE PERSONALITIES (24+ Distinct Engines & Chassis!)
   // Includes Dual Exhaust Formants, FM Combustion Grit, Gearbox/Portal Whine,
   // Viscous Cooling Fan Roar, Supercharger/Hybrid Inverter & Exhaust Echo Send!
   // ============================================================================
@@ -14,20 +21,20 @@ Object.assign(KK.AudioEngine.prototype, {
     const vid = vehicleId || "";
     const isDiesel = !!(engSpec && engSpec.fuelType === "diesel");
 
-    // 1. Lamborghini HuracÃƒÂ¡n EVO 5.2L NA V10 (`toro_v10`)
+    // 1. Lamborghini Huracán EVO 5.2L NA V10 (`toro_v10`)
     if (id === "toro_v10") {
       return {
         subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
         subMult: 0.50, bodyMult: 1.00, growlMult: 1.25, overtoneMult: 2.502,
-        subLvl: 0.96, bodyLvl: 0.72, growlLvl: 0.60, overtoneLvl: 0.38,
-        formantBase: 320, formantSpan: 700, formantQ: 2.3, formantDb: 11.5,
-        formant2Base: 1280, formant2Span: 1100, formant2Q: 2.4, formant2Db: 7.5,
-        filterBase: 260, filterMax: 3450, filterQ: 1.8,
+        subLvl: 0.72, bodyLvl: 0.74, growlLvl: 0.64, overtoneLvl: 0.40,
+        formantBase: 345, formantSpan: 780, formantQ: 2.4, formantDb: 11.8,
+        formant2Base: 1380, formant2Span: 1200, formant2Q: 2.6, formant2Db: 9.0,
+        filterBase: 280, filterMax: 4400, filterQ: 1.9,
         wobbleWave: "sine", wobbleHz: 8.5, wobbleAmt: 0.16,
-        gritAmt: 11.0, gritHighBoost: 18.0, gritHz: 110,
+        gritAmt: 9.5, gritHighBoost: 14.0, gritHz: 110,
         clatterLvl: 0.018, clatterHz: 2400, gearWhine: 0.024, gearPitch: 1.35, fanLvl: 0.0,
         warmth: 13, airLvl: 0.14, popChance: 0.96, popDeep: true, echoSend: 0.95,
-        gainBoost: 1.36, highRpmRoar: 0.72
+        gainBoost: 1.36, highRpmRoar: 0.76
       };
     }
     // 1B. 2015 Dagger Adder VX-1 GTS 8.4L OHV 90° Odd-Fire Side-Pipe V10 (`dagger_v10_84`)
@@ -35,15 +42,15 @@ Object.assign(KK.AudioEngine.prototype, {
       return {
         subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
         subMult: 0.50, bodyMult: 1.00, growlMult: 1.252, overtoneMult: 2.506,
-        subLvl: 1.08, bodyLvl: 0.78, growlLvl: 0.68, overtoneLvl: 0.40,
-        formantBase: 215, formantSpan: 640, formantQ: 2.2, formantDb: 13.0,
-        formant2Base: 940, formant2Span: 980, formant2Q: 2.3, formant2Db: 8.2,
-        filterBase: 225, filterMax: 3450, filterQ: 1.9,
+        subLvl: 1.08, bodyLvl: 0.78, growlLvl: 0.68, overtoneLvl: 0.28,
+        formantBase: 205, formantSpan: 580, formantQ: 2.2, formantDb: 13.0,
+        formant2Base: 880, formant2Span: 860, formant2Q: 2.2, formant2Db: 7.6,
+        filterBase: 210, filterMax: 2800, filterQ: 1.8,
         wobbleWave: "sine", wobbleHz: 11.5, wobbleAmt: 0.30,
-        gritAmt: 18.5, gritHighBoost: 22.0, gritHz: 92,
+        gritAmt: 18.5, gritHighBoost: 20.0, gritHz: 92,
         clatterLvl: 0.022, clatterHz: 2150, gearWhine: 0.022, gearPitch: 1.18, fanLvl: 0.0,
         warmth: 16, airLvl: 0.155, popChance: 1.0, popDeep: true, echoSend: 0.96,
-        gainBoost: 1.48, highRpmRoar: 0.84
+        gainBoost: 1.48, highRpmRoar: 0.80
       };
     }
     // 2. Lamborghini Aventador SVJ 6.5L NA V12 (`toro_v12`)
@@ -51,15 +58,15 @@ Object.assign(KK.AudioEngine.prototype, {
       return {
         subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
         subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, overtoneMult: 3.008,
-        subLvl: 1.04, bodyLvl: 0.78, growlLvl: 0.66, overtoneLvl: 0.42,
-        formantBase: 360, formantSpan: 820, formantQ: 2.5, formantDb: 12.5,
-        formant2Base: 1520, formant2Span: 1350, formant2Q: 2.7, formant2Db: 8.8,
-        filterBase: 280, filterMax: 3850, filterQ: 1.9,
+        subLvl: 0.66, bodyLvl: 0.78, growlLvl: 0.68, overtoneLvl: 0.44,
+        formantBase: 390, formantSpan: 920, formantQ: 2.6, formantDb: 12.2,
+        formant2Base: 1750, formant2Span: 1450, formant2Q: 2.8, formant2Db: 9.6,
+        filterBase: 310, filterMax: 4900, filterQ: 2.0,
         wobbleWave: "sine", wobbleHz: 5.8, wobbleAmt: 0.10,
-        gritAmt: 9.0, gritHighBoost: 22.0, gritHz: 125,
+        gritAmt: 7.5, gritHighBoost: 11.0, gritHz: 125,
         clatterLvl: 0.020, clatterHz: 2600, gearWhine: 0.032, gearPitch: 1.48, fanLvl: 0.0,
-        warmth: 15, airLvl: 0.16, popChance: 1.0, popDeep: true, echoSend: 1.00,
-        gainBoost: 1.45, highRpmRoar: 0.86
+        warmth: 14, airLvl: 0.16, popChance: 1.0, popDeep: true, echoSend: 1.00,
+        gainBoost: 1.45, highRpmRoar: 0.90
       };
     }
     // 3. 2026 Toyota GR GT 4.0L Hot-Vee TT V8 Hybrid (`toyota_g40e`)
@@ -113,17 +120,17 @@ Object.assign(KK.AudioEngine.prototype, {
     // 6. Nissan GT-R R35 NISMO VR38DETT (`nissan_vr38`)
     if (id === "nissan_vr38") {
       return {
-        subWave: "triangle", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "square",
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
         subMult: 0.50, bodyMult: 1.00, growlMult: 1.495, overtoneMult: 2.502,
-        subLvl: 0.62, bodyLvl: 0.54, growlLvl: 0.44, overtoneLvl: 0.26,
-        formantBase: 420, formantSpan: 680, formantQ: 2.2, formantDb: 9.5,
-        formant2Base: 1250, formant2Span: 950, formant2Q: 2.2, formant2Db: 6.8,
-        filterBase: 280, filterMax: 3350, filterQ: 1.8,
+        subLvl: 0.74, bodyLvl: 0.60, growlLvl: 0.48, overtoneLvl: 0.30,
+        formantBase: 320, formantSpan: 720, formantQ: 2.3, formantDb: 10.5,
+        formant2Base: 1180, formant2Span: 980, formant2Q: 2.3, formant2Db: 7.4,
+        filterBase: 265, filterMax: 3400, filterQ: 1.85,
         wobbleWave: "sine", wobbleHz: 5.5, wobbleAmt: 0.14,
-        gritAmt: 14.0, gritHighBoost: 12.0, gritHz: 105,
-        clatterLvl: 0.012, clatterHz: 2100, gearWhine: 0.036, gearPitch: 1.42, fanLvl: 0.0,
-        warmth: 11, airLvl: 0.105, popChance: 0.94, popDeep: true, echoSend: 0.86,
-        gainBoost: 1.24, highRpmRoar: 0.46
+        gritAmt: 14.5, gritHighBoost: 13.0, gritHz: 102,
+        clatterLvl: 0.012, clatterHz: 2100, gearWhine: 0.044, gearPitch: 1.44, fanLvl: 0.0,
+        warmth: 12, airLvl: 0.11, popChance: 0.94, popDeep: true, echoSend: 0.88,
+        gainBoost: 1.26, highRpmRoar: 0.50
       };
     }
     // 7. Subaru Impreza WRX STI EJ257 (`subaru_ej257`)
@@ -174,7 +181,7 @@ Object.assign(KK.AudioEngine.prototype, {
         gainBoost: 1.18, highRpmRoar: 0.42
       };
     }
-    // 10. Nissan Patrol Y61 Super Safari 4.8L TB48DE (`nissan_tb48` Ã¢â‚¬â€ SPLIT FROM JEEP!)
+    // 10. Nissan Patrol Y61 Super Safari 4.8L TB48DE (`nissan_tb48` — SPLIT FROM JEEP!)
     if (id === "nissan_tb48") {
       return {
         subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
@@ -190,7 +197,7 @@ Object.assign(KK.AudioEngine.prototype, {
         gainBoost: 1.22, highRpmRoar: 0.40
       };
     }
-    // 11. Jeep Wrangler Rubicon 3.6L Pentastar V6 (`jeep_36v6` Ã¢â‚¬â€ SPLIT FROM PATROL!)
+    // 11. Jeep Wrangler Rubicon 3.6L Pentastar V6 (`jeep_36v6` — SPLIT FROM PATROL!)
     if (id === "jeep_36v6") {
       return {
         subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", overtoneWave: "sawtooth",
@@ -222,7 +229,7 @@ Object.assign(KK.AudioEngine.prototype, {
         scWhine: 1.15, gainBoost: 1.15, highRpmRoar: 0.24
       };
     }
-    // 13. Land Cruiser 100 Frontier GXR 4.5L V8 (`toyota_1vd` Ã¢â‚¬â€ SPLIT FROM HUMVEE/KAMAZ!)
+    // 13. Land Cruiser 100 Frontier GXR 4.5L V8 (`toyota_1vd` — SPLIT FROM HUMVEE/KAMAZ!)
     if (id === "toyota_1vd") {
       return {
         subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "triangle",
@@ -255,7 +262,7 @@ Object.assign(KK.AudioEngine.prototype, {
         gainBoost: 1.06, highRpmRoar: 0.10
       };
     }
-    // 15. 1968 UAZ-452 Bukhanka 2.4L Carb OHV I4 (`umz_24` Ã¢â‚¬â€ MAXIMUM VINTAGE GRIT!)
+    // 15. 1968 UAZ-452 Bukhanka 2.4L Carb OHV I4 (`umz_24` — MAXIMUM VINTAGE GRIT!)
     if (id === "umz_24") {
       return {
         subWave: "triangle", bodyWave: "sawtooth", growlWave: "square", overtoneWave: "triangle",
@@ -303,7 +310,7 @@ Object.assign(KK.AudioEngine.prototype, {
         gainBoost: 0.98, highRpmRoar: 0.12
       };
     }
-    // 18. Toyota Mega Cruiser BXD20 4.1L 15B-FTE (`toyota_15b` Ã¢â‚¬â€ LOUD PORTAL-HUB WHINE!)
+    // 18. Toyota Mega Cruiser BXD20 4.1L 15B-FTE (`toyota_15b` — LOUD PORTAL-HUB WHINE!)
     if (id === "toyota_15b") {
       return {
         subWave: "triangle", bodyWave: "sawtooth", growlWave: "triangle", overtoneWave: "square",
@@ -420,7 +427,7 @@ Object.assign(KK.AudioEngine.prototype, {
     };
   },
 
-  // v8.0 UPGRADED EXHAUST OVERRUN CRACKLE / BURBLE (Punchy Sub-Thump + Sharp Crackle -> Routed into Echo Bus!)
+  // v8.1 UPGRADED EXHAUST OVERRUN CRACKLE / BURBLE (Punchy Sub-Thump + Sharp Crackle -> Routed into Echo Bus!)
   playExhaustPop(intensity = 0.7, isDeep = false) {
     if (!this.started || this.muted || !this.ctx) return;
     const t = this.ctx.currentTime;
@@ -428,20 +435,23 @@ Object.assign(KK.AudioEngine.prototype, {
     const outBus = this.engineBus || this.master;
     for (let i = 0; i < count; i++) {
       const dtOff = i * (0.055 + Math.random() * 0.072);
-      const src = this.ctx.createBufferSource();
-      src.buffer = this.noiseBuf;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime((isDeep ? 280 : 620) + Math.random() * 480, t + dtOff);
-      bp.Q.value = 1.5;
-      const g = this.ctx.createGain();
       const v = Math.min(0.32, (0.12 + Math.random() * 0.14) * intensity);
-      g.gain.setValueAtTime(0.0001, t + dtOff);
-      g.gain.linearRampToValueAtTime(v, t + dtOff + 0.006);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + dtOff + 0.088);
-      src.connect(bp); bp.connect(g); g.connect(outBus);
-      if (this.exhaustEchoSend) g.connect(this.exhaustEchoSend);
-      src.start(t + dtOff, Math.random() * 1.2, 0.11);
+
+      if (this.noiseBuf) {
+        const src = this.ctx.createBufferSource();
+        src.buffer = this.noiseBuf;
+        const bp = this.ctx.createBiquadFilter();
+        bp.type = "bandpass";
+        bp.frequency.setValueAtTime((isDeep ? 280 : 620) + Math.random() * 480, t + dtOff);
+        bp.Q.value = 1.5;
+        const g = this.ctx.createGain();
+        g.gain.setValueAtTime(0.0001, t + dtOff);
+        g.gain.linearRampToValueAtTime(v, t + dtOff + 0.006);
+        g.gain.exponentialRampToValueAtTime(0.0008, t + dtOff + 0.088);
+        src.connect(bp); bp.connect(g); g.connect(outBus);
+        if (this.exhaustEchoSend) g.connect(this.exhaustEchoSend);
+        src.start(t + dtOff, this._noiseOffset(0.11), 0.11);
+      }
 
       const th = this.ctx.createOscillator();
       th.type = "sine";
@@ -476,6 +486,7 @@ Object.assign(KK.AudioEngine.prototype, {
     this._engWaves.v8_crossplane = build([1.00, 0.72, 0.44, 0.56, 0.34, 0.20, 0.16, 0.11, 0.07, 0.04], 0.18);
     this._engWaves.v10_exotic    = build([0.88, 0.54, 0.76, 0.38, 0.62, 0.28, 0.40, 0.22, 0.16, 0.12, 0.08], 0.08);
     this._engWaves.v10_viper     = build([1.00, 0.78, 0.72, 0.44, 0.74, 0.34, 0.46, 0.26, 0.20, 0.15, 0.10], 0.22);
+    this._engWaves.v6_tt_gtr     = build([1.00, 0.66, 0.84, 0.34, 0.52, 0.38, 0.28, 0.18, 0.14, 0.08], 0.16);
     this._engWaves.i6_v12_howl   = build([1.00, 0.48, 0.78, 0.26, 0.42, 0.54, 0.20, 0.18, 0.24, 0.10, 0.08], 0.05);
     this._engWaves.flat6_gt3     = build([0.82, 0.52, 0.74, 0.40, 0.50, 0.46, 0.34, 0.22, 0.16, 0.11], 0.12);
     this._engWaves.boxer_uel     = build([1.00, 0.86, 0.42, 0.48, 0.22, 0.24, 0.12, 0.09, 0.05], 0.42);
@@ -487,7 +498,8 @@ Object.assign(KK.AudioEngine.prototype, {
     const id = (engSpec && engSpec.id) || "";
     if (id === "toro_v10") return "v10_exotic";
     if (id === "dagger_v10_84") return "v10_viper";
-    if (id === "toro_v12" || id === "toyota_2jz" || id === "nissan_tb48" || id === "hokura_c30a" || id === "nissan_vr38" || id === "d12a_v12" || id === "v84ms_v12" || id === "cat_c13_711") return "i6_v12_howl";
+    if (id === "nissan_vr38") return "v6_tt_gtr";
+    if (id === "toro_v12" || id === "toyota_2jz" || id === "nissan_tb48" || id === "hokura_c30a" || id === "d12a_v12" || id === "v84ms_v12" || id === "cat_c13_711") return "i6_v12_howl";
     if (id === "porsche_f6_tt") return "flat6_gt3";
     if (id === "subaru_ej257" || (engSpec && engSpec.isBoxer)) return "boxer_uel";
     if (id === "rover_ajv8" || id === "toyota_1vd" || id === "toyota_g40e" || (engSpec && engSpec.isHybridV8) || id === "detroit_65v8" || id === "kamaz_740" || id === "kamaz_7403") return "v8_crossplane";
@@ -496,12 +508,20 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   _applyEngineVoice(engSpec, vehicleId = "") {
-    if (!engSpec || !this.started) return;
+    if (!engSpec || !this.started || !this.ctx) return;
     const voiceKey = engSpec.id + "|" + (vehicleId || "");
     if (this.lastEngId === voiceKey) return;
     this.lastEngId = voiceKey;
     const ch = this._getEngineCharacter(engSpec, vehicleId);
     this._curEngChar = ch;
+    const t = this.ctx.currentTime;
+
+    const setParam = (param, val) => {
+      if (!param) return;
+      param.cancelScheduledValues(t);
+      param.setValueAtTime(val, t);
+    };
+
     this.subOsc.type = ch.subWave;
     const waveKey = this._resolveEngineWaveKey(engSpec, ch);
     const customWave = this._engWaves && this._engWaves[waveKey];
@@ -516,28 +536,30 @@ Object.assign(KK.AudioEngine.prototype, {
     }
     if (this.overtoneOsc) this.overtoneOsc.type = ch.overtoneWave;
     if (this.wobbleOsc) this.wobbleOsc.type = ch.wobbleWave || "sine";
-    this.subGain.gain.value = ch.subLvl;
-    this.bodyGain.gain.value = ch.bodyLvl;
-    this.growlGain.gain.value = ch.growlLvl;
-    if (this.overtoneGain) this.overtoneGain.gain.value = ch.overtoneLvl;
+
+    setParam(this.subGain.gain, ch.subLvl);
+    setParam(this.bodyGain.gain, ch.bodyLvl);
+    setParam(this.growlGain.gain, ch.growlLvl);
+    if (this.overtoneGain) setParam(this.overtoneGain.gain, ch.overtoneLvl);
+
     const asymAmt = (ch.popDeep || (engSpec && engSpec.fuelType === "diesel") || ch.warmth >= 11) ? 0.34 : 0.24;
     this.engShaper.curve = this._makeAsymmetricSaturation(ch.warmth, asymAmt);
-    this.engFilter.Q.value = ch.filterQ || 1.5;
+    setParam(this.engFilter.Q, ch.filterQ || 1.5);
     if (this.engFormant) {
-      this.engFormant.Q.value = ch.formantQ || 2.0;
-      this.engFormant.gain.value = ch.formantDb || 8.0;
+      setParam(this.engFormant.Q, ch.formantQ || 2.0);
+      setParam(this.engFormant.gain, ch.formantDb || 8.0);
     }
     if (this.engFormant2) {
-      this.engFormant2.Q.value = ch.formant2Q || 2.0;
-      this.engFormant2.gain.value = ch.formant2Db || 4.0;
+      setParam(this.engFormant2.Q, ch.formant2Q || 2.0);
+      setParam(this.engFormant2.gain, ch.formant2Db || 4.0);
     }
     if (this.throatEQ) {
       const deepEngine = !!(ch.popDeep || (engSpec && engSpec.fuelType === "diesel") || (ch.formantBase && ch.formantBase < 260));
-      this.throatEQ.frequency.value = deepEngine ? 128 : 178;
-      this.throatEQ.Q.value = deepEngine ? 1.45 : 1.35;
+      setParam(this.throatEQ.frequency, deepEngine ? 128 : 178);
+      setParam(this.throatEQ.Q, deepEngine ? 1.45 : 1.35);
     }
-    if (this.clatterBP) this.clatterBP.frequency.value = ch.clatterHz || 1600;
-    if (this.gritBP) this.gritBP.frequency.value = ch.gritHz || 90;
+    if (this.clatterBP) setParam(this.clatterBP.frequency, ch.clatterHz || 1600);
+    if (this.gritBP) setParam(this.gritBP.frequency, ch.gritHz || 90);
   },
 
   updateEngine(rpm, throttle, boostPsi, engSpec, running, onFoot, weather, hasTwinTurboUpgrade = false, isTracked = false, speedKmh = 0, dt = 0.016, envOpts = null) {
@@ -562,7 +584,7 @@ Object.assign(KK.AudioEngine.prototype, {
       this.inCockpitAudio = inCockpit;
       this.engineLP.frequency.setTargetAtTime(inCockpit ? 920 : 5800, t, 0.08);
       this.cabinRes.gain.setTargetAtTime(inCockpit ? 6.5 : 0.0, t, 0.08);
-      if (this.masterLP && !this.isUnderwater) {
+      if (this.masterLP && !this.isUnderwater && !(this._concussionUntil && t < this._concussionUntil)) {
         this.masterLP.frequency.setTargetAtTime(inCockpit ? 760 : 3200, t, 0.09);
       }
       if (this.mechLP) {
@@ -674,15 +696,15 @@ Object.assign(KK.AudioEngine.prototype, {
         + throttle * (fMax - fBase) * 0.46
         - (isOverrun ? (fMax - fBase) * 0.14 : 0)
         + vtecKick * 720;
-      this.engFilter.frequency.setTargetAtTime(Math.max(120, Math.min(4600, cutFreq)), t, 0.035);
+      this.engFilter.frequency.setTargetAtTime(Math.max(120, Math.min(5400, cutFreq)), t, 0.035);
       if (this.engFormant) {
         const fmHz = ch.formantBase + rpmNorm * ch.formantSpan + throttle * 150 + vtecKick * 320;
-        this.engFormant.frequency.setTargetAtTime(Math.min(2600, fmHz), t, 0.04);
+        this.engFormant.frequency.setTargetAtTime(Math.min(2800, fmHz), t, 0.04);
         this.engFormant.Q.setTargetAtTime((ch.formantQ || 2.0) + (isOverrun ? 0.95 : 0.0), t, 0.06);
       }
       if (this.engFormant2) {
         const fm2Hz = (ch.formant2Base || 1100) + rpmNorm * (ch.formant2Span || 700) + throttle * 185 + vtecKick * 420;
-        this.engFormant2.frequency.setTargetAtTime(Math.min(3600, fm2Hz), t, 0.04);
+        this.engFormant2.frequency.setTargetAtTime(Math.min(4400, fm2Hz), t, 0.04);
       }
 
       // Crisp ECU rev-limiter fuel-cut stutter ("BAP-BAP-BAP!") + worn-plug misfire stumble
@@ -701,10 +723,13 @@ Object.assign(KK.AudioEngine.prototype, {
       }
       const misfireMult = isMisfire ? 0.38 : 1.0;
 
-      const highRoarBoost = (ch.highRpmRoar || 0) * Math.pow(Math.max(0, rpmNorm - 0.22) / 0.78, 1.32) * (0.45 + 0.55 * throttle) + vtecKick * 0.36;
-      const gainBoost = (ch.gainBoost || 1.0) + highRoarBoost;
-      const cockpitEngDamp = inCockpit ? 0.56 : 1.0;
-      this.engGain.gain.setTargetAtTime((0.17 + throttle * 0.17 + rpmNorm * 0.09) * gainBoost * driveGainComp * volScale * cockpitEngDamp * limiterMult * misfireMult, t, limiterNow ? 0.008 : 0.035);
+      const isMdv16 = (engSpec.id === "mdv16_diesel" && !!this.v16MasterG);
+      if (!isMdv16) {
+        const highRoarBoost = (ch.highRpmRoar || 0) * Math.pow(Math.max(0, rpmNorm - 0.22) / 0.78, 1.32) * (0.45 + 0.55 * throttle) + vtecKick * 0.36;
+        const gainBoost = (ch.gainBoost || 1.0) + highRoarBoost;
+        const cockpitEngDamp = inCockpit ? 0.56 : 1.0;
+        this.engGain.gain.setTargetAtTime((0.17 + throttle * 0.17 + rpmNorm * 0.09) * gainBoost * driveGainComp * volScale * cockpitEngDamp * limiterMult * misfireMult, t, limiterNow ? 0.008 : 0.035);
+      }
 
       if (this.exhaustEchoSend && this.echoDelayL && this.echoDelayR && this.echoFbL && this.echoFbR) {
         const engEcho = (ch.echoSend !== undefined) ? ch.echoSend : 0.40;
@@ -796,7 +821,7 @@ Object.assign(KK.AudioEngine.prototype, {
         this.superchargerGain.gain.setTargetAtTime(0.0, t, 0.08);
       }
 
-      if (engSpec.id === "mdv16_diesel" && this.v16MasterG) {
+      if (isMdv16) {
         const v16Fund = 26 + rpmNorm * 56;
         this.v16Sub.frequency.setTargetAtTime(v16Fund, t, 0.04);
         this.v16Growl.frequency.setTargetAtTime(v16Fund * 2.0, t, 0.04);
@@ -855,18 +880,21 @@ Object.assign(KK.AudioEngine.prototype, {
         }
         this.overrunBurbleCd = 0.28 + Math.random() * 0.34;
       }
-      if (isTracked && speedKmh > 2.5 && Math.random() < Math.min(0.45, dt * (speedKmh * 0.45))) {
+      if (isTracked && speedKmh > 2.5 && volScale > 0.02 && Math.random() < Math.min(0.45, dt * (speedKmh * 0.45))) {
         const cl = this.ctx.createOscillator(); cl.type = "triangle";
         cl.frequency.setValueAtTime(140 + Math.random() * 110 + speedKmh * 2.2, t);
         cl.frequency.exponentialRampToValueAtTime(58, t + 0.045);
         const cg = this.ctx.createGain();
-        cg.gain.setValueAtTime(Math.min(0.11, 0.03 + speedKmh * 0.0014), t);
+        cg.gain.setValueAtTime(Math.min(0.11, 0.03 + speedKmh * 0.0014) * volScale, t);
         cg.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-        cl.connect(cg); cg.connect(this.master); cl.start(t); cl.stop(t + 0.055);
+        cl.connect(cg); cg.connect(this.mechBus || this.engineBus || this.master); cl.start(t); cl.stop(t + 0.055);
       }
       this.prevThrottle = throttle;
       this.prevBoost = boostPsi;
     } else {
+      this.prevThrottle = 0;
+      this.prevBoost = 0;
+      this.limiterPhase = 0;
       this.engGain.gain.setTargetAtTime(0, t, 0.10);
       if (this.engDrive) this.engDrive.gain.setTargetAtTime(0.55, t, 0.10);
       if (this.exhaustRaspGain) this.exhaustRaspGain.gain.setTargetAtTime(0, t, 0.09);
@@ -1073,8 +1101,9 @@ Object.assign(KK.AudioEngine.prototype, {
           applyCarVoice("p:" + pid, rp.gx, rp.gy, rp.gz, rp.vehicleId, rp.engineId, rp.rpm, rp.vx, rp.vz, rp.throttle, rp.engOn, rp.hornActive, false);
         }
       }
-      // Also voice the closest 3 active NPC traffic / police cars so road traffic sounds alive!
-      if (npcTrafficList && npcTrafficList.length > 0) {
+      // Fallback NPC voicing if updateNpcTrafficAudio() is not actively driving the dedicated zero-GC NPC pool
+      const npcPoolActive = (typeof this._lastNpcAudioTime === "number" && (t - this._lastNpcAudioTime) < 0.25);
+      if (!npcPoolActive && npcTrafficList && npcTrafficList.length > 0) {
         let nearNpcs = [];
         for (let i = 0; i < npcTrafficList.length; i++) {
           const c = npcTrafficList[i];
@@ -1126,12 +1155,12 @@ Object.assign(KK.AudioEngine.prototype, {
     src.connect(bp); bp.connect(g);
     g.connect(this.turboBus || this.engineBus || this.master);
     if (this.exhaustEchoSend) g.connect(this.exhaustEchoSend);
-    src.start(t, Math.random() * 1.2, 0.26);
+    src.start(t, this._noiseOffset(0.26), 0.26);
   },
 
   // Crisp, punchy, unmistakable STUTUTUTU compressor surge flutter!
   playTurboFlutter(isTT = false, boostPsi = 14) {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const pulses = isTT ? 7 : 5;
     const intensity = Math.min(1.35, 0.85 + (boostPsi / 20) * 0.5);
@@ -1158,8 +1187,7 @@ Object.assign(KK.AudioEngine.prototype, {
       flt.connect(g);
       g.connect(this.turboBus || this.engineBus || this.master);
       if (this.exhaustEchoSend) g.connect(this.exhaustEchoSend);
-      src.start(st);
-      src.stop(st + 0.062);
+      src.start(st, this._noiseOffset(0.062), 0.062);
 
       // Subtle low-mid air valve pop body underneath the first 4 chops
       if (i < 4) {
@@ -1178,9 +1206,14 @@ Object.assign(KK.AudioEngine.prototype, {
     }
   },
 
-  // v16.1 Surface-Aware Tire Slip Audio (1 Pooled Bandpass Filter ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â 0 GC!)
+  // v16.1 Surface-Aware Tire Slip Audio (1 Pooled Bandpass Filter — 0 GC!)
   updateTireSlip(slip, speedKmh, surface = "tarmac") {
-    if (!this.ctx || !this.master || !this.noiseBuf) return;
+    if (!this.started || !this.ctx || !this.master || !this.noiseBuf) return;
+    const now = this.ctx.currentTime;
+    if (this.muted) {
+      if (this._slipGain) this._slipGain.gain.setTargetAtTime(0.0, now, 0.05);
+      return;
+    }
     if (!this._slipGain) {
       const src = this.ctx.createBufferSource();
       src.buffer = this.noiseBuf; src.loop = true;
@@ -1192,7 +1225,6 @@ Object.assign(KK.AudioEngine.prototype, {
       src.start();
       this._slipFilter = flt; this._slipGain = gn;
     }
-    const now = this.ctx.currentTime;
     if (speedKmh < 6) {
       this._slipGain.gain.setTargetAtTime(0.0, now, 0.06);
       return;
@@ -1218,7 +1250,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playBackfire() {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const pops = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < pops; i++) {
@@ -1227,7 +1259,9 @@ Object.assign(KK.AudioEngine.prototype, {
       const flt = this.ctx.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.value = 520 + Math.random() * 240;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.36, st); g.gain.exponentialRampToValueAtTime(0.001, st + 0.09);
-      src.connect(flt); flt.connect(g); g.connect(this.engineBus || this.master); if (this.exhaustEchoSend) g.connect(this.exhaustEchoSend); src.start(st); src.stop(st + 0.10);
+      src.connect(flt); flt.connect(g); g.connect(this.engineBus || this.master);
+      if (this.exhaustEchoSend) g.connect(this.exhaustEchoSend);
+      src.start(st, this._noiseOffset(0.10), 0.10);
     }
   },
 
@@ -1260,7 +1294,7 @@ Object.assign(KK.AudioEngine.prototype, {
       ng.gain.exponentialRampToValueAtTime(0.09, t + 0.08);
       ng.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
       src.connect(bp); bp.connect(ng); ng.connect(this.master);
-      src.start(t); src.stop(t + 0.48);
+      src.start(t, this._noiseOffset(0.48), 0.48);
     }
   },
 
@@ -1368,7 +1402,8 @@ Object.assign(KK.AudioEngine.prototype, {
         pg.gain.linearRampToValueAtTime(0.11, ts + 0.02);
         pg.gain.exponentialRampToValueAtTime(0.001, ts + strokeDur * 0.72);
         pn.connect(pbp); pbp.connect(pg); pg.connect(outEng);
-        pn.start(ts, Math.random() * 1.1, strokeDur * 0.78);
+        const puffDur = strokeDur * 0.78;
+        pn.start(ts, this._noiseOffset(puffDur), puffDur);
       }
     }
 
@@ -1445,11 +1480,12 @@ Object.assign(KK.AudioEngine.prototype, {
       blastG.gain.exponentialRampToValueAtTime(0.001, tCatch + flareDur * 0.88);
       blast.connect(blastBP); blastBP.connect(blastG); blastG.connect(outEng);
       if (this.exhaustEchoSend) blastG.connect(this.exhaustEchoSend);
-      blast.start(tCatch, Math.random() * 0.9, flareDur * 0.92);
+      const blastDur = flareDur * 0.92;
+      blast.start(tCatch, this._noiseOffset(blastDur), blastDur);
     }
 
     // 3d. Heavy diesel staggered cylinder cough-catch + injection clatter burst
-    if (arch === "heavy_diesel" || arch === "diesel") {
+    if ((arch === "heavy_diesel" || arch === "diesel") && this.noiseBuf) {
       for (let k = 0; k < 3; k++) {
         const tc = tCatch - 0.12 + k * 0.075;
         if (tc < t0) continue;
@@ -1460,7 +1496,7 @@ Object.assign(KK.AudioEngine.prototype, {
         cg.gain.linearRampToValueAtTime(0.14, tc + 0.008);
         cg.gain.exponentialRampToValueAtTime(0.001, tc + 0.055);
         cl.connect(cbp); cbp.connect(cg); cg.connect(outEng);
-        cl.start(tc, Math.random() * 1.1, 0.065);
+        cl.start(tc, this._noiseOffset(0.065), 0.065);
       }
     }
   },
@@ -1517,7 +1553,7 @@ Object.assign(KK.AudioEngine.prototype, {
       sg.gain.linearRampToValueAtTime(0.075, t0 + 0.09);
       sg.gain.exponentialRampToValueAtTime(0.001, t0 + 0.50);
       sigh.connect(bp); bp.connect(sg); sg.connect(outEng);
-      sigh.start(t0 + 0.04, Math.random() * 1.1, 0.52);
+      sigh.start(t0 + 0.04, this._noiseOffset(0.52), 0.52);
     }
   },
 
@@ -1525,9 +1561,9 @@ Object.assign(KK.AudioEngine.prototype, {
   // PARKED HOT-CAR AFTERLIFE: Thermal Exhaust/Manifold/Brake Metal Cooling Ticks
   // ("tink... tink-tink... ping") + Electric Radiator After-Run Cooling Fan!
   // ============================================================================
-  _playMetalCoolingTick(heatFrac = 0.5, distAtten = 1.0) {
+  _playMetalCoolingTick(heatFrac = 0.5, distAtten = 1.0, delaySec = 0) {
     if (!this.started || this.muted || !this.ctx || distAtten <= 0.03) return;
-    const t = this.ctx.currentTime;
+    const t = this.ctx.currentTime + Math.max(0, delaySec);
     // Choose a hot metallic component resonance (exhaust header, catalytic converter shield, turbo housing, brake rotor)
     const profiles = [
       { f1: 2420, f2: 4380, dur: 0.044, gain: 0.115 }, // thin stainless heatshield "tink"
@@ -1596,12 +1632,10 @@ Object.assign(KK.AudioEngine.prototype, {
     if (!running && totalHeat > 0.04 && distAtten > 0.04) {
       this.coolTickTimer -= dt;
       if (this.coolTickTimer <= 0) {
-        this._playMetalCoolingTick(totalHeat, distAtten);
-        // Occasional quick double-tick ("tink-tink") when metal is very hot!
+        this._playMetalCoolingTick(totalHeat, distAtten, 0);
+        // Occasional quick double-tick ("tink-tink") scheduled directly on Web Audio clock
         if (totalHeat > 0.35 && Math.random() < 0.32) {
-          setTimeout(() => {
-            if (this.started && !this.muted) this._playMetalCoolingTick(totalHeat * 0.85, distAtten * 0.85);
-          }, 85 + Math.random() * 140);
+          this._playMetalCoolingTick(totalHeat * 0.85, distAtten * 0.85, 0.085 + Math.random() * 0.14);
         }
         // Hotter metal ticks faster (~0.45–1.3s); cooler metal spaces out to sparse atmospheric pings (~2.2–6.0s)
         const minGap = 0.38 + (1.0 - totalHeat) * 2.1;
@@ -1650,7 +1684,7 @@ Object.assign(KK.AudioEngine.prototype, {
         lg.gain.setValueAtTime(amp * cabBoost, t + off);
         lg.gain.exponentialRampToValueAtTime(0.001, t + off + 0.042);
         lk.connect(bp); bp.connect(lg); lg.connect(outMech);
-        lk.start(t + off, Math.random() * 1.1, 0.05);
+        lk.start(t + off, this._noiseOffset(0.05), 0.05);
       }
     }
 
@@ -1706,7 +1740,7 @@ Object.assign(KK.AudioEngine.prototype, {
       nkg.gain.linearRampToValueAtTime(0.24 * imp * cabBoost, t + 0.008);
       nkg.gain.exponentialRampToValueAtTime(0.001, t + 0.11);
       nk.connect(nbp); nbp.connect(nkg); nkg.connect(outMech);
-      nk.start(t, Math.random() * 1.0, 0.12);
+      nk.start(t, this._noiseOffset(0.12), 0.12);
 
       if (imp > 0.34) {
         const cr = this.ctx.createBufferSource(); cr.buffer = this.noiseBuf;
@@ -1718,7 +1752,7 @@ Object.assign(KK.AudioEngine.prototype, {
         cg.gain.linearRampToValueAtTime(0.14 * imp * cabBoost, t + 0.038);
         cg.gain.exponentialRampToValueAtTime(0.001, t + 0.18);
         cr.connect(bp); bp.connect(cg); cg.connect(outMech);
-        cr.start(t + 0.01, Math.random() * 1.0, 0.19);
+        cr.start(t + 0.01, this._noiseOffset(0.19), 0.19);
       }
     }
   },
@@ -1794,7 +1828,7 @@ Object.assign(KK.AudioEngine.prototype, {
       }
       g.connect(this.engineBus || this.compressor || this.master);
       osc.start(t); harm.start(t); sub.start(t);
-      this._npcVoices.push({ osc, harm, sub, harmG, subG, lp, bp, panner, gain: g, lastVid: null });
+      this._npcVoices.push({ osc, harm, sub, harmG, subG, lp, bp, panner, gain: g, lastVoiceKey: null });
     }
     return this._npcVoices;
   },
@@ -1802,6 +1836,7 @@ Object.assign(KK.AudioEngine.prototype, {
   updateNpcTrafficAudio(sourcesOrDist, listenerYawOrSpd = 0, legacySport = false) {
     if (!this.started || this.muted) return;
     const t = this.ctx.currentTime;
+    this._lastNpcAudioTime = t;
     const voices = this._ensureNpcVoices(t);
 
     // Backward-compatible wrapper if called with (dist, spd, isSport)
@@ -1829,9 +1864,10 @@ Object.assign(KK.AudioEngine.prototype, {
       const engSpec = (engId && KK.ENGINES && KK.ENGINES[engId]) ? KK.ENGINES[engId] : null;
       const ch = (this._getEngineCharacter && engSpec) ? this._getEngineCharacter(engSpec, vid) : null;
 
-      // Apply vehicle-specific oscillator waveforms when slot switches vehicle type
-      if (v.lastVid !== vid) {
-        v.lastVid = vid;
+      // Apply vehicle-specific oscillator waveforms when slot switches vehicle/engine type
+      const voiceKey = (engId || "") + "|" + (vid || "");
+      if (v.lastVoiceKey !== voiceKey) {
+        v.lastVoiceKey = voiceKey;
         const w1 = (ch && ch.bodyWave) || (engSpec && engSpec.soundProfile && engSpec.soundProfile.bodyWave) || "sawtooth";
         const w2 = (ch && ch.growlWave) || (engSpec && engSpec.soundProfile && engSpec.soundProfile.growlWave) || "sawtooth";
         const wSub = (ch && ch.subWave) || (engSpec && engSpec.soundProfile && engSpec.soundProfile.subWave) || "triangle";
@@ -1850,15 +1886,15 @@ Object.assign(KK.AudioEngine.prototype, {
       const rpmNorm = Math.min(1.0, Math.max(0.04, (spd < 1.2 ? 0.06 : (0.24 + gearFrac * 0.56 + Math.min(0.25, spd / 55)))));
       const estRpm = idleRpm + rpmNorm * (redline - idleRpm);
 
-      // Derive fundamental frequency from actual engine character + cylinder/pitch profile
-      const pitchScale = (ch && ch.pitchScale) || (redline >= 8000 ? 1.38 : (isDiesel ? 0.64 : 1.0));
-      const bodyMult = (engSpec && engSpec.soundProfile && engSpec.soundProfile.bodyMult) || (isDiesel ? 0.72 : 1.0);
-      const growlMult = (engSpec && engSpec.soundProfile && engSpec.soundProfile.growlMult) || (redline >= 7500 ? 2.02 : 1.52);
-      const subMult = (engSpec && engSpec.soundProfile && engSpec.soundProfile.subMult) || 0.5;
+      // Derive fundamental frequency from actual bespoke engine character + cylinder/pitch profile
+      const basePitch = (engSpec && engSpec.basePitch) || (redline >= 8000 ? 1.12 : (isDiesel ? 0.68 : 0.88));
+      const bodyMult = (ch && ch.bodyMult) || (engSpec && engSpec.soundProfile && engSpec.soundProfile.bodyMult) || 1.0;
+      const growlMult = (ch && ch.growlMult) || (engSpec && engSpec.soundProfile && engSpec.soundProfile.growlMult) || (redline >= 7500 ? 2.02 : 1.52);
+      const subMult = (ch && ch.subMult) || (engSpec && engSpec.soundProfile && engSpec.soundProfile.subMult) || 0.5;
 
-      const baseHz = Math.max(28, Math.min(440, (estRpm / 60) * 1.35 * pitchScale * bodyMult));
+      const baseHz = Math.max(24, Math.min(380, (estRpm / 60) * 1.24 * basePitch * bodyMult));
       const harmHz = Math.min(980, baseHz * growlMult);
-      const subHz = Math.max(22, Math.min(220, baseHz * subMult));
+      const subHz = Math.max(20, Math.min(200, baseHz * subMult));
 
       const prox = Math.max(0, 1.0 - src.dist / 88.0);
       const spdBoost = 0.42 + Math.min(1.0, spd / 24.0) * 0.58;
@@ -1869,14 +1905,16 @@ Object.assign(KK.AudioEngine.prototype, {
       v.harm.frequency.setTargetAtTime(harmHz, t, 0.055);
       v.sub.frequency.setTargetAtTime(subHz, t, 0.055);
 
-      const lpTarget = isDiesel
-        ? (260 + prox * 620 + rpmNorm * 320)
-        : (redline >= 7500 ? (620 + prox * 1850 + rpmNorm * 950) : (360 + prox * 980 + rpmNorm * 520));
+      const fBase = (ch && ch.filterBase) || (isDiesel ? 180 : (redline >= 7500 ? 320 : 240));
+      const fMax = (ch && ch.filterMax) || (isDiesel ? 1300 : (redline >= 7500 ? 3400 : 2200));
+      const lpTarget = Math.min(4200, fBase + prox * (fMax - fBase) * 0.55 + rpmNorm * (fMax - fBase) * 0.45);
       v.lp.frequency.setTargetAtTime(lpTarget, t, 0.055);
-      const formantHz = (ch && ch.formantFreq) || (isDiesel ? 220 : (redline >= 7500 ? 680 : 390));
-      v.bp.frequency.setTargetAtTime(formantHz + rpmNorm * 240, t, 0.06);
-      v.harmG.gain.setTargetAtTime(redline >= 7500 ? 0.58 : (isDiesel ? 0.34 : 0.44), t, 0.06);
-      v.subG.gain.setTargetAtTime(isDiesel ? 0.78 : 0.48, t, 0.06);
+
+      const formantBase = (ch && ch.formantBase) || (isDiesel ? 220 : (redline >= 7500 ? 520 : 360));
+      const formantSpan = (ch && ch.formantSpan) || 480;
+      v.bp.frequency.setTargetAtTime(Math.min(2600, formantBase + rpmNorm * formantSpan * 0.65), t, 0.06);
+      v.harmG.gain.setTargetAtTime((ch && ch.growlLvl) ? ch.growlLvl : (redline >= 7500 ? 0.58 : (isDiesel ? 0.34 : 0.44)), t, 0.06);
+      v.subG.gain.setTargetAtTime((ch && ch.subLvl) ? Math.min(0.85, ch.subLvl * 0.85) : (isDiesel ? 0.78 : 0.48), t, 0.06);
 
       if (v.panner && src.dist > 0.5) {
         // Right-hand vector projection for stereo panning

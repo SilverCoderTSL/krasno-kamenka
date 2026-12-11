@@ -670,7 +670,7 @@ KK.CockpitBuilder = {
         drawBigDial(252, 68, 46, Math.random(), 300, "???", "KM/H", false);
         ctx.fillStyle = isRad ? "#00e5ff" : "#ff2a4a";
         ctx.font = "bold 14px monospace"; ctx.textAlign = "center";
-        ctx.fillText("PGM-FI FAULT", 192, 20);
+        ctx.fillText("AXL-R ECU FAULT", 192, 20);
         tex.needsUpdate = true;
         return;
       }
@@ -690,7 +690,7 @@ KK.CockpitBuilder = {
       ctx.strokeRect(146, 7, 92, 17);
       ctx.fillStyle = vtecOn ? "#ffffff" : "#5c3438";
       ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
-      ctx.fillText(redlineFlash ? "SHIFT NOW!" : (vtecOn ? "VTEC ENGAGED" : "DOHC VTEC"), 192, 19);
+      ctx.fillText(redlineFlash ? "SHIFT NOW!" : (vtecOn ? "HIGH-CAM!" : "HOKURA AXL-R"), 192, 19);
 
       // Left Mini-Dials: Coolant Temp & Oil Pressure
       const tempFrac = Math.max(0.1, Math.min(1, ((st.coolantTemp || 86) - 40) / 90));
@@ -1032,6 +1032,98 @@ KK.CockpitBuilder = {
     return { tex, draw };
   },
 
+
+  // EXCLUSIVE 2015 DAGGER ADDER VX-1 GTS (8.4L V10) CENTRAL-TACH CLUSTER!
+  _createAdderVxGaugeCanvas() {
+    const cv = document.createElement("canvas");
+    cv.width = 384; cv.height = 128;
+    const ctx = cv.getContext("2d");
+    const tex = new THREE.CanvasTexture(cv);
+    tex.generateMipmaps = false;
+    tex.minFilter = THREE.LinearFilter;
+
+    const draw = (st) => {
+      ctx.fillStyle = "#08090c"; ctx.fillRect(0, 0, 384, 128);
+      ctx.strokeStyle = "#d61422"; ctx.lineWidth = 2.2; ctx.strokeRect(2, 2, 380, 124);
+
+      if (st.empGlitch > 0) {
+        ctx.fillStyle = "#ff1e32"; ctx.font = "bold 15px monospace"; ctx.textAlign = "center";
+        ctx.fillText("VX-1 V10 ECU FAULT", 192, 68);
+        tex.needsUpdate = true; return;
+      }
+
+      const rpm = st.rpm || 850;
+      const maxRpm = 7000;
+      const rpmFrac = Math.min(1, rpm / maxRpm);
+      const spdKmh = Math.round(st.speedKmh || 0);
+      const fuelF = Math.max(0, Math.min(1, st.fuelFrac !== undefined ? st.fuelFrac : 1));
+      const tempC = Math.round(st.coolantTemp || 90);
+      const gTxt = st.gear === -1 ? "R" : (st.gear === 0 ? "N" : String(st.gear || 1));
+      const redlineHit = rpm >= 6200;
+
+      // Central 7,000 RPM V10 Tachometer Ring
+      const cx = 192, cy = 70, r = 50;
+      const startA = Math.PI * 0.78, endA = Math.PI * 2.22, span = endA - startA;
+      ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2);
+      ctx.fillStyle = redlineHit ? "#2a080c" : "#0e1016"; ctx.fill();
+      ctx.strokeStyle = redlineHit ? "#ff1f33" : "#4a5260"; ctx.lineWidth = 2.5; ctx.stroke();
+
+      // Redline band (6,200 - 7,000 RPM)
+      ctx.beginPath(); ctx.arc(cx, cy, r - 5, startA + span * (6200 / maxRpm), endA);
+      ctx.strokeStyle = "#ff1f33"; ctx.lineWidth = 6; ctx.stroke();
+
+      // Active RPM sweep
+      ctx.beginPath(); ctx.arc(cx, cy, r - 5, startA, startA + span * rpmFrac);
+      ctx.strokeStyle = redlineHit ? "#ffbe0b" : "#d61422"; ctx.lineWidth = 5; ctx.stroke();
+
+      // Numeric ticks 0..7
+      ctx.font = "bold 9px monospace"; ctx.textAlign = "center"; ctx.textBaseline = "middle";
+      for (let i = 0; i <= 7; i++) {
+        const a = startA + span * (i / 7);
+        ctx.fillStyle = i >= 6 ? "#ff3b4a" : "#e2e8f0";
+        ctx.fillText(String(i), cx + Math.cos(a) * (r - 14), cy + Math.sin(a) * (r - 14));
+      }
+      ctx.textBaseline = "alphabetic";
+
+      // Center Gear + Glowing Fang Shift Indicator
+      ctx.fillStyle = redlineHit ? "#ff1f33" : "#ffffff";
+      ctx.font = "bold 30px monospace";
+      ctx.fillText(gTxt, cx, cy + 8);
+      ctx.fillStyle = redlineHit ? "#ffbe0b" : "#94a3b8";
+      ctx.font = "bold 8px monospace";
+      ctx.fillText(redlineHit ? "SHIFT // FANG" : "8.4L V10", cx, cy + 23);
+
+      // Left Wing: Giant Digital Speedo + Track Mode
+      ctx.textAlign = "left";
+      ctx.fillStyle = "#7a869a"; ctx.font = "bold 8px monospace";
+      ctx.fillText("SPEED KM/H", 16, 30);
+      ctx.fillStyle = "#ffffff"; ctx.font = "bold 36px monospace";
+      ctx.fillText(String(spdKmh), 16, 66);
+      ctx.fillStyle = "#d61422"; ctx.font = "bold 9px monospace";
+      ctx.fillText("ADDER VX-1 GTS", 16, 88);
+      ctx.fillStyle = "#ffbe0b"; ctx.font = "bold 8px monospace";
+      ctx.fillText("SPEC: LOCO", 16, 108);
+
+      // Right Wing: Temps, Oil & Fuel Bar
+      ctx.textAlign = "right";
+      ctx.fillStyle = "#7a869a"; ctx.font = "bold 8px monospace";
+      ctx.fillText("V10 TELEMETRY", 368, 30);
+      ctx.fillStyle = "#ff9f43"; ctx.font = "bold 11px monospace";
+      ctx.fillText(`H2O ${tempC}C`, 368, 50);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.fillText(`OIL ${tempC + 10}C`, 368, 68);
+      ctx.fillStyle = "#1a202c"; ctx.fillRect(272, 82, 96, 10);
+      ctx.fillStyle = fuelF < 0.2 ? "#ff2a4a" : "#2de08b";
+      ctx.fillRect(272, 82, Math.round(96 * fuelF), 10);
+      ctx.fillStyle = "#94a3b8"; ctx.font = "bold 8px monospace";
+      ctx.fillText(`FUEL ${Math.round(fuelF * 100)}%`, 368, 108);
+
+      tex.needsUpdate = true;
+    };
+    draw({ rpm: 850, speedKmh: 0, gear: 1, coolantTemp: 90, fuelFrac: 1 });
+    return { tex, draw };
+  },
+
   _createTankGaugeCanvas(vehicleId = "t72") {
     const cv = document.createElement("canvas");
     cv.width = 320; cv.height = 128;
@@ -1368,28 +1460,86 @@ KK.CockpitBuilder = {
       const consoleTrim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.022, 0.74), matCarbonIn);
       consoleTrim.position.set(0, yF + 0.205, zC + 0.06); cockpitGrp.add(consoleTrim);
 
-      // Angled brushed-titanium center stack (iconic NA1 NSX waterfall — sits cleanly IN FRONT of dashBase!)
-      const waterfall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.29, 0.055), matDarkTi);
+      // Top-Mounted Retro-Tech Telemetry Pod (inspired by classic JDM dash pods — GPU-light single canvas!)
+      const podBezel = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.145, 0.042), matTitanium);
+      podBezel.position.set(0, nDashY + 0.142, nDashZ + 0.055);
+      podBezel.rotation.x = 0.10; cockpitGrp.add(podBezel);
+      const podCv = document.createElement("canvas");
+      podCv.width = 256; podCv.height = 144;
+      const pctx = podCv.getContext("2d");
+      pctx.fillStyle = "#0b1016"; pctx.fillRect(0, 0, 256, 144);
+      pctx.strokeStyle = "#d91822"; pctx.lineWidth = 4; pctx.strokeRect(4, 4, 248, 136);
+      pctx.fillStyle = "#d91822"; pctx.fillRect(10, 10, 236, 24);
+      pctx.fillStyle = "#ffffff"; pctx.font = "bold 14px monospace"; pctx.textAlign = "center";
+      pctx.fillText("HOKURA // AXL-R DEV", 128, 27);
+      pctx.fillStyle = "#4cc9f0"; pctx.font = "bold 12px monospace"; pctx.textAlign = "left";
+      pctx.fillText("CHASSIS: NA-DEV-001", 16, 56);
+      pctx.fillText("ENGINE : 3.0L V6 HI-CAM", 16, 76);
+      pctx.fillStyle = "#ffbe0b";
+      pctx.fillText("AERO   : STREET-R SPEC", 16, 96);
+      pctx.fillStyle = "#2de08b";
+      pctx.fillText("TELEMETRY: ONLINE", 16, 122);
+      const podScr = new THREE.Mesh(new THREE.PlaneGeometry(0.21, 0.118), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(podCv) }));
+      podScr.position.set(0, 0, -0.023);
+      podScr.rotation.y = Math.PI;
+      podBezel.add(podScr);
+
+      // Detailed Sweeping Center Waterfall (1 single high-res Canvas texture = zero extra draw calls!)
+      const waterfall = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.30, 0.055), matDarkTi);
       waterfall.position.set(0, yF + 0.28, dashZ - 0.05);
       waterfall.rotation.x = 0.42; cockpitGrp.add(waterfall);
 
-      // Alpine JDM Tape/CD Head Unit + Amber LCD + Climate Dials + Serialized Type-R Plaque
-      const headUnit = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.072, 0.026), matSuede);
-      headUnit.position.set(0, yF + 0.33, dashZ - 0.078); headUnit.rotation.x = 0.42; cockpitGrp.add(headUnit);
-      const radioLcd = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.030), matAmberLcd);
-      radioLcd.position.set(-0.02, yF + 0.335, dashZ - 0.095); radioLcd.rotation.y = Math.PI; radioLcd.rotation.x = -0.42; cockpitGrp.add(radioLcd);
-      const hazBtn = new THREE.Mesh(new THREE.BoxGeometry(0.030, 0.022, 0.018), matRedGlow);
-      hazBtn.position.set(0.075, yF + 0.335, dashZ - 0.090); hazBtn.rotation.x = 0.42; cockpitGrp.add(hazBtn);
-      for (let d = 0; d < 3; d++) {
-        const dial = new THREE.Mesh(new THREE.CylinderGeometry(0.019, 0.019, 0.024, 10), matTitanium);
-        dial.rotation.x = Math.PI / 2 + 0.42;
-        dial.position.set(-0.065 + d * 0.065, yF + 0.245, dashZ - 0.118); cockpitGrp.add(dial);
+      const wfCv = document.createElement("canvas");
+      wfCv.width = 256; wfCv.height = 256;
+      const wctx = wfCv.getContext("2d");
+      wctx.fillStyle = "#171a20"; wctx.fillRect(0, 0, 256, 256);
+      wctx.strokeStyle = "#404854"; wctx.lineWidth = 4; wctx.strokeRect(4, 4, 248, 248);
+      // Dual top air vents
+      for (let vy = 16; vy <= 56; vy += 10) {
+        wctx.fillStyle = "#0a0c10"; wctx.fillRect(18, vy, 220, 6);
       }
-      // Serialized Titanium Chassis Plaque ("AXL-R #001") on console behind shifter
-      const plaque = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.012, 0.06), matTitanium);
-      plaque.position.set(0, yF + 0.22, zC - 0.06); cockpitGrp.add(plaque);
-      const plaqueRed = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.014, 0.022), matRedAlcan);
-      plaqueRed.position.set(0, yF + 0.222, zC - 0.06); cockpitGrp.add(plaqueRed);
+      // Amber digital climate control bar
+      wctx.fillStyle = "#0d1015"; wctx.fillRect(18, 76, 220, 36);
+      wctx.fillStyle = "#ff8c24"; wctx.font = "bold 16px monospace"; wctx.textAlign = "center";
+      wctx.fillText("AUTO  21.5C  A/C", 128, 99);
+      // Retro double-DIN audio unit
+      wctx.fillStyle = "#090b0f"; wctx.fillRect(18, 124, 220, 68);
+      wctx.strokeStyle = "#6a7482"; wctx.lineWidth = 2; wctx.strokeRect(18, 124, 220, 68);
+      wctx.fillStyle = "#d91822"; wctx.fillRect(28, 134, 44, 14);
+      wctx.fillStyle = "#ffffff"; wctx.font = "bold 10px monospace"; wctx.fillText("AXL-R", 50, 145);
+      wctx.fillStyle = "#ffbe0b"; wctx.font = "bold 13px monospace"; wctx.fillText("TRACK // FM 90.1", 148, 146);
+      // Lower rotary knobs + hazard button
+      for (let k = 0; k < 3; k++) {
+        wctx.beginPath(); wctx.arc(54 + k * 74, 222, 16, 0, Math.PI * 2);
+        wctx.fillStyle = "#2b303a"; wctx.fill();
+        wctx.strokeStyle = "#aeb8c4"; wctx.lineWidth = 3; wctx.stroke();
+      }
+      const wfFace = new THREE.Mesh(new THREE.PlaneGeometry(0.255, 0.275), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wfCv) }));
+      wfFace.position.set(0, 0, -0.030);
+      wfFace.rotation.y = Math.PI;
+      waterfall.add(wfFace);
+
+      // Driver-Side Mechanical Handbrake Lever nestled along center tunnel
+      const hbHandle = new THREE.Mesh(new THREE.BoxGeometry(0.032, 0.042, 0.24), matSuede);
+      hbHandle.position.set(drvX * 0.28, yF + 0.235, zC + 0.02);
+      hbHandle.rotation.x = -0.22; cockpitGrp.add(hbHandle);
+      const hbBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.010, 0.024, 8), matTitanium);
+      hbBtn.rotation.x = Math.PI / 2 - 0.22; hbBtn.position.set(drvX * 0.28, yF + 0.262, zC + 0.135); cockpitGrp.add(hbBtn);
+
+      // Serialized Brushed-Titanium Chassis Plaque ("HOKURA AXL-R // DEV-001") on console behind shifter
+      const plCv = document.createElement("canvas");
+      plCv.width = 256; plCv.height = 96;
+      const plCtx = plCv.getContext("2d");
+      plCtx.fillStyle = "#c4ccd4"; plCtx.fillRect(0, 0, 256, 96);
+      plCtx.strokeStyle = "#181c22"; plCtx.lineWidth = 6; plCtx.strokeRect(4, 4, 248, 88);
+      plCtx.fillStyle = "#c81822"; plCtx.fillRect(12, 12, 232, 26);
+      plCtx.fillStyle = "#ffffff"; plCtx.font = "900 18px monospace"; plCtx.textAlign = "center";
+      plCtx.fillText("HOKURA // AXL-R", 128, 31);
+      plCtx.fillStyle = "#16191e"; plCtx.font = "900 20px monospace";
+      plCtx.fillText("DEV EDITION #001", 128, 72);
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.06), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(plCv) }));
+      plaque.rotation.set(-Math.PI / 2, 0, Math.PI);
+      plaque.position.set(0, yF + 0.222, zC - 0.08); cockpitGrp.add(plaque);
 
       // 3. Machined Titanium Tear-Drop Shift Knob + Red-Stitched Suede Boot + Titanium Gate
       const gatePlate = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.014, 0.16), matTitanium);
@@ -1454,8 +1604,10 @@ KK.CockpitBuilder = {
           gaugeSys = this._createGtrGaugeCanvas();
         } else if (vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") {
           gaugeSys = this._createToroferroGaugeCanvas(vehicleId === "toroferro_v12");
-        } else if (vehicleId === "gr_gt" || vehicleId === "adder_vx") {
+        } else if (vehicleId === "gr_gt") {
           gaugeSys = this._createGrGtGaugeCanvas();
+        } else if (vehicleId === "adder_vx") {
+          gaugeSys = this._createAdderVxGaugeCanvas();
         } else {
           gaugeSys = this._createGaugeCanvas(arch, style);
         }
@@ -1544,18 +1696,56 @@ KK.CockpitBuilder = {
           }
           const r35Start = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.016, 10), matRedBtn);
           r35Start.position.set(0, yF + tunnelH + 0.012, zC + 0.36); cockpitGrp.add(r35Start);
-        } else if (vehicleId === "gr_gt" || vehicleId === "adder_vx") {
-          // TOYOTA GR GT3 / DAGGER ADDER VX-1: Motorsport Carbon Race Dash + Telemetry Screen + Red Start/Switch Bank!
+        } else if (vehicleId === "gr_gt") {
+          // TOYOTA GR GT3: Motorsport Carbon Race Dash + Telemetry Screen + Red Start/Switch Bank!
           const raceScr = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.15, 0.035), matCarbDash);
           raceScr.position.set(0, dashY + 0.15, dashZ - 0.11); raceScr.rotation.y = cfg.rhd ? 0.18 : -0.18; cockpitGrp.add(raceScr);
-          const raceDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.12), vehicleId === "adder_vx" ? matRedBtn : matCyanScr);
-          raceDisp.rotation.y = Math.PI + (cfg.rhd ? 0.18 : -0.18); raceDisp.position.set(0, dashY + 0.15, dashZ - 0.132); cockpitGrp.add(raceDisp);
+          const raceDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.24, 0.12), matCyanScr);
+          raceDisp.rotation.y = Math.PI; raceDisp.position.set(0, 0, -0.019); raceScr.add(raceDisp);
           const swPanel = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.14, 0.04), matCarbDash);
           swPanel.position.set(0, dashY - 0.03, dashZ - 0.16); swPanel.rotation.x = -0.38; cockpitGrp.add(swPanel);
           for (let si = 0; si < 4; si++) {
             const sw = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.036, 0.022), si === 0 ? matRedBtn : matAmbScr);
             sw.position.set(-0.075 + si * 0.05, dashY - 0.02, dashZ - 0.185); sw.rotation.x = -0.38; cockpitGrp.add(sw);
           }
+        } else if (vehicleId === "adder_vx") {
+          // DAGGER ADDER VX-1 GTS ("LOCO" EDITION): Single-Canvas Performance Telemetry Screen + Serialized Console Plaque!
+          const vxScr = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.155, 0.036), matCarbDash);
+          vxScr.position.set(0, dashY + 0.14, dashZ - 0.115); vxScr.rotation.y = -0.14; cockpitGrp.add(vxScr);
+          const vxCv = document.createElement("canvas");
+          vxCv.width = 256; vxCv.height = 144;
+          const vctx = vxCv.getContext("2d");
+          vctx.fillStyle = "#090b10"; vctx.fillRect(0, 0, 256, 144);
+          vctx.strokeStyle = "#d61422"; vctx.lineWidth = 4; vctx.strokeRect(4, 4, 248, 136);
+          vctx.fillStyle = "#d61422"; vctx.fillRect(10, 10, 236, 24);
+          vctx.fillStyle = "#ffffff"; vctx.font = "900 14px monospace"; vctx.textAlign = "center";
+          vctx.fillText("DAGGER // ADDER VX-1", 128, 27);
+          vctx.fillStyle = "#e2e8f0"; vctx.font = "bold 12px monospace"; vctx.textAlign = "left";
+          vctx.fillText("POWER : 645 HP / 814 NM", 16, 56);
+          vctx.fillText("ENGINE: 8.4L NA V10", 16, 76);
+          vctx.fillStyle = "#ffbe0b";
+          vctx.fillText("MODE  : TRACK // ESC OFF", 16, 98);
+          vctx.fillStyle = "#2de08b";
+          vctx.fillText("DRIVER: LOCO // #001", 16, 122);
+          const vxDisp = new THREE.Mesh(new THREE.PlaneGeometry(0.245, 0.125), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(vxCv) }));
+          vxDisp.position.set(0, 0, -0.020); vxDisp.rotation.y = Math.PI;
+          vxScr.add(vxDisp);
+
+          // Brushed-Aluminum Serialized "LOCO" Console Plaque behind shifter (right-side-up!)
+          const lpCv = document.createElement("canvas");
+          lpCv.width = 256; lpCv.height = 96;
+          const lctx = lpCv.getContext("2d");
+          lctx.fillStyle = "#cfd6de"; lctx.fillRect(0, 0, 256, 96);
+          lctx.strokeStyle = "#181c22"; lctx.lineWidth = 6; lctx.strokeRect(4, 4, 248, 88);
+          lctx.fillStyle = "#d61422"; lctx.fillRect(12, 12, 232, 26);
+          lctx.fillStyle = "#ffffff"; lctx.font = "900 16px monospace"; lctx.textAlign = "center";
+          lctx.fillText("ADDER VX-1 GTS", 128, 30);
+          lctx.fillStyle = "#14171c"; lctx.font = "900 20px monospace";
+          lctx.fillText("LOCO EDITION #001", 128, 72);
+          const locoPlaque = new THREE.Mesh(new THREE.PlaneGeometry(0.15, 0.06), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(lpCv) }));
+          locoPlaque.rotation.set(-Math.PI / 2, 0, Math.PI);
+          locoPlaque.position.set(0, yF + tunnelH + 0.006, zC - 0.04);
+          cockpitGrp.add(locoPlaque);
         } else {
           // WRX STI / LANCER EVO: JDM Rally Triple Auxiliary Boost/Oil/EGT Gauge Pod + Hydraulic Vertical Rally Handbrake!
           const podBase = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.09, 0.11), matCarbDash);
@@ -1653,9 +1843,14 @@ KK.CockpitBuilder = {
     const hub = new THREE.Mesh(new THREE.CylinderGeometry(hubRad, hubRad, 0.038, 12), matDash);
     hub.rotation.x = Math.PI / 2; steerPivot.add(hub);
     if (isNsxR) {
-      // Exclusive MOMO-style Type-R 3-spoke Suede Wheel with Crimson Horn Button & Brushed Titanium Spokes
+      // Two-Tone Crimson & Charcoal 3-Spoke Sport Wheel (zero copyrighted logos, inspired by 90s JDM spec!)
       const matHornRed = new THREE.MeshLambertMaterial({ color: 0xc81d25 });
-      const matTiSpk   = new THREE.MeshLambertMaterial({ color: 0x3b4048 });
+      const matTiSpk   = new THREE.MeshLambertMaterial({ color: 0x525a66 });
+      // Crimson top & bottom rim arcs over the charcoal wheel rim
+      const topArc = new THREE.Mesh(new THREE.TorusGeometry(steerRadius, rimTube + 0.002, 8, 12, Math.PI * 0.55), matHornRed);
+      topArc.rotation.z = Math.PI * 0.225; steerPivot.add(topArc);
+      const botArc = new THREE.Mesh(new THREE.TorusGeometry(steerRadius, rimTube + 0.002, 8, 12, Math.PI * 0.55), matHornRed);
+      botArc.rotation.z = Math.PI * 1.225; steerPivot.add(botArc);
       const hornBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.032, 0.046, 12), matHornRed);
       hornBtn.rotation.x = Math.PI / 2; steerPivot.add(hornBtn);
       for (const a of [0, 1.57, -1.57]) {
@@ -1663,8 +1858,6 @@ KK.CockpitBuilder = {
         spk.position.set(Math.sin(a) * steerRadius * 0.44, -Math.cos(a) * steerRadius * 0.44, -0.004);
         spk.rotation.z = a; steerPivot.add(spk);
       }
-      const topMark = new THREE.Mesh(new THREE.BoxGeometry(0.026, 0.044, 0.044), matHornRed);
-      topMark.position.set(0, steerRadius, 0); steerPivot.add(topMark);
     } else {
       // Open-top spoke layouts (6, 3, 9 o'clock or vintage 3/9 o'clock) — ZERO obstruction over tachometer/speedometer!
       const spokeAngles = (style === "ancient_soviet" || style === "minibus")

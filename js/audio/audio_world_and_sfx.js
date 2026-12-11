@@ -4,6 +4,14 @@
 window.KK = window.KK || {};
 
 Object.assign(KK.AudioEngine.prototype, {
+  // Safe random buffer offset for ambient/world one-shots (avoids phasing & short-buffer clipping)
+  _worldNoiseOffset(dur = 0.25) {
+    if (typeof this._noiseOffset === "function") return this._noiseOffset(dur);
+    if (!this.noiseBuf || !this.noiseBuf.duration) return 0;
+    const maxOff = Math.max(0, this.noiseBuf.duration - Math.max(0.05, dur) - 0.02);
+    return maxOff > 0 ? Math.random() * maxOff : 0;
+  },
+
   // Analog-Horror One-Shot Transmissions (EAS SAME Data Screech, Warped AM Ghost-Voice, Soviet Numbers Chime!)
   playSirenHeadAnalogBurst(kind, prox = 0.5, pan = 0) {
     if (!this.started || this.muted || !this.ctx || prox <= 0.03) return;
@@ -213,7 +221,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playGeigerClick(intensity = 0.6) {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const hp = this.ctx.createBiquadFilter(); hp.type = "bandpass"; hp.frequency.value = 3400 + Math.random() * 1800; hp.Q.value = 2.5;
@@ -291,7 +299,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playRampHydraulics() {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.setValueAtTime(1400, t); bp.frequency.exponentialRampToValueAtTime(420, t + 0.55); bp.Q.value = 2.0;
@@ -537,7 +545,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playMolotovIgnite() {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     // Glass bottle smash
     const gl = this.ctx.createBufferSource(); gl.buffer = this.noiseBuf;
@@ -557,7 +565,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playGasStationExplosion() {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const sub = this.ctx.createOscillator(); sub.type = "sine";
     sub.frequency.setValueAtTime(78, t); sub.frequency.exponentialRampToValueAtTime(16, t + 1.85);
@@ -658,7 +666,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playCameraShutter() {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const n = this.ctx.createBufferSource(); n.buffer = this.noiseBuf;
     const f = this.ctx.createBiquadFilter(); f.type = "bandpass"; f.frequency.value = 2400; f.Q.value = 2.0;
@@ -800,7 +808,7 @@ Object.assign(KK.AudioEngine.prototype, {
     const now = this.ctx.currentTime;
     const dur = 4.6;
     const v = Math.min(1.25, 0.42 + prox * 0.85);
-    // Exact 140A4 SchreckensfÃƒÆ’Ã‚Â¼rst chord intervals (sub A, root A, detuned growl, fifth E, eerie dark Bb) lowered 20% for colossal 68m scale!
+    // Exact 140A4 Schreckensfürst chord intervals (sub A, root A, detuned growl, fifth E, eerie dark Bb) lowered 20% for colossal 68m scale!
     const voices = [
       [44.0,  "sine",     0.95],
       [88.0,  "sawtooth", 0.55],
@@ -974,9 +982,10 @@ Object.assign(KK.AudioEngine.prototype, {
 
   // v18.1 ZOLOTOY METROPOLIS URBAN AMBIENCE (Muffled Disco Beat, Crowd Chatter & City Horns!)
   updateCityAmbience(dt, cityProx = 0) {
-    if (!this.ctx || !this.master || this.muted || cityProx <= 0.02) return;
+    if (!this.started || !this.ctx || !this.master || this.muted || this.ambienceEnabled === false || cityProx <= 0.02) return;
     const now = this.ctx.currentTime;
-    const prox = Math.max(0, Math.min(1, cityProx));
+    const amb = (this.ambientVol !== undefined ? this.ambientVol : 1.0);
+    const prox = Math.max(0, Math.min(1, cityProx)) * amb;
 
     this._cityBeatAccum = (this._cityBeatAccum || 0) + dt;
     const beatStep = 60 / 124 / 2;
@@ -1049,109 +1058,183 @@ Object.assign(KK.AudioEngine.prototype, {
     }
   },
 
-  // v18.5 OSTROV TROPIKA LAYERED TROPICAL SOUNDSCAPE (Cicadas & Tree Frogs, Stilt Waves,
-  // Chugging Fishing-Boat Diesels, Faint Gamelan Pentatonic Chimes & Volcanic Sub-Bass Rumble!)
+  // v22.8 OSTROV TROPIKA LUSH ORGANIC SOUNDSCAPE (Soft Stereo Surf, Warm Filtered Cicada Swells,
+  // Distant Tropical Birds/Tree-Frogs, Phrased Slendro Gamelan, Rare Passing Fishing Boats & Deep Geothermal Rumble)
   updateTropicalAmbience(dt, tropProx = 0, isNight = false, volcanoProx = 0, harborProx = 0, villageProx = 0) {
-    if (!this.ctx || !this.master || this.muted || tropProx <= 0.02) return;
+    if (!this.started || !this.ctx || !this.master || this.muted || this.ambienceEnabled === false || tropProx <= 0.02) return;
     const now = this.ctx.currentTime;
-    const prox = Math.max(0, Math.min(1, tropProx));
+    const amb = (this.ambientVol !== undefined ? this.ambientVol : 1.0);
+    const prox = Math.max(0, Math.min(1, tropProx)) * amb;
+    if (prox <= 0.01) return;
 
-    // 1. Cicada & Tree-Frog Dusk/Night Chorus!
-    this._tropCicadaCd = (this._tropCicadaCd || 0.35) - dt;
-    if (this._tropCicadaCd <= 0) {
-      this._tropCicadaCd = (isNight ? 0.32 : 0.95) + Math.random() * (isNight ? 0.45 : 1.1);
-      const cicOsc = this.ctx.createOscillator();
-      cicOsc.type = "triangle";
-      const baseF = isNight ? (3900 + Math.random() * 1400) : (4400 + Math.random() * 900);
-      cicOsc.frequency.setValueAtTime(baseF, now);
-      cicOsc.frequency.setValueAtTime(baseF * 1.04, now + 0.09);
-      cicOsc.frequency.setValueAtTime(baseF * 0.98, now + 0.18);
+    const makePanDest = (panVal) => {
+      if (!this.ctx.createStereoPanner) return this.master;
+      const p = this.ctx.createStereoPanner();
+      p.pan.setValueAtTime(Math.max(-0.85, Math.min(0.85, panVal)), now);
+      p.connect(this.master);
+      return p;
+    };
+
+    // 1. Soft Filtered-Noise Cicada Swells (warm organic shimmer, ZERO harsh 4.5kHz triangle beeps!)
+    this._tropCicadaCd = (this._tropCicadaCd || 1.8) - dt;
+    if (this._tropCicadaCd <= 0 && this.noiseBuf) {
+      this._tropCicadaCd = (isNight ? 3.2 : 5.5) + Math.random() * (isNight ? 3.8 : 5.0);
+      const dur = 1.6 + Math.random() * 1.4;
+      const dest = makePanDest((Math.random() - 0.5) * 1.5);
+      const src = this.ctx.createBufferSource();
+      src.buffer = this.noiseBuf;
+      src.loop = true;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime((isNight ? 3600 : 4100) + Math.random() * 750, now);
+      bp.Q.value = 5.5;
+      const am = this.ctx.createGain();
+      am.gain.value = 0.72;
+      const lfo = this.ctx.createOscillator();
+      lfo.type = "sine";
+      lfo.frequency.value = 9.0 + Math.random() * 5.0;
+      const lfoD = this.ctx.createGain();
+      lfoD.gain.value = 0.25;
+      lfo.connect(lfoD); lfoD.connect(am.gain);
       const g = this.ctx.createGain();
-      const vol = (isNight ? 0.028 : 0.014) * prox;
-      g.gain.setValueAtTime(0.0005, now);
-      g.gain.linearRampToValueAtTime(vol, now + 0.05);
-      g.gain.exponentialRampToValueAtTime(0.0005, now + 0.28);
-      cicOsc.connect(g); g.connect(this.master);
-      cicOsc.start(now); cicOsc.stop(now + 0.30);
+      const peak = (isNight ? 0.014 : 0.008) * prox;
+      g.gain.setValueAtTime(0.0001, now);
+      g.gain.linearRampToValueAtTime(peak, now + 0.45);
+      g.gain.setValueAtTime(peak * 0.85, now + dur - 0.55);
+      g.gain.exponentialRampToValueAtTime(0.0001, now + dur);
+      src.connect(bp); bp.connect(am); am.connect(g); g.connect(dest);
+      src.start(now, this._worldNoiseOffset(dur), dur + 0.05);
+      lfo.start(now); lfo.stop(now + dur + 0.05);
+    }
 
-      // Rhythmic tropical tree-frog chirp at dusk/night!
-      if (isNight && Math.random() < 0.45) {
-        const fOsc = this.ctx.createOscillator(); fOsc.type = "sine";
-        fOsc.frequency.setValueAtTime(620 + Math.random() * 240, now + 0.05);
-        fOsc.frequency.exponentialRampToValueAtTime(1180 + Math.random() * 200, now + 0.16);
-        const fg = this.ctx.createGain();
-        fg.gain.setValueAtTime(0.0005, now + 0.05);
-        fg.gain.linearRampToValueAtTime(0.026 * prox, now + 0.09);
-        fg.gain.exponentialRampToValueAtTime(0.0005, now + 0.20);
-        fOsc.connect(fg); fg.connect(this.master);
-        fOsc.start(now + 0.05); fOsc.stop(now + 0.22);
+    // 2. Spaced-Out Tropical Wildlife (Soft daytime jungle bird call / warm dusk-night tree-frog double-chirp)
+    this._tropWildCd = (this._tropWildCd || 2.8) - dt;
+    if (this._tropWildCd <= 0) {
+      this._tropWildCd = (isNight ? 4.5 : 6.0) + Math.random() * 6.5;
+      const dest = makePanDest((Math.random() - 0.5) * 1.6);
+      if (isNight) {
+        // Gentle 2-pulse tropical tree-frog chirp
+        const pulses = Math.random() < 0.55 ? 2 : 1;
+        const baseF = 580 + Math.random() * 190;
+        for (let k = 0; k < pulses; k++) {
+          const st = now + k * 0.24;
+          const fOsc = this.ctx.createOscillator(); fOsc.type = "sine";
+          fOsc.frequency.setValueAtTime(baseF, st);
+          fOsc.frequency.exponentialRampToValueAtTime(baseF * 1.65, st + 0.09);
+          const fg = this.ctx.createGain();
+          fg.gain.setValueAtTime(0.0002, st);
+          fg.gain.linearRampToValueAtTime(0.015 * prox, st + 0.025);
+          fg.gain.exponentialRampToValueAtTime(0.0002, st + 0.13);
+          fOsc.connect(fg); fg.connect(dest);
+          fOsc.start(st); fOsc.stop(st + 0.15);
+        }
+      } else {
+        // Warm melodic 2-note tropical bird call
+        const b0 = 1280 + Math.random() * 520;
+        for (const [off, fStart, fEnd, d] of [[0.0, b0, b0 * 1.28, 0.11], [0.16, b0 * 1.18, b0 * 0.92, 0.14]]) {
+          const st = now + off;
+          const o = this.ctx.createOscillator(); o.type = "sine";
+          o.frequency.setValueAtTime(fStart, st);
+          o.frequency.exponentialRampToValueAtTime(fEnd, st + d);
+          const g = this.ctx.createGain();
+          g.gain.setValueAtTime(0.0002, st);
+          g.gain.linearRampToValueAtTime(0.014 * prox, st + 0.02);
+          g.gain.exponentialRampToValueAtTime(0.0002, st + d);
+          o.connect(g); g.connect(dest);
+          o.start(st); o.stop(st + d + 0.02);
+        }
       }
     }
 
-    // 2. Faint Gamelan-Style Metallic Pentatonic Chimes drifting from Village Plazas!
+    // 3. Distant Phrased Gamelan Slendro Motif (3-4 gentle notes with long breathing pauses — never random plinking!)
     if (villageProx > 0.05) {
-      this._tropGamelanCd = (this._tropGamelanCd || 1.2) - dt;
+      this._tropGamelanCd = (this._tropGamelanCd || 3.5) - dt;
       if (this._tropGamelanCd <= 0) {
-        this._tropGamelanCd = 0.65 + Math.random() * 1.15;
-        // Tropikan Slendro pentatonic metallophone ratios!
-        const slendro = [293.66, 330.0, 392.0, 440.0, 523.25, 587.33, 659.25];
-        const f = slendro[Math.floor(Math.random() * slendro.length)];
-        for (const [mult, amp] of [[1.0, 1.0], [2.76, 0.28]]) {
-          const mOsc = this.ctx.createOscillator(); mOsc.type = "sine";
-          mOsc.frequency.setValueAtTime(f * mult, now);
-          const mg = this.ctx.createGain();
-          mg.gain.setValueAtTime(0.032 * villageProx * amp, now);
-          mg.gain.exponentialRampToValueAtTime(0.0004, now + (mult === 1 ? 1.45 : 0.45));
-          mOsc.connect(mg); mg.connect(this.master);
-          mOsc.start(now); mOsc.stop(now + 1.5);
+        this._tropGamelanCd = 6.5 + Math.random() * 7.5;
+        const slendro = [293.66, 330.0, 392.0, 440.0, 523.25, 587.33];
+        const dest = makePanDest((Math.random() - 0.5) * 1.2);
+        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 1450;
+        lp.connect(dest);
+        const noteCount = 3 + (Math.random() < 0.45 ? 1 : 0);
+        let idx = Math.floor(Math.random() * slendro.length);
+        for (let n = 0; n < noteCount; n++) {
+          const st = now + n * (0.42 + Math.random() * 0.14);
+          const f = slendro[idx];
+          idx = (idx + (Math.random() < 0.6 ? 1 : slendro.length - 1)) % slendro.length;
+          for (const [mult, amp, d] of [[1.0, 1.0, 1.85], [2.76, 0.18, 0.45]]) {
+            const mOsc = this.ctx.createOscillator(); mOsc.type = "sine";
+            mOsc.frequency.setValueAtTime(f * mult, st);
+            const mg = this.ctx.createGain();
+            mg.gain.setValueAtTime(0.0002, st);
+            mg.gain.linearRampToValueAtTime(0.018 * villageProx * amb * amp, st + 0.015);
+            mg.gain.exponentialRampToValueAtTime(0.0002, st + d);
+            mOsc.connect(mg); mg.connect(lp);
+            mOsc.start(st); mOsc.stop(st + d + 0.04);
+          }
         }
       }
     }
 
-    // 3. Harbor Wooden Fishing-Boat Single-Cylinder Diesel Chug & Stilt Wave Slap!
+    // 4. Rolling Tropical Surf & Occasional Distant Fishing-Boat Put-Put (NO relentless 0.19s sawtooth drill!)
     if (harborProx > 0.05) {
-      this._tropBoatChugCd = (this._tropBoatChugCd || 0.22) - dt;
-      if (this._tropBoatChugCd <= 0) {
-        this._tropBoatChugCd = 0.19;
-        const bOsc = this.ctx.createOscillator(); bOsc.type = "sawtooth";
-        bOsc.frequency.setValueAtTime(64, now); bOsc.frequency.exponentialRampToValueAtTime(42, now + 0.09);
-        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 190;
-        const bg = this.ctx.createGain();
-        bg.gain.setValueAtTime(0.030 * harborProx, now);
-        bg.gain.exponentialRampToValueAtTime(0.0008, now + 0.11);
-        bOsc.connect(lp); lp.connect(bg); bg.connect(this.master);
-        bOsc.start(now); bOsc.stop(now + 0.12);
+      this._tropWaveCd = (this._tropWaveCd || 1.2) - dt;
+      if (this._tropWaveCd <= 0 && this.noiseBuf) {
+        this._tropWaveCd = 3.8 + Math.random() * 2.8;
+        const dur = 2.6 + Math.random() * 1.2;
+        const dest = makePanDest((Math.random() - 0.5) * 1.3);
+        const wSrc = this.ctx.createBufferSource(); wSrc.buffer = this.noiseBuf; wSrc.loop = true;
+        const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass";
+        lp.frequency.setValueAtTime(220, now);
+        lp.frequency.linearRampToValueAtTime(520, now + dur * 0.38);
+        lp.frequency.exponentialRampToValueAtTime(175, now + dur);
+        const wg = this.ctx.createGain();
+        wg.gain.setValueAtTime(0.0005, now);
+        wg.gain.linearRampToValueAtTime(0.042 * harborProx * amb, now + dur * 0.35);
+        wg.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+        wSrc.connect(lp); lp.connect(wg); wg.connect(dest);
+        wSrc.start(now, this._worldNoiseOffset(dur), dur + 0.06);
       }
-      this._tropWaveCd = (this._tropWaveCd || 1.8) - dt;
-      if (this._tropWaveCd <= 0) {
-        this._tropWaveCd = 2.2 + Math.random() * 2.0;
-        const wSrc = this._spawnWeaponNoise(now, 0.75, false, 1.0);
-        if (wSrc) {
-          const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 380; bp.Q.value = 1.4;
-          const wg = this.ctx.createGain();
-          wg.gain.setValueAtTime(0.0005, now);
-          wg.gain.linearRampToValueAtTime(0.040 * harborProx, now + 0.22);
-          wg.gain.exponentialRampToValueAtTime(0.0005, now + 0.72);
-          wSrc.connect(bp); bp.connect(wg); wg.connect(this.master);
+
+      // Soft, distant 5-pulse wooden boat diesel put-put drifting by occasionally
+      this._tropBoatChugCd = (this._tropBoatChugCd || 5.0) - dt;
+      if (this._tropBoatChugCd <= 0) {
+        this._tropBoatChugCd = 9.0 + Math.random() * 8.0;
+        const dest = makePanDest((Math.random() - 0.5) * 1.4);
+        const pulses = 5 + Math.floor(Math.random() * 3);
+        for (let k = 0; k < pulses; k++) {
+          const st = now + k * 0.24;
+          const envScale = Math.sin(((k + 0.5) / pulses) * Math.PI);
+          const bOsc = this.ctx.createOscillator(); bOsc.type = "triangle";
+          bOsc.frequency.setValueAtTime(56, st); bOsc.frequency.exponentialRampToValueAtTime(38, st + 0.11);
+          const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 155;
+          const bg = this.ctx.createGain();
+          bg.gain.setValueAtTime(0.0005, st);
+          bg.gain.linearRampToValueAtTime(0.018 * harborProx * amb * envScale, st + 0.02);
+          bg.gain.exponentialRampToValueAtTime(0.0005, st + 0.14);
+          bOsc.connect(lp); lp.connect(bg); bg.connect(dest);
+          bOsc.start(st); bOsc.stop(st + 0.16);
         }
       }
     }
 
-    // 4. Deep Volcanic Sub-Bass Rumble near Gunung Api & Danau Merah!
-    if (volcanoProx > 0.05) {
-      this._tropVolcCd = (this._tropVolcCd || 1.4) - dt;
+    // 5. Deep Breathing Geothermal Volcano Rumble near Gunung Api & Danau Merah (soft filtered noise, never repetitive hum!)
+    if (volcanoProx > 0.05 && this.noiseBuf) {
+      this._tropVolcCd = (this._tropVolcCd || 2.5) - dt;
       if (this._tropVolcCd <= 0) {
-        this._tropVolcCd = 1.6 + Math.random() * 1.4;
-        const vOsc = this.ctx.createOscillator(); vOsc.type = "triangle";
-        vOsc.frequency.setValueAtTime(34 + Math.random() * 12, now);
-        vOsc.frequency.linearRampToValueAtTime(26, now + 1.35);
-        const vlp = this.ctx.createBiquadFilter(); vlp.type = "lowpass"; vlp.frequency.value = 88;
+        this._tropVolcCd = 5.5 + Math.random() * 5.0;
+        const dur = 3.2 + Math.random() * 1.6;
+        const vSrc = this.ctx.createBufferSource(); vSrc.buffer = this.noiseBuf; vSrc.loop = true;
+        const vlp = this.ctx.createBiquadFilter(); vlp.type = "lowpass";
+        vlp.frequency.setValueAtTime(78, now);
+        vlp.frequency.linearRampToValueAtTime(112, now + dur * 0.4);
+        vlp.frequency.exponentialRampToValueAtTime(58, now + dur);
+        vlp.Q.value = 1.4;
         const vg = this.ctx.createGain();
-        vg.gain.setValueAtTime(0.0008, now);
-        vg.gain.linearRampToValueAtTime(0.075 * volcanoProx, now + 0.45);
-        vg.gain.exponentialRampToValueAtTime(0.0008, now + 1.45);
-        vOsc.connect(vlp); vlp.connect(vg); vg.connect(this.master);
-        vOsc.start(now); vOsc.stop(now + 1.5);
+        vg.gain.setValueAtTime(0.0005, now);
+        vg.gain.linearRampToValueAtTime(0.068 * volcanoProx * amb, now + dur * 0.35);
+        vg.gain.exponentialRampToValueAtTime(0.0005, now + dur);
+        vSrc.connect(vlp); vlp.connect(vg); vg.connect(this.master);
+        vSrc.start(now, this._worldNoiseOffset(dur), dur + 0.06);
       }
     }
   },
@@ -1175,7 +1258,9 @@ Object.assign(KK.AudioEngine.prototype, {
     const underwater = !!(info && info.underwater);
     this.isUnderwater = underwater;
     const masterCut = underwater ? 420 : (this.inCockpitAudio ? 760 : 3200);
-    this.masterLP.frequency.setTargetAtTime(masterCut, t, 0.10);
+    if (this.masterLP && !(this._concussionUntil && t < this._concussionUntil)) {
+      this.masterLP.frequency.setTargetAtTime(masterCut, t, 0.10);
+    }
 
     const alt = Math.max(0, (info && info.altitude) || 0);
     const spdKmh = (info && info.speedKmh) || 0;
@@ -1303,6 +1388,13 @@ Object.assign(KK.AudioEngine.prototype, {
   _playNightCrickets() {
     if (!this.started || this.muted || this.ambienceEnabled === false) return;
     const t = this.ctx.currentTime;
+    const amb = (this.ambientVol !== undefined ? this.ambientVol : 1.0);
+    const dest = this.ctx.createStereoPanner ? (() => {
+      const p = this.ctx.createStereoPanner();
+      p.pan.setValueAtTime((Math.random() - 0.5) * 1.5, t);
+      p.connect(this.master);
+      return p;
+    })() : this.master;
     const chirps = 3 + Math.floor(Math.random() * 3);
     const baseF = 3850 + Math.random() * 480;
     for (let i = 0; i < chirps; i++) {
@@ -1313,9 +1405,9 @@ Object.assign(KK.AudioEngine.prototype, {
       osc.frequency.linearRampToValueAtTime(baseF + 140, st + 0.055);
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0001, st);
-      g.gain.linearRampToValueAtTime(0.011, st + 0.012);
+      g.gain.linearRampToValueAtTime(0.011 * amb, st + 0.012);
       g.gain.exponentialRampToValueAtTime(0.0001, st + 0.085);
-      osc.connect(g); g.connect(this.master);
+      osc.connect(g); g.connect(dest);
       osc.start(st); osc.stop(st + 0.09);
     }
   },
@@ -1532,8 +1624,16 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   _playForestChirp() {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || this.ambienceEnabled === false) return;
     const t = this.ctx.currentTime;
+    const amb = (this.ambientVol !== undefined ? this.ambientVol : 1.0);
+    const baseOut = this.weaponBus || this.master;
+    const dest = this.ctx.createStereoPanner ? (() => {
+      const p = this.ctx.createStereoPanner();
+      p.pan.setValueAtTime((Math.random() - 0.5) * 1.5, t);
+      p.connect(baseOut);
+      return p;
+    })() : baseOut;
     const base = 1450 + Math.random() * 650;
     const notes = 2 + Math.floor(Math.random() * 2);
     for (let i = 0; i < notes; i++) {
@@ -1543,9 +1643,9 @@ Object.assign(KK.AudioEngine.prototype, {
       osc.frequency.exponentialRampToValueAtTime(base * (i % 2 === 0 ? 1.24 : 0.88), st + 0.075);
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.0005, st);
-      g.gain.linearRampToValueAtTime(0.022, st + 0.015);
+      g.gain.linearRampToValueAtTime(0.022 * amb, st + 0.015);
       g.gain.exponentialRampToValueAtTime(0.0005, st + 0.085);
-      osc.connect(g); g.connect(this.weaponBus || this.master); osc.start(st); osc.stop(st + 0.09);
+      osc.connect(g); g.connect(dest); osc.start(st); osc.stop(st + 0.09);
     }
   },
 
@@ -2375,7 +2475,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playWoodSnap() {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     for (let i = 0; i < 2; i++) {
       const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
@@ -2387,7 +2487,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playImpactWrench() {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     for (let i = 0; i < 4; i++) {
       const st = t + i * 0.085;
@@ -2409,7 +2509,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playThunder(distNorm = 0.5) {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const d = Math.max(0, Math.min(1, typeof distNorm === "number" ? distNorm : 0.5));
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
@@ -2525,7 +2625,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
     if (stationIdx === 1) {
       // ======================================================================
-      // STATION 1: OBLAST SYNTH FM Ã¢â‚¬â€ 6-MINUTE (368s / 1,536-Step / 192-Bar) 4-ACT SYNTHWAVE EPIC!
+      // STATION 1: OBLAST SYNTH FM — 6-MINUTE (368s / 1,536-Step / 192-Bar) 4-ACT SYNTHWAVE EPIC!
       //   Act I   (Bars   0- 47, Am): Neon Ignition (Intro -> V1 -> Build -> Chorus -> V2 -> Break -> Chorus 2)
       //   Act II  (Bars  48- 95, Dm): Highway Overdrive (Key Shift Dm -> Cyber Bass -> Turbo Theme -> Synth Solo -> Rain Interlude)
       //   Act III (Bars  96-143, Em): Starlight Expressway (Key Shift Em -> Euphoric Drift -> Starlight Anthem -> Harmonized Solo -> Tunnel)
@@ -2671,7 +2771,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
     } else if (stationIdx === 2) {
       // ======================================================================
-      // STATION 2: ZOLOTOY HARDBASS 104.5 Ã¢â‚¬â€ 97-Second Slavic Donk Club Banger (512 steps!)
+      // STATION 2: ZOLOTOY HARDBASS 104.5 — 97-Second Slavic Donk Club Banger (512 steps!)
       // Sections: Intro (0-63) | Build 1 (64-127) | DROP 1 (128-255)
       //           Slavic Anthem Breakdown (256-319) | DROP 2 (320-447) | Outro (448-511)
       // ======================================================================
@@ -2758,7 +2858,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
     } else if (stationIdx === 3) {
       // ======================================================================
-      // STATION 3: TAIGA NIGHT LO-FI Ã¢â‚¬â€ 93-Second Midnight Jazz Rhodes & Boom-Bap (256 steps!)
+      // STATION 3: TAIGA NIGHT LO-FI — 93-Second Midnight Jazz Rhodes & Boom-Bap (256 steps!)
       // Sections: Intro (0-31) | Groove A (32-95) | Solo B (96-159) | Breakdown (160-191) | Final Groove (192-255)
       // ======================================================================
       const s = rawS % 256;
@@ -2817,7 +2917,7 @@ Object.assign(KK.AudioEngine.prototype, {
       }
     } else if (stationIdx === 4) {
       // ======================================================================
-      // STATION 4: OBLAST SYMPHONY 107.7 Ã¢â‚¬â€ 15.5-MINUTE 5-PIECE PUBLIC-DOMAIN CONCERT!
+      // STATION 4: OBLAST SYMPHONY 107.7 — 15.5-MINUTE 5-PIECE PUBLIC-DOMAIN CONCERT!
       //   1. Beethoven's "Ode to Joy"           (~4m 56s, 5 rich movements) + 3.5s pause
       //   2. State Anthem of the USSR           (~2m 38s, fanfare + 2 verses + modulated finale) + 3.5s pause
       //   3. Rossini's "William Tell Overture"  (~2m 38s, galloping brass & racing strings) + 3.5s pause

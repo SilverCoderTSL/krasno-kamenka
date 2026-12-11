@@ -339,18 +339,17 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         chassis.add(mGrp);
       }
 
-      // Machined Billet Aluminum Racing Fuel Filler Cap on Right Rear Quarter Shoulder
+      // Machined Billet Aluminum Racing Fuel Filler Cap on Right Rear Quarter Shoulder (ring parented cleanly!)
       {
         const fuelCap = new THREE.Mesh(new THREE.CylinderGeometry(0.068, 0.070, 0.020, 18), matBilletAlu);
         fuelCap.position.set(-0.790, 0.865, -1.36);
         fuelCap.rotation.z = 0.72;
         fuelCap.rotation.x = -0.10;
-        chassis.add(fuelCap);
         const fuelRing = new THREE.Mesh(new THREE.TorusGeometry(0.069, 0.007, 8, 18), matJetBlack);
-        fuelRing.position.set(-0.793, 0.867, -1.36);
-        fuelRing.rotation.y = Math.PI / 2;
-        fuelRing.rotation.x = 0.72;
-        chassis.add(fuelRing);
+        fuelRing.rotation.x = Math.PI / 2;
+        fuelRing.position.y = 0.004;
+        fuelCap.add(fuelRing);
+        chassis.add(fuelCap);
       }
 
       // ======================================================================
@@ -517,6 +516,15 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         const fBadgeCore = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.040, 0.016), matCrimson);
         fBadgeCore.position.set(0, bPt[1], bPt[2] + 0.016); fBadgeCore.rotation.x = -0.25; chassis.add(fBadgeCore);
 
+        // Tasteful ACR-Inspired Carbon-Fiber Front Corner Dive Planes (Canards)
+        for (const sx of [-1, 1]) {
+          const cPt = evalFrontBumper(sx * 0.94, 0.28);
+          const canard = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.014, 0.14), matGlossCarbon);
+          canard.position.set(cPt[0] + sx * 0.018, cPt[1], cPt[2] - 0.02);
+          canard.rotation.set(0.18, sx * -0.42, sx * -0.16);
+          chassis.add(canard);
+        }
+
         // --------------------------------------------------------------------
         // REAL-PHOTO-MATCHED GEN V VIPER HOOD / FENDER-MOUNTED HEADLIGHTS!
         // Sweeps dramatically back along the sloped upper fender & hood crest
@@ -682,6 +690,20 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         nacaMouth.position.set(0, vxHoodY(0, 1.40) + 0.009, 1.40);
         hoodPivot.add(nacaMouth);
 
+        // Iconic Twin Gloss-Carbon GTS Racing Stripes hugging the clamshell hood (clears NACA scoop & reaches nose lip!)
+        for (const sx of [-1, 1]) {
+          const stRings = [];
+          for (const lz of [0.02, 0.36, 0.72, 1.08, 1.42, 1.66, 1.815]) {
+            const xIn = sx * 0.105;
+            const xOut = sx * 0.255;
+            stRings.push([
+              [xIn,  vxHoodY(xIn, lz)  + 0.005, lz],
+              [xOut, vxHoodY(xOut, lz) + 0.005, lz]
+            ]);
+          }
+          hoodPivot.add(this._buildSmoothLoft(stRings, matGlossCarbon, sx < 0, 1.0, false));
+        }
+
         // Blueprint-Accurate Twin Swept V10 Heat-Extractor Hood Louvers
         for (const sx of [-1, 1]) {
           const eVentRings = [];
@@ -770,6 +792,23 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         }
         chassis.add(this._buildSmoothLoft(roofRings, matPaint, true, 1.0, true));
         chassis.add(this._buildSmoothLoft(headRings, matInteriorDk, false, 1.0, false));
+        for (const sx of [-1, 1]) {
+          const rStRings = [];
+          for (let ri = 0; ri < rZ.length; ri++) {
+            const z = rZ[ri];
+            const halfW = vxRoofW(z);
+            const yEdge = vxRoofY(z);
+            const xA = sx * 0.100, xB = sx * 0.245;
+            const txA = xA / halfW, txB = xB / halfW;
+            const dA = 0.018 * (1 - txA * txA) + 0.022 * Math.exp(-Math.pow((txA + 0.44) / 0.34, 2)) + 0.022 * Math.exp(-Math.pow((txA - 0.44) / 0.34, 2));
+            const dB = 0.018 * (1 - txB * txB) + 0.022 * Math.exp(-Math.pow((txB + 0.44) / 0.34, 2)) + 0.022 * Math.exp(-Math.pow((txB - 0.44) / 0.34, 2));
+            rStRings.push([
+              [xA, yEdge + dA + 0.004, z],
+              [xB, yEdge + dB + 0.004, z]
+            ]);
+          }
+          chassis.add(this._buildSmoothLoft(rStRings, matGlossCarbon, sx > 0, 1.0, false));
+        }
       }
 
       const makeVxPillar = (p0, p1, r0, r1, mat) => {
@@ -818,12 +857,23 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
         chassis.add(this._buildSmoothLoft(cSail, matPaint, sx < 0, 1.0, true));
         chassis.add(this._buildSmoothLoft(cSail, matInteriorDk, sx > 0, 1.0, false));
 
-        // Teardrop Side Window Glass
-        const sideGlassRings = [
-          [[sx * 0.752, 0.808,  0.36], [sx * 0.600, 1.180, -0.14]],
-          [[sx * 0.768, 0.835, -0.16], [sx * 0.585, 1.212, -0.40]],
-          [[sx * 0.782, 0.870, -0.82], [sx * 0.568, 1.172, -0.60]]
+        // Teardrop Side Window Glass (5-station arch matching exact vxRoofY / vxRoofW curve!)
+        const sideGlassRings = [];
+        const sgPts = [
+          [0.36, -0.14],
+          [0.10, -0.26],
+          [-0.16, -0.38],
+          [-0.48, -0.49],
+          [-0.82, -0.60]
         ];
+        for (let gi = 0; gi < sgPts.length; gi++) {
+          const [zB, zT] = sgPts[gi];
+          const u = gi / (sgPts.length - 1);
+          sideGlassRings.push([
+            [sx * (0.752 + 0.030 * u), 0.808 + 0.062 * u, zB],
+            [sx * vxRoofW(zT), vxRoofY(zT), zT]
+          ]);
+        }
         chassis.add(this._buildSmoothLoft(sideGlassRings, matVxGlass, sx < 0, 1.0, false));
 
         // Iconic Gen V Viper Scalloped Rear-Quarter Window Kick-Up Accent
@@ -1067,7 +1117,7 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
       const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.64, 0.075, 1.64), matJetBlack);
       floorMid.position.set(0, 0.145, 0.05); chassis.add(floorMid);
 
-      cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, true) : null;
+      cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, false) : null;
       this._addWheelWellLiners(chassis, spec, matMetal, 0.22, 0.70);
   }
 

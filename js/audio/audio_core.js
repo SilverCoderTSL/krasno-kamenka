@@ -51,7 +51,7 @@ KK.AudioEngine = class AudioEngine {
     const n = 256;
     curve = new Float32Array(n);
     for (let i = 0; i < n; i++) {
-      const x = (i * 2) / n - 1;
+      const x = (i * 2) / (n - 1) - 1;
       // Soft analog tanh saturation — adds warm harmonics without harsh digital buzzing!
       curve[i] = Math.tanh(x * (1.0 + amount * 0.14));
     }
@@ -92,9 +92,9 @@ KK.AudioEngine = class AudioEngine {
     // Guarantees NOTHING is ever ear-splitting or fatiguing on headphones!
     // ------------------------------------------------------------------------
     this.master = this.ctx.createGain();
-    this.master.gain.value = this.volume * 0.58;
+    this.master.gain.value = this.muted ? 0 : this.volume * 0.58;
 
-    // Scoop out the fatiguing 2.8kHzÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Å“4.5kHz ear-piercing band
+    // Scoop out the fatiguing 2.8kHz–4.5kHz ear-piercing band
     this.masterNotch = this.ctx.createBiquadFilter();
     this.masterNotch.type = "peaking";
     this.masterNotch.frequency.value = 3400;
@@ -403,7 +403,7 @@ KK.AudioEngine = class AudioEngine {
     this.gritSrc.start();
 
     // Pre-build custom PeriodicWave harmonic profiles once (0 GC at runtime!)
-    this._initEngineWaves();
+    if (typeof this._initEngineWaves === "function") this._initEngineWaves();
 
     // Throttle-driven pre-shaper saturation drive (smooth at cruise, snarling bark at WOT!)
     this.engDrive = this.ctx.createGain();
@@ -829,6 +829,11 @@ KK.AudioEngine = class AudioEngine {
 
     this.dhSub.start(); this.dhRoot.start(); this.dhGrowl.start(); this.dhFifth.start(); this.dhDark.start(); this.dhRoarLfo.start(); this.dhAir.start();
 
+    // Dedicated Ambient Bus (scales continuous wind, river, sand, hurricane & sea dread with ambientVol!)
+    this.ambientBus = this.ctx.createGain();
+    this.ambientBus.gain.value = this.muted ? 0 : this.ambientVol;
+    this.ambientBus.connect(this.master);
+
     // Ambient Rain
     this.rainSrc = this.ctx.createBufferSource();
     this.rainSrc.buffer = this.noiseBuf;
@@ -849,7 +854,7 @@ KK.AudioEngine = class AudioEngine {
     this.windFilter = this.ctx.createBiquadFilter();
     this.windFilter.type = "bandpass"; this.windFilter.frequency.value = 340; this.windFilter.Q.value = 1.8;
     this.windGain = this.ctx.createGain(); this.windGain.gain.value = 0.0;
-    this.windSrc.connect(this.windFilter); this.windFilter.connect(this.windGain); this.windGain.connect(this.master);
+    this.windSrc.connect(this.windFilter); this.windFilter.connect(this.windGain); this.windGain.connect(this.ambientBus);
     this.windSrc.start();
 
     this.riverSrc = this.ctx.createBufferSource();
@@ -857,13 +862,13 @@ KK.AudioEngine = class AudioEngine {
     this.riverFilter = this.ctx.createBiquadFilter();
     this.riverFilter.type = "bandpass"; this.riverFilter.frequency.value = 680; this.riverFilter.Q.value = 0.9;
     this.riverGain = this.ctx.createGain(); this.riverGain.gain.value = 0.0;
-    this.riverSrc.connect(this.riverFilter); this.riverFilter.connect(this.riverGain); this.riverGain.connect(this.master);
+    this.riverSrc.connect(this.riverFilter); this.riverFilter.connect(this.riverGain); this.riverGain.connect(this.ambientBus);
     this.riverSrc.start();
 
     this.envSubOsc = this.ctx.createOscillator();
     this.envSubOsc.type = "sine"; this.envSubOsc.frequency.value = 54;
     this.envSubGain = this.ctx.createGain(); this.envSubGain.gain.value = 0.0;
-    this.envSubOsc.connect(this.envSubGain); this.envSubGain.connect(this.master);
+    this.envSubOsc.connect(this.envSubGain); this.envSubGain.connect(this.ambientBus);
     this.envSubOsc.start();
 
     this.sandSrc = this.ctx.createBufferSource();
@@ -871,7 +876,7 @@ KK.AudioEngine = class AudioEngine {
     this.sandFilter = this.ctx.createBiquadFilter();
     this.sandFilter.type = "bandpass"; this.sandFilter.frequency.value = 1150; this.sandFilter.Q.value = 1.1;
     this.sandGain = this.ctx.createGain(); this.sandGain.gain.value = 0.0;
-    this.sandSrc.connect(this.sandFilter); this.sandFilter.connect(this.sandGain); this.sandGain.connect(this.master);
+    this.sandSrc.connect(this.sandFilter); this.sandFilter.connect(this.sandGain); this.sandGain.connect(this.ambientBus);
     this.sandSrc.start();
 
     // HURRICANE HOWL & SUB-BASS PRESSURE RUMBLE
@@ -880,7 +885,7 @@ KK.AudioEngine = class AudioEngine {
     this.hurrWindBP = this.ctx.createBiquadFilter();
     this.hurrWindBP.type = "bandpass"; this.hurrWindBP.frequency.value = 380; this.hurrWindBP.Q.value = 2.4;
     this.hurrWindGain = this.ctx.createGain(); this.hurrWindGain.gain.value = 0.0;
-    this.hurrWindSrc.connect(this.hurrWindBP); this.hurrWindBP.connect(this.hurrWindGain); this.hurrWindGain.connect(this.master);
+    this.hurrWindSrc.connect(this.hurrWindBP); this.hurrWindBP.connect(this.hurrWindGain); this.hurrWindGain.connect(this.ambientBus);
     this.hurrWindSrc.start();
 
     this.hurrSubSrc = this.ctx.createBufferSource();
@@ -888,7 +893,7 @@ KK.AudioEngine = class AudioEngine {
     this.hurrSubLP = this.ctx.createBiquadFilter();
     this.hurrSubLP.type = "lowpass"; this.hurrSubLP.frequency.value = 110; this.hurrSubLP.Q.value = 1.4;
     this.hurrSubGain = this.ctx.createGain(); this.hurrSubGain.gain.value = 0.0;
-    this.hurrSubSrc.connect(this.hurrSubLP); this.hurrSubLP.connect(this.hurrSubGain); this.hurrSubGain.connect(this.master);
+    this.hurrSubSrc.connect(this.hurrSubLP); this.hurrSubLP.connect(this.hurrSubGain); this.hurrSubGain.connect(this.ambientBus);
     this.hurrSubSrc.start();
 
     // ABYSSAL SEA DREAD DRONE (38-54 Hz beating thalassophobia sub-oscillators)
@@ -902,7 +907,7 @@ KK.AudioEngine = class AudioEngine {
     this.dreadOsc1.connect(this.dreadLP);
     this.dreadOsc2.connect(this.dreadLP);
     this.dreadLP.connect(this.dreadGain);
-    this.dreadGain.connect(this.master);
+    this.dreadGain.connect(this.ambientBus);
     this.dreadOsc1.start();
     this.dreadOsc2.start();
 
@@ -918,7 +923,7 @@ KK.AudioEngine = class AudioEngine {
     this.shShaper = this.ctx.createWaveShaper();
     const shCurve = new Float32Array(256);
     for (let i = 0; i < 256; i++) {
-      const x = (i * 2) / 256 - 1;
+      const x = (i * 2) / 255 - 1;
       shCurve[i] = Math.tanh(x * 7.2 + 0.22 * x * x);
     }
     this.shShaper.curve = shCurve;
@@ -1026,7 +1031,8 @@ KK.AudioEngine = class AudioEngine {
     if (this.radioBus) this.radioBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.radioVol * 0.78, t, 0.04);
     if (this.mechBus) this.mechBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * 1.15, t, 0.04);
     if (this.turboBus) this.turboBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.engineVol * 1.15, t, 0.04);
-    if (this._planeNodes && this._planeNodes.planeBus) this._planeNodes.planeBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.engineVol * 1.15, t, 0.04);
+    if (this.ambientBus) this.ambientBus.gain.setTargetAtTime(this.muted ? 0 : this.ambientVol, t, 0.04);
+    if (this._planeNodes && this._planeNodes.planeBus) this._planeNodes.planeBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.engineVol * 1.05, t, 0.04);
   }
 
   setVolume(val) {

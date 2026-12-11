@@ -1,7 +1,8 @@
 // ============================================================================
-// js/buttons_mesa.js (v13.9) — Buttons' Rocky Desert Mesa
-// Sandwyrm-Safe Stone Plateau, Oliver (1963 Opel Kadett), Upside-Down Wreck,
-// & BTR-80 Contraband KPVT 14.5mm Heavy Autocannon Rearmament!
+// js/buttons_mesa.js (v30.7) — Buttons' Rocky Desert Mesa
+// Sandwyrm-Safe Stone Plateau, Detailed Oliver (1963 Opel Kadett),
+// Upside-Down Smoking Supercar Wreck, Collidable Fortified Desert Workshop,
+// Spinning Seismic Radar, Articulated Buttons Avatar & Contraband Rearmament!
 // ============================================================================
 window.KK = window.KK || {};
 
@@ -16,10 +17,19 @@ KK.ButtonsMesa = class ButtonsMesa {
       gz: this.cfg.campZ + 5.0,
       yaw: 0.4,
       mesh: null,
-      armR: null
+      armR: null,
+      rig: null
     };
     this.smokeTimer = 0;
     this.wallColliders = [];
+    this.colliders = [];
+    this._hitCooldown = 0;
+    this.radarDish = null;
+    this.windsock = null;
+    this.craneHoistHook = null;
+    this.wreckSpinWheel = null;
+    this.strobeMeshes = [];
+
     this._buildMesaCamp();
     this._buildButtonsNPC();
   }
@@ -28,102 +38,545 @@ KK.ButtonsMesa = class ButtonsMesa {
     return Math.hypot(gx - this.cfg.x, gz - this.cfg.z) < (this.cfg.radius + pad);
   }
 
+  _addCollider(gx, gz, halfW, halfD, height, label = "mesa") {
+    const col = {
+      minX: gx - halfW,
+      maxX: gx + halfW,
+      minZ: gz - halfD,
+      maxZ: gz + halfD,
+      height,
+      label,
+      active: true
+    };
+    this.colliders.push(col);
+    return col;
+  }
+
   _createSignTex() {
     const cv = document.createElement("canvas");
-    cv.width = 512; cv.height = 140;
+    cv.width = 512;
+    cv.height = 140;
     const ctx = cv.getContext("2d");
-    ctx.fillStyle = "#2b1c12"; ctx.fillRect(0, 0, 512, 140);
-    ctx.strokeStyle = "#f4a261"; ctx.lineWidth = 8; ctx.strokeRect(6, 6, 500, 128);
-    ctx.fillStyle = "#ffd166"; ctx.font = "bold 32px serif"; ctx.textAlign = "center";
+    ctx.fillStyle = "#2b1c12";
+    ctx.fillRect(0, 0, 512, 140);
+    ctx.strokeStyle = "#f4a261";
+    ctx.lineWidth = 8;
+    ctx.strokeRect(6, 6, 500, 128);
+    ctx.fillStyle = "#ffd166";
+    ctx.font = "bold 32px serif";
+    ctx.textAlign = "center";
     ctx.fillText("BUTTONS' DESERT GARAGE", 256, 48);
-    ctx.fillStyle = "#90e0ef"; ctx.font = "bold 19px monospace";
+    ctx.fillStyle = "#90e0ef";
+    ctx.font = "bold 19px monospace";
     ctx.fillText("SOLID ROCK MESA • SANDWYRM-SAFE", 256, 86);
-    ctx.fillStyle = "#ff6b6b"; ctx.font = "bold 18px monospace";
+    ctx.fillStyle = "#ff6b6b";
+    ctx.font = "bold 18px monospace";
     ctx.fillText("BTR-80 KPVT 14.5mm REARMING & AMMO", 256, 120);
     return new THREE.CanvasTexture(cv);
   }
 
+  _createSafetySignTex() {
+    const cv = document.createElement("canvas");
+    cv.width = 256;
+    cv.height = 160;
+    const ctx = cv.getContext("2d");
+    ctx.fillStyle = "#f4c430";
+    ctx.fillRect(0, 0, 256, 160);
+    ctx.strokeStyle = "#1a1d20";
+    ctx.lineWidth = 10;
+    ctx.strokeRect(6, 6, 244, 148);
+    ctx.fillStyle = "#1a1d20";
+    ctx.font = "bold 20px monospace";
+    ctx.textAlign = "center";
+    ctx.fillText("DAYS SINCE LAST", 128, 38);
+    ctx.fillText("SUPERCAR ROLLOVER:", 128, 64);
+    ctx.fillStyle = "#c92a2a";
+    ctx.font = "bold 74px monospace";
+    ctx.fillText("0", 128, 138);
+    return new THREE.CanvasTexture(cv);
+  }
+
+  _createButtonsJacketTexture() {
+    const cv = document.createElement("canvas");
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext("2d");
+    // Rugged distressed brown leather biker jacket
+    ctx.fillStyle = "#4d2f1b";
+    ctx.fillRect(0, 0, 256, 256);
+    // Subtle leather panel stitching
+    ctx.strokeStyle = "#694227";
+    ctx.lineWidth = 3;
+    ctx.strokeRect(16, 20, 224, 216);
+    // Charcoal-white henley tee exposed down center (u=0.5 faces +Z when cylinder rotated PI)
+    ctx.fillStyle = "#d8d4cb";
+    ctx.fillRect(102, 0, 52, 256);
+    ctx.fillStyle = "#8a857b";
+    ctx.fillRect(125, 0, 6, 68);
+    ctx.fillStyle = "#2b2b2b";
+    for (let y = 18; y <= 54; y += 18) {
+      ctx.beginPath();
+      ctx.arc(128, y, 2.8, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    // Zippers & leather collar lapels
+    ctx.fillStyle = "#331e10";
+    ctx.fillRect(92, 0, 12, 256);
+    ctx.fillRect(152, 0, 12, 256);
+    ctx.fillStyle = "#c4ccd4";
+    ctx.fillRect(100, 12, 3, 232);
+    ctx.fillRect(153, 12, 3, 232);
+    // Angled chest pockets
+    ctx.strokeStyle = "#c4ccd4";
+    ctx.lineWidth = 3;
+    ctx.beginPath();
+    ctx.moveTo(52, 82); ctx.lineTo(84, 92);
+    ctx.moveTo(204, 82); ctx.lineTo(172, 92);
+    ctx.stroke();
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    return tex;
+  }
+
+  _createButtonsFaceTexture() {
+    const cv = document.createElement("canvas");
+    cv.width = 256;
+    cv.height = 256;
+    const ctx = cv.getContext("2d");
+    // Sun-tanned desert skin tone
+    ctx.fillStyle = "#e6b692";
+    ctx.fillRect(0, 0, 256, 256);
+    // Light cheek warmth
+    ctx.fillStyle = "rgba(206, 120, 98, 0.20)";
+    ctx.beginPath();
+    ctx.arc(70, 152, 22, 0, Math.PI * 2);
+    ctx.arc(186, 152, 22, 0, Math.PI * 2);
+    ctx.fill();
+    // Signature neat goatee & light chin stubble
+    ctx.fillStyle = "rgba(62, 44, 30, 0.42)";
+    ctx.beginPath();
+    ctx.ellipse(128, 212, 38, 24, 0, 0, Math.PI * 2);
+    ctx.fill();
+    // Dark brown eyebrows
+    ctx.strokeStyle = "#3b2a1c";
+    ctx.lineWidth = 8;
+    ctx.lineCap = "round";
+    ctx.beginPath();
+    ctx.moveTo(54, 92); ctx.quadraticCurveTo(82, 82, 108, 92);
+    ctx.moveTo(148, 92); ctx.quadraticCurveTo(174, 82, 202, 92);
+    ctx.stroke();
+    // Bright cheerful eyes
+    ctx.fillStyle = "#f9f9f9";
+    ctx.beginPath();
+    ctx.ellipse(82, 118, 16, 10, 0, 0, Math.PI * 2);
+    ctx.ellipse(174, 118, 16, 10, 0, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#4b382a";
+    ctx.beginPath();
+    ctx.arc(82, 118, 7.5, 0, Math.PI * 2);
+    ctx.arc(174, 118, 7.5, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.fillStyle = "#14161a";
+    ctx.beginPath();
+    ctx.arc(82, 118, 4, 0, Math.PI * 2);
+    ctx.arc(174, 118, 4, 0, Math.PI * 2);
+    ctx.fill();
+    // Nose
+    ctx.strokeStyle = "#b58462";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(128, 112); ctx.lineTo(124, 148); ctx.lineTo(135, 150);
+    ctx.stroke();
+    // Enthusiastic Hammond-style grin
+    ctx.strokeStyle = "#6e3e2e";
+    ctx.lineWidth = 5;
+    ctx.beginPath();
+    ctx.moveTo(92, 180);
+    ctx.quadraticCurveTo(128, 204, 164, 180);
+    ctx.stroke();
+    ctx.fillStyle = "#faf8f2";
+    ctx.beginPath();
+    ctx.moveTo(100, 184);
+    ctx.quadraticCurveTo(128, 198, 156, 184);
+    ctx.quadraticCurveTo(128, 189, 100, 184);
+    ctx.fill();
+    return new THREE.CanvasTexture(cv);
+  }
+
   _buildMesaCamp() {
-    const baseH = this.world.getBaseHeight(this.cfg.x, this.cfg.z);
+    const baseH = this.cfg._baseH !== undefined ? this.cfg._baseH : this.world.getBaseHeight(this.cfg.x, this.cfg.z);
+    this.cfg._baseH = baseH;
+    this.wallColliders.length = 0;
+    this.colliders.length = 0;
+    this.strobeMeshes.length = 0;
+
     const grp = new THREE.Group();
     grp.position.set(this.cfg.x, baseH, this.cfg.z);
 
-    const matTin    = new THREE.MeshStandardMaterial({ color: 0x7d6b58, roughness: 0.78, metalness: 0.35 });
-    const matRoof   = new THREE.MeshStandardMaterial({ color: 0x4a3d31, roughness: 0.85 });
-    const matWood   = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.92 });
-    const matOliver = new THREE.MeshStandardMaterial({ color: 0xd8c39e, roughness: 0.45, metalness: 0.15 }); // Iconic Oliver beige!
-    const matDark   = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.90 });
-    const matGlass  = new THREE.MeshStandardMaterial({ color: 0x9cd2f0, transparent: true, opacity: 0.35 });
-    const matRimac  = new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.32, metalness: 0.45 });
-    const matPad    = new THREE.MeshStandardMaterial({ color: 0xe76f51, emissive: 0x5c1a0a, roughness: 0.65 });
-    const matAmmo   = new THREE.MeshStandardMaterial({ color: 0x4a5d3b, roughness: 0.85 });
+    // Shared GPU-light Materials (Zero PointLights!)
+    const matConcrete = new THREE.MeshStandardMaterial({ color: 0x6f685c, roughness: 0.94 });
+    const matTin      = new THREE.MeshStandardMaterial({ color: 0x82705d, roughness: 0.74, metalness: 0.38 });
+    const matTinRib   = new THREE.MeshStandardMaterial({ color: 0x635547, roughness: 0.78, metalness: 0.42 });
+    const matRoof     = new THREE.MeshStandardMaterial({ color: 0x45392e, roughness: 0.84, metalness: 0.25 });
+    const matWood     = new THREE.MeshStandardMaterial({ color: 0x6b4a2b, roughness: 0.92 });
+    const matOliver   = new THREE.MeshStandardMaterial({ color: 0xd8c39e, roughness: 0.42, metalness: 0.16 });
+    const matChrome   = new THREE.MeshStandardMaterial({ color: 0xd0d8e0, roughness: 0.24, metalness: 0.85 });
+    const matDark     = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.88 });
+    const matGlass    = new THREE.MeshStandardMaterial({ color: 0x9cd2f0, transparent: true, opacity: 0.38, roughness: 0.15 });
+    const matSuperWrk = new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.30, metalness: 0.48 });
+    const matScorch   = new THREE.MeshBasicMaterial({ color: 0x141210, transparent: true, opacity: 0.72 });
+    const matPad      = new THREE.MeshStandardMaterial({ color: 0x454a50, roughness: 0.88 });
+    const matPadGlow  = new THREE.MeshStandardMaterial({ color: 0xe76f51, emissive: 0x6e200d, roughness: 0.60 });
+    const matAmmo     = new THREE.MeshStandardMaterial({ color: 0x4a5d3b, roughness: 0.85 });
+    const matBrass    = new THREE.MeshStandardMaterial({ color: 0xd4a838, roughness: 0.35, metalness: 0.75 });
+    const matRed      = new THREE.MeshStandardMaterial({ color: 0xb83227, roughness: 0.72 });
+    const matWinWarm  = new THREE.MeshStandardMaterial({ color: 0xffe099, emissive: 0xffae33, emissiveIntensity: 0.92 });
+    const matWall     = new THREE.MeshStandardMaterial({ color: 0x766c5f, roughness: 0.92 });
+    const matSteel    = new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.56, metalness: 0.65 });
+    const matSandbg   = new THREE.MeshStandardMaterial({ color: 0xa68e68, roughness: 0.96 });
+    const matCanopy   = new THREE.MeshStandardMaterial({ color: 0xb88642, roughness: 0.90 });
+    const matCrane    = new THREE.MeshStandardMaterial({ color: 0xe9a925, roughness: 0.52, metalness: 0.48 });
+    const matSolar    = new THREE.MeshStandardMaterial({ color: 0x18304c, roughness: 0.22, metalness: 0.60 });
+    const matFlood    = new THREE.MeshBasicMaterial({ color: 0xfff5d6 });
+    const matStrobe   = new THREE.MeshBasicMaterial({ color: 0xff6b1a });
+    const matSockA    = new THREE.MeshStandardMaterial({ color: 0xff5a1f, roughness: 0.80 });
+    const matSockB    = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.82 });
 
-    // 1. Desert Tin Workshop Garage & Ammo Crates
-    const shop = new THREE.Mesh(new THREE.BoxGeometry(15, 5.2, 10), matTin);
-    shop.position.set(0, 2.6, -8); shop.castShadow = true; shop.receiveShadow = true; grp.add(shop);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.45, 11.4), matRoof);
-    roof.position.set(0, 5.4, -8); grp.add(roof);
+    // 1. CONCRETE COMPOUND APRON + EXPANDED FORTIFIED DESERT GARAGE WORKSHOP
+    const apron = new THREE.Mesh(new THREE.BoxGeometry(44, 0.14, 34), matConcrete);
+    apron.position.set(0, 0.04, 2);
+    apron.receiveShadow = true;
+    grp.add(apron);
 
-    const signMat = new THREE.MeshBasicMaterial({ map: this._createSignTex() });
-    const sign = new THREE.Mesh(new THREE.BoxGeometry(9.6, 2.5, 0.24), [matWood, matWood, matWood, matWood, signMat, signMat]);
-    sign.position.set(0, 4.4, -2.8); grp.add(sign);
+    // Garage Foundation Plinth (-1.4m deep so it never floats on uneven plateau edges)
+    const shopPlinth = new THREE.Mesh(new THREE.BoxGeometry(19.0, 2.0, 12.0), matConcrete);
+    shopPlinth.position.set(0, -0.4, -9.0);
+    shopPlinth.receiveShadow = true;
+    grp.add(shopPlinth);
 
-    // Military Green 14.5mm Ammo Crates stacked outside
-    for (let i = 0; i < 4; i++) {
-      const cr = new THREE.Mesh(new THREE.BoxGeometry(1.5, 0.8, 0.9), matAmmo);
-      cr.position.set(9.2 + (i % 2) * 1.7, 0.4 + Math.floor(i / 2) * 0.82, -5.5);
-      grp.add(cr);
+    const shop = new THREE.Mesh(new THREE.BoxGeometry(18.0, 5.8, 11.2), matTin);
+    shop.position.set(0, 2.9, -9.0);
+    shop.castShadow = true;
+    shop.receiveShadow = true;
+    grp.add(shop);
+
+    // Corrugated steel wall ribs around all 4 sides
+    for (let rx = -8.6; rx <= 8.61; rx += 2.15) {
+      for (const sz of [-5.66, 5.66]) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.18, 5.8, 0.14), matTinRib);
+        rib.position.set(rx, 2.9, -9.0 + sz);
+        grp.add(rib);
+      }
+    }
+    for (let rz = -5.2; rz <= 5.21; rz += 2.6) {
+      for (const sx of [-9.06, 9.06]) {
+        const rib = new THREE.Mesh(new THREE.BoxGeometry(0.14, 5.8, 0.18), matTinRib);
+        rib.position.set(sx, 2.9, -9.0 + rz);
+        grp.add(rib);
+      }
     }
 
-    // Glowing Orange Rearmament Pad!
-    const pad = new THREE.Mesh(new THREE.BoxGeometry(11, 0.18, 11), matPad);
-    pad.position.set(0, 0.09, 10); grp.add(pad);
+    // Sloped corrugated roof + overhang + Desert Solar Panels!
+    const roof = new THREE.Mesh(new THREE.BoxGeometry(19.6, 0.45, 13.0), matRoof);
+    roof.position.set(0, 6.0, -9.0);
+    roof.rotation.x = 0.06;
+    roof.castShadow = true;
+    grp.add(roof);
 
-    // 2. OLIVER! (1963 Opel Kadett — Tiny Featherweight Desert-Beige Classic!)
+    for (const spx of [-5.2, -1.4, 2.4]) {
+      const panel = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.10, 2.2), matSolar);
+      panel.position.set(spx, 6.55, -10.5);
+      panel.rotation.x = 0.28;
+      grp.add(panel);
+    }
+
+    // Spinning Anti-Sandwyrm Seismic / Radar Dish mounted on Workshop Roof!
+    const radarMast = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 2.6, 8), matSteel);
+    radarMast.position.set(6.8, 7.4, -10.2);
+    grp.add(radarMast);
+    const radarPivot = new THREE.Group();
+    radarPivot.position.set(6.8, 8.85, -10.2);
+    const dishBowl = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 0.35, 0.55, 12), matChrome);
+    dishBowl.rotation.x = Math.PI * 0.36;
+    radarPivot.add(dishBowl);
+    const dishFeed = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.0, 6), matDark);
+    dishFeed.rotation.x = Math.PI * 0.36;
+    dishFeed.position.set(0, 0.28, 0.55);
+    radarPivot.add(dishFeed);
+    const dishTip = new THREE.Mesh(new THREE.SphereGeometry(0.11, 6, 6), matStrobe);
+    dishTip.position.set(0, 0.52, 0.98);
+    radarPivot.add(dishTip);
+    this.strobeMeshes.push(dishTip);
+    grp.add(radarPivot);
+    this.radarDish = radarPivot;
+
+    // Open-looking Garage Roll-Up Bay Door + Warm Interior Glow + Side Office Windows
+    const bayFrame = new THREE.Mesh(new THREE.BoxGeometry(6.8, 4.1, 0.26), matSteel);
+    bayFrame.position.set(-2.2, 2.05, -3.38);
+    grp.add(bayFrame);
+    const bayDark = new THREE.Mesh(new THREE.BoxGeometry(6.1, 3.6, 0.28), matDark);
+    bayDark.position.set(-2.2, 1.85, -3.35);
+    grp.add(bayDark);
+    const bayShutter = new THREE.Mesh(new THREE.BoxGeometry(6.2, 0.95, 0.32), matTinRib);
+    bayShutter.position.set(-2.2, 3.45, -3.32);
+    grp.add(bayShutter);
+    // Warm shop interior light bar above the bay
+    const bayLight = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.22, 0.20), matWinWarm);
+    bayLight.position.set(-2.2, 4.18, -3.22);
+    grp.add(bayLight);
+
+    // Side workshop door & illuminated windows
+    const sideDoor = new THREE.Mesh(new THREE.BoxGeometry(1.6, 2.8, 0.22), matSteel);
+    sideDoor.position.set(4.8, 1.4, -3.38);
+    grp.add(sideDoor);
+    const officeWin = new THREE.Mesh(new THREE.BoxGeometry(2.8, 1.5, 0.22), matWinWarm);
+    officeWin.position.set(4.8, 3.4, -3.38);
+    grp.add(officeWin);
+    for (const sx of [-9.05, 9.05]) {
+      const sWin = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.4, 3.2), matWinWarm);
+      sWin.position.set(sx, 3.3, -9.0);
+      grp.add(sWin);
+    }
+
+    // Main Garage Signboard + "DAYS SINCE LAST ROLLOVER: 0" Board
+    const signMat = new THREE.MeshBasicMaterial({ map: this._createSignTex() });
+    const sign = new THREE.Mesh(new THREE.BoxGeometry(11.2, 2.7, 0.26), [
+      matWood, matWood, matWood, matWood, signMat, signMat
+    ]);
+    sign.position.set(0, 5.4, -3.05);
+    grp.add(sign);
+
+    const safetySignMat = new THREE.MeshBasicMaterial({ map: this._createSafetySignTex() });
+    const safetyBoard = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.65, 0.16), [
+      matDark, matDark, matDark, matDark, safetySignMat, safetySignMat
+    ]);
+    safetyBoard.position.set(7.2, 2.35, -3.28);
+    grp.add(safetyBoard);
+
+    // Lean-to Workbench & Tool Rack along East side of Garage
+    const bench = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.0, 5.2), matWood);
+    bench.position.set(9.8, 0.5, -10.0);
+    bench.castShadow = true;
+    grp.add(bench);
+    const toolCab = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.4, 1.5), matRed);
+    toolCab.position.set(9.8, 0.7, -6.4);
+    toolCab.castShadow = true;
+    grp.add(toolCab);
+
+    this._addCollider(this.cfg.x, this.cfg.z - 9.0, 9.6, 5.9, 6.4, "desert_garage");
+
+    // 2. MILITARY 14.5mm AMMO CRATES, FUEL TANK & SANDBAG BUNKER
+    for (let i = 0; i < 6; i++) {
+      const cr = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.82, 0.95), matAmmo);
+      cr.position.set(11.4 + (i % 2) * 1.75, 0.41 + Math.floor(i / 2) * 0.84, -4.8);
+      cr.castShadow = true;
+      grp.add(cr);
+      const clasp = new THREE.Mesh(new THREE.BoxGeometry(1.60, 0.10, 0.16), matBrass);
+      clasp.position.set(11.4 + (i % 2) * 1.75, 0.62 + Math.floor(i / 2) * 0.84, -4.32);
+      grp.add(clasp);
+    }
+    this._addCollider(this.cfg.x + 12.25, this.cfg.z - 4.8, 2.0, 0.8, 2.6, "ammo_crates");
+
+    // Elevated Desert Diesel Fuel Cistern Tank on Steel Legs (West of Garage)
+    const fTankX = -15.5, fTankZ = -10.5;
+    const fTank = new THREE.Mesh(new THREE.CylinderGeometry(1.45, 1.45, 5.4, 14), matRed);
+    fTank.rotation.z = Math.PI * 0.5;
+    fTank.position.set(fTankX, 3.0, fTankZ);
+    fTank.castShadow = true;
+    grp.add(fTank);
+    for (const lx of [-1.8, 1.8]) {
+      for (const lz of [-0.95, 0.95]) {
+        const leg = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.4, 0.22), matSteel);
+        leg.position.set(fTankX + lx, 1.2, fTankZ + lz);
+        grp.add(leg);
+      }
+    }
+    // Oil drums next to cistern
+    const drumGeo = new THREE.CylinderGeometry(0.42, 0.42, 1.08, 10);
+    for (const [dx, dz, dm] of [[-12.2, -11.5, matAmmo], [-11.2, -11.2, matRed], [-11.8, -10.3, matSteel]]) {
+      const dr = new THREE.Mesh(drumGeo, dm);
+      dr.position.set(dx, 0.54, dz);
+      dr.castShadow = true;
+      grp.add(dr);
+    }
+    this._addCollider(this.cfg.x + fTankX, this.cfg.z + fTankZ, 3.0, 1.8, 4.6, "fuel_cistern");
+
+    // 3. GLOWING REARMAMENT PAD & TRUSS GANTRY CRANE WITH SWAYING HOOK
+    const pad = new THREE.Mesh(new THREE.BoxGeometry(11.6, 0.16, 11.6), matPad);
+    pad.position.set(0, 0.08, 10);
+    pad.receiveShadow = true;
+    grp.add(pad);
+    const padInner = new THREE.Mesh(new THREE.BoxGeometry(10.2, 0.19, 10.2), matPadGlow);
+    padInner.position.set(0, 0.095, 10);
+    grp.add(padInner);
+
+    for (const gx of [-6.8, 6.8]) {
+      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.70, 8.4, 1.25), matCrane);
+      leg.position.set(gx, 4.2, 10);
+      leg.castShadow = true;
+      grp.add(leg);
+      const foot = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.45, 2.2), matSteel);
+      foot.position.set(gx, 0.22, 10);
+      grp.add(foot);
+      // Angled gusset strut
+      const gus = new THREE.Mesh(new THREE.BoxGeometry(0.32, 2.4, 0.32), matSteel);
+      gus.position.set(gx + (gx < 0 ? 0.9 : -0.9), 7.3, 10);
+      gus.rotation.z = gx < 0 ? -0.72 : 0.72;
+      grp.add(gus);
+      this._addCollider(this.cfg.x + gx, this.cfg.z + 10, 0.85, 1.2, 8.6, "crane_leg");
+    }
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(15.2, 1.0, 1.3), matCrane);
+    bridge.position.set(0, 8.5, 10);
+    bridge.castShadow = true;
+    grp.add(bridge);
+    const hoist = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.95, 1.5), matSteel);
+    hoist.position.set(0, 7.65, 10);
+    grp.add(hoist);
+    // Swaying crane chain & hook assembly
+    const hookPiv = new THREE.Group();
+    hookPiv.position.set(0, 7.2, 10);
+    const chain = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 1.8, 6), matSteel);
+    chain.position.y = -0.9;
+    hookPiv.add(chain);
+    const hookBlk = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.42, 0.32), matCrane);
+    hookBlk.position.y = -1.85;
+    hookPiv.add(hookBlk);
+    grp.add(hookPiv);
+    this.craneHoistHook = hookPiv;
+
+    // 4. DETAILED OLIVER! (1963 Opel Kadett — Beloved Desert-Beige Classic under Canopy)
     const oliver = new THREE.Group();
-    oliver.position.set(-13.5, 0, 2.5); oliver.rotation.y = 0.65;
-    const oBody = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.56, 3.65), matOliver);
-    oBody.position.y = 0.60; oBody.castShadow = true; oliver.add(oBody);
-    const oCab = new THREE.Mesh(new THREE.BoxGeometry(1.36, 0.54, 1.75), matOliver);
-    oCab.position.set(0, 1.12, -0.15); oliver.add(oCab);
-    const oGlass = new THREE.Mesh(new THREE.BoxGeometry(1.39, 0.40, 1.55), matGlass);
-    oGlass.position.set(0, 1.12, -0.15); oliver.add(oGlass);
-    const wGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.18, 12); wGeo.rotateZ(Math.PI / 2);
-    for (const [wx, wz] of [[-0.76, 1.15], [0.76, 1.15], [-0.76, -1.15], [0.76, -1.15]]) {
-      const wh = new THREE.Mesh(wGeo, matDark); wh.position.set(wx, 0.28, wz); oliver.add(wh);
+    oliver.position.set(-14.0, 0, 2.5);
+    oliver.rotation.y = 0.65;
+
+    const oBody = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.54, 3.72), matOliver);
+    oBody.position.y = 0.56;
+    oBody.castShadow = true;
+    oliver.add(oBody);
+    const oCab = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.56, 1.72), matOliver);
+    oCab.position.set(0, 1.10, -0.18);
+    oCab.castShadow = true;
+    oliver.add(oCab);
+    const oGlass = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.42, 1.54), matGlass);
+    oGlass.position.set(0, 1.11, -0.18);
+    oliver.add(oGlass);
+    // Chrome bumpers & grille
+    for (const bz of [1.90, -1.90]) {
+      const bmp = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.14, 0.16), matChrome);
+      bmp.position.set(0, 0.40, bz);
+      oliver.add(bmp);
+    }
+    const oGrille = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.24, 0.08), matChrome);
+    oGrille.position.set(0, 0.62, 1.87);
+    oliver.add(oGrille);
+    // Iconic round headlights & small red taillights
+    const hlGeo = new THREE.CylinderGeometry(0.11, 0.11, 0.10, 10);
+    hlGeo.rotateX(Math.PI * 0.5);
+    for (const hx of [-0.56, 0.56]) {
+      const hl = new THREE.Mesh(hlGeo, matWinWarm);
+      hl.position.set(hx, 0.64, 1.86);
+      oliver.add(hl);
+      const tl = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.18, 0.08), matRed);
+      tl.position.set(hx, 0.66, -1.87);
+      oliver.add(tl);
+    }
+    // Classic safari roof rack with spare wheel
+    const rack = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.08, 1.25), matSteel);
+    rack.position.set(0, 1.44, -0.22);
+    oliver.add(rack);
+    const wGeo = new THREE.CylinderGeometry(0.28, 0.28, 0.19, 12);
+    wGeo.rotateZ(Math.PI / 2);
+    const hubGeo = new THREE.CylinderGeometry(0.15, 0.15, 0.21, 10);
+    hubGeo.rotateZ(Math.PI / 2);
+    for (const [wx, wz] of [[-0.76, 1.16], [0.76, 1.16], [-0.76, -1.16], [0.76, -1.16]]) {
+      const wh = new THREE.Mesh(wGeo, matDark);
+      wh.position.set(wx, 0.28, wz);
+      oliver.add(wh);
+      const hub = new THREE.Mesh(hubGeo, matChrome);
+      hub.position.set(wx, 0.28, wz);
+      oliver.add(hub);
     }
     const oTag = KK.VehicleBuilder.createNameSprite("OLIVER (1963 KADETT)", "#ffd166");
-    oTag.position.set(0, 2.1, 0); oliver.add(oTag);
+    oTag.position.set(0, 2.25, 0);
+    oliver.add(oTag);
     grp.add(oliver);
 
-    // 3. Buttons' Signature Upside-Down Smoking Red Supercar in the Ditch!
+    // Shade canopy over Oliver
+    const oCanopy = new THREE.Mesh(new THREE.BoxGeometry(5.8, 0.16, 6.4), matCanopy);
+    oCanopy.position.set(-14.0, 3.2, 2.5);
+    oCanopy.castShadow = true;
+    grp.add(oCanopy);
+    for (const [px, pz] of [[-2.6, -2.9], [2.6, -2.9], [-2.6, 2.9], [2.6, 2.9]]) {
+      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.2, 6), matSteel);
+      p.position.set(-14.0 + px, 1.6, 2.5 + pz);
+      grp.add(p);
+    }
+    this._addCollider(this.cfg.x - 14.0, this.cfg.z + 2.5, 2.3, 2.5, 2.4, "oliver_kadett");
+
+    // 5. BUTTONS' SIGNATURE UPSIDE-DOWN SMOKING RED SUPERCAR WRECK!
+    const scorch = new THREE.Mesh(new THREE.CircleGeometry(3.8, 14), matScorch);
+    scorch.rotation.x = -Math.PI * 0.5;
+    scorch.position.set(22, 0.06, 16);
+    grp.add(scorch);
+
     const wreck = new THREE.Group();
-    wreck.position.set(22, 0.55, 16);
-    wreck.rotation.set(0.18, -0.8, Math.PI - 0.14); // Completely upside-down!
-    const wBody = new THREE.Mesh(new THREE.BoxGeometry(1.96, 0.62, 4.35), matRimac);
+    wreck.position.set(22, 0.56, 16);
+    wreck.rotation.set(0.18, -0.8, Math.PI - 0.14);
+    const wBody = new THREE.Mesh(new THREE.BoxGeometry(2.0, 0.58, 4.45), matSuperWrk);
+    wBody.castShadow = true;
     wreck.add(wBody);
-    const wCab = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.44, 1.90), matDark);
-    wCab.position.set(0, 0.48, -0.15); wreck.add(wCab);
-    for (const [wx, wz] of [[-0.98, 1.35], [0.98, 1.35], [-0.98, -1.35], [0.98, -1.35]]) {
-      const wh = new THREE.Mesh(wGeo, matDark); wh.position.set(wx, -0.25, wz); wreck.add(wh);
+    const wCab = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.44, 1.95), matDark);
+    wCab.position.set(0, 0.46, -0.15);
+    wreck.add(wCab);
+    const wWing = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.08, 0.36), matDark);
+    wWing.position.set(0, 0.52, -2.05);
+    wreck.add(wWing);
+    const wDiff = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.24, 0.30), matSteel);
+    wDiff.position.set(0, -0.22, -2.18);
+    wreck.add(wDiff);
+
+    const sWGeo = new THREE.CylinderGeometry(0.35, 0.35, 0.26, 12);
+    sWGeo.rotateZ(Math.PI / 2);
+    const sRGeo = new THREE.CylinderGeometry(0.22, 0.22, 0.28, 8);
+    sRGeo.rotateZ(Math.PI / 2);
+    const wPositions = [[-1.0, 1.38], [1.0, 1.38], [-1.0, -1.38], [1.0, -1.38]];
+    for (let wi = 0; wi < wPositions.length; wi++) {
+      const [wx, wz] = wPositions[wi];
+      const wGrp = new THREE.Group();
+      wGrp.position.set(wx, -0.24, wz);
+      wGrp.add(new THREE.Mesh(sWGeo, matDark));
+      wGrp.add(new THREE.Mesh(sRGeo, matChrome));
+      wreck.add(wGrp);
+      if (wi === 1) this.wreckSpinWheel = wGrp; // Slowly spinning bent front wheel!
     }
     grp.add(wreck);
+    this._addCollider(this.cfg.x + 22, this.cfg.z + 16, 2.3, 2.4, 1.5, "supercar_wreck");
 
-    // Tall Beacon Spire so players spot Buttons' Mesa from afar across the dunes!
+    // 6. ANIMATED DESERT WINDSOCK MAST + TALL LANDMARK BEACON SPIRE
+    const wsMast = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.11, 7.5, 6), matSteel);
+    wsMast.position.set(16.5, 3.75, -2.5);
+    grp.add(wsMast);
+    const sockPiv = new THREE.Group();
+    sockPiv.position.set(16.5, 7.2, -2.5);
+    for (let si = 0; si < 4; si++) {
+      const r1 = 0.28 - si * 0.045;
+      const r2 = 0.24 - si * 0.045;
+      const seg = new THREE.Mesh(new THREE.CylinderGeometry(r2, r1, 0.55, 8, 1, true), si % 2 === 0 ? matSockA : matSockB);
+      seg.rotation.z = -Math.PI * 0.5;
+      seg.position.x = 0.35 + si * 0.54;
+      sockPiv.add(seg);
+    }
+    grp.add(sockPiv);
+    this.windsock = sockPiv;
+
     const bcn = new THREE.Mesh(
       new THREE.CylinderGeometry(0.22, 0.22, 34, 8),
       new THREE.MeshBasicMaterial({ color: 0xf4a261, transparent: true, opacity: 0.35 })
     );
-    bcn.position.set(0, 17, 10); grp.add(bcn);
+    bcn.position.set(0, 17, 10);
+    grp.add(bcn);
 
-    // v14.0A: BUTTONS' FORTIFIED ANTI-SANDWYRM DESERT STRONGHOLD!
-    const matWall   = new THREE.MeshStandardMaterial({ color: 0x766c5f, roughness: 0.92 });
-    const matSteel  = new THREE.MeshStandardMaterial({ color: 0x3a4046, roughness: 0.58, metalness: 0.65 });
-    const matSandbg = new THREE.MeshStandardMaterial({ color: 0xa68e68, roughness: 0.96 });
-    const matCanopy = new THREE.MeshStandardMaterial({ color: 0xb88642, roughness: 0.90 });
-    const matCrane  = new THREE.MeshStandardMaterial({ color: 0xe9a925, roughness: 0.55, metalness: 0.45 });
-    const matFlood  = new THREE.MeshBasicMaterial({ color: 0xfff5d6 });
-
+    // 7. FORTIFIED ANTI-SANDWYRM DESERT STRONGHOLD PERIMETER WALLS & WATCHTOWERS
     const wallR = 62.0;
     const segs = 28;
     for (let i = 0; i < segs; i++) {
@@ -139,11 +592,16 @@ KK.ButtonsMesa = class ButtonsMesa {
       const yaw = Math.atan2(x1 - x0, z1 - z0);
 
       const wall = new THREE.Mesh(new THREE.BoxGeometry(1.65, 4.2, segLen), matWall);
-      wall.position.set(mx, 2.1, mz); wall.rotation.y = yaw;
-      wall.castShadow = true; wall.receiveShadow = true; grp.add(wall);
+      wall.position.set(mx, 2.1, mz);
+      wall.rotation.y = yaw;
+      wall.castShadow = true;
+      wall.receiveShadow = true;
+      grp.add(wall);
 
       const cap = new THREE.Mesh(new THREE.BoxGeometry(2.1, 0.35, segLen), matSteel);
-      cap.position.set(mx, 4.3, mz); cap.rotation.y = yaw; grp.add(cap);
+      cap.position.set(mx, 4.3, mz);
+      cap.rotation.y = yaw;
+      grp.add(cap);
 
       for (const f of [-0.33, 0, 0.33]) {
         const cx = this.cfg.x + mx + Math.sin(yaw) * (segLen * f);
@@ -154,46 +612,45 @@ KK.ButtonsMesa = class ButtonsMesa {
 
     for (const gx of [-14.2, 14.2]) {
       const pillar = new THREE.Mesh(new THREE.BoxGeometry(3.2, 7.6, 3.2), matWall);
-      pillar.position.set(gx, 3.8, -60.2); pillar.castShadow = true; grp.add(pillar);
+      pillar.position.set(gx, 3.8, -60.2);
+      pillar.castShadow = true;
+      grp.add(pillar);
       const sb = new THREE.Mesh(new THREE.BoxGeometry(4.5, 1.35, 2.4), matSandbg);
-      sb.position.set(gx + (gx < 0 ? -3.4 : 3.4), 0.68, -56.0); grp.add(sb);
+      sb.position.set(gx + (gx < 0 ? -3.4 : 3.4), 0.68, -56.0);
+      grp.add(sb);
+      const gStrobe = new THREE.Mesh(new THREE.SphereGeometry(0.22, 6, 6), matStrobe);
+      gStrobe.position.set(gx, 7.9, -60.2);
+      grp.add(gStrobe);
+      this.strobeMeshes.push(gStrobe);
       this.wallColliders.push({ x: this.cfg.x + gx, y: baseH, z: this.cfg.z - 60.2, r: 2.4, h: 7.8, type: "wall" });
     }
     const gateBeam = new THREE.Mesh(new THREE.BoxGeometry(31.5, 1.35, 2.4), matSteel);
-    gateBeam.position.set(0, 7.6, -60.2); gateBeam.castShadow = true; grp.add(gateBeam);
+    gateBeam.position.set(0, 7.6, -60.2);
+    gateBeam.castShadow = true;
+    grp.add(gateBeam);
 
     for (const ang of [Math.PI * 0.25, Math.PI * 0.75, Math.PI * 1.25, Math.PI * 1.75]) {
       const tx = Math.sin(ang) * (wallR - 4.5), tz = Math.cos(ang) * (wallR - 4.5);
-      const tw = new THREE.Group(); tw.position.set(tx, 0, tz);
+      const tw = new THREE.Group();
+      tw.position.set(tx, 0, tz);
       for (const [lx, lz] of [[-1.6, -1.6], [1.6, -1.6], [-1.6, 1.6], [1.6, 1.6]]) {
         const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.24, 9.5, 6), matSteel);
-        leg.position.set(lx, 4.75, lz); tw.add(leg);
+        leg.position.set(lx, 4.75, lz);
+        tw.add(leg);
       }
       const box = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.6, 4.2), matWall);
-      box.position.y = 10.6; box.castShadow = true; tw.add(box);
+      box.position.y = 10.6;
+      box.castShadow = true;
+      tw.add(box);
       const tRoof = new THREE.Mesh(new THREE.BoxGeometry(4.8, 0.35, 4.8), matSteel);
-      tRoof.position.y = 12.1; tw.add(tRoof);
+      tRoof.position.y = 12.1;
+      tw.add(tRoof);
       const lamp = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.45, 0.25), matFlood);
-      lamp.position.set(0, 11.4, 2.2); tw.add(lamp);
+      lamp.position.set(0, 11.4, 2.2);
+      tw.add(lamp);
       grp.add(tw);
       this.wallColliders.push({ x: this.cfg.x + tx, y: baseH, z: this.cfg.z + tz, r: 2.8, h: 12.0, type: "wall" });
     }
-
-    const oCanopy = new THREE.Mesh(new THREE.BoxGeometry(5.6, 0.16, 6.2), matCanopy);
-    oCanopy.position.set(-13.5, 3.1, 2.5); oCanopy.castShadow = true; grp.add(oCanopy);
-    for (const [px, pz] of [[-2.5, -2.8], [2.5, -2.8], [-2.5, 2.8], [2.5, 2.8]]) {
-      const p = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.09, 3.1, 6), matSteel);
-      p.position.set(-13.5 + px, 1.55, 2.5 + pz); grp.add(p);
-    }
-
-    for (const gx of [-6.8, 6.8]) {
-      const leg = new THREE.Mesh(new THREE.BoxGeometry(0.65, 8.2, 1.2), matCrane);
-      leg.position.set(gx, 4.1, 10); leg.castShadow = true; grp.add(leg);
-    }
-    const bridge = new THREE.Mesh(new THREE.BoxGeometry(14.8, 0.95, 1.25), matCrane);
-    bridge.position.set(0, 8.4, 10); bridge.castShadow = true; grp.add(bridge);
-    const hoist = new THREE.Mesh(new THREE.BoxGeometry(1.4, 0.9, 1.4), matSteel);
-    hoist.position.set(0, 7.6, 10); grp.add(hoist);
 
     this.world.rootGroup.add(grp);
     this.mesaGroup = grp;
@@ -205,36 +662,258 @@ KK.ButtonsMesa = class ButtonsMesa {
 
   _buildButtonsNPC() {
     const root = new THREE.Group();
-    // Classic slightly-shorter Buttons silhouette in leather jacket & desert boots!
-    root.scale.set(0.88, 0.88, 0.88);
-    const matSkin = new THREE.MeshStandardMaterial({ color: 0xe6b692, roughness: 0.78 });
-    const matHair = new THREE.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 0.90 });
-    const matJkt  = new THREE.MeshStandardMaterial({ color: 0x4a2e1b, roughness: 0.82 }); // Brown leather jacket!
-    const matJean = new THREE.MeshStandardMaterial({ color: 0x26384d, roughness: 0.92 });
+    const bodyGrp = new THREE.Group();
+    root.add(bodyGrp);
 
-    const torso = new THREE.Mesh(new THREE.BoxGeometry(0.50, 0.64, 0.30), matJkt);
-    torso.position.y = 1.12; torso.castShadow = true; root.add(torso);
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.34, 0.32), matSkin);
-    head.position.y = 1.66; root.add(head);
-    const hair = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.16, 0.36), matHair);
-    hair.position.set(0, 1.82, -0.02); root.add(hair);
+    const matSkin   = new THREE.MeshStandardMaterial({ color: 0xe6b692, roughness: 0.76 });
+    const matFace   = new THREE.MeshStandardMaterial({ map: this._createButtonsFaceTexture(), roughness: 0.74, metalness: 0.02 });
+    const matHair   = new THREE.MeshStandardMaterial({ color: 0x3b2a1c, roughness: 0.88 });
+    const matTorso  = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._createButtonsJacketTexture(), roughness: 0.80 });
+    const matJkt    = new THREE.MeshStandardMaterial({ color: 0x4d2f1b, roughness: 0.82 });
+    const matJean   = new THREE.MeshStandardMaterial({ color: 0x26384d, roughness: 0.92 });
+    const matBoot   = new THREE.MeshStandardMaterial({ color: 0x5c3c20, roughness: 0.88 }); // Desert boots!
+    const matBelt   = new THREE.MeshStandardMaterial({ color: 0x24170f, roughness: 0.78 });
+    const matBuckle = new THREE.MeshStandardMaterial({ color: 0xc8a951, roughness: 0.32, metalness: 0.78 });
+    const matWrench = new THREE.MeshStandardMaterial({ color: 0xc2cbd4, roughness: 0.28, metalness: 0.84 });
 
-    const makeLimb = (w, h, d, mat, px, py) => {
-      const piv = new THREE.Group(); piv.position.set(px, py, 0);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.y = -h * 0.5; m.castShadow = true; piv.add(m); root.add(piv); return piv;
+    // Articulated Pelvis -> Torso (Matches avatar_builder.js hierarchy!)
+    const pelvis = new THREE.Group();
+    pelvis.position.set(0, 0.78, 0);
+    bodyGrp.add(pelvis);
+
+    const torsoPiv = new THREE.Group();
+    torsoPiv.position.set(0, 0.04, 0);
+    pelvis.add(torsoPiv);
+
+    const hips = new THREE.Mesh(new THREE.BoxGeometry(0.37, 0.18, 0.24), matJean);
+    hips.position.y = 0.02;
+    hips.castShadow = true;
+    pelvis.add(hips);
+
+    const torso = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.20, 0.62, 8), matTorso);
+    torso.scale.set(1.04, 1, 0.68);
+    torso.position.y = 0.34;
+    torso.rotation.y = Math.PI; // Faces +Z with exposed henley & leather jacket zippers
+    torso.castShadow = true;
+    torsoPiv.add(torso);
+
+    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.135, 0.068, 10), matJkt);
+    collar.position.set(0, 0.64, 0);
+    torsoPiv.add(collar);
+
+    const belt = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.064, 0.27), matBelt);
+    belt.position.set(0, 0.03, 0);
+    torsoPiv.add(belt);
+    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.072, 0.03), matBuckle);
+    buckle.position.set(0, 0.03, 0.14);
+    torsoPiv.add(buckle);
+
+    // Neck + Head + Lit Face + Tousled Dark-Brown Hair
+    const headPiv = new THREE.Group();
+    headPiv.position.set(0, 0.68, 0);
+    torsoPiv.add(headPiv);
+
+    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.10, 8), matSkin);
+    neck.position.y = 0.02;
+    headPiv.add(neck);
+
+    const head = new THREE.Mesh(
+      new THREE.BoxGeometry(0.29, 0.30, 0.29),
+      [matSkin, matSkin, matSkin, matSkin, matFace, matSkin]
+    );
+    head.position.y = 0.19;
+    head.castShadow = true;
+    headPiv.add(head);
+
+    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.33, 0.13, 0.34), matHair);
+    hairTop.position.set(0, 0.34, -0.01);
+    headPiv.add(hairTop);
+    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.25, 0.11), matHair);
+    hairBack.position.set(0, 0.21, -0.14);
+    headPiv.add(hairBack);
+    for (const sx of [-0.15, 0.15]) {
+      const sideHair = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.16, 0.14), matHair);
+      sideHair.position.set(sx, 0.25, -0.02);
+      headPiv.add(sideHair);
+    }
+
+    // Rounded Shoulder Caps + Articulated Arms (+X = Left, -X = Right per avatar_builder.js!)
+    const shoulderX = 0.32;
+    const shGeo = new THREE.SphereGeometry(0.092, 8, 6);
+    for (const sx of [-shoulderX + 0.01, shoulderX - 0.01]) {
+      const shCap = new THREE.Mesh(shGeo, matJkt);
+      shCap.position.set(sx, 0.56, 0);
+      shCap.castShadow = true;
+      torsoPiv.add(shCap);
+    }
+
+    const makeArm = (sx) => {
+      const arm = new THREE.Group();
+      arm.position.set(sx, 0.56, 0);
+      arm.rotation.order = "YXZ";
+      torsoPiv.add(arm);
+      const upper = new THREE.Mesh(new THREE.BoxGeometry(0.145, 0.28, 0.155), matJkt);
+      upper.position.y = -0.14;
+      upper.castShadow = true;
+      arm.add(upper);
+      const elbow = new THREE.Group();
+      elbow.position.y = -0.28;
+      arm.add(elbow);
+      const fore = new THREE.Mesh(new THREE.BoxGeometry(0.138, 0.28, 0.145), matJkt);
+      fore.position.y = -0.14;
+      fore.castShadow = true;
+      elbow.add(fore);
+      const hand = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.11, 0.13), matSkin);
+      hand.position.y = -0.30;
+      hand.castShadow = true;
+      elbow.add(hand);
+      return { arm, elbow };
     };
-    makeLimb(0.15, 0.56, 0.15, matJkt, -0.34, 1.38);
-    const armR = makeLimb(0.15, 0.56, 0.15, matJkt, 0.34, 1.38);
-    makeLimb(0.18, 0.76, 0.18, matJean, -0.14, 0.78);
-    makeLimb(0.18, 0.76, 0.18, matJean,  0.14, 0.78);
+    const _armL = makeArm( shoulderX);
+    const _armR = makeArm(-shoulderX);
+
+    // Articulated Legs with Knees & Desert Boots
+    const makeLeg = (lx) => {
+      const hip = new THREE.Group();
+      hip.position.set(lx, -0.02, 0);
+      pelvis.add(hip);
+      const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.175, 0.36, 0.195), matJean);
+      thigh.position.y = -0.18;
+      thigh.castShadow = true;
+      hip.add(thigh);
+      const knee = new THREE.Group();
+      knee.position.y = -0.36;
+      hip.add(knee);
+      const shin = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.36, 0.175), matJean);
+      shin.position.y = -0.18;
+      shin.castShadow = true;
+      knee.add(shin);
+      const boot = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.14, 0.265), matBoot);
+      boot.position.set(0, -0.34, 0.04);
+      boot.castShadow = true;
+      knee.add(boot);
+      return { hip, knee };
+    };
+    makeLeg( 0.135);
+    makeLeg(-0.135);
+
+    // Heavy Chrome Spanner Wrench in Right Hand (elbowR)!
+    const wrenchGrp = new THREE.Group();
+    const wShaft = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.035, 0.44), matWrench);
+    wShaft.position.set(0, 0, 0.16);
+    wrenchGrp.add(wShaft);
+    const wJawA = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.04, 0.10), matWrench);
+    wJawA.position.set(0, 0, 0.38);
+    wrenchGrp.add(wJawA);
+    wrenchGrp.position.set(0, -0.29, 0.04);
+    _armR.elbow.add(wrenchGrp);
+
+    // Classic slightly shorter & leaner Buttons silhouette (~1.70m -> 0.86x height, 0.88x width)
+    bodyGrp.scale.set(0.88, 0.86, 0.88);
 
     const tag = KK.VehicleBuilder.createNameSprite("BUTTONS", "#f4a261");
-    tag.position.set(0, 2.55, 0); root.add(tag);
+    tag.position.set(0, 2.06, 0);
+    root.add(tag);
 
     this.scene.add(root);
     this.buttons.mesh = root;
-    this.buttons.armR = armR;
+    this.buttons.armR = _armR.arm;
+    this.buttons.rig = {
+      pelvis,
+      torsoPiv,
+      headPiv,
+      armL: _armL.arm,
+      elbowL: _armL.elbow,
+      armR: _armR.arm,
+      elbowR: _armR.elbow
+    };
+  }
+
+  resolveVehicleCollision(vehicle, particles = null) {
+    if (!vehicle || !vehicle.pos || this.colliders.length === 0) return;
+    const vx = vehicle.pos.x;
+    const vz = vehicle.pos.z;
+    const vy = vehicle.pos.y;
+    const baseH = this.cfg._baseH || 0;
+    const rad = (vehicle.spec && vehicle.spec.isTracked) ? 2.15 : 1.75;
+
+    for (let i = 0; i < this.colliders.length; i++) {
+      const c = this.colliders[i];
+      if (!c.active) continue;
+      if (vy > baseH + c.height + 1.2) continue;
+
+      const closestX = Math.max(c.minX, Math.min(vx, c.maxX));
+      const closestZ = Math.max(c.minZ, Math.min(vz, c.maxZ));
+      const dx = vx - closestX;
+      const dz = vz - closestZ;
+      const distSq = dx * dx + dz * dz;
+      if (distSq >= rad * rad) continue;
+
+      let nx = 0, nz = 0, pen = 0;
+      if (distSq > 0.0001) {
+        const dist = Math.sqrt(distSq);
+        nx = dx / dist;
+        nz = dz / dist;
+        pen = rad - dist;
+      } else {
+        const dLeft = vx - c.minX, dRight = c.maxX - vx;
+        const dBack = vz - c.minZ, dFront = c.maxZ - vz;
+        const m = Math.min(dLeft, dRight, dBack, dFront);
+        if (m === dLeft)       { nx = -1; pen = dLeft + rad; }
+        else if (m === dRight) { nx =  1; pen = dRight + rad; }
+        else if (m === dBack)  { nz = -1; pen = dBack + rad; }
+        else                   { nz =  1; pen = dFront + rad; }
+      }
+
+      vehicle.pos.x += nx * pen;
+      vehicle.pos.z += nz * pen;
+
+      if (vehicle.vel) {
+        const vn = vehicle.vel.x * nx + vehicle.vel.z * nz;
+        if (vn < 0) {
+          const impactSpd = -vn;
+          vehicle.vel.x -= nx * vn * 1.28;
+          vehicle.vel.z -= nz * vn * 1.28;
+          vehicle.vel.x *= 0.82;
+          vehicle.vel.z *= 0.82;
+
+          if (impactSpd > 6.5 && this._hitCooldown <= 0) {
+            this._hitCooldown = 0.45;
+            if (vehicle.vState && vehicle.vState.health) {
+              const dmg = Math.min(18, (impactSpd - 5.5) * 0.9);
+              vehicle.vState.health.body = Math.max(5, vehicle.vState.health.body - dmg);
+            }
+            if (particles && particles.emitCrashBurst) {
+              particles.emitCrashBurst(closestX, vy + 0.9, closestZ, 0.75, "rock", "clear");
+            }
+          }
+        }
+      }
+    }
+  }
+
+  resolveFootCollision(pos, radius = 0.55) {
+    if (!pos || this.colliders.length === 0) return;
+    const baseH = this.cfg._baseH || 0;
+    for (let i = 0; i < this.colliders.length; i++) {
+      const c = this.colliders[i];
+      if (!c.active) continue;
+      if (pos.y > baseH + c.height + 0.5) continue;
+      const closestX = Math.max(c.minX, Math.min(pos.x, c.maxX));
+      const closestZ = Math.max(c.minZ, Math.min(pos.z, c.maxZ));
+      const dx = pos.x - closestX;
+      const dz = pos.z - closestZ;
+      const distSq = dx * dx + dz * dz;
+      if (distSq >= radius * radius) continue;
+      if (distSq > 0.0001) {
+        const dist = Math.sqrt(distSq);
+        const pen = radius - dist;
+        pos.x += (dx / dist) * pen;
+        pos.z += (dz / dist) * pen;
+      } else {
+        pos.z = c.maxZ + radius;
+      }
+    }
   }
 
   isNearButtons(gx, gz) {
@@ -264,12 +943,10 @@ KK.ButtonsMesa = class ButtonsMesa {
       ], () => {
         if (game.money < restoreCost) return;
         game.money -= restoreCost;
-        // Unload relic from trailer permanently!
         game.trailer.carriedCar = null;
         if (game.trailerRig) game.trailerRig.setCarriedCarVisual(null);
         if (game.milCamp) game.milCamp.setRelicVisible(false);
 
-        // Permanently unlock T-72B on THIS player's personal account ONLY!
         game.ownedVehicles.t72 = KK.createDefaultVehicleState("t72");
         game.audio.playCash();
         game.audio.playTankAutoloader();
@@ -369,7 +1046,6 @@ KK.ButtonsMesa = class ButtonsMesa {
       });
       return;
     }
-    // Already rearmed -> Resupply 14.5mm ammo!
     if ((vs.btrAmmo || 0) >= 120) {
       game.ui.toast('BUTTONS: "Your KPVT ammo drum is already topped off at 120 rounds! Go give Klaxon Stalker a headache!"');
       return;
@@ -387,15 +1063,57 @@ KK.ButtonsMesa = class ButtonsMesa {
   }
 
   update(dt, vehicle, particles, focusGx, focusGz) {
+    if (this._hitCooldown > 0) this._hitCooldown = Math.max(0, this._hitCooldown - dt);
+
     const px = (typeof focusGx === "number") ? focusGx : vehicle.pos.x;
     const pz = (typeof focusGz === "number") ? focusGz : vehicle.pos.z;
     const d = Math.hypot(this.buttons.gx - px, this.buttons.gz - pz);
+
+    // Resolve interior garage/prop AABB collisions when inside the mesa compound
+    if (d < 85) {
+      this.resolveVehicleCollision(vehicle, particles);
+    }
+
     this.buttons.gy = this.world.getTerrainInfo(this.buttons.gx, this.buttons.gz, false).height;
     this.world.toLocal(this.buttons.gx, this.buttons.gy, this.buttons.gz, this.buttons.mesh.position);
     this.buttons.mesh.visible = d < 420;
+
     if (this.buttons.mesh.visible) {
+      const nowS = performance.now() * 0.001;
+
+      // Animate Mesa Environmental Life (Radar Dish, Windsock, Crane Hook, Bent Wreck Wheel & Strobe)
+      if (this.radarDish) this.radarDish.rotation.y += dt * 1.15;
+      if (this.windsock) {
+        this.windsock.rotation.y = 0.4 + Math.sin(nowS * 1.4) * 0.18;
+        this.windsock.rotation.z = Math.sin(nowS * 4.5) * 0.12 - 0.14;
+      }
+      if (this.craneHoistHook) {
+        this.craneHoistHook.rotation.z = Math.sin(nowS * 1.7) * 0.08;
+        this.craneHoistHook.rotation.x = Math.cos(nowS * 1.3) * 0.05;
+      }
+      if (this.wreckSpinWheel) {
+        this.wreckSpinWheel.rotation.x += dt * 1.2; // Still slowly spinning upside-down!
+      }
+      const strobeOn = Math.sin(nowS * 6.5) > 0.25;
+      for (let i = 0; i < this.strobeMeshes.length; i++) {
+        this.strobeMeshes[i].visible = strobeOn;
+      }
+
+      // Articulated Buttons NPC Idle & Enthusiastic Wrench Wave
       this.buttons.mesh.rotation.y = Math.atan2(px - this.buttons.gx, pz - this.buttons.gz);
-      this.buttons.armR.rotation.x = -1.4 + Math.sin(performance.now() * 0.004) * 0.30;
+      if (this.buttons.rig) {
+        const rig = this.buttons.rig;
+        const breath = Math.sin(nowS * 2.5);
+        rig.pelvis.position.y = 0.78 + breath * 0.008;
+        rig.torsoPiv.rotation.set(0.015 + breath * 0.012, Math.sin(nowS * 0.9) * 0.03, 0);
+        rig.headPiv.rotation.set(breath * 0.012, Math.sin(nowS * 0.65) * 0.05, 0);
+        rig.armL.rotation.set(breath * 0.035, 0, -0.09);
+        rig.elbowL.rotation.x = -0.18;
+        rig.armR.rotation.set(-1.28 + Math.sin(nowS * 4.2) * 0.26, 0.14, 0.14);
+        rig.elbowR.rotation.x = -0.58 + Math.cos(nowS * 4.2) * 0.24;
+      }
+
+      // Smoke rising from Buttons' upside-down supercar wreck
       this.smokeTimer -= dt;
       if (this.smokeTimer <= 0 && particles && d < 240) {
         this.smokeTimer = 0.25;

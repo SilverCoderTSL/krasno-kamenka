@@ -399,7 +399,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
 
         // Recessed tilted floor strictly below the closed hood contour (zero permanent poke-through!)
         const bayFloor = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.024, 0.36), matJetBlack);
-        bayFloor.position.set(bayCenterX, nsxHoodY(bayCenterX, 1.77) - 0.115, 1.77);
+        bayFloor.position.set(bayCenterX, nsxHoodY(bayCenterX, 1.77) - 0.165, 1.77);
         bayFloor.rotation.x = 0.24;
         chassis.add(bayFloor);
 
@@ -434,7 +434,7 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           const u = li / 4;
           const lz = u * 0.34;
           const pL = lidRings[li][0], pR = lidRings[li][4];
-          const botY = -0.225 - 0.060 * u;
+          const botY = -0.148 - 0.048 * u;
           leftSideRings.push([[pL[0], pL[1] - 0.004, lz], [pL[0], botY, lz]]);
           rightSideRings.push([[pR[0], pR[1] - 0.004, lz], [pR[0], botY, lz]]);
           bellyRings.push([
@@ -444,12 +444,12 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         }
         // Close the rear face of the pod at lz = 0 so nothing peeks through from behind the hinge
         rearPodRings.push([
-          [lidRings[0][0][0], lidRings[0][0][1], 0.002],
-          [lidRings[0][4][0], lidRings[0][4][1], 0.002]
+          [lidRings[0][0][0], lidRings[0][0][1] - 0.008, 0.008],
+          [lidRings[0][4][0], lidRings[0][4][1] - 0.008, 0.008]
         ]);
         rearPodRings.push([
-          [lidRings[0][0][0], -0.225, 0.002],
-          [lidRings[0][4][0], -0.225, 0.002]
+          [lidRings[0][0][0], -0.148, 0.008],
+          [lidRings[0][4][0], -0.148, 0.008]
         ]);
         popPivot.add(this._buildSmoothLoft(leftSideRings, matShroudBlk, false, 1.0, false));
         popPivot.add(this._buildSmoothLoft(rightSideRings, matShroudBlk, true, 1.0, false));
@@ -594,6 +594,46 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
 
         const cowl = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.038, 0.13), matJetBlack);
         cowl.position.set(0, 0.732, 0.75); chassis.add(cowl);
+
+        // GPU-Light Procedural Windshield Sunstrip Banner ("HOKURA // AXL-R  DEV")
+        const banCv = document.createElement("canvas");
+        banCv.width = 512; banCv.height = 64;
+        const bctx = banCv.getContext("2d");
+        bctx.fillStyle = "#0a0d12"; bctx.fillRect(0, 0, 512, 64);
+        bctx.fillStyle = "#d91822"; bctx.fillRect(0, 56, 512, 8);
+        bctx.fillStyle = "#f2f5f8"; bctx.font = "900 28px monospace"; bctx.textAlign = "center"; bctx.textBaseline = "middle";
+        bctx.fillText("HOKURA // AXL-R", 218, 30);
+        bctx.fillStyle = "#d91822"; bctx.fillRect(368, 14, 96, 32);
+        bctx.fillStyle = "#ffffff"; bctx.font = "900 20px monospace";
+        bctx.fillText("DEV", 416, 31);
+        const matBanner = new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(banCv), side: THREE.DoubleSide });
+        const banGeo = new THREE.BufferGeometry();
+        const bPos = [], bUv = [], bIdx = [];
+        const bSegs = 12;
+        const vBotB = 0.82, vTopB = 0.985;
+        for (let r = 0; r <= 1; r++) {
+          const v = r === 0 ? vBotB : vTopB;
+          const zBase = 0.75 + (0.18 - 0.75) * v;
+          const yBase = 0.730 + (1.078 - 0.730) * Math.pow(v, 0.90);
+          const halfW = (0.735 + (0.585 - 0.735) * v) - 0.012;
+          const bowZ  = 0.088 * (1 - 0.22 * v);
+          for (let j = 0; j <= bSegs; j++) {
+            const u = j / bSegs;
+            // Looking from front (+Z toward -Z), left-to-right is +X to -X
+            const tx = 1 - 2 * u;
+            bPos.push(tx * halfW, yBase + 0.024 * (1 - tx * tx) + 0.004, zBase + bowZ * (1 - tx * tx) + 0.004);
+            bUv.push(u, r);
+          }
+        }
+        for (let j = 0; j < bSegs; j++) {
+          const a = j, b = j + 1, c = bSegs + 1 + j, d = bSegs + 2 + j;
+          bIdx.push(a, b, d, a, d, c);
+        }
+        banGeo.setAttribute("position", new THREE.Float32BufferAttribute(bPos, 3));
+        banGeo.setAttribute("uv", new THREE.Float32BufferAttribute(bUv, 2));
+        banGeo.setIndex(bIdx);
+        banGeo.computeVertexNormals();
+        chassis.add(new THREE.Mesh(banGeo, matBanner));
       }
 
       // 5B. Smoothly Arched Glossy Piano-Black F-16 Roof (z = +0.18..-0.54) + Solid Dark Headliner!
@@ -800,7 +840,9 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         vctx.fillStyle = "#1a1e24"; vctx.fillRect(0, 0, 256, 96);
         vctx.fillStyle = "#b8c2cc"; vctx.fillRect(10, 14, 236, 68);
         vctx.fillStyle = "#16191e"; vctx.font = "900 32px monospace"; vctx.textAlign = "center"; vctx.textBaseline = "middle";
-        vctx.fillText("DOHC VTEC", 128, 48);
+        vctx.fillStyle = "#c81822"; vctx.fillRect(10, 14, 236, 14);
+        vctx.fillStyle = "#16191e"; vctx.font = "900 26px monospace";
+        vctx.fillText("HOKURA AXL-R", 128, 52);
         const matVtecPlate = new THREE.MeshStandardMaterial({ map: new THREE.CanvasTexture(vtecCv), roughness: 0.32, metalness: 0.65 });
 
         const engGrp = new THREE.Group();
@@ -893,25 +935,35 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
           browRings.push([[xW, 0.692, zCurve], [xW, 0.714, zCurve]]);
         }
         chassis.add(this._buildSmoothLoft(browRings, matJetBlack, true, 1.0, false));
-        const rearH = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.058, 0.018), matChrome);
-        rearH.position.set(0, 0.635, -2.222);
-        chassis.add(rearH);
+        // Backlit-style "H O K U R A" center tailbar script (single quad, zero GPU cost!)
+        const rsCv = document.createElement("canvas");
+        rsCv.width = 256; rsCv.height = 48;
+        const rctx = rsCv.getContext("2d");
+        rctx.fillStyle = "#2b060a"; rctx.fillRect(0, 0, 256, 48);
+        rctx.fillStyle = "#f2d6d8"; rctx.font = "800 20px monospace"; rctx.textAlign = "center"; rctx.textBaseline = "middle";
+        rctx.fillText("H O K U R A", 128, 24);
+        const rearBrand = new THREE.Mesh(new THREE.PlaneGeometry(0.26, 0.048), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(rsCv) }));
+        rearBrand.rotation.y = Math.PI;
+        rearBrand.position.set(0, 0.635, -2.226);
+        chassis.add(rearBrand);
 
         // 6B. SMOOTH ROUNDED NA1 REAR BUMPER STEP + RECESSED PLATE POCKET + BLACK LOWER VALANCE!
         //     Outer width (0.738m) & bottom height (0.180m) sealed flush with swept flank rear edge!
         const rearBumperRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
-          const xW = tx * 0.778;
+          const xTop = tx * 0.775;
+          const xMid = tx * 0.760;
+          const xBot = tx * 0.718; // Tucks smoothly to match lower flank tuck (zero side-of-rear gap!)
           const zTop = -2.205 + 0.055 * (tx * tx);
           const yTop = 0.565 + 0.010 * (1 - tx * tx);
           rearBumperRings.push([
-            [xW, 0.180, zTop + 0.055],
-            [xW, 0.255, zTop + 0.030],
-            [xW, 0.340, zTop - 0.032],
-            [xW, 0.475, zTop - 0.048],
-            [xW, 0.538, zTop - 0.038],
-            [xW, yTop,  zTop - 0.008]
+            [xBot, 0.168, zTop + 0.085],
+            [xBot, 0.245, zTop + 0.032],
+            [xMid, 0.340, zTop - 0.032],
+            [xMid, 0.475, zTop - 0.048],
+            [xTop, 0.538, zTop - 0.038],
+            [xTop, yTop,  zTop - 0.008]
           ]);
         }
         chassis.add(this._buildSmoothLoft(rearBumperRings, matPaint, true, 1.0, true));
@@ -919,13 +971,19 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const plateBox = new THREE.Mesh(new THREE.BoxGeometry(0.58, 0.175, 0.055), matJetBlack);
         plateBox.position.set(0, 0.355, -2.185);
         chassis.add(plateBox);
-        const lowerVal = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.115, 0.12), matMatteBlk);
-        lowerVal.position.set(0, 0.215, -2.14);
+        // Tasteful Sharp Rear Aero: Widened Valance + 4-Fin Under-Diffuser + Subtle Corner Spats
+        const lowerVal = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.125, 0.18), matMatteBlk);
+        lowerVal.position.set(0, 0.210, -2.135);
         chassis.add(lowerVal);
-        for (const ry of [0.185, 0.220, 0.255]) {
-          const hRib = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.014, 0.03), matJetBlack);
-          hRib.position.set(0, ry, -2.205);
-          chassis.add(hRib);
+        for (const fx of [-0.36, -0.14, 0.14, 0.36]) {
+          const dFin = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.105, 0.24), matJetBlack);
+          dFin.position.set(fx, 0.188, -2.145);
+          chassis.add(dFin);
+        }
+        for (const sx of [-1, 1]) {
+          const spat = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.085, 0.22), matMatteBlk);
+          spat.position.set(sx * 0.722, 0.185, -2.06);
+          chassis.add(spat);
         }
 
         // 6C. INTEGRATED FLUSH BODY-COLORED WRAP-AROUND HOOP WING + EMBEDDED LED 3RD BRAKE LIGHT!
@@ -957,6 +1015,22 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
         const thirdBrake = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.018, 0.022), matTaillightL);
         thirdBrake.position.set(0, 0.858, -2.232);
         chassis.add(thirdBrake);
+        // Curved carbon-black Gurney wickerbill hugging exact wing trailing edge
+        const gurneyRings = [];
+        for (let j = 0; j <= nRX; j++) {
+          const tx = -0.86 + (1.72 * j) / nRX;
+          const xW = tx * 0.775;
+          const zW = -2.135 + 0.060 * (tx * tx) - 0.095;
+          const sideDrop = 0.075 * Math.pow(Math.abs(tx), 3.6);
+          const yW = 0.855 + 0.016 * (1 - tx * tx) - sideDrop + 0.018;
+          gurneyRings.push([
+            [xW, yW,         zW + 0.016],
+            [xW, yW + 0.018, zW + 0.002],
+            [xW, yW + 0.018, zW - 0.010],
+            [xW, yW,         zW - 0.006]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(gurneyRings, matJetBlack, false, 1.0, true));
       }
 
       // ----------------------------------------------------------------------

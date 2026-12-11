@@ -4,11 +4,19 @@
 window.KK = window.KK || {};
 
 Object.assign(KK.AudioEngine.prototype, {
+  // Safe random buffer start offset (uses shared _noiseOffset if loaded from audio_engines.js)
+  _aviNoiseOffset(dur = 0.25) {
+    if (typeof this._noiseOffset === "function") return this._noiseOffset(dur);
+    if (!this.noiseBuf || !this.noiseBuf.duration) return 0;
+    const maxOff = Math.max(0, this.noiseBuf.duration - Math.max(0.05, dur) - 0.02);
+    return maxOff > 0 ? Math.random() * maxOff : 0;
+  },
+
   // ==========================================================================
-  // v19.0 AVIATION AUDIO ENGINE:
-  // Ã¢â‚¬Â¢ Comfortable muffled cabin prop/turbine hum for the pilot (NEVER ear-splitting!)
-  // Ã¢â‚¬Â¢ THUNDEROUS external Doppler-shifted jet/afterburner flyover roar for bystanders!
-  // Ã¢â‚¬Â¢ Gear hydraulics, flare pop, stall beep, aircraft cannon & achievement fanfare!
+  // v19.1 AVIATION AUDIO ENGINE:
+  // • Comfortable muffled cabin prop/turbine hum for the pilot (NEVER ear-splitting!)
+  // • THUNDEROUS external Doppler-shifted jet/afterburner flyover roar for bystanders!
+  // • Per-class jet character (Heavy Turbofan vs. Twin/Single Fighter) + crisp cockpit avionics!
   // ==========================================================================
   _ensurePlaneNodes() {
     if (this._planeNodes || !this.started) return;
@@ -28,13 +36,13 @@ Object.assign(KK.AudioEngine.prototype, {
     planeLP.Q.value = 0.55;
     planeBus.connect(planeNotch);
     planeNotch.connect(planeLP);
-    planeLP.connect(this.compressor);
+    planeLP.connect(this.compressor || this.master);
 
     // Gentle symmetric warm-saturation curves (smooth analog thickness, ZERO harsh square-wave scraping!)
     const satCurve = new Float32Array(256);
     const satNorm = Math.tanh(1.45);
     for (let i = 0; i < 256; i++) {
-      const x = (i * 2) / 256 - 1;
+      const x = (i * 2) / 255 - 1;
       satCurve[i] = Math.tanh(x * 1.45) / satNorm;
     }
     const abCurve = new Float32Array(512);
@@ -62,7 +70,7 @@ Object.assign(KK.AudioEngine.prototype, {
     propSat.connect(propFlt); propFlt.connect(propChop); propChop.connect(propGain); propGain.connect(planeBus);
     propOsc.start(); propHarm.start(); propSub.start(); bpfLfo.start();
 
-    // Dedicated 4-second Turbulent Brown-Noise Jet Exhaust Buffer (Smooth deep airflow, ZERO spiky grit!)
+    // Dedicated 4-second Seamless Turbulent Brown-Noise Jet Exhaust Buffer (Click-free wrap crossfade!)
     const sr = ctx.sampleRate || 44100;
     const jLen = sr * 4;
     const jetRumbleBuf = ctx.createBuffer(1, jLen, sr);
@@ -77,6 +85,13 @@ Object.assign(KK.AudioEngine.prototype, {
       const churn = 0.78 + 0.12 * Math.sin(ph * 14) + 0.08 * Math.sin(ph * 29 + 1.3) + 0.05 * Math.sin(ph * 47 + 2.6);
       jData[i] = Math.max(-1, Math.min(1, (brown * 3.4 + brown2 * 0.95) * churn));
     }
+    // 50ms wrap-around crossfade so looping never clicks at the 4-second seam
+    const xfade = Math.min(2205, Math.floor(jLen * 0.05));
+    for (let i = 0; i < xfade; i++) {
+      const a = i / xfade;
+      const tailIdx = jLen - xfade + i;
+      jData[tailIdx] = jData[tailIdx] * (1 - a) + jData[i] * a;
+    }
 
     // 2. JET EXHAUST DEEP SUB-BASS RUMBLE (Clean, chest-filling 35–155 Hz jet thunder!)
     const jetSubNoise = ctx.createBufferSource(); jetSubNoise.buffer = jetRumbleBuf; jetSubNoise.loop = true;
@@ -88,7 +103,7 @@ Object.assign(KK.AudioEngine.prototype, {
     jetSubNoise.connect(jetSubFlt); jetSubFlt.connect(jetSubDrive); jetSubDrive.connect(jetSubShelf); jetSubShelf.connect(jetSubSat); jetSubSat.connect(jetSubGain); jetSubGain.connect(planeBus);
     jetSubNoise.start();
 
-    // 2B. ULTRA-DEEP TURBINE CORE SUB-HARMONIC PRESSURE (26–62 Hz felt rumble, pure smooth sine/triangle!)
+    // 2B. ULTRA-DEEP TURBINE CORE SUB-HARMONIC PRESSURE (26–62 Hz felt rumble, pure smooth sine!)
     const jetCoreOsc  = ctx.createOscillator(); jetCoreOsc.type = "sine"; jetCoreOsc.frequency.value = 38;
     const jetCoreSub  = ctx.createOscillator(); jetCoreSub.type = "sine"; jetCoreSub.frequency.value = 26;
     const jetCoreLP   = ctx.createBiquadFilter(); jetCoreLP.type = "lowpass"; jetCoreLP.frequency.value = 95; jetCoreLP.Q.value = 0.7;
@@ -199,7 +214,8 @@ Object.assign(KK.AudioEngine.prototype, {
       const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.setValueAtTime(480, t); flt.frequency.exponentialRampToValueAtTime(125, t + 0.45); flt.Q.value = 0.7;
       const ng = this.ctx.createGain();
       ng.gain.setValueAtTime(0.01, t); ng.gain.linearRampToValueAtTime(0.40 * att, t + 0.025); ng.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
-      src.connect(flt); flt.connect(ng); ng.connect(dst); src.start(t); src.stop(t + 0.50);
+      src.connect(flt); flt.connect(ng); ng.connect(dst);
+      src.start(t, this._aviNoiseOffset(0.50), 0.50);
     }
   },
 
@@ -213,7 +229,12 @@ Object.assign(KK.AudioEngine.prototype, {
     // Track flight state so car cooling fan/ticks stay muted while flying!
     this.inPlane = !!plane;
 
+    // Always keep planeBus volume synced even when on foot (so external flyovers work after unmute/volume change)
+    const busVol = this.muted ? 0 : this.volume * (this.engineVol !== undefined ? this.engineVol : 0.85) * 1.05;
+    n.planeBus.gain.setTargetAtTime(busVol, t, 0.05);
+
     if (!plane || this.muted) {
+      n.planeLP.frequency.setTargetAtTime(4600, t, 0.08);
       n.propGain.gain.setTargetAtTime(0, t, 0.12);
       if (n.heliGain) n.heliGain.gain.setTargetAtTime(0, t, 0.12);
       n.jetSubGain.gain.setTargetAtTime(0, t, 0.12);
@@ -223,6 +244,7 @@ Object.assign(KK.AudioEngine.prototype, {
       n.abGain.gain.setTargetAtTime(0, t, 0.12);
       n.windGain.gain.setTargetAtTime(0, t, 0.12);
       this._planeWasAB = false;
+      if (!plane) this._planeSpool = 0.15;
       return;
     }
 
@@ -234,9 +256,6 @@ Object.assign(KK.AudioEngine.prototype, {
     const cabinAtten = isCockpit ? 0.58 : 1.0;
     const cutoffMult = isCockpit ? 0.55 : 1.0;
 
-    // Keep planeBus synced to master/engine volume & warm cockpit lowpass
-    const busVol = this.muted ? 0 : this.volume * (this.engineVol !== undefined ? this.engineVol : 0.85) * 1.05;
-    n.planeBus.gain.setTargetAtTime(busVol, t, 0.05);
     n.planeLP.frequency.setTargetAtTime(isCockpit ? 2400 : 4600, t, 0.08);
 
     // Realistic turbine / prop spool inertia
@@ -300,87 +319,93 @@ Object.assign(KK.AudioEngine.prototype, {
       this._planeWasAB = false;
     } else if (sp.engineType !== "afterburner") {
       // STANDARD JETS & HEAVY CARGO TRANSPORTS (Il-76, An-225, civil jets):
-      // Silky, smooth turbofan airflow + warm low-end hum — ZERO metallic clipping or crackle!
+      // Differentiated by aircraft mass/engine count: Heavy high-bypass turbofans get deeper core + N1 fan groan!
       if (n.heliGain) n.heliGain.gain.setTargetAtTime(0.0, t, 0.08);
       n.propGain.gain.setTargetAtTime(0.0, t, 0.08);
       n.abGain.gain.setTargetAtTime(0.0, t, 0.10);
       this._planeWasAB = false;
 
-      if (n.jetSubDrive) n.jetSubDrive.gain.setTargetAtTime(1.65, t, 0.10);
-      if (n.jetSubShelf) n.jetSubShelf.gain.setTargetAtTime(6.0, t, 0.10);
-      n.jetSubFlt.frequency.setTargetAtTime((78 + spN * 76) * (isCockpit ? 0.85 : 1.0), t, 0.08);
-      n.jetSubGain.gain.setTargetAtTime((0.32 + spN * 0.48) * cabinAtten, t, 0.08);
+      const spTag = String((sp.id || "") + " " + (sp.name || "")).toLowerCase();
+      const isHeavyCargo = !!(sp.isHeavy || (sp.engines && sp.engines >= 4) || /an225|an-225|il76|il-76|c17|c-17|b52|b-52|cargo|heavy|airliner/i.test(spTag));
+
+      if (n.jetSubDrive) n.jetSubDrive.gain.setTargetAtTime(isHeavyCargo ? 1.95 : 1.60, t, 0.10);
+      if (n.jetSubShelf) n.jetSubShelf.gain.setTargetAtTime(isHeavyCargo ? 7.8 : 5.8, t, 0.10);
+      n.jetSubFlt.frequency.setTargetAtTime(((isHeavyCargo ? 68 : 82) + spN * (isHeavyCargo ? 72 : 78)) * (isCockpit ? 0.85 : 1.0), t, 0.08);
+      n.jetSubGain.gain.setTargetAtTime(((isHeavyCargo ? 0.38 : 0.30) + spN * (isHeavyCargo ? 0.54 : 0.46)) * cabinAtten, t, 0.08);
 
       if (n.jetCoreOsc && n.jetCoreSub && n.jetCoreGain) {
-        const coreF = 32 + spN * 20;
+        const coreF = (isHeavyCargo ? 26 : 34) + spN * (isHeavyCargo ? 18 : 22);
         n.jetCoreOsc.frequency.setTargetAtTime(coreF, t, 0.09);
         n.jetCoreSub.frequency.setTargetAtTime(coreF * 0.65, t, 0.09);
-        n.jetCoreLP.frequency.setTargetAtTime((75 + spN * 50) * (isCockpit ? 0.85 : 1.0), t, 0.09);
-        n.jetCoreGain.gain.setTargetAtTime((0.14 + spN * 0.22) * cabinAtten, t, 0.09);
+        n.jetCoreLP.frequency.setTargetAtTime(((isHeavyCargo ? 68 : 78) + spN * 50) * (isCockpit ? 0.85 : 1.0), t, 0.09);
+        n.jetCoreGain.gain.setTargetAtTime(((isHeavyCargo ? 0.20 : 0.13) + spN * (isHeavyCargo ? 0.28 : 0.20)) * cabinAtten, t, 0.09);
       }
 
-      if (n.jetDrive) n.jetDrive.gain.setTargetAtTime(1.15, t, 0.10);
-      n.jetFlt.frequency.setTargetAtTime((175 + spN * 210 + spdNorm * 75) * cutoffMult, t, 0.08);
+      if (n.jetDrive) n.jetDrive.gain.setTargetAtTime(isHeavyCargo ? 1.28 : 1.12, t, 0.10);
+      n.jetFlt.frequency.setTargetAtTime(((isHeavyCargo ? 155 : 185) + spN * 210 + spdNorm * 75) * cutoffMult, t, 0.08);
       n.jetGain.gain.setTargetAtTime((0.18 + spN * 0.34) * cabinAtten, t, 0.08);
-      if (n.jetChurnLfo) n.jetChurnLfo.frequency.setTargetAtTime(3.8 + spN * 3.5, t, 0.12);
+      if (n.jetChurnLfo) n.jetChurnLfo.frequency.setTargetAtTime((isHeavyCargo ? 3.1 : 4.0) + spN * 3.4, t, 0.12);
 
-      // Clean, gentle turbofan hum (warm & smooth, never piercing)
-      const whineFreq = 680 + spN * 720;
+      // High-bypass N1 fan hum (deeper & slightly fuller on heavy transports, cleaner/higher on light jets)
+      const whineFreq = isHeavyCargo ? (460 + spN * 480) : (720 + spN * 760);
       n.turbOsc.frequency.setTargetAtTime(whineFreq, t, 0.10);
-      n.turbOsc2.frequency.setTargetAtTime(whineFreq * 1.5, t, 0.10);
+      n.turbOsc2.frequency.setTargetAtTime(whineFreq * (isHeavyCargo ? 1.33 : 1.5), t, 0.10);
       n.turbFlt.frequency.setTargetAtTime(whineFreq, t, 0.10);
-      const whineEnv = (0.014 + spN * 0.012) * Math.max(0.25, 1.0 - spdNorm * 0.55) * (isCockpit ? 0.55 : 0.85);
+      const whineEnv = ((isHeavyCargo ? 0.022 : 0.014) + spN * (isHeavyCargo ? 0.018 : 0.012)) * Math.max(0.28, 1.0 - spdNorm * 0.50) * (isCockpit ? 0.58 : 0.85);
       n.turbGain.gain.setTargetAtTime(whineEnv, t, 0.10);
 
       n.windFlt.frequency.setTargetAtTime((240 + spdNorm * 280) * cutoffMult, t, 0.10);
       n.windGain.gain.setTargetAtTime((0.02 + spdNorm * 0.08) * cabinAtten, t, 0.10);
     } else {
-      // FIGHTER JETS (Afterburner): Deep, chest-filling jet rumble + rich warm afterburner thunder!
+      // FIGHTER JETS (Afterburner): Deep, chest-filling jet rumble + ripping warm afterburner thunder!
       if (n.heliGain) n.heliGain.gain.setTargetAtTime(0.0, t, 0.08);
       const isAB = (thr > 0.86);
       if (isAB && !this._planeWasAB) this._playAfterburnerIgnite(isCockpit);
       this._planeWasAB = isAB;
+
+      const spTag = String((sp.id || "") + " " + (sp.name || "")).toLowerCase();
+      const isTwin = !!(sp.engines === 2 || /su27|su-27|su30|su33|su35|su57|mig29|mig-29|mig31|f14|f-14|f15|f-15|f18|f-18|f22|f-22|typhoon|rafale/i.test(spTag));
 
       // COMPLETELY MUTE prop oscillators on jets
       n.propGain.gain.setTargetAtTime(0.0, t, 0.08);
 
       // 1. Deep Jet Sub-Rumble (Clean chest-shaking thrust thunder, zero metallic brickwalling!)
       if (n.jetSubDrive) n.jetSubDrive.gain.setTargetAtTime(isAB ? 2.85 : 2.35, t, 0.08);
-      if (n.jetSubShelf) n.jetSubShelf.gain.setTargetAtTime(isAB ? 10.5 : 8.5, t, 0.08);
-      n.jetSubFlt.frequency.setTargetAtTime((86 + spN * 88 + (isAB ? 58 : 0)) * (isCockpit ? 0.85 : 1.0), t, 0.07);
-      n.jetSubGain.gain.setTargetAtTime((0.46 + spN * 0.72 + (isAB ? 0.42 : 0)) * cabinAtten, t, 0.07);
+      if (n.jetSubShelf) n.jetSubShelf.gain.setTargetAtTime(isAB ? (isTwin ? 11.2 : 10.2) : 8.5, t, 0.08);
+      n.jetSubFlt.frequency.setTargetAtTime((86 + spN * 88 + (isAB ? 62 : 0)) * (isCockpit ? 0.85 : 1.0), t, 0.07);
+      n.jetSubGain.gain.setTargetAtTime((0.46 + spN * 0.72 + (isAB ? 0.44 : 0)) * (isTwin ? 1.06 : 0.98) * cabinAtten, t, 0.07);
 
-      // 1B. Deep Turbine Core Sub-Harmonic Pressure (pure felt sub-bass!)
+      // 1B. Deep Turbine Core Sub-Harmonic Pressure (twin-engine slightly deeper & fuller than single-engine)
       if (n.jetCoreOsc && n.jetCoreSub && n.jetCoreGain) {
-        const coreF = 34 + spN * 26 + (isAB ? 9 : 0);
+        const coreF = (isTwin ? 32 : 37) + spN * 26 + (isAB ? 9 : 0);
         n.jetCoreOsc.frequency.setTargetAtTime(coreF, t, 0.08);
-        n.jetCoreSub.frequency.setTargetAtTime(coreF * 0.65, t, 0.08);
+        n.jetCoreSub.frequency.setTargetAtTime(coreF * (isTwin ? 0.62 : 0.68), t, 0.08);
         n.jetCoreLP.frequency.setTargetAtTime((82 + spN * 62 + (isAB ? 42 : 0)) * (isCockpit ? 0.85 : 1.0), t, 0.08);
         n.jetCoreGain.gain.setTargetAtTime((0.24 + spN * 0.34 + (isAB ? 0.24 : 0)) * cabinAtten, t, 0.08);
       }
 
       // 2. Turbulent Jet-Pipe Cavity Roar (Warm rippling exhaust roar!)
       if (n.jetDrive) n.jetDrive.gain.setTargetAtTime(isAB ? 1.85 : 1.50, t, 0.08);
-      n.jetFlt.frequency.setTargetAtTime((150 + spN * 220 + spdNorm * 75 + (isAB ? 130 : 0)) * cutoffMult, t, 0.07);
+      n.jetFlt.frequency.setTargetAtTime((155 + spN * 235 + spdNorm * 85 + (isAB ? 150 : 0)) * cutoffMult, t, 0.07);
       n.jetGain.gain.setTargetAtTime((0.22 + spN * 0.38 + (isAB ? 0.26 : 0)) * cabinAtten, t, 0.07);
       if (n.jetChurnLfo) {
-        n.jetChurnLfo.frequency.setTargetAtTime(4.8 + spN * 5.5 + (isAB ? 3.5 : 0), t, 0.1);
+        n.jetChurnLfo.frequency.setTargetAtTime((isTwin ? 4.4 : 5.2) + spN * 5.5 + (isAB ? 3.5 : 0), t, 0.1);
       }
 
-      // 3. Subtle Compressor Spool Whisper (Low idle only, vanishes under thrust!)
-      const whineFreq = 1050 + spN * 1150;
+      // 3. Subtle Compressor Spool Whisper (Low idle & spool-up, vanishes under full thrust!)
+      const whineFreq = (isTwin ? 980 : 1140) + spN * 1180;
       n.turbOsc.frequency.setTargetAtTime(whineFreq, t, 0.09);
       n.turbOsc2.frequency.setTargetAtTime(whineFreq * 1.995, t, 0.09);
       n.turbFlt.frequency.setTargetAtTime(Math.min(3200, whineFreq * 1.05), t, 0.09);
       const lowIdleMask = Math.max(0.06, 1.0 - spN * 0.78) * Math.max(0.12, 1.0 - spdNorm * 0.78);
-      const whineEnv = (0.012 + spN * 0.006) * lowIdleMask * (isAB ? 0.10 : 1.0) * (isCockpit ? 0.55 : 0.85);
+      const whineEnv = (0.014 + spN * 0.008) * lowIdleMask * (isAB ? 0.10 : 1.0) * (isCockpit ? 0.55 : 0.85);
       n.turbGain.gain.setTargetAtTime(whineEnv, t, 0.10);
 
-      // 4. Deep Smooth Afterburner Thunder Roar (Turbulent brown roar — zero metallic crackle!)
+      // 4. Deep Ripping Afterburner Thunder Roar (Wider shock-cell presence, zero metallic crackle!)
       const highThrust = Math.max(0, (spN - 0.65) / 0.35);
-      n.abFlt.frequency.setTargetAtTime((360 + spN * 260 + spdNorm * 180 + (isAB ? 220 : 0)) * cutoffMult, t, 0.07);
+      n.abFlt.frequency.setTargetAtTime((420 + spN * 340 + spdNorm * 220 + (isAB ? 340 : 0)) * cutoffMult, t, 0.07);
       const abLvl = isAB
-        ? (isCockpit ? 0.42 : 0.68)
+        ? (isCockpit ? 0.44 : 0.72)
         : (highThrust * highThrust * (isCockpit ? 0.12 : 0.20));
       n.abGain.gain.setTargetAtTime(abLvl, t, isAB ? 0.06 : 0.12);
 
@@ -396,8 +421,15 @@ Object.assign(KK.AudioEngine.prototype, {
     if (!this.started) return;
     this._ensurePlaneNodes();
     const n = this._planeNodes;
-    if (!n || this.muted || !planesList || planesList.length === 0) {
-      if (n) n.flyGain.gain.setTargetAtTime(0, this.ctx.currentTime, 0.15);
+    const t = this.ctx.currentTime;
+    if (!n) return;
+
+    // Keep planeBus gain synced even when player is on foot
+    const busVol = this.muted ? 0 : this.volume * (this.engineVol !== undefined ? this.engineVol : 0.85) * 1.05;
+    n.planeBus.gain.setTargetAtTime(busVol, t, 0.05);
+
+    if (this.muted || !planesList || planesList.length === 0) {
+      n.flyGain.gain.setTargetAtTime(0, t, 0.15);
       return;
     }
 
@@ -412,12 +444,12 @@ Object.assign(KK.AudioEngine.prototype, {
       const dist = Math.hypot(dx, dy, dz);
       if (dist > maxHearDist) continue;
       const spd = Math.hypot(p.vx || 0, p.vy || 0, p.vz || 0);
-      const isJet = p.engineType !== "prop";
-      const score = (1.0 - dist / maxHearDist) * (isJet ? 1.7 : 1.0) * (0.4 + Math.min(1.5, spd / 120));
-      if (score > bestScore) { bestScore = score; best = { p, dx, dy, dz, dist, spd, isJet }; }
+      const isHeli = !!(p.isHelicopter || (p.spec && p.spec.isHelicopter));
+      const isJet = !isHeli && p.engineType !== "prop";
+      const score = (1.0 - dist / maxHearDist) * (isJet ? 1.7 : (isHeli ? 1.15 : 1.0)) * (0.4 + Math.min(1.5, spd / 120));
+      if (score > bestScore) { bestScore = score; best = { p, dx, dy, dz, dist, spd, isJet, isHeli }; }
     }
 
-    const t = this.ctx.currentTime;
     if (!best) {
       n.flyGain.gain.setTargetAtTime(0, t, 0.15);
       return;
@@ -431,13 +463,16 @@ Object.assign(KK.AudioEngine.prototype, {
     const distFrac = Math.min(1.0, dist / maxHearDist);
     const prox = Math.pow(Math.max(0, 1.0 - distFrac), 1.35);
     const spdFactor = Math.min(1.45, 0.45 + best.spd / 135);
-    const gainVal = Math.min(0.92, prox * spdFactor * (best.isJet ? 0.96 : 0.56));
+    const gainVal = Math.min(0.92, prox * spdFactor * (best.isJet ? 0.96 : (best.isHeli ? 0.64 : 0.56)));
     // Air absorbs high frequencies over distance, leaving deep thunderous rumble from miles away!
     const airLP = Math.max(0.26, 1.0 - distFrac * 0.78);
 
-    n.flyFlt.frequency.setTargetAtTime((best.isJet ? 620 : 280) * doppler * airLP, t, 0.06);
-    n.flySub.frequency.setTargetAtTime((best.isJet ? 68 : 48) * doppler, t, 0.06);
-    n.flySubFlt.frequency.setTargetAtTime((best.isJet ? 260 : 155) * doppler * (0.55 + airLP * 0.45), t, 0.06);
+    const baseFlt = best.isJet ? 680 : (best.isHeli ? 195 : 280);
+    const baseSub = best.isJet ? 68 : (best.isHeli ? 36 : 48);
+    n.flyNoise.playbackRate.setTargetAtTime(Math.max(0.65, Math.min(1.45, 0.72 + doppler * 0.32)), t, 0.08);
+    n.flyFlt.frequency.setTargetAtTime(baseFlt * doppler * airLP, t, 0.06);
+    n.flySub.frequency.setTargetAtTime(baseSub * doppler, t, 0.06);
+    n.flySubFlt.frequency.setTargetAtTime((best.isJet ? 260 : (best.isHeli ? 120 : 155)) * doppler * (0.55 + airLP * 0.45), t, 0.06);
     n.flyGain.gain.setTargetAtTime(gainVal, t, 0.06);
     if (n.flyPan && listenerRight) {
       const pan = Math.max(-0.92, Math.min(0.92, ux * listenerRight.x + uz * listenerRight.z));
@@ -454,19 +489,19 @@ Object.assign(KK.AudioEngine.prototype, {
     const flt = this.ctx.createBiquadFilter(); flt.type = "lowpass"; flt.frequency.value = 420;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.11, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.46);
-    osc.connect(flt); flt.connect(g); g.connect(this.master);
+    osc.connect(flt); flt.connect(g); g.connect(this.mechBus || this.master);
     osc.start(t); osc.stop(t + 0.48);
   },
 
   playFlarePop() {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = 1650; flt.Q.value = 1.6;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.22, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
     src.connect(flt); flt.connect(g); g.connect(this.weaponBus || this.master);
-    src.start(t); src.stop(t + 0.18);
+    src.start(t, this._aviNoiseOffset(0.18), 0.18);
   },
 
   playStallBeep() {
@@ -475,7 +510,7 @@ Object.assign(KK.AudioEngine.prototype, {
     const osc = this.ctx.createOscillator(); osc.type = "square"; osc.frequency.value = 880;
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    osc.connect(g); g.connect(this.master);
+    osc.connect(g); g.connect(this.mechBus || this.compressor || this.master);
     osc.start(t); osc.stop(t + 0.10);
   },
 
@@ -487,7 +522,7 @@ Object.assign(KK.AudioEngine.prototype, {
     osc.frequency.exponentialRampToValueAtTime(1640, t + 0.055);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.065, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-    osc.connect(g); g.connect(this.master);
+    osc.connect(g); g.connect(this.mechBus || this.compressor || this.master);
     osc.start(t); osc.stop(t + 0.08);
   },
 
@@ -500,12 +535,12 @@ Object.assign(KK.AudioEngine.prototype, {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(locked ? 0.048 : 0.032, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + (locked ? 0.11 : 0.06));
-    osc.connect(flt); flt.connect(g); g.connect(this.master);
+    osc.connect(flt); flt.connect(g); g.connect(this.mechBus || this.compressor || this.master);
     osc.start(t); osc.stop(t + 0.12);
   },
 
   playMissileLaunch(isAam = true) {
-    if (!this.started || this.muted) return;
+    if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass";
@@ -515,19 +550,20 @@ Object.assign(KK.AudioEngine.prototype, {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
     src.connect(flt); flt.connect(g); g.connect(this.weaponBus || this.master);
-    src.start(t); src.stop(t + 0.74);
+    src.start(t, this._aviNoiseOffset(0.74), 0.74);
   },
 
   playRwrWarning() {
     if (!this.started || this.muted) return;
     const t = this.ctx.currentTime;
+    const dst = this.mechBus || this.compressor || this.master;
     for (let k = 0; k < 2; k++) {
       const osc = this.ctx.createOscillator(); osc.type = "square";
       osc.frequency.setValueAtTime(k === 0 ? 1520 : 2040, t + k * 0.08);
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.075, t + k * 0.08);
       g.gain.exponentialRampToValueAtTime(0.001, t + k * 0.08 + 0.07);
-      osc.connect(g); g.connect(this.master);
+      osc.connect(g); g.connect(dst);
       osc.start(t + k * 0.08); osc.stop(t + k * 0.08 + 0.075);
     }
   },
@@ -575,7 +611,7 @@ Object.assign(KK.AudioEngine.prototype, {
     g.gain.linearRampToValueAtTime(0.36, t + 0.045);
     g.gain.exponentialRampToValueAtTime(0.001, t + 0.48);
     src.connect(flt); flt.connect(g); g.connect(this.master);
-    src.start(t); src.stop(t + 0.50);
+    src.start(t, this._aviNoiseOffset(0.50), 0.50);
     const thump = this.ctx.createOscillator(); thump.type = "sine";
     thump.frequency.setValueAtTime(125, t); thump.frequency.exponentialRampToValueAtTime(42, t + 0.16);
     const tg = this.ctx.createGain();

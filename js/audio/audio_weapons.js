@@ -12,7 +12,8 @@ Object.assign(KK.AudioEngine.prototype, {
     src.buffer = buf;
     src.loop = true;
     if (rate !== 1.0) src.playbackRate.value = rate;
-    src.start(startTime, Math.random() * 1.45, Math.max(0.02, dur));
+    const maxOff = Math.max(0.01, (buf.duration || 1.5) - 0.05);
+    src.start(startTime, Math.random() * maxOff, Math.max(0.02, dur));
     return src;
   },
 
@@ -52,7 +53,7 @@ Object.assign(KK.AudioEngine.prototype, {
   // v22.5 LAYERED HEAVY MG & AUTOCANNON SYNTH (7.62mm / 12.7mm / 14.5mm / 23mm / 30mm / 40mm)
   // Distinct acoustic identity per caliber class with per-shot jitter & zero-GC randomized noise!
   playKPVTShot(caliberMm = 14.5, distMeters = 0) {
-    if (!this.ctx || !this.master || this.muted || !this.noiseBuf) return;
+    if (!this.started || !this.ctx || !this.master || this.muted || !this.noiseBuf) return;
     const cal = Math.max(7.0, Math.min(45, caliberMm || 14.5));
     // Dispatch 40mm AutoKanone and 23mm Shilka to their dedicated voices if invoked via playKPVTShot
     if (cal >= 36) { this.play40mmAutoKanone(distMeters); return; }
@@ -138,7 +139,7 @@ Object.assign(KK.AudioEngine.prototype, {
   // v22.6 THUNDEROUS TANK CANNON BELLOW ("KRAK-BWOOOOOOM!" — 105mm / 125mm / 140mm ETC / 155mm!)
   // Band-compensated RMS balance: crisp muzzle edge -> MASSIVE sustained 70-420Hz cannon bellow -> tectonic sub -> steel breech ring -> rolling thunder!
   playTank125mmBlast(caliberMm = 125, distMeters = 0, isEtc = false) {
-    if (!this.ctx || !this.master || this.muted || !this.noiseBuf) return;
+    if (!this.started || !this.ctx || !this.master || this.muted || !this.noiseBuf) return;
     const dOut = this._weaponDistanceOut(distMeters, 1350, 105);
     if (!dOut) return;
 
@@ -287,7 +288,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
   // v22.6 HEAVY INDUSTRIAL T-72 AZ CAROUSEL AUTOLOADER (Cast-Steel Breech Slams, Hydraulic Gear Grind, Chain Rammer & Hull Thuds!)
   playTankAutoloader() {
-    if (!this.started || this.muted || !this.noiseBuf) return;
+    if (!this.started || !this.ctx || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const dry = this.weaponDryBus || this.master;
 
@@ -429,7 +430,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playSmokePop() {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     // 4 rapid 81mm Tucha mortar pops!
     for (let i = 0; i < 4; i++) {
@@ -443,7 +444,7 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playThermalClick() {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     // Crisp military FLIR / NVG optic power-on whine!
     const osc = this.ctx.createOscillator(); osc.type = "sine";
@@ -454,14 +455,12 @@ Object.assign(KK.AudioEngine.prototype, {
     osc.connect(g); g.connect(this.weaponDryBus || this.master); osc.start(t); osc.stop(t + 0.32);
   },
 
-  // UVB-76 "THE BUZZER" ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â Faint Soviet Military Shortwave Numbers-Station Signal (< 3,000 m of Secret Camp!)
-  // Mostly masked by a running engine; kill ignition [I] to triangulate hot/cold by ear!
-  // ICONIC SOVIET BM-21 "GRAD" / KATYUSHA SCREECHING 122mm ROCKET LAUNCH!
-  // v14.3.2 LOUD, SCARY, NATURAL BM-21 GRAD 122mm ROCKET LAUNCH ("Stalin's Organ" Tearing Roar + Tube Ignition!)
+  // ICONIC SOVIET BM-21 "GRAD" / KATYUSHA SCREECHING 122mm ROCKET LAUNCH ("Stalin's Organ" Tearing Roar + Tube Ignition!)
   playKatyushaRocket() {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const jit = (Math.random() - 0.5) * 0.14;
+    const out = this.gunBus || this.weaponBus || this.master;
 
     // 1. Violent steel launch-tube ignition pressure THUMP!
     const thump = this.ctx.createOscillator(); thump.type = "sine";
@@ -469,81 +468,90 @@ Object.assign(KK.AudioEngine.prototype, {
     thump.frequency.exponentialRampToValueAtTime(24, t + 0.24);
     const tg = this.ctx.createGain();
     tg.gain.setValueAtTime(0.85, t); tg.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-    thump.connect(tg); tg.connect(this.master); thump.start(t); thump.stop(t + 0.30);
+    thump.connect(tg); tg.connect(out); thump.start(t); thump.stop(t + 0.30);
 
-    // 2. Massive tearing solid-fuel rocket exhaust roar (heavy saturated noise sweeping through metallic tube resonance!)
-    const roar = this.ctx.createBufferSource(); roar.buffer = this.noiseBuf; roar.loop = true;
-    const rShaper = this.ctx.createWaveShaper(); rShaper.curve = this._makeWarmSaturation(10);
-    const rBand = this.ctx.createBiquadFilter(); rBand.type = "bandpass"; rBand.Q.value = 0.72;
-    rBand.frequency.setValueAtTime(420, t);
-    rBand.frequency.exponentialRampToValueAtTime(1850 * (1 + jit), t + 0.16);
-    rBand.frequency.exponentialRampToValueAtTime(340, t + 1.55);
-    const rg = this.ctx.createGain();
-    rg.gain.setValueAtTime(0.02, t);
-    rg.gain.linearRampToValueAtTime(0.95, t + 0.045);
-    rg.gain.setValueAtTime(0.82, t + 0.38);
-    rg.gain.exponentialRampToValueAtTime(0.001, t + 1.62);
-    roar.connect(rBand); rBand.connect(rShaper); rShaper.connect(rg); rg.connect(this.master);
-    roar.start(t); roar.stop(t + 1.68);
+    // 2. Massive tearing solid-fuel rocket exhaust roar (randomized offset prevents salvo phasing!)
+    const roar = this._spawnWeaponNoise(t, 1.68, false, 1.0 + jit * 0.4);
+    if (roar) {
+      const rShaper = this.ctx.createWaveShaper();
+      rShaper.curve = this._makeWarmSaturation ? this._makeWarmSaturation(10) : this._weaponGritCurve;
+      const rBand = this.ctx.createBiquadFilter(); rBand.type = "bandpass"; rBand.Q.value = 0.72;
+      rBand.frequency.setValueAtTime(420, t);
+      rBand.frequency.exponentialRampToValueAtTime(1850 * (1 + jit), t + 0.16);
+      rBand.frequency.exponentialRampToValueAtTime(340, t + 1.55);
+      const rg = this.ctx.createGain();
+      rg.gain.setValueAtTime(0.02, t);
+      rg.gain.linearRampToValueAtTime(0.95, t + 0.045);
+      rg.gain.setValueAtTime(0.82, t + 0.38);
+      rg.gain.exponentialRampToValueAtTime(0.001, t + 1.62);
+      roar.connect(rBand); rBand.connect(rShaper); rShaper.connect(rg); rg.connect(out);
+    }
 
     // 3. Signature eerie BM-21 / Katyusha metallic rail-shriek (organic dual-formant air scream, NOT a laser!)
-    const scream = this.ctx.createBufferSource(); scream.buffer = this.noiseBuf; scream.loop = true;
-    const sBP = this.ctx.createBiquadFilter(); sBP.type = "bandpass"; sBP.Q.value = 5.2;
-    sBP.frequency.setValueAtTime(780 * (1 + jit), t);
-    sBP.frequency.exponentialRampToValueAtTime(1380 * (1 + jit), t + 0.20);
-    sBP.frequency.exponentialRampToValueAtTime(520, t + 1.25);
-    const sg = this.ctx.createGain();
-    sg.gain.setValueAtTime(0.01, t);
-    sg.gain.linearRampToValueAtTime(0.62, t + 0.07);
-    sg.gain.exponentialRampToValueAtTime(0.001, t + 1.32);
-    scream.connect(sBP); sBP.connect(sg); sg.connect(this.master);
-    scream.start(t); scream.stop(t + 1.36);
+    const scream = this._spawnWeaponNoise(t, 1.36, false, 1.0 + jit * 0.3);
+    if (scream) {
+      const sBP = this.ctx.createBiquadFilter(); sBP.type = "bandpass"; sBP.Q.value = 5.2;
+      sBP.frequency.setValueAtTime(780 * (1 + jit), t);
+      sBP.frequency.exponentialRampToValueAtTime(1380 * (1 + jit), t + 0.20);
+      sBP.frequency.exponentialRampToValueAtTime(520, t + 1.25);
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.01, t);
+      sg.gain.linearRampToValueAtTime(0.62, t + 0.07);
+      sg.gain.exponentialRampToValueAtTime(0.001, t + 1.32);
+      scream.connect(sBP); sBP.connect(sg); sg.connect(out);
+    }
 
     // 4. Low supersonic air-rip body wave
-    const lowAir = this.ctx.createBufferSource(); lowAir.buffer = this.noiseBuf; lowAir.loop = true;
-    const lLP = this.ctx.createBiquadFilter(); lLP.type = "lowpass"; lLP.frequency.value = 260;
-    const lg = this.ctx.createGain();
-    lg.gain.setValueAtTime(0.74, t); lg.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
-    lowAir.connect(lLP); lLP.connect(lg); lg.connect(this.master);
-    lowAir.start(t); lowAir.stop(t + 1.50);
+    const lowAir = this._spawnWeaponNoise(t, 1.50, false, 0.96 + Math.random() * 0.08);
+    if (lowAir) {
+      const lLP = this.ctx.createBiquadFilter(); lLP.type = "lowpass"; lLP.frequency.value = 260;
+      const lg = this.ctx.createGain();
+      lg.gain.setValueAtTime(0.74, t); lg.gain.exponentialRampToValueAtTime(0.001, t + 1.45);
+      lowAir.connect(lLP); lLP.connect(lg); lg.connect(out);
+    }
   },
 
-  // v14.3.2 DEVASTATING 122mm GRAD ARTILLERY DETONATION + ROLLING VALLEY THUNDER ECHO!
+  // v22.7 DEVASTATING 122mm GRAD ARTILLERY DETONATION + ROLLING VALLEY THUNDER ECHO!
   playArtilleryExplosion(distFactor = 1.0) {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const v = Math.max(0.14, Math.min(1.0, distFactor));
+    const out = this.gunBus || this.weaponBus || this.master;
 
     // Supersonic detonation whip-crack
-    const cr = this.ctx.createBufferSource(); cr.buffer = this.noiseBuf;
-    const cf = this.ctx.createBiquadFilter(); cf.type = "highpass"; cf.frequency.value = 1100;
-    const cg = this.ctx.createGain();
-    cg.gain.setValueAtTime(0.85 * v, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-    cr.connect(cf); cf.connect(cg); cg.connect(this.master); cr.start(t); cr.stop(t + 0.18);
+    const cr = this._spawnWeaponNoise(t, 0.18, true, 0.94 + Math.random() * 0.12);
+    if (cr) {
+      const cf = this.ctx.createBiquadFilter(); cf.type = "highpass"; cf.frequency.value = 1100;
+      const cg = this.ctx.createGain();
+      cg.gain.setValueAtTime(0.85 * v, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      cr.connect(cf); cf.connect(cg); cg.connect(out);
+    }
 
     // Tectonic 122mm HE sub-bass shockwave
     const sub = this.ctx.createOscillator(); sub.type = "sine";
     sub.frequency.setValueAtTime(88, t); sub.frequency.exponentialRampToValueAtTime(15, t + 1.35);
     const sg = this.ctx.createGain();
     sg.gain.setValueAtTime(0.96 * v, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
-    sub.connect(sg); sg.connect(this.master); sub.start(t); sub.stop(t + 1.60);
+    sub.connect(sg); sg.connect(out); sub.start(t); sub.stop(t + 1.60);
 
-    // Primary blast roar + delayed rolling mountain echo
+    // Primary blast roar + delayed rolling mountain echo (randomized offsets prevent salvo phasing!)
     for (const [del, f0, f1, dur, vol] of [[0.0, 2200, 120, 1.95, 0.92 * v], [0.42, 620, 80, 2.25, 0.42 * v]]) {
       const st = t + del;
-      const roar = this.ctx.createBufferSource(); roar.buffer = this.noiseBuf;
-      const rf = this.ctx.createBiquadFilter(); rf.type = "lowpass";
-      rf.frequency.setValueAtTime(f0, st); rf.frequency.exponentialRampToValueAtTime(f1, st + dur);
-      const rg = this.ctx.createGain();
-      rg.gain.setValueAtTime(0.01, st); rg.gain.linearRampToValueAtTime(vol, st + 0.03);
-      rg.gain.exponentialRampToValueAtTime(0.001, st + dur + 0.08);
-      roar.connect(rf); rf.connect(rg); rg.connect(this.master); roar.start(st); roar.stop(st + dur + 0.12);
+      const roar = this._spawnWeaponNoise(st, dur + 0.12, false, 0.92 + Math.random() * 0.14);
+      if (roar) {
+        const rf = this.ctx.createBiquadFilter(); rf.type = "lowpass";
+        rf.frequency.setValueAtTime(f0, st); rf.frequency.exponentialRampToValueAtTime(f1, st + dur);
+        const rg = this.ctx.createGain();
+        rg.gain.setValueAtTime(0.01, st); rg.gain.linearRampToValueAtTime(vol, st + 0.03);
+        rg.gain.exponentialRampToValueAtTime(0.001, st + dur + 0.08);
+        roar.connect(rf); rf.connect(rg); rg.connect(out);
+      }
     }
   },
 
   // v22.5 QUAD-23mm SHILKA ZSU-23-4 AUTOCANNON (Staggered Dual-Barrel Ripping Bark + High-ROF Rotary Feed Chatter!)
   playShilka23mm(distMeters = 0) {
-    if (!this.ctx || !this.master || this.muted || !this.noiseBuf) return;
+    if (!this.started || !this.ctx || !this.master || this.muted || !this.noiseBuf) return;
     const dOut = this._weaponDistanceOut(distMeters, 880, 52);
     if (!dOut) return;
 
@@ -614,7 +622,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
   // v22.6 140mm SCHRECKENSFURST HYDRAULIC BUSTLE AUTOLOADER (Pneumatic Blowdown, High-Pressure Servo Rail, Colossal Wedge Slam & ETC Capacitor Whine!)
   playLinearAutoloader() {
-    if (!this.started || this.muted || !this.noiseBuf) return;
+    if (!this.started || !this.ctx || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const dry = this.weaponDryBus || this.master;
 
@@ -740,7 +748,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
   // v22.5 HEAVY 40mm BOFORS/RHEINMETALL AUTOKANONE (Hollow Booming "THOOM-CLANG!" + Iron Breech Slam + Casing Ring!)
   play40mmAutoKanone(distMeters = 0) {
-    if (!this.ctx || !this.master || this.muted || !this.noiseBuf) return;
+    if (!this.started || !this.ctx || !this.master || this.muted || !this.noiseBuf) return;
     const dOut = this._weaponDistanceOut(distMeters, 1050, 68);
     if (!dOut) return;
 
@@ -813,7 +821,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
   // v17.8.4 CALIBER-SCALED METALLIC ARMOR CLANG / RICOCHET WHINE!
   playArmorClang(caliberMm = 125, isRicochet = false) {
-    if (!this.ctx || !this.master || this.muted) return;
+    if (!this.started || !this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
     const cal = Math.max(12, Math.min(155, caliberMm || 125));
     const scale = Math.pow(cal / 75.0, 0.45);
@@ -845,44 +853,47 @@ Object.assign(KK.AudioEngine.prototype, {
 
   // v17.9 LASER WARNING RECEIVER (LWR) SHRILL BEEP!
   playLwrBeep() {
-    if (!this.ctx || !this.master || this.muted) return;
+    if (!this.started || !this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
+    const dst = this.weaponDryBus || this.mechBus || this.weaponBus || this.master;
     for (let k = 0; k < 2; k++) {
       const osc = this.ctx.createOscillator(); osc.type = "square";
       osc.frequency.setValueAtTime(2480, now + k * 0.11);
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.16, now + k * 0.11);
       g.gain.exponentialRampToValueAtTime(0.001, now + k * 0.11 + 0.075);
-      osc.connect(g); g.connect(this.weaponBus || this.master);
+      osc.connect(g); g.connect(dst);
       osc.start(now + k * 0.11); osc.stop(now + k * 0.11 + 0.08);
     }
   },
 
-  // v17.9 2-SECOND CONCUSSION EAR-RINGING (NO SCREEN FLASH ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â 100% EPILEPSY-SAFE!)
+  // v22.7 2-SECOND CONCUSSION EAR-RINGING (NO SCREEN FLASH — 100% EPILEPSY-SAFE!)
   playConcussionMuffle() {
-    if (!this.ctx || !this.master || this.muted) return;
+    if (!this.started || !this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
-    // Real 2-second muffled-hearing lowpass sweep on masterLP (zero screen flash ÃƒÂ¢Ã¢â€šÂ¬Ã¢â‚¬Â epilepsy-safe!)
+    this._concussionUntil = now + 2.05;
+    // Real 2-second muffled-hearing lowpass sweep on masterLP (protected via _concussionUntil!)
     if (this.masterLP) {
+      const targetHz = this.inCockpitAudio ? 760 : 3200;
       this.masterLP.frequency.cancelScheduledValues(now);
-      this.masterLP.frequency.setValueAtTime(3200, now);
+      this.masterLP.frequency.setValueAtTime(targetHz, now);
       this.masterLP.frequency.exponentialRampToValueAtTime(380, now + 0.08);
-      this.masterLP.frequency.exponentialRampToValueAtTime(3200, now + 2.05);
+      this.masterLP.frequency.exponentialRampToValueAtTime(targetHz, now + 2.05);
     }
     const osc = this.ctx.createOscillator(); osc.type = "sine";
     osc.frequency.setValueAtTime(3850, now);
     osc.frequency.exponentialRampToValueAtTime(3420, now + 2.0);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.001, now);
-    g.gain.linearRampToValueAtTime(0.15, now + 0.06);
+    g.gain.linearRampToValueAtTime(0.12, now + 0.06);
     g.gain.exponentialRampToValueAtTime(0.001, now + 2.0);
-    osc.connect(g); g.connect(this.weaponBus || this.master);
+    osc.connect(g); g.connect(this.weaponDryBus || this.compressor || this.master);
     osc.start(now); osc.stop(now + 2.05);
   },
 
   // v17.9 SUBTLE TURRET TRAVERSE HYDRAULIC/ELECTRIC WHINE (GRINDS IF RING DAMAGED!)
   playTurretWhineTick(damaged = false) {
-    if (!this.ctx || !this.master || this.muted) return;
+    if (!this.started || !this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
     const osc = this.ctx.createOscillator();
     osc.type = damaged ? "sawtooth" : "sine";
@@ -897,7 +908,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
   // v17.9 BLOW-OUT PANEL / AMMO COOK-OFF VERTICAL FLAME JET ROAR (3.5s)
   playCookoffJet() {
-    if (!this.ctx || !this.master || this.muted) return;
+    if (!this.started || !this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
     const src = this._spawnWeaponNoise(now, 3.2, false, 1.0);
     if (!src) return;
@@ -906,17 +917,18 @@ Object.assign(KK.AudioEngine.prototype, {
     g.gain.setValueAtTime(0.01, now);
     g.gain.linearRampToValueAtTime(0.68, now + 0.25);
     g.gain.exponentialRampToValueAtTime(0.001, now + 3.15);
-    src.connect(bp); bp.connect(g); g.connect(this.master);
+    src.connect(bp); bp.connect(g); g.connect(this.gunBus || this.weaponBus || this.master);
   },
 
   // v17.8.4 INCOMING ARTILLERY / TANK SHELL DOPPLER WHISTLE!
   playShellWhistle(caliberMm = 125) {
-    if (!this.ctx || !this.master || this.muted) return;
+    if (!this.started || !this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
     const cal = Math.max(75, Math.min(460, caliberMm || 125));
     const dur = Math.min(0.95, 0.48 + (cal / 460) * 0.38);
     const startHz = Math.max(900, 1950 - cal * 2.2);
     const endHz = Math.max(240, startHz * 0.28);
+    const out = this.weaponBus || this.master;
 
     const osc = this.ctx.createOscillator(); osc.type = "sine";
     osc.frequency.setValueAtTime(startHz, now);
@@ -925,7 +937,7 @@ Object.assign(KK.AudioEngine.prototype, {
     g.gain.setValueAtTime(0.001, now);
     g.gain.linearRampToValueAtTime(0.28, now + dur * 0.72);
     g.gain.exponentialRampToValueAtTime(0.001, now + dur);
-    osc.connect(g); g.connect(this.weaponBus || this.master);
+    osc.connect(g); g.connect(out);
     osc.start(now); osc.stop(now + dur + 0.02);
 
     const nSrc = this._spawnWeaponNoise(now, dur, false, 1.0);
@@ -938,31 +950,36 @@ Object.assign(KK.AudioEngine.prototype, {
       ng.gain.setValueAtTime(0.001, now);
       ng.gain.linearRampToValueAtTime(0.22, now + dur * 0.75);
       ng.gain.exponentialRampToValueAtTime(0.001, now + dur);
-      nSrc.connect(bp); bp.connect(ng); ng.connect(this.master);
+      nSrc.connect(bp); bp.connect(ng); ng.connect(out);
     }
   },
 
   playApsIntercept() {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
+    const out = this.gunBus || this.weaponBus || this.master;
+
     const o = this.ctx.createOscillator(); o.type = "square";
     o.frequency.setValueAtTime(1400, t); o.frequency.exponentialRampToValueAtTime(220, t + 0.12);
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
-    o.connect(g); g.connect(this.master); o.start(t); o.stop(t + 0.15);
+    o.connect(g); g.connect(out); o.start(t); o.stop(t + 0.15);
 
     // Crisp airburst counter-charge snap
-    const snap = this.ctx.createBufferSource(); snap.buffer = this.noiseBuf;
-    const sf = this.ctx.createBiquadFilter(); sf.type = "bandpass"; sf.frequency.value = 1850; sf.Q.value = 1.4;
-    const sg = this.ctx.createGain();
-    sg.gain.setValueAtTime(0.38, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
-    snap.connect(sf); sf.connect(sg); sg.connect(this.master); snap.start(t); snap.stop(t + 0.18);
+    const snap = this._spawnWeaponNoise(t, 0.18, true, 0.94 + Math.random() * 0.12);
+    if (snap) {
+      const sf = this.ctx.createBiquadFilter(); sf.type = "bandpass"; sf.frequency.value = 1850; sf.Q.value = 1.4;
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.38, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
+      snap.connect(sf); sf.connect(sg); sg.connect(out);
+    }
   },
 
   playArmorRicochet(intensity = 0.8) {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const s = Math.max(0.2, Math.min(1.0, Number(intensity) || 0.8));
+    const out = this.gunBus || this.weaponBus || this.master;
 
     // 1. High-velocity metallic PING! transient (bell-like armor plate ring)
     const baseF = 2450 + Math.random() * 520;
@@ -976,7 +993,7 @@ Object.assign(KK.AudioEngine.prototype, {
     pg.gain.setValueAtTime(0.001, t);
     pg.gain.linearRampToValueAtTime(0.34 * s, t + 0.006);
     pg.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-    ping1.connect(pg); ping2.connect(pg); pg.connect(this.master);
+    ping1.connect(pg); ping2.connect(pg); pg.connect(out);
     ping1.start(t); ping2.start(t); ping1.stop(t + 0.30); ping2.stop(t + 0.30);
 
     // 2. Descending Doppler spinning-shell whine ("pcheeeew!")
@@ -995,39 +1012,44 @@ Object.assign(KK.AudioEngine.prototype, {
     wg.gain.setValueAtTime(0.001, t + 0.01);
     wg.gain.linearRampToValueAtTime(0.28 * s, t + 0.045);
     wg.gain.exponentialRampToValueAtTime(0.001, t + 0.50);
-    whine.connect(wf); wf.connect(wg); wg.connect(this.master);
+    whine.connect(wf); wf.connect(wg); wg.connect(out);
     whine.start(t + 0.01); lfo.start(t + 0.01);
     whine.stop(t + 0.52); lfo.stop(t + 0.52);
 
     // 3. Sharp spark graze snap
-    const sp = this.ctx.createBufferSource(); sp.buffer = this.noiseBuf;
-    const spf = this.ctx.createBiquadFilter(); spf.type = "highpass"; spf.frequency.value = 3100;
-    const spg = this.ctx.createGain();
-    spg.gain.setValueAtTime(0.26 * s, t); spg.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    sp.connect(spf); spf.connect(spg); spg.connect(this.master); sp.start(t); sp.stop(t + 0.10);
+    const sp = this._spawnWeaponNoise(t, 0.10, true, 0.94 + Math.random() * 0.12);
+    if (sp) {
+      const spf = this.ctx.createBiquadFilter(); spf.type = "highpass"; spf.frequency.value = 3100;
+      const spg = this.ctx.createGain();
+      spg.gain.setValueAtTime(0.26 * s, t); spg.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
+      sp.connect(spf); spf.connect(spg); spg.connect(out);
+    }
   },
 
   playEraDetonation() {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
+    const out = this.gunBus || this.weaponBus || this.master;
 
     // 1. Sharp snappy reactive explosive CRACK!
-    const crack = this.ctx.createBufferSource(); crack.buffer = this.noiseBuf;
-    const cf = this.ctx.createBiquadFilter(); cf.type = "bandpass";
-    cf.frequency.setValueAtTime(2100, t); cf.frequency.exponentialRampToValueAtTime(290, t + 0.25);
-    cf.Q.value = 0.9;
-    const cg = this.ctx.createGain();
-    cg.gain.setValueAtTime(0.01, t);
-    cg.gain.linearRampToValueAtTime(0.76, t + 0.005);
-    cg.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
-    crack.connect(cf); cf.connect(cg); cg.connect(this.master); crack.start(t); crack.stop(t + 0.30);
+    const crack = this._spawnWeaponNoise(t, 0.30, true, 0.94 + Math.random() * 0.12);
+    if (crack) {
+      const cf = this.ctx.createBiquadFilter(); cf.type = "bandpass";
+      cf.frequency.setValueAtTime(2100, t); cf.frequency.exponentialRampToValueAtTime(290, t + 0.25);
+      cf.Q.value = 0.9;
+      const cg = this.ctx.createGain();
+      cg.gain.setValueAtTime(0.01, t);
+      cg.gain.linearRampToValueAtTime(0.76, t + 0.005);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+      crack.connect(cf); cf.connect(cg); cg.connect(out);
+    }
 
     // 2. Concussive punchy low-mid blast thump
     const sub = this.ctx.createOscillator(); sub.type = "sine";
     sub.frequency.setValueAtTime(195, t); sub.frequency.exponentialRampToValueAtTime(36, t + 0.24);
     const sg = this.ctx.createGain();
     sg.gain.setValueAtTime(0.62, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 0.26);
-    sub.connect(sg); sg.connect(this.master); sub.start(t); sub.stop(t + 0.28);
+    sub.connect(sg); sg.connect(out); sub.start(t); sub.stop(t + 0.28);
 
     // 3. Flyer-plate heavy metallic CLANG!
     for (const [f0, f1, amp] of [[760, 690, 0.26], [1215, 1120, 0.18]]) {
@@ -1038,13 +1060,13 @@ Object.assign(KK.AudioEngine.prototype, {
       mg.gain.setValueAtTime(0.001, t + 0.006);
       mg.gain.linearRampToValueAtTime(amp, t + 0.018);
       mg.gain.exponentialRampToValueAtTime(0.001, t + 0.40);
-      m.connect(mf); mf.connect(mg); mg.connect(this.master);
+      m.connect(mf); mf.connect(mg); mg.connect(out);
       m.start(t + 0.006); m.stop(t + 0.42);
     }
   },
 
   playGunMechClick(stage = "bolt_open") {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const cfg = {
       bolt_open:  { f0: 2100, f1: 920,  dur: 0.065, vol: 0.16, noise: 0.05 },
@@ -1055,6 +1077,8 @@ Object.assign(KK.AudioEngine.prototype, {
       mag_in:     { f0: 1320, f1: 620,  dur: 0.095, vol: 0.22, noise: 0.06 },
       bolt_lock:  { f0: 1680, f1: 540,  dur: 0.095, vol: 0.24, noise: 0.08 }
     }[stage] || { f0: 1600, f1: 720, dur: 0.07, vol: 0.16, noise: 0.05 };
+    const dry = this.weaponDryBus || this.master;
+
     const osc = this.ctx.createOscillator();
     osc.type = "triangle";
     osc.frequency.setValueAtTime(cfg.f0, t);
@@ -1062,22 +1086,22 @@ Object.assign(KK.AudioEngine.prototype, {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(cfg.vol, t);
     g.gain.exponentialRampToValueAtTime(0.001, t + cfg.dur);
-    osc.connect(g); g.connect(this.weaponDryBus || this.master);
+    osc.connect(g); g.connect(dry);
     osc.start(t); osc.stop(t + cfg.dur + 0.01);
-    if (this.noiseBuf) {
-      const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf; src.loop = true;
+
+    const src = this._spawnWeaponNoise(t, cfg.noise + 0.01, false, 1.0);
+    if (src) {
       const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = cfg.f0 * 1.15; flt.Q.value = 3.2;
       const ng = this.ctx.createGain();
       ng.gain.setValueAtTime(cfg.vol * 0.7, t);
       ng.gain.exponentialRampToValueAtTime(0.001, t + cfg.noise);
-      src.connect(flt); flt.connect(ng); ng.connect(this.weaponDryBus || this.master);
-      src.start(t, Math.random() * 1.4, cfg.noise + 0.01);
+      src.connect(flt); flt.connect(ng); ng.connect(dry);
     }
   },
 
   // v20.0 AUTHENTIC SOVIET MILITSIYA / GAI DUAL-TONE HI-LO & YELP SIREN (w/ Doppler & Megaphone Horn Resonance!)
   playMilitiaSirenPulse(intensity = 0.5, doppler = 1.0, yelpMode = false) {
-    if (!this.started || this.muted || intensity <= 0.04) return;
+    if (!this.started || !this.ctx || this.muted || intensity <= 0.04) return;
     const t = this.ctx.currentTime;
     const dShift = Math.max(0.86, Math.min(1.16, Number(doppler) || 1.0));
     const vol = Math.min(0.16, 0.14 * intensity);
@@ -1134,7 +1158,7 @@ Object.assign(KK.AudioEngine.prototype, {
   // v22.5 WEAPON-PROFILED BALLISTIC GUNFIRE (Makarov, AK-74M, SS2, Mosin, SVD, TOZ-34, PKM & Heavy MGs!)
   // Zero-GC randomized noise offsets + per-shot jitter + distance air-absorption + dry mechanical action!
   playRealisticGunshot(calMm = 7.62, distMeters = 0, weaponId = null) {
-    if (!this.started || this.muted || !this.noiseBuf) return;
+    if (!this.started || !this.ctx || this.muted || !this.noiseBuf) return;
     const cal = Number(calMm) || 7.62;
     // Resolve exact weapon archetype (fixes legacy bug where 5.45/5.56/7.62 <= 9.5 all fell into pistol!)
     let kind = weaponId || null;
@@ -1315,7 +1339,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
   // v22.5 SUPERSONIC BULLET WHIZ / N-WAVE CRACK (Routed to weaponDryBus so 3.2kHz masterLP doesn't muffle it!)
   playBulletCrack(veryClose = false) {
-    if (!this.started || this.muted || !this.noiseBuf) return;
+    if (!this.started || !this.ctx || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const out = this.weaponDryBus || this.weaponBus || this.master;
     const jit = 0.92 + Math.random() * 0.16;
@@ -1344,13 +1368,13 @@ Object.assign(KK.AudioEngine.prototype, {
   },
 
   playTinnitusRing(strength = 0.8) {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const now = performance.now();
     if (this._tinnitusCdUntil && now < this._tinnitusCdUntil) return;
     this._tinnitusCdUntil = now + 2600;
     const t = this.ctx.currentTime;
     const dur = 2.6 + Math.min(2.2, strength * 2.0);
-    // Headphone-safe realistic high-frequency ear ringing (4.6 kHz subtle sine!)
+    // Headphone-safe realistic high-frequency ear ringing (4.6 kHz subtle sine routed above masterLP!)
     const osc = this.ctx.createOscillator();
     osc.type = "sine";
     osc.frequency.setValueAtTime(4650, t);
@@ -1359,12 +1383,12 @@ Object.assign(KK.AudioEngine.prototype, {
     g.gain.setValueAtTime(0.001, t);
     g.gain.linearRampToValueAtTime(Math.min(0.065, 0.055 * strength), t + 0.06);
     g.gain.exponentialRampToValueAtTime(0.0005, t + dur);
-    osc.connect(g); g.connect(this.master);
+    osc.connect(g); g.connect(this.weaponDryBus || this.compressor || this.master);
     osc.start(t); osc.stop(t + dur + 0.05);
   },
 
   playWastedSting() {
-    if (!this.started || this.muted) return;
+    if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     // Iconic deep Oblast-style dramatic bass drop + cold metallic shimmer
     const sub = this.ctx.createOscillator(); sub.type = "sine";

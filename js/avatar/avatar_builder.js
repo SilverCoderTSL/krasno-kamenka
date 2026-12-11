@@ -5,7 +5,97 @@
 window.KK = window.KK || {};
 
 KK.AvatarBuilder = {
+  _shared: null,
+
+  _getShared() {
+    if (this._shared) return this._shared;
+    const G = THREE;
+    this._shared = {
+      geo: {
+        neck:      new G.CylinderGeometry(0.065, 0.075, 0.10, 8),
+        head:      new G.BoxGeometry(0.29, 0.30, 0.29),
+        hairTop:   new G.BoxGeometry(0.32, 0.11, 0.32),
+        hairBackM: new G.BoxGeometry(0.31, 0.22, 0.10),
+        hairBackF: new G.BoxGeometry(0.31, 0.44, 0.10),
+        sideLock:  new G.BoxGeometry(0.06, 0.30, 0.12),
+        hipsM:     new G.BoxGeometry(0.38, 0.18, 0.24),
+        torsoM:    new G.CylinderGeometry(0.29, 0.21, 0.62, 6),
+        hipsF:     new G.CylinderGeometry(0.16, 0.23, 0.22, 8),
+        waistF:    new G.CylinderGeometry(0.145, 0.16, 0.24, 8),
+        chestF:    new G.CylinderGeometry(0.215, 0.145, 0.28, 8),
+        collar:    new G.CylinderGeometry(0.115, 0.135, 0.065, 10),
+        shCapM:    new G.SphereGeometry(0.15 * 0.62, 8, 6),
+        shCapF:    new G.SphereGeometry(0.12 * 0.62, 8, 6),
+        beltM:     new G.BoxGeometry(0.44, 0.065, 0.27),
+        beltF:     new G.BoxGeometry(0.35, 0.065, 0.23),
+        buckle:    new G.BoxGeometry(0.08, 0.072, 0.03),
+        armUpperM: new G.BoxGeometry(0.15, 0.28, 0.16),
+        armForeM:  new G.BoxGeometry(0.15 * 0.94, 0.28, 0.15),
+        handM:     new G.BoxGeometry(0.15 * 0.9, 0.11, 0.15 * 0.9),
+        armUpperF: new G.BoxGeometry(0.12, 0.28, 0.13),
+        armForeF:  new G.BoxGeometry(0.12 * 0.94, 0.28, 0.12),
+        handF:     new G.BoxGeometry(0.12 * 0.9, 0.11, 0.12 * 0.9),
+        thighM:    new G.BoxGeometry(0.18, 0.36, 0.20),
+        shinM:     new G.BoxGeometry(0.18 * 0.92, 0.36, 0.18),
+        bootM:     new G.BoxGeometry(0.20, 0.14, 0.27),
+        thighF:    new G.BoxGeometry(0.15, 0.36, 0.17),
+        shinF:     new G.BoxGeometry(0.15 * 0.92, 0.36, 0.15),
+        bootF:     new G.BoxGeometry(0.17, 0.14, 0.27),
+        crate:     new G.BoxGeometry(0.56, 0.44, 0.56),
+        wrench:    new G.BoxGeometry(0.06, 0.06, 0.42),
+        flBody:    new G.CylinderGeometry(0.024, 0.021, 0.20, 8),
+        flHead:    new G.CylinderGeometry(0.036, 0.025, 0.065, 10),
+        flLens:    new G.CircleGeometry(0.031, 10),
+        whip:      new G.CylinderGeometry(0.006, 0.008, 0.42, 6),
+        unitBox:   new G.BoxGeometry(1, 1, 1)
+      },
+      mat: {
+        boot:     new G.MeshStandardMaterial({ color: 0x1b1815, roughness: 0.92 }),
+        belt:     new G.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.78, metalness: 0.15 }),
+        buckle:   new G.MeshStandardMaterial({ color: 0xc8a951, roughness: 0.32, metalness: 0.78 }),
+        crate:    new G.MeshStandardMaterial({ color: 0xb07c40, roughness: 0.85 }),
+        wrench:   new G.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.8, roughness: 0.3 }),
+        flBody:   new G.MeshStandardMaterial({ color: 0x1b2028, metalness: 0.72, roughness: 0.32 }),
+        flRing:   new G.MeshStandardMaterial({ color: 0x475569, metalness: 0.85, roughness: 0.25 }),
+        flLens:   new G.MeshBasicMaterial({ color: 0xfff6d6 }),
+        polBadge: new G.MeshStandardMaterial({ color: 0xffd166, roughness: 0.22, metalness: 0.88 }),
+        polTrim:  new G.MeshStandardMaterial({ color: 0x090f1a, roughness: 0.72, metalness: 0.25 }),
+        polEpZol: new G.MeshStandardMaterial({ color: 0xf59e0b, roughness: 0.38, metalness: 0.65 }),
+        polEpDef: new G.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.38, metalness: 0.65 }),
+        polVisor: new G.MeshStandardMaterial({ color: 0x090c12, roughness: 0.14, metalness: 0.72 }),
+        polGold:  new G.MeshStandardMaterial({ color: 0xf4c430, roughness: 0.25, metalness: 0.85 }),
+        armor: {
+          kevBase:  new G.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.88, metalness: 0.08 }),
+          kevTrim:  new G.MeshStandardMaterial({ color: 0x242a32, roughness: 0.78, metalness: 0.14 }),
+          milNavy:  new G.MeshStandardMaterial({ color: 0x1a2c47, roughness: 0.80, metalness: 0.16 }),
+          milDark:  new G.MeshStandardMaterial({ color: 0x111a28, roughness: 0.72, metalness: 0.24 }),
+          milStrip: new G.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.2 }),
+          milGold:  new G.MeshStandardMaterial({ color: 0xf4c430, roughness: 0.30, metalness: 0.78 }),
+          ratOlive: new G.MeshStandardMaterial({ color: 0x384a32, roughness: 0.84, metalness: 0.14 }),
+          ratPlate: new G.MeshStandardMaterial({ color: 0x253221, roughness: 0.72, metalness: 0.25 }),
+          ratMolle: new G.MeshStandardMaterial({ color: 0x1e261c, roughness: 0.85, metalness: 0.15 }),
+          cerTan:   new G.MeshStandardMaterial({ color: 0x8f7a56, roughness: 0.78, metalness: 0.14 }),
+          cerChar:  new G.MeshStandardMaterial({ color: 0x22262c, roughness: 0.60, metalness: 0.38 }),
+          cerGold:  new G.MeshStandardMaterial({ color: 0xffd166, roughness: 0.42, metalness: 0.50 }),
+          eodBase:  new G.MeshStandardMaterial({ color: 0x3b4238, roughness: 0.74, metalness: 0.28 }),
+          eodHeavy: new G.MeshStandardMaterial({ color: 0x1e231d, roughness: 0.58, metalness: 0.44 }),
+          eodAmb:   new G.MeshStandardMaterial({ color: 0xff9f1c, emissive: 0x7c2d12, emissiveIntensity: 0.25, roughness: 0.45, metalness: 0.30 }),
+          exoBase:  new G.MeshStandardMaterial({ color: 0x1a1e26, roughness: 0.32, metalness: 0.74 }),
+          exoTi:    new G.MeshStandardMaterial({ color: 0x566170, roughness: 0.28, metalness: 0.82 }),
+          exoGlow:  new G.MeshBasicMaterial({ color: 0xe879f9 })
+        }
+      }
+    };
+    return this._shared;
+  },
+
   buildHumanAvatar(callsign = "DRIVER", jacketColor = 0xd96b27, charProfile = null, opts = null) {
+    const shared = KK.AvatarBuilder._getShared();
+    const SGeo = shared.geo;
+    const SMat = shared.mat;
+    const ownedDisposables = [];
+    const trackOwned = (res) => { if (res) ownedDisposables.push(res); return res; };
+
     const prof = Object.assign({}, KK.DEFAULT_CHARACTER || {
       gender: "male", faceId: "m_smirk", shirtColor: "#d96b27", pantsColor: "#26323e",
       shirtPattern: "m_top_racer", pantsPattern: "m_bot_cargo",
@@ -22,26 +112,29 @@ KK.AvatarBuilder = {
 
     const defTopPat = isFem ? "f_top_wave" : "m_top_racer";
     const defBotPat = isFem ? "f_bot_denim" : "m_bot_cargo";
-    const matSkin  = new THREE.MeshStandardMaterial({ color: prof.skinColor || "#e3b38a", roughness: 0.76 });
-    const matShirt = new THREE.MeshStandardMaterial({
+    const matSkin  = trackOwned(new THREE.MeshStandardMaterial({ color: prof.skinColor || "#e3b38a", roughness: 0.76 }));
+    const matShirt = trackOwned(new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: KK.VehicleBuilder.createClothingPatternTexture("shirt", prof.shirtPattern || defTopPat, prof.shirtColor || "#d96b27"),
       roughness: 0.82
-    });
-    const matPants = new THREE.MeshStandardMaterial({
+    }));
+    const matPants = trackOwned(new THREE.MeshStandardMaterial({
       color: 0xffffff,
       map: KK.VehicleBuilder.createClothingPatternTexture("pants", prof.pantsPattern || defBotPat, prof.pantsColor || "#26323e"),
       roughness: 0.90
-    });
-    const matHair  = new THREE.MeshStandardMaterial({ color: prof.hairColor || "#2b211a", roughness: 0.84 });
-    const matBoot  = new THREE.MeshStandardMaterial({ color: 0x1b1815, roughness: 0.92 });
+    }));
+    const matHair  = trackOwned(new THREE.MeshStandardMaterial({ color: prof.hairColor || "#2b211a", roughness: 0.84 }));
+    const matBoot  = SMat.boot;
     // v19.6 LIT MeshStandardMaterial on face so faces react naturally to day/night lighting & NEVER glow at night!
-    const matFace  = new THREE.MeshStandardMaterial({
+    const matFace  = trackOwned(new THREE.MeshStandardMaterial({
       map: KK.VehicleBuilder.createCharacterFaceTexture(prof.faceId || (isFem ? "f_confident" : "m_smirk"), prof.skinColor || "#e3b38a"),
       roughness: 0.74,
       metalness: 0.02
-    });
-    const thermalMats = [matSkin, matShirt, matPants, matFace];
+    }));
+    const thermalMats = [matSkin, matShirt, matPants, matFace, matHair, matBoot, SMat.belt];
+    const addThermalMat = (m) => {
+      if (m && m.isMeshStandardMaterial && !thermalMats.includes(m)) thermalMats.push(m);
+    };
 
     // HIERARCHICAL PELVIS + TORSO SILHOUETTE (Male = Trapezoid Broad Shoulders; Female = Sculpted Hourglass!)
     const pelvis = new THREE.Group();
@@ -55,17 +148,17 @@ KK.AvatarBuilder = {
     if (isFem) {
       // Female Hourglass Silhouette: Flared Hips + Tapered Waist + Contoured Upper Chest!
       // Rotate CylinderGeometry by PI so texture center (u=0.5) faces +Z front instead of -Z back!
-      const hips = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.23, 0.22, 8), matPants);
+      const hips = new THREE.Mesh(SGeo.hipsF, matPants);
       hips.scale.set(1.18, 1, 0.78); hips.position.y = 0.04; hips.rotation.y = Math.PI; hips.castShadow = true; pelvis.add(hips);
-      const waist = new THREE.Mesh(new THREE.CylinderGeometry(0.145, 0.16, 0.24, 8), matShirt);
+      const waist = new THREE.Mesh(SGeo.waistF, matShirt);
       waist.scale.set(1.12, 1, 0.74); waist.position.y = 0.22; waist.rotation.y = Math.PI; waist.castShadow = true; torsoPiv.add(waist);
-      const chest = new THREE.Mesh(new THREE.CylinderGeometry(0.215, 0.145, 0.28, 8), matShirt);
+      const chest = new THREE.Mesh(SGeo.chestF, matShirt);
       chest.scale.set(1.14, 1, 0.80); chest.position.y = 0.46; chest.rotation.y = Math.PI; chest.castShadow = true; torsoPiv.add(chest);
     } else {
       // Male Trapezoid Silhouette: Broad Athletic Shoulders Tapering Cleanly Down to Waist!
-      const hips = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.24), matPants);
+      const hips = new THREE.Mesh(SGeo.hipsM, matPants);
       hips.position.y = 0.02; hips.castShadow = true; pelvis.add(hips);
-      const torsoMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.21, 0.62, 6), matShirt);
+      const torsoMesh = new THREE.Mesh(SGeo.torsoM, matShirt);
       torsoMesh.scale.set(1.06, 1, 0.68);
       torsoMesh.position.y = 0.34; torsoMesh.rotation.y = Math.PI; torsoMesh.castShadow = true; torsoPiv.add(torsoMesh);
     }
@@ -74,236 +167,228 @@ KK.AvatarBuilder = {
     const headPiv = new THREE.Group();
     headPiv.position.set(0, 0.68, 0);
     torsoPiv.add(headPiv);
-    const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.075, 0.10, 8), matSkin);
+    const neck = new THREE.Mesh(SGeo.neck, matSkin);
     neck.position.y = 0.02; headPiv.add(neck);
     const headMats = [matSkin, matSkin, matSkin, matSkin, matFace, matSkin];
-    const head = new THREE.Mesh(new THREE.BoxGeometry(0.29, 0.30, 0.29), headMats);
+    const head = new THREE.Mesh(SGeo.head, headMats);
     head.position.y = 0.19; head.castShadow = true; headPiv.add(head);
 
     // Gender-Styled Hair!
-    const hairTop = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.11, 0.32), matHair);
+    const hairTop = new THREE.Mesh(SGeo.hairTop, matHair);
     hairTop.position.set(0, 0.33, -0.01); headPiv.add(hairTop);
-    const hairBack = new THREE.Mesh(new THREE.BoxGeometry(0.31, isFem ? 0.44 : 0.22, 0.10), matHair);
+    const hairBack = new THREE.Mesh(isFem ? SGeo.hairBackF : SGeo.hairBackM, matHair);
     hairBack.position.set(0, isFem ? 0.14 : 0.22, -0.14); headPiv.add(hairBack);
     if (isFem) {
       for (const sx of [-0.15, 0.15]) {
-        const sideLock = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.30, 0.12), matHair);
+        const sideLock = new THREE.Mesh(SGeo.sideLock, matHair);
         sideLock.position.set(sx, 0.16, 0.02); headPiv.add(sideLock);
       }
     }
     // Optional headwear for randomized NPCs & character flair!
     if (prof.hatStyle && prof.hatStyle !== "none") {
-      const matHat = new THREE.MeshStandardMaterial({ color: prof.hatColor || "#2a323b", roughness: 0.88 });
-      thermalMats.push(matHat);
-      if (prof.hatStyle === "ushanka") {
-        const crown = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.17, 0.35), matHat);
-        crown.position.set(0, 0.37, 0); headPiv.add(crown);
-        for (const sx of [-0.18, 0.18]) {
-          const flap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.19, 0.14), matHat);
-          flap.position.set(sx, 0.23, -0.01); headPiv.add(flap);
-        }
-      } else if (prof.hatStyle === "cap") {
-        const dome = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.12, 0.32), matHat);
-        dome.position.set(0, 0.35, -0.01); headPiv.add(dome);
-        const brim = new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.03, 0.16), matHat);
-        brim.position.set(0, 0.31, 0.19); headPiv.add(brim);
-      } else if (prof.hatStyle === "beanie") {
-        const knit = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 0.17, 8), matHat);
-        knit.position.set(0, 0.38, -0.01); headPiv.add(knit);
-      } else if (prof.hatStyle === "police_cap") {
-        const matCrown = new THREE.MeshStandardMaterial({ color: prof.hatColor || "#0b1a2e", roughness: 0.55 });
-        const matVisor = new THREE.MeshStandardMaterial({ color: 0x090c12, roughness: 0.14, metalness: 0.72 });
-        const matGold  = new THREE.MeshStandardMaterial({ color: 0xf4c430, roughness: 0.25, metalness: 0.85 });
-        const crown = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.165, 0.11, 10), matCrown);
+      if (prof.hatStyle === "police_cap") {
+        const matCrown = trackOwned(new THREE.MeshStandardMaterial({ color: prof.hatColor || "#0b1a2e", roughness: 0.55 }));
+        const crown = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.20, 0.165, 0.11, 10)), matCrown);
         crown.position.set(0, 0.38, -0.005); crown.castShadow = true; headPiv.add(crown);
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(0.172, 0.172, 0.032, 10), matGold);
+        const band = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.172, 0.172, 0.032, 10)), SMat.polGold);
         band.position.set(0, 0.335, -0.005); headPiv.add(band);
-        const visor = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.022, 0.16), matVisor);
+        const visor = new THREE.Mesh(SGeo.unitBox, SMat.polVisor);
+        visor.scale.set(0.28, 0.022, 0.16);
         visor.position.set(0, 0.315, 0.17); visor.rotation.x = 0.12; headPiv.add(visor);
-        const crest = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.055, 0.02), matGold);
+        const crest = new THREE.Mesh(SGeo.unitBox, SMat.polGold);
+        crest.scale.set(0.055, 0.055, 0.02);
         crest.position.set(0, 0.385, 0.175); headPiv.add(crest);
-        thermalMats.push(matCrown);
+        addThermalMat(matCrown);
+      } else {
+        const matHat = trackOwned(new THREE.MeshStandardMaterial({ color: prof.hatColor || "#2a323b", roughness: 0.88 }));
+        addThermalMat(matHat);
+        if (prof.hatStyle === "ushanka") {
+          const crown = new THREE.Mesh(SGeo.unitBox, matHat);
+          crown.scale.set(0.35, 0.17, 0.35);
+          crown.position.set(0, 0.37, 0); headPiv.add(crown);
+          for (const sx of [-0.18, 0.18]) {
+            const flap = new THREE.Mesh(SGeo.unitBox, matHat);
+            flap.scale.set(0.05, 0.19, 0.14);
+            flap.position.set(sx, 0.23, -0.01); headPiv.add(flap);
+          }
+        } else if (prof.hatStyle === "cap") {
+          const dome = new THREE.Mesh(SGeo.unitBox, matHat);
+          dome.scale.set(0.32, 0.12, 0.32);
+          dome.position.set(0, 0.35, -0.01); headPiv.add(dome);
+          const brim = new THREE.Mesh(SGeo.unitBox, matHat);
+          brim.scale.set(0.30, 0.03, 0.16);
+          brim.position.set(0, 0.31, 0.19); headPiv.add(brim);
+        } else if (prof.hatStyle === "beanie") {
+          const knit = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.14, 0.17, 0.17, 8)), matHat);
+          knit.position.set(0, 0.38, -0.01); headPiv.add(knit);
+        }
       }
     }
 
     // Dedicated Police Officer Uniform Details (gold shoulder epaulets, chest badge, tie, radio & holster!)
     if (prof.isPoliceUniform) {
-      const matBadge = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.22, metalness: 0.88 });
-      const matTrim  = new THREE.MeshStandardMaterial({ color: 0x090f1a, roughness: 0.72, metalness: 0.25 });
-      const matEpaulet = new THREE.MeshStandardMaterial({ color: prof.policeRegion === "zolotoy" ? 0xf59e0b : 0x38bdf8, roughness: 0.38, metalness: 0.65 });
+      const matBadge = SMat.polBadge;
+      const matTrim  = SMat.polTrim;
+      const matEpaulet = (prof.policeRegion === "zolotoy") ? SMat.polEpZol : SMat.polEpDef;
+      addThermalMat(matTrim);
+      addThermalMat(matBadge);
+      addThermalMat(matEpaulet);
       const chestZ = isFem ? 0.125 : 0.142;
       // Metallic Police Shield Badge on left chest
-      const badge = new THREE.Mesh(new THREE.BoxGeometry(0.068, 0.082, 0.022), matBadge);
+      const badge = new THREE.Mesh(SGeo.unitBox, matBadge);
+      badge.scale.set(0.068, 0.082, 0.022);
       badge.position.set(0.095, 0.44, chestZ); torsoPiv.add(badge);
       // Nameplate on right chest
-      const nameTag = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.024, 0.018), matBadge);
+      const nameTag = new THREE.Mesh(SGeo.unitBox, matBadge);
+      nameTag.scale.set(0.075, 0.024, 0.018);
       nameTag.position.set(-0.095, 0.44, chestZ); torsoPiv.add(nameTag);
       // Officer Necktie
-      const tie = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.28, 0.02), matTrim);
+      const tie = new THREE.Mesh(SGeo.unitBox, matTrim);
+      tie.scale.set(0.045, 0.28, 0.02);
       tie.position.set(0, 0.44, chestZ - 0.002); torsoPiv.add(tie);
       // Shoulder Epaulets
       for (const sx of [-0.18, 0.18]) {
-        const ep = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.026, 0.065), matEpaulet);
+        const ep = new THREE.Mesh(SGeo.unitBox, matEpaulet);
+        ep.scale.set(0.11, 0.026, 0.065);
         ep.position.set(sx, 0.635, 0); torsoPiv.add(ep);
       }
       // Shoulder Radio + Hip Holster
-      const radio = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.11, 0.045), matTrim);
+      const radio = new THREE.Mesh(SGeo.unitBox, matTrim);
+      radio.scale.set(0.055, 0.11, 0.045);
       radio.position.set(0.16, 0.50, chestZ - 0.01); torsoPiv.add(radio);
-      const holster = new THREE.Mesh(new THREE.BoxGeometry(0.075, 0.18, 0.11), matTrim);
+      const holster = new THREE.Mesh(SGeo.unitBox, matTrim);
+      holster.scale.set(0.075, 0.18, 0.11);
       holster.position.set(-0.22, -0.02, 0.02); torsoPiv.add(holster);
     }
 
-    const makeLimb = (parent, w, h, d, mat, px, py) => {
-      const piv = new THREE.Group(); piv.position.set(px, py, 0);
-      const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
-      m.position.y = -h * 0.5; m.castShadow = true; piv.add(m); parent.add(piv);
-      return piv;
-    };
-
     const shoulderX = isFem ? 0.27 : 0.33;
-    const armW = isFem ? 0.12 : 0.15;
     // Rounded shoulder caps, jacket collar & tactical belt with buckle for richer silhouette
-    const shGeo = new THREE.SphereGeometry(armW * 0.62, 8, 6);
+    const shGeo = isFem ? SGeo.shCapF : SGeo.shCapM;
     for (const sx of [-shoulderX + 0.01, shoulderX - 0.01]) {
       const shCap = new THREE.Mesh(shGeo, matShirt);
       shCap.position.set(sx, 0.56, 0); shCap.castShadow = true; shCap.receiveShadow = true;
       torsoPiv.add(shCap);
     }
-    const collar = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.135, 0.065, 10), matShirt);
+    const collar = new THREE.Mesh(SGeo.collar, matShirt);
     collar.position.set(0, 0.64, 0); collar.castShadow = true; torsoPiv.add(collar);
-    const matBelt = new THREE.MeshStandardMaterial({ color: 0x1b1e24, roughness: 0.78, metalness: 0.15 });
-    const matBuckle = new THREE.MeshStandardMaterial({ color: 0xc8a951, roughness: 0.32, metalness: 0.78 });
-    const belt = new THREE.Mesh(new THREE.BoxGeometry(isFem ? 0.35 : 0.44, 0.065, isFem ? 0.23 : 0.27), matBelt);
+    const belt = new THREE.Mesh(isFem ? SGeo.beltF : SGeo.beltM, SMat.belt);
     belt.position.set(0, 0.03, 0); belt.castShadow = true; torsoPiv.add(belt);
-    const buckle = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.072, 0.03), matBuckle);
+    const buckle = new THREE.Mesh(SGeo.buckle, SMat.buckle);
     buckle.position.set(0, 0.03, (isFem ? 0.12 : 0.14)); torsoPiv.add(buckle);
 
     // v29.6 6-Tier Dynamic Body Armor Overshirts / Tactical Rigs (lazy-built per tier!)
     const armorVest = new THREE.Group();
     armorVest.visible = false;
     torsoPiv.add(armorVest);
+    const VALID_ARMOR_TIERS = ["kevlar_light", "militsiya_tac", "ratnik_6b45", "ceramic_iv", "eod_juggernaut", "silver_exo"];
+    const _resolveArmorTier = (tierId) => (tierId && VALID_ARMOR_TIERS.includes(tierId)) ? tierId : "militsiya_tac";
     const _armorTierCache = {};
     let _activeArmorTier = null;
+    let _activeArmorMesh = null;
     const vestW = isFem ? 0.37 : 0.47, vestD = isFem ? 0.255 : 0.295;
     const _getOrBuildArmorTier = (tierId) => {
-      const tid = (tierId && ["kevlar_light", "militsiya_tac", "ratnik_6b45", "ceramic_iv", "eod_juggernaut", "silver_exo"].includes(tierId))
-        ? tierId : "militsiya_tac";
+      const tid = _resolveArmorTier(tierId);
       if (_armorTierCache[tid]) return _armorTierCache[tid];
       const grp = new THREE.Group();
+      const AM = SMat.armor;
       const addPart = (w, h, d, mat, x, y, z, rx = 0, ry = 0, rz = 0) => {
-        const m = new THREE.Mesh(new THREE.BoxGeometry(w, h, d), mat);
+        const m = new THREE.Mesh(SGeo.unitBox, mat);
+        m.scale.set(w, h, d);
         m.position.set(x, y, z);
         if (rx || ry || rz) m.rotation.set(rx, ry, rz);
         m.castShadow = true; m.receiveShadow = true;
         grp.add(m);
+        addThermalMat(mat);
         return m;
       };
       if (tid === "kevlar_light") {
         // TIER I: Concealed Sleek Slate Kevlar Aramid Overshirt / Under-Vest
-        const mBase  = new THREE.MeshStandardMaterial({ color: 0x3b4450, roughness: 0.88, metalness: 0.08 });
-        const mTrim  = new THREE.MeshStandardMaterial({ color: 0x242a32, roughness: 0.78, metalness: 0.14 });
-        addPart(vestW * 0.94, 0.38, vestD * 0.94, mBase, 0, 0.34, 0);
+        addPart(vestW * 0.94, 0.38, vestD * 0.94, AM.kevBase, 0, 0.34, 0);
         for (const pz of [vestD * 0.48, -vestD * 0.48]) {
-          addPart(vestW * 0.66, 0.25, 0.022, mTrim, 0, 0.35, pz);
+          addPart(vestW * 0.66, 0.25, 0.022, AM.kevTrim, 0, 0.35, pz);
         }
         for (const sx of [-0.115, 0.115]) {
-          addPart(0.062, 0.13, vestD * 0.84, mTrim, sx, 0.57, 0);
+          addPart(0.062, 0.13, vestD * 0.84, AM.kevTrim, sx, 0.57, 0);
         }
-        addPart(vestW * 0.98, 0.055, vestD * 0.96, mTrim, 0, 0.17, 0); // sleek cummerbund belt
+        addPart(vestW * 0.98, 0.055, vestD * 0.96, AM.kevTrim, 0, 0.17, 0); // sleek cummerbund belt
       } else if (tid === "militsiya_tac") {
         // TIER II: Militsiya Deep-Navy Patrol Tactical Vest + Reflective Stripe & Badge
-        const mNavy  = new THREE.MeshStandardMaterial({ color: 0x1a2c47, roughness: 0.80, metalness: 0.16 });
-        const mDark  = new THREE.MeshStandardMaterial({ color: 0x111a28, roughness: 0.72, metalness: 0.24 });
-        const mStrip = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.2 });
-        const mGold  = new THREE.MeshStandardMaterial({ color: 0xf4c430, roughness: 0.30, metalness: 0.78 });
-        addPart(vestW, 0.42, vestD, mNavy, 0, 0.35, 0);
+        addPart(vestW, 0.42, vestD, AM.milNavy, 0, 0.35, 0);
         for (const pz of [vestD * 0.51, -vestD * 0.51]) {
-          addPart(vestW * 0.76, 0.30, 0.026, mDark, 0, 0.36, pz);
-          addPart(vestW * 0.78, 0.036, 0.032, mStrip, 0, 0.43, pz); // patrol reflective stripe
+          addPart(vestW * 0.76, 0.30, 0.026, AM.milDark, 0, 0.36, pz);
+          addPart(vestW * 0.78, 0.036, 0.032, AM.milStrip, 0, 0.43, pz); // patrol reflective stripe
         }
-        addPart(0.052, 0.062, 0.024, mGold, 0.095, 0.46, vestD * 0.53); // chest shield badge
-        addPart(0.048, 0.088, 0.038, mDark, -0.14, 0.51, vestD * 0.50); // shoulder radio mic
-        for (const sx of [-0.125, 0.125]) addPart(0.074, 0.14, vestD * 0.88, mDark, sx, 0.59, 0);
-        for (let pi = -1; pi <= 1; pi++) addPart(0.082, 0.115, 0.050, mDark, pi * 0.105, 0.21, vestD * 0.5 + 0.032);
+        addPart(0.052, 0.062, 0.024, AM.milGold, 0.095, 0.46, vestD * 0.53); // chest shield badge
+        addPart(0.048, 0.088, 0.038, AM.milDark, -0.14, 0.51, vestD * 0.50); // shoulder radio mic
+        for (const sx of [-0.125, 0.125]) addPart(0.074, 0.14, vestD * 0.88, AM.milDark, sx, 0.59, 0);
+        for (let pi = -1; pi <= 1; pi++) addPart(0.082, 0.115, 0.050, AM.milDark, pi * 0.105, 0.21, vestD * 0.5 + 0.032);
       } else if (tid === "ratnik_6b45") {
         // TIER III: 6B45 Ratnik EMR Olive Plate Carrier + Granit-5A Plates + Shoulder Pads + Radio Whip!
-        const mOlive = new THREE.MeshStandardMaterial({ color: 0x384a32, roughness: 0.84, metalness: 0.14 });
-        const mPlate = new THREE.MeshStandardMaterial({ color: 0x253221, roughness: 0.72, metalness: 0.25 });
-        const mMolle = new THREE.MeshStandardMaterial({ color: 0x1e261c, roughness: 0.85, metalness: 0.15 });
-        addPart(vestW * 1.03, 0.44, vestD * 1.02, mOlive, 0, 0.36, 0);
+        addPart(vestW * 1.03, 0.44, vestD * 1.02, AM.ratOlive, 0, 0.36, 0);
         for (const pz of [vestD * 0.52, -vestD * 0.52]) {
-          addPart(vestW * 0.74, 0.32, 0.038, mPlate, 0, 0.38, pz); // Granit-5A plate bag
-          for (let r = 0; r < 3; r++) addPart(vestW * 0.76, 0.016, 0.044, mMolle, 0, 0.29 + r * 0.075, pz);
+          addPart(vestW * 0.74, 0.32, 0.038, AM.ratPlate, 0, 0.38, pz); // Granit-5A plate bag
+          for (let r = 0; r < 3; r++) addPart(vestW * 0.76, 0.016, 0.044, AM.ratMolle, 0, 0.29 + r * 0.075, pz);
         }
         for (const sx of [-1, 1]) {
-          addPart(0.084, 0.14, vestD * 0.90, mPlate, sx * 0.13, 0.59, 0);
+          addPart(0.084, 0.14, vestD * 0.90, AM.ratPlate, sx * 0.13, 0.59, 0);
           // Olive tactical shoulder pads over upper sleeves
-          addPart(0.115, 0.12, 0.165, mOlive, sx * (vestW * 0.54), 0.53, 0, 0, 0, -sx * 0.18);
+          addPart(0.115, 0.12, 0.165, AM.ratOlive, sx * (vestW * 0.54), 0.53, 0, 0, 0, -sx * 0.18);
         }
-        for (let pi = -1; pi <= 1; pi++) addPart(0.086, 0.145, 0.062, mPlate, pi * 0.108, 0.22, vestD * 0.52 + 0.035);
+        for (let pi = -1; pi <= 1; pi++) addPart(0.086, 0.145, 0.062, AM.ratPlate, pi * 0.108, 0.22, vestD * 0.52 + 0.035);
         // Back radio pouch + tactical whip antenna!
-        addPart(0.082, 0.15, 0.065, mMolle, 0.12, 0.42, -vestD * 0.54 - 0.03);
-        const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.008, 0.42, 6), mMolle);
+        addPart(0.082, 0.15, 0.065, AM.ratMolle, 0.12, 0.42, -vestD * 0.54 - 0.03);
+        const whip = new THREE.Mesh(SGeo.whip, AM.ratMolle);
         whip.position.set(0.14, 0.68, -vestD * 0.54 - 0.03);
         whip.rotation.x = -0.14;
         grp.add(whip);
       } else if (tid === "ceramic_iv") {
         // TIER IV: Coyote-Tan & Charcoal Level-IV Ceramic Assault Rig + Side Plates + Admin Pouch + Pauldrons
-        const mTan   = new THREE.MeshStandardMaterial({ color: 0x8f7a56, roughness: 0.78, metalness: 0.14 });
-        const mChar  = new THREE.MeshStandardMaterial({ color: 0x22262c, roughness: 0.60, metalness: 0.38 });
-        const mGold  = new THREE.MeshStandardMaterial({ color: 0xffd166, roughness: 0.42, metalness: 0.50 });
-        addPart(vestW * 1.05, 0.45, vestD * 1.05, mTan, 0, 0.36, 0);
+        addPart(vestW * 1.05, 0.45, vestD * 1.05, AM.cerTan, 0, 0.36, 0);
         for (const pz of [vestD * 0.54, -vestD * 0.54]) {
-          addPart(vestW * 0.78, 0.34, 0.048, mChar, 0, 0.38, pz); // heavy boron-carbide trauma plate
+          addPart(vestW * 0.78, 0.34, 0.048, AM.cerChar, 0, 0.38, pz); // heavy boron-carbide trauma plate
         }
         for (const sx of [-1, 1]) {
-          addPart(0.045, 0.24, vestD * 0.72, mChar, sx * (vestW * 0.54), 0.30, 0); // side cummerbund plates
-          addPart(0.088, 0.14, vestD * 0.92, mChar, sx * 0.135, 0.60, 0);
-          addPart(0.13, 0.14, 0.18, mTan, sx * (vestW * 0.56), 0.53, 0, 0, 0, -sx * 0.20); // heavy shoulder pauldrons
+          addPart(0.045, 0.24, vestD * 0.72, AM.cerChar, sx * (vestW * 0.54), 0.30, 0); // side cummerbund plates
+          addPart(0.088, 0.14, vestD * 0.92, AM.cerChar, sx * 0.135, 0.60, 0);
+          addPart(0.13, 0.14, 0.18, AM.cerTan, sx * (vestW * 0.56), 0.53, 0, 0, 0, -sx * 0.20); // heavy shoulder pauldrons
         }
-        addPart(0.16, 0.095, 0.052, mTan, 0, 0.47, vestD * 0.55 + 0.032); // chest admin pouch
-        addPart(0.085, 0.032, 0.058, mGold, 0, 0.49, vestD * 0.55 + 0.035); // unit morale patch
-        for (let pi = -1; pi <= 1; pi++) addPart(0.092, 0.155, 0.072, mTan, pi * 0.112, 0.22, vestD * 0.54 + 0.04);
+        addPart(0.16, 0.095, 0.052, AM.cerTan, 0, 0.47, vestD * 0.55 + 0.032); // chest admin pouch
+        addPart(0.085, 0.032, 0.058, AM.cerGold, 0, 0.49, vestD * 0.55 + 0.035); // unit morale patch
+        for (let pi = -1; pi <= 1; pi++) addPart(0.092, 0.155, 0.072, AM.cerTan, pi * 0.112, 0.22, vestD * 0.54 + 0.04);
       } else if (tid === "eod_juggernaut") {
         // TIER V: Heavy EOD Juggernaut Blast Suit — High Ballistic Neck Collar + Layered Plates + Pauldrons + Groin Flap!
-        const mEod   = new THREE.MeshStandardMaterial({ color: 0x3b4238, roughness: 0.74, metalness: 0.28 });
-        const mHeavy = new THREE.MeshStandardMaterial({ color: 0x1e231d, roughness: 0.58, metalness: 0.44 });
-        const mAmb   = new THREE.MeshStandardMaterial({ color: 0xff9f1c, emissive: 0x7c2d12, emissiveIntensity: 0.25, roughness: 0.45, metalness: 0.30 });
-        addPart(vestW * 1.12, 0.48, vestD * 1.14, mEod, 0, 0.36, 0);
+        addPart(vestW * 1.12, 0.48, vestD * 1.14, AM.eodBase, 0, 0.36, 0);
         for (const pz of [vestD * 0.59, -vestD * 0.59]) {
-          addPart(vestW * 0.86, 0.36, 0.058, mHeavy, 0, 0.38, pz);
-          addPart(vestW * 0.88, 0.036, 0.064, mAmb, 0, 0.48, pz); // amber EOD blast stripe
+          addPart(vestW * 0.86, 0.36, 0.058, AM.eodHeavy, 0, 0.38, pz);
+          addPart(vestW * 0.88, 0.036, 0.064, AM.eodAmb, 0, 0.48, pz); // amber EOD blast stripe
         }
         // Iconic high wrap-around EOD ballistic blast collar!
-        addPart(vestW * 0.74, 0.13, 0.048, mHeavy, 0, 0.64,  vestD * 0.48, -0.18);
-        addPart(vestW * 0.78, 0.15, 0.052, mHeavy, 0, 0.65, -vestD * 0.46,  0.14);
+        addPart(vestW * 0.74, 0.13, 0.048, AM.eodHeavy, 0, 0.64,  vestD * 0.48, -0.18);
+        addPart(vestW * 0.78, 0.15, 0.052, AM.eodHeavy, 0, 0.65, -vestD * 0.46,  0.14);
         for (const sx of [-1, 1]) {
-          addPart(0.052, 0.14, vestD * 0.82, mHeavy, sx * (vestW * 0.38), 0.64, 0);
+          addPart(0.052, 0.14, vestD * 0.82, AM.eodHeavy, sx * (vestW * 0.38), 0.64, 0);
           // Massive armored blast pauldrons
-          addPart(0.16, 0.18, 0.22, mEod,   sx * (vestW * 0.60), 0.53, 0, 0, 0, -sx * 0.22);
-          addPart(0.17, 0.04, 0.23, mAmb,   sx * (vestW * 0.61), 0.56, 0, 0, 0, -sx * 0.22);
+          addPart(0.16, 0.18, 0.22, AM.eodBase, sx * (vestW * 0.60), 0.53, 0, 0, 0, -sx * 0.22);
+          addPart(0.17, 0.04, 0.23, AM.eodAmb,  sx * (vestW * 0.61), 0.56, 0, 0, 0, -sx * 0.22);
         }
         // Front abdomen/groin blast flap
-        addPart(vestW * 0.64, 0.16, 0.052, mHeavy, 0, 0.08, vestD * 0.56, 0.10);
+        addPart(vestW * 0.64, 0.16, 0.052, AM.eodHeavy, 0, 0.08, vestD * 0.56, 0.10);
       } else {
         // TIER VI: Silver Directive Exo-Plate — Faceted Titanium-Obsidian Rig + Glowing Violet Core + Dorsal Exo-Struts!
-        const mExo   = new THREE.MeshStandardMaterial({ color: 0x1a1e26, roughness: 0.32, metalness: 0.74 });
-        const mTi    = new THREE.MeshStandardMaterial({ color: 0x566170, roughness: 0.28, metalness: 0.82 });
-        const mGlow  = new THREE.MeshBasicMaterial({ color: 0xe879f9 });
-        addPart(vestW * 1.10, 0.46, vestD * 1.10, mExo, 0, 0.36, 0);
+        addPart(vestW * 1.10, 0.46, vestD * 1.10, AM.exoBase, 0, 0.36, 0);
         // Angular faceted titanium chest & back cuirass
-        addPart(vestW * 0.84, 0.22, 0.065, mTi,  0, 0.45,  vestD * 0.57, -0.12);
-        addPart(vestW * 0.74, 0.18, 0.056, mExo, 0, 0.25,  vestD * 0.56,  0.10);
-        addPart(vestW * 0.82, 0.36, 0.062, mTi,  0, 0.38, -vestD * 0.57);
+        addPart(vestW * 0.84, 0.22, 0.065, AM.exoTi,   0, 0.45,  vestD * 0.57, -0.12);
+        addPart(vestW * 0.74, 0.18, 0.056, AM.exoBase, 0, 0.25,  vestD * 0.56,  0.10);
+        addPart(vestW * 0.82, 0.36, 0.062, AM.exoTi,   0, 0.38, -vestD * 0.57);
         // Glowing Silver Directive magenta-violet reactor core & dorsal power spine
-        addPart(0.11, 0.075, 0.072, mGlow, 0, 0.45,  vestD * 0.58);
-        addPart(0.042, 0.30, 0.072, mGlow, 0, 0.38, -vestD * 0.58);
+        addPart(0.11,  0.075, 0.072, AM.exoGlow, 0, 0.45,  vestD * 0.58);
+        addPart(0.042, 0.30,  0.072, AM.exoGlow, 0, 0.38, -vestD * 0.58);
         // Twin dorsal exo-frame hydraulic struts + armored shoulder guards
         for (const sx of [-1, 1]) {
-          addPart(0.058, 0.52, 0.068, mTi,  sx * 0.14, 0.40, -vestD * 0.64);
-          addPart(0.044, 0.16, 0.14,  mTi,  sx * 0.14, 0.64, -vestD * 0.46, 0.35);
-          addPart(0.15, 0.15, 0.21,   mExo, sx * (vestW * 0.58), 0.55, 0, 0, 0, -sx * 0.22);
-          addPart(0.155, 0.028, 0.18, mGlow, sx * (vestW * 0.59), 0.59, 0, 0, 0, -sx * 0.22);
+          addPart(0.058, 0.52,  0.068, AM.exoTi,   sx * 0.14, 0.40, -vestD * 0.64);
+          addPart(0.044, 0.16,  0.14,  AM.exoTi,   sx * 0.14, 0.64, -vestD * 0.46, 0.35);
+          addPart(0.15,  0.15,  0.21,  AM.exoBase, sx * (vestW * 0.58), 0.55, 0, 0, 0, -sx * 0.22);
+          addPart(0.155, 0.028, 0.18,  AM.exoGlow, sx * (vestW * 0.59), 0.59, 0, 0, 0, -sx * 0.22);
         }
       }
       grp.visible = false;
@@ -313,39 +398,44 @@ KK.AvatarBuilder = {
     };
 
     // Avatar faces +Z: +X is Character LEFT, -X is Character RIGHT!
+    const armUpperGeo = isFem ? SGeo.armUpperF : SGeo.armUpperM;
+    const armForeGeo  = isFem ? SGeo.armForeF  : SGeo.armForeM;
+    const handGeo     = isFem ? SGeo.handF     : SGeo.handM;
+
     // Articulated Left Arm + Left Elbow
     const armL = new THREE.Group(); armL.position.set(shoulderX, 0.56, 0); torsoPiv.add(armL);
-    const armLUpper = new THREE.Mesh(new THREE.BoxGeometry(armW, 0.28, armW + 0.01), matShirt);
+    const armLUpper = new THREE.Mesh(armUpperGeo, matShirt);
     armLUpper.position.y = -0.14; armLUpper.castShadow = true; armLUpper.receiveShadow = true; armL.add(armLUpper);
     const elbowL = new THREE.Group(); elbowL.position.y = -0.28; armL.add(elbowL);
-    const armLFore = new THREE.Mesh(new THREE.BoxGeometry(armW * 0.94, 0.28, armW), matShirt);
+    const armLFore = new THREE.Mesh(armForeGeo, matShirt);
     armLFore.position.y = -0.14; armLFore.castShadow = true; armLFore.receiveShadow = true; elbowL.add(armLFore);
 
     // Articulated Right Arm + Right Elbow
     const armR = new THREE.Group(); armR.position.set(-shoulderX, 0.56, 0); torsoPiv.add(armR);
-    const armRUpper = new THREE.Mesh(new THREE.BoxGeometry(armW, 0.28, armW + 0.01), matShirt);
+    const armRUpper = new THREE.Mesh(armUpperGeo, matShirt);
     armRUpper.position.y = -0.14; armRUpper.castShadow = true; armRUpper.receiveShadow = true; armR.add(armRUpper);
     const elbowR = new THREE.Group(); elbowR.position.y = -0.28; armR.add(elbowR);
-    const armRFore = new THREE.Mesh(new THREE.BoxGeometry(armW * 0.94, 0.28, armW), matShirt);
+    const armRFore = new THREE.Mesh(armForeGeo, matShirt);
     armRFore.position.y = -0.14; armRFore.castShadow = true; armRFore.receiveShadow = true; elbowR.add(armRFore);
     armL.rotation.order = "YXZ";
     armR.rotation.order = "YXZ";
     // Hands (mounted on elbows so they follow forearm bend!)
-    const handGeo = new THREE.BoxGeometry(armW * 0.9, 0.11, armW * 0.9);
     const handL = new THREE.Mesh(handGeo, matSkin); handL.position.y = -0.30; handL.castShadow = true; elbowL.add(handL);
     const handR = new THREE.Mesh(handGeo, matSkin); handR.position.y = -0.30; handR.castShadow = true; elbowR.add(handR);
 
     // Articulated Legs with Knee Joints + Boots
     const legX = isFem ? 0.13 : 0.14;
-    const legW = isFem ? 0.15 : 0.18;
+    const thighGeo = isFem ? SGeo.thighF : SGeo.thighM;
+    const shinGeo  = isFem ? SGeo.shinF  : SGeo.shinM;
+    const bootGeo  = isFem ? SGeo.bootF  : SGeo.bootM;
     const makeArticulatedLeg = (lx) => {
       const hip = new THREE.Group(); hip.position.set(lx, -0.02, 0); pelvis.add(hip);
-      const thigh = new THREE.Mesh(new THREE.BoxGeometry(legW, 0.36, legW + 0.02), matPants);
+      const thigh = new THREE.Mesh(thighGeo, matPants);
       thigh.position.y = -0.18; thigh.castShadow = true; thigh.receiveShadow = true; hip.add(thigh);
       const knee = new THREE.Group(); knee.position.y = -0.36; hip.add(knee);
-      const shin = new THREE.Mesh(new THREE.BoxGeometry(legW * 0.92, 0.36, legW), matPants);
+      const shin = new THREE.Mesh(shinGeo, matPants);
       shin.position.y = -0.18; shin.castShadow = true; shin.receiveShadow = true; knee.add(shin);
-      const boot = new THREE.Mesh(new THREE.BoxGeometry(legW + 0.02, 0.14, 0.27), matBoot);
+      const boot = new THREE.Mesh(bootGeo, matBoot);
       boot.position.set(0, -0.34, 0.04); boot.castShadow = true; boot.receiveShadow = true; knee.add(boot);
       return { hip, knee };
     };
@@ -354,24 +444,21 @@ KK.AvatarBuilder = {
     const legL = _legL.hip, kneeL = _legL.knee;
     const legR = _legR.hip, kneeR = _legR.knee;
 
-    const heldCrate = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.44, 0.56), new THREE.MeshStandardMaterial({ color: 0xb07c40, roughness: 0.85 }));
+    const heldCrate = new THREE.Mesh(SGeo.crate, SMat.crate);
     heldCrate.position.set(0, 0.32, 0.48); heldCrate.visible = false; heldCrate.castShadow = true; torsoPiv.add(heldCrate);
     // Attach wrench to elbowR so it stays locked to handR!
-    const wrench = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.06, 0.42), new THREE.MeshStandardMaterial({ color: 0xb8c0c8, metalness: 0.8, roughness: 0.3 }));
+    const wrench = new THREE.Mesh(SGeo.wrench, SMat.wrench);
     wrench.position.set(0, -0.26, 0.18); wrench.visible = false; wrench.castShadow = true; elbowR.add(wrench);
 
     // Handheld Tactical LED Flashlight attached to right hand (elbowR)
     const flashlight = new THREE.Group();
-    const flMatBody = new THREE.MeshStandardMaterial({ color: 0x1b2028, metalness: 0.72, roughness: 0.32 });
-    const flMatRing = new THREE.MeshStandardMaterial({ color: 0x475569, metalness: 0.85, roughness: 0.25 });
-    const flMatLens = new THREE.MeshBasicMaterial({ color: 0xfff6d6 });
-    const flBody = new THREE.Mesh(new THREE.CylinderGeometry(0.024, 0.021, 0.20, 8), flMatBody);
+    const flBody = new THREE.Mesh(SGeo.flBody, SMat.flBody);
     flBody.rotation.x = Math.PI * 0.5;
     flashlight.add(flBody);
-    const flHead = new THREE.Mesh(new THREE.CylinderGeometry(0.036, 0.025, 0.065, 10), flMatRing);
+    const flHead = new THREE.Mesh(SGeo.flHead, SMat.flRing);
     flHead.rotation.x = Math.PI * 0.5; flHead.position.z = 0.115;
     flashlight.add(flHead);
-    const flLens = new THREE.Mesh(new THREE.CircleGeometry(0.031, 10), flMatLens);
+    const flLens = new THREE.Mesh(SGeo.flLens, SMat.flLens);
     flLens.position.z = 0.149;
     flashlight.add(flLens);
     flashlight.position.set(0, -0.33, 0.02);
@@ -382,12 +469,14 @@ KK.AvatarBuilder = {
     // v19.6 3D PARACHUTE HARNESS PACK + INFLATABLE CANOPY & SHROUD LINES (Hidden until mid-air bailout!)
     const paraPack = new THREE.Group();
     if (!(opts && opts.isNpc)) {
-      const matPack  = new THREE.MeshStandardMaterial({ color: 0x3b4834, roughness: 0.85 });
-      const matStrap = new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.90 });
-      const packBox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.44, 0.16), matPack);
+      const matPack  = trackOwned(new THREE.MeshStandardMaterial({ color: 0x3b4834, roughness: 0.85 }));
+      const matStrap = trackOwned(new THREE.MeshStandardMaterial({ color: 0x1e2226, roughness: 0.90 }));
+      const packBox = new THREE.Mesh(SGeo.unitBox, matPack);
+      packBox.scale.set(0.32, 0.44, 0.16);
       packBox.position.set(0, 0.36, -0.22); packBox.castShadow = true; paraPack.add(packBox);
       for (const sx of [-0.13, 0.13]) {
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.52, 0.26), matStrap);
+        const strap = new THREE.Mesh(SGeo.unitBox, matStrap);
+        strap.scale.set(0.05, 0.52, 0.26);
         strap.position.set(sx, 0.36, -0.02); paraPack.add(strap);
       }
     }
@@ -397,10 +486,10 @@ KK.AvatarBuilder = {
     const parachuteCanopy = new THREE.Group();
     parachuteCanopy.position.set(0, 1.48, -0.04);
     if (!(opts && opts.isNpc)) {
-      const matCanopyA = new THREE.MeshStandardMaterial({ color: 0xe85d04, roughness: 0.72, side: THREE.DoubleSide });
-      const matCanopyB = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.74, side: THREE.DoubleSide });
-      const matCanopyC = new THREE.MeshStandardMaterial({ color: 0x3d5a3b, roughness: 0.76, side: THREE.DoubleSide });
-      const matCord    = new THREE.MeshStandardMaterial({ color: 0xdbe3ea, roughness: 0.85 });
+      const matCanopyA = trackOwned(new THREE.MeshStandardMaterial({ color: 0xe85d04, roughness: 0.72, side: THREE.DoubleSide }));
+      const matCanopyB = trackOwned(new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.74, side: THREE.DoubleSide }));
+      const matCanopyC = trackOwned(new THREE.MeshStandardMaterial({ color: 0x3d5a3b, roughness: 0.76, side: THREE.DoubleSide }));
+      const matCord    = trackOwned(new THREE.MeshStandardMaterial({ color: 0xdbe3ea, roughness: 0.85 }));
       const domeY = 2.95;
       const domeR = 2.45;
       // 8-gore striped Soviet rescue parachute dome!
@@ -409,7 +498,7 @@ KK.AvatarBuilder = {
         const a0 = (i / gores) * Math.PI * 2;
         const gMat = (i % 4 === 0) ? matCanopyA : ((i % 2 === 0) ? matCanopyB : matCanopyC);
         const gore = new THREE.Mesh(
-          new THREE.SphereGeometry(domeR, 4, 6, a0, (Math.PI * 2) / gores, 0.12, Math.PI * 0.44),
+          trackOwned(new THREE.SphereGeometry(domeR, 4, 6, a0, (Math.PI * 2) / gores, 0.12, Math.PI * 0.44)),
           gMat
         );
         gore.scale.set(1.0, 0.62, 1.0);
@@ -424,13 +513,13 @@ KK.AvatarBuilder = {
         const tgtY = 0.08;
         const dx = rx - tgtX, dy = ry - tgtY, dz = rz;
         const cLen = Math.hypot(dx, dy, dz);
-        const cord = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.008, cLen, 4), matCord);
+        const cord = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.008, 0.008, cLen, 4)), matCord);
         cord.position.set((rx + tgtX) * 0.5, (ry + tgtY) * 0.5, rz * 0.5);
         cord.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(dx / cLen, dy / cLen, dz / cLen));
         parachuteCanopy.add(cord);
       }
       // Apex vent cap
-      const vent = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.06, 8), matCanopyA);
+      const vent = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.32, 0.36, 0.06, 8)), matCanopyA);
       vent.position.set(0, domeY + domeR * 0.60, 0);
       parachuteCanopy.add(vent);
     }
@@ -457,17 +546,47 @@ KK.AvatarBuilder = {
     }
 
     const builderRef = this;
+    const resolveWeaponBuilder = () => {
+      if (builderRef && typeof builderRef._buildHandheldWeaponMesh === "function") {
+        return builderRef._buildHandheldWeaponMesh.bind(builderRef);
+      }
+      if (KK.VehicleBuilder && typeof KK.VehicleBuilder._buildHandheldWeaponMesh === "function") {
+        return KK.VehicleBuilder._buildHandheldWeaponMesh.bind(KK.VehicleBuilder);
+      }
+      return null;
+    };
+
     root.userData = {
       bodyGrp, pelvis, torsoPiv, headPiv, armL, elbowL, armR, elbowR, legL, kneeL, legR, kneeR, armorVest,
       heldCrate, wrench, weaponMount, tag, paraPack, parachuteCanopy, thermalMats,
       recoilKick: 0, muzzleTimer: 0, ejectTimer: 0,
+      dispose() {
+        for (const res of ownedDisposables) {
+          if (res && typeof res.dispose === "function") res.dispose();
+        }
+        ownedDisposables.length = 0;
+        if (tag && tag.material) {
+          if (tag.material.map && typeof tag.material.map.dispose === "function") tag.material.map.dispose();
+          if (typeof tag.material.dispose === "function") tag.material.dispose();
+        }
+      },
       setEquippedWeapon(wid) {
         if (wid === currentWeaponId) return;
         currentWeaponId = wid || null;
         if (currentWeaponMesh) { weaponMount.remove(currentWeaponMesh); currentWeaponMesh = null; }
         if (wid) {
-          currentWeaponMesh = builderRef._buildHandheldWeaponMesh(wid);
-          weaponMount.add(currentWeaponMesh);
+          const buildFn = resolveWeaponBuilder();
+          if (!buildFn) return;
+          currentWeaponMesh = buildFn(wid);
+          if (currentWeaponMesh) {
+            const wd = currentWeaponMesh.userData;
+            if (wd) {
+              if (wd.magGroup && !wd.magRestPos) wd.magRestPos = wd.magGroup.position.clone();
+              if (wd.boltGroup && !wd.boltRestPos) wd.boltRestPos = wd.boltGroup.position.clone();
+              if (wd.slideGroup && !wd.slideRestPos) wd.slideRestPos = wd.slideGroup.position.clone();
+            }
+            weaponMount.add(currentWeaponMesh);
+          }
         }
       },
       triggerWeaponFlash() {
@@ -499,11 +618,12 @@ KK.AvatarBuilder = {
         const isAiming    = !!ex.isAiming;
         const isJumping   = !!ex.isJumping;
         const isDead      = !!ex.isDead;
+        const emoteActive = !!(ex.emote && (ex.emoteTimer === undefined || ex.emoteTimer > 0));
         const aimPitch    = Math.max(-1.05, Math.min(1.15, Number(ex.aimPitch) || 0));
 
         if (isDead) {
           paraPack.visible = false; parachuteCanopy.visible = false;
-          heldCrate.visible = false; wrench.visible = false;
+          heldCrate.visible = false; wrench.visible = false; flashlight.visible = false;
           root.userData.setEquippedWeapon(null);
           const rSpd = Math.min(22, Number(ex.ragdollSpd) || 0);
           const flail = rSpd > 0.8 ? Math.sin(now * (7.5 + rSpd * 0.55)) * Math.min(1.0, rSpd / 5.5) : 0;
@@ -523,14 +643,15 @@ KK.AvatarBuilder = {
           return;
         }
 
-        root.userData.setEquippedWeapon((carrying || repairing || parachuting) ? null : equippedWid);
+        root.userData.setEquippedWeapon((carrying || repairing || parachuting || emoteActive) ? null : equippedWid);
         const showArm = !!ex.hasArmor;
         armorVest.visible = showArm;
         if (showArm) {
-          const wantTier = ex.armorTier || "militsiya_tac";
+          const wantTier = _resolveArmorTier(ex.armorTier);
           if (_activeArmorTier !== wantTier) {
-            if (_activeArmorTier && _armorTierCache[_activeArmorTier]) _armorTierCache[_activeArmorTier].visible = false;
-            _getOrBuildArmorTier(wantTier).visible = true;
+            if (_activeArmorMesh) _activeArmorMesh.visible = false;
+            _activeArmorMesh = _getOrBuildArmorTier(wantTier);
+            _activeArmorMesh.visible = true;
             _activeArmorTier = wantTier;
           }
         }
@@ -590,7 +711,7 @@ KK.AvatarBuilder = {
           return;
         }
 
-        pelvis.rotation.x = 0;
+        pelvis.rotation.set(0, 0, 0);
         if (isJumping) {
           pelvis.position.set(0, 0.80, 0);
           pelvis.rotation.set(0.06, 0, 0);
@@ -656,9 +777,20 @@ KK.AvatarBuilder = {
         if (currentWeaponMesh && currentWeaponMesh.userData) {
           const wd = currentWeaponMesh.userData;
           if (wd.gunBody) { wd.gunBody.position.set(0, 0, 0); wd.gunBody.rotation.set(0, 0, 0); }
-          if (wd.boltGroup) { wd.boltGroup.position.set(0, wd.weaponId === "mosin" ? 0.068 : 0, wd.weaponId === "mosin" ? 0.11 : 0); wd.boltGroup.rotation.set(0, 0, 0); }
-          if (wd.slideGroup) wd.slideGroup.position.set(0, 0, 0);
-          if (wd.magGroup) { wd.magGroup.position.set(wd.weaponId === "pkm" ? 0.088 : 0, wd.weaponId === "pkm" ? -0.088 : (wd.weaponId === "makarov" || wd.weaponId === "zolotoy_mg3" || wd.weaponId === "ppsh41" || wd.weaponId === "rpg7" ? 0 : -0.01), wd.weaponId === "pkm" ? 0.22 : (wd.weaponId === "ak74" || wd.weaponId === "ss2_pindad" ? 0.22 : (wd.weaponId === "saiga12" ? 0.23 : (wd.weaponId === "asval" || wd.weaponId === "svd" ? 0.21 : (wd.weaponId === "ksvk" ? -0.10 : 0))))); wd.magGroup.rotation.set(0, 0, 0); wd.magGroup.visible = true; }
+          if (wd.boltGroup) {
+            if (wd.boltRestPos) wd.boltGroup.position.copy(wd.boltRestPos);
+            else wd.boltGroup.position.set(0, wd.weaponId === "mosin" ? 0.068 : 0, wd.weaponId === "mosin" ? 0.11 : 0);
+            wd.boltGroup.rotation.set(0, 0, 0);
+          }
+          if (wd.slideGroup) {
+            if (wd.slideRestPos) wd.slideGroup.position.copy(wd.slideRestPos);
+            else wd.slideGroup.position.set(0, 0, 0);
+          }
+          if (wd.magGroup) {
+            if (wd.magRestPos) wd.magGroup.position.copy(wd.magRestPos);
+            wd.magGroup.rotation.set(0, 0, 0);
+            wd.magGroup.visible = true;
+          }
           if (wd.clipGroup) wd.clipGroup.visible = false;
           if (wd.barrelHinge) wd.barrelHinge.rotation.set(0, 0, 0);
           if (wd.shellsGroup) wd.shellsGroup.visible = false;
@@ -667,10 +799,10 @@ KK.AvatarBuilder = {
           if (wd.ejectCasing) wd.ejectCasing.visible = false;
         }
 
-        if (carrying) {
+        if (carrying && !emoteActive) {
           armL.rotation.set(-0.82, -0.18, -0.10); armR.rotation.set(-0.82, 0.18, 0.10);
           elbowL.rotation.set(-0.68, 0, 0); elbowR.rotation.set(-0.68, 0, 0);
-        } else if (repairing) {
+        } else if (repairing && !emoteActive) {
           armL.rotation.set(-0.55, -0.22, -0.08); elbowL.rotation.set(-0.55, 0, 0);
           armR.rotation.set(-0.72 + Math.sin(now * 16) * 0.28, 0.18, 0.08); elbowR.rotation.set(-0.65 - Math.sin(now * 16) * 0.22, 0, 0);
         } else if (equippedWid && currentWeaponMesh && currentWeaponMesh.userData) {
@@ -781,6 +913,7 @@ KK.AvatarBuilder = {
             const wid = wd.weaponId || equippedWid;
             if (wid === "mosin") {
               // MOSIN-NAGANT 5-ROUND STRIPPER CLIP RELOAD!
+              const baseBoltZ = wd.boltRestPos ? wd.boltRestPos.z : 0.11;
               const tiltAmt = Math.sin(Math.min(1, t / 0.14) * Math.PI * 0.5) * (t > 0.86 ? (1 - (t - 0.86) / 0.14) : 1);
               if (wd.gunBody) {
                 wd.gunBody.rotation.set(0.18 * tiltAmt, -0.14 * tiltAmt, 0.42 * tiltAmt);
@@ -838,7 +971,7 @@ KK.AvatarBuilder = {
               }
               if (wd.boltGroup) {
                 wd.boltGroup.rotation.z = boltRot;
-                wd.boltGroup.position.z = 0.11 - boltBack;
+                wd.boltGroup.position.z = baseBoltZ - boltBack;
               }
             } else if (wid === "toz34") {
               // TOZ-34 OVER-UNDER BREAK-ACTION SHELL RELOAD!
@@ -872,7 +1005,7 @@ KK.AvatarBuilder = {
               else lidAng = (1 - (t - 0.78) / 0.22) * 1.25;
               if (wd.topCover) wd.topCover.rotation.x = -lidAng;
               if (wd.ammoBelt) wd.ammoBelt.visible = (t > 0.56 || t < 0.22);
-              const baseY = (wid === "pkm") ? -0.088 : 0;
+              const baseY = wd.magRestPos ? wd.magRestPos.y : ((wid === "pkm") ? -0.088 : 0);
               if (wd.magGroup) {
                 if (t >= 0.20 && t < 0.45) {
                   const p = (t - 0.20) / 0.25;
@@ -884,7 +1017,8 @@ KK.AvatarBuilder = {
               }
               if (wd.boltGroup && t > 0.80) {
                 const p = (t - 0.80) / 0.20;
-                wd.boltGroup.position.z = -Math.sin(p * Math.PI) * 0.12;
+                const baseBoltZ = wd.boltRestPos ? wd.boltRestPos.z : 0;
+                wd.boltGroup.position.z = baseBoltZ - Math.sin(p * Math.PI) * 0.12;
               }
               armL.rotation.set(-0.42 - Math.sin(t * Math.PI) * 0.38, -0.52, -0.14);
               elbowL.rotation.set(-0.88 - Math.sin(t * Math.PI) * 0.32, 0, -0.18);
@@ -894,12 +1028,13 @@ KK.AvatarBuilder = {
               // RPG-7 FRONT WARHEAD LOAD!
               if (wd.gunBody) wd.gunBody.rotation.set(0.28 * Math.sin(t * Math.PI), 0.12 * Math.sin(t * Math.PI), 0);
               if (wd.magGroup) {
+                const baseZ = wd.magRestPos ? wd.magRestPos.z : 0;
                 if (t < 0.40) {
                   wd.magGroup.visible = false;
                 } else {
                   const p = Math.min(1, (t - 0.40) / 0.45);
                   wd.magGroup.visible = true;
-                  wd.magGroup.position.z = (1 - p) * 0.45;
+                  wd.magGroup.position.z = baseZ + (1 - p) * 0.45;
                 }
               }
               armL.rotation.set(-0.82 - Math.sin(t * Math.PI) * 0.35, -0.45, -0.14);
@@ -914,7 +1049,7 @@ KK.AvatarBuilder = {
                 wd.gunBody.rotation.set(0.14 * tilt - lockBump, -0.12 * tilt, 0.38 * tilt);
                 wd.gunBody.position.y = lockBump * 0.45;
               }
-              const baseMagY = (wid === "makarov" || wid === "ppsh41") ? 0 : -0.01;
+              const baseMagY = wd.magRestPos ? wd.magRestPos.y : ((wid === "makarov" || wid === "ppsh41") ? 0 : -0.01);
               if (wd.magGroup) {
                 if (t < 0.34) {
                   const p = t / 0.34;
@@ -932,8 +1067,8 @@ KK.AvatarBuilder = {
               if (t >= 0.78) {
                 const p = (t - 0.78) / 0.22;
                 const rack = Math.sin(p * Math.PI);
-                if (wd.boltGroup) wd.boltGroup.position.z = -rack * 0.11;
-                if (wd.slideGroup) wd.slideGroup.position.z = -rack * 0.055;
+                if (wd.boltGroup) wd.boltGroup.position.z = (wd.boltRestPos ? wd.boltRestPos.z : 0) - rack * 0.11;
+                if (wd.slideGroup) wd.slideGroup.position.z = (wd.slideRestPos ? wd.slideRestPos.z : 0) - rack * 0.055;
               }
               // Smooth 3-phase support-arm choreography: strip mag -> grab from belt pouch -> slam in & rack charging handle!
               if (t < 0.34) {
@@ -962,13 +1097,14 @@ KK.AvatarBuilder = {
             const b = Math.max(0, Math.min(1, boltFrac));
             const wid = wd.weaponId || equippedWid;
             if (wid === "mosin" && wd.boltGroup) {
+              const baseBoltZ = wd.boltRestPos ? wd.boltRestPos.z : 0.11;
               let rot = 0, back = 0;
               if (b < 0.22) { rot = -(b / 0.22) * 1.45; }
               else if (b < 0.52) { rot = -1.45; back = ((b - 0.22) / 0.30) * 0.135; }
               else if (b < 0.80) { rot = -1.45; back = (1 - (b - 0.52) / 0.28) * 0.135; }
               else { rot = -(1 - (b - 0.80) / 0.20) * 1.45; }
               wd.boltGroup.rotation.z = rot;
-              wd.boltGroup.position.z = 0.11 - back;
+              wd.boltGroup.position.z = baseBoltZ - back;
               if (wd.gunBody) wd.gunBody.rotation.z = Math.sin(b * Math.PI) * 0.18;
               armR.rotation.x += Math.sin(b * Math.PI) * 0.16;
               if (wd.ejectCasing && b > 0.34 && b < 0.96) {
@@ -980,8 +1116,8 @@ KK.AvatarBuilder = {
               }
             } else {
               const kick = Math.sin(Math.min(1, b * 2.5) * Math.PI);
-              if (wd.slideGroup) wd.slideGroup.position.z = -kick * 0.052;
-              if (wd.boltGroup) wd.boltGroup.position.z = -kick * 0.095;
+              if (wd.slideGroup) wd.slideGroup.position.z = (wd.slideRestPos ? wd.slideRestPos.z : 0) - kick * 0.052;
+              if (wd.boltGroup) wd.boltGroup.position.z = (wd.boltRestPos ? wd.boltRestPos.z : 0) - kick * 0.095;
             }
           }
 
@@ -1012,7 +1148,7 @@ KK.AvatarBuilder = {
         }
 
         // Handheld Flashlight Pose (when flashlight is ON and hands are free)
-        const showFlashlight = !!(ex.flashlightOn && !carrying && !repairing && !parachuting && !currentWeaponMesh);
+        const showFlashlight = !!(ex.flashlightOn && !carrying && !repairing && !parachuting && !emoteActive && !currentWeaponMesh);
         flashlight.visible = showFlashlight;
         if (showFlashlight) {
           armR.rotation.set(-0.62 - aimPitch * 0.72, 0.06, 0.05);
@@ -1020,7 +1156,7 @@ KK.AvatarBuilder = {
         }
 
         // Optional remote/local emote pose override
-        if (ex.emote && (ex.emoteTimer === undefined || ex.emoteTimer > 0)) {
+        if (emoteActive) {
           elbowL.rotation.set(0, 0, 0);
           elbowR.rotation.set(0, 0, 0);
           const tE = now * 12.0;
@@ -1070,7 +1206,8 @@ KK.AvatarBuilder = {
           }
         }
 
-        heldCrate.visible = !!carrying; wrench.visible = !!repairing;
+        heldCrate.visible = !!carrying && !emoteActive;
+        wrench.visible = !!repairing && !emoteActive;
       }
     };
     return root;
