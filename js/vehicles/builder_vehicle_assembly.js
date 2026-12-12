@@ -658,7 +658,7 @@ Object.assign(KK.VehicleBuilder, {
       hostPivot.add(lightbarGroup);
     } else if (spec.isSchreckensfurst && tankTurretPivot) {
       // Sleek low-profile integrated electro-optical LED bar flush with upper turret brow
-      const lbHousing = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.055, 0.08), matArmorDk || matMetal);
+      const lbHousing = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.055, 0.08), matMetal);
       lbHousing.position.set(0, 0.84, 1.62); lightbarGroup.add(lbHousing);
       const lbLens = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.032, 0.03), matLedStrip);
       lbLens.position.set(0, 0.84, 1.66); lightbarGroup.add(lbLens);
