@@ -673,6 +673,27 @@ KK.PlaneManager = class PlaneManager {
   }
 
   spawnPlaneAtAirstrip(planeId, strip, ui, audio) {
+    if (KK.PLANES && KK.PLANES.an225 && !KK.PLANES.an225_mil) {
+      KK.PLANES.an225_mil = Object.assign({}, KK.PLANES.an225, {
+        id: "an225_mil",
+        name: "KK-225V Red-Star Fortress",
+        military: true,
+        maxHp: 1250,
+        accel: 13.5,
+        takeoffKmh: 165,
+        maxKmh: 580,
+        cannonCal: 30,
+        cannonRpm: 650,
+        cannonName: "30mm Fortress Twin-Turrets",
+        ammoCannon: 900,
+        ammoAAM: 8,
+        aamName: "R-73 AAM",
+        ammoAGM: 24,
+        agmName: "Kh-29T Heavy AGM",
+        flaresMax: 24,
+        fuelBurnPerSec: 1.15
+      });
+    }
     const sp = KK.PLANES && KK.PLANES[planeId];
     if (!sp || !strip) return null;
 
@@ -700,7 +721,7 @@ KK.PlaneManager = class PlaneManager {
     mesh.quaternion.copy(initQuat);
     this.scene.add(mesh);
 
-    const udSpec = (mesh && mesh.userData && mesh.userData.fortressSpec && planeId === "an225") ? mesh.userData.fortressSpec : null;
+    const udSpec = (mesh && mesh.userData && mesh.userData.fortressSpec && (planeId === "an225" || planeId === "an225_mil")) ? mesh.userData.fortressSpec : null;
     const maxHp = (udSpec && udSpec.maxHp) ? udSpec.maxHp : (sp.maxHp || (sp.military ? 140 : 80));
     const maxFuel = sp.fuelCapacity || 2400;
     const modInit = this._createPlaneModules(planeId, sp);

@@ -310,8 +310,11 @@ Object.assign(KK.PlaneManager.prototype, {
             this._tmpQ2.setFromAxisAngle(this._tmpUp.set(0, 1, 0), steer);
             p.quat.premultiply(this._tmpQ2).normalize();
 
-            if (p.speedMs >= takeoffMs * 0.72 && ctrlPitch < 0) {
-              const dp = ctrlPitch * sp.pitchRate * 0.62 * tailAuth * stepDt;
+            const isMriyaClass = (p.id === "an225" || p.id === "an225_mil");
+            const rotThreshold = isMriyaClass ? 0.92 : 0.72;
+            const rotRateMult = isMriyaClass ? 0.25 : 0.62;
+            if (p.speedMs >= takeoffMs * rotThreshold && ctrlPitch < 0) {
+              const dp = ctrlPitch * sp.pitchRate * rotRateMult * tailAuth * stepDt;
               this._tmpQ2.setFromAxisAngle(this._tmpRight.set(1, 0, 0), dp);
               p.quat.multiply(this._tmpQ2).normalize();
             }
@@ -369,7 +372,8 @@ Object.assign(KK.PlaneManager.prototype, {
           const wheelBrakeDrag = p.groundBraking ? 30.0 : 0.0;
           const gBleedDrag = (!p.onGround && p.gLoad > 1.35) ? Math.pow(p.gLoad - 1.2, 1.55) * 4.4 : 0.0;
           const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - dmgDrag);
-          const thrustAcc = (p.fuel > 0 ? p.throttle * (sp.accel || 24) * avgEngFrac : 0);
+          const heavyAccelMult = (p.id === "an225" || p.id === "an225_mil") ? 0.52 : 1.0;
+          const thrustAcc = (p.fuel > 0 ? p.throttle * (sp.accel || 24) * heavyAccelMult * avgEngFrac : 0);
           const aeroDrag = (p.speedMs / Math.max(1, effMaxMs)) * (sp.accel || 24) * (0.88 + gearDrag + dmgDrag);
           const gravAcc = p.onGround ? 0 : (-this._tmpFwd.y * 19.5);
           const totalAcc = thrustAcc - aeroDrag - gBleedDrag - airbrakeDrag - wheelBrakeDrag + gravAcc;

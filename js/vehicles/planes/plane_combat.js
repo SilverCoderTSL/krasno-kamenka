@@ -1127,7 +1127,10 @@ Object.assign(KK.PlaneManager.prototype, {
   // MILITARY AIRCRAFT WEAPONS: LMB CANNON (HITS MECHAS TOO!) + RMB AAM / AGM!
   // ==========================================================================
   fireCannon(plane, game) {
-    if (!plane || !plane.spec.military || !plane.spec.cannonCal) return;
+    if (!plane) return;
+    const isMil = !!(plane.spec.military || plane.id === "an225_mil" || plane.fortressSpec);
+    const cal = cal || (plane.id === "an225_mil" ? 30 : 0);
+    if (!isMil || !cal) return;
     if (plane.cannonCd > 0) return;
     if (plane.modules && plane.modules.guns) {
       if (plane.modules.guns.hp <= 0) {
@@ -1204,7 +1207,7 @@ Object.assign(KK.PlaneManager.prototype, {
     const rx = dx / dl, ry = dy / dl, rz = dz / dl;
 
     let bestT = 1550;
-    const airHit = this.checkAirTargetRayHit(ox, oy, oz, rx, ry, rz, bestT, 5.5, plane.spec.cannonCal, plane.spec.cannonCal * 0.78, game, false);
+    const airHit = this.checkAirTargetRayHit(ox, oy, oz, rx, ry, rz, bestT, 5.5, cal, cal * 0.78, game, false);
     let hitRemote = null;
     if (airHit) {
       bestT = airHit.t;
@@ -1214,10 +1217,10 @@ Object.assign(KK.PlaneManager.prototype, {
       if (obb) { bestT = obb.t; hitRemote = obb; }
     }
     // Check direct Savanna Mecha hit (Deals real Titan damage!)
-    const mHit = (game && game.savannaMechas) ? game.savannaMechas.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, plane.spec.cannonCal, game.particles, game.audio, game) : null;
+    const mHit = (game && game.savannaMechas) ? game.savannaMechas.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, cal, game.particles, game.audio, game) : null;
     if (mHit) { bestT = mHit.t; hitRemote = null; }
     // Check direct Bastion-140 Fortress Installation / Patrol Drone hit!
-    const fHit = (game && game.aiFortress) ? game.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, plane.spec.cannonCal * 1.45, plane.spec.cannonCal, game) : null;
+    const fHit = (game && game.aiFortress) ? game.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, cal * 1.45, cal, game) : null;
     if (fHit) { bestT = fHit.t; hitRemote = null; }
 
     if (!airHit && !hitRemote && !mHit) {
@@ -1236,18 +1239,18 @@ Object.assign(KK.PlaneManager.prototype, {
       }
       if (game.audio) {
         if (game.audio.playPlaneCannon) {
-          game.audio.playPlaneCannon(plane.spec.cannonCal, game.planeCamMode === 1, 0, 1.0);
-        } else if (plane.spec.cannonCal >= 25 && game.audio.playShilka23mm) game.audio.playShilka23mm();
-        else if (game.audio.playKPVTShot) game.audio.playKPVTShot(plane.spec.cannonCal);
+          game.audio.playPlaneCannon(cal, game.planeCamMode === 1, 0, 1.0);
+        } else if (cal >= 25 && game.audio.playShilka23mm) game.audio.playShilka23mm();
+        else if (game.audio.playKPVTShot) game.audio.playKPVTShot(cal);
       }
       if (!airHit && !mHit && game.cryptids && game.cryptids.applyBulletHit) {
-        const cRes = game.cryptids.applyBulletHit(hx, hy, hz, game.audio, true, plane.spec.cannonCal);
+        const cRes = game.cryptids.applyBulletHit(hx, hy, hz, game.audio, true, cal);
         if (cRes && cRes.hit && game.showCombatHitmarker) {
           game.showCombatHitmarker(cRes.staggered ? "crit" : "pen", cRes.kind === "godzilla" ? (cRes.staggered ? "KAIJU STAGGERED!" : "GODZILLA HIT!") : "CRYPTID HIT!");
         }
       }
       if (!airHit && !mHit && game.townNpcs && game.townNpcs.applyExplosionBlast) {
-        game.townNpcs.applyExplosionBlast(hx, hy, hz, plane.spec.cannonCal >= 25 ? 10.5 : 6.5, 0.85, game.audio, game.particles, game.ui, game, `${plane.spec.name} Cannon`);
+        game.townNpcs.applyExplosionBlast(hx, hy, hz, cal >= 25 ? 10.5 : 6.5, 0.85, game.audio, game.particles, game.ui, game, `${plane.spec.name} Cannon`);
       }
       if (!airHit && !mHit && game._damageMilitiaPatrolsAt) {
         game._damageMilitiaPatrolsAt(hx, hy, hz, 8.5, 55);
@@ -1256,7 +1259,7 @@ Object.assign(KK.PlaneManager.prototype, {
         game.particles.emitCrashBurst(hx, hy + 0.5, hz, 0.95, "rock", game.weather ? game.weather.weather : "clear");
       }
       if (game.network && game.network.send) {
-        const pkt = { type: "weapon_fire", x0: ox, y0: oy, z0: oz, x1: hx, y1: hy, z1: hz, cal: plane.spec.cannonCal };
+        const pkt = { type: "weapon_fire", x0: ox, y0: oy, z0: oz, x1: hx, y1: hy, z1: hz, cal: cal };
         if (hitRemote && hitRemote.rp) {
           pkt.hp = hitRemote.rp.peerId;
           pkt.hlx = hitRemote.lx; pkt.hly = hitRemote.ly; pkt.hlz = hitRemote.lz;
@@ -1268,7 +1271,9 @@ Object.assign(KK.PlaneManager.prototype, {
   },
 
   fireOrdnance(plane, game) {
-    if (!plane || !plane.spec.military) return;
+    if (!plane) return;
+    const isMil = !!(plane.spec.military || plane.id === "an225_mil" || plane.fortressSpec);
+    if (!isMil) return;
     if (plane.ordnanceCd > 0) return;
     if (plane.modules && plane.modules.guns && plane.modules.guns.hp <= 0) {
       plane.ordnanceCd = 0.65;
