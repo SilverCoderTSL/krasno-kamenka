@@ -65,19 +65,11 @@ Object.assign(KK.VehicleBuilder, {
       color: 0x4a3420, roughness: 0.98, metalness: 0.0, transparent: true, opacity: 0.0
     });
 
-    // Undercarriage is built right after the per-vehicle body builder finishes so it
-    // dynamically measures the actual body underside (bellyY) and sticks flush to every body.
-    // Static engineBlock & valveCover are placed right after hoodPivot/body using _getEngineLayout()
-    // so cab-overs, rear-engine cars, tractors, and trucks align 100% with their actual engine bay!
-
     const hoodPivot = new THREE.Group(); chassis.add(hoodPivot);
 
     let plateText = "KK-452";
     let hlY = 0.72, hlZ = spec.bodyLen * 0.5, hlSpread = spec.bodyWidth * 0.34, roundHL = false;
 
-    // ========================================================================
-    // 1. UAZ-452 "BUKHANKA"
-    // ========================================================================
     // Dispatch to modular per-company vehicle builder
     const _ctx = {
       vehicleId,
@@ -210,7 +202,6 @@ Object.assign(KK.VehicleBuilder, {
     // LOWER-BODY DYNAMIC MUD SPLATTER PANELS + BACKFIRE EXHAUST FLAME
     // ========================================================================
     const halfLen = spec.bodyLen * 0.5, halfW = spec.bodyWidth * 0.5;
-    // v15.9.1 Procedural Lower-Body Mud Splotches (Alpha-blended decals flush with body — hidden at 0% dirt!)
     const matMudSplotch = new THREE.MeshLambertMaterial({
       map: this._getMudSplotchTex(), transparent: true, opacity: 0.0,
       depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
@@ -232,7 +223,6 @@ Object.assign(KK.VehicleBuilder, {
     mudSplotchMeshes.push(spRear);
 
     const exhaustTips = this._buildDynamicExhaust(chassis, vehicleId, vState, spec) || [];
-    // v16.0 DYNAMIC MULTI-TIP BACKFIRE FLAMES (One flame cone per actual exhaust tip!)
     const flameGeo = new THREE.ConeGeometry(0.095, 0.48, 8);
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.92 });
     const flameMeshes = [];
@@ -249,7 +239,7 @@ Object.assign(KK.VehicleBuilder, {
       flameMeshes.push(fm);
     }
     const flameMesh = flameMeshes[0];
-    // v16.1 Zero-FPS-Cost Ground-Cast Headlight & Brake Glow Quads (No extra SpotLights!)
+
     const gTex = this._getGroundGlowTex();
     const hlGroundGlow = new THREE.Mesh(
       new THREE.PlaneGeometry(spec.bodyWidth * 2.2, 8.5),
@@ -269,7 +259,7 @@ Object.assign(KK.VehicleBuilder, {
     blGroundGlow.visible = false;
     chassis.add(blGroundGlow);
 
-    // License plates (raycast-verified clearances across all vehicles + polygonOffset against distant z-fighting)
+    // License plates
     const defaultPlateText = plateText;
     const activePlateText = (vState && vState.customPlate && String(vState.customPlate).trim()) ? String(vState.customPlate).trim() : defaultPlateText;
     const activePlateStyle = (vState && vState.plateStyle) ? vState.plateStyle : "white";
@@ -330,9 +320,7 @@ Object.assign(KK.VehicleBuilder, {
     rPlate.position.set(rp[0], rp[1], rp[2]);
     chassis.add(rPlate);
 
-    // ========================================================================
-    // HEADLIGHTS & VISIBLE LAN GLOW HALO SPRITES (ZERO UGLY SOLID CONES!)
-    // ========================================================================
+    // HEADLIGHTS & GLOW SPRITES
     const glowWarmMat = new THREE.SpriteMaterial({
       map: this.getGlowTexture(false), color: 0xfff2c2, transparent: true, blending: THREE.AdditiveBlending, depthWrite: false
     });
@@ -358,27 +346,22 @@ Object.assign(KK.VehicleBuilder, {
         const blk = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.11, 0.07), matBlinker);
         blk.position.set(sx * (hlSpread + 0.20), hlY, hlZ - 0.02); chassis.add(blk);
       }
-      // Headlight glare balls removed — keep crisp lit lenses, real SpotLights, and ground glow;
-      // glare sprites are reserved for roof LED lightbars & turret searchlights (ledGlow).
     }
 
-    // Taillights (Skip default square taillights on cars with bespoke LED taillights!)
-    if (vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "dacia_sandero" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "nsx_typer" && vehicleId !== "delica") {
+    // Taillights (Skip default square taillights on cars/tanks with bespoke LED taillights!)
+    if (!spec.isSchreckensfurst && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "dacia_sandero" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "nsx_typer" && vehicleId !== "delica") {
       const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.08), matTaillightL);
       tlL.position.set(-halfW * 0.72, 0.72, -halfLen - 0.04); chassis.add(tlL);
       const tlR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.08), matTaillightR);
       tlR.position.set(halfW * 0.72, 0.72, -halfLen - 0.04); chassis.add(tlR);
     }
-    if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica") {
+    if (!spec.isSchreckensfurst && vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica") {
       const revL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), matReverse);
       revL.position.set(-halfW * 0.45, 0.72, -halfLen - 0.04); chassis.add(revL);
       const revR = revL.clone(); revR.position.x = halfW * 0.45; chassis.add(revR);
     }
 
-    // ========================================================================
-    // DYNAMIC 3D ROOF GEOMETRY PROBE (Scans actual cabin vertices so Lightbar,
-    // Safari Snorkel & Driver Cockpit Cam ALWAYS hug the real 1:1 roof!)
-    // ========================================================================
+    // DYNAMIC 3D ROOF GEOMETRY PROBE
     let detectedRoofY = (cockpitCfg && cockpitCfg.roofY) ? cockpitCfg.roofY : spec.bodyHeight;
     let detectedRoofFrontZ = (cockpitCfg && cockpitCfg.windZ !== undefined) ? (cockpitCfg.windZ - 0.34) : (halfLen * 0.12);
     let detectedRoofW = (cockpitCfg && cockpitCfg.cabW) ? (cockpitCfg.cabW * 0.78) : (spec.bodyWidth * 0.70);
@@ -422,7 +405,7 @@ Object.assign(KK.VehicleBuilder, {
       }
     }
 
-    // DETAILED CONTOURED SAFARI A-PILLAR SNORKEL (Auto-snapped to exact fender, A-pillar & roof!)
+    // DETAILED CONTOURED SAFARI A-PILLAR SNORKEL
     const snorkelGroup = new THREE.Group();
     {
       const matSnorkPoly = new THREE.MeshStandardMaterial({ color: 0x1a1e23, roughness: 0.78, metalness: 0.14 });
@@ -476,11 +459,7 @@ Object.assign(KK.VehicleBuilder, {
     }
     chassis.add(snorkelGroup);
 
-    // ========================================================================
-    // v29.6 DYNAMIC MILITARY & STANDARD BULLBARS / FRONT SHIELDS
-    // Adapts to every vehicle's true bumper Z, width, hlY & hlSpread,
-    // leaving 100% unobstructed open cutouts around the headlights!
-    // ========================================================================
+    // DYNAMIC MILITARY & STANDARD BULLBARS / FRONT SHIELDS
     const bullbarGroup = new THREE.Group();
     {
       const fPlateRef = FRONT_PLATE_POS[vehicleId];
@@ -525,7 +504,6 @@ Object.assign(KK.VehicleBuilder, {
         return m;
       };
 
-      // Shared mounting frame brackets tying bullbar cleanly back into the bumper
       for (const sx of [-1, 1]) {
         const brk = new THREE.Mesh(new THREE.BoxGeometry(0.065, 0.075, 0.22), matBbBody);
         brk.position.set(sx * hlInnerX, beamY, bbZ - 0.11);
@@ -533,13 +511,10 @@ Object.assign(KK.VehicleBuilder, {
       }
 
       if (isMilBullbar) {
-        // --- HEAVY MILITARY ARMORED PUSH-BUMPER & BRUSH GUARD ---
-        // Faceted center armored push-beam
         const centerBeam = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 2.15, beamH * 1.15, 0.18), matBbBody);
         centerBeam.position.set(0, beamY, bbZ + 0.02);
         bullbarGroup.add(centerBeam);
 
-        // Swept armored outer bumper wings (wrapping back cleanly around front corners)
         const wingW = Math.max(0.18, halfW - hlInnerX);
         for (const sx of [-1, 1]) {
           const wing = new THREE.Mesh(new THREE.BoxGeometry(wingW + 0.06, beamH, 0.15), matBbBody);
@@ -547,7 +522,6 @@ Object.assign(KK.VehicleBuilder, {
           wing.rotation.y = sx * 0.22;
           bullbarGroup.add(wing);
 
-          // Heavy vertical armored ram-stanchions with rubber push pads (strictly inside headlights!)
           const stan = new THREE.Mesh(new THREE.BoxGeometry(0.075, guardH + 0.12, 0.12), matBbBody);
           stan.position.set(sx * hlInnerX, beamY + guardH * 0.5, bbZ + 0.04);
           bullbarGroup.add(stan);
@@ -555,7 +529,6 @@ Object.assign(KK.VehicleBuilder, {
           pad.position.set(sx * hlInnerX, beamY + guardH * 0.5, bbZ + 0.11);
           bullbarGroup.add(pad);
 
-          // Forged heavy recovery D-ring tow shackle
           const shackleBase = new THREE.Mesh(new THREE.BoxGeometry(0.06, 0.08, 0.05), matBbAccent);
           shackleBase.position.set(sx * (hlInnerX * 0.62), beamY - 0.01, bbZ + 0.12);
           bullbarGroup.add(shackleBase);
@@ -564,7 +537,6 @@ Object.assign(KK.VehicleBuilder, {
           dRing.rotation.y = Math.PI * 0.5;
           bullbarGroup.add(dRing);
 
-          // Open-frame headlight brush-guard cage (TOP bar above hlY, OUTER post outside hlSpread — ZERO headlight blockage!)
           const hlSpan = Math.max(0.14, hlOuterX - hlInnerX);
           const topWing = new THREE.Mesh(new THREE.BoxGeometry(hlSpan + 0.04, 0.042, 0.055), matBbBody);
           topWing.position.set(sx * (hlInnerX + hlSpan * 0.5), topBarY, bbZ - 0.01);
@@ -576,7 +548,6 @@ Object.assign(KK.VehicleBuilder, {
           bullbarGroup.add(outerPost);
         }
 
-        // Center upper & mid horizontal armored brush bars (strictly between headlights)
         const cTop = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 2.04, 0.052, 0.065), matBbBody);
         cTop.position.set(0, topBarY + 0.02, bbZ + 0.04);
         bullbarGroup.add(cTop);
@@ -584,14 +555,11 @@ Object.assign(KK.VehicleBuilder, {
         cMid.position.set(0, beamY + guardH * 0.48, bbZ + 0.05);
         bullbarGroup.add(cMid);
 
-        // Heavy sloped under-bumper steel skid plate (angles up into bumper, tucks back under axle)
         const skid = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 1.9, 0.035, 0.34), matBbAccent);
         skid.position.set(0, Math.max(0.16, beamY - 0.13), bbZ - 0.08);
         skid.rotation.x = -0.48;
         bullbarGroup.add(skid);
       } else {
-        // --- MODERN STANDARD / SAFARI TUBULAR BULLBAR & SKID PLATE ---
-        // Sleek tapered center bumper channel + recessed winch fairlead
         const centerBar = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 2.1, beamH * 0.92, 0.14), matBbBody);
         centerBar.position.set(0, beamY, bbZ + 0.01);
         bullbarGroup.add(centerBar);
@@ -602,13 +570,11 @@ Object.assign(KK.VehicleBuilder, {
         fairSlot.position.set(0, beamY, bbZ + 0.088);
         bullbarGroup.add(fairSlot);
 
-        // Brushed aluminum angled front skid/bash plate (angles up into bumper, tucks cleanly under nose)
         const skid = new THREE.Mesh(new THREE.BoxGeometry(hlInnerX * 1.75, 0.028, 0.30), matBbAccent);
         skid.position.set(0, Math.max(0.14, beamY - 0.11), bbZ - 0.07);
         skid.rotation.x = -0.52;
         bullbarGroup.add(skid);
 
-        // Swept lower bumper wings + twin red recovery hooks
         const wingW = Math.max(0.16, halfW - hlInnerX);
         for (const sx of [-1, 1]) {
           const wing = new THREE.Mesh(new THREE.BoxGeometry(wingW + 0.04, beamH * 0.78, 0.12), matBbBody);
@@ -622,23 +588,19 @@ Object.assign(KK.VehicleBuilder, {
           bullbarGroup.add(hook);
         }
 
-        // Tubular angled center A-frame bull hoop (strictly between headlights!)
         const aTopX = hlInnerX * 0.78;
         const aTopY = topBarY + 0.04;
         const tubeR = 0.028;
         addTube(-hlInnerX, beamY + 0.04, bbZ + 0.02, -aTopX, aTopY, bbZ + 0.04, tubeR, matBbBody);
         addTube( hlInnerX, beamY + 0.04, bbZ + 0.02,  aTopX, aTopY, bbZ + 0.04, tubeR, matBbBody);
         addTube(-aTopX, aTopY, bbZ + 0.04, aTopX, aTopY, bbZ + 0.04, tubeR, matBbBody);
-        // Subtle lower grille crossbar
         addTube(-hlInnerX * 0.94, beamY + 0.11, bbZ + 0.03, hlInnerX * 0.94, beamY + 0.11, bbZ + 0.03, 0.018, matBbBody);
 
-        // Swept tubular headlight wrap-around hoops (passes ABOVE & OUTSIDE each headlight — 100% open lens cutout!)
         for (const sx of [-1, 1]) {
           addTube(sx * (hlInnerX * 0.88), topBarY, bbZ + 0.03, sx * hlOuterX, topBarY - 0.02, bbZ - 0.04, 0.022, matBbBody);
           addTube(sx * hlOuterX, topBarY - 0.02, bbZ - 0.04, sx * hlOuterX, beamY + 0.02, bbZ - 0.06, 0.022, matBbBody);
         }
 
-        // Twin compact round auxiliary rally fog pods tucked neatly inside the center A-frame
         const fogSpread = Math.min(0.19, hlInnerX * 0.52);
         const fogY = beamY + 0.145;
         const matFogLens = new THREE.MeshBasicMaterial({ color: 0xfff3c4 });
@@ -663,13 +625,8 @@ Object.assign(KK.VehicleBuilder, {
     ledGlow.visible = false;
     let tankSearchBeam = null;
 
-    const isTurretSearchlight = (spec.isTracked && (tankTurretPivot || shilkaTurretPivot));
+    const isTurretSearchlight = (spec.isTracked && !spec.isSchreckensfurst && (tankTurretPivot || shilkaTurretPivot));
     if (isTurretSearchlight) {
-      // ======================================================================
-      // CUSTOM REALISTIC ARMORED SOVIET TURRET-MOUNTED XENON SEARCHLIGHT!
-      // Mounted directly on the tank turret so it sweeps live with your gun
-      // & is 100% visible with volumetric beam + SpotLight across LAN!
-      // ======================================================================
       const hostPivot = tankTurretPivot || shilkaTurretPivot;
       const matArmorSL = new THREE.MeshStandardMaterial({ color: 0x263120, roughness: 0.80, metalness: 0.35 });
       const matGrillSL = new THREE.MeshStandardMaterial({ color: 0x161a18, roughness: 0.65, metalness: 0.72 });
@@ -677,19 +634,16 @@ Object.assign(KK.VehicleBuilder, {
       const sy = tankTurretPivot ? 0.66 : 0.76;
       const sz = tankTurretPivot ? 1.56 : 1.05;
 
-      // Armored mounting pedestal & U-yoke cradle
       const ped = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.24, 0.22), matArmorSL);
       ped.position.set(sx, sy - 0.16, sz - 0.04); lightbarGroup.add(ped);
       const yoke = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.09, 0.16), matGrillSL);
       yoke.position.set(sx, sy - 0.04, sz); lightbarGroup.add(yoke);
 
-      // Heavy Cylindrical Armored Searchlight Drum Housing + Protective Rim Hood
       const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.27, 0.24, 0.36, 16), matArmorSL);
       drum.rotation.x = Math.PI / 2; drum.position.set(sx, sy + 0.16, sz); drum.castShadow = true; lightbarGroup.add(drum);
       const hoodRim = new THREE.Mesh(new THREE.CylinderGeometry(0.29, 0.28, 0.16, 16, 1, true), matGrillSL);
       hoodRim.rotation.x = Math.PI / 2; hoodRim.position.set(sx, sy + 0.16, sz + 0.22); lightbarGroup.add(hoodRim);
 
-      // Glowing Parabolic Xenon Lens + Horizontal Armored Louver Slats
       const lens = new THREE.Mesh(new THREE.CircleGeometry(0.245, 16), matLedStrip);
       lens.position.set(sx, sy + 0.16, sz + 0.19); lightbarGroup.add(lens);
       for (const ly of [-0.11, 0, 0.11]) {
@@ -697,14 +651,21 @@ Object.assign(KK.VehicleBuilder, {
         slat.position.set(sx, sy + 0.16 + ly, sz + 0.23); lightbarGroup.add(slat);
       }
 
-      // Blinding Front Flare Sprite + Volumetric Searchlight Beam Cone (Visible to Local & LAN!)
       ledGlow.position.set(sx, sy + 0.16, sz + 0.36);
       ledGlow.scale.set(2.4, 2.4, 1);
       lightbarGroup.add(ledGlow);
 
-      // v14.1A: Volumetric cone removed — glowing lens flare + real sweeping SpotLight only!
-
       hostPivot.add(lightbarGroup);
+    } else if (spec.isSchreckensfurst && tankTurretPivot) {
+      // Sleek low-profile integrated electro-optical LED bar flush with upper turret brow
+      const lbHousing = new THREE.Mesh(new THREE.BoxGeometry(0.68, 0.055, 0.08), matArmorDk || matMetal);
+      lbHousing.position.set(0, 0.84, 1.62); lightbarGroup.add(lbHousing);
+      const lbLens = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.032, 0.03), matLedStrip);
+      lbLens.position.set(0, 0.84, 1.66); lightbarGroup.add(lbLens);
+      ledGlow.position.set(0, 0.84, 1.74);
+      ledGlow.scale.set(1.8, 0.9, 1);
+      lightbarGroup.add(ledGlow);
+      tankTurretPivot.add(lightbarGroup);
     } else {
       const lbW = Math.max(0.86, Math.min(spec.bodyWidth * 0.72, detectedRoofW * 0.86));
       const lbY = detectedRoofY + 0.068;
@@ -724,13 +685,9 @@ Object.assign(KK.VehicleBuilder, {
       chassis.add(lightbarGroup);
     }
 
-    // Real PointLight/SpotLight illumination!
-    // v20.1 NO-FREEZE FIX: Static world props create ZERO GPU lights; active vehicle lights stay visible=true
-    // with intensity=0 when off so Three.js NEVER recompiles all scene GLSL shaders on first [L]/[K] toggle!
     let spotL = null, spotR = null, ledSpot = null, remoteHeadLight = null;
     if (!isStaticProp) {
       if (isLocal) {
-        // v25.5 PERF: Single unified wide-beam headlight SpotLight (saves 1 full SpotLight pass in every scene shader!)
         spotL = new THREE.SpotLight(0xfff4d6, 0, 118, Math.PI / 3.3, 0.52, 1.05);
         spotL.position.set(0, hlY + 0.14, hlZ + 0.25);
         spotL.target.position.set(0, -1.35, hlZ + 30);
@@ -742,6 +699,11 @@ Object.assign(KK.VehicleBuilder, {
           ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 235, Math.PI / 5.2, 0.36, 0.85);
           ledSpot.position.set(sx, sy, sz);
           ledSpot.target.position.set(sx, sy - 2.4, sz + 64);
+          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+        } else if (spec.isSchreckensfurst && tankTurretPivot) {
+          ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 210, Math.PI / 3.4, 0.38, 0.88);
+          ledSpot.position.set(0, 0.86, 1.72);
+          ledSpot.target.position.set(0, -1.6, 56);
           lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
         } else {
           ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 175, Math.PI / 2.9, 0.4, 0.92);
@@ -760,6 +722,11 @@ Object.assign(KK.VehicleBuilder, {
           ledSpot.position.set(sx, sy, sz);
           ledSpot.target.position.set(sx, sy - 2.4, sz + 58);
           lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+        } else if (spec.isSchreckensfurst && tankTurretPivot) {
+          ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 175, Math.PI / 3.4, 0.40, 0.92);
+          ledSpot.position.set(0, 0.86, 1.72);
+          ledSpot.target.position.set(0, -1.6, 52);
+          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
         } else {
           ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 145, Math.PI / 3.0, 0.42, 0.95);
           ledSpot.position.set(0, detectedRoofY + 0.14, detectedRoofFrontZ + 0.10);
@@ -776,12 +743,6 @@ Object.assign(KK.VehicleBuilder, {
     const cargoMeshes = [], strapMat = new THREE.MeshBasicMaterial({ color: 0xffaa00 });
     const strapGroup = new THREE.Group(); cargoGroup.add(strapGroup);
 
-    // ========================================================================
-    // REAL-TIME X-RAY MECHANICAL SKELETON (v22.5 WAR THUNDER-STYLE REVAMP!)
-    // Depth-tested 3D shaded internal components with crisp edge wireframes,
-    // 1:1 turret/gun/radar pivot alignment, sculpted engine/coilovers/brakes/
-    // fuel/driver silhouette, and 100% raycast-inspectable modules!
-    // ========================================================================
     const engLayout = this._getEngineLayout(vehicleId, spec, hoodPivot);
     const staticEngMeshes = [];
     if (!spec.isTracked) {
@@ -857,7 +818,6 @@ Object.assign(KK.VehicleBuilder, {
     };
 
     if (spec.isSchreckensfurst) {
-      // Tucked strictly INSIDE the armored front-engine glacis bay
       addXPart("engine",      new THREE.BoxGeometry(1.56, 0.62, 1.58), 0, 1.08, 1.88);
       addXPart("radiator",    new THREE.BoxGeometry(1.88, 0.14, 0.88), 0, 1.32, 2.58);
       addXPart("intercooler", new THREE.BoxGeometry(1.54, 0.20, 0.36), 0, 1.06, 2.86);
@@ -910,7 +870,6 @@ Object.assign(KK.VehicleBuilder, {
       ramRod.position.set(0, 0.46, -2.05); ramRod.renderOrder = 21; turX.add(ramRod);
       p140XrayAnim = { turX, gunPivotX, breechX, rackShells, ramShell, ramRod };
     } else if (spec.isHarimau) {
-      // AUTHENTIC PINDAD HARIMAU (KAPLAN MT) X-RAY INTERNALS + 12-ROUND BUSTLE AUTOLOADER!
       addXPart("engine",      new THREE.BoxGeometry(1.48, 0.68, 1.35), 0, 1.04, -1.85);
       addXPart("radiator",    new THREE.BoxGeometry(1.85, 0.16, 0.95), 0, 1.44, -2.42);
       addXPart("intercooler", new THREE.BoxGeometry(1.20, 0.26, 0.42), 0, 1.12, -1.18);
@@ -959,7 +918,6 @@ Object.assign(KK.VehicleBuilder, {
       ramRod.position.set(0, 0.46, -1.95); ramRod.renderOrder = 21; turX.add(ramRod);
       p140XrayAnim = { turX, gunPivotX, breechX, rackShells, ramShell, ramRod };
     } else if (spec.isShilka) {
-      // AUTHENTIC ZSU-23-4 "SHILKA" X-RAY: 1:1 LOCKED TO QUAD-23mm & 1RL33 RADAR PIVOTS!
       addXPart("engine",      new THREE.BoxGeometry(1.22, 0.56, 1.04), 0, 0.98, -1.78);
       addXPart("radiator",    new THREE.BoxGeometry(1.52, 0.14, 0.86), 0, 1.34, -2.26);
       addXPart("intercooler", new THREE.CylinderGeometry(0.24, 0.24, 0.44, 12), 0.62, 1.02, -1.60, Math.PI / 2, 0, false);
@@ -1032,7 +990,6 @@ Object.assign(KK.VehicleBuilder, {
       }
       shilkaXrayAnim = { turX, gunX, radarX, barrelsX, ammoBoxesX };
     } else if (spec.isTracked) {
-      // AUTHENTIC T-72B X-RAY INTERNALS + LIVE ANIMATED AZ-184 CAROUSEL AUTOLOADER (1:1 PIVOTS!)
       addXPart("engine",      new THREE.BoxGeometry(1.42, 0.68, 1.15), 0, 1.02, -1.78);
       addXPart("radiator",    new THREE.BoxGeometry(1.78, 0.16, 0.96), 0, 1.44, -2.35);
       addXPart("intercooler", new THREE.CylinderGeometry(0.30, 0.30, 0.48, 12), 0.74, 1.12, -1.52, Math.PI / 2, 0, false);
@@ -1117,16 +1074,7 @@ Object.assign(KK.VehicleBuilder, {
 
       tankXrayAnim = { carouselRotor, carouselShells, turretXray, gunPivotX, breechX, hoistGrp, liftProj, liftChg, rammerRod, spentStub, spinAngle: 0 };
     } else {
-      // ======================================================================
-      // v22.5 WAR THUNDER-GRADE WHEELED X-RAY SKELETON (All Wheeled Vehicles!)
-      // Sculpted Engine Block + Cylinder Heads, Finned Radiator & Intercooler,
-      // Bellhousing + Gearbox, Transfer Case, Driveshaft, Steering Rack,
-      // Multi-Axle Diff Pumpkins, Coilover Struts + Springs, Brake Rotors +
-      // Calipers, Fuel Tank & Driver Silhouette!
-      // ======================================================================
       const L = engLayout;
-
-      // 1. Sculpted Engine Block + V-Bank / Inline Cylinder Heads
       const engM = addXPart("engine", new THREE.BoxGeometry(L.engW * 0.76, L.engH * 0.72, L.engL * 0.92), 0, L.engY - L.engH * 0.06, L.engZ);
       const isVEng = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "adder_vx" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "nsx_typer" || vehicleId === "maz537" || vehicleId === "kamaz" || vehicleId === "btr80" || vehicleId === "humvee" || vehicleId === "rangerover");
       if (isVEng) {
@@ -1142,12 +1090,10 @@ Object.assign(KK.VehicleBuilder, {
         head.renderOrder = 20; engM.add(head);
       }
 
-      // 2. Radiator Core, Intercooler & Crankshaft
       addXPart("radiator",    new THREE.BoxGeometry(L.radW, L.radH, 0.12), 0, L.radY, L.radZ);
       addXPart("intercooler", new THREE.BoxGeometry(L.icW,  L.icH,  0.10), 0, L.icY,  L.icZ);
       addXPart("crankshaft",  new THREE.CylinderGeometry(0.068, 0.068, Math.max(0.46, L.engL * 0.92), 10), 0, L.engY - L.engH * 0.34, L.engZ, Math.PI / 2, 0, false);
 
-      // 3. Gearbox + Bellhousing + Transfer Case + Driveshaft
       addXPart("gearbox", new THREE.BoxGeometry(Math.min(0.46, L.engW * 0.68), Math.min(0.34, L.engH * 0.64), L.gbL), 0, Math.max(0.34, L.engY - 0.12), L.gbZ);
       const isTwoWheel = (spec.driveType === "RWD" || spec.driveType === "FWD");
       if (!isTwoWheel) {
@@ -1158,7 +1104,6 @@ Object.assign(KK.VehicleBuilder, {
         addXPart("driveshaft", new THREE.CylinderGeometry(0.056, 0.056, L.dsLen, 8), 0, L.dsY, L.dsZ, Math.PI / 2, 0, false);
       }
 
-      // 4. Front Steering Rack (`tieRods`) & All Rear/Tandem Axles w/ Differential Pumpkins (`rearAxle`)!
       addXPart("tieRods", new THREE.BoxGeometry(spec.bodyWidth * 0.80, 0.08, 0.08), 0, L.axleY, L.frontWz);
       const axleMat = makeXrayMat(0x2de08b, 0.90);
       xrayParts.rearAxle = axleMat;
@@ -1177,7 +1122,6 @@ Object.assign(KK.VehicleBuilder, {
         regXMesh(diffPump, "driveshaft", 20); xrayGroup.add(diffPump);
       }
 
-      // 5. Fuel Tank + Driver Silhouette (War Thunder Interior Context!)
       const fuelZ = L.isRearEng ? Math.min(L.frontWz - 0.55, 0.55) : Math.max(L.rearWz - 0.10, -L.halfLen + 0.65);
       const fuelTankX = new THREE.Mesh(new THREE.BoxGeometry(Math.min(0.92, spec.bodyWidth * 0.46), 0.24, 0.56), makeXrayMat(0x2c7be5, 0.62));
       fuelTankX.position.set(0, Math.max(0.34, L.axleY + 0.10), fuelZ);
@@ -1195,12 +1139,10 @@ Object.assign(KK.VehicleBuilder, {
         xrayGroup.add(drvGrp);
       }
 
-      // 6. Sculpted Coilover Shock Struts & Brakes are mounted directly on the real wheel assemblies (1:1 angle & alignment!)
       xrayParts._suspList = [];
       xrayParts._brakeList = [];
     }
 
-    // Tracked Tank X-Ray: Left & Right Destroyable Track Runs
     if (spec.isTracked) {
       const trkLen = (spec.bodyLen || 6.4) * 0.88;
       const trkX = (spec.wheels && spec.wheels.length > 0) ? Math.abs(spec.wheels[0].x) : ((spec.bodyWidth || 3.2) * 0.44);
@@ -1208,7 +1150,6 @@ Object.assign(KK.VehicleBuilder, {
       addXPart("trackR", new THREE.BoxGeometry(0.54, 0.72, trkLen),  trkX, 0.48, 0);
     }
 
-    // 1:1 PIVOT-LOCKED BM-21 GRAD 40-ROCKET X-RAY RACK!
     let gradXrayAnim = null;
     if (spec.id === "bm21") {
       const gradTurX = new THREE.Group();
@@ -1237,8 +1178,6 @@ Object.assign(KK.VehicleBuilder, {
       gradXrayAnim = { gradTurX, gradPodX, gradRocketsX };
     }
 
-    // Combat X-Ray Modules: 1:1 Locked Turret Ring, LWS Sensor, Secondary/BTR Barrel & Ammo Box!
-    // (Excludes phantom secondary barrel on Shilka & unarmed Komodo Recon!)
     let combatXrayMods = null;
     const isArmoredX = (spec.isTracked || spec.id === "btr80" || spec.id === "komodo_turret" || spec.id === "komodo_std" || spec.id === "komodo_recon");
     if (isArmoredX) {
@@ -1259,7 +1198,6 @@ Object.assign(KK.VehicleBuilder, {
       }
       xrayGroup.add(modTurX);
 
-      // Turret ring positioned directly at the turret base!
       const ringY = (spec.id === "btr80") ? (modTurX.position.y - 0.24) : (spec.isSchreckensfurst ? 1.66 : (spec.id === "harimau" ? 1.54 : (spec.id === "t72" ? 1.58 : modTurX.position.y - 0.08)));
       const ringZ = modTurX.position.z;
       const ringRad = spec.isSchreckensfurst ? 1.15 : (spec.isTracked ? 0.95 : (spec.id === "btr80" ? 0.78 : 0.52));
@@ -1325,11 +1263,6 @@ Object.assign(KK.VehicleBuilder, {
       smokeGroup.add(puff); smokePuffs.push({ mesh: puff, phase: i / 6 });
     }
 
-    // ========================================================================
-    // DYNAMIC FLIR THERMAL SIGNATURE ASSEMBLY (Engine Bay, Exhaust, Barrels!)
-    // Visible ONLY in FLIR White-Hot Thermal ([6]); brightness scales dynamically
-    // with real engine coolant temperature, EGT, speed & gun barrel heat!
-    // ========================================================================
     const thermalGroup = new THREE.Group();
     thermalGroup.visible = false;
     chassis.add(thermalGroup);
@@ -1348,7 +1281,6 @@ Object.assign(KK.VehicleBuilder, {
     });
 
     if (spec.isSchreckensfurst) {
-      // Shrouded stealth thermal signature: flush armored MDV-16 side cooling louvers ONLY — zero engine/radiator poking out the glacis!
       for (const sx of [-1, 1]) {
         const thLouver = new THREE.Mesh(new THREE.BoxGeometry(0.48, 0.04, 0.80), matThEng);
         thLouver.position.set(sx * 1.54, 1.69, 2.85);
@@ -1358,7 +1290,6 @@ Object.assign(KK.VehicleBuilder, {
         thermalGroup.add(thSideExh);
       }
     } else if (spec.isShilka) {
-      // ZSU-23-4 Shilka rear GM-575 engine deck + side exhaust (strictly inside 6.54m x 3.12m hull!)
       const thDeck = new THREE.Mesh(new THREE.BoxGeometry(1.78, 0.18, 1.44), matThEng);
       thDeck.position.set(0, 1.46, -2.06);
       thermalGroup.add(thDeck);
@@ -1366,7 +1297,6 @@ Object.assign(KK.VehicleBuilder, {
       thExh.position.set(-1.14, 1.24, -2.32);
       thermalGroup.add(thExh);
     } else if (spec.isTracked) {
-      // T-72B & Pindad Harimau rear engine deck + side exhaust
       const deckW = spec.isHarimau ? 2.02 : 2.15;
       const deckL = spec.isHarimau ? 1.92 : 2.10;
       const deckY = spec.isHarimau ? 1.54 : 1.62;
@@ -1378,7 +1308,6 @@ Object.assign(KK.VehicleBuilder, {
       thExh.position.set(-spec.bodyWidth * 0.42, deckY - 0.34, deckZ - 0.35);
       thermalGroup.add(thExh);
     } else if (engLayout.isRear911) {
-      // Porsche 911 Dakar: Rear Flat-6 decklid glow + rear exhaust tips + front nose radiator
       const thRear = new THREE.Mesh(new THREE.BoxGeometry(1.24, 0.24, 0.88), matThEng);
       thRear.position.set(0, 0.88, -1.56);
       thermalGroup.add(thRear);
@@ -1389,7 +1318,6 @@ Object.assign(KK.VehicleBuilder, {
       thExh.position.set(0, 0.40, -halfLen + 0.16);
       thermalGroup.add(thExh);
     } else if (engLayout.isBtr80) {
-      // BTR-80: Rear armored engine louvres + twin rear-quarter exhaust pipes
       const thDeck = new THREE.Mesh(new THREE.BoxGeometry(1.68, 0.22, 1.65), matThEng);
       thDeck.position.set(0, 1.88, -2.20);
       thermalGroup.add(thDeck);
@@ -1399,7 +1327,6 @@ Object.assign(KK.VehicleBuilder, {
         thermalGroup.add(thExh);
       }
     } else if (vehicleId === "maz537") {
-      // MAZ-537: Behind-cab 38.8L V12 engine bay box + twin vertical stacks
       const thBay = new THREE.Mesh(new THREE.BoxGeometry(2.36, 0.58, 1.84), matThEng);
       thBay.position.set(0, 1.96, 0.85);
       thermalGroup.add(thBay);
@@ -1409,8 +1336,6 @@ Object.assign(KK.VehicleBuilder, {
         thermalGroup.add(thStk);
       }
     } else {
-      // Cab-overs (UAZ-452, Delica, Coaster, KamAZ) & Front-engine cars/trucks/Komodo/BM-21/Tractor:
-      // Anchor strictly to engLayout.engZ/radZ and clamp inside [-halfLen + 0.12, halfLen - 0.12]!
       const hoodW = Math.min(1.70, Math.max(engLayout.engW * 1.25, spec.bodyWidth * 0.56));
       const hoodL = Math.min(1.65, engLayout.engL * 1.25);
       const hoodZ = Math.max(-halfLen + hoodL * 0.5 + 0.14, Math.min(halfLen - hoodL * 0.5 - 0.14, engLayout.engZ));
@@ -1496,9 +1421,6 @@ Object.assign(KK.VehicleBuilder, {
           rib.rotation.x = ang; spinGroup.add(rib);
         }
       } else {
-        // SEAMLESS ZERO-GAP REVOLVED LATHE TIRE CARCASS + COMPOUND-SPECIFIC PROCEDURAL TREADS!
-        // Single closed vertex-shared surface (inner bead -> sidewall -> shoulder -> tread -> shoulder -> sidewall -> outer bead)
-        // Guarantees 0.000 mm gap between tire sidewall & tread at ANY radius, width, 37" lift, or tireSizeScale!
         const tCompId = (vState && vState.tireCompound) || "all_terrain";
         const treadTex = this._getTireTreadTex(tCompId);
         if (matTire.map !== treadTex) {
@@ -1526,7 +1448,6 @@ Object.assign(KK.VehicleBuilder, {
         tire.castShadow = true;
         tireRubberGroup.add(tire);
 
-        // Transparent brand lettering ring flush on the curved outer rubber sidewall (ZERO gap or overhang!)
         const brandMat = this._getTireSidewallMat(vState && vState.tireBrand);
         if (!chassis.userData._matSidewallCoat) {
           chassis.userData._matSidewallCoat = new THREE.MeshStandardMaterial({
@@ -1547,7 +1468,6 @@ Object.assign(KK.VehicleBuilder, {
         if (!chassis.userData._swCoatMeshes) chassis.userData._swCoatMeshes = [];
         chassis.userData._swCoatMeshes.push(swCoat);
 
-        // Compound-specific 3D tread lugs: deep staggered mud-boggers on M/T or 37" lift; scoop paddles on Sand!
         const isSportCar = (vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "adder_vx" || vehicleId === "nsx_typer" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12" || vehicleId === "wrx" || vehicleId === "evo" || vehicleId === "porsche_dakar" || vehicleId === "dacia_sandero");
         if (mudTiresActive || tCompId === "mud_terrain") {
           const lugGeo = new THREE.BoxGeometry(wWid * 0.78, (mudTiresActive ? 0.044 : 0.032) * rScale, wRad * 0.16);
@@ -1575,7 +1495,6 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
 
-        // v15.6 OPEN-SPOKE CUSTOM RIMS + VISIBLE GLOWING BRAKE ROTOR DISC (sealed tightly to inner tire bead!)
         const innerBarrel = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.56, wRad * 0.56, wWid * 0.90, 20, 1, true), matBarrelIn);
         innerBarrel.rotation.z = Math.PI / 2; spinGroup.add(innerBarrel);
         const outerLip = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.56, 0.032 * rScale, 6, 18), matRim);
@@ -1590,7 +1509,6 @@ Object.assign(KK.VehicleBuilder, {
         camberPivot.userData._realRotor = rotorDisc;
 
         const rimStyle = (vState && vState.rimStyle) || (KK.getDefaultRimStyle ? KK.getDefaultRimStyle(vehicleId) : "sport5");
-        // Lightweight open 5-spoke rim ONLY for distant static/AI prop cars (never Garage, Start Menu, local, or online players!)
         if (isStaticProp && !isLocal) {
           for (let sp = 0; sp < 5; sp++) {
             const ang = (sp / 5) * Math.PI * 2;
@@ -1619,7 +1537,6 @@ Object.assign(KK.VehicleBuilder, {
             s.position.set(sideSign * (wWid * xFrac), Math.cos(ang) * (wRad * rMid), Math.sin(ang) * (wRad * rMid));
             s.rotation.x = ang + (opts.twist || 0);
             if (tiltZ) {
-              // Concave spoke angle pulling hub inward
               const piv = new THREE.Group();
               piv.rotation.x = ang;
               s.position.set(sideSign * (wWid * xFrac), wRad * rMid, 0);
@@ -1655,12 +1572,10 @@ Object.assign(KK.VehicleBuilder, {
         };
 
         if (rimStyle === "te37") {
-          // Volk TE37: 6 bold flat-faced concave spokes + stepped rim lip + deep center pocket
           addRadialSpokes(6, 0.46, 0.076, 0.40, { concave: 0.16, depth: 0.044 });
           const ring = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.19, 0.018 * rScale, 6, 14), matRim);
           ring.rotation.y = Math.PI / 2; ring.position.x = sideSign * (wWid * 0.36); spinGroup.add(ring);
         } else if (rimStyle === "rpf1") {
-          // Enkei RPF1: 6 parallel twin-spoke pairs (12 crisp thin paired spokes!)
           for (let p = 0; p < 6; p++) {
             const baseA = (p / 6) * Math.PI * 2;
             const piv = new THREE.Group(); piv.rotation.x = baseA;
@@ -1672,15 +1587,12 @@ Object.assign(KK.VehicleBuilder, {
             spinGroup.add(piv);
           }
         } else if (rimStyle === "ce28n") {
-          // Volk CE28N: 10 slender straight concave motorsport spokes
           addRadialSpokes(10, 0.46, 0.036, 0.40, { concave: 0.14 });
         } else if (rimStyle === "meister_s1") {
-          // Work Meister S1: Deep stepped polished chrome lip + 5 chunky muscular deep-inset spokes + rivets
           addSteppedLip();
           addRadialSpokes(5, 0.41, 0.095, 0.31, { depth: 0.052, rMid: 0.29 });
           addBoltRing(15, 0.48, 0.38, 0.018);
         } else if (rimStyle === "watanabe") {
-          // RS Watanabe: 8 rounded vintage JDM banana-profile cylindrical spokes + polished lip
           addSteppedLip();
           for (let sp = 0; sp < 8; sp++) {
             const ang = (sp / 8) * Math.PI * 2;
@@ -1691,14 +1603,12 @@ Object.assign(KK.VehicleBuilder, {
             spinGroup.add(piv);
           }
         } else if (rimStyle === "oz_rally") {
-          // OZ Rally Racing: Flat rally dish with 12 perimeter cooling vent slots + central rally hub
           const disc = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.55, wRad * 0.55, 0.038, 20), matRim);
           disc.rotation.z = Math.PI / 2; disc.position.x = sideSign * (wWid * 0.41); spinGroup.add(disc);
           addBoltRing(12, 0.46, 0.435, 0.034, matBarrelIn);
           const cap = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.16, wRad * 0.16, 0.05, 14), matBrake);
           cap.rotation.z = Math.PI / 2; cap.position.x = sideSign * (wWid * 0.43); spinGroup.add(cap);
         } else if (rimStyle === "turbofan") {
-          // Rally Turbofan: Outer finned cooling shroud (18 angled turbine blades) + smooth aero center cover
           const centerDisc = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.34, wRad * 0.34, 0.044, 18), matRim);
           centerDisc.rotation.z = Math.PI / 2; centerDisc.position.x = sideSign * (wWid * 0.42); spinGroup.add(centerDisc);
           const outerCollar = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.53, 0.028 * rScale, 6, 20), matRim);
@@ -1711,22 +1621,18 @@ Object.assign(KK.VehicleBuilder, {
             spinGroup.add(fin);
           }
         } else if (rimStyle === "bbs_lm") {
-          // BBS LM: 2-piece stepped chrome lip + 20 assembly bolts + 10 crisp Y-split mesh pairs
           addSteppedLip();
           addYPairs(10, 0.026, 0.35, 0.22, 0.30);
           addBoltRing(20, 0.48, 0.40, 0.016);
           const hexCap = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * rScale, 0.08 * rScale, 0.055, 6), matChrome);
           hexCap.rotation.z = Math.PI / 2; hexCap.position.x = sideSign * (wWid * 0.41); spinGroup.add(hexCap);
         } else if (rimStyle === "mesh") {
-          // BBS Classic Multi-Spoke Mesh: Dense 8-pair crisscrossed honeycomb lattice
           addYPairs(8, 0.028, 0.40, 0.34, 0.32);
           const innerRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.34, 0.014 * rScale, 6, 16), matRim);
           innerRing.rotation.y = Math.PI / 2; innerRing.position.x = sideSign * (wWid * 0.40); spinGroup.add(innerRing);
         } else if (rimStyle === "advan_gt") {
-          // Advan GT: Aggressive deep-concave 5-spoke forged track wheel
           addRadialSpokes(5, 0.47, 0.062, 0.37, { concave: 0.28, depth: 0.040 });
         } else if (rimStyle === "advan_sa3r") {
-          // Advan SA3R: Iconic 3 massive split tri-spokes!
           for (let p = 0; p < 3; p++) {
             const baseA = (p / 3) * Math.PI * 2;
             const piv = new THREE.Group(); piv.rotation.x = baseA;
@@ -1740,23 +1646,19 @@ Object.assign(KK.VehicleBuilder, {
           const triRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.54, 0.024 * rScale, 6, 18), matBrake);
           triRing.rotation.y = Math.PI / 2; triRing.position.x = sideSign * (wWid * 0.445); spinGroup.add(triRing);
         } else if (rimStyle === "ssr_prof") {
-          // SSR Professor SP1: Deep polished barrel + 5 wide flat-spokes + 16 perimeter rivets
           addSteppedLip();
           addRadialSpokes(5, 0.40, 0.082, 0.30, { depth: 0.040, rMid: 0.28 });
           addBoltRing(16, 0.47, 0.38, 0.017);
         } else if (rimStyle === "rotiform") {
-          // Rotiform LAS-R: 8 aero-bladed spokes + distinctive outer aero ring collar
           addRadialSpokes(8, 0.44, 0.048, 0.40, { twist: 0.16 });
           const aeroRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.46, 0.045 * rScale, 6, 20), matRim);
           aeroRing.rotation.y = Math.PI / 2; aeroRing.position.x = sideSign * (wWid * 0.42); spinGroup.add(aeroRing);
         } else if (rimStyle === "beadlock12") {
-          // 12-Bolt Offroad Beadlock: Thick outer beadlock clamp ring + 12 heavy bolts + 6 rugged spokes
           addRadialSpokes(6, 0.43, 0.072, 0.36, { depth: 0.048 });
           const clampRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.535, 0.048 * rScale, 6, 18), matChrome);
           clampRing.rotation.y = Math.PI / 2; clampRing.position.x = sideSign * (wWid * 0.445); spinGroup.add(clampRing);
           addBoltRing(12, 0.535, 0.47, 0.030);
         } else if (rimStyle === "humvee_mil") {
-          // HMMWV Armored Beadlock: Solid military flat armored plate + heavy 8-bolt central runflat hub
           const plate = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.54, wRad * 0.54, 0.045, 16), matRim);
           plate.rotation.z = Math.PI / 2; plate.position.x = sideSign * (wWid * 0.38); spinGroup.add(plate);
           const hubPlate = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.24, wRad * 0.26, 0.08, 12), matMetal);
@@ -1764,52 +1666,42 @@ Object.assign(KK.VehicleBuilder, {
           addBoltRing(8, 0.48, 0.42, 0.036);
           addBoltRing(8, 0.20, 0.47, 0.024);
         } else if (rimStyle === "steel_mil") {
-          // Heavy 8-Lug Military Steel: Deep stamped steel wheel with 8 chunky lugs + 8 perimeter reliefs
           const dish = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.53, wRad * 0.47, 0.06, 16), matRim);
           dish.rotation.z = Math.PI / 2; dish.position.x = sideSign * (wWid * 0.37); spinGroup.add(dish);
           addBoltRing(8, 0.40, 0.415, 0.044, matBarrelIn);
           addBoltRing(8, 0.22, 0.43, 0.028);
         } else if (rimStyle === "soviet_dish") {
-          // Soviet Stamped Steel Dish: Classic convex chrome hubcap dome + 6 vent reliefs
           const dish = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.55, wRad * 0.51, 0.045, 16), matRim);
           dish.rotation.z = Math.PI / 2; dish.position.x = sideSign * (wWid * 0.39); spinGroup.add(dish);
           const dome = new THREE.Mesh(new THREE.SphereGeometry(wRad * 0.24, 12, 8), matChrome);
           dome.scale.set(0.45, 1, 1); dome.position.x = sideSign * (wWid * 0.42); spinGroup.add(dome);
           addBoltRing(6, 0.42, 0.42, 0.036, matBarrelIn);
         } else if (rimStyle === "deep_star5") {
-          // Deep-Dish 5-Star: Extra-deep chrome barrel lip + 5 sharp star arms inset deep
           addSteppedLip();
           addRadialSpokes(5, 0.43, 0.062, 0.28, { concave: 0.18, depth: 0.042, rMid: 0.29 });
         } else if (rimStyle === "split_y10") {
-          // GT-R NISMO Split-Y 10: 5 crisp V-split pairs (10 sharp spokes) + red/caliper accent cap ring
           addYPairs(5, 0.036, 0.40, 0.26, 0.32);
           const capRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.14, 0.016 * rScale, 6, 14), matBrake);
           capRing.rotation.y = Math.PI / 2; capRing.position.x = sideSign * (wWid * 0.43); spinGroup.add(capRing);
         } else if (rimStyle === "turbine") {
-          // Directional Turbine 12: 12 steeply swept curved-look turbine blades
           addRadialSpokes(12, 0.46, 0.034, 0.40, { twist: 0.46, depth: 0.044 });
         } else if (rimStyle === "aero_disc") {
-          // Group-B Full Aero Disc: Smooth domed full-face aerodynamic wheel cover + centerlock nut
           const aeroDome = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.56, wRad * 0.50, 0.055, 22), matRim);
           aeroDome.rotation.z = Math.PI / 2; aeroDome.position.x = sideSign * (wWid * 0.42); spinGroup.add(aeroDome);
           const nut = new THREE.Mesh(new THREE.CylinderGeometry(0.08 * rScale, 0.08 * rScale, 0.07, 6), matChrome);
           nut.rotation.z = Math.PI / 2; nut.position.x = sideSign * (wWid * 0.45); spinGroup.add(nut);
         } else if (rimStyle === "wire_classic") {
-          // Classic 16-Wire Spoke: Ultra-thin laced chrome wire spokes + knock-off spinner bar!
           addRadialSpokes(16, 0.45, 0.015, 0.41, { twist: 0.22, depth: 0.016, mat: matChrome });
           addRadialSpokes(16, 0.45, 0.015, 0.37, { twist: -0.22, depth: 0.016, mat: matChrome });
           const spinner = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.18 * rScale, 0.032 * rScale), matChrome);
           spinner.position.x = sideSign * (wWid * 0.45); spinGroup.add(spinner);
         } else if (rimStyle === "forged_7") {
-          // Forged Monoblock 7-Spoke: 7 razor-sharp slim concave spokes
           addRadialSpokes(7, 0.46, 0.044, 0.40, { concave: 0.18 });
         } else if (rimStyle === "centerlock") {
-          // GT3 Centerlock: 5 motorsport Y-pairs (10 slim spokes) + oversized red/gold hex centerlock nut
           addYPairs(5, 0.030, 0.39, 0.22, 0.32);
           const hexNut = new THREE.Mesh(new THREE.CylinderGeometry(0.105 * rScale, 0.105 * rScale, 0.068, 6), matBrake);
           hexNut.rotation.z = Math.PI / 2; hexNut.position.set(sideSign * (wWid * 0.44), 0, 0); spinGroup.add(hexNut);
         } else {
-          // Classic 5-Spoke Alloy ("sport5" & NSX Type-R default with red center cap!)
           addRadialSpokes(5, 0.46, 0.058, 0.40, { depth: 0.042 });
           if (vehicleId === "nsx_typer") {
             const capRed = new THREE.Mesh(new THREE.CylinderGeometry(0.068 * rScale, 0.068 * rScale, 0.055, 14), matBrake);
@@ -1848,7 +1740,6 @@ Object.assign(KK.VehicleBuilder, {
       if (!spec.isTracked && Math.abs(initTireScale - 1.0) > 0.002) {
         camberPivot.scale.set(0.90 + 0.10 * initTireScale, initTireScale, initTireScale);
       }
-      // Sculpted Coilover Shock Strut (Damper + Chrome Piston + 5 Helical Spring Coils) — angles 1:1 from shock tower to hub!
       const strutMesh = new THREE.Group();
       const strutBody = new THREE.Mesh(new THREE.CylinderGeometry(0.038, 0.034, 0.54, 8), matMetal);
       strutBody.position.y = -0.22;
@@ -1891,7 +1782,6 @@ Object.assign(KK.VehicleBuilder, {
     if (tankDriverHoodMesh) _optSkip.add(tankDriverHoodMesh);
     this._optimizeStaticChassis(chassis, _optSkip);
 
-    // Collect initially-visible exterior glass meshes & shadow-receiving chassis meshes for zero-overdraw 1st-person POV!
     const extGlassMeshes = [];
     const shadowRecvChassisMeshes = [];
     chassis.traverse((o) => {
@@ -1905,7 +1795,7 @@ Object.assign(KK.VehicleBuilder, {
     const _trkZAxis = new THREE.Vector3(0, 0, 1);
     const _trkDir = new THREE.Vector3();
     const _trkLoopPool = [];
-    for (let li = 0; li < 20; li++) _trkLoopPool.push(new THREE.Vector3());
+    for (let li = 0; li < 24; li++) _trkLoopPool.push(new THREE.Vector3());
 
     const _exhTmpPos = new THREE.Vector3();
     const _exhTmpDir = new THREE.Vector3();
@@ -1959,7 +1849,6 @@ Object.assign(KK.VehicleBuilder, {
         this._paintBaseRoughness = f.roughness;
         this._paintBaseClearcoat = f.clearcoat || 0;
 
-        // Skip envMap entirely on matte/patina finishes so the GPU disables #define USE_ENVMAP
         const wantsEnv = (typeof f.envMapIntensity === "number" ? f.envMapIntensity : 1.0) > 0.35;
         const nextEnv = wantsEnv ? KK.VehicleBuilder._getPaintEnvMap() : null;
         const texPack = f.texture ? KK.VehicleBuilder._getPaintFinishTex(f.texture) : null;
@@ -1979,7 +1868,6 @@ Object.assign(KK.VehicleBuilder, {
             if (hadCC !== (nextCC > 0)) needRecompile = true;
           }
           if ("sheen" in m) {
-            // Three.js r128 uses m.sheen as THREE.Color | null (not a float!)
             const hadSheen = !!m.sheen;
             if (f.sheen) {
               const hsl = KK.VehicleBuilder._paintHslTmp;
@@ -2135,7 +2023,6 @@ Object.assign(KK.VehicleBuilder, {
         }
       },
 
-      // v30.9 PER-VERTEX TRUE-SILHOUETTE ARMOR VIEWER (Exact Turret-Hierarchy + Chassis-Local Front/Side/Rear/Roof/Belly heat-map!)
       setArmorViewerMode(active, profile) {
         const tmpCol = new THREE.Color();
         const colorForMm = (mm) => {
@@ -2280,7 +2167,6 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
 
-        // v18.1.1 Dynamic Mud (Brown) + Snow (White) Accumulation on Body, Tires, Rims & Logo Sidewalls (zero per-frame allocs!)
         const dirt = Math.max(0, Math.min(1, state.dirtLevel || 0));
         const snow = Math.max(0, Math.min(1, state.snowLevel || 0));
         const snowMix = (dirt + snow > 0.001) ? (snow / (dirt + snow)) : 0;
@@ -2288,7 +2174,6 @@ Object.assign(KK.VehicleBuilder, {
         const baseGlossR = (typeof this._paintBaseRoughness === "number") ? this._paintBaseRoughness : 0.22;
         matPaint.roughness = Math.min(0.96, baseGlossR + dirt * 0.68 + snow * 0.52);
         if ("clearcoat" in matPaint && this._paintBaseClearcoat > 0) {
-          // Keep >= 0.01 when clearcoat is active so Three.js r128 never flips #define CLEARCOAT mid-drive
           matPaint.clearcoat = Math.max(0.01, this._paintBaseClearcoat * Math.max(0, 1 - dirt * 0.85 - snow * 0.75));
         }
         matTire.color.copy(cleanTireColor).lerp(mudBrownColor, dirt * 0.72).lerp(snowWhiteColor, snow * 0.76);
@@ -2333,7 +2218,6 @@ Object.assign(KK.VehicleBuilder, {
             if (gm && gm !== matGlass) applyGlassCrack(gm);
           }
         }
-        // 1st-Person POV FPS Optimizer: disable close-up shadow-map sampling on local chassis & hide clean double-pass exterior glass!
         const inCockpitNow = !!state.inCockpitCam;
         const hideExtGlass = inCockpitNow && !wantExCrack && (state.windshieldMud || 0) < 0.03;
         for (let gi = 0; gi < extGlassMeshes.length; gi++) {
@@ -2346,7 +2230,6 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
 
-        // Real-Time X-Ray Mechanical View ([X] Hold — State-Cached Ghosting & Shaded Health!)
         const isXray = !!state.xrayActive;
         xrayGroup.visible = isXray;
         if (isXray !== _wasXrayActive) {
@@ -2414,8 +2297,6 @@ Object.assign(KK.VehicleBuilder, {
 
         if (isXray) {
           const xh = state.xrayHealth || {};
-          const wOffs = state.wheelOffsets || [];
-          const effOffXXray = (!spec.isTracked && typeof state.wheelOffset === "number") ? Math.max(-0.18, Math.min(0.20, state.wheelOffset)) : curWheelOffset;
           if (xrayParts._suspList) {
             for (let si = 0; si < xrayParts._suspList.length; si++) {
               const it = xrayParts._suspList[si];
@@ -2500,7 +2381,6 @@ Object.assign(KK.VehicleBuilder, {
           if (p140RwsPivot && typeof state.rwsYaw === "number") p140RwsPivot.rotation.y = state.rwsYaw - (state.turretYaw || 0);
           if (p140RwsGunPitch && typeof state.rwsPitch === "number") p140RwsGunPitch.rotation.x = -Math.max(-0.175, Math.min(0.96, state.rwsPitch));
           let effGunRotX = (typeof state.gunPitch === "number") ? -Math.max(-0.12, Math.min(0.32, state.gunPitch)) : 0;
-          // v17.8.4 Smoothly level T-72 / 140A4 main gun during autoloader cycle (0->0.22 level, 0.22->0.86 hold level for rammer, 0.86->1.0 rise back!)
           const isAutoTank = !!(tankXrayAnim || p140XrayAnim);
           const rFExt = (state.t72ReloadTimer || 0) > 0
             ? Math.max(0, Math.min(1, 1.0 - (state.t72ReloadTimer / (state.t72ReloadTotal || 6.5))))
@@ -2516,6 +2396,16 @@ Object.assign(KK.VehicleBuilder, {
           if (tankBarrelSlide) tankBarrelSlide.position.z = -(state.barrelRecoil || 0) * 0.68;
           if (tankMainFlash) tankMainFlash.visible = (state.tankFlashTimer || 0) > 0;
           if (tankCoaxFlash) tankCoaxFlash.visible = (state.coaxFlashTimer || 0) > 0;
+        }
+
+        // Gold-standard PzKpfw 140A4 live per-frame animation hook (fans, FLIR mast scan, whip antenna sway, LWS/APS LEDs)
+        if (typeof _ctx.p140Anim === "function") {
+          const spd = typeof state.speed === "number" ? state.speed : ((state.speedKmh || 0) / 3.6);
+          _ctx.p140Anim(dt, {
+            speed: spd,
+            apsActive: (state.apsFlashTimer || 0) > 0,
+            lwsAlert: !!(state.lwsWarning || state.laserLocked || (state.apsFlashTimer || 0) > 0)
+          });
         }
 
         if (tankXrayAnim && state.xrayActive) {
@@ -2623,7 +2513,7 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
 
-                if (shilkaXrayAnim && state.xrayActive) {
+        if (shilkaXrayAnim && state.xrayActive) {
           shilkaXrayAnim.turX.rotation.y = typeof state.turretYaw === "number" ? state.turretYaw : 0;
           shilkaXrayAnim.gunX.rotation.x = -Math.max(-0.14, Math.min(0.85, state.gunPitch || 0));
           if (shilkaRadarDish) shilkaXrayAnim.radarX.rotation.y = shilkaRadarDish.rotation.y;
@@ -2708,7 +2598,7 @@ Object.assign(KK.VehicleBuilder, {
             _trkLoopPool[nSeg++].set(tx, (yTop + 0.01) + cy + topSag, zF * 0.55);
             _trkLoopPool[nSeg++].set(tx, yTop + cy, zF - 0.55);
 
-            const segLens = sideObj._segLens || (sideObj._segLens = new Float32Array(20));
+            const segLens = sideObj._segLens || (sideObj._segLens = new Float32Array(24));
             let totalPerim = 0;
             for (let s = 0; s < nSeg; s++) {
               const a = _trkLoopPool[s], b = _trkLoopPool[(s + 1) % nSeg];
@@ -2752,7 +2642,6 @@ Object.assign(KK.VehicleBuilder, {
           if (trackSys.sprockets[1]) trackSys.sprockets[1].rotation.x = spR;
         }
 
-        // Exhaust backfire flash (hide red brake ground-glow quad on NPC/remote vehicles!)
         hlGroundGlow.visible = !!state.headlights;
         blGroundGlow.visible = !!state.braking && isLocal;
         const bfOn = !!(state.backfireTimer && state.backfireTimer > 0);
@@ -2806,10 +2695,8 @@ Object.assign(KK.VehicleBuilder, {
           wa.armMesh.quaternion.setFromUnitVectors(_zFwd, _v3);
         }
 
-        // Sync physical LED lightbar mesh on remote LAN cars!
         if (state.hasLightbar !== undefined) lightbarGroup.visible = !!state.hasLightbar;
 
-        // Independent Damageable Left/Right Headlights (Flicker < 40%, Shattered at 0%!)
         const hlHpL = state.headlightL !== undefined ? state.headlightL : 100;
         const hlHpR = state.headlightR !== undefined ? state.headlightR : 100;
         const nowMs = performance.now();
@@ -2840,7 +2727,6 @@ Object.assign(KK.VehicleBuilder, {
         if (popupHeadlights.length > 0) {
           this._popupOpen = this._popupOpen || 0;
           const popTgt = hlOn ? 1.0 : 0.0;
-          // Smooth mechanical linear-rate motor + S-curve easing (smooth both up AND down!)
           const popStep = dt * 2.6;
           if (this._popupOpen < popTgt) this._popupOpen = Math.min(popTgt, this._popupOpen + popStep);
           else if (this._popupOpen > popTgt) this._popupOpen = Math.max(popTgt, this._popupOpen - popStep);
@@ -2849,7 +2735,6 @@ Object.assign(KK.VehicleBuilder, {
           for (let pi = 0; pi < popupHeadlights.length; pi++) {
             const p = popupHeadlights[pi];
             if (p.userData && p.userData.purePivot) {
-              // Authentic rear-hinged pivot (ZERO vertical floating translation!)
               p.position.y = p.userData.baseY;
               p.rotation.x = -easePop * (p.userData.openAngle || 0.44);
             } else {
@@ -2882,7 +2767,6 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
 
-        // v14.4 VISIBLE RED-HOT GLOWING BARRELS ON REPEATED FIRE (Day & Night, Local & Remote Tanks!)
         const applyHotGlow = (mat, heatVal) => {
           if (!mat || !mat.emissive) return;
           const h = Math.max(0, Math.min(1, heatVal || 0));
@@ -2898,7 +2782,6 @@ Object.assign(KK.VehicleBuilder, {
         applyHotGlow(matMainBarrelHot, state.barrelHeat);
         applyHotGlow(matAutoBarrelHot, state.autoBarrelHeat !== undefined ? state.autoBarrelHeat : state.barrelHeat);
 
-        // DYNAMIC FLIR ENGINE, EXHAUST, BARREL & TIRE THERMAL SIGNATURES!
         const isFlir = (state.thermalMode === 1);
         thermalGroup.visible = isFlir;
         if (thBarrelMesh) thBarrelMesh.visible = isFlir && ((state.barrelHeat || 0) > 0.04);
