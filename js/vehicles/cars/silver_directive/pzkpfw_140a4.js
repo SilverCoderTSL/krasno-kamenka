@@ -90,7 +90,7 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     hlSpread = 1.48;
 
     // =========================================================================
-    // 0. BLUEPRINT CONSTANTS & GEOMETRY HELPERS (Single Source of Truth)
+    // 0. BLUEPRINT CONSTANTS & HOLLOW GEOMETRY HELPERS
     // =========================================================================
     const BP = {
       hullDeckY: 1.66,
@@ -104,8 +104,8 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       rwsPitchZ: 0.02,
       gunPitchY: 0.48,
       gunPitchZ: 2.08,
-      bore140R: 0.070,     // 140mm true inner bore radius (scaled for clean visual read)
-      bore40R: 0.024,      // 40mm true inner bore radius
+      bore140R: 0.072,
+      bore40R: 0.025,
       mbZStart: 5.84,
       mbLen: 0.72,
       mbSlots: 4,
@@ -113,7 +113,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       roadWheelY: 1.04
     };
 
-    // Builds a hollow tube along +Z from z = 0 to z = length with outer/inner radii
     const makeHollowTubeZ = (rOuter, rInner, length, mat, curveSegs = 20) => {
       const clampedIn = Math.max(0.004, Math.min(rInner, rOuter * 0.85));
       const shape = new THREE.Shape();
@@ -132,16 +131,14 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       return mesh;
     };
 
-    // Builds a dark recessed inner bore liner along +Z so looking down the barrel shows deep bore depth
-    const makeBoreLinerZ = (rInner, length, zOffset, linerMat) => {
+    const makeBoreLinerZ = (rInner, length, zOffset) => {
       const rLiner = Math.max(0.003, rInner * 0.96);
       const geo = new THREE.CylinderGeometry(rLiner, rLiner, length, 14, 1, true);
       geo.rotateX(Math.PI / 2);
-      // Flip back/front rendering via double-sided or dark interior cylinder
-      const mat = linerMat || new THREE.MeshStandardMaterial({
-        color: 0x07080a,
-        roughness: 0.95,
-        metalness: 0.1,
+      const mat = new THREE.MeshStandardMaterial({
+        color: 0x060709,
+        roughness: 0.96,
+        metalness: 0.08,
         side: THREE.DoubleSide
       });
       const mesh = new THREE.Mesh(geo, mat);
@@ -150,13 +147,23 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     };
 
     // =========================================================================
-    // 1. MULTI-TONE SPLINTER CAMOUFLAGE + PROCEDURAL BUMP/ROUGHNESS MAPS
+    // 1. WEATHERED SPLINTER CAMO + EDGE WEAR + GRIME + BUMP TEXTURES
     // =========================================================================
+    const seededRand = (seedInit) => {
+      let s = seedInit >>> 0;
+      return () => {
+        s = (s * 1664525 + 1013904223) >>> 0;
+        return s / 4294967296;
+      };
+    };
+
     const makeSplinterTex = (mode = "turret") => {
       const cv = document.createElement("canvas");
       cv.width = 512;
       cv.height = 256;
       const g = cv.getContext("2d");
+      const rand = seededRand(mode === "glacis" ? 0x101 : mode === "skirt" ? 0x202 : 0x303);
+
       g.fillStyle = "#313b33";
       g.fillRect(0, 0, 512, 256);
 
@@ -181,7 +188,7 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       }
 
       if (mode === "glacis") {
-        g.fillStyle = "#dce3ea";
+        g.fillStyle = "#cfd7df";
         g.beginPath();
         g.moveTo(165, 0); g.lineTo(205, 0); g.lineTo(175, 256); g.lineTo(135, 256);
         g.closePath();
@@ -192,21 +199,21 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
         g.closePath();
         g.fill();
       } else if (mode === "skirt") {
-        g.fillStyle = "#d9e1e8";
+        g.fillStyle = "#cfd7df";
         g.beginPath();
         g.moveTo(278, 0); g.lineTo(312, 0); g.lineTo(268, 256); g.lineTo(234, 256);
         g.closePath();
         g.fill();
 
         const cx = 182, cy = 112;
-        g.fillStyle = "#f2f5f8";
+        g.fillStyle = "#e8edf2";
         g.fillRect(cx - 28, cy - 10, 56, 20);
         g.fillRect(cx - 10, cy - 28, 20, 56);
         g.fillStyle = "#121518";
         g.fillRect(cx - 24, cy - 6, 48, 12);
         g.fillRect(cx - 6, cy - 24, 12, 48);
 
-        g.strokeStyle = "#e6ecf2";
+        g.strokeStyle = "#e0e7ee";
         g.lineWidth = 3;
         g.strokeRect(24, 52, 62, 92);
         g.fillStyle = "#d62828";
@@ -219,11 +226,11 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
         g.textAlign = "left";
         g.fillText("For The Imperium!", 324, 108);
 
-        g.fillStyle = "#d8e0e8";
+        g.fillStyle = "#d2dae2";
         g.font = "bold 14px monospace";
         g.fillText("SCHRECKENSFÜRST • 140A4", 324, 134);
       } else if (mode === "turret_insig") {
-        g.strokeStyle = "#f2f4f8";
+        g.strokeStyle = "#e6ecf2";
         g.lineWidth = 4;
         g.strokeRect(22, 48, 86, 118);
         g.fillStyle = "#d62828";
@@ -236,10 +243,31 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
         g.textAlign = "left";
         g.fillText("For The Imperium!", 132, 118);
 
-        g.fillStyle = "#dce4ec";
+        g.fillStyle = "#d6dee6";
         g.font = "bold 17px monospace";
         g.fillText("SCHRECKENSFÜRST • 140A4", 134, 152);
       }
+
+      // Field wear: bare-steel micro-scratches, chipped edges & lower grime wash
+      for (let i = 0; i < 140; i++) {
+        const x1 = rand() * 512;
+        const y1 = rand() * 256;
+        const ang = (rand() - 0.5) * 1.4;
+        const len = 4 + rand() * 18;
+        g.strokeStyle = rand() > 0.35 ? "rgba(135, 145, 156, 0.28)" : "rgba(18, 20, 18, 0.34)";
+        g.lineWidth = 0.8 + rand() * 1.2;
+        g.beginPath();
+        g.moveTo(x1, y1);
+        g.lineTo(x1 + Math.cos(ang) * len, y1 + Math.sin(ang) * len);
+        g.stroke();
+      }
+
+      // Subtle dust / dirt gradient along lower portion
+      const grimeGrad = g.createLinearGradient(0, 145, 0, 256);
+      grimeGrad.addColorStop(0, "rgba(74, 65, 50, 0)");
+      grimeGrad.addColorStop(1, "rgba(68, 59, 44, 0.36)");
+      g.fillStyle = grimeGrad;
+      g.fillRect(0, 145, 512, 111);
 
       const tex = new THREE.CanvasTexture(cv);
       tex.wrapS = THREE.RepeatWrapping;
@@ -247,30 +275,34 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       return tex;
     };
 
-    // Deterministic micro-grain bump texture for armor & steel micro-relief
     const makeArmorBumpTex = () => {
       const cv = document.createElement("canvas");
       cv.width = 256;
       cv.height = 256;
       const g = cv.getContext("2d");
-      let seed = 0x140A4;
-      const rand = () => {
-        seed = (seed * 1664525 + 1013904223) >>> 0;
-        return seed / 4294967296;
-      };
+      const rand = seededRand(0x140A4);
+
       g.fillStyle = "#808080";
       g.fillRect(0, 0, 256, 256);
-      for (let i = 0; i < 2400; i++) {
+
+      // Anti-slip / rolled armor grain
+      for (let i = 0; i < 3200; i++) {
         const x = Math.floor(rand() * 256);
         const y = Math.floor(rand() * 256);
-        const v = 104 + Math.floor(rand() * 48);
+        const v = 98 + Math.floor(rand() * 60);
         g.fillStyle = `rgb(${v},${v},${v})`;
         g.fillRect(x, y, 2, 2);
       }
+
+      // Subtle weld-seam lines
+      g.strokeStyle = "#b4b4b4";
+      g.lineWidth = 2;
+      g.strokeRect(10, 10, 236, 236);
+
       const tex = new THREE.CanvasTexture(cv);
       tex.wrapS = THREE.RepeatWrapping;
       tex.wrapT = THREE.RepeatWrapping;
-      tex.repeat.set(6, 6);
+      tex.repeat.set(5, 5);
       return tex;
     };
 
@@ -280,31 +312,28 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     const turretInsig = makeSplinterTex("turret_insig");
     const armorBump   = makeArmorBumpTex();
 
-    const matCamo    = new THREE.MeshStandardMaterial({ map: camoTex, bumpMap: armorBump, bumpScale: 0.008, roughness: 0.72, metalness: 0.28, flatShading: true });
-    const matGlacis  = new THREE.MeshStandardMaterial({ map: glacisTex, bumpMap: armorBump, bumpScale: 0.008, roughness: 0.70, metalness: 0.28 });
-    const matSkirt   = new THREE.MeshStandardMaterial({ map: skirtTex, bumpMap: armorBump, bumpScale: 0.008, roughness: 0.72, metalness: 0.26 });
-    const matInsig   = new THREE.MeshStandardMaterial({ map: turretInsig, roughness: 0.72, metalness: 0.26 });
-    const matArmorDk = new THREE.MeshStandardMaterial({ color: 0x1d2226, bumpMap: armorBump, bumpScale: 0.009, roughness: 0.76, metalness: 0.40 });
-    const matNERA    = new THREE.MeshStandardMaterial({ color: 0x343f38, bumpMap: armorBump, bumpScale: 0.010, roughness: 0.68, metalness: 0.36, flatShading: true });
-    const matSteel   = new THREE.MeshStandardMaterial({ color: 0x3b424b, bumpMap: armorBump, bumpScale: 0.006, roughness: 0.44, metalness: 0.80 });
-    const matTrack   = new THREE.MeshStandardMaterial({ color: 0x16181b, roughness: 0.88, metalness: 0.42 });
-    const matGrouser = new THREE.MeshStandardMaterial({ color: 0x525a64, roughness: 0.50, metalness: 0.82 });
-    const matOpticGl = new THREE.MeshStandardMaterial({ color: 0x101824, roughness: 0.08, metalness: 0.92 });
+    const matCamo    = new THREE.MeshStandardMaterial({ map: camoTex, bumpMap: armorBump, bumpScale: 0.014, roughness: 0.78, metalness: 0.30, flatShading: true });
+    const matGlacis  = new THREE.MeshStandardMaterial({ map: glacisTex, bumpMap: armorBump, bumpScale: 0.014, roughness: 0.76, metalness: 0.30 });
+    const matSkirt   = new THREE.MeshStandardMaterial({ map: skirtTex, bumpMap: armorBump, bumpScale: 0.014, roughness: 0.78, metalness: 0.28 });
+    const matInsig   = new THREE.MeshStandardMaterial({ map: turretInsig, bumpMap: armorBump, bumpScale: 0.008, roughness: 0.78, metalness: 0.28 });
+    const matArmorDk = new THREE.MeshStandardMaterial({ color: 0x1c2125, bumpMap: armorBump, bumpScale: 0.016, roughness: 0.80, metalness: 0.44 });
+    const matNERA    = new THREE.MeshStandardMaterial({ color: 0x323d36, bumpMap: armorBump, bumpScale: 0.016, roughness: 0.74, metalness: 0.38, flatShading: true });
+    const matSteel   = new THREE.MeshStandardMaterial({ color: 0x434b55, bumpMap: armorBump, bumpScale: 0.012, roughness: 0.48, metalness: 0.82 });
+    const matTrack   = new THREE.MeshStandardMaterial({ color: 0x16181b, bumpMap: armorBump, bumpScale: 0.015, roughness: 0.90, metalness: 0.45 });
+    const matGrouser = new THREE.MeshStandardMaterial({ color: 0x565f6a, bumpMap: armorBump, bumpScale: 0.010, roughness: 0.52, metalness: 0.84 });
+    const matOpticGl = new THREE.MeshStandardMaterial({ color: 0x0e1724, roughness: 0.08, metalness: 0.92 });
     const matRedAcc  = new THREE.MeshBasicMaterial({ color: 0xe63946 });
     const matAmberLw = new THREE.MeshBasicMaterial({ color: 0xffb703 });
     const matLedWht  = new THREE.MeshBasicMaterial({ color: 0xeaf8ff });
 
-    // Shared small hardware geometries (low-poly, zero redundant allocations)
-    const geoBolt     = new THREE.CylinderGeometry(0.018, 0.018, 0.03, 6);
-    geoBolt.rotateX(Math.PI / 2);
-    const geoBoltX    = new THREE.CylinderGeometry(0.018, 0.018, 0.03, 6);
+    const geoBoltX = new THREE.CylinderGeometry(0.018, 0.018, 0.03, 6);
     geoBoltX.rotateZ(Math.PI / 2);
 
     if (!chassis.userData.extraShellMats) chassis.userData.extraShellMats = [];
     chassis.userData.extraShellMats.push(matCamo, matGlacis, matSkirt, matInsig, matArmorDk, matNERA, matSteel, matRubber);
 
     // =========================================================================
-    // 2. LOW-SLUNG FRONT-ENGINE STEALTH HULL + RECESSED V12 BAY + LINES/BOLTS
+    // 2. HULL, RECESSED V12 BAY, GRAB RAILS, WHEEL HUBS & RECESSED TAIL LIGHTS
     // =========================================================================
     const hullShape = new THREE.Shape();
     hullShape.moveTo(-4.02, 0.76);
@@ -339,7 +368,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     bayFirewall.position.set(0, 1.24, 1.78);
     chassis.add(bayFirewall);
 
-    // Angled UFP Glacis Hood + Driver Periscope / NVD Vision Blocks
     hoodPivot.position.set(0, BP.hullDeckY, 1.72);
     hoodPivot.rotation.x = 0.20;
     const glacisPlate = new THREE.Mesh(new THREE.BoxGeometry(2.14, 0.08, 2.12), matGlacis);
@@ -347,21 +375,21 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     glacisPlate.castShadow = true;
     hoodPivot.add(glacisPlate);
 
-    // Recessed V12 Powerpack + Curved Coolant & Fuel Lines (CatmullRomCurve3)
+    // Recessed V12 Powerpack + Curved Coolant Lines + Animated Cooling Fans
     const ppGrp = new THREE.Group();
     ppGrp.position.set(0, 0.96, 2.42);
     ppGrp.rotation.x = 0.18;
     ppGrp.scale.set(0.76, 0.76, 0.76);
 
-    const ppMatBlk   = new THREE.MeshStandardMaterial({ color: 0x242a30, roughness: 0.55, metalness: 0.65 });
-    const ppMatAlum  = new THREE.MeshStandardMaterial({ color: 0xaab4be, roughness: 0.28, metalness: 0.85 });
-    const ppMatBrass = new THREE.MeshStandardMaterial({ color: 0xc8963e, roughness: 0.32, metalness: 0.78 });
-    const ppMatRed   = new THREE.MeshStandardMaterial({ color: 0xcc2229, roughness: 0.35, metalness: 0.40 });
+    const ppMatBlk   = new THREE.MeshStandardMaterial({ color: 0x242a30, roughness: 0.58, metalness: 0.65 });
+    const ppMatAlum  = new THREE.MeshStandardMaterial({ color: 0xaab4be, roughness: 0.30, metalness: 0.85 });
+    const ppMatBrass = new THREE.MeshStandardMaterial({ color: 0xc8963e, roughness: 0.34, metalness: 0.78 });
+    const ppMatRed   = new THREE.MeshStandardMaterial({ color: 0xcc2229, roughness: 0.38, metalness: 0.42 });
     const ppMatGlow  = new THREE.MeshBasicMaterial({ color: 0x00f5d4 });
 
-    const mainBlock = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.64, 1.68), ppMatBlk);
-    ppGrp.add(mainBlock);
+    ppGrp.add(new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.64, 1.68), ppMatBlk));
 
+    const coolingFans = [];
     for (const sx of [-1, 1]) {
       const bank = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.34, 1.56), ppMatRed);
       bank.position.set(sx * 0.56, 0.36, 0);
@@ -386,14 +414,12 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       pipe.position.set(sx * 0.28, 0.54, 0.06);
       ppGrp.add(pipe);
 
-      // Curved coolant return line from radiator to cylinder bank
       const coolantCurve = new THREE.CatmullRomCurve3([
         new THREE.Vector3(sx * 0.52, 0.22, 0.92),
         new THREE.Vector3(sx * 0.72, 0.46, 0.55),
         new THREE.Vector3(sx * 0.66, 0.44, -0.15)
       ]);
-      const coolantTube = new THREE.Mesh(new THREE.TubeGeometry(coolantCurve, 14, 0.032, 8, false), ppMatBrass);
-      ppGrp.add(coolantTube);
+      ppGrp.add(new THREE.Mesh(new THREE.TubeGeometry(coolantCurve, 14, 0.032, 8, false), ppMatBrass));
     }
 
     const radCore = new THREE.Mesh(new THREE.BoxGeometry(1.72, 0.44, 0.22), ppMatAlum);
@@ -404,6 +430,16 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       const fanRing = new THREE.Mesh(new THREE.TorusGeometry(0.24, 0.03, 6, 14), ppMatBlk);
       fanRing.position.set(fx, 0.16, 1.12);
       ppGrp.add(fanRing);
+
+      const fanRotor = new THREE.Group();
+      fanRotor.position.set(fx, 0.16, 1.11);
+      for (let b = 0; b < 5; b++) {
+        const blade = new THREE.Mesh(new THREE.BoxGeometry(0.05, 0.36, 0.02), ppMatAlum);
+        blade.rotation.z = (b * Math.PI * 2) / 5;
+        fanRotor.add(blade);
+      }
+      ppGrp.add(fanRotor);
+      coolingFans.push(fanRotor);
     }
 
     const ecuCore = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.12, 0.32), ppMatBlk);
@@ -416,7 +452,7 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
 
     chassis.add(ppGrp);
 
-    // Front Sponsons, LED Headlights, Sawtooth Skirts & Tow Shackles
+    // Sponsons, Headlights, Skirts, Grab Rails & Roadwheel Hubs (No cross-wheel bars!)
     const shackleGeo = new THREE.TorusGeometry(0.09, 0.025, 8, 12, Math.PI * 1.25);
     for (const sx of [-1, 1]) {
       const sponson = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.34, 7.86), matArmorDk);
@@ -432,7 +468,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       hlLens.position.set(sx * 1.54, 1.25, 4.05);
       chassis.add(hlLens);
 
-      // Front tow shackle
       const fShackle = new THREE.Mesh(shackleGeo, matSteel);
       fShackle.position.set(sx * 1.18, 0.94, 4.06);
       fShackle.rotation.z = -Math.PI * 0.62;
@@ -452,7 +487,12 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       skirtTop.rotation.z = -sx * 0.22;
       chassis.add(skirtTop);
 
-      // Skirt mounting bolts along upper shoulder
+      // Hull side grab rail (Merkava / Leopard utility rail feel)
+      const rail = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 2.60, 8), matSteel);
+      rail.rotation.x = Math.PI / 2;
+      rail.position.set(sx * 2.01, 1.52, -0.45);
+      chassis.add(rail);
+
       for (let bz = -3.2; bz <= 3.2; bz += 1.6) {
         const bolt = new THREE.Mesh(geoBoltX, matSteel);
         bolt.position.set(sx * 1.99, 1.48, bz);
@@ -464,21 +504,16 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       fFlap.rotation.x = 0.36;
       chassis.add(fFlap);
 
-      // Suspension swing-arm struts connecting roadwheel heights to lower hull
+      // Clean roadwheel outer hub caps & bolt rings (centered on wheel Z, no cross-wheel links)
       for (const wz of BP.roadWheelZ) {
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.09, 0.44), matArmorDk);
-        arm.position.set(sx * 1.38, BP.roadWheelY + 0.06, wz + 0.14);
-        arm.rotation.x = 0.58;
-        chassis.add(arm);
-
-        const hub = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.68, 10), matSteel);
-        hub.rotation.z = Math.PI / 2;
-        hub.position.set(sx * BP.trackX, BP.roadWheelY, wz);
-        chassis.add(hub);
+        const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.16, 0.66, 12), matSteel);
+        hubCap.rotation.z = Math.PI / 2;
+        hubCap.position.set(sx * BP.trackX, BP.roadWheelY, wz);
+        chassis.add(hubCap);
       }
     }
 
-    // Rear Armored Crew Capsule Escape Hatch + Insignia + Rear Shackles
+    // Rear Armored Hatch, Insignia, Shackles & Recessed Multi-Element Tail-Light Clusters
     const rearHatch = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.78, 0.14), matArmorDk);
     rearHatch.position.set(0, 1.26, -4.05);
     chassis.add(rearHatch);
@@ -493,9 +528,22 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       rShackle.position.set(sx, 0.90, -4.08);
       rShackle.rotation.z = Math.PI * 0.38;
       chassis.add(rShackle);
+
+      // Recessed rear tail-light housing + red tail/brake lens + reverse lamp
+      const tlHousing = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.22, 0.14), matArmorDk);
+      tlHousing.position.set(sx, 1.08, -4.04);
+      chassis.add(tlHousing);
+
+      const tlRed = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.13, 0.04), matRedAcc);
+      tlRed.position.set(sx - 0.06, 1.08, -4.115);
+      chassis.add(tlRed);
+
+      const tlRev = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.11, 0.04), matLedWht);
+      tlRev.position.set(sx + 0.15, 1.08, -4.115);
+      chassis.add(tlRev);
     }
 
-    // Optional STURM Front Wedge Plow (Toggleable Blueprint Attachment)
+    // Optional STURM Front Wedge Plow (Toggleable in Garage)
     p140SturmGroup = new THREE.Group();
     const blade = new THREE.Mesh(new THREE.BoxGeometry(3.88, 0.86, 0.22), matArmorDk);
     blade.position.set(0, 0.92, 4.46);
@@ -516,7 +564,7 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     chassis.add(p140SturmGroup);
 
     // =========================================================================
-    // 3. FRONT DRIVE SPROCKETS, REAR IDLERS & CLOSED-LOOP TRACKS
+    // 3. DRIVE SPROCKETS, IDLERS & DETAILED CLOSED-LOOP TRACKS
     // =========================================================================
     const sprGeo = new THREE.CylinderGeometry(0.41, 0.41, 0.66, 14);
     sprGeo.rotateZ(Math.PI / 2);
@@ -541,15 +589,16 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       const tx = sx * BP.trackX;
       const loopSpans = [];
       const cleats = [];
-      for (let k = 0; k < 17; k++) {
-        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.70, 0.095, 1.0), matTrack);
+      for (let k = 0; k < 22; k++) {
+        const seg = new THREE.Mesh(new THREE.BoxGeometry(0.72, 0.10, 0.78), matTrack);
         seg.castShadow = true;
         seg.receiveShadow = true;
         root.add(seg);
         loopSpans.push(seg);
       }
-      for (let c = 0; c < 42; c++) {
-        const cl = new THREE.Mesh(new THREE.BoxGeometry(0.73, 0.064, 0.14), matGrouser);
+      for (let c = 0; c < 56; c++) {
+        const cl = new THREE.Mesh(new THREE.BoxGeometry(0.76, 0.072, 0.15), matGrouser);
+        cl.castShadow = true;
         root.add(cl);
         cleats.push(cl);
       }
@@ -565,7 +614,7 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     };
 
     // =========================================================================
-    // 4. FACETED STEALTH TURRET, APS, LWS, FLIR MAST & NVD PERISCOPES
+    // 4. FACETED STEALTH TURRET (NO STICK-OUT FINS) + HATCHES + APS + LWS + FLIR
     // =========================================================================
     tankTurretPivot = new THREE.Group();
     tankTurretPivot.position.set(0, BP.turretPivotY, BP.turretPivotZ);
@@ -603,44 +652,56 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       [16, 17, 19, 18], [18, 19, 21, 20], [20, 21, 23, 22],
       [0, 2, 3, 1], [2, 4, 5, 3], [4, 6, 7, 5]
     ];
-    const polyTurret = this._buildFacetedMesh(tVerts, tFaces, matCamo);
-    tankTurretPivot.add(polyTurret);
+    tankTurretPivot.add(this._buildFacetedMesh(tVerts, tFaces, matCamo));
 
-    // NERA Cheek Appliqués, Bustle Boxes, Insignia Plates & NVD Periscopes
+    // Flush Cheek Armor Wedges, Bustle Stowage Boxes, Hatches & Grab Rails
     for (const sx of [-1, 1]) {
-      const cheekSlab = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.44, 1.38), matNERA);
-      cheekSlab.position.set(sx * 1.14, 0.56, 1.46);
-      cheekSlab.rotation.y = sx * 0.62;
-      cheekSlab.rotation.z = -sx * 0.28;
+      // Low-profile flush NERA cheek plate hugging the sloped arrowhead cheek
+      const cheekSlab = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.26, 0.92), matNERA);
+      cheekSlab.position.set(sx * 0.96, 0.46, 1.38);
+      cheekSlab.rotation.y = sx * 0.56;
+      cheekSlab.rotation.z = -sx * 0.34;
       cheekSlab.castShadow = true;
       tankTurretPivot.add(cheekSlab);
 
-      const sideBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.36, 1.24), matArmorDk);
-      sideBox.position.set(sx * 1.46, 0.54, -1.78);
-      sideBox.rotation.y = -sx * 0.22;
+      const sideBox = new THREE.Mesh(new THREE.BoxGeometry(0.20, 0.32, 1.18), matArmorDk);
+      sideBox.position.set(sx * 1.42, 0.52, -1.78);
+      sideBox.rotation.y = -sx * 0.20;
       tankTurretPivot.add(sideBox);
 
-      // Bustle stowage latch straps
-      for (const lz of [-2.12, -1.44]) {
-        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.04, 0.06), matSteel);
-        strap.position.set(sx * 1.46, 0.66, lz);
-        strap.rotation.y = -sx * 0.22;
+      for (const lz of [-2.10, -1.46]) {
+        const strap = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.04, 0.06), matSteel);
+        strap.position.set(sx * 1.42, 0.64, lz);
+        strap.rotation.y = -sx * 0.20;
         tankTurretPivot.add(strap);
       }
 
-      const sidePl = new THREE.Mesh(new THREE.PlaneGeometry(1.65, 0.34), matInsig);
-      sidePl.position.set(sx * 1.60, 0.52, -0.18);
+      const sidePl = new THREE.Mesh(new THREE.PlaneGeometry(1.55, 0.32), matInsig);
+      sidePl.position.set(sx * 1.56, 0.52, -0.18);
       sidePl.rotation.y = sx * Math.PI * 0.5;
       tankTurretPivot.add(sidePl);
 
-      // NVD / Periscope armored vision block on turret roof
-      const nvdFrame = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.10, 0.18), matArmorDk);
-      nvdFrame.position.set(sx * 0.44, BP.turretRoofY + 0.04, 0.88);
+      // Turret bustle grab rail
+      const turRail = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.015, 0.92, 8), matSteel);
+      turRail.rotation.x = Math.PI / 2;
+      turRail.position.set(sx * 1.54, 0.62, -1.78);
+      tankTurretPivot.add(turRail);
+
+      // NVD periscope vision block
+      const nvdFrame = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.09, 0.16), matArmorDk);
+      nvdFrame.position.set(sx * 0.36, BP.turretRoofY + 0.03, 0.92);
       tankTurretPivot.add(nvdFrame);
 
-      const nvdGlass = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.05, 0.04), matOpticGl);
-      nvdGlass.position.set(sx * 0.44, BP.turretRoofY + 0.05, 0.96);
+      const nvdGlass = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.045, 0.03), matOpticGl);
+      nvdGlass.position.set(sx * 0.36, BP.turretRoofY + 0.04, 0.995);
       tankTurretPivot.add(nvdGlass);
+    }
+
+    // Commander & Loader circular roof hatches + rear bustle blow-out panels
+    for (const [hx, hz] of [[-0.22, -0.52], [0.42, -0.58]]) {
+      const hatchRim = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.36, 0.06, 16), matArmorDk);
+      hatchRim.position.set(hx, BP.turretRoofY + 0.02, hz);
+      tankTurretPivot.add(hatchRim);
     }
 
     for (const bx of [-0.46, 0.46]) {
@@ -649,37 +710,34 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       tankTurretPivot.add(blowOut);
     }
 
-    // Donnerschild A7 APS 4-Corner Pods + Countermeasure Launch Tubes + LWS Sensors
-    const apsLauncherGeo = new THREE.CylinderGeometry(0.048, 0.048, 0.34, 10);
+    // Donnerschild A7 APS Corner Pods + Countermeasure Tubes + LWS Sensors
+    const apsLauncherGeo = new THREE.CylinderGeometry(0.045, 0.045, 0.30, 10);
     apsLauncherGeo.rotateX(Math.PI / 2);
 
-    for (const [ax, az] of [[-1.36, 0.88], [1.36, 0.88], [-1.24, -2.35], [1.24, -2.35]]) {
+    for (const [ax, az] of [[-1.32, 0.86], [1.32, 0.86], [-1.22, -2.35], [1.22, -2.35]]) {
       const zSign = az > 0 ? 1 : -1;
       const xSign = ax > 0 ? 1 : -1;
 
-      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.24, 0.30), matSteel);
+      const pod = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.22, 0.28), matSteel);
       pod.position.set(ax, 0.78, az);
       tankTurretPivot.add(pod);
 
-      // APS radar/sensor face & status LED
-      const led = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.05, 0.04), matRedAcc);
-      led.position.set(ax, 0.83, az + zSign * 0.155);
+      const led = new THREE.Mesh(new THREE.BoxGeometry(0.13, 0.05, 0.04), matRedAcc);
+      led.position.set(ax, 0.82, az + zSign * 0.145);
       tankTurretPivot.add(led);
 
-      // Compact twin APS countermeasure/interceptor canisters mounted beside pod
-      for (const dy of [-0.05, 0.06]) {
+      for (const dy of [-0.045, 0.055]) {
         const tube = new THREE.Mesh(apsLauncherGeo, matArmorDk);
-        tube.position.set(ax + xSign * 0.17, 0.76 + dy, az);
+        tube.position.set(ax + xSign * 0.15, 0.76 + dy, az);
         tankTurretPivot.add(tube);
       }
 
-      // Laser Warning Receiver (LWS) puck perched above corner pod
-      const lwsPuck = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.085, 0.06, 10), matArmorDk);
-      lwsPuck.position.set(ax, 0.93, az);
+      const lwsPuck = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.08, 0.055, 10), matArmorDk);
+      lwsPuck.position.set(ax, 0.92, az);
       tankTurretPivot.add(lwsPuck);
 
-      const lwsPip = new THREE.Mesh(new THREE.SphereGeometry(0.025, 8, 8), matAmberLw);
-      lwsPip.position.set(ax + xSign * 0.06, 0.94, az + zSign * 0.06);
+      const lwsPip = new THREE.Mesh(new THREE.SphereGeometry(0.024, 8, 8), matAmberLw);
+      lwsPip.position.set(ax + xSign * 0.055, 0.93, az + zSign * 0.055);
       tankTurretPivot.add(lwsPip);
     }
 
@@ -698,7 +756,7 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     p140ApsFlash.visible = false;
     tankTurretPivot.add(p140ApsFlash);
 
-    // Panoramic Zielfalken-IV FLIR / Electro-Optical Mast (Left Roof) + Twin Whip Antennas
+    // Panoramic Zielfalken-IV FLIR Mast (Swiveling Head) + Whip Antennas (Swaying)
     const mastBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 0.22, 12), matArmorDk);
     mastBase.position.set(-0.68, 0.94, 0.15);
     tankTurretPivot.add(mastBase);
@@ -707,34 +765,40 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     mastStem.position.set(-0.68, 1.18, 0.15);
     tankTurretPivot.add(mastStem);
 
-    const mastHead = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.40), matNERA);
+    const mastHead = new THREE.Group();
     mastHead.position.set(-0.68, 1.46, 0.15);
-    mastHead.castShadow = true;
-    tankTurretPivot.add(mastHead);
+    const mastBody = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.34, 0.40), matNERA);
+    mastBody.castShadow = true;
+    mastHead.add(mastBody);
 
-    // FLIR optical hood + recessed lens element
     const mastHood = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.11, 0.12, 12, 1, true), matArmorDk);
     mastHood.rotation.x = Math.PI / 2;
-    mastHood.position.set(-0.68, 1.47, 0.38);
-    tankTurretPivot.add(mastHood);
+    mastHood.position.set(0, 0.01, 0.23);
+    mastHead.add(mastHood);
 
     const mastLens = new THREE.Mesh(new THREE.CylinderGeometry(0.082, 0.082, 0.04, 12), matOpticGl);
     mastLens.rotation.x = Math.PI / 2;
-    mastLens.position.set(-0.68, 1.47, 0.35);
-    tankTurretPivot.add(mastLens);
+    mastLens.position.set(0, 0.01, 0.20);
+    mastHead.add(mastLens);
 
     const mastLaserPip = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.04, 0.03), matRedAcc);
-    mastLaserPip.position.set(-0.53, 1.46, 0.355);
-    tankTurretPivot.add(mastLaserPip);
+    mastLaserPip.position.set(0.15, 0, 0.205);
+    mastHead.add(mastLaserPip);
+    tankTurretPivot.add(mastHead);
 
+    const whipAntennas = [];
     for (const ax of [-0.92, 0.92]) {
       const antBase = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.06, 0.22, 8), matArmorDk);
       antBase.position.set(ax, 0.96, -2.25);
       tankTurretPivot.add(antBase);
 
+      const antPivot = new THREE.Group();
+      antPivot.position.set(ax, 1.06, -2.25);
       const ant = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.022, 2.95, 5), matSteel);
-      ant.position.set(ax, 2.45, -2.25);
-      tankTurretPivot.add(ant);
+      ant.position.set(0, 1.475, 0);
+      antPivot.add(ant);
+      tankTurretPivot.add(antPivot);
+      whipAntennas.push(antPivot);
     }
 
     // =========================================================================
@@ -771,7 +835,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     rwsAmmoBox.position.set(0.34, -0.02, -0.06);
     p140RwsGunPitch.add(rwsAmmoBox);
 
-    // Ammo feed chute connecting rwsAmmoBox to cradle
     const rwsFeedChute = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.10, 0.18), matSteel);
     rwsFeedChute.position.set(0.23, 0.02, 0.02);
     p140RwsGunPitch.add(rwsFeedChute);
@@ -785,7 +848,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     rwsLens.position.set(-0.32, 0.04, 0.28);
     p140RwsGunPitch.add(rwsLens);
 
-    // True hollow 40mm barrel + recessed bore liner + hollow muzzle device
     matAutoBarrelHot = matSteel.clone();
     const akLen = 2.35;
     const akBarrel = makeHollowTubeZ(0.064, BP.bore40R, akLen, matAutoBarrelHot, 12);
@@ -806,12 +868,12 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       new THREE.MeshBasicMaterial({ color: 0xff9f1c, transparent: true, opacity: 0.94 })
     );
     tankCoaxFlash.rotation.x = Math.PI / 2;
-    tankCoaxFlash.position.set(0, 0.02, 3.52);
+    tankCoaxFlash.position.set(0, 0.02, 3.60);
     tankCoaxFlash.visible = false;
     p140RwsGunPitch.add(tankCoaxFlash);
 
     // =========================================================================
-    // 6. 140mm GLATTROHR-ETK KANONE Rh-140/56 ETC (TRUE HOLLOW + SLOTTED BRAKE)
+    // 6. 140mm MAIN CANNON (TRUE HOLLOW + SLOTTED BRAKE + ALIGNED MUZZLE FLASH)
     // =========================================================================
     tankGunPitch = new THREE.Group();
     tankGunPitch.position.set(0, BP.gunPitchY, BP.gunPitchZ);
@@ -824,7 +886,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     tankBarrelSlide = new THREE.Group();
     tankGunPitch.add(tankBarrelSlide);
 
-    // Stepped barrel segments with true hollow bore & deep inner bore liner
     const bRoot = new THREE.Mesh(new THREE.CylinderGeometry(0.155, 0.185, 2.45, 16), matCamo);
     bRoot.rotation.x = Math.PI / 2;
     bRoot.position.z = 1.25;
@@ -842,7 +903,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     bEvac.castShadow = true;
     tankBarrelSlide.add(bEvac);
 
-    // Evacuator end bevel collars
     for (const ez of [2.56, 3.60]) {
       const eRing = makeHollowTubeZ(0.232, 0.165, 0.04, matSteel, 16);
       eRing.position.z = ez;
@@ -857,7 +917,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     tankBarrelSlide.add(bTip);
     tankBarrelSlide.add(makeBoreLinerZ(BP.bore140R, bTipLen * 0.5, bTipStart + bTipLen * 0.5));
 
-    // Open-Port 4-Slot Muzzle Brake (True open side & top slots — zero overlapping solid core)
     const mbW = 0.34;
     const mbH = 0.28;
     const wallT = 0.04;
@@ -865,7 +924,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     const ribT = 0.055;
     const slotW = Math.max(0.04, stepZ - ribT);
 
-    // Top & bottom continuous cheek plates
     for (const sy of [-1, 1]) {
       const cheekY = new THREE.Mesh(new THREE.BoxGeometry(mbW, wallT, BP.mbLen), matArmorDk);
       cheekY.position.set(0, sy * (mbH * 0.5 - wallT * 0.5), BP.mbZStart + BP.mbLen * 0.5);
@@ -873,7 +931,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       tankBarrelSlide.add(cheekY);
     }
 
-    // Left & right slotted side walls (solid ribs between open exhaust slots)
     for (let s = 0; s < BP.mbSlots; s++) {
       const ribZ = BP.mbZStart + s * stepZ + slotW + ribT * 0.5;
       for (const sx of [-1, 1]) {
@@ -882,27 +939,25 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
         rib.castShadow = true;
         tankBarrelSlide.add(rib);
       }
-      // Internal baffle ring with central bore opening
       const baffle = makeHollowTubeZ(mbH * 0.44, BP.bore140R * 1.18, 0.032, matSteel, 14);
       baffle.position.z = BP.mbZStart + s * stepZ + slotW * 0.5;
       tankBarrelSlide.add(baffle);
     }
 
-    // Front muzzle crown face with clear 140mm bore opening
     const mbCrown = makeHollowTubeZ(mbH * 0.48, BP.bore140R * 1.12, 0.045, matArmorDk, 18);
     mbCrown.position.z = BP.mbZStart + BP.mbLen - 0.045;
     tankBarrelSlide.add(mbCrown);
 
+    // Positioned directly in front of muzzle brake exit (6.56 + 1.925 = 8.485)
     tankMainFlash = new THREE.Mesh(
       new THREE.ConeGeometry(1.25, 3.85, 10),
       new THREE.MeshBasicMaterial({ color: 0x7df9ff, transparent: true, opacity: 0.94 })
     );
     tankMainFlash.rotation.x = Math.PI / 2;
-    tankMainFlash.position.z = 8.20;
+    tankMainFlash.position.z = BP.mbZStart + BP.mbLen + 1.925;
     tankMainFlash.visible = false;
     tankBarrelSlide.add(tankMainFlash);
 
-    // Front Engine Maintenance Deck Hood Pivot + Driver Vision Hood
     hoodPivot.position.set(0, BP.hullDeckY, 1.75);
     const fDeckHatch = new THREE.Mesh(new THREE.BoxGeometry(1.92, 0.08, 1.48), matCamo);
     fDeckHatch.position.set(0, 0.04, 0.74);
@@ -916,6 +971,32 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     dGlass.position.set(0, 1.73, 1.735);
     tankDriverHoodMesh.add(dGlass);
     chassis.add(tankDriverHoodMesh);
+
+    // =========================================================================
+    // 7. LIVE ANIMATION HELPER (Call ctx.p140Anim(dt, state) per frame!)
+    // =========================================================================
+    ctx.p140Anim = (dt = 0.016, animState = {}) => {
+      const t = (ctx._p140Time = (ctx._p140Time || 0) + dt);
+      const speed = Math.abs(animState.speed || 0);
+      const isIdle = speed < 0.25;
+
+      // Cooling fans spin faster under throttle/idle load
+      const fanSpin = (isIdle ? 4.5 : 14.0 + speed * 0.6) * dt;
+      for (const fan of coolingFans) fan.rotation.z += fanSpin;
+
+      // Subtle thermal mast scan when stationary, or stabilized look-ahead when moving
+      mastHead.rotation.y = isIdle
+        ? Math.sin(t * 0.85) * 0.38
+        : Math.sin(t * 1.4) * 0.12;
+
+      // Whip antenna sway from movement & subtle wind
+      const swayBase = Math.sin(t * 3.2) * 0.025 + Math.min(0.14, speed * 0.004);
+      whipAntennas.forEach((ant, idx) => {
+        const sign = idx === 0 ? 1 : -1;
+        ant.rotation.x = -swayBase;
+        ant.rotation.z = sign * Math.cos(t * 2.4 + idx) * 0.02;
+      });
+    };
 
     cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, false) : null;
   }
