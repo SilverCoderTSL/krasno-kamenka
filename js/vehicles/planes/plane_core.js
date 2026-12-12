@@ -700,9 +700,27 @@ KK.PlaneManager = class PlaneManager {
     mesh.quaternion.copy(initQuat);
     this.scene.add(mesh);
 
-    const maxHp = sp.maxHp || (sp.military ? 140 : 80);
+    const udSpec = (mesh && mesh.userData && mesh.userData.fortressSpec && planeId === "an225") ? mesh.userData.fortressSpec : null;
+    const maxHp = (udSpec && udSpec.maxHp) ? udSpec.maxHp : (sp.maxHp || (sp.military ? 140 : 80));
     const maxFuel = sp.fuelCapacity || 2400;
     const modInit = this._createPlaneModules(planeId, sp);
+    const initTurrets = (mesh && mesh.userData && Array.isArray(mesh.userData.gunTurrets))
+      ? mesh.userData.gunTurrets.map((tr) => ({
+          id: tr.id,
+          label: tr.label,
+          hp: (udSpec && udSpec.turretHp && udSpec.turretHp[tr.id] !== undefined) ? udSpec.turretHp[tr.id] : (tr.hp || 300),
+          maxHp: (udSpec && udSpec.turretHp && udSpec.turretHp[tr.id] !== undefined) ? udSpec.turretHp[tr.id] : (tr.maxHp || 300),
+          dead: false,
+          _failedApplied: false,
+          yawPivot: tr.yawPivot,
+          pitchPivot: tr.pitchPivot,
+          muzzles: tr.muzzles,
+          maxAz: tr.maxAz,
+          minEl: tr.minEl,
+          maxEl: tr.maxEl,
+          baseYaw: tr.baseYaw
+        }))
+      : null;
     const plane = {
       id: planeId,
       spec: sp,
@@ -742,10 +760,12 @@ KK.PlaneManager = class PlaneManager {
       specialModKey: modInit.specialKey,
       specialModLabel: modInit.specialLabel,
       isTwinEng: modInit.isTwin,
+      turrets: initTurrets,
+      fortressSpec: udSpec || null,
       ammoCannon: sp.ammoCannon || 0,
       ammoAAM: sp.ammoAAM || 0,
-      ammoAGM: sp.ammoAGM || 0,
-      ammoOrdnance: (sp.ammoAAM || 0) + (sp.ammoAGM || 0),
+      ammoAGM: (udSpec && udSpec.ammoAGM !== undefined) ? Math.max(sp.ammoAGM || 0, udSpec.ammoAGM) : (sp.ammoAGM || 0),
+      ammoOrdnance: (sp.ammoAAM || 0) + ((udSpec && udSpec.ammoAGM !== undefined) ? Math.max(sp.ammoAGM || 0, udSpec.ammoAGM) : (sp.ammoAGM || 0)),
       weaponMode: "CANNON",
       missileMode: "AUTO",
       flares: sp.flaresMax || 0,
@@ -999,9 +1019,18 @@ KK.PlaneManager = class PlaneManager {
     }
     plane.fuel = plane.fuelCapacity || 2400;
     plane.lowFuelWarned = false;
+    if (Array.isArray(plane.turrets)) {
+      for (let ti = 0; ti < plane.turrets.length; ti++) {
+        const tr = plane.turrets[ti];
+        tr.hp = tr.maxHp || 300;
+        tr.dead = false;
+        tr._failedApplied = false;
+      }
+    }
+    const fSpec = plane.fortressSpec || (plane.mesh && plane.mesh.userData && plane.mesh.userData.fortressSpec);
     plane.ammoCannon = plane.spec.ammoCannon || 0;
     plane.ammoAAM = plane.spec.ammoAAM || 0;
-    plane.ammoAGM = plane.spec.ammoAGM || 0;
+    plane.ammoAGM = (fSpec && fSpec.ammoAGM !== undefined) ? Math.max(plane.spec.ammoAGM || 0, fSpec.ammoAGM) : (plane.spec.ammoAGM || 0);
     plane.ammoOrdnance = plane.ammoAAM + plane.ammoAGM;
     plane.flares = plane.spec.flaresMax || 0;
     if (audio && audio.playWrench) audio.playWrench();

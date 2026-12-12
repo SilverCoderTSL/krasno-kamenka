@@ -31,6 +31,28 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   root.add(internalGroup);
 
   // --- PROCEDURAL TEXTURES (Clean Copyright-Safe Livery, Hangar Treadplate Deck & Ramp) ---
+  const drawStarShape = (ctx, cx, cy, outerR, innerR, fillCol, strokeCol) => {
+    ctx.save();
+    ctx.beginPath();
+    for (let i = 0; i < 10; i++) {
+      const r = (i % 2 === 0) ? outerR : innerR;
+      const ang = -Math.PI * 0.5 + (i * Math.PI) / 5;
+      const px = cx + Math.cos(ang) * r;
+      const py = cy + Math.sin(ang) * r;
+      if (i === 0) ctx.moveTo(px, py);
+      else ctx.lineTo(px, py);
+    }
+    ctx.closePath();
+    ctx.fillStyle = fillCol;
+    ctx.fill();
+    if (strokeCol) {
+      ctx.strokeStyle = strokeCol;
+      ctx.lineWidth = 2.5;
+      ctx.stroke();
+    }
+    ctx.restore();
+  };
+
   const makeLiveryTex = (textMain, textSub, isTail = false) => {
     const cv = document.createElement("canvas");
     cv.width = isTail ? 256 : 512;
@@ -38,28 +60,28 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     const ctx = cv.getContext("2d");
     ctx.clearRect(0, 0, cv.width, cv.height);
     if (isTail) {
-      ctx.fillStyle = "#0057b7"; ctx.fillRect(24, 34, 208, 46);
-      ctx.fillStyle = "#ffd700"; ctx.fillRect(24, 80, 208, 46);
-      ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 4;
-      ctx.strokeRect(24, 34, 208, 92);
-      ctx.fillStyle = "#0f172a";
-      ctx.font = "bold 30px monospace";
+      ctx.fillStyle = "rgba(22, 26, 23, 0.72)";
+      ctx.fillRect(18, 22, 220, 212);
+      ctx.strokeStyle = "#991b1b";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(18, 22, 220, 212);
+      drawStarShape(ctx, 128, 86, 48, 19, "#b91c1c", "#eab308");
+      ctx.fillStyle = "#e2e8f0";
+      ctx.font = "bold 28px monospace";
       ctx.textAlign = "center";
       ctx.fillText(textMain, 128, 174);
-      ctx.fillStyle = "#0057b7";
-      ctx.font = "bold 20px monospace";
+      ctx.fillStyle = "#ef4444";
+      ctx.font = "bold 19px monospace";
       ctx.fillText(textSub, 128, 208);
     } else {
-      ctx.fillStyle = "#0057b7";
-      ctx.font = "bold 40px monospace";
+      ctx.fillStyle = "#dc2626";
+      ctx.font = "bold 38px monospace";
       ctx.textAlign = "left";
       ctx.fillText(textMain, 18, 52);
-      ctx.fillStyle = "#d97706";
-      ctx.font = "bold 24px monospace";
-      ctx.fillText(textSub, 20, 90);
-      ctx.fillStyle = "#0057b7"; ctx.fillRect(426, 24, 68, 20);
-      ctx.fillStyle = "#ffd700"; ctx.fillRect(426, 44, 68, 20);
-      ctx.strokeStyle = "#1e293b"; ctx.lineWidth = 2; ctx.strokeRect(426, 24, 68, 40);
+      ctx.fillStyle = "#cbd5e1";
+      ctx.font = "bold 22px monospace";
+      ctx.fillText(textSub, 20, 88);
+      drawStarShape(ctx, 456, 48, 30, 12, "#b91c1c", "#d97706");
     }
     const tex = new THREE.CanvasTexture(cv);
     tex.minFilter = THREE.LinearFilter;
@@ -140,11 +162,12 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     return new THREE.CanvasTexture(cv);
   };
 
-  const matBody      = new THREE.MeshStandardMaterial({ color: 0xf4f7fb, roughness: 0.26, metalness: 0.26 });
-  const matBodyAlt   = new THREE.MeshStandardMaterial({ color: 0xd0dae6, roughness: 0.34, metalness: 0.34 });
-  const matBelly     = new THREE.MeshStandardMaterial({ color: 0xa4b0be, roughness: 0.38, metalness: 0.38 });
-  const matBlue      = new THREE.MeshStandardMaterial({ color: 0x0057b7, roughness: 0.28, metalness: 0.32 });
-  const matYellow    = new THREE.MeshStandardMaterial({ color: 0xffd700, roughness: 0.30, metalness: 0.28 });
+  const matBody      = new THREE.MeshStandardMaterial({ color: 0x394238, roughness: 0.56, metalness: 0.34 });
+  const matBodyAlt   = new THREE.MeshStandardMaterial({ color: 0x2c332d, roughness: 0.62, metalness: 0.42 });
+  const matBelly     = new THREE.MeshStandardMaterial({ color: 0x232826, roughness: 0.68, metalness: 0.46 });
+  const matBlue      = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.46, metalness: 0.36 });
+  const matYellow    = new THREE.MeshStandardMaterial({ color: 0xb45309, roughness: 0.44, metalness: 0.42 });
+  const matApplique  = new THREE.MeshStandardMaterial({ color: 0x4b5349, roughness: 0.52, metalness: 0.64 });
   const matDark      = new THREE.MeshStandardMaterial({ color: 0x181d24, roughness: 0.54, metalness: 0.65 });
   const matChrome    = new THREE.MeshStandardMaterial({ color: 0xdce6f2, roughness: 0.16, metalness: 0.92 });
   const matTi        = new THREE.MeshStandardMaterial({ color: 0x56606c, roughness: 0.34, metalness: 0.82 });
@@ -168,12 +191,12 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   const matCargoWall = new THREE.MeshStandardMaterial({ color: 0x4b5563, roughness: 0.65, metalness: 0.35 });
   const matIntakeIn  = new THREE.MeshLambertMaterial({ color: 0x10141a, side: THREE.BackSide });
   const matFusDecal  = new THREE.MeshStandardMaterial({
-    map: makeLiveryTex("KK-225 HEAVY", "HEAVY AIRLIFT • KK-82060", false),
-    transparent: true, alphaTest: 0.05, roughness: 0.35, metalness: 0.15,
+    map: makeLiveryTex("KK-225V RED STAR", "FORTRESS GUNSHIP • 225", false),
+    transparent: true, alphaTest: 0.05, roughness: 0.48, metalness: 0.22,
     polygonOffset: true, polygonOffsetFactor: -2
   });
   const matTailDecal = new THREE.MeshStandardMaterial({
-    map: makeLiveryTex("KK-82060", "AIRLIFT", true),
+    map: makeLiveryTex("KK-225V", "GUARD", true),
     transparent: true, alphaTest: 0.05, roughness: 0.35, metalness: 0.15,
     polygonOffset: true, polygonOffsetFactor: -2
   });
@@ -417,6 +440,21 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     apuPipe.position.set(sx * 3.85, fY - 2.35, -19.8);
     apuPipe.userData.thermalHot = true;
     exteriorGroup.add(apuPipe);
+
+    // Stand-off applique armor plates mounted proud of outer hull skin (zero clipping into inner hold!)
+    for (const [pz, pLen, pH, pY, xOff] of [
+      [18.5, 6.8, 1.25, fY + 0.85, 0.14],
+      [ 7.5, 9.2, 1.35, fY + 0.90, 0.14],
+      [-5.5, 8.8, 1.25, fY + 0.82, 0.14]
+    ]) {
+      const plate = new THREE.Mesh(new THREE.BoxGeometry(0.14, pH, pLen), matApplique);
+      plate.position.set(sx * (fW + xOff), pY, pz);
+      exteriorGroup.add(plate);
+    }
+    // Upper flight-deck side cheek armor plates (proud of hump halfW=2.25)
+    const ckArmor = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.72, 7.6), matApplique);
+    ckArmor.position.set(sx * 2.36, fY + 4.18, 25.2);
+    exteriorGroup.add(ckArmor);
   }
   for (const bz of [9.5, -4.5]) {
     for (const bx of [-1.45, 1.45]) {
@@ -603,6 +641,26 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     const podOut = addD18TPod(s * 30.2, -2.08, -4.75, s > 0 ? "engine1" : "engine6");
     wOutPivot.add(podMid);
     wOutPivot.add(podOut);
+
+    // Heavy Underwing AGM Pounder Pods slung cleanly below inboard/mid wing (clear of D-18T nacelles!)
+    for (const [agmX, agmZ] of [[s * 8.2, 0.65], [s * 16.8, -2.65]]) {
+      const agmPylon = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.35, 1.95), matTi);
+      agmPylon.position.set(agmX, -1.05, agmZ);
+      wInPivot.add(agmPylon);
+      const agmRack = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 3.85), matDark);
+      agmRack.position.set(agmX, -1.82, agmZ);
+      wInPivot.add(agmRack);
+      for (const mx of [-0.36, 0, 0.36]) {
+        const mBody = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.65, 8), matBelly);
+        mBody.rotation.x = Math.PI * 0.5;
+        mBody.position.set(agmX + mx, -1.96, agmZ + 0.15);
+        wInPivot.add(mBody);
+        const mTip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.48, 8), matYellow);
+        mTip.rotation.x = Math.PI * 0.5;
+        mTip.position.set(agmX + mx, -1.96, agmZ + 2.20);
+        wInPivot.add(mTip);
+      }
+    }
     wOutGrp.add(wOutPivot);
     exteriorGroup.add(wOutGrp);
     if (s > 0) wingOutMeshesL.push(wOutGrp); else wingOutMeshesR.push(wOutGrp);
@@ -1050,82 +1108,236 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
 
   const drawAn225Dash = (p) => {
     const ctx = dashCtx;
-    ctx.fillStyle = "#225866"; ctx.fillRect(0, 0, 640, 208);
-    const dial = (cx, cy, r, lbl, val, frac, col) => {
-      ctx.fillStyle = "#0a1014"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
-      ctx.strokeStyle = "#8aa8b6"; ctx.lineWidth = 2.2; ctx.stroke();
-      const a = -Math.PI * 1.2 + Math.max(0, Math.min(1, frac)) * Math.PI * 1.4;
-      ctx.strokeStyle = col; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6)); ctx.stroke();
-      ctx.fillStyle = "#e2f1f5"; ctx.font = "bold 10px monospace"; ctx.textAlign = "center";
-      ctx.fillText(lbl, cx, cy - r + 13); ctx.fillStyle = col; ctx.fillText(val, cx, cy + r - 6);
-    };
-    dial(52, 78, 36, "IAS", `${Math.round(p.speedKmh || 0)}`, (p.speedKmh || 0) / 850, "#38bdf8");
-    ctx.save(); ctx.beginPath(); ctx.arc(138, 78, 42, 0, Math.PI * 2); ctx.clip();
-    ctx.translate(138, 78); ctx.rotate(-(p.roll || 0));
-    const py = Math.max(-34, Math.min(34, -(p.pitch || 0) * 58));
-    ctx.fillStyle = "#1d70a2"; ctx.fillRect(-52, -52 + py, 104, 52);
-    ctx.fillStyle = "#6e4726"; ctx.fillRect(-52, py, 104, 52);
-    ctx.strokeStyle = "#ffd700"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-48, py); ctx.lineTo(48, py); ctx.stroke();
-    ctx.restore();
-    ctx.strokeStyle = "#9fb8c2"; ctx.lineWidth = 2.2; ctx.beginPath(); ctx.arc(138, 78, 42, 0, Math.PI * 2); ctx.stroke();
-    dial(222, 78, 36, "ALT", `${Math.round(Math.max(0, p.agl || 0))}m`, Math.min(1, (p.agl || 0) / 1000), "#facc15");
+    ctx.fillStyle = "#141916"; ctx.fillRect(0, 0, 640, 208);
+    ctx.strokeStyle = "#7f1d1d"; ctx.lineWidth = 2;
+    ctx.strokeRect(4, 4, 632, 200);
 
+    // Top banner strip: Red-Star Fortress Telemetry + Hull HP + Stores
+    const hullPct = (p.maxHp && p.hp !== undefined) ? Math.max(0, Math.min(100, Math.round((p.hp / p.maxHp) * 100))) : 100;
+    ctx.fillStyle = "#1e1212"; ctx.fillRect(8, 8, 624, 20);
+    ctx.fillStyle = "#ef4444"; ctx.font = "bold 10px monospace"; ctx.textAlign = "left";
+    ctx.fillText(`★ KK-225V FORTRESS // HULL ${hullPct}% (${Math.round(p.hp || 1250)}/${Math.round(p.maxHp || 1250)})`, 14, 21);
+    ctx.fillStyle = "#facc15"; ctx.textAlign = "right";
+    ctx.fillText(`AGM:${p.ammoAGM !== undefined ? p.ammoAGM : 24}  GUN:${p.ammoCannon !== undefined ? p.ammoCannon : 800}  FLR:${p.flares !== undefined ? p.flares : 20}`, 626, 21);
+
+    const dial = (cx, cy, r, lbl, val, frac, col) => {
+      ctx.fillStyle = "#090c0a"; ctx.beginPath(); ctx.arc(cx, cy, r, 0, Math.PI * 2); ctx.fill();
+      ctx.strokeStyle = "#64748b"; ctx.lineWidth = 2.0; ctx.stroke();
+      const a = -Math.PI * 1.2 + Math.max(0, Math.min(1, frac)) * Math.PI * 1.4;
+      ctx.strokeStyle = col; ctx.lineWidth = 2.4;
+      ctx.beginPath(); ctx.moveTo(cx, cy); ctx.lineTo(cx + Math.cos(a) * (r - 6), cy + Math.sin(a) * (r - 6)); ctx.stroke();
+      ctx.fillStyle = "#e2e8f0"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
+      ctx.fillText(lbl, cx, cy - r + 12); ctx.fillStyle = col; ctx.font = "bold 10px monospace";
+      ctx.fillText(val, cx, cy + r - 6);
+    };
+    dial(50, 76, 34, "IAS", `${Math.round(p.speedKmh || 0)}`, (p.speedKmh || 0) / 850, "#38bdf8");
+    ctx.save(); ctx.beginPath(); ctx.arc(132, 76, 39, 0, Math.PI * 2); ctx.clip();
+    ctx.translate(132, 76); ctx.rotate(-(p.roll || 0));
+    const py = Math.max(-32, Math.min(32, -(p.pitch || 0) * 56));
+    ctx.fillStyle = "#1b4f72"; ctx.fillRect(-48, -48 + py, 96, 48);
+    ctx.fillStyle = "#4d361c"; ctx.fillRect(-48, py, 96, 48);
+    ctx.strokeStyle = "#facc15"; ctx.lineWidth = 2; ctx.beginPath(); ctx.moveTo(-44, py); ctx.lineTo(44, py); ctx.stroke();
+    ctx.restore();
+    ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = 2.0; ctx.beginPath(); ctx.arc(132, 76, 39, 0, Math.PI * 2); ctx.stroke();
+    dial(212, 76, 34, "ALT", `${Math.round(Math.max(0, p.agl || 0))}m`, Math.min(1, (p.agl || 0) / 1000), "#facc15");
+
+    // Flight & G-Load box under left flight instruments
+    ctx.fillStyle = "#0b110e"; ctx.fillRect(10, 118, 236, 78);
+    ctx.strokeStyle = "#334155"; ctx.lineWidth = 1.4; ctx.strokeRect(10, 118, 236, 78);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "bold 9.5px monospace"; ctx.textAlign = "left";
+    ctx.fillText(`G-LOAD: ${(p.gLoad || 1).toFixed(1)}G   THR: ${Math.round((p.throttle || 0) * 100)}%`, 18, 134);
+    ctx.fillText(`V/S: ${(p.vy || 0) >= 0 ? "+" : ""}${(p.vy || 0).toFixed(1)} m/s   MODE: ${p.weaponMode || "CANNON"}`, 18, 150);
+    ctx.fillStyle = p.isStalling ? "#ef4444" : "#22c55e";
+    ctx.fillText(p.isStalling ? "!! STALL / LOW LIFT WARNING !!" : "FLIGHT ENVELOPE: NOMINAL", 18, 168);
+    ctx.fillStyle = "#cbd5e1";
+    ctx.fillText(`CREW / BAY: ${p.loadedLocalVehicle ? "VEHICLE STRAPPED" : "READY FOR AIRLIFT"}`, 18, 184);
+
+    // 6x D-18T Engine Bars + Fuel
     for (let e = 0; e < 6; e++) {
-      const bx = 272 + e * 21;
+      const bx = 256 + e * 21;
       const eMod = p.modules && p.modules[`engine${e + 1}`];
       const eHp = eMod ? (eMod.hp / 100) : 1.0;
       const n1 = eHp <= 0 ? 0 : Math.round((26 + (p.throttle || 0) * 74) * (0.35 + 0.65 * eHp));
-      ctx.fillStyle = "#081014"; ctx.fillRect(bx, 38, 16, 102);
+      ctx.fillStyle = "#081014"; ctx.fillRect(bx, 36, 16, 104);
       ctx.fillStyle = eHp <= 0 ? "#ef4444" : (eHp < 0.5 ? "#facc15" : (n1 > 92 ? "#fb923c" : "#2de08b"));
-      const bh = Math.round((n1 / 100) * 102);
-      ctx.fillRect(bx, 38 + (102 - bh), 16, bh);
+      const bh = Math.round((n1 / 100) * 104);
+      ctx.fillRect(bx, 36 + (104 - bh), 16, bh);
       ctx.fillStyle = eHp <= 0 ? "#ef4444" : "#e2f0ea"; ctx.font = "bold 8.5px monospace"; ctx.textAlign = "center";
-      ctx.fillText(eHp <= 0 ? "XX" : `E${e + 1}`, bx + 8, 154);
+      ctx.fillText(eHp <= 0 ? "XX" : `E${e + 1}`, bx + 8, 152);
     }
     const fuelPct = p.fuelCapacity ? Math.max(0, Math.min(1, (p.fuel || 0) / p.fuelCapacity)) : 1.0;
-    ctx.fillStyle = "#081014"; ctx.fillRect(272, 166, 122, 18);
+    ctx.fillStyle = "#081014"; ctx.fillRect(256, 162, 131, 16);
     ctx.fillStyle = fuelPct < 0.2 ? "#ef4444" : "#38bdf8";
-    ctx.fillRect(274, 168, Math.round(118 * fuelPct), 14);
-    ctx.fillStyle = "#ffffff"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
-    ctx.fillText(`FUEL ${Math.round(fuelPct * 100)}%`, 333, 179);
+    ctx.fillRect(258, 164, Math.round(127 * fuelPct), 12);
+    ctx.fillStyle = "#ffffff"; ctx.font = "bold 8.5px monospace"; ctx.textAlign = "center";
+    ctx.fillText(`FUEL ${Math.round(fuelPct * 100)}% (${Math.round(p.fuel || 0)}L)`, 321, 173);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "bold 8.5px monospace";
+    ctx.fillText("6x LOTAREV D-18T TURBOFANS", 321, 190);
 
-    ctx.fillStyle = "#080f12"; ctx.fillRect(404, 16, 98, 174);
-    ctx.strokeStyle = "#4d7882"; ctx.lineWidth = 1.8; ctx.strokeRect(404, 16, 98, 174);
-    ctx.fillStyle = "#ffd700"; ctx.font = "bold 9.5px monospace"; ctx.textAlign = "center";
-    ctx.fillText("KK-82060", 453, 32);
+    // Status pills column
+    ctx.fillStyle = "#080f12"; ctx.fillRect(395, 34, 98, 162);
+    ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.5; ctx.strokeRect(395, 34, 98, 162);
+    ctx.fillStyle = "#ef4444"; ctx.font = "bold 9.5px monospace"; ctx.textAlign = "center";
+    ctx.fillText("KK-225V", 444, 48);
     const pill = (y, txt, on, col) => {
-      ctx.fillStyle = on ? col : "#1a2226"; ctx.fillRect(411, y, 84, 24);
-      ctx.fillStyle = on ? "#080d10" : "#56686c"; ctx.font = "bold 9px monospace"; ctx.fillText(txt, 453, y + 16);
+      ctx.fillStyle = on ? col : "#1a2226"; ctx.fillRect(401, y, 86, 22);
+      ctx.fillStyle = on ? "#080d10" : "#64748b"; ctx.font = "bold 8.5px monospace"; ctx.fillText(txt, 444, y + 14);
     };
-    pill(42,  p.gearDown ? "14-WHL DN" : "GEAR UP", p.gearDown, "#2de08b");
-    pill(74,  p.rampOpen ? "VISOR OPEN" : "VISOR SHUT", p.rampOpen, "#ffd700");
-    pill(106, p.loadedLocalVehicle ? "VEH LOCKED" : "BAY EMPTY", !!p.loadedLocalVehicle, "#38bdf8");
-    pill(138, p.onGround ? "RUNWAY" : "AIRBORNE", !p.onGround, "#a78bfa");
+    pill(55,  p.gearDown ? "14-WHL DN" : "GEAR UP", p.gearDown, "#2de08b");
+    pill(83,  p.rampOpen ? "VISOR OPEN" : "VISOR SHUT", p.rampOpen, "#facc15");
+    pill(111, p.loadedLocalVehicle ? "VEH LOCKED" : "BAY EMPTY", !!p.loadedLocalVehicle, "#38bdf8");
+    pill(139, p.xrayOn ? "X-RAY ON" : (p.armorViewOn ? "ARMOR ON" : "COMBAT RDY"), !!(p.xrayOn || p.armorViewOn || !p.onGround), "#f97316");
+    pill(167, p.onGround ? "ON RUNWAY" : "AIRBORNE", !p.onGround, "#ef4444");
 
-    ctx.fillStyle = "#071014"; ctx.fillRect(510, 16, 120, 174);
-    ctx.strokeStyle = "#4d7882"; ctx.lineWidth = 1.8; ctx.strokeRect(510, 16, 120, 174);
+    // Module & Individual Turret Health column
+    ctx.fillStyle = "#071014"; ctx.fillRect(500, 34, 130, 162);
+    ctx.strokeStyle = "#475569"; ctx.lineWidth = 1.5; ctx.strokeRect(500, 34, 130, 162);
     const hpCol = (k) => {
       const m = p.modules && p.modules[k];
       const h = m ? m.hp : 100;
       return h <= 0 ? "#ef4444" : (h < 50 ? "#facc15" : "#22c55e");
     };
-    ctx.fillStyle = hpCol("fuelTank"); ctx.fillRect(564, 34, 12, 122);
-    ctx.fillStyle = hpCol("wingL"); ctx.fillRect(538, 72, 26, 18);
-    ctx.fillStyle = hpCol("wingR"); ctx.fillRect(576, 72, 26, 18);
-    ctx.fillStyle = hpCol("wingLOut"); ctx.fillRect(516, 78, 22, 14);
-    ctx.fillStyle = hpCol("wingROut"); ctx.fillRect(602, 78, 22, 14);
-    ctx.fillStyle = hpCol("tail"); ctx.fillRect(542, 148, 56, 10);
-    ctx.fillRect(540, 140, 5, 22); ctx.fillRect(595, 140, 5, 22);
-    const exCoords = [[522, 92, "engine1"], [534, 88, "engine2"], [548, 86, "engine3"], [588, 86, "engine4"], [602, 88, "engine5"], [614, 92, "engine6"]];
-    for (const [ex, ey, ek] of exCoords) {
-      ctx.fillStyle = hpCol(ek); ctx.fillRect(ex - 2, ey, 5, 10);
+    ctx.fillStyle = hpCol("fuelTank"); ctx.fillRect(560, 44, 10, 66);
+    ctx.fillStyle = hpCol("wingL"); ctx.fillRect(536, 66, 24, 12);
+    ctx.fillStyle = hpCol("wingR"); ctx.fillRect(570, 66, 24, 12);
+    ctx.fillStyle = hpCol("wingLOut"); ctx.fillRect(516, 70, 20, 10);
+    ctx.fillStyle = hpCol("wingROut"); ctx.fillRect(594, 70, 20, 10);
+    ctx.fillStyle = hpCol("tail"); ctx.fillRect(542, 114, 46, 8);
+
+    const tList = (p && p.turrets) ? p.turrets : gunTurrets;
+    for (let ti = 0; ti < tList.length; ti++) {
+      const tr = tList[ti];
+      const pct = tr.maxHp > 0 ? Math.max(0, Math.min(1, tr.hp / tr.maxHp)) : 0;
+      const tCol = (tr.dead || pct <= 0) ? "#ef4444" : (pct < 0.5 ? "#facc15" : "#22c55e");
+      ctx.fillStyle = tCol;
+      ctx.font = "bold 8.5px monospace";
+      ctx.textAlign = "left";
+      ctx.fillText(`${tr.label}: ${tr.dead ? "OUT" : Math.round(pct * 100) + "%"}`, 506, 138 + ti * 13);
     }
-    ctx.fillStyle = "#94a3b8"; ctx.font = "bold 9px monospace"; ctx.textAlign = "center";
-    ctx.fillText("SYS HEALTH", 570, 182);
+    ctx.fillStyle = "#94a3b8"; ctx.font = "bold 8px monospace"; ctx.textAlign = "center";
+    ctx.fillText("TURRET HP POOLS", 565, 188);
     dashTex.needsUpdate = true;
   };
-  drawAn225Dash({ speedKmh: 0, agl: 0, throttle: 0, pitch: 0, roll: 0, gearDown: true, rampOpen: false, onGround: true, fuel: 1, fuelCapacity: 1 });
+  // ==========================================================================
+  // 8B. MULTI-TURRET FORTRESS BATTERY (Separate HP Pools & Independent Failure!)
+  //     1) Dorsal Forward Turret (spine z = +1.2)
+  //     2) Dorsal Aft Turret     (spine z = -12.5)
+  //     3) Ventral Belly Turret  (belly z = +12.5, clear of main gear & ramp!)
+  // ==========================================================================
+  const gunTurrets = [];
+  const gunMuzzles = [];
+  const turretDefs = [
+    { id: "turret_dorsal_fwd", label: "TOP-FWD TURRET", x: 0, y: fY + 3.62, z:  1.20, yawBase: 0,       minEl: -0.25, maxEl: 1.15, hp: 320, isVentral: false },
+    { id: "turret_dorsal_aft", label: "TOP-AFT TURRET", x: 0, y: fY + 3.55, z: -12.50, yawBase: Math.PI, minEl: -0.25, maxEl: 1.15, hp: 320, isVentral: false },
+    { id: "turret_ventral",    label: "BELLY TURRET",   x: 0, y: fY - 3.38, z: 12.20, yawBase: 0,       minEl: -1.15, maxEl: 0.20, hp: 380, isVentral: true  }
+  ];
+
+  for (const td of turretDefs) {
+    const tBase = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.96, 0.36, 12), matApplique);
+    tBase.position.set(td.x, td.y + (td.isVentral ? 0.18 : -0.10), td.z);
+    exteriorGroup.add(tBase);
+
+    const yawPiv = new THREE.Group();
+    yawPiv.position.set(td.x, td.y + (td.isVentral ? -0.18 : 0.22), td.z);
+    yawPiv.rotation.y = td.yawBase;
+
+    const dome = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.78, 1.56), matBodyAlt);
+    dome.position.set(0, td.isVentral ? -0.22 : 0.22, 0);
+    yawPiv.add(dome);
+
+    const pitchPiv = new THREE.Group();
+    pitchPiv.position.set(0, td.isVentral ? -0.32 : 0.30, 0.22);
+
+    const muzzList = [];
+    for (const bx of [-0.34, 0.34]) {
+      const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.11, 2.35, 8), matDark);
+      brl.rotation.x = Math.PI * 0.5;
+      brl.position.set(bx, 0, 1.15);
+      pitchPiv.add(brl);
+
+      const brake = new THREE.Mesh(new THREE.CylinderGeometry(0.13, 0.11, 0.34, 8), matTi);
+      brake.rotation.x = Math.PI * 0.5;
+      brake.position.set(bx, 0, 2.38);
+      pitchPiv.add(brake);
+
+      const mNode = new THREE.Object3D();
+      mNode.position.set(bx, 0, 2.58);
+      pitchPiv.add(mNode);
+      muzzList.push(mNode);
+      gunMuzzles.push(mNode);
+    }
+
+    yawPiv.add(pitchPiv);
+    exteriorGroup.add(yawPiv);
+
+    // Dedicated X-Ray marker per turret (linked to its own separate HP pool!)
+    const mXTur = pm._makeXrayMat(moduleXrayMats, td.id, 0xf97316, 0x9a3412, 1.0, false);
+    const xTurMesh = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.72, 1.45), mXTur);
+    xTurMesh.position.set(td.x, td.y + (td.isVentral ? -0.22 : 0.26), td.z);
+    internalGroup.add(xTurMesh);
+
+    gunTurrets.push({
+      id: td.id,
+      label: td.label,
+      hp: td.hp,
+      maxHp: td.hp,
+      dead: false,
+      _failedApplied: false,
+      yawPivot: yawPiv,
+      pitchPivot: pitchPiv,
+      muzzles: muzzList,
+      maxAz: 1.35,
+      minEl: td.minEl,
+      maxEl: td.maxEl,
+      baseYaw: td.yawBase
+    });
+  }
+
+  // Helper to sync individual turret HP & failure state onto turret meshes/X-Ray
+  const syncTurretHealthVisuals = (p) => {
+    const tArr = (p && p.turrets) ? p.turrets : gunTurrets;
+    for (let idx = 0; idx < tArr.length; idx++) {
+      const tr = tArr[idx];
+      const isDead = !!(tr.dead || tr.hp <= 0);
+      if (isDead && !tr._failedApplied) {
+        tr._failedApplied = true;
+        if (tr.pitchPivot) tr.pitchPivot.rotation.x = 0.42;
+        if (tr.yawPivot) {
+          tr.yawPivot.traverse((o) => {
+            if (o.isMesh) {
+              if (!o.userData._origTurMat) o.userData._origTurMat = o.material;
+              o.material = matCharJagged;
+            }
+          });
+        }
+      } else if (!isDead && tr._failedApplied) {
+        tr._failedApplied = false;
+        if (tr.yawPivot) {
+          tr.yawPivot.traverse((o) => {
+            if (o.isMesh && o.userData._origTurMat) o.material = o.userData._origTurMat;
+          });
+        }
+      }
+      const xMats = moduleXrayMats[tr.id];
+      if (xMats) {
+        const frac = tr.maxHp > 0 ? Math.max(0, Math.min(1, tr.hp / tr.maxHp)) : 0;
+        for (let xm = 0; xm < xMats.length; xm++) {
+          if (isDead) {
+            xMats[xm].color.setHex(0xef4444);
+            xMats[xm].emissive.setHex(0x7f1d1d);
+          } else if (frac < 0.5) {
+            xMats[xm].color.setHex(0xfacc15);
+            xMats[xm].emissive.setHex(0x854d0e);
+          } else {
+            xMats[xm].color.setHex(0xf97316);
+            xMats[xm].emissive.setHex(0x9a3412);
+          }
+        }
+      }
+    }
+  };
+
+  drawAn225Dash({ speedKmh: 0, agl: 0, throttle: 0, pitch: 0, roll: 0, gearDown: true, rampOpen: false, onGround: true, fuel: 1, fuelCapacity: 1, turrets: gunTurrets });
 
   root.add(ckGrp);
 
@@ -1201,6 +1413,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
       warnMasterMat.color.setHex((lowFuel || dmgWarn) ? 0xff3b30 : 0x332005);
       warnVisorMat.color.setHex(p.rampOpen ? 0xffd700 : 0x22262a);
       warnGearMat.color.setHex(p.gearDown ? 0x22ff88 : 0x22262a);
+      syncTurretHealthVisuals(p);
       drawAn225Dash(p);
     },
     _mfdAccum: 0
@@ -1213,6 +1426,13 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     pilotBodyMeshes, cockpitRig, cockpitEye, cockpitTier: 2, moduleXrayMats,
     wingMeshesL, wingMeshesR, wingOutMeshesL, wingOutMeshesR, tailMeshes, damageVisuals,
     cargoRampPivot, noseVisorPivot,
+    gunTurrets, gunMuzzles,
+    fortressSpec: {
+      maxHp: 1250,
+      ammoAGM: 24,
+      fuelBurnPerSec: 1.15,
+      turretHp: { turret_dorsal_fwd: 320, turret_dorsal_aft: 320, turret_ventral: 380 }
+    },
     canopyGlassMat: matGlass,
     canopyBaseOpacity: matGlass.opacity
   };

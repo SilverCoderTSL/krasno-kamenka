@@ -111,7 +111,8 @@ Object.assign(KK.PlaneManager.prototype, {
           if (mods && mods.oilCooler && oilCoolerFrac < 0.50) maxThr = Math.min(maxThr, 0.58 + oilCoolerFrac * 0.45);
           p.throttle = Math.max(0, Math.min(maxThr, p.throttle + thrDelta * stepDt));
           const abMult = p.throttle > 1.0 ? 2.6 : 1.0;
-          let burn = (sp.fuelBurnPerSec || 2.0) * (0.08 + p.throttle * 0.92) * abMult * stepDt;
+          const baseBurn = (p.fortressSpec && p.fortressSpec.fuelBurnPerSec) ? p.fortressSpec.fuelBurnPerSec : (sp.fuelBurnPerSec || 2.0);
+          let burn = baseBurn * (0.08 + p.throttle * 0.92) * abMult * stepDt;
           // Punctured fuel tank OR damaged F-15E CFT actively leaks fuel!
           if (fuelTankFrac < 0.65) burn += (sp.fuelBurnPerSec || 2.0) * (1.0 - fuelTankFrac / 0.65) * 4.2 * stepDt;
           if (mods && mods.cftRadar && cftFrac < 0.45) burn += (sp.fuelBurnPerSec || 2.0) * 1.4 * stepDt;
@@ -809,8 +810,13 @@ Object.assign(KK.PlaneManager.prototype, {
           const slew = Math.min(1, stepDt * 12.0);
           const firing = !!(isActive && game && game._planeCannonHeld && (p.weaponMode || "CANNON") === "CANNON" && p.ammoCannon > 0);
           p._barrelSpinVel = firing ? 38.0 : Math.max(0, (p._barrelSpinVel || 0) - stepDt * 24.0);
-          for (let ti = 0; ti < ud.gunTurrets.length; ti++) {
-            const tr = ud.gunTurrets[ti];
+          const activeTurrets = (Array.isArray(p.turrets) && p.turrets.length > 0) ? p.turrets : ud.gunTurrets;
+          for (let ti = 0; ti < activeTurrets.length; ti++) {
+            const tr = activeTurrets[ti];
+            if (tr.dead || (tr.hp !== undefined && tr.hp <= 0)) {
+              tr.dead = true;
+              continue;
+            }
             const maxAz = tr.maxAz !== undefined ? tr.maxAz : 0.96;
             const minEl = tr.minEl !== undefined ? tr.minEl : -0.85;
             const maxEl = tr.maxEl !== undefined ? tr.maxEl : 0.35;
