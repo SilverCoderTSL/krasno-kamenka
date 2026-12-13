@@ -1,7 +1,8 @@
 // ============================================================================
 // RACETRACK MODULE: Sirkuit Reli Gunung Api (Original Volcanic Rally Stage)
-// Reworked at cx: 74400, cz: 67600, yaw: 0.24 with switchbacks, hairpins,
-// volcanic ridge climbs/drops (-24m to +84m), 22 checkpoints, and no crossings.
+// Reworked at cx: 74400, cz: 67600, yaw: 0.24 with 1 km start/finish straight,
+// wider 16.0m roadbed, switchbacks, hairpins, volcanic ridge climbs/drops
+// (-24m to +84m), 22 checkpoints, and no crossings.
 // ============================================================================
 KK.TrackRegistry.register({
   id: "tropika_rally_stage",
@@ -11,13 +12,14 @@ KK.TrackRegistry.register({
   cz: 67600,
   rx: 2150,
   rz: 1650,
-  trackWidth: 12.5,
+  trackWidth: 16.0,
   yaw: 0.24,
   checkpointCount: 22,
   isGpCircuit: true,
   isRallyTrack: true,
   waypoints: [
-    [ -1740,   -980,    0],
+    [ -2080,   -830,    0],
+    [ -1620,  -1035,    8],
     [ -1160,  -1240,   16],
     [  -540,  -1020,   28],
     [    60,  -1280,   46],
@@ -48,5 +50,5 @@ KK.TrackRegistry.register({
     [ -1840,   -420,   10],
     [ -1420,   -720,    5]
   ],
-  desc: "Original volcanic gravel rally stage with zig-zag caldera switchbacks, tight hairpins, gorge compressions, -24m to +84m elevation relief, and 22 checkpoints."
+  desc: "Original volcanic gravel rally stage with a 1 km start/finish straight, widened 16m roadbed, zig-zag caldera switchbacks, tight hairpins, gorge compressions, -24m to +84m elevation relief, and 22 checkpoints."
 });

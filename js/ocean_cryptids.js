@@ -1,5 +1,5 @@
 // ============================================================================
-// js/ocean_cryptids.js (v17.6.1 ONLINE) — Foreboding & Threatening Ocean Cryptids!
+// js/ocean_cryptids.js (v17.6.2 ONLINE — Patched) — Foreboding & Threatening Ocean Cryptids!
 //   1. Ghost Dreadnought Kuroshio-Class Battleship (263m × 38.9m): Ghostly dreadnought with
 //      sweeping searchlight, swirling dark mist shroud, pulsing portholes, bow wake,
 //      eerie tracking 460mm turrets, and devastating 3-salvo retaliation!
@@ -114,13 +114,15 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     const list = [];
     const ab = boats ? boats.activeBoat : null;
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-    const gx = ab ? ab.gx : vehicle.pos.x;
-    const gz = ab ? ab.gz : vehicle.pos.z;
-    const gy = ab ? ab.gy : vehicle.pos.y;
-    const vx = ab ? ab.vx : vehicle.vel.x;
-    const vz = ab ? ab.vz : vehicle.vel.z;
-    const spdKmh = ab ? ab.speedKmh : vehicle.speedKmh;
-    const inWaterVeh = !ab && ((vehicle.inWaterDepth || 0) > 0.6 || gy < seaL + 2.0);
+    const vPos = vehicle && vehicle.pos ? vehicle.pos : { x: 0, y: seaL, z: 0 };
+    const vVel = vehicle && vehicle.vel ? vehicle.vel : { x: 0, y: 0, z: 0 };
+    const gx = ab ? ab.gx : vPos.x;
+    const gz = ab ? ab.gz : vPos.z;
+    const gy = ab ? ab.gy : vPos.y;
+    const vx = ab ? ab.vx : vVel.x;
+    const vz = ab ? ab.vz : vVel.z;
+    const spdKmh = ab ? ab.speedKmh : (vehicle ? (vehicle.speedKmh || 0) : 0);
+    const inWaterVeh = !ab && vehicle && ((vehicle.inWaterDepth || 0) > 0.6 || gy < seaL + 2.0);
     list.push({
       isLocal: true, peerId: "__local__",
       x: gx, y: gy, z: gz, vx, vz, speedKmh: spdKmh,
@@ -707,7 +709,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       state: "dormant", // dormant | sonar_omen | tentacle_ring | breach_slam | flee
       gx: -24000, gy: -32, gz: -54000, yaw: 0,
       stageTimer: 0, fleeTimer: 0, dormantCd: 330.0,
-      hp: 165, slamCd: 3.0, activeSlamIdx: -1, headSubmerge: -42, phase: 0,
+      hp: 165, slamCd: 3.0, activeSlamIdx: -1, headSubmerge: -42, phase: 0, dormantCd: 300.0,
       forced: false, omenPulseCd: 0
     };
   }
@@ -787,10 +789,9 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         const vz = (tz - sz) / flightT;
         const vy = (seaL - sy + 0.5 * g * flightT * flightT) / flightT;
 
-        const shellMesh = new THREE.Mesh(
-          new THREE.SphereGeometry(1.35, 8, 6),
-          new THREE.MeshBasicMaterial({ color: 0xffb703 })
-        );
+        if (!this._shellGeo460) this._shellGeo460 = new THREE.SphereGeometry(1.35, 8, 6);
+        if (!this._shellMat460) this._shellMat460 = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+        const shellMesh = new THREE.Mesh(this._shellGeo460, this._shellMat460);
         this.world.toLocal(sx, sy, sz, shellMesh.position);
         this.scene.add(shellMesh);
         this.shells.push({ gx: sx, gy: sy, gz: sz, vx, vy, vz, g, mesh: shellMesh, life: flightT + 0.45 });
@@ -849,8 +850,8 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       if (!hitKr) {
         for (let ti = 0; ti < kr.tentacles.length; ti++) {
           const t = kr.tentacles[ti];
-          const tx = kr.gx + Math.cos(t.ang) * (t.rad * 1.75);
-          const tz = kr.gz + Math.sin(t.ang) * (t.rad * 1.75);
+          const tx = kr.gx + Math.cos(t.ang) * ((t.rad - 18) * 1.75);
+          const tz = kr.gz + Math.sin(t.ang) * ((t.rad - 18) * 1.75);
           if (Math.hypot(gx - tx, gz - tz) < 9.5 && gy > kr.gy - 5 && gy < kr.gy + 46) {
             hitKr = true; hitTentacleIdx = ti; break;
           }
@@ -1309,7 +1310,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
           for (let i = 0; i < kr.tentacles.length; i++) {
             const t = kr.tentacles[i];
             if (t.slamming) continue;
-            const d = Math.hypot((kr.gx + Math.cos(t.ang) * (t.rad * 1.75)) - krTgt.x, (kr.gz + Math.sin(t.ang) * (t.rad * 1.75)) - krTgt.z);
+            const d = Math.hypot((kr.gx + Math.cos(t.ang) * ((t.rad - 18) * 1.75)) - krTgt.x, (kr.gz + Math.sin(t.ang) * ((t.rad - 18) * 1.75)) - krTgt.z);
             if (d < bestD) { bestD = d; bestI = i; }
           }
           kr.activeSlamIdx = bestI;
@@ -1405,7 +1406,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       if (particles && dYm < 480 && ym.state !== "departing" && Math.random() < 0.55) {
         const bx = ym.gx + Math.sin(ym.yaw) * 195;
         const bz = ym.gz + Math.cos(ym.yaw) * 195;
-        particles.emitWaterSplash(bx + (Math.random() - 0.5) * 16, seaL + 0.5, bz + (Math.random() - 0.5) * 16, 2.0);
+        if (particles.emitWaterSplash) if (particles.emitWaterSplash) particles.emitWaterSplash(bx + (Math.random() - 0.5) * 16, seaL + 0.5, bz + (Math.random() - 0.5) * 16, 2.0);
       }
 
       // Heavy hull-wake turbulence rocking nearby boats (< 180m)
@@ -1501,8 +1502,6 @@ KK.OceanCryptidManager = class OceanCryptidManager {
           }
         }
         this.scene.remove(sh.mesh);
-        if (sh.mesh.geometry) sh.mesh.geometry.dispose();
-        if (sh.mesh.material) sh.mesh.material.dispose();
         this.shells.splice(i, 1);
       }
     }
@@ -1544,9 +1543,9 @@ KK.OceanCryptidManager = class OceanCryptidManager {
       if (particles) {
         if (isSub && Math.random() < 0.38) {
           // Ominous bubbling wake trail above the submerged shark!
-          particles.emitWaterSplash(mg.gx + (Math.random() - 0.5) * 10, seaL + 0.25, mg.gz + (Math.random() - 0.5) * 10, 0.8);
+          if (particles.emitWaterSplash) if (particles.emitWaterSplash) particles.emitWaterSplash(mg.gx + (Math.random() - 0.5) * 10, seaL + 0.25, mg.gz + (Math.random() - 0.5) * 10, 0.8);
         } else if (!isSub && Math.random() < 0.72) {
-          particles.emitWaterSplash(mg.gx, seaL + 0.35, mg.gz, isBreach ? 2.8 : 1.25);
+          if (particles.emitWaterSplash) if (particles.emitWaterSplash) particles.emitWaterSplash(mg.gx, seaL + 0.35, mg.gz, isBreach ? 2.8 : 1.25);
         }
       }
 
@@ -1617,7 +1616,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         if (particles && Math.random() < 0.78) {
           const ba = Math.random() * Math.PI * 2;
           const br = 24 + Math.random() * 68;
-          particles.emitWaterSplash(kr.gx + Math.cos(ba) * br, seaL + 0.4, kr.gz + Math.sin(ba) * br, 1.35);
+          if (particles.emitWaterSplash) if (particles.emitWaterSplash) particles.emitWaterSplash(kr.gx + Math.cos(ba) * br, seaL + 0.4, kr.gz + Math.sin(ba) * br, 1.35);
         }
       }
 

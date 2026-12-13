@@ -1,5 +1,5 @@
 // ============================================================================
-// js/start_menu.js (v25.5 ONLINE) — Full-Bleed 3D Interactive Showroom Stage,
+// js/start_menu.js (v25.6 ONLINE — Patched) — Full-Bleed 3D Interactive Showroom Stage,
 // Left-Rail Command Hub, Live 3D Vehicle + Avatar Turntable & 200km Spawn Map
 // ============================================================================
 window.KK = window.KK || {};
@@ -74,23 +74,7 @@ KK.StartMenu = class StartMenu {
   }
 
   _seedSceneData() {
-    this.trees = [];
-    for (let i = 0; i < 64; i++) {
-      this.trees.push({
-        x: (i / 64) + (Math.sin(i * 19.7) * 0.012),
-        layer: i % 3,
-        h: 0.14 + (Math.abs(Math.sin(i * 7.3)) * 0.18),
-        swayOff: i * 0.7
-      });
-    }
-    this.snow = [];
-    for (let i = 0; i < 95; i++) {
-      this.snow.push({ x: Math.random(), y: Math.random(), r: 1 + Math.random() * 2.2, v: 0.05 + Math.random() * 0.12, vx: -0.02 - Math.random() * 0.04 });
-    }
-    this.sand = [];
-    for (let i = 0; i < 75; i++) {
-      this.sand.push({ x: Math.random(), y: 0.45 + Math.random() * 0.55, len: 8 + Math.random() * 22, v: 0.14 + Math.random() * 0.22 });
-    }
+    // 2D backdrop uses a clean radial gradient fallback when WebGL is unavailable
   }
 
   _bindMenuEvents() {
@@ -650,7 +634,8 @@ KK.StartMenu = class StartMenu {
     document.body.classList.remove("start-menu-open");
     if (this._raf) { cancelAnimationFrame(this._raf); this._raf = null; }
     g.audio.init();
-    g.ui.toast(`Deployed to ${destName} in ${KK.VEHICLES[g.activeVehicleId].name}!`);
+    const deployedVehName = (KK.VEHICLES && KK.VEHICLES[g.activeVehicleId] && KK.VEHICLES[g.activeVehicleId].name) || g.activeVehicleId;
+    g.ui.toast(`Deployed to ${destName} in ${deployedVehName}!`);
   }
 
   selectStartRig(vid) {
@@ -864,7 +849,7 @@ KK.StartMenu = class StartMenu {
 
     this._spawnPts = [];
     const placedLabels = [];
-    for (const tw of KK.TOWNS) {
+    for (const tw of (KK.TOWNS || [])) {
       const [px, py] = toPx(tw.x, tw.z);
       const sel = (tw.id === this.selectedTownId && !this.selectedPortId);
       const col = tw.survColor || "#ffd166";
@@ -1142,7 +1127,7 @@ KK.StartMenu = class StartMenu {
     if (shell) shell.classList.toggle("sm-shell-wide", this.activeTab === "deploy" && this.deployStep === "map");
 
     const balEl = document.getElementById("sm-header-balance");
-    if (balEl) balEl.textContent = "$" + Math.floor(g.money).toLocaleString();
+    if (balEl) balEl.textContent = "$" + Math.floor(Number(g.money) || 0).toLocaleString();
     const accEl = document.getElementById("sm-header-account");
     const hdrCs = (g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER";
     if (accEl) accEl.textContent = `${hdrCs} (LOCAL SAVE)`;
@@ -1341,10 +1326,10 @@ KK.StartMenu = class StartMenu {
           </div>
         </div>
         <div class="sm-stat-strip">
-          <div><small>CASH</small><b style="color:#2de08b;">$${Math.floor(g.money).toLocaleString()}</b></div>
+          <div><small>CASH</small><b style="color:#2de08b;">$${Math.floor(Number(g.money) || 0).toLocaleString()}</b></div>
           <div><small>RIGS</small><b>${ownedIds.length}</b></div>
           <div><small>ARMS</small><b style="color:#f59e0b;">${Object.keys(g.ownedWeapons || { mosin: 1 }).length}/7</b></div>
-          <div><small>DIST</small><b>${(g.stats.distanceKm || 0).toFixed(1)}k</b></div>
+          <div><small>DIST</small><b>${((g.stats && g.stats.distanceKm) || 0).toFixed(1)}k</b></div>
         </div>
         <div class="sm-acc-box">
           <div style="display:flex;flex-direction:column;gap:8px;">

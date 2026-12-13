@@ -1,0 +1,2196 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SITE 140 WRAITH // KRASNO-KAMENKA OBLAST</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700&family=JetBrains+Mono:wght@400;600;700&display=swap" rel="stylesheet">
+  <style>
+    * { box-sizing: border-box; user-select: none; }
+    html, body {
+      margin: 0;
+      padding: 0;
+      width: 100%;
+      height: 100%;
+      overflow: hidden;
+      background-color: #050709;
+      font-family: 'Inter', sans-serif;
+      color: #e5e7eb;
+    }
+    #canvas-container {
+      position: fixed;
+      inset: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 1;
+    }
+    .hud-panel {
+      background: rgba(10, 12, 16, 0.88);
+      backdrop-filter: blur(12px);
+      border: 1px solid rgba(255, 255, 255, 0.09);
+      box-shadow: 0 14px 36px rgba(0, 0, 0, 0.82);
+    }
+    .mono { font-family: 'JetBrains Mono', monospace; }
+    .btn-tactical {
+      background: rgba(18, 21, 28, 0.92);
+      border: 1px solid rgba(255, 255, 255, 0.13);
+      color: #d1d5db;
+      transition: all 0.15s ease;
+      cursor: pointer;
+    }
+    .btn-tactical:hover {
+      border-color: rgba(220, 38, 38, 0.78);
+      color: #ffffff;
+      background: rgba(38, 15, 19, 0.95);
+    }
+    .btn-tactical.active {
+      background: linear-gradient(135deg, rgba(185, 28, 28, 0.92), rgba(127, 29, 29, 0.96));
+      border-color: #ef4444;
+      color: #ffffff;
+      box-shadow: 0 0 18px rgba(220, 38, 38, 0.48);
+    }
+    .btn-toggle.active {
+      background: rgba(18, 32, 46, 0.95);
+      border-color: #38bdf8;
+      color: #e0f2fe;
+      box-shadow: 0 0 14px rgba(56, 189, 248, 0.32);
+    }
+    #jumpscare-overlay {
+      position: fixed;
+      inset: 0;
+      z-index: 50;
+      display: none;
+      flex-direction: column;
+      align-items: center;
+      justify-content: flex-end;
+      padding-bottom: 2.5rem;
+      background: radial-gradient(circle at center, rgba(160, 8, 16, 0.25) 0%, rgba(0, 0, 0, 0.85) 100%);
+      pointer-events: auto;
+    }
+    #jumpscare-overlay.active {
+      display: flex;
+      animation: scareStrobe 0.06s infinite alternate;
+    }
+    @keyframes scareStrobe {
+      0% { background: radial-gradient(circle at center, rgba(220, 20, 30, 0.42) 0%, rgba(0, 0, 0, 0.88) 95%); }
+      100% { background: radial-gradient(circle at center, rgba(10, 0, 2, 0.2) 0%, rgba(0, 0, 0, 0.96) 95%); }
+    }
+  </style>
+</head>
+<body>
+  <div id="canvas-container"></div>
+
+  <div id="vignette-overlay" class="fixed inset-0 pointer-events-none z-10" style="background: radial-gradient(circle at center, transparent 45%, rgba(0,0,0,0.88) 100%);"></div>
+  <div id="countdown-flash" class="fixed inset-0 pointer-events-none z-10 opacity-0 transition-opacity duration-200" style="background: radial-gradient(circle at center, rgba(220,38,38,0.24) 0%, rgba(127,29,29,0.58) 100%);"></div>
+  <div id="screenshot-flash" class="fixed inset-0 pointer-events-none z-30 opacity-0 bg-white transition-opacity duration-150"></div>
+
+  <!-- Top-Left Telemetry & Dossier HUD -->
+  <div class="fixed top-4 left-4 z-20 flex flex-col gap-2.5 max-w-xs sm:max-w-sm pointer-events-auto">
+    <div class="hud-panel rounded-xl p-3.5">
+      <div class="flex items-center justify-between gap-3 border-b border-white/10 pb-2 mb-2.5">
+        <div>
+          <div class="mono text-[10px] tracking-[0.22em] text-red-500 font-bold uppercase">SITE 140 WRAITH PROTOTYPE</div>
+          <h1 class="text-sm sm:text-base font-bold tracking-tight text-white">ANOMALY-09: KRASNO-KAMENKA</h1>
+        </div>
+        <span id="status-badge" class="mono text-[10px] px-2 py-0.5 rounded bg-zinc-800 border border-white/10 text-zinc-300">PASSIVE</span>
+      </div>
+
+      <div class="grid grid-cols-2 gap-2 text-xs">
+        <div class="bg-black/45 rounded-lg p-2 border border-white/5">
+          <div class="mono text-[10px] text-zinc-400 uppercase">CURRENT PHASE</div>
+          <div id="hud-phase" class="mono font-bold text-red-400 mt-0.5">PHASE 1: WEEPING</div>
+        </div>
+        <div class="bg-black/45 rounded-lg p-2 border border-white/5">
+          <div class="mono text-[10px] text-zinc-400 uppercase">VELOCITY</div>
+          <div id="hud-speed" class="mono font-bold text-white mt-0.5">1.8 km/h</div>
+        </div>
+        <div class="bg-black/45 rounded-lg p-2 border border-white/5">
+          <div class="mono text-[10px] text-zinc-400 uppercase">FINGERS UP</div>
+          <div id="hud-fingers" class="mono font-bold text-amber-300 mt-0.5">5 / 5 [STANDBY]</div>
+        </div>
+        <div class="bg-black/45 rounded-lg p-2 border border-white/5">
+          <div class="mono text-[10px] text-zinc-400 uppercase">BOSS HP</div>
+          <div id="hud-hp" class="mono font-bold text-emerald-400 mt-0.5">2500 / 2500</div>
+        </div>
+      </div>
+
+      <div id="hud-directive" class="mono text-[11px] text-zinc-400 mt-2.5 leading-snug bg-black/35 rounded-lg px-2.5 py-1.5 border border-white/5">
+        Frail weeping roam in Site 140 perimeter. Sparse wet breaths separated by long silences.
+      </div>
+    </div>
+  </div>
+
+  <!-- Top-Right Toggles & Screenshot Capture -->
+  <div class="fixed top-4 right-4 z-20 flex flex-wrap justify-end gap-2 pointer-events-auto max-w-md">
+    <button id="btn-screenshot" class="btn-tactical rounded-xl px-3 py-2 mono text-xs font-bold text-emerald-300 border-emerald-500/40 flex items-center gap-1.5">
+      <span>&#128247; SCREENSHOT</span>
+    </button>
+    <button id="btn-face-cam" class="btn-tactical rounded-xl px-3 py-2 mono text-xs font-semibold text-sky-300 border-sky-500/35">
+      INSPECT FACE
+    </button>
+    <button id="btn-audio" class="btn-tactical btn-toggle active rounded-xl px-3 py-2 mono text-xs font-semibold flex items-center gap-1.5">
+      <span id="audio-dot" class="w-2 h-2 rounded-full bg-emerald-400"></span>
+      <span id="audio-label">AUDIO: ON</span>
+    </button>
+    <button id="btn-headlights" class="btn-tactical btn-toggle active rounded-xl px-3 py-2 mono text-xs font-semibold">
+      CAR BEAMS: ON
+    </button>
+    <button id="btn-xray" class="btn-tactical btn-toggle rounded-xl px-3 py-2 mono text-xs font-semibold">
+      X-RAY HITBOX
+    </button>
+  </div>
+
+  <!-- Bottom Phase & Boss Combat Controls -->
+  <div class="fixed bottom-4 left-1/2 -translate-x-1/2 z-20 w-[96vw] max-w-4xl pointer-events-auto">
+    <div class="hud-panel rounded-2xl p-2.5 flex flex-wrap items-center justify-center gap-2">
+      <button data-phase="1" class="phase-btn btn-tactical active rounded-xl px-3.5 py-2 mono text-xs font-semibold">
+        P1: WEEPING ROAM
+      </button>
+      <button data-phase="2" class="phase-btn btn-tactical rounded-xl px-3.5 py-2 mono text-xs font-semibold">
+        P2: ROADSIDE STARE
+      </button>
+      <button data-phase="3" class="phase-btn btn-tactical rounded-xl px-3.5 py-2 mono text-xs font-semibold">
+        P3: RICTUS GRIN
+      </button>
+      <button data-phase="4" class="phase-btn btn-tactical rounded-xl px-3.5 py-2 mono text-xs font-semibold">
+        P4: 5-FINGER COUNTDOWN
+      </button>
+      <div class="h-6 w-px bg-white/10 hidden sm:block"></div>
+      <button id="btn-shoot-maw" class="btn-tactical rounded-xl px-3.5 py-2 mono text-xs font-semibold text-amber-300 border-amber-500/30">
+        SHOOT MAW CRIT (-450 HP)
+      </button>
+      <button id="btn-jumpscare" class="btn-tactical rounded-xl px-3.5 py-2 mono text-xs font-semibold text-red-400 border-red-500/40">
+        TEST JUMPSCARE
+      </button>
+    </div>
+    <div class="text-center mono text-[10px] text-zinc-500 mt-1.5">
+      DRAG TO ORBIT &bull; SCROLL TO ZOOM &bull; RIGHT-DRAG TO PAN &bull; CLICK "SCREENSHOT" TO SAVE PNG
+    </div>
+  </div>
+
+  <!-- 3D Camera-Lunge Jumpscare HUD Overlay -->
+  <div id="jumpscare-overlay">
+    <div class="hud-panel rounded-2xl px-6 py-4 flex flex-col items-center border-red-500/70">
+      <div class="mono text-red-500 font-bold tracking-[0.28em] text-sm sm:text-lg uppercase">
+        SIGNAL LOST // CONSUMED IN SITE 140
+      </div>
+      <button id="btn-dismiss-scare" class="mt-3 btn-tactical rounded-xl px-5 py-2 mono text-xs font-bold border-red-500/60 text-white">
+        RESET SIMULATION
+      </button>
+    </div>
+  </div>
+
+  <script src="https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js"></script>
+  <script src="https://cdn.jsdelivr.net/npm/three@0.128.0/examples/js/controls/OrbitControls.js"></script>
+
+  <script>
+    // =========================================================================
+    // 1. 1024x1024 PROCEDURAL NECROTIC SKIN, SOCKET SHADOW, BUMP & WET-BLOOD MAPS
+    // =========================================================================
+    function createAnalogHorrorFaceMaps() {
+      const size = 1024;
+      const colorCanvas = document.createElement('canvas');
+      colorCanvas.width = size;
+      colorCanvas.height = size;
+      const ctx = colorCanvas.getContext('2d');
+
+      const bumpCanvas = document.createElement('canvas');
+      bumpCanvas.width = size;
+      bumpCanvas.height = size;
+      const bCtx = bumpCanvas.getContext('2d');
+
+      const roughCanvas = document.createElement('canvas');
+      roughCanvas.width = size;
+      roughCanvas.height = size;
+      const rCtx = roughCanvas.getContext('2d');
+
+      // Base pale necrotic corpse skin
+      const skinGrad = ctx.createRadialGradient(512, 480, 40, 512, 512, 540);
+      skinGrad.addColorStop(0, '#dfd0bf');
+      skinGrad.addColorStop(0.55, '#bfa994');
+      skinGrad.addColorStop(0.82, '#695349');
+      skinGrad.addColorStop(1, '#181111');
+      ctx.fillStyle = skinGrad;
+      ctx.fillRect(0, 0, size, size);
+
+      bCtx.fillStyle = '#808080';
+      bCtx.fillRect(0, 0, size, size);
+
+      rCtx.fillStyle = '#a8a8a8';
+      rCtx.fillRect(0, 0, size, size);
+
+      // Pores, mottling & dead-tissue grain
+      for (let i = 0; i < 5200; i++) {
+        const px = Math.random() * size;
+        const py = Math.random() * size;
+        const rad = 1 + Math.random() * 4.5;
+        ctx.fillStyle = i % 3 === 0 ? 'rgba(46, 32, 28, 0.16)' : 'rgba(246, 236, 224, 0.11)';
+        ctx.beginPath();
+        ctx.arc(px, py, rad, 0, Math.PI * 2);
+        ctx.fill();
+
+        bCtx.fillStyle = i % 2 === 0 ? 'rgba(24,24,24,0.24)' : 'rgba(225,225,225,0.16)';
+        bCtx.fillRect(px, py, 2, 2);
+      }
+
+      // Necrotic skin cracks & veins
+      ctx.strokeStyle = 'rgba(42, 20, 22, 0.42)';
+      bCtx.strokeStyle = 'rgba(15, 15, 15, 0.55)';
+      for (let c = 0; c < 180; c++) {
+        let cx = Math.random() * size;
+        let cy = Math.random() * size;
+        ctx.lineWidth = 0.8 + Math.random() * 1.4;
+        bCtx.lineWidth = 1.6;
+        ctx.beginPath();
+        bCtx.beginPath();
+        ctx.moveTo(cx, cy);
+        bCtx.moveTo(cx, cy);
+        for (let s = 0; s < 5; s++) {
+          cx += (Math.random() - 0.5) * 32;
+          cy += (Math.random() - 0.5) * 32;
+          ctx.lineTo(cx, cy);
+          bCtx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+        bCtx.stroke();
+      }
+
+      // UV-aligned dark orbital bruising, hollow cheek shading & forehead creases
+      // Note: On Three.js SphereGeometry, front (+Z) sits around u = 0.75 (x = 768) and v = 0.42..0.58
+      const frontU = 768;
+      // Orbital dark rings (left & right eyes)
+      [
+        { x: frontU - 46, y: 420, rx: 36, ry: 42 },
+        { x: frontU + 46, y: 428, rx: 30, ry: 34 }
+      ].forEach(orb => {
+        const g = ctx.createRadialGradient(orb.x, orb.y, 4, orb.x, orb.y, orb.rx);
+        g.addColorStop(0, 'rgba(8, 3, 4, 0.96)');
+        g.addColorStop(0.65, 'rgba(38, 10, 12, 0.78)');
+        g.addColorStop(1, 'rgba(65, 35, 32, 0.0)');
+        ctx.fillStyle = g;
+        ctx.beginPath();
+        ctx.ellipse(orb.x, orb.y, orb.rx, orb.ry, 0, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      // Sub-malar hollow cheek shadows & cheekbone highlights
+      [-1, 1].forEach(side => {
+        // Cheekbone highlight ridge
+        const hi = ctx.createRadialGradient(frontU + side * 66, 488, 4, frontU + side * 66, 488, 34);
+        hi.addColorStop(0, 'rgba(248, 238, 226, 0.52)');
+        hi.addColorStop(1, 'rgba(248, 238, 226, 0.0)');
+        ctx.fillStyle = hi;
+        ctx.beginPath();
+        ctx.arc(frontU + side * 66, 488, 34, 0, Math.PI * 2);
+        ctx.fill();
+
+        // Deep sunken cheek hollow below cheekbone
+        const sh = ctx.createRadialGradient(frontU + side * 56, 545, 4, frontU + side * 56, 545, 38);
+        sh.addColorStop(0, 'rgba(28, 16, 16, 0.68)');
+        sh.addColorStop(1, 'rgba(28, 16, 16, 0.0)');
+        ctx.fillStyle = sh;
+        ctx.beginPath();
+        ctx.arc(frontU + side * 56, 545, 38, 0, Math.PI * 2);
+        ctx.fill();
+      });
+
+      function paintBloodTrail(startX, startY, length, width, wet) {
+        let bx = startX;
+        let by = startY;
+        const segments = Math.floor(length / 9);
+        for (let s = 0; s < segments; s++) {
+          const progress = s / segments;
+          const curW = width * (1 - progress * 0.48);
+          ctx.strokeStyle = wet
+            ? `rgba(135, 5, 11, ${0.95 - progress * 0.22})`
+            : `rgba(68, 4, 8, ${0.92 - progress * 0.28})`;
+          ctx.lineWidth = Math.max(1.6, curW);
+          ctx.lineCap = 'round';
+          ctx.beginPath();
+          ctx.moveTo(bx, by);
+          bx += (Math.random() - 0.5) * 9;
+          by += 8 + Math.random() * 6;
+          ctx.lineTo(bx, by);
+          ctx.stroke();
+
+          if (wet) {
+            rCtx.strokeStyle = 'rgba(14, 14, 14, 0.94)';
+            rCtx.lineWidth = Math.max(1.8, curW);
+            rCtx.beginPath();
+            rCtx.moveTo(bx, by - 8);
+            rCtx.lineTo(bx, by);
+            rCtx.stroke();
+
+            bCtx.strokeStyle = 'rgba(220, 220, 220, 0.62)';
+            bCtx.lineWidth = Math.max(1.6, curW);
+            bCtx.beginPath();
+            bCtx.moveTo(bx, by - 8);
+            bCtx.lineTo(bx, by);
+            bCtx.stroke();
+          }
+        }
+      }
+
+      // Dedicated blood tears from eyes, nostrils & mouth corners + random smears
+      paintBloodTrail(frontU - 44, 446, 165, 6.2, true);
+      paintBloodTrail(frontU - 34, 450, 120, 4.2, true);
+      paintBloodTrail(frontU + 44, 450, 150, 5.5, true);
+      paintBloodTrail(frontU - 10, 515, 95, 4.0, true);
+      paintBloodTrail(frontU + 10, 515, 105, 4.4, true);
+      paintBloodTrail(frontU - 48, 575, 140, 7.0, true);
+      paintBloodTrail(frontU + 48, 575, 145, 7.2, true);
+
+      for (let i = 0; i < 65; i++) {
+        const sx = 40 + Math.random() * 944;
+        const sy = 120 + Math.random() * 720;
+        paintBloodTrail(sx, sy, 110 + Math.random() * 200, 3.8 + Math.random() * 6.5, i % 2 === 0);
+      }
+
+      const map = new THREE.CanvasTexture(colorCanvas);
+      const bumpMap = new THREE.CanvasTexture(bumpCanvas);
+      const roughnessMap = new THREE.CanvasTexture(roughCanvas);
+      map.wrapS = map.wrapT = THREE.RepeatWrapping;
+      bumpMap.wrapS = bumpMap.wrapT = THREE.RepeatWrapping;
+      roughnessMap.wrapS = roughnessMap.wrapT = THREE.RepeatWrapping;
+      map.needsUpdate = true;
+      bumpMap.needsUpdate = true;
+      roughnessMap.needsUpdate = true;
+      return { map, bumpMap, roughnessMap };
+    }
+
+    function createAsphaltTexture() {
+      const canvas = document.createElement('canvas');
+      canvas.width = 512;
+      canvas.height = 512;
+      const ctx = canvas.getContext('2d');
+
+      ctx.fillStyle = '#111418';
+      ctx.fillRect(0, 0, 512, 512);
+
+      for (let i = 0; i < 9000; i++) {
+        const x = Math.random() * 512;
+        const y = Math.random() * 512;
+        const v = 13 + Math.floor(Math.random() * 24);
+        ctx.fillStyle = `rgb(${v},${v + 2},${v + 5})`;
+        ctx.fillRect(x, y, 2, 2);
+      }
+
+      ctx.strokeStyle = 'rgba(4, 5, 7, 0.85)';
+      ctx.lineWidth = 2;
+      for (let c = 0; c < 18; c++) {
+        let cx = Math.random() * 512;
+        let cy = Math.random() * 512;
+        ctx.beginPath();
+        ctx.moveTo(cx, cy);
+        for (let k = 0; k < 8; k++) {
+          cx += (Math.random() - 0.5) * 45;
+          cy += (Math.random() - 0.5) * 45;
+          ctx.lineTo(cx, cy);
+        }
+        ctx.stroke();
+      }
+
+      ctx.fillStyle = 'rgba(185, 165, 95, 0.42)';
+      ctx.fillRect(248, 30, 16, 170);
+      ctx.fillRect(248, 286, 16, 170);
+
+      const tex = new THREE.CanvasTexture(canvas);
+      tex.wrapS = THREE.RepeatWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      tex.repeat.set(1, 14);
+      return tex;
+    }
+
+    function sculptOrganicGeometry(geo, ampX, ampY, ampZ, freq) {
+      const pos = geo.attributes.position;
+      const v = new THREE.Vector3();
+      for (let i = 0; i < pos.count; i++) {
+        v.fromBufferAttribute(pos, i);
+        const n1 = Math.sin(v.x * freq + v.y * (freq * 1.3)) * Math.cos(v.z * freq);
+        const n2 = Math.sin(v.y * freq * 2.1 - v.z * freq * 1.7) * 0.5;
+        const d = n1 + n2;
+        v.x += d * ampX;
+        v.y += d * ampY;
+        v.z += d * ampZ;
+        pos.setXYZ(i, v.x, v.y, v.z);
+      }
+      geo.computeVertexNormals();
+      return geo;
+    }
+
+    // =========================================================================
+    // 2. THREE.JS SCENE, LIGHTING & SITE 140 WASTELAND ENVIRONMENT
+    // =========================================================================
+    const container = document.getElementById('canvas-container');
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x050709);
+    scene.fog = new THREE.FogExp2(0x050709, 0.036);
+
+    const camera = new THREE.PerspectiveCamera(45, window.innerWidth / window.innerHeight, 0.08, 120);
+    camera.position.set(0.45, 1.95, 4.25);
+
+    const renderer = new THREE.WebGLRenderer({
+      antialias: true,
+      preserveDrawingBuffer: true,
+      powerPreference: 'high-performance'
+    });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+    renderer.shadowMap.enabled = true;
+    renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+    renderer.toneMapping = THREE.ACESFilmicToneMapping;
+    renderer.toneMappingExposure = 1.24;
+    container.appendChild(renderer.domElement);
+
+    const controls = new THREE.OrbitControls(camera, renderer.domElement);
+    controls.target.set(0, 1.62, 0);
+    controls.enableDamping = true;
+    controls.dampingFactor = 0.06;
+    controls.minDistance = 0.35;
+    controls.maxDistance = 16.0;
+    controls.maxPolarAngle = Math.PI * 0.495;
+
+    const hemiLight = new THREE.HemisphereLight(0x4d627a, 0x0c0e11, 0.78);
+    scene.add(hemiLight);
+
+    const moonRimLight = new THREE.DirectionalLight(0x88b0d6, 1.15);
+    moonRimLight.position.set(-4.5, 7.8, -5.2);
+    moonRimLight.castShadow = true;
+    moonRimLight.shadow.mapSize.width = 1024;
+    moonRimLight.shadow.mapSize.height = 1024;
+    scene.add(moonRimLight);
+
+    const ambientFill = new THREE.PointLight(0xb2c6da, 0.68, 14);
+    ambientFill.position.set(0.75, 2.45, 3.4);
+    scene.add(ambientFill);
+
+    // Dual-Beam Car Headlights
+    const headlightGroup = new THREE.Group();
+    scene.add(headlightGroup);
+
+    const leftHeadlight = new THREE.SpotLight(0xfff1d6, 3.6, 28, Math.PI * 0.19, 0.48, 1.1);
+    leftHeadlight.position.set(-0.78, 0.88, 5.2);
+    leftHeadlight.target.position.set(-0.12, 1.65, 0);
+    leftHeadlight.castShadow = true;
+    headlightGroup.add(leftHeadlight);
+    headlightGroup.add(leftHeadlight.target);
+
+    const rightHeadlight = new THREE.SpotLight(0xfff1d6, 3.6, 28, Math.PI * 0.19, 0.48, 1.1);
+    rightHeadlight.position.set(0.78, 0.88, 5.2);
+    rightHeadlight.target.position.set(0.12, 1.65, 0);
+    headlightGroup.add(rightHeadlight);
+    headlightGroup.add(rightHeadlight.target);
+
+    // Wet Asphalt Road & Radioactive Wasteland Ground
+    const roadTex = createAsphaltTexture();
+    const roadMat = new THREE.MeshStandardMaterial({
+      map: roadTex,
+      roughness: 0.34,
+      metalness: 0.2
+    });
+    const roadMesh = new THREE.Mesh(new THREE.PlaneGeometry(8.5, 90), roadMat);
+    roadMesh.rotation.x = -Math.PI / 2;
+    roadMesh.receiveShadow = true;
+    scene.add(roadMesh);
+
+    const groundMat = new THREE.MeshStandardMaterial({ color: 0x0c0f0d, roughness: 0.95 });
+    const groundMesh = new THREE.Mesh(new THREE.PlaneGeometry(110, 110), groundMat);
+    groundMesh.rotation.x = -Math.PI / 2;
+    groundMesh.position.y = -0.02;
+    groundMesh.receiveShadow = true;
+    scene.add(groundMesh);
+
+    // Broken Concrete Jersey Barriers, Twisted Rebar & Dead Wasteland Trees
+    const barrierGroup = new THREE.Group();
+    scene.add(barrierGroup);
+
+    const concreteMat = new THREE.MeshStandardMaterial({ color: 0x35393c, roughness: 0.92, metalness: 0.05 });
+    const rustMat = new THREE.MeshStandardMaterial({ color: 0x3d1c14, roughness: 0.78, metalness: 0.55 });
+    const deadWoodMat = new THREE.MeshStandardMaterial({ color: 0x161412, roughness: 0.96 });
+
+    for (let i = 0; i < 12; i++) {
+      const side = i % 2 === 0 ? -1 : 1;
+      const zPos = -18 + Math.floor(i / 2) * 5.2 + (side === 1 ? 1.8 : 0);
+      const bGeo = sculptOrganicGeometry(new THREE.BoxGeometry(0.45, 0.78, 1.9, 6, 4, 8), 0.03, 0.04, 0.03, 7);
+      const barrier = new THREE.Mesh(bGeo, concreteMat);
+      barrier.position.set(side * 3.85, 0.38, zPos);
+      barrier.rotation.y = (Math.random() - 0.5) * 0.24;
+      barrier.rotation.z = (Math.random() - 0.5) * 0.08;
+      barrier.castShadow = true;
+      barrier.receiveShadow = true;
+      barrierGroup.add(barrier);
+
+      for (let r = 0; r < 2; r++) {
+        const rebar = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.012, 0.55, 6), rustMat);
+        rebar.position.set(side * 3.85 + (Math.random() - 0.5) * 0.2, 0.76, zPos + (Math.random() - 0.5) * 1.4);
+        rebar.rotation.set((Math.random() - 0.5) * 0.8, 0, (Math.random() - 0.5) * 0.8);
+        barrierGroup.add(rebar);
+      }
+
+      if (i % 2 === 0) {
+        const treeGroup = new THREE.Group();
+        const tx = side * (6.2 + Math.random() * 3.5);
+        treeGroup.position.set(tx, 0, zPos - 1.2);
+        const trunk = new THREE.Mesh(
+          sculptOrganicGeometry(new THREE.CylinderGeometry(0.11, 0.24, 5.2, 10, 12), 0.04, 0.02, 0.04, 5),
+          deadWoodMat
+        );
+        trunk.position.y = 2.5;
+        trunk.rotation.z = side * 0.08;
+        treeGroup.add(trunk);
+
+        for (let b = 0; b < 4; b++) {
+          const branch = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.065, 1.8, 7), deadWoodMat);
+          branch.position.set(0, 3.1 + b * 0.45, 0);
+          branch.rotation.set((Math.random() - 0.5) * 0.9, b * 1.6, (side * -0.65) + (Math.random() - 0.5) * 0.4);
+          treeGroup.add(branch);
+        }
+        barrierGroup.add(treeGroup);
+      }
+    }
+
+    // Drifting Radioactive Ash & Fallout Motes
+    const ashCount = 360;
+    const ashGeo = new THREE.BufferGeometry();
+    const ashPositions = new Float32Array(ashCount * 3);
+    for (let i = 0; i < ashCount; i++) {
+      ashPositions[i * 3] = (Math.random() - 0.5) * 18;
+      ashPositions[i * 3 + 1] = Math.random() * 6.5;
+      ashPositions[i * 3 + 2] = (Math.random() - 0.5) * 22;
+    }
+    ashGeo.setAttribute('position', new THREE.BufferAttribute(ashPositions, 3));
+    const ashMat = new THREE.PointsMaterial({ color: 0xa3b8ad, size: 0.045, transparent: true, opacity: 0.55 });
+    const ashParticles = new THREE.Points(ashGeo, ashMat);
+    scene.add(ashParticles);
+
+    // =========================================================================
+    // 3. SITE 140 WRAITH — HIGH-DETAIL 2.75M VISCERAL SKELETAL-FLESH RIG
+    // =========================================================================
+    const rootGroup = new THREE.Group();
+    scene.add(rootGroup);
+
+    const faceMaps = createAnalogHorrorFaceMaps();
+
+    const matCharredFlesh = new THREE.MeshStandardMaterial({
+      color: 0x161112,
+      roughness: 0.62,
+      metalness: 0.08,
+      side: THREE.DoubleSide
+    });
+    const matBone = new THREE.MeshStandardMaterial({
+      color: 0xd8ceb8,
+      roughness: 0.42,
+      metalness: 0.06
+    });
+    const matGleamingBone = new THREE.MeshStandardMaterial({
+      color: 0xf4eee0,
+      emissive: 0x262119,
+      emissiveIntensity: 0.35,
+      roughness: 0.16,
+      metalness: 0.25
+    });
+    const matFaceSkin = new THREE.MeshStandardMaterial({
+      map: faceMaps.map,
+      bumpMap: faceMaps.bumpMap,
+      bumpScale: 0.018,
+      roughnessMap: faceMaps.roughnessMap,
+      roughness: 0.64
+    });
+    const matNecroticSinew = new THREE.MeshStandardMaterial({
+      color: 0x5c080d,
+      emissive: 0x220204,
+      emissiveIntensity: 0.26,
+      roughness: 0.18,
+      metalness: 0.16
+    });
+    const matWetOrgan = new THREE.MeshStandardMaterial({
+      color: 0x730a10,
+      emissive: 0x2c0306,
+      emissiveIntensity: 0.32,
+      roughness: 0.12,
+      metalness: 0.22
+    });
+    const matBowelDark = new THREE.MeshStandardMaterial({
+      color: 0x4f0d12,
+      emissive: 0x1c0305,
+      emissiveIntensity: 0.22,
+      roughness: 0.14,
+      metalness: 0.18
+    });
+    const matBowelCrimson = new THREE.MeshStandardMaterial({
+      color: 0x6b1218,
+      emissive: 0x240406,
+      emissiveIntensity: 0.25,
+      roughness: 0.15,
+      metalness: 0.18
+    });
+    const matVoidBlack = new THREE.MeshBasicMaterial({ color: 0x020203 });
+    const matWhitePupil = new THREE.MeshBasicMaterial({ color: 0xffffff });
+    const matHair = new THREE.MeshStandardMaterial({
+      color: 0x070709,
+      roughness: 0.88,
+      side: THREE.DoubleSide
+    });
+    const matTooth = new THREE.MeshStandardMaterial({
+      color: 0xd9cca6,
+      roughness: 0.34
+    });
+
+    // Pelvis & Articulated Spine
+    const pelvisGroup = new THREE.Group();
+    pelvisGroup.position.set(0, 1.32, 0);
+    rootGroup.add(pelvisGroup);
+
+    // Rear-Only Pelvic Bowl so the lower viscera are visible from the front
+    const pelvisMesh = new THREE.Mesh(
+      sculptOrganicGeometry(new THREE.CylinderGeometry(0.185, 0.135, 0.22, 18, 8, true, Math.PI * 0.45, Math.PI * 1.1), 0.018, 0.016, 0.018, 14),
+      matCharredFlesh
+    );
+    pelvisGroup.add(pelvisMesh);
+
+    [-1, 1].forEach(side => {
+      const hipBone = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.TorusGeometry(0.088, 0.022, 8, 14, Math.PI * 1.15), 0.006, 0.006, 0.006, 18),
+        matBone
+      );
+      hipBone.position.set(side * 0.115, 0.03, 0.035);
+      hipBone.rotation.set(0.4, side * 0.5, side * 0.3);
+      pelvisGroup.add(hipBone);
+    });
+
+    const spineGroup = new THREE.Group();
+    spineGroup.position.set(0, 0.11, 0);
+    pelvisGroup.add(spineGroup);
+
+    // 20 Knotted Spinal Vertebrae + Dorsal Spinous Processes
+    for (let v = 0; v < 20; v++) {
+      const vert = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.CylinderGeometry(0.030, 0.035, 0.036, 10, 3), 0.004, 0.003, 0.004, 24),
+        matBone
+      );
+      vert.position.set(0, v * 0.046, -0.055);
+      spineGroup.add(vert);
+
+      const spinous = new THREE.Mesh(new THREE.ConeGeometry(0.013, 0.052, 6), matBone);
+      spinous.position.set(0, v * 0.046, -0.092);
+      spinous.rotation.x = -Math.PI * 0.55;
+      spineGroup.add(spinous);
+    }
+
+    // Dense Anatomical Bowel Cluster, Necrotic Liver & Stomach inside Open Abdomen
+    const abdomenVisceraGroup = new THREE.Group();
+    spineGroup.add(abdomenVisceraGroup);
+
+    // Dark bruised Liver & Stomach upper abdominal lobes
+    const liverLobe = new THREE.Mesh(
+      sculptOrganicGeometry(new THREE.SphereGeometry(0.082, 16, 14), 0.012, 0.010, 0.012, 16),
+      matBowelDark
+    );
+    liverLobe.scale.set(1.35, 0.72, 0.85);
+    liverLobe.position.set(-0.045, 0.37, 0.035);
+    abdomenVisceraGroup.add(liverLobe);
+
+    const stomachSac = new THREE.Mesh(
+      sculptOrganicGeometry(new THREE.SphereGeometry(0.068, 16, 14), 0.010, 0.012, 0.010, 16),
+      matNecroticSinew
+    );
+    stomachSac.scale.set(1.15, 0.85, 0.82);
+    stomachSac.position.set(0.055, 0.35, 0.042);
+    abdomenVisceraGroup.add(stomachSac);
+
+    // 14 Overlapping Organic Intestinal Loops & Colon Frame (No cartoony spring!)
+    const bowelSpecs = [
+      { x: -0.082, y: 0.06, z: 0.03, rx: 0.034, ry: 0.095, rz: 0.032, tilt: 0.12, mat: matBowelDark },
+      { x:  0.082, y: 0.07, z: 0.03, rx: 0.034, ry: 0.105, rz: 0.032, tilt: -0.10, mat: matBowelDark },
+      { x: -0.025, y: 0.28, z: 0.055, rx: 0.088, ry: 0.032, rz: 0.034, tilt: 0.18, mat: matBowelCrimson },
+      { x:  0.020, y: 0.22, z: 0.068, rx: 0.082, ry: 0.034, rz: 0.036, tilt: -0.22, mat: matBowelDark },
+      { x: -0.018, y: 0.16, z: 0.074, rx: 0.078, ry: 0.035, rz: 0.038, tilt: 0.26, mat: matBowelCrimson },
+      { x:  0.015, y: 0.10, z: 0.070, rx: 0.074, ry: 0.034, rz: 0.036, tilt: -0.16, mat: matBowelDark },
+      { x: -0.010, y: 0.04, z: 0.060, rx: 0.068, ry: 0.032, rz: 0.034, tilt: 0.14, mat: matBowelCrimson },
+      { x: -0.048, y: 0.19, z: 0.062, rx: 0.038, ry: 0.052, rz: 0.036, tilt: 0.45, mat: matNecroticSinew },
+      { x:  0.046, y: 0.13, z: 0.064, rx: 0.040, ry: 0.050, rz: 0.036, tilt: -0.40, mat: matBowelDark }
+    ];
+    bowelSpecs.forEach(bs => {
+      const lobe = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.SphereGeometry(1.0, 14, 12), 0.14, 0.14, 0.14, 6),
+        bs.mat
+      );
+      lobe.scale.set(bs.rx, bs.ry, bs.rz);
+      lobe.position.set(bs.x, bs.y, bs.z);
+      lobe.rotation.z = bs.tilt;
+      abdomenVisceraGroup.add(lobe);
+    });
+
+    // Torn Abdominal Skin Flaps framing the exposed bowels
+    [-1, 1].forEach(side => {
+      for (let af = 0; af < 4; af++) {
+        const abFlap = new THREE.Mesh(
+          sculptOrganicGeometry(new THREE.ConeGeometry(0.030, 0.12, 6, 4), 0.008, 0.006, 0.008, 18),
+          matCharredFlesh
+        );
+        abFlap.position.set(side * 0.135, 0.05 + af * 0.085, 0.035);
+        abFlap.rotation.set(0.25, side * 0.35, side * -0.95);
+        abdomenVisceraGroup.add(abFlap);
+      }
+    });
+
+    // Torn-Open Chest Cavity, 16 Ivory Ribs, Lungs, Pulsing Heart & Aorta
+    const chestGroup = new THREE.Group();
+    chestGroup.position.set(0, 0.42, 0);
+    spineGroup.add(chestGroup);
+
+    const backTorso = new THREE.Mesh(
+      sculptOrganicGeometry(new THREE.CylinderGeometry(0.245, 0.175, 0.58, 22, 12, true, Math.PI * 0.52, Math.PI * 0.96), 0.018, 0.016, 0.018, 12),
+      matCharredFlesh
+    );
+    backTorso.position.set(0, 0.27, -0.015);
+    chestGroup.add(backTorso);
+
+    [-1, 1].forEach(side => {
+      for (let f = 0; f < 5; f++) {
+        const flap = new THREE.Mesh(
+          sculptOrganicGeometry(new THREE.ConeGeometry(0.032, 0.13, 6, 4), 0.008, 0.006, 0.008, 18),
+          matCharredFlesh
+        );
+        flap.position.set(side * (0.19 + (f % 2) * 0.02), 0.08 + f * 0.10, 0.04);
+        flap.rotation.set(0.2, side * 0.4, side * -0.85);
+        chestGroup.add(flap);
+      }
+    });
+
+    const leftLung = new THREE.Mesh(
+      sculptOrganicGeometry(new THREE.SphereGeometry(0.098, 20, 16), 0.014, 0.018, 0.014, 14),
+      matWetOrgan
+    );
+    leftLung.scale.set(0.84, 1.58, 0.80);
+    leftLung.position.set(-0.088, 0.29, 0.018);
+    chestGroup.add(leftLung);
+
+    const rightLung = new THREE.Mesh(
+      sculptOrganicGeometry(new THREE.SphereGeometry(0.098, 20, 16), 0.014, 0.018, 0.014, 14),
+      matWetOrgan
+    );
+    rightLung.scale.set(0.84, 1.58, 0.80);
+    rightLung.position.set(0.088, 0.29, 0.018);
+    chestGroup.add(rightLung);
+
+    const heartOrgan = new THREE.Mesh(
+      sculptOrganicGeometry(new THREE.SphereGeometry(0.072, 20, 16), 0.012, 0.014, 0.012, 16),
+      matNecroticSinew
+    );
+    heartOrgan.scale.set(0.95, 1.34, 0.88);
+    heartOrgan.position.set(0.014, 0.28, 0.068);
+    chestGroup.add(heartOrgan);
+
+    [-0.022, 0.018].forEach(vx => {
+      const vessel = new THREE.Mesh(new THREE.CylinderGeometry(0.014, 0.018, 0.24, 8), matNecroticSinew);
+      vessel.position.set(vx, 0.44, 0.035);
+      chestGroup.add(vessel);
+    });
+
+    for (let r = 0; r < 8; r++) {
+      const ry = 0.08 + r * 0.052;
+      const rWidth = 0.155 + Math.sin((r / 7) * Math.PI) * 0.068;
+      [-1, 1].forEach(side => {
+        const ribCurve = new THREE.CatmullRomCurve3([
+          new THREE.Vector3(side * 0.02, ry + 0.02, -0.06),
+          new THREE.Vector3(side * rWidth, ry, 0.01),
+          new THREE.Vector3(side * (rWidth * 0.88), ry - 0.02, 0.115),
+          new THREE.Vector3(side * 0.042, ry - 0.03, 0.148)
+        ]);
+        const ribMesh = new THREE.Mesh(new THREE.TubeGeometry(ribCurve, 16, 0.011, 7, false), matBone);
+        chestGroup.add(ribMesh);
+      });
+    }
+
+    [-1, 1].forEach(side => {
+      const clavicle = new THREE.Mesh(new THREE.CylinderGeometry(0.013, 0.015, 0.22, 8), matBone);
+      clavicle.position.set(side * 0.12, 0.51, 0.06);
+      clavicle.rotation.z = side * 1.38;
+      clavicle.rotation.y = side * -0.22;
+      chestGroup.add(clavicle);
+
+      const spur = new THREE.Mesh(new THREE.ConeGeometry(0.026, 0.14, 7), matBone);
+      spur.position.set(side * 0.25, 0.56, -0.02);
+      spur.rotation.z = side * -0.45;
+      spur.rotation.x = -0.2;
+      chestGroup.add(spur);
+    });
+
+    // =========================================================================
+    // HIGH-RELIEF GAUNT SKULL, CHEEKBONES, HOLLOW CHEEKS, REAR HAIR & SCP-096 JAW
+    // =========================================================================
+    const headGroup = new THREE.Group();
+    headGroup.position.set(0, 0.62, 0.03);
+    chestGroup.add(headGroup);
+
+    // 56x48 High-Resolution Sculpted Gaunt Skull with Razor Cheekbones & Deep Hollows
+    const upperHeadGeo = new THREE.SphereGeometry(0.152, 56, 48);
+    const uPos = upperHeadGeo.attributes.position;
+    const uv = new THREE.Vector3();
+    for (let i = 0; i < uPos.count; i++) {
+      uv.fromBufferAttribute(uPos, i);
+      uv.x *= 0.85;
+      uv.y *= 1.28;
+      uv.z *= 0.96;
+
+      if (uv.z > 0.01) {
+        // Gaunt lower-face taper into a narrow skull jaw
+        if (uv.y < 0.02) {
+          const taper = Math.max(0.50, 1.0 + (uv.y - 0.02) * 2.4);
+          uv.x *= taper;
+        }
+
+        // Prominent furrowed brow ridge overhanging the orbital sockets
+        if (uv.y > 0.055 && uv.y < 0.092 && Math.abs(uv.x) < 0.095) {
+          const browFactor = Math.sin(((uv.y - 0.055) / 0.037) * Math.PI);
+          uv.z += browFactor * 0.022;
+        }
+
+        // Deeply carved asymmetrical orbital eye sockets
+        const dLeftEye = Math.hypot(uv.x + 0.046, uv.y - 0.042);
+        if (dLeftEye < 0.046) {
+          uv.z -= (1 - dLeftEye / 0.046) * 0.054;
+        }
+        const dRightEye = Math.hypot(uv.x - 0.046, uv.y - 0.034);
+        if (dRightEye < 0.038) {
+          uv.z -= (1 - dRightEye / 0.038) * 0.050;
+        }
+
+        // Sharp gaunt nasal bridge & flared nostril ridge (raised cleanly above upper lip)
+        if (Math.abs(uv.x) < 0.019 && uv.y > -0.008 && uv.y < 0.056) {
+          const noseBridge = (1 - Math.abs(uv.x) / 0.019) * (1 - Math.abs(uv.y - 0.022) / 0.042);
+          uv.z += Math.max(0, noseBridge) * 0.032;
+        }
+
+        // Razor-sharp prominent Zygomatic Cheekbones
+        const dLeftCheek = Math.hypot(uv.x + 0.072, uv.y - 0.004);
+        if (dLeftCheek < 0.042) {
+          const cb = (1 - dLeftCheek / 0.042);
+          uv.x -= cb * 0.016;
+          uv.z += cb * 0.028;
+        }
+        const dRightCheek = Math.hypot(uv.x - 0.072, uv.y - 0.004);
+        if (dRightCheek < 0.042) {
+          const cb = (1 - dRightCheek / 0.042);
+          uv.x += cb * 0.016;
+          uv.z += cb * 0.028;
+        }
+
+        // Deeply pinched hollow sub-malar cheeks below the cheekbones
+        if (uv.y < -0.015 && uv.y > -0.085 && Math.abs(uv.x) > 0.036) {
+          const hollow = Math.sin(((uv.y + 0.085) / 0.070) * Math.PI);
+          uv.x *= (1 - hollow * 0.16);
+          uv.z -= hollow * 0.026;
+        }
+      }
+      uPos.setXYZ(i, uv.x, uv.y, uv.z);
+    }
+    upperHeadGeo.computeVertexNormals();
+
+    const upperHeadMesh = new THREE.Mesh(upperHeadGeo, matFaceSkin);
+    upperHeadMesh.position.set(0, 0.14, 0);
+    upperHeadMesh.castShadow = true;
+    headGroup.add(upperHeadMesh);
+
+    // Rear-Only Hair Cap (Strictly on back/crown of skull, z = -0.046)
+    const hairCap = new THREE.Mesh(
+      new THREE.SphereGeometry(0.156, 30, 22, 0, Math.PI * 2, 0, Math.PI * 0.46),
+      matHair
+    );
+    hairCap.scale.set(0.88, 1.26, 0.98);
+    hairCap.position.set(0, 0.168, -0.046);
+    hairCap.rotation.x = -0.26;
+    headGroup.add(hairCap);
+
+    // Flowing Rear & Temple-Framing Hair Curtains (Strictly behind z <= -0.015 so face is 100% clear!)
+    for (let h = 0; h < 26; h++) {
+      const t = h / 25;
+      // Ang goes from 0.08*PI to 0.92*PI -> sin(ang) is ALWAYS POSITIVE, so hz = -sin(ang) is ALWAYS NEGATIVE (behind face)!
+      const ang = Math.PI * (0.06 + t * 0.88);
+      const hx = Math.cos(ang) * 0.142;
+      const hz = -Math.sin(ang) * 0.146 - 0.012;
+      const strandLen = 0.44 + (h % 5) * 0.08;
+      const strandW = 0.038 + (h % 3) * 0.012;
+      const strand = new THREE.Mesh(new THREE.PlaneGeometry(strandW, strandLen), matHair);
+      strand.position.set(hx, 0.175 - strandLen * 0.48, hz);
+      strand.rotation.y = Math.atan2(hx, hz);
+      strand.rotation.z = (Math.cos(ang)) * 0.06;
+      headGroup.add(strand);
+    }
+
+    // Two thin wispy temple locks framing the outer edges of the cheekbones (|x| = 0.132, z = 0.02)
+    [-1, 1].forEach(side => {
+      const wisp = new THREE.Mesh(new THREE.PlaneGeometry(0.016, 0.34), matHair);
+      wisp.position.set(side * 0.132, 0.04, 0.022);
+      wisp.rotation.y = side * 1.15;
+      wisp.rotation.z = side * -0.08;
+      headGroup.add(wisp);
+    });
+
+    // Asymmetrical Pitch-Black Void Sclera + Glowing White Pinhole Pupils
+    const leftEyeGroup = new THREE.Group();
+    leftEyeGroup.position.set(-0.046, 0.182, 0.114);
+    headGroup.add(leftEyeGroup);
+
+    const leftSclera = new THREE.Mesh(new THREE.SphereGeometry(0.028, 16, 14), matVoidBlack);
+    leftSclera.scale.set(1.08, 1.15, 0.78);
+    leftEyeGroup.add(leftSclera);
+
+    const leftPupil = new THREE.Mesh(new THREE.SphereGeometry(0.0068, 12, 10), matWhitePupil);
+    leftPupil.position.set(0, 0, 0.0225);
+    leftEyeGroup.add(leftPupil);
+
+    const rightEyeGroup = new THREE.Group();
+    rightEyeGroup.position.set(0.046, 0.174, 0.114);
+    headGroup.add(rightEyeGroup);
+
+    const rightSclera = new THREE.Mesh(new THREE.SphereGeometry(0.021, 16, 14), matVoidBlack);
+    rightSclera.scale.set(1.02, 0.92, 0.78);
+    rightEyeGroup.add(rightSclera);
+
+    const rightPupil = new THREE.Mesh(new THREE.SphereGeometry(0.0052, 12, 10), matWhitePupil);
+    rightPupil.position.set(0, 0, 0.0165);
+    rightEyeGroup.add(rightPupil);
+
+    // Upper Lip & U-Shaped Cheshire Grin Teeth Arch
+    const upperLipGroup = new THREE.Group();
+    upperLipGroup.position.set(0, 0.088, 0.096);
+    headGroup.add(upperLipGroup);
+
+    const upperGumCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.056, 0.014, -0.018),
+      new THREE.Vector3(-0.034, 0.002, 0.014),
+      new THREE.Vector3(0.0, -0.002, 0.024),
+      new THREE.Vector3(0.034, 0.002, 0.014),
+      new THREE.Vector3(0.056, 0.014, -0.018)
+    ]);
+    const upperGumMesh = new THREE.Mesh(new THREE.TubeGeometry(upperGumCurve, 18, 0.0085, 8, false), matNecroticSinew);
+    upperLipGroup.add(upperGumMesh);
+
+    for (let t = 0; t < 13; t++) {
+      const frac = t / 12;
+      const pt = upperGumCurve.getPoint(frac);
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0034, 0.015, 5), matTooth);
+      tooth.position.set(pt.x, pt.y - 0.009, pt.z);
+      tooth.rotation.x = Math.PI;
+      upperLipGroup.add(tooth);
+    }
+
+    // Cavernous Black Oral Gullet (Stretches vertically when jaw plunges in Phase 4)
+    const mouthGullet = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.038, 0.16, 14), matVoidBlack);
+    mouthGullet.position.set(0, 0.044, 0.072);
+    headGroup.add(mouthGullet);
+
+    // Stretching Wet Crimson Cheek Tendons
+    const leftTendonMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0035, 0.14, 6), matNecroticSinew);
+    leftTendonMesh.position.set(-0.056, 0.065, 0.084);
+    headGroup.add(leftTendonMesh);
+
+    const rightTendonMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.0045, 0.0035, 0.14, 6), matNecroticSinew);
+    rightTendonMesh.position.set(0.056, 0.065, 0.084);
+    headGroup.add(rightTendonMesh);
+
+    // SCP-096 Vertical Plunging Lower Mandible & Chin Group
+    const lowerJawGroup = new THREE.Group();
+    lowerJawGroup.position.set(0, 0.046, 0.082);
+    headGroup.add(lowerJawGroup);
+
+    const lowerGumCurve = new THREE.CatmullRomCurve3([
+      new THREE.Vector3(-0.052, 0.014, -0.012),
+      new THREE.Vector3(-0.032, 0.004, 0.018),
+      new THREE.Vector3(0.0, 0.0, 0.028),
+      new THREE.Vector3(0.032, 0.004, 0.018),
+      new THREE.Vector3(0.052, 0.014, -0.012)
+    ]);
+    const lowerGumMesh = new THREE.Mesh(new THREE.TubeGeometry(lowerGumCurve, 18, 0.008, 8, false), matNecroticSinew);
+    lowerJawGroup.add(lowerGumMesh);
+
+    for (let t = 0; t < 12; t++) {
+      const frac = (t + 0.5) / 12;
+      const pt = lowerGumCurve.getPoint(frac);
+      const tooth = new THREE.Mesh(new THREE.ConeGeometry(0.0032, 0.014, 5), matTooth);
+      tooth.position.set(pt.x, pt.y + 0.008, pt.z);
+      lowerJawGroup.add(tooth);
+    }
+
+    const chinGeo = new THREE.SphereGeometry(0.072, 28, 22);
+    const cPos = chinGeo.attributes.position;
+    const cv = new THREE.Vector3();
+    for (let i = 0; i < cPos.count; i++) {
+      cv.fromBufferAttribute(cPos, i);
+      cv.x *= 0.76;
+      cv.y *= 1.42;
+      cv.z *= 0.86;
+      if (cv.y < 0) cv.x *= 0.62;
+      cPos.setXYZ(i, cv.x, cv.y, cv.z);
+    }
+    chinGeo.computeVertexNormals();
+
+    const chinMesh = new THREE.Mesh(chinGeo, matFaceSkin);
+    chinMesh.position.set(0, -0.058, 0.006);
+    lowerJawGroup.add(chinMesh);
+
+    // =========================================================================
+    // FIBROUS MUSCLE & BONE ARMS + 5-FINGER COUNTDOWN RIGHT HAND
+    // =========================================================================
+    const countdownFingers = [];
+
+    function buildArm(side) {
+      const shoulderPivot = new THREE.Group();
+      shoulderPivot.position.set(side * 0.25, 0.49, 0);
+      chestGroup.add(shoulderPivot);
+
+      const shoulderJoint = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.SphereGeometry(0.044, 14, 12), 0.006, 0.006, 0.006, 22),
+        matBone
+      );
+      shoulderPivot.add(shoulderJoint);
+
+      // Bundled fibrous muscle bellies + exposed humerus + crimson sinew cords
+      const upperArm = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.CylinderGeometry(0.034, 0.022, 0.54, 16, 12), 0.008, 0.005, 0.008, 22),
+        matCharredFlesh
+      );
+      upperArm.position.set(0, -0.27, 0);
+      shoulderPivot.add(upperArm);
+
+      const deltoidFiber = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.SphereGeometry(0.036, 12, 10), 0.006, 0.008, 0.006, 20),
+        matNecroticSinew
+      );
+      deltoidFiber.scale.set(0.85, 2.2, 0.85);
+      deltoidFiber.position.set(side * 0.015, -0.10, 0.012);
+      shoulderPivot.add(deltoidFiber);
+
+      const humerusBone = new THREE.Mesh(new THREE.CylinderGeometry(0.015, 0.012, 0.52, 8), matBone);
+      humerusBone.position.set(side * 0.020, -0.27, 0.012);
+      shoulderPivot.add(humerusBone);
+
+      const bicepTendon = new THREE.Mesh(new THREE.CylinderGeometry(0.007, 0.004, 0.48, 6), matNecroticSinew);
+      bicepTendon.position.set(side * -0.016, -0.26, 0.018);
+      shoulderPivot.add(bicepTendon);
+
+      const elbowPivot = new THREE.Group();
+      elbowPivot.position.set(0, -0.54, 0);
+      shoulderPivot.add(elbowPivot);
+
+      const elbowSpur = new THREE.Mesh(new THREE.ConeGeometry(0.018, 0.095, 6), matBone);
+      elbowSpur.position.set(0, 0, -0.03);
+      elbowSpur.rotation.x = -Math.PI * 0.65;
+      elbowPivot.add(elbowSpur);
+
+      const radiusBone = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.54, 8), matBone);
+      radiusBone.position.set(-0.013, -0.27, 0.008);
+      elbowPivot.add(radiusBone);
+
+      const ulnaBone = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.009, 0.54, 8), matBone);
+      ulnaBone.position.set(0.013, -0.27, -0.008);
+      elbowPivot.add(ulnaBone);
+
+      const forearmWrap = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.CylinderGeometry(0.026, 0.014, 0.36, 14, 10), 0.007, 0.005, 0.007, 22),
+        matCharredFlesh
+      );
+      forearmWrap.position.set(0, -0.19, 0);
+      elbowPivot.add(forearmWrap);
+
+      const forearmTendon = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.004, 0.46, 6), matNecroticSinew);
+      forearmTendon.position.set(0, -0.24, 0.016);
+      elbowPivot.add(forearmTendon);
+
+      const handGroup = new THREE.Group();
+      handGroup.position.set(0, -0.55, 0);
+      elbowPivot.add(handGroup);
+
+      const palmMesh = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.BoxGeometry(0.115, 0.135, 0.034, 4, 4, 2), 0.004, 0.004, 0.003, 24),
+        matCharredFlesh
+      );
+      palmMesh.position.set(0, -0.068, 0);
+      handGroup.add(palmMesh);
+
+      const fingerMat = side === 1 ? matGleamingBone : matBone;
+
+      const fingerSpecs = [
+        { x: -0.042, len: 0.135 },
+        { x: -0.014, len: 0.152 },
+        { x:  0.015, len: 0.142 },
+        { x:  0.043, len: 0.115 }
+      ];
+
+      fingerSpecs.forEach(spec => {
+        const mcpPivot = new THREE.Group();
+        mcpPivot.position.set(spec.x, -0.135, 0);
+        handGroup.add(mcpPivot);
+
+        const knuckle = new THREE.Mesh(new THREE.SphereGeometry(0.013, 8, 8), fingerMat);
+        mcpPivot.add(knuckle);
+
+        const p1Len = spec.len * 0.44;
+        const p1 = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.0085, p1Len, 7), fingerMat);
+        p1.position.set(0, -p1Len * 0.5, 0);
+        mcpPivot.add(p1);
+
+        const pipPivot = new THREE.Group();
+        pipPivot.position.set(0, -p1Len, 0);
+        mcpPivot.add(pipPivot);
+
+        const p2Len = spec.len * 0.32;
+        const p2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0085, 0.007, p2Len, 7), fingerMat);
+        p2.position.set(0, -p2Len * 0.5, 0);
+        pipPivot.add(p2);
+
+        const dipPivot = new THREE.Group();
+        dipPivot.position.set(0, -p2Len, 0);
+        pipPivot.add(dipPivot);
+
+        const p3Len = spec.len * 0.28;
+        const p3 = new THREE.Mesh(new THREE.ConeGeometry(0.007, p3Len, 6), fingerMat);
+        p3.position.set(0, -p3Len * 0.5, 0);
+        p3.rotation.x = Math.PI;
+        dipPivot.add(p3);
+
+        if (side === 1) {
+          countdownFingers.push({ mcpPivot, pipPivot, dipPivot, curlProgress: 0 });
+        }
+      });
+
+      const thumbSide = side === 1 ? -1 : 1;
+      const thumbMeta = new THREE.Mesh(new THREE.CylinderGeometry(0.012, 0.015, 0.072, 8), fingerMat);
+      thumbMeta.position.set(thumbSide * 0.068, -0.075, 0.012);
+      thumbMeta.rotation.z = thumbSide * -0.58;
+      handGroup.add(thumbMeta);
+
+      const thumbMcp = new THREE.Group();
+      thumbMcp.position.set(thumbSide * 0.088, -0.098, 0.018);
+      thumbMcp.rotation.z = thumbSide * 0.78;
+      handGroup.add(thumbMcp);
+
+      const tKnuckle = new THREE.Mesh(new THREE.SphereGeometry(0.014, 8, 8), fingerMat);
+      thumbMcp.add(tKnuckle);
+
+      const tp1 = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.0095, 0.056, 7), fingerMat);
+      tp1.position.set(0, -0.028, 0);
+      thumbMcp.add(tp1);
+
+      const thumbPip = new THREE.Group();
+      thumbPip.position.set(0, -0.056, 0);
+      thumbMcp.add(thumbPip);
+
+      const tp2 = new THREE.Mesh(new THREE.CylinderGeometry(0.0095, 0.008, 0.044, 7), fingerMat);
+      tp2.position.set(0, -0.022, 0);
+      thumbPip.add(tp2);
+
+      const thumbDip = new THREE.Group();
+      thumbDip.position.set(0, -0.044, 0);
+      thumbPip.add(thumbDip);
+
+      const tp3 = new THREE.Mesh(new THREE.ConeGeometry(0.008, 0.036, 6), fingerMat);
+      tp3.position.set(0, -0.018, 0);
+      tp3.rotation.x = Math.PI;
+      thumbDip.add(tp3);
+
+      if (side === 1) {
+        countdownFingers.push({ mcpPivot: thumbMcp, pipPivot: thumbPip, dipPivot: thumbDip, curlProgress: 0 });
+      }
+
+      return { shoulderPivot, elbowPivot, handGroup };
+    }
+
+    const leftArm = buildArm(-1);
+    const rightArm = buildArm(1);
+
+    const handGleamLight = new THREE.PointLight(0xfff5e0, 0.0, 2.4);
+    handGleamLight.position.set(-0.04, -0.14, 0.28);
+    rightArm.handGroup.add(handGleamLight);
+
+    // =========================================================================
+    // FIBROUS MUSCLE & BONE LEGS (TORN MUSCLE, TENDONS & DUAL SHIN BONES)
+    // =========================================================================
+    function buildLeg(side) {
+      const hipPivot = new THREE.Group();
+      hipPivot.position.set(side * 0.13, -0.06, 0);
+      pelvisGroup.add(hipPivot);
+
+      const thighFlesh = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.CylinderGeometry(0.054, 0.030, 0.62, 18, 14), 0.010, 0.006, 0.010, 20),
+        matCharredFlesh
+      );
+      thighFlesh.position.set(0, -0.31, 0);
+      hipPivot.add(thighFlesh);
+
+      const hamstringFiber = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.SphereGeometry(0.034, 12, 10), 0.006, 0.010, 0.006, 18),
+        matNecroticSinew
+      );
+      hamstringFiber.scale.set(0.85, 4.2, 0.85);
+      hamstringFiber.position.set(side * -0.022, -0.26, -0.016);
+      hipPivot.add(hamstringFiber);
+
+      const femurBone = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.016, 0.64, 8), matBone);
+      femurBone.position.set(side * 0.024, -0.32, 0.016);
+      hipPivot.add(femurBone);
+
+      const quadTendon = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.005, 0.56, 6), matNecroticSinew);
+      quadTendon.position.set(0, -0.30, 0.032);
+      hipPivot.add(quadTendon);
+
+      const kneePivot = new THREE.Group();
+      kneePivot.position.set(0, -0.64, 0);
+      hipPivot.add(kneePivot);
+
+      const kneecap = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.SphereGeometry(0.034, 12, 10), 0.004, 0.004, 0.004, 24),
+        matBone
+      );
+      kneecap.position.set(0, 0, 0.028);
+      kneePivot.add(kneecap);
+
+      const tibiaBone = new THREE.Mesh(new THREE.CylinderGeometry(0.016, 0.012, 0.66, 8), matBone);
+      tibiaBone.position.set(-0.01, -0.33, 0.01);
+      kneePivot.add(tibiaBone);
+
+      const fibulaBone = new THREE.Mesh(new THREE.CylinderGeometry(0.009, 0.007, 0.64, 7), matBone);
+      fibulaBone.position.set(side * 0.022, -0.33, -0.012);
+      kneePivot.add(fibulaBone);
+
+      const shinSinew = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.CylinderGeometry(0.032, 0.014, 0.38, 16, 12), 0.008, 0.005, 0.008, 22),
+        matCharredFlesh
+      );
+      shinSinew.position.set(0, -0.20, -0.008);
+      kneePivot.add(shinSinew);
+
+      const calfMuscle = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.SphereGeometry(0.028, 12, 10), 0.006, 0.008, 0.006, 18),
+        matNecroticSinew
+      );
+      calfMuscle.scale.set(0.85, 3.2, 0.90);
+      calfMuscle.position.set(0, -0.16, -0.022);
+      kneePivot.add(calfMuscle);
+
+      const achillesTendon = new THREE.Mesh(new THREE.CylinderGeometry(0.006, 0.004, 0.58, 6), matNecroticSinew);
+      achillesTendon.position.set(0, -0.32, -0.024);
+      kneePivot.add(achillesTendon);
+
+      const footMesh = new THREE.Mesh(
+        sculptOrganicGeometry(new THREE.BoxGeometry(0.065, 0.035, 0.19, 4, 2, 6), 0.004, 0.003, 0.004, 22),
+        matBone
+      );
+      footMesh.position.set(0, -0.66, 0.055);
+      kneePivot.add(footMesh);
+
+      return { hipPivot, kneePivot };
+    }
+
+    const leftLeg = buildLeg(-1);
+    const rightLeg = buildLeg(1);
+
+    // =========================================================================
+    // BOSS X-RAY HITBOX VISUALIZERS
+    // =========================================================================
+    const hitboxGroup = new THREE.Group();
+    hitboxGroup.visible = false;
+    rootGroup.add(hitboxGroup);
+
+    const torsoHitbox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.56, 1.15, 0.44),
+      new THREE.MeshBasicMaterial({ color: 0x38bdf8, wireframe: true })
+    );
+    torsoHitbox.position.set(0, 1.72, 0);
+    hitboxGroup.add(torsoHitbox);
+
+    const mawCritHitbox = new THREE.Mesh(
+      new THREE.SphereGeometry(0.24, 14, 12),
+      new THREE.MeshBasicMaterial({ color: 0xef4444, wireframe: true })
+    );
+    mawCritHitbox.position.set(0, 0.04, 0.14);
+    headGroup.add(mawCritHitbox);
+    mawCritHitbox.visible = false;
+
+    const handStaggerHitbox = new THREE.Mesh(
+      new THREE.BoxGeometry(0.28, 0.36, 0.26),
+      new THREE.MeshBasicMaterial({ color: 0xfacc15, wireframe: true })
+    );
+    handStaggerHitbox.position.set(-0.02, -0.14, 0);
+    rightArm.handGroup.add(handStaggerHitbox);
+    handStaggerHitbox.visible = false;
+
+    // =========================================================================
+    // 4. GROUNDED ANALOG-HORROR WEB AUDIO ENGINE
+    // =========================================================================
+    let audioCtx = null;
+    let masterGain = null;
+    let audioEnabled = true;
+
+    let pinkNoiseBuffer = null;
+    let brownNoiseBuffer = null;
+
+    let wailNoiseSource = null;
+    let wailBp1 = null;
+    let wailBp2 = null;
+    let wailGain = null;
+
+    let tapeNoiseSource = null;
+    let tapeGain = null;
+
+    function buildNoiseBuffers(ctx) {
+      const length = ctx.sampleRate * 4;
+      pinkNoiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const pink = pinkNoiseBuffer.getChannelData(0);
+      let b0 = 0, b1 = 0, b2 = 0, b3 = 0, b4 = 0, b5 = 0, b6 = 0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        b0 = 0.99886 * b0 + white * 0.0555179;
+        b1 = 0.99332 * b1 + white * 0.0750759;
+        b2 = 0.96900 * b2 + white * 0.1538520;
+        b3 = 0.86650 * b3 + white * 0.3104856;
+        b4 = 0.55000 * b4 + white * 0.5329522;
+        b5 = -0.7616 * b5 - white * 0.0168980;
+        pink[i] = (b0 + b1 + b2 + b3 + b4 + b5 + b6 + white * 0.5362) * 0.05;
+        b6 = white * 0.115926;
+      }
+
+      brownNoiseBuffer = ctx.createBuffer(1, length, ctx.sampleRate);
+      const brown = brownNoiseBuffer.getChannelData(0);
+      let lastOut = 0.0;
+      for (let i = 0; i < length; i++) {
+        const white = Math.random() * 2 - 1;
+        brown[i] = (lastOut + (0.02 * white)) / 1.02;
+        lastOut = brown[i];
+        brown[i] *= 3.2;
+      }
+    }
+
+    function initAudio() {
+      if (audioCtx) {
+        if (audioCtx.state === 'suspended') audioCtx.resume();
+        return;
+      }
+      const AudioContextClass = window.AudioContext || window.webkitAudioContext;
+      audioCtx = new AudioContextClass();
+      buildNoiseBuffers(audioCtx);
+
+      masterGain = audioCtx.createGain();
+      masterGain.gain.value = audioEnabled ? 0.82 : 0.0;
+      masterGain.connect(audioCtx.destination);
+
+      tapeNoiseSource = audioCtx.createBufferSource();
+      tapeNoiseSource.buffer = pinkNoiseBuffer;
+      tapeNoiseSource.loop = true;
+
+      const tapeHp = audioCtx.createBiquadFilter();
+      tapeHp.type = 'highpass';
+      tapeHp.frequency.value = 2600;
+
+      tapeGain = audioCtx.createGain();
+      tapeGain.gain.value = 0.025;
+
+      tapeNoiseSource.connect(tapeHp);
+      tapeHp.connect(tapeGain);
+      tapeGain.connect(masterGain);
+      tapeNoiseSource.start();
+
+      wailNoiseSource = audioCtx.createBufferSource();
+      wailNoiseSource.buffer = pinkNoiseBuffer;
+      wailNoiseSource.loop = true;
+
+      wailBp1 = audioCtx.createBiquadFilter();
+      wailBp1.type = 'bandpass';
+      wailBp1.frequency.value = 420;
+      wailBp1.Q.value = 14.0;
+
+      wailBp2 = audioCtx.createBiquadFilter();
+      wailBp2.type = 'bandpass';
+      wailBp2.frequency.value = 1120;
+      wailBp2.Q.value = 18.0;
+
+      wailGain = audioCtx.createGain();
+      wailGain.gain.value = 0.0;
+
+      wailNoiseSource.connect(wailBp1);
+      wailNoiseSource.connect(wailBp2);
+      wailBp1.connect(wailGain);
+      wailBp2.connect(wailGain);
+      wailGain.connect(masterGain);
+      wailNoiseSource.start();
+    }
+
+    function playWetThroatBurst(intensity = 0.5, isSob = false) {
+      if (!audioEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const dur = isSob ? 3.4 : 3.6;
+
+      const bufSize = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const data = buf.getChannelData(0);
+
+      let brownState = 0;
+      let gurgleEnv = 0;
+      for (let i = 0; i < bufSize; i++) {
+        const t = i / audioCtx.sampleRate;
+        const white = Math.random() * 2 - 1;
+        brownState = (brownState + 0.035 * white) / 1.035;
+
+        let breathShape = 0;
+        if (t < 1.5) {
+          breathShape = Math.sin((t / 1.5) * Math.PI);
+        } else if (t >= 1.8) {
+          const exT = (t - 1.8) / (dur - 1.8);
+          breathShape = Math.sin(Math.min(1, exT) * Math.PI) * 1.15;
+        }
+
+        if (Math.random() > 0.9965 && breathShape > 0.25) {
+          gurgleEnv = 0.85 + Math.random() * 0.6;
+        }
+        gurgleEnv *= 0.994;
+
+        const rattle = white * gurgleEnv * 0.45;
+        data[i] = (brownState * 3.8 + rattle) * breathShape;
+      }
+
+      const src = audioCtx.createBufferSource();
+      src.buffer = buf;
+
+      const chestFilter = audioCtx.createBiquadFilter();
+      chestFilter.type = 'bandpass';
+      chestFilter.frequency.setValueAtTime(isSob ? 145 : 130, now);
+      if (isSob) {
+        chestFilter.frequency.exponentialRampToValueAtTime(98, now + dur);
+      } else {
+        chestFilter.frequency.linearRampToValueAtTime(165, now + 1.4);
+        chestFilter.frequency.linearRampToValueAtTime(112, now + dur);
+      }
+      chestFilter.Q.value = 3.5;
+
+      const throatFilter = audioCtx.createBiquadFilter();
+      throatFilter.type = 'bandpass';
+      throatFilter.frequency.setValueAtTime(320, now);
+      throatFilter.frequency.linearRampToValueAtTime(260, now + dur);
+      throatFilter.Q.value = 3.5;
+
+      const env = audioCtx.createGain();
+      env.gain.setValueAtTime(0.001, now);
+      env.gain.linearRampToValueAtTime(0.95 * intensity, now + 0.35);
+      env.gain.setValueAtTime(0.85 * intensity, now + dur - 0.45);
+      env.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      src.connect(chestFilter);
+      src.connect(throatFilter);
+      chestFilter.connect(env);
+      throatFilter.connect(env);
+      env.connect(masterGain);
+
+      src.start(now);
+      src.stop(now + dur + 0.05);
+    }
+
+    function playIgnitionKillSound() {
+      if (!audioEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+
+      const clickBuf = audioCtx.createBuffer(1, Math.floor(audioCtx.sampleRate * 0.04), audioCtx.sampleRate);
+      const cd = clickBuf.getChannelData(0);
+      for (let i = 0; i < cd.length; i++) cd[i] = (Math.random() * 2 - 1) * Math.exp(-i / 180);
+
+      const clickSrc = audioCtx.createBufferSource();
+      clickSrc.buffer = clickBuf;
+      const clickBp = audioCtx.createBiquadFilter();
+      clickBp.type = 'bandpass';
+      clickBp.frequency.value = 1800;
+      clickBp.Q.value = 3.0;
+      const clickG = audioCtx.createGain();
+      clickG.gain.value = 0.9;
+      clickSrc.connect(clickBp);
+      clickBp.connect(clickG);
+      clickG.connect(masterGain);
+      clickSrc.start(now);
+
+      const sub = audioCtx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(75, now + 0.02);
+      sub.frequency.exponentialRampToValueAtTime(24, now + 0.85);
+      const subG = audioCtx.createGain();
+      subG.gain.setValueAtTime(0.55, now + 0.02);
+      subG.gain.exponentialRampToValueAtTime(0.001, now + 0.9);
+      sub.connect(subG);
+      subG.connect(masterGain);
+      sub.start(now + 0.02);
+      sub.stop(now + 0.92);
+    }
+
+    function playFingerSnapSound(fingersLeft) {
+      if (!audioEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+
+      const bufSize = Math.floor(audioCtx.sampleRate * 0.14);
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) {
+        d[i] = (Math.random() * 2 - 1) * Math.exp(-i / (audioCtx.sampleRate * 0.018));
+      }
+      const noise = audioCtx.createBufferSource();
+      noise.buffer = buf;
+
+      const bp = audioCtx.createBiquadFilter();
+      bp.type = 'bandpass';
+      bp.frequency.value = 1750;
+      bp.Q.value = 3.2;
+
+      const crackGain = audioCtx.createGain();
+      crackGain.gain.setValueAtTime(0.95, now);
+      crackGain.gain.exponentialRampToValueAtTime(0.001, now + 0.14);
+
+      noise.connect(bp);
+      bp.connect(crackGain);
+      crackGain.connect(masterGain);
+      noise.start(now);
+
+      const sub = audioCtx.createOscillator();
+      sub.type = 'sine';
+      const startFreq = 62 - (5 - fingersLeft) * 4.5;
+      sub.frequency.setValueAtTime(startFreq, now);
+      sub.frequency.exponentialRampToValueAtTime(24, now + 0.48);
+
+      const subGain = audioCtx.createGain();
+      subGain.gain.setValueAtTime(0.68, now);
+      subGain.gain.exponentialRampToValueAtTime(0.001, now + 0.5);
+
+      sub.connect(subGain);
+      subGain.connect(masterGain);
+      sub.start(now);
+      sub.stop(now + 0.52);
+    }
+
+    function playFootfallThud(speedNorm) {
+      if (!audioEnabled || !audioCtx) return;
+      const now = audioCtx.currentTime;
+
+      const osc = audioCtx.createOscillator();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(52 + speedNorm * 18, now);
+      osc.frequency.exponentialRampToValueAtTime(22, now + 0.16);
+
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(0.28 + speedNorm * 0.36, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.18);
+
+      osc.connect(g);
+      g.connect(masterGain);
+      osc.start(now);
+      osc.stop(now + 0.19);
+    }
+
+    function playJumpscareStinger() {
+      if (!audioEnabled) return;
+      initAudio();
+      const now = audioCtx.currentTime;
+      const dur = 1.95;
+
+      const sub = audioCtx.createOscillator();
+      sub.type = 'sine';
+      sub.frequency.setValueAtTime(62, now);
+      sub.frequency.exponentialRampToValueAtTime(18, now + dur);
+      const subG = audioCtx.createGain();
+      subG.gain.setValueAtTime(1.0, now);
+      subG.gain.exponentialRampToValueAtTime(0.001, now + dur);
+      sub.connect(subG);
+      subG.connect(masterGain);
+      sub.start(now);
+      sub.stop(now + dur);
+
+      [184, 197, 262, 523].forEach(freq => {
+        const osc = audioCtx.createOscillator();
+        osc.type = 'sawtooth';
+        osc.frequency.setValueAtTime(freq, now);
+        osc.frequency.linearRampToValueAtTime(freq * 1.18, now + 0.25);
+        osc.frequency.exponentialRampToValueAtTime(freq * 0.65, now + dur);
+
+        const og = audioCtx.createGain();
+        og.gain.setValueAtTime(0.28, now);
+        og.gain.exponentialRampToValueAtTime(0.001, now + dur);
+        osc.connect(og);
+        og.connect(masterGain);
+        osc.start(now);
+        osc.stop(now + dur);
+      });
+
+      const bufSize = Math.floor(audioCtx.sampleRate * dur);
+      const buf = audioCtx.createBuffer(1, bufSize, audioCtx.sampleRate);
+      const d = buf.getChannelData(0);
+      for (let i = 0; i < bufSize; i++) d[i] = Math.random() * 2 - 1;
+
+      const shriekSrc = audioCtx.createBufferSource();
+      shriekSrc.buffer = buf;
+
+      const shriekBp = audioCtx.createBiquadFilter();
+      shriekBp.type = 'bandpass';
+      shriekBp.frequency.setValueAtTime(1350, now);
+      shriekBp.frequency.exponentialRampToValueAtTime(2650, now + 0.22);
+      shriekBp.frequency.exponentialRampToValueAtTime(920, now + dur);
+      shriekBp.Q.value = 14.0;
+
+      const shriekGain = audioCtx.createGain();
+      shriekGain.gain.setValueAtTime(1.0, now);
+      shriekGain.gain.exponentialRampToValueAtTime(0.001, now + dur);
+
+      shriekSrc.connect(shriekBp);
+      shriekBp.connect(shriekGain);
+      shriekGain.connect(masterGain);
+      shriekSrc.start(now);
+    }
+
+    // =========================================================================
+    // 5. TOP-RIGHT UI CONTROLS (SCREENSHOT, FACE CAM, AUDIO, BEAMS, X-RAY)
+    // =========================================================================
+    let faceInspectMode = false;
+    let headlightsOn = true;
+    let xrayOn = false;
+
+    const btnScreenshot = document.getElementById('btn-screenshot');
+    const screenshotFlash = document.getElementById('screenshot-flash');
+    btnScreenshot.addEventListener('click', () => {
+      renderer.render(scene, camera);
+      const dataUrl = renderer.domElement.toDataURL('image/png');
+      const a = document.createElement('a');
+      a.href = dataUrl;
+      a.download = `site140_wraith_p${currentPhase}_${Date.now()}.png`;
+      a.click();
+
+      screenshotFlash.style.opacity = '0.65';
+      setTimeout(() => { screenshotFlash.style.opacity = '0'; }, 140);
+    });
+
+    const btnFaceCam = document.getElementById('btn-face-cam');
+    btnFaceCam.addEventListener('click', () => {
+      faceInspectMode = !faceInspectMode;
+      btnFaceCam.classList.toggle('active', faceInspectMode);
+      if (faceInspectMode) {
+        camera.position.set(0.0, 2.38, 0.85);
+        controls.target.set(0, 2.34, 0.08);
+      } else {
+        camera.position.set(0.45, 1.95, 4.25);
+        controls.target.set(0, 1.62, 0);
+      }
+      controls.update();
+    });
+
+    const btnAudio = document.getElementById('btn-audio');
+    const audioDot = document.getElementById('audio-dot');
+    const audioLabel = document.getElementById('audio-label');
+    btnAudio.addEventListener('click', () => {
+      audioEnabled = !audioEnabled;
+      if (audioEnabled) {
+        initAudio();
+        if (masterGain) masterGain.gain.value = 0.82;
+        btnAudio.classList.add('active');
+        audioDot.className = 'w-2 h-2 rounded-full bg-emerald-400';
+        audioLabel.textContent = 'AUDIO: ON';
+      } else {
+        if (masterGain) masterGain.gain.value = 0.0;
+        btnAudio.classList.remove('active');
+        audioDot.className = 'w-2 h-2 rounded-full bg-zinc-500';
+        audioLabel.textContent = 'AUDIO: OFF';
+      }
+    });
+
+    const btnHeadlights = document.getElementById('btn-headlights');
+    btnHeadlights.addEventListener('click', () => {
+      headlightsOn = !headlightsOn;
+      headlightGroup.visible = headlightsOn;
+      btnHeadlights.classList.toggle('active', headlightsOn);
+      btnHeadlights.textContent = headlightsOn ? 'CAR BEAMS: ON' : 'CAR BEAMS: OFF';
+    });
+
+    const btnXray = document.getElementById('btn-xray');
+    btnXray.addEventListener('click', () => {
+      xrayOn = !xrayOn;
+      hitboxGroup.visible = xrayOn;
+      mawCritHitbox.visible = xrayOn;
+      handStaggerHitbox.visible = xrayOn;
+      btnXray.classList.toggle('active', xrayOn);
+    });
+
+    // =========================================================================
+    // 6. STATE MACHINE & PREDATORY CHASE KINEMATICS
+    // =========================================================================
+    let currentPhase = 1;
+    let phaseTime = 0;
+    let isChasing = false;
+    let isJumpscareActive = false;
+    let jumpscareTimer = 0;
+    let chaseElapsed = 0;
+    let speedKmh = 0;
+    let fingersRemaining = 5;
+    let countdownTimer = 0;
+    let bossHp = 2500;
+    let stridePhase = 0;
+    let lastFootstepSign = 0;
+    let cameraShake = 0;
+    let nextPassiveBreathTimer = 2.0;
+
+    let grinAmount = 0;
+    let jawPlunge = 0;
+    let pupilRollUp = 0;
+    let armRaiseProgress = 0;
+
+    const hudPhase = document.getElementById('hud-phase');
+    const hudSpeed = document.getElementById('hud-speed');
+    const hudFingers = document.getElementById('hud-fingers');
+    const hudHp = document.getElementById('hud-hp');
+    const hudDirective = document.getElementById('hud-directive');
+    const statusBadge = document.getElementById('status-badge');
+    const countdownFlash = document.getElementById('countdown-flash');
+
+    function setPhase(phase) {
+      currentPhase = phase;
+      phaseTime = 0;
+      isChasing = false;
+      isJumpscareActive = false;
+      jumpscareTimer = 0;
+      chaseElapsed = 0;
+      speedKmh = 0;
+      fingersRemaining = 5;
+      countdownTimer = 0;
+      stridePhase = 0;
+      lastFootstepSign = 0;
+      faceInspectMode = false;
+      btnFaceCam.classList.remove('active');
+
+      countdownFingers.forEach(f => { f.curlProgress = 0; });
+
+      document.querySelectorAll('.phase-btn').forEach(btn => {
+        btn.classList.toggle('active', Number(btn.dataset.phase) === phase);
+      });
+
+      if (wailGain && audioCtx) {
+        wailGain.gain.setTargetAtTime(0.0, audioCtx.currentTime, 0.08);
+      }
+
+      camera.position.set(0.45, 1.95, 4.25);
+      controls.target.set(0, 1.62, 0);
+      controls.update();
+
+      if (phase === 1) {
+        statusBadge.textContent = 'PASSIVE';
+        statusBadge.className = 'mono text-[10px] px-2 py-0.5 rounded bg-zinc-800 border border-white/10 text-zinc-300';
+        hudPhase.textContent = 'PHASE 1: WEEPING';
+        hudSpeed.textContent = '1.8 km/h';
+        hudFingers.textContent = '5 / 5 [STANDBY]';
+        hudHp.textContent = '2500 / 2500 [SHIELD]';
+        hudDirective.textContent = 'Frail weeping roam in Site 140 perimeter. Sparse wet breaths separated by long silences.';
+        nextPassiveBreathTimer = 1.5;
+      } else if (phase === 2) {
+        statusBadge.textContent = 'STALKING';
+        statusBadge.className = 'mono text-[10px] px-2 py-0.5 rounded bg-amber-950 border border-amber-500/40 text-amber-300';
+        hudPhase.textContent = 'PHASE 2: ROADSIDE';
+        hudSpeed.textContent = '0.0 km/h';
+        hudFingers.textContent = '5 / 5 [STANDBY]';
+        hudHp.textContent = '2500 / 2500 [SHIELD]';
+        hudDirective.textContent = 'Motionless by road shoulder. Hollow black sockets + glowing white pinholes locked on player.';
+        playWetThroatBurst(0.65, false);
+      } else if (phase === 3) {
+        statusBadge.textContent = 'AGITATED';
+        statusBadge.className = 'mono text-[10px] px-2 py-0.5 rounded bg-orange-950 border border-orange-500/50 text-orange-300';
+        hudPhase.textContent = 'PHASE 3: RICTUS GRIN';
+        hudSpeed.textContent = '0.0 km/h';
+        hudFingers.textContent = '5 / 5 [STANDBY]';
+        hudHp.textContent = '2500 / 2500 [SHIELD]';
+        hudDirective.textContent = 'Closer stance. Wide U-shaped Cheshire grin, neck twitches, excited guttural throat rattle.';
+        playWetThroatBurst(0.95, false);
+      } else if (phase === 4) {
+        statusBadge.textContent = 'COUNTDOWN';
+        statusBadge.className = 'mono text-[10px] px-2 py-0.5 rounded bg-red-950 border border-red-500 text-red-400 animate-pulse';
+        hudPhase.textContent = 'PHASE 4: COUNTDOWN';
+        hudSpeed.textContent = '0.0 km/h';
+        hudFingers.textContent = '5 / 5 [2.0s DROP]';
+        hudHp.textContent = `${bossHp} / 2500 HP`;
+        hudDirective.textContent = 'IGNITION KILLED! Pupils rolled into void — right hand raised: 2.0s per finger drop. Flee!';
+        playIgnitionKillSound();
+      }
+    }
+
+    document.querySelectorAll('.phase-btn').forEach(btn => {
+      btn.addEventListener('click', () => {
+        initAudio();
+        setPhase(Number(btn.dataset.phase));
+      });
+    });
+
+    document.getElementById('btn-shoot-maw').addEventListener('click', () => {
+      initAudio();
+      if (currentPhase !== 4) setPhase(4);
+      bossHp = Math.max(0, bossHp - 450);
+      hudHp.textContent = bossHp > 0 ? `${bossHp} / 2500 HP` : 'NEUTRALIZED (0 HP)';
+      if (isChasing && speedKmh > 60) {
+        speedKmh = Math.max(20.0, speedKmh * 0.45);
+        chaseElapsed = Math.pow((speedKmh - 20) / 300, 1 / 3.4) * 28;
+      }
+      playWetThroatBurst(1.0, true);
+      if (bossHp === 0) {
+        hudDirective.textContent = 'BOSS NEUTRALIZED! Throat core shattered — dissolving into Site 140 ash.';
+        statusBadge.textContent = 'DEFEATED';
+      }
+    });
+
+    const jumpscareOverlay = document.getElementById('jumpscare-overlay');
+    document.getElementById('btn-jumpscare').addEventListener('click', () => {
+      initAudio();
+      isJumpscareActive = true;
+      jumpscareTimer = 0;
+      jumpscareOverlay.classList.add('active');
+      playJumpscareStinger();
+    });
+
+    document.getElementById('btn-dismiss-scare').addEventListener('click', () => {
+      isJumpscareActive = false;
+      jumpscareOverlay.classList.remove('active');
+      setPhase(1);
+    });
+
+    // =========================================================================
+    // 7. MAIN ANIMATION & KINEMATICS LOOP
+    // =========================================================================
+    const clock = new THREE.Clock();
+    const headWorldPos = new THREE.Vector3();
+    const camLocalInHead = new THREE.Vector3();
+
+    function animate() {
+      requestAnimationFrame(animate);
+      const dt = Math.min(clock.getDelta(), 0.05);
+      phaseTime += dt;
+
+      if (isJumpscareActive) {
+        jumpscareTimer += dt;
+        jawPlunge = 1.0;
+        pupilRollUp = 1.0;
+        grinAmount = 1.0;
+
+        lowerJawGroup.position.y = 0.046 - 0.165;
+        lowerJawGroup.rotation.x = 0.38;
+        mouthGullet.scale.set(1.18, 2.2, 1.0);
+        mouthGullet.position.y = 0.044 - 0.085;
+
+        const lunge = Math.min(1.0, jumpscareTimer * 6.5);
+        const shakeX = (Math.random() - 0.5) * 0.09;
+        const shakeY = (Math.random() - 0.5) * 0.09;
+        camera.position.set(shakeX, 2.30 + shakeY, 1.85 - lunge * 1.32);
+        controls.target.set(shakeX * 0.5, 2.26 + shakeY * 0.5, 0.08);
+        headGroup.rotation.set(0.08, Math.sin(jumpscareTimer * 52) * 0.16, Math.cos(jumpscareTimer * 44) * 0.18);
+
+        controls.update();
+        renderer.render(scene, camera);
+        return;
+      }
+
+      const pulse = 1.0 + Math.sin(phaseTime * (currentPhase === 4 ? 11 : 4)) * 0.08;
+      heartOrgan.scale.set(0.95 * pulse, 1.34 * pulse, 0.88 * pulse);
+
+      let targetGrin = 0;
+      let targetJawPlunge = 0;
+      let targetPupilRoll = 0;
+      let targetArmRaise = 0;
+
+      if (currentPhase === 1) {
+        nextPassiveBreathTimer -= dt;
+        if (nextPassiveBreathTimer <= 0) {
+          playWetThroatBurst(0.55, true);
+          nextPassiveBreathTimer = 6.5 + Math.random() * 4.5;
+        }
+        targetGrin = 0.04;
+        targetJawPlunge = 0.02 + Math.max(0, Math.sin(phaseTime * 1.9)) * 0.025;
+      } else if (currentPhase === 2) {
+        if (Math.floor(phaseTime * 0.24) !== Math.floor((phaseTime - dt) * 0.24)) {
+          playWetThroatBurst(0.70, false);
+        }
+        targetGrin = 0.14;
+        targetJawPlunge = 0.02 + Math.max(0, Math.sin(phaseTime * 1.6)) * 0.05;
+      } else if (currentPhase === 3) {
+        if (Math.floor(phaseTime * 0.27) !== Math.floor((phaseTime - dt) * 0.27)) {
+          playWetThroatBurst(0.95, false);
+        }
+        targetGrin = 1.0;
+        targetJawPlunge = 0.09;
+      } else if (currentPhase === 4) {
+        targetPupilRoll = 1.0;
+        if (!isChasing) {
+          targetGrin = 1.0;
+          targetJawPlunge = 0.22;
+          targetArmRaise = 1.0;
+
+          countdownTimer += dt;
+          if (countdownTimer >= 2.0 && fingersRemaining > 0) {
+            countdownTimer -= 2.0;
+            fingersRemaining--;
+            playFingerSnapSound(fingersRemaining);
+
+            countdownFlash.style.opacity = '1';
+            setTimeout(() => { countdownFlash.style.opacity = '0'; }, 180);
+
+            if (fingersRemaining > 0) {
+              hudFingers.textContent = `${fingersRemaining} / 5 [DROPPING]`;
+            } else {
+              isChasing = true;
+              chaseElapsed = 0;
+              speedKmh = 20.0;
+              statusBadge.textContent = 'PURSUIT';
+              hudPhase.textContent = 'PHASE 4: PURSUIT';
+              hudFingers.textContent = '0 / 5 [HUNTING]';
+              hudDirective.textContent = 'JAW UNHINGED! Accelerating from 20 to 320 km/h — shoot open maw core to stagger!';
+            }
+          }
+
+          for (let i = 0; i < 5; i++) {
+            const targetCurl = i < (5 - fingersRemaining) ? 1.0 : 0.0;
+            countdownFingers[i].curlProgress += (targetCurl - countdownFingers[i].curlProgress) * Math.min(1, dt * 14);
+          }
+        } else {
+          targetGrin = 0.85;
+          targetJawPlunge = 1.0;
+          targetArmRaise = 0.0;
+          countdownFingers.forEach(f => { f.curlProgress += (0.45 - f.curlProgress) * dt * 8; });
+
+          chaseElapsed += dt;
+          const progress = Math.min(1.0, chaseElapsed / 28.0);
+          speedKmh = Math.min(320.0, 20.0 + 300.0 * Math.pow(progress, 3.4));
+          hudSpeed.textContent = `${speedKmh.toFixed(1)} km/h`;
+
+          if (wailGain && wailBp1 && wailBp2 && audioCtx) {
+            const speedNorm = speedKmh / 320.0;
+            const strideSwell = 0.55 + 0.45 * Math.sin(stridePhase);
+            const f1 = 360 + speedNorm * 320 + Math.sin(stridePhase * 0.5) * 95;
+            const f2 = 980 + speedNorm * 820 + Math.cos(stridePhase * 0.5) * 160;
+            wailBp1.frequency.setTargetAtTime(f1, audioCtx.currentTime, 0.04);
+            wailBp2.frequency.setTargetAtTime(f2, audioCtx.currentTime, 0.04);
+            wailGain.gain.setTargetAtTime((0.35 + speedNorm * 0.55) * strideSwell, audioCtx.currentTime, 0.05);
+          }
+        }
+      }
+
+      const lerpRate = Math.min(1, dt * 10);
+      grinAmount += (targetGrin - grinAmount) * lerpRate;
+      jawPlunge += (targetJawPlunge - jawPlunge) * lerpRate;
+      pupilRollUp += (targetPupilRoll - pupilRollUp) * lerpRate;
+      armRaiseProgress += (targetArmRaise - armRaiseProgress) * Math.min(1, dt * 7);
+
+      let targetLeftPupilX = 0;
+      let targetLeftPupilY = 0;
+      let targetRightPupilX = 0;
+      let targetRightPupilY = 0;
+
+      if (currentPhase === 1) {
+        targetLeftPupilX = Math.sin(phaseTime * 0.85) * 0.008;
+        targetLeftPupilY = -0.008 + Math.cos(phaseTime * 0.65) * 0.004;
+        targetRightPupilX = Math.sin(phaseTime * 0.85) * 0.006;
+        targetRightPupilY = -0.006 + Math.cos(phaseTime * 0.65) * 0.003;
+      } else if (currentPhase === 2 || currentPhase === 3) {
+        headGroup.updateWorldMatrix(true, false);
+        headGroup.getWorldPosition(headWorldPos);
+        camLocalInHead.copy(camera.position);
+        headGroup.worldToLocal(camLocalInHead);
+
+        const dirX = camLocalInHead.x;
+        const dirY = camLocalInHead.y - 0.16;
+        const dirZ = Math.max(0.15, camLocalInHead.z);
+        const yawAngle = Math.atan2(dirX, dirZ);
+        const pitchAngle = Math.atan2(dirY, Math.hypot(dirX, dirZ));
+
+        targetLeftPupilX = THREE.MathUtils.clamp(yawAngle * 0.022, -0.016, 0.016);
+        targetLeftPupilY = THREE.MathUtils.clamp(pitchAngle * 0.022, -0.016, 0.016);
+        targetRightPupilX = THREE.MathUtils.clamp(yawAngle * 0.016, -0.011, 0.011);
+        targetRightPupilY = THREE.MathUtils.clamp(pitchAngle * 0.014, -0.009, 0.009);
+      }
+
+      const eyeLerp = Math.min(1, dt * 12);
+      const trackedLeftX = leftPupil.position.x + (targetLeftPupilX - leftPupil.position.x) * eyeLerp;
+      const trackedLeftY = (leftPupil.position.y - pupilRollUp * 0.032) + (targetLeftPupilY - (leftPupil.position.y - pupilRollUp * 0.032)) * eyeLerp;
+      const trackedRightX = rightPupil.position.x + (targetRightPupilX - rightPupil.position.x) * eyeLerp;
+      const trackedRightY = (rightPupil.position.y - pupilRollUp * 0.022) + (targetRightPupilY - (rightPupil.position.y - pupilRollUp * 0.022)) * eyeLerp;
+
+      leftPupil.position.x = trackedLeftX * (1 - pupilRollUp);
+      leftPupil.position.y = trackedLeftY * (1 - pupilRollUp) + pupilRollUp * 0.032;
+      leftPupil.position.z = 0.0225 - pupilRollUp * 0.014;
+
+      rightPupil.position.x = trackedRightX * (1 - pupilRollUp);
+      rightPupil.position.y = trackedRightY * (1 - pupilRollUp) + pupilRollUp * 0.022;
+      rightPupil.position.z = 0.0165 - pupilRollUp * 0.011;
+
+      upperLipGroup.scale.set(
+        0.94 + grinAmount * 0.22,
+        0.52 + grinAmount * 0.78,
+        1.0
+      );
+      upperLipGroup.position.y = 0.088 + grinAmount * 0.011;
+
+      const verticalDrop = jawPlunge * 0.155;
+      lowerJawGroup.position.y = 0.046 - verticalDrop;
+      lowerJawGroup.position.z = 0.082 - jawPlunge * 0.016;
+      lowerJawGroup.rotation.x = jawPlunge * 0.34;
+      lowerJawGroup.scale.set(1.0 + grinAmount * 0.12, 1.0 + jawPlunge * 0.18, 1.0);
+
+      mouthGullet.scale.set(1.0 + grinAmount * 0.14, 0.50 + jawPlunge * 1.55, 1.0);
+      mouthGullet.position.y = 0.044 - verticalDrop * 0.52;
+
+      const tendonLen = 0.048 + verticalDrop * 1.08;
+      leftTendonMesh.scale.set(1, tendonLen / 0.14, 1);
+      leftTendonMesh.position.y = 0.082 - verticalDrop * 0.48;
+      rightTendonMesh.scale.set(1, tendonLen / 0.14, 1);
+      rightTendonMesh.position.y = 0.082 - verticalDrop * 0.48;
+
+      countdownFingers.forEach((f, idx) => {
+        const c = f.curlProgress;
+        if (idx === 4) {
+          f.mcpPivot.rotation.x = c * 1.15;
+          f.mcpPivot.rotation.z = -0.78 + c * 1.25;
+          f.pipPivot.rotation.x = c * 1.10;
+          f.dipPivot.rotation.x = c * 0.90;
+        } else {
+          f.mcpPivot.rotation.x = c * 1.42;
+          f.pipPivot.rotation.x = c * 1.50;
+          f.dipPivot.rotation.x = c * 1.15;
+        }
+      });
+
+      let groundScrollSpeed = 0;
+      cameraShake = 0;
+
+      if (isChasing) {
+        const speedNorm = Math.min(1.0, (speedKmh - 20.0) / 300.0);
+        const strideHz = 1.45 + speedNorm * 1.90;
+        stridePhase += dt * strideHz * Math.PI * 2;
+
+        const strideReach = 0.58 + speedNorm * 0.82;
+        const airborneHeight = 0.04 + speedNorm * 0.24;
+        const forwardLean = 0.22 + speedNorm * 0.36;
+        const legLength = 1.32;
+
+        function updateForwardLeg(leg, phase) {
+          const swing = Math.sin(phase) * strideReach;
+          const lift = Math.max(0, Math.cos(phase));
+          leg.hipPivot.rotation.x = -swing - 0.12;
+          leg.kneePivot.rotation.x = 0.14 + lift * (0.72 + speedNorm * 0.48);
+        }
+
+        updateForwardLeg(leftLeg, stridePhase);
+        updateForwardLeg(rightLeg, stridePhase + Math.PI);
+
+        const footSign = Math.sign(Math.cos(stridePhase));
+        if (footSign !== 0 && footSign !== lastFootstepSign) {
+          lastFootstepSign = footSign;
+          playFootfallThud(speedNorm);
+        }
+
+        const angularVel = strideHz * Math.PI * 2;
+        groundScrollSpeed = legLength * strideReach * angularVel * 0.72;
+
+        pelvisGroup.position.set(0, 1.24 + Math.abs(Math.sin(stridePhase)) * airborneHeight, 0.18);
+        spineGroup.rotation.set(forwardLean * 0.45, Math.sin(stridePhase) * 0.12, 0);
+        chestGroup.rotation.set(forwardLean * 0.55, -Math.sin(stridePhase) * 0.14, 0);
+        headGroup.rotation.set(-forwardLean * 0.85, Math.sin(stridePhase * 0.5) * 0.08, (Math.random() - 0.5) * 0.05);
+
+        const armSweep = strideReach * 0.88;
+        leftArm.shoulderPivot.rotation.set(Math.sin(stridePhase) * armSweep - 0.25, 0, 0.18);
+        leftArm.elbowPivot.rotation.set(-0.55 - speedNorm * 0.35, 0, 0);
+        rightArm.shoulderPivot.rotation.set(-Math.sin(stridePhase) * armSweep - 0.25, 0, -0.18);
+        rightArm.elbowPivot.rotation.set(-0.55 - speedNorm * 0.35, 0, 0);
+        rightArm.handGroup.rotation.set(0, 0, 0);
+        handGleamLight.intensity = 0.0;
+
+        cameraShake = 0.012 + speedNorm * 0.048;
+      } else {
+        const hunch = currentPhase === 1 ? 0.32 : (currentPhase === 3 ? 0.14 : 0.06);
+        const sway = Math.sin(phaseTime * (currentPhase === 1 ? 1.4 : 2.1)) * (currentPhase === 1 ? 0.06 : 0.02);
+        const twitch = currentPhase === 3 && Math.sin(phaseTime * 19) > 0.92 ? (Math.random() - 0.5) * 0.16 : 0;
+
+        pelvisGroup.position.set(0, 1.32 + Math.sin(phaseTime * 2.2) * 0.015, 0);
+        spineGroup.rotation.set(hunch * 0.5, sway, sway * 0.5);
+        chestGroup.rotation.set(hunch * 0.5, -sway * 0.6, twitch * 0.4);
+        headGroup.rotation.set(
+          currentPhase === 1 ? 0.28 : -hunch * 0.65,
+          sway * 1.4 + twitch,
+          (currentPhase === 2 ? 0.12 : 0) + twitch
+        );
+
+        if (currentPhase === 1) {
+          const walkPhase = phaseTime * 2.1;
+          leftLeg.hipPivot.rotation.x = -0.12 - Math.sin(walkPhase) * 0.18;
+          leftLeg.kneePivot.rotation.x = 0.24 + Math.max(0, Math.cos(walkPhase)) * 0.28;
+          rightLeg.hipPivot.rotation.x = -0.12 + Math.sin(walkPhase) * 0.18;
+          rightLeg.kneePivot.rotation.x = 0.24 + Math.max(0, -Math.cos(walkPhase)) * 0.28;
+          groundScrollSpeed = 0.38;
+        } else {
+          leftLeg.hipPivot.rotation.set(-0.04, 0, -0.04);
+          leftLeg.kneePivot.rotation.set(0.08, 0, 0);
+          rightLeg.hipPivot.rotation.set(-0.04, 0, 0.04);
+          rightLeg.kneePivot.rotation.set(0.08, 0, 0);
+        }
+
+        leftArm.shoulderPivot.rotation.set(0.08 + sway, 0, 0.11);
+        leftArm.elbowPivot.rotation.set(-0.18, 0, 0);
+
+        const rRaise = armRaiseProgress;
+        rightArm.shoulderPivot.rotation.set(
+          0.08 * (1 - rRaise) - 0.55 * rRaise,
+          0.18 * rRaise,
+          -0.11 * (1 - rRaise) - 0.18 * rRaise
+        );
+        rightArm.elbowPivot.rotation.set(
+          -0.18 * (1 - rRaise) - 2.35 * rRaise,
+          0,
+          0
+        );
+        rightArm.handGroup.rotation.set(
+          -0.18 * rRaise,
+          -0.12 * rRaise,
+          0
+        );
+        handGleamLight.intensity = rRaise * 1.85;
+      }
+
+      if (groundScrollSpeed > 0.01) {
+        roadTex.offset.y -= groundScrollSpeed * dt * 0.18;
+        barrierGroup.children.forEach(obj => {
+          obj.position.z += groundScrollSpeed * dt;
+          if (obj.position.z > 10) obj.position.z -= 30;
+        });
+      }
+
+      const ashAttr = ashGeo.attributes.position;
+      for (let i = 0; i < ashCount; i++) {
+        let y = ashAttr.getY(i) - dt * 0.28;
+        let z = ashAttr.getZ(i) + groundScrollSpeed * dt * 1.1;
+        if (y < 0) y = 6.5;
+        if (z > 11) z = -11;
+        ashAttr.setY(i, y);
+        ashAttr.setZ(i, z);
+      }
+      ashAttr.needsUpdate = true;
+
+      if (cameraShake > 0 && !faceInspectMode) {
+        controls.target.set(
+          (Math.random() - 0.5) * cameraShake,
+          1.62 + (Math.random() - 0.5) * cameraShake,
+          0
+        );
+      }
+
+      controls.update();
+      renderer.render(scene, camera);
+    }
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    setPhase(1);
+    animate();
+  </script>
+</body>
+</html>

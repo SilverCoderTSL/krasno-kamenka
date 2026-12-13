@@ -399,100 +399,6 @@ Object.assign(KK.UIManager.prototype, {
       drawWeb(cw * 0.48, ch * 0.22, scale * 0.20, 9, 2);
     }
     return;
-    const inCockpit = (!game.onFoot && !game.ridingWithPeerId && game.camMode === 3);
-    cv.classList.toggle("hidden", !inCockpit);
-    if (!inCockpit) return;
-
-    if (cv.width !== window.innerWidth || cv.height !== window.innerHeight) {
-      cv.width = window.innerWidth;
-      cv.height = window.innerHeight;
-    }
-    const ctx = cv.getContext("2d");
-    const W = cv.width, H = cv.height;
-    ctx.clearRect(0, 0, W, H);
-
-    // Initialize persistent mud blotches & rain streaks once
-    if (!this._wsMudDrops) {
-      this._wsMudDrops = [];
-      for (let i = 0; i < 42; i++) {
-        this._wsMudDrops.push({
-          x: Math.random(), y: 0.08 + Math.random() * 0.80,
-          r: 12 + Math.random() * 34,
-          rot: Math.random() * Math.PI * 2,
-          inWiperArc: false
-        });
-      }
-      this._wsRainDrops = [];
-      for (let i = 0; i < 75; i++) {
-        this._wsRainDrops.push({ x: Math.random(), y: Math.random(), len: 14 + Math.random() * 24, spd: 0.35 + Math.random() * 0.55 });
-      }
-    }
-
-    const mudAmt = Math.max(0, Math.min(1, game.windshieldMud || 0));
-    const isRain = (game.weather.weather === "rain" || game.weather.weather === "storm");
-    const isSnow = (game.weather.weather === "snow");
-    const wiperAngle = game.vehicleRig && game.vehicleRig.cockpit ? Math.sin(game.vehicleRig.cockpit.wiperPhase) : -1;
-
-    // Subtle tinted windshield perimeter vignette
-    const vg = ctx.createRadialGradient(W * 0.5, H * 0.48, Math.min(W, H) * 0.35, W * 0.5, H * 0.5, Math.max(W, H) * 0.72);
-    vg.addColorStop(0, "rgba(0,0,0,0)");
-    vg.addColorStop(1, "rgba(6, 12, 18, 0.34)");
-    ctx.fillStyle = vg;
-    ctx.fillRect(0, 0, W, H);
-
-    // Draw mud splatters proportional to windshieldMud (cleared in wiper zone when wipers sweep!)
-    if (mudAmt > 0.02) {
-      const count = Math.floor(mudAmt * this._wsMudDrops.length);
-      for (let i = 0; i < count; i++) {
-        const d = this._wsMudDrops[i];
-        const px = d.x * W, py = d.y * H;
-        // Leave edges muddier than the center wiper sweep zone!
-        const distFromBottomCenter = Math.hypot(px - W * 0.5, py - H * 0.95);
-        const inSweep = distFromBottomCenter < H * 0.72 && py > H * 0.20;
-        const alpha = (inSweep ? 0.42 : 0.62) * mudAmt;
-        ctx.save();
-        ctx.translate(px, py);
-        ctx.rotate(d.rot);
-        ctx.fillStyle = `rgba(68, 46, 26, ${alpha.toFixed(2)})`;
-        ctx.beginPath();
-        ctx.ellipse(0, 0, d.r * 1.2, d.r * 0.72, 0, 0, Math.PI * 2);
-        ctx.fill();
-        ctx.restore();
-      }
-    }
-
-    // Draw live rain streaks / snowflakes clinging to windshield glass!
-    if (isRain || isSnow) {
-      const spdBoost = 1.0 + Math.min(2.2, game.vehicle.speedKmh / 50);
-      ctx.strokeStyle = isSnow ? "rgba(235, 248, 255, 0.55)" : "rgba(185, 225, 250, 0.42)";
-      ctx.lineWidth = isSnow ? 3.2 : 1.8;
-      ctx.beginPath();
-      for (let i = 0; i < this._wsRainDrops.length; i++) {
-        const r = this._wsRainDrops[i];
-        r.y += dt * r.spd * (isSnow ? 0.35 : 0.75) * spdBoost;
-        if (r.y > 1.05) { r.y = -0.05; r.x = Math.random(); }
-        const rx = r.x * W, ry = r.y * H;
-        ctx.moveTo(rx, ry);
-        ctx.lineTo(rx + (isSnow ? 2 : 0), ry + (isSnow ? 4 : r.len));
-      }
-      ctx.stroke();
-    }
-
-    // Draw subtle sweeping wiper streak glow when wipers are ON!
-    if (game.wipersOn) {
-      const ang = -Math.PI * 0.5 + wiperAngle * 0.78;
-      const pivotY = H * 0.96;
-      const bladeLen = H * 0.62;
-      ctx.strokeStyle = "rgba(15, 20, 26, 0.75)";
-      ctx.lineWidth = 6;
-      ctx.lineCap = "round";
-      for (const px of [W * 0.34, W * 0.66]) {
-        ctx.beginPath();
-        ctx.moveTo(px, pivotY);
-        ctx.lineTo(px + Math.cos(ang) * bladeLen, pivotY + Math.sin(ang) * bladeLen);
-        ctx.stroke();
-      }
-    }
   },
 
   _updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, focusGx, focusGz) {
@@ -605,7 +511,8 @@ Object.assign(KK.UIManager.prototype, {
   },
 
   updateHUD(game) {
-    const v = game.vehicle, vs = v.vState, spec = v.spec, eng = KK.ENGINES[vs.engineId];
+    if (!game || !game.vehicle || !game.vehicle.vState || !game.vehicle.spec) return;
+    const v = game.vehicle, vs = v.vState, spec = v.spec, eng = KK.ENGINES[vs.engineId] || KK.ENGINES[spec.stockEngineId];
     const cache = this._hudCache, last = this._hudLastVal;
     const getEl = (id) => cache[id] || (cache[id] = document.getElementById(id));
     const setTxt = (id, val) => {

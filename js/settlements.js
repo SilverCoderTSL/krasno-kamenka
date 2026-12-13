@@ -1,5 +1,5 @@
 // ============================================================================
-// js/settlements.js (v10) — Lively, Thematic Settlements for All 10 Towns!
+// js/settlements.js (v10.1 — Patched) — Lively, Thematic Settlements for All 10 Towns!
 // Each settlement has custom architecture, welcome signage, night lights,
 // glowing windows, animated radar/turbines/beacons & biome-authentic props!
 // ============================================================================
@@ -961,8 +961,8 @@ KK.SettlementBuilder = {
     }
     grp.add(azs);
     // Sync GasStationManager exact coordinates so refuel & explosion match the ring slot!
-    town.gasX = town.x + azsX;
-    town.gasZ = town.z + azsZ;
+    town.gasX = town.x + azs.position.x;
+    town.gasZ = town.z + azs.position.z;
 
     const carCols = [0x4c6b78, 0x8a3d36, 0xb8a36e, 0x3b5241];
     const parkedPos = [[18, 36, 0.15], [-8, 34, -0.35], [32, -16, 1.52]];
@@ -1312,12 +1312,12 @@ KK.SettlementBuilder = {
       const p = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 2.5, 6), mats.steel);
       p.position.set(px, 1.25, 0.85); townShelter.add(p);
     }
-    const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.55), mats.wood);
+    const benchSeat = new THREE.Mesh(new THREE.BoxGeometry(3.2, 0.12, 0.55), mats.woodLog);
     benchSeat.position.set(0, 0.52, -0.45); townShelter.add(benchSeat);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 0.12), mats.wood);
+    const board = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.0, 0.12), mats.woodLog);
     board.position.set(2.8, 1.55, -0.8); townShelter.add(board);
     for (const bx of [2.2, 3.4]) {
-      const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.1, 6), mats.wood);
+      const bp = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, 2.1, 6), mats.woodLog);
       bp.position.set(bx, 1.05, -0.8); townShelter.add(bp);
     }
     grp.add(townShelter);
@@ -1432,8 +1432,8 @@ KK.SettlementBuilder = {
         { minX: wxM + 8.00,  maxX: wxM + 10.55, minZ: wzM - 3.65, maxZ: wzM - 3.22, yMin: tyM - 1, yMax: tyM + 4.2, label: `${town.name} Motel Front` }
       );
     }
-    town.motelX = town.x + mX;
-    town.motelZ = town.z + mZ - 1.0;
+    town.motelX = town.x + motelGrp.position.x;
+    town.motelZ = town.z + motelGrp.position.z - 1.0;
 
     // Stage 2: Cluster-Aware Collision-Free Ring-Around-Asphalt & Road Sweep!
     // Automatically clusters multi-part loose sibling meshes (roofs + walls + posts + bulbs + beacons)

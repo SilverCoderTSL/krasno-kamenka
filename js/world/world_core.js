@@ -103,6 +103,10 @@ KK.World = class World {
     this._surfaceDeckGrid = null;
     this._surfaceDeckGridCell = 120;
     this._sdQueryStamp = 0;
+    this.tunnels = [];           // World-registered road/mountain tunnels (bore bounds, colliders & overhead clearance)
+    this._tunnelGrid = null;
+    this._tunnelGridCell = 200;
+    this._tQueryStamp = 0;
     this.zolotoyDistrictGroups = []; // Frustum-culled per-district groups + interior streaming groups
     this.zolotoyInteriorGroups = [];
     this.cityFountainGlow = null;
@@ -166,6 +170,7 @@ KK.World = class World {
     this._buildSavannaHighwayInfrastructure();
     this._buildTropikaArchipelagoWorld();
     this._buildAirportsAndAirstrips();
+    if (this._buildTunnelSpatialGrid) this._buildTunnelSpatialGrid();
     this._extractBuildingColliders();
     this._ensureAllStructuresFlattened();
     this._initWorldDistanceCulling();
@@ -222,6 +227,7 @@ KK.World = class World {
     this._buildAirportsAndAirstrips();
 
     await report(82, "Baking colliders & initial terrain chunks...");
+    if (this._buildTunnelSpatialGrid) this._buildTunnelSpatialGrid();
     this._extractBuildingColliders();
     this._ensureAllStructuresFlattened();
     this._initWorldDistanceCulling();
@@ -1128,6 +1134,16 @@ KK.World = class World {
           const niz = v >= 0.5 ? (iz + 1) : iz;
           const nIdx = niz * stride + nix;
           let surface = KK_SURFACE_NAMES[chunk.surfaceCodes[nIdx]] || "grass";
+          let inTunnel = false, tunnelCeilingY = Infinity;
+          if (forVehicle && this.getTunnelInfoAt) {
+            const tHit = this.getTunnelInfoAt(gx, gz);
+            if (tHit && tHit.inBore && Number.isFinite(tHit.floorY)) {
+              h = h * (1.0 - tHit.blend) + tHit.floorY * tHit.blend;
+              surface = "asphalt";
+              inTunnel = true;
+              tunnelCeilingY = tHit.ceilingY;
+            }
+          }
 
           let mudDepth = 0;
           const M = chunk.mudDepths;
@@ -1310,7 +1326,7 @@ KK.World = class World {
             surface = (b.volcanic > 0.4) ? "volcanic" : "sand";
           }
 
-          return { height: h, surface, roadDist: 999999, potholeDepth, mudDepth, waterDepth, waterSurfaceY, onBridge, bridgeHit, b };
+          return { height: h, surface, roadDist: 999999, potholeDepth, mudDepth, waterDepth, waterSurfaceY, onBridge, bridgeHit, b, inTunnel, tunnelCeilingY };
         }
       }
     }
@@ -1750,7 +1766,136 @@ KK.World = class World {
     return { dx: oldX - this.originX, dz: oldZ - this.originZ };
   }
 
-  registerSurfaceDeck(deck) {
+  // =========================================================================
+  // WORLD TUNNEL SYSTEM — Registration, Spatial Query, Bore Height & Colliders
+  // =========================================================================
+  registerTunnel(tn) {
+    if (!tn || !Number.isFinite(tn.x) || !Number.isFinite(tn.z)) return null;
+    const length = tn.length || 120;
+    const width = tn.width || 10.0;
+    const height = tn.height || 6.2;
+    const yaw = tn.yaw || 0;
+    const c = Math.cos(yaw), s = Math.sin(yaw);
+    const halfW = width * 0.5;
+    const halfL = length * 0.5;
+    const pad = Math.max(halfW, halfL) + 12.0;
+
+    let floorY = tn.floorY;
+    if (!Number.isFinite(floorY)) {
+      const h0 = this._computeNaturalGroundHeight(tn.x - s * halfL, tn.z - c * halfL);
+      const h1 = this._computeNaturalGroundHeight(tn.x + s * halfL, tn.z + c * halfL);
+      floorY = Math.min(h0, h1) + 0.35;
+    }
+
+    const entry = {
+      id: tn.id || `tunnel_${this.tunnels.length}`,
+      name: tn.name || "Tunnel",
+      x: tn.x,
+      z: tn.z,
+      yaw,
+      _c: c,
+      _s: s,
+      length,
+      width,
+      height,
+      halfW,
+      halfL,
+      floorY,
+      ceilingY: floorY + height,
+      lining: tn.lining || "patched_concrete",
+      litRatio: tn.litRatio !== undefined ? tn.litRatio : 0.5,
+      minX: tn.x - pad,
+      maxX: tn.x + pad,
+      minZ: tn.z - pad,
+      maxZ: tn.z + pad,
+      _tStamp: 0
+    };
+    this.tunnels.push(entry);
+
+    // Register solid left & right bore wall colliders so vehicles/avatars cannot clip sideways through walls
+    if (typeof this._addOrientedBoxCollider === "function") {
+      for (const side of [-1, 1]) {
+        const offX = side * (halfW + 0.65);
+        const wx = tn.x + c * offX;
+        const wz = tn.z - s * offX;
+        this._addOrientedBoxCollider(
+          wx, wz,
+          floorY - 2.0,
+          floorY + height + 2.5,
+          1.4,
+          length + 2.0,
+          yaw,
+          `${entry.name} Wall`
+        );
+      }
+    }
+    return entry;
+  }
+
+  _buildTunnelSpatialGrid() {
+    const cell = this._tunnelGridCell || 200;
+    const grid = new Map();
+    const list = this.tunnels || [];
+    for (let i = 0; i < list.length; i++) {
+      const tn = list[i];
+      tn._tStamp = 0;
+      const ix0 = Math.floor(tn.minX / cell);
+      const ix1 = Math.floor(tn.maxX / cell);
+      const iz0 = Math.floor(tn.minZ / cell);
+      const iz1 = Math.floor(tn.maxZ / cell);
+      for (let ix = ix0; ix <= ix1; ix++) {
+        const kx = (ix + 32768) * 65536;
+        for (let iz = iz0; iz <= iz1; iz++) {
+          const key = kx + (iz + 32768);
+          let bk = grid.get(key);
+          if (!bk) { bk = []; grid.set(key, bk); }
+          bk.push(tn);
+        }
+      }
+    }
+    this._tunnelGrid = grid;
+  }
+
+  getTunnelInfoAt(gx, gz) {
+    if (!this.tunnels || this.tunnels.length === 0) return null;
+    let candidates = this.tunnels;
+    if (this._tunnelGrid) {
+      const cell = this._tunnelGridCell || 200;
+      const ix = Math.floor(gx / cell);
+      const iz = Math.floor(gz / cell);
+      candidates = this._tunnelGrid.get((ix + 32768) * 65536 + (iz + 32768)) || null;
+      if (!candidates || candidates.length === 0) return null;
+    }
+
+    for (let i = 0; i < candidates.length; i++) {
+      const tn = candidates[i];
+      if (gx < tn.minX || gx > tn.maxX || gz < tn.minZ || gz > tn.maxZ) continue;
+      const dx = gx - tn.x, dz = gz - tn.z;
+      const lx = dx * tn._c - dz * tn._s;
+      const lz = dx * tn._s + dz * tn._c;
+      if (Math.abs(lx) <= tn.halfW + 1.5 && Math.abs(lz) <= tn.halfL + 4.0) {
+        const inBore = Math.abs(lz) <= tn.halfL && Math.abs(lx) <= tn.halfW;
+        const blend = Math.max(0, Math.min(1, 1.0 - Math.max(0, Math.abs(lz) - tn.halfL) / 4.0));
+        return {
+          tunnel: tn,
+          inBore,
+          floorY: tn.floorY,
+          ceilingY: tn.ceilingY,
+          blend
+        };
+      }
+    }
+    return null;
+  }
+
+  getTunnelCeilingAt(gx, gz, refY = Infinity) {
+    const info = this.getTunnelInfoAt(gx, gz);
+    if (!info || !info.inBore) return Infinity;
+    if (refY < info.ceilingY + 1.5) return info.ceilingY;
+    return Infinity;
+  }
+
+    registerSurfaceDeck(deck) {
     if (!deck) return;
     if (deck.thickness === undefined) deck.thickness = 0.75;
     if (deck.surface === undefined) deck.surface = "race_tarmac";

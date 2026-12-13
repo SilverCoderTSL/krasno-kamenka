@@ -988,7 +988,7 @@ Object.assign(KK.UIManager.prototype, {
       html += `<div class="active-contract-banner"><div><b>ACTIVE CONTRACT: ${active.title} ($${active.reward.toLocaleString()})</b>
         <div class="small">${stepTxt}</div></div>
         <div style="display:flex;gap:8px;">
-          <button class="btn primary small" onclick="window.__GAME__.setWaypoint(${target.x}, ${target.z}, '${target.name.replace(/'/g, "")}'); window.__GAME__.ui.closeModal();">PIN GPS</button>
+          <button class="btn primary small" onclick="window.__GAME__.setWaypoint(${target.x}, ${target.z}, '${String(target.name || "").replace(/['\\]/g, "")}'); window.__GAME__.ui.closeModal();">PIN GPS</button>
           <button class="btn warn small" onclick="window.__GAME__.abandonContract()">ABANDON</button>
         </div></div>`;
     }

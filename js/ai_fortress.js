@@ -1,5 +1,5 @@
 // ============================================================================
-// js/ai_fortress.js — v22.1 BASTION-140 "D-DAY" ROGUE AI FORTRESS ISLAND
+// js/ai_fortress.js — v22.2 BASTION-140 (Patched: Collisions, Ocean Beachhead, Pillbox Sync & Bugfixes) "D-DAY" ROGUE AI FORTRESS ISLAND
 //   • Located between Severnyy Proving Ground & Site-140 Black Rock (~2.1 km radius)
 //   • REAL TACTICAL BATTLEFIELD COVER (Blocks Bullets, Shells, Splash & Enemy LOS!):
 //       - 28 Coastal Granite Boulder Clusters across beachhead & plateau
@@ -59,6 +59,7 @@ KK.AiFortressSystem = class AiFortressSystem {
     this._lastSamIdx = -1;
     this._tmpV1 = new THREE.Vector3();
     this._tmpV2 = new THREE.Vector3();
+    this._lastStepDt = 0.016;
 
     this._buildFortress();
   }
@@ -322,7 +323,7 @@ KK.AiFortressSystem = class AiFortressSystem {
     const buildBoulderCluster = (lx, lz, scaleR, seed = 0) => {
       const gx = this.cx + lx, gz = this.cz + lz;
       const gy = this._groundY(gx, gz);
-      if (gy < seaL - 1.2) return;
+      if (gy < seaL - 5.5) return;
       const grp = new THREE.Group();
       grp.position.set(lx, gy, lz);
 
@@ -350,7 +351,8 @@ KK.AiFortressSystem = class AiFortressSystem {
     };
 
     const boulderList = [
-      // Southern D-Day Beachhead landing zone boulders (cover right off the ramp!)
+      // Southern D-Day Beachhead landing zone boulders (extending out to the surf & shoreline!)
+      [-195, 1840, 3.8], [-105, 1815, 3.4], [ -15, 1855, 3.9], [  85, 1825, 3.5], [ 185, 1845, 3.8],
       [-170, 1595, 3.6], [ -88, 1565, 3.2], [  35, 1580, 3.8], [ 145, 1555, 3.4],
       [-210, 1460, 4.2], [-105, 1435, 3.5], [  18, 1455, 3.2], [ 115, 1440, 4.0], [ 215, 1470, 3.6],
       [-155, 1300, 3.8], [  68, 1290, 3.6], [ -45, 1235, 3.4], [ 178, 1255, 4.0],
@@ -574,10 +576,12 @@ KK.AiFortressSystem = class AiFortressSystem {
       const b3 = new THREE.Mesh(beamGeo, matRust); b3.rotation.set(0.0, 0.45, -0.82); hGrp.add(b3);
       this.root.add(hGrp);
       // Small cover box so crouching behind a hedgehog actually blocks MG tracers!
-      this._registerCoverBox(gx, baseY, gz, 1.5, 2.6, 1.5, "Czech Hedgehog", false);
+      this._registerCoverBox(gx, baseY, gz, 1.8, 2.8, 1.8, "Czech Hedgehog", true);
     };
 
     const hhRows = [
+      { z: 1890, xs: [-230, -165, -100, -35, 35, 100, 165, 230] },
+      { z: 1765, xs: [-220, -155, -88, -24, 24, 88, 155, 220] },
       { z: 1640, xs: [-210, -145, -80, -18, 45, 110, 175, 225] },
       { z: 1530, xs: [-235, -165, -95, -32, 32, 95, 165, 235] },
       { z: 1410, xs: [-200, -125, -55, 12, 78, 145, 210] }
@@ -606,7 +610,7 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
     }
 
-    const wreckCoords = [[-135, 1610, 0.35], [148, 1585, -0.42], [-42, 1490, 0.18]];
+    const wreckCoords = [[-165, 1860, 0.35], [172, 1835, -0.42], [-55, 1745, 0.18], [-135, 1610, 0.28], [148, 1585, -0.35]];
     for (const [wx, wz, wyaw] of wreckCoords) {
       const gx = this.cx + wx, gz = this.cz + wz;
       const wgy = this._groundY(gx, gz);
@@ -1024,6 +1028,10 @@ KK.AiFortressSystem = class AiFortressSystem {
       grp.add(turret);
       this.root.add(grp);
 
+      const instRad = kind === "coast" ? 14.5 : (kind === "sam" ? 11.5 : 10.5);
+      const instH = kind === "coast" ? 18.0 : 14.0;
+      this._registerCoverBox(gx, gy, gz, instRad, instH, instRad, label, true);
+
       this.installations.push({
         id, kind, label,
         lx, lz, gx, gy: gy + 9.0, gz,
@@ -1150,8 +1158,9 @@ KK.AiFortressSystem = class AiFortressSystem {
       for (let i = 0; i < this.pillboxes.length; i++) {
         const pb = this.pillboxes[i];
         if (pb.dead) continue;
+        const rDt = this._lastStepDt || 0.016;
         if (pb.recoilOff > 0) {
-          pb.recoilOff = Math.max(0, pb.recoilOff - stepDt * 6.5);
+          pb.recoilOff = Math.max(0, pb.recoilOff - rDt * 6.5);
           if (pb.barrelMeshes) {
             for (let bm = 0; bm < pb.barrelMeshes.length; bm++) {
               pb.barrelMeshes[bm].position.z = 10.2 - pb.recoilOff;
@@ -1159,7 +1168,7 @@ KK.AiFortressSystem = class AiFortressSystem {
           }
         }
         if (pb.flashTimer > 0) {
-          pb.flashTimer -= stepDt;
+          pb.flashTimer -= rDt;
           if (pb.flashTimer <= 0 && pb.muzzleFlashes) {
             for (let mf = 0; mf < pb.muzzleFlashes.length; mf++) pb.muzzleFlashes[mf].visible = false;
           }
@@ -1371,12 +1380,11 @@ KK.AiFortressSystem = class AiFortressSystem {
           else if (target.kind === "aa") game.progression.unlock("fortress_aa");
           else if (target.kind === "coast") game.progression.unlock("fortress_coast");
         }
-        if (game.ui) {
-          game.ui.toast(`💥 ${target.label} DESTROYED! +$${(target.bounty || 10000).toLocaleString()} • ${rem}/15 Defenses Left!`);
-        }
       }
       if (rem === 0 && !this.vaultUnlocked) {
         this._unlockGoldVault(game);
+      } else if (grantReward && game && game.ui) {
+        game.ui.toast(`💥 ${target.label} DESTROYED! +$${(target.bounty || 10000).toLocaleString()} • ${rem}/15 Defenses Left!`);
       }
     }
   }
@@ -1516,6 +1524,7 @@ KK.AiFortressSystem = class AiFortressSystem {
       c: this.goldClaimed ? 1 : 0,
       rt: Math.max(0, Math.round(this.resetTimer || 0)),
       inst: this.installations.map((x) => (x.dead ? 0 : Math.round(x.hp))),
+      pb: this.pillboxes.map((p) => (p.dead ? 0 : Math.round(p.hp))),
       dr: this.drones.map((d) => (d.dead ? null : [
         Math.round(d.gx), Math.round(d.gy), Math.round(d.gz),
         +d.yaw.toFixed(2), Math.round(d.hp)
@@ -1540,6 +1549,23 @@ KK.AiFortressSystem = class AiFortressSystem {
           if (inst.statusLed) inst.statusLed.visible = true;
         } else {
           inst.hp = hpVal;
+        }
+      }
+    }
+    if (Array.isArray(data.pb)) {
+      for (let i = 0; i < Math.min(data.pb.length, this.pillboxes.length); i++) {
+        const hpVal = data.pb[i];
+        const pb = this.pillboxes[i];
+        if (hpVal <= 0 && !pb.dead) this._markDestroyed(pb, false, game, false, true);
+        else if (hpVal > 0 && pb.dead) {
+          pb.dead = false; pb.hp = hpVal;
+          if (pb.turret) {
+            pb.turret.rotation.set(0, pb.baseYaw, 0);
+            pb.turret.traverse((o) => { if (o.isMesh && o.userData._origMat) o.material = o.userData._origMat; });
+          }
+          if (pb.statusLed) pb.statusLed.visible = true;
+        } else {
+          pb.hp = hpVal;
         }
       }
     }
@@ -1883,6 +1909,7 @@ KK.AiFortressSystem = class AiFortressSystem {
   update(dt, game) {
     if (!game) return;
     const stepDt = Math.min(0.05, Math.max(0.001, dt));
+    this._lastStepDt = stepDt;
     const ap = game.planes && game.planes.activePlane;
     const ab = game.boats && game.boats.activeBoat;
     const px = ap ? ap.gx : (ab ? ab.gx : (game.onFoot ? game.playerFoot.x : game.vehicle.pos.x));
@@ -1949,6 +1976,10 @@ KK.AiFortressSystem = class AiFortressSystem {
         const swPitch = -0.35 - Math.abs(Math.cos(nowSec * 0.32 + sl.phase)) * 0.42;
         sl.piv.rotation.set(swPitch, swYaw, 0, "YXZ");
       }
+    }
+
+    if (distToIsland > 4200 && this._delayedEchoes.length > 0) {
+      this._delayedEchoes.length = 0;
     }
 
     // Process scheduled distant echoes & burning beachhead crackle ambience

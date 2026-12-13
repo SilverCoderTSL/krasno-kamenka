@@ -1,5 +1,5 @@
 // ============================================================================
-// KRASNO-KAMENKA OBLAST v30.7 — KRASNO DIVISION SOVIET MECHAS ("PROJECT KRASNY")
+// KRASNO-KAMENKA OBLAST v30.8 (Patched) — KRASNO DIVISION SOVIET MECHAS ("PROJECT KRASNY")
 // 3 Rugged, Battle-Worn ~42m Soviet-Spec Heavy Mechas Guarding the Rust Basin:
 //   • KRASNO-01 "Chasovoy" — HQ East Gate Sentinel & Devil's Bridge Rescuer!
 //   • KRASNO-02 "Zastava"  — Western Volcanic Corridor Standing Sentry!
@@ -156,7 +156,8 @@ window.KK = window.KK || {};
       ctx.fillText(`КРАСНО-${hullNum}`, 128, 232);
 
       // Wear scuffs across the decal
-      let s = 7701 + parseInt(hullNum, 10) * 19;
+      const hullSeed = Number.isFinite(parseInt(hullNum, 10)) ? parseInt(hullNum, 10) : 1;
+      let s = 7701 + hullSeed * 19;
       const rnd = () => { s = (s * 16807) % 2147483647; return (s - 1) / 2147483646; };
       ctx.globalCompositeOperation = "destination-out";
       for (let i = 0; i < 24; i++) {
@@ -478,7 +479,8 @@ window.KK = window.KK || {};
         const dist = Math.max(8, Math.hypot(dx, dy, dz));
         const spd = 140 + (i * 8) + Math.random() * 14; // Staggered arrival for rolling thunder barrage!
         const flightTime = dist / spd;
-        const mesh = new THREE.Mesh(this._rocketGeo, new THREE.MeshBasicMaterial({ color: 0xff3b2f }));
+        if (!this._krasnoRocketMat) this._krasnoRocketMat = new THREE.MeshBasicMaterial({ color: 0xff3b2f });
+        const mesh = new THREE.Mesh(this._rocketGeo, this._krasnoRocketMat);
         mesh.scale.setScalar(0.72);
         mesh.rotation.x = Math.PI / 2;
         const grp = new THREE.Group();
@@ -700,6 +702,7 @@ window.KK = window.KK || {};
           const patrolYaw = Math.atan2(wpB[0] - wpA[0], wpB[1] - wpA[1]);
 
           if (threat) {
+            m.danceEgg = null;
             const dTh = Math.hypot(threat.gx - m.gx, threat.gz - m.gz);
             lookWorldX = threat.gx; lookWorldZ = threat.gz;
             if (dTh > 240) {
@@ -762,6 +765,7 @@ window.KK = window.KK || {};
         else {
           const threat = this._detectBasinCryptidThreat(m, cryptids, skinwalker);
           if (threat) {
+            m.danceEgg = null;
             isEngaging = true;
             lookWorldX = threat.gx; lookWorldZ = threat.gz;
             if (m.mode !== "engage") {

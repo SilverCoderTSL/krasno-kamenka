@@ -1,8 +1,8 @@
 // ============================================================================
 // RACETRACK MODULE: Krasno-Kamenka Endurance Gauntlet (~25.8 km)
 // Overwritten at Zolotoy Nord-Ring coordinates — larger scale, speed + endurance,
-// high turn density, sharp elevation drops, 28 checkpoints, mostly tarmac with
-// compact loose gravel/dirt patches.
+// smoothed east hairpin & western switchbacks, steep elevation drops, 28
+// checkpoints, mostly tarmac with compact loose gravel/dirt patches.
 // ============================================================================
 KK.TrackRegistry.register({
   id: "zolotoy_nordschleife",
@@ -35,12 +35,14 @@ KK.TrackRegistry.register({
     [  2080,  -1810,  -28],
     [  2520,  -1620,  -38],
     [  2780,  -1380,  -24],
-    [  2540,  -1210,  -14],
-    [  2790,  -1030,   -4],
-    [  3080,   -860,   12],
-    [  2760,   -950,   24],
-    [  2340,  -1040,   34],
-    [  1940,  -1010,   42],
+    [  2560,  -1220,  -14],
+    [  2820,  -1120,   -4],
+    [  3060,   -970,    8],
+    [  3080,   -790,   18],
+    [  2860,   -730,   26],
+    [  2520,   -840,   32],
+    [  2160,   -960,   38],
+    [  1880,   -960,   43],
     [  1660,   -880,   46],
     [  1580,   -710,   38],
     [  1760,   -570,   26],
@@ -69,23 +71,23 @@ KK.TrackRegistry.register({
     [ -2140,   2160,   78],
     [ -2540,   2260,   84],
     [ -2920,   2040,   72],
-    [ -2680,   1720,   42],
-    [ -2360,   1460,   16],
-    [ -2760,   1310,   24],
-    [ -3160,   1160,   36],
+    [ -2720,   1740,   44],
+    [ -2460,   1500,   18],
+    [ -2760,   1320,   24],
+    [ -3100,   1140,   36],
     [ -2880,    880,   22],
-    [ -2540,    620,    8],
-    [ -2940,    460,   16],
-    [ -3240,    280,   24],
-    [ -2920,     60,   -6],
-    [ -2640,   -160,  -22],
-    [ -3020,   -340,  -10],
-    [ -3220,   -560,    4],
+    [ -2580,    640,    8],
+    [ -2900,    460,   16],
+    [ -3180,    260,   24],
+    [ -2920,     50,   -6],
+    [ -2660,   -150,  -22],
+    [ -2980,   -340,  -10],
+    [ -3180,   -560,    4],
     [ -2940,   -780,   18],
     [ -3180,  -1040,   26],
     [ -3040,  -1340,   16],
     [ -3220,  -1640,    8],
     [ -3190,  -1880,    3]
   ],
-  desc: "Larger ~25.8 km speed-and-endurance gauntlet at the Nord-Ring site — fast runs feeding punishing chicanes, hairpins, switchbacks, and steep drops (-42m to +118m), 28 checkpoints, mostly tarmac with short loose patches."
+  desc: "Larger ~25.8 km speed-and-endurance gauntlet at the Nord-Ring site — fast runs feeding sweeping hairpins, smoothed switchbacks, and steep drops (-42m to +118m), 28 checkpoints, mostly tarmac with short loose patches."
 });
