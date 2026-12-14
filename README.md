@@ -1,12 +1,14 @@
-# Krasno-Kamenka Oblast v31.6 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.0 ONLINE — Open-World Sandbox
 
-A massive 200 km × 200 km browser-based open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox built with Three.js. Set across the Siberian frontier and a 10-island geopolitical archipelago, with zero-dependency WebSocket-over-TLS online multiplayer.
+> **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
+
+A massive 200 km × 200 km browser-based open-world off-road driving, aviation, naval exploration, armored combat, firearms, Militsiya chase, and cryptid horror sandbox built with Three.js. Set across the Siberian frontier and an 11-island geopolitical archipelago, with zero-dependency WebSocket-over-TLS online multiplayer.
 
 ---
 
 ## Quick Start
 
-Serve the folder with any static HTTP server (no build step required) and open `index.html` in a modern browser:
+Play immediately online at **[silvercodertsl.github.io/krasno-kamenka](https://silvercodertsl.github.io/krasno-kamenka/)**, or serve the folder locally with any static HTTP server (no build step required) and open `index.html` in a modern browser:
 
 ```bash
 # Python 3
@@ -21,11 +23,35 @@ npx serve .
 | :--- | :--- |
 | **Driving** | `W/A/S/D` Drive/Steer · `Space` Handbrake · `P` Park · `V` 2H/4H/4L · `2/3` Diff Locks · `I` Ignition · `T/Y` Winch/Cut · `U` Flip Rig · `X` 3D X-Ray |
 | **Racetracks** | Drive into the cyan **Start Circle** & press `G` (or click **GO**) for a personal 5→1 launch countdown |
-| **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
-| **Armor & Turrets** | `LMB` Cannon · `RMB` Scope · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Armor Viewer · `` ` `` LRF/FCS |
+| **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `L` Flashlight · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
+| **Armor & Turrets** | `LMB` Cannon · `RMB` Scope · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Armor Viewer · `` ` `` LRF/FCS · `MMB` Turret Freeze |
 | **Aviation** | `W/S` Throttle · `Arrow Keys` Pitch/Roll · `A/D` Rudder · `G` Gear · `V` VTOL · `1/2/3` Weapons · `B` Flares · `Space` Airbrake |
 | **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `L/K` Nav Lights / Searchlight |
-| **Camera & Menus** | `C` / `Scroll` Camera / Zoom · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+| **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.0 ONLINE
+
+### 1. Unified Ballistics, Tank Combat & Armored Overhaul (`js/core/projectiles.js`, `js/vehicles/cars/uvz/t72.js`, `js/vehicles/cars/pindad/harimau.js`, `js/vehicles/builder_vehicle_assembly.js`)
+- **Unified `KK.BaseProjectile` & `KK.OrdnanceMeshFactory`:** Centralized shells, rockets, MANPADS, and Yamato 460mm ogive shells so RPG-7V warheads damage vehicles/aircraft, gunfire and autocannons fell trees consistently, and MANPADS lock onto drones and helicopters.
+- **Spinning Tank Roadwheels, Rollers & Tracks:** Removed duplicate generic wheel sets on the T-72B and Harimau; custom roadwheels, return rollers, sprockets, idlers, and closed-loop track cleats now spin and bounce in lockstep with left/right track drives, alongside working cooling fans, whip antennas, and Harimau CITV sweep.
+- **T-72B & Harimau Polish:** Wired the T-72B's active roof searchlight to its MG spotlight, made T-72 ammo cook-offs violent and fire-locking, lowered Harimau side skirts, added Harimau 105mm ammo HUD, upgraded the 2-axis FCS stabilizer during `MMB` turret freeze, replaced ricochet toasts with metallic sparks + audio, and dampened NVG/FLIR palettes.
+- **Tuning, Detuning & Physics:** Added universal upgrade detuning, dialed back stock supercars to reward tuning, stabilized the NSX, matched 3D garage suspension height, smoothed trailer hitches (with auto-unhitch in planes), fixed NPC suspension/bridge rocking and parked-car collisions, enabled passenger `[C]` cockpit view, and reversed cockpit steering hand animations.
+
+### 2. Aviation Flight Model, Combat & Hangar Overhaul (`js/vehicles/planes/*`, `js/ui/ui_modals.js`)
+- **Realistic Mass, Inertia & Wing Damage:** Heavy transports (An-225, Il-76) now carry realistic takeoff/landing roll and turn inertia; rudder inputs generate G-load and drag; damaged wings degrade roll authority progressively instead of instantly killing flight; hurricanes and tornadoes now buffet aircraft.
+- **Missile RWR & Heat-Seeking:** Incoming missiles aim for engines (with per-engine 3D damaged-engine smoke) and display a hollow red targeting triangle, off-axis edge chevron, and pitch-escalating RWR tone instead of toast spam.
+- **Hangar & Cockpit Polish:** Grouped the Aircraft Hangar by manufacturer with both the realistic stock An-225 and armed Monster An-225, streamlined plane cameras to Chase & Cockpit with clip-free POV, reparented the An-225 nose radar dish to its visor, respawned crashed pilots at the nearest airfield, removed `[H]` clutter, and shifted the radar clear of the HUD.
+
+### 3. World, Landmarks, Wildlife & Atmosphere (`js/world/*`, `js/north_islands.js`, `js/weather.js`, `js/ai_entities.js`)
+- **Island #11 — Outpost Vostok:** Added a new staging island off Bastion-140 complete with an airfield, port, and spawnable Town #37 garage for armored and amphibious assaults.
+- **Landmarks & Infrastructure:** Expanded Fat Ape's Farm off the highway, added solid collisions to Captain Slow's Bar, Buttons' Mesa, and the Zolotoy City center fountain (with road-safe spawning), fixed Zolotoy bridge overhangs, opened Tropika tunnel portals, added active smoke plumes to Mt. Vulkan & Tropika volcanoes, and included racetrack garages in tow/respawn searches.
+- **Wildlife & Audio/Visuals:** Re-enabled graphics-tier-scaled deer (one-hit kills) and shootable river fish (host-synced in multiplayer), rebuilt Sirenhead's hands, added horizon-matched twilight fog, Bastion-140 air-raid sirens, terrifying AA flak & tornado vortex audio, smooth Krasno-Mecha dance transitions, and tornado physics affecting players on foot and NPCs.
+
+### 4. Onboarding, Multiplayer Sync & Performance (`js/core/game_boot.js`, `js/core/session_and_tutorial.js`, `js/network.js`, `js/core/game_loop_main.js`)
+- **Boot & Intro Revamp:** Added a seamless pre-menu headphones audio splash, revamped the intro with manual `[I]` reignition and a 5° bent tie-rod repair tutorial, added the `"67"` emote to the radial wheel, and added `$1 / 100m` vehicle exploration earnings (including passengers).
+- **Multiplayer & FPS:** Eliminated ghost winches and winch GC churn, synced racetrack leaderboards and host wildlife density, added direct player teleportation in `[O]` Options, fixed `[L]` on-foot flashlight and `[Space]` boat disembark, and added dynamic shadow-map stride + zero-allocation chunk rebuilding for smoother driving and flight FPS.
 
 ---
 

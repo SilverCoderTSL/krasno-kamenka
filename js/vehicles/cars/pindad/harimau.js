@@ -642,17 +642,31 @@ KK.VehicleBuilder.registerCar("harimau", function(ctx) {
     const trackIdlers = [];
     const trackSprockets = [];
     const roadWheelMeshes = [];
+    const roadWheelsL = [], roadWheelsR = [];
+    const rollersL = [], rollersR = [];
+    const geoHarimauRib = new THREE.BoxGeometry(BP.trackWidth + 0.035, 0.032, 0.48);
+    const geoSprockSpoke = new THREE.BoxGeometry(0.56, 0.045, 0.64);
 
     for (const sx of [-1, 1]) {
       const tx = sx * BP.trackCenterX;
 
-      const idl = new THREE.Mesh(idlerGeo, matSteel);
+      const idl = new THREE.Group();
       idl.position.set(tx, BP.idlerY, BP.idlerZ);
+      idl.add(new THREE.Mesh(idlerGeo, matSteel));
+      const idlBar = new THREE.Mesh(geoSprockSpoke, matArmorDk);
+      idlBar.scale.set(0.95, 0.9, 0.85);
+      idl.add(idlBar);
       chassis.add(idl);
       trackIdlers.push(idl);
 
-      const spr = new THREE.Mesh(sprockGeo, matSteel);
+      const spr = new THREE.Group();
       spr.position.set(tx, BP.sprocketY, BP.sprocketZ);
+      spr.add(new THREE.Mesh(sprockGeo, matSteel));
+      for (let sp = 0; sp < 2; sp++) {
+        const sBar = new THREE.Mesh(geoSprockSpoke, matArmorDk);
+        sBar.rotation.x = sp * Math.PI * 0.5;
+        spr.add(sBar);
+      }
       chassis.add(spr);
       trackSprockets.push(spr);
 
@@ -660,15 +674,23 @@ KK.VehicleBuilder.registerCar("harimau", function(ctx) {
         const rol = new THREE.Mesh(rollerGeo, matArmorDk);
         rol.position.set(tx, 1.17, rz);
         chassis.add(rol);
+        if (sx < 0) rollersL.push(rol); else rollersR.push(rol);
       }
 
       for (const wz of BP.roadWheelZ) {
         const rwGroup = new THREE.Group();
         rwGroup.position.set(tx, BP.roadWheelY, wz);
+        rwGroup.userData.baseY = BP.roadWheelY;
 
         rwGroup.add(new THREE.Mesh(geoTireBand, matRubber));
         rwGroup.add(new THREE.Mesh(geoWheelRim, matCamo));
         rwGroup.add(new THREE.Mesh(geoWheelHub, matSteel));
+
+        for (let sp = 0; sp < 3; sp++) {
+          const rib = new THREE.Mesh(geoHarimauRib, matArmorDk);
+          rib.rotation.x = (sp * Math.PI) / 3;
+          rwGroup.add(rib);
+        }
 
         for (const sideS of [-1, 1]) {
           const bRing = new THREE.Mesh(geoBoltRing, matSteel);
@@ -678,6 +700,7 @@ KK.VehicleBuilder.registerCar("harimau", function(ctx) {
 
         chassis.add(rwGroup);
         roadWheelMeshes.push(rwGroup);
+        if (sx < 0) roadWheelsL.push(rwGroup); else roadWheelsR.push(rwGroup);
       }
     }
 
@@ -709,7 +732,11 @@ KK.VehicleBuilder.registerCar("harimau", function(ctx) {
       left: makeTrackSide(-1),
       right: makeTrackSide(1),
       idlers: trackIdlers,
-      sprockets: trackSprockets
+      sprockets: trackSprockets,
+      roadWheelsL,
+      roadWheelsR,
+      rollersL,
+      rollersR
     };
 
     // =========================================================================
@@ -1171,8 +1198,10 @@ KK.VehicleBuilder.registerCar("harimau", function(ctx) {
       const isIdle = absSpeed < 0.25;
 
       // Synced roadwheel spin
-      const wheelOmega = (speed / BP.roadWheelR) * dt;
-      for (const rw of roadWheelMeshes) rw.rotation.x += wheelOmega;
+      if (!animState.skipWheels) {
+        const wheelOmega = (speed / BP.roadWheelR) * dt;
+        for (const rw of roadWheelMeshes) rw.rotation.x += wheelOmega;
+      }
 
       // Dual engine deck cooling fans
       const fanSpin = (isIdle ? 4.2 : 14.0 + absSpeed * 0.58) * dt;

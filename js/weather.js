@@ -861,7 +861,8 @@ KK.WeatherSystem = class WeatherSystem {
       this.nvgLight.intensity = 0;
       this.scene.background = this._skyOut;
       // Match fog color cleanly to horizon sky gradient (including twilight warm glow #72)
-      const twilightAmt = Math.max(0, 1.0 - Math.abs(sunY - 0.04) / 0.22) * (1.0 - Math.min(1, stormFactor * 0.75));
+      const stormFade = Math.min(1, (effHurr || 0) * 0.9 + (s && s.rainIntensity ? s.rainIntensity * 0.75 : 0));
+      const twilightAmt = Math.max(0, 1.0 - Math.abs(sunY - 0.04) / 0.22) * (1.0 - stormFade * 0.75);
       if (!this._horizonFogCol) this._horizonFogCol = new THREE.Color();
       if (!this._twilightWarmCol) this._twilightWarmCol = new THREE.Color(0xe8905a);
       this._horizonFogCol.copy(this._skyOut);

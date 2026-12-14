@@ -2660,6 +2660,43 @@ Object.assign(KK.VehicleBuilder, {
           if (trackSys.idlers[1]) trackSys.idlers[1].rotation.x = spR;
           if (trackSys.sprockets[0]) trackSys.sprockets[0].rotation.x = spL;
           if (trackSys.sprockets[1]) trackSys.sprockets[1].rotation.x = spR;
+          const perSide = wheelAssemblies.length / 2;
+          if (trackSys.roadWheelsL) {
+            for (let k = 0; k < trackSys.roadWheelsL.length; k++) {
+              const rw = trackSys.roadWheelsL[k];
+              const waIdx = (perSide - 1 - k) * 2;
+              const wa = wheelAssemblies[waIdx];
+              const spin = (state.wheelSpins && state.wheelSpins[waIdx] !== undefined) ? state.wheelSpins[waIdx] : spL;
+              rw.rotation.x = spin;
+              if (wa && rw.userData.baseY !== undefined) {
+                const targetY = wa.mount.position.y - chassisLiftY;
+                rw.position.y = Math.max(rw.userData.baseY - 0.22, Math.min(rw.userData.baseY + 0.24, targetY));
+              }
+            }
+          }
+          if (trackSys.roadWheelsR) {
+            for (let k = 0; k < trackSys.roadWheelsR.length; k++) {
+              const rw = trackSys.roadWheelsR[k];
+              const waIdx = (perSide - 1 - k) * 2 + 1;
+              const wa = wheelAssemblies[waIdx];
+              const spin = (state.wheelSpins && state.wheelSpins[waIdx] !== undefined) ? state.wheelSpins[waIdx] : spR;
+              rw.rotation.x = spin;
+              if (wa && rw.userData.baseY !== undefined) {
+                const targetY = wa.mount.position.y - chassisLiftY;
+                rw.position.y = Math.max(rw.userData.baseY - 0.22, Math.min(rw.userData.baseY + 0.24, targetY));
+              }
+            }
+          }
+          if (trackSys.rollersL) {
+            for (let r = 0; r < trackSys.rollersL.length; r++) trackSys.rollersL[r].rotation.x = spL * 3.0;
+          }
+          if (trackSys.rollersR) {
+            for (let r = 0; r < trackSys.rollersR.length; r++) trackSys.rollersR[r].rotation.x = spR * 3.0;
+          }
+          const tankAnimFn = _ctx.t72Anim || _ctx.harimauAnim;
+          if (tankAnimFn) {
+            tankAnimFn(dt || 0.016, { speed: state.speed || 0, accel: 0, skipWheels: true });
+          }
         }
 
         hlGroundGlow.visible = !!state.headlights;
