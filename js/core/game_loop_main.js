@@ -1794,13 +1794,29 @@ Object.assign(KK.Game.prototype, {
             if (h) { vehDirect = h; break; }
           }
         }
-        // 3. Remote multiplayer vehicles
+        // 3. Remote multiplayer vehicles & planes
         if (!vehDirect && this.network && this.network.remotePlayers) {
           for (const rp of this.network.remotePlayers.values()) {
-            if (!rp || rp.onFoot || rp.plane || rp.boat) continue;
-            const rRad = (rp.vehicleId && KK.VEHICLES && KK.VEHICLES[rp.vehicleId] && KK.VEHICLES[rp.vehicleId].isTracked) ? 4.4 : 2.9;
-            const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, rp.gx, rp.gy + 1.2, rp.gz, rRad);
-            if (h) { vehDirect = h; break; }
+            if (!rp || rp.onFoot || rp.boat) continue;
+            if (rp.plane && rp.plane.id) {
+              const pSpec = KK.PLANES && KK.PLANES[rp.plane.id];
+              const pRad = pSpec ? Math.max(5.0, Math.min(22.0, (pSpec.wingspan || 14) * 0.42)) : 6.0;
+              const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, rp.plane.x, rp.plane.y, rp.plane.z, pRad);
+              if (h) { vehDirect = h; break; }
+            } else {
+              const rRad = (rp.vehicleId && KK.VEHICLES && KK.VEHICLES[rp.vehicleId] && KK.VEHICLES[rp.vehicleId].isTracked) ? 4.4 : 2.9;
+              const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, rp.gx, rp.gy + 1.2, rp.gz, rRad);
+              if (h) { vehDirect = h; break; }
+            }
+          }
+        }
+        // 3B. Local spawned planes (parked or flying!)
+        if (!vehDirect && this.planes && Array.isArray(this.planes.spawnedPlanes)) {
+          for (const spPlane of this.planes.spawnedPlanes) {
+            if (!spPlane) continue;
+            const pRad = spPlane.spec ? Math.max(4.5, Math.min(22.0, (spPlane.spec.wingspan || 14) * 0.42)) : 6.0;
+            const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, spPlane.gx, spPlane.gy, spPlane.gz, pRad);
+            if (h && (!rk.isOwner || rk.age > 0.14)) { vehDirect = h; break; }
           }
         }
         // 4. Local vehicle (skip first 0.22s for owner so firing from/next to your own rig doesn't self-detonate!)

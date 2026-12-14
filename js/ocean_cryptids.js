@@ -789,10 +789,14 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         const vz = (tz - sz) / flightT;
         const vy = (seaL - sy + 0.5 * g * flightT * flightT) / flightT;
 
-        if (!this._shellGeo460) this._shellGeo460 = new THREE.SphereGeometry(1.35, 8, 6);
-        if (!this._shellMat460) this._shellMat460 = new THREE.MeshBasicMaterial({ color: 0xffb703 });
-        const shellMesh = new THREE.Mesh(this._shellGeo460, this._shellMat460);
+        const shellMesh = (KK.OrdnanceMeshFactory && KK.OrdnanceMeshFactory.createShellMesh)
+          ? KK.OrdnanceMeshFactory.createShellMesh(460, { scale: 2.6, bodyColor: 0x262d36, tracerColor: 0xffb703 })
+          : new THREE.Mesh(
+              this._shellGeo460 || (this._shellGeo460 = new THREE.SphereGeometry(1.35, 8, 6)),
+              this._shellMat460 || (this._shellMat460 = new THREE.MeshBasicMaterial({ color: 0xffb703 }))
+            );
         this.world.toLocal(sx, sy, sz, shellMesh.position);
+        shellMesh.lookAt(shellMesh.position.x + vx, shellMesh.position.y + vy, shellMesh.position.z + vz);
         this.scene.add(shellMesh);
         this.shells.push({ gx: sx, gy: sy, gz: sz, vx, vy, vz, g, mesh: shellMesh, life: flightT + 0.45 });
 

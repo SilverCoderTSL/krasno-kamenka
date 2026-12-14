@@ -3,6 +3,57 @@
 // ============================================================================
 window.KK = window.KK || {};
 
+// ============================================================================
+// SHARED CATALOG & MODAL UI TEMPLATE (#21, #63, #64)
+// Centralized modern card/company-group renderer shared by Garage, Hangar & Harbor
+// ============================================================================
+KK.UICatalogTemplate = {
+  renderStatBar(label, valueText, pct, color = "#38bdf8") {
+    const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
+    return `
+      <div style="display:flex;flex-direction:column;gap:3px;">
+        <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;">
+          <span>${label}</span><b style="color:#f1f5f9;">${valueText}</b>
+        </div>
+        <div style="height:5px;border-radius:999px;background:rgba(148,163,184,0.16);overflow:hidden;">
+          <div style="width:${p}%;height:100%;background:${color};border-radius:999px;"></div>
+        </div>
+      </div>`;
+  },
+
+  renderCompanyHeader(companyName, count, subtitle = "", badgeColor = "#38bdf8") {
+    return `
+      <div class="admin-card-title" style="margin:14px 0 8px;padding:6px 10px;border-left:3px solid ${badgeColor};background:rgba(15,23,42,0.55);border-radius:6px;display:flex;justify-content:space-between;align-items:center;">
+        <span><b>${companyName}</b>${subtitle ? ` <span class="small muted" style="font-weight:400;">— ${subtitle}</span>` : ""}</span>
+        <span class="small muted">${count} ${count === 1 ? "model" : "models"}</span>
+      </div>`;
+  },
+
+  renderCatalogCard(opts) {
+    const badgeHtml = opts.badge
+      ? `<span class="tag-ok" style="font-size:10px;${opts.badgeStyle || ""}">${opts.badge}</span>`
+      : "";
+    const statsHtml = Array.isArray(opts.stats) && opts.stats.length
+      ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:8px 0;">${opts.stats.join("")}</div>`
+      : "";
+    return `
+      <div class="admin-card" style="padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;${opts.active ? "border-color:rgba(56,189,248,0.65);box-shadow:0 0 0 1px rgba(56,189,248,0.28);" : ""}">
+        <div>
+          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
+            <div>
+              <b style="font-size:14px;color:#f8fafc;">${opts.title}</b>
+              ${opts.subtitle ? `<div class="small muted">${opts.subtitle}</div>` : ""}
+            </div>
+            ${badgeHtml}
+          </div>
+          ${opts.desc ? `<div class="small muted" style="margin-top:6px;line-height:1.35;">${opts.desc}</div>` : ""}
+          ${statsHtml}
+        </div>
+        <div class="btn-row" style="margin-top:4px;">${opts.actionsHtml || ""}</div>
+      </div>`;
+  }
+};
+
 Object.assign(KK.UIManager.prototype, {
   // ==========================================================================
   // HELPER: RENDER CPM2 BRANDED PART ROW WITH WEAR BAR & 5-BRAND SELECTOR

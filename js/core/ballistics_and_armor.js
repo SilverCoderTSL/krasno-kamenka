@@ -982,23 +982,45 @@ Object.assign(KK.Game.prototype, {
         }
       }
     }
-    // v19.2 AIRCRAFT DAMAGE ROUTING (Shilka AA flak, tank cannons, fighter cannons & AAMs vs active local plane!)
+    // v19.2 AIRCRAFT DAMAGE ROUTING (Shilka AA flak, tank cannons, RPG-7V, fighter cannons & AAMs vs local planes!)
     if (this.planes && this.planes.activePlane) {
-      if (fromSelf) return;
+      if (fromSelf && !this.onFoot) return;
       const ap = this.planes.activePlane;
       const isDirectAir = !!(hitInfo && hitInfo.hitPeerId && this.network && hitInfo.hitPeerId === this.network.peerId);
       const dAir = Math.hypot(hx - ap.gx, hy - ap.gy, hz - ap.gz);
-      const flakRad = (caliberMm >= 100) ? 26.0 : ((caliberMm >= 20) ? 16.0 : 9.0);
+      const flakRad = (caliberMm >= 100) ? 26.0 : ((caliberMm >= 80) ? 18.0 : ((caliberMm >= 20) ? 16.0 : 9.0));
       if (isDirectAir || dAir <= flakRad) {
-        const dmg = (caliberMm >= 100) ? 95 : ((caliberMm >= 23) ? 26 : Math.max(10, caliberMm * 0.9));
+        const dmg = (caliberMm >= 100) ? 95 : ((caliberMm >= 80) ? 72 : ((caliberMm >= 23) ? 26 : Math.max(10, caliberMm * 0.9)));
         const srcLbl = caliberMm === 23 ? "ZSU-23-4 SHILKA FLAK" : `${Math.round(caliberMm)}mm ${String(shell).toUpperCase()}`;
         this.planes.damageLocalPlane(dmg, srcLbl, this);
       }
       return;
     }
+    // Also route ordnance blast damage to any local parked/spawned aircraft nearby (e.g. RPG-7V / tank shell hitting parked plane!)
+    if (this.planes && Array.isArray(this.planes.spawnedPlanes) && this.planes.spawnedPlanes.length > 0) {
+      const planeRad = (caliberMm >= 100) ? 22.0 : ((caliberMm >= 80) ? 15.0 : 10.0);
+      for (const spPlane of this.planes.spawnedPlanes) {
+        if (!spPlane || spPlane === this.planes.activePlane) continue;
+        const dPl = Math.hypot(hx - spPlane.gx, hy - spPlane.gy, hz - spPlane.gz);
+        const spanPad = spPlane.spec ? Math.min(20, (spPlane.spec.wingspan || 14) * 0.35) : 5;
+        if (dPl <= planeRad + spanPad) {
+          const fall = Math.max(0.35, 1.0 - dPl / (planeRad + spanPad + 2));
+          const pDmg = Math.round(((caliberMm >= 100) ? 95 : ((caliberMm >= 80) ? 75 : 32)) * fall);
+          if (this.planes.damagePlaneInstance) {
+            this.planes.damagePlaneInstance(spPlane, pDmg, `${Math.round(caliberMm)}mm ${String(shell).toUpperCase()}`, this);
+          } else if (spPlane.modules) {
+            for (const mk of Object.keys(spPlane.modules)) {
+              if (spPlane.modules[mk] && typeof spPlane.modules[mk].hp === "number") {
+                spPlane.modules[mk].hp = Math.max(0, spPlane.modules[mk].hp - pDmg * 0.45);
+              }
+            }
+          }
+        }
+      }
+    }
     if (this.onFoot && !this.playerDead) {
       const dExpF = Math.hypot(hx - this.playerFoot.x, hz - this.playerFoot.z);
-      const expRad = caliberMm >= 100 ? 18.0 : (caliberMm >= 23 ? 8.5 : 4.0);
+      const expRad = caliberMm >= 100 ? 18.0 : (caliberMm >= 80 ? 10.0 : (caliberMm >= 23 ? 8.5 : 4.0));
       if (dExpF < expRad + 12) {
         const prox = Math.max(0, 1.0 - dExpF / (expRad + 12));
         this.triggerShellShock(Math.min(1.0, 0.45 + prox * 0.65), dExpF < expRad);
@@ -1008,7 +1030,9 @@ Object.assign(KK.Game.prototype, {
         const kAng = Math.atan2(this.playerFoot.x - hx, this.playerFoot.z - hz);
         this.damageLocalPlayer(splashDmg, `${Math.round(caliberMm)}mm Blast`, { x: Math.sin(kAng) * 11, y: 5.5, z: Math.cos(kAng) * 11 }, true, shooterPeerId);
       }
-      if (!hitInfo || !hitInfo.hitPeerId || !this.network || hitInfo.hitPeerId !== this.network.peerId) return;
+      // Do NOT skip parked vehicle damage if explosion is near the player's own vehicle (e.g. RPG-7V fired on foot!)
+      const nearOwnVeh = !!(this.vehicle && Math.hypot(hx - this.vehicle.pos.x, hz - this.vehicle.pos.z) <= 14.0);
+      if (!nearOwnVeh && (!hitInfo || !hitInfo.hitPeerId || !this.network || hitInfo.hitPeerId !== this.network.peerId)) return;
     }
     if (!this.vehicle) return;
     const isDirectHit = !!(hitInfo && hitInfo.hitPeerId && this.network && hitInfo.hitPeerId === this.network.peerId);
@@ -1021,7 +1045,7 @@ Object.assign(KK.Game.prototype, {
     const isAp     = (shell === "ap" || shell === "ap140");
     const isHesh   = (shell === "hesh140" || shell === "hesh");
     const isTherm  = (shell === "therm" || shell === "therm140");
-    const isRocket = (shell === "rocket122" || shell === "rlg140");
+    const isRocket = (shell === "rocket122" || shell === "rlg140" || shell === "heat");
     const isHe     = (shell === "he" || isHesh || isRocket);
     const isAuto   = (shell === "auto40" || shell === "auto30" || shell === "auto23" || shell === "mg" || (!isAp && !isHe && !isTherm && caliberMm <= 45));
     if (isAp && fromSelf) return;

@@ -1363,6 +1363,10 @@ Object.assign(KK.Game.prototype, {
         this._spawnTracerBeam(ox, oy, oz, hx, hy, hz, dmgVal >= 70 ? 0xffd166 : 0xffe89e, pellets > 1 ? 0.025 : 0.036);
       }
 
+      if (!hitEntity && this._applyTreeBallistics) {
+        this._applyTreeBallistics(hx, hy, hz, Math.max(7.62, calMm), Math.max(1.2, calMm * 0.14), rx * 120, rz * 120);
+      }
+
       if (hitEntity && hitEntity.kind === "cryptid") {
         if (this.cryptids && this.cryptids.applyBulletHit) {
           this.cryptids.applyBulletHit(hx, hy, hz, this.audio, dmgVal >= 65, Math.max(calMm, dmgVal * 0.28));

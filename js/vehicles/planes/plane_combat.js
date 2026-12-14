@@ -344,6 +344,24 @@ Object.assign(KK.PlaneManager.prototype, {
       }
     }
 
+    // Include local spawned helicopters & aircraft (so MANPADS / Shilka can lock & test against them!)
+    if (Array.isArray(this.spawnedPlanes)) {
+      for (let i = 0; i < this.spawnedPlanes.length; i++) {
+        const sp = this.spawnedPlanes[i];
+        if (!sp || sp === this.activePlane || sp.crashed) continue;
+        const d = Math.hypot(sp.gx - originX, sp.gy - originY, sp.gz - originZ);
+        if (d <= maxRange && d > 18 && passSector(sp.gx, sp.gz)) {
+          out.push({
+            id: "lplane:" + (sp.uid || i), kind: "AIR", source: "local_spawned_plane",
+            name: (sp.spec && sp.spec.name) ? sp.spec.name : (sp.id || "AIRCRAFT").toUpperCase(),
+            gx: sp.gx, gy: sp.gy, gz: sp.gz,
+            vx: sp.vx || 0, vy: sp.vy || 0, vz: sp.vz || 0,
+            dist: d, hp: 100, maxHp: 100, ref: sp
+          });
+        }
+      }
+    }
+
     if (this.world && this.world.reconJets) {
       for (let i = 0; i < this.world.reconJets.length; i++) {
         const j = this.world.reconJets[i];
@@ -454,9 +472,10 @@ Object.assign(KK.PlaneManager.prototype, {
 
   cycleRadarTarget(game, airOnly = false) {
     const ap = this.activePlane;
-    const ox = ap ? ap.gx : (game && game.vehicle ? game.vehicle.pos.x : 0);
-    const oy = ap ? ap.gy : (game && game.vehicle ? game.vehicle.pos.y + 2.2 : 0);
-    const oz = ap ? ap.gz : (game && game.vehicle ? game.vehicle.pos.z : 0);
+    const onFoot = !!(game && game.onFoot && game.playerFoot);
+    const ox = ap ? ap.gx : (onFoot ? game.playerFoot.x : (game && game.vehicle ? game.vehicle.pos.x : 0));
+    const oy = ap ? ap.gy : (onFoot ? (game.playerFoot.y + 1.65) : (game && game.vehicle ? game.vehicle.pos.y + 2.2 : 0));
+    const oz = ap ? ap.gz : (onFoot ? game.playerFoot.z : (game && game.vehicle ? game.vehicle.pos.z : 0));
     const list = this._collectRadarTargets(game, ox, oy, oz, airOnly ? 2800 : 4800, airOnly);
     if (list.length === 0) {
       this.lockedTargetId = null;
@@ -504,20 +523,22 @@ Object.assign(KK.PlaneManager.prototype, {
     if (!this._ensureRadarDom() || !camera) return;
     const ap = this.activePlane;
     const isShilka = (mode === "shilka");
-    if (!isShilka && (!ap || !ap.spec.military)) {
+    const isManpads = (mode === "manpads");
+    if (!isShilka && !isManpads && (!ap || !ap.spec.military)) {
       this._radarOverlayEl.classList.add("hidden");
       return;
     }
     this._radarOverlayEl.classList.remove("hidden");
 
-    const ox = ap ? ap.gx : game.vehicle.pos.x;
-    const oy = ap ? ap.gy : (game.vehicle.pos.y + 2.4);
-    const oz = ap ? ap.gz : game.vehicle.pos.z;
+    const onFoot = !!(game && game.onFoot && game.playerFoot);
+    const ox = ap ? ap.gx : (onFoot ? game.playerFoot.x : game.vehicle.pos.x);
+    const oy = ap ? ap.gy : (onFoot ? (game.playerFoot.y + 1.65) : (game.vehicle.pos.y + 2.4));
+    const oz = ap ? ap.gz : (onFoot ? game.playerFoot.z : game.vehicle.pos.z);
     const cftRdrHp = (ap && ap.modules && ap.modules.cftRadar) ? ap.modules.cftRadar.hp : 100;
     const rdrRangeScale = cftRdrHp <= 0 ? 0.25 : (cftRdrHp < 40 ? 0.50 : 1.0);
-    const maxR = isShilka ? 2800 : (((ap && ap.spec && ap.spec.radarRange) || 4800) * rdrRangeScale);
+    const maxR = (isShilka || isManpads) ? 2800 : (((ap && ap.spec && ap.spec.radarRange) || 4800) * rdrRangeScale);
     let headRad = null, blindspots = null;
-    if (!isShilka && ap && ap.quat) {
+    if (!isShilka && !isManpads && ap && ap.quat) {
       this._tmpFwd.set(0, 0, 1).applyQuaternion(ap.quat);
       headRad = Math.atan2(this._tmpFwd.x, this._tmpFwd.z);
       blindspots = (ap.spec && ap.spec.radarBlindspots) || null;
@@ -922,42 +943,60 @@ Object.assign(KK.PlaneManager.prototype, {
         const ud = (p.mesh && p.mesh.userData) ? p.mesh.userData : null;
         let modKey = null;
 
-        // 1. Direct mesh/ancestor tag lookup (100% exact when hitting tagged wings, engines, or tail!)
+        // 1. Direct mesh/ancestor tag lookup (100% exact when hitting tagged wings, engines, gear, or tail!)
+        let isGearHit = false;
         if (hitObj && ud) {
           let anc = hitObj;
           while (anc && anc !== p.mesh) {
+            if (anc.userData && anc.userData.hitModule && mods[anc.userData.hitModule]) {
+              modKey = anc.userData.hitModule;
+              break;
+            }
             if (anc.userData && anc.userData.engineKey && mods[anc.userData.engineKey]) {
               modKey = anc.userData.engineKey;
               break;
             }
+            if (anc === ud.gearGroup || (anc.userData && anc.userData.isGear)) {
+              isGearHit = true;
+            }
             anc = anc.parent;
           }
-          if (!modKey && ud.tailMeshes && ud.tailMeshes.includes(hitObj) && mods.tail) {
-            modKey = "tail";
-          } else if (!modKey && ud.wingMeshesL && ud.wingMeshesL.includes(hitObj)) {
-            modKey = (p.id === "an225" && Math.abs(lx) > span * 0.27 && mods.wingLOut) ? "wingLOut" : "wingL";
-          } else if (!modKey && ud.wingMeshesR && ud.wingMeshesR.includes(hitObj)) {
-            modKey = (p.id === "an225" && Math.abs(lx) > span * 0.27 && mods.wingROut) ? "wingROut" : "wingR";
+          const isAn225 = (p.id === "an225" || p.id === "an225_mil");
+          if (!modKey && !isGearHit) {
+            if (ud.tailMeshes && ud.tailMeshes.includes(hitObj) && mods.tail) {
+              modKey = "tail";
+            } else if (ud.wingMeshesL && ud.wingMeshesL.includes(hitObj)) {
+              modKey = (isAn225 && Math.abs(lx) > span * 0.27 && mods.wingLOut) ? "wingLOut" : "wingL";
+            } else if (ud.wingMeshesR && ud.wingMeshesR.includes(hitObj)) {
+              modKey = (isAn225 && Math.abs(lx) > span * 0.27 && mods.wingROut) ? "wingROut" : "wingR";
+            }
           }
         }
 
-        // 2. Accurate plane-local spatial classification for fuselage, cockpit, engines, wings & tail
+        // 2. Accurate plane-local spatial classification for fuselage, cockpit, engines, gear, wings & tail
         if (!modKey) {
           const absX = Math.abs(lx);
           const isLeft = lx > 0;
-          if (sp.isHelicopter) {
+          const isAn225 = (p.id === "an225" || p.id === "an225_mil");
+          // Low underbelly / landing gear hits should NEVER damage wings or pilot!
+          const isLowGear = isGearHit || (ly < (isHeavy ? -1.4 : -0.75) && Math.abs(lz) < len * 0.42);
+          if (isLowGear) {
+            modKey = mods.gear ? "gear" : "fuelTank";
+          } else if (sp.isHelicopter) {
             if (lz < -len * 0.18 && mods.tail) {
               modKey = "tail";
             } else if (lz > len * 0.14) {
-              modKey = (mods.guns && ly < 0.05) ? "guns" : "pilot";
+              if (mods.guns && ly < 0.05) modKey = "guns";
+              else if (ly > 0.15 && lz < len * 0.38) modKey = "pilot";
+              else modKey = "fuelTank";
             } else if (ly > 0.75 && (mods.engineL || mods.engine)) {
-              modKey = mods.engineL ? (isLeft ? "engineL" : "engineR") : "engine";
+              modKey = (mods.engine && absX < 0.55) ? "engine" : (mods.engineL ? (isLeft ? "engineL" : "engineR") : "engine");
             } else {
               modKey = "fuelTank";
             }
           } else if (absX > fHalfW * 1.02) {
             // Wings & under-wing engine pods
-            if (p.id === "an225") {
+            if (isAn225) {
               if (ly < 1.3 && absX > 9.5 && absX < 16.5 && lz > -4) modKey = isLeft ? "engine1" : "engine4";
               else if (ly < 1.3 && absX >= 16.5 && absX < 23.5 && lz > -7) modKey = isLeft ? "engine2" : "engine5";
               else if (ly < 1.3 && absX >= 23.5 && absX < 30.5 && lz > -10) modKey = isLeft ? "engine3" : "engine6";
@@ -969,19 +1008,24 @@ Object.assign(KK.PlaneManager.prototype, {
             } else {
               modKey = isLeft ? "wingL" : "wingR";
             }
-          } else if (lz > len * 0.18) {
-            // Nose / Cockpit / Nose Engine (prop) / Nose Guns
+          } else if (lz > len * 0.16) {
+            // Nose / Cockpit / Nose Engine (prop) / Nose Guns — only hit pilot if aiming at cockpit glass height!
             if (sp.engineType === "prop" && lz > len * 0.34 && mods.engine) modKey = "engine";
             else if (mods.guns && ly < 0.05 && lz > len * 0.28) modKey = "guns";
-            else modKey = "pilot";
+            else if (ly > (isHeavy ? 1.45 : 0.14) && lz < len * 0.38 && absX < fHalfW * 0.72) modKey = "pilot";
+            else modKey = "fuelTank";
           } else if (lz < -len * 0.14) {
             // Distinguish vertical tail fin / aft empennage from rear jet engines!
             const isVerticalTail = ly > (isHeavy ? 3.2 : 1.15);
             const isFarTail = lz < -len * (isHeavy ? 0.34 : 0.42);
             if ((isVerticalTail || isFarTail) && mods.tail) {
               modKey = "tail";
-            } else if (mods.engineL || mods.engine) {
-              modKey = mods.engineL ? (isLeft ? "engineL" : "engineR") : "engine";
+            } else if (mods.engine && absX < Math.max(0.55, fHalfW * 0.45)) {
+              modKey = "engine";
+            } else if (mods.engineL && mods.engineR) {
+              modKey = isLeft ? "engineL" : "engineR";
+            } else if (mods.engine || mods.engineL) {
+              modKey = mods.engine ? "engine" : "engineL";
             } else {
               modKey = mods.tail ? "tail" : "fuelTank";
             }
@@ -1255,6 +1299,9 @@ Object.assign(KK.PlaneManager.prototype, {
       if (!airHit && !mHit && game._damageMilitiaPatrolsAt) {
         game._damageMilitiaPatrolsAt(hx, hy, hz, 8.5, 55);
       }
+      if (!airHit && !mHit && game._applyTreeBallistics && bestT < 1500) {
+        game._applyTreeBallistics(hx, hy, hz, cal, cal >= 25 ? 4.5 : 2.8, rx * 200, rz * 200);
+      }
       if (!airHit && !mHit && game.particles && bestT < 1500) {
         game.particles.emitCrashBurst(hx, hy + 0.5, hz, 0.95, "rock", game.weather ? game.weather.weather : "clear");
       }
@@ -1483,6 +1530,23 @@ Object.assign(KK.PlaneManager.prototype, {
         if (m.fromLocal && game) {
           if (directTarget && directTarget.source === "patrol_jet") {
             this._destroyPatrolJet(directTarget.ref, game, m.kind === "AAM" ? "AAM SEEKER" : "AGM");
+          } else if (directTarget && directTarget.source === "fortress_drone" && directTarget.ref) {
+            directTarget.ref.hp = 0;
+            if (game.aiFortress && game.aiFortress.applyExplosionAt) {
+              game.aiFortress.applyExplosionAt(m.gx, hitY, m.gz, 20.0, 320, game);
+            }
+            if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "DRONE SPLASHED!");
+          } else if (directTarget && directTarget.source === "local_spawned_plane" && directTarget.ref) {
+            if (this.damagePlaneInstance) {
+              this.damagePlaneInstance(directTarget.ref, 85, m.kind === "AAM" ? "MANPADS / AAM" : "AGM", game);
+            } else if (directTarget.ref.modules) {
+              for (const mk of Object.keys(directTarget.ref.modules)) {
+                if (directTarget.ref.modules[mk] && typeof directTarget.ref.modules[mk].hp === "number") {
+                  directTarget.ref.modules[mk].hp = Math.max(0, directTarget.ref.modules[mk].hp - 65);
+                }
+              }
+            }
+            if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "AIRCRAFT HIT!");
           } else if (directTarget && directTarget.source === "mecha" && game.savannaMechas && game.savannaMechas.checkProjectileHit) {
             game.savannaMechas.checkProjectileHit(m.gx - dirX * 14, hitY - dirY * 14, m.gz - dirZ * 14, dirX, dirY, dirZ, 75, 152, game.particles, game.audio, game);
             if (game.showCombatHitmarker) game.showCombatHitmarker("crit", "ATGM HIT MECHA!");
