@@ -1203,6 +1203,15 @@ KK.AvatarBuilder = {
             kneeR.rotation.x = (1 - kArc) * 0.25;
             torsoPiv.rotation.x = -kArc * 0.24;
             armL.rotation.x = kArc * 0.55; armR.rotation.x = -kArc * 0.45;
+          } else if (ex.emote === "67") {
+            // Iconic "6-7" alternating palms-up balancing gesture (#67)!
+            const bob = Math.sin(tE * 0.68);
+            armL.rotation.set(-0.78 + bob * 0.36, -0.18, 0.24);
+            elbowL.rotation.set(-0.85 - bob * 0.22, 0, 0);
+            armR.rotation.set(-0.78 - bob * 0.36,  0.18, -0.24);
+            elbowR.rotation.set(-0.85 + bob * 0.22, 0, 0);
+            torsoPiv.rotation.z = -bob * 0.08;
+            headGrp.rotation.z = bob * 0.10;
           }
         }
 

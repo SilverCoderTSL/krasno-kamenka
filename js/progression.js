@@ -180,7 +180,7 @@ KK.ProgressionManager = class ProgressionManager {
     const g = this.game;
     if (!g) return;
 
-    // 0. Passive Distance XP (+25 XP per km traveled by land, sea, or air!)
+    // 0. Passive Distance XP (+25 XP per km) & Exploration Cash (+$1 per 100m in any vehicle, incl. passengers #25!)
     if (typeof focusGx === "number" && typeof focusGz === "number") {
       if (this._lastDistX !== undefined) {
         const stepM = Math.hypot(focusGx - this._lastDistX, focusGz - this._lastDistZ);
@@ -190,6 +190,15 @@ KK.ProgressionManager = class ProgressionManager {
             const kms = Math.floor(this._distXpAccum / 1000);
             this._distXpAccum -= kms * 1000;
             this.addXp(kms * 25, "Distance Traveled");
+          }
+          const inAnyVehicle = !g.onFoot || !!g.ridingWithPeerId || !!g.ridingPlanePeerId || !!(g.planes && g.planes.activePlane) || !!(g.boats && g.boats.activeBoat);
+          if (inAnyVehicle) {
+            this._distCashAccum = (this._distCashAccum || 0) + stepM;
+            if (this._distCashAccum >= 100) {
+              const dollars = Math.floor(this._distCashAccum / 100);
+              this._distCashAccum -= dollars * 100;
+              g.money = (g.money || 0) + dollars;
+            }
           }
         }
       }

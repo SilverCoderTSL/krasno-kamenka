@@ -953,9 +953,28 @@ KK.Game = class Game {
       setTimeout(() => { if (bootLoader.parentNode) bootLoader.style.display = "none"; }, 320);
     }
 
-    setTimeout(() => {
-      // #21 Clean boot without wall-of-text welcome toast
-    }, 650);
+    // #94 Post-loading headphones recommendation splash (fades in, holds, fades out into main menu)
+    if (!document.getElementById("kk-headphones-splash")) {
+      const sp = document.createElement("div");
+      sp.id = "kk-headphones-splash";
+      sp.style.cssText = "position:fixed;inset:0;z-index:99998;display:flex;flex-direction:column;align-items:center;justify-content:center;gap:14px;background:radial-gradient(circle at center,#0d1522 0%,#05080f 100%);color:#e2e8f0;font-family:Inter,system-ui,sans-serif;opacity:0;transition:opacity 0.65s ease;cursor:pointer;";
+      sp.innerHTML = `
+        <svg viewBox="0 0 24 24" width="54" height="54" fill="none" stroke="#38bdf8" stroke-width="1.6" stroke-linecap="round" stroke-linejoin="round">
+          <path d="M3 18v-6a9 9 0 0 1 18 0v6"/><path d="M21 19a2 2 0 0 1-2 2h-1a2 2 0 0 1-2-2v-3a2 2 0 0 1 2-2h3zM3 19a2 2 0 0 0 2 2h1a2 2 0 0 0 2-2v-3a2 2 0 0 0-2-2H3z"/>
+        </svg>
+        <div style="font-size:18px;font-weight:600;letter-spacing:0.06em;text-transform:uppercase;color:#f8fafc;">For the best experience, please wear headphones</div>
+        <div style="font-size:12px;color:#94a3b8;letter-spacing:0.04em;">Spatial Engine, Storm &amp; Combat Audio Enabled • Click anywhere to continue</div>`;
+      const dismiss = () => {
+        if (sp._dismissed) return;
+        sp._dismissed = true;
+        sp.style.opacity = "0";
+        setTimeout(() => { if (sp.parentNode) sp.parentNode.removeChild(sp); }, 680);
+      };
+      sp.addEventListener("click", dismiss);
+      document.body.appendChild(sp);
+      requestAnimationFrame(() => { sp.style.opacity = "1"; });
+      setTimeout(dismiss, 2400);
+    }
   }
 
 };

@@ -24,11 +24,11 @@ Object.assign(KK.Game.prototype, {
           <span class="tut-speaker" style="color:#c084fc;font-weight:900;font-size:12.5px;">📡 [DEV // DISPATCH]</span>
           <button id="tut-skip-btn" class="tut-skip" style="background:transparent;border:1px solid #475569;color:#94a3b8;border-radius:4px;font-family:monospace;font-size:10px;padding:2px 7px;cursor:pointer;" onclick="window.__GAME__ && window.__GAME__.skipTutorial()">SKIP</button>
         </div>
-        <div id="tutorial-obj" class="tut-obj" style="background:rgba(168,85,247,0.18);border-left:3px solid #a855f7;color:#e9d5ff;font-size:11px;font-weight:800;padding:4px 8px;margin-bottom:8px;border-radius:3px;">STEP 1/4: Drive to HQ Warehouse &amp; press [F]</div>
+        <div id="tutorial-obj" class="tut-obj" style="background:rgba(168,85,247,0.18);border-left:3px solid #ffbe0b;color:#e9d5ff;font-size:11px;font-weight:800;padding:4px 8px;margin-bottom:8px;border-radius:3px;">STEP 1/4: Drive to HQ Warehouse &amp; press [F]</div>
         <div id="tutorial-text" class="tut-text" style="font-size:13px;line-height:1.48;min-height:48px;color:#f1f5f9;white-space:pre-wrap;"></div>
         <div class="tut-footer" style="display:flex;justify-content:space-between;align-items:center;margin-top:9px;">
           <span class="tut-hint" style="font-size:10.5px;color:#94a3b8;">[ENTER] or NEXT</span>
-          <button id="tut-next-btn" class="tut-next" style="background:#a855f7;color:#070a0f;border:none;border-radius:5px;font-family:monospace;font-weight:900;font-size:11.5px;padding:4px 11px;cursor:pointer;" onclick="window.__GAME__ && window.__GAME__.advanceTutorialDialog()">NEXT ▶</button>
+          <button id="tut-next-btn" class="tut-next" style="background:#ffbe0b;color:#070a0f;border:none;border-radius:5px;font-family:monospace;font-weight:900;font-size:11.5px;padding:4px 11px;cursor:pointer;" onclick="window.__GAME__ && window.__GAME__.advanceTutorialDialog()">NEXT ▶</button>
         </div>`;
       document.body.appendChild(box);
     }
@@ -199,7 +199,7 @@ Object.assign(KK.Game.prototype, {
       this.showTutorialDialog([
         "* Rise and shine, rookie! Welcome to Kamenka-Central HQ — yeah, we upgraded from a rusty shack to a whole Soviet city with our own Kremlin. Zolotoy's money, our concrete!",
         "* Your engine's already purring: [WASD] drives, [SPACE] handbrake, [V] cycles 2H/4H/4L, [C] swaps cameras, [I] kills/cranks ignition (remember that one...), and [Shift+F] bails out.",
-        "* See that HQ Cargo Warehouse with the bouncing purple arrow? Pull into the bay and hit [F] to grab your first milk run to Outpost East. Totally peaceful drive. Probably."
+        "* See that HQ Cargo Warehouse with the bouncing yellow arrow? Pull into the bay and hit [F] to grab your first milk run to Outpost East. Totally peaceful drive. Probably."
       ]);
     }
     if (this.tutorialStep === 2 && !this._tutTipShown && this.vehicle && Math.hypot(this.vehicle.pos.x, this.vehicle.pos.z) > 120) {
@@ -234,7 +234,7 @@ Object.assign(KK.Game.prototype, {
         if (objEl) {
           objEl.textContent = this._introEngineLocked
             ? "⚠ ENGINE STALLED! MASH [I] TO CRANK IGNITION!"
-            : "STEP 2/4: Follow PURPLE GPS to Outpost East Warehouse";
+            : "STEP 2/4: Follow YELLOW GPS to Outpost East Warehouse";
         }
       } else if (this.tutorialStep === 3) {
         ax = (tE && tE.dockX !== undefined) ? tE.dockX : 1350;
@@ -479,12 +479,7 @@ Object.assign(KK.Game.prototype, {
         this._introEngineLocked = false;
         this._setBridgeIntroBanner(null);
 
-        // Engine finally catches with a roar!
-        if (this.vehicle) {
-          this.vehicle.ignitionOn = true;
-          this.vehicle.engineRunning = true;
-          this.vehicle.rpm = Math.max(this.vehicle.rpm || 0, 1400);
-        }
+        // Engine stays stalled so player manually learns to press [I] to reignite (#24)!
         if (this.audio && this.audio.playMechaVictoryHorn) {
           this.audio.playMechaVictoryHorn(0.95);
         }
@@ -494,8 +489,8 @@ Object.assign(KK.Game.prototype, {
         }
         this.showTutorialDialog([
           "* BOOOOOOM!! EAT SOVIET ROCKETS, YOU WALKING AIR-RAID SIREN! Haha, did you see that?!",
-          "* Meet KRASNO-01 'Chasovoy' — he's waving you through! Zolotoy City gave HQ their fancy EINHEIT mecha blueprints, and when the cryptids cut our supply lines, we went semi-independent and welded our own 42-meter Krasno Division Iron Ring.",
-          "* Three of those bad boys guard the Rust Basin (check your map [M] for the red-star markers). Your engine caught — punch it to Outpost East, comrade!"
+          "* Meet KRASNO-01 'Chasovoy' — he's waving you through! Three of those 42-meter mechas guard the Rust Basin (check your map [M]).",
+          "* That thing killed your ignition! Press [I] right now to crank your engine back to life, then follow the yellow arrow to Outpost East!"
         ]);
       }
     } else if (bi.phase === "wave") {
@@ -555,16 +550,22 @@ Object.assign(KK.Game.prototype, {
     this.tutorialStep = 3;
     if (this.vehicle) {
       this.vehicle.tutorialSensitiveDmg = false;
-      // Ensure there is at least minor radiator wear to repair if the player drove cleanly
-      const rad = this.vehicle.vState && this.vehicle.vState.parts && this.vehicle.vState.parts.radiator;
-      if (rad && rad.hp > 92 && this.vehicle._wearPart) {
-        this.vehicle._wearPart("radiator", 15);
+      // Bend the front tie-rod ~5 degrees (0.088 rad) so the player visibly feels & sees what needs fixing (#24)!
+      const vsT = this.vehicle.vState;
+      if (vsT) {
+        if (vsT.parts && vsT.parts.tieRods) {
+          vsT.parts.tieRods.hp = Math.min(vsT.parts.tieRods.hp, 38);
+        }
+        if (vsT.health) {
+          vsT.health.tieRodBias = 0.088; // ~5.0 degrees steering pull
+        }
       }
+      if (this.audio && this.audio.playImpact) this.audio.playImpact(0.45);
     }
     this.showTutorialDialog([
-      "* Ouch! Caught a rock in the grille — your engine bay simulates individual parts (radiator, shocks, pistons, the works).",
-      "* Pull over, hit [F] (or [Shift+F]) to hop out, walk to your engine bay, and press [F] to pop the hood and patch it up.",
-      "* (Pro tip: hold [X] anytime to see your rig's live 3D X-Ray skeleton!)"
+      "* CRUNCH! You clipped a boulder and bent your front tie-rod by 5° — feel that steering pull!",
+      "* Pull over, press [F] to step out, walk to the front/engine bay, and press [F] to inspect & repair your bent tie-rod.",
+      "* (Hold [X] anytime to view your live 3D X-Ray skeleton and spot bent or worn parts!)"
     ]);
   },
 
