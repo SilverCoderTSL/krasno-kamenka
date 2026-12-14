@@ -2609,19 +2609,126 @@ Object.assign(KK.Game.prototype, {
     if (!this._contextLost) {
       this.renderer.render(this.scene, this.camera);
     }
-    if (this._perfHudVisible) {
+    if (this._perfHudMode > 0) {
+      if (dt > 0 && dt < 0.5) {
+        if (!this._fpsSamples) this._fpsSamples = [];
+        this._fpsSamples.push(1 / dt);
+        if (this._fpsSamples.length > 60) this._fpsSamples.shift();
+      }
       this._perfHudAccum = (this._perfHudAccum || 0) + dt;
-      if (this._perfHudAccum >= 0.25) {
+      const refreshInterval = this._perfHudMode === 2 ? 0.45 : 0.25;
+      if (this._perfHudAccum >= refreshInterval) {
         this._perfHudAccum = 0;
         const el = document.getElementById("kk-perf-hud");
         if (el && this.renderer && this.renderer.info) {
           const ri = this.renderer.info;
           const fps = Math.round(this._fpsSmooth || 60);
           const ms = (dt * 1000).toFixed(1);
-          el.textContent =
-            `FPS: ${fps} (${ms}ms) | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
-            `Draws: ${ri.render.calls} | Tris: ${(ri.render.triangles / 1000).toFixed(1)}k\n` +
-            `Geos: ${ri.memory.geometries} | Tex: ${ri.memory.textures} | DPR: ${this.renderer.getPixelRatio().toFixed(2)}`;
+          if (this._perfHudMode === 1) {
+            el.textContent =
+              `FPS: ${fps} (${ms}ms) | Preset: ${(this.gfxPreset || "high").toUpperCase()} [F3×2: Deep]\n` +
+              `Draws: ${ri.render.calls} | Tris: ${(ri.render.triangles / 1000).toFixed(1)}k\n` +
+              `Geos: ${ri.memory.geometries} | Tex: ${ri.memory.textures} | DPR: ${this.renderer.getPixelRatio().toFixed(2)}`;
+          } else {
+            // MODE 2: SUPER-DETAILED MINECRAFT-STYLE DEEP PROFILER
+            let low1 = fps;
+            if (this._fpsSamples && this._fpsSamples.length >= 10) {
+              const sorted = this._fpsSamples.slice().sort((a, b) => a - b);
+              low1 = Math.round(sorted[Math.max(0, Math.floor(sorted.length * 0.05))]);
+            }
+            const mem = (typeof performance !== "undefined" && performance.memory) ? performance.memory : null;
+            const ramStr = mem
+              ? `${(mem.usedJSHeapSize / 1048576).toFixed(0)} / ${(mem.totalJSHeapSize / 1048576).toFixed(0)} MB (Lim ${(mem.jsHeapSizeLimit / 1048576).toFixed(0)} MB)`
+              : `N/A (Chromium/Edge exposes JS Heap)`;
+            const gpuName = (this._gpuRendererStr || "WebGL GPU").replace(/ANGLE \(([^)]+)\)/, "$1").slice(0, 48);
+            const shadOn = !!(this.renderer.shadowMap && this.renderer.shadowMap.enabled);
+            const shadSz = (this.weather && this.weather.sunLight && this.weather.sunLight.shadow && this.weather.sunLight.shadow.mapSize)
+              ? this.weather.sunLight.shadow.mapSize.width : 0;
+            const shdProg = ri.programs ? ri.programs.length : 0;
+
+            // Live Scenegraph Draw-Call Attribution (only runs 2x/sec in Mode 2!)
+            const buckets = new Map();
+            const addBk = (label, meshes, shadows) => {
+              let b = buckets.get(label);
+              if (!b) { b = { m: 0, s: 0 }; buckets.set(label, b); }
+              b.m += meshes; b.s += shadows;
+            };
+            const countSubtree = (obj, label) => {
+              if (!obj || !obj.visible) return;
+              let m = 0, s = 0;
+              const walk = (n) => {
+                if (!n || !n.visible) return;
+                if (n.isMesh || n.isLine || n.isPoints || n.isSprite) {
+                  m++;
+                  if (n.castShadow) s++;
+                }
+                const ch = n.children;
+                for (let i = 0; i < ch.length; i++) walk(ch[i]);
+              };
+              walk(obj);
+              if (m > 0) addBk(label, m, s);
+            };
+            const w = this.world;
+            if (w && w.rootGroup && w.rootGroup.visible) {
+              const chunkGrps = new Set();
+              if (w.chunks) for (const c of w.chunks.values()) if (c && c.group) chunkGrps.add(c.group);
+              for (const child of w.rootGroup.children) {
+                if (!child || !child.visible) continue;
+                let lbl = "World POIs/Towns";
+                if (chunkGrps.has(child)) lbl = "Terrain Chunks";
+                else if (child === w.zolotoyCityGroup) lbl = "Zolotoy City";
+                else if (child === w.zolotoyAirportGroup) lbl = "Zolotoy Airport";
+                else if (child === w.megaBridgeGroup) lbl = "Mega Bridge";
+                else if (child === w.oceanMesh || child === w.macroTerrainMesh || child === w.farIslandsGroup) lbl = "Ocean & Macro";
+                else if (this.fatApeFarm && child === this.fatApeFarm.farmGroup) lbl = "Fat Ape Farm";
+                else if (this.captainSlowBar && child === this.captainSlowBar.pubGroup) lbl = "Captain Slow Bar";
+                else if (this.buttonsMesa && child === this.buttonsMesa.mesaGroup) lbl = "Buttons Mesa";
+                countSubtree(child, lbl);
+              }
+            }
+            if (this.scene) {
+              for (const child of this.scene.children) {
+                if (!child || !child.visible || (w && child === w.rootGroup)) continue;
+                let lbl = "Scene Other";
+                if (this.vehicleRig && child === this.vehicleRig.root) lbl = "Player Vehicle";
+                else if (this.localAvatar && child === this.localAvatar) lbl = "Player Avatar";
+                else if (this.planes && this.planes.planes && this.planes.planes.some(pl => pl && pl.mesh === child)) lbl = "Aircraft/Helis";
+                else if (this.boats && this.boats.boats && this.boats.boats.some(bt => bt && bt.mesh === child)) lbl = "Boats/Ships";
+                else if (this.entities && this.entities.npcTraffic && this.entities.npcTraffic.some(tc => tc && tc.rig && tc.rig.root === child)) lbl = "NPC Traffic";
+                else if (this.entities && ((this.entities.animals && this.entities.animals.some(a => a && a.mesh === child)) || (this.entities.townNpcs && this.entities.townNpcs.some(p => p && p.mesh === child)))) lbl = "Wildlife & NPCs";
+                else if (this.weather && (child === this.weather.skyDome || child === this.weather.cloudGroup || child === this.weather.rainLines || child === this.weather.snowPoints)) lbl = "Weather & Sky";
+                else if (this.aiFortress && child === this.aiFortress.group) lbl = "Bastion-140";
+                countSubtree(child, lbl);
+              }
+            }
+            const topArr = Array.from(buckets.entries()).sort((a, b) => (b[1].m + b[1].s) - (a[1].m + a[1].s)).slice(0, 8);
+            let totalVisM = 0, totalShadM = 0;
+            for (const [, v] of buckets.entries()) { totalVisM += v.m; totalShadM += v.s; }
+            const topLines = topArr.map(([k, v]) => `  ${k.padEnd(18)} ${String(v.m).padStart(4)} meshes | ${String(v.s).padStart(3)} shd`).join("\n");
+
+            const nChunks = (w && w.chunks) ? w.chunks.size : 0;
+            let cullVis = 0, cullTot = 0;
+            if (w && w._worldCullGroups) {
+              cullTot = w._worldCullGroups.length;
+              for (let i = 0; i < cullTot; i++) if (w._worldCullGroups[i].obj && w._worldCullGroups[i].obj.visible) cullVis++;
+            }
+            const nNpcCars = (this.entities && this.entities.npcTraffic) ? this.entities.npcTraffic.filter(t => t && t.active).length : 0;
+            const nWild = (this.entities && this.entities.animals) ? this.entities.animals.filter(a => a && a.mesh && a.mesh.visible).length : 0;
+            const nMsl = (this.planes && this.planes.activeMissiles) ? this.planes.activeMissiles.length : 0;
+            const nTrc = this.tracers ? this.tracers.length : 0;
+
+            el.textContent =
+              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.3"} DEEP PROFILER [F3: Hide] ━━\n` +
+              `FPS: ${fps} (5% Low: ${low1}) | Frame: ${ms}ms | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
+              `GPU: ${gpuName}\n` +
+              `Res: ${this.canvas.width}×${this.canvas.height} (DPR ${this.renderer.getPixelRatio().toFixed(2)}) | Shaders: ${shdProg}\n` +
+              `Draws: ${ri.render.calls} | Tris: ${(ri.render.triangles / 1000).toFixed(1)}k | Geos: ${ri.memory.geometries} | Tex: ${ri.memory.textures}\n` +
+              `Shadows: ${shadOn ? `ON (${shadSz}px, stride ${this._shadowStride || 1})` : "OFF"} | VisMeshes: ${totalVisM} (${totalShadM} shd)\n` +
+              `RAM (JS Heap): ${ramStr}\n` +
+              `World: Chunks ${nChunks} (R=${KK.CHUNK_RADIUS}) | POIs ${cullVis}/${cullTot} | Traffic ${nNpcCars} | Wild ${nWild} | Msl ${nMsl} | Trc ${nTrc}\n` +
+              `── TOP DRAW-CALL SOURCES (Visible Meshes | Shadow Casters) ──\n` +
+              topLines;
+          }
         }
       }
     }

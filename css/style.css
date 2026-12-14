@@ -1825,6 +1825,17 @@ body.gfx-low *::after {
 .kk-perf-hud.hidden {
   display: none;
 }
+.kk-perf-hud.detailed {
+  top: 64px !important;
+  padding: 9px 12px;
+  font-size: 10.5px;
+  line-height: 1.38;
+  background: rgba(5, 9, 15, 0.92);
+  border: 1px solid rgba(56, 189, 248, 0.52);
+  box-shadow: 0 10px 28px rgba(0, 0, 0, 0.65);
+  color: #cbd5e1;
+  max-width: min(520px, 92vw);
+}
 
 
 /* ============================================================================

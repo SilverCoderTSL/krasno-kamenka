@@ -84,8 +84,15 @@ KK.Game = class Game {
     this.renderer.toneMappingExposure = 1.05;
     this._shadowFrame = 0;
     this._contextLost = false;
+    this._perfHudMode = 0; // 0=hidden, 1=compact, 2=super-detailed report
     this._perfHudVisible = false;
     this._perfHudAccum = 0;
+    this._fpsSamples = [];
+    try {
+      const _gl = this.renderer.getContext();
+      const _dbg = _gl && _gl.getExtension("WEBGL_debug_renderer_info");
+      this._gpuRendererStr = _dbg ? String(_gl.getParameter(_dbg.UNMASKED_RENDERER_WEBGL) || "WebGL GPU") : "WebGL GPU";
+    } catch (_) { this._gpuRendererStr = "WebGL GPU"; }
     this.canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
       this._contextLost = true;
@@ -99,9 +106,14 @@ KK.Game = class Game {
     window.addEventListener("keydown", (e) => {
       if (e.code === "F3") {
         e.preventDefault();
-        this._perfHudVisible = !this._perfHudVisible;
+        this._perfHudMode = ((this._perfHudMode || 0) + 1) % 3;
+        this._perfHudVisible = this._perfHudMode > 0;
+        this._perfHudAccum = 99;
         const el = document.getElementById("kk-perf-hud");
-        if (el) el.classList.toggle("hidden", !this._perfHudVisible);
+        if (el) {
+          el.classList.toggle("hidden", this._perfHudMode === 0);
+          el.classList.toggle("detailed", this._perfHudMode === 2);
+        }
       }
     });
 
