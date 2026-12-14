@@ -860,7 +860,13 @@ KK.WeatherSystem = class WeatherSystem {
     } else {
       this.nvgLight.intensity = 0;
       this.scene.background = this._skyOut;
-      this.scene.fog.color.copy(this._skyOut);
+      // Match fog color cleanly to horizon sky gradient (including twilight warm glow #72)
+      const twilightAmt = Math.max(0, 1.0 - Math.abs(sunY - 0.04) / 0.22) * (1.0 - Math.min(1, stormFactor * 0.75));
+      if (!this._horizonFogCol) this._horizonFogCol = new THREE.Color();
+      if (!this._twilightWarmCol) this._twilightWarmCol = new THREE.Color(0xe8905a);
+      this._horizonFogCol.copy(this._skyOut);
+      if (twilightAmt > 0.01) this._horizonFogCol.lerp(this._twilightWarmCol, twilightAmt * 0.36);
+      this.scene.fog.color.copy(this._horizonFogCol);
       if (this._fogSmooth === undefined) this._fogSmooth = fogDensity;
       this._fogSmooth += (fogDensity - this._fogSmooth) * Math.min(1, safeDt * 1.4);
       this.scene.fog.density = this._fogSmooth;

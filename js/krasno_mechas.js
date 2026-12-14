@@ -656,10 +656,6 @@ window.KK = window.KK || {};
             if (de.timer >= 1.35) {
               de.phase = "shrug";
               de.timer = 0;
-              if (!de.toasted && ui && dP < 160) {
-                de.toasted = true;
-                ui.toast(`🤖 ${m.displayName} looks down, shrugs... and joins the Kazachok!!`);
-              }
             }
           } else if (de.phase === "shrug") {
             if (de.timer >= 1.45) {
@@ -851,37 +847,50 @@ window.KK = window.KK || {};
         let legZL = zL, legZR = zR;
         let danceKick = 0, danceHop = 0;
 
-        if (dancePhase === "dance" && m.danceEgg) {
+        // Smoothly ramp danceBlend (0..1) so shrugging into dance and rising back out never snaps abruptly (#23)
+        const wantDance = (dancePhase === "dance" && !!m.danceEgg) ? 1.0 : 0.0;
+        m._danceBlend = (m._danceBlend || 0) + (wantDance - (m._danceBlend || 0)) * Math.min(1, dt * 2.8);
+        const db = m._danceBlend;
+        const basePelvY = pelvY;
+        const baseRotZ = isMoving ? sL * (isSprinting ? 0.10 : 0.055) : 0;
+        const baseRotX = isSprinting ? 0.20 : 0.02;
+
+        if (db > 0.01 && m.danceEgg) {
           const dBeat = m.danceEgg.timer * 4.4;
           danceKick = Math.sin(dBeat);
           danceHop = Math.abs(Math.sin(dBeat));
           const lExt = Math.max(0, danceKick);
           const rExt = Math.max(0, -danceKick);
-          // Heavy Soviet Cossack squat + alternating straight kicks forward!
-          pelvY = minFootAnkleY + 3.05 + danceHop * 0.44;
-          legZL = lExt * 3.15 - rExt * 0.35;
-          legZR = rExt * 3.15 - lExt * 0.35;
-          ankleLocalYL = (gL.h - m._smoothRootY) / sc + 0.48 + lExt * 1.15;
-          ankleLocalYR = (gR.h - m._smoothRootY) / sc + 0.48 + rExt * 1.15;
-          m.pelvisGrp.rotation.z = -danceKick * 0.09;
-          m.pelvisGrp.rotation.x = 0.08 - danceHop * 0.05;
-          // Heavy rhythmic foot-thump & dust burst on every alternating beat!
-          const kHalf = Math.floor(dBeat / Math.PI);
-          if (kHalf !== m.danceEgg.lastKickHalf) {
-            m.danceEgg.lastKickHalf = kHalf;
-            if (dP < 500) {
-              const prox = Math.max(0, 1.0 - dP / 500);
-              this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * 0.36);
-              if (audio && audio.playMechaFootstep) audio.playMechaFootstep(prox * 0.58, false);
-            }
-            if (particles && dP < 700) {
-              const plantL = (kHalf % 2 === 0);
-              this._emitBehemothFootDust(plantL ? lFootWx : rFootWx, plantL ? gL.h : gR.h, plantL ? lFootWz : rFootWz, particles, false);
+          const dPelvY = minFootAnkleY + 3.05 + danceHop * 0.44;
+          const dLegZL = lExt * 3.15 - rExt * 0.35;
+          const dLegZR = rExt * 3.15 - lExt * 0.35;
+          const dAnkL = (gL.h - m._smoothRootY) / sc + 0.48 + lExt * 1.15;
+          const dAnkR = (gR.h - m._smoothRootY) / sc + 0.48 + rExt * 1.15;
+          pelvY = basePelvY + (dPelvY - basePelvY) * db;
+          legZL = legZL + (dLegZL - legZL) * db;
+          legZR = legZR + (dLegZR - legZR) * db;
+          ankleLocalYL = ankleLocalYL + (dAnkL - ankleLocalYL) * db;
+          ankleLocalYR = ankleLocalYR + (dAnkR - ankleLocalYR) * db;
+          m.pelvisGrp.rotation.z = baseRotZ + (-danceKick * 0.09 - baseRotZ) * db;
+          m.pelvisGrp.rotation.x = baseRotX + (0.08 - danceHop * 0.05 - baseRotX) * db;
+          if (wantDance > 0.5) {
+            const kHalf = Math.floor(dBeat / Math.PI);
+            if (kHalf !== m.danceEgg.lastKickHalf) {
+              m.danceEgg.lastKickHalf = kHalf;
+              if (dP < 500) {
+                const prox = Math.max(0, 1.0 - dP / 500);
+                this.cameraShakeOut = Math.max(this.cameraShakeOut, prox * 0.36);
+                if (audio && audio.playMechaFootstep) audio.playMechaFootstep(prox * 0.58, false);
+              }
+              if (particles && dP < 700) {
+                const plantL = (kHalf % 2 === 0);
+                this._emitBehemothFootDust(plantL ? lFootWx : rFootWx, plantL ? gL.h : gR.h, plantL ? lFootWz : rFootWz, particles, false);
+              }
             }
           }
         } else {
-          m.pelvisGrp.rotation.z = isMoving ? sL * (isSprinting ? 0.10 : 0.055) : 0;
-          m.pelvisGrp.rotation.x = isSprinting ? 0.20 : 0.02;
+          m.pelvisGrp.rotation.z = baseRotZ;
+          m.pelvisGrp.rotation.x = baseRotX;
         }
         m.pelvisGrp.position.y = pelvY;
 

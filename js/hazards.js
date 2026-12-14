@@ -982,6 +982,15 @@ KK.HazardManager = class HazardManager {
       const torRad = 88 * Math.max(0.7, tSc);
       const liftRad = 28 * Math.max(0.7, tSc);
       const tStr = this.tornado.strength || 1.0;
+      const gRefT = window.__GAME__;
+      // Terrifying proximity freight-train tornado vortex roar (#40)
+      if (dTor < 420 && gRefT && gRefT.audio && gRefT.audio.playTornadoRoar) {
+        this._torRoarCd = (this._torRoarCd || 0) - dt;
+        if (this._torRoarCd <= 0) {
+          this._torRoarCd = 0.65;
+          gRefT.audio.playTornadoRoar(Math.max(0.12, 1.0 - dTor / 420));
+        }
+      }
       if (dTor < torRad) {
         const pull = Math.pow(1 - dTor / torRad, 1.5);
         const massResist = Math.min(1.3, 2100 / Math.max(950, vehicle.getTotalMassKg()));
@@ -994,6 +1003,48 @@ KK.HazardManager = class HazardManager {
         if (dTor < liftRad) {
           vehicle.vel.y += pull * 24.0 * tStr * massResist * dt;
           vehicle.angVel.y += pull * 2.2 * tStr * massResist * dt;
+        }
+        // Tornado also pulls & tosses player on foot (#43)!
+        if (gRefT && gRefT.onFoot && gRefT.playerFoot) {
+          const pf = gRefT.playerFoot;
+          const dPf = Math.hypot(this.tornado.gx - pf.x, this.tornado.gz - pf.z);
+          if (dPf < torRad) {
+            const pPull = Math.pow(1 - dPf / torRad, 1.35) * tStr;
+            const pdx = (this.tornado.gx - pf.x) / Math.max(1, dPf);
+            const pdz = (this.tornado.gz - pf.z) / Math.max(1, dPf);
+            pf.x += (pdx * 0.72 - pdz * 0.68) * pPull * 22.0 * dt;
+            pf.z += (pdz * 0.72 + pdx * 0.68) * pPull * 22.0 * dt;
+            if (dPf < liftRad * 1.15) gRefT._footJumpVy = Math.max(gRefT._footJumpVy || 0, 5.5 + pPull * 11.0);
+          }
+        }
+      }
+      // Tornado pulls & tumbles nearby NPC traffic cars & town pedestrians (#43)!
+      if (gRefT && gRefT.entities && Array.isArray(gRefT.entities.npcTraffic)) {
+        for (const nc of gRefT.entities.npcTraffic) {
+          if (!nc || !nc.active) continue;
+          const dNc = Math.hypot(this.tornado.gx - nc.gx, this.tornado.gz - nc.gz);
+          if (dNc < torRad * 1.1) {
+            const nPull = Math.pow(1 - dNc / (torRad * 1.1), 1.4) * tStr;
+            const ndx = (this.tornado.gx - nc.gx) / Math.max(1, dNc);
+            const ndz = (this.tornado.gz - nc.gz) / Math.max(1, dNc);
+            nc.knockVx = (nc.knockVx || 0) + (ndx * 0.7 - ndz * 0.7) * nPull * 32 * dt;
+            nc.knockVz = (nc.knockVz || 0) + (ndz * 0.7 + ndx * 0.7) * nPull * 32 * dt;
+            nc.spinVel = (nc.spinVel || 0) + nPull * 4.5 * dt;
+            nc.wreckTimer = Math.max(nc.wreckTimer || 0, 3.5);
+          }
+        }
+      }
+      if (gRefT && gRefT.townNpcs && Array.isArray(gRefT.townNpcs.npcs)) {
+        for (const npc of gRefT.townNpcs.npcs) {
+          if (!npc || npc.dead) continue;
+          const dN = Math.hypot(this.tornado.gx - npc.gx, this.tornado.gz - npc.gz);
+          if (dN < torRad) {
+            const npPull = Math.pow(1 - dN / torRad, 1.3) * tStr;
+            const ndx = (this.tornado.gx - npc.gx) / Math.max(1, dN);
+            const ndz = (this.tornado.gz - npc.gz) / Math.max(1, dN);
+            npc.gx += (ndx * 0.7 - ndz * 0.7) * npPull * 18 * dt;
+            npc.gz += (ndz * 0.7 + ndx * 0.7) * npPull * 18 * dt;
+          }
         }
       }
     } else {

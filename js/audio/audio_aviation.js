@@ -575,28 +575,38 @@ Object.assign(KK.AudioEngine.prototype, {
   playFlakBurst(intensity = 0.6) {
     if (!this.started || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
-    const jit = 0.92 + Math.random() * 0.16;
-    const v = Math.min(0.55, 0.42 * intensity);
+    const jit = 0.88 + Math.random() * 0.24;
+    const v = Math.min(0.72, 0.56 * intensity);
     const out = this.gunBus || this.weaponBus || this.master;
 
-    // 1. Sharp shrapnel detonation snap
-    const snap = this._spawnWeaponNoise(t, 0.055, true, jit);
+    // 1. Deep terrifying 88mm/100mm AA cannon shockwave thump (#49)
+    const sub = this.ctx.createOscillator(); sub.type = "triangle";
+    sub.frequency.setValueAtTime(118 * jit, t);
+    sub.frequency.exponentialRampToValueAtTime(36, t + 0.24);
+    const subG = this.ctx.createGain();
+    subG.gain.setValueAtTime(v * 0.85, t);
+    subG.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
+    sub.connect(subG); subG.connect(out);
+    sub.start(t); sub.stop(t + 0.30);
+
+    // 2. Sharp metallic shrapnel airburst crack
+    const snap = this._spawnWeaponNoise(t, 0.08, true, jit);
     if (snap) {
-      const hp = this.ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1850 * jit;
+      const hp = this.ctx.createBiquadFilter(); hp.type = "highpass"; hp.frequency.value = 1650 * jit;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(v * 0.92, t);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.048);
+      g.gain.setValueAtTime(v * 1.05, t);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
       snap.connect(hp); hp.connect(g); g.connect(out);
     }
-    // 2. Concussive air-burst woof
-    const src = this._spawnWeaponNoise(t + 0.004, 0.34, false, jit);
+    // 3. Heavy concussive air-burst roar + echoing sky tail
+    const src = this._spawnWeaponNoise(t + 0.006, 0.62, false, jit);
     if (src) {
       const flt = this.ctx.createBiquadFilter(); flt.type = "lowpass";
-      flt.frequency.setValueAtTime(1150 * jit, t + 0.004);
-      flt.frequency.exponentialRampToValueAtTime(135, t + 0.30);
+      flt.frequency.setValueAtTime(1450 * jit, t + 0.006);
+      flt.frequency.exponentialRampToValueAtTime(95, t + 0.58);
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(v, t + 0.004);
-      g.gain.exponentialRampToValueAtTime(0.001, t + 0.32);
+      g.gain.setValueAtTime(v * 1.1, t + 0.006);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 0.60);
       src.connect(flt); flt.connect(g); g.connect(out);
     }
   },

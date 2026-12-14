@@ -3214,3 +3214,58 @@ Object.assign(KK.AudioEngine.prototype, {
     }
   }
 });
+
+
+Object.assign(KK.AudioEngine.prototype, {
+  playTornadoRoar(intensity = 0.6) {
+    if (!this.started || this.muted || !this.noiseBuf) return;
+    const t = this.ctx.currentTime;
+    const v = Math.min(0.65, Math.max(0.08, intensity * 0.58));
+    const dst = this.master;
+    const src = this.ctx.createBufferSource();
+    src.buffer = this.noiseBuf;
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.setValueAtTime(160 + intensity * 340, t);
+    lp.Q.value = 3.2;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(v, t + 0.18);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
+    src.connect(lp); lp.connect(g); g.connect(dst);
+    src.start(t, Math.random() * 1.5, 0.88);
+    const sub = this.ctx.createOscillator();
+    sub.type = "sawtooth";
+    sub.frequency.setValueAtTime(42 + intensity * 24, t);
+    const subLp = this.ctx.createBiquadFilter();
+    subLp.type = "lowpass"; subLp.frequency.value = 110;
+    const sg = this.ctx.createGain();
+    sg.gain.setValueAtTime(v * 0.36, t);
+    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.82);
+    sub.connect(subLp); subLp.connect(sg); sg.connect(dst);
+    sub.start(t); sub.stop(t + 0.85);
+  },
+
+  playAirRaidSiren() {
+    if (!this.started || this.muted) return;
+    const t = this.ctx.currentTime;
+    const dst = this.master;
+    for (const det of [1.0, 1.012]) {
+      const osc = this.ctx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(220 * det, t);
+      osc.frequency.exponentialRampToValueAtTime(640 * det, t + 2.2);
+      osc.frequency.setValueAtTime(640 * det, t + 3.0);
+      osc.frequency.exponentialRampToValueAtTime(240 * det, t + 5.2);
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.frequency.value = 540; bp.Q.value = 1.6;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.001, t);
+      g.gain.linearRampToValueAtTime(0.18, t + 0.5);
+      g.gain.setValueAtTime(0.18, t + 4.2);
+      g.gain.exponentialRampToValueAtTime(0.001, t + 5.3);
+      osc.connect(bp); bp.connect(g); g.connect(dst);
+      osc.start(t); osc.stop(t + 5.4);
+    }
+  }
+});
