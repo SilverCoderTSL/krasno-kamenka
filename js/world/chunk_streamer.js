@@ -229,9 +229,9 @@ Object.assign(KK.World.prototype, {
   },
 
   _rebuildActiveChunkLists() {
-    this.winchTrees = [];
-    this.activeColliders = [];
-    this.activeFences = [];
+    if (!this.winchTrees) this.winchTrees = []; else this.winchTrees.length = 0;
+    if (!this.activeColliders) this.activeColliders = []; else this.activeColliders.length = 0;
+    if (!this.activeFences) this.activeFences = []; else this.activeFences.length = 0;
     for (const chunk of this.chunks.values()) {
       for (const tr of chunk.trees) this.winchTrees.push(tr);
       for (const col of chunk.colliders) this.activeColliders.push(col);

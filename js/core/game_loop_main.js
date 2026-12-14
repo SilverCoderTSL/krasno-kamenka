@@ -2587,8 +2587,12 @@ Object.assign(KK.Game.prototype, {
     }
     this._hudAccum += dt;
     if (this._hudAccum >= 0.05) { this._hudAccum = 0; this.ui.updateHUD(this); }
-    // Keep shadowMap.needsUpdate strictly synchronized with weather.update()'s sunLight placement!
-    if (willUpdateShadow) {
+    // Keep shadowMap.needsUpdate synchronized, with dynamic flight/high-speed stride (#28)
+    const highFlightShad = !!(this.planes && this.planes.activePlane && (this.planes.activePlane.agl || 0) > 120);
+    const fastDriveShad = !highFlightShad && !!(this.vehicle && (this.vehicle.speedKmh || 0) > 180);
+    const dynStride = highFlightShad ? 4 : (fastDriveShad ? 2 : 1);
+    this._dynShadTick = ((this._dynShadTick || 0) + 1) % dynStride;
+    if (willUpdateShadow && this._dynShadTick === 0) {
       this.renderer.shadowMap.needsUpdate = true;
     }
     if (!this._contextLost) {
