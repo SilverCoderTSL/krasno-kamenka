@@ -2500,7 +2500,7 @@ KK.World = class World {
     });
 
     for (const bk of buckets.values()) {
-      if (bk.meshes.length < 3) continue;
+      if (bk.meshes.length < 2) continue;
       let totalVerts = 0;
       const parts = [];
       for (let i = 0; i < bk.meshes.length; i++) {
@@ -2512,7 +2512,7 @@ KK.World = class World {
         totalVerts += count;
         parts.push({ mesh: m, src, idx, count });
       }
-      if (totalVerts <= 0 || parts.length < 3) continue;
+      if (totalVerts <= 0 || parts.length < 2) continue;
 
       const posArr = new Float32Array(totalVerts * 3);
       const normArr = bk.hasNorm ? new Float32Array(totalVerts * 3) : null;

@@ -140,7 +140,7 @@ Object.assign(KK.Game.prototype, {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
       }
-      KK.CHUNK_RADIUS = 3;
+      KK.CHUNK_RADIUS = 2;
       this.particles.setQuality("med");
     } else {
       KK.LOW_END_LOD = false;

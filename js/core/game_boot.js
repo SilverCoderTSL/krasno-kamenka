@@ -935,7 +935,7 @@ KK.Game = class Game {
     if (hasCustomPerf) {
       if (this.gfxPreset === "potato") { KK.CHUNK_RADIUS = 1; this._shadowStride = 2; }
       else if (this.gfxPreset === "low") { KK.CHUNK_RADIUS = 2; this._shadowStride = 2; }
-      else if (this.gfxPreset === "med") { KK.CHUNK_RADIUS = 3; this._shadowStride = 1; }
+      else if (this.gfxPreset === "med") { KK.CHUNK_RADIUS = 2; this._shadowStride = 2; }
       this._applyPerfOpts(true);
     } else if (this.gfxPreset && this.gfxPreset !== "high") {
       this.setGraphicsPreset(this.gfxPreset, true);

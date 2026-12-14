@@ -930,6 +930,7 @@ KK.EntityManager = class EntityManager {
       const groundLiftY = Number.isFinite(minTireBottom) ? Math.max(-0.08, Math.min(0.28, -minTireBottom + 0.02)) : 0.04;
       const wheelCount = (spec && spec.wheels) ? spec.wheels.length : 4;
 
+      rig.root.traverse((o) => { if (o.isMesh) o.castShadow = false; });
       rig.root.visible = false;
       this.scene.add(rig.root);
       this.npcTraffic.push({

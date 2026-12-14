@@ -1839,6 +1839,12 @@ Object.assign(KK.World.prototype, {
       }
     }
 
+    if (this._mergeStaticGroupByMaterial) {
+      group.updateMatrixWorld(true);
+      const _cSkip = new Set();
+      if (mesh) _cSkip.add(mesh);
+      this._mergeStaticGroupByMaterial(group, _cSkip, { castShadow: false, receiveShadow: true });
+    }
     this.rootGroup.add(group);
     this._activeRoadSegs = null;
     this._inChunkBuild = false;

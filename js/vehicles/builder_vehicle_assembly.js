@@ -1944,14 +1944,14 @@ Object.assign(KK.VehicleBuilder, {
         if (state.tuning && typeof state.tuning.wheelOffset === "number") {
           this.setWheelOffset(state.tuning.wheelOffset);
         }
-        if (btrGunGroup) btrGunGroup.visible = (vehicleId === "komodo_turret" || vehicleId === "komodo_std") || !!state.upgrades.btrTurret;
+        if (btrGunGroup) btrGunGroup.visible = (vehicleId === "komodo_turret" || vehicleId === "komodo_std") || (!!state.upgrades.btrTurret && !stw.btrTurret);
         if (tankUpgVisuals && state.upgrades) {
           tankUpgVisuals.snorkel.visible = !!state.upgrades.t72Snorkel && !stw.t72Snorkel;
-          tankUpgVisuals.emp.visible     = !!state.upgrades.t72EmpShield;
-          tankUpgVisuals.jammer.visible  = !!state.upgrades.t72AcousticJammer;
-          tankUpgVisuals.k5.visible      = !!state.upgrades.t72Kontakt5;
-          tankUpgVisuals.k5Hull.visible  = !!state.upgrades.t72Kontakt5;
-          tankUpgVisuals.fcs.visible     = !!state.upgrades.t72SeismicFcs;
+          tankUpgVisuals.emp.visible     = !!state.upgrades.t72EmpShield && !stw.t72EmpShield;
+          tankUpgVisuals.jammer.visible  = !!state.upgrades.t72AcousticJammer && !stw.t72AcousticJammer;
+          tankUpgVisuals.k5.visible      = !!state.upgrades.t72Kontakt5 && !stw.t72Kontakt5;
+          tankUpgVisuals.k5Hull.visible  = !!state.upgrades.t72Kontakt5 && !stw.t72Kontakt5;
+          tankUpgVisuals.fcs.visible     = !!state.upgrades.t72SeismicFcs && !stw.t72SeismicFcs;
         }
       },
 
@@ -2102,7 +2102,7 @@ Object.assign(KK.VehicleBuilder, {
           if (!obj.isMesh || !obj.material || !obj.geometry) return;
           if (active) {
             const m0 = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-            if (!isHierarchyVisible(obj) || !m0 || m0.transparent || m0.blending === THREE.AdditiveBlending || m0.depthWrite === false) return;
+            if (!isHierarchyVisible(obj) || !m0 || (m0.transparent && (m0.opacity === undefined || m0.opacity < 0.85)) || m0.blending === THREE.AdditiveBlending || m0.depthWrite === false) return;
             if (obj.renderOrder >= 10) return;
             if (obj.geometry.boundingSphere === null) obj.geometry.computeBoundingSphere();
             if (obj.geometry.boundingSphere && obj.geometry.boundingSphere.radius < 0.08) return;
@@ -2361,11 +2361,11 @@ Object.assign(KK.VehicleBuilder, {
           if (state.t72Upgrades) {
             const stwV = state.stowedUpgrades || {};
             tankUpgVisuals.snorkel.visible = !!state.t72Upgrades.t72Snorkel && !stwV.t72Snorkel;
-            tankUpgVisuals.emp.visible     = !!state.t72Upgrades.t72EmpShield;
-            tankUpgVisuals.jammer.visible  = !!state.t72Upgrades.t72AcousticJammer;
-            tankUpgVisuals.k5.visible      = !!state.t72Upgrades.t72Kontakt5;
-            tankUpgVisuals.k5Hull.visible  = !!state.t72Upgrades.t72Kontakt5;
-            tankUpgVisuals.fcs.visible     = !!state.t72Upgrades.t72SeismicFcs;
+            tankUpgVisuals.emp.visible     = !!state.t72Upgrades.t72EmpShield && !stwV.t72EmpShield;
+            tankUpgVisuals.jammer.visible  = !!state.t72Upgrades.t72AcousticJammer && !stwV.t72AcousticJammer;
+            tankUpgVisuals.k5.visible      = !!state.t72Upgrades.t72Kontakt5 && !stwV.t72Kontakt5;
+            tankUpgVisuals.k5Hull.visible  = !!state.t72Upgrades.t72Kontakt5 && !stwV.t72Kontakt5;
+            tankUpgVisuals.fcs.visible     = !!state.t72Upgrades.t72SeismicFcs && !stwV.t72SeismicFcs;
           }
           if (tankUpgVisuals.jammer.visible && tankUpgVisuals.jammerDish) {
             tankUpgVisuals.jammerDish.rotation.z = Math.sin(performance.now() * 0.004) * 0.55;

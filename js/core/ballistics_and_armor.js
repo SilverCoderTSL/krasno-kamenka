@@ -839,7 +839,7 @@ Object.assign(KK.Game.prototype, {
 
   _getArmorProfile(spec, vs) {
     const id = spec ? spec.id : "";
-    const hasK5 = (id === "t72" && !!(vs && vs.upgrades && vs.upgrades.t72Kontakt5));
+    const hasK5 = (id === "t72" && !!(vs && vs.upgrades && vs.upgrades.t72Kontakt5 && !(vs.stowedUpgrades && vs.stowedUpgrades.t72Kontakt5)));
     if (spec && spec.isSchreckensfurst) {
       return { front: 900, turret: 950, turretFront: 950, turretSide: 420, turretRear: 180, sideFront: 460, sideRear: 200, rear: 180, roof: 85, belly: 65 };
     }

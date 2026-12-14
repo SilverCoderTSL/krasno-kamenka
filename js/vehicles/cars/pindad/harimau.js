@@ -524,21 +524,23 @@ KK.VehicleBuilder.registerCar("harimau", function(ctx) {
       hDec.rotation.y = sx * Math.PI * 0.5;
       chassis.add(hDec);
 
-      // Segmented lower rubber/steel side skirts with vertical hinge straps (lowered to cover roadwheels #87)
+      // Segmented lower rubber/steel side skirts with vertical hinge straps (lowered cleanly over roadwheels #2)
       for (let p = 0; p < 6; p++) {
         const pz = 2.68 - p * 1.07;
         const mod = new THREE.Mesh(geoSkirtMod, matSkirtRub);
-        mod.position.set(sx * BP.skirtOuterX, 0.84, pz);
+        mod.position.set(sx * BP.skirtOuterX, 0.68, pz);
+        mod.scale.y = 1.45;
         mod.castShadow = true;
         chassis.add(mod);
 
         const cap = new THREE.Mesh(geoSkirtCap, matArmorDk);
-        cap.position.set(sx * 1.60, 1.02, pz);
+        cap.position.set(sx * 1.60, 0.99, pz);
         cap.rotation.z = sx * 0.28;
         chassis.add(cap);
 
         const hinge = new THREE.Mesh(geoSkirtHinge, matArmorMd);
-        hinge.position.set(sx * (BP.skirtOuterX + 0.058), 0.85, pz + 0.44);
+        hinge.position.set(sx * (BP.skirtOuterX + 0.058), 0.69, pz + 0.44);
+        hinge.scale.y = 1.42;
         chassis.add(hinge);
       }
 
