@@ -815,25 +815,33 @@ KK.EntityManager = class EntityManager {
 
   updateRemoteWinches(localVehicle, localPeerId, remotePlayersMap) {
     if (!this.remoteWinches || this.remoteWinches.size === 0 || !remotePlayersMap) return;
-    const dir = new THREE.Vector3();
+    const dir    = this._rwDir    || (this._rwDir    = new THREE.Vector3());
+    const endG   = this._rwEndG   || (this._rwEndG   = new THREE.Vector3());
+    const startL = this._rwStartL || (this._rwStartL = new THREE.Vector3());
+    const endL   = this._rwEndL   || (this._rwEndL   = new THREE.Vector3());
     for (const [pid, rw] of this.remoteWinches.entries()) {
       const owner = remotePlayersMap.get(pid);
-      if (!owner) { this.removeRemoteWinch(pid); continue; }
+      if (!owner || owner.onFoot || owner.plane || owner.boat) { this.removeRemoteWinch(pid); continue; }
       const d = rw.data;
-      let endG = d.anchorPos ? new THREE.Vector3(d.anchorPos.x, d.anchorPos.y, d.anchorPos.z) : null;
+      let hasEnd = false;
       if (d.targetPeerId) {
         if (d.targetPeerId === localPeerId && localVehicle) {
-          endG = new THREE.Vector3(localVehicle.pos.x, localVehicle.pos.y + 0.85, localVehicle.pos.z);
+          endG.set(localVehicle.pos.x, localVehicle.pos.y + 0.85, localVehicle.pos.z);
+          hasEnd = true;
         } else {
           const tp = remotePlayersMap.get(d.targetPeerId);
-          if (tp) endG = new THREE.Vector3(tp.gx, tp.gy + 0.85, tp.gz);
+          if (tp && !tp.plane && !tp.boat) { endG.set(tp.gx, tp.gy + 0.85, tp.gz); hasEnd = true; }
         }
+      } else if (d.anchorPos) {
+        endG.set(d.anchorPos.x, d.anchorPos.y, d.anchorPos.z);
+        hasEnd = true;
       }
-      if (!endG) { rw.group.visible = false; continue; }
-      rw.group.visible = true;
-      const startL = this.world.toLocal(owner.gx, owner.gy + 0.85, owner.gz, new THREE.Vector3());
-      const endL   = this.world.toLocal(endG.x, endG.y, endG.z, new THREE.Vector3());
+      if (!hasEnd) { this.removeRemoteWinch(pid); continue; }
+      this.world.toLocal(owner.gx, owner.gy + 0.85, owner.gz, startL);
+      this.world.toLocal(endG.x, endG.y, endG.z, endL);
       const dist = startL.distanceTo(endL);
+      if (dist > 165) { this.removeRemoteWinch(pid); continue; }
+      rw.group.visible = true;
       const sagAmp = Math.max(0.08, Math.min(2.2, ((d.length || dist) - dist) * 0.18));
       for (let i = 0; i <= 12; i++) {
         const t = i / 12;

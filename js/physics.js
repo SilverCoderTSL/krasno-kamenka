@@ -1671,7 +1671,12 @@ KK.VehiclePhysics = class VehiclePhysics {
         const dist = diff.length();
         const maxReach = upg.hdWinch ? 120 : 55;
         if (dist > maxReach + 12) {
-          this.winch.active = false; this.emit("toast", "Winch cable snapped (overstretched)!");
+          this.winch.active = false;
+          this.winch.targetPeerId = null;
+          if (window.__GAME__ && window.__GAME__.network && window.__GAME__.network.send) {
+            window.__GAME__.network.send({ type: "winch_update", active: false });
+          }
+          this.emit("toast", "Winch cable snapped (overstretched)!");
         } else {
           if (this.winch.reeling < 0) this.winch.length = Math.max(2.2, this.winch.length - (upg.hdWinch ? 28.0 : 18.0) * dt);
           else if (this.winch.reeling > 0) this.winch.length = Math.min(maxReach, this.winch.length + 14.0 * dt);

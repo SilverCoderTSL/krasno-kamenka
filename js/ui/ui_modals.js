@@ -1776,8 +1776,15 @@ Object.assign(KK.UIManager.prototype, {
                 <button class="btn small" onclick="window.__GAME__.toggleActiveSnorkel(); window.__GAME__.ui.renderEnvControls();">TOGGLE</button>
               </div>
               <div class="admin-action-row">
-                <div><b>Teleport to Connected Friend</b><div class="small muted">Regroup beside a teammate on the 200 km map</div></div>
-                <button class="btn primary small" onclick="window.__GAME__.teleportToFriend()">TELEPORT</button>
+                <div><b>Teleport to Specific Player</b><div class="small muted">Choose any connected teammate on the 200 km map</div></div>
+                <div style="display:flex;gap:6px;align-items:center;">
+                  <select id="tp-peer-select" class="btn small" style="max-width:140px;background:#0f172a;color:#f1f5f9;">
+                    ${g.network && g.network.remotePlayers && g.network.remotePlayers.size > 0
+                      ? Array.from(g.network.remotePlayers.entries()).map(([pid, rp]) => `<option value="${pid}">${rp.callsign || pid.slice(0, 6)}</option>`).join("")
+                      : `<option value="">No players online</option>`}
+                  </select>
+                  <button class="btn primary small" onclick="window.__GAME__.teleportToFriend(document.getElementById('tp-peer-select')?.value || null)">TELEPORT</button>
+                </div>
               </div>
             </div>
           </div>
