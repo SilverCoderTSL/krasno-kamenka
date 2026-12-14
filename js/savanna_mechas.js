@@ -1418,7 +1418,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
         }
 
         const dP = Math.hypot(m.gx - playerGx, m.gz - playerGz);
-        m.root.visible = dP < 15000;
+        m.root.visible = dP < 2400;
         if (dP < 750) activeProx = Math.max(activeProx, Math.pow(1.0 - dP / 750, 1.25));
 
         // DYNAMIC TERRAIN-DETECTING 2-BONE IK (SPRINT / PATROL / PLANTED FIRING STANCE!)
@@ -1587,7 +1587,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
         }
       } else {
         const dDorm = Math.hypot(m.gx - playerGx, m.gz - playerGz);
-        m.root.visible = dDorm < 12000;
+        m.root.visible = dDorm < 1800;
         if (dDorm < 220) dormantProx = Math.max(dormantProx, 1.0 - dDorm / 220);
         if (m.root.visible) {
           this._applyDormantPose(m, seaL);

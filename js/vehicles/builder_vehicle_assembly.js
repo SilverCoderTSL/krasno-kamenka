@@ -2868,6 +2868,7 @@ Object.assign(KK.VehicleBuilder, {
     };
     rig.armorTurretPivot = tankTurretPivot || btrTurretPivot || shilkaTurretPivot || gradTurretPivot || null;
     rig.armorChassis = chassis;
+    rig.cockpitGrp = (cockpit && cockpit.cockpitGrp) ? cockpit.cockpitGrp : null;
     rig.shilkaGunPitch = shilkaGunPitch || null;
     rig.shilkaMuzzleTips = _ctx.shilkaMuzzleTips || null;
     rig.shilkaSamTips = _ctx.shilkaSamTips || null;

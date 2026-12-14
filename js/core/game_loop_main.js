@@ -2605,7 +2605,8 @@ Object.assign(KK.Game.prototype, {
     if (willUpdateShadow && this._dynShadTick === 0) {
       this.renderer.shadowMap.needsUpdate = true;
     }
-    if (!this._contextLost) {
+    const fullModalCovers = !!(this.ui && (this.ui.activeModal === "garage" || this.ui.activeModal === "map"));
+    if (!this._contextLost && !fullModalCovers) {
       this.renderer.render(this.scene, this.camera);
     }
     if (this._perfHudMode > 0) {
@@ -2722,7 +2723,7 @@ Object.assign(KK.Game.prototype, {
             const nTrc = this.tracers ? this.tracers.length : 0;
 
             el.textContent =
-              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.3"} DEEP PROFILER [F3: Hide] ━━\n` +
+              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.5"} DEEP PROFILER [F3: Hide] ━━\n` +
               `FPS: ${fps} (5% Low: ${low1}) | Frame: ${ms}ms | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
               `GPU: ${gpuName}\n` +
               `Res: ${this.canvas.width}×${this.canvas.height} (DPR ${this.renderer.getPixelRatio().toFixed(2)}) | Shaders: ${shdProg}\n` +
