@@ -1267,11 +1267,22 @@ KK.FatApeFarm = class FatApeFarm {
     const distToFarm = Math.hypot(px - this.cfg.x, pz - this.cfg.z);
     if (this.yeetCooldown > 0) this.yeetCooldown -= dt;
 
+    // Register farmstead colliders in world.buildingColliders once (#2, #15)
+    if (!this._worldCollidersRegistered && this.world && Array.isArray(this.world.buildingColliders) && Array.isArray(this.colliders)) {
+      this._worldCollidersRegistered = true;
+      for (const c of this.colliders) {
+        this.world.buildingColliders.push({
+          minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ,
+          yMin: (c.yMin !== undefined ? c.yMin : -10), yMax: (c.yMax !== undefined ? c.yMax : 26),
+          label: "Fat Ape's Farm"
+        });
+      }
+    }
     // 0. Resolve Farmstead Collisions when inside or near the sanctuary
     if (distToFarm < this.cfg.radius + 35) {
       this.resolveVehicleCollision(vehicle, game);
-      if (game && game.onFoot && game.playerPos) {
-        this.resolveFootCollision(game.playerPos, 0.55);
+      if (game && game.onFoot && game.playerFoot) {
+        this.resolveFootCollision(game.playerFoot, 0.55);
       }
     }
 

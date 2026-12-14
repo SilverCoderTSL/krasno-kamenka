@@ -51,8 +51,10 @@ KK.EntityManager = class EntityManager {
     this.matFish      = new THREE.MeshStandardMaterial({ color: 0x56cfe1, roughness: 0.25, metalness: 0.55 });
     this.matFishFin   = new THREE.MeshStandardMaterial({ color: 0xff9f1c, roughness: 0.50 });
 
-    // v26.4 All wildlife disabled for maximum FPS across Zolotoy Savanna & Oblast!
+    // Re-enabled Wildlife & River Fish Schools scaled by graphics tier / host setting (#58, #71, #92)!
     this.seaCreatures = [];
+    this._wildlifeTier = "med";
+    this._spawnInitialWildlife("med");
 
     this.spawnLooseCrate(-22, -2.5, "standard");
     this.spawnLooseCrate(-20.6, -2.5, "fuel_drums");
@@ -386,20 +388,51 @@ KK.EntityManager = class EntityManager {
     if (c) { this.scene.remove(c.mesh); this.looseCrates.splice(idx, 1); }
   }
 
-  // v17.0 KILLABLE ANIMALS FROM MG, AUTOCANNON & TANK CANNON FIRE!
+  _spawnInitialWildlife(tier = "med") {
+    this._wildlifeTier = tier || "med";
+    const budgets = {
+      potato: { deer: 4,  fish: 6  },
+      low:    { deer: 8,  fish: 12 },
+      med:    { deer: 14, fish: 18 },
+      high:   { deer: 22, fish: 28 }
+    };
+    const b = budgets[this._wildlifeTier] || budgets.med;
+    if (this._spawnDeer) {
+      while (this.deers.length < b.deer) this._spawnDeer();
+    }
+    if (this._spawnFish) {
+      while (this.fishes.length < b.fish) this._spawnFish();
+    }
+    for (let i = 0; i < this.deers.length; i++) {
+      if (this.deers[i] && this.deers[i].mesh) this.deers[i].mesh.visible = (i < b.deer);
+      if (this.deers[i]) this.deers[i]._tierDisabled = (i >= b.deer);
+    }
+    for (let i = 0; i < this.fishes.length; i++) {
+      if (this.fishes[i] && this.fishes[i].mesh) this.fishes[i].mesh.visible = (i < b.fish);
+      if (this.fishes[i]) this.fishes[i]._tierDisabled = (i >= b.fish);
+    }
+  }
+
+  setWildlifeTier(tier) {
+    if (!tier || tier === this._wildlifeTier) return;
+    this._spawnInitialWildlife(tier);
+  }
+
+  // v17.0 ONE-HIT KILLABLE ANIMALS & SHOOTABLE RIVER FISH (#58, #71, #92)!
   hitAnimalAt(wx, wy, wz, radius = 3.2, dmg = 100, weaponName = "gunfire") {
     const lists = [
-      { arr: this.deers,  label: "Deer" },
-      { arr: this.goats,  label: "Mountain Goat" },
-      { arr: this.camels, label: "Desert Camel" }
+      { arr: this.deers,  label: "Deer",          oneHit: true },
+      { arr: this.goats,  label: "Mountain Goat", oneHit: true },
+      { arr: this.camels, label: "Desert Camel",  oneHit: false },
+      { arr: this.fishes, label: "River Fish",    oneHit: true }
     ];
     for (const grp of lists) {
       if (!grp.arr) continue;
       for (const a of grp.arr) {
-        if (a.deadTimer > 0) continue;
+        if (a._tierDisabled || a.deadTimer > 0) continue;
         const d = Math.hypot(a.gx - wx, a.gz - wz);
         if (d <= radius && Math.abs((a.gy || wy) - wy) < 4.5) {
-          a.hp = (a.hp !== undefined ? a.hp : 60) - dmg;
+          a.hp = grp.oneHit ? 0 : ((a.hp !== undefined ? a.hp : 60) - dmg);
           if (a.hp <= 0) {
             a.deadTimer = 28.0;
             a.stunTimer = 28.0;
@@ -461,7 +494,7 @@ KK.EntityManager = class EntityManager {
           legs[0].rotation.x = sw; legs[1].rotation.x = -sw; legs[2].rotation.x = -sw; legs[3].rotation.x = sw;
         }
         const deerHitRad = Math.max(2.55, Math.max(vehicle.spec.bodyWidth, vehicle.spec.bodyLen * 0.56) * 0.54 + 0.75);
-        if (distToPlayer < deerHitRad && vehicle.speedKmh > 10 && Math.abs(d.gy - vehicle.pos.y) < 2.8) { d.stunTimer = 6.0; if (onDeerImpact) onDeerImpact("deer", vehicle.speedKmh, d.gx, d.gz); }
+        if (distToPlayer < deerHitRad && vehicle.speedKmh > 10 && Math.abs(d.gy - vehicle.pos.y) < 2.8) { d.hp = 0; d.deadTimer = 28.0; d.stunTimer = 28.0; if (onDeerImpact) onDeerImpact("deer", vehicle.speedKmh, d.gx, d.gz); }
       }
       if (this._aiFrame === 0 || d.gy === undefined) {
         const ti = this.world.getTerrainInfo(d.gx, d.gz, false);

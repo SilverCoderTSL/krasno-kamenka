@@ -489,16 +489,49 @@ Object.assign(KK.CryptidManager.prototype, {
       const wrist = new THREE.Mesh(new THREE.SphereGeometry(0.28, 7, 6), matDark);
       wrist.position.y = -5.45; elbow.add(wrist);
 
-      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.92, 0.28), matDark);
-      palm.position.y = -5.92; elbow.add(palm);
-      // Long gnarled curved bony claws!
-      for (let f = -1.5; f <= 1.5; f += 1) {
-        const fUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.042, 1.05, 5), matSkin);
-        fUpper.position.set(f * 0.14, -6.72, 0.16); fUpper.rotation.x = 0.28; elbow.add(fUpper);
-        const fTip = new THREE.Mesh(new THREE.ConeGeometry(0.042, 0.95, 5), matBone);
-        fTip.position.set(f * 0.14, -7.52, 0.44); fTip.rotation.x = Math.PI + 0.58; elbow.add(fTip);
+      // Elongated anatomical wrist-pivoted skeletal hand with opposable thumb & 4 articulated claws (#19)
+      const handPivot = new THREE.Group();
+      handPivot.position.set(0, -5.52, 0.04);
+      handPivot.rotation.x = 0.14;
+      elbow.add(handPivot);
+
+      const palm = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.86, 0.20), matDark);
+      palm.position.set(0, -0.44, 0);
+      handPivot.add(palm);
+
+      // Metacarpal knuckle ridge
+      const knuckleBar = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.50, 7), matSinew);
+      knuckleBar.rotation.z = Math.PI * 0.5;
+      knuckleBar.position.set(0, -0.86, 0.03);
+      handPivot.add(knuckleBar);
+
+      // Opposable thumb on inner edge
+      const thumbBase = new THREE.Group();
+      thumbBase.position.set(-side * 0.26, -0.34, 0.08);
+      thumbBase.rotation.set(0.32, side * 0.45, -side * 0.58);
+      const tProx = new THREE.Mesh(new THREE.CylinderGeometry(0.062, 0.048, 0.62, 6), matSkin);
+      tProx.position.y = -0.31; thumbBase.add(tProx);
+      const tClaw = new THREE.Mesh(new THREE.ConeGeometry(0.046, 0.58, 5), matBone);
+      tClaw.position.set(0, -0.84, 0.14); tClaw.rotation.x = Math.PI + 0.48; thumbBase.add(tClaw);
+      handPivot.add(thumbBase);
+
+      // 4 eerie elongated multi-jointed skeletal fingers with curved bone claws
+      const fingerLens = [0.88, 1.08, 1.02, 0.78];
+      for (let fi = 0; fi < 4; fi++) {
+        const fx = (fi - 1.5) * 0.135;
+        const fl = fingerLens[fi];
+        const fGrp = new THREE.Group();
+        fGrp.position.set(fx, -0.86, 0.03);
+        fGrp.rotation.set(0.20 + fi * 0.04, 0, (fi - 1.5) * -0.06);
+        const fProx = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.044, fl * 0.55, 6), matSkin);
+        fProx.position.y = -fl * 0.275; fGrp.add(fProx);
+        const fMid = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.034, fl * 0.45, 5), matDark);
+        fMid.position.set(0, -fl * 0.72, 0.10); fMid.rotation.x = 0.34; fGrp.add(fMid);
+        const fTip = new THREE.Mesh(new THREE.ConeGeometry(0.034, fl * 0.52, 5), matBone);
+        fTip.position.set(0, -fl * 1.12, 0.28); fTip.rotation.x = Math.PI + 0.62; fGrp.add(fTip);
+        handPivot.add(fGrp);
       }
-      return { shoulder, elbow };
+      return { shoulder, elbow, handPivot };
     };
 
     // MEATIER, SINEWY, KNOBBY-KNEED LEGS!

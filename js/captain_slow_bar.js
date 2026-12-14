@@ -898,11 +898,22 @@ KK.CaptainSlowBar = class CaptainSlowBar {
     const pz = (typeof focusGz === "number") ? focusGz : vehicle.pos.z;
     const d = Math.hypot(this.captainSlow.gx - px, this.captainSlow.gz - pz);
 
+    // Register pub colliders in world.buildingColliders once for ballistics & AI (#1, #15)
+    if (!this._worldCollidersRegistered && this.world && Array.isArray(this.world.buildingColliders) && Array.isArray(this.colliders)) {
+      this._worldCollidersRegistered = true;
+      for (const c of this.colliders) {
+        this.world.buildingColliders.push({
+          minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ,
+          yMin: (c.yMin !== undefined ? c.yMin : -10), yMax: (c.yMax !== undefined ? c.yMax : 22),
+          label: "Captain Slow's Pub"
+        });
+      }
+    }
     // Resolve Pub & Prop Collisions when nearby
-    if (d < 45) {
+    if (d < 55) {
       this.resolveVehicleCollision(vehicle, game);
-      if (game && game.onFoot && game.playerPos) {
-        this.resolveFootCollision(game.playerPos, 0.55);
+      if (game && game.onFoot && game.playerFoot) {
+        this.resolveFootCollision(game.playerFoot, 0.55);
       }
     }
 

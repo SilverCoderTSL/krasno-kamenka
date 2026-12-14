@@ -570,9 +570,7 @@ KK.BAD_ROAD_ZONES = [
 KK.FAT_APE_FARM = {
   id: "fat_apes_farm",
   name: "Fat Ape's Farm (Mud-Plot Oblast)",
-  x: -1150,
-  z: 1450,
-  radius: 175,       // Safe sanctuary perimeter — NO cryptid or tornado can enter!
+  x: -1580, z: 1620, radius: 640,       // Safe sanctuary perimeter — NO cryptid or tornado can enter!
   shopX: -1128,      // Fat Ape stands right in front of the Farm Shop!
   shopZ: 1432,
   sheepCount: 14,

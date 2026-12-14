@@ -1069,9 +1069,24 @@ KK.ButtonsMesa = class ButtonsMesa {
     const pz = (typeof focusGz === "number") ? focusGz : vehicle.pos.z;
     const d = Math.hypot(this.buttons.gx - px, this.buttons.gz - pz);
 
+    // Register mesa compound colliders in world.buildingColliders once (#3, #15)
+    if (!this._worldCollidersRegistered && this.world && Array.isArray(this.world.buildingColliders) && Array.isArray(this.colliders)) {
+      this._worldCollidersRegistered = true;
+      for (const c of this.colliders) {
+        this.world.buildingColliders.push({
+          minX: c.minX, maxX: c.maxX, minZ: c.minZ, maxZ: c.maxZ,
+          yMin: (c.yMin !== undefined ? c.yMin : -10), yMax: (c.yMax !== undefined ? c.yMax : 24),
+          label: "Buttons' Mesa Compound"
+        });
+      }
+    }
     // Resolve interior garage/prop AABB collisions when inside the mesa compound
-    if (d < 85) {
+    if (d < 95) {
       this.resolveVehicleCollision(vehicle, particles);
+      const gRef = window.__GAME__;
+      if (gRef && gRef.onFoot && gRef.playerFoot && this.resolveFootCollision) {
+        this.resolveFootCollision(gRef.playerFoot, 0.55);
+      }
     }
 
     this.buttons.gy = this.world.getTerrainInfo(this.buttons.gx, this.buttons.gz, false).height;
