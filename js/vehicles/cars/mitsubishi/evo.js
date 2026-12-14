@@ -562,3 +562,4 @@ KK.VehicleBuilder.registerCar("evo", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("evo", { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.46, windZ: 0.60, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 });

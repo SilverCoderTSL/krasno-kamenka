@@ -354,3 +354,4 @@ KK.VehicleBuilder.registerCar("btr80", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("btr80", { arch: "military", style: "military_apc",   rhd: false, beltY: 1.48, roofY: 2.02, seatZ:  1.75, yFloor: 1.10, cabW: 1.92, windZ: 2.58, windY: 1.84, windTilt: -0.45, special: "btr_visor" });

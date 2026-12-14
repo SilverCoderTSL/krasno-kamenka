@@ -677,7 +677,7 @@ body.hud-clean #hud-flight:hover {
   color: #fecdd3;
 }
 
-/* #33 Modern Avionics Flight HUD */
+/* #33 / #5 Distinct Avionics Flight HUD Themes (Civilian, Helicopter, Military) */
 #hud-flight {
   background: linear-gradient(160deg, rgba(10, 17, 28, 0.92), rgba(7, 12, 20, 0.96)) !important;
   border: 1px solid rgba(56, 189, 248, 0.38) !important;
@@ -686,3 +686,25 @@ body.hud-clean #hud-flight:hover {
   backdrop-filter: blur(12px);
   padding: 12px 14px !important;
 }
+#hud-flight.flt-theme-civil {
+  background: linear-gradient(160deg, rgba(14, 24, 40, 0.94), rgba(9, 16, 28, 0.97)) !important;
+  border-color: rgba(56, 189, 248, 0.55) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.65), inset 0 2px 0 rgba(56, 189, 248, 0.35) !important;
+}
+#hud-flight.flt-theme-civil #flt-badge-msl,
+#hud-flight.flt-theme-civil #flt-badge-tgt,
+#hud-flight.flt-theme-civil #flt-badge-flares { display: none !important; }
+#hud-flight.flt-theme-heli {
+  background: linear-gradient(160deg, rgba(22, 26, 14, 0.94), rgba(12, 16, 8, 0.97)) !important;
+  border-color: rgba(245, 158, 11, 0.58) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.68), inset 0 2px 0 rgba(251, 191, 36, 0.32) !important;
+}
+#hud-flight.flt-theme-heli #flt-name { color: #fbbf24 !important; }
+#hud-flight.flt-theme-mil {
+  background: linear-gradient(160deg, rgba(8, 22, 18, 0.94), rgba(5, 14, 12, 0.97)) !important;
+  border-color: rgba(45, 224, 139, 0.56) !important;
+  box-shadow: 0 12px 32px rgba(0, 0, 0, 0.7), inset 0 2px 0 rgba(45, 224, 139, 0.34) !important;
+}
+#hud-flight.flt-theme-mil #flt-name { color: #34d399 !important; }
+@keyframes fltAltPulse { 0%, 100% { opacity: 1; } 50% { opacity: 0.55; } }
+.flt-alt-crit { color: #ff2a48 !important; font-weight: 800 !important; animation: fltAltPulse 0.65s infinite; }

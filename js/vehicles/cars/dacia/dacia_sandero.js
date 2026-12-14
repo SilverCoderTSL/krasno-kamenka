@@ -532,3 +532,4 @@ KK.VehicleBuilder.registerCar("dacia_sandero", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("dacia_sandero", { arch: "special",  style: "budget_econ",    rhd: true,  beltY: 0.89, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.44, windZ: 0.66, windY: 1.13, windTilt: -0.78, dashDrop: 0.065, dashBack: 0.05, special: "sandero" });

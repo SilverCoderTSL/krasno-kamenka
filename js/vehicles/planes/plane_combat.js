@@ -667,53 +667,65 @@ Object.assign(KK.PlaneManager.prototype, {
       if (this._radarOffEl) this._radarOffEl.classList.add("hidden");
     }
 
-    let nearestIncoming = null, nearestIncDist = Infinity;
+    const incomingList = this._incomingTmp || (this._incomingTmp = []);
+    incomingList.length = 0;
+    let nearestIncDist = Infinity;
     if (ap) {
       for (let i = 0; i < this.activeMissiles.length; i++) {
         const m = this.activeMissiles[i];
         if (!m.fromLocal && m.targetId === "__LOCAL_PLANE__") {
           const dm = Math.hypot(m.gx - ap.gx, m.gy - ap.gy, m.gz - ap.gz);
-          if (dm < nearestIncDist) { nearestIncDist = dm; nearestIncoming = m; }
+          if (dm < nearestIncDist) nearestIncDist = dm;
+          if (incomingList.length < 12) incomingList.push({ m, dm });
         }
       }
     }
-    const incomingThreat = !!nearestIncoming;
-    if (!this._rwrTriEl && this._radarOverlayEl) {
-      const tri = document.createElement("div");
-      tri.id = "rwr-missile-tri";
-      tri.className = "hidden";
-      tri.style.cssText = "position:fixed;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:26;";
-      tri.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff2a48" stroke-width="2.2"><polygon points="12,3 22,20 2,20"/></svg>`;
-      this._radarOverlayEl.appendChild(tri);
-      this._rwrTriEl = tri;
+    const incomingCount = incomingList.length;
+    const incomingThreat = incomingCount > 0;
+    if (!this._rwrTriPool && this._radarOverlayEl) {
+      this._rwrTriPool = [];
+      for (let k = 0; k < 12; k++) {
+        const tri = document.createElement("div");
+        tri.className = "hidden";
+        tri.style.cssText = "position:fixed;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:26;";
+        tri.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff2a48" stroke-width="2.2"><polygon points="12,3 22,20 2,20"/></svg>`;
+        this._radarOverlayEl.appendChild(tri);
+        this._rwrTriPool.push(tri);
+      }
     }
-    if (this._rwrTriEl) {
-      if (incomingThreat) {
-        this._tmpV1.set(nearestIncoming.gx - this.world.originX, nearestIncoming.gy, nearestIncoming.gz - this.world.originZ);
-        this._tmpV1.project(camera);
-        const inFrontM = (this._tmpV1.z >= -1 && this._tmpV1.z <= 1);
-        const onScreenM = inFrontM && Math.abs(this._tmpV1.x) <= 0.96 && Math.abs(this._tmpV1.y) <= 0.94;
-        if (onScreenM) {
-          const mx = (this._tmpV1.x * 0.5 + 0.5) * W;
-          const my = (-this._tmpV1.y * 0.5 + 0.5) * H;
-          this._rwrTriEl.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0)`;
+    if (this._rwrTriPool) {
+      for (let k = 0; k < this._rwrTriPool.length; k++) {
+        const el = this._rwrTriPool[k];
+        if (k < incomingCount) {
+          const m = incomingList[k].m;
+          this._tmpV1.set(m.gx - this.world.originX, m.gy, m.gz - this.world.originZ);
+          this._tmpV1.project(camera);
+          const inFrontM = (this._tmpV1.z >= -1 && this._tmpV1.z <= 1);
+          const onScreenM = inFrontM && Math.abs(this._tmpV1.x) <= 0.96 && Math.abs(this._tmpV1.y) <= 0.94;
+          if (onScreenM) {
+            const mx = (this._tmpV1.x * 0.5 + 0.5) * W;
+            const my = (-this._tmpV1.y * 0.5 + 0.5) * H;
+            el.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0)`;
+          } else {
+            let nxM = this._tmpV1.x, nyM = -this._tmpV1.y;
+            if (!inFrontM) { nxM = -nxM; nyM = -nyM; }
+            const angM = Math.atan2(nyM, nxM);
+            const rxM = W * 0.5 + Math.cos(angM) * (W * 0.45);
+            const ryM = H * 0.5 + Math.sin(angM) * (H * 0.43);
+            el.style.transform = `translate3d(${rxM.toFixed(1)}px, ${ryM.toFixed(1)}px, 0) rotate(${(angM * 180 / Math.PI + 90).toFixed(1)}deg)`;
+          }
+          el.classList.remove("hidden");
         } else {
-          // Subtle edge-of-screen chevron pointing toward off-axis incoming missile (#69)
-          let nxM = this._tmpV1.x, nyM = -this._tmpV1.y;
-          if (!inFrontM) { nxM = -nxM; nyM = -nyM; }
-          const angM = Math.atan2(nyM, nxM);
-          const rxM = W * 0.5 + Math.cos(angM) * (W * 0.45);
-          const ryM = H * 0.5 + Math.sin(angM) * (H * 0.43);
-          this._rwrTriEl.style.transform = `translate3d(${rxM.toFixed(1)}px, ${ryM.toFixed(1)}px, 0) rotate(${(angM * 180 / Math.PI + 90).toFixed(1)}deg)`;
+          el.classList.add("hidden");
         }
-        this._rwrTriEl.classList.remove("hidden");
-      } else {
-        this._rwrTriEl.classList.add("hidden");
       }
     }
     if (this._radarWarnEl) {
       this._radarWarnEl.classList.toggle("hidden", !incomingThreat);
       if (incomingThreat) {
+        this._radarWarnEl.textContent = incomingCount > 1
+          ? `⚠ MISSILE ×${incomingCount} (${Math.round(nearestIncDist)}m) — FLARES [B]`
+          : `⚠ MISSILE (${Math.round(nearestIncDist)}m) — FLARES [B]`;
         const urgency = Math.max(0, Math.min(1, 1.0 - nearestIncDist / 1600));
         if (this._rwrBeepCd > 0) this._rwrBeepCd -= dt;
         if (this._rwrBeepCd <= 0) {
@@ -1241,15 +1253,19 @@ Object.assign(KK.PlaneManager.prototype, {
     const ud = plane.mesh && plane.mesh.userData;
     let firedFromTurret = false;
     if (ud && ud.gunTurrets && ud.gunTurrets.length > 0 && plane.mesh) {
-      const allMuzzles = [];
-      for (let ti = 0; ti < ud.gunTurrets.length; ti++) {
-        const ms = ud.gunTurrets[ti].muzzles;
-        if (ms) for (let mi = 0; mi < ms.length; mi++) allMuzzles.push(ms[mi]);
+      let allMuzzles = ud._allTurretMuzzles;
+      if (!allMuzzles) {
+        allMuzzles = [];
+        for (let ti = 0; ti < ud.gunTurrets.length; ti++) {
+          const ms = ud.gunTurrets[ti].muzzles;
+          if (ms) for (let mi = 0; mi < ms.length; mi++) allMuzzles.push(ms[mi]);
+        }
+        ud._allTurretMuzzles = allMuzzles;
       }
       if (allMuzzles.length > 0) {
         plane._gunMuzzleIdx = ((plane._gunMuzzleIdx || 0) + 1) % allMuzzles.length;
         const mzNode = allMuzzles[plane._gunMuzzleIdx];
-        plane.mesh.updateMatrixWorld(true);
+        mzNode.updateWorldMatrix(true, false);
         mzNode.getWorldPosition(this._tmpV1);
         ox = this._tmpV1.x + (this.world.originX || 0);
         oy = this._tmpV1.y;
@@ -1264,7 +1280,7 @@ Object.assign(KK.PlaneManager.prototype, {
         plane._gunMuzzleIdx = ((plane._gunMuzzleIdx || 0) + 1) % ud.gunMuzzles.length;
         const mz = ud.gunMuzzles[plane._gunMuzzleIdx];
         if (plane.mesh) {
-          plane.mesh.updateMatrixWorld(true);
+          plane.mesh.updateWorldMatrix(true, false);
           plane.mesh.localToWorld(this._tmpV1.set(mz.x, mz.y, mz.z));
           ox = this._tmpV1.x + (this.world.originX || 0);
           oy = this._tmpV1.y;
@@ -1306,8 +1322,8 @@ Object.assign(KK.PlaneManager.prototype, {
     if (fHit) { bestT = fHit.t; hitRemote = null; }
 
     if (!airHit && !hitRemote && !mHit) {
-      for (let s = 1; s <= 24; s++) {
-        const tS = (s / 24) * bestT;
+      for (let s = 1; s <= 18; s++) {
+        const tS = (s / 18) * bestT;
         const px = ox + rx * tS, py = oy + ry * tS, pz = oz + rz * tS;
         if (py <= this.world.getTerrainInfo(px, pz, false).height) { bestT = tS; break; }
       }
@@ -1340,8 +1356,10 @@ Object.assign(KK.PlaneManager.prototype, {
       if (!airHit && !mHit && game._applyTreeBallistics && bestT < 1500) {
         game._applyTreeBallistics(hx, hy, hz, cal, cal >= 25 ? 4.5 : 2.8, rx * 200, rz * 200);
       }
-      if (!airHit && !mHit && game.particles && bestT < 1500) {
-        game.particles.emitCrashBurst(hx, hy + 0.5, hz, 0.95, "rock", game.weather ? game.weather.weather : "clear");
+      const nowBurstMs = performance.now();
+      if (!airHit && !mHit && game.particles && bestT < 1500 && nowBurstMs - (this._lastCannonBurstMs || 0) > 110) {
+        this._lastCannonBurstMs = nowBurstMs;
+        game.particles.emitCrashBurst(hx, hy + 0.5, hz, 0.72, "rock", game.weather ? game.weather.weather : "clear");
       }
       if (game.network && game.network.send) {
         const pkt = { type: "weapon_fire", x0: ox, y0: oy, z0: oz, x1: hx, y1: hy, z1: hz, cal: cal };

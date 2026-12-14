@@ -589,3 +589,4 @@ KK.VehicleBuilder.registerCar("wrx", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("wrx", { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.04, yFloor: 0.44, cabW: 1.44, windZ: 0.58, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 });

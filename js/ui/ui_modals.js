@@ -154,7 +154,7 @@ Object.assign(KK.UIManager.prototype, {
     const fuelCost = Math.ceil(Math.max(0, spec.fuelCapacity - vs.fuel) * 3.5 * fuelMult);
     const washCost = g.getWashCost ? g.getWashCost() : 50;
     const tireCost = g.getTireRestockCost ? g.getTireRestockCost() : 300;
-    const dirtPct = Math.round((vs.dirtLevel || 0) * 100);
+    const dirtPct = Math.round(Math.max(vs.dirtLevel || 0, vs.snowLevel || 0) * 100);
     const hlL = Math.round(vs.health.headlightL ?? 100);
     const hlR = Math.round(vs.health.headlightR ?? 100);
     const curEng = KK.ENGINES[vs.engineId] || KK.ENGINES[spec.stockEngineId];

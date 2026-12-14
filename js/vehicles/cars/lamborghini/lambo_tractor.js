@@ -409,3 +409,4 @@ KK.VehicleBuilder.registerCar("lambo_tractor", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("lambo_tractor", { arch: "special",  style: "ancient_soviet", rhd: false, beltY: 1.68, roofY: 3.12, seatZ: -0.95, yFloor: 1.56, cabW: 1.80, windZ: -0.05, windY: 2.38, windTilt: -0.08, special: "tractor" });

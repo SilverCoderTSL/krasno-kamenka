@@ -221,7 +221,18 @@ Object.assign(KK.PlaneManager.prototype, {
               const collScale = (p.throttle >= 0.50)
                 ? (1.0 + (p.throttle - 0.50) * 1.76)
                 : (0.36 + (p.throttle / 0.50) * 0.64);
-              const totalLiftAcc = (gAcc / tiltCos) * collScale * heliPwr * slingLiftMult * groundEffect * etlBoost;
+              const ceilH = sp.serviceCeilingM || 6200;
+              p.serviceCeilingM = ceilH;
+              const altRatioH = Math.max(0, (p.gy || 0) / ceilH);
+              const airDensH = altRatioH > 0.85 ? Math.max(0.28, 1.0 - (altRatioH - 0.85) * 2.5) : 1.0;
+              if (altRatioH > 1.0) {
+                p._ceilOverSec = (p._ceilOverSec || 0) + stepDt;
+                if (!p.ceilingFlameout && p._ceilOverSec > 5.0 && Math.random() < stepDt * 0.32) p.ceilingFlameout = true;
+              } else {
+                p._ceilOverSec = Math.max(0, (p._ceilOverSec || 0) - stepDt * 2.0);
+                if (p.ceilingFlameout && altRatioH < 0.94) p.ceilingFlameout = false;
+              }
+              const totalLiftAcc = (p.ceilingFlameout ? 0.25 : 1.0) * (gAcc / tiltCos) * collScale * heliPwr * slingLiftMult * groundEffect * etlBoost * airDensH;
 
               // Vertical acceleration + gentle hover deadband damping near hover neutral collective
               let ay = totalLiftAcc * this._tmpUp.y - gAcc;
@@ -379,7 +390,20 @@ Object.assign(KK.PlaneManager.prototype, {
           const gBleedDrag = (!p.onGround && p.gLoad > 1.35) ? Math.pow(p.gLoad - 1.2, 1.55) * 4.4 : 0.0;
           const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - dmgDrag);
           const heavyAccelMult = isMriyaMass ? 0.46 : (isIl76Mass ? 0.68 : 1.0);
-          const thrustAcc = (p.fuel > 0 ? p.throttle * (sp.accel || 24) * heavyAccelMult * avgEngFrac : 0);
+          const ceilM = sp.serviceCeilingM || (sp.devOnly || (sp.maxSpeedKmh || 0) >= 2400 ? 26000 : (sp.military ? 18500 : ((sp.wingspan || 16) > 35 ? 13500 : 7500)));
+          p.serviceCeilingM = ceilM;
+          const altRatio = Math.max(0, (p.gy || 0) / Math.max(1000, ceilM));
+          const airDensMult = altRatio > 0.85 ? Math.max(0.18, 1.0 - (altRatio - 0.85) * 2.8) : 1.0;
+          if (altRatio > 1.0) {
+            p._ceilOverSec = (p._ceilOverSec || 0) + stepDt;
+            if (!p.ceilingFlameout && p._ceilOverSec > 4.5 && Math.random() < stepDt * (0.28 + (altRatio - 1.0) * 1.6)) {
+              p.ceilingFlameout = true;
+            }
+          } else {
+            p._ceilOverSec = Math.max(0, (p._ceilOverSec || 0) - stepDt * 2.0);
+            if (p.ceilingFlameout && altRatio < 0.94) p.ceilingFlameout = false;
+          }
+          const thrustAcc = (p.fuel > 0 && !p.ceilingFlameout ? p.throttle * (sp.accel || 24) * heavyAccelMult * avgEngFrac * airDensMult : 0);
           const aeroDrag = (p.speedMs / Math.max(1, effMaxMs)) * (sp.accel || 24) * (0.88 + gearDrag + dmgDrag);
           const gravAcc = p.onGround ? 0 : (-this._tmpFwd.y * 19.5);
           const totalAcc = thrustAcc - aeroDrag - gBleedDrag - rudderSlipDrag - airbrakeDrag - wheelBrakeDrag + gravAcc;
@@ -860,9 +884,15 @@ Object.assign(KK.PlaneManager.prototype, {
             const maxAz = tr.maxAz !== undefined ? tr.maxAz : 0.96;
             const minEl = tr.minEl !== undefined ? tr.minEl : -0.85;
             const maxEl = tr.maxEl !== undefined ? tr.maxEl : 0.35;
-            const tgtAz = Math.max(-maxAz, Math.min(maxAz, rawAz));
+            const full360 = maxAz >= Math.PI - 0.05;
+            const tgtAz = full360 ? rawAz : Math.max(-maxAz, Math.min(maxAz, rawAz));
             const tgtEl = Math.max(minEl, Math.min(maxEl, rawEl));
-            tr._az = (tr._az || 0) + (tgtAz - (tr._az || 0)) * slew;
+            let dAz = tgtAz - (tr._az || 0);
+            if (full360) {
+              while (dAz > Math.PI) dAz -= Math.PI * 2;
+              while (dAz < -Math.PI) dAz += Math.PI * 2;
+            }
+            tr._az = (tr._az || 0) + dAz * slew;
             tr._el = (tr._el || 0) + (tgtEl - (tr._el || 0)) * slew;
             if (tr.yawPivot) tr.yawPivot.rotation.y = tr._az;
             if (tr.pitchPivot) tr.pitchPivot.rotation.x = -tr._el;

@@ -8,49 +8,12 @@ KK.CockpitBuilder = {
   // Exact per-car cockpit geometry & archetype metadata!
   // Coordinate system: +Z = forward, +Y = up, +X = driver's LEFT, -X = driver's RIGHT
   CONFIGS: {
-    // --- JDM SPORT / RALLY & EXOTIC SUPERCAR ARCHETYPE ---
-    gtr_r35:       { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.87, roofY: 1.32, seatZ: -0.06, yFloor: 0.44, cabW: 1.54, windZ: 0.56, windY: 1.09, windTilt: -0.94, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
-    nsx_typer:     { arch: "jdm",      style: "nsx_typer",      rhd: true,  beltY: 0.730, roofY: 1.11, seatZ: -0.02, yFloor: 0.34, cabW: 1.50, windZ: 0.62, windY: 0.91, windTilt: -0.98, special: "nsx_typer" },
-    gr_gt:         { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.785, roofY: 1.13, seatZ: -0.26, yFloor: 0.34, cabW: 1.54, windZ: 0.44, windY: 0.95, windTilt: -1.00, dashDrop: 0.145, dashBack: 0.08, special: "r35_mfd" },
-    adder_vx:      { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.800, roofY: 1.18, seatZ: -0.32, yFloor: 0.34, cabW: 1.48, windZ: 0.30, windY: 1.00, windTilt: -1.02, dashDrop: 0.125, dashBack: 0.08, special: "r35_mfd" },
-    toroferro_v10: { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.73, roofY: 1.07, seatZ: -0.14, yFloor: 0.30, cabW: 1.44, windZ: 0.62, windY: 0.90, windTilt: -1.08, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
-    toroferro_v12: { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.72, roofY: 1.03, seatZ: -0.10, yFloor: 0.28, cabW: 1.50, windZ: 0.68, windY: 0.87, windTilt: -1.10, dashDrop: 0.085, dashBack: 0.06, special: "r35_mfd" },
-    wrx:           { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.04, yFloor: 0.44, cabW: 1.44, windZ: 0.58, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
-    evo:           { arch: "jdm",      style: "jdm_sports",     rhd: true,  beltY: 0.86, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.46, windZ: 0.60, windY: 1.12, windTilt: -0.82, dashDrop: 0.075, dashBack: 0.06 },
 
-    // --- OVERLAND & TRAIL 4x4 ARCHETYPE ---
-    hilux:         { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.01, roofY: 1.64, seatZ:  0.22, yFloor: 0.56, cabW: 1.56, windZ: 0.90, windY: 1.33, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05 },
-    fortuner:      { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.01, roofY: 1.62, seatZ:  0.08, yFloor: 0.56, cabW: 1.54, windZ: 0.74, windY: 1.32, windTilt: -0.68, dashDrop: 0.065, dashBack: 0.05 },
-    lc100:         { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.04, roofY: 1.66, seatZ:  0.12, yFloor: 0.56, cabW: 1.62, windZ: 0.82, windY: 1.35, windTilt: -0.60, dashDrop: 0.065, dashBack: 0.05 },
-    patrol_y61:    { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.03, roofY: 1.62, seatZ:  0.14, yFloor: 0.56, cabW: 1.56, windZ: 0.84, windY: 1.33, windTilt: -0.58, dashDrop: 0.065, dashBack: 0.05 },
-    rangerover:    { arch: "overland", style: "luxury",         rhd: true,  beltY: 1.03, roofY: 1.66, seatZ:  0.08, yFloor: 0.56, cabW: 1.64, windZ: 0.82, windY: 1.35, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05, special: "wood_trim" },
-    jimny:         { arch: "overland", style: "budget_econ",    rhd: true,  beltY: 1.00, roofY: 1.58, seatZ: -0.12, yFloor: 0.56, cabW: 1.30, windZ: 0.62, windY: 1.30, windTilt: -0.34, dashDrop: 0.060, dashBack: 0.04 },
-    jeep_wrangler: { arch: "overland", style: "overland_util",  rhd: false, beltY: 1.04, roofY: 1.62, seatZ:  0.06, yFloor: 0.56, cabW: 1.46, windZ: 0.74, windY: 1.34, windTilt: -0.34, dashDrop: 0.060, dashBack: 0.05, special: "rollbar" },
+  },
 
-    // --- SOVIET METAL & HEAVY TRUCK ARCHETYPE (LHD: driver on +X!) ---
-    uaz452:        { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.16, roofY: 1.94, seatZ:  1.16, yFloor: 0.72, cabW: 1.62, windZ: 2.02, windY: 1.54, windTilt: -0.16, dashDrop: 0.055, dashBack: 0.04, splitWind: true },
-    delica:        { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.07, roofY: 1.84, seatZ:  0.54, yFloor: 0.56, cabW: 1.48, windZ: 1.18, windY: 1.45, windTilt: -0.68, dashDrop: 0.060, dashBack: 0.05 },
-    kamaz:         { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.56, roofY: 2.48, seatZ:  2.25, yFloor: 1.32, cabW: 2.18, windZ: 3.35, windY: 1.96, windTilt: -0.14, splitWind: true },
-    maz537:        { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.90, roofY: 2.78, seatZ:  3.18, yFloor: 1.56, cabW: 2.48, windZ: 4.38, windY: 2.30, windTilt: -0.05, splitWind: true },
-
-    // --- WIDEBODY MILITARY & ARMOR ARCHETYPE ---
-    humvee:        { arch: "military", style: "military_apc",   rhd: false, beltY: 1.14, roofY: 1.74, seatZ:  0.10, yFloor: 0.78, cabW: 1.88, windZ: 0.72, windY: 1.46, windTilt: -0.30, splitWind: true },
-    mega_cruiser:  { arch: "military", style: "military_apc",   rhd: true,  beltY: 1.14, roofY: 1.76, seatZ:  0.18, yFloor: 0.66, cabW: 1.82, windZ: 0.90, windY: 1.44, windTilt: -0.24, dashDrop: 0.055, dashBack: 0.04, splitWind: false },
-    btr80:         { arch: "military", style: "military_apc",   rhd: false, beltY: 1.48, roofY: 2.02, seatZ:  1.75, yFloor: 1.10, cabW: 1.92, windZ: 2.58, windY: 1.84, windTilt: -0.45, special: "btr_visor" },
-    t72:           { arch: "military", style: "military_apc",   rhd: false, beltY: 1.54, roofY: 1.98, seatZ:  1.95, yFloor: 0.96, cabW: 1.76, windZ: 2.48, windY: 1.70, windTilt: -0.25, special: "t72_periscope" },
-    bm21:          { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.90, roofY: 2.52, seatZ:  1.50, yFloor: 1.32, cabW: 1.88, windZ: 2.02, windY: 2.22, windTilt: -0.18, dashDrop: 0.04, dashBack: 0.12 },
-    shilka:        { arch: "military", style: "military_apc",   rhd: false, beltY: 1.44, roofY: 1.88, seatZ:  1.80, yFloor: 0.92, cabW: 1.74, windZ: 2.32, windY: 1.62, windTilt: -0.25, special: "t72_periscope" },
-    porsche_dakar: { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.80, roofY: 1.21, seatZ: -0.12, yFloor: 0.36, cabW: 1.48, windZ: 0.56, windY: 1.00, windTilt: -0.94, dashDrop: 0.050, dashBack: 0.06, special: "r35_mfd" },
-    toyota_coaster:{ arch: "overland", style: "minibus",        rhd: true,  beltY: 1.32, roofY: 2.38, seatZ:  2.52, yFloor: 0.82, cabW: 1.84, windZ: 3.30, windY: 1.82, windTilt: -0.22, dashDrop: 0.06, dashBack: 0.05 },
-    pzkpfw_140a4:  { arch: "military", style: "military_apc",   rhd: false, beltY: 1.72, roofY: 2.22, seatZ: -1.60, yFloor: 1.05, cabW: 1.96, windZ: 1.95, windY: 1.92, windTilt: -0.22, special: "t72_periscope" },
-
-    // --- SPECIALS ARCHETYPE ---
-    lambo_tractor: { arch: "special",  style: "ancient_soviet", rhd: false, beltY: 1.68, roofY: 3.12, seatZ: -0.95, yFloor: 1.56, cabW: 1.80, windZ: -0.05, windY: 2.38, windTilt: -0.08, special: "tractor" },
-    dacia_sandero: { arch: "special",  style: "budget_econ",    rhd: true,  beltY: 0.89, roofY: 1.38, seatZ: -0.02, yFloor: 0.44, cabW: 1.44, windZ: 0.66, windY: 1.13, windTilt: -0.78, dashDrop: 0.065, dashBack: 0.05, special: "sandero" },
-    komodo_std:    { arch: "military", style: "military_apc",   rhd: true,  beltY: 1.38, roofY: 2.08, seatZ:  0.35, yFloor: 0.96, cabW: 1.92, windZ: 1.15, windY: 1.66, windTilt: -0.45 },
-    komodo_recon:  { arch: "military", style: "military_apc",   rhd: true,  beltY: 1.40, roofY: 2.12, seatZ:  0.32, yFloor: 0.98, cabW: 1.94, windZ: 1.10, windY: 1.68, windTilt: -0.45 },
-    komodo_turret: { arch: "military", style: "military_apc",   rhd: true,  beltY: 1.38, roofY: 2.08, seatZ:  0.35, yFloor: 0.96, cabW: 1.92, windZ: 1.15, windY: 1.66, windTilt: -0.45 },
-    harimau:       { arch: "military", style: "military_apc",   rhd: false, beltY: 1.48, roofY: 1.94, seatZ:  2.10, yFloor: 0.96, cabW: 1.72, windZ: 2.85, windY: 1.62, windTilt: -0.22, special: "t72_periscope" }
+  // Decentralization API (#9): each car file registers its own cockpit config
+  registerConfig(vehicleId, cfg) {
+    if (vehicleId && cfg) this.CONFIGS[vehicleId] = cfg;
   },
 
   // v18.3 PER-VEHICLE MULTI-SEAT PASSENGER LAYOUT (Supports 1–12+ visual passenger avatars, e.g. Toyota Coaster!)

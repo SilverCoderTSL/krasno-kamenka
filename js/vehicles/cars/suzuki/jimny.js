@@ -462,3 +462,4 @@ KK.VehicleBuilder.registerCar("jimny", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("jimny", { arch: "overland", style: "budget_econ",    rhd: true,  beltY: 1.00, roofY: 1.58, seatZ: -0.12, yFloor: 0.56, cabW: 1.30, windZ: 0.62, windY: 1.30, windTilt: -0.34, dashDrop: 0.060, dashBack: 0.04 });

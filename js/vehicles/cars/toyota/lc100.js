@@ -827,3 +827,4 @@ KK.VehicleBuilder.registerCar("lc100", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("lc100", { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.04, roofY: 1.66, seatZ:  0.12, yFloor: 0.56, cabW: 1.62, windZ: 0.82, windY: 1.35, windTilt: -0.60, dashDrop: 0.065, dashBack: 0.05 });

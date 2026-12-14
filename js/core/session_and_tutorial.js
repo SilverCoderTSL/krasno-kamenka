@@ -1536,6 +1536,9 @@ Object.assign(KK.Game.prototype, {
       this.onFootEmote = (this.onFootEmote === "squat" && this.onFootEmoteTimer > 0) ? null : "squat";
       this.onFootEmoteTimer = this.onFootEmote ? 8.0 : 0;
       this.ui.toast(this.onFootEmote ? "🇷🇺 Slav Squat (Heels on Ground!)" : "Stood up.");
+    } else if (action === "67") {
+      this.onFootEmote = "67"; this.onFootEmoteTimer = 4.2;
+      this.ui.toast("⚖️ 6-7!");
     }
   }
 

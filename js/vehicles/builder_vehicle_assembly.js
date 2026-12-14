@@ -695,9 +695,9 @@ Object.assign(KK.VehicleBuilder, {
     let spotL = null, spotR = null, ledSpot = null, remoteHeadLight = null;
     if (!isStaticProp) {
       if (isLocal) {
-        spotL = new THREE.SpotLight(0xfff4d6, 0, 118, Math.PI / 3.3, 0.52, 1.05);
-        spotL.position.set(0, hlY + 0.14, hlZ + 0.25);
-        spotL.target.position.set(0, -1.35, hlZ + 30);
+        spotL = new THREE.SpotLight(0xfff6dc, 0, 195, Math.PI / 2.55, 0.44, 0.68);
+        spotL.position.set(0, hlY + 0.16, hlZ + 0.30);
+        spotL.target.position.set(0, -1.65, hlZ + 46);
         chassis.add(spotL); chassis.add(spotL.target);
         spotR = null;
 
@@ -2668,9 +2668,9 @@ Object.assign(KK.VehicleBuilder, {
               const wa = wheelAssemblies[waIdx];
               const spin = (state.wheelSpins && state.wheelSpins[waIdx] !== undefined) ? state.wheelSpins[waIdx] : spL;
               rw.rotation.x = spin;
-              if (wa && rw.userData.baseY !== undefined) {
-                const targetY = wa.mount.position.y - chassisLiftY;
-                rw.position.y = Math.max(rw.userData.baseY - 0.22, Math.min(rw.userData.baseY + 0.24, targetY));
+              if (wa) {
+                const rwR = rw.userData.wheelR || wa.radius;
+                rw.position.y = (wa.mount.position.y - wa.radius + rwR + 0.04) - chassisLiftY;
               }
             }
           }
@@ -2681,9 +2681,9 @@ Object.assign(KK.VehicleBuilder, {
               const wa = wheelAssemblies[waIdx];
               const spin = (state.wheelSpins && state.wheelSpins[waIdx] !== undefined) ? state.wheelSpins[waIdx] : spR;
               rw.rotation.x = spin;
-              if (wa && rw.userData.baseY !== undefined) {
-                const targetY = wa.mount.position.y - chassisLiftY;
-                rw.position.y = Math.max(rw.userData.baseY - 0.22, Math.min(rw.userData.baseY + 0.24, targetY));
+              if (wa) {
+                const rwR = rw.userData.wheelR || wa.radius;
+                rw.position.y = (wa.mount.position.y - wa.radius + rwR + 0.04) - chassisLiftY;
               }
             }
           }
@@ -2804,9 +2804,9 @@ Object.assign(KK.VehicleBuilder, {
         }
         ledGlow.visible = lbOn;
         if (tankSearchBeam) tankSearchBeam.visible = lbOn;
-        if (spotL) { const iL = hlOn ? (2.8 * flickL) : 0; spotL.intensity = iL; }
-        if (spotR) { const iR = hlOn ? (2.8 * flickR) : 0; spotR.intensity = iR; }
-        if (ledSpot) { const iB = lbOn ? (isTurretSearchlight ? (isLocal ? 6.8 : 5.6) : (isLocal ? 5.2 : 4.6)) : 0; ledSpot.intensity = iB; }
+        if (spotL) { const iL = hlOn ? (8.2 * Math.max(flickL, flickR) * (0.55 + 0.45 * ((flickL + flickR) * 0.5))) : 0; spotL.intensity = iL; }
+        if (spotR) { const iR = hlOn ? (8.2 * flickR) : 0; spotR.intensity = iR; }
+        if (ledSpot) { const iB = lbOn ? (isTurretSearchlight ? (isLocal ? 11.5 : 8.0) : (isLocal ? 10.2 : 7.2)) : 0; ledSpot.intensity = iB; }
         if (remoteHeadLight) { const iH = lbOn ? 3.2 : (hlOn ? ((flickL + flickR) * 1.15) : 0); remoteHeadLight.intensity = iH; }
 
         if (state.cargoTilt !== undefined) cargoGroup.rotation.z = state.cargoTilt;
@@ -2868,6 +2868,10 @@ Object.assign(KK.VehicleBuilder, {
     };
     rig.armorTurretPivot = tankTurretPivot || btrTurretPivot || shilkaTurretPivot || gradTurretPivot || null;
     rig.armorChassis = chassis;
+    rig.shilkaGunPitch = shilkaGunPitch || null;
+    rig.shilkaMuzzleTips = _ctx.shilkaMuzzleTips || null;
+    rig.shilkaSamTips = _ctx.shilkaSamTips || null;
+    rig.shilkaSamMissiles = _ctx.shilkaSamMissiles || null;
     rig.applyUpgrades(vState);
     return rig;
   }

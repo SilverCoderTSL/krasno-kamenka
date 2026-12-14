@@ -893,3 +893,4 @@ KK.VehicleBuilder.registerCar("hilux", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("hilux", { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.01, roofY: 1.64, seatZ:  0.22, yFloor: 0.56, cabW: 1.56, windZ: 0.90, windY: 1.33, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05 });

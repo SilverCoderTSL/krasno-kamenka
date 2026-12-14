@@ -782,6 +782,71 @@ Object.assign(KK.Game.prototype, {
   },
 
   // ZSU-23-4 "SHILKA" QUAD-23mm CRYPTID SHREDDER!
+  fireShilkaSAM() {
+    if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
+    const vs = this.vehicle && this.vehicle.vState;
+    if (!vs || vs.vehicleId !== "shilka") return;
+    if ((this.shilkaSamCd || 0) > 0) return;
+    if (vs.shilkaSamAmmo === undefined) vs.shilkaSamAmmo = 4;
+    if (vs.shilkaSamAmmo <= 0) {
+      this.ui.toast("ZSU-23-4M4 SHILKA OUT OF IGLA SAMs (0/4)! Resupply at any Town Garage!", true);
+      return;
+    }
+    if (!this.planes || !this.planes._spawnGuidedMissile) return;
+    const tubeIdx = Math.max(0, Math.min(3, 4 - vs.shilkaSamAmmo));
+    vs.shilkaSamAmmo--;
+    this.shilkaSamCd = 0.85;
+
+    let muzzleG;
+    let aimDir;
+    if (this.vehicleRig && this.vehicleRig.shilkaSamTips && this.vehicleRig.shilkaSamTips[tubeIdx]) {
+      this.vehicleRig.root.updateMatrixWorld(true);
+      const tipW = new THREE.Vector3();
+      const qW = new THREE.Quaternion();
+      this.vehicleRig.shilkaSamTips[tubeIdx].getWorldPosition(tipW);
+      this.vehicleRig.shilkaSamTips[tubeIdx].getWorldQuaternion(qW);
+      muzzleG = new THREE.Vector3(tipW.x + this.world.originX, tipW.y, tipW.z + this.world.originZ);
+      aimDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qW).normalize();
+    } else {
+      muzzleG = new THREE.Vector3(tubeIdx < 2 ? -1.44 : 1.44, 2.35, 0.8).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
+      aimDir = this._getBarrelAimWorldDir();
+    }
+    if (this.vehicleRig && this.vehicleRig.shilkaSamMissiles && this.vehicleRig.shilkaSamMissiles[tubeIdx]) {
+      this.vehicleRig.shilkaSamMissiles[tubeIdx].visible = false;
+    }
+
+    let guideTgt = this.planes.getLockedTarget ? this.planes.getLockedTarget() : null;
+    if ((!guideTgt || guideTgt.kind !== "AIR") && Array.isArray(this.planes.radarTargets)) {
+      let bestDot = 0.25;
+      for (const t of this.planes.radarTargets) {
+        if (t.kind !== "AIR") continue;
+        const dx = t.gx - muzzleG.x, dy = t.gy - muzzleG.y, dz = t.gz - muzzleG.z;
+        const dl = Math.hypot(dx, dy, dz) || 1;
+        const dot = (dx * aimDir.x + dy * aimDir.y + dz * aimDir.z) / dl;
+        if (dot > bestDot) { bestDot = dot; guideTgt = t; }
+      }
+    }
+    const mSpd = 215;
+    const mvx = aimDir.x * mSpd, mvy = aimDir.y * mSpd, mvz = aimDir.z * mSpd;
+    this.planes._spawnGuidedMissile(muzzleG.x, muzzleG.y, muzzleG.z, mvx, mvy, mvz, "AAM", guideTgt, true, this);
+    if (this.audio && this.audio.playMissileLaunch) this.audio.playMissileLaunch(true);
+    if (this.particles && this.particles.spawnExplosion) {
+      this.particles.spawnExplosion(muzzleG.x - aimDir.x * 1.4, muzzleG.y - aimDir.y * 1.4, muzzleG.z - aimDir.z * 1.4, 0.45);
+    }
+    if (this.ui) {
+      this.ui.toast(guideTgt
+        ? `🚀 SHILKA IGLA SAM (${vs.shilkaSamAmmo}/4) — Tracking ${guideTgt.name}!`
+        : `🚀 SHILKA IGLA SAM (${vs.shilkaSamAmmo}/4) — Unguided (press [Shift] to lock air target)`);
+    }
+    if (this.network && this.network.send) {
+      this.network.send({
+        type: "rocket_fire", x: +muzzleG.x.toFixed(1), y: +muzzleG.y.toFixed(1), z: +muzzleG.z.toFixed(1),
+        vx: +mvx.toFixed(1), vy: +mvy.toFixed(1), vz: +mvz.toFixed(1), kind: "AAM",
+        tgtPeer: (guideTgt && guideTgt.peerId) ? guideTgt.peerId : null
+      });
+    }
+  },
+
   fireShilka23mm() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;

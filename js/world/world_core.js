@@ -1023,6 +1023,71 @@ KK.World = class World {
       h += this._getCraterOffsetInto(gx, gz, this._craterOut).off;
     }
 
+    // #11 TERRAIN-INTEGRATED MT. VULKAN STRATOVOLCANO + SUNKEN CALDERA CRATER
+    const vdx = gx - (-4635), vdz = gz - 1362;
+    const vd2 = vdx * vdx + vdz * vdz;
+    if (vd2 < 280 * 280) {
+      const vd = Math.sqrt(vd2);
+      const vang = Math.atan2(vdz, vdx);
+      const ridgeNoise = Math.cos(vang * 7 + 0.4) * 5.2 + Math.sin(vang * 13 - 0.8) * 2.8;
+      if (vd < 44) {
+        // Sunken caldera crater bowl inside the volcanic rim
+        const tRim = vd / 44;
+        const rimH = 114 + ridgeNoise * 0.7;
+        const bowlDrop = (1.0 - tRim * tRim) * 26.0;
+        h += rimH - bowlDrop;
+      } else {
+        const tSlope = 1.0 - (vd - 44) / (280 - 44);
+        const flank = Math.pow(tSlope, 1.85) * (114 + ridgeNoise * tSlope);
+        h += flank;
+      }
+    }
+
+    // #14 TRUE CONTOUR-STEPPED RICE PADDY TERRACE BIOME (sweeping hillside ladder steps!)
+    if (KK.TROPIKA_PADDYFIELDS && gx > 55000 && gz > 48000) {
+      for (let i = 0; i < KK.TROPIKA_PADDYFIELDS.length; i++) {
+        const pf = KK.TROPIKA_PADDYFIELDS[i];
+        const pdx = gx - pf.x, pdz = gz - pf.z;
+        const rx = Math.max(240, (pf.width || 210) * 1.25);
+        const rz = Math.max(210, (pf.depth || 180) * 1.25);
+        if (Math.abs(pdx) > rx || Math.abs(pdz) > rz) continue;
+        const ang = Math.atan2(pdz, pdx);
+        const wobble = 1.0 + Math.sin(ang * 5 + i) * 0.08 + Math.cos(ang * 3 - i) * 0.06;
+        const normR = Math.hypot(pdx / (rx * wobble), pdz / (rz * wobble));
+        if (normR < 1.0 && h > (KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0) + 3.0) {
+          const blend = normR < 0.76 ? 1.0 : (1.0 - (normR - 0.76) / 0.24);
+          const smoothB = blend * blend * (3.0 - 2.0 * blend);
+          const stepSz = 2.4;
+          const u = h / stepSz;
+          const fl = Math.floor(u);
+          const fr = u - fl;
+          // 72% dead-flat flooded terrace shelf + 28% crisp earthen mud-bund riser!
+          const stepped = (fl + (fr < 0.72 ? 0.0 : (fr - 0.72) / 0.28)) * stepSz;
+          h = h + (stepped - h) * smoothB;
+        }
+      }
+    }
+
+    // #13 REAL MOUNTAIN OVERBURDEN RIDGES OVER TROPIKA TUNNELS (tunnels bore through real rock hills!)
+    if (this.tropikaTunnels && gx > 55000 && gz > 48000) {
+      for (let i = 0; i < this.tropikaTunnels.length; i++) {
+        const tn = this.tropikaTunnels[i];
+        const tdx = gx - tn.x, tdz = gz - tn.z;
+        const maxR = tn.length * 0.65 + 48;
+        if (Math.abs(tdx) > maxR || Math.abs(tdz) > maxR) continue;
+        const c = Math.cos(-tn.yaw), s = Math.sin(-tn.yaw);
+        const lx = tdx * c - tdz * s;
+        const lz = tdx * s + tdz * c;
+        const halfL = tn.length * 0.5;
+        if (Math.abs(lz) < halfL - 4 && Math.abs(lx) < 58) {
+          const along = 1.0 - Math.abs(lz) / Math.max(10, halfL - 4);
+          const across = 1.0 - Math.abs(lx) / 58;
+          const mound = Math.sin(along * Math.PI * 0.5) * across * across * 24.0;
+          h += mound;
+        }
+      }
+    }
+
     return h;
   }
 

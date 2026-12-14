@@ -974,3 +974,4 @@ KK.VehicleBuilder.registerCar("fortuner", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("fortuner", { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.01, roofY: 1.62, seatZ:  0.08, yFloor: 0.56, cabW: 1.54, windZ: 0.74, windY: 1.32, windTilt: -0.68, dashDrop: 0.065, dashBack: 0.05 });

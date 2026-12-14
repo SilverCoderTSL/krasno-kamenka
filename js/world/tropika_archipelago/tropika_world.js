@@ -872,68 +872,44 @@ Object.assign(KK.World.prototype, {
       const yaw = pf.yaw || 0;
       const cY = Math.cos(yaw), sY = Math.sin(yaw);
       grp.position.set(pf.x, 0, pf.z);
-      grp.rotation.y = yaw;
 
-      const tiers = Math.max(4, pf.tiers || 6);
-      const tierW = Math.max(160, pf.width || 210);
-      const totalD = Math.max(150, pf.depth || 180);
-      const tierD = totalD / tiers;
-      const stepRise = 2.6;
-
-      // Deep bedrock skirt reaching down into the hillside so terraces never float on slopes
-      const rootAnchorY = Math.max(seaL + 1.0, baseY - 18.0);
-      const tierHeights = [];
+      const tierW = Math.max(220, (pf.width || 210) * 1.15);
+      const totalD = Math.max(200, (pf.depth || 180) * 1.15);
 
       const lushMatrices = [];
       const ripeMatrices = [];
+      const waterMatrices = [];
+      const waterTileGeo = new THREE.PlaneGeometry(8.5, 8.5);
+      waterTileGeo.rotateX(-Math.PI * 0.5);
 
-      for (let t = 0; t < tiers; t++) {
-        const lz = -totalD * 0.5 + (t + 0.5) * tierD;
-        const wx = pf.x + lz * sY;
-        const wz = pf.z + lz * cY;
-        const natH = Math.max(seaL + 3.0, this.getBaseHeight(wx, wz));
-        // Monotonic stepped terrace elevation: each step rises cleanly up the slope
-        const prevH = t > 0 ? tierHeights[t - 1] : (natH - stepRise * 0.5);
-        const stepH = Math.max(natH, prevH + stepRise);
-        tierHeights.push(stepH);
+      // Plant dense instanced rice clusters & shimmering terrace water directly onto the REAL sculpted contour steps!
+      for (let lx = -tierW * 0.45; lx <= tierW * 0.45; lx += 8.5) {
+        for (let lz = -totalD * 0.45; lz <= totalD * 0.45; lz += 8.5) {
+          const normR = Math.hypot(lx / (tierW * 0.48), lz / (totalD * 0.48));
+          if (normR > 0.94) continue;
+          const wx = pf.x + lx, wz = pf.z + lz;
+          const th = this.getBaseHeight(wx, wz);
+          if (th < seaL + 3.0) continue;
+          // Check local flatness — only place water & dense stalks on the flat terrace shelves (not steep risers!)
+          const hE = this.getBaseHeight(wx + 2.0, wz);
+          const hN = this.getBaseHeight(wx, wz + 2.0);
+          const slope = Math.max(Math.abs(hE - th), Math.abs(hN - th));
+          if (slope > 0.48) continue;
 
-        const wallH = Math.max(2.0, stepH - rootAnchorY);
-        const riserWall = new THREE.Mesh(new THREE.BoxGeometry(tierW + 3.0, wallH, tierD + 1.2), matTerraceWall);
-        riserWall.position.set(0, rootAnchorY + wallH * 0.5, lz);
-        riserWall.castShadow = true;
-        riserWall.receiveShadow = true;
-        grp.add(riserWall);
+          const tierBand = Math.floor(th / 2.4);
+          _dm.position.set(lx, th + 0.14, lz);
+          _dm.rotation.set(0, 0, 0);
+          _dm.scale.set(1, 1, 1);
+          _dm.updateMatrix();
+          waterMatrices.push(_dm.matrix.clone());
 
-        // Flat cultivated soil bed + flooded water sheet on each wide terrace step
-        const soilBed = new THREE.Mesh(new THREE.BoxGeometry(tierW, 0.36, tierD - 0.6), matTerraceSoil);
-        soilBed.position.set(0, stepH - 0.14, lz);
-        soilBed.receiveShadow = true;
-        grp.add(soilBed);
-
-        const waterSheet = new THREE.Mesh(new THREE.PlaneGeometry(tierW - 4.0, tierD - 3.6), matPaddyWater);
-        waterSheet.rotation.x = -Math.PI * 0.5;
-        waterSheet.position.set(0, stepH + 0.08, lz);
-        grp.add(waterSheet);
-
-        // Raised earthen retaining bund along the downhill (-Z) lip of each terrace step
-        const frontBund = new THREE.Mesh(new THREE.BoxGeometry(tierW + 1.2, 0.72, 1.8), matBundRidge);
-        frontBund.position.set(0, stepH + 0.24, lz - tierD * 0.5 + 0.7);
-        grp.add(frontBund);
-
-        // Solid collider for the terraced step block so vehicles & avatars stay on the steps
-        const stepWx = pf.x + lz * sY;
-        const stepWz = pf.z + lz * cY;
-        this._addOrientedBoxCollider(stepWx, stepWz, rootAnchorY, stepH + 0.4, tierW + 2.0, tierD, yaw, "Stepped Paddy Terrace");
-
-        // Dense instanced rice clusters across the terrace step
-        const isRipe = (t % 2 === 1);
-        for (let rx = -tierW * 0.46; rx <= tierW * 0.46; rx += 6.2) {
-          for (let rz = -tierD * 0.36; rz <= tierD * 0.36; rz += 5.4) {
-            const jx = rx + (((t * 13 + Math.round(rz)) % 5) - 2) * 0.45;
-            const jz = lz + rz;
-            _dm.position.set(jx, stepH + 0.68, jz);
-            _dm.rotation.set(0, (rx + rz) * 0.4, 0);
-            _dm.scale.set(1.35, 1.05 + ((Math.abs(Math.round(rx * rz)) % 6) * 0.07), 1.35);
+          const isRipe = (Math.abs(tierBand) % 3 === 1);
+          for (let sub = 0; sub < 2; sub++) {
+            const jx = lx + (sub === 0 ? -2.1 : 2.1);
+            const jz = lz + (((tierBand + sub) % 2 === 0) ? -1.8 : 1.8);
+            _dm.position.set(jx, th + 0.68, jz);
+            _dm.rotation.set(0, (jx + jz) * 0.35, 0);
+            _dm.scale.set(1.55, 1.05 + ((Math.abs(Math.round(jx * jz)) % 5) * 0.08), 1.55);
             _dm.updateMatrix();
             if (isRipe) ripeMatrices.push(_dm.matrix.clone());
             else lushMatrices.push(_dm.matrix.clone());
@@ -941,8 +917,13 @@ Object.assign(KK.World.prototype, {
         }
       }
 
-      pf._stepData = { tiers, tierD, tierHeights };
-
+      if (waterMatrices.length > 0) {
+        const imWater = new THREE.InstancedMesh(waterTileGeo, matPaddyWater, waterMatrices.length);
+        for (let i = 0; i < waterMatrices.length; i++) imWater.setMatrixAt(i, waterMatrices[i]);
+        imWater.instanceMatrix.needsUpdate = true;
+        imWater.frustumCulled = false;
+        grp.add(imWater);
+      }
       if (lushMatrices.length > 0) {
         const imLush = new THREE.InstancedMesh(stalkGeo, matRiceLush, lushMatrices.length);
         for (let i = 0; i < lushMatrices.length; i++) imLush.setMatrixAt(i, lushMatrices[i]);

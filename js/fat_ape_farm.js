@@ -764,6 +764,98 @@ KK.FatApeFarm = class FatApeFarm {
     pad.position.set(shopX, 0.09, shopZ + 7.5);
     grp.add(pad);
 
+    // 13. EXPANDED 1000-ACRE ESTATE DETAILS (#10): TWIN GRAIN SILOS, GREENHOUSE, DUTCH BARN, MACHINERY SHED, HAY PYRAMIDS, DUCK POND & ORCHARD!
+    {
+    const matSilo = new THREE.MeshStandardMaterial({ color: 0x8b959e, roughness: 0.42, metalness: 0.72 });
+    const matGlassGH = new THREE.MeshStandardMaterial({ color: 0xbde0fe, roughness: 0.15, metalness: 0.1, transparent: true, opacity: 0.52 });
+    const matHayBale = new THREE.MeshStandardMaterial({ color: 0xd4a843, roughness: 0.94 });
+    const matPond = new THREE.MeshStandardMaterial({ color: 0x266178, roughness: 0.18, metalness: 0.25 });
+    const matLeaf = new THREE.MeshStandardMaterial({ color: 0x3d7a36, roughness: 0.88 });
+    const matRedRoof = new THREE.MeshStandardMaterial({ color: 0x7c2d22, roughness: 0.78 });
+
+    // Twin Tall Corrugated Grain Silos + Overhead Catwalk (NW Courtyard)
+    for (let si = 0; si < 2; si++) {
+      const sx = -46 - si * 12, sz = -34;
+      const silo = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.6, 15.5, 16), matSilo);
+      silo.position.set(sx, 7.75, sz); silo.castShadow = true; grp.add(silo);
+      const sCap = new THREE.Mesh(new THREE.ConeGeometry(4.9, 3.4, 16), matSilo);
+      sCap.position.set(sx, 17.2, sz); grp.add(sCap);
+      this._addCollider(this.cfg.x + sx, this.cfg.z + sz, 4.8, 4.8, 17.5, "grain_silo");
+    }
+    const catwalk = new THREE.Mesh(new THREE.BoxGeometry(12.5, 0.45, 1.4), matSilo);
+    catwalk.position.set(-52, 15.6, -34); grp.add(catwalk);
+
+    // Glass & Timber Greenhouse (South of Farm Shop)
+    const ghX = 48, ghZ = 42;
+    const ghWall = new THREE.Mesh(new THREE.BoxGeometry(16, 3.6, 9), matGlassGH);
+    ghWall.position.set(ghX, 2.2, ghZ); grp.add(ghWall);
+    const ghBase = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.9, 9.4), matStone);
+    ghBase.position.set(ghX, 0.45, ghZ); grp.add(ghBase);
+    const ghRoof = new THREE.Mesh(new THREE.ConeGeometry(7.2, 2.6, 4), matGlassGH);
+    ghRoof.rotation.y = Math.PI * 0.25; ghRoof.scale.set(1.75, 1, 0.95);
+    ghRoof.position.set(ghX, 5.2, ghZ); grp.add(ghRoof);
+    this._addCollider(this.cfg.x + ghX, this.cfg.z + ghZ, 8.3, 4.8, 6.2, "greenhouse");
+
+    // Second Big Dutch Hay Barn + Machinery Shed (West & North Pastures)
+    const barns = [
+      { x: -82, z: 38, w: 24, d: 14, h: 9.2, lbl: "dutch_hay_barn" },
+      { x: 18,  z: -78, w: 20, d: 11, h: 6.4, lbl: "machinery_shed" }
+    ];
+    for (const bn of barns) {
+      const bBody = new THREE.Mesh(new THREE.BoxGeometry(bn.w, bn.h * 0.68, bn.d), matDarkWood);
+      bBody.position.set(bn.x, bn.h * 0.34, bn.z); bBody.castShadow = true; grp.add(bBody);
+      const bRoof = new THREE.Mesh(new THREE.BoxGeometry(bn.w + 1.4, 0.65, bn.d + 1.4), matRedRoof);
+      bRoof.position.set(bn.x, bn.h * 0.72, bn.z); grp.add(bRoof);
+      this._addCollider(this.cfg.x + bn.x, this.cfg.z + bn.z, bn.w * 0.5 + 0.4, bn.d * 0.5 + 0.4, bn.h, bn.lbl);
+    }
+
+    // Stacked Round Hay Bale Pyramids scattered across the fields (collidable!)
+    const haySpots = [[-64, 58], [-95, 18], [62, -54], [92, 28], [-32, -92], [115, -24]];
+    const baleGeo = new THREE.CylinderGeometry(1.15, 1.15, 1.8, 12);
+    baleGeo.rotateZ(Math.PI * 0.5);
+    for (const [hx, hz] of haySpots) {
+      for (let b = 0; b < 3; b++) {
+        const b1 = new THREE.Mesh(baleGeo, matHayBale);
+        b1.position.set(hx + (b - 1) * 2.1, 1.15, hz); b1.castShadow = true; grp.add(b1);
+      }
+      const bTop = new THREE.Mesh(baleGeo, matHayBale);
+      bTop.position.set(hx, 3.05, hz); grp.add(bTop);
+      this._addCollider(this.cfg.x + hx, this.cfg.z + hz, 3.3, 1.3, 4.1, "hay_pyramid");
+    }
+
+    // Cotswold Dry-Stone Paddock Walls (collidable!)
+    const wallRuns = [
+      { x: -18, z: 62, w: 46, d: 1.1 },
+      { x: 68,  z: -16, w: 1.1, d: 44 },
+      { x: -108, z: -20, w: 1.1, d: 52 }
+    ];
+    for (const wr of wallRuns) {
+      const wall = new THREE.Mesh(new THREE.BoxGeometry(wr.w, 1.35, wr.d), matStone);
+      wall.position.set(wr.x, 0.68, wr.z); wall.castShadow = true; grp.add(wall);
+      this._addCollider(this.cfg.x + wr.x, this.cfg.z + wr.z, wr.w * 0.5, wr.d * 0.5, 1.4, "stone_wall");
+    }
+
+    // Farm Duck Pond + Wooden Jetty (SE Meadow)
+    const pond = new THREE.Mesh(new THREE.CircleGeometry(18, 22), matPond);
+    pond.rotation.x = -Math.PI * 0.5; pond.position.set(78, 0.08, 72); grp.add(pond);
+    const jetty = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.35, 9.0), matFence);
+    jetty.position.set(78, 0.42, 57); grp.add(jetty);
+
+    // Cotswold Apple Orchard (NE Fields)
+    const trunkGeo = new THREE.CylinderGeometry(0.28, 0.38, 3.2, 7);
+    const crownGeo = new THREE.DodecahedronGeometry(2.4, 1);
+    for (let row = 0; row < 4; row++) {
+      for (let col = 0; col < 5; col++) {
+        const tx = 84 + col * 14, tz = -68 - row * 14;
+        const tr = new THREE.Mesh(trunkGeo, matDarkWood);
+        tr.position.set(tx, 1.6, tz); grp.add(tr);
+        const cr = new THREE.Mesh(crownGeo, matLeaf);
+        cr.position.set(tx, 4.2, tz); grp.add(cr);
+        this._addCollider(this.cfg.x + tx, this.cfg.z + tz, 0.55, 0.55, 4.5, "orchard_tree");
+      }
+    }
+    }
+
     this.world.rootGroup.add(grp);
     this.farmGroup = grp;
   }

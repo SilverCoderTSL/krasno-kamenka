@@ -681,6 +681,7 @@ KK.VehicleBuilder.registerCar("harimau", function(ctx) {
         const rwGroup = new THREE.Group();
         rwGroup.position.set(tx, BP.roadWheelY, wz);
         rwGroup.userData.baseY = BP.roadWheelY;
+        rwGroup.userData.wheelR = BP.roadWheelR;
 
         rwGroup.add(new THREE.Mesh(geoTireBand, matRubber));
         rwGroup.add(new THREE.Mesh(geoWheelRim, matCamo));
@@ -1268,3 +1269,4 @@ KK.VehicleBuilder.registerCar("harimau", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("harimau", { arch: "military", style: "military_apc",   rhd: false, beltY: 1.48, roofY: 1.94, seatZ:  2.10, yFloor: 0.96, cabW: 1.72, windZ: 2.85, windY: 1.62, windTilt: -0.22, special: "t72_periscope" });

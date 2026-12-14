@@ -671,3 +671,4 @@ KK.VehicleBuilder.registerCar("delica", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("delica", { arch: "overland", style: "overland_util",  rhd: true,  beltY: 1.07, roofY: 1.84, seatZ:  0.54, yFloor: 0.56, cabW: 1.48, windZ: 1.18, windY: 1.45, windTilt: -0.68, dashDrop: 0.060, dashBack: 0.05 });

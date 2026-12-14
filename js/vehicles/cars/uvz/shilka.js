@@ -400,6 +400,46 @@ KK.VehicleBuilder.registerCar("shilka", function(ctx) {
         shilkaFlashes.push(fl);
       }
 
+      // 5. ZSU-23-4M4 TWIN-POD 4x IGLA-S / STRELA SAM LAUNCHERS (2 pods x 2 tubes on turret sides!)
+      var shilkaSamTips = [];
+      var shilkaSamMissiles = [];
+      const matSamTube = new THREE.MeshStandardMaterial({ color: 0x3b4a30, roughness: 0.68, metalness: 0.25 });
+      const matSamBand = new THREE.MeshStandardMaterial({ color: 0xe6b800, roughness: 0.45, metalness: 0.2 });
+      const matSamSeeker = new THREE.MeshStandardMaterial({ color: 0xc1121f, roughness: 0.25, metalness: 0.55 });
+      for (const sx of [-1, 1]) {
+        const podGrp = new THREE.Group();
+        podGrp.position.set(sx * 1.44, 0.62, -0.18);
+        podGrp.rotation.x = -0.34; // Elevated ~20 deg for clean anti-air launch clearance!
+        // Heavy steel side-mount cradle bracket
+        const bracket = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.20, 0.52), matArmorDk);
+        bracket.position.set(-sx * 0.12, -0.06, 0); podGrp.add(bracket);
+        const railPlate = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.34, 0.88), matArmorDk);
+        podGrp.add(railPlate);
+        // 2 stacked Igla-S fiberglass launch tubes per side (4 total)
+        for (const ty of [0.10, -0.10]) {
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.056, 0.056, 1.56, 12), matSamTube);
+          tube.rotation.x = Math.PI / 2; tube.position.set(sx * 0.04, ty, 0.06); tube.castShadow = true;
+          podGrp.add(tube);
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(0.059, 0.059, 0.09, 12), matSamBand);
+          band.rotation.x = Math.PI / 2; band.position.set(sx * 0.04, ty, 0.56);
+          podGrp.add(band);
+          const rearCap = new THREE.Mesh(new THREE.CylinderGeometry(0.064, 0.064, 0.08, 12), matArmorDk);
+          rearCap.rotation.x = Math.PI / 2; rearCap.position.set(sx * 0.04, ty, -0.71);
+          podGrp.add(rearCap);
+          // Visible missile seeker nosecone inside front lip (hides when tube fired!)
+          const nose = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.18, 10), matSamSeeker);
+          nose.rotation.x = Math.PI / 2; nose.position.set(sx * 0.04, ty, 0.88);
+          podGrp.add(nose);
+          shilkaSamMissiles.push(nose);
+          // Exact 3D world firing point at front of launch tube
+          const sTip = new THREE.Object3D();
+          sTip.position.set(sx * 0.04, ty, 0.96);
+          podGrp.add(sTip);
+          shilkaSamTips.push(sTip);
+        }
+        shilkaTurretPivot.add(podGrp);
+      }
+
       hoodPivot.position.set(0, 1.48, -1.30);
       const engDeckHatch = new THREE.Mesh(new THREE.BoxGeometry(1.70, 0.07, 1.24), matPaint);
       engDeckHatch.position.set(0, 0.04, -0.62); hoodPivot.add(engDeckHatch);
@@ -430,6 +470,9 @@ KK.VehicleBuilder.registerCar("shilka", function(ctx) {
     shilkaBarrels,
     shilkaRadarDish,
     shilkaFlashes,
+    shilkaMuzzleTips,
+    shilkaSamTips,
+    shilkaSamMissiles,
     shilkaXrayAnim,
     p140SturmGroup,
     p140ApsFlash,
@@ -446,3 +489,4 @@ KK.VehicleBuilder.registerCar("shilka", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("shilka", { arch: "military", style: "military_apc",   rhd: false, beltY: 1.44, roofY: 1.88, seatZ:  1.80, yFloor: 0.92, cabW: 1.74, windZ: 2.32, windY: 1.62, windTilt: -0.25, special: "t72_periscope" });

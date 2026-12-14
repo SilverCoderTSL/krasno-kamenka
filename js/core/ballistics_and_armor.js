@@ -12,19 +12,45 @@ Object.assign(KK.Game.prototype, {
       this._tracerDir = new THREE.Vector3();
       this._tracerUp = new THREE.Vector3(0, 1, 0);
     }
+    if (!this._tracerPool) {
+      this._tracerPool = [];
+      for (let i = 0; i < 48; i++) {
+        const m = new THREE.Mesh(
+          this._tracerUnitGeo,
+          new THREE.MeshBasicMaterial({ color: 0xffbe0b, transparent: true, opacity: 0.94 })
+        );
+        m.visible = false;
+        m.frustumCulled = false;
+        this.scene.add(m);
+        this._tracerPool.push(m);
+      }
+      this._tracerPoolCursor = 0;
+    }
     const p0 = this.world.toLocal(x0, y0, z0, this._tracerP0);
     const p1 = this.world.toLocal(x1, y1, z1, this._tracerP1);
     const dir = this._tracerDir.subVectors(p1, p0);
     const len = Math.max(1, dir.length());
-    const mesh = new THREE.Mesh(
-      this._tracerUnitGeo,
-      new THREE.MeshBasicMaterial({ color: colorHex, transparent: true, opacity: 0.94 })
-    );
+    let mesh = null;
+    for (let i = 0; i < this._tracerPool.length; i++) {
+      const idx = (this._tracerPoolCursor + i) % this._tracerPool.length;
+      if (!this._tracerPool[idx].visible) {
+        mesh = this._tracerPool[idx];
+        this._tracerPoolCursor = (idx + 1) % this._tracerPool.length;
+        break;
+      }
+    }
+    if (!mesh) {
+      mesh = this._tracerPool[this._tracerPoolCursor];
+      this._tracerPoolCursor = (this._tracerPoolCursor + 1) % this._tracerPool.length;
+    }
+    mesh.material.color.setHex(colorHex);
     mesh.scale.set(rad, len, rad);
     mesh.position.copy(p0).addScaledVector(dir, 0.5);
     mesh.quaternion.setFromUnitVectors(this._tracerUp, dir.normalize());
-    this.scene.add(mesh);
-    this.tracers.push({ mesh, life: rad > 0.1 ? 0.24 : 0.14 });
+    mesh.visible = true;
+    mesh.userData._tracerLife = rad > 0.1 ? 0.24 : 0.14;
+    mesh.userData._pooledTracer = true;
+    this.tracers.push({ mesh, life: mesh.userData._tracerLife });
   },
 
   resupplyTankAmmo() {
@@ -65,6 +91,10 @@ Object.assign(KK.Game.prototype, {
       toastMsg = "BM-21 GRAD Reloaded: 40x 122mm Rockets (-$1,800)!";
     } else if (curVs.vehicleId === "shilka") {
       curVs.shilkaAmmo = 800;
+      curVs.shilkaSamAmmo = 4;
+      if (this.vehicleRig && this.vehicleRig.shilkaSamMissiles) {
+        for (const m of this.vehicleRig.shilkaSamMissiles) m.visible = true;
+      }
       toastMsg = "ZSU-23-4 SHILKA Reloaded: 800x Quad-23mm (-$1,800)!";
     } else if (curVs.vehicleId === "pzkpfw_140a4") {
       curVs.p140ApAmmo = 14; curVs.p140HeshAmmo = 10; curVs.p140ThermAmmo = 8; curVs.p140RlgAmmo = 8; curVs.p140AutoAmmo = 240;

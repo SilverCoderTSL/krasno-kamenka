@@ -2194,7 +2194,7 @@ KK.AiFortressSystem = class AiFortressSystem {
               lastM._fortressSam = true;
             }
             if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(true);
-            if (game.ui) game.ui.toast(`🚨 RWR LOCK: ${inst.label} LAUNCHED SAM! Pop Flares [B] & break hard!`, true);
+            // Multi-missile RWR triangles + alarm tone handle incoming SAM warning (#7, #50)
           } else if (inst.kind === "aa") {
             // AA turrets check cover LOS when shooting ground infantry; coordinate bursts on aircraft
             if (playerAirborne || this._hasLOS(inst.gx, inst.gy + 2, inst.gz, px, py, pz)) {
@@ -2409,7 +2409,7 @@ KK.AiFortressSystem = class AiFortressSystem {
               const lastM = game.planes.activeMissiles[game.planes.activeMissiles.length - 1];
               if (lastM) { lastM.maxSpd = 420; lastM.turnRate = 3.8; lastM.life = 10.5; lastM._fortressSam = true; }
               if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(true);
-              if (game.ui) game.ui.toast(`🚨 ${dr.label} FIRED HIGH-G MISSILE! Pop Flares [B] & break turn!`, true);
+              // Multi-missile RWR triangles + alarm tone handle incoming drone missile warning (#7, #50)
             }
           }
         }

@@ -183,7 +183,8 @@ Object.assign(KK.Game.prototype, {
   },
 
   washVehicle() {
-    if ((this.vehicle.vState.dirtLevel || 0) < 0.02) { this.ui.toast("Your rig is already spotless!"); return; }
+    const grime = Math.max(this.vehicle.vState.dirtLevel || 0, this.vehicle.vState.snowLevel || 0);
+    if (grime < 0.02) { this.ui.toast("Your rig is already spotless!"); return; }
     const cost = this.getWashCost();
     if (this.money < cost) { this.ui.toast(`Need $${cost} for Car Wash!`, true); return; }
     this.money -= cost;
@@ -192,7 +193,7 @@ Object.assign(KK.Game.prototype, {
     this.audio.playCash();
     this._saveProgress();
     this.ui.renderGarage();
-    this.ui.toast(`Pressure-washed body, tires & radiator spotless (-$${cost})!`);
+    this.ui.toast(`Pressure-washed mud, snow & radiator spotless (-$${cost})!`);
   },
 
   installBrandedPart(partId, brandId) {

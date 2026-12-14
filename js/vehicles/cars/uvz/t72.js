@@ -666,6 +666,7 @@ KK.VehicleBuilder.registerCar("t72", function(ctx) {
         const rwGroup = new THREE.Group();
         rwGroup.position.set(tx, BP.roadWheelY, wz);
         rwGroup.userData.baseY = BP.roadWheelY;
+        rwGroup.userData.wheelR = BP.roadWheelR;
 
         rwGroup.add(new THREE.Mesh(geoTireOuter, matRubber));
         rwGroup.add(new THREE.Mesh(geoRimDish, matCamo));
@@ -1220,3 +1221,4 @@ KK.VehicleBuilder.registerCar("t72", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("t72", { arch: "military", style: "military_apc",   rhd: false, beltY: 1.54, roofY: 1.98, seatZ:  1.95, yFloor: 0.96, cabW: 1.76, windZ: 2.48, windY: 1.70, windTilt: -0.25, special: "t72_periscope" });

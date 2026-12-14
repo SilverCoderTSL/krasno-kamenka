@@ -1611,6 +1611,7 @@ Object.assign(KK.Game.prototype, {
     if (this.gradFireCd > 0) this.gradFireCd = Math.max(0, this.gradFireCd - dt);
     if (this.gradFlashTimer > 0) this.gradFlashTimer = Math.max(0, this.gradFlashTimer - dt);
     if (this.shilkaFireCd > 0) this.shilkaFireCd = Math.max(0, this.shilkaFireCd - dt);
+    if (this.shilkaSamCd > 0) this.shilkaSamCd = Math.max(0, this.shilkaSamCd - dt);
     if (this.shilkaFlashTimer > 0) this.shilkaFlashTimer = Math.max(0, this.shilkaFlashTimer - dt);
     if (this.barrelHeat > 0) this.barrelHeat = Math.max(0, this.barrelHeat - dt * 0.046);
     if (this.autoBarrelHeat > 0) this.autoBarrelHeat = Math.max(0, this.autoBarrelHeat - dt * 0.095);
@@ -2079,7 +2080,8 @@ Object.assign(KK.Game.prototype, {
             ammoEl.textContent = `BM-21 GRAD • ELEV ${pitchDeg}° • EST RANGE ~${estRng}m  |  ${this.vehicle.vState.bm21Rockets || 0}/40 ROCKETS [${(this.vehicle.vState.bm21FireMode || "single").toUpperCase()}]`;
           } else if (isShilka) {
             const thLbl = ["DAY", "FLIR THERMAL", "1PN51 NVG"][this.thermalMode || 0];
-            ammoEl.textContent = `ZSU-23-4 SHILKA • LRF ${rngTxt}  |  QUAD-23mm: ${this.vehicle.vState.shilkaAmmo || 0}/800 RDS  |  ${thLbl} [Z]`;
+            const samCnt = (this.vehicle.vState.shilkaSamAmmo !== undefined) ? this.vehicle.vState.shilkaSamAmmo : 4;
+            ammoEl.textContent = `ZSU-23-4M4 SHILKA • LRF ${rngTxt}  |  QUAD-23mm: ${this.vehicle.vState.shilkaAmmo || 0}/800  |  IGLA SAM: ${samCnt}/4 [Q]  |  ${thLbl} [Z]`;
           } else {
             ammoEl.textContent = `BPU-1 LRF: ${rngTxt}  |  KPVT 14.5mm • ${this.vehicle.vState.btrAmmo || 0}/120 RDS`;
           }
@@ -2089,7 +2091,17 @@ Object.assign(KK.Game.prototype, {
     }
     for (let i = this.tracers.length - 1; i >= 0; i--) {
       this.tracers[i].life -= dt;
-      if (this.tracers[i].life <= 0) { const tm = this.tracers[i].mesh; this.scene.remove(tm); if (tm.geometry && tm.geometry !== this._tracerUnitGeo) tm.geometry.dispose(); if (tm.material) tm.material.dispose(); this.tracers.splice(i, 1); }
+      if (this.tracers[i].life <= 0) {
+        const tm = this.tracers[i].mesh;
+        if (tm && tm.userData && tm.userData._pooledTracer) {
+          tm.visible = false;
+        } else if (tm) {
+          this.scene.remove(tm);
+          if (tm.geometry && tm.geometry !== this._tracerUnitGeo) tm.geometry.dispose();
+          if (tm.material) tm.material.dispose();
+        }
+        this.tracers.splice(i, 1);
+      }
     }
     const hurrShake = (hEff && hEff.active && !hEff.inEye && hEff.intensity > 0.35) ? (hEff.intensity - 0.35) * 0.24 : 0;
     this.cameraShake = Math.max(this.cameraShake * Math.exp(-5.0 * dt), this.cryptids.cameraShakeOut || 0, (this.oceanCryptids && this.oceanCryptids.cameraShakeOut) || 0, hurrShake);
@@ -2587,10 +2599,9 @@ Object.assign(KK.Game.prototype, {
     }
     this._hudAccum += dt;
     if (this._hudAccum >= 0.05) { this._hudAccum = 0; this.ui.updateHUD(this); }
-    // Keep shadowMap.needsUpdate synchronized, with dynamic flight/high-speed stride (#28)
-    const highFlightShad = !!(this.planes && this.planes.activePlane && (this.planes.activePlane.agl || 0) > 120);
-    const fastDriveShad = !highFlightShad && !!(this.vehicle && (this.vehicle.speedKmh || 0) > 180);
-    const dynStride = highFlightShad ? 4 : (fastDriveShad ? 2 : 1);
+    // Keep shadowMap.needsUpdate rock-steady while driving; only stride at high flight altitudes (>350m AGL)
+    const highFlightShad = !!(this.planes && this.planes.activePlane && (this.planes.activePlane.agl || 0) > 350);
+    const dynStride = highFlightShad ? 4 : 1;
     this._dynShadTick = ((this._dynShadTick || 0) + 1) % dynStride;
     if (willUpdateShadow && this._dynShadTick === 0) {
       this.renderer.shadowMap.needsUpdate = true;

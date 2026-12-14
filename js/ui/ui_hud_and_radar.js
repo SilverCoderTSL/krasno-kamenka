@@ -580,20 +580,47 @@ Object.assign(KK.UIManager.prototype, {
       const isStall = !activePlane.onGround && !activePlane.vtolMode && activePlane.speedKmh < (sp.stallKmh || 70);
       const fltState = activePlane.vtolMode ? "VTOL HOVER" : (activePlane.onWater ? "WATER" : (activePlane.onGround ? "RUNWAY" : (isStall ? "STALL!" : (activePlane.speedKmh >= 1225 ? "MACH 1+" : "AIRBORNE"))));
 
+      const isHeli = !!sp.isHelicopter;
+      const isMil = !!sp.military && !isHeli;
+      const hudFlt = getEl("hud-flight");
+      if (hudFlt) {
+        hudFlt.classList.toggle("flt-theme-heli", isHeli);
+        hudFlt.classList.toggle("flt-theme-mil", isMil);
+        hudFlt.classList.toggle("flt-theme-civil", !isHeli && !isMil);
+      }
+      const ceilM = activePlane.serviceCeilingM || (sp.serviceCeilingM || (isHeli ? 6200 : (sp.devOnly || (sp.maxSpeedKmh || 0) >= 2400 ? 26000 : (sp.military ? 18500 : ((sp.wingspan || 16) > 35 ? 13500 : 7500)))));
+      const altNow = Math.max(0, activePlane.gy || activePlane.agl || 0);
+      const ceilFrac = altNow / Math.max(1000, ceilM);
       const hpPct = Math.round(((activePlane.hp !== undefined ? activePlane.hp : activePlane.maxHp || 100) / Math.max(1, activePlane.maxHp || 100)) * 100);
       const fuelPct = Math.round(((activePlane.fuel !== undefined ? activePlane.fuel : 100) / Math.max(1, activePlane.fuelCapacity || 100)) * 100);
-      setTxt("flt-name", `✈ ${sp.name.toUpperCase()} (${hpPct}% HP)`);
-      setTxt("flt-mode", activePlane.fuel <= 0 ? "FLAMEOUT!" : (activePlane.airbraking ? "AIRBRAKE" : (activePlane.groundBraking ? "WHEEL BRK" : fltState)));
+      const iconFlt = isHeli ? "🚁" : (isMil ? "🎯" : "✈");
+      setTxt("flt-name", `${iconFlt} ${sp.name.toUpperCase()} (${hpPct}% HP)`);
+      setTxt("flt-mode", activePlane.ceilingFlameout ? "CEILING FLAMEOUT!" : (activePlane.fuel <= 0 ? "FLAMEOUT!" : (activePlane.airbraking ? "AIRBRAKE" : (activePlane.groundBraking ? "WHEEL BRK" : fltState))));
       setTxt("flt-kmh", String(Math.round(activePlane.speedKmh || 0)));
-      setTxt("flt-alt", `ALT ${Math.round(activePlane.agl || 0)}m`);
-      setTxt("flt-hdg", `HDG ${String(hdg).padStart(3, "0")}° • THR ${thrPct}%`);
+      setTxt("flt-alt", `ALT ${Math.round(activePlane.agl || 0)}m / ${Math.round(ceilM / 100) / 10}km`);
+      setCls("flt-alt", "flt-alt-crit", ceilFrac >= 0.92);
+      if (ceilFrac < 0.92) {
+        const altCol = ceilFrac >= 0.78 ? "#fb923c" : (ceilFrac >= 0.65 ? "#facc15" : (isHeli ? "#fde68a" : (isMil ? "#34d399" : "#7dd3fc")));
+        setStyle("flt-alt", "color", altCol);
+      } else {
+        setStyle("flt-alt", "color", "#ff2a48");
+      }
+      if (isHeli) {
+        const vsi = Math.round(activePlane.vy || 0);
+        setTxt("flt-hdg", `HDG ${String(hdg).padStart(3, "0")}° • COLL ${thrPct}% • VSI ${vsi >= 0 ? "+" : ""}${vsi}m/s`);
+      } else if (isMil) {
+        const mach = ((activePlane.speedKmh || 0) / 1225).toFixed(2);
+        setTxt("flt-hdg", `HDG ${String(hdg).padStart(3, "0")}° • M${mach} • THR ${thrPct}%`);
+      } else {
+        setTxt("flt-hdg", `HDG ${String(hdg).padStart(3, "0")}° • THR ${thrPct}% • CIV`);
+      }
       setTxt("flt-fuel", `${fuelPct}%`);
       setStyle("flt-fuel", "color", fuelPct <= 18 ? "#ff4d6d" : (fuelPct <= 40 ? "#ffd166" : "#2de08b"));
-      setTxt("flt-gload", `${(activePlane.gLoad || 1.0).toFixed(1)}G`);
-      setTxt("flt-gear", activePlane.gearDown ? "DOWN" : "UP");
+      setTxt("flt-gload", isHeli ? `RPM ${Math.round(62 + thrPct * 0.38)}%` : `${(activePlane.gLoad || 1.0).toFixed(1)}G`);
+      setTxt("flt-gear", isHeli ? (activePlane.onGround ? "SKIDS" : "AIR") : (activePlane.gearDown ? "DOWN" : "UP"));
       setStyle("flt-gear", "color", activePlane.gearDown ? "#2de08b" : "#ffd166");
-      setTxt("flt-ammo", sp.military ? `C:${activePlane.ammoCannon} AA:${activePlane.ammoAAM || 0} AG:${activePlane.ammoAGM || 0}` : "CIVIL");
-      setTxt("flt-badge-brk", activePlane.onGround ? "WHEEL BRK [SPACE]" : "AIRBRAKE [SPACE]");
+      setTxt("flt-ammo", sp.military ? `C:${activePlane.ammoCannon} AA:${activePlane.ammoAAM || 0} AG:${activePlane.ammoAGM || 0}` : (sp.cargoCap ? "CARGO" : "CIVIL"));
+      setTxt("flt-badge-brk", activePlane.onGround ? "WHEEL BRK [SPACE]" : (isHeli ? "AUTO-HOVER [SPACE]" : "AIRBRAKE [SPACE]"));
       setCls("flt-badge-brk", "warn", !!(activePlane.airbraking || activePlane.groundBraking));
       setCls("flt-badge-xray", "on", !!activePlane.xrayOn);
       setTxt("flt-badge-msl", sp.military ? `WPN: ${activePlane.weaponMode === "CANNON" ? "GUNS" : (activePlane.weaponMode || "GUNS")} [WHEEL]` : "CIVIL");
@@ -621,6 +648,8 @@ Object.assign(KK.UIManager.prototype, {
         setCls("hud-waypoint", "hidden", true);
       }
       const fltWarns = [];
+      if (activePlane.ceilingFlameout) fltWarns.push("🔥 ENGINE FLAMEOUT — DESCEND BELOW SERVICE CEILING!");
+      else if (ceilFrac >= 0.92) fltWarns.push(`⚠ APPROACHING SERVICE CEILING (${Math.round(ceilM)}m) — THIN AIR!`);
       if (isStall) fltWarns.push("⚠ STALL WARNING — INCREASE THROTTLE [W] OR PITCH DOWN!");
       if (activePlane.modules) {
         for (const [mk, m] of Object.entries(activePlane.modules)) {
@@ -764,7 +793,7 @@ Object.assign(KK.UIManager.prototype, {
       setStyle("hud-egt", "color", v.egtTemp > 890 ? "#ff4d6d" : "#ffb703");
       setTxt("hud-fuel", `${Math.round((vs.fuel / spec.fuelCapacity) * 100)}%`);
       setTxt("hud-engine-hp", `${Math.round(engOverall)}%`);
-      setTxt("hud-coords", `${(v.pos.x / 1000).toFixed(2)}km, ${(v.pos.z / 1000).toFixed(2)}km | Dirt ${Math.round((vs.dirtLevel || 0) * 100)}%`);
+      setTxt("hud-coords", `${(v.pos.x / 1000).toFixed(2)}km, ${(v.pos.z / 1000).toFixed(2)}km | Dirt ${Math.round(Math.max(vs.dirtLevel || 0, vs.snowLevel || 0) * 100)}%`);
     }
     setTxt("hud-cash", "$" + Math.floor(game.money).toLocaleString());
     setTxt("hud-time", game.weather.getTimeString());

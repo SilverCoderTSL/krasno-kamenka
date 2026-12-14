@@ -1160,3 +1160,4 @@ KK.VehicleBuilder.registerCar("adder_vx", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("adder_vx", { arch: "jdm",      style: "supercar",       rhd: false, beltY: 0.800, roofY: 1.18, seatZ: -0.32, yFloor: 0.34, cabW: 1.48, windZ: 0.30, windY: 1.00, windTilt: -1.02, dashDrop: 0.125, dashBack: 0.08, special: "r35_mfd" });

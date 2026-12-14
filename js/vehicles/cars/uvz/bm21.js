@@ -387,3 +387,4 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("bm21", { arch: "soviet",   style: "ancient_soviet", rhd: false, beltY: 1.90, roofY: 2.52, seatZ:  1.50, yFloor: 1.32, cabW: 1.88, windZ: 2.02, windY: 2.22, windTilt: -0.18, dashDrop: 0.04, dashBack: 0.12 });

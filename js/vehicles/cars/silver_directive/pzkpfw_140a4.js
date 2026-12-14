@@ -1202,3 +1202,4 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
     roundHL
   });
 });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("pzkpfw_140a4", { arch: "military", style: "military_apc",   rhd: false, beltY: 1.72, roofY: 2.22, seatZ: -1.60, yFloor: 1.05, cabW: 1.96, windZ: 1.95, windY: 1.92, windTilt: -0.22, special: "t72_periscope" });

@@ -508,6 +508,10 @@ Object.assign(KK.Game.prototype, {
         return;
       }
       else if (code === "KeyQ") {
+        if (!this.onFoot && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat) && this.vehicle && this.vehicle.vState.vehicleId === "shilka") {
+          this.fireShilkaSAM();
+          return;
+        }
         if (this.vehicle.autoShift) {
           const nowMs = performance.now();
           if (nowMs > (this._autoShiftHintUntil || 0)) {
@@ -1490,7 +1494,7 @@ Object.assign(KK.Game.prototype, {
           if (Math.hypot(px - wr.x, pz - wr.z) < 13.5) {
             const vs = this.vehicle.vState;
             vs.fuel = Math.min(this.vehicle.spec.fuelCapacity, (vs.fuel || 0) + this.vehicle.spec.fuelCapacity * 0.45);
-            vs.dirtLevel = 0;
+            vs.dirtLevel = 0; vs.snowLevel = 0;
             if (vs.health) vs.health.mudClog = 0;
             if (vs.parts && vs.parts.radiator) vs.parts.radiator.hp = Math.min(100, Math.max(vs.parts.radiator.hp, 88));
             if (this.vehicle.engineTemp !== undefined) this.vehicle.engineTemp = Math.min(this.vehicle.engineTemp, 82);
