@@ -900,12 +900,12 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
 
   const radarDish = new THREE.Mesh(new THREE.CylinderGeometry(1.18, 0.42, 0.55, 18), mXSensor);
   radarDish.rotation.x = Math.PI * 0.5;
-  radarDish.position.set(0, fY - 0.25, 37.8);
-  internalGroup.add(radarDish);
+  radarDish.position.set(0, -3.37, 11.45);
+  noseVisorPivot.add(radarDish);
   const radarFeed = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.10, 0.72, 8), mXFrame);
   radarFeed.rotation.x = Math.PI * 0.5;
-  radarFeed.position.set(0, fY - 0.25, 38.25);
-  internalGroup.add(radarFeed);
+  radarFeed.position.set(0, -3.37, 11.90);
+  noseVisorPivot.add(radarFeed);
   const avionRack = new THREE.Mesh(new THREE.BoxGeometry(2.45, 1.15, 2.85), mXAvion);
   avionRack.position.set(0, fY + 1.85, 26.8);
   internalGroup.add(avionRack);

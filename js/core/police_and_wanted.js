@@ -331,6 +331,16 @@ Object.assign(KK.Game.prototype, {
       const d = Math.hypot(gxT - liveP.x, gzT - liveP.z);
       if (d < bestD) { bestD = d; bestTown = tw; }
     }
+    if (this.world && Array.isArray(this.world.gpGarages)) {
+      for (const gpg of this.world.gpGarages) {
+        if (!gpg || gpg.x === undefined || gpg.z === undefined) continue;
+        const d = Math.hypot(gpg.x - liveP.x, gpg.z - liveP.z);
+        if (d < bestD) {
+          bestD = d;
+          bestTown = { name: gpg.name || "Track Pit Garage", x: gpg.x, z: gpg.z, garageX: gpg.x, garageZ: gpg.z, isMetro: false };
+        }
+      }
+    }
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
     const gPadX = bestTown.garageX !== undefined ? bestTown.garageX : bestTown.x;
     const gPadZ = bestTown.garageZ !== undefined ? bestTown.garageZ : bestTown.z;

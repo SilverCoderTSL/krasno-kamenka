@@ -374,22 +374,18 @@ Object.assign(KK.Game.prototype, {
           this.planes.cycleWeaponMode(apK, 0, this.ui, this.audio, "AGM");
         }
         else if (code === "KeyC" && !e.repeat) {
-          this.planeCamMode = (this.planeCamMode + 1) % 4;
+          this.planeCamMode = (this.planeCamMode + 1) % 2;
           this.camOrbitYaw = 0; this.camOrbitPitch = 0;
-          this.ui.toast("Aviation Camera [C]: " + ["Wide Flight Chase (Mouse Orbit)", "Detailed Pilot Cockpit View", "Wingman Cinematic Cam", "Low Flyby / Belly Cam"][this.planeCamMode]);
+          this.ui.toast("Aviation Camera [C]: " + ["Flight Chase (Mouse Orbit)", "Pilot Cockpit View"][this.planeCamMode]);
         }
         return;
       }
-      // 2A. PLANE PASSENGER KEYBINDS ([C] Camera | [H] Toggle Controls Card)
-      else if (this.ridingPlanePeerId && (code === "KeyC" || code === "KeyH")) {
-        if (code === "KeyH" && !e.repeat) {
-          this._planeCardCollapsed = !this._planeCardCollapsed;
-          this._lastPlaneCardSig = "";
-          this._updatePlaneControlsCard();
-        } else if (code === "KeyC" && !e.repeat) {
-          this.passengerPlaneCamMode = ((this.passengerPlaneCamMode || 0) + 1) % 3;
+      // 2A. PLANE PASSENGER KEYBINDS ([C] Camera)
+      else if (this.ridingPlanePeerId && code === "KeyC") {
+        if (!e.repeat) {
+          this.passengerPlaneCamMode = ((this.passengerPlaneCamMode || 0) + 1) % 2;
           this.camOrbitYaw = 0; this.camOrbitPitch = 0;
-          this.ui.toast("Passenger Camera [C]: " + ["Chase Cam", "Cabin Window View", "Wingman Cam"][this.passengerPlaneCamMode]);
+          this.ui.toast("Passenger Camera [C]: " + ["Chase Cam", "Cabin Window View"][this.passengerPlaneCamMode]);
         }
         return;
       }
@@ -420,7 +416,7 @@ Object.assign(KK.Game.prototype, {
       else if (code === "F8") { e.preventDefault(); this.togglePhotoMode(); }
       else if (code === "F9" || code === "Digit9") { e.preventDefault(); this.captureScreenshot(); }
       else if (code === "KeyT") { if (!this.vehicle.winch.active) this.attachWinch(); }
-      else if (code === "Space" && this.boats && (this.boats.activeBoat || this.walkingOnBoat || (this.onFoot && this.boats.findNearbyBoat(this.playerFoot.x, this.playerFoot.z, 22, true)))) {
+      else if (code === "Space" && this.boats && (this.boats.activeBoat || this.walkingOnBoat)) {
         e.preventDefault();
         if (!e.repeat) this.toggleShipHelm();
       }
@@ -471,7 +467,7 @@ Object.assign(KK.Game.prototype, {
           this.throwRoadFlare();
         }
       }
-      // 4. ON-FOOT PLAYER ACTIONS: Reload [R], Jump [Space], Parachute Pull [Space], Radio [.]
+      // 4. ON-FOOT PLAYER ACTIONS: Reload [R], Flashlight [L], Jump [Space], Parachute Pull [Space], Radio [.]
       else if (code === "Period" && !e.repeat) {
         this.cycleRadioStation();
         return;
@@ -479,6 +475,9 @@ Object.assign(KK.Game.prototype, {
       else if (this.onFoot) {
         if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && this.equippedWeaponId === "igla" && this.planes) {
           this.planes.cycleRadarTarget(this, true);
+        }
+        else if (code === "KeyL" && !e.repeat && !this.ridingWithPeerId && !this.ridingPlanePeerId) {
+          this.toggleFlashlight();
         }
         else if (code === "KeyV" && e.shiftKey && !e.repeat) {
           e.preventDefault();

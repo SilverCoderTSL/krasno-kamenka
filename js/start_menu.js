@@ -610,8 +610,12 @@ KK.StartMenu = class StartMenu {
     const selPort = this.selectedPortId ? (KK.PORTS || []).find((p) => p.id === this.selectedPortId) : null;
     const tw = KK.TOWNS[this.selectedTownId] || KK.TOWNS[0];
     const destName = selPort ? ("⚓ " + selPort.name) : tw.name;
-    const destX = selPort ? (selPort.approachX !== undefined ? selPort.approachX : selPort.x) : tw.x;
-    const destZ = selPort ? (selPort.approachZ !== undefined ? selPort.approachZ : selPort.z) : (tw.z + 18);
+    const destX = selPort
+      ? (selPort.approachX !== undefined ? selPort.approachX : selPort.x)
+      : (tw.isMetro && tw.garageX !== undefined ? (tw.garageX + 4.5) : tw.x);
+    const destZ = selPort
+      ? (selPort.approachZ !== undefined ? selPort.approachZ : selPort.z)
+      : (tw.isMetro && tw.garageZ !== undefined ? (tw.garageZ + 22.0) : (tw.z + 18));
 
     if (!this._hasDeployedOnce || this._spawnTownChanged) {
       const sy = g.world.getTerrainInfo(destX, destZ, true).height;

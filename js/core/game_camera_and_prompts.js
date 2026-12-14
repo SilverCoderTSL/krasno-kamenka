@@ -395,12 +395,12 @@ Object.assign(KK.Game.prototype, {
         const basePitch = -Math.asin(Math.max(-0.82, Math.min(0.82, this._planeChaseFwd.y))) * 0.45;
 
         this.camera.up.set(0, 1, 0);
-        const dist = (activeModeP === 2 ? 22 : (activeModeP === 3 ? 34 : 26)) * this.camZoom;
-        const yawC = baseYaw + this.camOrbitYaw + (activeModeP === 2 ? 0.55 : 0);
-        const elevC = Math.max(-1.25, Math.min(1.32, (activeModeP === 3 ? -0.18 : 0.16) + basePitch + this.camOrbitPitch));
+        const dist = 26 * this.camZoom;
+        const yawC = baseYaw + this.camOrbitYaw;
+        const elevC = Math.max(-1.25, Math.min(1.32, 0.16 + basePitch + this.camOrbitPitch));
         const horiz = Math.cos(elevC) * dist;
         let cx = px - Math.sin(yawC) * horiz;
-        let cy = py + (activeModeP === 3 ? -1.8 : 3.2) + Math.sin(elevC) * dist;
+        let cy = py + 3.2 + Math.sin(elevC) * dist;
         let cz = pz - Math.cos(yawC) * horiz;
         const gY = this.world.getTerrainInfo(cx + this.world.originX, cz + this.world.originZ, false).height + 1.2;
         if (cy < gY) cy = gY;

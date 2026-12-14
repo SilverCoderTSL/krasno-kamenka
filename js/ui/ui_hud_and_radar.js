@@ -275,7 +275,7 @@ Object.assign(KK.UIManager.prototype, {
         const [pxR, pyR] = worldToRadar(gxP, gzP);
         rctx.save();
         rctx.translate(pxR, pyR);
-        rctx.rotate(-(yawP || 0) + headRad + Math.PI);
+        rctx.rotate(-(yawP || 0) - headRad + Math.PI);
         rctx.fillStyle = polBlink ? "rgba(255, 42, 72, 0.28)" : "rgba(30, 168, 255, 0.28)";
         rctx.beginPath(); rctx.moveTo(0, 0); rctx.arc(0, 0, isTank ? 22 : 16, -Math.PI * 0.5 - 0.42, -Math.PI * 0.5 + 0.42); rctx.closePath(); rctx.fill();
         rctx.fillStyle = polBlink ? "#ff2a48" : "#1ea8ff";

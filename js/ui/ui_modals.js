@@ -1674,13 +1674,6 @@ Object.assign(KK.UIManager.prototype, {
             <div style="margin-top:10px;">
               ${toggleRow("Auto-Evolving Weather Fronts", "Natural 20–30s buildups evolving every 3.5–6.5 min", w.autoWeather !== false, canControlWorld ? "window.__GAME__.weather.autoWeather = !(window.__GAME__.weather.autoWeather !== false); window.__GAME__.ui.renderEnvControls();" : "")}
             </div>
-            <div class="admin-card-title" style="margin-top:12px;">1-CLICK ATMOSPHERE PRESETS</div>
-            <div class="btn-row">
-              <button class="btn small primary" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 12.5, weather: 'clear' })">SUNNY CRUISE</button>
-              <button class="btn small warn" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 23.0, weather: 'fog' })">HORROR FOG</button>
-              <button class="btn small accent" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 22.0, weather: 'storm' })">MONSOON STORM</button>
-              <button class="btn small" ${disAttr} onclick="window.__GAME__.setServerEnv({ timeOfDay: 16.5, weather: 'snow' })">BLIZZARD</button>
-            </div>
           </div>
         </div>`;
     } else if (tab === "tools") {
@@ -1718,7 +1711,7 @@ Object.assign(KK.UIManager.prototype, {
           </div>
 
           <div class="admin-card" style="border-color:${canControlWorld ? 'rgba(239,68,68,0.38)' : 'var(--kk-border)'};">
-            <div class="admin-card-title" style="color:${canControlWorld ? '#fda4af' : '#94a3b8'};">${ic("zap")} HOST WORLD &amp; DISASTER SUMMONS ${canControlWorld ? "" : "(HOST ONLY)"}</div>
+            <div class="admin-card-title" style="color:${canControlWorld ? '#fda4af' : '#94a3b8'};">${ic("zap")} HOST WORLD &amp; STORM SUMMONS ${canControlWorld ? "" : "(HOST ONLY)"}</div>
             <div class="admin-action-list">
               <div class="admin-action-row">
                 <div><b>Rebuild All Broken Wooden Bridges</b><div class="small muted">Restores every snapped plank across the Oblast</div></div>
@@ -1728,21 +1721,10 @@ Object.assign(KK.UIManager.prototype, {
                 <div><b>Spawn Realistic Tornado</b><div class="small muted">Touches down near a random driver with mass-scaled suction</div></div>
                 <button class="btn warn small" ${disAttr} onclick="window.__GAME__.spawnTornadoNow()">TORNADO</button>
               </div>
-              <div class="admin-action-row">
-                <div><b>Trigger Mountain Snow Avalanche</b><div class="small muted">Cascading snow &amp; ice rolling downhill across your path</div></div>
-                <button class="btn small" ${disAttr} onclick="window.__GAME__.triggerAvalancheNow()">AVALANCHE</button>
-              </div>
-              <div class="admin-action-row">
-                <div><b>Summon Moroz-Wraith (Borehole Stalker)</b><div class="small muted">Shine headlights [L] to make the Severnyy ice cryptid recoil</div></div>
-                <button class="btn warn small" ${disAttr} onclick="window.__GAME__.summonMorozWraithNow()">MOROZ-WRAITH</button>
-              </div>
             </div>
-            <div class="admin-card-title" style="color:#7dd3fc;margin-top:14px;">OPEN-SEA ABYSSAL &amp; HURRICANE SUMMONS (SEA ONLY)</div>
+            <div class="admin-card-title" style="color:#7dd3fc;margin-top:14px;">OPEN-SEA HURRICANE SUMMON (HOST ONLY • SEA)</div>
             <div class="sea-trigger-grid">
               <button class="btn btn-abyssal hurricane" ${disAttr} onclick="window.__GAME__?.triggerTestHurricane?.(5);"><b>CAT-5 HURRICANE</b><small>Eyewall winds &amp; calm eye</small></button>
-              <button class="btn btn-abyssal megalodon" ${disAttr} onclick="window.__GAME__?.triggerTestOceanCryptid?.('megalodon');"><b>MEGALODON</b><small>34m Abyssal predator</small></button>
-              <button class="btn btn-abyssal kraken" ${disAttr} onclick="window.__GAME__?.triggerTestOceanCryptid?.('kraken');"><b>ABYSSAL KRAKEN</b><small>120m+ deep-sea leviathan</small></button>
-              <button class="btn btn-abyssal yamato" ${disAttr} onclick="window.__GAME__?.triggerTestOceanCryptid?.('yamato');"><b>GHOST DREADNOUGHT</b><small>Phantom dreadnought</small></button>
             </div>
           </div>
         </div>`;

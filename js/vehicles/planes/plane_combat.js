@@ -1129,7 +1129,7 @@ Object.assign(KK.PlaneManager.prototype, {
   fireCannon(plane, game) {
     if (!plane) return;
     const isMil = !!(plane.spec.military || plane.id === "an225_mil" || plane.fortressSpec);
-    const cal = cal || (plane.id === "an225_mil" ? 30 : 0);
+    const cal = (plane.spec && plane.spec.cannonCal) || (plane.id === "an225_mil" ? 30 : 0);
     if (!isMil || !cal) return;
     if (plane.cannonCd > 0) return;
     if (plane.modules && plane.modules.guns) {

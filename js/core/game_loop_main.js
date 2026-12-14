@@ -467,7 +467,9 @@ Object.assign(KK.Game.prototype, {
         // Walk freely in boat-local coordinates on a moving ship deck!
         const wb = this.walkingOnBoat;
         const b = wb.isRemote ? this.boats.remoteBoats.get(wb.ownerPeerId) : wb.boat;
-        if (!b || !b.spec || !b.spec.walkBounds) {
+        const maxBoatReach = (b && b.spec ? Math.max(25, (b.spec.len || 18) * 1.1) : 25);
+        const distFromBoat = b ? Math.hypot((this.playerFoot.x || 0) - (b.gx || 0), (this.playerFoot.z || 0) - (b.gz || 0)) : Infinity;
+        if (!b || !b.spec || !b.spec.walkBounds || distFromBoat > maxBoatReach) {
           this.walkingOnBoat = null;
         } else {
           if (isMoving) {
@@ -938,6 +940,10 @@ Object.assign(KK.Game.prototype, {
     this.world.updateFallingFences(dt);
     this.world.updateSettlements(dt, this.weather.isNight);
     if (this.trailer && this.trailerRig) {
+      const vehInPlane = !!(this.planes && (this.planes.activePlane || (this.planes.spawnedPlanes && this.planes.spawnedPlanes.some((p) => p && p.loadedLocalVehicle))));
+      if (vehInPlane && this.trailer.hitched) {
+        this.trailer.hitched = false;
+      }
       this.trailer.step(dt, this.vehicle, this.world);
       this.world.toLocal(this.trailer.pos.x, this.trailer.pos.y, this.trailer.pos.z, this.trailerRig.root.position);
       this.trailerRig.root.rotation.set(this.trailer.pitch, this.trailer.yaw, this.trailer.roll, "YXZ");

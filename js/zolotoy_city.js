@@ -351,6 +351,11 @@ KK.ZolotoyCityBuilder = {
       minX: zc.cx - 50, maxX: zc.cx + 50, minZ: zc.cz - 50, maxZ: zc.cz + 50,
       yMin: baseY - 2, yMax: baseY + burjH, label: "Burj Mahiba (828m)"
     });
+    // Solid collider around the 162m Fountain Lagoon rim so vehicles and pedestrians cannot enter the basin
+    world.buildingColliders.push({
+      minX: zc.cx - 81, maxX: zc.cx + 81, minZ: zc.cz - 81, maxZ: zc.cz + 81,
+      yMin: baseY - 2, yMax: baseY + 12, label: "Burj Mahiba Fountain Lagoon"
+    });
     for (let bi = 0; bi < 18; bi++) {
       const ba = (bi / 18) * Math.PI * 2;
       if (bi % 2 === 0) addPalm(bDowntown, Math.cos(ba) * 90, Math.sin(ba) * 90, 1.35, ba);

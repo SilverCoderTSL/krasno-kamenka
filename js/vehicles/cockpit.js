@@ -2039,8 +2039,8 @@ KK.CockpitBuilder = {
         steerPivot.rotation.z = -stAng * 3.6;
         driverGroup.visible = !state.inCockpitCam && !state.isEmpty;
         if (driverGroup.visible) {
-          drvArmL.rotation.x = -stAng * 0.55;
-          drvArmR.rotation.x =  stAng * 0.55;
+          drvArmL.rotation.x =  stAng * 0.55;
+          drvArmR.rotation.x = -stAng * 0.55;
         }
         if (shifterPivot && typeof state.gear === "number") {
           const g = state.gear;

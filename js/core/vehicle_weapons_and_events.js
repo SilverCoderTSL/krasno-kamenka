@@ -881,8 +881,20 @@ Object.assign(KK.Game.prototype, {
   },
 
   emergencyTowNearestTown() {
-    let best = KK.TOWNS[0], bestD = 9999999;
-    for (const tw of KK.TOWNS) { const d = Math.hypot(tw.x - this.vehicle.pos.x, tw.z - this.vehicle.pos.z); if (d < bestD) { bestD = d; best = tw; } }
+    let best = KK.TOWNS[0], bestD = Infinity;
+    for (const tw of KK.TOWNS) {
+      const gx = tw.garageX !== undefined ? tw.garageX : tw.x;
+      const gz = tw.garageZ !== undefined ? tw.garageZ : tw.z;
+      const d = Math.hypot(gx - this.vehicle.pos.x, gz - this.vehicle.pos.z);
+      if (d < bestD) { bestD = d; best = { name: tw.name, garageX: gx, garageZ: gz }; }
+    }
+    if (this.world && Array.isArray(this.world.gpGarages)) {
+      for (const gpg of this.world.gpGarages) {
+        if (!gpg || gpg.x === undefined || gpg.z === undefined) continue;
+        const d = Math.hypot(gpg.x - this.vehicle.pos.x, gpg.z - this.vehicle.pos.z);
+        if (d < bestD) { bestD = d; best = { name: gpg.name || "Track Pit Garage", garageX: gpg.x, garageZ: gpg.z }; }
+      }
+    }
     this.money = Math.max(0, this.money - 350);
     const ty = this.world.getTerrainInfo(best.garageX, best.garageZ, true).height;
     if (this.boats) this.boats.activeBoat = null;
