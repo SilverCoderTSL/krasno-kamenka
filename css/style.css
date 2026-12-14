@@ -438,12 +438,12 @@ h4 { font-size: 12px; font-family: monospace; color: #00e5ff; margin-bottom: 8px
 }
 
 
-/* v13.95 FLIR White-Hot Thermal & 1PN51 Soviet Green Night-Vision Optics */
+/* Authentic FLIR White-Hot Thermal & Dampened P43 Olive-Phosphor Night-Vision Optics (#14, #81) */
 #game-canvas.flir-canvas {
-  filter: grayscale(1) contrast(2.15) brightness(1.12);
+  filter: grayscale(1) contrast(1.88) brightness(0.98);
 }
 #game-canvas.nvg-canvas {
-  filter: grayscale(1) sepia(1) hue-rotate(76deg) saturate(3.6) brightness(1.22) contrast(1.42);
+  filter: grayscale(1) sepia(1) hue-rotate(74deg) saturate(1.85) brightness(0.92) contrast(1.24);
 }
 .thermal-overlay {
   position: fixed; inset: 0; pointer-events: none; z-index: 8; opacity: 0;
@@ -451,15 +451,15 @@ h4 { font-size: 12px; font-family: monospace; color: #00e5ff; margin-bottom: 8px
 }
 .thermal-overlay.active.flir {
   opacity: 1;
-  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.03) 0px, rgba(255,255,255,0.03) 1px, transparent 1px, transparent 3px),
-              radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 48%, rgba(0,0,0,0.58) 100%);
-  box-shadow: inset 0 0 65px rgba(210, 235, 255, 0.22);
+  background: repeating-linear-gradient(0deg, rgba(255,255,255,0.025) 0px, rgba(255,255,255,0.025) 1px, transparent 1px, transparent 3px),
+              radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 46%, rgba(0,0,0,0.68) 100%);
+  box-shadow: inset 0 0 70px rgba(190, 215, 235, 0.14);
 }
 .thermal-overlay.active.nvg {
   opacity: 1;
-  background: repeating-linear-gradient(0deg, rgba(40,255,90,0.05) 0px, rgba(40,255,90,0.05) 1px, transparent 1px, transparent 3px),
-              radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 44%, rgba(0,24,6,0.72) 100%);
-  box-shadow: inset 0 0 85px rgba(40, 255, 100, 0.28);
+  background: repeating-linear-gradient(0deg, rgba(24,140,56,0.04) 0px, rgba(24,140,56,0.04) 1px, transparent 1px, transparent 3px),
+              radial-gradient(circle at 50% 50%, rgba(0,0,0,0) 40%, rgba(0,12,4,0.82) 100%);
+  box-shadow: inset 0 0 90px rgba(24, 155, 62, 0.18);
 }
 
 

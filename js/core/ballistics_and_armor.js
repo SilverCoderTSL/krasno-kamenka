@@ -1311,22 +1311,19 @@ Object.assign(KK.Game.prototype, {
         isAp ? 0.11 : 0.055
       );
       if (this.particles) {
-        for (let k = 0; k < (isAp ? 14 : 8); k++) {
+        for (let k = 0; k < (isAp ? 20 : 12); k++) {
           this.particles.emitRGB(
             hx, hy + 0.15, hz,
-            refl.x * (6 + Math.random() * 10) + (Math.random() - 0.5) * 6,
-            2.2 + Math.random() * 5.0,
-            refl.z * (6 + Math.random() * 10) + (Math.random() - 0.5) * 6,
-            1.0, 0.85, 0.32, 0.32 + Math.random() * 0.2, -9.0, 1.2
+            refl.x * (7 + Math.random() * 12) + (Math.random() - 0.5) * 7,
+            2.4 + Math.random() * 5.8,
+            refl.z * (7 + Math.random() * 12) + (Math.random() - 0.5) * 7,
+            1.0, 0.86, 0.34, 0.34 + Math.random() * 0.22, -9.0, 1.35
           );
         }
       }
       if (this.audio && this.audio.playArmorRicochet) this.audio.playArmorRicochet(isAp ? 0.95 : 0.65);
       else if (this.audio) this.audio.playImpact(0.32);
       if (this.audio && this.audio.playArmorClang) this.audio.playArmorClang(caliberMm, true);
-      if (!trackSnapped && this.ui) {
-        this.ui.toast(`🛡 ${zoneLabel} RICOCHET! ${Math.round(effArmorMm)}mm eff vs ${Math.round(effPenMm)}mm ${shell.toUpperCase()}`);
-      }
       if (!fromSelf) this._sendArmorHitAck(shooterPeerId, {
         outcome: "ricochet",
         zone: zoneLabel,
@@ -1370,12 +1367,29 @@ Object.assign(KK.Game.prototype, {
       if (caliberMm >= 90 && dmg > 16 && (isDirectHit || dist < 4.5)) {
         if (spec.id === "t72" && !this.turretPopActive && Math.abs(hitLocalPt.z) < 1.65 && zone !== "REAR" && zone !== "TRACKS") {
           this.turretPopActive = true;
-          this.turretPopVy = 19.5;
+          this.turretPopVy = 26.5;
           vs.burnedOut = true;
-          this.cookoffJetTimer = 3.6;
+          vs.t72HeAmmo = 0; vs.t72ApAmmo = 0; vs.t72ThermAmmo = 0; vs.t72CoaxAmmo = 0;
+          this.cookoffJetTimer = 5.2;
           cookoffKind = "cosmonaut";
+          this.cameraShake = Math.max(this.cameraShake || 0, 1.65);
+          if (this.particles) {
+            this.particles.emitCrashBurst(vx, vy + 1.8, vz, 4.6, "rock", this.weather ? this.weather.weather : "clear");
+            this.particles.emitCrashBurst(vx, vy + 4.2, vz, 3.4, "sand", this.weather ? this.weather.weather : "clear");
+            for (let sk = 0; sk < 28; sk++) {
+              const ang = Math.random() * Math.PI * 2;
+              const spd = 8 + Math.random() * 18;
+              this.particles.emitRGB(
+                vx, vy + 1.6, vz,
+                Math.cos(ang) * spd, 10 + Math.random() * 16, Math.sin(ang) * spd,
+                1.0, 0.55 + Math.random() * 0.35, 0.12, 0.9 + Math.random() * 0.7, -11.0, 1.8
+              );
+            }
+          }
+          if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(155);
+          if (this.audio && this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(1.0);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
-          if (this.ui) this.ui.toast("🚀 T-72 CAROUSEL COOK-OFF!! Turret launched — exit [F] or recover to any Garage!", true);
+          if (this.ui) this.ui.toast("💥 CAROUSEL AMMO DETONATION!! Turret blown clear — exit [F] or recover to Garage!", true);
         } else if (is140 && zone === "TURRET" && hitLocalPt.z < -0.10) {
           const hitLeft = (hitLocalPt.x < 0);
           const throughBoth = isAp && Math.abs(toShooterL.x) > 0.75;

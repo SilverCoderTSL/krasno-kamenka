@@ -355,16 +355,16 @@ KK.ENGINES = {
   },
   nissan_vr38: {
     id: "nissan_vr38", name: "3.8L Travolt TR-38 Twin-Turbo V6 (Garuda PT-R Factory)", layout: "3.8L Twin-Turbo 60° V6",
-    price: 26500, fuelType: "petrol", stockHp: 565, baseTorqueNm: 637,
+    price: 26500, fuelType: "petrol", stockHp: 420, baseTorqueNm: 505,
     peakTorqueRpm: 3800, redlineRpm: 7100, idleRpm: 820, basePitch: 0.92, heatRate: 0.94,
-    throttleResp: 15.0, stockTurbo: true, stockBoostPsi: 17, antiLag: true, isTwinTurbo: true,
+    throttleResp: 14.2, stockTurbo: true, stockBoostPsi: 11, antiLag: false, isTwinTurbo: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.498, subLvl: 0.58, bodyLvl: 0.46, growlLvl: 0.30, filterBase: 190, filterMax: 1120, wobbleHz: 4.0, wobbleAmt: 0.07, airLvl: 0.068, warmth: 6 }
   },
   toyota_2jz: {
     id: "toyota_2jz", name: "3.0L Oregga 2G-TT Twin-Turbo I6 (TT Legend)", layout: "3.0L Twin-Turbo Inline-6",
-    price: 24000, fuelType: "petrol", stockHp: 395, baseTorqueNm: 525,
+    price: 24000, fuelType: "petrol", stockHp: 325, baseTorqueNm: 440,
     peakTorqueRpm: 4500, redlineRpm: 7800, idleRpm: 940, basePitch: 0.98, heatRate: 1.12,
-    throttleResp: 13.8, stockTurbo: true, stockBoostPsi: 18, antiLag: true, isTwinTurbo: true,
+    throttleResp: 13.5, stockTurbo: true, stockBoostPsi: 12, antiLag: false, isTwinTurbo: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.75, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.50, bodyLvl: 0.48, growlLvl: 0.28, filterBase: 195, filterMax: 1140, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.062, warmth: 5 }
   },
   kamaz_740: {
@@ -425,9 +425,9 @@ KK.ENGINES = {
   },
   porsche_f6_tt: {
     id: "porsche_f6_tt", name: "3.0L Twin-Turbo Flat-6 (Donneripp Steppe-GT)", layout: "3.0L Twin-Turbo Boxer-6",
-    price: 26500, fuelType: "petrol", stockHp: 480, baseTorqueNm: 570,
+    price: 26500, fuelType: "petrol", stockHp: 380, baseTorqueNm: 465,
     peakTorqueRpm: 4200, redlineRpm: 7500, idleRpm: 880, basePitch: 1.18, heatRate: 0.92,
-    throttleResp: 14.5, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 18, antiLag: true,
+    throttleResp: 14.0, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 12, antiLag: false,
     soundProfile: { subWave: "triangle", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.42, bodyLvl: 0.54, growlLvl: 0.38, filterBase: 220, filterMax: 1220, wobbleHz: 15.5, wobbleAmt: 0.18, airLvl: 0.055, warmth: 5 }
   },
   toyota_1hz_bus: {
@@ -460,35 +460,35 @@ KK.ENGINES = {
   },
   toro_v10: {
     id: "toro_v10", name: "5.2L Toroferro NA V10 (Tempesta Factory)", layout: "5.2L Screaming 90° NA V10",
-    price: 88000, fuelType: "petrol", stockHp: 640, baseTorqueNm: 600,
+    price: 88000, fuelType: "petrol", stockHp: 510, baseTorqueNm: 490,
     peakTorqueRpm: 6500, redlineRpm: 9000, idleRpm: 980, basePitch: 0.90, heatRate: 1.38,
-    throttleResp: 18.5, stockTurbo: false, stockBoostPsi: 0, antiLag: true,
+    throttleResp: 17.5, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.84, bodyLvl: 0.62, growlLvl: 0.44, filterBase: 220, filterMax: 1380, wobbleHz: 6.5, wobbleAmt: 0.14, airLvl: 0.08, warmth: 10 }
   },
   toro_v12: {
     id: "toro_v12", name: "6.5L Toroferro Banshee V12 (Apocalisse Factory)", layout: "6.5L High-Rev 60° NA V12",
-    price: 145000, fuelType: "petrol", stockHp: 860, baseTorqueNm: 760,
+    price: 145000, fuelType: "petrol", stockHp: 640, baseTorqueNm: 590,
     peakTorqueRpm: 6900, redlineRpm: 9400, idleRpm: 1020, basePitch: 0.98, heatRate: 1.55,
-    throttleResp: 20.0, stockTurbo: false, stockBoostPsi: 0, antiLag: true,
+    throttleResp: 18.5, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.88, bodyLvl: 0.66, growlLvl: 0.48, filterBase: 240, filterMax: 1520, wobbleHz: 5.0, wobbleAmt: 0.10, airLvl: 0.09, warmth: 11 }
   },
   hokura_c30a: {
     id: "hokura_c30a", name: "3.0L Hokura HK-30R DOHC V-CAM V6 (AXL-R Factory)", layout: "3.0L Mid-Rear NA DOHC V-CAM V6",
-    price: 42000, fuelType: "petrol", stockHp: 395, baseTorqueNm: 425,
+    price: 42000, fuelType: "petrol", stockHp: 305, baseTorqueNm: 325,
     peakTorqueRpm: 6200, redlineRpm: 8400, idleRpm: 860, basePitch: 0.94, heatRate: 0.82,
-    throttleResp: 17.5, stockTurbo: false, stockBoostPsi: 0, antiLag: false, isVtec: true,
+    throttleResp: 16.5, stockTurbo: false, stockBoostPsi: 0, antiLag: false, isVtec: true,
     soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.68, bodyLvl: 0.58, growlLvl: 0.42, filterBase: 220, filterMax: 1850, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.085, warmth: 8 }
   },
   toyota_g40e: {
     id: "toyota_g40e", name: "4.0L Oregga G40E Hot-Vee TT V8 Hybrid (GG-T Factory)", layout: "4.0L 90° Hot-Vee Twin-Turbo V8 + E-Transaxle",
-    price: 58000, fuelType: "petrol", stockHp: 650, baseTorqueNm: 850,
+    price: 58000, fuelType: "petrol", stockHp: 520, baseTorqueNm: 650,
     peakTorqueRpm: 4400, redlineRpm: 8000, idleRpm: 760, basePitch: 0.72, heatRate: 0.90,
-    throttleResp: 17.0, stockTurbo: true, stockBoostPsi: 19, antiLag: true, isTwinTurbo: true, isHybridV8: true,
+    throttleResp: 16.0, stockTurbo: true, stockBoostPsi: 12, antiLag: false, isTwinTurbo: true, isHybridV8: true,
     soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.25, subLvl: 0.86, bodyLvl: 0.68, growlLvl: 0.52, filterBase: 195, filterMax: 1720, wobbleHz: 11.0, wobbleAmt: 0.24, airLvl: 0.125, warmth: 12 }
   },
   dagger_v10_84: {
     id: "dagger_v10_84", name: "8.4L Dagger V10-84 Pushrod NA (Adder VX-1 Factory)", layout: "8.4L OHV 90° Naturally Aspirated V10",
-    price: 48000, fuelType: "petrol", stockHp: 645, baseTorqueNm: 814,
+    price: 48000, fuelType: "petrol", stockHp: 530, baseTorqueNm: 675,
     peakTorqueRpm: 5000, redlineRpm: 6400, idleRpm: 740, basePitch: 0.68, heatRate: 1.15,
     throttleResp: 16.5, stockTurbo: false, stockBoostPsi: 0, antiLag: true,
     soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.252, subLvl: 1.08, bodyLvl: 0.78, growlLvl: 0.68, filterBase: 215, filterMax: 3450, wobbleHz: 11.5, wobbleAmt: 0.30, airLvl: 0.15, warmth: 16 }
@@ -600,7 +600,7 @@ KK.VEHICLES = {
   },
   evo: {
     id: "evo", brand: "mitsubishi", name: "2005 Molibition Revolution IX (MR-9)", category: "AWD Tarmac & Gravel Weapon",
-    suspensionType: "Bilstein Rally Coilovers + Active Yaw Control (AYC)",
+    suspensionType: "Kurogane Coilover Rally Coilovers + Active Yaw Control (AYC)",
     price: 28500, color: "#edf0f5", accentColor: "#1a1d22", massKg: 1440, cargoSlots: 2, enclosedCargo: true,
     bodyLen: 4.49, bodyWidth: 1.77, bodyHeight: 1.45, cogOffsetY: 0.07, intakeHeight: 0.84,
     fuelCapacity: 58, stockEngineId: "mitsu_4g63t",
@@ -661,7 +661,7 @@ KK.VEHICLES = {
   },
   gtr_r35: {
     id: "gtr_r35", brand: "nissan", name: 'Travolt Garuda PT-R TRAMO', category: "Twin-Turbo AWD Track Supercar",
-    suspensionType: "Bilstein DampTronic Track Coilovers + ATTESA E-TS AWD",
+    suspensionType: "Kurogane Coilover DampTronic Track Coilovers + AWD Torque-Split AWD",
     price: 175000, color: "#edf0f5", accentColor: "#d61c24", massKg: 1680, cargoSlots: 3, enclosedCargo: true,
     bodyLen: 4.70, bodyWidth: 1.895, bodyHeight: 1.37, cogOffsetY: -0.30, intakeHeight: 0.90,
     fuelCapacity: 78, stockEngineId: "nissan_vr38",
@@ -955,7 +955,7 @@ KK.VEHICLES = {
   },
   porsche_dakar: {
     id: "porsche_dakar", brand: "porsche", name: "Grandektov Donneripp 99X RS-3", category: "Track-Bred Rear-Engine Flat-6 Icon",
-    suspensionType: "Motorsport Double-Wishbone PASM Coilovers + Rear-Axle Steer",
+    suspensionType: "Motorsport Double-Wishbone Active Damper Coilovers + Rear-Axle Steer",
     price: 168000, color: "#f0f3f7", accentColor: "#14181e", massKg: 1479, cargoSlots: 1, enclosedCargo: true,
     rearEngine: true,
     bodyLen: 4.57, bodyWidth: 1.852, bodyHeight: 1.279, cogOffsetY: -0.18, intakeHeight: 0.92,
@@ -1139,7 +1139,7 @@ KK.VEHICLES = {
   },
   toroferro_v10: {
     id: "toroferro_v10", brand: "lamborghini", name: "Toroferro Tempesta EVO V10", category: "Hyper-Performance Italian V10 Supercar",
-    suspensionType: "Carbon Pushrod Double-Wishbone + Active MagneRide",
+    suspensionType: "Carbon Pushrod Double-Wishbone + Active Electro-Damper",
     price: 485000, color: "#4cd926", accentColor: "#14161a", massKg: 1422, cargoSlots: 1, enclosedCargo: true,
     rearEngine: true, agileSteer: true, wearMult: 2.35, repairCostMult: 3.6,
     bodyLen: 4.52, bodyWidth: 1.933, bodyHeight: 1.165, cogOffsetY: -0.32, intakeHeight: 0.92,
@@ -1183,17 +1183,17 @@ KK.VEHICLES = {
   },
   nsx_typer: {
     id: "nsx_typer", brand: "hokura", name: "1991 Hokura AXL-R Spec-R (HK-1)", category: "Dev-Exclusive 1991 Mid-Engine V-CAM Icon",
-    suspensionType: "Forged Aluminum Double-Wishbone (Suzuka Type-R Spec)",
+    suspensionType: "Forged Aluminum Double-Wishbone (Krasno Track-R Spec)",
     price: 0, secretUnlock: true, devOnly: true, color: "#cf1420", accentColor: "#14161a", massKg: 1230, cargoSlots: 1, enclosedCargo: true,
-    rearEngine: true, agileSteer: true,
+    rearEngine: true, agileSteer: true, staggeredRearGrip: 1.18,
     bodyLen: 4.42, bodyWidth: 1.81, bodyHeight: 1.17, cogOffsetY: -0.28, intakeHeight: 0.86,
     fuelCapacity: 70, stockEngineId: "hokura_c30a",
     compatibleEngines: ["hokura_c30a", "toyota_2jz", "porsche_f6_tt", "toro_v10"],
     driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
-    engineLayout: "mid", aeroDownforceCl: 0.12, aeroRearBias: 0.56,
+    engineLayout: "mid", aeroDownforceCl: 0.34, aeroRearBias: 0.60,
     defaultFinalDrive: 4.24, defaultGears: [3.07, 1.95, 1.40, 1.03, 0.77],
     wheelRadius: 0.31, wheelWidth: 0.24, restLength: 0.34, maxTravel: 0.22,
-    baseSpringK: 42000, baseDamperC: 5000, baseAntiRoll: 19500, maxSteerDeg: 42, brakeForce: 30000, aeroDrag: 0.27,
+    baseSpringK: 42000, baseDamperC: 5200, baseAntiRoll: 19500, maxSteerDeg: 35, brakeForce: 30000, aeroDrag: 0.27,
     bedOffset: { x: 0, y: 0.22, z: -1.86 },
     wheels: [
       { id: "FL", x: -0.755, y: 0.19, z:  1.31, steer: true,  axle: "front", radiusScale: 0.98 },
@@ -1205,7 +1205,7 @@ KK.VEHICLES = {
   },
   gr_gt: {
     id: "gr_gt", brand: "toyota", name: "2026 Oregga GG-T (4.0L TT V8 Hybrid)", category: "Flagship Front-Mid-Engine V8 Supercar",
-    suspensionType: "Low-Mount Forged Double-Wishbone + Carbon-Ceramic Brembos",
+    suspensionType: "Low-Mount Forged Double-Wishbone + Carbon-Ceramic Discs",
     price: 235000, color: "#565c66", accentColor: "#d91822", massKg: 1750, cargoSlots: 1, enclosedCargo: true,
     agileSteer: true,
     bodyLen: 4.82, bodyWidth: 2.00, bodyHeight: 1.195, cogOffsetY: -0.44, intakeHeight: 0.88,
@@ -1227,7 +1227,7 @@ KK.VEHICLES = {
   },
   adder_vx: {
     id: "adder_vx", brand: "dagger", name: "2015 Dagger Adder VX-1 GTS (8.4L V10)", category: "Raw American Front-Mid V10 Supercar",
-    suspensionType: "Forged Aluminum Double-Wishbone + Bilstein DampTronic",
+    suspensionType: "Forged Aluminum Double-Wishbone + Kurogane Coilover DampTronic",
     price: 118000, color: "#b8121c", accentColor: "#14161a", massKg: 1520, cargoSlots: 1, enclosedCargo: true,
     agileSteer: true,
     bodyLen: 4.462, bodyWidth: 1.940, bodyHeight: 1.247, cogOffsetY: -0.34, intakeHeight: 0.86,
@@ -1299,7 +1299,7 @@ KK.CARGO_TYPES = {
   fragile:      { id: "fragile",      name: "Seismograph & Glass Lab Cargo",          color: "#3a89c9", massPerUnitKg: 190, fragility: 1.65, payMult: 1.85 },
   medical:      { id: "medical",      name: "Timed Emergency Medical Run",            color: "#e6ecf0", massPerUnitKg: 160, fragility: 0.95, payMult: 2.05, timed: true },
   generator:    { id: "generator",    name: "Heavy Industrial Generator",             color: "#d4a017", massPerUnitKg: 680, fragility: 0.45, payMult: 2.25 },
-  logs:         { id: "logs",         name: "Giant Timber Logs (Trailer/KamAZ)",      color: "#6e4726", massPerUnitKg: 540, fragility: 0.30, payMult: 2.15, requiresTrailerOrHeavy: true },
+  logs:         { id: "logs",         name: "Giant Timber Logs (Trailer/Kamstroy)",      color: "#6e4726", massPerUnitKg: 540, fragility: 0.30, payMult: 2.15, requiresTrailerOrHeavy: true },
   beer:         { id: "beer",         name: "Craft Pub Beer Kegs (For Captain Slow)",    color: "#d49b24", massPerUnitKg: 210, fragility: 0.65, payMult: 1.65 },
   spices_rice:  { id: "spices_rice",  name: "Tropikan Sawah Rice & Archipelago Spices", color: "#4ade80", massPerUnitKg: 240, fragility: 0.55, payMult: 1.95 },
   contraband:   { id: "contraband",   name: "Syndicate Black-Market Arctic Alloys",   color: "#a3e635", massPerUnitKg: 460, fragility: 0.70, payMult: 2.65 },
@@ -1323,7 +1323,7 @@ KK.TRAILERS = {
     hitchDist: 3.15,   // Distance from hitch ball to trailer axle center
     wheelRadius: 0.41,
     color: "#c47d1e",
-    desc: "Heavy steel bunk trailer with twin axles and red stanchions. Lets ANY car (even a WRX or Jimny!) haul giant Timber Logs!"
+    desc: "Heavy steel bunk trailer with twin axles and red stanchions. Lets ANY car (even a WRX or J-40!) haul giant Timber Logs!"
   },
   flatbed_trailer: {
     id: "flatbed_trailer",

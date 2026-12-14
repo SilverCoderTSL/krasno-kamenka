@@ -948,10 +948,10 @@ Object.assign(KK.Game.prototype, {
     }
 
     const tagLbl = isLambo ? "🚔 ZOLOTOY INTERCEPTOR V12"
-      : (isGtr ? "🚔 ZOLOTOY GT-R PURSUIT"
+      : (isGtr ? "🚔 ZOLOTOY PT-R PURSUIT"
       : (isRover ? "🚔 ZOLOTOY SWAT 4x4"
       : (isKomodo ? "🚔 ZOLOTOY KOMODO 30mm"
-      : (isTank ? "★★★★★ SPETSNAZ T-72B" : (isHeavy ? "OMON BTR-80" : "МИЛИЦИЯ 02")))));
+      : (isTank ? "★★★★★ SPETSNAZ T-72B" : (isHeavy ? "OMON VTR-80" : "МИЛИЦИЯ 02")))));
     const tagCol = isKomodo ? "#fbbf24" : (isZolotoy ? "#34d399" : (isTank ? "#ff2a48" : (isHeavy ? "#ff9f1c" : "#60a5fa")));
     const tag = KK.VehicleBuilder.createNameSprite(tagLbl, tagCol);
     tag.position.set(0, isKomodo ? 3.55 : (isRover ? 2.75 : (isZolotoy ? 2.25 : (isTank ? 3.8 : (isHeavy ? 3.45 : 2.65)))), 0);
@@ -1067,8 +1067,8 @@ Object.assign(KK.Game.prototype, {
             else if (pat.isHeavy) this.progression.unlock("btr_killer");
             else this.progression.unlock("cop_breaker");
           }
-          this.addWantedStars(1, `Destroyed ${pat.isTank ? "Spetsnaz T-72B" : (pat.isHeavy ? "OMON BTR-80" : "Militsiya Jimny")}`);
-          this.ui.toast(`💥 ${pat.isTank ? "SPETSNAZ T-72B" : (pat.isHeavy ? "OMON BTR-80" : "MILITSIYA JIMNY")} DISABLED! Grab the cash drop!`, true);
+          this.addWantedStars(1, `Destroyed ${pat.isTank ? "Spetsnaz K-72B" : (pat.isHeavy ? "OMON VTR-80" : "Militsiya J-40")}`);
+          this.ui.toast(`💥 ${pat.isTank ? "SPETSNAZ T-72B" : (pat.isHeavy ? "OMON VTR-80" : "MILITSIYA JIMNY")} DISABLED! Grab the cash drop!`, true);
         }
       }
     }
@@ -1098,7 +1098,7 @@ Object.assign(KK.Game.prototype, {
         this.audio.playTank125mmBlast(95, Math.hypot(pat.gx - lpP.x, pat.gz - lpP.z));
       }
       this._spawnCashDrop(pat.gx, pat.gy, pat.gz, pat.isTank ? 1200 : (pat.isHeavy ? 650 : 350));
-      this.ui.toast(`💥 Ally disabled your pursuing ${pat.isTank ? "T-72B" : (pat.isHeavy ? "OMON BTR-80" : "Militsiya Jimny")}!`);
+      this.ui.toast(`💥 Ally disabled your pursuing ${pat.isTank ? "T-72B" : (pat.isHeavy ? "OMON VTR-80" : "Militsiya J-40")}!`);
     }
   },
 
@@ -1839,19 +1839,19 @@ Object.assign(KK.Game.prototype, {
         if (p.isHeavy && p.rig && p.rig.triggerBtrFlash) p.rig.triggerBtrFlash();
 
         if (hitCar) {
-          const resH = this._applyGunHitToLocalVehicle(hxB, hyB, hzB, rxB, ryB, rzB, dmgB, calB, hitCar, p.isTank ? "Spetsnaz T-72B 125mm" : (p.isHeavy ? "OMON BTR-80 14.5mm" : "Militsiya Cruiser"));
+          const resH = this._applyGunHitToLocalVehicle(hxB, hyB, hzB, rxB, ryB, rzB, dmgB, calB, hitCar, p.isTank ? "Spetsnaz K-72B 125mm" : (p.isHeavy ? "OMON VTR-80 14.5mm" : "Militsiya Cruiser"));
           if (p.isTank && this.particles) this.particles.emitCrashBurst(hxB, hyB + 0.5, hzB, 2.0, "rock", this.weather ? this.weather.weather : "clear");
           this.cameraShake = Math.max(this.cameraShake || 0, p.isTank ? 0.55 : (p.isHeavy ? 0.24 : 0.08));
           if (p.isTank) this.triggerShellShock(0.62, false);
           if (resH.crit && !this._btrWarnCd) {
             this._btrWarnCd = 2.5;
-            this.ui.toast(`💥 ${p.isTank ? "SPETSNAZ T-72B 125mm" : (p.isHeavy ? "OMON BTR-80 14.5mm" : "MILITSIYA")} HIT YOUR RIG (${resH.tag})!`, true);
+            this.ui.toast(`💥 ${p.isTank ? "SPETSNAZ T-72B 125mm" : (p.isHeavy ? "OMON VTR-80 14.5mm" : "MILITSIYA")} HIT YOUR RIG (${resH.tag})!`, true);
           }
         } else if (hitFootDirect) {
           if (p.isTank && this.particles) this.particles.emitCrashBurst(hxB, hyB + 0.4, hzB, 2.0, "rock", this.weather ? this.weather.weather : "clear");
           this.damageLocalPlayer(
             dmgB,
-            p.isTank ? "Spetsnaz T-72B 125mm" : (p.isHeavy ? "OMON BTR-80 14.5mm" : "Militsiya Cruiser"),
+            p.isTank ? "Spetsnaz K-72B 125mm" : (p.isHeavy ? "OMON VTR-80 14.5mm" : "Militsiya Cruiser"),
             { x: rxB * (p.isTank ? 12 : 6), y: p.isTank ? 5.5 : 2.2, z: rzB * (p.isTank ? 12 : 6) }
           );
         } else {

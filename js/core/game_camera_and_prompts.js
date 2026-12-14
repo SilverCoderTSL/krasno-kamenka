@@ -164,8 +164,8 @@ Object.assign(KK.Game.prototype, {
         const nearFrCar = this.findNearbyRemoteCar(this.playerFoot.x, this.playerFoot.z, 6.8);
         if (this.ridingWithPeerId) prompt = "[F] Hop Out of Friend's Car  |  [4] Throw Road Flare";
         else if (this.fatApeFarm && this.fatApeFarm.isNearFatApe(this.playerFoot.x, this.playerFoot.z)) prompt = "[E] Ask Fat Ape to Fix Your Car (FREE!)";
-        else if (this.fatApeFarm && this.fatApeFarm.isNearLamboTractor(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Hop Into Fat Ape's Lamborghini Tractor!";
-        else if (this.captainSlowBar && this.captainSlowBar.isNearParkedSandero(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Steal Captain Slow's Dacia Sandero!";
+        else if (this.fatApeFarm && this.fatApeFarm.isNearLamboTractor(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Hop Into Fat Ape's Toroferro Tractor!";
+        else if (this.captainSlowBar && this.captainSlowBar.isNearParkedSandero(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Steal Captain Slow's GD Niws Sander-5!";
         else if (this.captainSlowBar && this.captainSlowBar.isNearPubDock(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Talk to Captain Slow / Deliver Beer Kegs!";
         else if (this.buttonsMesa && this.buttonsMesa.isNearButtons(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Talk to Buttons (BTR-80 KPVT Rearm!)";
         else if (this.milCamp && this.milCamp.isNearCamp(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Inspect Broken T-72B Relic & Claim Stash!";
@@ -488,10 +488,30 @@ Object.assign(KK.Game.prototype, {
       this.camera.updateProjectionMatrix();
     }
 
-    // 1. Passenger Seat View (with zoom + look-up!)
+    // 1. Passenger Seat View (with zoom, look-up & [C] interior cockpit view #84!)
     if (this.ridingWithPeerId) {
       const rp = this.network.remotePlayers.get(this.ridingWithPeerId);
       if (rp) {
+        if (this.camMode === 3 && rp.quat) {
+          const seats = (KK.CockpitBuilder && KK.CockpitBuilder.getPassengerSeats)
+            ? KK.CockpitBuilder.getPassengerSeats(rp.vehicleId)
+            : [{ x: 0.42, y: 1.05, z: 0.10 }];
+          const seat = seats[Math.min(seats.length - 1, Math.max(0, (this.ridingSeatIdx || 0)))] || { x: 0.42, y: 1.05, z: 0.10 };
+          const eyeOff = new THREE.Vector3(seat.x, (seat.y || 1.05) + 0.18, (seat.z || 0.10) + 0.05).applyQuaternion(rp.quat);
+          this.camera.position.set(focusLocal.x + eyeOff.x, focusLocal.y + eyeOff.y, focusLocal.z + eyeOff.z);
+          this.camera.up.set(0, 1, 0).applyQuaternion(rp.quat);
+          const lookDir = new THREE.Vector3(
+            Math.sin(this.camOrbitYaw) * Math.cos(this.camOrbitPitch),
+            Math.sin(this.camOrbitPitch),
+            Math.cos(this.camOrbitYaw) * Math.cos(this.camOrbitPitch)
+          ).applyQuaternion(rp.quat);
+          this.camera.lookAt(
+            this.camera.position.x + lookDir.x * 40,
+            this.camera.position.y + lookDir.y * 40,
+            this.camera.position.z + lookDir.z * 40
+          );
+          return;
+        }
         const r = 8.4 * this.camZoom;
         const elev = this.camOrbitPitch;
         const horiz = Math.cos(elev) * r;

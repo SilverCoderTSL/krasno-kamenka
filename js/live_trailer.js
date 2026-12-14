@@ -28,7 +28,7 @@ KK.LIVE_TRAILER_CONFIG = {
       shutterCode: "06:55 // ZOLOTOY GP STARTING GRID",
       kicker: "ACT I // MACHINE & SPEED",
       title: "STARTING GRID",
-      sub: "GT-R  •  GR-GT  •  DAGGER ADDER VX-1 GTS",
+      sub: "PT-R  •  GG-T  •  DAGGER ADDER VX-1 GTS",
       timeOfDay: 6.9,
       weather: "clear",
       fov: 40
@@ -479,7 +479,7 @@ class LiveTrailer {
   }
 
   // Drives the REAL Krasno-Kamenka KK.ENGINES synthesizer with physical Doppler RPM shift
-  // and outdoor distance attenuation on engineBus so GT-R (V6-TT), GR-GT (V8-TT), and
+  // and outdoor distance attenuation on engineBus so PT-R (V6-TT), GG-T (V8-TT), and
   // Viper (8.4L V10) sound 100% authentic and intimidating!
   _driveRealCarDopplerAudio(dt, camGx, camGz, carSamples) {
     const g = this.game;
@@ -1149,7 +1149,7 @@ class LiveTrailer {
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 2: COPSE APEX — GT-R GRIPS LEAD, GR-GT & VIPER DRIFT (TRACKSIDE DOPPLER!)
+    // SCENE 2: COPSE APEX — PT-R GRIPS LEAD, GG-T & VIPER DRIFT (TRACKSIDE DOPPLER!)
     // ------------------------------------------------------------------------
     if (sc.id === "gp_apex_drift") {
       const cx = -61800, cz = 63600;
@@ -1520,7 +1520,7 @@ class LiveTrailer {
     }
 
     // ------------------------------------------------------------------------
-    // SCENE 2: COPSE APEX — AWD GT-R vs RWD GR-GT & VIPER (REAL KK.ENGINES DOPPLER!)
+    // SCENE 2: COPSE APEX — AWD PT-R vs RWD GG-T & VIPER (REAL KK.ENGINES DOPPLER!)
     // ------------------------------------------------------------------------
     else if (sc.id === "gp_apex_drift" && s.cars && s.curve) {
       const p = t / sc.duration;

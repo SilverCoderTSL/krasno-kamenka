@@ -413,10 +413,22 @@ KK.GarageBlueprint = {
       const liveRig = this._xrayRig;
       const liveVs = (window.__GAME__ && window.__GAME__.vehicle) ? window.__GAME__.vehicle.vState : vs;
 
-      // Drive the vehicle's REAL built-in X-Ray + Engine Bay + Hood + Live Suspension Ride Height animation!
+      // Drive the vehicle's REAL built-in X-Ray + Engine Bay + Hood + True Equilibrium Suspension Ride Height (#39)!
       const tgtRideH = (liveVs && liveVs.tuning && typeof liveVs.tuning.rideHeight === "number") ? liveVs.tuning.rideHeight : 0;
+      const stiffMult = (liveVs && liveVs.tuning && typeof liveVs.tuning.springStiffness === "number") ? liveVs.tuning.springStiffness : 1.0;
       if (this._xrayRideHeight === undefined) this._xrayRideHeight = tgtRideH;
       this._xrayRideHeight += (tgtRideH - this._xrayRideHeight) * Math.min(1, dt * 11.0);
+      const specG = (KK.VEHICLES && liveVs && KK.VEHICLES[liveVs.vehicleId]) ? KK.VEHICLES[liveVs.vehicleId] : null;
+      let eqOffsets = null;
+      if (specG && Array.isArray(specG.wheels)) {
+        const effRest = (specG.restLength || 0.45) + this._xrayRideHeight;
+        const staticSag = Math.max(0.05, Math.min(effRest * 0.72, (effRest * 0.42) / Math.max(0.6, stiffMult)));
+        const suspVal = -(effRest - staticSag);
+        eqOffsets = new Array(specG.wheels.length).fill(suspVal);
+        if (liveRig.root) {
+          liveRig.root.position.y = Math.max(-0.25, Math.min(0.45, this._xrayRideHeight * 0.85));
+        }
+      }
       if (liveRig.updateVisuals) {
         liveRig.updateVisuals(dt, {
           xrayActive: this._xrayMode === "showroom" ? false : this._xrayShellOn,
@@ -424,6 +436,7 @@ KK.GarageBlueprint = {
           engineRunning: true,
           rpm: 920,
           rideHeight: this._xrayRideHeight,
+          wheelOffsets: eqOffsets,
           parts: liveVs.parts,
           health: liveVs.health,
           tiresHP: liveVs.tiresHP,
@@ -902,9 +915,7 @@ KK.GarageBlueprint = {
               return `<div class="upg-row ${has ? "installed" : ""}">
                 <div><b>${(spec.isTracked && uid === "ledLightbar") ? "OU-3GK Turret-Mounted Xenon Searchlight ([K])" : u.name}</b><div class="small muted">${(spec.isTracked && uid === "ledLightbar") ? "Armored turret spotlight with volumetric beam that sweeps with your tank turret (visible on LAN!)" : u.desc}</div></div>
                 ${has
-                  ? ((uid === "t72Snorkel" || uid === "snorkel" || uid === "sturmKit" || uid === "bullbar" || uid === "ledLightbar")
-                    ? `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('${uid}')">${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "MOUNT (FREE)" : "REMOVE / STOW"}</button>`
-                    : `<span class="tag-ok">INSTALLED</span>`)
+                  ? `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('${uid}')">${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "RE-INSTALL (FREE)" : "DETUNE / REMOVE"}</button>`
                   : `<button class="btn accent small" onclick="window.__GAME__.buyUpgrade('${uid}')">$${u.price.toLocaleString()}</button>`}
               </div>`;
             }).join("")}

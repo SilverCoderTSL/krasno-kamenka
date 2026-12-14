@@ -838,7 +838,7 @@ Object.assign(KK.UIManager.prototype, {
     // DEDICATED BOTTOM-RIGHT MILITARY / TANK INTERFACE (inside #hud-dash) & STANDALONE ON-FOOT PANEL (#hud-foot-panel)
     const vid = vs.vehicleId;
     const isFootGun = !!(game.onFoot && !game.ridingWithPeerId);
-    const isMil = !game.onFoot && (vid === "t72" || vid === "pzkpfw_140a4" || vid === "bm21" || vid === "shilka" || (vid === "btr80" && !!vs.upgrades.btrTurret));
+    const isMil = !game.onFoot && (vid === "t72" || vid === "harimau" || vid === "pzkpfw_140a4" || vid === "bm21" || vid === "shilka" || (vid === "btr80" && !!vs.upgrades.btrTurret));
     setCls("hud-military-panel", "hidden", !isMil);
     if (isFootGun && !game.photoMode) {
       const para = game.playerParachute;
@@ -924,6 +924,20 @@ Object.assign(KK.UIManager.prototype, {
           </div>
           <div class="mil-chips">${shells.map(([id, nm, cnt]) => `<span class="mil-chip ${curSh === id ? "active" : ""}">${nm} <b>${cnt}</b></span>`).join("")}</div>
           <div class="mil-sub">14.5mm: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}${vs.upgrades.t72Snorkel ? ` • Snorkel [6]: <b>${snOn ? "UP" : "STOWED"}</b>` : ""}</div>`;
+      } else if (vid === "harimau") {
+        const curSh = vs.t72ShellType || "he";
+        const shells = [["he", "HE-FRAG", vs.t72HeAmmo || 0], ["ap", "APFSDS", vs.t72ApAmmo || 0]];
+        const rRem = game.t72ReloadTimer || 0, rTot = game.t72ReloadTotal || 5.0;
+        const rPct = rRem > 0 ? Math.max(0, Math.min(100, (1 - rRem / rTot) * 100)) : 100;
+        const thLbl = ["DAY", "FLIR", "NVG"][thMode];
+        htmlM = `
+          <div class="mil-row-top">
+            <span class="mil-title" style="color:#fbbf24;">CT-CV 105mm HP</span>
+            <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct.toFixed(0)}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "LOAD " + rRem.toFixed(1) + "s" : "READY"}</span></div>
+            ${lockPill}
+          </div>
+          <div class="mil-chips">${shells.map(([id, nm, cnt]) => `<span class="mil-chip ${curSh === id ? "active" : ""}">${nm} <b>${cnt}</b></span>`).join("")}</div>
+          <div class="mil-sub">Coax MG: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}</div>`;
       } else if (vid === "bm21") {
         const fm = vs.bm21FireMode === "salvo" ? "10-ROCKET SALVO" : "SINGLE SHOT";
         htmlM = `

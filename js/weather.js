@@ -835,27 +835,27 @@ KK.WeatherSystem = class WeatherSystem {
 
     if (this.opticMode === 2 || this.opticMode === 3) {
       const isRed = (this.opticMode === 3);
-      this._nvgCol.setHex(isRed ? 0x361418 : 0x16381c);
+      this._nvgCol.setHex(isRed ? 0x240c10 : 0x0b1f0f);
       this.scene.background = this._nvgCol;
       this.scene.fog.color.copy(this._nvgCol);
-      this.scene.fog.density = Math.min(fogDensity * 0.32, 0.0024);
-      this.sunLight.intensity = Math.max(1.25, sunInt + 0.95);
-      this.sunLight.color.setHex(isRed ? 0xffc8c8 : 0xc8ffd0);
-      this.hemiLight.intensity = 1.65;
-      this.hemiLight.color.setHex(isRed ? 0xffb8be : 0xb8ffc4);
-      this.hemiLight.groundColor.setHex(isRed ? 0x5c2a2e : 0x2b5c34);
+      this.scene.fog.density = Math.min(fogDensity * 0.34, 0.0024);
+      this.sunLight.intensity = Math.max(0.75, sunInt + 0.42);
+      this.sunLight.color.setHex(isRed ? 0xe0a8ac : 0x9cd8a6);
+      this.hemiLight.intensity = 1.05;
+      this.hemiLight.color.setHex(isRed ? 0xdca0a8 : 0x8ec898);
+      this.hemiLight.groundColor.setHex(isRed ? 0x3c1c20 : 0x1a3820);
       this.nvgLight.position.set(focusLocalPos.x, focusLocalPos.y + 18, focusLocalPos.z);
-      this.nvgLight.color.setHex(isRed ? 0xffd6d6 : 0xd8ffe0);
-      this.nvgLight.intensity = 2.6;
+      this.nvgLight.color.setHex(isRed ? 0xe8b4b8 : 0xa8e0b2);
+      this.nvgLight.intensity = 1.35;
     } else if (this.opticMode === 1) {
       this.scene.background = this._flirCol;
       this.scene.fog.color.copy(this._flirCol);
-      this.scene.fog.density = Math.min(fogDensity * 0.35, 0.0022);
-      this.sunLight.intensity = Math.max(0.95, sunInt + 0.55);
-      this.sunLight.color.setHex(0xdce6f2);
-      this.hemiLight.intensity = 0.95;
-      this.hemiLight.color.setHex(0xb8c8d8);
-      this.hemiLight.groundColor.setHex(0x3a424d);
+      this.scene.fog.density = Math.min(fogDensity * 0.36, 0.0022);
+      this.sunLight.intensity = Math.max(0.72, sunInt + 0.35);
+      this.sunLight.color.setHex(0xc8d4e0);
+      this.hemiLight.intensity = 0.72;
+      this.hemiLight.color.setHex(0x9cb0c4);
+      this.hemiLight.groundColor.setHex(0x28303a);
       this.nvgLight.intensity = 0;
     } else {
       this.nvgLight.intensity = 0;

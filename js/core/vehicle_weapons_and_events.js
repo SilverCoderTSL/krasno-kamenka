@@ -196,6 +196,10 @@ Object.assign(KK.Game.prototype, {
     const vs = this.vehicle.vState;
     if (vs.vehicleId === "pzkpfw_140a4") { this.fireP140MainCannon(); return; }
     if (vs.vehicleId !== "t72" && vs.vehicleId !== "harimau") return;
+    if (this.turretPopActive || vs.burnedOut) {
+      if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+      return;
+    }
     if (this.tankModules && this.tankModules.gunBarrel < 15) { this.ui.toast("🚫 MAIN GUN BARREL DESTROYED! Field Repair [F] or Garage!", true); return; }
     if (this.tankModules && this.tankModules.gunBreech < 18 && Math.random() < 0.35) {
       if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
@@ -330,6 +334,7 @@ Object.assign(KK.Game.prototype, {
     const vs = this.vehicle.vState;
     if (vs.vehicleId === "pzkpfw_140a4") { this.fireP140AutoKanone40mm(); return; }
     if ((vs.vehicleId !== "t72" && vs.vehicleId !== "harimau") || this.t72CoaxCd > 0) return;
+    if (this.turretPopActive || vs.burnedOut) return;
     if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast("🚫 SECONDARY 14.5mm BARREL SILENCED! Repair [F]!", true); return; }
     if ((vs.t72CoaxAmmo || 0) <= 0) {
       this.ui.toast("OUT OF 14.5mm SECONDARY AMMO! Resupply at a Town Garage!", true); return;

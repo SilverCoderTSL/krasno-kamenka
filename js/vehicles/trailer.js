@@ -408,11 +408,11 @@ KK.TrailerPhysics = class TrailerPhysics {
         const relVy = hvy - tvy;
         const relVz = hvz - tvz;
 
-        // Stiff 3D spring-damper hitch (scales with mass so heavy loads don't sag)
-        const kSpring = 210.0 * mass;
-        const cDamp = 24.0 * mass;
+        // Smooth critically-damped 3D spring-damper hitch (prevents bump/140A4 chatter #78)
+        const kSpring = 135.0 * mass;
+        const cDamp = 32.0 * mass;
         const fx = errX * kSpring + relVx * cDamp;
-        const fy = errY * kSpring * 0.92 + relVy * cDamp * 0.85;
+        const fy = errY * kSpring * 0.35 + relVy * cDamp * 0.55;
         const fz = errZ * kSpring + relVz * cDamp;
 
         // Apply linear acceleration to trailer
@@ -426,37 +426,35 @@ KK.TrailerPhysics = class TrailerPhysics {
         const yawTorque = (fwdZ * fx - fwdX * fz) * hitchDist;
         this.yawVel += yawTorque * invInertiaYaw * sdt;
 
-        // Pitch torque from vertical hitch pull (lifts tongue when truck flies!)
-        const pitchTorque = -fy * hitchDist * 0.65;
+        // Pitch torque from vertical hitch pull (damped to avoid chatter on uneven bumps)
+        const pitchTorque = -fy * hitchDist * 0.35;
         this.pitchVel += pitchTorque * invInertiaYaw * sdt;
 
         // Equal-and-opposite reaction force on tow vehicle (clamped for stability)
         const reactScale = Math.min(0.45, mass / (towMass + mass));
-        const maxTowAcc = 24.0;
+        const maxTowAcc = 20.0;
         const towAx = Math.max(-maxTowAcc, Math.min(maxTowAcc, (-fx / towMass) * reactScale));
-        const towAy = Math.max(-14.0, Math.min(14.0, (-fy / towMass) * reactScale * 0.45));
+        const towAy = Math.max(-10.0, Math.min(10.0, (-fy / towMass) * reactScale * 0.30));
         const towAz = Math.max(-maxTowAcc, Math.min(maxTowAcc, (-fz / towMass) * reactScale));
         vehicle.vel.x += towAx * sdt;
         vehicle.vel.y += towAy * sdt;
         vehicle.vel.z += towAz * sdt;
         if (vehicle.angVel) {
-          const towYawAcc = Math.max(-3.5, Math.min(3.5, (-fLatHitch * 0.14 / towMass)));
+          const towYawAcc = Math.max(-3.0, Math.min(3.0, (-fLatHitch * 0.12 / towMass)));
           vehicle.angVel.y += towYawAcc * sdt;
         }
 
         // Soft 3D tether position correction when truck is violently launched/thrown
-        // (keeps trailer attached in mid-air without stretching 20m apart!)
         const errDist = Math.hypot(errX, errY, errZ);
-        if (errDist > 0.32) {
-          const pull = Math.min(0.85, (errDist - 0.32) / Math.max(0.35, errDist));
-          this.pos.x += errX * pull * 0.55;
-          this.pos.y += errY * pull * 0.55;
-          this.pos.z += errZ * pull * 0.55;
-          // Inherit launch velocity if suddenly yanked (e.g. Godzilla throw / explosion)
-          if (errDist > 1.2) {
-            this.vel.x += (hvx - this.vel.x) * 0.35;
-            this.vel.y += (hvy - this.vel.y) * 0.35;
-            this.vel.z += (hvz - this.vel.z) * 0.35;
+        if (errDist > 0.55) {
+          const pull = Math.min(0.75, (errDist - 0.55) / Math.max(0.55, errDist));
+          this.pos.x += errX * pull * 0.32;
+          this.pos.y += errY * pull * 0.22;
+          this.pos.z += errZ * pull * 0.32;
+          if (errDist > 1.4) {
+            this.vel.x += (hvx - this.vel.x) * 0.32;
+            this.vel.y += (hvy - this.vel.y) * 0.25;
+            this.vel.z += (hvz - this.vel.z) * 0.32;
           }
         }
 

@@ -953,6 +953,7 @@ Object.assign(KK.Game.prototype, {
 
     this.world.toLocal(this.vehicle.pos.x, this.vehicle.pos.y, this.vehicle.pos.z, this.vehicleRig.root.position);
     this.vehicleRig.root.quaternion.copy(this.vehicle.quat);
+    this.vehicleRig.root.updateMatrixWorld(true);
     const engHp = KK.getEngineOverallHealth(this.vehicle.vState);
     const smokeLvl = this.vehicle.vState.burnedOut ? 1.0 : Math.max(0, (this.vehicle.coolantTemp - 112) / 18, (38 - engHp) / 38);
     if (KK.RaceTimer) KK.RaceTimer.update(this, dt);
@@ -1632,13 +1633,46 @@ Object.assign(KK.Game.prototype, {
     }
 
     if (isArmed) {
-      if (!this.turretFrozen) {
-        const is140T = (curVid === "pzkpfw_140a4");
-        const isModTank = (curVid === "pzkpfw_140a4" || curVid === "harimau");
-        const fcsActive = !!(this.fcsLaserOn && (isModTank || curVid === "t72"));
-        const minP = isModTank ? -0.175 : (curVid === "t72" ? -0.12 : (isBm21 ? -0.06 : -0.14));
-        const maxP = isModTank ? 0.38 : (curVid === "t72" ? 0.35 : (isShilka ? 1.48 : (isBm21 ? 0.76 : 0.55)));
-        const invQuat = this._tmpInvQuat.copy(this.vehicle.quat).invert();
+      const is140T = (curVid === "pzkpfw_140a4");
+      const isModTank = (curVid === "pzkpfw_140a4" || curVid === "harimau");
+      const fcsActive = !!(this.fcsLaserOn && (isModTank || curVid === "t72"));
+      const minP = isModTank ? -0.175 : (curVid === "t72" ? -0.12 : (isBm21 ? -0.06 : -0.14));
+      const maxP = isModTank ? 0.38 : (curVid === "t72" ? 0.35 : (isShilka ? 1.48 : (isBm21 ? 0.76 : 0.55)));
+      const invQuat = this._tmpInvQuat.copy(this.vehicle.quat).invert();
+
+      if (this.turretFrozen && fcsActive) {
+        // Enhanced 2-Axis Stabilizer during MMB Turret Freeze (#91):
+        // Latch the last aimed world vector and keep slewing turret/gun to hold it within elevation/traverse limits!
+        if (!this._frozenWorldDir) {
+          const cy = Math.cos(this.btrTurretYaw || 0), sy = Math.sin(this.btrTurretYaw || 0);
+          const cp = Math.cos(this.btrAimPitch || 0),  sp = Math.sin(this.btrAimPitch || 0);
+          this._frozenWorldDir = new THREE.Vector3(sy * cp, sp, cy * cp).applyQuaternion(this.vehicle.quat).normalize();
+        }
+        const localFrozen = this._tmpLocalAim.copy(this._frozenWorldDir).applyQuaternion(invQuat);
+        const targetYawF = Math.atan2(localFrozen.x, localFrozen.z);
+        let dyF = targetYawF - (this.btrTurretYaw || 0);
+        while (dyF > Math.PI) dyF -= Math.PI * 2; while (dyF < -Math.PI) dyF += Math.PI * 2;
+        const fcsMultF = (curVid === "t72" && this.vehicle.vState.upgrades.t72SeismicFcs) ? 1.42 : 1.0;
+        const ringHpF = (this.tankModules && this.tankModules.turretRing !== undefined) ? this.tankModules.turretRing : 100;
+        const ringMultF = ringHpF <= 5 ? 0.14 : (0.28 + 0.72 * (ringHpF / 100));
+        const maxYawRateF = (is140T ? 0.95 : (curVid === "t72" ? (0.62 * fcsMultF) : 0.92)) * ringMultF;
+        const maxStepF = maxYawRateF * dt;
+        if (Math.abs(dyF) <= maxStepF) this.btrTurretYaw = (this.btrTurretYaw || 0) + dyF;
+        else this.btrTurretYaw = (this.btrTurretYaw || 0) + Math.sign(dyF) * maxStepF;
+        while (this.btrTurretYaw > Math.PI) this.btrTurretYaw -= Math.PI * 2;
+        while (this.btrTurretYaw < -Math.PI) this.btrTurretYaw += Math.PI * 2;
+
+        const rawLocalPF = Math.asin(Math.max(-0.99, Math.min(0.99, localFrozen.y)));
+        const targetPitchF = Math.max(minP, Math.min(maxP, rawLocalPF));
+        this.fcsPitchClamped = (rawLocalPF < minP - 0.015 ? "DEP LIMIT" : (rawLocalPF > maxP + 0.015 ? "ELEV LIMIT" : ""));
+        const dpF = targetPitchF - (this.btrAimPitch || 0);
+        const maxPitchRateF = (is140T ? 0.65 : (curVid === "t72" ? 0.45 * fcsMultF : 0.65)) * ringMultF;
+        const maxPStepF = maxPitchRateF * dt;
+        if (Math.abs(dpF) <= maxPStepF) this.btrAimPitch = targetPitchF;
+        else this.btrAimPitch = (this.btrAimPitch || 0) + Math.sign(dpF) * maxPStepF;
+        this.turretSlewErrorDeg = Math.abs(dyF * 180 / Math.PI);
+      } else if (!this.turretFrozen) {
+        this._frozenWorldDir = null;
 
         // True 2-Axis Gyro Stabilizer: purely cancels hull pitch/roll/yaw motion between frames
         // while keeping manual turret traverse & elevation speeds 100% consistent!

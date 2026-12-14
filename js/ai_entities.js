@@ -1818,9 +1818,10 @@ KK.EntityManager = class EntityManager {
         }
       }
 
-      // Player-vs-NPC Tight Per-Car Oriented Hitbox Collision + Realistic Spin-Out Physics + Rare Explosion!
+      // Player-vs-NPC Tight Per-Car Oriented Hitbox Collision (works even when player car is parked/unoccupied #44!)
+      const vehLoadedElsewhere = !!(game && ((game.planes && game.planes.spawnedPlanes && game.planes.spawnedPlanes.some((p) => p && p.loadedLocalVehicle)) || (game.boats && game.boats.activeBoat)));
       const dPNow = Math.hypot(c.gx - px, c.gz - pz);
-      if (vehicle && !game?.onFoot && dPNow < 6.0 && dPNow > 0.01) {
+      if (vehicle && !vehLoadedElsewhere && dPNow < 6.0 && dPNow > 0.01) {
         const cHW2 = ((c.spec && c.spec.bodyWidth) ? c.spec.bodyWidth : 1.8) * 0.48;
         const cHL2 = ((c.spec && c.spec.bodyLen) ? c.spec.bodyLen : 4.0) * 0.48;
         const pHW2 = ((vehicle.spec && vehicle.spec.bodyWidth) ? vehicle.spec.bodyWidth : 1.9) * 0.48;
@@ -1870,18 +1871,20 @@ KK.EntityManager = class EntityManager {
                 isHeavy: isHeavyCrash
               });
             }
-            if (c.pers === "police_savanna") {
-              const wasPatrolling = (c.grudgeTimer <= 0);
-              c.grudgeTimer = 60.0;
-              if (wasPatrolling && !(c.wantedCd > 0) && playerSpeed > 14) {
-                c.wantedCd = 25.0;
-                if (game && game.addWantedStars) game.addWantedStars(1, "Rammed Zolotoy Police Lambo");
-                if (game && game.ui) game.ui.toast(`🚔 ${c.name} IS IN HOT PURSUIT & CALLING BACKUP!`, true);
+            if (!game?.onFoot) {
+              if (c.pers === "police_savanna") {
+                const wasPatrolling = (c.grudgeTimer <= 0);
+                c.grudgeTimer = 60.0;
+                if (wasPatrolling && !(c.wantedCd > 0) && playerSpeed > 14) {
+                  c.wantedCd = 25.0;
+                  if (game && game.addWantedStars) game.addWantedStars(1, "Rammed Zolotoy Police Interceptor");
+                  if (game && game.ui) game.ui.toast(`🚔 ${c.name} IS IN HOT PURSUIT & CALLING BACKUP!`, true);
+                }
+              } else if (!c.exploded && c.grudgeTimer <= 0 && !c.isStranded && relSpd > 7.5 && (c.pers === "rager" ? Math.random() < 0.42 : Math.random() < 0.16)) {
+                c.grudgeTimer = 38.0;
+                c.racing = false;
+                if (game && game.ui) game.ui.toast(`🤬 ${c.name} IS FURIOUS! You scratched their paint — they're hunting you down!`, true);
               }
-            } else if (!c.exploded && c.grudgeTimer <= 0 && !c.isStranded && relSpd > 7.5 && (c.pers === "rager" ? Math.random() < 0.42 : Math.random() < 0.16)) {
-              c.grudgeTimer = 38.0;
-              c.racing = false;
-              if (game && game.ui) game.ui.toast(`🤬 ${c.name} IS FURIOUS! You scratched their paint — they're hunting you down!`, true);
             }
           }
         }
@@ -1890,17 +1893,23 @@ KK.EntityManager = class EntityManager {
       const npcRefY = Number.isFinite(c.gy) ? (c.gy + 1.8) : Infinity;
       const ti = this.world.getTerrainInfo(c.gx, c.gz, true, npcRefY);
       if (!ti.onBridge && ti.waterDepth > 0.6) { c.active = false; c.rig.root.visible = false; continue; }
-      const targetY = ti.height + c.groundLiftY;
-      // Critically-damped suspension Y & hill slope pitch (zero triangle-seam popping!)
+      const restSag = -((c.spec && c.spec.restLength) ? c.spec.restLength : 0.44) * 0.48;
+      if (c.wheelOffsets) {
+        for (let wi = 0; wi < c.wheelOffsets.length; wi++) c.wheelOffsets[wi] = restSag;
+      }
+      const targetY = ti.height + Math.max(0.22, (c.groundLiftY || 0.22) - restSag * 0.55);
+      // Critically-damped suspension Y & hill slope pitch (includeRoad = true so bridges don't rock NPCs #22!)
       c.gy = Number.isFinite(c.gy) ? (c.gy + (targetY - c.gy) * Math.min(1, dt * 14.0)) : targetY;
       const sY = Math.sin(c.yaw), cY = Math.cos(c.yaw);
       let targetPitch = 0;
       if (dPNow < 220) {
-        const hFront = this.world.getTerrainInfo(c.gx + sY * 1.8, c.gz + cY * 1.8, false, npcRefY).height;
-        const hRear  = this.world.getTerrainInfo(c.gx - sY * 1.8, c.gz - cY * 1.8, false, npcRefY).height;
-        targetPitch = Math.max(-0.32, Math.min(0.32, -Math.atan2(hFront - hRear, 3.6)));
+        const tiF = this.world.getTerrainInfo(c.gx + sY * 1.8, c.gz + cY * 1.8, true, npcRefY);
+        const tiR = this.world.getTerrainInfo(c.gx - sY * 1.8, c.gz - cY * 1.8, true, npcRefY);
+        const hFront = (ti.onBridge && Math.abs(tiF.height - ti.height) > 1.8) ? ti.height : tiF.height;
+        const hRear  = (ti.onBridge && Math.abs(tiR.height - ti.height) > 1.8) ? ti.height : tiR.height;
+        targetPitch = Math.max(-0.26, Math.min(0.26, -Math.atan2(hFront - hRear, 3.6)));
       }
-      c.pitch += (targetPitch - c.pitch) * Math.min(1, dt * 10.0);
+      c.pitch += (targetPitch - c.pitch) * Math.min(1, dt * 8.5);
 
       c.rig.root.visible = true;
       c.rig.root.position.set(c.gx - this.world.originX, c.gy, c.gz - this.world.originZ);
@@ -1914,6 +1923,7 @@ KK.EntityManager = class EntityManager {
         c.rig.updateVisuals(dt, {
           wheelOffsets: c.wheelOffsets,
           wheelSpins: c.wheelSpins,
+          rideHeight: 0.04,
           steerAngle: c.steerAngle,
           headlights: isNight || c.racing || c.pers === "police_savanna" || crPanicFlash,
           braking: braking || c.isStranded || c.exploded,

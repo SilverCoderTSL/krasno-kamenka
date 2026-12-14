@@ -1498,7 +1498,7 @@ Object.assign(KK.Game.prototype, {
               "☕ Kopi & Solar topped off! Local radio: 'Careful on Gunung Api hairpins—sulfur mist ahead!'",
               "☕ Radiator scrubbed clean of volcanic mud! Warung owner: 'Pelan-pelan asal selamat, boss!'",
               "☕ Diesel topped off! Harbor radio: 'Menara Pantau spotted Coral Cay runners near Pulau Naga tonight...'",
-              "☕ Mud washed & tank topped up! Trucker chatter: 'PT Pindad just rolled fresh Harimaus out on Pulau Batu Api!'"
+              "☕ Mud washed & tank topped up! Trucker chatter: 'DT Trindad just rolled fresh Harimaus out on Pulau Batu Api!'"
             ];
             if (this.audio && this.audio.playImpact) this.audio.playImpact(0.18);
             this.ui.toast(`${wr.name}: ${chatter[Math.floor(Math.random() * chatter.length)]}`);
@@ -1827,7 +1827,7 @@ Object.assign(KK.Game.prototype, {
     const otherOwned = Object.keys(this.ownedVehicles).find((vid) => vid !== this.activeVehicleId);
     const loadVid = otherOwned || "uaz452";
     const loadCol = otherOwned ? this.ownedVehicles[otherOwned].paintColor : "#6e4b3a";
-    this.trailer.carriedCar = { vid: loadVid, col: loadCol, peerId: null, label: otherOwned ? KK.VEHICLES[loadVid].name : "Broken Salvage UAZ-452" };
+    this.trailer.carriedCar = { vid: loadVid, col: loadCol, peerId: null, label: otherOwned ? KK.VEHICLES[loadVid].name : "Broken Salvage Argent-452" };
     this.trailerRig.setCarriedCarVisual(this.trailer.carriedCar);
     this.audio.playWrench();
     this.ui.toast(`Loaded ${this.trailer.carriedCar.label} onto Car-Carrier Trailer! Press [5] to unload.`);

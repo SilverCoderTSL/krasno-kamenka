@@ -625,8 +625,15 @@ Object.assign(KK.VehicleBuilder, {
     ledGlow.visible = false;
     let tankSearchBeam = null;
 
-    const isTurretSearchlight = (spec.isTracked && !spec.isSchreckensfurst && (tankTurretPivot || shilkaTurretPivot));
-    if (isTurretSearchlight) {
+    const isT72CmdSpot = (spec.id === "t72" && p140RwsGunPitch);
+    const isTurretSearchlight = (spec.isTracked && !spec.isSchreckensfurst && !isT72CmdSpot && (tankTurretPivot || shilkaTurretPivot));
+    if (isT72CmdSpot) {
+      // Use T-72's own MG-mounted cmdSpotlight as its active searchlight (#82)
+      ledGlow.position.set(0, 0.03, 0.16);
+      ledGlow.scale.set(1.4, 1.4, 1);
+      lightbarGroup.add(ledGlow);
+      p140RwsGunPitch.add(lightbarGroup);
+    } else if (isTurretSearchlight) {
       const hostPivot = tankTurretPivot || shilkaTurretPivot;
       const matArmorSL = new THREE.MeshStandardMaterial({ color: 0x263120, roughness: 0.80, metalness: 0.35 });
       const matGrillSL = new THREE.MeshStandardMaterial({ color: 0x161a18, roughness: 0.65, metalness: 0.72 });
@@ -694,7 +701,12 @@ Object.assign(KK.VehicleBuilder, {
         chassis.add(spotL); chassis.add(spotL.target);
         spotR = null;
 
-        if (isTurretSearchlight) {
+        if (isT72CmdSpot) {
+          ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 235, Math.PI / 5.2, 0.36, 0.85);
+          ledSpot.position.set(0, 0.03, 0.18);
+          ledSpot.target.position.set(0, -1.8, 64);
+          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+        } else if (isTurretSearchlight) {
           const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
           ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 235, Math.PI / 5.2, 0.36, 0.85);
           ledSpot.position.set(sx, sy, sz);
@@ -716,7 +728,12 @@ Object.assign(KK.VehicleBuilder, {
         remoteHeadLight.position.set(0, hlY + 0.4, hlZ + 3.2);
         chassis.add(remoteHeadLight);
 
-        if (isTurretSearchlight) {
+        if (isT72CmdSpot) {
+          ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 195, Math.PI / 5.0, 0.38, 0.90);
+          ledSpot.position.set(0, 0.03, 0.18);
+          ledSpot.target.position.set(0, -1.8, 58);
+          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+        } else if (isTurretSearchlight) {
           const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
           ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 195, Math.PI / 5.0, 0.38, 0.90);
           ledSpot.position.set(sx, sy, sz);
@@ -1401,24 +1418,27 @@ Object.assign(KK.VehicleBuilder, {
       spinGroup.add(tireRubberGroup);
 
       if (spec.isTracked) {
-        const is140W = !!spec.isSchreckensfurst;
-        const matRoadSteel = new THREE.MeshStandardMaterial({ color: is140W ? 0x45505e : 0x3b4832, roughness: is140W ? 0.46 : 0.72, metalness: is140W ? 0.76 : 0.45 });
-        const matRoadBand  = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.94 });
-        const matHub140    = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.42, metalness: 0.55 });
-        const matRim140    = new THREE.MeshStandardMaterial({ color: 0xdce4ee, roughness: 0.34, metalness: 0.85 });
-        const band = new THREE.Mesh(new THREE.CylinderGeometry(wRad, wRad, wWid * 0.86, 22), matRoadBand);
-        band.rotation.z = Math.PI / 2; band.castShadow = true; tireRubberGroup.add(band);
-        const disc = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.84, wRad * 0.84, wWid * 0.90, 20), matRoadSteel);
-        disc.rotation.z = Math.PI / 2; spinGroup.add(disc);
-        const rimRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.76, is140W ? 0.038 : 0.032, 8, 20), is140W ? matRim140 : matMetal);
-        rimRing.rotation.y = Math.PI / 2; rimRing.position.x = sideSign * (wWid * 0.44); spinGroup.add(rimRing);
-        const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.25, wRad * 0.30, wWid * 1.02, 12), is140W ? matHub140 : matMetal);
-        hubCap.rotation.z = Math.PI / 2; spinGroup.add(hubCap);
-        for (let sp = 0; sp < 6; sp++) {
-          const ang = (sp / 6) * Math.PI * 2;
-          const rib = new THREE.Mesh(new THREE.BoxGeometry(0.055, wRad * 0.56, 0.075), matMetal);
-          rib.position.set(sideSign * (wWid * 0.44), Math.cos(ang) * wRad * 0.42, Math.sin(ang) * wRad * 0.42);
-          rib.rotation.x = ang; spinGroup.add(rib);
+        // t72 and harimau build their own high-detail roadwheels inside their model builders (#87)
+        if (spec.id !== "t72" && spec.id !== "harimau") {
+          const is140W = !!spec.isSchreckensfurst;
+          const matRoadSteel = new THREE.MeshStandardMaterial({ color: is140W ? 0x45505e : 0x3b4832, roughness: is140W ? 0.46 : 0.72, metalness: is140W ? 0.76 : 0.45 });
+          const matRoadBand  = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.94 });
+          const matHub140    = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.42, metalness: 0.55 });
+          const matRim140    = new THREE.MeshStandardMaterial({ color: 0xdce4ee, roughness: 0.34, metalness: 0.85 });
+          const band = new THREE.Mesh(new THREE.CylinderGeometry(wRad, wRad, wWid * 0.86, 22), matRoadBand);
+          band.rotation.z = Math.PI / 2; band.castShadow = true; tireRubberGroup.add(band);
+          const disc = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.84, wRad * 0.84, wWid * 0.90, 20), matRoadSteel);
+          disc.rotation.z = Math.PI / 2; spinGroup.add(disc);
+          const rimRing = new THREE.Mesh(new THREE.TorusGeometry(wRad * 0.76, is140W ? 0.038 : 0.032, 8, 20), is140W ? matRim140 : matMetal);
+          rimRing.rotation.y = Math.PI / 2; rimRing.position.x = sideSign * (wWid * 0.44); spinGroup.add(rimRing);
+          const hubCap = new THREE.Mesh(new THREE.CylinderGeometry(wRad * 0.25, wRad * 0.30, wWid * 1.02, 12), is140W ? matHub140 : matMetal);
+          hubCap.rotation.z = Math.PI / 2; spinGroup.add(hubCap);
+          for (let sp = 0; sp < 6; sp++) {
+            const ang = (sp / 6) * Math.PI * 2;
+            const rib = new THREE.Mesh(new THREE.BoxGeometry(0.055, wRad * 0.56, 0.075), matMetal);
+            rib.position.set(sideSign * (wWid * 0.44), Math.cos(ang) * wRad * 0.42, Math.sin(ang) * wRad * 0.42);
+            rib.rotation.x = ang; spinGroup.add(rib);
+          }
         }
       } else {
         const tCompId = (vState && vState.tireCompound) || "all_terrain";

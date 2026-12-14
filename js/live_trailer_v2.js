@@ -23,7 +23,7 @@ KK.LIVE_TRAILER_V2_CONFIG = {
       shutterCode: "06:55 // ZOLOTOY GP STARTING GRID",
       kicker: "ACT I // MACHINE & SPEED",
       title: "STARTING GRID",
-      sub: "GT-R  •  GR-GT  •  DAGGER ADDER VX-1 GTS",
+      sub: "PT-R  •  GG-T  •  DAGGER ADDER VX-1 GTS",
       timeOfDay: 6.9, weather: "clear", fov: 40
     },
     {
@@ -100,7 +100,7 @@ KK.LIVE_TRAILER_V2_CONFIG = {
       shutterCode: "19:05 // MOUNTAIN HIGHWAY",
       kicker: "ACT II // 5-STAR WANTED",
       title: "OBLAST PURSUIT",
-      sub: "MILITSIYA • OMON BTR-80 • SPIKE STRIPS",
+      sub: "MILITSIYA • OMON VTR-80 • SPIKE STRIPS",
       timeOfDay: 19.1, weather: "rain", fov: 48
     },
     {
@@ -153,7 +153,7 @@ KK.LIVE_TRAILER_V2_CONFIG = {
       shutterCode: "04:10 // SEVERNYY ARCTIC PASS",
       kicker: "ACT III // APEX THREAT",
       title: "WHITE-OUT AMBUSH",
-      sub: "T-72B ARMORED CONVOY • ATOMIC BREATH • AMMO CAROUSEL DETONATION",
+      sub: "K-72B ARMORED CONVOY • ATOMIC BREATH • AMMO CAROUSEL DETONATION",
       timeOfDay: 4.2, weather: "snow", fov: 46,
       snapBlackExit: true,
       longContemplateNext: true
@@ -1376,7 +1376,7 @@ class LiveTrailerV2 {
       const right = new THREE.Vector3(Math.cos(yaw), 0, -Math.sin(yaw));
 
       const runner = this._buildTrailerCar("evo", "#eab308");
-      // Armed OMON BTR-80 (with mounted KPVT turret!) + twin Militsiya Jimnys!
+      // Armed OMON VTR-80 (with mounted KPVT turret!) + twin Militsiya Jimnys!
       const btrState = KK.createDefaultVehicleState ? KK.createDefaultVehicleState("btr80") : { paintColor: "#1e3a8a" };
       btrState.paintColor = "#1e3a8a";
       btrState.upgrades = Object.assign({}, btrState.upgrades || {}, { btrTurret: true });
