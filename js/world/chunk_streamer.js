@@ -1637,8 +1637,8 @@ Object.assign(KK.World.prototype, {
       group.add(rInst);
     }
 
-    // v17.5 WILDFLOWER PATCHES (Taiga Purple Fireweed/Bluebells, Valley Daisies/Dandelions, Tropical Hibiscus!)
-    const flCount = (this.gfxPreset === "potato") ? 8 : 22;
+    // v17.5 / v32.0.7 WILDFLOWER PATCHES (0 draw calls on LOW/POTATO; 1 signature petal bucket per biome on MED/HIGH!)
+    const flCount = KK.LOW_END_LOD ? 0 : 18;
     for (let fi = 0; fi < flCount; fi++) {
       const fx = startX + this.hash2(cx * 31 + fi, cz * 17 + 7) * size;
       const fz = startZ + this.hash2(cx * 19 + 11, cz * 29 + fi) * size;
@@ -1646,17 +1646,13 @@ Object.assign(KK.World.prototype, {
       if (!tFl || tFl.waterDepth > 0.05 || tFl.surface === "asphalt" || tFl.surface === "race_tarmac" || tFl.surface === "pavement" || tFl.surface === "sidewalk" || tFl.surface === "mud") continue;
       const bw = this.getBiomeWeights(fx, fz);
       if (!bw || bw.desert > 0.35 || bw.arctic > 0.35 || bw.volcanic > 0.35 || bw.mountains > 0.45) continue;
-      const flType = Math.floor(this.hash2(cx * 13 + fi * 3, cz * 23 + fi) * 3);
       let pKey, pMat;
       if (bw.taiga > 0.35) {
-        pKey = flType === 0 ? "fl_p" : (flType === 1 ? "fl_b" : "fl_w");
-        pMat = flType === 0 ? this.matFlPurple : (flType === 1 ? this.matFlBlue : this.matFlWhite);
+        pKey = "fl_p"; pMat = this.matFlPurple;
       } else if (bw.tropical > 0.35) {
-        pKey = flType === 0 ? "fl_r" : (flType === 1 ? "fl_y" : "fl_p");
-        pMat = flType === 0 ? this.matFlRed : (flType === 1 ? this.matFlYellow : this.matFlPurple);
+        pKey = "fl_r"; pMat = this.matFlRed;
       } else {
-        pKey = flType === 0 ? "fl_y" : (flType === 1 ? "fl_w" : "fl_p");
-        pMat = flType === 0 ? this.matFlYellow : (flType === 1 ? this.matFlWhite : this.matFlPurple);
+        pKey = "fl_y"; pMat = this.matFlYellow;
       }
       const rxF = fx - (startX + size * 0.5), rzF = fz - (startZ + size * 0.5);
       const scF = 0.75 + this.hash2(fi, cx + cz) * 0.65;
@@ -1750,7 +1746,7 @@ Object.assign(KK.World.prototype, {
     }
 
     // Finalize all batched InstancedMeshes for this chunk (cuts ~1,200+ draw calls -> ~200-350!)
-    for (const bk of instBuckets.values()) {
+    for (const [bKey, bk] of instBuckets.entries()) {
       const cnt = bk.matrices.length;
       if (cnt === 0) continue;
       const im = new THREE.InstancedMesh(bk.geo, bk.mat, cnt);
@@ -1764,6 +1760,10 @@ Object.assign(KK.World.prototype, {
       im.instanceMatrix.needsUpdate = true;
       // Three.js r128 frustum culling ignores InstancedMesh.boundingSphere and uses base geometry's tiny origin sphere!
       im.frustumCulled = false;
+      if (bKey.startsWith("fl_")) {
+        im.userData._isClutter = true;
+        if (this._lastClutterAirborne) im.visible = false;
+      }
       im.matrixAutoUpdate = false;
       im.updateMatrix();
       group.add(im);

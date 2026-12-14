@@ -66,6 +66,9 @@ Object.assign(KK.World.prototype, {
         rig.root.rotation.order = "YXZ";
         rig.root.rotation.set(-Math.atan2(hF - hB, hl * 2), yawY, Math.atan2(hL - hR, hw * 2));
         rig.root.position.set(wx, hAvg - minWB - 0.06, wz);
+        if (rig.cockpitGrp) rig.cockpitGrp.visible = false;
+        rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+        if (KK.mergeStaticGroup) KK.mergeStaticGroup(rig.root, null, { castShadow: false, receiveShadow: false });
         this.rootGroup.add(rig.root);
         this._addOrientedBoxCollider(wx, wz, hAvg - 2, hAvg + 3.4, (spec.bodyWidth || 2.4) + 0.3, (spec.bodyLen || 5.2) + 0.3, yawY, spec.name || "Pindad Vehicle");
       } catch (_) {}

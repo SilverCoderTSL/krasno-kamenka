@@ -2468,6 +2468,26 @@ KK.World = class World {
       this.zolotoyAirportGroup.updateMatrixWorld(true);
       this._mergeStaticGroupByMaterial(this.zolotoyAirportGroup, airSkip, { castShadow: false, receiveShadow: true });
     }
+    // v32.0.7 FPS Overhaul: merge static non-animated buildings/plazas inside Zolotoy City & its district groups (~203 -> ~35 meshes!)
+    if (this.zolotoyCityGroup && this._mergeStaticGroupByMaterial) {
+      const citySkip = this._dynMatrixSkipSet || new Set();
+      this.zolotoyCityGroup.traverse((o) => {
+        if (o.isMesh && !citySkip.has(o)) o.castShadow = false;
+      });
+      this.zolotoyCityGroup.updateMatrixWorld(true);
+      this._mergeStaticGroupByMaterial(this.zolotoyCityGroup, citySkip, { castShadow: false, receiveShadow: true });
+      if (this.zolotoyDistrictGroups) {
+        for (let di = 0; di < this.zolotoyDistrictGroups.length; di++) {
+          const dg = this.zolotoyDistrictGroups[di];
+          if (!dg || !dg.group) continue;
+          const prevVis = dg.group.visible;
+          dg.group.visible = true;
+          dg.group.updateMatrixWorld(true);
+          this._mergeStaticGroupByMaterial(dg.group, citySkip, { castShadow: false, receiveShadow: true });
+          dg.group.visible = prevVis;
+        }
+      }
+    }
   }
 
   _mergeStaticGroupByMaterial(rootGrp, skipSet, opts = null) {
@@ -2607,7 +2627,8 @@ KK.World = class World {
     this._lastCullX = playerGx;
     this._lastCullZ = playerGz;
     this._lastCullAirborne = !!airborne;
-    const multSq = airborne ? 6.76 : 1.0;
+    const presetMultSq = KK.LOW_END_LOD ? 0.48 : (this.gfxPreset === "med" ? 0.72 : 1.0);
+    const multSq = (airborne ? 5.5 : 1.0) * presetMultSq;
     const list = this._worldCullGroups;
     for (let i = 0; i < list.length; i++) {
       const e = list[i];

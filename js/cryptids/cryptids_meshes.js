@@ -70,10 +70,10 @@ Object.assign(KK.CryptidManager.prototype, {
       const shoulder = new THREE.Group(); shoulder.position.set(side * 1.48, 1.78, 0.22); bodyPivot.add(shoulder);
       shoulder.add(new THREE.Mesh(new THREE.SphereGeometry(0.46, 8, 8), fur));
       const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.28, 1.35, 8), fur);
-      upper.position.y = -0.68; upper.castShadow = true; shoulder.add(upper);
+      upper.position.y = -0.68; upper.castShadow = false; shoulder.add(upper);
       const elbow = new THREE.Group(); elbow.position.y = -1.35; shoulder.add(elbow);
       const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.24, 1.42, 8), dark);
-      fore.position.y = -0.71; fore.castShadow = true; elbow.add(fore);
+      fore.position.y = -0.71; fore.castShadow = false; elbow.add(fore);
       const hand = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), skin);
       hand.scale.set(1.1, 0.75, 1.25); hand.position.y = -1.50; elbow.add(hand);
       return { shoulder, elbow };
@@ -81,10 +81,10 @@ Object.assign(KK.CryptidManager.prototype, {
     const makeLeg = (side) => {
       const hip = new THREE.Group(); hip.position.set(side * 0.62, -0.15, 0); bodyPivot.add(hip);
       const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.32, 0.90, 8), fur);
-      thigh.position.y = -0.45; thigh.castShadow = true; hip.add(thigh);
+      thigh.position.y = -0.45; thigh.castShadow = false; hip.add(thigh);
       const knee = new THREE.Group(); knee.position.y = -0.90; hip.add(knee);
       const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.28, 0.78, 8), dark);
-      shin.position.y = -0.39; shin.castShadow = true; knee.add(shin);
+      shin.position.y = -0.39; shin.castShadow = false; knee.add(shin);
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.22, 0.88), skin);
       foot.position.set(0, -0.76, 0.20); knee.add(foot);
       return { hip, knee };
@@ -140,10 +140,10 @@ Object.assign(KK.CryptidManager.prototype, {
       const shoulder = new THREE.Group(); shoulder.position.set(side * 1.62, 1.92, 0.18); bodyPivot.add(shoulder);
       shoulder.add(new THREE.Mesh(new THREE.SphereGeometry(0.50, 8, 8), fur));
       const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.30, 1.50, 8), fur);
-      upper.position.y = -0.75; upper.castShadow = true; shoulder.add(upper);
+      upper.position.y = -0.75; upper.castShadow = false; shoulder.add(upper);
       const elbow = new THREE.Group(); elbow.position.y = -1.50; shoulder.add(elbow);
       const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.26, 1.56, 8), fur);
-      fore.position.y = -0.78; fore.castShadow = true; elbow.add(fore);
+      fore.position.y = -0.78; fore.castShadow = false; elbow.add(fore);
       for (let c = -1; c <= 1; c++) {
         const ic = new THREE.Mesh(new THREE.ConeGeometry(0.08, 0.52, 4), ice);
         ic.position.set(c * 0.14, -1.78, 0.14); ic.rotation.x = Math.PI * 0.82; elbow.add(ic);
@@ -153,10 +153,10 @@ Object.assign(KK.CryptidManager.prototype, {
     const makeLeg = (side) => {
       const hip = new THREE.Group(); hip.position.set(side * 0.68, -0.15, 0); bodyPivot.add(hip);
       const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.36, 1.0, 8), fur);
-      thigh.position.y = -0.50; thigh.castShadow = true; hip.add(thigh);
+      thigh.position.y = -0.50; thigh.castShadow = false; hip.add(thigh);
       const knee = new THREE.Group(); knee.position.y = -1.0; hip.add(knee);
       const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.32, 0.88, 8), fur);
-      shin.position.y = -0.44; shin.castShadow = true; knee.add(shin);
+      shin.position.y = -0.44; shin.castShadow = false; knee.add(shin);
       const foot = new THREE.Mesh(new THREE.BoxGeometry(0.62, 0.24, 0.96), skin);
       foot.position.set(0, -0.86, 0.22); knee.add(foot);
       return { hip, knee };
@@ -380,7 +380,7 @@ Object.assign(KK.CryptidManager.prototype, {
     chestCore.position.set(0, 3.72, 0.14); chestCore.rotation.x = 0.22; chestCore.castShadow = true; torsoPivot.add(chestCore);
     const chestSkin = new THREE.Mesh(new THREE.SphereGeometry(1.12, 11, 9), matSkin);
     chestSkin.scale.set(1.18, 1.38, 0.88);
-    chestSkin.position.set(0, 3.92, 0.08); chestSkin.castShadow = true; torsoPivot.add(chestSkin);
+    chestSkin.position.set(0, 3.92, 0.08); chestSkin.castShadow = false; torsoPivot.add(chestSkin);
     // Hunched muscular back hump (gives iconic menacing top-heavy silhouette!)
     const backHump = new THREE.Mesh(new THREE.SphereGeometry(0.95, 10, 8), matDark);
     backHump.scale.set(1.22, 1.05, 0.82);
@@ -471,7 +471,7 @@ Object.assign(KK.CryptidManager.prototype, {
       const delt = new THREE.Mesh(new THREE.SphereGeometry(0.56, 9, 8), matSkin);
       delt.scale.set(0.95, 1.25, 0.95); shoulder.add(delt);
       const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.28, 5.4, 9), matSkin);
-      upper.position.y = -2.7; upper.castShadow = true; shoulder.add(upper);
+      upper.position.y = -2.7; upper.castShadow = false; shoulder.add(upper);
       // Exposed sinew bicep strip & grotesque muscle knots
       const bicep = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 7), matSinew);
       bicep.scale.set(0.82, 2.2, 0.85); bicep.position.set(side * 0.10, -1.9, 0.14); shoulder.add(bicep);
@@ -482,7 +482,7 @@ Object.assign(KK.CryptidManager.prototype, {
       const elbowKnob = new THREE.Mesh(new THREE.SphereGeometry(0.38, 8, 7), matDark);
       elbowKnob.scale.set(1.05, 1.15, 1.10); elbow.add(elbowKnob);
       const forearm = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.22, 5.6, 9), matSkin);
-      forearm.position.y = -2.8; forearm.castShadow = true; elbow.add(forearm);
+      forearm.position.y = -2.8; forearm.castShadow = false; elbow.add(forearm);
       // Forearm flexor tendon cord & swollen wrist knot
       const flexCord = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.08, 4.8, 6), matSinew);
       flexCord.position.set(0, -2.5, 0.20); elbow.add(flexCord);
@@ -540,7 +540,7 @@ Object.assign(KK.CryptidManager.prototype, {
       const hipBall = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), matSkin);
       hip.add(hipBall);
       const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.34, 4.2, 9), matSkin);
-      thigh.position.y = -2.1; thigh.castShadow = true; hip.add(thigh);
+      thigh.position.y = -2.1; thigh.castShadow = false; hip.add(thigh);
       const quad = new THREE.Mesh(new THREE.SphereGeometry(0.44, 8, 7), matSinew);
       quad.scale.set(0.88, 2.05, 0.92); quad.position.set(side * 0.06, -1.6, 0.18); hip.add(quad);
 
@@ -548,7 +548,7 @@ Object.assign(KK.CryptidManager.prototype, {
       const kneeCap = new THREE.Mesh(new THREE.SphereGeometry(0.40, 8, 7), matDark);
       kneeCap.scale.set(1.05, 1.15, 1.15); knee.add(kneeCap);
       const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.34, 0.24, 4.1, 9), matSkin);
-      shin.position.y = -2.05; shin.castShadow = true; knee.add(shin);
+      shin.position.y = -2.05; shin.castShadow = false; knee.add(shin);
       const calf = new THREE.Mesh(new THREE.SphereGeometry(0.36, 8, 7), matSinew);
       calf.scale.set(0.82, 1.85, 0.92); calf.position.set(0, -1.35, -0.22); knee.add(calf);
 
@@ -599,7 +599,7 @@ Object.assign(KK.CryptidManager.prototype, {
     const midBody = new THREE.Mesh(new THREE.SphereGeometry(2.65, 12, 10), skinMat);
     midBody.scale.set(1.0, 1.0, 1.55); midBody.position.set(0, 7.6, -0.4); midBody.castShadow = true; grp.add(midBody);
     const pelvis = new THREE.Mesh(new THREE.SphereGeometry(2.15, 12, 10), skinMat);
-    pelvis.scale.set(0.95, 0.92, 1.25); pelvis.position.set(0, 6.8, -2.9); pelvis.castShadow = true; grp.add(pelvis);
+    pelvis.scale.set(0.95, 0.92, 1.25); pelvis.position.set(0, 6.8, -2.9); pelvis.castShadow = false; grp.add(pelvis);
     const belly = new THREE.Mesh(new THREE.SphereGeometry(2.2, 10, 8), bellyMat);
     belly.scale.set(0.92, 0.55, 1.85); belly.position.set(0, 5.7, -0.2); grp.add(belly);
 
@@ -623,7 +623,7 @@ Object.assign(KK.CryptidManager.prototype, {
       if (i > 0) segPiv.position.set(0, nLen * 0.90, 0);
       segPiv.rotation.x = (i === 0) ? 0.44 : -0.055; // graceful upward S-curve
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(nRadii[i + 1], nRadii[i], nLen, 10), skinMat);
-      cyl.position.y = nLen * 0.48; cyl.castShadow = true; segPiv.add(cyl);
+      cyl.position.y = nLen * 0.48; cyl.castShadow = false; segPiv.add(cyl);
       const joint = new THREE.Mesh(new THREE.SphereGeometry(nRadii[i + 1] * 1.01, 8, 8), skinMat);
       joint.position.y = nLen * 0.92; segPiv.add(joint);
       nParent.add(segPiv);
@@ -659,7 +659,7 @@ Object.assign(KK.CryptidManager.prototype, {
       if (i > 0) segPiv.position.set(0, 0, -tLen * 0.90);
       segPiv.rotation.x = (i < 3) ? -0.10 : 0.05; // smooth natural droop then gentle lift
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(tRadii[i + 1], tRadii[i], tLen, 10), skinMat);
-      cyl.rotation.x = -Math.PI / 2; cyl.position.z = -tLen * 0.48; cyl.castShadow = true; segPiv.add(cyl);
+      cyl.rotation.x = -Math.PI / 2; cyl.position.z = -tLen * 0.48; cyl.castShadow = false; segPiv.add(cyl);
       const joint = new THREE.Mesh(new THREE.SphereGeometry(tRadii[i + 1] * 1.01, 8, 8), skinMat);
       joint.position.z = -tLen * 0.92; segPiv.add(joint);
       tParent.add(segPiv);
@@ -673,11 +673,11 @@ Object.assign(KK.CryptidManager.prototype, {
     for (const [lx, lz, h] of [[-1.75, 2.3, 7.2], [1.75, 2.3, 7.2], [-1.65, -2.8, 6.2], [1.65, -2.8, 6.2]]) {
       const lp = new THREE.Group(); lp.position.set(lx, h, lz);
       const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.86, 0.72, h * 0.55, 10), skinMat);
-      upper.position.y = -h * 0.27; upper.castShadow = true; lp.add(upper);
+      upper.position.y = -h * 0.27; upper.castShadow = false; lp.add(upper);
       const knee = new THREE.Mesh(new THREE.SphereGeometry(0.74, 8, 8), skinMat);
       knee.position.y = -h * 0.54; lp.add(knee);
       const lower = new THREE.Mesh(new THREE.CylinderGeometry(0.70, 0.78, h * 0.46, 10), skinMat);
-      lower.position.y = -h * 0.77; lower.castShadow = true; lp.add(lower);
+      lower.position.y = -h * 0.77; lower.castShadow = false; lp.add(lower);
       const foot = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.90, 0.45, 10), darkMat);
       foot.position.y = -h + 0.22; lp.add(foot);
       for (const cx of [-0.36, 0, 0.36]) {
@@ -712,7 +712,7 @@ Object.assign(KK.CryptidManager.prototype, {
     const chest = new THREE.Mesh(new THREE.SphereGeometry(1.58, 12, 10), scaleMat);
     chest.scale.set(0.92, 1.05, 1.55); chest.position.set(0, 5.15, 0.95); chest.rotation.x = -0.14; chest.castShadow = true; grp.add(chest);
     const hip = new THREE.Mesh(new THREE.SphereGeometry(1.62, 12, 10), scaleMat);
-    hip.scale.set(0.98, 1.02, 1.35); hip.position.set(0, 4.75, -1.15); hip.castShadow = true; grp.add(hip);
+    hip.scale.set(0.98, 1.02, 1.35); hip.position.set(0, 4.75, -1.15); hip.castShadow = false; grp.add(hip);
     const belly = new THREE.Mesh(new THREE.SphereGeometry(1.35, 10, 8), bellyMat);
     belly.scale.set(0.86, 0.62, 1.85); belly.position.set(0, 3.85, 0.1); grp.add(belly);
 
@@ -736,7 +736,7 @@ Object.assign(KK.CryptidManager.prototype, {
       if (i > 0) segPiv.position.set(0, 0, -trLen * 0.90);
       segPiv.rotation.x = (i === 0) ? -0.06 : 0.03;
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(trRadii[i + 1], trRadii[i], trLen, 9), scaleMat);
-      cyl.rotation.x = -Math.PI / 2; cyl.position.z = -trLen * 0.48; cyl.castShadow = true; segPiv.add(cyl);
+      cyl.rotation.x = -Math.PI / 2; cyl.position.z = -trLen * 0.48; cyl.castShadow = false; segPiv.add(cyl);
       const jnt = new THREE.Mesh(new THREE.SphereGeometry(trRadii[i + 1] * 1.01, 8, 8), scaleMat);
       jnt.position.z = -trLen * 0.92; segPiv.add(jnt);
       tParent.add(segPiv);
@@ -747,14 +747,14 @@ Object.assign(KK.CryptidManager.prototype, {
 
     // Thick Muscular Neck + Sculpted T-Rex Skull, Brow Ridges, Eyes & Hinged Tooth-Lined Jaw!
     const neck = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.25, 2.6, 10), scaleMat);
-    neck.position.set(0, 6.05, 3.05); neck.rotation.x = 0.52; neck.castShadow = true; grp.add(neck);
+    neck.position.set(0, 6.05, 3.05); neck.rotation.x = 0.52; neck.castShadow = false; grp.add(neck);
 
     const headGrp = new THREE.Group();
     headGrp.position.set(0, 6.95, 4.25);
     const skullBack = new THREE.Mesh(new THREE.BoxGeometry(1.78, 1.52, 1.65), scaleMat);
-    skullBack.position.set(0, 0.15, 0.1); skullBack.castShadow = true; headGrp.add(skullBack);
+    skullBack.position.set(0, 0.15, 0.1); skullBack.castShadow = false; headGrp.add(skullBack);
     const snout = new THREE.Mesh(new THREE.BoxGeometry(1.38, 1.12, 2.25), scaleMat);
-    snout.position.set(0, 0.05, 1.65); snout.castShadow = true; headGrp.add(snout);
+    snout.position.set(0, 0.05, 1.65); snout.castShadow = false; headGrp.add(snout);
     const noseTip = new THREE.Mesh(new THREE.BoxGeometry(1.14, 0.88, 0.65), darkMat);
     noseTip.position.set(0, 0.02, 2.85); headGrp.add(noseTip);
     for (const sx of [-1, 1]) {
@@ -799,9 +799,9 @@ Object.assign(KK.CryptidManager.prototype, {
     const makeLeg = (sx) => {
       const piv = new THREE.Group(); piv.position.set(sx, 4.4, -0.65);
       const thigh = new THREE.Mesh(new THREE.SphereGeometry(1.05, 10, 8), scaleMat);
-      thigh.scale.set(0.85, 1.35, 1.15); thigh.position.set(0, -1.0, 0.25); thigh.castShadow = true; piv.add(thigh);
+      thigh.scale.set(0.85, 1.35, 1.15); thigh.position.set(0, -1.0, 0.25); thigh.castShadow = false; piv.add(thigh);
       const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.36, 2.55, 8), scaleMat);
-      shin.position.set(0, -2.75, -0.35); shin.rotation.x = -0.22; shin.castShadow = true; piv.add(shin);
+      shin.position.set(0, -2.75, -0.35); shin.rotation.x = -0.22; shin.castShadow = false; piv.add(shin);
       const foot = new THREE.Mesh(new THREE.BoxGeometry(1.15, 0.42, 1.55), darkMat);
       foot.position.set(0, -4.18, 0.35); piv.add(foot);
       for (const tx of [-0.38, 0, 0.38]) {
@@ -984,10 +984,10 @@ Object.assign(KK.CryptidManager.prototype, {
       shoulder.position.set(side * 0.72, 1.44, 0.08);
       torsoPivot.add(shoulder);
       const upper = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.09, 1.35, 6), matSkin);
-      upper.position.y = -0.66; upper.castShadow = true; shoulder.add(upper);
+      upper.position.y = -0.66; upper.castShadow = false; shoulder.add(upper);
       const elbow = new THREE.Group(); elbow.position.y = -1.32; shoulder.add(elbow);
       const fore = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.07, 1.42, 6), matBone);
-      fore.position.y = -0.70; fore.castShadow = true; elbow.add(fore);
+      fore.position.y = -0.70; fore.castShadow = false; elbow.add(fore);
       for (const ci of [-1, 0, 1]) {
         const cl = new THREE.Mesh(new THREE.ConeGeometry(0.038, 0.62, 4), matIce);
         cl.position.set(ci * 0.09, -1.58, 0.08);
@@ -1004,10 +1004,10 @@ Object.assign(KK.CryptidManager.prototype, {
       hip.position.set(side * 0.34, -0.10, 0);
       bodyPivot.add(hip);
       const thigh = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.11, 1.18, 6), matSkin);
-      thigh.position.y = -0.58; thigh.castShadow = true; hip.add(thigh);
+      thigh.position.y = -0.58; thigh.castShadow = false; hip.add(thigh);
       const knee = new THREE.Group(); knee.position.y = -1.16; hip.add(knee);
       const shin = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.07, 1.24, 6), matBone);
-      shin.position.y = -0.60; shin.castShadow = true; knee.add(shin);
+      shin.position.y = -0.60; shin.castShadow = false; knee.add(shin);
       const spur = new THREE.Mesh(new THREE.ConeGeometry(0.06, 0.42, 4), matIce);
       spur.position.set(0, -0.18, -0.16); spur.rotation.x = -0.9; knee.add(spur);
       return { hip, knee };
@@ -1057,7 +1057,7 @@ Object.assign(KK.CryptidManager.prototype, {
 
     // 1. SCULPTED ORGANIC KAIJU TORSO (Overlapping muscular haunches, tapered ribcage, broad hunched chest!)
     const pelvis = new THREE.Mesh(new THREE.SphereGeometry(7.2, 14, 12), matScales);
-    pelvis.scale.set(1.06, 1.05, 1.18); pelvis.position.set(0, 2.2, -0.6); pelvis.castShadow = true; bodyPivot.add(pelvis);
+    pelvis.scale.set(1.06, 1.05, 1.18); pelvis.position.set(0, 2.2, -0.6); pelvis.castShadow = false; bodyPivot.add(pelvis);
 
     const midTorso = new THREE.Mesh(new THREE.SphereGeometry(6.6, 14, 12), matScales);
     midTorso.scale.set(0.96, 1.24, 1.04); midTorso.position.set(0, 8.8, 0.8); midTorso.rotation.x = 0.14; midTorso.castShadow = true; bodyPivot.add(midTorso);
@@ -1068,7 +1068,7 @@ Object.assign(KK.CryptidManager.prototype, {
     // Muscular sculpted traps / hunched shoulders (replaces raw dodecahedrons!)
     for (const sx of [-1, 1]) {
       const trap = new THREE.Mesh(new THREE.SphereGeometry(3.8, 10, 8), matArmorPl);
-      trap.scale.set(1.05, 1.25, 1.15); trap.position.set(sx * 4.9, 17.6, 1.8); trap.castShadow = true; bodyPivot.add(trap);
+      trap.scale.set(1.05, 1.25, 1.15); trap.position.set(sx * 4.9, 17.6, 1.8); trap.castShadow = false; bodyPivot.add(trap);
     }
 
     // Segmented armored underbelly scutes curving smoothly down the chest
@@ -1093,7 +1093,7 @@ Object.assign(KK.CryptidManager.prototype, {
       if (i > 0) seg.position.set(0, 2.4, 0.65);
       seg.rotation.x = i === 0 ? 0.24 : -0.06;
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(nRadii[i + 1], nRadii[i], 3.1, 12), matScales);
-      cyl.position.y = 1.4; cyl.castShadow = true; seg.add(cyl);
+      cyl.position.y = 1.4; cyl.castShadow = false; seg.add(cyl);
       const jnt = new THREE.Mesh(new THREE.SphereGeometry(nRadii[i + 1] * 1.02, 10, 8), matScales);
       jnt.position.y = 2.6; seg.add(jnt);
       // Gills / neck ridges along sides
@@ -1111,9 +1111,9 @@ Object.assign(KK.CryptidManager.prototype, {
 
     // Sculpted organic reptilian skull (tapered cranium, angled brow crests, snout & nostrils — ZERO box soup!)
     const cranium = new THREE.Mesh(new THREE.SphereGeometry(2.65, 12, 10), matScales);
-    cranium.scale.set(0.95, 0.82, 1.25); cranium.position.set(0, 0.55, 0.8); cranium.castShadow = true; headGrp.add(cranium);
+    cranium.scale.set(0.95, 0.82, 1.25); cranium.position.set(0, 0.55, 0.8); cranium.castShadow = false; headGrp.add(cranium);
     const snout = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 2.15, 4.4, 10), matArmorPl);
-    snout.scale.set(1.05, 0.72, 1.0); snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.22, 4.1); snout.castShadow = true; headGrp.add(snout);
+    snout.scale.set(1.05, 0.72, 1.0); snout.rotation.x = Math.PI / 2; snout.position.set(0, 0.22, 4.1); snout.castShadow = false; headGrp.add(snout);
     const noseTip = new THREE.Mesh(new THREE.SphereGeometry(1.38, 10, 8), matScales);
     noseTip.scale.set(1.02, 0.74, 0.95); noseTip.position.set(0, 0.26, 6.2); headGrp.add(noseTip);
 
@@ -1211,7 +1211,7 @@ Object.assign(KK.CryptidManager.prototype, {
       if (i > 0) segPiv.position.set(0, 0, -tLen * 0.88);
       segPiv.rotation.x = (i < 3) ? -0.11 : 0.06;
       const cyl = new THREE.Mesh(new THREE.CylinderGeometry(tRadii[i + 1], tRadii[i], tLen, 11), matScales);
-      cyl.rotation.x = -Math.PI / 2; cyl.position.z = -tLen * 0.48; cyl.castShadow = true; segPiv.add(cyl);
+      cyl.rotation.x = -Math.PI / 2; cyl.position.z = -tLen * 0.48; cyl.castShadow = false; segPiv.add(cyl);
       const jnt = new THREE.Mesh(new THREE.SphereGeometry(tRadii[i + 1] * 1.02, 9, 8), matScales);
       jnt.position.z = -tLen * 0.90; segPiv.add(jnt);
       // Jagged dorsal fin on each tail segment (added tail-tip-first later for sequential lighting!)
@@ -1263,11 +1263,11 @@ Object.assign(KK.CryptidManager.prototype, {
       const shCap = new THREE.Mesh(new THREE.SphereGeometry(2.1, 10, 8), matArmorPl);
       shoulder.add(shCap);
       const upper = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 1.45, 5.4, 9), matScales);
-      upper.position.set(0, -2.5, 0.5); upper.rotation.x = -0.22; upper.castShadow = true; shoulder.add(upper);
+      upper.position.set(0, -2.5, 0.5); upper.rotation.x = -0.22; upper.castShadow = false; shoulder.add(upper);
       const elbow = new THREE.Group(); elbow.position.set(0, -5.0, 1.2); shoulder.add(elbow);
       elbow.add(new THREE.Mesh(new THREE.SphereGeometry(1.48, 8, 8), matArmorPl));
       const fore = new THREE.Mesh(new THREE.CylinderGeometry(1.35, 1.15, 4.8, 9), matArmorPl);
-      fore.position.set(0, -2.2, 1.4); fore.rotation.x = -0.68; fore.castShadow = true; elbow.add(fore);
+      fore.position.set(0, -2.2, 1.4); fore.rotation.x = -0.68; fore.castShadow = false; elbow.add(fore);
       const hand = new THREE.Mesh(new THREE.SphereGeometry(1.25, 8, 6), matScales);
       hand.scale.set(1.1, 0.75, 1.2); hand.position.set(0, -4.1, 3.0); elbow.add(hand);
       for (let c = -1; c <= 1; c++) {
@@ -1283,11 +1283,11 @@ Object.assign(KK.CryptidManager.prototype, {
     const makeLeg = (sx) => {
       const hip = new THREE.Group(); hip.position.set(sx * 4.8, 1.4, 0.2);
       const haunch = new THREE.Mesh(new THREE.SphereGeometry(4.3, 12, 10), matScales);
-      haunch.scale.set(0.92, 1.32, 1.18); haunch.position.set(0, -3.4, 0.4); haunch.castShadow = true; hip.add(haunch);
+      haunch.scale.set(0.92, 1.32, 1.18); haunch.position.set(0, -3.4, 0.4); haunch.castShadow = false; hip.add(haunch);
       const knee = new THREE.Group(); knee.position.set(0, -8.2, 0.8); hip.add(knee);
       knee.add(new THREE.Mesh(new THREE.SphereGeometry(2.9, 10, 8), matArmorPl));
       const calf = new THREE.Mesh(new THREE.CylinderGeometry(2.95, 3.45, 7.6, 11), matArmorPl);
-      calf.position.set(0, -3.6, -0.3); calf.castShadow = true; knee.add(calf);
+      calf.position.set(0, -3.6, -0.3); calf.castShadow = false; knee.add(calf);
       const ankle = new THREE.Group(); ankle.position.set(0, -7.2, 0.2); knee.add(ankle);
       const foot = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.0, 1.8, 10), matScales);
       foot.scale.set(1.05, 1.0, 1.35); foot.position.set(0, 0.1, 1.2); ankle.add(foot);

@@ -503,13 +503,13 @@ KK.OceanCryptidManager = class OceanCryptidManager {
 
     // Torso & Head Core (16m forward half)
     const torso = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.6, 12.5, 12), matBack);
-    torso.rotation.x = Math.PI / 2; torso.scale.set(0.95, 1.0, 1.05); torso.castShadow = true; grp.add(torso);
+    torso.rotation.x = Math.PI / 2; torso.scale.set(0.95, 1.0, 1.05); torso.castShadow = false; grp.add(torso);
     const belly = new THREE.Mesh(new THREE.CylinderGeometry(2.3, 3.2, 11.8, 10), matBelly);
     belly.rotation.x = Math.PI / 2; belly.position.y = -0.85; grp.add(belly);
 
     const snout = new THREE.Mesh(new THREE.ConeGeometry(2.75, 8.2, 10), matBack);
     snout.rotation.x = Math.PI / 2; snout.scale.set(0.95, 1.0, 0.78);
-    snout.position.set(0, 0.55, 10.0); snout.castShadow = true; grp.add(snout);
+    snout.position.set(0, 0.55, 10.0); snout.castShadow = false; grp.add(snout);
 
     for (const sx of [-1, 1]) {
       const eye = new THREE.Mesh(new THREE.SphereGeometry(0.48, 8, 8), matEye);
@@ -541,7 +541,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     // TOWERING 4.6-METER SCARRED DORSAL FIN
     const dorsal = new THREE.Mesh(new THREE.ConeGeometry(2.6, 5.4, 4), matBack);
     dorsal.scale.set(0.24, 1.0, 1.35);
-    dorsal.position.set(0, 4.4, 0.8); dorsal.rotation.x = -0.34; dorsal.castShadow = true; grp.add(dorsal);
+    dorsal.position.set(0, 4.4, 0.8); dorsal.rotation.x = -0.34; dorsal.castShadow = false; grp.add(dorsal);
 
     for (const sx of [-1, 1]) {
       const pec = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.35, 3.4), matBack);
@@ -602,9 +602,9 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     grp.add(headGrp);
 
     const mantle = new THREE.Mesh(new THREE.SphereGeometry(14.5, 16, 12), matChitin);
-    mantle.scale.set(1.0, 1.55, 1.05); mantle.position.y = 14.0; mantle.castShadow = true; headGrp.add(mantle);
+    mantle.scale.set(1.0, 1.55, 1.05); mantle.position.y = 14.0; mantle.castShadow = false; headGrp.add(mantle);
     const crown = new THREE.Mesh(new THREE.ConeGeometry(13.8, 16.0, 10), matFlesh);
-    crown.position.y = 32.5; crown.castShadow = true; headGrp.add(crown);
+    crown.position.y = 32.5; crown.castShadow = false; headGrp.add(crown);
 
     for (let r = 0; r < 6; r++) {
       const a = (r / 6) * Math.PI * 2;
@@ -641,7 +641,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
         const piv = new THREE.Group();
         piv.position.y = s === 0 ? 0 : lens[s - 1];
         const mesh = new THREE.Mesh(new THREE.CylinderGeometry(radii[s] * 0.80, radii[s], lens[s], 9), s % 2 === 0 ? matFlesh : matChitin);
-        mesh.position.y = lens[s] * 0.5; mesh.castShadow = true; piv.add(mesh);
+        mesh.position.y = lens[s] * 0.5; mesh.castShadow = false; piv.add(mesh);
         for (let k = 0; k < 3; k++) {
           const suck = new THREE.Mesh(new THREE.SphereGeometry(radii[s] * 0.28, 6, 5), matSucker);
           suck.position.set(0, 1.8 + k * 2.5, radii[s] * 0.82); piv.add(suck);

@@ -1472,8 +1472,14 @@ KK.BoatManager = class BoatManager {
       this.world.toLocal(b.gx, b.gy, b.gz, b.mesh.position);
       b.mesh.rotation.set(b.pitch, b.yaw, b.roll, "YXZ");
 
-      if (b.navLightsGroup) b.navLightsGroup.visible = !!b.navLightsOn;
-      if (b.spotCone) b.spotCone.visible = !!b.spotLightOn;
+      // v32.0.7 FPS Overhaul: Distance-cull unoccupied parked boats far from camera
+      const bDistSq = b.mesh.position.x * b.mesh.position.x + b.mesh.position.z * b.mesh.position.z;
+      const bMaxDist = (this.world && this.world._isAirborne) ? 4000 : 2000;
+      const bVis = isPiloted || b.cruiseOn || bDistSq <= (bMaxDist * bMaxDist);
+      if (b.mesh.visible !== bVis) b.mesh.visible = bVis;
+
+      if (b.navLightsGroup) b.navLightsGroup.visible = bVis && !!b.navLightsOn;
+      if (b.spotCone) b.spotCone.visible = bVis && !!b.spotLightOn;
       if (isPiloted && b.spotLightOn && b.spotMountLocal) {
         spotUsed = true;
         const sm = b.spotMountLocal;

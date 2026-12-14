@@ -1214,6 +1214,17 @@ Object.assign(KK.PlaneManager.prototype, {
           }
         }
       }
+      // v32.0.7 FPS Overhaul: Distance-cull unoccupied parked planes far from camera
+      if (p.mesh) {
+        if (isActive || !p.onGround || (p.speedMs || 0) > 1.0) {
+          if (!p.mesh.visible) p.mesh.visible = true;
+        } else {
+          const pDistSq = p.mesh.position.x * p.mesh.position.x + p.mesh.position.z * p.mesh.position.z;
+          const pMaxDist = (this.world && this.world._isAirborne) ? 4200 : 2200;
+          const pVis = pDistSq <= (pMaxDist * pMaxDist);
+          if (p.mesh.visible !== pVis) p.mesh.visible = pVis;
+        }
+      }
     }
 
     if (!wakeVisible && this.waterWake && this.waterWake.grp.visible) this.waterWake.grp.visible = false;
