@@ -551,7 +551,7 @@ window.KK = window.KK || {};
         if (m.flashTimer > 0) m.flashTimer = Math.max(0, m.flashTimer - dt);
 
         const dP = Math.hypot(m.gx - playerGx, m.gz - playerGz);
-        m.root.visible = dP < 9500;
+        m.root.visible = dP < 2400;
         if (dP < 550) maxActiveProx = Math.max(maxActiveProx, Math.pow(1.0 - dP / 550, 1.25));
 
         let isMoving = false;

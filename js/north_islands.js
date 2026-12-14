@@ -112,9 +112,13 @@ KK.NorthIslandsManager = class NorthIslandsManager {
     }
   }
 
-  _registerSite(id, x, z, grp, cullDist = 2400) {
+  _registerSite(id, x, z, grp, cullDist = 2000) {
+    if (grp) {
+      grp.traverse((o) => { if (o.isMesh) o.castShadow = false; });
+      if (KK.mergeStaticGroup) KK.mergeStaticGroup(grp, null, { castShadow: false, receiveShadow: true });
+    }
     this.rootGroup.add(grp);
-    this.sites.push({ id, x, z, grp, cullDist: Math.max(2400, cullDist) });
+    this.sites.push({ id, x, z, grp, cullDist: Math.max(1600, Math.min(2400, cullDist)) });
   }
 
   // ==========================================================================

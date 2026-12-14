@@ -2457,6 +2457,17 @@ KK.World = class World {
         cullDistSq: cullDist * cullDist
       });
     }
+    // Phase A/C FPS Overhaul: merge static non-animated terminals/hangars inside Zolotoy Airport (310 -> ~40 meshes!)
+    if (this.zolotoyAirportGroup && this._mergeStaticGroupByMaterial) {
+      const airSkip = new Set();
+      if (this.zolotoyAirportDynamic) for (const d of this.zolotoyAirportDynamic) if (d) airSkip.add(d);
+      if (this.zolotoyAirportStreamGroups) for (const sg of this.zolotoyAirportStreamGroups) if (sg && sg.group) airSkip.add(sg.group);
+      this.zolotoyAirportGroup.traverse((o) => {
+        if (o.isMesh && !airSkip.has(o)) o.castShadow = false;
+      });
+      this.zolotoyAirportGroup.updateMatrixWorld(true);
+      this._mergeStaticGroupByMaterial(this.zolotoyAirportGroup, airSkip, { castShadow: false, receiveShadow: true });
+    }
   }
 
   _mergeStaticGroupByMaterial(rootGrp, skipSet, opts = null) {

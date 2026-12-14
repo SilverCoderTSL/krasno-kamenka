@@ -865,7 +865,14 @@ Object.assign(KK.Game.prototype, {
 
     // 4th arg isStaticProp = true skips heavy PointLight/SpotLight & hidden EngineBay meshes (80% faster!)
     const rig = KK.VehicleBuilder.buildVehicle(vid, fakeState, false, true);
+    if (rig.cockpitGrp) rig.cockpitGrp.visible = false;
     rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    if (KK.mergeStaticGroup && rig.armorChassis) {
+      const pSkip = new Set();
+      if (rig.cockpitGrp) pSkip.add(rig.cockpitGrp);
+      if (rig.armorTurretPivot) pSkip.add(rig.armorTurretPivot);
+      KK.mergeStaticGroup(rig.armorChassis, pSkip, { castShadow: false, receiveShadow: false });
+    }
 
     const parentTarget = rig.chassis || rig.root;
     if (!this._militsiyaSharedMats) {

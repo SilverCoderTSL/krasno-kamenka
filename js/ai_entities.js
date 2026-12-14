@@ -1284,8 +1284,13 @@ KK.EntityManager = class EntityManager {
     const npcAudioList = this._npcAudioList || (this._npcAudioList = []);
     npcAudioList.length = 0;
 
+    const maxNpcActive = KK.LOW_END_LOD ? 4 : this.npcTraffic.length;
     for (let i = 0; i < this.npcTraffic.length; i++) {
       const c = this.npcTraffic[i];
+      if (i >= maxNpcActive) {
+        if (c.active || c.rig.root.visible) { c.active = false; c.rig.root.visible = false; }
+        continue;
+      }
       if (c.savannaOnly && !inSavanna) {
         this._clearNpcCarDriver(c);
         c.active = false; c.rig.root.visible = false; continue;
