@@ -426,6 +426,9 @@ KK.CaptainSlowBar = class CaptainSlowBar {
     this._addCollider(this.cfg.pubX, this.cfg.pubZ + 7.1, 2.0, 1.1, 3.8, "pub_porch");
 
     this.world.rootGroup.add(grp);
+    if (this.world.registerStaticCullGroup) {
+      this.world.registerStaticCullGroup(grp, this.cfg.x, this.cfg.z, 1400);
+    }
     this.pubGroup = grp;
   }
 

@@ -654,6 +654,9 @@ KK.ButtonsMesa = class ButtonsMesa {
 
     this.world.rootGroup.add(grp);
     this.mesaGroup = grp;
+    if (this.world.registerStaticCullGroup) {
+      this.world.registerStaticCullGroup(grp, this.cfg.x, this.cfg.z, 1600);
+    }
     if (!this.world.staticColliders) this.world.staticColliders = [];
     for (const wc of this.wallColliders) this.world.staticColliders.push(wc);
     this.wreckWorldX = this.cfg.x + 22;

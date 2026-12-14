@@ -861,9 +861,10 @@ Object.assign(KK.Game.prototype, {
 
     let muzzleG;
     if (this.vehicleRig && this.vehicleRig.shilkaMuzzleTips && this.vehicleRig.shilkaMuzzleTips[this.shilkaActiveBarrel]) {
-      this.vehicleRig.root.updateMatrixWorld(true);
+      const mTip = this.vehicleRig.shilkaMuzzleTips[this.shilkaActiveBarrel];
+      mTip.updateWorldMatrix(true, false);
       const tipW = new THREE.Vector3();
-      this.vehicleRig.shilkaMuzzleTips[this.shilkaActiveBarrel].getWorldPosition(tipW);
+      mTip.getWorldPosition(tipW);
       muzzleG = new THREE.Vector3(tipW.x + this.world.originX, tipW.y, tipW.z + this.world.originZ);
     } else {
       const bOff = [[-0.34, 0.12], [0.34, 0.12], [-0.34, -0.12], [0.34, -0.12]][this.shilkaActiveBarrel];
@@ -871,7 +872,7 @@ Object.assign(KK.Game.prototype, {
     }
     let aimDir;
     if (this.vehicleRig && this.vehicleRig.shilkaGunPitch) {
-      this.vehicleRig.root.updateMatrixWorld(true);
+      this.vehicleRig.shilkaGunPitch.updateWorldMatrix(true, false);
       const qShW = new THREE.Quaternion();
       this.vehicleRig.shilkaGunPitch.getWorldQuaternion(qShW);
       aimDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qShW).normalize();

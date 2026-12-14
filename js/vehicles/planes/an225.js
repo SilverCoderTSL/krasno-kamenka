@@ -1253,6 +1253,17 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     canopyGlassMat: matGlass,
     canopyBaseOpacity: matGlass.opacity
   };
+  if (KK.mergeStaticGroup && exteriorGroup) {
+    const _skip = new Set();
+    const _addAll = (a) => { if (a) for (const x of a) if (x) _skip.add(x); };
+    _addAll(props); _addAll(afterburners); _addAll(ailerons); _addAll(elevators); _addAll(rudders); _addAll(airbrakes);
+    _addAll(wingMeshesL); _addAll(wingMeshesR); _addAll(wingOutMeshesL); _addAll(wingOutMeshesR); _addAll(tailMeshes);
+    if (gearGroup) _skip.add(gearGroup);
+    if (navLightsGroup) _skip.add(navLightsGroup);
+    if (cargoRampPivot) _skip.add(cargoRampPivot);
+    if (noseVisorPivot) _skip.add(noseVisorPivot);
+    KK.mergeStaticGroup(exteriorGroup, _skip, { castShadow: true, receiveShadow: true });
+  }
   return root;
 };
 
@@ -2615,6 +2626,18 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     canopyGlassMat: matGlass,
     canopyBaseOpacity: matGlass.opacity
   };
+  if (KK.mergeStaticGroup && exteriorGroup) {
+    const _skip = new Set();
+    const _addAll = (a) => { if (a) for (const x of a) if (x) _skip.add(x); };
+    _addAll(props); _addAll(afterburners); _addAll(ailerons); _addAll(elevators); _addAll(rudders); _addAll(airbrakes);
+    _addAll(wingMeshesL); _addAll(wingMeshesR); _addAll(wingOutMeshesL); _addAll(wingOutMeshesR); _addAll(tailMeshes);
+    if (gearGroup) _skip.add(gearGroup);
+    if (navLightsGroup) _skip.add(navLightsGroup);
+    if (cargoRampPivot) _skip.add(cargoRampPivot);
+    if (noseVisorPivot) _skip.add(noseVisorPivot);
+    if (gunTurrets) for (const t of gunTurrets) { if (t.yawPivot) _skip.add(t.yawPivot); if (t.pitchPivot) _skip.add(t.pitchPivot); }
+    KK.mergeStaticGroup(exteriorGroup, _skip, { castShadow: true, receiveShadow: true });
+  }
   return root;
 };
 

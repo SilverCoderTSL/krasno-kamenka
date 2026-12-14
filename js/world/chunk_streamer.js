@@ -361,6 +361,16 @@ Object.assign(KK.World.prototype, {
 
     this._updateWorldCullGroups(playerGx, playerGz, force, airborne);
     this.updateAviationMacroTerrain(playerGx, playerGz, airborne);
+    if (this._lastClutterAirborne !== !!airborne) {
+      this._lastClutterAirborne = !!airborne;
+      for (const ch of this.chunks.values()) {
+        if (!ch || !ch.group) continue;
+        const chld = ch.group.children;
+        for (let ci = 0; ci < chld.length; ci++) {
+          if (chld[ci].userData && chld[ci].userData._isClutter) chld[ci].visible = !airborne;
+        }
+      }
+    }
 
     let listDirty = false;
     if (force || pcx !== this._lastCcx || pcz !== this._lastCcz) {
@@ -376,9 +386,10 @@ Object.assign(KK.World.prototype, {
           needed.add((rawCx + ax) + "," + (rawCz + az));
         }
       }
-      // If the chunk directly under the player is missing, build it immediately so terrain is never invisible!
+      // If the chunk directly under the player is missing on the ground, build it immediately;
+      // when airborne, macro terrain covers the view so let the 2.5ms incremental queue stream smoothly without frame spikes!
       const underKey = rawCx + "," + rawCz;
-      if (!this.chunks.has(underKey)) {
+      if (!airborne && !this.chunks.has(underKey)) {
         this._storeChunk(rawCx, rawCz, underKey, this._createChunk(rawCx, rawCz));
         listDirty = true;
       }
@@ -1622,6 +1633,7 @@ Object.assign(KK.World.prototype, {
       for (let i = 0; i < rockMatrices.length; i++) rInst.setMatrixAt(i, rockMatrices[i]);
       rInst.instanceMatrix.needsUpdate = true;
       rInst.frustumCulled = false;
+      rInst.userData._isClutter = true;
       group.add(rInst);
     }
 

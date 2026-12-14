@@ -2459,7 +2459,7 @@ KK.World = class World {
     }
   }
 
-  _mergeStaticGroupByMaterial(rootGrp, skipSet) {
+  _mergeStaticGroupByMaterial(rootGrp, skipSet, opts = null) {
     if (!rootGrp || typeof THREE === "undefined") return;
     const invRoot = new THREE.Matrix4().copy(rootGrp.matrixWorld).invert();
     const relMat = new THREE.Matrix4();
@@ -2558,12 +2558,35 @@ KK.World = class World {
       mergedGeo.computeBoundingSphere();
 
       const mergedMesh = new THREE.Mesh(mergedGeo, bk.mat);
-      mergedMesh.castShadow = false;
-      mergedMesh.receiveShadow = false;
+      mergedMesh.castShadow = !!(opts && opts.castShadow);
+      mergedMesh.receiveShadow = !!(opts && opts.receiveShadow);
       mergedMesh.matrixAutoUpdate = false;
       mergedMesh.updateMatrix();
       rootGrp.add(mergedMesh);
     }
+  }
+
+  // Phase A/B FPS Overhaul: register any post-init POI (Farm, Bar, Mesa, Fortress) for static merging + distance culling!
+  registerStaticCullGroup(grp, gx, gz, cullDist = 1600, skipSet = null) {
+    if (!grp) return;
+    grp.traverse((o) => {
+      if (o.isMesh && (!skipSet || !skipSet.has(o))) {
+        o.castShadow = false;
+        if (!o.userData || !o.userData.dynamic) {
+          o.updateMatrix();
+          o.matrixAutoUpdate = false;
+        }
+      }
+    });
+    grp.updateMatrixWorld(true);
+    this._mergeStaticGroupByMaterial(grp, skipSet, { castShadow: false, receiveShadow: true });
+    if (!this._worldCullGroups) this._worldCullGroups = [];
+    this._worldCullGroups.push({
+      obj: grp,
+      gx,
+      gz,
+      cullDistSq: cullDist * cullDist
+    });
   }
 
   _updateWorldCullGroups(playerGx, playerGz, force = false, airborne = false) {
@@ -2740,4 +2763,11 @@ KK.World = class World {
     // Stage 2: High-Resolution Procedural Road Variant & Sidewalk Materials (512x512 CanvasTextures, shared zero-leak!)
     this._initRoadRibbonMaterials();
   }
+};
+
+// Phase A FPS Overhaul: reusable static mesh merger for aircraft, vehicles, and POIs
+KK.mergeStaticGroup = function(rootGrp, skipSet, opts) {
+  if (!rootGrp || !KK.World || !KK.World.prototype._mergeStaticGroupByMaterial) return;
+  rootGrp.updateMatrixWorld(true);
+  KK.World.prototype._mergeStaticGroupByMaterial.call(null, rootGrp, skipSet, opts);
 };
