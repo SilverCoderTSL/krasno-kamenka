@@ -610,6 +610,7 @@ Object.assign(KK.World.prototype, {
         const matLavaHot = new THREE.MeshBasicMaterial({ color: 0xffae00 });
         const matBasalt = new THREE.MeshStandardMaterial({ color: 0x262226, roughness: 0.94 });
         const matAsh = new THREE.MeshStandardMaterial({ color: 0x1a171c, roughness: 0.98 });
+        const gy = grp.position.y;
         const calX = lm.x - 85, calZ = lm.z + 12;
         const calFloorY = this.getBaseHeight(calX, calZ) - gy;
         // Molten magma lake sitting directly inside the real sculpted terrain caldera bowl!
