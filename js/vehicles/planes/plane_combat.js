@@ -667,20 +667,58 @@ Object.assign(KK.PlaneManager.prototype, {
       if (this._radarOffEl) this._radarOffEl.classList.add("hidden");
     }
 
-    let incomingThreat = false;
+    let nearestIncoming = null, nearestIncDist = Infinity;
     if (ap) {
       for (let i = 0; i < this.activeMissiles.length; i++) {
         const m = this.activeMissiles[i];
-        if (!m.fromLocal && m.targetId === "__LOCAL_PLANE__") { incomingThreat = true; break; }
+        if (!m.fromLocal && m.targetId === "__LOCAL_PLANE__") {
+          const dm = Math.hypot(m.gx - ap.gx, m.gy - ap.gy, m.gz - ap.gz);
+          if (dm < nearestIncDist) { nearestIncDist = dm; nearestIncoming = m; }
+        }
+      }
+    }
+    const incomingThreat = !!nearestIncoming;
+    if (!this._rwrTriEl && this._radarOverlayEl) {
+      const tri = document.createElement("div");
+      tri.id = "rwr-missile-tri";
+      tri.className = "hidden";
+      tri.style.cssText = "position:fixed;left:0;top:0;width:22px;height:22px;margin:-11px 0 0 -11px;pointer-events:none;z-index:26;";
+      tri.innerHTML = `<svg viewBox="0 0 24 24" width="22" height="22" fill="none" stroke="#ff2a48" stroke-width="2.2"><polygon points="12,3 22,20 2,20"/></svg>`;
+      this._radarOverlayEl.appendChild(tri);
+      this._rwrTriEl = tri;
+    }
+    if (this._rwrTriEl) {
+      if (incomingThreat) {
+        this._tmpV1.set(nearestIncoming.gx - this.world.originX, nearestIncoming.gy, nearestIncoming.gz - this.world.originZ);
+        this._tmpV1.project(camera);
+        const inFrontM = (this._tmpV1.z >= -1 && this._tmpV1.z <= 1);
+        const onScreenM = inFrontM && Math.abs(this._tmpV1.x) <= 0.96 && Math.abs(this._tmpV1.y) <= 0.94;
+        if (onScreenM) {
+          const mx = (this._tmpV1.x * 0.5 + 0.5) * W;
+          const my = (-this._tmpV1.y * 0.5 + 0.5) * H;
+          this._rwrTriEl.style.transform = `translate3d(${mx.toFixed(1)}px, ${my.toFixed(1)}px, 0)`;
+        } else {
+          // Subtle edge-of-screen chevron pointing toward off-axis incoming missile (#69)
+          let nxM = this._tmpV1.x, nyM = -this._tmpV1.y;
+          if (!inFrontM) { nxM = -nxM; nyM = -nyM; }
+          const angM = Math.atan2(nyM, nxM);
+          const rxM = W * 0.5 + Math.cos(angM) * (W * 0.45);
+          const ryM = H * 0.5 + Math.sin(angM) * (H * 0.43);
+          this._rwrTriEl.style.transform = `translate3d(${rxM.toFixed(1)}px, ${ryM.toFixed(1)}px, 0) rotate(${(angM * 180 / Math.PI + 90).toFixed(1)}deg)`;
+        }
+        this._rwrTriEl.classList.remove("hidden");
+      } else {
+        this._rwrTriEl.classList.add("hidden");
       }
     }
     if (this._radarWarnEl) {
       this._radarWarnEl.classList.toggle("hidden", !incomingThreat);
       if (incomingThreat) {
+        const urgency = Math.max(0, Math.min(1, 1.0 - nearestIncDist / 1600));
         if (this._rwrBeepCd > 0) this._rwrBeepCd -= dt;
-        if (this._rwrBeepCd <= 0 && game.audio && game.audio.playRwrWarning) {
-          game.audio.playRwrWarning();
-          this._rwrBeepCd = 0.55;
+        if (this._rwrBeepCd <= 0) {
+          this._rwrBeepCd = Math.max(0.14, 0.56 - urgency * 0.40);
+          if (game && game.audio && game.audio.playRwrWarning) game.audio.playRwrWarning(urgency);
         }
       }
     }
@@ -1408,17 +1446,19 @@ Object.assign(KK.PlaneManager.prototype, {
     this.world.toLocal(x, y, z, grp.position);
     this.scene.add(grp);
 
+    const initSpdMag = Math.hypot(vx, vy, vz);
+    const maxSpd = Math.max(isAam ? 540 : 420, initSpdMag + (isAam ? 360 : 220));
     this.activeMissiles.push({
       mesh: grp, kind,
       gx: x, gy: y, gz: z,
       ox: x, oy: y, oz: z,
       vx, vy, vz,
-      maxSpd: isAam ? 475 : 375,
-      turnRate: isAam ? 5.0 : 3.4,
+      maxSpd,
+      turnRate: isAam ? 5.2 : 3.6,
       targetId: targetObj ? targetObj.id : null,
       targetRef: targetObj || null,
       fromLocal,
-      life: isAam ? 11.5 : 13.0,
+      life: isAam ? 12.5 : 14.0,
       smokeCd: 0,
       spoofedByFlare: false
     });
@@ -1438,7 +1478,7 @@ Object.assign(KK.PlaneManager.prototype, {
         if (m.targetRef.source === "patrol_jet" && ref && !ref.dead) {
           tx = ref.gx; ty = ref.gy; tz = ref.gz; tgtValid = true;
         } else if (m.targetRef.source === "local_plane" && this.activePlane) {
-          tx = this.activePlane.gx; ty = this.activePlane.gy; tz = this.activePlane.gz; tgtValid = true;
+          const _engBack = -(this.activePlane.spec ? (this.activePlane.spec.length || 14) * 0.34 : 4.5); this._tmpFwd.set(0, 0, 1).applyQuaternion(this.activePlane.quat); tx = this.activePlane.gx + this._tmpFwd.x * _engBack; ty = this.activePlane.gy + this._tmpFwd.y * _engBack; tz = this.activePlane.gz + this._tmpFwd.z * _engBack; tgtValid = true;
         } else if (m.targetRef.source === "remote_plane" && ref && ref.plane) {
           tx = ref.plane.x; ty = ref.plane.y; tz = ref.plane.z; tgtValid = true;
         } else if (m.targetRef.source === "remote_veh" && ref && !ref.onFoot) {
@@ -1582,7 +1622,7 @@ Object.assign(KK.PlaneManager.prototype, {
             game._applyIncomingOrdnanceDamage(m.gx, hitY, m.gz, "rocket122", 155, true, m.ox, m.oy, m.oz, null);
           }
         } else if (!m.fromLocal && game && directTarget && directTarget.source === "local_plane" && this.activePlane) {
-          this.damageLocalPlane(m._fortressSam ? 32 : 54, m._fortressSam ? "BASTION-140 SAM MISSILE" : "INCOMING AAM", game);
+          const _engKey = (this.activePlane.modules && (this.activePlane.modules.engineL ? (Math.random() < 0.5 ? "engineL" : "engineR") : (this.activePlane.modules.engine1 ? "engine1" : "engine"))) || null; this.damageLocalPlane(m._fortressSam ? 32 : 54, m._fortressSam ? "BASTION-140 SAM MISSILE" : "INCOMING AAM", game, _engKey);
         }
         this.scene.remove(m.mesh);
         this.activeMissiles.splice(i, 1);

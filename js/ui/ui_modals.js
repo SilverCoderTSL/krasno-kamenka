@@ -917,49 +917,70 @@ Object.assign(KK.UIManager.prototype, {
         title="Aerobatic Smoke: ${c.name}" onclick="window.__GAME__.setPlaneSmokeColor('${c.id}')"></button>`).join("");
 
     const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
-    const cards = (KK.PLANE_ORDER || []).map((pid) => {
+    const companyMeta = {
+      antonov_kb: { name: "Krasno-Antonov Heavy Bureau", sub: "Strategic Airlifters & Utility", color: "#38bdf8" },
+      mil_kamov:  { name: "Oblast Rotorcraft Works", sub: "Transport, Gunship & Police Helicopters", color: "#10b981" },
+      sukhoi_okb: { name: "Sokol & Sukhoi Tactical Design", sub: "Strike, Interceptors & Light Jets", color: "#f59e0b" },
+      directive:  { name: "Silver Directive Skunkworks", sub: "Classified & Experimental Prototypes", color: "#ef4444" }
+    };
+    const planeCompany = (pid, sp) => {
+      if (sp.company && companyMeta[sp.company]) return sp.company;
+      if (pid === "an2" || pid === "il76" || pid === "an225" || pid === "an225_mil" || pid === "pelikan") return "antonov_kb";
+      if (sp.isHelicopter) return pid === "ka52_dev" ? "directive" : "mil_kamov";
+      if (pid === "falke140" || pid === "f205e" || sp.devOnly) return "directive";
+      return "sukhoi_okb";
+    };
+    const groups = { antonov_kb: [], mil_kamov: [], sukhoi_okb: [], directive: [] };
+    for (const pid of (KK.PLANE_ORDER || [])) {
       const sp = KK.PLANES[pid];
-      if (!sp) return "";
-      if (sp.devOnly && !isDev) return "";
-      const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
-      const effPrice = sp.devOnly ? 0 : Math.round(sp.price * discMult);
-      const spawned = g.planes && g.planes.spawnedPlanes.find((p) => p.id === pid);
-      return `
-        <div class="plane-card ${sp.military ? "military" : ""} ${owned ? "owned" : ""}">
-          <div>
-            <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-              <div>
-                <b style="color:${sp.military ? "#ff8fa3" : "#80faff"};font-size:14px;">✈ ${sp.name}</b>
-                <div class="small muted">${sp.role}</div>
-              </div>
-              <span class="badge" style="border-color:${sp.military ? "#ff5c77" : "#00e5ff"};color:${sp.military ? "#ff8fa3" : "#80faff"};">${sp.military ? "MILITARY" : "CIVILIAN"}</span>
-            </div>
-            <p class="small muted" style="margin:6px 0;">${sp.desc}</p>
-            <div class="stat-row"><span>Max: <b>${sp.maxKmh} km/h</b></span><span>Seats: <b style="color:#2de08b;">${sp.passengerSeats ? `${sp.passengerSeats + 1} (${sp.passengerSeats} Pax)` : "1 Pilot"}</b></span><span>Fuel: <b>${sp.fuelCapacity || 2000}L</b></span></div>
-            <div class="stat-row"><span>Features: <b style="color:#ffd166;">${sp.slingTransport ? `🪝 Underslung Cargo Hoist [V] (Max ${((sp.slingMaxKg || 35000) / 1000).toFixed(0)}t)` : (sp.cargoTransport ? (sp.rampType === "nose" ? "🚛 Nose Visor [U] • Airlifts Cars/Tanks [V]" : "🚛 Rear Ramp [U] • Airlifts Cars/Tanks [V]") : (sp.vtol ? "VTOL [V]" : (sp.amphibious ? "Amphibious Floats" : (sp.retractableGear ? "Retractable Gear [G]" : "Fixed STOL Gear"))))}</b></span></div>
-            ${sp.military ? `<div class="small" style="color:#ffbe0b;margin-top:3px;">⚔ ${sp.cannonName} (${sp.ammoCannon}) • ${sp.ordnanceName} (${sp.ammoOrdnance}) • Flares [B] (${sp.flaresMax})</div>` : ""}
-          </div>
-          <div class="card-actions" style="margin-top:9px;display:flex;gap:6px;flex-wrap:wrap;">
-            ${owned
-              ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">🛫 SUMMON &amp; FLY</button>
-                 ${sp.cargoTransport ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnPlane('${pid}')">${sp.slingTransport ? "🪝 SLING CAR/TANK &amp; FLY" : "🚛 LOAD CAR/TANK &amp; FLY"}</button>` : ""}
-                 <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT ON RUNWAY</button>
-                 ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">🔧 REARM</button>` : ""}`
-              : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">UNLOCK AIRCRAFT ($${effPrice.toLocaleString()})</button>`}
-          </div>
-        </div>`;
+      if (!sp || (sp.devOnly && !isDev)) continue;
+      const cid = planeCompany(pid, sp);
+      if (!groups[cid]) groups[cid] = [];
+      groups[cid].push({ pid, sp });
+    }
+
+    const groupedHtml = Object.keys(groups).map((cid) => {
+      const list = groups[cid];
+      if (!list || list.length === 0) return "";
+      const meta = companyMeta[cid] || { name: cid, sub: "", color: "#38bdf8" };
+      const cardsHtml = list.map(({ pid, sp }) => {
+        const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
+        const effPrice = sp.devOnly ? 0 : Math.round(sp.price * discMult);
+        const spawned = g.planes && g.planes.spawnedPlanes.find((p) => p.id === pid);
+        const featTxt = sp.slingTransport ? `🪝 Sling Hoist [V] (${((sp.slingMaxKg || 35000) / 1000).toFixed(0)}t)` : (sp.cargoTransport ? (sp.rampType === "nose" ? "🚛 Nose Visor [U] • Airlift [V]" : "🚛 Rear Ramp [U] • Airlift [V]") : (sp.vtol ? "VTOL [V]" : (sp.amphibious ? "Amphibious" : (sp.retractableGear ? "Retract Gear [G]" : "Fixed STOL"))));
+        const actionsHtml = owned
+          ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">🛫 FLY</button>
+             ${sp.cargoTransport ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnPlane('${pid}')">${sp.slingTransport ? "🪝 SLING RIG" : "🚛 LOAD RIG"}</button>` : ""}
+             <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT</button>
+             ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">🔧 REARM</button>` : ""}`
+          : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">UNLOCK ($${effPrice.toLocaleString()})</button>`;
+        return KK.UICatalogTemplate.renderCatalogCard({
+          title: `✈ ${sp.name}`,
+          subtitle: sp.role,
+          desc: sp.desc + (sp.military ? `<div style="color:#ffbe0b;margin-top:4px;">⚔ ${sp.cannonName || "Cannon"} • ${sp.ordnanceName || "Ordnance"}</div>` : ""),
+          badge: sp.military ? "MILITARY" : (sp.isHelicopter ? "ROTORCRAFT" : "CIVILIAN"),
+          badgeStyle: sp.military ? "border-color:#ff5c77;color:#ff8fa3;" : "",
+          active: !!spawned,
+          stats: [
+            KK.UICatalogTemplate.renderStatBar("Max Speed", `${sp.maxKmh} km/h`, Math.min(100, (sp.maxKmh / 2400) * 100), "#38bdf8"),
+            KK.UICatalogTemplate.renderStatBar("Seats / Fuel", `${(sp.passengerSeats || 0) + 1} • ${sp.fuelCapacity || 2000}L`, Math.min(100, ((sp.fuelCapacity || 2000) / 12000) * 100), "#2de08b"),
+            `<div class="small" style="grid-column:1/-1;color:#ffd166;">${featTxt}</div>`
+          ],
+          actionsHtml
+        });
+      }).join("");
+      return KK.UICatalogTemplate.renderCompanyHeader(meta.name, list.length, meta.sub, meta.color) + `<div class="hangar-grid">${cardsHtml}</div>`;
     }).join("");
 
     el.innerHTML = `
-      <div class="info-box small" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div><b>✈ ${strip ? strip.name.toUpperCase() : "AIRFIELD HANGAR"}</b> — Cash: <b style="color:#2de08b;">$${Math.floor(g.money).toLocaleString()}</b> • <b>[W/S]</b> Thr • <b>[←/→]</b> Roll • <b>[↑/↓]</b> Pitch • <b>[A/D]</b> Rudder • <b>[Space]</b> Air/Wheel Brakes • <b>[X]</b> X-Ray • <b>[G]</b> Gear • <b>[B]</b> 5-Flares • <b>[L]</b> Lights</div>
+      <div class="admin-card" style="margin-bottom:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
+        <div><b>✈ ${strip ? strip.name.toUpperCase() : "AIRFIELD HANGAR"}</b> <span class="small muted">• Cash: <b style="color:#2de08b;">$${Math.floor(g.money).toLocaleString()}</b></span></div>
+        <div class="smoke-bar" style="margin:0;padding:0;background:none;border:none;">
+          <b class="small" style="color:#ffd166;">SMOKE [,]:</b>
+          ${smokeSwatches}
+        </div>
       </div>
-      <div class="smoke-bar">
-        <b style="color:#ffd166;">🌈 AEROBATIC SMOKE COLOR [,]:</b>
-        ${smokeSwatches}
-        <span class="small muted" style="margin-left:auto;">Active: <b style="color:#ffffff;">${((KK.SMOKE_COLORS || []).find((c) => c.id === curSmoke) || {}).name || "Cyan"}</b></span>
-      </div>
-      <div class="hangar-grid">${cards}</div>`;
+      ${groupedHtml}`;
   },
 
   renderHarbor() {

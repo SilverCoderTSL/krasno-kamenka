@@ -429,7 +429,7 @@ KK.PLANES = {
     desc: "Dev-Exclusive Directive K-52M Kaiman! True contra-rotating coaxial twin 3-blade rotors (zero tail rotor!), side-by-side armored glass cockpit, starboard 30mm 2A42 autocannon, 24× Vikhr-M ATGMs & 12× R-73 AAMs!"
   }
 };
-KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "an225", "mi8", "mi24", "uh60_zolotoy", "ka52_dev", "su25", "f15e", "su34", "falke140", "f205e"];
+KK.PLANE_ORDER = ["an2", "pelikan", "sokol700", "il76", "an225", "an225_mil", "mi8", "mi24", "uh60_zolotoy", "ka52_dev", "su25", "f15e", "su34", "falke140", "f205e"];
 
 // ============================================================================
 // v25.5 RANKS (50 TIERS ACROSS 5 ERAS WITH REAL PERKS & CASH BONUSES) & ACHIEVEMENTS

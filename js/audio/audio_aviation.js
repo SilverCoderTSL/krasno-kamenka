@@ -553,18 +553,22 @@ Object.assign(KK.AudioEngine.prototype, {
     src.start(t, this._aviNoiseOffset(0.74), 0.74);
   },
 
-  playRwrWarning() {
+  playRwrWarning(urgency = 0.5) {
     if (!this.started || this.muted) return;
     const t = this.ctx.currentTime;
     const dst = this.mechBus || this.compressor || this.master;
+    const u = Math.max(0, Math.min(1, urgency));
+    const baseHz = 1320 + u * 680;
+    const highHz = 1780 + u * 860;
+    const stepT = 0.085 - u * 0.032;
     for (let k = 0; k < 2; k++) {
       const osc = this.ctx.createOscillator(); osc.type = "square";
-      osc.frequency.setValueAtTime(k === 0 ? 1520 : 2040, t + k * 0.08);
+      osc.frequency.setValueAtTime(k === 0 ? baseHz : highHz, t + k * stepT);
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(0.075, t + k * 0.08);
-      g.gain.exponentialRampToValueAtTime(0.001, t + k * 0.08 + 0.07);
+      g.gain.setValueAtTime(0.068 + u * 0.038, t + k * stepT);
+      g.gain.exponentialRampToValueAtTime(0.001, t + k * stepT + 0.062);
       osc.connect(g); g.connect(dst);
-      osc.start(t + k * 0.08); osc.stop(t + k * 0.08 + 0.075);
+      osc.start(t + k * stepT); osc.stop(t + k * stepT + 0.066);
     }
   },
 

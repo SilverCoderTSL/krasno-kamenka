@@ -245,94 +245,11 @@ Object.assign(KK.Game.prototype, {
   },
 
   _updatePlaneControlsCard() {
+    // Removed [H] plane controls card (#26) — controls are already accessible via bottom HUD button
     const card = this._elPlaneCard || (this._elPlaneCard = document.getElementById("plane-controls-card"));
-    if (!card) return;
-    const ap = this.planes ? this.planes.activePlane : null;
-    const rp = (!ap && this.ridingPlanePeerId && this.planes && this.planes.remotePlanes.has(this.ridingPlanePeerId))
-      ? this.planes.remotePlanes.get(this.ridingPlanePeerId) : null;
-    if ((!ap && !rp) || this.ui.activeModal || this.photoMode) {
-      if (this._lastPlaneCardSig !== "hidden") {
-        this._lastPlaneCardSig = "hidden";
-        card.classList.add("hidden");
-      }
-      return;
-    }
-    const armed = !!(this._planeEjectConfirmUntil && performance.now() < this._planeEjectConfirmUntil);
-    const col = !!this._planeCardCollapsed;
-    const sig = ap
-      ? `P|${ap.id}|${ap.spec.military ? 1 : 0}|${ap.spec.vtol ? 1 : 0}|${ap.loadedLocalVehicle ? 1 : 0}|${this.planeControlMode === 2 ? 2 : 1}|${col ? 1 : 0}|${armed ? 1 : 0}`
-      : `R|${rp.id}|${rp.callsign}|${col ? 1 : 0}|${armed ? 1 : 0}`;
-    if (sig === this._lastPlaneCardSig) return;
-    this._lastPlaneCardSig = sig;
-    card.classList.remove("hidden");
-    card.classList.toggle("collapsed", col);
-    card.classList.toggle("eject-armed", armed);
-
-    if (ap) {
-      if (col) {
-        card.innerHTML = `<div class="pcc-hdr"><span class="pcc-title">✈ ${ap.spec.name}</span><span class="pcc-hint">[H] Controls • [F×2] Air Eject</span></div>${armed ? '<div class="pcc-eject-banner">⚠ PRESS [F] AGAIN TO EJECT!</div>' : ''}`;
-        return;
-      }
-      const combatSec = ap.spec.military ? `
-        <div class="pcc-sec">
-          <div class="pcc-sec-lbl">WEAPONS &amp; COUNTERMEASURES</div>
-          <div class="pcc-grid">
-            <div class="pcc-row"><span class="pcc-k">LMB</span> Fire Wpn</div>
-            <div class="pcc-row"><span class="pcc-k">1/2/3</span> Gun/AAM/AGM</div>
-            <div class="pcc-row"><span class="pcc-k">SHIFT</span> Radar Lock</div>
-            <div class="pcc-row"><span class="pcc-k">B</span> 10x Flares</div>
-          </div>
-        </div>` : "";
-      const vtolRow = ap.spec.slingTransport
-        ? `<div class="pcc-row"><span class="pcc-k">V</span> ${ap.loadedLocalVehicle ? "Drop Sling" : "Hook Sling (35t)"}</div>`
-        : (ap.spec.cargoTransport
-          ? `<div class="pcc-row"><span class="pcc-k">U/V</span> Ramp / ${ap.loadedLocalVehicle ? "Unload" : "Load"}</div>`
-          : (ap.spec.vtol ? `<div class="pcc-row"><span class="pcc-k">V</span> VTOL Hover</div>` : `<div class="pcc-row"><span class="pcc-k">2×RMB</span> Center Cam</div>`));
-      card.innerHTML = `
-        <div class="pcc-hdr"><span class="pcc-title">✈ ${ap.spec.name}</span><span class="pcc-hint">[H] Hide</span></div>
-        <div class="pcc-sec">
-          <div class="pcc-sec-lbl">FLIGHT CONTROLS</div>
-          <div class="pcc-grid">
-            <div class="pcc-row"><span class="pcc-k">W/S</span> Throttle</div>
-            <div class="pcc-row"><span class="pcc-k">↑/↓</span> Pitch</div>
-            <div class="pcc-row"><span class="pcc-k">←/→</span> Roll</div>
-            <div class="pcc-row"><span class="pcc-k">A/D</span> Rudder</div>
-            <div class="pcc-row"><span class="pcc-k">N</span> ${this.planeControlMode === 2 ? "Mouse-Aim ✓" : "Keyboard"}</div>
-            <div class="pcc-row"><span class="pcc-k">SPC</span> Airbrake</div>
-            <div class="pcc-row"><span class="pcc-k">C</span> Camera</div>
-          </div>
-        </div>
-        <div class="pcc-sec">
-          <div class="pcc-sec-lbl">AIRCRAFT SYSTEMS</div>
-          <div class="pcc-grid">
-            <div class="pcc-row"><span class="pcc-k">G</span> Gear</div>
-            <div class="pcc-row"><span class="pcc-k">L</span> Lights</div>
-            <div class="pcc-row"><span class="pcc-k">,</span> Smoke</div>
-            <div class="pcc-row"><span class="pcc-k">X</span> X-Ray</div>
-            ${vtolRow}
-            <div class="pcc-row"><span class="pcc-k warn">F×2</span> Air Eject</div>
-          </div>
-        </div>
-        ${combatSec}
-        ${armed ? '<div class="pcc-eject-banner">⚠ PRESS [F] AGAIN TO EJECT!</div>' : ""}`;
-    } else {
-      const spR = KK.PLANES && KK.PLANES[rp.id];
-      const pName = spR ? spR.name : "Aircraft";
-      if (col) {
-        card.innerHTML = `<div class="pcc-hdr"><span class="pcc-title">✈ PASSENGER (${rp.callsign})</span><span class="pcc-hint">[H] Controls</span></div>${armed ? '<div class="pcc-eject-banner">⚠ PRESS [F] AGAIN TO BAIL OUT!</div>' : ''}`;
-        return;
-      }
-      card.innerHTML = `
-        <div class="pcc-hdr"><span class="pcc-title">✈ ${pName} (${rp.callsign})</span><span class="pcc-hint">[H] Hide</span></div>
-        <div class="pcc-sec">
-          <div class="pcc-grid">
-            <div class="pcc-row"><span class="pcc-k">MOUSE</span> Orbit View</div>
-            <div class="pcc-row"><span class="pcc-k">C</span> Cabin / Chase</div>
-            <div class="pcc-row"><span class="pcc-k">F</span> Exit (Ground)</div>
-            <div class="pcc-row"><span class="pcc-k warn">F×2</span> Air Skydive</div>
-          </div>
-        </div>
-        ${armed ? '<div class="pcc-eject-banner">⚠ PRESS [F] AGAIN TO BAIL OUT!</div>' : ""}`;
+    if (card && !card.classList.contains("hidden")) {
+      card.classList.add("hidden");
+      this._lastPlaneCardSig = "hidden";
     }
   },
 
@@ -356,24 +273,24 @@ Object.assign(KK.Game.prototype, {
       const spdKmhNow = ap.speedKmh || (Math.hypot(ap.vx || 0, ap.vy || 0, ap.vz || 0) * 3.6);
       const spdBoost = Math.min(20, Math.max(0, (spdKmhNow - 240) / 42));
       const targetFov = (!isPassOnly && this.planeCamMode === 1 ? 72 : 62) + spdBoost;
-      if (Math.abs(this.camera.fov - targetFov) > 0.15) {
+      const activeModeP = isPassOnly ? (this.passengerPlaneCamMode || 0) : this.planeCamMode;
+      const wantNear = (activeModeP === 1) ? 0.08 : 0.5;
+      if (Math.abs(this.camera.fov - targetFov) > 0.15 || Math.abs(this.camera.near - wantNear) > 0.01) {
         this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 10);
+        this.camera.near = wantNear;
         this.camera.updateProjectionMatrix();
       }
-      const activeModeP = isPassOnly ? (this.passengerPlaneCamMode || 0) : this.planeCamMode;
       if (activeModeP === 1) {
-        // v21.2 Detailed Pilot Cockpit View w/ FIXED Natural Mouse Head-Look inside recessed canopy!
+        // Clip-free Pilot Cockpit View (#46): tighter head-look bounds + 0.08m near plane + forward eye clearance
         const eyeDef = (ap.mesh && ap.mesh.userData && ap.mesh.userData.cockpitEye) || null;
         const cX = eyeDef ? eyeDef.x : ((ap.id === "su34" || ap.id === "sokol700") ? 0.44 : 0);
-        const cY = eyeDef ? eyeDef.y : 1.48;
-        const cZ = eyeDef ? eyeDef.z : 4.25;
-        // Clamp head-look comfortably inside cockpit (up to ±135° shoulder-check & pitch down to see joystick/throttle/radar!)
-        this.camOrbitYaw = Math.max(-2.35, Math.min(2.35, this.camOrbitYaw));
-        this.camOrbitPitch = Math.max(-0.82, Math.min(0.95, this.camOrbitPitch));
+        const cY = (eyeDef ? eyeDef.y : 1.48) + 0.05;
+        const cZ = (eyeDef ? eyeDef.z : 4.25) + 0.14;
+        this.camOrbitYaw = Math.max(-1.65, Math.min(1.65, this.camOrbitYaw));
+        this.camOrbitPitch = Math.max(-0.52, Math.min(0.68, this.camOrbitPitch));
         const eyeOff = this._tmpLocalAim.set(cX, cY, cZ).applyQuaternion(qP);
         this.camera.position.set(px + eyeOff.x, py + eyeOff.y, pz + eyeOff.z);
         this.camera.up.copy(upP);
-        // Plane local +X is LEFT, -X is RIGHT, +Z is FORWARD: mouse left (camOrbitYaw > 0) -> +Math.sin -> looks LEFT!
         const lookLocal = this._tmpLookLocal.set(
           Math.sin(this.camOrbitYaw) * Math.cos(this.camOrbitPitch),
           -Math.sin(this.camOrbitPitch),

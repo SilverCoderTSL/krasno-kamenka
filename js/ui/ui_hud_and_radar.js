@@ -1028,7 +1028,7 @@ Object.assign(KK.UIManager.prototype, {
       wrap.classList.toggle("hidden", !show);
     }
     if (!show) return;
-    const wantBottom = isWarplane ? "238px" : "320px";
+    const wantBottom = isWarplane ? "292px" : "320px";
     if (this._hudLastVal["shilka-radar-wrap:b"] !== wantBottom) {
       this._hudLastVal["shilka-radar-wrap:b"] = wantBottom;
       wrap.style.bottom = wantBottom;

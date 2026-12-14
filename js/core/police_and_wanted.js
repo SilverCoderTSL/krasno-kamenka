@@ -325,19 +325,30 @@ Object.assign(KK.Game.prototype, {
   _respawnAtNearestGarage() {
     const liveP = this._getLiveListenerPos();
     let bestTown = KK.TOWNS[0], bestD = Infinity;
-    for (const tw of KK.TOWNS) {
-      const gxT = tw.garageX !== undefined ? tw.garageX : tw.x;
-      const gzT = tw.garageZ !== undefined ? tw.garageZ : tw.z;
-      const d = Math.hypot(gxT - liveP.x, gzT - liveP.z);
-      if (d < bestD) { bestD = d; bestTown = tw; }
-    }
-    if (this.world && Array.isArray(this.world.gpGarages)) {
-      for (const gpg of this.world.gpGarages) {
-        if (!gpg || gpg.x === undefined || gpg.z === undefined) continue;
-        const d = Math.hypot(gpg.x - liveP.x, gpg.z - liveP.z);
+    if (this._lastVehicleWasPlane && Array.isArray(KK.AIRSTRIPS) && KK.AIRSTRIPS.length > 0) {
+      for (const st of KK.AIRSTRIPS) {
+        if (!st || st.x === undefined || st.z === undefined) continue;
+        const d = Math.hypot(st.x - liveP.x, st.z - liveP.z);
         if (d < bestD) {
           bestD = d;
-          bestTown = { name: gpg.name || "Track Pit Garage", x: gpg.x, z: gpg.z, garageX: gpg.x, garageZ: gpg.z, isMetro: false };
+          bestTown = { name: st.name || "Airfield", x: st.x, z: st.z, garageX: st.x, garageZ: st.z, isMetro: false };
+        }
+      }
+    } else {
+      for (const tw of KK.TOWNS) {
+        const gxT = tw.garageX !== undefined ? tw.garageX : tw.x;
+        const gzT = tw.garageZ !== undefined ? tw.garageZ : tw.z;
+        const d = Math.hypot(gxT - liveP.x, gzT - liveP.z);
+        if (d < bestD) { bestD = d; bestTown = tw; }
+      }
+      if (this.world && Array.isArray(this.world.gpGarages)) {
+        for (const gpg of this.world.gpGarages) {
+          if (!gpg || gpg.x === undefined || gpg.z === undefined) continue;
+          const d = Math.hypot(gpg.x - liveP.x, gpg.z - liveP.z);
+          if (d < bestD) {
+            bestD = d;
+            bestTown = { name: gpg.name || "Track Pit Garage", x: gpg.x, z: gpg.z, garageX: gpg.x, garageZ: gpg.z, isMetro: false };
+          }
         }
       }
     }
