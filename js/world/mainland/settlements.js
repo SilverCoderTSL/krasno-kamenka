@@ -605,14 +605,40 @@ Object.assign(KK.World.prototype, {
         monolith.position.set(0, 7, -4); grp.add(monolith);
       }
       else if (lm.type === "volcano") {
-        // COLOSSAL SMOKING MT. VULKAN CONE + GLOWING LAVA LAKE + OBSIDIAN ARCH!
+        // COLOSSAL SMOKING MT. VULKAN CONE + CRAGGY CALDERA + GLOWING LAVA + TOWERING SMOKE PLUME (#17)!
         const matLava = new THREE.MeshBasicMaterial({ color: 0xff4500 });
+        const matLavaHot = new THREE.MeshBasicMaterial({ color: 0xffae00 });
         const matBasalt = new THREE.MeshStandardMaterial({ color: 0x262226, roughness: 0.94 });
-        // Huge volcano cone offset right behind the treasure rim so you can drive up to the caldera!
-        const cone = new THREE.Mesh(new THREE.CylinderGeometry(34, 96, 86, 16, 1, false), matBasalt);
-        cone.position.set(-85, 38, 12); cone.castShadow = true; grp.add(cone);
+        const matAsh = new THREE.MeshStandardMaterial({ color: 0x1a171c, roughness: 0.98 });
+        // Layered craggy caldera cone + radiating basalt ridges
+        const cone = new THREE.Mesh(new THREE.CylinderGeometry(36, 108, 92, 18, 3, false), matBasalt);
+        cone.position.set(-85, 40, 12); cone.castShadow = true; grp.add(cone);
+        const rimRing = new THREE.Mesh(new THREE.TorusGeometry(35.5, 4.8, 6, 16), matAsh);
+        rimRing.rotation.x = Math.PI * 0.5; rimRing.position.set(-85, 86, 12); grp.add(rimRing);
+        for (let r = 0; r < 8; r++) {
+          const ra = (r / 8) * Math.PI * 2;
+          const ridge = new THREE.Mesh(new THREE.ConeGeometry(16 + (r % 3) * 5, 58 + (r % 2) * 14, 5), matAsh);
+          ridge.position.set(-85 + Math.cos(ra) * 58, 25, 12 + Math.sin(ra) * 58);
+          grp.add(ridge);
+          if (r % 2 === 0) {
+            const fissure = new THREE.Mesh(new THREE.BoxGeometry(2.6, 54, 1.4), matLava);
+            fissure.position.set(-85 + Math.cos(ra) * 52, 46, 12 + Math.sin(ra) * 52);
+            fissure.rotation.y = -ra; fissure.rotation.z = 0.56;
+            grp.add(fissure);
+          }
+        }
         const lavaTop = new THREE.Mesh(new THREE.CircleGeometry(33, 16), matLava);
-        lavaTop.rotation.x = -Math.PI / 2; lavaTop.position.set(-85, 81.5, 12); grp.add(lavaTop);
+        lavaTop.rotation.x = -Math.PI / 2; lavaTop.position.set(-85, 85.2, 12); grp.add(lavaTop);
+        const lavaCore = new THREE.Mesh(new THREE.CircleGeometry(14, 12), matLavaHot);
+        lavaCore.rotation.x = -Math.PI / 2; lavaCore.position.set(-85, 85.6, 12); grp.add(lavaCore);
+        // FPS-friendly towering volcanic ash & smoke plume (6 low-poly soft puffs, zero per-frame particle spam!)
+        const matPlume = new THREE.MeshBasicMaterial({ color: 0x3b3842, transparent: true, opacity: 0.42, depthWrite: false });
+        for (let sp = 0; sp < 6; sp++) {
+          const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(18 + sp * 11, 1), matPlume);
+          puff.position.set(-85 + sp * 14, 102 + sp * 32, 12 + sp * 7);
+          puff.scale.set(1.25, 0.78, 1.15);
+          grp.add(puff);
+        }
         // Glowing lava pool right next to the caldera treasure vault!
         const lavaPool = new THREE.Mesh(new THREE.CircleGeometry(22, 16), matLava);
         lavaPool.rotation.x = -Math.PI / 2; lavaPool.position.set(-14, 0.35, -18); grp.add(lavaPool);

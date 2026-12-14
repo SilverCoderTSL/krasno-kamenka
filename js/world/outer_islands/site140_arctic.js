@@ -75,6 +75,13 @@ Object.assign(KK.World.prototype, {
           const lava = new THREE.Mesh(new THREE.CircleGeometry(340, 20), new THREE.MeshBasicMaterial({ color: 0xff4d00 }));
           lava.rotation.x = -Math.PI / 2; lava.position.set(v.x, vy + 18, v.z);
           this.rootGroup.add(lava);
+          const matPlumeT = new THREE.MeshBasicMaterial({ color: 0x45414d, transparent: true, opacity: 0.36, depthWrite: false });
+          for (let sp = 0; sp < 6; sp++) {
+            const puff = new THREE.Mesh(new THREE.DodecahedronGeometry(65 + sp * 38, 1), matPlumeT);
+            puff.position.set(v.x + sp * 45, vy + 75 + sp * 95, v.z + sp * 22);
+            puff.scale.set(1.3, 0.72, 1.2);
+            this.rootGroup.add(puff);
+          }
         } else {
           const lake = new THREE.Mesh(
             new THREE.CircleGeometry(v.lakeRad * 0.88, 24),

@@ -361,17 +361,21 @@ Object.assign(KK.World.prototype, {
         g.add(bulb);
       }
 
-      // Entry & Exit Portals (weathered concrete headwalls + hand-painted Indonesian warning boards)
+      // Entry & Exit Portals (OPEN-BORE weathered concrete piers + top lintel header #29, #77)
       for (const endSign of [-1, 1]) {
         const pz = endSign * halfL;
-        const headWall = new THREE.Mesh(new THREE.BoxGeometry(tn.width + 5.6, tn.height + 3.8, 2.2), matConc);
-        headWall.position.set(0, (tn.height + 3.8) * 0.5, pz);
-        g.add(headWall);
+        const lintelH = 3.4;
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(tn.width + 5.6, lintelH, 2.4), matConc);
+        lintel.position.set(0, tn.height + lintelH * 0.5 - 0.15, pz);
+        g.add(lintel);
 
-        // Dark portal recess cutout frame
-        for (const sx of [-(halfW + 1.2), (halfW + 1.2)]) {
+        // Open portal flanking piers & rock buttresses (center bore stays 100% open!)
+        for (const sx of [-(halfW + 1.5), (halfW + 1.5)]) {
+          const pier = new THREE.Mesh(new THREE.BoxGeometry(2.6, tn.height + 0.4, 2.4), matConc);
+          pier.position.set(sx, (tn.height + 0.4) * 0.5, pz);
+          g.add(pier);
           const buttress = new THREE.Mesh(new THREE.BoxGeometry(1.8, tn.height + 1.6, 3.6), matBasalt);
-          buttress.position.set(sx, (tn.height + 1.6) * 0.5, pz + endSign * 0.9);
+          buttress.position.set(sx + Math.sign(sx) * 0.8, (tn.height + 1.6) * 0.5, pz + endSign * 0.9);
           g.add(buttress);
         }
 

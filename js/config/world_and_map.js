@@ -24,7 +24,9 @@ KK.ISLANDS = [
   { id: 8, name: "Pulau Kelapa Barat",      cx:  47500, cz:  74800, rx:  5200, rz:  4400, biome: "tropical",      peakH: 74,  labelColor: "#6ee7b7" },
   { id: 9, name: "Pulau Naga Utara",        cx:  77800, cz:  41200, rx:  3800, rz:  3200, biome: "tropical",      peakH: 52,  labelColor: "#5eead4" },
   // v21.2 ROGUE AI FORTRESS ISLAND (~2.1km radius between Severnyy Proving Ground & Site-140 Black Rock!)
-  { id: 10, name: "Bastion-140 (AI Fortress)", cx: 2000, cz: -67500, rx: 2150, rz: 2050, biome: "radioactive", peakH: 72, labelColor: "#ff3b5c", isFortress: true }
+  { id: 10, name: "Bastion-140 (AI Fortress)", cx: 2000, cz: -67500, rx: 2150, rz: 2050, biome: "radioactive", peakH: 72, labelColor: "#ff3b5c", isFortress: true },
+  // #74 Staging Outpost Isle just outside Bastion-140 perimeter for tank, boat & air assaults
+  { id: 11, name: "Outpost Vostok (Staging Isle)", cx: -3500, cz: -65800, rx: 1150, rz: 1020, biome: "arctic", peakH: 26, labelColor: "#38bdf8" }
 ];
 
 KK.AI_FORTRESS = {
@@ -40,6 +42,7 @@ KK.AIRSTRIPS = [
   { id: "hq_strip",       name: "Kamenka Mainland Airstrip",       x:   1950, z:  -1150, len: 520, width: 28, yaw: 0.0,  surface: "asphalt", isInternational: false },
   { id: "tropika_strip",  name: "Tropika Jungle Airstrip",         x:  69800, z:  62400, len: 460, width: 26, yaw: 0.25, surface: "gravel",  isInternational: false },
   { id: "savanna_strip",   name: "Zolotoy Intl Airport (RWY 36L/18R)", x: -64080, z:  60800, len: 1520, width: 48, yaw: 0.0,  surface: "asphalt", isInternational: true  },
+  { id: "vostok_staging_strip", name: "Outpost Vostok Staging Airfield", x: -3620, z: -65900, len: 540, width: 30, yaw: 0.0, surface: "asphalt", isInternational: false },
   { id: "savanna_strip_e", name: "Zolotoy Intl Airport (RWY 36R/18L)", x: -63120, z:  60800, len: 1420, width: 44, yaw: 0.0,  surface: "asphalt", isInternational: true, isSecondaryRunway: true },
   { id: "arctic_strip",   name: "Severnyy Ice Runway",             x: -64100, z: -66600, len: 560, width: 30, yaw: 0.1,  surface: "asphalt", isInternational: false },
   { id: "cay_strip",      name: "Coral Cay Bush Strip",            x:  77450, z:  -5900, len: 360, width: 22, yaw: 0.4,  surface: "gravel",  isInternational: false }
@@ -123,7 +126,8 @@ KK.PORTS = [
   { id: "port_rempah",   name: "Pelabuhan Rempah (Spice Isle)",   x: 87400, z: 57600, dirAng:  3.10, islandId: 6, nearTownId: 26, portTownId: 26 },
   { id: "port_batu_api", name: "Pelabuhan Batu Api (South Isle)", x: 64600, z: 80600, dirAng: -1.55, islandId: 7, nearTownId: 27, portTownId: 27 },
   { id: "port_kelapa",   name: "Pelabuhan Kelapa (West Strait)",  x: 51800, z: 73400, dirAng: -0.35, islandId: 8, nearTownId: 29, portTownId: 29 },
-  { id: "port_naga",     name: "Pelabuhan Naga (North Isle)",     x: 76200, z: 44100, dirAng:  2.15, islandId: 9, nearTownId: 30, portTownId: 30 }
+  { id: "port_naga",     name: "Pelabuhan Naga (North Isle)",     x: 76200, z: 44100, dirAng:  2.15, islandId: 9, nearTownId: 30, portTownId: 30 },
+  { id: "port_vostok_staging", name: "Outpost Vostok Assault Pier", x: -2480, z: -65800, dirAng: 0.0, islandId: 11, nearTownId: 37, portTownId: 37 }
 ];
 
 // v15.2 REALISTIC FULL-SCALE OCEAN VESSELS, MULTI-VEHICLE DECK BAYS & PAYLOAD BUDGETS!
@@ -225,7 +229,8 @@ KK.TOWNS = [
   { id: 33, name: "Mertvyy Rybak (Dead Fisherman's Cove)", survivability: "LOW", survScore: 26, survColor: "#64748b", survNote: "Ice-locked rotting fishing village • Beached trawlers & dead cannery", biome: "arctic", decayLevel: 2, decayStyle: "fishing", x: -53600, z: -67400, hasGarage: true, hasDock: true, isIsland: true, desc: "Bleak eastern coastal settlement frozen solid in pack ice. Leaning timber shacks, rusted trawler carcasses & a silent fish-cannery chimney." },
   { id: 34, name: "Glukhaya Gulag & Timber Depot", survivability: "EXTREME", survScore: 16, survColor: "#ff3b5c", survNote: "Collapsed labor camp ruins • Leaning watchtowers & Moroz-Wraith territory", biome: "arctic", decayLevel: 3, decayStyle: "gulag", x: -74400, z: -64200, hasGarage: true, hasDock: true, isIsland: true, desc: "Deeply bleak abandoned Arctic labor depot on the western plateau. Collapsing watchtowers, sagging barbed wire & roofless barracks choked with snowdrifts." },
   { id: 35, name: "Tumannyy Ghost Monotown", survivability: "EXTREME", survScore: 14, survColor: "#ff3b5c", survNote: "Hollowed Soviet ghost city • Sheared panel blocks & frozen Ferris wheel", biome: "arctic", decayLevel: 3, decayStyle: "monotown", x: -64600, z: -75600, hasGarage: true, hasDock: true, isIsland: true, desc: "Skeletal 5-story brutalist apartments slowly swallowed by northern blizzards. Pitch-black window cavities, rusted playground ruins & one lonely flickering bulb." },
-  { id: 36, name: "Snegopad Ice-Locked Siding", survivability: "LOW", survScore: 24, survColor: "#94a3b8", survNote: "Wind-scoured rail siding • Derailed boxcars & listing water tower", biome: "arctic", decayLevel: 2, decayStyle: "siding", x: -57400, z: -58800, hasGarage: true, hasDock: true, isIsland: true, desc: "Lonely wind-scoured southern freight siding buried under permafrost. Derailed Soviet boxcars, cracked concrete water tower & dead telegraph poles." }
+  { id: 36, name: "Snegopad Ice-Locked Siding", survivability: "LOW", survScore: 24, survColor: "#94a3b8", survNote: "Wind-scoured rail siding • Derailed boxcars & listing water tower", biome: "arctic", decayLevel: 2, decayStyle: "siding", x: -57400, z: -58800, hasGarage: true, hasDock: true, isIsland: true, desc: "Lonely wind-scoured southern freight siding buried under permafrost. Derailed Soviet boxcars, cracked concrete water tower & dead telegraph poles." },
+  { id: 37, name: "Outpost Vostok (Bastion Staging)", survivability: "HIGH", survScore: 86, survColor: "#38bdf8", survNote: "Forward staging isle just outside Bastion-140 • Airfield, Port & Tank Garage", biome: "arctic", x: -3400, z: -65700, hasGarage: true, hasDock: true, isIsland: true, desc: "Tactical forward staging island situated right outside Bastion-140's perimeter firing range! Features a full spawnable tank garage, assault pier & 540m airstrip for launching armored, naval, and air raids." }
 ];
 
 KK.ROAD_LINKS = [

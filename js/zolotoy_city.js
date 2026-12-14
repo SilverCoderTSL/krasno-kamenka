@@ -960,17 +960,19 @@ KK.ZolotoyCityBuilder = {
         bInfra.push("ov_gr", geoUnitBox, matParkBeam, gx, ov.deckOffY + 0.48, gz, 0, rotY, 0, flatLen + 0.4, 0.95, 0.45);
         bInfra.push("ov_gl", geoUnitBox, matCyanGlow, gx, ov.deckOffY + 0.74, gz, 0, rotY, 0, flatLen, 0.18, 0.56);
       }
-      const rSub = 5, subL = ov.rampLen / rSub;
+      const rSub = 6, subL = ov.rampLen / rSub;
       for (const endSign of [-1, 1]) {
         for (let rs = 0; rs < rSub; rs++) {
           const d0 = ov.flatHalf + rs * subL;
           const u0 = 1.0 - (rs / rSub), u1 = 1.0 - ((rs + 1) / rSub);
           const y0 = ov.deckOffY * (u0 * u0 * (3 - 2 * u0)), y1 = ov.deckOffY * (u1 * u1 * (3 - 2 * u1));
-          const yMid = (y0 + y1) * 0.5, segDiag = Math.hypot(subL, y1 - y0) + 0.35;
+          const yMid = (y0 + y1) * 0.5, yLow = Math.min(y0, y1);
+          const segDiag = Math.hypot(subL, y1 - y0) + 0.06;
           const pitch = Math.atan2(y1 - y0, subL) * endSign;
           const [rx, rz] = toW(endSign * (d0 + subL * 0.5), 0);
-          bInfra.push("ov_dk", geoUnitBox, matAsphalt, rx, yMid - 0.38, rz, 0, rotY, pitch, segDiag, 0.75, spanW, "YXZ");
-          if (yMid > 1.2) bInfra.push("ov_wl", geoUnitBox, matConcDk, rx, (yMid - 0.3) * 0.5, rz, 0, rotY, 0, subL - 0.5, yMid - 0.3, spanW * 0.88);
+          bInfra.push("ov_dk", geoUnitBox, matAsphalt, rx, yMid - 0.36, rz, 0, rotY, pitch, segDiag, 0.62, spanW, "YXZ");
+          const wallH = yLow - 0.48;
+          if (wallH > 0.65) bInfra.push("ov_wl", geoUnitBox, matConcDk, rx, wallH * 0.5, rz, 0, rotY, 0, subL - 0.35, wallH, spanW * 0.86);
         }
       }
     }
