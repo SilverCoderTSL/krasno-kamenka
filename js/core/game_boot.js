@@ -945,9 +945,16 @@ KK.Game = class Game {
       this.gfxPreset = "low";
     }
     if (hasCustomPerf) {
-      if (this.gfxPreset === "potato") { KK.CHUNK_RADIUS = 1; this._shadowStride = 2; }
-      else if (this.gfxPreset === "low") { KK.CHUNK_RADIUS = 2; this._shadowStride = 2; }
-      else if (this.gfxPreset === "med") { KK.CHUNK_RADIUS = 2; this._shadowStride = 2; }
+      if (this.gfxPreset === "potato") { KK.CHUNK_RADIUS = 1; this._shadowStride = 1; }
+      else if (this.gfxPreset === "low") { KK.CHUNK_RADIUS = 2; this._shadowStride = 1; }
+      else if (this.gfxPreset === "med") {
+        KK.CHUNK_RADIUS = 2;
+        this._shadowStride = 1;
+        if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
+          this.weather.sunLight.shadow.mapSize.set(1024, 1024);
+          if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
+        }
+      }
       this._applyPerfOpts(true);
     } else if (this.gfxPreset && this.gfxPreset !== "high") {
       this.setGraphicsPreset(this.gfxPreset, true);

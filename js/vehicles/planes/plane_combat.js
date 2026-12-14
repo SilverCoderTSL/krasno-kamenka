@@ -1322,8 +1322,9 @@ Object.assign(KK.PlaneManager.prototype, {
     if (fHit) { bestT = fHit.t; hitRemote = null; }
 
     if (!airHit && !hitRemote && !mHit) {
-      for (let s = 1; s <= 18; s++) {
-        const tS = (s / 18) * bestT;
+      const steps = oy > 140 ? 8 : 12;
+      for (let s = 1; s <= steps; s++) {
+        const tS = (s / steps) * bestT;
         const px = ox + rx * tS, py = oy + ry * tS, pz = oz + rz * tS;
         if (py <= this.world.getTerrainInfo(px, pz, false).height) { bestT = tS; break; }
       }
@@ -1341,25 +1342,29 @@ Object.assign(KK.PlaneManager.prototype, {
         } else if (cal >= 25 && game.audio.playShilka23mm) game.audio.playShilka23mm();
         else if (game.audio.playKPVTShot) game.audio.playKPVTShot(cal);
       }
-      if (!airHit && !mHit && game.cryptids && game.cryptids.applyBulletHit) {
+      const hitGround = !airHit && !mHit && bestT < 1500;
+      const nowBurstMs = performance.now();
+      const doHeavyImpact = hitGround && (nowBurstMs - (this._lastCannonBurstMs || 0) > 95);
+      if (hitGround && game.cryptids && game.cryptids.applyBulletHit) {
         const cRes = game.cryptids.applyBulletHit(hx, hy, hz, game.audio, true, cal);
         if (cRes && cRes.hit && game.showCombatHitmarker) {
           game.showCombatHitmarker(cRes.staggered ? "crit" : "pen", cRes.kind === "godzilla" ? (cRes.staggered ? "KAIJU STAGGERED!" : "GODZILLA HIT!") : "CRYPTID HIT!");
         }
       }
-      if (!airHit && !mHit && game.townNpcs && game.townNpcs.applyExplosionBlast) {
-        game.townNpcs.applyExplosionBlast(hx, hy, hz, cal >= 25 ? 10.5 : 6.5, 0.85, game.audio, game.particles, game.ui, game, `${plane.spec.name} Cannon`);
-      }
-      if (!airHit && !mHit && game._damageMilitiaPatrolsAt) {
-        game._damageMilitiaPatrolsAt(hx, hy, hz, 8.5, 55);
-      }
-      if (!airHit && !mHit && game._applyTreeBallistics && bestT < 1500) {
-        game._applyTreeBallistics(hx, hy, hz, cal, cal >= 25 ? 4.5 : 2.8, rx * 200, rz * 200);
-      }
-      const nowBurstMs = performance.now();
-      if (!airHit && !mHit && game.particles && bestT < 1500 && nowBurstMs - (this._lastCannonBurstMs || 0) > 110) {
+      if (doHeavyImpact) {
         this._lastCannonBurstMs = nowBurstMs;
-        game.particles.emitCrashBurst(hx, hy + 0.5, hz, 0.72, "rock", game.weather ? game.weather.weather : "clear");
+        if (game.townNpcs && game.townNpcs.applyExplosionBlast) {
+          game.townNpcs.applyExplosionBlast(hx, hy, hz, cal >= 25 ? 10.5 : 6.5, 0.85, game.audio, game.particles, game.ui, game, `${plane.spec.name} Cannon`);
+        }
+        if (game._damageMilitiaPatrolsAt) {
+          game._damageMilitiaPatrolsAt(hx, hy, hz, 8.5, 55);
+        }
+        if (game._applyTreeBallistics) {
+          game._applyTreeBallistics(hx, hy, hz, cal, cal >= 25 ? 4.5 : 2.8, rx * 200, rz * 200);
+        }
+        if (game.particles) {
+          game.particles.emitCrashBurst(hx, hy + 0.5, hz, 0.72, "rock", game.weather ? game.weather.weather : "clear");
+        }
       }
       if (game.network && game.network.send) {
         const pkt = { type: "weapon_fire", x0: ox, y0: oy, z0: oz, x1: hx, y1: hy, z1: hz, cal: cal };

@@ -2575,7 +2575,6 @@ Object.assign(KK.Game.prototype, {
               this.weather.sunLight.shadow.mapSize.set(1024, 1024);
               if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }
             }
-            this._shadowStride = Math.max(this._shadowStride || 1, 2);
             if (this.renderer && this.renderer.getPixelRatio() > 0.85) {
               this.renderer.setPixelRatio(0.85);
             }
@@ -2689,15 +2688,20 @@ Object.assign(KK.Game.prototype, {
             if (this.scene) {
               for (const child of this.scene.children) {
                 if (!child || !child.visible || (w && child === w.rootGroup)) continue;
-                let lbl = "Scene Other";
+                let lbl = child.name ? `Scene:${child.name.slice(0, 12)}` : "Scene Other";
                 if (this.vehicleRig && child === this.vehicleRig.root) lbl = "Player Vehicle";
                 else if (this.localAvatar && child === this.localAvatar) lbl = "Player Avatar";
-                else if (this.planes && this.planes.planes && this.planes.planes.some(pl => pl && pl.mesh === child)) lbl = "Aircraft/Helis";
-                else if (this.boats && this.boats.boats && this.boats.boats.some(bt => bt && bt.mesh === child)) lbl = "Boats/Ships";
+                else if (this.planes && ((this.planes.activePlane && this.planes.activePlane.mesh === child) || (this.planes.list && this.planes.list.some(pl => pl && pl.mesh === child)) || (this.planes.planes && this.planes.planes.some(pl => pl && pl.mesh === child)))) lbl = "Aircraft/Helis";
+                else if (this.boats && ((this.boats.boats && this.boats.boats.some(bt => bt && bt.mesh === child)) || (this.boats.list && this.boats.list.some(bt => bt && bt.mesh === child)))) lbl = "Boats/Ships";
                 else if (this.entities && this.entities.npcTraffic && this.entities.npcTraffic.some(tc => tc && tc.rig && tc.rig.root === child)) lbl = "NPC Traffic";
                 else if (this.entities && ((this.entities.animals && this.entities.animals.some(a => a && a.mesh === child)) || (this.entities.townNpcs && this.entities.townNpcs.some(p => p && p.mesh === child)))) lbl = "Wildlife & NPCs";
-                else if (this.weather && (child === this.weather.skyDome || child === this.weather.cloudGroup || child === this.weather.rainLines || child === this.weather.snowPoints)) lbl = "Weather & Sky";
+                else if (this.weather && (child === this.weather.skyDome || child === this.weather.cloudGroup || child === this.weather.rainLines || child === this.weather.snowPoints || child === this.weather.sunRayGroup || child === this.weather.stars || child === this.weather.sunOrb || child === this.weather.moonOrb)) lbl = "Weather & Sky";
                 else if (this.aiFortress && child === this.aiFortress.group) lbl = "Bastion-140";
+                else if (this.particles && child === this.particles.points) lbl = "Particles";
+                else if (this.police && Array.isArray(this.police.cars) && this.police.cars.some(pc => pc && pc.rig && pc.rig.root === child)) lbl = "Police Cars";
+                else if (this.cryptids && Array.isArray(this.cryptids.entities) && this.cryptids.entities.some(ce => ce && ce.mesh === child)) lbl = "Cryptids";
+                else if (this.savannaMechas && Array.isArray(this.savannaMechas.mechas) && this.savannaMechas.mechas.some(mc => mc && mc.root === child)) lbl = "Savanna Mechas";
+                else if (this.krasnoMechas && Array.isArray(this.krasnoMechas.mechas) && this.krasnoMechas.mechas.some(mc => mc && mc.root === child)) lbl = "Krasno Mechas";
                 countSubtree(child, lbl);
               }
             }

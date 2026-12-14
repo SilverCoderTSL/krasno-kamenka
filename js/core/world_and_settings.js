@@ -134,7 +134,7 @@ Object.assign(KK.Game.prototype, {
     } else if (p === "med") {
       KK.LOW_END_LOD = false;
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
-      this._shadowStride = 2;
+      this._shadowStride = 1;
       if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.type = THREE.PCFShadowMap;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(1024, 1024);
