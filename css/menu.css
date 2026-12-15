@@ -118,6 +118,7 @@
   font-style: normal;
   font-weight: 900;
   letter-spacing: 1px;
+  text-shadow: none;
   box-shadow: 0 0 16px rgba(var(--sm-accent-rgb), 0.5);
   transition: background 0.35s ease, box-shadow 0.35s ease;
 }

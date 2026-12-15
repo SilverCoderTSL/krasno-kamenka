@@ -1905,6 +1905,7 @@ Object.assign(KK.UIManager.prototype, {
               </div>`).join("")}
           </div>
         </div>
+        ${(isDev || String((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "").trim().toLowerCase() === "silver") ? `
         <div class="admin-card" style="border-color:${isDev ? 'rgba(34,197,94,0.45)' : 'rgba(245,158,11,0.35)'};">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
@@ -1922,9 +1923,10 @@ Object.assign(KK.UIManager.prototype, {
               </div>`}
           </div>
           <div id="opt-dev-msg" class="small" style="margin-top:6px;min-height:14px;"></div>
-        </div>`;
+        </div>` : ""}`;
     }
 
+    const canSeeDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser()) || String((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "").trim().toLowerCase() === "silver";
     el.innerHTML = `
       <div class="cmd-shell">
         <nav class="cmd-nav" aria-label="Command Center Sections">
@@ -1937,7 +1939,7 @@ Object.assign(KK.UIManager.prototype, {
           ${navBtn("tools",    "wrench",   "Tools & Summons")}
           <div class="cmd-nav-group">Progression</div>
           ${navBtn("ranks",    "trophy",   "Ranks & Records")}
-          ${navBtn("guide",    "book",     "Manual & Dev")}
+          ${navBtn("guide",    "book",     canSeeDev ? "Manual & Dev" : "Field Manual")}
         </nav>
         <div class="cmd-main">${bodyHtml}</div>
       </div>`;

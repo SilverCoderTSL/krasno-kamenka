@@ -2443,8 +2443,10 @@ KK.StartMenu = class StartMenu {
     if (this.activeTab === "identity" || this.activeTab === "account") {
       const p = g.characterProfile || KK.DEFAULT_CHARACTER;
       const thumbUrl = this._getFaceThumbUrl(p.faceId || "m_stoic", p.skinColor || "#e6b89c");
-      const curCs = ((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER").replace(/"/g, "&quot;");
+      const rawCs = String((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER");
+      const curCs = rawCs.replace(/"/g, "&quot;");
       const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
+      const showDevBox = isDev || rawCs.trim().toLowerCase() === "silver";
       body.innerHTML = `
         <div class="sm-universe-banner">
           <img class="sm-universe-avatar-icon" src="${thumbUrl}" alt="Avatar" />
@@ -2463,7 +2465,7 @@ KK.StartMenu = class StartMenu {
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div>
               <label class="sm-lbl">RADIO CALLSIGN</label>
-              <input id="sm-acc-user" class="sm-input" type="text" maxlength="18" value="${curCs}" placeholder="Choose your callsign..." />
+              <input id="sm-acc-user" class="sm-input" type="text" maxlength="18" value="${curCs}" placeholder="Choose your callsign..." oninput="const d=document.getElementById('sm-dev-access-wrap'); if(d){const ok=(this.value.trim().toLowerCase()==='silver' || ${isDev ? 'true' : 'false'}); d.style.display=ok?'':'none';}" />
             </div>
             <div class="small muted">No account or server needed — your progress stays right in this browser and carries into P2P rooms.</div>
           </div>
@@ -2471,7 +2473,7 @@ KK.StartMenu = class StartMenu {
             <button class="btn primary small" onclick="window.__GAME__.startMenu.continueAsFreelancer()">SAVE CALLSIGN &amp; DEPLOY ▶</button>
           </div>
         </div>
-        <div class="sm-acc-box" style="margin-top:10px;border-color:${isDev ? 'rgba(45,224,139,0.55)' : 'rgba(245,158,11,0.4)'};">
+        <div id="sm-dev-access-wrap" class="sm-acc-box" style="margin-top:10px;border-color:${isDev ? 'rgba(45,224,139,0.55)' : 'rgba(245,158,11,0.4)'};${showDevBox ? '' : 'display:none;'}">
           <label class="sm-lbl" style="color:${isDev ? '#2de08b' : '#f59e0b'};">🔑 DEVELOPER ACCESS CODE ${isDev ? "— VERIFIED ✓" : ""}</label>
           ${isDev ? `
             <div class="small muted" style="margin-bottom:8px;">Dev vehicles, F-205E &amp; Zolotoy MG-3 are unlocked in your fleet.</div>
