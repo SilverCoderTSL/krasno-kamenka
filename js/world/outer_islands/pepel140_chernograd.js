@@ -592,13 +592,13 @@ Object.assign(KK.World.prototype, {
     addHaggardSurvivor(airGrp, -112, 0, 242, -0.8);
 
     // ------------------------------------------------------------------------
-    // 9. ALL 3 FORTIFIED WALLED SURVIVOR SETTLEMENTS (Decaying Scrap-Shanty Outposts — Outside Dead Cities & Unit-4!)
+    // 9. ALL 3 FORTIFIED WALLED SURVIVOR BASTIONS (96x92m Non-Clipping Walls, Road-Facing Solid [N] Blast Gates & Live Animated Survivors!)
     // ------------------------------------------------------------------------
     this.pepelBastions = [];
     const bastionDefs = [
-      { id: "bastion_zastava14", name: "Zastava-14 Quarantine Bastion", cx: 64200, cz: -68800, halfW: 54, halfD: 50, nGuards: 4, nCivs: 5 },
-      { id: "bastion_czd",       name: "CZD Airfield Refugee Bastion",  cx: 73260, cz: -67980, halfW: 50, halfD: 48, nGuards: 3, nCivs: 4 },
-      { id: "bastion_severnyy",  name: "Severnyy Salvage Outpost",      cx: 68000, cz: -72200, halfW: 52, halfD: 48, nGuards: 4, nCivs: 5 }
+      { id: "bastion_zastava14", name: "Zastava-14 Quarantine Bastion", cx: 64200, cz: -68000, halfW: 96, halfD: 92, gateSide: "east",  nGuards: 4, nCivs: 5 },
+      { id: "bastion_czd",       name: "CZD Airfield Refugee Bastion",  cx: 72250, cz: -68000, halfW: 96, halfD: 92, gateSide: "west",  nGuards: 4, nCivs: 5 },
+      { id: "bastion_severnyy",  name: "Severnyy Salvage Outpost",      cx: 68000, cz: -72000, halfW: 96, halfD: 92, gateSide: "south", nGuards: 4, nCivs: 5 }
     ];
     const matGateSteel = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.65, metalness: 0.62 });
     const matSafeAmb   = new THREE.MeshBasicMaterial({ color: 0xffb703 });
@@ -611,91 +611,105 @@ Object.assign(KK.World.prototype, {
       const by = this.getBaseHeight(bd.cx, bd.cz);
       const bg = new THREE.Group();
       bg.position.set(bd.cx, by, bd.cz);
-      const wallH = 12.0, wallT = 2.6, gateHalfW = 8.5;
+      const wallH = 12.0, wallT = 2.8, gateHalfW = 9.5;
+      const isNSGate = (bd.gateSide === "south" || bd.gateSide === "north");
+      const gateSign = (bd.gateSide === "east" || bd.gateSide === "south") ? 1 : -1;
 
-      // Cracked concrete & ash-dusted interior courtyard pad
-      const pad = new THREE.Mesh(new THREE.BoxGeometry(bd.halfW * 2 - 2, 0.3, bd.halfD * 2 - 2), matAshSoil);
-      pad.position.set(0, 0.15, 0); bg.add(pad);
+      // Helper to add a solid perimeter wall segment
+      const addWallSeg = (lx, lz, w, d, lbl) => {
+        const m = new THREE.Mesh(new THREE.BoxGeometry(w, wallH, d), matConcrete);
+        m.position.set(lx, wallH * 0.5, lz); bg.add(m);
+        addBoxCollider(bd.cx + lx, bd.cz + lz, w * 0.5, d * 0.5, by - 2, by + wallH + 2, lbl);
+      };
 
-      // North, West & East solid 12m reinforced concrete perimeter walls + rusted barbed-wire top rail
-      const nWall = new THREE.Mesh(new THREE.BoxGeometry(bd.halfW * 2, wallH, wallT), matConcrete);
-      nWall.position.set(0, wallH * 0.5, -bd.halfD); bg.add(nWall);
-      addBoxCollider(bd.cx, bd.cz - bd.halfD, bd.halfW, wallT * 0.6, by - 2, by + wallH + 2, `${bd.name} North Wall`);
+      // Build 3 solid walls + 1 road-facing Blast Gate wall (100% outside all town buildings!)
+      if (bd.gateSide !== "north") addWallSeg(0, -bd.halfD, bd.halfW * 2, wallT, `${bd.name} North Wall`);
+      if (bd.gateSide !== "south") addWallSeg(0,  bd.halfD, bd.halfW * 2, wallT, `${bd.name} South Wall`);
+      if (bd.gateSide !== "west")  addWallSeg(-bd.halfW, 0, wallT, bd.halfD * 2, `${bd.name} West Wall`);
+      if (bd.gateSide !== "east")  addWallSeg( bd.halfW, 0, wallT, bd.halfD * 2, `${bd.name} East Wall`);
 
-      for (const sx of [-1, 1]) {
-        const sWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, bd.halfD * 2), matConcrete);
-        sWall.position.set(sx * bd.halfW, wallH * 0.5, 0); bg.add(sWall);
-        addBoxCollider(bd.cx + sx * bd.halfW, bd.cz, wallT * 0.6, bd.halfD, by - 2, by + wallH + 2, `${bd.name} Side Wall`);
+      let gateX = bd.cx, gateZ = bd.cz, gateLeft, gateRight, gateCollider;
+      if (isNSGate) {
+        const gz = gateSign * bd.halfD;
+        gateZ = bd.cz + gz;
+        const wingLen = bd.halfW - gateHalfW;
+        for (const sx of [-1, 1]) {
+          addWallSeg(sx * (gateHalfW + wingLen * 0.5), gz, wingLen, wallT, `${bd.name} Gate Wall`);
+        }
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW * 2 + 4, 2.8, 3.8), matHazard);
+        lintel.position.set(0, wallH - 1.2, gz); bg.add(lintel);
+        gateLeft = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW, wallH - 2.4, 1.6), matGateSteel);
+        gateLeft.position.set(-gateHalfW * 0.5, (wallH - 2.4) * 0.5, gz); bg.add(gateLeft);
+        gateRight = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW, wallH - 2.4, 1.6), matGateSteel);
+        gateRight.position.set(gateHalfW * 0.5, (wallH - 2.4) * 0.5, gz); bg.add(gateRight);
+        gateCollider = { minX: gateX - gateHalfW, maxX: gateX + gateHalfW, minZ: gateZ - 1.6, maxZ: gateZ + 1.6, yMin: by - 2, yMax: by + wallH, label: `${bd.name} Closed Blast Gate` };
+        this.buildingColliders.push(gateCollider);
+        const bSign = this._makeLoreSignMesh(14.0, 3.6, "#151816", "#ffb703", bd.name.toUpperCase(), "PRESS [N] TO OPEN / SEAL BLAST GATE", "KEEP GATE SEALED AT NIGHT");
+        bSign.position.set(0, wallH + 2.2, gz + gateSign * 2.2);
+        if (gateSign < 0) bSign.rotation.y = Math.PI;
+        bg.add(bSign);
+      } else {
+        const gx = gateSign * bd.halfW;
+        gateX = bd.cx + gx;
+        const wingLen = bd.halfD - gateHalfW;
+        for (const sz of [-1, 1]) {
+          addWallSeg(gx, sz * (gateHalfW + wingLen * 0.5), wallT, wingLen, `${bd.name} Gate Wall`);
+        }
+        const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.8, gateHalfW * 2 + 4), matHazard);
+        lintel.position.set(gx, wallH - 1.2, 0); bg.add(lintel);
+        gateLeft = new THREE.Mesh(new THREE.BoxGeometry(1.6, wallH - 2.4, gateHalfW), matGateSteel);
+        gateLeft.position.set(gx, (wallH - 2.4) * 0.5, -gateHalfW * 0.5); bg.add(gateLeft);
+        gateRight = new THREE.Mesh(new THREE.BoxGeometry(1.6, wallH - 2.4, gateHalfW), matGateSteel);
+        gateRight.position.set(gx, (wallH - 2.4) * 0.5, gateHalfW * 0.5); bg.add(gateRight);
+        gateCollider = { minX: gateX - 1.6, maxX: gateX + 1.6, minZ: gateZ - gateHalfW, maxZ: gateZ + gateHalfW, yMin: by - 2, yMax: by + wallH, label: `${bd.name} Closed Blast Gate` };
+        this.buildingColliders.push(gateCollider);
+        const bSign = this._makeLoreSignMesh(14.0, 3.6, "#151816", "#ffb703", bd.name.toUpperCase(), "PRESS [N] TO OPEN / SEAL BLAST GATE", "KEEP GATE SEALED AT NIGHT");
+        bSign.position.set(gx + gateSign * 2.2, wallH + 2.2, 0);
+        bSign.rotation.y = gateSign > 0 ? Math.PI * 0.5 : -Math.PI * 0.5;
+        bg.add(bSign);
       }
 
-      // South wall split around the 17m-wide drive-through Steel Blast Gate!
-      const wingLen = bd.halfW - gateHalfW;
-      for (const sx of [-1, 1]) {
-        const sw = new THREE.Mesh(new THREE.BoxGeometry(wingLen, wallH, wallT), matConcrete);
-        sw.position.set(sx * (gateHalfW + wingLen * 0.5), wallH * 0.5, bd.halfD); bg.add(sw);
-        addBoxCollider(bd.cx + sx * (gateHalfW + wingLen * 0.5), bd.cz + bd.halfD, wingLen * 0.5, wallT * 0.6, by - 2, by + wallH + 2, `${bd.name} Front Wall`);
-      }
-      const gateLintel = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW * 2 + 4, 2.8, 3.6), matHazard);
-      gateLintel.position.set(0, wallH - 1.2, bd.halfD); bg.add(gateLintel);
-
-      // Animated Twin Sliding Steel Blast Gate Doors (physically block Plakuchiy when closed!)
-      const gateLeft = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW, wallH - 2.4, 1.4), matGateSteel);
-      gateLeft.position.set(-gateHalfW * 0.5, (wallH - 2.4) * 0.5, bd.halfD); bg.add(gateLeft);
-      const gateRight = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW, wallH - 2.4, 1.4), matGateSteel);
-      gateRight.position.set(gateHalfW * 0.5, (wallH - 2.4) * 0.5, bd.halfD); bg.add(gateRight);
-
-      // Decaying Post-Apocalyptic Survival Architecture inside the walls (scraping-by shanties, tarps, sandbags & rust!)
-      for (const [sx, sz, rot] of [[-28, -22, 0.12], [28, -24, -0.18], [-30, 8, 0.08], [30, 10, -0.14]]) {
+      // Decaying scrap-tin shanties strictly tucked into the 4 far outer corners (±76m — ZERO clipping with town buildings!)
+      for (const [sx, sz, rot] of [[-78, -74, 0.12], [78, -74, -0.18], [-78, 74, 0.08], [78, 74, -0.14]]) {
         const shack = new THREE.Mesh(new THREE.BoxGeometry(9.5, 3.6, 6.5), matScrapTin);
         shack.position.set(sx, 1.8, sz); shack.rotation.y = rot; bg.add(shack);
         const tarpRoof = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.25, 7.6), matTarpDirty);
         tarpRoof.position.set(sx, 3.75, sz); tarpRoof.rotation.set(0.08, rot, 0.10); bg.add(tarpRoof);
         addBoxCollider(bd.cx + sx, bd.cz + sz, 4.9, 3.4, by - 1, by + 4.2, "Scrap Survivor Shanty");
       }
-      // Sandbag & concrete rubble defensive barricades flanking the inner gate chokepoint
-      for (const sx of [-13, 13]) {
-        const bar = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.4, 2.0), matCharred);
-        bar.position.set(sx, 0.7, bd.halfD - 10); bg.add(bar);
-      }
 
-      // 4 Corner Guard Watchtowers with Searchlight Beacons (turn strobing RED during a Plakuchiy Breach!)
+      // 4 Corner Guard Watchtowers with Searchlight Beacons
       const beacons = [];
       for (const [cx, cz] of [[-bd.halfW, -bd.halfD], [bd.halfW, -bd.halfD], [-bd.halfW, bd.halfD], [bd.halfW, bd.halfD]]) {
-        const twr = new THREE.Mesh(new THREE.BoxGeometry(5.2, 16.5, 5.2), matCharred);
-        twr.position.set(cx, 8.25, cz); bg.add(twr);
-        const bc = new THREE.Mesh(new THREE.SphereGeometry(0.95, 7, 6), matSafeAmb.clone());
-        bc.position.set(cx, 17.5, cz); bg.add(bc);
+        const twr = new THREE.Mesh(new THREE.BoxGeometry(5.5, 17.0, 5.5), matCharred);
+        twr.position.set(cx, 8.5, cz); bg.add(twr);
+        const bc = new THREE.Mesh(new THREE.SphereGeometry(1.05, 7, 6), matSafeAmb.clone());
+        bc.position.set(cx, 18.0, cz); bg.add(bc);
         beacons.push(bc);
       }
 
-      const bSign = this._makeLoreSignMesh(13.0, 3.4, "#151816", "#ffb703",
-        bd.name.toUpperCase(),
-        "FORTIFIED SURVIVOR SANCTUARY • [N] BLAST GATE",
-        "KEEP GATE CLOSED AT NIGHT — DO NOT LET IT INSIDE");
-      bSign.position.set(0, wallH + 2.0, bd.halfD + 2.1); bg.add(bSign);
-
-      // Spawn Grim Gas-Masked Survivors & Armed Bastion Militia Defenders inside!
+      // Spawn Live Animated Gas-Masked Survivors & Patrolling Armed Bastion Militia near the gate apron!
       const survivors = [];
       for (let gi = 0; gi < bd.nGuards; gi++) {
-        const lx = -14 + gi * 9.5;
-        const lz = bd.halfD - 12 - (gi % 2) * 4;
+        const off = -18 + gi * 12;
+        const lx = isNSGate ? off : (gateSign * (bd.halfW - 14));
+        const lz = isNSGate ? (gateSign * (bd.halfD - 14)) : off;
         const mesh = addHaggardSurvivor(bg, lx, 0, lz, 0, "MILITIA", true);
-        survivors.push({ mesh, armed: true, alive: true, fireCd: 0.4 + Math.random() * 0.6, lx, lz, gx: bd.cx + lx, gy: by, gz: bd.cz + lz });
+        survivors.push({ mesh, armed: true, alive: true, fireCd: 0.4 + Math.random() * 0.6, baseLx: lx, baseLz: lz, lx, lz, phase: gi * 1.7, gx: bd.cx + lx, gy: by, gz: bd.cz + lz });
       }
       for (let ci = 0; ci < bd.nCivs; ci++) {
-        const ang = (ci / bd.nCivs) * Math.PI * 2;
-        const lx = Math.cos(ang) * 14;
-        const lz = -4 + Math.sin(ang) * 10;
-        const mesh = addHaggardSurvivor(bg, lx, 0, lz, ang + Math.PI, "SURVIVOR", false);
-        survivors.push({ mesh, armed: false, alive: true, fireCd: 0, lx, lz, gx: bd.cx + lx, gy: by, gz: bd.cz + lz });
+        const lx = -62 + (ci % 3) * 14;
+        const lz = -62 + Math.floor(ci / 3) * 14;
+        const mesh = addHaggardSurvivor(bg, lx, 0, lz, ci * 1.1, "SURVIVOR", false);
+        survivors.push({ mesh, armed: false, alive: true, fireCd: 0, baseLx: lx, baseLz: lz, lx, lz, phase: ci * 2.1, gx: bd.cx + lx, gy: by, gz: bd.cz + lz });
       }
 
       bastGrp.add(bg);
       this.pepelBastions.push({
         id: bd.id, name: bd.name, cx: bd.cx, cz: bd.cz, by,
-        halfW: bd.halfW, halfD: bd.halfD,
-        gateX: bd.cx, gateZ: bd.cz + bd.halfD, gateHalfW,
-        gateLeft, gateRight, gateOpen: false, gateSlide: 0, manualLock: false,
+        halfW: bd.halfW, halfD: bd.halfD, gateSide: bd.gateSide, isNSGate,
+        gateX, gateZ, gateHalfW, wallH,
+        gateLeft, gateRight, gateCollider, gateOpen: false, gateSlide: 0,
         beacons, survivors, aliveCount: survivors.length,
         underBreach: false, breachNotified: false
       });
@@ -704,7 +718,6 @@ Object.assign(KK.World.prototype, {
 
     // ------------------------------------------------------------------------
     // 10. TWO ADDITIONAL DEAD CITIES (Severo-Zavod & Krasny-Mir) + LANDMARKS!
-    //     Makes Ostrov Pepel-140 feel like a huge dead Soviet society (ZERO life in cities!)
     // ------------------------------------------------------------------------
     const poiGrp = new THREE.Group();
     poiGrp.name = "Pepel140_DeadCities_And_Landmarks";
@@ -720,13 +733,12 @@ Object.assign(KK.World.prototype, {
         let ds = 4200 + dci * 997;
         const dRnd = () => { ds = (ds * 16807) % 2147483647; return (ds - 1) / 2147483646; };
 
-        // 48 ruined blocks per satellite dead city (factories/smokestacks OR hollowed Soviet panelkas + road rubble!)
         for (let bi = 0; bi < 48; bi++) {
           const ang = dRnd() * Math.PI * 2;
           const dist = 75 + dRnd() * (dc.radius - 130);
           const lx = Math.cos(ang) * dist;
           const lz = Math.sin(ang) * dist;
-          if (Math.abs(lx) < 28 || Math.abs(lz) < 28) continue; // Keep main central avenues passable
+          if (Math.abs(lx) < 28 || Math.abs(lz) < 28) continue;
           const bw = isInd ? (34 + dRnd() * 32) : (26 + dRnd() * 24);
           const bd = isInd ? (22 + dRnd() * 24) : (14 + dRnd() * 14);
           const bh = isInd ? (14 + dRnd() * 26) : (20 + dRnd() * 44);
@@ -740,7 +752,6 @@ Object.assign(KK.World.prototype, {
             stack.position.set(lx + bw * 0.4, 29, lz); dcg.add(stack);
           }
         }
-        // Collapsed rubble & burnt buses encroaching on satellite dead-city streets!
         for (let r = 0; r < 10; r++) {
           const along = -dc.radius * 0.72 + (r / 10) * (dc.radius * 1.44);
           const onX = r < 5;
@@ -754,7 +765,7 @@ Object.assign(KK.World.prototype, {
       }
     }
 
-    // A. Pripyat-Style Frozen Ferris Wheel (Severo-Zavod / Chernograd East Plaza: 68420, -67620)
+    // A. Pripyat-Style Frozen Ferris Wheel (Chernograd East Plaza: 68420, -67620)
     const fwGrp = new THREE.Group();
     fwGrp.position.set(68420, baseY, -67620);
     for (const sx of [-5.5, 5.5]) {
@@ -780,10 +791,10 @@ Object.assign(KK.World.prototype, {
     addBoxCollider(68420, -67620, 7.0, 9.0, baseY - 2, baseY + 38, "Chernograd Frozen Ferris Wheel");
     this.rootGroup.add(fwGrp);
 
-    // B. Colossal Duga-140 Over-the-Horizon Radar Array (66450, -70100 — 105m tall rusted lattice wall!)
-    const dugaY = this.getBaseHeight(66450, -70100);
+    // B. Colossal Duga-140 Over-the-Horizon Radar Array (61200, -73200 — Far NW, 100% clear of CZD Airport flight paths!)
+    const dugaY = this.getBaseHeight(61200, -73200);
     const dugaGrp = new THREE.Group();
-    dugaGrp.position.set(66450, dugaY, -70100);
+    dugaGrp.position.set(61200, dugaY, -73200);
     dugaGrp.rotation.y = 0.32;
     for (let col = -4; col <= 4; col++) {
       const mast = new THREE.Mesh(new THREE.BoxGeometry(2.2, 105, 2.2), matRust);
@@ -795,7 +806,7 @@ Object.assign(KK.World.prototype, {
     }
     const dSign = this._makeLoreSignMesh(14, 3.6, "#141618", "#ef4444", "OBJECT DUGA-140 // OTH RADAR", "RESTRICTED SOVIET WOODPECKER ARRAY", "HIGH RESIDUAL RF & GAMMA ZONE");
     dSign.position.set(0, 6.5, 16); dugaGrp.add(dSign);
-    addBoxCollider(66450, -70100, 82, 4.5, dugaY - 2, dugaY + 105, "Duga-140 Radar Array");
+    addBoxCollider(61200, -73200, 82, 4.5, dugaY - 2, dugaY + 105, "Duga-140 Radar Array");
     poiGrp.add(dugaGrp);
 
     // C. Buryakovka Irradiated Vehicle Graveyard (69450, -69250)
@@ -814,7 +825,6 @@ Object.assign(KK.World.prototype, {
     }
     poiGrp.add(gyGrp);
 
-    // Add all groups & merge via Vertex-Color Material Collapse + distance culling!
     for (const [grp, dist] of [[cityGrp, 4000], [tunGrp, 4400], [reacGrp, 4500], [farmGrp, 4000], [airGrp, 4000], [poiGrp, 4800]]) {
       this.rootGroup.add(grp);
       if (this.registerStaticCullGroup) this.registerStaticCullGroup(grp, dist);
@@ -831,15 +841,14 @@ Object.assign(KK.World.prototype, {
     if (!this.pepelBastions || !this.pepelBastions.length) return false;
     for (let i = 0; i < this.pepelBastions.length; i++) {
       const b = this.pepelBastions[i];
-      if (Math.hypot(px - b.gateX, pz - b.gateZ) < 26) {
+      if (Math.hypot(px - b.gateX, pz - b.gateZ) < 34) {
         b.gateOpen = !b.gateOpen;
-        b.manualLock = !b.gateOpen;
         if (game && game.audio && game.audio.playImpact) game.audio.playImpact(0.65);
         if (game && game.ui) {
           game.ui.toast(
             b.gateOpen
-              ? `🔓 ${b.name.toUpperCase()} BLAST GATE OPENED! Close it behind you [N]!`
-              : `🔒 ${b.name.toUpperCase()} STEEL BLAST GATE SEALED! Monster-proof barrier locked!`
+              ? `🔓 ${b.name.toUpperCase()} BLAST GATE OPENED! Press [N] to seal it behind you!`
+              : `🔒 ${b.name.toUpperCase()} STEEL BLAST GATE SEALED! Solid monster-proof barrier locked!`
           );
         }
         return true;
@@ -853,11 +862,10 @@ Object.assign(KK.World.prototype, {
     const dIsland = Math.hypot(focusGx - pc.cx, focusGz - pc.cz);
     if (dIsland > 16000) return;
 
-    // 1. Slow eerie creaking rotation on the Frozen Ferris Wheel
     if (this._pepelFerrisWheel) this._pepelFerrisWheel.rotation.x += dt * 0.045;
 
-    // 2. PERMANENT THICK WALL OF FOG & HEAVY NUCLEAR-WINTER SNOW IN ALL 3 DEAD CITIES!
-    let cityFogBlend = 0, cityFogDens = 0.0022, cityFogHex = 0x4a504d, snowMult = 1.0;
+    // Readable, atmospheric Nuclear-Winter Fog & Snow in the 3 Dead Cities (never blinds you!)
+    let cityFogBlend = 0, cityFogDens = 0.0016, cityFogHex = 0x4a504d, snowMult = 1.0;
     if (KK.PEPEL_DEAD_CITIES) {
       for (let i = 0; i < KK.PEPEL_DEAD_CITIES.length; i++) {
         const dc = KK.PEPEL_DEAD_CITIES[i];
@@ -870,7 +878,7 @@ Object.assign(KK.World.prototype, {
             cityFogBlend = b;
             cityFogDens = dc.fogDensity;
             cityFogHex = dc.fogHex;
-            snowMult = 1.0 + (dc.snowRate || 1.0) * 2.5 * b;
+            snowMult = 1.0 + (dc.snowRate || 1.0) * 2.0 * b;
           }
         }
       }
@@ -878,31 +886,29 @@ Object.assign(KK.World.prototype, {
     if (cityFogBlend > 0.01 && game && game.scene && game.scene.fog && !(game.thermalMode > 0)) {
       if (!this._tmpCityFogCol) this._tmpCityFogCol = new THREE.Color();
       this._tmpCityFogCol.setHex(cityFogHex);
-      game.scene.fog.color.lerp(this._tmpCityFogCol, cityFogBlend * 0.88);
+      game.scene.fog.color.lerp(this._tmpCityFogCol, cityFogBlend * 0.65);
       game.scene.fog.density = Math.max(game.scene.fog.density, cityFogDens * cityFogBlend);
     }
 
-    // Falling Radioactive Ash-Snow (intensifies into heavy nuclear-winter snow wall inside the 3 dead cities!)
     this._pepelAshCd = (this._pepelAshCd || 0) - dt;
     if (this._pepelAshCd <= 0 && game && game.particles) {
-      this._pepelAshCd = 0.075;
+      this._pepelAshCd = 0.085;
       const py = (game.planes && game.planes.activePlane) ? game.planes.activePlane.gy : (game.onFoot ? game.playerFoot.y : (game.vehicle ? game.vehicle.pos.y : 0));
-      const count = Math.min(10, Math.round(3 * snowMult));
+      const count = Math.min(8, Math.round(3 * snowMult));
       for (let k = 0; k < count; k++) {
         const isSnowFlake = (k % 2 === 0);
         game.particles.emitRGB(
           focusGx + (Math.random() - 0.5) * 68, py + 11 + Math.random() * 14, focusGz + (Math.random() - 0.5) * 68,
-          (Math.random() - 0.5) * 3.8, -2.5 - Math.random() * 1.8, (Math.random() - 0.5) * 3.8,
+          (Math.random() - 0.5) * 3.5, -2.4 - Math.random() * 1.6, (Math.random() - 0.5) * 3.5,
           isSnowFlake ? 0.82 : 0.48, isSnowFlake ? 0.85 : 0.50, isSnowFlake ? 0.84 : 0.46,
-          0.50 + Math.random() * 0.45, 0, 3.6
+          0.45 + Math.random() * 0.40, 0, 3.4
         );
       }
     }
 
-    // Proximity Geiger Counter Clicker + Lethal Elephant's Foot Gamma Burn inside Isolated Unit-4 Reactor Hall!
-    const pr = KK.PEPEL_REACTOR || { cx: 68200, cz: -75800 };
+    const pr = KK.PEPEL_REACTOR || { cx: 68000, cz: -75800 };
     const dCore = Math.hypot(focusGx - pr.cx, focusGz - (pr.cz + 22));
-    const radIntensity = dCore < 42 ? 1.0 : (dCore < 320 ? 0.68 : (cityFogBlend > 0.25 ? 0.32 : 0.12));
+    const radIntensity = dCore < 42 ? 1.0 : (dCore < 320 ? 0.68 : (cityFogBlend > 0.25 ? 0.30 : 0.12));
     this._pepelGeigerCd = (this._pepelGeigerCd || 0) - dt;
     if (this._pepelGeigerCd <= 0 && game && game.audio && game.audio.playGeigerClick) {
       this._pepelGeigerCd = dCore < 42 ? (0.04 + Math.random() * 0.05) : (0.28 + Math.random() * (1.2 - radIntensity));
@@ -927,33 +933,33 @@ Object.assign(KK.World.prototype, {
       }
     }
 
-    // 3. WALLED BASTIONS: Blast Gate Animation + Breach Massacre & Armed Militia Last Stand!
     if (!this.pepelBastions || !this.pepelBastions.length) return;
     const plk = KK._activePlakuchiy;
     const nowT = performance.now() * 0.001;
 
     for (let i = 0; i < this.pepelBastions.length; i++) {
       const b = this.pepelBastions[i];
-      const dGate = Math.hypot(focusGx - b.gateX, focusGz - b.gateZ);
-      if (dGate < 17 && !b.manualLock) b.gateOpen = true;
-      else if (dGate > 30) { b.gateOpen = false; b.manualLock = false; }
-
       const tgtSlide = b.gateOpen ? 1.0 : 0.0;
       b.gateSlide += (tgtSlide - b.gateSlide) * Math.min(1, dt * 3.5);
-      const slideOff = b.gateSlide * (b.gateHalfW + 1.2);
-      b.gateLeft.position.x = -b.gateHalfW * 0.5 - slideOff;
-      b.gateRight.position.x = b.gateHalfW * 0.5 + slideOff;
+      const slideOff = b.gateSlide * (b.gateHalfW + 1.5);
+      if (b.isNSGate) {
+        b.gateLeft.position.x = -b.gateHalfW * 0.5 - slideOff;
+        b.gateRight.position.x = b.gateHalfW * 0.5 + slideOff;
+      } else {
+        b.gateLeft.position.z = -b.gateHalfW * 0.5 - slideOff;
+        b.gateRight.position.z = b.gateHalfW * 0.5 + slideOff;
+      }
+      // SOLID DYNAMIC GATE COLLIDER: Physically blocks cars & monsters when closed; opens cleanly when [N] is pressed!
+      if (b.gateCollider) {
+        b.gateCollider.yMax = (b.gateSlide > 0.65) ? (b.by - 20) : (b.by + b.wallH);
+      }
 
       const isOverrun = (b.aliveCount <= 0);
       for (let bi = 0; bi < b.beacons.length; bi++) {
         const bc = b.beacons[bi];
-        if (b.underBreach) {
-          bc.material.color.setHex(Math.sin(nowT * 14 + bi) > 0 ? 0xff1111 : 0x330000);
-        } else if (isOverrun) {
-          bc.material.color.setHex(0x661111);
-        } else {
-          bc.material.color.setHex(0xffb703);
-        }
+        if (b.underBreach) bc.material.color.setHex(Math.sin(nowT * 14 + bi) > 0 ? 0xff1111 : 0x330000);
+        else if (isOverrun) bc.material.color.setHex(0x661111);
+        else bc.material.color.setHex(0xffb703);
       }
 
       if (b.underBreach && !b.breachNotified) {
@@ -962,30 +968,46 @@ Object.assign(KK.World.prototype, {
         if (game && game.ui) game.ui.toast(`🚨 BREACH AT ${b.name.toUpperCase()}! PLAKUCHIY IS INSIDE — MILITIA OPENING FIRE!`, true);
       }
 
-      if (b.underBreach && plk && plk.alive) {
+      // Live Survivor & Militia Patrol / Idle / Breach Animation (ZERO frozen statues!)
+      const dBast = Math.hypot(focusGx - b.cx, focusGz - b.cz);
+      if (dBast < 280) {
         for (let si = 0; si < b.survivors.length; si++) {
           const sv = b.survivors[si];
           if (!sv.alive || !sv.mesh) continue;
-          const dxP = plk.gx - sv.gx, dzP = plk.gz - sv.gz;
-          const dPlk = Math.hypot(dxP, dzP);
-          if (sv.armed) {
-            sv.mesh.rotation.y = Math.atan2(dxP, dzP);
-            sv.fireCd -= dt;
-            if (sv.fireCd <= 0 && dPlk < 65) {
-              sv.fireCd = 0.42 + Math.random() * 0.35;
-              plk.damage(14, { y: plk.gy + 1.7 }, game, true);
-              if (game && game.particles) {
-                game.particles.emitRGB(sv.gx, sv.gy + 1.35, sv.gz, (dxP / Math.max(1, dPlk)) * 28, 0.5, (dzP / Math.max(1, dPlk)) * 28, 1.0, 0.85, 0.25, 0.65, 0, 0.22);
+          if (b.underBreach && plk && plk.alive) {
+            const dxP = plk.gx - sv.gx, dzP = plk.gz - sv.gz;
+            const dPlk = Math.hypot(dxP, dzP);
+            if (sv.armed) {
+              sv.mesh.rotation.y = Math.atan2(dxP, dzP);
+              sv.fireCd -= dt;
+              if (sv.fireCd <= 0 && dPlk < 65) {
+                sv.fireCd = 0.42 + Math.random() * 0.35;
+                plk.damage(14, { y: plk.gy + 1.7 }, game, true);
+                if (game && game.particles) {
+                  game.particles.emitRGB(sv.gx, sv.gy + 1.35, sv.gz, (dxP / Math.max(1, dPlk)) * 28, 0.5, (dzP / Math.max(1, dPlk)) * 28, 1.0, 0.85, 0.25, 0.65, 0, 0.22);
+                }
               }
+            } else if (dPlk < 45) {
+              const fleeAng = Math.atan2(-dxP, -dzP);
+              sv.mesh.rotation.y = fleeAng;
+              sv.lx = Math.max(-b.halfW + 8, Math.min(b.halfW - 8, sv.lx + Math.sin(fleeAng) * 4.5 * dt));
+              sv.lz = Math.max(-b.halfD + 8, Math.min(b.halfD - 8, sv.lz + Math.cos(fleeAng) * 4.5 * dt));
+              sv.gx = b.cx + sv.lx; sv.gz = b.cz + sv.lz;
+              sv.mesh.position.set(sv.lx, Math.abs(Math.sin(nowT * 10 + sv.phase)) * 0.12, sv.lz);
             }
-          } else if (dPlk < 38) {
-            const fleeAng = Math.atan2(-dxP, -dzP);
-            sv.mesh.rotation.y = fleeAng;
-            const nx = Math.max(-b.halfW + 6, Math.min(b.halfW - 6, sv.lx + Math.sin(fleeAng) * 4.5 * dt));
-            const nz = Math.max(-b.halfD + 6, Math.min(b.halfD - 6, sv.lz + Math.cos(fleeAng) * 4.5 * dt));
-            sv.lx = nx; sv.lz = nz;
-            sv.gx = b.cx + nx; sv.gz = b.cz + nz;
-            sv.mesh.position.x = nx; sv.mesh.position.z = nz;
+          } else if (sv.armed) {
+            // Armed Militia Guards slowly pace back and forth guarding the Blast Gate!
+            const pace = Math.sin(nowT * 0.65 + sv.phase) * 5.0;
+            const nlx = b.isNSGate ? (sv.baseLx + pace) : sv.baseLx;
+            const nlz = b.isNSGate ? sv.baseLz : (sv.baseLz + pace);
+            sv.lx = nlx; sv.lz = nlz;
+            sv.gx = b.cx + nlx; sv.gz = b.cz + nlz;
+            sv.mesh.position.set(nlx, Math.abs(Math.sin(nowT * 3.8 + sv.phase)) * 0.06, nlz);
+            sv.mesh.rotation.y = Math.sin(nowT * 0.55 + sv.phase) * 0.9;
+          } else {
+            // Gas-masked citizens sway & huddle nervously around burn barrels
+            sv.mesh.rotation.y = sv.phase + Math.sin(nowT * 0.9 + sv.phase) * 0.45;
+            sv.mesh.position.y = Math.sin(nowT * 2.2 + sv.phase) * 0.03;
           }
         }
       }

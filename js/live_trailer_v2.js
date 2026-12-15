@@ -9,10 +9,10 @@
 window.KK = window.KK || {};
 
 KK.LIVE_TRAILER_V2_CONFIG = {
-  versionLabel: "v32.2.1 ONLINE",
+  versionLabel: "v32.2.2 ONLINE",
   titleTop: "WELCOME TO",
   titleMain: "KRASNO-KAMENKA OBLAST",
-  titleSub: "v32.2.1 ONLINE  •  200 × 200 KM  •  100% PROCEDURAL WEBGL",
+  titleSub: "v32.2.2 ONLINE  •  200 × 200 KM  •  100% PROCEDURAL WEBGL",
   shutterCutSec: 1.05,
   letterboxHeight: "9vh",
 

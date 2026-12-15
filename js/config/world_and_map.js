@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v32.2.1";
-KK.VERSION_FULL = "v32.2.1 ONLINE";
+KK.VERSION = "v32.2.2";
+KK.VERSION_FULL = "v32.2.2 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -75,7 +75,7 @@ KK.ZOLOTOY_AIRPORT = {
   rwyEastX:  480    // Runway 36R / 18L local X
 };
 
-// v32.2.1 OSTROV PEPEL-140: 3 DEAD NUCLEAR-WINTER CITIES, ISOLATED UNIT-4 REACTOR & 3 WALLED SURVIVOR BASTIONS
+// v32.2.2 OSTROV PEPEL-140: 3 DEAD NUCLEAR-WINTER CITIES, ISOLATED UNIT-4 REACTOR & 3 WALLED SURVIVOR BASTIONS
 KK.PEPEL_CITY = {
   cx: 68000, cz: -68000,
   halfSpan: 1350,   // Central dead metropolis (ZERO active signs of life!)
@@ -84,24 +84,24 @@ KK.PEPEL_CITY = {
   spireHeight: 680  // Half-sheared leaning Bastion Spire centerpiece
 };
 KK.PEPEL_DEAD_CITIES = [
-  { id: "chernograd_0", name: "Chernograd-0 (Central Dead Metropolis)", cx: 68000, cz: -68000, radius: 1350, fogDensity: 0.0086, fogHex: 0x3b403c, snowRate: 1.0,  style: "metro" },
-  { id: "severo_zavod", name: "Severo-Zavod (West Industrial Ruins)",   cx: 62200, cz: -66400, radius: 780,  fogDensity: 0.0068, fogHex: 0x56606b, snowRate: 0.85, style: "industrial" },
-  { id: "krasny_mir",   name: "Krasny-Mir (SE Dead Residential City)",  cx: 72400, cz: -63200, radius: 740,  fogDensity: 0.0054, fogHex: 0x697063, snowRate: 0.70, style: "residential" }
+  { id: "chernograd_0", name: "Chernograd-0 (Central Dead Metropolis)", cx: 68000, cz: -68000, radius: 1350, fogDensity: 0.0026, fogHex: 0x4a504d, snowRate: 1.0,  style: "metro" },
+  { id: "severo_zavod", name: "Severo-Zavod (West Industrial Ruins)",   cx: 62200, cz: -66400, radius: 780,  fogDensity: 0.0020, fogHex: 0x5c6670, snowRate: 0.85, style: "industrial" },
+  { id: "krasny_mir",   name: "Krasny-Mir (SE Dead Residential City)",  cx: 72400, cz: -63200, radius: 740,  fogDensity: 0.0017, fogHex: 0x697063, snowRate: 0.70, style: "residential" }
 ];
 KK.PEPEL_AIRPORT = {
   cx: 73400, cz: -68200,
   halfX: 720,
   halfZ: 920,
-  rwyWestX: -440,   // Clear landable west runway (36L/18R)
+  rwyWestX: -440,   // Clear landable west runway (36L/18R at x=72960)
   rwyEastX:  440    // Cratered east runway with snapped airliner wreck
 };
 KK.PEPEL_TUNNELS = [
   { id: "pepel_tun_west",  name: "West Quarantine Mountain Tunnel", cx: 65450, cz: -68000, len: 1050, halfW: 11.5, h: 10.5, axis: "x" },
-  { id: "pepel_tun_east",  name: "East CZD Airfield Tunnel",        cx: 70550, cz: -68100, len: 1050, halfW: 11.5, h: 10.5, axis: "x" },
+  { id: "pepel_tun_east",  name: "East CZD Airfield Tunnel",        cx: 70550, cz: -68000, len: 1050, halfW: 11.5, h: 10.5, axis: "x" },
   { id: "pepel_tun_north", name: "North Reactor Pass Tunnel",       cx: 68000, cz: -70550, len: 920,  halfW: 11.5, h: 10.5, axis: "z" }
 ];
 KK.PEPEL_REACTOR = {
-  cx: 68200, cz: -75800, // Far north & completely isolated from all living settlements!
+  cx: 68000, cz: -75800, // Far north & completely isolated from all living settlements!
   halfX: 280, halfZ: 210,
   name: "Vostochny Unit-4 Nuclear Complex (Isolated Ground Zero)"
 };
@@ -240,7 +240,7 @@ KK.TOWNS = [
   { id: 11, name: "Zolotoy City (Metro Center)", survivability: "HIGH", survScore: 98, survColor: "#ffd166", survNote: "4× Area Dubai Mega-City • 828m Burj Mahiba, 8-Lane Expressway, 4-Level Parking Hub, Grand Mall, Canal & Elevated Metro", biome: "savanna", x: -68000, z: 61000, hasGarage: true, hasDock: true, isIsland: true, isMetro: true, desc: "HQ of the Southern Defense Pact & Silver Directive! Colossal 3.36×3.36 km Dubai-inspired savanna megacity crowned by the 828m Burj Mahiba, Sheikh Zolotoy 8-lane expressway with curved off-ramps into a 4-level spiral parking hub & 2-story enterable Grand Mahiba Mall, Zolotoy Canal & Marina, Old Souk, Crescent Arch Hotel & Elevated Metro!" },
   { id: 12, name: "Borey Icebreaker Port", survivability: "LOW", survScore: 42, survColor: "#8ecae6", survNote: "Frozen Syndicate polar hub • Sanctioned smugglers & sea-ice flats", biome: "arctic", x: -58500, z: -63500, hasGarage: true, hasDock: true, isIsland: true, desc: "Sanctioned Frozen Syndicate harbor run by crooked port bosses trading stripped Arctic alloys down the Site-140 Smuggler Corridor." },
   { id: 13, name: "Coral Cay Smuggler Pier", survivability: "HIGH", survScore: 84, survColor: "#48cae4", survNote: "Smuggler Corridor Exchange • Arctic alloys swapped for rice & stolen diesel", biome: "tropical", x: 77000, z: -6000, hasGarage: true, hasDock: true, isIsland: true, desc: "Neutral turquoise atoll at the mouth of the Site-140 Smuggler Corridor where Severnyy runners swap Arctic alloys for Tropikan rice & stolen Savanna diesel." },
-  { id: 14, name: "Zastava-14 Quarantine Bastion", survivability: "EXTREME", survScore: 16, survColor: "#b8ff3b", survNote: "Walled West Perimeter Sanctuary • Scrap Shanties, Blast Gate [N] & Garage", biome: "radioactive", x: 64200, z: -68800, hasGarage: true, hasDock: true, isIsland: true, desc: "Fortified 12m-walled survivor outpost outside the dead city of Chernograd-0. Scraping by on salvaged generators, burn barrels & rusted scrap shanties." },
+  { id: 14, name: "Zastava-14 Quarantine Bastion", survivability: "EXTREME", survScore: 16, survColor: "#b8ff3b", survNote: "Walled West Perimeter Sanctuary • Scrap Shanties, Blast Gate [N] & Garage", biome: "radioactive", x: 64200, z: -68000, hasGarage: true, hasDock: true, isIsland: true, desc: "Fortified 12m-walled survivor outpost outside the dead city of Chernograd-0. Scraping by on salvaged generators, burn barrels & rusted scrap shanties." },
   { id: 15, name: "Desa Kabut (Highland Village)", survivability: "MODERATE", survScore: 62, survColor: "#2de08b", survNote: "Large Tropikan terraced village between twin volcanoes", biome: "tropical", x: 69200, z: 62200, hasGarage: true, hasDock: true, isIsland: true, desc: "Bustling highland village packed with stilt houses, warung stalls & tight winding switchbacks between Gunung Api & Gunung Danau." },
   { id: 16, name: "Danau Merah (Crater Lake)", survivability: "LOW", survScore: 48, survColor: "#ff9f1c", survNote: "Volcanic crater lake village & dirt jungle airstrip", biome: "tropical", x: 78600, z: 69400, hasGarage: true, hasDock: true, isIsland: true, desc: "Misty highland village overlooking the volcanic crater lake. Iffy bridges & narrow hairpins — heavy trucks beware!" },
   { id: 17, name: "Solnechny Heights (Superhuman Suburb)", survivability: "HIGH", survScore: 94, survColor: "#ffd166", survNote: "Neo-futurist titanium sky-villas • Megastructure solar pylons & bridgehead defense", biome: "savanna", x: -57200, z: 53400, hasGarage: true, hasDock: true, isIsland: true, desc: "Elevated industrial-superhuman residential enclave perched above the Savanna Mega-Bridge checkpoint — glass sky-villas, glowing titanium energy pylons & automated solar arches." },
@@ -267,8 +267,8 @@ KK.TOWNS = [
   { id: 35, name: "Tumannyy Ghost Monotown", survivability: "EXTREME", survScore: 14, survColor: "#ff3b5c", survNote: "Hollowed Soviet ghost city • Sheared panel blocks & frozen Ferris wheel", biome: "arctic", decayLevel: 3, decayStyle: "monotown", x: -64600, z: -75600, hasGarage: true, hasDock: true, isIsland: true, desc: "Skeletal 5-story brutalist apartments slowly swallowed by northern blizzards. Pitch-black window cavities, rusted playground ruins & one lonely flickering bulb." },
   { id: 36, name: "Snegopad Ice-Locked Siding", survivability: "LOW", survScore: 24, survColor: "#94a3b8", survNote: "Wind-scoured rail siding • Derailed boxcars & listing water tower", biome: "arctic", decayLevel: 2, decayStyle: "siding", x: -57400, z: -58800, hasGarage: true, hasDock: true, isIsland: true, desc: "Lonely wind-scoured southern freight siding buried under permafrost. Derailed Soviet boxcars, cracked concrete water tower & dead telegraph poles." },
   { id: 37, name: "Outpost Vostok (Bastion Staging)", survivability: "HIGH", survScore: 86, survColor: "#38bdf8", survNote: "Forward staging isle just outside Bastion-140 • Airfield, Port & Tank Garage", biome: "arctic", x: -3400, z: -65700, hasGarage: true, hasDock: true, isIsland: true, desc: "Tactical forward staging island situated right outside Bastion-140's perimeter firing range! Features a full spawnable tank garage, assault pier & 540m airstrip for launching armored, naval, and air raids." },
-  { id: 38, name: "CZD Airfield Refugee Bastion", survivability: "EXTREME", survScore: 14, survColor: "#b8ff3b", survNote: "Walled Eastern Airfield Sanctuary • Blast Gate [N], Hangar Garage & Freight Hub", biome: "radioactive", x: 73260, z: -67980, hasGarage: true, hasDock: true, isIsland: true, desc: "Fortified survivor compound built around the derelict CZD hangar on Ostrov Pepel-140's eastern shelf. Reached via the East Mountain Tunnel or RWY 36L/18R." },
-  { id: 39, name: "Severnyy Salvage Outpost", survivability: "EXTREME", survScore: 12, survColor: "#b8ff3b", survNote: "Walled North Perimeter Outpost • Blast Gate [N] & Garage (3.6km South of Unit-4!)", biome: "radioactive", x: 68000, z: -72200, hasGarage: true, hasDock: true, isIsland: true, desc: "Decaying walled salvage outpost north of Chernograd-0's mountain ring, safely 3.6km south of the isolated Vostochny Unit-4 nuclear ruins." }
+  { id: 38, name: "CZD Airfield Refugee Bastion", survivability: "EXTREME", survScore: 14, survColor: "#b8ff3b", survNote: "Walled Eastern Airfield Sanctuary • Blast Gate [N], Garage & Freight Hub (West of Runway)", biome: "radioactive", x: 72250, z: -68000, hasGarage: true, hasDock: true, isIsland: true, desc: "Fortified survivor compound situated cleanly west of the derelict CZD runway on Ostrov Pepel-140's eastern shelf. Reached straight through the East Mountain Tunnel." },
+  { id: 39, name: "Severnyy Salvage Outpost", survivability: "EXTREME", survScore: 12, survColor: "#b8ff3b", survNote: "Walled North Perimeter Outpost • Blast Gate [N] & Garage (3.8km South of Unit-4!)", biome: "radioactive", x: 68000, z: -72000, hasGarage: true, hasDock: true, isIsland: true, desc: "Decaying walled salvage outpost north of Chernograd-0's mountain ring, safely 3.8km south of the isolated Vostochny Unit-4 nuclear ruins." }
 ];
 
 KK.ROAD_LINKS = [
@@ -277,8 +277,8 @@ KK.ROAD_LINKS = [
   [3, 4], [3, 8], [4, 6], [4, 7],
   [5, 6], [6, 7],
   [0, 9], [2, 9], [5, 9],
-  // v32.2.1 Ostrov Pepel-140 Real Terrain Road Network (Links all 3 Walled Settlements cleanly on [M] GPS Map!)
-  [14, 38], [14, 39], [38, 39],
+  // v32.2.2 Ostrov Pepel-140 Straight Tunnel Highway ([14,38] runs dead-straight along z=-68000 through West & East Tunnels — ZERO runway overlap!)
+  [14, 38],
   // v18.3 Ostrov Tropika: 7-Village Mountain Switchback Ring + Volcano Highland Climb!
   [10, 22], [22, 15], [15, 25], [25, 16], [16, 24], [24, 23], [23, 10], [15, 23], [15, 24],
   // v18.5 Pulau Batu Api (Largest Outer Tropika Island) Coastal-to-Highland Road!
