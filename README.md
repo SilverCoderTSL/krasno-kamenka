@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.1.3 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.3 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -28,6 +28,14 @@ npx serve .
 | **Aviation** | `W/S` Throttle · `Arrow Keys` Pitch/Roll · `A/D` Rudder · `G` Gear · `V` VTOL · `1/2/3` Weapons · `B` Flares · `Space` Airbrake |
 | **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `L/K` Nav Lights / Searchlight |
 | **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.3 ONLINE — Arcade Garage Showroom Overhaul (`js/start_menu.js`, `css/menu.css`, `index.html`)
+- **Detailed 3D Garage Bay & Overhead Lights:** Rebuilt the start menu backdrop into an enclosed industrial mechanic garage with concrete epoxy flooring, hazard-striped turntable bay, roll-up shutter door, illuminated `KRASNO GARAGE // BAY 04` sign, roof trusses, 3 overhead light banks with volumetric light cones, rolling red tool chest, tire stacks, oil drums, and a telemetry workbench.
+- **Suspension Drop-In Bounce & Idle Engine Rumble:** Vehicles spin smoothly on the turntable, drop in with damped spring suspension bounce and camera punch when selected, idle with class-tuned engine vibration and exhaust wisps, and rev higher with torque rock, exhaust bursts, and rising engine audio when launching into the world.
+- **Class-Colored Stage Mood & Bold Arcade UI:** Overhauled the entire start menu interface into a high-energy arcade garage aesthetic with skewed tabs, class-colored vehicle cards + HP tags, dynamic garage neon/lighting + UI accent themes (`Street`, `4×4 Overland`, `Heavy`, `Military`, `Classified`), animated segmented performance bars (`Power`, `Torque`, `Speed`, `Armor/Mass`), reactive 3D driver emotes, and arcade WebAudio select/launch SFX.
+- **Arcade Iris Wipe Launch Transition:** Pressing **LAUNCH INTO OBLAST** revs the vehicle up while a glowing circular iris wipe shrinks to black, loads you into the world, and smoothly opens back up into live gameplay.
 
 ---
 
