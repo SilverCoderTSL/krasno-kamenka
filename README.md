@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.1.0 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.1.1 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -31,7 +31,7 @@ npx serve .
 
 ---
 
-## What's New in v32.1.0 ONLINE
+## What's New in v32.1.1 ONLINE
 
 ### 1. Unified Ballistics, Tank Combat & Armored Overhaul (`js/core/projectiles.js`, `js/vehicles/cars/uvz/t72.js`, `js/vehicles/cars/pindad/harimau.js`, `js/vehicles/builder_vehicle_assembly.js`)
 - **Unified `KK.BaseProjectile` & `KK.OrdnanceMeshFactory`:** Centralized shells, rockets, MANPADS, and Yamato 460mm ogive shells so RPG-7V warheads damage vehicles/aircraft, gunfire and autocannons fell trees consistently, and MANPADS lock onto drones and helicopters.

@@ -594,43 +594,62 @@ Object.assign(KK.UIManager.prototype, {
       const hpPct = Math.round(((activePlane.hp !== undefined ? activePlane.hp : activePlane.maxHp || 100) / Math.max(1, activePlane.maxHp || 100)) * 100);
       const fuelPct = Math.round(((activePlane.fuel !== undefined ? activePlane.fuel : 100) / Math.max(1, activePlane.fuelCapacity || 100)) * 100);
       const iconFlt = isHeli ? "🚁" : (isMil ? "🎯" : "✈");
-      setTxt("flt-name", `${iconFlt} ${sp.name.toUpperCase()} (${hpPct}% HP)`);
-      setTxt("flt-mode", activePlane.ceilingFlameout ? "CEILING FLAMEOUT!" : (activePlane.fuel <= 0 ? "FLAMEOUT!" : (activePlane.airbraking ? "AIRBRAKE" : (activePlane.groundBraking ? "WHEEL BRK" : fltState))));
+      setTxt("flt-name", `${iconFlt} ${sp.name.toUpperCase()}`);
+      setTxt("flt-mode", activePlane.ceilingFlameout ? "FLAMEOUT" : (activePlane.fuel <= 0 ? "NO FUEL" : (activePlane.airbraking ? "AIRBRAKE" : (activePlane.groundBraking ? "BRAKING" : fltState))));
+      setTxt("flt-hp-pct", `${hpPct}%`);
+      setStyle("flt-hp-bar", "width", `${Math.max(0, Math.min(100, hpPct))}%`);
+      setStyle("flt-hp-bar", "background", hpPct <= 25 ? "#ef4444" : (hpPct <= 55 ? "#f59e0b" : "linear-gradient(90deg, #10b981, #34d399)"));
+      setStyle("flt-hp-pct", "color", hpPct <= 25 ? "#ff4d6d" : (hpPct <= 55 ? "#fbbf24" : "#34d399"));
+
       setTxt("flt-kmh", String(Math.round(activePlane.speedKmh || 0)));
-      setTxt("flt-alt", `ALT ${Math.round(activePlane.agl || 0)}m / ${Math.round(ceilM / 100) / 10}km`);
+      const machStr = !isHeli ? ` M${((activePlane.speedKmh || 0) / 1225).toFixed(2)}` : "";
+      setTxt("flt-thr-lbl", `${isHeli ? "COL" : "THR"} ${thrPct}%${machStr}`);
+      setStyle("flt-thr-bar", "width", `${Math.max(0, Math.min(100, thrPct))}%`);
+      setCls("flt-thr-bar", "ab", !isHeli && thrPct >= 92);
+
+      const aglM = Math.round(activePlane.agl || 0);
+      setTxt("flt-alt", `${aglM}m AGL`);
+      setTxt("flt-ceil-lbl", `MAX ${(ceilM / 1000).toFixed(1)}km`);
+      setStyle("flt-ceil-bar", "width", `${Math.max(0, Math.min(100, ceilFrac * 100))}%`);
       setCls("flt-alt", "flt-alt-crit", ceilFrac >= 0.92);
-      if (ceilFrac < 0.92) {
-        const altCol = ceilFrac >= 0.78 ? "#fb923c" : (ceilFrac >= 0.65 ? "#facc15" : (isHeli ? "#fde68a" : (isMil ? "#34d399" : "#7dd3fc")));
-        setStyle("flt-alt", "color", altCol);
-      } else {
-        setStyle("flt-alt", "color", "#ff2a48");
-      }
-      if (isHeli) {
-        const vsi = Math.round(activePlane.vy || 0);
-        setTxt("flt-hdg", `HDG ${String(hdg).padStart(3, "0")}° • COLL ${thrPct}% • VSI ${vsi >= 0 ? "+" : ""}${vsi}m/s`);
-      } else if (isMil) {
-        const mach = ((activePlane.speedKmh || 0) / 1225).toFixed(2);
-        setTxt("flt-hdg", `HDG ${String(hdg).padStart(3, "0")}° • M${mach} • THR ${thrPct}%`);
-      } else {
-        setTxt("flt-hdg", `HDG ${String(hdg).padStart(3, "0")}° • THR ${thrPct}% • CIV`);
-      }
+      const altCol = ceilFrac >= 0.92 ? "#ff2a48" : (ceilFrac >= 0.78 ? "#fb923c" : (ceilFrac >= 0.65 ? "#facc15" : (isHeli ? "#fde68a" : (isMil ? "#34d399" : "#7dd3fc"))));
+      setStyle("flt-alt", "color", altCol);
+      setStyle("flt-ceil-bar", "background", altCol);
+
+      const vsi = Math.round(activePlane.vy || 0);
+      setTxt("flt-hdg", `HDG ${String(hdg).padStart(3, "0")}° • VSI ${vsi >= 0 ? "+" : ""}${vsi}m/s`);
+
       setTxt("flt-fuel", `${fuelPct}%`);
       setStyle("flt-fuel", "color", fuelPct <= 18 ? "#ff4d6d" : (fuelPct <= 40 ? "#ffd166" : "#2de08b"));
-      setTxt("flt-gload", isHeli ? `RPM ${Math.round(62 + thrPct * 0.38)}%` : `${(activePlane.gLoad || 1.0).toFixed(1)}G`);
+      setTxt("flt-gload-lbl", isHeli ? "ROTOR" : "G-LOAD");
+      setTxt("flt-gload", isHeli ? `${Math.round(62 + thrPct * 0.38)}%` : `${(activePlane.gLoad || 1.0).toFixed(1)}G`);
       setTxt("flt-gear", isHeli ? (activePlane.onGround ? "SKIDS" : "AIR") : (activePlane.gearDown ? "DOWN" : "UP"));
       setStyle("flt-gear", "color", activePlane.gearDown ? "#2de08b" : "#ffd166");
-      setTxt("flt-ammo", sp.military ? `C:${activePlane.ammoCannon} AA:${activePlane.ammoAAM || 0} AG:${activePlane.ammoAGM || 0}` : (sp.cargoCap ? "CARGO" : "CIVIL"));
-      setTxt("flt-badge-brk", activePlane.onGround ? "WHEEL BRK [SPACE]" : (isHeli ? "AUTO-HOVER [SPACE]" : "AIRBRAKE [SPACE]"));
-      setCls("flt-badge-brk", "warn", !!(activePlane.airbraking || activePlane.groundBraking));
-      setCls("flt-badge-xray", "on", !!activePlane.xrayOn);
-      setTxt("flt-badge-msl", sp.military ? `WPN: ${activePlane.weaponMode === "CANNON" ? "GUNS" : (activePlane.weaponMode || "GUNS")} [WHEEL]` : "CIVIL");
-      setCls("flt-badge-msl", "on", sp.military);
-      setCls("flt-badge-tgt", "on", sp.military && game.planes && !!game.planes.lockedTargetId);
-      setCls("flt-badge-lights", "on", !!activePlane.lightsOn);
-      setCls("flt-badge-smoke", "on", !!activePlane.smokeOn);
-      setCls("flt-badge-flares", "warn", sp.military && activePlane.flares > 0);
-      setCls("flt-badge-armor", "on", !!activePlane.armorViewOn);
-      setCls("flt-badge-vtol", "on", !!activePlane.vtolMode);
+
+      const sysTags = [];
+      if (activePlane.vtolMode) sysTags.push("VTOL");
+      if (activePlane.airbraking || activePlane.groundBraking) sysTags.push("BRK");
+      if (activePlane.lightsOn) sysTags.push("NAV");
+      if (activePlane.smokeOn) sysTags.push("SMK");
+      setTxt("flt-sys", sysTags.length > 0 ? sysTags.join("·") : "NOMINAL");
+
+      const isArmed = !!(sp.military || activePlane.ammoCannon > 0 || activePlane.ammoAAM > 0 || activePlane.ammoAGM > 0);
+      setCls("flt-weapons-strip", "hidden", !isArmed);
+      if (isArmed) {
+        const wMode = activePlane.weaponMode === "CANNON" ? "GUNS" : (activePlane.weaponMode || "GUNS");
+        setTxt("flt-wpn-mode", wMode);
+        const isLocked = !!(game.planes && game.planes.lockedTargetId);
+        setTxt("flt-lock-state", isLocked ? "LOCKED" : "SEARCH");
+        setCls("flt-lock-state", "locked", isLocked);
+        const setChip = (id, lbl, val) => {
+          const el = getEl(id);
+          if (el) el.innerHTML = `${lbl} <b>${val}</b>`;
+        };
+        setChip("flt-ammo-gun", "GUN", activePlane.ammoCannon || 0);
+        setChip("flt-ammo-aam", "AA", activePlane.ammoAAM || 0);
+        setChip("flt-ammo-agm", "AG", activePlane.ammoAGM || 0);
+        setChip("flt-ammo-flr", "FLR", activePlane.flares || 0);
+      }
 
       setTxt("hud-coords", `${(activePlane.gx / 1000).toFixed(2)}km, ${(activePlane.gz / 1000).toFixed(2)}km | AIRBORNE`);
       setTxt("hud-cash", "$" + Math.floor(game.money).toLocaleString());

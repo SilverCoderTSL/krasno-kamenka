@@ -241,6 +241,8 @@ Object.assign(KK.World.prototype, {
 
   _storeChunk(cx, cz, key, chunk) {
     const intKey = (cx + 32768) * 65536 + (cz + 32768);
+    chunk.cx = cx;
+    chunk.cz = cz;
     chunk._intKey = intKey;
     this.chunks.set(key, chunk);
     this._chunkIntMap.set(intKey, chunk);
@@ -1636,8 +1638,6 @@ Object.assign(KK.World.prototype, {
       for (let i = 0; i < rockMatrices.length; i++) rInst.setMatrixAt(i, rockMatrices[i]);
       rInst.instanceMatrix.needsUpdate = true;
       rInst.frustumCulled = false;
-      rInst.userData._isClutter = true;
-      if (this._lastClutterAirborne || (this._lastClutterCx !== undefined && (Math.abs(cx - this._lastClutterCx) > 1 || Math.abs(cz - this._lastClutterCz) > 1))) rInst.visible = false;
       group.add(rInst);
     }
 
