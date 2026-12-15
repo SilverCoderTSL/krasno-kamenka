@@ -477,6 +477,65 @@
   flex-shrink: 0;
 }
 
+.sm-music-credit {
+  margin-top: 6px;
+  padding: 5px 8px;
+  border-radius: 4px;
+  background: rgba(4, 8, 15, 0.72);
+  border: 1px solid rgba(var(--sm-accent-rgb), 0.28);
+  display: flex;
+  align-items: center;
+  gap: 7px;
+  font-family: var(--kk-mono);
+  font-size: 10px;
+  color: rgba(226, 232, 240, 0.86);
+  letter-spacing: 0.4px;
+  cursor: pointer;
+  flex-shrink: 0;
+  transition: border-color 0.18s ease, background 0.18s ease;
+}
+.sm-music-credit:hover {
+  border-color: rgba(var(--sm-accent-rgb), 0.72);
+  background: rgba(var(--sm-accent-rgb), 0.12);
+}
+.sm-mc-bars {
+  display: inline-flex;
+  align-items: flex-end;
+  gap: 2px;
+  height: 11px;
+  flex-shrink: 0;
+}
+.sm-mc-bars i {
+  display: block;
+  width: 2.5px;
+  height: 5px;
+  background: var(--sm-accent);
+  border-radius: 1px;
+  animation: smEqPulse 0.9s ease-in-out infinite alternate;
+}
+.sm-mc-bars i:nth-child(2) { animation-delay: 0.22s; height: 9px; }
+.sm-mc-bars i:nth-child(3) { animation-delay: 0.44s; height: 6px; }
+@keyframes smEqPulse {
+  0% { transform: scaleY(0.35); opacity: 0.65; }
+  100% { transform: scaleY(1.0); opacity: 1; }
+}
+.sm-mc-label {
+  font-size: 8.5px;
+  font-weight: 900;
+  letter-spacing: 1.2px;
+  color: var(--sm-accent);
+  flex-shrink: 0;
+}
+.sm-mc-track {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+.sm-mc-track b {
+  color: #ffffff;
+  font-weight: 800;
+}
+
 /* ============================================================================
    BOTTOM-RIGHT ARCADE RIG CARD + ANIMATED PERFORMANCE BARS
    ============================================================================ */
