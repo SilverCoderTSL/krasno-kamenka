@@ -1039,7 +1039,23 @@ KK.MapController = class MapController {
         }
       }
 
-      // Colossal Vostochny Unit-4 Nuclear Reactor Complex & Cooling Towers
+      // Draw all 3 Dead Nuclear-Winter Cities on GPS Map!
+      if (KK.PEPEL_DEAD_CITIES) {
+        for (const dc of KK.PEPEL_DEAD_CITIES) {
+          if (dc.id === "chernograd_0") continue;
+          const [dx, dy] = this._toPx(dc.cx, dc.cz, W, H);
+          const dr = Math.max(5, (dc.radius / spanX) * W);
+          ctx.fillStyle = "rgba(75, 82, 78, 0.28)";
+          ctx.strokeStyle = "rgba(180, 190, 175, 0.55)";
+          ctx.lineWidth = 1.3;
+          ctx.beginPath(); ctx.arc(dx, dy, dr, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+          ctx.fillStyle = "#cbd5e1";
+          ctx.font = "700 9px monospace";
+          ctx.fillText(`☠ ${dc.name.split(" (")[0].toUpperCase()}`, dx - 34, dy - dr - 4);
+        }
+      }
+
+      // Colossal Isolated Vostochny Unit-4 Nuclear Reactor Complex & Cooling Towers
       if (KK.PEPEL_REACTOR) {
         const pr = KK.PEPEL_REACTOR;
         const [rx, ry] = this._toPx(pr.cx, pr.cz, W, H);

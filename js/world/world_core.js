@@ -620,6 +620,17 @@ KK.World = class World {
       const pc = KK.PEPEL_CITY;
       pc._baseH = Math.max((KK.SEA_LEVEL || -32) + 12.0, sampleRingAvg(pc.cx, pc.cz, 180));
     }
+    if (KK.PEPEL_DEAD_CITIES) {
+      for (const dc of KK.PEPEL_DEAD_CITIES) {
+        dc._baseH = (dc.id === "chernograd_0" && KK.PEPEL_CITY && KK.PEPEL_CITY._baseH !== undefined)
+          ? KK.PEPEL_CITY._baseH
+          : Math.max((KK.SEA_LEVEL || -32) + 10.0, sampleRingAvg(dc.cx, dc.cz, 150));
+      }
+    }
+    if (KK.PEPEL_REACTOR) {
+      const pr = KK.PEPEL_REACTOR;
+      pr._baseH = Math.max((KK.SEA_LEVEL || -32) + 12.0, sampleRingAvg(pr.cx, pr.cz, 140));
+    }
     if (KK.PEPEL_AIRPORT) {
       const pa = KK.PEPEL_AIRPORT;
       pa._baseH = (KK.PEPEL_CITY && KK.PEPEL_CITY._baseH !== undefined)
@@ -1007,15 +1018,27 @@ KK.World = class World {
         }
       }
     }
-    if (KK.PEPEL_REACTOR && KK.PEPEL_CITY && KK.PEPEL_CITY._baseH !== undefined) {
+    if (KK.PEPEL_DEAD_CITIES && gx > 54000 && gz < -54000) {
+      for (let di = 0; di < KK.PEPEL_DEAD_CITIES.length; di++) {
+        const dc = KK.PEPEL_DEAD_CITIES[di];
+        if (dc.id === "chernograd_0" || dc._baseH === undefined) continue;
+        const dD = Math.hypot(gx - dc.cx, gz - dc.cz);
+        if (dD < dc.radius + 240) {
+          const bD = dD < dc.radius + 60 ? 1.0 : Math.max(0, 1.0 - (dD - (dc.radius + 60)) / 180);
+          const sD = bD * bD * (3 - 2 * bD);
+          h = h * (1 - sD) + dc._baseH * sD;
+        }
+      }
+    }
+    if (KK.PEPEL_REACTOR && KK.PEPEL_REACTOR._baseH !== undefined) {
       const pr = KK.PEPEL_REACTOR;
       const ox = Math.max(0, Math.abs(gx - pr.cx) - pr.halfX);
       const oz = Math.max(0, Math.abs(gz - pr.cz) - pr.halfZ);
       const edgeD = Math.max(ox, oz);
-      if (edgeD < 130) {
-        const bR = edgeD <= 0 ? 1.0 : Math.max(0, 1.0 - edgeD / 130);
+      if (edgeD < 150) {
+        const bR = edgeD <= 0 ? 1.0 : Math.max(0, 1.0 - edgeD / 150);
         const sR = bR * bR * (3 - 2 * bR);
-        h = h * (1 - sR) + KK.PEPEL_CITY._baseH * sR;
+        h = h * (1 - sR) + pr._baseH * sR;
       }
     }
     if (KK.PORTS) {

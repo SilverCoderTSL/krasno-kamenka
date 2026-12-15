@@ -373,22 +373,38 @@ KK.PlakuchiyManager = class PlakuchiyManager {
     }
 
     const distPlayerCity = Math.hypot(focusGx - this.cityCx, focusGz - this.cityCz);
-    if (distPlayerCity > 15000) {
+    if (distPlayerCity > 15500) {
       this.mesh.visible = false;
       this.agitated = false;
       this.provoked = false;
       this.chasing = false;
       this.phase = 1;
+      this._wasOnPepel = false;
+      this._arrivalGrace = 25.0;
       this._updateBossHud(false);
       return;
     }
 
+    // 25-second Spawn / Arrival Grace Period: never ambushes you the second you spawn in or teleport to Pepel-140!
+    if (!this._wasOnPepel) {
+      this._wasOnPepel = true;
+      this._arrivalGrace = 25.0;
+      this.agitated = false;
+      this.provoked = false;
+      this.chasing = false;
+      this.phase = 1;
+      const ang = Math.random() * Math.PI * 2;
+      this.gx = focusGx + Math.cos(ang) * 320;
+      this.gz = focusGz + Math.sin(ang) * 320;
+    }
+    if ((this._arrivalGrace || 0) > 0) this._arrivalGrace = Math.max(0, this._arrivalGrace - dt);
+
     let distP = Math.hypot(this.gx - focusGx, this.gz - focusGz);
     if (distP > 900 && !this.chasing && !this.breachedBastion) {
       const ang = Math.random() * Math.PI * 2;
-      this.gx = focusGx + Math.cos(ang) * 240;
-      this.gz = focusGz + Math.sin(ang) * 240;
-      distP = 240;
+      this.gx = focusGx + Math.cos(ang) * 300;
+      this.gz = focusGz + Math.sin(ang) * 300;
+      distP = 300;
     }
 
     const isBlinkingOut = (this.specialState === "blink_out");
@@ -408,13 +424,21 @@ KK.PlakuchiyManager = class PlakuchiyManager {
 
     this._updateBossHud(this.phase === 4 && distP < 650);
 
-    // Trigger Escalation: Nighttime OR provoked by gunfire/close approach in nuclear winter gloom!
-    if (!this.agitated) {
+    // STRICT DAYTIME & SPAWN GRACE RULE:
+    // - Never auto-attacks during daytime (stays in eerie Phase 1 Weeping Roam unless the player shoots it!)
+    // - Never auto-attacks during the 25s spawn/arrival grace period!
+    if ((!isNight && !this.provoked) || (this._arrivalGrace > 0 && !this.provoked)) {
+      this.agitated = false;
+      this.chasing = false;
+      this.phase = 1;
+      this.fingersRemaining = 5;
+      this.specialState = "none";
+    } else if (!this.agitated && isNight && this._arrivalGrace <= 0) {
       this.agitateRollCd -= dt;
-      if (this.agitateRollCd <= 0 && distP < 260) {
-        this.agitateRollCd = isNight ? 3.8 : 7.5;
-        const chance = isNight ? (0.30 + closeness * 0.65) : (0.12 + closeness * 0.32);
-        if (Math.random() < chance || distP < (isNight ? 58 : 34)) {
+      if (this.agitateRollCd <= 0 && distP < 240) {
+        this.agitateRollCd = 4.5;
+        const chance = 0.25 + closeness * 0.65;
+        if (Math.random() < chance || distP < 52) {
           this.agitated = true;
           this.phase = 2;
           this.phaseTimer = 0;

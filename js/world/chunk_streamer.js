@@ -1556,15 +1556,30 @@ Object.assign(KK.World.prototype, {
         }
         colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.60 * scale, h: 8.5 * scaleY, kind: "tree", broken: false });
       } else if (isRadChunk || isVolcChunk) {
-        const sx = isRadChunk ? 0.75 : 0.85, sy = isRadChunk ? 0.85 : 0.95;
         const rotY = this.hash2(t * 17, cx + cz) * Math.PI * 2;
-        _curTreeTint = null;
-        _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean, rotY, hLean); _pDummy.scale.set(scale * sx, scaleY * sy, scale * sx); _pDummy.updateMatrix();
-        addInstPart("dead_t", this.geoTrunk, isVolcChunk ? this.matObsidian : this.matDeadWood, treeId, false, 0, 0, 0);
-        addInstPart("dead_b", this.geoDeadBranch, isVolcChunk ? this.matObsidian : this.matDeadWood, treeId, false, 1.0, 6.2, 0, 0, 0, -0.78);
-        addInstPart("dead_b", this.geoDeadBranch, isVolcChunk ? this.matObsidian : this.matDeadWood, treeId, false, -0.9, 7.6, 0.4, 0.45, 0, 0.72);
-        this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "dead", rx, ry: ryBase, rz, scale });
-        colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: (isRadChunk ? 0.45 : 0.50) * scale, h: (isRadChunk ? 7.5 : 8.5) * scaleY, kind: "tree", broken: false });
+        if (isRadChunk && this.hash2(t * 29 + cx, cz * 13) < 0.24) {
+          // Sparse hardy regrowing Red-Forest young conifers pushing back through the radioactive ash!
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean * 0.5, rotY, hLean * 0.5);
+          _pDummy.scale.set(scale * 0.85, scaleY * 0.92, scale * 0.85); _pDummy.updateMatrix();
+          _curTreeTint = null;
+          addInstPart("trk", this.geoTrunk, this.matDeadWood, treeId, false, 0, 0, 0, 0, 0, 0, 0.95, 0.85, 0.95);
+          addInstPart("sp1", this.geoPine1, this.matSnowPine, treeId, false, 0, 0, 0);
+          addInstPart("sp2", this.geoPine2, this.matSnowPine, treeId, false, 0, 0, 0);
+          this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "snowpine", rx, ry: ryBase, rz, scale });
+          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: 0.55 * scale, h: 7.5 * scaleY, kind: "tree", broken: false });
+        } else {
+          // Larger, thicker blasted charred tree stumps & skeletal dead trunks across the nuclear wasteland!
+          const sx = isRadChunk ? 1.65 : 0.85, sy = isRadChunk ? 1.35 : 0.95;
+          _curTreeTint = null;
+          _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(hLean * 1.15, rotY, hLean * 1.15); _pDummy.scale.set(scale * sx, scaleY * sy, scale * sx); _pDummy.updateMatrix();
+          addInstPart("dead_t", this.geoTrunk, isVolcChunk ? this.matObsidian : this.matDeadWood, treeId, false, 0, 0, 0);
+          if (!isRadChunk || (t % 3 !== 0)) {
+            addInstPart("dead_b", this.geoDeadBranch, isVolcChunk ? this.matObsidian : this.matDeadWood, treeId, false, 1.0, 5.4, 0, 0, 0, -0.82);
+            addInstPart("dead_b", this.geoDeadBranch, isVolcChunk ? this.matObsidian : this.matDeadWood, treeId, false, -0.9, 6.8, 0.4, 0.45, 0, 0.76);
+          }
+          this.treeMeshMap.set(treeId, { instRefs: [], chunkKey, group, style: "dead", rx, ry: ryBase, rz, scale });
+          colliders.push({ id: treeId, x: gx, y: info.height, z: gz, r: (isRadChunk ? 0.78 : 0.50) * scale, h: (isRadChunk ? 9.0 : 8.5) * scaleY, kind: "tree", broken: false });
+        }
       } else if (isDesertChunk) {
         const rotY = this.hash2(t * 19, cx - cz) * Math.PI * 2;
         _pDummy.position.set(rx, ryBase, rz); _pDummy.rotation.set(0, rotY, hLean * 0.5); _pDummy.scale.set(scale, scaleY, scale); _pDummy.updateMatrix();
@@ -1662,6 +1677,7 @@ Object.assign(KK.World.prototype, {
       if (this.getMegaBridgeInfo(gx, gz)) continue;
       if (this._getRiverFordInfoInto(gx, gz, this._fordOut).blend > 0.08) continue;
 
+      if (isRadChunk || (gx > 54000 && gz < -54000)) continue;
       let blocked = false;
       for (const lm of KK.LANDMARKS) { if (Math.hypot(gx - lm.x, gz - lm.z) < 42) { blocked = true; break; } }
       if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 12) blocked = true;

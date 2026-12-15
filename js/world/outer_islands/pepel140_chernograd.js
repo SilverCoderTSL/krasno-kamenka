@@ -282,32 +282,22 @@ Object.assign(KK.World.prototype, {
     }
 
     // ------------------------------------------------------------------------
-    // 4. OPERATIONAL CONCRETE BUNKER GARAGE + LONE HAGGARD SURVIVOR
+    // 4. COLLAPSED BUILDING RUBBLE ENCROACHING ON DEAD-CITY ROADS (ZERO SIGNS OF LIFE!)
     // ------------------------------------------------------------------------
-    const gX = -240, gZ = -180;
-    const bunkRoof = new THREE.Mesh(new THREE.BoxGeometry(28, 1.6, 22), matConcrete);
-    bunkRoof.position.set(gX, 7.2, gZ); cityGrp.add(bunkRoof);
-    for (const sx of [-13.2, 13.2]) {
-      const wall = new THREE.Mesh(new THREE.BoxGeometry(1.6, 7.2, 22), matConcrete);
-      wall.position.set(gX + sx, 3.6, gZ); cityGrp.add(wall);
-      addBoxCollider(pc.cx + gX + sx, pc.cz + gZ, 1.0, 11.2, baseY - 1, baseY + 8, "Bunker Garage Wall");
+    for (let rb = 0; rb < 14; rb++) {
+      const side = (rb % 2 === 0) ? 1 : -1;
+      const along = -980 + (rb / 14) * 1960;
+      if (Math.abs(along) < 210) continue;
+      const onNS = rb < 7;
+      const rx = onNS ? (side * 8.5) : along;
+      const rz = onNS ? along : (side * 8.5);
+      const rw = 5.5 + (rb % 3) * 2.5, rh = 2.2 + (rb % 4) * 1.1, rd = 6.5 + (rb % 3) * 2.2;
+      const slab = new THREE.Mesh(new THREE.BoxGeometry(rw, rh, rd), (rb % 2 === 0) ? matConcrete : matCharred);
+      slab.position.set(rx, rh * 0.45, rz);
+      slab.rotation.set((rb % 3 - 1) * 0.14, rb * 0.7, (rb % 2 === 0 ? 1 : -1) * 0.18);
+      cityGrp.add(slab);
+      addBoxCollider(pc.cx + rx, pc.cz + rz, rw * 0.46, rd * 0.46, baseY - 1, baseY + rh + 0.5, "Collapsed Road Rubble");
     }
-    const backW = new THREE.Mesh(new THREE.BoxGeometry(28, 7.2, 1.6), matConcrete);
-    backW.position.set(gX, 3.6, gZ - 10.2); cityGrp.add(backW);
-    addBoxCollider(pc.cx + gX, pc.cz + gZ - 10.2, 14.2, 1.0, baseY - 1, baseY + 8, "Bunker Garage Back");
-    for (const lx of [-6, 6]) {
-      const lamp = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.25, 0.6), matSodium);
-      lamp.position.set(gX + lx, 6.2, gZ + 2); cityGrp.add(lamp);
-    }
-    const gen = new THREE.Mesh(new THREE.BoxGeometry(2.4, 1.5, 1.4), matHazard);
-    gen.position.set(gX + 10, 0.75, gZ + 8); cityGrp.add(gen);
-    addHaggardSurvivor(cityGrp, gX - 9.5, 0, gZ + 7.5, 0.6);
-
-    const gSign = this._makeLoreSignMesh(11.5, 3.4, "#151612", "#f59e0b",
-      "CHERNOGRAD-0 BUNKER GARAGE [OPERATIONAL]",
-      "GENERATOR ONLINE • DO NOT KILL ENGINE AFTER DUSK",
-      "PLAKUCHIY STALKS THE RING ROAD AT NIGHT");
-    gSign.position.set(gX, 9.5, gZ + 11.2); cityGrp.add(gSign);
 
     // ------------------------------------------------------------------------
     // 5. 3 BORED CONCRETE MOUNTAIN ROAD TUNNELS (Sodium-Lit Interiors + Open Graded Approaches!)
@@ -400,9 +390,10 @@ Object.assign(KK.World.prototype, {
     // ------------------------------------------------------------------------
     // 6. COLOSSAL VOSTOCHNY UNIT-4 NUCLEAR COMPLEX & ENCLOSED "ELEPHANT'S FOOT" REACTOR HALL!
     // ------------------------------------------------------------------------
+    const reacY = (pr._baseH !== undefined) ? pr._baseH : this.getBaseHeight(pr.cx, pr.cz);
     const reacGrp = new THREE.Group();
     reacGrp.name = "Vostochny_Unit4_Nuclear_Complex";
-    reacGrp.position.set(pr.cx, baseY, pr.cz);
+    reacGrp.position.set(pr.cx, reacY, pr.cz);
 
     // Concrete reactor plant apron slab
     const plantPad = new THREE.Mesh(new THREE.BoxGeometry(520, 0.4, 380), matCharred);
@@ -601,33 +592,40 @@ Object.assign(KK.World.prototype, {
     addHaggardSurvivor(airGrp, -112, 0, 242, -0.8);
 
     // ------------------------------------------------------------------------
-    // 9. FORTIFIED WALLED SURVIVOR BASTIONS (12m Concrete Walls, Blast Gates & Armed Militia!)
+    // 9. ALL 3 FORTIFIED WALLED SURVIVOR SETTLEMENTS (Decaying Scrap-Shanty Outposts — Outside Dead Cities & Unit-4!)
     // ------------------------------------------------------------------------
     this.pepelBastions = [];
     const bastionDefs = [
-      { id: "bastion_chernograd", name: "Chernograd-0 Bunker Bastion", cx: 67760, cz: -68180, halfW: 52, halfD: 48, by: baseY, nGuards: 4, nCivs: 5 },
-      { id: "bastion_czd",        name: "CZD Airfield Refugee Bastion", cx: 73260, cz: -67980, halfW: 48, halfD: 46, by: airY,  nGuards: 3, nCivs: 4 }
+      { id: "bastion_zastava14", name: "Zastava-14 Quarantine Bastion", cx: 64200, cz: -68800, halfW: 54, halfD: 50, nGuards: 4, nCivs: 5 },
+      { id: "bastion_czd",       name: "CZD Airfield Refugee Bastion",  cx: 73260, cz: -67980, halfW: 50, halfD: 48, nGuards: 3, nCivs: 4 },
+      { id: "bastion_severnyy",  name: "Severnyy Salvage Outpost",      cx: 68000, cz: -72200, halfW: 52, halfD: 48, nGuards: 4, nCivs: 5 }
     ];
     const matGateSteel = new THREE.MeshStandardMaterial({ color: 0x3b4046, roughness: 0.65, metalness: 0.62 });
-    const matAlarmRed  = new THREE.MeshBasicMaterial({ color: 0xff2222 });
     const matSafeAmb   = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+    const matTarpDirty = new THREE.MeshStandardMaterial({ color: 0x454e3c, roughness: 0.96, side: THREE.DoubleSide });
+    const matScrapTin  = new THREE.MeshStandardMaterial({ color: 0x5c4a3a, roughness: 0.88, metalness: 0.35 });
     const bastGrp = new THREE.Group();
     bastGrp.name = "Pepel140_Walled_Bastions";
 
     for (const bd of bastionDefs) {
+      const by = this.getBaseHeight(bd.cx, bd.cz);
       const bg = new THREE.Group();
-      bg.position.set(bd.cx, bd.by, bd.cz);
+      bg.position.set(bd.cx, by, bd.cz);
       const wallH = 12.0, wallT = 2.6, gateHalfW = 8.5;
 
-      // North, West & East solid 12m reinforced concrete perimeter walls
+      // Cracked concrete & ash-dusted interior courtyard pad
+      const pad = new THREE.Mesh(new THREE.BoxGeometry(bd.halfW * 2 - 2, 0.3, bd.halfD * 2 - 2), matAshSoil);
+      pad.position.set(0, 0.15, 0); bg.add(pad);
+
+      // North, West & East solid 12m reinforced concrete perimeter walls + rusted barbed-wire top rail
       const nWall = new THREE.Mesh(new THREE.BoxGeometry(bd.halfW * 2, wallH, wallT), matConcrete);
       nWall.position.set(0, wallH * 0.5, -bd.halfD); bg.add(nWall);
-      addBoxCollider(bd.cx, bd.cz - bd.halfD, bd.halfW, wallT * 0.6, bd.by - 2, bd.by + wallH + 2, `${bd.name} North Wall`);
+      addBoxCollider(bd.cx, bd.cz - bd.halfD, bd.halfW, wallT * 0.6, by - 2, by + wallH + 2, `${bd.name} North Wall`);
 
       for (const sx of [-1, 1]) {
         const sWall = new THREE.Mesh(new THREE.BoxGeometry(wallT, wallH, bd.halfD * 2), matConcrete);
         sWall.position.set(sx * bd.halfW, wallH * 0.5, 0); bg.add(sWall);
-        addBoxCollider(bd.cx + sx * bd.halfW, bd.cz, wallT * 0.6, bd.halfD, bd.by - 2, bd.by + wallH + 2, `${bd.name} Side Wall`);
+        addBoxCollider(bd.cx + sx * bd.halfW, bd.cz, wallT * 0.6, bd.halfD, by - 2, by + wallH + 2, `${bd.name} Side Wall`);
       }
 
       // South wall split around the 17m-wide drive-through Steel Blast Gate!
@@ -635,7 +633,7 @@ Object.assign(KK.World.prototype, {
       for (const sx of [-1, 1]) {
         const sw = new THREE.Mesh(new THREE.BoxGeometry(wingLen, wallH, wallT), matConcrete);
         sw.position.set(sx * (gateHalfW + wingLen * 0.5), wallH * 0.5, bd.halfD); bg.add(sw);
-        addBoxCollider(bd.cx + sx * (gateHalfW + wingLen * 0.5), bd.cz + bd.halfD, wingLen * 0.5, wallT * 0.6, bd.by - 2, bd.by + wallH + 2, `${bd.name} Front Wall`);
+        addBoxCollider(bd.cx + sx * (gateHalfW + wingLen * 0.5), bd.cz + bd.halfD, wingLen * 0.5, wallT * 0.6, by - 2, by + wallH + 2, `${bd.name} Front Wall`);
       }
       const gateLintel = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW * 2 + 4, 2.8, 3.6), matHazard);
       gateLintel.position.set(0, wallH - 1.2, bd.halfD); bg.add(gateLintel);
@@ -645,6 +643,20 @@ Object.assign(KK.World.prototype, {
       gateLeft.position.set(-gateHalfW * 0.5, (wallH - 2.4) * 0.5, bd.halfD); bg.add(gateLeft);
       const gateRight = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW, wallH - 2.4, 1.4), matGateSteel);
       gateRight.position.set(gateHalfW * 0.5, (wallH - 2.4) * 0.5, bd.halfD); bg.add(gateRight);
+
+      // Decaying Post-Apocalyptic Survival Architecture inside the walls (scraping-by shanties, tarps, sandbags & rust!)
+      for (const [sx, sz, rot] of [[-28, -22, 0.12], [28, -24, -0.18], [-30, 8, 0.08], [30, 10, -0.14]]) {
+        const shack = new THREE.Mesh(new THREE.BoxGeometry(9.5, 3.6, 6.5), matScrapTin);
+        shack.position.set(sx, 1.8, sz); shack.rotation.y = rot; bg.add(shack);
+        const tarpRoof = new THREE.Mesh(new THREE.BoxGeometry(10.6, 0.25, 7.6), matTarpDirty);
+        tarpRoof.position.set(sx, 3.75, sz); tarpRoof.rotation.set(0.08, rot, 0.10); bg.add(tarpRoof);
+        addBoxCollider(bd.cx + sx, bd.cz + sz, 4.9, 3.4, by - 1, by + 4.2, "Scrap Survivor Shanty");
+      }
+      // Sandbag & concrete rubble defensive barricades flanking the inner gate chokepoint
+      for (const sx of [-13, 13]) {
+        const bar = new THREE.Mesh(new THREE.BoxGeometry(6.5, 1.4, 2.0), matCharred);
+        bar.position.set(sx, 0.7, bd.halfD - 10); bg.add(bar);
+      }
 
       // 4 Corner Guard Watchtowers with Searchlight Beacons (turn strobing RED during a Plakuchiy Breach!)
       const beacons = [];
@@ -666,21 +678,21 @@ Object.assign(KK.World.prototype, {
       const survivors = [];
       for (let gi = 0; gi < bd.nGuards; gi++) {
         const lx = -14 + gi * 9.5;
-        const lz = bd.halfD - 11 - (gi % 2) * 5;
+        const lz = bd.halfD - 12 - (gi % 2) * 4;
         const mesh = addHaggardSurvivor(bg, lx, 0, lz, 0, "MILITIA", true);
-        survivors.push({ mesh, armed: true, alive: true, fireCd: 0.4 + Math.random() * 0.6, lx, lz, gx: bd.cx + lx, gy: bd.by, gz: bd.cz + lz });
+        survivors.push({ mesh, armed: true, alive: true, fireCd: 0.4 + Math.random() * 0.6, lx, lz, gx: bd.cx + lx, gy: by, gz: bd.cz + lz });
       }
       for (let ci = 0; ci < bd.nCivs; ci++) {
         const ang = (ci / bd.nCivs) * Math.PI * 2;
         const lx = Math.cos(ang) * 14;
         const lz = -4 + Math.sin(ang) * 10;
         const mesh = addHaggardSurvivor(bg, lx, 0, lz, ang + Math.PI, "SURVIVOR", false);
-        survivors.push({ mesh, armed: false, alive: true, fireCd: 0, lx, lz, gx: bd.cx + lx, gy: bd.by, gz: bd.cz + lz });
+        survivors.push({ mesh, armed: false, alive: true, fireCd: 0, lx, lz, gx: bd.cx + lx, gy: by, gz: bd.cz + lz });
       }
 
       bastGrp.add(bg);
       this.pepelBastions.push({
-        id: bd.id, name: bd.name, cx: bd.cx, cz: bd.cz, by: bd.by,
+        id: bd.id, name: bd.name, cx: bd.cx, cz: bd.cz, by,
         halfW: bd.halfW, halfD: bd.halfD,
         gateX: bd.cx, gateZ: bd.cz + bd.halfD, gateHalfW,
         gateLeft, gateRight, gateOpen: false, gateSlide: 0, manualLock: false,
@@ -691,12 +703,58 @@ Object.assign(KK.World.prototype, {
     this.rootGroup.add(bastGrp);
 
     // ------------------------------------------------------------------------
-    // 10. NEW NUCLEAR WINTER EXPLORATION LANDMARKS (Ferris Wheel, Duga-140, Vehicle Graveyard!)
+    // 10. TWO ADDITIONAL DEAD CITIES (Severo-Zavod & Krasny-Mir) + LANDMARKS!
+    //     Makes Ostrov Pepel-140 feel like a huge dead Soviet society (ZERO life in cities!)
     // ------------------------------------------------------------------------
     const poiGrp = new THREE.Group();
-    poiGrp.name = "Pepel140_Nuclear_Landmarks";
+    poiGrp.name = "Pepel140_DeadCities_And_Landmarks";
 
-    // A. Pripyat-Style Frozen Ferris Wheel (Chernograd-0 East Amusement Plaza: 68420, -67620)
+    if (KK.PEPEL_DEAD_CITIES) {
+      for (let dci = 0; dci < KK.PEPEL_DEAD_CITIES.length; dci++) {
+        const dc = KK.PEPEL_DEAD_CITIES[dci];
+        if (dc.id === "chernograd_0") continue;
+        const dcY = (dc._baseH !== undefined) ? dc._baseH : this.getBaseHeight(dc.cx, dc.cz);
+        const dcg = new THREE.Group();
+        dcg.position.set(dc.cx, dcY, dc.cz);
+        const isInd = dc.style === "industrial";
+        let ds = 4200 + dci * 997;
+        const dRnd = () => { ds = (ds * 16807) % 2147483647; return (ds - 1) / 2147483646; };
+
+        // 48 ruined blocks per satellite dead city (factories/smokestacks OR hollowed Soviet panelkas + road rubble!)
+        for (let bi = 0; bi < 48; bi++) {
+          const ang = dRnd() * Math.PI * 2;
+          const dist = 75 + dRnd() * (dc.radius - 130);
+          const lx = Math.cos(ang) * dist;
+          const lz = Math.sin(ang) * dist;
+          if (Math.abs(lx) < 28 || Math.abs(lz) < 28) continue; // Keep main central avenues passable
+          const bw = isInd ? (34 + dRnd() * 32) : (26 + dRnd() * 24);
+          const bd = isInd ? (22 + dRnd() * 24) : (14 + dRnd() * 14);
+          const bh = isInd ? (14 + dRnd() * 26) : (20 + dRnd() * 44);
+          const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), (bi % 3 === 0) ? matCharred : ((bi % 3 === 1) ? matPanelka : matConcrete));
+          m.position.set(lx, bh * 0.5, lz);
+          m.rotation.z = (bi % 5 === 0) ? (dRnd() - 0.5) * 0.14 : 0;
+          dcg.add(m);
+          addBoxCollider(dc.cx + lx, dc.cz + lz, bw * 0.5, bd * 0.5, dcY - 2, dcY + bh + 1, `${dc.name} Ruin`);
+          if (isInd && bi % 6 === 0) {
+            const stack = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, 58, 8), matCharred);
+            stack.position.set(lx + bw * 0.4, 29, lz); dcg.add(stack);
+          }
+        }
+        // Collapsed rubble & burnt buses encroaching on satellite dead-city streets!
+        for (let r = 0; r < 10; r++) {
+          const along = -dc.radius * 0.72 + (r / 10) * (dc.radius * 1.44);
+          const onX = r < 5;
+          const rx = onX ? along : ((r % 2 === 0 ? 1 : -1) * 9.0);
+          const rz = onX ? ((r % 2 === 0 ? 1 : -1) * 9.0) : along;
+          const rubble = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.6, 5.2), (r % 2 === 0) ? matRust : matCharred);
+          rubble.position.set(rx, 1.3, rz); rubble.rotation.set(0.12, r * 0.6, -0.14); dcg.add(rubble);
+          addBoxCollider(dc.cx + rx, dc.cz + rz, 3.0, 2.6, dcY - 1, dcY + 3.0, "Collapsed City Rubble");
+        }
+        poiGrp.add(dcg);
+      }
+    }
+
+    // A. Pripyat-Style Frozen Ferris Wheel (Severo-Zavod / Chernograd East Plaza: 68420, -67620)
     const fwGrp = new THREE.Group();
     fwGrp.position.set(68420, baseY, -67620);
     for (const sx of [-5.5, 5.5]) {
@@ -740,7 +798,7 @@ Object.assign(KK.World.prototype, {
     addBoxCollider(66450, -70100, 82, 4.5, dugaY - 2, dugaY + 105, "Duga-140 Radar Array");
     poiGrp.add(dugaGrp);
 
-    // C. Buryakovka Irradiated Vehicle Graveyard (69450, -69250 — Rows of scorched BTRs, trucks & Mi-8 husks!)
+    // C. Buryakovka Irradiated Vehicle Graveyard (69450, -69250)
     const gyY = this.getBaseHeight(69450, -69250);
     const gyGrp = new THREE.Group();
     gyGrp.position.set(69450, gyY, -69250);
@@ -757,7 +815,7 @@ Object.assign(KK.World.prototype, {
     poiGrp.add(gyGrp);
 
     // Add all groups & merge via Vertex-Color Material Collapse + distance culling!
-    for (const [grp, dist] of [[cityGrp, 4000], [tunGrp, 4400], [reacGrp, 4500], [farmGrp, 4000], [airGrp, 4000], [poiGrp, 4600]]) {
+    for (const [grp, dist] of [[cityGrp, 4000], [tunGrp, 4400], [reacGrp, 4500], [farmGrp, 4000], [airGrp, 4000], [poiGrp, 4800]]) {
       this.rootGroup.add(grp);
       if (this.registerStaticCullGroup) this.registerStaticCullGroup(grp, dist);
       else if (KK.mergeStaticGroup) KK.mergeStaticGroup(grp, null, { castShadow: false, receiveShadow: true });
@@ -793,29 +851,58 @@ Object.assign(KK.World.prototype, {
   updatePepelBastions(dt, focusGx, focusGz, game) {
     const pc = KK.PEPEL_CITY || { cx: 68000, cz: -68000 };
     const dIsland = Math.hypot(focusGx - pc.cx, focusGz - pc.cz);
-    if (dIsland > 14500) return;
+    if (dIsland > 16000) return;
 
     // 1. Slow eerie creaking rotation on the Frozen Ferris Wheel
     if (this._pepelFerrisWheel) this._pepelFerrisWheel.rotation.x += dt * 0.045;
 
-    // 2. NUCLEAR WINTER AMBIENCE: Falling Radioactive Ash-Snow + Geiger Counter Audio + Unit-4 Gamma Hazard!
+    // 2. PERMANENT THICK WALL OF FOG & HEAVY NUCLEAR-WINTER SNOW IN ALL 3 DEAD CITIES!
+    let cityFogBlend = 0, cityFogDens = 0.0022, cityFogHex = 0x4a504d, snowMult = 1.0;
+    if (KK.PEPEL_DEAD_CITIES) {
+      for (let i = 0; i < KK.PEPEL_DEAD_CITIES.length; i++) {
+        const dc = KK.PEPEL_DEAD_CITIES[i];
+        const dC = Math.hypot(focusGx - dc.cx, focusGz - dc.cz);
+        const outerR = dc.radius + 420;
+        if (dC < outerR) {
+          const u = dC < dc.radius * 0.72 ? 1.0 : Math.max(0, 1.0 - (dC - dc.radius * 0.72) / (outerR - dc.radius * 0.72));
+          const b = u * u * (3 - 2 * u);
+          if (b > cityFogBlend) {
+            cityFogBlend = b;
+            cityFogDens = dc.fogDensity;
+            cityFogHex = dc.fogHex;
+            snowMult = 1.0 + (dc.snowRate || 1.0) * 2.5 * b;
+          }
+        }
+      }
+    }
+    if (cityFogBlend > 0.01 && game && game.scene && game.scene.fog && !(game.thermalMode > 0)) {
+      if (!this._tmpCityFogCol) this._tmpCityFogCol = new THREE.Color();
+      this._tmpCityFogCol.setHex(cityFogHex);
+      game.scene.fog.color.lerp(this._tmpCityFogCol, cityFogBlend * 0.88);
+      game.scene.fog.density = Math.max(game.scene.fog.density, cityFogDens * cityFogBlend);
+    }
+
+    // Falling Radioactive Ash-Snow (intensifies into heavy nuclear-winter snow wall inside the 3 dead cities!)
     this._pepelAshCd = (this._pepelAshCd || 0) - dt;
     if (this._pepelAshCd <= 0 && game && game.particles) {
-      this._pepelAshCd = 0.09;
+      this._pepelAshCd = 0.075;
       const py = (game.planes && game.planes.activePlane) ? game.planes.activePlane.gy : (game.onFoot ? game.playerFoot.y : (game.vehicle ? game.vehicle.pos.y : 0));
-      for (let k = 0; k < 3; k++) {
+      const count = Math.min(10, Math.round(3 * snowMult));
+      for (let k = 0; k < count; k++) {
+        const isSnowFlake = (k % 2 === 0);
         game.particles.emitRGB(
-          focusGx + (Math.random() - 0.5) * 70, py + 12 + Math.random() * 14, focusGz + (Math.random() - 0.5) * 70,
-          (Math.random() - 0.5) * 2.5, -2.2 - Math.random() * 1.4, (Math.random() - 0.5) * 2.5,
-          0.62, 0.65, 0.60, 0.55 + Math.random() * 0.4, 0, 3.8
+          focusGx + (Math.random() - 0.5) * 68, py + 11 + Math.random() * 14, focusGz + (Math.random() - 0.5) * 68,
+          (Math.random() - 0.5) * 3.8, -2.5 - Math.random() * 1.8, (Math.random() - 0.5) * 3.8,
+          isSnowFlake ? 0.82 : 0.48, isSnowFlake ? 0.85 : 0.50, isSnowFlake ? 0.84 : 0.46,
+          0.50 + Math.random() * 0.45, 0, 3.6
         );
       }
     }
 
-    // Proximity Geiger Counter Clicker + Lethal Elephant's Foot Gamma Burn inside Unit-4 Reactor Hall!
-    const pr = KK.PEPEL_REACTOR || { cx: 68000, cz: -71450 };
+    // Proximity Geiger Counter Clicker + Lethal Elephant's Foot Gamma Burn inside Isolated Unit-4 Reactor Hall!
+    const pr = KK.PEPEL_REACTOR || { cx: 68200, cz: -75800 };
     const dCore = Math.hypot(focusGx - pr.cx, focusGz - (pr.cz + 22));
-    const radIntensity = dCore < 42 ? 1.0 : (dCore < 280 ? 0.65 : (dIsland < 2400 ? 0.28 : 0.12));
+    const radIntensity = dCore < 42 ? 1.0 : (dCore < 320 ? 0.68 : (cityFogBlend > 0.25 ? 0.32 : 0.12));
     this._pepelGeigerCd = (this._pepelGeigerCd || 0) - dt;
     if (this._pepelGeigerCd <= 0 && game && game.audio && game.audio.playGeigerClick) {
       this._pepelGeigerCd = dCore < 42 ? (0.04 + Math.random() * 0.05) : (0.28 + Math.random() * (1.2 - radIntensity));
@@ -848,7 +935,6 @@ Object.assign(KK.World.prototype, {
     for (let i = 0; i < this.pepelBastions.length; i++) {
       const b = this.pepelBastions[i];
       const dGate = Math.hypot(focusGx - b.gateX, focusGz - b.gateZ);
-      // Auto-open when player approaches closely (unless manually sealed), auto-close once player is far
       if (dGate < 17 && !b.manualLock) b.gateOpen = true;
       else if (dGate > 30) { b.gateOpen = false; b.manualLock = false; }
 
@@ -858,7 +944,6 @@ Object.assign(KK.World.prototype, {
       b.gateLeft.position.x = -b.gateHalfW * 0.5 - slideOff;
       b.gateRight.position.x = b.gateHalfW * 0.5 + slideOff;
 
-      // Beacon alarm colors: strobing crimson during Plakuchiy Breach, dim red if overrun, warm amber when safe!
       const isOverrun = (b.aliveCount <= 0);
       for (let bi = 0; bi < b.beacons.length; bi++) {
         const bc = b.beacons[bi];
@@ -877,7 +962,6 @@ Object.assign(KK.World.prototype, {
         if (game && game.ui) game.ui.toast(`🚨 BREACH AT ${b.name.toUpperCase()}! PLAKUCHIY IS INSIDE — MILITIA OPENING FIRE!`, true);
       }
 
-      // Armed Militia Last Stand & Panicking Citizens during a Breach!
       if (b.underBreach && plk && plk.alive) {
         for (let si = 0; si < b.survivors.length; si++) {
           const sv = b.survivors[si];
@@ -885,7 +969,6 @@ Object.assign(KK.World.prototype, {
           const dxP = plk.gx - sv.gx, dzP = plk.gz - sv.gz;
           const dPlk = Math.hypot(dxP, dzP);
           if (sv.armed) {
-            // Aim & fire AK-74 bursts at Plakuchiy (real tracer flashes + chip damage, though to little avail alone!)
             sv.mesh.rotation.y = Math.atan2(dxP, dzP);
             sv.fireCd -= dt;
             if (sv.fireCd <= 0 && dPlk < 65) {
@@ -896,7 +979,6 @@ Object.assign(KK.World.prototype, {
               }
             }
           } else if (dPlk < 38) {
-            // Unarmed gas-masked citizens sprint away from Plakuchiy inside the walls!
             const fleeAng = Math.atan2(-dxP, -dzP);
             sv.mesh.rotation.y = fleeAng;
             const nx = Math.max(-b.halfW + 6, Math.min(b.halfW - 6, sv.lx + Math.sin(fleeAng) * 4.5 * dt));
