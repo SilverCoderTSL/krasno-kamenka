@@ -658,7 +658,7 @@ Object.assign(KK.World.prototype, {
 
       const bSign = this._makeLoreSignMesh(13.0, 3.4, "#151816", "#ffb703",
         bd.name.toUpperCase(),
-        "FORTIFIED SURVIVOR SANCTUARY • [E] BLAST GATE",
+        "FORTIFIED SURVIVOR SANCTUARY • [8] BLAST GATE",
         "KEEP GATE CLOSED AT NIGHT — DO NOT LET IT INSIDE");
       bSign.position.set(0, wallH + 2.0, bd.halfD + 2.1); bg.add(bSign);
 
@@ -780,7 +780,7 @@ Object.assign(KK.World.prototype, {
         if (game && game.ui) {
           game.ui.toast(
             b.gateOpen
-              ? `🔓 ${b.name.toUpperCase()} BLAST GATE OPENED! Close it behind you [E]!`
+              ? `🔓 ${b.name.toUpperCase()} BLAST GATE OPENED! Close it behind you [8]!`
               : `🔒 ${b.name.toUpperCase()} STEEL BLAST GATE SEALED! Monster-proof barrier locked!`
           );
         }

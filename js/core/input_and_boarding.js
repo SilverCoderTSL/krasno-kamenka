@@ -444,6 +444,12 @@ Object.assign(KK.Game.prototype, {
       else if (code === "Digit7") {
         if (!e.repeat) this.toggleCruiseControl();
       }
+      else if (code === "Digit8" && !e.repeat) {
+        const gPos = this.onFoot ? { x: this.playerFoot.x, z: this.playerFoot.z } : { x: this.vehicle.pos.x, z: this.vehicle.pos.z };
+        if (this.world && this.world.tryTogglePepelBastionGate) {
+          this.world.tryTogglePepelBastionGate(gPos.x, gPos.z, this);
+        }
+      }
       else if (code === "Equal" || code === "NumpadAdd") {
         this.adjustCruiseSpeed(10);
       }
@@ -1465,7 +1471,6 @@ Object.assign(KK.Game.prototype, {
     }
     if (!this.onFoot) {
       const px = this.vehicle.pos.x, pz = this.vehicle.pos.z;
-      if (this.world && this.world.tryTogglePepelBastionGate && this.world.tryTogglePepelBastionGate(px, pz, this)) return true;
       if (this.fatApeFarm && this.fatApeFarm.isNearFatApe(px, pz)) { this.fatApeFarm.repairPlayerVehicle(this); return true; }
       if (this.fatApeFarm && this.fatApeFarm.isNearLamboTractor(px, pz)) { this.fatApeFarm.borrowLamboTractor(this); return true; }
       if (this.captainSlowBar && this.captainSlowBar.isNearParkedSandero(px, pz)) { this.captainSlowBar.stealDaciaSandero(this); return true; }
@@ -1566,7 +1571,6 @@ Object.assign(KK.Game.prototype, {
     const blownIdx = this.findNearbyBlownWheel(fx, fz, 2.7);
     if (blownIdx >= 0) { this.swapTireAtWheel(blownIdx); return true; }
 
-    if (this.world && this.world.tryTogglePepelBastionGate && this.world.tryTogglePepelBastionGate(fx, fz, this)) return true;
     if (this.fatApeFarm && this.fatApeFarm.isNearFatApe(fx, fz)) { this.fatApeFarm.repairPlayerVehicle(this); return true; }
     if (this.fatApeFarm && this.fatApeFarm.isNearLamboTractor(fx, fz)) { this.fatApeFarm.borrowLamboTractor(this); return true; }
     if (this.captainSlowBar && this.captainSlowBar.isNearParkedSandero(fx, fz)) { this.captainSlowBar.stealDaciaSandero(this); return true; }

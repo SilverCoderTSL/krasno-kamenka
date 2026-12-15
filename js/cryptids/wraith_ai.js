@@ -131,7 +131,7 @@ KK.PlakuchiyManager = class PlakuchiyManager {
       if (!this.chasing) sub.textContent = `⚠ COUNTDOWN: ${this.fingersRemaining} FINGERS LEFT — HIT [I] OR SHOOT RAISED PALM (+2s)!`;
       else if (this.specialState === "shriek") sub.textContent = "🔊 BANSHEE SHRIEK WINDUP — SHOOT OPEN MAW FOR 2.5x CRIT INTERRUPT!";
       else if (pct < 30) sub.textContent = "☠ FINAL FRENZY — UNHINGED RAGE! AIM FOR THE OPEN MAW!";
-      else sub.textContent = "SHOOT OPEN MAW (2.5x CRIT + 55% STAGGER) • CLOSE BASTION GATES [E]!";
+      else sub.textContent = "SHOOT OPEN MAW (2.5x CRIT + 55% STAGGER) • CLOSE BASTION GATES [8]!";
     }
   }
 
