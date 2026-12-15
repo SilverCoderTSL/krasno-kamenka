@@ -481,6 +481,7 @@ Object.assign(KK.World.prototype, {
       const isTropikaHell = (a.biome === "tropical" && b.biome === "tropical");
       const isModernHwy = (a.biome === "savanna" && b.biome === "savanna");
       const isArcticRoad = (a.biome === "arctic" && b.biome === "arctic");
+      const isPepelRoad = (a.biome === "radioactive" && b.biome === "radioactive");
       const roadId = nextRoadId++;
 
       const steps = isTropikaHell
@@ -492,7 +493,7 @@ Object.assign(KK.World.prototype, {
         let px = ax + (bx - ax) * t;
         let pz = az + (bz - az) * t;
         const env = Math.sin(t * Math.PI);
-        if (env > 0.05 && dist > 1500) {
+        if (env > 0.05 && dist > 1500 && !isPepelRoad) {
           const dx = (bx - ax) / dist, dz = (bz - az) / dist;
           const nx = -dz, nz = dx;
           if (isTropikaHell) {

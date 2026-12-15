@@ -168,6 +168,10 @@ Object.assign(KK.Game.prototype, {
         const nearFrCar = this.findNearbyRemoteCar(this.playerFoot.x, this.playerFoot.z, 6.8);
         if (this.ridingWithPeerId) prompt = "[F] Hop Out of Friend's Car  |  [4] Throw Road Flare";
         else if (this.fatApeFarm && this.fatApeFarm.isNearFatApe(this.playerFoot.x, this.playerFoot.z)) prompt = "[E] Ask Fat Ape to Fix Your Car (FREE!)";
+        else if (this.world && this.world.pepelBastions && this.world.pepelBastions.some((b) => Math.hypot(this.playerFoot.x - b.gateX, this.playerFoot.z - b.gateZ) < 38)) {
+          const nbG = this.world.pepelBastions.find((b) => Math.hypot(this.playerFoot.x - b.gateX, this.playerFoot.z - b.gateZ) < 38);
+          prompt = nbG && nbG.gateOpen ? `🔒 [N] Seal ${nbG.name} Steel Blast Gate` : `🔓 [N] Open ${nbG.name} Steel Blast Gate`;
+        }
         else if (this.fatApeFarm && this.fatApeFarm.isNearLamboTractor(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Hop Into Fat Ape's Toroferro Tractor!";
         else if (this.captainSlowBar && this.captainSlowBar.isNearParkedSandero(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Steal Captain Slow's GD Niws Sander-5!";
         else if (this.captainSlowBar && this.captainSlowBar.isNearPubDock(this.playerFoot.x, this.playerFoot.z)) prompt = "[F] Talk to Captain Slow / Deliver Beer Kegs!";
@@ -210,6 +214,10 @@ Object.assign(KK.Game.prototype, {
     } else {
       const nearGasP = this.gasStations ? this.gasStations.getNearbyStation(this.vehicle.pos.x, this.vehicle.pos.z, 11.5) : null;
       if (nearGasP) prompt = nearGasP.outageTimer > 0 ? `AZS GAS STATION DESTROYED (OFFLINE ${Math.ceil(nearGasP.outageTimer)}s)` : `[F] Refuel at ${nearGasP.townName} AZS Gas Station`;
+      if (!prompt && this.world && this.world.pepelBastions) {
+        const nbG = this.world.pepelBastions.find((b) => Math.hypot(this.vehicle.pos.x - b.gateX, this.vehicle.pos.z - b.gateZ) < 38);
+        if (nbG) prompt = nbG.gateOpen ? `🔒 [N] Seal ${nbG.name} Steel Blast Gate` : `🔓 [N] Open ${nbG.name} Steel Blast Gate`;
+      }
       if (!prompt && this.world && this.world.tropikaWarungs) {
         for (const wr of this.world.tropikaWarungs) {
           if (Math.hypot(this.vehicle.pos.x - wr.x, this.vehicle.pos.z - wr.z) < 13.5) {

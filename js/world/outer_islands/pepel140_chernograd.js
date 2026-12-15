@@ -337,31 +337,47 @@ Object.assign(KK.World.prototype, {
         }
         const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 5.6, 3.2, l), matTunWallLit);
         roof.position.set(0, h + 1.6, 0); tg.add(roof);
-        // MASSIVE SCULPTED 3D MOUNTAIN TERRAIN RIDGE DIRECTLY ON TOP OF THE TUNNEL!
-        // Arches 60m+ high across the entire bore & blends into both flanking alpine mountain walls!
-        const matMtnRock = new THREE.MeshStandardMaterial({ color: 0x3b3f36, roughness: 0.96, flatShading: true });
-        const matMtnSnow = new THREE.MeshStandardMaterial({ color: 0x6f756d, roughness: 0.94, flatShading: true });
-        const segCount = Math.max(8, Math.floor(l / 90));
-        const segLen = (l - 20) / segCount;
-        for (let si = 0; si < segCount; si++) {
-          const sz = -(l - 20) * 0.5 + (si + 0.5) * segLen;
-          const tMid = 1.0 - Math.abs(sz) / Math.max(1, (l - 20) * 0.5);
-          const ridgeH = 26 + Math.sin(tMid * Math.PI * 0.5) * 48 + ((si % 3) * 8);
-          const ridgeW = tun.halfW * 2 + 56 + tMid * 28;
-          const mPeak = new THREE.Mesh(new THREE.ConeGeometry(ridgeW * 0.62, ridgeH, 6), (si % 2 === 0) ? matMtnRock : matMtnSnow);
-          mPeak.scale.set(1.15, 1.0, (segLen * 0.95) / Math.max(1, ridgeW * 0.5));
-          mPeak.position.set(((si % 2 === 0) ? -4 : 4), h + 2.0 + ridgeH * 0.42, sz);
-          tg.add(mPeak);
+        // NATURAL CONTINUOUS TERRAIN-BLENDED MOUNTAIN ARCH OVER THE TUNNEL!
+        // Samples real flanking terrain heights & drapes a displaced vertex-colored mountain ridge over the bore (zero cones!)
+        const capW = 136, capL = l - 8, segX = 24, segZ = 32;
+        const capGeo = new THREE.PlaneGeometry(capW, capL, segX, segZ);
+        capGeo.rotateX(-Math.PI * 0.5);
+        const posAttr = capGeo.attributes.position;
+        const cols = new Float32Array(posAttr.count * 3);
+        const isXAxis = (tun.axis === "x");
+        const halfCapW = capW * 0.5, halfCapL = capL * 0.5;
+        for (let vi = 0; vi < posAttr.count; vi++) {
+          const lx = posAttr.getX(vi); // across tunnel width
+          const lz = posAttr.getZ(vi); // along tunnel length
+          const wx = isXAxis ? (tun.cx + lz) : (tun.cx + lx);
+          const wz = isXAxis ? (tun.cz - lx) : (tun.cz + lz);
+          const realH = this.getBaseHeight(wx, wz) - baseY;
+          const uAcross = Math.min(1.0, Math.abs(lx) / halfCapW);
+          const uAlong  = Math.min(1.0, Math.abs(lz) / halfCapL);
+          // Smoothly blend outer flanks (uAcross -> 1) down to exact real terrain height,
+          // and arch smoothly over the tunnel roof (h + 3.5m at portals -> +46m alpine crest at center!)
+          const acrossEnv = Math.pow(Math.max(0, 1.0 - uAcross), 1.45);
+          const alongArch = Math.sin((1.0 - uAlong) * Math.PI * 0.5);
+          const crag = (this.fbm ? (this.fbm(wx * 0.0085, wz * 0.0085, 3) - 0.5) : 0) * 18.0 * acrossEnv * alongArch;
+          const minRoofY = (Math.abs(lx) < tun.halfW + 6) ? (h + 3.2) : -999;
+          const ridgeTarget = h + 3.4 + alongArch * 44.0 + crag;
+          const blendW = acrossEnv * acrossEnv * (3 - 2 * acrossEnv);
+          const vy = Math.max(minRoofY, realH * (1.0 - blendW) + ridgeTarget * blendW);
+          posAttr.setY(vi, vy);
+
+          // Natural radioactive basalt / ash-snow vertex coloring matching chunk_streamer.js!
+          const snowF = Math.max(0, Math.min(1, (vy - 24) / 28));
+          const nV = (Math.sin(wx * 0.07 + wz * 0.09) * 0.5 + 0.5) * 0.06;
+          cols[vi * 3]     = (0.24 + nV) * (1 - snowF) + (0.64 + nV) * snowF;
+          cols[vi * 3 + 1] = (0.27 + nV) * (1 - snowF) + (0.67 + nV) * snowF;
+          cols[vi * 3 + 2] = (0.21 + nV) * (1 - snowF) + (0.63 + nV) * snowF;
         }
-        const overbShell = new THREE.Mesh(
-          new THREE.CylinderGeometry(tun.halfW + 24, tun.halfW + 34, l - 12, 10, 1, false, 0, Math.PI),
-          matMtnRock
-        );
-        overbShell.rotation.z = Math.PI * 0.5;
-        overbShell.rotation.y = Math.PI * 0.5;
-        overbShell.scale.set(1.0, 1.0, 0.95);
-        overbShell.position.set(0, h + 1.5, 0);
-        tg.add(overbShell);
+        capGeo.setAttribute("color", new THREE.BufferAttribute(cols, 3));
+        capGeo.computeVertexNormals();
+        const matNaturalMtn = new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.96, metalness: 0.02 });
+        const mtnCap = new THREE.Mesh(capGeo, matNaturalMtn);
+        tg.add(mtnCap);
+
         for (const sz of [-l * 0.5, l * 0.5]) {
           const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + 6.4, 2.2, 3.8), matHazard);
           lintel.position.set(0, h + 1.4, sz); tg.add(lintel);
@@ -396,10 +412,9 @@ Object.assign(KK.World.prototype, {
       }
       if (this._buildTunnelSpatialGrid) this._buildTunnelSpatialGrid();
     }
-    // Connector roads: East Tunnel -> CZD Airfield, North Tunnel -> Unit-4 Reactor, West Tunnel -> Western Quarantine Perimeter
-    addRoadStrip(tunGrp, 71850, -68150, 18, 1750, Math.PI / 2, baseY);
-    addRoadStrip(tunGrp, 68000, -70900, 18, 960, 0, baseY);
-    addRoadStrip(tunGrp, 64600, -68000, 18, 1200, Math.PI / 2, baseY);
+    // Clean North Tunnel connector road pointing straight to Severnyy Salvage Outpost's South Blast Gate (z=-71908)
+    // (E-W highway is handled cleanly by real KK.ROAD_LINKS [14,38] pointing straight at Zastava-14 East Gate & CZD West Gate!)
+    addRoadStrip(tunGrp, 68000, -71450, 18, 920, 0, baseY);
 
     // ------------------------------------------------------------------------
     // 6. COLOSSAL VOSTOCHNY UNIT-4 NUCLEAR COMPLEX & ENCLOSED "ELEPHANT'S FOOT" REACTOR HALL!
@@ -642,7 +657,8 @@ Object.assign(KK.World.prototype, {
       if (bd.gateSide !== "west")  addWallSeg(-bd.halfW, 0, wallT, bd.halfD * 2, `${bd.name} West Wall`);
       if (bd.gateSide !== "east")  addWallSeg( bd.halfW, 0, wallT, bd.halfD * 2, `${bd.name} East Wall`);
 
-      let gateX = bd.cx, gateZ = bd.cz, gateLeft, gateRight, gateCollider;
+      let gateX = bd.cx, gateZ = bd.cz, gateLeft, gateRight, gateCollider, gateLampMat;
+      gateLampMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
       if (isNSGate) {
         const gz = gateSign * bd.halfD;
         gateZ = bd.cz + gz;
@@ -652,10 +668,16 @@ Object.assign(KK.World.prototype, {
         }
         const lintel = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW * 2 + 4, 2.8, 3.8), matHazard);
         lintel.position.set(0, wallH - 1.2, gz); bg.add(lintel);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 4.1), gateLampMat);
+        lamp.position.set(0, wallH - 1.2, gz); bg.add(lamp);
         gateLeft = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW, wallH - 2.4, 1.6), matGateSteel);
-        gateLeft.position.set(-gateHalfW * 0.5, (wallH - 2.4) * 0.5, gz); bg.add(gateLeft);
+        gateLeft.position.set(-gateHalfW * 0.5, (wallH - 2.4) * 0.5, gz);
+        const barL = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW - 0.6, 1.1, 1.85), matHazard);
+        barL.position.set(0, -1.2, 0); gateLeft.add(barL); bg.add(gateLeft);
         gateRight = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW, wallH - 2.4, 1.6), matGateSteel);
-        gateRight.position.set(gateHalfW * 0.5, (wallH - 2.4) * 0.5, gz); bg.add(gateRight);
+        gateRight.position.set(gateHalfW * 0.5, (wallH - 2.4) * 0.5, gz);
+        const barR = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW - 0.6, 1.1, 1.85), matHazard);
+        barR.position.set(0, -1.2, 0); gateRight.add(barR); bg.add(gateRight);
         gateCollider = { minX: gateX - gateHalfW, maxX: gateX + gateHalfW, minZ: gateZ - 1.6, maxZ: gateZ + 1.6, yMin: by - 2, yMax: by + wallH, label: `${bd.name} Closed Blast Gate` };
         this.buildingColliders.push(gateCollider);
         const bSign = this._makeLoreSignMesh(14.0, 3.6, "#151816", "#ffb703", bd.name.toUpperCase(), "PRESS [N] TO OPEN / SEAL BLAST GATE", "KEEP GATE SEALED AT NIGHT");
@@ -671,10 +693,16 @@ Object.assign(KK.World.prototype, {
         }
         const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.8, gateHalfW * 2 + 4), matHazard);
         lintel.position.set(gx, wallH - 1.2, 0); bg.add(lintel);
+        const lamp = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.1, 4.2), gateLampMat);
+        lamp.position.set(gx, wallH - 1.2, 0); bg.add(lamp);
         gateLeft = new THREE.Mesh(new THREE.BoxGeometry(1.6, wallH - 2.4, gateHalfW), matGateSteel);
-        gateLeft.position.set(gx, (wallH - 2.4) * 0.5, -gateHalfW * 0.5); bg.add(gateLeft);
+        gateLeft.position.set(gx, (wallH - 2.4) * 0.5, -gateHalfW * 0.5);
+        const barL = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.1, gateHalfW - 0.6), matHazard);
+        barL.position.set(0, -1.2, 0); gateLeft.add(barL); bg.add(gateLeft);
         gateRight = new THREE.Mesh(new THREE.BoxGeometry(1.6, wallH - 2.4, gateHalfW), matGateSteel);
-        gateRight.position.set(gx, (wallH - 2.4) * 0.5, gateHalfW * 0.5); bg.add(gateRight);
+        gateRight.position.set(gx, (wallH - 2.4) * 0.5, gateHalfW * 0.5);
+        const barR = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.1, gateHalfW - 0.6), matHazard);
+        barR.position.set(0, -1.2, 0); gateRight.add(barR); bg.add(gateRight);
         gateCollider = { minX: gateX - 1.6, maxX: gateX + 1.6, minZ: gateZ - gateHalfW, maxZ: gateZ + gateHalfW, yMin: by - 2, yMax: by + wallH, label: `${bd.name} Closed Blast Gate` };
         this.buildingColliders.push(gateCollider);
         const bSign = this._makeLoreSignMesh(14.0, 3.6, "#151816", "#ffb703", bd.name.toUpperCase(), "PRESS [N] TO OPEN / SEAL BLAST GATE", "KEEP GATE SEALED AT NIGHT");
@@ -723,7 +751,7 @@ Object.assign(KK.World.prototype, {
         id: bd.id, name: bd.name, cx: bd.cx, cz: bd.cz, by,
         halfW: bd.halfW, halfD: bd.halfD, gateSide: bd.gateSide, isNSGate,
         gateX, gateZ, gateHalfW, wallH,
-        gateLeft, gateRight, gateCollider, gateOpen: false, gateSlide: 0,
+        gateLeft, gateRight, gateCollider, gateLampMat, gateOpen: false, gateSlide: 0,
         beacons, survivors, aliveCount: survivors.length,
         underBreach: false, breachNotified: false
       });
@@ -893,14 +921,14 @@ Object.assign(KK.World.prototype, {
     if (!this.pepelBastions || !this.pepelBastions.length) return false;
     for (let i = 0; i < this.pepelBastions.length; i++) {
       const b = this.pepelBastions[i];
-      if (Math.hypot(px - b.gateX, pz - b.gateZ) < 34) {
+      if (Math.hypot(px - b.gateX, pz - b.gateZ) < 38) {
         b.gateOpen = !b.gateOpen;
         if (game && game.audio && game.audio.playImpact) game.audio.playImpact(0.65);
         if (game && game.ui) {
           game.ui.toast(
             b.gateOpen
-              ? `🔓 ${b.name.toUpperCase()} BLAST GATE OPENED! Press [N] to seal it behind you!`
-              : `🔒 ${b.name.toUpperCase()} STEEL BLAST GATE SEALED! Solid monster-proof barrier locked!`
+              ? `🔓 ${b.name.toUpperCase()} BLAST GATE OPENING! Press [N] to seal it behind you!`
+              : `🔒 ${b.name.toUpperCase()} STEEL BLAST GATE SEALING! Solid monster-proof barrier locked!`
           );
         }
         return true;
@@ -992,7 +1020,7 @@ Object.assign(KK.World.prototype, {
     for (let i = 0; i < this.pepelBastions.length; i++) {
       const b = this.pepelBastions[i];
       const tgtSlide = b.gateOpen ? 1.0 : 0.0;
-      b.gateSlide += (tgtSlide - b.gateSlide) * Math.min(1, dt * 3.5);
+      b.gateSlide += (tgtSlide - b.gateSlide) * Math.min(1, dt * 2.2);
       const slideOff = b.gateSlide * (b.gateHalfW + 1.5);
       if (b.isNSGate) {
         b.gateLeft.position.x = -b.gateHalfW * 0.5 - slideOff;
@@ -1000,6 +1028,11 @@ Object.assign(KK.World.prototype, {
       } else {
         b.gateLeft.position.z = -b.gateHalfW * 0.5 - slideOff;
         b.gateRight.position.z = b.gateHalfW * 0.5 + slideOff;
+      }
+      if (b.gateLampMat) {
+        const moving = Math.abs(tgtSlide - b.gateSlide) > 0.04;
+        if (moving) b.gateLampMat.color.setHex(Math.sin(nowT * 16) > 0 ? 0xffb703 : 0x553300);
+        else b.gateLampMat.color.setHex(b.gateOpen ? 0x22ee66 : 0xff2a2a);
       }
       // SOLID DYNAMIC GATE COLLIDER: Physically blocks cars & monsters when closed; opens cleanly when [N] is pressed!
       if (b.gateCollider) {

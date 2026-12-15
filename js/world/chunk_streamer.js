@@ -1395,6 +1395,15 @@ Object.assign(KK.World.prototype, {
       if (!blocked) {
         for (const lm of KK.LANDMARKS) { if (Math.hypot(gx - lm.x, gz - lm.z) < 48) { blocked = true; break; } }
       }
+      if (!blocked && this.getTunnelInfoAt && this.getTunnelInfoAt(gx, gz)) blocked = true;
+      if (!blocked && KK.PEPEL_TUNNELS && gx > 58000 && gz < -58000) {
+        for (let ti = 0; ti < KK.PEPEL_TUNNELS.length; ti++) {
+          const tun = KK.PEPEL_TUNNELS[ti];
+          const along = tun.axis === "x" ? Math.abs(gx - tun.cx) : Math.abs(gz - tun.cz);
+          const across = tun.axis === "x" ? Math.abs(gz - tun.cz) : Math.abs(gx - tun.cx);
+          if (along < tun.len * 0.5 + 45 && across < tun.halfW + 18) { blocked = true; break; }
+        }
+      }
       if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 10) blocked = true;
       if (!blocked && KK.TROPIKA_PADDYFIELDS && gx > 58000 && gz > 52000) {
         for (let pi = 0; pi < KK.TROPIKA_PADDYFIELDS.length; pi++) {
@@ -1678,6 +1687,7 @@ Object.assign(KK.World.prototype, {
       if (this._getRiverFordInfoInto(gx, gz, this._fordOut).blend > 0.08) continue;
 
       if (isRadChunk || (gx > 54000 && gz < -54000)) continue;
+      if (this.getTunnelInfoAt && this.getTunnelInfoAt(gx, gz)) continue;
       let blocked = false;
       for (const lm of KK.LANDMARKS) { if (Math.hypot(gx - lm.x, gz - lm.z) < 42) { blocked = true; break; } }
       if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 12) blocked = true;
