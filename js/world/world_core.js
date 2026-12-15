@@ -987,6 +987,17 @@ KK.World = class World {
         }
       }
     }
+    if (KK.PEPEL_REACTOR && KK.PEPEL_CITY && KK.PEPEL_CITY._baseH !== undefined) {
+      const pr = KK.PEPEL_REACTOR;
+      const ox = Math.max(0, Math.abs(gx - pr.cx) - pr.halfX);
+      const oz = Math.max(0, Math.abs(gz - pr.cz) - pr.halfZ);
+      const edgeD = Math.max(ox, oz);
+      if (edgeD < 130) {
+        const bR = edgeD <= 0 ? 1.0 : Math.max(0, 1.0 - edgeD / 130);
+        const sR = bR * bR * (3 - 2 * bR);
+        h = h * (1 - sR) + KK.PEPEL_CITY._baseH * sR;
+      }
+    }
     if (KK.PORTS) {
       const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
       const targetPortY = seaL + 2.15;

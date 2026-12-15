@@ -994,6 +994,95 @@ KK.MapController = class MapController {
       ctx.restore();
     }
 
+    // v32.1.2 Draw Ostrov Pepel-140: Chernograd-0 Mega-City Corpse, 3 Mountain Tunnels, CZD Airfield,
+    // Vostochny Unit-4 Nuclear Reactor Complex (3 Cooling Towers + Elephant's Foot) & Dead Collective Farms!
+    if (KK.PEPEL_CITY && this.zoom >= 0.55) {
+      const pc = KK.PEPEL_CITY;
+      ctx.save();
+      const [pcx, pcy] = this._toPx(pc.cx, pc.cz, W, H);
+      const ringPx = (pc.ringRadius / spanX) * W;
+
+      // Sunken ruin footprint tint
+      ctx.fillStyle = "rgba(132, 204, 22, 0.10)";
+      ctx.beginPath(); ctx.arc(pcx, pcy, Math.max(6, (pc.halfSpan / spanX) * W), 0, Math.PI * 2); ctx.fill();
+
+      // Rotten Outer Ring Expressway + 4 Radial Boulevards
+      ctx.strokeStyle = "rgba(180, 195, 165, 0.72)";
+      ctx.lineWidth = Math.max(1.4, (22 / spanX) * W);
+      ctx.beginPath(); ctx.arc(pcx, pcy, Math.max(4, ringPx), 0, Math.PI * 2); ctx.stroke();
+
+      const drawSeg = (x0, z0, x1, z1, col, lw) => {
+        const [a0, b0] = this._toPx(x0, z0, W, H);
+        const [a1, b1] = this._toPx(x1, z1, W, H);
+        ctx.strokeStyle = col; ctx.lineWidth = lw;
+        ctx.beginPath(); ctx.moveTo(a0, b0); ctx.lineTo(a1, b1); ctx.stroke();
+      };
+      const rw = Math.max(1.5, (20 / spanX) * W);
+      drawSeg(pc.cx - 2650, pc.cz, pc.cx + 4800, pc.cz - 100, "rgba(180, 195, 165, 0.78)", rw); // West Tunnel -> City -> East Tunnel -> CZD
+      drawSeg(pc.cx, pc.cz - 3450, pc.cx, pc.cz + 1700, "rgba(180, 195, 165, 0.78)", rw);       // Reactor Complex -> North Tunnel -> City -> South
+      drawSeg(pc.cx - 880, pc.cz - 880, pc.cx + 880, pc.cz + 880, "rgba(155, 168, 145, 0.55)", Math.max(1.1, rw * 0.75));
+      drawSeg(pc.cx - 880, pc.cz + 880, pc.cx + 880, pc.cz - 880, "rgba(155, 168, 145, 0.55)", Math.max(1.1, rw * 0.75));
+
+      // Ground-Zero Glowing Fallout Crater
+      ctx.fillStyle = "rgba(124, 255, 58, 0.75)";
+      ctx.beginPath(); ctx.arc(pcx, pcy, Math.max(2.5, (48 / spanX) * W), 0, Math.PI * 2); ctx.fill();
+
+      // 3 Mountain Road Tunnels (bright amber bars!)
+      if (KK.PEPEL_TUNNELS) {
+        ctx.strokeStyle = "#f59e0b";
+        ctx.lineWidth = Math.max(2.8, (28 / spanX) * W);
+        for (const tun of KK.PEPEL_TUNNELS) {
+          const hl = tun.len * 0.5;
+          const [t0x, t0y] = this._toPx(tun.cx - (tun.axis === "x" ? hl : 0), tun.cz - (tun.axis === "z" ? hl : 0), W, H);
+          const [t1x, t1y] = this._toPx(tun.cx + (tun.axis === "x" ? hl : 0), tun.cz + (tun.axis === "z" ? hl : 0), W, H);
+          ctx.beginPath(); ctx.moveTo(t0x, t0y); ctx.lineTo(t1x, t1y); ctx.stroke();
+        }
+      }
+
+      // Colossal Vostochny Unit-4 Nuclear Reactor Complex & Cooling Towers
+      if (KK.PEPEL_REACTOR) {
+        const pr = KK.PEPEL_REACTOR;
+        const [rx, ry] = this._toPx(pr.cx, pr.cz, W, H);
+        ctx.fillStyle = "rgba(132, 204, 22, 0.25)";
+        ctx.strokeStyle = "#a3e635";
+        ctx.lineWidth = 1.6;
+        const bw = Math.max(8, (520 / spanX) * W), bh = Math.max(6, (380 / spanX) * W);
+        ctx.fillRect(rx - bw * 0.5, ry - bh * 0.5, bw, bh);
+        ctx.strokeRect(rx - bw * 0.5, ry - bh * 0.5, bw, bh);
+        ctx.fillStyle = "#bef264";
+        ctx.font = "700 10px monospace";
+        ctx.fillText("☢ UNIT-4 REACTOR (ELEPHANT'S FOOT)", rx - 60, ry - bh * 0.5 - 5);
+      }
+
+      // 2 Dead Collective Farms
+      if (KK.PEPEL_FARMS && this.zoom >= 0.9) {
+        ctx.fillStyle = "rgba(161, 130, 82, 0.72)";
+        ctx.font = "700 9px monospace";
+        for (const fm of KK.PEPEL_FARMS) {
+          const [fx, fy] = this._toPx(fm.cx, fm.cz, W, H);
+          ctx.fillRect(fx - 4, fy - 4, 8, 8);
+          ctx.fillText("☠ " + fm.name, fx + 7, fy + 3);
+        }
+      }
+
+      // CZD Derelict Dual-Runway Airfield
+      if (KK.PEPEL_AIRPORT) {
+        const pa = KK.PEPEL_AIRPORT;
+        const [ax0, ay0] = this._toPx(pa.cx - 480, pa.cz - 740, W, H);
+        const [ax1, ay1] = this._toPx(pa.cx + 480, pa.cz + 740, W, H);
+        ctx.fillStyle = "rgba(43, 49, 58, 0.55)";
+        ctx.fillRect(Math.min(ax0, ax1), Math.min(ay0, ay1), Math.abs(ax1 - ax0), Math.abs(ay1 - ay0));
+        ctx.strokeStyle = "#cbd5e1";
+        ctx.lineWidth = Math.max(2.0, (44 / spanX) * W);
+        for (const rxOff of [pa.rwyWestX, pa.rwyEastX]) {
+          const [rx0, ry0] = this._toPx(pa.cx + rxOff, pa.cz - 720, W, H);
+          const [rx1, ry1] = this._toPx(pa.cx + rxOff, pa.cz + 720, W, H);
+          ctx.beginPath(); ctx.moveTo(rx0, ry0); ctx.lineTo(rx1, ry1); ctx.stroke();
+        }
+      }
+      ctx.restore();
+    }
+
     // v18.1.2 + v30.7 Draw dashed patrol loops for both EINHEIT-03 (amber) and KRASNO-03 (crimson)!
     if ((this.layers.zones || this.layers.landmarks) && this.game.savannaMechas && Array.isArray(this.game.savannaMechas.mechas)) {
       for (const patrolM of this.game.savannaMechas.mechas) {

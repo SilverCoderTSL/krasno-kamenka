@@ -1192,6 +1192,7 @@ Object.assign(KK.CryptidManager.prototype, {
 
     // Dynamic Cyan PointLight lighting up the snow mountains & player cockpit during Atomic Breath / Pulse!
     const dorsalLight = new THREE.PointLight(0x00e5ff, 0.0, 160, 1.6);
+    dorsalLight.visible = false; // v32.1.2 PERF: Emissive fins glow natively; toggling a PointLight mid-flight causes a WebGL shader-recompile stall!
     dorsalLight.position.set(0, 14.0, -3.5);
     bodyPivot.add(dorsalLight);
 

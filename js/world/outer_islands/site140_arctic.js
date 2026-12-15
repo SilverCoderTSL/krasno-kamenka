@@ -148,29 +148,8 @@ Object.assign(KK.World.prototype, {
     this.rootGroup.add(aurora);
     this.arcticAurora = aurora;
 
-    const rx = 68000, rz = -68000;
-    const ry = this.getBaseHeight(rx, rz);
-    const sGrp = new THREE.Group();
-    sGrp.position.set(rx + 65, ry, rz - 48);
-    const matSarc = new THREE.MeshStandardMaterial({ color: 0x4c524b, roughness: 0.94 });
-    const matRadGlow = new THREE.MeshBasicMaterial({ color: 0x9eff2a, transparent: true, opacity: 0.78 });
-
-    const vault = new THREE.Mesh(new THREE.BoxGeometry(46, 24, 38), matSarc);
-    vault.position.set(0, 12, 0); vault.castShadow = true; sGrp.add(vault);
-    const stack = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 4.4, 48, 12), matSarc);
-    stack.position.set(10, 24, -6); sGrp.add(stack);
-    const coreGlow = new THREE.Mesh(new THREE.BoxGeometry(16, 6, 4), matRadGlow);
-    coreGlow.position.set(0, 8, 19.2); sGrp.add(coreGlow);
-
-    const heliPad = new THREE.Mesh(new THREE.CylinderGeometry(16, 16, 0.5, 18), matWall);
-    heliPad.position.set(-42, 0.25, 16); sGrp.add(heliPad);
-    this.rootGroup.add(sGrp);
-
-    this.buildingColliders.push({
-      minX: rx + 65 - 23.5, maxX: rx + 65 + 23.5,
-      minZ: rz - 48 - 19.5, maxZ: rz - 48 + 19.5,
-      yMin: ry - 2, yMax: ry + 26, label: "Site-140 Reactor Sarcophagus"
-    });
+    // (v32.1.2: Old tiny sarcophagus box removed — replaced by Colossal Vostochny Unit-4 Nuclear Complex
+    //  with 3x 95m Hyperbolic Cooling Towers & Enterable Elephant's Foot in pepel140_chernograd.js!)
 
     // 4. v15.1.1 OUTER-RING ISLAND LANDMARKS & COASTAL LIFE!
     const matTurbine = new THREE.MeshStandardMaterial({ color: 0xf0f4f8, roughness: 0.42 });
@@ -225,14 +204,14 @@ Object.assign(KK.World.prototype, {
       this.buildingColliders.push({ minX: ax - 2.3, maxX: ax + 2.3, minZ: az - 2.3, maxZ: az + 2.3, yMin: ay - 1, yMax: ay + 14, label: "Arctic Watchtower" });
     }
 
-    // Site-140: 6 Yellow Radiation Warning Pylons ringing the exclusion coast!
-    for (let p = 0; p < 6; p++) {
-      const a = (p / 6) * Math.PI * 2;
-      const px = 68000 + Math.cos(a) * 2600, pz = -68000 + Math.sin(a) * 2400;
+    // Ostrov Pepel-140: 8 Yellow Radiation Warning Pylons ringing the expanded exclusion coast!
+    for (let p = 0; p < 8; p++) {
+      const a = (p / 8) * Math.PI * 2;
+      const px = 68000 + Math.cos(a) * 12400, pz = -68000 + Math.sin(a) * 10800;
       const py = this.getBaseHeight(px, pz);
       if (py < (KK.SEA_LEVEL || -32) + 1) continue;
-      const pyl = new THREE.Mesh(new THREE.BoxGeometry(1.4, 7.5, 1.4), matPylon);
-      pyl.position.set(px, py + 3.75, pz); this.rootGroup.add(pyl);
+      const pyl = new THREE.Mesh(new THREE.BoxGeometry(1.6, 8.5, 1.6), matPylon);
+      pyl.position.set(px, py + 4.25, pz); this.rootGroup.add(pyl);
     }
   }
 });

@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v32.1.1";
-KK.VERSION_FULL = "v32.1.1 ONLINE";
+KK.VERSION = "v32.1.2";
+KK.VERSION_FULL = "v32.1.2 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -94,6 +94,15 @@ KK.PEPEL_TUNNELS = [
   { id: "pepel_tun_west",  name: "West Quarantine Mountain Tunnel", cx: 65750, cz: -68000, len: 560, halfW: 11.5, h: 10.5, axis: "x" },
   { id: "pepel_tun_east",  name: "East CZD Airfield Tunnel",        cx: 70700, cz: -68100, len: 680, halfW: 11.5, h: 10.5, axis: "x" },
   { id: "pepel_tun_north", name: "North Reactor Pass Tunnel",       cx: 68000, cz: -70350, len: 520, halfW: 11.5, h: 10.5, axis: "z" }
+];
+KK.PEPEL_REACTOR = {
+  cx: 68000, cz: -71450,
+  halfX: 280, halfZ: 210,
+  name: "Vostochny Unit-4 Nuclear Complex (Elephant's Foot)"
+};
+KK.PEPEL_FARMS = [
+  { cx: 66200, cz: -64900, name: "Dead Collective Farm 'Zarya-0'" },
+  { cx: 70200, cz: -65100, name: "Scorched Grain Silos 'Kolos-0'" }
 ];
 
 // Colossal 6-Lane Ocean Mega-Bridge (Mainland SW <-> Zolotoy Savanna NE, auto-snapped to shorelines!)
@@ -747,11 +756,11 @@ KK.LANDMARKS = [
   {
     id: "north_elephants_foot",
     type: "north_custom",
-    name: "Site-140 'Elephant's Foot' Reactor Breach",
-    x: 68065, z: -68025,
+    name: "Vostochny Unit-4 'Elephant's Foot' Reactor Breach",
+    x: 68000, z: -71428,
     rewardCash: 75000,
-    interactRadius: 24,
-    desc: "Cracked lower chamber of Site-140's Reactor Sarcophagus glowing with Cherenkov blue radiation. Grab the $75,000 isotope core and get out fast!"
+    interactRadius: 28,
+    desc: "Blown-open core chamber of Ostrov Pepel-140's colossal Unit-4 Nuclear Complex glowing with molten corium & Cherenkov blue radiation. Grab the $75,000 isotope core and get out fast!"
   },
   {
     id: "north_anomaly_crater",
