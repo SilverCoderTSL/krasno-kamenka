@@ -104,7 +104,11 @@ KK.Game = class Game {
       if (this.ui && this.ui.toast) this.ui.toast("WebGL GPU context restored!");
     }, false);
     window.addEventListener("keydown", (e) => {
-      if (e.code === "F3") {
+      if (e.code === "F2") {
+        e.preventDefault();
+        if (!this._perfRec && KK.PerfRecorder) this._perfRec = new KK.PerfRecorder(this);
+        if (this._perfRec) this._perfRec.toggle();
+      } else if (e.code === "F3") {
         e.preventDefault();
         this._perfHudMode = ((this._perfHudMode || 0) + 1) % 3;
         this._perfHudVisible = this._perfHudMode > 0;

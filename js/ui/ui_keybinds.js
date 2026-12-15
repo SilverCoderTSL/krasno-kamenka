@@ -83,6 +83,7 @@ window.KK = window.KK || {};
     { id: "chat",       cat: "menus",    keys: ["ENTER"],            label: "LAN Radio Chat",            desc: "Focus radio chat input or advance tutorial tip" },
     { id: "photo",      cat: "menus",    keys: ["F8"],               label: "Clean Photo Mode",          desc: "Hide all HUD elements for clean screenshots" },
     { id: "snap",       cat: "menus",    keys: ["F9"],               label: "Instant PNG Screenshot",    desc: "Capture high-res PNG snapshot immediately" },
+    { id: "perf_rec",   cat: "menus",    keys: ["F2"],               label: "Perf Flight Recorder",      desc: "Press once to record FPS/CPU/GPU log; press again to download" },
     { id: "perf",       cat: "menus",    keys: ["F3"],               label: "Performance Monitor",       desc: "Toggle FPS & draw-call telemetry overlay" },
     { id: "close",      cat: "menus",    keys: ["ESC"],              label: "Close Active Overlay",      desc: "Dismiss open modal, map, or popover" }
   ];

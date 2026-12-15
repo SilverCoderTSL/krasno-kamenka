@@ -32,6 +32,8 @@ Object.assign(KK.Game.prototype, {
     if (elapsedMs < 15.2) return;
     const dt = Math.min(0.05, elapsedMs / 1000);
     this.lastTime = now;
+    const _rec = (this._perfRec && this._perfRec.active) ? this._perfRec : null;
+    const _frameT0 = _rec ? performance.now() : 0;
 
     // v18.5 PERF: When the fullscreen Start Menu is covering 100% of the screen,
     // pause heavy 3D world simulation & main WebGL rendering so the intro & 3D turntables run at locked 60 FPS!
@@ -858,11 +860,13 @@ Object.assign(KK.Game.prototype, {
       this.camera.far = desiredFar;
       this.camera.updateProjectionMatrix();
     }
+    const _tWorld0 = _rec ? performance.now() : 0;
     this.world.updateChunks(focusGx, focusGz, false, focusVx, focusVz, inAviationNow);
     if (this.progression) this.progression.update(dt, focusGx, focusGz);
     if (this.world && this.world.updateMegaBridgeStream) this.world.updateMegaBridgeStream(focusGx, focusGz);
     if (this.world && this.world.updateZolotoyCity) this.world.updateZolotoyCity(dt, this.vehicle, this.audio, horn, !!(this.weather && this.weather.isNight), focusGx, focusGz, inAviationNow);
     this._updateMegaBridgeGhost(dt);
+    if (_rec) _rec.markStage("world_chunks_city", performance.now() - _tWorld0);
 
     if (this.vehicle._hitClosedRampFlag) {
       this.vehicle._hitClosedRampFlag = false;
@@ -1272,6 +1276,7 @@ Object.assign(KK.Game.prototype, {
       }
     }
 
+    const _tEnt0 = _rec ? performance.now() : 0;
     this.entities.update(dt, this.vehicle, this.weather, (kind, hitKmh, dgx, dgz) => {
       if (kind === "deer" && this.skinwalker) this.skinwalker.recordDeerKill(dgx || this.vehicle.pos.x, dgz || this.vehicle.pos.z, this.vehicle);
       const isTank = !!this.vehicle.spec.isTracked;
@@ -1301,6 +1306,7 @@ Object.assign(KK.Game.prototype, {
         this.ui.toast(`SMASH!! You hit a ${animalName} at ${Math.round(hitKmh)} km/h! ${zoneMsg}`, true);
       }
     }, { x: this.cryptids.sirenhead.gx, z: this.cryptids.sirenhead.gz }, activeBoatNow ? { x: activeBoatNow.gx, z: activeBoatNow.gz } : null, !!(postPlaneNow && (postPlaneNow.agl || 0) > 85));
+    if (_rec) _rec.markStage("entities_traffic", performance.now() - _tEnt0);
 
     const focusLocal = this.world.toLocal(focusGx, focusGy, focusGz, this._tmpFocusLocal);
     const skipHighAltShadowPre = !!(postPlaneNow && (postPlaneNow.agl || 0) > 95);
@@ -1322,6 +1328,7 @@ Object.assign(KK.Game.prototype, {
       originZ: this.world ? (this.world.originZ || 0) : 0,
       skipShadowPosUpdate: !willUpdateShadow
     };
+    const _tWth0 = _rec ? performance.now() : 0;
     this.weather.update(dt, focusLocal, this.audio, stormMods);
     this.hazards.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.boats);
     this.cryptids.update(dt, this.vehicle, this.weather, this.particles, this.audio, this.ui, this.network, this.hazards, this.planes, this);
@@ -1331,9 +1338,12 @@ Object.assign(KK.Game.prototype, {
       this.planes._crashPlane(this.planes.activePlane, crashWhy, this);
     }
     if (this.oceanCryptids) this.oceanCryptids.update(dt, this.vehicle, this.boats, this.particles, this.audio, this.ui, this.network, this.hazards);
+    if (_rec) _rec.markStage("weather_cryptids", performance.now() - _tWth0);
+    const _tMch0 = _rec ? performance.now() : 0;
     if (this.savannaMechas) {
       const localDancing = !!(this.onFoot && this.onFootEmote === "dance" && this.onFootEmoteTimer > 0);
       this.savannaMechas.update(dt, focusGx, focusGz, this.oceanCryptids, this.particles, this.audio, this.ui, this.network, this.cryptids, this.skinwalker, localDancing ? { gx: this.playerFoot.x, gz: this.playerFoot.z } : null);
+      if (_rec) _rec.markStage("mechas", performance.now() - _tMch0);
       if (this.savannaMechas.cameraShakeOut > 0) this.cameraShake = Math.max(this.cameraShake, this.savannaMechas.cameraShakeOut);
       // v18.3 Solid Mecha Collision + Cartoonish 10-Second Foot Squash & Elastic Boing Rebound!
       if (!this.ridingWithPeerId && !(this.boats && this.boats.activeBoat)) {
@@ -2607,8 +2617,11 @@ Object.assign(KK.Game.prototype, {
     }
     const fullModalCovers = !!(this.ui && (this.ui.activeModal === "garage" || this.ui.activeModal === "map"));
     if (!this._contextLost && !fullModalCovers) {
+      const _tRnd0 = _rec ? performance.now() : 0;
       this.renderer.render(this.scene, this.camera);
+      if (_rec) _rec.markStage("webgl_render", performance.now() - _tRnd0);
     }
+    if (_rec) _rec.endFrame(dt, performance.now() - _frameT0);
     if (this._perfHudMode > 0) {
       if (dt > 0 && dt < 0.5) {
         if (!this._fpsSamples) this._fpsSamples = [];
@@ -2724,7 +2737,7 @@ Object.assign(KK.Game.prototype, {
             const nTrc = this.tracers ? this.tracers.length : 0;
 
             el.textContent =
-              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.9"} DEEP PROFILER [F3: Hide] ━━\n` +
+              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.10"} DEEP PROFILER [F3: Hide] ━━\n` +
               `FPS: ${fps} (5% Low: ${low1}) | Frame: ${ms}ms | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
               `GPU: ${gpuName}\n` +
               `Res: ${this.canvas.width}×${this.canvas.height} (DPR ${this.renderer.getPixelRatio().toFixed(2)}) | Shaders: ${shdProg}\n` +
