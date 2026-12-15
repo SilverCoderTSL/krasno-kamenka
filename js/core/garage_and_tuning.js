@@ -421,11 +421,24 @@ Object.assign(KK.Game.prototype, {
     if (!eng || this.money < cost) { this.ui.toast("Insufficient funds!", true); return; }
     this.money -= cost;
     this.vehicle.vState.engineId = eid;
+    if (!this.vehicle.vState.stowedUpgrades) this.vehicle.vState.stowedUpgrades = {};
+    // Petrol-only Twin-Turbo Kit is automatically stowed if swapping to a diesel engine
+    if (eng.fuelType !== "petrol" && this.vehicle.vState.upgrades.twinTurboKit) {
+      this.vehicle.vState.upgrades.twinTurboKit = false;
+      this.vehicle.vState.stowedUpgrades.twinTurboKit = true;
+    }
+    if (eng.isTwinTurbo && eng.fuelType === "petrol") {
+      this.vehicle.vState.upgrades.twinTurboKit = true;
+      this.vehicle.vState.upgrades.turboKit = true;
+    }
     if (eng.stockTurbo) {
       this.vehicle.vState.upgrades.turboKit = true;
       this.vehicle.vState.tuning.boostPsi = eng.stockBoostPsi || 12;
     } else if (!this.vehicle.vState.upgrades.turboKit) {
       this.vehicle.vState.tuning.boostPsi = 0;
+    } else {
+      const newMaxB = this.vehicle.vState.upgrades.twinTurboKit ? 30 : 24;
+      if (this.vehicle.vState.tuning.boostPsi > newMaxB) this.vehicle.vState.tuning.boostPsi = newMaxB;
     }
     this.vehicle.rpm = eng.idleRpm;
     this.audio.playCash(); this._saveProgress(); this.ui.renderGarage();
@@ -435,27 +448,62 @@ Object.assign(KK.Game.prototype, {
   buyUpgrade(uid) {
     const u = KK.UPGRADES[uid];
     if (!u || this.vehicle.vState.upgrades[uid]) return;
-    if (this.money < u.price) { this.ui.toast("Insufficient funds!", true); return; }
-    this.money -= u.price; this.vehicle.vState.upgrades[uid] = true;
-    if (uid === "turboKit" && this.vehicle.vState.tuning.boostPsi < 10) this.vehicle.vState.tuning.boostPsi = 14;
+    const vs = this.vehicle.vState;
     if (uid === "twinTurboKit") {
-      this.vehicle.vState.upgrades.turboKit = true;
-      this.vehicle.vState.tuning.boostPsi = Math.max(20, this.vehicle.vState.tuning.boostPsi);
+      const curEng = KK.ENGINES && KK.ENGINES[vs.engineId];
+      if (!curEng || curEng.fuelType !== "petrol") {
+        this.ui.toast("Twin-Turbo Kit is for PETROL engines only!", true);
+        return;
+      }
+      const isFreeReinstall = !!(vs.stowedUpgrades && vs.stowedUpgrades.twinTurboKit);
+      if (!isFreeReinstall) {
+        if (this.money < u.price) { this.ui.toast("Insufficient funds!", true); return; }
+        this.money -= u.price;
+      } else {
+        vs.stowedUpgrades.twinTurboKit = false;
+      }
+      vs.upgrades.twinTurboKit = true;
+      vs.upgrades.turboKit = true;
+      vs.tuning.boostPsi = Math.max(20, vs.tuning.boostPsi);
+      if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(vs);
+      if (isFreeReinstall) this.audio.playWrench(); else this.audio.playCash();
+      this._saveProgress(); this.ui.renderGarage();
+      this.ui.toast(isFreeReinstall ? "Re-installed Twin-Turbo Kit (FREE)!" : ("Installed: " + u.name));
+      return;
     }
+    if (this.money < u.price) { this.ui.toast("Insufficient funds!", true); return; }
+    this.money -= u.price; vs.upgrades[uid] = true;
+    if (uid === "turboKit" && vs.tuning.boostPsi < 10) vs.tuning.boostPsi = 14;
     if (uid === "t72SeismicFcs") {
-      this.vehicle.vState.t72ThermAmmo = 10;
-      this.vehicle.vState.t72ShellType = "therm";
+      vs.t72ThermAmmo = 10;
+      vs.t72ShellType = "therm";
     }
     if (uid === "mudTires") {
       if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
-      this.vehicleRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, this.vehicle.vState, true);
+      this.vehicleRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, vs, true);
       this.vehicleRig.setCargoVisual(this.vehicle.cargoCount, this.vehicle.cargoType, this.vehicle.cargoStrapped);
       this.scene.add(this.vehicleRig.root);
-    } else { this.vehicleRig.applyUpgrades(this.vehicle.vState); }
+    } else { this.vehicleRig.applyUpgrades(vs); }
     this.audio.playCash(); this._saveProgress(); this.ui.renderGarage(); this.ui.toast("Installed: " + u.name);
     if (!this.tutorialComplete && this.tutorialStep === 4) {
       this._completeTutorialStep4();
     }
+  },
+
+  detuneTwinTurbo() {
+    const vs = this.vehicle.vState;
+    if (!vs || !vs.upgrades || !vs.upgrades.twinTurboKit) return;
+    if (!vs.stowedUpgrades) vs.stowedUpgrades = {};
+    vs.upgrades.twinTurboKit = false;
+    vs.stowedUpgrades.twinTurboKit = true;
+    const curEng = KK.ENGINES && KK.ENGINES[vs.engineId];
+    const maxB = vs.upgrades.turboKit ? 24 : (curEng && curEng.stockTurbo ? (curEng.stockBoostPsi || 14) : 0);
+    if (vs.tuning && vs.tuning.boostPsi > maxB) vs.tuning.boostPsi = maxB;
+    if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(vs);
+    this.audio.playWrench();
+    this._saveProgress();
+    this.ui.renderGarage();
+    this.ui.toast("Twin-Turbo Kit removed / detuned! (Free to re-install on petrol engines)");
   },
 
   garageFullRepair(cost) {

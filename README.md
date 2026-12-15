@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.2.7 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.2.8 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -31,7 +31,7 @@ npx serve .
 
 ---
 
-## What's New in v32.2.7 ONLINE — Arcade Garage Showroom Overhaul (`js/start_menu.js`, `css/menu.css`, `index.html`)
+## What's New in v32.2.8 ONLINE — Arcade Garage Showroom Overhaul (`js/start_menu.js`, `css/menu.css`, `index.html`)
 - **Detailed 3D Garage Bay & Overhead Lights:** Rebuilt the start menu backdrop into an enclosed industrial mechanic garage with concrete epoxy flooring, hazard-striped turntable bay, roll-up shutter door, illuminated `KRASNO GARAGE // BAY 04` sign, roof trusses, 3 overhead light banks with volumetric light cones, rolling red tool chest, tire stacks, oil drums, and a telemetry workbench.
 - **Native Wheel Suspension Bounce, Engine Audio & Menu Music:** Vehicles spin centered on the turntable, drop in with native per-wheel suspension & strut compression, idle with the game's real bespoke engine synthesizer + `"Second Chance"` by White Bat Audio looping exclusively in the menu (with smooth fade-out on deploy), and rev to redline with backfire flames when launching.
 - **Class-Colored Stage Mood & Real Physics Telemetry:** Overhauled the start menu into a bold arcade garage UI with class-colored neon lighting, canonical 34-vehicle sorting, live physics-calculated Top Speed (`km/h`), `0–100 km/h`, Turning Radius & Agility, Power, Torque, and Mass/Armor bars, plus reactive 3D driver emotes.

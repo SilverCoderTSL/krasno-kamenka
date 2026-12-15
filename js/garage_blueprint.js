@@ -880,7 +880,11 @@ KK.GarageBlueprint = {
           </div>
           <div class="btn-row" style="margin-top:6px;">
             ${!vs.upgrades.turboKit && !vs.upgrades.twinTurboKit ? `<button class="btn accent small" onclick="window.__GAME__.buyUpgrade('turboKit')">+ SINGLE TURBO ($${KK.UPGRADES.turboKit.price.toLocaleString()})</button>` : ""}
-            ${!vs.upgrades.twinTurboKit ? `<button class="btn warn small" onclick="window.__GAME__.buyUpgrade('twinTurboKit')">+ TWIN-TURBO 30 PSI ($${KK.UPGRADES.twinTurboKit.price.toLocaleString()})</button>` : `<span class="tag-ok">✓ TWIN-TURBO ACTIVE</span>`}
+            ${vs.upgrades.twinTurboKit
+              ? `<span class="tag-ok">✓ TWIN-TURBO ACTIVE</span><button class="btn warn small" onclick="window.__GAME__.detuneTwinTurbo()">DETUNE / REMOVE TT</button>`
+              : (curEng.fuelType === "petrol"
+                  ? `<button class="btn warn small" onclick="window.__GAME__.buyUpgrade('twinTurboKit')">${(vs.stowedUpgrades && vs.stowedUpgrades.twinTurboKit) ? "RE-INSTALL TWIN-TURBO (FREE)" : `+ TWIN-TURBO 30 PSI ($${KK.UPGRADES.twinTurboKit.price.toLocaleString()})`}</button>`
+                  : `<span class="small muted" style="padding:4px 6px;">TWIN-TURBO: PETROL ONLY</span>`)}
           </div>
         </div>
         <div class="insp-section">
@@ -1044,7 +1048,11 @@ KK.GarageBlueprint = {
           </div>
           <div class="btn-row" style="margin-top:6px;">
             ${!vs.upgrades.turboKit && !vs.upgrades.twinTurboKit ? `<button class="btn accent small" onclick="window.__GAME__.buyUpgrade('turboKit')">SINGLE TURBO ($${KK.UPGRADES.turboKit.price.toLocaleString()})</button>` : ""}
-            ${!vs.upgrades.twinTurboKit ? `<button class="btn warn small" onclick="window.__GAME__.buyUpgrade('twinTurboKit')">TWIN-TURBO 30 PSI ($${KK.UPGRADES.twinTurboKit.price.toLocaleString()})</button>` : `<span class="tag-ok">✓ TWIN-TURBO ACTIVE</span>`}
+            ${vs.upgrades.twinTurboKit
+              ? `<span class="tag-ok">✓ TWIN-TURBO ACTIVE</span><button class="btn warn small" onclick="window.__GAME__.detuneTwinTurbo()">DETUNE / REMOVE TT</button>`
+              : (curEng.fuelType === "petrol"
+                  ? `<button class="btn warn small" onclick="window.__GAME__.buyUpgrade('twinTurboKit')">${(vs.stowedUpgrades && vs.stowedUpgrades.twinTurboKit) ? "RE-INSTALL TWIN-TURBO (FREE)" : `TWIN-TURBO 30 PSI ($${KK.UPGRADES.twinTurboKit.price.toLocaleString()})`}</button>`
+                  : `<span class="small muted" style="padding:4px 6px;">TWIN-TURBO: PETROL ONLY</span>`)}
           </div>
         </div>`;
     } else if (mod.id === "gearboxGears" || mod.id === "transferCase") {
