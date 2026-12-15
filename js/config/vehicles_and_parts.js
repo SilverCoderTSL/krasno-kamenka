@@ -219,6 +219,14 @@ KK.MANUFACTURERS = {
   dagger: {
     id: "dagger", name: "Dagger Performance", country: "USA", tagline: "Raw 8.4L V10 American Venom", color: "#b8121c",
     logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M18 7 L62 7 L58 31 L40 45 L22 31 Z" fill="#181216" stroke="#b8121c" stroke-width="3"/><polygon points="28,15 36,27 32,27" fill="#e6ecf2"/><polygon points="52,15 44,27 48,27" fill="#e6ecf2"/><polygon points="40,12 45,25 40,39 35,25" fill="#e01824"/></svg>`
+  },
+  valford: {
+    id: "valford", name: "Valford Motor Co.", country: "USA", tagline: "Built Frontier Tough • Detroit V8 Heritage", color: "#1d4ed8",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="34" ry="17" fill="#0f3478" stroke="#dbeafe" stroke-width="2.6"/><ellipse cx="40" cy="25" rx="29" ry="13" fill="none" stroke="#93c5fd" stroke-width="1.2"/><text x="40" y="30" text-anchor="middle" fill="#ffffff" font-family="Georgia,serif" font-style="italic" font-size="14" font-weight="900">Valford</text></svg>`
+  },
+  bowline: {
+    id: "bowline", name: "Bowline Motors", country: "USA", tagline: "American Iron • Heartbeat of the Highway", color: "#eab308",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="10,20 31,20 33,13 47,13 49,20 70,20 66,30 49,30 47,37 33,37 31,30 14,30" fill="#d4a017" stroke="#fef3c7" stroke-width="2.4"/></svg>`
   }
 };
 
@@ -492,6 +500,34 @@ KK.ENGINES = {
     peakTorqueRpm: 5000, redlineRpm: 6400, idleRpm: 740, basePitch: 0.68, heatRate: 1.15,
     throttleResp: 16.5, stockTurbo: false, stockBoostPsi: 0, antiLag: true,
     soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.252, subLvl: 1.08, bodyLvl: 0.78, growlLvl: 0.68, filterBase: 215, filterMax: 3450, wobbleHz: 11.5, wobbleAmt: 0.30, airLvl: 0.15, warmth: 16 }
+  },
+  valford_50v8: {
+    id: "valford_50v8", name: "5.0L Valford Coyote-50 DOHC V8", layout: "5.0L 32-Valve DOHC 90° V8",
+    price: 22500, fuelType: "petrol", stockHp: 460, baseTorqueNm: 569,
+    peakTorqueRpm: 4600, redlineRpm: 7400, idleRpm: 720, basePitch: 0.76, heatRate: 0.94,
+    throttleResp: 15.8, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
+    soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.25, subLvl: 0.94, bodyLvl: 0.74, growlLvl: 0.58, filterBase: 205, filterMax: 2450, wobbleHz: 11.0, wobbleAmt: 0.24, airLvl: 0.12, warmth: 13 }
+  },
+  valford_35tt: {
+    id: "valford_35tt", name: "3.5L Valford EcoStorm Twin-Turbo V6", layout: "3.5L DOHC Twin-Turbo V6",
+    price: 16800, fuelType: "petrol", stockHp: 365, baseTorqueNm: 475,
+    peakTorqueRpm: 3500, redlineRpm: 6500, idleRpm: 740, basePitch: 0.86, heatRate: 0.86,
+    throttleResp: 14.2, stockTurbo: true, stockBoostPsi: 12, antiLag: false, isTwinTurbo: true,
+    soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.76, bodyLvl: 0.62, growlLvl: 0.44, filterBase: 215, filterMax: 2100, wobbleHz: 7.2, wobbleAmt: 0.14, airLvl: 0.11, warmth: 10 }
+  },
+  bowline_62v8: {
+    id: "bowline_62v8", name: "6.2L Bowline LT-62 Small-Block OHV V8", layout: "6.2L Pushrod Small-Block V8",
+    price: 23000, fuelType: "petrol", stockHp: 455, baseTorqueNm: 617,
+    peakTorqueRpm: 4400, redlineRpm: 6600, idleRpm: 660, basePitch: 0.68, heatRate: 0.92,
+    throttleResp: 16.0, stockTurbo: false, stockBoostPsi: 0, antiLag: false,
+    soundProfile: { subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.252, subLvl: 1.04, bodyLvl: 0.78, growlLvl: 0.62, filterBase: 185, filterMax: 2250, wobbleHz: 12.2, wobbleAmt: 0.28, airLvl: 0.13, warmth: 15 }
+  },
+  bowline_20t: {
+    id: "bowline_20t", name: "2.0L Bowline Ecotec-T Turbo Inline-4", layout: "2.0L DOHC Turbocharged I4",
+    price: 9400, fuelType: "petrol", stockHp: 250, baseTorqueNm: 353,
+    peakTorqueRpm: 3200, redlineRpm: 6800, idleRpm: 780, basePitch: 1.02, heatRate: 0.78,
+    throttleResp: 13.8, stockTurbo: true, stockBoostPsi: 14, antiLag: false,
+    soundProfile: { subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, subLvl: 0.62, bodyLvl: 0.56, growlLvl: 0.40, filterBase: 235, filterMax: 1900, wobbleHz: 0, wobbleAmt: 0, airLvl: 0.095, warmth: 8 }
   }
 };
 
@@ -1246,6 +1282,128 @@ KK.VEHICLES = {
       { id: "RR", x:  0.818, y: 0.21, z: -1.204, steer: false, axle: "rear",  radiusScale: 1.015 }
     ],
     desc: "True 1:1 2015 Dagger Adder VX-1 GTS! 4,462 × 1,940 × 1,247 mm, 2,509 mm wheelbase (1,520 kg), thunderous 645 HP / 814 Nm 8.4L NA pushrod V10, 6-speed RWD manual, double-bubble roof, snout NACA hood scoop, deep side gills, side-exit sill exhausts & integrated ducktail!"
+  },
+  stallion_gt: {
+    id: "stallion_gt", brand: "valford", name: "2019 Valford Stallion GT (5.0L V8)", category: "American V8 Fastback Muscle Coupe",
+    suspensionType: "Independent MacPherson Front + Integral-Link Rear (Sport-Tuned RWD)",
+    price: 36500, color: "#1d4ed8", accentColor: "#11161f", massKg: 1680, cargoSlots: 1, enclosedCargo: true,
+    bodyLen: 4.78, bodyWidth: 1.91, bodyHeight: 1.38, cogOffsetY: 0.14, intakeHeight: 0.85,
+    fuelCapacity: 61, stockEngineId: "valford_50v8",
+    compatibleEngines: ["valford_50v8", "valford_35tt", "bowline_62v8", "toyota_g40e", "dagger_v10_84"],
+    driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
+    engineLayout: "front", aeroDownforceCl: 0.24, aeroRearBias: 0.54,
+    defaultFinalDrive: 3.73, defaultGears: [3.24, 2.10, 1.42, 1.00, 0.81, 0.62],
+    wheelRadius: 0.345, wheelWidth: 0.265, restLength: 0.35, maxTravel: 0.24,
+    baseSpringK: 52000, baseDamperC: 6500, baseAntiRoll: 24500, maxSteerDeg: 40, agileSteer: true, brakeForce: 33000, aeroCd: 0.33,
+    bedOffset: { x: 0, y: 0.36, z: -1.72 },
+    wheels: [
+      { id: "FL", x: -0.81, y: 0.22, z:  1.36, steer: true,  axle: "front" },
+      { id: "FR", x:  0.81, y: 0.22, z:  1.36, steer: true,  axle: "front" },
+      { id: "RL", x: -0.82, y: 0.22, z: -1.36, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.82, y: 0.22, z: -1.36, steer: false, axle: "rear"  }
+    ],
+    desc: "2019 Valford Stallion GT! High-revving 5.0L DOHC Coyote-50 V8 (460 HP / 569 Nm, 7,400 RPM), 6-speed RWD manual with Torsen LSD, fastback coupe profile & iconic triple-bar taillights."
+  },
+  valford_v150: {
+    id: "valford_v150", brand: "valford", name: "2019 Valford V-150 4x4 Crew Cab", category: "Full-Size American 4x4 V8 Pickup",
+    suspensionType: "Double-Wishbone Coil IFS + Heavy-Duty Solid Leaf Rear Axle",
+    price: 32000, color: "#b91c1c", accentColor: "#1e242e", massKg: 2240, cargoSlots: 4, enclosedCargo: false,
+    bodyLen: 5.88, bodyWidth: 2.04, bodyHeight: 1.94, cogOffsetY: 0.28, intakeHeight: 1.24,
+    fuelCapacity: 115, stockEngineId: "valford_50v8",
+    compatibleEngines: ["valford_50v8", "valford_35tt", "bowline_62v8", "toyota_1vd", "detroit_65v8"],
+    driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
+    defaultFinalDrive: 3.73, defaultGears: [4.17, 2.34, 1.52, 1.14, 0.87, 0.69],
+    wheelRadius: 0.425, wheelWidth: 0.295, restLength: 0.50, maxTravel: 0.38,
+    baseSpringK: 56000, baseDamperC: 6800, baseAntiRoll: 15500, maxSteerDeg: 42, brakeForce: 32000, aeroCd: 0.56,
+    bedOffset: { x: 0, y: 0.72, z: -1.88 },
+    wheels: [
+      { id: "FL", x: -0.88, y: 0.26, z:  1.72, steer: true,  axle: "front" },
+      { id: "FR", x:  0.88, y: 0.26, z:  1.72, steer: true,  axle: "front" },
+      { id: "RL", x: -0.88, y: 0.26, z: -1.78, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.88, y: 0.26, z: -1.78, steer: false, axle: "rear"  }
+    ],
+    desc: "2019 Valford V-150 4x4 Crew Cab! Aluminum-alloy body half-ton workhorse with 5.0L V8 punch, 4-slot open pickup bed, C-clamp front fascia & rear diff-lock."
+  },
+  valford_tauron: {
+    id: "valford_tauron", brand: "valford", name: "2018 Valford Tauron SHO AWD", category: "Full-Size Twin-Turbo AWD Sleeper Sedan",
+    suspensionType: "Independent Sport Strut Front + Multi-Link Rear (AWD)",
+    price: 27500, color: "#334155", accentColor: "#141922", massKg: 1960, cargoSlots: 2, enclosedCargo: true,
+    bodyLen: 5.15, bodyWidth: 1.93, bodyHeight: 1.54, cogOffsetY: 0.18, intakeHeight: 0.88,
+    fuelCapacity: 72, stockEngineId: "valford_35tt",
+    compatibleEngines: ["valford_35tt", "valford_50v8", "bowline_20t", "toyota_2jz"],
+    driveType: "AWD_FULL", defaultDriveMode: "AWD", hasFactoryRearLock: false, hasFactoryFrontLock: false, factoryRearLsd: true,
+    defaultFinalDrive: 3.16, defaultGears: [4.48, 2.87, 1.84, 1.41, 1.00, 0.74],
+    wheelRadius: 0.355, wheelWidth: 0.255, restLength: 0.38, maxTravel: 0.26,
+    baseSpringK: 48000, baseDamperC: 6200, baseAntiRoll: 20500, maxSteerDeg: 40, agileSteer: true, brakeForce: 31000, aeroCd: 0.32,
+    bedOffset: { x: 0, y: 0.38, z: -1.85 },
+    wheels: [
+      { id: "FL", x: -0.82, y: 0.22, z:  1.45, steer: true,  axle: "front" },
+      { id: "FR", x:  0.82, y: 0.22, z:  1.45, steer: true,  axle: "front" },
+      { id: "RL", x: -0.82, y: 0.22, z: -1.42, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.82, y: 0.22, z: -1.42, steer: false, axle: "rear"  }
+    ],
+    desc: "2018 Valford Tauron SHO AWD! Full-size highway cruiser packing a 365 HP 3.5L EcoStorm Twin-Turbo V6 and all-weather AWD grip."
+  },
+  corsair_ss: {
+    id: "corsair_ss", brand: "bowline", name: "2019 Bowline Corsair SS (6.2L V8)", category: "American Small-Block V8 Muscle Coupe",
+    suspensionType: "Alpha-Chassis Dual-Pivot Strut Front + 5-Link Independent Rear",
+    price: 37000, color: "#eab308", accentColor: "#11151c", massKg: 1670, cargoSlots: 1, enclosedCargo: true,
+    bodyLen: 4.78, bodyWidth: 1.90, bodyHeight: 1.35, cogOffsetY: 0.13, intakeHeight: 0.84,
+    fuelCapacity: 72, stockEngineId: "bowline_62v8",
+    compatibleEngines: ["bowline_62v8", "valford_50v8", "bowline_20t", "toyota_g40e", "dagger_v10_84"],
+    driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
+    engineLayout: "front", aeroDownforceCl: 0.26, aeroRearBias: 0.55,
+    defaultFinalDrive: 3.73, defaultGears: [2.66, 1.78, 1.30, 1.00, 0.74, 0.50],
+    wheelRadius: 0.345, wheelWidth: 0.275, restLength: 0.34, maxTravel: 0.23,
+    baseSpringK: 54000, baseDamperC: 6700, baseAntiRoll: 26000, maxSteerDeg: 40, agileSteer: true, brakeForce: 33500, aeroCd: 0.33,
+    bedOffset: { x: 0, y: 0.34, z: -1.70 },
+    wheels: [
+      { id: "FL", x: -0.81, y: 0.22, z:  1.40, steer: true,  axle: "front" },
+      { id: "FR", x:  0.81, y: 0.22, z:  1.40, steer: true,  axle: "front" },
+      { id: "RL", x: -0.82, y: 0.22, z: -1.41, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.82, y: 0.22, z: -1.41, steer: false, axle: "rear"  }
+    ],
+    desc: "2019 Bowline Corsair SS! Low-slung 6th-gen rival to the Stallion GT — thunderous 6.2L LT-62 pushrod V8 (455 HP / 617 Nm), razor-sharp chassis & menacing mail-slot nose."
+  },
+  bowline_silvano1500: {
+    id: "bowline_silvano1500", brand: "bowline", name: "2019 Bowline Silvano 1500 4x4", category: "Full-Size American 4x4 Small-Block Pickup",
+    suspensionType: "Short/Long-Arm Coil IFS + Heavy-Duty Solid Leaf Rear Axle",
+    price: 32500, color: "#1e3a5f", accentColor: "#141922", massKg: 2260, cargoSlots: 4, enclosedCargo: false,
+    bodyLen: 5.89, bodyWidth: 2.06, bodyHeight: 1.92, cogOffsetY: 0.28, intakeHeight: 1.24,
+    fuelCapacity: 112, stockEngineId: "bowline_62v8",
+    compatibleEngines: ["bowline_62v8", "valford_50v8", "valford_35tt", "detroit_65v8", "toyota_1vd"],
+    driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
+    defaultFinalDrive: 3.42, defaultGears: [4.03, 2.36, 1.53, 1.15, 0.85, 0.67],
+    wheelRadius: 0.425, wheelWidth: 0.295, restLength: 0.50, maxTravel: 0.38,
+    baseSpringK: 57000, baseDamperC: 6900, baseAntiRoll: 15800, maxSteerDeg: 42, brakeForce: 32200, aeroCd: 0.57,
+    bedOffset: { x: 0, y: 0.72, z: -1.88 },
+    wheels: [
+      { id: "FL", x: -0.89, y: 0.26, z:  1.73, steer: true,  axle: "front" },
+      { id: "FR", x:  0.89, y: 0.26, z:  1.73, steer: true,  axle: "front" },
+      { id: "RL", x: -0.89, y: 0.26, z: -1.78, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.89, y: 0.26, z: -1.78, steer: false, axle: "rear"  }
+    ],
+    desc: "2019 Bowline Silvano 1500 4x4! Wide-shouldered American iron pickup powered by a torquey 6.2L small-block V8, 4-slot open steel bed & bold split-bar chrome grille."
+  },
+  bowline_malibay: {
+    id: "bowline_malibay", brand: "bowline", name: "2018 Bowline Malibay 2.0T Premier", category: "Mid-Size Turbocharged Sport Sedan",
+    suspensionType: "MacPherson Strut Front + 4-Link Independent Rear",
+    price: 24000, color: "#991b1b", accentColor: "#141922", massKg: 1540, cargoSlots: 2, enclosedCargo: true,
+    bodyLen: 4.92, bodyWidth: 1.86, bodyHeight: 1.46, cogOffsetY: 0.16, intakeHeight: 0.84,
+    fuelCapacity: 60, stockEngineId: "bowline_20t",
+    compatibleEngines: ["bowline_20t", "valford_35tt", "bowline_62v8", "mitsu_4g63t"],
+    driveType: "FWD", defaultDriveMode: "FWD", hasFactoryRearLock: false, hasFactoryFrontLock: false, factoryRearLsd: false,
+    defaultFinalDrive: 3.17, defaultGears: [4.48, 2.58, 1.70, 1.24, 1.00, 0.75],
+    wheelRadius: 0.340, wheelWidth: 0.235, restLength: 0.36, maxTravel: 0.25,
+    baseSpringK: 44000, baseDamperC: 5800, baseAntiRoll: 19500, maxSteerDeg: 42, agileSteer: true, brakeForce: 29500, aeroCd: 0.29,
+    bedOffset: { x: 0, y: 0.36, z: -1.75 },
+    wheels: [
+      { id: "FL", x: -0.78, y: 0.21, z:  1.41, steer: true,  axle: "front" },
+      { id: "FR", x:  0.78, y: 0.21, z:  1.41, steer: true,  axle: "front" },
+      { id: "RL", x: -0.78, y: 0.21, z: -1.42, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.78, y: 0.21, z: -1.42, steer: false, axle: "rear"  }
+    ],
+    desc: "2018 Bowline Malibay 2.0T Premier! Sleek, lightweight mid-size American sedan with a punchy 250 HP 2.0L turbo four and crisp highway handling."
   }
 };
 

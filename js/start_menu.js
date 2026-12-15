@@ -2201,10 +2201,14 @@ KK.StartMenu = class StartMenu {
     const id = String(v.id || "").toLowerCase();
     // Explicit canonical classification for all 34 vehicles (zero regex misfires!)
     const CLASS_MAP = {
-      // STREET / RALLY / SUPERCAR (10)
+      // STREET / RALLY / SUPERCAR / MUSCLE
       dacia_sandero: "street",
+      bowline_malibay: "street",
+      valford_tauron: "street",
       wrx: "street",
       evo: "street",
+      stallion_gt: "street",
+      corsair_ss: "street",
       nsx_typer: "street",
       porsche_dakar: "street",
       gtr_r35: "street",
@@ -2212,13 +2216,15 @@ KK.StartMenu = class StartMenu {
       toroferro_v10: "street",
       toroferro_v12: "street",
       gr_gt: "street",
-      // 4x4 / OVERLAND / SUV (10)
+      // 4x4 / OVERLAND / SUV / PICKUP
       uaz452: "offroad",
       jimny: "offroad",
       delica: "offroad",
       hilux: "offroad",
       fortuner: "offroad",
       jeep_wrangler: "offroad",
+      valford_v150: "offroad",
+      bowline_silvano1500: "offroad",
       patrol_y61: "offroad",
       lc100: "offroad",
       rangerover: "offroad",
