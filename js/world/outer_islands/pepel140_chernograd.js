@@ -310,6 +310,17 @@ Object.assign(KK.World.prototype, {
         }
         const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 5.6, 3.2, l), matCharred);
         roof.position.set(0, h + 1.6, 0); tg.add(roof);
+        // Sculpted 3D scorched basalt mountain overburden ridge arching seamlessly over the tunnel roof!
+        const overbRad = tun.halfW + 14.0;
+        const overb = new THREE.Mesh(
+          new THREE.CylinderGeometry(overbRad, overbRad * 1.12, l - 8, 10, 1, false, 0, Math.PI),
+          matCharred
+        );
+        overb.rotation.z = Math.PI * 0.5;
+        overb.rotation.y = Math.PI * 0.5;
+        overb.scale.set(1.0, 1.0, 0.85);
+        overb.position.set(0, h + 2.2, 0);
+        tg.add(overb);
         for (const sz of [-l * 0.5, l * 0.5]) {
           const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + 6.4, 2.2, 3.8), matHazard);
           lintel.position.set(0, h + 1.4, sz); tg.add(lintel);
@@ -321,17 +332,33 @@ Object.assign(KK.World.prototype, {
           const tube = new THREE.Mesh(new THREE.BoxGeometry(3.8, 0.25, 1.4), matSodium);
           tube.position.set(0, h - 0.2, lz); tg.add(tube);
         }
-        if (tun.axis === "x") {
+        if (this.registerTunnel) {
+          this.registerTunnel({
+            id: tun.id,
+            name: tun.name,
+            x: tun.cx,
+            z: tun.cz,
+            yaw: tun.axis === "x" ? Math.PI * 0.5 : 0,
+            length: l,
+            width: w,
+            height: h,
+            floorY: baseY,
+            lining: "concrete",
+            litRatio: 0.75
+          });
+        } else if (tun.axis === "x") {
           for (const sz of [-1, 1]) addBoxCollider(tun.cx, tun.cz + sz * (tun.halfW + 1.4), l * 0.5, 1.5, baseY - 2, baseY + h + 2, tun.name);
         } else {
           for (const sx of [-1, 1]) addBoxCollider(tun.cx + sx * (tun.halfW + 1.4), tun.cz, 1.5, l * 0.5, baseY - 2, baseY + h + 2, tun.name);
         }
         tunGrp.add(tg);
       }
+      if (this._buildTunnelSpatialGrid) this._buildTunnelSpatialGrid();
     }
-    // Connector road from East Tunnel exit straight to CZD Airfield apron, and North Tunnel exit to Reactor Complex
+    // Connector roads: East Tunnel -> CZD Airfield, North Tunnel -> Unit-4 Reactor, West Tunnel -> Western Quarantine Perimeter
     addRoadStrip(tunGrp, 71850, -68150, 18, 1750, Math.PI / 2, baseY);
     addRoadStrip(tunGrp, 68000, -70900, 18, 860, 0, baseY);
+    addRoadStrip(tunGrp, 65050, -68000, 18, 920, Math.PI / 2, baseY);
 
     // ------------------------------------------------------------------------
     // 6. COLOSSAL VOSTOCHNY UNIT-4 NUCLEAR COMPLEX & "ELEPHANT'S FOOT" CORE!

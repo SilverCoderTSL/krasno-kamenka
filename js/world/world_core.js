@@ -646,6 +646,21 @@ KK.World = class World {
         rf._baseH = Math.max((KK.SEA_LEVEL || -32) + 8.0, sampleRingAvg(rf.x, rf.z, 75));
       }
     }
+    if (KK.TROPIKA_PADDYFIELDS) {
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      for (const pf of KK.TROPIKA_PADDYFIELDS) {
+        const baseH = Math.max(seaL + 7.5, sampleRingAvg(pf.x, pf.z, 68));
+        pf._baseH = baseH;
+        const tiers = Math.max(3, pf.tiers || 5);
+        const depth = pf.depth || 135;
+        const stepH = 1.05;
+        const tierHeights = [];
+        for (let t = 0; t < tiers; t++) {
+          tierHeights.push(baseH + (t - (tiers - 1) * 0.5) * stepH);
+        }
+        pf._stepData = { tiers, tierD: depth / tiers, stepH, tierHeights };
+      }
+    }
   }
 
   registerStructureFlattenZone(x, z, flatR = 48, blendR = 200, baseH = null) {
@@ -977,10 +992,15 @@ KK.World = class World {
         const tun = KK.PEPEL_TUNNELS[ti];
         const along = tun.axis === "x" ? Math.abs(gx - tun.cx) : Math.abs(gz - tun.cz);
         const across = tun.axis === "x" ? Math.abs(gz - tun.cz) : Math.abs(gx - tun.cx);
-        const halfL = tun.len * 0.5 + 520;
-        if (along < halfL && across < tun.halfW + 52) {
-          const uA = across <= tun.halfW + 6 ? 1.0 : Math.max(0, 1.0 - (across - (tun.halfW + 6)) / 46);
-          const uL = along <= tun.len * 0.5 + 260 ? 1.0 : Math.max(0, 1.0 - (along - (tun.len * 0.5 + 260)) / 260);
+        const halfTunL = tun.len * 0.5;
+        const halfApproach = halfTunL + 440;
+        if (along < halfApproach && across < tun.halfW + 32) {
+          // Keep the narrow road bore + portal aprons smoothly graded to tFloor so entrances are 100% open,
+          // while letting the alpine mountain ring hug right against the outer tunnel walls!
+          const flatW = along < halfTunL ? (tun.halfW + 2.2) : (tun.halfW + 9.0);
+          const blendW = along < halfTunL ? 16.0 : 23.0;
+          const uA = across <= flatW ? 1.0 : Math.max(0, 1.0 - (across - flatW) / blendW);
+          const uL = along <= halfTunL + 220 ? 1.0 : Math.max(0, 1.0 - (along - (halfTunL + 220)) / 220);
           const u = uA * uL;
           const s = u * u * (3 - 2 * u);
           h = h * (1 - s) + tFloor * s;
@@ -1113,47 +1133,71 @@ KK.World = class World {
       }
     }
 
-    // #14 TRUE CONTOUR-STEPPED RICE PADDY TERRACE BIOME (sweeping hillside ladder steps!)
-    if (KK.TROPIKA_PADDYFIELDS && gx > 55000 && gz > 48000) {
+    // #14 SMOOTH YAW-ALIGNED TERRACED RICE PADDY BASINS (bounded valley basins — never slices through mountains!)
+    if (KK.TROPIKA_PADDYFIELDS && gx > 58000 && gz > 52000) {
       for (let i = 0; i < KK.TROPIKA_PADDYFIELDS.length; i++) {
         const pf = KK.TROPIKA_PADDYFIELDS[i];
+        if (!pf._stepData || pf._baseH === undefined) continue;
+        const hw = (pf.width || 165) * 0.5;
+        const hd = (pf.depth || 135) * 0.5;
+        const maxR = Math.hypot(hw, hd) + 68;
         const pdx = gx - pf.x, pdz = gz - pf.z;
-        const rx = Math.max(240, (pf.width || 210) * 1.25);
-        const rz = Math.max(210, (pf.depth || 180) * 1.25);
-        if (Math.abs(pdx) > rx || Math.abs(pdz) > rz) continue;
-        const ang = Math.atan2(pdz, pdx);
-        const wobble = 1.0 + Math.sin(ang * 5 + i) * 0.08 + Math.cos(ang * 3 - i) * 0.06;
-        const normR = Math.hypot(pdx / (rx * wobble), pdz / (rz * wobble));
-        if (normR < 1.0 && h > (KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0) + 3.0) {
-          const blend = normR < 0.76 ? 1.0 : (1.0 - (normR - 0.76) / 0.24);
-          const smoothB = blend * blend * (3.0 - 2.0 * blend);
-          const stepSz = 2.4;
-          const u = h / stepSz;
-          const fl = Math.floor(u);
-          const fr = u - fl;
-          // 72% dead-flat flooded terrace shelf + 28% crisp earthen mud-bund riser!
-          const stepped = (fl + (fr < 0.72 ? 0.0 : (fr - 0.72) / 0.28)) * stepSz;
-          h = h + (stepped - h) * smoothB;
+        if (Math.abs(pdx) > maxR || Math.abs(pdz) > maxR) continue;
+        const c = Math.cos(-(pf.yaw || 0)), s = Math.sin(-(pf.yaw || 0));
+        const lx = pdx * c - pdz * s;
+        const lz = pdx * s + pdz * c;
+        const ex = Math.max(0, Math.abs(lx) - hw);
+        const ez = Math.max(0, Math.abs(lz) - hd);
+        const edgeD = Math.hypot(ex, ez);
+        if (edgeD < 64) {
+          const u = edgeD <= 0 ? 1.0 : Math.max(0, 1.0 - edgeD / 64);
+          const smoothB = u * u * (3.0 - 2.0 * u);
+          const sd = pf._stepData;
+          const tFloat = (lz + hd) / sd.tierD;
+          const tIdx = Math.max(0, Math.min(sd.tiers - 1, Math.floor(tFloat)));
+          const frac = Math.max(0, Math.min(1, tFloat - tIdx));
+          // 84% dead-flat flooded terrace shelf + 16% smooth earthen riser into the next tier!
+          let targetH = sd.tierHeights[tIdx];
+          if (frac > 0.84 && tIdx < sd.tiers - 1) {
+            const rf = (frac - 0.84) / 0.16;
+            const rs = rf * rf * (3 - 2 * rf);
+            targetH = sd.tierHeights[tIdx] * (1 - rs) + sd.tierHeights[tIdx + 1] * rs;
+          }
+          h = h * (1 - smoothB) + targetH * smoothB;
         }
       }
     }
 
-    // #13 REAL MOUNTAIN OVERBURDEN RIDGES OVER TROPIKA TUNNELS (tunnels bore through real rock hills!)
+    // #13 TROPIKA MOUNTAIN TUNNELS — Open graded road bore & portal approaches + flanking volcanic shoulders!
     if (this.tropikaTunnels && gx > 55000 && gz > 48000) {
       for (let i = 0; i < this.tropikaTunnels.length; i++) {
         const tn = this.tropikaTunnels[i];
+        if (!Number.isFinite(tn._floorY)) continue;
         const tdx = gx - tn.x, tdz = gz - tn.z;
-        const maxR = tn.length * 0.65 + 48;
+        const halfL = tn.length * 0.5;
+        const halfW = (tn.width || 11.0) * 0.5;
+        const maxR = halfL + 115;
         if (Math.abs(tdx) > maxR || Math.abs(tdz) > maxR) continue;
         const c = Math.cos(-tn.yaw), s = Math.sin(-tn.yaw);
         const lx = tdx * c - tdz * s;
         const lz = tdx * s + tdz * c;
-        const halfL = tn.length * 0.5;
-        if (Math.abs(lz) < halfL - 4 && Math.abs(lx) < 58) {
-          const along = 1.0 - Math.abs(lz) / Math.max(10, halfL - 4);
-          const across = 1.0 - Math.abs(lx) / 58;
-          const mound = Math.sin(along * Math.PI * 0.5) * across * across * 24.0;
-          h += mound;
+        const absLx = Math.abs(lx);
+        const absLz = Math.abs(lz);
+        if (absLz < halfL + 95 && absLx < halfW + 18) {
+          // Smoothly grade the narrow bore + 95m portal aprons to tn._floorY so both portals are 100% open!
+          const uA = absLx <= halfW + 2.5 ? 1.0 : Math.max(0, 1.0 - (absLx - (halfW + 2.5)) / 15.5);
+          const uL = absLz <= halfL + 22 ? 1.0 : Math.max(0, 1.0 - (absLz - (halfL + 22)) / 73);
+          const u = uA * uL;
+          const sm = u * u * (3 - 2 * u);
+          h = h * (1 - sm) + tn._floorY * sm;
+        }
+        // Flanking volcanic mountain shoulders on left & right sides (never blocking the open bore!)
+        if (absLz < halfL - 6 && absLx > halfW + 3.0 && absLx < 64) {
+          const along = 1.0 - absLz / Math.max(10, halfL - 6);
+          const sideT = Math.min(1.0, (absLx - (halfW + 3.0)) / 12.0);
+          const outerT = Math.max(0, 1.0 - (absLx - (halfW + 15.0)) / 49.0);
+          const shoulder = Math.sin(along * Math.PI * 0.5) * sideT * outerT * outerT * 22.0;
+          h += shoulder;
         }
       }
     }

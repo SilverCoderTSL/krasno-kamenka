@@ -2054,7 +2054,8 @@ KK.AiFortressSystem = class AiFortressSystem {
     }
 
     // Update 15 Core Defense Installations (Coordinated AA Curtains + Altitude/Speed Leading + Staggered SAMs)
-    if (showFort && distToIsland < 3600) {
+    const ignoreFallingWreck = !!(ap && ap.brokenUp);
+    if (showFort && distToIsland < 3600 && !ignoreFallingWreck) {
       const playerAirborne = !!(ap && (!ap.onGround || ap.agl > 6));
       const playerOnSeaOrLand = !playerAirborne;
       const pSpeed = Math.hypot(pvx, pvy, pvz);
@@ -2310,7 +2311,7 @@ KK.AiFortressSystem = class AiFortressSystem {
       if (isAuth) {
         const dPlayer = Math.hypot(px - dr.gx, pz - dr.gz);
         const dP3Now = Math.hypot(px - dr.gx, py - dr.gy, pz - dr.gz);
-        const engaging = (distToIsland < 3100 && dPlayer < 2800 && !this.vaultUnlocked);
+        const engaging = (!ignoreFallingWreck && distToIsland < 3100 && dPlayer < 2800 && !this.vaultUnlocked);
 
         // Tactical state machine: patrol -> dive_attack -> break_off
         dr.tacticTimer -= stepDt;

@@ -199,28 +199,25 @@ Object.assign(KK.VehicleBuilder, {
     this._addUndercarriage(chassis, spec, matMetal);
 
     // ========================================================================
-    // LOWER-BODY DYNAMIC MUD SPLATTER PANELS + BACKFIRE EXHAUST FLAME
+    // v32.2 DYNAMIC FORM-CONFORMING BODY & WINDOW DIRT (Replaces legacy floating mud planes!)
     // ========================================================================
     const halfLen = spec.bodyLen * 0.5, halfW = spec.bodyWidth * 0.5;
-    const matMudSplotch = new THREE.MeshLambertMaterial({
-      map: this._getMudSplotchTex(), transparent: true, opacity: 0.0,
-      depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2
-    });
+    const matMudSplotch = null;
     const mudSplotchMeshes = [];
-    for (const sx of [-1, 1]) {
-      const spPlane = new THREE.Mesh(new THREE.PlaneGeometry(spec.bodyLen * 0.78, 0.42), matMudSplotch);
-      spPlane.rotation.y = sx > 0 ? Math.PI / 2 : -Math.PI / 2;
-      spPlane.position.set(sx * (halfW - 0.01), 0.56, 0);
-      spPlane.visible = false;
-      chassis.add(spPlane);
-      mudSplotchMeshes.push(spPlane);
-    }
-    const spRear = new THREE.Mesh(new THREE.PlaneGeometry(spec.bodyWidth * 0.86, 0.38), matMudSplotch);
-    spRear.rotation.y = Math.PI;
-    spRear.position.set(0, 0.58, -halfLen - 0.006);
-    spRear.visible = false;
-    chassis.add(spRear);
-    mudSplotchMeshes.push(spRear);
+    const matGlassDirt = new THREE.MeshLambertMaterial({
+      map: this._getGlassDirtTex ? this._getGlassDirtTex() : this._getMudSplotchTex(),
+      transparent: true, opacity: 0.0, depthWrite: false,
+      polygonOffset: true, polygonOffsetFactor: -3, polygonOffsetUnits: -2,
+      side: THREE.DoubleSide
+    });
+    const glassDirtMeshes = [];
+    const paintDirtUniforms = {
+      uDirtLevel: { value: 0.0 },
+      uSnowLevel: { value: 0.0 },
+      uDirtColor: { value: mudBrownColor.clone() },
+      uBodyMinY:  { value: 0.25 },
+      uBodyMaxY:  { value: Math.max(1.4, spec.bodyHeight || 1.6) }
+    };
 
     const exhaustTips = this._buildDynamicExhaust(chassis, vehicleId, vState, spec) || [];
     const flameGeo = new THREE.ConeGeometry(0.095, 0.48, 8);
@@ -1804,13 +1801,110 @@ Object.assign(KK.VehicleBuilder, {
 
     const extGlassMeshes = [];
     const shadowRecvChassisMeshes = [];
+    let bodyMinY = Infinity, bodyMaxY = -Infinity;
+    const _dirtBBox = new THREE.Box3();
+    chassis.updateMatrixWorld(true);
+    const _invChassis = new THREE.Matrix4().copy(chassis.matrixWorld).invert();
     chassis.traverse((o) => {
       if (!o.isMesh) return;
-      if (o.visible && o.material && (o.material === matGlass || (o.material.transparent && o.material.opacity > 0.12 && o.material.opacity < 0.45 && o.material.depthWrite === false && o.material !== matMudSplotch && o.material !== matDirtOverlay))) {
+      if (o.visible && o.material === matPaint && o.geometry) {
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (o.geometry.boundingBox) {
+          _dirtBBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(_invChassis);
+          if (_dirtBBox.min.y < bodyMinY) bodyMinY = _dirtBBox.min.y;
+          if (_dirtBBox.max.y > bodyMaxY) bodyMaxY = _dirtBBox.max.y;
+        }
+      }
+      if (o.visible && o.material && (o.material === matGlass || (o.material.transparent && o.material.opacity > 0.12 && o.material.opacity < 0.45 && o.material.depthWrite === false && o.material !== matMudSplotch && o.material !== matDirtOverlay && o.material !== matGlassDirt))) {
         if (!o.userData._isFormGlass) extGlassMeshes.push(o);
       }
       if (o.receiveShadow) shadowRecvChassisMeshes.push(o);
     });
+    if (Number.isFinite(bodyMinY) && Number.isFinite(bodyMaxY) && bodyMaxY > bodyMinY + 0.15) {
+      paintDirtUniforms.uBodyMinY.value = bodyMinY;
+      paintDirtUniforms.uBodyMaxY.value = bodyMaxY;
+    }
+
+    // Form-conforming 3D object-space mud/grime/snow splotches directly on the vehicle's actual body paint geometry!
+    if (matPaint && !matPaint.userData._hasDirtShader) {
+      matPaint.userData._hasDirtShader = true;
+      matPaint.customProgramCacheKey = () => "kk_body_dirt_v1";
+      matPaint.onBeforeCompile = (shader) => {
+        shader.uniforms.uDirtLevel = paintDirtUniforms.uDirtLevel;
+        shader.uniforms.uSnowLevel = paintDirtUniforms.uSnowLevel;
+        shader.uniforms.uDirtColor = paintDirtUniforms.uDirtColor;
+        shader.uniforms.uBodyMinY  = paintDirtUniforms.uBodyMinY;
+        shader.uniforms.uBodyMaxY  = paintDirtUniforms.uBodyMaxY;
+        shader.vertexShader = shader.vertexShader
+          .replace("#include <common>", "#include <common>\nvarying vec3 vKkDirtPos;")
+          .replace("#include <begin_vertex>", "#include <begin_vertex>\nvKkDirtPos = position;");
+        shader.fragmentShader = shader.fragmentShader
+          .replace(
+            "#include <common>",
+            `#include <common>
+            varying vec3 vKkDirtPos;
+            uniform float uDirtLevel;
+            uniform float uSnowLevel;
+            uniform vec3 uDirtColor;
+            uniform float uBodyMinY;
+            uniform float uBodyMaxY;
+            float kkDirtHash(vec3 p) {
+              p = fract(p * 0.3183099 + vec3(0.1, 0.2, 0.3));
+              p *= 17.0;
+              return fract(p.x * p.y * p.z * (p.x + p.y + p.z));
+            }
+            float kkDirtNoise(vec3 p) {
+              vec3 i = floor(p);
+              vec3 f = fract(p);
+              f = f * f * (3.0 - 2.0 * f);
+              float n000 = kkDirtHash(i + vec3(0.0,0.0,0.0));
+              float n100 = kkDirtHash(i + vec3(1.0,0.0,0.0));
+              float n010 = kkDirtHash(i + vec3(0.0,1.0,0.0));
+              float n110 = kkDirtHash(i + vec3(1.0,1.0,0.0));
+              float n001 = kkDirtHash(i + vec3(0.0,0.0,1.0));
+              float n101 = kkDirtHash(i + vec3(1.0,0.0,1.0));
+              float n011 = kkDirtHash(i + vec3(0.0,1.0,1.0));
+              float n111 = kkDirtHash(i + vec3(1.0,1.0,1.0));
+              return mix(
+                mix(mix(n000, n100, f.x), mix(n010, n110, f.x), f.y),
+                mix(mix(n001, n101, f.x), mix(n011, n111, f.x), f.y),
+                f.z
+              );
+            }`
+          )
+          .replace(
+            "#include <color_fragment>",
+            `#include <color_fragment>
+            float kkCoat = max(uDirtLevel, uSnowLevel);
+            if (kkCoat > 0.015) {
+              float hNorm = clamp((vKkDirtPos.y - uBodyMinY) / max(0.35, uBodyMaxY - uBodyMinY), 0.0, 1.0);
+              float nCoarse = kkDirtNoise(vKkDirtPos * 3.2);
+              float nFine   = kkDirtNoise(vKkDirtPos * 11.5 + vec3(3.7, 1.9, 5.1));
+              float splotch = nCoarse * 0.65 + nFine * 0.35;
+              // Lower rockers & wheel wells coat heavily; organic splatter specks reach higher up doors & fenders!
+              float lowerBand = smoothstep(0.68, 0.06, hNorm) * kkCoat;
+              float upperSpecks = smoothstep(0.66 - kkCoat * 0.24, 0.78 - kkCoat * 0.16, splotch) * (1.0 - hNorm * 0.55) * kkCoat * 0.85;
+              float mask = clamp(lowerBand * smoothstep(0.28, 0.64, splotch) * 1.35 + upperSpecks, 0.0, 0.88);
+              diffuseColor.rgb = mix(diffuseColor.rgb, uDirtColor, mask);
+            }`
+          );
+      };
+    }
+
+    // Attach form-matched grime/mud overlays directly onto each exterior window's exact geometry (zero floating planes!)
+    for (let gi = 0; gi < extGlassMeshes.length; gi++) {
+      const gm = extGlassMeshes[gi];
+      if (!gm || !gm.geometry || !gm.parent) continue;
+      const gOverlay = new THREE.Mesh(gm.geometry, matGlassDirt);
+      gOverlay.position.copy(gm.position);
+      gOverlay.rotation.copy(gm.rotation);
+      gOverlay.scale.copy(gm.scale);
+      gOverlay.visible = false;
+      gOverlay.userData._isGlassDirt = true;
+      gOverlay.userData._srcGlass = gm;
+      gm.parent.add(gOverlay);
+      glassDirtMeshes.push(gOverlay);
+    }
     let _wasInCockpitFpsOpt = false;
     const _trkZAxis = new THREE.Vector3(0, 0, 1);
     const _trkDir = new THREE.Vector3();
@@ -2202,6 +2296,17 @@ Object.assign(KK.VehicleBuilder, {
         const showCoat = coatMax > 0.015;
         matDirtOverlay.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
         matDirtOverlay.opacity = coatMax * 0.78;
+        paintDirtUniforms.uDirtLevel.value = dirt;
+        paintDirtUniforms.uSnowLevel.value = snow;
+        paintDirtUniforms.uDirtColor.value.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
+        if (matGlassDirt && glassDirtMeshes.length > 0) {
+          matGlassDirt.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
+          matGlassDirt.opacity = Math.min(0.72, coatMax * 0.68);
+          for (let gi = 0; gi < glassDirtMeshes.length; gi++) {
+            const extRef = glassDirtMeshes[gi].userData._srcGlass;
+            glassDirtMeshes[gi].visible = showCoat && (!extRef || extRef.visible);
+          }
+        }
         if (matMudSplotch) {
           matMudSplotch.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
           matMudSplotch.opacity = coatMax * 0.92;

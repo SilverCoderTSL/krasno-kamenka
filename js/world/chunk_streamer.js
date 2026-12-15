@@ -590,7 +590,43 @@ Object.assign(KK.World.prototype, {
       const v = (this.hash2(Math.floor(gx), Math.floor(gz)) - 0.5) * 0.05;
       col.setRGB(0.24 + v, 0.48 + v, 0.18 + v);
     } else {
-      if ((b.radioactive || 0) > 0.35) {
+      let inPaddyCol = false;
+      if (KK.TROPIKA_PADDYFIELDS && gx > 58000 && gz > 52000) {
+        for (let pi = 0; pi < KK.TROPIKA_PADDYFIELDS.length; pi++) {
+          const pf = KK.TROPIKA_PADDYFIELDS[pi];
+          const hw = (pf.width || 165) * 0.5, hd = (pf.depth || 135) * 0.5;
+          const dx = gx - pf.x, dz = gz - pf.z;
+          if (Math.abs(dx) > hw + 38 || Math.abs(dz) > hd + 38) continue;
+          const c = Math.cos(-(pf.yaw || 0)), s = Math.sin(-(pf.yaw || 0));
+          const lx = dx * c - dz * s;
+          const lz = dx * s + dz * c;
+          const ex = Math.max(0, Math.abs(lx) - hw);
+          const ez = Math.max(0, Math.abs(lz) - hd);
+          const edgeD = Math.hypot(ex, ez);
+          if (edgeD < 26) {
+            const u = edgeD <= 0 ? 1.0 : Math.max(0, 1.0 - edgeD / 26);
+            const blend = u * u * (3 - 2 * u);
+            const tiers = (pf._stepData && pf._stepData.tiers) ? pf._stepData.tiers : (pf.tiers || 5);
+            const tierD = (pf._stepData && pf._stepData.tierD) ? pf._stepData.tierD : ((pf.depth || 135) / tiers);
+            const tz = (lz + hd) / tierD;
+            const tIdx = Math.max(0, Math.min(tiers - 1, Math.floor(tz)));
+            const frac = tz - Math.floor(tz);
+            const isBund = (edgeD <= 1.5) && (frac < 0.09 || frac > 0.91 || Math.abs(lx) > hw - 2.6);
+            const nv = (this.hash2(Math.floor(gx * 0.5), Math.floor(gz * 0.5)) - 0.5) * 0.04;
+            // Special vibrant Balinese/Tropikan emerald-chartreuse paddy green vs warm wet earthen bunds!
+            const tr = isBund ? (0.31 + nv * 0.6) : ((tIdx % 2 === 0 ? 0.22 : 0.30) + nv);
+            const tg = isBund ? (0.27 + nv * 0.5) : ((tIdx % 2 === 0 ? 0.60 : 0.65) + nv);
+            const tb = isBund ? (0.14 + nv * 0.4) : ((tIdx % 2 === 0 ? 0.16 : 0.14) + nv * 0.5);
+            const baseR = 0.11 + nv * 0.5, baseG = 0.44 + nv, baseB = 0.15 + nv * 0.5;
+            col.setRGB(baseR * (1 - blend) + tr * blend, baseG * (1 - blend) + tg * blend, baseB * (1 - blend) + tb * blend);
+            inPaddyCol = true;
+            break;
+          }
+        }
+      }
+      if (inPaddyCol) {
+        // Vibrant sawah green applied above
+      } else if ((b.radioactive || 0) > 0.35) {
         const rv = (this.hash2(Math.floor(gx), Math.floor(gz)) - 0.5) * 0.05;
         col.setRGB(0.24 + rv, 0.28 + rv, 0.16 + rv);
       } else if (info.surface === "snow" || (b.arctic || 0) > 0.42) {
@@ -1360,6 +1396,18 @@ Object.assign(KK.World.prototype, {
         for (const lm of KK.LANDMARKS) { if (Math.hypot(gx - lm.x, gz - lm.z) < 48) { blocked = true; break; } }
       }
       if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 10) blocked = true;
+      if (!blocked && KK.TROPIKA_PADDYFIELDS && gx > 58000 && gz > 52000) {
+        for (let pi = 0; pi < KK.TROPIKA_PADDYFIELDS.length; pi++) {
+          const pf = KK.TROPIKA_PADDYFIELDS[pi];
+          const hw = (pf.width || 165) * 0.5 + 16, hd = (pf.depth || 135) * 0.5 + 16;
+          if (Math.abs(gx - pf.x) < hw + 18 && Math.abs(gz - pf.z) < hd + 18) {
+            const c = Math.cos(-(pf.yaw || 0)), s = Math.sin(-(pf.yaw || 0));
+            const lx = (gx - pf.x) * c - (gz - pf.z) * s;
+            const lz = (gx - pf.x) * s + (gz - pf.z) * c;
+            if (Math.abs(lx) < hw && Math.abs(lz) < hd) { blocked = true; break; }
+          }
+        }
+      }
       if (!blocked && KK.CAPTAIN_SLOW_BAR && Math.hypot(gx - KK.CAPTAIN_SLOW_BAR.x, gz - KK.CAPTAIN_SLOW_BAR.z) < KK.CAPTAIN_SLOW_BAR.radius + 12) blocked = true;
       if (!blocked && KK.BUTTONS_MESA && Math.hypot(gx - KK.BUTTONS_MESA.x, gz - KK.BUTTONS_MESA.z) < KK.BUTTONS_MESA.radius + 20) blocked = true;
       if (!blocked) { for (const pk in this.secretPads) { const sp = this.secretPads[pk]; if (Math.hypot(gx - sp.x, gz - sp.z) < sp.radius + 8) { blocked = true; break; } } }
@@ -1617,6 +1665,18 @@ Object.assign(KK.World.prototype, {
       let blocked = false;
       for (const lm of KK.LANDMARKS) { if (Math.hypot(gx - lm.x, gz - lm.z) < 42) { blocked = true; break; } }
       if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 12) blocked = true;
+      if (!blocked && KK.TROPIKA_PADDYFIELDS && gx > 58000 && gz > 52000) {
+        for (let pi = 0; pi < KK.TROPIKA_PADDYFIELDS.length; pi++) {
+          const pf = KK.TROPIKA_PADDYFIELDS[pi];
+          const hw = (pf.width || 165) * 0.5 + 14, hd = (pf.depth || 135) * 0.5 + 14;
+          if (Math.abs(gx - pf.x) < hw + 18 && Math.abs(gz - pf.z) < hd + 18) {
+            const c = Math.cos(-(pf.yaw || 0)), s = Math.sin(-(pf.yaw || 0));
+            const lx = (gx - pf.x) * c - (gz - pf.z) * s;
+            const lz = (gx - pf.x) * s + (gz - pf.z) * c;
+            if (Math.abs(lx) < hw && Math.abs(lz) < hd) { blocked = true; break; }
+          }
+        }
+      }
       if (!blocked && KK.CAPTAIN_SLOW_BAR && Math.hypot(gx - KK.CAPTAIN_SLOW_BAR.x, gz - KK.CAPTAIN_SLOW_BAR.z) < KK.CAPTAIN_SLOW_BAR.radius + 12) blocked = true;
       if (!blocked && KK.BUTTONS_MESA && Math.hypot(gx - KK.BUTTONS_MESA.x, gz - KK.BUTTONS_MESA.z) < KK.BUTTONS_MESA.radius + 20) blocked = true;
       if (!blocked) { for (const pk in this.secretPads) { const sp = this.secretPads[pk]; if (Math.hypot(gx - sp.x, gz - sp.z) < sp.radius + 8) { blocked = true; break; } } }

@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v32.1.3";
-KK.VERSION_FULL = "v32.1.3 ONLINE";
+KK.VERSION = "v32.1.4";
+KK.VERSION_FULL = "v32.1.4 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -272,7 +272,7 @@ KK.ROAD_LINKS = [
   [3, 4], [3, 8], [4, 6], [4, 7],
   [5, 6], [6, 7],
   [0, 9], [2, 9], [5, 9],
-  // v32.1.3 Ostrov Pepel-140 Tunnel Highway Network (Chernograd-0 <-> CZD Airfield & Unit-4 Nuclear Complex!)
+  // v32.1.4 Ostrov Pepel-140 Tunnel Highway Network (Chernograd-0 <-> CZD Airfield & Unit-4 Nuclear Complex!)
   [14, 38], [14, 39],
   // v18.3 Ostrov Tropika: 7-Village Mountain Switchback Ring + Volcano Highland Climb!
   [10, 22], [22, 15], [15, 25], [25, 16], [16, 24], [24, 23], [23, 10], [15, 23], [15, 24],
@@ -477,13 +477,13 @@ KK.SAVANNA_REFINERIES = [
   { id: "ref_south", name: "South Savanna Crude Terminal",    x: -70600, z: 67800, yaw:  1.15, radius: 135 }
 ];
 
-// v18.3 Ostrov Tropika Terraced Tropikan Rice Paddyfields (Sawah)
+// v32.2 Ostrov Tropika Terraced Tropikan Rice Paddyfields (Sawah) — Placed in gentle lowland valleys clear of both volcanoes & towns!
 KK.TROPIKA_PADDYFIELDS = [
-  { id: "sawah_nw",   name: "Sawah Lembah Palma",  x: 65800, z: 59400, yaw:  0.30, tiers: 5, width: 150, depth: 120 },
-  { id: "sawah_mid",  name: "Sawah Desa Kabut",    x: 71800, z: 60800, yaw: -0.42, tiers: 5, width: 165, depth: 130 },
-  { id: "sawah_sw",   name: "Sawah Padi Hijau",    x: 66400, z: 65400, yaw:  0.85, tiers: 4, width: 145, depth: 115 },
-  { id: "sawah_se",   name: "Sawah Danau Merah",   x: 75400, z: 65600, yaw: -0.75, tiers: 5, width: 155, depth: 125 },
-  { id: "sawah_west", name: "Sawah Nelayan Indah", x: 64200, z: 62800, yaw:  0.12, tiers: 4, width: 140, depth: 110 }
+  { id: "sawah_nw",   name: "Sawah Lembah Palma",  x: 66400, z: 56800, yaw:  0.26, tiers: 5, width: 170, depth: 140 },
+  { id: "sawah_west", name: "Sawah Nelayan Indah", x: 63400, z: 59800, yaw:  0.14, tiers: 4, width: 155, depth: 125 },
+  { id: "sawah_sw",   name: "Sawah Padi Hijau",    x: 67400, z: 70600, yaw:  0.62, tiers: 5, width: 165, depth: 135 },
+  { id: "sawah_mid",  name: "Sawah Bukit Hijau",   x: 73400, z: 67800, yaw: -0.38, tiers: 5, width: 175, depth: 140 },
+  { id: "sawah_se",   name: "Sawah Lembah Timur",  x: 78200, z: 61600, yaw: -0.52, tiers: 5, width: 165, depth: 135 }
 ];
 
 // Continuous 95km Canyon River Network ("The Great Krasnaya River")

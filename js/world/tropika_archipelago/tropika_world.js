@@ -181,35 +181,35 @@ Object.assign(KK.World.prototype, {
     //     & BLASTED BASALT ROCK CUTS (Sparse, uneven infrastructure — not everywhere!)
     // ------------------------------------------------------------------------
     this.tropikaTunnels = [
-      // 1. Terowongan Gunung Api (Old Dutch/SOE single-bore mountain shortcut near Lereng Api pass)
+      // 1. Terowongan Gunung Api — directly on [15,23] Desa Kabut <-> Desa Lereng Api volcano ridge highway!
       {
         id: "terowongan_gunung_api",
-        name: "Terowongan Gunung Api (180m Bore)",
-        x: 72180, z: 58050, yaw: 1.18,
-        length: 180, width: 10.2, height: 6.4,
-        lining: "patched_concrete", litRatio: 0.45,
-        signTop: "TEROWONGAN GUNUNG API • 180M",
-        signSub: "AWAS LICIN & BATU JATUH • LAMPU NYALAKAN!"
+        name: "Terowongan Gunung Api (340m Volcano Shortcut)",
+        x: 71300, z: 59700, yaw: 2.444,
+        length: 340, width: 11.4, height: 6.8,
+        lining: "patched_concrete", litRatio: 0.60,
+        signTop: "TEROWONGAN GUNUNG API • 340M",
+        signSub: "JALUR PINTAS LERENG API • LAMPU NYALAKAN!"
       },
-      // 2. Terowongan Kabut (Raw half-unlined basalt bore cutting under Kabut ridge)
+      // 2. Terowongan Kabut — directly on [15,24] Desa Kabut <-> Bukit Bambu central highland pass!
       {
         id: "terowongan_kabut",
-        name: "Terowongan Kabut (135m Unlined Bore)",
-        x: 68920, z: 61780, yaw: 0.52,
-        length: 135, width: 9.2, height: 5.8,
-        lining: "raw_basalt", litRatio: 0.25,
-        signTop: "TEROWONGAN KABUT • SEMPIT",
-        signSub: "BERGANTIAN MASUK • KLAKSON SEBELUM TIKUNGAN"
+        name: "Terowongan Kabut (320m Highland Bore)",
+        x: 72500, z: 63200, yaw: 1.277,
+        length: 320, width: 11.0, height: 6.6,
+        lining: "raw_basalt", litRatio: 0.40,
+        signTop: "TEROWONGAN KABUT • 320M",
+        signSub: "JALUR PINTAS BUKIT BAMBU • HATI-HATI LICIN"
       },
-      // 3. Terowongan Danau Merah (Short 95m crater-rim cut tunnel on upper rally route)
+      // 3. Terowongan Danau Merah — directly on [24,16] Bukit Bambu <-> Danau Merah caldera rim pass!
       {
         id: "terowongan_danau_merah",
-        name: "Terowongan Danau Merah (95m Bore)",
-        x: 76950, z: 66850, yaw: 0.58,
-        length: 95, width: 10.8, height: 6.6,
-        lining: "patched_concrete", litRatio: 0.70,
-        signTop: "TEROWONGAN DANAU MERAH",
-        signSub: "JALUR PINTAS KALDERA • BATAS 50 KM/JAM"
+        name: "Terowongan Danau Merah (260m Caldera Bore)",
+        x: 77200, z: 66800, yaw: 0.494,
+        length: 260, width: 11.4, height: 6.8,
+        lining: "patched_concrete", litRatio: 0.75,
+        signTop: "TEROWONGAN DANAU MERAH • 260M",
+        signSub: "JALUR PINTAS KALDERA • BATAS 60 KM/JAM"
       }
     ];
 
@@ -296,7 +296,7 @@ Object.assign(KK.World.prototype, {
       const tn = this.tropikaTunnels[ti];
       const hStart = this.getBaseHeight(tn.x - Math.sin(tn.yaw) * (tn.length * 0.5), tn.z - Math.cos(tn.yaw) * (tn.length * 0.5));
       const hEnd   = this.getBaseHeight(tn.x + Math.sin(tn.yaw) * (tn.length * 0.5), tn.z + Math.cos(tn.yaw) * (tn.length * 0.5));
-      const floorY = Math.min(hStart, hEnd) + 0.35;
+      const floorY = Math.max(seaL + 5.0, (hStart + hEnd) * 0.5);
       tn._floorY = floorY;
 
       const g = new THREE.Group();
@@ -307,8 +307,8 @@ Object.assign(KK.World.prototype, {
       const halfL = tn.length * 0.5;
       const boreMat = tn.lining === "raw_basalt" ? matRawBore : matPatchConc;
 
-      // Cracked, patched roadbed through the bore
-      const roadSlab = new THREE.Mesh(new THREE.BoxGeometry(tn.width, 0.36, tn.length + 14), matDarkAsphalt);
+      // Cracked, patched roadbed through the bore + extended approach aprons
+      const roadSlab = new THREE.Mesh(new THREE.BoxGeometry(tn.width, 0.36, tn.length + 36), matDarkAsphalt);
       roadSlab.position.set(0, 0.05, 0);
       g.add(roadSlab);
 
@@ -331,6 +331,27 @@ Object.assign(KK.World.prototype, {
       arch.rotation.y = Math.PI * 0.5;
       arch.position.set(0, tn.height - archRad * 0.72, 0);
       g.add(arch);
+
+      // Sculpted 3D volcanic basalt + mossy jungle overburden ridge arching over the bore (zero dirt wall blocking portals!)
+      const ovRad = halfW + 11.5;
+      const ovRock = new THREE.Mesh(
+        new THREE.CylinderGeometry(ovRad, ovRad * 1.16, tn.length - 6, 10, 1, false, 0, Math.PI),
+        matBasalt
+      );
+      ovRock.rotation.z = Math.PI * 0.5;
+      ovRock.rotation.y = Math.PI * 0.5;
+      ovRock.scale.set(1.0, 1.0, 0.78);
+      ovRock.position.set(0, tn.height + 0.6, 0);
+      g.add(ovRock);
+      const ovCanopy = new THREE.Mesh(
+        new THREE.CylinderGeometry(ovRad * 0.88, ovRad * 0.96, tn.length - 18, 8, 1, false, 0, Math.PI),
+        matCamo
+      );
+      ovCanopy.rotation.z = Math.PI * 0.5;
+      ovCanopy.rotation.y = Math.PI * 0.5;
+      ovCanopy.scale.set(1.0, 1.0, 0.45);
+      ovCanopy.position.set(0, tn.height + ovRad * 0.58, 0);
+      g.add(ovCanopy);
 
       // Lower side walls + concrete drainage curbs + solid colliders
       for (const side of [-1, 1]) {
@@ -833,19 +854,22 @@ Object.assign(KK.World.prototype, {
     if (!KK.TROPIKA_PADDYFIELDS || !KK.TROPIKA_PADDYFIELDS.length) return;
 
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-    const matTerraceWall = new THREE.MeshStandardMaterial({ color: 0x4e3c28, roughness: 0.96 });
-    const matTerraceSoil = new THREE.MeshStandardMaterial({ color: 0x3f5e2e, roughness: 0.94 });
-    const matPaddyWater  = new THREE.MeshStandardMaterial({ color: 0x2a7a6c, roughness: 0.18, metalness: 0.30, transparent: true, opacity: 0.80 });
-    const matBundRidge   = new THREE.MeshStandardMaterial({ color: 0x614c34, roughness: 0.95 });
-    const matRiceLush    = new THREE.MeshStandardMaterial({ color: 0x5da832, roughness: 0.86 });
-    const matRiceRipe    = new THREE.MeshStandardMaterial({ color: 0xb0be38, roughness: 0.88 });
-    const matBamboo      = new THREE.MeshStandardMaterial({ color: 0x8f703d, roughness: 0.90 });
-    const matThatch      = new THREE.MeshStandardMaterial({ color: 0x6e502c, roughness: 0.96 });
+    const matBundRidge   = new THREE.MeshStandardMaterial({ color: 0x56422a, roughness: 0.96 });
+    const matBundGrass   = new THREE.MeshStandardMaterial({ color: 0x3f7a24, roughness: 0.92 });
+    const matPaddyWater  = new THREE.MeshStandardMaterial({ color: 0x2b8572, roughness: 0.14, metalness: 0.28, transparent: true, opacity: 0.78 });
+    const matRiceSprout  = new THREE.MeshStandardMaterial({ color: 0x6fd138, roughness: 0.84 });
+    const matRiceLush    = new THREE.MeshStandardMaterial({ color: 0x3ea629, roughness: 0.86 });
+    const matRiceRipe    = new THREE.MeshStandardMaterial({ color: 0xc9be3a, roughness: 0.88 });
+    const matBamboo      = new THREE.MeshStandardMaterial({ color: 0x9b7c42, roughness: 0.88 });
+    const matBambooDk    = new THREE.MeshStandardMaterial({ color: 0x6b5229, roughness: 0.92 });
+    const matThatch      = new THREE.MeshStandardMaterial({ color: 0x7a5930, roughness: 0.96 });
 
-    const stalkGeo = new THREE.ConeGeometry(0.75, 1.55, 5);
+    // Compact natural rice clump geometry (low-poly multi-stalk tuft — not giant cones!)
+    const stalkGeo = new THREE.ConeGeometry(0.42, 0.92, 5);
+    stalkGeo.translate(0, 0.46, 0);
     const _dm = new THREE.Object3D();
 
-    // Register a helper to query stepped paddyfield terrain height so vehicles/cameras ride the terraces cleanly
+    // Register helper to query exact stepped paddyfield terrain height
     this.getTropikaPaddyHeight = (wx, wz) => {
       for (let i = 0; i < KK.TROPIKA_PADDYFIELDS.length; i++) {
         const pf = KK.TROPIKA_PADDYFIELDS[i];
@@ -855,110 +879,180 @@ Object.assign(KK.World.prototype, {
         const c = Math.cos(-yaw), s = Math.sin(-yaw);
         const lx = dx * c - dz * s;
         const lz = dx * s + dz * c;
-        const halfW = (pf.width || 180) * 0.5 + 4.0;
-        const halfL = (pf.depth || 160) * 0.5 + 4.0;
+        const halfW = (pf.width || 165) * 0.5 + 2.0;
+        const halfL = (pf.depth || 135) * 0.5 + 2.0;
         if (Math.abs(lx) <= halfW && Math.abs(lz) <= halfL) {
           const tiers = pf._stepData.tiers;
           const tierD = pf._stepData.tierD;
-          const tIdx = Math.max(0, Math.min(tiers - 1, Math.floor((lz + (pf.depth || 160) * 0.5) / tierD)));
+          const tIdx = Math.max(0, Math.min(tiers - 1, Math.floor((lz + (pf.depth || 135) * 0.5) / tierD)));
           return pf._stepData.tierHeights[tIdx];
         }
       }
       return null;
     };
 
-    for (const pf of KK.TROPIKA_PADDYFIELDS) {
-      const grp = new THREE.Group();
-      const baseY = this.getBaseHeight(pf.x, pf.z);
-      if (baseY < seaL + 2.5) continue;
+    for (let pfi = 0; pfi < KK.TROPIKA_PADDYFIELDS.length; pfi++) {
+      const pf = KK.TROPIKA_PADDYFIELDS[pfi];
+      if (!pf._stepData || pf._baseH === undefined) continue;
+      if (pf._baseH < seaL + 3.0) continue;
 
       const yaw = pf.yaw || 0;
       const cY = Math.cos(yaw), sY = Math.sin(yaw);
+      const toWorld = (lx, lz) => [pf.x + lx * cY + lz * sY, pf.z - lx * sY + lz * cY];
+
+      // Properly yaw-aligned group matching world_core.js terrace orientation 1:1!
+      const grp = new THREE.Group();
+      grp.name = `TropikaPaddy_${pf.id}`;
       grp.position.set(pf.x, 0, pf.z);
+      grp.rotation.y = yaw;
 
-      const tierW = Math.max(220, (pf.width || 210) * 1.15);
-      const totalD = Math.max(200, (pf.depth || 180) * 1.15);
+      const width = pf.width || 165;
+      const depth = pf.depth || 135;
+      const halfW = width * 0.5;
+      const halfD = depth * 0.5;
+      const sd = pf._stepData;
+      const tiers = sd.tiers;
+      const tierD = sd.tierD;
 
+      const sproutMatrices = [];
       const lushMatrices = [];
       const ripeMatrices = [];
-      const waterMatrices = [];
-      const waterTileGeo = new THREE.PlaneGeometry(8.5, 8.5);
-      waterTileGeo.rotateX(-Math.PI * 0.5);
 
-      // Plant dense instanced rice clusters & shimmering terrace water directly onto the REAL sculpted contour steps!
-      for (let lx = -tierW * 0.45; lx <= tierW * 0.45; lx += 8.5) {
-        for (let lz = -totalD * 0.45; lz <= totalD * 0.45; lz += 8.5) {
-          const normR = Math.hypot(lx / (tierW * 0.48), lz / (totalD * 0.48));
-          if (normR > 0.94) continue;
-          const wx = pf.x + lx, wz = pf.z + lz;
-          const th = this.getBaseHeight(wx, wz);
-          if (th < seaL + 3.0) continue;
-          // Check local flatness — only place water & dense stalks on the flat terrace shelves (not steep risers!)
-          const hE = this.getBaseHeight(wx + 2.0, wz);
-          const hN = this.getBaseHeight(wx, wz + 2.0);
-          const slope = Math.max(Math.abs(hE - th), Math.abs(hN - th));
-          if (slope > 0.48) continue;
+      // 1. Build each flat flooded terrace tier: earthen mud bunds + recessed shimmering water + lush rice rows!
+      for (let t = 0; t < tiers; t++) {
+        const ty = sd.tierHeights[t];
+        const zMin = -halfD + t * tierD;
+        const zMax = zMin + tierD;
+        const zMid = (zMin + zMax) * 0.5;
+        const shelfD = tierD * 0.80;
+        const shelfW = width - 4.0;
 
-          const tierBand = Math.floor(th / 2.4);
-          _dm.position.set(lx, th + 0.14, lz);
-          _dm.rotation.set(0, 0, 0);
-          _dm.scale.set(1, 1, 1);
-          _dm.updateMatrix();
-          waterMatrices.push(_dm.matrix.clone());
+        // Flush flooded paddy water sheet seated neatly inside the flat 84% shelf (zero overhang or clipping!)
+        const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(shelfW - 1.6, shelfD - 1.6), matPaddyWater);
+        waterMesh.rotation.x = -Math.PI * 0.5;
+        waterMesh.position.set(0, ty + 0.08, zMin + shelfD * 0.5);
+        grp.add(waterMesh);
 
-          const isRipe = (Math.abs(tierBand) % 3 === 1);
-          for (let sub = 0; sub < 2; sub++) {
-            const jx = lx + (sub === 0 ? -2.1 : 2.1);
-            const jz = lz + (((tierBand + sub) % 2 === 0) ? -1.8 : 1.8);
-            _dm.position.set(jx, th + 0.68, jz);
-            _dm.rotation.set(0, (jx + jz) * 0.35, 0);
-            _dm.scale.set(1.55, 1.05 + ((Math.abs(Math.round(jx * jz)) % 5) * 0.08), 1.55);
+        // Front & back earthen mud bund retaining ridges + mossy grass cap
+        const bundFront = new THREE.Mesh(new THREE.BoxGeometry(shelfW + 1.2, 0.52, 1.35), matBundRidge);
+        bundFront.position.set(0, ty + 0.14, zMin + 0.55);
+        grp.add(bundFront);
+        const bundCap = new THREE.Mesh(new THREE.BoxGeometry(shelfW + 0.8, 0.14, 0.95), matBundGrass);
+        bundCap.position.set(0, ty + 0.42, zMin + 0.55);
+        grp.add(bundCap);
+
+        // Side perimeter bunds + internal field divider bunds (authentic Indonesian petak sawah compartments!)
+        const nDivs = 3;
+        for (let di = 0; di <= nDivs; di++) {
+          const dx = -shelfW * 0.5 + (di / nDivs) * shelfW;
+          const divBund = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.48, shelfD + 0.4), matBundRidge);
+          divBund.position.set(dx, ty + 0.12, zMin + shelfD * 0.5);
+          grp.add(divBund);
+        }
+
+        // Bamboo irrigation cascade chute pouring from upper tier to lower tier!
+        if (t > 0) {
+          const chuteX = ((t + pfi) % 2 === 0 ? -1 : 1) * (shelfW * 0.24);
+          const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.2, 6), matBamboo);
+          chute.rotation.x = Math.PI * 0.5 + 0.30;
+          chute.position.set(chuteX, ty + 0.15, zMin - 0.8);
+          grp.add(chute);
+        }
+
+        // Plant neat, realistic rows of multi-shade rice tufts across each flooded compartment
+        const stage = (t + pfi) % 3; // 0: bright emerald sprout, 1: lush paddy jade, 2: golden-ripe harvest
+        const rowStepX = 4.2;
+        const rowStepZ = 3.8;
+        for (let rx = -shelfW * 0.47; rx <= shelfW * 0.47; rx += rowStepX) {
+          // Leave clean gap over internal divider bunds
+          let onBund = false;
+          for (let di = 1; di < nDivs; di++) {
+            const bx = -shelfW * 0.5 + (di / nDivs) * shelfW;
+            if (Math.abs(rx - bx) < 1.35) { onBund = true; break; }
+          }
+          if (onBund) continue;
+          for (let rz = zMin + 2.2; rz <= zMin + shelfD - 2.2; rz += rowStepZ) {
+            const hSeed = Math.abs(Math.sin(rx * 12.9898 + rz * 78.233 + pfi * 37.1) * 43758.5453) % 1;
+            const jx = rx + (hSeed - 0.5) * 1.1;
+            const jz = rz + (((hSeed * 7.3) % 1) - 0.5) * 0.9;
+            const scXZ = 0.88 + hSeed * 0.48;
+            const scY  = (stage === 0 ? 0.62 : (stage === 1 ? 0.95 : 1.08)) + hSeed * 0.26;
+            _dm.position.set(jx, ty + 0.04, jz);
+            _dm.rotation.set((hSeed - 0.5) * 0.12, hSeed * Math.PI * 2, ((hSeed * 3.1) % 1 - 0.5) * 0.12);
+            _dm.scale.set(scXZ, scY, scXZ);
             _dm.updateMatrix();
-            if (isRipe) ripeMatrices.push(_dm.matrix.clone());
-            else lushMatrices.push(_dm.matrix.clone());
+            if (stage === 0) sproutMatrices.push(_dm.matrix.clone());
+            else if (stage === 1) lushMatrices.push(_dm.matrix.clone());
+            else ripeMatrices.push(_dm.matrix.clone());
           }
         }
       }
 
-      if (waterMatrices.length > 0) {
-        const imWater = new THREE.InstancedMesh(waterTileGeo, matPaddyWater, waterMatrices.length);
-        for (let i = 0; i < waterMatrices.length; i++) imWater.setMatrixAt(i, waterMatrices[i]);
-        imWater.instanceMatrix.needsUpdate = true;
-        imWater.frustumCulled = false;
-        grp.add(imWater);
+      // Back top retaining bund
+      const topY = sd.tierHeights[tiers - 1];
+      const topBund = new THREE.Mesh(new THREE.BoxGeometry(width - 2.8, 0.55, 1.4), matBundRidge);
+      topBund.position.set(0, topY + 0.16, halfD - 0.5);
+      grp.add(topBund);
+
+      if (sproutMatrices.length > 0) {
+        const imS = new THREE.InstancedMesh(stalkGeo, matRiceSprout, sproutMatrices.length);
+        for (let i = 0; i < sproutMatrices.length; i++) imS.setMatrixAt(i, sproutMatrices[i]);
+        imS.instanceMatrix.needsUpdate = true;
+        imS.frustumCulled = false;
+        grp.add(imS);
       }
       if (lushMatrices.length > 0) {
-        const imLush = new THREE.InstancedMesh(stalkGeo, matRiceLush, lushMatrices.length);
-        for (let i = 0; i < lushMatrices.length; i++) imLush.setMatrixAt(i, lushMatrices[i]);
-        imLush.instanceMatrix.needsUpdate = true;
-        imLush.frustumCulled = false;
-        grp.add(imLush);
+        const imL = new THREE.InstancedMesh(stalkGeo, matRiceLush, lushMatrices.length);
+        for (let i = 0; i < lushMatrices.length; i++) imL.setMatrixAt(i, lushMatrices[i]);
+        imL.instanceMatrix.needsUpdate = true;
+        imL.frustumCulled = false;
+        grp.add(imL);
       }
       if (ripeMatrices.length > 0) {
-        const imRipe = new THREE.InstancedMesh(stalkGeo, matRiceRipe, ripeMatrices.length);
-        for (let i = 0; i < ripeMatrices.length; i++) imRipe.setMatrixAt(i, ripeMatrices[i]);
-        imRipe.instanceMatrix.needsUpdate = true;
-        imRipe.frustumCulled = false;
-        grp.add(imRipe);
+        const imR = new THREE.InstancedMesh(stalkGeo, matRiceRipe, ripeMatrices.length);
+        for (let i = 0; i < ripeMatrices.length; i++) imR.setMatrixAt(i, ripeMatrices[i]);
+        imR.instanceMatrix.needsUpdate = true;
+        imR.frustumCulled = false;
+        grp.add(imR);
       }
 
-      // Grounded bamboo watch-hut anchored deep into the side slope (never floating!)
-      const hx = tierW * 0.5 + 8.5, hz = 0;
-      const hWx = pf.x + hx * cY, hWz = pf.z - hx * sY;
-      const hGroundY = Math.max(seaL + 2.5, this.getBaseHeight(hWx, hWz));
-      const hBaseY = hGroundY - 1.2;
+      // 2. Grounded Bamboo Saung (Farmer Watch-Hut) placed on the middle terrace apron — 100% world-grounded, NEVER floating!
+      const hutTier = Math.floor(tiers * 0.5);
+      const hutLx = halfW + 5.5;
+      const hutLz = -halfD + (hutTier + 0.5) * tierD;
+      const [hWx, hWz] = toWorld(hutLx, hutLz);
+      const hGroundY = Math.max(seaL + 3.0, this.getBaseHeight(hWx, hWz));
+      // Sample all 4 corners so stilts always extend deep below the lowest corner!
+      let minCornerY = hGroundY;
+      for (const [ox, oz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) {
+        const [cWx, cWz] = toWorld(hutLx + ox, hutLz + oz);
+        const cy = this.getBaseHeight(cWx, cWz);
+        if (cy < minCornerY) minCornerY = cy;
+      }
+      const floorY = hGroundY + 1.05;
+      const stiltBottomY = minCornerY - 1.6;
+      const stiltH = Math.max(3.6, (floorY + 2.8) - stiltBottomY);
       for (const [px, pz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, 4.8, 6), matBamboo);
-        post.position.set(hx + px, hBaseY + 2.4, hz + pz);
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, stiltH, 6), matBambooDk);
+        post.position.set(hutLx + px, stiltBottomY + stiltH * 0.5, hutLz + pz);
         grp.add(post);
       }
-      const hutFloor = new THREE.Mesh(new THREE.BoxGeometry(5.0, 0.28, 5.0), matBamboo);
-      hutFloor.position.set(hx, hGroundY + 1.05, hz);
+      const hutFloor = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 5.2), matBamboo);
+      hutFloor.position.set(hutLx, floorY, hutLz);
       grp.add(hutFloor);
-      const hutRoof = new THREE.Mesh(new THREE.ConeGeometry(4.4, 2.7, 4), matThatch);
+      // Low woven bamboo railing on 3 sides
+      for (const [rx, rz, rw, rd] of [[0, -2.45, 5.0, 0.14], [2.45, 0, 0.14, 5.0], [0, 2.45, 5.0, 0.14]]) {
+        const rail = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.85, rd), matBamboo);
+        rail.position.set(hutLx + rx, floorY + 0.55, hutLz + rz);
+        grp.add(rail);
+      }
+      const hutRoof = new THREE.Mesh(new THREE.ConeGeometry(4.5, 2.6, 4), matThatch);
       hutRoof.rotation.y = Math.PI * 0.25;
-      hutRoof.position.set(hx, hGroundY + 4.85, hz);
+      hutRoof.position.set(hutLx, floorY + 3.65, hutLz);
       grp.add(hutRoof);
+
+      // Solid collider for the watch-hut
+      this._addOrientedBoxCollider(hWx, hWz, stiltBottomY, floorY + 4.5, 5.4, 5.4, yaw, `${pf.name} Watch-Hut`);
 
       this.rootGroup.add(grp);
     }

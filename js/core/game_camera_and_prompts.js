@@ -24,7 +24,11 @@ Object.assign(KK.Game.prototype, {
     let prompt = "";
     const ejectArmedNow = !!(this._planeEjectConfirmUntil && performance.now() < this._planeEjectConfirmUntil);
     if (this.planes && this.planes.activePlane) {
-      if (ejectArmedNow) {
+      if (this.planes.activePlane.brokenUp) {
+        const warnTxt = "🔥 AIRFRAME SPLIT IN TWO — PRESS [F] TO BAIL OUT (PARACHUTE)!";
+        if (this._lastCtxPromptTxt !== warnTxt) { this._lastCtxPromptTxt = warnTxt; el.textContent = warnTxt; }
+        el.classList.remove("hidden");
+      } else if (ejectArmedNow) {
         const warnTxt = "⚠ EJECT ARMED — PRESS [F] AGAIN TO BAIL OUT!";
         if (this._lastCtxPromptTxt !== warnTxt) { this._lastCtxPromptTxt = warnTxt; el.textContent = warnTxt; }
         el.classList.remove("hidden");

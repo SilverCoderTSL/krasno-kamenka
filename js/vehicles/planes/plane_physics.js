@@ -87,7 +87,45 @@ Object.assign(KK.PlaneManager.prototype, {
       }
       const vtolLifting = !!(isActive && p.vtolMode && sp.vtol && p.fuel > 0 && p.throttle > 0.50 && liftFanFrac > 0.20 && avgEngFrac > 0.10);
 
-      if (isActive && input) {
+      if (p.brokenUp) {
+        // v32.2 BROKEN-UP SPLIT AIRFRAME: Engines dead, zero lift, tumbling uncontrollably under gravity until impact!
+        p.throttle = 0;
+        p.vtolMode = false;
+        p.airbraking = false;
+        p.groundBraking = false;
+        p.vy = (p.vy || 0) - 16.5 * stepDt;
+        const airDrag = Math.exp(-0.18 * stepDt);
+        p.vx = (p.vx || 0) * airDrag;
+        p.vz = (p.vz || 0) * airDrag;
+        p.gx += p.vx * stepDt;
+        p.gy += p.vy * stepDt;
+        p.gz += p.vz * stepDt;
+        p.speedMs = Math.hypot(p.vx, p.vy, p.vz);
+        p.speedKmh = p.speedMs * 3.6;
+
+        // Tumble nose-down & roll uncontrollably
+        const dQ = this._tmpQ || (this._tmpQ = new THREE.Quaternion());
+        const dE = this._tmpE || (this._tmpE = new THREE.Euler());
+        dE.set((p._tumbleRx || 0.65) * stepDt, (p._tumbleRy || 0.35) * stepDt, (p._tumbleRz || 1.15) * stepDt, "YXZ");
+        dQ.setFromEuler(dE);
+        p.quat.multiply(dQ).normalize();
+
+        // Heavy fire & thick black smoke trail pouring from the broken rear bulkhead!
+        p._breakupSmokeCd = (p._breakupSmokeCd || 0) - stepDt;
+        if (p._breakupSmokeCd <= 0 && game && game.particles) {
+          p._breakupSmokeCd = 0.045;
+          game.particles.emitRGB(
+            p.gx + (Math.random() - 0.5) * 1.4, p.gy + (Math.random() - 0.5) * 1.2, p.gz + (Math.random() - 0.5) * 1.4,
+            (Math.random() - 0.5) * 5, 3.0 + Math.random() * 4.0, (Math.random() - 0.5) * 5,
+            1.0, 0.38 + Math.random() * 0.25, 0.05, 2.2 + Math.random() * 1.4, 1.5, 1.1
+          );
+          game.particles.emitRGB(
+            p.gx + (Math.random() - 0.5) * 1.8, p.gy + (Math.random() - 0.5) * 1.5, p.gz + (Math.random() - 0.5) * 1.8,
+            (Math.random() - 0.5) * 6, 4.5 + Math.random() * 5.0, (Math.random() - 0.5) * 6,
+            0.12, 0.12, 0.14, 3.8 + Math.random() * 2.2, 2.5, 2.8
+          );
+        }
+      } else if (isActive && input) {
         ctrlRoll = input.roll || 0;
         ctrlPitch = input.pitch || 0;
         ctrlYaw = input.yaw || 0;
@@ -615,6 +653,10 @@ Object.assign(KK.PlaneManager.prototype, {
 
         // TIERED LANDING & CRASH CONDITIONS (Respect 1.5s spawnGrace so freshly spawned planes never explode on runway!)
         if (!p.onGround && !(p.spawnGrace > 0)) {
+          if (p.brokenUp) {
+            this._crashPlane(p, p.breakupReason || "AIRFRAME BREAKUP IMPACT", game);
+            continue;
+          }
           if (!isActive) {
             this._crashPlane(p, "PILOTLESS CRASH", game);
             continue;

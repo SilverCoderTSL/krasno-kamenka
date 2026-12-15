@@ -222,6 +222,139 @@ Object.assign(KK.PlaneManager.prototype, {
     }
   },
 
+  // v32.2 MID-AIR CATASTROPHIC BREAKUP: SPLITS AIRCRAFT IN TWO!
+  // Rear fuselage & tail detach as a flaming tumbling wreck; player stays inside falling cockpit half
+  // (no auto-bail — press [F] to parachute out, or ride it down and die on impact!).
+  _triggerPlaneBreakup(plane, reason, game) {
+    if (!plane || plane.brokenUp) return;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const groundY = this.world ? Math.max(seaL, this.world.getTerrainInfo(plane.gx, plane.gz, false).height) : seaL;
+    const agl = plane.gy - groundY;
+    // If already on or skimming the ground, go straight to ground fireball crash!
+    if (plane.onGround || agl < 8.0) {
+      this._crashPlane(plane, reason, game);
+      return;
+    }
+
+    plane.brokenUp = true;
+    plane.breakupReason = reason || "AIRFRAME BREAKUP";
+    plane.throttle = 0;
+    plane.vtolMode = false;
+    plane.gearDown = false;
+    plane._breakupSmokeCd = 0;
+    plane._tumbleRx = 0.45 + Math.random() * 0.45;
+    plane._tumbleRy = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.45);
+    plane._tumbleRz = (Math.random() < 0.5 ? -1 : 1) * (0.85 + Math.random() * 0.95);
+
+    // 1. Visually split aircraft mesh into Front Cockpit Half (stays as plane.mesh) & Rear Tail Half (detached tumbling wreck!)
+    if (plane.mesh) {
+      plane.mesh.updateMatrixWorld(true);
+      const invRoot = new THREE.Matrix4().copy(plane.mesh.matrixWorld).invert();
+      const rearHalfGrp = new THREE.Group();
+      const tmpBox = new THREE.Box3();
+      const tmpCenter = new THREE.Vector3();
+      const splitZ = (plane.spec && plane.spec.isHelicopter) ? -1.2 : -0.6;
+      let movedCount = 0;
+
+      // Partition direct & nested visual meshes whose center lies aft of splitZ into the detached rear half!
+      const toDetach = [];
+      plane.mesh.traverse((o) => {
+        if (!o.isMesh || !o.visible || o.userData._isCockpitInt || o.userData._isXray) return;
+        if (o.parent && o.parent.userData && (o.parent.userData._isCockpitInt || o.parent.userData._isXray)) return;
+        if (!o.geometry) return;
+        if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
+        if (!o.geometry.boundingBox) return;
+        tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(invRoot);
+        tmpBox.getCenter(tmpCenter);
+        if (tmpCenter.z < splitZ) {
+          toDetach.push(o);
+        }
+      });
+
+      const localMat = new THREE.Matrix4();
+      for (let i = 0; i < toDetach.length; i++) {
+        const orig = toDetach[i];
+        localMat.multiplyMatrices(invRoot, orig.matrixWorld);
+        const cloneM = new THREE.Mesh(orig.geometry, orig.material);
+        cloneM.matrixAutoUpdate = true;
+        localMat.decompose(cloneM.position, cloneM.quaternion, cloneM.scale);
+        rearHalfGrp.add(cloneM);
+        orig.visible = false;
+        movedCount++;
+      }
+
+      // Add glowing fiery split-seam bulkheads on both halves so the mid-air snap is unmistakable!
+      const seamMat = new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.92 });
+      const seamCore = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 6), seamMat);
+      seamCore.scale.set(1.1, 0.85, 0.55);
+      seamCore.position.set(0, 0.1, splitZ + 0.25);
+      plane.mesh.add(seamCore);
+
+      if (movedCount === 0) {
+        // Fallback tail-section hull block if mesh hierarchy was merged
+        const pa = this._getSharedProjectileAssets();
+        const fallbackTail = new THREE.Mesh(pa.debrisGeos[3], pa.debrisMatBody);
+        fallbackTail.scale.set(1.6, 1.4, 2.2);
+        fallbackTail.position.set(0, 0, splitZ - 2.4);
+        rearHalfGrp.add(fallbackTail);
+      }
+      const rearSeam = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), seamMat);
+      rearSeam.scale.set(1.1, 0.85, 0.55);
+      rearSeam.position.set(0, 0.1, splitZ - 0.25);
+      rearHalfGrp.add(rearSeam);
+
+      rearHalfGrp.quaternion.copy(plane.quat);
+      this.world.toLocal(plane.gx, plane.gy, plane.gz, rearHalfGrp.position);
+      this.scene.add(rearHalfGrp);
+
+      // Push detached rear half backward & spinning away from the falling cockpit half
+      this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat);
+      this.activeDebris.push({
+        mesh: rearHalfGrp,
+        gx: plane.gx - this._tmpFwd.x * 2.5,
+        gy: plane.gy - this._tmpFwd.y * 2.5,
+        gz: plane.gz - this._tmpFwd.z * 2.5,
+        vx: (plane.vx || 0) * 0.72 - this._tmpFwd.x * 14 + (Math.random() - 0.5) * 10,
+        vy: (plane.vy || 0) * 0.75 + 4.5,
+        vz: (plane.vz || 0) * 0.72 - this._tmpFwd.z * 14 + (Math.random() - 0.5) * 10,
+        rx: (Math.random() - 0.5) * 3.8,
+        ry: (Math.random() - 0.5) * 3.2,
+        rz: (Math.random() - 0.5) * 4.5,
+        flaming: true,
+        trailCd: 0,
+        life: 16.0
+      });
+    }
+
+    // 2. Mid-air breakup explosion flash, smoke burst & audio shock
+    if (game && game.particles) {
+      game.particles.emitCrashBurst(plane.gx, plane.gy, plane.gz, 4.8, "rock", game.weather ? game.weather.weather : "clear");
+      for (let k = 0; k < 22; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 4 + Math.random() * 24;
+        const isFire = k < 14;
+        game.particles.emitRGB(
+          plane.gx + (Math.random() - 0.5) * 3.5, plane.gy + (Math.random() - 0.5) * 2.5, plane.gz + (Math.random() - 0.5) * 3.5,
+          (plane.vx || 0) * 0.3 + Math.cos(ang) * spd, (plane.vy || 0) * 0.3 + (Math.random() - 0.3) * 14, (plane.vz || 0) * 0.3 + Math.sin(ang) * spd,
+          isFire ? 1.0 : 0.14, isFire ? (0.35 + Math.random() * 0.45) : 0.14, isFire ? 0.05 : 0.16,
+          isFire ? (2.8 + Math.random() * 2.2) : (4.2 + Math.random() * 3.0),
+          isFire ? -3.0 : 1.5, isFire ? 2.0 : 3.5
+        );
+      }
+    }
+    if (game && game.audio && game.audio.playArtilleryExplosion) {
+      game.audio.playArtilleryExplosion(1.15);
+    }
+    if (game) {
+      game.cameraShake = Math.max(game.cameraShake || 0, 1.35);
+      game._planeCannonHeld = false;
+      if (this.activePlane === plane && game.ui) {
+        const name = plane.spec ? plane.spec.name : "AIRCRAFT";
+        game.ui.toast(`💥 ${name.toUpperCase()} SPLIT IN TWO (${reason})! GOING DOWN — PRESS [F] TO BAIL OUT!`, true);
+      }
+    }
+  },
+
   _crashPlane(plane, reason, game) {
     if (!plane) return;
     const cx = plane.gx, cy = plane.gy, cz = plane.gz;
@@ -272,9 +405,10 @@ Object.assign(KK.PlaneManager.prototype, {
         game._planeCannonHeld = false;
         if (game.audio && game.audio.updatePlaneEngine) game.audio.updatePlaneEngine(null, 0, 0.016);
         const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-        const ex = cx + 12.0, ez = cz + 12.0;
+        const ex = cx + 10.0, ez = cz + 10.0;
         const gy = Math.max(seaL, this.world.getTerrainInfo(ex, ez, false).height);
         game.onFoot = true;
+        game.playerParachute = null;
         game.playerFoot.x = ex;
         game.playerFoot.z = ez;
         game.playerFoot.y = gy;
@@ -282,8 +416,16 @@ Object.assign(KK.PlaneManager.prototype, {
           game.localAvatar.visible = true;
           this.world.toLocal(ex, gy, ez, game.localAvatar.position);
         }
-        if (game.ui) {
-          game.ui.toast(`💥 ${name.toUpperCase()} CRASHED (${reason})! Massive fireball — you crawled out stranded in the wilderness!`, true);
+        // If player rode the plane into the ground without bailing out, they die with the plane!
+        if (game._triggerStatusOverlay) {
+          game.playerHp = 0;
+          game._triggerStatusOverlay(
+            "ELIMINATED",
+            `Killed in ${name} crash (${reason}) — Recovering at nearest Garage (-$400)`,
+            400
+          );
+        } else if (game.ui) {
+          game.ui.toast(`💥 ${name.toUpperCase()} CRASHED (${reason})!`, true);
         }
       }
     }
@@ -1117,7 +1259,7 @@ Object.assign(KK.PlaneManager.prototype, {
 
   damageLocalPlane(dmg, sourceName, game, targetModKey = null, targetPlane = null) {
     const ap = targetPlane || this.activePlane;
-    if (!ap) return;
+    if (!ap || ap.brokenUp || ap.crashed) return;
     if (!ap.modules) {
       const initM = this._createPlaneModules(ap.id, ap.spec);
       ap.modules = initM.mods;
@@ -1149,7 +1291,7 @@ Object.assign(KK.PlaneManager.prototype, {
         totalW += w;
       }
       if (pool.length === 0) {
-        this._crashPlane(ap, `AIRFRAME DESTROYED BY ${sourceName}`, game);
+        this._triggerPlaneBreakup(ap, `AIRFRAME DESTROYED BY ${sourceName}`, game);
         return;
       }
       let r = Math.random() * totalW;
@@ -1206,13 +1348,13 @@ Object.assign(KK.PlaneManager.prototype, {
       if (game.ui) {
         game.ui.toast(`⚠ ${modObj.label.toUpperCase()} HIT by ${sourceName}! (${Math.round(modObj.hp)}%)${extraNote}`, true);
       }
-      // Realistic catastrophic failure triggers (instead of arbitrary flat HP = 0!)
+      // Realistic catastrophic failure triggers -> Mid-air split-in-two breakup (no instant ground teleport!)
       if (mods.pilot && mods.pilot.hp <= 0) {
-        this._crashPlane(ap, `PILOT KNOCKED OUT BY ${sourceName}`, game);
+        this._triggerPlaneBreakup(ap, `PILOT KNOCKED OUT BY ${sourceName}`, game);
       } else if (mods.wingL && mods.wingR && mods.wingL.hp <= 0 && mods.wingR.hp <= 0) {
-        this._crashPlane(ap, `BOTH WINGS SHEARED OFF BY ${sourceName}`, game);
+        this._triggerPlaneBreakup(ap, `BOTH WINGS SHEARED OFF BY ${sourceName}`, game);
       } else if (avgIntegrity < 0.12) {
-        this._crashPlane(ap, `CATASTROPHIC AIRFRAME BREAKUP (${sourceName})`, game);
+        this._triggerPlaneBreakup(ap, `CATASTROPHIC AIRFRAME BREAKUP (${sourceName})`, game);
       }
     }
   },
@@ -1500,7 +1642,7 @@ Object.assign(KK.PlaneManager.prototype, {
         const ref = m.targetRef.ref;
         if (m.targetRef.source === "patrol_jet" && ref && !ref.dead) {
           tx = ref.gx; ty = ref.gy; tz = ref.gz; tgtValid = true;
-        } else if (m.targetRef.source === "local_plane" && this.activePlane) {
+        } else if (m.targetRef.source === "local_plane" && this.activePlane && !this.activePlane.brokenUp) {
           const _engBack = -(this.activePlane.spec ? (this.activePlane.spec.length || 14) * 0.34 : 4.5); this._tmpFwd.set(0, 0, 1).applyQuaternion(this.activePlane.quat); tx = this.activePlane.gx + this._tmpFwd.x * _engBack; ty = this.activePlane.gy + this._tmpFwd.y * _engBack; tz = this.activePlane.gz + this._tmpFwd.z * _engBack; tgtValid = true;
         } else if (m.targetRef.source === "remote_plane" && ref && ref.plane) {
           tx = ref.plane.x; ty = ref.plane.y; tz = ref.plane.z; tgtValid = true;

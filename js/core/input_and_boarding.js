@@ -824,9 +824,10 @@ Object.assign(KK.Game.prototype, {
     const ez = ap.gz - sY * 4.5;
     const groundY = Math.max(KK.SEA_LEVEL || -32, this.world.getTerrainInfo(ex, ez, false).height);
     const aglReal = ap.gy - groundY;
-    const midAir = (!ap.onGround && aglReal > 8.0);
-    // #11 Double-[F] mid-air eject confirmation: 1st press arms, 2nd press within 2.5s ejects!
-    if (midAir) {
+    const isBrokenUp = !!ap.brokenUp;
+    const midAir = isBrokenUp ? (!ap.onGround && aglReal > 3.0) : (!ap.onGround && aglReal > 8.0);
+    // #11 Double-[F] mid-air eject confirmation: bypassed for broken-up falling planes so single [F] bails out immediately!
+    if (midAir && !isBrokenUp) {
       const nowMs = performance.now();
       if (!this._planeEjectConfirmUntil || nowMs > this._planeEjectConfirmUntil) {
         this._planeEjectConfirmUntil = nowMs + 2500;
@@ -851,7 +852,9 @@ Object.assign(KK.Game.prototype, {
         Math.max(6.8, (ap.vy || 0) * 0.35 + 7.5),
         (ap.vz || 0) * 0.42,
         ap.yaw,
-        `🪂 EJECTED from ${ap.spec.name} at ${Math.round(aglReal)}m AGL! Canopy deploying — [WASD] steer!`
+        isBrokenUp
+          ? `🪂 BAILED OUT of falling ${ap.spec.name} at ${Math.round(aglReal)}m AGL! Parachute deploying!`
+          : `🪂 EJECTED from ${ap.spec.name} at ${Math.round(aglReal)}m AGL! Canopy deploying — [WASD] steer!`
       );
       return;
     }

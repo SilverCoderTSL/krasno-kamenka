@@ -856,6 +856,60 @@ Object.assign(KK.VehicleBuilder, {
     return this._mudSplotchTex;
   },
 
+  _getGlassDirtTex() {
+    if (this._glassDirtTex) return this._glassDirtTex;
+    const cv = document.createElement("canvas");
+    cv.width = 256; cv.height = 256;
+    const ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, 256, 256);
+    let seed = 4207;
+    const rnd = () => { seed = (seed * 16807) % 2147483647; return (seed - 1) / 2147483646; };
+
+    // Soft dust & mud mist concentrated along lower edge & outer perimeter of glass panes
+    const edgeGrad = ctx.createLinearGradient(0, 256, 0, 0);
+    edgeGrad.addColorStop(0.0, "rgba(255, 255, 255, 0.52)");
+    edgeGrad.addColorStop(0.32, "rgba(245, 245, 245, 0.22)");
+    edgeGrad.addColorStop(0.75, "rgba(240, 240, 240, 0.08)");
+    edgeGrad.addColorStop(1.0, "rgba(255, 255, 255, 0.30)");
+    ctx.fillStyle = edgeGrad;
+    ctx.fillRect(0, 0, 256, 256);
+
+    // Organic mud/slush splotches & droplets scattered across glass (denser near bottom & sides!)
+    for (let i = 0; i < 95; i++) {
+      const x = rnd() * 256;
+      const biasBottom = Math.pow(rnd(), 1.45);
+      const y = 256 - biasBottom * 245;
+      const rx = 2.5 + rnd() * 13.0;
+      const ry = 2.0 + rnd() * 9.5;
+      const alpha = 0.28 + rnd() * 0.58;
+      ctx.fillStyle = `rgba(255, 255, 255, ${alpha.toFixed(2)})`;
+      ctx.beginPath();
+      ctx.ellipse(x, y, rx, ry, rnd() * Math.PI, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    // Subtle twin wiper-sweep clearance arcs in center-lower windshield so interior visibility stays realistic!
+    ctx.globalCompositeOperation = "destination-out";
+    ctx.fillStyle = "rgba(0, 0, 0, 0.62)";
+    ctx.beginPath();
+    ctx.arc(92, 232, 118, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.lineTo(92, 232);
+    ctx.closePath();
+    ctx.fill();
+    ctx.beginPath();
+    ctx.arc(178, 232, 110, Math.PI * 1.15, Math.PI * 1.85);
+    ctx.lineTo(178, 232);
+    ctx.closePath();
+    ctx.fill();
+    ctx.globalCompositeOperation = "source-over";
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.ClampToEdgeWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    this._glassDirtTex = tex;
+    return this._glassDirtTex;
+  },
+
   // v17.6.1 UNIFIED PER-VEHICLE ENGINE, DRIVETRAIN, BAY, SMOKE & THERMAL LAYOUT
   // Guarantees every X-ray mesh, engine bay part, smoke emitter & thermal pad
   // sits accurately inside the vehicle's actual hull envelope (zero protruding parts!).

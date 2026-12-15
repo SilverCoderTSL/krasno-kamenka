@@ -1335,7 +1335,8 @@ Object.assign(KK.Game.prototype, {
     if (this.cryptids.planeCrashReason && this.planes && this.planes.activePlane) {
       const crashWhy = this.cryptids.planeCrashReason;
       this.cryptids.planeCrashReason = null;
-      this.planes._crashPlane(this.planes.activePlane, crashWhy, this);
+      if (this.planes._triggerPlaneBreakup) this.planes._triggerPlaneBreakup(this.planes.activePlane, crashWhy, this);
+      else this.planes._crashPlane(this.planes.activePlane, crashWhy, this);
     }
     if (this.oceanCryptids) this.oceanCryptids.update(dt, this.vehicle, this.boats, this.particles, this.audio, this.ui, this.network, this.hazards);
     if (this.plakuchiy) this.plakuchiy.update(dt, focusGx, focusGz, this);
@@ -2752,7 +2753,7 @@ Object.assign(KK.Game.prototype, {
             const nTrc = this.tracers ? this.tracers.length : 0;
 
             el.textContent =
-              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.1.3"} DEEP PROFILER [F3: Hide] ━━\n` +
+              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.1.4"} DEEP PROFILER [F3: Hide] ━━\n` +
               `FPS: ${fps} (5% Low: ${low1}) | Frame: ${ms}ms | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
               `GPU: ${gpuName}\n` +
               `Res: ${this.canvas.width}×${this.canvas.height} (DPR ${this.renderer.getPixelRatio().toFixed(2)}) | Shaders: ${shdProg}\n` +
