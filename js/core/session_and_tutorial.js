@@ -1217,20 +1217,23 @@ Object.assign(KK.Game.prototype, {
       const dl = Math.hypot(dx, dy, dz) || 1;
       const rx = dx / dl, ry = dy / dl, rz = dz / dl;
 
-      // 0. TERRAIN OCCLUSION FIRST (eliminates shooting & phantom hits through hills/ridges!)
+      // 0. BALLISTIC BULLET DROP + TERRAIN OCCLUSION (realistic caliber velocity & gravity arc!)
+      const muzzleV = calMm >= 12 ? 860 : (calMm >= 7.5 ? 780 : (calMm >= 5.4 ? 820 : (pellets > 1 ? 390 : 370)));
+      const bulletGrav = 9.81;
+      const dropAt = (d) => { const t = d / muzzleV; return 0.5 * bulletGrav * t * t; };
       let bestT = range;
       let hitEntity = null;
       const tSteps = 32;
       for (let s = 1; s <= tSteps; s++) {
         const tS = (s / tSteps) * range;
-        const px = ox + rx * tS, py = oy + ry * tS, pz = oz + rz * tS;
+        const px = ox + rx * tS, py = oy + ry * tS - dropAt(tS), pz = oz + rz * tS;
         const th = this.world.getTerrainInfo(px, pz, false).height;
         if (py <= th) {
           // Binary refine impact point cleanly
           let lo = ((s - 1) / tSteps) * range, hi = tS;
           for (let b = 0; b < 4; b++) {
             const mid = (lo + hi) * 0.5;
-            if (oy + ry * mid <= this.world.getTerrainInfo(ox + rx * mid, oz + rz * mid, false).height) hi = mid;
+            if (oy + ry * mid - dropAt(mid) <= this.world.getTerrainInfo(ox + rx * mid, oz + rz * mid, false).height) hi = mid;
             else lo = mid;
           }
           bestT = hi;
@@ -1367,9 +1370,11 @@ Object.assign(KK.Game.prototype, {
         }
       }
 
-      const hx = ox + rx * bestT, hy = oy + ry * bestT, hz = oz + rz * bestT;
+      const hx = ox + rx * bestT, hy = oy + ry * bestT - dropAt(bestT), hz = oz + rz * bestT;
       if (p === 0) netEndPt = { x: hx, y: hy, z: hz };
-      if (this._spawnTracerBeam) {
+      if (this._spawnBallisticTracerArc) {
+        this._spawnBallisticTracerArc(ox, oy, oz, rx, ry, rz, bestT, muzzleV, bulletGrav, dmgVal >= 70 ? 0xffd166 : 0xffe89e, pellets > 1 ? 0.025 : 0.036);
+      } else if (this._spawnTracerBeam) {
         this._spawnTracerBeam(ox, oy, oz, hx, hy, hz, dmgVal >= 70 ? 0xffd166 : 0xffe89e, pellets > 1 ? 0.025 : 0.036);
       }
 

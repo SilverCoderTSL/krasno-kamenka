@@ -53,6 +53,26 @@ Object.assign(KK.Game.prototype, {
     this.tracers.push({ mesh, life: mesh.userData._tracerLife });
   },
 
+  _spawnBallisticTracerArc(x0, y0, z0, dx, dy, dz, dist, v0 = 850, grav = 9.81, colorHex = 0xffbe0b, rad = 0.055) {
+    const tof = dist / Math.max(80, v0);
+    const totalDrop = 0.5 * grav * tof * tof;
+    if (totalDrop < 0.35 || dist < 25) {
+      this._spawnTracerBeam(x0, y0, z0, x0 + dx * dist, y0 + dy * dist - totalDrop, z0 + dz * dist, colorHex, rad);
+      return;
+    }
+    const segs = 4;
+    let px = x0, py = y0, pz = z0;
+    for (let i = 1; i <= segs; i++) {
+      const s = (i / segs) * dist;
+      const t = s / Math.max(80, v0);
+      const nx = x0 + dx * s;
+      const ny = y0 + dy * s - 0.5 * grav * t * t;
+      const nz = z0 + dz * s;
+      this._spawnTracerBeam(px, py, pz, nx, ny, nz, colorHex, rad);
+      px = nx; py = ny; pz = nz;
+    }
+  },
+
   resupplyTankAmmo() {
     if (!this.ownedVehicles.t72 && !this.ownedVehicles.bm21 && !this.ownedVehicles.shilka && !this.ownedVehicles.pzkpfw_140a4 && !this.ownedVehicles.harimau && !this.ownedVehicles.komodo_std && !this.ownedVehicles.komodo_turret && !this.ownedVehicles.btr80) return;
     const cost = (this.vehicle.vState.vehicleId === "pzkpfw_140a4") ? 0 : 1800;

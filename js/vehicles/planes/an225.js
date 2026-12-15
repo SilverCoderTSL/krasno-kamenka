@@ -2615,13 +2615,13 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     cargoRampPivot, noseVisorPivot,
     gunTurrets, gunMuzzles,
     fortressSpec: {
-      maxHp: 25000,
-      ammoAGM: 96,
-      ammoAAM: 48,
-      ammoCannon: 4500,
-      flaresMax: 96,
+      maxHp: 12500,
+      ammoAGM: 48,
+      ammoAAM: 24,
+      ammoCannon: 3000,
+      flaresMax: 48,
       fuelBurnPerSec: 1.15,
-      turretHp: { turret_dorsal_fwd: 6400, turret_dorsal_aft: 6400, turret_ventral: 7600 }
+      turretHp: { turret_dorsal_fwd: 3200, turret_dorsal_aft: 3200, turret_ventral: 3800 }
     },
     canopyGlassMat: matGlass,
     canopyBaseOpacity: matGlass.opacity
@@ -2649,19 +2649,19 @@ if (typeof window !== "undefined") {
       id: "an225_mil",
       name: "KK-225V Red-Star Fortress",
       military: true,
-      maxHp: 25000,
+      maxHp: 12500,
       accel: 13.5,
       takeoffKmh: 165,
       maxKmh: 580,
       cannonCal: 30,
       cannonRpm: 650,
       cannonName: "30mm Fortress Twin-Turrets",
-      ammoCannon: 4500,
-      ammoAAM: 48,
+      ammoCannon: 3000,
+      ammoAAM: 24,
       aamName: "R-73 AAM",
-      ammoAGM: 96,
+      ammoAGM: 48,
       agmName: "Kh-29T Heavy AGM",
-      flaresMax: 96,
+      flaresMax: 48,
       fuelBurnPerSec: 1.15
     });
   }

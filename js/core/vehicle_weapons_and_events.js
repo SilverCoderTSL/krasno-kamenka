@@ -80,16 +80,22 @@ Object.assign(KK.Game.prototype, {
       if (gHit140.kind === "remote_foot") hitFoot140 = gHit140;
     }
     const isAp140 = (sh === "ap140");
+    const v0140 = isAp140 ? 1580 : (sh === "therm140" ? 660 : 760);
+    const g140 = 9.81;
+    const drop140 = (d) => { const t = d / v0140; return 0.5 * g140 * t * t; };
+    let hitDist140 = effMax140;
     for (let s = 3.5; s < effMax140; s += (isAp140 ? 3.5 : 5)) {
-      const rx = rayStart140.x + convDir140.x * s, ry = rayStart140.y + convDir140.y * s, rz = rayStart140.z + convDir140.z * s;
+      const rx = rayStart140.x + convDir140.x * s;
+      const ry = rayStart140.y + convDir140.y * s - drop140(s);
+      const rz = rayStart140.z + convDir140.z * s;
       let cHit = this.cryptids.applyCannonHit(rx, ry, rz, sh, this.audio, 140); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 65);
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitRemote140 = null; break; }
-      if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); hitRemote140 = null; break; }
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, isAp140 ? 1.5 : 6.5, this, false)) { endPt.set(rx, ry, rz); hitRemote140 = null; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 160, 0, convDir140.x, convDir140.z).hit) { endPt.set(rx, ry, rz); hitRemote140 = null; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitDist140 = s; hitRemote140 = null; break; }
+      if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); hitDist140 = s; hitRemote140 = null; break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, isAp140 ? 1.5 : 6.5, this, false)) { endPt.set(rx, ry, rz); hitDist140 = s; hitRemote140 = null; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 160, 0, convDir140.x, convDir140.z).hit) { endPt.set(rx, ry, rz); hitDist140 = s; hitRemote140 = null; break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
       if (ry <= gh) {
-        endPt.set(rx, gh, rz); hitRemote140 = null;
+        endPt.set(rx, gh, rz); hitDist140 = s; hitRemote140 = null;
         this.cryptids.applyCannonHit(rx, gh, rz, sh, this.audio, 140);
         if (this.gasStations) this.gasStations.checkProjectileHit(rx, gh, rz, isAp140 ? 1.5 : 7.5, this, false);
         if (sh === "hesh140" || sh === "therm140") {
@@ -101,8 +107,10 @@ Object.assign(KK.Game.prototype, {
         break;
       }
     }
+    if (hitDist140 === effMax140 && !hitRemote140) endPt.y -= drop140(effMax140);
     const beamCol = sh === "ap140" ? 0x7df9ff : (sh === "therm140" ? 0xff4500 : 0xffbe0b);
-    this._spawnTracerBeam(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, endPt.x, endPt.y, endPt.z, beamCol, 0.22);
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, convDir140.x, convDir140.y, convDir140.z, hitDist140, v0140, g140, beamCol, 0.22);
+    else this._spawnTracerBeam(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, endPt.x, endPt.y, endPt.z, beamCol, 0.22);
     this.particles.emitCrashBurst(endPt.x, endPt.y + 1.0, endPt.z, isAp140 ? 0.75 : 2.8, "rock", this.weather.weather);
     if (!isAp140) this._applyTreeBallistics(endPt.x, endPt.y, endPt.z, sh === "therm140" ? 220 : 160, sh === "therm140" ? 18.0 : 12.0, convDir140.x, convDir140.z);
     this._applyIncomingOrdnanceDamage(endPt.x, endPt.y, endPt.z, sh, 140, true, rayStart140.x, rayStart140.y, rayStart140.z, this.network ? this.network.peerId : null);
@@ -153,6 +161,10 @@ Object.assign(KK.Game.prototype, {
       muzzleG = new THREE.Vector3(pedX + Math.sin(rYaw) * 2.85, 3.06, pedZ + Math.cos(rYaw) * 2.85).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
       aimDir = new THREE.Vector3(Math.sin(rYaw) * Math.cos(rPitch), Math.sin(rPitch), Math.cos(rYaw) * Math.cos(rPitch)).applyQuaternion(this.vehicle.quat).normalize();
     }
+    const v040 = 900, g40 = 9.81;
+    const drop40 = (d) => { const t = d / v040; return 0.5 * g40 * t * t; };
+    const lead40 = (this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v040, g40, 1200) : null;
+    if (lead40) aimDir.set(lead40.dx, lead40.dy, lead40.dz);
     const wall40 = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 360) : null;
     let lim40 = wall40 ? wall40.t : 360;
@@ -168,18 +180,21 @@ Object.assign(KK.Game.prototype, {
     const gHit40 = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, 40, 95, "40mm AutoKanone");
     if (gHit40) { lim40 = gHit40.t; endPt.set(gHit40.x, gHit40.y, gHit40.z); hitRemote40 = null; if (gHit40.kind === "remote_foot") hitFoot40 = gHit40; }
     let hitWallOrGround40 = !!wall40 && lim40 === wall40.t;
+    let hitDist40 = lim40;
     for (let s = 2.5; s < lim40; s += 4.5) {
-      const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s, rz = muzzleG.z + aimDir.z * s;
+      const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s - drop40(s), rz = muzzleG.z + aimDir.z * s;
       let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, true, 40); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 28);
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitRemote40 = null; hitWallOrGround40 = false; this.particles.emitCrashBurst(rx, ry, rz, 1.1, "rock", this.weather.weather); break; }
-      if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); hitRemote40 = null; hitWallOrGround40 = false; break; }
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.5, this, false)) { endPt.set(rx, ry, rz); hitRemote40 = null; hitWallOrGround40 = false; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 42, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemote40 = null; hitWallOrGround40 = false; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; this.particles.emitCrashBurst(rx, ry, rz, 1.1, "rock", this.weather.weather); break; }
+      if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.5, this, false)) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 42, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
-      if (ry <= gh) { endPt.set(rx, gh, rz); hitRemote40 = null; hitWallOrGround40 = false; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.9, "rock", this.weather.weather); break; }
+      if (ry <= gh) { endPt.set(rx, gh, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.9, "rock", this.weather.weather); break; }
     }
+    if (hitDist40 === lim40 && !hitRemote40) endPt.y -= drop40(lim40);
     if (hitWallOrGround40) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, 1.0, "rock", this.weather.weather);
-    this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xff9f1c, 0.11);
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDist40, v040, g40, 0xff9f1c, 0.11);
+    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xff9f1c, 0.11);
     if (this.audio.play40mmAutoKanone) this.audio.play40mmAutoKanone();
     this.cameraShake = Math.max(this.cameraShake, 0.12);
     if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.fatApeFarm.triggerRage(this.ui, this.audio);
@@ -275,19 +290,23 @@ Object.assign(KK.Game.prototype, {
       if (gHitT.kind === "remote_foot") hitFootT = gHitT;
     }
     let hitRes = { hit: false };
+    const v0T = shell === "ap" ? 1520 : (shell === "therm" ? 680 : 790);
+    const gT = 9.81;
+    const dropT = (d) => { const t = d / v0T; return 0.5 * gT * t * t; };
+    let hitDistT = effMaxT;
 
     for (let s = 3.0; s < effMaxT; s += 4.5) {
       const rx = rayStartT.x + aimDir.x * s;
-      const ry = rayStartT.y + aimDir.y * s;
+      const ry = rayStartT.y + aimDir.y * s - dropT(s);
       const rz = rayStartT.z + aimDir.z * s;
       let cHit = this.cryptids.applyCannonHit(rx, ry, rz, shell, this.audio, tankCalNow); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 52);
       if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitRemoteT = null; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemoteT = null; break; }
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitRes = cHit; hitRemoteT = null; break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitDistT = s; hitRemoteT = null; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDistT = s; hitRemoteT = null; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitDistT = s; hitRes = cHit; hitRemoteT = null; break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
       if (ry <= gh) {
-        endPt.set(rx, gh, rz); hitRemoteT = null;
+        endPt.set(rx, gh, rz); hitDistT = s; hitRemoteT = null;
         hitRes = this.cryptids.applyCannonHit(rx, gh, rz, shell, this.audio, tankCalNow);
         if (shell === "he" || shell === "therm") {
           const cr = shell === "therm" ? 6.8 : 4.6, cd = shell === "therm" ? 2.0 : 1.25;
@@ -298,9 +317,13 @@ Object.assign(KK.Game.prototype, {
         break;
       }
     }
+    if (hitDistT === effMaxT && !hitRemoteT) endPt.y -= dropT(effMaxT);
 
     const mzBeam = this._getActiveMuzzleTransform();
-    this._spawnTracerBeam(mzBeam.tipWorld.x, mzBeam.tipWorld.y, mzBeam.tipWorld.z, endPt.x, endPt.y, endPt.z, shell === "therm" ? 0xff4500 : (shell === "ap" ? 0x00f5ff : 0xffbe0b), shell === "therm" ? 0.24 : 0.15);
+    const tCol = shell === "therm" ? 0xff4500 : (shell === "ap" ? 0x00f5ff : 0xffbe0b);
+    const tRad = shell === "therm" ? 0.24 : 0.15;
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(mzBeam.tipWorld.x, mzBeam.tipWorld.y, mzBeam.tipWorld.z, aimDir.x, aimDir.y, aimDir.z, hitDistT, v0T, gT, tCol, tRad);
+    else this._spawnTracerBeam(mzBeam.tipWorld.x, mzBeam.tipWorld.y, mzBeam.tipWorld.z, endPt.x, endPt.y, endPt.z, tCol, tRad);
     this.particles.emitCrashBurst(endPt.x, endPt.y + 1.0, endPt.z, shell === "he" ? 2.4 : 1.5, "rock", this.weather.weather);
 
     // COLOSSAL 125mm BLAST + 6.5s MULTI-STAGE MECHANICAL CAROUSEL AUTOLOADER SOUND!
@@ -368,6 +391,10 @@ Object.assign(KK.Game.prototype, {
       muzzleG = new THREE.Vector3(0.58, 2.96, 0.18).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
       aimDir = this._getBarrelAimWorldDir(this.p140RwsYaw);
     }
+    const v0Cx = 840, gCx = 9.81;
+    const dropCx = (d) => { const t = d / v0Cx; return 0.5 * gCx * t * t; };
+    const leadCx = (this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v0Cx, gCx, 1200) : null;
+    if (leadCx) aimDir.set(leadCx.dx, leadCx.dy, leadCx.dz);
     const wallCx = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 240) : null;
     let limCx = wallCx ? wallCx.t : 240;
@@ -384,19 +411,22 @@ Object.assign(KK.Game.prototype, {
     if (gHitCx) { limCx = gHitCx.t; endPt.set(gHitCx.x, gHitCx.y, gHitCx.z); hitRemoteCx = null; if (gHitCx.kind === "remote_foot") hitFootCx = gHitCx; }
     let hitRes = { hit: false };
     let hitWallCx = !!wallCx && limCx === wallCx.t;
+    let hitDistCx = limCx;
     for (let s = 2.5; s < limCx; s += 4.5) {
-      const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s, rz = muzzleG.z + aimDir.z * s;
+      const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s - dropCx(s), rz = muzzleG.z + aimDir.z * s;
       let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, !!(vs.upgrades && vs.upgrades.t72AcousticJammer)); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 14);
       if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitRemoteCx = null; hitWallCx = false; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemoteCx = null; hitWallCx = false; break; }
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitRes = cHit; hitRemoteCx = null; hitWallCx = false; this.particles.emitCrashBurst(rx, ry, rz, 0.7, "rock", this.weather.weather); break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitDistCx = s; hitRes = cHit; hitRemoteCx = null; hitWallCx = false; this.particles.emitCrashBurst(rx, ry, rz, 0.7, "rock", this.weather.weather); break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
-      if (ry <= gh) { endPt.set(rx, gh, rz); hitRemoteCx = null; hitWallCx = false; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.5, "rock", this.weather.weather); break; }
+      if (ry <= gh) { endPt.set(rx, gh, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.5, "rock", this.weather.weather); break; }
     }
+    if (hitDistCx === limCx && !hitRemoteCx) endPt.y -= dropCx(limCx);
     if (hitWallCx) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, 0.55, "rock", this.weather.weather);
     const coaxCal = (vs.vehicleId === "harimau") ? 7.62 : 14.5;
-    this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.055);
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDistCx, v0Cx, gCx, 0xffd166, 0.055);
+    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.055);
     this.audio.playKPVTShot(coaxCal, 0);
     if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.fatApeFarm.triggerRage(this.ui, this.audio);
     const pktCx = {
@@ -445,6 +475,10 @@ Object.assign(KK.Game.prototype, {
     }
 
     const maxRange = 240;
+    const v0Btr = isKomodo30 ? 880 : 840, gBtr = 9.81;
+    const dropBtr = (d) => { const t = d / v0Btr; return 0.5 * gBtr * t * t; };
+    const leadBtr = (this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, v0Btr, gBtr, 1200) : null;
+    if (leadBtr) aimDir.set(leadBtr.dx, leadBtr.dy, leadBtr.dz);
     const wallBtr = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, maxRange) : null;
     let limBtr = wallBtr ? wallBtr.t : maxRange;
@@ -461,40 +495,43 @@ Object.assign(KK.Game.prototype, {
     if (gHitBtr) { limBtr = gHitBtr.t; endPt.set(gHitBtr.x, gHitBtr.y, gHitBtr.z); hitRemoteBtr = null; if (gHitBtr.kind === "remote_foot") hitFootBtr = gHitBtr; }
     let hitRes = { hit: false };
     let hitWallBtr = !!wallBtr && limBtr === wallBtr.t;
+    let hitDistBtr = limBtr;
 
     for (let s = 2.5; s < limBtr; s += 4.5) {
       const rx = muzzleLocal.x + aimDir.x * s;
-      const ry = muzzleLocal.y + aimDir.y * s;
+      const ry = muzzleLocal.y + aimDir.y * s - dropBtr(s);
       const rz = muzzleLocal.z + aimDir.z * s;
       if (this.aiEntities && this.aiEntities.hitAnimalAt) {
         const aHit = this.aiEntities.hitAnimalAt(rx, ry, rz, 3.6, 85, "gunfire");
         if (aHit) {
-          endPt.set(rx, ry, rz); hitRemoteBtr = null; hitWallBtr = false;
+          endPt.set(rx, ry, rz); hitDistBtr = s; hitRemoteBtr = null; hitWallBtr = false;
           if (aHit.killed) this.ui.toast(`🎯 ${aHit.label} eliminated!`);
           break;
         }
       }
       let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, !!(vs.upgrades && vs.upgrades.t72AcousticJammer)); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 14);
       if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitRemoteBtr = null; hitWallBtr = false; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemoteBtr = null; hitWallBtr = false; break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitDistBtr = s; hitRemoteBtr = null; hitWallBtr = false; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDistBtr = s; hitRemoteBtr = null; hitWallBtr = false; break; }
       if (cHit.hit) {
-        endPt.set(rx, ry, rz); hitRemoteBtr = null; hitWallBtr = false;
+        endPt.set(rx, ry, rz); hitDistBtr = s; hitRemoteBtr = null; hitWallBtr = false;
         hitRes = cHit;
         this.particles.emitCrashBurst(rx, ry, rz, 0.75, "rock", this.weather.weather);
         break;
       }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
       if (ry <= gh) {
-        endPt.set(rx, gh, rz); hitRemoteBtr = null; hitWallBtr = false;
+        endPt.set(rx, gh, rz); hitDistBtr = s; hitRemoteBtr = null; hitWallBtr = false;
         this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.55, "rock", this.weather.weather);
         break;
       }
     }
+    if (hitDistBtr === limBtr && !hitRemoteBtr) endPt.y -= dropBtr(limBtr);
     if (hitWallBtr) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, isKomodo30 ? 0.85 : 0.55, "rock", this.weather.weather);
 
     const btrCalAudio = isKomodo30 ? 30 : (isKomodoMg ? 12.7 : 14.5);
-    this._spawnTracerBeam(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, endPt.x, endPt.y, endPt.z);
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, hitDistBtr, v0Btr, gBtr, 0xffbe0b, 0.055);
+    else this._spawnTracerBeam(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, endPt.x, endPt.y, endPt.z);
     this.audio.playKPVTShot(btrCalAudio);
     this.cameraShake = Math.max(this.cameraShake, 0.14);
     const mzBtr = this._getActiveMuzzleTransform();
@@ -906,6 +943,17 @@ Object.assign(KK.Game.prototype, {
     aimDir.normalize();
 
     const shRange = 1650;
+    const v0Sh = 980, gSh = 9.81;
+    const dropSh = (d) => { const t = d / v0Sh; return 0.5 * gSh * t * t; };
+    const leadSh = (this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v0Sh, gSh, shRange) : null;
+    if (leadSh) {
+      // Radar-tracked auto-lead: automatically aims quad-23mm at tracked aircraft, drones, or players!
+      aimDir.set(leadSh.dx, leadSh.dy, leadSh.dz);
+      aimDir.x += (Math.random() - 0.5) * 0.008;
+      aimDir.y += (Math.random() - 0.5) * 0.008;
+      aimDir.z += (Math.random() - 0.5) * 0.008;
+      aimDir.normalize();
+    }
     const wallSh = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, Math.min(shRange, 800)) : null;
     let limSh = wallSh ? wallSh.t : shRange;
@@ -929,20 +977,23 @@ Object.assign(KK.Game.prototype, {
     if (gHitSh) { limSh = gHitSh.t; endPt.set(gHitSh.x, gHitSh.y, gHitSh.z); hitRemoteSh = null; if (gHitSh.kind === "remote_foot") hitFootSh = gHitSh; }
     let hitRes = { hit: false };
     let hitWallSh = !!wallSh && limSh === wallSh.t;
+    let hitDistSh = limSh;
     const groundCheckLim = Math.min(limSh, 420);
     for (let s = 2.5; s < groundCheckLim; s += 4.5) {
-      const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s, rz = muzzleG.z + aimDir.z * s;
+      const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s - dropSh(s), rz = muzzleG.z + aimDir.z * s;
       let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, true, 23); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 18);
       if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitRemoteSh = null; hitWallSh = false; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitRemoteSh = null; hitWallSh = false; break; }
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitRes = cHit; hitRemoteSh = null; hitWallSh = false; this.particles.emitCrashBurst(rx, ry, rz, 0.85, "rock", this.weather.weather); break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitDistSh = s; hitRemoteSh = null; hitWallSh = false; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDistSh = s; hitRemoteSh = null; hitWallSh = false; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitDistSh = s; hitRes = cHit; hitRemoteSh = null; hitWallSh = false; this.particles.emitCrashBurst(rx, ry, rz, 0.85, "rock", this.weather.weather); break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
-      if (ry <= gh) { endPt.set(rx, gh, rz); hitRemoteSh = null; hitWallSh = false; this.particles.emitCrashBurst(rx, gh + 0.25, rz, 0.55, "rock", this.weather.weather); break; }
+      if (ry <= gh) { endPt.set(rx, gh, rz); hitDistSh = s; hitRemoteSh = null; hitWallSh = false; this.particles.emitCrashBurst(rx, gh + 0.25, rz, 0.55, "rock", this.weather.weather); break; }
     }
+    if (hitDistSh === limSh && !hitRemoteSh && !airHitSh) endPt.y -= dropSh(limSh);
     if (hitWallSh) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, 0.65, "rock", this.weather.weather);
 
-    this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.068);
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDistSh, v0Sh, gSh, 0xffd166, 0.068);
+    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.068);
     this.audio.playShilka23mm();
     this.cameraShake = Math.max(this.cameraShake, 0.08);
     const mzSh = this._getActiveMuzzleTransform();

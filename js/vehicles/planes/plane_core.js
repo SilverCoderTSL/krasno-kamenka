@@ -666,7 +666,7 @@ KK.PlaneManager = class PlaneManager {
     const isTwin = (planeId !== "an2" && planeId !== "pelikan");
     const isQuad = (planeId === "il76");
     const isSix  = (planeId === "an225" || planeId === "an225_mil");
-    const mHp    = (planeId === "an225_mil") ? 2000 : 100; // Flying-tank 20x per-part durability for Red-Star Fortress!
+    const mHp    = (planeId === "an225_mil") ? 1000 : 100; // Flying-tank 10x per-part durability for Red-Star Fortress!
     const mods = {
       wingL:    { hp: mHp, max: mHp, label: isSix ? "Left Inboard Wing" : "Left Wing" },
       wingR:    { hp: mHp, max: mHp, label: isSix ? "Right Inboard Wing" : "Right Wing" },
@@ -802,19 +802,19 @@ KK.PlaneManager = class PlaneManager {
         id: "an225_mil",
         name: "KK-225V Red-Star Fortress",
         military: true,
-        maxHp: 25000,
+        maxHp: 12500,
         accel: 13.5,
         takeoffKmh: 165,
         maxKmh: 580,
         cannonCal: 30,
         cannonRpm: 650,
         cannonName: "30mm Fortress Twin-Turrets",
-        ammoCannon: 4500,
-        ammoAAM: 48,
+        ammoCannon: 3000,
+        ammoAAM: 24,
         aamName: "R-73 AAM",
-        ammoAGM: 96,
+        ammoAGM: 48,
         agmName: "Kh-29T Heavy AGM",
-        flaresMax: 96,
+        flaresMax: 48,
         fuelBurnPerSec: 1.15
       });
     }

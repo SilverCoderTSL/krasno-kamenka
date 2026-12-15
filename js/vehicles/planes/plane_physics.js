@@ -938,15 +938,29 @@ Object.assign(KK.PlaneManager.prototype, {
           ud.tailRotor.rotation.x += trSpd;
         }
         if (ud.gunTurrets && ud.gunTurrets.length > 0) {
-          let rawAz = 0, rawEl = 0;
-          if (isActive && game && game.camera) {
+          let aimWorldDir = null;
+          const lockedTgt = (isActive && this.getLockedTarget) ? this.getLockedTarget() : null;
+          if (lockedTgt && lockedTgt.dist < 1650) {
+            const projSpd = 920;
+            const tof = lockedTgt.dist / projSpd;
+            const lx = lockedTgt.gx + (lockedTgt.vx || 0) * tof;
+            const ly = lockedTgt.gy + (lockedTgt.vy || 0) * tof + 0.5 * 9.81 * tof * tof;
+            const lz = lockedTgt.gz + (lockedTgt.vz || 0) * tof;
+            this._tmpV2.set(lx - p.gx, ly - p.gy, lz - p.gz).normalize();
+            aimWorldDir = this._tmpV2;
+          } else if (isActive && game && game.camera) {
             this._tmpV2.set(0, 0, -1).applyQuaternion(game.camera.quaternion).normalize();
+            aimWorldDir = this._tmpV2;
+          }
+          let rawAz360 = 0, rawAzFwd = 0, rawEl = 0;
+          if (aimWorldDir) {
             this._tmpQ.copy(p.quat).invert();
-            this._tmpV3.copy(this._tmpV2).applyQuaternion(this._tmpQ).normalize();
-            rawAz = Math.atan2(this._tmpV3.x, Math.max(0.05, this._tmpV3.z));
+            this._tmpV3.copy(aimWorldDir).applyQuaternion(this._tmpQ).normalize();
+            rawAz360 = Math.atan2(this._tmpV3.x, this._tmpV3.z);
+            rawAzFwd = Math.atan2(this._tmpV3.x, Math.max(0.05, this._tmpV3.z));
             rawEl = Math.asin(Math.max(-1, Math.min(1, this._tmpV3.y)));
           }
-          const slew = Math.min(1, stepDt * 12.0);
+          const slew = Math.min(1, stepDt * 14.0);
           const firing = !!(isActive && game && game._planeCannonHeld && (p.weaponMode || "CANNON") === "CANNON" && p.ammoCannon > 0);
           p._barrelSpinVel = firing ? 38.0 : Math.max(0, (p._barrelSpinVel || 0) - stepDt * 24.0);
           const activeTurrets = (Array.isArray(p.turrets) && p.turrets.length > 0) ? p.turrets : ud.gunTurrets;
@@ -960,7 +974,7 @@ Object.assign(KK.PlaneManager.prototype, {
             const minEl = tr.minEl !== undefined ? tr.minEl : -0.85;
             const maxEl = tr.maxEl !== undefined ? tr.maxEl : 0.35;
             const full360 = maxAz >= Math.PI - 0.05;
-            const tgtAz = full360 ? rawAz : Math.max(-maxAz, Math.min(maxAz, rawAz));
+            const tgtAz = full360 ? rawAz360 : Math.max(-maxAz, Math.min(maxAz, rawAzFwd));
             const tgtEl = Math.max(minEl, Math.min(maxEl, rawEl));
             let dAz = tgtAz - (tr._az || 0);
             if (full360) {

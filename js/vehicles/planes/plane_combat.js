@@ -482,6 +482,20 @@ Object.assign(KK.PlaneManager.prototype, {
               dist: d, hp: 100, maxHp: 100, ref: rp
             });
           }
+        } else if (!airOnly && rp.onFoot && !rp.playerDead) {
+          const fx = rp.footX !== undefined ? rp.footX : (rp.gx || 0);
+          const fy = (rp.footY !== undefined ? rp.footY : (rp.gy || 0)) + 1.0;
+          const fz = rp.footZ !== undefined ? rp.footZ : (rp.gz || 0);
+          const d = Math.hypot(fx - originX, fy - originY, fz - originZ);
+          if (d <= Math.min(maxRange, 1800) && passSector(fx, fz)) {
+            out.push({
+              id: "rfoot:" + pid, kind: "GND", source: "remote_foot", peerId: pid,
+              name: `${rp.callsign || "SOLDIER"} (ON FOOT)`,
+              gx: fx, gy: fy, gz: fz,
+              vx: rp.vx || 0, vy: 0, vz: rp.vz || 0,
+              dist: d, hp: rp.playerHp || 100, maxHp: 100, ref: rp
+            });
+          }
         }
       }
     }
@@ -610,6 +624,24 @@ Object.assign(KK.PlaneManager.prototype, {
       if (this.radarTargets[i].id === this.lockedTargetId) return this.radarTargets[i];
     }
     return null;
+  },
+
+  computeRadarLeadDir(ox, oy, oz, projSpd = 920, grav = 9.81, maxDist = 1650) {
+    const tgt = this.getLockedTarget();
+    if (!tgt || tgt.dist > maxDist) return null;
+    const vx = tgt.vx || 0, vy = tgt.vy || 0, vz = tgt.vz || 0;
+    let lx = tgt.gx, ly = tgt.gy, lz = tgt.gz;
+    let tof = 0;
+    for (let it = 0; it < 2; it++) {
+      const d = Math.hypot(lx - ox, ly - oy, lz - oz);
+      tof = d / Math.max(120, projSpd);
+      lx = tgt.gx + vx * tof;
+      ly = tgt.gy + vy * tof + 0.5 * grav * tof * tof;
+      lz = tgt.gz + vz * tof;
+    }
+    const dx = lx - ox, dy = ly - oy, dz = lz - oz;
+    const dist = Math.hypot(dx, dy, dz) || 1;
+    return { dx: dx / dist, dy: dy / dist, dz: dz / dist, leadX: lx, leadY: ly, leadZ: lz, tof, dist, target: tgt };
   },
 
   cycleRadarTarget(game, airOnly = false) {
@@ -1439,7 +1471,19 @@ Object.assign(KK.PlaneManager.prototype, {
         oz = plane.gz + this._tmpFwd.z * 8.6;
       }
     }
-    const spread = 0.011;
+    // RADAR-TRACKED AUTO-LEAD AIMING (makes aircraft MGs & 360° turrets actually deadly against tracked players, jets & drones!)
+    const cannonSpd = 920;
+    const cannonGrav = 9.81;
+    const radarLead = this.computeRadarLeadDir ? this.computeRadarLeadDir(ox, oy, oz, cannonSpd, cannonGrav, 1650) : null;
+    if (radarLead) {
+      const alignDot = aimX * radarLead.dx + aimY * radarLead.dy + aimZ * radarLead.dz;
+      const isFull360Turret = !!(firedFromTurret && (plane.id === "an225_mil" || plane.fortressSpec));
+      // Full 360° turrets always lock onto radar lead; forward guns auto-lead within a 26° radar gimbal cone!
+      if (isFull360Turret || alignDot > 0.90) {
+        aimX = radarLead.dx; aimY = radarLead.dy; aimZ = radarLead.dz;
+      }
+    }
+    const spread = radarLead ? 0.005 : 0.011;
     const dx = aimX + (Math.random() - 0.5) * spread;
     const dy = aimY + (Math.random() - 0.5) * spread;
     const dz = aimZ + (Math.random() - 0.5) * spread;
@@ -1462,20 +1506,29 @@ Object.assign(KK.PlaneManager.prototype, {
     // Check direct Bastion-140 Fortress Installation / Patrol Drone hit!
     const fHit = (game && game.aiFortress) ? game.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, cal * 1.45, cal, game) : null;
     if (fHit) { bestT = fHit.t; hitRemote = null; }
+    // Check ground targets & on-foot remote players
+    if (game && game._raycastGroundCombatTargets) {
+      const gHitPl = game._raycastGroundCombatTargets(ox, oy, oz, rx, ry, rz, Math.min(bestT, 1200), cal, cal * 1.4, "Aircraft Cannon");
+      if (gHitPl && gHitPl.t < bestT) { bestT = gHitPl.t; hitRemote = null; }
+    }
 
     if (this.world && this.world.raycastBuildingColliders) {
       const wHitPl = this.world.raycastBuildingColliders(ox, oy, oz, rx, ry, rz, bestT);
       if (wHitPl && wHitPl.t < bestT) { bestT = wHitPl.t; hitRemote = null; }
     }
     if (!airHit && !hitRemote && !mHit) {
-      const steps = oy > 140 ? 8 : 12;
+      const steps = oy > 140 ? 10 : 14;
       for (let s = 1; s <= steps; s++) {
         const tS = (s / steps) * bestT;
-        const px = ox + rx * tS, py = oy + ry * tS, pz = oz + rz * tS;
+        const tofS = tS / cannonSpd;
+        const dropY = 0.5 * cannonGrav * tofS * tofS;
+        const px = ox + rx * tS, py = oy + ry * tS - dropY, pz = oz + rz * tS;
         if (py <= this.world.getTerrainInfo(px, pz, false).height) { bestT = tS; break; }
       }
     }
-    const hx = ox + rx * bestT, hy = oy + ry * bestT, hz = oz + rz * bestT;
+    const finalTof = bestT / cannonSpd;
+    const finalDrop = 0.5 * cannonGrav * finalTof * finalTof;
+    const hx = ox + rx * bestT, hy = oy + ry * bestT - finalDrop, hz = oz + rz * bestT;
 
     if (game) {
       if (game._spawnTracerBeam) game._spawnTracerBeam(ox, oy, oz, hx, hy, hz, 0xffc83d, 0.13);
