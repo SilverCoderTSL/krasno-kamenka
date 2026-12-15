@@ -337,17 +337,31 @@ Object.assign(KK.World.prototype, {
         }
         const roof = new THREE.Mesh(new THREE.BoxGeometry(w + 5.6, 3.2, l), matTunWallLit);
         roof.position.set(0, h + 1.6, 0); tg.add(roof);
-        // Sculpted 3D scorched basalt mountain overburden ridge arching seamlessly over the tunnel roof!
-        const overbRad = tun.halfW + 14.0;
-        const overb = new THREE.Mesh(
-          new THREE.CylinderGeometry(overbRad, overbRad * 1.12, l - 8, 10, 1, false, 0, Math.PI),
-          matCharred
+        // MASSIVE SCULPTED 3D MOUNTAIN TERRAIN RIDGE DIRECTLY ON TOP OF THE TUNNEL!
+        // Arches 60m+ high across the entire bore & blends into both flanking alpine mountain walls!
+        const matMtnRock = new THREE.MeshStandardMaterial({ color: 0x3b3f36, roughness: 0.96, flatShading: true });
+        const matMtnSnow = new THREE.MeshStandardMaterial({ color: 0x6f756d, roughness: 0.94, flatShading: true });
+        const segCount = Math.max(8, Math.floor(l / 90));
+        const segLen = (l - 20) / segCount;
+        for (let si = 0; si < segCount; si++) {
+          const sz = -(l - 20) * 0.5 + (si + 0.5) * segLen;
+          const tMid = 1.0 - Math.abs(sz) / Math.max(1, (l - 20) * 0.5);
+          const ridgeH = 26 + Math.sin(tMid * Math.PI * 0.5) * 48 + ((si % 3) * 8);
+          const ridgeW = tun.halfW * 2 + 56 + tMid * 28;
+          const mPeak = new THREE.Mesh(new THREE.ConeGeometry(ridgeW * 0.62, ridgeH, 6), (si % 2 === 0) ? matMtnRock : matMtnSnow);
+          mPeak.scale.set(1.15, 1.0, (segLen * 0.95) / Math.max(1, ridgeW * 0.5));
+          mPeak.position.set(((si % 2 === 0) ? -4 : 4), h + 2.0 + ridgeH * 0.42, sz);
+          tg.add(mPeak);
+        }
+        const overbShell = new THREE.Mesh(
+          new THREE.CylinderGeometry(tun.halfW + 24, tun.halfW + 34, l - 12, 10, 1, false, 0, Math.PI),
+          matMtnRock
         );
-        overb.rotation.z = Math.PI * 0.5;
-        overb.rotation.y = Math.PI * 0.5;
-        overb.scale.set(1.0, 1.0, 0.85);
-        overb.position.set(0, h + 2.2, 0);
-        tg.add(overb);
+        overbShell.rotation.z = Math.PI * 0.5;
+        overbShell.rotation.y = Math.PI * 0.5;
+        overbShell.scale.set(1.0, 1.0, 0.95);
+        overbShell.position.set(0, h + 1.5, 0);
+        tg.add(overbShell);
         for (const sz of [-l * 0.5, l * 0.5]) {
           const lintel = new THREE.Mesh(new THREE.BoxGeometry(w + 6.4, 2.2, 3.8), matHazard);
           lintel.position.set(0, h + 1.4, sz); tg.add(lintel);
@@ -733,33 +747,71 @@ Object.assign(KK.World.prototype, {
         let ds = 4200 + dci * 997;
         const dRnd = () => { ds = (ds * 16807) % 2147483647; return (ds - 1) / 2147483646; };
 
-        for (let bi = 0; bi < 48; bi++) {
+        // Paved cracked central cross-avenues + central dead plaza!
+        const avLen = dc.radius * 1.75;
+        const avX = new THREE.Mesh(new THREE.BoxGeometry(avLen, 0.24, 18), matRoadCrack); avX.position.set(0, 0.12, 0); dcg.add(avX);
+        const avZ = new THREE.Mesh(new THREE.BoxGeometry(18, 0.24, avLen), matRoadCrack); avZ.position.set(0, 0.12, 0); dcg.add(avZ);
+        const plaza = new THREE.Mesh(new THREE.CylinderGeometry(58, 60, 0.28, 16), matAshSoil); plaza.position.set(0, 0.14, 0); dcg.add(plaza);
+
+        // 56 High-Detail Ruined Soviet Buildings (window bands, blown-out dark cores, jagged parapets & rebar!)
+        for (let bi = 0; bi < 56; bi++) {
           const ang = dRnd() * Math.PI * 2;
-          const dist = 75 + dRnd() * (dc.radius - 130);
+          const dist = 85 + dRnd() * (dc.radius - 140);
           const lx = Math.cos(ang) * dist;
           const lz = Math.sin(ang) * dist;
-          if (Math.abs(lx) < 28 || Math.abs(lz) < 28) continue;
-          const bw = isInd ? (34 + dRnd() * 32) : (26 + dRnd() * 24);
-          const bd = isInd ? (22 + dRnd() * 24) : (14 + dRnd() * 14);
-          const bh = isInd ? (14 + dRnd() * 26) : (20 + dRnd() * 44);
-          const m = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), (bi % 3 === 0) ? matCharred : ((bi % 3 === 1) ? matPanelka : matConcrete));
-          m.position.set(lx, bh * 0.5, lz);
-          m.rotation.z = (bi % 5 === 0) ? (dRnd() - 0.5) * 0.14 : 0;
-          dcg.add(m);
-          addBoxCollider(dc.cx + lx, dc.cz + lz, bw * 0.5, bd * 0.5, dcY - 2, dcY + bh + 1, `${dc.name} Ruin`);
-          if (isInd && bi % 6 === 0) {
-            const stack = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.6, 58, 8), matCharred);
-            stack.position.set(lx + bw * 0.4, 29, lz); dcg.add(stack);
+          if (Math.abs(lx) < 34 || Math.abs(lz) < 34) continue;
+          const bw = isInd ? (32 + dRnd() * 28) : (26 + dRnd() * 22);
+          const bd = isInd ? (20 + dRnd() * 20) : (14 + dRnd() * 12);
+          const bh = isInd ? (16 + dRnd() * 26) : (22 + dRnd() * 46);
+          const bg = new THREE.Group();
+          bg.position.set(lx, 0, lz);
+          bg.rotation.y = (bi % 4) * (Math.PI * 0.5);
+          if (bi % 6 === 0) bg.rotation.z = (dRnd() - 0.5) * 0.10;
+
+          const body = new THREE.Mesh(new THREE.BoxGeometry(bw, bh, bd), (bi % 3 === 0) ? matCharred : ((bi % 3 === 1) ? matPanelka : matConcrete));
+          body.position.y = bh * 0.5; bg.add(body);
+
+          // Hollowed-out dark charred window bands across every floor!
+          const floors = Math.max(2, Math.min(8, Math.floor(bh / 5.5)));
+          for (let fl = 1; fl < floors; fl++) {
+            const band = new THREE.Mesh(new THREE.BoxGeometry(bw + 0.35, 1.85, bd + 0.35), matDarkCore);
+            band.position.y = fl * (bh / floors); bg.add(band);
           }
+          // Jagged blown-open roof parapet & exposed steel rebar ribs!
+          const parapet = new THREE.Mesh(new THREE.BoxGeometry(bw * 0.65, 3.2, bd * 0.55), matCharred);
+          parapet.position.set((dRnd() - 0.5) * bw * 0.25, bh + 1.4, (dRnd() - 0.5) * bd * 0.25);
+          parapet.rotation.z = (dRnd() - 0.5) * 0.22; bg.add(parapet);
+          for (let rb = 0; rb < 3; rb++) {
+            const bar = new THREE.Mesh(new THREE.BoxGeometry(0.45, 5.5 + rb * 1.8, 0.45), matRebar);
+            bar.position.set((rb - 1) * bw * 0.26, bh + 2.4, (rb % 2 === 0 ? 1 : -1) * bd * 0.3);
+            bar.rotation.z = (rb - 1) * 0.25; bg.add(bar);
+          }
+          if (isInd && bi % 5 === 0) {
+            const stack = new THREE.Mesh(new THREE.CylinderGeometry(2.2, 3.8, 62, 10), matCharred);
+            stack.position.set(bw * 0.42, 31, 0); bg.add(stack);
+            const band = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.7, 5.5, 10), matRedPaint);
+            band.position.set(bw * 0.42, 54, 0); bg.add(band);
+          }
+          dcg.add(bg);
+          addBoxCollider(dc.cx + lx, dc.cz + lz, Math.max(bw, bd) * 0.48, Math.max(bw, bd) * 0.48, dcY - 2, dcY + bh + 1, `${dc.name} Ruin`);
         }
-        for (let r = 0; r < 10; r++) {
-          const along = -dc.radius * 0.72 + (r / 10) * (dc.radius * 1.44);
-          const onX = r < 5;
-          const rx = onX ? along : ((r % 2 === 0 ? 1 : -1) * 9.0);
-          const rz = onX ? ((r % 2 === 0 ? 1 : -1) * 9.0) : along;
-          const rubble = new THREE.Mesh(new THREE.BoxGeometry(6.5, 2.6, 5.2), (r % 2 === 0) ? matRust : matCharred);
-          rubble.position.set(rx, 1.3, rz); rubble.rotation.set(0.12, r * 0.6, -0.14); dcg.add(rubble);
-          addBoxCollider(dc.cx + rx, dc.cz + rz, 3.0, 2.6, dcY - 1, dcY + 3.0, "Collapsed City Rubble");
+
+        // Collapsed rubble & burnt-out Soviet buses/trucks encroaching on satellite dead-city streets!
+        for (let r = 0; r < 14; r++) {
+          const along = -dc.radius * 0.72 + (r / 14) * (dc.radius * 1.44);
+          if (Math.abs(along) < 70) continue;
+          const onX = r < 7;
+          const rx = onX ? along : ((r % 2 === 0 ? 1 : -1) * 9.5);
+          const rz = onX ? ((r % 2 === 0 ? 1 : -1) * 9.5) : along;
+          const isBus = (r % 3 === 0);
+          const rubble = new THREE.Mesh(
+            new THREE.BoxGeometry(isBus ? 2.6 : 6.2, isBus ? 2.5 : 2.4, isBus ? 9.6 : 5.0),
+            (r % 2 === 0) ? matRust : matCharred
+          );
+          rubble.position.set(rx, isBus ? 1.25 : 1.2, rz);
+          rubble.rotation.set(isBus ? 0.05 : 0.14, (onX ? Math.PI * 0.5 : 0) + (r % 3 - 1) * 0.22, isBus ? 0.12 : -0.14);
+          dcg.add(rubble);
+          addBoxCollider(dc.cx + rx, dc.cz + rz, 3.0, 3.0, dcY - 1, dcY + 3.0, isBus ? "Burnt Bus Wreck" : "Collapsed City Rubble");
         }
         poiGrp.add(dcg);
       }

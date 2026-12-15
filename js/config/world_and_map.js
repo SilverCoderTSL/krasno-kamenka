@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v32.2.2";
-KK.VERSION_FULL = "v32.2.2 ONLINE";
+KK.VERSION = "v32.2.3";
+KK.VERSION_FULL = "v32.2.3 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -75,7 +75,7 @@ KK.ZOLOTOY_AIRPORT = {
   rwyEastX:  480    // Runway 36R / 18L local X
 };
 
-// v32.2.2 OSTROV PEPEL-140: 3 DEAD NUCLEAR-WINTER CITIES, ISOLATED UNIT-4 REACTOR & 3 WALLED SURVIVOR BASTIONS
+// v32.2.3 OSTROV PEPEL-140: 3 DEAD NUCLEAR-WINTER CITIES, ISOLATED UNIT-4 REACTOR & 3 WALLED SURVIVOR BASTIONS
 KK.PEPEL_CITY = {
   cx: 68000, cz: -68000,
   halfSpan: 1350,   // Central dead metropolis (ZERO active signs of life!)
@@ -277,7 +277,7 @@ KK.ROAD_LINKS = [
   [3, 4], [3, 8], [4, 6], [4, 7],
   [5, 6], [6, 7],
   [0, 9], [2, 9], [5, 9],
-  // v32.2.2 Ostrov Pepel-140 Straight Tunnel Highway ([14,38] runs dead-straight along z=-68000 through West & East Tunnels — ZERO runway overlap!)
+  // v32.2.3 Ostrov Pepel-140 Straight Tunnel Highway ([14,38] runs dead-straight along z=-68000 through West & East Tunnels — ZERO runway overlap!)
   [14, 38],
   // v18.3 Ostrov Tropika: 7-Village Mountain Switchback Ring + Volcano Highland Climb!
   [10, 22], [22, 15], [15, 25], [25, 16], [16, 24], [24, 23], [23, 10], [15, 23], [15, 24],
