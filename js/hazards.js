@@ -983,13 +983,10 @@ KK.HazardManager = class HazardManager {
       const liftRad = 28 * Math.max(0.7, tSc);
       const tStr = this.tornado.strength || 1.0;
       const gRefT = window.__GAME__;
-      // Terrifying proximity freight-train tornado vortex roar (#40)
-      if (dTor < 420 && gRefT && gRefT.audio && gRefT.audio.playTornadoRoar) {
-        this._torRoarCd = (this._torRoarCd || 0) - dt;
-        if (this._torRoarCd <= 0) {
-          this._torRoarCd = 0.65;
-          gRefT.audio.playTornadoRoar(Math.max(0.12, 1.0 - dTor / 420));
-        }
+      // Terrifying continuous freight-train tornado vortex roar (zero helicopter chop!)
+      if (gRefT && gRefT.audio && gRefT.audio.updateTornadoAudio) {
+        const tProx = dTor < 480 ? Math.pow(Math.max(0, 1.0 - dTor / 480), 1.35) : 0;
+        gRefT.audio.updateTornadoAudio(tProx, dt);
       }
       if (dTor < torRad) {
         const pull = Math.pow(1 - dTor / torRad, 1.5);

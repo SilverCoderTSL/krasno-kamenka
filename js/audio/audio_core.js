@@ -896,6 +896,32 @@ KK.AudioEngine = class AudioEngine {
     this.hurrSubSrc.connect(this.hurrSubLP); this.hurrSubLP.connect(this.hurrSubGain); this.hurrSubGain.connect(this.ambientBus);
     this.hurrSubSrc.start();
 
+    // v32.2 HURRICANE SCREAMING GALE SHRIEK LAYER (eerie whistling wind-shear overtones)
+    this.hurrShriekSrc = this.ctx.createBufferSource();
+    this.hurrShriekSrc.buffer = this.noiseBuf; this.hurrShriekSrc.loop = true;
+    this.hurrShriekBP = this.ctx.createBiquadFilter();
+    this.hurrShriekBP.type = "bandpass"; this.hurrShriekBP.frequency.value = 880; this.hurrShriekBP.Q.value = 6.5;
+    this.hurrShriekGain = this.ctx.createGain(); this.hurrShriekGain.gain.value = 0.0;
+    this.hurrShriekSrc.connect(this.hurrShriekBP); this.hurrShriekBP.connect(this.hurrShriekGain); this.hurrShriekGain.connect(this.ambientBus);
+    this.hurrShriekSrc.start();
+
+    // v32.2 CONTINUOUS TORNADO FREIGHT-TRAIN VORTEX BUS (Zero helicopter chopping!)
+    this.torRoarSrc = this.ctx.createBufferSource();
+    this.torRoarSrc.buffer = this.noiseBuf; this.torRoarSrc.loop = true;
+    this.torRoarLP = this.ctx.createBiquadFilter();
+    this.torRoarLP.type = "lowpass"; this.torRoarLP.frequency.value = 190; this.torRoarLP.Q.value = 1.1;
+    this.torRoarGain = this.ctx.createGain(); this.torRoarGain.gain.value = 0.0;
+    this.torRoarSrc.connect(this.torRoarLP); this.torRoarLP.connect(this.torRoarGain); this.torRoarGain.connect(this.ambientBus);
+    this.torRoarSrc.start();
+
+    this.torHowlSrc = this.ctx.createBufferSource();
+    this.torHowlSrc.buffer = this.noiseBuf; this.torHowlSrc.loop = true;
+    this.torHowlBP = this.ctx.createBiquadFilter();
+    this.torHowlBP.type = "bandpass"; this.torHowlBP.frequency.value = 540; this.torHowlBP.Q.value = 3.8;
+    this.torHowlGain = this.ctx.createGain(); this.torHowlGain.gain.value = 0.0;
+    this.torHowlSrc.connect(this.torHowlBP); this.torHowlBP.connect(this.torHowlGain); this.torHowlGain.connect(this.ambientBus);
+    this.torHowlSrc.start();
+
     // ABYSSAL SEA DREAD DRONE (38-54 Hz beating thalassophobia sub-oscillators)
     this.dreadOsc1 = this.ctx.createOscillator();
     this.dreadOsc1.type = "sine"; this.dreadOsc1.frequency.value = 41.0;

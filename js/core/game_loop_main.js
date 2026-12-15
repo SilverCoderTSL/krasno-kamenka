@@ -1340,6 +1340,7 @@ Object.assign(KK.Game.prototype, {
     }
     if (this.oceanCryptids) this.oceanCryptids.update(dt, this.vehicle, this.boats, this.particles, this.audio, this.ui, this.network, this.hazards);
     if (this.plakuchiy) this.plakuchiy.update(dt, focusGx, focusGz, this);
+    if (this.world && this.world.updatePepelBastions) this.world.updatePepelBastions(dt, focusGx, focusGz, this);
     if (_rec) _rec.markStage("weather_cryptids", performance.now() - _tWth0);
     const _tMch0 = _rec ? performance.now() : 0;
     if (this.savannaMechas) {
@@ -2753,7 +2754,7 @@ Object.assign(KK.Game.prototype, {
             const nTrc = this.tracers ? this.tracers.length : 0;
 
             el.textContent =
-              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.1.4"} DEEP PROFILER [F3: Hide] ━━\n` +
+              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.2.0"} DEEP PROFILER [F3: Hide] ━━\n` +
               `FPS: ${fps} (5% Low: ${low1}) | Frame: ${ms}ms | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
               `GPU: ${gpuName}\n` +
               `Res: ${this.canvas.width}×${this.canvas.height} (DPR ${this.renderer.getPixelRatio().toFixed(2)}) | Shaders: ${shdProg}\n` +

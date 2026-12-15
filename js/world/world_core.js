@@ -524,11 +524,11 @@ KK.World = class World {
         }
       } else if (isl.biome === "radioactive") {
         if (isl.id === 5) {
-          // v32.1 Ostrov Pepel-140: Sunken Chernograd-0 valley ringed by towering scorched basalt mountains!
+          // v32.2 Ostrov Pepel-140: Sunken Chernograd-0 valley ringed by dramatic alpine basalt mountains centered at d=2550m (tunnels bore cleanly through!)
           const dCity = Math.hypot(gx - isl.cx, gz - isl.cz);
-          const ringEnv = Math.exp(-Math.pow((dCity - 2850) / 1150, 2)); // Dramatic alpine mountain ring right where tunnels bore through!
-          const outerMtn = Math.max(0, (dCity - 4200) / 8500) * Math.pow(ridge, 1.5) * 145 * mask;
-          landH += 14 * mask + ringEnv * (115 + Math.pow(ridge, 1.35) * 95) * mask + outerMtn + Math.pow(ridge, 2.0) * 32 * mask;
+          const ringEnv = Math.exp(-Math.pow((dCity - 2550) / 680, 2));
+          const outerMtn = Math.max(0, (dCity - 4400) / 9000) * Math.pow(ridge, 1.5) * 120 * mask;
+          landH += 14 * mask + ringEnv * (110 + Math.pow(ridge, 1.35) * 85) * mask + outerMtn + Math.pow(ridge, 2.0) * 26 * mask;
         } else {
           // Bastion-140 AI Fortress outer radioactive terrain
           landH += Math.pow(ridge, 1.8) * (isl.peakH || 58) * mask + 14 * mask;

@@ -1292,26 +1292,35 @@ Object.assign(KK.AudioEngine.prototype, {
     this.windFilter.frequency.setTargetAtTime(windFreq, t, 0.15);
     this.windGain.gain.setTargetAtTime(Math.min(0.16, windBase * effGust), t, 0.18);
 
-    // Layer 1: Hurricane Roar (howling cyclonic wind + sub-bass eyewall pressure rumble; eerie hush inside Eye!)
+    // Layer 1: Apocalyptic Hurricane Roar (freight-train eyewall pressure + howling gale + eerie whistling shriek; dead hush inside Eye!)
     if (this.hurrWindGain && this.hurrSubGain) {
       if (inEye) {
-        this.hurrWindBP.frequency.setTargetAtTime(195, t, 0.25);
-        this.hurrWindBP.Q.setTargetAtTime(1.4, t, 0.25);
-        this.hurrWindGain.gain.setTargetAtTime(0.018, t, 0.28);
-        this.hurrSubLP.frequency.setTargetAtTime(75, t, 0.25);
-        this.hurrSubGain.gain.setTargetAtTime(0.032, t, 0.28);
+        this.hurrWindBP.frequency.setTargetAtTime(175, t, 0.25);
+        this.hurrWindBP.Q.setTargetAtTime(1.5, t, 0.25);
+        this.hurrWindGain.gain.setTargetAtTime(0.015, t, 0.28);
+        this.hurrSubLP.frequency.setTargetAtTime(68, t, 0.25);
+        this.hurrSubGain.gain.setTargetAtTime(0.045, t, 0.28);
+        if (this.hurrShriekGain) this.hurrShriekGain.gain.setTargetAtTime(0.008, t, 0.28);
         if (this.rainGain) this.rainGain.gain.setTargetAtTime(0.012, t, 0.30);
       } else if (hurrInt > 0.01 || weather === "hurricane") {
-        const hLvl = Math.max(hurrInt, weather === "hurricane" ? 0.55 : 0);
-        const howlFreq = 250 + hLvl * 430 + Math.sin(this.windPhase * 2.15) * (88 * hLvl) + Math.sin(this.windPhase * 5.2) * (34 * hLvl);
-        this.hurrWindBP.frequency.setTargetAtTime(underwater ? 155 : howlFreq, t, 0.14);
-        this.hurrWindBP.Q.setTargetAtTime(1.8 + hLvl * 2.1, t, 0.18);
-        this.hurrWindGain.gain.setTargetAtTime((underwater ? 0.04 : 0.23) * hLvl * (0.78 + 0.22 * gust), t, 0.18);
-        this.hurrSubLP.frequency.setTargetAtTime(82 + hLvl * 92, t, 0.18);
-        this.hurrSubGain.gain.setTargetAtTime((underwater ? 0.09 : 0.22) * hLvl, t, 0.20);
+        const hLvl = Math.max(hurrInt, weather === "hurricane" ? 0.65 : 0);
+        const swell = 0.72 + 0.28 * Math.sin(this.windPhase * 1.15) + 0.14 * Math.sin(this.windPhase * 3.7);
+        const howlFreq = 220 + hLvl * 490 + Math.sin(this.windPhase * 1.9) * (120 * hLvl) + Math.sin(this.windPhase * 4.8) * (48 * hLvl);
+        this.hurrWindBP.frequency.setTargetAtTime(underwater ? 145 : howlFreq, t, 0.12);
+        this.hurrWindBP.Q.setTargetAtTime(1.6 + hLvl * 2.4, t, 0.16);
+        this.hurrWindGain.gain.setTargetAtTime((underwater ? 0.05 : 0.38) * hLvl * Math.max(0.55, swell), t, 0.15);
+        this.hurrSubLP.frequency.setTargetAtTime(75 + hLvl * 115 + Math.sin(this.windPhase * 0.85) * 24, t, 0.16);
+        this.hurrSubGain.gain.setTargetAtTime((underwater ? 0.11 : 0.42) * hLvl * Math.max(0.65, swell), t, 0.16);
+        if (this.hurrShriekGain && this.hurrShriekBP) {
+          const shriekF = 640 + hLvl * 580 + Math.sin(this.windPhase * 2.65) * 185 + Math.cos(this.windPhase * 5.9) * 75;
+          this.hurrShriekBP.frequency.setTargetAtTime(underwater ? 240 : shriekF, t, 0.11);
+          this.hurrShriekBP.Q.setTargetAtTime(5.5 + hLvl * 4.5, t, 0.15);
+          this.hurrShriekGain.gain.setTargetAtTime((underwater ? 0.01 : 0.14) * hLvl * Math.max(0.25, swell), t, 0.14);
+        }
       } else {
         this.hurrWindGain.gain.setTargetAtTime(0.0, t, 0.25);
         this.hurrSubGain.gain.setTargetAtTime(0.0, t, 0.25);
+        if (this.hurrShriekGain) this.hurrShriekGain.gain.setTargetAtTime(0.0, t, 0.25);
       }
     }
 
@@ -3217,33 +3226,57 @@ Object.assign(KK.AudioEngine.prototype, {
 
 
 Object.assign(KK.AudioEngine.prototype, {
-  playTornadoRoar(intensity = 0.6) {
-    if (!this.started || this.muted || !this.noiseBuf) return;
+  updateTornadoAudio(intensity = 0, dt = 0.016) {
+    if (!this.started || this.muted || !this.torRoarGain || !this.torHowlGain) return;
     const t = this.ctx.currentTime;
-    const v = Math.min(0.65, Math.max(0.08, intensity * 0.58));
-    const dst = this.master;
-    const src = this.ctx.createBufferSource();
-    src.buffer = this.noiseBuf;
-    const lp = this.ctx.createBiquadFilter();
-    lp.type = "lowpass";
-    lp.frequency.setValueAtTime(160 + intensity * 340, t);
-    lp.Q.value = 3.2;
+    const lvl = Math.max(0, Math.min(1, intensity || 0));
+    this._torPhase = (this._torPhase || 0) + (dt || 0.016) * (1.2 + lvl * 2.4);
+    this._torLastSeen = performance.now();
+    if (lvl <= 0.005) {
+      this.torRoarGain.gain.setTargetAtTime(0.0, t, 0.25);
+      this.torHowlGain.gain.setTargetAtTime(0.0, t, 0.25);
+      return;
+    }
+    // Continuous freight-train broadband vortex roar + shifting resonant wind shear (ZERO helicopter chop!)
+    const surge = 0.80 + 0.20 * Math.sin(this._torPhase * 0.9) + 0.10 * Math.cos(this._torPhase * 2.3);
+    this.torRoarLP.frequency.setTargetAtTime(120 + lvl * 260 + Math.sin(this._torPhase * 1.4) * 35, t, 0.14);
+    this.torRoarGain.gain.setTargetAtTime(Math.min(0.68, lvl * 0.56 * surge), t, 0.14);
+    this.torHowlBP.frequency.setTargetAtTime(340 + lvl * 520 + Math.sin(this._torPhase * 2.1) * 140, t, 0.12);
+    this.torHowlBP.Q.setTargetAtTime(2.6 + lvl * 3.4, t, 0.15);
+    this.torHowlGain.gain.setTargetAtTime(Math.min(0.32, lvl * 0.26 * surge), t, 0.14);
+    // Occasional snapping debris/timber crack when very close to funnel
+    this._torCrackCd = (this._torCrackCd || 0) - (dt || 0.016);
+    if (lvl > 0.42 && this._torCrackCd <= 0 && this.noiseBuf) {
+      this._torCrackCd = 0.35 + Math.random() * 0.85;
+      const cSrc = this.ctx.createBufferSource();
+      cSrc.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass"; bp.frequency.value = 1100 + Math.random() * 1400; bp.Q.value = 2.2;
+      const cg = this.ctx.createGain();
+      cg.gain.setValueAtTime(0.001, t);
+      cg.gain.linearRampToValueAtTime(lvl * 0.22, t + 0.008);
+      cg.gain.exponentialRampToValueAtTime(0.001, t + 0.08 + Math.random() * 0.07);
+      cSrc.connect(bp); bp.connect(cg); cg.connect(this.ambientBus);
+      cSrc.start(t, Math.random() * 1.5, 0.18);
+    }
+  },
+
+  playTornadoRoar(intensity = 0.6) {
+    this.updateTornadoAudio(intensity, 0.05);
+  },
+
+  playGeigerClick(intensity = 0.5) {
+    if (!this.started || this.muted || !this.ctx) return;
+    const t = this.ctx.currentTime;
+    const vol = Math.min(0.24, 0.04 + intensity * 0.16);
+    const osc = this.ctx.createOscillator();
+    osc.type = "square";
+    osc.frequency.setValueAtTime(2400 + Math.random() * 1800, t);
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.001, t);
-    g.gain.linearRampToValueAtTime(v, t + 0.18);
-    g.gain.exponentialRampToValueAtTime(0.001, t + 0.85);
-    src.connect(lp); lp.connect(g); g.connect(dst);
-    src.start(t, Math.random() * 1.5, 0.88);
-    const sub = this.ctx.createOscillator();
-    sub.type = "sawtooth";
-    sub.frequency.setValueAtTime(42 + intensity * 24, t);
-    const subLp = this.ctx.createBiquadFilter();
-    subLp.type = "lowpass"; subLp.frequency.value = 110;
-    const sg = this.ctx.createGain();
-    sg.gain.setValueAtTime(v * 0.36, t);
-    sg.gain.exponentialRampToValueAtTime(0.001, t + 0.82);
-    sub.connect(subLp); subLp.connect(sg); sg.connect(dst);
-    sub.start(t); sub.stop(t + 0.85);
+    g.gain.setValueAtTime(vol, t);
+    g.gain.exponentialRampToValueAtTime(0.0008, t + 0.0065);
+    osc.connect(g); g.connect(this.master);
+    osc.start(t); osc.stop(t + 0.0075);
   },
 
   playAirRaidSiren() {

@@ -511,13 +511,20 @@ KK.buildPlakuchiyMesh = function() {
   const legL = buildLeg(-1);
   const legR = buildLeg(1);
 
+  // Glowing throat core for Banshee Sonic Shriek & Corium Ash-Barrage telegraphs
+  const matMawGlow = new THREE.MeshBasicMaterial({ color: 0x84ff3b, transparent: true, opacity: 0.0 });
+  const mawGlow = new THREE.Mesh(new THREE.SphereGeometry(0.055, 8, 6), matMawGlow);
+  mawGlow.position.set(0, 0.045, 0.092);
+  headGroup.add(mawGlow);
+
   // Authentic 2.75m towering scale (matches prototype!)
   root.scale.setScalar(1.22);
 
   return {
     root, pelvis: pelvisGroup, spinePivot: spineGroup, chestGroup,
     headPivot: headGroup, jawPivot: lowerJawGroup, mouthGullet,
-    leftTendonMesh, rightTendonMesh, heartOrgan,
-    armL, armR, legL, legR, countdownFingers, matGleamingBone
+    upperLipGroup, leftEyeGroup, rightEyeGroup, leftPupil, rightPupil,
+    leftTendonMesh, rightTendonMesh, heartOrgan, mawGlow, matMawGlow,
+    armL, armR, legL, legR, countdownFingers, matGleamingBone, matFaceSkin
   };
 };

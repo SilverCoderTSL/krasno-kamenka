@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v32.1.4";
-KK.VERSION_FULL = "v32.1.4 ONLINE";
+KK.VERSION = "v32.2.0";
+KK.VERSION_FULL = "v32.2.0 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -91,9 +91,9 @@ KK.PEPEL_AIRPORT = {
   rwyEastX:  440    // Cratered east runway with snapped airliner wreck
 };
 KK.PEPEL_TUNNELS = [
-  { id: "pepel_tun_west",  name: "West Quarantine Mountain Tunnel", cx: 65750, cz: -68000, len: 560, halfW: 11.5, h: 10.5, axis: "x" },
-  { id: "pepel_tun_east",  name: "East CZD Airfield Tunnel",        cx: 70700, cz: -68100, len: 680, halfW: 11.5, h: 10.5, axis: "x" },
-  { id: "pepel_tun_north", name: "North Reactor Pass Tunnel",       cx: 68000, cz: -70350, len: 520, halfW: 11.5, h: 10.5, axis: "z" }
+  { id: "pepel_tun_west",  name: "West Quarantine Mountain Tunnel", cx: 65450, cz: -68000, len: 1050, halfW: 11.5, h: 10.5, axis: "x" },
+  { id: "pepel_tun_east",  name: "East CZD Airfield Tunnel",        cx: 70550, cz: -68100, len: 1050, halfW: 11.5, h: 10.5, axis: "x" },
+  { id: "pepel_tun_north", name: "North Reactor Pass Tunnel",       cx: 68000, cz: -70550, len: 920,  halfW: 11.5, h: 10.5, axis: "z" }
 ];
 KK.PEPEL_REACTOR = {
   cx: 68000, cz: -71450,
@@ -272,7 +272,7 @@ KK.ROAD_LINKS = [
   [3, 4], [3, 8], [4, 6], [4, 7],
   [5, 6], [6, 7],
   [0, 9], [2, 9], [5, 9],
-  // v32.1.4 Ostrov Pepel-140 Tunnel Highway Network (Chernograd-0 <-> CZD Airfield & Unit-4 Nuclear Complex!)
+  // v32.2.0 Ostrov Pepel-140 Tunnel Highway Network (Chernograd-0 <-> CZD Airfield & Unit-4 Nuclear Complex!)
   [14, 38], [14, 39],
   // v18.3 Ostrov Tropika: 7-Village Mountain Switchback Ring + Volcano Highland Climb!
   [10, 22], [22, 15], [15, 25], [25, 16], [16, 24], [24, 23], [23, 10], [15, 23], [15, 24],
