@@ -361,13 +361,16 @@ Object.assign(KK.World.prototype, {
 
     this._updateWorldCullGroups(playerGx, playerGz, force, airborne);
     this.updateAviationMacroTerrain(playerGx, playerGz, airborne);
-    if (this._lastClutterAirborne !== !!airborne) {
+    if (force || pcx !== this._lastClutterCx || pcz !== this._lastClutterCz || this._lastClutterAirborne !== !!airborne) {
       this._lastClutterAirborne = !!airborne;
+      this._lastClutterCx = pcx;
+      this._lastClutterCz = pcz;
       for (const ch of this.chunks.values()) {
         if (!ch || !ch.group) continue;
+        const nearPlayer = !airborne && Math.abs(ch.cx - pcx) <= 1 && Math.abs(ch.cz - pcz) <= 1;
         const chld = ch.group.children;
         for (let ci = 0; ci < chld.length; ci++) {
-          if (chld[ci].userData && chld[ci].userData._isClutter) chld[ci].visible = !airborne;
+          if (chld[ci].userData && chld[ci].userData._isClutter) chld[ci].visible = nearPlayer;
         }
       }
     }
@@ -1634,6 +1637,7 @@ Object.assign(KK.World.prototype, {
       rInst.instanceMatrix.needsUpdate = true;
       rInst.frustumCulled = false;
       rInst.userData._isClutter = true;
+      if (this._lastClutterAirborne || (this._lastClutterCx !== undefined && (Math.abs(cx - this._lastClutterCx) > 1 || Math.abs(cz - this._lastClutterCz) > 1))) rInst.visible = false;
       group.add(rInst);
     }
 
@@ -1762,7 +1766,7 @@ Object.assign(KK.World.prototype, {
       im.frustumCulled = false;
       if (bKey.startsWith("fl_")) {
         im.userData._isClutter = true;
-        if (this._lastClutterAirborne) im.visible = false;
+        if (this._lastClutterAirborne || (this._lastClutterCx !== undefined && (Math.abs(cx - this._lastClutterCx) > 1 || Math.abs(cz - this._lastClutterCz) > 1))) im.visible = false;
       }
       im.matrixAutoUpdate = false;
       im.updateMatrix();
