@@ -123,22 +123,95 @@ KK.StartMenu = class StartMenu {
   }
 
   _seedSceneData() {
-    // 2D backdrop uses a clean radial gradient fallback when WebGL is unavailable
+    this._menuBgm = null;
+    this._menuBgmVol = 0;
+    this._menuBgmTargetVol = 0;
+    try {
+      this._menuMusicMuted = localStorage.getItem("kk_menu_music_muted") === "1";
+    } catch (_) {
+      this._menuMusicMuted = false;
+    }
   }
 
   // =========================================================================
-  // ARCADE MENU AUDIO (WebAudio UI ticks, engine drop blip & launch rev-up)
+  // MENU-ONLY MUSIC ("Second Chance" by White Bat Audio) & ARCADE AUDIO
   // =========================================================================
+  _ensureMenuMusic() {
+    if (this._menuBgm) return this._menuBgm;
+    try {
+      const a = new Audio("js/audio/music/Second%20Chance.mp3");
+      a.loop = true;
+      a.preload = "auto";
+      a.volume = 0;
+      this._menuBgm = a;
+    } catch (_) {
+      this._menuBgm = null;
+    }
+    return this._menuBgm;
+  }
+
+  _updateMusicBtnUi() {
+    const btn = document.getElementById("sm-music-btn");
+    if (!btn) return;
+    btn.textContent = this._menuMusicMuted ? "♪ OFF" : "♪ MUSIC";
+    btn.classList.toggle("muted", !!this._menuMusicMuted);
+  }
+
+  _startMenuMusic() {
+    this._updateMusicBtnUi();
+    if (!this.isOpen || this._isDeploying || this._menuMusicMuted) return;
+    const au = this.game && this.game.audio;
+    if (au && au.muted) return;
+    const bgm = this._ensureMenuMusic();
+    if (!bgm) return;
+    this._menuBgmTargetVol = 0.42;
+    if (bgm.paused) {
+      try {
+        const p = bgm.play();
+        if (p && typeof p.catch === "function") p.catch(() => {});
+      } catch (_) {}
+    }
+  }
+
+  stopMenuMusic(immediate = false) {
+    this._menuBgmTargetVol = 0;
+    if (immediate && this._menuBgm) {
+      try {
+        this._menuBgm.volume = 0;
+        this._menuBgm.pause();
+      } catch (_) {}
+      this._menuBgmVol = 0;
+    }
+  }
+
+  toggleMenuMusic() {
+    this._menuMusicMuted = !this._menuMusicMuted;
+    try { localStorage.setItem("kk_menu_music_muted", this._menuMusicMuted ? "1" : "0"); } catch (_) {}
+    this._updateMusicBtnUi();
+    if (this._menuMusicMuted) {
+      this.stopMenuMusic(true);
+    } else {
+      this._unlockMenuAudio();
+      this._startMenuMusic();
+    }
+  }
+
   _unlockMenuAudio() {
     if (this._menuAudioUnlocked) {
       if (this.game && this.game.audio && this.game.audio.ctx && this.game.audio.ctx.state === "suspended") {
         try { this.game.audio.ctx.resume(); } catch (_) {}
+      }
+      if (this.isOpen && !this._isDeploying && !this._menuMusicMuted && this._menuBgm && this._menuBgm.paused) {
+        this._startMenuMusic();
       }
       return;
     }
     this._menuAudioUnlocked = true;
     if (this.game && this.game.audio && this.game.audio.init) {
       try { this.game.audio.init(); } catch (_) {}
+    }
+    if (this.isOpen && !this._isDeploying) {
+      this._startMenuMusic();
     }
   }
 
@@ -1518,6 +1591,7 @@ KK.StartMenu = class StartMenu {
     this._refreshStageAvatar();
     this.setStageCamera(this.activeTab === "character" ? "driver" : "hero");
     this.renderTab();
+    this._startMenuMusic();
     this._lastTickMs = performance.now();
     if (!this._raf) this._tick(performance.now());
   }
@@ -1564,6 +1638,7 @@ KK.StartMenu = class StartMenu {
 
   _finalizeDeploySwap(destName, destX, destZ) {
     const g = this.game;
+    this.stopMenuMusic(true);
     if (this.selectedVehicleId && g.ownedVehicles[this.selectedVehicleId] && g.activeVehicleId !== this.selectedVehicleId) {
       g.switchVehicle(this.selectedVehicleId, true);
     }
@@ -1598,6 +1673,7 @@ KK.StartMenu = class StartMenu {
   closeAndDeploy() {
     if (this._isDeploying) return;
     this._isDeploying = true;
+    this.stopMenuMusic(false);
 
     const selPort = this.selectedPortId ? (KK.PORTS || []).find((p) => p.id === this.selectedPortId) : null;
     const tw = KK.TOWNS[this.selectedTownId] || KK.TOWNS[0];
@@ -1615,7 +1691,7 @@ KK.StartMenu = class StartMenu {
     this._turntableSpinBoost = 2.6;
     this._camPunch = 1.35;
     this._triggerDriverReaction(vDef, true);
-    this._playLaunchRevSfx(this.selectedVehicleId);
+    this._playLaunchRevSfx();
 
     const irisEl = document.getElementById("kk-iris-wipe");
     const irisHole = document.getElementById("kk-iris-hole");
@@ -2568,6 +2644,25 @@ KK.StartMenu = class StartMenu {
       captionEl.textContent = this._isDeploying
         ? "IGNITION LOCKED // DEPLOYING TO OBLAST..."
         : `GARAGE BAY 04 // ${moodLbl} — ENGINE IDLING`;
+    }
+
+    // Smooth menu-only music fade-in / fade-out & Master Audio mute sync
+    if (this._menuBgm) {
+      const auRef = this.game && this.game.audio;
+      const masterVol = auRef ? (auRef.muted ? 0 : (auRef.volume || 0.6)) : 0.6;
+      const desiredVol = (this.isOpen && !this._menuMusicMuted && !this._isDeploying)
+        ? (this._menuBgmTargetVol * masterVol)
+        : 0;
+      const rate = desiredVol < this._menuBgmVol ? 5.5 : 2.2;
+      this._menuBgmVol += (desiredVol - this._menuBgmVol) * Math.min(1, dt * rate);
+      if (this._menuBgmVol < 0.002 && desiredVol === 0) {
+        this._menuBgmVol = 0;
+        if (!this._menuBgm.paused) {
+          try { this._menuBgm.pause(); } catch (_) {}
+        }
+      } else {
+        try { this._menuBgm.volume = Math.max(0, Math.min(1, this._menuBgmVol)); } catch (_) {}
+      }
     }
 
     if (this._stageReady && this._stageRenderer && this._stageScene && this._stageCamera) {

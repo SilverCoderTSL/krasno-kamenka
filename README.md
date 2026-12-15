@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.3 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.2.7 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -31,11 +31,11 @@ npx serve .
 
 ---
 
-## What's New in v32.3 ONLINE — Arcade Garage Showroom Overhaul (`js/start_menu.js`, `css/menu.css`, `index.html`)
+## What's New in v32.2.7 ONLINE — Arcade Garage Showroom Overhaul (`js/start_menu.js`, `css/menu.css`, `index.html`)
 - **Detailed 3D Garage Bay & Overhead Lights:** Rebuilt the start menu backdrop into an enclosed industrial mechanic garage with concrete epoxy flooring, hazard-striped turntable bay, roll-up shutter door, illuminated `KRASNO GARAGE // BAY 04` sign, roof trusses, 3 overhead light banks with volumetric light cones, rolling red tool chest, tire stacks, oil drums, and a telemetry workbench.
-- **Suspension Drop-In Bounce & Idle Engine Rumble:** Vehicles spin smoothly on the turntable, drop in with damped spring suspension bounce and camera punch when selected, idle with class-tuned engine vibration and exhaust wisps, and rev higher with torque rock, exhaust bursts, and rising engine audio when launching into the world.
-- **Class-Colored Stage Mood & Bold Arcade UI:** Overhauled the entire start menu interface into a high-energy arcade garage aesthetic with skewed tabs, class-colored vehicle cards + HP tags, dynamic garage neon/lighting + UI accent themes (`Street`, `4×4 Overland`, `Heavy`, `Military`, `Classified`), animated segmented performance bars (`Power`, `Torque`, `Speed`, `Armor/Mass`), reactive 3D driver emotes, and arcade WebAudio select/launch SFX.
-- **Arcade Iris Wipe Launch Transition:** Pressing **LAUNCH INTO OBLAST** revs the vehicle up while a glowing circular iris wipe shrinks to black, loads you into the world, and smoothly opens back up into live gameplay.
+- **Native Wheel Suspension Bounce, Engine Audio & Menu Music:** Vehicles spin centered on the turntable, drop in with native per-wheel suspension & strut compression, idle with the game's real bespoke engine synthesizer + `"Second Chance"` by White Bat Audio looping exclusively in the menu (with smooth fade-out on deploy), and rev to redline with backfire flames when launching.
+- **Class-Colored Stage Mood & Real Physics Telemetry:** Overhauled the start menu into a bold arcade garage UI with class-colored neon lighting, canonical 34-vehicle sorting, live physics-calculated Top Speed (`km/h`), `0–100 km/h`, Turning Radius & Agility, Power, Torque, and Mass/Armor bars, plus reactive 3D driver emotes.
+- **Arcade Iris Wipe Launch Transition:** Pressing **LAUNCH INTO OBLAST** revs the vehicle while a glowing circular iris wipe shrinks to black, loads you into the world, and smoothly grows back open into live gameplay.
 
 ---
 
