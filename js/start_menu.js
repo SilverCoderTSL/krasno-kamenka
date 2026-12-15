@@ -228,72 +228,30 @@ KK.StartMenu = class StartMenu {
     } catch (_) {}
   }
 
-  _playLaunchRevSfx(vid) {
+  _playLaunchRevSfx() {
     this._unlockMenuAudio();
     const au = this.game && this.game.audio;
     if (!au || au.muted || !au.ctx) return;
     try {
       const ctx = au.ctx;
       if (ctx.state === "suspended") ctx.resume();
-      const v = KK.VEHICLES && KK.VEHICLES[vid];
-      const eng = v && KK.ENGINES ? KK.ENGINES[v.stockEngineId] : null;
-      const cls = this._classifyStartVehicle(v);
       const t = ctx.currentTime;
       const masterOut = au.master || ctx.destination;
-      const vGain = (au.volume || 0.6) * 0.30;
+      const vGain = (au.volume || 0.6) * 0.28;
 
-      // Big rising arcade engine rev-up!
-      const isDiesel = eng && eng.fuelType === "diesel";
-      const startHz = cls === "street" ? 115 : (cls === "heavy" || cls === "military" || isDiesel ? 58 : 82);
-      const peakHz = startHz * (cls === "street" ? 3.4 : 2.65);
-
-      const osc1 = ctx.createOscillator();
-      const osc2 = ctx.createOscillator();
-      const filt = ctx.createBiquadFilter();
-      const g = ctx.createGain();
-      osc1.type = "sawtooth";
-      osc2.type = "square";
-      osc1.frequency.setValueAtTime(startHz, t);
-      osc1.frequency.exponentialRampToValueAtTime(peakHz, t + 0.56);
-      osc1.frequency.exponentialRampToValueAtTime(peakHz * 0.72, t + 0.74);
-
-      osc2.frequency.setValueAtTime(startHz * 0.5, t);
-      osc2.frequency.exponentialRampToValueAtTime(peakHz * 0.5, t + 0.56);
-      osc2.frequency.exponentialRampToValueAtTime(peakHz * 0.36, t + 0.74);
-
-      filt.type = "lowpass";
-      filt.frequency.setValueAtTime(520, t);
-      filt.frequency.exponentialRampToValueAtTime(2400, t + 0.54);
-      filt.frequency.exponentialRampToValueAtTime(600, t + 0.75);
-      filt.Q.value = 2.8;
-
-      g.gain.setValueAtTime(0.001, t);
-      g.gain.linearRampToValueAtTime(vGain, t + 0.14);
-      g.gain.setValueAtTime(vGain * 1.1, t + 0.52);
-      g.gain.exponentialRampToValueAtTime(0.0008, t + 0.76);
-
-      osc1.connect(filt);
-      osc2.connect(filt);
-      filt.connect(g);
-      g.connect(masterOut);
-      osc1.start(t);
-      osc2.start(t);
-      osc1.stop(t + 0.78);
-      osc2.stop(t + 0.78);
-
-      // Arcade "START!" chord chime
-      const chord = [523.25, 659.25, 783.99];
+      // Crisp arcade "START!" chord chime (real bespoke engine synth roars alongside via _tick!)
+      const chord = [523.25, 659.25, 783.99, 1046.5];
       chord.forEach((hz, i) => {
         const cOsc = ctx.createOscillator();
         const cG = ctx.createGain();
         cOsc.type = "triangle";
-        cOsc.frequency.setValueAtTime(hz, t + i * 0.045);
-        cG.gain.setValueAtTime(vGain * 0.32, t + i * 0.045);
-        cG.gain.exponentialRampToValueAtTime(0.0008, t + i * 0.045 + 0.28);
+        cOsc.frequency.setValueAtTime(hz, t + i * 0.042);
+        cG.gain.setValueAtTime(vGain * 0.34, t + i * 0.042);
+        cG.gain.exponentialRampToValueAtTime(0.0008, t + i * 0.042 + 0.30);
         cOsc.connect(cG);
         cG.connect(masterOut);
-        cOsc.start(t + i * 0.045);
-        cOsc.stop(t + i * 0.045 + 0.30);
+        cOsc.start(t + i * 0.042);
+        cOsc.stop(t + i * 0.042 + 0.32);
       });
     } catch (_) {}
   }
@@ -1670,51 +1628,70 @@ KK.StartMenu = class StartMenu {
 
     if (this._irisRaf) { cancelAnimationFrame(this._irisRaf); this._irisRaf = null; }
     irisEl.classList.remove("hidden");
-    const maxR = 82;
-    const closeDur = 580;
-    const holdDur = 140;
-    const openDur = 520;
-    const t0 = performance.now();
-    let swapped = false;
+    const maxR = 85;
+    const closeDur = 560;
+    const openDur = 620;
+    const closeT0 = performance.now();
+    let phase = "closing"; // closing -> holding -> opening
+    let holdFrames = 0;
+    let holdStartMs = 0;
+    let openT0 = 0;
 
     const setCircleR = (r) => {
       const clamped = Math.max(0, r);
       irisHole.setAttribute("r", clamped.toFixed(2));
       if (irisRing) {
         irisRing.setAttribute("r", clamped.toFixed(2));
-        irisRing.setAttribute("opacity", clamped > 0.6 && clamped < maxR - 2 ? "0.92" : "0");
+        irisRing.setAttribute("opacity", clamped > 0.6 && clamped < maxR - 2 ? "0.95" : "0");
       }
     };
     setCircleR(maxR);
 
     const stepIris = (now) => {
-      const elapsed = now - t0;
-      if (elapsed < closeDur) {
-        const p = elapsed / closeDur;
-        // Smooth ease-in-out shrink to black
-        const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
-        setCircleR(maxR * (1 - eased));
-        this._irisRaf = requestAnimationFrame(stepIris);
-        return;
-      }
-      if (!swapped) {
-        swapped = true;
+      if (phase === "closing") {
+        const elapsed = now - closeT0;
+        if (elapsed < closeDur) {
+          const p = elapsed / closeDur;
+          // Smooth ease-in-out shrink to black
+          const eased = p < 0.5 ? 2 * p * p : 1 - Math.pow(-2 * p + 2, 2) / 2;
+          setCircleR(maxR * (1 - eased));
+          this._irisRaf = requestAnimationFrame(stepIris);
+          return;
+        }
+        // Screen is now solid black — swap into the live 3D world!
         setCircleR(0);
         this._finalizeDeploySwap(destName, destX, destZ);
-      }
-      if (elapsed < closeDur + holdDur) {
+        phase = "holding";
+        holdFrames = 0;
+        holdStartMs = performance.now();
         this._irisRaf = requestAnimationFrame(stepIris);
         return;
       }
-      const openElapsed = elapsed - (closeDur + holdDur);
+
+      if (phase === "holding") {
+        // Wait at least 3 rendered frames & 120ms AFTER chunk build so the live world is drawn cleanly behind black
+        holdFrames++;
+        if (holdFrames < 3 || (now - holdStartMs) < 120) {
+          setCircleR(0);
+          this._irisRaf = requestAnimationFrame(stepIris);
+          return;
+        }
+        phase = "opening";
+        openT0 = now;
+        this._irisRaf = requestAnimationFrame(stepIris);
+        return;
+      }
+
+      // phase === "opening": smoothly grow circle from 0 -> maxR to reveal the live 3D world!
+      const openElapsed = now - openT0;
       if (openElapsed < openDur) {
-        const p = openElapsed / openDur;
-        // Snappy ease-out open into live world
+        const p = Math.min(1, openElapsed / openDur);
         const eased = 1 - Math.pow(1 - p, 3);
         setCircleR(maxR * eased);
         this._irisRaf = requestAnimationFrame(stepIris);
         return;
       }
+
       setCircleR(maxR);
       irisEl.classList.add("hidden");
       this._irisRaf = null;
@@ -1732,9 +1709,10 @@ KK.StartMenu = class StartMenu {
       el.classList.toggle("selected", el.dataset.vid === vid);
     });
     const vDef = KK.VEHICLES && KK.VEHICLES[vid];
+    this._selectRevPulse = 0.52;
     this._refreshStageVehicle(true);
     this._triggerDriverReaction(vDef, false);
-    this._playVehicleSelectSfx(vid);
+    this._playMenuClick(680, 0.055, 0.14);
   }
 
   selectStartTown(tid) {
@@ -2611,13 +2589,18 @@ KK.StartMenu = class StartMenu {
         this._dropVel -= 15.5 * dt;
         this._dropY += this._dropVel * dt;
         if (this._dropY <= 0) {
-          // Touchdown! Transfer impact momentum into real suspension springs!
+          // Touchdown! Transfer impact momentum into real suspension springs + native thump SFX!
           this._dropY = 0;
           this._suspHeaveVel = Math.max(-2.6, this._dropVel * 0.85);
           this._pitchVel = 0.48;
           this._rollVel = -0.36;
           this._dropVel = 0;
           this._dropImpacted = true;
+          const au = this.game && this.game.audio;
+          if (au && au.started && !au.muted && typeof au.playSuspensionThump === "function") {
+            const isHeavy = !!(this._stageSpec && (this._stageSpec.massKg > 3200 || this._stageSpec.isTracked));
+            try { au.playSuspensionThump(0.72, isHeavy); } catch (_) {}
+          }
         }
       } else {
         // Chassis oscillating on real vehicle spring/damper rates while tires stay planted
@@ -2638,13 +2621,17 @@ KK.StartMenu = class StartMenu {
       this._rollVel += (-kAng * this._rollBounce - cAng * this._rollVel) * dt;
       this._rollBounce += this._rollVel * dt;
 
-      // 3. Idle Engine Rumble + Launch Rev-Up Shudder, Squat & Backfire
+      // 3. Idle Engine Rumble + Select Blip + Launch Rev-Up Shudder, Squat & Backfire
       this._revLevel += (this._targetRevLevel - this._revLevel) * Math.min(1, dt * 6.5);
-      const rumbleFreq = this._idleRumbleFreq * (1 + this._revLevel * 2.4);
-      const rumbleAmp = this._idleRumbleAmp * (1 + this._revLevel * 3.2);
+      this._selectRevPulse = (this._selectRevPulse || 0) * Math.exp(-4.6 * dt);
+      if (this._selectRevPulse < 0.005) this._selectRevPulse = 0;
+      const effRev = Math.min(1.0, Math.max(this._revLevel, this._selectRevPulse));
+
+      const rumbleFreq = this._idleRumbleFreq * (1 + effRev * 2.4);
+      const rumbleAmp = this._idleRumbleAmp * (1 + effRev * 3.2);
       const vibY = (Math.sin(this.animT * rumbleFreq) + 0.45 * Math.sin(this.animT * rumbleFreq * 2.13)) * rumbleAmp;
-      const vibRoll = Math.sin(this.animT * (rumbleFreq * 0.52)) * (0.0042 + this._revLevel * 0.020) + this._revLevel * 0.036;
-      const revSquatPitch = -this._revLevel * 0.042;
+      const vibRoll = Math.sin(this.animT * (rumbleFreq * 0.52)) * (0.0042 + effRev * 0.020) + effRev * 0.036;
+      const revSquatPitch = -effRev * 0.042;
 
       const totalHeave = this._suspHeave + vibY;
       const totalPitch = this._pitchBounce + revSquatPitch;
@@ -2654,6 +2641,52 @@ KK.StartMenu = class StartMenu {
         this._stageVehicle.position.y = this._dropY + totalHeave;
         this._stageVehicle.rotation.x = totalPitch;
         this._stageVehicle.rotation.z = totalRoll;
+      }
+
+      // Compute real live RPM for both native visuals & native bespoke engine audio!
+      const engDef = this._stageSpec && KK.ENGINES
+        ? KK.ENGINES[(this._stageVState && this._stageVState.engineId) || this._stageSpec.stockEngineId]
+        : null;
+      const idleRpm = (engDef && engDef.idleRpm) || 820;
+      const redlineRpm = (engDef && engDef.redlineRpm) || 6000;
+      const liveRpm = idleRpm + (redlineRpm * 0.90 - idleRpm) * effRev;
+
+      // Drive the game's REAL bespoke 24+ engine synthesizer inside the garage!
+      const au = this.game && this.game.audio;
+      if (au && au.started && !au.muted && typeof au.updateEngine === "function" && engDef) {
+        try {
+          const isTwinTurbo = !!(this._stageVState && this._stageVState.upgrades && this._stageVState.upgrades.twinTurboKit);
+          const isTracked = !!(this._stageSpec && this._stageSpec.isTracked);
+          const maxBoost = engDef.stockTurbo ? (engDef.stockBoostPsi || 12) : (isTwinTurbo ? 18 : 0);
+          const liveBoost = maxBoost * Math.max(0, effRev - 0.12);
+          const liveThrottle = effRev > 0.06 ? Math.min(1.0, 0.25 + effRev * 0.75) : 0.0;
+          au.updateEngine(
+            liveRpm,
+            liveThrottle,
+            liveBoost,
+            engDef,
+            true,
+            false,
+            "clear",
+            isTwinTurbo,
+            isTracked,
+            0,
+            dt,
+            {
+              vehicleId: (this._stageSpec && this._stageSpec.id) || this.selectedVehicleId || "uaz452",
+              inPlane: false,
+              inCockpitCam: false,
+              envEcho: 0.62,
+              distToCar: 3.0,
+              coolantTemp: 84,
+              egtTemp: 340 + effRev * 260,
+              brakeHeat: 0,
+              braking: false,
+              atLimiter: effRev > 0.92,
+              misfire: false
+            }
+          );
+        } catch (_) {}
       }
 
       // Update native per-wheel suspension travel, struts, control arms, headlights & launch backfire!
@@ -2675,10 +2708,6 @@ KK.StartMenu = class StartMenu {
             this._stageWheelOffsets[wi] = Math.max(minSusp, Math.min(maxSusp, eqSuspY - cornerDisp));
           }
         }
-        const engDef = this._stageSpec && KK.ENGINES ? KK.ENGINES[(this._stageVState && this._stageVState.engineId) || this._stageSpec.stockEngineId] : null;
-        const idleRpm = (engDef && engDef.idleRpm) || 820;
-        const redlineRpm = (engDef && engDef.redlineRpm) || 6000;
-        const liveRpm = idleRpm + (redlineRpm * 0.88 - idleRpm) * this._revLevel;
         try {
           this._stageRig.updateVisuals(dt, {
             rideHeight: this._stageRideHeight || 0,
@@ -2687,7 +2716,7 @@ KK.StartMenu = class StartMenu {
             rpm: liveRpm,
             steerAngle: (this._stageSpec && this._stageSpec.isTracked) ? 0 : 0.22,
             headlights: true,
-            backfire: this._revLevel > 0.62 && (Math.sin(this.animT * 38) > 0.2),
+            backfire: effRev > 0.60 && (Math.sin(this.animT * 38) > 0.2),
             dirtLevel: 0,
             snowLevel: 0,
             parts: this._stageVState && this._stageVState.parts,
