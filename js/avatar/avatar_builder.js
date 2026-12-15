@@ -1211,7 +1211,7 @@ KK.AvatarBuilder = {
             armR.rotation.set(-0.78 - bob * 0.36,  0.18, -0.24);
             elbowR.rotation.set(-0.85 + bob * 0.22, 0, 0);
             torsoPiv.rotation.z = -bob * 0.08;
-            headGrp.rotation.z = bob * 0.10;
+            headPiv.rotation.z = bob * 0.10;
           }
         }
 
