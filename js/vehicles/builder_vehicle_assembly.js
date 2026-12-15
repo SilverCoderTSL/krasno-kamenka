@@ -2285,40 +2285,44 @@ Object.assign(KK.VehicleBuilder, {
 
         const dirt = Math.max(0, Math.min(1, state.dirtLevel || 0));
         const snow = Math.max(0, Math.min(1, state.snowLevel || 0));
-        const snowMix = (dirt + snow > 0.001) ? (snow / (dirt + snow)) : 0;
-        matPaint.color.copy(this.baseColor).lerp(mudBrownColor, dirt * 0.46).lerp(snowWhiteColor, snow * 0.65);
-        const baseGlossR = (typeof this._paintBaseRoughness === "number") ? this._paintBaseRoughness : 0.22;
-        matPaint.roughness = Math.min(0.96, baseGlossR + dirt * 0.68 + snow * 0.52);
-        if ("clearcoat" in matPaint && this._paintBaseClearcoat > 0) {
-          matPaint.clearcoat = Math.max(0.01, this._paintBaseClearcoat * Math.max(0, 1 - dirt * 0.85 - snow * 0.75));
-        }
-        matTire.color.copy(cleanTireColor).lerp(mudBrownColor, dirt * 0.72).lerp(snowWhiteColor, snow * 0.76);
-        if (matRim && this._baseRimColor) matRim.color.copy(this._baseRimColor).lerp(mudBrownColor, dirt * 0.55).lerp(snowWhiteColor, snow * 0.68);
-        const coatMax = Math.max(dirt, snow);
-        const showCoat = coatMax > 0.015;
-        matDirtOverlay.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
-        matDirtOverlay.opacity = coatMax * 0.78;
-        paintDirtUniforms.uDirtLevel.value = dirt;
-        paintDirtUniforms.uSnowLevel.value = snow;
-        paintDirtUniforms.uDirtColor.value.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
-        if (matGlassDirt && glassDirtMeshes.length > 0) {
-          matGlassDirt.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
-          matGlassDirt.opacity = Math.min(0.72, coatMax * 0.68);
-          for (let gi = 0; gi < glassDirtMeshes.length; gi++) {
-            const extRef = glassDirtMeshes[gi].userData._srcGlass;
-            glassDirtMeshes[gi].visible = showCoat && (!extRef || extRef.visible);
+        if (dirt !== this._lastDirt || snow !== this._lastSnow) {
+          this._lastDirt = dirt;
+          this._lastSnow = snow;
+          const snowMix = (dirt + snow > 0.001) ? (snow / (dirt + snow)) : 0;
+          matPaint.color.copy(this.baseColor).lerp(mudBrownColor, dirt * 0.46).lerp(snowWhiteColor, snow * 0.65);
+          const baseGlossR = (typeof this._paintBaseRoughness === "number") ? this._paintBaseRoughness : 0.22;
+          matPaint.roughness = Math.min(0.96, baseGlossR + dirt * 0.68 + snow * 0.52);
+          if ("clearcoat" in matPaint && this._paintBaseClearcoat > 0) {
+            matPaint.clearcoat = Math.max(0.01, this._paintBaseClearcoat * Math.max(0, 1 - dirt * 0.85 - snow * 0.75));
           }
-        }
-        if (matMudSplotch) {
-          matMudSplotch.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
-          matMudSplotch.opacity = coatMax * 0.92;
-          for (let mi = 0; mi < mudSplotchMeshes.length; mi++) mudSplotchMeshes[mi].visible = showCoat;
-        }
-        if (chassis.userData._matSidewallCoat) {
-          chassis.userData._matSidewallCoat.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
-          chassis.userData._matSidewallCoat.opacity = coatMax * 0.72;
-          const swList = chassis.userData._swCoatMeshes;
-          if (swList) { for (let si = 0; si < swList.length; si++) swList[si].visible = showCoat; }
+          matTire.color.copy(cleanTireColor).lerp(mudBrownColor, dirt * 0.72).lerp(snowWhiteColor, snow * 0.76);
+          if (matRim && this._baseRimColor) matRim.color.copy(this._baseRimColor).lerp(mudBrownColor, dirt * 0.55).lerp(snowWhiteColor, snow * 0.68);
+          const coatMax = Math.max(dirt, snow);
+          const showCoat = coatMax > 0.015;
+          matDirtOverlay.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
+          matDirtOverlay.opacity = coatMax * 0.78;
+          paintDirtUniforms.uDirtLevel.value = dirt;
+          paintDirtUniforms.uSnowLevel.value = snow;
+          paintDirtUniforms.uDirtColor.value.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
+          if (matGlassDirt && glassDirtMeshes.length > 0) {
+            matGlassDirt.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
+            matGlassDirt.opacity = Math.min(0.72, coatMax * 0.68);
+            for (let gi = 0; gi < glassDirtMeshes.length; gi++) {
+              const extRef = glassDirtMeshes[gi].userData._srcGlass;
+              glassDirtMeshes[gi].visible = showCoat && (!extRef || extRef.visible);
+            }
+          }
+          if (matMudSplotch) {
+            matMudSplotch.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
+            matMudSplotch.opacity = coatMax * 0.92;
+            for (let mi = 0; mi < mudSplotchMeshes.length; mi++) mudSplotchMeshes[mi].visible = showCoat;
+          }
+          if (chassis.userData._matSidewallCoat) {
+            chassis.userData._matSidewallCoat.color.copy(mudBrownColor).lerp(snowWhiteColor, snowMix);
+            chassis.userData._matSidewallCoat.opacity = coatMax * 0.72;
+            const swList = chassis.userData._swCoatMeshes;
+            if (swList) { for (let si = 0; si < swList.length; si++) swList[si].visible = showCoat; }
+          }
         }
         const wantExCrack = (typeof state.glassHp === "number" && state.glassHp < 55);
         if (typeof state.glassHp === "number" && KK.CockpitBuilder && KK.CockpitBuilder._getCrackedGlassTex) {
@@ -2456,7 +2460,7 @@ Object.assign(KK.VehicleBuilder, {
           matSpring.color.setHex(0xe63946);
         }
 
-        if (cockpit) cockpit.update(dt, state);
+        if (cockpit && (!cockpit.cockpitGrp || cockpit.cockpitGrp.visible)) cockpit.update(dt, state);
         if (btrTurretPivot) {
           if (btrGunGroup) btrGunGroup.visible = (vehicleId === "komodo_turret" || vehicleId === "komodo_std") || (state.hasBtrTurret !== undefined ? !!state.hasBtrTurret : btrGunGroup.visible);
           if (typeof state.turretYaw === "number") btrTurretPivot.rotation.y = state.turretYaw;
@@ -2685,7 +2689,7 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
 
-        if (trackSys && (wheelAssemblies.length === 12 || wheelAssemblies.length === 14)) {
+        if (trackSys && !state.skipTracks && (wheelAssemblies.length === 12 || wheelAssemblies.length === 14)) {
           const zAxis = _trkZAxis;
           const updateClosedTrack = (sideObj, isRight) => {
             const trkHp = isRight ? (state.trackR !== undefined ? state.trackR : 100) : (state.trackL !== undefined ? state.trackL : 100);
@@ -2842,21 +2846,23 @@ Object.assign(KK.VehicleBuilder, {
             wa.tireRubberGroup.visible = !isBlown;
           }
 
-          _v1.set(wa.def.x * 0.72, wa.def.y + 0.46 + chassisLiftY, wa.def.z);
-          _v2.set(effWx * 0.90, wa.def.y + suspY, wa.def.z);
-          wa.strutMesh.position.copy(_v1).add(_v2).multiplyScalar(0.5);
-          wa.strutMesh.scale.set(1, Math.max(0.15, _v1.distanceTo(_v2)), 1);
-          _v3.copy(_v1).sub(_v2).normalize();
-          wa.strutMesh.quaternion.setFromUnitVectors(_yUp, _v3);
+          if (!isStaticProp) {
+            _v1.set(wa.def.x * 0.72, wa.def.y + 0.46 + chassisLiftY, wa.def.z);
+            _v2.set(effWx * 0.90, wa.def.y + suspY, wa.def.z);
+            wa.strutMesh.position.copy(_v1).add(_v2).multiplyScalar(0.5);
+            wa.strutMesh.scale.set(1, Math.max(0.15, _v1.distanceTo(_v2)), 1);
+            _v3.copy(_v1).sub(_v2).normalize();
+            wa.strutMesh.quaternion.setFromUnitVectors(_yUp, _v3);
 
-          const armInY = (chassis.userData._bellyY !== undefined ? chassis.userData._bellyY : 0.24) + chassisLiftY;
-          const armIn = _v4.set(sideSign * spec.bodyWidth * 0.23, armInY, wa.def.z);
-          const armOut = _v5.set(effWx * 0.90, wa.def.y + suspY, wa.def.z);
-          wa.armMesh.position.copy(armIn).add(armOut).multiplyScalar(0.5);
-          const armLen = Math.max(0.15, armIn.distanceTo(armOut));
-          wa.armMesh.scale.set(1, 1, armLen);
-          _v3.copy(armOut).sub(armIn).divideScalar(armLen);
-          wa.armMesh.quaternion.setFromUnitVectors(_zFwd, _v3);
+            const armInY = (chassis.userData._bellyY !== undefined ? chassis.userData._bellyY : 0.24) + chassisLiftY;
+            const armIn = _v4.set(sideSign * spec.bodyWidth * 0.23, armInY, wa.def.z);
+            const armOut = _v5.set(effWx * 0.90, wa.def.y + suspY, wa.def.z);
+            wa.armMesh.position.copy(armIn).add(armOut).multiplyScalar(0.5);
+            const armLen = Math.max(0.15, armIn.distanceTo(armOut));
+            wa.armMesh.scale.set(1, 1, armLen);
+            _v3.copy(armOut).sub(armIn).divideScalar(armLen);
+            wa.armMesh.quaternion.setFromUnitVectors(_zFwd, _v3);
+          }
         }
 
         if (state.hasLightbar !== undefined) lightbarGroup.visible = !!state.hasLightbar;

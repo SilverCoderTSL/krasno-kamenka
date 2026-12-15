@@ -811,8 +811,10 @@ Object.assign(KK.Game.prototype, {
   _releasePoliceRig(tier, builtObj) {
     if (!builtObj || !builtObj.rig || !builtObj.rig.root) return;
     builtObj.rig.root.visible = false;
-    const pool = this._policeRigPool[tier];
-    if (pool && pool.length < 5) {
+    if (!this._policeRigPool) this._policeRigPool = {};
+    const vid = builtObj.vid || ((tier === true) ? "btr80" : ((tier === false) ? "jimny" : (tier || "jimny")));
+    const pool = this._policeRigPool[vid] || (this._policeRigPool[vid] = []);
+    if (pool.length < 6) {
       pool.push(builtObj);
     } else {
       this.scene.remove(builtObj.rig.root);
@@ -839,8 +841,9 @@ Object.assign(KK.Game.prototype, {
   _buildMilitiaPatrolRig(tier = "jimny") {
     // v20.0 POOLED & GPU-OPTIMIZED REAL IN-GAME VEHICLE MODELS (0 Dynamic SpotLights, 0 EngineBay Bloat, 0 Shadow Overhead!):
     const vid = (tier === true) ? "btr80" : ((tier === false) ? "jimny" : tier);
-    const pool = this._policeRigPool && this._policeRigPool[vid];
-    if (pool && pool.length > 0) {
+    if (!this._policeRigPool) this._policeRigPool = {};
+    const pool = this._policeRigPool[vid] || (this._policeRigPool[vid] = []);
+    if (pool.length > 0) {
       const reused = pool.pop();
       reused.rig.root.position.set(0, 0, 0);
       reused.rig.root.rotation.set(0, 0, 0);
@@ -866,35 +869,22 @@ Object.assign(KK.Game.prototype, {
     // 4th arg isStaticProp = true skips heavy PointLight/SpotLight & hidden EngineBay meshes (80% faster!)
     const rig = KK.VehicleBuilder.buildVehicle(vid, fakeState, false, true);
     if (rig.cockpitGrp) rig.cockpitGrp.visible = false;
-    rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-    const pMergeTgt = rig.chassis || rig.armorChassis;
-    if (KK.mergeStaticGroup && pMergeTgt) {
-      const pSkip = new Set();
-      if (rig.cockpitGrp) pSkip.add(rig.cockpitGrp);
-      if (rig.armorTurretPivot) pSkip.add(rig.armorTurretPivot);
-      if (rig.turretPivot) pSkip.add(rig.turretPivot);
-      KK.mergeStaticGroup(pMergeTgt, pSkip, { castShadow: false, receiveShadow: false });
-    }
-    if (KK.mergeStaticGroup && Array.isArray(rig.wheelAssemblies)) {
-      for (let wi = 0; wi < rig.wheelAssemblies.length; wi++) {
-        const wa = rig.wheelAssemblies[wi];
-        if (wa && wa.spinGroup) KK.mergeStaticGroup(wa.spinGroup, null, { castShadow: false, receiveShadow: false });
-      }
-    }
 
-    const parentTarget = rig.chassis || rig.root;
+    const parentTarget = rig.chassis || rig.armorChassis || rig.root;
     if (!this._militsiyaSharedMats) {
       this._militsiyaSharedMats = {
         blue: new THREE.MeshStandardMaterial({ color: 0x154c9e, roughness: 0.42, metalness: 0.18 }),
         bar:  new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.55, metalness: 0.65 }),
         zolGreen: new THREE.MeshStandardMaterial({ color: 0x059669, roughness: 0.30, metalness: 0.35 }),
-        zolGold:  new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.28, metalness: 0.65 })
+        zolGold:  new THREE.MeshStandardMaterial({ color: 0xd9a441, roughness: 0.28, metalness: 0.65 }),
+        lightB: new THREE.MeshBasicMaterial({ color: 0x1ea8ff }),
+        lightR: new THREE.MeshBasicMaterial({ color: 0xff2233 })
       };
     }
     const matBlue   = this._militsiyaSharedMats.blue;
     const matBar    = this._militsiyaSharedMats.bar;
-    const matLightB = new THREE.MeshBasicMaterial({ color: 0x1ea8ff });
-    const matLightR = new THREE.MeshBasicMaterial({ color: 0xff2233 });
+    const matLightB = this._militsiyaSharedMats.lightB;
+    const matLightR = this._militsiyaSharedMats.lightR;
 
     if (!this._militsiyaDecalCache[vid]) {
       const dCv = document.createElement("canvas");
@@ -912,6 +902,8 @@ Object.assign(KK.Game.prototype, {
     }
     const decalMat = this._militsiyaDecalCache[vid];
 
+    // Add static livery meshes BEFORE mergeStaticGroup so they batch into the chassis (0 extra draw calls!)
+    const bulbSkip = [];
     if (vid === "jimny") {
       for (const sx of [-0.85, 0.85]) {
         const stripe = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.24, 3.10), matBlue);
@@ -926,9 +918,9 @@ Object.assign(KK.Game.prototype, {
       const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.08, 0.26), matBar);
       barBase.position.set(0, 1.88, 0.08); parentTarget.add(barBase);
       const bulbL = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.17, 0.24), matLightB);
-      bulbL.position.set(-0.36, 1.97, 0.08); parentTarget.add(bulbL);
+      bulbL.position.set(-0.36, 1.97, 0.08); parentTarget.add(bulbL); bulbSkip.push(bulbL);
       const bulbR = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.17, 0.24), matLightR);
-      bulbR.position.set(0.36, 1.97, 0.08); parentTarget.add(bulbR);
+      bulbR.position.set(0.36, 1.97, 0.08); parentTarget.add(bulbR); bulbSkip.push(bulbR);
       const speaker = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.14, 0.22), matBar);
       speaker.position.set(0, 1.95, 0.10); parentTarget.add(speaker);
     } else if (isZolotoy) {
@@ -952,9 +944,9 @@ Object.assign(KK.Game.prototype, {
       const barBase = new THREE.Mesh(new THREE.BoxGeometry(1.12, 0.06, 0.20), matBar);
       barBase.position.set(0, barY, barZ); parentTarget.add(barBase);
       const bulbL = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.18), matLightB);
-      bulbL.position.set(-0.34, barY + 0.06, barZ); parentTarget.add(bulbL);
+      bulbL.position.set(-0.34, barY + 0.06, barZ); parentTarget.add(bulbL); bulbSkip.push(bulbL);
       const bulbR = new THREE.Mesh(new THREE.BoxGeometry(0.40, 0.12, 0.18), matLightR);
-      bulbR.position.set(0.34, barY + 0.06, barZ); parentTarget.add(bulbR);
+      bulbR.position.set(0.34, barY + 0.06, barZ); parentTarget.add(bulbR); bulbSkip.push(bulbR);
     } else if (isHeavy) {
       for (const sx of [-1.46, 1.46]) {
         const sign = new THREE.Mesh(new THREE.PlaneGeometry(2.15, 0.44), decalMat);
@@ -963,14 +955,30 @@ Object.assign(KK.Game.prototype, {
         parentTarget.add(sign);
       }
       const bulbB = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.22, 8), matLightB);
-      bulbB.position.set(-0.78, 2.16, 1.45); parentTarget.add(bulbB);
+      bulbB.position.set(-0.78, 2.16, 1.45); parentTarget.add(bulbB); bulbSkip.push(bulbB);
       const bulbR = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.15, 0.22, 8), matLightR);
-      bulbR.position.set(0.78, 2.16, 1.45); parentTarget.add(bulbR);
+      bulbR.position.set(0.78, 2.16, 1.45); parentTarget.add(bulbR); bulbSkip.push(bulbR);
     } else if (isTank) {
       const bulbB = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.28, 8), matLightB);
-      bulbB.position.set(-0.95, 2.48, -0.9); parentTarget.add(bulbB);
+      bulbB.position.set(-0.95, 2.48, -0.9); parentTarget.add(bulbB); bulbSkip.push(bulbB);
       const bulbR = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.18, 0.28, 8), matLightR);
-      bulbR.position.set(0.95, 2.48, -0.9); parentTarget.add(bulbR);
+      bulbR.position.set(0.95, 2.48, -0.9); parentTarget.add(bulbR); bulbSkip.push(bulbR);
+    }
+
+    rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+    const pMergeTgt = rig.chassis || rig.armorChassis;
+    if (KK.mergeStaticGroup && pMergeTgt) {
+      const pSkip = new Set(bulbSkip);
+      if (rig.cockpitGrp) pSkip.add(rig.cockpitGrp);
+      if (rig.armorTurretPivot) pSkip.add(rig.armorTurretPivot);
+      if (rig.turretPivot) pSkip.add(rig.turretPivot);
+      KK.mergeStaticGroup(pMergeTgt, pSkip, { castShadow: false, receiveShadow: false });
+    }
+    if (KK.mergeStaticGroup && Array.isArray(rig.wheelAssemblies)) {
+      for (let wi = 0; wi < rig.wheelAssemblies.length; wi++) {
+        const wa = rig.wheelAssemblies[wi];
+        if (wa && wa.spinGroup) KK.mergeStaticGroup(wa.spinGroup, null, { castShadow: false, receiveShadow: false });
+      }
     }
 
     const tagLbl = isLambo ? "🚔 ZOLOTOY INTERCEPTOR V12"
@@ -1010,9 +1018,14 @@ Object.assign(KK.Game.prototype, {
     const isHeavy = (tier === "btr80" || tier === "komodo_turret");
     const isTank  = (tier === "t72");
     const isZolotoyUnit = inZolotoy;
-    // Safe spawn distance (450–640m away) & NEVER spawn directly ahead of a moving player's nose!
+    // Throttle unpooled rig construction so we never freeze the frame building multiple rigs back-to-back
+    const poolForTier = this._policeRigPool && this._policeRigPool[tier];
+    const nowSpawnMs = performance.now();
+    if ((!poolForTier || poolForTier.length === 0) && (nowSpawnMs - (this._lastPoliceRigBuildMs || 0)) < 650) return;
+
+    // Safe spawn distance (240–360m away, inside loaded chunks for fast baked terrain queries) & NEVER directly ahead of nose!
     let ang = Math.random() * Math.PI * 2;
-    const dist = 450 + Math.random() * 190;
+    const dist = 240 + Math.random() * 120;
     if (this.vehicle && this.vehicle.vel) {
       const pv = Math.hypot(this.vehicle.vel.x || 0, this.vehicle.vel.z || 0);
       if (pv > 15) {
@@ -1030,9 +1043,10 @@ Object.assign(KK.Game.prototype, {
       if (tz && tz.isGpCircuit && Math.hypot(gx - tz.cx, gz - tz.cz) < Math.max(tz.rx || 1200, tz.rz || 1200) + 150) return;
     }
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-    const gy = this.world.getTerrainInfo(gx, gz, true).height;
+    const gy = this.world.getTerrainInfo(gx, gz, false).height;
     if (gy < seaL + 0.8) return;
     if (this.world.resolveBuildingCollision && this.world.resolveBuildingCollision(gx, gz, gy, 3.0, 3.0).hit) return;
+    if (!poolForTier || poolForTier.length === 0) this._lastPoliceRigBuildMs = nowSpawnMs;
     const built = this._buildMilitiaPatrolRig(tier);
     this.world.toLocal(gx, gy + 0.55, gz, built.rig.root.position);
     const wCnt = (built.spec && built.spec.wheels) ? built.spec.wheels.length : 4;
@@ -1128,11 +1142,27 @@ Object.assign(KK.Game.prototype, {
     }
   },
 
+  _getPoliceVisState() {
+    if (!this._policeVisState) {
+      this._policeVisState = {
+        wheelOffsets: null, wheelSpins: null, blownTires: [], steerAngle: 0,
+        camberDeg: 0, toeDeg: 0, headlights: false, glassHp: 100, lightbar: false, hasLightbar: false,
+        headlightL: 100, headlightR: 100, wipersOn: false, inCockpitCam: false, isEmpty: false,
+        hasPassenger: true, passengerCount: 1, hasBtrTurret: false, turretYaw: 0, gunPitch: 0,
+        braking: false, reversing: false, hazards: false, hoodOpen: false, smokeLevel: 0,
+        dirtLevel: 0.18, snowLevel: 0, backfireTimer: 0, cargoTilt: 0, rideHeight: 0,
+        thermalMode: 0, coolantTemp: 88, egtTemp: 380, barrelHeat: 0, speedKmh: 0, skipTracks: false
+      };
+    }
+    return this._policeVisState;
+  },
+
   _clearRemotePoliceForPeer(peerId) {
     const arr = this.remotePolicePatrols.get(peerId);
     if (arr) {
       for (const p of arr) {
-        if (p.rig && p.rig.root) { this.scene.remove(p.rig.root); if (this._disposeObject3D) this._disposeObject3D(p.rig.root); }
+        if (p._built) this._releasePoliceRig(p.tier || "jimny", p._built);
+        else if (p.rig && p.rig.root) { this.scene.remove(p.rig.root); if (this._disposeObject3D) this._disposeObject3D(p.rig.root); }
       }
       this.remotePolicePatrols.delete(peerId);
     }
@@ -1148,12 +1178,15 @@ Object.assign(KK.Game.prototype, {
       seen.add(d.id);
       let entry = arr.find((x) => x.id === d.id);
       if (!entry || entry.tier !== d.t) {
-        if (entry && entry.rig && entry.rig.root) { this.scene.remove(entry.rig.root); if (this._disposeObject3D) this._disposeObject3D(entry.rig.root); }
+        if (entry) {
+          if (entry._built) this._releasePoliceRig(entry.tier || "jimny", entry._built);
+          else if (entry.rig && entry.rig.root) { this.scene.remove(entry.rig.root); if (this._disposeObject3D) this._disposeObject3D(entry.rig.root); }
+        }
         const built = this._buildMilitiaPatrolRig(d.t || "jimny");
-        this.scene.add(built.rig.root);
+        if (!built.rig.root.parent) this.scene.add(built.rig.root);
         const wCnt = (built.spec && built.spec.wheels) ? built.spec.wheels.length : 4;
         const fresh = {
-          id: d.id, tier: d.t || "jimny", isHeavy: d.t === "btr80", isTank: d.t === "t72",
+          id: d.id, _built: built, tier: d.t || "jimny", isHeavy: d.t === "btr80" || d.t === "komodo_turret", isTank: d.t === "t72",
           rig: built.rig, spec: built.spec, matLightB: built.matLightB, matLightR: built.matLightR,
           gx: d.x, gy: d.y, gz: d.z, tx: d.x, ty: d.y, tz: d.z,
           yaw: d.yw || 0, pitch: d.pt || 0, roll: d.rl || 0, spd: d.sp || 0,
@@ -1171,7 +1204,8 @@ Object.assign(KK.Game.prototype, {
     }
     for (let i = arr.length - 1; i >= 0; i--) {
       if (!seen.has(arr[i].id)) {
-        if (arr[i].rig && arr[i].rig.root) { this.scene.remove(arr[i].rig.root); if (this._disposeObject3D) this._disposeObject3D(arr[i].rig.root); }
+        if (arr[i]._built) this._releasePoliceRig(arr[i].tier || "jimny", arr[i]._built);
+        else if (arr[i].rig && arr[i].rig.root) { this.scene.remove(arr[i].rig.root); if (this._disposeObject3D) this._disposeObject3D(arr[i].rig.root); }
         arr.splice(i, 1);
       }
     }
@@ -1182,12 +1216,18 @@ Object.assign(KK.Game.prototype, {
     if (!this.remotePolicePatrols || this.remotePolicePatrols.size === 0) return;
     const nowMs = performance.now();
     const blinkPhase = Math.floor(nowMs / 155) % 2;
+    if (this._militsiyaSharedMats && this._militsiyaSharedMats.lightB && this._militsiyaSharedMats.lightR) {
+      this._militsiyaSharedMats.lightB.color.setHex(blinkPhase === 0 ? 0x1ea8ff : 0x091d3b);
+      this._militsiyaSharedMats.lightR.color.setHex(blinkPhase === 1 ? 0xff1e38 : 0x3b0a12);
+    }
     const fLerp = Math.min(1, dt * 10);
-    for (const [pid, arr] of Array.from(this.remotePolicePatrols.entries())) {
+    const vis = this._getPoliceVisState();
+    for (const [pid, arr] of this.remotePolicePatrols.entries()) {
       for (let i = arr.length - 1; i >= 0; i--) {
         const p = arr[i];
         if (nowMs - (p.lastSeen || 0) > 6500) {
-          if (p.rig && p.rig.root) { this.scene.remove(p.rig.root); if (this._disposeObject3D) this._disposeObject3D(p.rig.root); }
+          if (p._built) this._releasePoliceRig(p.tier || "jimny", p._built);
+          else if (p.rig && p.rig.root) { this.scene.remove(p.rig.root); if (this._disposeObject3D) this._disposeObject3D(p.rig.root); }
           arr.splice(i, 1);
           continue;
         }
@@ -1201,19 +1241,11 @@ Object.assign(KK.Game.prototype, {
           p.rig.root.rotation.order = "YXZ";
           p.rig.root.rotation.set(p.pitch, p.yaw, p.roll);
           if (p.rig.updateVisuals) {
-            p.rig.updateVisuals(dt, {
-              wheelOffsets: p.wheelOffsets, wheelSpins: p.wheelSpins, blownTires: [], steerAngle: 0,
-              camberDeg: 0, toeDeg: 0, headlights: true, glassHp: 100, lightbar: false, hasLightbar: false,
-              headlightL: 100, headlightR: 100, wipersOn: false, inCockpitCam: false, isEmpty: false,
-              hasPassenger: true, passengerCount: 1, hasBtrTurret: p.isHeavy || p.isTank, turretYaw: p.turretYaw, gunPitch: p.gunPitch,
-              braking: false, reversing: false, hazards: false, hoodOpen: false, smokeLevel: p.dead ? 1.0 : 0,
-              dirtLevel: 0.2, snowLevel: 0, backfireTimer: 0, cargoTilt: 0, rideHeight: 0,
-              thermalMode: this.thermalMode || 0, coolantTemp: 88, egtTemp: 380, barrelHeat: 0, speedKmh: p.spd * 3.6
-            });
-          }
-          if (p.matLightB && p.matLightR) {
-            p.matLightB.color.setHex(blinkPhase === 0 ? 0x1ea8ff : 0x091d3b);
-            p.matLightR.color.setHex(blinkPhase === 1 ? 0xff1e38 : 0x3b0a12);
+            vis.wheelOffsets = p.wheelOffsets; vis.wheelSpins = p.wheelSpins; vis.steerAngle = 0;
+            vis.hasBtrTurret = p.isHeavy || p.isTank; vis.turretYaw = p.turretYaw; vis.gunPitch = p.gunPitch;
+            vis.braking = false; vis.smokeLevel = p.dead ? 1.0 : 0; vis.dirtLevel = 0.2;
+            vis.thermalMode = this.thermalMode || 0; vis.speedKmh = p.spd * 3.6; vis.skipTracks = true;
+            p.rig.updateVisuals(dt, vis);
           }
         }
       }
@@ -1303,8 +1335,14 @@ Object.assign(KK.Game.prototype, {
       this._spawnPoliceRoadblock(focusGx, focusGz, Math.atan2(fwdV.x, fwdV.z));
     }
 
-    // Update roadblocks (lights, spike-strip tire pop & cleanup when far behind)
+    // Update shared siren light materials ONCE per frame for all police units & roadblocks!
     const blinkPhase = Math.floor(performance.now() / 155) % 2;
+    if (this._militsiyaSharedMats && this._militsiyaSharedMats.lightB && this._militsiyaSharedMats.lightR) {
+      this._militsiyaSharedMats.lightB.color.setHex(blinkPhase === 0 ? 0x1ea8ff : 0x091d3b);
+      this._militsiyaSharedMats.lightR.color.setHex(blinkPhase === 1 ? 0xff1e38 : 0x3b0a12);
+    }
+
+    // Update roadblocks (spike-strip tire pop & cleanup when far behind)
     for (let ri = this.policeRoadblocks.length - 1; ri >= 0; ri--) {
       const rb = this.policeRoadblocks[ri];
       const dRb = Math.hypot(rb.gx - focusGx, rb.gz - focusGz);
@@ -1323,12 +1361,6 @@ Object.assign(KK.Game.prototype, {
         continue;
       }
       if (rb.group) this.world.toLocal(rb.gx, rb.gy, rb.gz, rb.group.position);
-      for (const lc of rb.lights) {
-        if (lc.matLightB && lc.matLightR) {
-          lc.matLightB.color.setHex(blinkPhase === 0 ? 0x1ea8ff : 0x091d3b);
-          lc.matLightR.color.setHex(blinkPhase === 1 ? 0xff1e38 : 0x3b0a12);
-        }
-      }
       const spikeRad = inZolotoyNow ? 9.5 : 4.8;
       if (rb.hasSpikes && !rb.spikesUsed && !this.onFoot && !inPlane && !inBoat && this.vehicle && !this.vehicle.spec.isTracked && dRb < spikeRad) {
         rb.spikesUsed = true;
@@ -1344,6 +1376,9 @@ Object.assign(KK.Game.prototype, {
     let closestDist = 9999;
     const tgtVx = (!this.onFoot && !inPlane && !inBoat && this.vehicle) ? (this.vehicle.vel.x || 0) : 0;
     const tgtVz = (!this.onFoot && !inPlane && !inBoat && this.vehicle) ? (this.vehicle.vel.z || 0) : 0;
+    const cSize = KK.CHUNK_SIZE || 180;
+    const cMap = this.world && this.world._chunkIntMap;
+    const vis = this._getPoliceVisState();
 
     for (let i = this.militiaPatrols.length - 1; i >= 0; i--) {
       const p = this.militiaPatrols[i];
@@ -1364,7 +1399,7 @@ Object.assign(KK.Game.prototype, {
 
       const rawDx = focusGx - p.gx, rawDz = focusGz - p.gz;
       const dist = Math.hypot(rawDx, rawDz);
-      if (dist > 780) {
+      if (dist > 680) {
         if (p._built) this._releasePoliceRig(p.tier || "jimny", p._built);
         else if (rootObj) { this.scene.remove(rootObj); if (this._disposeObject3D) this._disposeObject3D(rootObj); }
         this.militiaPatrols.splice(i, 1);
@@ -1408,24 +1443,65 @@ Object.assign(KK.Game.prototype, {
         }
       }
 
-      // ACTIVE FORWARD OBSTACLE-AVOIDANCE WHISKER STEERING (Weaves around trees, boulders & civilian cars!)
+      // SINGLE-PASS LOCAL-CHUNK OBSTACLE AVOIDANCE + TREE/ROCK COLLISION (50x faster than scanning all 49 chunks!)
+      if (p._obsHitCd > 0) p._obsHitCd = Math.max(0, p._obsHitCd - dt);
       const fxPre = Math.sin(p.yaw), fzPre = Math.cos(p.yaw);
       const rxPre = -fzPre, rzPre = fxPre;
       const scanDist = Math.max(10, Math.min(30, Math.abs(p.spd) * 0.65));
       let avoidSteer = 0;
-      if (!p.isTank && dist < 420 && this.world && this.world.activeColliders) {
-        const colsA = this.world.activeColliders;
-        for (let ci = 0; ci < colsA.length; ci++) {
-          const ob = colsA[ci];
-          const ox = ob.x - p.gx, oz = ob.z - p.gz;
-          if (Math.abs(ox) > scanDist || Math.abs(oz) > scanDist) continue;
-          const fwdD = ox * fxPre + oz * fzPre;
-          if (fwdD <= 1.0 || fwdD > scanDist) continue;
-          const latD = ox * rxPre + oz * rzPre;
-          const clearW = (ob.r || 0.9) + 2.4;
-          if (Math.abs(latD) < clearW) {
-            const urgency = (1.0 - fwdD / scanDist) * 1.4;
-            avoidSteer += (latD >= 0 ? -1 : 1) * urgency;
+      let sepX = 0, sepZ = 0;
+      let obsCrashed = false;
+      if (!p.isTank && dist < 360 && cMap) {
+        const cx0 = Math.floor((p.gx - scanDist) / cSize);
+        const cx1 = Math.floor((p.gx + scanDist) / cSize);
+        const cz0 = Math.floor((p.gz - scanDist) / cSize);
+        const cz1 = Math.floor((p.gz + scanDist) / cSize);
+        const canCrashObs = !(p._obsHitCd > 0);
+        for (let cx = cx0; cx <= cx1; cx++) {
+          const kx = (cx + 32768) * 65536;
+          for (let cz = cz0; cz <= cz1; cz++) {
+            const ch = cMap.get(kx + (cz + 32768));
+            if (!ch || !ch.colliders || ch.colliders.length === 0) continue;
+            const colsA = ch.colliders;
+            for (let ci = 0; ci < colsA.length; ci++) {
+              const ob = colsA[ci];
+              if (ob.broken) continue;
+              const ox = ob.x - p.gx, oz = ob.z - p.gz;
+              if (Math.abs(ox) > scanDist || Math.abs(oz) > scanDist) continue;
+              // 1. Direct tree/boulder collision check
+              if (canCrashObs && !obsCrashed) {
+                const hitR = (ob.r || 0.8) + 1.45;
+                const d2O = ox * ox + oz * oz;
+                if (d2O < hitR * hitR) {
+                  obsCrashed = true;
+                  const pSpdNow = Math.hypot(p.vx, p.vz);
+                  const dO = Math.sqrt(d2O) || 1;
+                  sepX += (-ox / dO) * (hitR - dO + 0.35);
+                  sepZ += (-oz / dO) * (hitR - dO + 0.35);
+                  if (pSpdNow > 10.5) {
+                    p._obsHitCd = 0.90;
+                    p.hp -= Math.max(18, (pSpdNow - 8) * 1.9);
+                    p.spd *= 0.35; p.vx *= 0.30; p.vz *= 0.30;
+                    p.spinVel = (Math.random() < 0.5 ? 1 : -1) * Math.min(4.5, pSpdNow * 0.16);
+                    p.reverseTimer = 0.95;
+                    if (this.particles && dist < 160) this.particles.emitCrashBurst(p.gx, p.gy + 1.0, p.gz, 1.1, "rock", this.weather ? this.weather.weather : "clear");
+                    if (this.audio && this.audio.playCrash && dist < 95) {
+                      this.audio.playCrash(Math.min(0.9, pSpdNow / 26), "npc", { isPolice: true, distAtten: Math.max(0.15, 1.0 - dist / 95) });
+                    }
+                  }
+                  continue;
+                }
+              }
+              // 2. Forward whisker steering avoidance
+              const fwdD = ox * fxPre + oz * fzPre;
+              if (fwdD <= 1.0 || fwdD > scanDist) continue;
+              const latD = ox * rxPre + oz * rzPre;
+              const clearW = (ob.r || 0.9) + 2.4;
+              if (Math.abs(latD) < clearW) {
+                const urgency = (1.0 - fwdD / scanDist) * 1.4;
+                avoidSteer += (latD >= 0 ? -1 : 1) * urgency;
+              }
+            }
           }
         }
       }
@@ -1487,7 +1563,7 @@ Object.assign(KK.Game.prototype, {
       }
 
       // Visual smoke when police unit is damaged (<45% HP) so takedowns feel earned!
-      if (this.particles && p.maxHp && p.hp < p.maxHp * 0.45 && Math.random() < dt * 7) {
+      if (this.particles && dist < 160 && p.maxHp && p.hp < p.maxHp * 0.45 && Math.random() < dt * 6) {
         const dark = p.hp < p.maxHp * 0.22 ? 0.18 : 0.72;
         this.particles.emitRGB(p.gx, p.gy + 1.05, p.gz, (Math.random() - 0.5) * 0.8, 2.4, (Math.random() - 0.5) * 0.8, dark, dark, dark, 0.48, 0.9, 0.9);
       }
@@ -1501,7 +1577,6 @@ Object.assign(KK.Game.prototype, {
       p.vz = (p.vz || 0) + (desVz - (p.vz || 0)) * gripAlpha;
 
       // Real Hard Police-vs-Police Collisions (cops slamming into each other take damage, spin out & spark!)
-      let sepX = 0, sepZ = 0;
       const myRad = (p.isTank || p.isHeavy) ? 3.8 : 2.35;
       for (let j = 0; j < this.militiaPatrols.length; j++) {
         if (j === i) continue;
@@ -1529,7 +1604,7 @@ Object.assign(KK.Game.prototype, {
             o.spinVel = -p.spinVel;
             p.spd = Math.max(8, p.spd * 0.62);
             o.spd = Math.max(8, o.spd * 0.62);
-            if (this.particles) this.particles.emitCrashBurst((p.gx + o.gx) * 0.5, p.gy + 1.0, (p.gz + o.gz) * 0.5, 0.95, "rock", this.weather ? this.weather.weather : "clear");
+            if (this.particles && dist < 160) this.particles.emitCrashBurst((p.gx + o.gx) * 0.5, p.gy + 1.0, (p.gz + o.gz) * 0.5, 0.95, "rock", this.weather ? this.weather.weather : "clear");
             if (this.audio && this.audio.playCrash && dist < 90) {
               this.audio.playCrash(Math.min(0.85, relCopSpd / 28), "npc", { isPolice: true, isHeavy: !!(p.isHeavy || p.isTank), distAtten: Math.max(0.15, 1.0 - dist / 90) });
             }
@@ -1540,30 +1615,34 @@ Object.assign(KK.Game.prototype, {
       }
       if (p._copHitCd > 0) p._copHitCd = Math.max(0, p._copHitCd - dt);
 
-      // Police-vs-Roadside Fences & Guardrails (police smash through fences with flying debris!)
-      if (dist < 420 && this.world && this.world.activeFences && this.world.activeFences.length > 0) {
-        const fList = this.world.activeFences;
-        for (let fi = 0; fi < fList.length; fi++) {
-          const fn = fList[fi];
-          if (fn.broken) continue;
-          const dxF = p.gx - fn.x, dzF = p.gz - fn.z;
-          const broadF = 3.6;
-          if (Math.abs(dxF) > broadF || Math.abs(dzF) > broadF) continue;
-          if (Math.abs(p.gy - fn.y) > 2.4) continue;
-          const pSpdF = Math.hypot(p.vx, p.vz);
-          if (pSpdF > 3.5) {
-            fn.broken = true;
-            if (this.world.smashFence) this.world.smashFence(fn.id, p.vx, p.vz);
-            p.vx *= fn.isMetal ? 0.84 : 0.94;
-            p.vz *= fn.isMetal ? 0.84 : 0.94;
-            p.spd *= fn.isMetal ? 0.86 : 0.95;
-            if (fn.isMetal && !p.isTank) p.hp -= Math.min(18, pSpdF * 0.45);
-            if (this.particles) this.particles.emitCrashBurst(fn.x, fn.y + 0.7, fn.z, 0.45, "gravel", this.weather ? this.weather.weather : "clear");
-            if (this.audio && dist < 80) {
-              if (fn.isMetal && this.audio.playImpact) this.audio.playImpact(0.45);
-              else if (this.audio.playWoodSnap) this.audio.playWoodSnap();
+      // Police-vs-Roadside Fences & Guardrails (LOCAL CHUNK ONLY — skips scanning 48 irrelevant chunks!)
+      if (dist < 320 && cMap) {
+        const fCx = Math.floor(p.gx / cSize);
+        const fCz = Math.floor(p.gz / cSize);
+        const fCh = cMap.get((fCx + 32768) * 65536 + (fCz + 32768));
+        if (fCh && fCh.fences && fCh.fences.length > 0) {
+          const fList = fCh.fences;
+          for (let fi = 0; fi < fList.length; fi++) {
+            const fn = fList[fi];
+            if (fn.broken) continue;
+            const dxF = p.gx - fn.x, dzF = p.gz - fn.z;
+            if (Math.abs(dxF) > 3.6 || Math.abs(dzF) > 3.6) continue;
+            if (Math.abs(p.gy - fn.y) > 2.4) continue;
+            const pSpdF = Math.hypot(p.vx, p.vz);
+            if (pSpdF > 3.5) {
+              fn.broken = true;
+              if (this.world.smashFence) this.world.smashFence(fn.id, p.vx, p.vz);
+              p.vx *= fn.isMetal ? 0.84 : 0.94;
+              p.vz *= fn.isMetal ? 0.84 : 0.94;
+              p.spd *= fn.isMetal ? 0.86 : 0.95;
+              if (fn.isMetal && !p.isTank) p.hp -= Math.min(18, pSpdF * 0.45);
+              if (this.particles && dist < 140) this.particles.emitCrashBurst(fn.x, fn.y + 0.7, fn.z, 0.45, "gravel", this.weather ? this.weather.weather : "clear");
+              if (this.audio && dist < 80) {
+                if (fn.isMetal && this.audio.playImpact) this.audio.playImpact(0.45);
+                else if (this.audio.playWoodSnap) this.audio.playWoodSnap();
+              }
+              break;
             }
-            break;
           }
         }
       }
@@ -1591,7 +1670,7 @@ Object.assign(KK.Game.prototype, {
               nc.knockVz = -nzN * Math.min(20, pSpdNow * 0.72);
               nc.spinVel = (Math.random() < 0.5 ? 1 : -1) * Math.min(6.5, pSpdNow * 0.22);
               nc.wreckTimer = Math.max(nc.wreckTimer || 0, 5.5);
-              if (this.particles) this.particles.emitCrashBurst(nc.gx, nc.gy + 1.0, nc.gz, 1.0, "rock", this.weather ? this.weather.weather : "clear");
+              if (this.particles && dist < 160) this.particles.emitCrashBurst(nc.gx, nc.gy + 1.0, nc.gz, 1.0, "rock", this.weather ? this.weather.weather : "clear");
               if (this.audio && this.audio.playCrash && dist < 85) {
                 this.audio.playCrash(Math.min(0.85, pSpdNow / 28), "npc", { isPolice: true, distAtten: Math.max(0.15, 1.0 - dist / 85) });
               }
@@ -1600,45 +1679,35 @@ Object.assign(KK.Game.prototype, {
         }
       }
 
-      // Police-vs-Tree & Boulder Collisions (lure speeding cops into trees/rocks to wreck them!)
-      if (p._obsHitCd > 0) p._obsHitCd = Math.max(0, p._obsHitCd - dt);
-      if (dist < 420 && this.world && this.world.activeColliders && !p.isTank && !(p._obsHitCd > 0)) {
-        const cols = this.world.activeColliders;
-        for (let ci = 0; ci < cols.length; ci++) {
-          const ob = cols[ci];
-          const dxO = p.gx - ob.x, dzO = p.gz - ob.z;
-          const hitR = (ob.r || 0.8) + 1.45;
-          if (dxO * dxO + dzO * dzO < hitR * hitR) {
-            const pSpdNow = Math.hypot(p.vx, p.vz);
-            const dO = Math.hypot(dxO, dzO) || 1;
-            sepX += (dxO / dO) * (hitR - dO + 0.35);
-            sepZ += (dzO / dO) * (hitR - dO + 0.35);
-            if (pSpdNow > 10.5) {
-              p._obsHitCd = 0.90;
-              p.hp -= Math.max(18, (pSpdNow - 8) * 1.9);
-              p.spd *= 0.35; p.vx *= 0.30; p.vz *= 0.30;
-              p.spinVel = (Math.random() < 0.5 ? 1 : -1) * Math.min(4.5, pSpdNow * 0.16);
-              p.reverseTimer = 0.95;
-              if (this.particles) this.particles.emitCrashBurst(p.gx, p.gy + 1.0, p.gz, 1.1, "rock", this.weather ? this.weather.weather : "clear");
-              if (this.audio && this.audio.playCrash && dist < 95) {
-                this.audio.playCrash(Math.min(0.9, pSpdNow / 26), "npc", { isPolice: true, distAtten: Math.max(0.15, 1.0 - dist / 95) });
-              }
-            }
-            break;
-          }
-        }
-      }
       if (p.hp <= 0) {
         this._damageMilitiaPatrolsAt(p.gx, p.gy, p.gz, 3.0, 999);
         continue;
       }
 
-      // Sample terrain WITH bridges enabled (`true`) so police drive cleanly OVER bridges!
+      // Fast Chunk-Aware Terrain Sampling:
+      // - Inside loaded chunks: O(1) baked heightmap read (forVehicle=true ONLY if chunk has bridges/overpasses/ramps/ports!)
+      // - Outside loaded chunks: throttle analytical fallback to ~5Hz and interpolate height smoothly (zero FBM lag spikes!)
       const nx = p.gx + p.vx * dt + sepX;
       const nz = p.gz + p.vz * dt + sepZ;
-      const nInfo = this.world.getTerrainInfo(nx, nz, true);
-      const nTerr = nInfo.height;
-      if (p.isHeavy || nInfo.onBridge || nTerr > seaL + 0.35) {
+      const nChunk = cMap ? cMap.get((Math.floor(nx / cSize) + 32768) * 65536 + (Math.floor(nz / cSize) + 32768)) : null;
+      let nTerr = p.gy;
+      let nOnBridge = false;
+      if (nChunk) {
+        const needBridgeCheck = !!(nChunk.hasBridge || nChunk.hasMegaBridge || nChunk.hasCityOverpass || nChunk.hasRamp || nChunk.hasPort);
+        const nInfo = this.world.getTerrainInfo(nx, nz, needBridgeCheck);
+        nTerr = nInfo.height;
+        nOnBridge = !!nInfo.onBridge;
+        p._offChunkGy = nTerr;
+      } else {
+        p._offChunkCd = (p._offChunkCd || 0) - dt;
+        if (p._offChunkCd <= 0 || p._offChunkGy === undefined) {
+          p._offChunkCd = 0.22;
+          const nInfo = this.world.getTerrainInfo(nx, nz, false);
+          p._offChunkGy = nInfo.height;
+        }
+        nTerr = p.gy + (p._offChunkGy - p.gy) * Math.min(1, dt * 8);
+      }
+      if (p.isHeavy || nOnBridge || nTerr > seaL + 0.35) {
         p.gx = nx; p.gz = nz;
         p.gy = p.isHeavy ? Math.max(seaL + 0.15, nTerr) : nTerr;
       } else {
@@ -1661,7 +1730,7 @@ Object.assign(KK.Game.prototype, {
               if (!p.isTank) p.hp -= Math.max(12, (hitSpd - 7) * 1.5);
               p.spd *= 0.35;
               p.reverseTimer = 0.85;
-              if (this.particles) this.particles.emitCrashBurst(p.gx, p.gy + 1.0, p.gz, 0.9, "rock", this.weather ? this.weather.weather : "clear");
+              if (this.particles && dist < 160) this.particles.emitCrashBurst(p.gx, p.gy + 1.0, p.gz, 0.9, "rock", this.weather ? this.weather.weather : "clear");
               if (this.audio && this.audio.playCrash && dist < 95) {
                 this.audio.playCrash(Math.min(0.85, hitSpd / 28), "npc", { isPolice: true, distAtten: Math.max(0.15, 1.0 - dist / 95) });
               }
@@ -1674,17 +1743,17 @@ Object.assign(KK.Game.prototype, {
 
       const hLen = (p.isHeavy || p.isTank) ? 2.6 : 1.35;
       const hWid = (p.isHeavy || p.isTank) ? 1.25 : 0.82;
-      // v20.0 PERF: Sample 4-point terrain slope at 20Hz ONLY when within 320m (skips off-chunk analytical queries!)
-      p.slopeTick = ((p.slopeTick || 0) + 1) % 3;
-      if (p.slopeTick === 0 && dist < 320) {
+      // Sample 4-point terrain slope at ~15Hz ONLY when within 180m & inside loaded chunk
+      p.slopeTick = ((p.slopeTick || 0) + 1) % 4;
+      if (p.slopeTick === 0 && dist < 180 && nChunk) {
         const rxS = Math.cos(p.yaw), rzS = -Math.sin(p.yaw);
-        const hFwd  = Math.max(seaL, this.world.getTerrainInfo(p.gx + fx * hLen, p.gz + fz * hLen, true).height);
-        const hRear = Math.max(seaL, this.world.getTerrainInfo(p.gx - fx * hLen, p.gz - fz * hLen, true).height);
-        const hLft  = Math.max(seaL, this.world.getTerrainInfo(p.gx + rxS * hWid, p.gz + rzS * hWid, true).height);
-        const hRgt  = Math.max(seaL, this.world.getTerrainInfo(p.gx - rxS * hWid, p.gz - rzS * hWid, true).height);
+        const hFwd  = Math.max(seaL, this.world.getTerrainInfo(p.gx + fx * hLen, p.gz + fz * hLen, nOnBridge).height);
+        const hRear = Math.max(seaL, this.world.getTerrainInfo(p.gx - fx * hLen, p.gz - fz * hLen, nOnBridge).height);
+        const hLft  = Math.max(seaL, this.world.getTerrainInfo(p.gx + rxS * hWid, p.gz + rzS * hWid, nOnBridge).height);
+        const hRgt  = Math.max(seaL, this.world.getTerrainInfo(p.gx - rxS * hWid, p.gz - rzS * hWid, nOnBridge).height);
         p.desPitch = Math.max(-0.48, Math.min(0.48, -Math.atan2(hFwd - hRear, hLen * 2)));
         p.desRoll  = Math.max(-0.42, Math.min(0.42,  Math.atan2(hLft - hRgt, hWid * 2)));
-      } else if (dist >= 320) {
+      } else if (dist >= 180) {
         p.desPitch = 0; p.desRoll = 0;
       }
       p.pitch += ((p.desPitch || 0) - p.pitch) * Math.min(1, dt * 8);
@@ -1902,63 +1971,35 @@ Object.assign(KK.Game.prototype, {
 
       const wRad = (p.spec && p.spec.wheelRadius) ? p.spec.wheelRadius : 0.42;
       p.wheelSpin += (p.spd / Math.max(0.25, wRad)) * dt;
-      for (let wi = 0; wi < p.wheelSpins.length; wi++) {
-        p.wheelSpins[wi] = p.wheelSpin;
-        p.wheelOffsets[wi] = -0.22 + Math.sin(p.wheelSpin * 2 + wi) * 0.03;
-      }
       if (p.rig) {
         this.world.toLocal(p.gx, p.gy + (p.isTank ? 0.65 : (p.isHeavy ? 0.62 : 0.56)), p.gz, p.rig.root.position);
         p.rig.root.rotation.order = "YXZ";
         p.rig.root.rotation.set(p.pitch, p.yaw, p.roll);
-        if (p.rig.updateVisuals) {
-          p.rig.updateVisuals(dt, {
-            wheelOffsets: p.wheelOffsets, wheelSpins: p.wheelSpins, blownTires: [], steerAngle: p.steerAngle,
-            camberDeg: 0, toeDeg: 0, headlights: true, glassHp: 100, lightbar: false, hasLightbar: false,
-            headlightL: 100, headlightR: 100, wipersOn: false, inCockpitCam: false, isEmpty: false,
-            hasPassenger: true, passengerCount: 1, hasBtrTurret: p.isHeavy || p.isTank, turretYaw: p.turretYaw, gunPitch: p.gunPitch,
-            braking, reversing: false, hazards: false, hoodOpen: false, smokeLevel: p.hp < 45 ? 0.75 : 0,
-            dirtLevel: 0.18, snowLevel: 0, backfireTimer: 0, cargoTilt: 0, rideHeight: 0,
-            thermalMode: this.thermalMode || 0, coolantTemp: 88, egtTemp: 380, barrelHeat: 0, speedKmh: p.spd * 3.6
-          });
-        }
-        if (p.matLightB && p.matLightR) {
-          p.matLightB.color.setHex(blinkPhase === 0 ? 0x1ea8ff : 0x091d3b);
-          p.matLightR.color.setHex(blinkPhase === 1 ? 0xff1e38 : 0x3b0a12);
+        p._visTick = ((p._visTick || 0) + 1) & 3;
+        const doVis = (dist < 140) || (dist < 360 && (p._visTick & 1) === 0) || !p._visInited;
+        if (doVis && p.rig.updateVisuals) {
+          p._visInited = true;
+          for (let wi = 0; wi < p.wheelSpins.length; wi++) {
+            p.wheelSpins[wi] = p.wheelSpin;
+            p.wheelOffsets[wi] = -0.22 + Math.sin(p.wheelSpin * 2 + wi) * 0.03;
+          }
+          vis.wheelOffsets = p.wheelOffsets; vis.wheelSpins = p.wheelSpins; vis.steerAngle = p.steerAngle;
+          vis.hasBtrTurret = p.isHeavy || p.isTank; vis.turretYaw = p.turretYaw; vis.gunPitch = p.gunPitch;
+          vis.braking = braking; vis.smokeLevel = p.hp < 45 ? 0.75 : 0; vis.dirtLevel = 0.18;
+          vis.thermalMode = this.thermalMode || 0; vis.speedKmh = p.spd * 3.6;
+          vis.skipTracks = dist > 120;
+          p.rig.updateVisuals(dt, vis);
         }
       }
-      if (this.particles && p.spd > 8 && Math.random() < dt * 10) {
-        this.particles.emitCrashBurst(p.gx - fx * 1.4, p.gy + 0.25, p.gz - fz * 1.4, 0.22, "dirt", this.weather ? this.weather.weather : "clear");
+      if (this.particles && dist < 120 && p.spd > 10 && Math.random() < dt * 4) {
+        this.particles.emitRGB(
+          p.gx - fx * 1.4, p.gy + 0.25, p.gz - fz * 1.4,
+          (Math.random() - 0.5) * 1.6, 1.2 + Math.random() * 1.0, (Math.random() - 0.5) * 1.6,
+          0.62, 0.54, 0.42, 0.45, -2.0, 1.1
+        );
       }
     }
     if (this._btrWarnCd > 0) this._btrWarnCd = Math.max(0, this._btrWarnCd - dt);
-
-    // 2B. v20.0 SOLID POLICE-TO-POLICE CRASH COLLISIONS (Zero Phasing — Realistic Pursuit Chase Pileups!)
-    for (let a = 0; a < this.militiaPatrols.length; a++) {
-      const pa = this.militiaPatrols[a];
-      for (let b = a + 1; b < this.militiaPatrols.length; b++) {
-        const pb = this.militiaPatrols[b];
-        const dxP = pb.gx - pa.gx, dzP = pb.gz - pa.gz;
-        const minSep = (pa.isTank || pb.isTank) ? 6.4 : ((pa.isHeavy || pb.isHeavy) ? 5.2 : 3.9);
-        const d2 = dxP * dxP + dzP * dzP;
-        if (d2 < minSep * minSep && d2 > 1e-4) {
-          const dP = Math.sqrt(d2);
-          const nx = dxP / dP, nz = dzP / dP;
-          const overlap = (minSep - dP) * 0.55;
-          pa.gx -= nx * overlap; pa.gz -= nz * overlap;
-          pb.gx += nx * overlap; pb.gz += nz * overlap;
-          const relS = Math.hypot((pa.vx || 0) - (pb.vx || 0), (pa.vz || 0) - (pb.vz || 0));
-          pa.spd *= 0.72; pb.spd *= 0.72;
-          pa.yaw -= 0.18; pb.yaw += 0.18;
-          if (relS > 7.5 && (!pa._colCd || performance.now() > pa._colCd)) {
-            pa._colCd = performance.now() + 700;
-            if (this.audio && this.audio.playImpact && closestDist < 120) this.audio.playImpact(Math.min(0.65, relS * 0.03));
-            if (this.particles) this.particles.emitCrashBurst((pa.gx + pb.gx) * 0.5, pa.gy + 1.0, (pa.gz + pb.gz) * 0.5, 0.55, "rock", this.weather ? this.weather.weather : "clear");
-            if (!pa.dead && !pa.isTank) pa.hp -= relS * 0.8;
-            if (!pb.dead && !pb.isTank) pb.hp -= relS * 0.8;
-          }
-        }
-      }
-    }
 
     // Broadcast active police pursuit positions at 3.3 Hz ONLY when patrols exist (or once on clear) and peers are connected!
     const hasPatrols = this.militiaPatrols.length > 0;
