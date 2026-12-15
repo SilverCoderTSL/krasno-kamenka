@@ -86,12 +86,13 @@
 }
 .sm-title {
   margin: 2px 0 0 0;
-  font-size: clamp(22px, 2.7vw, 34px);
+  font-size: clamp(18px, 2.1vw, 28px);
   font-style: italic;
-  letter-spacing: 1.5px;
+  letter-spacing: 1.4px;
   color: #ffffff;
   font-weight: 900;
-  line-height: 1.02;
+  line-height: 1.05;
+  white-space: nowrap;
   text-transform: uppercase;
   text-shadow:
     0 3px 0 rgba(0, 0, 0, 0.85),
