@@ -287,6 +287,7 @@ KK.Game = class Game {
     this.remoteBoatMount = null;  // { ownerPeerId, boatId, bayIdx, bx, bz, deckY } — car mounted on friend's ship!
     this._pendingCashTx = new Map();
     this.cryptids = new KK.CryptidManager(this.scene, this.world);
+    this.plakuchiy = KK.PlakuchiyManager ? new KK.PlakuchiyManager(this.scene, this.world, this.audio) : null;
     this.oceanCryptids = KK.OceanCryptidManager ? new KK.OceanCryptidManager(this.scene, this.world) : null;
     this.savannaMechas = KK.SavannaMechaManager ? new KK.SavannaMechaManager(this.scene, this.world) : null;
     this.aiFortress = KK.AiFortressSystem ? new KK.AiFortressSystem(this.scene, this.world) : null;

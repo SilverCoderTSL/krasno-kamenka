@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v32.0.11";
-KK.VERSION_FULL = "v32.0.11 ONLINE";
+KK.VERSION = "v32.1.0";
+KK.VERSION_FULL = "v32.1.0 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -17,13 +17,13 @@ KK.ISLANDS = [
   { id: 2, name: "Zolotoy Savanna",         cx: -68000, cz:  61000, rx: 17500, rz: 15000, biome: "savanna",       peakH: 95,  labelColor: "#ffd166" },
   { id: 3, name: "Severnyy Proving Ground", cx: -65000, cz: -67000, rx: 16500, rz: 15000, biome: "arctic",        peakH: 220, labelColor: "#8ecae6" },
   { id: 4, name: "Coral Smuggler's Cay",    cx:  77000, cz:  -6000, rx:  4800, rz:  4200, biome: "tropical",      peakH: 38,  labelColor: "#48cae4" },
-  { id: 5, name: "Site-140 Black Rock",     cx:  68000, cz: -68000, rx:  4400, rz:  4100, biome: "radioactive",   peakH: 62,  labelColor: "#b8ff3b" },
+  { id: 5, name: "Ostrov Pepel-140",        cx:  68000, cz: -68000, rx: 16500, rz: 14500, biome: "radioactive",   peakH: 195, labelColor: "#b8ff3b" },
   // v18.5 TROPIKA TROPIKAN ARCHIPELAGO — 4 Surrounding Tropical Islands of Varying Sizes!
   { id: 6, name: "Pulau Rempah",            cx:  91200, cz:  57500, rx:  4400, rz:  3600, biome: "tropical",      peakH: 68,  labelColor: "#34d399" },
   { id: 7, name: "Pulau Batu Api",          cx:  64800, cz:  86200, rx:  7200, rz:  6000, biome: "tropical",      peakH: 145, labelColor: "#10b981" },
   { id: 8, name: "Pulau Kelapa Barat",      cx:  47500, cz:  74800, rx:  5200, rz:  4400, biome: "tropical",      peakH: 74,  labelColor: "#6ee7b7" },
   { id: 9, name: "Pulau Naga Utara",        cx:  77800, cz:  41200, rx:  3800, rz:  3200, biome: "tropical",      peakH: 52,  labelColor: "#5eead4" },
-  // v21.2 ROGUE AI FORTRESS ISLAND (~2.1km radius between Severnyy Proving Ground & Site-140 Black Rock!)
+  // v21.2 ROGUE AI FORTRESS ISLAND (~2.1km radius between Severnyy Proving Ground & Ostrov Pepel-140!)
   { id: 10, name: "Bastion-140 (AI Fortress)", cx: 2000, cz: -67500, rx: 2150, rz: 2050, biome: "radioactive", peakH: 72, labelColor: "#ff3b5c", isFortress: true },
   // #74 Staging Outpost Isle just outside Bastion-140 perimeter for tank, boat & air assaults
   { id: 11, name: "Outpost Vostok (Staging Isle)", cx: -3500, cz: -65800, rx: 1150, rz: 1020, biome: "arctic", peakH: 26, labelColor: "#38bdf8" }
@@ -44,6 +44,7 @@ KK.AIRSTRIPS = [
   { id: "savanna_strip",   name: "Zolotoy Intl Airport (RWY 36L/18R)", x: -64080, z:  60800, len: 1520, width: 48, yaw: 0.0,  surface: "asphalt", isInternational: true  },
   { id: "vostok_staging_strip", name: "Outpost Vostok Staging Airfield", x: -3620, z: -65900, len: 540, width: 30, yaw: 0.0, surface: "asphalt", isInternational: false },
   { id: "savanna_strip_e", name: "Zolotoy Intl Airport (RWY 36R/18L)", x: -63120, z:  60800, len: 1420, width: 44, yaw: 0.0,  surface: "asphalt", isInternational: true, isSecondaryRunway: true },
+  { id: "pepel140_strip", name: "Chernograd-0 Dead-Zone Airfield (CZD)", x: 72960, z: -68200, len: 1420, width: 44, yaw: 0.0, surface: "asphalt", isPepelAirport: true },
   { id: "arctic_strip",   name: "Severnyy Ice Runway",             x: -64100, z: -66600, len: 560, width: 30, yaw: 0.1,  surface: "asphalt", isInternational: false },
   { id: "cay_strip",      name: "Coral Cay Bush Strip",            x:  77450, z:  -5900, len: 360, width: 22, yaw: 0.4,  surface: "gravel",  isInternational: false }
 ];
@@ -73,6 +74,27 @@ KK.ZOLOTOY_AIRPORT = {
   rwyWestX: -480,   // Runway 36L / 18R local X
   rwyEastX:  480    // Runway 36R / 18L local X
 };
+
+// v32.1 OSTROV PEPEL-140: CHERNOGRAD-0 NUCLEAR WASTELAND MEGA-CITY & DERELICT AIRFIELD (CZD)
+KK.PEPEL_CITY = {
+  cx: 68000, cz: -68000,
+  halfSpan: 1550,   // 3,100m x 3,100m sunken mountain-ringed dead metropolis (loose ruined twin of Zolotoy!)
+  ringRadius: 1240, // Cracked outer ring expressway linking the 3 bored mountain tunnel portals
+  roadWidth: 20.0,
+  spireHeight: 680  // Half-sheared leaning Bastion Spire centerpiece
+};
+KK.PEPEL_AIRPORT = {
+  cx: 73400, cz: -68200,
+  halfX: 720,
+  halfZ: 920,
+  rwyWestX: -440,   // Clear landable west runway (36L/18R)
+  rwyEastX:  440    // Cratered east runway with snapped airliner wreck
+};
+KK.PEPEL_TUNNELS = [
+  { id: "pepel_tun_west",  name: "West Quarantine Mountain Tunnel", cx: 65750, cz: -68000, len: 560, halfW: 11.5, h: 10.5, axis: "x" },
+  { id: "pepel_tun_east",  name: "East CZD Airfield Tunnel",        cx: 70700, cz: -68100, len: 680, halfW: 11.5, h: 10.5, axis: "x" },
+  { id: "pepel_tun_north", name: "North Reactor Pass Tunnel",       cx: 68000, cz: -70350, len: 520, halfW: 11.5, h: 10.5, axis: "z" }
+];
 
 // Colossal 6-Lane Ocean Mega-Bridge (Mainland SW <-> Zolotoy Savanna NE, auto-snapped to shorelines!)
 KK.MEGA_BRIDGE = {
@@ -121,7 +143,7 @@ KK.PORTS = [
   { id: "port_savanna",  name: "Savanna Marina Port",        x: -55800, z:  70400, dirAng:  0.65, islandId: 2, nearTownId: 19, portTownId: 19   },
   { id: "port_arctic",   name: "Borey Icebreaker Port",      x: -52400, z: -58200, dirAng:  0.62, islandId: 3, nearTownId: 12, portTownId: 12   },
   { id: "port_cay",      name: "Coral Cay Smuggler Pier",    x:  72800, z:  -5600, dirAng:  3.05, islandId: 4, nearTownId: 13, portTownId: 13   },
-  { id: "port_site140",  name: "Site-140 Quarantine Pier",   x:  64800, z: -65200, dirAng:  2.42, islandId: 5, nearTownId: 14, portTownId: 14   },
+  { id: "port_site140",  name: "Pepel-140 Quarantine Pier",   x:  56800, z: -61800, dirAng:  2.42, islandId: 5, nearTownId: 14, portTownId: 14   },
   // v18.5 4 New Tropika Outer Archipelago Ports!
   { id: "port_rempah",   name: "Pelabuhan Rempah (Spice Isle)",   x: 87400, z: 57600, dirAng:  3.10, islandId: 6, nearTownId: 26, portTownId: 26 },
   { id: "port_batu_api", name: "Pelabuhan Batu Api (South Isle)", x: 64600, z: 80600, dirAng: -1.55, islandId: 7, nearTownId: 27, portTownId: 27 },
@@ -204,7 +226,7 @@ KK.TOWNS = [
   { id: 11, name: "Zolotoy City (Metro Center)", survivability: "HIGH", survScore: 98, survColor: "#ffd166", survNote: "4× Area Dubai Mega-City • 828m Burj Mahiba, 8-Lane Expressway, 4-Level Parking Hub, Grand Mall, Canal & Elevated Metro", biome: "savanna", x: -68000, z: 61000, hasGarage: true, hasDock: true, isIsland: true, isMetro: true, desc: "HQ of the Southern Defense Pact & Silver Directive! Colossal 3.36×3.36 km Dubai-inspired savanna megacity crowned by the 828m Burj Mahiba, Sheikh Zolotoy 8-lane expressway with curved off-ramps into a 4-level spiral parking hub & 2-story enterable Grand Mahiba Mall, Zolotoy Canal & Marina, Old Souk, Crescent Arch Hotel & Elevated Metro!" },
   { id: 12, name: "Borey Icebreaker Port", survivability: "LOW", survScore: 42, survColor: "#8ecae6", survNote: "Frozen Syndicate polar hub • Sanctioned smugglers & sea-ice flats", biome: "arctic", x: -58500, z: -63500, hasGarage: true, hasDock: true, isIsland: true, desc: "Sanctioned Frozen Syndicate harbor run by crooked port bosses trading stripped Arctic alloys down the Site-140 Smuggler Corridor." },
   { id: 13, name: "Coral Cay Smuggler Pier", survivability: "HIGH", survScore: 84, survColor: "#48cae4", survNote: "Smuggler Corridor Exchange • Arctic alloys swapped for rice & stolen diesel", biome: "tropical", x: 77000, z: -6000, hasGarage: true, hasDock: true, isIsland: true, desc: "Neutral turquoise atoll at the mouth of the Site-140 Smuggler Corridor where Severnyy runners swap Arctic alloys for Tropikan rice & stolen Savanna diesel." },
-  { id: 14, name: "Site-140 Exclusion Zone", survivability: "EXTREME", survScore: 10, survColor: "#b8ff3b", survNote: "Former Vostochny Combine • Glassed Reactor Sarcophagus & Smuggler Rim", biome: "radioactive", x: 68000, z: -68000, hasGarage: true, hasDock: true, isIsland: true, desc: "Ruins of the Vostochny Combine fast-breeder complex glassed in the White Flash 9 years ago. Cracked sarcophagus, Geiger storms, and a clandestine Syndicate smuggler jetty on its outer rim." },
+  { id: 14, name: "Chernograd-0 (Pepel-140)", survivability: "EXTREME", survScore: 10, survColor: "#b8ff3b", survNote: "Glassed Metropolis • Mountain-Ringed Dead City, Tunnels & ANOMALY-09", biome: "radioactive", x: 68000, z: -68000, hasGarage: true, hasDock: true, isIsland: true, desc: "Loose ruined twin of Zolotoy buried inside Ostrov Pepel-140's scorched mountain ring. Operational bunker garages staffed by lone haggard survivors; beware nightfall when Plakuchiy awakens." },
   { id: 15, name: "Desa Kabut (Highland Village)", survivability: "MODERATE", survScore: 62, survColor: "#2de08b", survNote: "Large Tropikan terraced village between twin volcanoes", biome: "tropical", x: 69200, z: 62200, hasGarage: true, hasDock: true, isIsland: true, desc: "Bustling highland village packed with stilt houses, warung stalls & tight winding switchbacks between Gunung Api & Gunung Danau." },
   { id: 16, name: "Danau Merah (Crater Lake)", survivability: "LOW", survScore: 48, survColor: "#ff9f1c", survNote: "Volcanic crater lake village & dirt jungle airstrip", biome: "tropical", x: 78600, z: 69400, hasGarage: true, hasDock: true, isIsland: true, desc: "Misty highland village overlooking the volcanic crater lake. Iffy bridges & narrow hairpins — heavy trucks beware!" },
   { id: 17, name: "Solnechny Heights (Superhuman Suburb)", survivability: "HIGH", survScore: 94, survColor: "#ffd166", survNote: "Neo-futurist titanium sky-villas • Megastructure solar pylons & bridgehead defense", biome: "savanna", x: -57200, z: 53400, hasGarage: true, hasDock: true, isIsland: true, desc: "Elevated industrial-superhuman residential enclave perched above the Savanna Mega-Bridge checkpoint — glass sky-villas, glowing titanium energy pylons & automated solar arches." },

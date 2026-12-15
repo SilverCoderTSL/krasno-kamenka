@@ -1338,6 +1338,7 @@ Object.assign(KK.Game.prototype, {
       this.planes._crashPlane(this.planes.activePlane, crashWhy, this);
     }
     if (this.oceanCryptids) this.oceanCryptids.update(dt, this.vehicle, this.boats, this.particles, this.audio, this.ui, this.network, this.hazards);
+    if (this.plakuchiy) this.plakuchiy.update(dt, focusGx, focusGz, this);
     if (_rec) _rec.markStage("weather_cryptids", performance.now() - _tWth0);
     const _tMch0 = _rec ? performance.now() : 0;
     if (this.savannaMechas) {
@@ -2617,7 +2618,7 @@ Object.assign(KK.Game.prototype, {
     }
     const fullModalCovers = !!(this.ui && (this.ui.activeModal === "garage" || this.ui.activeModal === "map"));
     if (!this._contextLost && !fullModalCovers) {
-      // v32.0.11 PERF: Hide dormant 0-intensity dynamic lights so Three.js strips unused PBR light loops
+      // v32.1.0 PERF: Hide dormant 0-intensity dynamic lights so Three.js strips unused PBR light loops
       // from every pixel of the 1920x911 screen (huge Intel UHD 630 fragment-shader speedup!)
       const syncL = (lt) => { if (lt) { const on = (lt.intensity || 0) > 0.001; if (lt.visible !== on) lt.visible = on; } };
       syncL(this._flashlightSpot);
@@ -2752,7 +2753,7 @@ Object.assign(KK.Game.prototype, {
             const nTrc = this.tracers ? this.tracers.length : 0;
 
             el.textContent =
-              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.11"} DEEP PROFILER [F3: Hide] ━━\n` +
+              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.1.0"} DEEP PROFILER [F3: Hide] ━━\n` +
               `FPS: ${fps} (5% Low: ${low1}) | Frame: ${ms}ms | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
               `GPU: ${gpuName}\n` +
               `Res: ${this.canvas.width}×${this.canvas.height} (DPR ${this.renderer.getPixelRatio().toFixed(2)}) | Shaders: ${shdProg}\n` +

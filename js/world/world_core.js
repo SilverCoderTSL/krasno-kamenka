@@ -166,6 +166,7 @@ KK.World = class World {
     this._buildMegaBridgeCheckpoints();
     this._buildMainlandGhostCities();
     this._buildSite140SmugglerDock();
+    if (this._buildPepelWastelandCity) this._buildPepelWastelandCity();
     this._buildSavannaIronRing();
     this._buildSavannaHighwayInfrastructure();
     this._buildTropikaArchipelagoWorld();
@@ -221,6 +222,7 @@ KK.World = class World {
     await report(74, "Placing ruins, airstrips & savanna highways...");
     this._buildMainlandGhostCities();
     this._buildSite140SmugglerDock();
+    if (this._buildPepelWastelandCity) this._buildPepelWastelandCity();
     this._buildSavannaIronRing();
     this._buildSavannaHighwayInfrastructure();
     this._buildTropikaArchipelagoWorld();
@@ -521,8 +523,16 @@ KK.World = class World {
           landH = targetPlateau * Math.max(0.15, mask) + Math.pow(ridge, 1.5) * 18 * mask;
         }
       } else if (isl.biome === "radioactive") {
-        // Bleak Chernobyl-style coastal wasteland plateau on Site-140 Black Rock!
-        landH += Math.pow(ridge, 1.8) * (isl.peakH || 58) * mask + 14 * mask;
+        if (isl.id === 5) {
+          // v32.1 Ostrov Pepel-140: Sunken Chernograd-0 valley ringed by towering scorched basalt mountains!
+          const dCity = Math.hypot(gx - isl.cx, gz - isl.cz);
+          const ringEnv = Math.exp(-Math.pow((dCity - 2850) / 1150, 2)); // Dramatic alpine mountain ring right where tunnels bore through!
+          const outerMtn = Math.max(0, (dCity - 4200) / 8500) * Math.pow(ridge, 1.5) * 145 * mask;
+          landH += 14 * mask + ringEnv * (115 + Math.pow(ridge, 1.35) * 95) * mask + outerMtn + Math.pow(ridge, 2.0) * 32 * mask;
+        } else {
+          // Bastion-140 AI Fortress outer radioactive terrain
+          landH += Math.pow(ridge, 1.8) * (isl.peakH || 58) * mask + 14 * mask;
+        }
       }
 
       // Smooth coastal beach drop-off into ocean floor
@@ -606,10 +616,22 @@ KK.World = class World {
       const za = KK.ZOLOTOY_AIRPORT;
       za._baseH = Math.max((KK.SEA_LEVEL || -32) + 8.0, sampleRingAvg(za.cx, za.cz, 160));
     }
+    if (KK.PEPEL_CITY) {
+      const pc = KK.PEPEL_CITY;
+      pc._baseH = Math.max((KK.SEA_LEVEL || -32) + 12.0, sampleRingAvg(pc.cx, pc.cz, 180));
+    }
+    if (KK.PEPEL_AIRPORT) {
+      const pa = KK.PEPEL_AIRPORT;
+      pa._baseH = (KK.PEPEL_CITY && KK.PEPEL_CITY._baseH !== undefined)
+        ? KK.PEPEL_CITY._baseH
+        : Math.max((KK.SEA_LEVEL || -32) + 12.0, sampleRingAvg(pa.cx, pa.cz, 160));
+    }
     if (KK.AIRSTRIPS) {
       for (const a of KK.AIRSTRIPS) {
         if (a.isInternational && KK.ZOLOTOY_AIRPORT && KK.ZOLOTOY_AIRPORT._baseH !== undefined) {
           a._baseH = KK.ZOLOTOY_AIRPORT._baseH;
+        } else if (a.isPepelAirport && KK.PEPEL_AIRPORT && KK.PEPEL_AIRPORT._baseH !== undefined) {
+          a._baseH = KK.PEPEL_AIRPORT._baseH;
         } else {
           a._baseH = Math.max((KK.SEA_LEVEL || -32) + 4.0, sampleRingAvg(a.x, a.z, 38));
         }
@@ -926,6 +948,43 @@ KK.World = class World {
         const bA = edgeD <= 0 ? 1.0 : Math.max(0, 1.0 - edgeD / 120);
         const sA = bA * bA * (3 - 2 * bA);
         h = h * (1 - sA) + za._baseH * sA;
+      }
+    }
+    // v32.1 Ostrov Pepel-140: Chernograd-0 sunken valley, CZD derelict airport & 3 bored mountain tunnel corridors!
+    if (KK.PEPEL_CITY && KK.PEPEL_CITY._baseH !== undefined) {
+      const pc = KK.PEPEL_CITY;
+      const dC = Math.hypot(gx - pc.cx, gz - pc.cz);
+      if (dC < pc.halfSpan + 320) {
+        const bC = dC < pc.halfSpan + 110 ? 1.0 : Math.max(0, 1.0 - (dC - (pc.halfSpan + 110)) / 210);
+        const sC = bC * bC * (3 - 2 * bC);
+        h = h * (1 - sC) + pc._baseH * sC;
+      }
+    }
+    if (KK.PEPEL_AIRPORT && KK.PEPEL_AIRPORT._baseH !== undefined) {
+      const pa = KK.PEPEL_AIRPORT;
+      const ox = Math.max(0, Math.abs(gx - pa.cx) - pa.halfX);
+      const oz = Math.max(0, Math.abs(gz - pa.cz) - pa.halfZ);
+      const edgeD = Math.max(ox, oz);
+      if (edgeD < 140) {
+        const bA = edgeD <= 0 ? 1.0 : Math.max(0, 1.0 - edgeD / 140);
+        const sA = bA * bA * (3 - 2 * bA);
+        h = h * (1 - sA) + pa._baseH * sA;
+      }
+    }
+    if (KK.PEPEL_TUNNELS && KK.PEPEL_CITY && KK.PEPEL_CITY._baseH !== undefined) {
+      const tFloor = KK.PEPEL_CITY._baseH;
+      for (let ti = 0; ti < KK.PEPEL_TUNNELS.length; ti++) {
+        const tun = KK.PEPEL_TUNNELS[ti];
+        const along = tun.axis === "x" ? Math.abs(gx - tun.cx) : Math.abs(gz - tun.cz);
+        const across = tun.axis === "x" ? Math.abs(gz - tun.cz) : Math.abs(gx - tun.cx);
+        const halfL = tun.len * 0.5 + 180;
+        if (along < halfL && across < tun.halfW + 34) {
+          const uA = across <= tun.halfW + 3 ? 1.0 : Math.max(0, 1.0 - (across - (tun.halfW + 3)) / 31);
+          const uL = along <= tun.len * 0.5 + 60 ? 1.0 : Math.max(0, 1.0 - (along - (tun.len * 0.5 + 60)) / 120);
+          const u = uA * uL;
+          const s = u * u * (3 - 2 * u);
+          h = h * (1 - s) + tFloor * s;
+        }
       }
     }
     if (KK.PORTS) {

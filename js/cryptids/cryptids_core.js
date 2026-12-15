@@ -93,6 +93,13 @@ KK.CryptidManager = class CryptidManager {
   applyBulletHit(gx, gy, gz, audio, hasAcousticJam = false, caliberMm = 14.5) {
     // Exponential caliber power: 14.5mm (~0.10x), 23mm (~0.24x), 40mm (~0.80x)
     const calPow = Math.pow(Math.max(12, caliberMm) / 40.0, 2.1);
+    const plk = KK._activePlakuchiy;
+    if (plk && plk.alive && plk.mesh && plk.mesh.visible && Math.hypot(plk.gx - gx, plk.gz - gz) < 4.5 && gy >= plk.gy - 0.5 && gy <= plk.gy + 4.4) {
+      const dmg = Math.max(18, caliberMm * 2.4);
+      const res = plk.damage(dmg, { x: gx, y: gy, z: gz }, window._kkGame || null);
+      if (audio && audio.playImpact) audio.playImpact(0.45);
+      return { hit: true, name: `Plakuchiy (${res.zone})`, kind: "plakuchiy" };
+    }
     for (const c of this.allList) {
       if (c.state === "dormant" || c.state === "submerged" || c.state === "resting") continue;
       if (c.kind === "sandworm" && c.state !== "stalk" && c.state !== "erupt" && c.state !== "burrow") continue;
@@ -210,6 +217,18 @@ KK.CryptidManager = class CryptidManager {
 
     // v14.2: APFSDS IS A SINGLE PINPOINT DART (ZERO BLAST RADIUS!) — HE/HESH/Thermobaric have wide blast shockwaves!
     const blastRad = isAp ? 0.0 : (isTherm ? 46.0 : (shellType === "rocket122" ? 42.0 : (isRlg ? 30.0 : (isHe ? 26.0 : 22.0))));
+
+    const plk = KK._activePlakuchiy;
+    if (plk && plk.alive && plk.mesh && plk.mesh.visible) {
+      const dPlk = Math.hypot(plk.gx - gx, plk.gz - gz);
+      const hitR = Math.max(5.5, blastRad * 0.55);
+      if (dPlk < hitR && Math.abs(plk.gy + 1.8 - gy) < Math.max(6.0, blastRad * 0.5)) {
+        const dmg = Math.max(240, cal * 3.8) * Math.max(0.35, 1.0 - dPlk / (hitR + 2));
+        const res = plk.damage(dmg, { x: gx, y: gy, z: gz }, window._kkGame || null);
+        if (audio && audio.playImpact) audio.playImpact(0.9);
+        return { hit: true, name: `Plakuchiy (${res.zone})`, kind: "plakuchiy" };
+      }
+    }
 
     const swm = this.sandworm;
     // HE / Thermobaric desert blast acts as a seismic lure (draws the Sandwyrm toward the crater!)
