@@ -175,7 +175,7 @@ Object.assign(KK.World.prototype, {
     plaza.position.set(0, 0.16, 0); cityGrp.add(plaza);
     const craterRim = new THREE.Mesh(new THREE.TorusGeometry(48, 4.2, 6, 20), matRubble);
     craterRim.rotation.x = Math.PI / 2; craterRim.position.set(0, 1.3, 0); cityGrp.add(craterRim);
-    const radPool = new THREE.Mesh(new THREE.CircleGeometry(40, 18), matRadGlow);
+    const radPool = new THREE.Mesh(new THREE.CircleGeometry(40, 18), matAshSoil);
     radPool.rotation.x = -Math.PI / 2; radPool.position.set(0, 0.36, 0); cityGrp.add(radPool);
 
     // ------------------------------------------------------------------------
