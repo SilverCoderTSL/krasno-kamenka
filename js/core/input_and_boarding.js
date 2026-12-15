@@ -444,7 +444,7 @@ Object.assign(KK.Game.prototype, {
       else if (code === "Digit7") {
         if (!e.repeat) this.toggleCruiseControl();
       }
-      else if (code === "Digit8" && !e.repeat) {
+      else if (code === "KeyN" && !e.repeat) {
         const gPos = this.onFoot ? { x: this.playerFoot.x, z: this.playerFoot.z } : { x: this.vehicle.pos.x, z: this.vehicle.pos.z };
         if (this.world && this.world.tryTogglePepelBastionGate) {
           this.world.tryTogglePepelBastionGate(gPos.x, gPos.z, this);
