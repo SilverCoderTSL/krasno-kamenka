@@ -59,18 +59,31 @@ Object.assign(KK.World.prototype, {
       });
     };
 
-    const addHaggardSurvivor = (parent, lx, ly, lz, rotY = 0) => {
+    const addHaggardSurvivor = (parent, lx, ly, lz, rotY = 0, label = "SURVIVOR") => {
       const sGrp = new THREE.Group();
       sGrp.position.set(lx, ly, lz);
       sGrp.rotation.y = rotY;
-      const legs = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.14, 0.85, 6), matDarkCore);
-      legs.position.y = 0.42; sGrp.add(legs);
-      const coat = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.28, 0.88, 7), matCoat);
-      coat.position.set(0, 1.10, 0.04); coat.rotation.x = 0.16; sGrp.add(coat);
-      const head = new THREE.Mesh(new THREE.SphereGeometry(0.16, 7, 6), matPale);
-      head.position.set(0, 1.62, 0.12); sGrp.add(head);
-      const mask = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.11, 0.14), matDarkCore);
-      mask.position.set(0, 1.56, 0.24); sGrp.add(mask);
+      // Use the game's real Avatar Maker (KK.AvatarBuilder) for authentic haggard wasteland survivors!
+      if (KK.AvatarBuilder && KK.AvatarBuilder.buildHumanAvatar) {
+        const av = KK.AvatarBuilder.buildHumanAvatar(label, "#363c33", {
+          skinTone: "#b5b8ae",
+          hairColor: "#242624",
+          hairStyle: "messy",
+          pantsColor: "#202320",
+          bootsColor: "#141414",
+          hat: "beanie",
+          hatColor: "#2b2f2a",
+          beard: true
+        }, { isNpc: true, noShadow: true });
+        const avRoot = (av && av.root) ? av.root : av;
+        if (avRoot && avRoot.isObject3D) {
+          avRoot.scale.set(0.92, 0.96, 0.92); // Gaunt, weathered build
+          avRoot.rotation.x = 0.08;           // Slight haggard stoop
+          avRoot.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
+          sGrp.add(avRoot);
+        }
+      }
+      // Glowing orange burn-barrel next to the haggard mechanic
       const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.40, 0.95, 8), matRust);
       barrel.position.set(1.15, 0.48, 0.4); sGrp.add(barrel);
       const ember = new THREE.Mesh(new THREE.SphereGeometry(0.32, 6, 5), matFire);

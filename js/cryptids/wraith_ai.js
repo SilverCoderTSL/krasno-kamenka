@@ -228,10 +228,12 @@ KK.PlakuchiyManager = class PlakuchiyManager {
         }
       }
     } else if (this.phase === 4) {
-      // PHASE 4: 10s 5-FINGER COUNTDOWN -> RELENTLESS PURSUIT (Even into service bays!)
+      // PHASE 4: 10s 5-FINGER COUNTDOWN -> RELENTLESS PURSUIT (Even into service bays & on foot!)
       this.yaw = targetYaw;
       if (!this.chasing) {
-        this.fingerTimer += dt;
+        // On foot close-up: fingers snap slightly faster (1.3s/finger) so it doesn't just stand around!
+        const tickRate = (game && game.onFoot && distP < 30) ? 1.55 : 1.0;
+        this.fingerTimer += dt * tickRate;
         const expectedLeft = Math.max(0, 5 - Math.floor(this.fingerTimer / 2.0));
         if (expectedLeft < this.fingersRemaining) {
           this.fingersRemaining = expectedLeft;
@@ -243,8 +245,8 @@ KK.PlakuchiyManager = class PlakuchiyManager {
         }
       } else {
         // City-core proximity speed curve: 145 km/h (40 m/s) outer roads -> 325 km/h (90 m/s) downtown Chernograd-0!
-        const maxChaseMs = 40.0 + closeness * 50.0;
-        const ramp = Math.min(1.0, (this.fingerTimer - 10.0) * 0.25 + 0.25);
+        const maxChaseMs = (game && game.onFoot) ? (14.0 + closeness * 16.0) : (40.0 + closeness * 50.0);
+        const ramp = Math.min(1.0, (this.fingerTimer - 10.0) * 0.25 + 0.35);
         moveSpd = (this.staggerTimer > 0) ? (maxChaseMs * 0.22) : (maxChaseMs * ramp);
 
         // Give up only if player escapes > 620m away or flies high overhead
@@ -269,35 +271,41 @@ KK.PlakuchiyManager = class PlakuchiyManager {
     this.mesh.rotation.y = this.yaw;
 
     // ------------------------------------------------------------------------
-    // CONTACT / ATTACK & HIGH-SPEED VEHICLE RAM DAMAGE
+    // CONTACT / ATTACK (REAL ON-FOOT damageLocalPlayer + VEHICLE RAM / MAUL!)
     // ------------------------------------------------------------------------
     if (distP < 5.2 && game) {
       const vehSpdKmh = (!game.onFoot && game.vehicle && game.vehicle.vel)
         ? Math.hypot(game.vehicle.vel.x, game.vehicle.vel.z) * 3.6 : 0;
       if (vehSpdKmh > 65 && this.attackCd <= 0) {
-        // Ramming Plakuchiy at high speed deals heavy impact damage & staggers it!
         this.damage(vehSpdKmh * 2.2, { y: this.gy + 1.5 }, game);
         this.staggerTimer = 1.4;
         this.attackCd = 1.6;
         if (game.audio && game.audio.playImpact) game.audio.playImpact(0.85);
       } else if (this.chasing && this.attackCd <= 0) {
-        this.attackCd = 1.8;
+        this.attackCd = 1.65;
         if (this.wAudio) this.wAudio.playJumpscareStinger();
-        if (game.cameraShake !== undefined) game.cameraShake = Math.max(game.cameraShake, 0.95);
+        if (game.cameraShake !== undefined) game.cameraShake = Math.max(game.cameraShake, 1.0);
         if (game.onFoot) {
-          if (typeof game.playerHp === "number") game.playerHp = Math.max(0, game.playerHp - 42);
-        } else if (game.vehicle && game.vehicle.vState && game.vehicle.vState.health) {
-          game.vehicle.vState.health.body = Math.max(0, game.vehicle.vState.health.body - 24);
-          if (game.vehicle.vel) {
-            game.vehicle.vel.x += Math.sin(this.yaw) * 10;
-            game.vehicle.vel.z += Math.cos(this.yaw) * 10;
+          const kv = { x: Math.sin(this.yaw) * 10.5, y: 6.5, z: Math.cos(this.yaw) * 10.5 };
+          if (typeof game.damageLocalPlayer === "function") {
+            game.damageLocalPlayer(48, "ANOMALY-09 PLAKUCHIY", kv, false, null, false);
+          } else if (typeof game.playerHp === "number") {
+            game.playerHp = Math.max(0, game.playerHp - 48);
           }
+          if (game.ui && game.ui.toast) game.ui.toast("☠ PLAKUCHIY TORE INTO YOU! Run or shoot its Open Maw!", true);
+        } else if (game.vehicle && game.vehicle.vState && game.vehicle.vState.health) {
+          game.vehicle.vState.health.body = Math.max(0, game.vehicle.vState.health.body - 26);
+          if (game.vehicle.vel) {
+            game.vehicle.vel.x += Math.sin(this.yaw) * 11;
+            game.vehicle.vel.z += Math.cos(this.yaw) * 11;
+          }
+          if (game.ui && game.ui.toast) game.ui.toast("☠ PLAKUCHIY SLAMMED YOUR RIG!", true);
         }
       }
     }
 
     // ------------------------------------------------------------------------
-    // PROCEDURAL HORROR POSE & 5-FINGER COUNTDOWN ANIMATION
+    // PROCEDURAL HORROR POSE, SCP-096 JAW PLUNGE & 3-JOINT 5-FINGER CURL
     // ------------------------------------------------------------------------
     this._animateRig(dt, moveSpd, distAtten);
   }
@@ -306,6 +314,12 @@ KK.PlakuchiyManager = class PlakuchiyManager {
     const r = this.rig;
     const t = performance.now() * 0.001;
     const spdNorm = Math.min(1.0, moveSpd / 65.0);
+
+    // Exposed heart pulsing continuously
+    if (r.heartOrgan) {
+      const beat = 1.0 + Math.pow(Math.max(0, Math.sin(t * (this.chasing ? 11.0 : 4.2))), 6) * 0.16;
+      r.heartOrgan.scale.set(0.95 * beat, 1.34 * beat, 0.88 * beat);
+    }
 
     if (moveSpd > 0.5) {
       this.stepPhase += dt * (4.2 + spdNorm * 14.0);
@@ -318,50 +332,64 @@ KK.PlakuchiyManager = class PlakuchiyManager {
       r.legR.hip.rotation.x = -s * (0.45 + spdNorm * 0.65);
       r.legL.knee.rotation.x = Math.max(0, -s) * 0.85;
       r.legR.knee.rotation.x = Math.max(0, s) * 0.85;
-      r.pelvis.position.y = 1.55 + Math.abs(Math.cos(this.stepPhase)) * (0.08 + spdNorm * 0.14);
+      r.pelvis.position.y = 1.32 + Math.abs(Math.cos(this.stepPhase)) * (0.06 + spdNorm * 0.12);
     } else {
       r.legL.hip.rotation.x = 0; r.legR.hip.rotation.x = 0;
       r.legL.knee.rotation.x = 0; r.legR.knee.rotation.x = 0;
-      r.pelvis.position.y = 1.55 + Math.sin(t * 2.2) * 0.03;
+      r.pelvis.position.y = 1.32 + Math.sin(t * 2.2) * 0.025;
     }
 
-    // Torso, Head, Jaw & Arm Poses per Phase
+    // SCP-096 Vertical Mandible Plunge + Oral Gullet & Tendon Stretch!
+    let jawDrop = 0.0;
     if (this.phase === 1) {
-      // Hunched over weeping with both hands covering face
-      r.spinePivot.rotation.x = 0.36 + Math.sin(t * 5.2) * 0.04;
-      r.headPivot.rotation.x = 0.25;
-      r.jawPivot.rotation.x = 0.05;
-      r.armL.shoulder.rotation.set(-1.95, 0, -0.25); r.armL.elbow.rotation.x = -1.25;
-      r.armR.shoulder.rotation.set(-1.95, 0,  0.25); r.armR.elbow.rotation.x = -1.25;
+      r.spinePivot.rotation.x = 0.34 + Math.sin(t * 5.2) * 0.04;
+      r.headPivot.rotation.x = 0.22;
+      r.armL.shoulder.rotation.set(-1.95, 0, -0.22); r.armL.elbow.rotation.x = -1.28;
+      r.armR.shoulder.rotation.set(-1.95, 0,  0.22); r.armR.elbow.rotation.x = -1.28;
     } else if (this.phase === 2) {
-      // Unnaturally erect, dead-still roadside stare
       r.spinePivot.rotation.x = 0.04;
       r.headPivot.rotation.x = -0.05;
-      r.jawPivot.rotation.x = 0.08;
       r.armL.shoulder.rotation.set(0.08, 0, 0.12); r.armL.elbow.rotation.x = -0.18;
       r.armR.shoulder.rotation.set(0.08, 0, -0.12); r.armR.elbow.rotation.x = -0.18;
+      jawDrop = 0.015;
     } else if (this.phase === 3 || (this.phase === 4 && !this.chasing)) {
-      // Cheshire Grin + Raised Gleaming-Bone Right Hand showing 5-finger countdown!
       r.spinePivot.rotation.x = -0.06;
       r.headPivot.rotation.x = -0.10 + Math.sin(t * 14) * 0.025;
-      r.jawPivot.rotation.x = 0.58 + Math.sin(t * 9) * 0.06; // Wide unhinged Cheshire maw!
       r.armL.shoulder.rotation.set(0.15, 0, 0.18); r.armL.elbow.rotation.x = -0.25;
       r.armR.shoulder.rotation.set(-2.35, 0, -0.22); r.armR.elbow.rotation.x = -0.35;
+      jawDrop = 0.075 + Math.sin(t * 9) * 0.012;
     } else {
-      // Phase 4 Full-Speed Pursuit: leaning forward, claws outstretched, maw wide open!
       r.spinePivot.rotation.x = 0.42;
       r.headPivot.rotation.x = -0.28;
-      r.jawPivot.rotation.x = 0.72 + Math.sin(t * 18) * 0.08;
       const sw = Math.sin(this.stepPhase);
       r.armL.shoulder.rotation.set(-1.15 - sw * 0.65, 0, 0.25); r.armL.elbow.rotation.x = -0.45;
       r.armR.shoulder.rotation.set(-1.15 + sw * 0.65, 0, -0.25); r.armR.elbow.rotation.x = -0.45;
+      jawDrop = 0.135 + Math.sin(t * 18) * 0.016; // Full SCP-096 unhinged jaw plunge!
     }
 
-    // Individually curl the 5 gleaming-bone fingers on the right hand as countdown ticks 5 -> 0!
-    for (let fi = 0; fi < r.rightFingers.length; fi++) {
+    r.jawPivot.position.y = 0.046 - jawDrop;
+    r.jawPivot.rotation.x = jawDrop * 2.2;
+    if (r.mouthGullet) {
+      r.mouthGullet.scale.y = 1.0 + jawDrop * 6.5;
+      r.mouthGullet.position.y = 0.044 - jawDrop * 0.45;
+    }
+    if (r.leftTendonMesh && r.rightTendonMesh) {
+      const tSc = 1.0 + jawDrop * 6.0;
+      r.leftTendonMesh.scale.y = tSc; r.rightTendonMesh.scale.y = tSc;
+      r.leftTendonMesh.position.y = 0.065 - jawDrop * 0.45;
+      r.rightTendonMesh.position.y = 0.065 - jawDrop * 0.45;
+    }
+
+    // Individually curl the 5 gleaming-bone 3-joint fingers (mcp + pip + dip) as countdown ticks 5 -> 0!
+    const cf = r.countdownFingers || [];
+    for (let fi = 0; fi < cf.length; fi++) {
+      const f = cf[fi];
       const isCurled = (this.phase === 4) && (fi >= this.fingersRemaining);
-      const tgtX = isCurled ? -1.45 : 0.08;
-      r.rightFingers[fi].rotation.x += (tgtX - r.rightFingers[fi].rotation.x) * Math.min(1, dt * 14);
+      const tgt = isCurled ? 1.0 : 0.0;
+      f.curlProgress += (tgt - f.curlProgress) * Math.min(1, dt * 12);
+      f.mcpPivot.rotation.x = -f.curlProgress * 1.15;
+      f.pipPivot.rotation.x = -f.curlProgress * 1.35;
+      f.dipPivot.rotation.x = -f.curlProgress * 1.05;
     }
   }
 };

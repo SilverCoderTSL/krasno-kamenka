@@ -557,12 +557,18 @@ Object.assign(KK.UIManager.prototype, {
       { id: "arctic_radar_supply", title: "Polar Whiteout Radar Supply (Borey Port -> Kholodnyy Peak)", fromTown: 12, toTown: 21, cargoType: "fuel_drums", units: 3, reward: 41000, desc: "Brutal sub-zero Severnyy Arctic climb from Borey Icebreaker Port up to the frozen summit radar array." },
       { id: "mainland_zolotoy_freight", title: "Trans-Oceanic Heavy Freight (Kamenka HQ -> Zolotoy City)", fromTown: 0, toTown: 11, cargoType: "generator", units: 4, reward: 115000, desc: "Epic inter-island cross-ocean logistics run! Ferry heavy Oblast generators from Mainland HQ to Zolotoy Metropolis." },
       { id: "mainland_tropika_med", title: "Oblast-Tropika Emergency Aid (Kamenka HQ -> Palma Bay)", fromTown: 0, toTown: 10, cargoType: "medical", units: 3, reward: 104000, desc: "Urgent cross-ocean medical resupply from Oblast Mainland across the southern sea to Ostrov Tropika." },
-      { id: "site140_arctic_salvage", title: "Site-140 Core Salvage Crossing (Site-140 -> Borey Icebreaker Port)", fromTown: 14, toTown: 12, cargoType: "contraband", units: 3, reward: 128000, desc: "Extreme radioactive inter-island sea crossing from the glassed Site-140 sarcophagus across the polar straits to Borey!" }
+      { id: "site140_arctic_salvage", title: "Pepel-140 Core Salvage Crossing (Chernograd-0 -> Borey Port)", fromTown: 14, toTown: 12, cargoType: "contraband", units: 3, reward: 155000, desc: "Extreme radioactive inter-island sea crossing from Chernograd-0 Bunker across the polar straits to Borey!" },
+      // v32.1.3 OSTROV PEPEL-140 HIGH-PAYOUT EXCLUSION ZONE HAZARD CONTRACTS!
+      { id: "pepel_czd_airlift", title: "☢ Dead-Zone Isotope Airlift (Chernograd-0 -> CZD Airfield)", fromTown: 14, toTown: 38, cargoType: "contraband", units: 3, reward: 115000, desc: "High-hazard tunnel sprint through the East Mountain Tunnel from Chernograd-0 Bunker to CZD Air Freight Hub. Watch for Plakuchiy after dusk!" },
+      { id: "pepel_unit4_rods", title: "☢ Spent Core Rods Extraction (Unit-4 Reactor -> Chernograd-0)", fromTown: 39, toTown: 14, cargoType: "fragile", units: 3, reward: 145000, desc: "Haul hot spent graphite fuel canisters out of Vostochny Unit-4 through the North Reactor Pass Tunnel into Chernograd-0 Bunker!" },
+      { id: "pepel_lead_convoy", title: "☢ Containment Lead-Shielding Convoy (Borey Port -> Unit-4 Reactor)", fromTown: 12, toTown: 39, cargoType: "generator", units: 4, reward: 220000, desc: "Massive cross-sea heavy hazard run bringing lead shielding plates from Borey Port straight to Vostochny Unit-4's breached core!" },
+      { id: "pepel_cherenkov_vip", title: "☢ Black-Market Cherenkov Isotope Run (Unit-4 Reactor -> Zolotoy City)", fromTown: 39, toTown: 11, cargoType: "contraband", units: 4, reward: 265000, desc: "The highest-paying contraband haul in the archipelago! Extract glowing Unit-4 isotopes from Ostrov Pepel-140 and deliver them to Zolotoy Mega-City!" }
     ];
   },
 
   getTownIsland(townId) {
     const id = Number(townId);
+    if (id === 14 || id === 38 || id === 39) return { id: "pepel140", name: "Ostrov Pepel-140", badge: "☢️ PEPEL-140", color: "#b8ff3b" };
     if (id >= 0 && id <= 9) return { id: "mainland", name: "Oblast Mainland", badge: "🏔️ MAINLAND", color: "#38bdf8" };
     if (id === 10 || id === 15 || id === 16 || (id >= 22 && id <= 25)) return { id: "tropika", name: "Ostrov Tropika", badge: "🌴 TROPIKA", color: "#2de08b" };
     if (id === 11 || (id >= 17 && id <= 19)) return { id: "savanna", name: "Zolotoy Savanna", badge: "🏙️ SAVANNA", color: "#ffd166" };
@@ -1879,7 +1885,7 @@ Object.assign(KK.UIManager.prototype, {
       bodyHtml = `
         <div class="admin-card">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;margin-bottom:10px;">
-            <div class="admin-card-title" style="color:#c084fc;margin:0;">${ic("book")} FIELD MANUAL — ${KK.VERSION || "v32.1.2"} ARCHIPELAGO</div>
+            <div class="admin-card-title" style="color:#c084fc;margin:0;">${ic("book")} FIELD MANUAL — ${KK.VERSION || "v32.1.3"} ARCHIPELAGO</div>
             <div class="btn-row">
               ${(g.isRookieProtected && g.isRookieProtected()) || (g.money || 0) < 500 ? `<button class="btn primary small" onclick="window.__GAME__.freeRookieTowToNearestTown()">FREE ROOKIE TOW ($0)</button>` : ""}
               ${(g.canClaimReliefGrant && g.canClaimReliefGrant().eligible) ? `<button class="btn accent small" onclick="window.__GAME__.claimReliefGrant(); window.__GAME__.ui.renderEnvControls();">+$2,500 RELIEF GRANT</button>` : ""}

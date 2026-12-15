@@ -977,10 +977,10 @@ KK.World = class World {
         const tun = KK.PEPEL_TUNNELS[ti];
         const along = tun.axis === "x" ? Math.abs(gx - tun.cx) : Math.abs(gz - tun.cz);
         const across = tun.axis === "x" ? Math.abs(gz - tun.cz) : Math.abs(gx - tun.cx);
-        const halfL = tun.len * 0.5 + 180;
-        if (along < halfL && across < tun.halfW + 34) {
-          const uA = across <= tun.halfW + 3 ? 1.0 : Math.max(0, 1.0 - (across - (tun.halfW + 3)) / 31);
-          const uL = along <= tun.len * 0.5 + 60 ? 1.0 : Math.max(0, 1.0 - (along - (tun.len * 0.5 + 60)) / 120);
+        const halfL = tun.len * 0.5 + 520;
+        if (along < halfL && across < tun.halfW + 52) {
+          const uA = across <= tun.halfW + 6 ? 1.0 : Math.max(0, 1.0 - (across - (tun.halfW + 6)) / 46);
+          const uL = along <= tun.len * 0.5 + 260 ? 1.0 : Math.max(0, 1.0 - (along - (tun.len * 0.5 + 260)) / 260);
           const u = uA * uL;
           const s = u * u * (3 - 2 * u);
           h = h * (1 - s) + tFloor * s;

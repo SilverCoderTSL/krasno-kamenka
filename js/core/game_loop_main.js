@@ -2618,7 +2618,7 @@ Object.assign(KK.Game.prototype, {
     }
     const fullModalCovers = !!(this.ui && (this.ui.activeModal === "garage" || this.ui.activeModal === "map"));
     if (!this._contextLost && !fullModalCovers) {
-      // v32.1.2 PERF: Hide dormant 0-intensity dynamic lights so Three.js strips unused PBR light loops
+      // v32.1.3 PERF: Hide dormant 0-intensity dynamic lights so Three.js strips unused PBR light loops
       // from every pixel of the 1920x911 screen (huge Intel UHD 630 fragment-shader speedup!)
       const syncL = (lt) => { if (lt) { const on = (lt.intensity || 0) > 0.001; if (lt.visible !== on) lt.visible = on; } };
       syncL(this._flashlightSpot);
@@ -2752,7 +2752,7 @@ Object.assign(KK.Game.prototype, {
             const nTrc = this.tracers ? this.tracers.length : 0;
 
             el.textContent =
-              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.1.2"} DEEP PROFILER [F3: Hide] ━━\n` +
+              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.1.3"} DEEP PROFILER [F3: Hide] ━━\n` +
               `FPS: ${fps} (5% Low: ${low1}) | Frame: ${ms}ms | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
               `GPU: ${gpuName}\n` +
               `Res: ${this.canvas.width}×${this.canvas.height} (DPR ${this.renderer.getPixelRatio().toFixed(2)}) | Shaders: ${shdProg}\n` +
