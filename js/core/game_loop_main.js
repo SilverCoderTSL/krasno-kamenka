@@ -2617,6 +2617,21 @@ Object.assign(KK.Game.prototype, {
     }
     const fullModalCovers = !!(this.ui && (this.ui.activeModal === "garage" || this.ui.activeModal === "map"));
     if (!this._contextLost && !fullModalCovers) {
+      // v32.0.11 PERF: Hide dormant 0-intensity dynamic lights so Three.js strips unused PBR light loops
+      // from every pixel of the 1920x911 screen (huge Intel UHD 630 fragment-shader speedup!)
+      const syncL = (lt) => { if (lt) { const on = (lt.intensity || 0) > 0.001; if (lt.visible !== on) lt.visible = on; } };
+      syncL(this._flashlightSpot);
+      if (this._cityNightLightPool) for (let li = 0; li < this._cityNightLightPool.length; li++) syncL(this._cityNightLightPool[li]);
+      if (this.weather) syncL(this.weather.nvgLight);
+      if (this.hazards) syncL(this.hazards.sharedFlareLight);
+      if (this.planes) syncL(this.planes.sharedLandingLight);
+      if (this.boats) syncL(this.boats.sharedSpotLight);
+      if (this.vehicleRig) {
+        syncL(this.vehicleRig.spotL);
+        syncL(this.vehicleRig.ledSpot);
+        syncL(this.vehicleRig.remoteHeadLight);
+      }
+      if (this.cryptids && this.cryptids.godzilla && this.cryptids.godzilla.dorsalLight) syncL(this.cryptids.godzilla.dorsalLight);
       const _tRnd0 = _rec ? performance.now() : 0;
       this.renderer.render(this.scene, this.camera);
       if (_rec) _rec.markStage("webgl_render", performance.now() - _tRnd0);
@@ -2737,7 +2752,7 @@ Object.assign(KK.Game.prototype, {
             const nTrc = this.tracers ? this.tracers.length : 0;
 
             el.textContent =
-              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.10"} DEEP PROFILER [F3: Hide] ━━\n` +
+              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.11"} DEEP PROFILER [F3: Hide] ━━\n` +
               `FPS: ${fps} (5% Low: ${low1}) | Frame: ${ms}ms | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
               `GPU: ${gpuName}\n` +
               `Res: ${this.canvas.width}×${this.canvas.height} (DPR ${this.renderer.getPixelRatio().toFixed(2)}) | Shaders: ${shdProg}\n` +

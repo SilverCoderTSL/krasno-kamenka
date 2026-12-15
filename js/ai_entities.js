@@ -943,9 +943,10 @@ KK.EntityManager = class EntityManager {
         }
         KK.mergeStaticGroup(mergeTgt, npcSkip, { castShadow: false, receiveShadow: false });
       }
-      if (KK.mergeStaticGroup && Array.isArray(rig.wheels)) {
-        for (let wi = 0; wi < rig.wheels.length; wi++) {
-          if (rig.wheels[wi]) KK.mergeStaticGroup(rig.wheels[wi], null, { castShadow: false, receiveShadow: false });
+      if (KK.mergeStaticGroup && Array.isArray(rig.wheelAssemblies)) {
+        for (let wi = 0; wi < rig.wheelAssemblies.length; wi++) {
+          const wa = rig.wheelAssemblies[wi];
+          if (wa && wa.spinGroup) KK.mergeStaticGroup(wa.spinGroup, null, { castShadow: false, receiveShadow: false });
         }
       }
       rig.root.visible = false;

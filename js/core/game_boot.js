@@ -93,6 +93,7 @@ KK.Game = class Game {
       const _dbg = _gl && _gl.getExtension("WEBGL_debug_renderer_info");
       this._gpuRendererStr = _dbg ? String(_gl.getParameter(_dbg.UNMASKED_RENDERER_WEBGL) || "WebGL GPU") : "WebGL GPU";
     } catch (_) { this._gpuRendererStr = "WebGL GPU"; }
+    KK.IS_INTEGRATED_GPU = _isIntegratedGpu || /intel|uhd|iris|hd graphics|mesa|swiftshader|llvmpipe|vega\s*[0-9]/i.test(this._gpuRendererStr || "");
     this.canvas.addEventListener("webglcontextlost", (e) => {
       e.preventDefault();
       this._contextLost = true;

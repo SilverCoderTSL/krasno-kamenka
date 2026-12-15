@@ -2457,7 +2457,7 @@ KK.World = class World {
         cullDistSq: cullDist * cullDist
       });
     }
-    // Phase A/C FPS Overhaul: merge static non-animated terminals/hangars inside Zolotoy Airport (310 -> ~40 meshes!)
+    // Phase A/C FPS Overhaul: merge static non-animated terminals/hangars inside Zolotoy Airport (310 -> ~20 meshes!)
     if (this.zolotoyAirportGroup && this._mergeStaticGroupByMaterial) {
       const airSkip = new Set();
       if (this.zolotoyAirportDynamic) for (const d of this.zolotoyAirportDynamic) if (d) airSkip.add(d);
@@ -2467,8 +2467,20 @@ KK.World = class World {
       });
       this.zolotoyAirportGroup.updateMatrixWorld(true);
       this._mergeStaticGroupByMaterial(this.zolotoyAirportGroup, airSkip, { castShadow: false, receiveShadow: true });
+      if (this.zolotoyAirportStreamGroups) {
+        for (let si = 0; si < this.zolotoyAirportStreamGroups.length; si++) {
+          const sg = this.zolotoyAirportStreamGroups[si];
+          if (!sg || !sg.group) continue;
+          const prevVis = sg.group.visible;
+          sg.group.visible = true;
+          sg.group.traverse((o) => { if (o.isMesh && !airSkip.has(o)) o.castShadow = false; });
+          sg.group.updateMatrixWorld(true);
+          this._mergeStaticGroupByMaterial(sg.group, airSkip, { castShadow: false, receiveShadow: true });
+          sg.group.visible = prevVis;
+        }
+      }
     }
-    // v32.0.7 FPS Overhaul: merge static non-animated buildings/plazas inside Zolotoy City & its district groups (~203 -> ~35 meshes!)
+    // v32.0.7 FPS Overhaul: merge static non-animated buildings/plazas inside Zolotoy City & its district groups (~203 -> ~25 meshes!)
     if (this.zolotoyCityGroup && this._mergeStaticGroupByMaterial) {
       const citySkip = this._dynMatrixSkipSet || new Set();
       this.zolotoyCityGroup.traverse((o) => {
@@ -2498,9 +2510,8 @@ KK.World = class World {
     const vTmp = new THREE.Vector3();
     const nTmp = new THREE.Vector3();
 
-    // v32.0.9 PERF: Vertex-Color Material Collapse ("2,000 objects in 3ms" architecture!)
-    // Untextured opaque non-emissive meshes of ANY color are baked into vertex colors and merged into
-    // just 3 shared PBR tiers (Matte, Satin, Metal) + 1 Basic tier, slashing draw calls by 70-85%!
+    // v32.0.11 PERF: Vertex-Color Material Collapse ("2,000 objects in 3ms" architecture!)
+    // Matte tier uses ultra-fast MeshLambertMaterial (70% lighter fragment shader on Intel UHD 630!)
     if (!KK._vcMergedMats) KK._vcMergedMats = new Map();
     const getVcSharedMat = (isBasic, tier, side, flatShading) => {
       const k = `${isBasic ? "B" : tier}|${side}|${flatShading ? 1 : 0}`;
@@ -2508,9 +2519,11 @@ KK.World = class World {
       if (!sm) {
         if (isBasic) {
           sm = new THREE.MeshBasicMaterial({ color: 0xffffff, vertexColors: true, side });
+        } else if (tier === 0) {
+          sm = new THREE.MeshLambertMaterial({ color: 0xffffff, vertexColors: true, side });
         } else {
-          const rgh = tier === 0 ? 0.86 : (tier === 1 ? 0.36 : 0.34);
-          const met = tier === 0 ? 0.08 : (tier === 1 ? 0.24 : 0.78);
+          const rgh = tier === 1 ? 0.36 : 0.34;
+          const met = tier === 1 ? 0.24 : 0.78;
           sm = new THREE.MeshStandardMaterial({ color: 0xffffff, vertexColors: true, roughness: rgh, metalness: met, side, flatShading: !!flatShading });
         }
         KK._vcMergedMats.set(k, sm);

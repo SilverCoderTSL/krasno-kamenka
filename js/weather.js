@@ -68,8 +68,9 @@ KK.WeatherSystem = class WeatherSystem {
     // Directional Sun/Moon Light with Texel-Snapped Shadows
     this.sunLight = new THREE.DirectionalLight(0xfff5e0, 1.3);
     this.sunLight.castShadow = true;
-    this.sunLight.shadow.mapSize.width = 2048;
-    this.sunLight.shadow.mapSize.height = 2048;
+    const shadRes = KK.IS_INTEGRATED_GPU ? 1024 : 2048;
+    this.sunLight.shadow.mapSize.width = shadRes;
+    this.sunLight.shadow.mapSize.height = shadRes;
     this.sunLight.shadow.camera.near = 24;
     this.sunLight.shadow.camera.far = 260;
     const d = 54;
