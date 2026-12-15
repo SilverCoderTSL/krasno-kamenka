@@ -1121,6 +1121,15 @@ Object.assign(KK.Game.prototype, {
         if (ud.elbowR) ud.elbowR.rotation.set(0.0, 0.0, -2.35);
         if (ud.armL) { ud.armL.rotation.x = 0.04; ud.armL.rotation.z = -0.04; }
         if (ud.torsoPiv) ud.torsoPiv.rotation.x = -0.03;
+      } else if (this.onFootEmote === "67") {
+        // Iconic "6-7" alternating palms-up balancing gesture (#67)!
+        const bob = Math.sin(tE * 0.68);
+        if (ud.armL) ud.armL.rotation.set(-0.78 + bob * 0.36, -0.18, 0.24);
+        if (ud.elbowL) ud.elbowL.rotation.set(-0.85 - bob * 0.22, 0, 0);
+        if (ud.armR) ud.armR.rotation.set(-0.78 - bob * 0.36,  0.18, -0.24);
+        if (ud.elbowR) ud.elbowR.rotation.set(-0.85 + bob * 0.22, 0, 0);
+        if (ud.torsoPiv) ud.torsoPiv.rotation.z = -bob * 0.08;
+        if (ud.headPiv) ud.headPiv.rotation.z = bob * 0.10;
       }
       if (this.onFootEmoteTimer <= 0) {
         if (ud.pelvis) ud.pelvis.position.y = 0.76;

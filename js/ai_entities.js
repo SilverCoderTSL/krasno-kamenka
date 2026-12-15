@@ -136,14 +136,156 @@ KK.EntityManager = class EntityManager {
     grp.userData.legs = legs; return grp;
   }
 
-  _buildFishMesh() {
+  _getFishShared() {
+    if (this._fishShared) return this._fishShared;
+    const G = THREE;
+    const mkMat = (col, r = 0.30, m = 0.45) => new G.MeshStandardMaterial({ color: col, roughness: r, metalness: m });
+    this._fishShared = {
+      geo: {
+        body:    new G.SphereGeometry(0.14, 12, 8),
+        belly:   new G.SphereGeometry(0.115, 10, 6),
+        stripe:  new G.BoxGeometry(0.155, 0.032, 0.46),
+        eyeW:    new G.SphereGeometry(0.026, 7, 6),
+        eyeP:    new G.SphereGeometry(0.017, 6, 5),
+        pedunc:  new G.CylinderGeometry(0.032, 0.068, 0.16, 7),
+        tailFin: new G.ConeGeometry(0.075, 0.24, 4),
+        dorsal:  new G.ConeGeometry(0.085, 0.18, 4),
+        pecFin:  new G.ConeGeometry(0.055, 0.16, 4),
+        pelvFin: new G.ConeGeometry(0.038, 0.11, 4)
+      },
+      matEyeW: new G.MeshStandardMaterial({ color: 0xeef4f8, roughness: 0.18, metalness: 0.1 }),
+      matEyeP: new G.MeshStandardMaterial({ color: 0x090c10, roughness: 0.10, metalness: 0.2 }),
+      species: {
+        grayling: {
+          name: "Siberian Grayling",
+          body: mkMat(0x6b8fa8, 0.24, 0.58),
+          belly: mkMat(0xdce6ee, 0.34, 0.30),
+          stripe: mkMat(0x88a9c4, 0.28, 0.50),
+          fin: mkMat(0x8c6d8e, 0.48, 0.18),
+          scale: [0.82, 1.02, 2.75],
+          dorsalScale: [0.22, 1.25, 1.75]
+        },
+        trout: {
+          name: "River Brook Trout",
+          body: mkMat(0x4c6244, 0.32, 0.36),
+          belly: mkMat(0xe6dcc8, 0.40, 0.18),
+          stripe: mkMat(0xc96b68, 0.35, 0.28),
+          fin: mkMat(0xa8643c, 0.52, 0.12),
+          scale: [0.85, 1.06, 2.65],
+          dorsalScale: [0.20, 0.92, 1.35]
+        },
+        carp: {
+          name: "Golden River Carp",
+          body: mkMat(0xb88438, 0.28, 0.48),
+          belly: mkMat(0xf0deb4, 0.38, 0.22),
+          stripe: mkMat(0xd4a44a, 0.30, 0.44),
+          fin: mkMat(0xc46028, 0.50, 0.14),
+          scale: [1.05, 1.32, 2.60],
+          dorsalScale: [0.22, 1.05, 1.85]
+        },
+        pike: {
+          name: "Northern Pike",
+          body: mkMat(0x3a5234, 0.34, 0.32),
+          belly: mkMat(0xd4dcc4, 0.42, 0.18),
+          stripe: mkMat(0x6b8252, 0.38, 0.24),
+          fin: mkMat(0x5d6442, 0.54, 0.10),
+          scale: [0.74, 0.84, 3.65],
+          dorsalScale: [0.18, 0.78, 1.25]
+        },
+        dace: {
+          name: "Silver River Dace",
+          body: mkMat(0x98aab8, 0.20, 0.68),
+          belly: mkMat(0xf0f6fa, 0.26, 0.45),
+          stripe: mkMat(0x526474, 0.28, 0.52),
+          fin: mkMat(0x6c7a86, 0.46, 0.20),
+          scale: [0.70, 0.88, 2.25],
+          dorsalScale: [0.18, 0.82, 1.15]
+        }
+      },
+      speciesOrder: ["grayling", "trout", "carp", "pike", "dace"]
+    };
+    return this._fishShared;
+  }
+
+  _buildFishMesh(speciesKey = null) {
+    const sh = this._getFishShared();
+    const key = (speciesKey && sh.species[speciesKey])
+      ? speciesKey
+      : sh.speciesOrder[Math.floor(Math.random() * sh.speciesOrder.length)];
+    const sp = sh.species[key];
+    const G = sh.geo;
     const grp = new THREE.Group();
-    const body = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.85, 6), this.matFish);
-    body.rotation.x = Math.PI / 2; grp.add(body);
-    const tail = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.36, 4), this.matFishFin);
-    tail.rotation.x = -Math.PI / 2; tail.position.z = -0.52; grp.add(tail);
-    const dorsal = new THREE.Mesh(new THREE.BoxGeometry(0.03, 0.16, 0.28), this.matFishFin);
-    dorsal.position.set(0, 0.16, -0.05); grp.add(dorsal);
+
+    // 1. Streamlined fusiform body (tapered fish cross-section, NOT a cone!)
+    const body = new THREE.Mesh(G.body, sp.body);
+    body.scale.set(sp.scale[0], sp.scale[1], sp.scale[2]);
+    grp.add(body);
+
+    // 2. Pale ventral belly & subtle lateral flank stripe
+    const belly = new THREE.Mesh(G.belly, sp.belly);
+    belly.scale.set(sp.scale[0] * 0.88, sp.scale[1] * 0.62, sp.scale[2] * 0.86);
+    belly.position.set(0, -0.048 * sp.scale[1], 0.015);
+    grp.add(belly);
+
+    const stripe = new THREE.Mesh(G.stripe, sp.stripe);
+    stripe.scale.set(sp.scale[0] * 1.18, sp.scale[1] * 0.9, sp.scale[2] * 0.34);
+    stripe.position.set(0, 0.012, 0.02);
+    grp.add(stripe);
+
+    // 3. Glossy eyes on both sides of head (+Z is nose/forward)
+    const headZ = 0.14 * sp.scale[2] * 0.66;
+    const eyeX = 0.14 * sp.scale[0] * 0.62;
+    const eyeY = 0.032 * sp.scale[1];
+    for (const sx of [-1, 1]) {
+      const ew = new THREE.Mesh(G.eyeW, sh.matEyeW);
+      ew.position.set(sx * eyeX, eyeY, headZ);
+      grp.add(ew);
+      const ep = new THREE.Mesh(G.eyeP, sh.matEyeP);
+      ep.position.set(sx * (eyeX + 0.013), eyeY, headZ + 0.010);
+      grp.add(ep);
+    }
+
+    // 4. Swept Dorsal Fin (top)
+    const dorsal = new THREE.Mesh(G.dorsal, sp.fin);
+    dorsal.scale.set(sp.dorsalScale[0], sp.dorsalScale[1], sp.dorsalScale[2]);
+    dorsal.rotation.x = -0.36;
+    dorsal.position.set(0, 0.14 * sp.scale[1] * 1.05, -0.04);
+    grp.add(dorsal);
+
+    // 5. Paired Pectoral Fins (side fins angled outward & back) + Pelvic Fin
+    for (const sx of [-1, 1]) {
+      const pec = new THREE.Mesh(G.pecFin, sp.fin);
+      pec.scale.set(0.24, 0.95, 1.05);
+      pec.position.set(sx * 0.14 * sp.scale[0] * 0.85, -0.045 * sp.scale[1], 0.06);
+      pec.rotation.set(-0.55, sx * 0.42, sx * 1.08);
+      grp.add(pec);
+    }
+    const pelv = new THREE.Mesh(G.pelvFin, sp.fin);
+    pelv.scale.set(0.22, 0.85, 1.15);
+    pelv.rotation.x = Math.PI + 0.42;
+    pelv.position.set(0, -0.14 * sp.scale[1] * 0.88, -0.10);
+    grp.add(pelv);
+
+    // 6. Articulated Forked Caudal Tail Pivot (wags dynamically while swimming!)
+    const tailPiv = new THREE.Group();
+    tailPiv.position.set(0, 0, -0.14 * sp.scale[2] * 0.88);
+    const ped = new THREE.Mesh(G.pedunc, sp.body);
+    ped.rotation.x = Math.PI * 0.5;
+    ped.position.z = -0.06;
+    tailPiv.add(ped);
+
+    // V-shaped forked tail (upper & lower lobes)
+    for (const sy of [1, -1]) {
+      const lobe = new THREE.Mesh(G.tailFin, sp.fin);
+      lobe.scale.set(0.20, 1.05, 0.85);
+      lobe.position.set(0, sy * 0.068, -0.18);
+      lobe.rotation.x = sy > 0 ? (-Math.PI * 0.5 - 0.42) : (-Math.PI * 0.5 + 0.42);
+      tailPiv.add(lobe);
+    }
+    grp.add(tailPiv);
+
+    grp.userData.tailPiv = tailPiv;
+    grp.userData.species = key;
     return grp;
   }
 
@@ -245,8 +387,35 @@ KK.EntityManager = class EntityManager {
     this.camels.push({ id: index, gx: cx, gy: 15, gz: cz, yaw: Math.random() * 6.28, state: "graze", timer: 3 + Math.random() * 6, phase: Math.random() * 10, stunTimer: 0, mesh });
   }
   _spawnFish(index) {
-    const mesh = this._buildFishMesh(); this.scene.add(mesh);
-    this.fishes.push({ id: index, gx: 440, gy: 0, gz: 58, yaw: 0, phase: Math.random() * 12, jumpPhase: Math.random() * 8, mesh });
+    const idx = (index !== undefined) ? index : this.fishes.length;
+    const sh = this._getFishShared();
+    const schoolId = idx % 5;
+    // Each school has a signature river species, with occasional mixed stragglers
+    const spKey = (idx % 7 === 0)
+      ? sh.speciesOrder[(schoolId + 2) % sh.speciesOrder.length]
+      : sh.speciesOrder[schoolId % sh.speciesOrder.length];
+    const mesh = this._buildFishMesh(spKey);
+    const sizeScale = 0.76 + Math.random() * 0.52;
+    mesh.scale.setScalar(sizeScale);
+    this.scene.add(mesh);
+    this.fishes.push({
+      id: idx,
+      schoolId,
+      species: spKey,
+      sizeScale,
+      gx: 440,
+      gy: 0,
+      gz: 58,
+      yaw: 0,
+      speed: 1.85 + Math.random() * 1.25,
+      depthOff: -(0.22 + Math.random() * 0.58),
+      offLong: (Math.random() - 0.5) * 16.0,
+      offLat: (Math.random() - 0.5) * 0.72,
+      fleeTimer: 0,
+      phase: Math.random() * 12,
+      jumpPhase: Math.random() * 18,
+      mesh
+    });
   }
 
   // ==========================================================================
@@ -391,10 +560,10 @@ KK.EntityManager = class EntityManager {
   _spawnInitialWildlife(tier = "med") {
     this._wildlifeTier = tier || "med";
     const budgets = {
-      potato: { deer: 4,  fish: 6  },
-      low:    { deer: 8,  fish: 12 },
-      med:    { deer: 14, fish: 18 },
-      high:   { deer: 22, fish: 28 }
+      potato: { deer: 4,  fish: 10 },
+      low:    { deer: 8,  fish: 18 },
+      med:    { deer: 14, fish: 28 },
+      high:   { deer: 22, fish: 42 }
     };
     const b = budgets[this._wildlifeTier] || budgets.med;
     if (this._spawnDeer) {
@@ -627,31 +796,76 @@ KK.EntityManager = class EntityManager {
       m.mesh.rotation.y = m.yaw; m.mesh.visible = dP < 290;
     }
 
-    // 4. GREAT KRASNAYA RIVER FISH
+    // 4. GREAT KRASNAYA RIVER FISH SCHOOLS (5 Spread-Out Multi-Species Schools!)
     const rcP = this.world.getRiverChannel(px, pz);
-    const nearRiver = rcP.seg && rcP.dist < 180;
+    const nearRiver = rcP.seg && rcP.dist < 185;
     for (const f of this.fishes) {
-      if (!nearRiver) { f.mesh.visible = false; continue; }
+      if (f._tierDisabled || !nearRiver) { f.mesh.visible = false; continue; }
       const dF = Math.hypot(f.gx - px, f.gz - pz);
-      if (dF > 175 || !this.world.getRiverChannel(f.gx, f.gz).seg) {
-        const seg = rcP.seg, t = Math.random(), off = (Math.random() - 0.5) * seg.halfWidth * 1.1;
+      const rcCheck = this.world.getRiverChannel(f.gx, f.gz);
+      if (dF > 175 || !rcCheck.seg || rcCheck.dist > rcCheck.seg.halfWidth * 1.15) {
+        const seg = rcP.seg;
         const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0, len = Math.hypot(dx, dz) || 1;
-        f.gx = seg.x0 + dx * t - (dz / len) * off; f.gz = seg.z0 + dz * t + (dx / len) * off;
-        f.yaw = Math.atan2(dx, dz);
+        const dirX = dx / len, dirZ = dz / len;
+        const perpX = -dirZ, perpZ = dirX;
+        // Spread the 5 schools cleanly upstream-to-downstream along the river + per-fish 3D spread!
+        const schoolFrac = 0.10 + ((f.schoolId || 0) / 5) * 0.80;
+        const schoolLatBias = (((f.schoolId || 0) % 3) - 1) * seg.halfWidth * 0.34;
+        const longPos = schoolFrac * len + (f.offLong || 0);
+        const clampedLong = Math.max(2, Math.min(len - 2, longPos));
+        const latPos = Math.max(-seg.halfWidth * 0.78, Math.min(seg.halfWidth * 0.78, schoolLatBias + (f.offLat || 0) * seg.halfWidth * 0.85));
+        f.gx = seg.x0 + dirX * clampedLong + perpX * latPos;
+        f.gz = seg.z0 + dirZ * clampedLong + perpZ * latPos;
+        // Alternate upstream/downstream cruising per school with natural spread
+        f.yaw = Math.atan2(dirX, dirZ) + ((f.schoolId % 2 === 0) ? 0 : Math.PI) + (Math.random() - 0.5) * 0.35;
       }
-      f.phase += dt * 4.2; f.jumpPhase += dt * 0.85;
-      f.gx += Math.sin(f.yaw + Math.sin(f.phase * 0.5) * 0.35) * 2.6 * dt;
-      f.gz += Math.cos(f.yaw + Math.sin(f.phase * 0.5) * 0.35) * 2.6 * dt;
+
+      // Startle & dart away when player/vehicle approaches within 9m
+      if (dF < 9.5) {
+        f.fleeTimer = 1.6;
+        const awayYaw = Math.atan2(f.gx - px, f.gz - pz);
+        let diff = awayYaw - f.yaw;
+        while (diff > Math.PI) diff -= Math.PI * 2;
+        while (diff < -Math.PI) diff += Math.PI * 2;
+        f.yaw += diff * Math.min(1, dt * 6.0);
+      } else if (f.fleeTimer > 0) {
+        f.fleeTimer = Math.max(0, f.fleeTimer - dt);
+      }
+
+      const fleeing = f.fleeTimer > 0;
+      const swimSpd = (f.speed || 2.2) * (fleeing ? 2.35 : 1.0);
+      const tailFreq = fleeing ? 18.0 : (6.8 + (f.speed || 2.2) * 1.4);
+      f.phase += dt * tailFreq;
+      f.jumpPhase += dt * (0.55 + (f.id % 5) * 0.08);
+
+      const weave = Math.sin(f.phase * 0.22 + (f.schoolId || 0) * 1.3) * 0.28;
+      const moveYaw = f.yaw + weave;
+      f.gx += Math.sin(moveYaw) * swimSpd * dt;
+      f.gz += Math.cos(moveYaw) * swimSpd * dt;
+
       const rcF = this.world.getRiverChannel(f.gx, f.gz);
-      if (rcF.seg && rcF.dist < rcF.seg.halfWidth * 0.9) {
-        const cyc = f.jumpPhase % 6.5;
-        const leapH = cyc < 0.85 ? (Math.sin((cyc / 0.85) * Math.PI) * 1.15) : -0.32;
+      if (rcF.seg && rcF.dist < rcF.seg.halfWidth * 0.92) {
+        // Gentle staggered single-fish surface leap (rare & natural)
+        const cyc = f.jumpPhase % 14.5;
+        const leaping = (cyc < 0.78 && !fleeing);
+        const depth = (typeof f.depthOff === "number") ? f.depthOff : -0.40;
+        const leapH = leaping ? (depth + Math.sin((cyc / 0.78) * Math.PI) * 1.12) : (depth + Math.sin(f.phase * 0.18) * 0.08);
         f.gy = rcF.waterY + leapH;
         this.world.toLocal(f.gx, f.gy, f.gz, f.mesh.position);
-        f.mesh.rotation.y = f.yaw + Math.sin(f.phase * 2.5) * 0.22;
-        f.mesh.rotation.x = cyc < 0.85 ? -Math.cos((cyc / 0.85) * Math.PI) * 0.65 : 0;
-        f.mesh.visible = dF < 160;
-      } else { f.yaw += Math.PI * 0.8; f.mesh.visible = false; }
+        f.mesh.rotation.y = moveYaw + Math.sin(f.phase) * 0.07;
+        f.mesh.rotation.x = leaping ? -Math.cos((cyc / 0.78) * Math.PI) * 0.58 : (Math.cos(f.phase * 0.18) * 0.05);
+        f.mesh.rotation.z = Math.sin(f.phase * 0.5) * 0.06;
+        if (f.mesh.userData && f.mesh.userData.tailPiv) {
+          f.mesh.userData.tailPiv.rotation.y = Math.sin(f.phase) * (fleeing ? 0.62 : 0.42);
+        }
+        f.mesh.visible = dF < 165;
+      } else {
+        // Steer smoothly back toward channel center instead of vanishing
+        f.yaw += Math.PI * 0.78;
+        f.gx += Math.sin(f.yaw) * 1.2;
+        f.gz += Math.cos(f.yaw) * 1.2;
+        f.mesh.visible = false;
+      }
     }
 
     // 5. v15.4.1 MINECRAFT-STYLE OCEAN SEA LIFE (Strictly Ocean-Only — Cod, Salmon, Tropical, Puffer, Dolphins, Turtles, Mantas & Squid!)
