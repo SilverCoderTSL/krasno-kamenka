@@ -698,22 +698,23 @@ Object.assign(KK.VehicleBuilder, {
         chassis.add(spotL); chassis.add(spotL.target);
         spotR = null;
 
+        const ledHost = lightbarGroup.parent || chassis;
         if (isT72CmdSpot) {
           ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 235, Math.PI / 5.2, 0.36, 0.85);
           ledSpot.position.set(0, 0.03, 0.18);
           ledSpot.target.position.set(0, -1.8, 64);
-          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+          ledHost.add(ledSpot); ledHost.add(ledSpot.target);
         } else if (isTurretSearchlight) {
           const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
           ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 235, Math.PI / 5.2, 0.36, 0.85);
           ledSpot.position.set(sx, sy, sz);
           ledSpot.target.position.set(sx, sy - 2.4, sz + 64);
-          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+          ledHost.add(ledSpot); ledHost.add(ledSpot.target);
         } else if (spec.isSchreckensfurst && tankTurretPivot) {
           ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 210, Math.PI / 3.4, 0.38, 0.88);
           ledSpot.position.set(0, 0.86, 1.72);
           ledSpot.target.position.set(0, -1.6, 56);
-          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+          ledHost.add(ledSpot); ledHost.add(ledSpot.target);
         } else {
           ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 175, Math.PI / 2.9, 0.4, 0.92);
           ledSpot.position.set(0, detectedRoofY + 0.12, detectedRoofFrontZ + 0.10);
@@ -725,22 +726,23 @@ Object.assign(KK.VehicleBuilder, {
         remoteHeadLight.position.set(0, hlY + 0.4, hlZ + 3.2);
         chassis.add(remoteHeadLight);
 
+        const ledHost = lightbarGroup.parent || chassis;
         if (isT72CmdSpot) {
           ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 195, Math.PI / 5.0, 0.38, 0.90);
           ledSpot.position.set(0, 0.03, 0.18);
           ledSpot.target.position.set(0, -1.8, 58);
-          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+          ledHost.add(ledSpot); ledHost.add(ledSpot.target);
         } else if (isTurretSearchlight) {
           const sx = tankTurretPivot ? 0.82 : 0.88, sy = tankTurretPivot ? 0.82 : 0.92, sz = tankTurretPivot ? 1.82 : 1.30;
           ledSpot = new THREE.SpotLight(0xe6f7ff, 0, 195, Math.PI / 5.0, 0.38, 0.90);
           ledSpot.position.set(sx, sy, sz);
           ledSpot.target.position.set(sx, sy - 2.4, sz + 58);
-          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+          ledHost.add(ledSpot); ledHost.add(ledSpot.target);
         } else if (spec.isSchreckensfurst && tankTurretPivot) {
           ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 175, Math.PI / 3.4, 0.40, 0.92);
           ledSpot.position.set(0, 0.86, 1.72);
           ledSpot.target.position.set(0, -1.6, 52);
-          lightbarGroup.add(ledSpot); lightbarGroup.add(ledSpot.target);
+          ledHost.add(ledSpot); ledHost.add(ledSpot.target);
         } else {
           ledSpot = new THREE.SpotLight(0xd9f2ff, 0, 145, Math.PI / 3.0, 0.42, 0.95);
           ledSpot.position.set(0, detectedRoofY + 0.14, detectedRoofFrontZ + 0.10);

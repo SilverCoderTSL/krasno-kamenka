@@ -395,50 +395,9 @@ KK.NorthIslandsManager = class NorthIslandsManager {
   // 5. NE ISLAND — SITE-140 "ELEPHANT'S FOOT" REACTOR BREACH (68065, -68025)
   // ==========================================================================
   _buildElephantsFootBreach() {
-    const cx = 68065, cz = -68025;
-    const cy = this._h(cx, cz);
-    const g = new THREE.Group();
-    g.position.set(cx, cy, cz);
-
-    // Cracked Lower Breach Alcove jutting from the Reactor Sarcophagus South Wall
-    const floor = new THREE.Mesh(new THREE.BoxGeometry(14, 0.5, 12), this.m.concDk);
-    floor.position.set(0, 0.1, 0); g.add(floor);
-    const roof = new THREE.Mesh(new THREE.BoxGeometry(14.5, 1.4, 11.5), this.m.concDk);
-    roof.position.set(0, 5.8, -0.5); roof.rotation.z = 0.05; g.add(roof);
-    for (const sx of [-6.8, 6.8]) {
-      const w = new THREE.Mesh(new THREE.BoxGeometry(1.4, 6.0, 11.5), this.m.conc);
-      w.position.set(sx, 3.0, -0.5); g.add(w);
+    if (KK.Structures && KK.Structures.buildNorthElephantsFootBreach) {
+      KK.Structures.buildNorthElephantsFootBreach(this);
     }
-
-    // Sculpted Melted Corium "Elephant's Foot" Mass + Cherenkov Blue Glow!
-    const coriumGrp = new THREE.Group();
-    coriumGrp.position.set(0, 0.35, -2.5);
-    const mainBlob = new THREE.Mesh(new THREE.DodecahedronGeometry(2.15, 1), this.m.corium);
-    mainBlob.scale.set(1.35, 0.72, 1.15); mainBlob.position.y = 1.05; coriumGrp.add(mainBlob);
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2;
-      const lobe = new THREE.Mesh(new THREE.SphereGeometry(0.95, 8, 6), this.m.corium);
-      lobe.scale.set(1.2, 0.55, 1.0);
-      lobe.position.set(Math.cos(a) * 1.85, 0.45, Math.sin(a) * 1.45);
-      coriumGrp.add(lobe);
-    }
-    const glowHalo = new THREE.Mesh(new THREE.SphereGeometry(3.4, 12, 10), this.m.cherenkov);
-    glowHalo.scale.set(1.2, 0.85, 1.1); glowHalo.position.y = 1.4; coriumGrp.add(glowHalo);
-    this.anims.push({ type: "pulse", mesh: glowHalo, speed: 3.8, base: 1.0, amp: 0.14 });
-    g.add(coriumGrp);
-
-    // Rising glowing radiation motes
-    for (let i = 0; i < 10; i++) {
-      const mote = new THREE.Mesh(new THREE.OctahedronGeometry(0.18, 0), i % 2 === 0 ? this.m.cherenkov : this.m.radLime);
-      mote.position.set((Math.random() - 0.5) * 7.5, 1.0 + Math.random() * 3.8, -2.5 + (Math.random() - 0.5) * 5.0);
-      g.add(mote);
-      this.anims.push({ type: "float", mesh: mote, baseY: mote.position.y, speed: 1.6 + i * 0.22, amp: 0.65 });
-    }
-
-    const sign = this._makeSign(7.0, 2.4, "#141a10", "#38bdf8", "10,000 ROENTGEN / HR", "CORE BREACH • CORIUM", "EXTREME LETHAL RADIATION");
-    sign.position.set(0, 6.8, 5.2); g.add(sign);
-
-    this._registerSite("north_elephants_foot", cx, cz, g, 1400);
   }
 
   // ==========================================================================

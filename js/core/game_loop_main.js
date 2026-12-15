@@ -2630,17 +2630,18 @@ Object.assign(KK.Game.prototype, {
     const fullModalCovers = !!(this.ui && (this.ui.activeModal === "garage" || this.ui.activeModal === "map"));
     if (!this._contextLost && !fullModalCovers) {
       // v32.1.3 PERF: Hide dormant 0-intensity dynamic lights so Three.js strips unused PBR light loops
-      // from every pixel of the 1920x911 screen (huge Intel UHD 630 fragment-shader speedup!)
+      // v32.3.1 SPECIAL CASE: Keep player headlights (spotL), K-lamp (ledSpot), and handheld flashlight
+      // permanently visible=true (intensity=0 when off) so toggling [L]/[K] never triggers a ~0.5s GLSL shader recompile!
       const syncL = (lt) => { if (lt) { const on = (lt.intensity || 0) > 0.001; if (lt.visible !== on) lt.visible = on; } };
-      syncL(this._flashlightSpot);
+      if (this._flashlightSpot && !this._flashlightSpot.visible) this._flashlightSpot.visible = true;
       if (this._cityNightLightPool) for (let li = 0; li < this._cityNightLightPool.length; li++) syncL(this._cityNightLightPool[li]);
       if (this.weather) syncL(this.weather.nvgLight);
       if (this.hazards) syncL(this.hazards.sharedFlareLight);
       if (this.planes) syncL(this.planes.sharedLandingLight);
       if (this.boats) syncL(this.boats.sharedSpotLight);
       if (this.vehicleRig) {
-        syncL(this.vehicleRig.spotL);
-        syncL(this.vehicleRig.ledSpot);
+        if (this.vehicleRig.spotL && !this.vehicleRig.spotL.visible) this.vehicleRig.spotL.visible = true;
+        if (this.vehicleRig.ledSpot && !this.vehicleRig.ledSpot.visible) this.vehicleRig.ledSpot.visible = true;
         syncL(this.vehicleRig.remoteHeadLight);
       }
       const _tRnd0 = _rec ? performance.now() : 0;

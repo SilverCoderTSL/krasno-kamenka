@@ -2438,6 +2438,66 @@ KK.World = class World {
     return out;
   }
 
+  raycastBuildingColliders(ox, oy, oz, dx, dy, dz, maxDist = 400) {
+    if (!this.buildingColliders || this.buildingColliders.length === 0 || maxDist <= 0.1) return null;
+    const ex = ox + dx * maxDist;
+    const ez = oz + dz * maxDist;
+    const midX = (ox + ex) * 0.5;
+    const midZ = (oz + ez) * 0.5;
+    const halfSpan = Math.hypot(ex - ox, ez - oz) * 0.5 + 16;
+    const cols = this.getNearbyBuildingColliders(midX, midZ, Math.min(halfSpan, 900));
+    if (!cols || cols.length === 0) return null;
+
+    const invX = Math.abs(dx) > 1e-8 ? 1 / dx : (dx >= 0 ? 1e12 : -1e12);
+    const invY = Math.abs(dy) > 1e-8 ? 1 / dy : (dy >= 0 ? 1e12 : -1e12);
+    const invZ = Math.abs(dz) > 1e-8 ? 1 / dz : (dz >= 0 ? 1e12 : -1e12);
+
+    let bestT = maxDist;
+    let bestHit = null;
+
+    for (let i = 0; i < cols.length; i++) {
+      const b = cols[i];
+      let t1 = (b.minX - ox) * invX;
+      let t2 = (b.maxX - ox) * invX;
+      let nx = -1, ny = 0, nz = 0;
+      if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; nx = 1; }
+
+      let ty1 = (b.yMin - oy) * invY;
+      let ty2 = (b.yMax - oy) * invY;
+      let nyCand = -1;
+      if (ty1 > ty2) { const tmp = ty1; ty1 = ty2; ty2 = tmp; nyCand = 1; }
+
+      if (t1 > ty2 || ty1 > t2) continue;
+      if (ty1 > t1) { t1 = ty1; nx = 0; ny = nyCand; nz = 0; }
+      if (ty2 < t2) t2 = ty2;
+
+      let tz1 = (b.minZ - oz) * invZ;
+      let tz2 = (b.maxZ - oz) * invZ;
+      let nzCand = -1;
+      if (tz1 > tz2) { const tmp = tz1; tz1 = tz2; tz2 = tmp; nzCand = 1; }
+
+      if (t1 > tz2 || tz1 > t2) continue;
+      if (tz1 > t1) { t1 = tz1; nx = 0; ny = 0; nz = nzCand; }
+      if (tz2 < t2) t2 = tz2;
+
+      if (t2 < 0.15) continue;
+      const hitT = t1 > 0.15 ? t1 : t2;
+      if (hitT >= 0.15 && hitT < bestT) {
+        bestT = hitT;
+        bestHit = {
+          t: hitT,
+          x: ox + dx * hitT,
+          y: oy + dy * hitT,
+          z: oz + dz * hitT,
+          nx, ny, nz,
+          label: b.label || "Building Wall",
+          collider: b
+        };
+      }
+    }
+    return bestHit;
+  }
+
   resolveBuildingCollision(gx, gz, gy, radius = 1.6, height = 2.6, out = null) {
     const res = out || (this._bColOut || (this._bColOut = { hit: false, x: 0, z: 0, nx: 0, nz: 0 }));
     res.hit = false;

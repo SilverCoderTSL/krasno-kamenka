@@ -715,15 +715,34 @@ KK.PlakuchiyManager = class PlakuchiyManager {
     // CONTACT / ATTACK ON PLAYER (Real Car Slam Damage + Catch Jumpscare!)
     // ------------------------------------------------------------------------
     if (distP < 6.0 && game && this.specialState === "none") {
-      const vehSpdKmh = (!game.onFoot && game.vehicle && game.vehicle.vel)
-        ? Math.hypot(game.vehicle.vel.x, game.vehicle.vel.z) * 3.6 : 0;
-      if (vehSpdKmh > 80 && this.attackCd <= 0) {
-        // High-speed ram in heavy rig/tank staggers & damages Plakuchiy!
-        this.damage(vehSpdKmh * 2.4, { y: this.gy + 1.6 }, game);
+      let closingRamKmh = 0;
+      let isFrontRam = false;
+      if (!game.onFoot && game.vehicle && game.vehicle.vel && game.vehicle.pos) {
+        const toWx = this.gx - game.vehicle.pos.x;
+        const toWz = this.gz - game.vehicle.pos.z;
+        const toDist = Math.hypot(toWx, toWz);
+        if (toDist > 0.05) {
+          const dirX = toWx / toDist;
+          const dirZ = toWz / toDist;
+          // Velocity component of the player's vehicle directly INTO Plakuchiy
+          const closingMps = (game.vehicle.vel.x * dirX) + (game.vehicle.vel.z * dirZ);
+          closingRamKmh = closingMps * 3.6;
+          // Verify vehicle nose is aimed toward Plakuchiy (prevents rear-end/side passive ram cheese!)
+          const vehFwd = (game.vehicle.quat)
+            ? new THREE.Vector3(0, 0, 1).applyQuaternion(game.vehicle.quat)
+            : null;
+          const fwdDot = vehFwd ? (vehFwd.x * dirX + vehFwd.z * dirZ) : 1.0;
+          const activeDrive = !!(game.keys && (game.keys.KeyW || game.keys.ArrowUp));
+          isFrontRam = (fwdDot > 0.45) && (closingRamKmh > 70) && (activeDrive || closingRamKmh > 95);
+        }
+      }
+      if (isFrontRam && this.attackCd <= 0) {
+        // High-speed deliberate front ram staggers & damages Plakuchiy!
+        this.damage(closingRamKmh * 2.4, { y: this.gy + 1.6 }, game);
         this.staggerTimer = 1.6;
         this.attackCd = 1.8;
         if (game.audio && game.audio.playImpact) game.audio.playImpact(0.95);
-        if (game.ui) game.ui.toast(`💥 RAMMED PLAKUCHIY AT ${Math.round(vehSpdKmh)} KM/H! STAGGERED!`);
+        if (game.ui) game.ui.toast(`💥 RAMMED PLAKUCHIY AT ${Math.round(closingRamKmh)} KM/H! STAGGERED!`);
       } else if (this.chasing && this.attackCd <= 0) {
         this._applyHeavyBossHit(game, "CLAW SLAM", 52, 28);
       }

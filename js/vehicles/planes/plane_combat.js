@@ -1463,6 +1463,10 @@ Object.assign(KK.PlaneManager.prototype, {
     const fHit = (game && game.aiFortress) ? game.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, cal * 1.45, cal, game) : null;
     if (fHit) { bestT = fHit.t; hitRemote = null; }
 
+    if (this.world && this.world.raycastBuildingColliders) {
+      const wHitPl = this.world.raycastBuildingColliders(ox, oy, oz, rx, ry, rz, bestT);
+      if (wHitPl && wHitPl.t < bestT) { bestT = wHitPl.t; hitRemote = null; }
+    }
     if (!airHit && !hitRemote && !mHit) {
       const steps = oy > 140 ? 8 : 12;
       for (let s = 1; s <= steps; s++) {

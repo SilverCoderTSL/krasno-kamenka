@@ -1836,13 +1836,18 @@ Object.assign(KK.Game.prototype, {
         const dmgB = p.isTank ? 72 : (p.tier === "komodo_turret" ? 36 : (p.isHeavy ? 28 : (p.isZolotoyUnit ? 18 : 14)));
 
         let hitT = Math.min(220, dist + 14);
+        let hitWallB = null;
+        if (this.world && this.world.raycastBuildingColliders) {
+          hitWallB = this.world.raycastBuildingColliders(mOx, mOy, mOz, rxB, ryB, rzB, hitT);
+          if (hitWallB) hitT = hitWallB.t;
+        }
         let hitCar = null;
         let hitFootDirect = false;
         let footPerp = 999;
 
         if (!this.onFoot && !inPlane && !inBoat && this.vehicle && this._raycastLocalVehicle) {
           hitCar = this._raycastLocalVehicle(mOx, mOy, mOz, rxB, ryB, rzB, hitT);
-          if (hitCar) hitT = hitCar.t;
+          if (hitCar) { hitT = hitCar.t; hitWallB = null; }
         } else if (this.onFoot && !inPlane && !inBoat && !this.playerDead) {
           // EXACT RAY-TO-PLAYER-CYLINDER HIT & NEAR-MISS CHECK (Fixes HP not going down!)
           const vxF = this.playerFoot.x - mOx, vyF = (this.playerFoot.y + 1.0) - mOy, vzF = this.playerFoot.z - mOz;
@@ -1854,10 +1859,14 @@ Object.assign(KK.Game.prototype, {
             if (footPerp < hitRadF) {
               hitFootDirect = true;
               hitT = projF;
+              hitWallB = null;
             }
           }
         }
         const hxB = mOx + rxB * hitT, hyB = mOy + ryB * hitT, hzB = mOz + rzB * hitT;
+        if (hitWallB && this.particles) {
+          this.particles.emitCrashBurst(hxB, hyB + 0.15, hzB, p.isTank ? 1.8 : 0.45, "rock", this.weather ? this.weather.weather : "clear");
+        }
         if (this._spawnTracerBeam) this._spawnTracerBeam(mOx, mOy, mOz, hxB, hyB, hzB, p.isTank ? 0xff4500 : (p.isHeavy ? 0xff9f1c : 0xffe89e), p.isTank ? 0.14 : (p.isHeavy ? 0.055 : 0.028));
         if (p.isTank && this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(125, dist);
         else if (this.audio && this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(calB, dist);

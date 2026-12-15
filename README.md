@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.2.8 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.3.1 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -28,6 +28,17 @@ npx serve .
 | **Aviation** | `W/S` Throttle · `Arrow Keys` Pitch/Roll · `A/D` Rudder · `G` Gear · `V` VTOL · `1/2/3` Weapons · `B` Flares · `Space` Airbrake |
 | **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `L/K` Nav Lights / Searchlight |
 | **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.3.1 ONLINE — Combat, VFX, Audio, Modular Structures & Fortress Buff
+- **Zero-Freeze Headlights (`[L]`) & K-Lamp (`[K]`):** Exempted player headlights (`spotL`), roof/turret searchlight (`ledSpot`), and handheld flashlight from `syncL` visibility culling and reparented `ledSpot` off `lightbarGroup`, eliminating the ~0.5s WebGL shader-recompilation freeze when toggling lights.
+- **Building Wall Collision for Bullets & Tank Shells:** Added `world.raycastBuildingColliders()` (spatial-grid 3D ray-vs-AABB) across on-foot firearms, 105mm/125mm/140mm tank cannons, coax MGs, 23mm/30mm/40mm autocannons, aircraft cannons, and AI police/tank shots so ordnance stops on walls with concrete impact bursts instead of passing through buildings.
+- **Revamped Water Wake & Low-Altitude Ground-Effect VFX:** Replaced flat rectangular wake strips and hard-edged downwash rings with feathered procedural `CanvasTexture` V-wake ribbons, scrolling sea-foam plumes, 3-layer expanding ripples, counter-rotating swirling land downwash vortex clouds, and feathered boat V-wakes.
+- **Plakuchiy Passive-Ram Exploit Fixed:** Ram damage against Anomaly-09 Plakuchiy now requires active high-speed forward closing velocity directly into it — letting Plakuchiy rear-end a stationary or fleeing car no longer damages it.
+- **Tank Driving Clicking Sound Removed:** Removed the random triangle-wave click impulse from tracked vehicle audio in `js/audio/audio_engines.js`.
+- **Modular Landmark Structure Files (`js/world/structures/`):** Extracted major landmarks into dedicated files — `elephants_foot_reactor.js` (Vostochny Unit-4 Reactor + Elephant's Foot & Site-140 Breach), `pepel_dead_farms.js`, and `pepel_czd_airfield.js` — for easy standalone customization.
+- **KK-225V Red-Star Fortress (`an225_mil`) Massive Buff:** Boosted airframe HP 20× (`25,000 HP`), all 15 individual modules 20× (`2,000 HP` each, including all 6 D-18T engines & 4-section wings), turret HP 20× (`6,400–7,600 HP`), plus `96× Kh-29T AGMs`, `48× R-73 AAMs`, `4,500× 30mm` rounds, and `96×` flares.
 
 ---
 

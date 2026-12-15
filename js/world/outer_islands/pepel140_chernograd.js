@@ -417,208 +417,37 @@ Object.assign(KK.World.prototype, {
     addRoadStrip(tunGrp, 68000, -71450, 18, 920, 0, baseY);
 
     // ------------------------------------------------------------------------
-    // 6. COLOSSAL VOSTOCHNY UNIT-4 NUCLEAR COMPLEX & ENCLOSED "ELEPHANT'S FOOT" REACTOR HALL!
+    // 6. COLOSSAL VOSTOCHNY UNIT-4 NUCLEAR COMPLEX & "ELEPHANT'S FOOT" REACTOR HALL
+    //    (Modularized in js/world/structures/elephants_foot_reactor.js)
     // ------------------------------------------------------------------------
-    const reacY = (pr._baseH !== undefined) ? pr._baseH : this.getBaseHeight(pr.cx, pr.cz);
-    const reacGrp = new THREE.Group();
-    reacGrp.name = "Vostochny_Unit4_Nuclear_Complex";
-    reacGrp.position.set(pr.cx, reacY, pr.cz);
-
-    // Concrete reactor plant apron slab
-    const plantPad = new THREE.Mesh(new THREE.BoxGeometry(520, 0.4, 380), matCharred);
-    plantPad.position.set(0, 0.2, 0); reacGrp.add(plantPad);
-
-    // 3 TOWERING 95-METER HYPERBOLIC CONCRETE COOLING TOWERS (1 half-collapsed!)
-    const ctPositions = [[-165, -75, false], [-55, -105, false], [155, -80, true]];
-    for (const [cx, cz, collapsed] of ctPositions) {
-      const h1 = collapsed ? 46 : 58;
-      const lower = new THREE.Mesh(new THREE.CylinderGeometry(24, 38, h1, 16, 1, true), matConcrete);
-      lower.position.set(cx, h1 * 0.5, cz); reacGrp.add(lower);
-      if (!collapsed) {
-        const upper = new THREE.Mesh(new THREE.CylinderGeometry(29, 24, 38, 16, 1, true), matPanelka);
-        upper.position.set(cx, 58 + 19, cz); reacGrp.add(upper);
-      } else {
-        for (let rb = 0; rb < 10; rb++) {
-          const a = (rb / 10) * Math.PI * 2;
-          const bar = new THREE.Mesh(new THREE.BoxGeometry(0.9, 12 + (rb % 3) * 6, 0.9), matRebar);
-          bar.position.set(cx + Math.cos(a) * 25, 48, cz + Math.sin(a) * 25);
-          bar.rotation.z = 0.25 * Math.cos(a); reacGrp.add(bar);
-        }
-      }
-      addBoxCollider(pr.cx + cx, pr.cz + cz, 34, 34, baseY - 2, baseY + 95, "Nuclear Cooling Tower");
-    }
-
-    // ENCLOSED ENTERABLE UNIT-4 REACTOR BUILDING (130m x 72m x 40m) WITH ARMORED FRONT BREACH ARCHWAY!
-    const matReactorInt = new THREE.MeshStandardMaterial({
-      color: 0x262a2e, emissive: 0x0a2824, emissiveIntensity: 0.45, roughness: 0.92
-    });
-    for (const sx of [-44, 44]) {
-      const hallSide = new THREE.Mesh(new THREE.BoxGeometry(42, 38, 72), matConcrete);
-      hallSide.position.set(sx, 19, 20); reacGrp.add(hallSide);
-      addBoxCollider(pr.cx + sx, pr.cz + 20, 21.5, 36.5, baseY - 2, baseY + 40, "Unit-4 Reactor Hall Wall");
-    }
-    const hallBack = new THREE.Mesh(new THREE.BoxGeometry(130, 38, 18), matCharred);
-    hallBack.position.set(0, 19, -14); reacGrp.add(hallBack);
-    addBoxCollider(pr.cx, pr.cz - 14, 65, 9.5, baseY - 2, baseY + 40, "Unit-4 Reactor Back Wall");
-
-    // Front enclosed reactor facade with a 18m-wide x 13m-tall drive-through blast breach portal!
-    for (const sx of [-18.5, 18.5]) {
-      const fWing = new THREE.Mesh(new THREE.BoxGeometry(19, 38, 6), matConcrete);
-      fWing.position.set(sx, 19, 54); reacGrp.add(fWing);
-      addBoxCollider(pr.cx + sx, pr.cz + 54, 9.8, 3.4, baseY - 2, baseY + 40, "Unit-4 Front Containment Wall");
-    }
-    const fLintel = new THREE.Mesh(new THREE.BoxGeometry(22, 25, 6.5), matCharred);
-    fLintel.position.set(0, 25.5, 54); reacGrp.add(fLintel);
-    const fWarnBar = new THREE.Mesh(new THREE.BoxGeometry(20, 1.6, 7.0), matHazard);
-    fWarnBar.position.set(0, 13.4, 54); reacGrp.add(fWarnBar);
-
-    // Partially collapsed roof slabs + interior darkened chamber ceiling over the Elephant's Foot!
-    const hallRoofBack = new THREE.Mesh(new THREE.BoxGeometry(134, 4.2, 40), matReactorInt);
-    hallRoofBack.position.set(0, 39, 4); hallRoofBack.rotation.x = 0.08; reacGrp.add(hallRoofBack);
-    const hallRoofFront = new THREE.Mesh(new THREE.BoxGeometry(134, 3.8, 22), matCharred);
-    hallRoofFront.position.set(0, 37, 44); hallRoofFront.rotation.x = -0.06; reacGrp.add(hallRoofFront);
-
-    // Interior Reactor Core Chamber: Shattered Steel Catwalks, Overhead Crane Gantry, Coolant Pipes & Control Room Window!
-    for (const sx of [-21, 21]) {
-      const catwalk = new THREE.Mesh(new THREE.BoxGeometry(4.5, 0.8, 56), matRust);
-      catwalk.position.set(sx, 14.5, 22); reacGrp.add(catwalk);
-      for (let pi = 0; pi < 4; pi++) {
-        const pipe = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 32, 8), matRust);
-        pipe.position.set(sx + (sx > 0 ? 1.5 : -1.5), 16, 4 + pi * 12);
-        reacGrp.add(pipe);
-      }
-    }
-    // Control-room observation window glowing sickly amber high on the back wall
-    const ctrlWin = new THREE.Mesh(new THREE.BoxGeometry(26, 4.2, 0.8), matSodium);
-    ctrlWin.position.set(0, 21, -4.6); reacGrp.add(ctrlWin);
-
-    // Partially Collapsed Steel New Safe Confinement Arch Ribs spanning over Unit-4!
-    for (let ar = 0; ar < 5; ar++) {
-      const rib = new THREE.Mesh(new THREE.TorusGeometry(62, 2.6, 6, 18, Math.PI), matRust);
-      rib.position.set(0, 6, -4 + ar * 16);
-      rib.rotation.z = (ar === 4) ? 0.12 : 0;
-      reacGrp.add(rib);
-    }
-
-    // ICONIC 115-METER RED-AND-WHITE STRIPED CHERNOBYL VENT STACK!
-    for (let seg = 0; seg < 6; seg++) {
-      const st = new THREE.Mesh(new THREE.CylinderGeometry(4.2 - seg * 0.35, 4.6 - seg * 0.35, 19, 10), (seg % 2 === 0) ? matWhtPaint : matRedPaint);
-      st.position.set(22, 10 + seg * 19, -4); reacGrp.add(st);
-    }
-
-    // INSIDE THE REACTOR CORE CHAMBER: "ELEPHANT'S FOOT" MOLTEN CORIUM & CHERENKOV-BLUE REACTOR PIT!
-    const coreRim = new THREE.Mesh(new THREE.TorusGeometry(13.5, 1.8, 8, 20), matReactorInt);
-    coreRim.rotation.x = Math.PI * 0.5;
-    coreRim.position.set(0, 1.2, 22); reacGrp.add(coreRim);
-    const coreFloor = new THREE.Mesh(new THREE.CylinderGeometry(13.2, 14.5, 0.6, 16), matCherenkov);
-    coreFloor.position.set(0, 0.45, 22); reacGrp.add(coreFloor);
-    // Multi-lobed melted corium "Elephant's Foot" mass inside the reactor core pit!
-    const efMain = new THREE.Mesh(new THREE.DodecahedronGeometry(5.6, 1), matCorium);
-    efMain.scale.set(1.35, 0.72, 1.25); efMain.position.set(0, 3.2, 22); reacGrp.add(efMain);
-    const efFlow1 = new THREE.Mesh(new THREE.DodecahedronGeometry(3.8, 1), matRadGlow);
-    efFlow1.scale.set(1.6, 0.45, 1.3); efFlow1.position.set(3.8, 1.4, 25); reacGrp.add(efFlow1);
-    const efFlow2 = new THREE.Mesh(new THREE.DodecahedronGeometry(3.2, 1), matCherenkov);
-    efFlow2.scale.set(1.4, 0.55, 1.1); efFlow2.position.set(-3.6, 1.8, 23); reacGrp.add(efFlow2);
-    // Shattered overhead graphite control-rod cap ("Elena" biological shield lid tilted inside the hall!)
-    const bioLid = new THREE.Mesh(new THREE.CylinderGeometry(10.5, 10.5, 2.6, 14), matRust);
-    bioLid.position.set(0, 14.2, 15); bioLid.rotation.set(1.18, 0.25, 0.22); reacGrp.add(bioLid);
-    for (let cr = 0; cr < 8; cr++) {
-      const rod = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 9.5, 6), matRebar);
-      rod.position.set(-7 + cr * 2.0, 10.2, 18); rod.rotation.x = 0.45; reacGrp.add(rod);
-    }
-    addBoxCollider(pr.cx, pr.cz + 22, 5.5, 5.5, baseY, baseY + 6.0, "Elephant's Foot Corium Mass");
-
-    const rSign = this._makeLoreSignMesh(14.0, 4.2, "#121712", "#84cc16",
-      "VOSTOCHNY COMBINE — UNIT-4 NUCLEAR REACTOR HALL",
-      "BIO-SHIELD BREACHED • ELEPHANT'S FOOT CORIUM INSIDE",
-      "FATAL GAMMA FLUX — ARMORED NBC RIG ADVISED");
-    rSign.position.set(0, 8.0, 74); reacGrp.add(rSign);
+    const reacGrp = (KK.Structures && KK.Structures.buildUnit4ReactorComplex)
+      ? KK.Structures.buildUnit4ReactorComplex(this, {
+          pr, baseY, addBoxCollider,
+          matCharred, matConcrete, matPanelka, matRebar,
+          matHazard, matRust, matSodium, matWhtPaint, matRedPaint,
+          matCherenkov, matCorium, matRadGlow
+        })
+      : new THREE.Group();
 
     // ------------------------------------------------------------------------
-    // 7. 2 DEAD ASH-CHOKED COLLECTIVE FARMS (Barns, Silos, Harvesters, Furrows!)
+    // 7. 2 DEAD ASH-CHOKED COLLECTIVE FARMS (js/world/structures/pepel_dead_farms.js)
     // ------------------------------------------------------------------------
-    const farmGrp = new THREE.Group();
-    farmGrp.name = "Pepel140_Dead_Farms";
-    if (KK.PEPEL_FARMS) {
-      for (const fm of KK.PEPEL_FARMS) {
-        const fy = this.getBaseHeight(fm.cx, fm.cz);
-        const fg = new THREE.Group();
-        fg.position.set(fm.cx, fy, fm.cz);
-
-        // Blackened ash crop furrow field (160m x 120m)
-        const field = new THREE.Mesh(new THREE.BoxGeometry(160, 0.22, 120), matAshSoil);
-        field.position.set(0, 0.11, 0); fg.add(field);
-        for (let r = -5; r <= 5; r++) {
-          const fur = new THREE.Mesh(new THREE.BoxGeometry(150, 0.45, 2.2), matCharred);
-          fur.position.set(0, 0.25, r * 10); fg.add(fur);
-        }
-        // Scorched timber barn skeleton (collidable!)
-        const barn = new THREE.Mesh(new THREE.BoxGeometry(26, 11, 16), matWoodDead);
-        barn.position.set(-55, 5.5, -45); fg.add(barn);
-        const bRoof = new THREE.Mesh(new THREE.ConeGeometry(18, 6.5, 4), matRust);
-        bRoof.position.set(-55, 13.5, -45); bRoof.rotation.y = Math.PI / 4; fg.add(bRoof);
-        addBoxCollider(fm.cx - 55, fm.cz - 45, 13.5, 8.5, fy - 2, fy + 16, "Dead Barn Skeleton");
-
-        // 3 Corrugated Rusted Grain Silos (1 snapped/tilted, all collidable!)
-        for (let s = 0; s < 3; s++) {
-          const sx = 45 + s * 18, sz = -44;
-          const sh = s === 2 ? 12 : 20;
-          const silo = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.4, sh, 10), matRust);
-          silo.position.set(sx, sh * 0.5, sz);
-          if (s === 2) silo.rotation.z = 0.28;
-          fg.add(silo);
-          addBoxCollider(fm.cx + sx, fm.cz + sz, 6.6, 6.6, fy - 2, fy + sh + 2, "Rusted Grain Silo");
-        }
-        // Rusted abandoned combine harvester
-        const harv = new THREE.Mesh(new THREE.BoxGeometry(4.2, 3.6, 8.2), matRust);
-        harv.position.set(12, 1.8, 34); harv.rotation.y = 0.4; fg.add(harv);
-        addBoxCollider(fm.cx + 12, fm.cz + 34, 3.0, 4.5, fy - 1, fy + 4, "Rusted Harvester");
-
-        farmGrp.add(fg);
-      }
-    }
+    const farmGrp = (KK.Structures && KK.Structures.buildPepelDeadFarms)
+      ? KK.Structures.buildPepelDeadFarms(this, {
+          addBoxCollider, matAshSoil, matCharred, matWoodDead, matRust
+        })
+      : new THREE.Group();
 
     // ------------------------------------------------------------------------
-    // 8. CHERNOGRAD-0 DEAD-ZONE AIRFIELD (CZD) — DUAL RUNWAYS + OPERATIONAL HANGAR
+    // 8. CHERNOGRAD-0 DEAD-ZONE AIRFIELD (CZD) (js/world/structures/pepel_czd_airfield.js)
     // ------------------------------------------------------------------------
-    const airGrp = new THREE.Group();
-    airGrp.name = "Chernograd0_CZD_Airfield";
-    airGrp.position.set(pa.cx, airY, pa.cz);
-
-    const rwyW = new THREE.Mesh(new THREE.BoxGeometry(46, 0.26, 1460), matAsphalt);
-    rwyW.position.set(pa.rwyWestX, 0.13, 0); airGrp.add(rwyW);
-    for (let i = -14; i <= 14; i++) {
-      const mk = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.29, 22), matStripe);
-      mk.position.set(pa.rwyWestX, 0.15, i * 48); airGrp.add(mk);
-    }
-    const rwyE = new THREE.Mesh(new THREE.BoxGeometry(44, 0.26, 1420), matRoadCrack);
-    rwyE.position.set(pa.rwyEastX, 0.13, 0); airGrp.add(rwyE);
-    const wreckFuse = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.2, 46, 10), matRust);
-    wreckFuse.rotation.set(0, 0.35, Math.PI / 2); wreckFuse.position.set(pa.rwyEastX, 3.1, 180); airGrp.add(wreckFuse);
-    const wreckWing = new THREE.Mesh(new THREE.BoxGeometry(42, 0.8, 7.5), matCharred);
-    wreckWing.position.set(pa.rwyEastX - 4, 2.2, 185); wreckWing.rotation.y = 0.35; airGrp.add(wreckWing);
-
-    const term = new THREE.Mesh(new THREE.BoxGeometry(88, 16, 210), matCharred);
-    term.position.set(0, 8, 0); airGrp.add(term);
-    addBoxCollider(pa.cx, pa.cz, 44.5, 105.5, airY - 2, airY + 17, "CZD Collapsed Terminal");
-    const atc = new THREE.Mesh(new THREE.CylinderGeometry(7.5, 11, 58, 8), matConcrete);
-    atc.position.set(0, 29, -155); atc.rotation.z = 0.08; airGrp.add(atc);
-    addBoxCollider(pa.cx, pa.cz - 155, 11, 11, airY - 2, airY + 62, "CZD ATC Tower");
-    const atcCab = new THREE.Mesh(new THREE.CylinderGeometry(12, 9, 9, 8), matDarkCore);
-    atcCab.position.set(-4.5, 59, -155); airGrp.add(atcCab);
-    const atcBeacon = new THREE.Mesh(new THREE.SphereGeometry(1.3, 8, 6), matBeacon);
-    atcBeacon.position.set(-4.5, 65.5, -155); airGrp.add(atcBeacon);
-
-    const hngRoof = new THREE.Mesh(new THREE.BoxGeometry(52, 2.0, 56), matConcrete);
-    hngRoof.position.set(-140, 16.5, 220); airGrp.add(hngRoof);
-    for (const sx of [-25, 25]) {
-      const hw = new THREE.Mesh(new THREE.BoxGeometry(2.0, 16.5, 56), matConcrete);
-      hw.position.set(-140 + sx, 8.25, 220); airGrp.add(hw);
-      addBoxCollider(pa.cx - 140 + sx, pa.cz + 220, 1.4, 28.5, airY - 2, airY + 17, "CZD Hangar Wall");
-    }
-    const hngLamp = new THREE.Mesh(new THREE.BoxGeometry(14, 0.4, 1.2), matSodium);
-    hngLamp.position.set(-140, 15.2, 246); airGrp.add(hngLamp);
-    addHaggardSurvivor(airGrp, -112, 0, 242, -0.8);
+    const airGrp = (KK.Structures && KK.Structures.buildChernogradAirfield)
+      ? KK.Structures.buildChernogradAirfield(this, {
+          pa, airY, addBoxCollider, addHaggardSurvivor,
+          matAsphalt, matStripe, matRoadCrack, matRust, matCharred,
+          matConcrete, matDarkCore, matBeacon, matSodium
+        })
+      : new THREE.Group();
 
     // ------------------------------------------------------------------------
     // 9. ALL 3 FORTIFIED WALLED SURVIVOR BASTIONS (96x92m Non-Clipping Walls, Road-Facing Solid [N] Blast Gates & Live Animated Survivors!)

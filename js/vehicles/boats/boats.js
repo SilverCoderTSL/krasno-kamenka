@@ -37,6 +37,49 @@ KK.BoatManager = class BoatManager {
 
     // Cached procedural naval textures
     this._texCache = {};
+    this._initBoatWake();
+  }
+
+  _initBoatWake() {
+    const c = document.createElement("canvas");
+    c.width = 256; c.height = 512;
+    const g = c.getContext("2d");
+    g.clearRect(0, 0, 256, 512);
+    for (let i = 0; i < 60; i++) {
+      const t = i / 60;
+      const y = 32 + t * 448;
+      const spread = 12 + t * 72;
+      const x = 128 + (Math.sin(i * 2.1) * 0.4 + (Math.random() - 0.5) * 0.7) * spread;
+      const rx = 10 + t * 32 + Math.random() * 12;
+      const ry = 18 + t * 42 + Math.random() * 16;
+      const a = Math.max(0, Math.sin(t * Math.PI) * (0.16 + Math.random() * 0.16));
+      const grd = g.createRadialGradient(x, y, 1, x, y, Math.max(rx, ry));
+      grd.addColorStop(0, `rgba(248,254,255,${a.toFixed(3)})`);
+      grd.addColorStop(0.5, `rgba(205,244,255,${(a * 0.52).toFixed(3)})`);
+      grd.addColorStop(1, "rgba(180,235,255,0)");
+      g.fillStyle = grd;
+      g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
+    }
+    const texL = new THREE.CanvasTexture(c);
+    texL.wrapS = THREE.ClampToEdgeWrapping;
+    texL.wrapT = THREE.RepeatWrapping;
+    const texR = texL.clone(); texR.needsUpdate = true;
+    const texC = texL.clone(); texC.needsUpdate = true;
+
+    const grp = new THREE.Group();
+    grp.visible = false;
+    const mkMat = (tex, op) => new THREE.MeshBasicMaterial({
+      color: 0xeefbff, map: tex, transparent: true, opacity: op,
+      side: THREE.DoubleSide, depthWrite: false
+    });
+    const wakeL = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 42), mkMat(texL, 0.55));
+    wakeL.rotation.x = -Math.PI * 0.5; wakeL.position.set(5.2, 0.08, -22); wakeL.rotation.z = 0.25; grp.add(wakeL);
+    const wakeR = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 42), mkMat(texR, 0.55));
+    wakeR.rotation.x = -Math.PI * 0.5; wakeR.position.set(-5.2, 0.08, -22); wakeR.rotation.z = -0.25; grp.add(wakeR);
+    const wakeC = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 34), mkMat(texC, 0.50));
+    wakeC.rotation.x = -Math.PI * 0.5; wakeC.position.set(0, 0.11, -18); grp.add(wakeC);
+    this.scene.add(grp);
+    this.boatWake = { grp, wakeL, wakeR, wakeC, texL, texR, texC };
   }
 
   _buildFacetedMesh(verts, faces, mat, uvScale = 0.08) {
@@ -1515,6 +1558,32 @@ KK.BoatManager = class BoatManager {
       if (b.helmLever) b.helmLever.rotation.x += (throttle * 0.65 - b.helmLever.rotation.x) * Math.min(1, dt * 8);
 
       if (isPiloted && !b.isBeached && particles) {
+        if (this.boatWake) {
+          const wk = this.boatWake;
+          const spdF = Math.min(1.0, Math.max(0, (b.speedKmh - 5) / 55));
+          if (spdF > 0.02) {
+            wk.grp.visible = true;
+            const bScW = Math.max(0.55, (sp.width || 5) / 5.5);
+            const bScL = Math.max(0.55, (sp.len || 14) / 16.0);
+            const waterSurf = this.world.getWaterSurfaceY ? this.world.getWaterSurfaceY(b.gx, b.gz, this.wavePhase) : 0;
+            this.world.toLocal(b.gx, waterSurf + 0.14, b.gz, wk.grp.position);
+            wk.grp.rotation.y = b.yaw;
+            const scr = dt * (0.35 + spdF * 1.45);
+            wk.texL.offset.y = (wk.texL.offset.y - scr) % 1.0;
+            wk.texR.offset.y = (wk.texR.offset.y - scr) % 1.0;
+            wk.texC.offset.y = (wk.texC.offset.y - scr * 1.4) % 1.0;
+            const lenS = bScL * (0.45 + spdF * 0.95);
+            const widS = bScW * (0.65 + spdF * 0.55);
+            wk.wakeL.scale.set(widS, lenS, 1);
+            wk.wakeR.scale.set(widS, lenS, 1);
+            wk.wakeC.scale.set(widS * 0.85, lenS * 0.85, 1);
+            wk.wakeL.material.opacity = spdF * 0.65;
+            wk.wakeR.material.opacity = spdF * 0.65;
+            wk.wakeC.material.opacity = spdF * 0.58;
+          } else {
+            wk.grp.visible = false;
+          }
+        }
         if (b.speedKmh > 12 && Math.random() < Math.min(0.92, 0.55 + roughness * 0.30)) {
           particles.emitWaterSplash(b.gx - nFwdX * (sp.len * 0.44), b.gy + 0.3, b.gz - nFwdZ * (sp.len * 0.44), Math.min(3.2, (b.speedKmh / 48) * (1.0 + roughness * 0.55)));
         }
@@ -1525,6 +1594,8 @@ KK.BoatManager = class BoatManager {
           const sideDist = sp.width * (0.35 + Math.random() * 0.25) * sideSign;
           particles.emitWaterSplash(b.gx + nFwdX * bowDist + rX * sideDist, b.gy + 0.6 + roughness * 0.5, b.gz + nFwdZ * bowDist + rZ * sideDist, 1.1 + roughness * 1.4);
         }
+      } else if (isPiloted && this.boatWake) {
+        this.boatWake.grp.visible = false;
       }
 
       const localEntry = this.getLocalMountedEntry(b);
@@ -1543,6 +1614,7 @@ KK.BoatManager = class BoatManager {
       }
     }
 
+    if (!this.activeBoat && this.boatWake) this.boatWake.grp.visible = false;
     if (!spotUsed && this.sharedSpotLight.intensity > 0) {
       this.sharedSpotLight.intensity = 0.0;
     }

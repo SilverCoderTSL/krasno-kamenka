@@ -1239,7 +1239,16 @@ Object.assign(KK.Game.prototype, {
         }
       }
 
-      // 1. Check Cryptids closer than terrain
+      // 0B. BUILDING WALL OCCLUSION (prevents bullets passing through walls!)
+      if (this.world && this.world.raycastBuildingColliders) {
+        const wallHit = this.world.raycastBuildingColliders(ox, oy, oz, rx, ry, rz, bestT);
+        if (wallHit && wallHit.t < bestT) {
+          bestT = wallHit.t;
+          hitEntity = { kind: "wall", wallHit };
+        }
+      }
+
+      // 1. Check Cryptids closer than terrain & walls
       if (this.cryptids && this.cryptids.allList) {
         for (const c of this.cryptids.allList) {
           if (c.state === "dormant") continue;

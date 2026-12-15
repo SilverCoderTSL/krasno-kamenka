@@ -880,15 +880,7 @@ Object.assign(KK.AudioEngine.prototype, {
         }
         this.overrunBurbleCd = 0.28 + Math.random() * 0.34;
       }
-      if (isTracked && speedKmh > 2.5 && volScale > 0.02 && Math.random() < Math.min(0.45, dt * (speedKmh * 0.45))) {
-        const cl = this.ctx.createOscillator(); cl.type = "triangle";
-        cl.frequency.setValueAtTime(140 + Math.random() * 110 + speedKmh * 2.2, t);
-        cl.frequency.exponentialRampToValueAtTime(58, t + 0.045);
-        const cg = this.ctx.createGain();
-        cg.gain.setValueAtTime(Math.min(0.11, 0.03 + speedKmh * 0.0014) * volScale, t);
-        cg.gain.exponentialRampToValueAtTime(0.001, t + 0.05);
-        cl.connect(cg); cg.connect(this.mechBus || this.engineBus || this.master); cl.start(t); cl.stop(t + 0.055);
-      }
+      // Tracked vehicles already have smooth continuous track rumble/gearing; removed random triangle click chirps.
       this.prevThrottle = throttle;
       this.prevBoost = boostPsi;
     } else {

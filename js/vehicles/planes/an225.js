@@ -2503,7 +2503,7 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     for (let e = 0; e < 6; e++) {
       const bx = 24 + e * 28;
       const eMod = p.modules && p.modules[`engine${e + 1}`];
-      const eHp = eMod ? (eMod.hp / 100) : 1.0;
+      const eHp = eMod ? (eMod.hp / (eMod.max || 100)) : 1.0;
       const n1 = eHp <= 0 ? 0 : Math.round((26 + (p.throttle || 0) * 74) * (0.35 + 0.65 * eHp));
       ctx.fillStyle = "#081014"; ctx.fillRect(bx, 38, 20, 110);
       ctx.fillStyle = eHp <= 0 ? "#ef4444" : (eHp < 0.5 ? "#facc15" : "#22c55e");
@@ -2615,13 +2615,13 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     cargoRampPivot, noseVisorPivot,
     gunTurrets, gunMuzzles,
     fortressSpec: {
-      maxHp: 1250,
-      ammoAGM: 24,
-      ammoAAM: 8,
-      ammoCannon: 900,
-      flaresMax: 24,
+      maxHp: 25000,
+      ammoAGM: 96,
+      ammoAAM: 48,
+      ammoCannon: 4500,
+      flaresMax: 96,
       fuelBurnPerSec: 1.15,
-      turretHp: { turret_dorsal_fwd: 320, turret_dorsal_aft: 320, turret_ventral: 380 }
+      turretHp: { turret_dorsal_fwd: 6400, turret_dorsal_aft: 6400, turret_ventral: 7600 }
     },
     canopyGlassMat: matGlass,
     canopyBaseOpacity: matGlass.opacity
@@ -2649,19 +2649,19 @@ if (typeof window !== "undefined") {
       id: "an225_mil",
       name: "KK-225V Red-Star Fortress",
       military: true,
-      maxHp: 1250,
+      maxHp: 25000,
       accel: 13.5,
       takeoffKmh: 165,
       maxKmh: 580,
       cannonCal: 30,
       cannonRpm: 650,
       cannonName: "30mm Fortress Twin-Turrets",
-      ammoCannon: 900,
-      ammoAAM: 8,
+      ammoCannon: 4500,
+      ammoAAM: 48,
       aamName: "R-73 AAM",
-      ammoAGM: 24,
+      ammoAGM: 96,
       agmName: "Kh-29T Heavy AGM",
-      flaresMax: 24,
+      flaresMax: 96,
       fuelBurnPerSec: 1.15
     });
   }

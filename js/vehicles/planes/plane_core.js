@@ -67,43 +67,165 @@ KK.PlaneManager = class PlaneManager {
   }
 
   _initSurfaceEffects() {
+    // Procedural feathered textures (zero hard rectangle/ring edges!)
+    const makeWakeFoamTex = () => {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 512;
+      const g = c.getContext("2d");
+      g.clearRect(0, 0, 256, 512);
+      // Soft tapered turbulent foam ribbon fading to 0 on all 4 edges
+      for (let i = 0; i < 65; i++) {
+        const t = i / 65;
+        const y = 36 + t * 440;
+        const spread = 14 + t * 76;
+        const x = 128 + (Math.sin(i * 1.9) * 0.45 + (Math.random() - 0.5) * 0.7) * spread;
+        const radX = 12 + t * 34 + Math.random() * 14;
+        const radY = 20 + t * 44 + Math.random() * 18;
+        const edgeFade = Math.sin(t * Math.PI);
+        const a = Math.max(0, edgeFade * (0.14 + Math.random() * 0.16));
+        const grd = g.createRadialGradient(x, y, 1, x, y, Math.max(radX, radY));
+        grd.addColorStop(0, `rgba(245,253,255,${a.toFixed(3)})`);
+        grd.addColorStop(0.45, `rgba(205,244,255,${(a * 0.55).toFixed(3)})`);
+        grd.addColorStop(1, "rgba(180,235,255,0)");
+        g.fillStyle = grd;
+        g.beginPath();
+        g.ellipse(x, y, radX, radY, 0, 0, Math.PI * 2);
+        g.fill();
+      }
+      // Fine frothy chevron streaks
+      g.lineWidth = 2.2;
+      for (let s = 0; s < 28; s++) {
+        const t = s / 28;
+        const y = 52 + t * 400;
+        const w = 16 + t * 78;
+        const a = Math.sin(t * Math.PI) * 0.24;
+        g.strokeStyle = `rgba(255,255,255,${a.toFixed(3)})`;
+        g.beginPath();
+        g.moveTo(128 - w, y + 18);
+        g.quadraticCurveTo(128, y - 10, 128 + w, y + 18);
+        g.stroke();
+      }
+      const tex = new THREE.CanvasTexture(c);
+      tex.wrapS = THREE.ClampToEdgeWrapping;
+      tex.wrapT = THREE.RepeatWrapping;
+      return tex;
+    };
+
+    const makeSoftRippleTex = () => {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const g = c.getContext("2d");
+      g.clearRect(0, 0, 256, 256);
+      const grd = g.createRadialGradient(128, 128, 22, 128, 128, 124);
+      grd.addColorStop(0.0, "rgba(255,255,255,0)");
+      grd.addColorStop(0.38, "rgba(215,246,255,0.08)");
+      grd.addColorStop(0.62, "rgba(245,253,255,0.52)");
+      grd.addColorStop(0.76, "rgba(210,245,255,0.22)");
+      grd.addColorStop(1.0, "rgba(180,235,255,0)");
+      g.fillStyle = grd;
+      g.fillRect(0, 0, 256, 256);
+      // Organic wispy spray arcs around the ring
+      for (let i = 0; i < 36; i++) {
+        const ang = (i / 36) * Math.PI * 2 + Math.random() * 0.2;
+        const r = 74 + (Math.random() - 0.5) * 20;
+        const px = 128 + Math.cos(ang) * r;
+        const py = 128 + Math.sin(ang) * r;
+        const pr = 10 + Math.random() * 14;
+        const pg = g.createRadialGradient(px, py, 1, px, py, pr);
+        pg.addColorStop(0, "rgba(255,255,255,0.34)");
+        pg.addColorStop(1, "rgba(255,255,255,0)");
+        g.fillStyle = pg;
+        g.beginPath(); g.arc(px, py, pr, 0, Math.PI * 2); g.fill();
+      }
+      return new THREE.CanvasTexture(c);
+    };
+
+    const makeVortexDustTex = () => {
+      const c = document.createElement("canvas");
+      c.width = 256; c.height = 256;
+      const g = c.getContext("2d");
+      g.clearRect(0, 0, 256, 256);
+      // Swirling feathered downwash dust/snow clouds around a soft eye
+      for (let i = 0; i < 42; i++) {
+        const ang = (i / 42) * Math.PI * 2 + Math.random() * 0.25;
+        const r = 46 + Math.random() * 54;
+        const px = 128 + Math.cos(ang) * r;
+        const py = 128 + Math.sin(ang) * r;
+        const rx = 18 + Math.random() * 24;
+        const ry = 10 + Math.random() * 14;
+        const a = (0.16 + Math.random() * 0.22) * (1.0 - Math.max(0, (r - 68) / 56));
+        const pg = g.createRadialGradient(px, py, 2, px, py, rx);
+        pg.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
+        pg.addColorStop(0.55, `rgba(255,255,255,${(a * 0.42).toFixed(3)})`);
+        pg.addColorStop(1, "rgba(255,255,255,0)");
+        g.save();
+        g.translate(px, py);
+        g.rotate(ang + Math.PI * 0.35);
+        g.scale(1, ry / rx);
+        g.fillStyle = pg;
+        g.beginPath(); g.arc(0, 0, rx, 0, Math.PI * 2); g.fill();
+        g.restore();
+      }
+      return new THREE.CanvasTexture(c);
+    };
+
+    const wakeTexL = makeWakeFoamTex();
+    const wakeTexR = wakeTexL.clone(); wakeTexR.needsUpdate = true;
+    const wakeTexC = wakeTexL.clone(); wakeTexC.needsUpdate = true;
+    const rippleTex = makeSoftRippleTex();
+    const dustTex = makeVortexDustTex();
+
     // 1. Water Surface Ground-Effect Wake (<100m over Ocean or Rivers)
     const grp = new THREE.Group();
     grp.visible = false;
-    const matRing = new THREE.MeshBasicMaterial({
-      color: 0xe6faff, transparent: true, opacity: 0.45,
+    const mkRippleMat = (op) => new THREE.MeshBasicMaterial({
+      color: 0xeafbff, map: rippleTex, transparent: true, opacity: op,
       side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
     });
-    const ring1 = new THREE.Mesh(new THREE.RingGeometry(4.5, 8.6, 32), matRing);
-    ring1.rotation.x = -Math.PI * 0.5; grp.add(ring1);
-    const ring2 = new THREE.Mesh(new THREE.RingGeometry(10.5, 15.5, 32), matRing.clone());
-    ring2.rotation.x = -Math.PI * 0.5; grp.add(ring2);
-    const matWake = new THREE.MeshBasicMaterial({
-      color: 0xdff8ff, transparent: true, opacity: 0.38,
-      side: THREE.DoubleSide, depthWrite: false
-    });
-    const wakeL = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 56), matWake);
-    wakeL.rotation.x = -Math.PI * 0.5; wakeL.position.set(6.8, 0.05, -24); wakeL.rotation.z = 0.24; grp.add(wakeL);
-    const wakeR = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 56), matWake.clone());
-    wakeR.rotation.x = -Math.PI * 0.5; wakeR.position.set(-6.8, 0.05, -24); wakeR.rotation.z = -0.24; grp.add(wakeR);
-    const wakeC = new THREE.Mesh(new THREE.PlaneGeometry(7.2, 38), matWake.clone());
-    wakeC.rotation.x = -Math.PI * 0.5; wakeC.position.set(0, 0.08, -14); grp.add(wakeC);
-    this.scene.add(grp);
-    this.waterWake = { grp, ring1, ring2, wakeL, wakeR, wakeC, phase: 0 };
+    const ringGeo = new THREE.PlaneGeometry(34, 34);
+    const ring1 = new THREE.Mesh(ringGeo, mkRippleMat(0.48));
+    ring1.rotation.x = -Math.PI * 0.5; ring1.position.y = 0.06; grp.add(ring1);
+    const ring2 = new THREE.Mesh(ringGeo, mkRippleMat(0.42));
+    ring2.rotation.x = -Math.PI * 0.5; ring2.position.y = 0.08; grp.add(ring2);
+    const ring3 = new THREE.Mesh(ringGeo, mkRippleMat(0.36));
+    ring3.rotation.x = -Math.PI * 0.5; ring3.position.y = 0.10; grp.add(ring3);
 
-    // 2. Ground / Dirt / Sand / Snow Downwash Ring (<55m over Land!)
+    const mkWakeMat = (tex, op, add = false) => new THREE.MeshBasicMaterial({
+      color: 0xeafaff, map: tex, transparent: true, opacity: op,
+      side: THREE.DoubleSide, depthWrite: false,
+      blending: add ? THREE.AdditiveBlending : THREE.NormalBlending
+    });
+    const wakeL = new THREE.Mesh(new THREE.PlaneGeometry(14, 72), mkWakeMat(wakeTexL, 0.55));
+    wakeL.rotation.x = -Math.PI * 0.5; wakeL.position.set(10.5, 0.05, -34); wakeL.rotation.z = 0.27; grp.add(wakeL);
+    const wakeR = new THREE.Mesh(new THREE.PlaneGeometry(14, 72), mkWakeMat(wakeTexR, 0.55));
+    wakeR.rotation.x = -Math.PI * 0.5; wakeR.position.set(-10.5, 0.05, -34); wakeR.rotation.z = -0.27; grp.add(wakeR);
+    const wakeC = new THREE.Mesh(new THREE.PlaneGeometry(15, 56), mkWakeMat(wakeTexC, 0.48, true));
+    wakeC.rotation.x = -Math.PI * 0.5; wakeC.position.set(0, 0.09, -22); grp.add(wakeC);
+    this.scene.add(grp);
+    this.waterWake = { grp, ring1, ring2, ring3, wakeL, wakeR, wakeC, wakeTexL, wakeTexR, wakeTexC, phase: 0 };
+
+    // 2. Ground / Dirt / Sand / Snow Downwash Vortex (<55m over Land!)
     const dGrp = new THREE.Group();
     dGrp.visible = false;
-    const matDust = new THREE.MeshBasicMaterial({
-      color: 0xc2a478, transparent: true, opacity: 0.35,
+    const mkDustMat = (op) => new THREE.MeshBasicMaterial({
+      color: 0xc8aa7e, map: dustTex, transparent: true, opacity: op,
       side: THREE.DoubleSide, depthWrite: false
     });
-    const dRing1 = new THREE.Mesh(new THREE.RingGeometry(5.5, 12.0, 28), matDust);
-    dRing1.rotation.x = -Math.PI * 0.5; dGrp.add(dRing1);
-    const dRing2 = new THREE.Mesh(new THREE.RingGeometry(11.0, 18.5, 28), matDust.clone());
-    dRing2.rotation.x = -Math.PI * 0.5; dGrp.add(dRing2);
+    const dustGeo = new THREE.PlaneGeometry(38, 38);
+    const dRing1 = new THREE.Mesh(dustGeo, mkDustMat(0.45));
+    dRing1.rotation.x = -Math.PI * 0.5; dRing1.position.y = 0.08; dGrp.add(dRing1);
+    const dRing2 = new THREE.Mesh(dustGeo, mkDustMat(0.40));
+    dRing2.rotation.x = -Math.PI * 0.5; dRing2.position.y = 0.14; dGrp.add(dRing2);
+    const dRing3 = new THREE.Mesh(dustGeo, mkDustMat(0.32));
+    dRing3.rotation.x = -Math.PI * 0.5; dRing3.position.y = 0.20; dGrp.add(dRing3);
+    const dTrailTex = wakeTexL.clone(); dTrailTex.needsUpdate = true;
+    const dTrail = new THREE.Mesh(new THREE.PlaneGeometry(18, 52), new THREE.MeshBasicMaterial({
+      color: 0xc8aa7e, map: dTrailTex, transparent: true, opacity: 0.35,
+      side: THREE.DoubleSide, depthWrite: false
+    }));
+    dTrail.rotation.x = -Math.PI * 0.5; dTrail.position.set(0, 0.12, -22); dGrp.add(dTrail);
     this.scene.add(dGrp);
-    this.groundDust = { grp: dGrp, ring1: dRing1, ring2: dRing2, phase: 0 };
+    this.groundDust = { grp: dGrp, ring1: dRing1, ring2: dRing2, ring3: dRing3, trail: dTrail, trailTex: dTrailTex, phase: 0, spin: 0 };
   }
 
   setSmokeColor(colorId) {
@@ -543,35 +665,36 @@ KK.PlaneManager = class PlaneManager {
   _createPlaneModules(planeId, sp) {
     const isTwin = (planeId !== "an2" && planeId !== "pelikan");
     const isQuad = (planeId === "il76");
-    const isSix  = (planeId === "an225");
+    const isSix  = (planeId === "an225" || planeId === "an225_mil");
+    const mHp    = (planeId === "an225_mil") ? 2000 : 100; // Flying-tank 20x per-part durability for Red-Star Fortress!
     const mods = {
-      wingL:    { hp: 100, max: 100, label: isSix ? "Left Inboard Wing" : "Left Wing" },
-      wingR:    { hp: 100, max: 100, label: isSix ? "Right Inboard Wing" : "Right Wing" },
-      fuelTank: { hp: 100, max: 100, label: "Fuel Tanks" },
-      tail:     { hp: 100, max: 100, label: "Tail & Rudder" },
-      pilot:    { hp: 100, max: 100, label: "Pilot" }
+      wingL:    { hp: mHp, max: mHp, label: isSix ? "Left Inboard Wing" : "Left Wing" },
+      wingR:    { hp: mHp, max: mHp, label: isSix ? "Right Inboard Wing" : "Right Wing" },
+      fuelTank: { hp: mHp, max: mHp, label: "Fuel Tanks" },
+      tail:     { hp: mHp, max: mHp, label: "Tail & Rudder" },
+      pilot:    { hp: mHp, max: mHp, label: "Pilot" }
     };
     if (isSix) {
-      // An-225 Mriya: 4-section modular wings (Inboard + Outboard per side) & 6 individual D-18T engines!
-      mods.wingLOut = { hp: 100, max: 100, label: "Left Outboard Wing" };
-      mods.wingROut = { hp: 100, max: 100, label: "Right Outboard Wing" };
-      mods.engine1  = { hp: 100, max: 100, label: "Engine #1 (L-Outer)", isEngine: true, side:  1, arm: 1.00, wing: "wingLOut" };
-      mods.engine2  = { hp: 100, max: 100, label: "Engine #2 (L-Mid)",   isEngine: true, side:  1, arm: 0.68, wing: "wingLOut" };
-      mods.engine3  = { hp: 100, max: 100, label: "Engine #3 (L-Inner)", isEngine: true, side:  1, arm: 0.38, wing: "wingL" };
-      mods.engine4  = { hp: 100, max: 100, label: "Engine #4 (R-Inner)", isEngine: true, side: -1, arm: 0.38, wing: "wingR" };
-      mods.engine5  = { hp: 100, max: 100, label: "Engine #5 (R-Mid)",   isEngine: true, side: -1, arm: 0.68, wing: "wingROut" };
-      mods.engine6  = { hp: 100, max: 100, label: "Engine #6 (R-Outer)", isEngine: true, side: -1, arm: 1.00, wing: "wingROut" };
+      // An-225 Mriya / KK-225V Fortress: 4-section modular wings (Inboard + Outboard per side) & 6 individual D-18T engines!
+      mods.wingLOut = { hp: mHp, max: mHp, label: "Left Outboard Wing" };
+      mods.wingROut = { hp: mHp, max: mHp, label: "Right Outboard Wing" };
+      mods.engine1  = { hp: mHp, max: mHp, label: "Engine #1 (L-Outer)", isEngine: true, side:  1, arm: 1.00, wing: "wingLOut" };
+      mods.engine2  = { hp: mHp, max: mHp, label: "Engine #2 (L-Mid)",   isEngine: true, side:  1, arm: 0.68, wing: "wingLOut" };
+      mods.engine3  = { hp: mHp, max: mHp, label: "Engine #3 (L-Inner)", isEngine: true, side:  1, arm: 0.38, wing: "wingL" };
+      mods.engine4  = { hp: mHp, max: mHp, label: "Engine #4 (R-Inner)", isEngine: true, side: -1, arm: 0.38, wing: "wingR" };
+      mods.engine5  = { hp: mHp, max: mHp, label: "Engine #5 (R-Mid)",   isEngine: true, side: -1, arm: 0.68, wing: "wingROut" };
+      mods.engine6  = { hp: mHp, max: mHp, label: "Engine #6 (R-Outer)", isEngine: true, side: -1, arm: 1.00, wing: "wingROut" };
     } else if (isQuad) {
       // Il-76MD Candid: 4 individual Soloviev D-30KP turbofan engines!
-      mods.engine1  = { hp: 100, max: 100, label: "Engine #1 (L-Outer)", isEngine: true, side:  1, arm: 1.00, wing: "wingL" };
-      mods.engine2  = { hp: 100, max: 100, label: "Engine #2 (L-Inner)", isEngine: true, side:  1, arm: 0.52, wing: "wingL" };
-      mods.engine3  = { hp: 100, max: 100, label: "Engine #3 (R-Inner)", isEngine: true, side: -1, arm: 0.52, wing: "wingR" };
-      mods.engine4  = { hp: 100, max: 100, label: "Engine #4 (R-Outer)", isEngine: true, side: -1, arm: 1.00, wing: "wingR" };
+      mods.engine1  = { hp: mHp, max: mHp, label: "Engine #1 (L-Outer)", isEngine: true, side:  1, arm: 1.00, wing: "wingL" };
+      mods.engine2  = { hp: mHp, max: mHp, label: "Engine #2 (L-Inner)", isEngine: true, side:  1, arm: 0.52, wing: "wingL" };
+      mods.engine3  = { hp: mHp, max: mHp, label: "Engine #3 (R-Inner)", isEngine: true, side: -1, arm: 0.52, wing: "wingR" };
+      mods.engine4  = { hp: mHp, max: mHp, label: "Engine #4 (R-Outer)", isEngine: true, side: -1, arm: 1.00, wing: "wingR" };
     } else {
-      mods.engineL = { hp: 100, max: 100, label: isTwin ? "Left Engine" : "Radial Engine", isEngine: true, side: isTwin ? 1 : 0, arm: isTwin ? 0.6 : 0 };
-      if (isTwin) mods.engineR = { hp: 100, max: 100, label: "Right Engine", isEngine: true, side: -1, arm: 0.6 };
+      mods.engineL = { hp: mHp, max: mHp, label: isTwin ? "Left Engine" : "Radial Engine", isEngine: true, side: isTwin ? 1 : 0, arm: isTwin ? 0.6 : 0 };
+      if (isTwin) mods.engineR = { hp: mHp, max: mHp, label: "Right Engine", isEngine: true, side: -1, arm: 0.6 };
     }
-    if (sp && sp.military) mods.guns = { hp: 100, max: 100, label: "Weapons & Guns" };
+    if (sp && sp.military) mods.guns = { hp: mHp, max: mHp, label: "Weapons & Guns" };
 
     // Unique Special Module per Aircraft!
     const specDefs = {
@@ -585,13 +708,14 @@ KK.PlaneManager = class PlaneManager {
       f205e:        { key: "tvcCore",         label: "Plasma TVC Core" },
       il76:         { key: "cargoHydraulics", label: "Rear Ramp Hydraulics" },
       an225:        { key: "noseVisorHyd",    label: "Nose Visor Hydraulics" },
+      an225_mil:    { key: "fortressArmor",   label: "Composite Titanium Fortress Hull" },
       mi8:          { key: "vr14Gearbox",     label: "VR-14 Main Gearbox" },
       mi24:         { key: "titaniumTub",     label: "Armored Cockpit Tub" },
       uh60_zolotoy: { key: "flirPod",         label: "FLIR & Tactical Suite" },
       ka52_dev:     { key: "coaxGearbox",     label: "Coaxial Counter-Rotor Hub" }
     };
     const sd = specDefs[planeId] || { key: "avionics", label: "Avionics Core" };
-    mods[sd.key] = { hp: 100, max: 100, label: sd.label, isSpecial: true };
+    mods[sd.key] = { hp: mHp, max: mHp, label: sd.label, isSpecial: true };
     return { mods, specialKey: sd.key, specialLabel: sd.label, isTwin: isTwin || isQuad || isSix };
   }
 
@@ -678,19 +802,19 @@ KK.PlaneManager = class PlaneManager {
         id: "an225_mil",
         name: "KK-225V Red-Star Fortress",
         military: true,
-        maxHp: 1250,
+        maxHp: 25000,
         accel: 13.5,
         takeoffKmh: 165,
         maxKmh: 580,
         cannonCal: 30,
         cannonRpm: 650,
         cannonName: "30mm Fortress Twin-Turrets",
-        ammoCannon: 900,
-        ammoAAM: 8,
+        ammoCannon: 4500,
+        ammoAAM: 48,
         aamName: "R-73 AAM",
-        ammoAGM: 24,
+        ammoAGM: 96,
         agmName: "Kh-29T Heavy AGM",
-        flaresMax: 24,
+        flaresMax: 96,
         fuelBurnPerSec: 1.15
       });
     }

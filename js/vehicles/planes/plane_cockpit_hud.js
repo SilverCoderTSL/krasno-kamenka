@@ -139,7 +139,7 @@ Object.assign(KK.PlaneManager.prototype, {
     const hpFrac = (p.hp !== undefined ? p.hp : 100) / Math.max(1, p.maxHp || 100);
     let anyModCrit = false;
     if (mods) {
-      for (const mk in mods) { if (mods[mk].hp < 50) { anyModCrit = true; break; } }
+      for (const mk in mods) { if ((mods[mk].hp / (mods[mk].max || 100)) < 0.5) { anyModCrit = true; break; } }
     }
     const blink = (Math.floor(performance.now() * 0.006) % 2) === 0;
     const masterCaution = isStall || fuelFrac < 0.22 || hpFrac < 0.55 || anyModCrit || (this.lockedTargetId && cr.isMilitary);

@@ -42,11 +42,12 @@ Object.assign(KK.PlaneManager.prototype, {
       const prevGx = p.gx, prevGy = p.gy, prevGz = p.gz;
       const prevSpeedMs = p.speedMs || 0;
       const mods = p.modules || null;
+      const _mf = (m) => (m ? Math.max(0, Math.min(1, m.hp / (m.max || 100))) : 1.0);
       // Split-wing modularity (An-225 has Inboard 62% + Outboard 38% per side; standard planes use single wingL/wingR)
-      const wLInF = (mods && mods.wingL) ? (mods.wingL.hp / 100) : 1.0;
-      const wRInF = (mods && mods.wingR) ? (mods.wingR.hp / 100) : 1.0;
-      const wLFrac = (mods && mods.wingLOut) ? (wLInF > 0 ? (0.62 * wLInF + 0.38 * (mods.wingLOut.hp / 100)) : 0) : wLInF;
-      const wRFrac = (mods && mods.wingROut) ? (wRInF > 0 ? (0.62 * wRInF + 0.38 * (mods.wingROut.hp / 100)) : 0) : wRInF;
+      const wLInF = _mf(mods && mods.wingL);
+      const wRInF = _mf(mods && mods.wingR);
+      const wLFrac = (mods && mods.wingLOut) ? (wLInF > 0 ? (0.62 * wLInF + 0.38 * _mf(mods.wingLOut)) : 0) : wLInF;
+      const wRFrac = (mods && mods.wingROut) ? (wRInF > 0 ? (0.62 * wRInF + 0.38 * _mf(mods.wingROut)) : 0) : wRInF;
       const wingLiftFrac = (wLFrac + wRFrac) * 0.5;
 
       // Generalized N-engine thrust & lever-arm-weighted asymmetric yaw torque (1, 2, 4, or 6 individual engines!)
@@ -59,7 +60,7 @@ Object.assign(KK.PlaneManager.prototype, {
         for (const ek in mods) {
           const em = mods[ek];
           if (em && em.isEngine) {
-            const ef = Math.max(0, em.hp / 100);
+            const ef = _mf(em);
             engSum += ef;
             engCnt++;
             asymSum += ef * (em.side || 0) * (em.arm || 0.6);
@@ -72,14 +73,14 @@ Object.assign(KK.PlaneManager.prototype, {
           engAsymTorque = asymSum / Math.max(1, engCnt * 0.5);
         }
       }
-      const tailFrac = (mods && mods.tail) ? (mods.tail.hp / 100) : 1.0;
-      const fuelTankFrac = (mods && mods.fuelTank) ? (mods.fuelTank.hp / 100) : 1.0;
-      const liftFanFrac = (mods && mods.liftFan) ? (mods.liftFan.hp / 100) : 1.0;
-      const oilCoolerFrac = (mods && mods.oilCooler) ? (mods.oilCooler.hp / 100) : 1.0;
-      const tvcFrac = (mods && mods.tvcCore) ? (mods.tvcCore.hp / 100) : 1.0;
-      const pontoonFrac = (mods && mods.pontoons) ? (mods.pontoons.hp / 100) : 1.0;
-      const avionicsFrac = (mods && mods.avionics) ? (mods.avionics.hp / 100) : 1.0;
-      const cftFrac = (mods && mods.cftRadar) ? (mods.cftRadar.hp / 100) : 1.0;
+      const tailFrac = _mf(mods && mods.tail);
+      const fuelTankFrac = _mf(mods && mods.fuelTank);
+      const liftFanFrac = _mf(mods && mods.liftFan);
+      const oilCoolerFrac = _mf(mods && mods.oilCooler);
+      const tvcFrac = _mf(mods && mods.tvcCore);
+      const pontoonFrac = _mf(mods && mods.pontoons);
+      const avionicsFrac = _mf(mods && mods.avionics);
+      const cftFrac = _mf(mods && mods.cftRadar);
 
       if (p.vtolMode && sp.vtol && mods && mods.liftFan && liftFanFrac <= 0) {
         p.vtolMode = false;
@@ -821,61 +822,93 @@ Object.assign(KK.PlaneManager.prototype, {
         const altAboveWater = p.gy - waterSurfY;
         if (altAboveWater > 0.5 && altAboveWater < 100.0 && (p.speedKmh > 55 || p.vtolMode || sp.isHelicopter)) {
           wakeVisible = true;
-          const prox = Math.pow(1.0 - altAboveWater / 100.0, 1.28);
-          const spdF = Math.min(1.15, (p.speedKmh / 280) + ((p.vtolMode || sp.isHelicopter) ? 0.85 : 0.15));
+          const prox = Math.pow(1.0 - altAboveWater / 100.0, 1.25);
+          const spdF = Math.min(1.2, (p.speedKmh / 260) + ((p.vtolMode || sp.isHelicopter) ? 0.85 : 0.15));
           const eff = Math.min(1.0, prox * spdF);
           const wk = this.waterWake;
-          wk.phase = (wk.phase + stepDt * (1.8 + eff * 2.6)) % 1.0;
+          wk.phase = (wk.phase + stepDt * (1.35 + eff * 2.1)) % 1.0;
+          const scrollSpd = stepDt * (0.45 + (p.speedKmh / 140) * 1.15);
+          if (wk.wakeTexL) wk.wakeTexL.offset.y = (wk.wakeTexL.offset.y - scrollSpd) % 1.0;
+          if (wk.wakeTexR) wk.wakeTexR.offset.y = (wk.wakeTexR.offset.y - scrollSpd) % 1.0;
+          if (wk.wakeTexC) wk.wakeTexC.offset.y = (wk.wakeTexC.offset.y - scrollSpd * 1.35) % 1.0;
+
           this.world.toLocal(p.gx, waterSurfY + 0.18, p.gz, wk.grp.position);
           wk.grp.rotation.y = p.yaw; wk.grp.visible = true;
-          const baseSc = 0.65 + (altAboveWater / 100.0) * 1.15 + eff * 0.65;
-          const p1 = wk.phase, p2 = (wk.phase + 0.5) % 1.0;
-          wk.ring1.scale.setScalar(baseSc * (0.55 + p1 * 1.55)); wk.ring1.material.opacity = (1.0 - p1) * eff * 0.68;
-          wk.ring2.scale.setScalar(baseSc * (0.55 + p2 * 1.55)); wk.ring2.material.opacity = (1.0 - p2) * eff * 0.55;
-          const vLen = 0.55 + eff * 1.35;
-          wk.wakeL.scale.set(0.75 + eff * 0.75, vLen, 1); wk.wakeR.scale.set(0.75 + eff * 0.75, vLen, 1); wk.wakeC.scale.set(0.8 + eff * 0.8, vLen * 0.9, 1);
-          wk.wakeL.material.opacity = eff * 0.52; wk.wakeR.material.opacity = eff * 0.52; wk.wakeC.material.opacity = eff * 0.48;
+          const wingScale = (p.id === "an225" || p.id === "an225_mil") ? 1.85 : (p.id === "il76" ? 1.35 : 1.0);
+          const baseSc = (0.62 + (altAboveWater / 100.0) * 1.15 + eff * 0.65) * wingScale;
+          const ringsW = [wk.ring1, wk.ring2, wk.ring3];
+          for (let ri = 0; ri < ringsW.length; ri++) {
+            const rm = ringsW[ri];
+            if (!rm) continue;
+            const ph = (wk.phase + ri / 3) % 1.0;
+            const fade = Math.sin(ph * Math.PI);
+            rm.scale.setScalar(baseSc * (0.48 + ph * 1.65));
+            rm.rotation.z = (ri % 2 === 0 ? 1 : -1) * ph * 0.9;
+            rm.material.opacity = fade * eff * (0.62 - ri * 0.06);
+          }
+          const vLen = (0.58 + eff * 1.35) * wingScale;
+          const vWid = (0.72 + eff * 0.68) * wingScale;
+          wk.wakeL.scale.set(vWid, vLen, 1); wk.wakeR.scale.set(vWid, vLen, 1);
+          wk.wakeC.scale.set(vWid * 0.95, vLen * 0.92, 1);
+          wk.wakeL.material.opacity = eff * 0.68;
+          wk.wakeR.material.opacity = eff * 0.68;
+          wk.wakeC.material.opacity = eff * 0.58;
 
           if (this._wakeSprayCd <= 0 && game && game.particles) {
-            this._wakeSprayCd = Math.max(0.018, 0.065 - eff * 0.045);
+            this._wakeSprayCd = Math.max(0.016, 0.055 - eff * 0.038);
             const sY = Math.sin(p.yaw), cY = Math.cos(p.yaw), rX = cY, rZ = -sY;
-            const spreadW = 4.5 + altAboveWater * 0.18;
+            const spreadW = (4.8 + altAboveWater * 0.20) * wingScale;
             for (const side of [-1, 1]) {
-              const px = p.gx - sY * (8 + Math.random() * 14) + rX * side * (spreadW * (0.45 + Math.random() * 0.55));
-              const pz = p.gz - cY * (8 + Math.random() * 14) + rZ * side * (spreadW * (0.45 + Math.random() * 0.55));
-              game.particles.emitRGB(px, waterSurfY + 0.5, pz, rX * (4 + eff * 12) * side - sY * 4, 3.5 + eff * 14.5 + Math.random() * 4.5, rZ * (4 + eff * 12) * side - cY * 4, 0.86, 0.96, 1.0, 1.8 + eff * 2.8, -5.5, 1.45 + eff * 1.1);
+              const px = p.gx - sY * (7 + Math.random() * 18) + rX * side * (spreadW * (0.35 + Math.random() * 0.65));
+              const pz = p.gz - cY * (7 + Math.random() * 18) + rZ * side * (spreadW * (0.35 + Math.random() * 0.65));
+              game.particles.emitRGB(px, waterSurfY + 0.45, pz, rX * (5 + eff * 14) * side - sY * 5, 3.2 + eff * 15.5 + Math.random() * 5.0, rZ * (5 + eff * 14) * side - cY * 5, 0.88, 0.97, 1.0, 2.0 + eff * 3.0, -5.2, 1.55 + eff * 1.15);
             }
           }
         }
       }
 
       // 3B. LOW-ALTITUDE GROUND / DIRT / SAND / SNOW DOWNWASH VORTEX (<55m over land!)
-      if (isActive && !overWater && p.agl < 55.0 && (p.speedKmh > 65 || (p.vtolMode && p.throttle > 0.35))) {
+      if (isActive && !overWater && p.agl < 55.0 && (p.speedKmh > 65 || (p.vtolMode && p.throttle > 0.35) || sp.isHelicopter)) {
         dustVisible = true;
-        const proxD = Math.pow(1.0 - p.agl / 55.0, 1.35);
-        const effD = Math.min(1.0, proxD * ((p.speedKmh / 240) + (p.vtolMode ? 0.95 : 0.20)));
+        const proxD = Math.pow(1.0 - p.agl / 55.0, 1.32);
+        const effD = Math.min(1.0, proxD * ((p.speedKmh / 240) + ((p.vtolMode || sp.isHelicopter) ? 0.95 : 0.20)));
         const gd = this.groundDust;
-        gd.phase = (gd.phase + stepDt * (2.2 + effD * 2.4)) % 1.0;
+        gd.phase = (gd.phase + stepDt * (1.55 + effD * 2.1)) % 1.0;
+        gd.spin = (gd.spin || 0) + stepDt * (1.4 + effD * 2.8);
+        if (gd.trailTex) gd.trailTex.offset.y = (gd.trailTex.offset.y - stepDt * (0.5 + p.speedKmh / 150)) % 1.0;
         this.world.toLocal(p.gx, nextGroundY + 0.25, p.gz, gd.grp.position);
+        gd.grp.rotation.y = p.yaw;
         gd.grp.visible = true;
         // Biome-matched dust color (Arctic Snow, Savanna Gold Sand, Taiga Dirt)
         const bio = (this.world.getBiomeName ? this.world.getBiomeName(p.gx, p.gz) : "").toLowerCase();
         const dRgb = bio.includes("arctic") || bio.includes("ice") || bio.includes("snow") ? [0.92, 0.96, 1.0]
-          : (bio.includes("savanna") || bio.includes("zolotoy") || bio.includes("dune") ? [0.84, 0.72, 0.48] : [0.56, 0.45, 0.33]);
-        gd.ring1.material.color.setRGB(dRgb[0], dRgb[1], dRgb[2]);
-        gd.ring2.material.color.setRGB(dRgb[0], dRgb[1], dRgb[2]);
-        const dp1 = gd.phase, dp2 = (gd.phase + 0.5) % 1.0;
-        gd.ring1.scale.setScalar(0.6 + dp1 * 1.65); gd.ring1.material.opacity = (1.0 - dp1) * effD * 0.55;
-        gd.ring2.scale.setScalar(0.6 + dp2 * 1.65); gd.ring2.material.opacity = (1.0 - dp2) * effD * 0.44;
+          : (bio.includes("savanna") || bio.includes("zolotoy") || bio.includes("dune") ? [0.86, 0.74, 0.50] : [0.60, 0.49, 0.36]);
+        const wingScaleD = (p.id === "an225" || p.id === "an225_mil") ? 1.80 : (p.id === "il76" ? 1.30 : 1.0);
+        const dRings = [gd.ring1, gd.ring2, gd.ring3];
+        for (let di = 0; di < dRings.length; di++) {
+          const dm = dRings[di];
+          if (!dm) continue;
+          const dp = (gd.phase + di / 3) % 1.0;
+          const fadeD = Math.sin(dp * Math.PI);
+          dm.material.color.setRGB(dRgb[0], dRgb[1], dRgb[2]);
+          dm.scale.setScalar((0.55 + dp * 1.75) * wingScaleD);
+          dm.rotation.z = (di % 2 === 0 ? 1 : -1) * gd.spin * (0.75 + di * 0.2);
+          dm.material.opacity = fadeD * effD * (0.64 - di * 0.08);
+        }
+        if (gd.trail) {
+          gd.trail.material.color.setRGB(dRgb[0], dRgb[1], dRgb[2]);
+          gd.trail.scale.set((0.75 + effD * 0.65) * wingScaleD, (0.55 + effD * 1.15) * wingScaleD, 1);
+          gd.trail.material.opacity = effD * Math.min(1, p.speedKmh / 140) * 0.48;
+        }
 
         if (this._dustSprayCd <= 0 && game && game.particles) {
-          this._dustSprayCd = Math.max(0.022, 0.07 - effD * 0.045);
+          this._dustSprayCd = Math.max(0.020, 0.062 - effD * 0.042);
           const sY = Math.sin(p.yaw), cY = Math.cos(p.yaw), rX = cY, rZ = -sY;
           for (const side of [-1, 1]) {
             const ang = Math.random() * Math.PI * 2;
-            const px = p.gx - sY * (6 + Math.random() * 10) + rX * side * (4 + Math.random() * 8);
-            const pz = p.gz - cY * (6 + Math.random() * 10) + rZ * side * (4 + Math.random() * 8);
-            game.particles.emitRGB(px, nextGroundY + 0.6, pz, Math.cos(ang) * (5 + effD * 10), 2.5 + effD * 10.5, Math.sin(ang) * (5 + effD * 10), dRgb[0], dRgb[1], dRgb[2], 2.0 + effD * 2.6, -2.8, 1.6 + effD * 1.0);
+            const px = p.gx - sY * (6 + Math.random() * 12) + rX * side * ((4 + Math.random() * 9) * wingScaleD);
+            const pz = p.gz - cY * (6 + Math.random() * 12) + rZ * side * ((4 + Math.random() * 9) * wingScaleD);
+            game.particles.emitRGB(px, nextGroundY + 0.55, pz, Math.cos(ang) * (6 + effD * 12), 2.4 + effD * 11.5, Math.sin(ang) * (6 + effD * 12), dRgb[0], dRgb[1], dRgb[2], 2.2 + effD * 2.8, -2.5, 1.7 + effD * 1.1);
           }
         }
       }
@@ -891,7 +924,7 @@ Object.assign(KK.PlaneManager.prototype, {
             const pr = ud.props[k];
             const ek = pr.userData && pr.userData.engineKey;
             const eMod = (ek && mods && mods[ek]) ? mods[ek] : null;
-            const eMult = eMod ? (eMod.hp > 0 ? (0.25 + 0.75 * (eMod.hp / 100)) : 0.04) : (avgEngFrac > 0.02 ? 1.0 : 0.05);
+            const eMult = eMod ? (eMod.hp > 0 ? (0.25 + 0.75 * (eMod.hp / (eMod.max || 100))) : 0.04) : (avgEngFrac > 0.02 ? 1.0 : 0.05);
             pr.rotation.z += baseSpd * eMult;
           }
         }
