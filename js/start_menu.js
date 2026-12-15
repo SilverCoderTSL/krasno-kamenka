@@ -454,39 +454,59 @@ KK.StartMenu = class StartMenu {
     });
   }
 
+  _applyStageViewOffset() {
+    if (!this._stageCamera) return;
+    const w = Math.max(1, window.innerWidth);
+    const h = Math.max(1, window.innerHeight);
+    const stageOnly = !!(this.overlay && this.overlay.classList.contains("sm-stage-only"));
+    const narrow = w < 960;
+    const wideShell = !!(this.activeTab === "deploy" && this.deployStep === "map");
+    if (narrow || stageOnly || wideShell) {
+      this._stageCamera.clearViewOffset();
+    } else {
+      // Shift optical center to the midpoint of the open right stage (clear of the left drawer)
+      const drawerW = Math.min(448, Math.max(372, w * 0.37)) + 22;
+      const offsetX = -Math.round(drawerW * 0.46);
+      const offsetY = Math.round(h * 0.035);
+      this._stageCamera.setViewOffset(w, h, offsetX, offsetY, w, h);
+    }
+    this._stageCamera.aspect = w / h;
+    this._stageCamera.updateProjectionMatrix();
+  }
+
   setStageCamera(preset) {
     this._camPreset = preset || "hero";
-    this._autoOrbit = (preset !== "driver");
+    // Turntable spins the car 360° continuously; keep camera steady so car + avatar stay framed by default!
+    this._autoOrbit = false;
     document.querySelectorAll(".sm-cam-pill").forEach((b) => {
       b.classList.toggle("active", b.dataset.smcam === this._camPreset);
     });
-    const narrow = window.innerWidth < 960;
-    const xShift = narrow ? 0.15 : -1.35;
+    const ax = this._stageAvatar ? this._stageAvatar.position.x : (this._avatarX || 2.35);
+    const az = this._stageAvatar ? this._stageAvatar.position.z : (this._avatarZ || 1.45);
     if (this._camPreset === "driver") {
-      // Close-up framing of the 3D avatar standing beside the turntable
-      this._targetYaw = 0.28;
-      this._targetPitch = 0.11;
+      // Close-up centered framing of the 3D avatar
+      this._targetYaw = 0.24;
+      this._targetPitch = 0.10;
       this._targetDist = 3.0;
-      const ax = this._stageAvatar ? this._stageAvatar.position.x : this._avatarX;
-      const az = this._stageAvatar ? this._stageAvatar.position.z : this._avatarZ;
-      this._lookTarget.set(narrow ? ax : (ax - 0.55), 1.08, az);
+      this._lookTarget.set(ax, 1.06, az);
     } else if (this._camPreset === "low") {
-      this._targetYaw = 0.72;
+      this._targetYaw = 0.56;
       this._targetPitch = 0.06;
-      this._targetDist = 5.7;
-      this._lookTarget.set(xShift * 0.85, 0.85, 0.25);
+      this._targetDist = 6.2;
+      this._lookTarget.set(0.25, 0.86, 0.10);
     } else if (this._camPreset === "top") {
-      this._targetYaw = 0.52;
-      this._targetPitch = 0.64;
-      this._targetDist = 9.0;
-      this._lookTarget.set(xShift * 0.85, 0.55, 0.15);
+      this._targetYaw = 0.46;
+      this._targetPitch = 0.62;
+      this._targetDist = 9.4;
+      this._lookTarget.set(0.25, 0.55, 0.10);
     } else {
-      // "hero" — tight 1:1 automotive + driver framing filling the right stage
-      this._targetYaw = 0.58;
-      this._targetPitch = 0.15;
-      this._targetDist = 6.9;
-      this._lookTarget.set(xShift, 0.96, 0.25);
+      // "hero" — dead-center turntable car + 3D driver both clearly visible by default!
+      this._targetYaw = 0.44;
+      this._targetPitch = 0.14;
+      this._targetDist = 7.9;
+      this._lookTarget.set(0.55, 0.98, 0.25);
     }
+    this._applyStageViewOffset();
   }
 
   goToTab(tabName) {
@@ -1111,14 +1131,29 @@ KK.StartMenu = class StartMenu {
     box.getSize(size);
     box.getCenter(center);
 
+    // Center horizontally by true wheelbase center so turrets/barrels/spoilers NEVER push the car off the turntable!
+    let wbCenterX = 0;
+    let wbCenterZ = 0;
+    if (vDef && Array.isArray(vDef.wheels) && vDef.wheels.length > 0) {
+      for (const w of vDef.wheels) {
+        wbCenterX += (w.x || 0);
+        wbCenterZ += (w.z || 0);
+      }
+      wbCenterX /= vDef.wheels.length;
+      wbCenterZ /= vDef.wheels.length;
+    } else {
+      wbCenterX = center.x;
+      wbCenterZ = center.z;
+    }
+
     // Pure 1:1 natural proportions — NEVER rescale the vehicle!
     rig.root.scale.setScalar(1.0);
     const restY = -box.min.y + 0.03;
-    rig.root.position.set(-center.x, restY, -center.z);
+    rig.root.position.set(-wbCenterX, restY, -wbCenterZ);
     this._stageVehicleRestY = restY;
     this._stageVehicleRoot = rig.root;
 
-    // Attach to turntable so vehicle spins smoothly with the turntable!
+    // Attach to turntable so vehicle spins dead-center on the turntable!
     wrap.position.set(0, 0, 0);
     if (this._stageTurntable) {
       this._stageTurntable.add(wrap);
@@ -1179,10 +1214,10 @@ KK.StartMenu = class StartMenu {
     // Apply class-colored stage mood & UI theme!
     this._applyMoodTheme(vDef);
 
-    // Keep driver just outside wide vehicle sweep radius so they never clip
-    const halfSpan = Math.min(3.6, Math.max(1.8, Math.max(size.x, size.z) * 0.46));
-    this._avatarX = Math.max(2.65, halfSpan + 0.95);
-    this._avatarZ = Math.max(1.95, halfSpan * 0.65);
+    // Keep driver clearly visible right beside the car in the hero frame (clear of wide tanks/trucks)
+    const halfSpan = Math.min(3.2, Math.max(1.4, Math.max(vDef ? (vDef.bodyWidth || 2.0) : 2.0, vDef ? (vDef.bodyLen || 4.4) * 0.45 : 2.0) * 0.62));
+    this._avatarX = Math.max(2.30, halfSpan + 0.65);
+    this._avatarZ = Math.max(1.35, halfSpan * 0.55);
     if (this._stageAvatar) {
       this._stageAvatar.position.set(this._avatarX, 0.03, this._avatarZ);
     }
@@ -1499,8 +1534,7 @@ KK.StartMenu = class StartMenu {
     }
     if (this._stageRenderer && this._stageCamera && this.isOpen) {
       this._stageRenderer.setSize(w, h, false);
-      this._stageCamera.aspect = w / h;
-      this._stageCamera.updateProjectionMatrix();
+      this._applyStageViewOffset();
     }
   }
 
@@ -2111,11 +2145,54 @@ KK.StartMenu = class StartMenu {
   _classifyStartVehicle(v) {
     if (!v) return "offroad";
     const id = String(v.id || "").toLowerCase();
-    const hay = `${v.category || ""} ${v.name || ""} ${v.desc || ""}`.toLowerCase();
-    if (v.isTracked || /tank|apc|btr|military|missile|anti-air|sam|armored|spaa|howitzer|flak/.test(hay)) return "military";
-    if ((v.massKg || 0) >= 5000 || /truck|haul|heavy|8x8|6x6|tractor|bus|semi/.test(hay)) return "heavy";
-    if (["nsx_typer", "gtr_r35", "gr_gt", "toroferro_v10", "toroferro_v12", "porsche_dakar", "wrx", "evo", "dacia_sandero"].includes(id) ||
-        /supercar|hypercar|sport|gt3|rally|sedan|coupe|drift|race|muscle|jdm|track|v12|v10|mid-engine|vtec|type-r|nsx|na1|exotic|roadster/.test(hay)) return "street";
+    // Explicit canonical classification for all 34 vehicles (zero regex misfires!)
+    const CLASS_MAP = {
+      // STREET / RALLY / SUPERCAR (10)
+      dacia_sandero: "street",
+      wrx: "street",
+      evo: "street",
+      nsx_typer: "street",
+      porsche_dakar: "street",
+      gtr_r35: "street",
+      adder_vx: "street",
+      toroferro_v10: "street",
+      toroferro_v12: "street",
+      gr_gt: "street",
+      // 4x4 / OVERLAND / SUV (10)
+      uaz452: "offroad",
+      jimny: "offroad",
+      delica: "offroad",
+      hilux: "offroad",
+      fortuner: "offroad",
+      jeep_wrangler: "offroad",
+      patrol_y61: "offroad",
+      lc100: "offroad",
+      rangerover: "offroad",
+      mega_cruiser: "offroad",
+      // HEAVY / COMMERCIAL / UTILITY (4)
+      toyota_coaster: "heavy",
+      lambo_tractor: "heavy",
+      kamaz: "heavy",
+      maz537: "heavy",
+      // MILITARY / ARMORED / COMBAT (10)
+      humvee: "military",
+      komodo_std: "military",
+      komodo_recon: "military",
+      komodo_turret: "military",
+      btr80: "military",
+      bm21: "military",
+      shilka: "military",
+      harimau: "military",
+      t72: "military",
+      pzkpfw_140a4: "military"
+    };
+    if (CLASS_MAP[id]) return CLASS_MAP[id];
+
+    // Clean fallback for any future vehicles
+    const hay = `${v.category || ""} ${v.name || ""}`.toLowerCase();
+    if (v.isTracked || /tank|apc|btr|military|tactical|armored|mlrs|artillery|spaa|howitzer|flak|autocannon|recon/.test(hay)) return "military";
+    if ((v.massKg || 0) >= 3800 || /truck|minibus|bus|tractor|8x8|6x6|haul|semi/.test(hay)) return "heavy";
+    if (/supercar|hypercar|track|rally|hatchback|coupe|sedan|drift|sport|mid-engine|v10|v12/.test(hay)) return "street";
     return "offroad";
   }
 
@@ -2140,11 +2217,22 @@ KK.StartMenu = class StartMenu {
       return true;
     });
 
+    const classRank = { street: 0, offroad: 1, heavy: 2, military: 3 };
     filteredIds.sort((a, b) => {
       const fa = this.favoriteVehicles[a] ? 1 : 0;
       const fb = this.favoriteVehicles[b] ? 1 : 0;
       if (fa !== fb) return fb - fa;
       const va = KK.VEHICLES[a], vb = KK.VEHICLES[b];
+      const ca = classRank[this._classifyStartVehicle(va)] ?? 9;
+      const cb = classRank[this._classifyStartVehicle(vb)] ?? 9;
+      if (ca !== cb) return ca - cb;
+      // Progression/tier order within each class (starter -> flagship -> secret/dev)
+      const sa = (va && va.devOnly ? 2 : (va && va.secretUnlock ? 1 : 0));
+      const sb = (vb && vb.devOnly ? 2 : (vb && vb.secretUnlock ? 1 : 0));
+      if (sa !== sb) return sa - sb;
+      const pa = (va && typeof va.price === "number") ? va.price : 0;
+      const pb = (vb && typeof vb.price === "number") ? vb.price : 0;
+      if (pa !== pb) return pa - pb;
       return (va ? va.name : a).localeCompare(vb ? vb.name : b);
     });
 
@@ -2645,12 +2733,11 @@ KK.StartMenu = class StartMenu {
         p.mat.opacity = Math.sin(p.life * Math.PI) * (0.16 + this._revLevel * 0.22);
       }
 
-      // 5. Camera Orbit + Mouse Parallax + Select/Launch Punch
-      if (!this._stageDragging && this._camPreset !== "driver" && (nowMs - this._lastDragTime > 4000)) {
-        this._autoOrbit = true;
-      }
-      if (this._autoOrbit) {
-        this._targetYaw += 0.0011;
+      // 5. Camera Framing + Mouse Parallax + Select/Launch Punch (turntable spins the car; camera stays framed on car + avatar!)
+      const stageOnlyNow = !!(this.overlay && this.overlay.classList.contains("sm-stage-only"));
+      if (stageOnlyNow !== this._lastStageOnly) {
+        this._lastStageOnly = stageOnlyNow;
+        this._applyStageViewOffset();
       }
       this._camPunch *= Math.exp(-5.5 * dt);
 
@@ -2661,7 +2748,7 @@ KK.StartMenu = class StartMenu {
       this._curLookTarget.lerp(this._lookTarget, lerp);
 
       // Subtle dynamic FOV punch on select & launch rev
-      const targetFov = 35 + this._camPunch * 3.2 - this._revLevel * 3.8;
+      const targetFov = 36 + this._camPunch * 3.0 - this._revLevel * 3.6;
       if (Math.abs(this._stageCamera.fov - targetFov) > 0.05) {
         this._stageCamera.fov += (targetFov - this._stageCamera.fov) * 0.16;
         this._stageCamera.updateProjectionMatrix();
