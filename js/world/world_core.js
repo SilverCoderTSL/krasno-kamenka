@@ -2498,10 +2498,37 @@ KK.World = class World {
     const vTmp = new THREE.Vector3();
     const nTmp = new THREE.Vector3();
 
-    // Group eligible static meshes by material reference + attribute signature
+    // v32.0.8 PERF: Group eligible static meshes by MATERIAL VALUE signature + attribute signature
+    // (Deduplicates identical MeshStandardMaterial/MeshBasicMaterial instances created in loops!)
     const buckets = new Map();
-    const matIds = new WeakMap();
-    let nextMatId = 1;
+    const matSigCache = new WeakMap();
+    const getMatSig = (mat) => {
+      let sig = matSigCache.get(mat);
+      if (sig) return sig;
+      const col = mat.color ? mat.color.getHex() : -1;
+      const em  = mat.emissive ? mat.emissive.getHex() : -1;
+      const emI = typeof mat.emissiveIntensity === "number" ? Math.round(mat.emissiveIntensity * 100) : 100;
+      const rgh = typeof mat.roughness === "number" ? Math.round(mat.roughness * 100) : -1;
+      const met = typeof mat.metalness === "number" ? Math.round(mat.metalness * 100) : -1;
+      const op  = typeof mat.opacity === "number" ? Math.round(mat.opacity * 100) : 100;
+      const tr  = mat.transparent ? 1 : 0;
+      const dw  = mat.depthWrite === false ? 0 : 1;
+      const sd  = mat.side || 0;
+      const fl  = mat.flatShading ? 1 : 0;
+      const vc  = mat.vertexColors ? 1 : 0;
+      const fg  = mat.fog === false ? 0 : 1;
+      const bl  = mat.blending || 1;
+      const po  = mat.polygonOffset ? 1 : 0;
+      const mU  = mat.map ? mat.map.uuid : "";
+      const aU  = mat.alphaMap ? mat.alphaMap.uuid : "";
+      const eU  = mat.emissiveMap ? mat.emissiveMap.uuid : "";
+      const rU  = mat.roughnessMap ? mat.roughnessMap.uuid : "";
+      const bU  = mat.bumpMap ? mat.bumpMap.uuid : "";
+      const nU  = mat.normalMap ? mat.normalMap.uuid : "";
+      sig = `${mat.type}|${col}|${em}|${emI}|${rgh}|${met}|${op}|${tr}|${dw}|${sd}|${fl}|${vc}|${fg}|${bl}|${po}|${mU}|${aU}|${eU}|${rU}|${bU}|${nU}`;
+      matSigCache.set(mat, sig);
+      return sig;
+    };
 
     rootGrp.traverse((o) => {
       if (!o.isMesh || o.isInstancedMesh || !o.visible || !o.geometry || !o.material) return;
@@ -2516,8 +2543,7 @@ KK.World = class World {
       }
       const g = o.geometry;
       if (!g.attributes || !g.attributes.position) return;
-      let mid = matIds.get(o.material);
-      if (!mid) { mid = nextMatId++; matIds.set(o.material, mid); }
+      const mid = getMatSig(o.material);
       const hasNorm = !!g.attributes.normal;
       const hasUv = !!g.attributes.uv;
       const hasCol = !!g.attributes.color;

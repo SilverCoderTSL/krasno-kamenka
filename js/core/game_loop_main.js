@@ -2701,6 +2701,7 @@ Object.assign(KK.Game.prototype, {
                 else if (this.particles && child === this.particles.points) lbl = "Particles";
                 else if (this.police && Array.isArray(this.police.cars) && this.police.cars.some(pc => pc && pc.rig && pc.rig.root === child)) lbl = "Police Cars";
                 else if (this.cryptids && Array.isArray(this.cryptids.entities) && this.cryptids.entities.some(ce => ce && ce.mesh === child)) lbl = "Cryptids";
+                else if (this.savannaMechas && Array.isArray(this.savannaMechas.mechas) && this.savannaMechas.mechas.some(mc => mc && mc.root === child && mc.faction === "krasno")) lbl = "Krasno Mechas";
                 else if (this.savannaMechas && Array.isArray(this.savannaMechas.mechas) && this.savannaMechas.mechas.some(mc => mc && mc.root === child)) lbl = "Savanna Mechas";
                 else if (this.krasnoMechas && Array.isArray(this.krasnoMechas.mechas) && this.krasnoMechas.mechas.some(mc => mc && mc.root === child)) lbl = "Krasno Mechas";
                 countSubtree(child, lbl);
@@ -2723,7 +2724,7 @@ Object.assign(KK.Game.prototype, {
             const nTrc = this.tracers ? this.tracers.length : 0;
 
             el.textContent =
-              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.7"} DEEP PROFILER [F3: Hide] ━━\n` +
+              `━━ KRASNO-KAMENKA ${KK.VERSION || "v32.0.8"} DEEP PROFILER [F3: Hide] ━━\n` +
               `FPS: ${fps} (5% Low: ${low1}) | Frame: ${ms}ms | Preset: ${(this.gfxPreset || "high").toUpperCase()}\n` +
               `GPU: ${gpuName}\n` +
               `Res: ${this.canvas.width}×${this.canvas.height} (DPR ${this.renderer.getPixelRatio().toFixed(2)}) | Shaders: ${shdProg}\n` +

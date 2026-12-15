@@ -834,6 +834,20 @@ KK.SavannaMechaManager = class SavannaMechaManager {
 
     const finalScale = o.scale || 5.2;
     rig.scale.setScalar(finalScale); // 5.2 = ~68m Zolotoy Colossus, 3.2 = ~42m Krasno Division Mecha!
+    // v32.0.8 PERF: Merge static armor/vent/hydraulic meshes per rigid limb (454 -> ~35 draw calls per mecha!)
+    if (KK.mergeStaticGroup) {
+      const limbGroups = [pelvisGrp, torsoGrp, headGrp];
+      for (const a of arms) { if (a.shoulder) limbGroups.push(a.shoulder); if (a.elbow) limbGroups.push(a.elbow); }
+      for (const l of legs) { if (l.hip) limbGroups.push(l.hip); if (l.knee) limbGroups.push(l.knee); if (l.ankle) limbGroups.push(l.ankle); }
+      for (const pp of podPivots) { if (pp) limbGroups.push(pp); }
+      const limbSkip = new Set(limbGroups);
+      if (strobeMesh) limbSkip.add(strobeMesh);
+      for (const pf of podFlashes) { if (pf) limbSkip.add(pf); }
+      root.updateMatrixWorld(true);
+      for (const lg of limbGroups) {
+        KK.mergeStaticGroup(lg, limbSkip, { castShadow: false, receiveShadow: true });
+      }
+    }
     this.scene.add(root);
     return {
       root, rig, pelvisGrp, torsoGrp, headGrp, arms, legs,

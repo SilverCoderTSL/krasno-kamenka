@@ -867,11 +867,18 @@ Object.assign(KK.Game.prototype, {
     const rig = KK.VehicleBuilder.buildVehicle(vid, fakeState, false, true);
     if (rig.cockpitGrp) rig.cockpitGrp.visible = false;
     rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-    if (KK.mergeStaticGroup && rig.armorChassis) {
+    const pMergeTgt = rig.chassis || rig.armorChassis;
+    if (KK.mergeStaticGroup && pMergeTgt) {
       const pSkip = new Set();
       if (rig.cockpitGrp) pSkip.add(rig.cockpitGrp);
       if (rig.armorTurretPivot) pSkip.add(rig.armorTurretPivot);
-      KK.mergeStaticGroup(rig.armorChassis, pSkip, { castShadow: false, receiveShadow: false });
+      if (rig.turretPivot) pSkip.add(rig.turretPivot);
+      KK.mergeStaticGroup(pMergeTgt, pSkip, { castShadow: false, receiveShadow: false });
+    }
+    if (KK.mergeStaticGroup && Array.isArray(rig.wheels)) {
+      for (let wi = 0; wi < rig.wheels.length; wi++) {
+        if (rig.wheels[wi]) KK.mergeStaticGroup(rig.wheels[wi], null, { castShadow: false, receiveShadow: false });
+      }
     }
 
     const parentTarget = rig.chassis || rig.root;

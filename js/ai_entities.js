@@ -932,10 +932,21 @@ KK.EntityManager = class EntityManager {
 
       if (rig.cockpitGrp) rig.cockpitGrp.visible = false;
       rig.root.traverse((o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } });
-      if (KK.mergeStaticGroup && rig.armorChassis) {
+      const mergeTgt = rig.chassis || rig.armorChassis;
+      if (KK.mergeStaticGroup && mergeTgt) {
         const npcSkip = new Set();
         if (rig.cockpitGrp) npcSkip.add(rig.cockpitGrp);
-        KK.mergeStaticGroup(rig.armorChassis, npcSkip, { castShadow: false, receiveShadow: false });
+        if (matPolB || matPolR) {
+          mergeTgt.traverse((o) => {
+            if (o.isMesh && (o.material === matPolB || o.material === matPolR)) npcSkip.add(o);
+          });
+        }
+        KK.mergeStaticGroup(mergeTgt, npcSkip, { castShadow: false, receiveShadow: false });
+      }
+      if (KK.mergeStaticGroup && Array.isArray(rig.wheels)) {
+        for (let wi = 0; wi < rig.wheels.length; wi++) {
+          if (rig.wheels[wi]) KK.mergeStaticGroup(rig.wheels[wi], null, { castShadow: false, receiveShadow: false });
+        }
       }
       rig.root.visible = false;
       this.scene.add(rig.root);
