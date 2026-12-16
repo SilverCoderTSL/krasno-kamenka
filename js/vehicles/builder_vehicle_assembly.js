@@ -223,7 +223,33 @@ Object.assign(KK.VehicleBuilder, {
     const flameGeo = new THREE.ConeGeometry(0.095, 0.48, 8);
     const flameMat = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.92 });
     const flameMeshes = [];
-    const tipList = (exhaustTips && exhaustTips.length > 0) ? exhaustTips : [{ x: -0.42, y: 0.36, z: -halfLen - 0.14, dir: "rear" }];
+    const CAR_EXHAUST_FALLBACK = {
+      stallion_gt: [
+        { x: -0.58, y: 0.28, z: -2.43, dir: "rear" },
+        { x:  0.58, y: 0.28, z: -2.43, dir: "rear" }
+      ],
+      valford_tauron: [
+        { x: -0.50, y: 0.285, z: -2.62, dir: "rear" },
+        { x:  0.50, y: 0.285, z: -2.62, dir: "rear" }
+      ],
+      valford_v150: [
+        { x: -0.98, y: 0.36, z: -2.52, dir: "left" }
+      ],
+      bowline_malibay: [
+        { x: -0.54, y: 0.272, z: -2.46, dir: "rear" },
+        { x:  0.54, y: 0.272, z: -2.46, dir: "rear" }
+      ],
+      bowline_silvano1500: [
+        { x: -0.98, y: 0.36, z: -2.52, dir: "left" }
+      ],
+      corsair_ss: [
+        { x: -0.58, y: 0.305, z: -2.44, dir: "rear" },
+        { x:  0.58, y: 0.305, z: -2.44, dir: "rear" }
+      ]
+    };
+    const tipList = (exhaustTips && exhaustTips.length > 0)
+      ? exhaustTips
+      : (CAR_EXHAUST_FALLBACK[vehicleId] || [{ x: -0.42, y: 0.36, z: -halfLen - 0.14, dir: "rear" }]);
     for (let ti = 0; ti < tipList.length; ti++) {
       const tp = tipList[ti];
       const fm = new THREE.Mesh(flameGeo, flameMat);
@@ -266,7 +292,7 @@ Object.assign(KK.VehicleBuilder, {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2
     });
-    const NO_FRONT_PLATE = new Set(["gtr_r35", "nsx_typer", "gr_gt", "adder_vx", "porsche_dakar", "wrx", "evo", "toroferro_v10", "toroferro_v12"]);
+    const NO_FRONT_PLATE = new Set(["gtr_r35", "nsx_typer", "gr_gt", "adder_vx", "porsche_dakar", "wrx", "evo", "toroferro_v10", "toroferro_v12", "stallion_gt", "corsair_ss"]);
     const FRONT_PLATE_POS = {
       fortuner:       [0, 0.515, 2.368],
       hilux:          [0, 0.465, 2.660],
@@ -279,6 +305,12 @@ Object.assign(KK.VehicleBuilder, {
       toyota_coaster: [0, 0.545, 3.529],
       jimny:          [0, 0.425, 1.776],
       dacia_sandero:  [0, 0.420, 2.081],
+      stallion_gt:    [0, 0.390, 2.382],
+      valford_tauron: [0, 0.415, 2.555],
+      valford_v150:   [0, 0.575, 3.005],
+      bowline_malibay:[0, 0.425, 2.415],
+      bowline_silvano1500:[0, 0.555, 3.005],
+      corsair_ss:     [0, 0.420, 2.385],
       delica:         [0, 0.525, 2.303]
     };
     const REAR_PLATE_POS = {
@@ -301,6 +333,12 @@ Object.assign(KK.VehicleBuilder, {
       toroferro_v10:  [0,     0.340, -2.298],
       toroferro_v12:  [0,     0.335, -2.508],
       dacia_sandero:  [0,     0.445, -2.069],
+      stallion_gt:    [0,     0.550, -2.362],
+      valford_tauron: [0,     0.420, -2.568],
+      valford_v150:   [0,     0.490, -3.025],
+      bowline_malibay:[0,     0.515, -2.425],
+      bowline_silvano1500:[0, 0.480, -3.015],
+      corsair_ss:     [0,     0.565, -2.402],
       delica:         [0,     0.730, -2.222],
       gtr_r35:        [0,     0.585, -2.377],
       humvee:         [0,     0.580, -2.504]
@@ -2828,10 +2866,20 @@ Object.assign(KK.VehicleBuilder, {
         for (let i = 0; i < wheelAssemblies.length; i++) {
           const wa = wheelAssemblies[i];
           const sideSign = wa.def.x < 0 ? -1 : 1;
-          const suspY = (state.wheelOffsets && state.wheelOffsets[i] !== undefined) ? state.wheelOffsets[i] : -spec.restLength * 0.45;
+          const CAR_WHEEL_ALIGN = {
+            stallion_gt:         { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
+            valford_tauron:      { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
+            valford_v150:        { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
+            bowline_malibay:     { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
+            bowline_silvano1500: { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
+            corsair_ss:          { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 }
+          };
+          const wAlign = CAR_WHEEL_ALIGN[vehicleId] || { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 };
+          const rawSuspY = (state.wheelOffsets && state.wheelOffsets[i] !== undefined) ? state.wheelOffsets[i] : -spec.restLength * 0.45;
+          const suspY = rawSuspY * wAlign.suspScale + wAlign.dy;
           const effOffX = (!spec.isTracked && typeof state.wheelOffset === "number") ? Math.max(-0.18, Math.min(0.20, state.wheelOffset)) : curWheelOffset;
           const effWx = wa.def.x + sideSign * effOffX;
-          wa.mount.position.set(effWx, wa.def.y + suspY, wa.def.z);
+          wa.mount.position.set(effWx + sideSign * wAlign.dx, wa.def.y + suspY, wa.def.z + wAlign.dz);
           const stScale = wa.def.steerScale !== undefined ? wa.def.steerScale : 1.0;
           if (spec.isTracked) {
             wa.steerPivot.rotation.y = 0;
