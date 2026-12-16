@@ -936,7 +936,7 @@ Object.assign(KK.World.prototype, {
     for (let i = 0; i < KK.BRIDGES.length; i++) {
       const br = KK.BRIDGES[i];
       const r = this._getNearestRoadInto(br.x, br.z, out);
-      if (!r || !r.seg || r.dist > 550) continue;
+      if (!r || !r.seg || r.dist > 900) continue;
       const seg = r.seg;
       const dx = seg.x1 - seg.x0, dz = seg.z1 - seg.z0;
       const len = Math.hypot(dx, dz);

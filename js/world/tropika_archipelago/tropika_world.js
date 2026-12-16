@@ -292,8 +292,23 @@ Object.assign(KK.World.prototype, {
     const matRawBore     = new THREE.MeshStandardMaterial({ color: 0x2e3033, roughness: 0.96, side: THREE.DoubleSide });
     const matDeadBulb    = new THREE.MeshStandardMaterial({ color: 0x3b3f45, roughness: 0.60 });
 
+    const _roadSnapOut = { dist: 999999, seg: null, cx: 0, cz: 0 };
     for (let ti = 0; ti < this.tropikaTunnels.length; ti++) {
       const tn = this.tropikaTunnels[ti];
+      if (this._getNearestRoadInto) {
+        const r = this._getNearestRoadInto(tn.x, tn.z, _roadSnapOut);
+        if (r && r.seg && r.dist <= 600) {
+          const dx = r.seg.x1 - r.seg.x0, dz = r.seg.z1 - r.seg.z0;
+          if (Math.hypot(dx, dz) >= 1.0) {
+            let segYaw = Math.atan2(dx, dz); // tunnel bore runs along local Z
+            const dot = Math.sin(segYaw) * Math.sin(tn.yaw) + Math.cos(segYaw) * Math.cos(tn.yaw);
+            if (dot < 0) segYaw += Math.PI;
+            tn.x = +r.cx.toFixed(1);
+            tn.z = +r.cz.toFixed(1);
+            tn.yaw = segYaw;
+          }
+        }
+      }
       const hStart = this.getBaseHeight(tn.x - Math.sin(tn.yaw) * (tn.length * 0.5), tn.z - Math.cos(tn.yaw) * (tn.length * 0.5));
       const hEnd   = this.getBaseHeight(tn.x + Math.sin(tn.yaw) * (tn.length * 0.5), tn.z + Math.cos(tn.yaw) * (tn.length * 0.5));
       const floorY = Math.max(seaL + 5.0, (hStart + hEnd) * 0.5);
@@ -332,26 +347,44 @@ Object.assign(KK.World.prototype, {
       arch.position.set(0, tn.height - archRad * 0.72, 0);
       g.add(arch);
 
-      // Sculpted 3D volcanic basalt + mossy jungle overburden ridge arching over the bore (zero dirt wall blocking portals!)
-      const ovRad = halfW + 11.5;
-      const ovRock = new THREE.Mesh(
-        new THREE.CylinderGeometry(ovRad, ovRad * 1.16, tn.length - 6, 10, 1, false, 0, Math.PI),
-        matBasalt
-      );
-      ovRock.rotation.z = Math.PI * 0.5;
-      ovRock.rotation.y = Math.PI * 0.5;
-      ovRock.scale.set(1.0, 1.0, 0.78);
-      ovRock.position.set(0, tn.height + 0.6, 0);
-      g.add(ovRock);
-      const ovCanopy = new THREE.Mesh(
-        new THREE.CylinderGeometry(ovRad * 0.88, ovRad * 0.96, tn.length - 18, 8, 1, false, 0, Math.PI),
-        matCamo
-      );
-      ovCanopy.rotation.z = Math.PI * 0.5;
-      ovCanopy.rotation.y = Math.PI * 0.5;
-      ovCanopy.scale.set(1.0, 1.0, 0.45);
-      ovCanopy.position.set(0, tn.height + ovRad * 0.58, 0);
-      g.add(ovCanopy);
+      // Sculpted low-poly volcanic/jungle overburden ridge (flared skirts, zero bore clipping)
+      const segZ = 18, segU = 10, ridgeLen = tn.length - 4;
+      const posArr = [], colArr = [], idxArr = [];
+      const cGrass = new THREE.Color(0x4d8c3a), cMoss = new THREE.Color(0x3a632d), cRock = new THREE.Color(0x36383b), tmpCol = new THREE.Color();
+      for (let iz = 0; iz <= segZ; iz++) {
+        const tz = iz / segZ, z = (tz - 0.5) * ridgeLen, zTaper = Math.sin(tz * Math.PI);
+        const peakH = 11.0 + 9.0 * zTaper;
+        for (let iu = 0; iu <= segU; iu++) {
+          const u = (iu / segU) * 2 - 1, absU = Math.abs(u), signU = u < 0 ? -1 : 1;
+          const n = Math.sin(iz * 3.7 + iu * 5.3 + ti * 11.1) * Math.cos(iz * 1.9 - iu * 2.7);
+          const jitter = n * 2.2 * (0.25 + 0.75 * zTaper);
+          let x, y;
+          if (absU <= 0.25) {
+            x = (u / 0.25) * (halfW + 1.2);
+            y = tn.height + 1.4 + (peakH * 0.65 * Math.cos((absU / 0.25) * Math.PI * 0.5)) + Math.max(0, jitter * 0.6);
+          } else {
+            const tSkirt = (absU - 0.25) / 0.75;
+            x = signU * (halfW + 1.2 + tSkirt * (26.0 + 14.0 * zTaper) + jitter * 0.5);
+            y = (tn.height + 1.4) * (1 - tSkirt * tSkirt) - 16.0 * (tSkirt * tSkirt) + jitter * (1 - tSkirt * 0.5);
+          }
+          posArr.push(x, y, z);
+          const gMix = Math.max(0, Math.min(1, (y - tn.height * 0.35) / 10.0));
+          tmpCol.copy(cRock).lerp(gMix > 0.65 ? cGrass : cMoss, gMix);
+          colArr.push(tmpCol.r, tmpCol.g, tmpCol.b);
+        }
+      }
+      for (let iz = 0; iz < segZ; iz++) {
+        for (let iu = 0; iu < segU; iu++) {
+          const a = iz * (segU + 1) + iu, b = (iz + 1) * (segU + 1) + iu, c = b + 1, d = a + 1;
+          idxArr.push(a, b, d, b, c, d);
+        }
+      }
+      const ridgeGeo = new THREE.BufferGeometry();
+      ridgeGeo.setAttribute("position", new THREE.Float32BufferAttribute(posArr, 3));
+      ridgeGeo.setAttribute("color", new THREE.Float32BufferAttribute(colArr, 3));
+      ridgeGeo.setIndex(idxArr);
+      ridgeGeo.computeVertexNormals();
+      g.add(new THREE.Mesh(ridgeGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, flatShading: true })));
 
       // Lower side walls + concrete drainage curbs + solid colliders
       for (const side of [-1, 1]) {
