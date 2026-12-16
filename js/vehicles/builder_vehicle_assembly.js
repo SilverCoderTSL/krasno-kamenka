@@ -305,17 +305,11 @@ Object.assign(KK.VehicleBuilder, {
       toyota_coaster: [0, 0.545, 3.529],
       jimny:          [0, 0.425, 1.776],
       dacia_sandero:  [0, 0.420, 2.081],
-      valford_tauron: [0, 0.415, 2.582],
-      valford_v150:   [0, 0.575, 3.032],
-      bowline_malibay:[0, 0.425, 2.442],
-      bowline_silvano1500:[0, 0.555, 3.032],
-      stallion_gt:    [0, 0.390, 2.382],
-      valford_tauron: [0, 0.415, 2.555],
-      valford_v150:   [0, 0.575, 3.005],
-      bowline_malibay:[0, 0.425, 2.415],
-      bowline_silvano1500:[0, 0.555, 3.005],
-      corsair_ss:     [0, 0.420, 2.385],
-      delica:         [0, 0.525, 2.303]
+      delica:         [0, 0.525, 2.303],
+      valford_tauron: [0, 0.415, 2.605],
+      valford_v150:   [0, 0.575, 3.025],
+      bowline_malibay:[0, 0.425, 2.455],
+      bowline_silvano1500:[0, 0.555, 3.025],
     };
     const REAR_PLATE_POS = {
       nsx_typer:      [0,     0.355, -2.265],
@@ -337,21 +331,15 @@ Object.assign(KK.VehicleBuilder, {
       toroferro_v10:  [0,     0.340, -2.298],
       toroferro_v12:  [0,     0.335, -2.508],
       dacia_sandero:  [0,     0.445, -2.069],
-      stallion_gt:    [0,     0.550, -2.390],
-      valford_tauron: [0,     0.420, -2.595],
-      valford_v150:   [0,     0.490, -3.045],
-      bowline_malibay:[0,     0.515, -2.452],
-      bowline_silvano1500:[0, 0.480, -3.035],
-      corsair_ss:     [0,     0.565, -2.430],
-      stallion_gt:    [0,     0.550, -2.362],
-      valford_tauron: [0,     0.420, -2.568],
-      valford_v150:   [0,     0.490, -3.025],
-      bowline_malibay:[0,     0.515, -2.425],
-      bowline_silvano1500:[0, 0.480, -3.015],
-      corsair_ss:     [0,     0.565, -2.402],
       delica:         [0,     0.730, -2.222],
       gtr_r35:        [0,     0.585, -2.377],
-      humvee:         [0,     0.580, -2.504]
+      humvee:         [0,     0.580, -2.504],
+      stallion_gt:    [0,     0.550, -2.405],
+      valford_tauron: [0,     0.420, -2.615],
+      valford_v150:   [0,     0.490, -3.040],
+      bowline_malibay:[0,     0.515, -2.455],
+      bowline_silvano1500:[0, 0.480, -3.030],
+      corsair_ss:     [0,     0.565, -2.445],
     };
     const fPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.15), plateMat);
     if (!NO_FRONT_PLATE.has(vehicleId)) {
@@ -2878,11 +2866,11 @@ Object.assign(KK.VehicleBuilder, {
           const sideSign = wa.def.x < 0 ? -1 : 1;
           const CAR_WHEEL_ALIGN = {
             stallion_gt:         { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
-            valford_tauron:      { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
             valford_v150:        { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
-            bowline_malibay:     { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
+            valford_tauron:      { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
+            corsair_ss:          { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
             bowline_silvano1500: { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
-            corsair_ss:          { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 }
+            bowline_malibay:     { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 }
           };
           const wAlign = CAR_WHEEL_ALIGN[vehicleId] || { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 };
           const rawSuspY = (state.wheelOffsets && state.wheelOffsets[i] !== undefined) ? state.wheelOffsets[i] : -spec.restLength * 0.45;
