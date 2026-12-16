@@ -1297,10 +1297,10 @@ KK.VEHICLES = {
     baseSpringK: 52000, baseDamperC: 6500, baseAntiRoll: 24500, maxSteerDeg: 40, agileSteer: true, brakeForce: 33000, aeroCd: 0.33,
     bedOffset: { x: 0, y: 0.36, z: -1.72 },
     wheels: [
-      { id: "FL", x: -0.81, y: 0.22, z:  1.36, steer: true,  axle: "front" },
-      { id: "FR", x:  0.81, y: 0.22, z:  1.36, steer: true,  axle: "front" },
-      { id: "RL", x: -0.82, y: 0.22, z: -1.36, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.82, y: 0.22, z: -1.36, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.81, y: 0.22, z:  1.425, steer: true,  axle: "front" },
+      { id: "FR", x:  0.81, y: 0.22, z:  1.425, steer: true,  axle: "front" },
+      { id: "RL", x: -0.82, y: 0.22, z: -1.295, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.82, y: 0.22, z: -1.295, steer: false, axle: "rear"  }
     ],
     desc: "2019 Valford Stallion GT! High-revving 5.0L DOHC Coyote-50 V8 (460 HP / 569 Nm, 7,400 RPM), 6-speed RWD manual with Torsen LSD, fastback coupe profile & iconic triple-bar taillights."
   },
@@ -1317,10 +1317,10 @@ KK.VEHICLES = {
     baseSpringK: 56000, baseDamperC: 6800, baseAntiRoll: 15500, maxSteerDeg: 42, brakeForce: 32000, aeroCd: 0.56,
     bedOffset: { x: 0, y: 0.72, z: -1.88 },
     wheels: [
-      { id: "FL", x: -0.88, y: 0.26, z:  1.72, steer: true,  axle: "front" },
-      { id: "FR", x:  0.88, y: 0.26, z:  1.72, steer: true,  axle: "front" },
-      { id: "RL", x: -0.88, y: 0.26, z: -1.78, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.88, y: 0.26, z: -1.78, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.88, y: 0.26, z:  1.940, steer: true,  axle: "front" },
+      { id: "FR", x:  0.88, y: 0.26, z:  1.940, steer: true,  axle: "front" },
+      { id: "RL", x: -0.88, y: 0.26, z: -1.743, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.88, y: 0.26, z: -1.743, steer: false, axle: "rear"  }
     ],
     desc: "2019 Valford V-150 4x4 Crew Cab! Aluminum-alloy body half-ton workhorse with 5.0L V8 punch, 4-slot open pickup bed, C-clamp front fascia & rear diff-lock."
   },
@@ -1337,10 +1337,10 @@ KK.VEHICLES = {
     baseSpringK: 48000, baseDamperC: 6200, baseAntiRoll: 20500, maxSteerDeg: 40, agileSteer: true, brakeForce: 31000, aeroCd: 0.32,
     bedOffset: { x: 0, y: 0.38, z: -1.85 },
     wheels: [
-      { id: "FL", x: -0.82, y: 0.22, z:  1.45, steer: true,  axle: "front" },
-      { id: "FR", x:  0.82, y: 0.22, z:  1.45, steer: true,  axle: "front" },
-      { id: "RL", x: -0.82, y: 0.22, z: -1.42, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.82, y: 0.22, z: -1.42, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.82, y: 0.22, z:  1.514, steer: true,  axle: "front" },
+      { id: "FR", x:  0.82, y: 0.22, z:  1.514, steer: true,  axle: "front" },
+      { id: "RL", x: -0.82, y: 0.22, z: -1.354, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.82, y: 0.22, z: -1.354, steer: false, axle: "rear"  }
     ],
     desc: "2018 Valford Tauron SHO AWD! Full-size highway cruiser packing a 365 HP 3.5L EcoStorm Twin-Turbo V6 and all-weather AWD grip."
   },
@@ -1358,10 +1358,10 @@ KK.VEHICLES = {
     baseSpringK: 54000, baseDamperC: 6700, baseAntiRoll: 26000, maxSteerDeg: 40, agileSteer: true, brakeForce: 33500, aeroCd: 0.33,
     bedOffset: { x: 0, y: 0.34, z: -1.70 },
     wheels: [
-      { id: "FL", x: -0.81, y: 0.22, z:  1.40, steer: true,  axle: "front" },
-      { id: "FR", x:  0.81, y: 0.22, z:  1.40, steer: true,  axle: "front" },
-      { id: "RL", x: -0.82, y: 0.22, z: -1.41, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.82, y: 0.22, z: -1.41, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.81, y: 0.22, z:  1.486, steer: true,  axle: "front" },
+      { id: "FR", x:  0.81, y: 0.22, z:  1.486, steer: true,  axle: "front" },
+      { id: "RL", x: -0.82, y: 0.22, z: -1.366, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.82, y: 0.22, z: -1.366, steer: false, axle: "rear"  }
     ],
     desc: "2019 Bowline Corsair SS! Low-slung 6th-gen rival to the Stallion GT — thunderous 6.2L LT-62 pushrod V8 (455 HP / 617 Nm), razor-sharp chassis & menacing mail-slot nose."
   },
@@ -1378,10 +1378,10 @@ KK.VEHICLES = {
     baseSpringK: 57000, baseDamperC: 6900, baseAntiRoll: 15800, maxSteerDeg: 42, brakeForce: 32200, aeroCd: 0.57,
     bedOffset: { x: 0, y: 0.72, z: -1.88 },
     wheels: [
-      { id: "FL", x: -0.89, y: 0.26, z:  1.73, steer: true,  axle: "front" },
-      { id: "FR", x:  0.89, y: 0.26, z:  1.73, steer: true,  axle: "front" },
-      { id: "RL", x: -0.89, y: 0.26, z: -1.78, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.89, y: 0.26, z: -1.78, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.89, y: 0.26, z:  1.920, steer: true,  axle: "front" },
+      { id: "FR", x:  0.89, y: 0.26, z:  1.920, steer: true,  axle: "front" },
+      { id: "RL", x: -0.89, y: 0.26, z: -1.725, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.89, y: 0.26, z: -1.725, steer: false, axle: "rear"  }
     ],
     desc: "2019 Bowline Silvano 1500 4x4! Wide-shouldered American iron pickup powered by a torquey 6.2L small-block V8, 4-slot open steel bed & bold split-bar chrome grille."
   },
@@ -1398,10 +1398,10 @@ KK.VEHICLES = {
     baseSpringK: 44000, baseDamperC: 5800, baseAntiRoll: 19500, maxSteerDeg: 42, agileSteer: true, brakeForce: 29500, aeroCd: 0.29,
     bedOffset: { x: 0, y: 0.36, z: -1.75 },
     wheels: [
-      { id: "FL", x: -0.78, y: 0.21, z:  1.41, steer: true,  axle: "front" },
-      { id: "FR", x:  0.78, y: 0.21, z:  1.41, steer: true,  axle: "front" },
-      { id: "RL", x: -0.78, y: 0.21, z: -1.42, steer: false, axle: "rear"  },
-      { id: "RR", x:  0.78, y: 0.21, z: -1.42, steer: false, axle: "rear"  }
+      { id: "FL", x: -0.78, y: 0.21, z:  1.429, steer: true,  axle: "front" },
+      { id: "FR", x:  0.78, y: 0.21, z:  1.429, steer: true,  axle: "front" },
+      { id: "RL", x: -0.78, y: 0.21, z: -1.309, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.78, y: 0.21, z: -1.309, steer: false, axle: "rear"  }
     ],
     desc: "2018 Bowline Malibay 2.0T Premier! Sleek, lightweight mid-size American sedan with a punchy 250 HP 2.0L turbo four and crisp highway handling."
   }
