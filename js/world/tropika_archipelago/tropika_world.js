@@ -347,44 +347,18 @@ Object.assign(KK.World.prototype, {
       arch.position.set(0, tn.height - archRad * 0.72, 0);
       g.add(arch);
 
-      // Sculpted low-poly volcanic/jungle overburden ridge (flared skirts, zero bore clipping)
-      const segZ = 18, segU = 10, ridgeLen = tn.length - 4;
-      const posArr = [], colArr = [], idxArr = [];
-      const cGrass = new THREE.Color(0x4d8c3a), cMoss = new THREE.Color(0x3a632d), cRock = new THREE.Color(0x36383b), tmpCol = new THREE.Color();
-      for (let iz = 0; iz <= segZ; iz++) {
-        const tz = iz / segZ, z = (tz - 0.5) * ridgeLen, zTaper = Math.sin(tz * Math.PI);
-        const peakH = 11.0 + 9.0 * zTaper;
-        for (let iu = 0; iu <= segU; iu++) {
-          const u = (iu / segU) * 2 - 1, absU = Math.abs(u), signU = u < 0 ? -1 : 1;
-          const n = Math.sin(iz * 3.7 + iu * 5.3 + ti * 11.1) * Math.cos(iz * 1.9 - iu * 2.7);
-          const jitter = n * 2.2 * (0.25 + 0.75 * zTaper);
-          let x, y;
-          if (absU <= 0.25) {
-            x = (u / 0.25) * (halfW + 1.2);
-            y = tn.height + 1.4 + (peakH * 0.65 * Math.cos((absU / 0.25) * Math.PI * 0.5)) + Math.max(0, jitter * 0.6);
-          } else {
-            const tSkirt = (absU - 0.25) / 0.75;
-            x = signU * (halfW + 1.2 + tSkirt * (26.0 + 14.0 * zTaper) + jitter * 0.5);
-            y = (tn.height + 1.4) * (1 - tSkirt * tSkirt) - 16.0 * (tSkirt * tSkirt) + jitter * (1 - tSkirt * 0.5);
-          }
-          posArr.push(x, y, z);
-          const gMix = Math.max(0, Math.min(1, (y - tn.height * 0.35) / 10.0));
-          tmpCol.copy(cRock).lerp(gMix > 0.65 ? cGrass : cMoss, gMix);
-          colArr.push(tmpCol.r, tmpCol.g, tmpCol.b);
-        }
-      }
-      for (let iz = 0; iz < segZ; iz++) {
-        for (let iu = 0; iu < segU; iu++) {
-          const a = iz * (segU + 1) + iu, b = (iz + 1) * (segU + 1) + iu, c = b + 1, d = a + 1;
-          idxArr.push(a, b, d, b, c, d);
-        }
-      }
-      const ridgeGeo = new THREE.BufferGeometry();
-      ridgeGeo.setAttribute("position", new THREE.Float32BufferAttribute(posArr, 3));
-      ridgeGeo.setAttribute("color", new THREE.Float32BufferAttribute(colArr, 3));
-      ridgeGeo.setIndex(idxArr);
-      ridgeGeo.computeVertexNormals();
-      g.add(new THREE.Mesh(ridgeGeo, new THREE.MeshStandardMaterial({ vertexColors: true, roughness: 0.94, flatShading: true })));
+      // Smooth dome-like overburden mound over the bore: clears the ceiling, stays clear of portals & road
+      const moundGeo = new THREE.SphereGeometry(1, 20, 12, 0, Math.PI * 2, 0, Math.PI * 0.52);
+      moundGeo.scale(halfW + 16.0, 14.5, (tn.length - 14) * 0.5);
+      const mound = new THREE.Mesh(moundGeo, matBasalt);
+      mound.position.set(0, tn.height - 1.5, 0);
+      g.add(mound);
+
+      const turfGeo = new THREE.SphereGeometry(1, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.45);
+      turfGeo.scale(halfW + 13.5, 15.2, (tn.length - 22) * 0.5);
+      const turf = new THREE.Mesh(turfGeo, matCamo);
+      turf.position.set(0, tn.height - 1.2, 0);
+      g.add(turf);
 
       // Lower side walls + concrete drainage curbs + solid colliders
       for (const side of [-1, 1]) {
@@ -951,20 +925,24 @@ Object.assign(KK.World.prototype, {
       const lushMatrices = [];
       const ripeMatrices = [];
 
-      // 1. Build each flat flooded terrace tier: earthen mud bunds + recessed shimmering water + lush rice rows!
+      // 1. Build each terraced paddy tier angled along the step slope so it seats cleanly with the terrain
       for (let t = 0; t < tiers; t++) {
         const ty = sd.tierHeights[t];
+        const nextY = (t + 1 < tiers) ? sd.tierHeights[t + 1] : ty;
+        const stepPitch = Math.atan2(nextY - ty, tierD) * 0.55;
         const zMin = -halfD + t * tierD;
-        const zMax = zMin + tierD;
-        const zMid = (zMin + zMax) * 0.5;
-        const shelfD = tierD * 0.80;
+        const shelfD = tierD * 0.84;
         const shelfW = width - 4.0;
+        const tierCenterZ = zMin + shelfD * 0.5;
 
-        // Flush flooded paddy water sheet seated neatly inside the flat 84% shelf (zero overhang or clipping!)
+        const tierGroup = new THREE.Group();
+        tierGroup.position.set(0, ty + 0.08, tierCenterZ);
+        tierGroup.rotation.x = -stepPitch;
+
         const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(shelfW - 1.6, shelfD - 1.6), matPaddyWater);
         waterMesh.rotation.x = -Math.PI * 0.5;
-        waterMesh.position.set(0, ty + 0.08, zMin + shelfD * 0.5);
-        grp.add(waterMesh);
+        waterMesh.position.set(0, 0.02, 0);
+        tierGroup.add(waterMesh);
 
         // Front & back earthen mud bund retaining ridges + mossy grass cap
         const bundFront = new THREE.Mesh(new THREE.BoxGeometry(shelfW + 1.2, 0.52, 1.35), matBundRidge);

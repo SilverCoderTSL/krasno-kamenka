@@ -932,6 +932,46 @@ Object.assign(KK.World.prototype, {
 
   _snapBridgesToRoads() {
     if (!KK.BRIDGES || !this.roadSegments || this.roadSegments.length === 0) return;
+    const straightenApproach = (br, minApproachDist = 55) => {
+      const yaw = br.yaw || 0;
+      const dirX = Math.cos(yaw), dirZ = Math.sin(yaw);
+      const halfSpan = (br.length || 40) * 0.5;
+      const reach = halfSpan + minApproachDist;
+      const corMinX = Math.min(br.x - dirX * reach, br.x + dirX * reach) - 14;
+      const corMaxX = Math.max(br.x - dirX * reach, br.x + dirX * reach) + 14;
+      const corMinZ = Math.min(br.z - dirZ * reach, br.z + dirZ * reach) - 14;
+      const corMaxZ = Math.max(br.z - dirZ * reach, br.z + dirZ * reach) + 14;
+
+      const snapPt = (px, pz) => {
+        const rx = px - br.x, rz = pz - br.z;
+        const along = rx * dirX + rz * dirZ;
+        const absAlong = Math.abs(along);
+        if (absAlong <= reach) {
+          const tBlend = absAlong <= halfSpan + 10
+            ? 1.0
+            : Math.max(0, 1.0 - (absAlong - (halfSpan + 10)) / Math.max(1, minApproachDist - 10));
+          return [
+            px + ((br.x + dirX * along) - px) * tBlend,
+            pz + ((br.z + dirZ * along) - pz) * tBlend
+          ];
+        }
+        return [px, pz];
+      };
+
+      for (let i = 0; i < this.roadSegments.length; i++) {
+        const s = this.roadSegments[i];
+        if (!s || s.x0 === undefined) continue;
+        const smx = (s.x0 + s.x1) * 0.5, smz = (s.z0 + s.z1) * 0.5;
+        if (smx < corMinX || smx > corMaxX || smz < corMinZ || smz > corMaxZ) continue;
+        [s.x0, s.z0] = snapPt(s.x0, s.z0);
+        [s.x1, s.z1] = snapPt(s.x1, s.z1);
+        s.minX = Math.min(s.x0, s.x1) - 45;
+        s.maxX = Math.max(s.x0, s.x1) + 45;
+        s.minZ = Math.min(s.z0, s.z1) - 45;
+        s.maxZ = Math.max(s.z0, s.z1) + 45;
+      }
+    };
+
     const out = { dist: 999999, seg: null, cx: 0, cz: 0 };
     for (let i = 0; i < KK.BRIDGES.length; i++) {
       const br = KK.BRIDGES[i];
@@ -951,6 +991,7 @@ Object.assign(KK.World.prototype, {
       if (seg.width && br.width < seg.width + 0.5) {
         br.width = +(seg.width + 0.6).toFixed(1);
       }
+      straightenApproach(br, 55);
     }
   },
 
