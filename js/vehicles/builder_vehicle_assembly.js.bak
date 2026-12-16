@@ -292,7 +292,7 @@ Object.assign(KK.VehicleBuilder, {
       polygonOffsetFactor: -2,
       polygonOffsetUnits: -2
     });
-    const NO_FRONT_PLATE = new Set(["gtr_r35", "nsx_typer", "gr_gt", "adder_vx", "porsche_dakar", "wrx", "evo", "toroferro_v10", "toroferro_v12"]);
+    const NO_FRONT_PLATE = new Set(["gtr_r35", "nsx_typer", "gr_gt", "adder_vx", "porsche_dakar", "wrx", "evo", "toroferro_v10", "toroferro_v12", "stallion_gt", "corsair_ss"]);
     const FRONT_PLATE_POS = {
       fortuner:       [0, 0.515, 2.368],
       hilux:          [0, 0.465, 2.660],
