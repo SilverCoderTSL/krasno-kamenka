@@ -1382,6 +1382,22 @@ Object.assign(KK.VehicleBuilder, {
       const bore = new THREE.Mesh(new THREE.CircleGeometry(0.052, 12), matBore);
       bore.rotation.y = Math.PI; bore.position.set(exX, exY, exZ - 0.136); chassis.add(bore);
       tips.push({ x: exX, y: exY, z: exZ - 0.22, dir: "rear" });
+    } else if (vehicleId === "stallion_gt") {
+      for (const sx of [-1, 1]) addTip(sx * 0.64, 0.280, -2.38, 0.056, 0.18, "rear");
+    } else if (vehicleId === "valford_tauron") {
+      for (const sx of [-1, 1]) addTip(sx * 0.62, 0.285, -2.58, 0.048, 0.16, "rear");
+    } else if (vehicleId === "valford_v150") {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.22, 12), matTip);
+      m.rotation.z = Math.PI / 2; m.position.set(-0.92, 0.36, -2.54); chassis.add(m);
+      tips.push({ x: -1.03, y: 0.36, z: -2.54, dir: "left" });
+    } else if (vehicleId === "bowline_silvano1500") {
+      const m = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.056, 0.22, 12), matTip);
+      m.rotation.z = Math.PI / 2; m.position.set(-0.92, 0.36, -2.52); chassis.add(m);
+      tips.push({ x: -1.03, y: 0.36, z: -2.52, dir: "left" });
+    } else if (vehicleId === "bowline_malibay") {
+      for (const sx of [-1, 1]) addTip(sx * 0.60, 0.272, -2.42, 0.046, 0.16, "rear");
+    } else if (vehicleId === "corsair_ss") {
+      for (const sx of [-1, 1]) addTip(sx * 0.66, 0.305, -2.40, 0.056, 0.16, "rear");
     } else if (vehicleId === "dacia_sandero") {
       addTip(0.46, 0.22, -1.94, 0.032, 0.20);
     } else if (vehicleId === "delica") {
