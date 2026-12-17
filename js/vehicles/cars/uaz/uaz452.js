@@ -119,9 +119,11 @@ KK.VehicleBuilder.registerCar("uaz452", function(ctx) {
       matPaint.map = weatherTex;
       matPaint.roughness = 0.80;
       matPaint.metalness = 0.06;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       matPaint.needsUpdate = true;
 
-      const matRust       = new THREE.MeshStandardMaterial({ color: 0x6b3a22, roughness: 0.94, metalness: 0.16 });
+      const matRust       = new THREE.MeshStandardMaterial({ color: 0x6b3a22, roughness: 0.94, metalness: 0.16 , side: THREE.DoubleSide});
       const matOldRubber  = new THREE.MeshStandardMaterial({ color: 0x1b1d1c, roughness: 0.94, metalness: 0.04 });
       const matOldSteel   = new THREE.MeshStandardMaterial({ color: 0x222526, roughness: 0.78, metalness: 0.34 });
       const matDullChrome = new THREE.MeshStandardMaterial({

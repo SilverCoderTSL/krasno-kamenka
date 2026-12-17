@@ -1920,7 +1920,7 @@ KK.VehiclePhysics = class VehiclePhysics {
             }
             hlth.body = Math.max(0, hlth.body - hitDmg * 0.95);
             this.emit("impact", Math.min(1.0, impactSpd / 16));
-            if (this.tutorialSensitiveDmg && impactSpd > 2.8) { this._wearPart(hitZone === "rear" ? "exhaustManifold" : "radiator", 16); this.emit("tutorial_first_dmg"); }
+            if (this.tutorialSensitiveDmg && impactSpd > 2.8 && !this._bridgeIntro && this.pos && this.pos.x > 540) { this._wearPart(hitZone === "rear" ? "exhaustManifold" : "radiator", 16); this.emit("tutorial_first_dmg"); }
             this.emit("crash_burst", { x: c.x, y: c.y + 0.6, z: c.z, strength: Math.min(1.5, impactSpd / 11), surface: isRock ? "rock" : "gravel" });
             if (impactSpd > 10.0 && !spec.isTracked) {
               const zoneLbl = hitZone === "rear" ? "rear-end" : (hitZone === "side" ? "side" : "front-end");

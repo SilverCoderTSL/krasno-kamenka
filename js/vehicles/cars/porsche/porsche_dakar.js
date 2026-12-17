@@ -95,6 +95,8 @@ KK.VehicleBuilder.registerCar("porsche_dakar", function(ctx) {
 
       matPaint.roughness = 0.13;
       matPaint.metalness = 0.24;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matGlossCarbon = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._getCarbonWeaveTex(), roughness: 0.22, metalness: 0.34 });
       const matHoneycomb   = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._getHoneycombTex(), roughness: 0.80, metalness: 0.18 });
       const matJetBlack    = new THREE.MeshStandardMaterial({ color: 0x0d1015, roughness: 0.14, metalness: 0.45 });

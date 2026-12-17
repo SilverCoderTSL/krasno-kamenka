@@ -1051,7 +1051,7 @@ Object.assign(KK.UIManager.prototype, {
         ${heistBadge}`);
     }
     const rIdx = game.radioStation || 0;
-    const rNames = ["OFF", "📻 OBLAST SYNTH FM", "📻 ZOLOTOY HARDBASS 104.5", "📻 TAIGA NIGHT LO-FI", "🎻 OBLAST SYMPHONY 107.7"];
+    const rNames = ["OFF", "Daybreak - White Bat Audio", "Icon - White Bat Audio", "Scorched Earth - White Bat Audio", "Second Chance - White Bat Audio", "Sleepless - White Bat Audio", "Solara - White Bat Audio"];
     setCls("hud-radio", "hidden", rIdx <= 0 || !!game.photoMode);
     if (rIdx > 0) {
       const symSub = (rIdx === 4 && game.audio && game.audio.currentSymphonyTrack) ? ` — <span style="color:#a5f3fc;">${game.audio.currentSymphonyTrack}</span>` : "";

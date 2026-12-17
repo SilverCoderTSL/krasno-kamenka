@@ -99,6 +99,8 @@ KK.VehicleBuilder.registerCar("hilux", function(ctx) {
 
       matPaint.roughness = 0.15;
       matPaint.metalness = 0.18;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matBrightChrome = new THREE.MeshStandardMaterial({
         color: 0xeef4fa, emissive: 0x3a4350, emissiveIntensity: 0.34,
         roughness: 0.15, metalness: 0.50

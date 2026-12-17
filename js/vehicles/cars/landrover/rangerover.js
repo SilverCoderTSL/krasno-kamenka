@@ -93,6 +93,8 @@ KK.VehicleBuilder.registerCar("rangerover", function(ctx) {
 
       matPaint.roughness = 0.13;
       matPaint.metalness = 0.34;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matAtlasSilver = new THREE.MeshStandardMaterial({
         color: 0xdce3ec, emissive: 0x343d48, emissiveIntensity: 0.30,
         roughness: 0.22, metalness: 0.52

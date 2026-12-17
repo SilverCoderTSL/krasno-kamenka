@@ -98,6 +98,8 @@ KK.VehicleBuilder.registerCar("fortuner", function(ctx) {
 
       matPaint.roughness = 0.14;
       matPaint.metalness = 0.22;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matBrightChrome = new THREE.MeshStandardMaterial({
         color: 0xeef4fa, emissive: 0x3a4350, emissiveIntensity: 0.34,
         roughness: 0.16, metalness: 0.48

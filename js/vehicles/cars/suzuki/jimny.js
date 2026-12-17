@@ -92,6 +92,8 @@ KK.VehicleBuilder.registerCar("jimny", function(ctx) {
 
       matPaint.roughness = 0.16;
       matPaint.metalness = 0.18;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matBlackRoof   = new THREE.MeshStandardMaterial({ color: 0x13161b, roughness: 0.14, metalness: 0.42 });
       const matBlackClad   = new THREE.MeshStandardMaterial({ color: 0x1b1f25, roughness: 0.84, metalness: 0.10 });
       const matJetBlack    = new THREE.MeshStandardMaterial({ color: 0x0e1116, roughness: 0.24, metalness: 0.34 });

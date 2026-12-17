@@ -98,6 +98,8 @@ KK.VehicleBuilder.registerCar("nsx_typer", function(ctx) {
 
       matPaint.roughness = 0.13;
       matPaint.metalness = 0.30;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matJetBlack   = new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.11, metalness: 0.48 });
       const matShroudBlk  = new THREE.MeshStandardMaterial({ color: 0x0c0f14, roughness: 0.25, metalness: 0.35, side: THREE.DoubleSide });
       const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x16191f, roughness: 0.86, metalness: 0.10 });

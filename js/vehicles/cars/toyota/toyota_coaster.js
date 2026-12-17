@@ -91,6 +91,8 @@ KK.VehicleBuilder.registerCar("toyota_coaster", function(ctx) {
 
       matPaint.roughness = 0.22;
       matPaint.metalness = 0.16;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matWhiteSkirt = new THREE.MeshStandardMaterial({ color: 0xf0efe8, roughness: 0.22, metalness: 0.12 });
       const matGoldPin    = new THREE.MeshStandardMaterial({ color: 0x8a6d43, roughness: 0.34, metalness: 0.32 });
       const matCharcoal   = new THREE.MeshStandardMaterial({ color: 0x20242a, roughness: 0.68, metalness: 0.22 });

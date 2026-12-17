@@ -99,6 +99,8 @@ KK.VehicleBuilder.registerCar("wrx", function(ctx) {
 
       matPaint.roughness = 0.14;
       matPaint.metalness = 0.36; // Deep WR Blue Pearl metallic pop!
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matJetBlack   = new THREE.MeshStandardMaterial({ color: 0x0e1116, roughness: 0.18, metalness: 0.42 });
       const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x171b21, roughness: 0.86, metalness: 0.10 });
       const matInteriorDk = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.90, metalness: 0.08, side: THREE.DoubleSide });

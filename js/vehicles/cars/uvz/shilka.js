@@ -95,6 +95,8 @@ KK.VehicleBuilder.registerCar("shilka", function(ctx) {
 
       matPaint.roughness = 0.78;
       matPaint.metalness = 0.16;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matArmorDk  = new THREE.MeshStandardMaterial({ color: 0x263120, roughness: 0.86, metalness: 0.24 });
       const matSteel    = new THREE.MeshStandardMaterial({ color: 0x353b40, roughness: 0.50, metalness: 0.72 });
       const matGunMetal = new THREE.MeshStandardMaterial({ color: 0x1d2024, roughness: 0.36, metalness: 0.82 });

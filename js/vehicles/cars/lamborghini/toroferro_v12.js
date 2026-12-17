@@ -92,6 +92,8 @@ KK.VehicleBuilder.registerCar("toroferro_v12", function(ctx) {
 
       matPaint.roughness = 0.14;
       matPaint.metalness = 0.38;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matGlossCarbon = new THREE.MeshStandardMaterial({ color: 0x242830, map: this._getCarbonWeaveTex(), roughness: 0.20, metalness: 0.46 });
       const matGlossBlack  = new THREE.MeshStandardMaterial({ color: 0x0a0d12, roughness: 0.14, metalness: 0.48 });
       const matHoneycomb   = new THREE.MeshStandardMaterial({ color: 0x2e343e, map: this._getHoneycombTex(), roughness: 0.84, metalness: 0.18 });

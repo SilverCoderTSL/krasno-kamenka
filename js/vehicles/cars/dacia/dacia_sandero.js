@@ -92,6 +92,8 @@ KK.VehicleBuilder.registerCar("dacia_sandero", function(ctx) {
 
       matPaint.roughness = 0.15;
       matPaint.metalness = 0.28;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matBlackTrim  = new THREE.MeshStandardMaterial({ color: 0x181c22, roughness: 0.78, metalness: 0.12 });
       const matGlossBlack = new THREE.MeshStandardMaterial({ color: 0x0d1015, roughness: 0.18, metalness: 0.44 });
       const matBrightChrome = new THREE.MeshStandardMaterial({

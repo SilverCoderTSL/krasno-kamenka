@@ -93,6 +93,8 @@ KK.VehicleBuilder.registerCar("mega_cruiser", function(ctx) {
 
       matPaint.roughness = 0.42;
       matPaint.metalness = 0.14;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matSteelBump  = new THREE.MeshStandardMaterial({ color: 0x1d2126, roughness: 0.74, metalness: 0.28 });
       const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x16191e, roughness: 0.88, metalness: 0.08 });
       const matJetBlack   = new THREE.MeshStandardMaterial({ color: 0x0e1116, roughness: 0.26, metalness: 0.34 });

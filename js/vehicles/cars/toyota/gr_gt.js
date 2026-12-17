@@ -95,6 +95,8 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
 
       matPaint.roughness = 0.13;
       matPaint.metalness = 0.44;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matGlossCarbon = new THREE.MeshStandardMaterial({
         color: 0xffffff, map: this._getCarbonWeaveTex(), roughness: 0.24, metalness: 0.34
       });

@@ -93,6 +93,8 @@ KK.VehicleBuilder.registerCar("jeep_wrangler", function(ctx) {
 
       matPaint.roughness = 0.18;
       matPaint.metalness = 0.24;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matHardtop    = new THREE.MeshStandardMaterial({ color: 0x1e2228, roughness: 0.84, metalness: 0.08 });
       const matBlackFlare = new THREE.MeshStandardMaterial({ color: 0x191d23, roughness: 0.82, metalness: 0.10 });
       const matSteelBump  = new THREE.MeshStandardMaterial({ color: 0x1c2026, roughness: 0.72, metalness: 0.26 });

@@ -97,6 +97,8 @@ KK.VehicleBuilder.registerCar("evo", function(ctx) {
 
       matPaint.roughness = 0.14;
       matPaint.metalness = 0.26;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matGlossCarbon = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._getCarbonWeaveTex(), roughness: 0.22, metalness: 0.34 });
       const matHoneycomb   = new THREE.MeshStandardMaterial({ color: 0xffffff, map: this._getHoneycombTex(), roughness: 0.78, metalness: 0.20 });
       const matJetBlack    = new THREE.MeshStandardMaterial({ color: 0x0d1015, roughness: 0.15, metalness: 0.44 });

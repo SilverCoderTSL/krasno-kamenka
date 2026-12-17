@@ -594,9 +594,9 @@ Object.assign(KK.Game.prototype, {
           this.ui.toast("Naval Camera [C]: " + ["Wide Helm Chase Cam", "Bridge / First-Person Helm", "Cargo Deck / Loading Cam", "Low Waterline Cinematic Cam"][this.boatCamMode]);
           return;
         }
-        this.camMode = (this.camMode + 1) % 4;
+        this.camMode = (this.camMode === 3) ? 0 : 3;
         this.camOrbitYaw = 0; this.camOrbitPitch = 0;
-        this.ui.toast("Camera [C]: " + ["Chase Cam", "Hood / Bumper Cam", "Wide Convoy Cam", "First-Person Cockpit Cam"][this.camMode]);
+        this.ui.toast("Camera [C]: " + (this.camMode === 3 ? "First-Person Cockpit Cam" : "Chase Cam"));
       }
       else if (code === "KeyB") {
         this.wipersOn = !this.wipersOn;

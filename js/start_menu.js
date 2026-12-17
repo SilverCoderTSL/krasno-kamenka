@@ -143,7 +143,7 @@ KK.StartMenu = class StartMenu {
   _ensureMenuMusic() {
     if (this._menuBgm) return this._menuBgm;
     try {
-      const a = new Audio("js/audio/music/Second%20Chance.mp3");
+      const a = new Audio("js/audio/music/Second_Chance.mp3");
       a.loop = true;
       a.preload = "auto";
       a.volume = 0;

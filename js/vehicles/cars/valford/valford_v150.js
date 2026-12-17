@@ -42,6 +42,8 @@
 
       matPaint.roughness = 0.14;
       matPaint.metalness = 0.28;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
 
       const matPaintDS      = matPaint.clone();
       matPaintDS.side       = THREE.DoubleSide;

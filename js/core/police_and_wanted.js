@@ -777,15 +777,18 @@ Object.assign(KK.Game.prototype, {
   },
 
   cycleRadioStation() {
-    this.radioStation = ((this.radioStation || 0) + 1) % 5;
+    this.radioStation = ((this.radioStation || 0) + 1) % 7;
     const names = [
       "🔇 Radio OFF",
-      "📻 OBLAST SYNTH FM",
-      "📻 ZOLOTOY HARDBASS 104.5",
-      "📻 TAIGA NIGHT LO-FI",
-      "🎻 OBLAST SYMPHONY 107.7 (ODE TO JOY & ANTHEM)"
+      "📻 Daybreak - White Bat Audio",
+      "📻 Icon - White Bat Audio",
+      "📻 Scorched Earth - White Bat Audio",
+      "📻 Second Chance - White Bat Audio",
+      "📻 Sleepless - White Bat Audio",
+      "📻 Solara - White Bat Audio"
     ];
     if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+    if (this.audio && this.audio.stepRadioBeat) this.audio.stepRadioBeat(0, this.radioStation);
     this.ui.toast(`Radio [.]: ${names[this.radioStation]}`);
   },
 

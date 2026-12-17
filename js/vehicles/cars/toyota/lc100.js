@@ -93,6 +93,8 @@ KK.VehicleBuilder.registerCar("lc100", function(ctx) {
 
       matPaint.roughness = 0.14;
       matPaint.metalness = 0.22;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matChampagne = new THREE.MeshStandardMaterial({ color: 0x9b8e76, roughness: 0.32, metalness: 0.32 });
       const matBrightChrome = new THREE.MeshStandardMaterial({
         color: 0xeef4fa, emissive: 0x3a4350, emissiveIntensity: 0.34,

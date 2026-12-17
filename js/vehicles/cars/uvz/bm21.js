@@ -96,6 +96,8 @@ KK.VehicleBuilder.registerCar("bm21", function(ctx) {
 
       matPaint.roughness = 0.76;
       matPaint.metalness = 0.14;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matArmorDk    = new THREE.MeshStandardMaterial({ color: 0x252e20, roughness: 0.86, metalness: 0.24 });
       const matTube       = new THREE.MeshStandardMaterial({ color: 0x323a2d, roughness: 0.62, metalness: 0.56 });
       const matSteel      = new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.56, metalness: 0.66 });

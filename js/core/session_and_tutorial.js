@@ -197,16 +197,16 @@ Object.assign(KK.Game.prototype, {
       this.tutorialStep = 1;
       if (this.vehicle) this.vehicle.tutorialSensitiveDmg = true;
       this.showTutorialDialog([
-        "* Rise and shine, rookie! Welcome to Kamenka-Central HQ — yeah, we upgraded from a rusty shack to a whole Soviet city with our own Kremlin. Zolotoy's money, our concrete!",
-        "* Your engine's already purring: [WASD] drives, [SPACE] handbrake, [V] cycles 2H/4H/4L, [C] swaps cameras, [I] kills/cranks ignition (remember that one...), and [Shift+F] bails out.",
-        "* See that HQ Cargo Warehouse with the bouncing yellow arrow? Pull into the bay and hit [F] to grab your first milk run to Outpost East. Totally peaceful drive. Probably."
+        "* Morning, courier. Welcome to Kamenka-Central HQ — built on Zolotoy coin, Soviet rebar, and three mechas that don't clock out.",
+        "* Controls you'll actually need: [WASD] to drive, [SPACE] handbrake, [V] for 2H/4H/4L, [C] camera, [I] ignition, [F] to enter/exit/interact, and [Shift+F] to force-enter/exit when near other prompts.",
+        "* Hit the HQ Cargo Warehouse marked by the yellow arrow and press [F] to pick up the run to Outpost East. Keep it smooth."
       ]);
     }
     if (this.tutorialStep === 2 && !this._tutTipShown && this.vehicle && Math.hypot(this.vehicle.pos.x, this.vehicle.pos.z) > 120) {
       this._tutTipShown = true;
       this.showTutorialDialog([
-        "* Quick road rules: mud eats stock tires for breakfast (tap [V] for 4L + [2]/[3] diff locks), and Devil's Plank Bridge up ahead is held together by prayers and Soviet splinters.",
-        "* Don't worry though — Rust Basin's the safest valley on the Mainland. Just roll across the bridge nice and easy and... wait, is my radio picking up static?"
+        "* [V] cycles 2H / 4H / 4L: 2H is 2WD for normal roads & speed, 4H locks 4WD for loose dirt/light mud, and 4L adds low gearing for heavy torque & slow control in deep mud or steep climbs — lock diffs with [2]/[3] before getting stuck.",
+        "* Devil's Plank Bridge is straight ahead over the Krasnaya. Take it steady... wait. You hear that hum?"
       ]);
     }
     if (this.tutorialStep === 2 && !this._tutBridgeDone && !this._bridgeIntro && this.vehicle
@@ -216,7 +216,7 @@ Object.assign(KK.Game.prototype, {
     if (this._bridgeIntro) {
       this._updateBridgeIntro(dt);
     }
-    if (this.tutorialStep === 2 && !this._tutDmgTriggered && this.vehicle && this.vehicle.pos.x > 720) {
+    if (this.tutorialStep === 2 && this._tutBridgeDone && !this._bridgeIntro && !this._tutDmgTriggered && this.vehicle && this.vehicle.pos.x > 760) {
       this._triggerTutorialHoodStep();
     }
     if (this._tutArrow) {
@@ -333,10 +333,10 @@ Object.assign(KK.Game.prototype, {
       hornPlayed: false
     };
 
-    this._setBridgeIntroBanner("⚠ ACOUSTIC STALL! ENGINE DEAD — MASH [I] TO CRANK IGNITION!");
+    this._setBridgeIntroBanner("⚠ ACOUSTIC STALL! IGNITION DEAD — MASH [I] TO CRANK!");
     this.showTutorialDialog([
-      "* OH BLYAT—LOOK FRONT-LEFT ACROSS THE RIVER!!",
-      "* A TOWERING KLAXON STALKER ON THE FAR BANK! Its siren fried your ignition — MASH [I] TO CRANK THE STARTER!!"
+      "* HOLD UP — FRONT-LEFT ACROSS THE RIVER!",
+      "* Klaxon Stalker on the far bank! That siren killed your spark — MASH [I] AND TURN IT OVER!"
     ]);
   },
 
@@ -488,9 +488,9 @@ Object.assign(KK.Game.prototype, {
           k1.introState = { phase: "wave", playerX: px, playerZ: pz };
         }
         this.showTutorialDialog([
-          "* BOOOOOOM!! EAT SOVIET ROCKETS, YOU WALKING AIR-RAID SIREN! Haha, did you see that?!",
-          "* Meet KRASNO-01 'Chasovoy' — he's waving you through! Three of those 42-meter mechas guard the Rust Basin (check your map [M]).",
-          "* That thing killed your ignition! Press [I] right now to crank your engine back to life, then follow the yellow arrow to Outpost East!"
+          "* DIRECT HIT! Grad rockets tore that thing right off the ridge.",
+          "* That's KRASNO-01 'Chasovoy' covering your crossing. Two more heavy frames patrol the Rust Basin ([M] for map).",
+          "* Hit [I] to fire your engine back up and push on to Outpost East."
         ]);
       }
     } else if (bi.phase === "wave") {
@@ -563,9 +563,9 @@ Object.assign(KK.Game.prototype, {
       if (this.audio && this.audio.playImpact) this.audio.playImpact(0.45);
     }
     this.showTutorialDialog([
-      "* CRUNCH! You clipped a boulder and bent your front tie-rod by 5° — feel that steering pull!",
-      "* Pull over, press [F] to step out, walk to the front/engine bay, and press [F] to inspect & repair your bent tie-rod.",
-      "* (Hold [X] anytime to view your live 3D X-Ray skeleton and spot bent or worn parts!)"
+      "* *CLANG!* Caught a rock edge past the bridge — front tie-rod is tweaked ~5° off true. You'll feel the pull.",
+      "* Stop clear of traffic, press [F] to hop out, walk to the front/engine bay, and press [F] to check and straighten it.",
+      "* Tip: hold [X] anytime for 3D X-Ray if you want to spot bent or worn parts fast."
     ]);
   },
 

@@ -87,6 +87,8 @@ KK.VehicleBuilder.registerCar("delica", function(ctx) {
 
       matPaint.roughness = 0.16;
       matPaint.metalness = 0.24;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matJetBlack    = new THREE.MeshStandardMaterial({ color: 0x101318, roughness: 0.22, metalness: 0.36 });
       const matMatteBlk    = new THREE.MeshStandardMaterial({ color: 0x1b1f25, roughness: 0.88, metalness: 0.08 });
       const matClearChrome = new THREE.MeshStandardMaterial({

@@ -241,9 +241,9 @@ KK.UIManager = class UIManager {
         g.camOrbitYaw = 0; g.camOrbitPitch = 0;
         this.toast("Naval Camera [C]: " + ["Wide Helm Chase Cam", "Bridge / First-Person Helm", "Cargo Deck / Loading Cam", "Low Waterline Cinematic Cam"][g.boatCamMode]);
       } else {
-        g.camMode = ((g.camMode || 0) + 1) % 4;
+        g.camMode = (g.camMode === 3) ? 0 : 3;
         g.camOrbitYaw = 0; g.camOrbitPitch = 0;
-        this.toast("Camera [C]: " + ["Chase Cam", "Hood / Bumper Cam", "Wide Convoy Cam", "First-Person Cockpit Cam"][g.camMode]);
+        this.toast("Camera [C]: " + (g.camMode === 3 ? "First-Person Cockpit Cam" : "Chase Cam"));
       }
     };
 

@@ -96,6 +96,8 @@ KK.VehicleBuilder.registerCar("humvee", function(ctx) {
 
       matPaint.roughness = 0.78;
       matPaint.metalness = 0.14;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matArmorDk    = new THREE.MeshStandardMaterial({ color: 0x262922, roughness: 0.88, metalness: 0.28 });
       const matSteel      = new THREE.MeshStandardMaterial({ color: 0x22262a, roughness: 0.58, metalness: 0.64 });
       const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x16191d, roughness: 0.90, metalness: 0.10 });

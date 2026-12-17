@@ -42,6 +42,8 @@
 
       matPaint.roughness = 0.14;
       matPaint.metalness = 0.28;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
 
       const matJetBlack     = new THREE.MeshStandardMaterial({ color: 0x0e1117, roughness: 0.20, metalness: 0.38 });
       const matMatteBlk     = new THREE.MeshStandardMaterial({ color: 0x161a21, roughness: 0.86, metalness: 0.10 });

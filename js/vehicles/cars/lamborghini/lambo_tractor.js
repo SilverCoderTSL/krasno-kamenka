@@ -116,6 +116,8 @@ KK.VehicleBuilder.registerCar("lambo_tractor", function(ctx) {
 
       matPaint.roughness = 0.20;
       matPaint.metalness = 0.34;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matBlackCab   = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.36, metalness: 0.42 });
       const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x1a1e23, roughness: 0.88, metalness: 0.10 });
       const matSteel      = new THREE.MeshStandardMaterial({ color: 0x262b32, roughness: 0.52, metalness: 0.68 });

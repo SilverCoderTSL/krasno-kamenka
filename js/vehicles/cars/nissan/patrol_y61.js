@@ -101,6 +101,8 @@ KK.VehicleBuilder.registerCar("patrol_y61", function(ctx) {
 
       matPaint.roughness = 0.15;
       matPaint.metalness = 0.20;
+      matPaint.side = THREE.DoubleSide;
+      matPaint.needsUpdate = true;
       const matGunmetal   = new THREE.MeshStandardMaterial({ color: 0x6c737c, roughness: 0.30, metalness: 0.42 });
       const matBrightChrome = new THREE.MeshStandardMaterial({
         color: 0xeef4fa, emissive: 0x3a4350, emissiveIntensity: 0.34,
