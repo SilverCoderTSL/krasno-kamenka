@@ -225,8 +225,9 @@ KK.MANUFACTURERS = {
     logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="34" ry="17" fill="#0f3478" stroke="#dbeafe" stroke-width="2.6"/><ellipse cx="40" cy="25" rx="29" ry="13" fill="none" stroke="#93c5fd" stroke-width="1.2"/><text x="40" y="30" text-anchor="middle" fill="#ffffff" font-family="Georgia,serif" font-style="italic" font-size="14" font-weight="900">Valford</text></svg>`
   },
   bowline: {
-    id: "bowline", name: "Bowline Motors", country: "USA", tagline: "American Iron • Heartbeat of the Highway", color: "#eab308",
-    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="10,20 31,20 33,13 47,13 49,20 70,20 66,30 49,30 47,37 33,37 31,30 14,30" fill="#d4a017" stroke="#fef3c7" stroke-width="2.4"/></svg>`
+    id: "bowline", name: "Bowline Motors", country: "USA", tagline: "American Iron • Heartbeat of the Highway", color: "#d91822",
+    // Copyright-safe Bowline crimson hex-shield (matches the in-game 3D grille emblem — NOT a bowtie)
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="15,11 65,11 74,25 65,39 15,39 6,25" fill="#2a2f38" stroke="#e6ecf2" stroke-width="2.6"/><polygon points="18.5,14.1 61.5,14.1 69.2,25 61.5,35.9 18.5,35.9 10.8,25" fill="#d91822"/><rect x="36.5" y="14" width="7" height="22" rx="1" fill="#e6ecf2" transform="rotate(19.5 40 25)"/></svg>`
   }
 };
 
