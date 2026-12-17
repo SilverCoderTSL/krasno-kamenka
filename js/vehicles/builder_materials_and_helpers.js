@@ -914,15 +914,17 @@ Object.assign(KK.VehicleBuilder, {
   // Guarantees every X-ray mesh, engine bay part, smoke emitter & thermal pad
   // sits accurately inside the vehicle's actual hull envelope (zero protruding parts!).
   _getEngineLayout(vehicleId, spec, hoodPivot) {
-    const bodyLen   = spec.bodyLen   || 4.4;
-    const bodyWidth = spec.bodyWidth || 1.85;
-    const bodyH     = spec.bodyHeight || 1.65;
+    const resolvedSpec = spec || (window.KK && KK.VEHICLES && (KK.VEHICLES[vehicleId] || KK.VEHICLES.uaz452)) || {};
+    const bodyLen   = resolvedSpec.bodyLen   || 4.4;
+    const bodyWidth = resolvedSpec.bodyWidth || 1.85;
+    const bodyH     = resolvedSpec.bodyHeight || 1.65;
     const halfLen   = bodyLen * 0.5;
     const maxFrontZ = halfLen - 0.20;
     const minRearZ  = -halfLen + 0.25;
-    const frontWz   = (spec.wheels && spec.wheels.length > 0) ? spec.wheels[0].z : (halfLen * 0.62);
-    const rearWz    = (spec.wheels && spec.wheels.length > 0) ? spec.wheels[spec.wheels.length - 1].z : (-halfLen * 0.62);
-    const wheelY    = (spec.wheels && spec.wheels.length > 0 && typeof spec.wheels[0].y === "number") ? spec.wheels[0].y : 0.25;
+    const wheelsArr = Array.isArray(resolvedSpec.wheels) ? resolvedSpec.wheels : [];
+    const frontWz   = (wheelsArr.length > 0 && typeof wheelsArr[0].z === "number") ? wheelsArr[0].z : (halfLen * 0.62);
+    const rearWz    = (wheelsArr.length > 0 && typeof wheelsArr[wheelsArr.length - 1].z === "number") ? wheelsArr[wheelsArr.length - 1].z : (-halfLen * 0.62);
+    const wheelY    = (wheelsArr.length > 0 && typeof wheelsArr[0].y === "number") ? wheelsArr[0].y : 0.25;
 
     const isKomodo   = (vehicleId === "komodo_std" || vehicleId === "komodo_recon" || vehicleId === "komodo_turret");
     const isRear911  = (vehicleId === "porsche_dakar");
@@ -1627,8 +1629,9 @@ Object.assign(KK.VehicleBuilder, {
         if (tmpBox.min.y < bellyY) bellyY = tmpBox.min.y;
       }
     });
+    const safeSpec = spec || (window.KK && KK.VEHICLES && KK.VEHICLES.uaz452) || { bodyLen: 4.4, bodyWidth: 1.85, wheels: [] };
     if (!isFinite(bellyY)) {
-      const L = engLayout || this._getEngineLayout(spec);
+      const L = engLayout || this._getEngineLayout(safeSpec.id || "uaz452", safeSpec);
       bellyY = Math.max(0.24, (L && L.axleY ? L.axleY : 0.32) + 0.08);
     }
     chassis.userData._bellyY = bellyY;
@@ -1636,7 +1639,8 @@ Object.assign(KK.VehicleBuilder, {
     // Collect unique axle Z positions sorted rear -> front
     const axleZs = [];
     const seenZ = new Set();
-    for (const w of spec.wheels) {
+    const safeWheels = Array.isArray(safeSpec.wheels) ? safeSpec.wheels : [];
+    for (const w of safeWheels) {
       const kz = Math.round(w.z * 100);
       if (!seenZ.has(kz)) { seenZ.add(kz); axleZs.push(w.z); }
     }

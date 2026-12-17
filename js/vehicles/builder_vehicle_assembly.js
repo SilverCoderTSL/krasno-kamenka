@@ -193,6 +193,12 @@ Object.assign(KK.VehicleBuilder, {
       } = _ctx);
     } else {
       console.warn("[KK.VehicleBuilder] No registered builder for:", vehicleId);
+      const fbBox = new THREE.Mesh(
+        new THREE.BoxGeometry(spec.bodyWidth || 1.85, (spec.bodyHeight || 1.65) * 0.65, spec.bodyLen || 4.4),
+        matPaint
+      );
+      fbBox.position.set(0, 0.72, 0);
+      chassis.add(fbBox);
     }
 
     // Dynamically build undercarriage rails, driveshaft & differentials flush against the body belly
