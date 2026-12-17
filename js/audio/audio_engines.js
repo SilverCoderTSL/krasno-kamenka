@@ -393,6 +393,70 @@ Object.assign(KK.AudioEngine.prototype, {
         scWhine: isV84 ? 0.95 : 0.0, gainBoost: 1.26, highRpmRoar: 0.22
       };
     }
+    // 22B. ValFord & Bowline Bespoke Voices (Punchier American V8s: Corsair SS, Stallion GT, Silvano 1500, V-150)
+    if (id === "bowline_62v8") {
+      const isCoupe = (vid === "corsair_ss");
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: isCoupe ? 1.504 : 1.016, overtoneMult: isCoupe ? 2.504 : 1.50,
+        subLvl: isCoupe ? 1.02 : 1.06, bodyLvl: isCoupe ? 0.82 : 0.68, growlLvl: isCoupe ? 0.70 : 0.54, overtoneLvl: isCoupe ? 0.44 : 0.30,
+        formantBase: isCoupe ? 265 : 180, formantSpan: isCoupe ? 760 : 410, formantQ: isCoupe ? 2.5 : 2.2, formantDb: isCoupe ? 13.4 : 11.4,
+        formant2Base: isCoupe ? 1120 : 760, formant2Span: isCoupe ? 1080 : 560, formant2Q: 2.2, formant2Db: isCoupe ? 8.8 : 5.6,
+        filterBase: isCoupe ? 235 : 175, filterMax: isCoupe ? 3950 : 2050, filterQ: isCoupe ? 1.95 : 1.65,
+        wobbleWave: "sine", wobbleHz: isCoupe ? 10.2 : 8.8, wobbleAmt: isCoupe ? 0.42 : 0.35,
+        gritAmt: isCoupe ? 22.0 : 18.5, gritHighBoost: isCoupe ? 17.5 : 9.5, gritHz: isCoupe ? 88 : 74,
+        clatterLvl: isCoupe ? 0.016 : 0.028, clatterHz: 1850, gearWhine: isCoupe ? 0.024 : 0.018, gearPitch: isCoupe ? 1.20 : 0.96, fanLvl: isCoupe ? 0.018 : 0.068,
+        warmth: isCoupe ? 16 : 14, airLvl: isCoupe ? 0.15 : 0.10, popChance: isCoupe ? 0.96 : 0.32, popDeep: true, echoSend: isCoupe ? 0.95 : 0.64,
+        gainBoost: isCoupe ? 1.52 : 1.34, highRpmRoar: isCoupe ? 0.82 : 0.28
+      };
+    }
+    if (id === "valford_50v8") {
+      const isCoupe = (vid === "stallion_gt");
+      return {
+        subWave: "sine", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: isCoupe ? 1.502 : 1.015, overtoneMult: isCoupe ? 2.998 : 1.50,
+        subLvl: isCoupe ? 0.92 : 0.96, bodyLvl: isCoupe ? 0.80 : 0.66, growlLvl: isCoupe ? 0.68 : 0.52, overtoneLvl: isCoupe ? 0.48 : 0.28,
+        formantBase: isCoupe ? 320 : 195, formantSpan: isCoupe ? 880 : 440, formantQ: isCoupe ? 2.5 : 2.1, formantDb: isCoupe ? 13.0 : 11.0,
+        formant2Base: isCoupe ? 1340 : 820, formant2Span: isCoupe ? 1240 : 580, formant2Q: 2.3, formant2Db: isCoupe ? 9.4 : 5.2,
+        filterBase: isCoupe ? 265 : 185, filterMax: isCoupe ? 4500 : 2180, filterQ: isCoupe ? 1.9 : 1.6,
+        wobbleWave: "sine", wobbleHz: isCoupe ? 8.2 : 8.2, wobbleAmt: isCoupe ? 0.30 : 0.30,
+        gritAmt: isCoupe ? 17.5 : 16.0, gritHighBoost: isCoupe ? 19.5 : 10.0, gritHz: isCoupe ? 98 : 78,
+        clatterLvl: 0.014, clatterHz: 2050, gearWhine: isCoupe ? 0.022 : 0.016, gearPitch: isCoupe ? 1.24 : 0.98, fanLvl: isCoupe ? 0.0 : 0.058,
+        warmth: isCoupe ? 15 : 13, airLvl: isCoupe ? 0.14 : 0.095, popChance: isCoupe ? 0.95 : 0.28, popDeep: true, echoSend: isCoupe ? 0.94 : 0.60,
+        gainBoost: isCoupe ? 1.48 : 1.30, highRpmRoar: isCoupe ? 0.90 : 0.26
+      };
+    }
+    if (id === "valford_35tt") {
+      return {
+        subWave: "sine", bodyWave: "triangle", growlWave: "sawtooth", overtoneWave: "sawtooth",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 1.50, overtoneMult: 2.50,
+        subLvl: 0.62, bodyLvl: 0.56, growlLvl: 0.44, overtoneLvl: 0.28,
+        formantBase: 360, formantSpan: 640, formantQ: 2.2, formantDb: 9.6,
+        formant2Base: 1220, formant2Span: 860, formant2Q: 2.1, formant2Db: 5.8,
+        filterBase: 250, filterMax: 3150, filterQ: 1.7,
+        wobbleWave: "sine", wobbleHz: 5.5, wobbleAmt: 0.12,
+        gritAmt: 11.0, gritHighBoost: 11.0, gritHz: 98,
+        clatterLvl: 0.010, clatterHz: 1950, gearWhine: 0.016, gearPitch: 1.15, fanLvl: 0.018,
+        warmth: 10, airLvl: 0.105, popChance: 0.65, popDeep: false, echoSend: 0.62,
+        gainBoost: 1.14, highRpmRoar: 0.34
+      };
+    }
+    if (id === "bowline_20t") {
+      return {
+        subWave: "triangle", bodyWave: "sawtooth", growlWave: "sawtooth", overtoneWave: "triangle",
+        subMult: 0.50, bodyMult: 1.00, growlMult: 2.00, overtoneMult: 3.00,
+        subLvl: 0.44, bodyLvl: 0.56, growlLvl: 0.42, overtoneLvl: 0.26,
+        formantBase: 460, formantSpan: 720, formantQ: 2.0, formantDb: 8.6,
+        formant2Base: 1340, formant2Span: 820, formant2Q: 1.9, formant2Db: 4.8,
+        filterBase: 285, filterMax: 2950, filterQ: 1.6,
+        wobbleWave: "sine", wobbleHz: 0, wobbleAmt: 0,
+        gritAmt: 10.5, gritHighBoost: 10.5, gritHz: 102,
+        clatterLvl: 0.014, clatterHz: 2100, gearWhine: 0.015, gearPitch: 1.14, fanLvl: 0.012,
+        warmth: 9, airLvl: 0.095, popChance: 0.55, popDeep: false, echoSend: 0.45,
+        gainBoost: 1.08, highRpmRoar: 0.24
+      };
+    }
+
     // 23. Agricultural Tractor & Remaining Utility Diesels (`deutz_71`, `pindad_215_td`, etc.)
     if (isDiesel) {
       const isTractor = (id === "deutz_71");
@@ -494,15 +558,15 @@ Object.assign(KK.AudioEngine.prototype, {
     this._engWaves.diesel_knock  = build([1.00, 0.58, 0.30, 0.28, 0.42, 0.46, 0.36, 0.26, 0.16, 0.09], 0.24);
   },
 
-  _resolveEngineWaveKey(engSpec, ch) {
+  _resolveEngineWaveKey(engSpec, ch = null) {
     const id = (engSpec && engSpec.id) || "";
     if (id === "toro_v10") return "v10_exotic";
     if (id === "dagger_v10_84") return "v10_viper";
-    if (id === "nissan_vr38") return "v6_tt_gtr";
+    if (id === "nissan_vr38" || id === "valford_35tt") return "v6_tt_gtr";
     if (id === "toro_v12" || id === "toyota_2jz" || id === "nissan_tb48" || id === "hokura_c30a" || id === "d12a_v12" || id === "v84ms_v12" || id === "cat_c13_711") return "i6_v12_howl";
     if (id === "porsche_f6_tt") return "flat6_gt3";
-    if (id === "subaru_ej257" || (engSpec && engSpec.isBoxer)) return "boxer_uel";
-    if (id === "rover_ajv8" || id === "toyota_1vd" || id === "toyota_g40e" || (engSpec && engSpec.isHybridV8) || id === "detroit_65v8" || id === "kamaz_740" || id === "kamaz_7403") return "v8_crossplane";
+    if (id === "subaru_ej257" || (engSpec && engSpec.isBoxer) || (ch && ch.wobbleAmt >= 0.44)) return "boxer_uel";
+    if (id === "rover_ajv8" || id === "toyota_1vd" || id === "toyota_g40e" || id === "valford_50v8" || id === "bowline_62v8" || (engSpec && engSpec.isHybridV8) || id === "detroit_65v8" || id === "kamaz_740" || id === "kamaz_7403") return "v8_crossplane";
     if (engSpec && engSpec.fuelType === "diesel") return "diesel_knock";
     return "i4_sport";
   },
@@ -1300,7 +1364,7 @@ Object.assign(KK.AudioEngine.prototype, {
     if (id === "toro_v12" || id === "toro_v10" || id === "dagger_v10_84" || id === "porsche_f6_tt" || id === "hokura_c30a" || id === "nissan_vr38" || id === "toyota_g40e") {
       return "exotic";
     }
-    if (id === "rover_ajv8" || id === "subaru_ej257" || id === "toyota_2jz" || id === "nissan_tb48" || id === "mitsu_4g63t") {
+    if (id === "rover_ajv8" || id === "valford_50v8" || id === "bowline_62v8" || id === "valford_35tt" || id === "subaru_ej257" || id === "toyota_2jz" || id === "nissan_tb48" || id === "mitsu_4g63t") {
       return "muscle";
     }
     if (id === "mdv16_diesel" || id === "d12a_v12" || id === "v84ms_v12" || id === "cat_c13_711" || id === "kamaz_740" || id === "kamaz_7403" || id === "detroit_65v8" || id === "toyota_15b" || id === "deutz_71") {

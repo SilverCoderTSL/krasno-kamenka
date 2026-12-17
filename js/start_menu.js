@@ -76,7 +76,11 @@ KK.StartMenu = class StartMenu {
     this._vehicleMassFactor = 1.0;
     this._revLevel = 0;
     this._targetRevLevel = 0;
+    this._selectRevPulse = 0;
     this._camPunch = 0;
+    this._telemetryCache = new Map();
+    this._tmpOutDir = (typeof THREE !== "undefined") ? new THREE.Vector3(0, 0, -1) : null;
+    this._tmpUpAxis = (typeof THREE !== "undefined") ? new THREE.Vector3(0, 1, 0) : null;
 
     // Reactive 3D driver state
     this._driverEmote = null;
@@ -435,6 +439,8 @@ KK.StartMenu = class StartMenu {
   }
 
   _bindMenuEvents() {
+    if (this._menuEventsBound) return;
+    this._menuEventsBound = true;
     window.addEventListener("resize", () => this._resizeCanvas());
     if (this.overlay) {
       this.overlay.addEventListener("pointerdown", () => this._unlockMenuAudio(), { passive: true });
@@ -1281,11 +1287,18 @@ KK.StartMenu = class StartMenu {
   // =========================================================================
   _computeVehicleTelemetry(vid, vstOverride = null) {
     const v = KK.VEHICLES && KK.VEHICLES[vid];
+    const g = this.game;
+    const vst = vstOverride || (g && g.ownedVehicles && g.ownedVehicles[vid]) || (KK.createDefaultVehicleState ? KK.createDefaultVehicleState(vid) : null);
+    let cacheKey = null;
+    if (!vstOverride && this._telemetryCache) {
+      cacheKey = `${vid}|${(vst && vst.engineId) || ""}|${(vst && vst.tireCompound) || ""}|${JSON.stringify((vst && vst.tuning) || {})}|${JSON.stringify((vst && vst.upgrades) || {})}`;
+      const hit = this._telemetryCache.get(cacheKey);
+      if (hit) return hit;
+    }
     if (!v) {
       return { maxSpeedKmh: 120, speedPct: 30, accelS: 12.0, accelPct: 30, turnRadiusM: 6.5, handlingPct: 45, hp: 100, powerPct: 25, tq: 180, torquePct: 25, mass: 2000, armorTier: 1, armorPct: 25, eng: null };
     }
-    const g = this.game;
-    const vst = vstOverride || (g && g.ownedVehicles && g.ownedVehicles[vid]) || KK.createDefaultVehicleState(vid);
+
     const eng = (KK.ENGINES && KK.ENGINES[(vst && vst.engineId) || v.stockEngineId]) || (KK.ENGINES && KK.ENGINES.umz_24);
     const tun = (vst && vst.tuning) || {};
     const upg = (vst && vst.upgrades) || {};
@@ -1407,7 +1420,7 @@ KK.StartMenu = class StartMenu {
     const torquePct = Math.max(12, Math.min(100, Math.round((Math.log10(Math.max(100, peakTq)) - 2.0) / 1.72 * 100)));
     const armorPct = Math.max(15, Math.min(100, Math.round(Math.min(58, (mass / 12000) * 58) + (armorTier - 1) * 22 + (v.isTracked ? 12 : 0))));
 
-    return {
+    const result = {
       maxSpeedKmh,
       speedPct,
       accelS,
@@ -1423,6 +1436,11 @@ KK.StartMenu = class StartMenu {
       armorPct,
       eng
     };
+    if (cacheKey && this._telemetryCache) {
+      if (this._telemetryCache.size > 128) this._telemetryCache.clear();
+      this._telemetryCache.set(cacheKey, result);
+    }
+    return result;
   }
 
   _updateStageRigCard() {
@@ -2843,7 +2861,9 @@ KK.StartMenu = class StartMenu {
           p.mesh.visible = true;
           p.life = 1.0;
           p.maxLife = 0.75 + Math.random() * 0.45;
-          const outDir = new THREE.Vector3(0, 0, -1).applyAxisAngle(new THREE.Vector3(0, 1, 0), this._turntableAngle);
+          const outDir = this._tmpOutDir || new THREE.Vector3(0, 0, -1);
+          const upAxis = this._tmpUpAxis || new THREE.Vector3(0, 1, 0);
+          outDir.set(0, 0, -1).applyAxisAngle(upAxis, this._turntableAngle);
           const spd = 0.65 + this._revLevel * 2.4;
           p.vx = outDir.x * spd + (Math.random() - 0.5) * 0.25;
           p.vy = 0.45 + Math.random() * 0.35 + this._revLevel * 0.65;

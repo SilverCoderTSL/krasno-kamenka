@@ -877,7 +877,7 @@ KK.VehiclePhysics = class VehiclePhysics {
       // v16.3 True Altitude-Aware Submersion: Compare water surface Y against actual chassis altitude!
       const actualSub = (tInfo.waterDepth > 0.05 && tInfo.waterSurfaceY > -5000) ? Math.max(0, tInfo.waterSurfaceY - (this.pos.y - spec.wheelRadius)) : 0;
       if (actualSub > maxWater) { maxWater = actualSub; topWaterY = Math.max(topWaterY, tInfo.waterSurfaceY); }
-      if (tInfo.surface === "mud" || tInfo.surface === "gravel" || tInfo.surface === "shale") onDirtySurface = true;
+      if (tInfo.surface === "dirt" || tInfo.surface === "mud" || tInfo.surface === "gravel" || tInfo.surface === "shale") onDirtySurface = true;
 
       if ((tInfo.mudDepth > 0.15 || tInfo.waterDepth > 0.25) && this.speedKmh > 6) {
         hlth.mudClog = Math.min(100, hlth.mudClog + (1.4 / Math.max(0.7, KK.getPartPerf(vs, "radiator"))) * dt);
@@ -1007,22 +1007,29 @@ KK.VehiclePhysics = class VehiclePhysics {
 
     // Dynamic Body & Tire Dirt Accumulation + Dusty Air Filter Wear + River Rinse!
     if (this.speedKmh > 4) {
+      const spdFactor = Math.min(2.2, this.speedKmh / 36);
       if (maxWater > 0.28) {
-        vs.dirtLevel = Math.max(0.08, vs.dirtLevel - 0.085 * dt);
-        vs.snowLevel = Math.max(0, (vs.snowLevel || 0) - 0.14 * dt);
+        vs.dirtLevel = Math.max(0.08, vs.dirtLevel - 0.11 * dt);
+        vs.snowLevel = Math.max(0, (vs.snowLevel || 0) - 0.16 * dt);
       } else if (weatherName === "snow" || dominantSurface === "snow" || dominantSurface === "ice") {
-        const snowRate = (dominantSurface === "snow" ? 0.042 : 0.024) * Math.min(2.2, this.speedKmh / 32);
+        const snowRate = (dominantSurface === "snow" ? 0.052 : 0.032) * Math.min(2.2, this.speedKmh / 32);
         vs.snowLevel = Math.min(1.0, (vs.snowLevel || 0) + snowRate * dt);
-        vs.dirtLevel = Math.max(0, (vs.dirtLevel || 0) - 0.014 * dt);
+        vs.dirtLevel = Math.max(0, (vs.dirtLevel || 0) - (0.065 + 0.045 * spdFactor) * dt);
       } else if (onDirtySurface || weatherName === "rain" || weatherName === "storm") {
-        const dirtRate = (dominantSurface === "mud" ? 0.055 : 0.016) * (weatherName === "rain" || weatherName === "storm" ? 1.8 : 1.0) * (this.speedKmh / 40);
+        const surfBase = dominantSurface === "mud" ? 0.065 : (dominantSurface === "dirt" ? 0.036 : 0.024);
+        const dirtRate = surfBase * (weatherName === "rain" || weatherName === "storm" ? 1.8 : 1.0) * (this.speedKmh / 40);
         vs.dirtLevel = Math.min(1.0, vs.dirtLevel + dirtRate * dt);
-        vs.snowLevel = Math.max(0, (vs.snowLevel || 0) - 0.022 * dt);
+        vs.snowLevel = Math.max(0, (vs.snowLevel || 0) - (0.075 + 0.05 * spdFactor) * dt);
         if (dominantSurface === "gravel" || dominantSurface === "shale") {
           this._wearPart("airFilter", 0.028 * (this.speedKmh / 50) * dt);
         }
-      } else if ((vs.snowLevel || 0) > 0) {
-        vs.snowLevel = Math.max(0, vs.snowLevel - 0.004 * dt);
+      } else {
+        if ((vs.snowLevel || 0) > 0) {
+          vs.snowLevel = Math.max(0, vs.snowLevel - 0.025 * dt);
+        }
+        if ((vs.dirtLevel || 0) > 0.08) {
+          vs.dirtLevel = Math.max(0.08, vs.dirtLevel - 0.012 * dt);
+        }
       }
     }
 

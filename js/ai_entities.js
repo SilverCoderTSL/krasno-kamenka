@@ -375,8 +375,14 @@ KK.EntityManager = class EntityManager {
   }
 
   _spawnDeer(index, cx, cz) {
-    const mesh = this._buildDeerMesh(index % 2 === 0); this.scene.add(mesh);
-    this.deers.push({ id: index, gx: cx, gy: 10, gz: cz, yaw: Math.random() * 6.28, state: "graze", timer: 2 + Math.random() * 5, phase: Math.random() * 10, stunTimer: 0, mesh });
+    const idx = (index !== undefined) ? index : this.deers.length;
+    const x = (typeof cx === "number" && Number.isFinite(cx)) ? cx : ((Math.random() - 0.5) * 240);
+    const z = (typeof cz === "number" && Number.isFinite(cz)) ? cz : ((Math.random() - 0.5) * 240);
+    const y = (this.world && this.world.getTerrainInfo) ? this.world.getTerrainInfo(x, z, false).height : 10;
+    const mesh = this._buildDeerMesh(idx % 2 === 0);
+    mesh.visible = false;
+    this.scene.add(mesh);
+    this.deers.push({ id: idx, gx: x, gy: y, gz: z, hp: 60, deadTimer: 0, yaw: Math.random() * 6.28, state: "graze", timer: 2 + Math.random() * 5, phase: Math.random() * 10, stunTimer: 0, mesh });
   }
   _spawnGoat(index, cx, cz) {
     const mesh = this._buildGoatMesh(); this.scene.add(mesh);
@@ -634,16 +640,34 @@ KK.EntityManager = class EntityManager {
     this._updateNpcTraffic(dt, vehicle, px, pz, isDuskOrNight);
 
     // 1. TAIGA-ONLY DEER
-    const inTaiga = playerBiomes.taiga > 0.28;
+    const inTaiga = (playerBiomes.taiga || 0) > 0.16;
     for (const d of this.deers) {
+      if (d._tierDisabled) { if (d.mesh) d.mesh.visible = false; continue; }
       if (d.deadTimer > 0) { d.deadTimer -= dt; if (d.deadTimer <= 0) { d.hp = 60; if (d.mesh) d.mesh.rotation.z = 0; } continue; }
       if (!inTaiga) { d.mesh.visible = false; continue; }
-      const distToPlayer = Math.hypot(d.gx - px, d.gz - pz);
-      if (distToPlayer > 340 || this.world.getBiomeWeights(d.gx, d.gz).taiga < 0.26) {
-        const ang = Math.random() * Math.PI * 2, rad = 95 + Math.random() * 195;
-        const nx = px + Math.cos(ang) * rad, nz = pz + Math.sin(ang) * rad;
-        if (this.world.getBiomeWeights(nx, nz).taiga > 0.30 && (!this.world.isDryInland || this.world.isDryInland(nx, nz, 6.0, 5.0))) { d.gx = nx; d.gz = nz; d.state = "wander"; d.stunTimer = 0; d.mesh.rotation.z = 0; }
-        else { d.mesh.visible = false; continue; }
+      const hasCoords = Number.isFinite(d.gx) && Number.isFinite(d.gz);
+      const distToPlayer = hasCoords ? Math.hypot(d.gx - px, d.gz - pz) : Infinity;
+      const curTaiga = hasCoords ? (this.world.getBiomeWeights(d.gx, d.gz).taiga || 0) : 0;
+      if (!hasCoords || distToPlayer > 340 || curTaiga < 0.15) {
+        let placed = false;
+        for (let attempt = 0; attempt < 10; attempt++) {
+          const ang = Math.random() * Math.PI * 2, rad = 45 + Math.random() * 210;
+          const nx = px + Math.cos(ang) * rad, nz = pz + Math.sin(ang) * rad;
+          if ((this.world.getBiomeWeights(nx, nz).taiga || 0) > 0.18 && (!this.world.isDryInland || this.world.isDryInland(nx, nz, 5.0, 4.0))) {
+            d.gx = nx;
+            d.gz = nz;
+            d.gy = this.world.getTerrainInfo(nx, nz, false).height;
+            d.state = "wander";
+            d.stunTimer = 0;
+            d.mesh.rotation.z = 0;
+            d.mesh.visible = true;
+            placed = true;
+            break;
+          }
+        }
+        if (!placed) { d.mesh.visible = false; continue; }
+      } else {
+        d.mesh.visible = true;
       }
       if (d.stunTimer > 0) { d.stunTimer -= dt; d.mesh.rotation.z = Math.PI * 0.48; if (d.stunTimer <= 0) d.mesh.rotation.z = 0; }
       else {

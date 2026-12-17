@@ -503,24 +503,36 @@ KK.World = class World {
         // Dramatic jagged alpine glacier peaks + frozen coastal ice shelf!
         landH += Math.pow(ridge, 1.65) * (isl.peakH || 210) * mask + 14 * mask;
       } else if (isl.isFortress) {
-        // v21.2 BASTION-140 ROGUE AI FORTRESS ISLAND:
-        // Steep armored basalt cliffs + tiered defensive rim + flat central citadel plateau & southern landing cove!
+        // Smoothed BASTION-140 fortress island: blended rim, gradual southern beach ramp, no hard cutoffs
+        const smooth01 = (edge0, edge1, val) => {
+          const t = Math.max(0, Math.min(1, (val - edge0) / Math.max(1e-6, edge1 - edge0)));
+          return t * t * (3 - 2 * t);
+        };
+
         const fdx = gx - isl.cx, fdz = gz - isl.cz;
         const rDist = Math.hypot(fdx, fdz);
         const rNorm = rDist / Math.max(1, isl.rx);
         const targetPlateau = (KK.AI_FORTRESS && KK.AI_FORTRESS.plateauY !== undefined) ? KK.AI_FORTRESS.plateauY : 22.0;
-        // Gentle southern amphibious beach ramp (fdz > 0, |fdx| < 260) so ships/boats can land vehicles & troops!
-        const inRamp = (fdz > 350 && Math.abs(fdx) < 280);
-        if (rNorm < 0.78) {
-          const innerFlat = Math.max(0, Math.min(1, (0.78 - rNorm) / 0.20));
-          const rimRidge = (rNorm > 0.44 && rNorm < 0.74) ? Math.sin(((rNorm - 0.44) / 0.30) * Math.PI) * 14.0 : 0;
-          landH = targetPlateau + rimRidge * (inRamp ? 0.08 : 1.0) + (ridge - 0.5) * 3.5 * (1.0 - innerFlat);
-          if (inRamp && fdz > 850) {
-            const rampT = Math.max(0, Math.min(1, (fdz - 850) / 920));
-            landH = landH * (1 - rampT) + (KK.SEA_LEVEL + 1.2) * rampT;
-          }
-        } else {
-          landH = targetPlateau * Math.max(0.15, mask) + Math.pow(ridge, 1.5) * 18 * mask;
+
+        // Smoothly weight the southern landing cove in X and +Z instead of a boolean cutoff
+        const rampZ = smooth01(350, 750, fdz);
+        const rampX = 1.0 - smooth01(210, 360, Math.abs(fdx));
+        const rampW = rampZ * rampX;
+
+        const innerFlat = 1.0 - smooth01(0.58, 0.78, rNorm);
+        const rimEnv = smooth01(0.42, 0.58, rNorm) * (1.0 - smooth01(0.62, 0.78, rNorm));
+        const rimRidge = rimEnv * 14.0 * (1.0 - rampW * 0.92);
+
+        const hCitadel = targetPlateau + rimRidge + (ridge - 0.5) * 3.5 * (1.0 - innerFlat);
+        const hOuter = targetPlateau * Math.max(0.15, mask) + Math.pow(ridge, 1.5) * 18 * mask;
+        const outerBlend = smooth01(0.68, 0.88, rNorm);
+
+        landH = hCitadel * (1.0 - outerBlend) + hOuter * outerBlend;
+
+        if (rampW > 0.001 && fdz > 750) {
+          const rampT = smooth01(750, 1770, fdz) * rampW;
+          const beachTarget = (KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0) + 1.2;
+          landH = landH * (1.0 - rampT) + beachTarget * rampT;
         }
       } else if (isl.biome === "radioactive") {
         if (isl.id === 5) {
@@ -1166,7 +1178,7 @@ KK.World = class World {
         const maxR = Math.hypot(hw, hd) + 68;
         const pdx = gx - pf.x, pdz = gz - pf.z;
         if (Math.abs(pdx) > maxR || Math.abs(pdz) > maxR) continue;
-        const c = Math.cos(-(pf.yaw || 0)), s = Math.sin(-(pf.yaw || 0));
+        const c = Math.cos(pf.yaw || 0), s = Math.sin(pf.yaw || 0);
         const lx = pdx * c - pdz * s;
         const lz = pdx * s + pdz * c;
         const ex = Math.max(0, Math.abs(lx) - hw);

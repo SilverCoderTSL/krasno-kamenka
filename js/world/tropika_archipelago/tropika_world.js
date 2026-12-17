@@ -181,8 +181,9 @@ Object.assign(KK.World.prototype, {
     const matRawBore     = new THREE.MeshStandardMaterial({ color: 0x2e3033, roughness: 0.96, side: THREE.DoubleSide });
 
     // Build the 4 Selective Blasted Volcanic Rock Cuts (cragged basalt cliffs, partial retaining walls & scree)
-    for (let ci = 0; ci < this.tropikaRockCuts.length; ci++) {
-      const rc = this.tropikaRockCuts[ci];
+    const rockCuts = Array.isArray(this.tropikaRockCuts) ? this.tropikaRockCuts : [];
+    for (let ci = 0; ci < rockCuts.length; ci++) {
+      const rc = rockCuts[ci];
       const floorY = this.getBaseHeight(rc.x, rc.z) + 0.15;
       rc._floorY = floorY;
 
@@ -602,38 +603,78 @@ Object.assign(KK.World.prototype, {
     if (!KK.TROPIKA_PADDYFIELDS || !KK.TROPIKA_PADDYFIELDS.length) return;
 
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-    const matBundRidge   = new THREE.MeshStandardMaterial({ color: 0x56422a, roughness: 0.96 });
-    const matBundGrass   = new THREE.MeshStandardMaterial({ color: 0x3f7a24, roughness: 0.92 });
-    const matPaddyWater  = new THREE.MeshStandardMaterial({ color: 0x2b8572, roughness: 0.14, metalness: 0.28, transparent: true, opacity: 0.78 });
-    const matRiceSprout  = new THREE.MeshStandardMaterial({ color: 0x6fd138, roughness: 0.84 });
-    const matRiceLush    = new THREE.MeshStandardMaterial({ color: 0x3ea629, roughness: 0.86 });
-    const matRiceRipe    = new THREE.MeshStandardMaterial({ color: 0xc9be3a, roughness: 0.88 });
-    const matBamboo      = new THREE.MeshStandardMaterial({ color: 0x9b7c42, roughness: 0.88 });
-    const matBambooDk    = new THREE.MeshStandardMaterial({ color: 0x6b5229, roughness: 0.92 });
-    const matThatch      = new THREE.MeshStandardMaterial({ color: 0x7a5930, roughness: 0.96 });
+    const matRiserWall   = new THREE.MeshStandardMaterial({ color: 0x4b3822, roughness: 0.96 });
+    const matBundMud     = new THREE.MeshStandardMaterial({ color: 0x5c452b, roughness: 0.94 });
+    const matBundGrass   = new THREE.MeshStandardMaterial({ color: 0x3f7f24, roughness: 0.90 });
+    const matFootpath    = new THREE.MeshStandardMaterial({ color: 0x8f7148, roughness: 0.92 });
+    const matPaddyWater  = new THREE.MeshStandardMaterial({
+      color: 0x2c8a76,
+      emissive: 0x07241e,
+      roughness: 0.14,
+      metalness: 0.22,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false
+    });
+    const matRiceSprout  = new THREE.MeshStandardMaterial({ color: 0x76d93c, roughness: 0.82 });
+    const matRiceLush    = new THREE.MeshStandardMaterial({ color: 0x3ea828, roughness: 0.85 });
+    const matRiceRipe    = new THREE.MeshStandardMaterial({ color: 0xd1c238, roughness: 0.87 });
+    const matBamboo      = new THREE.MeshStandardMaterial({ color: 0x9e7e42, roughness: 0.86 });
+    const matBambooDk    = new THREE.MeshStandardMaterial({ color: 0x664d24, roughness: 0.90 });
+    const matThatch      = new THREE.MeshStandardMaterial({ color: 0x825f34, roughness: 0.95 });
+    const matSheaf       = new THREE.MeshStandardMaterial({ color: 0xc9b449, roughness: 0.90 });
 
-    // Compact natural rice clump geometry (low-poly multi-stalk tuft — not giant cones!)
-    const stalkGeo = new THREE.ConeGeometry(0.42, 0.92, 5);
-    stalkGeo.translate(0, 0.46, 0);
+    // Multi-blade rice cluster (central shoot + angled side blades so it looks like a rice clump, not a lone cone)
+    const bladeGeo = new THREE.BoxGeometry(0.11, 0.78, 0.08);
+    bladeGeo.translate(0, 0.39, 0);
+    const sheafGeo = new THREE.CylinderGeometry(0.26, 0.36, 0.82, 7);
+    sheafGeo.translate(0, 0.41, 0);
     const _dm = new THREE.Object3D();
+    const _bladeOffsets = [
+      [0.0, 0.0, 0.0, 0.0],
+      [-0.14, 0.04, 0.24, 0.18],
+      [0.14, -0.04, -0.22, -0.18],
+      [0.05, 0.14, -0.18, 0.22]
+    ];
 
-    // Register helper to query exact stepped paddyfield terrain height
+    const evalTerraceY = (pf, lz) => {
+      const sd = pf._stepData;
+      const hd = (pf.depth || 135) * 0.5;
+      const tFloat = (lz + hd) / sd.tierD;
+      const tIdx = Math.max(0, Math.min(sd.tiers - 1, Math.floor(tFloat)));
+      const frac = Math.max(0, Math.min(1, tFloat - tIdx));
+      let y = sd.tierHeights[tIdx];
+      if (frac > 0.84 && tIdx < sd.tiers - 1) {
+        const rf = (frac - 0.84) / 0.16;
+        const rs = rf * rf * (3 - 2 * rf);
+        y = y * (1 - rs) + sd.tierHeights[tIdx + 1] * rs;
+      }
+      return y;
+    };
+
+    const sampleGroundY = (pf, lx, lz) => {
+      const yaw = pf.yaw || 0;
+      const cY = Math.cos(yaw), sY = Math.sin(yaw);
+      const wx = pf.x + lx * cY + lz * sY;
+      const wz = pf.z - lx * sY + lz * cY;
+      if (this.getBaseHeight) return this.getBaseHeight(wx, wz);
+      return evalTerraceY(pf, lz);
+    };
+
+    // Register helper to query exact stepped paddyfield terrain height (synced with world_core.js #14)
     this.getTropikaPaddyHeight = (wx, wz) => {
       for (let i = 0; i < KK.TROPIKA_PADDYFIELDS.length; i++) {
         const pf = KK.TROPIKA_PADDYFIELDS[i];
-        if (!pf._stepData) continue;
+        if (!pf._stepData || pf._baseH === undefined) continue;
         const yaw = pf.yaw || 0;
         const dx = wx - pf.x, dz = wz - pf.z;
-        const c = Math.cos(-yaw), s = Math.sin(-yaw);
+        const c = Math.cos(yaw), s = Math.sin(yaw);
         const lx = dx * c - dz * s;
         const lz = dx * s + dz * c;
-        const halfW = (pf.width || 165) * 0.5 + 2.0;
-        const halfL = (pf.depth || 135) * 0.5 + 2.0;
-        if (Math.abs(lx) <= halfW && Math.abs(lz) <= halfL) {
-          const tiers = pf._stepData.tiers;
-          const tierD = pf._stepData.tierD;
-          const tIdx = Math.max(0, Math.min(tiers - 1, Math.floor((lz + (pf.depth || 135) * 0.5) / tierD)));
-          return pf._stepData.tierHeights[tIdx];
+        const halfW = (pf.width || 165) * 0.5;
+        const halfD = (pf.depth || 135) * 0.5;
+        if (Math.abs(lx) <= halfW + 2.0 && Math.abs(lz) <= halfD + 2.0) {
+          return evalTerraceY(pf, lz);
         }
       }
       return null;
@@ -645,10 +686,6 @@ Object.assign(KK.World.prototype, {
       if (pf._baseH < seaL + 3.0) continue;
 
       const yaw = pf.yaw || 0;
-      const cY = Math.cos(yaw), sY = Math.sin(yaw);
-      const toWorld = (lx, lz) => [pf.x + lx * cY + lz * sY, pf.z - lx * sY + lz * cY];
-
-      // Properly yaw-aligned group matching world_core.js terrace orientation 1:1!
       const grp = new THREE.Group();
       grp.name = `TropikaPaddy_${pf.id}`;
       grp.position.set(pf.x, 0, pf.z);
@@ -661,150 +698,214 @@ Object.assign(KK.World.prototype, {
       const sd = pf._stepData;
       const tiers = sd.tiers;
       const tierD = sd.tierD;
+      const shelfW = width - 8.0;
+      const shelfD = tierD * 0.78;
 
       const sproutMatrices = [];
       const lushMatrices = [];
       const ripeMatrices = [];
+      const sheafMatrices = [];
 
-      // 1. Build each terraced paddy tier angled along the step slope so it seats cleanly with the terrain
+      // Segmented footpath along Z so it hugs real terrain height instead of bridging over slopes
+      const walkSegLen = 8.0;
+      const walkSegs = Math.max(4, Math.ceil(depth / walkSegLen));
+      for (let ws = 0; ws < walkSegs; ws++) {
+        const wzLocal = -halfD + (ws + 0.5) * (depth / walkSegs);
+        const gy = sampleGroundY(pf, 0, wzLocal);
+        const segMesh = new THREE.Mesh(
+          new THREE.BoxGeometry(1.55, 0.75, depth / walkSegs + 0.45),
+          matFootpath
+        );
+        segMesh.position.set(0, gy - 0.28, wzLocal);
+        grp.add(segMesh);
+      }
+
       for (let t = 0; t < tiers; t++) {
         const ty = sd.tierHeights[t];
         const nextY = (t + 1 < tiers) ? sd.tierHeights[t + 1] : ty;
-        const stepPitch = Math.atan2(nextY - ty, tierD) * 0.55;
         const zMin = -halfD + t * tierD;
-        const shelfD = tierD * 0.84;
-        const shelfW = width - 4.0;
         const tierCenterZ = zMin + shelfD * 0.5;
+        const centerGroundY = sampleGroundY(pf, 0, tierCenterZ);
 
-        const tierGroup = new THREE.Group();
-        tierGroup.position.set(0, ty + 0.08, tierCenterZ);
-        tierGroup.rotation.x = -stepPitch;
-
-        const waterMesh = new THREE.Mesh(new THREE.PlaneGeometry(shelfW - 1.6, shelfD - 1.6), matPaddyWater);
+        // 1. Flooded water sheet anchored near the local shelf/ground height
+        const waterY = Math.max(centerGroundY, ty) + 0.05;
+        const waterMesh = new THREE.Mesh(
+          new THREE.PlaneGeometry(shelfW - 2.4, shelfD - 2.4),
+          matPaddyWater
+        );
         waterMesh.rotation.x = -Math.PI * 0.5;
-        waterMesh.position.set(0, 0.02, 0);
-        tierGroup.add(waterMesh);
+        waterMesh.position.set(0, waterY, tierCenterZ);
+        grp.add(waterMesh);
 
-        // Front & back earthen mud bund retaining ridges + mossy grass cap
-        const bundFront = new THREE.Mesh(new THREE.BoxGeometry(shelfW + 1.2, 0.52, 1.35), matBundRidge);
-        bundFront.position.set(0, ty + 0.14, zMin + 0.55);
-        grp.add(bundFront);
-        const bundCap = new THREE.Mesh(new THREE.BoxGeometry(shelfW + 0.8, 0.14, 0.95), matBundGrass);
-        bundCap.position.set(0, ty + 0.42, zMin + 0.55);
-        grp.add(bundCap);
+        // 2. Segmented riser & front lip bunds anchored into real terrain height at each segment
+        const segStepsX = 12;
+        const segW = shelfW / segStepsX;
+        for (let sx = 0; sx < segStepsX; sx++) {
+          const lx = -shelfW * 0.5 + (sx + 0.5) * segW;
+          if (Math.abs(lx) < 1.15) continue; // Keep central path clear
 
-        // Side perimeter bunds + internal field divider bunds (authentic Indonesian petak sawah compartments!)
-        const nDivs = 3;
+          const fz = zMin + 0.65;
+          const fGy = sampleGroundY(pf, lx, fz);
+          const fBund = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.25, 1.15, 1.25), matBundMud);
+          fBund.position.set(lx, fGy - 0.36, fz);
+          grp.add(fBund);
+
+          const fCap = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.15, 0.12, 0.90), matBundGrass);
+          fCap.position.set(lx, fGy + 0.24, fz);
+          grp.add(fCap);
+
+          if (t < tiers - 1) {
+            const rz = zMin + tierD * 0.90;
+            const rGy = sampleGroundY(pf, lx, rz);
+            const riseH = Math.max(0.85, (nextY - ty) + 1.15);
+            const riser = new THREE.Mesh(new THREE.BoxGeometry(segW + 0.3, riseH, tierD * 0.22), matRiserWall);
+            riser.position.set(lx, rGy + riseH * 0.5 - 0.65, rz);
+            riser.rotation.x = -0.14;
+            grp.add(riser);
+          }
+        }
+
+        // 3. Compartment divider bunds anchored to local ground along Z
+        const nDivs = 4;
+        const divSegsZ = 4;
         for (let di = 0; di <= nDivs; di++) {
           const dx = -shelfW * 0.5 + (di / nDivs) * shelfW;
-          const divBund = new THREE.Mesh(new THREE.BoxGeometry(1.05, 0.48, shelfD + 0.4), matBundRidge);
-          divBund.position.set(dx, ty + 0.12, zMin + shelfD * 0.5);
-          grp.add(divBund);
+          if (Math.abs(dx) < 1.35) continue;
+          for (let dzIdx = 0; dzIdx < divSegsZ; dzIdx++) {
+            const lSubD = shelfD / divSegsZ;
+            const lz = zMin + (dzIdx + 0.5) * lSubD;
+            const dGy = sampleGroundY(pf, dx, lz);
+            const divBund = new THREE.Mesh(new THREE.BoxGeometry(1.05, 1.05, lSubD + 0.3), matBundMud);
+            divBund.position.set(dx, dGy - 0.34, lz);
+            grp.add(divBund);
+          }
         }
 
-        // Bamboo irrigation cascade chute pouring from upper tier to lower tier!
+        // 4. Bamboo irrigation flume anchored on posts into the ground
         if (t > 0) {
-          const chuteX = ((t + pfi) % 2 === 0 ? -1 : 1) * (shelfW * 0.24);
-          const chute = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.2, 6), matBamboo);
-          chute.rotation.x = Math.PI * 0.5 + 0.30;
-          chute.position.set(chuteX, ty + 0.15, zMin - 0.8);
-          grp.add(chute);
+          const sideSign = ((t + pfi) % 2 === 0) ? -1 : 1;
+          const chuteX = sideSign * (shelfW * 0.22);
+          const chuteZ = zMin + 0.35;
+          const chuteGy = sampleGroundY(pf, chuteX, chuteZ);
+          const chuteGroup = new THREE.Group();
+          chuteGroup.position.set(chuteX, chuteGy + 0.32, chuteZ);
+          chuteGroup.rotation.x = 0.26;
+
+          const trough = new THREE.Mesh(
+            new THREE.CylinderGeometry(0.15, 0.15, 3.4, 7, 1, false, 0, Math.PI),
+            matBamboo
+          );
+          trough.rotation.z = Math.PI * 0.5;
+          trough.rotation.y = Math.PI * 0.5;
+          chuteGroup.add(trough);
+
+          for (const sz of [-1.0, 1.0]) {
+            const post = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.08, 1.1, 5), matBambooDk);
+            post.position.set(0, -0.52, sz);
+            chuteGroup.add(post);
+          }
+          grp.add(chuteGroup);
         }
 
-        // Plant neat, realistic rows of multi-shade rice tufts across each flooded compartment
-        const stage = (t + pfi) % 3; // 0: bright emerald sprout, 1: lush paddy jade, 2: golden-ripe harvest
-        const rowStepX = 4.2;
-        const rowStepZ = 3.8;
-        for (let rx = -shelfW * 0.47; rx <= shelfW * 0.47; rx += rowStepX) {
-          // Leave clean gap over internal divider bunds
-          let onBund = false;
-          for (let di = 1; di < nDivs; di++) {
-            const bx = -shelfW * 0.5 + (di / nDivs) * shelfW;
-            if (Math.abs(rx - bx) < 1.35) { onBund = true; break; }
+        // 5. Multi-blade rice clusters seated into the local ground height
+        const stage = (t + pfi) % 3;
+        const stepX = 4.2;
+        const stepZ = 3.8;
+        let rowIdx = 0;
+        for (let rz = zMin + 2.4; rz <= zMin + shelfD - 2.0; rz += stepZ) {
+          const staggerX = (rowIdx % 2 === 0) ? 0 : stepX * 0.45;
+          rowIdx++;
+          for (let rx = -shelfW * 0.47 + staggerX; rx <= shelfW * 0.47; rx += stepX) {
+            if (Math.abs(rx) < 1.65) continue;
+            let nearBund = false;
+            for (let di = 1; di < nDivs; di++) {
+              const bx = -shelfW * 0.5 + (di / nDivs) * shelfW;
+              if (Math.abs(rx - bx) < 1.35) { nearBund = true; break; }
+            }
+            if (nearBund) continue;
+
+            const hSeed = Math.abs(Math.sin(rx * 12.9898 + rz * 78.233 + pfi * 37.1 + t * 11.7) * 43758.5453) % 1;
+            if (hSeed < 0.12) continue;
+            const jx = rx + (hSeed - 0.5) * 0.85;
+            const jz = rz + (((hSeed * 7.3) % 1) - 0.5) * 0.75;
+            const gY = sampleGroundY(pf, jx, jz);
+            const scXZ = 0.85 + hSeed * 0.45;
+            const scY = (stage === 0 ? 0.62 : (stage === 1 ? 0.94 : 1.08)) + hSeed * 0.22;
+            const targetList = stage === 0 ? sproutMatrices : (stage === 1 ? lushMatrices : ripeMatrices);
+
+            for (const [ox, oz, rxTilt, rzTilt] of _bladeOffsets) {
+              _dm.position.set(jx + ox, gY - 0.08, jz + oz);
+              _dm.rotation.set(rxTilt + (hSeed - 0.5) * 0.12, hSeed * Math.PI * 2, rzTilt);
+              _dm.scale.set(scXZ, scY, scXZ);
+              _dm.updateMatrix();
+              targetList.push(_dm.matrix.clone());
+            }
           }
-          if (onBund) continue;
-          for (let rz = zMin + 2.2; rz <= zMin + shelfD - 2.2; rz += rowStepZ) {
-            const hSeed = Math.abs(Math.sin(rx * 12.9898 + rz * 78.233 + pfi * 37.1) * 43758.5453) % 1;
-            const jx = rx + (hSeed - 0.5) * 1.1;
-            const jz = rz + (((hSeed * 7.3) % 1) - 0.5) * 0.9;
-            const scXZ = 0.88 + hSeed * 0.48;
-            const scY  = (stage === 0 ? 0.62 : (stage === 1 ? 0.95 : 1.08)) + hSeed * 0.26;
-            _dm.position.set(jx, ty + 0.04, jz);
-            _dm.rotation.set((hSeed - 0.5) * 0.12, hSeed * Math.PI * 2, ((hSeed * 3.1) % 1 - 0.5) * 0.12);
-            _dm.scale.set(scXZ, scY, scXZ);
-            _dm.updateMatrix();
-            if (stage === 0) sproutMatrices.push(_dm.matrix.clone());
-            else if (stage === 1) lushMatrices.push(_dm.matrix.clone());
-            else ripeMatrices.push(_dm.matrix.clone());
+        }
+
+        // 6. Harvested rice sheaves grounded onto the local terrace
+        if (t % 2 === 1) {
+          for (const sx of [-shelfW * 0.34, shelfW * 0.34]) {
+            for (let k = 0; k < 2; k++) {
+              const shX = sx + k * 0.65;
+              const shZ = zMin + 1.45;
+              const shGy = sampleGroundY(pf, shX, shZ);
+              _dm.position.set(shX, shGy - 0.08, shZ);
+              _dm.rotation.set(0.08 * (k === 0 ? 1 : -1), k * 0.9, 0.06);
+              _dm.scale.set(1.0, 0.95 + k * 0.1, 1.0);
+              _dm.updateMatrix();
+              sheafMatrices.push(_dm.matrix.clone());
+            }
           }
         }
       }
 
-      // Back top retaining bund
-      const topY = sd.tierHeights[tiers - 1];
-      const topBund = new THREE.Mesh(new THREE.BoxGeometry(width - 2.8, 0.55, 1.4), matBundRidge);
-      topBund.position.set(0, topY + 0.16, halfD - 0.5);
-      grp.add(topBund);
+      // 7. Bamboo field shelter grounded onto its corner terrain height
+      const hutX = halfW * 0.72;
+      const hutZ = halfD - 6.0;
+      const hutGy = sampleGroundY(pf, hutX, hutZ);
+      const hutGrp = new THREE.Group();
+      hutGrp.position.set(hutX, hutGy - 0.15, hutZ);
 
-      if (sproutMatrices.length > 0) {
-        const imS = new THREE.InstancedMesh(stalkGeo, matRiceSprout, sproutMatrices.length);
-        for (let i = 0; i < sproutMatrices.length; i++) imS.setMatrixAt(i, sproutMatrices[i]);
-        imS.instanceMatrix.needsUpdate = true;
-        imS.frustumCulled = false;
-        grp.add(imS);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.18, 3.0), matBamboo);
+      deck.position.y = 0.95;
+      hutGrp.add(deck);
+      for (const [px, pz] of [[-1.45, -1.25], [1.45, -1.25], [-1.45, 1.25], [1.45, 1.25]]) {
+        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.10, 2.85, 6), matBambooDk);
+        post.position.set(px, 1.15, pz);
+        hutGrp.add(post);
       }
-      if (lushMatrices.length > 0) {
-        const imL = new THREE.InstancedMesh(stalkGeo, matRiceLush, lushMatrices.length);
-        for (let i = 0; i < lushMatrices.length; i++) imL.setMatrixAt(i, lushMatrices[i]);
-        imL.instanceMatrix.needsUpdate = true;
-        imL.frustumCulled = false;
-        grp.add(imL);
-      }
-      if (ripeMatrices.length > 0) {
-        const imR = new THREE.InstancedMesh(stalkGeo, matRiceRipe, ripeMatrices.length);
-        for (let i = 0; i < ripeMatrices.length; i++) imR.setMatrixAt(i, ripeMatrices[i]);
-        imR.instanceMatrix.needsUpdate = true;
-        imR.frustumCulled = false;
-        grp.add(imR);
+      const roof = new THREE.Mesh(new THREE.ConeGeometry(2.85, 1.25, 4), matThatch);
+      roof.position.y = 3.05;
+      roof.rotation.y = Math.PI * 0.25;
+      hutGrp.add(roof);
+      grp.add(hutGrp);
+
+      // 8. Segmented top perimeter bund grounded into terrain
+      const topZ = halfD - 0.6;
+      const topSegs = 12;
+      const topSegW = (width - 3.6) / topSegs;
+      for (let ts = 0; ts < topSegs; ts++) {
+        const tlx = -(width - 3.6) * 0.5 + (ts + 0.5) * topSegW;
+        const tGy = sampleGroundY(pf, tlx, topZ);
+        const topBund = new THREE.Mesh(new THREE.BoxGeometry(topSegW + 0.25, 1.15, 1.35), matBundMud);
+        topBund.position.set(tlx, tGy - 0.36, topZ);
+        grp.add(topBund);
       }
 
-      // 2. Grounded Bamboo Saung (Farmer Watch-Hut) placed on the middle terrace apron — 100% world-grounded, NEVER floating!
-      const hutTier = Math.floor(tiers * 0.5);
-      const hutLx = halfW + 5.5;
-      const hutLz = -halfD + (hutTier + 0.5) * tierD;
-      const [hWx, hWz] = toWorld(hutLx, hutLz);
-      const hGroundY = Math.max(seaL + 3.0, this.getBaseHeight(hWx, hWz));
-      // Sample all 4 corners so stilts always extend deep below the lowest corner!
-      let minCornerY = hGroundY;
-      for (const [ox, oz] of [[-2.4, -2.4], [2.4, -2.4], [-2.4, 2.4], [2.4, 2.4]]) {
-        const [cWx, cWz] = toWorld(hutLx + ox, hutLz + oz);
-        const cy = this.getBaseHeight(cWx, cWz);
-        if (cy < minCornerY) minCornerY = cy;
-      }
-      const floorY = hGroundY + 1.05;
-      const stiltBottomY = minCornerY - 1.6;
-      const stiltH = Math.max(3.6, (floorY + 2.8) - stiltBottomY);
-      for (const [px, pz] of [[-2.2, -2.2], [2.2, -2.2], [-2.2, 2.2], [2.2, 2.2]]) {
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.19, stiltH, 6), matBambooDk);
-        post.position.set(hutLx + px, stiltBottomY + stiltH * 0.5, hutLz + pz);
-        grp.add(post);
-      }
-      const hutFloor = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.28, 5.2), matBamboo);
-      hutFloor.position.set(hutLx, floorY, hutLz);
-      grp.add(hutFloor);
-      // Low woven bamboo railing on 3 sides
-      for (const [rx, rz, rw, rd] of [[0, -2.45, 5.0, 0.14], [2.45, 0, 0.14, 5.0], [0, 2.45, 5.0, 0.14]]) {
-        const rail = new THREE.Mesh(new THREE.BoxGeometry(rw, 0.85, rd), matBamboo);
-        rail.position.set(hutLx + rx, floorY + 0.55, hutLz + rz);
-        grp.add(rail);
-      }
-      const hutRoof = new THREE.Mesh(new THREE.ConeGeometry(4.5, 2.6, 4), matThatch);
-      hutRoof.rotation.y = Math.PI * 0.25;
-      hutRoof.position.set(hutLx, floorY + 3.65, hutLz);
-      grp.add(hutRoof);
+      const addInst = (mats, geo, mat) => {
+        if (!mats.length) return;
+        const im = new THREE.InstancedMesh(geo, mat, mats.length);
+        for (let i = 0; i < mats.length; i++) im.setMatrixAt(i, mats[i]);
+        im.instanceMatrix.needsUpdate = true;
+        im.frustumCulled = false;
+        grp.add(im);
+      };
 
-      // Solid collider for the watch-hut
-      this._addOrientedBoxCollider(hWx, hWz, stiltBottomY, floorY + 4.5, 5.4, 5.4, yaw, `${pf.name} Watch-Hut`);
+      addInst(sproutMatrices, bladeGeo, matRiceSprout);
+      addInst(lushMatrices, bladeGeo, matRiceLush);
+      addInst(ripeMatrices, bladeGeo, matRiceRipe);
+      addInst(sheafMatrices, sheafGeo, matSheaf);
 
       this.rootGroup.add(grp);
     }

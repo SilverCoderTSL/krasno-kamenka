@@ -798,6 +798,10 @@ KK.LanNetwork = class LanNetwork {
           this._tryHostBroker(brokerIdx, suffix, false);
         }, delayMs);
       } else {
+        this.mode = "offline";
+        this.isHost = false;
+        this.hostPeers.clear();
+        if (this.cb.onRoster) this.cb.onRoster([], false);
         if (this.cb.onStatus) this.cb.onStatus("RELAY DROPPED — CLICK HOST TO RE-OPEN", false);
       }
     };
@@ -988,7 +992,9 @@ KK.LanNetwork = class LanNetwork {
         console.log(`[ONLINE] Relay connected (${br.name})! Waiting for SUBACK on ${topicFromHost}...`);
 
         let helloStarted = false;
+        let fallbackTimer = null;
         const startHelloLoop = () => {
+          if (fallbackTimer) { clearTimeout(fallbackTimer); fallbackTimer = null; }
           if (helloStarted || handshakeOk) return;
           helloStarted = true;
           const sendHello = () => {
@@ -1002,7 +1008,7 @@ KK.LanNetwork = class LanNetwork {
         };
         mqtt._startHelloLoop = startHelloLoop;
         // Fallback start if broker doesn't send SUBACK promptly
-        setTimeout(startHelloLoop, 700);
+        fallbackTimer = setTimeout(startHelloLoop, 700);
 
         this._joinTimeout = setTimeout(() => {
           if (!handshakeOk) {

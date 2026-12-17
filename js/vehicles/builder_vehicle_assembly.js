@@ -2324,8 +2324,11 @@ Object.assign(KK.VehicleBuilder, {
         if (dirt !== this._lastDirt || snow !== this._lastSnow) {
           this._lastDirt = dirt;
           this._lastSnow = snow;
-          const snowMix = (dirt + snow > 0.001) ? (snow / (dirt + snow)) : 0;
-          matPaint.color.copy(this.baseColor).lerp(mudBrownColor, dirt * 0.46).lerp(snowWhiteColor, snow * 0.65);
+          const totalCoat = dirt + snow;
+          const snowMix = totalCoat > 0.001 ? Math.pow(snow / totalCoat, 1.35) : 0;
+          const effDirt = dirt * (1.0 - snowMix * 0.72);
+          const effSnow = snow * (1.0 - (1.0 - snowMix) * 0.72);
+          matPaint.color.copy(this.baseColor).lerp(mudBrownColor, effDirt * 0.52).lerp(snowWhiteColor, effSnow * 0.62);
           const baseGlossR = (typeof this._paintBaseRoughness === "number") ? this._paintBaseRoughness : 0.22;
           matPaint.roughness = Math.min(0.96, baseGlossR + dirt * 0.68 + snow * 0.52);
           if ("clearcoat" in matPaint && this._paintBaseClearcoat > 0) {

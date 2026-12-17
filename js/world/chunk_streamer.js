@@ -597,7 +597,7 @@ Object.assign(KK.World.prototype, {
           const hw = (pf.width || 165) * 0.5, hd = (pf.depth || 135) * 0.5;
           const dx = gx - pf.x, dz = gz - pf.z;
           if (Math.abs(dx) > hw + 38 || Math.abs(dz) > hd + 38) continue;
-          const c = Math.cos(-(pf.yaw || 0)), s = Math.sin(-(pf.yaw || 0));
+          const c = Math.cos(pf.yaw || 0), s = Math.sin(pf.yaw || 0);
           const lx = dx * c - dz * s;
           const lz = dx * s + dz * c;
           const ex = Math.max(0, Math.abs(lx) - hw);
@@ -1410,7 +1410,7 @@ Object.assign(KK.World.prototype, {
           const pf = KK.TROPIKA_PADDYFIELDS[pi];
           const hw = (pf.width || 165) * 0.5 + 16, hd = (pf.depth || 135) * 0.5 + 16;
           if (Math.abs(gx - pf.x) < hw + 18 && Math.abs(gz - pf.z) < hd + 18) {
-            const c = Math.cos(-(pf.yaw || 0)), s = Math.sin(-(pf.yaw || 0));
+            const c = Math.cos(pf.yaw || 0), s = Math.sin(pf.yaw || 0);
             const lx = (gx - pf.x) * c - (gz - pf.z) * s;
             const lz = (gx - pf.x) * s + (gz - pf.z) * c;
             if (Math.abs(lx) < hw && Math.abs(lz) < hd) { blocked = true; break; }
@@ -1696,7 +1696,7 @@ Object.assign(KK.World.prototype, {
           const pf = KK.TROPIKA_PADDYFIELDS[pi];
           const hw = (pf.width || 165) * 0.5 + 14, hd = (pf.depth || 135) * 0.5 + 14;
           if (Math.abs(gx - pf.x) < hw + 18 && Math.abs(gz - pf.z) < hd + 18) {
-            const c = Math.cos(-(pf.yaw || 0)), s = Math.sin(-(pf.yaw || 0));
+            const c = Math.cos(pf.yaw || 0), s = Math.sin(pf.yaw || 0);
             const lx = (gx - pf.x) * c - (gz - pf.z) * s;
             const lz = (gx - pf.x) * s + (gz - pf.z) * c;
             if (Math.abs(lx) < hw && Math.abs(lz) < hd) { blocked = true; break; }
