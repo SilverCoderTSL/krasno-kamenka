@@ -147,7 +147,8 @@ KK.WeatherSystem = class WeatherSystem {
           col = mix(col, uSunCol, clamp(warmGlow * 0.68, 0.0, 0.78));
 
           // Soft Mie scattering sun halo + crisp solar disk glow
-          float halo = pow(sunDot, 12.0) * 0.28 + pow(sunDot, 140.0) * 0.55;
+          float disk = smoothstep(0.9990, 0.9997, sunDot) * 1.45 + pow(sunDot, 220.0) * 0.65;
+          float halo = pow(sunDot, 10.0) * 0.26 + disk;
           col += uSunCol * halo * uSunVis;
 
           // Sheet lightning atmospheric glow
@@ -716,10 +717,18 @@ KK.WeatherSystem = class WeatherSystem {
     // ── Sky Dome, Sun/Moon Orbs & Stars ──────────────────────────────────────
     const skyBlocked = !inEye && (s.cloudCover * belowCloudFactor > 0.85 || s.fogDensity * belowCloudFactor > 0.009 || effHurr > 0.35);
     this._smoothSunDir.set(sunX, sunY, sunZ).normalize();
-    this.sunOrb.position.set(focusLocalPos.x + sunX * 410, focusLocalPos.y + sunY * 410, focusLocalPos.z + sunZ * 410);
-    this.sunOrb.visible = sunY > -0.10 && !skyBlocked && this.opticMode === 0;
-    this.moonOrb.position.set(focusLocalPos.x - sunX * 395, focusLocalPos.y - sunY * 395, focusLocalPos.z - sunZ * 395);
-    this.moonOrb.visible = sunY < 0.08 && !skyBlocked && this.opticMode === 0;
+    this.sunOrb.position.set(
+      focusLocalPos.x + this._smoothSunDir.x * 410,
+      focusLocalPos.y + this._smoothSunDir.y * 410,
+      focusLocalPos.z + this._smoothSunDir.z * 410
+    );
+    this.sunOrb.visible = false;
+    this.moonOrb.position.set(
+      focusLocalPos.x - this._smoothSunDir.x * 395,
+      focusLocalPos.y - this._smoothSunDir.y * 395,
+      focusLocalPos.z - this._smoothSunDir.z * 395
+    );
+    this.moonOrb.visible = this._smoothSunDir.y < 0.08 && !skyBlocked && this.opticMode === 0;
 
     this.stars.position.copy(focusLocalPos);
     const starMask = inEye ? 0.78 : Math.max(0, 1.0 - s.cloudCover * belowCloudFactor * 1.15);
