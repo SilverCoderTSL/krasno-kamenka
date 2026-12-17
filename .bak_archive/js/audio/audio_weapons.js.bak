@@ -91,7 +91,7 @@ Object.assign(KK.AudioEngine.prototype, {
       bp.frequency.exponentialRampToValueAtTime(is30 ? 220 : (isLightCoax ? 440 : 310), now + barkDur);
       bp.Q.value = is30 ? 0.78 : 0.68;
       const sh = this.ctx.createWaveShaper();
-      if (this._weaponGritCurve) sh.curve = this._weaponGritCurve;
+      if (gritCurve) sh.curve = gritCurve;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(vol * (is30 ? 0.92 : 0.80), now + 0.003);
       g.gain.exponentialRampToValueAtTime(0.001, now + barkDur);
@@ -147,7 +147,8 @@ Object.assign(KK.AudioEngine.prototype, {
     const cal = Math.max(90, Math.min(160, caliberMm || 125));
     const cScale = Math.pow(cal / 125.0, 0.72);
     const jit = 0.96 + Math.random() * 0.08;
-    const peak = Math.min(1.18, 0.96 * cScale) * dOut.atten;
+    const peak = Math.min(1.24, 1.04 * cScale) * dOut.atten;
+    const gritCurve = this._weaponGritCurve || (this._makeWarmSaturation ? this._makeWarmSaturation(11) : null);
 
     // PHASE 1 (0–28ms): Crisp supersonic muzzle-edge snap (restrained so it NEVER sounds like a thin rifle crack!)
     const snapSrc = this._spawnWeaponNoise(now, 0.045, true, jit);
@@ -186,7 +187,7 @@ Object.assign(KK.AudioEngine.prototype, {
       // Makeup gain compensates lowpass RMS loss before warm asymmetric saturation
       const drive = this.ctx.createGain(); drive.gain.value = 4.6;
       const sh = this.ctx.createWaveShaper();
-      if (this._weaponGritCurve) sh.curve = this._weaponGritCurve;
+      if (gritCurve) sh.curve = gritCurve;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.01, now + 0.003);
       g.gain.linearRampToValueAtTime(peak * 1.18, now + 0.014);
@@ -206,7 +207,7 @@ Object.assign(KK.AudioEngine.prototype, {
       bp.Q.value = 0.72;
       const drive = this.ctx.createGain(); drive.gain.value = 2.6;
       const sh = this.ctx.createWaveShaper();
-      if (this._weaponGritCurve) sh.curve = this._weaponGritCurve;
+      if (gritCurve) sh.curve = gritCurve;
       const g = this.ctx.createGain();
       g.gain.setValueAtTime(0.01, now + 0.004);
       g.gain.linearRampToValueAtTime(peak * 0.92, now + 0.012);
@@ -746,80 +747,109 @@ Object.assign(KK.AudioEngine.prototype, {
     this._playSteelPartials(dry, t + 4.50, [[1320, 0.45, 0.028], [2640, 0.32, 0.018]], 0.26);
   },
 
-  // v22.5 HEAVY 40mm BOFORS/RHEINMETALL AUTOKANONE (Hollow Booming "THOOM-CLANG!" + Iron Breech Slam + Casing Ring!)
+  // v22.6 HEAVY 40mm BOFORS/RHEINMETALL AUTOKANONE (Snappy Muzzle Transient + Hollow "THOOM-CLANG!" + Breech Slam!)
   play40mmAutoKanone(distMeters = 0) {
     if (!this.started || !this.ctx || !this.master || this.muted || !this.noiseBuf) return;
     const dOut = this._weaponDistanceOut(distMeters, 1050, 68);
     if (!dOut) return;
 
     const now = this.ctx.currentTime;
-    const jit = 0.95 + Math.random() * 0.10;
-    const vol = 0.94 * dOut.atten * (0.94 + Math.random() * 0.12);
+    const jit = 0.94 + Math.random() * 0.12;
+    const vol = 1.12 * dOut.atten * (0.94 + Math.random() * 0.12);
+    const gritCurve = this._weaponGritCurve || (this._makeWarmSaturation ? this._makeWarmSaturation(12) : null);
 
-    // 1. Crisp 40mm muzzle-brake edge (restrained so the hollow 40mm cannon boom dominates!)
-    const cr = this._spawnWeaponNoise(now, 0.042, true, jit);
+    // 0. Instant 0-75ms low-mid shock thump + aggressive brassy muzzle transient
+    const atkOsc = this.ctx.createOscillator(); atkOsc.type = "sawtooth";
+    atkOsc.frequency.setValueAtTime(155 * jit, now);
+    atkOsc.frequency.exponentialRampToValueAtTime(36, now + 0.075);
+    const atkLp = this.ctx.createBiquadFilter(); atkLp.type = "lowpass"; atkLp.frequency.value = 460; atkLp.Q.value = 1.5;
+    const atkG = this.ctx.createGain();
+    atkG.gain.setValueAtTime(0.001, now);
+    atkG.gain.linearRampToValueAtTime(vol * 0.98, now + 0.002);
+    atkG.gain.exponentialRampToValueAtTime(0.001, now + 0.085);
+    atkOsc.connect(atkLp); atkLp.connect(atkG); atkG.connect(dOut.node);
+    atkOsc.start(now); atkOsc.stop(now + 0.095);
+
+    // 1. Sharp supersonic 40mm muzzle crack + heavy baffle pop
+    const cr = this._spawnWeaponNoise(now, 0.052, true, jit);
     if (cr) {
       const hp = this.ctx.createBiquadFilter(); hp.type = "highpass";
-      hp.frequency.value = 1850 * jit;
+      hp.frequency.value = 1650 * jit;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(vol * 0.56, now);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.034);
+      g.gain.setValueAtTime(0.001, now);
+      g.gain.linearRampToValueAtTime(vol * 0.85, now + 0.0015);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.042);
       cr.connect(hp); hp.connect(g); g.connect(dOut.node);
     }
 
-    // 2. Deep hollow 40mm barrel-tube bellow (makeup-boosted low-mid punch + saturated propellant roar)
-    const bk = this._spawnWeaponNoise(now + 0.003, 0.34, false, jit);
+    const pop = this._spawnWeaponNoise(now, 0.095, true, 0.94 + Math.random() * 0.10);
+    if (pop) {
+      const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass";
+      bp.frequency.setValueAtTime(960 * jit, now);
+      bp.frequency.exponentialRampToValueAtTime(240, now + 0.085);
+      bp.Q.value = 0.95;
+      const pDrive = this.ctx.createGain(); pDrive.gain.value = 2.4;
+      const pSh = this.ctx.createWaveShaper();
+      if (gritCurve) pSh.curve = gritCurve;
+      const pg = this.ctx.createGain();
+      pg.gain.setValueAtTime(0.001, now);
+      pg.gain.linearRampToValueAtTime(vol * 0.92, now + 0.0025);
+      pg.gain.exponentialRampToValueAtTime(0.001, now + 0.092);
+      pop.connect(bp); bp.connect(pDrive); pDrive.connect(pSh); pSh.connect(pg); pg.connect(dOut.node);
+    }
+
+    // 2. Deep hollow 40mm barrel-tube bellow (saturated propellant roar)
+    const bk = this._spawnWeaponNoise(now + 0.002, 0.36, false, jit);
     if (bk) {
       const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass";
-      bp.frequency.setValueAtTime(760 * jit, now + 0.003);
-      bp.frequency.exponentialRampToValueAtTime(145, now + 0.30);
-      bp.Q.value = 0.85;
-      const drive = this.ctx.createGain(); drive.gain.value = 2.8;
+      bp.frequency.setValueAtTime(740 * jit, now + 0.002);
+      bp.frequency.exponentialRampToValueAtTime(135, now + 0.32);
+      bp.Q.value = 0.82;
+      const drive = this.ctx.createGain(); drive.gain.value = 3.4;
       const sh = this.ctx.createWaveShaper();
-      if (this._weaponGritCurve) sh.curve = this._weaponGritCurve;
+      if (gritCurve) sh.curve = gritCurve;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(vol * 1.05, now + 0.003);
-      g.gain.setValueAtTime(vol * 0.82, now + 0.065);
-      g.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
+      g.gain.setValueAtTime(vol * 1.08, now + 0.002);
+      g.gain.setValueAtTime(vol * 0.86, now + 0.075);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.34);
       bk.connect(bp); bp.connect(drive); drive.connect(sh); sh.connect(g); g.connect(dOut.node);
     }
 
     // 3. Heavy chest-punching 40mm "THOOM!" low-end
     const sub = this.ctx.createOscillator(); sub.type = "sawtooth";
-    sub.frequency.setValueAtTime(118 * jit, now + 0.005);
-    sub.frequency.exponentialRampToValueAtTime(34, now + 0.28);
-    const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 280; lp.Q.value = 1.4;
+    sub.frequency.setValueAtTime(116 * jit, now + 0.003);
+    sub.frequency.exponentialRampToValueAtTime(30, now + 0.30);
+    const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 270; lp.Q.value = 1.5;
     const sg = this.ctx.createGain();
-    sg.gain.setValueAtTime(0.001, now + 0.004);
-    sg.gain.linearRampToValueAtTime(vol * 1.04, now + 0.014);
-    sg.gain.setValueAtTime(vol * 0.80, now + 0.065);
-    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.30);
+    sg.gain.setValueAtTime(0.001, now + 0.002);
+    sg.gain.linearRampToValueAtTime(vol * 1.08, now + 0.010);
+    sg.gain.setValueAtTime(vol * 0.84, now + 0.075);
+    sg.gain.exponentialRampToValueAtTime(0.001, now + 0.32);
     sub.connect(lp); lp.connect(sg); sg.connect(dOut.node);
-    sub.start(now + 0.004); sub.stop(now + 0.32);
+    sub.start(now + 0.002); sub.stop(now + 0.34);
 
-    // 4. Signature heavy forged-iron breech slam + spent 40mm brass shell ring (dry bus!)
+    // 4. Heavy forged-iron breech slam + 40mm shell ring (dry bus)
     if (dOut.closeFrac > 0.14) {
       const dry = this.weaponDryBus || this.master;
-      const mT = now + 0.026;
-      const slam = this._spawnWeaponNoise(mT, 0.045, true, jit);
+      const mT = now + 0.022;
+      const slam = this._spawnWeaponNoise(mT, 0.048, true, jit);
       if (slam) {
         const mbp = this.ctx.createBiquadFilter(); mbp.type = "bandpass";
-        mbp.frequency.value = 1420 * jit; mbp.Q.value = 2.6;
+        mbp.frequency.value = 1380 * jit; mbp.Q.value = 2.5;
         const mg = this.ctx.createGain();
-        mg.gain.setValueAtTime(vol * dOut.closeFrac * 0.44, mT);
-        mg.gain.exponentialRampToValueAtTime(0.001, mT + 0.042);
+        mg.gain.setValueAtTime(vol * dOut.closeFrac * 0.48, mT);
+        mg.gain.exponentialRampToValueAtTime(0.001, mT + 0.044);
         slam.connect(mbp); mbp.connect(mg); mg.connect(dry);
       }
       this._playSteelPartials(
         dry,
         mT,
-        [[515, 0.54, 0.14], [912, 0.36, 0.095], [1740, 0.24, 0.068]],
-        vol * dOut.closeFrac * 0.38
+        [[490, 0.56, 0.15], [880, 0.38, 0.10], [1680, 0.24, 0.07]],
+        vol * dOut.closeFrac * 0.42
       );
     }
   },
 
-  // v17.8.4 CALIBER-SCALED METALLIC ARMOR CLANG / RICOCHET WHINE!
   playArmorClang(caliberMm = 125, isRicochet = false) {
     if (!this.started || !this.ctx || !this.master || this.muted) return;
     const now = this.ctx.currentTime;
@@ -1281,13 +1311,27 @@ Object.assign(KK.AudioEngine.prototype, {
     const ampJit = 0.92 + Math.random() * 0.16;
     const vol = p.vol * dOut.atten * ampJit;
 
+    const gritCurve = this._weaponGritCurve || (this._makeWarmSaturation ? this._makeWarmSaturation(9) : null);
+
+    // 0. Fast 0-12ms initial primer/gas snap so the start of every shot feels crisp and immediate
+    const snapOsc = this.ctx.createOscillator(); snapOsc.type = "triangle";
+    snapOsc.frequency.setValueAtTime(p.bodyF0 * 1.45 * jit, t);
+    snapOsc.frequency.exponentialRampToValueAtTime(p.bodyF1 * 1.2, t + 0.024);
+    const snapG = this.ctx.createGain();
+    snapG.gain.setValueAtTime(0.001, t);
+    snapG.gain.linearRampToValueAtTime(vol * 0.58, t + 0.0018);
+    snapG.gain.exponentialRampToValueAtTime(0.001, t + 0.028);
+    snapOsc.connect(snapG); snapG.connect(dOut.node);
+    snapOsc.start(t); snapOsc.stop(t + 0.034);
+
     // 1. Instantaneous supersonic muzzle whip-crack (0ms — razor transient using crackle buffer!)
     const whip = this._spawnWeaponNoise(t, p.whipDur + 0.015, true, jit);
     if (whip) {
       const wf = this.ctx.createBiquadFilter(); wf.type = "highpass";
       wf.frequency.value = p.whipHz * jit;
       const wg = this.ctx.createGain();
-      wg.gain.setValueAtTime(vol * p.whipGain, t);
+      wg.gain.setValueAtTime(0.001, t);
+      wg.gain.linearRampToValueAtTime(vol * p.whipGain, t + 0.0015);
       wg.gain.exponentialRampToValueAtTime(0.001, t + p.whipDur);
       whip.connect(wf); wf.connect(wg); wg.connect(dOut.node);
     }
@@ -1300,7 +1344,7 @@ Object.assign(KK.AudioEngine.prototype, {
       sf.frequency.exponentialRampToValueAtTime(p.barkF1, t + p.barkDur);
       sf.Q.value = p.barkQ;
       const sh = this.ctx.createWaveShaper();
-      if (this._weaponGritCurve) sh.curve = this._weaponGritCurve;
+      if (gritCurve) sh.curve = gritCurve;
       const sg = this.ctx.createGain();
       sg.gain.setValueAtTime(vol * p.barkGain, t + 0.003);
       sg.gain.exponentialRampToValueAtTime(0.001, t + p.barkDur);

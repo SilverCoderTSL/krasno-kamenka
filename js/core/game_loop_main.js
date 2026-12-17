@@ -5,6 +5,8 @@ window.KK = window.KK || {};
 
 Object.assign(KK.Game.prototype, {
   _spawnRemoteVisuals(rp) {
+    if (rp.rig && rp.rig.root) { this.scene.remove(rp.rig.root); if (this._disposeObject3D) this._disposeObject3D(rp.rig.root); rp.rig = null; }
+    if (rp.avatar) { this.scene.remove(rp.avatar); if (this._disposeObject3D) this._disposeObject3D(rp.avatar); rp.avatar = null; }
     const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.paintFinish) fakeState.paintFinish = rp.paintFinish; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle; if (rp.customPlate) fakeState.customPlate = rp.customPlate; if (rp.plateStyle) fakeState.plateStyle = rp.plateStyle;
     rp.rig = KK.VehicleBuilder.buildVehicle(rp.vehicleId, fakeState, false);
     rp.rig.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
@@ -12,7 +14,8 @@ Object.assign(KK.Game.prototype, {
     this.scene.add(rp.rig.root);
     rp.avatar = KK.VehicleBuilder.buildHumanAvatar(rp.callsign, 0x3a86ff, rp.charProfile || null);
     rp._charSig = rp.charProfile ? JSON.stringify(rp.charProfile) : "";
-    rp.avatar.visible = rp.onFoot;
+    rp.avatar.visible = !!(rp.onFoot && !rp.ridingWithPeerId && !rp.ridingPlanePeerId && !rp.plane && !rp.boat);
+    rp.rig.root.visible = !rp.avatar.visible && !rp.plane && !rp.boat;
     this.scene.add(rp.avatar);
   },
 
@@ -2340,7 +2343,8 @@ Object.assign(KK.Game.prototype, {
         if (otherP.peerId !== rp.peerId && otherP.ridingWithPeerId === rp.peerId) rpPasCnt++;
       }
       const rpDistSq = (rp.gx - focusGx) ** 2 + (rp.gz - focusGz) ** 2;
-      const rpVisibleNow = rpDistSq < 1440000; // Cull remote car mesh >1.2 km away for smooth MP FPS!
+      const rpHideForMode = !!(rp.onFoot || rp.plane || rp.boat);
+      const rpVisibleNow = (rpDistSq < 1440000) && !rpHideForMode; // Cull >1.2 km or when on foot / in plane / boat
       if (rp.rig) {
         rp.rig.root.visible = rpVisibleNow;
         if (rpVisibleNow) {

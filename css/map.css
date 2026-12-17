@@ -333,3 +333,16 @@
     display: none;
   }
 }
+
+#modal-overlay.map-fullscreen-mode {
+  padding: 0 !important;
+  background: #060a10 !important;
+}
+#modal-overlay.map-fullscreen-mode .modal-box {
+  width: 100vw !important;
+  max-width: 100vw !important;
+  height: 100vh !important;
+  max-height: 100vh !important;
+  border-radius: 0 !important;
+  border: none !important;
+}

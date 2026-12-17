@@ -65,6 +65,7 @@ Object.assign(KK.AudioEngine.prototype, {
     if (!dOut) return;
 
     const now = this.ctx.currentTime;
+    const gritCurve = this._weaponGritCurve || (this._makeWarmSaturation ? this._makeWarmSaturation(11) : null);
     const jit = 0.94 + Math.random() * 0.12;
     const ampJit = 0.92 + Math.random() * 0.16;
     const scale = Math.pow(cal / 14.5, 0.44);
