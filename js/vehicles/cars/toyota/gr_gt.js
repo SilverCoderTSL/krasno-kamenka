@@ -103,10 +103,10 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
       const matHoneycomb = new THREE.MeshStandardMaterial({
         color: 0xffffff, map: this._getHoneycombTex(), roughness: 0.78, metalness: 0.20
       });
-      const matJetBlack   = new THREE.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.12, metalness: 0.48 });
+      const matJetBlack   = new THREE.MeshStandardMaterial({ color: 0x0b0e13, roughness: 0.12, metalness: 0.48, side: THREE.DoubleSide });
       const matMatteBlk   = new THREE.MeshStandardMaterial({ color: 0x161a20, roughness: 0.84, metalness: 0.12 });
       const matInteriorDk = new THREE.MeshStandardMaterial({ color: 0x15181d, roughness: 0.90, metalness: 0.08, side: THREE.DoubleSide });
-      const matDarkChrome = new THREE.MeshStandardMaterial({ color: 0x4b5360, roughness: 0.20, metalness: 0.86 });
+      const matDarkChrome = new THREE.MeshStandardMaterial({ color: 0x4b5360, roughness: 0.20, metalness: 0.86, side: THREE.DoubleSide });
       const matRedAccent  = new THREE.MeshStandardMaterial({ color: 0xe01824, roughness: 0.24, metalness: 0.30 });
       const matDrl        = new THREE.MeshBasicMaterial({ color: 0xf4faff });
       const matTurnAmber  = new THREE.MeshBasicMaterial({ color: 0xff8c0a });
@@ -125,6 +125,21 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
       const clamp01 = (x) => Math.max(0, Math.min(1, x));
       const sstep = (e0, e1, x) => { const t = clamp01((x - e0) / (e1 - e0)); return t * t * (3 - 2 * t); };
 
+      // Unified front-nose planform helpers so flanks, nose, visor, lip, hood, and fixtures share one curve.
+      const NOSE_MAX_HW = 0.805;
+      const NOSE_BASE_Z = 2.408;
+      const NOSE_CURVE_K = 0.148;
+      const grNoseZ = (xAbs, zOffset = 0, curveScale = 1.0) => {
+        const tx = clamp01(Math.abs(xAbs) / NOSE_MAX_HW);
+        return NOSE_BASE_Z + zOffset - NOSE_CURVE_K * curveScale * (tx * tx);
+      };
+      // Signed yaw rotating local +Z outward normal to match dZ/dX of the curved front nose.
+      const grNoseYaw = (sx, xAbs, curveScale = 1.0) => {
+        const tx = clamp01(Math.abs(xAbs) / NOSE_MAX_HW);
+        const dzdx = -(2 * NOSE_CURVE_K * curveScale * tx) / NOSE_MAX_HW;
+        return sx * Math.atan2(-dzdx, 1.0);
+      };
+
       const grHW = (z) => {
         let hw = 0.960;
         hw += 0.032 * Math.exp(-Math.pow((z - 1.46) / 0.48, 2));  // Muscular front fender (~0.992m)
@@ -132,7 +147,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         hw -= 0.034 * Math.exp(-Math.pow((z - 0.14) / 0.54, 2));  // Sculpted side waist behind front vent
         if (z > 1.78) {
           const u = clamp01((z - 1.78) / 0.65);
-          hw -= 0.255 * Math.pow(u, 2.15);
+          hw -= 0.230 * Math.pow(u, 2.05);
         }
         if (z < -1.68) {
           const u = clamp01((-1.68 - z) / 0.74);
@@ -193,11 +208,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         return baseY + camber + bulge + frontTuck + 0.004;
       };
 
-      // Exact front & rear bumper plan-view Z contours so flank corners terminate cleanly inside bumpers!
-      const grFrontCornerZ = (xAbs) => {
-        const tx = clamp01(xAbs / 0.785);
-        return 2.405 - 0.135 * (tx * tx);
-      };
+      const grFrontCornerZ = (xAbs) => grNoseZ(xAbs, -0.003, 1.0);
       const grRearCornerZ = (xAbs) => {
         const tx = clamp01(xAbs / 0.805);
         return -2.385 + 0.075 * (tx * tx);
@@ -208,7 +219,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         -1.665, -1.630, -1.575, -1.495, -1.400, -1.325, -1.250, -1.175, -1.100, -1.005, -0.925, -0.870, -0.835,
         -0.815, -0.52, -0.20, 0.12, 0.44, 0.56, 0.76, 0.94, 1.045,
         1.070, 1.100, 1.155, 1.235, 1.325, 1.400, 1.475, 1.550, 1.625, 1.715, 1.795, 1.850, 1.880,
-        1.905, 2.02, 2.12, 2.20, 2.27
+        1.905, 2.02, 2.12, 2.20, 2.27, 2.32, 2.355
       ];
 
       // 1. SCULPTED WIDEBODY FLANKS + MASSIVE VERTICAL GT3 FRONT-FENDER EXTRACTION VENTS!
@@ -223,7 +234,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           const inX = grTopInnerX(z);
           const spanY = Math.max(0.055, yt - yb);
           const inArch = (Math.abs(z - 1.475) < 0.405) || (Math.abs(z + 1.250) < 0.415);
-          const frontCornerBlend = sstep(1.98, 2.27, z);
+          const frontCornerBlend = sstep(1.96, 2.355, z);
           const rearCornerBlend  = sstep(-2.02, -2.40, z);
           const ring = [];
           for (let j = 0; j <= vSteps; j++) {
@@ -242,6 +253,10 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
               if (z > -0.82 && z < 0.74) {
                 xMag -= 0.026 * Math.exp(-Math.pow((py - 0.28) / 0.11, 2));
               }
+              if (frontCornerBlend > 0) {
+                const targetX = Math.min(xMag, NOSE_MAX_HW);
+                xMag = xMag * (1 - frontCornerBlend * 0.75) + targetX * (frontCornerBlend * 0.75);
+              }
               px = sx * xMag;
             } else {
               const u = (v - 0.78) / 0.22;
@@ -251,11 +266,11 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
               py = yt + Math.sin(u * Math.PI) * 0.018 - 0.008 * u;
             }
 
-            // Sweep corner Z smoothly into the front/rear bumper curve so ZERO side flank pokes out!
             let pz = z;
             if (frontCornerBlend > 0) {
-              const zCap = grFrontCornerZ(xMag) - 0.006;
-              pz = z * (1 - frontCornerBlend) + Math.min(z, zCap) * frontCornerBlend;
+              const zCap = grFrontCornerZ(Math.min(xMag, NOSE_MAX_HW));
+              const blend = Math.min(1.0, frontCornerBlend * 0.92);
+              pz = z * (1 - blend) + Math.min(z, zCap) * blend;
             }
             if (rearCornerBlend > 0) {
               const zCap = grRearCornerZ(xMag) + 0.006;
@@ -287,7 +302,6 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         fVentBlade.position.set(sx * (grHW(1.02) - 0.018), 0.42, 1.02);
         chassis.add(fVentBlade);
 
-        // Contour-following carbon side skirt matching grHW(z) waist and haunch!
         const skirtRings = [];
         const skZ = [-0.76, -0.42, -0.10, 0.14, 0.44, 0.72, 0.98];
         for (let si = 0; si < skZ.length; si++) {
@@ -325,14 +339,14 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         chassis.add(mGrp);
       }
 
-      // 2. RAZOR-SHARP HAMMERHEAD FRONT NOSE, SLIM LED HEADLIGHTS & SLATTED GRILLE!
+      // 2. RAZOR-SHARP HAMMERHEAD FRONT NOSE, SLIM LED HEADLIGHTS & SOLID SLATTED GRILLE!
       {
         const nX = 16;
         const noseRings = [];
         for (let ix = 0; ix <= nX; ix++) {
           const tx = -1 + (2 * ix) / nX;
-          const xW = tx * 0.785;
-          const zCurve = 2.410 - 0.135 * (tx * tx);
+          const xW = tx * NOSE_MAX_HW;
+          const zCurve = grNoseZ(xW, 0.002, 1.0);
           const yTop = 0.560 + 0.016 * (1 - tx * tx);
           noseRings.push([
             [xW, yTop + 0.008, zCurve - 0.12],
@@ -346,21 +360,21 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         const visorRings = [];
         for (let ix = 0; ix <= nX; ix++) {
           const tx = -1 + (2 * ix) / nX;
-          const xW = tx * 0.82;
-          const zCurve = 2.400 - 0.155 * (tx * tx);
+          const xW = tx * NOSE_MAX_HW;
+          const zCurve = grNoseZ(xW, -0.006, 1.04);
           const yTop = 0.525 + 0.014 * (1 - tx * tx);
           visorRings.push([
             [xW, yTop,         zCurve],
             [xW, yTop - 0.058, zCurve - 0.012]
           ]);
         }
-        chassis.add(this._buildSmoothLoft(visorRings, matJetBlack, true, 1.0, false));
+        chassis.add(this._buildSmoothLoft(visorRings, matJetBlack, false, 1.0, false));
 
         const lipRings = [];
         for (let ix = 0; ix <= nX; ix++) {
           const tx = -1 + (2 * ix) / nX;
-          const xW = tx * 0.855;
-          const zTip = 2.412 - 0.22 * (tx * tx);
+          const xW = tx * NOSE_MAX_HW;
+          const zTip = grNoseZ(xW, -0.003, 1.08);
           lipRings.push([
             [xW, 0.155, zTip - 0.24],
             [xW, 0.152, zTip],
@@ -369,71 +383,97 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           ]);
         }
         chassis.add(this._buildSmoothLoft(lipRings, matGlossCarbon, true, 1.0, true));
+
+        // Opaque curved front mouth backing + face (flipped winding so it is not transparent).
+        const mouthRings = [];
+        for (let ix = 0; ix <= nX; ix++) {
+          const tx = -1 + (2 * ix) / nX;
+          const xW = tx * 0.50;
+          const zM = grNoseZ(xW, -0.032, 1.02);
+          mouthRings.push([
+            [xW, 0.148, zM - 0.12],
+            [xW, 0.432, zM - 0.12],
+            [xW, 0.432, zM + 0.016],
+            [xW, 0.148, zM + 0.016],
+            [xW, 0.148, zM - 0.12]
+          ]);
+        }
+        chassis.add(this._buildSmoothLoft(mouthRings, matJetBlack, false, 1.0, true));
+
+        for (let si = 0; si < 5; si++) {
+          const slatY = 0.185 + si * 0.050;
+          const slatRings = [];
+          for (let ix = 0; ix <= 10; ix++) {
+            const tx = -1 + (2 * ix) / 10;
+            const xW = tx * 0.47;
+            const zS = grNoseZ(xW, -0.010, 1.02);
+            slatRings.push([
+              [xW, slatY - 0.008, zS - 0.015],
+              [xW, slatY + 0.008, zS - 0.015],
+              [xW, slatY + 0.008, zS + 0.015],
+              [xW, slatY - 0.008, zS + 0.015]
+            ]);
+          }
+          chassis.add(this._buildSmoothLoft(slatRings, matDarkChrome, false, 1.0, true));
+        }
       }
 
       // Seal upper fender-to-nose bridge behind visor so ZERO gap allows seeing inside the engine bay!
-      const ggtFrontBulk = new THREE.Mesh(new THREE.BoxGeometry(1.62, 0.42, 0.08), matJetBlack);
-      ggtFrontBulk.position.set(0, 0.36, 2.24);
+      const ggtFrontBulk = new THREE.Mesh(new THREE.BoxGeometry(1.48, 0.38, 0.06), matJetBlack);
+      ggtFrontBulk.position.set(0, 0.39, 2.21);
       chassis.add(ggtFrontBulk);
 
       for (const sx of [-1, 1]) {
         const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
 
-        // Lower Front Bumper Corner Cheek stopping CLEANLY below the Hammerhead headlight visor (y = 0.14..0.468)!
-        // Matches exact side flank edge (grHW(2.27), z=2.27) so ZERO gap & headlights are 100% uncovered!
-        const cPts = [
-          [grHW(2.27) - 0.008, 2.270],
-          [0.775,              2.316],
-          [0.675,              2.348],
-          [0.560,              2.370],
-          [0.475,              2.378]
-        ];
+        // Shared rail across cheek, brow, and headlight backing using unified grNoseZ.
+        const cCount = 13;
+        const cPts = [];
+        const xStart = Math.min(NOSE_MAX_HW, grHW(2.32) - 0.012);
+        for (let i = 0; i < cCount; i++) {
+          const u = i / (cCount - 1);
+          const cx = xStart + (0.475 - xStart) * u;
+          const cz = grNoseZ(cx, -0.006, 1.0);
+          cPts.push([cx, cz, u]);
+        }
+
         const cRings = [];
-        for (let ci = 0; ci < cPts.length; ci++) {
-          const [cx, cz] = cPts[ci];
-          const u = ci / (cPts.length - 1);
-          const yTopC = 0.468 + 0.012 * u;
+        const browRings = [];
+        const hlBackRings = [];
+        for (let i = 0; i < cPts.length; i++) {
+          const [cx, cz, u] = cPts[i];
+          const yTopC = 0.476 + 0.012 * u;
           const ring = [];
           for (let jy = 0; jy <= 5; jy++) {
             const v = jy / 5;
             const y = 0.145 + v * (yTopC - 0.145);
-            const pxMag = (ci === cPts.length - 1) ? (0.505 - v * 0.060) : (cx - 0.020 * Math.pow(1 - v, 2));
-            ring.push([sx * pxMag, y, cz + 0.012 * Math.sin(v * Math.PI)]);
+            const pxMag = (i === cPts.length - 1) ? (cx - 0.012) : cx;
+            ring.push([sx * pxMag, y, cz + 0.010 * Math.sin(v * Math.PI)]);
           }
           cRings.push(ring);
+
+          const yBotB = 0.526 + 0.008 * u;
+          const yTopB = grBeltY(2.32) * (1 - u) + 0.576 * u;
+          browRings.push([
+            [sx * cx, yBotB, cz + 0.004],
+            [sx * (cx - 0.012), yTopB, cz - 0.014]
+          ]);
+
+          hlBackRings.push([
+            [sx * (cx - 0.010), 0.466 + 0.012 * u, cz - 0.006],
+            [sx * (cx - 0.010), 0.530 + 0.008 * u, cz - 0.006]
+          ]);
         }
         chassis.add(this._buildSmoothLoft(cRings, matPaint, sx > 0, 1.0, true));
-
-        // Upper painted fender brow sealing top of headlight pocket seamlessly from flank (z=2.27) to noseRings!
-        const browRings = [];
-        for (let bi = 0; bi < cPts.length; bi++) {
-          const [cx, cz] = cPts[bi];
-          const u = bi / (cPts.length - 1);
-          const yBotB = 0.526 + 0.008 * u;
-          const yTopB = grBeltY(2.27) * (1 - u) + 0.576 * u;
-          browRings.push([
-            [sx * (cx - 0.008), yBotB, cz + 0.004],
-            [sx * (cx - 0.016), yTopB, cz - 0.016]
-          ]);
-        }
         chassis.add(this._buildSmoothLoft(browRings, matPaint, sx > 0, 1.0, true));
+        chassis.add(this._buildSmoothLoft(hlBackRings, matJetBlack, sx < 0, 1.0, false));
 
-        // Dark recessed inner headlight backing strip sealing the 5cm headlight slot behind the LEDs
-        const hlBackRings = [];
-        for (let bi = 0; bi < cPts.length; bi++) {
-          const [cx, cz] = cPts[bi];
-          const u = bi / (cPts.length - 1);
-          hlBackRings.push([
-            [sx * (cx - 0.014), 0.466 + 0.012 * u, cz - 0.006],
-            [sx * (cx - 0.014), 0.530 + 0.008 * u, cz - 0.006]
-          ]);
-        }
-        chassis.add(this._buildSmoothLoft(hlBackRings, matJetBlack, sx > 0, 1.0, false));
-
-        // Recessed Slatted Outer Brake-Cooling Duct sitting PROUD on the front bumper cheek (never covered!)
+        // Recessed Slatted Outer Brake-Cooling Duct aligned to the unified front nose curve.
+        const ductX = 0.655;
+        const ductZ = grNoseZ(ductX, -0.018, 1.02);
         const ductGrp = new THREE.Group();
-        ductGrp.position.set(sx * 0.655, 0.295, 2.348);
-        ductGrp.rotation.y = sx * 0.28;
+        ductGrp.position.set(sx * ductX, 0.295, ductZ);
+        ductGrp.rotation.y = grNoseYaw(sx, ductX, 1.02);
         ductGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.23, 0.045), matJetBlack));
         for (let si = 0; si < 4; si++) {
           const sl = new THREE.Mesh(new THREE.BoxGeometry(0.245, 0.014, 0.032), matDarkChrome);
@@ -443,31 +483,26 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         chassis.add(ductGrp);
 
         // 100% UNCOVERED ULTRA-SLIM HAMMERHEAD LED HEADLIGHT + WHITE HOCKEY-STICK DRL PROUD OF VISOR!
+        const hlX = 0.615;
+        const hlCurveZ = grNoseZ(hlX, -0.014, 1.02);
         const hlGrp = new THREE.Group();
-        hlGrp.position.set(sx * 0.645, 0.502, 2.358);
-        hlGrp.rotation.set(0.06, sx * 0.26, sx * -0.04);
-        hlGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.056, 0.055), matJetBlack));
+        hlGrp.position.set(sx * hlX, 0.502, hlCurveZ);
+        hlGrp.rotation.set(0.06, grNoseYaw(sx, hlX, 1.02), sx * -0.04);
+        hlGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.30, 0.056, 0.055), matJetBlack));
         for (const lx of [-0.065, 0.055]) {
           const led = new THREE.Mesh(new THREE.BoxGeometry(0.095, 0.028, 0.028), sideLensMat);
           led.position.set(lx, 0.008, 0.026); hlGrp.add(led);
         }
-        const drlBot = new THREE.Mesh(new THREE.BoxGeometry(0.335, 0.015, 0.024), matDrl);
+        const drlBot = new THREE.Mesh(new THREE.BoxGeometry(0.285, 0.015, 0.024), matDrl);
         drlBot.position.set(0, -0.020, 0.032); hlGrp.add(drlBot);
         const drlHook = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.056, 0.024), matDrl);
-        drlHook.position.set(sx * 0.160, 0.004, 0.032); drlHook.rotation.z = sx * -0.22; hlGrp.add(drlHook);
+        drlHook.position.set(sx * 0.136, 0.004, 0.032); drlHook.rotation.z = sx * 0.22; hlGrp.add(drlHook);
         chassis.add(hlGrp);
       }
 
-      const centerMouth = new THREE.Mesh(new THREE.BoxGeometry(0.96, 0.285, 0.08), matJetBlack);
-      centerMouth.position.set(0, 0.290, 2.325);
-      chassis.add(centerMouth);
-      for (let si = 0; si < 5; si++) {
-        const slat = new THREE.Mesh(new THREE.BoxGeometry(0.92, 0.014, 0.042), matDarkChrome);
-        slat.position.set(0, 0.185 + si * 0.050, 2.355);
-        chassis.add(slat);
-      }
       const grBadgeF = new THREE.Mesh(new THREE.BoxGeometry(0.082, 0.044, 0.024), matRedAccent);
-      grBadgeF.position.set(-0.34, 0.388, 2.368);
+      grBadgeF.position.set(-0.34, 0.388, grNoseZ(-0.34, -0.008, 1.02));
+      grBadgeF.rotation.y = grNoseYaw(-1, 0.34, 1.02);
       chassis.add(grBadgeF);
 
       // 3. ULTRA-LONG SCULPTED GR GT HOOD ON `hoodPivot` (SOLID CARBON UNDERSIDE!)
@@ -488,11 +523,9 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           const botRing = [];
           for (let j = 0; j <= nHX; j++) {
             const tx = -1 + (2 * j) / nHX;
-            // Lock front hood edge seamlessly onto exact Hammerhead noseRings (wz = 2.410 - 0.135*tx^2) -> ZERO gap!
-            const lz = isFront ? (1.850 - 0.135 * (tx * tx)) : (lzBase - 0.135 * (tx * tx) * noseArc);
-            const wz = 0.56 + lz;
-            const halfW = isFront ? 0.785 : (grTopInnerX(wz) + 0.048);
-            const px = tx * halfW;
+            const px = tx * (isFront ? NOSE_MAX_HW : (grTopInnerX(0.56 + lzBase) + 0.048));
+            const noseDelta = grNoseZ(px, 0.002, 1.0) - NOSE_BASE_Z;
+            const lz = isFront ? (grNoseZ(px, 0.002, 1.0) - 0.56) : (lzBase + noseDelta * noseArc);
             const yTop = isFront
               ? ((0.560 + 0.016 * (1 - tx * tx)) - 0.805 + 0.002)
               : grHoodY(px, lz);
@@ -715,7 +748,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         const rearBulkhead = new THREE.Mesh(new THREE.BoxGeometry(1.56, 0.64, 0.08), matInteriorDk);
         rearBulkhead.position.set(0, 0.48, -1.08); chassis.add(rearBulkhead);
         const innerTailWall = new THREE.Mesh(new THREE.BoxGeometry(1.52, 0.60, 0.06), matInteriorDk);
-        innerTailWall.position.set(0, 0.50, -2.32); chassis.add(innerTailWall);
+        innerTailWall.position.set(0, 0.50, -2.22); chassis.add(innerTailWall);
       }
 
       // 5. KILLER GR GT REAR END: DUCKTAIL LIP, FULL-WIDTH BOOMERANG RED LED TAIL, SLATTED VENTS & DIFFUSER!
@@ -746,7 +779,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           const yB = 0.835 + 0.016 * (1 - tx * tx);
           const lipLift = 0.068 * (1.0 - 0.18 * tx * tx);
           duckRings.push([
-            [xW, yB,                   zC + 0.16],
+            [xW, yB,                   zC + 0.08],
             [xW, yB + lipLift,         zC - 0.035],
             [xW, yB + lipLift - 0.022, zC - 0.045],
             [xW, yB - 0.008,           zC]
@@ -754,14 +787,14 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         }
         chassis.add(this._buildSmoothLoft(duckRings, matPaint, true, 1.0, true));
         const chmsl = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.014, 0.020), matTaillightL);
-        chmsl.position.set(0, 0.855, -2.410);
+        chmsl.position.set(0, 0.892, -2.422);
         chassis.add(chmsl);
 
         const rearRings = [];
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
           const xW = tx * 0.785;
-          const zCurve = -2.385 + 0.075 * (tx * tx);
+          const zCurve = -2.372 + 0.075 * (tx * tx);
           const yTop = 0.835 + 0.016 * (1 - tx * tx);
           const ring = [];
           for (let iy = 0; iy <= 5; iy++) {
@@ -778,7 +811,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
         for (let j = 0; j <= nRX; j++) {
           const tx = -1 + (2 * j) / nRX;
           const xW = tx * 0.785;
-          const zCurve = -2.404 + 0.075 * (tx * tx);
+          const zCurve = -2.414 + 0.075 * (tx * tx);
           const hookUp = Math.pow(Math.max(0, Math.abs(tx) - 0.72) / 0.28, 1.5) * 0.055;
           tailSlotRings.push([
             [xW, 0.675 - hookUp * 0.4, zCurve],
@@ -793,7 +826,7 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           for (let k = 0; k <= 8; k++) {
             const tx = sx * (k / 8);
             const xW = tx * 0.780;
-            const zCurve = -2.412 + 0.075 * (tx * tx);
+            const zCurve = -2.426 + 0.075 * (tx * tx);
             const absT = Math.abs(tx);
             const dip = (absT > 0.74) ? (Math.sin(((absT - 0.74) / 0.26) * Math.PI) * -0.042) : 0;
             const rise = (absT > 0.88) ? (((absT - 0.88) / 0.12) * 0.048) : 0;
@@ -806,9 +839,9 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           chassis.add(this._buildSmoothLoft(bladeRings, tMat, sx > 0, 1.0, false));
 
           const rvGrp = new THREE.Group();
-          rvGrp.position.set(sx * 0.595, 0.515, -2.352);
+          rvGrp.position.set(sx * 0.595, 0.515, -2.374);
           rvGrp.rotation.y = sx * -0.20;
-          rvGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.065), matJetBlack));
+          rvGrp.add(new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.26, 0.035), matJetBlack));
           for (let sl = 0; sl < 3; sl++) {
             const vane = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.015, 0.036), matDarkChrome);
             vane.position.set(0, -0.055 + sl * 0.065, -0.025); rvGrp.add(vane);
@@ -822,8 +855,8 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           chassis.add(revDot);
         }
 
-        const platePocket = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.20, 0.04), matJetBlack);
-        platePocket.position.set(0, 0.445, -2.382);
+        const platePocket = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.20, 0.02), matJetBlack);
+        platePocket.position.set(0, 0.445, -2.398);
         chassis.add(platePocket);
         const grRearTag = new THREE.Mesh(new THREE.BoxGeometry(0.055, 0.040, 0.018), matRedAccent);
         grRearTag.position.set(-0.34, 0.385, -2.392);
@@ -849,15 +882,15 @@ KK.VehicleBuilder.registerCar("gr_gt", function(ctx) {
           chassis.add(archBar);
         }
         for (const fx of [-0.18, -0.06, 0.06, 0.18]) {
-          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.185, 0.22), matGlossCarbon);
-          fin.position.set(fx, 0.235, -2.31);
+          const fin = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.165, 0.14), matGlossCarbon);
+          fin.position.set(fx, 0.225, -2.38);
           chassis.add(fin);
         }
       }
 
       // Wheel-well-free Floor Tub: narrow center spine (1.16m) + cabin pan strictly between front & rear arches!
-      const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.075, 4.34), matJetBlack);
-      floorSpine.position.set(0, 0.145, 0.00); chassis.add(floorSpine);
+      const floorSpine = new THREE.Mesh(new THREE.BoxGeometry(1.16, 0.075, 3.55), matJetBlack);
+      floorSpine.position.set(0, 0.155, 0.00); chassis.add(floorSpine);
       const floorMid = new THREE.Mesh(new THREE.BoxGeometry(1.74, 0.075, 1.80), matJetBlack);
       floorMid.position.set(0, 0.145, 0.10); chassis.add(floorMid);
 
