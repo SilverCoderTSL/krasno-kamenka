@@ -820,6 +820,18 @@ KK.AiFortressSystem = class AiFortressSystem {
     this.vaultGroup.add(this.vaultShield);
     this.root.add(this.vaultGroup);
 
+    // Register walkable/driveable elevated Citadel Pad & Gold Plinth surfaces
+    if (this.world) {
+      this.world.customPlatforms = this.world.customPlatforms || [];
+      this.world.customPlatforms.push(
+        { cx: this.cx, cz: this.cz, rTop: 145, rBot: 160, topY: padY + 1.2, surface: "asphalt" },
+        { cx: this.cx, cz: this.cz, rTop: 24,  rBot: 28,  topY: padY + 3.7, surface: "asphalt" }
+      );
+    }
+    // Solid collider for the Gold Bullion Pile (disables on claim, restores on reset!)
+    this._goldCollider = this._registerCoverBox(this.cx, padY + 3.7, this.cz, 8.5, 8.0, 10.5, "Gold Bullion Pile", true);
+    this._goldCollider._origYMax = this._goldCollider.yMax;
+
     // Helper: Build 1 of the 15 Gritty WW2 Core Defense Installations
     const addInstallation = (id, kind, label, lx, lz, maxHp, range, fireCdMin, fireCdMax, bounty) => {
       const gx = this.cx + lx, gz = this.cz + lz;
@@ -1458,6 +1470,7 @@ KK.AiFortressSystem = class AiFortressSystem {
     this.goldClaimed = true;
     if (this.resetTimer <= 0) this.resetTimer = 900.0;
     if (this.goldPileGroup) this.goldPileGroup.visible = false;
+    if (this._goldCollider) this._goldCollider.yMax = this._goldCollider.yMin - 10;
     if (game) {
       const ap = game.planes && game.planes.activePlane;
       const ab = game.boats && game.boats.activeBoat;
@@ -1487,6 +1500,7 @@ KK.AiFortressSystem = class AiFortressSystem {
     this.resetTimer = 0;
     if (this.vaultShield) this.vaultShield.visible = true;
     if (this.goldPileGroup) this.goldPileGroup.visible = true;
+    if (this._goldCollider && this._goldCollider._origYMax !== undefined) this._goldCollider.yMax = this._goldCollider._origYMax;
     if (this.goldBeacon) this.goldBeacon.visible = false;
     for (const inst of this.installations) {
       inst.dead = false;

@@ -1437,6 +1437,26 @@ KK.World = class World {
               }
             }
 
+            // Custom Walkable/Driveable Cylindrical Platforms (e.g. Bastion-140 Vault Pad & Plinth)
+            if (this.customPlatforms && this.customPlatforms.length > 0) {
+              for (let cp = 0; cp < this.customPlatforms.length; cp++) {
+                const pl = this.customPlatforms[cp];
+                if (Math.abs(gx - pl.cx) > pl.rBot || Math.abs(gz - pl.cz) > pl.rBot) continue;
+                const d = Math.hypot(gx - pl.cx, gz - pl.cz);
+                if (d < pl.rBot) {
+                  const t = d <= pl.rTop ? 1.0 : (pl.rBot - d) / Math.max(0.01, pl.rBot - pl.rTop);
+                  const platY = h + (pl.topY - h) * t;
+                  if (platY > h) {
+                    h = platY;
+                    surface = pl.surface || "asphalt";
+                    waterDepth = 0;
+                    mudDepth = 0;
+                    potholeDepth = 0;
+                  }
+                }
+              }
+            }
+
             // Layer Driveable Stunt Ramp cleanly on top
             if (chunk.hasRamp) {
               const rampY = this.getRampElevation(gx, gz);
