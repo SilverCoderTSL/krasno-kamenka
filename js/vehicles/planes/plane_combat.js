@@ -300,9 +300,9 @@ Object.assign(KK.PlaneManager.prototype, {
         fallbackTail.position.set(0, 0, splitZ - 2.4);
         rearHalfGrp.add(fallbackTail);
       }
-      const rearSeam = new THREE.Mesh(new THREE.SphereGeometry(1.1, 8, 6), seamMat);
-      rearSeam.scale.set(1.1, 0.85, 0.55);
-      rearSeam.position.set(0, 0.1, splitZ - 0.25);
+      const rearSeam = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.64, 0.35, 8), charMat);
+      rearSeam.rotation.x = Math.PI * 0.5;
+      rearSeam.position.set(0, 0.12, splitZ - 0.15);
       rearHalfGrp.add(rearSeam);
 
       rearHalfGrp.quaternion.copy(plane.quat);

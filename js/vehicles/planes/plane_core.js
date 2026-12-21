@@ -278,6 +278,7 @@ KK.PlaneManager = class PlaneManager {
     let best = null, bestD = maxDist;
     for (let i = 0; i < this.spawnedPlanes.length; i++) {
       const p = this.spawnedPlanes[i];
+      if (!p || p.brokenUp || p.hp <= 0) continue;
       const d = Math.hypot(p.gx - gx, p.gz - gz);
       if (d < bestD) { bestD = d; best = { plane: p, dist: d }; }
     }

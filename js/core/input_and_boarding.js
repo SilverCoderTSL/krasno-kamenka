@@ -779,7 +779,7 @@ Object.assign(KK.Game.prototype, {
   },
 
   boardPlane(plane) {
-    if (!plane || !this.planes) return;
+    if (!plane || !this.planes || plane.brokenUp || plane.hp <= 0) return;
     if (this.boats && this.boats.activeBoat) this.boats.activeBoat = null;
     this.planes.activePlane = plane;
     this.onFoot = false;
