@@ -1572,7 +1572,7 @@ body:has(#sea-threat-banner:not(.hidden)) #surreal-echo-banner {
   background: radial-gradient(circle at center, rgba(0,0,0,0) 28%, rgba(0,0,0,0.96) 92%);
 }
 .wt-gloc-vignette.redout {
-  background: radial-gradient(circle at center, rgba(180,10,10,0.08) 22%, rgba(165,12,18,0.88) 92%);
+  background: radial-gradient(circle at center, rgba(160,12,18,0.03) 34%, rgba(155,14,22,0.68) 94%);
 }
 .wt-aim-circle {
   position: fixed; left: 50%; top: 50%; width: 42px; height: 42px;
@@ -1610,20 +1610,30 @@ body:has(#sea-threat-banner:not(.hidden)) #surreal-echo-banner {
   border-color: #ff2a4a; box-shadow: 0 0 12px rgba(255, 42, 74, 0.9);
 }
 .wt-ccip-pip {
-  position: fixed; left: 0; top: 0; width: 32px; height: 32px;
-  margin-left: -16px; margin-top: -16px; display: flex; align-items: center; justify-content: center;
-  color: #38f29e; font-size: 26px; font-weight: 900; pointer-events: none; z-index: 18;
-  text-shadow: 0 0 12px rgba(56, 242, 158, 0.95);
+  position: fixed; left: 0; top: 0; width: 42px; height: 42px;
+  margin-left: -21px; margin-top: -21px; display: flex; align-items: center; justify-content: center;
+  color: #38f29e; font-size: 30px; font-weight: 900; pointer-events: none; z-index: 18;
+  text-shadow: 0 0 14px rgba(56, 242, 158, 0.95);
 }
 .wt-crit-banner {
-  position: fixed; top: 146px; left: 50%; transform: translateX(-50%);
-  padding: 6px 18px; border-radius: 6px; font-family: monospace; font-size: 13px; font-weight: 900;
-  letter-spacing: 0.9px; text-transform: uppercase; pointer-events: none; z-index: 26;
-  background: rgba(12, 16, 22, 0.86); color: #ffd166; border: 1.5px solid rgba(255, 209, 102, 0.8);
-  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+  position: fixed; top: 132px; left: 50%; transform: translateX(-50%);
+  padding: 7px 22px; border-radius: 6px; font-family: monospace; font-size: 13px; font-weight: 900;
+  letter-spacing: 1px; text-transform: uppercase; pointer-events: none; z-index: 26; text-align: center;
+  background: rgba(12, 16, 22, 0.88); color: #ffd166; border: 1.5px solid rgba(255, 209, 102, 0.8);
+  box-shadow: 0 4px 22px rgba(0, 0, 0, 0.62);
 }
-.wt-crit-banner.kill { color: #ff4d5a; border-color: #ff3b4e; background: rgba(48, 10, 14, 0.92); font-size: 15px; }
+.wt-crit-banner.kill { color: #ff4d5a; border-color: #ff3b4e; background: rgba(42, 8, 12, 0.94); font-size: 16px; padding: 9px 26px; }
 .wt-crit-banner.warn { color: #fde047; border-color: #f97316; background: rgba(52, 22, 6, 0.90); }
+.wt-crit-sub { display: block; margin-top: 3px; font-size: 12px; color: #fde047; letter-spacing: 0.7px; }
+.flt-ammo-chip small { opacity: 0.68; margin-right: 3px; font-size: 9px; padding: 0 3px; border-radius: 2px; background: rgba(255,255,255,0.12); }
+.flt-ammo-chip.active {
+  background: rgba(14, 165, 233, 0.28) !important;
+  border-color: #38bdf8 !important;
+  color: #ffffff !important;
+  box-shadow: 0 0 10px rgba(56, 189, 248, 0.55);
+  transform: translateY(-1px);
+}
+.flt-ammo-chip.active small { background: #38bdf8; color: #04101c; opacity: 1; font-weight: 900; }
 
 /* v22 STAGE 1: Compact Military-Terminal Plane Controls Card (#11) */
 .plane-controls-card {

@@ -641,30 +641,29 @@ Object.assign(KK.UIManager.prototype, {
       if (activePlane.smokeOn) sysTags.push("SMK");
       setTxt("flt-sys", sysTags.length > 0 ? sysTags.join("·") : "NOMINAL");
 
+      setTxt("qbtn-flt-ctrl-lbl", game.planeControlMode === 2 ? "MOUSE" : "KB");
       const isArmed = !!(sp.military || activePlane.ammoCannon > 0 || activePlane.ammoAAM > 0 || activePlane.ammoAGM > 0 || activePlane.ammoBombs > 0 || activePlane.ammoRockets > 0);
       setCls("flt-weapons-strip", "hidden", !isArmed);
       if (isArmed) {
-        let wMode = activePlane.weaponMode === "CANNON" ? "GUNS" : (activePlane.weaponMode || "GUNS");
-        if (wMode === "BOMB") wMode = `BOMB (${activePlane.ammoBombs || 0})`;
-        else if (wMode === "ROCKET") wMode = `RKT (${activePlane.ammoRockets || 0})`;
-        setTxt("flt-wpn-mode", wMode);
+        const curWm = activePlane.weaponMode || "CANNON";
+        const modeLabels = { CANNON: "GUNS", AAM: "AAM", AGM: "AGM", BOMB: "BOMBS", ROCKET: "ROCKETS" };
+        setTxt("flt-wpn-mode", modeLabels[curWm] || curWm);
         const isLocked = !!(game.planes && game.planes.lockedTargetId);
-        setTxt("flt-lock-state", isLocked ? "LOCKED" : (activePlane.weaponMode === "BOMB" ? "CCIP" : "SEARCH"));
+        setTxt("flt-lock-state", isLocked ? "LOCKED" : (curWm === "BOMB" || curWm === "ROCKET" ? "CCIP" : "SEARCH"));
         setCls("flt-lock-state", "locked", isLocked);
-        const setChip = (id, lbl, val) => {
+        const setChip = (id, keyN, lbl, val, isSel, show = true) => {
           const el = getEl(id);
-          if (el) el.innerHTML = `${lbl} <b>${val}</b>`;
+          if (!el) return;
+          el.classList.toggle("hidden", !show);
+          el.classList.toggle("active", !!isSel);
+          el.innerHTML = keyN ? `<small>${keyN}</small>${lbl} <b>${val}</b>` : `${lbl} <b>${val}</b>`;
         };
-        setChip("flt-ammo-gun", "GUN", activePlane.ammoCannon || 0);
-        setChip("flt-ammo-aam", "AA", activePlane.ammoAAM || 0);
-        if (activePlane.weaponMode === "BOMB" || ((activePlane.ammoAGM || 0) === 0 && (activePlane.ammoBombs || 0) > 0)) {
-          setChip("flt-ammo-agm", "BMB", activePlane.ammoBombs || 0);
-        } else if (activePlane.weaponMode === "ROCKET" || ((activePlane.ammoAGM || 0) === 0 && (activePlane.ammoRockets || 0) > 0)) {
-          setChip("flt-ammo-agm", "RKT", activePlane.ammoRockets || 0);
-        } else {
-          setChip("flt-ammo-agm", "AG", activePlane.ammoAGM || 0);
-        }
-        setChip("flt-ammo-flr", "FLR", activePlane.flares || 0);
+        setChip("flt-ammo-gun", "1", "GUN", activePlane.ammoCannon || 0, curWm === "CANNON", true);
+        setChip("flt-ammo-aam", "2", "AA", activePlane.ammoAAM || 0, curWm === "AAM", (sp.ammoAAM || 0) > 0 || (activePlane.ammoAAM || 0) > 0);
+        setChip("flt-ammo-agm", "3", "AG", activePlane.ammoAGM || 0, curWm === "AGM", (sp.ammoAGM || 0) > 0 || (activePlane.ammoAGM || 0) > 0);
+        setChip("flt-ammo-bmb", "4", "BMB", activePlane.ammoBombs || 0, curWm === "BOMB", (sp.ammoBombs || 0) > 0 || (activePlane.ammoBombs || 0) > 0);
+        setChip("flt-ammo-rkt", "5", "RKT", activePlane.ammoRockets || 0, curWm === "ROCKET", (sp.ammoRockets || 0) > 0 || (activePlane.ammoRockets || 0) > 0);
+        setChip("flt-ammo-flr", "", "FLR", activePlane.flares || 0, false, true);
       }
 
       setTxt("hud-coords", `${(activePlane.gx / 1000).toFixed(2)}km, ${(activePlane.gz / 1000).toFixed(2)}km | AIRBORNE`);

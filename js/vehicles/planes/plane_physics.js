@@ -417,6 +417,8 @@ Object.assign(KK.PlaneManager.prototype, {
             }
             p.angRoll = 0; p.angPitch = 0; p.angYaw = 0; p.gLoad = 1.0;
             p.pilotGStamina = Math.min(1.0, (p.pilotGStamina !== undefined ? p.pilotGStamina : 1.0) + stepDt * 0.45);
+            p.blackoutLevel = Math.max(0, (p.blackoutLevel || 0) - stepDt * 1.5);
+            p.redoutLevel = Math.max(0, (p.redoutLevel || 0) - stepDt * 1.5);
             p.aoaDeg = 0; p.buffetLevel = 0; p._velDir = null;
           } else {
             // FULL 360° UNRESTRICTED FLIGHT ROTATIONS IN LOCAL AIRCRAFT FRAME!
@@ -455,22 +457,32 @@ Object.assign(KK.PlaneManager.prototype, {
             this._tmpQ2.setFromAxisAngle(this._tmpV3.set(0, 1, 0), +liftYawDelta * (sp.turnRate || 1.1) * 0.35 * ctrlAuth * Math.max(0.35, wingLiftFrac) * stepDt);
             p.quat.premultiply(this._tmpQ2).normalize();
 
-            // TRUE SIGNED NORMAL G-LOAD (-5G to +12.5G) & PILOT G-LOC STAMINA!
+            // TRUE SIGNED NORMAL G-LOAD (-5G to +12.5G) & GRADUAL PILOT G-LOC / REDOUT!
             const gravUp = this._tmpUp.y;
             const centripetalUp = (-p.angPitch * p.speedMs) / 9.81;
             p.gLoad = Math.max(-5.0, Math.min(12.5, gravUp + centripetalUp));
             const gLimP = sp.gLimitPos || 8.5;
             const gLimN = sp.gLimitNeg || -3.0;
             if (p.pilotGStamina === undefined) p.pilotGStamina = 1.0;
+            if (p.blackoutLevel === undefined) p.blackoutLevel = 0;
+            if (p.redoutLevel === undefined) p.redoutLevel = 0;
             if (p.gLoad > 5.4) {
               p.pilotGStamina = Math.max(0, p.pilotGStamina - ((p.gLoad - 5.2) * 0.085) * stepDt);
               if (isActive && game && game.audio && game.audio.playGStrain && Math.random() < stepDt * 1.4) {
                 game.audio.playGStrain(Math.min(1, (p.gLoad - 5.0) / 4.5));
               }
-            } else if (p.gLoad < -2.3) {
-              p.pilotGStamina = Math.max(0, p.pilotGStamina - ((-p.gLoad - 2.1) * 0.14) * stepDt);
+            } else if (p.gLoad < -2.4) {
+              p.pilotGStamina = Math.max(0, p.pilotGStamina - ((-p.gLoad - 2.3) * 0.11) * stepDt);
             } else {
-              p.pilotGStamina = Math.min(1.0, p.pilotGStamina + 0.24 * stepDt);
+              p.pilotGStamina = Math.min(1.0, p.pilotGStamina + 0.26 * stepDt);
+            }
+            // Gradual blackout (positive G fatigue) and separate gradual redout (strong negative G < -2.35G only!)
+            const tgtBlack = p.gLoad > 2.5 ? Math.max(0, Math.min(1, (0.76 - p.pilotGStamina) / 0.76)) : 0;
+            p.blackoutLevel += (tgtBlack - p.blackoutLevel) * (1.0 - Math.exp(-(tgtBlack > p.blackoutLevel ? 2.2 : 1.8) * stepDt));
+            if (p.gLoad < -2.35) {
+              p.redoutLevel = Math.min(1.0, p.redoutLevel + ((-p.gLoad - 2.30) * 0.28) * stepDt);
+            } else {
+              p.redoutLevel = Math.max(0.0, p.redoutLevel - 0.65 * stepDt);
             }
             // Over-G structural stress warning & buffet above aircraft G-limit
             if (p.gLoad > gLimP || p.gLoad < gLimN) {

@@ -337,7 +337,7 @@ KK.PLANES = {
     military: true, devOnly: true, engineType: "afterburner", price: 0,
     maxKmh: 2880, cruiseKmh: 1680, stallKmh: 112, takeoffKmh: 145, accel: 112,
     vneKmh: 3350, cornerKmh: 1180, gLimitPos: 12.0, gLimitNeg: -5.0, energyRetention: 0.96, camDist: 28,
-    turnRate: 1.62, pitchRate: 2.24, rollRate: 3.95,
+    turnRate: 1.48, pitchRate: 1.68, rollRate: 2.85,
     amphibious: false, retractableGear: true, vtol: true,
     wingspan: 16.4, length: 22.8, gearHeight: 2.25, passengerSeats: 1,
     fuelCapacity: 18500, fuelBurnPerSec: 3.8, maxHp: 420,

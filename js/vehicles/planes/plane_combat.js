@@ -14,28 +14,31 @@ Object.assign(KK.PlaneManager.prototype, {
     if (ui) ui.toast(`🎯 Missile Mode: ${plane.missileMode} (AAM: ${plane.ammoAAM} • AGM: ${plane.ammoAGM})`);
   },
 
-  // v32.7.0 WAR THUNDER CRIT / KILL BANNER
-  showCritBanner(text, kind = "crit") {
+  // v32.7.2 WAR THUNDER CRIT / TARGET DESTROYED BANNER (+$CASH & +XP SUBLINE)
+  showCritBanner(text, kind = "crit", subText = "") {
     const el = this._wtCritEl || (this._wtCritEl = document.getElementById("wt-crit-banner"));
     if (!el) return;
-    el.textContent = text;
+    el.innerHTML = subText
+      ? `${text}<span class="wt-crit-sub">${subText}</span>`
+      : text;
     el.classList.remove("hidden", "kill", "warn");
     if (kind === "kill") el.classList.add("kill");
     else if (kind === "warn") el.classList.add("warn");
     if (this._wtCritTimer) clearTimeout(this._wtCritTimer);
-    this._wtCritTimer = setTimeout(() => { el.classList.add("hidden"); }, kind === "kill" ? 2800 : 1900);
+    this._wtCritTimer = setTimeout(() => { el.classList.add("hidden"); }, kind === "kill" ? 3100 : 1800);
   },
 
-  // v32.7.0 MOUSE-WHEEL / KEY WEAPON CYCLER (GUNS <-> AAM <-> AGM <-> BOMB <-> ROCKET) + UNIFIED FIRE!
+  // v32.7.2 MOUSE-WHEEL / KEY WEAPON CYCLER (GUNS <-> AAM <-> AGM <-> BOMB <-> ROCKET) — ZERO TOAST SPAM!
   cycleWeaponMode(plane, dir = 1, ui = null, audio = null, forceMode = null) {
     if (!plane || !plane.spec.military) return;
-    const modes = ["CANNON", "AAM", "AGM"];
-    if ((plane.spec.ammoBombs || 0) > 0) modes.push("BOMB");
-    if ((plane.spec.ammoRockets || 0) > 0) modes.push("ROCKET");
+    const modes = ["CANNON"];
+    if ((plane.spec.ammoAAM || 0) > 0 || (plane.ammoAAM || 0) > 0) modes.push("AAM");
+    if ((plane.spec.ammoAGM || 0) > 0 || (plane.ammoAGM || 0) > 0) modes.push("AGM");
+    if ((plane.spec.ammoBombs || 0) > 0 || (plane.ammoBombs || 0) > 0) modes.push("BOMB");
+    if ((plane.spec.ammoRockets || 0) > 0 || (plane.ammoRockets || 0) > 0) modes.push("ROCKET");
     if (forceMode && modes.includes(forceMode)) {
       plane.weaponMode = forceMode;
     } else if (forceMode) {
-      if (ui) ui.toast(`⚠ ${plane.spec.name} does not carry ${forceMode} ordnance!`, true);
       return;
     } else {
       const curIdx = Math.max(0, modes.indexOf(plane.weaponMode || "CANNON"));
@@ -45,16 +48,6 @@ Object.assign(KK.PlaneManager.prototype, {
       plane.missileMode = plane.weaponMode;
     }
     if (audio && audio.playThermalClick) audio.playThermalClick();
-    if (ui) {
-      const wm = plane.weaponMode;
-      const lbl = wm === "CANNON"
-        ? `🔫 GUNS: ${plane.spec.cannonName || "Autocannon"} (${plane.ammoCannon} rds)`
-        : (wm === "AAM" ? `🚀 AAM: ${plane.spec.aamName || "AAM"} (${plane.ammoAAM || 0} left)`
-        : (wm === "AGM" ? `🎯 AGM: ${plane.spec.agmName || "AGM"} (${plane.ammoAGM || 0} left)`
-        : (wm === "BOMB" ? `💣 BOMBS: ${plane.spec.bombName || "FAB-500"} (${plane.ammoBombs || 0} left) — CCIP ACTIVE`
-        : `🔥 ROCKETS: ${plane.spec.rocketName || "S-8"} (${plane.ammoRockets || 0} left) — CCIP ACTIVE`)));
-      ui.toast(`SELECTED WEAPON → ${lbl}`);
-    }
   },
 
   fireSelectedWeapon(plane, game) {
@@ -72,6 +65,53 @@ Object.assign(KK.PlaneManager.prototype, {
     }
   },
 
+  _buildBombMesh() {
+    if (!this._bombSharedMats) {
+      this._bombSharedMats = {
+        olive: new THREE.MeshStandardMaterial({ color: 0x3b4836, roughness: 0.58, metalness: 0.45 }),
+        band:  new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.42, metalness: 0.25 }),
+        steel: new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.35, metalness: 0.78 }),
+        fin:   new THREE.MeshStandardMaterial({ color: 0x2a3327, roughness: 0.65, metalness: 0.45 })
+      };
+    }
+    const m = this._bombSharedMats;
+    const grp = new THREE.Group();
+    // Nose along +Z so lookAt(vel) points nose forward along trajectory!
+    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 1.45, 12), m.olive);
+    body.rotation.x = Math.PI * 0.5;
+    grp.add(body);
+    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 12), m.olive);
+    nose.rotation.x = Math.PI * 0.5;
+    nose.position.z = 1.08;
+    grp.add(nose);
+    const fuze = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 0.18, 8), m.steel);
+    fuze.rotation.x = Math.PI * 0.5;
+    fuze.position.z = 1.46;
+    grp.add(fuze);
+    const heBand = new THREE.Mesh(new THREE.CylinderGeometry(0.248, 0.248, 0.16, 12), m.band);
+    heBand.rotation.x = Math.PI * 0.5;
+    heBand.position.z = 0.55;
+    grp.add(heBand);
+    const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.26, 0.75, 12), m.olive);
+    tailCone.rotation.x = Math.PI * 0.5;
+    tailCone.position.z = -1.08;
+    grp.add(tailCone);
+    // 4 cruciform tail stabilizer fins + circular box-fin shroud
+    const finGeo = new THREE.BoxGeometry(0.035, 0.62, 0.52);
+    const finV = new THREE.Mesh(finGeo, m.fin);
+    finV.position.z = -1.32;
+    grp.add(finV);
+    const finH = new THREE.Mesh(finGeo, m.fin);
+    finH.rotation.z = Math.PI * 0.5;
+    finH.position.z = -1.32;
+    grp.add(finH);
+    const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.24, 14, 1, true), m.fin);
+    shroud.rotation.x = Math.PI * 0.5;
+    shroud.position.z = -1.44;
+    grp.add(shroud);
+    return grp;
+  },
+
   dropBomb(plane, game) {
     if (!plane || plane.ordnanceCd > 0) return;
     if ((plane.ammoBombs || 0) <= 0) {
@@ -79,24 +119,19 @@ Object.assign(KK.PlaneManager.prototype, {
       return;
     }
     plane.ammoBombs--;
-    plane.ordnanceCd = 0.45;
-    const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.24, 0.30, 2.4, 8),
-      new THREE.MeshStandardMaterial({ color: 0x3b443b, roughness: 0.65, metalness: 0.4 })
-    );
-    mesh.rotation.x = Math.PI * 0.5;
-    const gx = plane.gx, gy = plane.gy - 1.5, gz = plane.gz;
+    plane.ordnanceCd = 0.38;
+    const mesh = this._buildBombMesh();
+    const gx = plane.gx, gy = plane.gy - 1.6, gz = plane.gz;
     this.world.toLocal(gx, gy, gz, mesh.position);
     this.scene.add(mesh);
     this.activeMissiles.push({
       mesh, kind: "BOMB", fromLocal: true, targetRef: null,
       gx, gy, gz,
-      vx: plane.vx || 0, vy: (plane.vy || 0) - 2.0, vz: plane.vz || 0,
+      vx: plane.vx || 0, vy: (plane.vy || 0) - 2.5, vz: plane.vz || 0,
       spd: Math.hypot(plane.vx || 0, plane.vy || 0, plane.vz || 0),
-      maxSpd: 420, accel: 0, turnRate: 0, life: 22.0, smokeCd: 0.08
+      maxSpd: 460, accel: 0, turnRate: 0, life: 24.0, smokeCd: 0.08
     });
     if (game && game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
-    if (game && game.ui) game.ui.toast(`💣 ${plane.spec.bombName || "BOMB"} AWAY! (${plane.ammoBombs} left)`);
   },
 
   fireRocket(plane, game) {
@@ -745,9 +780,6 @@ Object.assign(KK.PlaneManager.prototype, {
     this.lockedTargetId = next.id;
     this.lockProgress = 0.25;
     if (game && game.audio && game.audio.playRadarCycle) game.audio.playRadarCycle();
-    if (game && game.ui) {
-      game.ui.toast(`📡 RADAR TRACKING [${next.kind}]: ${next.name} (${(next.dist / 1000).toFixed(2)} km)`);
-    }
     return next;
   },
 
@@ -993,40 +1025,81 @@ Object.assign(KK.PlaneManager.prototype, {
     }
     if (ccipEl) {
       const wm = ap ? (ap.weaponMode || "CANNON") : "CANNON";
-      if (showPlaneHud && !ap.onGround && (wm === "BOMB" || wm === "ROCKET")) {
-        // Compute live ballistic CCIP ground impact point!
-        let bx = ap.gx, by = ap.gy - 1.5, bz = ap.gz;
-        let bvx = ap.vx || 0, bvy = (ap.vy || 0) - 2.0, bvz = ap.vz || 0;
+      const showCcip = !!(showPlaneHud && !ap.onGround && (wm === "BOMB" || wm === "ROCKET"));
+      if (showCcip) {
+        // Exact-match ballistic CCIP ground/water impact point (matches bomb g=19.62 / rocket g=4.5!)
+        const seaLvl = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+        let bx = ap.gx, by = ap.gy - 1.6, bz = ap.gz;
+        let bvx = ap.vx || 0, bvy = (ap.vy || 0) - 2.5, bvz = ap.vz || 0;
         if (wm === "ROCKET") {
           this._tmpFwd.set(0, 0, 1).applyQuaternion(ap.quat).normalize();
           const rs = (ap.speedMs || 120) + 340;
           bvx = this._tmpFwd.x * rs; bvy = this._tmpFwd.y * rs; bvz = this._tmpFwd.z * rs;
         }
         let hitGround = false;
-        const stepT = wm === "BOMB" ? 0.25 : 0.12;
-        for (let s = 0; s < 32; s++) {
+        const stepT = wm === "BOMB" ? 0.14 : 0.10;
+        const grav  = wm === "BOMB" ? 19.62 : 4.5;
+        for (let s = 0; s < 64; s++) {
+          bvy -= grav * stepT;
           bx += bvx * stepT; by += bvy * stepT; bz += bvz * stepT;
-          bvy -= 9.81 * stepT;
-          const th = this.world.getTerrainInfo(bx, bz, false).height;
+          const th = Math.max(seaLvl, this.world.getTerrainInfo(bx, bz, false).height);
           if (by <= th + 0.5) { by = th + 0.5; hitGround = true; break; }
         }
         if (hitGround) {
+          // 3D World Ground Bomb Sight Reticle (glowing War Thunder arcade/RB ground ring!)
+          if (wm === "BOMB") {
+            if (!this._bombGroundReticle) {
+              const rg = new THREE.Group();
+              const rMat = new THREE.MeshBasicMaterial({ color: 0x38f29e, side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthWrite: false });
+              const oMat = new THREE.MeshBasicMaterial({ color: 0x38f29e, side: THREE.DoubleSide, transparent: true, opacity: 0.34, depthWrite: false });
+              const outer = new THREE.Mesh(new THREE.RingGeometry(15.0, 16.8, 36), oMat);
+              outer.rotation.x = -Math.PI * 0.5; rg.add(outer);
+              const inner = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.4, 24), rMat);
+              inner.rotation.x = -Math.PI * 0.5; rg.add(inner);
+              const dot = new THREE.Mesh(new THREE.CircleGeometry(1.1, 14), rMat);
+              dot.rotation.x = -Math.PI * 0.5; rg.add(dot);
+              const bar1 = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 0.7), rMat);
+              bar1.rotation.x = -Math.PI * 0.5; rg.add(bar1);
+              const bar2 = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 16.0), rMat);
+              bar2.rotation.x = -Math.PI * 0.5; rg.add(bar2);
+              this.scene.add(rg);
+              this._bombGroundReticle = rg;
+            }
+            this._bombGroundReticle.visible = true;
+            this.world.toLocal(bx, by + 0.55, bz, this._bombGroundReticle.position);
+            const pulse = 1.0 + Math.sin(performance.now() * 0.008) * 0.06;
+            this._bombGroundReticle.scale.set(pulse, 1, pulse);
+          } else if (this._bombGroundReticle) {
+            this._bombGroundReticle.visible = false;
+          }
           this.world.toLocal(bx, by, bz, this._tmpV2);
           this._tmpV2.project(camera);
           if (this._tmpV2.z < 1.0 && Math.abs(this._tmpV2.x) <= 0.96 && Math.abs(this._tmpV2.y) <= 0.96) {
             ccipEl.style.transform = `translate3d(${((this._tmpV2.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-this._tmpV2.y * 0.5 + 0.5) * H).toFixed(1)}px, 0)`;
             ccipEl.classList.remove("hidden");
           } else { ccipEl.classList.add("hidden"); }
-        } else { ccipEl.classList.add("hidden"); }
+        } else {
+          ccipEl.classList.add("hidden");
+          if (this._bombGroundReticle) this._bombGroundReticle.visible = false;
+        }
       } else {
         ccipEl.classList.add("hidden");
+        if (this._bombGroundReticle) this._bombGroundReticle.visible = false;
       }
     }
     if (glocEl) {
-      if (showPlaneHud && ap.pilotGStamina !== undefined && ap.pilotGStamina < 0.92) {
-        const vigOp = Math.min(0.92, Math.pow(1.0 - ap.pilotGStamina, 1.35) * 0.95);
-        glocEl.classList.toggle("redout", (ap.gLoad || 1) < -1.5);
-        glocEl.style.opacity = vigOp.toFixed(3);
+      if (showPlaneHud) {
+        const blk = ap.blackoutLevel || 0;
+        const red = ap.redoutLevel || 0;
+        if (red > blk && red > 0.015) {
+          glocEl.classList.add("redout");
+          glocEl.style.opacity = Math.min(0.68, red * 0.68).toFixed(3);
+        } else if (blk > 0.015) {
+          glocEl.classList.remove("redout");
+          glocEl.style.opacity = Math.min(0.92, blk * 0.92).toFixed(3);
+        } else if (glocEl.style.opacity !== "0") {
+          glocEl.style.opacity = "0";
+        }
       } else if (glocEl.style.opacity !== "0") {
         glocEl.style.opacity = "0";
       }
@@ -1177,7 +1250,7 @@ Object.assign(KK.PlaneManager.prototype, {
         if (game.progression.addXp) game.progression.addXp(250, `Shot down ${j.callsign}`);
         game.progression.unlock("splash_patrol");
       }
-      if (game.ui) game.ui.toast(`💥 SPLASH ONE! Destroyed ${j.callsign} (${weaponLabel})! +$4,500 & +250 XP!`);
+      this.showCritBanner("💥 TARGET DESTROYED", "kill", `${j.callsign} (${weaponLabel})  •  +$4,500  •  +250 XP`);
     }
   },
 
@@ -1886,12 +1959,6 @@ Object.assign(KK.PlaneManager.prototype, {
     this._spawnGuidedMissile(ox, oy, oz, vx, vy, vz, kind, guideTarget, true, game);
 
     if (game && game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(kind === "AAM");
-    if (game && game.ui) {
-      const mLabel = kind === "AAM" ? (plane.spec.aamName || "AAM") : (plane.spec.agmName || "AGM");
-      game.ui.toast(guideTarget
-        ? `🚀 FOX-${kind === "AAM" ? "3" : "2"}! ${mLabel} tracking ${guideTarget.name}!`
-        : `🚀 ${mLabel} launched (boresight — press [Shift] to lock radar target!)`);
-    }
     if (game && game.network && game.network.send) {
       game.network.send({
         type: "rocket_fire", x: +ox.toFixed(1), y: +oy.toFixed(1), z: +oz.toFixed(1),
@@ -2002,7 +2069,7 @@ Object.assign(KK.PlaneManager.prototype, {
       }
 
       if (m.kind === "BOMB") {
-        m.vy -= 9.81 * dt;
+        m.vy -= 19.62 * dt;
         m.gx += m.vx * dt; m.gy += m.vy * dt; m.gz += m.vz * dt;
         this.world.toLocal(m.gx, m.gy, m.gz, m.mesh.position);
         m.mesh.lookAt(m.mesh.position.x + m.vx, m.mesh.position.y + m.vy, m.mesh.position.z + m.vz);
@@ -2043,7 +2110,8 @@ Object.assign(KK.PlaneManager.prototype, {
         game.particles.emitRGB(m.gx, m.gy, m.gz, 0, 0.4, 0, 0.94, 0.96, 1.0, 1.35, 0.0, 1.8);
       }
 
-      const gh = this.world.getTerrainInfo(m.gx, m.gz, false).height;
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      const gh = Math.max(seaL, this.world.getTerrainInfo(m.gx, m.gz, false).height);
       let detonated = (m.gy <= gh + 0.4 || m.life <= 0);
       let directTarget = null;
       if (!detonated && tgtValid && tx !== null) {
@@ -2056,7 +2124,7 @@ Object.assign(KK.PlaneManager.prototype, {
 
       if (detonated) {
         const hitY = Math.max(gh + 0.5, m.gy);
-        const blastScale = m.kind === "BOMB" ? 7.2 : (m.kind === "AGM" ? 4.8 : (m.kind === "ROCKET" ? 2.6 : 3.6));
+        const blastScale = m.kind === "BOMB" ? 7.8 : (m.kind === "AGM" ? 4.8 : (m.kind === "ROCKET" ? 2.6 : 3.6));
         if (game && game.particles) {
           game.particles.emitCrashBurst(m.gx, hitY, m.gz, blastScale, "rock", game.weather ? game.weather.weather : "clear");
         }
@@ -2065,28 +2133,29 @@ Object.assign(KK.PlaneManager.prototype, {
         }
         if (m.fromLocal && game) {
           if (m.kind === "BOMB" || m.kind === "ROCKET") {
-            const rad = m.kind === "BOMB" ? 38.0 : 14.0;
-            const dmg = m.kind === "BOMB" ? 650 : 140;
+            const rad = m.kind === "BOMB" ? 40.0 : 14.0;
+            const dmg = m.kind === "BOMB" ? 700 : 140;
             if (game.aiFortress && game.aiFortress.applyExplosionAt) game.aiFortress.applyExplosionAt(m.gx, hitY, m.gz, rad, dmg, game);
             if (game.oceanCryptids && game.oceanCryptids.applyWeaponHit) {
               const ocH = game.oceanCryptids.applyWeaponHit(m.gx, hitY, m.gz, dmg * 0.45, m.gx, m.gz, null, game.audio, game.ui, game.network);
-              if (ocH && ocH.hit) this.showCritBanner(`💥 ${m.kind} DIRECT HIT ON ${ocH.name || "TARGET"}!`, "crit");
+              if (ocH && ocH.hit) this.showCritBanner(`💥 ${m.kind} DIRECT HIT`, "crit", `${ocH.name || "TARGET"} STRUCK`);
             }
           }
           if (directTarget && directTarget.source === "patrol_jet") {
             this._destroyPatrolJet(directTarget.ref, game, m.kind === "AAM" ? "AAM SEEKER" : "AGM");
-            this.showCritBanner("💥 AIRCRAFT DESTROYED +$4,500", "kill");
           } else if (directTarget && directTarget.source === "fortress_drone" && directTarget.ref) {
             directTarget.ref.hp = 0;
             if (game.aiFortress && game.aiFortress.applyExplosionAt) {
               game.aiFortress.applyExplosionAt(m.gx, hitY, m.gz, 20.0, 320, game);
             }
+            game.money = (game.money || 0) + 1800;
+            if (game.progression && game.progression.addXp) game.progression.addXp(120, "Destroyed UCAV Drone");
             if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "DRONE SPLASHED!");
-            this.showCritBanner("💥 UCAV DRONE DESTROYED!", "kill");
+            this.showCritBanner("💥 TARGET DESTROYED", "kill", "UCAV DRONE  •  +$1,800  •  +120 XP");
           } else if (directTarget && directTarget.source === "local_spawned_plane" && directTarget.ref) {
             this.damageLocalPlane(directTarget.ref, 85, m.kind === "AAM" ? "MANPADS / AAM" : "AGM", game);
             if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "AIRCRAFT HIT!");
-            this.showCritBanner("💥 CRITICAL HIT — AIRCRAFT STRUCK!", "crit");
+            this.showCritBanner("💥 CRITICAL HIT", "crit", "AIRCRAFT STRUCK");
           } else if (directTarget && directTarget.source === "mecha" && game.savannaMechas && game.savannaMechas.checkProjectileHit) {
             game.savannaMechas.checkProjectileHit(m.gx - dirX * 14, hitY - dirY * 14, m.gz - dirZ * 14, dirX, dirY, dirZ, 75, 152, game.particles, game.audio, game);
             if (game.showCombatHitmarker) game.showCombatHitmarker("crit", "ATGM HIT MECHA!");

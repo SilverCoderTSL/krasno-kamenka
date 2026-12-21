@@ -324,6 +324,16 @@ KK.UIManager = class UIManager {
     bindQuick("qbtn-boat-cam", cycleCam);
 
     // Aviation Actions
+    bindQuick("qbtn-flt-ctrl", () => {
+      const g = this.game;
+      g.planeControlMode = (g.planeControlMode === 2) ? 1 : 2;
+      if (g.planeControlMode === 2) { g.camOrbitYaw = 0; g.camOrbitPitch = 0; }
+      this.toast(g.planeControlMode === 2 ? "✈ Flight Mode [N]: MOUSE-AIM (Hold Alt Free-Look)" : "✈ Flight Mode [N]: KEYBOARD (Arrow Keys + A/D)");
+    });
+    bindQuick("qbtn-flt-flaps", () => {
+      const ap = this.game.planes && this.game.planes.activePlane;
+      if (ap && this.game.planes.cycleFlaps) this.game.planes.cycleFlaps(ap, this.game.ui, this.game.audio);
+    });
     bindQuick("qbtn-flt-gear", () => {
       const ap = this.game.planes && this.game.planes.activePlane;
       if (ap) { ap.gearDown = !ap.gearDown; this.toast("Landing Gear [G]: " + (ap.gearDown ? "DOWN" : "UP")); }
@@ -371,7 +381,7 @@ KK.UIManager = class UIManager {
     el.textContent = msg;
     el.className = "toast-banner show" + (isWarn ? " warn" : "");
     clearTimeout(this.toastTimeout);
-    this.toastTimeout = setTimeout(() => { el.classList.remove("show"); }, 3800);
+    this.toastTimeout = setTimeout(() => { el.classList.remove("show"); }, isWarn ? 2800 : 2100);
   }
 
   showSurrealEcho(message, kicker = "✨ ECHO // 200+ KM/H") {

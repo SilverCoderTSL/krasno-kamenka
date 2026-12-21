@@ -768,53 +768,55 @@ Object.assign(KK.Game.prototype, {
               }
               this._mAimQ.copy(activePlaneNow.quat).invert();
               this._mAimV1.applyQuaternion(this._mAimQ).normalize();
-              const errYaw   = Math.atan2(this._mAimV1.x, Math.max(0.08, this._mAimV1.z));
-              const errPitch = Math.atan2(this._mAimV1.y, Math.max(0.08, Math.hypot(this._mAimV1.x, this._mAimV1.z)));
-              const glocMult = (activePlaneNow.pilotGStamina !== undefined && activePlaneNow.pilotGStamina <= 0.08) ? 0.25 : 1.0;
+              const errYaw   = Math.atan2(this._mAimV1.x, Math.max(0.15, this._mAimV1.z));
+              const errPitch = Math.atan2(this._mAimV1.y, Math.max(0.15, Math.hypot(this._mAimV1.x, this._mAimV1.z)));
+              const glocMult = (activePlaneNow.pilotGStamina !== undefined && activePlaneNow.pilotGStamina <= 0.08) ? 0.30 : 1.0;
               if (isHeli) {
-                mYaw   = Math.max(-1, Math.min(1, errYaw * 2.4));
-                mPitch = Math.max(-1, Math.min(1, -errPitch * 1.85));
-                mRoll  = Math.max(-1, Math.min(1, -errYaw * 0.65));
+                mYaw   = Math.max(-1, Math.min(1, errYaw * 1.8));
+                mPitch = Math.max(-1, Math.min(1, -errPitch * 1.5));
+                mRoll  = Math.max(-1, Math.min(1, -errYaw * 0.55));
               } else {
-                // Roll aircraft lift vector (+Y) into the turn (full 86° bank!), pull +G onto aim circle, minimal coordinated rudder!
+                // Smooth closed-loop bank-angle Instructor: auto-levels wings when aiming straight!
                 this._mAimV2.set(0, 1, 0).applyQuaternion(this._mAimQ);
                 const curBank = Math.atan2(this._mAimV2.x, this._mAimV2.y);
-                const aimMag = Math.hypot(errYaw, errPitch);
-                let desiredBank = Math.max(-1.48, Math.min(1.48, -errYaw * 2.8));
-                if (aimMag > 0.22 && Math.abs(errYaw) > 0.14) {
-                  // Align lift vector onto the target plane for crisp War Thunder high-G bank-and-yank!
-                  const liftRoll = Math.atan2(-this._mAimV1.x, Math.max(0.12, this._mAimV1.y));
-                  desiredBank = Math.max(-1.52, Math.min(1.52, desiredBank * 0.55 + liftRoll * 0.45));
-                }
+                const yawDead = Math.abs(errYaw) < 0.025 ? 0 : errYaw;
+                const pitDead = Math.abs(errPitch) < 0.020 ? 0 : errPitch;
+                const desiredBank = Math.max(-1.25, Math.min(1.25, -yawDead * 2.1));
                 let bankErr = desiredBank - curBank;
                 while (bankErr > Math.PI) bankErr -= Math.PI * 2;
                 while (bankErr < -Math.PI) bankErr += Math.PI * 2;
-                mRoll  = Math.max(-1, Math.min(1, bankErr * 2.6)) * glocMult;
-                mPitch = Math.max(-1, Math.min(1, -errPitch * 3.0)) * glocMult;
-                // Minimal coordinated rudder trim (prevents rudderSlipDrag speed bleed!)
-                mYaw   = Math.max(-0.35, Math.min(0.35, errYaw * 0.55)) * glocMult;
+                mRoll  = Math.max(-1, Math.min(1, bankErr * 1.75)) * glocMult;
+                mPitch = Math.max(-1, Math.min(1, -pitDead * 2.05)) * glocMult;
+                mYaw   = Math.max(-0.28, Math.min(0.28, yawDead * 0.42)) * glocMult;
               }
-              // Gentle chase follow-through so pointing once holds a sustained turn without fighting the player!
-              const decay = Math.exp(-dt * 0.95);
+              const decay = Math.exp(-dt * 1.35);
               this.camOrbitYaw *= decay;
               this.camOrbitPitch *= decay;
             } else if (!freeLookHeld) {
-              // Free-cursor proportional War Thunder mouse-aim
+              // Free-cursor War Thunder Instructor: generous center deadzone auto-levels wings so you can fly dead straight!
               const nx = this._mouseNdcX || 0;
               const ny = this._mouseNdcY || 0;
-              const dz = 0.04;
+              const dz = 0.075;
               const ax = Math.abs(nx) > dz ? (nx - Math.sign(nx) * dz) / (1 - dz) : 0;
               const ay = Math.abs(ny) > dz ? (ny - Math.sign(ny) * dz) / (1 - dz) : 0;
-              const sx = Math.sign(ax) * Math.pow(Math.min(1, Math.abs(ax)), 1.2);
-              const sy = Math.sign(ay) * Math.pow(Math.min(1, Math.abs(ay)), 1.2);
+              const sx = Math.sign(ax) * Math.pow(Math.min(1, Math.abs(ax)), 1.55);
+              const sy = Math.sign(ay) * Math.pow(Math.min(1, Math.abs(ay)), 1.55);
               if (isHeli) {
-                mYaw   = Math.max(-1, Math.min(1, -sx * 1.15));
-                mPitch = Math.max(-1, Math.min(1,  sy * 1.0));
-                mRoll  = Math.max(-1, Math.min(1,  sx * 0.55));
+                mYaw   = Math.max(-1, Math.min(1, -sx * 0.95));
+                mPitch = Math.max(-1, Math.min(1,  sy * 0.85));
+                mRoll  = Math.max(-1, Math.min(1,  sx * 0.45));
               } else {
-                mRoll  = Math.max(-1, Math.min(1,  sx * 1.25));
-                mPitch = Math.max(-1, Math.min(1,  sy * 1.18));
-                mYaw   = Math.max(-0.35, Math.min(0.35, -sx * 0.30));
+                // Closed-loop bank-angle control: center cursor auto-levels wings, off-center holds proportional bank!
+                this._mAimQ.copy(activePlaneNow.quat).invert();
+                this._mAimV2.set(0, 1, 0).applyQuaternion(this._mAimQ);
+                const curBank = Math.atan2(this._mAimV2.x, this._mAimV2.y);
+                const desiredBank = sx * 1.28; // max ~73 deg bank
+                let bankErr = desiredBank - curBank;
+                while (bankErr > Math.PI) bankErr -= Math.PI * 2;
+                while (bankErr < -Math.PI) bankErr += Math.PI * 2;
+                mRoll  = Math.max(-1, Math.min(1, bankErr * 1.85));
+                mPitch = Math.max(-1, Math.min(1, sy * 0.92 - Math.abs(sx) * 0.22));
+                mYaw   = Math.max(-0.26, Math.min(0.26, -sx * 0.24));
               }
             }
           }
