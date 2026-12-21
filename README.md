@@ -26,8 +26,33 @@ npx serve .
 | **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `L` Flashlight · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
 | **Armor & Turrets** | `LMB` Cannon · `RMB` Scope · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Armor Viewer · `` ` `` LRF/FCS · `MMB` Turret Freeze |
 | **Aviation** | `W/S` Throttle · `Arrow Keys` Pitch/Roll · `A/D` Rudder · `G` Gear · `V` VTOL · `1/2/3` Weapons · `B` Flares · `Space` Airbrake |
-| **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `L/K` Nav Lights / Searchlight |
+| **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `X` Naval X-Ray · `B` Bilge Pump · `R` Damage Control · `G` Decoy Flare · `LMB` Deck Guns · `L/K` Nav Lights / Searchlight |
 | **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.6.3 ONLINE — Naval Overhaul, WW2 Liberty Ship, Pepel-140 & Wraith Revamp, F-205E Twin Rail-Autocannons & World Polish
+
+### 1. Naval Mortality, Animated Naval X-Ray (`[X]`) & WW2 EC2-S-C1 Liberty-Class Cargo Ship (`js/vehicles/boats/boats.js`, `js/config/world_and_map.js`, `js/ocean_cryptids.js`, `js/hazards.js`, `js/ui/*`)
+- **Drivable WW2 Liberty Ship (`SS Krasnaya Liberty`):** Added a 112m × 16.8m EC2-S-C1 Liberty-Class cargo vessel built with clean multi-tier `ExtrudeGeometry` raked-bow/cruiser-stern hulls, 5 cargo holds, 3 kingpost masts & derrick booms, 3-tier bridge superstructure with working 1st-person bridge helm view (`[C]`), raked funnel with live smoke plume, 4 lifeboats, 4 heavy vehicle tie-down bays (250t payload), stern loading ramp, and live camera-tracking **Bow 3"/50 (76mm)** + **Stern 5"/38 (127mm)** rotating/elevating/recoiling naval turrets (`[LMB]`).
+- **Naval Mortality, Progressive Flooding & Damage Control:** Vessels are no longer immortal — all 5 ships feature Hull HP, watertight bulkheads with progressive overflow flooding across compartments, open-ramp downflooding in rough seas, bilge pumps (`[B]`), damage control patching & firefighting (`[R]`), capsizing, sinking, Harbor Modal repair/salvage, rudder inertia, multi-point shoal grounding, and real hull-breaching threats from **Cat 2–5 Hurricanes**, **Phantom Dreadnought (460mm)**, **Abyssal Megalodon**, and **Kraken**.
+- **Animated 3D Naval X-Ray (`[X]`):** Hold `[X]` at the helm to inspect live animated internals (Liberty Ship's 3-cylinder triple-expansion steam engine, boilers, shaft tunnel, live rudder quadrant, magazines, and rising translucent blue compartmental floodwater).
+- **Naval UX & Spawning:** Launched ships spawn cleanly offshore in deep water away from coasts, increased Yamato spawn distances (`780m` natural / `560m` forced summon), fixed `[G]` bridge decoy flares, removed overlapping bottom boat toast/ramp bars, and upgraded the Naval HUD & Harbor Modal.
+
+### 2. Ostrov Pepel-140 (Site-140) & Anomaly-09 "Plakuchiy" Overhaul (`js/cryptids/wraith_*.js`, `js/world/outer_islands/pepel140_chernograd.js`, `js/world/road_river_network.js`, `js/world/structures/*`)
+- **Full Island Road Network & Clean Tunnels:** Connected Chernograd-0, dead cities, Unit-4 Reactor, CZD Airfield, Duga-140, and survivor bastions with terrain-conforming roads; removed raised tunnel floor slabs and excluded roadside fences & trees from tunnel bores and landmarks.
+- **Overhauled Wraith AI, Hitboxes, Audio & Multiplayer Sync:** Upgraded Anomaly-09 "Plakuchiy" stalking/ambush/combat behavior, anatomical hitboxes, procedural audio, unified Unit-4/Pepel-140 radiation zones, and host-synced Wraith & Bastion gate multiplayer state.
+- **CZD Airfield Hangar Restored:** Restored the visible open-bay steel aircraft hangar, glowing cyan summon pad, and beacon beside the Chernograd-0 Dead-Zone Airfield runway.
+
+### 3. F-205E "Edelklinge" Twin 35mm Rail-Autocannons & Aviation Polish (`js/vehicles/planes/*`, `js/audio/audio_weapons.js`, `js/core/input_and_boarding.js`)
+- **Twin 35mm Rail-Autocannons:** Added symmetric exterior stealth cheek pods with recoiling barrels & 3D muzzle-flash cones, symmetric twin rail-autocannon 3D X-Ray internals (dual drums, chutes, breeches, recoil dampers, rail coils), simultaneous twin-barrel firing with burnt-orange tracers, dedicated rail-autocannon audio, and twin-bar cockpit MFD indicators.
+- **Cockpit MFD X-Ray & Breakup Fixes:** Fixed the cockpit MFD damage/X-Ray diagram so engines, weapons, fuel tanks, and pilot render properly; refined mid-air breakup to cleanly sever the aft tail section with weighted tumble; and permanently blocked re-boarding split-in-two aircraft so panic double-tapping `[F]` keeps you parachuting safely.
+
+### 4. Ocean Ports Remake, Spawnable Airfields, Custom Cockpits & Vehicle Dirt (`js/world/outer_islands/ports_airports.js`, `js/start_menu.js`, `js/vehicles/cockpits/american_trucks_muscle.js`, `js/physics.js`)
+- **Ocean Ports / Moats Drastic Remake:** Replaced axis-aligned port colliders with yaw-oriented box colliders (eliminating invisible walls on rotated piers), added visible shore causeways and 1:1-aligned side boat launch slipways (eliminating invisible ramps), and upgraded all ports with harbor master towers, floodlights, bollards, rubber fenders, channel beacons, stacked containers, and articulated cranes.
+- **Spawnable Airfields:** Airfields (`✈`) are now directly selectable on the Start Menu spawn map alongside Settlements and Ocean Ports, deploying right beside the Hangar Summon Pad.
+- **Custom Truck & Muscle Car Cockpits:** Added classic 6-dial analog old-school cockpits (mechanical odometer, `P R N D 2 1` indicator, woodgrain trim, cassette radio, rotary HVAC knobs, column shifter) for **Bowline Silvano 1500** & **Valford V-150**, and modern track racing cockpits (14-LED shift bar, digital tach, angled carbon telemetry screen, dual dash gauge pods, red push-start button) for **Bowline Corsair SS** & **Valford Stallion GT**.
+- **Off-Road Vehicle Dirt Restored:** Expanded dirty surface detection (`bad_road`, `grass`, `sand`, `volcanic`, `mud`, `dirt`, `gravel`, `shale`) and forced paint dirt shader compilation so off-roading visibly coats vehicles again.
 
 ---
 
