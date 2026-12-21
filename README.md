@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.6.3 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.6.4 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -31,7 +31,7 @@ npx serve .
 
 ---
 
-## What's New in v32.6.3 ONLINE — Naval Overhaul, WW2 Liberty Ship, Pepel-140 & Wraith Revamp, F-205E Twin Rail-Autocannons & World Polish
+## What's New in v32.6.4 ONLINE — Naval Overhaul, WW2 Liberty Ship, Pepel-140 & Wraith Revamp, F-205E Twin Rail-Autocannons & World Polish
 
 ### 1. Naval Mortality, Animated Naval X-Ray (`[X]`) & WW2 EC2-S-C1 Liberty-Class Cargo Ship (`js/vehicles/boats/boats.js`, `js/config/world_and_map.js`, `js/ocean_cryptids.js`, `js/hazards.js`, `js/ui/*`)
 - **Drivable WW2 Liberty Ship (`SS Krasnaya Liberty`):** Added a 112m × 16.8m EC2-S-C1 Liberty-Class cargo vessel built with clean multi-tier `ExtrudeGeometry` raked-bow/cruiser-stern hulls, 5 cargo holds, 3 kingpost masts & derrick booms, 3-tier bridge superstructure with working 1st-person bridge helm view (`[C]`), raked funnel with live smoke plume, 4 lifeboats, 4 heavy vehicle tie-down bays (250t payload), stern loading ramp, and live camera-tracking **Bow 3"/50 (76mm)** + **Stern 5"/38 (127mm)** rotating/elevating/recoiling naval turrets (`[LMB]`).

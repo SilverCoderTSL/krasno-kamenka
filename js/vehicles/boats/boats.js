@@ -2304,7 +2304,7 @@ KK.BoatManager = class BoatManager {
       if (b.deckGuns && b.deckGuns.length > 0) {
         const gRef = window._kkGame;
         let targetYawLocal = null, targetPitch = 0;
-        if (isActive && gRef && gRef.camera) {
+        if (b === this.activeBoat && gRef && gRef.camera) {
           if (!this._tmpAim) this._tmpAim = new THREE.Vector3();
           gRef.camera.getWorldDirection(this._tmpAim);
           const worldAimYaw = Math.atan2(this._tmpAim.x, this._tmpAim.z);
