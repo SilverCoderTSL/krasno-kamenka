@@ -952,7 +952,7 @@ Object.assign(KK.PlaneManager.prototype, {
         aimCircle.classList.toggle("freelook", !!game._planeFreeLook);
         if (!game.pointerLocked && !game.isDraggingMouse) {
           const ax = ((game._mouseNdcX || 0) * 0.5 + 0.5) * W;
-          const ay = (-(game._mouseNdcY || 0) * 0.5 + 0.5) * H;
+          const ay = ((game._mouseNdcY || 0) * 0.5 + 0.5) * H;
           aimCircle.style.left = `${ax.toFixed(1)}px`; aimCircle.style.top = `${ay.toFixed(1)}px`;
         } else {
           aimCircle.style.left = "50%"; aimCircle.style.top = "50%";

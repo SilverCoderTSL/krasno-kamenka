@@ -756,7 +756,16 @@ Object.assign(KK.Game.prototype, {
               this._mAimQ  = new THREE.Quaternion();
             }
             if (!freeLookHeld && (this.pointerLocked || this.isDraggingMouse)) {
-              this._mAimV1.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+              if (this.planeCamMode === 1) {
+                this._mAimV1.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
+              } else {
+                // Use horizon-aligned aim ray (without chase-cam +0.16 rad elevated look-down bias!)
+                const aimYawW = (this._lastSmoothPlaneYaw || 0) + (this.camOrbitYaw || 0);
+                const curFwdY = this._planeChaseFwd ? this._planeChaseFwd.y : 0;
+                const aimPitW = Math.max(-1.35, Math.min(1.35, Math.asin(Math.max(-0.92, Math.min(0.92, curFwdY))) - (this.camOrbitPitch || 0)));
+                const cpW = Math.cos(aimPitW);
+                this._mAimV1.set(Math.sin(aimYawW) * cpW, Math.sin(aimPitW), Math.cos(aimYawW) * cpW).normalize();
+              }
               this._mAimQ.copy(activePlaneNow.quat).invert();
               this._mAimV1.applyQuaternion(this._mAimQ).normalize();
               const errYaw   = Math.atan2(this._mAimV1.x, Math.max(0.08, this._mAimV1.z));
