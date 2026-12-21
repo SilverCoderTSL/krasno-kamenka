@@ -891,16 +891,32 @@ Object.assign(KK.Game.prototype, {
               sideKey, locX, locZ, modules: []
             });
           } else {
-            const ammoRackKill = !!(pat.isTank && cal >= 100 && (sideKey === "side" || zName === "LOWER GLACIS") && ev.penAtRange > ev.effArmor * 1.15);
-            const effDmg = ammoRackKill ? (pat.hp + 500) : Math.round(dmg * (ev.penAtRange > ev.effArmor * 1.4 ? 2.4 : 1.65));
+            const ammoRackKill = !!(pat.isTank && cal >= 90 && (sideKey === "side" || zName === "LOWER GLACIS" || (sideKey === "front" && relY < 1.35)) && ev.penAtRange > ev.effArmor * 1.05);
+            const effDmg = ammoRackKill ? (pat.hp * 4 + 2500) : Math.round(dmg * (ev.penAtRange > ev.effArmor * 1.4 ? 2.4 : 1.65));
             const modsHit = [];
             if (ammoRackKill) modsHit.push("AMMO RACK", "TURRET POP");
             else if (sideKey === "rear") modsHit.push("ENGINE", "RADIATOR");
             else if (sideKey === "turret") modsHit.push("GUN BREECH", "GUNNER");
             else if (sideKey === "side") modsHit.push("FUEL TANK", "CAROUSEL");
             else modsHit.push("DRIVER", "TRANSMISSION");
-            if (this.audio && this.audio.playArmorClang) this.audio.playArmorClang(cal, false);
-            if (this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(hit.x, hit.y, hit.z, cal >= 100 ? 6.0 : 3.5, effDmg);
+            if (ammoRackKill) {
+              pat.ammoRacked = true;
+              pat.turretPopVy = 24.5;
+              pat.cookoffTimer = 4.8;
+              if (this.particles) {
+                this.particles.emitCrashBurst(pat.gx, (pat.gy || 0) + 1.8, pat.gz, 4.8, "rock", this.weather ? this.weather.weather : "clear");
+                this.particles.emitCrashBurst(pat.gx, (pat.gy || 0) + 4.4, pat.gz, 3.6, "sand", this.weather ? this.weather.weather : "clear");
+                for (let sk = 0; sk < 24; sk++) {
+                  const ang = Math.random() * Math.PI * 2, spd = 7 + Math.random() * 16;
+                  this.particles.emitRGB(pat.gx, (pat.gy || 0) + 1.6, pat.gz, Math.cos(ang) * spd, 10 + Math.random() * 15, Math.sin(ang) * spd, 1.0, 0.55 + Math.random() * 0.35, 0.12, 0.85, -11.0, 1.6);
+                }
+              }
+              if (this.audio && this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(1.0);
+              if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
+            } else if (this.audio && this.audio.playArmorClang) {
+              this.audio.playArmorClang(cal, false);
+            }
+            if (this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(pat.gx, pat.gy || 0, pat.gz, cal >= 100 ? 6.0 : 3.5, effDmg);
             const killed = pat.dead || pat.hp <= 0;
             if (killed && this.planes && this.planes.showCritBanner) {
               const cash = pat.isTank ? 3500 : 1800;
@@ -911,7 +927,7 @@ Object.assign(KK.Game.prototype, {
             }
             if (this.showCombatHitmarker) this.showCombatHitmarker(killed ? "kill" : "pen", ammoRackKill ? "AMMO RACK!" : `PEN ${Math.round(ev.penAtRange)}mm`);
             this.showTankHitCam({
-              verdict: killed ? "TARGET DESTROYED" : "PENETRATION", isKill: killed,
+              verdict: killed ? (ammoRackKill ? "AMMO RACK DETONATION" : "TARGET DESTROYED") : "PENETRATION", isKill: killed,
               targetName: pat.isTank ? "SPETSNAZ T-72B" : "OMON BTR-80",
               zone: zName, penMm: ev.penAtRange, effMm: ev.effArmor, angleDeg: ev.rawAngle,
               sideKey, locX, locZ, modules: modsHit
@@ -1231,8 +1247,14 @@ Object.assign(KK.Game.prototype, {
       : (sideKey === "side" ? ["AMMO CAROUSEL", "FUEL TANK", "CREW"]
       : ["DRIVER", "TRANSMISSION", "AMMO RACK"]))
     );
+    const isAmmoSim = !isBounce && (simMods.includes("AMMO CAROUSEL") || simMods.includes("AMMO RACK"));
+    if (isAmmoSim) {
+      if (this.particles) this.particles.emitCrashBurst(ox, oy + 0.4, oz, 2.2, "rock", this.weather ? this.weather.weather : "clear");
+      if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
+    }
     this.showTankHitCam({
-      verdict: ev.verdict, targetName: this.vehicle.spec.name,
+      verdict: isAmmoSim ? "AMMO RACK DETONATION" : ev.verdict, isKill: isAmmoSim,
+      targetName: this.vehicle.spec.name,
       zone: zoneName, penMm: ev.penAtRange, effMm: ev.effArmor, angleDeg: ev.rawAngle,
       sideKey, modules: simMods
     });
@@ -1704,9 +1726,11 @@ Object.assign(KK.Game.prototype, {
         if (Math.random() < 0.35) this.tankModules.lwsSensor = Math.max(0, this.tankModules.lwsSensor - 65);
         if (Math.random() < 0.32) this.tankModules.secBarrel = Math.max(0, this.tankModules.secBarrel - 70);
       }
-      if (caliberMm >= 90 && dmg > 16 && (isDirectHit || dist < 4.5)) {
+      if (caliberMm >= 90 && dmg > 14 && (isDirectHit || dist < 4.8)) {
         const t72AmmoLeft = (vs.t72HeAmmo || 0) + (vs.t72ApAmmo || 0) + (vs.t72ThermAmmo || 0);
-        if (spec.id === "t72" && !this.turretPopActive && t72AmmoLeft > 0 && hitLocalPt.y < 1.38 && Math.abs(hitLocalPt.z) < 1.55 && zone !== "REAR" && zone !== "TRACKS" && zone !== "TURRET") {
+        const isT72RackHit = (spec.id === "t72" && hitLocalPt.y < 1.85 && Math.abs(hitLocalPt.z) < 1.75 && zone !== "REAR" && zone !== "TRACKS" && zone !== "TURRET");
+        const isHarRackHit = (spec.id === "harimau" && ((zone === "TURRET" && hitLocalPt.z < -0.15) || (Math.abs(hitLocalPt.z) < 1.5 && hitLocalPt.y < 1.75 && zone !== "REAR" && zone !== "TRACKS")));
+        if ((isT72RackHit || isHarRackHit) && !this.turretPopActive && t72AmmoLeft > 0) {
           this.turretPopActive = true;
           this.turretPopVy = 26.5;
           vs.burnedOut = true;

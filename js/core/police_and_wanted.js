@@ -1389,10 +1389,30 @@ Object.assign(KK.Game.prototype, {
       if (p.dead) {
         p.deadTimer -= dt;
         p.spd *= Math.exp(-3.5 * dt);
+        if (p.ammoRacked && p.rig && p.rig.tankTurretPivot) {
+          const tp = p.rig.tankTurretPivot;
+          if (p._origTurY === undefined) p._origTurY = tp.position.y;
+          p.turretPopVy = (p.turretPopVy !== undefined ? p.turretPopVy : 22) - 20.0 * dt;
+          tp.position.y = Math.max(p._origTurY - 0.6, tp.position.y + p.turretPopVy * dt);
+          if (tp.position.y > p._origTurY - 0.5) {
+            tp.rotation.x += dt * 3.8;
+            tp.rotation.z += dt * 2.9;
+          }
+          if (p.cookoffTimer > 0) {
+            p.cookoffTimer -= dt;
+            if (this.particles && Math.random() < dt * 24) {
+              this.particles.emitRGB(p.gx, p.gy + 1.8, p.gz, (Math.random() - 0.5) * 1.8, 12 + Math.random() * 10, (Math.random() - 0.5) * 1.8, 1.0, 0.55 + Math.random() * 0.35, 0.12, 0.85, 2.0, 0.75);
+            }
+          }
+        }
         if (this.particles && Math.random() < dt * 9) {
           this.particles.emitRGB(p.gx, p.gy + 1.4, p.gz, (Math.random() - 0.5) * 1.4, 4.2, (Math.random() - 0.5) * 1.4, 0.22, 0.22, 0.22, 0.65, 1.4, 1.3);
         }
         if (p.deadTimer <= 0) {
+          if (p.ammoRacked && p.rig && p.rig.tankTurretPivot && p._origTurY !== undefined) {
+            p.rig.tankTurretPivot.position.y = p._origTurY;
+            p.rig.tankTurretPivot.rotation.set(0, 0, 0);
+          }
           if (p._built) this._releasePoliceRig(p.tier || "jimny", p._built);
           else if (rootObj) { this.scene.remove(rootObj); if (this._disposeObject3D) this._disposeObject3D(rootObj); }
           this.militiaPatrols.splice(i, 1);
