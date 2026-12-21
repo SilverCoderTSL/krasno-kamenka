@@ -1817,6 +1817,10 @@ Object.assign(KK.UIManager.prototype, {
                 <div><b>Spawn Realistic Tornado</b><div class="small muted">Touches down near a random driver with mass-scaled suction</div></div>
                 <button class="btn warn small" ${disAttr} onclick="window.__GAME__.spawnTornadoNow()">TORNADO</button>
               </div>
+              <div class="admin-action-row">
+                <div><b>Scramble Bandit Squadron (Dogfight)</b><div class="small muted">Vectors 3 evasive AI bandits into your airspace (~1.2km)</div></div>
+                <button class="btn warn small" ${disAttr} onclick="window.__GAME__.scrambleBanditWave()">✈ BANDITS</button>
+              </div>
             </div>
             <div class="admin-card-title" style="color:#7dd3fc;margin-top:14px;">OPEN-SEA HURRICANE SUMMON (HOST ONLY • SEA)</div>
             <div class="sea-trigger-grid">

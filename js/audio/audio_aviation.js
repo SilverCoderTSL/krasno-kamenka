@@ -620,11 +620,74 @@ Object.assign(KK.AudioEngine.prototype, {
   playStallBeep() {
     if (!this.started || this.muted) return;
     const t = this.ctx.currentTime;
-    const osc = this.ctx.createOscillator(); osc.type = "square"; osc.frequency.value = 880;
+    const dst = this.mechBus || this.compressor || this.master;
+    for (const freq of [680, 1020]) {
+      const osc = this.ctx.createOscillator(); osc.type = "sawtooth"; osc.frequency.value = freq;
+      const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass"; flt.frequency.value = freq; flt.Q.value = 3.0;
+      const g = this.ctx.createGain();
+      g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+      osc.connect(flt); flt.connect(g); g.connect(dst);
+      osc.start(t); osc.stop(t + 0.15);
+    }
+  },
+
+  // v32.7.0 SIDEWINDER / R-60 CONTINUOUS WARBLING IR SEEKER GROWL!
+  updateSeekerGrowl(active, locked = false, lockFrac = 0) {
+    if (!this.started || !this.ctx || this.muted) {
+      if (this._seekerGain) this._seekerGain.gain.setTargetAtTime(0.0, this.ctx ? this.ctx.currentTime : 0, 0.04);
+      return;
+    }
+    const t = this.ctx.currentTime;
+    if (!active) {
+      if (this._seekerGain) this._seekerGain.gain.setTargetAtTime(0.0, t, 0.05);
+      return;
+    }
+    if (!this._seekerOsc) {
+      const dst = this.mechBus || this.compressor || this.master;
+      const osc = this.ctx.createOscillator(); osc.type = "sawtooth"; osc.frequency.value = 440;
+      const lfo = this.ctx.createOscillator(); lfo.type = "sine"; lfo.frequency.value = 18;
+      const lfoG = this.ctx.createGain(); lfoG.gain.value = 48;
+      lfo.connect(lfoG); lfoG.connect(osc.frequency);
+      const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass"; bp.frequency.value = 520; bp.Q.value = 3.2;
+      const g = this.ctx.createGain(); g.gain.value = 0.0;
+      osc.connect(bp); bp.connect(g); g.connect(dst);
+      osc.start(t); lfo.start(t);
+      this._seekerOsc = osc; this._seekerLfo = lfo; this._seekerLfoG = lfoG;
+      this._seekerBp = bp; this._seekerGain = g;
+    }
+    const tgtFreq = locked ? 1240 : (430 + lockFrac * 240);
+    const tgtWarble = locked ? 34 : (17 + lockFrac * 8);
+    this._seekerOsc.frequency.setTargetAtTime(tgtFreq, t, 0.035);
+    this._seekerBp.frequency.setTargetAtTime(tgtFreq * 1.05, t, 0.035);
+    this._seekerLfo.frequency.setTargetAtTime(tgtWarble, t, 0.035);
+    this._seekerLfoG.gain.setTargetAtTime(locked ? 95 : 42, t, 0.035);
+    this._seekerGain.gain.setTargetAtTime(locked ? 0.058 : 0.030, t, 0.04);
+  },
+
+  playGStrain(intensity = 0.5) {
+    if (!this.started || this.muted || !this.noiseBuf) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass";
+    flt.frequency.setValueAtTime(340, t); flt.Q.value = 2.6;
     const g = this.ctx.createGain();
-    g.gain.setValueAtTime(0.055, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.09);
-    osc.connect(g); g.connect(this.mechBus || this.compressor || this.master);
-    osc.start(t); osc.stop(t + 0.10);
+    g.gain.setValueAtTime(0.001, t);
+    g.gain.linearRampToValueAtTime(0.075 * Math.min(1, intensity), t + 0.08);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.36);
+    src.connect(flt); flt.connect(g); g.connect(this.mechBus || this.master);
+    src.start(t, this._aviNoiseOffset(0.38), 0.38);
+  },
+
+  playOverspeedFlutter(intensity = 0.5) {
+    if (!this.started || this.muted || !this.noiseBuf) return;
+    const t = this.ctx.currentTime;
+    const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
+    const lp = this.ctx.createBiquadFilter(); lp.type = "lowpass"; lp.frequency.value = 220 + intensity * 180;
+    const g = this.ctx.createGain();
+    g.gain.setValueAtTime(0.11 * intensity, t);
+    g.gain.exponentialRampToValueAtTime(0.001, t + 0.14);
+    src.connect(lp); lp.connect(g); g.connect(this.mechBus || this.master);
+    src.start(t, this._aviNoiseOffset(0.16), 0.16);
   },
 
   playRadarCycle() {

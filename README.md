@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.6.4 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.7.0 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -25,9 +25,32 @@ npx serve .
 | **Racetracks** | Drive into the cyan **Start Circle** & press `G` (or click **GO**) for a personal 5→1 launch countdown |
 | **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `L` Flashlight · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
 | **Armor & Turrets** | `LMB` Cannon · `RMB` Scope · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Armor Viewer · `` ` `` LRF/FCS · `MMB` Turret Freeze |
-| **Aviation** | `W/S` Throttle · `Arrow Keys` Pitch/Roll · `A/D` Rudder · `G` Gear · `V` VTOL · `1/2/3` Weapons · `B` Flares · `Space` Airbrake |
+| **Aviation** | `Mouse` War Thunder Aim Instructor (`N` Keyboard) · `Alt` Free-Look · `W/S` Throttle / WEP · `A/D` Roll Override · `Q` Flaps · `G` Gear · `V` VTOL · `1-5` Guns/AAM/AGM/Bombs/Rockets · `B` Flares · `Space` Airbrake |
 | **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `X` Naval X-Ray · `B` Bilge Pump · `R` Damage Control · `G` Decoy Flare · `LMB` Deck Guns · `L/K` Nav Lights / Searchlight |
 | **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.7.0 ONLINE — War Thunder Aviation Overhaul
+
+### 1. War Thunder Mouse-Aim Instructor, Hold `[Alt]` Free-Look & Dynamic Chase Camera (`js/core/game_loop_main.js`, `js/core/game_camera_and_prompts.js`, `js/core/game_boot.js`, `js/core/input_and_boarding.js`)
+- **Mouse-Aim Instructor Default ON (`[N]` to toggle Keyboard):** Smooth lift-vector bank-and-pull steering (up to 86° bank with coordinated minimal rudder so turns no longer bleed all airspeed), left-hand `A/D` direct roll override, gentle chase decay, and **Hold `[Alt]` Free-Look** to check your six while the Instructor keeps your jet flying straight.
+- **Dynamic Chase Camera & HUD Reticle:** Wingspan-scaled chase distance, G-load pullback, overspeed wing-flutter shake, relative-to-`maxKmh` FOV speed rush, floating **Mouse-Aim Circle**, **Aircraft Nose Crosshair**, and unified `camera.near` (eliminating per-frame projection matrix thrash).
+
+### 2. Real Energy Fighting, AoA, WEP Overheat, Flaps, Fires & G-LOC (`js/vehicles/planes/plane_physics.js`, `js/vehicles/planes/plane_core.js`, `js/config/weapons_and_planes.js`)
+- **True Energy & Gravity Physics:** Full `9.81 m/s²` climb/dive gravity exchange, quadratic ($v^2$) parasitic drag, aircraft-specific `vneKmh` dive limits with overspeed wing flutter, **Corner-Speed Turn Curves** (`cornerKmh`) with high-speed compression, and pseudo-AoA velocity-vector lag (`_velDir`) with AoA stall & asymmetric wing-drop.
+- **Universal WEP, Engine Thermals & Active Fires:** Every aircraft supports WEP (`110–115%`) with live `engineTemp` overheating; engine/fuel hits can ignite real fires that deal DoT until you cut throttle (`[S]`) and dive to blow them out.
+- **Multi-Stage Flaps (`[Q]`):** Cycle `OFF → COMBAT → TAKEOFF → LANDING` for tighter turn rates and lower stall speeds, with automatic overspeed retraction.
+- **Signed G-Load & Pilot G-LOC:** Real `-5G` to `+12.5G` normal load tracking, pilot stamina depletion, progressive tunnel-vision blackout / negative-G redout vignette, and heavy pilot G-strain breathing.
+
+### 3. War Thunder Combat: Ballistic Lead Pipper, Seeker Rings, PN Missiles, Bombs & CCIP (`js/vehicles/planes/plane_combat.js`, `js/audio/audio_aviation.js`, `js/audio/audio_weapons.js`)
+- **True Ballistic Lead Indicator & Tightened Gun Convergence:** Calculates exact time-of-flight, target velocity, own-plane velocity, and gravity drop for every aircraft's muzzle velocity (`cannonMuzzleVel`), linked to the target box with a War Thunder tether line; tightened fixed-cannon aim cone so shots stay true to your nose.
+- **IR Seeker Rings & Sidewinder Growl:** Dual-ring HUD seeker (`#wt-seeker-outer`/`#wt-seeker-inner`) with continuous WebAudio low-growl search → high-pitched solid lock tone, plus **Proportional Navigation (PN)** lead-intercept guidance on AAMs/AGMs.
+- **Free-Fall Bombs (`[4]`), Live CCIP Pipper & Unguided Rocket Salvos (`[5]`):** Drop FAB-500 / Mk-82 bombs onto a live ground-projected CCIP impact pipper or fire S-8 / Hydra rocket salvos, backed by War Thunder **HIT / CRITICAL HIT / TARGET DESTROYED** kill banners and de-phased rotary/heavy cannon audio.
+
+### 4. Dogfighting AI Bandits & Instant Scramble (`js/world/zolotoy_savanna/zolotoy_city.js`, `js/core/world_and_settings.js`, `js/ui/ui_modals.js`, `js/ui/ui_hud_and_radar.js`)
+- **Interactive AI Bandits:** Oblast patrol jets now execute evasive break-turns when you close within `2.4 km`, pop defensive countermeasure flares against incoming AAMs, trail damage smoke/fire when hit, and return 23mm tracer bursts when provoked.
+- **1-Click Scramble Bandit Squadron (`[O]` Command Center):** Vector 3 evasive hostile jets directly into your airspace (`~1.2 km` out) for instant dogfights anywhere on the map.
 
 ---
 

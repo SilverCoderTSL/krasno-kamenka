@@ -1141,8 +1141,11 @@ Object.assign(KK.World.prototype, {
         }
       }
     }
-    // Step ALL Oblast Patrol/Target Aircraft (Mainland + Savanna + Tropika) — proximity-visible & respawnable!
+    // Step ALL Oblast Patrol/Target Aircraft (Mainland + Savanna + Tropika) — War Thunder Dogfighting Bandits!
     if (this.reconJets && this.reconJets.length > 0) {
+      const gRef = (typeof window !== "undefined") ? window.__GAME__ : null;
+      const ap = gRef && gRef.planes ? gRef.planes.activePlane : null;
+      const actMs = gRef && gRef.planes ? gRef.planes.activeMissiles : null;
       for (let i = 0; i < this.reconJets.length; i++) {
         const j = this.reconJets[i];
         if (j.dead) {
@@ -1150,26 +1153,101 @@ Object.assign(KK.World.prototype, {
           j.mesh.visible = false;
           if (j.respawnTimer <= 0) {
             j.dead = false;
+            j.scrambled = false;
             j.hp = j.maxHp || 110;
           }
           continue;
         }
-        const nearPatrol = Math.hypot(vxP - j.cx, vzP - j.cz) < (Math.max(j.rx, j.rz) + 9000);
+        const refX = ap ? ap.gx : vxP;
+        const refZ = ap ? ap.gz : vzP;
+        const nearPatrol = Math.hypot(refX - j.cx, refZ - j.cz) < (Math.max(j.rx, j.rz) + 9500);
         j.mesh.visible = nearPatrol;
         if (!nearPatrol) continue;
-        j.angle = (j.angle + j.angSpeed * stepDt) % (Math.PI * 2);
+
+        const dToPlayer = ap ? Math.hypot(ap.gx - (j.gx || j.cx), ap.gz - (j.gz || j.cz)) : 99999;
+        const isDamaged = (j.hp !== undefined && j.hp < (j.maxHp || 110));
+        const evading = !!(ap && (dToPlayer < 2400 || isDamaged || j.scrambled));
+
+        // Evasive break-turn maneuver when player fighter closes in or bandit is provoked
+        if (evading) {
+          j._evadeTimer = (j._evadeTimer || 0) - stepDt;
+          if (j._evadeTimer <= 0) {
+            j._evadeTimer = 3.2 + Math.random() * 2.8;
+            j._evadeDir = (Math.random() < 0.5 ? 1 : -1);
+          }
+        }
+        const spdMul = evading ? 1.42 : 1.0;
+        const effAngSpd = j.angSpeed * spdMul * (evading && j._evadeDir ? j._evadeDir : 1);
+        j.angle = (j.angle + effAngSpd * stepDt) % (Math.PI * 2);
         const ca = Math.cos(j.angle), sa = Math.sin(j.angle);
-        const jx = j.cx + ca * j.rx;
-        const jz = j.cz + sa * j.rz;
-        const jy = j.alt + Math.sin(nowS * 0.4 + i) * 14;
-        const dx = -sa * j.rx * j.angSpeed;
-        const dz =  ca * j.rz * j.angSpeed;
+        const radMul = evading ? 0.68 : 1.0;
+        const jx = j.cx + ca * j.rx * radMul;
+        const jz = j.cz + sa * j.rz * radMul;
+        const weaveAmp = evading ? 62 : 14;
+        const weaveFreq = evading ? 0.95 : 0.4;
+        const jy = Math.max(120, j.alt + Math.sin(nowS * weaveFreq + i * 1.7) * weaveAmp);
+        const dx = -sa * j.rx * radMul * effAngSpd;
+        const dz =  ca * j.rz * radMul * effAngSpd;
+        const dy = Math.cos(nowS * weaveFreq + i * 1.7) * weaveAmp * weaveFreq;
         j.gx = jx; j.gy = jy; j.gz = jz;
-        j.vx = dx; j.vy = Math.cos(nowS * 0.4 + i) * 5.6; j.vz = dz;
+        j.vx = dx; j.vy = dy; j.vz = dz;
         j.mesh.position.set(jx, jy, jz);
         j.mesh.rotation.order = "YXZ";
         j.mesh.rotation.y = Math.atan2(dx, dz);
-        j.mesh.rotation.z = j.angSpeed > 0 ? 0.22 : -0.22;
+        j.mesh.rotation.x = Math.atan2(-dy, Math.max(1, Math.hypot(dx, dz))) * 0.65;
+        const targetBank = evading ? (effAngSpd > 0 ? 0.88 : -0.88) : (j.angSpeed > 0 ? 0.24 : -0.24);
+        j.mesh.rotation.z += (targetBank - (j.mesh.rotation.z || 0)) * Math.min(1, stepDt * 3.5);
+
+        // Trailing black damage smoke when wounded
+        if (gRef && gRef.particles && isDamaged && j.hp < (j.maxHp || 110) * 0.68) {
+          j._smokeT = (j._smokeT || 0) - stepDt;
+          if (j._smokeT <= 0) {
+            j._smokeT = 0.08;
+            const col = j.hp < (j.maxHp || 110) * 0.3 ? 0xff5511 : 0x1e293b;
+            gRef.particles.spawn(jx, jy, jz, -dx * 0.05, 1.5, -dz * 0.05, col, 3.2, 1.4);
+          }
+        }
+
+        // Defensive countermeasure flares when a player AAM is closing in!
+        if (actMs && actMs.length > 0 && gRef && gRef.particles) {
+          j._flareCd = Math.max(0, (j._flareCd || 0) - stepDt);
+          if (j._flareCd <= 0) {
+            for (let mi = 0; mi < actMs.length; mi++) {
+              const m = actMs[mi];
+              if (m.mode === "AAM" && Math.hypot(m.gx - jx, m.gy - jy, m.gz - jz) < 480) {
+                j._flareCd = 2.6;
+                for (let fi = 0; fi < 4; fi++) {
+                  gRef.particles.spawn(
+                    jx + (Math.random() - 0.5) * 6, jy - 2, jz + (Math.random() - 0.5) * 6,
+                    -dx * 0.15 + (Math.random() - 0.5) * 28, -14 - Math.random() * 12, -dz * 0.15 + (Math.random() - 0.5) * 28,
+                    0xfffbeb, 2.8, 1.8
+                  );
+                }
+                break;
+              }
+            }
+          }
+        }
+
+        // Provoked / scrambled bandits return occasional 23mm tracer bursts if player flies in front of them
+        if (ap && !ap.onGround && (isDamaged || j.scrambled) && dToPlayer < 950) {
+          j._gunCd = Math.max(0, (j._gunCd || 0) - stepDt);
+          if (j._gunCd <= 0) {
+            const jSpd = Math.max(1, Math.hypot(dx, dy, dz));
+            const toPx = ap.gx - jx, toPy = ap.gy - jy, toPz = ap.gz - jz;
+            const toPDist = Math.max(1, Math.hypot(toPx, toPy, toPz));
+            const noseDot = (dx * toPx + dy * toPy + dz * toPz) / (jSpd * toPDist);
+            if (noseDot > 0.84) {
+              j._gunCd = 1.65 + Math.random() * 1.1;
+              if (gRef && gRef.particles) {
+                gRef.particles.spawn(jx + (dx / jSpd) * 14, jy, jz + (dz / jSpd) * 14, (toPx / toPDist) * 160, (toPy / toPDist) * 160, (toPz / toPDist) * 160, 0xfef08a, 1.8, 0.45);
+              }
+              if (noseDot > 0.94 && Math.random() < 0.35 && gRef.planes && gRef.planes.damageLocalPlane) {
+                gRef.planes.damageLocalPlane(6 + Math.random() * 5, "BANDIT 23mm", gRef.ui, gRef.audio);
+              }
+            }
+          }
+        }
       }
     }
 

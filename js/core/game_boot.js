@@ -273,6 +273,7 @@ KK.Game = class Game {
     this.ownedPlanes = this.ownedPlanes || { an2: false, pelikan: false, sokol700: false, su25: false, f15e: false, falke140: false };
     this.activeHangarStrip = null;
     this.planeCamMode = 0;
+    this.planeControlMode = 2; // 2 = War Thunder Mouse-Aim Instructor (default), 1 = Full Keyboard
     this._planeCannonHeld = false;
     this._planeEjectConfirmUntil = 0;
     this._planeCardCollapsed = false;

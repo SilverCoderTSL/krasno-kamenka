@@ -1460,41 +1460,44 @@ Object.assign(KK.AudioEngine.prototype, {
     if (!this.started || !this.ctx || this.muted) return;
     const t = this.ctx.currentTime;
     const bus = this.weaponDryBus || this.compressor || this.master;
-    const gainScale = (isCockpit ? 0.58 : 0.88) * Math.max(0.2, Math.min(1.2, vol));
+    const gainScale = (isCockpit ? 0.62 : 0.92) * Math.max(0.2, Math.min(1.2, vol));
+    const jit = 0.92 + Math.random() * 0.16;
 
-    // 1. Heavy autocannon muzzle thump (deeper for 30-35mm)
+    // 1. Heavy autocannon muzzle thump (rotary buzzsaw for 20-25mm, chest-thumping percussion for 30-35mm)
     const body = this.ctx.createOscillator();
-    body.type = isRail ? "sawtooth" : "triangle";
-    const f0 = isRail ? 240 : (cal >= 30 ? 155 : 195);
+    body.type = (isRail || cal <= 25) ? "sawtooth" : "triangle";
+    const f0 = (isRail ? 245 : (cal >= 30 ? 148 : 215)) * jit;
     body.frequency.setValueAtTime(f0, t);
-    body.frequency.exponentialRampToValueAtTime(isRail ? 44 : 38, t + (cal >= 30 ? 0.11 : 0.08));
+    body.frequency.exponentialRampToValueAtTime(isRail ? 44 : 36, t + (cal >= 30 ? 0.11 : 0.075));
     const bg = this.ctx.createGain();
-    bg.gain.setValueAtTime(0.42 * gainScale, t);
-    bg.gain.exponentialRampToValueAtTime(0.001, t + (cal >= 30 ? 0.12 : 0.09));
+    bg.gain.setValueAtTime(0.44 * gainScale, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + (cal >= 30 ? 0.12 : 0.085));
     body.connect(bg); bg.connect(bus);
     body.start(t); body.stop(t + 0.13);
 
-    // 2. Supersonic crack / electromagnetic rail discharge snap
+    // 2. Supersonic crack / electromagnetic rail discharge snap (randomized buffer offset -> ZERO comb-filtering!)
     if (this.noiseBuf) {
       const n = this.ctx.createBufferSource();
       n.buffer = this.noiseBuf;
+      n.playbackRate.value = 0.88 + Math.random() * 0.24;
       const bp = this.ctx.createBiquadFilter();
       bp.type = "bandpass";
-      bp.frequency.setValueAtTime(isRail ? 3400 : (cal >= 30 ? 1650 : 2200), t);
-      bp.frequency.exponentialRampToValueAtTime(isRail ? 780 : 420, t + 0.075);
-      bp.Q.value = isRail ? 2.4 : 1.1;
+      bp.frequency.setValueAtTime((isRail ? 3400 : (cal >= 30 ? 1550 : 2350)) * jit, t);
+      bp.frequency.exponentialRampToValueAtTime(isRail ? 780 : 400, t + 0.075);
+      bp.Q.value = isRail ? 2.4 : 1.05;
       const ng = this.ctx.createGain();
-      ng.gain.setValueAtTime(0.36 * gainScale, t);
+      ng.gain.setValueAtTime(0.38 * gainScale, t);
       ng.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
       n.connect(bp); bp.connect(ng); ng.connect(bus);
-      n.start(t); n.stop(t + 0.09);
+      const maxOff = Math.max(0, (this.noiseBuf.duration || 1.0) - 0.12);
+      n.start(t, Math.random() * maxOff, 0.095);
     }
 
     // 3. Electromagnetic rail harmonic whine-chirp for F-205E 35mm Twin Rail-Autocannon
     if (isRail) {
       const em = this.ctx.createOscillator();
       em.type = "sine";
-      em.frequency.setValueAtTime(1950, t);
+      em.frequency.setValueAtTime(1950 * jit, t);
       em.frequency.exponentialRampToValueAtTime(420, t + 0.065);
       const eg = this.ctx.createGain();
       eg.gain.setValueAtTime(0.18 * gainScale, t);

@@ -879,6 +879,14 @@ KK.PlaneManager = class PlaneManager {
       angPitch: 0, angRoll: 0, angYaw: 0,
       speedMs: 0, speedKmh: 0, agl: 0,
       gLoad: 1.0,
+      pilotGStamina: 1.0,
+      aoaDeg: 0,
+      buffetLevel: 0,
+      overspeedSec: 0,
+      engineTemp: 44,
+      flapsStage: 0, // 0=RAISED, 1=COMBAT, 2=TAKEOFF, 3=LANDING
+      fireLevel: 0,
+      _velDir: null,
       throttle: 0,
       fuel: maxFuel,
       fuelCapacity: maxFuel,
@@ -911,6 +919,8 @@ KK.PlaneManager = class PlaneManager {
       ammoCannon: sp.ammoCannon || 0,
       ammoAAM: sp.ammoAAM || 0,
       ammoAGM: (udSpec && udSpec.ammoAGM !== undefined) ? Math.max(sp.ammoAGM || 0, udSpec.ammoAGM) : (sp.ammoAGM || 0),
+      ammoBombs: sp.ammoBombs || 0,
+      ammoRockets: sp.ammoRockets || 0,
       ammoOrdnance: (sp.ammoAAM || 0) + ((udSpec && udSpec.ammoAGM !== undefined) ? Math.max(sp.ammoAGM || 0, udSpec.ammoAGM) : (sp.ammoAGM || 0)),
       weaponMode: "CANNON",
       missileMode: "AUTO",
@@ -1177,8 +1187,13 @@ KK.PlaneManager = class PlaneManager {
     plane.ammoCannon = plane.spec.ammoCannon || 0;
     plane.ammoAAM = plane.spec.ammoAAM || 0;
     plane.ammoAGM = (fSpec && fSpec.ammoAGM !== undefined) ? Math.max(plane.spec.ammoAGM || 0, fSpec.ammoAGM) : (plane.spec.ammoAGM || 0);
+    plane.ammoBombs = plane.spec.ammoBombs || 0;
+    plane.ammoRockets = plane.spec.ammoRockets || 0;
     plane.ammoOrdnance = plane.ammoAAM + plane.ammoAGM;
     plane.flares = plane.spec.flaresMax || 0;
+    plane.fireLevel = 0;
+    plane.engineTemp = 44;
+    plane.pilotGStamina = 1.0;
     if (audio && audio.playWrench) audio.playWrench();
     if (ui) ui.toast(`🔧 ${plane.spec.name} ALL MODULES repaired (100%), refueled (${plane.fuelCapacity}L) & rearmed!`);
   }
@@ -1246,8 +1261,16 @@ KK.PlaneManager = class PlaneManager {
   }
 
   // ==========================================================================
-  // KEYBIND ACTIONS: [G] GEAR | [B] 5-FLARE SALVO | [L] LIGHTS | [;] ARMOR | [,] SMOKE | [V] VTOL
+  // KEYBIND ACTIONS: [Q] FLAPS | [G] GEAR | [B] 5-FLARE SALVO | [L] LIGHTS | [;] ARMOR | [,] SMOKE | [V] VTOL
   // ==========================================================================
+  cycleFlaps(plane, ui, audio) {
+    if (!plane || (plane.spec && plane.spec.isHelicopter)) return;
+    plane.flapsStage = ((plane.flapsStage || 0) + 1) % 4;
+    const names = ["RAISED", "COMBAT (+18% Turn)", "TAKEOFF", "LANDING"];
+    if (audio && audio.playLandingGear) audio.playLandingGear(plane.flapsStage > 0);
+    if (ui) ui.toast(`🪽 Flaps [Q]: ${names[plane.flapsStage]}`);
+  }
+
   toggleLandingGear(plane, ui, audio) {
     if (!plane) return;
     if (!plane.spec.retractableGear) {

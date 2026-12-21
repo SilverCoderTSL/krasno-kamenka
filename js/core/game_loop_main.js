@@ -739,54 +739,73 @@ Object.assign(KK.Game.prototype, {
           let kbPitch = (this.keys.ArrowDown ? -1 : 0) + (this.keys.ArrowUp ? 1 : 0);
           let kbYaw   = (this.keys.KeyA ? 1 : 0) - (this.keys.KeyD ? 1 : 0);
           let mRoll = 0, mPitch = 0, mYaw = 0;
+          const freeLookHeld = !!(this.keys.AltLeft || this.keys.AltRight);
+          this._planeFreeLook = freeLookHeld;
 
-          // [2] Mouse-Aim Flight Mode (War-Thunder-style instructor + free-cursor mouse-joystick)
+          // [2] War Thunder Mouse-Aim Instructor (lift-vector roll & pull + Hold [Alt] Free-Look + A/D defensive roll!)
           if (this.planeControlMode === 2 && this.camera) {
             const isHeli = !!(activePlaneNow.spec && activePlaneNow.spec.isHelicopter);
+            if (!isHeli && (this.keys.KeyA || this.keys.KeyD)) {
+              // Left-hand A/D roll override for War Thunder defensive rolling scissors!
+              kbRoll = (this.keys.KeyD ? 1 : 0) - (this.keys.KeyA ? 1 : 0);
+              kbYaw = 0;
+            }
             if (!this._mAimV1) {
               this._mAimV1 = new THREE.Vector3();
               this._mAimV2 = new THREE.Vector3();
               this._mAimQ  = new THREE.Quaternion();
             }
-            if (this.pointerLocked || this.isDraggingMouse) {
+            if (!freeLookHeld && (this.pointerLocked || this.isDraggingMouse)) {
               this._mAimV1.set(0, 0, -1).applyQuaternion(this.camera.quaternion).normalize();
               this._mAimQ.copy(activePlaneNow.quat).invert();
               this._mAimV1.applyQuaternion(this._mAimQ).normalize();
               const errYaw   = Math.atan2(this._mAimV1.x, Math.max(0.08, this._mAimV1.z));
               const errPitch = Math.atan2(this._mAimV1.y, Math.max(0.08, Math.hypot(this._mAimV1.x, this._mAimV1.z)));
+              const glocMult = (activePlaneNow.pilotGStamina !== undefined && activePlaneNow.pilotGStamina <= 0.08) ? 0.25 : 1.0;
               if (isHeli) {
-                mYaw   = Math.max(-1, Math.min(1, errYaw * 2.6));
+                mYaw   = Math.max(-1, Math.min(1, errYaw * 2.4));
                 mPitch = Math.max(-1, Math.min(1, -errPitch * 1.85));
                 mRoll  = Math.max(-1, Math.min(1, -errYaw * 0.65));
               } else {
+                // Roll aircraft lift vector (+Y) into the turn (full 86° bank!), pull +G onto aim circle, minimal coordinated rudder!
                 this._mAimV2.set(0, 1, 0).applyQuaternion(this._mAimQ);
                 const curBank = Math.atan2(this._mAimV2.x, this._mAimV2.y);
-                const desiredBank = Math.max(-1.05, Math.min(1.05, -errYaw * 2.0));
-                mRoll  = Math.max(-1, Math.min(1, (desiredBank - curBank) * 2.2));
-                mPitch = Math.max(-1, Math.min(1, -errPitch * 2.6));
-                mYaw   = Math.max(-1, Math.min(1, errYaw * 2.4));
+                const aimMag = Math.hypot(errYaw, errPitch);
+                let desiredBank = Math.max(-1.48, Math.min(1.48, -errYaw * 2.8));
+                if (aimMag > 0.22 && Math.abs(errYaw) > 0.14) {
+                  // Align lift vector onto the target plane for crisp War Thunder high-G bank-and-yank!
+                  const liftRoll = Math.atan2(-this._mAimV1.x, Math.max(0.12, this._mAimV1.y));
+                  desiredBank = Math.max(-1.52, Math.min(1.52, desiredBank * 0.55 + liftRoll * 0.45));
+                }
+                let bankErr = desiredBank - curBank;
+                while (bankErr > Math.PI) bankErr -= Math.PI * 2;
+                while (bankErr < -Math.PI) bankErr += Math.PI * 2;
+                mRoll  = Math.max(-1, Math.min(1, bankErr * 2.6)) * glocMult;
+                mPitch = Math.max(-1, Math.min(1, -errPitch * 3.0)) * glocMult;
+                // Minimal coordinated rudder trim (prevents rudderSlipDrag speed bleed!)
+                mYaw   = Math.max(-0.35, Math.min(0.35, errYaw * 0.55)) * glocMult;
               }
-              // Smoothly recenter chase camera orbit as the aircraft turns onto the aim vector
-              const decay = Math.exp(-dt * 2.8);
+              // Gentle chase follow-through so pointing once holds a sustained turn without fighting the player!
+              const decay = Math.exp(-dt * 0.95);
               this.camOrbitYaw *= decay;
               this.camOrbitPitch *= decay;
-            } else {
-              // Free-cursor proportional mouse-joystick with 0.05 center deadzone
+            } else if (!freeLookHeld) {
+              // Free-cursor proportional War Thunder mouse-aim
               const nx = this._mouseNdcX || 0;
               const ny = this._mouseNdcY || 0;
-              const dz = 0.05;
+              const dz = 0.04;
               const ax = Math.abs(nx) > dz ? (nx - Math.sign(nx) * dz) / (1 - dz) : 0;
               const ay = Math.abs(ny) > dz ? (ny - Math.sign(ny) * dz) / (1 - dz) : 0;
-              const sx = Math.sign(ax) * Math.pow(Math.min(1, Math.abs(ax)), 1.25);
-              const sy = Math.sign(ay) * Math.pow(Math.min(1, Math.abs(ay)), 1.25);
+              const sx = Math.sign(ax) * Math.pow(Math.min(1, Math.abs(ax)), 1.2);
+              const sy = Math.sign(ay) * Math.pow(Math.min(1, Math.abs(ay)), 1.2);
               if (isHeli) {
                 mYaw   = Math.max(-1, Math.min(1, -sx * 1.15));
                 mPitch = Math.max(-1, Math.min(1,  sy * 1.0));
                 mRoll  = Math.max(-1, Math.min(1,  sx * 0.55));
               } else {
-                mRoll  = Math.max(-1, Math.min(1,  sx * 1.15));
-                mPitch = Math.max(-1, Math.min(1,  sy * 1.10));
-                mYaw   = Math.max(-1, Math.min(1, -sx * 0.55));
+                mRoll  = Math.max(-1, Math.min(1,  sx * 1.25));
+                mPitch = Math.max(-1, Math.min(1,  sy * 1.18));
+                mYaw   = Math.max(-0.35, Math.min(0.35, -sx * 0.30));
               }
             }
           }
@@ -857,7 +876,7 @@ Object.assign(KK.Game.prototype, {
     const inAviationNow = !!(postPlaneNow || ridingPlaneEntry);
     const desiredFar = inAviationNow ? (KK.LOW_END_LOD ? 7500 : 14500) : (KK.LOW_END_LOD ? 2000 : 4800);
     // Keep camera.near ultra-tight (0.06m) in 1st-person cockpit cam so steering wheel & dash NEVER clip!
-    const desiredNear = inAviationNow ? (this.planeCamMode === 1 ? 0.45 : 1.5) : (this.camMode === 3 ? 0.06 : (this.camMode === 2 ? 0.22 : 0.38));
+    const desiredNear = inAviationNow ? (this.planeCamMode === 1 ? 0.08 : 0.5) : (this.camMode === 3 ? 0.06 : (this.camMode === 2 ? 0.22 : 0.38));
     if (Math.abs(this.camera.far - desiredFar) > 100 || Math.abs(this.camera.near - desiredNear) > 0.05) {
       this.camera.near = desiredNear;
       this.camera.far = desiredFar;

@@ -246,6 +246,40 @@ Object.assign(KK.Game.prototype, {
     this.ui.closeModal();
   },
 
+  scrambleBanditWave() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can scramble bandits in multiplayer!", true);
+      return;
+    }
+    const jets = this.world && this.world.reconJets;
+    if (!jets || jets.length === 0) {
+      if (this.ui) this.ui.toast("No patrol aircraft available to scramble.", true);
+      return;
+    }
+    const ap = this.planes && this.planes.activePlane;
+    const bx = ap ? ap.gx : (this.vehicle ? this.vehicle.pos.x : 0);
+    const bz = ap ? ap.gz : (this.vehicle ? this.vehicle.pos.z : 0);
+    const by = ap ? Math.max(260, ap.gy + 110) : 340;
+    const count = Math.min(3, jets.length);
+    for (let i = 0; i < count; i++) {
+      const j = jets[i];
+      j.dead = false;
+      j.respawnTimer = 0;
+      j.hp = j.maxHp || 110;
+      j.scrambled = true;
+      const spread = (i - 1) * 550;
+      j.cx = bx + spread;
+      j.cz = bz - 950 + (i % 2) * 350;
+      j.rx = 950 + i * 180;
+      j.rz = 850 + i * 160;
+      j.alt = by + i * 55;
+      j.angle = (i * Math.PI * 0.66) % (Math.PI * 2);
+      j.mesh.visible = true;
+    }
+    if (this.ui) this.ui.toast(`✈ BANDIT SQUADRON SCRAMBLED! ${count} hostile jets inbound ~1.2km from your airspace!`, true);
+    if (this.ui) this.ui.closeModal();
+  },
+
   triggerAvalancheNow() {
     if (!this.canControlWorldSettings()) {
       if (this.ui) this.ui.toast("🔒 Only the Room Host can trigger avalanches in multiplayer!", true);

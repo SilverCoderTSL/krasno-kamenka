@@ -274,7 +274,8 @@ Object.assign(KK.Game.prototype, {
       const fwdP = this._tmpCamFwd.set(0, 0, 1).applyQuaternion(qP).normalize();
       const upP  = this._tmpCamRight.set(0, 1, 0).applyQuaternion(qP).normalize();
       const spdKmhNow = ap.speedKmh || (Math.hypot(ap.vx || 0, ap.vy || 0, ap.vz || 0) * 3.6);
-      const spdBoost = Math.min(20, Math.max(0, (spdKmhNow - 240) / 42));
+      const maxKmhRef = Math.max(200, (ap.spec && ap.spec.maxKmh) || 800);
+      const spdBoost = Math.min(18, Math.max(0, (spdKmhNow / maxKmhRef - 0.30) * 24));
       const targetFov = (!isPassOnly && this.planeCamMode === 1 ? 72 : 62) + spdBoost;
       const activeModeP = isPassOnly ? (this.passengerPlaneCamMode || 0) : this.planeCamMode;
       const wantNear = (activeModeP === 1) ? 0.08 : 0.5;
@@ -305,27 +306,33 @@ Object.assign(KK.Game.prototype, {
           this.camera.position.z + lookLocal.z * 80
         );
       } else {
-        // Smooth quaternion-derived chase direction (ZERO jitter at 1,400 km/h & ZERO yaw-flip during 360° loops!)
+        // War Thunder Dynamic Chase Cam: wingspan-scaled distance, G-pullback, overspeed shake & nose look-ahead!
         if (!this._planeChaseFwd) this._planeChaseFwd = fwdP.clone();
-        const followAlpha = 1.0 - Math.exp(-8.0 * dt);
+        const followAlpha = 1.0 - Math.exp(-7.5 * dt);
         this._planeChaseFwd.lerp(fwdP, followAlpha).normalize();
         const horizLen = Math.hypot(this._planeChaseFwd.x, this._planeChaseFwd.z);
         const baseYaw = horizLen > 0.08 ? Math.atan2(this._planeChaseFwd.x, this._planeChaseFwd.z) : (this._lastSmoothPlaneYaw || 0);
         this._lastSmoothPlaneYaw = baseYaw;
-        const basePitch = -Math.asin(Math.max(-0.82, Math.min(0.82, this._planeChaseFwd.y))) * 0.45;
+        const basePitch = -Math.asin(Math.max(-0.85, Math.min(0.85, this._planeChaseFwd.y))) * 0.65;
 
         this.camera.up.set(0, 1, 0);
-        const dist = 26 * this.camZoom;
+        const baseDist = (ap.spec && ap.spec.camDist) || Math.max(20, ((ap.spec && ap.spec.wingspan) || 16) * 1.35);
+        const gPull = Math.max(0, (Math.abs(ap.gLoad || 1) - 1.5) * 0.75);
+        const dist = (baseDist + gPull) * this.camZoom;
         const yawC = baseYaw + this.camOrbitYaw;
         const elevC = Math.max(-1.25, Math.min(1.32, 0.16 + basePitch + this.camOrbitPitch));
         const horiz = Math.cos(elevC) * dist;
-        let cx = px - Math.sin(yawC) * horiz;
-        let cy = py + 3.2 + Math.sin(elevC) * dist;
+        const shake = (ap.buffetLevel || 0) * 0.32;
+        const sx = shake > 0.005 ? (Math.random() - 0.5) * shake : 0;
+        const sy = shake > 0.005 ? (Math.random() - 0.5) * shake : 0;
+        let cx = px - Math.sin(yawC) * horiz + sx;
+        let cy = py + Math.max(3.0, baseDist * 0.14) + Math.sin(elevC) * dist + sy;
         let cz = pz - Math.cos(yawC) * horiz;
         const gY = this.world.getTerrainInfo(cx + this.world.originX, cz + this.world.originZ, false).height + 1.2;
         if (cy < gY) cy = gY;
         this.camera.position.set(cx, cy, cz);
-        this.camera.lookAt(px, py + 1.1, pz);
+        // Look slightly ahead of the nose so turns anticipate where the aircraft is flying!
+        this.camera.lookAt(px + fwdP.x * 7.5, py + 1.5 + fwdP.y * 4.5, pz + fwdP.z * 7.5);
       }
       return;
     }

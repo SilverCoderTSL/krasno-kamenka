@@ -316,11 +316,15 @@ Object.assign(KK.Game.prototype, {
         const acted = this.handleContextInteract();
         if (!acted) this.toggleOnFoot();
       }
-      // 2. DEDICATED FLIGHT KEYBINDS (Q/E BLANK | Space = Airbrake/Wheel Brake | G = Gear | B = Flares | L = Lights | U = Cargo Ramp | V = VTOL / Load-Unload Car | N = Keyboard/Mouse-Aim | C = Cam | H = Controls Card | Shift = Target | 1/2/3 = Wpn!)
-      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyU" || code === "KeyV" || code === "KeyN" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "KeyQ" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3")) {
+      // 2. DEDICATED FLIGHT KEYBINDS (Q = Flaps | Space = Airbrake/Wheel Brake | G = Gear | B = Flares | L = Lights | U = Cargo Ramp | V = VTOL / Load-Unload Car | N = Mouse-Aim/Keyboard | C = Cam | Alt = Free-Look | H = Controls Card | Shift = Target | 1-5 = Wpn!)
+      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyU" || code === "KeyV" || code === "KeyN" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "KeyQ" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3" || code === "Digit4" || code === "Digit5")) {
         const apK = this.planes.activePlane;
         if (code === "Space") { e.preventDefault(); return; }
-        if (code === "KeyQ" || code === "KeyE") return; // Intentionally blank in flight!
+        if (code === "KeyE") return;
+        if (code === "KeyQ" && !e.repeat) {
+          if (this.planes.cycleFlaps) this.planes.cycleFlaps(apK, this.ui, this.audio);
+          return;
+        }
         if (code === "KeyH" && !e.repeat) {
           this._planeCardCollapsed = !this._planeCardCollapsed;
           this._lastPlaneCardSig = "";
@@ -364,9 +368,9 @@ Object.assign(KK.Game.prototype, {
           this.planeControlMode = (this.planeControlMode === 2) ? 1 : 2;
           if (this.planeControlMode === 2) {
             this.camOrbitYaw = 0; this.camOrbitPitch = 0;
-            if (this.ui) this.ui.toast("🎯 Flight Controls [N]: MOUSE-AIM MODE (Aim nose & guns with Mouse! W/S Throttle, LMB Fire)");
+            if (this.ui) this.ui.toast("🎯 Flight Controls [N]: WAR THUNDER MOUSE-AIM (Aim with Mouse, Hold [Alt] Free-Look, [Q] Flaps, [W/S] Throttle)");
           } else {
-            if (this.ui) this.ui.toast("✈ Flight Controls [N]: KEYBOARD MODE (Arrows Pitch/Roll, W/S Throttle, A/D Yaw)");
+            if (this.ui) this.ui.toast("✈ Flight Controls [N]: FULL KEYBOARD MODE (Arrows Pitch/Roll, W/S Throttle, A/D Yaw, [Q] Flaps)");
           }
         }
         else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && apK.spec.military) {
@@ -381,10 +385,16 @@ Object.assign(KK.Game.prototype, {
         else if (code === "Digit3" && !e.repeat && apK.spec.military) {
           this.planes.cycleWeaponMode(apK, 0, this.ui, this.audio, "AGM");
         }
+        else if (code === "Digit4" && !e.repeat && apK.spec.military) {
+          this.planes.cycleWeaponMode(apK, 0, this.ui, this.audio, "BOMB");
+        }
+        else if (code === "Digit5" && !e.repeat && apK.spec.military) {
+          this.planes.cycleWeaponMode(apK, 0, this.ui, this.audio, "ROCKET");
+        }
         else if (code === "KeyC" && !e.repeat) {
           this.planeCamMode = (this.planeCamMode + 1) % 2;
           this.camOrbitYaw = 0; this.camOrbitPitch = 0;
-          this.ui.toast("Aviation Camera [C]: " + ["Flight Chase (Mouse Orbit)", "Pilot Cockpit View"][this.planeCamMode]);
+          this.ui.toast("Aviation Camera [C]: " + ["Flight Chase (Mouse-Aim)", "Pilot Cockpit View"][this.planeCamMode]);
         }
         return;
       }

@@ -1561,6 +1561,70 @@ body:has(#sea-threat-banner:not(.hidden)) #surreal-echo-banner {
   box-shadow: 0 0 18px rgba(239, 68, 68, 0.75); letter-spacing: 0.6px;
 }
 
+/* v32.7.0 WAR THUNDER AVIATION RETICLE, SEEKER RINGS, CCIP, G-LOC & CRIT BANNER */
+.wt-lead-svg {
+  position: fixed; inset: 0; width: 100vw; height: 100vh;
+  pointer-events: none; z-index: 17;
+}
+.wt-gloc-vignette {
+  position: fixed; inset: 0; pointer-events: none; z-index: 15;
+  opacity: 0; transition: opacity 0.08s linear;
+  background: radial-gradient(circle at center, rgba(0,0,0,0) 28%, rgba(0,0,0,0.96) 92%);
+}
+.wt-gloc-vignette.redout {
+  background: radial-gradient(circle at center, rgba(180,10,10,0.08) 22%, rgba(165,12,18,0.88) 92%);
+}
+.wt-aim-circle {
+  position: fixed; left: 50%; top: 50%; width: 42px; height: 42px;
+  margin-left: -21px; margin-top: -21px; border-radius: 50%;
+  border: 2px solid rgba(255, 255, 255, 0.88);
+  box-shadow: 0 0 10px rgba(0, 229, 255, 0.45), inset 0 0 6px rgba(0, 0, 0, 0.45);
+  pointer-events: none; z-index: 19;
+}
+.wt-aim-circle.freelook {
+  border-style: dashed; border-color: rgba(250, 204, 21, 0.85);
+}
+.wt-nose-crosshair {
+  position: fixed; left: 50%; top: 50%; width: 22px; height: 22px;
+  margin-left: -11px; margin-top: -11px; pointer-events: none; z-index: 19;
+}
+.wt-nose-crosshair::before, .wt-nose-crosshair::after {
+  content: ""; position: absolute; background: #2de08b;
+  box-shadow: 0 0 6px rgba(45, 224, 139, 0.9);
+}
+.wt-nose-crosshair::before { left: 10px; top: 0; width: 2px; height: 22px; }
+.wt-nose-crosshair::after  { top: 10px; left: 0; width: 22px; height: 2px; }
+.wt-seeker-outer {
+  position: fixed; left: 50%; top: 50%; width: 170px; height: 170px;
+  margin-left: -85px; margin-top: -85px; border-radius: 50%;
+  border: 1.8px solid rgba(160, 230, 175, 0.58);
+  pointer-events: none; z-index: 18; display: flex; align-items: center; justify-content: center;
+}
+.wt-seeker-outer.locked { border-color: rgba(255, 59, 92, 0.88); box-shadow: 0 0 14px rgba(255, 59, 92, 0.45); }
+.wt-seeker-inner {
+  width: 44px; height: 44px; border-radius: 50%;
+  border: 2px solid rgba(180, 255, 195, 0.85);
+  transition: transform 0.08s ease-out, border-color 0.08s;
+}
+.wt-seeker-outer.locked .wt-seeker-inner {
+  border-color: #ff2a4a; box-shadow: 0 0 12px rgba(255, 42, 74, 0.9);
+}
+.wt-ccip-pip {
+  position: fixed; left: 0; top: 0; width: 32px; height: 32px;
+  margin-left: -16px; margin-top: -16px; display: flex; align-items: center; justify-content: center;
+  color: #38f29e; font-size: 26px; font-weight: 900; pointer-events: none; z-index: 18;
+  text-shadow: 0 0 12px rgba(56, 242, 158, 0.95);
+}
+.wt-crit-banner {
+  position: fixed; top: 146px; left: 50%; transform: translateX(-50%);
+  padding: 6px 18px; border-radius: 6px; font-family: monospace; font-size: 13px; font-weight: 900;
+  letter-spacing: 0.9px; text-transform: uppercase; pointer-events: none; z-index: 26;
+  background: rgba(12, 16, 22, 0.86); color: #ffd166; border: 1.5px solid rgba(255, 209, 102, 0.8);
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.55);
+}
+.wt-crit-banner.kill { color: #ff4d5a; border-color: #ff3b4e; background: rgba(48, 10, 14, 0.92); font-size: 15px; }
+.wt-crit-banner.warn { color: #fde047; border-color: #f97316; background: rgba(52, 22, 6, 0.90); }
+
 /* v22 STAGE 1: Compact Military-Terminal Plane Controls Card (#11) */
 .plane-controls-card {
   position: fixed;

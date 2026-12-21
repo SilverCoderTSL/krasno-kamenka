@@ -144,12 +144,22 @@ Object.assign(KK.PlaneManager.prototype, {
             if (game && game.ui) game.ui.toast("⚠ VTOL HOVER LOST — Fuel exhausted! Glide carefully!", true);
           }
         } else {
-          const thrDelta = (input.thrUp ? 0.58 : 0) - (input.thrDown ? 0.68 : 0);
-          let maxThr = sp.engineType === "afterburner" ? 1.15 : 1.0;
+          const thrDelta = (input.thrUp ? 0.65 : 0) - (input.thrDown ? 0.72 : 0);
+          let maxThr = sp.engineType === "afterburner" ? 1.15 : 1.10; // Universal WEP!
+          // Engine thermal loop: WEP heats engine; >108°C gently caps WEP until cooled!
+          const curTemp = p.engineTemp !== undefined ? p.engineTemp : 48;
+          const coolBoost = 1.0 + Math.min(0.8, (p.speedMs || 0) / 140);
+          if (p.throttle > 1.0) {
+            const heatRate = (sp.engineType === "afterburner" ? 4.8 : 6.2) * ((mods && mods.oilCooler && oilCoolerFrac < 0.5) ? 1.8 : 1.0);
+            p.engineTemp = Math.min(118, curTemp + heatRate * stepDt);
+          } else {
+            p.engineTemp = Math.max(36, curTemp - (3.8 * coolBoost + (1.0 - p.throttle) * 2.5) * stepDt);
+          }
+          if (p.engineTemp > 108) maxThr = Math.min(maxThr, 0.96);
           // Special Module: An-2 Oil Cooler overheating limits radial throttle!
           if (mods && mods.oilCooler && oilCoolerFrac < 0.50) maxThr = Math.min(maxThr, 0.58 + oilCoolerFrac * 0.45);
           p.throttle = Math.max(0, Math.min(maxThr, p.throttle + thrDelta * stepDt));
-          const abMult = p.throttle > 1.0 ? 2.6 : 1.0;
+          const abMult = p.throttle > 1.0 ? 2.4 : 1.0;
           const baseBurn = (p.fortressSpec && p.fortressSpec.fuelBurnPerSec) ? p.fortressSpec.fuelBurnPerSec : (sp.fuelBurnPerSec || 2.0);
           let burn = baseBurn * (0.08 + p.throttle * 0.92) * abMult * stepDt;
           // Punctured fuel tank OR damaged F-15E CFT actively leaks fuel!
@@ -163,6 +173,26 @@ Object.assign(KK.PlaneManager.prototype, {
           if (p.fuel <= 0) {
             if (p.vtolMode) p.vtolMode = false;
             if (game && game.ui) game.ui.toast(`⚠ FUEL EXHAUSTED — ENGINE FLAMEOUT! Glide carefully to an emergency landing!`, true);
+          }
+        }
+
+        // ACTIVE ENGINE / FUEL FIRE SIMULATION (DoT + cut throttle & dive to extinguish!)
+        if (!p.onGround && (avgEngFrac < 0.28 || fuelTankFrac < 0.22) && (p.fireLevel || 0) <= 0.01 && p.fuel > 0 && Math.random() < stepDt * 0.65) {
+          p.fireLevel = 0.65;
+          if (isActive && this.showCritBanner) this.showCritBanner("🔥 ENGINE / FUEL FIRE! CUT THROTTLE [S] & DIVE!", "warn");
+        }
+        if ((p.fireLevel || 0) > 0.01) {
+          if (p.throttle <= 0.06 && (p.speedKmh || 0) > Math.max(180, (sp.stallKmh || 80) * 1.9)) {
+            p.fireLevel = Math.max(0, p.fireLevel - 0.36 * stepDt);
+            if (p.fireLevel <= 0.01 && isActive && this.showCritBanner) {
+              p.fireLevel = 0;
+              this.showCritBanner("✅ ENGINE FIRE EXTINGUISHED!", "crit");
+            }
+          } else {
+            p.fireLevel = Math.min(1.0, p.fireLevel + 0.03 * stepDt);
+            p.hp = Math.max(0, p.hp - p.fireLevel * 4.6 * stepDt);
+            if (mods && mods.fuelTank) mods.fuelTank.hp = Math.max(0, mods.fuelTank.hp - p.fireLevel * 2.8 * stepDt);
+            if (p.hp <= 0 && !p.brokenUp) this._triggerPlaneBreakup(p, "FUEL FIRE EXPLOSION", game);
           }
         }
 
@@ -340,18 +370,35 @@ Object.assign(KK.PlaneManager.prototype, {
           const tvcSpeedMult = (mods && mods.tvcCore && tvcFrac < 0.45) ? (0.80 + tvcFrac * 0.44) : 1.0;
           const tvcAgilMult  = (mods && mods.tvcCore && tvcFrac < 0.45) ? (0.68 + tvcFrac * 0.70) : 1.0;
           const maxMs = ((sp.maxKmh || 300) / 3.6) * tvcSpeedMult;
-          // Extending gear deploys landing flaps/slats (-16% stall speed), and ground effect within ~0.65 wingspans adds up to -12% stall cushion!
-          const flapStallMult = p.gearDown ? 0.84 : 1.0;
+          const vneMs = ((sp.vneKmh || ((sp.maxKmh || 300) * 1.24)) / 3.6) * tvcSpeedMult;
+          const cornerMs = ((sp.cornerKmh || ((sp.maxKmh || 300) * 0.62)) / 3.6);
+
+          // Multi-Stage Flaps [Q]: 0=RAISED, 1=COMBAT (+18% turn), 2=TAKEOFF, 3=LANDING (auto-retract on overspeed!)
+          let fStage = p.flapsStage || 0;
+          if (!p.onGround && fStage > 0 && p.speedMs > maxMs * (fStage === 1 ? 0.74 : 0.56)) {
+            p.flapsStage = 0; fStage = 0;
+            if (isActive && game && game.ui) game.ui.toast("⚠ FLAPS AUTO-RETRACTED — Airspeed too high!", true);
+          }
+          const flapStallMult = fStage === 3 ? 0.76 : (fStage === 2 ? 0.84 : (fStage === 1 ? 0.90 : (p.gearDown ? 0.88 : 1.0)));
+          const flapTurnBoost = fStage === 1 ? 1.18 : (fStage === 2 ? 1.10 : (fStage === 3 ? 1.04 : 1.0));
+          const flapDrag      = fStage === 3 ? 0.24 : (fStage === 2 ? 0.14 : (fStage === 1 ? 0.08 : 0.0));
+
           const geSpan = Math.max(8.0, (sp.wingspan || 14.0) * 0.65);
           const geProx = (!p.onGround && (p.agl || 0) < geSpan) ? Math.max(0, 1.0 - (p.agl || 0) / geSpan) : 0.0;
           const baseStallMs = ((sp.stallKmh || 70) / 3.6) * flapStallMult * (1.0 - geProx * 0.12);
-          // Losing wing lift raises effective stall speed — keep speed high to limp home on one wing!
           const stallMs = baseStallMs / Math.max(0.46, Math.sqrt(Math.max(0.18, wingLiftFrac)));
           const takeoffMs = (sp.takeoffKmh || 95) / 3.6;
 
-          const ctrlAuth = p.onGround
-            ? Math.min(1, p.speedMs / Math.max(8, takeoffMs * 0.55))
-            : Math.max(0.32, Math.min(1.05, p.speedMs / takeoffMs));
+          // War Thunder Corner-Speed Authority Bell Curve + High-Speed Control Compression!
+          let ctrlAuth;
+          if (p.onGround) {
+            ctrlAuth = Math.min(1, p.speedMs / Math.max(8, takeoffMs * 0.55));
+          } else {
+            const lowAuth = Math.min(1.0, p.speedMs / Math.max(12, cornerMs * 0.85));
+            const cornerBonus = 1.0 + 0.14 * Math.exp(-Math.pow((p.speedMs - cornerMs) / Math.max(25, cornerMs * 0.45), 2));
+            const compDrop = p.speedMs > maxMs * 0.88 ? Math.max(0.70, 1.0 - ((p.speedMs - maxMs * 0.88) / Math.max(40, vneMs - maxMs * 0.88)) * 0.30) : 1.0;
+            ctrlAuth = Math.max(0.24, lowAuth * cornerBonus * compDrop);
+          }
           const tailAuth = 0.24 + 0.76 * tailFrac;
 
           if (p.onGround) {
@@ -369,28 +416,26 @@ Object.assign(KK.PlaneManager.prototype, {
               p.quat.multiply(this._tmpQ2).normalize();
             }
             p.angRoll = 0; p.angPitch = 0; p.angYaw = 0; p.gLoad = 1.0;
+            p.pilotGStamina = Math.min(1.0, (p.pilotGStamina !== undefined ? p.pilotGStamina : 1.0) + stepDt * 0.45);
+            p.aoaDeg = 0; p.buffetLevel = 0; p._velDir = null;
           } else {
             // FULL 360° UNRESTRICTED FLIGHT ROTATIONS IN LOCAL AIRCRAFT FRAME!
-            // Rebalanced asymmetric wing roll torque (#30, #47): damaged/lost wing requires real counter-roll/trim but is flyable with skill!
             const isMriyaClass = (p.id === "an225" || p.id === "an225_mil");
             const isIl76Class  = (p.id === "il76");
             const wingDiff = wLFrac - wRFrac;
             const wingRollTorque = wingDiff * (sp.military ? 0.78 : 0.92) * (0.60 + 0.40 * Math.min(1.2, stallMs / Math.max(12, p.speedMs)));
-            // Multi-engine asymmetric engine-out yaw pull (weighted by wing lever arm for 2/4/6-engine aircraft!)
             const engYawPull = p.isTwinEng ? engAsymTorque * 0.30 * Math.max(0.15, p.throttle) : 0;
-            // Tail/Avionics flutter when badly damaged
             const tailFlutter = (tailFrac < 0.45 ? Math.sin(performance.now() * 0.014) * (0.45 - tailFrac) * 0.50 : 0)
               + ((mods && mods.avionics && avionicsFrac < 0.40) ? Math.sin(performance.now() * 0.009) * 0.12 : 0);
 
-            // Mass/wingspan-scaled angular responsiveness (#37): big transports roll/pitch sluggishly compared to fighters!
             const heavyInertia = isMriyaClass ? 0.30 : (isIl76Class ? 0.46 : ((sp.wingspan || 14) > 24 ? 0.65 : 1.0));
             const rollCtrlScale = (0.45 + 0.55 * wingLiftFrac) * tvcAgilMult;
             const tRollRate  = ctrlRoll * (sp.rollRate || 2.2) * ctrlAuth * rollCtrlScale + wingRollTorque;
-            const tPitchRate = ctrlPitch * (sp.pitchRate || 1.5) * ctrlAuth * tailAuth * tvcAgilMult + tailFlutter;
+            const tPitchRate = ctrlPitch * (sp.pitchRate || 1.5) * ctrlAuth * tailAuth * flapTurnBoost * tvcAgilMult + tailFlutter;
             const tYawRate   = ctrlYaw * (sp.turnRate || 1.1) * 0.72 * ctrlAuth * tailAuth + engYawPull;
 
-            p.angRoll  += (tRollRate  - p.angRoll)  * Math.min(1, stepDt * 7.5 * heavyInertia);
-            p.angPitch += (tPitchRate - p.angPitch) * Math.min(1, stepDt * 7.0 * heavyInertia);
+            p.angRoll  += (tRollRate  - p.angRoll)  * Math.min(1, stepDt * 7.8 * heavyInertia);
+            p.angPitch += (tPitchRate - p.angPitch) * Math.min(1, stepDt * 7.2 * heavyInertia);
             p.angYaw   += (tYawRate   - p.angYaw)   * Math.min(1, stepDt * 6.0 * heavyInertia);
 
             this._tmpQ2.setFromEuler(this._tmpE.set(p.angPitch * stepDt, p.angYaw * stepDt, p.angRoll * stepDt, "YXZ"));
@@ -405,31 +450,53 @@ Object.assign(KK.PlaneManager.prototype, {
 
             this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
             this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat).normalize();
+            // Subtle coordinated bank turn assist (reduced from 0.95 -> 0.35 so lift-vector pulling drives real turns!)
             const liftYawDelta = (this._tmpUp.x * this._tmpFwd.z - this._tmpUp.z * this._tmpFwd.x);
-            this._tmpQ2.setFromAxisAngle(this._tmpV3.set(0, 1, 0), +liftYawDelta * (sp.turnRate || 1.1) * 0.95 * ctrlAuth * Math.max(0.35, wingLiftFrac) * stepDt);
+            this._tmpQ2.setFromAxisAngle(this._tmpV3.set(0, 1, 0), +liftYawDelta * (sp.turnRate || 1.1) * 0.35 * ctrlAuth * Math.max(0.35, wingLiftFrac) * stepDt);
             p.quat.premultiply(this._tmpQ2).normalize();
 
-            // Include rudder yaw rate in G-load and sideslip speed bleed (#32)!
-            const turnOmega = Math.abs(p.angPitch) + Math.abs(liftYawDelta) * 0.95 + Math.abs(p.angYaw) * 0.85;
-            p.gLoad = Math.min(9.5, 1.0 + (turnOmega * p.speedMs) / 9.81 * 0.55);
+            // TRUE SIGNED NORMAL G-LOAD (-5G to +12.5G) & PILOT G-LOC STAMINA!
+            const gravUp = this._tmpUp.y;
+            const centripetalUp = (-p.angPitch * p.speedMs) / 9.81;
+            p.gLoad = Math.max(-5.0, Math.min(12.5, gravUp + centripetalUp));
+            const gLimP = sp.gLimitPos || 8.5;
+            const gLimN = sp.gLimitNeg || -3.0;
+            if (p.pilotGStamina === undefined) p.pilotGStamina = 1.0;
+            if (p.gLoad > 5.4) {
+              p.pilotGStamina = Math.max(0, p.pilotGStamina - ((p.gLoad - 5.2) * 0.085) * stepDt);
+              if (isActive && game && game.audio && game.audio.playGStrain && Math.random() < stepDt * 1.4) {
+                game.audio.playGStrain(Math.min(1, (p.gLoad - 5.0) / 4.5));
+              }
+            } else if (p.gLoad < -2.3) {
+              p.pilotGStamina = Math.max(0, p.pilotGStamina - ((-p.gLoad - 2.1) * 0.14) * stepDt);
+            } else {
+              p.pilotGStamina = Math.min(1.0, p.pilotGStamina + 0.24 * stepDt);
+            }
+            // Over-G structural stress warning & buffet above aircraft G-limit
+            if (p.gLoad > gLimP || p.gLoad < gLimN) {
+              p.buffetLevel = Math.max(p.buffetLevel || 0, 0.55);
+            }
           }
 
           this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
           this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat).normalize();
 
-          // Thrust (scaled by Engine Module HP!), Drag, Gravity & Mass-Scaled Brakes (#38)!
+          // REALISTIC ENERGY FIGHTING: 9.81 m/s² Gravity, Quadratic Parasitic Drag (v²), Induced Turn Drag & Vne Dive Energy!
           const isMriyaMass = (p.id === "an225" || p.id === "an225_mil");
           const isIl76Mass  = (p.id === "il76");
           const brakeMassScale = isMriyaMass ? 0.24 : (isIl76Mass ? 0.44 : 1.0);
-          const gearDrag = p.gearDown ? 0.14 : 0.0;
-          const dmgDrag = (1.0 - wingLiftFrac) * 0.20 + ((p.onWater && mods && mods.pontoons && pontoonFrac < 0.45) ? 0.55 : 0);
-          const airbrakeDrag = p.airbraking ? (9.5 + 17.0 * Math.min(1.0, p.speedMs / 100.0)) * (0.45 + 0.55 * brakeMassScale) : 0.0;
+          const gearDrag = p.gearDown ? 0.15 : 0.0;
+          const dmgDrag = (1.0 - wingLiftFrac) * 0.22 + ((p.onWater && mods && mods.pontoons && pontoonFrac < 0.45) ? 0.55 : 0);
+          const airbrakeDrag = p.airbraking ? (11.5 + 20.0 * Math.min(1.0, p.speedMs / 100.0)) * (0.45 + 0.55 * brakeMassScale) : 0.0;
           const wheelBrakeDrag = p.groundBraking ? (30.0 * brakeMassScale) : 0.0;
-          const rudderSlipDrag = (!p.onGround && Math.abs(p.angYaw || 0) > 0.05) ? Math.abs(p.angYaw) * p.speedMs * 0.12 : 0.0;
-          const gBleedDrag = (!p.onGround && p.gLoad > 1.35) ? Math.pow(p.gLoad - 1.2, 1.55) * 4.4 : 0.0;
-          const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - dmgDrag);
+          const rudderSlipDrag = (!p.onGround && Math.abs(p.angYaw || 0) > 0.06) ? Math.abs(p.angYaw) * p.speedMs * 0.10 : 0.0;
+          const gAbs = Math.abs(p.gLoad || 1.0);
+          const energyRet = sp.energyRetention || 0.80;
+          const gBleedDrag = (!p.onGround && gAbs > 1.45) ? Math.pow(gAbs - 1.35, 1.55) * (4.6 - energyRet * 1.9) : 0.0;
+          const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - flapDrag - dmgDrag);
           const heavyAccelMult = isMriyaMass ? 0.46 : (isIl76Mass ? 0.68 : 1.0);
-          const ceilM = sp.serviceCeilingM || (sp.devOnly || (sp.maxSpeedKmh || 0) >= 2400 ? 26000 : (sp.military ? 18500 : ((sp.wingspan || 16) > 35 ? 13500 : 7500)));
+          // Fixed Bug #1: use sp.maxKmh (not sp.maxSpeedKmh!)
+          const ceilM = sp.serviceCeilingM || (sp.devOnly || (sp.maxKmh || 0) >= 2400 ? 26000 : (sp.military ? 18500 : ((sp.wingspan || 16) > 35 ? 13500 : 7500)));
           p.serviceCeilingM = ceilM;
           const altRatio = Math.max(0, (p.gy || 0) / Math.max(1000, ceilM));
           const airDensMult = altRatio > 0.85 ? Math.max(0.18, 1.0 - (altRatio - 0.85) * 2.8) : 1.0;
@@ -443,13 +510,28 @@ Object.assign(KK.PlaneManager.prototype, {
             if (p.ceilingFlameout && altRatio < 0.94) p.ceilingFlameout = false;
           }
           const thrustAcc = (p.fuel > 0 && !p.ceilingFlameout ? p.throttle * (sp.accel || 24) * heavyAccelMult * avgEngFrac * airDensMult : 0);
-          const aeroDrag = (p.speedMs / Math.max(1, effMaxMs)) * (sp.accel || 24) * (0.88 + gearDrag + dmgDrag);
-          const gravAcc = p.onGround ? 0 : (-this._tmpFwd.y * 19.5);
+          const vRatio = p.speedMs / Math.max(1, effMaxMs);
+          // Quadratic parasitic drag (v²): gliding & boom-and-zoom dives retain speed realistically!
+          const aeroDrag = (vRatio * vRatio) * (sp.accel || 24) * (0.94 + gearDrag + flapDrag + dmgDrag) * (1.16 - energyRet * 0.26);
+          const gravAcc = p.onGround ? 0 : (-this._tmpFwd.y * 9.81);
           const totalAcc = thrustAcc - aeroDrag - gBleedDrag - rudderSlipDrag - airbrakeDrag - wheelBrakeDrag + gravAcc;
 
-          p.speedMs = Math.max(0, Math.min(maxMs * 1.12, p.speedMs + totalAcc * stepDt));
+          p.speedMs = Math.max(0, Math.min(vneMs * 1.06, p.speedMs + totalAcc * stepDt));
           if (p.groundBraking && p.speedMs < 1.2) p.speedMs = 0;
           p.speedKmh = p.speedMs * 3.6;
+
+          // Overspeed Vne airframe flutter / buffet!
+          if (!p.onGround && p.speedMs > vneMs * 0.93) {
+            const ovF = Math.min(1.0, (p.speedMs - vneMs * 0.93) / Math.max(15, vneMs * 0.13));
+            p.buffetLevel = Math.max(p.buffetLevel || 0, ovF * 0.85);
+            p.overspeedSec = (p.overspeedSec || 0) + stepDt;
+            if (isActive && game && game.audio && game.audio.playOverspeedFlutter && Math.random() < stepDt * 4.5) {
+              game.audio.playOverspeedFlutter(ovF);
+            }
+          } else {
+            p.overspeedSec = Math.max(0, (p.overspeedSec || 0) - stepDt * 2.0);
+            p.buffetLevel = Math.max(0, (p.buffetLevel || 0) - stepDt * 2.5);
+          }
 
           if (p.airbraking && game && p.speedKmh > 140) {
             game.cameraShake = Math.max(game.cameraShake || 0, 0.08);
@@ -459,34 +541,53 @@ Object.assign(KK.PlaneManager.prototype, {
             game.particles.emitRGB(p.gx, p.gy - sp.gearHeight + 0.3, p.gz, (Math.random() - 0.5) * 2, 1.8, (Math.random() - 0.5) * 2, 0.85, 0.85, 0.88, 1.3, 0.0, 1.2);
           }
 
+          // PSEUDO-AoA VELOCITY VECTOR LAG (eliminates nose-on-rails stiffness & gives turns physical bite!)
+          if (!p._velDir) p._velDir = this._tmpFwd.clone();
+          if (p.onGround || p.speedMs < 5) {
+            p._velDir.copy(this._tmpFwd);
+            p.aoaDeg = 0;
+          } else {
+            const liftChaseRate = (3.6 + ctrlAuth * 2.6) * flapTurnBoost * Math.max(0.35, wingLiftFrac);
+            p._velDir.lerp(this._tmpFwd, Math.min(1, stepDt * liftChaseRate)).normalize();
+            const sinAoa = Math.max(-1, Math.min(1, -p._velDir.dot(this._tmpUp)));
+            p.aoaDeg = Math.asin(sinAoa) * (180 / Math.PI);
+          }
+
           let sinkVy = 0;
-          // Reduced wing lift causes steady sink if airspeed isn't high enough to compensate!
           if (!p.onGround && wingLiftFrac < 0.82) {
             const liftSpdBoost = Math.min(1.0, p.speedMs / Math.max(15, stallMs * 1.35));
             sinkVy -= (1.0 - wingLiftFrac) * (1.0 - liftSpdBoost * 0.78) * 12.0;
           }
-          const isStallingNow = !p.onGround && !p.vtolMode && p.speedMs < stallMs;
+          const critAoa = sp.military ? 22.0 : 17.0;
+          const isAoaStall = !p.onGround && !p.vtolMode && Math.abs(p.aoaDeg || 0) > critAoa && p.speedMs < cornerMs * 0.95;
+          const isStallingNow = !p.onGround && !p.vtolMode && (p.speedMs < stallMs || isAoaStall);
           p.isStalling = isStallingNow;
           if (isStallingNow) {
             const axX = this._axisX || (this._axisX = new THREE.Vector3(1, 0, 0));
             const axZ = this._axisZ || (this._axisZ = new THREE.Vector3(0, 0, 1));
-            const stallDef = Math.min(1.0, (stallMs - p.speedMs) / Math.max(1, stallMs));
+            const stallDef = Math.max(
+              isAoaStall ? 0.35 : 0,
+              Math.min(1.0, (stallMs - p.speedMs) / Math.max(1, stallMs))
+            );
+            p.buffetLevel = Math.max(p.buffetLevel || 0, stallDef * 0.75);
             const geSinkMult = 1.0 - geProx * 0.45;
-            sinkVy -= Math.pow(stallDef, 1.45) * 13.5 * geSinkMult;
+            sinkVy -= Math.pow(stallDef, 1.35) * 13.5 * geSinkMult;
             if (this._tmpFwd.y > -0.58) {
               this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
               const invSign = this._tmpUp.y >= -0.05 ? 1 : -1;
-              const noseDropRate = (0.10 + Math.pow(stallDef, 1.25) * 0.78) * stepDt * invSign;
+              const noseDropRate = (0.14 + Math.pow(stallDef, 1.2) * 0.85) * stepDt * invSign;
               this._tmpQ.setFromAxisAngle(axX, noseDropRate);
               p.quat.multiply(this._tmpQ);
             }
-            const buffetRoll = Math.sin(performance.now() * 0.011 + p.gx * 0.05) * stallDef * 0.34 * stepDt;
-            this._tmpQ.setFromAxisAngle(axZ, buffetRoll);
+            // Asymmetric wing-drop incipient spin tendency!
+            const dropDir = (wLFrac < wRFrac) ? -1 : ((p.angRoll >= 0) ? 1 : -1);
+            const wingDrop = (dropDir * 0.38 + Math.sin(performance.now() * 0.015) * 0.25) * stallDef * stepDt;
+            this._tmpQ.setFromAxisAngle(axZ, wingDrop);
             p.quat.multiply(this._tmpQ).normalize();
             this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat).normalize();
             if (this._stallBeepCd <= 0 && stallDef > 0.06 && game && game.audio && game.audio.playStallBeep) {
               game.audio.playStallBeep();
-              this._stallBeepCd = 0.50;
+              this._stallBeepCd = 0.42;
             }
           }
           // Hurricane & Tornado aerodynamic forces on aircraft (#27)!
@@ -511,7 +612,6 @@ Object.assign(KK.PlaneManager.prototype, {
             if (dTn < 260) {
               const pullT = Math.pow(1.0 - dTn / 260, 1.5) * massResist;
               const nxT = (tn.gx - p.gx) / Math.max(1, dTn), nzT = (tn.gz - p.gz) / Math.max(1, dTn);
-              // Swirl + suction + violent updraft
               wxDrift += (nxT * 28 - nzT * 42) * pullT;
               wzDrift += (nzT * 28 + nxT * 42) * pullT;
               wyDrift += (24 * pullT);
@@ -520,11 +620,10 @@ Object.assign(KK.PlaneManager.prototype, {
               if (isActive && game) game.cameraShake = Math.max(game.cameraShake || 0, pullT * 0.75);
             }
           }
-          p.vx = this._tmpFwd.x * p.speedMs + wxDrift;
-          p.vy = this._tmpFwd.y * p.speedMs + sinkVy + wyDrift;
-          p.vz = this._tmpFwd.z * p.speedMs + wzDrift;
+          p.vx = p._velDir.x * p.speedMs + wxDrift;
+          p.vy = p._velDir.y * p.speedMs + sinkVy + wyDrift;
+          p.vz = p._velDir.z * p.speedMs + wzDrift;
 
-          // Keep aircraft planted during landing rollout when braking or low throttle; only lift off above rotation speed!
           if (p.onGround && (p.groundBraking || p.throttle < 0.25 || p.speedMs < takeoffMs * 0.88 || p.vy < 1.5)) p.vy = 0;
           p.gx += p.vx * stepDt;
           p.gy += p.vy * stepDt;
@@ -1132,16 +1231,16 @@ Object.assign(KK.PlaneManager.prototype, {
             ? [["engine1", 6.2, -1.2, 1.2], ["engine2", 11.2, -1.4, -0.6], ["engine3", -6.2, -1.2, 1.2], ["engine4", -11.2, -1.4, -0.6]]
             : (p.isTwinEng
               ? [["engineL", 1.8, -0.2, -(sp.length || 14) * 0.34], ["engineR", -1.8, -0.2, -(sp.length || 14) * 0.34]]
-              : [["engine", 0, 0.1, -(sp.length || 11) * 0.32]]));
+              : [["engineL", 0, 0.1, -(sp.length || 11) * 0.32]]));
         this._tmpRight.set(1, 0, 0).applyQuaternion(p.quat);
         this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
         this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat);
         for (let ei = 0; ei < engOffsets.length; ei++) {
           const [ek, exL, eyL, ezL] = engOffsets[ei];
           const modE = mods && mods[ek];
-          const eFrac = modE ? Math.max(0, (modE.hp || 0) / Math.max(1, modE.maxHp || 100)) : 1.0;
-          if (eFrac < 0.72 && Math.random() < (eFrac < 0.30 ? 0.72 : 0.42)) {
-            const isFire = eFrac < 0.28;
+          const eFrac = modE ? Math.max(0, (modE.hp || 0) / Math.max(1, modE.max || modE.maxHp || 100)) : 1.0;
+          if ((eFrac < 0.72 || (p.fireLevel || 0) > 0.05) && Math.random() < (eFrac < 0.30 || (p.fireLevel || 0) > 0.1 ? 0.78 : 0.42)) {
+            const isFire = eFrac < 0.28 || (p.fireLevel || 0) > 0.1;
             const sx = p.gx + this._tmpRight.x * exL + this._tmpUp.x * eyL + this._tmpFwd.x * ezL;
             const sy = p.gy + this._tmpRight.y * exL + this._tmpUp.y * eyL + this._tmpFwd.y * ezL;
             const sz = p.gz + this._tmpRight.z * exL + this._tmpUp.z * eyL + this._tmpFwd.z * ezL;
