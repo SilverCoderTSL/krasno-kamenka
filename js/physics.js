@@ -877,7 +877,7 @@ KK.VehiclePhysics = class VehiclePhysics {
       // v16.3 True Altitude-Aware Submersion: Compare water surface Y against actual chassis altitude!
       const actualSub = (tInfo.waterDepth > 0.05 && tInfo.waterSurfaceY > -5000) ? Math.max(0, tInfo.waterSurfaceY - (this.pos.y - spec.wheelRadius)) : 0;
       if (actualSub > maxWater) { maxWater = actualSub; topWaterY = Math.max(topWaterY, tInfo.waterSurfaceY); }
-      if (tInfo.surface === "dirt" || tInfo.surface === "mud" || tInfo.surface === "gravel" || tInfo.surface === "shale") onDirtySurface = true;
+      if (tInfo.surface === "dirt" || tInfo.surface === "mud" || tInfo.surface === "gravel" || tInfo.surface === "shale" || tInfo.surface === "bad_road" || tInfo.surface === "grass" || tInfo.surface === "sand" || tInfo.surface === "volcanic") onDirtySurface = true;
 
       if ((tInfo.mudDepth > 0.15 || tInfo.waterDepth > 0.25) && this.speedKmh > 6) {
         hlth.mudClog = Math.min(100, hlth.mudClog + (1.4 / Math.max(0.7, KK.getPartPerf(vs, "radiator"))) * dt);
@@ -1016,8 +1016,8 @@ KK.VehiclePhysics = class VehiclePhysics {
         vs.snowLevel = Math.min(1.0, (vs.snowLevel || 0) + snowRate * dt);
         vs.dirtLevel = Math.max(0, (vs.dirtLevel || 0) - (0.065 + 0.045 * spdFactor) * dt);
       } else if (onDirtySurface || weatherName === "rain" || weatherName === "storm") {
-        const surfBase = dominantSurface === "mud" ? 0.065 : (dominantSurface === "dirt" ? 0.036 : 0.024);
-        const dirtRate = surfBase * (weatherName === "rain" || weatherName === "storm" ? 1.8 : 1.0) * (this.speedKmh / 40);
+        const surfBase = dominantSurface === "mud" ? 0.11 : ((dominantSurface === "dirt" || dominantSurface === "bad_road") ? 0.068 : ((dominantSurface === "gravel" || dominantSurface === "shale" || dominantSurface === "sand" || dominantSurface === "volcanic") ? 0.052 : 0.036));
+        const dirtRate = surfBase * (weatherName === "rain" || weatherName === "storm" ? 1.85 : 1.0) * Math.max(0.45, this.speedKmh / 34);
         vs.dirtLevel = Math.min(1.0, vs.dirtLevel + dirtRate * dt);
         vs.snowLevel = Math.max(0, (vs.snowLevel || 0) - (0.075 + 0.05 * spdFactor) * dt);
         if (dominantSurface === "gravel" || dominantSurface === "shale") {

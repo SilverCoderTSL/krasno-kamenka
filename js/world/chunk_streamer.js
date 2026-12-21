@@ -1806,6 +1806,17 @@ Object.assign(KK.World.prototype, {
         if (skip) continue;
         if (this.getBridgeInfo(bx, bz)) continue;
         if (this.getMegaBridgeInfo(bx, bz)) continue;
+        if (this.getTunnelInfoAt && this.getTunnelInfoAt(bx, bz)) continue;
+        if (KK.PEPEL_TUNNELS && bx > 63000 && bz < -62000) {
+          let inTunZone = false;
+          for (let ti = 0; ti < KK.PEPEL_TUNNELS.length; ti++) {
+            const tun = KK.PEPEL_TUNNELS[ti];
+            const along = tun.axis === "x" ? Math.abs(bx - tun.cx) : Math.abs(bz - tun.cz);
+            const across = tun.axis === "x" ? Math.abs(bz - tun.cz) : Math.abs(bx - tun.cx);
+            if (along < tun.len * 0.5 + 42 && across < tun.halfW + 20) { inTunZone = true; break; }
+          }
+          if (inTunZone) continue;
+        }
         const rcF = this._getRiverChannelInto(bx, bz, this._riverOut);
         if (rcF.seg && rcF.dist < rcF.seg.halfWidth + 16) continue;
 

@@ -76,7 +76,6 @@ Object.assign(KK.World.prototype, {
         if (!a.isSecondaryRunway) KK.ZolotoyAirportBuilder.build(this);
         continue;
       }
-      if (a.isPepelAirport) continue;
       const by = this.getBaseHeight(a.x, a.z);
       const grp = new THREE.Group();
       grp.position.set(a.x, by, a.z);
@@ -86,20 +85,22 @@ Object.assign(KK.World.prototype, {
       const sideOff = a.isInternational ? 58 : 34;
 
       // 1. Glowing Runway Edge Lights & Approach Strobes (visible day & night!)
-      const edgeStep = a.isInternational ? 48 : 65;
-      for (let rz = -halfL + 14; rz <= halfL - 14; rz += edgeStep) {
-        const isEnd = Math.abs(rz) > halfL - 95;
-        const lMat = isEnd ? matAmb : matWht;
-        for (const sx of [-halfW - 1.8, halfW + 1.8]) {
-          const lp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 5), lMat);
-          lp.position.set(sx, 0.55, rz); grp.add(lp);
+      if (!a.isPepelAirport) {
+        const edgeStep = a.isInternational ? 48 : 65;
+        for (let rz = -halfL + 14; rz <= halfL - 14; rz += edgeStep) {
+          const isEnd = Math.abs(rz) > halfL - 95;
+          const lMat = isEnd ? matAmb : matWht;
+          for (const sx of [-halfW - 1.8, halfW + 1.8]) {
+            const lp = new THREE.Mesh(new THREE.SphereGeometry(0.42, 6, 5), lMat);
+            lp.position.set(sx, 0.55, rz); grp.add(lp);
+          }
         }
-      }
-      // PAPI Red/White Approach Bar at both ends of runway!
-      for (const ez of [-halfL - 12, halfL + 12]) {
-        for (let k = -2; k <= 2; k++) {
-          const al = new THREE.Mesh(new THREE.SphereGeometry(0.55, 6, 5), k < 0 ? matRed : matWht);
-          al.position.set(k * 4.2, 0.8, ez); grp.add(al);
+        // PAPI Red/White Approach Bar at both ends of runway!
+        for (const ez of [-halfL - 12, halfL + 12]) {
+          for (let k = -2; k <= 2; k++) {
+            const al = new THREE.Mesh(new THREE.SphereGeometry(0.55, 6, 5), k < 0 ? matRed : matWht);
+            al.position.set(k * 4.2, 0.8, ez); grp.add(al);
+          }
         }
       }
 

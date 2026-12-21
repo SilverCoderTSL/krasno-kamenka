@@ -1,5 +1,5 @@
 // ============================================================================
-// js/live_trailer.js — KRASNO-KAMENKA OBLAST v32.6.0 LIVE TRAILER
+// js/live_trailer.js — KRASNO-KAMENKA OBLAST v32.6.1 LIVE TRAILER
 // Standalone, easily editable 3D cinematic trailer powered live by Three.js,
 // AI choreography, weather, rich procedural audio, and floating-origin streaming.
 //
@@ -13,10 +13,10 @@
 window.KK = window.KK || {};
 
 KK.LIVE_TRAILER_CONFIG = {
-  versionLabel: "v32.6.0 ONLINE",
+  versionLabel: "v32.6.1 ONLINE",
   titleTop: "WELCOME TO",
   titleMain: "KRASNO-KAMENKA OBLAST",
-  titleSub: "v32.6.0 ONLINE  •  200 × 200 KM  •  100% PROCEDURAL WEBGL",
+  titleSub: "v32.6.1 ONLINE  •  200 × 200 KM  •  100% PROCEDURAL WEBGL",
   shutterCutSec: 1.05,  // Contemplative black pause between scenes so each moment breathes!
   letterboxHeight: "9vh",
 

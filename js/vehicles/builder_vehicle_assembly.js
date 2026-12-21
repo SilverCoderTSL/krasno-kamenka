@@ -1922,17 +1922,18 @@ Object.assign(KK.VehicleBuilder, {
             float kkCoat = max(uDirtLevel, uSnowLevel);
             if (kkCoat > 0.015) {
               float hNorm = clamp((vKkDirtPos.y - uBodyMinY) / max(0.35, uBodyMaxY - uBodyMinY), 0.0, 1.0);
-              float nCoarse = kkDirtNoise(vKkDirtPos * 3.2);
-              float nFine   = kkDirtNoise(vKkDirtPos * 11.5 + vec3(3.7, 1.9, 5.1));
-              float splotch = nCoarse * 0.65 + nFine * 0.35;
+              float nCoarse = kkDirtNoise(vKkDirtPos * 2.8);
+              float nFine   = kkDirtNoise(vKkDirtPos * 10.5 + vec3(3.7, 1.9, 5.1));
+              float splotch = nCoarse * 0.62 + nFine * 0.38;
               // Lower rockers & wheel wells coat heavily; organic splatter specks reach higher up doors & fenders!
-              float lowerBand = smoothstep(0.68, 0.06, hNorm) * kkCoat;
-              float upperSpecks = smoothstep(0.66 - kkCoat * 0.24, 0.78 - kkCoat * 0.16, splotch) * (1.0 - hNorm * 0.55) * kkCoat * 0.85;
-              float mask = clamp(lowerBand * smoothstep(0.28, 0.64, splotch) * 1.35 + upperSpecks, 0.0, 0.88);
+              float lowerBand = smoothstep(0.85, 0.05, hNorm) * kkCoat;
+              float upperSpecks = smoothstep(0.58 - kkCoat * 0.28, 0.74 - kkCoat * 0.18, splotch) * kkCoat * 0.92;
+              float mask = clamp(lowerBand * smoothstep(0.22, 0.58, splotch) * 1.45 + upperSpecks + kkCoat * 0.22, 0.0, 0.90);
               diffuseColor.rgb = mix(diffuseColor.rgb, uDirtColor, mask);
             }`
           );
       };
+      matPaint.needsUpdate = true;
     }
 
     // Attach form-matched grime/mud overlays directly onto each exterior window's exact geometry (zero floating planes!)

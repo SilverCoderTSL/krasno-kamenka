@@ -337,13 +337,7 @@ Object.assign(KK.World.prototype, {
         if (tun.axis === "x") tg.rotation.y = Math.PI / 2;
 
         const w = tun.halfW * 2, h = tun.h, l = tun.len;
-        const floor = new THREE.Mesh(new THREE.BoxGeometry(w, 0.35, l + 220), matTunFloorLit);
-        floor.position.set(0, 0.18, 0); tg.add(floor);
-        // Bright reflective center lane dashes so road alignment is crystal-clear inside the bore
-        for (let dz = -l * 0.48; dz <= l * 0.48; dz += 22) {
-          const dash = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.05, 8.0), matStripe);
-          dash.position.set(0, 0.38, dz); tg.add(dash);
-        }
+        // Standard KK.ROAD_LINKS road runs cleanly through the tunnel bore (no raised tunnel floor slab)
         for (const sx of [-1, 1]) {
           const wall = new THREE.Mesh(new THREE.BoxGeometry(2.6, h, l), matTunWallLit);
           wall.position.set(sx * (tun.halfW + 1.3), h * 0.5, 0); tg.add(wall);

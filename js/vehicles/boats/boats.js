@@ -936,185 +936,218 @@ KK.BoatManager = class BoatManager {
     } else if (boatId === "liberty") {
       // ======================================================================
       // MUSEUM-GRADE WW2 EC2-S-C1 LIBERTY-CLASS CARGO SHIP ("SS KRASNAYA LIBERTY")
-      // 112m LOA × 16.8m Beam • Raked Bow • Cruiser Stern • 5 Holds • 10 Derricks
-      // 3-Tier Bridge • Raked Funnel • 4 Lifeboats • 5"/38 + 3"/50 + 4×20mm Guns!
+      // 112m LOA × 16.8m Beam • Extruded Raked Flared Bow • Cruiser Stern
+      // 5 Cargo Holds • 3 Kingpost Masts • 3-Tier Bridge • Funnel • Rotating Guns
       // ======================================================================
-      const matLibGrey  = new THREE.MeshStandardMaterial({ map: this._getNavalTex("naval_steel"), color: 0x8b96a0, roughness: 0.72, metalness: 0.28 });
-      const matLibDark  = new THREE.MeshStandardMaterial({ color: 0x4b5560, roughness: 0.76, metalness: 0.34 });
-      const matBootBlk  = new THREE.MeshStandardMaterial({ color: 0x181c20, roughness: 0.85, metalness: 0.22 });
-      const matTarp     = new THREE.MeshStandardMaterial({ color: 0x3b443c, roughness: 0.94, metalness: 0.05 });
-      const matBuff     = new THREE.MeshStandardMaterial({ color: 0xd4a55a, roughness: 0.65, metalness: 0.15 });
-      const matGunSteel = new THREE.MeshStandardMaterial({ color: 0x3b424a, roughness: 0.45, metalness: 0.72 });
+      const matLibGrey  = new THREE.MeshStandardMaterial({ map: this._getNavalTex("naval_steel"), color: 0x86929d, roughness: 0.72, metalness: 0.28 });
+      const matLibDark  = new THREE.MeshStandardMaterial({ color: 0x434d57, roughness: 0.76, metalness: 0.34 });
+      const matBootBlk  = new THREE.MeshStandardMaterial({ color: 0x161a1e, roughness: 0.85, metalness: 0.22 });
+      const matTarp     = new THREE.MeshStandardMaterial({ color: 0x3a443b, roughness: 0.94, metalness: 0.05 });
+      const matBuff     = new THREE.MeshStandardMaterial({ color: 0xd1a256, roughness: 0.64, metalness: 0.16 });
+      const matGunSteel = new THREE.MeshStandardMaterial({ color: 0x353d46, roughness: 0.42, metalness: 0.74 });
 
-      // 1. Red-oxide anti-fouling lower hull + black boot-topping waterline + welded haze-grey main hull
-      const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(16.2, 3.2, 86.0), matRedOxide);
-      lowerHull.position.set(0, -1.2, -1.0); grp.add(lowerHull);
-      const bootBelt = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.95, 88.0), matBootBlk);
-      bootBelt.position.set(0, 0.75, -1.0); grp.add(bootBelt);
-      const upperHull = new THREE.Mesh(new THREE.BoxGeometry(16.8, 3.8, 90.0), matLibGrey);
-      upperHull.position.set(0, 3.05, -1.0); grp.add(upperHull);
+      // Helper: mathematically exact 2D WW2 Liberty Ship hull planform (100% outward normals via ExtrudeGeometry!)
+      // Shape coords (x = beam, y = -z so after rotateX(-PI/2) +z is Bow and -z is Stern!)
+      const makeShipPlanform = (halfB, bowZ, sternZ, shoulderFwdZ, shoulderAftZ) => {
+        const sh = new THREE.Shape();
+        sh.moveTo(0, -bowZ);
+        sh.quadraticCurveTo(halfB * 0.68, -(bowZ - 5.5), halfB, -shoulderFwdZ);
+        sh.lineTo(halfB, -shoulderAftZ);
+        sh.quadraticCurveTo(halfB * 0.94, -(sternZ + 3.2), halfB * 0.42, -sternZ);
+        sh.quadraticCurveTo(0, -(sternZ - 1.2), -halfB * 0.42, -sternZ);
+        sh.quadraticCurveTo(-halfB * 0.94, -(sternZ + 3.2), -halfB, -shoulderAftZ);
+        sh.lineTo(-halfB, -shoulderFwdZ);
+        sh.quadraticCurveTo(-halfB * 0.68, -(bowZ - 5.5), 0, -bowZ);
+        return sh;
+      };
+      const addExtrudedTier = (shape, height, yBottom, mat) => {
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: height, bevelEnabled: false, curveSegments: 14 });
+        geo.rotateX(-Math.PI * 0.5);
+        const m = new THREE.Mesh(geo, mat);
+        m.position.y = yBottom;
+        grp.add(m);
+        return m;
+      };
 
-      // Raked flared WW2 Liberty bow section (z = +44..+56)
-      const bowLower = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 8.2, 14.5, 4), matRedOxide);
-      bowLower.rotation.set(Math.PI * 0.5, Math.PI * 0.25, 0);
-      bowLower.scale.set(1.0, 1.0, 0.36);
-      bowLower.position.set(0, -0.6, 49.0); grp.add(bowLower);
-      const bowUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 8.5, 16.0, 4), matLibGrey);
-      bowUpper.rotation.set(Math.PI * 0.5, Math.PI * 0.25, 0);
-      bowUpper.scale.set(1.0, 1.0, 0.48);
-      bowUpper.position.set(0, 3.1, 49.5); grp.add(bowUpper);
-      // Raised forecastle deck + anchor windlass + twin hawsepipes
-      const focsle = new THREE.Mesh(new THREE.BoxGeometry(14.8, 1.6, 13.5), matLibGrey);
-      focsle.position.set(0, 5.55, 44.5); grp.add(focsle);
-      const windlass = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.15, 2.2), matLibDark);
-      windlass.position.set(0, 6.85, 43.2); grp.add(windlass);
-      for (const sx of [-5.8, 5.8]) {
-        const hawse = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.18, 6, 10), matBootBlk);
-        hawse.position.set(sx, 4.4, 48.2); hawse.rotation.y = sx > 0 ? 0.5 : -0.5; grp.add(hawse);
+      // 1. Multi-tier raked hull: Red-oxide underwater hull -> Black boot-topping -> Haze-grey freeboard -> Steel weather deck
+      addExtrudedTier(makeShipPlanform(7.85, 53.0, -53.2, 34.0, -37.0), 3.15, -2.80, matRedOxide);
+      addExtrudedTier(makeShipPlanform(8.15, 54.4, -54.2, 35.0, -37.5), 0.90,  0.35, matBootBlk);
+      addExtrudedTier(makeShipPlanform(8.40, 56.0, -55.0, 36.0, -38.0), 3.55,  1.25, matLibGrey);
+      addExtrudedTier(makeShipPlanform(8.20, 55.6, -54.6, 35.8, -37.8), 0.14,  4.78, matDeck);
+
+      // 2. Raised Forecastle Deck (bow z = +39..+56) with anchor windlass & twin hawsepipes
+      const focsleShape = new THREE.Shape();
+      focsleShape.moveTo(0, -56.0);
+      focsleShape.quadraticCurveTo(8.4 * 0.68, -50.5, 8.2, -39.0);
+      focsleShape.lineTo(-8.2, -39.0);
+      focsleShape.quadraticCurveTo(-8.4 * 0.68, -50.5, 0, -56.0);
+      addExtrudedTier(focsleShape, 1.45, 4.82, matLibGrey);
+      const windlass = new THREE.Mesh(new THREE.BoxGeometry(3.6, 1.15, 2.2), matLibDark);
+      windlass.position.set(0, 6.82, 43.0); grp.add(windlass);
+      for (const sx of [-5.2, 5.2]) {
+        const hawse = new THREE.Mesh(new THREE.TorusGeometry(0.55, 0.16, 6, 10), matBootBlk);
+        hawse.position.set(sx, 4.6, 49.5); hawse.rotation.y = sx > 0 ? 0.55 : -0.55; grp.add(hawse);
       }
 
-      // Cruiser stern + poop deck (z = -46..-56)
-      const sternHull = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 5.4, 11.5, 8), matLibGrey);
-      sternHull.rotation.x = Math.PI * 0.5;
-      sternHull.scale.set(1.12, 1.0, 0.55);
-      sternHull.position.set(0, 2.2, -49.5); grp.add(sternHull);
-      const poopDeck = new THREE.Mesh(new THREE.BoxGeometry(14.6, 1.5, 11.5), matLibGrey);
-      poopDeck.position.set(0, 5.45, -47.5); grp.add(poopDeck);
+      // 3. Raised Aft Poop Deck (stern z = -43..-54.5, cleanly clear of the aft transom ramp!)
+      const poopShape = new THREE.Shape();
+      poopShape.moveTo(-8.1, 43.0);
+      poopShape.lineTo(8.1, 43.0);
+      poopShape.quadraticCurveTo(7.7, 50.8, 3.4, 54.4);
+      poopShape.quadraticCurveTo(0, 55.2, -3.4, 54.4);
+      poopShape.quadraticCurveTo(-7.7, 50.8, -8.1, 43.0);
+      addExtrudedTier(poopShape, 1.40, 4.82, matLibGrey);
 
-      // Flush weather deck + side bulwarks
-      const mainDeck = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.36, 89.0), matDeck);
-      mainDeck.position.set(0, 4.78, -1.0); grp.add(mainDeck);
-      for (const sx of [-8.2, 8.2]) {
-        const bulwark = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.15, 88.0), matLibGrey);
-        bulwark.position.set(sx, 5.45, -1.0); grp.add(bulwark);
+      // Side bulwarks along forward & aft well decks
+      for (const sx of [-8.22, 8.22]) {
+        const bwFwd = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.05, 31.5), matLibGrey);
+        bwFwd.position.set(sx, 5.38, 23.2); grp.add(bwFwd);
+        const bwAft = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.05, 31.0), matLibGrey);
+        bwAft.position.set(sx, 5.38, -27.5); grp.add(bwAft);
       }
 
-      // 5 Raised Cargo Hatch Coamings with Tarpaulin Covers (flush-capped at Holds 2 & 4 for vehicle loading!)
-      const hatchZ = [35.0, 24.0, 12.5, -26.0, -37.0];
+      // 4. 5 Cargo Holds (Coamings + Canvas Tarps; Holds 2 & 4 flush-plated for 4 vehicle tie-down bays!)
+      const hatchZ = [34.5, 23.5, 13.0, -25.0, -36.5];
       for (let hi = 0; hi < hatchZ.length; hi++) {
         const hz = hatchZ[hi];
         const isVehHold = (hi === 1 || hi === 3);
-        const coaming = new THREE.Mesh(new THREE.BoxGeometry(7.4, isVehHold ? 0.25 : 0.95, 7.6), matLibDark);
-        coaming.position.set(0, 4.95 + (isVehHold ? 0.05 : 0.35), hz); grp.add(coaming);
-        const tarp = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.16, 7.2), matTarp);
-        tarp.position.set(0, 5.05 + (isVehHold ? 0.12 : 0.78), hz); grp.add(tarp);
+        const coaming = new THREE.Mesh(new THREE.BoxGeometry(7.2, isVehHold ? 0.16 : 0.90, 7.4), matLibDark);
+        coaming.position.set(0, 4.92 + (isVehHold ? 0.04 : 0.42), hz); grp.add(coaming);
+        const tarp = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.14, 7.0), matTarp);
+        tarp.position.set(0, 4.96 + (isVehHold ? 0.10 : 0.88), hz); grp.add(tarp);
       }
 
-      // 3 Pairs of Heavy Kingposts / Samson Posts + 10 Rigged Cargo Derrick Booms!
-      const mastZ = [30.0, 18.0, -31.5];
+      // 5. 3 Static Kingpost Mast Houses + Paired Rigged Cargo Derrick Booms
+      const mastZ = [29.0, 18.2, -30.8];
       for (let mi = 0; mi < mastZ.length; mi++) {
         const mz = mastZ[mi];
-        const mastHouse = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.2, 4.4), matLibGrey);
+        const mastHouse = new THREE.Mesh(new THREE.BoxGeometry(5.6, 2.1, 4.0), matLibGrey);
         mastHouse.position.set(0, 5.95, mz); grp.add(mastHouse);
-        const mainMast = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 21.5, 8), matLibDark);
-        mainMast.position.set(0, 16.5, mz); grp.add(mainMast);
-        const crossTree = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.35, 0.45), matLibDark);
-        crossTree.position.set(0, 20.8, mz); grp.add(crossTree);
-        // Paired angled cargo derrick booms fore & aft of each mast
-        for (const sx of [-2.4, 2.4]) {
+        const mainMast = new THREE.Mesh(new THREE.CylinderGeometry(0.26, 0.40, 21.0, 8), matLibDark);
+        mainMast.position.set(0, 16.4, mz); grp.add(mainMast);
+        const crossTree = new THREE.Mesh(new THREE.BoxGeometry(6.4, 0.32, 0.42), matLibDark);
+        crossTree.position.set(0, 20.6, mz); grp.add(crossTree);
+        for (const sx of [-2.2, 2.2]) {
           for (const dz of [-1, 1]) {
-            const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 13.5, 6), matBuff);
-            boom.position.set(sx, 11.4, mz + dz * 4.4);
+            const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.15, 12.8, 6), matBuff);
+            boom.position.set(sx, 11.2, mz + dz * 4.2);
             boom.rotation.x = dz * 0.62;
-            boom.rotation.z = sx > 0 ? -0.14 : 0.14;
+            boom.rotation.z = sx > 0 ? -0.12 : 0.12;
             grp.add(boom);
           }
         }
       }
 
-      // 3-Tier Midship Bridge Superstructure (z = -12..+7)
-      const deckHouse1 = new THREE.Mesh(new THREE.BoxGeometry(13.6, 3.2, 18.5), matLibGrey);
-      deckHouse1.position.set(0, 6.45, -2.5); grp.add(deckHouse1);
-      const deckHouse2 = new THREE.Mesh(new THREE.BoxGeometry(11.4, 2.8, 13.8), matWhite);
-      deckHouse2.position.set(0, 9.45, -2.0); grp.add(deckHouse2);
-      // Bridge wings + armored wheelhouse
-      const bridgeWings = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.3, 3.6), matWhite);
-      bridgeWings.position.set(0, 11.55, 1.8); grp.add(bridgeWings);
-      const wheelhouse = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.7, 5.2), matWhite);
-      wheelhouse.position.set(0, 12.2, 1.2); grp.add(wheelhouse);
-      const bridgeWin = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.05, 0.2), matGlass);
-      bridgeWin.position.set(0, 12.55, 3.82); grp.add(bridgeWin);
-      // Visible brass ship's wheel & engine order telegraph on bridge!
-      helmWheel = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.06, 6, 12), matBuff);
-      helmWheel.position.set(0, 12.4, 2.6); grp.add(helmWheel);
-      helmLever = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.65, 0.12), matChrome);
-      helmLever.position.set(1.1, 12.3, 2.5); grp.add(helmLever);
+      // 6. Iconic 3-Tier Midship Bridge Superstructure (z = -12..+8) + Detailed Helm Interior
+      const deckHouse1 = new THREE.Mesh(new THREE.BoxGeometry(13.8, 3.2, 19.0), matLibGrey);
+      deckHouse1.position.set(0, 6.45, -2.0); grp.add(deckHouse1);
+      const deckHouse2 = new THREE.Mesh(new THREE.BoxGeometry(11.6, 2.8, 14.2), matWhite);
+      deckHouse2.position.set(0, 9.45, -1.6); grp.add(deckHouse2);
+      const bridgeWings = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.25, 3.4), matWhite);
+      bridgeWings.position.set(0, 11.45, 2.2); grp.add(bridgeWings);
+      const wheelhouseBack = new THREE.Mesh(new THREE.BoxGeometry(7.8, 2.7, 3.4), matWhite);
+      wheelhouseBack.position.set(0, 12.2, 0.4); grp.add(wheelhouseBack);
+      const wheelhouseRoof = new THREE.Mesh(new THREE.BoxGeometry(8.2, 0.35, 5.4), matWhite);
+      wheelhouseRoof.position.set(0, 13.65, 1.4); grp.add(wheelhouseRoof);
+      buildBridgeInterior(0, 10.95, 2.1, 7.4, 3.2, 1.05);
 
-      // Iconic Raked Black-Topped Smoke Funnel + Steam Whistle Pipe
-      const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.1, 8.6, 12), matBuff);
-      funnel.position.set(0, 14.8, -5.2); funnel.rotation.x = -0.10; grp.add(funnel);
-      const funnelTop = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.82, 2.2, 12), matBootBlk);
-      funnelTop.position.set(0, 18.2, -5.55); funnelTop.rotation.x = -0.10; grp.add(funnelTop);
+      // Tall Raked Buff-and-Black Steam Funnel (aft of wheelhouse)
+      const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.70, 2.05, 8.8, 14), matBuff);
+      funnel.position.set(0, 15.0, -5.0); funnel.rotation.x = -0.10; grp.add(funnel);
+      const funnelTop = new THREE.Mesh(new THREE.CylinderGeometry(1.74, 1.78, 2.2, 14), matBootBlk);
+      funnelTop.position.set(0, 18.4, -5.35); funnelTop.rotation.x = -0.10; grp.add(funnelTop);
 
-      // 4 Davit-Mounted Lifeboats (2 Port, 2 Starboard on Boat Deck)
+      // 4 Davit-Mounted Orange/White Lifeboats on Boat Deck
       for (const sx of [-6.4, 6.4]) {
-        for (const lz of [-5.8, -0.5]) {
-          const lboat = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.95, 4.4), matOrange);
+        for (const lz of [-5.6, -0.2]) {
+          const lboat = new THREE.Mesh(new THREE.BoxGeometry(1.50, 0.90, 4.4), matOrange);
           lboat.position.set(sx, 10.6, lz); grp.add(lboat);
-          const lcap = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.25, 4.1), matWhite);
-          lcap.position.set(sx, 11.12, lz); grp.add(lcap);
+          const lcap = new THREE.Mesh(new THREE.BoxGeometry(1.38, 0.24, 4.1), matWhite);
+          lcap.position.set(sx, 11.10, lz); grp.add(lcap);
         }
       }
 
-      // Radar mast atop bridge
-      const radMast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 6.8, 6), matLibDark);
-      radMast.position.set(0, 16.8, 1.0); grp.add(radMast);
-      const radBar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 0.32), matWhite);
-      radBar.position.set(0, 19.6, 1.0); grp.add(radBar);
-      radars.push(radBar);
+      // Clean Static Bridge Signal Mast (no mystery floating spinning bars!)
+      const sigMast = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.20, 6.5, 6), matLibDark);
+      sigMast.position.set(0, 17.0, 1.2); grp.add(sigMast);
+      const yardArm = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.16, 0.16), matLibDark);
+      yardArm.position.set(0, 18.8, 1.2); grp.add(yardArm);
 
-      // Stern Drive-On Vehicle Ramp (lowers smoothly onto port pier!)
+      // 7. Clean Stern Transom Vehicle Ramp (hinged cleanly at aft edge z = -54.8, folds UPWARD!)
       rampPivot = new THREE.Group();
-      rampPivot.position.set(0, 4.78, -43.5);
-      const libRamp = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.35, 16.5), matRampTx);
-      libRamp.position.set(0, 0, -8.25);
+      rampPivot.position.set(0, 4.82, -54.8);
+      const libRamp = new THREE.Mesh(new THREE.BoxGeometry(8.4, 0.32, 12.5), matRampTx);
+      libRamp.position.set(0, 0, -6.25);
       rampPivot.add(libRamp);
+      rampRestRotX =  1.28; // Folded cleanly upward against stern transom in transit
+      rampOpenRotX = -0.20; // Lowered smoothly onto harbor pier when UNLOCKED [U]!
+      rampPivot.rotation.x = rampRestRotX;
       grp.add(rampPivot);
-      rampRestRotX = -1.35;
-      rampOpenRotX = 0.20;
 
-      // Yellow vehicle tie-down chains for the 4 heavy bays
+      // Standard yellow vehicle tie-down bay markings & lock chocks for the 4 heavy bays
       const libBays = KK.BOATS.liberty ? KK.BOATS.liberty.bays : [];
       for (let bi = 0; bi < libBays.length; bi++) {
-        const ch = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.14, 6, 12), matChainY);
-        ch.rotation.x = Math.PI * 0.5;
-        ch.position.set(libBays[bi].x, 5.05, libBays[bi].z);
-        ch.visible = false;
-        grp.add(ch);
-        bayChains.push(ch);
+        addTieDownBayVisual(libBays[bi].x, 4.94, libBays[bi].z, 4.8, 9.6);
       }
 
-      // FUNCTIONAL WW2 NAVAL ARMAMENT: Bow 3"/50 + Stern 5"/38 Main Gun + 4× 20mm Oerlikon Tubs!
+      // 8. ARTICULATED WW2 NAVAL TURRETS: Bow 3"/50 (76mm) + Stern 5"/38 (127mm) Main Gun!
+      // Smoothly slew in yaw & elevate in pitch toward live aim every frame, with visible barrel recoil!
       const buildDeckGun = (gx, gy, gz, calScale, isMain) => {
-        const tub = new THREE.Mesh(new THREE.CylinderGeometry(2.6 * calScale, 2.8 * calScale, 1.25, 12), matLibDark);
+        const tub = new THREE.Mesh(new THREE.CylinderGeometry(2.55 * calScale, 2.75 * calScale, 1.25, 14), matLibDark);
         tub.position.set(gx, gy, gz); grp.add(tub);
+        const tubFloor = new THREE.Mesh(new THREE.CylinderGeometry(2.35 * calScale, 2.35 * calScale, 0.16, 14), matDeck);
+        tubFloor.position.set(gx, gy + 0.58, gz); grp.add(tubFloor);
+
         const yawPiv = new THREE.Group();
         yawPiv.position.set(gx, gy + 0.85, gz);
-        const shield = new THREE.Mesh(new THREE.BoxGeometry(2.1 * calScale, 1.55 * calScale, 2.4 * calScale), matGunSteel);
-        yawPiv.add(shield);
-        const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * calScale, 0.20 * calScale, isMain ? 6.2 : 4.2, 8), matGunSteel);
+        // Pedestal + armored gun shield
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.55 * calScale, 0.72 * calScale, 0.95 * calScale, 10), matGunSteel);
+        ped.position.y = 0.45 * calScale; yawPiv.add(ped);
+        const shieldFront = new THREE.Mesh(new THREE.BoxGeometry(2.1 * calScale, 1.55 * calScale, 0.24 * calScale), matGunSteel);
+        shieldFront.position.set(0, 0.95 * calScale, 0.95 * calScale); shieldFront.rotation.x = -0.18; yawPiv.add(shieldFront);
+        for (const sx of [-1, 1]) {
+          const shieldSide = new THREE.Mesh(new THREE.BoxGeometry(0.20 * calScale, 1.45 * calScale, 1.9 * calScale), matGunSteel);
+          shieldSide.position.set(sx * 1.05 * calScale, 0.92 * calScale, 0.05 * calScale); yawPiv.add(shieldSide);
+        }
+        const shieldRoof = new THREE.Mesh(new THREE.BoxGeometry(2.2 * calScale, 0.18 * calScale, 1.6 * calScale), matGunSteel);
+        shieldRoof.position.set(0, 1.65 * calScale, 0.18 * calScale); yawPiv.add(shieldRoof);
+
+        // Elevating trunnion + recoiling barrel group
+        const pitchPiv = new THREE.Group();
+        pitchPiv.position.set(0, 1.02 * calScale, 0.35 * calScale);
+        const barrelGrp = new THREE.Group();
+        const breech = new THREE.Mesh(new THREE.BoxGeometry(0.52 * calScale, 0.50 * calScale, 1.35 * calScale), matLibDark);
+        breech.position.z = -0.25 * calScale; barrelGrp.add(breech);
+        const brlLen = isMain ? 6.4 : 4.4;
+        const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.13 * calScale, 0.22 * calScale, brlLen, 10), matGunSteel);
         brl.rotation.x = Math.PI * 0.5;
-        brl.position.set(0, 0.18 * calScale, isMain ? 3.4 : 2.3);
-        yawPiv.add(brl);
+        brl.position.z = brlLen * 0.5;
+        barrelGrp.add(brl);
+        pitchPiv.add(barrelGrp);
+        yawPiv.add(pitchPiv);
         grp.add(yawPiv);
-        return { yawPiv, localPos: { x: gx, y: gy + 1.1, z: gz }, isMain, barrelLen: isMain ? 6.5 : 4.4 };
+        return {
+          yawPiv, pitchPiv, barrelGrp, recoil: 0,
+          localPos: { x: gx, y: gy + 1.85, z: gz },
+          isMain, barrelLen: brlLen + 0.5
+        };
       };
       grp.userData._deckGuns = [
-        buildDeckGun(0, 6.95, 48.2, 0.92, false),  // Bow 3"/50 (76mm) DP Gun
-        buildDeckGun(0, 6.85, -49.5, 1.25, true)   // Stern 5"/38 (127mm) Main Naval Gun
+        buildDeckGun(0, 6.90, 48.8, 0.92, false),  // Bow 3"/50 (76mm) DP Turret
+        buildDeckGun(0, 6.85, -49.2, 1.25, true)   // Stern 5"/38 (127mm) Main Naval Turret
       ];
-      // 4× 20mm Oerlikon AA Gun Tubs (bridge wings + quarterdeck)
-      for (const [ox, oy, oz] of [[-7.2, 12.6, 1.8], [7.2, 12.6, 1.8], [-5.2, 6.6, -44.2], [5.2, 6.6, -44.2]]) {
-        const aaTub = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.95, 8), matLibDark);
+      // 4× 20mm Oerlikon AA Gun Tubs (bridge wings + aft corners)
+      for (const [ox, oy, oz] of [[-7.2, 12.5, 2.2], [7.2, 12.5, 2.2], [-5.4, 6.75, -44.2], [5.4, 6.75, -44.2]]) {
+        const aaTub = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.92, 8), matLibDark);
         aaTub.position.set(ox, oy, oz); grp.add(aaTub);
         const aaBrl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.65, 6), matGunSteel);
-        aaBrl.rotation.x = Math.PI * 0.35; aaBrl.position.set(ox, oy + 0.75, oz + 0.45); grp.add(aaBrl);
+        aaBrl.rotation.x = Math.PI * 0.35; aaBrl.position.set(ox, oy + 0.72, oz + 0.45); grp.add(aaBrl);
       }
 
-      addNavLight(-8.4, 12.6, 2.4, matNavRed, 0.34);
-      addNavLight( 8.4, 12.6, 2.4, matNavGrn, 0.34);
-      addNavLight( 0.0, 20.6, 1.0, matNavWht, 0.36);
-      attachSearchlightHousing(0, 13.8, 3.8);
+      addNavLight(-8.3, 12.5, 2.6, matNavRed, 0.34);
+      addNavLight( 8.3, 12.5, 2.6, matNavGrn, 0.34);
+      addNavLight( 0.0, 20.4, 1.2, matNavWht, 0.36);
+      attachSearchlightHousing(0, 14.0, 3.8);
     }
 
     // Separate exterior meshes into exteriorGroup so Naval X-Ray [X] cleanly turns the hull translucent cyan!
@@ -1496,12 +1529,15 @@ KK.BoatManager = class BoatManager {
     // Breach watertight compartment(s) -> progressive flooding, list & sinking!
     const comps = boat.compartments || [];
     if (comps.length > 0 && (opts.breachRate > 0 || amount >= 18)) {
-      const ci = (opts.breachComp !== undefined && opts.breachComp >= 0 && opts.breachComp < comps.length)
-        ? opts.breachComp
-        : Math.floor(Math.random() * comps.length);
+      const hitCount = Math.min(comps.length, Math.max(1, opts.multiComp || 1));
       const addBreach = opts.breachRate || Math.min(0.14, amount / (boat.maxHp * 1.4));
-      comps[ci].breach = Math.min(0.32, (comps[ci].breach || 0) + addBreach);
-      comps[ci].flood = Math.min(1.0, (comps[ci].flood || 0) + addBreach * 1.15);
+      for (let hi = 0; hi < hitCount; hi++) {
+        const ci = (hi === 0 && opts.breachComp !== undefined && opts.breachComp >= 0 && opts.breachComp < comps.length)
+          ? opts.breachComp
+          : Math.floor(Math.random() * comps.length);
+        comps[ci].breach = Math.min(0.36, (comps[ci].breach || 0) + addBreach);
+        comps[ci].flood = Math.min(1.0, (comps[ci].flood || 0) + addBreach * 1.35);
+      }
     }
     if (opts.engineDmg > 0) boat.engineHp = Math.max(0, (boat.engineHp || 100) - opts.engineDmg);
     if (opts.rudderDmg > 0) boat.rudderHp = Math.max(0, (boat.rudderHp || 100) - opts.rudderDmg);
@@ -1593,10 +1629,14 @@ KK.BoatManager = class BoatManager {
     const ox = this._tmpV.x, oy = this._tmpV.y, oz = this._tmpV.z;
     const rx = aimDir.x, ry = aimDir.y, rz = aimDir.z;
 
-    // Rotate deck gun turret toward firing bearing
+    // Trigger barrel recoil kick & aim turret toward firing bearing
+    gun.recoil = 1.0;
     if (gun.yawPiv) {
       const worldYaw = Math.atan2(rx, rz);
       gun.yawPiv.rotation.y = worldYaw - (boat.yaw || 0);
+    }
+    if (gun.pitchPiv) {
+      gun.pitchPiv.rotation.x = Math.max(-0.65, Math.min(0.18, -Math.asin(Math.max(-1, Math.min(1, ry)))));
     }
 
     // Ballistic raycast against Ocean Cryptids (Yamato, Megalodon, Kraken), Plakuchiy & terrain!
@@ -1625,10 +1665,10 @@ KK.BoatManager = class BoatManager {
       }
       if (game.oceanCryptids && typeof game.oceanCryptids.applyShellHit === "function") {
         const hitOc = game.oceanCryptids.applyShellHit(hx, hy, hz, cal >= 75 ? 28 : 10, cal >= 75 ? 140 : 32, game.audio, game.particles, game.ui, game);
-        if (hitOc && game.showCombatHitmarker) game.showCombatHitmarker("crit", `NAVAL ${cal}mm HIT!`);
+        if (hitOc && (hitOc === true || hitOc.hit) && game.showCombatHitmarker) game.showCombatHitmarker("crit", `NAVAL ${cal}mm HIT!`);
       } else if (game.oceanCryptids && typeof game.oceanCryptids.applyWeaponHit === "function") {
         const hitOc = game.oceanCryptids.applyWeaponHit(hx, hy, hz, cal >= 75 ? 140 : 32, boat.gx, boat.gz, null, game.audio, game.ui, game.network);
-        if (hitOc && game.showCombatHitmarker) game.showCombatHitmarker("crit", `NAVAL ${cal}mm HIT!`);
+        if (hitOc && hitOc.hit && game.showCombatHitmarker) game.showCombatHitmarker("crit", `NAVAL ${cal}mm HIT!`);
       }
       if (game.cryptids && game.cryptids.applyCannonHit && cal >= 75) {
         game.cryptids.applyCannonHit(hx, hy, hz, game.audio, "he125", cal);
@@ -2074,15 +2114,27 @@ KK.BoatManager = class BoatManager {
       // Leaving the cargo ramp unlocked/open [U] in rough seas causes green-water downflooding!
       if (!b.deckLocked && !b.isBeached && roughness > 0.35 && comps.length > 0) {
         const rampComp = (b.id === "patrol" || b.id === "liberty") ? (comps.length - 1) : 0;
-        comps[rampComp].flood = Math.min(1.0, comps[rampComp].flood + roughness * 0.032 * dt);
+        comps[rampComp].flood = Math.min(1.0, comps[rampComp].flood + roughness * 0.055 * dt);
       }
       for (let ci = 0; ci < comps.length; ci++) {
         const cObj = comps[ci];
         if (cObj.breach > 0) cObj.flood = Math.min(1.0, cObj.flood + cObj.breach * dt);
         if (pumpPower > 0 && cObj.flood > 0) cObj.flood = Math.max(0, cObj.flood - pumpPower * dt);
-        totalFlood += cObj.flood;
-        if (ci < comps.length * 0.5) fwdFlood += cObj.flood;
-        else aftFlood += cObj.flood;
+      }
+      // Progressive bulkhead overflow: once a compartment exceeds 62% flood, water spills over into neighboring holds!
+      for (let ci = 0; ci < comps.length; ci++) {
+        const fCur = comps[ci].flood;
+        if (fCur > 0.62) {
+          const spill = (fCur - 0.62) * 0.24 * dt;
+          if (ci > 0) comps[ci - 1].flood = Math.min(1.0, comps[ci - 1].flood + spill);
+          if (ci < comps.length - 1) comps[ci + 1].flood = Math.min(1.0, comps[ci + 1].flood + spill);
+        }
+      }
+      for (let ci = 0; ci < comps.length; ci++) {
+        const fCur = comps[ci].flood;
+        totalFlood += fCur;
+        if (ci < comps.length * 0.5) fwdFlood += fCur;
+        else aftFlood += fCur;
       }
       b.floodLevel = comps.length > 0 ? (totalFlood / comps.length) : 0;
       if (b.fireLevel > 0.01) {
@@ -2249,6 +2301,39 @@ KK.BoatManager = class BoatManager {
 
       this.world.toLocal(b.gx, b.gy, b.gz, b.mesh.position);
       b.mesh.rotation.set(b.pitch, b.yaw, b.roll, "YXZ");
+
+      // Live rotating deck gun turrets (Bow 3"/50 + Stern 5"/38) smoothly track camera aim & recover recoil!
+      if (b.deckGuns && b.deckGuns.length > 0) {
+        const gRef = window._kkGame;
+        let targetYawLocal = null, targetPitch = 0;
+        if (isActive && gRef && gRef.camera) {
+          if (!this._tmpAim) this._tmpAim = new THREE.Vector3();
+          gRef.camera.getWorldDirection(this._tmpAim);
+          const worldAimYaw = Math.atan2(this._tmpAim.x, this._tmpAim.z);
+          targetYawLocal = worldAimYaw - (b.yaw || 0);
+          targetPitch = Math.max(-0.62, Math.min(0.16, -Math.asin(Math.max(-1, Math.min(1, this._tmpAim.y)))));
+        }
+        for (let gi = 0; gi < b.deckGuns.length; gi++) {
+          const dg = b.deckGuns[gi];
+          if (dg.yawPiv && targetYawLocal !== null) {
+            let diff = targetYawLocal - dg.yawPiv.rotation.y;
+            while (diff > Math.PI) diff -= Math.PI * 2;
+            while (diff < -Math.PI) diff += Math.PI * 2;
+            dg.yawPiv.rotation.y += diff * Math.min(1, dt * 4.5);
+          }
+          if (dg.pitchPiv && targetYawLocal !== null) {
+            dg.pitchPiv.rotation.x += (targetPitch - dg.pitchPiv.rotation.x) * Math.min(1, dt * 5.0);
+          }
+          if (dg.barrelGrp) {
+            if (dg.recoil > 0.001) {
+              dg.recoil = Math.max(0, dg.recoil - dt * 4.2);
+              dg.barrelGrp.position.z = -dg.recoil * (dg.isMain ? 1.15 : 0.72);
+            } else if (dg.barrelGrp.position.z !== 0) {
+              dg.barrelGrp.position.z = 0;
+            }
+          }
+        }
+      }
 
       // Liberty Ship authentic coal/oil funnel smoke plume when underway!
       if (b.id === "liberty" && particles && !b.anchored && b.mesh.visible) {
