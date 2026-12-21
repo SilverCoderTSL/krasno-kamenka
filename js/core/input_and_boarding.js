@@ -316,15 +316,17 @@ Object.assign(KK.Game.prototype, {
         const acted = this.handleContextInteract();
         if (!acted) this.toggleOnFoot();
       }
-      // 2. DEDICATED FLIGHT KEYBINDS (Q = Flaps | Space = Airbrake/Wheel Brake | G = Gear | B = Flares | L = Lights | U = Cargo Ramp | V = VTOL / Load-Unload Car | N = Mouse-Aim/Keyboard | C = Cam | Alt = Free-Look | H = Controls Card | Shift = Target | 1-5 = Wpn!)
-      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyU" || code === "KeyV" || code === "KeyN" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "KeyQ" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3" || code === "Digit4" || code === "Digit5")) {
+      // 2. DEDICATED FLIGHT KEYBINDS (Space = Flaps / Wheel Brake | G = Gear | B = Flares | L = Lights | U = Cargo Ramp | V = VTOL / Load-Unload Car | N = Mouse-Aim/Keyboard | C = Cam | Alt = Free-Look | H = Controls Card | Shift = Target | 1-5 = Wpn!)
+      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyU" || code === "KeyV" || code === "KeyN" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3" || code === "Digit4" || code === "Digit5")) {
         const apK = this.planes.activePlane;
-        if (code === "Space") { e.preventDefault(); return; }
-        if (code === "KeyE") return;
-        if (code === "KeyQ" && !e.repeat) {
-          if (this.planes.cycleFlaps) this.planes.cycleFlaps(apK, this.ui, this.audio);
+        if (code === "Space") {
+          e.preventDefault();
+          if (!e.repeat && !apK.onGround && this.planes.cycleFlaps) {
+            this.planes.cycleFlaps(apK, this.ui, this.audio);
+          }
           return;
         }
+        if (code === "KeyE") return;
         if (code === "KeyH" && !e.repeat) {
           this._planeCardCollapsed = !this._planeCardCollapsed;
           this._lastPlaneCardSig = "";

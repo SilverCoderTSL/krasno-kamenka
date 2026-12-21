@@ -1137,11 +1137,13 @@ Object.assign(KK.PlaneManager.prototype, {
             }
           }
         }
+        const fAnimStage = (p.flapsStage || 0);
+        const flapDroopRad = -fAnimStage * 0.16; // Visible trailing-edge flap droop (Combat -9°, Takeoff -18°, Landing -27°)!
         if (ud.ailerons) {
           for (let k = 0; k < ud.ailerons.length; k++) {
             const a = ud.ailerons[k];
-            // ArrowLeft (ctrlRoll = -1) -> Left (+1) aileron trails UP (+), Right (-1) trails DOWN (-)!
-            const tgt = -ctrlRoll * a.side * 0.44;
+            // ArrowLeft (ctrlRoll = -1) -> Left (+1) aileron trails UP (+), Right (-1) trails DOWN (-), plus symmetric flap droop!
+            const tgt = -ctrlRoll * a.side * 0.44 + flapDroopRad;
             a.mesh.rotation.x += (tgt - a.mesh.rotation.x) * Math.min(1, stepDt * 14);
           }
         }
@@ -1162,8 +1164,8 @@ Object.assign(KK.PlaneManager.prototype, {
             ud.rudders[k].rotation.y += (tgt - ud.rudders[k].rotation.y) * Math.min(1, stepDt * 14);
           }
         }
-        // Animate Airbrake Panels [SPACE]
-        const tgtAb = p.airbraking ? 1.0 : 0.0;
+        // Animate Airbrake & Flap Panels [SPACE]
+        const tgtAb = Math.max(p.airbraking ? 1.0 : 0.0, fAnimStage / 3.0);
         p.airbrakeAnim += (tgtAb - p.airbrakeAnim) * Math.min(1, stepDt * 8.0);
         if (ud.airbrakes) {
           for (let k = 0; k < ud.airbrakes.length; k++) {

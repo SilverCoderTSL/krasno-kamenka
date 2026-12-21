@@ -1268,7 +1268,7 @@ KK.PlaneManager = class PlaneManager {
     plane.flapsStage = ((plane.flapsStage || 0) + 1) % 4;
     const names = ["RAISED", "COMBAT (+18% Turn)", "TAKEOFF", "LANDING"];
     if (audio && audio.playLandingGear) audio.playLandingGear(plane.flapsStage > 0);
-    if (ui) ui.toast(`🪽 Flaps [Q]: ${names[plane.flapsStage]}`);
+    if (ui) ui.toast(`🪽 Flaps [SPACE]: ${names[plane.flapsStage]}`);
   }
 
   toggleLandingGear(plane, ui, audio) {
