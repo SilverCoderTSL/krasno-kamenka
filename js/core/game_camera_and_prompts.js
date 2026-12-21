@@ -350,22 +350,29 @@ Object.assign(KK.Game.prototype, {
       const sy = Math.sin(b.yaw), cy = Math.cos(b.yaw);
 
       const bAlpha = 1.0 - Math.exp(-10.5 * dt);
-      if (this.boatCamMode === 1) {
-        // MODE 1: BRIDGE / FIRST-PERSON HELM VIEW (Locked directly to bridge — ZERO lag!)
-        const hl = (b.id === "liberty") ? { x: 0, y: 12.75, z: 2.35 }
-          : (b.id === "zubr" ? { x: 7.8, y: 9.85, z: 8.6 }
-          : (b.id === "serna" ? { x: 0, y: 4.90, z: -10.4 }
-          : (b.id === "patrol" ? { x: 0, y: 3.22, z: 2.8 }
+      const navSight = !!(this.navalSightOn && b.spec && b.spec.armed && !this.ui.activeModal);
+      const navFovs = [32, 17, 9.5];
+      const wantBoatFov = navSight ? navFovs[Math.max(0, Math.min(2, this.navalZoomIdx !== undefined ? this.navalZoomIdx : 1))] : 62;
+      if (Math.abs(this.camera.fov - wantBoatFov) > 0.12) {
+        this.camera.fov += (wantBoatFov - this.camera.fov) * (1.0 - Math.exp(-10.0 * dt));
+        this.camera.updateProjectionMatrix();
+      }
+      if (this.boatCamMode === 1 || navSight) {
+        // MODE 1: BRIDGE HELM VIEW OR WAR THUNDER NAVAL DIRECTOR BINOCULARS!
+        const hl = (b.id === "liberty") ? { x: 0, y: navSight ? 16.5 : 12.75, z: 2.35 }
+          : (b.id === "zubr" ? { x: 7.8, y: navSight ? 12.2 : 9.85, z: 8.6 }
+          : (b.id === "serna" ? { x: 0, y: navSight ? 6.8 : 4.90, z: -10.4 }
+          : (b.id === "patrol" ? { x: 0, y: navSight ? 4.8 : 3.22, z: 2.8 }
           : { x: 0, y: 1.55, z: -0.5 })));
         const eyeW = this.boats.boatLocalToWorld(b, hl.x, hl.y, hl.z);
         const eyeL = this.world.toLocal(eyeW.x, eyeW.y, eyeW.z, this._tmpBoatEye);
         const lookYaw = b.yaw + this.camOrbitYaw;
-        const lookP = Math.max(-0.45, Math.min(0.45, -0.08 - this.camOrbitPitch * 0.6));
+        const lookP = Math.max(-0.45, Math.min(0.65, (navSight ? 0.02 : -0.08) - this.camOrbitPitch * 0.65));
         this.camera.position.copy(eyeL);
         this.camera.lookAt(
-          eyeL.x + Math.sin(lookYaw) * 45 * Math.cos(lookP),
-          eyeL.y + Math.sin(lookP) * 45,
-          eyeL.z + Math.cos(lookYaw) * 45 * Math.cos(lookP)
+          eyeL.x + Math.sin(lookYaw) * 85 * Math.cos(lookP),
+          eyeL.y + Math.sin(lookP) * 85,
+          eyeL.z + Math.cos(lookYaw) * 85 * Math.cos(lookP)
         );
         return;
       }

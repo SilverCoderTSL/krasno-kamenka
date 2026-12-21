@@ -1692,6 +1692,24 @@ body:has(#sea-threat-banner:not(.hidden)) #surreal-echo-banner {
 .mil-chip small { opacity: 0.7; margin-right: 3px; font-size: 9px; padding: 0 3px; border-radius: 2px; background: rgba(255,255,255,0.12); }
 .mil-chip.active small { background: #38bdf8; color: #04101c; opacity: 1; font-weight: 900; }
 
+/* v32.9.0 WAR THUNDER NAVAL FORCES: DIRECTOR BINOCULARS & COMPARTMENT PAPER-DOLL */
+.naval-sight {
+  position: fixed; inset: 0; pointer-events: none; z-index: 20;
+  background: radial-gradient(ellipse 68% 58% at center, rgba(0,0,0,0) 64%, rgba(2,6,12,0.88) 98%);
+}
+.naval-reticle-svg { width: 100vw; height: 100vh; display: block; }
+.helm-comp-strip {
+  display: flex; gap: 3px; margin: 6px 0 4px; padding: 3px;
+  background: rgba(6, 12, 20, 0.72); border: 1px solid rgba(56, 189, 248, 0.25); border-radius: 5px;
+}
+.helm-comp-cell {
+  flex: 1; text-align: center; font-family: monospace; font-size: 9px; font-weight: 800;
+  padding: 3px 2px; border-radius: 3px; color: #dcfce7;
+  background: rgba(16, 185, 129, 0.24); border: 1px solid rgba(16, 185, 129, 0.55);
+}
+.helm-comp-cell.flood { background: rgba(14, 165, 233, 0.35); border-color: #38bdf8; color: #e0f2fe; }
+.helm-comp-cell.breach { background: rgba(239, 68, 68, 0.42); border-color: #f87171; color: #fee2e2; }
+
 /* v22 STAGE 1: Compact Military-Terminal Plane Controls Card (#11) */
 .plane-controls-card {
   position: fixed;

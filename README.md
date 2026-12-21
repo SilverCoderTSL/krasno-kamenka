@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.8.0 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.9.0 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -26,8 +26,20 @@ npx serve .
 | **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `L` Flashlight · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
 | **Armor & Turrets** | `LMB` Cannon · `RMB` Gunner Sight (`Scroll` 2×–12× Zoom) · `1-4` Direct Shell Select · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Protection Analysis (Click Plate to Sim 3D X-Ray Shot) · `` ` `` LRF/FCS · `MMB` Turret Freeze |
 | **Aviation** | `Arrow Keys` / `Mouse` (`N` Switch KB/Mouse) · `Alt` Free-Look · `W/S` Throttle / WEP · `A/D` Rudder / Roll · `Space` Flaps / Airbrake · `G` Gear · `V` VTOL · `1-5` Guns/AAM/AGM/Bombs/Rockets · `B` Flares |
-| **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `X` Naval X-Ray · `B` Bilge Pump · `R` Damage Control · `G` Decoy Flare · `LMB` Deck Guns · `L/K` Nav Lights / Searchlight |
+| **Naval** | `W/A/S/D` Helm · `LMB` Broadside Salvo · `RMB` Naval Director Binoculars (`Scroll` 2×/4×/8× Zoom) · `1/2/3` HE-FRAG / SAP-AP / HE-VT Flak · `X` Naval X-Ray · `B` Bilge Pump · `R` Damage Control · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `G` Decoy Flare |
 | **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.9.0 ONLINE — War Thunder Naval Forces Overhaul
+
+### 1. War Thunder Naval Director Binoculars (`[RMB]`) & Watertight Compartment Paper-Doll HUD (`index.html`, `css/style.css`, `js/core/input_and_boarding.js`, `js/core/game_camera_and_prompts.js`, `js/ui/ui_hud_and_radar.js`)
+- **Naval Director Binoculars (`RMB` at Helm):** Elevated fire-control binocular view with horizontal naval lead ticks (`-16 -8 | +8 +16`), 3-step **Scroll Wheel Optical Zoom (`2× / 4× / 8×`)**, live target rangefinder (`TGT • 480m`), active shell readout, and salvo readiness status.
+- **Watertight Compartment Paper-Doll & `[1/2/3]` Shell Bar:** Live color-coded compartment strip (`BOW | FWD | MID | AFT | STN`) on the Helm HUD showing intact (green), flooded (blue `%`), and breached (red) holds, plus clickable `[1] HE-FRAG`, `[2] SAP-AP`, and `[3] HE-VT` shell chips.
+
+### 2. Physical Parabolic Naval Broadsides, HE/AP/VT Shells & AI Enemy Warships (`js/vehicles/boats/boats.js`, `js/core/world_and_settings.js`, `js/ui/ui_modals.js`)
+- **Physical Flying Naval Shells & Full Broadsides:** All bearing deck turrets fire together in real parabolic arcs (`activeNavalShells`) with glowing tracers, towering white sea-splash geysers, **HE-VT proximity flak airbursts** against aircraft, and **SAP-AP citadel magazine detonations**.
+- **AI Hostile Naval Corvettes & 1-Click Fleet Summon (`[O]` Command Center):** Added **`⚓ FLEET` (Summon Enemy Naval Squadron)** deploying 2× Hostile Corvettes + 1× Heavy Gunboat (`~500m` off your bow) that orbit, fire parabolic naval salvos back at your ship (breaching real compartments!), show the **War Thunder Hit-Cam X-Ray Card** + **`💥 SHIP SUNK — TARGET DESTROYED`** rewards (`+$5,000 • +300 XP`), and list & sink when destroyed!
 
 ---
 

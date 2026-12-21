@@ -323,6 +323,17 @@ Object.assign(KK.Game.prototype, {
     if (this.ui) this.ui.closeModal();
   },
 
+  summonNavalSquadron() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can summon naval squadrons in multiplayer!", true);
+      return;
+    }
+    if (!this.boats || !this.boats.summonEnemyFleet) return;
+    const cnt = this.boats.summonEnemyFleet(this.boats.activeBoat, this);
+    if (this.ui) this.ui.toast(`⚓ HOSTILE NAVAL SQUADRON INBOUND! ${cnt} warships ~500m off your bow — man the deck guns [LMB/RMB]!`, true);
+    if (this.ui) this.ui.closeModal();
+  },
+
   triggerAvalancheNow() {
     if (!this.canControlWorldSettings()) {
       if (this.ui) this.ui.toast("🔒 Only the Room Host can trigger avalanches in multiplayer!", true);

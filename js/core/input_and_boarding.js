@@ -144,8 +144,13 @@ Object.assign(KK.Game.prototype, {
           }
           return;
         }
-        // BOAT MODE RMB: Also locks pointer for helm / orbit view!
+        // BOAT MODE RMB: Toggles War Thunder Naval Director Binoculars on armed ships & locks pointer!
         if (this.boats && this.boats.activeBoat) {
+          e.preventDefault();
+          if (this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
+            this.navalSightOn = !this.navalSightOn;
+            if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+          }
           requestLock();
           this.isDraggingMouse = true;
           return;
@@ -200,7 +205,7 @@ Object.assign(KK.Game.prototype, {
     });
     document.addEventListener("pointerlockchange", () => {
       this.pointerLocked = (document.pointerLockElement === this.canvas);
-      if (!this.pointerLocked) { this.mouseFireHeld = false; this.mouseAimHeld = false; this.coaxFireHeld = false; this.footFireHeld = false; this.footAiming = false; }
+      if (!this.pointerLocked) { this.mouseFireHeld = false; this.mouseAimHeld = false; this.navalSightOn = false; this.coaxFireHeld = false; this.footFireHeld = false; this.footAiming = false; }
       const ret = document.getElementById("aim-reticle");
       if (ret) {
         const inPlaneOrBoat = !!(this.ridingPlanePeerId || (this.planes && this.planes.activePlane) || (this.boats && this.boats.activeBoat));
@@ -212,13 +217,20 @@ Object.assign(KK.Game.prototype, {
       if (e.button === 0 || e.button === 1) { this.mouseFireHeld = false; this._planeCannonHeld = false; this.footFireHeld = false; }
       this.isDraggingMouse = false;
     });
-    window.addEventListener("blur", () => { this.mouseFireHeld = false; this._planeCannonHeld = false; this.mouseAimHeld = false; this.coaxFireHeld = false; this.footFireHeld = false; this.footAiming = false; this.isDraggingMouse = false; });
+    window.addEventListener("blur", () => { this.mouseFireHeld = false; this._planeCannonHeld = false; this.mouseAimHeld = false; this.navalSightOn = false; this.coaxFireHeld = false; this.footFireHeld = false; this.footAiming = false; this.isDraggingMouse = false; });
     this.canvas.addEventListener("wheel", (e) => {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen)) return;
       const inPlane = !!(this.planes && this.planes.activePlane);
       if (inPlane) {
         e.preventDefault();
         this.camZoom = Math.max(0.55, Math.min(2.40, this.camZoom * (e.deltaY > 0 ? 1.12 : 0.89)));
+        return;
+      }
+      if (this.boats && this.boats.activeBoat && this.navalSightOn) {
+        e.preventDefault();
+        if (this.navalZoomIdx === undefined) this.navalZoomIdx = 1;
+        this.navalZoomIdx = Math.max(0, Math.min(2, this.navalZoomIdx + (e.deltaY < 0 ? 1 : -1)));
+        if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
         return;
       }
       if (this.mouseAimHeld) {
@@ -632,6 +644,9 @@ Object.assign(KK.Game.prototype, {
         // #21 Parking brake icon on dash shows state without toast spam
       }
       else if (code === "Digit1") {
+        if (this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
+          this.boats.selectShellType(this.boats.activeBoat, "HE", this.audio); return;
+        }
         if (this.selectTankShellSlot && this.selectTankShellSlot(1)) return;
         this.toggleTrailerHitch();
       }
@@ -679,6 +694,9 @@ Object.assign(KK.Game.prototype, {
         }
       }
       else if (code === "Digit2") {
+        if (this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
+          this.boats.selectShellType(this.boats.activeBoat, "AP", this.audio); return;
+        }
         if (this.selectTankShellSlot && this.selectTankShellSlot(2)) return;
         if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "front")) {
           this.ui.toast(this.vehicle.spec.driveType === "RWD" ? "RWD vehicle has no front differential!" : "Tracked drive has no axle diff locks!", true);
@@ -690,6 +708,9 @@ Object.assign(KK.Game.prototype, {
         }
       }
       else if (code === "Digit3") {
+        if (this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
+          this.boats.selectShellType(this.boats.activeBoat, "VT", this.audio); return;
+        }
         if (this.selectTankShellSlot && this.selectTankShellSlot(3)) return;
         if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "rear")) {
           this.ui.toast(this.vehicle.spec.driveType === "FWD" ? "FWD vehicle has no rear differential!" : "Tracked drive has no axle diff locks!", true);

@@ -740,6 +740,57 @@ Object.assign(KK.UIManager.prototype, {
       setCls("helm-badge-anc", "warn", !!activeBoat.anchored);
       setCls("helm-badge-cruise", "on", boatCr);
 
+      // War Thunder Naval Watertight Compartment Paper-Doll Strip!
+      const compEl = getEl("helm-compartments");
+      if (compEl) {
+        const comps = activeBoat.compartments || [];
+        const cNames = comps.length >= 5 ? ["BOW", "FWD", "MID", "AFT", "STN"] : (comps.length === 4 ? ["BOW", "FWD", "AFT", "STN"] : ["BOW", "MID", "STN"]);
+        const cHtml = comps.map((c, idx) => {
+          const fl = Math.round((c.flood || 0) * 100);
+          const br = (c.breach || 0) > 0.002;
+          const cls = br ? "breach" : (fl >= 12 ? "flood" : "");
+          return `<span class="helm-comp-cell ${cls}">${cNames[idx] || ("C" + (idx + 1))}${fl > 0 ? " " + fl + "%" : ""}</span>`;
+        }).join("");
+        setHtml("helm-compartments", cHtml);
+      }
+      // Naval Shell Bar ([1] HE-FRAG / [2] SAP-AP / [3] HE-VT)
+      setCls("helm-weapons-strip", "hidden", !sp.armed);
+      if (sp.armed) {
+        const shNow = activeBoat.shellType || "HE";
+        setCls("helm-shell-he", "active", shNow === "HE");
+        setCls("helm-shell-ap", "active", shNow === "AP");
+        setCls("helm-shell-vt", "active", shNow === "VT");
+        setHtml("helm-ammo-cnt", `RDS <b>${activeBoat.gunAmmo ?? 0}</b>`);
+      }
+      // Naval Director Binocular Sight Overlay (RMB)
+      const navSightEl = getEl("naval-sight-overlay");
+      if (navSightEl) {
+        const showNavS = !!(game.navalSightOn && sp.armed && !game.ui.activeModal);
+        navSightEl.classList.toggle("hidden", !showNavS);
+        if (showNavS) {
+          let nearTgt = null, nearD = 1800;
+          const ebs = game.boats && game.boats.enemyBoats;
+          if (ebs) {
+            for (const eb of ebs) {
+              if (eb.sinking) continue;
+              const d = Math.hypot(eb.gx - activeBoat.gx, eb.gz - activeBoat.gz);
+              if (d < nearD) { nearD = d; nearTgt = eb.name; }
+            }
+          }
+          const ym = game.oceanCryptids && game.oceanCryptids.yamato;
+          if (ym && ym.state !== "dormant") {
+            const dY = Math.hypot(ym.gx - activeBoat.gx, ym.gz - activeBoat.gz);
+            if (dY < nearD) { nearD = dY; nearTgt = "IJN YAMATO"; }
+          }
+          setTxt("naval-rng-lbl", nearTgt ? `TGT: ${nearTgt} • ${Math.round(nearD)}m` : "RNG: OPEN SEA");
+          const nzLbls = ["2.0×", "4.0×", "8.0×"];
+          setTxt("naval-zoom-lbl", `BINOC ${nzLbls[game.navalZoomIdx !== undefined ? game.navalZoomIdx : 1] || "4.0×"} [SCROLL]`);
+          const shNames = { HE: "HE-FRAG", AP: "SAP-AP", VT: "HE-VT FLAK" };
+          setTxt("naval-shell-lbl", `SHELL: ${shNames[activeBoat.shellType || "HE"]}`);
+          setTxt("naval-turret-lbl", (activeBoat.gunCd || 0) > 0.05 ? `RELOAD ${activeBoat.gunCd.toFixed(1)}s` : "SALVO READY");
+        }
+      }
+
       setTxt("hud-coords", `${(activeBoat.gx / 1000).toFixed(2)}km, ${(activeBoat.gz / 1000).toFixed(2)}km | SEA HELM`);
       setTxt("hud-cash", "$" + Math.floor(game.money).toLocaleString());
       setTxt("hud-time", game.weather.getTimeString());
@@ -763,12 +814,15 @@ Object.assign(KK.UIManager.prototype, {
       if (hpPct <= 35 && !activeBoat.sinking) navWarns.push(`⚠ HULL CRITICAL (${hpPct}%) — [R] DAMAGE CONTROL`);
       if (!activeBoat.deckLocked && maxT > 0 && (activeBoat.waterDepth || 0) > 5.0) navWarns.push("⚠ RAMP OPEN AT SEA [U] — DOWNFLOODING RISK!");
       if (activeBoat.xrayOn) navWarns.push("🩻 NAVAL X-RAY ACTIVE [X]");
-      if (sp.armed && navWarns.length < 3) navWarns.push(`🎯 ${sp.gunName || "DECK GUNS"} [LMB]: ${activeBoat.gunAmmo ?? 0} RDS`);
+      if (sp.armed && navWarns.length < 3) navWarns.push(`🎯 ${sp.gunName || "DECK GUNS"} [LMB] • [RMB] BINOCULARS • [1/2/3] SHELLS`);
       setTxt("hud-warnings", navWarns.slice(0, 4).join(" • "));
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activeBoat.gx, activeBoat.gz);
       this.drawCompassAndRadar(game);
       this.drawShilkaRadar(game);
       return;
+    } else {
+      const navSightEl = getEl("naval-sight-overlay");
+      if (navSightEl && !navSightEl.classList.contains("hidden")) navSightEl.classList.add("hidden");
     }
 
     const isHaywire = (game.empGlitchTimer || 0) > 0;

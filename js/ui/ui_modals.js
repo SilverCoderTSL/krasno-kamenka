@@ -1825,6 +1825,10 @@ Object.assign(KK.UIManager.prototype, {
                 <div><b>Summon Armored Platoon (Tank Battle)</b><div class="small muted">Deploys 2× Spetsnaz T-72B + 1× OMON BTR-80 ~280m ahead</div></div>
                 <button class="btn warn small" ${disAttr} onclick="window.__GAME__.summonArmoredPlatoon()">🛡 TANKS</button>
               </div>
+              <div class="admin-action-row">
+                <div><b>Summon Enemy Naval Squadron (Sea Battle)</b><div class="small muted">Deploys 2× Hostile Corvettes + 1× Heavy Gunboat ~500m off your bow</div></div>
+                <button class="btn warn small" ${disAttr} onclick="window.__GAME__.summonNavalSquadron()">⚓ FLEET</button>
+              </div>
             </div>
             <div class="admin-card-title" style="color:#7dd3fc;margin-top:14px;">OPEN-SEA HURRICANE SUMMON (HOST ONLY • SEA)</div>
             <div class="sea-trigger-grid">
