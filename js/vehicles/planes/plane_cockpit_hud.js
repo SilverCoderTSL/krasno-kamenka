@@ -403,7 +403,7 @@ Object.assign(KK.PlaneManager.prototype, {
       // 4. Nose Weapons / Guns Module (Military — twin cheek bars for F-205E!)
       if (mods && mods.guns) {
         ctx.fillStyle = modCol("guns");
-        if (sp && sp.cannonTwin) {
+        if (p.spec && p.spec.cannonTwin) {
           ctx.fillRect(dx - 13, dy - 42, 4, 15);
           ctx.fillRect(dx + 9, dy - 42, 4, 15);
         } else {

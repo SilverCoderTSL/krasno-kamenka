@@ -308,22 +308,28 @@ Object.assign(KK.World.prototype, {
   _buildOceanPorts() {
     if (!KK.PORTS) return;
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-    const matPier   = new THREE.MeshStandardMaterial({ color: 0x6f757a, roughness: 0.88 });
-    const matModern = new THREE.MeshStandardMaterial({ color: 0xb8c0c8, roughness: 0.62, metalness: 0.22 });
-    const matGlass  = new THREE.MeshStandardMaterial({ color: 0x2a6f97, emissive: 0x164a68, emissiveIntensity: 0.75, roughness: 0.2, metalness: 0.65 });
-    const matRamp   = new THREE.MeshStandardMaterial({ color: 0x4b5258, roughness: 0.92 });
-    const matPad    = new THREE.MeshStandardMaterial({ color: 0x00d4ff, emissive: 0x0088aa, emissiveIntensity: 0.85, roughness: 0.45 });
-    const matWh     = new THREE.MeshStandardMaterial({ color: 0x2f5373, roughness: 0.72 });
-    const matCrane  = new THREE.MeshStandardMaterial({ color: 0xe6a817, roughness: 0.55, metalness: 0.35 });
-    const matRedC   = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.52, metalness: 0.35 });
-    const matBlueC  = new THREE.MeshStandardMaterial({ color: 0x1d6396, roughness: 0.58 });
-    const matWood   = new THREE.MeshStandardMaterial({ color: 0x735133, roughness: 0.94 });
-    const matWoodDk = new THREE.MeshStandardMaterial({ color: 0x4a331e, roughness: 0.96 });
-    const matRust   = new THREE.MeshStandardMaterial({ color: 0x5c3828, roughness: 0.94, metalness: 0.35 });
-    const matIceC   = new THREE.MeshStandardMaterial({ color: 0x8ea4b5, roughness: 0.72 });
+    const matPier   = new THREE.MeshStandardMaterial({ color: 0x6b727a, roughness: 0.88, metalness: 0.08 });
+    const matModern = new THREE.MeshStandardMaterial({ color: 0xbcc4cc, roughness: 0.56, metalness: 0.24 });
+    const matAsph   = new THREE.MeshStandardMaterial({ color: 0x383e45, roughness: 0.92, metalness: 0.04 });
+    const matGlass  = new THREE.MeshStandardMaterial({ color: 0x266c94, emissive: 0x13425e, emissiveIntensity: 0.72, roughness: 0.18, metalness: 0.68 });
+    const matRamp   = new THREE.MeshStandardMaterial({ color: 0x485058, roughness: 0.90 });
+    const matPad    = new THREE.MeshStandardMaterial({ color: 0x00d8ff, emissive: 0x008fb3, emissiveIntensity: 0.88, roughness: 0.35 });
+    const matWh     = new THREE.MeshStandardMaterial({ color: 0x2b4d6e, roughness: 0.70, metalness: 0.18 });
+    const matCrane  = new THREE.MeshStandardMaterial({ color: 0xe6a817, roughness: 0.48, metalness: 0.42 });
+    const matRedC   = new THREE.MeshStandardMaterial({ color: 0xd62828, roughness: 0.50, metalness: 0.35 });
+    const matBlueC  = new THREE.MeshStandardMaterial({ color: 0x1d6396, roughness: 0.54, metalness: 0.25 });
+    const matGrnC   = new THREE.MeshStandardMaterial({ color: 0x2a7a4b, roughness: 0.58, metalness: 0.22 });
+    const matWood   = new THREE.MeshStandardMaterial({ color: 0x765335, roughness: 0.92 });
+    const matWoodDk = new THREE.MeshStandardMaterial({ color: 0x47301b, roughness: 0.95 });
+    const matRust   = new THREE.MeshStandardMaterial({ color: 0x5d3927, roughness: 0.92, metalness: 0.36 });
+    const matIceC   = new THREE.MeshStandardMaterial({ color: 0x90a8ba, roughness: 0.68, metalness: 0.12 });
+    const matRubber = new THREE.MeshStandardMaterial({ color: 0x1a1d21, roughness: 0.95 });
+    const matYellow = new THREE.MeshStandardMaterial({ color: 0xf4b41a, roughness: 0.55 });
     const matGlowW  = new THREE.MeshBasicMaterial({ color: 0xffe8a3 });
     const matGlowC  = new THREE.MeshBasicMaterial({ color: 0x00f5ff });
-    const matGlowR  = new THREE.MeshBasicMaterial({ color: 0x9eff2a });
+    const matGlowR  = new THREE.MeshBasicMaterial({ color: 0xff3b3b });
+    const matGlowG  = new THREE.MeshBasicMaterial({ color: 0x22ff88 });
+    const matGlowRad = new THREE.MeshBasicMaterial({ color: 0x9eff2a });
 
     for (const pt of KK.PORTS) {
       const grp = new THREE.Group();
@@ -331,167 +337,211 @@ Object.assign(KK.World.prototype, {
       grp.position.set(pt.x, py, pt.z);
       grp.rotation.y = pt.yaw || 0;
       const iid = pt.islandId;
+      const isTropPier = (iid === 1 || iid === 4 || iid === 6 || iid === 7 || iid === 8 || iid === 9);
+      const isSmallCay = (iid === 4 || iid === 9);
+      const isArc = (iid === 3);
       const c = Math.cos(pt.yaw || 0), s = Math.sin(pt.yaw || 0);
+
+      // EXACT ORIENTED COLLIDER HELPER (matches pt.yaw — ZERO invisible walls sticking into driving lanes!)
       const addCol = (lx, lz, hw, hd, hMax) => {
         const wx = pt.x + (lx * c + lz * s), wz = pt.z + (-lx * s + lz * c);
-        this.buildingColliders.push({ minX: wx - hw, maxX: wx + hw, minZ: wz - hd, maxZ: wz + hd, yMin: py - 2, yMax: py + hMax, label: pt.name });
+        if (this._addOrientedBoxCollider) {
+          this._addOrientedBoxCollider(wx, wz, py - 2, py + hMax, hw * 2, hd * 2, pt.yaw || 0, pt.name);
+        } else {
+          this.buildingColliders.push({ minX: wx - hw, maxX: wx + hw, minZ: wz - hd, maxZ: wz + hd, yMin: py - 2, yMax: py + hMax, label: pt.name });
+        }
       };
 
+      // Shared dimensions matching world_core.js terrain/pier height query 1:1 (ZERO invisible ramps!)
+      const halfW = (iid === 2) ? 22.0 : (isSmallCay ? 7.2 : ((iid === 1 || iid === 5 || iid === 6 || iid === 7 || iid === 8) ? 10.0 : 12.2));
+      const minZ  = (iid === 2) ? -16.0 : (isTropPier ? -10.0 : -12.0);
+      const maxZ  = (iid === 2) ? 53.0 : (isSmallCay ? 29.0 : ((iid === 1 || iid === 6 || iid === 7 || iid === 8) ? 34.0 : ((iid === 5) ? 31.0 : 37.0)));
+      const pierLen = maxZ - minZ;
+      const pierCtrZ = (minZ + maxZ) * 0.5;
+      const deckTopY = isTropPier ? 0.625 : 0.75;
+
+      // 1. Main Pier Deck + Asphalt/Timber Driving Surface + Visible Shore Approach Causeway (minZ-16..minZ)
+      const matBase = (iid === 2) ? matModern : (isTropPier ? matWood : (isArc ? matIceC : matPier));
+      const matSurf = isTropPier ? matWood : matAsph;
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2, 1.5, pierLen), matBase);
+      deck.position.set(0, deckTopY - 0.75, pierCtrZ); deck.receiveShadow = true; grp.add(deck);
+      const roadTop = new THREE.Mesh(new THREE.BoxGeometry(halfW * 2 - 1.4, 0.08, pierLen - 1.0), matSurf);
+      roadTop.position.set(0, deckTopY + 0.02, pierCtrZ); roadTop.receiveShadow = true; grp.add(roadTop);
+
+      // Visible sloped shore approach causeway matching world_core.js (minZ - 16 .. minZ)
+      const causeway = new THREE.Mesh(new THREE.BoxGeometry(halfW * 1.85, 1.4, 17.0), matBase);
+      causeway.position.set(0, deckTopY - 1.65, minZ - 8.0);
+      causeway.rotation.x = -0.10;
+      grp.add(causeway);
+
+      // Structural pilings + rubber tire fenders + mooring bollards + safety edge curbing along both pier edges!
+      const pileMat = isTropPier ? matWoodDk : (iid === 5 ? matRust : matRamp);
+      for (let pz = minZ + 3; pz <= maxZ - 2; pz += 11) {
+        for (const sx of [-1, 1]) {
+          const px = sx * (halfW - 1.2);
+          const pile = new THREE.Mesh(new THREE.CylinderGeometry(isTropPier ? 0.42 : 0.72, isTropPier ? 0.48 : 0.85, 11, 8), pileMat);
+          pile.position.set(px, -4.8, pz); grp.add(pile);
+          // Mooring bollard + rubber fender
+          const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.30, 0.75, 8), matRubber);
+          bol.position.set(sx * (halfW - 0.65), deckTopY + 0.38, pz); grp.add(bol);
+          const fnd = new THREE.Mesh(new THREE.BoxGeometry(0.45, 1.15, 2.2), matRubber);
+          fnd.position.set(sx * (halfW + 0.12), deckTopY - 0.45, pz); grp.add(fnd);
+        }
+      }
+      // Yellow/black harbor safety curbs & red/green port entrance channel beacons at pier lip!
+      for (const sx of [-1, 1]) {
+        const curb = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.22, pierLen - 1.2), (iid === 2) ? matGlowC : matYellow);
+        curb.position.set(sx * (halfW - 0.28), deckTopY + 0.11, pierCtrZ); grp.add(curb);
+        const navPost = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 3.2, 6), matRamp);
+        navPost.position.set(sx * (halfW - 0.65), deckTopY + 1.6, maxZ - 0.8); grp.add(navPost);
+        const navBulb = new THREE.Mesh(new THREE.SphereGeometry(0.32, 8, 6), sx < 0 ? matGlowR : matGlowG);
+        navBulb.position.set(sx * (halfW - 0.65), deckTopY + 3.35, maxZ - 0.8); grp.add(navBulb);
+      }
+
+      // 2. Visible Side Boat Launch Slipway aligned 1:1 with world_core.js (rX, rZ0..rZ1)
+      const rX = (iid === 2) ? 27.0 : (isSmallCay ? 11.5 : ((iid === 1 || iid === 6 || iid === 7 || iid === 8) ? 14.5 : ((iid === 5) ? 13.5 : 16.5)));
+      const rW = (iid === 2) ? 14.4 : 10.4;
+      const rZ0 = (iid === 2) ? 12.0 : 5.0;
+      const rZ1 = (iid === 2) ? 36.0 : 28.0;
+      const rLen = rZ1 - rZ0;
+      const rSlope = Math.atan2((deckTopY + 2.2) - (-0.6), rLen);
+      const slipway = new THREE.Mesh(new THREE.BoxGeometry(rW, 0.55, rLen + 1.2), isTropPier ? matWoodDk : matRamp);
+      slipway.position.set(rX, (deckTopY + (-2.8)) * 0.5, (rZ0 + rZ1) * 0.5);
+      slipway.rotation.x = rSlope;
+      grp.add(slipway);
+
+      // 3. Harbor Floodlight Masts (illuminate the entire dock day & night)
+      const fzList = (iid === 2) ? [-6, 18, 42] : [minZ + 6, maxZ - 8];
+      for (const fz of fzList) {
+        const fx = -(halfW - 1.1);
+        const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 11.5, 6), isTropPier ? matWoodDk : matModern);
+        mast.position.set(fx, deckTopY + 5.75, fz); grp.add(mast);
+        const lampHead = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.45, 0.75), matGlowW);
+        lampHead.position.set(fx + 0.55, deckTopY + 11.5, fz); grp.add(lampHead);
+      }
+
+      // 4. Upgraded Glowing Cyan Vessel Summon Pad with Corner Guide Pylons
+      const padZ = (iid === 5) ? 24.0 : Math.min(maxZ - 7.5, 26.0);
+      const padSz = (iid === 2) ? 13.0 : (isSmallCay ? 8.5 : 10.5);
+      const bPad = new THREE.Mesh(new THREE.BoxGeometry(padSz, 0.16, padSz), matPad);
+      bPad.position.set(0, deckTopY + 0.08, padZ); grp.add(bPad);
+      for (const cx of [-padSz * 0.52, padSz * 0.52]) {
+        for (const cz of [-padSz * 0.52, padSz * 0.52]) {
+          const pyl = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 1.4, 6), matYellow);
+          pyl.position.set(cx, deckTopY + 0.7, padZ + cz); grp.add(pyl);
+          const pTop = new THREE.Mesh(new THREE.SphereGeometry(0.16, 6, 6), iid === 5 ? matGlowRad : matGlowC);
+          pTop.position.set(cx, deckTopY + 1.48, padZ + cz); grp.add(pTop);
+        }
+      }
+      const bcn = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.24, 0.24, iid === 2 ? 46 : 34, 8),
+        new THREE.MeshBasicMaterial({ color: iid === 5 ? 0x9eff2a : 0x00f5ff, transparent: true, opacity: 0.34 })
+      );
+      bcn.position.set(0, deckTopY + (iid === 2 ? 23 : 17), padZ); grp.add(bcn);
+
+      // 5. Region-Specific Detailed Harbor Buildings, Control Towers, Cranes & Containers (all kept cleanly on flanks!)
       if (iid === 2) {
-        // ====================================================================
-        // ZOLOTOY SAVANNA: MASSIVE MODERNIZED NIGHT-GLOWING CONTAINER TERMINAL!
-        // ====================================================================
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(44, 1.6, 68), matModern);
-        deck.position.set(0, 0, 18); deck.receiveShadow = true; grp.add(deck);
-        for (const px of [-19, 0, 19]) {
-          for (const pz of [-10, 10, 30, 48]) {
-            const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 0.95, 11, 8), matRamp);
-            pile.position.set(px, -5.5, pz); grp.add(pile);
-          }
-        }
-        // Wide illuminated dual concrete boat launch ramp
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(14, 0.55, 24), matModern);
-        ramp.position.set(27, -1.5, 24); ramp.rotation.x = 0.20; grp.add(ramp);
+        // ZOLOTOY SAVANNA: MODERN CONTAINER TERMINAL + HARBOR MASTER TOWER + TWIN GANTRY CRANES
+        const term = new THREE.Mesh(new THREE.BoxGeometry(14, 10.5, 22), matModern);
+        term.position.set(-13.5, deckTopY + 5.25, -2); term.castShadow = true; grp.add(term);
+        const glassBand = new THREE.Mesh(new THREE.BoxGeometry(14.3, 4.2, 18), matGlass);
+        glassBand.position.set(-13.5, deckTopY + 6.4, -2); grp.add(glassBand);
+        // Harbor Master Observation Tower atop terminal
+        const obs = new THREE.Mesh(new THREE.BoxGeometry(7.2, 4.5, 7.2), matModern);
+        obs.position.set(-13.5, deckTopY + 12.6, 3.5); grp.add(obs);
+        const obsWin = new THREE.Mesh(new THREE.BoxGeometry(7.4, 2.0, 7.4), matGlass);
+        obsWin.position.set(-13.5, deckTopY + 13.0, 3.5); grp.add(obsWin);
+        const roofSign = new THREE.Mesh(new THREE.BoxGeometry(10, 1.3, 0.5), matGlowC);
+        roofSign.position.set(-13.5, deckTopY + 11.4, 9.2); grp.add(roofSign);
+        addCol(-13.5, -2, 7.2, 11.2, 15);
 
-        // Glowing neon pier edge guide strips (glow brilliantly at night!)
-        for (const ex of [-21.6, 21.6]) {
-          const strip = new THREE.Mesh(new THREE.BoxGeometry(0.35, 0.22, 66), matGlowC);
-          strip.position.set(ex, 0.92, 18); grp.add(strip);
-        }
-        // Tall glowing harbor floodlight masts along both sides
-        for (const fx of [-19, 19]) {
-          for (const fz of [-4, 18, 40]) {
-            const mast = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 13, 6), matModern);
-            mast.position.set(fx, 7.0, fz); grp.add(mast);
-            const lamp = new THREE.Mesh(new THREE.BoxGeometry(1.8, 0.55, 0.8), matGlowW);
-            lamp.position.set(fx, 13.6, fz); grp.add(lamp);
-          }
-        }
-        // Modern Illuminated Glass Port Authority Terminal Building
-        const term = new THREE.Mesh(new THREE.BoxGeometry(18, 10.5, 24), matModern);
-        term.position.set(-10, 5.8, -2); term.castShadow = true; grp.add(term);
-        const glassBand = new THREE.Mesh(new THREE.BoxGeometry(18.4, 4.5, 20), matGlass);
-        glassBand.position.set(-10, 6.8, -2); grp.add(glassBand);
-        const roofSign = new THREE.Mesh(new THREE.BoxGeometry(12, 1.6, 0.6), matGlowC);
-        roofSign.position.set(-10, 12.2, 10); grp.add(roofSign);
-        addCol(-10, -2, 9.5, 12.5, 12);
-
-        // Twin Massive Red/White Container Gantry Cranes!
+        // Twin Massive Red/White Ship-to-Shore Container Gantry Cranes (on starboard flank x = +16)
         for (const gz of [16, 36]) {
-          const leg1 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 22, 2.2), matRedC);
-          leg1.position.set(14, 11.5, gz - 4); grp.add(leg1);
-          const leg2 = new THREE.Mesh(new THREE.BoxGeometry(2.2, 22, 2.2), matRedC);
-          leg2.position.set(14, 11.5, gz + 4); grp.add(leg2);
-          const boom = new THREE.Mesh(new THREE.BoxGeometry(26, 2.2, 2.6), matRedC);
-          boom.position.set(19, 22.0, gz); grp.add(boom);
-          const navL = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 6), matGlowW);
-          navL.position.set(31.5, 23.4, gz); grp.add(navL);
-        }
-        // Stacked colorful shipping containers
-        const contCols = [matRedC, matBlueC, matCrane];
-        for (let ci = 0; ci < 3; ci++) {
-          const cont = new THREE.Mesh(new THREE.BoxGeometry(3.2, 3.0, 9.5), contCols[ci]);
-          cont.position.set(-13 + ci * 3.8, 2.3, 22); grp.add(cont);
-        }
-        addCol(-9.2, 22, 6.2, 5.2, 4.5);
-
-        // Large glowing cyan Boat Summon Pad + Beacon
-        const bPad = new THREE.Mesh(new THREE.BoxGeometry(13, 0.20, 13), matPad);
-        bPad.position.set(0, 0.90, 26); grp.add(bPad);
-        const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 46, 8), new THREE.MeshBasicMaterial({ color: 0x00f5ff, transparent: true, opacity: 0.45 }));
-        bcn.position.set(0, 23, 26); grp.add(bcn);
-
-      } else if (iid === 1 || iid === 4 || (iid >= 6 && iid <= 9)) {
-        // ====================================================================
-        // OSTROV TROPIKA, 4 OUTER TROPIKAN ISLES & CORAL CAY: WOODEN STILT JETTY!
-        // ====================================================================
-        const isSmallCay = (iid === 4 || iid === 9);
-        const pw = isSmallCay ? 14 : 20, pl = isSmallCay ? 34 : 44;
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(pw, 0.85, pl), matWood);
-        deck.position.set(0, 0.2, 12); deck.receiveShadow = true; grp.add(deck);
-        for (const px of [-pw * 0.42, pw * 0.42]) {
-          for (const pz of [-4, 8, 20, isSmallCay ? 27 : 31]) {
-            const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.48, 10, 6), matWoodDk);
-            pile.position.set(px, -4.8, pz); grp.add(pile);
+          for (const dz of [-4, 4]) {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(1.8, 22, 1.8), matRedC);
+            leg.position.set(16.5, deckTopY + 11.0, gz + dz); grp.add(leg);
           }
+          const cross = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.4, 9.5), matRedC);
+          cross.position.set(16.5, deckTopY + 12.0, gz); grp.add(cross);
+          const boom = new THREE.Mesh(new THREE.BoxGeometry(24, 2.0, 2.4), matRedC);
+          boom.position.set(20.5, deckTopY + 21.8, gz); grp.add(boom);
+          const cab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.2, 2.4), matGlass);
+          cab.position.set(16.5, deckTopY + 18.5, gz); grp.add(cab);
+          const navL = new THREE.Mesh(new THREE.SphereGeometry(0.45, 6, 6), matGlowW);
+          navL.position.set(32.0, deckTopY + 23.2, gz); grp.add(navL);
         }
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.45, 20), matWoodDk);
-        ramp.position.set(pw * 0.5 + 4.5, -1.6, 16); ramp.rotation.x = 0.22; grp.add(ramp);
-        // Rustic corrugated-roof wooden harbor warung / fuel shack
-        const shack = new THREE.Mesh(new THREE.BoxGeometry(9.5, 4.2, 11), matWood);
-        shack.position.set(-2.5, 2.7, -1); shack.castShadow = true; grp.add(shack);
-        const roof = new THREE.Mesh(new THREE.ConeGeometry(8.2, 2.6, 4), matRedC);
-        roof.rotation.y = Math.PI * 0.25; roof.position.set(-2.5, 6.0, -1); grp.add(roof);
-        addCol(-2.5, -1, 5.2, 6.0, 7);
-        // Warm wooden lantern post
-        const post = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6.0, 6), matWoodDk);
-        post.position.set(pw * 0.36, 3.4, 24); grp.add(post);
-        const lantern = new THREE.Mesh(new THREE.SphereGeometry(0.34, 6, 6), matGlowW);
-        lantern.position.set(pw * 0.36, 6.5, 24); grp.add(lantern);
+        // Stacked multi-tier colorful shipping containers on port flank
+        const contCols = [matRedC, matBlueC, matCrane, matGrnC];
+        for (let ci = 0; ci < 3; ci++) {
+          const cont = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.9, 9.2), contCols[ci]);
+          cont.position.set(-16.5 + ci * 3.1, deckTopY + 1.45, 21); grp.add(cont);
+        }
+        const topCont = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.9, 9.2), matGrnC);
+        topCont.position.set(-15.0, deckTopY + 4.35, 21); grp.add(topCont);
+        addCol(-13.4, 21, 4.9, 4.8, 6.5);
 
-        const bPad = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.16, 9.5), matPad);
-        bPad.position.set(0, 0.72, 26); grp.add(bPad);
-        const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 30, 8), new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.38 }));
-        bcn.position.set(0, 15, 26); grp.add(bcn);
+      } else if (isTropPier) {
+        // TROPIKA & CORAL CAYS: TIMBER HARBOR MASTER HOUSE, FUEL TANKS & BOATMAN SHED
+        const sxOff = isSmallCay ? -3.4 : -5.6;
+        const shack = new THREE.Mesh(new THREE.BoxGeometry(isSmallCay ? 5.2 : 6.8, 4.2, 9.5), matWood);
+        shack.position.set(sxOff, deckTopY + 2.1, -1.0); shack.castShadow = true; grp.add(shack);
+        const roof = new THREE.Mesh(new THREE.ConeGeometry(isSmallCay ? 5.2 : 6.5, 2.5, 4), matRedC);
+        roof.rotation.y = Math.PI * 0.25; roof.position.set(sxOff, deckTopY + 5.4, -1.0); grp.add(roof);
+        const shackWin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.4, 4.2), matGlowW);
+        shackWin.position.set(sxOff + (isSmallCay ? 2.65 : 3.45), deckTopY + 2.4, -1.0); grp.add(shackWin);
+        addCol(sxOff, -1.0, (isSmallCay ? 2.8 : 3.6), 5.0, 7);
+        // Fuel drum rack on opposite edge
+        const tank = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 3.6, 10), matBlueC);
+        tank.rotation.x = Math.PI * 0.5;
+        tank.position.set(halfW - 2.0, deckTopY + 1.25, -2.5); grp.add(tank);
 
       } else if (iid === 5) {
-        // ====================================================================
-        // SITE-140 BLACK ROCK: DILAPIDATED CRUMBLING QUARANTINE PIER!
-        // ====================================================================
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(20, 1.4, 46), matPier);
-        deck.position.set(0, 0.2, 14); deck.receiveShadow = true; grp.add(deck);
-        for (const px of [-8.5, 8.5]) {
-          for (const pz of [-4, 10, 24, 34]) {
-            const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 0.7, 11, 6), matRust);
-            pile.position.set(px, -5.0, pz); grp.add(pile);
-          }
-        }
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(9.5, 0.5, 22), matRamp);
-        ramp.position.set(14.5, -1.5, 18); ramp.rotation.x = 0.22; grp.add(ramp);
-        // Rusted quarantine bunker shed + towering rusted port crane + floodlight mast + rad beacon
-        const bnk = new THREE.Mesh(new THREE.BoxGeometry(12, 6.2, 14), matRust);
-        bnk.position.set(-3.5, 3.8, 0); bnk.castShadow = true; grp.add(bnk);
-        const bnkRoof = new THREE.Mesh(new THREE.BoxGeometry(12.8, 0.5, 14.8), matRamp);
-        bnkRoof.position.set(-3.5, 7.1, 0); grp.add(bnkRoof);
-        addCol(-3.5, 0, 6.4, 7.4, 7.5);
-        const craneBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 14, 3.2), matRust);
-        craneBase.position.set(7.2, 7.5, 12); grp.add(craneBase);
-        const craneArm = new THREE.Mesh(new THREE.BoxGeometry(1.5, 1.5, 20), matCrane);
-        craneArm.position.set(7.2, 14.5, 19); grp.add(craneArm);
-        const warnL = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 8), matGlowR);
-        warnL.position.set(7.2, 15.6, 12); grp.add(warnL);
-
-        const bPad = new THREE.Mesh(new THREE.BoxGeometry(10.0, 0.18, 10.0), matPad);
-        bPad.position.set(0, 0.96, 30); grp.add(bPad);
-        const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 36, 8), new THREE.MeshBasicMaterial({ color: 0x9eff2a, transparent: true, opacity: 0.45 }));
-        bcn.position.set(0, 18, 30); grp.add(bcn);
+        // OSTROV PEPEL-140: FORTIFIED QUARANTINE CONCRETE PIER + RUSTED CRANE + RAD TOWER
+        const bnk = new THREE.Mesh(new THREE.BoxGeometry(7.2, 5.8, 12.5), matRust);
+        bnk.position.set(-5.8, deckTopY + 2.9, -1.5); bnk.castShadow = true; grp.add(bnk);
+        const bnkRoof = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.55, 13.2), matRamp);
+        bnkRoof.position.set(-5.8, deckTopY + 6.0, -1.5); grp.add(bnkRoof);
+        const slit = new THREE.Mesh(new THREE.BoxGeometry(0.2, 0.85, 6.2), matGlowRad);
+        slit.position.set(-2.15, deckTopY + 3.6, -1.5); grp.add(slit);
+        addCol(-5.8, -1.5, 3.8, 6.5, 7.0);
+        const craneBase = new THREE.Mesh(new THREE.BoxGeometry(2.8, 13.5, 2.8), matRust);
+        craneBase.position.set(7.4, deckTopY + 6.75, 10); grp.add(craneBase);
+        const craneArm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 18), matCrane);
+        craneArm.position.set(7.4, deckTopY + 13.8, 17); grp.add(craneArm);
+        const warnL = new THREE.Mesh(new THREE.SphereGeometry(0.50, 8, 8), matGlowRad);
+        warnL.position.set(7.4, deckTopY + 15.0, 10); grp.add(warnL);
+        addCol(7.4, 10, 1.6, 1.6, 14.0);
 
       } else {
-        // ====================================================================
-        // MAINLAND (Soviet Industrial) & SEVERNYY ARCTIC (Frozen Polar Icebreaker Dock)
-        // ====================================================================
-        const isArc = (iid === 3);
-        const deck = new THREE.Mesh(new THREE.BoxGeometry(24, 1.4, 48), isArc ? matIceC : matPier);
-        deck.position.set(0, 0, 12); deck.receiveShadow = true; grp.add(deck);
-        for (const px of [-10, 10]) {
-          for (const pz of [-8, 8, 24, 34]) {
-            const pile = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.75, 10, 8), matRamp);
-            pile.position.set(px, -5.2, pz); grp.add(pile);
-          }
-        }
-        const ramp = new THREE.Mesh(new THREE.BoxGeometry(10, 0.5, 22), matRamp);
-        ramp.position.set(16.5, -1.6, 16); ramp.rotation.x = 0.22; grp.add(ramp);
-        const bPad = new THREE.Mesh(new THREE.BoxGeometry(10, 0.16, 10), matPad);
-        bPad.position.set(0, 0.78, 26); grp.add(bPad);
-        const wh = new THREE.Mesh(new THREE.BoxGeometry(14, 7.5, 18), isArc ? matIceC : matWh);
-        wh.position.set(-4, 4.4, -2); wh.castShadow = true; grp.add(wh);
-        addCol(-4, -2, 8.5, 9.5, 9);
-        const craneBase = new THREE.Mesh(new THREE.BoxGeometry(4.5, 14, 4.5), isArc ? matRedC : matCrane);
-        craneBase.position.set(7.5, 7.6, 10); grp.add(craneBase);
-        const craneArm = new THREE.Mesh(new THREE.BoxGeometry(1.6, 1.6, 22), isArc ? matRedC : matCrane);
-        craneArm.position.set(7.5, 14.8, 17); grp.add(craneArm);
-        const bcn = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 36, 8), new THREE.MeshBasicMaterial({ color: 0x00e5ff, transparent: true, opacity: 0.45 }));
-        bcn.position.set(0, 18, 26); grp.add(bcn);
+        // MAINLAND (Soviet Industrial) & ARCTIC (Polar Icebreaker Dock): WAREHOUSE + HARBOR TOWER + HEAVY CRANE
+        const wh = new THREE.Mesh(new THREE.BoxGeometry(8.2, 7.2, 16.5), isArc ? matIceC : matWh);
+        wh.position.set(-7.6, deckTopY + 3.6, -1.5); wh.castShadow = true; grp.add(wh);
+        const whRoof = new THREE.Mesh(new THREE.BoxGeometry(8.8, 0.65, 17.2), matRamp);
+        whRoof.position.set(-7.6, deckTopY + 7.5, -1.5); grp.add(whRoof);
+        const whWin = new THREE.Mesh(new THREE.BoxGeometry(0.2, 1.8, 10.5), matGlass);
+        whWin.position.set(-3.45, deckTopY + 4.8, -1.5); grp.add(whWin);
+        // Compact Harbor Master Tower atop warehouse
+        const hTow = new THREE.Mesh(new THREE.BoxGeometry(4.6, 3.8, 4.6), isArc ? matRedC : matModern);
+        hTow.position.set(-7.6, deckTopY + 9.6, 3.5); grp.add(hTow);
+        const hWin = new THREE.Mesh(new THREE.BoxGeometry(4.8, 1.5, 4.8), matGlass);
+        hWin.position.set(-7.6, deckTopY + 9.9, 3.5); grp.add(hWin);
+        addCol(-7.6, -1.5, 4.3, 8.5, 12.0);
+
+        // Articulated Dockside Cargo Crane on starboard edge (x = +9.4, clear of center driving lane!)
+        const craneBase = new THREE.Mesh(new THREE.BoxGeometry(3.2, 14.0, 3.2), isArc ? matRedC : matCrane);
+        craneBase.position.set(9.4, deckTopY + 7.0, 11); grp.add(craneBase);
+        const craneCab = new THREE.Mesh(new THREE.BoxGeometry(2.6, 2.4, 3.4), matGlass);
+        craneCab.position.set(9.4, deckTopY + 12.4, 12.2); grp.add(craneCab);
+        const craneArm = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 20), isArc ? matRedC : matCrane);
+        craneArm.position.set(9.4, deckTopY + 14.8, 18); craneArm.rotation.x = -0.14; grp.add(craneArm);
+        addCol(9.4, 11, 1.8, 1.8, 15.0);
+
+        // Dockside shipping containers & marine diesel tanks
+        const c1 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.8, 8.5), matRedC);
+        c1.position.set(-9.4, deckTopY + 1.4, 15.0); grp.add(c1);
+        const c2 = new THREE.Mesh(new THREE.BoxGeometry(2.8, 2.8, 8.5), matBlueC);
+        c2.position.set(-9.4, deckTopY + 4.2, 15.0); grp.add(c2);
+        addCol(-9.4, 15.0, 1.6, 4.4, 5.8);
       }
 
       this.rootGroup.add(grp);

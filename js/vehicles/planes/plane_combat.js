@@ -242,31 +242,33 @@ Object.assign(KK.PlaneManager.prototype, {
     plane.vtolMode = false;
     plane.gearDown = false;
     plane._breakupSmokeCd = 0;
-    plane._tumbleRx = 0.45 + Math.random() * 0.45;
-    plane._tumbleRy = (Math.random() < 0.5 ? -1 : 1) * (0.35 + Math.random() * 0.45);
-    plane._tumbleRz = (Math.random() < 0.5 ? -1 : 1) * (0.85 + Math.random() * 0.95);
+    const lenScale = Math.max(0.32, Math.min(1.0, 14.0 / Math.max(10.0, (plane.spec && plane.spec.length) || 14.0)));
+    plane._tumbleRx = (0.28 + Math.random() * 0.28) * lenScale;
+    plane._tumbleRy = (Math.random() < 0.5 ? -1 : 1) * (0.20 + Math.random() * 0.26) * lenScale;
+    plane._tumbleRz = (Math.random() < 0.5 ? -1 : 1) * (0.55 + Math.random() * 0.55) * lenScale;
 
-    // 1. Visually split aircraft mesh into Front Cockpit Half (stays as plane.mesh) & Rear Tail Half (detached tumbling wreck!)
+    // 1. Cleanly detach the aft empennage / tail section aft of the wingbox (never slicing through cockpit/wings!)
     if (plane.mesh) {
       plane.mesh.updateMatrixWorld(true);
       const invRoot = new THREE.Matrix4().copy(plane.mesh.matrixWorld).invert();
       const rearHalfGrp = new THREE.Group();
       const tmpBox = new THREE.Box3();
       const tmpCenter = new THREE.Vector3();
-      const splitZ = (plane.spec && plane.spec.isHelicopter) ? -1.2 : -0.6;
+      const pLen = (plane.spec && plane.spec.length) || 14.0;
+      const splitZ = (plane.spec && plane.spec.isHelicopter) ? -Math.max(2.2, pLen * 0.20) : -Math.max(2.6, pLen * 0.24);
       let movedCount = 0;
 
-      // Partition direct & nested visual meshes whose center lies aft of splitZ into the detached rear half!
+      // Partition aft tail/stabilizer meshes cleanly into the detached tumbling tail wreck
       const toDetach = [];
       plane.mesh.traverse((o) => {
-        if (!o.isMesh || !o.visible || o.userData._isCockpitInt || o.userData._isXray) return;
+        if (!o.isMesh || !o.visible || o.userData._isCockpitInt || o.userData._isXray || o.userData.isExtrudedWing) return;
         if (o.parent && o.parent.userData && (o.parent.userData._isCockpitInt || o.parent.userData._isXray)) return;
         if (!o.geometry) return;
         if (!o.geometry.boundingBox) o.geometry.computeBoundingBox();
         if (!o.geometry.boundingBox) return;
         tmpBox.copy(o.geometry.boundingBox).applyMatrix4(o.matrixWorld).applyMatrix4(invRoot);
         tmpBox.getCenter(tmpCenter);
-        if (tmpCenter.z < splitZ) {
+        if (tmpCenter.z < splitZ && tmpBox.max.z < splitZ + 2.4) {
           toDetach.push(o);
         }
       });
@@ -283,12 +285,12 @@ Object.assign(KK.PlaneManager.prototype, {
         movedCount++;
       }
 
-      // Add glowing fiery split-seam bulkheads on both halves so the mid-air snap is unmistakable!
-      const seamMat = new THREE.MeshBasicMaterial({ color: 0xff5500, transparent: true, opacity: 0.92 });
-      const seamCore = new THREE.Mesh(new THREE.SphereGeometry(1.15, 8, 6), seamMat);
-      seamCore.scale.set(1.1, 0.85, 0.55);
-      seamCore.position.set(0, 0.1, splitZ + 0.25);
-      plane.mesh.add(seamCore);
+      // Compact charred torn bulkhead cap at the severed tail joint (no awkward giant orange sphere!)
+      const charMat = new THREE.MeshStandardMaterial({ color: 0x1b1512, emissive: 0x7c2200, emissiveIntensity: 0.75, roughness: 0.95 });
+      const seamCap = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.64, 0.35, 8), charMat);
+      seamCap.rotation.x = Math.PI * 0.5;
+      seamCap.position.set(0, 0.12, splitZ + 0.15);
+      plane.mesh.add(seamCap);
 
       if (movedCount === 0) {
         // Fallback tail-section hull block if mesh hierarchy was merged

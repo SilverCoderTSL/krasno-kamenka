@@ -214,26 +214,24 @@ KK.BoatManager = class BoatManager {
   getPortMoatSpawnPos(pt, boatSpec = null) {
     const yaw = pt.yaw || 0;
     const c = Math.cos(yaw), s = Math.sin(yaw);
-    // Exact front lip of each port's concrete/wood pier deck!
-    const pierLipZ = (pt.islandId === 2) ? 51.5 : ((pt.islandId === 4) ? 28.5 : ((pt.islandId === 1) ? 33.5 : ((pt.islandId === 5) ? 29.5 : 35.5)));
+    // Exact front lip of each port's pier deck, plus generous deep-water offshore clearance so ships never ground!
+    const pierLipZ = (pt.islandId === 2) ? 52.0 : ((pt.islandId === 4) ? 30.0 : ((pt.islandId === 1) ? 36.0 : ((pt.islandId === 5) ? 34.0 : 38.0)));
     if (boatSpec && boatSpec.id === "liberty") {
-      // 112m Liberty Ship moors stern-in to the pier lip so vehicles drive straight up the stern gangway!
-      const centerZ = pierLipZ + 58.5;
+      // 112m Liberty Ship spawns well offshore in deep open water facing out to sea!
+      const centerZ = pierLipZ + 128.0;
       return { x: pt.x + centerZ * s, z: pt.z + centerZ * c, yaw: yaw };
     }
     if (boatSpec && (boatSpec.id === "zubr" || boatSpec.id === "serna")) {
-      // Bow loading ramp points STRAIGHT BACK toward the pier lip (180° flipped!)
-      const rampReach = (boatSpec.id === "zubr") ? 26.2 : 16.4;
-      const centerZ = pierLipZ + rampReach;
-      return { x: pt.x + centerZ * s, z: pt.z + centerZ * c, yaw: yaw + Math.PI };
-    }
-    if (boatSpec && boatSpec.id === "patrol") {
-      // Stern loading bay backs straight up to the pier lip!
-      const centerZ = pierLipZ + 9.2;
+      const offshoreDist = (boatSpec.id === "zubr") ? 74.0 : 58.0;
+      const centerZ = pierLipZ + offshoreDist;
       return { x: pt.x + centerZ * s, z: pt.z + centerZ * c, yaw: yaw };
     }
-    // Strela-X1 moors right alongside the pier edge!
-    const sideOff = 15.0, fwdOff = pierLipZ + 4.0;
+    if (boatSpec && boatSpec.id === "patrol") {
+      const centerZ = pierLipZ + 46.0;
+      return { x: pt.x + centerZ * s, z: pt.z + centerZ * c, yaw: yaw };
+    }
+    // Strela-X1 launches cleanly offshore clear of the pier & shoals
+    const sideOff = 14.0, fwdOff = pierLipZ + 40.0;
     return {
       x: pt.x + (sideOff * c + fwdOff * s),
       z: pt.z + (-sideOff * s + fwdOff * c),

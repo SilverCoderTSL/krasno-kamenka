@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v32.6.1";
-KK.VERSION_FULL = "v32.6.1 ONLINE";
+KK.VERSION = "v32.6.2";
+KK.VERSION_FULL = "v32.6.2 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -232,7 +232,7 @@ KK.BOATS = {
     armed: true, gunName: "5\"/38 Main + 3\"/50 Bow + 20mm Oerlikons", gunCal: 127, gunRpm: 24, gunAmmo: 120,
     amphibious: false, deckY: 4.85, deckZ: 0.0,
     walkBounds: { minX: -7.6, maxX: 7.6, minZ: -48.0, maxZ: 46.0 },
-    helmLocal: { x: 0, y: 13.8, z: -1.5 },
+    helmLocal: { x: 0, y: 12.75, z: 2.35 },
     bays: [
       { x: -3.4, z:  24.0, label: "Hold 2 Port" },
       { x:  3.4, z:  24.0, label: "Hold 2 Stbd" },

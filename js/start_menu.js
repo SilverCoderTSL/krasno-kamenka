@@ -13,6 +13,7 @@ KK.StartMenu = class StartMenu {
     this.deployStep = "rig";   // rig | map
     this.selectedTownId = 0;
     this.selectedPortId = null;
+    this.selectedAirstripId = null;
     this.mapZoom = 1.0;
     this.mapPanX = 0;
     this.mapPanZ = 0;
@@ -1455,7 +1456,8 @@ KK.StartMenu = class StartMenu {
     const eng = stats.eng;
     const tw = KK.TOWNS[this.selectedTownId] || KK.TOWNS[0];
     const selPort = this.selectedPortId ? (KK.PORTS || []).find((p) => p.id === this.selectedPortId) : null;
-    const spawnLbl = selPort ? selPort.name : (tw ? tw.name.split(" (")[0] : "HQ");
+    const selAir = this.selectedAirstripId ? (KK.AIRSTRIPS || []).find((a) => a.id === this.selectedAirstripId) : null;
+    const spawnLbl = selAir ? ("✈ " + selAir.name.split(" (")[0]) : (selPort ? selPort.name : (tw ? tw.name.split(" (")[0] : "HQ"));
     const accelTxt = stats.maxSpeedKmh < 102 ? "LOW GEAR" : `${stats.accelS.toFixed(1)} s`;
     const turnTxt = v.isTracked ? "PIVOT • " + stats.handlingPct + "%" : `${stats.turnRadiusM.toFixed(1)}m • ${stats.handlingPct}%`;
     const armorLbl = stats.armorTier >= 3 ? "T3 MBT" : (stats.armorTier === 2 ? "T2 ARMOR" : "T1");
@@ -1694,14 +1696,21 @@ KK.StartMenu = class StartMenu {
     this.stopMenuMusic(false);
 
     const selPort = this.selectedPortId ? (KK.PORTS || []).find((p) => p.id === this.selectedPortId) : null;
+    const selAir = this.selectedAirstripId ? (KK.AIRSTRIPS || []).find((a) => a.id === this.selectedAirstripId) : null;
     const tw = KK.TOWNS[this.selectedTownId] || KK.TOWNS[0];
-    const destName = selPort ? ("⚓ " + selPort.name) : tw.name;
-    const destX = selPort
-      ? (selPort.approachX !== undefined ? selPort.approachX : selPort.x)
-      : (tw.isMetro && tw.garageX !== undefined ? (tw.garageX + 4.5) : tw.x);
-    const destZ = selPort
-      ? (selPort.approachZ !== undefined ? selPort.approachZ : selPort.z)
-      : (tw.isMetro && tw.garageZ !== undefined ? (tw.garageZ + 22.0) : (tw.z + 18));
+    const airSideOff = selAir ? (selAir.isInternational ? 58 : 34) : 0;
+    const airYaw = selAir ? (selAir.yaw || 0) : 0;
+    const destName = selAir ? ("✈ " + selAir.name) : (selPort ? ("⚓ " + selPort.name) : tw.name);
+    const destX = selAir
+      ? (selAir.x + Math.cos(airYaw) * airSideOff)
+      : (selPort
+        ? (selPort.approachX !== undefined ? selPort.approachX : selPort.x)
+        : (tw.isMetro && tw.garageX !== undefined ? (tw.garageX + 4.5) : tw.x));
+    const destZ = selAir
+      ? (selAir.z - Math.sin(airYaw) * airSideOff)
+      : (selPort
+        ? (selPort.approachZ !== undefined ? selPort.approachZ : selPort.z)
+        : (tw.isMetro && tw.garageZ !== undefined ? (tw.garageZ + 22.0) : (tw.z + 18)));
 
     // Car revs higher + driver gets hyped + arcade launch rev SFX!
     const vDef = KK.VEHICLES && KK.VEHICLES[this.selectedVehicleId];
@@ -1811,6 +1820,7 @@ KK.StartMenu = class StartMenu {
 
   selectStartTown(tid) {
     this.selectedPortId = null;
+    this.selectedAirstripId = null;
     this.selectedTownId = parseInt(tid, 10) || 0;
     this._spawnTownChanged = true;
     this._drawSpawnMap();
@@ -1822,6 +1832,17 @@ KK.StartMenu = class StartMenu {
     const card = document.getElementById("sm-spawn-town-card");
     if (!card) return;
     const rig = KK.VEHICLES[this.selectedVehicleId] || KK.VEHICLES.uaz452;
+    const selAir = this.selectedAirstripId ? (KK.AIRSTRIPS || []).find((a) => a.id === this.selectedAirstripId) : null;
+    if (selAir) {
+      card.innerHTML = `
+        <div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">
+          <b style="font-size:14px;color:#ffd166;">✈ ${selAir.name}</b>
+          <span style="padding:2px 8px;border-radius:4px;font-family:monospace;font-size:10.5px;font-weight:800;color:#081016;background:#ffd166;">AIRFIELD</span>
+        </div>
+        <div class="small muted" style="margin-top:5px;">Deploys directly beside the glowing Aircraft Hangar Summon Pad (${selAir.len}m runway). Press [F] to open the Hangar &amp; launch planes!</div>
+        <div class="small" style="margin-top:6px;color:#80faff;"><b>Selected Rig:</b> ${rig.name}</div>`;
+      return;
+    }
     const selPort = this.selectedPortId ? (KK.PORTS || []).find((p) => p.id === this.selectedPortId) : null;
     if (selPort) {
       card.innerHTML = `
@@ -2013,7 +2034,7 @@ KK.StartMenu = class StartMenu {
     const placedLabels = [];
     for (const tw of (KK.TOWNS || [])) {
       const [px, py] = toPx(tw.x, tw.z);
-      const sel = (tw.id === this.selectedTownId && !this.selectedPortId);
+      const sel = (tw.id === this.selectedTownId && !this.selectedPortId && !this.selectedAirstripId);
       const col = tw.survColor || "#ffd166";
       this._spawnPts.push({ id: tw.id, px, py });
 
@@ -2049,19 +2070,26 @@ KK.StartMenu = class StartMenu {
 
     if (KK.AIRSTRIPS) {
       for (const a of KK.AIRSTRIPS) {
+        if (a.isSecondaryRunway) continue;
         const [px, py] = toPx(a.x, a.z);
+        const sel = (this.selectedAirstripId === a.id);
+        this._spawnPts.push({ airstripId: a.id, px, py });
         if (px < -20 || px > W + 20 || py < -20 || py > H + 20) continue;
+        if (sel) {
+          ctx.strokeStyle = "#ffffff"; ctx.lineWidth = 2.6;
+          ctx.beginPath(); ctx.arc(px, py, 13, 0, Math.PI * 2); ctx.stroke();
+        }
         ctx.fillStyle = a.isInternational ? "#ffd166" : "#38bdf8";
-        ctx.beginPath(); ctx.arc(px, py, a.isInternational ? 7.2 : 5.8, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(px, py, sel ? 8.2 : (a.isInternational ? 7.2 : 5.8), 0, Math.PI * 2); ctx.fill();
         ctx.strokeStyle = "#06101a"; ctx.lineWidth = 1.6; ctx.stroke();
         ctx.fillStyle = "#06101a"; ctx.font = "900 9px monospace"; ctx.textAlign = "center";
         ctx.fillText("✈", px, py + 3);
         const lbl = "✈ " + (a.isInternational ? "Zolotoy Int'l Airport" : a.name.split(" ")[0] + " Strip");
-        ctx.font = a.isInternational ? "bold 10px monospace" : "bold 8.5px monospace";
+        ctx.font = (sel || a.isInternational) ? "bold 10px monospace" : "bold 8.5px monospace";
         const twW = ctx.measureText(lbl).width + 8;
         ctx.fillStyle = "rgba(6, 16, 26, 0.88)";
         ctx.fillRect(px - twW * 0.5, py - 21, twW, 13);
-        ctx.fillStyle = a.isInternational ? "#ffd166" : "#80faff";
+        ctx.fillStyle = sel ? "#ffffff" : (a.isInternational ? "#ffd166" : "#80faff");
         ctx.fillText(lbl, px, py - 11);
       }
     }
@@ -2170,10 +2198,15 @@ KK.StartMenu = class StartMenu {
         if (d < bestD) { bestD = d; bestPt = pt; }
       }
       if (bestPt) {
-        if (bestPt.portId) {
+        if (bestPt.airstripId) {
+          this.selectedAirstripId = bestPt.airstripId;
+          this.selectedPortId = null;
+        } else if (bestPt.portId) {
           this.selectedPortId = bestPt.portId;
+          this.selectedAirstripId = null;
         } else {
           this.selectedPortId = null;
+          this.selectedAirstripId = null;
           this.selectedTownId = bestPt.id;
         }
         this._spawnTownChanged = true;

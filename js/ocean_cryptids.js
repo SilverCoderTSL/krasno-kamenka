@@ -926,7 +926,7 @@ KK.OceanCryptidManager = class OceanCryptidManager {
 
     if (kind === "yamato") {
       const ym = this.yamato;
-      const dist = 240;
+      const dist = 560;
       ym.gx = gx + Math.cos(ang) * dist;
       ym.gz = gz + Math.sin(ang) * dist;
       ym.gy = seaL;
@@ -1060,11 +1060,12 @@ KK.OceanCryptidManager = class OceanCryptidManager {
     if (ym.dormantCd > 0) ym.dormantCd -= dt;
     if (ym.state === "dormant") {
       if (ym.dormantCd <= 0) {
-        const seaTgt = players.find((p) => p.inWater && this._isOpenOcean(p.x, p.z, 720));
+        const seaTgt = players.find((p) => p.inWater && this._isOpenOcean(p.x, p.z, 920));
         if (seaTgt && Math.random() < dt * 0.065) {
           const ang = Math.random() * Math.PI * 2;
-          const sx = seaTgt.x + Math.cos(ang) * 430, sz = seaTgt.z + Math.sin(ang) * 430;
-          if (this._isOpenOcean(sx, sz, 520)) {
+          const spawnDist = 780;
+          const sx = seaTgt.x + Math.cos(ang) * spawnDist, sz = seaTgt.z + Math.sin(ang) * spawnDist;
+          if (this._isOpenOcean(sx, sz, 720)) {
             ym.gx = sx; ym.gz = sz; ym.gy = seaL;
             ym.yaw = ang + Math.PI * 0.52;
             ym.state = "drifting"; ym.driftTimer = 185; ym.sinkOffset = 0; ym.salvosLeft = 0; ym.provokeTimer = 0; ym.forced = false;

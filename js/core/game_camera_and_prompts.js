@@ -84,17 +84,8 @@ Object.assign(KK.Game.prototype, {
       }
     }
     if (this.boats && this.boats.activeBoat) {
-      const b = this.boats.activeBoat;
-      const hasDeck = (b.spec.maxPayloadKg || 0) > 0;
-      const mounted = !!this.boats.getLocalMountedEntry(b);
-      const ancTxt = b.anchored ? "[SPACE] Lift/Weigh" : "[SPACE] Anchor/Dump";
-      const deckTxt = hasDeck ? ` • [U] ${b.deckLocked ? "Unlock Deck" : "Lock Deck"} • [V] ${mounted ? "Unload Car" : "Load Car"}` : "";
-      const walkTxt = b.spec.walkBounds ? " • [E] Walk Deck" : " • [E] Disembark";
-      const lkBtn = hasDeck ? `<button class="btn ${b.deckLocked ? 'warn' : 'primary'}" onmousedown="event.stopPropagation()" onclick="window.__GAME__.boatDeckAction('toggle_lock')">${b.deckLocked ? '⬇ OPEN RAMP [U]' : '⬆ CLOSE RAMP [U]'}</button>` : '';
-      const exBtn = `<button class="btn" onmousedown="event.stopPropagation()" onclick="window.__GAME__.boatDeckAction('toggle_helm')">🚶 EXIT HELM [SPACE]</button>`;
-      setDeckBar(`helm_${b.id}_${b.deckLocked}`, lkBtn + exBtn);
-      el.textContent = `⚓ ${b.spec.name} • [WASD] Drive • [P] Anchor • [U] Ramp • [L/K] Lights • [C] Cam • [SPACE] Exit Helm`;
-      el.classList.remove("hidden");
+      setDeckBar("", "");
+      el.classList.add("hidden");
       return;
     }
     if (this.walkingOnBoat && this.onFoot) {
@@ -353,10 +344,11 @@ Object.assign(KK.Game.prototype, {
       const bAlpha = 1.0 - Math.exp(-10.5 * dt);
       if (this.boatCamMode === 1) {
         // MODE 1: BRIDGE / FIRST-PERSON HELM VIEW (Locked directly to bridge — ZERO lag!)
-        const hl = (b.id === "zubr") ? { x: 7.8, y: 9.85, z: 8.6 }
+        const hl = (b.id === "liberty") ? { x: 0, y: 12.75, z: 2.35 }
+          : (b.id === "zubr" ? { x: 7.8, y: 9.85, z: 8.6 }
           : (b.id === "serna" ? { x: 0, y: 4.90, z: -10.4 }
           : (b.id === "patrol" ? { x: 0, y: 3.22, z: 2.8 }
-          : { x: 0, y: 1.55, z: -0.5 }));
+          : { x: 0, y: 1.55, z: -0.5 })));
         const eyeW = this.boats.boatLocalToWorld(b, hl.x, hl.y, hl.z);
         const eyeL = this.world.toLocal(eyeW.x, eyeW.y, eyeW.z, this._tmpBoatEye);
         const lookYaw = b.yaw + this.camOrbitYaw;
