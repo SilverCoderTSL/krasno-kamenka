@@ -758,9 +758,7 @@ KK.World = class World {
     }
     // 2. Project EINHEIT Titan Drydock (Savanna)
     this.registerStructureFlattenZone(-60800, 68200, 76, 200);
-    // 3. Site-140 Reactor Sarcophagus (Poligon-9 uses its authoritative town plateau!)
-    this.registerStructureFlattenZone(68065, -68048, 68, 200);
-    // 4. Ostrov Tropika & Outer Archipelago Major Structures (Geothermal, Rubber Works, Pindad Factory, Barracks, Warungs)
+    // 3. Ostrov Tropika & Outer Archipelago Major Structures (Geothermal, Rubber Works, Pindad Factory, Barracks, Warungs)
     const tropikaSites = [
       [71600, 58200, 72], // Gunung Api Geothermal Plant
       [63400, 58100, 78], // Palma Bay Rubber & Vulcanizing Works
@@ -786,11 +784,31 @@ KK.World = class World {
   _ensureAllStructuresFlattened() {
     if (!this.buildingColliders || this.buildingColliders.length === 0) return;
     const zc = KK.ZOLOTOY_CITY;
+    const pc = KK.PEPEL_CITY;
+    const pr = KK.PEPEL_REACTOR;
+    const pa = KK.PEPEL_AIRPORT;
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
     let added = 0;
 
     const alreadyCovered = (wx, wz) => {
       if (zc && Math.max(Math.abs(wx - zc.cx), Math.abs(wz - zc.cz)) < zc.halfSpan + 220) return true;
+      if (pc && Math.hypot(wx - pc.cx, wz - pc.cz) < (pc.halfSpan || 1350) + 180) return true;
+      if (KK.PEPEL_DEAD_CITIES) {
+        for (let i = 0; i < KK.PEPEL_DEAD_CITIES.length; i++) {
+          const dc = KK.PEPEL_DEAD_CITIES[i];
+          if (Math.hypot(wx - dc.cx, wz - dc.cz) < (dc.radius || 800) + 140) return true;
+        }
+      }
+      if (pr && Math.abs(wx - pr.cx) < (pr.halfX || 280) + 140 && Math.abs(wz - pr.cz) < (pr.halfZ || 210) + 140) return true;
+      if (pa && Math.abs(wx - pa.cx) < (pa.halfX || 720) + 140 && Math.abs(wz - pa.cz) < (pa.halfZ || 920) + 140) return true;
+      if (KK.PEPEL_TUNNELS) {
+        for (let i = 0; i < KK.PEPEL_TUNNELS.length; i++) {
+          const tun = KK.PEPEL_TUNNELS[i];
+          const along = tun.axis === "x" ? Math.abs(wx - tun.cx) : Math.abs(wz - tun.cz);
+          const across = tun.axis === "x" ? Math.abs(wz - tun.cz) : Math.abs(wx - tun.cx);
+          if (along < tun.len * 0.5 + 140 && across < (tun.halfW || 12) + 90) return true;
+        }
+      }
       for (let i = 0; i < KK.TOWNS.length; i++) {
         if (Math.hypot(wx - KK.TOWNS[i].x, wz - KK.TOWNS[i].z) < 115) return true;
       }
@@ -834,8 +852,8 @@ KK.World = class World {
       const b = this.buildingColliders[i];
       if (!b) continue;
       const lbl = b.label || "";
-      // Skip dynamic/bridge/pier/gate/checkpoint colliders that intentionally sit on slopes or water
-      if (lbl.includes("Flyover") || lbl.includes("GP ") || lbl.includes("Quarantine") || lbl.includes("Dragon") || lbl.includes("Sandbag") || lbl.includes("Port") || lbl.includes("Pier") || lbl.includes("Garrison Armor") || lbl.includes("Revetment")) continue;
+      // Skip dynamic/bridge/pier/gate/checkpoint/tunnel colliders that intentionally sit on slopes or water
+      if (lbl.includes("Flyover") || lbl.includes("GP ") || lbl.includes("Quarantine") || lbl.includes("Dragon") || lbl.includes("Sandbag") || lbl.includes("Port") || lbl.includes("Pier") || lbl.includes("Garrison Armor") || lbl.includes("Revetment") || lbl.includes("Tunnel") || lbl.includes("Bastion")) continue;
       const cx = (b.minX + b.maxX) * 0.5;
       const cz = (b.minZ + b.maxZ) * 0.5;
       if (alreadyCovered(cx, cz)) continue;
@@ -1349,7 +1367,7 @@ KK.World = class World {
           const nIdx = niz * stride + nix;
           let surface = KK_SURFACE_NAMES[chunk.surfaceCodes[nIdx]] || "grass";
           let inTunnel = false, tunnelCeilingY = Infinity;
-          if (forVehicle && this.getTunnelInfoAt) {
+          if (this.getTunnelInfoAt) {
             const tHit = this.getTunnelInfoAt(gx, gz);
             if (tHit && tHit.inBore && Number.isFinite(tHit.floorY)) {
               h = h * (1.0 - tHit.blend) + tHit.floorY * tHit.blend;
@@ -2046,7 +2064,7 @@ KK.World = class World {
     };
     this.tunnels.push(entry);
 
-    // Register solid left & right bore wall colliders so vehicles/avatars cannot clip sideways through walls
+    // Register solid left & right bore wall colliders + overhead roof & portal lintel colliders
     if (typeof this._addOrientedBoxCollider === "function") {
       for (const side of [-1, 1]) {
         const offX = side * (halfW + 0.65);
@@ -2060,6 +2078,31 @@ KK.World = class World {
           length + 2.0,
           yaw,
           `${entry.name} Wall`
+        );
+      }
+      // Solid tunnel roof slab (prevents flying/jumping vehicles, aircraft, and bullets from clipping through roof)
+      this._addOrientedBoxCollider(
+        tn.x, tn.z,
+        floorY + height - 0.2,
+        floorY + height + 3.2,
+        halfW * 2.0 + 3.0,
+        length + 4.0,
+        yaw,
+        `${entry.name} Roof`
+      );
+      // Portal lintel colliders at both ends
+      for (const endSgn of [-1, 1]) {
+        const ezOff = endSgn * (halfL + 1.2);
+        const lx = tn.x + s * ezOff;
+        const lz = tn.z + c * ezOff;
+        this._addOrientedBoxCollider(
+          lx, lz,
+          floorY + height - 0.3,
+          floorY + height + 6.5,
+          halfW * 2.0 + 4.0,
+          3.2,
+          yaw,
+          `${entry.name} Portal Lintel`
         );
       }
     }
@@ -2489,6 +2532,7 @@ KK.World = class World {
 
     for (let i = 0; i < cols.length; i++) {
       const b = cols[i];
+      if (!b || b.disabled || b.yMin >= b.yMax) continue;
       let t1 = (b.minX - ox) * invX;
       let t2 = (b.maxX - ox) * invX;
       let nx = -1, ny = 0, nz = 0;
@@ -2651,6 +2695,29 @@ KK.World = class World {
             addDynArr(bObj.planks);
           }
         }
+        // Protect Pepel-140 dynamic meshes (blast gates, gate lamps, watchtower beacons, survivors, Ferris wheel) from static batching!
+        const addDynTree = (root) => {
+          if (!root) return;
+          root.traverse((n) => ds.add(n));
+        };
+        if (this._pepelFerrisWheel) addDynTree(this._pepelFerrisWheel);
+        if (this.pepelBastions) {
+          for (let bi = 0; bi < this.pepelBastions.length; bi++) {
+            const b = this.pepelBastions[bi];
+            if (!b) continue;
+            addDynTree(b.gateLeft);
+            addDynTree(b.gateRight);
+            addDynTree(b.gateLamp);
+            if (b.beacons) {
+              for (let k = 0; k < b.beacons.length; k++) addDynTree(b.beacons[k]);
+            }
+            if (b.survivors) {
+              for (let k = 0; k < b.survivors.length; k++) {
+                if (b.survivors[k] && b.survivors[k].mesh) addDynTree(b.survivors[k].mesh);
+              }
+            }
+          }
+        }
         this._dynMatrixSkipSet = ds;
       }
       // Strip stray Point/SpotLights, disable heavy static shadow-casting & freeze static transform matrices!
@@ -2669,7 +2736,7 @@ KK.World = class World {
       });
       child.updateMatrixWorld(true);
       // v25.5 PERF: Merge static un-animated town/prop meshes by material into single draw calls!
-      if (child !== this.zolotoyCityGroup && child !== this.zolotoyAirportGroup) {
+      if (child !== this.zolotoyCityGroup && child !== this.zolotoyAirportGroup && !(child.userData && child.userData._alreadyMerged)) {
         this._mergeStaticGroupByMaterial(child, this._dynMatrixSkipSet);
       }
       box.setFromObject(child);
@@ -2677,8 +2744,8 @@ KK.World = class World {
       box.getCenter(center);
       box.getSize(size);
       const rad = Math.hypot(size.x, size.z) * 0.5;
-      // Tighter ground cull distance (rad + 820, min 1050m) cuts distant draw calls; airborne still multiplies by 2.6x!
-      const cullDist = Math.max(1050, rad + 820);
+      // Tighter ground cull distance (rad + 820, min 1050m) cuts distant draw calls; honor landmark customCullDist!
+      const cullDist = Math.max(1050, rad + 820, (child.userData && child.userData.customCullDist) || 0);
       this._worldCullGroups.push({
         obj: child,
         gx: center.x,

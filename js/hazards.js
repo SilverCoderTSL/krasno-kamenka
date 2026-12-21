@@ -1188,17 +1188,32 @@ KK.HazardManager = class HazardManager {
         this._lastHurricaneZone = curZone;
       }
 
-      // Apply cyclonic wind, rogue wave surge & blinding spray to activeBoat
-      if (ab && eff.intensity > 0.01 && !eff.inEye) {
-        const massDamp = ab.spec.len > 36 ? 0.46 : (ab.spec.len > 20 ? 0.68 : 1.05);
-        const pushScale = (eff.inEyewall ? 0.42 : 0.28) * massDamp;
+      // Apply cyclonic wind, rogue wave surge, beam-sea capsize roll & eyewall hull-slam flooding to activeBoat!
+      if (ab && !ab.sunk && eff.intensity > 0.01 && !eff.inEye) {
+        const massDamp = (ab.spec && ab.spec.massScale) || (ab.spec.len > 36 ? 0.46 : (ab.spec.len > 20 ? 0.68 : 1.05));
+        const pushScale = (eff.inEyewall ? 0.46 : 0.28) * massDamp;
         ab.vx += eff.windX * pushScale * dt;
         ab.vz += eff.windZ * pushScale * dt;
-        // Rogue wave heaving & chaotic rolling in eyewall
+        // Feed rogue wave heaving into shockRoll/shockPitch (respects capsize physics instead of being overwritten!)
         const heaveWave = Math.sin(hv.phase * 2.9 + ab.gx * 0.03) * eff.waveBoost;
         const pitchWave = Math.cos(hv.phase * 2.2 + ab.gz * 0.03) * eff.waveBoost;
-        ab.roll  += heaveWave * (eff.inEyewall ? 0.42 : 0.22) * massDamp * dt;
-        ab.pitch += pitchWave * (eff.inEyewall ? 0.24 : 0.12) * massDamp * dt;
+        if (boats && boats.applyWaveShock) {
+          boats.applyWaveShock(ab, 0, 0, heaveWave * (eff.inEyewall ? 0.68 : 0.30) * dt, pitchWave * (eff.inEyewall ? 0.36 : 0.16) * dt, eff.inEyewall && hv.cat >= 3);
+        }
+        // Cat 3-5 Eyewall: Periodic rogue-wave hull slam & green-water flooding (much deadlier on small boats or open ramps!)
+        if (eff.inEyewall && hv.cat >= 3 && boats && boats.applyBoatDamage) {
+          this._hurrSlamCd = (this._hurrSlamCd || 0) - dt;
+          if (this._hurrSlamCd <= 0) {
+            this._hurrSlamCd = Math.max(1.4, 3.6 - hv.cat * 0.4);
+            const openRampMult = (!ab.deckLocked && ab.spec.maxPayloadKg > 0) ? 2.4 : 1.0;
+            const slamDmg = (6 + hv.cat * 4.5) * massDamp * openRampMult;
+            boats.applyBoatDamage(ab, slamDmg, {
+              breachRate: (0.012 + hv.cat * 0.005) * massDamp * openRampMult,
+              rollKick: (Math.random() < 0.5 ? -1 : 1) * (0.22 + hv.cat * 0.08),
+              source: `CAT-${hv.cat} HURRICANE WAVE SLAM`
+            });
+          }
+        }
         if (particles && Math.random() < (eff.inEyewall ? 0.78 : 0.40)) {
           particles.emitWaterSplash(
             ab.gx + (Math.random() - 0.5) * 22,

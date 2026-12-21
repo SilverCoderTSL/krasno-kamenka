@@ -662,10 +662,19 @@ Object.assign(KK.Game.prototype, {
     const vehRefY = (this.vehicle && this.vehicle.pos) ? (this.vehicle.pos.y + 2.2) : Infinity;
     const groundY = this.world.getTerrainInfo(camX + this.world.originX, camZ + this.world.originZ, false, vehRefY).height + 0.65;
     if (camY < groundY) camY = groundY;
-    if (this.world.getOverheadCeilingAt && this.vehicle && this.vehicle.pos) {
-      const ceilVeh = this.world.getOverheadCeilingAt(this.vehicle.pos.x, this.vehicle.pos.z, this.vehicle.pos.y + 0.8);
-      const ceilCam = this.world.getOverheadCeilingAt(camX + this.world.originX, camZ + this.world.originZ, this.vehicle.pos.y + 0.8);
-      const ceilY = Math.min(ceilVeh, ceilCam);
+    if ((this.world.getOverheadCeilingAt || this.world.getTunnelCeilingAt) && this.vehicle && this.vehicle.pos) {
+      let ceilY = Infinity;
+      if (this.world.getOverheadCeilingAt) {
+        ceilY = Math.min(ceilY,
+          this.world.getOverheadCeilingAt(this.vehicle.pos.x, this.vehicle.pos.z, this.vehicle.pos.y + 0.8),
+          this.world.getOverheadCeilingAt(camX + this.world.originX, camZ + this.world.originZ, this.vehicle.pos.y + 0.8));
+      }
+      if (this.world.getTunnelCeilingAt) {
+        const tcV = this.world.getTunnelCeilingAt(this.vehicle.pos.x, this.vehicle.pos.z);
+        const tcC = this.world.getTunnelCeilingAt(camX + this.world.originX, camZ + this.world.originZ);
+        if (tcV < Infinity && this.vehicle.pos.y < tcV + 1.0) ceilY = Math.min(ceilY, tcV);
+        if (tcC < Infinity && this.vehicle.pos.y < tcC + 1.0) ceilY = Math.min(ceilY, tcC);
+      }
       if (ceilY < Infinity && camY > ceilY - 0.55) camY = Math.max(groundY, ceilY - 0.55);
     }
     this.camPosSmooth.set(camX, camY, camZ);

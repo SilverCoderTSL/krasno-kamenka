@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v32.5.2";
-KK.VERSION_FULL = "v32.5.2 ONLINE";
+KK.VERSION = "v32.6.0";
+KK.VERSION_FULL = "v32.6.0 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -157,7 +157,7 @@ KK.PORTS = [
   { id: "port_savanna",  name: "Savanna Marina Port",        x: -55800, z:  70400, dirAng:  0.65, islandId: 2, nearTownId: 19, portTownId: 19   },
   { id: "port_arctic",   name: "Borey Icebreaker Port",      x: -52400, z: -58200, dirAng:  0.62, islandId: 3, nearTownId: 12, portTownId: 12   },
   { id: "port_cay",      name: "Coral Cay Smuggler Pier",    x:  72800, z:  -5600, dirAng:  3.05, islandId: 4, nearTownId: 13, portTownId: 13   },
-  { id: "port_site140",  name: "Pepel-140 Quarantine Pier",   x:  56800, z: -61800, dirAng:  2.42, islandId: 5, nearTownId: 14, portTownId: 14   },
+  { id: "port_site140",  name: "Pepel-140 Quarantine Pier",   x:  56800, z: -61800, dirAng:  2.42, islandId: 5, nearTownId: 14, portTownId: null },
   // v18.5 4 New Tropika Outer Archipelago Ports!
   { id: "port_rempah",   name: "Pelabuhan Rempah (Spice Isle)",   x: 87400, z: 57600, dirAng:  3.10, islandId: 6, nearTownId: 26, portTownId: 26 },
   { id: "port_batu_api", name: "Pelabuhan Batu Api (South Isle)", x: 64600, z: 80600, dirAng: -1.55, islandId: 7, nearTownId: 27, portTownId: 27 },
@@ -166,32 +166,35 @@ KK.PORTS = [
   { id: "port_vostok_staging", name: "Outpost Vostok Assault Pier", x: -2480, z: -65800, dirAng: 0.0, islandId: 11, nearTownId: 37, portTownId: 37 }
 ];
 
-// v15.2 REALISTIC FULL-SCALE OCEAN VESSELS, MULTI-VEHICLE DECK BAYS & PAYLOAD BUDGETS!
+// v15.2 REALISTIC FULL-SCALE OCEAN VESSELS, MULTI-VEHICLE DECK BAYS, NAVAL X-RAY & WW2 LIBERTY SHIP!
 KK.BOATS = {
   patrol: {
     id: "patrol", name: "Krasnaya Utility Patrol Boat", price: 24000,
     topSpeedKmh: 94, accelMs2: 12.5, len: 14.8, width: 5.0, seats: 6,
     maxPayloadKg: 4500, maxCarMassKg: 4500,
+    maxHp: 220, compartments: 3, massScale: 0.92, turnRate: 0.86, hullWaveDamp: 1.0, capsizeRad: 1.02,
     amphibious: false, deckY: 1.48, deckZ: -2.6,
     walkBounds: { minX: -2.0, maxX: 2.0, minZ: -6.4, maxZ: 4.8 },
     helmLocal: { x: 0, y: 2.1, z: 3.0 },
     bays: [{ x: 0, z: -2.6, label: "Stern Bay" }],
-    desc: "14.8m × 5.0m twin-outboard harbor patrol craft. Seats 6, walkable rails & mounts 1 light 4x4 (up to 4.5t) on the aft deck!"
+    desc: "14.8m × 5.0m twin-outboard harbor patrol craft. 3 watertight compartments, Naval X-Ray [X], bilge pump [B] & mounts 1 light 4x4 (up to 4.5t)."
   },
   strela: {
     id: "strela", name: "Strela-X1 Offshore Speedboat", price: 38000,
     topSpeedKmh: 155, accelMs2: 22.0, len: 9.4, width: 2.5, seats: 1,
     maxPayloadKg: 0, maxCarMassKg: 0,
+    maxHp: 120, compartments: 2, massScale: 1.25, turnRate: 1.08, hullWaveDamp: 1.22, capsizeRad: 0.92,
     amphibious: false, deckY: 1.0, deckZ: 0,
     walkBounds: null,
     helmLocal: { x: 0, y: 1.1, z: -0.4 },
     bays: [],
-    desc: "9.4m × 2.5m blistering 155 km/h hydroplane racing speedboat! Strictly 1 person only (NO vehicles) — fastest crossing on the map."
+    desc: "9.4m × 2.5m blistering 155 km/h hydroplane racing speedboat! Fast & fragile — watch beam seas in Cat 3–5 hurricanes!"
   },
   serna: {
     id: "serna", name: "Projekt 11770 'Serna' Tank Landing Barge", price: 68000,
     topSpeedKmh: 68, accelMs2: 7.5, len: 28.0, width: 9.2, seats: 8,
     maxPayloadKg: 75000, maxCarMassKg: 75000,
+    maxHp: 480, compartments: 4, massScale: 0.56, turnRate: 0.62, hullWaveDamp: 0.62, capsizeRad: 1.08,
     amphibious: false, deckY: 1.95, deckZ: 1.2,
     walkBounds: { minX: -4.0, maxX: 4.0, minZ: -11.5, maxZ: 12.5 },
     helmLocal: { x: 0, y: 3.4, z: -9.8 },
@@ -200,12 +203,14 @@ KK.BOATS = {
       { x: 0, z: -3.4, label: "Aft Bay" }
     ],
     centerHeavyBay: { x: 0, z: 1.4, label: "Main Tank Well" },
-    desc: "28m × 9.2m heavy steel landing craft with hydraulic bow ramp & walkable catwalks. Carries 1 MBT (up to 75t) OR 2 cars nose-to-tail!"
+    desc: "28m × 9.2m heavy steel landing craft with hydraulic bow ramp (keep locked [U] in rough seas!). Carries 1 MBT (75t) OR 2 cars."
   },
   zubr: {
     id: "zubr", name: "Projekt 12322 'Zubr' LCAC Hovercraft", price: 165000,
     topSpeedKmh: 105, accelMs2: 11.8, len: 52.0, width: 22.0, seats: 12,
     maxPayloadKg: 150000, maxCarMassKg: 150000,
+    maxHp: 850, compartments: 4, massScale: 0.36, turnRate: 0.54, hullWaveDamp: 0.36, capsizeRad: 1.15,
+    armed: true, gunName: "Twin AK-630 30mm CIWS", gunCal: 30, gunRpm: 480, gunAmmo: 600,
     amphibious: true, deckY: 3.10, deckZ: 0.0,
     walkBounds: { minX: -9.2, maxX: 9.2, minZ: -18.5, maxZ: 21.5 },
     helmLocal: { x: 7.5, y: 6.0, z: 7.5 },
@@ -217,7 +222,24 @@ KK.BOATS = {
       { x: -3.4, z: -11.0, label: "Port Aft" },
       { x:  3.4, z: -11.0, label: "Stbd Aft" }
     ],
-    desc: "Colossal 52m × 22m amphibious Soviet assault hovercraft! 150-TON / 6-BAY deck carries multiple MBTs & 4x4s, glides over waves & beaches!"
+    desc: "52m × 22m amphibious Soviet assault hovercraft! 150-TON / 6-BAY deck, functional Twin 30mm AK-630 CIWS [LMB] & full Naval X-Ray [X]!"
+  },
+  liberty: {
+    id: "liberty", name: "EC2-S-C1 'SS Krasnaya Liberty' (WW2 Liberty Ship)", price: 285000,
+    topSpeedKmh: 36, accelMs2: 3.8, len: 112.0, width: 16.8, seats: 24,
+    maxPayloadKg: 250000, maxCarMassKg: 250000,
+    maxHp: 1400, compartments: 5, massScale: 0.18, turnRate: 0.28, hullWaveDamp: 0.22, capsizeRad: 1.18,
+    armed: true, gunName: "5\"/38 Main + 3\"/50 Bow + 20mm Oerlikons", gunCal: 127, gunRpm: 24, gunAmmo: 120,
+    amphibious: false, deckY: 4.85, deckZ: 0.0,
+    walkBounds: { minX: -7.6, maxX: 7.6, minZ: -48.0, maxZ: 46.0 },
+    helmLocal: { x: 0, y: 13.8, z: -1.5 },
+    bays: [
+      { x: -3.4, z:  24.0, label: "Hold 2 Port" },
+      { x:  3.4, z:  24.0, label: "Hold 2 Stbd" },
+      { x: -3.4, z: -26.0, label: "Hold 4 Port" },
+      { x:  3.4, z: -26.0, label: "Hold 4 Stbd" }
+    ],
+    desc: "Museum-grade 112m WW2 EC2-S-C1 Liberty-Class Cargo Ship! Animated 3-cyl triple-expansion steam engine & twin boilers in X-Ray [X], 5 watertight compartments, 250t vehicle deck & functional 5\"/38 + 3\"/50 deck guns [LMB]!"
   }
 };
 KK.CHUNK_SIZE = 180;
@@ -766,7 +788,7 @@ KK.LANDMARKS = [
     id: "north_elephants_foot",
     type: "north_custom",
     name: "Vostochny Unit-4 'Elephant's Foot' Reactor Breach",
-    x: 68000, z: -71428,
+    x: 68000, z: -75778,
     rewardCash: 75000,
     interactRadius: 28,
     desc: "Blown-open core chamber of Ostrov Pepel-140's colossal Unit-4 Nuclear Complex glowing with molten corium & Cherenkov blue radiation. Grab the $75,000 isotope core and get out fast!"

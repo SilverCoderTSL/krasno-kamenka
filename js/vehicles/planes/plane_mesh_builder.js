@@ -478,6 +478,8 @@ Object.assign(KK.PlaneManager.prototype, {
     //   • Complete rotary/twin-barrel cannons + feed chutes + flare cassettes + hydraulic runs
     //   • Every module registered into moduleXrayMats for live HP coloring + unique bespoke special modules!
     const gunMuzzles = [];
+    const cannonRecoilMeshes = [];
+    const cannonMuzzleFlashes = [];
     const addInternalXrayModules = (cfg) => {
       const regModMat = (key, hex, emHex = 0x111111, op = 1.0, metal = 0.65, rough = 0.35, isHot = false) => {
         const mat = new THREE.MeshStandardMaterial({
@@ -759,35 +761,64 @@ Object.assign(KK.PlaneManager.prototype, {
       // 6. MILITARY WEAPONS: AMMO DRUM + FEED CHUTE + BREECH + BARREL CLUSTER + FLARE CASSETTES!
       if (sp.military && mGuns && cfg.cannon) {
         const cn = cfg.cannon;
-        const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 1.15, 12), mGuns);
-        drum.rotation.x = Math.PI * 0.5;
-        drum.position.set(cn.x, cn.y, cn.z - 1.05);
-        internalGroup.add(drum);
-        const chute = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.72), mGuns);
-        chute.position.set(cn.x, cn.y, cn.z - 0.25);
-        internalGroup.add(chute);
-        const breech = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.24, 0.78), mGunBrl);
-        breech.position.set(cn.x, cn.y, cn.z + 0.35);
-        internalGroup.add(breech);
-        if (cn.twin) {
-          const bLen = cn.len || 1.7;
-          for (const bx of [-0.07, 0.07]) {
-            const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, bLen, 8), mGunBrl);
+        const sides = cn.symmetric ? [1, -1] : [1];
+        for (let si = 0; si < sides.length; si++) {
+          const sgn = sides[si];
+          const cx = cn.symmetric ? (sgn * Math.abs(cn.x)) : cn.x;
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 1.15, 12), mGuns);
+          drum.rotation.x = Math.PI * 0.5;
+          drum.position.set(cx, cn.y, cn.z - 1.05);
+          internalGroup.add(drum);
+          const chute = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.16, 0.72), mGuns);
+          chute.position.set(cx, cn.y, cn.z - 0.25);
+          internalGroup.add(chute);
+          const breech = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.26, 0.84), mGunBrl);
+          breech.position.set(cx, cn.y, cn.z + 0.36);
+          internalGroup.add(breech);
+          if (cn.rail) {
+            // Electromagnetic 35mm Rail-Autocannon: twin recoil dampers + capacitor rail coils + heavy rail barrel!
+            const bLen = cn.len || 2.15;
+            for (const dy of [-0.09, 0.09]) {
+              const damper = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.026, 0.72, 6), mGuns);
+              damper.rotation.x = Math.PI * 0.5;
+              damper.position.set(cx + sgn * 0.08, cn.y + dy, cn.z + 0.62);
+              internalGroup.add(damper);
+            }
+            for (let ci = 0; ci < 5; ci++) {
+              const coil = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.20, 0.14), mGuns);
+              coil.position.set(cx, cn.y, cn.z + 0.92 + ci * (bLen * 0.18));
+              internalGroup.add(coil);
+            }
+            const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.056, bLen, 10), mGunBrl);
             brl.rotation.x = Math.PI * 0.5;
-            brl.position.set(cn.x + bx, cn.y, cn.z + 0.74 + bLen * 0.5);
+            brl.position.set(cx, cn.y, cn.z + 0.78 + bLen * 0.5);
             internalGroup.add(brl);
-            gunMuzzles.push({ x: cn.x + bx, y: cn.y, z: cn.z + 0.74 + bLen });
+            for (const railOff of [-0.068, 0.068]) {
+              const railBar = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.036, bLen * 0.92), mGuns);
+              railBar.position.set(cx + railOff, cn.y, cn.z + 0.78 + bLen * 0.5);
+              internalGroup.add(railBar);
+            }
+            gunMuzzles.push({ x: cx, y: cn.y, z: cn.z + 0.78 + bLen });
+          } else if (cn.twin) {
+            const bLen = cn.len || 1.7;
+            for (const bx of [-0.07, 0.07]) {
+              const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.032, 0.038, bLen, 8), mGunBrl);
+              brl.rotation.x = Math.PI * 0.5;
+              brl.position.set(cx + bx, cn.y, cn.z + 0.74 + bLen * 0.5);
+              internalGroup.add(brl);
+              gunMuzzles.push({ x: cx + bx, y: cn.y, z: cn.z + 0.74 + bLen });
+            }
+          } else {
+            const bLen = cn.len || 1.8;
+            for (let bi = 0; bi < 6; bi++) {
+              const ba = (bi / 6) * Math.PI * 2;
+              const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, bLen, 6), mGunBrl);
+              brl.rotation.x = Math.PI * 0.5;
+              brl.position.set(cx + Math.cos(ba) * 0.065, cn.y + Math.sin(ba) * 0.065, cn.z + 0.74 + bLen * 0.5);
+              internalGroup.add(brl);
+            }
+            gunMuzzles.push({ x: cx, y: cn.y, z: cn.z + 0.74 + bLen });
           }
-        } else {
-          const bLen = cn.len || 1.8;
-          for (let bi = 0; bi < 6; bi++) {
-            const ba = (bi / 6) * Math.PI * 2;
-            const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, bLen, 6), mGunBrl);
-            brl.rotation.x = Math.PI * 0.5;
-            brl.position.set(cn.x + Math.cos(ba) * 0.065, cn.y + Math.sin(ba) * 0.065, cn.z + 0.74 + bLen * 0.5);
-            internalGroup.add(brl);
-          }
-          gunMuzzles.push({ x: cn.x, y: cn.y, z: cn.z + 0.74 + bLen });
         }
         // Countermeasure Flare/Chaff Dispensers near tail
         for (const sx of [-1, 1]) {
@@ -2510,6 +2541,57 @@ Object.assign(KK.PlaneManager.prototype, {
         exteriorGroup.add(nozPiv); vtolNozzles.push(nozPiv); afterburners.push(coneOut, coneIn);
       }
 
+      // SYMMETRIC TWIN 35mm STEALTH RAIL-AUTOCANNONS (Flush-integrated into intake shoulders at |x|=1.12, safely inside attachMinX=2.03!)
+      const matMuzzleFlash = new THREE.MeshBasicMaterial({ color: 0xff8c24, transparent: true, opacity: 0.88, blending: THREE.AdditiveBlending, depthWrite: false, side: THREE.DoubleSide });
+      for (const s of [1, -1]) {
+        const gx = s * 1.12, gy = 0.78;
+        // Faceted stealth cheek gun fairing / shroud
+        const pod = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.28, 2.35), matStealthDk);
+        pod.position.set(gx, gy, 5.15);
+        exteriorGroup.add(pod);
+        const noseCap = new THREE.Mesh(new THREE.ConeGeometry(0.18, 0.55, 6), matStealthDk);
+        noseCap.rotation.x = Math.PI * 0.5;
+        noseCap.position.set(gx, gy, 6.55);
+        exteriorGroup.add(noseCap);
+        // Cooling louver vents along fairing
+        for (let vi = 0; vi < 4; vi++) {
+          const vent = new THREE.Mesh(new THREE.BoxGeometry(0.36, 0.035, 0.16), matOrangeRim);
+          vent.position.set(gx, gy + 0.08, 4.45 + vi * 0.42);
+          exteriorGroup.add(vent);
+        }
+        // Recoiling 35mm electromagnetic rail-barrel sub-group
+        const brlGrp = new THREE.Group();
+        brlGrp.position.set(gx, gy, 6.40);
+        brlGrp.userData._baseZ = 6.40;
+        brlGrp.userData._recoil = 0;
+        const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.058, 1.38, 10), matDark);
+        barrel.rotation.x = Math.PI * 0.5;
+        barrel.position.set(0, 0, 0.42);
+        brlGrp.add(barrel);
+        // Twin glowing burnt-orange electromagnetic accelerator rails flanking the barrel
+        for (const ro of [-0.068, 0.068]) {
+          const rail = new THREE.Mesh(new THREE.BoxGeometry(0.022, 0.038, 1.24), matOrangeRim);
+          rail.position.set(ro, 0, 0.38);
+          brlGrp.add(rail);
+        }
+        // Perforated titanium muzzle brake
+        const brake = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.064, 0.26, 8), matStealthDk);
+        brake.rotation.x = Math.PI * 0.5;
+        brake.position.set(0, 0, 1.12);
+        brlGrp.add(brake);
+        exteriorGroup.add(brlGrp);
+        cannonRecoilMeshes.push(brlGrp);
+
+        // Additive 3D muzzle flash cone at exact muzzle tip (z = 7.48)
+        const flash = new THREE.Mesh(new THREE.ConeGeometry(0.28, 1.15, 8), matMuzzleFlash);
+        flash.rotation.x = Math.PI * 0.5;
+        flash.position.set(gx, gy, 8.05);
+        flash.visible = false;
+        flash.userData._flashT = 0;
+        exteriorGroup.add(flash);
+        cannonMuzzleFlashes.push(flash);
+      }
+
       addOleoGear( 0.0, -0.22,  7.45, 1.72, 0.36, true, "nose", false);
       addOleoGear( 2.4, -0.20, -1.55, 1.74, 0.44, true, "left", false);
       addOleoGear(-2.4, -0.20, -1.55, 1.74, 0.44, true, "right", false);
@@ -2520,7 +2602,7 @@ Object.assign(KK.PlaneManager.prototype, {
         wingFuelSpan: 4.2, wing: { x0: 1.95, y: 0.54, z: 0.85, rootChord: 5.65, tipChord: 1.38, span: 6.25, sweep: 3.35 },
         tailFin: { twin: true, x: 1.92, y: 0.92, z: -6.35, h: 4.25, sweep: 2.02, cant: 0.38 },
         sensorType: "aesa", radarZ: 10.65, radarY: 0.30,
-        cannon: { x: -0.96, y: 0.26, z: 4.55, len: 1.95, twin: false },
+        cannon: { x: 1.12, y: 0.78, z: 4.55, len: 2.15, symmetric: true, rail: true },
         noseZ: 11.2, tailZ: -8.9, bulkW: 1.85, bulkH: 0.62, bulkY: 0.48
       });
     }
@@ -2713,7 +2795,9 @@ Object.assign(KK.PlaneManager.prototype, {
       wingMeshesL, wingMeshesR, tailMeshes, damageVisuals,
       canopyGlassMat: matGlass,
       canopyBaseOpacity: matGlass.opacity,
-      gunMuzzles
+      gunMuzzles,
+      cannonRecoilMeshes,
+      cannonMuzzleFlashes
     };
     return root;
   }

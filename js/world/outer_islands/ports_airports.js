@@ -76,6 +76,7 @@ Object.assign(KK.World.prototype, {
         if (!a.isSecondaryRunway) KK.ZolotoyAirportBuilder.build(this);
         continue;
       }
+      if (a.isPepelAirport) continue;
       const by = this.getBaseHeight(a.x, a.z);
       const grp = new THREE.Group();
       grp.position.set(a.x, by, a.z);

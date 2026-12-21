@@ -213,6 +213,7 @@ Object.assign(KK.Game.prototype, {
     if (this.entities && this.entities.setThermalMode) this.entities.setThermalMode(mode === 1);
     if (this.townNpcs && this.townNpcs.setThermalMode) this.townNpcs.setThermalMode(mode === 1);
     if (this.skinwalker && this.skinwalker.setThermalMode) this.skinwalker.setThermalMode(mode === 1);
+    if (this.plakuchiy && this.plakuchiy.setThermalMode) this.plakuchiy.setThermalMode(mode === 1);
     if (this.planes && this.planes.setThermalMode) this.planes.setThermalMode(mode === 1);
   },
 
@@ -731,6 +732,14 @@ Object.assign(KK.Game.prototype, {
           testSphere(rsw, "SKINWALKER", rsw.gx, rsw.gy, rsw.gz, 1.6, 2.2, 0, 0, 0, false);
         }
       }
+    }
+
+    // 7b. Anomaly-09 "Plakuchiy" (Site-140 Wraith)
+    const plk = KK._activePlakuchiy;
+    if (plk && plk.alive && plk.mesh && plk.mesh.visible) {
+      const pvx = Math.sin(plk.yaw || 0) * (plk._lastMoveSpd || 0);
+      const pvz = Math.cos(plk.yaw || 0) * (plk._lastMoveSpd || 0);
+      testSphere(plk, "ANOMALY-09 PLAKUCHIY", plk.gx, plk.gy, plk.gz, 1.65, 2.2, pvx, 0, pvz, true);
     }
 
     // 8. Savanna Mechas (EINHEIT-01/02/03)

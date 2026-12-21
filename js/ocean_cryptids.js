@@ -70,11 +70,29 @@ KK.OceanCryptidManager = class OceanCryptidManager {
           vehicle.vState.health.engine = Math.max(5, vehicle.vState.health.engine - dmgAmount * 0.25 * armor);
         }
       }
-    } else if (ab && vehicle && boats && boats.getLocalMountedEntry && boats.getLocalMountedEntry(ab)) {
-      // Deck shock jolt for vehicle strapped onto boat deck
-      if (vehicle.vState && vehicle.vState.health) {
-        const deckArmor = vehicle.spec && vehicle.spec.isSchreckensfurst ? 0.12 : 0.35;
-        vehicle.vState.health.body = Math.max(0, (vehicle.vState.health.body || 100) - dmgAmount * deckArmor);
+    } else if (ab && boats) {
+      // REAL NAVAL DAMAGE: Yamato 460mm shells, Megalodon bites & Kraken tentacles breach compartments, start fires & capsize boats!
+      if (typeof boats.applyBoatDamage === "function") {
+        const navalDmg = Math.max(25, dmgAmount * 4.2);
+        const breachRate = Math.min(0.18, 0.035 + dmgAmount * 0.0028);
+        const rollDir = (Math.random() < 0.5 ? -1 : 1);
+        boats.applyBoatDamage(ab, navalDmg, {
+          breachRate,
+          fireChance: dmgAmount >= 24 ? 0.45 : 0.15,
+          engineDmg: dmgAmount * 0.45,
+          rudderDmg: dmgAmount * 0.55,
+          pushX: pushX * 0.45,
+          pushZ: pushZ * 0.45,
+          rollKick: rollDir * Math.min(0.95, 0.25 + dmgAmount * 0.016),
+          pitchKick: Math.min(0.45, 0.12 + dmgAmount * 0.008),
+          source: dmgAmount >= 30 ? "ABYSSAL IMPACT" : "SEA MONSTER STRIKE"
+        });
+      }
+      if (vehicle && boats.getLocalMountedEntry && boats.getLocalMountedEntry(ab)) {
+        if (vehicle.vState && vehicle.vState.health) {
+          const deckArmor = vehicle.spec && vehicle.spec.isSchreckensfurst ? 0.12 : 0.35;
+          vehicle.vState.health.body = Math.max(0, (vehicle.vState.health.body || 100) - dmgAmount * deckArmor);
+        }
       }
     }
   }

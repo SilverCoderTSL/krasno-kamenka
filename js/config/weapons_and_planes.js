@@ -331,6 +331,7 @@ KK.PLANES = {
     fuelCapacity: 18500, fuelBurnPerSec: 3.8, maxHp: 420,
     bodyColor: "#1a1e24", accentColor: "#e85d1a",
     cannonName: "35mm Twin Rail-Autocannon", cannonCal: 35, cannonRpm: 1200, ammoCannon: 960,
+    cannonTwin: true, cannonSimultaneous: true, cannonRail: true, cannonTracerColor: 0xff6a1a, cannonMuzzleVel: 1380,
     ordnanceName: "Edel-AA / Edel-AG Hypersonic Seekers", ordnanceType: "missile", ammoOrdnance: 48,
     aamName: "Edel-AA Hyper-AAM", ammoAAM: 24, agmName: "Edel-AG Penetrator AGM", ammoAGM: 24, flaresMax: 160,
     radarName: "EDEL-AESA MK.V", radarRange: 9200, radarBlindspots: [[166, 194]],

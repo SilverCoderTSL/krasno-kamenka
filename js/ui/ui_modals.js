@@ -1002,7 +1002,7 @@ Object.assign(KK.UIManager.prototype, {
     const curRig = g.vehicle ? g.vehicle.spec : null;
 
     let cards = "";
-    for (const bid of ["patrol", "strela", "serna", "zubr"]) {
+    for (const bid of Object.keys(KK.BOATS || {})) {
       const b = KK.BOATS[bid];
       if (!b) continue;
       const isOwned = !!owned[bid];
@@ -1014,21 +1014,32 @@ Object.assign(KK.UIManager.prototype, {
         ? `${maxT}t Payload (${bayCnt} Bay${bayCnt === 1 ? "" : "s"}${spawned ? ` • Loaded: ${curLoadT}t` : ""})`
         : "1 Person Only (No Vehicles)";
       const amphTag = b.amphibious ? ' <span style="color:#2de08b;font-weight:800;">• AMPHIBIOUS</span>' : "";
+      const armedTag = b.armed ? ` <span style="color:#ff9f1c;font-weight:800;">• ARMED (${b.gunName || "DECK GUNS"})</span>` : "";
+      const maxHp = (spawned && spawned.maxHp) || b.maxHp || 200;
+      const curHp = spawned ? Math.max(0, Math.round(spawned.hp ?? maxHp)) : maxHp;
+      const hpPct = Math.round((curHp / Math.max(1, maxHp)) * 100);
+      const needsRepair = !!(spawned && (spawned.sunk || spawned.sinking || curHp < maxHp || (spawned.floodLevel || 0) > 0.02 || (b.armed && (spawned.gunAmmo || 0) < (b.gunAmmo || 0))));
+      const statusTag = spawned
+        ? (spawned.sunk || spawned.sinking
+          ? ' <span style="color:#ff4d4f;font-weight:800;">• SUNK (SALVAGE REQUIRED)</span>'
+          : (hpPct < 100 ? ` <span style="color:#ffd166;font-weight:800;">• HULL ${hpPct}%</span>` : ' <span style="color:#2de08b;font-weight:700;">• HULL 100%</span>'))
+        : "";
       cards += `
         <div class="card" style="padding:12px;border:1px solid ${isOwned ? '#2de08b' : '#2b3e52'};margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
             <div>
-              <b style="font-size:15px;color:#f0f6fc;">${b.name}</b> <span class="small muted">(${b.len}m × ${b.width}m)</span>${amphTag}
+              <b style="font-size:15px;color:#f0f6fc;">${b.name}</b> <span class="small muted">(${b.len}m × ${b.width}m)</span>${amphTag}${armedTag}${statusTag}
               <div class="small muted" style="margin-top:3px;">${b.desc}</div>
               <div class="small" style="margin-top:5px;color:#80faff;">
-                Top Speed: <b>${b.topSpeedKmh} km/h (${Math.round(b.topSpeedKmh / 1.852)} kts)</b> &nbsp;|&nbsp; Deck: <b>${carCap}</b>
+                Top Speed: <b>${b.topSpeedKmh} km/h (${Math.round(b.topSpeedKmh / 1.852)} kts)</b> &nbsp;|&nbsp; Hull: <b>${maxHp} HP (${b.compartments || 3} Bulkheads)</b> &nbsp;|&nbsp; Deck: <b>${carCap}</b>
               </div>
             </div>
-            <div style="display:flex;flex-direction:column;gap:6px;min-width:185px;align-items:flex-end;">
+            <div style="display:flex;flex-direction:column;gap:6px;min-width:195px;align-items:flex-end;">
               ${isOwned
                 ? `<button class="btn primary small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', false)">SUMMON TO WATER</button>
                    <button class="btn accent small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', true)">SUMMON &amp; BOARD HELM</button>
-                   ${spawned && maxT > 0 && curRig ? `<button class="btn small" onclick="window.__GAME__.mountCurrentCarOnBoat('${bid}')">LOAD ${curRig.name.split(' ')[0].toUpperCase()} ON DECK</button>` : ""}`
+                   ${needsRepair ? `<button class="btn warn small" onclick="window.__GAME__.repairBoatAtHarbor('${bid}')">${(spawned.sunk || spawned.sinking) ? "SALVAGE &amp; REFLOAT" : "REPAIR &amp; REARM"}</button>` : ""}
+                   ${spawned && !spawned.sunk && maxT > 0 && curRig ? `<button class="btn small" onclick="window.__GAME__.mountCurrentCarOnBoat('${bid}')">LOAD ${curRig.name.split(' ')[0].toUpperCase()} ON DECK</button>` : ""}`
                 : `<button class="btn warn small" onclick="window.__GAME__.buyBoat('${bid}')">UNLOCK ($${b.price.toLocaleString()})</button>`}
             </div>
           </div>
@@ -1045,7 +1056,7 @@ Object.assign(KK.UIManager.prototype, {
       </div>
       ${cards}
       <div class="small muted" style="margin-top:6px;">
-        <b>Helm Controls:</b> [W/S] Throttle • [A/D] Rudder • [Shift] Flank • [SPACE] Anchor/Cushion • [U] Deck Lock/Ramp • [L] Nav Lights • [K] Searchlight • [H] Foghorn • [V] Load/Unload Car • [E] Walk on Deck
+        <b>Helm Controls:</b> [W/S] Throttle • [A/D] Rudder • [Shift] Flank • [P] Anchor/Cushion • [SPACE] Walk/Helm • [U] Deck Lock/Ramp • [X] Naval X-Ray • [B] Bilge Pump • [R] Damage Control • [G] Decoy Flare • [LMB] Deck Guns • [L] Nav Lights • [K] Searchlight • [H] Foghorn
       </div>`;
   },
 

@@ -26,9 +26,9 @@ KK.NorthIslandsManager = class NorthIslandsManager {
     this._signCache = {};
 
     if (this.world && this.world.registerStructureFlattenZone) {
-      this.world.registerStructureFlattenZone(-62200, -64200, 44, 130); // Syndicate Black Site
-      this.world.registerStructureFlattenZone( 69800, -69200, 40, 120); // Anomaly Crater
-      this.world.registerStructureFlattenZone( 64800, -69400, 42, 125); // Smuggler Stronghold
+      this.world.registerStructureFlattenZone(-72200, -73400, 44, 130); // Syndicate Black Site
+      this.world.registerStructureFlattenZone( 69650, -67200, 46, 120); // Anomaly Crater
+      this.world.registerStructureFlattenZone( 65400, -69100, 44, 125); // Smuggler Stronghold
       if (this.world._rebuildFlattenGrid) this.world._rebuildFlattenGrid();
     }
     this._initMaterials();
@@ -115,7 +115,21 @@ KK.NorthIslandsManager = class NorthIslandsManager {
   _registerSite(id, x, z, grp, cullDist = 2000) {
     if (grp) {
       grp.traverse((o) => { if (o.isMesh) o.castShadow = false; });
-      if (KK.mergeStaticGroup) KK.mergeStaticGroup(grp, null, { castShadow: false, receiveShadow: true });
+      const skipSet = new Set();
+      const addTree = (obj) => { if (obj) obj.traverse((n) => skipSet.add(n)); };
+      for (let i = 0; i < this.anims.length; i++) {
+        if (this.anims[i] && this.anims[i].mesh) addTree(this.anims[i].mesh);
+      }
+      for (let i = 0; i < this.anomalies.length; i++) {
+        const an = this.anomalies[i];
+        if (!an) continue;
+        addTree(an.ring);
+        addTree(an.core);
+        if (an.debris) {
+          for (let j = 0; j < an.debris.length; j++) addTree(an.debris[j] && an.debris[j].mesh);
+        }
+      }
+      if (KK.mergeStaticGroup) KK.mergeStaticGroup(grp, skipSet, { castShadow: false, receiveShadow: true });
     }
     this.rootGroup.add(grp);
     this.sites.push({ id, x, z, grp, cullDist: Math.max(1600, Math.min(2400, cullDist)) });
@@ -853,28 +867,7 @@ KK.NorthIslandsManager = class NorthIslandsManager {
       if (audio) audio.playCryptidSound("uvb76_buzz");
     }
 
-    // 5. Elephant's Foot Cherenkov Radiation Breach Hazard
-    if (this.timers.radTick > 0) this.timers.radTick -= dt;
-    if (this.timers.radToast > 0) this.timers.radToast -= dt;
-    const dFoot = Math.hypot(px - 68065, pz + 68025);
-    if (dFoot < 20) {
-      if (game) {
-        game.empGlitchTimer = Math.max(game.empGlitchTimer || 0, 0.9);
-        game.empKind = "radiation";
-      }
-      if (this.timers.radTick <= 0) {
-        this.timers.radTick = 0.85;
-        if (onFoot && game.damageLocalPlayer) {
-          game.damageLocalPlayer(10, "ELEPHANT'S FOOT CORIUM", null, true);
-        } else if (veh && veh.vState && veh.vState.health) {
-          veh.vState.health.body = Math.max(5, veh.vState.health.body - 3);
-        }
-        if (this.timers.radToast <= 0 && ui) {
-          this.timers.radToast = 4.5;
-          ui.toast("☢️ LETHAL CORIUM RADIATION! Grab the Elephant's Foot isotope [F] & get out!", true);
-        }
-      }
-    }
+    // 5. Elephant's Foot Cherenkov Radiation is handled by the unified Radiation System at Unit-4 (world.updatePepelBastions)
 
     // 6. STALKER-Style Gravity / Electro Anomaly Crater Vortices
     const dCrater = Math.hypot(px - 69650, pz + 67200);
@@ -941,10 +934,24 @@ KK.NorthIslandsManager = class NorthIslandsManager {
         if (d < 115) {
           h.yaw = toP; h.mesh.rotation.y = h.yaw;
           if (d > 26) {
-            h.gx += Math.sin(toP) * 3.8 * dt;
-            h.gz += Math.cos(toP) * 3.8 * dt;
-            h.gy = this._h(h.gx, h.gz);
-            h.mesh.position.set(h.gx, h.gy, h.gz);
+            const nx = h.gx + Math.sin(toP) * 3.8 * dt;
+            const nz = h.gz + Math.cos(toP) * 3.8 * dt;
+            let blocked = false;
+            if (this.world && this.world.getNearbyBuildingColliders) {
+              const cols = this.world.getNearbyBuildingColliders(nx, nz, 4);
+              for (let ci = 0; ci < cols.length; ci++) {
+                const c = cols[ci];
+                if (!c || c.disabled || c.yMin >= c.yMax) continue;
+                if (nx >= c.minX - 0.7 && nx <= c.maxX + 0.7 && nz >= c.minZ - 0.7 && nz <= c.maxZ + 0.7 && h.gy + 1.5 > c.yMin && h.gy < c.yMax) {
+                  blocked = true; break;
+                }
+              }
+            }
+            if (!blocked) {
+              h.gx = nx; h.gz = nz;
+              h.gy = this._h(h.gx, h.gz);
+              h.mesh.position.set(h.gx, h.gy, h.gz);
+            }
             h.phase += dt * 7.5;
             if (h.legL) h.legL.rotation.x = Math.sin(h.phase) * 0.55;
             if (h.legR) h.legR.rotation.x = -Math.sin(h.phase) * 0.55;
@@ -1002,10 +1009,24 @@ KK.NorthIslandsManager = class NorthIslandsManager {
           h.yaw = moveAng; h.mesh.rotation.y = h.yaw;
           const spd = Math.min(17.5, 9.2 + packNear * 1.65);
           if (d > 2.5) {
-            h.gx += Math.sin(moveAng) * spd * dt;
-            h.gz += Math.cos(moveAng) * spd * dt;
-            h.gy = this._h(h.gx, h.gz);
-            h.mesh.position.set(h.gx, h.gy, h.gz);
+            const nx = h.gx + Math.sin(moveAng) * spd * dt;
+            const nz = h.gz + Math.cos(moveAng) * spd * dt;
+            let blocked = false;
+            if (this.world && this.world.getNearbyBuildingColliders) {
+              const cols = this.world.getNearbyBuildingColliders(nx, nz, 4);
+              for (let ci = 0; ci < cols.length; ci++) {
+                const c = cols[ci];
+                if (!c || c.disabled || c.yMin >= c.yMax) continue;
+                if (nx >= c.minX - 0.8 && nx <= c.maxX + 0.8 && nz >= c.minZ - 0.8 && nz <= c.maxZ + 0.8 && h.gy + 1.2 > c.yMin && h.gy < c.yMax) {
+                  blocked = true; break;
+                }
+              }
+            }
+            if (!blocked) {
+              h.gx = nx; h.gz = nz;
+              h.gy = this._h(h.gx, h.gz);
+              h.mesh.position.set(h.gx, h.gy, h.gz);
+            }
             h.phase += dt * (11.0 + packNear * 1.8);
             for (let li = 0; li < h.legs.length; li++) {
               h.legs[li].rotation.x = Math.sin(h.phase + (li % 2) * Math.PI) * 0.72;
@@ -1066,6 +1087,7 @@ KK.NorthIslandsManager = class NorthIslandsManager {
           }
         }
         this.rootGroup.remove(rk.mesh);
+        rk.mesh.traverse((o) => { if (o.geometry) o.geometry.dispose(); });
         this.rockets.splice(i, 1);
       }
     }

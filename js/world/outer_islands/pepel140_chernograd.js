@@ -114,18 +114,20 @@ Object.assign(KK.World.prototype, {
       return sGrp;
     };
 
-    // Helper: STRICT zero-road-overlap check for Chernograd-0 local coordinates (lx, lz)
-    const ringR = pc.ringRadius || 1240;
+    // Helper: STRICT zero-road-overlap & zero-landmark-overlap check for Chernograd-0 local coordinates (lx, lz)
+    const ringR = pc.ringRadius || 1120;
     const isClearOfCityRoads = (lx, lz, pad = 26) => {
       const r = Math.hypot(lx, lz);
-      if (r < 175 + pad) return false;                                 // Ground-Zero Plaza
+      if (r < 175 + pad) return false;                                     // Ground-Zero Plaza
       if (Math.abs(lx) < 18 + pad || Math.abs(lz) < 18 + pad) return false; // N-S & E-W 22m spines
       const diag1 = Math.abs(lx - lz) * 0.7071;
       const diag2 = Math.abs(lx + lz) * 0.7071;
-      if (diag1 < 14 + pad || diag2 < 14 + pad) return false;          // Both diagonal boulevards!
-      if (Math.abs(r - ringR) < 18 + pad) return false;                // Outer Ring Expressway!
-      if (Math.abs(r - 540) < 14 + pad) return false;                  // Dead Elevated Rail Viaduct!
-      if (Math.hypot(lx - (-240), lz - (-180)) < 75 + pad) return false; // Bunker Garage apron!
+      if (diag1 < 14 + pad || diag2 < 14 + pad) return false;              // Both diagonal boulevards!
+      if (Math.abs(r - ringR) < 18 + pad) return false;                    // Outer Ring Expressway!
+      if (Math.abs(r - 540) < 14 + pad) return false;                      // Dead Elevated Rail Viaduct!
+      if (Math.hypot(lx - 330, lz - 140) < 75 + pad) return false;         // Bastion Spire base!
+      if (Math.hypot(lx - 425, lz - 185) < 95 + pad) return false;         // Fallen Spire section!
+      if (Math.hypot(lx - 420, lz - 380) < 42 + pad) return false;         // Chernograd Ferris Wheel!
       return true;
     };
 
@@ -151,13 +153,13 @@ Object.assign(KK.World.prototype, {
         parent.add(dash);
       }
     };
-    // Main E-W & N-S 22m spines extending right into the 3 Mountain Tunnels & Reactor Complex!
-    addRoadStrip(cityGrp, 0, -100, 22, 3400, 0);              // N-S spine (North to Reactor Tunnel, South toward Dead Farms)
-    addRoadStrip(cityGrp, 0, 0, 22, 3600, Math.PI / 2);       // E-W spine (West to Quarantine Tunnel, East to CZD Tunnel)
+    // Main E-W & N-S 22m spines extending seamlessly into all 3 Mountain Tunnels (ZERO asphalt gaps!)
+    addRoadStrip(cityGrp, 0, -280, 22, 3600, 0);              // N-S spine (reaches z=-70080 into North Tunnel & South toward Dead Farms)
+    addRoadStrip(cityGrp, 0, 0, 22, 3960, Math.PI / 2);       // E-W spine (reaches x=66020..69980 seamlessly into West & East Tunnels)
     addRoadStrip(cityGrp, 0, 0, 16, 2520, Math.PI / 4);       // NE-SW radial boulevard
     addRoadStrip(cityGrp, 0, 0, 16, 2520, -Math.PI / 4);      // NW-SE radial boulevard
 
-    // Outer Ring Expressway (36 segments around r = 1240m)
+    // Outer Ring Expressway (36 segments around r = ringR)
     const ringSegs = 36;
     const segLen = (2 * Math.PI * ringR) / ringSegs + 6;
     for (let i = 0; i < ringSegs; i++) {
@@ -175,6 +177,11 @@ Object.assign(KK.World.prototype, {
     plaza.position.set(0, 0.16, 0); cityGrp.add(plaza);
     const craterRim = new THREE.Mesh(new THREE.TorusGeometry(48, 4.2, 6, 20), matRubble);
     craterRim.rotation.x = Math.PI / 2; craterRim.position.set(0, 1.3, 0); cityGrp.add(craterRim);
+    // Ring of 8 colliders around crater rim so vehicles can't clip through the rubble berm
+    for (let ci = 0; ci < 8; ci++) {
+      const ca = (ci / 8) * Math.PI * 2;
+      addBoxCollider(pc.cx + Math.cos(ca) * 48, pc.cz + Math.sin(ca) * 48, 8.5, 8.5, baseY - 1, baseY + 4.8, "Blast Crater Rim");
+    }
     const radPool = new THREE.Mesh(new THREE.CircleGeometry(40, 18), matAshSoil);
     radPool.rotation.x = -Math.PI / 2; radPool.position.set(0, 0.36, 0); cityGrp.add(radPool);
 
@@ -196,6 +203,11 @@ Object.assign(KK.World.prototype, {
     fallenSpire.position.set(spX + 95, 20, spZ + 45);
     fallenSpire.rotation.set(0.28, 0.40, 1.32); cityGrp.add(fallenSpire);
     addBoxCollider(pc.cx + spX, pc.cz + spZ, 52, 52, baseY - 2, baseY + 290, "Bastion Spire Ruin");
+    if (this._addOrientedBoxCollider) {
+      this._addOrientedBoxCollider(pc.cx + spX + 95, pc.cz + spZ + 45, baseY - 1, baseY + 34, 18, 165, 0.40, "Fallen Bastion Spire");
+    } else {
+      addBoxCollider(pc.cx + spX + 95, pc.cz + spZ + 45, 78, 36, baseY - 1, baseY + 34, "Fallen Bastion Spire");
+    }
 
     // ------------------------------------------------------------------------
     // 3. 76 COLLAPSED SKYSCRAPERS, SOVIET PANELKAS & GUTTED MALL (100% CLEAR OF ROADS!)
@@ -236,8 +248,9 @@ Object.assign(KK.World.prototype, {
     };
 
     let placed = 0;
-    for (let attempt = 0; attempt < 220 && placed < 76; attempt++) {
-      const ring = placed < 22 ? (230 + rnd() * 250) : (placed < 54 ? (600 + rnd() * 540) : (1310 + rnd() * 190));
+    for (let attempt = 0; attempt < 240 && placed < 76; attempt++) {
+      // Keep outer ruin ring strictly inside flat basin (<= 1420m so zero ruins clip the mountain-ring slope!)
+      const ring = placed < 22 ? (230 + rnd() * 250) : (placed < 54 ? (600 + rnd() * 480) : (1210 + rnd() * 190));
       const ang = (attempt * 2.39996) + rnd() * 0.18;
       const lx = Math.cos(ang) * ring;
       const lz = Math.sin(ang) * ring;
@@ -248,8 +261,9 @@ Object.assign(KK.World.prototype, {
       if (addRuinedBuilding(lx, lz, w, d, h, attempt % 4)) placed++;
     }
 
-    // Dead Elevated Rail Viaduct (r = 540m) with Derailed Rusted Railcars & Collidable Piers
+    // Dead Elevated Rail Viaduct (r = 540m) with Derailed Rusted Railcars & Collidable Piers + Deck!
     const vRad = 540, vSegs = 24;
+    const vDeckLen = (2 * Math.PI * vRad) / vSegs + 2;
     for (let i = 0; i < vSegs; i++) {
       if (i === 5 || i === 14 || i === 20) continue;
       const a = (i / vSegs) * Math.PI * 2;
@@ -257,11 +271,17 @@ Object.assign(KK.World.prototype, {
       const pier = new THREE.Mesh(new THREE.BoxGeometry(3.4, 14, 3.4), matConcrete);
       pier.position.set(vx, 7, vz); cityGrp.add(pier);
       addBoxCollider(pc.cx + vx, pc.cz + vz, 2.0, 2.0, baseY - 1, baseY + 14.5, "Viaduct Pier");
-      const deck = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.6, (2 * Math.PI * vRad) / vSegs + 2), matCharred);
+      const deck = new THREE.Mesh(new THREE.BoxGeometry(9.5, 1.6, vDeckLen), matCharred);
       deck.position.set(vx, 14.5, vz); deck.rotation.y = -a; cityGrp.add(deck);
+      if (this._addOrientedBoxCollider) {
+        this._addOrientedBoxCollider(pc.cx + vx, pc.cz + vz, baseY + 13.6, baseY + 15.6, 9.8, vDeckLen, -a, "Viaduct Deck");
+      }
       if (i === 2 || i === 11 || i === 18) {
         const car = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.6, 18), matRust);
         car.position.set(vx, 17.1, vz); car.rotation.set(0.08, -a + 0.14, 0.18); cityGrp.add(car);
+        if (this._addOrientedBoxCollider) {
+          this._addOrientedBoxCollider(pc.cx + vx, pc.cz + vz, baseY + 15.2, baseY + 19.2, 4.0, 18.4, -a + 0.14, "Derailed Railcar");
+        }
       }
     }
 
@@ -487,6 +507,7 @@ Object.assign(KK.World.prototype, {
       if (bd.gateSide !== "east")  addWallSeg( bd.halfW, 0, wallT, bd.halfD * 2, `${bd.name} East Wall`);
 
       let gateX = bd.cx, gateZ = bd.cz, gateLeft, gateRight, gateCollider, gateLampMat;
+      let gateLamp = null;
       gateLampMat = new THREE.MeshBasicMaterial({ color: 0xff2a2a });
       if (isNSGate) {
         const gz = gateSign * bd.halfD;
@@ -497,8 +518,8 @@ Object.assign(KK.World.prototype, {
         }
         const lintel = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW * 2 + 4, 2.8, 3.8), matHazard);
         lintel.position.set(0, wallH - 1.2, gz); bg.add(lintel);
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 4.1), gateLampMat);
-        lamp.position.set(0, wallH - 1.2, gz); bg.add(lamp);
+        gateLamp = new THREE.Mesh(new THREE.BoxGeometry(4.2, 1.1, 4.1), gateLampMat);
+        gateLamp.position.set(0, wallH - 1.2, gz); bg.add(gateLamp);
         gateLeft = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW, wallH - 2.4, 1.6), matGateSteel);
         gateLeft.position.set(-gateHalfW * 0.5, (wallH - 2.4) * 0.5, gz);
         const barL = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW - 0.6, 1.1, 1.85), matHazard);
@@ -507,7 +528,7 @@ Object.assign(KK.World.prototype, {
         gateRight.position.set(gateHalfW * 0.5, (wallH - 2.4) * 0.5, gz);
         const barR = new THREE.Mesh(new THREE.BoxGeometry(gateHalfW - 0.6, 1.1, 1.85), matHazard);
         barR.position.set(0, -1.2, 0); gateRight.add(barR); bg.add(gateRight);
-        gateCollider = { minX: gateX - gateHalfW, maxX: gateX + gateHalfW, minZ: gateZ - 1.6, maxZ: gateZ + 1.6, yMin: by - 2, yMax: by + wallH, label: `${bd.name} Closed Blast Gate` };
+        gateCollider = { minX: gateX - gateHalfW, maxX: gateX + gateHalfW, minZ: gateZ - 1.6, maxZ: gateZ + 1.6, yMin: by - 2, yMax: by + wallH, disabled: false, label: `${bd.name} Closed Blast Gate` };
         this.buildingColliders.push(gateCollider);
         const bSign = this._makeLoreSignMesh(14.0, 3.6, "#151816", "#ffb703", bd.name.toUpperCase(), "PRESS [N] TO OPEN / SEAL BLAST GATE", "KEEP GATE SEALED AT NIGHT");
         bSign.position.set(0, wallH + 2.2, gz + gateSign * 2.2);
@@ -522,8 +543,8 @@ Object.assign(KK.World.prototype, {
         }
         const lintel = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.8, gateHalfW * 2 + 4), matHazard);
         lintel.position.set(gx, wallH - 1.2, 0); bg.add(lintel);
-        const lamp = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.1, 4.2), gateLampMat);
-        lamp.position.set(gx, wallH - 1.2, 0); bg.add(lamp);
+        gateLamp = new THREE.Mesh(new THREE.BoxGeometry(4.1, 1.1, 4.2), gateLampMat);
+        gateLamp.position.set(gx, wallH - 1.2, 0); bg.add(gateLamp);
         gateLeft = new THREE.Mesh(new THREE.BoxGeometry(1.6, wallH - 2.4, gateHalfW), matGateSteel);
         gateLeft.position.set(gx, (wallH - 2.4) * 0.5, -gateHalfW * 0.5);
         const barL = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.1, gateHalfW - 0.6), matHazard);
@@ -532,7 +553,7 @@ Object.assign(KK.World.prototype, {
         gateRight.position.set(gx, (wallH - 2.4) * 0.5, gateHalfW * 0.5);
         const barR = new THREE.Mesh(new THREE.BoxGeometry(1.85, 1.1, gateHalfW - 0.6), matHazard);
         barR.position.set(0, -1.2, 0); gateRight.add(barR); bg.add(gateRight);
-        gateCollider = { minX: gateX - 1.6, maxX: gateX + 1.6, minZ: gateZ - gateHalfW, maxZ: gateZ + gateHalfW, yMin: by - 2, yMax: by + wallH, label: `${bd.name} Closed Blast Gate` };
+        gateCollider = { minX: gateX - 1.6, maxX: gateX + 1.6, minZ: gateZ - gateHalfW, maxZ: gateZ + gateHalfW, yMin: by - 2, yMax: by + wallH, disabled: false, label: `${bd.name} Closed Blast Gate` };
         this.buildingColliders.push(gateCollider);
         const bSign = this._makeLoreSignMesh(14.0, 3.6, "#151816", "#ffb703", bd.name.toUpperCase(), "PRESS [N] TO OPEN / SEAL BLAST GATE", "KEEP GATE SEALED AT NIGHT");
         bSign.position.set(gx + gateSign * 2.2, wallH + 2.2, 0);
@@ -549,11 +570,12 @@ Object.assign(KK.World.prototype, {
         addBoxCollider(bd.cx + sx, bd.cz + sz, 4.9, 3.4, by - 1, by + 4.2, "Scrap Survivor Shanty");
       }
 
-      // 4 Corner Guard Watchtowers with Searchlight Beacons
+      // 4 Corner Guard Watchtowers with Searchlight Beacons + solid colliders
       const beacons = [];
       for (const [cx, cz] of [[-bd.halfW, -bd.halfD], [bd.halfW, -bd.halfD], [-bd.halfW, bd.halfD], [bd.halfW, bd.halfD]]) {
         const twr = new THREE.Mesh(new THREE.BoxGeometry(5.5, 17.0, 5.5), matCharred);
         twr.position.set(cx, 8.5, cz); bg.add(twr);
+        addBoxCollider(bd.cx + cx, bd.cz + cz, 3.0, 3.0, by - 2, by + 17.5, `${bd.name} Watchtower`);
         const bc = new THREE.Mesh(new THREE.SphereGeometry(1.05, 7, 6), matSafeAmb.clone());
         bc.position.set(cx, 18.0, cz); bg.add(bc);
         beacons.push(bc);
@@ -580,7 +602,7 @@ Object.assign(KK.World.prototype, {
         id: bd.id, name: bd.name, cx: bd.cx, cz: bd.cz, by,
         halfW: bd.halfW, halfD: bd.halfD, gateSide: bd.gateSide, isNSGate,
         gateX, gateZ, gateHalfW, wallH,
-        gateLeft, gateRight, gateCollider, gateLampMat, gateOpen: false, gateSlide: 0,
+        gateLeft, gateRight, gateLamp, gateCollider, gateLampMat, gateOpen: false, gateSlide: 0,
         beacons, survivors, aliveCount: survivors.length,
         underBreach: false, breachNotified: false
       });
@@ -715,7 +737,11 @@ Object.assign(KK.World.prototype, {
     }
     const dSign = this._makeLoreSignMesh(14, 3.6, "#141618", "#ef4444", "OBJECT DUGA-140 // OTH RADAR", "RESTRICTED SOVIET WOODPECKER ARRAY", "HIGH RESIDUAL RF & GAMMA ZONE");
     dSign.position.set(0, 6.5, 16); dugaGrp.add(dSign);
-    addBoxCollider(61200, -73200, 82, 4.5, dugaY - 2, dugaY + 105, "Duga-140 Radar Array");
+    if (this._addOrientedBoxCollider) {
+      this._addOrientedBoxCollider(61200, -73200, dugaY - 2, dugaY + 105, 168, 9.0, 0.32, "Duga-140 Radar Array");
+    } else {
+      addBoxCollider(61200, -73200, 82, 4.5, dugaY - 2, dugaY + 105, "Duga-140 Radar Array");
+    }
     poiGrp.add(dugaGrp);
 
     // C. Buryakovka Irradiated Vehicle Graveyard (69450, -69250)
@@ -734,10 +760,11 @@ Object.assign(KK.World.prototype, {
     }
     poiGrp.add(gyGrp);
 
+    // Let _initWorldDistanceCulling merge each group ONCE and preserve full 4000-4800m landmark visibility via customCullDist!
     for (const [grp, dist] of [[cityGrp, 4000], [tunGrp, 4400], [reacGrp, 4500], [farmGrp, 4000], [airGrp, 4000], [poiGrp, 4800]]) {
+      grp.userData = grp.userData || {};
+      grp.userData.customCullDist = dist;
       this.rootGroup.add(grp);
-      if (this.registerStaticCullGroup) this.registerStaticCullGroup(grp, dist);
-      else if (KK.mergeStaticGroup) KK.mergeStaticGroup(grp, null, { castShadow: false, receiveShadow: true });
     }
     this.pepelCityGroup = cityGrp;
     this.pepelTunnelGroup = tunGrp;
@@ -746,7 +773,7 @@ Object.assign(KK.World.prototype, {
     this.pepelAirportGroup = airGrp;
   },
 
-  tryTogglePepelBastionGate(px, pz, game) {
+  tryTogglePepelBastionGate(px, pz, game, fromNetwork = false) {
     if (!this.pepelBastions || !this.pepelBastions.length) return false;
     for (let i = 0; i < this.pepelBastions.length; i++) {
       const b = this.pepelBastions[i];
@@ -760,16 +787,32 @@ Object.assign(KK.World.prototype, {
               : `🔒 ${b.name.toUpperCase()} STEEL BLAST GATE SEALING! Solid monster-proof barrier locked!`
           );
         }
+        if (!fromNetwork && game && game.network && game.network.connected && typeof game.network.sendBastionGateToggle === "function") {
+          game.network.sendBastionGateToggle(b.id, b.gateOpen);
+        }
         return true;
       }
     }
     return false;
   },
 
+  isInsidePepelBastion(gx, gz) {
+    if (!this.pepelBastions) return null;
+    for (let i = 0; i < this.pepelBastions.length; i++) {
+      const b = this.pepelBastions[i];
+      if (Math.abs(gx - b.cx) < b.halfW - 1.5 && Math.abs(gz - b.cz) < b.halfD - 1.5) return b;
+    }
+    return null;
+  },
+
   updatePepelBastions(dt, focusGx, focusGz, game) {
     const pc = KK.PEPEL_CITY || { cx: 68000, cz: -68000 };
     const dIsland = Math.hypot(focusGx - pc.cx, focusGz - pc.cz);
-    if (dIsland > 16000) return;
+    if (dIsland > 16500) {
+      if (game && game._pepelRadDose > 0) game._pepelRadDose = Math.max(0, game._pepelRadDose - dt * 12);
+      if (game) game._pepelRadRate = 0;
+      return;
+    }
 
     if (this._pepelFerrisWheel) this._pepelFerrisWheel.rotation.x += dt * 0.045;
 
@@ -815,29 +858,90 @@ Object.assign(KK.World.prototype, {
       }
     }
 
+    // ========================================================================
+    // UNIFIED OSTROV PEPEL-140 RADIATION SYSTEM (Single Source of Truth!)
+    // Tracks actual player position (on-foot / car / boat / plane), honors
+    // Bastion safe-zone shelter & decontamination, tiered hotspots, NBC armor,
+    // Geiger audio, Sievert dose accumulation, and radiation HUD glitch!
+    // ========================================================================
+    const inBastion = this.isInsidePepelBastion(focusGx, focusGz);
     const pr = KK.PEPEL_REACTOR || { cx: 68000, cz: -75800 };
+    const inPlane = !!(game && game.planes && game.planes.activePlane && !game.onFoot);
+    const focusGy = inPlane
+      ? game.planes.activePlane.gy
+      : (game && game.onFoot && game.playerFoot)
+        ? game.playerFoot.y
+        : (game && game.vehicle && game.vehicle.pos ? game.vehicle.pos.y : this.getBaseHeight(focusGx, focusGz));
+    const groundAtFocus = this.getBaseHeight(focusGx, focusGz);
+    const agl = Math.max(0, focusGy - groundAtFocus);
+
     const dCore = Math.hypot(focusGx - pr.cx, focusGz - (pr.cz + 22));
-    const radIntensity = dCore < 42 ? 1.0 : (dCore < 320 ? 0.68 : (cityFogBlend > 0.25 ? 0.30 : 0.12));
-    this._pepelGeigerCd = (this._pepelGeigerCd || 0) - dt;
-    if (this._pepelGeigerCd <= 0 && game && game.audio && game.audio.playGeigerClick) {
-      this._pepelGeigerCd = dCore < 42 ? (0.04 + Math.random() * 0.05) : (0.28 + Math.random() * (1.2 - radIntensity));
-      game.audio.playGeigerClick(radIntensity);
+    const dAnomaly = Math.hypot(focusGx - 69650, focusGz - (-67200));
+    const dDuga = Math.hypot(focusGx - 61200, focusGz - (-73200));
+
+    let mSvHr = 0;
+    if (!inBastion) {
+      const altAtten = agl > 35 ? Math.max(0.05, 1.0 - (agl - 35) / 260) : 1.0;
+      if (dCore < 36) mSvHr = 950;
+      else if (dCore < 140) mSvHr = 240;
+      else if (dCore < 360) mSvHr = 55;
+      else if (dAnomaly < 65) mSvHr = 180;
+      else if (dDuga < 140) mSvHr = 35;
+      else if (cityFogBlend > 0.2) mSvHr = 12 * cityFogBlend;
+      else mSvHr = 2.5;
+      mSvHr *= altAtten;
     }
-    if (dCore < 32 && game) {
+
+    const vehSpec = (game && game.vehicle && !game.onFoot && !inPlane) ? game.vehicle.spec : null;
+    const vehUpgrades = (game && game.vehicle && game.vehicle.upgrades) ? game.vehicle.upgrades : null;
+    const hasNbcShield = inPlane || !!(vehSpec && (
+      vehSpec.isTracked || vehSpec.armor || vehSpec.isSchreckensfurst ||
+      vehSpec.id === "kamaz" || (vehUpgrades && vehUpgrades.t72EmpShield)
+    ));
+    const effectiveRate = hasNbcShield ? (mSvHr * 0.08) : mSvHr;
+
+    if (game) {
+      game._pepelRadRate = effectiveRate;
+      game._pepelRadDose = game._pepelRadDose || 0;
+      if (inBastion) {
+        game._pepelRadDose = Math.max(0, game._pepelRadDose - dt * 18);
+      } else if (effectiveRate >= 25) {
+        game._pepelRadDose = Math.min(100, game._pepelRadDose + dt * (effectiveRate / 38));
+      } else {
+        game._pepelRadDose = Math.max(0, game._pepelRadDose - dt * 3.5);
+      }
+    }
+
+    const radIntensity = Math.min(1.0, mSvHr / 220);
+    this._pepelGeigerCd = (this._pepelGeigerCd || 0) - dt;
+    if (!inBastion && radIntensity > 0.01 && this._pepelGeigerCd <= 0 && game && game.audio && game.audio.playGeigerClick) {
+      this._pepelGeigerCd = mSvHr >= 400
+        ? (0.035 + Math.random() * 0.045)
+        : (0.14 + Math.random() * Math.max(0.12, 1.15 - radIntensity));
+      game.audio.playGeigerClick(Math.max(0.12, radIntensity));
+    }
+
+    if (game && !inBastion && effectiveRate >= 45) {
+      if (mSvHr >= 150 && (game.empGlitchTimer || 0) < 0.35) {
+        game.empGlitchTimer = Math.max(game.empGlitchTimer || 0, 0.55);
+        game.empKind = "radiation";
+      }
       this._pepelGammaCd = (this._pepelGammaCd || 0) - dt;
       if (this._pepelGammaCd <= 0) {
-        this._pepelGammaCd = 1.0;
-        const inArmored = !!(game.vehicle && !game.onFoot && game.vehicle.spec && (game.vehicle.spec.isTracked || game.vehicle.spec.armor || game.vehicle.spec.id === "kamaz"));
-        if (!inArmored) {
-          if (game.onFoot && typeof game.damageLocalPlayer === "function") {
-            game.damageLocalPlayer(8, "UNIT-4 ELEPHANT'S FOOT GAMMA FLUX", null, true, null, false);
-          } else if (game.vehicle && game.vehicle.vState && game.vehicle.vState.health) {
-            game.vehicle.vState.health.engine = Math.max(0, (game.vehicle.vState.health.engine || 100) - 3.5);
+        this._pepelGammaCd = mSvHr >= 400 ? 0.85 : 1.4;
+        const dmgScale = mSvHr >= 400 ? 1.0 : 0.45;
+        if (game.onFoot && typeof game.damageLocalPlayer === "function") {
+          game.damageLocalPlayer(Math.round(9 * dmgScale), dCore < 140 ? "UNIT-4 ELEPHANT'S FOOT GAMMA FLUX" : "PEPEL-140 RADIATION SICKNESS", null, true, null, false);
+        } else if (!inPlane && game.vehicle && game.vehicle.vState && game.vehicle.vState.health) {
+          game.vehicle.vState.health.engine = Math.max(5, (game.vehicle.vState.health.engine || 100) - 3.0 * dmgScale);
+          if (game.vehicle.parts && game.vehicle.parts.sparkPlugs) {
+            game.vehicle.parts.sparkPlugs.hp = Math.max(12, (game.vehicle.parts.sparkPlugs.hp || 100) - 2.2 * dmgScale);
           }
-          if (game.ui && (!this._gammaToastAt || performance.now() - this._gammaToastAt > 4500)) {
-            this._gammaToastAt = performance.now();
-            game.ui.toast("☢ EXTREME GAMMA RADIATION INSIDE UNIT-4! Elephant's Foot is frying unarmored rigs!", true);
-          }
+        }
+        if (game.ui && (!this._gammaToastAt || performance.now() - this._gammaToastAt > 5000)) {
+          this._gammaToastAt = performance.now();
+          const zoneName = dCore < 45 ? "UNIT-4 ELEPHANT'S FOOT" : (dAnomaly < 65 ? "GRAVITY ANOMALY CRATER" : "UNIT-4 PERIMETER");
+          game.ui.toast(`☢ ${Math.round(mSvHr)} mSv/h AT ${zoneName}! Seek Bastion shelter or use an NBC-armored rig!`, true);
         }
       }
     }
@@ -863,9 +967,10 @@ Object.assign(KK.World.prototype, {
         if (moving) b.gateLampMat.color.setHex(Math.sin(nowT * 16) > 0 ? 0xffb703 : 0x553300);
         else b.gateLampMat.color.setHex(b.gateOpen ? 0x22ee66 : 0xff2a2a);
       }
-      // SOLID DYNAMIC GATE COLLIDER: Physically blocks cars & monsters when closed; opens cleanly when [N] is pressed!
       if (b.gateCollider) {
-        b.gateCollider.yMax = (b.gateSlide > 0.65) ? (b.by - 20) : (b.by + b.wallH);
+        const isOpenEnough = (b.gateSlide > 0.65);
+        b.gateCollider.disabled = isOpenEnough;
+        b.gateCollider.yMax = isOpenEnough ? (b.by - 20) : (b.by + b.wallH);
       }
 
       const isOverrun = (b.aliveCount <= 0);
@@ -880,6 +985,8 @@ Object.assign(KK.World.prototype, {
         b.breachNotified = true;
         if (game && game.audio && game.audio.playAirRaidSiren) game.audio.playAirRaidSiren();
         if (game && game.ui) game.ui.toast(`🚨 BREACH AT ${b.name.toUpperCase()}! PLAKUCHIY IS INSIDE — MILITIA OPENING FIRE!`, true);
+      } else if (!b.underBreach && b.breachNotified) {
+        b.breachNotified = false;
       }
 
       // Live Survivor & Militia Patrol / Idle / Breach Animation (ZERO frozen statues!)
@@ -894,11 +1001,22 @@ Object.assign(KK.World.prototype, {
             if (sv.armed) {
               sv.mesh.rotation.y = Math.atan2(dxP, dzP);
               sv.fireCd -= dt;
-              if (sv.fireCd <= 0 && dPlk < 65) {
-                sv.fireCd = 0.42 + Math.random() * 0.35;
-                plk.damage(14, { y: plk.gy + 1.7 }, game, true);
-                if (game && game.particles) {
-                  game.particles.emitRGB(sv.gx, sv.gy + 1.35, sv.gz, (dxP / Math.max(1, dPlk)) * 28, 0.5, (dzP / Math.max(1, dPlk)) * 28, 1.0, 0.85, 0.25, 0.65, 0, 0.22);
+              if (sv.fireCd <= 0 && dPlk < 65 && dPlk > 0.5) {
+                let hasLos = true;
+                if (this.raycastBuildingColliders) {
+                  const dyP = (plk.gy + 1.6) - (sv.gy + 1.45);
+                  const d3 = Math.hypot(dxP, dyP, dzP) || 1;
+                  const wallHit = this.raycastBuildingColliders(sv.gx, sv.gy + 1.45, sv.gz, dxP / d3, dyP / d3, dzP / d3, d3 - 1.2);
+                  if (wallHit) hasLos = false;
+                }
+                if (hasLos) {
+                  sv.fireCd = 0.42 + Math.random() * 0.35;
+                  plk.damage(14, { x: plk.gx, y: plk.gy + 1.7, z: plk.gz }, game, true);
+                  if (game && game.particles) {
+                    game.particles.emitRGB(sv.gx, sv.gy + 1.35, sv.gz, (dxP / Math.max(1, dPlk)) * 28, 0.5, (dzP / Math.max(1, dPlk)) * 28, 1.0, 0.85, 0.25, 0.65, 0, 0.22);
+                  }
+                } else {
+                  sv.fireCd = 0.25;
                 }
               }
             } else if (dPlk < 45) {
@@ -910,7 +1028,6 @@ Object.assign(KK.World.prototype, {
               sv.mesh.position.set(sv.lx, Math.abs(Math.sin(nowT * 10 + sv.phase)) * 0.12, sv.lz);
             }
           } else if (sv.armed) {
-            // Armed Militia Guards slowly pace back and forth guarding the Blast Gate!
             const pace = Math.sin(nowT * 0.65 + sv.phase) * 5.0;
             const nlx = b.isNSGate ? (sv.baseLx + pace) : sv.baseLx;
             const nlz = b.isNSGate ? sv.baseLz : (sv.baseLz + pace);
@@ -919,7 +1036,6 @@ Object.assign(KK.World.prototype, {
             sv.mesh.position.set(nlx, Math.abs(Math.sin(nowT * 3.8 + sv.phase)) * 0.06, nlz);
             sv.mesh.rotation.y = Math.sin(nowT * 0.55 + sv.phase) * 0.9;
           } else {
-            // Gas-masked citizens sway & huddle nervously around burn barrels
             sv.mesh.rotation.y = sv.phase + Math.sin(nowT * 0.9 + sv.phase) * 0.45;
             sv.mesh.position.y = Math.sin(nowT * 2.2 + sv.phase) * 0.03;
           }

@@ -59,10 +59,18 @@ Object.assign(KK.Game.prototype, {
           }
           return;
         }
-        // UNIVERSAL MOUSE LOCK IN BOATS: Clicking LMB locks pointer for smooth helm / ship orbit!
+        // UNIVERSAL MOUSE LOCK IN BOATS: Clicking LMB locks pointer; armed vessels fire deck guns!
         if (this.boats && this.boats.activeBoat) {
           requestLock();
-          this.isDraggingMouse = true;
+          const abL = this.boats.activeBoat;
+          if (abL.spec && abL.spec.armed) {
+            this.mouseFireHeld = true;
+            const aimDir = new THREE.Vector3();
+            this.camera.getWorldDirection(aimDir);
+            this.boats.fireBoatWeapon(abL, aimDir, this);
+          } else {
+            this.isDraggingMouse = true;
+          }
           return;
         }
         // UNIVERSAL MOUSE LOCK ON FOOT (OUTSIDE CAR, UNARMED, ARMED & PARACHUTING!):
@@ -457,6 +465,11 @@ Object.assign(KK.Game.prototype, {
         this.adjustCruiseSpeed(-10);
       }
       else if (code === "KeyG") {
+        // When piloting a boat: [G] ALWAYS launches a naval decoy flare (never pops parked T-72 smoke!)
+        if (!this.onFoot && this.boats && this.boats.activeBoat) {
+          this.throwRoadFlare();
+          return;
+        }
         // Inside a Racetrack Start Circle: [G] triggers the personal 5->1 race countdown (never throws a road flare!)
         if (!this.onFoot && KK.RaceTimer && KK.RaceTimer.isInStartCircle && KK.RaceTimer.isInStartCircle(this)) {
           KK.RaceTimer.triggerManualStart(this);
@@ -472,6 +485,14 @@ Object.assign(KK.Game.prototype, {
         } else {
           this.throwRoadFlare();
         }
+      }
+      else if (code === "KeyB" && !e.repeat && !this.onFoot && this.boats && this.boats.activeBoat) {
+        this.boats.toggleBilgePump(this.boats.activeBoat, this);
+        return;
+      }
+      else if (code === "KeyR" && !e.repeat && !this.onFoot && this.boats && this.boats.activeBoat) {
+        this.boats.triggerDamageControl(this.boats.activeBoat, this);
+        return;
       }
       // 4. ON-FOOT PLAYER ACTIONS: Reload [R], Flashlight [L], Jump [Space], Parachute Pull [Space], Radio [.]
       else if (code === "Period" && !e.repeat) {
@@ -1148,6 +1169,21 @@ Object.assign(KK.Game.prototype, {
       this.ui.closeModal();
       this.boardBoat(boat);
     }
+  },
+
+  repairBoatAtHarbor(boatId) {
+    const boat = this.boats && this.boats.spawnedBoats.find((x) => x.id === boatId);
+    if (!boat) { this.ui.toast("Vessel is not currently launched.", true); return; }
+    const wasSunk = !!(boat.sunk || boat.sinking);
+    if (this.boats.repairBoatAtPort) this.boats.repairBoatAtPort(boat, this);
+    if (wasSunk) {
+      const portInfo = this.activeHarborPort || (this.boats && this.boats.findNearbyPort(
+        this.onFoot ? this.playerFoot.x : this.vehicle.pos.x,
+        this.onFoot ? this.playerFoot.z : this.vehicle.pos.z, 90
+      ));
+      if (portInfo && portInfo.port) this.boats.summonBoatAtPort(boatId, portInfo.port);
+    }
+    this.ui.renderHarbor();
   },
 
   // v18.3 ULTRA-SIMPLE SHIP HELM [SPACE]: Enter or Exit Helm (ANYONE can drive!)

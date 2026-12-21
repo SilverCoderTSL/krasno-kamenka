@@ -1449,22 +1449,59 @@ Object.assign(KK.PlaneManager.prototype, {
         firedFromTurret = true;
       }
     }
+    let secondOx = null, secondOy = null, secondOz = null;
+    const isTwinSim = !!(plane.spec && plane.spec.cannonSimultaneous && ud && ud.gunMuzzles && ud.gunMuzzles.length >= 2);
     if (!firedFromTurret) {
       if (ud && ud.gunMuzzles && ud.gunMuzzles.length > 0) {
-        plane._gunMuzzleIdx = ((plane._gunMuzzleIdx || 0) + 1) % ud.gunMuzzles.length;
-        const mz = ud.gunMuzzles[plane._gunMuzzleIdx];
+        const idx0 = isTwinSim ? 0 : (((plane._gunMuzzleIdx || 0) + 1) % ud.gunMuzzles.length);
+        plane._gunMuzzleIdx = idx0;
+        const mz = ud.gunMuzzles[idx0];
         if (plane.mesh) {
           plane.mesh.updateWorldMatrix(true, false);
           plane.mesh.localToWorld(this._tmpV1.set(mz.x, mz.y, mz.z));
           ox = this._tmpV1.x + (this.world.originX || 0);
           oy = this._tmpV1.y;
           oz = this._tmpV1.z + (this.world.originZ || 0);
+          if (isTwinSim) {
+            const mz2 = ud.gunMuzzles[1];
+            plane.mesh.localToWorld(this._tmpV1.set(mz2.x, mz2.y, mz2.z));
+            secondOx = this._tmpV1.x + (this.world.originX || 0);
+            secondOy = this._tmpV1.y;
+            secondOz = this._tmpV1.z + (this.world.originZ || 0);
+          }
         } else {
           this._tmpV1.set(mz.x, mz.y, mz.z).applyQuaternion(plane.quat);
           ox = plane.gx + this._tmpV1.x;
           oy = plane.gy + this._tmpV1.y;
           oz = plane.gz + this._tmpV1.z;
         }
+        // Trigger visual barrel recoil & 3D muzzle flash cones!
+        if (ud.cannonRecoilMeshes && ud.cannonRecoilMeshes.length > 0) {
+          if (isTwinSim) {
+            for (let ri = 0; ri < ud.cannonRecoilMeshes.length; ri++) {
+              const rm = ud.cannonRecoilMeshes[ri];
+              rm.userData._recoil = 0.24;
+              rm.position.z = rm.userData._baseZ - 0.24;
+            }
+          } else {
+            const rm = ud.cannonRecoilMeshes[idx0 % ud.cannonRecoilMeshes.length];
+            rm.userData._recoil = 0.22;
+            rm.position.z = rm.userData._baseZ - 0.22;
+          }
+        }
+        if (ud.cannonMuzzleFlashes && ud.cannonMuzzleFlashes.length > 0) {
+          if (isTwinSim) {
+            for (let fi = 0; fi < ud.cannonMuzzleFlashes.length; fi++) {
+              ud.cannonMuzzleFlashes[fi].userData._flashT = 0.055;
+              ud.cannonMuzzleFlashes[fi].visible = true;
+            }
+          } else {
+            const fm = ud.cannonMuzzleFlashes[idx0 % ud.cannonMuzzleFlashes.length];
+            fm.userData._flashT = 0.055;
+            fm.visible = true;
+          }
+        }
+        if (isTwinSim && plane.ammoCannon > 1) plane.ammoCannon--;
       } else {
         ox = plane.gx + this._tmpFwd.x * 8.6;
         oy = plane.gy + this._tmpFwd.y * 8.6 - 0.4;
@@ -1472,8 +1509,8 @@ Object.assign(KK.PlaneManager.prototype, {
       }
     }
     // RADAR-TRACKED AUTO-LEAD AIMING (makes aircraft MGs & 360° turrets actually deadly against tracked players, jets & drones!)
-    const cannonSpd = 920;
-    const cannonGrav = 9.81;
+    const cannonSpd = (plane.spec && plane.spec.cannonMuzzleVel) || 920;
+    const cannonGrav = (plane.spec && plane.spec.cannonRail) ? 4.2 : 9.81;
     const radarLead = this.computeRadarLeadDir ? this.computeRadarLeadDir(ox, oy, oz, cannonSpd, cannonGrav, 1650) : null;
     if (radarLead) {
       const alignDot = aimX * radarLead.dx + aimY * radarLead.dy + aimZ * radarLead.dz;
@@ -1491,7 +1528,7 @@ Object.assign(KK.PlaneManager.prototype, {
     const rx = dx / dl, ry = dy / dl, rz = dz / dl;
 
     let bestT = 1550;
-    const airHit = this.checkAirTargetRayHit(ox, oy, oz, rx, ry, rz, bestT, 5.5, cal, cal * 0.78, game, false);
+    const airHit = this.checkAirTargetRayHit(ox, oy, oz, rx, ry, rz, bestT, 5.5, cal, cal * (isTwinSim ? 1.15 : 0.78), game, false);
     let hitRemote = null;
     if (airHit) {
       bestT = airHit.t;
@@ -1504,11 +1541,11 @@ Object.assign(KK.PlaneManager.prototype, {
     const mHit = (game && game.savannaMechas) ? game.savannaMechas.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, cal, game.particles, game.audio, game) : null;
     if (mHit) { bestT = mHit.t; hitRemote = null; }
     // Check direct Bastion-140 Fortress Installation / Patrol Drone hit!
-    const fHit = (game && game.aiFortress) ? game.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, cal * 1.45, cal, game) : null;
+    const fHit = (game && game.aiFortress) ? game.aiFortress.checkProjectileHit(ox, oy, oz, rx, ry, rz, bestT, cal * (isTwinSim ? 2.0 : 1.45), cal, game) : null;
     if (fHit) { bestT = fHit.t; hitRemote = null; }
     // Check ground targets & on-foot remote players
     if (game && game._raycastGroundCombatTargets) {
-      const gHitPl = game._raycastGroundCombatTargets(ox, oy, oz, rx, ry, rz, Math.min(bestT, 1200), cal, cal * 1.4, "Aircraft Cannon");
+      const gHitPl = game._raycastGroundCombatTargets(ox, oy, oz, rx, ry, rz, Math.min(bestT, 1200), cal, cal * (isTwinSim ? 1.9 : 1.4), "Aircraft Cannon");
       if (gHitPl && gHitPl.t < bestT) { bestT = gHitPl.t; hitRemote = null; }
     }
 
@@ -1530,21 +1567,48 @@ Object.assign(KK.PlaneManager.prototype, {
     const finalDrop = 0.5 * cannonGrav * finalTof * finalTof;
     const hx = ox + rx * bestT, hy = oy + ry * bestT - finalDrop, hz = oz + rz * bestT;
 
+    const tracerCol = (plane.spec && plane.spec.cannonTracerColor) || 0xffc83d;
+    const isRail = !!(plane.spec && plane.spec.cannonRail);
     if (game) {
-      if (game._spawnTracerBeam) game._spawnTracerBeam(ox, oy, oz, hx, hy, hz, 0xffc83d, 0.13);
+      if (game._spawnTracerBeam) {
+        game._spawnTracerBeam(ox, oy, oz, hx, hy, hz, tracerCol, isRail ? 0.16 : 0.13);
+        if (secondOx !== null) {
+          game._spawnTracerBeam(secondOx, secondOy, secondOz, hx + (secondOx - ox) * 0.12, hy, hz + (secondOz - oz) * 0.12, tracerCol, isRail ? 0.16 : 0.13);
+        }
+      }
       if (game.particles) {
-        game.particles.emitRGB(ox, oy, oz, (plane.vx || 0) + rx * 14, (plane.vy || 0) + ry * 14, (plane.vz || 0) + rz * 14, 1.0, 0.85, 0.35, 0.14, 0.0, 0.95);
+        game.particles.emitRGB(ox, oy, oz, (plane.vx || 0) + rx * 14, (plane.vy || 0) + ry * 14, (plane.vz || 0) + rz * 14, 1.0, isRail ? 0.55 : 0.85, isRail ? 0.18 : 0.35, 0.14, 0.0, 0.95);
+        if (secondOx !== null) {
+          game.particles.emitRGB(secondOx, secondOy, secondOz, (plane.vx || 0) + rx * 14, (plane.vy || 0) + ry * 14, (plane.vz || 0) + rz * 14, 1.0, isRail ? 0.55 : 0.85, isRail ? 0.18 : 0.35, 0.14, 0.0, 0.95);
+        }
       }
       if (game.audio) {
         if (game.audio.playPlaneCannon) {
-          game.audio.playPlaneCannon(cal, game.planeCamMode === 1, 0, 1.0);
+          game.audio.playPlaneCannon(cal, game.planeCamMode === 1, 0, 1.0, isRail);
         } else if (cal >= 25 && game.audio.playShilka23mm) game.audio.playShilka23mm();
         else if (game.audio.playKPVTShot) game.audio.playKPVTShot(cal);
       }
       const hitGround = !airHit && !mHit && bestT < 1500;
       const nowBurstMs = performance.now();
       const doHeavyImpact = hitGround && (nowBurstMs - (this._lastCannonBurstMs || 0) > 95);
-      if (hitGround && game.cryptids && game.cryptids.applyBulletHit) {
+      // Direct mid-air ray check against Anomaly-09 Plakuchiy so strafing runs hit reliably even without ground impact!
+      const plk = KK._activePlakuchiy;
+      let hitPlkDirect = false;
+      if (!airHit && plk && plk.alive && plk.mesh && plk.mesh.visible) {
+        const vx = plk.gx - ox, vy = (plk.gy + 1.65) - oy, vz = plk.gz - oz;
+        const proj = vx * rx + vy * ry + vz * rz;
+        if (proj > 4 && proj < bestT + 5) {
+          const pxH = ox + rx * proj, pyH = oy + ry * proj, pzH = oz + rz * proj;
+          if (Math.hypot(pxH - plk.gx, pzH - plk.gz) < 2.2 && pyH >= plk.gy - 0.3 && pyH <= plk.gy + 3.8) {
+            const resP = plk.damage(Math.max(24, cal * 2.5), { x: pxH, y: pyH, z: pzH }, game);
+            hitPlkDirect = true;
+            if (game.showCombatHitmarker) {
+              game.showCombatHitmarker((resP && resP.zone !== "BODY") ? "crit" : "pen", `PLAKUCHIY (${(resP && resP.zone) || "HIT"})!`);
+            }
+          }
+        }
+      }
+      if (!hitPlkDirect && hitGround && game.cryptids && game.cryptids.applyBulletHit) {
         const cRes = game.cryptids.applyBulletHit(hx, hy, hz, game.audio, true, cal);
         if (cRes && cRes.hit && game.showCombatHitmarker) {
           game.showCombatHitmarker(cRes.staggered ? "crit" : "pen", cRes.kind === "godzilla" ? (cRes.staggered ? "KAIJU STAGGERED!" : "GODZILLA HIT!") : "CRYPTID HIT!");

@@ -701,8 +701,12 @@ Object.assign(KK.UIManager.prototype, {
       const loadT = (game.boats.getPayloadKg(activeBoat, game.network ? game.network.remotePlayers : null) / 1000).toFixed(1);
       const maxT = Math.round((sp.maxPayloadKg || 0) / 1000);
 
-      setTxt("helm-vessel-name", "⚓ " + sp.name.toUpperCase());
-      setTxt("helm-telegraph", tele);
+      const hpPct = Math.max(0, Math.round(((activeBoat.hp ?? sp.maxHp ?? 200) / Math.max(1, activeBoat.maxHp || sp.maxHp || 200)) * 100));
+      const floodPct = Math.round((activeBoat.floodLevel || 0) * 100);
+      const ammoTxt = sp.armed ? ` | GUNS: ${activeBoat.gunAmmo ?? 0}` : "";
+
+      setTxt("helm-vessel-name", `⚓ ${sp.name.toUpperCase()} • HULL ${hpPct}%${floodPct > 0 ? ` • FLOOD ${floodPct}%` : ""}${ammoTxt}`);
+      setTxt("helm-telegraph", activeBoat.sinking ? "SINKING!" : tele);
       setTxt("helm-kts", String(kts));
       setTxt("helm-kmh", `${Math.round(activeBoat.speedKmh || 0)} KM/H`);
       setTxt("helm-hdg", `HDG ${String(hdg).padStart(3, "0")}°`);
@@ -732,7 +736,16 @@ Object.assign(KK.UIManager.prototype, {
       } else {
         setCls("hud-waypoint", "hidden", true);
       }
-      setTxt("hud-warnings", "");
+      const navWarns = [];
+      if (activeBoat.sinking || activeBoat.sunk) navWarns.push("🆘 VESSEL SINKING — ABANDON SHIP [SPACE]!");
+      if ((activeBoat.fireLevel || 0) > 0.05) navWarns.push(`🔥 FIRE ON DECK (${Math.round(activeBoat.fireLevel * 100)}%) — [R] DAMAGE CONTROL`);
+      if (floodPct >= 10) navWarns.push(`🌊 FLOODING ${floodPct}% — ${activeBoat.bilgePumpOn ? "BILGE PUMP ACTIVE" : "[B] BILGE PUMP"} • [R] PATCH`);
+      else if (activeBoat.bilgePumpOn) navWarns.push("💧 BILGE PUMP ACTIVE [B]");
+      if (hpPct <= 35 && !activeBoat.sinking) navWarns.push(`⚠ HULL CRITICAL (${hpPct}%) — [R] DAMAGE CONTROL`);
+      if (!activeBoat.deckLocked && maxT > 0 && (activeBoat.waterDepth || 0) > 5.0) navWarns.push("⚠ RAMP OPEN AT SEA [U] — DOWNFLOODING RISK!");
+      if (activeBoat.xrayOn) navWarns.push("🩻 NAVAL X-RAY ACTIVE [X]");
+      if (sp.armed && navWarns.length < 3) navWarns.push(`🎯 ${sp.gunName || "DECK GUNS"} [LMB]: ${activeBoat.gunAmmo ?? 0} RDS`);
+      setTxt("hud-warnings", navWarns.slice(0, 4).join(" • "));
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activeBoat.gx, activeBoat.gz);
       this.drawCompassAndRadar(game);
       this.drawShilkaRadar(game);

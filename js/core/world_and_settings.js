@@ -196,7 +196,17 @@ Object.assign(KK.Game.prototype, {
     }
     this.flareCount--;
     let sx, sy, sz, vx, vy, vz;
-    if (this.ridingWithPeerId) {
+    if (this.boats && this.boats.activeBoat && !this.onFoot) {
+      const ab = this.boats.activeBoat;
+      const hl = (ab.spec && ab.spec.helmLocal) || { x: 0, y: 2.5, z: 0 };
+      const wp = new THREE.Vector3();
+      this.boats.boatLocalToWorld(ab, hl.x, hl.y + 1.2, hl.z, wp);
+      sx = wp.x; sy = wp.y; sz = wp.z;
+      const cd = new THREE.Vector3(); this.camera.getWorldDirection(cd);
+      vx = (ab.vx || 0) + cd.x * 22;
+      vy = 9.5;
+      vz = (ab.vz || 0) + cd.z * 22;
+    } else if (this.ridingWithPeerId) {
       const rp = this.network.remotePlayers.get(this.ridingWithPeerId);
       sx = rp ? rp.gx : this.playerFoot.x; sy = (rp ? rp.gy : this.playerFoot.y) + 1.6; sz = rp ? rp.gz : this.playerFoot.z;
       const cd = new THREE.Vector3(); this.camera.getWorldDirection(cd);
@@ -215,7 +225,7 @@ Object.assign(KK.Game.prototype, {
     this.hazards.spawnFlare(sx, sy, sz, vx, vy, vz, false);
     this.network.send({ type: "flare_throw", x: +sx.toFixed(2), y: +sy.toFixed(2), z: +sz.toFixed(2), vx: +vx.toFixed(2), vy: +vy.toFixed(2), vz: +vz.toFixed(2) });
     this.audio.playWrench();
-    this.ui.toast(`Threw Road Flare! (${this.flareCount} left — lures T-Rex & lights fog!)`);
+    this.ui.toast(`Threw Decoy Flare! (${this.flareCount} left — distracts Megalodon/Kraken/T-Rex & lights fog!)`);
   },
 
   spawnTornadoNow() {
@@ -294,6 +304,10 @@ Object.assign(KK.Game.prototype, {
           out.push({ kind: k, x: c.gx, z: c.gz, r: 210 });
         }
       }
+    }
+    const plk = KK._activePlakuchiy;
+    if (plk && plk.alive && plk.mesh && plk.mesh.visible && plk.phase >= 2) {
+      out.push({ kind: "plakuchiy", x: plk.gx, z: plk.gz, r: plk.phase === 4 ? 220 : 120 });
     }
     return out;
   },

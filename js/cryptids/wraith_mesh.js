@@ -520,11 +520,50 @@ KK.buildPlakuchiyMesh = function() {
   // Authentic 2.75m towering scale (matches prototype!)
   root.scale.setScalar(1.22);
 
+  // PERF: Collapse static sub-meshes inside each rigid bone group (~245 draw calls -> ~22!)
+  // while preserving every animated child pivot & reactive organ/eye/finger mesh!
+  if (KK.mergeStaticGroup) {
+    const dynSkip = new Set();
+    const skipTree = (obj) => { if (obj) obj.traverse((n) => dynSkip.add(n)); };
+    for (const keep of [
+      spineGroup, chestGroup, headGroup, lowerJawGroup, mouthGullet,
+      upperLipGroup, leftEyeGroup, rightEyeGroup, leftPupil, rightPupil,
+      leftTendonMesh, rightTendonMesh, heartOrgan, mawGlow,
+      armL.shoulder, armL.elbow, armL.hand,
+      armR.shoulder, armR.elbow, armR.hand,
+      legL.hip, legL.knee, legR.hip, legR.knee
+    ]) {
+      if (keep) dynSkip.add(keep);
+    }
+    for (let i = 0; i < countdownFingers.length; i++) {
+      const f = countdownFingers[i];
+      if (f && f.mcpPivot) skipTree(f.mcpPivot);
+    }
+    const rigidGroups = [
+      pelvisGroup, spineGroup, chestGroup, headGroup, lowerJawGroup,
+      armL.shoulder, armL.elbow, armR.shoulder, armR.elbow,
+      legL.hip, legL.knee, legR.hip, legR.knee
+    ];
+    for (let gi = 0; gi < rigidGroups.length; gi++) {
+      const rg = rigidGroups[gi];
+      if (!rg) continue;
+      // Only merge direct static meshes of this rigid bone (never recurse into child pivots!)
+      const localSkip = new Set(dynSkip);
+      for (let ci = 0; ci < rg.children.length; ci++) {
+        const ch = rg.children[ci];
+        if (localSkip.has(ch)) ch.traverse((n) => localSkip.add(n));
+      }
+      localSkip.delete(rg);
+      KK.mergeStaticGroup(rg, localSkip, { castShadow: false, receiveShadow: false });
+    }
+  }
+
   return {
     root, pelvis: pelvisGroup, spinePivot: spineGroup, chestGroup,
     headPivot: headGroup, jawPivot: lowerJawGroup, mouthGullet,
     upperLipGroup, leftEyeGroup, rightEyeGroup, leftPupil, rightPupil,
     leftTendonMesh, rightTendonMesh, heartOrgan, mawGlow, matMawGlow,
-    armL, armR, legL, legR, countdownFingers, matGleamingBone, matFaceSkin
+    armL, armR, legL, legR, countdownFingers, matGleamingBone, matFaceSkin,
+    matBone, matFlesh: matCharredFlesh
   };
 };

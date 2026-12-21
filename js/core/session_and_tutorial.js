@@ -1264,6 +1264,21 @@ Object.assign(KK.Game.prototype, {
           if (perp2 < rad * rad) { bestT = proj; hitEntity = { kind: "cryptid", obj: c }; }
         }
       }
+      // 1b. Check Anomaly-09 "Plakuchiy" (Site-140 Wraith) — multi-zone tight humanoid capsule (torso + head/maw + raised palm)!
+      const plk = KK._activePlakuchiy;
+      if (plk && plk.alive && plk.mesh && plk.mesh.visible) {
+        const px = plk.gx, py = plk.gy + 1.65, pz = plk.gz;
+        const vx = px - ox, vy = py - oy, vz = pz - oz;
+        const proj = vx * rx + vy * ry + vz * rz;
+        if (proj >= 0.8 && proj < bestT) {
+          const hitX = ox + rx * proj, hitY = oy + ry * proj, hitZ = oz + rz * proj;
+          const horizD = Math.hypot(hitX - px, hitZ - pz);
+          if (horizD < 1.35 && hitY >= plk.gy - 0.15 && hitY <= plk.gy + 3.45) {
+            bestT = proj;
+            hitEntity = { kind: "plakuchiy", obj: plk };
+          }
+        }
+      }
 
       // 2. Check Remote Players (EXACT standing cylinder when on foot, OBB when in vehicle!)
       if (this.network && this.network.remotePlayers) {
@@ -1382,7 +1397,12 @@ Object.assign(KK.Game.prototype, {
         this._applyTreeBallistics(hx, hy, hz, Math.max(7.62, calMm), Math.max(1.2, calMm * 0.14), rx * 120, rz * 120);
       }
 
-      if (hitEntity && hitEntity.kind === "cryptid") {
+      if (hitEntity && hitEntity.kind === "plakuchiy") {
+        const resP = hitEntity.obj.damage(dmgVal, { x: hx, y: hy, z: hz }, this);
+        if (this.audio && this.audio.playImpact) this.audio.playImpact(0.45);
+        bestHitKind = (resP && (resP.zone === "OPEN MAW CRIT" || resP.zone === "RAISED PALM STAGGER")) ? "crit" : "pen";
+        bestHitTag = (resP && resP.zone && resP.zone !== "BODY") ? `${resP.zone}! -${Math.round(resP.dealt || dmgVal)}` : `HIT -${Math.round((resP && resP.dealt) || dmgVal)}`;
+      } else if (hitEntity && hitEntity.kind === "cryptid") {
         if (this.cryptids && this.cryptids.applyBulletHit) {
           this.cryptids.applyBulletHit(hx, hy, hz, this.audio, dmgVal >= 65, Math.max(calMm, dmgVal * 0.28));
         }

@@ -1003,6 +1003,29 @@ Object.assign(KK.PlaneManager.prototype, {
             c.scale.set(1, abSc, 1);
           }
         }
+        // Fixed-wing twin cannon recoil & 3D muzzle flash decay (F-205E 35mm Twin Rail-Autocannons!)
+        if (ud.cannonRecoilMeshes && ud.cannonRecoilMeshes.length > 0) {
+          for (let ri = 0; ri < ud.cannonRecoilMeshes.length; ri++) {
+            const rm = ud.cannonRecoilMeshes[ri];
+            if (rm.userData._recoil > 0.001) {
+              rm.userData._recoil = Math.max(0, rm.userData._recoil - stepDt * 3.8);
+              rm.position.z = rm.userData._baseZ - rm.userData._recoil;
+            }
+          }
+        }
+        if (ud.cannonMuzzleFlashes && ud.cannonMuzzleFlashes.length > 0) {
+          for (let fi = 0; fi < ud.cannonMuzzleFlashes.length; fi++) {
+            const fm = ud.cannonMuzzleFlashes[fi];
+            if (fm.userData._flashT > 0) {
+              fm.userData._flashT = Math.max(0, fm.userData._flashT - stepDt);
+              fm.visible = fm.userData._flashT > 0;
+              const s = 0.7 + Math.random() * 0.55;
+              fm.scale.set(s, 0.8 + Math.random() * 0.6, s);
+            } else if (fm.visible) {
+              fm.visible = false;
+            }
+          }
+        }
         if (ud.ailerons) {
           for (let k = 0; k < ud.ailerons.length; k++) {
             const a = ud.ailerons[k];

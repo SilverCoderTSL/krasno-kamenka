@@ -1115,7 +1115,7 @@ KK.LanNetwork = class LanNetwork {
     if (!msg || !msg.type || !this.mqtt || !this.mqtt.connected) return;
     const t = msg.type;
     const isVolatile = (
-      t === "player_state" || t === "cryptid_sync" || t === "ocean_cryptid_sync" ||
+      t === "player_state" || t === "cryptid_sync" || t === "ocean_cryptid_sync" || t === "plakuchiy_sync" ||
       t === "mecha_sync" || t === "fortress_sync" || t === "hazard_sync" || t === "police_sync" || t === "skinwalker_sync" || t === "npc_traffic_sync" || t === "zolotoy_transit_sync"
     );
     if (this.mode === "wss_host" && this.hostPeers.size === 0 && isVolatile) return;
@@ -1210,6 +1210,15 @@ KK.LanNetwork = class LanNetwork {
         break;
       case "ocean_cryptid_hit":
         if (this.cb.onOceanCryptidHit) this.cb.onOceanCryptidHit(msg);
+        break;
+      case "plakuchiy_sync":
+        if (this.cb.onPlakuchiySync) this.cb.onPlakuchiySync(msg);
+        break;
+      case "plakuchiy_hit":
+        if (msg.peerId !== this.peerId && this.cb.onPlakuchiyHit) this.cb.onPlakuchiyHit(msg);
+        break;
+      case "pepel_bastion_gate":
+        if (msg.peerId !== this.peerId && this.cb.onBastionGateToggle) this.cb.onBastionGateToggle(msg);
         break;
       case "mecha_sync":
         if (this.cb.onMechaSync) this.cb.onMechaSync(msg);
@@ -1667,5 +1676,24 @@ KK.LanNetwork = class LanNetwork {
     }
 
     this.send(pkt);
+  }
+
+  sendPlakuchiySync(data) {
+    if (!this.connected || !this.isHost || !data) return;
+    this.send({ type: "plakuchiy_sync", data });
+  }
+
+  sendPlakuchiyHit(dmg, hitPos) {
+    if (!this.connected || !dmg) return;
+    this.send({
+      type: "plakuchiy_hit",
+      dmg: Math.round(dmg),
+      hitPos: hitPos ? { x: +(hitPos.x || 0).toFixed(1), y: +(hitPos.y || 0).toFixed(1), z: +(hitPos.z || 0).toFixed(1) } : null
+    });
+  }
+
+  sendBastionGateToggle(bastionId, gateOpen) {
+    if (!this.connected || !bastionId) return;
+    this.send({ type: "pepel_bastion_gate", bastionId, gateOpen: !!gateOpen });
   }
 };

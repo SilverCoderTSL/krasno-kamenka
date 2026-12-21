@@ -867,7 +867,103 @@ Object.assign(KK.World.prototype, {
       }
     }
 
-    // 7. Racetracks are intentionally road-free zones (no access spurs near perimeters -> zero NPC traffic collisions!)
+    // 7. OSTROV PEPEL-140 (ISLAND #5) FULL TERRAIN-CONFORMING ROAD NETWORK
+    // Connects Quarantine Pier, all 3 Walled Bastions, all 3 Dead Cities, Dead Farms, CZD Airfield, Duga-140 & Unit-4 Reactor!
+    if (KK.PEPEL_CITY && KK.PEPEL_REACTOR) {
+      const pc = KK.PEPEL_CITY;
+      const pr = KK.PEPEL_REACTOR;
+      const tZas = KK.TOWNS[14]; // Zastava-14 Quarantine Bastion (64200, -68000)
+      const tCzd = KK.TOWNS[38]; // CZD Airfield Refugee Bastion (72250, -68000)
+      const tSev = KK.TOWNS[39]; // Severnyy Salvage Outpost (68000, -72000)
+      const pPier = KK.PORTS && KK.PORTS.find(p => p.id === "port_site140");
+
+      // 7a. North-South Reactor Highway: Chernograd-0 -> North Tunnel -> Severnyy Salvage Outpost -> Unit-4 Reactor
+      // Marked isCityGrid on the straight tunnel pass so _bendRoadsAroundStructures never warps the tunnel bore!
+      const nRoadId = nextRoadId++;
+      const nPts = [
+        [pc.cx, pc.cz],
+        [pc.cx, -69200],
+        [pc.cx, -70050],
+        [pc.cx, -71050],
+        [tSev ? tSev.x : 68000, tSev ? tSev.z : -72000],
+        [pr.cx, -73200],
+        [pr.cx, -74400],
+        [pr.cx, pr.cz + 260]
+      ];
+      for (let i = 0; i < nPts.length - 1; i++) {
+        const a = nPts[i], b = nPts[i + 1];
+        this.roadSegments.push({
+          x0: a[0], z0: a[1], x1: b[0], z1: b[1],
+          minX: Math.min(a[0], b[0]) - 40, maxX: Math.max(a[0], b[0]) + 40,
+          minZ: Math.min(a[1], b[1]) - 40, maxZ: Math.max(a[1], b[1]) + 40,
+          isMountain: false, isDirtSpur: false, isModernHwy: false, isTropikaHell: false,
+          isCityGrid: true, roadId: nRoadId, priority: 2, width: 8.6
+        });
+      }
+
+      // 7b. Quarantine Pier Coastal Highway: Pepel-140 Pier -> Severo-Zavod Ruins -> Zastava-14 Bastion
+      if (pPier && tZas) {
+        addSmoothRoad([
+          [pPier.x, pPier.z],
+          [(pPier.x + 60200) * 0.5, (pPier.z - 64400) * 0.5],
+          [60200, -64400],
+          [62200, -66400], // Severo-Zavod Industrial Ruins
+          [63350, -67350],
+          [tZas.x, tZas.z]
+        ], { width: 7.4, priority: 2, subs: 6 });
+      }
+
+      // 7c. Southern Dead-Farms & Krasny-Mir Loop: Zastava-14 -> Zarya-0 -> Kolos-0 -> Krasny-Mir -> CZD Airfield Bastion
+      if (tZas && tCzd) {
+        addSmoothRoad([
+          [tZas.x, tZas.z],
+          [64450, -65800],
+          [66200, -64400], // Dead Farm Zarya-0
+          [68200, -64200],
+          [70200, -64600], // Scorched Silos Kolos-0
+          [72400, -63200], // Krasny-Mir Dead City
+          [72550, -65500],
+          [tCzd.x, tCzd.z]
+        ], { width: 6.8, priority: 2, subs: 6 });
+      }
+
+      // 7d. Northern Perimeter Evacuation Ring: Zastava-14 -> NW Pass -> Severnyy Outpost -> NE Pass -> CZD Bastion
+      if (tZas && tSev && tCzd) {
+        addSmoothRoad([
+          [tZas.x, tZas.z],
+          [63900, -69800],
+          [64800, -71500],
+          [66400, -72050],
+          [tSev.x, tSev.z],
+          [69800, -71900],
+          [71600, -71100],
+          [72200, -69600],
+          [tCzd.x, tCzd.z]
+        ], { width: 6.6, priority: 2, subs: 5 });
+      }
+
+      // 7e. Military Dirt Spur: Severnyy Salvage Outpost -> Duga-140 OTH Radar (61200, -73200) -> Unit-4 West Approach
+      if (tSev) {
+        addSmoothRoad([
+          [tSev.x, tSev.z],
+          [65400, -72650],
+          [62600, -73150],
+          [61320, -73200], // Duga-140 OTH Radar (61200, -73200)
+          [63600, -74500],
+          [pr.cx - 320, pr.cz + 260],
+          [pr.cx, pr.cz + 260]
+        ], { width: 5.4, isDirtSpur: true, priority: 1, subs: 5 });
+      }
+
+      // 7f. South Chernograd Spine Spur -> Dead Farms Crossroads
+      addSmoothRoad([
+        [pc.cx, pc.cz + 1120],
+        [pc.cx, -65400],
+        [68200, -64200]
+      ], { width: 7.0, priority: 1, subs: 4 });
+    }
+
+    // 8. Racetracks are intentionally road-free zones (no access spurs near perimeters -> zero NPC traffic collisions!)
 
     this._bendRoadsAroundStructures();
     this._snapRoadEndpoints();
@@ -1121,7 +1217,7 @@ Object.assign(KK.World.prototype, {
       }
     }
     addObs(-60800, 68200, 64); // EINHEIT Drydock
-    addObs(68065, -68048, 52); // Site-140 Reactor
+    if (KK.PEPEL_REACTOR) addObs(KK.PEPEL_REACTOR.cx, KK.PEPEL_REACTOR.cz, 125); // Unit-4 Reactor Complex
     addObs(65200, 85800, 86);  // PT Pindad Factory
     addObs(71600, 58200, 52);  // Gunung Api Geothermal
     addObs(63400, 58100, 62);  // Palma Bay Rubber Works

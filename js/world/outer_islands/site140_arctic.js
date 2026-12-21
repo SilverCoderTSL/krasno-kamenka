@@ -9,16 +9,18 @@ Object.assign(KK.World.prototype, {
     const isl5 = KK.ISLANDS && KK.ISLANDS[5];
     if (!isl5) return;
 
-    // Snap cleanly with fine 16m steps right to Site-140's outer SW waterline so the jetty NEVER buries under cliffs!
+    // Snap cleanly with fine 24m steps right to Ostrov Pepel-140's outer SW waterline (island radius ~14.5-16.5km)!
     const ang = cfg.dirAng || 3.55;
     const ux = Math.cos(ang), uz = Math.sin(ang);
-    let sx = cfg.x, sz = cfg.z;
-    for (let r = 2200; r < 5400; r += 16) {
+    let sx = isl5.cx + ux * 12000, sz = isl5.cz + uz * 12000;
+    let foundCoast = false;
+    for (let r = 9500; r < 19000; r += 24) {
       const tx = isl5.cx + ux * r, tz = isl5.cz + uz * r;
       const h = this._computeNaturalGroundHeight(tx, tz);
       if (h > seaL + 0.4) { sx = tx; sz = tz; }
-      else break;
+      else { foundCoast = true; break; }
     }
+    if (!foundCoast) { sx = isl5.cx + ux * 14500; sz = isl5.cz + uz * 14500; }
     // Step slightly seaward onto the exact waterline + flatten the coastal approach apron to seaL + 2.0!
     sx += ux * 10; sz += uz * 10;
     cfg.x = sx; cfg.z = sz;
@@ -212,6 +214,7 @@ Object.assign(KK.World.prototype, {
       if (py < (KK.SEA_LEVEL || -32) + 1) continue;
       const pyl = new THREE.Mesh(new THREE.BoxGeometry(1.6, 8.5, 1.6), matPylon);
       pyl.position.set(px, py + 4.25, pz); this.rootGroup.add(pyl);
+      this.buildingColliders.push({ minX: px - 1.0, maxX: px + 1.0, minZ: pz - 1.0, maxZ: pz + 1.0, yMin: py - 1, yMax: py + 9.0, label: "Radiation Warning Pylon" });
     }
   }
 });

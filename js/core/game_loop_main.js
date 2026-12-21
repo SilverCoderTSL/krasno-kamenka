@@ -893,8 +893,21 @@ Object.assign(KK.Game.prototype, {
       if (this.boats.activeBoat) {
         this.boatCruiseOn = !!this.boats.activeBoat.cruiseOn;
         if (this.boats.activeBoat.cruiseKmh) this.boatCruiseKmh = this.boats.activeBoat.cruiseKmh;
+        if (this.boats.setBoatXray) {
+          this.boats.setBoatXray(this.boats.activeBoat, !modalOpen && !!this.keys.KeyX);
+        }
+        if (this.mouseFireHeld && !modalOpen && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed && this.boats.fireBoatWeapon) {
+          if (!this._boatAimVec) this._boatAimVec = new THREE.Vector3();
+          this.camera.getWorldDirection(this._boatAimVec);
+          this.boats.fireBoatWeapon(this.boats.activeBoat, this._boatAimVec, this);
+        }
       } else {
         this.boatCruiseOn = false;
+        if (this.boats.setBoatXray && this.boats.spawnedBoats) {
+          for (let bi = 0; bi < this.boats.spawnedBoats.length; bi++) {
+            if (this.boats.spawnedBoats[bi].xrayOn) this.boats.setBoatXray(this.boats.spawnedBoats[bi], false);
+          }
+        }
       }
       this.boats.update(dt, boatIn, this.vehicle, this.particles, this.audio, this.ui, this.network.remotePlayers, this.network.peerId, {
         hurricaneEffect: hEff,
@@ -923,23 +936,7 @@ Object.assign(KK.Game.prototype, {
     }
     if (this.world.updateTram) this.world.updateTram(dt, this.vehicle, this.audio);
 
-    // v15.0.1 SITE-140 BLACK ROCK RADIOACTIVE EXCLUSION ZONE (Geiger Crackle + Slow Radiation Wear!)
-    const dSite140 = Math.hypot(this.vehicle.pos.x - 68065, this.vehicle.pos.z + 68048);
-    if (dSite140 < 1800) {
-      const radInt = Math.max(0, 1.0 - dSite140 / 1800);
-      this._geigerCd = (this._geigerCd || 0) - dt;
-      if (this._geigerCd <= 0) {
-        if (this.audio && this.audio.playGeigerClick) this.audio.playGeigerClick(0.35 + radInt * 0.65);
-        this._geigerCd = Math.max(0.055, 0.55 - radInt * 0.48) * (0.6 + Math.random() * 0.8);
-      }
-      if (dSite140 < 450 && !this.onFoot) {
-        const vsR = this.vehicle.vState;
-        const shielded = !!this.vehicle.spec.isSchreckensfurst || !!(vsR.upgrades && vsR.upgrades.t72EmpShield);
-        if (!shielded && vsR.parts && vsR.parts.sparkPlugs) {
-          vsR.parts.sparkPlugs.hp = Math.max(12, vsR.parts.sparkPlugs.hp - dt * 0.65 * radInt);
-        }
-      }
-    }
+    // Note: Ostrov Pepel-140 / Unit-4 radiation is handled by the unified Radiation System in world.updatePepelBastions()
     // Kholodnyy Arctic Peak bitter cold soak when engine is OFF!
     if (this.vehicle.pos.x < -55000 && this.vehicle.pos.z < -58000 && !this.vehicle.engineRunning) {
       this.vehicle.coolantTemp = Math.max(5, this.vehicle.coolantTemp - dt * 2.2);

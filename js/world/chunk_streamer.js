@@ -1404,6 +1404,26 @@ Object.assign(KK.World.prototype, {
           if (along < tun.len * 0.5 + 45 && across < tun.halfW + 18) { blocked = true; break; }
         }
       }
+      // Exclude all Ostrov Pepel-140 dead cities, Unit-4 reactor, CZD airfield, dead farms, Duga-140 & bastions from tree spawning!
+      if (!blocked && gx > 58000 && gz < -58000) {
+        if (KK.PEPEL_CITY && Math.hypot(gx - KK.PEPEL_CITY.cx, gz - KK.PEPEL_CITY.cz) < (KK.PEPEL_CITY.halfSpan || 1350) + 60) blocked = true;
+        if (!blocked && KK.PEPEL_DEAD_CITIES) {
+          for (let di = 0; di < KK.PEPEL_DEAD_CITIES.length; di++) {
+            const dc = KK.PEPEL_DEAD_CITIES[di];
+            if (Math.hypot(gx - dc.cx, gz - dc.cz) < (dc.radius || 800) + 45) { blocked = true; break; }
+          }
+        }
+        if (!blocked && KK.PEPEL_REACTOR && Math.abs(gx - KK.PEPEL_REACTOR.cx) < (KK.PEPEL_REACTOR.halfX || 280) + 70 && Math.abs(gz - KK.PEPEL_REACTOR.cz) < (KK.PEPEL_REACTOR.halfZ || 210) + 70) blocked = true;
+        if (!blocked && KK.PEPEL_AIRPORT && Math.abs(gx - KK.PEPEL_AIRPORT.cx) < (KK.PEPEL_AIRPORT.halfX || 720) + 50 && Math.abs(gz - KK.PEPEL_AIRPORT.cz) < (KK.PEPEL_AIRPORT.halfZ || 920) + 50) blocked = true;
+        if (!blocked && KK.PEPEL_FARMS) {
+          for (let fi = 0; fi < KK.PEPEL_FARMS.length; fi++) {
+            const fm = KK.PEPEL_FARMS[fi];
+            if (Math.hypot(gx - fm.cx, gz - fm.cz) < 165) { blocked = true; break; }
+          }
+        }
+        if (!blocked && Math.hypot(gx - 61200, gz - (-73200)) < 140) blocked = true; // Duga-140 OTH Radar
+        if (!blocked && Math.hypot(gx - 69650, gz - (-67200)) < 110) blocked = true; // Anomaly Crater
+      }
       if (!blocked && KK.FAT_APE_FARM && Math.hypot(gx - KK.FAT_APE_FARM.x, gz - KK.FAT_APE_FARM.z) < KK.FAT_APE_FARM.radius + 10) blocked = true;
       if (!blocked && KK.TROPIKA_PADDYFIELDS && gx > 58000 && gz > 52000) {
         for (let pi = 0; pi < KK.TROPIKA_PADDYFIELDS.length; pi++) {

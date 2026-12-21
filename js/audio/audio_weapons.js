@@ -1454,5 +1454,53 @@ Object.assign(KK.AudioEngine.prototype, {
       o.connect(g); g.connect(this.master);
       o.start(t + 0.05); o.stop(t + 2.25);
     }
+  },
+
+  playPlaneCannon(cal = 25, isCockpit = false, pan = 0, vol = 1.0, isRail = false) {
+    if (!this.started || !this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const bus = this.weaponDryBus || this.compressor || this.master;
+    const gainScale = (isCockpit ? 0.58 : 0.88) * Math.max(0.2, Math.min(1.2, vol));
+
+    // 1. Heavy autocannon muzzle thump (deeper for 30-35mm)
+    const body = this.ctx.createOscillator();
+    body.type = isRail ? "sawtooth" : "triangle";
+    const f0 = isRail ? 240 : (cal >= 30 ? 155 : 195);
+    body.frequency.setValueAtTime(f0, t);
+    body.frequency.exponentialRampToValueAtTime(isRail ? 44 : 38, t + (cal >= 30 ? 0.11 : 0.08));
+    const bg = this.ctx.createGain();
+    bg.gain.setValueAtTime(0.42 * gainScale, t);
+    bg.gain.exponentialRampToValueAtTime(0.001, t + (cal >= 30 ? 0.12 : 0.09));
+    body.connect(bg); bg.connect(bus);
+    body.start(t); body.stop(t + 0.13);
+
+    // 2. Supersonic crack / electromagnetic rail discharge snap
+    if (this.noiseBuf) {
+      const n = this.ctx.createBufferSource();
+      n.buffer = this.noiseBuf;
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime(isRail ? 3400 : (cal >= 30 ? 1650 : 2200), t);
+      bp.frequency.exponentialRampToValueAtTime(isRail ? 780 : 420, t + 0.075);
+      bp.Q.value = isRail ? 2.4 : 1.1;
+      const ng = this.ctx.createGain();
+      ng.gain.setValueAtTime(0.36 * gainScale, t);
+      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
+      n.connect(bp); bp.connect(ng); ng.connect(bus);
+      n.start(t); n.stop(t + 0.09);
+    }
+
+    // 3. Electromagnetic rail harmonic whine-chirp for F-205E 35mm Twin Rail-Autocannon
+    if (isRail) {
+      const em = this.ctx.createOscillator();
+      em.type = "sine";
+      em.frequency.setValueAtTime(1950, t);
+      em.frequency.exponentialRampToValueAtTime(420, t + 0.065);
+      const eg = this.ctx.createGain();
+      eg.gain.setValueAtTime(0.18 * gainScale, t);
+      eg.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
+      em.connect(eg); eg.connect(bus);
+      em.start(t); em.stop(t + 0.075);
+    }
   }
 });

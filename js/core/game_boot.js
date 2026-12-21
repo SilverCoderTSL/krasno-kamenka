@@ -22,6 +22,7 @@ KK.Game = class Game {
     this.activeConvoyId = null;
     this.waypoint = { x: KK.TOWNS[1].x, z: KK.TOWNS[1].z, label: KK.TOWNS[1].name + " (Bridge Test!)" };
     this.armorViewerActive = false;
+    window._kkGame = this;
     this._armorRaycaster = new THREE.Raycaster();
     this._armorMouseNdc = new THREE.Vector2();
     this._armorMousePx = { x: 0, y: 0 };
@@ -543,6 +544,28 @@ KK.Game = class Game {
       },
       onOceanCryptidHit: (msg) => {
         if (this.network.isHost && this.oceanCryptids) this.oceanCryptids.applyRemoteHit(msg, this.audio, this.ui);
+      },
+      onPlakuchiySync: (msg) => {
+        if (!this.network.isHost && msg.data && this.plakuchiy) {
+          this.plakuchiy.applyNetworkState(msg.data, 0.15);
+        }
+      },
+      onPlakuchiyHit: (msg) => {
+        if (this.network.isHost && this.plakuchiy && msg.dmg > 0) {
+          this.plakuchiy.damage(Number(msg.dmg) || 25, msg.hitPos || null, this, false, true);
+        }
+      },
+      onBastionGateToggle: (msg) => {
+        if (this.world && this.world.pepelBastions && msg.bastionId) {
+          for (let i = 0; i < this.world.pepelBastions.length; i++) {
+            const b = this.world.pepelBastions[i];
+            if (b.id === msg.bastionId) {
+              b.gateOpen = !!msg.gateOpen;
+              if (this.audio && this.audio.playImpact) this.audio.playImpact(0.5);
+              break;
+            }
+          }
+        }
       },
       onMechaSync: (msg) => {
         if (!this.network.isHost && msg.data && this.savannaMechas) {

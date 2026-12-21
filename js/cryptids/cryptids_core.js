@@ -94,7 +94,7 @@ KK.CryptidManager = class CryptidManager {
     // Exponential caliber power: 14.5mm (~0.10x), 23mm (~0.24x), 40mm (~0.80x)
     const calPow = Math.pow(Math.max(12, caliberMm) / 40.0, 2.1);
     const plk = KK._activePlakuchiy;
-    if (plk && plk.alive && plk.mesh && plk.mesh.visible && Math.hypot(plk.gx - gx, plk.gz - gz) < 4.5 && gy >= plk.gy - 0.5 && gy <= plk.gy + 4.4) {
+    if (plk && plk.alive && plk.mesh && plk.mesh.visible && Math.hypot(plk.gx - gx, plk.gz - gz) < 1.65 && gy >= plk.gy - 0.2 && gy <= plk.gy + 3.6) {
       const dmg = Math.max(18, caliberMm * 2.4);
       const res = plk.damage(dmg, { x: gx, y: gy, z: gz }, window._kkGame || null);
       if (audio && audio.playImpact) audio.playImpact(0.45);
@@ -221,8 +221,9 @@ KK.CryptidManager = class CryptidManager {
     const plk = KK._activePlakuchiy;
     if (plk && plk.alive && plk.mesh && plk.mesh.visible) {
       const dPlk = Math.hypot(plk.gx - gx, plk.gz - gz);
-      const hitR = Math.max(5.5, blastRad * 0.55);
-      if (dPlk < hitR && Math.abs(plk.gy + 1.8 - gy) < Math.max(6.0, blastRad * 0.5)) {
+      const hitR = isAp ? 1.85 : Math.max(2.6, blastRad * 0.52);
+      const hitY = isAp ? 2.4 : Math.max(4.5, blastRad * 0.45);
+      if (dPlk < hitR && Math.abs(plk.gy + 1.65 - gy) < hitY) {
         const dmg = Math.max(240, cal * 3.8) * Math.max(0.35, 1.0 - dPlk / (hitR + 2));
         const res = plk.damage(dmg, { x: gx, y: gy, z: gz }, window._kkGame || null);
         if (audio && audio.playImpact) audio.playImpact(0.9);

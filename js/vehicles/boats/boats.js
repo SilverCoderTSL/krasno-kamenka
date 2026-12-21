@@ -216,6 +216,11 @@ KK.BoatManager = class BoatManager {
     const c = Math.cos(yaw), s = Math.sin(yaw);
     // Exact front lip of each port's concrete/wood pier deck!
     const pierLipZ = (pt.islandId === 2) ? 51.5 : ((pt.islandId === 4) ? 28.5 : ((pt.islandId === 1) ? 33.5 : ((pt.islandId === 5) ? 29.5 : 35.5)));
+    if (boatSpec && boatSpec.id === "liberty") {
+      // 112m Liberty Ship moors stern-in to the pier lip so vehicles drive straight up the stern gangway!
+      const centerZ = pierLipZ + 58.5;
+      return { x: pt.x + centerZ * s, z: pt.z + centerZ * c, yaw: yaw };
+    }
     if (boatSpec && (boatSpec.id === "zubr" || boatSpec.id === "serna")) {
       // Bow loading ramp points STRAIGHT BACK toward the pier lip (180° flipped!)
       const rampReach = (boatSpec.id === "zubr") ? 26.2 : 16.4;
@@ -246,17 +251,30 @@ KK.BoatManager = class BoatManager {
     for (const rb of this.remoteBoats.values()) checkList.push(rb);
     for (let i = 0; i < checkList.length; i++) {
       const b = checkList[i];
+      if (b.sunk) continue;
       const sp = b.spec;
       if (!sp || !sp.maxPayloadKg) continue;
       const dx = gx - b.gx, dz = gz - b.gz;
-      const maxR = sp.len * 0.72 + 12;
+      const maxR = sp.len * 0.72 + 16;
       if (Math.abs(dx) > maxR || Math.abs(dz) > maxR) continue;
       const c = Math.cos(-(b.yaw || 0)), s = Math.sin(-(b.yaw || 0));
       const lx = dx * c + dz * s;
       const lz = -dx * s + dz * c;
       const deckH = b.gy + sp.deckY;
 
-      if (b.id === "zubr") {
+      if (b.id === "liberty") {
+        // Main flush cargo deck (Holds 2 & 4 vehicle bays + side catwalks)
+        if (Math.abs(lx) <= 7.2 && lz >= -44.0 && lz <= 40.0) {
+          return { height: deckH, boat: b, onRamp: false, lx, lz };
+        }
+        // Stern loading ramp meeting pier lip smoothly
+        if (!b.deckLocked && b.rampAnim > 0.35 && Math.abs(lx) <= 5.5 && lz < -43.5 && lz >= -60.5) {
+          const u = Math.max(0, Math.min(1, (-43.5 - lz) / 16.5));
+          const su = u * u * (3 - 2 * u);
+          const tipY = (groundH !== null) ? Math.min(deckH - 0.08, Math.max(seaL + 0.12, groundH)) : Math.max(seaL + 2.55, b.gy + 1.85);
+          return { height: deckH * (1 - su) + tipY * su, boat: b, onRamp: true, lx, lz };
+        }
+      } else if (b.id === "zubr") {
         // Main 13.4m × 36m steel well-deck
         if (Math.abs(lx) <= 6.7 && lz >= -16.5 && lz <= 20.5) {
           return { height: deckH, boat: b, onRamp: false, lx, lz };
@@ -320,7 +338,11 @@ KK.BoatManager = class BoatManager {
     const rampClosed = !!(b.deckLocked || b.rampAnim < 0.50);
 
     let minX, maxX, minZ, maxZ, rampIsFront = true;
-    if (b.id === "zubr") {
+    if (b.id === "liberty") {
+      minX = -7.0 + halfCarW; maxX = 7.0 - halfCarW;
+      minZ = rampClosed ? (-43.2 + halfCarL) : -62.0; maxZ = 39.5 - halfCarL;
+      rampIsFront = false;
+    } else if (b.id === "zubr") {
       minX = -6.5 + halfCarW; maxX = 6.5 - halfCarW;
       minZ = -16.0 + halfCarL; maxZ = rampClosed ? (19.6 - halfCarL) : 32.0;
       rampIsFront = true;
@@ -376,7 +398,9 @@ KK.BoatManager = class BoatManager {
       this.scene.add(built.grp);
       existing = {
         id: remoteBoat.id, spec: KK.BOATS[remoteBoat.id],
-        mesh: built.grp, fans: built.fans, radars: built.radars, helmWheel: built.helmWheel, helmLever: built.helmLever, skirtMesh: built.skirtMesh,
+        mesh: built.grp, exteriorGroup: built.exteriorGroup, internalGroup: built.internalGroup,
+        xrayData: built.xrayData, deckGuns: built.deckGuns || [],
+        fans: built.fans, radars: built.radars, helmWheel: built.helmWheel, helmLever: built.helmLever, skirtMesh: built.skirtMesh,
         rampPivot: built.rampPivot, rampRestRotX: built.rampRestRotX, rampOpenRotX: built.rampOpenRotX,
         navLightsGroup: built.navLightsGroup, spotCone: built.spotCone, spotMountLocal: built.spotMountLocal,
         bayChains: built.bayChains,
@@ -386,6 +410,7 @@ KK.BoatManager = class BoatManager {
         navLightsOn: true, spotLightOn: false, waterDepth: 12, isBeached: false,
         rampAnim: remoteBoat.deckLocked ? 0.0 : 1.0, cushionAnim: 1.0, deckVehicles: []
       };
+      this._initBoatVitalState(existing);
       this.spawnedBoats.push(existing);
     } else {
       existing.gx = remoteBoat.gx; existing.gy = remoteBoat.gy; existing.gz = remoteBoat.gz;
@@ -864,7 +889,7 @@ KK.BoatManager = class BoatManager {
       addNavLight( 0.0, 4.2, 2.6, matNavWht, 0.24);
       attachSearchlightHousing(0, 3.65, 4.7);
 
-    } else {
+    } else if (boatId !== "liberty") {
       // ======================================================================
       // STRELA-X1 OFFSHORE SPEEDBOAT — RAZOR-SHARP 9.4m × 2.5m RACING HYDROPLANE!
       // ======================================================================
@@ -908,10 +933,400 @@ KK.BoatManager = class BoatManager {
       addNavLight( 1.24, 0.88, 2.2, matNavGrn, 0.16);
       addNavLight( 0.0,  1.60, -3.75, matNavWht, 0.16);
       attachSearchlightHousing(0, 0.95, 2.4);
+    } else if (boatId === "liberty") {
+      // ======================================================================
+      // MUSEUM-GRADE WW2 EC2-S-C1 LIBERTY-CLASS CARGO SHIP ("SS KRASNAYA LIBERTY")
+      // 112m LOA × 16.8m Beam • Raked Bow • Cruiser Stern • 5 Holds • 10 Derricks
+      // 3-Tier Bridge • Raked Funnel • 4 Lifeboats • 5"/38 + 3"/50 + 4×20mm Guns!
+      // ======================================================================
+      const matLibGrey  = new THREE.MeshStandardMaterial({ map: this._getNavalTex("naval_steel"), color: 0x8b96a0, roughness: 0.72, metalness: 0.28 });
+      const matLibDark  = new THREE.MeshStandardMaterial({ color: 0x4b5560, roughness: 0.76, metalness: 0.34 });
+      const matBootBlk  = new THREE.MeshStandardMaterial({ color: 0x181c20, roughness: 0.85, metalness: 0.22 });
+      const matTarp     = new THREE.MeshStandardMaterial({ color: 0x3b443c, roughness: 0.94, metalness: 0.05 });
+      const matBuff     = new THREE.MeshStandardMaterial({ color: 0xd4a55a, roughness: 0.65, metalness: 0.15 });
+      const matGunSteel = new THREE.MeshStandardMaterial({ color: 0x3b424a, roughness: 0.45, metalness: 0.72 });
+
+      // 1. Red-oxide anti-fouling lower hull + black boot-topping waterline + welded haze-grey main hull
+      const lowerHull = new THREE.Mesh(new THREE.BoxGeometry(16.2, 3.2, 86.0), matRedOxide);
+      lowerHull.position.set(0, -1.2, -1.0); grp.add(lowerHull);
+      const bootBelt = new THREE.Mesh(new THREE.BoxGeometry(16.6, 0.95, 88.0), matBootBlk);
+      bootBelt.position.set(0, 0.75, -1.0); grp.add(bootBelt);
+      const upperHull = new THREE.Mesh(new THREE.BoxGeometry(16.8, 3.8, 90.0), matLibGrey);
+      upperHull.position.set(0, 3.05, -1.0); grp.add(upperHull);
+
+      // Raked flared WW2 Liberty bow section (z = +44..+56)
+      const bowLower = new THREE.Mesh(new THREE.CylinderGeometry(0.4, 8.2, 14.5, 4), matRedOxide);
+      bowLower.rotation.set(Math.PI * 0.5, Math.PI * 0.25, 0);
+      bowLower.scale.set(1.0, 1.0, 0.36);
+      bowLower.position.set(0, -0.6, 49.0); grp.add(bowLower);
+      const bowUpper = new THREE.Mesh(new THREE.CylinderGeometry(0.6, 8.5, 16.0, 4), matLibGrey);
+      bowUpper.rotation.set(Math.PI * 0.5, Math.PI * 0.25, 0);
+      bowUpper.scale.set(1.0, 1.0, 0.48);
+      bowUpper.position.set(0, 3.1, 49.5); grp.add(bowUpper);
+      // Raised forecastle deck + anchor windlass + twin hawsepipes
+      const focsle = new THREE.Mesh(new THREE.BoxGeometry(14.8, 1.6, 13.5), matLibGrey);
+      focsle.position.set(0, 5.55, 44.5); grp.add(focsle);
+      const windlass = new THREE.Mesh(new THREE.BoxGeometry(3.4, 1.15, 2.2), matLibDark);
+      windlass.position.set(0, 6.85, 43.2); grp.add(windlass);
+      for (const sx of [-5.8, 5.8]) {
+        const hawse = new THREE.Mesh(new THREE.TorusGeometry(0.65, 0.18, 6, 10), matBootBlk);
+        hawse.position.set(sx, 4.4, 48.2); hawse.rotation.y = sx > 0 ? 0.5 : -0.5; grp.add(hawse);
+      }
+
+      // Cruiser stern + poop deck (z = -46..-56)
+      const sternHull = new THREE.Mesh(new THREE.CylinderGeometry(7.2, 5.4, 11.5, 8), matLibGrey);
+      sternHull.rotation.x = Math.PI * 0.5;
+      sternHull.scale.set(1.12, 1.0, 0.55);
+      sternHull.position.set(0, 2.2, -49.5); grp.add(sternHull);
+      const poopDeck = new THREE.Mesh(new THREE.BoxGeometry(14.6, 1.5, 11.5), matLibGrey);
+      poopDeck.position.set(0, 5.45, -47.5); grp.add(poopDeck);
+
+      // Flush weather deck + side bulwarks
+      const mainDeck = new THREE.Mesh(new THREE.BoxGeometry(16.4, 0.36, 89.0), matDeck);
+      mainDeck.position.set(0, 4.78, -1.0); grp.add(mainDeck);
+      for (const sx of [-8.2, 8.2]) {
+        const bulwark = new THREE.Mesh(new THREE.BoxGeometry(0.35, 1.15, 88.0), matLibGrey);
+        bulwark.position.set(sx, 5.45, -1.0); grp.add(bulwark);
+      }
+
+      // 5 Raised Cargo Hatch Coamings with Tarpaulin Covers (flush-capped at Holds 2 & 4 for vehicle loading!)
+      const hatchZ = [35.0, 24.0, 12.5, -26.0, -37.0];
+      for (let hi = 0; hi < hatchZ.length; hi++) {
+        const hz = hatchZ[hi];
+        const isVehHold = (hi === 1 || hi === 3);
+        const coaming = new THREE.Mesh(new THREE.BoxGeometry(7.4, isVehHold ? 0.25 : 0.95, 7.6), matLibDark);
+        coaming.position.set(0, 4.95 + (isVehHold ? 0.05 : 0.35), hz); grp.add(coaming);
+        const tarp = new THREE.Mesh(new THREE.BoxGeometry(7.0, 0.16, 7.2), matTarp);
+        tarp.position.set(0, 5.05 + (isVehHold ? 0.12 : 0.78), hz); grp.add(tarp);
+      }
+
+      // 3 Pairs of Heavy Kingposts / Samson Posts + 10 Rigged Cargo Derrick Booms!
+      const mastZ = [30.0, 18.0, -31.5];
+      for (let mi = 0; mi < mastZ.length; mi++) {
+        const mz = mastZ[mi];
+        const mastHouse = new THREE.Mesh(new THREE.BoxGeometry(6.2, 2.2, 4.4), matLibGrey);
+        mastHouse.position.set(0, 5.95, mz); grp.add(mastHouse);
+        const mainMast = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.42, 21.5, 8), matLibDark);
+        mainMast.position.set(0, 16.5, mz); grp.add(mainMast);
+        const crossTree = new THREE.Mesh(new THREE.BoxGeometry(6.8, 0.35, 0.45), matLibDark);
+        crossTree.position.set(0, 20.8, mz); grp.add(crossTree);
+        // Paired angled cargo derrick booms fore & aft of each mast
+        for (const sx of [-2.4, 2.4]) {
+          for (const dz of [-1, 1]) {
+            const boom = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.16, 13.5, 6), matBuff);
+            boom.position.set(sx, 11.4, mz + dz * 4.4);
+            boom.rotation.x = dz * 0.62;
+            boom.rotation.z = sx > 0 ? -0.14 : 0.14;
+            grp.add(boom);
+          }
+        }
+      }
+
+      // 3-Tier Midship Bridge Superstructure (z = -12..+7)
+      const deckHouse1 = new THREE.Mesh(new THREE.BoxGeometry(13.6, 3.2, 18.5), matLibGrey);
+      deckHouse1.position.set(0, 6.45, -2.5); grp.add(deckHouse1);
+      const deckHouse2 = new THREE.Mesh(new THREE.BoxGeometry(11.4, 2.8, 13.8), matWhite);
+      deckHouse2.position.set(0, 9.45, -2.0); grp.add(deckHouse2);
+      // Bridge wings + armored wheelhouse
+      const bridgeWings = new THREE.Mesh(new THREE.BoxGeometry(16.2, 1.3, 3.6), matWhite);
+      bridgeWings.position.set(0, 11.55, 1.8); grp.add(bridgeWings);
+      const wheelhouse = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.7, 5.2), matWhite);
+      wheelhouse.position.set(0, 12.2, 1.2); grp.add(wheelhouse);
+      const bridgeWin = new THREE.Mesh(new THREE.BoxGeometry(7.2, 1.05, 0.2), matGlass);
+      bridgeWin.position.set(0, 12.55, 3.82); grp.add(bridgeWin);
+      // Visible brass ship's wheel & engine order telegraph on bridge!
+      helmWheel = new THREE.Mesh(new THREE.TorusGeometry(0.48, 0.06, 6, 12), matBuff);
+      helmWheel.position.set(0, 12.4, 2.6); grp.add(helmWheel);
+      helmLever = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.65, 0.12), matChrome);
+      helmLever.position.set(1.1, 12.3, 2.5); grp.add(helmLever);
+
+      // Iconic Raked Black-Topped Smoke Funnel + Steam Whistle Pipe
+      const funnel = new THREE.Mesh(new THREE.CylinderGeometry(1.75, 2.1, 8.6, 12), matBuff);
+      funnel.position.set(0, 14.8, -5.2); funnel.rotation.x = -0.10; grp.add(funnel);
+      const funnelTop = new THREE.Mesh(new THREE.CylinderGeometry(1.78, 1.82, 2.2, 12), matBootBlk);
+      funnelTop.position.set(0, 18.2, -5.55); funnelTop.rotation.x = -0.10; grp.add(funnelTop);
+
+      // 4 Davit-Mounted Lifeboats (2 Port, 2 Starboard on Boat Deck)
+      for (const sx of [-6.4, 6.4]) {
+        for (const lz of [-5.8, -0.5]) {
+          const lboat = new THREE.Mesh(new THREE.BoxGeometry(1.55, 0.95, 4.4), matOrange);
+          lboat.position.set(sx, 10.6, lz); grp.add(lboat);
+          const lcap = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.25, 4.1), matWhite);
+          lcap.position.set(sx, 11.12, lz); grp.add(lcap);
+        }
+      }
+
+      // Radar mast atop bridge
+      const radMast = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 6.8, 6), matLibDark);
+      radMast.position.set(0, 16.8, 1.0); grp.add(radMast);
+      const radBar = new THREE.Mesh(new THREE.BoxGeometry(3.4, 0.28, 0.32), matWhite);
+      radBar.position.set(0, 19.6, 1.0); grp.add(radBar);
+      radars.push(radBar);
+
+      // Stern Drive-On Vehicle Ramp (lowers smoothly onto port pier!)
+      rampPivot = new THREE.Group();
+      rampPivot.position.set(0, 4.78, -43.5);
+      const libRamp = new THREE.Mesh(new THREE.BoxGeometry(10.8, 0.35, 16.5), matRampTx);
+      libRamp.position.set(0, 0, -8.25);
+      rampPivot.add(libRamp);
+      grp.add(rampPivot);
+      rampRestRotX = -1.35;
+      rampOpenRotX = 0.20;
+
+      // Yellow vehicle tie-down chains for the 4 heavy bays
+      const libBays = KK.BOATS.liberty ? KK.BOATS.liberty.bays : [];
+      for (let bi = 0; bi < libBays.length; bi++) {
+        const ch = new THREE.Mesh(new THREE.TorusGeometry(2.4, 0.14, 6, 12), matChainY);
+        ch.rotation.x = Math.PI * 0.5;
+        ch.position.set(libBays[bi].x, 5.05, libBays[bi].z);
+        ch.visible = false;
+        grp.add(ch);
+        bayChains.push(ch);
+      }
+
+      // FUNCTIONAL WW2 NAVAL ARMAMENT: Bow 3"/50 + Stern 5"/38 Main Gun + 4× 20mm Oerlikon Tubs!
+      const buildDeckGun = (gx, gy, gz, calScale, isMain) => {
+        const tub = new THREE.Mesh(new THREE.CylinderGeometry(2.6 * calScale, 2.8 * calScale, 1.25, 12), matLibDark);
+        tub.position.set(gx, gy, gz); grp.add(tub);
+        const yawPiv = new THREE.Group();
+        yawPiv.position.set(gx, gy + 0.85, gz);
+        const shield = new THREE.Mesh(new THREE.BoxGeometry(2.1 * calScale, 1.55 * calScale, 2.4 * calScale), matGunSteel);
+        yawPiv.add(shield);
+        const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * calScale, 0.20 * calScale, isMain ? 6.2 : 4.2, 8), matGunSteel);
+        brl.rotation.x = Math.PI * 0.5;
+        brl.position.set(0, 0.18 * calScale, isMain ? 3.4 : 2.3);
+        yawPiv.add(brl);
+        grp.add(yawPiv);
+        return { yawPiv, localPos: { x: gx, y: gy + 1.1, z: gz }, isMain, barrelLen: isMain ? 6.5 : 4.4 };
+      };
+      grp.userData._deckGuns = [
+        buildDeckGun(0, 6.95, 48.2, 0.92, false),  // Bow 3"/50 (76mm) DP Gun
+        buildDeckGun(0, 6.85, -49.5, 1.25, true)   // Stern 5"/38 (127mm) Main Naval Gun
+      ];
+      // 4× 20mm Oerlikon AA Gun Tubs (bridge wings + quarterdeck)
+      for (const [ox, oy, oz] of [[-7.2, 12.6, 1.8], [7.2, 12.6, 1.8], [-5.2, 6.6, -44.2], [5.2, 6.6, -44.2]]) {
+        const aaTub = new THREE.Mesh(new THREE.CylinderGeometry(1.05, 1.15, 0.95, 8), matLibDark);
+        aaTub.position.set(ox, oy, oz); grp.add(aaTub);
+        const aaBrl = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.07, 1.65, 6), matGunSteel);
+        aaBrl.rotation.x = Math.PI * 0.35; aaBrl.position.set(ox, oy + 0.75, oz + 0.45); grp.add(aaBrl);
+      }
+
+      addNavLight(-8.4, 12.6, 2.4, matNavRed, 0.34);
+      addNavLight( 8.4, 12.6, 2.4, matNavGrn, 0.34);
+      addNavLight( 0.0, 20.6, 1.0, matNavWht, 0.36);
+      attachSearchlightHousing(0, 13.8, 3.8);
     }
 
+    // Separate exterior meshes into exteriorGroup so Naval X-Ray [X] cleanly turns the hull translucent cyan!
+    const exteriorGroup = new THREE.Group();
+    const moveList = grp.children.slice();
+    for (let ci = 0; ci < moveList.length; ci++) {
+      const ch = moveList[ci];
+      if (ch === navLightsGroup || ch === spotCone) continue;
+      grp.remove(ch);
+      exteriorGroup.add(ch);
+    }
+    grp.add(exteriorGroup);
+
+    // Build full animated Naval X-Ray internals (hidden when X-Ray is off -> 0 draw call overhead!)
+    const internalGroup = new THREE.Group();
+    internalGroup.visible = false;
+    const xrayData = this._buildNavalXrayInternals(boatId, internalGroup);
+    grp.add(internalGroup);
     grp.add(navLightsGroup);
-    return { grp, fans, radars, helmWheel, helmLever, skirtMesh, rampPivot, rampRestRotX, rampOpenRotX, navLightsGroup, spotCone, spotMountLocal, bayChains };
+
+    const deckGuns = grp.userData._deckGuns || (boatId === "zubr" ? [
+      { yawPiv: null, localPos: { x: -5.4, y: 5.5, z: 16.5 }, isMain: false, barrelLen: 2.2 },
+      { yawPiv: null, localPos: { x:  5.4, y: 5.5, z: 16.5 }, isMain: false, barrelLen: 2.2 }
+    ] : []);
+
+    grp.userData.exteriorGroup = exteriorGroup;
+    grp.userData.internalGroup = internalGroup;
+    grp.userData.xrayData = xrayData;
+    grp.userData.deckGuns = deckGuns;
+
+    return {
+      grp, exteriorGroup, internalGroup, xrayData, deckGuns,
+      fans, radars, helmWheel, helmLever, skirtMesh,
+      rampPivot, rampRestRotX, rampOpenRotX,
+      navLightsGroup, spotCone, spotMountLocal, bayChains
+    };
+  }
+
+  _buildNavalXrayInternals(boatId, internalGroup) {
+    const sp = KK.BOATS[boatId] || { len: 15, width: 5, compartments: 3, deckY: 1.5 };
+    const moduleXrayMats = {};
+    const regMat = (key, hex, emHex = 0x0a1c14, op = 0.92) => {
+      const m = new THREE.MeshStandardMaterial({
+        color: hex, emissive: emHex, emissiveIntensity: 0.45,
+        roughness: 0.4, metalness: 0.55, transparent: op < 0.99, opacity: op
+      });
+      if (!moduleXrayMats[key]) moduleXrayMats[key] = [];
+      moduleXrayMats[key].push(m);
+      return m;
+    };
+
+    const mEng    = regMat("engine", 0x22c55e, 0x0b4a24);
+    const mBoiler = regMat("boiler", 0xf97316, 0x9a3412);
+    const mShaft  = regMat("engine", 0x94a3b8, 0x1e293b);
+    const mRudder = regMat("rudder", 0x38bdf8, 0x0c4a6e);
+    const mFuel   = regMat("fuel",   0xf59e0b, 0x78350f, 0.84);
+    const mBilge  = regMat("bilge",  0x06b6d4, 0x0e7490);
+    const mBulk   = regMat("hull",   0x64748b, 0x1e293b, 0.52);
+    const mAmmo   = regMat("ammo",   0xef4444, 0x7f1d1d);
+
+    const xrayShafts = [];
+    const xrayPistons = [];
+    const xrayBoilerGlows = [];
+    const xrayFloodMeshes = [];
+    let xrayRudder = null;
+
+    const L = sp.len || 15;
+    const W = sp.width || 5;
+    const nComp = sp.compartments || 3;
+    const compLen = (L * 0.78) / nComp;
+    const startZ = (L * 0.39);
+    const baseY = boatId === "liberty" ? 0.2 : (boatId === "zubr" ? 0.5 : -0.4);
+    const compH = boatId === "liberty" ? 4.2 : (boatId === "zubr" ? 2.2 : 1.4);
+
+    // 1. Transverse Watertight Bulkheads & Dynamic Rising Compartment Floodwater Volumes!
+    for (let ci = 0; ci < nComp; ci++) {
+      const cz = startZ - (ci + 0.5) * compLen;
+      if (ci > 0) {
+        const bhd = new THREE.Mesh(new THREE.BoxGeometry(W * 0.84, compH, 0.22), mBulk);
+        bhd.position.set(0, baseY + compH * 0.5, startZ - ci * compLen);
+        internalGroup.add(bhd);
+      }
+      const fMat = new THREE.MeshBasicMaterial({ color: 0x0ea5e9, transparent: true, opacity: 0.48, depthWrite: false });
+      const fMesh = new THREE.Mesh(new THREE.BoxGeometry(W * 0.78, compH * 0.88, compLen * 0.90), fMat);
+      fMesh.position.set(0, baseY + 0.05, cz);
+      fMesh.scale.y = 0.01;
+      fMesh.visible = false;
+      fMesh.userData._baseY = baseY;
+      fMesh.userData._maxH = compH * 0.88;
+      internalGroup.add(fMesh);
+      xrayFloodMeshes.push(fMesh);
+    }
+
+    if (boatId === "liberty") {
+      // MUSEUM-GRADE LIBERTY SHIP MACHINERY SPACE:
+      // 3-Cylinder Vertical Triple-Expansion Steam Engine (HP / IP / LP cylinders + moving pistons & spinning crankshaft!)
+      const crank = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, 7.6, 10), mShaft);
+      crank.rotation.x = Math.PI * 0.5;
+      crank.position.set(0, 0.85, -3.0);
+      internalGroup.add(crank);
+      xrayShafts.push(crank);
+
+      const cylRadii = [0.72, 0.95, 1.22]; // Authentic HP, IP, LP expanding bore diameters!
+      for (let pi = 0; pi < 3; pi++) {
+        const pz = -0.6 - pi * 2.4;
+        const cyl = new THREE.Mesh(new THREE.CylinderGeometry(cylRadii[pi], cylRadii[pi], 2.4, 12), mEng);
+        cyl.position.set(0, 3.0, pz);
+        internalGroup.add(cyl);
+        const piston = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 2.2, 8), mShaft);
+        piston.position.set(0, 1.85, pz);
+        piston.userData._baseY = 1.85;
+        piston.userData._phase = pi * 2.094; // 120° crank throw spacing!
+        internalGroup.add(piston);
+        xrayPistons.push(piston);
+      }
+
+      // Twin Babcock & Wilcox Oil-Fired Water-Tube Boilers + Glowing Fireboxes + Steam Uptake to Funnel
+      for (const sx of [-3.6, 3.6]) {
+        const boiler = new THREE.Mesh(new THREE.BoxGeometry(3.4, 3.2, 5.2), mBoiler);
+        boiler.position.set(sx, 2.1, -6.5);
+        internalGroup.add(boiler);
+        const glowMat = new THREE.MeshBasicMaterial({ color: 0xff6b00, transparent: true, opacity: 0.72 });
+        const firebox = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.1, 4.4), glowMat);
+        firebox.position.set(sx, 1.1, -6.5);
+        internalGroup.add(firebox);
+        xrayBoilerGlows.push(glowMat);
+        const uptake = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 11.0, 8), mBoiler);
+        uptake.position.set(sx * 0.42, 8.2, -5.8);
+        uptake.rotation.z = sx > 0 ? 0.24 : -0.24;
+        internalGroup.add(uptake);
+      }
+
+      // Full-Length Propeller Shaft Tunnel + 4-Blade Bronze Screw!
+      const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 46.0, 8), mShaft);
+      shaft.rotation.x = Math.PI * 0.5;
+      shaft.position.set(0, 0.4, -29.5);
+      internalGroup.add(shaft);
+      xrayShafts.push(shaft);
+      const screw = new THREE.Group();
+      screw.position.set(0, 0.4, -52.8);
+      for (let bi = 0; bi < 4; bi++) {
+        const bl = new THREE.Mesh(new THREE.BoxGeometry(0.35, 2.4, 0.14), mFuel);
+        bl.rotation.z = (bi / 4) * Math.PI * 2;
+        bl.position.set(Math.sin(bl.rotation.z) * 1.1, Math.cos(bl.rotation.z) * 1.1, 0);
+        screw.add(bl);
+      }
+      internalGroup.add(screw);
+      xrayShafts.push(screw);
+
+      // Steering Gear Quadrant & Live Pivoting Rudder Blade
+      xrayRudder = new THREE.Group();
+      xrayRudder.position.set(0, 1.2, -54.2);
+      const rudBlade = new THREE.Mesh(new THREE.BoxGeometry(0.38, 4.2, 2.4), mRudder);
+      rudBlade.position.set(0, -1.1, -1.1);
+      xrayRudder.add(rudBlade);
+      const quad = new THREE.Mesh(new THREE.CylinderGeometry(1.6, 1.6, 0.25, 10, 1, false, 0, Math.PI), mRudder);
+      quad.position.set(0, 1.8, 0);
+      xrayRudder.add(quad);
+      internalGroup.add(xrayRudder);
+
+      // Bunker Fuel Oil Tanks, Bilge Manifold & Bow/Stern Gun Ammunition Magazines!
+      for (const sx of [-5.8, 5.8]) {
+        const fuelT = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.6, 14.0), mFuel);
+        fuelT.position.set(sx, 1.0, 4.0);
+        internalGroup.add(fuelT);
+      }
+      const bilgePump = new THREE.Mesh(new THREE.CylinderGeometry(0.7, 0.7, 2.4, 10), mBilge);
+      bilgePump.position.set(3.2, 1.2, 1.2);
+      internalGroup.add(bilgePump);
+      for (const [mz, mSz] of [[46.5, 3.2], [-47.8, 4.2]]) {
+        const mag = new THREE.Mesh(new THREE.BoxGeometry(mSz, 2.1, mSz), mAmmo);
+        mag.position.set(0, 3.2, mz);
+        internalGroup.add(mag);
+      }
+    } else {
+      // Standardized high-detail Naval X-Ray for Patrol, Strela, Serna & Zubr!
+      const engScale = boatId === "zubr" ? 2.4 : (boatId === "serna" ? 1.5 : 0.85);
+      const engOffX = boatId === "strela" ? 0.5 : (W * 0.24);
+      const engZ = boatId === "zubr" ? -12.0 : (boatId === "serna" ? -7.0 : -L * 0.22);
+      for (const sx of [-1, 1]) {
+        const eng = new THREE.Mesh(new THREE.BoxGeometry(1.1 * engScale, 0.9 * engScale, 2.6 * engScale), mEng);
+        eng.position.set(sx * engOffX, baseY + 0.65 * engScale, engZ);
+        internalGroup.add(eng);
+        const shLen = L * 0.24;
+        const sh = new THREE.Mesh(new THREE.CylinderGeometry(0.11 * engScale, 0.11 * engScale, shLen, 8), mShaft);
+        sh.rotation.x = Math.PI * 0.5;
+        sh.position.set(sx * engOffX, baseY + 0.35 * engScale, engZ - shLen * 0.55);
+        internalGroup.add(sh);
+        xrayShafts.push(sh);
+      }
+      const fuel = new THREE.Mesh(new THREE.BoxGeometry(W * 0.42, compH * 0.45, L * 0.18), mFuel);
+      fuel.position.set(0, baseY + compH * 0.32, 0);
+      internalGroup.add(fuel);
+      const bilge = new THREE.Mesh(new THREE.CylinderGeometry(0.32 * engScale, 0.32 * engScale, 0.85 * engScale, 8), mBilge);
+      bilge.position.set(0, baseY + 0.45 * engScale, engZ + 2.4 * engScale);
+      internalGroup.add(bilge);
+      xrayRudder = new THREE.Group();
+      xrayRudder.position.set(0, baseY + 0.4, -L * 0.44);
+      const rb = new THREE.Mesh(new THREE.BoxGeometry(0.22 * engScale, 1.1 * engScale, 1.2 * engScale), mRudder);
+      rb.position.set(0, -0.25, -0.5 * engScale);
+      xrayRudder.add(rb);
+      internalGroup.add(xrayRudder);
+      if (boatId === "zubr") {
+        for (const sx of [-5.4, 5.4]) {
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 1.4, 10), mAmmo);
+          drum.position.set(sx, 3.6, 16.5);
+          internalGroup.add(drum);
+        }
+      }
+    }
+
+    return { moduleXrayMats, xrayShafts, xrayPistons, xrayBoilerGlows, xrayFloodMeshes, xrayRudder };
   }
 
   summonBoatAtPort(boatId, port) {
@@ -931,6 +1346,7 @@ KK.BoatManager = class BoatManager {
       existing.gx = sp.x; existing.gy = seaL; existing.gz = sp.z;
       existing.yaw = sp.yaw; existing.pitch = 0; existing.roll = 0;
       existing.vx = 0; existing.vz = 0; existing.speedKmh = 0;
+      this._initBoatVitalState(existing);
       this.world.toLocal(existing.gx, existing.gy, existing.gz, existing.mesh.position);
       existing.mesh.rotation.set(0, existing.yaw, 0);
       return existing;
@@ -940,7 +1356,9 @@ KK.BoatManager = class BoatManager {
     this.scene.add(built.grp);
     const boat = {
       id: boatId, spec,
-      mesh: built.grp, fans: built.fans, radars: built.radars, helmWheel: built.helmWheel, helmLever: built.helmLever, skirtMesh: built.skirtMesh,
+      mesh: built.grp, exteriorGroup: built.exteriorGroup, internalGroup: built.internalGroup,
+      xrayData: built.xrayData, deckGuns: built.deckGuns || [],
+      fans: built.fans, radars: built.radars, helmWheel: built.helmWheel, helmLever: built.helmLever, skirtMesh: built.skirtMesh,
       rampPivot: built.rampPivot, rampRestRotX: built.rampRestRotX, rampOpenRotX: built.rampOpenRotX,
       navLightsGroup: built.navLightsGroup, spotCone: built.spotCone, spotMountLocal: built.spotMountLocal,
       bayChains: built.bayChains,
@@ -959,6 +1377,7 @@ KK.BoatManager = class BoatManager {
       shockPitch: 0.0,
       deckVehicles: []
     };
+    this._initBoatVitalState(boat);
     this.world.toLocal(boat.gx, boat.gy, boat.gz, boat.mesh.position);
     boat.mesh.rotation.set(0, boat.yaw, 0);
     this.spawnedBoats.push(boat);
@@ -979,6 +1398,7 @@ KK.BoatManager = class BoatManager {
       boat.deckLocked = true;
       boat.rampAnim = 0.0;
       boat.cushionAnim = anchored ? 0.0 : 1.0;
+      this._initBoatVitalState(boat);
       this.world.toLocal(boat.gx, boat.gy, boat.gz, boat.mesh.position);
       boat.mesh.rotation.set(0, boat.yaw, 0);
       return boat;
@@ -987,7 +1407,9 @@ KK.BoatManager = class BoatManager {
     this.scene.add(built.grp);
     boat = {
       id: boatId, spec,
-      mesh: built.grp, fans: built.fans, radars: built.radars, helmWheel: built.helmWheel, helmLever: built.helmLever, skirtMesh: built.skirtMesh,
+      mesh: built.grp, exteriorGroup: built.exteriorGroup, internalGroup: built.internalGroup,
+      xrayData: built.xrayData, deckGuns: built.deckGuns || [],
+      fans: built.fans, radars: built.radars, helmWheel: built.helmWheel, helmLever: built.helmLever, skirtMesh: built.skirtMesh,
       rampPivot: built.rampPivot, rampRestRotX: built.rampRestRotX, rampOpenRotX: built.rampOpenRotX,
       navLightsGroup: built.navLightsGroup, spotCone: built.spotCone, spotMountLocal: built.spotMountLocal,
       bayChains: built.bayChains,
@@ -1006,20 +1428,227 @@ KK.BoatManager = class BoatManager {
       shockPitch: 0.0,
       deckVehicles: []
     };
+    this._initBoatVitalState(boat);
     this.world.toLocal(boat.gx, boat.gy, boat.gz, boat.mesh.position);
     boat.mesh.rotation.set(0, boat.yaw, 0);
     this.spawnedBoats.push(boat);
     return boat;
   }
 
-  // Called by ocean_cryptids.js or main.js when Yamato salvos, Megalodon lunges, or Kraken tentacles slam near a boat!
-  applyWaveShock(boat, pushX = 0, pushZ = 0, rollKick = 0, pitchKick = 0) {
+  _initBoatVitalState(boat) {
+    if (!boat || !boat.spec) return;
+    const sp = boat.spec;
+    const nComp = sp.compartments || 3;
+    boat.maxHp = sp.maxHp || 300;
+    boat.hp = boat.maxHp;
+    boat.engineHp = 100;
+    boat.rudderHp = 100;
+    boat.compartments = [];
+    for (let i = 0; i < nComp; i++) boat.compartments.push({ flood: 0, breach: 0 });
+    boat.floodLevel = 0;
+    boat.fireLevel = 0;
+    boat.bilgePumpOn = false;
+    boat.dcRepairCd = 0;
+    boat.sinking = false;
+    boat.sunk = false;
+    boat.capsized = false;
+    boat.sinkProgress = 0;
+    boat.rudderAngle = 0;
+    boat.angVel = 0;
+    boat.xrayOn = false;
+    boat.gunAmmo = sp.gunAmmo || 0;
+    boat.gunCd = 0;
+    boat._gunIdx = 0;
+    boat._groundScrapeCd = 0;
+    boat._smokeCd = 0;
+    boat._steamPhase = 0;
+  }
+
+  setBoatXray(boat, on) {
+    if (!boat || !boat.exteriorGroup || !boat.internalGroup) return;
+    const want = !!on;
+    if (boat.xrayOn === want) return;
+    boat.xrayOn = want;
+    if (!this._sharedBoatXrayMat) {
+      this._sharedBoatXrayMat = new THREE.MeshStandardMaterial({
+        color: 0x0e2a40, emissive: 0x0b4f7a, emissiveIntensity: 0.36,
+        transparent: true, opacity: 0.14, depthWrite: false, side: THREE.DoubleSide
+      });
+    }
+    boat.exteriorGroup.traverse((o) => {
+      if (!o.isMesh) return;
+      if (want) {
+        if (!o.userData._baseMat) o.userData._baseMat = o.material;
+        o.material = this._sharedBoatXrayMat;
+      } else if (o.userData._baseMat) {
+        o.material = o.userData._baseMat;
+      }
+    });
+    boat.internalGroup.visible = want;
+  }
+
+  applyBoatDamage(boat, dmg, opts = {}) {
+    if (!boat || boat.sunk) return;
+    if (boat.hp === undefined) this._initBoatVitalState(boat);
+    const amount = Math.max(0, Number(dmg) || 0);
+    boat.hp = Math.max(0, boat.hp - amount);
+
+    // Breach watertight compartment(s) -> progressive flooding, list & sinking!
+    const comps = boat.compartments || [];
+    if (comps.length > 0 && (opts.breachRate > 0 || amount >= 18)) {
+      const ci = (opts.breachComp !== undefined && opts.breachComp >= 0 && opts.breachComp < comps.length)
+        ? opts.breachComp
+        : Math.floor(Math.random() * comps.length);
+      const addBreach = opts.breachRate || Math.min(0.14, amount / (boat.maxHp * 1.4));
+      comps[ci].breach = Math.min(0.32, (comps[ci].breach || 0) + addBreach);
+      comps[ci].flood = Math.min(1.0, (comps[ci].flood || 0) + addBreach * 1.15);
+    }
+    if (opts.engineDmg > 0) boat.engineHp = Math.max(0, (boat.engineHp || 100) - opts.engineDmg);
+    if (opts.rudderDmg > 0) boat.rudderHp = Math.max(0, (boat.rudderHp || 100) - opts.rudderDmg);
+    if (opts.fireChance && Math.random() < opts.fireChance) {
+      boat.fireLevel = Math.min(1.0, (boat.fireLevel || 0) + 0.32);
+    }
+    if (opts.rollKick || opts.pitchKick || opts.pushX || opts.pushZ) {
+      this.applyWaveShock(boat, opts.pushX || 0, opts.pushZ || 0, opts.rollKick || 0, opts.pitchKick || 0, true);
+    }
+
+    const g = opts.game || window._kkGame || null;
+    if (g && g.ui && amount >= 12 && (!boat._dmgToastAt || performance.now() - boat._dmgToastAt > 2400)) {
+      boat._dmgToastAt = performance.now();
+      const hpPct = Math.round((boat.hp / Math.max(1, boat.maxHp)) * 100);
+      const src = opts.source ? `${opts.source}: ` : "";
+      g.ui.toast(`⚓ ${src}HULL ${hpPct}%${boat.fireLevel > 0.1 ? " • 🔥 FIRE!" : ""}${boat.floodLevel > 0.15 ? " • 💧 FLOODING! [B] Bilge / [R] Patch" : ""}`, true);
+    }
+    if (boat.hp <= 0 && !boat.sinking) {
+      boat.sinking = true;
+      boat.capsized = Math.abs(boat.roll || 0) > 0.65;
+      if (g && g.ui) g.ui.toast(`🚨 ${boat.spec.name.toUpperCase()} FATALLY BREACHED — ABANDON SHIP!`, true);
+    }
+  }
+
+  toggleBilgePump(boat, game = null) {
+    if (!boat || boat.sunk) return false;
+    if (boat.hp === undefined) this._initBoatVitalState(boat);
+    boat.bilgePumpOn = !boat.bilgePumpOn;
+    const g = game || window._kkGame;
+    if (g && g.ui) {
+      g.ui.toast(boat.bilgePumpOn ? "💧 BILGE PUMPS ENGAGED — Pumping flooded compartments!" : "💧 Bilge pumps OFF.");
+    }
+    return boat.bilgePumpOn;
+  }
+
+  triggerDamageControl(boat, game = null) {
+    if (!boat || boat.sunk) return false;
+    if (boat.hp === undefined) this._initBoatVitalState(boat);
+    const g = game || window._kkGame;
+    if (boat.dcRepairCd > 0) {
+      if (g && g.ui) g.ui.toast(`🔧 Damage Control reloading (${Math.ceil(boat.dcRepairCd)}s)...`);
+      return false;
+    }
+    boat.dcRepairCd = 12.0;
+    boat.fireLevel = 0;
+    for (let i = 0; i < (boat.compartments || []).length; i++) {
+      boat.compartments[i].breach = 0;
+      boat.compartments[i].flood = Math.max(0, boat.compartments[i].flood - 0.18);
+    }
+    boat.hp = Math.min(boat.maxHp, boat.hp + boat.maxHp * 0.18);
+    boat.engineHp = Math.min(100, (boat.engineHp || 0) + 28);
+    boat.rudderHp = Math.min(100, (boat.rudderHp || 0) + 32);
+    if (g && g.ui) g.ui.toast("🔧 DAMAGE CONTROL TEAM: Breaches welded, fires extinguished, +18% hull patched!");
+    return true;
+  }
+
+  repairBoatAtPort(boat, game = null) {
+    if (!boat) return false;
+    this._initBoatVitalState(boat);
+    boat.pitch = 0; boat.roll = 0;
+    boat.shockRoll = 0; boat.shockPitch = 0;
+    if (boat.mesh) boat.mesh.visible = true;
+    const g = game || window._kkGame;
+    if (g && g.ui) g.ui.toast(`⚓ ${boat.spec.name} fully repaired & salvaged at Drydock!`);
+    return true;
+  }
+
+  fireBoatWeapon(boat, aimDir, game) {
+    if (!boat || !boat.spec || !boat.spec.armed || boat.sinking || boat.sunk) return false;
+    if (boat.gunCd > 0) return false;
+    if ((boat.gunAmmo || 0) <= 0) {
+      if (game && game.ui && (!boat._emptyAmmoAt || performance.now() - boat._emptyAmmoAt > 3000)) {
+        boat._emptyAmmoAt = performance.now();
+        game.ui.toast("⚓ Deck gun magazines EMPTY — rearm at any Harbor!", true);
+      }
+      return false;
+    }
+    const sp = boat.spec;
+    const guns = boat.deckGuns || [];
+    if (!guns.length) return false;
+    boat._gunIdx = ((boat._gunIdx || 0) + 1) % guns.length;
+    const gun = guns[boat._gunIdx];
+    const cal = gun.isMain ? (sp.gunCal || 127) : (sp.id === "liberty" ? 76 : (sp.gunCal || 30));
+    boat.gunCd = 60.0 / Math.max(12, sp.gunRpm || 30);
+    boat.gunAmmo--;
+
+    // Compute world muzzle position & aim direction
+    this.boatLocalToWorld(boat, gun.localPos.x, gun.localPos.y, gun.localPos.z, this._tmpV);
+    const ox = this._tmpV.x, oy = this._tmpV.y, oz = this._tmpV.z;
+    const rx = aimDir.x, ry = aimDir.y, rz = aimDir.z;
+
+    // Rotate deck gun turret toward firing bearing
+    if (gun.yawPiv) {
+      const worldYaw = Math.atan2(rx, rz);
+      gun.yawPiv.rotation.y = worldYaw - (boat.yaw || 0);
+    }
+
+    // Ballistic raycast against Ocean Cryptids (Yamato, Megalodon, Kraken), Plakuchiy & terrain!
+    const maxRange = cal >= 75 ? 1400 : 750;
+    let bestT = maxRange;
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    for (let s = 1; s <= 18; s++) {
+      const t = (s / 18) * maxRange;
+      const py = oy + ry * t - 0.5 * 9.81 * Math.pow(t / (cal >= 75 ? 620 : 850), 2);
+      if (py <= seaL + 0.2) { bestT = t; break; }
+    }
+    const hx = ox + rx * bestT;
+    const hy = Math.max(seaL + 0.3, oy + ry * bestT - 0.5 * 9.81 * Math.pow(bestT / (cal >= 75 ? 620 : 850), 2));
+    const hz = oz + rz * bestT;
+
+    if (game) {
+      if (game._spawnTracerBeam) game._spawnTracerBeam(ox, oy, oz, hx, hy, hz, cal >= 75 ? 0xffaa33 : 0xffe066, cal >= 75 ? 0.26 : 0.14);
+      if (game.particles) {
+        game.particles.emitCrashBurst(ox + rx * 2.5, oy + 0.4, oz + rz * 2.5, cal >= 75 ? 1.8 : 0.65, "rock", "clear");
+        game.particles.emitWaterSplash(hx, seaL + 0.5, hz, cal >= 75 ? 3.4 : 1.2);
+      }
+      if (game.audio) {
+        if (cal >= 75 && game.audio.playTankCannon) game.audio.playTankCannon(cal, false);
+        else if (game.audio.playPlaneCannon) game.audio.playPlaneCannon(cal, false, 0, 0.9, false);
+        else if (game.audio.playShilka23mm) game.audio.playShilka23mm();
+      }
+      if (game.oceanCryptids && typeof game.oceanCryptids.applyShellHit === "function") {
+        const hitOc = game.oceanCryptids.applyShellHit(hx, hy, hz, cal >= 75 ? 28 : 10, cal >= 75 ? 140 : 32, game.audio, game.particles, game.ui, game);
+        if (hitOc && game.showCombatHitmarker) game.showCombatHitmarker("crit", `NAVAL ${cal}mm HIT!`);
+      } else if (game.oceanCryptids && typeof game.oceanCryptids.applyWeaponHit === "function") {
+        const hitOc = game.oceanCryptids.applyWeaponHit(hx, hy, hz, cal >= 75 ? 140 : 32, boat.gx, boat.gz, null, game.audio, game.ui, game.network);
+        if (hitOc && game.showCombatHitmarker) game.showCombatHitmarker("crit", `NAVAL ${cal}mm HIT!`);
+      }
+      if (game.cryptids && game.cryptids.applyCannonHit && cal >= 75) {
+        game.cryptids.applyCannonHit(hx, hy, hz, game.audio, "he125", cal);
+      } else if (game.cryptids && game.cryptids.applyBulletHit) {
+        game.cryptids.applyBulletHit(hx, hy, hz, game.audio, true, cal);
+      }
+    }
+    return true;
+  }
+
+  // Called by ocean_cryptids.js, hazards.js, or applyBoatDamage when massive waves/cryptids strike a boat!
+  applyWaveShock(boat, pushX = 0, pushZ = 0, rollKick = 0, pitchKick = 0, allowCapsize = false) {
     if (!boat) return;
-    const massScale = boat.id === "zubr" ? 0.36 : (boat.id === "serna" ? 0.56 : (boat.id === "patrol" ? 0.92 : 1.25));
+    const massScale = (boat.spec && boat.spec.massScale) || (boat.id === "zubr" ? 0.36 : (boat.id === "serna" ? 0.56 : (boat.id === "patrol" ? 0.92 : 1.25)));
     boat.vx = (boat.vx || 0) + pushX * massScale;
     boat.vz = (boat.vz || 0) + pushZ * massScale;
-    boat.shockRoll = Math.max(-0.52, Math.min(0.52, (boat.shockRoll || 0) + rollKick * massScale));
-    boat.shockPitch = Math.max(-0.38, Math.min(0.38, (boat.shockPitch || 0) + pitchKick * massScale));
+    const rollLim = allowCapsize ? 1.45 : 0.85;
+    const pitchLim = allowCapsize ? 0.85 : 0.52;
+    boat.shockRoll = Math.max(-rollLim, Math.min(rollLim, (boat.shockRoll || 0) + rollKick * massScale));
+    boat.shockPitch = Math.max(-pitchLim, Math.min(pitchLim, (boat.shockPitch || 0) + pitchKick * massScale));
   }
 
   getPayloadKg(boat, remotePlayersMap = null) {
@@ -1404,17 +2033,89 @@ KK.BoatManager = class BoatManager {
       }
       if (b._ancWarnCd > 0) b._ancWarnCd -= dt;
 
+      if (b.hp === undefined) this._initBoatVitalState(b);
+      if (b.gunCd > 0) b.gunCd = Math.max(0, b.gunCd - dt);
+      if (b.dcRepairCd > 0) b.dcRepairCd = Math.max(0, b.dcRepairCd - dt);
+      if (b._groundScrapeCd > 0) b._groundScrapeCd = Math.max(0, b._groundScrapeCd - dt);
+
+      // Sinking / Sunk vessel state machine
+      if (b.sunk) {
+        if (b.mesh) b.mesh.visible = false;
+        continue;
+      }
+      if (b.sinking) {
+        b.sinkProgress = Math.min(1.0, (b.sinkProgress || 0) + dt * 0.14);
+        b.vx *= Math.exp(-dt * 2.2);
+        b.vz *= Math.exp(-dt * 2.2);
+        b.gy = seaL - b.sinkProgress * (sp.len * 0.24 + 5.5);
+        b.roll += ((b.capsized ? Math.sign(b.roll || 1) * 2.6 : 0.72) - b.roll) * Math.min(1, dt * 1.4);
+        b.pitch += (0.52 - b.pitch) * Math.min(1, dt * 1.2);
+        this.world.toLocal(b.gx, b.gy, b.gz, b.mesh.position);
+        b.mesh.rotation.set(b.pitch, b.yaw, b.roll, "YXZ");
+        if (particles && Math.random() < 0.65) {
+          particles.emitWaterSplash(b.gx + (Math.random() - 0.5) * sp.width, seaL + 0.5, b.gz + (Math.random() - 0.5) * sp.len * 0.6, 2.2);
+        }
+        if (b.sinkProgress >= 1.0) {
+          b.sunk = true;
+          b.sinking = false;
+          if (this.activeBoat === b) this.activeBoat = null;
+          if (b.mesh) b.mesh.visible = false;
+          const g = window._kkGame;
+          if (g && g.ui) g.ui.toast(`⚓ ${sp.name} HAS SUNK! Visit any Harbor to Salvage & Repair.`, true);
+        }
+        continue;
+      }
+
+      // Compartmental flooding, open-ramp downflooding, bilge pump & deck fire simulation!
+      const comps = b.compartments || [];
+      let totalFlood = 0;
+      let fwdFlood = 0, aftFlood = 0;
+      const pumpPower = (b.bilgePumpOn && (b.engineHp || 0) > 10) ? 0.048 : 0.0;
+      // Leaving the cargo ramp unlocked/open [U] in rough seas causes green-water downflooding!
+      if (!b.deckLocked && !b.isBeached && roughness > 0.35 && comps.length > 0) {
+        const rampComp = (b.id === "patrol" || b.id === "liberty") ? (comps.length - 1) : 0;
+        comps[rampComp].flood = Math.min(1.0, comps[rampComp].flood + roughness * 0.032 * dt);
+      }
+      for (let ci = 0; ci < comps.length; ci++) {
+        const cObj = comps[ci];
+        if (cObj.breach > 0) cObj.flood = Math.min(1.0, cObj.flood + cObj.breach * dt);
+        if (pumpPower > 0 && cObj.flood > 0) cObj.flood = Math.max(0, cObj.flood - pumpPower * dt);
+        totalFlood += cObj.flood;
+        if (ci < comps.length * 0.5) fwdFlood += cObj.flood;
+        else aftFlood += cObj.flood;
+      }
+      b.floodLevel = comps.length > 0 ? (totalFlood / comps.length) : 0;
+      if (b.fireLevel > 0.01) {
+        b.hp = Math.max(0, b.hp - b.fireLevel * 4.8 * dt);
+        b.engineHp = Math.max(0, (b.engineHp || 100) - b.fireLevel * 2.2 * dt);
+        if (particles && Math.random() < 0.45) {
+          particles.emitRGB(b.gx + (Math.random() - 0.5) * sp.width * 0.5, b.gy + sp.deckY + 1.2, b.gz + (Math.random() - 0.5) * sp.len * 0.3, (Math.random() - 0.5) * 2, 4.5, (Math.random() - 0.5) * 2, 1.0, 0.38, 0.08, 1.8, 0, 1.4);
+        }
+      }
+      if (b.floodLevel >= 0.90 || b.hp <= 0) {
+        b.sinking = true;
+        const g = window._kkGame;
+        if (g && g.ui) g.ui.toast(`🚨 ${sp.name.toUpperCase()} IS SINKING (${b.floodLevel >= 0.90 ? "FLOODED" : "HULL DESTROYED"})!`, true);
+      }
+
       const payloadKg = this.getPayloadKg(b, remotePlayersMap);
       const loadRatio = sp.maxPayloadKg > 0 ? Math.min(1.0, payloadKg / sp.maxPayloadKg) : 0;
-      const weightSpeedMult = 1.0 - loadRatio * 0.14;
-      const weightAccelMult = 1.0 - loadRatio * 0.20;
+      const engMult = 0.25 + 0.75 * Math.max(0, Math.min(1, (b.engineHp || 100) / 100));
+      const floodSpdMult = Math.max(0.28, 1.0 - b.floodLevel * 0.65);
+      const weightSpeedMult = (1.0 - loadRatio * 0.14) * engMult * floodSpdMult;
+      const weightAccelMult = (1.0 - loadRatio * 0.20) * engMult * floodSpdMult;
       const maxMs = (sp.topSpeedKmh / 3.6) * weightSpeedMult * (boost ? 1.18 : 1.0);
 
       const fwdX = Math.sin(b.yaw), fwdZ = Math.cos(b.yaw);
       const fwdSpd = b.vx * fwdX + b.vz * fwdZ;
-      const turnRate = sp.amphibious ? 0.88 : (sp.id === "strela" ? 1.75 : (sp.id === "serna" ? 0.92 : 1.22));
+      // Smooth rudder angle + rotational angular inertia (damaged rudder reduces turning!)
+      const rudMult = 0.30 + 0.70 * Math.max(0, Math.min(1, (b.rudderHp || 100) / 100));
+      const baseTurnRate = sp.turnRate || (sp.amphibious ? 0.65 : (sp.id === "strela" ? 1.45 : (sp.id === "serna" ? 0.72 : 1.0)));
       const steerAuth = sp.amphibious ? 1.0 : Math.min(1.0, Math.abs(fwdSpd) / 5.0 + 0.34);
-      b.yaw += steer * turnRate * steerAuth * dt * (fwdSpd >= -0.5 ? 1 : -1);
+      b.rudderAngle = (b.rudderAngle || 0) + (steer - (b.rudderAngle || 0)) * Math.min(1, dt * (sp.len > 45 ? 2.4 : 5.5));
+      const tgtAngVel = b.rudderAngle * baseTurnRate * rudMult * steerAuth * (fwdSpd >= -0.5 ? 1 : -1);
+      b.angVel = (b.angVel || 0) + (tgtAngVel - (b.angVel || 0)) * Math.min(1, dt * (sp.len > 45 ? 1.8 : 4.8));
+      b.yaw += b.angVel * dt;
 
       const nFwdX = Math.sin(b.yaw), nFwdZ = Math.cos(b.yaw);
       if (Math.abs(throttle) > 0.01) {
@@ -1425,18 +2126,18 @@ KK.BoatManager = class BoatManager {
 
       // Cyclonic hurricane wind drift & crosswind yaw buffeting!
       if (!b.isBeached && (windX !== 0 || windZ !== 0)) {
-        const hullWindMult = sp.id === "zubr" ? 0.20 : (sp.id === "serna" ? 0.16 : (sp.id === "patrol" ? 0.30 : 0.40));
+        const hullWindMult = (sp.massScale || 0.5) * 0.36;
         const anchorMult = b.anchored ? 0.25 : 1.0;
         b.vx += windX * hullWindMult * anchorMult * dt;
         b.vz += windZ * hullWindMult * anchorMult * dt;
         if (!b.anchored && hInt > 0.2) {
           const rX = Math.cos(b.yaw), rZ = -Math.sin(b.yaw);
           const crossW = windX * rX + windZ * rZ;
-          b.yaw += Math.max(-0.50, Math.min(0.50, crossW * 0.0085)) * dt * (sp.id === "zubr" ? 0.55 : 0.85);
+          b.yaw += Math.max(-0.50, Math.min(0.50, crossW * 0.0085)) * dt * Math.min(1.0, (sp.massScale || 0.6) + 0.2);
         }
       }
 
-      const drag = Math.exp(-dt * (sp.amphibious ? 0.62 : 0.90));
+      const drag = Math.exp(-dt * (sp.amphibious ? 0.62 : (sp.len > 60 ? 0.42 : 0.90)));
       b.vx *= drag; b.vz *= drag;
       if (!sp.amphibious) {
         const rightX = Math.cos(b.yaw), rightZ = -Math.sin(b.yaw);
@@ -1449,11 +2150,23 @@ KK.BoatManager = class BoatManager {
       const effMaxMs = maxMs + (hInt > 0.1 && !inEye ? 7.5 * hInt : 0);
       if (spd > effMaxMs) { b.vx *= effMaxMs / spd; b.vz *= effMaxMs / spd; }
 
+      // MULTI-POINT HULL TERRAIN COLLISION (Bow, Stern, Port, Starboard + Center — stops big ships clipping islands!)
       const nextX = b.gx + b.vx * dt;
       const nextZ = b.gz + b.vz * dt;
-      const tiNext = this.world.getTerrainInfo(nextX, nextZ, false);
-      b.waterDepth = Math.max(0, seaL - tiNext.height);
-      b.isBeached = tiNext.height >= seaL - 0.6;
+      const tiCenter = this.world.getTerrainInfo(nextX, nextZ, false);
+      let maxHullGroundH = tiCenter.height;
+      if (!sp.amphibious && sp.len > 12) {
+        const hl = sp.len * 0.44, hw = sp.width * 0.42;
+        const fX = Math.sin(b.yaw), fZ = Math.cos(b.yaw);
+        const rX = Math.cos(b.yaw), rZ = -Math.sin(b.yaw);
+        const hBow  = this.world.getTerrainInfo(nextX + fX * hl, nextZ + fZ * hl, false).height;
+        const hStn  = this.world.getTerrainInfo(nextX - fX * hl, nextZ - fZ * hl, false).height;
+        const hPort = this.world.getTerrainInfo(nextX - rX * hw, nextZ - rZ * hw, false).height;
+        const hStbd = this.world.getTerrainInfo(nextX + rX * hw, nextZ + rZ * hw, false).height;
+        maxHullGroundH = Math.max(maxHullGroundH, hBow, hStn, hPort, hStbd);
+      }
+      b.waterDepth = Math.max(0, seaL - tiCenter.height);
+      b.isBeached = maxHullGroundH >= seaL - 0.5;
 
       const targetCushion = b.anchored ? 0.0 : 1.0;
       b.cushionAnim += (targetCushion - b.cushionAnim) * Math.min(1, dt * 3.8);
@@ -1461,23 +2174,34 @@ KK.BoatManager = class BoatManager {
         b.skirtMesh.scale.y = 0.38 + b.cushionAnim * 0.62;
       }
 
-      const hullWaveDamp = sp.id === "zubr" ? 0.65 : (sp.id === "serna" ? 0.78 : (sp.id === "patrol" ? 1.05 : 1.28));
+      const hullWaveDamp = sp.hullWaveDamp || (sp.id === "zubr" ? 0.65 : (sp.id === "serna" ? 0.78 : (sp.id === "patrol" ? 1.05 : 1.28)));
       const primaryAmp = (sp.id === "strela" ? 0.24 : 0.16) * (1.0 + roughness * 4.6 * hullWaveDamp);
       const rogueSwell = b.isBeached ? 0.0 : (
         Math.sin(this.wavePhase + b.gx * 0.032 + b.gz * 0.018) * primaryAmp +
         Math.sin(this.chopPhase * 0.85 - b.gx * 0.055 + b.gz * 0.048) * (primaryAmp * 0.42 * Math.min(1.0, roughness))
       );
 
-      const trimSink = loadRatio * (sp.amphibious ? 0.35 : 0.42);
+      // Flooding progressively lowers freeboard!
+      const floodSink = b.floodLevel * (sp.deckY * 0.68);
+      const trimSink = loadRatio * (sp.amphibious ? 0.35 : 0.42) + floodSink;
       if (sp.amphibious) {
         const maxSlopeH = seaL + 22.0;
-        if (tiNext.height <= maxSlopeH) { b.gx = nextX; b.gz = nextZ; }
+        if (tiCenter.height <= maxSlopeH) { b.gx = nextX; b.gz = nextZ; }
         else { b.vx *= -0.22; b.vz *= -0.22; }
         const cushionLift = -0.85 * (1.0 - b.cushionAnim);
-        b.gy = Math.max(seaL, tiNext.height) + 0.30 + cushionLift - trimSink + rogueSwell * 0.78 * b.cushionAnim;
+        b.gy = Math.max(seaL, tiCenter.height) + 0.30 + cushionLift - trimSink + rogueSwell * 0.78 * b.cushionAnim;
       } else {
-        if (tiNext.height < seaL + 0.45) { b.gx = nextX; b.gz = nextZ; }
-        else { b.vx *= -0.15; b.vz *= -0.15; }
+        if (maxHullGroundH < seaL + 0.45) {
+          b.gx = nextX; b.gz = nextZ;
+        } else {
+          // Grounding impact: bounce off shoal/island and scrape keel if hitting fast!
+          if (spd > 5.5 && b._groundScrapeCd <= 0) {
+            b._groundScrapeCd = 2.0;
+            this.applyBoatDamage(b, spd * 3.2, { breachRate: 0.04, source: "SHOAL GROUNDING" });
+            if (audio && audio.playImpact) audio.playImpact(0.75);
+          }
+          b.vx *= -0.20; b.vz *= -0.20;
+        }
         b.gy = seaL - trimSink + rogueSwell;
       }
 
@@ -1490,30 +2214,89 @@ KK.BoatManager = class BoatManager {
       b.rampAnim += (targetRamp - b.rampAnim) * Math.min(1, dt * 3.4);
       if (b.rampPivot) b.rampPivot.rotation.x = b.rampRestRotX + (b.rampOpenRotX - b.rampRestRotX) * b.rampAnim;
 
-      // Decay wave-shock kicks smoothly
-      const shockDecay = Math.exp(-dt * 2.8);
+      // Decay wave-shock kicks (slower decay when heavily flooded -> real capsize risk!)
+      const shockDecay = Math.exp(-dt * (b.floodLevel > 0.35 ? 1.2 : 2.3));
       b.shockRoll = (b.shockRoll || 0) * shockDecay;
       b.shockPitch = (b.shockPitch || 0) * shockDecay;
 
       const bowLift = Math.min(0.11, (b.speedKmh / 145) * 0.09);
       const wavePitchAmp = 0.025 + roughness * 0.088 * hullWaveDamp;
-      const waveRollAmp = roughness * 0.145 * hullWaveDamp;
+      const waveRollAmp = roughness * 0.165 * hullWaveDamp;
       const crossWindRoll = (!b.isBeached && (windX !== 0 || windZ !== 0))
-        ? Math.max(-0.22, Math.min(0.22, (windX * Math.cos(b.yaw) - windZ * Math.sin(b.yaw)) * 0.0065 * hullWaveDamp))
+        ? Math.max(-0.34, Math.min(0.34, (windX * Math.cos(b.yaw) - windZ * Math.sin(b.yaw)) * 0.0085 * hullWaveDamp))
         : 0;
+      const floodTrimPitch = (fwdFlood - aftFlood) * 0.16;
+      const floodListRoll = b.floodLevel * 0.28 * (Math.sin(b.yaw * 2.0) >= 0 ? 1 : -1);
       const wavePitch = b.isBeached ? 0 : (
         Math.sin(this.wavePhase * 1.15 + b.gz * 0.025) * wavePitchAmp +
         Math.cos(this.chopPhase * 0.72 + b.gx * 0.038) * wavePitchAmp * 0.42 - bowLift
       );
-      const bankRoll = steer * Math.min(0.18, (b.speedKmh / 95) * 0.15) * (sp.id === "strela" ? 1.35 : 0.45);
+      const bankRoll = b.rudderAngle * Math.min(0.18, (b.speedKmh / 95) * 0.15) * (sp.id === "strela" ? 1.35 : 0.45);
       const stormRoll = b.isBeached ? 0 : (Math.sin(this.chopPhase * 0.92 + b.gx * 0.035) * waveRollAmp + crossWindRoll);
-      const targetPitch = Math.max(-0.38, Math.min(0.38, wavePitch + b.shockPitch));
-      const targetRoll = Math.max(-0.48, Math.min(0.48, bankRoll + stormRoll + b.shockRoll));
-      b.pitch += (targetPitch - b.pitch) * Math.min(1, dt * 8);
-      b.roll  += (targetRoll  - b.roll)  * Math.min(1, dt * 8);
+      const maxRollLim = (sp.capsizeRad || 1.05) + 0.25;
+      const targetPitch = Math.max(-0.65, Math.min(0.65, wavePitch + floodTrimPitch + b.shockPitch));
+      const targetRoll = Math.max(-maxRollLim, Math.min(maxRollLim, bankRoll + stormRoll + floodListRoll + b.shockRoll));
+      b.pitch += (targetPitch - b.pitch) * Math.min(1, dt * 6.5);
+      b.roll  += (targetRoll  - b.roll)  * Math.min(1, dt * 6.5);
+
+      // Real Capsize check in extreme seas / cryptid hits!
+      if (!b.isBeached && Math.abs(b.roll) > (sp.capsizeRad || 1.05)) {
+        b.capsized = true;
+        b.sinking = true;
+        const g = window._kkGame;
+        if (g && g.ui) g.ui.toast(`🌊 ${sp.name.toUpperCase()} CAPSIZED IN HEAVY SEAS!`, true);
+      }
 
       this.world.toLocal(b.gx, b.gy, b.gz, b.mesh.position);
       b.mesh.rotation.set(b.pitch, b.yaw, b.roll, "YXZ");
+
+      // Liberty Ship authentic coal/oil funnel smoke plume when underway!
+      if (b.id === "liberty" && particles && !b.anchored && b.mesh.visible) {
+        b._smokeCd = (b._smokeCd || 0) - dt;
+        if (b._smokeCd <= 0) {
+          b._smokeCd = 0.16;
+          this.boatLocalToWorld(b, 0, 19.8, -5.8, this._tmpV);
+          const th = Math.abs(throttle) + 0.25;
+          particles.emitRGB(this._tmpV.x, this._tmpV.y, this._tmpV.z, -nFwdX * 3.5 + (Math.random() - 0.5) * 1.5, 4.5 + th * 3.0, -nFwdZ * 3.5 + (Math.random() - 0.5) * 1.5, 0.22, 0.22, 0.24, 2.2 + th * 1.4, 0, 3.2);
+        }
+      }
+
+      // Live Naval X-Ray Animation (only runs when X-Ray [X] is active -> 0 idle overhead!)
+      if (b.xrayOn && b.xrayData) {
+        const xd = b.xrayData;
+        const rpmSpd = b.anchored ? 1.2 : (3.5 + (b.speedKmh / Math.max(15, sp.topSpeedKmh)) * 16.0);
+        b._steamPhase = (b._steamPhase || 0) + dt * rpmSpd;
+        for (let si = 0; si < xd.xrayShafts.length; si++) {
+          xd.xrayShafts[si].rotation.z += dt * rpmSpd;
+        }
+        for (let pi = 0; pi < xd.xrayPistons.length; pi++) {
+          const pMesh = xd.xrayPistons[pi];
+          pMesh.position.y = pMesh.userData._baseY + Math.sin(b._steamPhase + pMesh.userData._phase) * 0.55;
+        }
+        if (xd.xrayRudder) xd.xrayRudder.rotation.y = -(b.rudderAngle || 0) * 0.65;
+        for (let bi = 0; bi < xd.xrayBoilerGlows.length; bi++) {
+          xd.xrayBoilerGlows[bi].opacity = 0.35 + Math.min(0.60, (Math.abs(throttle) * 0.55) + Math.sin(b._steamPhase * 2) * 0.08);
+        }
+        for (let fi = 0; fi < xd.xrayFloodMeshes.length; fi++) {
+          const fm = xd.xrayFloodMeshes[fi];
+          const fl = (comps[fi] && comps[fi].flood) || 0;
+          fm.visible = fl > 0.02;
+          if (fm.visible) {
+            const sc = Math.max(0.05, fl);
+            fm.scale.y = sc;
+            fm.position.y = fm.userData._baseY + (fm.userData._maxH * sc) * 0.5;
+          }
+        }
+        // Color-code Engine & Rudder X-Ray modules by live HP!
+        const colorMod = (key, hpFrac) => {
+          const arr = xd.moduleXrayMats[key];
+          if (!arr) return;
+          const hex = hpFrac > 0.65 ? 0x22c55e : (hpFrac > 0.30 ? 0xf59e0b : 0xef4444);
+          for (let mi = 0; mi < arr.length; mi++) arr[mi].color.setHex(hex);
+        };
+        colorMod("engine", (b.engineHp || 0) / 100);
+        colorMod("rudder", (b.rudderHp || 0) / 100);
+      }
 
       // v32.0.7 FPS Overhaul: Distance-cull unoccupied parked boats far from camera
       const bDistSq = b.mesh.position.x * b.mesh.position.x + b.mesh.position.z * b.mesh.position.z;
