@@ -1574,9 +1574,20 @@ Object.assign(KK.Game.prototype, {
       gm.vx = curV.x * gm.speed; gm.vy = curV.y * gm.speed; gm.vz = curV.z * gm.speed;
       const stepDist = gm.speed * dt;
       const prevGx = gm.gx, prevGy = gm.gy, prevGz = gm.gz;
-      const obbGm = this._raycastRemotePlayersOBB(prevGx, prevGy, prevGz, curV.x, curV.y, curV.z, stepDist + 2.2);
-      if (obbGm) {
-        gm.gx = obbGm.x; gm.gy = obbGm.y; gm.gz = obbGm.z;
+      const obbGm = this._raycastRemotePlayersOBB(prevGx, prevGy, prevGz, curV.x, curV.y, curV.z, stepDist + 2.4);
+      const wallGm = (!obbGm && this.world && this.world.raycastBuildingColliders)
+        ? this.world.raycastBuildingColliders(prevGx, prevGy, prevGz, curV.x, curV.y, curV.z, stepDist + 2.0) : null;
+      const fortGm = (!obbGm && !wallGm && this.aiFortress && this.aiFortress.checkProjectileHit)
+        ? this.aiFortress.checkProjectileHit(prevGx, prevGy, prevGz, curV.x, curV.y, curV.z, stepDist + 2.6, 380, 140, this) : null;
+      const mechGm = (!obbGm && !wallGm && !fortGm && this.savannaMechas && this.savannaMechas.checkProjectileHit)
+        ? this.savannaMechas.checkProjectileHit(prevGx, prevGy, prevGz, curV.x, curV.y, curV.z, stepDist + 2.6, 140, this.particles, this.audio) : null;
+      const gndGm = (!obbGm && !wallGm && !fortGm && !mechGm && this._raycastGroundCombatTargets)
+        ? this._raycastGroundCombatTargets(prevGx, prevGy, prevGz, curV.x, curV.y, curV.z, stepDist + 2.8, 140, 420, "140mm RLG-140K HEAT") : null;
+      const directHitGm = obbGm || wallGm || fortGm || mechGm || gndGm;
+      if (directHitGm) {
+        gm.gx = directHitGm.x !== undefined ? directHitGm.x : (prevGx + curV.x * (directHitGm.t || 0));
+        gm.gy = directHitGm.y !== undefined ? directHitGm.y : (prevGy + curV.y * (directHitGm.t || 0));
+        gm.gz = directHitGm.z !== undefined ? directHitGm.z : (prevGz + curV.z * (directHitGm.t || 0));
       } else {
         gm.gx += gm.vx * dt; gm.gy += gm.vy * dt; gm.gz += gm.vz * dt;
       }
@@ -1587,17 +1598,17 @@ Object.assign(KK.Game.prototype, {
       const gh = this.world.getTerrainInfo(gm.gx, gm.gz, false).height;
       let cHit = this.cryptids.applyCannonHit(gm.gx, gm.gy, gm.gz, "rlg140", this.audio, 140); if (!cHit.hit) cHit = this._hitOceanCryptids(gm.gx, gm.gy, gm.gz, 80);
       const gHit = this.gasStations ? this.gasStations.checkProjectileHit(gm.gx, gm.gy, gm.gz, 7.0, this, false) : null;
-      if (obbGm || gm.gy <= gh || cHit.hit || gHit || gm.life <= 0) {
-        const hitY = obbGm ? gm.gy : Math.max(gh, gm.gy);
-        this.particles.emitCrashBurst(gm.gx, hitY + 1.4, gm.gz, 3.0, "rock", this.weather.weather);
-        if (this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(0.9);
+      if (directHitGm || gm.gy <= gh || cHit.hit || gHit || gm.life <= 0) {
+        const hitY = directHitGm ? gm.gy : Math.max(gh, gm.gy);
+        this.particles.emitCrashBurst(gm.gx, hitY + 1.4, gm.gz, 3.4, "rock", this.weather.weather);
+        if (this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(0.95);
         if (this.world.addCrater(gm.gx, gm.gz, 6.4, 1.9)) {
           this.network.send({ type: "crater_add", x: +gm.gx.toFixed(1), z: +gm.gz.toFixed(1), r: 6.4, d: 1.9 });
         }
         if (this._applyIncomingOrdnanceDamage) {
           this._applyIncomingOrdnanceDamage(gm.gx, hitY, gm.gz, "rlg140", 140, true, gm.gx - curV.x * 12, hitY - curV.y * 12, gm.gz - curV.z * 12);
         }
-        if (this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(gm.gx, hitY, gm.gz, 18.0, 460);
+        if (!gndGm && this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(gm.gx, hitY, gm.gz, 18.0, 460);
         if (this.aiFortress && this.aiFortress.applyExplosionAt) this.aiFortress.applyExplosionAt(gm.gx, hitY, gm.gz, 22.0, 480, this);
         const gmPkt = {
           type: "cannon_fire", shell: "rlg140", cal: 140,
