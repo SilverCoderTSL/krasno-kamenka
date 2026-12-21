@@ -1907,7 +1907,7 @@ Object.assign(KK.Game.prototype, {
         const calB = p.isTank ? 125 : (p.tier === "komodo_turret" ? 30 : (p.isHeavy ? 14.5 : (p.isZolotoyUnit ? 9.39 : 9.0)));
         const dmgB = p.isTank ? 72 : (p.tier === "komodo_turret" ? 36 : (p.isHeavy ? 28 : (p.isZolotoyUnit ? 18 : 14)));
 
-        let hitT = Math.min(220, dist + 14);
+        let hitT = Math.min(p.isTank ? 360 : 220, dist + 16);
         let hitWallB = null;
         if (this.world && this.world.raycastBuildingColliders) {
           hitWallB = this.world.raycastBuildingColliders(mOx, mOy, mOz, rxB, ryB, rzB, hitT);
@@ -1940,19 +1940,27 @@ Object.assign(KK.Game.prototype, {
           this.particles.emitCrashBurst(hxB, hyB + 0.15, hzB, p.isTank ? 1.8 : 0.45, "rock", this.weather ? this.weather.weather : "clear");
         }
         if (this._spawnTracerBeam) this._spawnTracerBeam(mOx, mOy, mOz, hxB, hyB, hzB, p.isTank ? 0xff4500 : (p.isHeavy ? 0xff9f1c : 0xffe89e), p.isTank ? 0.14 : (p.isHeavy ? 0.055 : 0.028));
+        if (p.isTank && this.particles) {
+          this.particles.emitCrashBurst(mOx, mOy, mOz, 1.35, "sand", this.weather ? this.weather.weather : "clear");
+        }
         if (p.isTank && this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(125, dist);
         else if (this.audio && this.audio.playRealisticGunshot) this.audio.playRealisticGunshot(calB, dist);
         else if (this.audio && this.audio.playKPVTShot) this.audio.playKPVTShot(calB, dist);
         if (p.isHeavy && p.rig && p.rig.triggerBtrFlash) p.rig.triggerBtrFlash();
 
         if (hitCar) {
-          const resH = this._applyGunHitToLocalVehicle(hxB, hyB, hzB, rxB, ryB, rzB, dmgB, calB, hitCar, p.isTank ? "Spetsnaz K-72B 125mm" : (p.isHeavy ? "OMON VTR-80 14.5mm" : "Militsiya Cruiser"));
-          if (p.isTank && this.particles) this.particles.emitCrashBurst(hxB, hyB + 0.5, hzB, 2.0, "rock", this.weather ? this.weather.weather : "clear");
-          this.cameraShake = Math.max(this.cameraShake || 0, p.isTank ? 0.55 : (p.isHeavy ? 0.24 : 0.08));
-          if (p.isTank) this.triggerShellShock(0.62, false);
-          if (resH.crit && !this._btrWarnCd) {
-            this._btrWarnCd = 2.5;
-            this.ui.toast(`💥 ${p.isTank ? "SPETSNAZ T-72B 125mm" : (p.isHeavy ? "OMON VTR-80 14.5mm" : "MILITSIYA")} HIT YOUR RIG (${resH.tag})!`, true);
+          if (p.isTank && this._applyIncomingOrdnanceDamage) {
+            // Route enemy T-72B 125mm shells through full War Thunder directional armor / ERA / APS / ricochet solver!
+            this._applyIncomingOrdnanceDamage(hxB, hyB, hzB, "ap", 125, false, mOx, mOy, mOz, null, { hitPeerId: this.network ? this.network.peerId : null });
+            if (this.particles) this.particles.emitCrashBurst(hxB, hyB + 0.5, hzB, 1.8, "rock", this.weather ? this.weather.weather : "clear");
+            this.cameraShake = Math.max(this.cameraShake || 0, 0.55);
+          } else {
+            const resH = this._applyGunHitToLocalVehicle(hxB, hyB, hzB, rxB, ryB, rzB, dmgB, calB, hitCar, p.isHeavy ? "OMON VTR-80 14.5mm" : "Militsiya Cruiser");
+            this.cameraShake = Math.max(this.cameraShake || 0, p.isHeavy ? 0.24 : 0.08);
+            if (resH.crit && !this._btrWarnCd) {
+              this._btrWarnCd = 2.5;
+              this.ui.toast(`💥 ${p.isHeavy ? "OMON VTR-80 14.5mm" : "MILITSIYA"} HIT YOUR RIG (${resH.tag})!`, true);
+            }
           }
         } else if (hitFootDirect) {
           if (p.isTank && this.particles) this.particles.emitCrashBurst(hxB, hyB + 0.4, hzB, 2.0, "rock", this.weather ? this.weather.weather : "clear");

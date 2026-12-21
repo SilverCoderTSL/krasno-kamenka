@@ -280,6 +280,49 @@ Object.assign(KK.Game.prototype, {
     if (this.ui) this.ui.closeModal();
   },
 
+  summonArmoredPlatoon() {
+    if (!this.canControlWorldSettings()) {
+      if (this.ui) this.ui.toast("🔒 Only the Room Host can summon armored platoons in multiplayer!", true);
+      return;
+    }
+    if (!this._buildMilitiaPatrolRig || !this.militiaPatrols) return;
+    const bx = this.vehicle ? this.vehicle.pos.x : 0;
+    const bz = this.vehicle ? this.vehicle.pos.z : 0;
+    const fwd = new THREE.Vector3(0, 0, 1);
+    if (this.vehicle && this.vehicle.quat) fwd.applyQuaternion(this.vehicle.quat);
+    const fYaw = Math.atan2(fwd.x, fwd.z);
+    const tiers = ["t72", "t72", "btr80"];
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    let spawned = 0;
+    for (let i = 0; i < tiers.length; i++) {
+      const tier = tiers[i];
+      const ang = fYaw + (i - 1) * 0.34;
+      const dist = 240 + i * 38;
+      const gx = bx + Math.sin(ang) * dist;
+      const gz = bz + Math.cos(ang) * dist;
+      const gy = this.world.getTerrainInfo(gx, gz, false).height;
+      if (gy < seaL + 0.5) continue;
+      const built = this._buildMilitiaPatrolRig(tier);
+      this.world.toLocal(gx, gy + 0.55, gz, built.rig.root.position);
+      const isTank = (tier === "t72"), isHeavy = (tier === "btr80");
+      const wCnt = (built.spec && built.spec.wheels) ? built.spec.wheels.length : 4;
+      this.militiaPatrols.push({
+        id: this._nextPatrolId++, _built: built, tier, isHeavy, isTank, isZolotoyUnit: false,
+        rig: built.rig, spec: built.spec, matLightB: built.matLightB, matLightR: built.matLightR,
+        gx, gy, gz, vx: 0, vz: 0, spd: 0, yaw: Math.atan2(bx - gx, bz - gz),
+        pitch: 0, roll: 0, desPitch: 0, desRoll: 0, slopeTick: 0, steerAngle: 0, wheelSpin: 0,
+        wheelOffsets: new Array(wCnt).fill(-0.22), wheelSpins: new Array(wCnt).fill(0),
+        turretYaw: 0, hp: isTank ? 1200 : 680, maxHp: isTank ? 1200 : 680,
+        maxSpd: isTank ? 22 : 29, fireCd: 2.2 + i * 0.8, dead: false, deadTimer: 0
+      });
+      spawned++;
+    }
+    this.wantedStars = Math.max(this.wantedStars || 0, 4);
+    this.wantedTimer = Math.max(this.wantedTimer || 0, 90);
+    if (this.ui) this.ui.toast(`🛡 ARMORED PLATOON SUMMONED! ${spawned} hostile armored vehicles ~280m ahead!`, true);
+    if (this.ui) this.ui.closeModal();
+  },
+
   triggerAvalancheNow() {
     if (!this.canControlWorldSettings()) {
       if (this.ui) this.ui.toast("🔒 Only the Room Host can trigger avalanches in multiplayer!", true);

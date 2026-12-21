@@ -526,9 +526,12 @@ Object.assign(KK.Game.prototype, {
     const aimingGunner = (!this.onFoot && !this.ridingWithPeerId && !this.ui.activeModal && this.mouseAimHeld &&
                           (isTankAim || isBm21Aim || isShilkaAim || aVid === "komodo_turret" || aVid === "komodo_std" || (aVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
     const speedFovBoost = Math.min(14, Math.max(0, ((this.vehicle.speedKmh || 0) - 85) / 11));
-    const targetFov = aimingGunner ? (isTankAim ? 28 : (isBm21Aim ? 46 : 32)) : (62 + speedFovBoost);
-    if (Math.abs(this.camera.fov - targetFov) > 0.15) {
-      this.camera.fov += (targetFov - this.camera.fov) * Math.min(1, dt * 14);
+    const gzIdx = Math.max(0, Math.min(3, this.gunnerZoomIdx !== undefined ? this.gunnerZoomIdx : 1));
+    const tankFovs = [34, 18, 9.5, 6.0];
+    const ifvFovs  = [38, 22, 12.0, 8.0];
+    const targetFov = aimingGunner ? (isTankAim ? tankFovs[gzIdx] : (isBm21Aim ? 44 : ifvFovs[gzIdx])) : (62 + speedFovBoost);
+    if (Math.abs(this.camera.fov - targetFov) > 0.12) {
+      this.camera.fov += (targetFov - this.camera.fov) * (1.0 - Math.exp(-11.0 * dt));
       this.camera.updateProjectionMatrix();
     }
 

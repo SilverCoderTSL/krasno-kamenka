@@ -1594,6 +1594,11 @@ Object.assign(KK.Game.prototype, {
         if (this.world.addCrater(gm.gx, gm.gz, 6.4, 1.9)) {
           this.network.send({ type: "crater_add", x: +gm.gx.toFixed(1), z: +gm.gz.toFixed(1), r: 6.4, d: 1.9 });
         }
+        if (this._applyIncomingOrdnanceDamage) {
+          this._applyIncomingOrdnanceDamage(gm.gx, hitY, gm.gz, "rlg140", 140, true, gm.gx - curV.x * 12, hitY - curV.y * 12, gm.gz - curV.z * 12);
+        }
+        if (this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(gm.gx, hitY, gm.gz, 18.0, 460);
+        if (this.aiFortress && this.aiFortress.applyExplosionAt) this.aiFortress.applyExplosionAt(gm.gx, hitY, gm.gz, 22.0, 480, this);
         const gmPkt = {
           type: "cannon_fire", shell: "rlg140", cal: 140,
           x0: +(gm.gx - curV.x * 12).toFixed(1), y0: +(hitY - curV.y * 12).toFixed(1), z0: +(gm.gz - curV.z * 12).toFixed(1),
@@ -1654,7 +1659,10 @@ Object.assign(KK.Game.prototype, {
     if (!hasOpticNow && this.thermalMode !== 0) {
       this.thermalMode = 0; this._applyThermalVisuals();
     }
-    if (this.t72ReloadTimer > 0) this.t72ReloadTimer = Math.max(0, this.t72ReloadTimer - dt);
+    if (this.t72ReloadTimer > 0) {
+      this.t72ReloadTimer = Math.max(0, this.t72ReloadTimer - dt);
+      if (this.t72ReloadTimer === 0 && this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+    }
     if (this.t72BarrelRecoil > 0) this.t72BarrelRecoil = Math.max(0, this.t72BarrelRecoil - dt * 1.45);
     if (this.t72MainFlash > 0) this.t72MainFlash = Math.max(0, this.t72MainFlash - dt);
     if (this.t72CoaxCd > 0) this.t72CoaxCd = Math.max(0, this.t72CoaxCd - dt);
@@ -1992,16 +2000,16 @@ Object.assign(KK.Game.prototype, {
       const showSight = isArmed && this.mouseAimHeld;
       sightEl.classList.toggle("hidden", !showSight);
       if (showSight) {
-        // Compute Live Laser Rangefinder distance (checks all players, police, NPCs, cryptids & entities first, then terrain up to 900m!)
+        // Compute Live Laser Rangefinder distance (5m fine stepping up to 1200m!)
         this._lrfTimer -= dt;
         if (this._lrfTimer <= 0) {
-          this._lrfTimer = 0.1;
+          this._lrfTimer = 0.09;
           const cDir = this._tmpCamDir; this.camera.getWorldDirection(cDir);
           const cOrig = this._tmpCamOrig.set(this.camera.position.x + this.world.originX, this.camera.position.y, this.camera.position.z + this.world.originZ);
-          const tgtLrf = this._raycastFcsTargets(cOrig.x, cOrig.y, cOrig.z, cDir.x, cDir.y, cDir.z, 900);
-          let lrfRes = tgtLrf ? (Math.round(tgtLrf.t) + "m [TGT]") : ">900m";
-          const maxLrfS = tgtLrf ? Math.min(900, tgtLrf.t) : 900;
-          for (let s = 14; s <= maxLrfS; s += 16) {
+          const tgtLrf = this._raycastFcsTargets(cOrig.x, cOrig.y, cOrig.z, cDir.x, cDir.y, cDir.z, 1200);
+          let lrfRes = tgtLrf ? (Math.round(tgtLrf.t) + "m [TGT]") : ">1200m";
+          const maxLrfS = tgtLrf ? Math.min(1200, tgtLrf.t) : 1200;
+          for (let s = 10; s <= maxLrfS; s += 6) {
             const rx = cOrig.x + cDir.x * s, ry = cOrig.y + cDir.y * s, rz = cOrig.z + cDir.z * s;
             if (ry <= this.world.getTerrainInfo(rx, rz, false).height + 0.5) { lrfRes = s + "m"; break; }
           }
@@ -2015,13 +2023,49 @@ Object.assign(KK.Game.prototype, {
         if (elAn) elAn.classList.toggle("hidden", isDigFcs);
         if (elDg) elDg.classList.toggle("hidden", !isDigFcs);
 
+        // Radial Reload Progress Ring around Center Crosshair!
+        const rldArc = this._elRldArc || (this._elRldArc = document.getElementById("gunner-reload-arc"));
+        if (rldArc) {
+          const totR = Math.max(0.5, this.t72ReloadTotal || 5.5);
+          const frac = this.t72ReloadTimer > 0 ? Math.max(0, Math.min(1, 1.0 - this.t72ReloadTimer / totR)) : 1.0;
+          rldArc.style.strokeDashoffset = (201.06 * (1.0 - frac)).toFixed(1);
+          rldArc.style.stroke = this.t72ReloadTimer > 0 ? "#fbbf24" : "#34d399";
+        }
+
+        // Physical Barrel-Bore Lag Circle (shows mechanical turret slew catching up to aim crosshair!)
+        const brlEl = this._elBrlCirc || (this._elBrlCirc = document.getElementById("gunner-barrel-circle"));
+        if (brlEl && this._getBarrelAimWorldDir && this.camera) {
+          const bDir = this._getBarrelAimWorldDir();
+          if (bDir) {
+            const bPt = this._tmpLeadW.set(
+              this.camera.position.x + bDir.x * 260,
+              this.camera.position.y + bDir.y * 260,
+              this.camera.position.z + bDir.z * 260
+            );
+            bPt.project(this.camera);
+            if (bPt.z < 1 && Math.abs(bPt.x) <= 0.98 && Math.abs(bPt.y) <= 0.98) {
+              brlEl.style.left = ((bPt.x * 0.5 + 0.5) * window.innerWidth) + "px";
+              brlEl.style.top  = ((-bPt.y * 0.5 + 0.5) * window.innerHeight) + "px";
+              brlEl.classList.toggle("aligned", (this.turretSlewErrorDeg || 0) < 1.8);
+              brlEl.classList.remove("hidden");
+            } else {
+              brlEl.classList.add("hidden");
+            }
+          }
+        }
+
         const pipEl = this._elFcsPip || (this._elFcsPip = document.getElementById("fcs-lead-pip"));
         const fcsModeTxt = this._elFcsMode || (this._elFcsMode = document.getElementById("fcs-hud-mode"));
+        const fcsZoomTxt = this._elFcsZoom || (this._elFcsZoom = document.getElementById("fcs-hud-zoom"));
         const fcsTgtTxt = this._elFcsTgt || (this._elFcsTgt = document.getElementById("fcs-hud-target"));
         const fcsLwrTxt = this._elFcsLwr || (this._elFcsLwr = document.getElementById("fcs-hud-lwr"));
         if (fcsModeTxt) {
           const limTag = this.fcsPitchClamped ? ` ⚠ ${this.fcsPitchClamped}` : "";
-          fcsModeTxt.textContent = this.fcsLaserOn ? `FCS STAB: ON [${rngTxt}]${limTag}` : "FCS STAB: OFF [`]";
+          fcsModeTxt.textContent = this.fcsLaserOn ? `STAB: ON [${rngTxt}]${limTag}` : `STAB: OFF [\`] • ${rngTxt}`;
+        }
+        if (fcsZoomTxt) {
+          const zLabels = ["2.0×", "4.0×", "8.0×", "12.0×"];
+          fcsZoomTxt.textContent = `ZOOM ${zLabels[this.gunnerZoomIdx !== undefined ? this.gunnerZoomIdx : 1] || "4.0×"}`;
         }
         if (fcsLwrTxt) fcsLwrTxt.textContent = (this.lwrAlertTimer > 0) ? `⚠ LWR: ${this.lwrAlertBearing}` : "";
 
@@ -2029,7 +2073,7 @@ Object.assign(KK.Game.prototype, {
         if ((isDigFcs || curVid === "t72") && this.fcsLaserOn && this.camera) {
           const cDirF = this._tmpCamDir; this.camera.getWorldDirection(cDirF);
           const cOrigF = this._tmpCamOrig.set(this.camera.position.x + this.world.originX, this.camera.position.y, this.camera.position.z + this.world.originZ);
-          const tgtL = this._raycastFcsTargets(cOrigF.x, cOrigF.y, cOrigF.z, cDirF.x, cDirF.y, cDirF.z, 900);
+          const tgtL = this._raycastFcsTargets(cOrigF.x, cOrigF.y, cOrigF.z, cDirF.x, cDirF.y, cDirF.z, 1200);
           if (tgtL && !this._isBeamBlockedBySmoke(cOrigF.x, cOrigF.y, cOrigF.z, cDirF.x, cDirF.y, cDirF.z, tgtL.t)) {
             let tvx = tgtL.vx || 0, tvy = tgtL.vy || 0, tvz = tgtL.vz || 0;
             const nowMsL = performance.now();
@@ -2054,11 +2098,21 @@ Object.assign(KK.Game.prototype, {
               this._fcsVelTrack = null;
             }
             const spdKmh = Math.hypot(tvx, tvz) * 3.6;
-            const shellSpd = curVid === "pzkpfw_140a4" ? 1850 : (curVid === "harimau" ? 1450 : 1650);
+            // Use ACTUAL selected shell muzzle velocity + ballistic gravity drop!
+            const vsL = this.vehicle.vState;
+            let shellSpd = 1650;
+            if (curVid === "pzkpfw_140a4") {
+              shellSpd = vsL.p140ShellType === "ap140" ? 1850 : (vsL.p140ShellType === "hesh140" ? 780 : 720);
+            } else if (curVid === "harimau") {
+              shellSpd = vsL.t72ShellType === "ap" ? 1520 : 820;
+            } else {
+              shellSpd = vsL.t72ShellType === "ap" ? 1700 : (vsL.t72ShellType === "therm" ? 680 : 850);
+            }
             const tof = tgtL.t / shellSpd;
+            const gravComp = 0.5 * 9.81 * tof * tof;
             const leadW = this._tmpLeadW.set(
               (tgtL.gx + tvx * tof) - this.world.originX,
-              (tgtL.gy + tgtL.aimYOff + tvy * tof),
+              (tgtL.gy + tgtL.aimYOff + tvy * tof + gravComp),
               (tgtL.gz + tvz * tof) - this.world.originZ
             );
             leadW.project(this.camera);

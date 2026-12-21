@@ -288,15 +288,16 @@ Object.assign(KK.AudioEngine.prototype, {
     }
   },
 
-  // v22.6 HEAVY INDUSTRIAL T-72 AZ CAROUSEL AUTOLOADER (Cast-Steel Breech Slams, Hydraulic Gear Grind, Chain Rammer & Hull Thuds!)
-  playTankAutoloader() {
+  // v22.6 HEAVY INDUSTRIAL T-72 AZ CAROUSEL AUTOLOADER (Time-scaled to exact reloadTotal!)
+  playTankAutoloader(durSec = 6.3) {
     if (!this.started || !this.ctx || this.muted || !this.noiseBuf) return;
     const t = this.ctx.currentTime;
     const dry = this.weaponDryBus || this.master;
+    const sc = Math.max(0.55, Math.min(2.2, (durSec || 6.3) / 6.3));
 
     // Heavy cast-steel mechanical impact (hull thud + metallic crunch + cold inharmonic iron ring — ZERO Tetris pitch sweeps!)
     const steelSlam = (offset, weight = 1.0, bright = 1.0) => {
-      const st = t + offset;
+      const st = t + offset * sc;
       // 1. Cast-iron hull thud (you FEEL the steel breech block in the turret!)
       const thud = this.ctx.createOscillator(); thud.type = "sine";
       thud.frequency.setValueAtTime(105 / Math.sqrt(weight), st);
@@ -427,7 +428,7 @@ Object.assign(KK.AudioEngine.prototype, {
     // Stage 5 (5.92s): Colossal cast-steel breech wedge SLAMS shut + heavy Soviet mechanical ready-relay click!
     steelSlam(5.92, 1.35, 0.88);
     // Crisp electromechanical turret-ready relay clack (no Tetris sine beep!)
-    const rT = t + 6.26;
+    const rT = t + 6.26 * sc;
     this._playSteelPartials(dry, rT, [[1480, 0.42, 0.025], [2950, 0.28, 0.018]], 0.22);
   },
 

@@ -142,33 +142,42 @@ Object.assign(KK.Game.prototype, {
       const vs = this.vehicle.vState;
       const ord = ["ap140", "hesh140", "therm140", "rlg140"];
       vs.p140ShellType = ord[(ord.indexOf(vs.p140ShellType) + 1) % ord.length];
-      this.audio.playWrench();
-      const pLabels = {
-        ap140: `140mm Selected: PzFz-140 APFSDS (${vs.p140ApAmmo || 0} rds — 880mm RHAe Pen!)`,
-        hesh140: `140mm Selected: HESH-140 (${vs.p140HeshAmmo || 0} rds — Anti-Slope Spall!)`,
-        therm140: `140mm Selected: THERMO-140 (${vs.p140ThermAmmo || 0} rds — Heavy Overpressure!)`,
-        rlg140: `140mm Selected: RLG-140K GUIDED (${vs.p140RlgAmmo || 0} rds — Laser-Guided ATGM!)`
-      };
-      this.ui.toast(pLabels[vs.p140ShellType] || vs.p140ShellType);
+      if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
       return;
     }
     if (this.vehicle.vState.vehicleId !== "t72" && this.vehicle.vState.vehicleId !== "harimau") return;
     const vs = this.vehicle.vState;
     const isHar = (vs.vehicleId === "harimau");
-    const order = (!isHar && vs.upgrades.t72SeismicFcs) ? ["he", "ap", "therm"] : ["he", "ap"];
+    const order = (!isHar && vs.upgrades.t72SeismicFcs) ? ["ap", "he", "therm"] : ["ap", "he"];
     const nextIdx = (order.indexOf(vs.t72ShellType) + 1) % order.length;
     vs.t72ShellType = order[nextIdx];
-    this.audio.playWrench();
-    if (isHar) {
-      if (vs.t72ShellType === "ap") this.ui.toast(`105mm Bustle Selected: M1060 APFSDS-T (${vs.t72ApAmmo || 0} rds — 480mm RHAe!)`);
-      else this.ui.toast(`105mm Bustle Selected: M393 HE-FRAG (${vs.t72HeAmmo || 0} rds — Wide Blast!)`);
-    } else if (vs.t72ShellType === "therm") {
-      this.ui.toast(`125mm Carousel Selected: 3BK-THERM THERMOBARIC (${vs.t72ThermAmmo || 0} rds — 12.5s Tetsujira Stagger / 65s Monster Panic!)`);
-    } else if (vs.t72ShellType === "ap") {
-      this.ui.toast(`125mm Carousel Selected: 3BM42 APFSDS-T (${vs.t72ApAmmo || 0} rds — 620mm RHAe!)`);
-    } else {
-      this.ui.toast(`125mm Carousel Selected: 3OF26 HE-FRAG (${vs.t72HeAmmo || 0} rds — Wide Blast / Sandwyrm Thumper!)`);
+    if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+  },
+
+  selectTankShellSlot(slotNum) {
+    if (!this.vehicle || this.onFoot || this.ridingWithPeerId) return false;
+    const vs = this.vehicle.vState;
+    const vid = vs.vehicleId;
+    if (vid === "pzkpfw_140a4") {
+      const slots = ["ap140", "hesh140", "therm140", "rlg140"];
+      if (slotNum >= 1 && slotNum <= slots.length) {
+        vs.p140ShellType = slots[slotNum - 1];
+        if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+        return true;
+      }
+      return false;
     }
+    if (vid === "t72" || vid === "harimau") {
+      const isHar = (vid === "harimau");
+      const slots = (!isHar && vs.upgrades && vs.upgrades.t72SeismicFcs) ? ["ap", "he", "therm"] : ["ap", "he"];
+      if (slotNum >= 1 && slotNum <= slots.length) {
+        vs.t72ShellType = slots[slotNum - 1];
+        if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+        return true;
+      }
+      return false;
+    }
+    return false;
   },
 
   cycleThermalVision() {
@@ -845,9 +854,73 @@ Object.assign(KK.Game.prototype, {
     if (hit) {
       if (hit.kind === "local_plane" && this.planes && this.planes._applyLocalSpawnedPlaneHit) {
         this.planes._applyLocalSpawnedPlaneHit(hit, cal, dmg, this, label);
-      } else if (hit.kind === "patrol" && this._damageMilitiaPatrolsAt) {
-        this._damageMilitiaPatrolsAt(hit.x, hit.y, hit.z, cal >= 100 ? 7.5 : 4.2, dmg);
-        if (this.showCombatHitmarker) this.showCombatHitmarker("crit", `MILITIA -${dmg}`);
+      } else if (hit.kind === "patrol" && hit.pat) {
+        const pat = hit.pat;
+        // v32.8.0 WAR THUNDER DIRECTIONAL ARMOR & WEAKSPOTS FOR AI TANKS / BTRs!
+        if ((pat.isTank || pat.isHeavy) && cal >= 20) {
+          const pYaw = pat.yaw || 0;
+          const fx = Math.sin(pYaw), fz = Math.cos(pYaw);
+          const rx = Math.cos(pYaw), rz = -Math.sin(pYaw);
+          const relX = hit.x - pat.gx, relY = hit.y - (pat.gy || 0), relZ = hit.z - pat.gz;
+          const locZ = relX * fx + relZ * fz;
+          const locX = relX * rx + relZ * rz;
+          const toShX = -dx, toShZ = -dz;
+          const sLocZ = toShX * fx + toShZ * fz;
+          const sLocX = toShX * rx + toShZ * rz;
+          let zName = "FRONT GLACIS", zRha = pat.isTank ? 460 : 26, zNormZ = 1, zNormX = 0, sideKey = "front";
+          if (relY > (pat.isTank ? 1.85 : 1.75)) {
+            zName = "TURRET"; zRha = pat.isTank ? 520 : 22; sideKey = "turret";
+          } else if (Math.abs(sLocX) > Math.abs(sLocZ) * 0.85) {
+            zName = "SIDE HULL"; zRha = pat.isTank ? 95 : 16; zNormZ = 0; zNormX = Math.sign(sLocX) || 1; sideKey = "side";
+          } else if (sLocZ < 0) {
+            zName = "REAR ENGINE"; zRha = pat.isTank ? 50 : 12; zNormZ = -1; sideKey = "rear";
+          } else if (relY < 0.95 && pat.isTank) {
+            zName = "LOWER GLACIS"; zRha = 220; sideKey = "front";
+          }
+          const cosA = Math.max(0.15, Math.min(1.0, Math.abs(sLocZ * zNormZ + sLocX * zNormX) / Math.max(0.01, Math.hypot(sLocX, sLocZ))));
+          const angDeg = Math.acos(cosA) * (180 / Math.PI) + (sideKey === "front" && pat.isTank ? 28 : 0);
+          const shKey = this._inferShellProfileId(cal, label);
+          const ev = this.evaluateArmorHit(zRha, angDeg, shKey, hit.t, pat.isTank && sideKey === "front", sideKey);
+          if (ev.verdict === "RICOCHET" || ev.verdict === "NON-PENETRATION") {
+            if (this.audio && this.audio.playArmorRicochet) this.audio.playArmorRicochet(cal);
+            if (this.particles) this.particles.emitCrashBurst(hit.x, hit.y, hit.z, 0.9, "rock", this.weather ? this.weather.weather : "clear");
+            if (this.showCombatHitmarker) this.showCombatHitmarker("ricochet", `${ev.verdict} (${Math.round(ev.effArmor)}mm)`);
+            this.showTankHitCam({
+              verdict: ev.verdict, targetName: pat.isTank ? "SPETSNAZ T-72B" : "OMON BTR-80",
+              zone: zName, penMm: ev.penAtRange, effMm: ev.effArmor, angleDeg: ev.rawAngle,
+              sideKey, locX, locZ, modules: []
+            });
+          } else {
+            const ammoRackKill = !!(pat.isTank && cal >= 100 && (sideKey === "side" || zName === "LOWER GLACIS") && ev.penAtRange > ev.effArmor * 1.15);
+            const effDmg = ammoRackKill ? (pat.hp + 500) : Math.round(dmg * (ev.penAtRange > ev.effArmor * 1.4 ? 2.4 : 1.65));
+            const modsHit = [];
+            if (ammoRackKill) modsHit.push("AMMO RACK", "TURRET POP");
+            else if (sideKey === "rear") modsHit.push("ENGINE", "RADIATOR");
+            else if (sideKey === "turret") modsHit.push("GUN BREECH", "GUNNER");
+            else if (sideKey === "side") modsHit.push("FUEL TANK", "CAROUSEL");
+            else modsHit.push("DRIVER", "TRANSMISSION");
+            if (this.audio && this.audio.playArmorClang) this.audio.playArmorClang(cal, false);
+            if (this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(hit.x, hit.y, hit.z, cal >= 100 ? 6.0 : 3.5, effDmg);
+            const killed = pat.dead || pat.hp <= 0;
+            if (killed && this.planes && this.planes.showCritBanner) {
+              const cash = pat.isTank ? 3500 : 1800;
+              const xp = pat.isTank ? 200 : 110;
+              this.money = (this.money || 0) + cash;
+              if (this.progression && this.progression.addXp) this.progression.addXp(xp, `Destroyed ${pat.isTank ? "T-72B" : "BTR-80"}`);
+              this.planes.showCritBanner("💥 TARGET DESTROYED", "kill", `${pat.isTank ? "SPETSNAZ T-72B" : "OMON BTR-80"}${ammoRackKill ? " (AMMO RACK)" : ""}  •  +$${cash.toLocaleString()}  •  +${xp} XP`);
+            }
+            if (this.showCombatHitmarker) this.showCombatHitmarker(killed ? "kill" : "pen", ammoRackKill ? "AMMO RACK!" : `PEN ${Math.round(ev.penAtRange)}mm`);
+            this.showTankHitCam({
+              verdict: killed ? "TARGET DESTROYED" : "PENETRATION", isKill: killed,
+              targetName: pat.isTank ? "SPETSNAZ T-72B" : "OMON BTR-80",
+              zone: zName, penMm: ev.penAtRange, effMm: ev.effArmor, angleDeg: ev.rawAngle,
+              sideKey, locX, locZ, modules: modsHit
+            });
+          }
+        } else if (this._damageMilitiaPatrolsAt) {
+          this._damageMilitiaPatrolsAt(hit.x, hit.y, hit.z, cal >= 100 ? 7.5 : 4.2, dmg);
+          if (this.showCombatHitmarker) this.showCombatHitmarker("crit", `MILITIA -${dmg}`);
+        }
       } else if (hit.kind === "npc_driver" && this.entities && this.entities.damageNpcCarDriver) {
         this.entities.damageNpcCarDriver(hit.tc, dmg, hit.x, hit.y, hit.z, this, label);
         if (this.showCombatHitmarker) this.showCombatHitmarker("crit", `NPC -${dmg}`);
@@ -866,41 +939,180 @@ Object.assign(KK.Game.prototype, {
     return hit;
   },
 
+  // v32.8.0 UNIFIED WAR THUNDER SHELL PROFILES & SINGLE-SOURCE ARMOR SOLVER!
+  _getShellProfiles() {
+    if (!KK.SHELL_PROFILES) {
+      KK.SHELL_PROFILES = {
+        pzfz140: { id: "pzfz140", name: "140mm PzFz-140 APFSDS", cal: 140, type: "ap",   pen0: 920, vel: 1850, dropPerKm: 0.08 },
+        "3bm42": { id: "3bm42",   name: "125mm 3BM42 APFSDS",    cal: 125, type: "ap",   pen0: 540, vel: 1700, dropPerKm: 0.11 },
+        m1060:   { id: "m1060",   name: "105mm M1060 APFSDS",    cal: 105, type: "ap",   pen0: 440, vel: 1520, dropPerKm: 0.13 },
+        "3bk29": { id: "3bk29",   name: "125mm 3BK29 HEAT-FS",   cal: 125, type: "heat", pen0: 600, vel: 915,  dropPerKm: 0.00 },
+        hesh140: { id: "hesh140", name: "140mm HESH-140",        cal: 140, type: "hesh", pen0: 210, vel: 780,  dropPerKm: 0.00 },
+        "3of26": { id: "3of26",   name: "125mm 3OF26 HE-FRAG",   cal: 125, type: "he",   pen0: 52,  vel: 850,  dropPerKm: 0.00 },
+        pg7v:    { id: "pg7v",    name: "85mm PG-7V RPG-7 HEAT", cal: 85,  type: "heat", pen0: 280, vel: 295,  dropPerKm: 0.00 },
+        ap40:    { id: "ap40",    name: "40mm AutoKanone AP",    cal: 40,  type: "ap",   pen0: 145, vel: 1200, dropPerKm: 0.18 },
+        ap30:    { id: "ap30",    name: "30mm 3UBR8 APDS",       cal: 30,  type: "ap",   pen0: 82,  vel: 970,  dropPerKm: 0.22 }
+      };
+    }
+    return KK.SHELL_PROFILES;
+  },
+
+  _inferShellProfileId(cal, label = "") {
+    const l = String(label || "").toLowerCase();
+    if (l.includes("hesh")) return "hesh140";
+    if (l.includes("heat") || l.includes("rpg")) return cal >= 100 ? "3bk29" : "pg7v";
+    if (l.includes("he") || l.includes("frag") || l.includes("therm")) return "3of26";
+    if (cal >= 135) return "pzfz140";
+    if (cal >= 120) return "3bm42";
+    if (cal >= 100) return "m1060";
+    if (cal >= 35) return "ap40";
+    return "ap30";
+  },
+
+  evaluateArmorHit(zoneRha, rawAngleDeg, shellId = "3bm42", rangeM = 500, hasEra = false, eraFace = null) {
+    const profs = this._getShellProfiles();
+    const sh = profs[shellId] || profs["3bm42"];
+    const cal = sh.cal || 125;
+    const isAp = (sh.type === "ap");
+    const isHesh = (sh.type === "hesh");
+    const isHeat = (sh.type === "heat");
+    const isHe = (sh.type === "he");
+    const penAtRange = Math.round(sh.pen0 * Math.max(0.45, 1.0 - (sh.dropPerKm || 0) * (Math.max(0, rangeM) / 1000)));
+    const overmatchRatio = cal / Math.max(8, zoneRha);
+    const normDeg = isAp
+      ? (4.0 + Math.min(18.0, Math.max(0, overmatchRatio - 0.85) * 14.0))
+      : 0;
+    const clampedRaw = Math.max(0, Math.min(89, rawAngleDeg || 0));
+    const impactAngle = Math.max(0, clampedRaw - normDeg);
+    const cosEff = Math.cos(impactAngle * (Math.PI / 180));
+    const fullSlope = 1.0 / Math.max(0.28, cosEff);
+    const effSlope = isHesh ? (1.0 + (fullSlope - 1.0) * 0.5) : fullSlope;
+    // Kontakt-5 / STURM heavy ERA degrades BOTH CE (+360mm) and KE (+115mm)!
+    const eraActive = !!(hasEra && eraFace);
+    const eraBonus = eraActive ? (isAp ? 115 : (isHeat ? 360 : 180)) : 0;
+    const effArmor = Math.round(zoneRha * effSlope + eraBonus);
+    const ricAngle = isAp
+      ? (overmatchRatio >= 1.75 ? 89 : (overmatchRatio >= 1.15 ? 81 : 76))
+      : (isHeat ? 80 : 88);
+    let verdict = "NON-PENETRATION";
+    let color = "#ef4444";
+    if (clampedRaw >= ricAngle && !isHe) {
+      verdict = "RICOCHET"; color = "#f59e0b";
+    } else if (penAtRange >= effArmor * 1.10) {
+      verdict = "PENETRATION"; color = "#34d399";
+    } else if (penAtRange >= effArmor * 0.90) {
+      verdict = "POSSIBLE"; color = "#facc15";
+    }
+    const ricChance = clampedRaw >= ricAngle ? 100 : (clampedRaw > ricAngle - 10 ? Math.round(((clampedRaw - (ricAngle - 10)) / 10) * 70) : 0);
+    return {
+      shell: sh, penAtRange, zoneRha, rawAngle: clampedRaw, normDeg,
+      effArmor, eraBonus, eraActive, overmatchRatio, ricAngle, ricChance, verdict, color
+    };
+  },
+
+  showTankHitCam(data) {
+    const card = this._elHitCam || (this._elHitCam = document.getElementById("wt-hitcam-card"));
+    if (!card || !data) return;
+    const titleEl = document.getElementById("wt-hitcam-title");
+    const svgEl = document.getElementById("wt-hitcam-svg");
+    const mathEl = document.getElementById("wt-hitcam-math");
+    const modsEl = document.getElementById("wt-hitcam-mods");
+    const isRic = (data.verdict === "RICOCHET" || data.verdict === "NON-PENETRATION");
+    card.classList.remove("hidden", "ricochet", "kill");
+    if (data.isKill) card.classList.add("kill");
+    else if (isRic) card.classList.add("ricochet");
+    if (titleEl) titleEl.textContent = `${data.verdict} — ${data.zone || "HULL"}`;
+    if (mathEl) {
+      mathEl.textContent = `PEN ${Math.round(data.penMm || 0)}mm vs ${Math.round(data.effMm || 0)}mm RHAe (${(data.angleDeg || 0).toFixed(0)}°)`;
+    }
+    if (modsEl) {
+      const ms = Array.isArray(data.modules) ? data.modules : [];
+      modsEl.innerHTML = ms.length > 0
+        ? ms.map((m) => `<span class="wt-hitcam-chip${m.includes("TRACK") ? " warn" : ""}">${m}</span>`).join("")
+        : `<span class="wt-hitcam-chip warn">${isRic ? "NO INTERNAL DAMAGE" : "SPALLING"}</span>`;
+    }
+    if (svgEl) {
+      const sk = data.sideKey || "front";
+      const ix = sk === "side" ? 44 : 90;
+      const iy = sk === "front" ? 26 : (sk === "rear" ? 86 : 56);
+      const sx = sk === "side" ? 10 : 90;
+      const sy = sk === "front" ? 4 : (sk === "rear" ? 106 : 56);
+      const spallSvg = isRic
+        ? `<line x1="${ix}" y1="${iy}" x2="${ix + 34}" y2="${iy - 16}" stroke="#fbbf24" stroke-width="2" stroke-dasharray="4 2"/>`
+        : `<polygon points="${ix},${iy} ${sk === "side" ? 124 : 74},${sk === "front" ? 78 : (sk === "rear" ? 34 : 42)} ${sk === "side" ? 124 : 106},${sk === "front" ? 78 : (sk === "rear" ? 34 : 70)}" fill="rgba(255,140,40,0.38)" stroke="#fb923c" stroke-width="1"/>`;
+      svgEl.innerHTML =
+        `<rect x="52" y="20" width="76" height="72" rx="6" fill="rgba(30,41,59,0.85)" stroke="#64748b" stroke-width="1.5"/>`
+        + `<rect x="44" y="22" width="8" height="68" rx="2" fill="rgba(71,85,105,0.7)"/>`
+        + `<rect x="128" y="22" width="8" height="68" rx="2" fill="rgba(71,85,105,0.7)"/>`
+        + `<circle cx="90" cy="54" r="19" fill="rgba(51,65,85,0.9)" stroke="#94a3b8" stroke-width="1.4"/>`
+        + `<line x1="90" y1="35" x2="90" y2="8" stroke="#94a3b8" stroke-width="3.2" stroke-linecap="round"/>`
+        + `<rect x="74" y="72" width="32" height="14" rx="2" fill="rgba(245,158,11,0.28)" stroke="#f59e0b" stroke-width="0.9"/>`
+        + spallSvg
+        + `<line x1="${sx}" y1="${sy}" x2="${ix}" y2="${iy}" stroke="${isRic ? "#fbbf24" : "#34d399"}" stroke-width="2.4"/>`
+        + `<circle cx="${ix}" cy="${iy}" r="4" fill="${isRic ? "#fbbf24" : "#ff4d5a"}"/>`;
+    }
+    if (this._hitCamTimer) clearTimeout(this._hitCamTimer);
+    this._hitCamTimer = setTimeout(() => { card.classList.add("hidden"); }, data.isKill ? 4200 : 3200);
+  },
+
   _getArmorProfile(spec, vs) {
     const id = spec ? spec.id : "";
     const hasK5 = (id === "t72" && !!(vs && vs.upgrades && vs.upgrades.t72Kontakt5 && !(vs.stowedUpgrades && vs.stowedUpgrades.t72Kontakt5)));
+    const hasSturm = !!(vs && vs.upgrades && vs.upgrades.sturmKit && !(vs.stowedUpgrades && vs.stowedUpgrades.sturmKit));
+    const sturmAdd = hasSturm ? 85 : 0;
     if (spec && spec.isSchreckensfurst) {
-      return { front: 900, turret: 950, turretFront: 950, turretSide: 420, turretRear: 180, sideFront: 460, sideRear: 200, rear: 180, roof: 85, belly: 65 };
+      return { front: 900 + sturmAdd, turret: 950 + sturmAdd, turretFront: 950 + sturmAdd, turretSide: 420 + sturmAdd * 0.5, turretRear: 180, sideFront: 460 + sturmAdd * 0.5, sideRear: 200, rear: 180, roof: 85, belly: 65, hasEra: true };
     }
     if (id === "t72") {
-      return { front: hasK5 ? 560 : 460, turret: hasK5 ? 640 : 540, turretFront: hasK5 ? 640 : 540, turretSide: hasK5 ? 240 : 190, turretRear: 95, sideFront: 120, sideRear: 80, rear: 50, roof: 45, belly: 35 };
+      return { front: (hasK5 ? 560 : 460) + sturmAdd, turret: (hasK5 ? 640 : 540) + sturmAdd, turretFront: (hasK5 ? 640 : 540) + sturmAdd, turretSide: (hasK5 ? 240 : 190) + sturmAdd * 0.5, turretRear: 95, sideFront: 120 + sturmAdd * 0.4, sideRear: 80, rear: 50, roof: 45, belly: 35, hasEra: hasK5 || hasSturm };
     }
     if (id === "harimau") {
-      return { front: 210, turret: 230, turretFront: 230, turretSide: 105, turretRear: 60, sideFront: 95, sideRear: 65, rear: 45, roof: 35, belly: 30 };
+      return { front: 210 + sturmAdd, turret: 230 + sturmAdd, turretFront: 230 + sturmAdd, turretSide: 105 + sturmAdd * 0.4, turretRear: 60, sideFront: 95 + sturmAdd * 0.4, sideRear: 65, rear: 45, roof: 35, belly: 30, hasEra: hasSturm };
     }
     if (id === "shilka") {
-      return { front: 28, turret: 24, turretFront: 24, turretSide: 18, turretRear: 15, sideFront: 18, sideRear: 16, rear: 15, roof: 12, belly: 10 };
+      return { front: 28, turret: 24, turretFront: 24, turretSide: 18, turretRear: 15, sideFront: 18, sideRear: 16, rear: 15, roof: 12, belly: 10, hasEra: false };
+    }
+    if (id === "bm21") {
+      return { front: 18, turret: 14, turretFront: 14, turretSide: 12, turretRear: 10, sideFront: 12, sideRear: 10, rear: 10, roof: 8, belly: 10, hasEra: false };
     }
     if (id === "btr80" || id === "komodo_turret" || id === "komodo_std" || id === "komodo_recon") {
-      return { front: 26, turret: 22, turretFront: 22, turretSide: 16, turretRear: 14, sideFront: 16, sideRear: 14, rear: 12, roof: 10, belly: 10 };
+      return { front: 26, turret: 22, turretFront: 22, turretSide: 16, turretRear: 14, sideFront: 16, sideRear: 14, rear: 12, roof: 10, belly: 10, hasEra: false };
     }
-    return { front: 6, turret: 6, turretFront: 6, turretSide: 6, turretRear: 5, sideFront: 6, sideRear: 6, rear: 6, roof: 5, belly: 5 };
+    return { front: 6, turret: 6, turretFront: 6, turretSide: 6, turretRear: 5, sideFront: 6, sideRear: 6, rear: 6, roof: 5, belly: 5, hasEra: false };
+  },
+
+  setProtectionShell(shellId) {
+    this._paShellId = shellId || "3bm42";
+    this._lastArmorTipHtml = "";
+  },
+
+  setProtectionRange(val) {
+    this._paRangeM = Math.max(50, Math.min(2000, Number(val) || 500));
+    const lbl = document.getElementById("pa-range-lbl");
+    if (lbl) lbl.textContent = `${this._paRangeM}m`;
+    this._lastArmorTipHtml = "";
   },
 
   toggleArmorViewer() {
     if (!this.vehicle || !this.vehicleRig || !this.vehicleRig.setArmorViewerMode) return;
     this.armorViewerActive = !this.armorViewerActive;
+    if (!this._paShellId) this._paShellId = "3bm42";
+    if (!this._paRangeM) this._paRangeM = 500;
     const prof = this._getArmorProfile(this.vehicle.spec, this.vehicle.vState);
     this.vehicleRig.setArmorViewerMode(this.armorViewerActive, prof);
+    if (!this.armorViewerActive && this._paSimTimeout) {
+      clearTimeout(this._paSimTimeout);
+      this._paSimTimeout = null;
+      if (this.vehicleRig.setXrayMode) this.vehicleRig.setXrayMode(false);
+    }
     const ban = document.getElementById("armor-viewer-banner");
     const tip = document.getElementById("armor-viewer-tooltip");
     if (ban) ban.classList.toggle("hidden", !this.armorViewerActive);
     if (tip && !this.armorViewerActive) tip.classList.add("hidden");
   },
 
-  _updateArmorViewerTooltip() {
-    const tip = this._elArmorTip || (this._elArmorTip = document.getElementById("armor-viewer-tooltip"));
-    if (!tip || !this.armorViewerActive || !this.vehicleRig || !this.camera) return;
+  _raycastArmorViewerHit() {
+    if (!this.armorViewerActive || !this.vehicleRig || !this.camera) return null;
     this.vehicleRig.root.updateMatrixWorld(true);
     this._armorRaycaster.setFromCamera(this._armorMouseNdc, this.camera);
     const rawHits = this._armorRaycaster.intersectObject(this.vehicleRig.root, true);
@@ -920,13 +1132,12 @@ Object.assign(KK.Game.prototype, {
       const m0 = Array.isArray(o.material) ? o.material[0] : o.material;
       return !!(m0 && !m0.transparent && m0.depthWrite !== false);
     });
-    if (!hit) { tip.classList.add("hidden"); return; }
+    if (!hit) return null;
 
     const sp = this.vehicle.spec;
     const prof = this._getArmorProfile(sp, this.vehicle.vState);
     const activeTurret = this.vehicleRig.armorTurretPivot || null;
     const hullRef = this.vehicleRig.armorChassis || rootObj;
-
     let inTurret = false;
     if (activeTurret) {
       let cur = hit.object;
@@ -936,7 +1147,6 @@ Object.assign(KK.Game.prototype, {
         cur = cur.parent;
       }
     }
-
     const localPt = this._tmpArmPt || (this._tmpArmPt = new THREE.Vector3());
     localPt.copy(hit.point);
     (inTurret ? activeTurret : hullRef).worldToLocal(localPt);
@@ -950,39 +1160,104 @@ Object.assign(KK.Game.prototype, {
     const turRearZ  = is140 ? -1.15 : -Math.max(0.75, halfL * 0.45);
     const turFrontZ = is140 ? 1.05 : Math.max(0.65, halfL * 0.38);
 
-    let zoneName = "FRONT GLACIS", nominal = prof.front;
+    let zoneName = "FRONT GLACIS", nominal = prof.front, eraFace = "front", sideKey = "front";
     if (inTurret) {
-      if (localPt.y > turRoofY) { zoneName = "TURRET ROOF"; nominal = prof.roof; }
-      else if (localPt.z < turRearZ) { zoneName = "TURRET REAR / BUSTLE"; nominal = prof.turretRear; }
-      else if (Math.abs(localPt.x) > turSideW && localPt.z < turFrontZ) { zoneName = "TURRET SIDE"; nominal = prof.turretSide; }
-      else { zoneName = "TURRET FRONT / MANTLET"; nominal = prof.turretFront; }
+      sideKey = "turret";
+      if (localPt.y > turRoofY) { zoneName = "TURRET ROOF"; nominal = prof.roof; eraFace = null; }
+      else if (localPt.z < turRearZ) { zoneName = "TURRET REAR / BUSTLE"; nominal = prof.turretRear; eraFace = null; }
+      else if (Math.abs(localPt.x) > turSideW && localPt.z < turFrontZ) { zoneName = "TURRET SIDE"; nominal = prof.turretSide; eraFace = "side"; }
+      else { zoneName = "TURRET FRONT / MANTLET"; nominal = prof.turretFront; eraFace = "front"; }
     } else {
-      if (localPt.y < 0.56) { zoneName = "BELLY PLATE"; nominal = prof.belly; }
-      else if (localPt.y > hullRoofY && localPt.z < halfL * 0.52) { zoneName = "HULL ROOF / ENGINE DECK"; nominal = prof.roof; }
+      if (localPt.y < 0.56) { zoneName = "BELLY PLATE"; nominal = prof.belly; eraFace = null; }
+      else if (localPt.y > hullRoofY && localPt.z < halfL * 0.52) { zoneName = "HULL ROOF / ENGINE DECK"; nominal = prof.roof; eraFace = null; sideKey = "rear"; }
       else if (Math.abs(localPt.x) > halfW) {
         zoneName = localPt.z >= 0 ? "FRONT-SIDE HULL" : "REAR-SIDE HULL";
         nominal = localPt.z >= 0 ? prof.sideFront : prof.sideRear;
-      } else if (localPt.z < -halfL) { zoneName = "REAR HULL / ENGINE DECK"; nominal = prof.rear; }
+        eraFace = localPt.z >= 0 ? "side" : null;
+        sideKey = "side";
+      } else if (localPt.z < -halfL) { zoneName = "REAR HULL / ENGINE DECK"; nominal = prof.rear; eraFace = null; sideKey = "rear"; }
     }
 
     let angleDeg = 0;
+    const worldN = (this._tmpArmN || (this._tmpArmN = new THREE.Vector3())).set(0, 1, 0);
     if (hit.face && hit.object) {
-      const worldN = (this._tmpArmN || (this._tmpArmN = new THREE.Vector3())).copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
+      worldN.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
       const viewDir = (this._tmpArmDir || (this._tmpArmDir = new THREE.Vector3())).copy(this.camera.position).sub(hit.point).normalize();
       const cosT = Math.max(0.15, Math.min(1.0, Math.abs(worldN.dot(viewDir))));
       angleDeg = Math.acos(cosT) * (180 / Math.PI);
     }
-    const effMm = Math.round(nominal / Math.max(0.28, Math.cos(angleDeg * Math.PI / 180)));
-    const html = `<div style="color:#38bdf8;font-weight:900;">${zoneName}</div>`
-      + `<div>Nominal: <b>${nominal} mm</b> RHA</div>`
-      + `<div>Impact Angle: <b>${angleDeg.toFixed(1)}°</b></div>`
-      + `<div style="color:#fde047;">Effective LOS: <b>${effMm} mm</b></div>`;
+    const ev = this.evaluateArmorHit(nominal, angleDeg, this._paShellId || "3bm42", this._paRangeM || 500, prof.hasEra, eraFace);
+    return { hit, localPt: localPt.clone(), worldN: worldN.clone(), zoneName, inTurret, sideKey, ev };
+  },
+
+  // v32.8.0 CLICK-TO-SIMULATE 3D X-RAY PROTECTION ANALYSIS SHOT!
+  simulateProtectionShot() {
+    const res = this._raycastArmorViewerHit();
+    if (!res || !this.vehicleRig) return false;
+    const { hit, worldN, zoneName, sideKey, ev } = res;
+    const isBounce = (ev.verdict === "RICOCHET" || ev.verdict === "NON-PENETRATION");
+    const camPos = this.camera.position;
+    const shotDir = hit.point.clone().sub(camPos).normalize();
+    const ox = hit.point.x + this.world.originX, oy = hit.point.y, oz = hit.point.z + this.world.originZ;
+    // Incoming shell beam
+    this._spawnTracerBeam(ox - shotDir.x * 16, oy - shotDir.y * 16, oz - shotDir.z * 16, ox, oy, oz, isBounce ? 0xfbbf24 : 0x38bdf8, 0.08);
+    if (isBounce) {
+      const refl = shotDir.clone().reflect(worldN).normalize();
+      this._spawnTracerBeam(ox, oy, oz, ox + refl.x * 14, oy + refl.y * 14, oz + refl.z * 14, 0xfbbf24, 0.07);
+      if (this.audio && this.audio.playArmorRicochet) this.audio.playArmorRicochet(ev.shell.cal);
+    } else {
+      // Ghost tank into 3D X-Ray & project 3D penetrator + 8-ray spall cone inside hull!
+      if (this.vehicleRig.setXrayMode) {
+        this.vehicleRig.setXrayMode(true);
+        if (this._paSimTimeout) clearTimeout(this._paSimTimeout);
+        this._paSimTimeout = setTimeout(() => {
+          if (this.vehicleRig && this.vehicleRig.setXrayMode) this.vehicleRig.setXrayMode(false);
+          if (this.armorViewerActive && this.vehicleRig.setArmorViewerMode) {
+            this.vehicleRig.setArmorViewerMode(true, this._getArmorProfile(this.vehicle.spec, this.vehicle.vState));
+          }
+        }, 3200);
+      }
+      this._spawnTracerBeam(ox, oy, oz, ox + shotDir.x * 3.8, oy + shotDir.y * 3.8, oz + shotDir.z * 3.8, 0xff4d5a, 0.09);
+      for (let k = 0; k < 8; k++) {
+        const sp = shotDir.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.65, (Math.random() - 0.5) * 0.55, (Math.random() - 0.5) * 0.65)).normalize();
+        const len = 1.4 + Math.random() * 1.8;
+        this._spawnTracerBeam(ox, oy, oz, ox + sp.x * len, oy + sp.y * len, oz + sp.z * len, 0xfb923c, 0.045);
+      }
+      if (this.audio && this.audio.playArmorClang) this.audio.playArmorClang(ev.shell.cal, false);
+    }
+    const simMods = isBounce ? [] : (
+      sideKey === "turret" ? ["GUN BREECH", "TURRET RING", "GUNNER"]
+      : (sideKey === "rear" ? ["ENGINE", "RADIATOR", "TRANSMISSION"]
+      : (sideKey === "side" ? ["AMMO CAROUSEL", "FUEL TANK", "CREW"]
+      : ["DRIVER", "TRANSMISSION", "AMMO RACK"]))
+    );
+    this.showTankHitCam({
+      verdict: ev.verdict, targetName: this.vehicle.spec.name,
+      zone: zoneName, penMm: ev.penAtRange, effMm: ev.effArmor, angleDeg: ev.rawAngle,
+      sideKey, modules: simMods
+    });
+    return true;
+  },
+
+  _updateArmorViewerTooltip() {
+    const tip = this._elArmorTip || (this._elArmorTip = document.getElementById("armor-viewer-tooltip"));
+    if (!tip || !this.armorViewerActive || !this.vehicleRig || !this.camera) return;
+    const res = this._raycastArmorViewerHit();
+    if (!res) { tip.classList.add("hidden"); return; }
+    const { zoneName, ev } = res;
+    const eraStr = ev.eraActive ? ` <span style="color:#38bdf8;">(+${ev.eraBonus}mm ERA)</span>` : "";
+    const html = `<div style="color:${ev.color};font-weight:900;font-size:12px;">${ev.verdict}</div>`
+      + `<div style="color:#7dd3fc;font-weight:800;">${zoneName}</div>`
+      + `<div>Shell Pen @ ${this._paRangeM || 500}m: <b>${ev.penAtRange} mm</b></div>`
+      + `<div style="color:#fde047;">Effective RHAe: <b>${ev.effArmor} mm</b>${eraStr}</div>`
+      + `<div>Nominal: <b>${ev.zoneRha} mm</b> • Angle: <b>${ev.rawAngle.toFixed(1)}°</b>${ev.ricChance > 0 ? ` • Ric: <b>${ev.ricChance}%</b>` : ""}</div>`
+      + `<div style="color:#94a3b8;font-size:10px;margin-top:2px;">Click plate to simulate 3D X-Ray shot</div>`;
     if (this._lastArmorTipHtml !== html) {
       this._lastArmorTipHtml = html;
       tip.innerHTML = html;
     }
-    tip.style.left = Math.min(window.innerWidth - 230, this._armorMousePx.x + 16) + "px";
-    tip.style.top = Math.min(window.innerHeight - 110, this._armorMousePx.y + 16) + "px";
+    tip.style.left = Math.min(window.innerWidth - 265, this._armorMousePx.x + 16) + "px";
+    tip.style.top = Math.min(window.innerHeight - 140, this._armorMousePx.y + 16) + "px";
     tip.classList.remove("hidden");
   },
 
@@ -1002,9 +1277,6 @@ Object.assign(KK.Game.prototype, {
     }
     this.fcsPitchClamped = "";
     if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
-    this.ui.toast(this.fcsLaserOn
-      ? "🎯 FCS & 2-AXIS STABILIZER ACTIVE (Gun stays level on rough terrain!)"
-      : "🔇 FCS & Stabilizer OFF (Manual Turret Mode)");
   },
 
   _applyIncomingOrdnanceDamage(hx, hy, hz, shell = "he", caliberMm = 125, fromSelf = false, ox = undefined, oy = undefined, oz = undefined, shooterPeerId = null, hitInfo = null) {
@@ -1118,8 +1390,9 @@ Object.assign(KK.Game.prototype, {
 
     const is140 = !!spec.isSchreckensfurst;
     const isTank = !!spec.isTracked;
-    const hasK5 = (spec.id === "t72" && !!(vs.upgrades && vs.upgrades.t72Kontakt5));
-    const hasEra = is140 || hasK5;
+    const hasK5 = (spec.id === "t72" && !!(vs.upgrades && vs.upgrades.t72Kontakt5 && !(vs.stowedUpgrades && vs.stowedUpgrades.t72Kontakt5)));
+    const hasSturm = !!(vs.upgrades && vs.upgrades.sturmKit && !(vs.stowedUpgrades && vs.stowedUpgrades.sturmKit));
+    const hasEra = is140 || hasK5 || hasSturm;
     const isArmored = is140 || isTank || spec.id === "btr80" || spec.id === "komodo_turret" || spec.id === "komodo_std" || spec.id === "komodo_recon" || spec.id === "shilka" || spec.id === "harimau";
 
     const origX = (ox !== undefined && ox !== null && isFinite(ox)) ? ox : hx;
@@ -1301,22 +1574,26 @@ Object.assign(KK.Game.prototype, {
     const effSlopeFactor = isHesh ? (1.0 + (fullSlopeFactor - 1.0) * 0.5) : fullSlopeFactor;
     const effArmorMm = zoneRha * effSlopeFactor;
 
-    const weaponPenMm = (caliberMm >= 140) ? (isAp ? 880 : (isHesh ? 490 : 520))
-      : (caliberMm >= 120 ? (isAp ? 620 : 380)
-      : (caliberMm >= 100 ? (isAp ? 480 : 340)
-      : (caliberMm >= 35 ? 115
-      : (caliberMm >= 28 ? 72
-      : (caliberMm >= 20 ? 46
-      : (caliberMm >= 14 ? 32 : 20))))));
+    const shotRangeM = Math.hypot(hx - origX, hy - origY, hz - origZ);
+    const keFalloff = isAp ? Math.max(0.45, 1.0 - 0.11 * (shotRangeM / 1000)) : 1.0;
+    const rawWeaponPen = (caliberMm >= 140) ? (isAp ? 920 : (isHesh ? 210 : (isTherm ? 110 : 65)))
+      : (caliberMm >= 120 ? (isAp ? 540 : (shell === "heat" ? 600 : 52))
+      : (caliberMm >= 100 ? (isAp ? 440 : 48)
+      : (shell === "heat" || caliberMm >= 80 ? 280
+      : (caliberMm >= 35 ? 145
+      : (caliberMm >= 28 ? 82
+      : (caliberMm >= 20 ? 48
+      : (caliberMm >= 14 ? 32 : 20)))))));
+    const weaponPenMm = rawWeaponPen * keFalloff;
 
-    // 4. KONTAKT-5 ERA PER-SIDE REACTIVE DETONATION (T-72B w/ Kontakt-5 or PzKpfw 140A4)
+    // 4. KONTAKT-5 / STURM ERA PER-SIDE REACTIVE DETONATION (Degrades BOTH CE & KE APFSDS!)
     let eraTriggered = false;
     let eraDmgMult = 1.0;
     if (!this._eraCharges) this._resetEraCharges();
-    if (hasEra && !fromSelf && eraFace && this._eraCharges[eraFace] > 0 && (isHe || isHesh || isTherm || isRocket)) {
+    if (hasEra && !fromSelf && eraFace && this._eraCharges[eraFace] > 0 && (isHe || isHesh || isTherm || isRocket || isAp)) {
       this._eraCharges[eraFace]--;
       eraTriggered = true;
-      eraDmgMult = 0.45; // Cuts penetration & damage by 55%!
+      eraDmgMult = isAp ? 0.78 : 0.45; // Cuts KE pen by 22%, CE/HE/HEAT by 55%!
       if (this.particles) {
         this.particles.emitCrashBurst(hx, hy + 0.4, hz, 1.35, "rock", this.weather.weather);
         for (let k = 0; k < 14; k++) {
@@ -1330,7 +1607,7 @@ Object.assign(KK.Game.prototype, {
         }
       }
       if (this.audio && this.audio.playEraDetonation) this.audio.playEraDetonation();
-      if (this.ui) this.ui.toast(`⚡ KONTAKT-5 ERA DETONATED (${eraFace.toUpperCase()})! (${this._eraCharges[eraFace]} left)`);
+      if (this.ui) this.ui.toast(`⚡ ERA DETONATED (${eraFace.toUpperCase()})! (${this._eraCharges[eraFace]} left)`);
     }
 
     const effPenMm = weaponPenMm * eraDmgMult;
@@ -1338,9 +1615,9 @@ Object.assign(KK.Game.prototype, {
 
     // 5. AUTO-RICOCHET & HEAVY MBT NON-PENETRATION (with caliber overmatch & exposed track/optic chip!)
     // Overmatch >= 1.75x (e.g. 140mm vs <80mm plate) NEVER auto-ricochets!
-    const apRicochetAngle = (overmatchRatio >= 1.75) ? 89 : (overmatchRatio >= 1.15 ? 82 : 75);
+    const apRicochetAngle = (overmatchRatio >= 1.75) ? 89 : (overmatchRatio >= 1.15 ? 81 : 76);
     const apObliqueBounce = isAp && isArmored && (rawAngleDeg > apRicochetAngle || effPenMm < effArmorMm);
-    const heNonPen = (isHe && !isTherm && isArmored) && (effPenMm < effArmorMm * 0.92);
+    const heNonPen = ((isHe || isTherm) && isArmored) && (effPenMm < effArmorMm * 0.92);
     const autoBounce = isAuto && (effPenMm < effArmorMm * 0.92);
     if (apObliqueBounce || heNonPen || autoBounce) {
       let trackSnapped = false;
@@ -1417,14 +1694,19 @@ Object.assign(KK.Game.prototype, {
       if (zone === "TURRET" || zone === "ROOF") {
         this.tankModules.turretRing = Math.max(0, this.tankModules.turretRing - dmg * 0.90);
         this.tankModules.gunBreech  = Math.max(0, this.tankModules.gunBreech  - dmg * 0.72);
-        if (Math.abs(hitLocalPt.x) < 0.75 && hitLocalPt.z > 0.2) {
+        const tYawRel = (this.btrTurretYaw || 0);
+        const ctR = Math.cos(-tYawRel), stR = Math.sin(-tYawRel);
+        const tLocX = hitLocalPt.x * ctR - hitLocalPt.z * stR;
+        const tLocZ = hitLocalPt.x * stR + hitLocalPt.z * ctR;
+        if (Math.abs(tLocX) < 0.75 && tLocZ > 0.2) {
           this.tankModules.gunBarrel = Math.max(0, this.tankModules.gunBarrel - dmg * 0.95);
         }
         if (Math.random() < 0.35) this.tankModules.lwsSensor = Math.max(0, this.tankModules.lwsSensor - 65);
         if (Math.random() < 0.32) this.tankModules.secBarrel = Math.max(0, this.tankModules.secBarrel - 70);
       }
       if (caliberMm >= 90 && dmg > 16 && (isDirectHit || dist < 4.5)) {
-        if (spec.id === "t72" && !this.turretPopActive && Math.abs(hitLocalPt.z) < 1.65 && zone !== "REAR" && zone !== "TRACKS") {
+        const t72AmmoLeft = (vs.t72HeAmmo || 0) + (vs.t72ApAmmo || 0) + (vs.t72ThermAmmo || 0);
+        if (spec.id === "t72" && !this.turretPopActive && t72AmmoLeft > 0 && hitLocalPt.y < 1.38 && Math.abs(hitLocalPt.z) < 1.55 && zone !== "REAR" && zone !== "TRACKS" && zone !== "TURRET") {
           this.turretPopActive = true;
           this.turretPopVy = 26.5;
           vs.burnedOut = true;
@@ -1627,6 +1909,15 @@ Object.assign(KK.Game.prototype, {
   },
 
   triggerDonnerschildAps() {
+    const now = performance.now() * 0.001;
+    if (this._apsCharges === undefined) this._apsCharges = 6;
+    if (this._apsCharges <= 0) {
+      if (this.ui) this.ui.toast("⚡ DONNERSCHILD APS DEPLETED (0/6) — Rearm at Garage!", true);
+      return;
+    }
+    if (this._apsCooldownUntil && now < this._apsCooldownUntil) return;
+    this._apsCharges--;
+    this._apsCooldownUntil = now + 3.5;
     this.apsFlashTimer = 0.65;
     if (this.audio.playApsIntercept) this.audio.playApsIntercept();
     if (this.cryptids && this.cryptids.projectiles) {

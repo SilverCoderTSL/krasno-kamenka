@@ -74,7 +74,7 @@ Object.assign(KK.Game.prototype, {
     const fHit140 = this.aiFortress ? this.aiFortress.checkProjectileHit(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 220, 140, this) : null;
     if (fHit140) { effMax140 = fHit140.t; endPt.set(fHit140.x, fHit140.y, fHit140.z); hitRemote140 = null; }
     let hitFoot140 = null;
-    const gHit140 = this._raycastGroundCombatTargets(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 140, 240, "140mm ETC Cannon");
+    const gHit140 = this._raycastGroundCombatTargets(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 140, 240, `140mm ${sh.toUpperCase()}`);
     if (gHit140) {
       effMax140 = gHit140.t; endPt.set(gHit140.x, gHit140.y, gHit140.z); hitRemote140 = null;
       if (gHit140.kind === "remote_foot") hitFoot140 = gHit140;
@@ -229,14 +229,11 @@ Object.assign(KK.Game.prototype, {
       this.ui.toast("⚠ BREECH MISFIRE! Damaged breech failed to ignite!", true);
       return;
     }
-    if (this.t72ReloadTimer > 0) {
-      this.ui.toast(`Carousel Autoloader cycling... (${this.t72ReloadTimer.toFixed(1)}s)`);
-      return;
-    }
+    if (this.t72ReloadTimer > 0) return;
     const shell = (vs.t72ShellType === "therm" && vs.upgrades.t72SeismicFcs) ? "therm" : (vs.t72ShellType === "ap" ? "ap" : "he");
     const ammoKey = shell === "therm" ? "t72ThermAmmo" : (shell === "ap" ? "t72ApAmmo" : "t72HeAmmo");
     if ((vs[ammoKey] || 0) <= 0) {
-      this.ui.toast(`OUT OF 125mm ${shell.toUpperCase()} SHELLS! Press [R] to switch shell or Resupply at a Town Garage!`, true);
+      this.ui.toast(`OUT OF 125mm ${shell.toUpperCase()} SHELLS! Press [1/2/3] to switch shell or Resupply at a Town Garage!`, true);
       return;
     }
     vs[ammoKey]--;
@@ -284,7 +281,7 @@ Object.assign(KK.Game.prototype, {
     const fHitT = this.aiFortress ? this.aiFortress.checkProjectileHit(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, effMaxT, 185, tankCalNow, this) : null;
     if (fHitT) { effMaxT = fHitT.t; endPt.set(fHitT.x, fHitT.y, fHitT.z); hitRemoteT = null; }
     let hitFootT = null;
-    const gHitT = this._raycastGroundCombatTargets(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, effMaxT, tankCalNow, 180, `${tankCalNow}mm Cannon`);
+    const gHitT = this._raycastGroundCombatTargets(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, effMaxT, tankCalNow, 180, `${tankCalNow}mm ${shell.toUpperCase()}`);
     if (gHitT) {
       effMaxT = gHitT.t; endPt.set(gHitT.x, gHitT.y, gHitT.z); hitRemoteT = null;
       if (gHitT.kind === "remote_foot") hitFootT = gHitT;
@@ -326,9 +323,9 @@ Object.assign(KK.Game.prototype, {
     else this._spawnTracerBeam(mzBeam.tipWorld.x, mzBeam.tipWorld.y, mzBeam.tipWorld.z, endPt.x, endPt.y, endPt.z, tCol, tRad);
     this.particles.emitCrashBurst(endPt.x, endPt.y + 1.0, endPt.z, shell === "he" ? 2.4 : 1.5, "rock", this.weather.weather);
 
-    // COLOSSAL 125mm BLAST + 6.5s MULTI-STAGE MECHANICAL CAROUSEL AUTOLOADER SOUND!
+    // COLOSSAL 125mm BLAST + TIME-SCALED MECHANICAL CAROUSEL AUTOLOADER SOUND!
     this.audio.playTank125mmBlast(vs && vs.vehicleId === "harimau" ? 105 : 125);
-    this.audio.playTankAutoloader();
+    this.audio.playTankAutoloader(this.t72ReloadTotal);
     this.cameraShake = Math.max(this.cameraShake, 0.72);
 
     // v13.995 HF: Exact Physical Barrel-Based Suspension Recoil + Under-Barrel Terrain Shockwave!

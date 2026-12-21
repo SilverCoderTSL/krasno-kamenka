@@ -94,6 +94,11 @@ Object.assign(KK.Game.prototype, {
           this.isDraggingMouse = true;
           return;
         }
+        if (this.armorViewerActive && !this.pointerLocked) {
+          if (this.simulateProtectionShot && this.simulateProtectionShot()) return;
+          this.isDraggingMouse = true;
+          return;
+        }
         if (!this.pointerLocked && this.canvas.requestPointerLock) {
           requestLock();
           if (!isArmed) this.isDraggingMouse = true;
@@ -216,7 +221,14 @@ Object.assign(KK.Game.prototype, {
         this.camZoom = Math.max(0.55, Math.min(2.40, this.camZoom * (e.deltaY > 0 ? 1.12 : 0.89)));
         return;
       }
-      if (this.mouseAimHeld || (this.camMode === 3 && !this.onFoot && !this.ridingWithPeerId)) return;
+      if (this.mouseAimHeld) {
+        e.preventDefault();
+        if (this.gunnerZoomIdx === undefined) this.gunnerZoomIdx = 1;
+        this.gunnerZoomIdx = Math.max(0, Math.min(3, this.gunnerZoomIdx + (e.deltaY < 0 ? 1 : -1)));
+        if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+        return;
+      }
+      if (this.camMode === 3 && !this.onFoot && !this.ridingWithPeerId) return;
       e.preventDefault();
       this.camZoom = Math.max(0.55, Math.min(2.25, this.camZoom * (e.deltaY > 0 ? 1.12 : 0.89)));
     }, { passive: false });
@@ -562,6 +574,7 @@ Object.assign(KK.Game.prototype, {
         this.vehicle.gear = Math.max(-1, this.vehicle.gear - 1);
       }
       else if (code === "Digit4") {
+        if (this.selectTankShellSlot && this.selectTankShellSlot(4)) return;
         this.vehicle.autoShift = !this.vehicle.autoShift;
         this.ui.toast("Transmission [4]: " + (this.vehicle.autoShift ? "AUTOMATIC" : "MANUAL (Q=Down, E=Up)"));
       }
@@ -618,7 +631,10 @@ Object.assign(KK.Game.prototype, {
         }
         // #21 Parking brake icon on dash shows state without toast spam
       }
-      else if (code === "Digit1") this.toggleTrailerHitch();
+      else if (code === "Digit1") {
+        if (this.selectTankShellSlot && this.selectTankShellSlot(1)) return;
+        this.toggleTrailerHitch();
+      }
       else if (code === "Digit5") this.toggleCarCarrierLoad();
       else if (code === "KeyC") {
         if (this.boats && this.boats.activeBoat) {
@@ -663,6 +679,7 @@ Object.assign(KK.Game.prototype, {
         }
       }
       else if (code === "Digit2") {
+        if (this.selectTankShellSlot && this.selectTankShellSlot(2)) return;
         if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "front")) {
           this.ui.toast(this.vehicle.spec.driveType === "RWD" ? "RWD vehicle has no front differential!" : "Tracked drive has no axle diff locks!", true);
         } else if (!(this.vehicle.spec.hasFactoryFrontLock || this.vehicle.vState.upgrades.diffLocks)) {
@@ -673,6 +690,7 @@ Object.assign(KK.Game.prototype, {
         }
       }
       else if (code === "Digit3") {
+        if (this.selectTankShellSlot && this.selectTankShellSlot(3)) return;
         if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "rear")) {
           this.ui.toast(this.vehicle.spec.driveType === "FWD" ? "FWD vehicle has no rear differential!" : "Tracked drive has no axle diff locks!", true);
         } else if (!(this.vehicle.spec.hasFactoryRearLock || this.vehicle.vState.upgrades.diffLocks)) {

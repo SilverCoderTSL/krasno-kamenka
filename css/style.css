@@ -1635,6 +1635,63 @@ body:has(#sea-threat-banner:not(.hidden)) #surreal-echo-banner {
 }
 .flt-ammo-chip.active small { background: #38bdf8; color: #04101c; opacity: 1; font-weight: 900; }
 
+/* v32.8.0 WAR THUNDER GROUND FORCES: PROTECTION ANALYSIS, HIT-CAM, BARREL-LAG CIRCLE & RELOAD RING */
+#armor-viewer-banner {
+  pointer-events: auto !important;
+  display: flex; align-items: center; justify-content: center; flex-wrap: wrap; gap: 12px;
+  padding: 7px 16px;
+}
+#armor-viewer-banner.hidden { display: none !important; }
+.pa-title { color: #38bdf8; font-weight: 900; letter-spacing: 0.7px; }
+.pa-ctrl { display: inline-flex; align-items: center; gap: 6px; font-size: 11px; font-weight: 800; color: #cbd5e1; }
+.pa-ctrl select {
+  background: rgba(10, 16, 26, 0.95); color: #f8fafc; border: 1px solid rgba(56, 189, 248, 0.55);
+  border-radius: 4px; padding: 3px 6px; font-family: monospace; font-size: 11px; cursor: pointer;
+}
+.pa-ctrl input[type="range"] { width: 96px; accent-color: #38bdf8; cursor: pointer; }
+.pa-hint { font-size: 11px; color: #94a3b8; }
+.gunner-reload-svg {
+  position: fixed; left: 50%; top: 50%; width: 64px; height: 64px;
+  margin-left: -32px; margin-top: -32px; pointer-events: none; z-index: 21;
+}
+.gunner-barrel-circle {
+  position: fixed; left: 50%; top: 50%; width: 22px; height: 22px;
+  margin-left: -11px; margin-top: -11px; border-radius: 50%;
+  border: 2px dashed rgba(250, 204, 21, 0.92);
+  box-shadow: 0 0 8px rgba(250, 204, 21, 0.55);
+  pointer-events: none; z-index: 21;
+}
+.gunner-barrel-circle.aligned { border-style: solid; border-color: rgba(52, 211, 153, 0.75); }
+.gunner-fcs-bar {
+  position: fixed; top: 54px; left: 50%; transform: translateX(-50%);
+  display: flex; align-items: center; gap: 14px; padding: 4px 14px;
+  background: rgba(6, 12, 20, 0.76); border: 1px solid rgba(56, 189, 248, 0.35);
+  border-radius: 6px; font-family: monospace; font-size: 11px; font-weight: 800;
+  color: #7dd3fc; pointer-events: none; z-index: 22;
+}
+.gunner-fcs-bar .lwr-alert { color: #f87171; }
+.wt-hitcam-card {
+  position: fixed; top: 82px; right: 16px; width: 204px; padding: 8px 10px;
+  background: rgba(9, 13, 20, 0.92); border: 1.5px solid rgba(56, 189, 248, 0.55);
+  border-radius: 8px; box-shadow: 0 8px 28px rgba(0, 0, 0, 0.65);
+  font-family: monospace; z-index: 27; pointer-events: none;
+}
+.wt-hitcam-card.ricochet { border-color: #f59e0b; }
+.wt-hitcam-card.kill { border-color: #ef4444; background: rgba(28, 9, 12, 0.94); }
+.wt-hitcam-title { font-size: 12px; font-weight: 900; letter-spacing: 0.8px; color: #34d399; text-align: center; margin-bottom: 4px; }
+.wt-hitcam-card.ricochet .wt-hitcam-title { color: #fbbf24; }
+.wt-hitcam-card.kill .wt-hitcam-title { color: #ff4d5a; }
+.wt-hitcam-math { font-size: 10px; color: #cbd5e1; text-align: center; margin-top: 2px; }
+.wt-hitcam-mods { display: flex; flex-wrap: wrap; gap: 4px; justify-content: center; margin-top: 5px; }
+.wt-hitcam-chip {
+  font-size: 9px; font-weight: 800; padding: 2px 5px; border-radius: 3px;
+  background: rgba(239, 68, 68, 0.24); border: 1px solid rgba(239, 68, 68, 0.65); color: #fecaca;
+}
+.wt-hitcam-chip.warn { background: rgba(245, 158, 11, 0.24); border-color: rgba(245, 158, 11, 0.65); color: #fde68a; }
+.mil-chip.clickable { cursor: pointer; }
+.mil-chip small { opacity: 0.7; margin-right: 3px; font-size: 9px; padding: 0 3px; border-radius: 2px; background: rgba(255,255,255,0.12); }
+.mil-chip.active small { background: #38bdf8; color: #04101c; opacity: 1; font-weight: 900; }
+
 /* v22 STAGE 1: Compact Military-Terminal Plane Controls Card (#11) */
 .plane-controls-card {
   position: fixed;

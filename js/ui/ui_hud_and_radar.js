@@ -972,26 +972,27 @@ Object.assign(KK.UIManager.prototype, {
       if (vid === "pzkpfw_140a4") {
         const curSh = vs.p140ShellType || "ap140";
         const shells = [
-          ["ap140",    "APFSDS",   vs.p140ApAmmo || 0],
-          ["hesh140",  "HESH",     vs.p140HeshAmmo || 0],
-          ["therm140", "THERM",    vs.p140ThermAmmo || 0],
-          ["rlg140",   "RLG-140K", vs.p140RlgAmmo || 0]
+          [1, "ap140",    "APFSDS",   vs.p140ApAmmo || 0],
+          [2, "hesh140",  "HESH",     vs.p140HeshAmmo || 0],
+          [3, "therm140", "THERM",    vs.p140ThermAmmo || 0],
+          [4, "rlg140",   "RLG-140K", vs.p140RlgAmmo || 0]
         ];
         const rRem = game.t72ReloadTimer || 0, rTot = game.t72ReloadTotal || 4.8;
         const rPct = rRem > 0 ? Math.max(0, Math.min(100, (1 - rRem / rTot) * 100)) : 100;
         const thLbl = ["DAY", "TRI-FLIR", "RED NVD"][thMode];
+        const apsLeft = game._apsCharges !== undefined ? game._apsCharges : 6;
         htmlM = `
           <div class="mil-row-top">
             <span class="mil-title" style="color:#ff5c77;">Rh-140/56 ETC</span>
             <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct.toFixed(0)}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "RAM " + rRem.toFixed(1) + "s" : "READY"}</span></div>
             ${lockPill}
           </div>
-          <div class="mil-chips">${shells.map(([id, nm, cnt]) => `<span class="mil-chip ${curSh === id ? "active" : ""}">${nm} <b>${cnt}</b></span>`).join("")}</div>
-          <div class="mil-sub">40mm AutoKanone: <b>${vs.p140AutoAmmo || 0}</b> • APS: <b style="color:#00f5ff;">DONNERSCHILD A7</b> • <b>${thLbl}</b></div>`;
+          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})"><small>${n}</small>${nm} <b>${cnt}</b></span>`).join("")}</div>
+          <div class="mil-sub">40mm: <b>${vs.p140AutoAmmo || 0}</b> • APS [G]: <b style="color:${apsLeft > 0 ? "#00f5ff" : "#ef4444"};">${apsLeft}/6</b> • <b>${thLbl}</b></div>`;
       } else if (vid === "t72") {
-        const curSh = vs.t72ShellType || "he";
-        const shells = [["he", "HE-FRAG", vs.t72HeAmmo || 0], ["ap", "APFSDS", vs.t72ApAmmo || 0]];
-        if (vs.upgrades.t72SeismicFcs) shells.push(["therm", "3BK-THERM", vs.t72ThermAmmo || 0]);
+        const curSh = vs.t72ShellType || "ap";
+        const shells = [[1, "ap", "APFSDS", vs.t72ApAmmo || 0], [2, "he", "HE-FRAG", vs.t72HeAmmo || 0]];
+        if (vs.upgrades.t72SeismicFcs) shells.push([3, "therm", "3BK-THERM", vs.t72ThermAmmo || 0]);
         const rRem = game.t72ReloadTimer || 0, rTot = game.t72ReloadTotal || 6.5;
         const rPct = rRem > 0 ? Math.max(0, Math.min(100, (1 - rRem / rTot) * 100)) : 100;
         const thLbl = ["DAY", "FLIR", "NVG"][thMode];
@@ -1002,11 +1003,11 @@ Object.assign(KK.UIManager.prototype, {
             <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct.toFixed(0)}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "LOAD " + rRem.toFixed(1) + "s" : "READY"}</span></div>
             ${lockPill}
           </div>
-          <div class="mil-chips">${shells.map(([id, nm, cnt]) => `<span class="mil-chip ${curSh === id ? "active" : ""}">${nm} <b>${cnt}</b></span>`).join("")}</div>
+          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})"><small>${n}</small>${nm} <b>${cnt}</b></span>`).join("")}</div>
           <div class="mil-sub">14.5mm: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}${vs.upgrades.t72Snorkel ? ` • Snorkel [6]: <b>${snOn ? "UP" : "STOWED"}</b>` : ""}</div>`;
       } else if (vid === "harimau") {
-        const curSh = vs.t72ShellType || "he";
-        const shells = [["he", "HE-FRAG", vs.t72HeAmmo || 0], ["ap", "APFSDS", vs.t72ApAmmo || 0]];
+        const curSh = vs.t72ShellType || "ap";
+        const shells = [[1, "ap", "APFSDS", vs.t72ApAmmo || 0], [2, "he", "HE-FRAG", vs.t72HeAmmo || 0]];
         const rRem = game.t72ReloadTimer || 0, rTot = game.t72ReloadTotal || 5.0;
         const rPct = rRem > 0 ? Math.max(0, Math.min(100, (1 - rRem / rTot) * 100)) : 100;
         const thLbl = ["DAY", "FLIR", "NVG"][thMode];
@@ -1016,7 +1017,7 @@ Object.assign(KK.UIManager.prototype, {
             <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct.toFixed(0)}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "LOAD " + rRem.toFixed(1) + "s" : "READY"}</span></div>
             ${lockPill}
           </div>
-          <div class="mil-chips">${shells.map(([id, nm, cnt]) => `<span class="mil-chip ${curSh === id ? "active" : ""}">${nm} <b>${cnt}</b></span>`).join("")}</div>
+          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})"><small>${n}</small>${nm} <b>${cnt}</b></span>`).join("")}</div>
           <div class="mil-sub">Coax MG: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}</div>`;
       } else if (vid === "bm21") {
         const fm = vs.bm21FireMode === "salvo" ? "10-ROCKET SALVO" : "SINGLE SHOT";

@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.7.0 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.8.0 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -24,10 +24,26 @@ npx serve .
 | **Driving** | `W/A/S/D` Drive/Steer · `Space` Handbrake · `P` Park · `V` 2H/4H/4L · `2/3` Diff Locks · `I` Ignition · `T/Y` Winch/Cut · `U` Flip Rig · `X` 3D X-Ray |
 | **Racetracks** | Drive into the cyan **Start Circle** & press `G` (or click **GO**) for a personal 5→1 launch countdown |
 | **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `L` Flashlight · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
-| **Armor & Turrets** | `LMB` Cannon · `RMB` Scope · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Armor Viewer · `` ` `` LRF/FCS · `MMB` Turret Freeze |
-| **Aviation** | `Mouse` War Thunder Aim Instructor (`N` Keyboard) · `Alt` Free-Look · `W/S` Throttle / WEP · `A/D` Roll Override · `Q` Flaps · `G` Gear · `V` VTOL · `1-5` Guns/AAM/AGM/Bombs/Rockets · `B` Flares · `Space` Airbrake |
+| **Armor & Turrets** | `LMB` Cannon · `RMB` Gunner Sight (`Scroll` 2×–12× Zoom) · `1-4` Direct Shell Select · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Protection Analysis (Click Plate to Sim 3D X-Ray Shot) · `` ` `` LRF/FCS · `MMB` Turret Freeze |
+| **Aviation** | `Arrow Keys` / `Mouse` (`N` Switch KB/Mouse) · `Alt` Free-Look · `W/S` Throttle / WEP · `A/D` Rudder / Roll · `Space` Flaps / Airbrake · `G` Gear · `V` VTOL · `1-5` Guns/AAM/AGM/Bombs/Rockets · `B` Flares |
 | **Naval** | `W/A/S/D` Helm · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `X` Naval X-Ray · `B` Bilge Pump · `R` Damage Control · `G` Decoy Flare · `LMB` Deck Guns · `L/K` Nav Lights / Searchlight |
 | **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.8.0 ONLINE — War Thunder Ground Forces & Protection Analysis Overhaul
+
+### 1. Interactive War Thunder Protection Analysis (`[;]`) & Click-to-Simulate 3D X-Ray Shot (`js/core/ballistics_and_armor.js`, `index.html`, `css/style.css`)
+- **Protection Analysis Toolbar:** Pressing `[;]` opens a floating threat bar with a **9-Shell Threat Selector** (`125mm 3BM42 APFSDS`, `140mm PzFz-140`, `105mm M1060`, `125mm 3BK29 HEAT-FS`, `HESH-140`, `3OF26 HE`, `85mm PG-7V HEAT`, `40mm AP`, `30mm AP`) and a **`50m–2000m` Firing Range Slider** showing live kinetic penetration falloff, effective RHAe (+ ERA bonus), impact angle, ricochet probability, and Green/Yellow/Red penetration verdicts.
+- **Click-to-Simulate 3D X-Ray Shot:** Clicking any armor plate ghosts your tank into 3D X-Ray, fires a 3D penetrator + 8-ray volumetric spall cone (or deflected ricochet vector) inside the hull, and opens the top-right **War Thunder Hit-Cam X-Ray Card** listing struck internal modules.
+
+### 2. Unified Ballistics Solver, ERA/STURM Fixes & Directional AI Tank Armor (`js/core/ballistics_and_armor.js`, `js/core/police_and_wanted.js`, `js/core/world_and_settings.js`, `js/ui/ui_modals.js`)
+- **Single-Source Armor & Penetration Math:** Fixed kinetic penetration range decay, RPG-7V HEAT (`280mm`) & HE-FRAG (`52mm`) values, Kontakt-5 ERA KE+CE degradation (respecting stowed ERA!), active `sturmKit` NERA/ERA protection, `bm21` armor profile, turret-space `gunBarrel` hitboxes, lower-hull T-72B carousel checks, and `RLG-140K` local/militia splash damage.
+- **Directional AI Enemy Tanks & Top-Right Hit-Cam:** Spetsnaz T-72Bs and OMON BTR-80s now feature directional armor zones (Front Glacis, Lower Glacis, Turret, Side Hull, Rear Engine) — side/lower-glacis APFSDS shots can **ammo-rack AI T-72Bs** with `💥 TARGET DESTROYED` + `$CASH / XP` banners while glancing front hits ricochet with sparks & metallic clang! Enemy T-72B shots now route through your ERA & APS pipeline, and `[O]` Command Center adds a 1-click **`🛡 TANKS` (Summon Armored Platoon)** battle button.
+
+### 3. War Thunder Gunner Sight, Variable Scroll Zoom, `[1–4]` Direct Shells & Time-Scaled Audio (`js/core/game_loop_main.js`, `js/core/game_camera_and_prompts.js`, `js/core/input_and_boarding.js`, `js/ui/ui_hud_and_radar.js`, `js/audio/audio_weapons.js`)
+- **Gunner Sight (`RMB`) Overhaul:** Added 4-step **Scroll Wheel Optical Zoom (`2× / 4× / 8× / 12×`)**, **SVG Radial Reload Progress Ring**, projected **Physical Barrel-Bore Lag Circle**, shared FCS/LWR/Zoom/LRF top bar (now visible on T-72B too!), finer `6m` LRF stepping up to `1200m`, and shell-accurate gravity-compensated FCS lead pips.
+- **`[1–4]` Direct Shell Bar, Balanced APS & Synced Audio:** Keys `1–4` directly select tank shells (plus clickable glowing HUD chips) with zero toast spam; Donnerschild APS (`[G]`) now has `6` charges + `3.5s` cooldown; and `playTankAutoloader(dur)` time-scales to exact reload time with a breech-ready chime.
 
 ---
 
