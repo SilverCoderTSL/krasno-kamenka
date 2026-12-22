@@ -2636,6 +2636,8 @@ Object.assign(KK.Game.prototype, {
         this.planes.updateRadarHUD(this.camera, this, dt, "shilka");
       } else if (this.onFoot && this.equippedWeaponId === "igla" && !modalOpen) {
         this.planes.updateRadarHUD(this.camera, this, dt, "manpads");
+      } else if (!this.onFoot && !modalOpen && this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed && this.boats.updateNavalRadarHUD) {
+        this.boats.updateNavalRadarHUD(this.camera, this, this.planes);
       } else {
         this.planes.hideRadarHUD();
       }

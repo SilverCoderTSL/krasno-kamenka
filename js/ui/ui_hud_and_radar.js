@@ -1186,7 +1186,7 @@ Object.assign(KK.UIManager.prototype, {
     const ctx = this._shilkaCtx || (this._shilkaCtx = cv.getContext("2d"));
     const W = cv.width, H = cv.height, cx = W * 0.5, cy = H * 0.5, R = W * 0.44;
     const rangeM = isWarplane ? (ap.spec.radarRange || 4800)
-      : (isWarship ? (ab.id === "sovetsky_soyuz" ? 4500 : (ab.id === "marat" ? 3500 : (ab.id === "liberty" ? 2500 : 2000))) : 1200);
+      : (isWarship ? ((game.boats && game.boats.getNavalRadarRange) ? game.boats.getNavalRadarRange(ab) : 4500) : 1200);
     const blindspots = isWarplane ? (ap.spec.radarBlindspots || []) : [];
     const radarLabel = isWarplane ? (ap.spec.radarName || "AESA")
       : (isWarship ? (ab.id === "sovetsky_soyuz" ? "REDUT-K" : (ab.id === "marat" ? "KDP-6" : (ab.id === "liberty" ? "SG RADAR" : "MR-123 CIWS"))) : "1RL33 RPK-2");
