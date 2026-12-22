@@ -786,8 +786,13 @@ Object.assign(KK.UIManager.prototype, {
           const nzLbls = ["2.0×", "4.0×", "8.0×"];
           setTxt("naval-zoom-lbl", `BINOC ${nzLbls[game.navalZoomIdx !== undefined ? game.navalZoomIdx : 1] || "4.0×"} [SCROLL]`);
           const shNames = { HE: "HE-FRAG", AP: "SAP-AP", VT: "HE-VT FLAK" };
-          setTxt("naval-shell-lbl", `SHELL: ${shNames[activeBoat.shellType || "HE"]}`);
-          setTxt("naval-turret-lbl", (activeBoat.gunCd || 0) > 0.05 ? `RELOAD ${activeBoat.gunCd.toFixed(1)}s` : "SALVO READY");
+          const grpLbls = { main: "MAIN", secondary: "SEC", aa: "AA" };
+          const curGrp = activeBoat.weaponGroup || "main";
+          setTxt("naval-shell-lbl", `[N] ${grpLbls[curGrp] || "MAIN"} • ${shNames[activeBoat.shellType || "HE"]}`);
+          const slewErr = activeBoat.turretAlignErrDeg || 0;
+          setTxt("naval-turret-lbl", (activeBoat.gunCd || 0) > 0.05
+            ? `RELOAD ${activeBoat.gunCd.toFixed(1)}s`
+            : (slewErr > 5 ? `SLEWING ${slewErr}°` : "SALVO READY"));
         }
       }
 
@@ -814,7 +819,10 @@ Object.assign(KK.UIManager.prototype, {
       if (hpPct <= 35 && !activeBoat.sinking) navWarns.push(`⚠ HULL CRITICAL (${hpPct}%) — [T] DAMAGE CONTROL`);
       if (!activeBoat.deckLocked && maxT > 0 && (activeBoat.waterDepth || 0) > 5.0) navWarns.push("⚠ RAMP OPEN AT SEA [U] — DOWNFLOODING RISK!");
       if (activeBoat.xrayOn) navWarns.push("🩻 NAVAL X-RAY ACTIVE [X]");
-      if (sp.armed && navWarns.length < 3) navWarns.push(`🎯 ${sp.gunName || "DECK GUNS"} [LMB] • [RMB] BINOCULARS • [R] SHELLS`);
+      if (sp.armed && navWarns.length < 3) {
+        const bGrpName = { main: "MAIN", secondary: "SECONDARY", aa: "ANTI-AIR" }[activeBoat.weaponGroup || "main"] || "MAIN";
+        navWarns.push(`🎯 [${bGrpName}] [LMB] FIRE • [N] SWITCH GUNS • [R] SHELLS • [RMB] BINOC`);
+      }
       setTxt("hud-warnings", navWarns.slice(0, 4).join(" • "));
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activeBoat.gx, activeBoat.gz);
       this.drawCompassAndRadar(game);
@@ -1153,17 +1161,19 @@ Object.assign(KK.UIManager.prototype, {
     if (!wrap || !cv) return;
 
     const ap = game.planes && game.planes.activePlane;
+    const ab = game.boats && game.boats.activeBoat;
     const isWarplane = !!(ap && ap.spec && ap.spec.military && !game.photoMode);
-    const isShilka = (!game.photoMode && !game.onFoot && !game.ridingWithPeerId && !ap &&
+    const isWarship = !!(!game.photoMode && !game.onFoot && !ap && ab && ab.spec && ab.spec.armed);
+    const isShilka = (!game.photoMode && !game.onFoot && !game.ridingWithPeerId && !ap && !ab &&
                       game.vehicle && game.vehicle.vState.vehicleId === "shilka" && !!game.shilkaRadarOn);
-    const show = isWarplane || isShilka;
+    const show = isWarplane || isWarship || isShilka;
 
     if (this._hudLastVal["shilka-radar-wrap:c:hidden"] !== !show) {
       this._hudLastVal["shilka-radar-wrap:c:hidden"] = !show;
       wrap.classList.toggle("hidden", !show);
     }
     if (!show) return;
-    const wantBottom = isWarplane ? "292px" : "320px";
+    const wantBottom = isWarplane ? "292px" : (isWarship ? "310px" : "320px");
     if (this._hudLastVal["shilka-radar-wrap:b"] !== wantBottom) {
       this._hudLastVal["shilka-radar-wrap:b"] = wantBottom;
       wrap.style.bottom = wantBottom;
@@ -1173,9 +1183,11 @@ Object.assign(KK.UIManager.prototype, {
     if (this._ppiTick !== 0) return;
     const ctx = this._shilkaCtx || (this._shilkaCtx = cv.getContext("2d"));
     const W = cv.width, H = cv.height, cx = W * 0.5, cy = H * 0.5, R = W * 0.44;
-    const rangeM = isWarplane ? (ap.spec.radarRange || 4800) : 1200;
+    const rangeM = isWarplane ? (ap.spec.radarRange || 4800)
+      : (isWarship ? (ab.id === "sovetsky_soyuz" ? 4500 : (ab.id === "marat" ? 3500 : (ab.id === "liberty" ? 2500 : 2000))) : 1200);
     const blindspots = isWarplane ? (ap.spec.radarBlindspots || []) : [];
-    const radarLabel = isWarplane ? (ap.spec.radarName || "AESA") : "1RL33 RPK-2";
+    const radarLabel = isWarplane ? (ap.spec.radarName || "AESA")
+      : (isWarship ? (ab.id === "sovetsky_soyuz" ? "REDUT-K" : (ab.id === "marat" ? "KDP-6" : (ab.id === "liberty" ? "SG RADAR" : "MR-123 CIWS"))) : "1RL33 RPK-2");
 
     // Dark phosphor CRT background
     ctx.fillStyle = "#04130a";
@@ -1228,10 +1240,15 @@ Object.assign(KK.UIManager.prototype, {
     ctx.moveTo(cx, cy - 5); ctx.lineTo(cx - 3.5, cy + 4); ctx.lineTo(cx + 3.5, cy + 4);
     ctx.closePath(); ctx.fill();
 
-    const px = isWarplane ? ap.gx : game.vehicle.pos.x;
-    const pz = isWarplane ? ap.gz : game.vehicle.pos.z;
-    const fwd = this._tmpFwd.set(0, 0, 1).applyQuaternion(isWarplane ? ap.quat : game.vehicle.quat);
-    const headAng = Math.atan2(fwd.x, fwd.z);
+    const px = isWarplane ? ap.gx : (isWarship ? ab.gx : game.vehicle.pos.x);
+    const pz = isWarplane ? ap.gz : (isWarship ? ab.gz : game.vehicle.pos.z);
+    let headAng = 0;
+    if (isWarship) {
+      headAng = ab.yaw || 0;
+    } else {
+      const fwd = this._tmpFwd.set(0, 0, 1).applyQuaternion(isWarplane ? ap.quat : game.vehicle.quat);
+      headAng = Math.atan2(fwd.x, fwd.z);
+    }
     let hits = 0;
 
     const plotBlip = (tx, tz, lbl, col, shape = "dot", isLocked = false) => {
@@ -1239,7 +1256,6 @@ Object.assign(KK.UIManager.prototype, {
       const dist = Math.hypot(dx, dz);
       if (dist > rangeM) return;
       const worldAng = Math.atan2(dx, dz);
-      // Clockwise bearing from nose (0° = dead ahead, 90° = right wing, 180° = tail, 270° = left wing)
       const cwRad = headAng - worldAng;
       const relDeg = ((cwRad * 180 / Math.PI) % 360 + 360) % 360;
       if (isWarplane && game.planes && game.planes.isBearingInBlindspot(relDeg, blindspots)) return;
@@ -1282,6 +1298,49 @@ Object.assign(KK.UIManager.prototype, {
         const shortLbl = (t.name || t.kind).split(" ")[0].slice(0, 7);
         plotBlip(t.gx, t.gz, shortLbl, col, shp, lockId === t.id);
       }
+    } else if (isWarship) {
+      // 1. Surface Warships (Enemy Corvettes & Gunboats)
+      const ebs = game.boats && game.boats.enemyBoats;
+      if (ebs) {
+        for (const eb of ebs) {
+          if (eb.sinking) continue;
+          plotBlip(eb.gx, eb.gz, eb.heavy ? "GUNBOAT" : "CORV", "#ff9f1c", "gnd", false);
+        }
+      }
+      // 2. Ocean Cryptids (IJN Yamato, Kraken, Megalodon)
+      if (game.oceanCryptids) {
+        const oc = game.oceanCryptids;
+        if (oc.yamato && oc.yamato.state !== "dormant") plotBlip(oc.yamato.gx, oc.yamato.gz, "YAMATO", "#ff3b5c", "kaiju", true);
+        if (oc.kraken && oc.kraken.state !== "dormant") plotBlip(oc.kraken.gx, oc.kraken.gz, "KRAKEN", "#ff3b5c", "kaiju", false);
+        if (oc.megalodon && oc.megalodon.state !== "dormant") plotBlip(oc.megalodon.gx, oc.megalodon.gz, "MEGA", "#ff3b5c", "kaiju", false);
+      }
+      // 3. Coastal Ground Targets (AI Fortress Turrets, Hostile Armor & Coastal Cryptids)
+      if (game.aiFortress && game.aiFortress.turrets) {
+        for (const t of game.aiFortress.turrets) {
+          if (!t || t.dead) continue;
+          plotBlip(t.gx, t.gz, "FORT", "#ffd166", "gnd", false);
+        }
+      }
+      if (game.militaryCamp && game.militaryCamp.enemies) {
+        for (const en of game.militaryCamp.enemies) {
+          if (!en || en.dead) continue;
+          plotBlip(en.gx, en.gz, "ARMOR", "#ffd166", "gnd", false);
+        }
+      }
+      if (game.cryptids && game.cryptids.allList) {
+        for (const c of game.cryptids.allList) {
+          if (c.state === "dormant") continue;
+          plotBlip(c.gx, c.gz, c.kind === "godzilla" ? "KAIJU" : c.kind.slice(0, 6).toUpperCase(), "#ff3b5c", "kaiju", false);
+        }
+      }
+      // 4. Air-Search Radar (tracks nearby aircraft if the warship carries Anti-Air weapons!)
+      const hasAA = !!(ab.deckGuns && ab.deckGuns.some((g) => g.group === "aa" || g.cal <= 40));
+      if (hasAA && game.world && game.world.reconJets) {
+        for (const j of game.world.reconJets) {
+          if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
+          plotBlip(j.gx, j.gz, "BANDIT", "#38bdf8", "air", false);
+        }
+      }
     } else {
       if (game.cryptids && game.cryptids.allList) {
         for (const c of game.cryptids.allList) {
@@ -1295,7 +1354,7 @@ Object.assign(KK.UIManager.prototype, {
       }
     }
 
-    // Cardinal nose marker ("N" / "^") cleanly inside top of circle
+    // Cardinal nose marker ("FWD") cleanly inside top of circle
     ctx.fillStyle = "rgba(99, 255, 159, 0.85)";
     ctx.font = "bold 9px monospace";
     ctx.textAlign = "center";
@@ -1306,7 +1365,7 @@ Object.assign(KK.UIManager.prototype, {
     const hdrEl = this._getEl("shilka-radar-hdr");
     const ftrEl = this._getEl("shilka-radar-ftr");
     const hdrTxt = `${radarLabel} • ${(rangeM / 1000).toFixed(1)}KM${(isWarplane && blindspots.length > 0) ? " • 🟫BLIND" : ""}`;
-    const ftrTxt = isWarplane ? `${hits} TGT • ▲AIR ■GND ◆KAIJU` : `${hits} CONTACTS • 360°`;
+    const ftrTxt = (isWarplane || isWarship) ? `${hits} TGT • ▲AIR ■SURF ◆KAIJU` : `${hits} CONTACTS • 360°`;
     if (hdrEl && this._hudLastVal["shilka-radar-hdr:t"] !== hdrTxt) {
       this._hudLastVal["shilka-radar-hdr:t"] = hdrTxt;
       hdrEl.textContent = hdrTxt;

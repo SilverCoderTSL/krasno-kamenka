@@ -489,6 +489,10 @@ Object.assign(KK.Game.prototype, {
         if (!e.repeat) this.toggleCruiseControl();
       }
       else if (code === "KeyN" && !e.repeat) {
+        if (!this.onFoot && this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
+          if (this.boats.cycleWeaponGroup) this.boats.cycleWeaponGroup(this.boats.activeBoat, this.ui, this.audio);
+          return;
+        }
         const gPos = this.onFoot ? { x: this.playerFoot.x, z: this.playerFoot.z } : { x: this.vehicle.pos.x, z: this.vehicle.pos.z };
         if (this.world && this.world.tryTogglePepelBastionGate) {
           this.world.tryTogglePepelBastionGate(gPos.x, gPos.z, this);
@@ -657,9 +661,9 @@ Object.assign(KK.Game.prototype, {
       else if (code === "Digit5") this.toggleCarCarrierLoad();
       else if (code === "KeyC") {
         if (this.boats && this.boats.activeBoat) {
-          this.boatCamMode = (this.boatCamMode + 1) % 4;
+          this.boatCamMode = (this.boatCamMode + 1) % 2;
           this.camOrbitYaw = 0; this.camOrbitPitch = 0;
-          this.ui.toast("Naval Camera [C]: " + ["Wide Helm Chase Cam", "Bridge / First-Person Helm", "Cargo Deck / Loading Cam", "Low Waterline Cinematic Cam"][this.boatCamMode]);
+          this.ui.toast("Naval Camera [C]: " + ["Wide Helm Chase Cam", "First-Person Bridge Helm"][this.boatCamMode]);
           return;
         }
         this.camMode = (this.camMode === 3) ? 0 : 3;
