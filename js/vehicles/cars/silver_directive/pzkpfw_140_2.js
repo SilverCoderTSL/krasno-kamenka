@@ -112,11 +112,16 @@ KK.VehicleBuilder.registerCar("pzkpfw_140_2", function(ctx) {
     chassis.add(podGrp);
   }
 
-  // Expose lightweight trackSys animator for builder_vehicle_assembly
+  // Expose lightweight quad-track animator for builder_vehicle_assembly
   trackSys = {
-    update(dt, speed, steer) {
-      const spin = (speed || 0) * dt * 2.1;
-      for (let i = 0; i < podWheels.length; i++) podWheels[i].rotation.x += spin;
+    update(dt, speed, steer, st) {
+      const sp = (st && st.wheelSpins && typeof st.wheelSpins[0] === "number") ? st.wheelSpins[0] : null;
+      if (sp !== null) {
+        for (let i = 0; i < podWheels.length; i++) podWheels[i].rotation.x = sp;
+      } else {
+        const spin = (speed || 0) * dt * 0.65;
+        for (let i = 0; i < podWheels.length; i++) podWheels[i].rotation.x += spin;
+      }
     }
   };
 

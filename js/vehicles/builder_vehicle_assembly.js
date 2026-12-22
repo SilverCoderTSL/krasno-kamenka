@@ -2735,7 +2735,9 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
 
-        if (trackSys && !state.skipTracks && (wheelAssemblies.length === 12 || wheelAssemblies.length === 14)) {
+        if (trackSys && typeof trackSys.update === "function" && !state.skipTracks) {
+          trackSys.update(dt, state.speedKmh || 0, state.steer || 0, state);
+        } else if (trackSys && trackSys.left && trackSys.right && !state.skipTracks && (wheelAssemblies.length === 12 || wheelAssemblies.length === 14)) {
           const zAxis = _trkZAxis;
           const updateClosedTrack = (sideObj, isRight) => {
             const trkHp = isRight ? (state.trackR !== undefined ? state.trackR : 100) : (state.trackL !== undefined ? state.trackL : 100);
