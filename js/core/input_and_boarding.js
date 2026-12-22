@@ -1192,7 +1192,8 @@ Object.assign(KK.Game.prototype, {
 
   summonAndOptionallyBoardBoat(boatId, autoBoard = false) {
     const bSpec = KK.BOATS && KK.BOATS[boatId];
-    if (!this.ownedBoats[boatId] && !(bSpec && bSpec.devOnly && this.devUnlocked)) { this.ui.toast("Unlock this boat first!", true); return; }
+    const isDev = !!(this.isDevVerifiedUser && this.isDevVerifiedUser());
+    if (!this.ownedBoats[boatId] && !(bSpec && bSpec.devOnly && isDev)) { this.ui.toast("Unlock this boat first!", true); return; }
     const portInfo = this.activeHarborPort || (this.boats && this.boats.findNearbyPort(
       this.onFoot ? this.playerFoot.x : this.vehicle.pos.x,
       this.onFoot ? this.playerFoot.z : this.vehicle.pos.z, 90

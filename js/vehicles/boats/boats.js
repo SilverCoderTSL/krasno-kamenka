@@ -193,10 +193,50 @@ KK.BoatManager = class BoatManager {
       ctx.beginPath(); ctx.moveTo(0, 154); ctx.lineTo(512, 140); ctx.lineTo(512, 175); ctx.lineTo(0, 185); ctx.closePath(); ctx.fill();
       ctx.fillStyle = "#ffffff"; ctx.font = "italic 900 34px monospace"; ctx.textAlign = "center";
       ctx.fillText("STRELA-X1", 275, 118);
+    } else if (key === "bb_teak") {
+      // Authentic Battleship Planked Teak Wood Deck with tarred black caulking seams & plank tone variation
+      ctx.fillStyle = "#9a7c54"; ctx.fillRect(0, 0, 512, 256);
+      for (let py = 0; py < 256; py += 12) {
+        const shade = ((py * 17) % 19) - 9;
+        ctx.fillStyle = `rgb(${152 + shade},${122 + shade},${82 + Math.round(shade * 0.7)})`;
+        ctx.fillRect(0, py, 512, 11);
+        ctx.fillStyle = "rgba(24,18,12,0.52)";
+        ctx.fillRect(0, py + 11, 512, 1);
+        // Staggered plank butt-joints
+        const off = ((py / 12) % 3) * 140 + 40;
+        for (let bx = off; bx < 512; bx += 192) {
+          ctx.fillRect(bx, py, 2, 12);
+        }
+      }
+    } else if (key === "bb_steel") {
+      // Riveted Soviet Baltic Fleet Armored Hull Steel with horizontal strakes, weld seams & salt streaks
+      ctx.fillStyle = "#6c7a86"; ctx.fillRect(0, 0, 512, 256);
+      for (let sy = 0; sy < 256; sy += 32) {
+        const d = ((sy * 13) % 11) - 5;
+        ctx.fillStyle = `rgb(${106 + d},${119 + d},${131 + d})`;
+        ctx.fillRect(0, sy, 512, 31);
+        ctx.fillStyle = "rgba(20,28,36,0.45)";
+        ctx.fillRect(0, sy + 31, 512, 1.5);
+        // Rivet dots along strake seam
+        ctx.fillStyle = "rgba(200,215,228,0.28)";
+        for (let rx = 8; rx < 512; rx += 16) ctx.fillRect(rx, sy + 28, 2, 2);
+      }
+      ctx.strokeStyle = "rgba(22,30,38,0.38)"; ctx.lineWidth = 1.5;
+      for (let x = 0; x < 512; x += 85) { ctx.beginPath(); ctx.moveTo(x, 0); ctx.lineTo(x, 256); ctx.stroke(); }
+      for (let r = 0; r < 12; r++) {
+        const rx = (r * 43 + 17) % 496;
+        const grad = ctx.createLinearGradient(0, 0, 0, 145);
+        grad.addColorStop(0, "rgba(110,60,34,0.28)");
+        grad.addColorStop(1, "rgba(110,60,34,0)");
+        ctx.fillStyle = grad;
+        ctx.fillRect(rx, 0, 6 + (r % 3) * 3, 145);
+      }
     }
 
     const tex = new THREE.CanvasTexture(cv);
     tex.wrapS = tex.wrapT = THREE.RepeatWrapping;
+    if (key === "bb_teak") tex.repeat.set(0.14, 0.14);
+    else if (key === "bb_steel") tex.repeat.set(0.08, 0.08);
     this._texCache[key] = tex;
     return tex;
   }
@@ -1153,22 +1193,27 @@ KK.BoatManager = class BoatManager {
       attachSearchlightHousing(0, 14.0, 3.8);
     } else if (boatId === "marat" || boatId === "sovetsky_soyuz") {
       // ======================================================================
-      // MUSEUM-GRADE SOVIET BATTLESHIPS:
+      // MUSEUM-GRADE SOVIET BATTLESHIPS (v32.10.2 HYPER-DETAILED REMODEL):
       // 1) "MARAT" (Gangut/Sevastopol-Class Dreadnought, 1931 Refit — 184m × 27m, 4×3 305mm)
       // 2) "SOVETSKY SOYUZ" (Project 23 Scrapped 1938 Super-Battleship — 269m × 38.9m, 3×3 406mm)
       // ======================================================================
       const isSoyuz = (boatId === "sovetsky_soyuz");
-      const matHullGrey = new THREE.MeshStandardMaterial({ map: this._getNavalTex("naval_steel"), color: isSoyuz ? 0x5c6873 : 0x6f7c87, roughness: 0.62, metalness: 0.42 });
-      const matSuperGrey = new THREE.MeshStandardMaterial({ color: isSoyuz ? 0x6e7b86 : 0x7d8a94, roughness: 0.65, metalness: 0.36 });
-      const matBeltSteel = new THREE.MeshStandardMaterial({ color: 0x3b444d, roughness: 0.50, metalness: 0.62 });
-      const matBootBlk   = new THREE.MeshStandardMaterial({ color: 0x15191e, roughness: 0.85, metalness: 0.25 });
-      const matTeakDeck  = new THREE.MeshStandardMaterial({ color: isSoyuz ? 0x9c7b52 : 0x8f714b, roughness: 0.86, metalness: 0.06 });
-      const matGunSteel  = new THREE.MeshStandardMaterial({ color: 0x2f363e, roughness: 0.36, metalness: 0.80 });
-      const matBlastBag  = new THREE.MeshStandardMaterial({ color: 0xd9d6cc, roughness: 0.92, metalness: 0.04 });
-      const matFunnelCap = new THREE.MeshStandardMaterial({ color: 0x1b1f24, roughness: 0.78, metalness: 0.35 });
+      const matHullGrey  = new THREE.MeshStandardMaterial({ map: this._getNavalTex("bb_steel"), color: isSoyuz ? 0xc0ccd6 : 0xd2dce4, roughness: 0.58, metalness: 0.44 });
+      const matSuperGrey = new THREE.MeshStandardMaterial({ map: this._getNavalTex("bb_steel"), color: isSoyuz ? 0xd4dfe8 : 0xe0e8ee, roughness: 0.62, metalness: 0.36 });
+      const matBeltSteel = new THREE.MeshStandardMaterial({ color: 0x37414b, roughness: 0.46, metalness: 0.68 });
+      const matBootBlk   = new THREE.MeshStandardMaterial({ color: 0x14181d, roughness: 0.85, metalness: 0.25 });
+      const matTeakDeck  = new THREE.MeshStandardMaterial({ map: this._getNavalTex("bb_teak"), roughness: 0.84, metalness: 0.06 });
+      const matGunSteel  = new THREE.MeshStandardMaterial({ color: 0x2b323a, roughness: 0.34, metalness: 0.84 });
+      const matBlastBag  = new THREE.MeshStandardMaterial({ color: 0xddd9ce, roughness: 0.92, metalness: 0.04 });
+      const matFunnelCap = new THREE.MeshStandardMaterial({ color: 0x161a1f, roughness: 0.78, metalness: 0.35 });
+      const matBrass     = new THREE.MeshStandardMaterial({ color: 0xd4a446, roughness: 0.35, metalness: 0.85 });
+      const matPorthole  = new THREE.MeshStandardMaterial({ color: 0xffd166, emissive: 0xffa62b, emissiveIntensity: 0.65, roughness: 0.3, metalness: 0.2 });
+      const matWhiteTrim = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.65, metalness: 0.10 });
+      const matBoatWood  = new THREE.MeshStandardMaterial({ color: 0x7c4a24, roughness: 0.76, metalness: 0.08 });
       const matRedStar   = new THREE.MeshStandardMaterial({ color: 0xc92a2a, emissive: 0x450a0a, emissiveIntensity: 0.35, roughness: 0.45, metalness: 0.2 });
       const matEnsignWht = new THREE.MeshStandardMaterial({ color: 0xf1f5f9, roughness: 0.75, side: THREE.DoubleSide });
       const matEnsignBlu = new THREE.MeshStandardMaterial({ color: 0x0284c7, roughness: 0.75, side: THREE.DoubleSide });
+      const matRailDark  = new THREE.MeshStandardMaterial({ color: 0x222830, roughness: 0.6, metalness: 0.6 });
 
       const makeWarshipPlanform = (halfB, bowZ, sternZ, shFwdZ, shAftZ) => {
         const sh = new THREE.Shape();
@@ -1183,7 +1228,7 @@ KK.BoatManager = class BoatManager {
         return sh;
       };
       const addTier = (shape, h, yBot, mat) => {
-        const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 16 });
+        const geo = new THREE.ExtrudeGeometry(shape, { depth: h, bevelEnabled: false, curveSegments: 18 });
         geo.rotateX(-Math.PI * 0.5);
         const m = new THREE.Mesh(geo, mat);
         m.position.y = yBot;
@@ -1198,101 +1243,191 @@ KK.BoatManager = class BoatManager {
       const shAft  = isSoyuz ? -78.0 : -56.0;
       const deckY  = isSoyuz ? 7.4 : 5.8;
 
-      // 1. Multi-tier Armored Warship Hull (Crimson Anti-Fouling -> Black Boot-Top -> Armored Belt -> Flared Freeboard -> Teak Deck)
-      addTier(makeWarshipPlanform(halfB * 0.91, bowZ - 5.5, sternZ + 4.5, shFwd - 2, shAft + 2), 4.2, -3.6, matRedOxide);
-      addTier(makeWarshipPlanform(halfB * 0.95, bowZ - 3.2, sternZ + 2.5, shFwd - 1, shAft + 1), 1.2,  0.6, matBootBlk);
-      addTier(makeWarshipPlanform(halfB * 0.985, bowZ - 1.2, sternZ + 1.0, shFwd, shAft), deckY - 1.8, 1.8, matHullGrey);
-      addTier(makeWarshipPlanform(halfB * 0.96, bowZ - 1.5, sternZ + 1.4, shFwd, shAft), 0.20, deckY - 0.12, matTeakDeck);
+      // 1. Multi-tier Armored Warship Hull (Anti-Fouling -> Boot-Top -> Flared Freeboard -> Planked Teak Deck)
+      addTier(makeWarshipPlanform(halfB * 0.90, bowZ - 5.5, sternZ + 4.5, shFwd - 2, shAft + 2), 4.2, -3.6, matRedOxide);
+      addTier(makeWarshipPlanform(halfB * 0.945, bowZ - 3.2, sternZ + 2.5, shFwd - 1, shAft + 1), 1.25, 0.6, matBootBlk);
+      addTier(makeWarshipPlanform(halfB * 0.985, bowZ - 1.2, sternZ + 1.0, shFwd, shAft), deckY - 1.85, 1.85, matHullGrey);
+      addTier(makeWarshipPlanform(halfB * 0.962, bowZ - 1.5, sternZ + 1.4, shFwd, shAft), 0.22, deckY - 0.12, matTeakDeck);
 
-      // Sloped Main Armored Citadel Belt Strake (port & starboard)
+      // Sloped Main Armored Citadel Belt Strake + Anti-Torpedo Bulges + Warm-Lit Brass Porthole Rows
       const beltLen = isSoyuz ? 156 : 112;
       for (const sx of [-1, 1]) {
-        const belt = new THREE.Mesh(new THREE.BoxGeometry(0.95, isSoyuz ? 3.2 : 2.5, beltLen), matBeltSteel);
-        belt.position.set(sx * (halfB * 0.975), 3.1, -3);
-        grp.add(belt);
+        const belt = new THREE.Mesh(new THREE.BoxGeometry(1.15, isSoyuz ? 3.4 : 2.6, beltLen), matBeltSteel);
+        belt.position.set(sx * (halfB * 0.985), 3.1, -3); grp.add(belt);
+        // Anti-torpedo underwater bulge
+        const bulge = new THREE.Mesh(new THREE.BoxGeometry(1.4, 2.2, beltLen * 0.85), matBootBlk);
+        bulge.position.set(sx * (halfB * 0.96), 0.7, -3); grp.add(bulge);
+        // Illuminated brass cabin porthole row along upper freeboard
+        const pStep = isSoyuz ? 9.5 : 7.8;
+        for (let pz = shAft + 8; pz <= shFwd - 6; pz += pStep) {
+          const ph = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 0.18, 8), matPorthole);
+          ph.rotation.z = Math.PI * 0.5;
+          ph.position.set(sx * (halfB * 0.992), deckY - 1.25, pz);
+          grp.add(ph);
+        }
+        // Perimeter Deck Stanchion Railings (Port & Starboard)
+        const railLen = shFwd - shAft;
+        const topRail = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, railLen), matRailDark);
+        topRail.position.set(sx * (halfB * 0.955), deckY + 1.15, (shFwd + shAft) * 0.5); grp.add(topRail);
+        const midRail = new THREE.Mesh(new THREE.BoxGeometry(0.08, 0.08, railLen), matRailDark);
+        midRail.position.set(sx * (halfB * 0.955), deckY + 0.60, (shFwd + shAft) * 0.5); grp.add(midRail);
+        // Twin Mooring Bollards along deck edge
+        for (let bz = shAft + 10; bz <= shFwd - 10; bz += 26) {
+          const bol = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.36, 0.75, 8), matBootBlk);
+          bol.position.set(sx * (halfB * 0.90), deckY + 0.42, bz); grp.add(bol);
+        }
       }
 
-      // Raised Forecastle Sheer at Bow (authentic Atlantic clipper bow for Soyuz, icebreaker sheer for Marat)
+      // Raised Forecastle Sheer at Bow + V-Shaped Armored Wave Breakwater + Twin Brass Capstans + Recessed Hall Anchors
       const focsleZ0 = isSoyuz ? 66.0 : 48.0;
+      const focsleH  = isSoyuz ? 2.1 : 1.4;
       const focsleShape = new THREE.Shape();
       focsleShape.moveTo(0, -bowZ);
       focsleShape.quadraticCurveTo(halfB * 0.56, -(bowZ - (bowZ - shFwd) * 0.45), halfB * 0.97, -focsleZ0);
       focsleShape.lineTo(-halfB * 0.97, -focsleZ0);
       focsleShape.quadraticCurveTo(-halfB * 0.56, -(bowZ - (bowZ - shFwd) * 0.45), 0, -bowZ);
-      addTier(focsleShape, isSoyuz ? 2.0 : 1.35, deckY, matHullGrey);
-      addTier(focsleShape, 0.16, deckY + (isSoyuz ? 1.98 : 1.33), matTeakDeck);
+      addTier(focsleShape, focsleH, deckY, matHullGrey);
+      addTier(focsleShape, 0.18, deckY + focsleH - 0.02, matTeakDeck);
 
-      // Bow Soviet Crest, Anchor Chains & Capstans
-      const bowStar = new THREE.Mesh(new THREE.CylinderGeometry(isSoyuz ? 1.6 : 1.1, isSoyuz ? 1.6 : 1.1, 0.35, 5), matRedStar);
-      bowStar.rotation.x = Math.PI * 0.5;
-      bowStar.position.set(0, deckY + (isSoyuz ? 0.8 : 0.4), bowZ - 1.4);
-      grp.add(bowStar);
+      const fcTopY = deckY + focsleH + 0.16;
+      // V-shaped steel bow wave breakwater
       for (const sx of [-1, 1]) {
-        const chain = new THREE.Mesh(new THREE.BoxGeometry(0.45, 0.22, isSoyuz ? 24 : 16), matBootBlk);
-        chain.position.set(sx * (isSoyuz ? 4.2 : 3.0), deckY + (isSoyuz ? 2.18 : 1.50), bowZ - (isSoyuz ? 24 : 18));
-        chain.rotation.y = sx * -0.18;
-        grp.add(chain);
+        const bw = new THREE.Mesh(new THREE.BoxGeometry(isSoyuz ? 10.5 : 7.2, 1.15, 0.45), matBeltSteel);
+        bw.position.set(sx * (isSoyuz ? 4.4 : 3.0), fcTopY + 0.55, bowZ - (isSoyuz ? 32 : 21));
+        bw.rotation.y = sx * -0.42;
+        grp.add(bw);
+        // Heavy stud-link anchor chain + brass anchor capstan + recessed Hall anchor on hull side
+        const chain = new THREE.Mesh(new THREE.BoxGeometry(0.52, 0.24, isSoyuz ? 26 : 17), matBootBlk);
+        chain.position.set(sx * (isSoyuz ? 3.8 : 2.7), fcTopY + 0.12, bowZ - (isSoyuz ? 21 : 15));
+        chain.rotation.y = sx * -0.18; grp.add(chain);
+        const capstan = new THREE.Mesh(new THREE.CylinderGeometry(0.85, 1.05, 1.35, 12), matBrass);
+        capstan.position.set(sx * (isSoyuz ? 4.8 : 3.4), fcTopY + 0.65, bowZ - (isSoyuz ? 36 : 24)); grp.add(capstan);
+        const hawse = new THREE.Mesh(new THREE.TorusGeometry(0.9, 0.28, 6, 12), matBeltSteel);
+        hawse.rotation.y = Math.PI * 0.5;
+        hawse.position.set(sx * (halfB * 0.55), deckY + 0.2, bowZ - (isSoyuz ? 18 : 13)); grp.add(hawse);
+        const anchorFluke = new THREE.Mesh(new THREE.BoxGeometry(0.55, 2.8, 1.8), matBootBlk);
+        anchorFluke.position.set(sx * (halfB * 0.56), deckY - 1.2, bowZ - (isSoyuz ? 18 : 13)); grp.add(anchorFluke);
       }
+      // Bow Soviet Crest & Jackstaff
+      const bowStar = new THREE.Mesh(new THREE.CylinderGeometry(isSoyuz ? 1.75 : 1.2, isSoyuz ? 1.75 : 1.2, 0.38, 5), matRedStar);
+      bowStar.rotation.x = Math.PI * 0.5;
+      bowStar.position.set(0, deckY + (isSoyuz ? 0.9 : 0.45), bowZ - 1.3); grp.add(bowStar);
+      const jackStaff = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.15, 7.5, 6), matSuperGrey);
+      jackStaff.position.set(0, fcTopY + 3.7, bowZ - 3.2); grp.add(jackStaff);
+
+      // Helper: Detailed Admiral's Motor Launch / Ship's Boat in Steel Davit Cradles
+      const addShipsBoat = (bx, by, bz, scale = 1.0) => {
+        const bg = new THREE.Group();
+        bg.position.set(bx, by, bz);
+        const bh = new THREE.Mesh(new THREE.BoxGeometry(2.1 * scale, 1.05 * scale, 7.6 * scale), matWhiteTrim);
+        bg.add(bh);
+        const bd = new THREE.Mesh(new THREE.BoxGeometry(1.85 * scale, 0.22 * scale, 6.8 * scale), matBoatWood);
+        bd.position.y = 0.55 * scale; bg.add(bd);
+        const bc = new THREE.Mesh(new THREE.BoxGeometry(1.5 * scale, 0.85 * scale, 2.4 * scale), matWhiteTrim);
+        bc.position.set(0, 0.95 * scale, 0.4 * scale); bg.add(bc);
+        const bgl = new THREE.Mesh(new THREE.BoxGeometry(1.54 * scale, 0.35 * scale, 1.6 * scale), matGlass);
+        bgl.position.set(0, 1.05 * scale, 0.6 * scale); bg.add(bgl);
+        for (const dz of [-2.4 * scale, 2.4 * scale]) {
+          const cr = new THREE.Mesh(new THREE.BoxGeometry(2.4 * scale, 0.7 * scale, 0.32 * scale), matBeltSteel);
+          cr.position.set(0, -0.55 * scale, dz); bg.add(cr);
+        }
+        grp.add(bg);
+      };
+
+      // Helper: Detailed Quad 37mm 46-K / 70-K Flak AA Gun Tub
+      const addAaGunTub = (ax, ay, az, isQuad = true) => {
+        const tub = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, 1.25, 12, 1, true), matSuperGrey);
+        tub.position.set(ax, ay + 0.62, az); grp.add(tub);
+        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 0.9, 8), matBeltSteel);
+        base.position.set(ax, ay + 0.45, az); grp.add(base);
+        const bCnt = isQuad ? 4 : 2;
+        for (let bi = 0; bi < bCnt; bi++) {
+          const off = (bi - (bCnt - 1) * 0.5) * 0.26;
+          const gb = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.2, 6), matGunSteel);
+          gb.rotation.x = Math.PI * 0.32;
+          gb.position.set(ax + off, ay + 1.55, az + 0.8); grp.add(gb);
+        }
+      };
 
       // Helper: Articulated Museum-Grade Triple-Barrel Battleship Main Turret (305mm or 406mm!)
       const bbDeckGuns = [];
-      const addTripleTurret = (zPos, yBase, defaultYaw, calMm, barbetteH = 2.4) => {
+      const addTripleTurret = (zPos, yBase, defaultYaw, calMm, barbetteH = 2.4, hasTopAa = false) => {
         const is406 = calMm >= 380;
         const barbR = is406 ? 6.8 : 4.9;
-        const tW = is406 ? 12.6 : 9.2;
-        const tH = is406 ? 4.4 : 3.4;
-        const tL = is406 ? 15.8 : 11.4;
-        const bLen = is406 ? 21.5 : 16.2;
-        const bRad = is406 ? 0.46 : 0.34;
-        const bSpread = is406 ? 3.2 : 2.35;
+        const tW = is406 ? 12.8 : 9.4;
+        const tH = is406 ? 4.6 : 3.5;
+        const tL = is406 ? 16.4 : 11.8;
+        const bLen = is406 ? 22.0 : 16.5;
+        const bRad = is406 ? 0.48 : 0.35;
+        const bSpread = is406 ? 3.25 : 2.38;
 
-        // Cylindrical Armored Barbette
-        const barb = new THREE.Mesh(new THREE.CylinderGeometry(barbR, barbR * 1.04, barbetteH, 16), matBeltSteel);
-        barb.position.set(0, yBase + barbetteH * 0.5, zPos);
-        grp.add(barb);
+        // Cylindrical Armored Barbette + Painted Deck Turret Hazard Ring
+        const barb = new THREE.Mesh(new THREE.CylinderGeometry(barbR, barbR * 1.05, barbetteH, 18), matBeltSteel);
+        barb.position.set(0, yBase + barbetteH * 0.5, zPos); grp.add(barb);
+        const barbRing = new THREE.Mesh(new THREE.TorusGeometry(barbR * 1.04, 0.26, 6, 18), matGunSteel);
+        barbRing.rotation.x = Math.PI * 0.5;
+        barbRing.position.set(0, yBase + barbetteH - 0.15, zPos); grp.add(barbRing);
 
         const yawPiv = new THREE.Group();
         yawPiv.position.set(0, yBase + barbetteH, zPos);
         yawPiv.rotation.y = defaultYaw;
 
-        // Armored Turret Gunhouse + Sloped Faceplate + Rear Counterweight Bustle
-        const house = new THREE.Mesh(new THREE.BoxGeometry(tW, tH, tL * 0.78), matSuperGrey);
-        house.position.set(0, tH * 0.5, -tL * 0.08);
-        yawPiv.add(house);
-        const face = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.94, tH * 0.88, tL * 0.28), matHullGrey);
-        face.position.set(0, tH * 0.46, tL * 0.38);
-        face.rotation.x = 0.22;
-        yawPiv.add(face);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.90, 0.45, tL * 0.72), matBeltSteel);
-        roof.position.set(0, tH + 0.16, -tL * 0.08);
-        yawPiv.add(roof);
+        // Sloped Armored Turret Gunhouse + Chamfered Cheeks + Rear Counterweight Bustle
+        const house = new THREE.Mesh(new THREE.BoxGeometry(tW, tH, tL * 0.72), matSuperGrey);
+        house.position.set(0, tH * 0.5, -tL * 0.08); yawPiv.add(house);
+        const rearBustle = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.86, tH * 0.84, tL * 0.24), matBeltSteel);
+        rearBustle.position.set(0, tH * 0.52, -tL * 0.46); yawPiv.add(rearBustle);
+        const face = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.94, tH * 0.88, tL * 0.30), matHullGrey);
+        face.position.set(0, tH * 0.46, tL * 0.36);
+        face.rotation.x = 0.26; yawPiv.add(face);
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.90, 0.48, tL * 0.70), matBeltSteel);
+        roof.position.set(0, tH + 0.18, -tL * 0.08); yawPiv.add(roof);
+        // Painted White Air-Recognition Roof Band + Dual Armored Periscope Sight Hoods
+        const airBand = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.82, 0.08, 1.4), matWhiteTrim);
+        airBand.position.set(0, tH + 0.44, -tL * 0.18); yawPiv.add(airBand);
+        for (const px of [-tW * 0.26, tW * 0.26]) {
+          const hood = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.4), matGunSteel);
+          hood.position.set(px, tH + 0.65, tL * 0.12); yawPiv.add(hood);
+        }
 
-        // Iconic Side Optical Rangefinder Ears
-        const rfBar = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, tW + 3.8, 10), matBeltSteel);
+        // Armored Side Optical Rangefinder Ears + Dark Glass Lenses
+        const rfBar = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, tW + 4.4, 10), matBeltSteel);
         rfBar.rotation.z = Math.PI * 0.5;
-        rfBar.position.set(0, tH * 0.76, -tL * 0.22);
-        yawPiv.add(rfBar);
+        rfBar.position.set(0, tH * 0.78, -tL * 0.22); yawPiv.add(rfBar);
+        for (const sx of [-1, 1]) {
+          const lens = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.72), matGlass);
+          lens.position.set(sx * (tW * 0.5 + 2.1), tH * 0.78, -tL * 0.22); yawPiv.add(lens);
+        }
 
-        // Pitch Pivot + Recoiling 3-Barrel Assembly!
+        if (hasTopAa) {
+          const topTub = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.9, 10, 1, true), matSuperGrey);
+          topTub.position.set(0, tH + 0.85, -tL * 0.25); yawPiv.add(topTub);
+          for (const abx of [-0.35, 0.35]) {
+            const ab = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.8, 6), matGunSteel);
+            ab.rotation.x = Math.PI * 0.34;
+            ab.position.set(abx, tH + 1.45, -tL * 0.25 + 0.8); yawPiv.add(ab);
+          }
+        }
+
+        // Pitch Pivot + Recoiling 3-Barrel Assembly with Stepped Jackets, Blast Bags & Muzzle Rings!
         const pitchPiv = new THREE.Group();
         pitchPiv.position.set(0, tH * 0.54, tL * 0.42);
         const barrelGrp = new THREE.Group();
         for (const bx of [-bSpread, 0, bSpread]) {
-          // White Canvas Blast Bag
-          const bag = new THREE.Mesh(new THREE.SphereGeometry(bRad * 2.1, 8, 6), matBlastBag);
-          bag.scale.set(1.0, 0.85, 1.45);
-          bag.position.set(bx, 0, 0.6);
-          barrelGrp.add(bag);
-          // Heavy Breech Jacket
-          const jacket = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 1.28, bRad * 1.48, bLen * 0.36, 10), matGunSteel);
+          const bag = new THREE.Mesh(new THREE.SphereGeometry(bRad * 2.15, 8, 6), matBlastBag);
+          bag.scale.set(1.0, 0.85, 1.5);
+          bag.position.set(bx, 0, 0.65); barrelGrp.add(bag);
+          const jacket = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 1.32, bRad * 1.54, bLen * 0.34, 12), matGunSteel);
           jacket.rotation.x = Math.PI * 0.5;
-          jacket.position.set(bx, 0, bLen * 0.18);
-          barrelGrp.add(jacket);
-          // Long Tapered Naval Rifle Barrel
-          const tube = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 0.78, bRad * 1.18, bLen * 0.68, 10), matGunSteel);
-          tube.rotation.x = Math.PI * 0.5;
-          tube.position.set(bx, 0, bLen * 0.66);
-          barrelGrp.add(tube);
+          jacket.position.set(bx, 0, bLen * 0.18); barrelGrp.add(jacket);
+          const midTube = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 1.05, bRad * 1.24, bLen * 0.34, 12), matGunSteel);
+          midTube.rotation.x = Math.PI * 0.5;
+          midTube.position.set(bx, 0, bLen * 0.50); barrelGrp.add(midTube);
+          const tipTube = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 0.78, bRad * 1.02, bLen * 0.36, 12), matGunSteel);
+          tipTube.rotation.x = Math.PI * 0.5;
+          tipTube.position.set(bx, 0, bLen * 0.82); barrelGrp.add(tipTube);
+          const mRing = new THREE.Mesh(new THREE.TorusGeometry(bRad * 0.82, bRad * 0.18, 6, 12), matBrass);
+          mRing.position.set(bx, 0, bLen * 0.99); barrelGrp.add(mRing);
         }
         pitchPiv.add(barrelGrp);
         yawPiv.add(pitchPiv);
@@ -1305,180 +1440,285 @@ KK.BoatManager = class BoatManager {
         });
       };
 
+      // Helper: Wire-rope Rigging Cable between two local points
+      const addRigCable = (x1, y1, z1, x2, y2, z2) => {
+        const len = Math.hypot(x2 - x1, y2 - y1, z2 - z1);
+        const cMesh = new THREE.Mesh(new THREE.CylinderGeometry(0.05, 0.05, len, 4), matRailDark);
+        cMesh.position.set((x1 + x2) * 0.5, (y1 + y2) * 0.5, (z1 + z2) * 0.5);
+        cMesh.quaternion.setFromUnitVectors(new THREE.Vector3(0, 1, 0), new THREE.Vector3(x2 - x1, y2 - y1, z2 - z1).normalize());
+        grp.add(cMesh);
+      };
+
       if (!isSoyuz) {
         // === SOVIET BATTLESHIP "MARAT" (GANGUT-CLASS DREADNOUGHT, 1931 REFIT) ===
         // 4× Triple 305mm Obukhovskii Main Turrets (12× 305mm guns!)
-        addTripleTurret( 55.0, deckY + 1.35, 0,       305, 2.0);
-        addTripleTurret( 11.0, deckY,        Math.PI, 305, 2.2);
-        addTripleTurret(-26.0, deckY,        Math.PI, 305, 2.2);
-        addTripleTurret(-64.0, deckY,        Math.PI, 305, 2.0);
+        addTripleTurret( 55.0, deckY + focsleH, 0,       305, 2.0, false);
+        addTripleTurret( 11.0, deckY,           Math.PI, 305, 2.2, true);
+        addTripleTurret(-26.0, deckY,           Math.PI, 305, 2.2, true);
+        addTripleTurret(-64.0, deckY,           Math.PI, 305, 2.0, false);
 
         // Forward Armored Conning Tower & Multi-Tier Bridge Superstructure (z = +32)
-        const fwdCit = new THREE.Mesh(new THREE.BoxGeometry(11.6, 7.2, 16.5), matSuperGrey);
+        const fwdCit = new THREE.Mesh(new THREE.BoxGeometry(12.2, 7.2, 17.5), matSuperGrey);
         fwdCit.position.set(0, deckY + 3.6, 32.0); grp.add(fwdCit);
-        const conTower = new THREE.Mesh(new THREE.CylinderGeometry(4.0, 4.4, 11.5, 12), matBeltSteel);
-        conTower.position.set(0, deckY + 9.2, 34.0); grp.add(conTower);
-        const bridgeTier1 = new THREE.Mesh(new THREE.BoxGeometry(15.2, 2.8, 7.6), matSuperGrey);
+        const conTower = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 4.6, 11.8, 14), matBeltSteel);
+        conTower.position.set(0, deckY + 9.2, 34.2); grp.add(conTower);
+        // Armored Conning Tower Vision Slit Band
+        const conSlit = new THREE.Mesh(new THREE.CylinderGeometry(4.28, 4.28, 0.55, 14), matBootBlk);
+        conSlit.position.set(0, deckY + 13.4, 34.2); grp.add(conSlit);
+        const bridgeTier1 = new THREE.Mesh(new THREE.BoxGeometry(16.0, 2.8, 8.0), matSuperGrey);
         bridgeTier1.position.set(0, deckY + 11.8, 32.5); grp.add(bridgeTier1);
-        const bridgeTier2 = new THREE.Mesh(new THREE.BoxGeometry(11.4, 2.6, 6.2), matSuperGrey);
+        const bridgeTier2 = new THREE.Mesh(new THREE.BoxGeometry(11.8, 2.6, 6.4), matSuperGrey);
         bridgeTier2.position.set(0, deckY + 14.5, 31.8); grp.add(bridgeTier2);
-        const brGlass = new THREE.Mesh(new THREE.BoxGeometry(10.8, 1.1, 0.35), matGlass);
-        brGlass.position.set(0, deckY + 14.8, 34.9); grp.add(brGlass);
-
-        // Iconic Marat Tripod Foremast + Armored Fighting Top + Rotating KDP-6 Director
-        const mastC = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.35, 23.0, 10), matSuperGrey);
-        mastC.position.set(0, deckY + 21.5, 29.0); grp.add(mastC);
+        const brGlass = new THREE.Mesh(new THREE.BoxGeometry(11.0, 1.15, 0.35), matGlass);
+        brGlass.position.set(0, deckY + 14.8, 35.0); grp.add(brGlass);
+        // Twin Glowing 1.5m Bridge Wing Searchlights & Pelorus Stands
         for (const sx of [-1, 1]) {
-          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.65, 21.0, 8), matSuperGrey);
-          leg.position.set(sx * 3.2, deckY + 19.5, 27.0);
-          leg.rotation.z = sx * 0.24; leg.rotation.x = -0.10;
-          grp.add(leg);
+          const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.62, 0.95, 10), matBrass);
+          sl.rotation.x = Math.PI * 0.5;
+          sl.position.set(sx * 7.4, deckY + 13.7, 34.0); grp.add(sl);
+          const slLens = new THREE.Mesh(new THREE.CircleGeometry(0.55, 10), matPorthole);
+          slLens.position.set(sx * 7.4, deckY + 13.7, 34.5); grp.add(slLens);
         }
-        const fTop = new THREE.Mesh(new THREE.BoxGeometry(7.2, 2.6, 5.4), matBeltSteel);
-        fTop.position.set(0, deckY + 28.0, 29.0); grp.add(fTop);
-        const dirBar = new THREE.Mesh(new THREE.BoxGeometry(7.8, 0.9, 1.2), matGunSteel);
-        dirBar.position.set(0, deckY + 30.2, 29.0); grp.add(dirBar);
-        radars.push(dirBar);
 
-        // ICONIC 1931 MARAT CURVED-BACKWARD FORWARD FUNNEL + AFT VERTICAL FUNNEL
-        const fwdFunBase = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.0, 9.5, 12), matHullGrey);
+        // Iconic Marat Tripod Foremast + Armored Fighting Top + Rotating KDP-6 Director + Yardarms
+        const mastC = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 1.4, 24.0, 10), matSuperGrey);
+        mastC.position.set(0, deckY + 21.8, 29.0); grp.add(mastC);
+        for (const sx of [-1, 1]) {
+          const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.68, 21.5, 8), matSuperGrey);
+          leg.position.set(sx * 3.2, deckY + 19.6, 27.0);
+          leg.rotation.z = sx * 0.24; leg.rotation.x = -0.10; grp.add(leg);
+        }
+        const fTop = new THREE.Mesh(new THREE.BoxGeometry(7.6, 2.8, 5.8), matBeltSteel);
+        fTop.position.set(0, deckY + 28.2, 29.0); grp.add(fTop);
+        const dirBar = new THREE.Mesh(new THREE.BoxGeometry(8.2, 1.0, 1.4), matGunSteel);
+        dirBar.position.set(0, deckY + 30.6, 29.0); grp.add(dirBar);
+        radars.push(dirBar);
+        const fwdYard = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.35, 0.35), matSuperGrey);
+        fwdYard.position.set(0, deckY + 25.0, 29.0); grp.add(fwdYard);
+
+        // ICONIC 1931 MARAT CURVED-BACKWARD FORWARD FUNNEL + AFT FUNNEL + STEAM PIPES + SEARCHLIGHT GALLERY
+        const fwdFunBase = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.05, 9.5, 14), matHullGrey);
         fwdFunBase.position.set(0, deckY + 10.5, 23.5); grp.add(fwdFunBase);
-        const fwdFunBend = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.65, 7.2, 12), matHullGrey);
+        const fwdFunBend = new THREE.Mesh(new THREE.CylinderGeometry(2.45, 2.65, 7.2, 14), matHullGrey);
         fwdFunBend.position.set(0, deckY + 16.5, 20.8);
-        fwdFunBend.rotation.x = -0.78; // Signature Marat angled smoke deflector!
-        grp.add(fwdFunBend);
-        const fwdFunCap = new THREE.Mesh(new THREE.CylinderGeometry(2.55, 2.55, 1.4, 12), matFunnelCap);
+        fwdFunBend.rotation.x = -0.78; grp.add(fwdFunBend);
+        const fwdFunCap = new THREE.Mesh(new THREE.CylinderGeometry(2.58, 2.58, 1.5, 14), matFunnelCap);
         fwdFunCap.position.set(0, deckY + 18.8, 18.4);
         fwdFunCap.rotation.x = -0.78; grp.add(fwdFunCap);
 
-        const aftSuper = new THREE.Mesh(new THREE.BoxGeometry(10.8, 6.0, 14.0), matSuperGrey);
-        aftSuper.position.set(0, deckY + 3.0, -7.5); grp.add(aftSuper);
-        const aftFun = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.9, 14.5, 12), matHullGrey);
-        aftFun.position.set(0, deckY + 11.2, -7.5); grp.add(aftFun);
-        const aftCap = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.6, 1.8, 12), matFunnelCap);
-        aftCap.position.set(0, deckY + 18.6, -7.5); grp.add(aftCap);
+        const aftSuper = new THREE.Mesh(new THREE.BoxGeometry(11.4, 6.2, 15.0), matSuperGrey);
+        aftSuper.position.set(0, deckY + 3.1, -7.5); grp.add(aftSuper);
+        const aftFun = new THREE.Mesh(new THREE.CylinderGeometry(2.5, 2.95, 14.8, 14), matHullGrey);
+        aftFun.position.set(0, deckY + 11.4, -7.5); grp.add(aftFun);
+        const aftCap = new THREE.Mesh(new THREE.CylinderGeometry(2.62, 2.62, 1.9, 14), matFunnelCap);
+        aftCap.position.set(0, deckY + 18.8, -7.5); grp.add(aftCap);
+        // Funnel steam-siren pipe & searchlight ring gallery
+        const sirenPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.18, 12.5, 6), matBrass);
+        sirenPipe.position.set(0, deckY + 11.5, -4.4); grp.add(sirenPipe);
+        const funGal = new THREE.Mesh(new THREE.CylinderGeometry(4.1, 4.1, 0.55, 14), matBeltSteel);
+        funGal.position.set(0, deckY + 11.8, -7.5); grp.add(funGal);
 
-        // Aft Mainmast & Derrick Crane
-        const aftMast = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.72, 20.0, 8), matSuperGrey);
-        aftMast.position.set(0, deckY + 15.0, -45.0); grp.add(aftMast);
-        const aftYard = new THREE.Mesh(new THREE.BoxGeometry(12.0, 0.35, 0.35), matSuperGrey);
-        aftYard.position.set(0, deckY + 21.0, -45.0); grp.add(aftYard);
+        // Aft Mainmast, Yardarm, Lattice Boat Derrick Crane & Rigging Cables
+        const aftMast = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.78, 21.5, 8), matSuperGrey);
+        aftMast.position.set(0, deckY + 15.5, -45.0); grp.add(aftMast);
+        const aftYard = new THREE.Mesh(new THREE.BoxGeometry(13.0, 0.35, 0.35), matSuperGrey);
+        aftYard.position.set(0, deckY + 21.5, -45.0); grp.add(aftYard);
+        const craneBoom = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.65, 15.5), matBeltSteel);
+        craneBoom.position.set(3.8, deckY + 11.5, -14.0);
+        craneBoom.rotation.x = -0.45; craneBoom.rotation.y = 0.25; grp.add(craneBoom);
+        addRigCable(0, deckY + 28.0, 29.0, 0, deckY + 23.0, -45.0);
+        addRigCable(-7.2, deckY + 25.0, 29.0, -halfB * 0.88, deckY + 1.2, 28.0);
+        addRigCable( 7.2, deckY + 25.0, 29.0,  halfB * 0.88, deckY + 1.2, 28.0);
 
-        // 16× Casemate 120mm Secondary Guns (8 port, 8 starboard)
+        // 4× Admiral's Launches in Davits + 4× AA Gun Tubs
+        for (const sx of [-1, 1]) {
+          addShipsBoat(sx * 9.8, deckY + 2.2, 22.0, 0.92);
+          addShipsBoat(sx * 9.4, deckY + 2.2, -14.0, 0.92);
+          addAaGunTub(sx * 7.8, deckY + 6.2, -6.5, false);
+          addAaGunTub(sx * 8.2, deckY + 7.2, 32.0, false);
+        }
+
+        // 16× Casemate 120mm Secondary Guns in Armored Hull Embrasures (8 port, 8 starboard)
         for (const sx of [-1, 1]) {
           for (const cz of [40, 32, 24, 16, -2, -10, -18, -38]) {
-            const cas = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.22, 4.8, 6), matGunSteel);
+            const embr = new THREE.Mesh(new THREE.BoxGeometry(1.1, 1.45, 2.2), matBeltSteel);
+            embr.position.set(sx * (halfB * 0.97), deckY - 1.35, cz); grp.add(embr);
+            const cas = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 5.2, 8), matGunSteel);
             cas.rotation.z = Math.PI * 0.5;
-            cas.position.set(sx * (halfB + 1.4), deckY - 1.3, cz);
-            grp.add(cas);
+            cas.position.set(sx * (halfB + 1.6), deckY - 1.35, cz); grp.add(cas);
           }
         }
       } else {
         // === PROJECT 23 "SOVETSKY SOYUZ" (SCRAPPED 1938 SOVIET SUPER-BATTLESHIP) ===
         // 3× Triple 406mm B-37 Superfiring Main Turrets (9× 406mm 16-inch guns!)
-        addTripleTurret( 80.0, deckY + 2.0, 0,       406, 2.6); // Turret A (Bow)
-        addTripleTurret( 55.0, deckY + 2.0, 0,       406, 6.2); // Turret B (Superfiring!)
-        addTripleTurret(-74.0, deckY,       Math.PI, 406, 3.0); // Turret X (Aft)
+        addTripleTurret( 80.0, deckY + focsleH, 0,       406, 2.6, false); // Turret A (Bow)
+        addTripleTurret( 55.0, deckY + focsleH, 0,       406, 6.4, true);  // Turret B (Superfiring!)
+        addTripleTurret(-74.0, deckY,           Math.PI, 406, 3.2, true);  // Turret X (Aft)
 
-        // Towering Stalin-Era Armored Citadel & Pagoda Bridge Tower (z = +26)
-        const citBase = new THREE.Mesh(new THREE.BoxGeometry(20.5, 9.5, 68.0), matSuperGrey);
-        citBase.position.set(0, deckY + 4.75, -2.0); grp.add(citBase);
+        // Towering Stalin-Era Armored Citadel & Multi-Deck Pagoda Bridge Tower (z = +26)
+        const citBase = new THREE.Mesh(new THREE.BoxGeometry(21.5, 9.6, 70.0), matSuperGrey);
+        citBase.position.set(0, deckY + 4.8, -2.0); grp.add(citBase);
+        const citTrim = new THREE.Mesh(new THREE.BoxGeometry(22.0, 0.6, 70.4), matBeltSteel);
+        citTrim.position.set(0, deckY + 9.6, -2.0); grp.add(citTrim);
 
-        const fwdTower1 = new THREE.Mesh(new THREE.BoxGeometry(16.0, 10.5, 19.0), matSuperGrey);
-        fwdTower1.position.set(0, deckY + 13.5, 25.0); grp.add(fwdTower1);
-        const conCyl = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.8, 14.0, 14), matBeltSteel);
-        conCyl.position.set(0, deckY + 16.0, 30.0); grp.add(conCyl);
-        const bridgeWings = new THREE.Mesh(new THREE.BoxGeometry(26.0, 3.0, 7.5), matSuperGrey);
-        bridgeWings.position.set(0, deckY + 19.5, 28.5); grp.add(bridgeWings);
-        const fwdTower2 = new THREE.Mesh(new THREE.BoxGeometry(12.2, 7.5, 12.5), matSuperGrey);
-        fwdTower2.position.set(0, deckY + 23.0, 25.5); grp.add(fwdTower2);
-        const brGlass = new THREE.Mesh(new THREE.BoxGeometry(11.4, 1.4, 0.45), matGlass);
-        brGlass.position.set(0, deckY + 21.8, 31.8); grp.add(brGlass);
-
-        // Top Armored Fire-Control Mast + Dual Rotating KDP-8 Directors + Redut-K Radar
-        const topMast = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 2.2, 16.0, 10), matBeltSteel);
-        topMast.position.set(0, deckY + 32.5, 25.0); grp.add(topMast);
-        const kdpFwd = new THREE.Mesh(new THREE.BoxGeometry(11.5, 1.6, 2.2), matGunSteel);
-        kdpFwd.position.set(0, deckY + 37.5, 25.0); grp.add(kdpFwd);
-        radars.push(kdpFwd);
-        const yardArm = new THREE.Mesh(new THREE.BoxGeometry(18.0, 0.48, 0.48), matSuperGrey);
-        yardArm.position.set(0, deckY + 34.0, 25.0); grp.add(yardArm);
-
-        // Twin Massive Raked Armored Funnels (z = +8 and z = -22)
-        for (const fz of [8.0, -22.0]) {
-          const fun = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.0, 18.5, 14), matHullGrey);
-          fun.scale.set(0.78, 1.0, 1.38);
-          fun.position.set(0, deckY + 15.5, fz);
-          fun.rotation.x = -0.14;
-          grp.add(fun);
-          const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.35, 4.35, 2.4, 14), matFunnelCap);
-          cap.scale.set(0.78, 1.0, 1.38);
-          cap.position.set(0, deckY + 24.4, fz - 1.25);
-          cap.rotation.x = -0.14;
-          grp.add(cap);
+        const fwdTower1 = new THREE.Mesh(new THREE.BoxGeometry(16.6, 10.6, 19.6), matSuperGrey);
+        fwdTower1.position.set(0, deckY + 13.6, 25.0); grp.add(fwdTower1);
+        const conCyl = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 6.0, 14.5, 16), matBeltSteel);
+        conCyl.position.set(0, deckY + 16.2, 30.2); grp.add(conCyl);
+        const conSlit = new THREE.Mesh(new THREE.CylinderGeometry(5.48, 5.48, 0.65, 16), matBootBlk);
+        conSlit.position.set(0, deckY + 21.0, 30.2); grp.add(conSlit);
+        const bridgeWings = new THREE.Mesh(new THREE.BoxGeometry(27.5, 3.2, 8.0), matSuperGrey);
+        bridgeWings.position.set(0, deckY + 19.6, 28.5); grp.add(bridgeWings);
+        const fwdTower2 = new THREE.Mesh(new THREE.BoxGeometry(12.6, 7.6, 13.0), matSuperGrey);
+        fwdTower2.position.set(0, deckY + 23.2, 25.5); grp.add(fwdTower2);
+        const brGlass = new THREE.Mesh(new THREE.BoxGeometry(11.8, 1.45, 0.45), matGlass);
+        brGlass.position.set(0, deckY + 22.0, 32.0); grp.add(brGlass);
+        // Twin Glowing 1.5m Bridge Searchlights on Wing Sponsons
+        for (const sx of [-1, 1]) {
+          const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.15, 10), matBrass);
+          sl.rotation.x = Math.PI * 0.5;
+          sl.position.set(sx * 12.6, deckY + 21.8, 30.8); grp.add(sl);
+          const slLens = new THREE.Mesh(new THREE.CircleGeometry(0.68, 10), matPorthole);
+          slLens.position.set(sx * 12.6, deckY + 21.8, 31.4); grp.add(slLens);
         }
 
-        // Aft Command Superstructure + Aft KDP-8 Director & Mainmast
-        const aftTower = new THREE.Mesh(new THREE.BoxGeometry(13.0, 8.5, 16.0), matSuperGrey);
-        aftTower.position.set(0, deckY + 13.0, -42.0); grp.add(aftTower);
-        const aftMast = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 1.2, 22.0, 10), matSuperGrey);
-        aftMast.position.set(0, deckY + 24.0, -45.0); grp.add(aftMast);
-        const kdpAft = new THREE.Mesh(new THREE.BoxGeometry(8.5, 1.3, 1.8), matGunSteel);
-        kdpAft.position.set(0, deckY + 18.8, -42.0); grp.add(kdpAft);
-        radars.push(kdpAft);
+        // Top Armored Fire-Control Mast + Dual Rotating KDP-8 Directors + Redut-K Radar + Yardarms
+        const topMast = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 2.35, 17.0, 12), matBeltSteel);
+        topMast.position.set(0, deckY + 32.8, 25.0); grp.add(topMast);
+        const kdpFwd = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.8, 2.4), matGunSteel);
+        kdpFwd.position.set(0, deckY + 38.0, 25.0); grp.add(kdpFwd);
+        radars.push(kdpFwd);
+        const yardArm1 = new THREE.Mesh(new THREE.BoxGeometry(20.0, 0.48, 0.48), matSuperGrey);
+        yardArm1.position.set(0, deckY + 34.5, 25.0); grp.add(yardArm1);
+        const yardArm2 = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.36, 0.36), matSuperGrey);
+        yardArm2.position.set(0, deckY + 31.0, 25.0); grp.add(yardArm2);
 
-        // 6× Twin 152mm B-38 Secondary Turrets (3 Port, 3 Starboard = 12× 152mm guns!)
+        // Twin Massive Raked Armored Funnels with Riveted Bands, Steam Pipes & Louver Tops (z = +8 and z = -22)
+        for (const fz of [8.0, -22.0]) {
+          const fun = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.1, 18.8, 16), matHullGrey);
+          fun.scale.set(0.78, 1.0, 1.40);
+          fun.position.set(0, deckY + 15.6, fz);
+          fun.rotation.x = -0.14; grp.add(fun);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.38, 4.38, 2.6, 16), matFunnelCap);
+          cap.scale.set(0.78, 1.0, 1.40);
+          cap.position.set(0, deckY + 24.6, fz - 1.28);
+          cap.rotation.x = -0.14; grp.add(cap);
+          const fBand = new THREE.Mesh(new THREE.CylinderGeometry(4.65, 4.65, 0.75, 16), matBeltSteel);
+          fBand.scale.set(0.78, 1.0, 1.40);
+          fBand.position.set(0, deckY + 19.2, fz - 0.5);
+          fBand.rotation.x = -0.14; grp.add(fBand);
+          const sPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 16.0, 6), matBrass);
+          sPipe.position.set(0, deckY + 16.0, fz + 5.8);
+          sPipe.rotation.x = -0.14; grp.add(sPipe);
+        }
+
+        // Aft Command Superstructure + Aft KDP-8 Director, Mainmast, Lattice Cranes & Rigging
+        const aftTower = new THREE.Mesh(new THREE.BoxGeometry(13.6, 8.8, 16.6), matSuperGrey);
+        aftTower.position.set(0, deckY + 13.2, -42.0); grp.add(aftTower);
+        const aftMast = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 1.25, 23.5, 10), matSuperGrey);
+        aftMast.position.set(0, deckY + 24.5, -45.0); grp.add(aftMast);
+        const aftYard = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.42, 0.42), matSuperGrey);
+        aftYard.position.set(0, deckY + 30.0, -45.0); grp.add(aftYard);
+        const kdpAft = new THREE.Mesh(new THREE.BoxGeometry(9.0, 1.4, 2.0), matGunSteel);
+        kdpAft.position.set(0, deckY + 19.0, -42.0); grp.add(kdpAft);
+        radars.push(kdpAft);
+        addRigCable(0, deckY + 37.5, 25.0, 0, deckY + 34.5, -45.0);
+        addRigCable(-9.5, deckY + 34.5, 25.0, -halfB * 0.90, deckY + 1.5, 25.0);
+        addRigCable( 9.5, deckY + 34.5, 25.0,  halfB * 0.90, deckY + 1.5, 25.0);
+
+        // 6× Twin 152mm B-38 Armored Secondary Turrets + 6× Twin 100mm B-54 Heavy AA Turrets + 8× Quad 37mm Tubs!
         for (const sx of [-1, 1]) {
           for (const sz of [22.0, -4.0, -34.0]) {
             const st = new THREE.Group();
-            st.position.set(sx * 14.8, deckY + 5.2, sz);
+            st.position.set(sx * 14.8, deckY + 4.8, sz);
             st.rotation.y = sx * Math.PI * 0.5;
-            const sh = new THREE.Mesh(new THREE.BoxGeometry(4.2, 2.4, 5.2), matSuperGrey);
-            sh.position.y = 1.2; st.add(sh);
-            for (const bx of [-0.75, 0.75]) {
-              const sb = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.25, 8.5, 8), matGunSteel);
+            const sBarb = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 2.0, 12), matBeltSteel);
+            sBarb.position.y = -0.6; st.add(sBarb);
+            const sh = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.5, 5.6), matSuperGrey);
+            sh.position.y = 1.25; st.add(sh);
+            const sRoof = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.35, 5.0), matBeltSteel);
+            sRoof.position.y = 2.6; st.add(sRoof);
+            for (const bx of [-0.78, 0.78]) {
+              const sb = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 9.0, 8), matGunSteel);
               sb.rotation.x = Math.PI * 0.5;
-              sb.position.set(bx, 1.3, 5.2); st.add(sb);
+              sb.position.set(bx, 1.35, 5.4); st.add(sb);
             }
             grp.add(st);
           }
+          // 100mm B-54 Twin AA Turrets + Quad 37mm 46-K Gun Tubs + Admiral's Launches + Derrick Cranes
+          for (const az of [11.0, -16.0, -44.0]) {
+            const aaT = new THREE.Group();
+            aaT.position.set(sx * 12.2, deckY + 9.8, az);
+            aaT.rotation.y = sx * Math.PI * 0.5;
+            const ah = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.0, 3.8), matSuperGrey);
+            ah.position.y = 1.0; aaT.add(ah);
+            for (const bx of [-0.48, 0.48]) {
+              const ab = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6.2, 6), matGunSteel);
+              ab.rotation.x = Math.PI * 0.36;
+              ab.position.set(bx, 2.2, 2.6); aaT.add(ab);
+            }
+            grp.add(aaT);
+          }
+          addAaGunTub(sx * 14.5, deckY + 0.2, 38.0, true);
+          addAaGunTub(sx * 14.5, deckY + 0.2, -52.0, true);
+          addAaGunTub(sx * 9.5,  deckY + 13.8, 16.0, true);
+          addAaGunTub(sx * 9.5,  deckY + 13.8, -32.0, true);
+          addShipsBoat(sx * 13.2, deckY + 10.6, -5.0, 1.15);
+          addShipsBoat(sx * 13.2, deckY + 10.6, -24.0, 1.15);
+          const cr = new THREE.Mesh(new THREE.BoxGeometry(0.85, 0.85, 22.0), matBeltSteel);
+          cr.position.set(sx * 11.8, deckY + 14.5, -56.0);
+          cr.rotation.x = -0.38; cr.rotation.y = sx * 0.22; grp.add(cr);
         }
 
-        // Quarterdeck Stern Catapult + Kor-2 Soviet Reconnaissance Seaplane!
-        const catRail = new THREE.Mesh(new THREE.BoxGeometry(2.2, 1.2, 18.0), matBeltSteel);
-        catRail.position.set(0, deckY + 1.1, -108.0); grp.add(catRail);
+        // Quarterdeck Stern Catapult + Hyper-Detailed Kor-2 Soviet Reconnaissance Seaplane!
+        const catRail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 21.0), matBeltSteel);
+        catRail.position.set(0, deckY + 1.2, -108.0); grp.add(catRail);
         const seaplane = new THREE.Group();
-        seaplane.position.set(0, deckY + 3.2, -108.0);
-        const spFus = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.75, 9.2, 8), matSuperGrey);
+        seaplane.position.set(0, deckY + 3.6, -108.0);
+        const spFus = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.82, 10.2, 10), matSuperGrey);
         spFus.rotation.x = Math.PI * 0.5; seaplane.add(spFus);
-        const spWing = new THREE.Mesh(new THREE.BoxGeometry(11.4, 0.25, 2.2), matSuperGrey);
-        spWing.position.set(0, 0.45, 0.5); seaplane.add(spWing);
-        const spTail = new THREE.Mesh(new THREE.BoxGeometry(3.6, 0.2, 1.2), matSuperGrey);
-        spTail.position.set(0, 0.5, -4.0); seaplane.add(spTail);
-        const spFloat = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.55, 7.0, 8), matHullGrey);
-        spFloat.rotation.x = Math.PI * 0.5; spFloat.position.set(0, -1.25, 0.8); seaplane.add(spFloat);
+        const spCowl = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 1.2, 10), matGunSteel);
+        spCowl.rotation.x = Math.PI * 0.5; spCowl.position.set(0, 0, 5.2); seaplane.add(spCowl);
+        const spProp = new THREE.Mesh(new THREE.BoxGeometry(2.8, 0.22, 0.08), matBootBlk);
+        spProp.position.set(0, 0, 5.9); seaplane.add(spProp);
+        const spCanopy = new THREE.Mesh(new THREE.BoxGeometry(0.95, 0.65, 2.8), matGlass);
+        spCanopy.position.set(0, 0.72, 1.2); seaplane.add(spCanopy);
+        const spWing = new THREE.Mesh(new THREE.BoxGeometry(13.2, 0.28, 2.5), matSuperGrey);
+        spWing.position.set(0, 0.52, 0.6); seaplane.add(spWing);
+        for (const wx of [-4.6, 4.6]) {
+          const wStar = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, 0.08, 5), matRedStar);
+          wStar.position.set(wx, 0.68, 0.6); seaplane.add(wStar);
+          const wFloat = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.28, 3.2, 8), matHullGrey);
+          wFloat.rotation.x = Math.PI * 0.5; wFloat.position.set(wx, -0.75, 0.8); seaplane.add(wFloat);
+        }
+        const spTail = new THREE.Mesh(new THREE.BoxGeometry(4.2, 0.22, 1.4), matSuperGrey);
+        spTail.position.set(0, 0.55, -4.4); seaplane.add(spTail);
+        const spFin = new THREE.Mesh(new THREE.BoxGeometry(0.22, 2.0, 1.8), matSuperGrey);
+        spFin.position.set(0, 1.2, -4.4); seaplane.add(spFin);
+        const spFloat = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.62, 7.6, 8), matHullGrey);
+        spFloat.rotation.x = Math.PI * 0.5; spFloat.position.set(0, -1.35, 0.8); seaplane.add(spFloat);
         grp.add(seaplane);
       }
 
       // Stern Flagstaff & Iconic Soviet Navy Ensign (White Field + Blue Bottom Stripe + Red Star)
       const staffZ = sternZ + 4.5;
-      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.20, 11.5, 6), matSuperGrey);
-      staff.position.set(0, deckY + 5.7, staffZ); grp.add(staff);
-      const ensWht = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 3.2), matEnsignWht);
+      const staff = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.22, 12.5, 6), matSuperGrey);
+      staff.position.set(0, deckY + 6.2, staffZ); grp.add(staff);
+      const ensWht = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 3.6), matEnsignWht);
       ensWht.rotation.y = Math.PI * 0.5;
-      ensWht.position.set(0, deckY + 9.2, staffZ - 3.4); grp.add(ensWht);
-      const ensBlu = new THREE.Mesh(new THREE.PlaneGeometry(6.8, 0.9), matEnsignBlu);
+      ensWht.position.set(0, deckY + 10.0, staffZ - 3.8); grp.add(ensWht);
+      const ensBlu = new THREE.Mesh(new THREE.PlaneGeometry(7.6, 1.0), matEnsignBlu);
       ensBlu.rotation.y = Math.PI * 0.5;
-      ensBlu.position.set(0.03, deckY + 8.05, staffZ - 3.4); grp.add(ensBlu);
-      const ensStar = new THREE.Mesh(new THREE.PlaneGeometry(1.1, 1.1), matRedStar);
+      ensBlu.position.set(0.03, deckY + 8.7, staffZ - 3.8); grp.add(ensBlu);
+      const ensStar = new THREE.Mesh(new THREE.PlaneGeometry(1.25, 1.25), matRedStar);
       ensStar.rotation.y = Math.PI * 0.5;
-      ensStar.position.set(0.05, deckY + 9.4, staffZ - 2.0); grp.add(ensStar);
+      ensStar.position.set(0.05, deckY + 10.2, staffZ - 2.2); grp.add(ensStar);
 
       grp.userData._deckGuns = bbDeckGuns;
       addNavLight(-halfB * 0.92, deckY + 14.0, isSoyuz ? 29.0 : 32.5, matNavRed, 0.45);
       addNavLight( halfB * 0.92, deckY + 14.0, isSoyuz ? 29.0 : 32.5, matNavGrn, 0.45);
-      addNavLight( 0.0, deckY + (isSoyuz ? 39.5 : 31.5), isSoyuz ? 25.0 : 29.0, matNavWht, 0.48);
-      attachSearchlightHousing(0, deckY + (isSoyuz ? 24.5 : 16.5), isSoyuz ? 32.0 : 34.5);
+      addNavLight( 0.0, deckY + (isSoyuz ? 40.5 : 32.0), isSoyuz ? 25.0 : 29.0, matNavWht, 0.48);
+      attachSearchlightHousing(0, deckY + (isSoyuz ? 25.0 : 16.8), isSoyuz ? 32.2 : 34.8);
     }
 
     // Separate exterior meshes into exteriorGroup so Naval X-Ray [X] cleanly turns the hull translucent cyan!
@@ -1574,68 +1814,163 @@ KK.BoatManager = class BoatManager {
     }
 
     if (boatId === "marat" || boatId === "sovetsky_soyuz") {
-      // MUSEUM-GRADE SOVIET BATTLESHIP CITADEL X-RAY (Armored Barbettes, Shell Magazines, Geared Steam Turbines, Boilers & Multi-Shaft Screws!)
+      // MUSEUM-GRADE SOVIET BATTLESHIP CUTAWAY X-RAY (v32.10.2):
+      // Multi-Deck Barbettes, Brass 305mm/406mm AP Shell Racks, Propellant Magazines, Animated Hoists,
+      // Boiler Rooms + Steam-Header Pipes + Funnel Uptakes, Geared Turbines, Reduction Gearboxes & Plotting Room!
       const isSoyuz = (boatId === "sovetsky_soyuz");
+      const mBrassShell = new THREE.MeshStandardMaterial({ color: 0xfbbf24, emissive: 0x92400e, emissiveIntensity: 0.45, roughness: 0.3, metalness: 0.8 });
+      const mCopperPipe = new THREE.MeshStandardMaterial({ color: 0xe07a5f, emissive: 0x7c2d12, emissiveIntensity: 0.35, roughness: 0.4, metalness: 0.7 });
+      const mPlotCyan   = new THREE.MeshBasicMaterial({ color: 0x38bdf8, transparent: true, opacity: 0.85 });
       const turretZs = isSoyuz ? [80.0, 55.0, -74.0] : [55.0, 11.0, -26.0, -64.0];
       const magR = isSoyuz ? 6.2 : 4.4;
-      for (const tz of turretZs) {
-        const mag = new THREE.Mesh(new THREE.CylinderGeometry(magR, magR, compH * 0.92, 12), mAmmo);
-        mag.position.set(0, baseY + compH * 0.48, tz);
-        internalGroup.add(mag);
+
+      // 1. Armored Turret Barbettes, Stacked Brass AP Shell Handling Rooms, Silk Powder Magazines & Animated Shell Hoists!
+      for (let ti = 0; ti < turretZs.length; ti++) {
+        const tz = turretZs[ti];
+        const barbH = (isSoyuz && ti === 1) ? (compH + 6.0) : (compH + 2.4);
+        // Translucent armored barbette trunk rising to turret ring
+        const barb = new THREE.Mesh(new THREE.CylinderGeometry(magR * 0.96, magR * 0.96, barbH, 16, 1, true), mBulk);
+        barb.position.set(0, baseY + barbH * 0.5, tz);
+        internalGroup.add(barb);
+        // Lower Propellant Powder Magazine (crimson glow)
+        const powMag = new THREE.Mesh(new THREE.CylinderGeometry(magR * 0.84, magR * 0.84, compH * 0.34, 14), mAmmo);
+        powMag.position.set(0, baseY + compH * 0.19, tz);
+        internalGroup.add(powMag);
+        // Upper Shell-Handling Room: Concentric ring of 10 gleaming brass 305mm/406mm AP shells!
+        const shellRingR = magR * 0.62;
+        const shRad = isSoyuz ? 0.34 : 0.25;
+        const shH   = isSoyuz ? 1.85 : 1.45;
+        for (let si = 0; si < 10; si++) {
+          const ang = (si / 10) * Math.PI * 2;
+          const shellMesh = new THREE.Mesh(new THREE.ConeGeometry(shRad, shH, 7), mBrassShell);
+          shellMesh.position.set(Math.cos(ang) * shellRingR, baseY + compH * 0.54, tz + Math.sin(ang) * shellRingR);
+          internalGroup.add(shellMesh);
+        }
+        // Central Animated Vertical Ammunition Hoist Column (oscillates smoothly like pistons!)
+        const hoist = new THREE.Mesh(new THREE.CylinderGeometry(0.65, 0.65, compH * 0.65, 8), mBrassShell);
+        hoist.position.set(0, baseY + compH * 0.52, tz);
+        hoist.userData._baseY = baseY + compH * 0.52;
+        hoist.userData._phase = ti * 1.57;
+        internalGroup.add(hoist);
+        xrayPistons.push(hoist);
       }
-      // Geared Steam Turbine Rooms + High-Pressure Water-Tube Boilers with Glowing Fireboxes
+
+      // 2. Forward Fire-Control Plotting Room & Vertical Armored Conning Communications Tube
+      const conZ = isSoyuz ? 30.2 : 34.2;
+      const plotRoom = new THREE.Mesh(new THREE.BoxGeometry(isSoyuz ? 9.0 : 6.4, 2.6, 6.2), mRudder);
+      plotRoom.position.set(0, baseY + compH * 0.55, conZ);
+      internalGroup.add(plotRoom);
+      const plotTable = new THREE.Mesh(new THREE.BoxGeometry(isSoyuz ? 5.2 : 3.6, 0.45, 3.6), mPlotCyan);
+      plotTable.position.set(0, baseY + compH * 0.55 + 0.6, conZ);
+      internalGroup.add(plotTable);
+      const conTubeH = isSoyuz ? 24.0 : 16.5;
+      const conTube = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.2, conTubeH, 10), mRudder);
+      conTube.position.set(0, baseY + compH * 0.6 + conTubeH * 0.5, conZ);
+      internalGroup.add(conTube);
+
+      // 3. High-Pressure Water-Tube Boilers, Glowing Fireboxes, Funnel Smoke Uptakes & Copper Steam Headers!
       const boilerZs = isSoyuz ? [12.0, -8.0, -28.0] : [20.0, -6.0];
-      for (const bz of boilerZs) {
+      const funnelZs = isSoyuz ? [8.0, -22.0] : [22.5, -7.5];
+      for (let bi = 0; bi < boilerZs.length; bi++) {
+        const bz = boilerZs[bi];
+        const targetFz = funnelZs[Math.min(funnelZs.length - 1, bi)];
         for (const sx of [-1, 1]) {
-          const bBox = new THREE.Mesh(new THREE.BoxGeometry(isSoyuz ? 7.2 : 5.0, compH * 0.62, 11.0), mBoiler);
-          bBox.position.set(sx * (isSoyuz ? 6.8 : 4.6), baseY + compH * 0.36, bz);
+          const bx = sx * (isSoyuz ? 6.8 : 4.6);
+          const bBox = new THREE.Mesh(new THREE.BoxGeometry(isSoyuz ? 7.2 : 5.0, compH * 0.60, 11.2), mBoiler);
+          bBox.position.set(bx, baseY + compH * 0.36, bz);
           internalGroup.add(bBox);
-          const gMat = new THREE.MeshBasicMaterial({ color: 0xff6b00, transparent: true, opacity: 0.78 });
+          // Boiler steam drum cylinder on top
+          const drum = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 10.6, 10), mCopperPipe);
+          drum.rotation.x = Math.PI * 0.5;
+          drum.position.set(bx, baseY + compH * 0.72, bz);
+          internalGroup.add(drum);
+          // Glowing orange furnace firebox
+          const gMat = new THREE.MeshBasicMaterial({ color: 0xff6b00, transparent: true, opacity: 0.80 });
           const fBox = new THREE.Mesh(new THREE.BoxGeometry(isSoyuz ? 5.6 : 3.8, 1.8, 9.2), gMat);
-          fBox.position.set(sx * (isSoyuz ? 6.8 : 4.6), baseY + 1.4, bz);
+          fBox.position.set(bx, baseY + 1.4, bz);
           internalGroup.add(fBox);
           xrayBoilerGlows.push(gMat);
+          // Angled Smoke-Uptake Duct climbing from boiler into the ship's funnel!
+          const upH = isSoyuz ? 19.5 : 14.5;
+          const uptake = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.55, upH, 8), mBoiler);
+          uptake.position.set(bx * 0.45, baseY + compH * 0.65 + upH * 0.45, (bz + targetFz) * 0.5);
+          uptake.rotation.z = sx * 0.24;
+          internalGroup.add(uptake);
         }
       }
-      // Multi-Shaft Geared Steam Turbines + Spinning Propeller Shafts & Bronze Screws
-      const shaftXs = isSoyuz ? [-7.2, 0, 7.2] : [-6.0, -2.2, 2.2, 6.0];
+      // Twin Longitudinal Copper High-Pressure Steam-Header Pipes connecting Boilers -> Turbine Engine Rooms!
+      const headerLen = isSoyuz ? 62.0 : 58.0;
+      const headerZ   = isSoyuz ? -18.0 : -10.0;
+      for (const sx of [-1, 1]) {
+        const hdr = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.45, headerLen, 8), mCopperPipe);
+        hdr.rotation.x = Math.PI * 0.5;
+        hdr.position.set(sx * (isSoyuz ? 3.4 : 2.4), baseY + compH * 0.76, headerZ);
+        internalGroup.add(hdr);
+      }
+
+      // 4. Multi-Shaft Geared Steam Turbines, Reduction Gearboxes, Thrust Bearings, Spinning Shafts & Bronze Screws!
+      const shaftXs = isSoyuz ? [-7.4, 0, 7.4] : [-6.0, -2.2, 2.2, 6.0];
+      const turbZ = isSoyuz ? -44.0 : -36.0;
       const sternPropZ = isSoyuz ? -124.0 : -85.0;
       for (const sx of shaftXs) {
-        const turb = new THREE.Mesh(new THREE.CylinderGeometry(isSoyuz ? 2.2 : 1.5, isSoyuz ? 2.6 : 1.8, 14.0, 10), mEng);
-        turb.rotation.x = Math.PI * 0.5;
-        turb.position.set(sx, baseY + 2.2, isSoyuz ? -44.0 : -36.0);
-        internalGroup.add(turb);
-        const shLen = Math.abs(sternPropZ - (isSoyuz ? -44.0 : -36.0));
+        // High-Pressure & Low-Pressure Steam Turbine Cylinders
+        const turbHP = new THREE.Mesh(new THREE.CylinderGeometry(isSoyuz ? 1.8 : 1.3, isSoyuz ? 2.1 : 1.5, 8.5, 10), mEng);
+        turbHP.rotation.x = Math.PI * 0.5;
+        turbHP.position.set(sx, baseY + 2.3, turbZ + 5.0);
+        internalGroup.add(turbHP);
+        const turbLP = new THREE.Mesh(new THREE.CylinderGeometry(isSoyuz ? 2.4 : 1.7, isSoyuz ? 2.7 : 1.9, 9.5, 10), mEng);
+        turbLP.rotation.x = Math.PI * 0.5;
+        turbLP.position.set(sx, baseY + 2.3, turbZ - 4.5);
+        internalGroup.add(turbLP);
+        // Boxy Armored Reduction Gearbox casing
+        const gbox = new THREE.Mesh(new THREE.BoxGeometry(isSoyuz ? 4.2 : 2.9, isSoyuz ? 3.8 : 2.8, 5.2), mShaft);
+        gbox.position.set(sx, baseY + 2.0, turbZ - 11.2);
+        internalGroup.add(gbox);
+        // Full-Length Spinning Steel Propeller Shaft + Thrust Bearing Collars
+        const shStart = turbZ - 13.5;
+        const shLen = Math.abs(sternPropZ - shStart);
         const shaft = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, shLen, 8), mShaft);
         shaft.rotation.x = Math.PI * 0.5;
-        shaft.position.set(sx, baseY + 1.2, (sternPropZ + (isSoyuz ? -44.0 : -36.0)) * 0.5);
+        shaft.position.set(sx, baseY + 1.2, (sternPropZ + shStart) * 0.5);
         internalGroup.add(shaft);
         xrayShafts.push(shaft);
+        for (let ci = 1; ci <= 3; ci++) {
+          const collar = new THREE.Mesh(new THREE.BoxGeometry(1.4, 1.4, 1.2), mBulk);
+          collar.position.set(sx, baseY + 1.2, shStart - shLen * (ci / 4));
+          internalGroup.add(collar);
+        }
+        // 4-Blade Bronze Propeller Screw
         const screw = new THREE.Group();
         screw.position.set(sx, baseY + 1.2, sternPropZ);
         for (let bi = 0; bi < 4; bi++) {
-          const bl = new THREE.Mesh(new THREE.BoxGeometry(0.45, isSoyuz ? 3.8 : 2.8, 0.18), mFuel);
+          const bl = new THREE.Mesh(new THREE.BoxGeometry(0.48, isSoyuz ? 4.0 : 2.9, 0.20), mBrassShell);
           bl.rotation.z = (bi / 4) * Math.PI * 2;
-          bl.position.set(Math.sin(bl.rotation.z) * (isSoyuz ? 1.8 : 1.3), Math.cos(bl.rotation.z) * (isSoyuz ? 1.8 : 1.3), 0);
+          bl.position.set(Math.sin(bl.rotation.z) * (isSoyuz ? 1.9 : 1.35), Math.cos(bl.rotation.z) * (isSoyuz ? 1.9 : 1.35), 0);
           screw.add(bl);
         }
         internalGroup.add(screw);
         xrayShafts.push(screw);
       }
-      // Armored Steering Gear & Live Rudder Blade
+
+      // 5. Armored Steering-Gear Engine Room, Quadrant & Live Rudder Blade
+      const rudZ = sternPropZ - 5.5;
+      const steerRoom = new THREE.Mesh(new THREE.BoxGeometry(isSoyuz ? 6.8 : 4.8, 3.0, 5.6), mRudder);
+      steerRoom.position.set(0, baseY + 3.4, rudZ + 1.5);
+      internalGroup.add(steerRoom);
       xrayRudder = new THREE.Group();
-      xrayRudder.position.set(0, baseY + 1.8, sternPropZ - 5.5);
-      const rBlade = new THREE.Mesh(new THREE.BoxGeometry(0.65, isSoyuz ? 6.8 : 5.2, isSoyuz ? 4.4 : 3.4), mRudder);
+      xrayRudder.position.set(0, baseY + 1.8, rudZ);
+      const rBlade = new THREE.Mesh(new THREE.BoxGeometry(0.68, isSoyuz ? 7.0 : 5.4, isSoyuz ? 4.6 : 3.5), mRudder);
       rBlade.position.set(0, -1.5, -1.6);
       xrayRudder.add(rBlade);
       internalGroup.add(xrayRudder);
-      // Side Torpedo-Defense Fuel Bunkers & Bilge Pump
+
+      // 6. Side Torpedo-Defense Fuel Oil Bunkers & Central Bilge Pump Manifold
       for (const sx of [-1, 1]) {
-        const fuelB = new THREE.Mesh(new THREE.BoxGeometry(2.8, compH * 0.55, isSoyuz ? 84.0 : 56.0), mFuel);
-        fuelB.position.set(sx * (W * 0.38), baseY + compH * 0.30, -8.0);
+        const fuelB = new THREE.Mesh(new THREE.BoxGeometry(3.0, compH * 0.56, isSoyuz ? 96.0 : 64.0), mFuel);
+        fuelB.position.set(sx * (W * 0.39), baseY + compH * 0.30, -8.0);
         internalGroup.add(fuelB);
       }
-      const bilgeBB = new THREE.Mesh(new THREE.CylinderGeometry(1.1, 1.1, 3.6, 10), mBilge);
+      const bilgeBB = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 1.25, 4.0, 10), mBilge);
       bilgeBB.position.set(0, baseY + 2.2, 0);
       internalGroup.add(bilgeBB);
     } else if (boatId === "liberty") {

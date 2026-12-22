@@ -1001,7 +1001,7 @@ Object.assign(KK.UIManager.prototype, {
     const owned = g.ownedBoats || {};
     const curRig = g.vehicle ? g.vehicle.spec : null;
 
-    const isDev = !!g.devUnlocked;
+    const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
     let cards = "";
     for (const bid of Object.keys(KK.BOATS || {})) {
       const b = KK.BOATS[bid];
