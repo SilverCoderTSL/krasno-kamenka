@@ -1218,7 +1218,7 @@ KK.AiFortressSystem = class AiFortressSystem {
   }
 
   checkProjectileHit(ox, oy, oz, dx, dy, dz, maxDist, dmg, calMm, game) {
-    let bestT = maxDist, best = null;
+    let bestT = maxDist + 14.0, best = null;
     for (let i = 0; i < this.installations.length; i++) {
       const inst = this.installations[i];
       if (inst.dead) continue;
@@ -1226,10 +1226,11 @@ KK.AiFortressSystem = class AiFortressSystem {
       const proj = vx * dx + vy * dy + vz * dz;
       if (proj < 2 || proj > bestT) continue;
       const px = vx - dx * proj, py = vy - dy * proj, pz = vz - dz * proj;
-      const rad = inst.kind === "coast" ? 13.5 : 10.5;
+      const rad = inst.kind === "coast" ? 14.0 : 11.0;
       if (px * px + py * py + pz * pz <= rad * rad) {
         bestT = proj;
-        best = { kind: "inst", obj: inst, t: proj, x: ox + dx * proj, y: oy + dy * proj, z: oz + dz * proj };
+        const clampedT = Math.min(proj, maxDist);
+        best = { kind: "inst", obj: inst, t: clampedT, x: ox + dx * clampedT, y: oy + dy * clampedT, z: oz + dz * clampedT };
       }
     }
     for (let i = 0; i < this.pillboxes.length; i++) {
@@ -1239,9 +1240,10 @@ KK.AiFortressSystem = class AiFortressSystem {
       const proj = vx * dx + vy * dy + vz * dz;
       if (proj < 2 || proj > bestT) continue;
       const px = vx - dx * proj, py = vy - dy * proj, pz = vz - dz * proj;
-      if (px * px + py * py + pz * pz <= 8.5 * 8.5) {
+      if (px * px + py * py + pz * pz <= 9.5 * 9.5) {
         bestT = proj;
-        best = { kind: "pillbox", obj: pb, t: proj, x: ox + dx * proj, y: oy + dy * proj, z: oz + dz * proj };
+        const clampedT = Math.min(proj, maxDist);
+        best = { kind: "pillbox", obj: pb, t: clampedT, x: ox + dx * clampedT, y: oy + dy * clampedT, z: oz + dz * clampedT };
       }
     }
     for (let i = 0; i < this.drones.length; i++) {
@@ -1251,9 +1253,10 @@ KK.AiFortressSystem = class AiFortressSystem {
       const proj = vx * dx + vy * dy + vz * dz;
       if (proj < 2 || proj > bestT) continue;
       const px = vx - dx * proj, py = vy - dy * proj, pz = vz - dz * proj;
-      if (px * px + py * py + pz * pz <= 10.5 * 10.5) {
+      if (px * px + py * py + pz * pz <= 11.0 * 11.0) {
         bestT = proj;
-        best = { kind: "drone", obj: dr, t: proj, x: ox + dx * proj, y: oy + dy * proj, z: oz + dz * proj };
+        const clampedT = Math.min(proj, maxDist);
+        best = { kind: "drone", obj: dr, t: clampedT, x: ox + dx * clampedT, y: oy + dy * clampedT, z: oz + dz * clampedT };
       }
     }
     if (!best) return null;
@@ -2567,8 +2570,9 @@ KK.AiFortressSystem = class AiFortressSystem {
           hit = true;
           if (game.triggerShellShock) game.triggerShellShock(sh.kind === "coast" ? 1.0 : 0.62, sh.kind !== "mg");
           if (game._applyIncomingOrdnanceDamage) {
-            const cal = sh.kind === "coast" ? 140 : (sh.kind === "mg" ? 12.7 : 37);
-            game._applyIncomingOrdnanceDamage(sh.gx, sh.gy, sh.gz, sh.kind === "mg" ? "ap" : "he", cal, false, this.cx, this.plateauY + 10, this.cz, null);
+            const cal = sh.kind === "coast" ? 203 : (sh.kind === "mg" ? 14.5 : 37);
+            const shType = sh.kind === "coast" ? "he" : (sh.kind === "mg" ? "mg" : "auto37");
+            game._applyIncomingOrdnanceDamage(sh.gx, sh.gy, sh.gz, shType, cal, false, sh.gx - sh.vx * 0.5, sh.gy - sh.vy * 0.5, sh.gz - sh.vz * 0.5, null);
           }
         }
       }
@@ -2590,8 +2594,8 @@ KK.AiFortressSystem = class AiFortressSystem {
               { x: Math.sin(outA) * (11 * splashFrac), y: 8.5 * splashFrac, z: Math.cos(outA) * (11 * splashFrac) },
               true
             );
-          } else if (!ap && !ab && !game.onFoot && game.vehicle && dImpact < 22.0 && game._applyIncomingOrdnanceDamage) {
-            game._applyIncomingOrdnanceDamage(sh.gx, gh + 0.5, sh.gz, "he", 140, false, this.cx, this.plateauY + 10, this.cz, null);
+          } else if (!ap && !ab && !game.onFoot && game.vehicle && dImpact < 26.0 && game._applyIncomingOrdnanceDamage) {
+            game._applyIncomingOrdnanceDamage(sh.gx, gh + 0.5, sh.gz, "he", 203, false, sh.gx - sh.vx * 0.5, sh.gy - sh.vy * 0.5, sh.gz - sh.vz * 0.5, null);
           }
 
           if (dImpact < 160.0) {

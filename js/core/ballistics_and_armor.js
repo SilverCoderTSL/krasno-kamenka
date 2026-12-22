@@ -1533,7 +1533,7 @@ Object.assign(KK.Game.prototype, {
       if (dist > 28.0 || dy > 14.0) return;
     } else {
       const hullApRad = Math.max(4.6, (spec.bodyLen || 6.5) * 0.65);
-      const maxRad = isAp ? hullApRad : (isTherm ? 32.0 : (shell === "rocket122" ? 30.0 : (isHe ? 19.0 : (caliberMm >= 35 ? 6.2 : 4.2))));
+      const maxRad = isAp ? hullApRad : (isTherm ? 32.0 : (shell === "rocket122" ? 30.0 : (caliberMm >= 180 ? 28.0 : (isHe ? 19.0 : (caliberMm >= 35 ? 6.2 : 4.2)))));
       if (dist > maxRad || dy > (isAp ? 4.2 : 12.0)) return;
     }
 
@@ -1725,7 +1725,8 @@ Object.assign(KK.Game.prototype, {
 
     const shotRangeM = Math.hypot(hx - origX, hy - origY, hz - origZ);
     const keFalloff = isAp ? Math.max(0.45, 1.0 - 0.11 * (shotRangeM / 1000)) : 1.0;
-    const rawWeaponPen = (caliberMm >= 140) ? (isAp ? 920 : (isHesh ? 210 : (isTherm ? 110 : 65)))
+    const rawWeaponPen = (caliberMm >= 200) ? (isAp ? 1150 : 285)
+      : (caliberMm >= 140) ? (isAp ? 920 : (isHesh ? 210 : (isTherm ? 110 : 65)))
       : (caliberMm >= 120 ? (isAp ? 540 : (shell === "heat" ? 600 : 52))
       : (caliberMm >= 100 ? (isAp ? 440 : 48)
       : (shell === "heat" || caliberMm >= 80 ? 280
@@ -1764,9 +1765,11 @@ Object.assign(KK.Game.prototype, {
 
     // 5. AUTO-RICOCHET & HEAVY MBT NON-PENETRATION (with caliber overmatch & exposed track/optic chip!)
     // Overmatch >= 1.75x (e.g. 140mm vs <80mm plate) NEVER auto-ricochets!
+    // Massive 180mm+ coastal/naval HE shells ALWAYS inflict overpressure concussion instead of bouncing harmlessly!
     const apRicochetAngle = (overmatchRatio >= 1.75) ? 89 : (overmatchRatio >= 1.15 ? 81 : 76);
+    const heOverpressure = (caliberMm >= 180 && (isHe || isTherm));
     const apObliqueBounce = isAp && isArmored && (rawAngleDeg > apRicochetAngle || effPenMm < effArmorMm);
-    const heNonPen = ((isHe || isTherm) && isArmored) && (effPenMm < effArmorMm * 0.92);
+    const heNonPen = ((isHe || isTherm) && isArmored && !heOverpressure) && (effPenMm < effArmorMm * 0.92);
     const autoBounce = isAuto && (effPenMm < effArmorMm * 0.92);
     if (apObliqueBounce || heNonPen || autoBounce) {
       let trackSnapped = false;
@@ -1823,15 +1826,18 @@ Object.assign(KK.Game.prototype, {
     }
 
     // 6. PENETRATION & DISTINCT SHELL / MODULE DAMAGE!
-    const falloff = (isAp || isDirectHit) ? 1.0 : Math.max(0.18, 1.0 - (dist / Math.max(6, isTherm ? 32.0 : 19.0)));
+    const falloff = (isAp || isDirectHit) ? 1.0 : Math.max(0.18, 1.0 - (dist / Math.max(6, isTherm ? 32.0 : (caliberMm >= 180 ? 28.0 : 19.0))));
     const calMult = Math.pow(Math.max(14, caliberMm) / 125.0, 1.35);
-    let armorMult = Math.max(0.18, Math.min(1.25, effPenMm / Math.max(10, effArmorMm)));
-    if (is140) armorMult = Math.min(armorMult, isTherm ? 0.58 : (isHe ? 0.44 : 0.78));
-    else if (isTank) armorMult = Math.min(armorMult, isTherm ? 0.78 : (isHe ? 0.64 : 1.05));
+    let armorMult = Math.max(heOverpressure ? 0.36 : 0.18, Math.min(1.25, effPenMm / Math.max(10, effArmorMm)));
+    if (is140) armorMult = Math.min(armorMult, isTherm ? 0.58 : (heOverpressure ? 0.42 : (isHe ? 0.44 : 0.78)));
+    else if (isTank) armorMult = Math.min(armorMult, isTherm ? 0.78 : (heOverpressure ? 0.68 : (isHe ? 0.64 : 1.05)));
     armorMult *= eraDmgMult;
 
     const baseDmg = isTherm ? 78 : (isHesh ? 64 : (isHe ? 54 : (isAp ? 58 : (caliberMm >= 35 ? 22 : (caliberMm >= 28 ? 15 : (caliberMm >= 20 ? 11 : 7))))));
     const dmg = baseDmg * calMult * falloff * armorMult;
+    if (heOverpressure && isTank && this.ui) {
+      this.ui.toast(`💥 ${Math.round(caliberMm)}mm COASTAL ARTILLERY OVERPRESSURE HIT!`, true);
+    }
 
     if ((is140 || isTank || isArmored) && this.audio) {
       if (this.audio.playArmorClang) this.audio.playArmorClang(caliberMm, false);

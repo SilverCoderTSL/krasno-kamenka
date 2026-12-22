@@ -54,7 +54,7 @@ Object.assign(KK.Game.prototype, {
       return;
     }
 
-    const maxRange = sh === "ap140" ? 560 : 450;
+    const maxRange = sh === "ap140" ? 1150 : 950;
     const rayStart140 = mz.pivotWorld || mz.tipWorld;
     const convDir140 = this._getConvergedAimDir(rayStart140, maxRange, aimDir);
     if (this.tankModules && this.tankModules.gunBarrel < 50) {
@@ -108,6 +108,11 @@ Object.assign(KK.Game.prototype, {
       }
     }
     if (hitDist140 === effMax140 && !hitRemote140) endPt.y -= drop140(effMax140);
+    if (!fHit140 && this.aiFortress && this.aiFortress.applyExplosionAt) {
+      const fRad140 = isAp140 ? 6.5 : (sh === "therm140" ? 24.0 : 18.0);
+      const fDmg140 = isAp140 ? 165 : (sh === "therm140" ? 260 : 210);
+      this.aiFortress.applyExplosionAt(endPt.x, endPt.y, endPt.z, fRad140, fDmg140, this);
+    }
     const beamCol = sh === "ap140" ? 0x7df9ff : (sh === "therm140" ? 0xff4500 : 0xffbe0b);
     if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, convDir140.x, convDir140.y, convDir140.z, hitDist140, v0140, g140, beamCol, 0.22);
     else this._spawnTracerBeam(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, endPt.x, endPt.y, endPt.z, beamCol, 0.22);
@@ -164,9 +169,9 @@ Object.assign(KK.Game.prototype, {
     const v040 = 900, g40 = 9.81;
     const drop40 = (d) => { const t = d / v040; return 0.5 * g40 * t * t; };
     const wall40 = (this.world && this.world.raycastBuildingColliders)
-      ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 360) : null;
-    let lim40 = wall40 ? wall40.t : 360;
-    let endPt = wall40 ? new THREE.Vector3(wall40.x, wall40.y, wall40.z) : muzzleG.clone().addScaledVector(aimDir, 360);
+      ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 680) : null;
+    let lim40 = wall40 ? wall40.t : 680;
+    let endPt = wall40 ? new THREE.Vector3(wall40.x, wall40.y, wall40.z) : muzzleG.clone().addScaledVector(aimDir, 680);
     let hitRemote40 = null;
     const obb40 = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40);
     if (obb40) { lim40 = obb40.t; endPt.set(obb40.x, obb40.y, obb40.z); hitRemote40 = obb40; }
@@ -253,7 +258,7 @@ Object.assign(KK.Game.prototype, {
       aimDir = this._getBarrelAimWorldDir();
     }
 
-    const maxRange = shell === "ap" ? 460 : 380;
+    const maxRange = shell === "ap" ? 1000 : 880;
     const rayStartT = mzMain.pivotWorld || muzzleG;
     aimDir = this._getConvergedAimDir(rayStartT, maxRange, aimDir);
     if (this.tankModules && this.tankModules.gunBarrel < 50) {
@@ -313,6 +318,11 @@ Object.assign(KK.Game.prototype, {
       }
     }
     if (hitDistT === effMaxT && !hitRemoteT) endPt.y -= dropT(effMaxT);
+    if (!fHitT && this.aiFortress && this.aiFortress.applyExplosionAt) {
+      const fRadT = shell === "ap" ? 6.0 : (shell === "therm" ? 22.0 : 16.0);
+      const fDmgT = shell === "ap" ? 140 : (shell === "therm" ? 220 : 175);
+      this.aiFortress.applyExplosionAt(endPt.x, endPt.y, endPt.z, fRadT, fDmgT, this);
+    }
 
     const mzBeam = this._getActiveMuzzleTransform();
     const tCol = shell === "therm" ? 0xff4500 : (shell === "ap" ? 0x00f5ff : 0xffbe0b);
