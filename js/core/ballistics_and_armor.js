@@ -960,6 +960,9 @@ Object.assign(KK.Game.prototype, {
     if (!KK.SHELL_PROFILES) {
       KK.SHELL_PROFILES = {
         pzfz140: { id: "pzfz140", name: "140mm PzFz-140 APFSDS", cal: 140, type: "ap",   pen0: 920, vel: 1850, dropPerKm: 0.08 },
+        nav406:  { id: "nav406",  name: "406mm B-37 Naval AP",   cal: 406, type: "ap",   pen0: 720, vel: 830,  dropPerKm: 0.05 },
+        nav305:  { id: "nav305",  name: "305mm Obukhovskii AP",  cal: 305, type: "ap",   pen0: 510, vel: 762,  dropPerKm: 0.06 },
+        nav127:  { id: "nav127",  name: "127mm Naval SAP-AP",    cal: 127, type: "ap",   pen0: 210, vel: 792,  dropPerKm: 0.09 },
         "3bm42": { id: "3bm42",   name: "125mm 3BM42 APFSDS",    cal: 125, type: "ap",   pen0: 540, vel: 1700, dropPerKm: 0.11 },
         m1060:   { id: "m1060",   name: "105mm M1060 APFSDS",    cal: 105, type: "ap",   pen0: 440, vel: 1520, dropPerKm: 0.13 },
         "3bk29": { id: "3bk29",   name: "125mm 3BK29 HEAT-FS",   cal: 125, type: "heat", pen0: 600, vel: 915,  dropPerKm: 0.00 },
@@ -1109,17 +1112,58 @@ Object.assign(KK.Game.prototype, {
     this._lastArmorTipHtml = "";
   },
 
+  _getNavalArmorProfile(boat) {
+    const id = boat ? boat.id : "";
+    if (id === "sovetsky_soyuz") {
+      return { belt: 420, turret: 495, barbette: 425, deck: 155, conning: 425, bowStern: 75, superstruct: 50, hasEra: false };
+    }
+    if (id === "marat") {
+      return { belt: 225, turret: 305, barbette: 250, deck: 76, conning: 254, bowStern: 125, superstruct: 38, hasEra: false };
+    }
+    if (id === "liberty") {
+      return { belt: 28, turret: 35, barbette: 25, deck: 18, conning: 40, bowStern: 18, superstruct: 14, hasEra: false };
+    }
+    if (id === "zubr") {
+      return { belt: 24, turret: 30, barbette: 22, deck: 16, conning: 28, bowStern: 18, superstruct: 14, hasEra: false };
+    }
+    if (id === "serna") {
+      return { belt: 22, turret: 20, barbette: 18, deck: 14, conning: 24, bowStern: 16, superstruct: 12, hasEra: false };
+    }
+    return { belt: 10, turret: 10, barbette: 10, deck: 8, conning: 12, bowStern: 8, superstruct: 6, hasEra: false };
+  },
+
   toggleArmorViewer() {
-    if (!this.vehicle || !this.vehicleRig || !this.vehicleRig.setArmorViewerMode) return;
+    const activeBoat = (this.boats && this.boats.activeBoat && !this.onFoot) ? this.boats.activeBoat : null;
+    if (!activeBoat && (!this.vehicle || !this.vehicleRig || !this.vehicleRig.setArmorViewerMode)) return;
     this.armorViewerActive = !this.armorViewerActive;
-    if (!this._paShellId) this._paShellId = "3bm42";
+    if (!this._paShellId) this._paShellId = activeBoat ? (activeBoat.id === "sovetsky_soyuz" ? "nav406" : (activeBoat.id === "marat" ? "nav305" : "nav127")) : "3bm42";
     if (!this._paRangeM) this._paRangeM = 500;
-    const prof = this._getArmorProfile(this.vehicle.spec, this.vehicle.vState);
-    this.vehicleRig.setArmorViewerMode(this.armorViewerActive, prof);
-    if (!this.armorViewerActive && this._paSimTimeout) {
-      clearTimeout(this._paSimTimeout);
-      this._paSimTimeout = null;
-      if (this.vehicleRig.setXrayMode) this.vehicleRig.setXrayMode(false);
+    if (activeBoat) {
+      this._armorViewerBoat = this.armorViewerActive ? activeBoat : null;
+      if (this.boats.setBoatArmorViewerMode) this.boats.setBoatArmorViewerMode(activeBoat, this.armorViewerActive);
+      if (this.armorViewerActive && activeBoat.spec && activeBoat.spec.isBattleship) {
+        const wantSh = activeBoat.id === "sovetsky_soyuz" ? "nav406" : "nav305";
+        this._paShellId = wantSh;
+        const sel = document.getElementById("pa-shell-sel");
+        if (sel) sel.value = wantSh;
+      }
+      if (!this.armorViewerActive && this._paSimTimeout) {
+        clearTimeout(this._paSimTimeout);
+        this._paSimTimeout = null;
+        if (this.boats.setBoatXray) this.boats.setBoatXray(activeBoat, false);
+      }
+    } else {
+      if (this._armorViewerBoat && this.boats && this.boats.setBoatArmorViewerMode) {
+        this.boats.setBoatArmorViewerMode(this._armorViewerBoat, false);
+      }
+      this._armorViewerBoat = null;
+      const prof = this._getArmorProfile(this.vehicle.spec, this.vehicle.vState);
+      this.vehicleRig.setArmorViewerMode(this.armorViewerActive, prof);
+      if (!this.armorViewerActive && this._paSimTimeout) {
+        clearTimeout(this._paSimTimeout);
+        this._paSimTimeout = null;
+        if (this.vehicleRig.setXrayMode) this.vehicleRig.setXrayMode(false);
+      }
     }
     const ban = document.getElementById("armor-viewer-banner");
     const tip = document.getElementById("armor-viewer-tooltip");
@@ -1128,7 +1172,73 @@ Object.assign(KK.Game.prototype, {
   },
 
   _raycastArmorViewerHit() {
-    if (!this.armorViewerActive || !this.vehicleRig || !this.camera) return null;
+    if (!this.armorViewerActive || !this.camera) return null;
+    const activeBoat = (this.boats && this.boats.activeBoat && !this.onFoot) ? this.boats.activeBoat : null;
+    if (activeBoat && activeBoat.exteriorGroup) {
+      activeBoat.mesh.updateMatrixWorld(true);
+      this._armorRaycaster.setFromCamera(this._armorMouseNdc, this.camera);
+      const rawHits = this._armorRaycaster.intersectObject(activeBoat.exteriorGroup, true);
+      const hit = rawHits.find((h) => {
+        const o = h.object;
+        if (!o || !o.visible || o.renderOrder >= 10) return false;
+        const m0 = Array.isArray(o.material) ? o.material[0] : o.material;
+        return !!(m0 && !m0.transparent && m0.depthWrite !== false);
+      });
+      if (!hit) return null;
+      const localPt = this._tmpArmPt || (this._tmpArmPt = new THREE.Vector3());
+      localPt.copy(hit.point);
+      activeBoat.mesh.worldToLocal(localPt);
+
+      const sp = activeBoat.spec || { len: 20, width: 6, deckY: 2.0 };
+      const prof = this._getNavalArmorProfile(activeBoat);
+      const deckY = sp.deckY || 2.0;
+      const halfL = (sp.len || 20) * 0.5;
+      const halfW = (sp.width || 6) * 0.5;
+      let inTurret = false;
+      if (activeBoat.deckGuns) {
+        for (const dg of activeBoat.deckGuns) {
+          if (!dg.yawPiv) continue;
+          let cur = hit.object;
+          while (cur) {
+            if (cur === dg.yawPiv) { inTurret = true; break; }
+            if (cur === activeBoat.mesh) break;
+            cur = cur.parent;
+          }
+          if (inTurret) break;
+        }
+      }
+      let zoneName = "MAIN ARMORED BELT", nominal = prof.belt, sideKey = "side";
+      if (inTurret) {
+        zoneName = sp.isBattleship ? "MAIN BATTERY TURRET ARMOR" : "DECK GUN SHIELD";
+        nominal = prof.turret;
+        sideKey = "turret";
+      } else if (localPt.y > deckY + (sp.isBattleship ? 6.0 : 2.2)) {
+        zoneName = localPt.z > 0 ? "ARMORED CONNING TOWER / BRIDGE" : "SUPERSTRUCTURE / FUNNELS";
+        nominal = localPt.z > 0 ? prof.conning : prof.superstruct;
+        sideKey = "turret";
+      } else if (localPt.y >= deckY - 0.5 && Math.abs(localPt.x) < halfW * 0.88) {
+        zoneName = sp.isBattleship ? "ARMORED CITADEL DECK" : "WEATHER DECK";
+        nominal = prof.deck;
+        sideKey = "rear";
+      } else if (Math.abs(localPt.z) > halfL * 0.62) {
+        zoneName = localPt.z > 0 ? "BOW HULL PLATING" : "STERN HULL / STEERING GEAR";
+        nominal = prof.bowStern;
+        sideKey = localPt.z > 0 ? "front" : "rear";
+      }
+
+      let angleDeg = 0;
+      const worldN = (this._tmpArmN || (this._tmpArmN = new THREE.Vector3())).set(0, 1, 0);
+      if (hit.face && hit.object) {
+        worldN.copy(hit.face.normal).transformDirection(hit.object.matrixWorld).normalize();
+        const viewDir = (this._tmpArmDir || (this._tmpArmDir = new THREE.Vector3())).copy(this.camera.position).sub(hit.point).normalize();
+        const cosT = Math.max(0.15, Math.min(1.0, Math.abs(worldN.dot(viewDir))));
+        angleDeg = Math.acos(cosT) * (180 / Math.PI);
+      }
+      const ev = this.evaluateArmorHit(nominal, angleDeg, this._paShellId || "nav305", this._paRangeM || 500, false, null);
+      return { hit, localPt: localPt.clone(), worldN: worldN.clone(), zoneName, inTurret, sideKey, ev, isBoat: true, boat: activeBoat };
+    }
+
+    if (!this.vehicleRig) return null;
     this.vehicleRig.root.updateMatrixWorld(true);
     this._armorRaycaster.setFromCamera(this._armorMouseNdc, this.camera);
     const rawHits = this._armorRaycaster.intersectObject(this.vehicleRig.root, true);
@@ -1203,27 +1313,37 @@ Object.assign(KK.Game.prototype, {
       angleDeg = Math.acos(cosT) * (180 / Math.PI);
     }
     const ev = this.evaluateArmorHit(nominal, angleDeg, this._paShellId || "3bm42", this._paRangeM || 500, prof.hasEra, eraFace);
-    return { hit, localPt: localPt.clone(), worldN: worldN.clone(), zoneName, inTurret, sideKey, ev };
+    return { hit, localPt: localPt.clone(), worldN: worldN.clone(), zoneName, inTurret, sideKey, ev, isBoat: false };
   },
 
-  // v32.8.0 CLICK-TO-SIMULATE 3D X-RAY PROTECTION ANALYSIS SHOT!
+  // v32.8.0 CLICK-TO-SIMULATE 3D X-RAY PROTECTION ANALYSIS SHOT (TANKS & SHIPS!)
   simulateProtectionShot() {
     const res = this._raycastArmorViewerHit();
-    if (!res || !this.vehicleRig) return false;
-    const { hit, worldN, zoneName, sideKey, ev } = res;
+    if (!res) return false;
+    const { hit, worldN, zoneName, sideKey, ev, isBoat, boat } = res;
+    if (!isBoat && !this.vehicleRig) return false;
     const isBounce = (ev.verdict === "RICOCHET" || ev.verdict === "NON-PENETRATION");
     const camPos = this.camera.position;
     const shotDir = hit.point.clone().sub(camPos).normalize();
     const ox = hit.point.x + this.world.originX, oy = hit.point.y, oz = hit.point.z + this.world.originZ;
+    const beamLen = isBoat ? 38 : 16;
     // Incoming shell beam
-    this._spawnTracerBeam(ox - shotDir.x * 16, oy - shotDir.y * 16, oz - shotDir.z * 16, ox, oy, oz, isBounce ? 0xfbbf24 : 0x38bdf8, 0.08);
+    this._spawnTracerBeam(ox - shotDir.x * beamLen, oy - shotDir.y * beamLen, oz - shotDir.z * beamLen, ox, oy, oz, isBounce ? 0xfbbf24 : 0x38bdf8, isBoat ? 0.16 : 0.08);
     if (isBounce) {
       const refl = shotDir.clone().reflect(worldN).normalize();
-      this._spawnTracerBeam(ox, oy, oz, ox + refl.x * 14, oy + refl.y * 14, oz + refl.z * 14, 0xfbbf24, 0.07);
+      this._spawnTracerBeam(ox, oy, oz, ox + refl.x * (isBoat ? 30 : 14), oy + refl.y * (isBoat ? 30 : 14), oz + refl.z * (isBoat ? 30 : 14), 0xfbbf24, isBoat ? 0.14 : 0.07);
       if (this.audio && this.audio.playArmorRicochet) this.audio.playArmorRicochet(ev.shell.cal);
     } else {
-      // Ghost tank into 3D X-Ray & project 3D penetrator + 8-ray spall cone inside hull!
-      if (this.vehicleRig.setXrayMode) {
+      if (isBoat && boat && this.boats) {
+        if (this.boats.setBoatXray) this.boats.setBoatXray(boat, true);
+        if (this._paSimTimeout) clearTimeout(this._paSimTimeout);
+        this._paSimTimeout = setTimeout(() => {
+          if (this.boats && this.boats.setBoatXray) this.boats.setBoatXray(boat, false);
+          if (this.armorViewerActive && this.boats && this.boats.setBoatArmorViewerMode) {
+            this.boats.setBoatArmorViewerMode(boat, true);
+          }
+        }, 3200);
+      } else if (this.vehicleRig && this.vehicleRig.setXrayMode) {
         this.vehicleRig.setXrayMode(true);
         if (this._paSimTimeout) clearTimeout(this._paSimTimeout);
         this._paSimTimeout = setTimeout(() => {
@@ -1233,28 +1353,34 @@ Object.assign(KK.Game.prototype, {
           }
         }, 3200);
       }
-      this._spawnTracerBeam(ox, oy, oz, ox + shotDir.x * 3.8, oy + shotDir.y * 3.8, oz + shotDir.z * 3.8, 0xff4d5a, 0.09);
+      const penL = isBoat ? 12.0 : 3.8;
+      this._spawnTracerBeam(ox, oy, oz, ox + shotDir.x * penL, oy + shotDir.y * penL, oz + shotDir.z * penL, 0xff4d5a, isBoat ? 0.18 : 0.09);
       for (let k = 0; k < 8; k++) {
         const sp = shotDir.clone().add(new THREE.Vector3((Math.random() - 0.5) * 0.65, (Math.random() - 0.5) * 0.55, (Math.random() - 0.5) * 0.65)).normalize();
-        const len = 1.4 + Math.random() * 1.8;
-        this._spawnTracerBeam(ox, oy, oz, ox + sp.x * len, oy + sp.y * len, oz + sp.z * len, 0xfb923c, 0.045);
+        const len = (isBoat ? 5.5 : 1.4) + Math.random() * (isBoat ? 6.5 : 1.8);
+        this._spawnTracerBeam(ox, oy, oz, ox + sp.x * len, oy + sp.y * len, oz + sp.z * len, 0xfb923c, isBoat ? 0.10 : 0.045);
       }
       if (this.audio && this.audio.playArmorClang) this.audio.playArmorClang(ev.shell.cal, false);
     }
     const simMods = isBounce ? [] : (
-      sideKey === "turret" ? ["GUN BREECH", "TURRET RING", "GUNNER"]
-      : (sideKey === "rear" ? ["ENGINE", "RADIATOR", "TRANSMISSION"]
-      : (sideKey === "side" ? ["AMMO CAROUSEL", "FUEL TANK", "CREW"]
-      : ["DRIVER", "TRANSMISSION", "AMMO RACK"]))
+      isBoat
+        ? (sideKey === "turret" ? ["SHELL MAGAZINE", "BARBETTE", "MAIN GUNS"]
+          : (sideKey === "side" ? ["BOILER ROOM", "SHELL MAGAZINE", "HULL BREACH"]
+          : (sideKey === "rear" ? ["STEAM TURBINES", "RUDDER GEAR", "PROPELLER SHAFT"]
+          : ["FWD COMPARTMENT", "FLOODING", "BULKHEAD"])))
+        : (sideKey === "turret" ? ["GUN BREECH", "TURRET RING", "GUNNER"]
+          : (sideKey === "rear" ? ["ENGINE", "RADIATOR", "TRANSMISSION"]
+          : (sideKey === "side" ? ["AMMO CAROUSEL", "FUEL TANK", "CREW"]
+          : ["DRIVER", "TRANSMISSION", "AMMO RACK"])))
     );
-    const isAmmoSim = !isBounce && (simMods.includes("AMMO CAROUSEL") || simMods.includes("AMMO RACK"));
+    const isAmmoSim = !isBounce && (simMods.includes("AMMO CAROUSEL") || simMods.includes("AMMO RACK") || simMods.includes("SHELL MAGAZINE"));
     if (isAmmoSim) {
-      if (this.particles) this.particles.emitCrashBurst(ox, oy + 0.4, oz, 2.2, "rock", this.weather ? this.weather.weather : "clear");
+      if (this.particles) this.particles.emitCrashBurst(ox, oy + 0.4, oz, isBoat ? 5.0 : 2.2, "rock", this.weather ? this.weather.weather : "clear");
       if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
     }
     this.showTankHitCam({
-      verdict: isAmmoSim ? "AMMO RACK DETONATION" : ev.verdict, isKill: isAmmoSim,
-      targetName: this.vehicle.spec.name,
+      verdict: isAmmoSim ? (isBoat ? "MAGAZINE DETONATION" : "AMMO RACK DETONATION") : ev.verdict, isKill: isAmmoSim,
+      targetName: isBoat ? boat.spec.name : this.vehicle.spec.name,
       zone: zoneName, penMm: ev.penAtRange, effMm: ev.effArmor, angleDeg: ev.rawAngle,
       sideKey, modules: simMods
     });
@@ -1263,7 +1389,8 @@ Object.assign(KK.Game.prototype, {
 
   _updateArmorViewerTooltip() {
     const tip = this._elArmorTip || (this._elArmorTip = document.getElementById("armor-viewer-tooltip"));
-    if (!tip || !this.armorViewerActive || !this.vehicleRig || !this.camera) return;
+    const activeBoat = (this.boats && this.boats.activeBoat && !this.onFoot) ? this.boats.activeBoat : null;
+    if (!tip || !this.armorViewerActive || (!activeBoat && !this.vehicleRig) || !this.camera) return;
     const res = this._raycastArmorViewerHit();
     if (!res) { tip.classList.add("hidden"); return; }
     const { zoneName, ev } = res;
