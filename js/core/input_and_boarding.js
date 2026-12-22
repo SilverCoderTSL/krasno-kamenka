@@ -527,6 +527,15 @@ Object.assign(KK.Game.prototype, {
         return;
       }
       else if (code === "KeyR" && !e.repeat && !this.onFoot && this.boats && this.boats.activeBoat) {
+        if (this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
+          const order = ["HE", "AP", "VT"];
+          const cur = this.boats.activeBoat.shellType || "HE";
+          const next = order[(order.indexOf(cur) + 1) % order.length];
+          this.boats.selectShellType(this.boats.activeBoat, next, this.audio);
+        }
+        return;
+      }
+      else if (code === "KeyT" && !e.repeat && !this.onFoot && this.boats && this.boats.activeBoat) {
         this.boats.triggerDamageControl(this.boats.activeBoat, this);
         return;
       }
@@ -586,7 +595,6 @@ Object.assign(KK.Game.prototype, {
         this.vehicle.gear = Math.max(-1, this.vehicle.gear - 1);
       }
       else if (code === "Digit4") {
-        if (this.selectTankShellSlot && this.selectTankShellSlot(4)) return;
         this.vehicle.autoShift = !this.vehicle.autoShift;
         this.ui.toast("Transmission [4]: " + (this.vehicle.autoShift ? "AUTOMATIC" : "MANUAL (Q=Down, E=Up)"));
       }
@@ -644,10 +652,6 @@ Object.assign(KK.Game.prototype, {
         // #21 Parking brake icon on dash shows state without toast spam
       }
       else if (code === "Digit1") {
-        if (this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
-          this.boats.selectShellType(this.boats.activeBoat, "HE", this.audio); return;
-        }
-        if (this.selectTankShellSlot && this.selectTankShellSlot(1)) return;
         this.toggleTrailerHitch();
       }
       else if (code === "Digit5") this.toggleCarCarrierLoad();
@@ -694,10 +698,6 @@ Object.assign(KK.Game.prototype, {
         }
       }
       else if (code === "Digit2") {
-        if (this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
-          this.boats.selectShellType(this.boats.activeBoat, "AP", this.audio); return;
-        }
-        if (this.selectTankShellSlot && this.selectTankShellSlot(2)) return;
         if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "front")) {
           this.ui.toast(this.vehicle.spec.driveType === "RWD" ? "RWD vehicle has no front differential!" : "Tracked drive has no axle diff locks!", true);
         } else if (!(this.vehicle.spec.hasFactoryFrontLock || this.vehicle.vState.upgrades.diffLocks)) {
@@ -708,10 +708,6 @@ Object.assign(KK.Game.prototype, {
         }
       }
       else if (code === "Digit3") {
-        if (this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
-          this.boats.selectShellType(this.boats.activeBoat, "VT", this.audio); return;
-        }
-        if (this.selectTankShellSlot && this.selectTankShellSlot(3)) return;
         if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "rear")) {
           this.ui.toast(this.vehicle.spec.driveType === "FWD" ? "FWD vehicle has no rear differential!" : "Tracked drive has no axle diff locks!", true);
         } else if (!(this.vehicle.spec.hasFactoryRearLock || this.vehicle.vState.upgrades.diffLocks)) {
@@ -1195,7 +1191,8 @@ Object.assign(KK.Game.prototype, {
   },
 
   summonAndOptionallyBoardBoat(boatId, autoBoard = false) {
-    if (!this.ownedBoats[boatId]) { this.ui.toast("Unlock this boat first!", true); return; }
+    const bSpec = KK.BOATS && KK.BOATS[boatId];
+    if (!this.ownedBoats[boatId] && !(bSpec && bSpec.devOnly && this.devUnlocked)) { this.ui.toast("Unlock this boat first!", true); return; }
     const portInfo = this.activeHarborPort || (this.boats && this.boats.findNearbyPort(
       this.onFoot ? this.playerFoot.x : this.vehicle.pos.x,
       this.onFoot ? this.playerFoot.z : this.vehicle.pos.z, 90

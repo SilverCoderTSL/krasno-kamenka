@@ -1001,19 +1001,22 @@ Object.assign(KK.UIManager.prototype, {
     const owned = g.ownedBoats || {};
     const curRig = g.vehicle ? g.vehicle.spec : null;
 
+    const isDev = !!g.devUnlocked;
     let cards = "";
     for (const bid of Object.keys(KK.BOATS || {})) {
       const b = KK.BOATS[bid];
       if (!b) continue;
-      const isOwned = !!owned[bid];
+      if (b.devOnly && !isDev) continue;
+      const isOwned = !!owned[bid] || (!!b.devOnly && isDev);
       const spawned = g.boats ? g.boats.spawnedBoats.find((x) => x.id === bid) : null;
       const curLoadT = spawned ? (g.boats.getPayloadKg(spawned, g.network ? g.network.remotePlayers : null) / 1000).toFixed(1) : "0.0";
       const maxT = Math.round((b.maxPayloadKg || 0) / 1000);
       const bayCnt = (b.bays || []).length;
       const carCap = maxT > 0
         ? `${maxT}t Payload (${bayCnt} Bay${bayCnt === 1 ? "" : "s"}${spawned ? ` • Loaded: ${curLoadT}t` : ""})`
-        : "1 Person Only (No Vehicles)";
+        : (b.isBattleship ? "Capital Warship (Armored Deck)" : "1 Person Only (No Vehicles)");
       const amphTag = b.amphibious ? ' <span style="color:#2de08b;font-weight:800;">• AMPHIBIOUS</span>' : "";
+      const devTag = b.devOnly ? ' <span style="color:#ffd166;font-weight:900;background:rgba(255,209,102,0.14);padding:1px 6px;border-radius:4px;border:1px solid rgba(255,209,102,0.45);">★ DEV-ONLY • PROJECT 23</span>' : "";
       const armedTag = b.armed ? ` <span style="color:#ff9f1c;font-weight:800;">• ARMED (${b.gunName || "DECK GUNS"})</span>` : "";
       const maxHp = (spawned && spawned.maxHp) || b.maxHp || 200;
       const curHp = spawned ? Math.max(0, Math.round(spawned.hp ?? maxHp)) : maxHp;
@@ -1025,10 +1028,10 @@ Object.assign(KK.UIManager.prototype, {
           : (hpPct < 100 ? ` <span style="color:#ffd166;font-weight:800;">• HULL ${hpPct}%</span>` : ' <span style="color:#2de08b;font-weight:700;">• HULL 100%</span>'))
         : "";
       cards += `
-        <div class="card" style="padding:12px;border:1px solid ${isOwned ? '#2de08b' : '#2b3e52'};margin-bottom:10px;">
+        <div class="card" style="padding:12px;border:1px solid ${b.devOnly ? '#ffd166' : (isOwned ? '#2de08b' : '#2b3e52')};margin-bottom:10px;">
           <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
             <div>
-              <b style="font-size:15px;color:#f0f6fc;">${b.name}</b> <span class="small muted">(${b.len}m × ${b.width}m)</span>${amphTag}${armedTag}${statusTag}
+              <b style="font-size:15px;color:#f0f6fc;">${b.name}</b> <span class="small muted">(${b.len}m × ${b.width}m)</span>${devTag}${amphTag}${armedTag}${statusTag}
               <div class="small muted" style="margin-top:3px;">${b.desc}</div>
               <div class="small" style="margin-top:5px;color:#80faff;">
                 Top Speed: <b>${b.topSpeedKmh} km/h (${Math.round(b.topSpeedKmh / 1.852)} kts)</b> &nbsp;|&nbsp; Hull: <b>${maxHp} HP (${b.compartments || 3} Bulkheads)</b> &nbsp;|&nbsp; Deck: <b>${carCap}</b>
@@ -1056,7 +1059,7 @@ Object.assign(KK.UIManager.prototype, {
       </div>
       ${cards}
       <div class="small muted" style="margin-top:6px;">
-        <b>Helm Controls:</b> [W/S] Throttle • [A/D] Rudder • [Shift] Flank • [P] Anchor/Cushion • [SPACE] Walk/Helm • [U] Deck Lock/Ramp • [X] Naval X-Ray • [B] Bilge Pump • [R] Damage Control • [G] Decoy Flare • [LMB] Deck Guns • [L] Nav Lights • [K] Searchlight • [H] Foghorn
+        <b>Helm Controls:</b> [W/S] Throttle • [A/D] Rudder • [Shift] Flank • [P] Anchor/Cushion • [SPACE] Walk/Helm • [U] Deck Lock/Ramp • [X] Naval X-Ray • [B] Bilge Pump • [T] Damage Control • [R] Switch Shells • [RMB] Director Binoculars • [LMB] Broadside • [G] Decoy Flare • [L] Nav Lights • [K] Searchlight • [H] Foghorn
       </div>`;
   },
 

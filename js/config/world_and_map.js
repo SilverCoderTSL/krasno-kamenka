@@ -3,8 +3,8 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-KK.VERSION = "v32.9.0";
-KK.VERSION_FULL = "v32.9.0 ONLINE";
+KK.VERSION = "v32.10.0";
+KK.VERSION_FULL = "v32.10.0 ONLINE";
 
 KK.WORLD_SIZE = 200000;
 KK.HALF_WORLD = 100000;
@@ -240,6 +240,32 @@ KK.BOATS = {
       { x:  3.4, z: -26.0, label: "Hold 4 Stbd" }
     ],
     desc: "Museum-grade 112m WW2 EC2-S-C1 Liberty-Class Cargo Ship! Animated 3-cyl triple-expansion steam engine & twin boilers in X-Ray [X], 5 watertight compartments, 250t vehicle deck & functional 5\"/38 + 3\"/50 deck guns [LMB]!"
+  },
+  marat: {
+    id: "marat", name: "Soviet Battleship 'Marat' (Gangut-Class Dreadnought, 1931)", price: 1250000,
+    isBattleship: true,
+    topSpeedKmh: 43, accelMs2: 3.1, len: 184.0, width: 27.0, seats: 48,
+    maxPayloadKg: 0, maxCarMassKg: 0,
+    maxHp: 4200, compartments: 6, massScale: 0.08, turnRate: 0.21, hullWaveDamp: 0.14, capsizeRad: 1.24,
+    armed: true, gunName: "12× 305mm (4×3) Obukhovskii + 120mm Casemates", gunCal: 305, gunRpm: 11, gunAmmo: 360,
+    amphibious: false, deckY: 5.8, deckZ: 0.0,
+    walkBounds: { minX: -11.5, maxX: 11.5, minZ: -80.0, maxZ: 78.0 },
+    helmLocal: { x: 0, y: 20.8, z: 27.5 },
+    bays: [],
+    desc: "Historic 1911/1931 Soviet Baltic Fleet Gangut-class dreadnought! 184m armored steel hull, 4× Triple 305mm (12-inch) rotating turrets (12-gun broadside!), iconic curved-cap forward funnel, teak deck & full animated Battleship X-Ray [X]!"
+  },
+  sovetsky_soyuz: {
+    id: "sovetsky_soyuz", name: "Project 23 'Sovetsky Soyuz' (Scrapped 1938 Super-Battleship)", price: 0,
+    devOnly: true, isBattleship: true,
+    topSpeedKmh: 54, accelMs2: 3.6, len: 269.0, width: 38.9, seats: 64,
+    maxPayloadKg: 0, maxCarMassKg: 0,
+    maxHp: 7800, compartments: 7, massScale: 0.05, turnRate: 0.18, hullWaveDamp: 0.10, capsizeRad: 1.28,
+    armed: true, gunName: "9× 406mm (3×3) B-37 + 12× 152mm B-38", gunCal: 406, gunRpm: 12, gunAmmo: 480,
+    amphibious: false, deckY: 7.4, deckZ: 0.0,
+    walkBounds: { minX: -16.5, maxX: 16.5, minZ: -118.0, maxZ: 116.0 },
+    helmLocal: { x: 0, y: 28.4, z: 36.0 },
+    bays: [],
+    desc: "DEV-ONLY: 65,000-ton planned-but-scrapped Project 23 Soviet Super-Battleship! 269m clipper-bow colossus with 3× Triple 406mm (16-inch) B-37 superfiring turrets, 6× Twin 152mm secondaries, stern Kor-2 catapult seaplane & 7-bulkhead armored citadel!"
   }
 };
 KK.CHUNK_SIZE = 180;

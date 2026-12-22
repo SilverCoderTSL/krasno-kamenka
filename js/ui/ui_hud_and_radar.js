@@ -808,13 +808,13 @@ Object.assign(KK.UIManager.prototype, {
       }
       const navWarns = [];
       if (activeBoat.sinking || activeBoat.sunk) navWarns.push("🆘 VESSEL SINKING — ABANDON SHIP [SPACE]!");
-      if ((activeBoat.fireLevel || 0) > 0.05) navWarns.push(`🔥 FIRE ON DECK (${Math.round(activeBoat.fireLevel * 100)}%) — [R] DAMAGE CONTROL`);
-      if (floodPct >= 10) navWarns.push(`🌊 FLOODING ${floodPct}% — ${activeBoat.bilgePumpOn ? "BILGE PUMP ACTIVE" : "[B] BILGE PUMP"} • [R] PATCH`);
+      if ((activeBoat.fireLevel || 0) > 0.05) navWarns.push(`🔥 FIRE ON DECK (${Math.round(activeBoat.fireLevel * 100)}%) — [T] DAMAGE CONTROL`);
+      if (floodPct >= 10) navWarns.push(`🌊 FLOODING ${floodPct}% — ${activeBoat.bilgePumpOn ? "BILGE PUMP ACTIVE" : "[B] BILGE PUMP"} • [T] PATCH`);
       else if (activeBoat.bilgePumpOn) navWarns.push("💧 BILGE PUMP ACTIVE [B]");
-      if (hpPct <= 35 && !activeBoat.sinking) navWarns.push(`⚠ HULL CRITICAL (${hpPct}%) — [R] DAMAGE CONTROL`);
+      if (hpPct <= 35 && !activeBoat.sinking) navWarns.push(`⚠ HULL CRITICAL (${hpPct}%) — [T] DAMAGE CONTROL`);
       if (!activeBoat.deckLocked && maxT > 0 && (activeBoat.waterDepth || 0) > 5.0) navWarns.push("⚠ RAMP OPEN AT SEA [U] — DOWNFLOODING RISK!");
       if (activeBoat.xrayOn) navWarns.push("🩻 NAVAL X-RAY ACTIVE [X]");
-      if (sp.armed && navWarns.length < 3) navWarns.push(`🎯 ${sp.gunName || "DECK GUNS"} [LMB] • [RMB] BINOCULARS • [1/2/3] SHELLS`);
+      if (sp.armed && navWarns.length < 3) navWarns.push(`🎯 ${sp.gunName || "DECK GUNS"} [LMB] • [RMB] BINOCULARS • [R] SHELLS`);
       setTxt("hud-warnings", navWarns.slice(0, 4).join(" • "));
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activeBoat.gx, activeBoat.gz);
       this.drawCompassAndRadar(game);
@@ -1041,8 +1041,8 @@ Object.assign(KK.UIManager.prototype, {
             <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct.toFixed(0)}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "RAM " + rRem.toFixed(1) + "s" : "READY"}</span></div>
             ${lockPill}
           </div>
-          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})"><small>${n}</small>${nm} <b>${cnt}</b></span>`).join("")}</div>
-          <div class="mil-sub">40mm: <b>${vs.p140AutoAmmo || 0}</b> • APS [G]: <b style="color:${apsLeft > 0 ? "#00f5ff" : "#ef4444"};">${apsLeft}/6</b> • <b>${thLbl}</b></div>`;
+          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
+          <div class="mil-sub">[R] Switch Shell • 40mm: <b>${vs.p140AutoAmmo || 0}</b> • APS [G]: <b style="color:${apsLeft > 0 ? "#00f5ff" : "#ef4444"};">${apsLeft}/6</b> • <b>${thLbl}</b></div>`;
       } else if (vid === "t72") {
         const curSh = vs.t72ShellType || "ap";
         const shells = [[1, "ap", "APFSDS", vs.t72ApAmmo || 0], [2, "he", "HE-FRAG", vs.t72HeAmmo || 0]];
@@ -1057,8 +1057,8 @@ Object.assign(KK.UIManager.prototype, {
             <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct.toFixed(0)}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "LOAD " + rRem.toFixed(1) + "s" : "READY"}</span></div>
             ${lockPill}
           </div>
-          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})"><small>${n}</small>${nm} <b>${cnt}</b></span>`).join("")}</div>
-          <div class="mil-sub">14.5mm: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}${vs.upgrades.t72Snorkel ? ` • Snorkel [6]: <b>${snOn ? "UP" : "STOWED"}</b>` : ""}</div>`;
+          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
+          <div class="mil-sub">[R] Shell • 14.5mm: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}${vs.upgrades.t72Snorkel ? ` • Snorkel [6]: <b>${snOn ? "UP" : "STOWED"}</b>` : ""}</div>`;
       } else if (vid === "harimau") {
         const curSh = vs.t72ShellType || "ap";
         const shells = [[1, "ap", "APFSDS", vs.t72ApAmmo || 0], [2, "he", "HE-FRAG", vs.t72HeAmmo || 0]];
@@ -1071,8 +1071,8 @@ Object.assign(KK.UIManager.prototype, {
             <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct.toFixed(0)}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "LOAD " + rRem.toFixed(1) + "s" : "READY"}</span></div>
             ${lockPill}
           </div>
-          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})"><small>${n}</small>${nm} <b>${cnt}</b></span>`).join("")}</div>
-          <div class="mil-sub">Coax MG: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}</div>`;
+          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
+          <div class="mil-sub">[R] Shell • Coax MG: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}</div>`;
       } else if (vid === "bm21") {
         const fm = vs.bm21FireMode === "salvo" ? "10-ROCKET SALVO" : "SINGLE SHOT";
         htmlM = `

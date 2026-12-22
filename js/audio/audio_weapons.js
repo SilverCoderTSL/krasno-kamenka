@@ -1506,5 +1506,76 @@ Object.assign(KK.AudioEngine.prototype, {
       em.connect(eg); eg.connect(bus);
       em.start(t); em.stop(t + 0.075);
     }
+  },
+
+  // v32.10.0 BATTLESHIP MAIN BATTERY BROADSIDE (305mm Marat & 406mm Sovetsky Soyuz seismic staggered salvo + ocean thunder!)
+  playBattleshipBroadside(caliberMm = 305, barrelCount = 9) {
+    if (!this.started || !this.ctx || this.muted) return;
+    const t = this.ctx.currentTime;
+    const out = this.gunBus || this.weaponBus || this.master;
+    const is406 = caliberMm >= 380;
+    const salvoBursts = Math.max(2, Math.min(4, Math.ceil(barrelCount / 3)));
+
+    // 1. Staggered multi-turret muzzle blasts (each turret fires ~65ms apart like real WW2 battleship ripple salvos!)
+    for (let i = 0; i < salvoBursts; i++) {
+      const st = t + i * (is406 ? 0.078 : 0.062) + Math.random() * 0.015;
+      const amp = i === 0 ? 1.0 : (0.82 - i * 0.08);
+      const jit = 0.92 + Math.random() * 0.14;
+
+      // Colossal sub-bass chest-rattling shockwave (406mm drops to 16Hz!)
+      const sub = this.ctx.createOscillator();
+      sub.type = "sine";
+      sub.frequency.setValueAtTime((is406 ? 62 : 76) * jit, st);
+      sub.frequency.exponentialRampToValueAtTime(is406 ? 15 : 19, st + (is406 ? 1.65 : 1.25));
+      const sg = this.ctx.createGain();
+      sg.gain.setValueAtTime(0.95 * amp, st);
+      sg.gain.exponentialRampToValueAtTime(0.001, st + (is406 ? 1.75 : 1.35));
+      sub.connect(sg); sg.connect(out);
+      sub.start(st); sub.stop(st + 1.80);
+
+      // Sharp propellant breech & supersonic blast crack
+      const crack = this._spawnWeaponNoise(st, 0.24, true, jit);
+      if (crack) {
+        const hp = this.ctx.createBiquadFilter();
+        hp.type = "bandpass";
+        hp.frequency.setValueAtTime((is406 ? 1150 : 1450) * jit, st);
+        hp.frequency.exponentialRampToValueAtTime(240, st + 0.20);
+        hp.Q.value = 0.65;
+        const cg = this.ctx.createGain();
+        cg.gain.setValueAtTime(0.88 * amp, st);
+        cg.gain.exponentialRampToValueAtTime(0.001, st + 0.22);
+        crack.connect(hp); hp.connect(cg); cg.connect(out);
+      }
+
+      // Massive saturated naval powder roar
+      const roar = this._spawnWeaponNoise(st + 0.01, is406 ? 2.6 : 2.1, false, 0.85 + Math.random() * 0.18);
+      if (roar) {
+        const lp = this.ctx.createBiquadFilter();
+        lp.type = "lowpass";
+        lp.frequency.setValueAtTime(is406 ? 950 : 1250, st + 0.01);
+        lp.frequency.exponentialRampToValueAtTime(75, st + (is406 ? 2.4 : 1.9));
+        const sh = this.ctx.createWaveShaper();
+        if (this._weaponGritCurve) sh.curve = this._weaponGritCurve;
+        const rg = this.ctx.createGain();
+        rg.gain.setValueAtTime(0.02, st + 0.01);
+        rg.gain.linearRampToValueAtTime(0.86 * amp, st + 0.045);
+        rg.gain.exponentialRampToValueAtTime(0.001, st + (is406 ? 2.55 : 2.05));
+        roar.connect(lp); lp.connect(sh); sh.connect(rg); rg.connect(out);
+      }
+    }
+
+    // 2. Heavy armored turret steel deck-ring resonance + rolling open-ocean horizon echo
+    const echo = this._spawnWeaponNoise(t + 0.42, 3.2, false, 0.78);
+    if (echo) {
+      const eLP = this.ctx.createBiquadFilter();
+      eLP.type = "lowpass";
+      eLP.frequency.setValueAtTime(340, t + 0.42);
+      eLP.frequency.exponentialRampToValueAtTime(58, t + 3.4);
+      const eg = this.ctx.createGain();
+      eg.gain.setValueAtTime(0.008, t + 0.42);
+      eg.gain.linearRampToValueAtTime(is406 ? 0.52 : 0.40, t + 0.78);
+      eg.gain.exponentialRampToValueAtTime(0.001, t + 3.5);
+      echo.connect(eLP); eLP.connect(eg); eg.connect(out);
+    }
   }
 });

@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.9.0 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.10.0 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -21,13 +21,26 @@ npx serve .
 ### Core Controls
 | Mode | Keybinds |
 | :--- | :--- |
-| **Driving** | `W/A/S/D` Drive/Steer · `Space` Handbrake · `P` Park · `V` 2H/4H/4L · `2/3` Diff Locks · `I` Ignition · `T/Y` Winch/Cut · `U` Flip Rig · `X` 3D X-Ray |
+| **Driving** | `W/A/S/D` Drive/Steer · `Space` Handbrake · `P` Park · `V` 2H/4H/4L · `1` Trailer Hitch · `2/3` Front/Rear Diff Locks · `4` Auto/Manual · `I` Ignition · `T/Y` Winch/Cut · `U` Flip Rig · `X` 3D X-Ray |
 | **Racetracks** | Drive into the cyan **Start Circle** & press `G` (or click **GO**) for a personal 5→1 launch countdown |
 | **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `L` Flashlight · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
-| **Armor & Turrets** | `LMB` Cannon · `RMB` Gunner Sight (`Scroll` 2×–12× Zoom) · `1-4` Direct Shell Select · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Protection Analysis (Click Plate to Sim 3D X-Ray Shot) · `` ` `` LRF/FCS · `MMB` Turret Freeze |
+| **Armor & Turrets** | `LMB` Cannon · `RMB` Gunner Sight (`Scroll` 2×–12× Zoom) · `R` Switch Ammo · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Protection Analysis (Click Plate to Sim 3D X-Ray Shot) · `` ` `` LRF/FCS · `MMB` Turret Freeze |
 | **Aviation** | `Arrow Keys` / `Mouse` (`N` Switch KB/Mouse) · `Alt` Free-Look · `W/S` Throttle / WEP · `A/D` Rudder / Roll · `Space` Flaps / Airbrake · `G` Gear · `V` VTOL · `1-5` Guns/AAM/AGM/Bombs/Rockets · `B` Flares |
-| **Naval** | `W/A/S/D` Helm · `LMB` Broadside Salvo · `RMB` Naval Director Binoculars (`Scroll` 2×/4×/8× Zoom) · `1/2/3` HE-FRAG / SAP-AP / HE-VT Flak · `X` Naval X-Ray · `B` Bilge Pump · `R` Damage Control · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `G` Decoy Flare |
+| **Naval** | `W/A/S/D` Helm · `LMB` Broadside Salvo · `RMB` Naval Director Binoculars (`Scroll` 2×/4×/8× Zoom) · `R` Switch Shells (HE-FRAG / SAP-AP / HE-VT) · `X` Naval X-Ray · `B` Bilge Pump · `T` Damage Control · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `G` Decoy Flare |
 | **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.10.0 ONLINE — Soviet Battleships & Naval Controls Polish
+
+### 1. Museum-Grade Playable Soviet Battleships (`js/config/world_and_map.js`, `js/vehicles/boats/boats.js`, `js/audio/audio_weapons.js`, `js/core/game_camera_and_prompts.js`, `js/ui/ui_modals.js`)
+- **Soviet Battleship *Marat* (Gangut-Class Dreadnought, 1931 Refit — Purchasable in Harbor):** 184m × 27m historic Baltic Fleet dreadnought with **4× Triple 305mm (12-inch) Obukhovskii rotating/recoiling turrets (12-gun broadside!)**, iconic backward-curved forward smoke-deflector funnel, tripod foremast & fighting top, 16× 120mm casemate guns, teak deck, Soviet Navy ensign, 6 watertight bulkheads, and full animated Naval X-Ray (`[X]`).
+- **DEV-ONLY: Project 23 *Sovetsky Soyuz* (Scrapped 1938 Super-Battleship):** 269m × 38.9m 65,000-ton planned-but-scrapped Soviet colossus (unlocked via Dev Mode) featuring **3× Triple 406mm (16-inch) B-37 superfiring turrets (9-gun broadside!)**, 6× Twin 152mm B-38 secondary turrets, towering Stalin-era armored citadel & dual rotating KDP-8 directors, twin raked armored funnels, stern catapult + **Kor-2 reconnaissance seaplane**, and 7-bulkhead armored citadel X-Ray.
+- **Seismic Broadside Audio, Recoil & Colossal Sea Splashes:** New staggered multi-turret `playBattleshipBroadside()` acoustic engine (down to 15 Hz sub-bass + rolling ocean horizon echo), real broadside hull-roll recoil, scaled chase/bridge camera framing, and 16m multi-tier sea-geyser splashes.
+
+### 2. Floating Ship Wake Fix & Restored `[R]` / `[1–4]` Keybinds (`js/vehicles/boats/boats.js`, `js/core/input_and_boarding.js`, `js/ui/ui_hud_and_radar.js`, `index.html`)
+- **Fixed Floating Wavy Wake Above Ships:** Fixed `boatWake` falling back to `y = 0` instead of `KK.SEA_LEVEL` (`-32.0`), pinning the wake cleanly to the ocean surface beneath every vessel.
+- **Restored `[1–4]` Vehicle Keys & Unified `[R]` Ammo Switch:** Removed `[1–4]` ammo overrides so `[1]` (Trailer Hitch), `[2/3]` (Front/Rear Diff Locks), and `[4]` (Auto/Manual Transmission) keep their original functions; `[R]` now switches ammo on both tanks and armed warships, while Naval Damage Control moved to `[T]`.
 
 ---
 

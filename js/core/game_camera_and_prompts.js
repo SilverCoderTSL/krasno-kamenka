@@ -359,11 +359,13 @@ Object.assign(KK.Game.prototype, {
       }
       if (this.boatCamMode === 1 || navSight) {
         // MODE 1: BRIDGE HELM VIEW OR WAR THUNDER NAVAL DIRECTOR BINOCULARS!
-        const hl = (b.id === "liberty") ? { x: 0, y: navSight ? 16.5 : 12.75, z: 2.35 }
+        const hl = (b.id === "sovetsky_soyuz") ? { x: 0, y: navSight ? 36.5 : 28.4, z: 36.0 }
+          : (b.id === "marat" ? { x: 0, y: navSight ? 28.5 : 20.8, z: 27.5 }
+          : (b.id === "liberty" ? { x: 0, y: navSight ? 16.5 : 12.75, z: 2.35 }
           : (b.id === "zubr" ? { x: 7.8, y: navSight ? 12.2 : 9.85, z: 8.6 }
           : (b.id === "serna" ? { x: 0, y: navSight ? 6.8 : 4.90, z: -10.4 }
           : (b.id === "patrol" ? { x: 0, y: navSight ? 4.8 : 3.22, z: 2.8 }
-          : { x: 0, y: 1.55, z: -0.5 })));
+          : { x: 0, y: 1.55, z: -0.5 })))));
         const eyeW = this.boats.boatLocalToWorld(b, hl.x, hl.y, hl.z);
         const eyeL = this.world.toLocal(eyeW.x, eyeW.y, eyeW.z, this._tmpBoatEye);
         const lookYaw = b.yaw + this.camOrbitYaw;
@@ -377,7 +379,7 @@ Object.assign(KK.Game.prototype, {
         return;
       }
 
-      let offX, offY, offZ, lookX = focusLocal.x, lookY = baseY + 2.0, lookZ = focusLocal.z;
+      let offX, offY, offZ, lookX = focusLocal.x, lookY = baseY + (b.spec.isBattleship ? 9.5 : 2.0), lookZ = focusLocal.z;
       if (this.boatCamMode === 2) {
         // MODE 2: CARGO DECK / LOADING CAM
         const dOff = Math.max(14, b.spec.len * 0.42) * this.camZoom;
@@ -385,24 +387,28 @@ Object.assign(KK.Game.prototype, {
         offY = Math.max(12, b.spec.len * 0.36) * this.camZoom;
         offZ = -sy * (b.spec.width * 0.55 + 6.0) - cy * dOff * 0.35;
         lookX = focusLocal.x + sy * (b.spec.len * 0.14);
-        lookY = baseY + 1.2;
+        lookY = baseY + (b.spec.isBattleship ? 8.0 : 1.2);
         lookZ = focusLocal.z + cy * (b.spec.len * 0.14);
       } else if (this.boatCamMode === 3) {
         // MODE 3: LOW WATERLINE CINEMATIC CAM
         const sideD = (b.spec.width * 0.95 + 10.0) * this.camZoom;
         const backD = (b.spec.len * 0.52 + 6.0) * this.camZoom;
         offX = cy * sideD - sy * backD;
-        offY = 2.2;
+        offY = b.spec.isBattleship ? 5.5 : 2.2;
         offZ = -sy * sideD - cy * backD;
         lookX = focusLocal.x + sy * (b.spec.len * 0.15);
-        lookY = baseY + 2.6;
+        lookY = baseY + (b.spec.isBattleship ? 10.0 : 2.6);
         lookZ = focusLocal.z + cy * (b.spec.len * 0.15);
       } else {
-        // MODE 0: WIDE HELM CHASE CAM
-        const dist = (Math.min(46, b.spec.len * 0.90) + 9.0) * this.camZoom;
+        // MODE 0: WIDE HELM CHASE CAM (scales gracefully up to 269m super-battleships!)
+        const dist = (b.spec.isBattleship
+          ? (Math.min(185, b.spec.len * 0.70) + 18.0)
+          : (Math.min(46, b.spec.len * 0.90) + 9.0)) * this.camZoom;
         const yaw = b.yaw + this.camOrbitYaw;
         offX = -Math.sin(yaw) * dist;
-        offY = (Math.min(17, b.spec.len * 0.28) + 5.2) * this.camZoom + Math.sin(this.camOrbitPitch) * dist * 0.50;
+        offY = (b.spec.isBattleship
+          ? (Math.min(54, b.spec.len * 0.21) + 12.0)
+          : (Math.min(17, b.spec.len * 0.28) + 5.2)) * this.camZoom + Math.sin(this.camOrbitPitch) * dist * 0.50;
         offZ = -Math.cos(yaw) * dist;
       }
 
