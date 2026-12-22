@@ -3181,6 +3181,32 @@ KK.BoatManager = class BoatManager {
         }
       }
 
+      // Player Naval Shell In-Flight Direct Hit vs IJN Yamato (Immortal), Kraken & Megalodon!
+      if (!exploded && sh.fromPlayer && game && game.oceanCryptids && typeof game.oceanCryptids.applyWeaponHit === "function") {
+        const bbDmg = sh.cal >= 380 ? (sh.shellType === "AP" ? 580 : 460) : (sh.cal >= 200 ? (sh.shellType === "AP" ? 410 : 320) : (sh.cal >= 75 ? (sh.shellType === "AP" ? 210 : 155) : 45));
+        const hitOc = game.oceanCryptids.applyWeaponHit(sh.gx, sh.gy, sh.gz, bbDmg, ap ? ap.gx : sh.gx, ap ? ap.gz : sh.gz, null, game.audio, game.ui, game.network);
+        if (hitOc && hitOc.hit) {
+          exploded = true;
+          if (game.particles) {
+            game.particles.emitCrashBurst(sh.gx, Math.max(seaL + 1.5, sh.gy), sh.gz, sh.cal >= 200 ? 5.2 : 2.8, "rock", "clear");
+          }
+          if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(sh.cal >= 200 ? 1.05 : 0.75);
+          if (game.showCombatHitmarker) game.showCombatHitmarker("crit", `${hitOc.name.toUpperCase()} — ${sh.cal}mm ${sh.shellType} HIT!`);
+          if (game.showTankHitCam && hitOc.name === "Phantom Dreadnought") {
+            const isHigh = sh.gy > seaL + 14;
+            game.showTankHitCam({
+              verdict: sh.cal >= 300 ? "PENETRATION (IMMORTAL HULL)" : "NON-PENETRATION",
+              isKill: false, targetName: "IJN YAMATO (PHANTOM)",
+              zone: isHigh ? "PAGODA SUPERSTRUCTURE" : "410mm MAIN ARMORED BELT",
+              penMm: sh.cal >= 380 ? 680 : (sh.cal >= 200 ? 460 : 210),
+              effMm: isHigh ? 140 : 485, angleDeg: 28,
+              sideKey: isHigh ? "turret" : "side",
+              modules: ["SPECTRAL ARMOR", "460mm RETALIATION"]
+            });
+          }
+        }
+      }
+
       // Enemy Naval Shell vs Player Ship!
       if (!exploded && !sh.fromPlayer && ap && !ap.sinking) {
         const pRad = Math.max(8, (ap.spec.len || 20) * 0.36);
