@@ -1,0 +1,123 @@
+// ============================================================================
+// KRASNO-KAMENKA — DATA-DRIVEN VEHICLE CAPABILITIES (KK.VehicleCapabilities)
+// Replaces scattered hardcoded `vid === "t72" || vid === "pzkpfw_140a4"` checks
+// across core gameplay loops with a single declarative capability lookup.
+// Any new vehicle can either add an entry here or declare `spec.caps = { ... }`.
+// ============================================================================
+(function () {
+  "use strict";
+  const KK = window.KK = window.KK || {};
+
+  const DEFAULT_CAPS = {
+    isArmored: false,
+    isTank: false,
+    isHeavyMbt: false,
+    hasTurret: false,
+    hasRws: false,
+    hasStabilizer: false,
+    hasAaRadar: false,
+    hasMlrs: false,
+    turretYawRate: 0.88,
+    turretFrozenYawRate: 0.92,
+    turretPitchRate: 0.65,
+    turretFrozenPitchRate: 0.65,
+    rwsYawRate: 2.18,
+    rwsPitchRate: 1.36,
+    minPitch: -0.14,
+    maxPitch: 0.42,
+    mainCaliberMm: 0,
+    secondaryCaliberMm: 0
+  };
+
+  const PROFILES = {
+    pzkpfw_140a4: {
+      isArmored: true, isTank: true, isHeavyMbt: true,
+      hasTurret: true, hasRws: true, hasStabilizer: true,
+      turretYawRate: 0.70, turretFrozenYawRate: 0.95,
+      turretPitchRate: 0.45, turretFrozenPitchRate: 0.65,
+      minPitch: -0.18, maxPitch: 0.36,
+      mainCaliberMm: 140, secondaryCaliberMm: 40
+    },
+    t72: {
+      isArmored: true, isTank: true, isHeavyMbt: true,
+      hasTurret: true, hasRws: true, hasStabilizer: true,
+      turretYawRate: 0.42, turretFrozenYawRate: 0.62,
+      turretPitchRate: 0.30, turretFrozenPitchRate: 0.45,
+      minPitch: -0.10, maxPitch: 0.28,
+      mainCaliberMm: 125, secondaryCaliberMm: 12.7
+    },
+    harimau: {
+      isArmored: true, isTank: true, isHeavyMbt: false,
+      hasTurret: true, hasRws: true, hasStabilizer: true,
+      turretYawRate: 0.88, turretFrozenYawRate: 0.92,
+      turretPitchRate: 0.65, turretFrozenPitchRate: 0.65,
+      minPitch: -0.175, maxPitch: 0.73,
+      mainCaliberMm: 105, secondaryCaliberMm: 12.7
+    },
+    shilka: {
+      isArmored: true, isTank: true,
+      hasTurret: true, hasStabilizer: true, hasAaRadar: true,
+      turretYawRate: 1.68, turretFrozenYawRate: 1.68,
+      turretPitchRate: 1.38, turretFrozenPitchRate: 1.38,
+      minPitch: -0.07, maxPitch: 1.48,
+      mainCaliberMm: 23, secondaryCaliberMm: 0
+    },
+    bm21: {
+      isArmored: false, isTank: false,
+      hasTurret: true, hasMlrs: true,
+      turretYawRate: 0.36, turretFrozenYawRate: 0.36,
+      turretPitchRate: 0.45, turretFrozenPitchRate: 0.45,
+      minPitch: 0.0, maxPitch: 0.96,
+      mainCaliberMm: 122, secondaryCaliberMm: 0
+    },
+    btr80: {
+      isArmored: true, hasTurret: true,
+      turretYawRate: 0.88, turretFrozenYawRate: 0.92,
+      turretPitchRate: 0.65, turretFrozenPitchRate: 0.65,
+      minPitch: -0.10, maxPitch: 1.05,
+      mainCaliberMm: 14.5, secondaryCaliberMm: 7.62
+    },
+    komodo_turret: {
+      isArmored: true, hasTurret: true,
+      turretYawRate: 0.88, turretFrozenYawRate: 0.92,
+      turretPitchRate: 0.65, turretFrozenPitchRate: 0.65,
+      minPitch: -0.14, maxPitch: 0.85,
+      mainCaliberMm: 30, secondaryCaliberMm: 7.62
+    },
+    komodo_std: {
+      isArmored: true, hasTurret: true,
+      turretYawRate: 0.95, turretFrozenYawRate: 0.95,
+      turretPitchRate: 0.72, turretFrozenPitchRate: 0.72,
+      minPitch: -0.14, maxPitch: 0.78,
+      mainCaliberMm: 12.7, secondaryCaliberMm: 0
+    },
+    komodo_recon: {
+      isArmored: true, hasTurret: false
+    }
+  };
+
+  KK.VehicleCapabilities = {
+    DEFAULT_CAPS,
+    PROFILES,
+    register(vehicleId, caps) {
+      if (!vehicleId || !caps) return;
+      PROFILES[vehicleId] = Object.assign({}, PROFILES[vehicleId] || {}, caps);
+    },
+    get(specOrId) {
+      const id = typeof specOrId === "string" ? specOrId : (specOrId && specOrId.id);
+      const spec = typeof specOrId === "object" ? specOrId : null;
+      const base = PROFILES[id] || {};
+      const inline = (spec && spec.caps) ? spec.caps : {};
+      const merged = Object.assign({}, DEFAULT_CAPS, base, inline);
+      if (spec) {
+        if (spec.isSchreckensfurst) { merged.isHeavyMbt = true; merged.isTank = true; merged.isArmored = true; }
+        if (spec.isTracked) { merged.isTank = true; merged.isArmored = true; }
+      }
+      return merged;
+    }
+  };
+
+  KK.getVehicleCaps = function (specOrId) {
+    return KK.VehicleCapabilities.get(specOrId);
+  };
+})();

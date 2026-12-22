@@ -283,6 +283,7 @@ Object.assign(KK.Game.prototype, {
       this._mouseNdcY = (e.clientY / window.innerHeight) * 2 - 1;
     });
     window.addEventListener("keydown", (e) => {
+      if (this.inputRouter && !(this.startMenu && this.startMenu.isOpen) && this.inputRouter.dispatch(e, this)) return;
       if (e.code === "Semicolon" && !this.ui.activeModal && !(this.startMenu && this.startMenu.isOpen)) {
         e.preventDefault();
         if (this.planes && this.planes.activePlane) {

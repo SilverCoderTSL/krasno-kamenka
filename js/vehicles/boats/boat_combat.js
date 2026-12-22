@@ -1,0 +1,550 @@
+// ============================================================================
+// KRASNO-KAMENKA — NAVAL GUNNERY, FLAK AIRBURSTS & ENEMY FLEET
+// Modular BoatManager prototype extension (split from legacy boats.js)
+// ============================================================================
+Object.assign(KK.BoatManager.prototype, {
+  _spawnNavalMuzzleBlast(gx, gy, gz, dx, dy, dz, cal, particles = null) {
+    if (!this._navalMuzzleFlashes) this._navalMuzzleFlashes = [];
+    if (!this._muzzleGeoSphere) {
+      this._muzzleGeoSphere = new THREE.SphereGeometry(1.0, 10, 8);
+      this._muzzleGeoRing   = new THREE.TorusGeometry(1.0, 0.24, 6, 18);
+    }
+    const is406 = cal >= 380;
+    const isBB  = cal >= 200;
+    const baseR = is406 ? 3.8 : (isBB ? 2.8 : (cal >= 100 ? 1.4 : 0.65));
+
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.96, depthWrite: false });
+    const core = new THREE.Mesh(this._muzzleGeoSphere, coreMat);
+    core.scale.set(baseR * 1.1, baseR * 1.1, baseR * 2.2);
+    this.world.toLocal(gx + dx * baseR * 0.7, gy + dy * baseR * 0.7, gz + dz * baseR * 0.7, core.position);
+    core.lookAt(core.position.x + dx * 10, core.position.y + dy * 10, core.position.z + dz * 10);
+    this.scene.add(core);
+
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff8811, transparent: true, opacity: 0.88, depthWrite: false });
+    const ring = new THREE.Mesh(this._muzzleGeoRing, ringMat);
+    ring.scale.set(baseR * 0.8, baseR * 0.8, baseR * 0.8);
+    this.world.toLocal(gx + dx * baseR * 0.4, gy + dy * baseR * 0.4, gz + dz * baseR * 0.4, ring.position);
+    ring.lookAt(ring.position.x + dx * 10, ring.position.y + dy * 10, ring.position.z + dz * 10);
+    this.scene.add(ring);
+
+    this._navalMuzzleFlashes.push({
+      core, ring, coreMat, ringMat,
+      age: 0, maxAge: is406 ? 0.36 : (isBB ? 0.28 : 0.16), baseR
+    });
+
+    if (particles) {
+      const smokeCnt = is406 ? 7 : (isBB ? 5 : 2);
+      for (let k = 0; k < smokeCnt; k++) {
+        const sp = is406 ? 8.5 : 5.5;
+        particles.emitRGB(
+          gx + dx * (2.5 + k * 2.2) + (Math.random() - 0.5) * 2.5,
+          gy + 0.6 + (Math.random() - 0.5) * 1.8,
+          gz + dz * (2.5 + k * 2.2) + (Math.random() - 0.5) * 2.5,
+          dx * (14 + Math.random() * 12) + (Math.random() - 0.5) * sp,
+          3.2 + Math.random() * 4.5,
+          dz * (14 + Math.random() * 12) + (Math.random() - 0.5) * sp,
+          k < 2 ? 0.95 : 0.72, k < 2 ? 0.52 : 0.68, k < 2 ? 0.18 : 0.62,
+          is406 ? (4.8 + k * 0.9) : (isBB ? (3.5 + k * 0.6) : 1.6),
+          0, is406 ? 3.4 : 2.2
+        );
+      }
+    }
+  },
+
+  _fireSingleTurretSalvo(boat, gun, aimDir, shellType, game) {
+    if (!boat || !gun || (boat.gunAmmo || 0) <= 0 || boat.sinking || boat.sunk) return { fired: 0, cal: 0 };
+    const sp = boat.spec;
+    const cal = gun.cal || (gun.isMain ? (sp.gunCal || 127) : (sp.id === "liberty" ? 76 : (sp.gunCal || 30)));
+    const numBarrels = Math.max(1, gun.barrels || 1);
+    const bSpread = gun.barrelSpread || 0;
+    const bLen = gun.barrelLen || 3.0;
+    const tracerColors = { HE: 0xffb703, AP: 0x38bdf8, VT: 0xfef08a };
+
+    gun.recoil = 1.0;
+    const lockedTgt = (boat === this.activeBoat && game) ? this.getLockedNavalTarget(boat, game) : null;
+    const fcsSol = lockedTgt ? this.computeNavalFcsSolution(boat, lockedTgt, cal) : null;
+    const isAAFire = (shellType === "VT" || gun.group === "aa" || cal <= 105);
+    const maxElevF = isAAFire ? 1.48 : 0.78;
+    const fireYaw = gun.yawPiv ? ((boat.yaw || 0) + gun.yawPiv.rotation.y) : (fcsSol ? fcsSol.worldYaw : Math.atan2(aimDir.x, aimDir.z));
+    const elevPitch = fcsSol
+      ? (gun.pitchPiv ? Math.max(-0.22, Math.min(maxElevF, -gun.pitchPiv.rotation.x)) : fcsSol.elevPitch)
+      : (gun.pitchPiv
+        ? Math.max(-0.22, Math.min(maxElevF, -gun.pitchPiv.rotation.x + (cal >= 200 ? 0.055 : (cal >= 75 ? 0.030 : 0.012))))
+        : Math.max(-0.25, Math.min(maxElevF, Math.asin(Math.max(-1, Math.min(1, aimDir.y))) + (isAAFire ? 0.015 : 0.040))));
+    const cosP = Math.cos(elevPitch);
+    const fDirX = Math.sin(fireYaw) * cosP;
+    const fDirY = Math.sin(elevPitch);
+    const fDirZ = Math.cos(fireYaw) * cosP;
+
+    const rightX = Math.cos(fireYaw), rightZ = -Math.sin(fireYaw);
+    this.boatLocalToWorld(boat, gun.localPos.x, gun.localPos.y, gun.localPos.z, this._tmpV);
+    const baseOx = this._tmpV.x, baseOy = this._tmpV.y + 0.5, baseOz = this._tmpV.z;
+
+    let fired = 0;
+    for (let bi = 0; bi < numBarrels; bi++) {
+      if ((boat.gunAmmo || 0) <= 0) break;
+      boat.gunAmmo--;
+      fired++;
+
+      const latOff = numBarrels === 3 ? (bi - 1) * bSpread : (numBarrels === 2 ? (bi === 0 ? -bSpread * 0.5 : bSpread * 0.5) : 0);
+      const spread = cal >= 200 ? 0.014 : (cal >= 75 ? 0.012 : 0.022);
+      const rx = fDirX + (Math.random() - 0.5) * spread;
+      const ry = fDirY + (Math.random() - 0.5) * spread * 0.5;
+      const rz = fDirZ + (Math.random() - 0.5) * spread;
+      const rl = Math.hypot(rx, ry, rz) || 1;
+      const dx = rx / rl, dy = ry / rl, dz = rz / rl;
+
+      const ox = baseOx + rightX * latOff + dx * (bLen * 0.92);
+      const oy = baseOy + dy * (bLen * 0.92);
+      const oz = baseOz + rightZ * latOff + dz * (bLen * 0.92);
+
+      const v0 = isAAFire ? 720 : (cal >= 380 ? 560 : (cal >= 200 ? 480 : 420));
+      const shScale = cal >= 380 ? 2.25 : (cal >= 300 ? 1.75 : (cal >= 150 ? 1.05 : (cal >= 120 ? 0.90 : (cal >= 90 ? 0.72 : (cal >= 70 ? 0.58 : 0.40)))));
+      const mesh = (KK.OrdnanceMeshFactory && KK.OrdnanceMeshFactory.createShellMesh)
+        ? KK.OrdnanceMeshFactory.createShellMesh(cal, { scale: shScale, bodyColor: 0x262d36, tracerColor: tracerColors[shellType] || 0xffb703 })
+        : new THREE.Mesh(this._navalShellGeo, this._navalShellMats[shellType] || this._navalShellMats.HE);
+      this.world.toLocal(ox, oy, oz, mesh.position);
+      mesh.lookAt(mesh.position.x + dx * 10, mesh.position.y + dy * 10, mesh.position.z + dz * 10);
+      this.scene.add(mesh);
+
+      this.activeNavalShells.push({
+        mesh, fromPlayer: true, shellType, cal,
+        gx: ox, gy: oy, gz: oz,
+        vx: dx * v0 + (boat.vx || 0), vy: dy * v0, vz: dz * v0 + (boat.vz || 0),
+        life: cal >= 380 ? 24.0 : (cal >= 200 ? 20.0 : (cal >= 75 ? 12.0 : 6.0)), smokeCd: 0
+      });
+
+      if (numBarrels === 1 || bi === 1) {
+        this._spawnNavalMuzzleBlast(ox, oy, oz, dx, dy, dz, cal, game ? game.particles : null);
+      }
+    }
+    return { fired, cal };
+  },
+
+  fireBoatWeapon(boat, aimDir, game) {
+    if (!boat || !boat.spec || !boat.spec.armed || boat.sinking || boat.sunk) return false;
+    if (boat.gunCd > 0) return false;
+    if ((boat.gunAmmo || 0) <= 0) {
+      if (game && game.ui && (!boat._emptyAmmoAt || performance.now() - boat._emptyAmmoAt > 3000)) {
+        boat._emptyAmmoAt = performance.now();
+        game.ui.toast("⚓ Deck gun magazines EMPTY — rearm at any Harbor!", true);
+      }
+      return false;
+    }
+    const sp = boat.spec;
+    const allGuns = boat.deckGuns || [];
+    if (!allGuns.length) return false;
+    const activeGroup = boat.weaponGroup || this.getAvailableWeaponGroups(boat)[0] || "main";
+    const guns = allGuns.filter((g) => (g.group || (g.isMain ? "main" : "secondary")) === activeGroup);
+    if (!guns.length) return false;
+
+    const shellType = activeGroup === "aa" ? "VT" : (boat.shellType || "HE");
+    const grpRpm = guns[0].rpm || sp.gunRpm || 26;
+    boat.gunCd = Math.max(0.11, 60.0 / Math.max(10, grpRpm));
+    if (!this.activeNavalShells) this.activeNavalShells = [];
+    if (!this._pendingSalvos) this._pendingSalvos = [];
+    if (!this._navalShellGeo) {
+      this._navalShellGeo = new THREE.SphereGeometry(0.42, 7, 6);
+      this._navalShellMats = {
+        HE: new THREE.MeshBasicMaterial({ color: 0xffaa22 }),
+        AP: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+        VT: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+        ENEMY: new THREE.MeshBasicMaterial({ color: 0xff4d5a })
+      };
+    }
+
+    const isRippleBB = (activeGroup === "main" && (guns[0].cal || 0) >= 200 && guns.length > 1);
+    let firedAny = false;
+    let totalBarrelsFired = 0;
+    let maxCalFired = 0;
+    const aimCopy = { x: aimDir.x, y: aimDir.y, z: aimDir.z };
+
+    for (let gi = 0; gi < guns.length; gi++) {
+      const gun = guns[gi];
+      if (isRippleBB && gi > 0) {
+        // Staggered Ripple Broadside down the 269m hull (Turret A -> +110ms Turret B -> +220ms Turret X!)
+        this._pendingSalvos.push({ boat, gun, aimDir: aimCopy, shellType, delay: gi * 0.115 });
+        totalBarrelsFired += (gun.barrels || 3);
+        if ((gun.cal || 0) > maxCalFired) maxCalFired = gun.cal;
+        firedAny = true;
+      } else {
+        const res = this._fireSingleTurretSalvo(boat, gun, aimCopy, shellType, game);
+        if (res.fired > 0) {
+          firedAny = true;
+          totalBarrelsFired += res.fired;
+          if (res.cal > maxCalFired) maxCalFired = res.cal;
+        }
+      }
+    }
+
+    if (firedAny && game) {
+      if (maxCalFired >= 200) {
+        const relAim = Math.atan2(aimDir.x, aimDir.z) - (boat.yaw || 0);
+        const sideKick = Math.sin(relAim) * (maxCalFired >= 380 ? 0.095 : 0.065);
+        this.applyWaveShock(boat, -aimDir.x * 1.6, -aimDir.z * 1.6, -sideKick, 0.015, false);
+        game.camShake = Math.max(game.camShake || 0, maxCalFired >= 380 ? 0.78 : 0.52);
+      }
+      if (game.audio) {
+        if (maxCalFired >= 200 && game.audio.playBattleshipBroadside) game.audio.playBattleshipBroadside(maxCalFired, totalBarrelsFired);
+        else if (maxCalFired >= 75 && game.audio.playTank125mmBlast) game.audio.playTank125mmBlast(maxCalFired);
+        else if (maxCalFired >= 75 && game.audio.playTankCannon) game.audio.playTankCannon(maxCalFired, false);
+        else if (game.audio.playPlaneCannon) game.audio.playPlaneCannon(maxCalFired, false, 0, 0.9, false);
+        else if (game.audio.playShilka23mm) game.audio.playShilka23mm();
+      }
+    }
+    return firedAny;
+  },
+
+  _buildEnemyCorvetteMesh(isHeavy = false) {
+    const grp = new THREE.Group();
+    const hullMat = new THREE.MeshStandardMaterial({ color: isHeavy ? 0x3b444e : 0x4b5563, roughness: 0.65, metalness: 0.35 });
+    const deckMat = new THREE.MeshStandardMaterial({ color: 0x2a3138, roughness: 0.78, metalness: 0.25 });
+    const redMat  = new THREE.MeshStandardMaterial({ color: 0x7f1d1d, roughness: 0.72, metalness: 0.2 });
+    const len = isHeavy ? 46 : 32;
+    const wid = isHeavy ? 8.2 : 6.0;
+    const hull = new THREE.Mesh(new THREE.BoxGeometry(wid, 3.6, len), hullMat);
+    hull.position.y = 1.1; grp.add(hull);
+    const boot = new THREE.Mesh(new THREE.BoxGeometry(wid + 0.12, 1.3, len + 0.1), redMat);
+    boot.position.y = -0.35; grp.add(boot);
+    const bow = new THREE.Mesh(new THREE.ConeGeometry(wid * 0.56, len * 0.28, 4), hullMat);
+    bow.rotation.x = Math.PI * 0.5; bow.rotation.y = Math.PI * 0.25;
+    bow.position.set(0, 1.25, len * 0.5 + len * 0.11); grp.add(bow);
+    const deck = new THREE.Mesh(new THREE.BoxGeometry(wid - 0.5, 0.22, len - 2), deckMat);
+    deck.position.y = 2.95; grp.add(deck);
+    const bridge = new THREE.Mesh(new THREE.BoxGeometry(wid * 0.68, isHeavy ? 5.2 : 3.8, len * 0.24), hullMat);
+    bridge.position.set(0, 2.95 + (isHeavy ? 2.6 : 1.9), -len * 0.05); grp.add(bridge);
+    const funnel = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.2, 4.2, 10), deckMat);
+    funnel.position.set(0, 2.95 + (isHeavy ? 5.5 : 4.2), -len * 0.16); grp.add(funnel);
+    // Rotating Bow Deck Turret
+    const turPiv = new THREE.Group();
+    turPiv.position.set(0, 3.3, len * 0.30);
+    const turBox = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.6, 3.2), hullMat);
+    turBox.position.y = 0.7; turPiv.add(turBox);
+    const barrel = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.20, isHeavy ? 6.2 : 4.6, 8), deckMat);
+    barrel.rotation.x = Math.PI * 0.5;
+    barrel.position.set(0, 0.8, isHeavy ? 3.2 : 2.4); turPiv.add(barrel);
+    grp.add(turPiv);
+    return { grp, turPiv, len, wid };
+  },
+
+  summonEnemyFleet(refBoat, game) {
+    if (!this.enemyBoats) this.enemyBoats = [];
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const bx = refBoat ? refBoat.gx : (game && game.vehicle ? game.vehicle.pos.x : 0);
+    const bz = refBoat ? refBoat.gz : (game && game.vehicle ? game.vehicle.pos.z : 0);
+    const byaw = refBoat ? (refBoat.yaw || 0) : 0;
+    const specs = [
+      { name: "HOSTILE CORVETTE-01", heavy: false, hp: 520, angOff: -0.45, dist: 440 },
+      { name: "HOSTILE CORVETTE-02", heavy: false, hp: 520, angOff:  0.45, dist: 490 },
+      { name: "HEAVY GUNBOAT KRAKEN-CLASS", heavy: true, hp: 920, angOff: 0.0, dist: 560 }
+    ];
+    let spawned = 0;
+    for (const s of specs) {
+      const ang = byaw + s.angOff;
+      const gx = bx + Math.sin(ang) * s.dist;
+      const gz = bz + Math.cos(ang) * s.dist;
+      const built = this._buildEnemyCorvetteMesh(s.heavy);
+      this.world.toLocal(gx, seaL + 0.2, gz, built.grp.position);
+      this.scene.add(built.grp);
+      this.enemyBoats.push({
+        name: s.name, heavy: s.heavy, hp: s.hp, maxHp: s.hp,
+        gx, gy: seaL + 0.2, gz, yaw: ang + Math.PI * 0.5,
+        spd: s.heavy ? 9.5 : 13.5, fireCd: 2.8 + spawned * 1.4,
+        mesh: built.grp, turPiv: built.turPiv, len: built.len, wid: built.wid,
+        sinking: false, sinkT: 0
+      });
+      spawned++;
+    }
+    return spawned;
+  },
+
+  _updateNavalShellsAndEnemies(dt, game) {
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const ap = this.activeBoat;
+
+    // 0a. Step staggered ripple battleship broadside salvos (Turret A -> +115ms Turret B -> +230ms Turret X!)
+    if (this._pendingSalvos && this._pendingSalvos.length > 0) {
+      for (let i = this._pendingSalvos.length - 1; i >= 0; i--) {
+        const ps = this._pendingSalvos[i];
+        ps.delay -= dt;
+        if (ps.delay <= 0) {
+          this._fireSingleTurretSalvo(ps.boat, ps.gun, ps.aimDir, ps.shellType, game);
+          this._pendingSalvos.splice(i, 1);
+        }
+      }
+    }
+
+    // 0b. Animate 3D volumetric muzzle blast fireballs, expanding shockwave rings & deck PointLight flash!
+    if (this._navalMuzzleFlashes && this._navalMuzzleFlashes.length > 0) {
+      for (let i = this._navalMuzzleFlashes.length - 1; i >= 0; i--) {
+        const mf = this._navalMuzzleFlashes[i];
+        mf.age += dt;
+        const p = Math.min(1, mf.age / mf.maxAge);
+        const coreSc = mf.baseR * (1.0 + p * 2.2);
+        mf.core.scale.set(coreSc, coreSc, coreSc * (2.0 - p * 0.9));
+        mf.coreMat.opacity = Math.max(0, (1 - p) * (1 - p) * 0.95);
+        mf.coreMat.color.setHex(p < 0.35 ? 0xfff3b0 : (p < 0.7 ? 0xff922b : 0xd9480f));
+        const ringSc = mf.baseR * (0.9 + p * 3.8);
+        mf.ring.scale.set(ringSc, ringSc, ringSc);
+        mf.ringMat.opacity = Math.max(0, (1 - p) * 0.85);
+        if (mf.flashLight) mf.flashLight.intensity = Math.max(0, (1 - p) * (1 - p) * 16.0);
+        if (mf.age >= mf.maxAge) {
+          this.scene.remove(mf.core);
+          this.scene.remove(mf.ring);
+          mf.coreMat.dispose();
+          mf.ringMat.dispose();
+          if (mf.flashLight) mf.flashLight.intensity = 0;
+          this._navalMuzzleFlashes.splice(i, 1);
+        }
+      }
+    }
+
+    // 1. Step AI Hostile Naval Corvettes / Gunboats
+    if (this.enemyBoats && this.enemyBoats.length > 0) {
+      for (let i = this.enemyBoats.length - 1; i >= 0; i--) {
+        const eb = this.enemyBoats[i];
+        if (eb.sinking) {
+          eb.sinkT += dt;
+          eb.gy -= dt * 1.8;
+          eb.mesh.rotation.z += dt * 0.22;
+          eb.mesh.rotation.x += dt * 0.08;
+          this.world.toLocal(eb.gx, eb.gy, eb.gz, eb.mesh.position);
+          if (game && game.particles && Math.random() < dt * 12) {
+            game.particles.emitRGB(eb.gx, seaL + 1.5, eb.gz, (Math.random() - 0.5) * 2, 5.5, (Math.random() - 0.5) * 2, 0.18, 0.18, 0.18, 1.4, 1.2, 1.8);
+          }
+          if (eb.sinkT > 8.0) {
+            this.scene.remove(eb.mesh);
+            this.enemyBoats.splice(i, 1);
+          }
+          continue;
+        }
+        const tx = ap ? ap.gx : (game && game.vehicle ? game.vehicle.pos.x : 0);
+        const tz = ap ? ap.gz : (game && game.vehicle ? game.vehicle.pos.z : 0);
+        const dx = tx - eb.gx, dz = tz - eb.gz;
+        const dist = Math.hypot(dx, dz) || 1;
+        // Broadside orbit at ~380m
+        const toPlayerYaw = Math.atan2(dx, dz);
+        const desiredYaw = dist > 460 ? toPlayerYaw : (toPlayerYaw + Math.PI * 0.48);
+        let dY = desiredYaw - eb.yaw;
+        while (dY > Math.PI) dY -= Math.PI * 2;
+        while (dY < -Math.PI) dY += Math.PI * 2;
+        eb.yaw += Math.max(-0.35 * dt, Math.min(0.35 * dt, dY));
+        eb.gx += Math.sin(eb.yaw) * eb.spd * dt;
+        eb.gz += Math.cos(eb.yaw) * eb.spd * dt;
+        const wY = this.world.getWaterSurfaceY ? this.world.getWaterSurfaceY(eb.gx, eb.gz, this.wavePhase) : seaL;
+        eb.gy = wY + 0.15;
+        this.world.toLocal(eb.gx, eb.gy, eb.gz, eb.mesh.position);
+        eb.mesh.rotation.set(0, eb.yaw, Math.sin(this.wavePhase + i) * 0.04);
+        if (eb.turPiv) eb.turPiv.rotation.y = toPlayerYaw - eb.yaw;
+
+        if (eb.hp < eb.maxHp * 0.65 && game && game.particles && Math.random() < dt * 8) {
+          game.particles.emitRGB(eb.gx, eb.gy + 3.5, eb.gz, 0, 4.2, 0, 0.2, 0.2, 0.2, 1.2, 0.8, 1.5);
+        }
+
+        // Fire physical parabolic naval salvos at player vessel within 900m!
+        if (ap && !ap.sinking && dist < 900) {
+          eb.fireCd -= dt;
+          if (eb.fireCd <= 0) {
+            eb.fireCd = eb.heavy ? 4.6 : 5.8;
+            if (!this.activeNavalShells) this.activeNavalShells = [];
+            if (!this._navalShellGeo) {
+              this._navalShellGeo = new THREE.SphereGeometry(0.42, 7, 6);
+              this._navalShellMats = {
+                HE: new THREE.MeshBasicMaterial({ color: 0xffaa22 }),
+                AP: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
+                VT: new THREE.MeshBasicMaterial({ color: 0xfef08a }),
+                ENEMY: new THREE.MeshBasicMaterial({ color: 0xff4d5a })
+              };
+            }
+            const v0E = 260;
+            const tofE = dist / v0E;
+            const aimX = tx + (ap.vx || 0) * tofE * 0.55 + (Math.random() - 0.5) * 32;
+            const aimZ = tz + (ap.vz || 0) * tofE * 0.55 + (Math.random() - 0.5) * 32;
+            const adx = aimX - eb.gx, adz = aimZ - eb.gz;
+            const dH = Math.hypot(adx, adz) || 1;
+            const vyE = (0.5 * 12.5 * tofE * tofE) / Math.max(0.25, tofE);
+            const msh = new THREE.Mesh(this._navalShellGeo, this._navalShellMats.ENEMY);
+            this.world.toLocal(eb.gx, eb.gy + 4.5, eb.gz, msh.position);
+            this.scene.add(msh);
+            this.activeNavalShells.push({
+              mesh: msh, fromPlayer: false, shellType: "HE", cal: eb.heavy ? 120 : 76,
+              gx: eb.gx, gy: eb.gy + 4.5, gz: eb.gz,
+              vx: (adx / dH) * v0E, vy: vyE, vz: (adz / dH) * v0E,
+              life: 8.5, smokeCd: 0
+            });
+            if (game && game.particles) game.particles.emitCrashBurst(eb.gx, eb.gy + 4.8, eb.gz, 1.3, "rock", "clear");
+            if (game && game.audio && game.audio.playTank125mmBlast) game.audio.playTank125mmBlast(eb.heavy ? 120 : 76, dist);
+          }
+        }
+      }
+    }
+
+    // 2. Step Physical Parabolic Naval Shells
+    if (!this.activeNavalShells || this.activeNavalShells.length === 0) return;
+    for (let i = this.activeNavalShells.length - 1; i >= 0; i--) {
+      const sh = this.activeNavalShells[i];
+      sh.life -= dt;
+      sh.vy -= 12.5 * dt;
+      sh.gx += sh.vx * dt;
+      sh.gy += sh.vy * dt;
+      sh.gz += sh.vz * dt;
+      this.world.toLocal(sh.gx, sh.gy, sh.gz, sh.mesh.position);
+      sh.mesh.lookAt(sh.mesh.position.x + sh.vx, sh.mesh.position.y + sh.vy, sh.mesh.position.z + sh.vz);
+      sh.smokeCd -= dt;
+      if (sh.smokeCd <= 0 && game && game.particles) {
+        sh.smokeCd = 0.04;
+        game.particles.emitRGB(sh.gx, sh.gy, sh.gz, 0, 0.3, 0, 0.9, 0.85, 0.78, 0.55, 0, 0.85);
+      }
+
+      let exploded = (sh.life <= 0);
+      let hitWater = false;
+
+      // HE-VT Proximity Flak Airburst vs Enemy AI Patrol Jets & Bastion-140 UCAV Drones!
+      if (!exploded && sh.fromPlayer && sh.shellType === "VT") {
+        if (this.world && this.world.reconJets) {
+          for (const j of this.world.reconJets) {
+            if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
+            if (Math.hypot(sh.gx - j.gx, sh.gy - j.gy, sh.gz - j.gz) < 38) {
+              exploded = true;
+              if (game && game.particles) game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 2.8, "rock", "clear");
+              if (game && game.planes && game.planes._destroyPatrolJet) game.planes._destroyPatrolJet(j, game, "NAVAL HE-VT FLAK");
+              break;
+            }
+          }
+        }
+        if (!exploded && game && game.aiFortress && game.aiFortress.drones) {
+          for (const dr of game.aiFortress.drones) {
+            if (!dr || dr.dead) continue;
+            if (Math.hypot(sh.gx - dr.gx, sh.gy - dr.gy, sh.gz - dr.gz) < 42) {
+              exploded = true;
+              if (game.particles) {
+                game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 3.2, "rock", "clear");
+                game.particles.emitRGB(sh.gx, sh.gy, sh.gz, 0, 1.5, 0, 0.14, 0.14, 0.16, 4.2, 0, 2.4);
+              }
+              if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(0.72);
+              if (game.aiFortress.damageTarget) game.aiFortress.damageTarget(dr.id, sh.cal >= 90 ? 115 : 68, game, false);
+              if (game.showCombatHitmarker) game.showCombatHitmarker(dr.dead ? "kill" : "crit", dr.dead ? "UCAV DRONE DESTROYED!" : "HE-VT FLAK AIRBURST!");
+              break;
+            }
+          }
+        }
+      }
+
+      // Player Naval Shell vs AI Hostile Corvettes / Gunboats!
+      if (!exploded && sh.fromPlayer && this.enemyBoats && this.enemyBoats.length > 0) {
+        for (const eb of this.enemyBoats) {
+          if (eb.sinking) continue;
+          if (Math.hypot(sh.gx - eb.gx, sh.gz - eb.gz) < (eb.len * 0.48) && sh.gy < eb.gy + 9.0 && sh.gy > seaL - 3.0) {
+            exploded = true;
+            const relZ = (sh.gx - eb.gx) * Math.sin(eb.yaw) + (sh.gz - eb.gz) * Math.cos(eb.yaw);
+            const isCitadel = Math.abs(relZ) < eb.len * 0.22;
+            const isMagDet = (sh.shellType === "AP" && isCitadel && sh.cal >= 75) || (sh.cal >= 300 && isCitadel);
+            const dmg = isMagDet ? (eb.hp + 999) : (sh.cal >= 380 ? 780 : (sh.cal >= 200 ? 520 : (sh.cal >= 100 ? (sh.shellType === "AP" ? 260 : 195) : 115)));
+            eb.hp -= dmg;
+            const zoneLbl = isCitadel ? "CITADEL / MAGAZINES" : (relZ > 0 ? "BOW COMPARTMENT" : "STERN / BOILERS");
+            const killed = eb.hp <= 0;
+            if (killed) {
+              eb.sinking = true;
+              const cash = eb.heavy ? 5000 : 3200;
+              const xp = eb.heavy ? 300 : 180;
+              if (game) {
+                game.money = (game.money || 0) + cash;
+                if (game.progression && game.progression.addXp) game.progression.addXp(xp, `Sank ${eb.name}`);
+                if (game.planes && game.planes.showCritBanner) {
+                  game.planes.showCritBanner("💥 SHIP SUNK — TARGET DESTROYED", "kill", `${eb.name}${isMagDet ? " (MAGAZINE DETONATION!)" : ""}  •  +$${cash.toLocaleString()}  •  +${xp} XP`);
+                }
+              }
+            }
+            if (game && game.particles) {
+              game.particles.emitCrashBurst(sh.gx, Math.max(seaL + 1.5, sh.gy), sh.gz, isMagDet ? 5.6 : (sh.cal >= 200 ? 4.4 : 2.8), "rock", "clear");
+            }
+            if (game && game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(isMagDet ? 1.15 : (sh.cal >= 200 ? 1.0 : 0.75));
+            if (game && game.showCombatHitmarker) game.showCombatHitmarker(killed ? "kill" : "pen", isMagDet ? "MAGAZINE DETONATION!" : `${sh.cal}mm ${sh.shellType} HIT!`);
+            if (game && game.showTankHitCam) {
+              game.showTankHitCam({
+                verdict: killed ? (isMagDet ? "MAGAZINE DETONATION" : "VESSEL SUNK") : "PENETRATION",
+                isKill: killed, targetName: eb.name, zone: zoneLbl,
+                penMm: sh.cal >= 380 ? 680 : (sh.cal >= 200 ? 460 : (sh.shellType === "AP" ? 210 : 55)), effMm: eb.heavy ? 85 : 40, angleDeg: 24,
+                sideKey: isCitadel ? "side" : (relZ > 0 ? "front" : "rear"),
+                modules: isMagDet ? ["MAGAZINE", "BOILERS", "HULL BREACH"] : (isCitadel ? ["BOILERS", "FLOODING"] : ["SUPERSTRUCTURE", "FIRE"])
+              });
+            }
+            break;
+          }
+        }
+      }
+
+      // Player Naval Shell In-Flight Direct Hit vs IJN Yamato (Immortal), Kraken & Megalodon!
+      if (!exploded && sh.fromPlayer && game && game.oceanCryptids && typeof game.oceanCryptids.applyWeaponHit === "function") {
+        const bbDmg = sh.cal >= 380 ? (sh.shellType === "AP" ? 580 : 460) : (sh.cal >= 200 ? (sh.shellType === "AP" ? 410 : 320) : (sh.cal >= 75 ? (sh.shellType === "AP" ? 210 : 155) : 45));
+        const hitOc = game.oceanCryptids.applyWeaponHit(sh.gx, sh.gy, sh.gz, bbDmg, ap ? ap.gx : sh.gx, ap ? ap.gz : sh.gz, null, game.audio, game.ui, game.network);
+        if (hitOc && hitOc.hit) {
+          exploded = true;
+          if (game.particles) {
+            game.particles.emitCrashBurst(sh.gx, Math.max(seaL + 1.5, sh.gy), sh.gz, sh.cal >= 200 ? 5.2 : 2.8, "rock", "clear");
+          }
+          if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(sh.cal >= 200 ? 1.05 : 0.75);
+          if (game.showCombatHitmarker) game.showCombatHitmarker("crit", `${hitOc.name.toUpperCase()} — ${sh.cal}mm ${sh.shellType} HIT!`);
+          if (game.showTankHitCam && hitOc.name === "Phantom Dreadnought") {
+            const isHigh = sh.gy > seaL + 14;
+            game.showTankHitCam({
+              verdict: sh.cal >= 300 ? "PENETRATION (IMMORTAL HULL)" : "NON-PENETRATION",
+              isKill: false, targetName: "IJN YAMATO (PHANTOM)",
+              zone: isHigh ? "PAGODA SUPERSTRUCTURE" : "410mm MAIN ARMORED BELT",
+              penMm: sh.cal >= 380 ? 680 : (sh.cal >= 200 ? 460 : 210),
+              effMm: isHigh ? 140 : 485, angleDeg: 28,
+              sideKey: isHigh ? "turret" : "side",
+              modules: ["SPECTRAL ARMOR", "460mm RETALIATION"]
+            });
+          }
+        }
+      }
+
+      // Enemy Naval Shell vs Player Ship!
+      if (!exploded && !sh.fromPlayer && ap && !ap.sinking) {
+        const pRad = Math.max(8, (ap.spec.len || 20) * 0.36);
+        if (Math.hypot(sh.gx - ap.gx, sh.gz - ap.gz) < pRad && sh.gy < ap.gy + 12.0 && sh.gy > seaL - 3.0) {
+          exploded = true;
+          this.applyBoatDamage(ap, sh.cal >= 100 ? 42 : 24, { breach: 0.045, fire: 0.25, source: `HOSTILE ${sh.cal}mm SHELL` }, game);
+          if (game && game.particles) game.particles.emitCrashBurst(sh.gx, Math.max(seaL + 1.2, sh.gy), sh.gz, 2.6, "rock", "clear");
+          if (game && game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(0.75);
+        }
+      }
+
+      // Sea surface / Terrain impact
+      const th = this.world.getTerrainInfo(sh.gx, sh.gz, false).height;
+      if (!exploded && (sh.gy <= seaL + 0.3 || sh.gy <= th + 0.3)) {
+        exploded = true;
+        hitWater = (th <= seaL + 0.3);
+        const iy = Math.max(seaL + 0.4, th + 0.4);
+        if (game && game.particles) {
+          if (hitWater) {
+            const isBBSh = sh.cal >= 200;
+            game.particles.emitWaterSplash(sh.gx, seaL + 0.8, sh.gz, isBBSh ? 12.5 : (sh.cal >= 100 ? 6.8 : 3.8));
+            game.particles.emitWaterSplash(sh.gx, seaL + (isBBSh ? 9.5 : 4.5), sh.gz, isBBSh ? 8.5 : (sh.cal >= 100 ? 4.2 : 2.2));
+            if (isBBSh) game.particles.emitWaterSplash(sh.gx, seaL + 16.5, sh.gz, 5.2);
+          } else {
+            game.particles.emitCrashBurst(sh.gx, iy, sh.gz, sh.cal >= 200 ? 6.2 : (sh.cal >= 100 ? 3.2 : 1.6), "rock", "clear");
+          }
+        }
+        if (sh.fromPlayer && game) {
+          const bbDmg = sh.cal >= 380 ? (sh.shellType === "AP" ? 580 : 460) : (sh.cal >= 200 ? (sh.shellType === "AP" ? 410 : 320) : (sh.cal >= 75 ? (sh.shellType === "AP" ? 210 : 155) : 45));
+          if (game.oceanCryptids && typeof game.oceanCryptids.applyWeaponHit === "function") {
+            const hitOc = game.oceanCryptids.applyWeaponHit(sh.gx, iy, sh.gz, bbDmg, ap ? ap.gx : sh.gx, ap ? ap.gz : sh.gz, null, game.audio, game.ui, game.network);
+            if (hitOc && hitOc.hit && game.showCombatHitmarker) game.showCombatHitmarker("crit", `NAVAL ${sh.cal}mm ${sh.shellType} HIT!`);
+          }
+          if (game.aiFortress && game.aiFortress.applyExplosionAt) {
+            game.aiFortress.applyExplosionAt(sh.gx, iy, sh.gz, sh.cal >= 200 ? 42 : (sh.cal >= 75 ? 24 : 10), bbDmg * 1.2, game);
+          }
+        }
+      }
+
+      if (exploded) {
+        this.scene.remove(sh.mesh);
+        this.activeNavalShells.splice(i, 1);
+      }
+    }
+  }
+
+  // Called by ocean_cryptids.js, hazards.js, or applyBoatDamage when massive waves/cryptids strike a boat!
+});

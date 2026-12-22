@@ -59,6 +59,7 @@ Object.assign(KK.Game.prototype, {
     this.activeVehicleId = vid;
     this._resetEraCharges();
     this._resetTankCombatState(true);
+    if (KK.StateContainers) KK.StateContainers.resetOnVehicleSwitch(this, vid);
     if (this._megaBridgeGhost) this._disposeMegaBridgeGhost();
     if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
     this.vehicle.swapVehicleState(this.ownedVehicles[vid], true);

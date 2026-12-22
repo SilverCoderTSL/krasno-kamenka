@@ -1537,12 +1537,13 @@ Object.assign(KK.Game.prototype, {
       if (dist > maxRad || dy > (isAp ? 4.2 : 12.0)) return;
     }
 
+    const vCaps = KK.getVehicleCaps ? KK.getVehicleCaps(spec) : null;
     const is140 = !!spec.isSchreckensfurst;
-    const isTank = !!spec.isTracked;
+    const isTank = vCaps ? vCaps.isTank : !!spec.isTracked;
     const hasK5 = (spec.id === "t72" && !!(vs.upgrades && vs.upgrades.t72Kontakt5 && !(vs.stowedUpgrades && vs.stowedUpgrades.t72Kontakt5)));
     const hasSturm = !!(vs.upgrades && vs.upgrades.sturmKit && !(vs.stowedUpgrades && vs.stowedUpgrades.sturmKit));
     const hasEra = is140 || hasK5 || hasSturm;
-    const isArmored = is140 || isTank || spec.id === "btr80" || spec.id === "komodo_turret" || spec.id === "komodo_std" || spec.id === "komodo_recon" || spec.id === "shilka" || spec.id === "harimau";
+    const isArmored = vCaps ? vCaps.isArmored : (is140 || isTank || spec.id === "btr80" || spec.id === "komodo_turret" || spec.id === "komodo_std" || spec.id === "komodo_recon" || spec.id === "shilka" || spec.id === "harimau");
 
     const origX = (ox !== undefined && ox !== null && isFinite(ox)) ? ox : hx;
     const origY = (oy !== undefined && oy !== null && isFinite(oy)) ? oy : hy;

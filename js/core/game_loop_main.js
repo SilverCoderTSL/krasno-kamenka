@@ -1780,28 +1780,30 @@ Object.assign(KK.Game.prototype, {
         while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
         this.turretSlewErrorDeg = Math.abs(dy * 180 / Math.PI);
 
+        const vCapsLoop = KK.getVehicleCaps ? KK.getVehicleCaps(this.vehicle.spec || curVid) : null;
         // 100% Consistent Mechanical Turret Traverse Speed (never snaps or jumps speeds!)
         const fcsMult = (curVid === "t72" && this.vehicle.vState.upgrades.t72SeismicFcs) ? 1.42 : 1.0;
         const ringHp = (this.tankModules && this.tankModules.turretRing !== undefined) ? this.tankModules.turretRing : 100;
         const ringMult = ringHp <= 5 ? 0.14 : (0.28 + 0.72 * (ringHp / 100));
-        const maxYawRate = (is140T ? 0.70 : (curVid === "t72" ? (0.42 * fcsMult) : (isShilka ? 1.68 : (isBm21 ? 0.36 : 0.88)))) * ringMult;
+        const baseYawRate = vCapsLoop ? vCapsLoop.turretYawRate : (is140T ? 0.70 : (curVid === "t72" ? 0.42 : (isShilka ? 1.68 : (isBm21 ? 0.36 : 0.88))));
+        const maxYawRate = baseYawRate * fcsMult * ringMult;
         const maxStep = maxYawRate * dt;
         if (Math.abs(dy) <= maxStep) this.btrTurretYaw = (this.btrTurretYaw || 0) + dy;
         else this.btrTurretYaw = (this.btrTurretYaw || 0) + Math.sign(dy) * maxStep;
         while (this.btrTurretYaw > Math.PI) this.btrTurretYaw -= Math.PI * 2;
         while (this.btrTurretYaw < -Math.PI) this.btrTurretYaw += Math.PI * 2;
 
-        // Remote 40mm AutoKanone Turret on PzKpfw 140A4: Independent 2-Axis Tracking!
-        if (is140T || curVid === "t72" || curVid === "harimau") {
+        // Remote Weapon Station (RWS) Independent 2-Axis Tracking
+        if (vCapsLoop ? vCapsLoop.hasRws : (is140T || curVid === "t72" || curVid === "harimau")) {
           let dyRws = targetYaw - (this.p140RwsYaw || 0);
           while (dyRws > Math.PI) dyRws -= Math.PI * 2; while (dyRws < -Math.PI) dyRws += Math.PI * 2;
-          const maxRwsStep = 2.18 * dt;
+          const maxRwsStep = (vCapsLoop ? vCapsLoop.rwsYawRate : 2.18) * dt;
           if (Math.abs(dyRws) <= maxRwsStep) this.p140RwsYaw = (this.p140RwsYaw || 0) + dyRws;
           else this.p140RwsYaw = (this.p140RwsYaw || 0) + Math.sign(dyRws) * maxRwsStep;
 
           const desiredRwsP = Math.max(-0.175, Math.min(0.96, Math.asin(Math.max(-0.98, Math.min(0.98, localAim.y)))));
           const dpRws = desiredRwsP - (this.p140RwsPitch || 0);
-          const maxRwsPStep = 1.36 * dt;
+          const maxRwsPStep = (vCapsLoop ? vCapsLoop.rwsPitchRate : 1.36) * dt;
           if (Math.abs(dpRws) <= maxRwsPStep) this.p140RwsPitch = desiredRwsP;
           else this.p140RwsPitch = (this.p140RwsPitch || 0) + Math.sign(dpRws) * maxRwsPStep;
         } else {
@@ -1817,7 +1819,8 @@ Object.assign(KK.Game.prototype, {
             ? (rawLocalP < minP - 0.015 ? "DEP LIMIT" : (rawLocalP > maxP + 0.015 ? "ELEV LIMIT" : ""))
             : "";
           const dp = targetPitch - this.btrAimPitch;
-          const maxPitchRate = (is140T ? 0.45 : (curVid === "t72" ? 0.30 * fcsMult : (isShilka ? 1.38 : 0.65))) * ringMult;
+          const basePitchRate = vCapsLoop ? vCapsLoop.turretPitchRate : (is140T ? 0.45 : (curVid === "t72" ? 0.30 : (isShilka ? 1.38 : 0.65)));
+          const maxPitchRate = basePitchRate * fcsMult * ringMult;
           const maxPStep = maxPitchRate * dt;
           if (Math.abs(dp) <= maxPStep) this.btrAimPitch = targetPitch;
           else this.btrAimPitch += Math.sign(dp) * maxPStep;

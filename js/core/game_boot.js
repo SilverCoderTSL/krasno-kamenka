@@ -308,6 +308,7 @@ KK.Game = class Game {
     this.townNpcs = new KK.TownNPCManager(this.scene, this.world);
     this.skinwalker = new KK.SkinwalkerManager(this.scene, this.world);
     this.gasStations = new KK.GasStationManager(this.scene, this.world);
+    this._initEventBusAndCombatRegistry();
     this.guidedMissiles = [];
     this.apsFlashTimer = 0;
     this._eraCharges = { front: 2, left: 2, right: 2 };
@@ -1026,6 +1027,170 @@ KK.Game = class Game {
     if (bootLoader) {
       bootLoader.classList.add("hidden");
       setTimeout(() => { if (bootLoader.parentNode) bootLoader.style.display = "none"; }, 320);
+    }
+  }
+
+  _initEventBusAndCombatRegistry() {
+    this.events = KK.Events || null;
+    this.combatRegistry = KK.CombatRegistry || null;
+    this.inputRouter = KK.InputRouter ? new KK.InputRouter() : null;
+
+    if (this.events) {
+      this.events.clear();
+      this.events.on("hud:toast", (p) => {
+        if (this.ui && p && p.msg) this.ui.toast(p.msg, !!p.urgent);
+      });
+      this.events.on("fx:shake", (p) => {
+        if (p && typeof p.amount === "number") this.cameraShake = Math.max(this.cameraShake || 0, p.amount);
+      });
+      this.events.on("player:reward", (p) => {
+        if (!p) return;
+        if (p.money) this.money = (this.money || 0) + p.money;
+        if (this.progression && p.xp) this.progression.addXp(p.xp, p.reason || "Combat Reward");
+        if (this.progression && p.unlock) this.progression.unlock(p.unlock);
+      });
+      this.events.on("combat:hit", (p) => {
+        if (this.showCombatHitmarker && p) this.showCombatHitmarker(p.kind || "pen", p.label || "");
+      });
+      this.events.on("combat:kill", (p) => {
+        if (!p) return;
+        if (this.showCombatHitmarker) this.showCombatHitmarker("kill", p.label || "TARGET DESTROYED");
+        if (p.money || p.xp || p.unlock) this.events.emit("player:reward", p);
+        if (p.toast && this.ui) this.ui.toast(p.toast, !!p.urgent);
+      });
+    }
+
+    if (!this.combatRegistry) return;
+    this.combatRegistry.clear();
+    const game = this;
+
+    // 1. Bastion-140 AI Fortress (Coastal/AA/SAM installations, pillboxes, UCAV drones)
+    if (this.aiFortress) {
+      this.combatRegistry.registerProvider({
+        id: "ai_fortress",
+        domains: ["ground", "air", "structure"],
+        raycast: (ox, oy, oz, dx, dy, dz, maxDist, opts) =>
+          game.aiFortress.checkProjectileHit(ox, oy, oz, dx, dy, dz, maxDist, opts.dmg || 80, opts.calMm || 40, game),
+        applyExplosion: (gx, gy, gz, radius, dmg) =>
+          game.aiFortress.applyExplosionAt ? game.aiFortress.applyExplosionAt(gx, gy, gz, radius, dmg, game) : false,
+        getRadarContacts: (ox, oy, oz, maxRange, domains) => {
+          const out = [];
+          const wantSurf = !domains || domains.includes("ground") || domains.includes("structure") || domains.includes("sea");
+          const wantAir = !domains || domains.includes("air");
+          if (wantSurf && Array.isArray(game.aiFortress.installations)) {
+            for (const inst of game.aiFortress.installations) {
+              if (!inst || inst.dead) continue;
+              const d = Math.hypot(inst.gx - ox, inst.gz - oz);
+              if (d > maxRange) continue;
+              out.push({ id: `fort_${inst.id}`, gx: inst.gx, gy: inst.gy + 4.0, gz: inst.gz, vx: 0, vy: 0, vz: 0, label: inst.label || "BASTION BATTERY", type: "fortress", domain: "structure", dist: d, ref: inst });
+            }
+          }
+          if (wantSurf && Array.isArray(game.aiFortress.pillboxes)) {
+            for (const pb of game.aiFortress.pillboxes) {
+              if (!pb || pb.dead) continue;
+              const d = Math.hypot(pb.gx - ox, pb.gz - oz);
+              if (d > maxRange) continue;
+              out.push({ id: `fort_pb_${pb.id}`, gx: pb.gx, gy: pb.gy + 2.5, gz: pb.gz, vx: 0, vy: 0, vz: 0, label: pb.label || "PILLBOX", type: "fortress", domain: "structure", dist: d, ref: pb });
+            }
+          }
+          if (wantAir && Array.isArray(game.aiFortress.drones)) {
+            for (const dr of game.aiFortress.drones) {
+              if (!dr || dr.dead) continue;
+              const d = Math.hypot(dr.gx - ox, dr.gy - oy, dr.gz - oz);
+              if (d > maxRange) continue;
+              out.push({ id: `fort_dr_${dr.id}`, gx: dr.gx, gy: dr.gy, gz: dr.gz, vx: dr.vx || 0, vy: dr.vy || 0, vz: dr.vz || 0, label: dr.label || "FORTRESS UCAV", type: "air", domain: "air", dist: d, ref: dr });
+            }
+          }
+          return out;
+        }
+      });
+    }
+
+    // 2. Savanna Mechas
+    if (this.savannaMechas) {
+      this.combatRegistry.registerProvider({
+        id: "savanna_mechas",
+        domains: ["ground"],
+        raycast: (ox, oy, oz, dx, dy, dz, maxDist, opts) =>
+          game.savannaMechas.checkProjectileHit(ox, oy, oz, dx, dy, dz, maxDist, opts.calMm || 40, game.particles, game.audio)
+      });
+    }
+
+    // 3. Ocean Cryptids (IJN Yamato, Kraken, Megalodon)
+    if (this.oceanCryptids) {
+      this.combatRegistry.registerProvider({
+        id: "ocean_cryptids",
+        domains: ["sea"],
+        getRadarContacts: (ox, oy, oz, maxRange) => {
+          const out = [];
+          const oc = game.oceanCryptids;
+          if (oc.yamato && oc.yamato.active) {
+            const d = Math.hypot(oc.yamato.gx - ox, oc.yamato.gz - oz);
+            if (d <= maxRange) out.push({ id: "yamato", gx: oc.yamato.gx, gy: oc.yamato.gy + 12, gz: oc.yamato.gz, vx: oc.yamato.vx || 0, vy: 0, vz: oc.yamato.vz || 0, label: "IJN YAMATO", type: "yamato", domain: "sea", dist: d, ref: oc.yamato });
+          }
+          if (oc.kraken && oc.kraken.active) {
+            const d = Math.hypot(oc.kraken.gx - ox, oc.kraken.gz - oz);
+            if (d <= maxRange) out.push({ id: "kraken", gx: oc.kraken.gx, gy: oc.kraken.gy + 6, gz: oc.kraken.gz, vx: 0, vy: 0, vz: 0, label: "KRAKEN", type: "cryptid", domain: "sea", dist: d, ref: oc.kraken });
+          }
+          if (oc.megalodon && oc.megalodon.active) {
+            const d = Math.hypot(oc.megalodon.gx - ox, oc.megalodon.gz - oz);
+            if (d <= maxRange) out.push({ id: "megalodon", gx: oc.megalodon.gx, gy: oc.megalodon.gy + 3, gz: oc.megalodon.gz, vx: 0, vy: 0, vz: 0, label: "MEGALODON", type: "cryptid", domain: "sea", dist: d, ref: oc.megalodon });
+          }
+          return out;
+        }
+      });
+    }
+
+    // 4. Enemy Naval Fleet (Corvettes / Destroyers)
+    if (this.boats) {
+      this.combatRegistry.registerProvider({
+        id: "naval_fleet",
+        domains: ["sea"],
+        getRadarContacts: (ox, oy, oz, maxRange) => {
+          const out = [];
+          const list = game.boats.enemyBoats || [];
+          for (let i = 0; i < list.length; i++) {
+            const eb = list[i];
+            if (!eb || eb.sunk || eb.hp <= 0) continue;
+            const d = Math.hypot(eb.gx - ox, eb.gz - oz);
+            if (d > maxRange) continue;
+            out.push({ id: `ship_${i}_${eb.label || "enemy"}`, gx: eb.gx, gy: eb.gy + 6, gz: eb.gz, vx: Math.sin(eb.yaw || 0) * (eb.speed || 0), vy: 0, vz: Math.cos(eb.yaw || 0) * (eb.speed || 0), label: eb.label || "HOSTILE SHIP", type: "ship", domain: "sea", dist: d, ref: eb });
+          }
+          return out;
+        }
+      });
+    }
+
+    // 5. Town NPCs, North Islands & Gas Stations (Explosion Splash)
+    if (this.townNpcs) {
+      this.combatRegistry.registerProvider({
+        id: "town_npcs",
+        domains: ["ground"],
+        applyExplosion: (gx, gy, gz, radius, dmg, opts) => {
+          if (!game.townNpcs.applyExplosionBlast) return false;
+          game.townNpcs.applyExplosionBlast(gx, gy, gz, radius, (opts && opts.blastPwr) || 1.0, game.audio, game.particles, game.ui, game, (opts && opts.srcLbl) || "EXPLOSION");
+          return true;
+        }
+      });
+    }
+    if (this.northIslands) {
+      this.combatRegistry.registerProvider({
+        id: "north_islands",
+        domains: ["ground", "structure"],
+        applyExplosion: (gx, gy, gz, radius, dmg) => {
+          if (!game.northIslands.applyExplosionBlast) return false;
+          game.northIslands.applyExplosionBlast(gx, gy, gz, radius, dmg, game.audio, game.particles, game.ui, game);
+          return true;
+        }
+      });
+    }
+    if (this.gasStations) {
+      this.combatRegistry.registerProvider({
+        id: "gas_stations",
+        domains: ["structure"],
+        applyExplosion: (gx, gy, gz, radius) =>
+          game.gasStations.checkProjectileHit ? game.gasStations.checkProjectileHit(gx, gy, gz, radius, game, false) : false
+      });
     }
   }
 
