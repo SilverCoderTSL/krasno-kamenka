@@ -2872,7 +2872,8 @@ KK.BoatManager = class BoatManager {
   // Exact parabolic gravity-compensated + target-velocity lead Fire-Control Solution!
   computeNavalFcsSolution(boat, tgt, cal = 305) {
     if (!boat || !tgt) return null;
-    const v0 = cal >= 380 ? 560 : (cal >= 200 ? 480 : (cal >= 100 ? 390 : (cal >= 75 ? 400 : 540)));
+    const isAA = (tgt.kind === "AIR" || cal <= 105);
+    const v0 = isAA ? 720 : (cal >= 380 ? 560 : (cal >= 200 ? 480 : 420));
     const g = 12.5;
     const ox = boat.gx, oy = (boat.gy || -32) + (boat.spec.deckY || 5) + 4.0, oz = boat.gz;
     const dist0 = Math.hypot(tgt.gx - ox, tgt.gz - oz);
@@ -2884,7 +2885,8 @@ KK.BoatManager = class BoatManager {
     const dH = Math.hypot(dx, dz) || 1;
     const tReal = dH / Math.max(120, v0);
     const reqVy = (dy + 0.5 * g * tReal * tReal) / Math.max(0.15, tReal);
-    const elevPitch = Math.max(-0.20, Math.min(0.75, Math.atan2(reqVy, v0)));
+    const maxElev = isAA ? 1.48 : 0.78;
+    const elevPitch = Math.max(-0.20, Math.min(maxElev, Math.atan2(reqVy, v0)));
     const worldYaw = Math.atan2(dx, dz);
     return { worldYaw, elevPitch, dist: dH, tof: tReal };
   }
@@ -3034,12 +3036,14 @@ KK.BoatManager = class BoatManager {
     gun.recoil = 1.0;
     const lockedTgt = (boat === this.activeBoat && game) ? this.getLockedNavalTarget(boat, game) : null;
     const fcsSol = lockedTgt ? this.computeNavalFcsSolution(boat, lockedTgt, cal) : null;
+    const isAAFire = (shellType === "VT" || gun.group === "aa" || cal <= 105);
+    const maxElevF = isAAFire ? 1.48 : 0.78;
     const fireYaw = gun.yawPiv ? ((boat.yaw || 0) + gun.yawPiv.rotation.y) : (fcsSol ? fcsSol.worldYaw : Math.atan2(aimDir.x, aimDir.z));
     const elevPitch = fcsSol
-      ? (gun.pitchPiv ? Math.max(-0.22, Math.min(0.72, -gun.pitchPiv.rotation.x)) : fcsSol.elevPitch)
+      ? (gun.pitchPiv ? Math.max(-0.22, Math.min(maxElevF, -gun.pitchPiv.rotation.x)) : fcsSol.elevPitch)
       : (gun.pitchPiv
-        ? Math.max(-0.22, Math.min(0.72, -gun.pitchPiv.rotation.x + (cal >= 200 ? 0.055 : (cal >= 75 ? 0.040 : 0.015))))
-        : Math.max(-0.25, Math.min(0.72, aimDir.y + (cal >= 75 ? 0.040 : 0.015))));
+        ? Math.max(-0.22, Math.min(maxElevF, -gun.pitchPiv.rotation.x + (cal >= 200 ? 0.055 : (cal >= 75 ? 0.030 : 0.012))))
+        : Math.max(-0.25, Math.min(maxElevF, Math.asin(Math.max(-1, Math.min(1, aimDir.y))) + (isAAFire ? 0.015 : 0.040))));
     const cosP = Math.cos(elevPitch);
     const fDirX = Math.sin(fireYaw) * cosP;
     const fDirY = Math.sin(elevPitch);
@@ -3067,7 +3071,7 @@ KK.BoatManager = class BoatManager {
       const oy = baseOy + dy * (bLen * 0.92);
       const oz = baseOz + rightZ * latOff + dz * (bLen * 0.92);
 
-      const v0 = cal >= 380 ? 560 : (cal >= 200 ? 480 : (cal >= 100 ? 390 : (cal >= 75 ? 400 : 540)));
+      const v0 = isAAFire ? 720 : (cal >= 380 ? 560 : (cal >= 200 ? 480 : 420));
       const shScale = cal >= 380 ? 2.25 : (cal >= 300 ? 1.75 : (cal >= 150 ? 1.05 : (cal >= 120 ? 0.90 : (cal >= 90 ? 0.72 : (cal >= 70 ? 0.58 : 0.40)))));
       const mesh = (KK.OrdnanceMeshFactory && KK.OrdnanceMeshFactory.createShellMesh)
         ? KK.OrdnanceMeshFactory.createShellMesh(cal, { scale: shScale, bodyColor: 0x262d36, tracerColor: tracerColors[shellType] || 0xffb703 })
@@ -3368,15 +3372,33 @@ KK.BoatManager = class BoatManager {
       let exploded = (sh.life <= 0);
       let hitWater = false;
 
-      // HE-VT Proximity Flak Airburst vs Enemy AI Patrol Jets!
-      if (!exploded && sh.fromPlayer && sh.shellType === "VT" && this.world && this.world.reconJets) {
-        for (const j of this.world.reconJets) {
-          if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
-          if (Math.hypot(sh.gx - j.gx, sh.gy - j.gy, sh.gz - j.gz) < 34) {
-            exploded = true;
-            if (game && game.particles) game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 2.8, "rock", "clear");
-            if (game && game.planes && game.planes._destroyPatrolJet) game.planes._destroyPatrolJet(j, game, "NAVAL HE-VT FLAK");
-            break;
+      // HE-VT Proximity Flak Airburst vs Enemy AI Patrol Jets & Bastion-140 UCAV Drones!
+      if (!exploded && sh.fromPlayer && sh.shellType === "VT") {
+        if (this.world && this.world.reconJets) {
+          for (const j of this.world.reconJets) {
+            if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
+            if (Math.hypot(sh.gx - j.gx, sh.gy - j.gy, sh.gz - j.gz) < 38) {
+              exploded = true;
+              if (game && game.particles) game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 2.8, "rock", "clear");
+              if (game && game.planes && game.planes._destroyPatrolJet) game.planes._destroyPatrolJet(j, game, "NAVAL HE-VT FLAK");
+              break;
+            }
+          }
+        }
+        if (!exploded && game && game.aiFortress && game.aiFortress.drones) {
+          for (const dr of game.aiFortress.drones) {
+            if (!dr || dr.dead) continue;
+            if (Math.hypot(sh.gx - dr.gx, sh.gy - dr.gy, sh.gz - dr.gz) < 42) {
+              exploded = true;
+              if (game.particles) {
+                game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 3.2, "rock", "clear");
+                game.particles.emitRGB(sh.gx, sh.gy, sh.gz, 0, 1.5, 0, 0.14, 0.14, 0.16, 4.2, 0, 2.4);
+              }
+              if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(0.72);
+              if (game.aiFortress.damageTarget) game.aiFortress.damageTarget(dr.id, sh.cal >= 90 ? 115 : 68, game, false);
+              if (game.showCombatHitmarker) game.showCombatHitmarker(dr.dead ? "kill" : "crit", dr.dead ? "UCAV DRONE DESTROYED!" : "HE-VT FLAK AIRBURST!");
+              break;
+            }
           }
         }
       }
@@ -4138,7 +4160,8 @@ KK.BoatManager = class BoatManager {
           gRef.camera.getWorldDirection(this._tmpAim);
           const worldAimYaw = Math.atan2(this._tmpAim.x, this._tmpAim.z);
           targetYawLocal = worldAimYaw - (b.yaw || 0);
-          targetPitch = Math.max(-0.72, Math.min(0.16, -Math.asin(Math.max(-1, Math.min(1, this._tmpAim.y)))));
+          const minPitch = (activeGrp === "aa") ? -1.48 : -0.78;
+          targetPitch = Math.max(minPitch, Math.min(0.16, -Math.asin(Math.max(-1, Math.min(1, this._tmpAim.y)))));
         }
         let maxAlignErr = 0;
         for (let gi = 0; gi < b.deckGuns.length; gi++) {

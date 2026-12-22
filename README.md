@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.12.2 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.12.3 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
