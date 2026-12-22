@@ -929,7 +929,14 @@ KK.GarageBlueprint = {
           </div>
         </div>
         <div class="info-box small" style="margin-top:10px;">
-          ${vs.vehicleId === "pzkpfw_140a4" ? `
+          ${vs.vehicleId === "pzkpfw_140_2" ? `
+          <div style="margin-bottom:8px;padding:8px;background:#1a1012;border:1px solid #d62828;border-radius:6px;">
+            <b style="color:#ff5c77;">PzKpfw 140-II "EISENKOLOSS" — QUAD-TRACK LAND DREADNOUGHT</b><br/>
+            • <b>Twin 140mm Rh-140/56 ETC:</b> APFSDS ${vs.p140ApAmmo || 0}/28 | HESH ${vs.p140HeshAmmo || 0}/20 | THERM ${vs.p140ThermAmmo || 0}/16 | RLG-140K ${vs.p140RlgAmmo || 0}/16<br/>
+            • <b>6-Tube 122mm Siege Rockets:</b> ${vs.p140SiegeRockets || 0}/18 &nbsp;|&nbsp; <b>6-Barrel 30mm CIWS:</b> ${vs.p140AutoAmmo || 0}/600 rds<br/>
+            • <b>Defense:</b> Donnerschild A8 Heavy APS • Cast Elliptical Glacis • Built-In Siege Dozer<br/>
+            <button class="btn primary small" style="margin-top:6px;" onclick="window.__GAME__.resupplyTankAmmo()">💣 RESUPPLY ALL EISENKOLOSS ORDNANCE (FREE)</button>
+          </div>` : (vs.vehicleId === "pzkpfw_140a4" ? `
           <div style="margin-bottom:8px;padding:8px;background:#1a1012;border:1px solid #d62828;border-radius:6px;">
             <b style="color:#ff5c77;">PzKpfw 140A4 "SCHRECKENSFÜRST" — SILVER DIRECTIVE SYSTEMS</b><br/>
             • <b>140mm Rh-140/56 ETC:</b> APFSDS ${vs.p140ApAmmo || 0}/14 | HESH ${vs.p140HeshAmmo || 0}/10 | THERM ${vs.p140ThermAmmo || 0}/8 | RLG-140K ${vs.p140RlgAmmo || 0}/8<br/>
@@ -943,7 +950,7 @@ KK.GarageBlueprint = {
             • <b>14.5mm Roof Heavy MG:</b> ${vs.t72CoaxAmmo || 0}/300 rds &nbsp;|&nbsp; <b>81mm Tucha Smoke:</b> ${vs.t72SmokeCharges || 0}/4 salvos<br/>
             • <b>Optics:</b> 1A40 Laser Rangefinder + FLIR White-Hot Thermal + 1PN51 Green NVG (<b>[Z]</b>)<br/>
             <button class="btn primary small" style="margin-top:6px;" onclick="window.__GAME__.resupplyTankAmmo()">💣 RESUPPLY ALL SHELLS &amp; SMOKE ($1,800)</button>
-          </div>` : "")}
+          </div>` : ""))}
           <b>Headlight Integrity:</b> Left ${Math.round(vs.health.headlightL ?? 100)}% • Right ${Math.round(vs.health.headlightR ?? 100)}%<br/>
           <i>Installing a Steel Bullbar cuts tree, boulder, deer &amp; Yeti front-end damage by 65%!</i>
         </div>`;

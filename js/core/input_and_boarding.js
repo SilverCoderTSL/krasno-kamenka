@@ -33,7 +33,7 @@ Object.assign(KK.Game.prototype, {
       if (this.ui.activeModal || (this.startMenu && this.startMenu.isOpen) || this.playerDead) return;
       const vid = this.vehicle ? this.vehicle.vState.vehicleId : "";
       const inGroundVeh = !this.onFoot && !this.ridingWithPeerId && !(this.planes && this.planes.activePlane) && !(this.boats && this.boats.activeBoat);
-      const isP140 = (inGroundVeh && vid === "pzkpfw_140a4");
+      const isP140 = (inGroundVeh && (vid === "pzkpfw_140a4" || vid === "pzkpfw_140_2"));
       const isT72 = (inGroundVeh && (vid === "t72" || vid === "harimau" || isP140));
       const isBm21 = (inGroundVeh && vid === "bm21");
       const isShilka = (inGroundVeh && vid === "shilka");
@@ -261,7 +261,7 @@ Object.assign(KK.Game.prototype, {
           this.fcsWorldPitch = Math.max(-0.75, Math.min(0.95, this.fcsWorldPitch - e.movementY * 0.0036 * sens));
         } else {
           const mvId = this.vehicle ? this.vehicle.vState.vehicleId : "";
-          const isModTank = (mvId === "harimau" || mvId === "pzkpfw_140a4");
+          const isModTank = (mvId === "harimau" || mvId === "pzkpfw_140a4" || mvId === "pzkpfw_140_2");
           const isT72Lim = (mvId === "t72");
           const minEl = isModTank ? -0.175 : (isT72Lim ? -0.12 : -0.14);
           const maxEl = (mvId === "shilka") ? 1.48 : (mvId === "bm21" ? 0.78 : (isModTank ? 0.38 : (isT72Lim ? 0.35 : 0.55)));
@@ -524,7 +524,7 @@ Object.assign(KK.Game.prototype, {
         // v18.3 Garage is strictly [F] only — [G] is exclusively military/flare!
         const vidG = this.vehicle.vState.vehicleId;
         if (!this.onFoot && (vidG === "t72" || vidG === "harimau")) this.launchT72Smoke();
-        else if (!this.onFoot && vidG === "pzkpfw_140a4") this.triggerDonnerschildAps();
+        else if (!this.onFoot && (vidG === "pzkpfw_140a4" || vidG === "pzkpfw_140_2")) this.triggerDonnerschildAps();
         else if (!this.onFoot && vidG === "shilka") {
           this.shilkaRadarOn = !this.shilkaRadarOn;
           this.audio.playThermalClick();
@@ -614,7 +614,7 @@ Object.assign(KK.Game.prototype, {
       else if (code === "KeyZ") this.cycleThermalVision();
       else if (code === "KeyR") {
         const vidR = this.vehicle.vState.vehicleId;
-        if (vidR === "t72" || vidR === "harimau" || vidR === "bm21" || vidR === "pzkpfw_140a4") this.toggleT72ShellType();
+        if (vidR === "t72" || vidR === "harimau" || vidR === "bm21" || vidR === "pzkpfw_140a4" || vidR === "pzkpfw_140_2") this.toggleT72ShellType();
         else this.toggleStrapCargo();
       }
       else if (code === "KeyI") {

@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.13.1";
+  const VER = "32.14.0";
 
   const LAYERS = [
     // Layer 0: Core Services & Config
@@ -106,6 +106,7 @@
       "js/vehicles/cars/pindad/komodo.js",
       "js/vehicles/cars/porsche/porsche_dakar.js",
       "js/vehicles/cars/silver_directive/pzkpfw_140a4.js",
+      "js/vehicles/cars/silver_directive/pzkpfw_140_2.js",
       "js/vehicles/cars/subaru/wrx.js",
       "js/vehicles/cars/suzuki/jimny.js",
       "js/vehicles/cars/toyota/fortuner.js",

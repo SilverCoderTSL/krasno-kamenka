@@ -74,8 +74,8 @@ Object.assign(KK.Game.prototype, {
   },
 
   resupplyTankAmmo() {
-    if (!this.ownedVehicles.t72 && !this.ownedVehicles.bm21 && !this.ownedVehicles.shilka && !this.ownedVehicles.pzkpfw_140a4 && !this.ownedVehicles.harimau && !this.ownedVehicles.komodo_std && !this.ownedVehicles.komodo_turret && !this.ownedVehicles.btr80) return;
-    const cost = (this.vehicle.vState.vehicleId === "pzkpfw_140a4") ? 0 : 1800;
+    if (!this.ownedVehicles.t72 && !this.ownedVehicles.bm21 && !this.ownedVehicles.shilka && !this.ownedVehicles.pzkpfw_140a4 && !this.ownedVehicles.pzkpfw_140_2 && !this.ownedVehicles.harimau && !this.ownedVehicles.komodo_std && !this.ownedVehicles.komodo_turret && !this.ownedVehicles.btr80) return;
+    const cost = (this.vehicle.vState.vehicleId === "pzkpfw_140a4" || this.vehicle.vState.vehicleId === "pzkpfw_140_2") ? 0 : 1800;
     if (this.money < cost) { this.ui.toast(`Need $${cost.toLocaleString()} to resupply Soviet armored ordnance!`, true); return; }
     this.money -= cost;
     if (this.ownedVehicles.t72) {
@@ -91,6 +91,7 @@ Object.assign(KK.Game.prototype, {
     if (this.ownedVehicles.harimau) { const h = this.ownedVehicles.harimau; h.t72HeAmmo = 22; h.t72ApAmmo = 16; h.t72CoaxAmmo = 400; h.t72SmokeCharges = 6; }
     this.ammoRackLIntact = true; this.ammoRackRIntact = true;
     if (this.ownedVehicles.pzkpfw_140a4) { const p = this.ownedVehicles.pzkpfw_140a4; p.p140ApAmmo = 14; p.p140HeshAmmo = 10; p.p140ThermAmmo = 8; p.p140RlgAmmo = 8; p.p140AutoAmmo = 240; }
+    if (this.ownedVehicles.pzkpfw_140_2) { const e = this.ownedVehicles.pzkpfw_140_2; e.p140ApAmmo = 28; e.p140HeshAmmo = 20; e.p140ThermAmmo = 16; e.p140RlgAmmo = 16; e.p140SiegeRockets = 18; e.p140AutoAmmo = 600; }
     const curVs = this.vehicle.vState;
     let toastMsg = "Armored Ordnance Resupplied (-$1,800)!";
     if (curVs.vehicleId === "komodo_turret") {
@@ -119,6 +120,9 @@ Object.assign(KK.Game.prototype, {
     } else if (curVs.vehicleId === "pzkpfw_140a4") {
       curVs.p140ApAmmo = 14; curVs.p140HeshAmmo = 10; curVs.p140ThermAmmo = 8; curVs.p140RlgAmmo = 8; curVs.p140AutoAmmo = 240;
       toastMsg = "PzKpfw 140A4 FULL RESUPPLY: 14x APFSDS, 10x HESH, 8x Thermo, 8x RLG-140K & 240x 40mm (FREE)!";
+    } else if (curVs.vehicleId === "pzkpfw_140_2") {
+      curVs.p140ApAmmo = 28; curVs.p140HeshAmmo = 20; curVs.p140ThermAmmo = 16; curVs.p140RlgAmmo = 16; curVs.p140SiegeRockets = 18; curVs.p140AutoAmmo = 600;
+      toastMsg = "PzKpfw 140-II EISENKOLOSS FULL RESUPPLY: Twin-140mm + 18x 122mm Siege Rockets + 600x 30mm CIWS (FREE)!";
     }
     this._resetEraCharges();
     this.audio.playCash(); this.audio.playWrench();
@@ -138,11 +142,17 @@ Object.assign(KK.Game.prototype, {
         : "BM-21 GRAD FIRE MODE [R]: PRECISION SINGLE ROCKET");
       return;
     }
-    if (this.vehicle.vState.vehicleId === "pzkpfw_140a4") {
+    if (this.vehicle.vState.vehicleId === "pzkpfw_140a4" || this.vehicle.vState.vehicleId === "pzkpfw_140_2") {
       const vs = this.vehicle.vState;
-      const ord = ["ap140", "hesh140", "therm140", "rlg140"];
+      const ord = vs.vehicleId === "pzkpfw_140_2"
+        ? ["ap140", "hesh140", "therm140", "rlg140", "siege122"]
+        : ["ap140", "hesh140", "therm140", "rlg140"];
       vs.p140ShellType = ord[(ord.indexOf(vs.p140ShellType) + 1) % ord.length];
       if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+      if (vs.vehicleId === "pzkpfw_140_2" && this.ui) {
+        const lbls = { ap140: "TWIN 140mm DU-APFSDS", hesh140: "TWIN 140mm HESH", therm140: "TWIN 140mm THERMOBARIC", rlg140: "TWIN RLG-140K GUIDED", siege122: "6-TUBE 122mm SIEGE ROCKETS" };
+        this.ui.toast(`⚙️ EISENKOLOSS ORDNANCE [R]: ${lbls[vs.p140ShellType] || vs.p140ShellType.toUpperCase()}`);
+      }
       return;
     }
     if (this.vehicle.vState.vehicleId !== "t72" && this.vehicle.vState.vehicleId !== "harimau") return;
@@ -1079,6 +1089,9 @@ Object.assign(KK.Game.prototype, {
     const hasK5 = (id === "t72" && !!(vs && vs.upgrades && vs.upgrades.t72Kontakt5 && !(vs.stowedUpgrades && vs.stowedUpgrades.t72Kontakt5)));
     const hasSturm = !!(vs && vs.upgrades && vs.upgrades.sturmKit && !(vs.stowedUpgrades && vs.stowedUpgrades.sturmKit));
     const sturmAdd = hasSturm ? 85 : 0;
+    if (spec && spec.isEisenkoloss) {
+      return { front: 1180, turret: 1380, turretFront: 1380, turretSide: 580, turretRear: 260, sideFront: 560, sideRear: 320, rear: 260, roof: 165, belly: 220, hasEra: true };
+    }
     if (spec && spec.isSchreckensfurst) {
       return { front: 900 + sturmAdd, turret: 950 + sturmAdd, turretFront: 950 + sturmAdd, turretSide: 420 + sturmAdd * 0.5, turretRear: 180, sideFront: 460 + sturmAdd * 0.5, sideRear: 200, rear: 180, roof: 85, belly: 65, hasEra: true };
     }

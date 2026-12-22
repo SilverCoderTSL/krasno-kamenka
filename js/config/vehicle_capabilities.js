@@ -38,6 +38,16 @@
       minPitch: -0.18, maxPitch: 0.36,
       mainCaliberMm: 140, secondaryCaliberMm: 40
     },
+    pzkpfw_140_2: {
+      isArmored: true, isTank: true, isHeavyMbt: true,
+      hasTurret: true, hasRws: true, hasStabilizer: true,
+      isTwinBarrel: true, isQuadTrack: true,
+      turretYawRate: 0.64, turretFrozenYawRate: 0.88,
+      turretPitchRate: 0.44, turretFrozenPitchRate: 0.62,
+      rwsYawRate: 2.85, rwsPitchRate: 1.85,
+      minPitch: -0.18, maxPitch: 0.42,
+      mainCaliberMm: 140, secondaryCaliberMm: 30
+    },
     t72: {
       isArmored: true, isTank: true, isHeavyMbt: true,
       hasTurret: true, hasRws: true, hasStabilizer: true,

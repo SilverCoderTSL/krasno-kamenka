@@ -7,7 +7,8 @@ Object.assign(KK.Game.prototype, {
   fireP140MainCannon() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    if (vs.vehicleId !== "pzkpfw_140a4" || this.t72ReloadTimer > 0) return;
+    const isEisen = (vs.vehicleId === "pzkpfw_140_2");
+    if ((vs.vehicleId !== "pzkpfw_140a4" && !isEisen) || this.t72ReloadTimer > 0) return;
     if (this.tankModules && this.tankModules.gunBarrel < 15) { this.ui.toast("🚫 140mm BARREL DESTROYED! Repair at front hood [F] or Garage!", true); return; }
     if (this.tankModules && this.tankModules.gunBreech < 18 && Math.random() < 0.35) {
       if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
@@ -15,46 +16,94 @@ Object.assign(KK.Game.prototype, {
       return;
     }
     const sh = vs.p140ShellType || "ap140";
-    const keyMap = { ap140: "p140ApAmmo", hesh140: "p140HeshAmmo", therm140: "p140ThermAmmo", rlg140: "p140RlgAmmo" };
+    const keyMap = { ap140: "p140ApAmmo", hesh140: "p140HeshAmmo", therm140: "p140ThermAmmo", rlg140: "p140RlgAmmo", siege122: "p140SiegeRockets" };
     const ammoKey = keyMap[sh] || "p140ApAmmo";
     if ((vs[ammoKey] || 0) <= 0) {
       this.ui.toast(`OUT OF ${sh.toUpperCase()} — Press [R] to switch shell or Resupply at any Garage!`, true);
       return;
     }
-    vs[ammoKey]--;
-    const brPen140 = this.tankModules ? (1.0 + Math.max(0, (100 - this.tankModules.gunBreech) / 100) * 0.85) : 1.0;
-    this.t72ReloadTotal = +(4.8 * brPen140).toFixed(2);
-    this.t72ReloadTimer = this.t72ReloadTotal;
-    this.t72BarrelRecoil = 1.0;
-    this.t72MainFlash = 0.18;
 
     const mz = this._getActiveMuzzleTransform();
     const aimDir = this._getBarrelAimWorldDir();
-    this.vehicle.applyRecoilTorque(mz.dirWorld, 2.35, 1.15, 2.05);
-    this.particles.emitMuzzleShockwave(mz.tipWorld, mz.dirWorld, this.world, this.weather.weather, 1.85, false);
-    this.barrelSmokeTimer = Math.max(this.barrelSmokeTimer, 8.0);
-    this.barrelHeat = Math.min(1.0, this.barrelHeat + 0.65);
-    if (this.audio.play140mmEtcBlast) this.audio.play140mmEtcBlast();
-    if (this.audio.playLinearAutoloader) this.audio.playLinearAutoloader();
-    this.cameraShake = Math.max(this.cameraShake, 0.72);
+    const brPen140 = this.tankModules ? (1.0 + Math.max(0, (100 - this.tankModules.gunBreech) / 100) * 0.85) : 1.0;
 
-    if (sh === "rlg140") {
-      const mGrp = new THREE.Group();
-      const mBody = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 2.1, 8), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
-      mBody.rotation.x = Math.PI / 2; mGrp.add(mBody);
-      const mPlume = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.8, 7), new THREE.MeshBasicMaterial({ color: 0x00f5ff, transparent: true, opacity: 0.92 }));
-      mPlume.rotation.x = -Math.PI / 2; mPlume.position.z = -1.6; mGrp.add(mPlume);
-      this.scene.add(mGrp);
-      const spd = 165;
-      this.guidedMissiles.push({
-        gx: mz.tipWorld.x, gy: mz.tipWorld.y, gz: mz.tipWorld.z,
-        vx: aimDir.x * spd, vy: aimDir.y * spd, vz: aimDir.z * spd,
-        speed: spd, life: 6.5, mesh: mGrp
-      });
+    // EISENKOLOSS 6-TUBE 122mm BUSTLE SIEGE ROCKET SALVO!
+    if (isEisen && sh === "siege122") {
+      const salvoCnt = Math.min(6, vs.p140SiegeRockets || 0);
+      vs.p140SiegeRockets -= salvoCnt;
+      this.t72ReloadTotal = +(3.4 * brPen140).toFixed(2);
+      this.t72ReloadTimer = this.t72ReloadTotal;
+      const rightV = new THREE.Vector3(1, 0, 0).applyQuaternion(this.vehicle.quat).normalize();
+      for (let k = 0; k < salvoCnt; k++) {
+        const spX = ((k % 3) - 1) * 0.018 + (Math.random() - 0.5) * 0.012;
+        const spY = (Math.floor(k / 3) - 0.5) * 0.014 + 0.045 + (Math.random() - 0.5) * 0.01;
+        const dirR = aimDir.clone().addScaledVector(rightV, spX);
+        dirR.y += spY;
+        dirR.normalize();
+        const rSpd = 128 + (k % 3) * 6;
+        const rMesh = new THREE.Group();
+        const rBody = new THREE.Mesh(new THREE.CylinderGeometry(0.08, 0.08, 1.85, 7), new THREE.MeshBasicMaterial({ color: 0xd61a2c }));
+        rBody.rotation.x = Math.PI * 0.5; rMesh.add(rBody);
+        const rFlame = new THREE.Mesh(new THREE.ConeGeometry(0.24, 1.35, 6), new THREE.MeshBasicMaterial({ color: 0xffae00, transparent: true, opacity: 0.92 }));
+        rFlame.rotation.x = -Math.PI * 0.5; rFlame.position.z = -1.35; rMesh.add(rFlame);
+        this.scene.add(rMesh);
+        const oxR = mz.tipWorld.x - rightV.x * (1.8 + (k % 3) * 0.22);
+        const oyR = mz.tipWorld.y + 0.65 + Math.floor(k / 3) * 0.24;
+        const ozR = mz.tipWorld.z - rightV.z * (1.8 + (k % 3) * 0.22);
+        this.rockets.push({
+          gx: oxR, gy: oyR, gz: ozR, ox: oxR, oy: oyR, oz: ozR,
+          vx: dirR.x * rSpd, vy: dirR.y * rSpd, vz: dirR.z * rSpd,
+          life: 6.5, isOwner: true, isRpg: false, mesh: rMesh, smokeAccum: 0
+        });
+      }
+      if (this.audio && this.audio.playBm21RocketWhoosh) this.audio.playBm21RocketWhoosh();
+      else if (this.audio && this.audio.play140mmEtcBlast) this.audio.play140mmEtcBlast();
+      this.cameraShake = Math.max(this.cameraShake, 0.65);
+      if (this.ui) this.ui.toast(`🚀 EISENKOLOSS 6-TUBE 122mm SIEGE SALVO LAUNCHED! (${vs.p140SiegeRockets} left)`);
       return;
     }
 
-    const maxRange = sh === "ap140" ? 1150 : 950;
+    const twinSalvo = (isEisen && (vs[ammoKey] || 0) >= 2);
+    vs[ammoKey] -= (twinSalvo ? 2 : 1);
+    this.t72ReloadTotal = +((isEisen ? 4.4 : 4.8) * brPen140).toFixed(2);
+    this.t72ReloadTimer = this.t72ReloadTotal;
+    this.t72BarrelRecoil = 1.0;
+    this.t72MainFlash = isEisen ? 0.22 : 0.18;
+
+    this.vehicle.applyRecoilTorque(mz.dirWorld, isEisen ? 2.65 : 2.35, 1.15, isEisen ? 2.35 : 2.05);
+    this.particles.emitMuzzleShockwave(mz.tipWorld, mz.dirWorld, this.world, this.weather.weather, isEisen ? 2.35 : 1.85, false);
+    this.barrelSmokeTimer = Math.max(this.barrelSmokeTimer, 8.5);
+    this.barrelHeat = Math.min(1.0, this.barrelHeat + (isEisen ? 0.52 : 0.65));
+    if (this.audio.play140mmEtcBlast) {
+      this.audio.play140mmEtcBlast();
+      if (twinSalvo) setTimeout(() => { if (this.audio && this.audio.play140mmEtcBlast) this.audio.play140mmEtcBlast(); }, 55);
+    }
+    if (this.audio.playLinearAutoloader) this.audio.playLinearAutoloader();
+    this.cameraShake = Math.max(this.cameraShake, twinSalvo ? 0.96 : 0.72);
+
+    if (sh === "rlg140") {
+      const mCount = twinSalvo ? 2 : 1;
+      const rightM = new THREE.Vector3(1, 0, 0).applyQuaternion(this.vehicle.quat).normalize();
+      for (let m = 0; m < mCount; m++) {
+        const mGrp = new THREE.Group();
+        const mBody = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.10, 2.1, 8), new THREE.MeshBasicMaterial({ color: 0xe63946 }));
+        mBody.rotation.x = Math.PI / 2; mGrp.add(mBody);
+        const mPlume = new THREE.Mesh(new THREE.ConeGeometry(0.32, 1.8, 7), new THREE.MeshBasicMaterial({ color: 0x00f5ff, transparent: true, opacity: 0.92 }));
+        mPlume.rotation.x = -Math.PI / 2; mPlume.position.z = -1.6; mGrp.add(mPlume);
+        this.scene.add(mGrp);
+        const spd = 175;
+        const off = mCount === 2 ? (m === 0 ? -0.36 : 0.36) : 0;
+        this.guidedMissiles.push({
+          gx: mz.tipWorld.x + rightM.x * off, gy: mz.tipWorld.y, gz: mz.tipWorld.z + rightM.z * off,
+          vx: aimDir.x * spd, vy: aimDir.y * spd, vz: aimDir.z * spd,
+          speed: spd, life: 6.5, mesh: mGrp
+        });
+      }
+      return;
+    }
+
+    const dmgMult = twinSalvo ? 2.0 : 1.0;
+    const maxRange = sh === "ap140" ? (isEisen ? 1400 : 1150) : (isEisen ? 1150 : 950);
     const rayStart140 = mz.pivotWorld || mz.tipWorld;
     const convDir140 = this._getConvergedAimDir(rayStart140, maxRange, aimDir);
     if (this.tankModules && this.tankModules.gunBarrel < 50) {
@@ -69,12 +118,12 @@ Object.assign(KK.Game.prototype, {
     let hitRemote140 = null;
     const obbHit140 = this._raycastRemotePlayersOBB(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140);
     if (obbHit140) { effMax140 = obbHit140.t; endPt.set(obbHit140.x, obbHit140.y, obbHit140.z); hitRemote140 = obbHit140; }
-    const mHit140 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 140, this.particles, this.audio) : null;
+    const mHit140 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 140 * dmgMult, this.particles, this.audio) : null;
     if (mHit140) { effMax140 = mHit140.t; endPt.set(mHit140.x, mHit140.y, mHit140.z); hitRemote140 = null; }
-    const fHit140 = this.aiFortress ? this.aiFortress.checkProjectileHit(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 220, 140, this) : null;
+    const fHit140 = this.aiFortress ? this.aiFortress.checkProjectileHit(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, Math.round(220 * dmgMult), 140, this) : null;
     if (fHit140) { effMax140 = fHit140.t; endPt.set(fHit140.x, fHit140.y, fHit140.z); hitRemote140 = null; }
     let hitFoot140 = null;
-    const gHit140 = this._raycastGroundCombatTargets(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 140, 240, `140mm ${sh.toUpperCase()}`);
+    const gHit140 = this._raycastGroundCombatTargets(rayStart140.x, rayStart140.y, rayStart140.z, convDir140.x, convDir140.y, convDir140.z, effMax140, 140, Math.round(240 * dmgMult), `${twinSalvo ? "TWIN-" : ""}140mm ${sh.toUpperCase()}`);
     if (gHit140) {
       effMax140 = gHit140.t; endPt.set(gHit140.x, gHit140.y, gHit140.z); hitRemote140 = null;
       if (gHit140.kind === "remote_foot") hitFoot140 = gHit140;
@@ -88,18 +137,19 @@ Object.assign(KK.Game.prototype, {
       const rx = rayStart140.x + convDir140.x * s;
       const ry = rayStart140.y + convDir140.y * s - drop140(s);
       const rz = rayStart140.z + convDir140.z * s;
-      let cHit = this.cryptids.applyCannonHit(rx, ry, rz, sh, this.audio, 140); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 65);
+      let cHit = this.cryptids.applyCannonHit(rx, ry, rz, sh, this.audio, 140 * dmgMult); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, Math.round(65 * dmgMult));
       if (cHit.hit) { endPt.set(rx, ry, rz); hitDist140 = s; hitRemote140 = null; break; }
       if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); hitDist140 = s; hitRemote140 = null; break; }
       if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, isAp140 ? 1.5 : 6.5, this, false)) { endPt.set(rx, ry, rz); hitDist140 = s; hitRemote140 = null; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 160, 0, convDir140.x, convDir140.z).hit) { endPt.set(rx, ry, rz); hitDist140 = s; hitRemote140 = null; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, Math.round(160 * dmgMult), 0, convDir140.x, convDir140.z).hit) { endPt.set(rx, ry, rz); hitDist140 = s; hitRemote140 = null; break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
       if (ry <= gh) {
         endPt.set(rx, gh, rz); hitDist140 = s; hitRemote140 = null;
-        this.cryptids.applyCannonHit(rx, gh, rz, sh, this.audio, 140);
+        this.cryptids.applyCannonHit(rx, gh, rz, sh, this.audio, 140 * dmgMult);
         if (this.gasStations) this.gasStations.checkProjectileHit(rx, gh, rz, isAp140 ? 1.5 : 7.5, this, false);
         if (sh === "hesh140" || sh === "therm140") {
-          const cr = sh === "therm140" ? 8.2 : 5.8, cd = sh === "therm140" ? 2.4 : 1.6;
+          const cr = (sh === "therm140" ? 8.2 : 5.8) * (twinSalvo ? 1.32 : 1.0);
+          const cd = (sh === "therm140" ? 2.4 : 1.6) * (twinSalvo ? 1.25 : 1.0);
           if (this.world.addCrater(rx, rz, cr, cd)) {
             this.network.send({ type: "crater_add", x: +rx.toFixed(1), z: +rz.toFixed(1), r: cr, d: cd });
           }
@@ -109,14 +159,22 @@ Object.assign(KK.Game.prototype, {
     }
     if (hitDist140 === effMax140 && !hitRemote140) endPt.y -= drop140(effMax140);
     if (!fHit140 && this.aiFortress && this.aiFortress.applyExplosionAt) {
-      const fRad140 = isAp140 ? 6.5 : (sh === "therm140" ? 24.0 : 18.0);
-      const fDmg140 = isAp140 ? 165 : (sh === "therm140" ? 260 : 210);
+      const fRad140 = (isAp140 ? 6.5 : (sh === "therm140" ? 24.0 : 18.0)) * (twinSalvo ? 1.3 : 1.0);
+      const fDmg140 = Math.round((isAp140 ? 165 : (sh === "therm140" ? 260 : 210)) * dmgMult);
       this.aiFortress.applyExplosionAt(endPt.x, endPt.y, endPt.z, fRad140, fDmg140, this);
     }
     const beamCol = sh === "ap140" ? 0x7df9ff : (sh === "therm140" ? 0xff4500 : 0xffbe0b);
-    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, convDir140.x, convDir140.y, convDir140.z, hitDist140, v0140, g140, beamCol, 0.22);
-    else this._spawnTracerBeam(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, endPt.x, endPt.y, endPt.z, beamCol, 0.22);
-    this.particles.emitCrashBurst(endPt.x, endPt.y + 1.0, endPt.z, isAp140 ? 0.75 : 2.8, "rock", this.weather.weather);
+    if (twinSalvo && this._spawnBallisticTracerArc) {
+      const rightB = new THREE.Vector3(1, 0, 0).applyQuaternion(this.vehicle.quat).normalize();
+      for (const off of [-0.34, 0.34]) {
+        this._spawnBallisticTracerArc(mz.tipWorld.x + rightB.x * off, mz.tipWorld.y, mz.tipWorld.z + rightB.z * off, convDir140.x, convDir140.y, convDir140.z, hitDist140, v0140, g140, beamCol, 0.24);
+      }
+    } else if (this._spawnBallisticTracerArc) {
+      this._spawnBallisticTracerArc(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, convDir140.x, convDir140.y, convDir140.z, hitDist140, v0140, g140, beamCol, 0.22);
+    } else {
+      this._spawnTracerBeam(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, endPt.x, endPt.y, endPt.z, beamCol, 0.22);
+    }
+    this.particles.emitCrashBurst(endPt.x, endPt.y + 1.0, endPt.z, (isAp140 ? 0.75 : 2.8) * (twinSalvo ? 1.45 : 1.0), "rock", this.weather.weather);
     if (!isAp140) this._applyTreeBallistics(endPt.x, endPt.y, endPt.z, sh === "therm140" ? 220 : 160, sh === "therm140" ? 18.0 : 12.0, convDir140.x, convDir140.z);
     this._applyIncomingOrdnanceDamage(endPt.x, endPt.y, endPt.z, sh, 140, true, rayStart140.x, rayStart140.y, rayStart140.z, this.network ? this.network.peerId : null);
     if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 32)) this.fatApeFarm.triggerRage(this.ui, this.audio);
@@ -140,12 +198,13 @@ Object.assign(KK.Game.prototype, {
   fireP140AutoKanone40mm() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    if (vs.vehicleId !== "pzkpfw_140a4" || this.t72CoaxCd > 0) return;
-    if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast("🚫 40mm AUTOKANONE BARREL SILENCED! Repair [F]!", true); return; }
+    const isEisen = (vs.vehicleId === "pzkpfw_140_2");
+    if ((vs.vehicleId !== "pzkpfw_140a4" && !isEisen) || this.t72CoaxCd > 0) return;
+    if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast(isEisen ? "🚫 30mm ROTARY CIWS SILENCED! Repair [F]!" : "🚫 40mm AUTOKANONE BARREL SILENCED! Repair [F]!", true); return; }
     if ((vs.p140AutoAmmo || 0) <= 0) return;
-    this.t72CoaxCd = 0.22;
-    this.t72CoaxFlash = 0.09;
-    this.autoBarrelHeat = Math.min(1.0, this.autoBarrelHeat + 0.095);
+    this.t72CoaxCd = isEisen ? 0.068 : 0.22;
+    this.t72CoaxFlash = isEisen ? 0.055 : 0.09;
+    this.autoBarrelHeat = Math.min(1.0, this.autoBarrelHeat + (isEisen ? 0.032 : 0.095));
     vs.p140AutoAmmo--;
 
     let muzzleG, aimDir;
@@ -166,27 +225,39 @@ Object.assign(KK.Game.prototype, {
       muzzleG = new THREE.Vector3(pedX + Math.sin(rYaw) * 2.85, 3.06, pedZ + Math.cos(rYaw) * 2.85).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
       aimDir = new THREE.Vector3(Math.sin(rYaw) * Math.cos(rPitch), Math.sin(rPitch), Math.cos(rYaw) * Math.cos(rPitch)).applyQuaternion(this.vehicle.quat).normalize();
     }
-    const v040 = 900, g40 = 9.81;
+    if (isEisen) {
+      aimDir.x += (Math.random() - 0.5) * 0.011;
+      aimDir.y += (Math.random() - 0.5) * 0.011;
+      aimDir.z += (Math.random() - 0.5) * 0.011;
+      aimDir.normalize();
+    }
+    const maxRange40 = isEisen ? 850 : 680;
+    const calSec = isEisen ? 30 : 40;
+    const v040 = isEisen ? 1050 : 900, g40 = 9.81;
     const drop40 = (d) => { const t = d / v040; return 0.5 * g40 * t * t; };
     const wall40 = (this.world && this.world.raycastBuildingColliders)
-      ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 680) : null;
-    let lim40 = wall40 ? wall40.t : 680;
-    let endPt = wall40 ? new THREE.Vector3(wall40.x, wall40.y, wall40.z) : muzzleG.clone().addScaledVector(aimDir, 680);
+      ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, maxRange40) : null;
+    let lim40 = wall40 ? wall40.t : maxRange40;
+    let endPt = wall40 ? new THREE.Vector3(wall40.x, wall40.y, wall40.z) : muzzleG.clone().addScaledVector(aimDir, maxRange40);
     let hitRemote40 = null;
     const obb40 = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40);
     if (obb40) { lim40 = obb40.t; endPt.set(obb40.x, obb40.y, obb40.z); hitRemote40 = obb40; }
-    const mHit40 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, 40, this.particles, this.audio) : null;
+    if (isEisen && this.planes && this.planes.checkAirTargetRayHit) {
+      const airHitCiws = this.planes.checkAirTargetRayHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, 10.5, 30, 38, this, true);
+      if (airHitCiws) { lim40 = airHitCiws.t; endPt.set(airHitCiws.x, airHitCiws.y, airHitCiws.z); hitRemote40 = null; }
+    }
+    const mHit40 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, calSec, this.particles, this.audio) : null;
     if (mHit40) { lim40 = mHit40.t; endPt.set(mHit40.x, mHit40.y, mHit40.z); hitRemote40 = null; }
-    const fHit40 = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, 68, 40, this) : null;
+    const fHit40 = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, isEisen ? 46 : 68, calSec, this) : null;
     if (fHit40) { lim40 = fHit40.t; endPt.set(fHit40.x, fHit40.y, fHit40.z); hitRemote40 = null; }
     let hitFoot40 = null;
-    const gHit40 = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, 40, 95, "40mm AutoKanone");
+    const gHit40 = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, calSec, isEisen ? 64 : 95, isEisen ? "30mm Rotary CIWS" : "40mm AutoKanone");
     if (gHit40) { lim40 = gHit40.t; endPt.set(gHit40.x, gHit40.y, gHit40.z); hitRemote40 = null; if (gHit40.kind === "remote_foot") hitFoot40 = gHit40; }
     let hitWallOrGround40 = !!wall40 && lim40 === wall40.t;
     let hitDist40 = lim40;
     for (let s = 2.5; s < lim40; s += 4.5) {
       const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s - drop40(s), rz = muzzleG.z + aimDir.z * s;
-      let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, true, 40); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 28);
+      let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, true, calSec); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, isEisen ? 22 : 28);
       if (cHit.hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; this.particles.emitCrashBurst(rx, ry, rz, 1.1, "rock", this.weather.weather); break; }
       if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
       if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.5, this, false)) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
@@ -196,13 +267,15 @@ Object.assign(KK.Game.prototype, {
     }
     if (hitDist40 === lim40 && !hitRemote40) endPt.y -= drop40(lim40);
     if (hitWallOrGround40) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, 1.0, "rock", this.weather.weather);
-    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDist40, v040, g40, 0xff9f1c, 0.11);
-    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xff9f1c, 0.11);
-    if (this.audio.play40mmAutoKanone) this.audio.play40mmAutoKanone();
-    this.cameraShake = Math.max(this.cameraShake, 0.12);
+    const ciwsCol = isEisen ? 0xff4d1c : 0xff9f1c;
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDist40, v040, g40, ciwsCol, isEisen ? 0.085 : 0.11);
+    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, ciwsCol, isEisen ? 0.085 : 0.11);
+    if (isEisen && this.audio.playShilka23mm) this.audio.playShilka23mm();
+    else if (this.audio.play40mmAutoKanone) this.audio.play40mmAutoKanone();
+    this.cameraShake = Math.max(this.cameraShake, isEisen ? 0.08 : 0.12);
     if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.fatApeFarm.triggerRage(this.ui, this.audio);
     const pkt40 = {
-      type: "weapon_fire", cal: 40,
+      type: "weapon_fire", cal: calSec,
       x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
       ox: +muzzleG.x.toFixed(1), oy: +muzzleG.y.toFixed(1), oz: +muzzleG.z.toFixed(1),
       x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
@@ -213,14 +286,14 @@ Object.assign(KK.Game.prototype, {
       pkt40.hpart = hitRemote40.part;
       pkt40.hnx = +hitRemote40.nx.toFixed(2); pkt40.hny = +hitRemote40.ny.toFixed(2); pkt40.hnz = +hitRemote40.nz.toFixed(2);
     }
-    if (hitFoot40 && hitFoot40.pid) { pkt40.hitPid = hitFoot40.pid; pkt40.hitDmg = 85; }
+    if (hitFoot40 && hitFoot40.pid) { pkt40.hitPid = hitFoot40.pid; pkt40.hitDmg = isEisen ? 62 : 85; }
     this.network.send(pkt40);
   },
 
   fireT72MainCannon() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    if (vs.vehicleId === "pzkpfw_140a4") { this.fireP140MainCannon(); return; }
+    if (vs.vehicleId === "pzkpfw_140a4" || vs.vehicleId === "pzkpfw_140_2") { this.fireP140MainCannon(); return; }
     if (vs.vehicleId !== "t72" && vs.vehicleId !== "harimau") return;
     if (this.turretPopActive || vs.burnedOut) {
       if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
@@ -371,7 +444,7 @@ Object.assign(KK.Game.prototype, {
   fireT72Coax145() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    if (vs.vehicleId === "pzkpfw_140a4") { this.fireP140AutoKanone40mm(); return; }
+    if (vs.vehicleId === "pzkpfw_140a4" || vs.vehicleId === "pzkpfw_140_2") { this.fireP140AutoKanone40mm(); return; }
     if ((vs.vehicleId !== "t72" && vs.vehicleId !== "harimau") || this.t72CoaxCd > 0) return;
     if (this.turretPopActive || vs.burnedOut) return;
     if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast("🚫 SECONDARY 14.5mm BARREL SILENCED! Repair [F]!", true); return; }

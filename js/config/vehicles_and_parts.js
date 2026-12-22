@@ -453,6 +453,13 @@ KK.ENGINES = {
     throttleResp: 7.8, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 22, antiLag: false,
     soundProfile: { subWave: "sawtooth", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.50, bodyMult: 1.00, growlMult: 2.00, subLvl: 0.88, bodyLvl: 0.58, growlLvl: 0.42, filterBase: 125, filterMax: 680, wobbleHz: 14.0, wobbleAmt: 0.20, airLvl: 0.095, warmth: 12 }
   },
+  mdv24_marine: {
+    id: "mdv24_marine", name: "Eisenwerk Twin-V12 Marine Diesel Pack (2,600 HP)", layout: "EMP-Hard Coupled Twin-V12 Marine Diesel",
+    price: 165000, fuelType: "diesel", stockHp: 2600, baseTorqueNm: 8400,
+    peakTorqueRpm: 1550, redlineRpm: 2350, idleRpm: 520, basePitch: 0.39, heatRate: 0.36,
+    throttleResp: 8.6, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 26, antiLag: false,
+    soundProfile: { subWave: "sawtooth", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.44, bodyMult: 0.92, growlMult: 1.85, subLvl: 0.96, bodyLvl: 0.66, growlLvl: 0.48, filterBase: 105, filterMax: 620, wobbleHz: 16.5, wobbleAmt: 0.24, airLvl: 0.115, warmth: 16 }
+  },
   pindad_215_td: {
     id: "pindad_215_td", name: "DT Trindad 5.2L Intercooled Turbodiesel (215 HP)", layout: "Inline-4 Tactical Turbodiesel",
     price: 11500, fuelType: "diesel", stockHp: 215, baseTorqueNm: 760,
@@ -1063,6 +1070,37 @@ KK.VEHICLES = {
     ],
     desc: 'The Silver Directive flagship MBT (Dev-Only: Silver)! 68T front-engine MDV-16 V16 (1,600 HP, EMP-immune), 140mm Rh-140/56 ETC w/ Linear Ram Autoloader (APFSDS / HESH / Thermo / RLG-140K Guided!), Remote 40mm AutoKanone, Donnerschild A7 APS & Crimson Red NVD!'
   },
+  pzkpfw_140_2: {
+    id: "pzkpfw_140_2", brand: "silver_directive", name: 'PzKpfw 140-II "Eisenkoloss"', category: "118T Dev-Exclusive Quad-Track Twin-140mm Land Dreadnought",
+    suspensionType: "Quad-Track 4-Pod Articulated Torsion-Bar Suspension (16 Heavy Roadwheels)",
+    price: 0, secretUnlock: true, devOnly: true, isTracked: true, rearEngine: false, isSchreckensfurst: true, isEisenkoloss: true, empImmune: true,
+    color: "#2b352a", accentColor: "#d61a2c", massKg: 118000, cargoSlots: 0, enclosedCargo: true,
+    bodyLen: 9.40, bodyWidth: 4.50, bodyHeight: 2.95, cogOffsetY: 0.36, intakeHeight: 2.75,
+    fuelCapacity: 2800, stockEngineId: "mdv24_marine",
+    compatibleEngines: ["mdv24_marine", "mdv16_diesel"],
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 6.20, defaultGears: [7.40, 4.85, 3.30, 2.30, 1.62, 1.18, 0.88],
+    wheelRadius: 0.48, wheelWidth: 0.72, restLength: 0.62, maxTravel: 0.52,
+    baseSpringK: 680000, baseDamperC: 78000, baseAntiRoll: 360000, maxSteerDeg: 32, brakeForce: 820000,
+    bedOffset: { x: 0, y: 2.0, z: -2.9 },
+    wheels: [
+      { id: "L1", x: -1.92, y: 0.50, z:  3.45, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.92, y: 0.50, z:  3.45, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.92, y: 0.50, z:  2.30, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.92, y: 0.50, z:  2.30, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.92, y: 0.50, z:  1.15, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.92, y: 0.50, z:  1.15, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.92, y: 0.50, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.92, y: 0.50, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.92, y: 0.50, z: -1.15, steer: false, axle: "mid3"   },
+      { id: "R5", x:  1.92, y: 0.50, z: -1.15, steer: false, axle: "mid3"   },
+      { id: "L6", x: -1.92, y: 0.50, z: -2.30, steer: false, axle: "rear"   },
+      { id: "R6", x:  1.92, y: 0.50, z: -2.30, steer: false, axle: "rear"   },
+      { id: "L7", x: -1.92, y: 0.50, z: -3.45, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R7", x:  1.92, y: 0.50, z: -3.45, steer: true,  steerScale: -0.6, axle: "rear2"  }
+    ],
+    desc: 'Ultimate Silver Directive Super-Heavy Land Dreadnought (Dev-Only: Silver)! 118T Quad-Track 4-Pod Chassis, 2,600 HP Twin-V12 Marine Diesel, Twin-Barrel 140mm Rh-140/56 ETC Simultaneous Salvo Cannon, 6-Barrel 30mm Rotary CIWS, 6-Tube 122mm Bustle Siege Rockets, Cast Elliptical Glacis, Built-In Hydraulic Siege Dozer & Donnerschild A8 APS!'
+  },
   kamaz: {
     id: "kamaz", brand: "kamaz", name: "Kamstroy K-4310 6x6 Heavy Truck", category: "End-Game Soviet 6x6 Monster",
     suspensionType: "Heavy Front Leafs + Rear 6x6 Tandem Walking-Beam Bogie",
@@ -1580,16 +1618,20 @@ KK.ensurePartsInitialized = function(vState) {
   if (typeof vState.bm21Rockets !== "number") vState.bm21Rockets = (vState.vehicleId === "bm21") ? 40 : 0;
   if (!vState.bm21FireMode) vState.bm21FireMode = "single"; // single | salvo
   if (typeof vState.shilkaAmmo !== "number") vState.shilkaAmmo = (vState.vehicleId === "shilka") ? 800 : 0;
-  if (typeof vState.p140ApAmmo !== "number") vState.p140ApAmmo = (vState.vehicleId === "pzkpfw_140a4") ? 14 : 0;
-  if (typeof vState.p140HeshAmmo !== "number") vState.p140HeshAmmo = (vState.vehicleId === "pzkpfw_140a4") ? 10 : 0;
-  if (typeof vState.p140ThermAmmo !== "number") vState.p140ThermAmmo = (vState.vehicleId === "pzkpfw_140a4") ? 8 : 0;
-  if (typeof vState.p140RlgAmmo !== "number") vState.p140RlgAmmo = (vState.vehicleId === "pzkpfw_140a4") ? 8 : 0;
-  if (typeof vState.p140AutoAmmo !== "number") vState.p140AutoAmmo = (vState.vehicleId === "pzkpfw_140a4") ? 240 : 0;
+  const isEisen = (vState.vehicleId === "pzkpfw_140_2");
+  const isP140Fam = (vState.vehicleId === "pzkpfw_140a4" || isEisen);
+  if (typeof vState.p140ApAmmo !== "number") vState.p140ApAmmo = isEisen ? 28 : (isP140Fam ? 14 : 0);
+  if (typeof vState.p140HeshAmmo !== "number") vState.p140HeshAmmo = isEisen ? 20 : (isP140Fam ? 10 : 0);
+  if (typeof vState.p140ThermAmmo !== "number") vState.p140ThermAmmo = isEisen ? 16 : (isP140Fam ? 8 : 0);
+  if (typeof vState.p140RlgAmmo !== "number") vState.p140RlgAmmo = isEisen ? 16 : (isP140Fam ? 8 : 0);
+  if (typeof vState.p140SiegeRockets !== "number") vState.p140SiegeRockets = isEisen ? 18 : 0;
+  if (typeof vState.p140AutoAmmo !== "number") vState.p140AutoAmmo = isEisen ? 600 : (isP140Fam ? 240 : 0);
   if (!vState.p140ShellType) vState.p140ShellType = "ap140";
-  if (vState.vehicleId === "pzkpfw_140a4" && vState.upgrades) {
+  if (isP140Fam && vState.upgrades) {
     vState.upgrades.ledLightbar = true;
     vState.upgrades.hdWinch = true;
-    if (typeof vState.upgrades.sturmKit === "undefined") vState.upgrades.sturmKit = false;
+    if (vState.vehicleId === "pzkpfw_140a4" && typeof vState.upgrades.sturmKit === "undefined") vState.upgrades.sturmKit = false;
+    if (isEisen && typeof vState.upgrades.eisenOverdrive === "undefined") vState.upgrades.eisenOverdrive = false;
   }
   if (vState.health) {
     if (typeof vState.health.lightbar !== "number") vState.health.lightbar = 100;

@@ -165,6 +165,14 @@
       id: "sturmKit", slot: "addon_front", category: "armor", pzkpfwOnly: true
     },
     {
+      id: "eisenOverdrive", slot: "addon_front", category: "armor",
+      name: "Eisenkoloss Siege Overpressure Package",
+      price: 0,
+      desc: "Bolts extra depleted-uranium NERA plates (+150mm RHA) & high-torque hydraulic turret drives (+22% slew speed) onto the Eisenkoloss!",
+      appliesTo: (spec) => spec.id === "pzkpfw_140_2",
+      stats: { armorBonusMm: 150, turretSlewMult: 1.22, hpMult: 1.12 }
+    },
+    {
       id: "t72Kontakt5", slot: "addon_front", category: "armor", t72Only: true
     },
     {
@@ -172,7 +180,7 @@
     },
     {
       id: "bullbar", slot: "addon_front", category: "armor",
-      appliesTo: (spec) => spec.id !== "pzkpfw_140a4"
+      appliesTo: (spec) => spec.id !== "pzkpfw_140a4" && spec.id !== "pzkpfw_140_2"
     },
     {
       id: "hdWinch", slot: "addon_front", category: "utility"
@@ -194,7 +202,7 @@
     },
     {
       id: "snorkel", slot: "addon_roof", category: "utility",
-      appliesTo: (spec) => spec.id !== "t72" && spec.id !== "pzkpfw_140a4"
+      appliesTo: (spec) => spec.id !== "t72" && spec.id !== "pzkpfw_140a4" && spec.id !== "pzkpfw_140_2"
     },
     {
       id: "ledLightbar", slot: "addon_roof", category: "utility"
