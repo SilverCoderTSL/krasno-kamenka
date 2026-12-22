@@ -433,6 +433,11 @@ Object.assign(KK.Game.prototype, {
         }
         return;
       }
+      // 2A. WARSHIP SURFACE & AIR-SEARCH FIRE-CONTROL RADAR LOCK [SHIFT]
+      else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && !this.onFoot && !this.ridingWithPeerId && this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
+        if (this.boats.cycleNavalRadarTarget) this.boats.cycleNavalRadarTarget(this);
+        return;
+      }
       // 2B. ZSU-23-4 SHILKA AA RADAR TARGET CYCLING [SHIFT]
       else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && !this.onFoot && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat) && this.vehicle && this.vehicle.vState.vehicleId === "shilka" && this.planes) {
         this.planes.cycleRadarTarget(this, true);

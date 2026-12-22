@@ -768,21 +768,27 @@ Object.assign(KK.UIManager.prototype, {
         const showNavS = !!(game.navalSightOn && sp.armed && !game.ui.activeModal);
         navSightEl.classList.toggle("hidden", !showNavS);
         if (showNavS) {
-          let nearTgt = null, nearD = 1800;
-          const ebs = game.boats && game.boats.enemyBoats;
-          if (ebs) {
-            for (const eb of ebs) {
-              if (eb.sinking) continue;
-              const d = Math.hypot(eb.gx - activeBoat.gx, eb.gz - activeBoat.gz);
-              if (d < nearD) { nearD = d; nearTgt = eb.name; }
+          const lockedNav = game.boats && game.boats.lockedNavalTarget;
+          let nearTgt = null, nearD = 4500;
+          if (lockedNav) {
+            nearTgt = `🔒 ${lockedNav.name}`;
+            nearD = lockedNav.dist;
+          } else {
+            const ebs = game.boats && game.boats.enemyBoats;
+            if (ebs) {
+              for (const eb of ebs) {
+                if (eb.sinking) continue;
+                const d = Math.hypot(eb.gx - activeBoat.gx, eb.gz - activeBoat.gz);
+                if (d < nearD) { nearD = d; nearTgt = eb.name; }
+              }
+            }
+            const ym = game.oceanCryptids && game.oceanCryptids.yamato;
+            if (ym && ym.state !== "dormant") {
+              const dY = Math.hypot(ym.gx - activeBoat.gx, ym.gz - activeBoat.gz);
+              if (dY < nearD) { nearD = dY; nearTgt = "IJN YAMATO"; }
             }
           }
-          const ym = game.oceanCryptids && game.oceanCryptids.yamato;
-          if (ym && ym.state !== "dormant") {
-            const dY = Math.hypot(ym.gx - activeBoat.gx, ym.gz - activeBoat.gz);
-            if (dY < nearD) { nearD = dY; nearTgt = "IJN YAMATO"; }
-          }
-          setTxt("naval-rng-lbl", nearTgt ? `TGT: ${nearTgt} • ${Math.round(nearD)}m` : "RNG: OPEN SEA");
+          setTxt("naval-rng-lbl", nearTgt ? `${nearTgt} • ${Math.round(nearD)}m` : "RNG: OPEN SEA [SHIFT] LOCK");
           const nzLbls = ["2.0×", "4.0×", "8.0×"];
           setTxt("naval-zoom-lbl", `BINOC ${nzLbls[game.navalZoomIdx !== undefined ? game.navalZoomIdx : 1] || "4.0×"} [SCROLL]`);
           const shNames = { HE: "HE-FRAG", AP: "SAP-AP", VT: "HE-VT FLAK" };
@@ -792,7 +798,7 @@ Object.assign(KK.UIManager.prototype, {
           const slewErr = activeBoat.turretAlignErrDeg || 0;
           setTxt("naval-turret-lbl", (activeBoat.gunCd || 0) > 0.05
             ? `RELOAD ${activeBoat.gunCd.toFixed(1)}s`
-            : (slewErr > 5 ? `SLEWING ${slewErr}°` : "SALVO READY"));
+            : (slewErr > 5 ? `SLEWING ${slewErr}°` : (lockedNav ? "FCS ON TARGET" : "SALVO READY")));
         }
       }
 
@@ -819,9 +825,13 @@ Object.assign(KK.UIManager.prototype, {
       if (hpPct <= 35 && !activeBoat.sinking) navWarns.push(`⚠ HULL CRITICAL (${hpPct}%) — [T] DAMAGE CONTROL`);
       if (!activeBoat.deckLocked && maxT > 0 && (activeBoat.waterDepth || 0) > 5.0) navWarns.push("⚠ RAMP OPEN AT SEA [U] — DOWNFLOODING RISK!");
       if (activeBoat.xrayOn) navWarns.push("🩻 NAVAL X-RAY ACTIVE [X]");
-      if (sp.armed && navWarns.length < 3) {
+      const lockedNavW = game.boats && game.boats.lockedNavalTarget;
+      if (lockedNavW) {
+        const slErr = activeBoat.turretAlignErrDeg || 0;
+        navWarns.push(`📡 FCS LOCK: ${lockedNavW.name} (${Math.round(lockedNavW.dist)}m • ${slErr > 5 ? `SLEWING ${slErr}°` : "ON TARGET"}) • [SHIFT] CYCLE`);
+      } else if (sp.armed && navWarns.length < 3) {
         const bGrpName = { main: "MAIN", secondary: "SECONDARY", aa: "ANTI-AIR" }[activeBoat.weaponGroup || "main"] || "MAIN";
-        navWarns.push(`🎯 [${bGrpName}] [LMB] FIRE • [N] SWITCH GUNS • [R] SHELLS • [RMB] BINOC`);
+        navWarns.push(`🎯 [${bGrpName}] [LMB] FIRE • [SHIFT] RADAR LOCK • [N] GUNS • [R] SHELLS`);
       }
       setTxt("hud-warnings", navWarns.slice(0, 4).join(" • "));
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activeBoat.gx, activeBoat.gz);
@@ -1298,48 +1308,15 @@ Object.assign(KK.UIManager.prototype, {
         const shortLbl = (t.name || t.kind).split(" ")[0].slice(0, 7);
         plotBlip(t.gx, t.gz, shortLbl, col, shp, lockId === t.id);
       }
-    } else if (isWarship) {
-      // 1. Surface Warships (Enemy Corvettes & Gunboats)
-      const ebs = game.boats && game.boats.enemyBoats;
-      if (ebs) {
-        for (const eb of ebs) {
-          if (eb.sinking) continue;
-          plotBlip(eb.gx, eb.gz, eb.heavy ? "GUNBOAT" : "CORV", "#ff9f1c", "gnd", false);
-        }
-      }
-      // 2. Ocean Cryptids (IJN Yamato, Kraken, Megalodon)
-      if (game.oceanCryptids) {
-        const oc = game.oceanCryptids;
-        if (oc.yamato && oc.yamato.state !== "dormant") plotBlip(oc.yamato.gx, oc.yamato.gz, "YAMATO", "#ff3b5c", "kaiju", true);
-        if (oc.kraken && oc.kraken.state !== "dormant") plotBlip(oc.kraken.gx, oc.kraken.gz, "KRAKEN", "#ff3b5c", "kaiju", false);
-        if (oc.megalodon && oc.megalodon.state !== "dormant") plotBlip(oc.megalodon.gx, oc.megalodon.gz, "MEGA", "#ff3b5c", "kaiju", false);
-      }
-      // 3. Coastal Ground Targets (AI Fortress Turrets, Hostile Armor & Coastal Cryptids)
-      if (game.aiFortress && game.aiFortress.turrets) {
-        for (const t of game.aiFortress.turrets) {
-          if (!t || t.dead) continue;
-          plotBlip(t.gx, t.gz, "FORT", "#ffd166", "gnd", false);
-        }
-      }
-      if (game.militaryCamp && game.militaryCamp.enemies) {
-        for (const en of game.militaryCamp.enemies) {
-          if (!en || en.dead) continue;
-          plotBlip(en.gx, en.gz, "ARMOR", "#ffd166", "gnd", false);
-        }
-      }
-      if (game.cryptids && game.cryptids.allList) {
-        for (const c of game.cryptids.allList) {
-          if (c.state === "dormant") continue;
-          plotBlip(c.gx, c.gz, c.kind === "godzilla" ? "KAIJU" : c.kind.slice(0, 6).toUpperCase(), "#ff3b5c", "kaiju", false);
-        }
-      }
-      // 4. Air-Search Radar (tracks nearby aircraft if the warship carries Anti-Air weapons!)
-      const hasAA = !!(ab.deckGuns && ab.deckGuns.some((g) => g.group === "aa" || g.cal <= 40));
-      if (hasAA && game.world && game.world.reconJets) {
-        for (const j of game.world.reconJets) {
-          if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
-          plotBlip(j.gx, j.gz, "BANDIT", "#38bdf8", "air", false);
-        }
+    } else if (isWarship && game.boats && game.boats.collectNavalRadarTargets) {
+      const navTgts = game.boats.collectNavalRadarTargets(ab, game);
+      const lockId = game.boats.lockedNavalTargetId;
+      for (let i = 0; i < navTgts.length; i++) {
+        const t = navTgts[i];
+        const shp = t.kind === "AIR" ? "air" : (t.kind === "KAIJU" ? "kaiju" : "gnd");
+        const col = t.kind === "AIR" ? "#38bdf8" : (t.kind === "KAIJU" ? "#ff3b5c" : (t.kind === "SURF" ? "#ff9f1c" : "#ffd166"));
+        const shortLbl = (t.name || t.kind).split(" ")[0].slice(0, 7);
+        plotBlip(t.gx, t.gz, shortLbl, col, shp, lockId === t.id);
       }
     } else {
       if (game.cryptids && game.cryptids.allList) {
@@ -1365,7 +1342,10 @@ Object.assign(KK.UIManager.prototype, {
     const hdrEl = this._getEl("shilka-radar-hdr");
     const ftrEl = this._getEl("shilka-radar-ftr");
     const hdrTxt = `${radarLabel} • ${(rangeM / 1000).toFixed(1)}KM${(isWarplane && blindspots.length > 0) ? " • 🟫BLIND" : ""}`;
-    const ftrTxt = (isWarplane || isWarship) ? `${hits} TGT • ▲AIR ■SURF ◆KAIJU` : `${hits} CONTACTS • 360°`;
+    const navLock = isWarship && game.boats && game.boats.lockedNavalTarget;
+    const ftrTxt = isWarship
+      ? (navLock ? `🔒 ${navLock.name.slice(0, 12)} • [SHIFT]` : `${hits} TGT • [SHIFT] LOCK`)
+      : (isWarplane ? `${hits} TGT • ▲AIR ■SURF ◆KAIJU` : `${hits} CONTACTS • 360°`);
     if (hdrEl && this._hudLastVal["shilka-radar-hdr:t"] !== hdrTxt) {
       this._hudLastVal["shilka-radar-hdr:t"] = hdrTxt;
       hdrEl.textContent = hdrTxt;

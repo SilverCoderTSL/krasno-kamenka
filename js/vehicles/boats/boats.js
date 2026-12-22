@@ -2734,6 +2734,145 @@ KK.BoatManager = class BoatManager {
     return true;
   }
 
+  getNavalRadarRange(boat) {
+    if (!boat) return 2000;
+    return boat.id === "sovetsky_soyuz" ? 4500 : (boat.id === "marat" ? 3500 : (boat.id === "liberty" ? 2500 : 2000));
+  }
+
+  collectNavalRadarTargets(boat, game) {
+    const out = [];
+    if (!boat || !game) return out;
+    const rangeM = this.getNavalRadarRange(boat);
+    const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+    const px = boat.gx, pz = boat.gz;
+    const addTgt = (id, name, kind, gx, gy, gz, vx = 0, vy = 0, vz = 0) => {
+      const dist = Math.hypot(gx - px, gz - pz);
+      if (dist > rangeM) return;
+      out.push({ id, name, kind, gx, gy, gz, vx, vy, vz, dist });
+    };
+
+    if (this.enemyBoats) {
+      for (let i = 0; i < this.enemyBoats.length; i++) {
+        const eb = this.enemyBoats[i];
+        if (!eb || eb.sinking) continue;
+        addTgt(`eb_${i}_${eb.name}`, eb.name, "SURF", eb.gx, eb.gy + 3.0, eb.gz, Math.sin(eb.yaw) * eb.spd, 0, Math.cos(eb.yaw) * eb.spd);
+      }
+    }
+    if (game.oceanCryptids) {
+      const oc = game.oceanCryptids;
+      if (oc.yamato && oc.yamato.state !== "dormant") {
+        addTgt("yamato", "IJN YAMATO", "KAIJU", oc.yamato.gx, (oc.yamato.gy || seaL) + 12.0, oc.yamato.gz, oc.yamato.vx || 0, 0, oc.yamato.vz || 0);
+      }
+      if (oc.kraken && oc.kraken.state !== "dormant") {
+        addTgt("kraken", "ABYSSAL KRAKEN", "KAIJU", oc.kraken.gx, (oc.kraken.gy || seaL) + 14.0, oc.kraken.gz, 0, 0, 0);
+      }
+      if (oc.megalodon && oc.megalodon.state !== "dormant") {
+        addTgt("megalodon", "MEGALODON", "KAIJU", oc.megalodon.gx, (oc.megalodon.gy || seaL) + 2.0, oc.megalodon.gz, 0, 0, 0);
+      }
+    }
+    if (game.aiFortress && game.aiFortress.turrets) {
+      for (let i = 0; i < game.aiFortress.turrets.length; i++) {
+        const t = game.aiFortress.turrets[i];
+        if (!t || t.dead) continue;
+        addTgt(`fort_${i}`, "FORTRESS TURRET", "GND", t.gx, (t.gy || 0) + 2.5, t.gz, 0, 0, 0);
+      }
+    }
+    if (game.militaryCamp && game.militaryCamp.enemies) {
+      for (let i = 0; i < game.militaryCamp.enemies.length; i++) {
+        const en = game.militaryCamp.enemies[i];
+        if (!en || en.dead) continue;
+        addTgt(`armor_${i}`, en.name || "HOSTILE ARMOR", "GND", en.gx, (en.gy || 0) + 1.8, en.gz, 0, 0, 0);
+      }
+    }
+    if (game.cryptids && game.cryptids.allList) {
+      for (let i = 0; i < game.cryptids.allList.length; i++) {
+        const c = game.cryptids.allList[i];
+        if (!c || c.state === "dormant") continue;
+        addTgt(`cryp_${i}_${c.kind}`, c.kind === "godzilla" ? "KAIJU" : c.kind.toUpperCase(), "KAIJU", c.gx, (c.gy || 0) + 8.0, c.gz, 0, 0, 0);
+      }
+    }
+    const hasAA = !!(boat.deckGuns && boat.deckGuns.some((g) => g.group === "aa" || g.cal <= 40));
+    if (hasAA && game.world && game.world.reconJets) {
+      for (let i = 0; i < game.world.reconJets.length; i++) {
+        const j = game.world.reconJets[i];
+        if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
+        addTgt(`jet_${i}`, "BANDIT JET", "AIR", j.gx, j.gy, j.gz, j.vx || 0, j.vy || 0, j.vz || 0);
+      }
+    }
+    out.sort((a, b) => a.dist - b.dist);
+    return out;
+  }
+
+  cycleNavalRadarTarget(game) {
+    const boat = this.activeBoat;
+    if (!boat || !boat.spec || !boat.spec.armed) return null;
+    const tgts = this.collectNavalRadarTargets(boat, game);
+    this.navalRadarTargets = tgts;
+    if (!tgts.length) {
+      this.lockedNavalTargetId = null;
+      this.lockedNavalTarget = null;
+      if (game && game.ui) game.ui.toast("📡 NAVAL RADAR: No targets in range (4.5km max) — Manual Aim", true);
+      return null;
+    }
+    const curIdx = tgts.findIndex((t) => t.id === this.lockedNavalTargetId);
+    if (curIdx >= tgts.length - 1) {
+      // Unlock back to free manual aim after cycling past the last target
+      this.lockedNavalTargetId = null;
+      this.lockedNavalTarget = null;
+      if (game && game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
+      if (game && game.ui) game.ui.toast("📡 NAVAL RADAR UNLOCKED — Manual Turret Aim");
+      return null;
+    }
+    const next = tgts[curIdx + 1];
+    this.lockedNavalTargetId = next.id;
+    this.lockedNavalTarget = next;
+    // Automatically switch to Anti-Air battery when locking an aircraft!
+    if (next.kind === "AIR" && boat.weaponGroup !== "aa" && this.getAvailableWeaponGroups(boat).includes("aa")) {
+      boat.weaponGroup = "aa";
+      boat.shellType = "VT";
+    }
+    if (game && game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
+    if (game && game.ui) {
+      game.ui.toast(`📡 RADAR LOCK [SHIFT]: ${next.name} • ${Math.round(next.dist)}m — FCS AUTO-TRACKING!`);
+    }
+    return next;
+  }
+
+  getLockedNavalTarget(boat, game) {
+    if (!this.lockedNavalTargetId || !boat || !game) {
+      this.lockedNavalTarget = null;
+      return null;
+    }
+    const tgts = this.collectNavalRadarTargets(boat, game);
+    this.navalRadarTargets = tgts;
+    const found = tgts.find((t) => t.id === this.lockedNavalTargetId) || null;
+    if (!found) this.lockedNavalTargetId = null;
+    this.lockedNavalTarget = found;
+    return found;
+  }
+
+  // Exact parabolic gravity-compensated + target-velocity lead Fire-Control Solution!
+  computeNavalFcsSolution(boat, tgt, cal = 305) {
+    if (!boat || !tgt) return null;
+    const v0 = cal >= 380 ? 410 : (cal >= 200 ? 375 : (cal >= 100 ? 360 : (cal >= 75 ? 380 : 520)));
+    const g = 12.5;
+    const ox = boat.gx, oy = (boat.gy || -32) + (boat.spec.deckY || 5) + 4.0, oz = boat.gz;
+    const dist0 = Math.hypot(tgt.gx - ox, tgt.gz - oz);
+    const tof = dist0 / Math.max(120, v0);
+    // Lead target motion minus own ship velocity drift
+    const lx = tgt.gx + (tgt.vx || 0) * tof - (boat.vx || 0) * tof;
+    const ly = tgt.gy + (tgt.vy || 0) * tof;
+    const lz = tgt.gz + (tgt.vz || 0) * tof - (boat.vz || 0) * tof;
+    const dx = lx - ox, dz = lz - oz, dy = ly - oy;
+    const dH = Math.hypot(dx, dz) || 1;
+    const tReal = dH / Math.max(120, v0);
+    // Exact parabolic elevation pitch to land directly on (lx, ly, lz) under gravity g = 12.5 m/s²
+    const reqVy = (dy + 0.5 * g * tReal * tReal) / Math.max(0.15, tReal);
+    const elevPitch = Math.max(-0.20, Math.min(0.72, Math.atan2(reqVy, v0)));
+    const worldYaw = Math.atan2(dx, dz);
+    return { worldYaw, elevPitch, dist: dH, tof: tReal };
+  }
+
   _spawnNavalMuzzleBlast(gx, gy, gz, dx, dy, dz, cal, particles = null) {
     if (!this._navalMuzzleFlashes) this._navalMuzzleFlashes = [];
     if (!this._muzzleGeoSphere) {
@@ -2792,10 +2931,14 @@ KK.BoatManager = class BoatManager {
     const tracerColors = { HE: 0xffb703, AP: 0x38bdf8, VT: 0xfef08a };
 
     gun.recoil = 1.0;
-    const fireYaw = gun.yawPiv ? ((boat.yaw || 0) + gun.yawPiv.rotation.y) : Math.atan2(aimDir.x, aimDir.z);
-    const elevPitch = gun.pitchPiv
-      ? Math.max(-0.22, Math.min(0.72, -gun.pitchPiv.rotation.x + (cal >= 200 ? 0.055 : (cal >= 75 ? 0.040 : 0.015))))
-      : Math.max(-0.25, Math.min(0.72, aimDir.y + (cal >= 75 ? 0.040 : 0.015)));
+    const lockedTgt = (boat === this.activeBoat && game) ? this.getLockedNavalTarget(boat, game) : null;
+    const fcsSol = lockedTgt ? this.computeNavalFcsSolution(boat, lockedTgt, cal) : null;
+    const fireYaw = gun.yawPiv ? ((boat.yaw || 0) + gun.yawPiv.rotation.y) : (fcsSol ? fcsSol.worldYaw : Math.atan2(aimDir.x, aimDir.z));
+    const elevPitch = fcsSol
+      ? (gun.pitchPiv ? Math.max(-0.22, Math.min(0.72, -gun.pitchPiv.rotation.x)) : fcsSol.elevPitch)
+      : (gun.pitchPiv
+        ? Math.max(-0.22, Math.min(0.72, -gun.pitchPiv.rotation.x + (cal >= 200 ? 0.055 : (cal >= 75 ? 0.040 : 0.015))))
+        : Math.max(-0.25, Math.min(0.72, aimDir.y + (cal >= 75 ? 0.040 : 0.015))));
     const cosP = Math.cos(elevPitch);
     const fDirX = Math.sin(fireYaw) * cosP;
     const fDirY = Math.sin(elevPitch);
@@ -3876,12 +4019,20 @@ KK.BoatManager = class BoatManager {
       this.world.toLocal(b.gx, b.gy, b.gz, b.mesh.position);
       b.mesh.rotation.set(b.pitch, b.yaw, b.roll, "YXZ");
 
-      // Live rotating deck gun turrets slew at realistic slow IRL angular rates (4.5°/s for 406mm, 6°/s for 305mm, 14°/s for 152mm, 45°/s for AA)!
+      // Live rotating deck gun turrets slew at realistic slow IRL angular rates — auto-tracking [SHIFT] locked radar target with ballistic lead!
       if (b.deckGuns && b.deckGuns.length > 0) {
         const gRef = window._kkGame;
         let targetYawLocal = null, targetPitch = 0;
         const activeGrp = b.weaponGroup || "main";
-        if (b === this.activeBoat && gRef && gRef.camera) {
+        const lockedTgt = (b === this.activeBoat && gRef) ? this.getLockedNavalTarget(b, gRef) : null;
+        if (lockedTgt) {
+          const repGun = b.deckGuns.find((g) => (g.group || (g.isMain ? "main" : "secondary")) === activeGrp) || b.deckGuns[0];
+          const sol = this.computeNavalFcsSolution(b, lockedTgt, repGun ? (repGun.cal || 305) : 305);
+          if (sol) {
+            targetYawLocal = sol.worldYaw - (b.yaw || 0);
+            targetPitch = -sol.elevPitch;
+          }
+        } else if (b === this.activeBoat && gRef && gRef.camera) {
           if (!this._tmpAim) this._tmpAim = new THREE.Vector3();
           gRef.camera.getWorldDirection(this._tmpAim);
           const worldAimYaw = Math.atan2(this._tmpAim.x, this._tmpAim.z);
