@@ -818,22 +818,14 @@ Object.assign(KK.UIManager.prototype, {
         setCls("hud-waypoint", "hidden", true);
       }
       const navWarns = [];
-      if (activeBoat.sinking || activeBoat.sunk) navWarns.push("🆘 VESSEL SINKING — ABANDON SHIP [SPACE]!");
-      if ((activeBoat.fireLevel || 0) > 0.05) navWarns.push(`🔥 FIRE ON DECK (${Math.round(activeBoat.fireLevel * 100)}%) — [T] DAMAGE CONTROL`);
-      if (floodPct >= 10) navWarns.push(`🌊 FLOODING ${floodPct}% — ${activeBoat.bilgePumpOn ? "BILGE PUMP ACTIVE" : "[B] BILGE PUMP"} • [T] PATCH`);
-      else if (activeBoat.bilgePumpOn) navWarns.push("💧 BILGE PUMP ACTIVE [B]");
-      if (hpPct <= 35 && !activeBoat.sinking) navWarns.push(`⚠ HULL CRITICAL (${hpPct}%) — [T] DAMAGE CONTROL`);
-      if (!activeBoat.deckLocked && maxT > 0 && (activeBoat.waterDepth || 0) > 5.0) navWarns.push("⚠ RAMP OPEN AT SEA [U] — DOWNFLOODING RISK!");
-      if (activeBoat.xrayOn) navWarns.push("🩻 NAVAL X-RAY ACTIVE [X]");
-      const lockedNavW = game.boats && game.boats.lockedNavalTarget;
-      if (lockedNavW) {
-        const slErr = activeBoat.turretAlignErrDeg || 0;
-        navWarns.push(`📡 FCS LOCK: ${lockedNavW.name} (${Math.round(lockedNavW.dist)}m • ${slErr > 5 ? `SLEWING ${slErr}°` : "ON TARGET"}) • [SHIFT] CYCLE`);
-      } else if (sp.armed && navWarns.length < 3) {
-        const bGrpName = { main: "MAIN", secondary: "SECONDARY", aa: "ANTI-AIR" }[activeBoat.weaponGroup || "main"] || "MAIN";
-        navWarns.push(`🎯 [${bGrpName}] [LMB] FIRE • [SHIFT] RADAR LOCK • [N] GUNS • [R] SHELLS`);
+      if (activeBoat.sinking || activeBoat.sunk) navWarns.push("🆘 SINKING — [SPACE] ABANDON");
+      else {
+        if ((activeBoat.fireLevel || 0) > 0.05) navWarns.push(`🔥 FIRE ${Math.round(activeBoat.fireLevel * 100)}% [T]`);
+        if (floodPct >= 15) navWarns.push(`🌊 FLOOD ${floodPct}% [B/T]`);
+        if (hpPct <= 35) navWarns.push(`⚠ HULL ${hpPct}% [T]`);
+        if (!activeBoat.deckLocked && maxT > 0 && (activeBoat.waterDepth || 0) > 5.0) navWarns.push("⚠ RAMP OPEN [U]");
       }
-      setTxt("hud-warnings", navWarns.slice(0, 4).join(" • "));
+      setTxt("hud-warnings", navWarns.slice(0, 2).join(" • "));
       this._updateSharedHudSystems(game, getEl, setTxt, setHtml, setCls, activeBoat.gx, activeBoat.gz);
       this.drawCompassAndRadar(game);
       this.drawShilkaRadar(game);
