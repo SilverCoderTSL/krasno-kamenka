@@ -745,20 +745,27 @@ Object.assign(KK.Game.prototype, {
   toggleStowUpgrade(uid) {
     const vs = this.vehicle.vState;
     if (!vs.upgrades || !vs.upgrades[uid]) return;
+    const u = KK.UpgradeRegistry ? KK.UpgradeRegistry.get(uid) : KK.UPGRADES[uid];
     if (!vs.stowedUpgrades) vs.stowedUpgrades = {};
     vs.stowedUpgrades[uid] = !vs.stowedUpgrades[uid];
-    if (uid === "mudTires") {
+    const stowed = !!vs.stowedUpgrades[uid];
+    if (u) {
+      if (stowed && typeof u.onStow === "function") u.onStow(this, vs);
+      else if (!stowed && typeof u.onRemount === "function") u.onRemount(this, vs);
+    }
+    if ((u && u.requiresRebuild) || uid === "mudTires") {
       if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
       this.vehicleRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, vs, true);
       this.vehicleRig.setCargoVisual(this.vehicle.cargoCount, this.vehicle.cargoType, this.vehicle.cargoStrapped);
       this.scene.add(this.vehicleRig.root);
-    } else {
+    } else if (this.vehicleRig && this.vehicleRig.applyUpgrades) {
       this.vehicleRig.applyUpgrades(vs);
     }
     this.audio.playWrench();
     this._saveProgress();
     if (this.ui.activeModal === "garage") this.ui.renderGarage();
-    this.ui.toast(vs.stowedUpgrades[uid] ? `${KK.UPGRADES[uid].name}: REMOVED / STOWED (Free to remount anytime!)` : `${KK.UPGRADES[uid].name}: MOUNTED!`);
+    if (this.events) this.events.emit("upgrade:toggled", { uid, stowed, vehicleId: this.activeVehicleId });
+    this.ui.toast(stowed ? `${(u ? u.name : uid)}: REMOVED / STOWED (Free to remount anytime!)` : `${(u ? u.name : uid)}: MOUNTED!`);
   },
 
   toggleActiveSnorkel() {

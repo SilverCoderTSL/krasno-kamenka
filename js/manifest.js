@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.13.0";
+  const VER = "32.13.1";
 
   const LAYERS = [
     // Layer 0: Core Services & Config
@@ -18,6 +18,7 @@
       "js/config/world_and_map.js",
       "js/config/vehicles_and_parts.js",
       "js/config/vehicle_capabilities.js",
+      "js/config/upgrade_registry.js",
       "js/config/weapons_and_planes.js",
       "js/tracks/registry.js"
     ],

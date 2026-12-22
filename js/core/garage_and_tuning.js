@@ -447,45 +447,39 @@ Object.assign(KK.Game.prototype, {
   },
 
   buyUpgrade(uid) {
-    const u = KK.UPGRADES[uid];
+    const reg = KK.UpgradeRegistry;
+    const u = reg ? reg.get(uid) : KK.UPGRADES[uid];
     if (!u || this.vehicle.vState.upgrades[uid]) return;
     const vs = this.vehicle.vState;
-    if (uid === "twinTurboKit") {
-      const curEng = KK.ENGINES && KK.ENGINES[vs.engineId];
-      if (!curEng || curEng.fuelType !== "petrol") {
-        this.ui.toast("Twin-Turbo Kit is for PETROL engines only!", true);
+    if (reg) {
+      const check = reg.canApplyTo(u, this.vehicle.spec || this.activeVehicleId, vs);
+      if (!check.ok) {
+        this.ui.toast(check.reason || "Upgrade not compatible with this vehicle!", true);
         return;
       }
-      const isFreeReinstall = !!(vs.stowedUpgrades && vs.stowedUpgrades.twinTurboKit);
-      if (!isFreeReinstall) {
-        if (this.money < u.price) { this.ui.toast("Insufficient funds!", true); return; }
-        this.money -= u.price;
-      } else {
-        vs.stowedUpgrades.twinTurboKit = false;
-      }
-      vs.upgrades.twinTurboKit = true;
-      vs.upgrades.turboKit = true;
-      vs.tuning.boostPsi = Math.max(20, vs.tuning.boostPsi);
-      if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(vs);
-      if (isFreeReinstall) this.audio.playWrench(); else this.audio.playCash();
-      this._saveProgress(); this.ui.renderGarage();
-      this.ui.toast(isFreeReinstall ? "Re-installed Twin-Turbo Kit (FREE)!" : ("Installed: " + u.name));
-      return;
     }
-    if (this.money < u.price) { this.ui.toast("Insufficient funds!", true); return; }
-    this.money -= u.price; vs.upgrades[uid] = true;
-    if (uid === "turboKit" && vs.tuning.boostPsi < 10) vs.tuning.boostPsi = 14;
-    if (uid === "t72SeismicFcs") {
-      vs.t72ThermAmmo = 10;
-      vs.t72ShellType = "therm";
+    const isFreeReinstall = !!(vs.stowedUpgrades && vs.stowedUpgrades[uid]);
+    if (!isFreeReinstall) {
+      if (this.money < u.price) { this.ui.toast("Insufficient funds!", true); return; }
+      this.money -= u.price;
+    } else {
+      vs.stowedUpgrades[uid] = false;
     }
-    if (uid === "mudTires") {
+    vs.upgrades[uid] = true;
+    if (typeof u.onInstall === "function") u.onInstall(this, vs);
+    if (u.requiresRebuild) {
       if (this.vehicleRig) { this.scene.remove(this.vehicleRig.root); this._disposeObject3D(this.vehicleRig.root); }
       this.vehicleRig = KK.VehicleBuilder.buildVehicle(this.activeVehicleId, vs, true);
       this.vehicleRig.setCargoVisual(this.vehicle.cargoCount, this.vehicle.cargoType, this.vehicle.cargoStrapped);
       this.scene.add(this.vehicleRig.root);
-    } else { this.vehicleRig.applyUpgrades(vs); }
-    this.audio.playCash(); this._saveProgress(); this.ui.renderGarage(); this.ui.toast("Installed: " + u.name);
+    } else if (this.vehicleRig && this.vehicleRig.applyUpgrades) {
+      this.vehicleRig.applyUpgrades(vs);
+    }
+    if (isFreeReinstall) this.audio.playWrench(); else this.audio.playCash();
+    this._saveProgress();
+    this.ui.renderGarage();
+    this.ui.toast(isFreeReinstall ? `Re-installed ${u.name} (FREE)!` : ("Installed: " + u.name));
+    if (this.events) this.events.emit("upgrade:installed", { uid, upgrade: u, vehicleId: this.activeVehicleId });
     if (!this.tutorialComplete && this.tutorialStep === 4) {
       this._completeTutorialStep4();
     }

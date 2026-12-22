@@ -708,9 +708,14 @@ KK.VehiclePhysics = class VehiclePhysics {
     const targetBoost = (this.engineRunning && throttle > 0.1) ? maxBoost * Math.min(1, spoolFactor) * throttle : 0;
     this.boostPsi += (targetBoost - this.boostPsi) * Math.min(1, dt * (targetBoost > this.boostPsi ? (2.6 + exhEff * 1.4) : 9.0));
 
+    const upgMods = KK.UpgradeRegistry ? KK.UpgradeRegistry.computeModifiers(vs, spec) : null;
     const out = this.engineRunning
       ? KK.computeEngineOutput(vs, this.rpm, throttle, this.boostPsi)
       : { torqueNm: 0, hp: 0, limiter: false };
+    if (upgMods && this.engineRunning) {
+      out.torqueNm *= upgMods.torqueMult;
+      out.hp *= upgMods.hpMult;
+    }
 
     // Realistic Cooling, Balanced EGT & Gradual Multi-Part Wear (v13.995 Rebalance!)
     if (this.engineRunning) {
@@ -1651,7 +1656,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     } else {
       const stw = vs.stowedUpgrades || {};
       const t72SnorkelAdd = (spec.isTracked && upg.t72Snorkel && !stw.t72Snorkel) ? 7.50 : 0;
-      const intakeH = spec.intakeHeight + liftHeight + ((upg.snorkel && !stw.snorkel) ? 1.15 : 0) + t72SnorkelAdd;
+      const intakeH = spec.intakeHeight + liftHeight + ((upg.snorkel && !stw.snorkel) ? 1.15 : 0) + t72SnorkelAdd + (upgMods ? upgMods.intakeHeightAdd : 0);
       if (maxWater > intakeH && this.engineRunning && !this.hydrolocked) {
         this.hydrolocked = true; this.engineRunning = false;
         this._wearPart("headGasket", 20);

@@ -1781,8 +1781,9 @@ Object.assign(KK.Game.prototype, {
         this.turretSlewErrorDeg = Math.abs(dy * 180 / Math.PI);
 
         const vCapsLoop = KK.getVehicleCaps ? KK.getVehicleCaps(this.vehicle.spec || curVid) : null;
+        const upgModsLoop = KK.UpgradeRegistry ? KK.UpgradeRegistry.computeModifiers(this.vehicle.vState, this.vehicle.spec) : null;
         // 100% Consistent Mechanical Turret Traverse Speed (never snaps or jumps speeds!)
-        const fcsMult = (curVid === "t72" && this.vehicle.vState.upgrades.t72SeismicFcs) ? 1.42 : 1.0;
+        const fcsMult = ((curVid === "t72" && this.vehicle.vState.upgrades.t72SeismicFcs) ? 1.42 : 1.0) * (upgModsLoop ? upgModsLoop.turretSlewMult : 1.0);
         const ringHp = (this.tankModules && this.tankModules.turretRing !== undefined) ? this.tankModules.turretRing : 100;
         const ringMult = ringHp <= 5 ? 0.14 : (0.28 + 0.72 * (ringHp / 100));
         const baseYawRate = vCapsLoop ? vCapsLoop.turretYawRate : (is140T ? 0.70 : (curVid === "t72" ? 0.42 : (isShilka ? 1.68 : (isBm21 ? 0.36 : 0.88))));

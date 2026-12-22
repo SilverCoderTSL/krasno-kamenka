@@ -63,6 +63,9 @@ KK.GarageBlueprint = {
   },
 
   _getAddonIds(vehicleId, modId) {
+    if (KK.UpgradeRegistry && KK.UpgradeRegistry.listIdsForSlot) {
+      return KK.UpgradeRegistry.listIdsForSlot(vehicleId, modId);
+    }
     if (vehicleId === "pzkpfw_140a4") {
       return modId === "addon_front" ? ["sturmKit", "hdWinch"] : ["ledLightbar"];
     }

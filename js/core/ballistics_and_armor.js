@@ -1722,7 +1722,8 @@ Object.assign(KK.Game.prototype, {
     const fullSlopeFactor = 1.0 / Math.max(0.32, effCosTheta);
     // HESH plastic explosive squashes onto angled steel — ignores HALF of the slope angling bonus!
     const effSlopeFactor = isHesh ? (1.0 + (fullSlopeFactor - 1.0) * 0.5) : fullSlopeFactor;
-    const effArmorMm = zoneRha * effSlopeFactor;
+    const upgModsArm = KK.UpgradeRegistry ? KK.UpgradeRegistry.computeModifiers(vs, spec) : null;
+    const effArmorMm = (zoneRha + (upgModsArm ? upgModsArm.armorBonusMm : 0)) * effSlopeFactor;
 
     const shotRangeM = Math.hypot(hx - origX, hy - origY, hz - origZ);
     const keFalloff = isAp ? Math.max(0.45, 1.0 - 0.11 * (shotRangeM / 1000)) : 1.0;
