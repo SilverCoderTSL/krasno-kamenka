@@ -1342,37 +1342,67 @@ KK.BoatManager = class BoatManager {
         grp.add(bg);
       };
 
-      // Helper: Detailed Quad 37mm 46-K / 70-K Flak AA Gun Tub
+      // Helper: Museum-Grade Quad 37mm 46-K / Twin 37mm 70-K Flak AA Gun Tub (Armored Parapet, Ready-Ammo Lockers, Gun Shield, Hoppers & Conical Flash Hiders — ZERO toothpicks!)
       const addAaGunTub = (ax, ay, az, isQuad = true) => {
-        const tub = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.2, 1.25, 12, 1, true), matSuperGrey);
-        tub.position.set(ax, ay + 0.62, az); grp.add(tub);
-        const base = new THREE.Mesh(new THREE.CylinderGeometry(0.95, 1.1, 0.9, 8), matBeltSteel);
-        base.position.set(ax, ay + 0.45, az); grp.add(base);
+        const tubG = new THREE.Group();
+        tubG.position.set(ax, ay, az);
+        // Thick armored splinter-shield parapet wall + deck floor
+        const tubWall = new THREE.Mesh(new THREE.CylinderGeometry(2.35, 2.45, 1.35, 16, 1, true), matSuperGrey);
+        tubWall.position.y = 0.68; tubG.add(tubWall);
+        const tubRim = new THREE.Mesh(new THREE.TorusGeometry(2.35, 0.12, 6, 16), matBeltSteel);
+        tubRim.rotation.x = Math.PI * 0.5; tubRim.position.y = 1.35; tubG.add(tubRim);
+        const tubFloor = new THREE.Mesh(new THREE.CylinderGeometry(2.32, 2.32, 0.16, 14), matBeltSteel);
+        tubFloor.position.y = 0.08; tubG.add(tubFloor);
+        // Ready-use ammunition lockers around inner parapet
+        for (const lx of [-1.45, 1.45]) {
+          const lkr = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.72, 1.15), matBeltSteel);
+          lkr.position.set(lx, 0.45, -0.8); tubG.add(lkr);
+        }
+        // Rotating heavy pedestal, trunnion cradle & sloped armored gun shield
+        const ped = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.95, 1.15, 10), matBeltSteel);
+        ped.position.y = 0.62; tubG.add(ped);
+        const shield = new THREE.Mesh(new THREE.BoxGeometry(isQuad ? 2.15 : 1.55, 1.35, 0.24), matHullGrey);
+        shield.position.set(0, 1.45, 0.42); shield.rotation.x = -0.22; tubG.add(shield);
+        const breechBox = new THREE.Mesh(new THREE.BoxGeometry(isQuad ? 1.85 : 1.15, 0.68, 1.25), matGunSteel);
+        breechBox.position.set(0, 1.42, -0.15); tubG.add(breechBox);
+        // Chunky water-cooled/jacketed 37mm barrels with ammo feed hoppers & conical flash hiders!
         const bCnt = isQuad ? 4 : 2;
         for (let bi = 0; bi < bCnt; bi++) {
-          const off = (bi - (bCnt - 1) * 0.5) * 0.26;
-          const gb = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.09, 3.2, 6), matGunSteel);
-          gb.rotation.x = Math.PI * 0.32;
-          gb.position.set(ax + off, ay + 1.55, az + 0.8); grp.add(gb);
+          const off = (bi - (bCnt - 1) * 0.5) * 0.42;
+          const bGrp = new THREE.Group();
+          bGrp.position.set(off, 1.55, 0.25);
+          bGrp.rotation.x = -0.58; // Elevated ready for air attack!
+          const jacket = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.17, 1.35, 8), matGunSteel);
+          jacket.rotation.x = Math.PI * 0.5; jacket.position.z = 0.65; bGrp.add(jacket);
+          const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.095, 0.125, 1.75, 8), matGunSteel);
+          tube.rotation.x = Math.PI * 0.5; tube.position.z = 2.05; bGrp.add(tube);
+          const flash = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.09, 0.36, 8), matBrass);
+          flash.rotation.x = Math.PI * 0.5; flash.position.z = 3.02; bGrp.add(flash);
+          const hopper = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.55, 0.32), matBrass);
+          hopper.position.set(0, 0.35, 0.15); bGrp.add(hopper);
+          tubG.add(bGrp);
         }
+        grp.add(tubG);
       };
 
-      // Helper: Articulated Museum-Grade Triple-Barrel Battleship Main Turret (305mm or 406mm!)
+      // Helper: Museum-Grade Sculpted Polygonal Triple-Barrel Battleship Main Turret (305mm or 406mm!)
       const bbDeckGuns = [];
       const addTripleTurret = (zPos, yBase, defaultYaw, calMm, barbetteH = 2.4, hasTopAa = false) => {
         const is406 = calMm >= 380;
-        const barbR = is406 ? 6.8 : 4.9;
-        const tW = is406 ? 12.8 : 9.4;
-        const tH = is406 ? 4.6 : 3.5;
-        const tL = is406 ? 16.4 : 11.8;
-        const bLen = is406 ? 22.0 : 16.5;
-        const bRad = is406 ? 0.48 : 0.35;
-        const bSpread = is406 ? 3.25 : 2.38;
+        const barbR = is406 ? 7.0 : 5.0;
+        const tW = is406 ? 13.4 : 9.6;
+        const tH = is406 ? 4.8 : 3.6;
+        const tL = is406 ? 17.6 : 12.4;
+        const bLen = is406 ? 22.8 : 16.8;
+        const bRad = is406 ? 0.54 : 0.38;
+        const bSpread = is406 ? 3.35 : 2.42;
 
-        // Cylindrical Armored Barbette + Painted Deck Turret Hazard Ring
-        const barb = new THREE.Mesh(new THREE.CylinderGeometry(barbR, barbR * 1.05, barbetteH, 18), matBeltSteel);
+        // Heavy Riveted Cylindrical Armored Barbette + Stepped Glacis Collar + Turret Ring
+        const barb = new THREE.Mesh(new THREE.CylinderGeometry(barbR, barbR * 1.07, barbetteH, 20), matBeltSteel);
         barb.position.set(0, yBase + barbetteH * 0.5, zPos); grp.add(barb);
-        const barbRing = new THREE.Mesh(new THREE.TorusGeometry(barbR * 1.04, 0.26, 6, 18), matGunSteel);
+        const barbCollar = new THREE.Mesh(new THREE.CylinderGeometry(barbR * 1.04, barbR * 1.10, 0.65, 20), matHullGrey);
+        barbCollar.position.set(0, yBase + 0.32, zPos); grp.add(barbCollar);
+        const barbRing = new THREE.Mesh(new THREE.TorusGeometry(barbR * 1.03, 0.30, 6, 20), matGunSteel);
         barbRing.rotation.x = Math.PI * 0.5;
         barbRing.position.set(0, yBase + barbetteH - 0.15, zPos); grp.add(barbRing);
 
@@ -1380,62 +1410,89 @@ KK.BoatManager = class BoatManager {
         yawPiv.position.set(0, yBase + barbetteH, zPos);
         yawPiv.rotation.y = defaultYaw;
 
-        // Sloped Armored Turret Gunhouse + Chamfered Cheeks + Rear Counterweight Bustle
-        const house = new THREE.Mesh(new THREE.BoxGeometry(tW, tH, tL * 0.72), matSuperGrey);
-        house.position.set(0, tH * 0.5, -tL * 0.08); yawPiv.add(house);
-        const rearBustle = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.86, tH * 0.84, tL * 0.24), matBeltSteel);
-        rearBustle.position.set(0, tH * 0.52, -tL * 0.46); yawPiv.add(rearBustle);
-        const face = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.94, tH * 0.88, tL * 0.30), matHullGrey);
-        face.position.set(0, tH * 0.46, tL * 0.36);
-        face.rotation.x = 0.26; yawPiv.add(face);
-        const roof = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.90, 0.48, tL * 0.70), matBeltSteel);
-        roof.position.set(0, tH + 0.18, -tL * 0.08); yawPiv.add(roof);
-        // Painted White Air-Recognition Roof Band + Dual Armored Periscope Sight Hoods
-        const airBand = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.82, 0.08, 1.4), matWhiteTrim);
-        airBand.position.set(0, tH + 0.44, -tL * 0.18); yawPiv.add(airBand);
-        for (const px of [-tW * 0.26, tW * 0.26]) {
-          const hood = new THREE.Mesh(new THREE.BoxGeometry(1.1, 0.85, 1.4), matGunSteel);
-          hood.position.set(px, tH + 0.65, tL * 0.12); yawPiv.add(hood);
-        }
+        // Sculpted Polygonal Stalin-Era Armored Turret House (chamfered front cheeks + tapered rear counterweight!)
+        const tShape = new THREE.Shape();
+        tShape.moveTo(-tW * 0.38, -tL * 0.46);
+        tShape.lineTo( tW * 0.38, -tL * 0.46);
+        tShape.lineTo( tW * 0.50, -tL * 0.22);
+        tShape.lineTo( tW * 0.50,  tL * 0.24);
+        tShape.lineTo( tW * 0.40,  tL * 0.52);
+        tShape.lineTo(-tW * 0.40,  tL * 0.52);
+        tShape.lineTo(-tW * 0.50,  tL * 0.24);
+        tShape.lineTo(-tW * 0.50, -tL * 0.22);
+        tShape.closePath();
+        const tGeo = new THREE.ExtrudeGeometry(tShape, { depth: tH, bevelEnabled: true, bevelThickness: 0.38, bevelSize: 0.35, bevelSegments: 2 });
+        tGeo.rotateX(-Math.PI * 0.5);
+        const house = new THREE.Mesh(tGeo, matSuperGrey);
+        house.position.y = 0.1; yawPiv.add(house);
 
-        // Armored Side Optical Rangefinder Ears + Dark Glass Lenses
-        const rfBar = new THREE.Mesh(new THREE.CylinderGeometry(0.48, 0.48, tW + 4.4, 10), matBeltSteel);
+        // Heavily Sloped 495mm Armored Front Glacis Faceplate + Recessed Gun-Port Hoods
+        const face = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.80, tH * 0.90, tL * 0.22), matHullGrey);
+        face.position.set(0, tH * 0.48, tL * 0.40);
+        face.rotation.x = 0.32; yawPiv.add(face);
+        // Armored Roof Plate + Ventilation Grilles + White Air-Recognition Band + Twin Periscope Sight Hoods
+        const roof = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.82, 0.46, tL * 0.68), matBeltSteel);
+        roof.position.set(0, tH + 0.32, -tL * 0.04); yawPiv.add(roof);
+        const airBand = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.78, 0.10, 1.55), matWhiteTrim);
+        airBand.position.set(0, tH + 0.58, -tL * 0.18); yawPiv.add(airBand);
+        for (const px of [-tW * 0.27, 0, tW * 0.27]) {
+          const hood = new THREE.Mesh(new THREE.BoxGeometry(1.25, 0.95, 1.65), matGunSteel);
+          hood.position.set(px, tH + 0.85, tL * 0.16); yawPiv.add(hood);
+        }
+        // Rear Bustle Ventilation Louvers & Armored Access Hatch
+        const vent = new THREE.Mesh(new THREE.BoxGeometry(tW * 0.52, tH * 0.42, 0.55), matBootBlk);
+        vent.position.set(0, tH * 0.55, -tL * 0.54); yawPiv.add(vent);
+
+        // Armored Side Optical Rangefinder Sponsons + Optical Glass Lenses
+        const rfBar = new THREE.Mesh(new THREE.CylinderGeometry(0.55, 0.55, tW + 5.2, 12), matBeltSteel);
         rfBar.rotation.z = Math.PI * 0.5;
-        rfBar.position.set(0, tH * 0.78, -tL * 0.22); yawPiv.add(rfBar);
+        rfBar.position.set(0, tH * 0.80, -tL * 0.24); yawPiv.add(rfBar);
         for (const sx of [-1, 1]) {
-          const lens = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.72, 0.72), matGlass);
-          lens.position.set(sx * (tW * 0.5 + 2.1), tH * 0.78, -tL * 0.22); yawPiv.add(lens);
+          const rfCap = new THREE.Mesh(new THREE.BoxGeometry(1.15, 1.15, 1.35), matHullGrey);
+          rfCap.position.set(sx * (tW * 0.5 + 2.3), tH * 0.80, -tL * 0.24); yawPiv.add(rfCap);
+          const lens = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.75, 0.85), matGlass);
+          lens.position.set(sx * (tW * 0.5 + 2.65), tH * 0.80, -tL * 0.24); yawPiv.add(lens);
         }
 
         if (hasTopAa) {
-          const topTub = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 1.9, 0.9, 10, 1, true), matSuperGrey);
-          topTub.position.set(0, tH + 0.85, -tL * 0.25); yawPiv.add(topTub);
-          for (const abx of [-0.35, 0.35]) {
-            const ab = new THREE.Mesh(new THREE.CylinderGeometry(0.07, 0.09, 2.8, 6), matGunSteel);
+          const topTub = new THREE.Mesh(new THREE.CylinderGeometry(2.1, 2.1, 1.0, 12, 1, true), matSuperGrey);
+          topTub.position.set(0, tH + 1.0, -tL * 0.26); yawPiv.add(topTub);
+          const tSh = new THREE.Mesh(new THREE.BoxGeometry(1.6, 0.9, 0.2), matHullGrey);
+          tSh.position.set(0, tH + 1.35, -tL * 0.26 + 0.4); yawPiv.add(tSh);
+          for (const abx of [-0.42, 0, 0.42]) {
+            const ab = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 3.2, 8), matGunSteel);
             ab.rotation.x = Math.PI * 0.34;
-            ab.position.set(abx, tH + 1.45, -tL * 0.25 + 0.8); yawPiv.add(ab);
+            ab.position.set(abx, tH + 1.65, -tL * 0.26 + 0.9); yawPiv.add(ab);
           }
         }
 
-        // Pitch Pivot + Recoiling 3-Barrel Assembly with Stepped Jackets, Blast Bags & Muzzle Rings!
+        // Pitch Pivot + Recoiling 3-Barrel Assembly: Blast Bags, Recoil Cradles, 4-Stage Tapered Rifles & Hollow Bore Muzzles!
         const pitchPiv = new THREE.Group();
-        pitchPiv.position.set(0, tH * 0.54, tL * 0.42);
+        pitchPiv.position.set(0, tH * 0.56, tL * 0.44);
         const barrelGrp = new THREE.Group();
         for (const bx of [-bSpread, 0, bSpread]) {
-          const bag = new THREE.Mesh(new THREE.SphereGeometry(bRad * 2.15, 8, 6), matBlastBag);
-          bag.scale.set(1.0, 0.85, 1.5);
-          bag.position.set(bx, 0, 0.65); barrelGrp.add(bag);
-          const jacket = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 1.32, bRad * 1.54, bLen * 0.34, 12), matGunSteel);
-          jacket.rotation.x = Math.PI * 0.5;
-          jacket.position.set(bx, 0, bLen * 0.18); barrelGrp.add(jacket);
-          const midTube = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 1.05, bRad * 1.24, bLen * 0.34, 12), matGunSteel);
-          midTube.rotation.x = Math.PI * 0.5;
-          midTube.position.set(bx, 0, bLen * 0.50); barrelGrp.add(midTube);
-          const tipTube = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 0.78, bRad * 1.02, bLen * 0.36, 12), matGunSteel);
-          tipTube.rotation.x = Math.PI * 0.5;
-          tipTube.position.set(bx, 0, bLen * 0.82); barrelGrp.add(tipTube);
-          const mRing = new THREE.Mesh(new THREE.TorusGeometry(bRad * 0.82, bRad * 0.18, 6, 12), matBrass);
-          mRing.position.set(bx, 0, bLen * 0.99); barrelGrp.add(mRing);
+          // Pleated Armored Blast-Bag Mantlet
+          const bag = new THREE.Mesh(new THREE.SphereGeometry(bRad * 2.25, 10, 8), matBlastBag);
+          bag.scale.set(1.05, 0.88, 1.65);
+          bag.position.set(bx, 0, 0.85); barrelGrp.add(bag);
+          // Hydraulic Recoil-Cylinder Cradle beneath breech
+          const recCyl = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 0.45, bRad * 0.45, bLen * 0.28, 8), matBeltSteel);
+          recCyl.rotation.x = Math.PI * 0.5;
+          recCyl.position.set(bx, -bRad * 1.15, bLen * 0.16); barrelGrp.add(recCyl);
+          // 4-Stage Stepped Naval Rifle Barrel
+          const s1 = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 1.38, bRad * 1.62, bLen * 0.28, 14), matGunSteel);
+          s1.rotation.x = Math.PI * 0.5; s1.position.set(bx, 0, bLen * 0.15); barrelGrp.add(s1);
+          const s2 = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 1.15, bRad * 1.34, bLen * 0.26, 14), matGunSteel);
+          s2.rotation.x = Math.PI * 0.5; s2.position.set(bx, 0, bLen * 0.41); barrelGrp.add(s2);
+          const s3 = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 0.94, bRad * 1.12, bLen * 0.26, 14), matGunSteel);
+          s3.rotation.x = Math.PI * 0.5; s3.position.set(bx, 0, bLen * 0.66); barrelGrp.add(s3);
+          const s4 = new THREE.Mesh(new THREE.CylinderGeometry(bRad * 0.78, bRad * 0.92, bLen * 0.22, 14), matGunSteel);
+          s4.rotation.x = Math.PI * 0.5; s4.position.set(bx, 0, bLen * 0.89); barrelGrp.add(s4);
+          // Machined Brass Muzzle Ring & Dark Hollow Bore Cavity
+          const mRing = new THREE.Mesh(new THREE.TorusGeometry(bRad * 0.80, bRad * 0.20, 6, 14), matBrass);
+          mRing.position.set(bx, 0, bLen * 0.995); barrelGrp.add(mRing);
+          const bore = new THREE.Mesh(new THREE.CircleGeometry(bRad * 0.62, 10), matBootBlk);
+          bore.position.set(bx, 0, bLen * 1.005); barrelGrp.add(bore);
         }
         pitchPiv.add(barrelGrp);
         yawPiv.add(pitchPiv);
@@ -1610,134 +1667,191 @@ KK.BoatManager = class BoatManager {
           });
         }
       } else {
-        // === PROJECT 23 "SOVETSKY SOYUZ" (SCRAPPED 1938 SOVIET SUPER-BATTLESHIP) ===
-        // 3× Triple 406mm B-37 Superfiring Main Turrets (9× 406mm 16-inch guns!)
+        // === PROJECT 23 "SOVETSKY SOYUZ" (SCRAPPED 1938 SOVIET SUPER-BATTLESHIP — MUSEUM MASTERWORK) ===
+        // 3× Sculpted Polygonal Triple 406mm B-37 Superfiring Main Turrets (9× 406mm 16-inch guns!)
         addTripleTurret( 80.0, deckY + focsleH, 0,       406, 2.6, false); // Turret A (Bow)
-        addTripleTurret( 55.0, deckY + focsleH, 0,       406, 6.4, true);  // Turret B (Superfiring!)
-        addTripleTurret(-74.0, deckY,           Math.PI, 406, 3.2, true);  // Turret X (Aft)
+        addTripleTurret( 55.0, deckY + focsleH, 0,       406, 6.6, true);  // Turret B (Superfiring!)
+        addTripleTurret(-74.0, deckY,           Math.PI, 406, 3.4, true);  // Turret X (Aft)
 
-        // Towering Stalin-Era Armored Citadel & Multi-Deck Pagoda Bridge Tower (z = +26)
-        const citBase = new THREE.Mesh(new THREE.BoxGeometry(21.5, 9.6, 70.0), matSuperGrey);
+        // Towering Stalin-Era Stepped Armored Citadel + Wrap-Around Catwalk Galleries + Armored Deck Hatches
+        const citBase = new THREE.Mesh(new THREE.BoxGeometry(22.0, 9.6, 72.0), matSuperGrey);
         citBase.position.set(0, deckY + 4.8, -2.0); grp.add(citBase);
-        const citTrim = new THREE.Mesh(new THREE.BoxGeometry(22.0, 0.6, 70.4), matBeltSteel);
+        const citTrim = new THREE.Mesh(new THREE.BoxGeometry(22.8, 0.65, 72.8), matBeltSteel);
         citTrim.position.set(0, deckY + 9.6, -2.0); grp.add(citTrim);
-
-        const fwdTower1 = new THREE.Mesh(new THREE.BoxGeometry(16.6, 10.6, 19.6), matSuperGrey);
-        fwdTower1.position.set(0, deckY + 13.6, 25.0); grp.add(fwdTower1);
-        const conCyl = new THREE.Mesh(new THREE.CylinderGeometry(5.4, 6.0, 14.5, 16), matBeltSteel);
-        conCyl.position.set(0, deckY + 16.2, 30.2); grp.add(conCyl);
-        const conSlit = new THREE.Mesh(new THREE.CylinderGeometry(5.48, 5.48, 0.65, 16), matBootBlk);
-        conSlit.position.set(0, deckY + 21.0, 30.2); grp.add(conSlit);
-        const bridgeWings = new THREE.Mesh(new THREE.BoxGeometry(27.5, 3.2, 8.0), matSuperGrey);
-        bridgeWings.position.set(0, deckY + 19.6, 28.5); grp.add(bridgeWings);
-        const fwdTower2 = new THREE.Mesh(new THREE.BoxGeometry(12.6, 7.6, 13.0), matSuperGrey);
-        fwdTower2.position.set(0, deckY + 23.2, 25.5); grp.add(fwdTower2);
-        const brGlass = new THREE.Mesh(new THREE.BoxGeometry(11.8, 1.45, 0.45), matGlass);
-        brGlass.position.set(0, deckY + 22.0, 32.0); grp.add(brGlass);
-        // Working First-Person Bridge Helm Platform right at eye position (y=29.8, z=33.4)!
-        addBridgeHelmConsole(0, 29.8, 33.4);
+        // Illuminated Citadel Side Portholes & Armored Blast Doors
         for (const sx of [-1, 1]) {
-          const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.75, 0.75, 1.15, 10), matBrass);
-          sl.rotation.x = Math.PI * 0.5;
-          sl.position.set(sx * 12.6, deckY + 21.8, 30.8); grp.add(sl);
-          const slLens = new THREE.Mesh(new THREE.CircleGeometry(0.68, 10), matPorthole);
-          slLens.position.set(sx * 12.6, deckY + 21.8, 31.4); grp.add(slLens);
+          for (let cz = -32; cz <= 28; cz += 10) {
+            const cph = new THREE.Mesh(new THREE.CylinderGeometry(0.32, 0.32, 0.22, 8), matPorthole);
+            cph.rotation.z = Math.PI * 0.5;
+            cph.position.set(sx * 11.05, deckY + 7.2, cz); grp.add(cph);
+          }
+          // Upper citadel deck catwalk stanchion rail
+          const cRail = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.14, 72.0), matRailDark);
+          cRail.position.set(sx * 11.2, deckY + 10.7, -2.0); grp.add(cRail);
         }
 
-        // Top Armored Fire-Control Mast + Dual Rotating KDP-8 Directors + Redut-K Radar + Yardarms
-        const topMast = new THREE.Mesh(new THREE.CylinderGeometry(1.15, 2.35, 17.0, 12), matBeltSteel);
-        topMast.position.set(0, deckY + 32.8, 25.0); grp.add(topMast);
-        const kdpFwd = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.8, 2.4), matGunSteel);
-        kdpFwd.position.set(0, deckY + 38.0, 25.0); grp.add(kdpFwd);
+        // Iconic Conical-Tiered Armored Command Tower (425mm Conning Tower + Mushroom Roof Cap + Bridge Wings!)
+        const fwdTower1 = new THREE.Mesh(new THREE.BoxGeometry(17.2, 10.6, 20.5), matSuperGrey);
+        fwdTower1.position.set(0, deckY + 13.6, 25.0); grp.add(fwdTower1);
+        const conCyl = new THREE.Mesh(new THREE.CylinderGeometry(5.5, 6.2, 14.8, 18), matBeltSteel);
+        conCyl.position.set(0, deckY + 16.2, 30.2); grp.add(conCyl);
+        const conCap = new THREE.Mesh(new THREE.CylinderGeometry(3.8, 5.7, 1.8, 18), matBeltSteel);
+        conCap.position.set(0, deckY + 24.4, 30.2); grp.add(conCap);
+        const conSlit = new THREE.Mesh(new THREE.CylinderGeometry(5.62, 5.62, 0.72, 18), matBootBlk);
+        conSlit.position.set(0, deckY + 21.0, 30.2); grp.add(conSlit);
+        const bridgeWings = new THREE.Mesh(new THREE.BoxGeometry(29.0, 3.2, 8.6), matSuperGrey);
+        bridgeWings.position.set(0, deckY + 19.6, 28.5); grp.add(bridgeWings);
+        const brWingTrim = new THREE.Mesh(new THREE.BoxGeometry(29.6, 0.45, 9.2), matBeltSteel);
+        brWingTrim.position.set(0, deckY + 21.3, 28.5); grp.add(brWingTrim);
+        const fwdTower2 = new THREE.Mesh(new THREE.BoxGeometry(13.2, 7.8, 13.6), matSuperGrey);
+        fwdTower2.position.set(0, deckY + 23.4, 25.5); grp.add(fwdTower2);
+        const brGlass = new THREE.Mesh(new THREE.BoxGeometry(12.2, 1.55, 0.45), matGlass);
+        brGlass.position.set(0, deckY + 22.0, 32.3); grp.add(brGlass);
+        // Working First-Person Bridge Helm Platform right at eye position (y=29.8, z=33.4)!
+        addBridgeHelmConsole(0, 29.8, 33.4);
+        // Twin Glowing 1.5m Bridge Searchlights + Rangefinder Pelorus Sponsons
+        for (const sx of [-1, 1]) {
+          const sl = new THREE.Mesh(new THREE.CylinderGeometry(0.82, 0.82, 1.3, 12), matBrass);
+          sl.rotation.x = Math.PI * 0.5;
+          sl.position.set(sx * 13.2, deckY + 22.1, 31.0); grp.add(sl);
+          const slLens = new THREE.Mesh(new THREE.CircleGeometry(0.74, 12), matPorthole);
+          slLens.position.set(sx * 13.2, deckY + 22.1, 31.7); grp.add(slLens);
+        }
+
+        // Armored Fire-Control Mast + Rotating KDP-8 Optical Director + Redut-K Lattice Mattress Radar Array!
+        const topMast = new THREE.Mesh(new THREE.CylinderGeometry(1.25, 2.55, 17.5, 14), matBeltSteel);
+        topMast.position.set(0, deckY + 33.0, 25.0); grp.add(topMast);
+        const kdpDome = new THREE.Mesh(new THREE.CylinderGeometry(2.8, 3.2, 3.0, 14), matSuperGrey);
+        kdpDome.position.set(0, deckY + 37.5, 25.0); grp.add(kdpDome);
+        // Rotating KDP-8 Director + Redut-K Mattress Radar Lattice Frame
+        const kdpFwd = new THREE.Group();
+        kdpFwd.position.set(0, deckY + 39.2, 25.0);
+        const kdpArms = new THREE.Mesh(new THREE.BoxGeometry(13.0, 1.6, 2.2), matGunSteel);
+        kdpFwd.add(kdpArms);
+        const radFrame = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.6, 0.35), matBeltSteel);
+        radFrame.position.set(0, 3.2, 0); kdpFwd.add(radFrame);
+        for (let rx = -2.8; rx <= 2.8; rx += 0.95) {
+          const rBar = new THREE.Mesh(new THREE.BoxGeometry(0.12, 3.4, 0.45), matBrass);
+          rBar.position.set(rx, 3.2, 0); kdpFwd.add(rBar);
+        }
+        grp.add(kdpFwd);
         radars.push(kdpFwd);
-        const yardArm1 = new THREE.Mesh(new THREE.BoxGeometry(20.0, 0.48, 0.48), matSuperGrey);
+        const yardArm1 = new THREE.Mesh(new THREE.BoxGeometry(22.0, 0.48, 0.48), matSuperGrey);
         yardArm1.position.set(0, deckY + 34.5, 25.0); grp.add(yardArm1);
-        const yardArm2 = new THREE.Mesh(new THREE.BoxGeometry(14.0, 0.36, 0.36), matSuperGrey);
+        const yardArm2 = new THREE.Mesh(new THREE.BoxGeometry(15.5, 0.36, 0.36), matSuperGrey);
         yardArm2.position.set(0, deckY + 31.0, 25.0); grp.add(yardArm2);
 
-        // Twin Massive Raked Armored Funnels with Riveted Bands, Steam Pipes & Louver Tops (z = +8 and z = -22)
+        // Twin Massive Raked Armored Funnels + Black Hollow Flue Tops + Searchlight Galleries + Brass Steam Pipes
         for (const fz of [8.0, -22.0]) {
-          const fun = new THREE.Mesh(new THREE.CylinderGeometry(4.2, 5.1, 18.8, 16), matHullGrey);
-          fun.scale.set(0.78, 1.0, 1.40);
-          fun.position.set(0, deckY + 15.6, fz);
+          const fun = new THREE.Mesh(new THREE.CylinderGeometry(4.3, 5.2, 19.2, 18), matHullGrey);
+          fun.scale.set(0.78, 1.0, 1.42);
+          fun.position.set(0, deckY + 15.8, fz);
           fun.rotation.x = -0.14; grp.add(fun);
-          const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.38, 4.38, 2.6, 16), matFunnelCap);
-          cap.scale.set(0.78, 1.0, 1.40);
-          cap.position.set(0, deckY + 24.6, fz - 1.28);
+          const cap = new THREE.Mesh(new THREE.CylinderGeometry(4.48, 4.48, 2.7, 18), matFunnelCap);
+          cap.scale.set(0.78, 1.0, 1.42);
+          cap.position.set(0, deckY + 24.8, fz - 1.28);
           cap.rotation.x = -0.14; grp.add(cap);
-          const fBand = new THREE.Mesh(new THREE.CylinderGeometry(4.65, 4.65, 0.75, 16), matBeltSteel);
-          fBand.scale.set(0.78, 1.0, 1.40);
+          const flue = new THREE.Mesh(new THREE.CylinderGeometry(3.5, 3.5, 0.3, 14), matBootBlk);
+          flue.scale.set(0.78, 1.0, 1.42);
+          flue.position.set(0, deckY + 26.2, fz - 1.45);
+          flue.rotation.x = -0.14; grp.add(flue);
+          const fBand = new THREE.Mesh(new THREE.CylinderGeometry(4.78, 4.78, 0.80, 18), matBeltSteel);
+          fBand.scale.set(0.78, 1.0, 1.42);
           fBand.position.set(0, deckY + 19.2, fz - 0.5);
           fBand.rotation.x = -0.14; grp.add(fBand);
-          const sPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 16.0, 6), matBrass);
-          sPipe.position.set(0, deckY + 16.0, fz + 5.8);
+          // Wrap-around Searchlight Sponson Gallery on each funnel
+          const fGal = new THREE.Mesh(new THREE.CylinderGeometry(5.8, 5.8, 0.65, 16), matBeltSteel);
+          fGal.scale.set(0.84, 1.0, 1.32);
+          fGal.position.set(0, deckY + 13.8, fz + 0.2); grp.add(fGal);
+          const sPipe = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 16.5, 8), matBrass);
+          sPipe.position.set(0, deckY + 16.0, fz + 6.0);
           sPipe.rotation.x = -0.14; grp.add(sPipe);
         }
 
-        // Aft Command Superstructure + Aft KDP-8 Director, Mainmast, Lattice Cranes & Rigging
-        const aftTower = new THREE.Mesh(new THREE.BoxGeometry(13.6, 8.8, 16.6), matSuperGrey);
+        // Aft Armored Command Superstructure + Aft KDP-8 Director, Mainmast, Lattice Cranes & Rigging
+        const aftTower = new THREE.Mesh(new THREE.BoxGeometry(14.2, 9.0, 17.5), matSuperGrey);
         aftTower.position.set(0, deckY + 13.2, -42.0); grp.add(aftTower);
-        const aftMast = new THREE.Mesh(new THREE.CylinderGeometry(0.68, 1.25, 23.5, 10), matSuperGrey);
-        aftMast.position.set(0, deckY + 24.5, -45.0); grp.add(aftMast);
-        const aftYard = new THREE.Mesh(new THREE.BoxGeometry(16.0, 0.42, 0.42), matSuperGrey);
-        aftYard.position.set(0, deckY + 30.0, -45.0); grp.add(aftYard);
-        const kdpAft = new THREE.Mesh(new THREE.BoxGeometry(9.0, 1.4, 2.0), matGunSteel);
-        kdpAft.position.set(0, deckY + 19.0, -42.0); grp.add(kdpAft);
+        const aftMast = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 1.32, 24.5, 10), matSuperGrey);
+        aftMast.position.set(0, deckY + 24.8, -45.0); grp.add(aftMast);
+        const aftYard = new THREE.Mesh(new THREE.BoxGeometry(17.5, 0.42, 0.42), matSuperGrey);
+        aftYard.position.set(0, deckY + 30.5, -45.0); grp.add(aftYard);
+        const kdpAft = new THREE.Mesh(new THREE.BoxGeometry(9.6, 1.5, 2.2), matGunSteel);
+        kdpAft.position.set(0, deckY + 19.2, -42.0); grp.add(kdpAft);
         radars.push(kdpAft);
         addRigCable(0, deckY + 37.5, 25.0, 0, deckY + 34.5, -45.0);
         addRigCable(-9.5, deckY + 34.5, 25.0, -halfB * 0.90, deckY + 1.5, 25.0);
         addRigCable( 9.5, deckY + 34.5, 25.0,  halfB * 0.90, deckY + 1.5, 25.0);
 
-        // 6× Articulated Twin 152mm B-38 Secondary Turrets + 6× Articulated Twin 100mm B-54 AA Turrets + 8× Quad 37mm Tubs!
+        // 6× Sculpted Armored Twin 152mm B-38 Secondary Turrets + 6× Sculpted Enclosed Twin 100mm B-54 Heavy AA Turrets!
         for (const sx of [-1, 1]) {
           for (const sz of [22.0, -4.0, -34.0]) {
-            const sBarb = new THREE.Mesh(new THREE.CylinderGeometry(2.4, 2.6, 2.0, 12), matBeltSteel);
-            sBarb.position.set(sx * 14.8, deckY + 4.2, sz); grp.add(sBarb);
+            const sBarb = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 2.8, 2.2, 14), matBeltSteel);
+            sBarb.position.set(sx * 14.8, deckY + 4.1, sz); grp.add(sBarb);
             const st = new THREE.Group();
             st.position.set(sx * 14.8, deckY + 4.8, sz);
             st.rotation.y = sx * Math.PI * 0.5;
-            const sh = new THREE.Mesh(new THREE.BoxGeometry(4.4, 2.5, 5.6), matSuperGrey);
-            sh.position.y = 1.25; st.add(sh);
-            const sRoof = new THREE.Mesh(new THREE.BoxGeometry(4.0, 0.35, 5.0), matBeltSteel);
-            sRoof.position.y = 2.6; st.add(sRoof);
+            const sh = new THREE.Mesh(new THREE.BoxGeometry(4.8, 2.7, 6.2), matSuperGrey);
+            sh.position.y = 1.35; st.add(sh);
+            const sFace = new THREE.Mesh(new THREE.BoxGeometry(4.5, 2.4, 1.4), matHullGrey);
+            sFace.position.set(0, 1.25, 2.9); sFace.rotation.x = 0.25; st.add(sFace);
+            const sRoof = new THREE.Mesh(new THREE.BoxGeometry(4.4, 0.38, 5.6), matBeltSteel);
+            sRoof.position.y = 2.75; st.add(sRoof);
+            const sRf = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.28, 6.2, 8), matBeltSteel);
+            sRf.rotation.z = Math.PI * 0.5; sRf.position.set(0, 2.2, -1.2); st.add(sRf);
             const spPiv = new THREE.Group();
-            spPiv.position.set(0, 1.35, 2.6);
+            spPiv.position.set(0, 1.4, 3.0);
             const sbGrp = new THREE.Group();
-            for (const bx of [-0.78, 0.78]) {
-              const sb = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.26, 9.0, 8), matGunSteel);
-              sb.rotation.x = Math.PI * 0.5;
-              sb.position.set(bx, 0, 3.0); sbGrp.add(sb);
+            for (const bx of [-0.88, 0.88]) {
+              const sBag = new THREE.Mesh(new THREE.SphereGeometry(0.55, 8, 6), matBlastBag);
+              sBag.position.set(bx, 0, 0.2); sbGrp.add(sBag);
+              const sb1 = new THREE.Mesh(new THREE.CylinderGeometry(0.28, 0.34, 3.6, 10), matGunSteel);
+              sb1.rotation.x = Math.PI * 0.5; sb1.position.set(bx, 0, 1.9); sbGrp.add(sb1);
+              const sb2 = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.27, 5.8, 10), matGunSteel);
+              sb2.rotation.x = Math.PI * 0.5; sb2.position.set(bx, 0, 6.4); sbGrp.add(sb2);
+              const sRing = new THREE.Mesh(new THREE.TorusGeometry(0.21, 0.05, 6, 10), matBrass);
+              sRing.position.set(bx, 0, 9.25); sbGrp.add(sRing);
             }
             spPiv.add(sbGrp); st.add(spPiv);
             grp.add(st);
             bbDeckGuns.push({
               yawPiv: st, pitchPiv: spPiv, barrelGrp: sbGrp,
-              localPos: { x: sx * 14.8, y: deckY + 6.2, z: sz },
-              group: "secondary", isMain: false, cal: 152, barrels: 2, barrelSpread: 1.55, barrelLen: 9.0,
+              localPos: { x: sx * 14.8, y: deckY + 6.3, z: sz },
+              group: "secondary", isMain: false, cal: 152, barrels: 2, barrelSpread: 1.76, barrelLen: 9.4,
               traverseRate: 0.24, elevRate: 0.28, rpm: 36, recoil: 0
             });
           }
-          // 100mm B-54 Twin Heavy AA Turrets (switchable via [N]!)
+          // 6× Sculpted Enclosed Twin 100mm B-54 Heavy Dual-Purpose AA Turrets (chunky stepped barrels + recoil sleeves — ZERO toothpicks!)
           for (const az of [11.0, -16.0, -44.0]) {
+            const aaBarb = new THREE.Mesh(new THREE.CylinderGeometry(1.9, 2.0, 1.1, 12), matBeltSteel);
+            aaBarb.position.set(sx * 12.2, deckY + 9.4, az); grp.add(aaBarb);
             const aaT = new THREE.Group();
             aaT.position.set(sx * 12.2, deckY + 9.8, az);
             aaT.rotation.y = sx * Math.PI * 0.5;
-            const ah = new THREE.Mesh(new THREE.BoxGeometry(3.2, 2.0, 3.8), matSuperGrey);
-            ah.position.y = 1.0; aaT.add(ah);
+            const ah = new THREE.Mesh(new THREE.BoxGeometry(3.8, 2.4, 4.6), matSuperGrey);
+            ah.position.y = 1.2; aaT.add(ah);
+            const aFace = new THREE.Mesh(new THREE.BoxGeometry(3.6, 2.2, 1.1), matHullGrey);
+            aFace.position.set(0, 1.15, 2.1); aFace.rotation.x = 0.28; aaT.add(aFace);
+            const aRoof = new THREE.Mesh(new THREE.BoxGeometry(3.5, 0.32, 4.2), matBeltSteel);
+            aRoof.position.y = 2.45; aaT.add(aRoof);
             const apPiv = new THREE.Group();
-            apPiv.position.set(0, 1.5, 1.5);
+            apPiv.position.set(0, 1.5, 2.1);
             const abGrp = new THREE.Group();
-            for (const bx of [-0.48, 0.48]) {
-              const ab = new THREE.Mesh(new THREE.CylinderGeometry(0.12, 0.16, 6.2, 6), matGunSteel);
-              ab.rotation.x = Math.PI * 0.5;
-              ab.position.set(bx, 0, 2.6); abGrp.add(ab);
+            for (const bx of [-0.68, 0.68]) {
+              const aBag = new THREE.Mesh(new THREE.SphereGeometry(0.42, 8, 6), matBlastBag);
+              aBag.position.set(bx, 0, 0.15); abGrp.add(aBag);
+              const ab1 = new THREE.Mesh(new THREE.CylinderGeometry(0.22, 0.28, 2.6, 10), matGunSteel);
+              ab1.rotation.x = Math.PI * 0.5; ab1.position.set(bx, 0, 1.4); abGrp.add(ab1);
+              const ab2 = new THREE.Mesh(new THREE.CylinderGeometry(0.15, 0.21, 4.2, 10), matGunSteel);
+              ab2.rotation.x = Math.PI * 0.5; ab2.position.set(bx, 0, 4.6); abGrp.add(ab2);
+              const aFlash = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.14, 0.42, 8), matBrass);
+              aFlash.rotation.x = Math.PI * 0.5; aFlash.position.set(bx, 0, 6.8); abGrp.add(aFlash);
             }
             apPiv.add(abGrp); aaT.add(apPiv);
             grp.add(aaT);
             bbDeckGuns.push({
               yawPiv: aaT, pitchPiv: apPiv, barrelGrp: abGrp,
               localPos: { x: sx * 12.2, y: deckY + 11.4, z: az },
-              group: "aa", isMain: false, cal: 100, barrels: 2, barrelSpread: 0.96, barrelLen: 6.2,
+              group: "aa", isMain: false, cal: 100, barrels: 2, barrelSpread: 1.36, barrelLen: 6.8,
               traverseRate: 0.78, elevRate: 0.85, rpm: 160, recoil: 0
             });
           }
@@ -1752,11 +1866,15 @@ KK.BoatManager = class BoatManager {
           cr.rotation.x = -0.38; cr.rotation.y = sx * 0.22; grp.add(cr);
         }
 
-        // Quarterdeck Stern Catapult + Hyper-Detailed Kor-2 Soviet Reconnaissance Seaplane!
+        // Quarterdeck Armored Seaplane Hangar Deckhouse + Stern Catapult + Hyper-Detailed Kor-2 Seaplane!
+        const hangarBox = new THREE.Mesh(new THREE.BoxGeometry(10.5, 4.2, 11.0), matSuperGrey);
+        hangarBox.position.set(0, deckY + 2.1, -93.0); grp.add(hangarBox);
+        const hangarDoor = new THREE.Mesh(new THREE.BoxGeometry(6.8, 3.2, 0.35), matBeltSteel);
+        hangarDoor.position.set(0, deckY + 1.8, -98.6); grp.add(hangarDoor);
         const catRail = new THREE.Mesh(new THREE.BoxGeometry(2.6, 1.4, 21.0), matBeltSteel);
-        catRail.position.set(0, deckY + 1.2, -108.0); grp.add(catRail);
+        catRail.position.set(0, deckY + 1.2, -109.5); grp.add(catRail);
         const seaplane = new THREE.Group();
-        seaplane.position.set(0, deckY + 3.6, -108.0);
+        seaplane.position.set(0, deckY + 3.6, -109.5);
         const spFus = new THREE.Mesh(new THREE.CylinderGeometry(0.62, 0.82, 10.2, 10), matSuperGrey);
         spFus.rotation.x = Math.PI * 0.5; seaplane.add(spFus);
         const spCowl = new THREE.Mesh(new THREE.CylinderGeometry(0.74, 0.74, 1.2, 10), matGunSteel);
@@ -2499,6 +2617,130 @@ KK.BoatManager = class BoatManager {
     return true;
   }
 
+  _spawnNavalMuzzleBlast(gx, gy, gz, dx, dy, dz, cal, particles = null) {
+    if (!this._navalMuzzleFlashes) this._navalMuzzleFlashes = [];
+    if (!this._muzzleGeoSphere) {
+      this._muzzleGeoSphere = new THREE.SphereGeometry(1.0, 10, 8);
+      this._muzzleGeoRing   = new THREE.TorusGeometry(1.0, 0.24, 6, 18);
+    }
+    const is406 = cal >= 380;
+    const isBB  = cal >= 200;
+    const baseR = is406 ? 3.8 : (isBB ? 2.8 : (cal >= 100 ? 1.4 : 0.65));
+
+    const coreMat = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.96, depthWrite: false });
+    const core = new THREE.Mesh(this._muzzleGeoSphere, coreMat);
+    core.scale.set(baseR * 1.1, baseR * 1.1, baseR * 2.2);
+    this.world.toLocal(gx + dx * baseR * 0.7, gy + dy * baseR * 0.7, gz + dz * baseR * 0.7, core.position);
+    core.lookAt(core.position.x + dx * 10, core.position.y + dy * 10, core.position.z + dz * 10);
+    this.scene.add(core);
+
+    const ringMat = new THREE.MeshBasicMaterial({ color: 0xff8811, transparent: true, opacity: 0.88, depthWrite: false });
+    const ring = new THREE.Mesh(this._muzzleGeoRing, ringMat);
+    ring.scale.set(baseR * 0.8, baseR * 0.8, baseR * 0.8);
+    this.world.toLocal(gx + dx * baseR * 0.4, gy + dy * baseR * 0.4, gz + dz * baseR * 0.4, ring.position);
+    ring.lookAt(ring.position.x + dx * 10, ring.position.y + dy * 10, ring.position.z + dz * 10);
+    this.scene.add(ring);
+
+    // Transient deck-illuminating PointLight on heavy battleship blasts!
+    let flashLight = null;
+    if (isBB) {
+      if (!this._sharedMuzzleLight) {
+        this._sharedMuzzleLight = new THREE.PointLight(0xff9a2e, 0, 140, 1.5);
+        this.scene.add(this._sharedMuzzleLight);
+      }
+      this.world.toLocal(gx + dx * 4.0, gy + 3.0, gz + dz * 4.0, this._sharedMuzzleLight.position);
+      this._sharedMuzzleLight.intensity = is406 ? 18.0 : 12.0;
+      flashLight = this._sharedMuzzleLight;
+    }
+
+    this._navalMuzzleFlashes.push({
+      core, ring, coreMat, ringMat, flashLight,
+      age: 0, maxAge: is406 ? 0.36 : (isBB ? 0.28 : 0.16), baseR
+    });
+
+    if (particles) {
+      const smokeCnt = is406 ? 7 : (isBB ? 5 : 2);
+      for (let k = 0; k < smokeCnt; k++) {
+        const sp = is406 ? 8.5 : 5.5;
+        particles.emitRGB(
+          gx + dx * (2.5 + k * 2.2) + (Math.random() - 0.5) * 2.5,
+          gy + 0.6 + (Math.random() - 0.5) * 1.8,
+          gz + dz * (2.5 + k * 2.2) + (Math.random() - 0.5) * 2.5,
+          dx * (14 + Math.random() * 12) + (Math.random() - 0.5) * sp,
+          3.2 + Math.random() * 4.5,
+          dz * (14 + Math.random() * 12) + (Math.random() - 0.5) * sp,
+          k < 2 ? 0.95 : 0.72, k < 2 ? 0.52 : 0.68, k < 2 ? 0.18 : 0.62,
+          is406 ? (4.8 + k * 0.9) : (isBB ? (3.5 + k * 0.6) : 1.6),
+          0, is406 ? 3.4 : 2.2
+        );
+      }
+    }
+  }
+
+  _fireSingleTurretSalvo(boat, gun, aimDir, shellType, game) {
+    if (!boat || !gun || (boat.gunAmmo || 0) <= 0 || boat.sinking || boat.sunk) return { fired: 0, cal: 0 };
+    const sp = boat.spec;
+    const cal = gun.cal || (gun.isMain ? (sp.gunCal || 127) : (sp.id === "liberty" ? 76 : (sp.gunCal || 30)));
+    const numBarrels = Math.max(1, gun.barrels || 1);
+    const bSpread = gun.barrelSpread || 0;
+    const bLen = gun.barrelLen || 3.0;
+    const tracerColors = { HE: 0xffb703, AP: 0x38bdf8, VT: 0xfef08a };
+
+    gun.recoil = 1.0;
+    const fireYaw = gun.yawPiv ? ((boat.yaw || 0) + gun.yawPiv.rotation.y) : Math.atan2(aimDir.x, aimDir.z);
+    const elevPitch = gun.pitchPiv
+      ? Math.max(-0.22, Math.min(0.72, -gun.pitchPiv.rotation.x + (cal >= 200 ? 0.055 : (cal >= 75 ? 0.040 : 0.015))))
+      : Math.max(-0.25, Math.min(0.72, aimDir.y + (cal >= 75 ? 0.040 : 0.015)));
+    const cosP = Math.cos(elevPitch);
+    const fDirX = Math.sin(fireYaw) * cosP;
+    const fDirY = Math.sin(elevPitch);
+    const fDirZ = Math.cos(fireYaw) * cosP;
+
+    const rightX = Math.cos(fireYaw), rightZ = -Math.sin(fireYaw);
+    this.boatLocalToWorld(boat, gun.localPos.x, gun.localPos.y, gun.localPos.z, this._tmpV);
+    const baseOx = this._tmpV.x, baseOy = this._tmpV.y + 0.5, baseOz = this._tmpV.z;
+
+    let fired = 0;
+    for (let bi = 0; bi < numBarrels; bi++) {
+      if ((boat.gunAmmo || 0) <= 0) break;
+      boat.gunAmmo--;
+      fired++;
+
+      const latOff = numBarrels === 3 ? (bi - 1) * bSpread : (numBarrels === 2 ? (bi === 0 ? -bSpread * 0.5 : bSpread * 0.5) : 0);
+      const spread = cal >= 200 ? 0.014 : (cal >= 75 ? 0.012 : 0.022);
+      const rx = fDirX + (Math.random() - 0.5) * spread;
+      const ry = fDirY + (Math.random() - 0.5) * spread * 0.5;
+      const rz = fDirZ + (Math.random() - 0.5) * spread;
+      const rl = Math.hypot(rx, ry, rz) || 1;
+      const dx = rx / rl, dy = ry / rl, dz = rz / rl;
+
+      const ox = baseOx + rightX * latOff + dx * (bLen * 0.92);
+      const oy = baseOy + dy * (bLen * 0.92);
+      const oz = baseOz + rightZ * latOff + dz * (bLen * 0.92);
+
+      const v0 = cal >= 380 ? 410 : (cal >= 200 ? 375 : (cal >= 100 ? 360 : (cal >= 75 ? 380 : 520)));
+      const shScale = cal >= 380 ? 2.25 : (cal >= 300 ? 1.75 : (cal >= 150 ? 1.05 : (cal >= 120 ? 0.90 : (cal >= 90 ? 0.72 : (cal >= 70 ? 0.58 : 0.40)))));
+      const mesh = (KK.OrdnanceMeshFactory && KK.OrdnanceMeshFactory.createShellMesh)
+        ? KK.OrdnanceMeshFactory.createShellMesh(cal, { scale: shScale, bodyColor: 0x262d36, tracerColor: tracerColors[shellType] || 0xffb703 })
+        : new THREE.Mesh(this._navalShellGeo, this._navalShellMats[shellType] || this._navalShellMats.HE);
+      this.world.toLocal(ox, oy, oz, mesh.position);
+      mesh.lookAt(mesh.position.x + dx * 10, mesh.position.y + dy * 10, mesh.position.z + dz * 10);
+      this.scene.add(mesh);
+
+      this.activeNavalShells.push({
+        mesh, fromPlayer: true, shellType, cal,
+        gx: ox, gy: oy, gz: oz,
+        vx: dx * v0 + (boat.vx || 0), vy: dy * v0, vz: dz * v0 + (boat.vz || 0),
+        life: cal >= 200 ? 13.0 : (cal >= 75 ? 9.5 : 5.5), smokeCd: 0
+      });
+
+      if (numBarrels === 1 || bi === 1) {
+        this._spawnNavalMuzzleBlast(ox, oy, oz, dx, dy, dz, cal, game ? game.particles : null);
+      }
+    }
+    return { fired, cal };
+  }
+
   fireBoatWeapon(boat, aimDir, game) {
     if (!boat || !boat.spec || !boat.spec.armed || boat.sinking || boat.sunk) return false;
     if (boat.gunCd > 0) return false;
@@ -2520,6 +2762,7 @@ KK.BoatManager = class BoatManager {
     const grpRpm = guns[0].rpm || sp.gunRpm || 26;
     boat.gunCd = Math.max(0.11, 60.0 / Math.max(10, grpRpm));
     if (!this.activeNavalShells) this.activeNavalShells = [];
+    if (!this._pendingSalvos) this._pendingSalvos = [];
     if (!this._navalShellGeo) {
       this._navalShellGeo = new THREE.SphereGeometry(0.42, 7, 6);
       this._navalShellMats = {
@@ -2530,71 +2773,26 @@ KK.BoatManager = class BoatManager {
       };
     }
 
-    const tracerColors = { HE: 0xffb703, AP: 0x38bdf8, VT: 0xfef08a };
+    const isRippleBB = (activeGroup === "main" && (guns[0].cal || 0) >= 200 && guns.length > 1);
     let firedAny = false;
     let totalBarrelsFired = 0;
     let maxCalFired = 0;
+    const aimCopy = { x: aimDir.x, y: aimDir.y, z: aimDir.z };
+
     for (let gi = 0; gi < guns.length; gi++) {
-      if ((boat.gunAmmo || 0) <= 0) break;
       const gun = guns[gi];
-      const cal = gun.cal || (gun.isMain ? (sp.gunCal || 127) : (sp.id === "liberty" ? 76 : (sp.gunCal || 30)));
-      const numBarrels = Math.max(1, gun.barrels || 1);
-      const bSpread = gun.barrelSpread || 0;
-      const bLen = gun.barrelLen || 3.0;
-
-      gun.recoil = 1.0;
-      // Fire along the turret's ACTUAL slewed barrel orientation (realistic slow IRL turret traverse — NO instant snap!)
-      const fireYaw = gun.yawPiv ? ((boat.yaw || 0) + gun.yawPiv.rotation.y) : Math.atan2(aimDir.x, aimDir.z);
-      const elevPitch = gun.pitchPiv
-        ? Math.max(-0.22, Math.min(0.72, -gun.pitchPiv.rotation.x + (cal >= 200 ? 0.055 : (cal >= 75 ? 0.040 : 0.015))))
-        : Math.max(-0.25, Math.min(0.72, aimDir.y + (cal >= 75 ? 0.040 : 0.015)));
-      const cosP = Math.cos(elevPitch);
-      const fDirX = Math.sin(fireYaw) * cosP;
-      const fDirY = Math.sin(elevPitch);
-      const fDirZ = Math.cos(fireYaw) * cosP;
-
-      const rightX = Math.cos(fireYaw), rightZ = -Math.sin(fireYaw);
-      this.boatLocalToWorld(boat, gun.localPos.x, gun.localPos.y, gun.localPos.z, this._tmpV);
-      const baseOx = this._tmpV.x, baseOy = this._tmpV.y + 0.5, baseOz = this._tmpV.z;
-
-      for (let bi = 0; bi < numBarrels; bi++) {
-        if ((boat.gunAmmo || 0) <= 0) break;
-        boat.gunAmmo--;
+      if (isRippleBB && gi > 0) {
+        // Staggered Ripple Broadside down the 269m hull (Turret A -> +110ms Turret B -> +220ms Turret X!)
+        this._pendingSalvos.push({ boat, gun, aimDir: aimCopy, shellType, delay: gi * 0.115 });
+        totalBarrelsFired += (gun.barrels || 3);
+        if ((gun.cal || 0) > maxCalFired) maxCalFired = gun.cal;
         firedAny = true;
-        totalBarrelsFired++;
-        if (cal > maxCalFired) maxCalFired = cal;
-
-        const latOff = numBarrels === 3 ? (bi - 1) * bSpread : (numBarrels === 2 ? (bi === 0 ? -bSpread * 0.5 : bSpread * 0.5) : 0);
-        const spread = cal >= 200 ? 0.014 : (cal >= 75 ? 0.012 : 0.022);
-        const rx = fDirX + (Math.random() - 0.5) * spread;
-        const ry = fDirY + (Math.random() - 0.5) * spread * 0.5;
-        const rz = fDirZ + (Math.random() - 0.5) * spread;
-        const rl = Math.hypot(rx, ry, rz) || 1;
-        const dx = rx / rl, dy = ry / rl, dz = rz / rl;
-
-        const ox = baseOx + rightX * latOff + dx * (bLen * 0.85);
-        const oy = baseOy + dy * (bLen * 0.85);
-        const oz = baseOz + rightZ * latOff + dz * (bLen * 0.85);
-
-        const v0 = cal >= 380 ? 410 : (cal >= 200 ? 375 : (cal >= 100 ? 360 : (cal >= 75 ? 380 : 520)));
-        // Exact same Yamato Naval Ordnance Shell Model (KK.OrdnanceMeshFactory.createShellMesh), scaled realistically by caliber!
-        const shScale = cal >= 380 ? 2.25 : (cal >= 300 ? 1.75 : (cal >= 150 ? 1.05 : (cal >= 120 ? 0.90 : (cal >= 90 ? 0.72 : (cal >= 70 ? 0.58 : 0.40)))));
-        const mesh = (KK.OrdnanceMeshFactory && KK.OrdnanceMeshFactory.createShellMesh)
-          ? KK.OrdnanceMeshFactory.createShellMesh(cal, { scale: shScale, bodyColor: 0x262d36, tracerColor: tracerColors[shellType] || 0xffb703 })
-          : new THREE.Mesh(this._navalShellGeo, this._navalShellMats[shellType] || this._navalShellMats.HE);
-        this.world.toLocal(ox, oy, oz, mesh.position);
-        mesh.lookAt(mesh.position.x + dx * 10, mesh.position.y + dy * 10, mesh.position.z + dz * 10);
-        this.scene.add(mesh);
-
-        this.activeNavalShells.push({
-          mesh, fromPlayer: true, shellType, cal,
-          gx: ox, gy: oy, gz: oz,
-          vx: dx * v0 + (boat.vx || 0), vy: dy * v0, vz: dz * v0 + (boat.vz || 0),
-          life: cal >= 200 ? 13.0 : (cal >= 75 ? 9.5 : 5.5), smokeCd: 0
-        });
-
-        if (game && game.particles && (numBarrels === 1 || bi === 1)) {
-          game.particles.emitCrashBurst(ox + dx * 2.5, oy + 0.6, oz + dz * 2.5, cal >= 380 ? 5.2 : (cal >= 200 ? 3.8 : (cal >= 75 ? 1.65 : 0.55)), "rock", "clear");
+      } else {
+        const res = this._fireSingleTurretSalvo(boat, gun, aimCopy, shellType, game);
+        if (res.fired > 0) {
+          firedAny = true;
+          totalBarrelsFired += res.fired;
+          if (res.cal > maxCalFired) maxCalFired = res.cal;
         }
       }
     }
@@ -2602,9 +2800,9 @@ KK.BoatManager = class BoatManager {
     if (firedAny && game) {
       if (maxCalFired >= 200) {
         const relAim = Math.atan2(aimDir.x, aimDir.z) - (boat.yaw || 0);
-        const sideKick = Math.sin(relAim) * (maxCalFired >= 380 ? 0.085 : 0.060);
-        this.applyWaveShock(boat, -aimDir.x * 1.4, -aimDir.z * 1.4, -sideKick, 0.012, false);
-        game.camShake = Math.max(game.camShake || 0, maxCalFired >= 380 ? 0.68 : 0.46);
+        const sideKick = Math.sin(relAim) * (maxCalFired >= 380 ? 0.095 : 0.065);
+        this.applyWaveShock(boat, -aimDir.x * 1.6, -aimDir.z * 1.6, -sideKick, 0.015, false);
+        game.camShake = Math.max(game.camShake || 0, maxCalFired >= 380 ? 0.78 : 0.52);
       }
       if (game.audio) {
         if (maxCalFired >= 200 && game.audio.playBattleshipBroadside) game.audio.playBattleshipBroadside(maxCalFired, totalBarrelsFired);
@@ -2683,6 +2881,43 @@ KK.BoatManager = class BoatManager {
   _updateNavalShellsAndEnemies(dt, game) {
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
     const ap = this.activeBoat;
+
+    // 0a. Step staggered ripple battleship broadside salvos (Turret A -> +115ms Turret B -> +230ms Turret X!)
+    if (this._pendingSalvos && this._pendingSalvos.length > 0) {
+      for (let i = this._pendingSalvos.length - 1; i >= 0; i--) {
+        const ps = this._pendingSalvos[i];
+        ps.delay -= dt;
+        if (ps.delay <= 0) {
+          this._fireSingleTurretSalvo(ps.boat, ps.gun, ps.aimDir, ps.shellType, game);
+          this._pendingSalvos.splice(i, 1);
+        }
+      }
+    }
+
+    // 0b. Animate 3D volumetric muzzle blast fireballs, expanding shockwave rings & deck PointLight flash!
+    if (this._navalMuzzleFlashes && this._navalMuzzleFlashes.length > 0) {
+      for (let i = this._navalMuzzleFlashes.length - 1; i >= 0; i--) {
+        const mf = this._navalMuzzleFlashes[i];
+        mf.age += dt;
+        const p = Math.min(1, mf.age / mf.maxAge);
+        const coreSc = mf.baseR * (1.0 + p * 2.2);
+        mf.core.scale.set(coreSc, coreSc, coreSc * (2.0 - p * 0.9));
+        mf.coreMat.opacity = Math.max(0, (1 - p) * (1 - p) * 0.95);
+        mf.coreMat.color.setHex(p < 0.35 ? 0xfff3b0 : (p < 0.7 ? 0xff922b : 0xd9480f));
+        const ringSc = mf.baseR * (0.9 + p * 3.8);
+        mf.ring.scale.set(ringSc, ringSc, ringSc);
+        mf.ringMat.opacity = Math.max(0, (1 - p) * 0.85);
+        if (mf.flashLight) mf.flashLight.intensity = Math.max(0, (1 - p) * (1 - p) * 16.0);
+        if (mf.age >= mf.maxAge) {
+          this.scene.remove(mf.core);
+          this.scene.remove(mf.ring);
+          mf.coreMat.dispose();
+          mf.ringMat.dispose();
+          if (mf.flashLight) mf.flashLight.intensity = 0;
+          this._navalMuzzleFlashes.splice(i, 1);
+        }
+      }
+    }
 
     // 1. Step AI Hostile Naval Corvettes / Gunboats
     if (this.enemyBoats && this.enemyBoats.length > 0) {
