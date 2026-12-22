@@ -163,8 +163,6 @@ Object.assign(KK.Game.prototype, {
     }
     const v040 = 900, g40 = 9.81;
     const drop40 = (d) => { const t = d / v040; return 0.5 * g40 * t * t; };
-    const lead40 = (this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v040, g40, 1200) : null;
-    if (lead40) aimDir.set(lead40.dx, lead40.dy, lead40.dz);
     const wall40 = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 360) : null;
     let lim40 = wall40 ? wall40.t : 360;
@@ -390,8 +388,6 @@ Object.assign(KK.Game.prototype, {
     }
     const v0Cx = 840, gCx = 9.81;
     const dropCx = (d) => { const t = d / v0Cx; return 0.5 * gCx * t * t; };
-    const leadCx = (this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v0Cx, gCx, 1200) : null;
-    if (leadCx) aimDir.set(leadCx.dx, leadCx.dy, leadCx.dz);
     const wallCx = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 240) : null;
     let limCx = wallCx ? wallCx.t : 240;
@@ -474,8 +470,6 @@ Object.assign(KK.Game.prototype, {
     const maxRange = 240;
     const v0Btr = isKomodo30 ? 880 : 840, gBtr = 9.81;
     const dropBtr = (d) => { const t = d / v0Btr; return 0.5 * gBtr * t * t; };
-    const leadBtr = (this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, v0Btr, gBtr, 1200) : null;
-    if (leadBtr) aimDir.set(leadBtr.dx, leadBtr.dy, leadBtr.dz);
     const wallBtr = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, maxRange) : null;
     let limBtr = wallBtr ? wallBtr.t : maxRange;
@@ -942,7 +936,7 @@ Object.assign(KK.Game.prototype, {
     const shRange = 1650;
     const v0Sh = 980, gSh = 9.81;
     const dropSh = (d) => { const t = d / v0Sh; return 0.5 * gSh * t * t; };
-    const leadSh = (this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v0Sh, gSh, shRange) : null;
+    const leadSh = (this.shilkaRadarOn && this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v0Sh, gSh, shRange) : null;
     if (leadSh) {
       // Radar-tracked auto-lead: automatically aims quad-23mm at tracked aircraft, drones, or players!
       aimDir.set(leadSh.dx, leadSh.dy, leadSh.dz);
