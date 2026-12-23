@@ -998,7 +998,8 @@ Object.assign(KK.PlaneManager.prototype, {
       }
     }
     if (noseCross) {
-      if (showPlaneHud) {
+      const isBombAiming = !!(showPlaneHud && !ap.onGround && (ap.weaponMode || "CANNON") === "BOMB");
+      if (showPlaneHud && !isBombAiming) {
         this._tmpFwd.set(0, 0, 1).applyQuaternion(ap.quat).normalize();
         const fx = ap.gx + this._tmpFwd.x * 420, fy = ap.gy + this._tmpFwd.y * 420, fz = ap.gz + this._tmpFwd.z * 420;
         this.world.toLocal(fx, fy, fz, this._tmpV1);
@@ -1104,14 +1105,17 @@ Object.assign(KK.PlaneManager.prototype, {
             this._bombGroundReticle.visible = false;
           }
           if (ccipEl) {
-            this.world.toLocal(bx, by, bz, this._tmpV2);
-            this._tmpV2.project(camera);
-            if (this._tmpV2.z < 1.0 && Math.abs(this._tmpV2.x) <= 0.96 && Math.abs(this._tmpV2.y) <= 0.96) {
-              ccipEl.style.transform = `translate3d(${((this._tmpV2.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-this._tmpV2.y * 0.5 + 0.5) * H).toFixed(1)}px, 0)`;
-              const tofTxt = wm === "BOMB" ? `⊕ ${hitTof.toFixed(1)}s` : "⊕";
-              if (ccipEl.textContent !== tofTxt) ccipEl.textContent = tofTxt;
-              ccipEl.classList.remove("hidden");
-            } else { ccipEl.classList.add("hidden"); }
+            if (wm === "BOMB") {
+              ccipEl.classList.add("hidden");
+            } else {
+              this.world.toLocal(bx, by, bz, this._tmpV2);
+              this._tmpV2.project(camera);
+              if (this._tmpV2.z < 1.0 && Math.abs(this._tmpV2.x) <= 0.96 && Math.abs(this._tmpV2.y) <= 0.96) {
+                ccipEl.style.transform = `translate3d(${((this._tmpV2.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-this._tmpV2.y * 0.5 + 0.5) * H).toFixed(1)}px, 0)`;
+                if (ccipEl.textContent !== "⊕") ccipEl.textContent = "⊕";
+                ccipEl.classList.remove("hidden");
+              } else { ccipEl.classList.add("hidden"); }
+            }
           }
         } else {
           if (ccipEl) ccipEl.classList.add("hidden");
