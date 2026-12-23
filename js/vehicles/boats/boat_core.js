@@ -41,45 +41,102 @@ KK.BoatManager = class BoatManager {
   }
 
   _initBoatWake() {
+    // High-detail turbulent sea-foam ribbon texture (seamless V-scroll, soft lateral edges)
     const c = document.createElement("canvas");
     c.width = 256; c.height = 512;
     const g = c.getContext("2d");
     g.clearRect(0, 0, 256, 512);
-    for (let i = 0; i < 60; i++) {
-      const t = i / 60;
-      const y = 32 + t * 448;
-      const spread = 12 + t * 72;
-      const x = 128 + (Math.sin(i * 2.1) * 0.4 + (Math.random() - 0.5) * 0.7) * spread;
-      const rx = 10 + t * 32 + Math.random() * 12;
-      const ry = 18 + t * 42 + Math.random() * 16;
-      const a = Math.max(0, Math.sin(t * Math.PI) * (0.16 + Math.random() * 0.16));
+    // Soft aerated turquoise-white core band
+    const baseG = g.createLinearGradient(0, 0, 256, 0);
+    baseG.addColorStop(0.0, "rgba(180,238,255,0)");
+    baseG.addColorStop(0.22, "rgba(210,248,255,0.42)");
+    baseG.addColorStop(0.50, "rgba(255,255,255,0.82)");
+    baseG.addColorStop(0.78, "rgba(210,248,255,0.42)");
+    baseG.addColorStop(1.0, "rgba(180,238,255,0)");
+    g.fillStyle = baseG;
+    g.fillRect(0, 0, 256, 512);
+    // Organic churning foam lace & bubbly eddies
+    for (let i = 0; i < 140; i++) {
+      const x = 36 + Math.random() * 184;
+      const y = Math.random() * 512;
+      const rx = 6 + Math.random() * 24;
+      const ry = 14 + Math.random() * 38;
+      const edgeFade = 1.0 - Math.min(1, Math.abs(x - 128) / 112);
+      const a = edgeFade * (0.14 + Math.random() * 0.24);
       const grd = g.createRadialGradient(x, y, 1, x, y, Math.max(rx, ry));
-      grd.addColorStop(0, `rgba(248,254,255,${a.toFixed(3)})`);
-      grd.addColorStop(0.5, `rgba(205,244,255,${(a * 0.52).toFixed(3)})`);
-      grd.addColorStop(1, "rgba(180,235,255,0)");
+      grd.addColorStop(0, `rgba(255,255,255,${a.toFixed(3)})`);
+      grd.addColorStop(0.55, `rgba(215,248,255,${(a * 0.5).toFixed(3)})`);
+      grd.addColorStop(1, "rgba(185,238,255,0)");
       g.fillStyle = grd;
       g.beginPath(); g.ellipse(x, y, rx, ry, 0, 0, Math.PI * 2); g.fill();
     }
-    const texL = new THREE.CanvasTexture(c);
-    texL.wrapS = THREE.ClampToEdgeWrapping;
-    texL.wrapT = THREE.RepeatWrapping;
-    const texR = texL.clone(); texR.needsUpdate = true;
-    const texC = texL.clone(); texC.needsUpdate = true;
+    const texWash = new THREE.CanvasTexture(c);
+    texWash.wrapS = THREE.ClampToEdgeWrapping;
+    texWash.wrapT = THREE.RepeatWrapping;
+
+    // Crisp foaming Kelvin V-wave crest texture
+    const ck = document.createElement("canvas");
+    ck.width = 128; ck.height = 256;
+    const gk = ck.getContext("2d");
+    gk.clearRect(0, 0, 128, 256);
+    const kg = gk.createLinearGradient(0, 0, 128, 0);
+    kg.addColorStop(0.0, "rgba(200,244,255,0)");
+    kg.addColorStop(0.35, "rgba(235,252,255,0.65)");
+    kg.addColorStop(0.55, "rgba(255,255,255,0.96)");
+    kg.addColorStop(0.80, "rgba(205,245,255,0.38)");
+    kg.addColorStop(1.0, "rgba(180,235,255,0)");
+    gk.fillStyle = kg;
+    gk.fillRect(0, 0, 128, 256);
+    for (let i = 0; i < 65; i++) {
+      const x = 24 + Math.random() * 80, y = Math.random() * 256;
+      const r = 5 + Math.random() * 14;
+      const gr = gk.createRadialGradient(x, y, 0.5, x, y, r);
+      gr.addColorStop(0, "rgba(255,255,255,0.35)");
+      gr.addColorStop(1, "rgba(255,255,255,0)");
+      gk.fillStyle = gr;
+      gk.beginPath(); gk.arc(x, y, r, 0, Math.PI * 2); gk.fill();
+    }
+    const texKelvin = new THREE.CanvasTexture(ck);
+    texKelvin.wrapS = THREE.ClampToEdgeWrapping;
+    texKelvin.wrapT = THREE.RepeatWrapping;
+
+    const MAX_PTS = 56;
+    const makeRibbon = (tex, opacity) => {
+      const geo = new THREE.BufferGeometry();
+      const pos = new Float32Array(MAX_PTS * 2 * 3);
+      const uv  = new Float32Array(MAX_PTS * 2 * 2);
+      const col = new Float32Array(MAX_PTS * 2 * 3);
+      const idx = [];
+      for (let i = 0; i < MAX_PTS - 1; i++) {
+        const a = i * 2, b = a + 1, c2 = a + 2, d = a + 3;
+        idx.push(a, c2, b, b, c2, d);
+      }
+      geo.setIndex(idx);
+      geo.setAttribute("position", new THREE.BufferAttribute(pos, 3));
+      geo.setAttribute("uv", new THREE.BufferAttribute(uv, 2));
+      geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
+      const mat = new THREE.MeshBasicMaterial({
+        map: tex, vertexColors: true, transparent: true, opacity,
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.NormalBlending
+      });
+      const mesh = new THREE.Mesh(geo, mat);
+      mesh.frustumCulled = false;
+      mesh.renderOrder = 12;
+      return { mesh, geo, pos, uv, col, mat };
+    };
 
     const grp = new THREE.Group();
     grp.visible = false;
-    const mkMat = (tex, op) => new THREE.MeshBasicMaterial({
-      color: 0xeefbff, map: tex, transparent: true, opacity: op,
-      side: THREE.DoubleSide, depthWrite: false
-    });
-    const wakeL = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 42), mkMat(texL, 0.55));
-    wakeL.rotation.x = -Math.PI * 0.5; wakeL.position.set(5.2, 0.08, -22); wakeL.rotation.z = 0.25; grp.add(wakeL);
-    const wakeR = new THREE.Mesh(new THREE.PlaneGeometry(5.5, 42), mkMat(texR, 0.55));
-    wakeR.rotation.x = -Math.PI * 0.5; wakeR.position.set(-5.2, 0.08, -22); wakeR.rotation.z = -0.25; grp.add(wakeR);
-    const wakeC = new THREE.Mesh(new THREE.PlaneGeometry(5.8, 34), mkMat(texC, 0.50));
-    wakeC.rotation.x = -Math.PI * 0.5; wakeC.position.set(0, 0.11, -18); grp.add(wakeC);
+    const wash = makeRibbon(texWash, 0.78);
+    const kelvinL = makeRibbon(texKelvin, 0.85);
+    const kelvinR = makeRibbon(texKelvin, 0.85);
+    grp.add(wash.mesh, kelvinL.mesh, kelvinR.mesh);
     this.scene.add(grp);
-    this.boatWake = { grp, wakeL, wakeR, wakeC, texL, texR, texC };
+
+    this.boatWake = {
+      grp, wash, kelvinL, kelvinR, texWash, texKelvin,
+      maxPts: MAX_PTS, trail: [], boatId: null, uvDist: 0
+    };
   }
 
   _buildFacetedMesh(verts, faces, mat, uvScale = 0.08) {
@@ -1756,42 +1813,141 @@ KK.BoatManager = class BoatManager {
       if (b.helmLever) b.helmLever.rotation.x += (throttle * 0.65 - b.helmLever.rotation.x) * Math.min(1, dt * 8);
 
       if (isPiloted && !b.isBeached && particles) {
-        if (this.boatWake) {
+        if (this.boatWake && this.boatWake.wash) {
           const wk = this.boatWake;
-          const spdF = Math.min(1.0, Math.max(0, (b.speedKmh - 5) / 55));
+          const seaLW = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+          const spdF = Math.min(1.0, Math.max(0, (b.speedKmh - 4) / (sp.isEkranoplan ? 140 : 48)));
+          const halfBeam = Math.max(2.2, (sp.width || 6) * 0.48);
+          const halfLen  = Math.max(5.0, (sp.len || 16) * 0.42);
+          const rX = Math.cos(b.yaw), rZ = -Math.sin(b.yaw);
+          const fX = Math.sin(b.yaw), fZ = Math.cos(b.yaw);
+
+          if (wk.boatId !== b.id) { wk.boatId = b.id; wk.trail.length = 0; wk.uvDist = 0; }
+
+          // Age existing breadcrumb nodes & cull faded tail
+          const maxAge = sp.isBattleship ? 22.0 : (sp.isEkranoplan ? 12.0 : 10.0);
+          for (let ti = wk.trail.length - 1; ti >= 0; ti--) {
+            wk.trail[ti].age += dt;
+            if (wk.trail[ti].age > maxAge) wk.trail.pop();
+          }
+
+          // Sample a new world-space node behind the hull whenever we travel minStep meters
+          const sternX = b.gx - fX * (halfLen * 0.68);
+          const sternZ = b.gz - fZ * (halfLen * 0.68);
+          const minStep = Math.max(2.6, (sp.len || 16) * 0.085);
           if (spdF > 0.02) {
+            const head = wk.trail[0];
+            const distFromHead = head ? Math.hypot(sternX - head.x, sternZ - head.z) : 999;
+            if (!head || distFromHead >= minStep) {
+              wk.uvDist += head ? distFromHead : 0;
+              wk.trail.unshift({
+                x: sternX, z: sternZ,
+                rx: rX, rz: rZ,
+                beam: halfBeam,
+                spd: spdF,
+                uv: wk.uvDist / Math.max(16, halfBeam * 3.8),
+                age: 0
+              });
+              if (wk.trail.length > wk.maxPts) wk.trail.pop();
+            }
+          }
+
+          // Live bow/stern anchor + curved trail -> build 3 continuous world-space ocean ribbons!
+          if (wk.trail.length >= 2) {
             wk.grp.visible = true;
-            const bScW = Math.max(0.55, (sp.width || 5) / 5.5);
-            const bScL = Math.max(0.55, (sp.len || 14) / 16.0);
-            const seaLW = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-            const waterSurf = (b.gy !== undefined && isFinite(b.gy)) ? Math.max(seaLW, b.gy) : seaLW;
-            this.world.toLocal(b.gx, waterSurf + 0.12, b.gz, wk.grp.position);
-            wk.grp.rotation.y = b.yaw;
-            const scr = dt * (0.35 + spdF * 1.45);
-            wk.texL.offset.y = (wk.texL.offset.y - scr) % 1.0;
-            wk.texR.offset.y = (wk.texR.offset.y - scr) % 1.0;
-            wk.texC.offset.y = (wk.texC.offset.y - scr * 1.4) % 1.0;
-            const lenS = bScL * (0.45 + spdF * 0.95);
-            const widS = bScW * (0.65 + spdF * 0.55);
-            wk.wakeL.scale.set(widS, lenS, 1);
-            wk.wakeR.scale.set(widS, lenS, 1);
-            wk.wakeC.scale.set(widS * 0.85, lenS * 0.85, 1);
-            wk.wakeL.material.opacity = spdF * 0.65;
-            wk.wakeR.material.opacity = spdF * 0.65;
-            wk.wakeC.material.opacity = spdF * 0.58;
+            wk.grp.position.set(0, 0, 0);
+            wk.grp.rotation.set(0, 0, 0);
+            const n = wk.trail.length;
+            const wakeY = seaLW + 0.16;
+            const kSpreadRate = (sp.isBattleship ? 5.2 : (sp.isEkranoplan ? 9.5 : 4.2)) * (0.45 + spdF * 0.75);
+            const wSpreadRate = (sp.isBattleship ? 2.4 : (sp.isEkranoplan ? 3.8 : 1.7));
+
+            const fillRibbon = (rib, mode) => {
+              const pArr = rib.pos, uArr = rib.uv, cArr = rib.col;
+              for (let i = 0; i < wk.maxPts; i++) {
+                const pt = wk.trail[Math.min(i, n - 1)];
+                const isLive = (i === 0 && spdF > 0.02);
+                const px = isLive ? sternX : pt.x;
+                const pz = isLive ? sternZ : pt.z;
+                const prx = isLive ? rX : pt.rx;
+                const prz = isLive ? rZ : pt.rz;
+                const age = isLive ? 0 : pt.age;
+                const lifeFrac = Math.max(0, 1.0 - age / maxAge);
+                const fade = lifeFrac * lifeFrac * pt.spd * (i < n ? 1.0 : 0.0);
+
+                let centerOff = 0, halfW = 1.0;
+                if (mode === 0) {
+                  // Center foaming prop-wash ribbon (curves right along the ship's turning path!)
+                  centerOff = 0;
+                  halfW = pt.beam * 0.68 + age * wSpreadRate;
+                } else {
+                  // Port (-1) / Starboard (+1) diverging Kelvin V-wave crest
+                  const side = mode;
+                  centerOff = side * (pt.beam * 0.92 + age * kSpreadRate);
+                  halfW = Math.max(1.4, pt.beam * 0.34) + age * (kSpreadRate * 0.24);
+                }
+
+                const lx = px + prx * (centerOff - halfW);
+                const lz = pz + prz * (centerOff - halfW);
+                const rx2 = px + prx * (centerOff + halfW);
+                const rz2 = pz + prz * (centerOff + halfW);
+                const yOff = wakeY + (mode === 0 ? 0.02 : 0.06);
+
+                this.world.toLocal(lx, yOff, lz, this._tmpV);
+                const vi = i * 6;
+                pArr[vi] = this._tmpV.x; pArr[vi + 1] = this._tmpV.y; pArr[vi + 2] = this._tmpV.z;
+                this.world.toLocal(rx2, yOff, rz2, this._tmpV);
+                pArr[vi + 3] = this._tmpV.x; pArr[vi + 4] = this._tmpV.y; pArr[vi + 5] = this._tmpV.z;
+
+                const ui = i * 4;
+                const vCoord = isLive ? (wk.uvDist / Math.max(16, halfBeam * 3.8)) : pt.uv;
+                uArr[ui] = 0; uArr[ui + 1] = vCoord;
+                uArr[ui + 2] = 1; uArr[ui + 3] = vCoord;
+
+                // Bright white froth near hull -> turquoise aerated water -> dark fade at tail
+                const br = fade;
+                const cR = br * (0.72 + 0.28 * lifeFrac);
+                const cG = br * (0.90 + 0.10 * lifeFrac);
+                const cB = br;
+                cArr[vi] = cR; cArr[vi + 1] = cG; cArr[vi + 2] = cB;
+                cArr[vi + 3] = cR; cArr[vi + 4] = cG; cArr[vi + 5] = cB;
+              }
+              rib.geo.setDrawRange(0, (n - 1) * 6);
+              rib.geo.attributes.position.needsUpdate = true;
+              rib.geo.attributes.uv.needsUpdate = true;
+              rib.geo.attributes.color.needsUpdate = true;
+            };
+
+            fillRibbon(wk.wash, 0);
+            fillRibbon(wk.kelvinL, -1);
+            fillRibbon(wk.kelvinR, 1);
+            wk.texWash.offset.y = (wk.texWash.offset.y - dt * (0.4 + spdF * 1.1)) % 1.0;
+            wk.texKelvin.offset.y = (wk.texKelvin.offset.y - dt * (0.5 + spdF * 1.4)) % 1.0;
           } else {
             wk.grp.visible = false;
           }
         }
-        if (b.speedKmh > 12 && Math.random() < Math.min(0.92, 0.55 + roughness * 0.30)) {
-          particles.emitWaterSplash(b.gx - nFwdX * (sp.len * 0.44), b.gy + 0.3, b.gz - nFwdZ * (sp.len * 0.44), Math.min(3.2, (b.speedKmh / 48) * (1.0 + roughness * 0.55)));
-        }
-        if (roughness > 0.35 && Math.random() < Math.min(0.90, roughness * 0.58)) {
-          const sideSign = Math.random() < 0.5 ? -1 : 1;
+        // Crisp bow-cut wave sheets peeling off both sides of the prow (stronger in turns & speed!)
+        if (!sp.isEkranoplan && b.speedKmh > 10 && Math.random() < Math.min(0.95, 0.35 + (b.speedKmh / 55) * 0.55)) {
+          const seaLW = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
           const rX = Math.cos(b.yaw), rZ = -Math.sin(b.yaw);
-          const bowDist = sp.len * (0.28 + Math.random() * 0.22);
-          const sideDist = sp.width * (0.35 + Math.random() * 0.25) * sideSign;
-          particles.emitWaterSplash(b.gx + nFwdX * bowDist + rX * sideDist, b.gy + 0.6 + roughness * 0.5, b.gz + nFwdZ * bowDist + rZ * sideDist, 1.1 + roughness * 1.4);
+          const bowDist = (sp.len || 16) * 0.42;
+          const halfW = (sp.width || 6) * 0.34;
+          const bowSpd = Math.min(3.6, (b.speedKmh / 42) * (1.0 + roughness * 0.45));
+          for (const side of [-1, 1]) {
+            const turnBoost = (side * (b.rudderAngle || 0) < 0) ? 1.45 : 0.85;
+            particles.emitWaterSplash(
+              b.gx + nFwdX * bowDist + rX * halfW * side,
+              seaLW + 0.65,
+              b.gz + nFwdZ * bowDist + rZ * halfW * side,
+              bowSpd * turnBoost
+            );
+          }
+        }
+        // Churning stern prop-wash rooster tail
+        if (b.speedKmh > 12 && Math.random() < Math.min(0.92, 0.55 + roughness * 0.30)) {
+          const seaLW = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+          particles.emitWaterSplash(b.gx - nFwdX * (sp.len * 0.44), seaLW + 0.45, b.gz - nFwdZ * (sp.len * 0.44), Math.min(3.4, (b.speedKmh / 46) * (1.0 + roughness * 0.55)));
         }
       } else if (isPiloted && this.boatWake) {
         this.boatWake.grp.visible = false;
