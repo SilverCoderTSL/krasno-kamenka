@@ -1033,8 +1033,9 @@ Object.assign(KK.UIManager.prototype, {
       const slewErr = Math.round(game.turretSlewErrorDeg || 0);
       const lockPill = game.turretFrozen ? `<span class="mil-chip warn">🔒 LOCKED</span>` : (slewErr > 2 ? `<span class="mil-chip warn">↻ ${slewErr}°</span>` : `<span class="mil-chip active">⌖ ALIGNED</span>`);
 
-      if (vid === "pzkpfw_140a4" || vid === "pzkpfw_140_2") {
+      if (vid === "pzkpfw_140a4" || vid === "pzkpfw_140_2" || vid === "pzkpfw_maus_m") {
         const isEisenHud = (vid === "pzkpfw_140_2");
+        const isMausHud = (vid === "pzkpfw_maus_m");
         const curSh = vs.p140ShellType || "ap140";
         const shells = [
           [1, "ap140",    "APFSDS",   vs.p140ApAmmo || 0],
@@ -1049,12 +1050,12 @@ Object.assign(KK.UIManager.prototype, {
         const apsLeft = game._apsCharges !== undefined ? game._apsCharges : 6;
         htmlM = `
           <div class="mil-row-top">
-            <span class="mil-title" style="color:#ff5c77;">${isEisenHud ? "TWIN Rh-140/56 ETC" : "Rh-140/56 ETC"}</span>
+            <span class="mil-title" style="color:#ff5c77;">${isMausHud ? "128mm KwK 44/M ETC" : (isEisenHud ? "TWIN Rh-140/56 ETC" : "Rh-140/56 ETC")}</span>
             <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct.toFixed(0)}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "RAM " + rRem.toFixed(1) + "s" : "READY"}</span></div>
             ${lockPill}
           </div>
           <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
-          <div class="mil-sub">[R] Switch • ${isEisenHud ? "30mm CIWS" : "40mm"}: <b>${vs.p140AutoAmmo || 0}</b> • APS [G]: <b style="color:${apsLeft > 0 ? "#00f5ff" : "#ef4444"};">${apsLeft}/6</b> • <b>${thLbl}</b></div>`;
+          <div class="mil-sub">[R] Switch • ${isMausHud ? "30mm RWS" : (isEisenHud ? "30mm CIWS" : "40mm")}: <b>${vs.p140AutoAmmo || 0}</b> • APS [G]: <b style="color:${apsLeft > 0 ? "#00f5ff" : "#ef4444"};">${apsLeft}/6</b> • <b>${thLbl}</b></div>`;
       } else if (vid === "t72") {
         const curSh = vs.t72ShellType || "ap";
         const shells = [[1, "ap", "APFSDS", vs.t72ApAmmo || 0], [2, "he", "HE-FRAG", vs.t72HeAmmo || 0]];

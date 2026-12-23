@@ -895,18 +895,9 @@ KK.VehicleBuilder.registerCar("pzkpfw_140a4", function(ctx) {
       tankTurretPivot.add(lwsPip);
     }
 
-    p140ApsFlash = new THREE.Mesh(
-      new THREE.SphereGeometry(4.2, 12, 10),
-      new THREE.MeshBasicMaterial({
-        color: 0x00f5ff,
-        transparent: true,
-        opacity: 0.42,
-        blending: THREE.AdditiveBlending,
-        depthWrite: false,
-        wireframe: true
-      })
-    );
-    p140ApsFlash.position.y = 0.55;
+    p140ApsFlash = (KK.SilverDirectiveKit && KK.SilverDirectiveKit.buildHardKillApsRig)
+      ? KK.SilverDirectiveKit.buildHardKillApsRig([[-1.38, 0.88, 1.38], [1.38, 0.88, 1.38], [-1.36, 0.90, -1.78], [1.36, 0.90, -1.78]])
+      : new THREE.Group();
     p140ApsFlash.visible = false;
     tankTurretPivot.add(p140ApsFlash);
 

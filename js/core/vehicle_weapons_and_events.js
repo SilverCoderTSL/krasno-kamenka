@@ -8,7 +8,8 @@ Object.assign(KK.Game.prototype, {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
     const isEisen = (vs.vehicleId === "pzkpfw_140_2");
-    if ((vs.vehicleId !== "pzkpfw_140a4" && !isEisen) || this.t72ReloadTimer > 0) return;
+    const isMaus = (vs.vehicleId === "pzkpfw_maus_m");
+    if ((vs.vehicleId !== "pzkpfw_140a4" && !isEisen && !isMaus) || this.t72ReloadTimer > 0) return;
     if (this.tankModules && this.tankModules.gunBarrel < 15) { this.ui.toast("🚫 140mm BARREL DESTROYED! Repair at front hood [F] or Garage!", true); return; }
     if (this.tankModules && this.tankModules.gunBreech < 18 && Math.random() < 0.35) {
       if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
@@ -199,7 +200,8 @@ Object.assign(KK.Game.prototype, {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
     const isEisen = (vs.vehicleId === "pzkpfw_140_2");
-    if ((vs.vehicleId !== "pzkpfw_140a4" && !isEisen) || this.t72CoaxCd > 0) return;
+    const isMaus = (vs.vehicleId === "pzkpfw_maus_m");
+    if ((vs.vehicleId !== "pzkpfw_140a4" && !isEisen && !isMaus) || this.t72CoaxCd > 0) return;
     if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast(isEisen ? "🚫 30mm ROTARY CIWS SILENCED! Repair [F]!" : "🚫 40mm AUTOKANONE BARREL SILENCED! Repair [F]!", true); return; }
     if ((vs.p140AutoAmmo || 0) <= 0) return;
     this.t72CoaxCd = isEisen ? 0.068 : 0.22;
@@ -293,7 +295,7 @@ Object.assign(KK.Game.prototype, {
   fireT72MainCannon() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    if (vs.vehicleId === "pzkpfw_140a4" || vs.vehicleId === "pzkpfw_140_2") { this.fireP140MainCannon(); return; }
+    if (vs.vehicleId === "pzkpfw_140a4" || vs.vehicleId === "pzkpfw_140_2" || vs.vehicleId === "pzkpfw_maus_m") { this.fireP140MainCannon(); return; }
     if (vs.vehicleId !== "t72" && vs.vehicleId !== "harimau") return;
     if (this.turretPopActive || vs.burnedOut) {
       if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
@@ -444,7 +446,7 @@ Object.assign(KK.Game.prototype, {
   fireT72Coax145() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    if (vs.vehicleId === "pzkpfw_140a4" || vs.vehicleId === "pzkpfw_140_2") { this.fireP140AutoKanone40mm(); return; }
+    if (vs.vehicleId === "pzkpfw_140a4" || vs.vehicleId === "pzkpfw_140_2" || vs.vehicleId === "pzkpfw_maus_m") { this.fireP140AutoKanone40mm(); return; }
     if ((vs.vehicleId !== "t72" && vs.vehicleId !== "harimau") || this.t72CoaxCd > 0) return;
     if (this.turretPopActive || vs.burnedOut) return;
     if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast("🚫 SECONDARY 14.5mm BARREL SILENCED! Repair [F]!", true); return; }

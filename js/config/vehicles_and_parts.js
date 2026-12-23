@@ -460,6 +460,13 @@ KK.ENGINES = {
     throttleResp: 8.6, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 26, antiLag: false,
     soundProfile: { subWave: "sawtooth", bodyWave: "sawtooth", growlWave: "triangle", subMult: 0.44, bodyMult: 0.92, growlMult: 1.85, subLvl: 0.96, bodyLvl: 0.66, growlLvl: 0.48, filterBase: 105, filterMax: 620, wobbleHz: 16.5, wobbleAmt: 0.24, airLvl: 0.115, warmth: 16 }
   },
+  maus_hybrid_2800: {
+    id: "maus_hybrid_2800", name: "Porsche-Directive Hybrid-Electric Twin-Turbine (2,800 HP)", layout: "EMP-Hard Series Diesel-Electric Traction Drive",
+    price: 195000, fuelType: "diesel", stockHp: 2800, baseTorqueNm: 11200,
+    peakTorqueRpm: 1200, redlineRpm: 2400, idleRpm: 480, basePitch: 0.36, heatRate: 0.34,
+    throttleResp: 9.2, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 28, antiLag: false,
+    soundProfile: { subWave: "sawtooth", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.40, bodyMult: 0.88, growlMult: 2.15, subLvl: 0.98, bodyLvl: 0.62, growlLvl: 0.52, filterBase: 95, filterMax: 780, wobbleHz: 18.0, wobbleAmt: 0.22, airLvl: 0.135, warmth: 14 }
+  },
   pindad_215_td: {
     id: "pindad_215_td", name: "DT Trindad 5.2L Intercooled Turbodiesel (215 HP)", layout: "Inline-4 Tactical Turbodiesel",
     price: 11500, fuelType: "diesel", stockHp: 215, baseTorqueNm: 760,
@@ -1101,6 +1108,37 @@ KK.VEHICLES = {
     ],
     desc: 'Ultimate Silver Directive Super-Heavy Land Dreadnought (Dev-Only: Silver)! 118T Quad-Track 4-Pod Chassis, 2,600 HP Twin-V12 Marine Diesel, Twin-Barrel 140mm Rh-140/56 ETC Simultaneous Salvo Cannon, 6-Barrel 30mm Rotary CIWS, 6-Tube 122mm Bustle Siege Rockets, Cast Elliptical Glacis, Built-In Hydraulic Siege Dozer & Donnerschild A8 APS!'
   },
+  pzkpfw_maus_m: {
+    id: "pzkpfw_maus_m", brand: "silver_directive", name: 'PzKpfw VIII "Maus-M" (Modernized)', category: "188T Dev-Exclusive Modernized Super-Heavy Bunker-Tank",
+    suspensionType: "Enclosed 1.1m-Wide Heavy Maus Bogie Suspension (14 Roadwheels)",
+    price: 0, secretUnlock: true, devOnly: true, isTracked: true, rearEngine: false, isSchreckensfurst: true, isMausModern: true, empImmune: true,
+    color: "#2b323b", accentColor: "#e63946", massKg: 188000, cargoSlots: 0, enclosedCargo: true,
+    bodyLen: 10.20, bodyWidth: 3.85, bodyHeight: 3.65, cogOffsetY: 0.42, intakeHeight: 3.20,
+    fuelCapacity: 3800, stockEngineId: "maus_hybrid_2800",
+    compatibleEngines: ["maus_hybrid_2800", "mdv24_marine", "mdv16_diesel"],
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 6.80, defaultGears: [7.80, 5.10, 3.45, 2.40, 1.68, 1.22, 0.90],
+    wheelRadius: 0.46, wheelWidth: 1.06, restLength: 0.62, maxTravel: 0.50,
+    baseSpringK: 960000, baseDamperC: 112000, baseAntiRoll: 520000, maxSteerDeg: 28, brakeForce: 1150000,
+    bedOffset: { x: 0, y: 2.3, z: -3.2 },
+    wheels: [
+      { id: "L1", x: -1.42, y: 0.50, z:  3.55, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.42, y: 0.50, z:  3.55, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.42, y: 0.50, z:  2.36, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.42, y: 0.50, z:  2.36, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.42, y: 0.50, z:  1.18, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.42, y: 0.50, z:  1.18, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.42, y: 0.50, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.42, y: 0.50, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.42, y: 0.50, z: -1.18, steer: false, axle: "mid3"   },
+      { id: "R5", x:  1.42, y: 0.50, z: -1.18, steer: false, axle: "mid3"   },
+      { id: "L6", x: -1.42, y: 0.50, z: -2.36, steer: false, axle: "rear"   },
+      { id: "R6", x:  1.42, y: 0.50, z: -2.36, steer: false, axle: "rear"   },
+      { id: "L7", x: -1.42, y: 0.50, z: -3.55, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R7", x:  1.42, y: 0.50, z: -3.55, steer: true,  steerScale: -0.6, axle: "rear2"  }
+    ],
+    desc: 'Modernized Silver Directive 188-Ton PzKpfw VIII Maus-M (Dev-Only: Silver)! Iconic monolithic Maus hull & rear curved-mantlet turret upgraded with 2,800 HP Porsche-Directive Hybrid-Electric drive, 128mm KwK 44/M ETC + coax 75mm, roof 30mm RWS, Winter-Basalt NERA skirts, Zielfalken CITV & Donnerschild A9 Hard-Kill APS!'
+  },
   kamaz: {
     id: "kamaz", brand: "kamaz", name: "Kamstroy K-4310 6x6 Heavy Truck", category: "End-Game Soviet 6x6 Monster",
     suspensionType: "Heavy Front Leafs + Rear 6x6 Tandem Walking-Beam Bogie",
@@ -1619,19 +1657,21 @@ KK.ensurePartsInitialized = function(vState) {
   if (!vState.bm21FireMode) vState.bm21FireMode = "single"; // single | salvo
   if (typeof vState.shilkaAmmo !== "number") vState.shilkaAmmo = (vState.vehicleId === "shilka") ? 800 : 0;
   const isEisen = (vState.vehicleId === "pzkpfw_140_2");
-  const isP140Fam = (vState.vehicleId === "pzkpfw_140a4" || isEisen);
-  if (typeof vState.p140ApAmmo !== "number") vState.p140ApAmmo = isEisen ? 28 : (isP140Fam ? 14 : 0);
-  if (typeof vState.p140HeshAmmo !== "number") vState.p140HeshAmmo = isEisen ? 20 : (isP140Fam ? 10 : 0);
-  if (typeof vState.p140ThermAmmo !== "number") vState.p140ThermAmmo = isEisen ? 16 : (isP140Fam ? 8 : 0);
+  const isMaus = (vState.vehicleId === "pzkpfw_maus_m");
+  const isP140Fam = (vState.vehicleId === "pzkpfw_140a4" || isEisen || isMaus);
+  if (typeof vState.p140ApAmmo !== "number") vState.p140ApAmmo = (isEisen || isMaus) ? 28 : (isP140Fam ? 14 : 0);
+  if (typeof vState.p140HeshAmmo !== "number") vState.p140HeshAmmo = (isEisen || isMaus) ? 20 : (isP140Fam ? 10 : 0);
+  if (typeof vState.p140ThermAmmo !== "number") vState.p140ThermAmmo = (isEisen || isMaus) ? 16 : (isP140Fam ? 8 : 0);
   if (typeof vState.p140RlgAmmo !== "number") vState.p140RlgAmmo = isEisen ? 16 : (isP140Fam ? 8 : 0);
   if (typeof vState.p140SiegeRockets !== "number") vState.p140SiegeRockets = isEisen ? 18 : 0;
-  if (typeof vState.p140AutoAmmo !== "number") vState.p140AutoAmmo = isEisen ? 600 : (isP140Fam ? 240 : 0);
+  if (typeof vState.p140AutoAmmo !== "number") vState.p140AutoAmmo = isEisen ? 600 : (isMaus ? 450 : (isP140Fam ? 240 : 0));
   if (!vState.p140ShellType) vState.p140ShellType = "ap140";
   if (isP140Fam && vState.upgrades) {
     vState.upgrades.ledLightbar = true;
     vState.upgrades.hdWinch = true;
     if (vState.vehicleId === "pzkpfw_140a4" && typeof vState.upgrades.sturmKit === "undefined") vState.upgrades.sturmKit = false;
     if (isEisen && typeof vState.upgrades.eisenOverdrive === "undefined") vState.upgrades.eisenOverdrive = false;
+    if (isMaus && typeof vState.upgrades.mausModernArmor === "undefined") vState.upgrades.mausModernArmor = false;
   }
   if (vState.health) {
     if (typeof vState.health.lightbar !== "number") vState.health.lightbar = 100;

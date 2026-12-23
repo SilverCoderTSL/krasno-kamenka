@@ -74,8 +74,8 @@ Object.assign(KK.Game.prototype, {
   },
 
   resupplyTankAmmo() {
-    if (!this.ownedVehicles.t72 && !this.ownedVehicles.bm21 && !this.ownedVehicles.shilka && !this.ownedVehicles.pzkpfw_140a4 && !this.ownedVehicles.pzkpfw_140_2 && !this.ownedVehicles.harimau && !this.ownedVehicles.komodo_std && !this.ownedVehicles.komodo_turret && !this.ownedVehicles.btr80) return;
-    const cost = (this.vehicle.vState.vehicleId === "pzkpfw_140a4" || this.vehicle.vState.vehicleId === "pzkpfw_140_2") ? 0 : 1800;
+    if (!this.ownedVehicles.t72 && !this.ownedVehicles.bm21 && !this.ownedVehicles.shilka && !this.ownedVehicles.pzkpfw_140a4 && !this.ownedVehicles.pzkpfw_140_2 && !this.ownedVehicles.pzkpfw_maus_m && !this.ownedVehicles.harimau && !this.ownedVehicles.komodo_std && !this.ownedVehicles.komodo_turret && !this.ownedVehicles.btr80) return;
+    const cost = (this.vehicle.vState.vehicleId === "pzkpfw_140a4" || this.vehicle.vState.vehicleId === "pzkpfw_140_2" || this.vehicle.vState.vehicleId === "pzkpfw_maus_m") ? 0 : 1800;
     if (this.money < cost) { this.ui.toast(`Need $${cost.toLocaleString()} to resupply Soviet armored ordnance!`, true); return; }
     this.money -= cost;
     if (this.ownedVehicles.t72) {
@@ -92,6 +92,7 @@ Object.assign(KK.Game.prototype, {
     this.ammoRackLIntact = true; this.ammoRackRIntact = true;
     if (this.ownedVehicles.pzkpfw_140a4) { const p = this.ownedVehicles.pzkpfw_140a4; p.p140ApAmmo = 14; p.p140HeshAmmo = 10; p.p140ThermAmmo = 8; p.p140RlgAmmo = 8; p.p140AutoAmmo = 240; }
     if (this.ownedVehicles.pzkpfw_140_2) { const e = this.ownedVehicles.pzkpfw_140_2; e.p140ApAmmo = 28; e.p140HeshAmmo = 20; e.p140ThermAmmo = 16; e.p140RlgAmmo = 16; e.p140SiegeRockets = 18; e.p140AutoAmmo = 600; }
+    if (this.ownedVehicles.pzkpfw_maus_m) { const m = this.ownedVehicles.pzkpfw_maus_m; m.p140ApAmmo = 28; m.p140HeshAmmo = 20; m.p140ThermAmmo = 16; m.p140RlgAmmo = 16; m.p140AutoAmmo = 450; }
     const curVs = this.vehicle.vState;
     let toastMsg = "Armored Ordnance Resupplied (-$1,800)!";
     if (curVs.vehicleId === "komodo_turret") {
@@ -123,6 +124,9 @@ Object.assign(KK.Game.prototype, {
     } else if (curVs.vehicleId === "pzkpfw_140_2") {
       curVs.p140ApAmmo = 28; curVs.p140HeshAmmo = 20; curVs.p140ThermAmmo = 16; curVs.p140RlgAmmo = 16; curVs.p140SiegeRockets = 18; curVs.p140AutoAmmo = 600;
       toastMsg = "PzKpfw 140-II EISENKOLOSS FULL RESUPPLY: Twin-140mm + 18x 122mm Siege Rockets + 600x 30mm CIWS (FREE)!";
+    } else if (curVs.vehicleId === "pzkpfw_maus_m") {
+      curVs.p140ApAmmo = 28; curVs.p140HeshAmmo = 20; curVs.p140ThermAmmo = 16; curVs.p140RlgAmmo = 16; curVs.p140AutoAmmo = 450;
+      toastMsg = "PzKpfw VIII MAUS-M FULL RESUPPLY: 128mm KwK 44/M ETC + 450x 30mm RWS (FREE)!";
     }
     this._resetEraCharges();
     this.audio.playCash(); this.audio.playWrench();
@@ -142,7 +146,7 @@ Object.assign(KK.Game.prototype, {
         : "BM-21 GRAD FIRE MODE [R]: PRECISION SINGLE ROCKET");
       return;
     }
-    if (this.vehicle.vState.vehicleId === "pzkpfw_140a4" || this.vehicle.vState.vehicleId === "pzkpfw_140_2") {
+    if (this.vehicle.vState.vehicleId === "pzkpfw_140a4" || this.vehicle.vState.vehicleId === "pzkpfw_140_2" || this.vehicle.vState.vehicleId === "pzkpfw_maus_m") {
       const vs = this.vehicle.vState;
       const ord = vs.vehicleId === "pzkpfw_140_2"
         ? ["ap140", "hesh140", "therm140", "rlg140", "siege122"]
@@ -1089,6 +1093,9 @@ Object.assign(KK.Game.prototype, {
     const hasK5 = (id === "t72" && !!(vs && vs.upgrades && vs.upgrades.t72Kontakt5 && !(vs.stowedUpgrades && vs.stowedUpgrades.t72Kontakt5)));
     const hasSturm = !!(vs && vs.upgrades && vs.upgrades.sturmKit && !(vs.stowedUpgrades && vs.stowedUpgrades.sturmKit));
     const sturmAdd = hasSturm ? 85 : 0;
+    if (spec && spec.isMausModern) {
+      return { front: 1450, turret: 1650, turretFront: 1650, turretSide: 740, turretRear: 380, sideFront: 680, sideRear: 440, rear: 360, roof: 210, belly: 260, hasEra: true };
+    }
     if (spec && spec.isEisenkoloss) {
       return { front: 1180, turret: 1380, turretFront: 1380, turretSide: 580, turretRear: 260, sideFront: 560, sideRear: 320, rear: 260, roof: 165, belly: 220, hasEra: true };
     }
@@ -2089,20 +2096,63 @@ Object.assign(KK.Game.prototype, {
     }
     if (this._apsCooldownUntil && now < this._apsCooldownUntil) return;
     this._apsCharges--;
-    this._apsCooldownUntil = now + 3.5;
+    this._apsCooldownUntil = now + 3.2;
     this.apsFlashTimer = 0.65;
-    if (this.audio.playApsIntercept) this.audio.playApsIntercept();
+    if (this.audio && this.audio.playApsIntercept) this.audio.playApsIntercept();
+    this.cameraShake = Math.max(this.cameraShake || 0, 0.32);
+
+    // Physical Hard-Kill Counter-Munition EFP Airbursts around all 4 quadrants (Trophy / Arena-M style!)
+    if (this.vehicle && this.particles) {
+      const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 2.3, vz = this.vehicle.pos.z;
+      for (let q = 0; q < 4; q++) {
+        const ang = (q * Math.PI * 0.5) + Math.PI * 0.25 + (this.btrTurretYaw || 0);
+        const dx = Math.sin(ang), dz = Math.cos(ang);
+        const bx = vx + dx * 6.8, by = vy + 1.0, bz = vz + dz * 6.8;
+        if (this._spawnTracerBeam) {
+          this._spawnTracerBeam(vx + dx * 1.6, vy + 0.3, vz + dz * 1.6, bx, by, bz, 0xffd166, 0.075);
+        }
+        // Bright tungsten-shrapnel sparks + crisp cordite airburst smoke puff
+        for (let k = 0; k < 8; k++) {
+          this.particles.emitRGB(
+            bx + (Math.random() - 0.5) * 0.9, by + (Math.random() - 0.5) * 0.8, bz + (Math.random() - 0.5) * 0.9,
+            dx * (8 + Math.random() * 10) + (Math.random() - 0.5) * 9,
+            1.2 + Math.random() * 4.5,
+            dz * (8 + Math.random() * 10) + (Math.random() - 0.5) * 9,
+            1.0, 0.78 + Math.random() * 0.2, 0.28, 0.34 + Math.random() * 0.22, -7.5, 0.75
+          );
+        }
+        this.particles.emitRGB(bx, by, bz, dx * 2.2, 1.6, dz * 2.2, 0.76, 0.74, 0.70, 2.2, 0.4, 1.35);
+      }
+    }
+
+    let intercepted = 0;
     if (this.cryptids && this.cryptids.projectiles) {
       for (let i = this.cryptids.projectiles.length - 1; i >= 0; i--) {
         const pr = this.cryptids.projectiles[i];
-        if (Math.hypot(pr.gx - this.vehicle.pos.x, pr.gz - this.vehicle.pos.z) < 42) {
-          this.particles.emitCrashBurst(pr.gx, pr.gy, pr.gz, 1.4, "rock", this.weather.weather);
+        if (Math.hypot(pr.gx - this.vehicle.pos.x, pr.gz - this.vehicle.pos.z) < 48) {
+          this.particles.emitCrashBurst(pr.gx, pr.gy, pr.gz, 1.6, "rock", this.weather.weather);
           this.scene.remove(pr.mesh);
           this.cryptids.projectiles.splice(i, 1);
+          intercepted++;
+        }
+      }
+    }
+    // Also intercept incoming Bastion-140 coastal/flak shells within 50m!
+    if (this.aiFortress && Array.isArray(this.aiFortress.activeShells)) {
+      for (let i = this.aiFortress.activeShells.length - 1; i >= 0; i--) {
+        const sh = this.aiFortress.activeShells[i];
+        if (Math.hypot(sh.gx - this.vehicle.pos.x, sh.gz - this.vehicle.pos.z) < 52) {
+          if (this.particles) this.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 2.1, "rock", this.weather.weather);
+          if (sh.mesh) this.scene.remove(sh.mesh);
+          this.aiFortress.activeShells.splice(i, 1);
+          intercepted++;
         }
       }
     }
     if (this.skinwalker) this.skinwalker.repel(this.audio);
+    if (intercepted > 0 && this.ui) {
+      this.ui.toast(`🛡️ DONNERSCHILD HARD-KILL APS INTERCEPTED ${intercepted} INCOMING THREAT${intercepted > 1 ? "S" : ""}!`);
+    }
   },
 
   _hitOceanCryptids(rx, ry, rz, dmg = 22) {

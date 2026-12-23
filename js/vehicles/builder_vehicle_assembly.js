@@ -2704,7 +2704,13 @@ Object.assign(KK.VehicleBuilder, {
         }
 
         if (p140SturmGroup && state.t72Upgrades) p140SturmGroup.visible = !!state.t72Upgrades.sturmKit && !(state.stowedUpgrades && state.stowedUpgrades.sturmKit);
-        if (p140ApsFlash) p140ApsFlash.visible = (state.apsFlashTimer || 0) > 0;
+        if (p140ApsFlash) {
+          const apsOn = (state.apsFlashTimer || 0) > 0;
+          p140ApsFlash.visible = apsOn;
+          if (apsOn && p140ApsFlash.userData && p140ApsFlash.userData.updateApsFx) {
+            p140ApsFlash.userData.updateApsFx(Math.min(1, (state.apsFlashTimer || 0) / 0.65));
+          }
+        }
         if (p140XrayAnim && state.xrayActive) {
           if (tankTurretPivot) {
             p140XrayAnim.turX.position.copy(tankTurretPivot.position);

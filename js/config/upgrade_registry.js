@@ -173,6 +173,14 @@
       stats: { armorBonusMm: 150, turretSlewMult: 1.22, hpMult: 1.12 }
     },
     {
+      id: "mausModernArmor", slot: "addon_front", category: "armor",
+      name: "Maus-M Composite Bunker-Plating & Overdrive",
+      price: 0,
+      desc: "Bolts extra Silver Directive composite skirts (+220mm RHA) & boosts Porsche-Directive hybrid traction motors (+25% torque & +25% turret traverse)!",
+      appliesTo: (spec) => spec.id === "pzkpfw_maus_m",
+      stats: { armorBonusMm: 220, turretSlewMult: 1.25, torqueMult: 1.25, hpMult: 1.18 }
+    },
+    {
       id: "t72Kontakt5", slot: "addon_front", category: "armor", t72Only: true
     },
     {
@@ -180,7 +188,7 @@
     },
     {
       id: "bullbar", slot: "addon_front", category: "armor",
-      appliesTo: (spec) => spec.id !== "pzkpfw_140a4" && spec.id !== "pzkpfw_140_2"
+      appliesTo: (spec) => spec.id !== "pzkpfw_140a4" && spec.id !== "pzkpfw_140_2" && spec.id !== "pzkpfw_maus_m"
     },
     {
       id: "hdWinch", slot: "addon_front", category: "utility"
@@ -202,7 +210,7 @@
     },
     {
       id: "snorkel", slot: "addon_roof", category: "utility",
-      appliesTo: (spec) => spec.id !== "t72" && spec.id !== "pzkpfw_140a4" && spec.id !== "pzkpfw_140_2"
+      appliesTo: (spec) => spec.id !== "t72" && spec.id !== "pzkpfw_140a4" && spec.id !== "pzkpfw_140_2" && spec.id !== "pzkpfw_maus_m"
     },
     {
       id: "ledLightbar", slot: "addon_roof", category: "utility"

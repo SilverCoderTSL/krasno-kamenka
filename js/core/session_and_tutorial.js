@@ -817,6 +817,9 @@ Object.assign(KK.Game.prototype, {
       if (!this.ownedVehicles.pzkpfw_140_2 || this.ownedVehicles.pzkpfw_140_2.vehicleId !== "pzkpfw_140_2" || !KK.ENGINES[this.ownedVehicles.pzkpfw_140_2.engineId]) {
         this.ownedVehicles.pzkpfw_140_2 = KK.createDefaultVehicleState("pzkpfw_140_2");
       }
+      if (!this.ownedVehicles.pzkpfw_maus_m || this.ownedVehicles.pzkpfw_maus_m.vehicleId !== "pzkpfw_maus_m" || !KK.ENGINES[this.ownedVehicles.pzkpfw_maus_m.engineId]) {
+        this.ownedVehicles.pzkpfw_maus_m = KK.createDefaultVehicleState("pzkpfw_maus_m");
+      }
       if (!this.ownedVehicles.nsx_typer || this.ownedVehicles.nsx_typer.vehicleId !== "nsx_typer" || !KK.ENGINES[this.ownedVehicles.nsx_typer.engineId]) {
         this.ownedVehicles.nsx_typer = KK.createDefaultVehicleState("nsx_typer");
       }
@@ -837,6 +840,10 @@ Object.assign(KK.Game.prototype, {
       if (this.ownedVehicles.pzkpfw_140_2) {
         delete this.ownedVehicles.pzkpfw_140_2;
         if (this.activeVehicleId === "pzkpfw_140_2") this.switchVehicle("uaz452", true);
+      }
+      if (this.ownedVehicles.pzkpfw_maus_m) {
+        delete this.ownedVehicles.pzkpfw_maus_m;
+        if (this.activeVehicleId === "pzkpfw_maus_m") this.switchVehicle("uaz452", true);
       }
       if (this.ownedVehicles.nsx_typer) {
         delete this.ownedVehicles.nsx_typer;
