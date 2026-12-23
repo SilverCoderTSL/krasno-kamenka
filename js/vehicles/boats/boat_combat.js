@@ -61,24 +61,35 @@ Object.assign(KK.BoatManager.prototype, {
     const tracerColors = { HE: 0xffb703, AP: 0x38bdf8, VT: 0xfef08a };
 
     gun.recoil = 1.0;
-    const lockedTgt = (boat === this.activeBoat && game) ? this.getLockedNavalTarget(boat, game) : null;
-    const fcsSol = lockedTgt ? this.computeNavalFcsSolution(boat, lockedTgt, cal) : null;
     const isAAFire = (shellType === "VT" || gun.group === "aa" || cal <= 105);
     const maxElevF = isAAFire ? 1.48 : 0.78;
-    const fireYaw = gun.yawPiv ? ((boat.yaw || 0) + gun.yawPiv.rotation.y) : (fcsSol ? fcsSol.worldYaw : Math.atan2(aimDir.x, aimDir.z));
-    const elevPitch = fcsSol
+    this.boatLocalToWorld(boat, gun.localPos.x, gun.localPos.y, gun.localPos.z, this._tmpV);
+    const baseOx = this._tmpV.x, baseOy = this._tmpV.y + 0.5, baseOz = this._tmpV.z;
+
+    const lockedTgt = (boat === this.activeBoat && game) ? this.getLockedNavalTarget(boat, game) : null;
+    const fcsSol = lockedTgt ? this.computeNavalFcsSolution(boat, lockedTgt, cal, isAAFire, { x: baseOx, y: baseOy, z: baseOz }) : null;
+    let fireYaw = gun.yawPiv ? ((boat.yaw || 0) + gun.yawPiv.rotation.y) : (fcsSol ? fcsSol.worldYaw : Math.atan2(aimDir.x, aimDir.z));
+    let elevPitch = fcsSol
       ? (gun.pitchPiv ? Math.max(-0.22, Math.min(maxElevF, -gun.pitchPiv.rotation.x)) : fcsSol.elevPitch)
       : (gun.pitchPiv
         ? Math.max(-0.22, Math.min(maxElevF, -gun.pitchPiv.rotation.x + (cal >= 200 ? 0.055 : (cal >= 75 ? 0.030 : 0.012))))
         : Math.max(-0.25, Math.min(maxElevF, Math.asin(Math.max(-1, Math.min(1, aimDir.y))) + (isAAFire ? 0.015 : 0.040))));
+    // When radar FCS is locked and this turret has slewed within ~6° of target, fire on the exact per-turret parallax-compensated FCS solution!
+    if (fcsSol) {
+      let yErr = fcsSol.worldYaw - fireYaw;
+      while (yErr > Math.PI) yErr -= Math.PI * 2;
+      while (yErr < -Math.PI) yErr += Math.PI * 2;
+      if (Math.abs(yErr) < 0.11) {
+        fireYaw = fcsSol.worldYaw;
+        elevPitch = fcsSol.elevPitch;
+      }
+    }
     const cosP = Math.cos(elevPitch);
     const fDirX = Math.sin(fireYaw) * cosP;
     const fDirY = Math.sin(elevPitch);
     const fDirZ = Math.cos(fireYaw) * cosP;
 
     const rightX = Math.cos(fireYaw), rightZ = -Math.sin(fireYaw);
-    this.boatLocalToWorld(boat, gun.localPos.x, gun.localPos.y, gun.localPos.z, this._tmpV);
-    const baseOx = this._tmpV.x, baseOy = this._tmpV.y + 0.5, baseOz = this._tmpV.z;
 
     let fired = 0;
     for (let bi = 0; bi < numBarrels; bi++) {
@@ -87,7 +98,9 @@ Object.assign(KK.BoatManager.prototype, {
       fired++;
 
       const latOff = numBarrels === 3 ? (bi - 1) * bSpread : (numBarrels === 2 ? (bi === 0 ? -bSpread * 0.5 : bSpread * 0.5) : 0);
-      const spread = cal >= 200 ? 0.014 : (cal >= 75 ? 0.012 : 0.022);
+      const spread = fcsSol
+        ? (cal >= 200 ? 0.0032 : (cal >= 75 ? 0.0042 : 0.0065))
+        : (cal >= 200 ? 0.012 : (cal >= 75 ? 0.010 : 0.018));
       const rx = fDirX + (Math.random() - 0.5) * spread;
       const ry = fDirY + (Math.random() - 0.5) * spread * 0.5;
       const rz = fDirZ + (Math.random() - 0.5) * spread;

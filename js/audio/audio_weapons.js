@@ -1459,52 +1459,88 @@ Object.assign(KK.AudioEngine.prototype, {
 
   playPlaneCannon(cal = 25, isCockpit = false, pan = 0, vol = 1.0, isRail = false) {
     if (!this.started || !this.ctx || this.muted) return;
-    const t = this.ctx.currentTime;
-    const bus = this.weaponDryBus || this.compressor || this.master;
-    const gainScale = (isCockpit ? 0.62 : 0.92) * Math.max(0.2, Math.min(1.2, vol));
-    const jit = 0.92 + Math.random() * 0.16;
+    const now = this.ctx.currentTime;
+    const out = this.gunBus || this.weaponBus || this.master;
+    const dry = this.weaponDryBus || this.master;
+    const isHeavy = (cal >= 28 || isRail);
+    const isRotary = (!isRail && cal <= 21);
+    const gritCurve = this._weaponGritCurve || (this._makeWarmSaturation ? this._makeWarmSaturation(12) : null);
+    const jit = 0.93 + Math.random() * 0.14;
+    const ampJit = 0.92 + Math.random() * 0.16;
+    const gainScale = (isCockpit ? 0.78 : 1.05) * Math.max(0.25, Math.min(1.25, vol)) * ampJit;
 
-    // 1. Heavy autocannon muzzle thump (rotary buzzsaw for 20-25mm, chest-thumping percussion for 30-35mm)
-    const body = this.ctx.createOscillator();
-    body.type = (isRail || cal <= 25) ? "sawtooth" : "triangle";
-    const f0 = (isRail ? 245 : (cal >= 30 ? 148 : 215)) * jit;
-    body.frequency.setValueAtTime(f0, t);
-    body.frequency.exponentialRampToValueAtTime(isRail ? 44 : 36, t + (cal >= 30 ? 0.11 : 0.075));
-    const bg = this.ctx.createGain();
-    bg.gain.setValueAtTime(0.44 * gainScale, t);
-    bg.gain.exponentialRampToValueAtTime(0.001, t + (cal >= 30 ? 0.12 : 0.085));
-    body.connect(bg); bg.connect(bus);
-    body.start(t); body.stop(t + 0.13);
-
-    // 2. Supersonic crack / electromagnetic rail discharge snap (randomized buffer offset -> ZERO comb-filtering!)
-    if (this.noiseBuf) {
-      const n = this.ctx.createBufferSource();
-      n.buffer = this.noiseBuf;
-      n.playbackRate.value = 0.88 + Math.random() * 0.24;
-      const bp = this.ctx.createBiquadFilter();
-      bp.type = "bandpass";
-      bp.frequency.setValueAtTime((isRail ? 3400 : (cal >= 30 ? 1550 : 2350)) * jit, t);
-      bp.frequency.exponentialRampToValueAtTime(isRail ? 780 : 400, t + 0.075);
-      bp.Q.value = isRail ? 2.4 : 1.05;
-      const ng = this.ctx.createGain();
-      ng.gain.setValueAtTime(0.38 * gainScale, t);
-      ng.gain.exponentialRampToValueAtTime(0.001, t + 0.085);
-      n.connect(bp); bp.connect(ng); ng.connect(bus);
-      const maxOff = Math.max(0, (this.noiseBuf.duration || 1.0) - 0.12);
-      n.start(t, Math.random() * maxOff, 0.095);
+    // 1. Sharp supersonic muzzle-brake crack (0-42ms transient bite)
+    const crackDur = isHeavy ? 0.046 : (isRotary ? 0.028 : 0.036);
+    const crackSrc = this._spawnWeaponNoise ? this._spawnWeaponNoise(now, crackDur + 0.015, true, jit) : null;
+    if (crackSrc) {
+      const hp = this.ctx.createBiquadFilter();
+      hp.type = "highpass";
+      hp.frequency.value = (isRail ? 2200 : (isHeavy ? 1500 : (isRotary ? 2050 : 1750))) * jit;
+      const cg = this.ctx.createGain();
+      cg.gain.setValueAtTime((isCockpit ? 0.62 : 0.95) * gainScale, now);
+      cg.gain.exponentialRampToValueAtTime(0.001, now + crackDur);
+      crackSrc.connect(hp); hp.connect(cg); cg.connect(out);
     }
 
-    // 3. Electromagnetic rail harmonic whine-chirp for F-205E 35mm Twin Rail-Autocannon
+    // 2. Heavy saturated propellant muzzle bark (tearing low-mid cannon roar, NOT a pebble click!)
+    const barkDur = (isHeavy ? 0.21 : (isRotary ? 0.125 : 0.165)) * (0.94 + Math.random() * 0.12);
+    const barkSrc = this._spawnWeaponNoise ? this._spawnWeaponNoise(now + 0.002, barkDur + 0.025, false, 0.88 + Math.random() * 0.18) : null;
+    if (barkSrc) {
+      const bp = this.ctx.createBiquadFilter();
+      bp.type = "bandpass";
+      bp.frequency.setValueAtTime((isHeavy ? 1180 : (isRotary ? 1580 : 1360)) * jit, now + 0.002);
+      bp.frequency.exponentialRampToValueAtTime(isHeavy ? 165 : (isRotary ? 250 : 210), now + barkDur);
+      bp.Q.value = isHeavy ? 0.68 : 0.76;
+      const sh = this.ctx.createWaveShaper();
+      if (gritCurve) sh.curve = gritCurve;
+      const bg = this.ctx.createGain();
+      bg.gain.setValueAtTime((isHeavy ? 0.96 : 0.84) * gainScale, now + 0.002);
+      bg.gain.exponentialRampToValueAtTime(0.001, now + barkDur);
+      barkSrc.connect(bp); bp.connect(sh); sh.connect(bg); bg.connect(out);
+    }
+
+    // 3. Chest-thumping cannon breech / fuselage sub-bass percussion (28-145Hz)
+    const bodyDur = isHeavy ? 0.195 : (isRotary ? 0.115 : 0.155);
+    const body = this.ctx.createOscillator();
+    body.type = isRotary ? "sawtooth" : "triangle";
+    const f0 = (isRail ? 158 : (isHeavy ? 118 : (isRotary ? 162 : 138))) * jit;
+    const fEnd = isHeavy ? 27 : (isRotary ? 44 : 34);
+    body.frequency.setValueAtTime(f0, now + 0.003);
+    body.frequency.exponentialRampToValueAtTime(fEnd, now + bodyDur);
+    const lp = this.ctx.createBiquadFilter();
+    lp.type = "lowpass";
+    lp.frequency.value = isCockpit ? 310 : (isHeavy ? 380 : 480);
+    const pGain = this.ctx.createGain();
+    pGain.gain.setValueAtTime((isCockpit ? 0.95 : (isHeavy ? 0.92 : 0.78)) * gainScale, now + 0.003);
+    pGain.gain.exponentialRampToValueAtTime(0.001, now + bodyDur + 0.015);
+    body.connect(lp); lp.connect(pGain); pGain.connect(out);
+    body.start(now + 0.003); body.stop(now + bodyDur + 0.025);
+
+    // 4. Mechanical steel breech / rotary-barrel clack (stronger inside cockpit)
+    if (this._playSteelPartials) {
+      this._playSteelPartials(
+        dry,
+        now + 0.012,
+        isHeavy
+          ? [[620, 0.45, 0.052], [1180, 0.34, 0.036]]
+          : [[980, 0.42, 0.030], [1860, 0.26, 0.020]],
+        (isCockpit ? 0.38 : 0.18) * gainScale
+      );
+    }
+
+    // 5. Electromagnetic rail discharge harmonic sweep for F-205E 35mm Twin Rail-Autocannon
     if (isRail) {
       const em = this.ctx.createOscillator();
-      em.type = "sine";
-      em.frequency.setValueAtTime(1950 * jit, t);
-      em.frequency.exponentialRampToValueAtTime(420, t + 0.065);
+      em.type = "sawtooth";
+      em.frequency.setValueAtTime(1650 * jit, now);
+      em.frequency.exponentialRampToValueAtTime(240, now + 0.095);
+      const emBp = this.ctx.createBiquadFilter();
+      emBp.type = "bandpass"; emBp.frequency.value = 1100; emBp.Q.value = 1.4;
       const eg = this.ctx.createGain();
-      eg.gain.setValueAtTime(0.18 * gainScale, t);
-      eg.gain.exponentialRampToValueAtTime(0.001, t + 0.07);
-      em.connect(eg); eg.connect(bus);
-      em.start(t); em.stop(t + 0.075);
+      eg.gain.setValueAtTime(0.24 * gainScale, now);
+      eg.gain.exponentialRampToValueAtTime(0.001, now + 0.105);
+      em.connect(emBp); emBp.connect(eg); eg.connect(out);
+      em.start(now); em.stop(now + 0.11);
     }
   },
 

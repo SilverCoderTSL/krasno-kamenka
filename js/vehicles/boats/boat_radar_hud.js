@@ -138,26 +138,45 @@ Object.assign(KK.BoatManager.prototype, {
     return found;
   },
 
-  // Exact parabolic gravity-compensated + target-velocity lead Fire-Control Solution!
-  computeNavalFcsSolution(boat, tgt, cal = 305) {
+  // Exact iterative parabolic gravity-compensated + target-velocity lead Fire-Control Solution!
+  computeNavalFcsSolution(boat, tgt, cal = 305, isAAFire = null, originPos = null) {
     if (!boat || !tgt) return null;
-    const isAA = (tgt.kind === "AIR" || cal <= 105);
+    const isAA = (isAAFire !== null && isAAFire !== undefined) ? !!isAAFire : (cal <= 105);
     const v0 = isAA ? 720 : (cal >= 380 ? 560 : (cal >= 200 ? 480 : 420));
     const g = 12.5;
-    const ox = boat.gx, oy = (boat.gy || -32) + (boat.spec.deckY || 5) + 4.0, oz = boat.gz;
-    const dist0 = Math.hypot(tgt.gx - ox, tgt.gz - oz);
-    const tof = dist0 / Math.max(120, v0);
-    const lx = tgt.gx + (tgt.vx || 0) * tof - (boat.vx || 0) * tof;
-    const ly = tgt.gy + (tgt.vy || 0) * tof;
-    const lz = tgt.gz + (tgt.vz || 0) * tof - (boat.vz || 0) * tof;
-    const dx = lx - ox, dz = lz - oz, dy = ly - oy;
-    const dH = Math.hypot(dx, dz) || 1;
-    const tReal = dH / Math.max(120, v0);
-    const reqVy = (dy + 0.5 * g * tReal * tReal) / Math.max(0.15, tReal);
+    const ox = originPos ? originPos.x : boat.gx;
+    const oy = originPos ? originPos.y : ((boat.gy || -32) + (boat.spec.deckY || 5) + 4.0);
+    const oz = originPos ? originPos.z : boat.gz;
     const maxElev = isAA ? 1.48 : 0.78;
-    const elevPitch = Math.max(-0.20, Math.min(maxElev, Math.atan2(reqVy, v0)));
+    const v2 = v0 * v0;
+
+    let tof = Math.hypot(tgt.gx - ox, tgt.gy - oy, tgt.gz - oz) / Math.max(120, v0);
+    let dx = tgt.gx - ox, dy = tgt.gy - oy, dz = tgt.gz - oz;
+    let dH = Math.hypot(dx, dz) || 1;
+    let elevPitch = 0;
+    let inRange = true;
+
+    for (let iter = 0; iter < 4; iter++) {
+      const lx = tgt.gx + (tgt.vx || 0) * tof - (boat.vx || 0) * tof;
+      const ly = tgt.gy + (tgt.vy || 0) * tof;
+      const lz = tgt.gz + (tgt.vz || 0) * tof - (boat.vz || 0) * tof;
+      dx = lx - ox; dy = ly - oy; dz = lz - oz;
+      dH = Math.hypot(dx, dz) || 0.5;
+      const disc = v2 * v2 - g * (g * dH * dH + 2 * dy * v2);
+      if (disc >= 0) {
+        inRange = true;
+        const tanTheta = (v2 - Math.sqrt(disc)) / Math.max(0.001, g * dH);
+        elevPitch = Math.max(-0.22, Math.min(maxElev, Math.atan(tanTheta)));
+      } else {
+        inRange = false;
+        elevPitch = Math.min(maxElev, Math.PI * 0.25);
+      }
+      const horizSpd = Math.max(40, v0 * Math.cos(elevPitch));
+      tof = dH / horizSpd;
+    }
+
     const worldYaw = Math.atan2(dx, dz);
-    return { worldYaw, elevPitch, dist: dH, tof: tReal };
+    return { worldYaw, elevPitch, dist: dH, tof, inRange };
   },
 
   // v32.12.2 3D-TO-2D ON-SCREEN WARSHIP RADAR SQUARES, CONTACT DIAMONDS & LOCK BRACKET!

@@ -1558,7 +1558,9 @@ KK.BoatManager = class BoatManager {
         const lockedTgt = (b === this.activeBoat && gRef) ? this.getLockedNavalTarget(b, gRef) : null;
         if (lockedTgt) {
           const repGun = b.deckGuns.find((g) => (g.group || (g.isMain ? "main" : "secondary")) === activeGrp) || b.deckGuns[0];
-          const sol = this.computeNavalFcsSolution(b, lockedTgt, repGun ? (repGun.cal || 305) : 305);
+          const repCal = repGun ? (repGun.cal || 305) : 305;
+          const isAA = (activeGrp === "aa" || b.shellType === "VT" || repCal <= 105);
+          const sol = this.computeNavalFcsSolution(b, lockedTgt, repCal, isAA);
           if (sol) {
             targetYawLocal = sol.worldYaw - (b.yaw || 0);
             targetPitch = -sol.elevPitch;
