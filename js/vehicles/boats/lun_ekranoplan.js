@@ -96,24 +96,40 @@ Object.assign(KK.BoatManager.prototype, {
     fuseMain.position.set(0, 3.8, -2.0);
     exteriorGroup.add(fuseMain);
 
-    // Lower V-keel hydroplane boat belly (stepped at z = -2.0 for clean water breakaway)
-    const keelFwd = new THREE.Mesh(new THREE.CylinderGeometry(3.2, 3.55, 34.0, 4), matBootRed);
-    keelFwd.rotation.x = Math.PI * 0.5; keelFwd.rotation.z = Math.PI * 0.25;
-    keelFwd.scale.set(1.38, 0.55, 1.0);
-    keelFwd.position.set(0, 0.65, 11.0);
-    exteriorGroup.add(keelFwd);
+    // Continuous Stepped V-Bottom Flying-Boat Hydroplane Hull (seamless red antifouling bottom, zero gaps!)
+    const hullShape = new THREE.Shape();
+    hullShape.moveTo(0, -0.35);          // Sharp V-keel bottom
+    hullShape.lineTo(3.45, 1.35);        // Starboard chine
+    hullShape.lineTo(3.55, 2.85);        // Starboard lower hull side
+    hullShape.lineTo(-3.55, 2.85);       // Port lower hull side
+    hullShape.lineTo(-3.45, 1.35);       // Port chine
+    hullShape.closePath();
 
-    const keelAft = new THREE.Mesh(new THREE.CylinderGeometry(2.6, 3.3, 30.0, 4), matBootRed);
-    keelAft.rotation.x = Math.PI * 0.5; keelAft.rotation.z = Math.PI * 0.25;
-    keelAft.scale.set(1.25, 0.45, 1.0);
-    keelAft.position.set(0, 1.15, -16.0);
-    exteriorGroup.add(keelAft);
+    // Forward main planing hull (z = -2..+26)
+    const hullFwdGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 28.0, bevelEnabled: false });
+    const hullFwd = new THREE.Mesh(hullFwdGeo, matBootRed);
+    hullFwd.position.set(0, 0.25, -2.0);
+    exteriorGroup.add(hullFwd);
+
+    // Aft hull behind the hydrodynamic planing step (z = -28..-2, raised 0.45m for real step breakaway!)
+    const hullAftGeo = new THREE.ExtrudeGeometry(hullShape, { depth: 26.0, bevelEnabled: false });
+    const hullAft = new THREE.Mesh(hullAftGeo, matBootRed);
+    hullAft.scale.set(0.92, 0.88, 1.0);
+    hullAft.position.set(0, 0.72, -28.0);
+    exteriorGroup.add(hullAft);
+
+    // Tapered bow lower stem fairing connecting keel into nose radome (z = +26..+35)
+    const bowStem = new THREE.Mesh(new THREE.ConeGeometry(2.85, 9.2, 6), matBootRed);
+    bowStem.rotation.x = Math.PI * 0.5;
+    bowStem.scale.set(1.12, 0.62, 1.0);
+    bowStem.position.set(0, 1.85, 30.2);
+    exteriorGroup.add(bowStem);
 
     // Spray-suppressor bow chines
     for (const s of [-1, 1]) {
-      const chine = new THREE.Mesh(new THREE.BoxGeometry(0.65, 0.28, 36.0), matHullDark);
-      chine.position.set(s * 3.45, 1.75, 10.5);
-      chine.rotation.z = s * 0.28;
+      const chine = new THREE.Mesh(new THREE.BoxGeometry(0.55, 0.22, 32.0), matHullDark);
+      chine.position.set(s * 3.52, 1.72, 11.5);
+      chine.rotation.z = s * 0.22;
       exteriorGroup.add(chine);
     }
 

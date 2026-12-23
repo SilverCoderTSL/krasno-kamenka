@@ -176,30 +176,64 @@ Object.assign(KK.BoatManager.prototype, {
 
       this.boatLocalToWorld(boat, tube.localPos.x, tube.localPos.y, tube.localPos.z, this._tmpV);
       const ox = this._tmpV.x, oy = this._tmpV.y, oz = this._tmpV.z;
-      const lockedTgt = (boat === this.activeBoat && game) ? this.getLockedNavalTarget(boat, game) : null;
+      const rawLocked = (boat === this.activeBoat && game) ? this.getLockedNavalTarget(boat, game) : null;
+      // P-270 Moskit is a sea-skimming anti-ship / coastal-strike missile — never tracks airborne jets/drones!
+      let lockedTgt = rawLocked;
+      if (rawLocked && rawLocked.kind === "AIR") {
+        lockedTgt = null;
+        if (game && game.ui && (!boat._moskitAirWarnAt || performance.now() - boat._moskitAirWarnAt > 3500)) {
+          boat._moskitAirWarnAt = performance.now();
+          game.ui.toast("⚠ P-270 Moskit is ANTI-SHIP only — press [N] for Twin 23mm AA turrets vs air targets!", true);
+        }
+      }
       const launchYaw = boat.yaw || 0;
       const launchPitch = 0.28; // +16° dorsal tube launch angle
       const cP = Math.cos(launchPitch);
       const dx = Math.sin(launchYaw) * cP, dy = Math.sin(launchPitch), dz = Math.cos(launchYaw) * cP;
-      const initSpd = Math.max(125, Math.hypot(boat.vx || 0, boat.vz || 0) + 95);
+      const initSpd = Math.max(135, Math.hypot(boat.vx || 0, boat.vz || 0) + 105);
 
-      // Build 5.6m 3D P-270 Moskit (SS-N-22 Sunburn) supersonic ramjet missile mesh
+      // Build massive 1:1 9.4m P-270 "Moskit" (SS-N-22 Sunburn) Supersonic Ramjet Anti-Ship Missile!
       const mGrp = new THREE.Group();
-      const bodyM = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.45 });
-      const noseM = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.35 });
-      const finM  = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.55 });
-      const plmM  = new THREE.MeshBasicMaterial({ color: 0xff9f1c, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
-      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 4.6, 10), bodyM);
+      const bodyM   = new THREE.MeshStandardMaterial({ color: 0xd8e0e8, roughness: 0.34, metalness: 0.42 });
+      const oliveM  = new THREE.MeshStandardMaterial({ color: 0x3b493f, roughness: 0.45, metalness: 0.40 });
+      const noseM   = new THREE.MeshStandardMaterial({ color: 0xc92a2a, roughness: 0.30, metalness: 0.35 });
+      const intakeM = new THREE.MeshStandardMaterial({ color: 0x1e252c, roughness: 0.55, metalness: 0.65 });
+      const plmOutM = new THREE.MeshBasicMaterial({ color: 0xff7b1c, transparent: true, opacity: 0.90, blending: THREE.AdditiveBlending, depthWrite: false });
+      const plmInM  = new THREE.MeshBasicMaterial({ color: 0xfff3b0, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
+      // 9.4m main cylindrical airframe + red warhead band + pointed ogive seeker radome
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.46, 0.50, 7.2, 12), bodyM);
       cyl.rotation.x = Math.PI * 0.5; mGrp.add(cyl);
-      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.45, 10), noseM);
-      nose.rotation.x = Math.PI * 0.5; nose.position.z = 3.0; mGrp.add(nose);
+      const band = new THREE.Mesh(new THREE.CylinderGeometry(0.475, 0.475, 0.75, 12), noseM);
+      band.rotation.x = Math.PI * 0.5; band.position.z = 2.65; mGrp.add(band);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.46, 2.25, 12), noseM);
+      nose.rotation.x = Math.PI * 0.5; nose.position.z = 4.72; mGrp.add(nose);
+      // Iconic 4× wrap-around side ramjet air-intake ducts (90° apart) + cruciform swept delta wings & tail fins!
       for (let fi = 0; fi < 4; fi++) {
-        const fin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 0.95), finM);
-        fin.rotation.z = (fi * Math.PI) * 0.5 + Math.PI * 0.25;
-        fin.position.z = -1.65; mGrp.add(fin);
+        const ang = (fi * Math.PI) * 0.5 + Math.PI * 0.25;
+        const duct = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.36, 4.4), oliveM);
+        duct.position.set(Math.cos(ang) * 0.56, Math.sin(ang) * 0.56, -0.35);
+        duct.rotation.z = ang;
+        mGrp.add(duct);
+        const scoop = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.30, 0.45), intakeM);
+        scoop.position.set(Math.cos(ang) * 0.58, Math.sin(ang) * 0.58, 1.95);
+        scoop.rotation.z = ang;
+        mGrp.add(scoop);
+        // Mid-body cruciform delta wings
+        const wing = new THREE.Mesh(new THREE.BoxGeometry(2.65, 0.08, 1.55), oliveM);
+        wing.rotation.z = ang;
+        wing.position.z = -0.85;
+        mGrp.add(wing);
+        // Rear tail control fins
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.07, 0.85), intakeM);
+        fin.rotation.z = ang;
+        fin.position.z = -3.15;
+        mGrp.add(fin);
       }
-      const plume = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.8, 8), plmM);
-      plume.rotation.x = -Math.PI * 0.5; plume.position.z = -4.2; mGrp.add(plume);
+      // Blazing twin-cone supersonic ramjet exhaust plume
+      const plumeOut = new THREE.Mesh(new THREE.ConeGeometry(0.75, 6.4, 10), plmOutM);
+      plumeOut.rotation.x = -Math.PI * 0.5; plumeOut.position.z = -6.8; mGrp.add(plumeOut);
+      const plumeIn = new THREE.Mesh(new THREE.ConeGeometry(0.38, 3.6, 8), plmInM);
+      plumeIn.rotation.x = -Math.PI * 0.5; plumeIn.position.z = -5.4; mGrp.add(plumeIn);
 
       this.world.toLocal(ox, oy, oz, mGrp.position);
       mGrp.lookAt(mGrp.position.x + dx * 10, mGrp.position.y + dy * 10, mGrp.position.z + dz * 10);

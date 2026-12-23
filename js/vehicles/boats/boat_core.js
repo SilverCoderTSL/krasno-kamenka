@@ -1564,8 +1564,9 @@ KK.BoatManager = class BoatManager {
           }
           b.vx *= -0.20; b.vz *= -0.20;
         }
+        const surfH = Math.max(seaL, maxHullGroundH);
         const targetGy = isWig
-          ? (Math.max(seaL, maxHullGroundH * wigFrac) + wigAlt - trimSink * (1.0 - wigFrac * 0.85) + rogueSwell * (1.0 - wigFrac * 0.78))
+          ? (seaL + (surfH - seaL) * wigFrac + wigAlt - trimSink * (1.0 - wigFrac * 0.85) + rogueSwell * (1.0 - wigFrac * 0.78))
           : (seaL - trimSink + rogueSwell);
         if (isWig) b.gy += (targetGy - (b.gy || seaL)) * Math.min(1, dt * 4.5);
         else b.gy = targetGy;
