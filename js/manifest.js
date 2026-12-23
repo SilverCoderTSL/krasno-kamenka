@@ -6,7 +6,14 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.19.1";
+  const VER = "32.19.2";
+  window.__KK_MANIFEST_VER__ = VER;
+  const _verFull = "v" + VER + " ONLINE";
+  document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
+  const _kicker = document.querySelector(".kk-boot-kicker");
+  if (_kicker) _kicker.textContent = "KRASNO-KAMENKA OBLAST // " + _verFull;
+  const _badge = document.querySelector(".sm-ver-badge");
+  if (_badge) _badge.textContent = _verFull;
 
   const LAYERS = [
     // Layer 0: Core Services & Config
