@@ -67,19 +67,19 @@ Object.assign(KK.BoatManager.prototype, {
     const baseOx = this._tmpV.x, baseOy = this._tmpV.y + 0.5, baseOz = this._tmpV.z;
 
     const lockedTgt = (boat === this.activeBoat && game) ? this.getLockedNavalTarget(boat, game) : null;
-    const fcsSol = lockedTgt ? this.computeNavalFcsSolution(boat, lockedTgt, cal, isAAFire, { x: baseOx, y: baseOy, z: baseOz }) : null;
+    const fcsSol = lockedTgt ? this.computeNavalFcsSolution(boat, lockedTgt, cal, isAAFire, { x: baseOx, y: baseOy, z: baseOz }, bLen * 0.92) : null;
     let fireYaw = gun.yawPiv ? ((boat.yaw || 0) + gun.yawPiv.rotation.y) : (fcsSol ? fcsSol.worldYaw : Math.atan2(aimDir.x, aimDir.z));
     let elevPitch = fcsSol
       ? (gun.pitchPiv ? Math.max(-0.22, Math.min(maxElevF, -gun.pitchPiv.rotation.x)) : fcsSol.elevPitch)
       : (gun.pitchPiv
         ? Math.max(-0.22, Math.min(maxElevF, -gun.pitchPiv.rotation.x + (cal >= 200 ? 0.055 : (cal >= 75 ? 0.030 : 0.012))))
         : Math.max(-0.25, Math.min(maxElevF, Math.asin(Math.max(-1, Math.min(1, aimDir.y))) + (isAAFire ? 0.015 : 0.040))));
-    // When radar FCS is locked and this turret has slewed within ~6° of target, fire on the exact per-turret parallax-compensated FCS solution!
+    // When radar FCS is locked and this turret has slewed within ~9° of target, fire on the exact per-turret parallax-compensated FCS solution!
     if (fcsSol) {
       let yErr = fcsSol.worldYaw - fireYaw;
       while (yErr > Math.PI) yErr -= Math.PI * 2;
       while (yErr < -Math.PI) yErr += Math.PI * 2;
-      if (Math.abs(yErr) < 0.11) {
+      if (Math.abs(yErr) < 0.16) {
         fireYaw = fcsSol.worldYaw;
         elevPitch = fcsSol.elevPitch;
       }
@@ -99,7 +99,7 @@ Object.assign(KK.BoatManager.prototype, {
 
       const latOff = numBarrels === 3 ? (bi - 1) * bSpread : (numBarrels === 2 ? (bi === 0 ? -bSpread * 0.5 : bSpread * 0.5) : 0);
       const spread = fcsSol
-        ? (cal >= 200 ? 0.0032 : (cal >= 75 ? 0.0042 : 0.0065))
+        ? (cal >= 200 ? 0.0018 : (cal >= 75 ? 0.0028 : 0.0052))
         : (cal >= 200 ? 0.012 : (cal >= 75 ? 0.010 : 0.018));
       const rx = fDirX + (Math.random() - 0.5) * spread;
       const ry = fDirY + (Math.random() - 0.5) * spread * 0.5;
@@ -396,11 +396,12 @@ Object.assign(KK.BoatManager.prototype, {
     if (!this.activeNavalShells || this.activeNavalShells.length === 0) return;
     for (let i = this.activeNavalShells.length - 1; i >= 0; i--) {
       const sh = this.activeNavalShells[i];
+      const prevGx = sh.gx, prevGy = sh.gy, prevGz = sh.gz;
       sh.life -= dt;
-      sh.vy -= 12.5 * dt;
       sh.gx += sh.vx * dt;
-      sh.gy += sh.vy * dt;
+      sh.gy += (sh.vy - 0.5 * 12.5 * dt) * dt;
       sh.gz += sh.vz * dt;
+      sh.vy -= 12.5 * dt;
       this.world.toLocal(sh.gx, sh.gy, sh.gz, sh.mesh.position);
       sh.mesh.lookAt(sh.mesh.position.x + sh.vx, sh.mesh.position.y + sh.vy, sh.mesh.position.z + sh.vz);
       sh.smokeCd -= dt;
@@ -511,6 +512,34 @@ Object.assign(KK.BoatManager.prototype, {
             });
           }
         }
+      }
+
+      // Player Naval Shell In-Flight Direct Hit vs Bastion-140 AI Fortress Installations & Pillboxes!
+      if (!exploded && sh.fromPlayer && game && game.aiFortress) {
+        const fort = game.aiFortress;
+        const sdx = sh.gx - prevGx, sdy = sh.gy - prevGy, sdz = sh.gz - prevGz;
+        const sLen2 = sdx * sdx + sdy * sdy + sdz * sdz || 1;
+        const hitRad = sh.cal >= 200 ? 18.0 : (sh.cal >= 75 ? 12.0 : 7.5);
+        const checkFortList = (list) => {
+          if (!list) return false;
+          for (let fi = 0; fi < list.length; fi++) {
+            const ft = list[fi];
+            if (!ft || ft.dead) continue;
+            const tProj = Math.max(0, Math.min(1, ((ft.gx - prevGx) * sdx + (ft.gy - prevGy) * sdy + (ft.gz - prevGz) * sdz) / sLen2));
+            const cx = prevGx + sdx * tProj, cy = prevGy + sdy * tProj, cz = prevGz + sdz * tProj;
+            if (Math.hypot(cx - ft.gx, cy - ft.gy, cz - ft.gz) <= hitRad) {
+              exploded = true;
+              const bbDmg = sh.cal >= 380 ? (sh.shellType === "AP" ? 580 : 460) : (sh.cal >= 200 ? (sh.shellType === "AP" ? 410 : 320) : (sh.cal >= 75 ? (sh.shellType === "AP" ? 210 : 155) : 45));
+              if (game.particles) game.particles.emitCrashBurst(cx, cy + 1.2, cz, sh.cal >= 200 ? 6.2 : (sh.cal >= 75 ? 3.4 : 1.8), "rock", "clear");
+              if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(sh.cal >= 200 ? 1.05 : 0.72);
+              if (fort.applyExplosionAt) fort.applyExplosionAt(cx, cy, cz, sh.cal >= 200 ? 42 : (sh.cal >= 75 ? 24 : 12), bbDmg * 1.25, game);
+              if (game.showCombatHitmarker) game.showCombatHitmarker(ft.dead ? "kill" : "pen", `${ft.label || "FORTRESS"} — ${sh.cal}mm DIRECT HIT!`);
+              return true;
+            }
+          }
+          return false;
+        };
+        if (!checkFortList(fort.installations)) checkFortList(fort.pillboxes);
       }
 
       // Enemy Naval Shell vs Player Ship!

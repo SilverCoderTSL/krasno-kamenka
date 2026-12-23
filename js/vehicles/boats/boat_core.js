@@ -1592,6 +1592,7 @@ KK.BoatManager = class BoatManager {
             const pStep = (dg.elevRate || 0.22) * dt;
             if (Math.abs(pDiff) <= pStep) dg.pitchPiv.rotation.x = targetPitch;
             else dg.pitchPiv.rotation.x += Math.sign(pDiff) * pStep;
+            if (Math.abs(pDiff) > maxAlignErr) maxAlignErr = Math.abs(pDiff);
           }
           if (dg.barrelGrp) {
             if (dg.recoil > 0.001) {

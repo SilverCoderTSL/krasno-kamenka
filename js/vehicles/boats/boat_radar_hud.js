@@ -30,7 +30,10 @@ Object.assign(KK.BoatManager.prototype, {
     if (game.oceanCryptids) {
       const oc = game.oceanCryptids;
       if (oc.yamato && oc.yamato.state !== "dormant") {
-        addTgt("yamato", "IJN YAMATO", "KAIJU", oc.yamato.gx, (oc.yamato.gy || seaL) + 14.0, oc.yamato.gz, oc.yamato.vx || 0, 0, oc.yamato.vz || 0, 100, 100);
+        const ymSpd = oc.yamato.state === "drifting" ? 7.4 : (oc.yamato.state === "retaliating" ? 4.5 : 0);
+        const ymVx = Math.sin(oc.yamato.yaw || 0) * ymSpd;
+        const ymVz = Math.cos(oc.yamato.yaw || 0) * ymSpd;
+        addTgt("yamato", "IJN YAMATO", "KAIJU", oc.yamato.gx, (oc.yamato.gy || seaL) + 12.0, oc.yamato.gz, ymVx, 0, ymVz, 100, 100);
       }
       if (oc.kraken && oc.kraken.state !== "dormant") {
         addTgt("kraken", "ABYSSAL KRAKEN", "KAIJU", oc.kraken.gx, (oc.kraken.gy || seaL) + 14.0, oc.kraken.gz, 0, 0, 0, oc.kraken.hp || 100, oc.kraken.maxHp || 100);
@@ -139,29 +142,35 @@ Object.assign(KK.BoatManager.prototype, {
   },
 
   // Exact iterative parabolic gravity-compensated + target-velocity lead Fire-Control Solution!
-  computeNavalFcsSolution(boat, tgt, cal = 305, isAAFire = null, originPos = null) {
+  computeNavalFcsSolution(boat, tgt, cal = 305, isAAFire = null, originPos = null, muzzleOffset = 0) {
     if (!boat || !tgt) return null;
     const isAA = (isAAFire !== null && isAAFire !== undefined) ? !!isAAFire : (cal <= 105);
     const v0 = isAA ? 720 : (cal >= 380 ? 560 : (cal >= 200 ? 480 : 420));
     const g = 12.5;
-    const ox = originPos ? originPos.x : boat.gx;
-    const oy = originPos ? originPos.y : ((boat.gy || -32) + (boat.spec.deckY || 5) + 4.0);
-    const oz = originPos ? originPos.z : boat.gz;
+    const baseOx = originPos ? originPos.x : boat.gx;
+    const baseOy = originPos ? originPos.y : ((boat.gy || -32) + (boat.spec.deckY || 5) + 4.0);
+    const baseOz = originPos ? originPos.z : boat.gz;
     const maxElev = isAA ? 1.48 : 0.78;
     const v2 = v0 * v0;
 
-    let tof = Math.hypot(tgt.gx - ox, tgt.gy - oy, tgt.gz - oz) / Math.max(120, v0);
-    let dx = tgt.gx - ox, dy = tgt.gy - oy, dz = tgt.gz - oz;
+    let tof = Math.hypot(tgt.gx - baseOx, tgt.gy - baseOy, tgt.gz - baseOz) / Math.max(120, v0);
+    let dx = tgt.gx - baseOx, dy = tgt.gy - baseOy, dz = tgt.gz - baseOz;
     let dH = Math.hypot(dx, dz) || 1;
+    let worldYaw = Math.atan2(dx, dz);
     let elevPitch = 0;
     let inRange = true;
 
-    for (let iter = 0; iter < 4; iter++) {
+    for (let iter = 0; iter < 5; iter++) {
+      const cosP = Math.cos(elevPitch);
+      const ox = baseOx + (muzzleOffset ? Math.sin(worldYaw) * cosP * muzzleOffset : 0);
+      const oy = baseOy + (muzzleOffset ? Math.sin(elevPitch) * muzzleOffset : 0);
+      const oz = baseOz + (muzzleOffset ? Math.cos(worldYaw) * cosP * muzzleOffset : 0);
       const lx = tgt.gx + (tgt.vx || 0) * tof - (boat.vx || 0) * tof;
       const ly = tgt.gy + (tgt.vy || 0) * tof;
       const lz = tgt.gz + (tgt.vz || 0) * tof - (boat.vz || 0) * tof;
       dx = lx - ox; dy = ly - oy; dz = lz - oz;
       dH = Math.hypot(dx, dz) || 0.5;
+      worldYaw = Math.atan2(dx, dz);
       const disc = v2 * v2 - g * (g * dH * dH + 2 * dy * v2);
       if (disc >= 0) {
         inRange = true;
@@ -175,7 +184,6 @@ Object.assign(KK.BoatManager.prototype, {
       tof = dH / horizSpd;
     }
 
-    const worldYaw = Math.atan2(dx, dz);
     return { worldYaw, elevPitch, dist: dH, tof, inRange };
   },
 
