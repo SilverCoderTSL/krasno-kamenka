@@ -1,16 +1,16 @@
 // ============================================================================
-// PzKpfw VIII "Maus-M" (Modernized 188T Silver Directive Super-Heavy Maus)
-// Dev-Only Modernized Evolution of the Iconic 188-Ton Maus:
-// • Iconic Monolithic Slab-Sided Maus Hull w/ Enclosed 1.1m-Wide Tracks
-// • Iconic Rear-Mounted Curved-Mantlet Maus Turret + Cylindrical Rear Fuel Drum
-// • Coaxial Hollow 128mm KwK 44/M ETC L/60 + 75mm Coaxial Cannon
-// • Modern Silver Directive Tech: Winter-Basalt Hex-Splinter Camo, Modular NERA
-//   Side Skirts, 30mm Remote RWS, Zielfalken CITV Thermal Mast, 81mm Smoke Banks,
-//   Donnerschild A9 Hard-Kill APS & Hybrid-Electric Twin-Turbine X-Ray Internals!
+// PzKpfw VIII "Maus-M" — Reworked Gold-Standard Blueprint v2
+// • Authentic Broad, Low-Slung 188T Monolithic Maus Bunker Proportions
+//   (Watertight _extrudeSideProfile Hull + Integrated Full-Height Side Armor!)
+// • Broad, Crouched Rear-Mounted Maus Turret w/ True 26°-30° Sloped Sides
+//   & Seamless Curved Cast-Steel Front Shield (ZERO exposed cylinder caps!)
+// • Live Suspension-Following 1.04m Ultra-Wide Closed-Loop Tracks
+// • Coaxial Hollow 128mm KwK 44/M ETC + 75mm + Low-Profile 30mm RWS + APS
+// • Single Clean Porsche Hybrid-Electric 3D Cutaway X-Ray (Zero Duplicates!)
 // ============================================================================
 KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
   const {
-    vehicleId, vState, isLocal, spec, chassis,
+    vehicleId, vState, isLocal, spec, root, chassis,
     matChrome, matHeadlightL, matHeadlightR, matTaillightL, matTaillightR
   } = ctx;
 
@@ -24,7 +24,7 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
   } = ctx;
 
   plateText = "SD-MAUS-M";
-  hlY = 1.82; hlZ = 4.78; hlSpread = 1.44; roundHL = false;
+  hlY = 1.66; hlZ = 4.46; hlSpread = 1.42; roundHL = false;
 
   const SDK = KK.SilverDirectiveKit;
   const M = SDK ? SDK.createMaterials(0x8888) : {};
@@ -38,9 +38,6 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
   const matTrack = M.matRubberTrack || new THREE.MeshStandardMaterial({ color: 0x17191c, roughness: 0.90, metalness: 0.24 });
   const matCrimson = M.matCrimson || new THREE.MeshStandardMaterial({ color: 0xe63946, emissive: 0x7a0d16, emissiveIntensity: 0.42, roughness: 0.36, metalness: 0.35 });
   const matOptic = M.matOpticRed || new THREE.MeshStandardMaterial({ color: 0x1a0408, emissive: 0xff2244, emissiveIntensity: 1.05, roughness: 0.14, metalness: 0.85 });
-  const matBrass = M.matBrass || new THREE.MeshStandardMaterial({ color: 0xd4a246, roughness: 0.34, metalness: 0.82 });
-  const matCopper = M.matCopper || new THREE.MeshStandardMaterial({ color: 0xb85c38, roughness: 0.40, metalness: 0.78 });
-  const matElectric = new THREE.MeshStandardMaterial({ color: 0x2980b9, emissive: 0x0e3b5c, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.78 });
   const matLws = new THREE.MeshBasicMaterial({ color: 0xffb703 });
   const matApsLed = new THREE.MeshBasicMaterial({ color: 0xe63946 });
   const matDecal = new THREE.MeshStandardMaterial({
@@ -69,176 +66,224 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
     SDK ? SDK.makeBoreLinerZ(rIn, len, zOff) : new THREE.Object3D();
 
   // ==========================================================================
-  // 1. ICONIC MAUS ENCLOSED 1.10m-WIDE TRACKS & ARMORED SIDE SKIRTS
+  // 1. BROAD, LOW-SLUNG MONOLITHIC MAUS HULL (Continuous _extrudeSideProfile!)
   // ==========================================================================
-  const podWheels = [];
-  const podCleats = [];
+  // Center hull core between the enclosed 1.04m tracks (width 1.62m -> x = ±0.81m)
+  const coreShape = new THREE.Shape();
+  coreShape.moveTo(-4.05, 0.52);
+  coreShape.lineTo( 3.72, 0.52);
+  coreShape.lineTo( 4.62, 1.12); // Lower glacis (35°) to nose beak
+  coreShape.lineTo( 3.12, 2.02); // Steep 55° Maus upper glacis to low deck
+  coreShape.lineTo(-4.22, 2.02); // Flat monolithic Maus roof deck (y = 2.02m!)
+  coreShape.lineTo(-4.58, 1.38); // Sloped rear plate
+  coreShape.closePath();
+  chassis.add(this._extrudeSideProfile(coreShape, 1.62, matGlacis, 0.02, 0.02));
+
+  // Full-width upper monolithic Maus deck & nose glacis bridging cleanly over the tracks (width 3.72m!)
+  const deckShape = new THREE.Shape();
+  deckShape.moveTo(-4.58, 1.38);
+  deckShape.lineTo( 4.62, 1.38);
+  deckShape.lineTo( 4.62, 1.12);
+  deckShape.lineTo( 3.12, 2.02);
+  deckShape.lineTo(-4.22, 2.02);
+  deckShape.closePath();
+  chassis.add(this._extrudeSideProfile(deckShape, 3.72, matGlacis, 0.02, 0.02));
+
+  // Flush Full-Height Monolithic Maus Outer Armored Side Walls (matching front/rear profile!)
+  const wallShape = new THREE.Shape();
+  wallShape.moveTo(-4.35, 0.68);
+  wallShape.lineTo( 4.35, 0.68);
+  wallShape.lineTo( 4.62, 1.12);
+  wallShape.lineTo( 3.12, 2.02);
+  wallShape.lineTo(-4.22, 2.02);
+  wallShape.lineTo(-4.58, 1.38);
+  wallShape.closePath();
+  const wallProto = this._extrudeSideProfile(wallShape, 0.14, matSkirt, 0.01, 0.01);
   for (const sx of [-1, 1]) {
-    const tx = sx * 1.42;
-    const tGrp = new THREE.Group();
-    tGrp.position.set(tx, 0, 0);
-    // Ultra-wide 1.08m Maus tracks (lower visible run + front/rear climbs)
-    tGrp.add(makeBox(1.06, 0.16, 7.60, matTrack, 0, 0.12, 0));
-    tGrp.add(makeBox(1.06, 0.16, 8.20, matTrack, 0, 1.38, 0));
-    tGrp.add(makeBox(1.06, 0.16, 1.55, matTrack, 0, 0.72, 4.35, -0.78, 0, 0));
-    tGrp.add(makeBox(1.06, 0.16, 1.55, matTrack, 0, 0.72, -4.35, 0.78, 0, 0));
-    // Recessed heavy bogie roadwheels (visible below the armored Maus skirts)
-    for (let w = 0; w < 8; w++) {
-      const wz = 3.55 - w * 1.01;
-      const rw = makeCyl(0.42, 0.42, 0.96, 14, matSteelDk, 0, 0.54, wz, 0, 0, Math.PI * 0.5);
-      tGrp.add(rw);
-      podWheels.push(rw);
-    }
-    // Scrolling wide steel track cleats on exposed front/rear climbs & lower run
-    for (let c = 0; c < 14; c++) {
-      const cz = -3.4 + c * 0.52;
-      const cl = makeBox(1.08, 0.05, 0.14, matSteelDk, 0, 0.06, cz);
-      tGrp.add(cl);
-      podCleats.push({ mesh: cl, baseZ: cz });
-    }
-    // Iconic Maus Full-Height Armored Side Skirts (105mm+ solid slab skirts + modern NERA tiles!)
-    tGrp.add(makeBox(0.18, 1.52, 9.65, matSkirt, sx * 0.58, 1.36, 0.02));
-    // Mud-ejection cutouts along lower skirt edge (signature Maus visual detail!)
+    const wall = wallProto.clone();
+    wall.position.x = sx * 1.90;
+    chassis.add(wall);
+
+    // Signature Maus Mud-Ejection Cutouts along lower skirt edge
     for (let m = -3; m <= 3; m++) {
-      tGrp.add(makeBox(0.20, 0.28, 0.52, matArmorDk, sx * 0.59, 0.72, m * 1.24));
+      chassis.add(makeBox(0.16, 0.24, 0.48, matArmorDk, sx * 1.91, 0.78, m * 1.18));
     }
-    // Modernized Silver Directive NERA Applique Blocks + Crimson Tactical Stripe + Stenciled Decal
+    // Modernized Flush Silver Directive NERA Applique + Crimson Tactical Stripe + Stenciled Decal
     for (let n = -3; n <= 3; n++) {
-      tGrp.add(makeBox(0.10, 0.64, 1.12, matNERA, sx * 0.69, 1.54, n * 1.24));
+      chassis.add(makeBox(0.08, 0.52, 1.06, matNERA, sx * 1.99, 1.46, n * 1.18));
     }
-    tGrp.add(makeBox(0.05, 0.26, 1.75, matCrimson, sx * 0.75, 1.62, 3.15));
-    tGrp.add(makeBox(0.05, 0.40, 1.68, matDecal, sx * 0.75, 1.58, 0.55));
-    chassis.add(tGrp);
+    chassis.add(makeBox(0.04, 0.22, 1.65, matCrimson, sx * 2.04, 1.54, 2.85));
+    chassis.add(makeBox(0.04, 0.36, 1.62, matDecal, sx * 2.04, 1.48, 0.35));
   }
 
-  // ==========================================================================
-  // 2. MONOLITHIC MAUS HULL + ICONIC REAR CYLINDRICAL EXTERNAL FUEL DRUM
-  // ==========================================================================
-  // Tall, imposing monolithic hull box (classic Maus proportions!)
-  chassis.add(makeBox(3.72, 1.28, 8.85, matGlacis, 0, 1.56, 0.02));
-  // Steeply sloped 220mm Maus Upper & Lower Front Glacis + Modern Composite Applique
-  chassis.add(makeBox(3.68, 0.72, 2.35, matGlacis, 0, 1.74, 4.38, 0.56, 0, 0));
-  chassis.add(makeBox(3.62, 0.68, 1.65, matArmorDk, 0, 0.96, 4.72, -0.58, 0, 0));
-  // Forward composite NERA glacis blocks + heavy tow clevises
-  chassis.add(makeBox(2.90, 0.16, 1.45, matNERA, 0, 1.98, 4.22, 0.56, 0, 0));
-  for (const sx of [-1.25, 1.25]) {
-    chassis.add(makeBox(0.20, 0.26, 0.42, matSteel, sx, 1.32, 5.15));
-  }
-  // Forward Engine Ventilation Intake Louvres (Real Maus had engine mid-front, turret rear!)
-  chassis.add(makeBox(2.80, 0.16, 2.65, matArmorDk, 0, 2.24, 1.85));
+  // Forward Engine Deck Louvres (Real Maus had engine mid-front, turret rear!) + Driver Periscopes
+  chassis.add(makeBox(2.85, 0.08, 2.55, matArmorDk, 0, 2.05, 1.75));
   for (let g = 0; g < 7; g++) {
-    chassis.add(makeBox(1.16, 0.08, 0.22, matSteelDk, -0.68, 2.34, 2.90 - g * 0.34));
-    chassis.add(makeBox(1.16, 0.08, 0.22, matSteelDk,  0.68, 2.34, 2.90 - g * 0.34));
+    chassis.add(makeBox(1.18, 0.05, 0.20, matSteelDk, -0.70, 2.10, 2.75 - g * 0.34));
+    chassis.add(makeBox(1.18, 0.05, 0.20, matSteelDk,  0.70, 2.10, 2.75 - g * 0.34));
   }
-  // Armored Recessed Driver Periscope Cluster (Front-Left & Right Hatches)
-  for (const dx of [-0.95, 0.95]) {
-    chassis.add(makeCyl(0.32, 0.34, 0.14, 12, matArmorDk, dx, 2.26, 3.65));
-    chassis.add(makeBox(0.24, 0.12, 0.10, matOptic, dx, 2.32, 3.92));
+  for (const dx of [-0.96, 0.96]) {
+    chassis.add(makeCyl(0.28, 0.30, 0.10, 12, matArmorDk, dx, 2.07, 3.05));
+    chassis.add(makeBox(0.22, 0.10, 0.08, matOptic, dx, 2.11, 3.24));
+  }
+  // Heavy Front Tow Clevises
+  for (const sx of [-1.20, 1.20]) {
+    chassis.add(makeBox(0.18, 0.22, 0.34, matSteel, sx, 1.18, 4.62));
   }
 
-  // ICONIC MAUS CYLINDRICAL REAR EXTERNAL FUEL DRUM (1,000L Armored Tank!)
+  // Iconic Maus Cylindrical 1,000L Rear External Fuel Drum mounted cleanly on brackets
   const fuelDrum = new THREE.Group();
-  fuelDrum.position.set(0, 1.66, -4.92);
-  fuelDrum.add(makeCyl(0.56, 0.56, 2.55, 18, matNERA, 0, 0, 0, 0, 0, Math.PI * 0.5));
-  // Armored mounting straps & crimson fuel stencil band
-  for (const fx of [-0.92, 0, 0.92]) {
-    fuelDrum.add(makeCyl(0.59, 0.59, 0.12, 18, matSteelDk, fx, 0, 0, 0, 0, Math.PI * 0.5));
+  fuelDrum.position.set(0, 1.46, -4.86);
+  fuelDrum.add(makeCyl(0.48, 0.48, 2.48, 18, matNERA, 0, 0, 0, 0, 0, Math.PI * 0.5));
+  for (const fx of [-0.88, 0, 0.88]) {
+    fuelDrum.add(makeCyl(0.51, 0.51, 0.10, 18, matSteelDk, fx, 0, 0, 0, 0, Math.PI * 0.5));
+    fuelDrum.add(makeBox(0.12, 0.32, 0.45, matArmorDk, fx, 0, 0.36));
   }
-  fuelDrum.add(makeCyl(0.575, 0.575, 0.24, 18, matCrimson, 0, 0, 0, 0, 0, Math.PI * 0.5));
-  // Rear twin armored turbine-electric exhaust ducts flanking fuel drum
-  for (const sx of [-1.52, 1.52]) {
-    chassis.add(makeBox(0.46, 0.38, 0.65, matSteelDk, sx, 1.88, -4.65));
-  }
+  fuelDrum.add(makeCyl(0.495, 0.495, 0.22, 18, matCrimson, 0, 0, 0, 0, 0, Math.PI * 0.5));
   chassis.add(fuelDrum);
 
   // Armored LED Headlights & Taillights
-  for (const [sx, hlMat] of [[-1.44, matHeadlightL], [1.44, matHeadlightR]]) {
-    chassis.add(makeBox(0.48, 0.24, 0.22, matArmorDk, sx, 1.82, 4.74));
-    chassis.add(makeBox(0.36, 0.14, 0.10, hlMat, sx, 1.82, 4.84));
+  for (const [sx, hlMat] of [[-1.42, matHeadlightL], [1.42, matHeadlightR]]) {
+    chassis.add(makeBox(0.44, 0.20, 0.18, matArmorDk, sx, 1.56, 4.18));
+    chassis.add(makeBox(0.34, 0.12, 0.08, hlMat, sx, 1.56, 4.26));
   }
-  chassis.add(makeBox(0.38, 0.18, 0.12, matTaillightL, -1.52, 1.54, -4.55));
-  chassis.add(makeBox(0.38, 0.18, 0.12, matTaillightR,  1.52, 1.54, -4.55));
+  chassis.add(makeBox(0.36, 0.16, 0.10, matTaillightL, -1.48, 1.52, -4.52));
+  chassis.add(makeBox(0.36, 0.16, 0.10, matTaillightR,  1.48, 1.52, -4.52));
 
   // Optional Modernized Maus Overdrive / NERA Package
   p140SturmGroup = new THREE.Group();
   for (const sx of [-1, 1]) {
-    p140SturmGroup.add(makeBox(0.22, 0.72, 3.60, matNERA, sx * 2.18, 1.66, 0.65));
-    p140SturmGroup.add(makeBox(0.06, 0.18, 3.40, matCrimson, sx * 2.30, 1.66, 0.65));
+    p140SturmGroup.add(makeBox(0.16, 0.62, 3.60, matNERA, sx * 2.08, 1.50, 0.55));
+    p140SturmGroup.add(makeBox(0.04, 0.16, 3.40, matCrimson, sx * 2.17, 1.50, 0.55));
   }
   p140SturmGroup.visible = !!(vState && vState.upgrades && vState.upgrades.mausModernArmor && !(vState.stowedUpgrades && vState.stowedUpgrades.mausModernArmor));
   chassis.add(p140SturmGroup);
 
   // ==========================================================================
-  // 3. ICONIC REAR-MOUNTED CURVED-MANTLET MAUS TURRET (MODERNIZED!)
+  // 2. LIVE SUSPENSION-FOLLOWING 1.04m ULTRA-WIDE ENCLOSED MAUS TRACKS
   // ==========================================================================
-  tankTurretPivot = new THREE.Group();
-  tankTurretPivot.position.set(0, 2.22, -1.18); // Classic rear-mounted Maus turret!
-  chassis.add(tankTurretPivot);
+  const trackSprockets = [];
+  const trackIdlers = [];
+  const roadWheelsL = [];
+  const roadWheelsR = [];
 
-  tankTurretPivot.add(makeCyl(1.62, 1.72, 0.20, 22, matSteelDk, 0, 0.08, 0));
-
-  // Extruded Iconic Maus Turret Trapezoid Body (Long, Tall, Sloped Sides, Rear Overhang!)
-  const mausTurShape = new THREE.Shape();
-  mausTurShape.moveTo(-1.42,  2.10); // Left front cheek
-  mausTurShape.lineTo( 1.42,  2.10); // Right front cheek
-  mausTurShape.lineTo( 1.68, -0.35); // Right mid cheek
-  mausTurShape.lineTo( 1.52, -2.95); // Right rear bustle
-  mausTurShape.lineTo(-1.52, -2.95); // Left rear bustle
-  mausTurShape.lineTo(-1.68, -0.35); // Left mid cheek
-  mausTurShape.closePath();
-  const mausTurGeo = new THREE.ExtrudeGeometry(mausTurShape, { depth: 1.24, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.10, bevelSegments: 2 });
-  mausTurGeo.rotateX(Math.PI * 0.5);
-  const mausTurCore = new THREE.Mesh(mausTurGeo, matTurret);
-  mausTurCore.position.set(0, 1.38, 0);
-  mausTurCore.castShadow = true; mausTurCore.receiveShadow = true;
-  tankTurretPivot.add(mausTurCore);
-
-  // ICONIC CURVED CAST MAUS FRONT CHEEK FACE (240mm Rounded Steel Shield!)
-  const curvedFront = makeCyl(0.68, 0.68, 2.86, 18, matTurret, 0, 0.76, 2.08, 0, 0, Math.PI * 0.5);
-  tankTurretPivot.add(curvedFront);
-
-  // Modernized Turret Roof NERA Slab, Stenciled Decals, Smoke Dischargers & CITV Mast
-  tankTurretPivot.add(makeBox(2.45, 0.14, 3.85, matNERA, 0, 1.48, -0.55));
   for (const sx of [-1, 1]) {
-    tankTurretPivot.add(makeBox(0.06, 0.42, 1.68, matDecal, sx * 1.72, 0.82, -0.65));
-    tankTurretPivot.add(makeBox(0.06, 0.22, 1.25, matCrimson, sx * 1.72, 1.16, 0.55));
-    // 4-Tube 81mm Smoke Dischargers per cheek
-    for (let sm = 0; sm < 4; sm++) {
-      tankTurretPivot.add(makeCyl(0.048, 0.048, 0.36, 8, matSteelDk, sx * (1.58 + sm * 0.04), 1.18 + sm * 0.04, 1.38 - sm * 0.12, 0.55, sx * 0.36, 0));
+    const tx = sx * 1.36;
+    const spr = makeCyl(0.42, 0.42, 0.96, 14, matSteel, tx, 0.96, -3.86, 0, 0, Math.PI * 0.5);
+    const idl = makeCyl(0.40, 0.40, 0.94, 14, matSteelDk, tx, 0.94,  3.86, 0, 0, Math.PI * 0.5);
+    chassis.add(spr, idl);
+    trackSprockets.push(spr);
+    trackIdlers.push(idl);
+
+    const rwList = sx < 0 ? roadWheelsL : roadWheelsR;
+    for (let w = 0; w < 7; w++) {
+      const wz = -3.45 + w * 1.15;
+      const wg = new THREE.Group();
+      wg.position.set(tx, 0.50, wz);
+      wg.userData.wheelR = 0.45;
+      wg.add(makeCyl(0.45, 0.45, 0.92, 14, matSteelDk, 0, 0, 0, 0, 0, Math.PI * 0.5));
+      wg.add(makeCyl(0.24, 0.24, 0.96, 10, matSteel, 0, 0, 0, 0, 0, Math.PI * 0.5));
+      chassis.add(wg);
+      rwList.push(wg);
     }
   }
 
-  // Commander Zielfalken-V Panoramic Thermal Mast (Left Roof)
-  tankTurretPivot.add(makeCyl(0.24, 0.28, 0.24, 14, matArmorDk, -0.82, 1.60, 0.78));
-  tankTurretPivot.add(makeBox(0.54, 0.40, 0.56, matNERA, -0.82, 1.92, 0.78));
-  tankTurretPivot.add(makeBox(0.36, 0.18, 0.08, matOptic, -0.82, 1.92, 1.08));
+  // ==========================================================================
+  // 3. BROAD, CROUCHED REAR-MOUNTED MAUS TURRET (26°-30° SLOPED SIDES!)
+  // ==========================================================================
+  tankTurretPivot = new THREE.Group();
+  tankTurretPivot.position.set(0, 2.02, -1.10);
+  chassis.add(tankTurretPivot);
 
-  // 4-Corner Donnerschild A9 AESA Radar Panels + Hard-Kill Launcher Pods
-  const apsCorners = [[-1.52, 1.42, 1.62], [1.52, 1.42, 1.62], [-1.46, 1.42, -2.72], [1.46, 1.42, -2.72]];
+  tankTurretPivot.add(makeCyl(1.52, 1.62, 0.14, 22, matSteelDk, 0, 0.06, 0));
+
+  // Authentic Broad & Crouched Maus Turret Body:
+  // Base width 3.24m tapering inward at ~26°-28° to roof width 2.16m (height 1.24m -> total tank H ~3.32m!)
+  const mVerts = [
+    // Base ring (y = 0.08)
+    [-1.48, 0.08,  1.88], [ 1.48, 0.08,  1.88], // 0,1 front cheek bottom
+    [-1.62, 0.08, -0.15], [ 1.62, 0.08, -0.15], // 2,3 mid cheek bottom (3.24m wide!)
+    [-1.48, 0.08, -2.75], [ 1.48, 0.08, -2.75], // 4,5 rear bustle bottom
+    // Roof ring (y = 1.28 -> height 1.20m, inward taper 0.54m per side = 24.2°-26.5° slope!)
+    [-1.02, 1.28,  1.72], [ 1.02, 1.28,  1.72], // 6,7 front roof
+    [-1.08, 1.28, -0.15], [ 1.08, 1.28, -0.15], // 8,9 mid roof (2.16m wide!)
+    [-1.00, 1.28, -2.45], [ 1.00, 1.28, -2.45]  // 10,11 rear roof
+  ];
+  const mFaces = [
+    [0, 6, 8, 2],     // left front sloped side
+    [2, 8, 10, 4],    // left rear sloped side
+    [1, 3, 9, 7],     // right front sloped side
+    [3, 5, 11, 9],    // right rear sloped side
+    [4, 10, 11, 5],   // sloped rear plate
+    [6, 7, 9, 8],     // front roof
+    [8, 9, 11, 10],   // rear roof
+    [0, 2, 3, 1],     // underside front
+    [2, 4, 5, 3]      // underside rear
+  ];
+  tankTurretPivot.add(this._buildFacetedMesh(mVerts, mFaces, matTurret, 0.26));
+
+  // SEAMLESS CURVED CAST-STEEL MAUS FRONT SHIELD (Tapered to match the 26° side slope — ZERO exposed caps!)
+  const cfVerts = [];
+  const cfFaces = [];
+  const nArc = 7;
+  for (let i = 0; i <= nArc; i++) {
+    const u = i / nArc; // 0 = bottom (y=0.08), 1 = top (y=1.28)
+    const ang = -Math.PI * 0.42 + u * Math.PI * 0.84;
+    const y = 0.08 + u * 1.20;
+    const hw = 1.48 * (1 - u) + 1.02 * u; // Exact match to turret side taper!
+    const zBase = 1.88 * (1 - u) + 1.72 * u;
+    const zCurve = zBase + Math.cos(ang) * 0.48;
+    cfVerts.push([-hw, y, zCurve], [hw, y, zCurve], [-hw, y, zBase - 0.10], [hw, y, zBase - 0.10]);
+  }
+  for (let i = 0; i < nArc; i++) {
+    const a = i * 4, b = (i + 1) * 4;
+    cfFaces.push([a, a + 1, b + 1, b]);       // Curved front face
+    cfFaces.push([a, b, b + 2, a + 2]);       // Flush left side blend
+    cfFaces.push([a + 1, a + 3, b + 3, b + 1]); // Flush right side blend
+  }
+  cfFaces.push([0, 2, 3, 1]);
+  const topI = nArc * 4;
+  cfFaces.push([topI, topI + 1, topI + 3, topI + 2]);
+  tankTurretPivot.add(this._buildFacetedMesh(cfVerts, cfFaces, matTurret, 0.26));
+
+  // Flush Angled Side Decals, Crimson Chevrons & Smoke Dischargers
+  for (const sx of [-1, 1]) {
+    tankTurretPivot.add(makeBox(0.05, 0.36, 1.62, matDecal, sx * 1.35, 0.68, -0.55, 0, 0, sx * 0.42));
+    tankTurretPivot.add(makeBox(0.05, 0.18, 1.18, matCrimson, sx * 1.24, 0.96, 0.55, 0, 0, sx * 0.42));
+    for (let sm = 0; sm < 4; sm++) {
+      tankTurretPivot.add(makeCyl(0.044, 0.044, 0.34, 8, matSteelDk, sx * (1.12 + sm * 0.04), 1.06 + sm * 0.03, 1.28 - sm * 0.14, 0.52, sx * 0.36, 0));
+    }
+  }
+
+  // Low-Profile Modernized Roof NERA Pad & Compact Zielfalken-V CITV (Keeps Silhouette Broad & Low!)
+  tankTurretPivot.add(makeBox(1.88, 0.08, 3.45, matNERA, 0, 1.32, -0.45));
+  tankTurretPivot.add(makeCyl(0.20, 0.24, 0.16, 14, matArmorDk, -0.56, 1.40, 0.72));
+  tankTurretPivot.add(makeBox(0.42, 0.26, 0.44, matNERA, -0.56, 1.62, 0.72));
+  tankTurretPivot.add(makeBox(0.28, 0.12, 0.06, matOptic, -0.56, 1.62, 0.95));
+
+  // 4-Corner Donnerschild A9 AESA Radar Panels + Hard-Kill APS Burst Rig
+  const apsCorners = [[-1.00, 1.30, 1.42], [1.00, 1.30, 1.42], [-0.96, 1.30, -2.32], [0.96, 1.30, -2.32]];
   for (const [ax, ay, az] of apsCorners) {
     const pod = new THREE.Group();
     pod.position.set(ax, ay, az);
     pod.rotation.y = Math.atan2(Math.sign(ax), Math.sign(az));
-    pod.add(makeBox(0.36, 0.28, 0.22, matArmorDk, 0, 0, 0));
-    pod.add(makeBox(0.28, 0.20, 0.05, matSteel, 0, 0, 0.12));
-    pod.add(makeBox(0.18, 0.05, 0.04, matApsLed, 0, 0.08, 0.14));
-    pod.add(makeCyl(0.065, 0.065, 0.44, 8, matSteelDk, -0.09, 0.22, 0.05, 0.55, 0, 0));
-    pod.add(makeCyl(0.065, 0.065, 0.44, 8, matSteelDk,  0.09, 0.22, 0.05, 0.55, 0, 0));
-    pod.add(makeCyl(0.055, 0.055, 0.08, 8, matLws, 0, 0.20, -0.10));
+    pod.add(makeBox(0.32, 0.22, 0.18, matArmorDk, 0, 0, 0));
+    pod.add(makeBox(0.24, 0.14, 0.04, matSteel, 0, 0, 0.10));
+    pod.add(makeBox(0.16, 0.04, 0.04, matApsLed, 0, 0.06, 0.11));
+    pod.add(makeCyl(0.052, 0.052, 0.36, 8, matSteelDk, -0.08, 0.18, 0.04, 0.55, 0, 0));
+    pod.add(makeCyl(0.052, 0.052, 0.36, 8, matSteelDk,  0.08, 0.18, 0.04, 0.55, 0, 0));
+    pod.add(makeCyl(0.046, 0.046, 0.06, 8, matLws, 0, 0.18, -0.08));
     tankTurretPivot.add(pod);
   }
-
-  // Revamped Trophy / Arena-M Hard-Kill APS Burst Rig (ZERO blue wireframe bubble!)
   p140ApsFlash = SDK ? SDK.buildHardKillApsRig(apsCorners) : new THREE.Group();
   p140ApsFlash.visible = false;
   tankTurretPivot.add(p140ApsFlash);
 
-  // Dual Flexible Whip Antennas
   const whipAntennas = [];
-  for (const ax of [-1.08, 1.08]) {
+  for (const ax of [-0.82, 0.82]) {
     const ant = new THREE.Group();
-    ant.position.set(ax, 1.54, -2.80);
-    ant.add(makeCyl(0.014, 0.028, 3.10, 6, matSteelDk, 0, 1.55, 0));
+    ant.position.set(ax, 1.34, -2.38);
+    ant.add(makeCyl(0.014, 0.026, 2.90, 6, matSteelDk, 0, 1.45, 0));
     tankTurretPivot.add(ant);
     whipAntennas.push(ant);
   }
@@ -247,38 +292,33 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
   // ICONIC COAXIAL 128mm KwK 44/M ETC L/60 + 75mm KwK 44/M BARRELS
   // --------------------------------------------------------------------------
   tankGunPitch = new THREE.Group();
-  tankGunPitch.position.set(0, 0.78, 2.25);
+  tankGunPitch.position.set(0, 0.68, 2.18);
   tankTurretPivot.add(tankGunPitch);
 
-  // Iconic Cylindrical Maus Gun Mantlet Sleeve
-  tankGunPitch.add(makeCyl(0.52, 0.52, 1.56, 16, matArmorDk, 0, 0, 0.18, 0, 0, Math.PI * 0.5));
+  tankGunPitch.add(makeCyl(0.46, 0.46, 1.42, 16, matArmorDk, 0, 0, 0.12, 0, 0, Math.PI * 0.5));
 
   tankBarrelSlide = new THREE.Group();
   tankGunPitch.add(tankBarrelSlide);
 
-  // Main 128mm KwK 44/M ETC Smoothbore (Left-Center, x = -0.18)
   const main128 = new THREE.Group();
   main128.position.set(-0.18, 0, 0);
-  main128.add(makeHollow(0.18, 0.068, 1.85, matNERA, 14));
-  const tube128 = makeHollow(0.13, 0.068, 5.85, matMainBarrelHot, 14);
+  main128.add(makeHollow(0.175, 0.068, 1.85, matNERA, 14));
+  const tube128 = makeHollow(0.128, 0.068, 5.85, matMainBarrelHot, 14);
   tube128.position.z = 1.75;
   main128.add(tube128);
   main128.add(makeBore(0.068, 6.80, 0.75));
-  // Modernized Bore Evacuator + MRS Laser Fin
-  const evac128 = makeHollow(0.20, 0.128, 0.88, matTurret, 14);
+  const evac128 = makeHollow(0.195, 0.126, 0.86, matTurret, 14);
   evac128.position.z = 3.45;
   main128.add(evac128);
-  main128.add(makeBox(0.04, 0.16, 0.08, matSteel, 0, 0.18, 7.45));
+  main128.add(makeBox(0.04, 0.15, 0.08, matSteel, 0, 0.17, 7.45));
   tankBarrelSlide.add(main128);
 
-  // Signature Coaxial 75mm KwK 44/M Gun (Right-Center, x = +0.32 — Iconic Maus Twin-Caliber Setup!)
   const coax75 = new THREE.Group();
-  coax75.position.set(0.32, -0.02, 0);
-  coax75.add(makeHollow(0.11, 0.042, 3.15, matSteelDk, 12));
-  coax75.add(makeBore(0.042, 3.05, 0.10));
+  coax75.position.set(0.30, -0.02, 0);
+  coax75.add(makeHollow(0.105, 0.042, 3.10, matSteelDk, 12));
+  coax75.add(makeBore(0.042, 3.00, 0.10));
   tankBarrelSlide.add(coax75);
 
-  // Massive 128mm Volumetric Muzzle Flash
   tankMainFlash = new THREE.Group();
   tankMainFlash.position.set(-0.18, 0, 7.68);
   const fCone = new THREE.Mesh(
@@ -295,41 +335,40 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
   tankGunPitch.add(tankMainFlash);
 
   // --------------------------------------------------------------------------
-  // MODERNIZED ROOF 30mm REMOTE WEAPON STATION (RWS)
+  // LOW-PROFILE ROOF 30mm REMOTE WEAPON STATION (RWS)
   // --------------------------------------------------------------------------
   p140RwsPivot = new THREE.Group();
-  p140RwsPivot.position.set(0.76, 1.56, -0.35);
+  p140RwsPivot.position.set(0.56, 1.34, -0.45);
   tankTurretPivot.add(p140RwsPivot);
 
-  p140RwsPivot.add(makeCyl(0.38, 0.44, 0.24, 14, matSteelDk, 0, 0.12, 0));
-  p140RwsPivot.add(makeBox(0.72, 0.32, 0.68, matNERA, 0, 0.34, -0.04));
+  p140RwsPivot.add(makeCyl(0.32, 0.36, 0.18, 14, matSteelDk, 0, 0.09, 0));
+  p140RwsPivot.add(makeBox(0.60, 0.24, 0.58, matNERA, 0, 0.25, -0.02));
 
   p140RwsGunPitch = new THREE.Group();
-  p140RwsGunPitch.position.set(0, 0.44, 0.12);
+  p140RwsGunPitch.position.set(0, 0.34, 0.10);
   p140RwsPivot.add(p140RwsGunPitch);
 
-  p140RwsGunPitch.add(makeBox(0.38, 0.32, 0.78, matArmorDk, 0, 0, 0.08));
-  p140RwsGunPitch.add(makeBox(0.24, 0.28, 0.46, matSteelDk, 0.30, -0.02, -0.04));
-  const rwsBrl = makeHollow(0.052, 0.022, 2.25, matAutoBarrelHot, 12);
-  rwsBrl.position.set(0, 0.02, 0.42);
+  p140RwsGunPitch.add(makeBox(0.34, 0.24, 0.72, matArmorDk, 0, 0, 0.06));
+  const rwsBrl = makeHollow(0.048, 0.022, 2.20, matAutoBarrelHot, 12);
+  rwsBrl.position.set(0, 0.02, 0.40);
   p140RwsGunPitch.add(rwsBrl);
-  p140RwsGunPitch.add(makeBore(0.022, 2.18, 0.45));
+  p140RwsGunPitch.add(makeBore(0.022, 2.12, 0.44));
 
   p140RwsMuzzleTip = new THREE.Object3D();
-  p140RwsMuzzleTip.position.set(0, 0.02, 2.72);
+  p140RwsMuzzleTip.position.set(0, 0.02, 2.66);
   p140RwsGunPitch.add(p140RwsMuzzleTip);
 
   tankCoaxFlash = new THREE.Mesh(
-    new THREE.ConeGeometry(0.26, 1.15, 8),
+    new THREE.ConeGeometry(0.24, 1.10, 8),
     new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false })
   );
   tankCoaxFlash.rotation.x = Math.PI * 0.5;
-  tankCoaxFlash.position.set(0, 0.02, 3.12);
+  tankCoaxFlash.position.set(0, 0.02, 3.04);
   tankCoaxFlash.visible = false;
   p140RwsGunPitch.add(tankCoaxFlash);
 
   // ==========================================================================
-  // 4. MODERNIZED HYBRID-ELECTRIC 3D CUTAWAY X-RAY (Porsche Maus Layout!)
+  // 4. SINGLE CLEAN PORSCHE HYBRID-ELECTRIC 3D CUTAWAY X-RAY (Zero Duplicates!)
   // ==========================================================================
   if (SDK && SDK.registerShellMats) {
     SDK.registerShellMats(chassis, [matGlacis, matTurret, matSkirt, matArmorDk, matNERA, matSteel, matSteelDk, matTrack, matCrimson, matDecal, matMainBarrelHot, matAutoBarrelHot]);
@@ -342,67 +381,56 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
   const matXRam = new THREE.MeshStandardMaterial({ color: 0xff3b5c, emissive: 0x991b1b, emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.6 });
 
   const xrayRoot = new THREE.Group();
-  xrayRoot.userData.isXrayInternal = true;
-  xrayRoot.visible = false;
-  xrayRoot.add(makeBox(1.85, 0.92, 2.45, matXEng, 0, 1.48, 1.55));
-  xrayRoot.add(makeCyl(0.46, 0.46, 1.15, 14, matXElec, -0.95, 1.15, -3.45, 0, 0, Math.PI * 0.5));
-  xrayRoot.add(makeCyl(0.46, 0.46, 1.15, 14, matXElec,  0.95, 1.15, -3.45, 0, 0, Math.PI * 0.5));
-  xrayRoot.add(makeBox(1.85, 0.85, 1.45, matXCrew, 0, 1.42, 3.65));
-  chassis.add(xrayRoot);
+  xrayRoot.add(makeBox(1.50, 0.84, 2.30, matXEng, 0, 1.32, 1.55));
+  xrayRoot.add(makeCyl(0.40, 0.40, 1.05, 14, matXElec, -0.78, 1.12, -3.30, 0, 0, Math.PI * 0.5));
+  xrayRoot.add(makeCyl(0.40, 0.40, 1.05, 14, matXElec,  0.78, 1.12, -3.30, 0, 0, Math.PI * 0.5));
+  xrayRoot.add(makeBox(1.50, 0.74, 1.35, matXCrew, 0, 1.26, 3.35));
 
   const turX = new THREE.Group();
-  turX.userData.isXrayInternal = true;
-  turX.visible = false;
   turX.position.copy(tankTurretPivot.position);
 
   const gunPivotX = new THREE.Group();
-  gunPivotX.position.set(0, 0.78, 2.25);
+  gunPivotX.position.set(0, 0.68, 2.18);
   const breechX = new THREE.Group();
-  breechX.position.set(0, 0, -0.68);
-  breechX.add(makeBox(0.56, 0.48, 1.38, matXBreech, -0.18, 0, 0));
-  breechX.add(makeBox(0.32, 0.30, 0.92, matXBreech, 0.32, -0.02, 0.12));
+  breechX.position.set(0, 0, -0.72);
+  breechX.add(makeBox(0.54, 0.44, 1.32, matXBreech, -0.18, 0, 0));
+  breechX.add(makeBox(0.30, 0.28, 0.88, matXBreech, 0.30, -0.02, 0.12));
   gunPivotX.add(breechX);
   turX.add(gunPivotX);
 
   const rackShells = [];
   for (let side = -1; side <= 1; side += 2) {
     for (let r = 0; r < 14; r++) {
-      const shM = makeCyl(0.064, 0.064, 1.18, 8, matXAmmo, side * (0.65 + (r % 2) * 0.26), 0.66 + Math.floor(r / 7) * 0.26, -1.65 - (r % 4) * 0.24, Math.PI * 0.5, 0, 0);
+      const col = r % 2, row = Math.floor(r / 2) % 4;
+      const shM = makeCyl(0.056, 0.056, 1.08, 8, matXAmmo, side * (0.56 + col * 0.20), 0.34 + row * 0.18, -1.52 - Math.floor(r / 8) * 0.22, Math.PI * 0.5, 0, 0);
       turX.add(shM);
       rackShells.push(shM);
     }
   }
-  const ramShell = makeCyl(0.068, 0.068, 1.24, 8, matXRam, -0.18, 0.78, -1.25, Math.PI * 0.5, 0, 0);
+  const ramShell = makeCyl(0.062, 0.062, 1.16, 8, matXRam, -0.18, 0.68, -1.18, Math.PI * 0.5, 0, 0);
   ramShell.visible = false;
-  const ramRod = makeCyl(0.045, 0.045, 1.40, 8, matXBreech, -0.18, 0.78, -2.05, Math.PI * 0.5, 0, 0);
+  const ramRod = makeCyl(0.042, 0.042, 1.28, 8, matXBreech, -0.18, 0.68, -1.88, Math.PI * 0.5, 0, 0);
   turX.add(ramShell, ramRod);
-  chassis.add(turX);
 
-  p140XrayAnim = { turX, breechX, gunPivotX, rackShells, ramShell, ramRod };
+  p140XrayAnim = {
+    xrayRoot, turX, breechX, gunPivotX, rackShells, ramShell, ramRod,
+    breechBaseZ: -0.72, ramShellBaseZ: -1.18, ramRodBaseZ: -1.88, ramStroke: 1.45
+  };
 
-  let _cleatOffset = 0;
   trackSys = {
-    update(dt, speed, steer, st) {
-      const sp = (st && st.wheelSpins && typeof st.wheelSpins[0] === "number") ? st.wheelSpins[0] : null;
-      if (sp !== null) {
-        for (let i = 0; i < podWheels.length; i++) podWheels[i].rotation.x = sp;
-      } else {
-        const dSpin = (speed || 0) * dt * 0.65;
-        for (let i = 0; i < podWheels.length; i++) podWheels[i].rotation.x += dSpin;
-      }
-      _cleatOffset = (_cleatOffset + (speed || 0) * dt * 0.28) % 0.52;
-      for (let i = 0; i < podCleats.length; i++) {
-        podCleats[i].mesh.position.z = podCleats[i].baseZ + _cleatOffset;
-      }
+    left: SDK.buildClosedTrackSide(root, { sx: -1, tx: -1.36, trackW: 1.04, matTrack, matGrouser: matSteelDk, zF: 3.86, zFN: 4.24, zR: -3.86, zRT: -4.24, yTop: 1.32, yFrontBot: 0.52, yRearBot: 0.52 }),
+    right: SDK.buildClosedTrackSide(root, { sx:  1, tx:  1.36, trackW: 1.04, matTrack, matGrouser: matSteelDk, zF: 3.86, zFN: 4.24, zR: -3.86, zRT: -4.24, yTop: 1.32, yFrontBot: 0.52, yRearBot: 0.52 }),
+    sprockets: trackSprockets,
+    idlers: trackIdlers,
+    roadWheelsL,
+    roadWheelsR,
+    updateExtra(dt, speed) {
       const t = performance.now() * 0.001;
       const sway = Math.sin(t * 2.5) * 0.025 + Math.min(0.14, Math.abs(speed || 0) * 0.004);
       for (let i = 0; i < whipAntennas.length; i++) {
         whipAntennas[i].rotation.x = -sway;
         whipAntennas[i].rotation.z = (i === 0 ? 1 : -1) * Math.cos(t * 2.0 + i) * 0.02;
       }
-      const xOn = !!(st && st.xrayActive);
-      xrayRoot.visible = xOn;
-      turX.visible = xOn;
     }
   };
 
@@ -421,8 +449,8 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
 if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) {
   KK.CockpitBuilder.registerConfig("pzkpfw_maus_m", {
     arch: "military", style: "military_apc", rhd: false,
-    beltY: 2.18, roofY: 2.68, seatZ: -1.45, yFloor: 1.35,
-    cabW: 2.20, windZ: 2.45, windY: 2.28, windTilt: -0.22,
+    beltY: 2.02, roofY: 2.50, seatZ: -1.45, yFloor: 1.25,
+    cabW: 2.20, windZ: 2.45, windY: 2.10, windTilt: -0.22,
     special: "t72_periscope"
   });
 }

@@ -875,7 +875,16 @@ Object.assign(KK.VehicleBuilder, {
       return m;
     };
 
-    if (spec.isSchreckensfurst) {
+    if (spec.isSchreckensfurst && p140XrayAnim) {
+      if (p140XrayAnim.xrayRoot) {
+        p140XrayAnim.xrayRoot.visible = true;
+        xrayGroup.add(p140XrayAnim.xrayRoot);
+      }
+      if (p140XrayAnim.turX) {
+        p140XrayAnim.turX.visible = true;
+        xrayGroup.add(p140XrayAnim.turX);
+      }
+    } else if (spec.isSchreckensfurst) {
       addXPart("engine",      new THREE.BoxGeometry(1.56, 0.62, 1.58), 0, 1.08, 1.88);
       addXPart("radiator",    new THREE.BoxGeometry(1.88, 0.14, 0.88), 0, 1.32, 2.58);
       addXPart("intercooler", new THREE.BoxGeometry(1.54, 0.20, 0.36), 0, 1.06, 2.86);
@@ -1256,16 +1265,17 @@ Object.assign(KK.VehicleBuilder, {
       }
       xrayGroup.add(modTurX);
 
-      const ringY = (spec.id === "btr80") ? (modTurX.position.y - 0.24) : (spec.isSchreckensfurst ? 1.66 : (spec.id === "harimau" ? 1.54 : (spec.id === "t72" ? 1.58 : modTurX.position.y - 0.08)));
+      const isCustom140 = (spec.isSchreckensfurst && spec.id !== "pzkpfw_140a4");
+      const ringY = (spec.id === "btr80") ? (modTurX.position.y - 0.24) : (isCustom140 ? (modTurX.position.y + 0.04) : (spec.isSchreckensfurst ? 1.66 : (spec.id === "harimau" ? 1.54 : (spec.id === "t72" ? 1.58 : modTurX.position.y - 0.08))));
       const ringZ = modTurX.position.z;
-      const ringRad = spec.isSchreckensfurst ? 1.15 : (spec.isTracked ? 0.95 : (spec.id === "btr80" ? 0.78 : 0.52));
+      const ringRad = spec.isSchreckensfurst ? 1.18 : (spec.isTracked ? 0.95 : (spec.id === "btr80" ? 0.78 : 0.52));
       const ringX = new THREE.Mesh(new THREE.TorusGeometry(ringRad, 0.075, 8, 24), ringMat);
       ringX.rotation.x = Math.PI / 2; ringX.position.set(0, ringY, ringZ);
       regXMesh(ringX, "turretRing", 21); xrayGroup.add(ringX);
 
       if (spec.id !== "komodo_recon") {
         const lwsX = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.26), lwsMat);
-        lwsX.position.set(spec.isSchreckensfurst ? -0.68 : -0.46, spec.isSchreckensfurst ? 1.44 : (spec.id === "btr80" ? 0.92 : 0.88), spec.isSchreckensfurst ? 0.15 : 0.18);
+        lwsX.position.set(spec.isSchreckensfurst ? -0.68 : -0.46, isCustom140 ? 1.05 : (spec.isSchreckensfurst ? 1.44 : (spec.id === "btr80" ? 0.92 : 0.88)), spec.isSchreckensfurst ? 0.15 : 0.18);
         addXrayEdges(lwsX); regXMesh(lwsX, "lwsSensor", 21); modTurX.add(lwsX);
       }
 
@@ -1459,8 +1469,8 @@ Object.assign(KK.VehicleBuilder, {
       spinGroup.add(tireRubberGroup);
 
       if (spec.isTracked) {
-        // t72 and harimau build their own high-detail roadwheels inside their model builders (#87)
-        if (spec.id !== "t72" && spec.id !== "harimau") {
+        // t72, harimau & customRoadWheels tanks build their own high-detail roadwheels inside their model builders (#87)
+        if (spec.id !== "t72" && spec.id !== "harimau" && !spec.customRoadWheels) {
           const is140W = !!spec.isSchreckensfurst;
           const matRoadSteel = new THREE.MeshStandardMaterial({ color: is140W ? 0x45505e : 0x3b4832, roughness: is140W ? 0.46 : 0.72, metalness: is140W ? 0.76 : 0.45 });
           const matRoadBand  = new THREE.MeshStandardMaterial({ color: 0x15181b, roughness: 0.94 });
@@ -2718,7 +2728,8 @@ Object.assign(KK.VehicleBuilder, {
           } else {
             p140XrayAnim.turX.rotation.y = typeof state.turretYaw === "number" ? state.turretYaw : 0;
           }
-          p140XrayAnim.breechX.position.z = -0.68 - (state.barrelRecoil || 0) * 0.58;
+          const breechBaseZ = p140XrayAnim.breechBaseZ !== undefined ? p140XrayAnim.breechBaseZ : -0.68;
+          p140XrayAnim.breechX.position.z = breechBaseZ - (state.barrelRecoil || 0) * 0.52;
           if (tankGunPitch && p140XrayAnim.gunPivotX) p140XrayAnim.gunPivotX.rotation.x = tankGunPitch.rotation.x;
           const totalS = state.t72TotalShells !== undefined ? state.t72TotalShells : 40;
           const rackLOn = (state.ammoRackLIntact !== false);
@@ -2729,15 +2740,18 @@ Object.assign(KK.VehicleBuilder, {
             shM.visible = (s < totalS) && (isLeftRack ? rackLOn : rackROn);
           }
           const rRem = state.t72ReloadTimer || 0, rTot = state.t72ReloadTotal || 4.8;
+          const ramShellBaseZ = p140XrayAnim.ramShellBaseZ !== undefined ? p140XrayAnim.ramShellBaseZ : -1.25;
+          const ramRodBaseZ = p140XrayAnim.ramRodBaseZ !== undefined ? p140XrayAnim.ramRodBaseZ : -2.05;
+          const ramStroke = p140XrayAnim.ramStroke !== undefined ? p140XrayAnim.ramStroke : 1.45;
           if (rRem > 0) {
             const frac = Math.max(0, Math.min(1, 1.0 - rRem / rTot));
             p140XrayAnim.ramShell.visible = (frac > 0.18 && frac < 0.88);
             const push = frac > 0.35 ? Math.min(1, (frac - 0.35) / 0.45) : 0;
-            p140XrayAnim.ramShell.position.z = -1.25 + push * 1.95;
-            p140XrayAnim.ramRod.position.z = -2.05 + Math.sin(push * Math.PI) * 1.55;
+            p140XrayAnim.ramShell.position.z = ramShellBaseZ + push * ramStroke;
+            p140XrayAnim.ramRod.position.z = ramRodBaseZ + Math.sin(push * Math.PI) * (ramStroke * 0.82);
           } else {
             p140XrayAnim.ramShell.visible = false;
-            p140XrayAnim.ramRod.position.z = -2.05;
+            p140XrayAnim.ramRod.position.z = ramRodBaseZ;
           }
         }
 
@@ -2756,16 +2770,18 @@ Object.assign(KK.VehicleBuilder, {
             const perSide = wheelAssemblies.length / 2;
             let avgSpin = 0, avgBounce = 0;
 
-            const zF = sideObj.isP140 ? 3.62 : (sideObj.isShilka ? 2.86 : 3.10);
-            const zFN = sideObj.isP140 ? 4.02 : (sideObj.isShilka ? 3.16 : 3.46);
-            const zR = sideObj.isP140 ? -3.58 : (sideObj.isShilka ? -2.84 : -3.08);
-            const zRT = sideObj.isP140 ? -3.96 : (sideObj.isShilka ? -3.14 : -3.46);
-            const yTop = sideObj.isP140 ? 1.48 : (sideObj.isShilka ? 1.20 : 1.34);
+            const zF = sideObj.zF !== undefined ? sideObj.zF : (sideObj.isP140 ? 3.62 : (sideObj.isShilka ? 2.86 : 3.10));
+            const zFN = sideObj.zFN !== undefined ? sideObj.zFN : (sideObj.isP140 ? 4.02 : (sideObj.isShilka ? 3.16 : 3.46));
+            const zR = sideObj.zR !== undefined ? sideObj.zR : (sideObj.isP140 ? -3.58 : (sideObj.isShilka ? -2.84 : -3.08));
+            const zRT = sideObj.zRT !== undefined ? sideObj.zRT : (sideObj.isP140 ? -3.96 : (sideObj.isShilka ? -3.14 : -3.46));
+            const yTop = sideObj.yTop !== undefined ? sideObj.yTop : (sideObj.isP140 ? 1.48 : (sideObj.isShilka ? 1.20 : 1.34));
+            const yFrontBot = sideObj.yFrontBot !== undefined ? sideObj.yFrontBot : 0.62;
+            const yRearBot = sideObj.yRearBot !== undefined ? sideObj.yRearBot : 0.60;
 
             let nSeg = 0;
             _trkLoopPool[nSeg++].set(tx, yTop + cy, zF);
             _trkLoopPool[nSeg++].set(tx, (yTop - 0.30) + cy, zFN);
-            _trkLoopPool[nSeg++].set(tx, 0.62 + cy, zF + 0.04);
+            _trkLoopPool[nSeg++].set(tx, yFrontBot + cy, zF + 0.04);
             for (let k = 0; k < perSide; k++) {
               const wa = wheelAssemblies[k * 2 + (isRight ? 1 : 0)];
               const wy = wa.mount.position.y;
@@ -2775,7 +2791,7 @@ Object.assign(KK.VehicleBuilder, {
             }
             avgSpin /= perSide;
             const topSag = Math.sin(avgSpin * 2.5) * 0.025 + Math.max(-0.04, Math.min(0.04, (avgBounce / perSide) * 0.08));
-            _trkLoopPool[nSeg++].set(tx, 0.60 + cy, zR - 0.04);
+            _trkLoopPool[nSeg++].set(tx, yRearBot + cy, zR - 0.04);
             _trkLoopPool[nSeg++].set(tx, (yTop - 0.32) + cy, zRT);
             _trkLoopPool[nSeg++].set(tx, (yTop + 0.02) + cy, zR);
             _trkLoopPool[nSeg++].set(tx, (yTop + 0.01) + cy + topSag, zR * 0.55);
@@ -2826,37 +2842,38 @@ Object.assign(KK.VehicleBuilder, {
           if (trackSys.sprockets[0]) trackSys.sprockets[0].rotation.x = spL;
           if (trackSys.sprockets[1]) trackSys.sprockets[1].rotation.x = spR;
           const perSide = wheelAssemblies.length / 2;
-          if (trackSys.roadWheelsL) {
-            for (let k = 0; k < trackSys.roadWheelsL.length; k++) {
-              const rw = trackSys.roadWheelsL[k];
-              const waIdx = (perSide - 1 - k) * 2;
+          const syncRoadWheels = (rwList, isRight, fallbackSpin) => {
+            if (!rwList || !rwList.length) return;
+            const nRw = rwList.length;
+            for (let k = 0; k < nRw; k++) {
+              const rw = rwList[k];
+              let waIdx;
+              if (nRw === perSide) {
+                waIdx = (perSide - 1 - k) * 2 + (isRight ? 1 : 0);
+              } else {
+                const frac = nRw > 1 ? (k / (nRw - 1)) : 0.5;
+                const mapped = Math.max(0, Math.min(perSide - 1, Math.round((1 - frac) * (perSide - 1))));
+                waIdx = mapped * 2 + (isRight ? 1 : 0);
+              }
               const wa = wheelAssemblies[waIdx];
-              const spin = (state.wheelSpins && state.wheelSpins[waIdx] !== undefined) ? state.wheelSpins[waIdx] : spL;
+              const spin = (state.wheelSpins && state.wheelSpins[waIdx] !== undefined) ? state.wheelSpins[waIdx] : fallbackSpin;
               rw.rotation.x = spin;
               if (wa) {
                 const rwR = rw.userData.wheelR || wa.radius;
                 rw.position.y = (wa.mount.position.y - wa.radius + rwR + 0.04) - chassisLiftY;
               }
             }
-          }
-          if (trackSys.roadWheelsR) {
-            for (let k = 0; k < trackSys.roadWheelsR.length; k++) {
-              const rw = trackSys.roadWheelsR[k];
-              const waIdx = (perSide - 1 - k) * 2 + 1;
-              const wa = wheelAssemblies[waIdx];
-              const spin = (state.wheelSpins && state.wheelSpins[waIdx] !== undefined) ? state.wheelSpins[waIdx] : spR;
-              rw.rotation.x = spin;
-              if (wa) {
-                const rwR = rw.userData.wheelR || wa.radius;
-                rw.position.y = (wa.mount.position.y - wa.radius + rwR + 0.04) - chassisLiftY;
-              }
-            }
-          }
+          };
+          syncRoadWheels(trackSys.roadWheelsL, false, spL);
+          syncRoadWheels(trackSys.roadWheelsR, true, spR);
           if (trackSys.rollersL) {
             for (let r = 0; r < trackSys.rollersL.length; r++) trackSys.rollersL[r].rotation.x = spL * 3.0;
           }
           if (trackSys.rollersR) {
             for (let r = 0; r < trackSys.rollersR.length; r++) trackSys.rollersR[r].rotation.x = spR * 3.0;
+          }
+          if (typeof trackSys.updateExtra === "function") {
+            trackSys.updateExtra(dt, state.speedKmh || 0, state.steer || 0, state, chassisLiftY, wheelAssemblies);
           }
           const tankAnimFn = _ctx.t72Anim || _ctx.harimauAnim;
           if (tankAnimFn) {
