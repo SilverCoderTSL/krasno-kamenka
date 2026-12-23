@@ -2463,23 +2463,35 @@ body.gfx-low *::after {
 }
 .gunner-mod-strip {
   position: fixed;
-  bottom: 58px;
+  bottom: 124px;
   left: 50%;
   transform: translateX(-50%);
   display: flex;
   gap: 10px;
   white-space: nowrap;
   font-family: var(--kk-mono);
-  font-size: 11px;
+  font-size: 11.5px;
   font-weight: 800;
-  background: rgba(6, 10, 16, 0.86);
-  border: 1px solid rgba(56, 189, 248, 0.42);
+  color: #f8fafc;
+  background: rgba(4, 9, 16, 0.94);
+  border: 1.5px solid rgba(56, 189, 248, 0.55);
   border-radius: 6px;
-  padding: 4px 12px;
+  padding: 5px 14px;
+  box-shadow: 0 4px 18px rgba(0, 0, 0, 0.85);
   pointer-events: none;
   z-index: 56;
 }
-.gunner-ammo-tag { z-index: 56; }
+.gunner-ammo-tag {
+  bottom: 84px !important;
+  background: rgba(4, 9, 16, 0.95) !important;
+  border: 1.5px solid #fbbf24 !important;
+  color: #fef08a !important;
+  font-size: 13px !important;
+  padding: 6px 16px !important;
+  box-shadow: 0 4px 20px rgba(0, 0, 0, 0.9) !important;
+  text-shadow: 0 1px 3px rgba(0, 0, 0, 0.9);
+  z-index: 56;
+}
 
 /* ============================================================================
    FULL-BLEED 3D START MENU & LEFT-RAIL COMMAND HUB

@@ -1013,18 +1013,26 @@ Object.assign(KK.Game.prototype, {
   _getShellProfiles() {
     if (!KK.SHELL_PROFILES) {
       KK.SHELL_PROFILES = {
-        pzfz140: { id: "pzfz140", name: "140mm PzFz-140 APFSDS", cal: 140, type: "ap",   pen0: 920, vel: 1850, dropPerKm: 0.08 },
-        nav406:  { id: "nav406",  name: "406mm B-37 Naval AP",   cal: 406, type: "ap",   pen0: 720, vel: 830,  dropPerKm: 0.05 },
-        nav305:  { id: "nav305",  name: "305mm Obukhovskii AP",  cal: 305, type: "ap",   pen0: 510, vel: 762,  dropPerKm: 0.06 },
-        nav127:  { id: "nav127",  name: "127mm Naval SAP-AP",    cal: 127, type: "ap",   pen0: 210, vel: 792,  dropPerKm: 0.09 },
-        "3bm42": { id: "3bm42",   name: "125mm 3BM42 APFSDS",    cal: 125, type: "ap",   pen0: 540, vel: 1700, dropPerKm: 0.11 },
-        m1060:   { id: "m1060",   name: "105mm M1060 APFSDS",    cal: 105, type: "ap",   pen0: 440, vel: 1520, dropPerKm: 0.13 },
-        "3bk29": { id: "3bk29",   name: "125mm 3BK29 HEAT-FS",   cal: 125, type: "heat", pen0: 600, vel: 915,  dropPerKm: 0.00 },
-        hesh140: { id: "hesh140", name: "140mm HESH-140",        cal: 140, type: "hesh", pen0: 210, vel: 780,  dropPerKm: 0.00 },
-        "3of26": { id: "3of26",   name: "125mm 3OF26 HE-FRAG",   cal: 125, type: "he",   pen0: 52,  vel: 850,  dropPerKm: 0.00 },
-        pg7v:    { id: "pg7v",    name: "85mm PG-7V RPG-7 HEAT", cal: 85,  type: "heat", pen0: 280, vel: 295,  dropPerKm: 0.00 },
-        ap40:    { id: "ap40",    name: "40mm AutoKanone AP",    cal: 40,  type: "ap",   pen0: 145, vel: 1200, dropPerKm: 0.18 },
-        ap30:    { id: "ap30",    name: "30mm 3UBR8 APDS",       cal: 30,  type: "ap",   pen0: 82,  vel: 970,  dropPerKm: 0.22 }
+        pzfz140:   { id: "pzfz140",   name: "140mm PzFz-140 APFSDS",  cal: 140, type: "ap",   pen0: 920, vel: 1850, dropPerKm: 0.08 },
+        nav406:    { id: "nav406",    name: "406mm B-37 Naval AP",    cal: 406, type: "ap",   pen0: 720, vel: 830,  dropPerKm: 0.05 },
+        nav305:    { id: "nav305",    name: "305mm Obukhovskii AP",   cal: 305, type: "ap",   pen0: 510, vel: 762,  dropPerKm: 0.06 },
+        nav127:    { id: "nav127",    name: "127mm Naval SAP-AP",     cal: 127, type: "ap",   pen0: 210, vel: 792,  dropPerKm: 0.09 },
+        l27_120:   { id: "l27_120",   name: "120mm L27A1 APFSDS",     cal: 120, type: "ap",   pen0: 565, vel: 1650, dropPerKm: 0.10 },
+        "3bm42":   { id: "3bm42",     name: "125mm 3BM42 APFSDS",     cal: 125, type: "ap",   pen0: 540, vel: 1700, dropPerKm: 0.11 },
+        m1060:     { id: "m1060",     name: "105mm M1060 APFSDS",     cal: 105, type: "ap",   pen0: 440, vel: 1520, dropPerKm: 0.13 },
+        l23_120:   { id: "l23_120",   name: "120mm L23 APFSDS",       cal: 120, type: "ap",   pen0: 410, vel: 1534, dropPerKm: 0.12 },
+        dm33_105:  { id: "dm33_105",  name: "105mm DM33 APFSDS",      cal: 105, type: "ap",   pen0: 408, vel: 1455, dropPerKm: 0.13 },
+        l28_105:   { id: "l28_105",   name: "105mm L28A1 APDS",       cal: 105, type: "ap",   pen0: 303, vel: 1478, dropPerKm: 0.17 },
+        pzgr39_75: { id: "pzgr39_75", name: "75mm PzGr.39/42 APCBC",  cal: 75,  type: "ap",   pen0: 192, vel: 935,  dropPerKm: 0.22 },
+        pzgr39_88: { id: "pzgr39_88", name: "88mm PzGr.39 APCBC",     cal: 88,  type: "ap",   pen0: 165, vel: 773,  dropPerKm: 0.21 },
+        m62_76:    { id: "m62_76",    name: "76mm M62 APCBC",         cal: 76,  type: "ap",   pen0: 149, vel: 792,  dropPerKm: 0.23 },
+        br365_85:  { id: "br365_85",  name: "85mm BR-365A APHEBC",    cal: 85,  type: "ap",   pen0: 148, vel: 792,  dropPerKm: 0.22 },
+        "3bk29":   { id: "3bk29",     name: "125mm 3BK29 HEAT-FS",    cal: 125, type: "heat", pen0: 600, vel: 915,  dropPerKm: 0.00 },
+        hesh140:   { id: "hesh140",   name: "140mm HESH-140",         cal: 140, type: "hesh", pen0: 210, vel: 780,  dropPerKm: 0.00 },
+        "3of26":   { id: "3of26",     name: "125mm 3OF26 HE-FRAG",    cal: 125, type: "he",   pen0: 52,  vel: 850,  dropPerKm: 0.00 },
+        pg7v:      { id: "pg7v",      name: "85mm PG-7V RPG-7 HEAT",  cal: 85,  type: "heat", pen0: 280, vel: 295,  dropPerKm: 0.00 },
+        ap40:      { id: "ap40",      name: "40mm AutoKanone AP",     cal: 40,  type: "ap",   pen0: 145, vel: 1200, dropPerKm: 0.18 },
+        ap30:      { id: "ap30",      name: "30mm 3UBR8 APDS",        cal: 30,  type: "ap",   pen0: 82,  vel: 970,  dropPerKm: 0.22 }
       };
     }
     return KK.SHELL_PROFILES;
@@ -1452,18 +1460,24 @@ Object.assign(KK.Game.prototype, {
       }
       if (this.audio && this.audio.playArmorClang) this.audio.playArmorClang(ev.shell.cal, false);
     }
+    const isTmTank = !isBoat && !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum);
     const simMods = isBounce ? [] : (
       isBoat
         ? (sideKey === "turret" ? ["SHELL MAGAZINE", "BARBETTE", "MAIN GUNS"]
           : (sideKey === "side" ? ["BOILER ROOM", "SHELL MAGAZINE", "HULL BREACH"]
           : (sideKey === "rear" ? ["STEAM TURBINES", "RUDDER GEAR", "PROPELLER SHAFT"]
           : ["FWD COMPARTMENT", "FLOODING", "BULKHEAD"])))
-        : (sideKey === "turret" ? ["GUN BREECH", "TURRET RING", "GUNNER"]
-          : (sideKey === "rear" ? ["ENGINE", "RADIATOR", "TRANSMISSION"]
-          : (sideKey === "side" ? ["AMMO CAROUSEL", "FUEL TANK", "CREW"]
-          : ["DRIVER", "TRANSMISSION", "AMMO RACK"])))
+        : (isTmTank
+          ? (sideKey === "turret" ? ["GUN BREECH", "GUNNER", "LOADER", "BUSTLE RACK"]
+            : (sideKey === "rear" ? ["ENGINE BLOCK", "RADIATORS", "FUEL TANKS"]
+            : (sideKey === "side" ? ["SPONSON AMMO RACK", "CREW", "FUEL TANK"]
+            : ["DRIVER", "TRANSMISSION", "HULL AMMO"])))
+          : (sideKey === "turret" ? ["GUN BREECH", "TURRET RING", "GUNNER"]
+            : (sideKey === "rear" ? ["ENGINE", "RADIATOR", "TRANSMISSION"]
+            : (sideKey === "side" ? ["AMMO CAROUSEL", "FUEL TANK", "CREW"]
+            : ["DRIVER", "TRANSMISSION", "AMMO RACK"]))))
     );
-    const isAmmoSim = !isBounce && (simMods.includes("AMMO CAROUSEL") || simMods.includes("AMMO RACK") || simMods.includes("SHELL MAGAZINE"));
+    const isAmmoSim = !isBounce && simMods.some((m) => m.includes("AMMO") || m.includes("RACK") || m.includes("MAGAZINE"));
     if (isAmmoSim) {
       if (this.particles) this.particles.emitCrashBurst(ox, oy + 0.4, oz, isBoat ? 5.0 : 2.2, "rock", this.weather ? this.weather.weather : "clear");
       if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
@@ -1477,26 +1491,45 @@ Object.assign(KK.Game.prototype, {
     return true;
   },
 
+  _getArmorMaterialName(spec, isBoat, boat) {
+    if (isBoat) return (boat && boat.spec && boat.spec.isBattleship) ? "Krupp Cemented Naval Steel" : "Mild Marine Hull Steel";
+    if (!spec) return "Rolled Homogeneous Steel (RHA)";
+    if (spec.id === "tm_challenger_2") return "Dorchester / Chobham Composite";
+    if (spec.id === "tm_chieftain_mk10") return "Stillbrew Composite + Cast Steel";
+    if (spec.id === "tm_sherman_fury" || spec.id === "tm_t34_85") return "Cast & Welded Homogeneous Steel";
+    if (spec.isSchreckensfurst) return "Winter-Basalt NERA Composite + RHA";
+    if (spec.id === "t72") return "Composite Laminate + Kontakt ERA";
+    if (spec.isTracked) return "Rolled Homogeneous Steel (RHA)";
+    return "Structural / Light Armor Steel";
+  },
+
   _updateArmorViewerTooltip() {
     const tip = this._elArmorTip || (this._elArmorTip = document.getElementById("armor-viewer-tooltip"));
     const activeBoat = (this.boats && this.boats.activeBoat && !this.onFoot) ? this.boats.activeBoat : null;
     if (!tip || !this.armorViewerActive || (!activeBoat && !this.vehicleRig) || !this.camera) return;
     const res = this._raycastArmorViewerHit();
     if (!res) { tip.classList.add("hidden"); return; }
-    const { zoneName, ev } = res;
+    const { zoneName, ev, isBoat, boat } = res;
+    const matLbl = this._getArmorMaterialName(this.vehicle ? this.vehicle.spec : null, isBoat, boat);
     const eraStr = ev.eraActive ? ` <span style="color:#38bdf8;">(+${ev.eraBonus}mm ERA)</span>` : "";
-    const html = `<div style="color:${ev.color};font-weight:900;font-size:12px;">${ev.verdict}</div>`
-      + `<div style="color:#7dd3fc;font-weight:800;">${zoneName}</div>`
+    const ratioPct = Math.max(4, Math.min(100, Math.round((ev.penAtRange / Math.max(1, ev.effArmor * 1.15)) * 100)));
+    const html = `<div style="display:flex;justify-content:space-between;align-items:center;gap:8px;">`
+      + `<span style="color:${ev.color};font-weight:900;font-size:12px;">${ev.verdict}</span>`
+      + `<span style="color:#94a3b8;font-size:9.5px;">${ev.shell.cal}mm ${ev.shell.type.toUpperCase()}</span></div>`
+      + `<div style="color:#7dd3fc;font-weight:800;margin-top:1px;">${zoneName}</div>`
+      + `<div style="color:#94a3b8;font-size:9.5px;margin-bottom:4px;">${matLbl}</div>`
+      + `<div style="height:5px;background:rgba(255,255,255,0.12);border-radius:3px;overflow:hidden;margin-bottom:4px;">`
+      + `<div style="height:100%;width:${ratioPct}%;background:${ev.color};"></div></div>`
       + `<div>Shell Pen @ ${this._paRangeM || 500}m: <b>${ev.penAtRange} mm</b></div>`
       + `<div style="color:#fde047;">Effective RHAe: <b>${ev.effArmor} mm</b>${eraStr}</div>`
-      + `<div>Nominal: <b>${ev.zoneRha} mm</b> • Angle: <b>${ev.rawAngle.toFixed(1)}°</b>${ev.ricChance > 0 ? ` • Ric: <b>${ev.ricChance}%</b>` : ""}</div>`
-      + `<div style="color:#94a3b8;font-size:10px;margin-top:2px;">Click plate to simulate 3D X-Ray shot</div>`;
+      + `<div>Nominal: <b>${ev.zoneRha} mm</b> @ <b>${ev.rawAngle.toFixed(1)}°</b>${ev.ricChance > 0 ? ` • Ric: <b style="color:#fbbf24;">${ev.ricChance}%</b>` : ""}</div>`
+      + `<div style="color:#94a3b8;font-size:9.5px;margin-top:3px;">Click plate to simulate 3D X-Ray shot</div>`;
     if (this._lastArmorTipHtml !== html) {
       this._lastArmorTipHtml = html;
       tip.innerHTML = html;
     }
-    tip.style.left = Math.min(window.innerWidth - 265, this._armorMousePx.x + 16) + "px";
-    tip.style.top = Math.min(window.innerHeight - 140, this._armorMousePx.y + 16) + "px";
+    tip.style.left = Math.min(window.innerWidth - 285, this._armorMousePx.x + 16) + "px";
+    tip.style.top = Math.min(window.innerHeight - 165, this._armorMousePx.y + 16) + "px";
     tip.classList.remove("hidden");
   },
 
@@ -1605,7 +1638,7 @@ Object.assign(KK.Game.prototype, {
       if (!nearOwnVeh && (!hitInfo || !hitInfo.hitPeerId || !this.network || hitInfo.hitPeerId !== this.network.peerId)) return;
     }
     if (!this.vehicle) return;
-    const isDirectHit = !!(hitInfo && hitInfo.hitPeerId && this.network && hitInfo.hitPeerId === this.network.peerId);
+    const isDirectHit = !!(hitInfo && (hitInfo.selfDirect || (hitInfo.hitPeerId && this.network && hitInfo.hitPeerId === this.network.peerId)));
     if (this.onFoot && !isDirectHit && Math.hypot(hx - this.vehicle.pos.x, hz - this.vehicle.pos.z) > 14.0) return;
     const vs = this.vehicle.vState, spec = this.vehicle.spec;
     const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 1.0, vz = this.vehicle.pos.z;
@@ -1904,6 +1937,16 @@ Object.assign(KK.Game.prototype, {
       if (this.audio && this.audio.playArmorRicochet) this.audio.playArmorRicochet(isAp ? 0.95 : 0.65);
       else if (this.audio) this.audio.playImpact(0.32);
       if (this.audio && this.audio.playArmorClang) this.audio.playArmorClang(caliberMm, true);
+      if (fromSelf && (isDirectHit || (this.onFoot && dist < 8.0)) && isArmored) {
+        const skRic = zone === "TURRET" ? "turret" : (zone === "SIDE" || zone === "TRACKS" ? "side" : (zone === "REAR" ? "rear" : "front"));
+        this.showTankHitCam({
+          verdict: "NON-PENETRATION", isKill: false,
+          targetName: spec.name, zone: zoneLabel,
+          penMm: Math.round(effPenMm), effMm: Math.round(effArmorMm), angleDeg: rawAngleDeg,
+          sideKey: skRic, modules: trackSnapped ? ["TRACK SNAPPED"] : []
+        });
+        if (this.ui) this.ui.toast(`🛡️ ${zoneLabel} HELD! (${Math.round(effPenMm)}mm vs ${Math.round(effArmorMm)}mm RHAe)`);
+      }
       if (!fromSelf) this._sendArmorHitAck(shooterPeerId, {
         outcome: "ricochet",
         zone: zoneLabel,
@@ -1935,7 +1978,7 @@ Object.assign(KK.Game.prototype, {
       if (this.audio.playArmorClang) this.audio.playArmorClang(caliberMm, false);
       if (caliberMm >= 90 && this.audio.playConcussionMuffle) this.audio.playConcussionMuffle();
     }
-    // LOCATION-ACCURATE DAMAGEABLE MODULES & AMMO STOWAGE COOK-OFFS (Direct hits only for carousel detonation!)
+    // LOCATION-ACCURATE DAMAGEABLE MODULES & AMMO STOWAGE COOK-OFFS (Direct hits only for carousel/rack detonation!)
     let cookoffKind = null;
     if (isArmored && caliberMm >= 20) {
       if (zone === "TURRET" || zone === "ROOF") {
@@ -1951,11 +1994,12 @@ Object.assign(KK.Game.prototype, {
         if (Math.random() < 0.35) this.tankModules.lwsSensor = Math.max(0, this.tankModules.lwsSensor - 65);
         if (Math.random() < 0.32) this.tankModules.secBarrel = Math.max(0, this.tankModules.secBarrel - 70);
       }
-      if (caliberMm >= 90 && dmg > 14 && (isDirectHit || dist < 4.8)) {
+      if (caliberMm >= 80 && dmg > 14 && (isDirectHit || dist < 4.8)) {
         const t72AmmoLeft = (vs.t72HeAmmo || 0) + (vs.t72ApAmmo || 0) + (vs.t72ThermAmmo || 0);
         const isT72RackHit = (spec.id === "t72" && hitLocalPt.y < 1.85 && Math.abs(hitLocalPt.z) < 1.75 && zone !== "REAR" && zone !== "TRACKS" && zone !== "TURRET");
         const isHarRackHit = (spec.id === "harimau" && ((zone === "TURRET" && hitLocalPt.z < -0.15) || (Math.abs(hitLocalPt.z) < 1.5 && hitLocalPt.y < 1.75 && zone !== "REAR" && zone !== "TRACKS")));
-        if ((isT72RackHit || isHarRackHit) && !this.turretPopActive && t72AmmoLeft > 0) {
+        const isTmRackHit = (spec.isTonkMuseum && ((zone === "SIDE" && Math.abs(hitLocalPt.z) < 1.8) || (zone === "TURRET" && hitLocalPt.z < -0.2)));
+        if ((isT72RackHit || isHarRackHit || isTmRackHit) && !this.turretPopActive && t72AmmoLeft > 0) {
           this.turretPopActive = true;
           this.turretPopVy = 26.5;
           vs.burnedOut = true;
@@ -2125,6 +2169,28 @@ Object.assign(KK.Game.prototype, {
       } else if (!eraTriggered) {
         this.ui.toast(`💥 ${zoneLabel} PENETRATED! ${Math.round(caliberMm)}mm ${shell.toUpperCase()} (${Math.round(effPenMm)}mm vs ${Math.round(effArmorMm)}mm eff)`, true);
       }
+    }
+
+    if (fromSelf && isArmored && (isDirectHit || (this.onFoot && dist < 10.0))) {
+      const skHit = zone === "TURRET" ? "turret" : (zone === "SIDE" || zone === "TRACKS" ? "side" : (zone === "REAR" ? "rear" : "front"));
+      const hitMods = [];
+      if (cookoffKind) hitMods.push("AMMO RACK DETONATION");
+      if (trackSnapped) hitMods.push("TRACK SNAPPED");
+      if (breechShock) hitMods.push("GUN BREECH");
+      if (zone === "REAR") hitMods.push("ENGINE", "RADIATOR");
+      else if (zone === "TURRET") hitMods.push("TURRET RING", "CREW");
+      else if (hitMods.length === 0) hitMods.push("INTERNAL SPALL");
+      this.showTankHitCam({
+        verdict: cookoffKind ? "AMMO RACK DETONATION" : "PENETRATION",
+        isKill: !!cookoffKind,
+        targetName: spec.name,
+        zone: zoneLabel,
+        penMm: Math.round(effPenMm),
+        effMm: Math.round(effArmorMm),
+        angleDeg: rawAngleDeg,
+        sideKey: skHit,
+        modules: hitMods
+      });
     }
 
     if (!fromSelf) {

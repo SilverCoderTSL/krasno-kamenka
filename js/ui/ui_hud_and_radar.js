@@ -735,10 +735,6 @@ Object.assign(KK.UIManager.prototype, {
       setStyle("helm-lock", "color", activeBoat.deckLocked ? "#ffd166" : "#2de08b");
       setTxt("helm-anchor", sp.amphibious ? (activeBoat.anchored ? "DUMPED" : "HOVER") : (activeBoat.anchored ? "DROPPED" : "WEIGHED"));
       setStyle("helm-anchor", "color", activeBoat.anchored ? "#ff9f1c" : "#2de08b");
-      setCls("helm-badge-nav", "on", !!activeBoat.navLightsOn);
-      setCls("helm-badge-spot", "on", !!activeBoat.spotLightOn);
-      setCls("helm-badge-anc", "warn", !!activeBoat.anchored);
-      setCls("helm-badge-cruise", "on", boatCr);
 
       // War Thunder Naval Watertight Compartment Paper-Doll Strip!
       const compEl = getEl("helm-compartments");

@@ -1930,11 +1930,12 @@ Object.assign(KK.Game.prototype, {
             if (h && (!rk.isOwner || rk.age > 0.14)) { vehDirect = h; break; }
           }
         }
-        // 4. Local vehicle (skip first 0.22s for owner so firing from/next to your own rig doesn't self-detonate!)
-        if (!vehDirect && this.vehicle && (!rk.isOwner || rk.age > 0.22 || this.onFoot)) {
+        // 4. Local vehicle (allow on-foot RPG-7V to hit own tank from 2.5m+; skip first 0.22s only when firing from inside vehicle)
+        let hitOwnVeh = false;
+        if (!vehDirect && this.vehicle && (!rk.isOwner || rk.age > 0.22 || (this.onFoot && rk.age > 0.02))) {
           const lRad = (this.vehicle.spec && this.vehicle.spec.isTracked) ? 4.4 : 2.9;
           const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, this.vehicle.pos.x, this.vehicle.pos.y + 1.2, this.vehicle.pos.z, lRad);
-          if (h && (!rk.isOwner || rk.age > 0.14)) vehDirect = h;
+          if (h && (!rk.isOwner || (this.onFoot ? rk.age > 0.02 : rk.age > 0.18))) { vehDirect = h; hitOwnVeh = true; }
         }
         // 5. Buildings
         if (!vehDirect && this.world && this.world.getBuildingCollision) {
@@ -1978,7 +1979,8 @@ Object.assign(KK.Game.prototype, {
           this.audio.playArtilleryExplosion(Math.max(0.16, 1.0 - dPlayer / 950));
           this.cameraShake = Math.max(this.cameraShake, Math.max(0, 1.0 - dPlayer / 360) * 1.15);
         }
-        this._applyIncomingOrdnanceDamage(rk.gx, hitY, rk.gz, rk.isRpg ? "heat" : "rocket122", rk.isRpg ? 85 : 122, rk.isOwner, rk.ox, rk.oy, rk.oz, rk.shooterPeerId || null);
+        const ownHitInfo = hitOwnVeh ? { selfDirect: true, hitPeerId: (this.network && this.network.peerId) || "self" } : null;
+        this._applyIncomingOrdnanceDamage(rk.gx, hitY, rk.gz, rk.isRpg ? "heat" : "rocket122", rk.isRpg ? 85 : 122, rk.isOwner, rk.ox, rk.oy, rk.oz, rk.shooterPeerId || null, ownHitInfo);
         if (rk.isOwner) {
           if (!cHit.hit) {
             const splash = this.cryptids.applyCannonHit(rk.gx, hitY, rk.gz, "rocket122", this.audio, 122);

@@ -3,14 +3,14 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0" />
-  <title>Krasno-Kamenka Oblast v32.19.2 ONLINE — Oblast Free-Roam Edition</title>
+  <title>Krasno-Kamenka Oblast v32.19.3 ONLINE — Oblast Free-Roam Edition</title>
   <link rel="icon" type="image/svg+xml" href="data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 32 32'%3E%3Crect width='32' height='32' rx='6' fill='%230d1522'/%3E%3Ctext x='16' y='23' font-size='18' text-anchor='middle' fill='%2338bdf8' font-family='monospace' font-weight='bold'%3EKK%3C/text%3E%3C/svg%3E" />
-  <link rel="stylesheet" href="css/style.css?v=32.19.2" />
-  <link rel="stylesheet" href="css/tokens.css?v=32.19.2" />
-  <link rel="stylesheet" href="css/hud.css?v=32.19.2" />
-  <link rel="stylesheet" href="css/menu.css?v=32.19.2" />
-  <link rel="stylesheet" href="css/map.css?v=32.19.2" />
-  <link rel="stylesheet" href="css/modals.css?v=32.19.2" />
+  <link rel="stylesheet" href="css/style.css?v=32.19.3" />
+  <link rel="stylesheet" href="css/tokens.css?v=32.19.3" />
+  <link rel="stylesheet" href="css/hud.css?v=32.19.3" />
+  <link rel="stylesheet" href="css/menu.css?v=32.19.3" />
+  <link rel="stylesheet" href="css/map.css?v=32.19.3" />
+  <link rel="stylesheet" href="css/modals.css?v=32.19.3" />
   <script src="js/vendor/three.min.js?v=128"
           onerror="this.onerror=null;this.src='https://cdnjs.cloudflare.com/ajax/libs/three.js/r128/three.min.js';"></script>
 </head>
@@ -20,7 +20,7 @@
        ======================================================================== -->
   <div id="kk-boot-loader" class="kk-boot-loader">
     <div class="kk-boot-card">
-      <div class="kk-boot-kicker">KRASNO-KAMENKA OBLAST // v32.19.2 ONLINE</div>
+      <div class="kk-boot-kicker">KRASNO-KAMENKA OBLAST // v32.19.3 ONLINE</div>
       <div id="kk-boot-stage" class="kk-boot-stage">Initializing 3D engine...</div>
       <div class="kk-boot-bar-track"><div id="kk-boot-bar-fill" class="kk-boot-bar-fill"></div></div>
       <div class="kk-boot-meta">
@@ -45,7 +45,7 @@
     <header class="sm-topbar">
       <div class="sm-brand-lockup">
         <div class="sm-kicker">OPEN-WORLD SANDBOX // 200KM ARCHIPELAGO</div>
-        <h1 class="sm-title">KRASNO-KAMENKA <span class="sm-title-accent">OBLAST</span> <span class="sm-ver-badge">v32.19.2 ONLINE</span></h1>
+        <h1 class="sm-title">KRASNO-KAMENKA <span class="sm-title-accent">OBLAST</span> <span class="sm-ver-badge">v32.19.3 ONLINE</span></h1>
       </div>
       <div class="sm-header-pills">
         <span id="sm-header-balance" class="cash-badge">$18,000</span>
@@ -479,14 +479,6 @@
       <span id="helm-shell-vt" class="flt-ammo-chip clickable" onclick="window.__GAME__ && window.__GAME__.boats && window.__GAME__.boats.selectShellType(window.__GAME__.boats.activeBoat, 'VT', window.__GAME__.audio)">HE-VT</span>
       <span id="helm-ammo-cnt" class="flt-ammo-chip">[R] RDS <b>0</b></span>
     </div>
-    <div class="helm-badges">
-      <span id="helm-badge-nav" class="helm-tag">NAV [L]</span>
-      <span id="helm-badge-spot" class="helm-tag">SPOT [K]</span>
-      <span id="helm-badge-anc" class="helm-tag">ANCHOR [P]</span>
-      <span id="helm-badge-cruise" class="helm-tag">CRUISE [7]</span>
-      <span class="helm-tag">SIGHT [RMB]</span>
-      <span class="helm-tag">X-RAY [X]</span>
-    </div>
   </div>
 
   <!-- DEDICATED AVIATION FLIGHT HUD (v32.12.5 Pure-Stats Avionics Panel — Zero Controls, Zero Radar Clipping) -->
@@ -686,25 +678,40 @@
     <span class="pa-title">🛡 PROTECTION ANALYSIS [;]</span>
     <label class="pa-ctrl">SHELL
       <select id="pa-shell-sel" onchange="window.__GAME__ && window.__GAME__.setProtectionShell && window.__GAME__.setProtectionShell(this.value)">
-        <option value="3bm42">125mm 3BM42 APFSDS (540mm)</option>
-        <option value="nav406">406mm B-37 Naval AP (720mm)</option>
-        <option value="nav305">305mm Obukhovskii AP (510mm)</option>
-        <option value="nav127">127mm Naval SAP-AP (210mm)</option>
-        <option value="pzfz140">140mm PzFz-140 APFSDS (920mm)</option>
-        <option value="m1060">105mm M1060 APFSDS (440mm)</option>
-        <option value="3bk29">125mm 3BK29 HEAT-FS (600mm)</option>
-        <option value="hesh140">140mm HESH-140 (210mm)</option>
-        <option value="3of26">125mm 3OF26 HE-FRAG (52mm)</option>
-        <option value="pg7v">85mm PG-7V RPG-7 HEAT (280mm)</option>
-        <option value="ap40">40mm AutoKanone APFSDS (145mm)</option>
-        <option value="ap30">30mm 3UBR8 APDS (82mm)</option>
+        <optgroup label="Modern &amp; Cold War">
+          <option value="pzfz140">140mm PzFz-140 APFSDS (920mm)</option>
+          <option value="l27_120">120mm L27A1 CHARM 3 APFSDS (565mm)</option>
+          <option value="3bm42" selected>125mm 3BM42 APFSDS (540mm)</option>
+          <option value="3bk29">125mm 3BK29 HEAT-FS (600mm)</option>
+          <option value="m1060">105mm M1060 APFSDS (440mm)</option>
+          <option value="l23_120">120mm L23 APFSDS (410mm)</option>
+          <option value="dm33_105">105mm DM33 APFSDS (408mm)</option>
+          <option value="l28_105">105mm L28A1 APDS (303mm)</option>
+          <option value="pg7v">85mm PG-7V RPG-7 HEAT (280mm)</option>
+          <option value="hesh140">140mm HESH-140 (210mm)</option>
+          <option value="3of26">125mm 3OF26 HE-FRAG (52mm)</option>
+        </optgroup>
+        <optgroup label="WW2 Historical (Tonk Museum)">
+          <option value="pzgr39_75">75mm KwK 42 PzGr.39/42 (192mm)</option>
+          <option value="pzgr39_88">88mm KwK 36 PzGr.39 (165mm)</option>
+          <option value="m62_76">76mm M1A2 M62 APCBC (149mm)</option>
+          <option value="br365_85">85mm ZiS-S-53 BR-365A (148mm)</option>
+        </optgroup>
+        <optgroup label="Autocannon &amp; Naval">
+          <option value="nav406">406mm B-37 Naval AP (720mm)</option>
+          <option value="nav305">305mm Obukhovskii AP (510mm)</option>
+          <option value="nav127">127mm Naval SAP-AP (210mm)</option>
+          <option value="ap40">40mm AutoKanone APFSDS (145mm)</option>
+          <option value="ap30">30mm 3UBR8 APDS (82mm)</option>
+        </optgroup>
       </select>
     </label>
     <label class="pa-ctrl">RANGE
       <input id="pa-range-slider" type="range" min="50" max="2000" step="50" value="500" oninput="window.__GAME__ && window.__GAME__.setProtectionRange && window.__GAME__.setProtectionRange(this.value)" />
       <b id="pa-range-lbl">500m</b>
     </label>
-    <span class="pa-hint">CLICK PLATE TO SIMULATE 3D X-RAY SHOT • <span class="txt-amber">[;] EXIT</span></span>
+    <button type="button" class="btn small ghost" style="padding:2px 8px;font-size:10px;" onclick="window.__GAME__ && window.__GAME__.toggleXray && window.__GAME__.toggleXray()">X-RAY [X]</button>
+    <span class="pa-hint">CLICK PLATE TO SIMULATE 3D SHOT • <span class="txt-amber">[;] EXIT</span></span>
   </div>
   <div id="armor-viewer-tooltip" class="hidden"></div>
   <div id="lwr-fcs-banner" class="hidden"></div>
@@ -712,7 +719,7 @@
   <!-- ========================================================================
        GAME MODULES (Loaded in dependency layers via js/manifest.js)
        ======================================================================== -->
-  <script src="js/manifest.js?v=32.19.2"></script>
+  <script src="js/manifest.js?v=32.19.3"></script>
 
 </body>
 </html>
