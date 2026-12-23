@@ -1139,6 +1139,68 @@ KK.VEHICLES = {
     ],
     desc: 'Modernized Silver Directive 188-Ton PzKpfw VIII Maus-M (Dev-Only: Silver)! Iconic monolithic Maus hull & rear curved-mantlet turret upgraded with 2,800 HP Porsche-Directive Hybrid-Electric drive, 128mm KwK 44/M ETC + coax 75mm, roof 30mm RWS, Winter-Basalt NERA skirts, Zielfalken CITV & Donnerschild A9 Hard-Kill APS!'
   },
+  pzkpfw_tiger_m: {
+    id: "pzkpfw_tiger_m", brand: "silver_directive", name: 'PzKpfw VI "Tiger I-M" (Modernized)', category: "62T Dev-Exclusive Modernized Heavy Tank",
+    suspensionType: "Interleaved Schachtellaufwerk Torsion-Bar Suspension (14 Roadwheels)",
+    price: 0, secretUnlock: true, devOnly: true, isTracked: true, rearEngine: false, isSchreckensfurst: true, isTigerModern: true, empImmune: true,
+    color: "#2b323b", accentColor: "#e63946", massKg: 62000, cargoSlots: 0, enclosedCargo: true,
+    bodyLen: 8.45, bodyWidth: 3.70, bodyHeight: 3.00, cogOffsetY: 0.38, intakeHeight: 2.50,
+    fuelCapacity: 1900, stockEngineId: "mdv16_diesel",
+    compatibleEngines: ["mdv16_diesel", "mdv24_marine", "maus_hybrid_2800"],
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 6.10, defaultGears: [6.80, 4.50, 3.10, 2.20, 1.54, 1.12, 0.84],
+    wheelRadius: 0.42, wheelWidth: 0.74, restLength: 0.58, maxTravel: 0.48,
+    baseSpringK: 400000, baseDamperC: 46000, baseAntiRoll: 210000, maxSteerDeg: 35, brakeForce: 520000,
+    bedOffset: { x: 0, y: 1.8, z: -2.2 },
+    wheels: [
+      { id: "L1", x: -1.44, y: 0.46, z:  2.25, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.44, y: 0.46, z:  2.25, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.44, y: 0.46, z:  1.50, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.44, y: 0.46, z:  1.50, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.44, y: 0.46, z:  0.75, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.44, y: 0.46, z:  0.75, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.44, y: 0.46, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.44, y: 0.46, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.44, y: 0.46, z: -0.75, steer: false, axle: "mid3"   },
+      { id: "R5", x:  1.44, y: 0.46, z: -0.75, steer: false, axle: "mid3"   },
+      { id: "L6", x: -1.44, y: 0.46, z: -1.50, steer: false, axle: "rear"   },
+      { id: "R6", x:  1.44, y: 0.46, z: -1.50, steer: false, axle: "rear"   },
+      { id: "L7", x: -1.44, y: 0.46, z: -2.25, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R7", x:  1.44, y: 0.46, z: -2.25, steer: true,  steerScale: -0.6, axle: "rear2"  }
+    ],
+    desc: 'Modernized Silver Directive PzKpfw VI Tiger I-M (Dev-Only: Silver)! Iconic boxy hull, interleaved roadwheels, Feifel air filters & horseshoe turret upgraded with 1,600 HP V16, hollow 88mm KwK 36/M ETC, roof 30mm RWS, Winter-Basalt NERA armor, Zielfalken CITV & Donnerschild A9 Hard-Kill APS!'
+  },
+  pzkpfw_kingtiger_m: {
+    id: "pzkpfw_kingtiger_m", brand: "silver_directive", name: 'PzKpfw VI-B "Königstiger-M" (Modernized)', category: "78T Dev-Exclusive Modernized Super-Heavy Breakthrough Tank",
+    suspensionType: "Overlapping Tiger II Torsion-Bar Suspension (14 Roadwheels)",
+    price: 0, secretUnlock: true, devOnly: true, isTracked: true, rearEngine: false, isSchreckensfurst: true, isKingTigerModern: true, empImmune: true,
+    color: "#2b323b", accentColor: "#e63946", massKg: 78000, cargoSlots: 0, enclosedCargo: true,
+    bodyLen: 10.28, bodyWidth: 3.75, bodyHeight: 3.09, cogOffsetY: 0.38, intakeHeight: 2.60,
+    fuelCapacity: 2250, stockEngineId: "mdv24_marine",
+    compatibleEngines: ["mdv24_marine", "mdv16_diesel", "maus_hybrid_2800"],
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 6.25, defaultGears: [7.00, 4.65, 3.20, 2.25, 1.58, 1.15, 0.86],
+    wheelRadius: 0.43, wheelWidth: 0.80, restLength: 0.60, maxTravel: 0.50,
+    baseSpringK: 495000, baseDamperC: 56000, baseAntiRoll: 260000, maxSteerDeg: 34, brakeForce: 620000,
+    bedOffset: { x: 0, y: 1.9, z: -2.6 },
+    wheels: [
+      { id: "L1", x: -1.46, y: 0.47, z:  2.68, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.46, y: 0.47, z:  2.68, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.46, y: 0.47, z:  1.78, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.46, y: 0.47, z:  1.78, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.46, y: 0.47, z:  0.89, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.46, y: 0.47, z:  0.89, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.46, y: 0.47, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.46, y: 0.47, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.46, y: 0.47, z: -0.89, steer: false, axle: "mid3"   },
+      { id: "R5", x:  1.46, y: 0.47, z: -0.89, steer: false, axle: "mid3"   },
+      { id: "L6", x: -1.46, y: 0.47, z: -1.78, steer: false, axle: "rear"   },
+      { id: "R6", x:  1.46, y: 0.47, z: -1.78, steer: false, axle: "rear"   },
+      { id: "L7", x: -1.46, y: 0.47, z: -2.68, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R7", x:  1.46, y: 0.47, z: -2.68, steer: true,  steerScale: -0.6, axle: "rear2"  }
+    ],
+    desc: 'Modernized Silver Directive PzKpfw VI Ausf. B Königstiger-M (Dev-Only: Silver)! Steeply sloped 50-deg Tiger II glacis & angular Henschel turret upgraded with 2,600 HP Twin-V12 Marine Diesel, ultra-long hollow 88mm KwK 43/M ETC L/71, roof 30mm RWS, Winter-Basalt NERA armor, Zielfalken CITV & Donnerschild A9 Hard-Kill APS!'
+  },
   kamaz: {
     id: "kamaz", brand: "kamaz", name: "Kamstroy K-4310 6x6 Heavy Truck", category: "End-Game Soviet 6x6 Monster",
     suspensionType: "Heavy Front Leafs + Rear 6x6 Tandem Walking-Beam Bogie",
@@ -1658,7 +1720,8 @@ KK.ensurePartsInitialized = function(vState) {
   if (typeof vState.shilkaAmmo !== "number") vState.shilkaAmmo = (vState.vehicleId === "shilka") ? 800 : 0;
   const isEisen = (vState.vehicleId === "pzkpfw_140_2");
   const isMaus = (vState.vehicleId === "pzkpfw_maus_m");
-  const isP140Fam = (vState.vehicleId === "pzkpfw_140a4" || isEisen || isMaus);
+  const isTigerM = (vState.vehicleId === "pzkpfw_tiger_m" || vState.vehicleId === "pzkpfw_kingtiger_m");
+  const isP140Fam = (vState.vehicleId === "pzkpfw_140a4" || isEisen || isMaus || isTigerM);
   if (typeof vState.p140ApAmmo !== "number") vState.p140ApAmmo = (isEisen || isMaus) ? 28 : (isP140Fam ? 14 : 0);
   if (typeof vState.p140HeshAmmo !== "number") vState.p140HeshAmmo = (isEisen || isMaus) ? 20 : (isP140Fam ? 10 : 0);
   if (typeof vState.p140ThermAmmo !== "number") vState.p140ThermAmmo = (isEisen || isMaus) ? 16 : (isP140Fam ? 8 : 0);
@@ -1672,6 +1735,8 @@ KK.ensurePartsInitialized = function(vState) {
     if (vState.vehicleId === "pzkpfw_140a4" && typeof vState.upgrades.sturmKit === "undefined") vState.upgrades.sturmKit = false;
     if (isEisen && typeof vState.upgrades.eisenOverdrive === "undefined") vState.upgrades.eisenOverdrive = false;
     if (isMaus && typeof vState.upgrades.mausModernArmor === "undefined") vState.upgrades.mausModernArmor = false;
+    if (vState.vehicleId === "pzkpfw_tiger_m" && typeof vState.upgrades.tigerModernArmor === "undefined") vState.upgrades.tigerModernArmor = false;
+    if (vState.vehicleId === "pzkpfw_kingtiger_m" && typeof vState.upgrades.kingTigerModernArmor === "undefined") vState.upgrades.kingTigerModernArmor = false;
   }
   if (vState.health) {
     if (typeof vState.health.lightbar !== "number") vState.health.lightbar = 100;

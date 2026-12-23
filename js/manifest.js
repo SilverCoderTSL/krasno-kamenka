@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.15.0";
+  const VER = "32.16.0";
 
   const LAYERS = [
     // Layer 0: Core Services & Config
@@ -109,6 +109,8 @@
       "js/vehicles/cars/silver_directive/pzkpfw_140a4.js",
       "js/vehicles/cars/silver_directive/pzkpfw_140_2.js",
       "js/vehicles/cars/silver_directive/pzkpfw_maus_m.js",
+      "js/vehicles/cars/silver_directive/pzkpfw_tiger_m.js",
+      "js/vehicles/cars/silver_directive/pzkpfw_kingtiger_m.js",
       "js/vehicles/cars/subaru/wrx.js",
       "js/vehicles/cars/suzuki/jimny.js",
       "js/vehicles/cars/toyota/fortuner.js",

@@ -1552,7 +1552,7 @@ Object.assign(KK.Game.prototype, {
     if (this.gasStations && runSlowPoi) this.gasStations.update(poiDt, this.vehicle, this.particles, focusGx, focusGz);
     if (this.apsFlashTimer > 0) this.apsFlashTimer = Math.max(0, this.apsFlashTimer - dt);
 
-    if ((this.vehicle.vState.vehicleId === "pzkpfw_140a4" || this.vehicle.vState.vehicleId === "pzkpfw_140_2" || this.vehicle.vState.vehicleId === "pzkpfw_maus_m") && this.cryptids && this.cryptids.projectiles) {
+    if ((this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) && this.cryptids && this.cryptids.projectiles) {
       for (let i = this.cryptids.projectiles.length - 1; i >= 0; i--) {
         const pr = this.cryptids.projectiles[i];
         if (Math.hypot(pr.gx - this.vehicle.pos.x, pr.gz - this.vehicle.pos.z) < 26) {
@@ -1651,7 +1651,7 @@ Object.assign(KK.Game.prototype, {
     if (this.btrFlashTimer > 0) this.btrFlashTimer = Math.max(0, this.btrFlashTimer - dt);
     const curVid = this.vehicle.vState.vehicleId;
     const inGroundArmedNow = !this.onFoot && !this.ridingWithPeerId && !modalOpen && !activePlaneNow && !activeBoatNow;
-    const isT72 = (inGroundArmedNow && (curVid === "t72" || curVid === "harimau" || curVid === "pzkpfw_140a4" || curVid === "pzkpfw_140_2" || curVid === "pzkpfw_maus_m"));
+    const isT72 = (inGroundArmedNow && (curVid === "t72" || curVid === "harimau" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)));
     const isBm21 = (inGroundArmedNow && curVid === "bm21");
     const isShilka = (inGroundArmedNow && curVid === "shilka");
     const isArmedBtr = (inGroundArmedNow && (curVid === "komodo_turret" || curVid === "komodo_std" || (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
@@ -1663,7 +1663,7 @@ Object.assign(KK.Game.prototype, {
       (activePlaneNow && activePlaneNow.spec && activePlaneNow.spec.military) ||
       (!inBoatHelm && (
         curVid === "t72" || curVid === "harimau" || curVid === "komodo_recon" || curVid === "komodo_turret" ||
-        curVid === "shilka" || curVid === "pzkpfw_140a4" || curVid === "pzkpfw_140_2" || curVid === "pzkpfw_maus_m" ||
+        curVid === "shilka" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) ||
         (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)
       ))
     );
@@ -1693,11 +1693,11 @@ Object.assign(KK.Game.prototype, {
         this.barrelSmokeCd = 0.085;
         const vidS = this.vehicle.vState.vehicleId;
         const smkInt = Math.min(1.0, this.barrelSmokeTimer / 3.5);
-        if (vidS === "t72" || vidS === "harimau" || vidS === "komodo_turret" || vidS === "komodo_std" || vidS === "pzkpfw_140a4" || vidS === "pzkpfw_140_2" || vidS === "pzkpfw_maus_m" || vidS === "bm21" || vidS === "shilka" || (vidS === "btr80" && this.vehicle.vState.upgrades.btrTurret)) {
+        if (vidS === "t72" || vidS === "harimau" || vidS === "komodo_turret" || vidS === "komodo_std" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vidS === "bm21" || vidS === "shilka" || (vidS === "btr80" && this.vehicle.vState.upgrades.btrTurret)) {
           const mzS = this._getActiveMuzzleTransform();
           const dW = mzS.dirWorld;
           this.particles.emitBarrelSmoke(mzS.tipWorld.x, mzS.tipWorld.y, mzS.tipWorld.z, dW.x, dW.y, dW.z, smkInt);
-          if ((vidS === "t72" || vidS === "harimau" || vidS === "pzkpfw_140a4" || vidS === "pzkpfw_140_2" || vidS === "pzkpfw_maus_m") && Math.random() < 0.65) {
+          if ((vidS === "t72" || vidS === "harimau" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)) && Math.random() < 0.65) {
             this.particles.emitBarrelSmoke(mzS.evacWorld.x, mzS.evacWorld.y, mzS.evacWorld.z, dW.x * 0.25, 0.65, dW.z * 0.25, smkInt * 0.85);
           }
         }
@@ -1705,8 +1705,8 @@ Object.assign(KK.Game.prototype, {
     }
 
     if (isArmed) {
-      const is140T = (curVid === "pzkpfw_140a4" || curVid === "pzkpfw_140_2" || curVid === "pzkpfw_maus_m");
-      const isModTank = (curVid === "pzkpfw_140a4" || curVid === "pzkpfw_140_2" || curVid === "pzkpfw_maus_m" || curVid === "harimau");
+      const is140T = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
+      const isModTank = (!!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || curVid === "harimau");
       const fcsActive = !!(this.fcsLaserOn && (isModTank || curVid === "t72"));
       const minP = isModTank ? -0.175 : (curVid === "t72" ? -0.12 : (isBm21 ? -0.06 : -0.14));
       const maxP = isModTank ? 0.38 : (curVid === "t72" ? 0.35 : (isShilka ? 1.48 : (isBm21 ? 0.76 : 0.55)));
@@ -2032,7 +2032,7 @@ Object.assign(KK.Game.prototype, {
           this.lastLaserDist = lrfRes;
         }
         const rngTxt = this._lrfText || ">450m";
-        const isDigFcs = (curVid === "pzkpfw_140a4" || curVid === "pzkpfw_140_2" || curVid === "pzkpfw_maus_m" || curVid === "harimau");
+        const isDigFcs = (!!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || curVid === "harimau");
         const elAn = this._elRetAn || (this._elRetAn = document.getElementById("reticle-analog-soviet"));
         const elDg = this._elRetDg || (this._elRetDg = document.getElementById("reticle-digital-fcs"));
         if (elAn) elAn.classList.toggle("hidden", isDigFcs);
@@ -2116,7 +2116,7 @@ Object.assign(KK.Game.prototype, {
             // Use ACTUAL selected shell muzzle velocity + ballistic gravity drop!
             const vsL = this.vehicle.vState;
             let shellSpd = 1650;
-            if (curVid === "pzkpfw_140a4" || curVid === "pzkpfw_140_2" || curVid === "pzkpfw_maus_m") {
+            if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {
               shellSpd = vsL.p140ShellType === "ap140" ? 1850 : (vsL.p140ShellType === "hesh140" ? 780 : 720);
             } else if (curVid === "harimau") {
               shellSpd = vsL.t72ShellType === "ap" ? 1520 : 820;
@@ -2168,7 +2168,7 @@ Object.assign(KK.Game.prototype, {
         }
         const ammoEl = this._elAmmo || (this._elAmmo = document.getElementById("gunner-ammo-readout"));
         if (ammoEl) {
-          if (curVid === "pzkpfw_140a4" || curVid === "pzkpfw_140_2" || curVid === "pzkpfw_maus_m") {
+          if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {
             const vs = this.vehicle.vState;
             const shMap = { ap140: `PzFz-140 APFSDS (${vs.p140ApAmmo || 0})`, hesh140: `HESH-140 (${vs.p140HeshAmmo || 0})`, therm140: `THERMO-140 (${vs.p140ThermAmmo || 0})`, rlg140: `RLG-140K GUIDED (${vs.p140RlgAmmo || 0})` };
             const rld = this.t72ReloadTimer > 0 ? `LINEAR RAM ${this.t72ReloadTimer.toFixed(1)}s` : "BREECH READY";

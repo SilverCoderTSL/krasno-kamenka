@@ -331,16 +331,23 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
   // ==========================================================================
   // 4. MODERNIZED HYBRID-ELECTRIC 3D CUTAWAY X-RAY (Porsche Maus Layout!)
   // ==========================================================================
+  if (SDK && SDK.registerShellMats) {
+    SDK.registerShellMats(chassis, [matGlacis, matTurret, matSkirt, matArmorDk, matNERA, matSteel, matSteelDk, matTrack, matCrimson, matDecal, matMainBarrelHot, matAutoBarrelHot]);
+  }
+  const matXEng = new THREE.MeshStandardMaterial({ color: 0xee7722, emissive: 0x7a3408, emissiveIntensity: 0.45, roughness: 0.4, metalness: 0.65 });
+  const matXElec = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.55, roughness: 0.35, metalness: 0.72 });
+  const matXCrew = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x166534, emissiveIntensity: 0.42, roughness: 0.45, metalness: 0.35 });
+  const matXBreech = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.4, roughness: 0.38, metalness: 0.72 });
+  const matXAmmo = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.5, roughness: 0.32, metalness: 0.75 });
+  const matXRam = new THREE.MeshStandardMaterial({ color: 0xff3b5c, emissive: 0x991b1b, emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.6 });
+
   const xrayRoot = new THREE.Group();
   xrayRoot.userData.isXrayInternal = true;
   xrayRoot.visible = false;
-  // Front-Mid 2,800 HP Twin-Turbine Diesel-Electric Generator Pack
-  xrayRoot.add(makeBox(1.85, 0.92, 2.45, matCopper, 0, 1.48, 1.55));
-  // Rear Dual Electric Traction Motors driving sprockets (Signature Porsche Hybrid Drive!)
-  xrayRoot.add(makeCyl(0.46, 0.46, 1.15, 14, matElectric, -0.95, 1.15, -3.45, 0, 0, Math.PI * 0.5));
-  xrayRoot.add(makeCyl(0.46, 0.46, 1.15, 14, matElectric,  0.95, 1.15, -3.45, 0, 0, Math.PI * 0.5));
-  // Front Armored Driver & Radio Operator Compartment
-  xrayRoot.add(makeBox(1.85, 0.85, 1.45, matSteel, 0, 1.42, 3.65));
+  xrayRoot.add(makeBox(1.85, 0.92, 2.45, matXEng, 0, 1.48, 1.55));
+  xrayRoot.add(makeCyl(0.46, 0.46, 1.15, 14, matXElec, -0.95, 1.15, -3.45, 0, 0, Math.PI * 0.5));
+  xrayRoot.add(makeCyl(0.46, 0.46, 1.15, 14, matXElec,  0.95, 1.15, -3.45, 0, 0, Math.PI * 0.5));
+  xrayRoot.add(makeBox(1.85, 0.85, 1.45, matXCrew, 0, 1.42, 3.65));
   chassis.add(xrayRoot);
 
   const turX = new THREE.Group();
@@ -352,25 +359,26 @@ KK.VehicleBuilder.registerCar("pzkpfw_maus_m", function(ctx) {
   gunPivotX.position.set(0, 0.78, 2.25);
   const breechX = new THREE.Group();
   breechX.position.set(0, 0, -0.68);
-  breechX.add(makeBox(0.56, 0.48, 1.38, matSteel, -0.18, 0, 0));
-  breechX.add(makeBox(0.32, 0.30, 0.92, matSteelDk, 0.32, -0.02, 0.12));
+  breechX.add(makeBox(0.56, 0.48, 1.38, matXBreech, -0.18, 0, 0));
+  breechX.add(makeBox(0.32, 0.30, 0.92, matXBreech, 0.32, -0.02, 0.12));
   gunPivotX.add(breechX);
   turX.add(gunPivotX);
 
   const rackShells = [];
   for (let side = -1; side <= 1; side += 2) {
     for (let r = 0; r < 14; r++) {
-      const shM = makeCyl(0.064, 0.064, 1.18, 8, matBrass, side * (0.65 + (r % 2) * 0.26), 0.66 + Math.floor(r / 7) * 0.26, -1.65 - (r % 4) * 0.24, Math.PI * 0.5, 0, 0);
+      const shM = makeCyl(0.064, 0.064, 1.18, 8, matXAmmo, side * (0.65 + (r % 2) * 0.26), 0.66 + Math.floor(r / 7) * 0.26, -1.65 - (r % 4) * 0.24, Math.PI * 0.5, 0, 0);
       turX.add(shM);
       rackShells.push(shM);
     }
   }
-  const ramShell = makeCyl(0.068, 0.068, 1.24, 8, matCrimson, -0.18, 0.78, -1.25, Math.PI * 0.5, 0, 0);
+  const ramShell = makeCyl(0.068, 0.068, 1.24, 8, matXRam, -0.18, 0.78, -1.25, Math.PI * 0.5, 0, 0);
   ramShell.visible = false;
-  turX.add(ramShell);
+  const ramRod = makeCyl(0.045, 0.045, 1.40, 8, matXBreech, -0.18, 0.78, -2.05, Math.PI * 0.5, 0, 0);
+  turX.add(ramShell, ramRod);
   chassis.add(turX);
 
-  p140XrayAnim = { turX, breechX, gunPivotX, rackShells, ramShell };
+  p140XrayAnim = { turX, breechX, gunPivotX, rackShells, ramShell, ramRod };
 
   let _cleatOffset = 0;
   trackSys = {

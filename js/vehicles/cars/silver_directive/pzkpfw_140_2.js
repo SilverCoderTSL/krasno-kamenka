@@ -412,18 +412,24 @@ KK.VehicleBuilder.registerCar("pzkpfw_140_2", function(ctx) {
   // ==========================================================================
   // 4. FULL WAR THUNDER 3D CUTAWAY X-RAY INTERNALS (Matches 140A4 Contract!)
   // ==========================================================================
+  if (SDK && SDK.registerShellMats) {
+    SDK.registerShellMats(chassis, [matGlacis, matTurret, matSkirt, matArmorDk, matNERA, matSteel, matSteelDk, matTrack, matCrimson, matDecal, matMainBarrelHot, matAutoBarrelHot]);
+  }
+  const matXEng = new THREE.MeshStandardMaterial({ color: 0xee7722, emissive: 0x7a3408, emissiveIntensity: 0.45, roughness: 0.4, metalness: 0.65 });
+  const matXCrew = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.45, roughness: 0.45, metalness: 0.35 });
+  const matXBreech = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.4, roughness: 0.38, metalness: 0.72 });
+  const matXAmmo = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.5, roughness: 0.32, metalness: 0.75 });
+  const matXRam = new THREE.MeshStandardMaterial({ color: 0xff3b5c, emissive: 0x991b1b, emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.6 });
+
   const xrayRoot = new THREE.Group();
   xrayRoot.userData.isXrayInternal = true;
   xrayRoot.visible = false;
-  // Twin-V12 Marine Diesel Engine Blocks + Coupled Transmission + Radiators
-  xrayRoot.add(makeBox(0.98, 0.76, 2.35, matCopper, -0.82, 1.34, -2.35));
-  xrayRoot.add(makeBox(0.98, 0.76, 2.35, matCopper,  0.82, 1.34, -2.35));
-  xrayRoot.add(makeCyl(0.18, 0.18, 2.65, 12, matSteel, 0, 1.05, -2.35, Math.PI * 0.5, 0, 0));
-  // Armored 3-Man Hull Crew Citadel
-  xrayRoot.add(makeBox(2.05, 0.88, 1.85, matSteel, 0, 1.38, 1.95));
+  xrayRoot.add(makeBox(0.98, 0.76, 2.35, matXEng, -0.82, 1.34, -2.35));
+  xrayRoot.add(makeBox(0.98, 0.76, 2.35, matXEng,  0.82, 1.34, -2.35));
+  xrayRoot.add(makeCyl(0.18, 0.18, 2.65, 12, matXBreech, 0, 1.05, -2.35, Math.PI * 0.5, 0, 0));
+  xrayRoot.add(makeBox(2.05, 0.88, 1.85, matXCrew, 0, 1.38, 1.95));
   chassis.add(xrayRoot);
 
-  // Rotating Turret X-Ray Sub-Group (Tracks turret yaw/pitch + live ammo racks + ramming shell!)
   const turX = new THREE.Group();
   turX.userData.isXrayInternal = true;
   turX.visible = false;
@@ -433,25 +439,26 @@ KK.VehicleBuilder.registerCar("pzkpfw_140_2", function(ctx) {
   gunPivotX.position.set(0, 0.68, 2.20);
   const breechX = new THREE.Group();
   breechX.position.set(0, 0, -0.68);
-  breechX.add(makeBox(0.54, 0.44, 1.25, matSteel, -0.36, 0, 0));
-  breechX.add(makeBox(0.54, 0.44, 1.25, matSteel,  0.36, 0, 0));
+  breechX.add(makeBox(0.54, 0.44, 1.25, matXBreech, -0.36, 0, 0));
+  breechX.add(makeBox(0.54, 0.44, 1.25, matXBreech,  0.36, 0, 0));
   gunPivotX.add(breechX);
   turX.add(gunPivotX);
 
   const rackShells = [];
   for (let side = -1; side <= 1; side += 2) {
     for (let r = 0; r < 14; r++) {
-      const shM = makeCyl(0.068, 0.068, 1.12, 8, matBrass, side * (0.48 + (r % 3) * 0.22), 0.58 + Math.floor(r / 7) * 0.24, -2.35 - (r % 2) * 0.15, Math.PI * 0.5, 0, 0);
+      const shM = makeCyl(0.068, 0.068, 1.12, 8, matXAmmo, side * (0.48 + (r % 3) * 0.22), 0.58 + Math.floor(r / 7) * 0.24, -2.35 - (r % 2) * 0.15, Math.PI * 0.5, 0, 0);
       turX.add(shM);
       rackShells.push(shM);
     }
   }
-  const ramShell = makeCyl(0.072, 0.072, 1.22, 8, matCrimson, 0, 0.68, -1.25, Math.PI * 0.5, 0, 0);
+  const ramShell = makeCyl(0.072, 0.072, 1.22, 8, matXRam, 0, 0.68, -1.25, Math.PI * 0.5, 0, 0);
   ramShell.visible = false;
-  turX.add(ramShell);
+  const ramRod = makeCyl(0.045, 0.045, 1.40, 8, matXBreech, 0, 0.68, -2.05, Math.PI * 0.5, 0, 0);
+  turX.add(ramShell, ramRod);
   chassis.add(turX);
 
-  p140XrayAnim = { turX, breechX, gunPivotX, rackShells, ramShell };
+  p140XrayAnim = { turX, breechX, gunPivotX, rackShells, ramShell, ramRod };
 
   // Quad-Track & CIWS Gatling Barrel Animator
   let _ciwsSpin = 0;

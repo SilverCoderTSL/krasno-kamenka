@@ -265,6 +265,18 @@
     return grp;
   }
 
+  function registerShellMats(chassis, matObj) {
+    if (!chassis || !matObj) return;
+    if (!chassis.userData.extraShellMats) chassis.userData.extraShellMats = [];
+    const list = Array.isArray(matObj) ? matObj : Object.values(matObj);
+    for (let i = 0; i < list.length; i++) {
+      const m = list[i];
+      if (m && chassis.userData.extraShellMats.indexOf(m) === -1) {
+        chassis.userData.extraShellMats.push(m);
+      }
+    }
+  }
+
   KK.SilverDirectiveKit = {
     seededRand,
     getHollowTubeGeoZ,
@@ -273,6 +285,7 @@
     makeWinterBasaltTex,
     makeSideDecalTex,
     createMaterials,
-    buildHardKillApsRig
+    buildHardKillApsRig,
+    registerShellMats
   };
 })();

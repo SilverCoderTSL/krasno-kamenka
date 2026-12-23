@@ -512,7 +512,7 @@ Object.assign(KK.Game.prototype, {
 
     // Smooth FOV zoom when holding Right-Click Gunner Aim in rearmed BTR-80!
     const aVid = this.vehicle.vState.vehicleId;
-    const isTankAim = (aVid === "t72" || aVid === "harimau" || aVid === "pzkpfw_140a4" || aVid === "pzkpfw_140_2" || aVid === "pzkpfw_maus_m");
+    const isTankAim = (aVid === "t72" || aVid === "harimau" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst));
     const isBm21Aim = (aVid === "bm21");
     const isShilkaAim = (aVid === "shilka");
     const aimingGunner = (!this.onFoot && !this.ridingWithPeerId && !this.ui.activeModal && this.mouseAimHeld &&
@@ -542,6 +542,8 @@ Object.assign(KK.Game.prototype, {
       );
       let opticLocal;
       if (aVid === "pzkpfw_maus_m")     opticLocal = rotTur(0, 2.22, -1.18, -0.82, 1.92, 2.55);
+      else if (aVid === "pzkpfw_tiger_m")     opticLocal = rotTur(0, 1.92, 0.18, -0.58, 1.54, 1.85);
+      else if (aVid === "pzkpfw_kingtiger_m") opticLocal = rotTur(0, 1.92, 0.08, -0.58, 1.60, 2.10);
       else if (aVid === "pzkpfw_140_2") opticLocal = rotTur(0, 2.02, 0.12, -0.96, 1.38, 2.65);
       else if (aVid === "pzkpfw_140a4") opticLocal = rotTur(0, 1.80, -0.45, -0.58, 1.06, 2.25);
       else if (isTankAim)          opticLocal = rotTur(0, 1.62,  0.16, -0.46, 0.96, 1.82); // Clears T-72B & Harimau turret front cheek 360°!

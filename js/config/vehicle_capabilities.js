@@ -57,6 +57,24 @@
       minPitch: -0.14, maxPitch: 0.40,
       mainCaliberMm: 128, secondaryCaliberMm: 30
     },
+    pzkpfw_tiger_m: {
+      isArmored: true, isTank: true, isHeavyMbt: true,
+      hasTurret: true, hasRws: true, hasStabilizer: true,
+      turretYawRate: 0.76, turretFrozenYawRate: 0.96,
+      turretPitchRate: 0.52, turretFrozenPitchRate: 0.72,
+      rwsYawRate: 2.75, rwsPitchRate: 1.80,
+      minPitch: -0.15, maxPitch: 0.42,
+      mainCaliberMm: 88, secondaryCaliberMm: 30
+    },
+    pzkpfw_kingtiger_m: {
+      isArmored: true, isTank: true, isHeavyMbt: true,
+      hasTurret: true, hasRws: true, hasStabilizer: true,
+      turretYawRate: 0.72, turretFrozenYawRate: 0.92,
+      turretPitchRate: 0.48, turretFrozenPitchRate: 0.68,
+      rwsYawRate: 2.75, rwsPitchRate: 1.80,
+      minPitch: -0.16, maxPitch: 0.42,
+      mainCaliberMm: 88, secondaryCaliberMm: 30
+    },
     t72: {
       isArmored: true, isTank: true, isHeavyMbt: true,
       hasTurret: true, hasRws: true, hasStabilizer: true,

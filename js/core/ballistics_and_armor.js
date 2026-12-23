@@ -74,8 +74,8 @@ Object.assign(KK.Game.prototype, {
   },
 
   resupplyTankAmmo() {
-    if (!this.ownedVehicles.t72 && !this.ownedVehicles.bm21 && !this.ownedVehicles.shilka && !this.ownedVehicles.pzkpfw_140a4 && !this.ownedVehicles.pzkpfw_140_2 && !this.ownedVehicles.pzkpfw_maus_m && !this.ownedVehicles.harimau && !this.ownedVehicles.komodo_std && !this.ownedVehicles.komodo_turret && !this.ownedVehicles.btr80) return;
-    const cost = (this.vehicle.vState.vehicleId === "pzkpfw_140a4" || this.vehicle.vState.vehicleId === "pzkpfw_140_2" || this.vehicle.vState.vehicleId === "pzkpfw_maus_m") ? 0 : 1800;
+    if (!this.ownedVehicles.t72 && !this.ownedVehicles.bm21 && !this.ownedVehicles.shilka && !this.ownedVehicles.pzkpfw_140a4 && !this.ownedVehicles.pzkpfw_140_2 && !this.ownedVehicles.pzkpfw_maus_m && !this.ownedVehicles.pzkpfw_tiger_m && !this.ownedVehicles.pzkpfw_kingtiger_m && !this.ownedVehicles.harimau && !this.ownedVehicles.komodo_std && !this.ownedVehicles.komodo_turret && !this.ownedVehicles.btr80) return;
+    const cost = (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) ? 0 : 1800;
     if (this.money < cost) { this.ui.toast(`Need $${cost.toLocaleString()} to resupply Soviet armored ordnance!`, true); return; }
     this.money -= cost;
     if (this.ownedVehicles.t72) {
@@ -93,6 +93,8 @@ Object.assign(KK.Game.prototype, {
     if (this.ownedVehicles.pzkpfw_140a4) { const p = this.ownedVehicles.pzkpfw_140a4; p.p140ApAmmo = 14; p.p140HeshAmmo = 10; p.p140ThermAmmo = 8; p.p140RlgAmmo = 8; p.p140AutoAmmo = 240; }
     if (this.ownedVehicles.pzkpfw_140_2) { const e = this.ownedVehicles.pzkpfw_140_2; e.p140ApAmmo = 28; e.p140HeshAmmo = 20; e.p140ThermAmmo = 16; e.p140RlgAmmo = 16; e.p140SiegeRockets = 18; e.p140AutoAmmo = 600; }
     if (this.ownedVehicles.pzkpfw_maus_m) { const m = this.ownedVehicles.pzkpfw_maus_m; m.p140ApAmmo = 28; m.p140HeshAmmo = 20; m.p140ThermAmmo = 16; m.p140RlgAmmo = 16; m.p140AutoAmmo = 450; }
+    if (this.ownedVehicles.pzkpfw_tiger_m) { const t = this.ownedVehicles.pzkpfw_tiger_m; t.p140ApAmmo = 20; t.p140HeshAmmo = 14; t.p140ThermAmmo = 10; t.p140RlgAmmo = 10; t.p140AutoAmmo = 350; }
+    if (this.ownedVehicles.pzkpfw_kingtiger_m) { const kt = this.ownedVehicles.pzkpfw_kingtiger_m; kt.p140ApAmmo = 24; kt.p140HeshAmmo = 16; kt.p140ThermAmmo = 12; kt.p140RlgAmmo = 12; kt.p140AutoAmmo = 400; }
     const curVs = this.vehicle.vState;
     let toastMsg = "Armored Ordnance Resupplied (-$1,800)!";
     if (curVs.vehicleId === "komodo_turret") {
@@ -146,7 +148,7 @@ Object.assign(KK.Game.prototype, {
         : "BM-21 GRAD FIRE MODE [R]: PRECISION SINGLE ROCKET");
       return;
     }
-    if (this.vehicle.vState.vehicleId === "pzkpfw_140a4" || this.vehicle.vState.vehicleId === "pzkpfw_140_2" || this.vehicle.vState.vehicleId === "pzkpfw_maus_m") {
+    if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {
       const vs = this.vehicle.vState;
       const ord = vs.vehicleId === "pzkpfw_140_2"
         ? ["ap140", "hesh140", "therm140", "rlg140", "siege122"]
@@ -172,7 +174,7 @@ Object.assign(KK.Game.prototype, {
     if (!this.vehicle || this.onFoot || this.ridingWithPeerId) return false;
     const vs = this.vehicle.vState;
     const vid = vs.vehicleId;
-    if (vid === "pzkpfw_140a4") {
+    if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {
       const slots = ["ap140", "hesh140", "therm140", "rlg140"];
       if (slotNum >= 1 && slotNum <= slots.length) {
         vs.p140ShellType = slots[slotNum - 1];
@@ -199,7 +201,7 @@ Object.assign(KK.Game.prototype, {
     const apNow = this.planes && this.planes.activePlane;
     const vs = this.vehicle.vState;
     const hasOptic = (apNow && apNow.spec && apNow.spec.military) ||
-      (vs.vehicleId === "t72" || vs.vehicleId === "harimau" || vs.vehicleId === "komodo_recon" || vs.vehicleId === "komodo_turret" || vs.vehicleId === "shilka" || vs.vehicleId === "pzkpfw_140a4") ||
+      (vs.vehicleId === "t72" || vs.vehicleId === "harimau" || vs.vehicleId === "komodo_recon" || vs.vehicleId === "komodo_turret" || vs.vehicleId === "shilka" || (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)) ||
       (vs.vehicleId === "btr80" && !!vs.upgrades.btrTurret);
     if (!hasOptic) {
       this.ui.toast("Thermal / IR Optics [Z] are installed on Military Jets, T-72B, Shilka, Harimau, 140A4 & rearmed BTR-80!", true);
@@ -208,13 +210,13 @@ Object.assign(KK.Game.prototype, {
     this.thermalMode = (this.thermalMode + 1) % 3;
     this.audio.playThermalClick();
     this._applyThermalVisuals();
-    const is140 = !apNow && this.vehicle.vState.vehicleId === "pzkpfw_140a4";
+    const is140 = !apNow && !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
     this.ui.toast(is140 ? ["Optics: DAYLIGHT", "Optics: TRI-BAND FLIR THERMAL", "Optics: CRIMSON RED NVD"][this.thermalMode] : ["Optics: DAYLIGHT", "Optics: FLIR WHITE-HOT THERMAL", "Optics: GREEN NIGHT-VISION"][this.thermalMode]);
   },
 
   _applyThermalVisuals() {
     const mode = this.thermalMode || 0;
-    const isRedNvd = (mode === 2 && this.vehicle && this.vehicle.vState.vehicleId === "pzkpfw_140a4");
+    const isRedNvd = (mode === 2 && this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
     const cv = document.getElementById("game-canvas");
     const ov = document.getElementById("thermal-overlay");
     if (cv) {
@@ -282,7 +284,7 @@ Object.assign(KK.Game.prototype, {
   _getBarrelAimWorldDir(yawOverride = null) {
     const yaw = (yawOverride !== null) ? yawOverride : (this.btrTurretYaw || 0);
     const vid = this.vehicle.vState.vehicleId;
-    const isModTank = (vid === "harimau" || vid === "pzkpfw_140a4");
+    const isModTank = (vid === "harimau" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst));
     const isT72Lim = (vid === "t72");
     const minP = isModTank ? -0.175 : (isT72Lim ? -0.12 : -0.14);
     const maxP = (vid === "shilka") ? 1.48 : (vid === "bm21" ? 0.78 : (isModTank ? 0.38 : (isT72Lim ? 0.35 : 0.55)));
@@ -298,7 +300,7 @@ Object.assign(KK.Game.prototype, {
   _getActiveMuzzleTransform() {
     const vid = this.vehicle.vState.vehicleId;
     const yaw = this.btrTurretYaw || 0;
-    const isModTank = (vid === "harimau" || vid === "pzkpfw_140a4");
+    const isModTank = (vid === "harimau" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst));
     const isT72Mz = (vid === "t72");
     const minP = isModTank ? -0.175 : (isT72Mz ? -0.12 : -0.14);
     const maxP = (vid === "shilka") ? 1.48 : (vid === "bm21" ? 0.78 : (isModTank ? 0.38 : (isT72Mz ? 0.35 : 0.55)));
@@ -312,7 +314,7 @@ Object.assign(KK.Game.prototype, {
     ).normalize();
 
     let pivotLocal, barrelLen, evacLen = 0;
-    if (vid === "pzkpfw_140a4") {
+    if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {
       pivotLocal = new THREE.Vector3(Math.sin(yaw) * 2.08, 2.16, -0.38 + Math.cos(yaw) * 2.08);
       barrelLen = 6.35;
       evacLen = 3.08;
@@ -470,7 +472,7 @@ Object.assign(KK.Game.prototype, {
   _handleIncomingLwrPing(msg) {
     if (!this.vehicle || this.onFoot || !msg) return;
     const vid = this.vehicle.vState ? this.vehicle.vState.vehicleId : "";
-    const hasLwr = (vid === "pzkpfw_140a4" || vid === "harimau" || vid === "t72" || vid === "shilka" || vid === "btr80" || vid === "komodo_turret");
+    const hasLwr = (!!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vid === "harimau" || vid === "t72" || vid === "shilka" || vid === "btr80" || vid === "komodo_turret");
     if (!hasLwr) return;
     if (this.tankModules && this.tankModules.lwsSensor < 25) return;
     const dx = (msg.sx || 0) - this.vehicle.pos.x;
@@ -557,7 +559,7 @@ Object.assign(KK.Game.prototype, {
       }
       const isArm = !!(sp && (sp.isTracked || sp.id === "bm21" || sp.id === "btr80" || sp.id === "komodo_turret"));
       if (isArm) {
-        const is140 = (sp.id === "pzkpfw_140a4");
+        const is140 = !!(sp && sp.isSchreckensfurst);
         const tw = is140 ? 1.66 : (hw * 0.72);
         const tlF = is140 ? 2.28 : (hl * 0.56);
         const tlR = is140 ? 2.58 : (hl * 0.56);
@@ -1093,6 +1095,12 @@ Object.assign(KK.Game.prototype, {
     const hasK5 = (id === "t72" && !!(vs && vs.upgrades && vs.upgrades.t72Kontakt5 && !(vs.stowedUpgrades && vs.stowedUpgrades.t72Kontakt5)));
     const hasSturm = !!(vs && vs.upgrades && vs.upgrades.sturmKit && !(vs.stowedUpgrades && vs.stowedUpgrades.sturmKit));
     const sturmAdd = hasSturm ? 85 : 0;
+    if (spec && spec.isKingTigerModern) {
+      return { front: 980, turret: 1080, turretFront: 1080, turretSide: 440, turretRear: 220, sideFront: 420, sideRear: 240, rear: 200, roof: 110, belly: 120, hasEra: true };
+    }
+    if (spec && spec.isTigerModern) {
+      return { front: 820, turret: 920, turretFront: 920, turretSide: 380, turretRear: 200, sideFront: 360, sideRear: 220, rear: 180, roof: 95, belly: 95, hasEra: true };
+    }
     if (spec && spec.isMausModern) {
       return { front: 1450, turret: 1650, turretFront: 1650, turretSide: 740, turretRear: 380, sideFront: 680, sideRear: 440, rear: 360, roof: 210, belly: 260, hasEra: true };
     }
@@ -1433,7 +1441,7 @@ Object.assign(KK.Game.prototype, {
   toggleFcsLaser() {
     if (!this.vehicle || this.onFoot) return;
     const vid = this.vehicle.vState.vehicleId;
-    if (vid !== "pzkpfw_140a4" && vid !== "harimau" && vid !== "t72") {
+    if (!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) && vid !== "harimau" && vid !== "t72") {
       this.ui.toast("FCS & 2-Axis Gun Stabilizer is equipped on PzKpfw 140A4, Harimau & T-72B!", true);
       return;
     }

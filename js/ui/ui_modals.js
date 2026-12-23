@@ -178,7 +178,7 @@ Object.assign(KK.UIManager.prototype, {
           <button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">🔧 OVERHAUL ($${totalRepairCost.toLocaleString()})</button>
           <button class="btn small" onclick="window.__GAME__.garageRefuel(${fuelCost})">⛽ ${vs.fuel.toFixed(0)}/${spec.fuelCapacity}L ($${fuelCost})</button>
           <button class="btn small" onclick="window.__GAME__.garageRestockTires()">⭕ SPARES (${vs.spareTires || 0} • $${tireCost})</button>
-          ${isArmedActive ? `<button class="btn primary small" onclick="window.__GAME__.resupplyTankAmmo()">💣 ORDNANCE ${vs.vehicleId === "pzkpfw_140a4" ? "(FREE)" : "($1,800)"}</button>` : ""}
+          ${isArmedActive ? `<button class="btn primary small" onclick="window.__GAME__.resupplyTankAmmo()">💣 ORDNANCE ${(spec && spec.isSchreckensfurst) ? "(FREE)" : "($1,800)"}</button>` : ""}
         </div>
       </div>`;
 

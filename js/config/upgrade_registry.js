@@ -181,6 +181,22 @@
       stats: { armorBonusMm: 220, turretSlewMult: 1.25, torqueMult: 1.25, hpMult: 1.18 }
     },
     {
+      id: "tigerModernArmor", slot: "addon_front", category: "armor",
+      name: "Tiger I-M NERA Flank Applique & Drive Boost",
+      price: 0,
+      desc: "Bolts extra Silver Directive NERA flank panels (+120mm RHA) & boosts hybrid torque (+18% HP & +20% turret slew)!",
+      appliesTo: (spec) => spec.id === "pzkpfw_tiger_m",
+      stats: { armorBonusMm: 120, turretSlewMult: 1.20, hpMult: 1.18 }
+    },
+    {
+      id: "kingTigerModernArmor", slot: "addon_front", category: "armor",
+      name: "Königstiger-M NERA Assault Package",
+      price: 0,
+      desc: "Bolts heavy composite flank armor (+160mm RHA) & high-torque electric turret drives (+22% slew & +18% HP)!",
+      appliesTo: (spec) => spec.id === "pzkpfw_kingtiger_m",
+      stats: { armorBonusMm: 160, turretSlewMult: 1.22, hpMult: 1.18 }
+    },
+    {
       id: "t72Kontakt5", slot: "addon_front", category: "armor", t72Only: true
     },
     {
@@ -188,7 +204,7 @@
     },
     {
       id: "bullbar", slot: "addon_front", category: "armor",
-      appliesTo: (spec) => spec.id !== "pzkpfw_140a4" && spec.id !== "pzkpfw_140_2" && spec.id !== "pzkpfw_maus_m"
+      appliesTo: (spec) => !spec.isSchreckensfurst
     },
     {
       id: "hdWinch", slot: "addon_front", category: "utility"
@@ -210,7 +226,7 @@
     },
     {
       id: "snorkel", slot: "addon_roof", category: "utility",
-      appliesTo: (spec) => spec.id !== "t72" && spec.id !== "pzkpfw_140a4" && spec.id !== "pzkpfw_140_2" && spec.id !== "pzkpfw_maus_m"
+      appliesTo: (spec) => spec.id !== "t72" && !spec.isSchreckensfurst
     },
     {
       id: "ledLightbar", slot: "addon_roof", category: "utility"
