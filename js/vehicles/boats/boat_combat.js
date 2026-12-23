@@ -704,6 +704,68 @@ Object.assign(KK.BoatManager.prototype, {
         }
       }
 
+      // Player Naval Shell / Moskit Missile vs Other Spawned Ships (Ship-vs-Ship Combat & Sinking!)
+      if (!exploded && sh.fromPlayer && this.spawnedBoats && this.spawnedBoats.length > 0) {
+        const sdx = sh.gx - prevGx, sdy = sh.gy - prevGy, sdz = sh.gz - prevGz;
+        const sLen2 = sdx * sdx + sdy * sdy + sdz * sdz || 1;
+        for (let bi = 0; bi < this.spawnedBoats.length; bi++) {
+          const tb = this.spawnedBoats[bi];
+          if (!tb || tb === ap || tb.sunk) continue;
+          const tSp = tb.spec || {};
+          const tProj = Math.max(0, Math.min(1, ((tb.gx - prevGx) * sdx + ((tb.gy + (tSp.deckY || 4) * 0.6) - prevGy) * sdy + (tb.gz - prevGz) * sdz) / sLen2));
+          const hx = prevGx + sdx * tProj, hy = prevGy + sdy * tProj, hz = prevGz + sdz * tProj;
+          const dxB = hx - tb.gx, dzB = hz - tb.gz;
+          const cB = Math.cos(-(tb.yaw || 0)), sB = Math.sin(-(tb.yaw || 0));
+          const locX = dxB * cB + dzB * sB;
+          const locZ = -dxB * sB + dzB * cB;
+          const halfW = Math.max(4.5, (tSp.width || 8) * 0.62);
+          const halfL = Math.max(8.0, (tSp.len || 18) * 0.54);
+          const topY  = (tb.gy || seaL) + (tSp.deckY || 5) + (tSp.isBattleship ? 22 : (tSp.isEkranoplan ? 14 : 10));
+          if (Math.abs(locX) <= halfW && Math.abs(locZ) <= halfL && hy <= topY && hy >= seaL - 4.0) {
+            exploded = true;
+            const isCitadel = Math.abs(locZ) < halfL * 0.42;
+            const isMagDet = (sh.isMoskit && isCitadel) || (sh.cal >= 380 && sh.shellType === "AP" && isCitadel && Math.random() < 0.38);
+            const rawDmg = sh.isMoskit ? 980 : (sh.cal >= 380 ? 780 : (sh.cal >= 200 ? 520 : (sh.cal >= 100 ? (sh.shellType === "AP" ? 260 : 195) : 95)));
+            const effDmg = isMagDet ? Math.max(rawDmg * 2.4, (tb.maxHp || 1000) * 0.65) : rawDmg;
+            const compCount = (tb.compartments && tb.compartments.length) || 4;
+            const normZ = 0.5 - (locZ / Math.max(1, halfL * 2));
+            const hitComp = Math.max(0, Math.min(compCount - 1, Math.floor(normZ * compCount)));
+            const rollSign = locX >= 0 ? -1 : 1;
+            this.applyBoatDamage(tb, effDmg, {
+              breachComp: hitComp,
+              multiComp: (sh.isMoskit || sh.cal >= 300) ? 2 : 1,
+              breachRate: isMagDet ? 0.28 : (sh.isMoskit ? 0.20 : (sh.cal >= 200 ? 0.14 : 0.06)),
+              fireChance: sh.isMoskit ? 0.85 : (sh.shellType === "HE" ? 0.65 : 0.35),
+              rollKick: rollSign * (sh.isMoskit ? 0.24 : (sh.cal >= 300 ? 0.16 : 0.08)),
+              source: sh.isMoskit ? "P-270 MOSKIT ASM" : `${sh.cal}mm ${sh.shellType}`,
+              game
+            });
+            const sinkingNow = !!tb.sinking;
+            const zoneLbl = isCitadel ? "CITADEL / MAGAZINES" : (locZ > 0 ? "BOW COMPARTMENT" : "STERN / BOILERS");
+            if (game && game.particles) {
+              game.particles.emitCrashBurst(hx, Math.max(seaL + 1.5, hy), hz, isMagDet ? 6.5 : (sh.cal >= 200 ? 4.8 : 2.6), "rock", "clear");
+            }
+            if (game && game.audio && game.audio.playArtilleryExplosion) {
+              game.audio.playArtilleryExplosion(isMagDet || sh.isMoskit ? 1.2 : (sh.cal >= 200 ? 1.0 : 0.72));
+            }
+            if (game && game.showCombatHitmarker) {
+              game.showCombatHitmarker(sinkingNow ? "kill" : "pen", isMagDet ? "MAGAZINE DETONATION!" : (sinkingNow ? "VESSEL SINKING!" : `${sh.isMoskit ? "MOSKIT" : sh.cal + "mm"} HIT!`));
+            }
+            if (game && game.showTankHitCam) {
+              game.showTankHitCam({
+                verdict: sinkingNow ? (isMagDet ? "MAGAZINE DETONATION" : "VESSEL SINKING") : "PENETRATION",
+                isKill: sinkingNow, targetName: tSp.name || tb.id.toUpperCase(), zone: zoneLbl,
+                penMm: sh.isMoskit ? 850 : (sh.cal >= 380 ? 680 : (sh.cal >= 200 ? 460 : 180)),
+                effMm: tSp.isBattleship ? 340 : (tSp.id === "liberty" ? 55 : 28), angleDeg: 22,
+                sideKey: isCitadel ? "side" : (locZ > 0 ? "front" : "rear"),
+                modules: isMagDet ? ["MAGAZINE", "BOILERS", "HULL BREACH"] : (isCitadel ? ["BOILERS", "FLOODING"] : ["SUPERSTRUCTURE", "FIRE"])
+              });
+            }
+            break;
+          }
+        }
+      }
+
       // Player Naval Shell In-Flight Direct Hit vs IJN Yamato (Immortal), Kraken & Megalodon!
       if (!exploded && sh.fromPlayer && game && game.oceanCryptids && typeof game.oceanCryptids.applyWeaponHit === "function") {
         const bbDmg = sh.cal >= 380 ? (sh.shellType === "AP" ? 580 : 460) : (sh.cal >= 200 ? (sh.shellType === "AP" ? 410 : 320) : (sh.cal >= 75 ? (sh.shellType === "AP" ? 210 : 155) : 45));

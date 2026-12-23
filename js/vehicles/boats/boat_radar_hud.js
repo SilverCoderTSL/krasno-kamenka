@@ -27,6 +27,14 @@ Object.assign(KK.BoatManager.prototype, {
         addTgt(`eb_${i}_${eb.name}`, eb.name, "SURF", eb.gx, eb.gy + 3.0, eb.gz, Math.sin(eb.yaw) * eb.spd, 0, Math.cos(eb.yaw) * eb.spd, eb.hp, eb.maxHp);
       }
     }
+    if (this.spawnedBoats) {
+      for (let i = 0; i < this.spawnedBoats.length; i++) {
+        const sb = this.spawnedBoats[i];
+        if (!sb || sb === boat || sb.sunk) continue;
+        const sSp = sb.spec || {};
+        addTgt(`sb_${sb.id}_${i}`, (sSp.name || sb.id).toUpperCase(), "SURF", sb.gx, (sb.gy || seaL) + (sSp.deckY || 4) * 0.75, sb.gz, sb.vx || 0, 0, sb.vz || 0, sb.hp !== undefined ? sb.hp : (sSp.maxHp || 1000), sb.maxHp || sSp.maxHp || 1000);
+      }
+    }
     if (game.oceanCryptids) {
       const oc = game.oceanCryptids;
       if (oc.yamato && oc.yamato.state !== "dormant") {
