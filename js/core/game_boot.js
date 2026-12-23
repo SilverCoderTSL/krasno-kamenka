@@ -877,6 +877,12 @@ KK.Game = class Game {
       onPoliceHit: (msg) => {
         if (this._applyRemotePoliceHit) this._applyRemotePoliceHit(msg);
       },
+      onBoatFire: (msg) => {
+        if (this.boats && this.boats.spawnRemoteNavalProjectile) this.boats.spawnRemoteNavalProjectile(msg, this);
+      },
+      onBoatHit: (msg) => {
+        if (this.boats && this.boats.applyRemoteNavalHit) this.boats.applyRemoteNavalHit(msg, this);
+      },
       onBountyEvent: (msg) => {
         if (this._applyBountyEvent) this._applyBountyEvent(msg);
       },

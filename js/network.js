@@ -1298,6 +1298,12 @@ KK.LanNetwork = class LanNetwork {
       case "police_hit":
         if (msg.ownerPeerId === this.peerId && this.cb.onPoliceHit) this.cb.onPoliceHit(msg);
         break;
+      case "boat_fire":
+        if (msg.peerId !== this.peerId && this.cb.onBoatFire) this.cb.onBoatFire(msg);
+        break;
+      case "boat_hit":
+        if (msg.targetPeerId === this.peerId && this.cb.onBoatHit) this.cb.onBoatHit(msg);
+        break;
       case "bounty_event":
         if (this.cb.onBountyEvent) this.cb.onBountyEvent(msg);
         break;
@@ -1588,7 +1594,19 @@ KK.LanNetwork = class LanNetwork {
 
     if (activeBoat) {
       this._hadBoat = true;
-      pkt.boat = { id: activeBoat.id, x: +activeBoat.gx.toFixed(1), y: +activeBoat.gy.toFixed(2), z: +activeBoat.gz.toFixed(1), vx: +activeBoat.vx.toFixed(2), vz: +activeBoat.vz.toFixed(2), yaw: +activeBoat.yaw.toFixed(2), spd: +activeBoat.speedKmh.toFixed(1), anc: activeBoat.anchored ? 1 : 0, lock: activeBoat.deckLocked ? 1 : 0, nav: activeBoat.navLightsOn ? 1 : 0, spot: activeBoat.spotLightOn ? 1 : 0 };
+      const repMain = activeBoat.deckGuns && activeBoat.deckGuns.find((g) => g.isMain && g.yawPiv);
+      pkt.boat = {
+        id: activeBoat.id, x: +activeBoat.gx.toFixed(1), y: +activeBoat.gy.toFixed(2), z: +activeBoat.gz.toFixed(1),
+        vx: +activeBoat.vx.toFixed(2), vz: +activeBoat.vz.toFixed(2),
+        yaw: +activeBoat.yaw.toFixed(2), pt: +(activeBoat.pitch || 0).toFixed(3), rl: +(activeBoat.roll || 0).toFixed(3),
+        spd: +activeBoat.speedKmh.toFixed(1), anc: activeBoat.anchored ? 1 : 0, lock: activeBoat.deckLocked ? 1 : 0,
+        nav: activeBoat.navLightsOn ? 1 : 0, spot: activeBoat.spotLightOn ? 1 : 0,
+        hp: Math.round(activeBoat.hp !== undefined ? activeBoat.hp : (activeBoat.maxHp || 1000)),
+        mhp: Math.round(activeBoat.maxHp || (activeBoat.spec && activeBoat.spec.maxHp) || 1000),
+        fl: +(activeBoat.floodLevel || 0).toFixed(2), fr: +(activeBoat.fireLevel || 0).toFixed(2),
+        snk: activeBoat.sinking ? 1 : 0, sk: activeBoat.sunk ? 1 : 0,
+        ty: repMain ? +repMain.yawPiv.rotation.y.toFixed(2) : 0
+      };
     } else if (this._hadBoat || includeFull) {
       if (this._hadBoat) pkt._noDrop = true;
       this._hadBoat = false;

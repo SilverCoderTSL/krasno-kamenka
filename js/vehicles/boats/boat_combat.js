@@ -133,6 +133,14 @@ Object.assign(KK.BoatManager.prototype, {
 
       if (numBarrels === 1 || bi === 1) {
         this._spawnNavalMuzzleBlast(ox, oy, oz, dx, dy, dz, cal, game ? game.particles : null);
+        if (game && game.network && game.network.mode !== "offline" && game.network.send) {
+          game.network.send({
+            type: "boat_fire",
+            x: +ox.toFixed(1), y: +oy.toFixed(1), z: +oz.toFixed(1),
+            vx: +(dx * v0 + (boat.vx || 0)).toFixed(1), vy: +(dy * v0).toFixed(1), vz: +(dz * v0 + (boat.vz || 0)).toFixed(1),
+            cal, st: shellType, isMoskit: 0
+          });
+        }
       }
     }
     return { fired, cal };
@@ -255,6 +263,14 @@ Object.assign(KK.BoatManager.prototype, {
       });
 
       this._spawnNavalMuzzleBlast(ox, oy, oz, dx, dy, dz, 320, game ? game.particles : null);
+      if (game && game.network && game.network.mode !== "offline" && game.network.send) {
+        game.network.send({
+          type: "boat_fire",
+          x: +ox.toFixed(1), y: +oy.toFixed(1), z: +oz.toFixed(1),
+          vx: +(dx * initSpd).toFixed(1), vy: +(dy * initSpd).toFixed(1), vz: +(dz * initSpd).toFixed(1),
+          cal: 420, st: "AP", isMoskit: 1, aimYaw: +aimYaw.toFixed(3)
+        });
+      }
       if (game) {
         game.camShake = Math.max(game.camShake || 0, 0.42);
         if (game.audio) {
@@ -766,6 +782,72 @@ Object.assign(KK.BoatManager.prototype, {
         }
       }
 
+      // Player Naval Shell / Moskit Missile vs Remote Multiplayer Ships (PvP Ship-vs-Ship Combat!)
+      if (!exploded && sh.fromPlayer && this.remoteBoats && this.remoteBoats.size > 0) {
+        const sdx = sh.gx - prevGx, sdy = sh.gy - prevGy, sdz = sh.gz - prevGz;
+        const sLen2 = sdx * sdx + sdy * sdy + sdz * sdz || 1;
+        for (const [pid, rb] of this.remoteBoats.entries()) {
+          if (!rb || rb.sunk) continue;
+          const rSp = rb.spec || {};
+          const tProj = Math.max(0, Math.min(1, ((rb.gx - prevGx) * sdx + ((rb.gy + (rSp.deckY || 4) * 0.6) - prevGy) * sdy + (rb.gz - prevGz) * sdz) / sLen2));
+          const hx = prevGx + sdx * tProj, hy = prevGy + sdy * tProj, hz = prevGz + sdz * tProj;
+          const dxB = hx - rb.gx, dzB = hz - rb.gz;
+          const cB = Math.cos(-(rb.yaw || 0)), sB = Math.sin(-(rb.yaw || 0));
+          const locX = dxB * cB + dzB * sB;
+          const locZ = -dxB * sB + dzB * cB;
+          const halfW = Math.max(4.5, (rSp.width || 8) * 0.62);
+          const halfL = Math.max(8.0, (rSp.len || 18) * 0.54);
+          const topY  = (rb.gy || seaL) + (rSp.deckY || 5) + (rSp.isBattleship ? 22 : (rSp.isEkranoplan ? 14 : 10));
+          if (Math.abs(locX) <= halfW && Math.abs(locZ) <= halfL && hy <= topY && hy >= seaL - 4.0) {
+            exploded = true;
+            const isCitadel = Math.abs(locZ) < halfL * 0.42;
+            const isMagDet = (sh.isMoskit && isCitadel) || (sh.cal >= 380 && sh.shellType === "AP" && isCitadel && Math.random() < 0.35);
+            const rawDmg = sh.isMoskit ? 980 : (sh.cal >= 380 ? 780 : (sh.cal >= 200 ? 520 : (sh.cal >= 100 ? (sh.shellType === "AP" ? 260 : 195) : 95)));
+            const effDmg = Math.round(isMagDet ? Math.max(rawDmg * 2.2, (rb.maxHp || 1000) * 0.55) : rawDmg);
+            const compCount = (rSp.compartments || 4);
+            const normZ = 0.5 - (locZ / Math.max(1, halfL * 2));
+            const hitComp = Math.max(0, Math.min(compCount - 1, Math.floor(normZ * compCount)));
+            const rollSign = locX >= 0 ? -1 : 1;
+            const rp = game && game.network && game.network.remotePlayers && game.network.remotePlayers.get(pid);
+            const tgtLbl = `${(rp && rp.callsign) ? rp.callsign + " • " : ""}${rSp.name || rb.id.toUpperCase()}`;
+            if (game && game.network && game.network.mode !== "offline" && game.network.send) {
+              game.network.send({
+                type: "boat_hit",
+                targetPeerId: pid,
+                dmg: effDmg,
+                breachComp: hitComp,
+                multiComp: (sh.isMoskit || sh.cal >= 300) ? 2 : 1,
+                breachRate: +(isMagDet ? 0.26 : (sh.isMoskit ? 0.19 : (sh.cal >= 200 ? 0.13 : 0.05))).toFixed(3),
+                fireChance: +(sh.isMoskit ? 0.85 : (sh.shellType === "HE" ? 0.65 : 0.35)).toFixed(2),
+                rollKick: +(rollSign * (sh.isMoskit ? 0.24 : (sh.cal >= 300 ? 0.16 : 0.08))).toFixed(3),
+                source: `${(game.network.callsign || "PLAYER")} ${sh.isMoskit ? "P-270 MOSKIT" : sh.cal + "mm " + sh.shellType}`
+              });
+            }
+            const zoneLbl = isCitadel ? "CITADEL / MAGAZINES" : (locZ > 0 ? "BOW COMPARTMENT" : "STERN / BOILERS");
+            if (game && game.particles) {
+              game.particles.emitCrashBurst(hx, Math.max(seaL + 1.5, hy), hz, isMagDet ? 6.5 : (sh.cal >= 200 ? 4.8 : 2.6), "rock", "clear");
+            }
+            if (game && game.audio && game.audio.playArtilleryExplosion) {
+              game.audio.playArtilleryExplosion(isMagDet || sh.isMoskit ? 1.2 : (sh.cal >= 200 ? 1.0 : 0.72));
+            }
+            if (game && game.showCombatHitmarker) {
+              game.showCombatHitmarker(isMagDet ? "kill" : "pen", isMagDet ? "PVP MAGAZINE DETONATION!" : `PVP ${sh.isMoskit ? "MOSKIT" : sh.cal + "mm"} HIT!`);
+            }
+            if (game && game.showTankHitCam) {
+              game.showTankHitCam({
+                verdict: isMagDet ? "MAGAZINE DETONATION" : "PENETRATION",
+                isKill: isMagDet, targetName: tgtLbl, zone: zoneLbl,
+                penMm: sh.isMoskit ? 850 : (sh.cal >= 380 ? 680 : (sh.cal >= 200 ? 460 : 180)),
+                effMm: rSp.isBattleship ? 340 : (rSp.id === "liberty" ? 55 : 28), angleDeg: 22,
+                sideKey: isCitadel ? "side" : (locZ > 0 ? "front" : "rear"),
+                modules: isMagDet ? ["MAGAZINE", "BOILERS", "HULL BREACH"] : (isCitadel ? ["BOILERS", "FLOODING"] : ["SUPERSTRUCTURE", "FIRE"])
+              });
+            }
+            break;
+          }
+        }
+      }
+
       // Player Naval Shell In-Flight Direct Hit vs IJN Yamato (Immortal), Kraken & Megalodon!
       if (!exploded && sh.fromPlayer && game && game.oceanCryptids && typeof game.oceanCryptids.applyWeaponHit === "function") {
         const bbDmg = sh.cal >= 380 ? (sh.shellType === "AP" ? 580 : 460) : (sh.cal >= 200 ? (sh.shellType === "AP" ? 410 : 320) : (sh.cal >= 75 ? (sh.shellType === "AP" ? 210 : 155) : 45));
@@ -821,7 +903,7 @@ Object.assign(KK.BoatManager.prototype, {
       }
 
       // Enemy Naval Shell vs Player Ship!
-      if (!exploded && !sh.fromPlayer && ap && !ap.sinking) {
+      if (!exploded && !sh.fromPlayer && !sh.isRemoteVisual && ap && !ap.sinking) {
         const pRad = Math.max(8, (ap.spec.len || 20) * 0.36);
         if (Math.hypot(sh.gx - ap.gx, sh.gz - ap.gz) < pRad && sh.gy < ap.gy + 12.0 && sh.gy > seaL - 3.0) {
           exploded = true;
@@ -864,7 +946,60 @@ Object.assign(KK.BoatManager.prototype, {
         this.activeNavalShells.splice(i, 1);
       }
     }
-  }
+  },
 
-  // Called by ocean_cryptids.js, hazards.js, or applyBoatDamage when massive waves/cryptids strike a boat!
+  spawnRemoteNavalProjectile(msg, game) {
+    if (!msg || !this.scene || !this.world) return;
+    if (!this.activeNavalShells) this.activeNavalShells = [];
+    const ox = Number(msg.x) || 0, oy = Number(msg.y) || 0, oz = Number(msg.z) || 0;
+    const vx = Number(msg.vx) || 0, vy = Number(msg.vy) || 0, vz = Number(msg.vz) || 0;
+    const cal = Number(msg.cal) || 127;
+    const st = msg.st || "HE";
+    const isMoskit = !!msg.isMoskit;
+    const spd = Math.hypot(vx, vy, vz) || 1;
+    const dx = vx / spd, dy = vy / spd, dz = vz / spd;
+    const tracerColors = { HE: 0xffb703, AP: 0x38bdf8, VT: 0xfef08a };
+    const shScale = isMoskit ? 2.4 : (cal >= 380 ? 2.25 : (cal >= 300 ? 1.75 : (cal >= 150 ? 1.05 : 0.72)));
+    const mesh = (KK.OrdnanceMeshFactory && KK.OrdnanceMeshFactory.createShellMesh)
+      ? KK.OrdnanceMeshFactory.createShellMesh(cal, { scale: shScale, bodyColor: isMoskit ? 0xd8e0e8 : 0x262d36, tracerColor: isMoskit ? 0xff7b1c : (tracerColors[st] || 0xffb703) })
+      : new THREE.Mesh(this._navalShellGeo || (this._navalShellGeo = new THREE.SphereGeometry(0.42, 7, 6)), new THREE.MeshBasicMaterial({ color: tracerColors[st] || 0xffaa22 }));
+    this.world.toLocal(ox, oy, oz, mesh.position);
+    mesh.lookAt(mesh.position.x + dx * 10, mesh.position.y + dy * 10, mesh.position.z + dz * 10);
+    this.scene.add(mesh);
+
+    this.activeNavalShells.push({
+      mesh, fromPlayer: false, isRemoteVisual: true, shellType: st, cal,
+      isMoskit, age: 0, targetId: null, aimYaw: Number(msg.aimYaw) || Math.atan2(dx, dz),
+      spd, maxSpd: 340,
+      gx: ox, gy: oy, gz: oz, vx, vy, vz,
+      life: isMoskit ? 22.0 : (cal >= 200 ? 18.0 : 8.0), smokeCd: 0
+    });
+    this._spawnNavalMuzzleBlast(ox, oy, oz, dx, dy, dz, cal, game ? game.particles : null);
+    if (game && game.audio && game.audio.playTank125mmBlast) {
+      const lp = (game._getLiveListenerPos && game._getLiveListenerPos()) || (this.activeBoat ? { x: this.activeBoat.gx, z: this.activeBoat.gz } : { x: ox, z: oz });
+      const dist = Math.hypot(ox - lp.x, oz - lp.z);
+      if (dist < 3200) game.audio.playTank125mmBlast(Math.min(155, cal), dist);
+    }
+  },
+
+  applyRemoteNavalHit(msg, game) {
+    const ab = this.activeBoat;
+    if (!msg || !ab || ab.sunk) return;
+    const dmg = Math.max(0, Number(msg.dmg) || 0);
+    if (dmg <= 0) return;
+    this.applyBoatDamage(ab, dmg, {
+      breachComp: msg.breachComp,
+      multiComp: msg.multiComp || 1,
+      breachRate: Number(msg.breachRate) || 0.08,
+      fireChance: Number(msg.fireChance) || 0.4,
+      rollKick: Number(msg.rollKick) || 0,
+      source: msg.source || "ENEMY WARSHIP",
+      game
+    });
+    if (game) {
+      game.camShake = Math.max(game.camShake || 0, dmg >= 400 ? 1.15 : 0.65);
+      if (game.particles) game.particles.emitCrashBurst(ab.gx, (ab.gy || -32) + (ab.spec.deckY || 4) + 1.5, ab.gz, dmg >= 400 ? 5.2 : 2.8, "rock", "clear");
+      if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(dmg >= 400 ? 1.1 : 0.8);
+    }
+  }
 });

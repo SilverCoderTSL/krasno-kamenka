@@ -35,6 +35,15 @@ Object.assign(KK.BoatManager.prototype, {
         addTgt(`sb_${sb.id}_${i}`, (sSp.name || sb.id).toUpperCase(), "SURF", sb.gx, (sb.gy || seaL) + (sSp.deckY || 4) * 0.75, sb.gz, sb.vx || 0, 0, sb.vz || 0, sb.hp !== undefined ? sb.hp : (sSp.maxHp || 1000), sb.maxHp || sSp.maxHp || 1000);
       }
     }
+    if (this.remoteBoats && this.remoteBoats.size > 0) {
+      for (const [pid, rb] of this.remoteBoats.entries()) {
+        if (!rb || rb.sunk) continue;
+        const rSp = rb.spec || {};
+        const rp = game.network && game.network.remotePlayers && game.network.remotePlayers.get(pid);
+        const pilot = (rp && rp.callsign) ? `${rp.callsign} • ` : "";
+        addTgt(`rb_${pid}`, `${pilot}${(rSp.name || rb.id).toUpperCase()}`, "SURF", rb.gx, (rb.gy || seaL) + (rSp.deckY || 4) * 0.75, rb.gz, rb.vx || 0, 0, rb.vz || 0, rb.hp !== undefined ? rb.hp : (rSp.maxHp || 1000), rb.maxHp || rSp.maxHp || 1000);
+      }
+    }
     if (game.oceanCryptids) {
       const oc = game.oceanCryptids;
       if (oc.yamato && oc.yamato.state !== "dormant") {

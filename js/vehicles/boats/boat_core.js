@@ -2013,11 +2013,13 @@ KK.BoatManager = class BoatManager {
         this.scene.add(built.grp);
         rb = {
           id: bData.id, spec, ownerPeerId: pid,
-          mesh: built.grp, fans: built.fans, radars: built.radars, helmWheel: built.helmWheel, helmLever: built.helmLever, skirtMesh: built.skirtMesh,
+          mesh: built.grp, deckGuns: built.deckGuns || [], fans: built.fans, radars: built.radars, helmWheel: built.helmWheel, helmLever: built.helmLever, skirtMesh: built.skirtMesh,
           rampPivot: built.rampPivot, rampRestRotX: built.rampRestRotX, rampOpenRotX: built.rampOpenRotX,
           navLightsGroup: built.navLightsGroup, spotCone: built.spotCone, bayChains: built.bayChains,
-          gx: bData.x, gy: bData.y, gz: bData.z, yaw: bData.yaw || 0, pitch: 0, roll: 0,
+          gx: bData.x, gy: bData.y, gz: bData.z, yaw: bData.yaw || 0, pitch: bData.pt || 0, roll: bData.rl || 0,
           vx: bData.vx || 0, vz: bData.vz || 0, speedKmh: bData.spd || 0,
+          hp: bData.hp !== undefined ? bData.hp : (spec.maxHp || 1000), maxHp: bData.mhp || spec.maxHp || 1000,
+          floodLevel: bData.fl || 0, fireLevel: bData.fr || 0, sinking: !!bData.snk, sunk: !!bData.sk,
           anchored: !!bData.anc, deckLocked: bData.lock !== undefined ? !!bData.lock : true,
           navLightsOn: bData.nav !== undefined ? !!bData.nav : true,
           spotLightOn: !!bData.spot, rampAnim: 0, cushionAnim: 1, deckVehicles: []
@@ -2035,6 +2037,12 @@ KK.BoatManager = class BoatManager {
       while (dy < -Math.PI) dy += Math.PI * 2;
       rb.yaw += dy * lf;
       rb.speedKmh = bData.spd || 0;
+      rb.hp = bData.hp !== undefined ? bData.hp : rb.hp;
+      rb.maxHp = bData.mhp || rb.maxHp;
+      rb.floodLevel = bData.fl || 0;
+      rb.fireLevel = bData.fr || 0;
+      rb.sinking = !!bData.snk;
+      rb.sunk = !!bData.sk;
       rb.anchored = !!bData.anc;
       rb.deckLocked = bData.lock !== undefined ? !!bData.lock : true;
       rb.navLightsOn = bData.nav !== undefined ? !!bData.nav : true;
@@ -2045,10 +2053,25 @@ KK.BoatManager = class BoatManager {
       rb.cushionAnim += ((rb.anchored ? 0.0 : 1.0) - rb.cushionAnim) * Math.min(1, dt * 4);
       if (rb.skirtMesh) rb.skirtMesh.scale.y = 0.38 + rb.cushionAnim * 0.62;
 
-      rb.pitch = Math.sin(this.wavePhase * 1.15 + rb.gz * 0.025) * 0.025;
-      rb.roll = 0;
+      const tgtPt = (bData.pt !== undefined) ? bData.pt : (Math.sin(this.wavePhase * 1.15 + rb.gz * 0.025) * 0.015);
+      const tgtRl = (bData.rl !== undefined) ? bData.rl : 0;
+      rb.pitch += (tgtPt - rb.pitch) * lf;
+      rb.roll  += (tgtRl - rb.roll)  * lf;
       this.world.toLocal(rb.gx, rb.gy, rb.gz, rb.mesh.position);
       rb.mesh.rotation.set(rb.pitch, rb.yaw, rb.roll, "YXZ");
+
+      // Sync remote main turret yaw smoothly!
+      if (bData.ty !== undefined && rb.deckGuns && rb.deckGuns.length > 0) {
+        for (let gi = 0; gi < rb.deckGuns.length; gi++) {
+          const dg = rb.deckGuns[gi];
+          if (dg && dg.isMain && dg.yawPiv) {
+            let td = bData.ty - dg.yawPiv.rotation.y;
+            while (td > Math.PI) td -= Math.PI * 2;
+            while (td < -Math.PI) td += Math.PI * 2;
+            dg.yawPiv.rotation.y += td * lf;
+          }
+        }
+      }
 
       if (rb.navLightsGroup) rb.navLightsGroup.visible = !!rb.navLightsOn;
       if (rb.spotCone) rb.spotCone.visible = !!rb.spotLightOn;
@@ -2059,9 +2082,16 @@ KK.BoatManager = class BoatManager {
       if (rb.radars && rb.radars.length > 0) {
         for (const rd of rb.radars) rd.rotation.y += dt * 2.2;
       }
-      if (rb.speedKmh > 14 && particles && Math.random() < 0.42) {
-        const len = spec.len || 14;
-        particles.emitWaterSplash(rb.gx - Math.sin(rb.yaw) * len * 0.44, rb.gy + 0.3, rb.gz - Math.cos(rb.yaw) * len * 0.44, 1.3);
+      if (particles) {
+        if ((rb.fireLevel > 0.08 || rb.sinking) && Math.random() < dt * 10) {
+          const deckH = rb.gy + (spec.deckY || 4) + 1.5;
+          particles.emitRGB(rb.gx + (Math.random() - 0.5) * (spec.width || 8) * 0.5, deckH, rb.gz + (Math.random() - 0.5) * (spec.len || 18) * 0.3, (Math.random() - 0.5) * 2.5, 6.5 + Math.random() * 4.0, (Math.random() - 0.5) * 2.5, rb.fireLevel > 0.12 ? 1.0 : 0.16, rb.fireLevel > 0.12 ? 0.42 : 0.16, rb.fireLevel > 0.12 ? 0.08 : 0.18, rb.sinking ? 4.5 : 2.6, 0.4, 2.2);
+        }
+        if (rb.speedKmh > 14 && Math.random() < 0.42) {
+          const len = spec.len || 14;
+          const seaLW = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+          particles.emitWaterSplash(rb.gx - Math.sin(rb.yaw) * len * 0.44, seaLW + 0.45, rb.gz - Math.cos(rb.yaw) * len * 0.44, 1.3);
+        }
       }
     }
     for (const pid of Array.from(this.remoteBoats.keys())) {
