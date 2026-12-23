@@ -1116,118 +1116,175 @@ Object.assign(KK.BoatManager.prototype, {
     };
   },
 
-  // Massive IRL-scale catastrophic naval magazine / boiler detonation (HMS Hood / Bismarck / Yamato scale):
-  // blinding flash dome, towering 90m-175m fireball & mushroom plume, expanding ocean shockwave ring,
-  // tumbling burning hull debris chunks, multi-stage secondary cookoffs, thunderous audio & real AoE blast damage!
+  // Scarily accurate, ship-class-scaled IRL catastrophic naval detonation (Speedboat fuel blast -> HMS Barham -> IJN Yamato 540m mushroom cloud!):
+  // blinding white-gold flash + screen flare, vertical cordite fire-jet pillar, Wilson condensation vapor dome,
+  // towering water-column skirt, boiling 9-lobe black mushroom cloud with molten underbelly, Mach ocean shockwave ring,
+  // flaming steel debris with soot trails, sub-bass pressure thump & real AoE blast damage!
   triggerNavalCatastrophicExplosion(gx, gy, gz, spec = {}, opts = {}) {
     if (!this.scene || !this.world) return;
     if (!this._navalCatFx) this._navalCatFx = [];
     const game = opts.game || window._kkGame || null;
     const seaL = this.world.seaLevel !== undefined ? this.world.seaLevel : -32;
     const isMagDet = !!opts.isMagDet;
+    const sid = (spec && spec.id) || "";
     const len = (spec && spec.len) ? spec.len : 80;
     const isBB = !!(spec && spec.isBattleship) || len >= 150;
-    const scale = (isBB ? (len >= 220 ? 1.45 : 1.15) : (len >= 60 ? 0.78 : 0.45)) * (isMagDet ? 1.25 : 1.0);
-    const blastR = Math.round((isBB ? 260 : (len >= 60 ? 165 : 85)) * (isMagDet ? 1.25 : 1.0));
-    const baseBlastDmg = Math.round((isBB ? 3200 : (len >= 60 ? 1450 : 520)) * (isMagDet ? 1.35 : 1.0));
+
+    // Exact displacement & munitions yield scaling per vessel class!
+    let yieldScale = 0.55;
+    if (sid === "sovetsky_soyuz" || len >= 230) yieldScale = 3.25;      // 65,000t Yamato-scale 406mm magazines (~540m plume)
+    else if (sid === "marat" || isBB)           yieldScale = 2.30;      // 26,000t HMS Barham-scale 305mm magazines (~375m plume)
+    else if (sid === "lun_ekranoplan")          yieldScale = 1.55;      // 6× supersonic P-270 Moskit ramjet fuel + warheads (~240m plume)
+    else if (sid === "liberty" || len >= 95)    yieldScale = 1.35;      // 112m WW2 ammunition cargo ship (~210m plume)
+    else if (sid === "zubr" || len >= 45)       yieldScale = 0.92;      // 52m LCAC gas-turbines + 30mm mags (~135m plume)
+    else if (sid === "serna" || len >= 22)      yieldScale = 0.62;      // 28m landing barge (~88m plume)
+    else if (sid === "patrol" || len >= 12)     yieldScale = 0.42;      // 15m patrol craft (~58m plume)
+    else                                        yieldScale = 0.28;      // 9m speedboat (~38m fuel flash)
+    const scale = yieldScale * (isMagDet ? 1.24 : 1.0);
+
+    const blastR = Math.round(150 * scale);
+    const baseBlastDmg = Math.round(1350 * Math.pow(scale, 1.15));
+    const maxAge = Math.min(24.0, 9.0 + scale * 4.5);
 
     // Broadcast massive detonation visual to multiplayer peers
     if (opts.broadcast && game && game.network && game.network.mode !== "offline" && game.network.send) {
       game.network.send({
         type: "boat_detonate",
         x: +gx.toFixed(1), y: +Math.max(seaL, gy).toFixed(1), z: +gz.toFixed(1),
-        boatId: (spec && spec.id) || "", len: Math.round(len), isBB: isBB ? 1 : 0,
+        boatId: sid, len: Math.round(len), isBB: isBB ? 1 : 0,
         name: (spec && spec.name) || "WARSHIP", isMagDet: isMagDet ? 1 : 0
       });
     }
 
-    // 1. Massive initial particle wall: blinding core, rising fireballs, black soot & towering ocean water geyser!
+    // 1. Massive initial particle wall: incandescent cordite jet, rolling soot clouds & water-column curtain!
     if (game && game.particles) {
       const p = game.particles;
-      p.emitCrashBurst(gx, seaL + 3.0, gz, 12.0 * scale, "rock", "clear");
-      p.emitCrashBurst(gx, seaL + 10.0 * scale, gz, 8.5 * scale, "sand", "clear");
-      for (let w = 0; w < 10; w++) {
-        const wa = (w / 10) * Math.PI * 2;
-        const wr = (8 + Math.random() * 18) * scale;
-        p.emitWaterSplash(gx + Math.cos(wa) * wr, seaL + 1.2, gz + Math.sin(wa) * wr, (12 + Math.random() * 10) * scale);
+      p.emitCrashBurst(gx, seaL + 3.0, gz, Math.min(26, 10.0 * scale), "rock", "clear");
+      p.emitCrashBurst(gx, seaL + 14.0 * scale, gz, Math.min(20, 7.5 * scale), "sand", "clear");
+      const splashN = Math.min(18, Math.max(6, Math.round(6 + scale * 4)));
+      for (let w = 0; w < splashN; w++) {
+        const wa = (w / splashN) * Math.PI * 2;
+        const wr = (10 + Math.random() * 24) * scale;
+        p.emitWaterSplash(gx + Math.cos(wa) * wr, seaL + 1.5, gz + Math.sin(wa) * wr, (12 + Math.random() * 14) * scale);
       }
-      const pCount = isBB ? 76 : 48;
+      const pCount = Math.min(110, Math.round(36 + scale * 24));
       for (let k = 0; k < pCount; k++) {
         const ang = Math.random() * Math.PI * 2;
-        const horiz = (6 + Math.random() * 48) * scale;
-        const isCore = k < 16;
-        const isFire = k < pCount * 0.62;
+        const isJet = k < pCount * 0.22;
+        const isFire = k < pCount * 0.60;
+        const horiz = isJet ? (3 + Math.random() * 16) * scale : (10 + Math.random() * 58) * scale;
+        const vert  = isJet ? (52 + Math.random() * 78) * scale : ((isFire ? 24 : 16) + Math.random() * (isFire ? 48 : 30)) * scale;
         p.emitRGB(
-          gx + (Math.random() - 0.5) * 18 * scale,
-          seaL + 2.0 + Math.random() * 12 * scale,
-          gz + (Math.random() - 0.5) * 18 * scale,
-          Math.cos(ang) * horiz,
-          (isFire ? 22 : 14) * scale + Math.random() * (isFire ? 44 : 26) * scale,
-          Math.sin(ang) * horiz,
-          isCore ? 1.0 : (isFire ? 1.0 : 0.08),
-          isCore ? 0.96 : (isFire ? (0.26 + Math.random() * 0.44) : 0.08),
-          isCore ? 0.72 : (isFire ? 0.04 : 0.09),
-          (isCore ? 6.0 : (isFire ? (9.5 + Math.random() * 6.5) : (13.0 + Math.random() * 8.5))) * scale,
-          isFire ? -5.5 : 2.6,
-          isCore ? 3.2 : (isFire ? 5.2 : 8.5)
+          gx + (Math.random() - 0.5) * (isJet ? 12 : 26) * scale,
+          seaL + 2.5 + Math.random() * 16 * scale,
+          gz + (Math.random() - 0.5) * (isJet ? 12 : 26) * scale,
+          Math.cos(ang) * horiz, vert, Math.sin(ang) * horiz,
+          isJet ? 1.0 : (isFire ? 1.0 : 0.06),
+          isJet ? 0.94 : (isFire ? (0.24 + Math.random() * 0.42) : 0.06),
+          isJet ? 0.68 : (isFire ? 0.03 : 0.07),
+          (isJet ? (7.5 + Math.random() * 4.5) : (isFire ? (11.0 + Math.random() * 8.0) : (16.0 + Math.random() * 11.0))) * scale,
+          isFire ? -4.2 : 2.8,
+          isJet ? 3.8 : (isFire ? 6.5 : 12.0)
         );
       }
     }
 
-    // 2. Volumetric 3D Mushroom Cloud, Blinding Flash Sphere, Expanding Water Shockwave Rings & Burning Steel Debris!
+    // 2. Volumetric 3D Catastrophic Plume: Flash, Cordite Fire-Jet, Wilson Vapor Dome, Water Skirt & 9-Lobe Boiling Mushroom Cloud!
     const fxGrp = new THREE.Group();
-    this.world.toLocal(gx, seaL + 1.5, gz, fxGrp.position);
+    this.world.toLocal(gx, seaL + 1.2, gz, fxGrp.position);
 
-    const matFlash = new THREE.MeshBasicMaterial({ color: 0xfff8d6, transparent: true, opacity: 0.98, blending: THREE.AdditiveBlending, depthWrite: false });
-    const flashDome = new THREE.Mesh(new THREE.SphereGeometry(8.0 * scale, 16, 12), matFlash);
+    const matFlash = new THREE.MeshBasicMaterial({ color: 0xfff9dd, transparent: true, opacity: 0.99, blending: THREE.AdditiveBlending, depthWrite: false });
+    const flashDome = new THREE.Mesh(new THREE.SphereGeometry(11.0 * scale, 18, 14), matFlash);
     fxGrp.add(flashDome);
 
-    const matFire = new THREE.MeshBasicMaterial({ color: 0xff4d0a, transparent: true, opacity: 0.92, depthWrite: false });
-    const fireDome = new THREE.Mesh(new THREE.SphereGeometry(10.5 * scale, 16, 12), matFire);
+    // Translucent white Wilson-cloud pressure condensation dome (iconic on multi-ton naval blasts!)
+    const matWilson = new THREE.MeshBasicMaterial({ color: 0xebf7ff, transparent: true, opacity: scale >= 0.9 ? 0.42 : 0.0, side: THREE.DoubleSide, depthWrite: false });
+    const wilsonDome = new THREE.Mesh(new THREE.SphereGeometry(18.0 * scale, 20, 14, 0, Math.PI * 2, 0, Math.PI * 0.52), matWilson);
+    fxGrp.add(wilsonDome);
+
+    // Towering vertical incandescent cordite fire-jet shooting straight out of the magazines!
+    const matJet = new THREE.MeshBasicMaterial({ color: 0xffaa2b, transparent: true, opacity: 0.95, blending: THREE.AdditiveBlending, depthWrite: false });
+    const fireJet = new THREE.Mesh(new THREE.CylinderGeometry(7.5 * scale, 13.0 * scale, 36.0 * scale, 14, 1, false), matJet);
+    fireJet.position.y = 16.0 * scale;
+    fxGrp.add(fireJet);
+
+    // Churning white water-column skirt around the hull base (HMS Barham / Baker blast curtain)
+    const matSkirt = new THREE.MeshBasicMaterial({ color: 0xdbeeff, transparent: true, opacity: 0.72, depthWrite: false });
+    const waterSkirt = new THREE.Mesh(new THREE.CylinderGeometry(16.0 * scale, 26.0 * scale, 22.0 * scale, 18, 1, true), matSkirt);
+    waterSkirt.position.y = 9.0 * scale;
+    fxGrp.add(waterSkirt);
+
+    // Primary molten orange-red fireball core + glowing underbelly inside the mushroom cap
+    const matFire = new THREE.MeshBasicMaterial({ color: 0xff4508, transparent: true, opacity: 0.94, depthWrite: false });
+    const fireDome = new THREE.Mesh(new THREE.SphereGeometry(13.5 * scale, 18, 14), matFire);
     fxGrp.add(fireDome);
 
-    const matStem = new THREE.MeshBasicMaterial({ color: 0x1a1718, transparent: true, opacity: 0.90, depthWrite: false });
-    const smokeStem = new THREE.Mesh(new THREE.CylinderGeometry(5.5 * scale, 11.5 * scale, 28.0 * scale, 14, 1, false), matStem);
-    smokeStem.position.y = 12.0 * scale;
+    const matUnder = new THREE.MeshBasicMaterial({ color: 0xff5e14, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending, depthWrite: false });
+    const emberCore = new THREE.Mesh(new THREE.SphereGeometry(15.0 * scale, 16, 12), matUnder);
+    emberCore.scale.set(1.45, 0.58, 1.45);
+    emberCore.position.y = 26.0 * scale;
+    fxGrp.add(emberCore);
+
+    // Thick pitch-black mushroom stem
+    const matStem = new THREE.MeshBasicMaterial({ color: 0x131214, transparent: true, opacity: 0.92, depthWrite: false });
+    const smokeStem = new THREE.Mesh(new THREE.CylinderGeometry(7.5 * scale, 16.5 * scale, 42.0 * scale, 16, 1, false), matStem);
+    smokeStem.position.y = 18.0 * scale;
     fxGrp.add(smokeStem);
 
-    const matCap = new THREE.MeshBasicMaterial({ color: 0x151416, transparent: true, opacity: 0.92, depthWrite: false });
-    const smokeCap = new THREE.Mesh(new THREE.SphereGeometry(14.0 * scale, 16, 12), matCap);
-    smokeCap.scale.set(1.35, 0.72, 1.35);
-    smokeCap.position.y = 26.0 * scale;
-    fxGrp.add(smokeCap);
+    // Boiling 9-lobe asymmetric black mushroom cap (NOT a single smooth ball!)
+    const capGrp = new THREE.Group();
+    capGrp.position.y = 34.0 * scale;
+    const lobeGeo = new THREE.SphereGeometry(1.0, 14, 10);
+    const matCapDark = new THREE.MeshBasicMaterial({ color: 0x101012, transparent: true, opacity: 0.94, depthWrite: false });
+    const matCapSoot = new THREE.MeshBasicMaterial({ color: 0x221b18, transparent: true, opacity: 0.90, depthWrite: false });
+    const smokeLobes = [];
+    for (let li = 0; li < 9; li++) {
+      const isCenter = li === 0;
+      const ang = ((li - 1) / 8) * Math.PI * 2 + (Math.random() - 0.5) * 0.35;
+      const rad = isCenter ? 0 : (11.0 + Math.random() * 7.5) * scale;
+      const yOff = isCenter ? (7.5 * scale) : ((Math.random() - 0.35) * 7.5 * scale);
+      const rSz = (isCenter ? 16.5 : (10.5 + Math.random() * 5.0)) * scale;
+      const lm = new THREE.Mesh(lobeGeo, li % 2 === 0 ? matCapDark : matCapSoot);
+      lm.position.set(Math.cos(ang) * rad, yOff, Math.sin(ang) * rad);
+      lm.scale.set(rSz * 1.18, rSz * 0.78, rSz * 1.18);
+      capGrp.add(lm);
+      smokeLobes.push({ mesh: lm, bx: Math.cos(ang) * rad, by: yOff, bz: Math.sin(ang) * rad, rSz, ang });
+    }
+    fxGrp.add(capGrp);
 
-    const matRing = new THREE.MeshBasicMaterial({ color: 0xdff6ff, transparent: true, opacity: 0.88, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const shockRing = new THREE.Mesh(new THREE.RingGeometry(6.0 * scale, 11.5 * scale, 32), matRing);
+    // Mach-1 ocean pressure shockwave & incandescent heat rings
+    const matRing = new THREE.MeshBasicMaterial({ color: 0xe6f7ff, transparent: true, opacity: 0.92, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const shockRing = new THREE.Mesh(new THREE.RingGeometry(8.0 * scale, 16.0 * scale, 36), matRing);
     shockRing.rotation.x = -Math.PI * 0.5;
-    shockRing.position.y = 0.8;
+    shockRing.position.y = 0.9;
     fxGrp.add(shockRing);
 
-    const matHeat = new THREE.MeshBasicMaterial({ color: 0xff8c1a, transparent: true, opacity: 0.78, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
-    const heatRing = new THREE.Mesh(new THREE.RingGeometry(4.0 * scale, 8.5 * scale, 28), matHeat);
+    const matHeat = new THREE.MeshBasicMaterial({ color: 0xff7b14, transparent: true, opacity: 0.84, side: THREE.DoubleSide, blending: THREE.AdditiveBlending, depthWrite: false });
+    const heatRing = new THREE.Mesh(new THREE.RingGeometry(5.0 * scale, 11.5 * scale, 32), matHeat);
     heatRing.rotation.x = -Math.PI * 0.5;
-    heatRing.position.y = 1.6;
+    heatRing.position.y = 1.8;
     fxGrp.add(heatRing);
 
-    // Tumbling red-hot steel hull plates & deck debris launched high into the sky!
+    // Flaming steel hull plates, girders & severed turret chunks launched hundreds of meters into the sky!
     const debris = [];
-    const debCount = isBB ? 18 : 11;
+    const debCount = Math.min(30, Math.max(8, Math.round(8 + scale * 8)));
     const debGeo = new THREE.BoxGeometry(1, 1, 1);
     const debMatHot = new THREE.MeshBasicMaterial({ color: 0xff5a12 });
-    const debMatDark = new THREE.MeshStandardMaterial({ color: 0x1f2328, roughness: 0.85, metalness: 0.5 });
+    const debMatDark = new THREE.MeshStandardMaterial({ color: 0x1a1e24, roughness: 0.85, metalness: 0.55 });
     for (let di = 0; di < debCount; di++) {
+      const isTurretChunk = (isBB && di === 0);
       const m = new THREE.Mesh(debGeo, di % 3 === 0 ? debMatHot : debMatDark);
-      const sx = (1.6 + Math.random() * 4.2) * scale;
-      const sy = (0.35 + Math.random() * 1.1) * scale;
-      const sz = (2.0 + Math.random() * 5.8) * scale;
+      const sx = isTurretChunk ? (5.5 * Math.min(2.0, scale * 0.65)) : ((1.4 + Math.random() * 3.8) * Math.min(2.2, scale));
+      const sy = isTurretChunk ? (3.2 * Math.min(2.0, scale * 0.65)) : ((0.35 + Math.random() * 1.0) * Math.min(2.2, scale));
+      const sz = isTurretChunk ? (7.0 * Math.min(2.0, scale * 0.65)) : ((1.8 + Math.random() * 5.2) * Math.min(2.2, scale));
       m.scale.set(sx, sy, sz);
       const da = Math.random() * Math.PI * 2;
-      const dSpd = (18 + Math.random() * 56) * scale;
+      const dSpd = (18 + Math.random() * 62) * Math.sqrt(scale);
       fxGrp.add(m);
       debris.push({
-        mesh: m,
+        mesh: m, hot: (di % 3 === 0 || isTurretChunk),
         vx: Math.cos(da) * dSpd,
-        vy: (26 + Math.random() * 58) * scale,
+        vy: (32 + Math.random() * 72) * Math.sqrt(scale),
         vz: Math.sin(da) * dSpd,
         rx: (Math.random() - 0.5) * 6.5,
         ry: (Math.random() - 0.5) * 6.5,
@@ -1239,29 +1296,65 @@ Object.assign(KK.BoatManager.prototype, {
     this.scene.add(fxGrp);
     this._navalCatFx.push({
       grp: fxGrp, gx, gy: seaL, gz, scale,
-      flashDome, fireDome, smokeStem, smokeCap, shockRing, heatRing,
-      matFlash, matFire, matStem, matCap, matRing, matHeat,
-      debGeo, debMatHot, debMatDark, debris,
-      age: 0, maxAge: 9.5, cookoffStage: 0
+      flashDome, wilsonDome, fireJet, waterSkirt, fireDome, emberCore, smokeStem, capGrp, smokeLobes, shockRing, heatRing,
+      matFlash, matWilson, matJet, matSkirt, matFire, matUnder, matStem, matCapDark, matCapSoot, matRing, matHeat,
+      lobeGeo, debGeo, debMatHot, debMatDark, debris,
+      age: 0, maxAge, cookoffStage: 0
     });
 
-    // 3. Earth-shattering layered audio + intense camera shake!
+    // 3. Blinding screen flash + violent camera shake + deep sub-bass pressure thump & rolling detonation roar!
     const lp = (game && game._getLiveListenerPos && game._getLiveListenerPos())
       || (this.activeBoat ? { x: this.activeBoat.gx, z: this.activeBoat.gz } : { x: gx, z: gz });
     const listenDist = Math.hypot(gx - lp.x, gz - lp.z);
     if (game) {
-      const shakeAmt = Math.max(0, (1.0 - listenDist / (blastR * 2.8)) * (isBB ? 2.6 : 1.7));
-      if (shakeAmt > 0.05) game.camShake = Math.max(game.camShake || 0, shakeAmt);
+      const flashRange = blastR * 4.2;
+      if (listenDist < flashRange && scale >= 0.6 && typeof document !== "undefined") {
+        const flAlpha = Math.min(0.88, (1.0 - listenDist / flashRange) * (0.42 + scale * 0.22));
+        let flEl = document.getElementById("kk-naval-flash");
+        if (!flEl) {
+          flEl = document.createElement("div");
+          flEl.id = "kk-naval-flash";
+          flEl.style.cssText = "position:fixed;inset:0;pointer-events:none;z-index:9998;background:radial-gradient(circle, rgba(255,250,220,1) 0%, rgba(255,155,45,0.85) 65%, rgba(255,80,10,0.4) 100%);opacity:0;transition:opacity 0.65s ease-out;";
+          document.body.appendChild(flEl);
+        }
+        flEl.style.transition = "none";
+        flEl.style.opacity = flAlpha.toFixed(2);
+        requestAnimationFrame(() => {
+          flEl.style.transition = `opacity ${(0.45 + Math.min(0.65, scale * 0.22)).toFixed(2)}s ease-out`;
+          flEl.style.opacity = "0";
+        });
+      }
+
+      const shakeAmt = Math.max(0, (1.0 - listenDist / (blastR * 3.4)) * Math.min(3.8, 1.2 + scale * 1.1));
+      if (shakeAmt > 0.04) game.camShake = Math.max(game.camShake || 0, shakeAmt);
+
       if (game.audio) {
-        const vol = Math.max(0.25, Math.min(1.6, (1.4 - listenDist / 2600) * scale));
-        if (game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(vol);
-        if (game.audio.playTank125mmBlast && listenDist < 4800) game.audio.playTank125mmBlast(155, listenDist * 0.55);
-        setTimeout(() => {
-          if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(vol * 0.85);
-        }, 340);
-        setTimeout(() => {
-          if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(vol * 0.65);
-        }, 820);
+        const vol = Math.max(0.28, Math.min(2.0, (1.55 - listenDist / (2400 * Math.max(1, scale * 0.7))) * Math.sqrt(scale)));
+        // Deep sub-bass 32Hz chest-thump + low-passed tearing cordite roar via WebAudio!
+        try {
+          const ctx = game.audio.ctx;
+          if (ctx && ctx.state === "running") {
+            const now = ctx.currentTime;
+            const osc = ctx.createOscillator();
+            const gSub = ctx.createGain();
+            osc.type = "sine";
+            osc.frequency.setValueAtTime(58, now);
+            osc.frequency.exponentialRampToValueAtTime(22, now + Math.min(2.6, 0.9 + scale * 0.6));
+            gSub.gain.setValueAtTime(Math.min(0.95, 0.35 * vol), now);
+            gSub.gain.exponentialRampToValueAtTime(0.001, now + Math.min(3.2, 1.1 + scale * 0.75));
+            osc.connect(gSub);
+            gSub.connect(game.audio.master || ctx.destination);
+            osc.start(now);
+            osc.stop(now + 3.4);
+          }
+        } catch (_) {}
+        if (game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(Math.min(1.8, vol));
+        if (game.audio.playTank125mmBlast && listenDist < 7000) game.audio.playTank125mmBlast(155, listenDist * 0.42);
+        setTimeout(() => { if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(Math.min(1.6, vol * 0.92)); }, 360);
+        if (scale >= 1.0) {
+          setTimeout(() => { if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(Math.min(1.5, vol * 0.82)); }, 980);
+          setTimeout(() => { if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(Math.min(1.3, vol * 0.68)); }, 1950);
+        }
       }
     }
 
@@ -1278,12 +1371,12 @@ Object.assign(KK.BoatManager.prototype, {
         if (d < blastR) {
           const f = Math.max(0.12, 1.0 - d / blastR);
           const pushAng = Math.atan2(ob.gx - gx, ob.gz - gz);
-          const pushStr = (isBB ? 26 : 14) * f;
+          const pushStr = (16 * scale) * f;
           this.applyBoatDamage(ob, Math.round(baseBlastDmg * f), {
-            multiComp: f > 0.55 ? 2 : 1,
-            breachRate: +(0.055 * f).toFixed(3),
-            fireChance: Math.min(0.85, 0.35 + f * 0.55),
-            rollKick: (Math.random() < 0.5 ? -1 : 1) * (0.48 * f),
+            multiComp: f > 0.45 ? 2 : 1,
+            breachRate: +(0.065 * f).toFixed(3),
+            fireChance: Math.min(0.92, 0.38 + f * 0.55),
+            rollKick: (Math.random() < 0.5 ? -1 : 1) * Math.min(0.95, 0.42 * scale * f),
             pushX: Math.sin(pushAng) * pushStr,
             pushZ: Math.cos(pushAng) * pushStr,
             source: srcName,
@@ -1305,10 +1398,10 @@ Object.assign(KK.BoatManager.prototype, {
             targetPeerId: pid,
             dmg: Math.round(baseBlastDmg * f),
             breachComp: Math.floor(Math.random() * ((rb.spec && rb.spec.compartments) || 4)),
-            multiComp: f > 0.55 ? 2 : 1,
-            breachRate: +(0.055 * f).toFixed(3),
-            fireChance: +Math.min(0.85, 0.35 + f * 0.55).toFixed(2),
-            rollKick: +((Math.random() < 0.5 ? -1 : 1) * 0.45 * f).toFixed(3),
+            multiComp: f > 0.45 ? 2 : 1,
+            breachRate: +(0.065 * f).toFixed(3),
+            fireChance: +Math.min(0.92, 0.38 + f * 0.55).toFixed(2),
+            rollKick: +((Math.random() < 0.5 ? -1 : 1) * Math.min(0.95, 0.42 * scale * f)).toFixed(3),
             source: srcName
           });
         }
@@ -1340,15 +1433,15 @@ Object.assign(KK.BoatManager.prototype, {
         const f = Math.max(0.12, 1.0 - d / blastR);
         const h = game.vehicle.vState && game.vehicle.vState.health;
         if (h) {
-          h.body = Math.max(0, (h.body || 100) - Math.round(58 * f));
-          h.engine = Math.max(0, (h.engine || 100) - Math.round(42 * f));
-          h.glass = Math.max(0, (h.glass !== undefined ? h.glass : 100) - Math.round(75 * f));
+          h.body = Math.max(0, (h.body || 100) - Math.round(70 * f));
+          h.engine = Math.max(0, (h.engine || 100) - Math.round(52 * f));
+          h.glass = Math.max(0, (h.glass !== undefined ? h.glass : 100) - Math.round(90 * f));
         }
         if (game.vehicle.vel) {
           const pAng = Math.atan2(vp.x - gx, vp.z - gz);
-          game.vehicle.vel.x += Math.sin(pAng) * 28 * f;
-          game.vehicle.vel.y += 10 * f;
-          game.vehicle.vel.z += Math.cos(pAng) * 28 * f;
+          game.vehicle.vel.x += Math.sin(pAng) * (22 * scale) * f;
+          game.vehicle.vel.y += (8 * scale) * f;
+          game.vehicle.vel.z += Math.cos(pAng) * (22 * scale) * f;
         }
         if (game.ui) game.ui.toast(`💥 SHOCKWAVE HIT FROM ${srcName}!`, true);
       }
@@ -1357,10 +1450,10 @@ Object.assign(KK.BoatManager.prototype, {
     // 4e. Nearby low-flying player aircraft
     if (game && game.planes && game.planes.activePlane && game.planes.damageLocalPlane) {
       const pl = game.planes.activePlane;
-      const d = Math.hypot(pl.gx - gx, pl.gy - (seaL + 20), pl.gz - gz);
-      if (d < blastR * 1.1) {
-        const f = Math.max(0.15, 1.0 - d / (blastR * 1.1));
-        game.planes.damageLocalPlane(Math.round(95 * f), srcName, game);
+      const d = Math.hypot(pl.gx - gx, pl.gy - (seaL + 40 * scale), pl.gz - gz);
+      if (d < blastR * 1.25) {
+        const f = Math.max(0.15, 1.0 - d / (blastR * 1.25));
+        game.planes.damageLocalPlane(Math.round(115 * f), srcName, game);
       }
     }
 
@@ -1381,61 +1474,96 @@ Object.assign(KK.BoatManager.prototype, {
       const p = Math.min(1, fx.age / fx.maxAge);
       const s = fx.scale;
 
-      // Secondary magazine / boiler cookoff bursts at 0.45s, 1.2s, 2.1s!
+      // Staggered secondary magazine / boiler cookoffs!
       if (game && game.particles) {
         if (fx.cookoffStage === 0 && fx.age > 0.45) {
           fx.cookoffStage = 1;
-          game.particles.emitCrashBurst(fx.gx + (Math.random() - 0.5) * 16 * s, seaL + 6 * s, fx.gz + (Math.random() - 0.5) * 16 * s, 9.5 * s, "rock", "clear");
-        } else if (fx.cookoffStage === 1 && fx.age > 1.2) {
+          game.particles.emitCrashBurst(fx.gx + (Math.random() - 0.5) * 20 * s, seaL + 8 * s, fx.gz + (Math.random() - 0.5) * 20 * s, Math.min(20, 9.5 * s), "rock", "clear");
+        } else if (fx.cookoffStage === 1 && fx.age > 1.35) {
           fx.cookoffStage = 2;
-          game.particles.emitCrashBurst(fx.gx + (Math.random() - 0.5) * 20 * s, seaL + 10 * s, fx.gz + (Math.random() - 0.5) * 20 * s, 8.0 * s, "rock", "clear");
-        } else if (fx.cookoffStage === 2 && fx.age > 2.1) {
+          game.particles.emitCrashBurst(fx.gx + (Math.random() - 0.5) * 26 * s, seaL + 14 * s, fx.gz + (Math.random() - 0.5) * 26 * s, Math.min(18, 8.5 * s), "rock", "clear");
+        } else if (fx.cookoffStage === 2 && fx.age > 2.6 && s >= 1.0) {
           fx.cookoffStage = 3;
-          game.particles.emitWaterSplash(fx.gx, seaL + 2.0, fx.gz, 14.0 * s);
+          game.particles.emitCrashBurst(fx.gx + (Math.random() - 0.5) * 22 * s, seaL + 18 * s, fx.gz + (Math.random() - 0.5) * 22 * s, Math.min(16, 7.5 * s), "rock", "clear");
+          game.particles.emitWaterSplash(fx.gx, seaL + 2.5, fx.gz, Math.min(26, 14.0 * s));
         }
-        // Continuous rising fiery soot plume
-        if (p < 0.72 && Math.random() < dt * 18) {
-          const isHot = p < 0.30;
+        // Continuous boiling fiery soot column feeding the mushroom cap!
+        if (p < 0.78 && Math.random() < dt * 20) {
+          const isHot = p < 0.28;
           game.particles.emitRGB(
-            fx.gx + (Math.random() - 0.5) * 22 * s,
-            seaL + (8 + p * 65) * s,
-            fx.gz + (Math.random() - 0.5) * 22 * s,
-            (Math.random() - 0.5) * 8 * s, (12 + Math.random() * 14) * s, (Math.random() - 0.5) * 8 * s,
-            isHot ? 1.0 : 0.11, isHot ? 0.36 : 0.11, isHot ? 0.05 : 0.12,
-            (10 + p * 14) * s, 1.5, 4.2
+            fx.gx + (Math.random() - 0.5) * 28 * s,
+            seaL + (10 + p * 110) * s,
+            fx.gz + (Math.random() - 0.5) * 28 * s,
+            (Math.random() - 0.5) * 10 * s, (16 + Math.random() * 18) * s, (Math.random() - 0.5) * 10 * s,
+            isHot ? 1.0 : 0.08, isHot ? 0.34 : 0.08, isHot ? 0.04 : 0.09,
+            (12 + p * 20) * s, 1.8, 5.2
           );
         }
       }
 
-      // Blinding flash dome expands & vanishes rapidly
-      const flP = Math.min(1, fx.age / 0.65);
-      fx.flashDome.scale.setScalar(1.0 + flP * 4.8);
-      fx.matFlash.opacity = Math.max(0, (1 - flP) * (1 - flP) * 0.98);
+      // 1. Blinding white-gold flash dome
+      const flP = Math.min(1, fx.age / 0.85);
+      fx.flashDome.scale.setScalar(1.0 + flP * 5.6);
+      fx.matFlash.opacity = Math.max(0, (1 - flP) * (1 - flP) * 0.99);
 
-      // Primary fireball expands & rises into the mushroom cap
-      const fbP = Math.min(1, fx.age / 3.2);
-      fx.fireDome.scale.set(1.0 + fbP * 4.2, 1.0 + fbP * 4.6, 1.0 + fbP * 4.2);
-      fx.fireDome.position.y = fbP * 46.0 * s;
-      fx.matFire.opacity = Math.max(0, (1 - fbP) * 0.92);
-      fx.matFire.color.setHex(fbP < 0.35 ? 0xff7b1c : (fbP < 0.70 ? 0xd9380b : 0x4a160c));
+      // 2. Wilson condensation vapor dome expands rapidly then evaporates
+      if (s >= 0.9) {
+        const wP = Math.min(1, fx.age / 1.35);
+        fx.wilsonDome.scale.setScalar(1.0 + wP * 5.2);
+        fx.matWilson.opacity = Math.max(0, Math.sin(wP * Math.PI) * 0.42);
+      }
 
-      // Towering black mushroom stem & cap rises 90m-175m into the sky!
-      fx.smokeStem.scale.set(1.0 + p * 1.6, 0.5 + p * 3.4, 1.0 + p * 1.6);
-      fx.smokeStem.position.y = (10 + p * 48) * s;
-      fx.matStem.opacity = p < 0.12 ? (p / 0.12) * 0.88 : Math.max(0, (1 - p) * 0.92);
+      // 3. Vertical incandescent cordite fire-jet pillar shooting out of magazines
+      const jP = Math.min(1, fx.age / 2.6);
+      fx.fireJet.scale.set(1.0 + jP * 1.4, 0.6 + jP * 3.8, 1.0 + jP * 1.4);
+      fx.fireJet.position.y = (14 + jP * 58) * s;
+      fx.matJet.opacity = Math.max(0, (1 - jP) * (1 - jP) * 0.95);
 
-      fx.smokeCap.scale.set((1.2 + p * 4.2) * 1.35, (0.8 + p * 2.2) * 0.75, (1.2 + p * 4.2) * 1.35);
-      fx.smokeCap.position.y = (22 + p * 98) * s;
-      fx.matCap.opacity = p < 0.10 ? (p / 0.10) * 0.92 : Math.max(0, (1 - p) * 0.94);
+      // 4. Water-column base skirt rises then crashes back into the sea
+      const skP = Math.min(1, fx.age / 5.5);
+      const skArc = Math.sin(skP * Math.PI);
+      fx.waterSkirt.scale.set(1.0 + skP * 2.2, 0.4 + skArc * 2.4, 1.0 + skP * 2.2);
+      fx.waterSkirt.position.y = (4 + skArc * 20) * s;
+      fx.matSkirt.opacity = Math.max(0, skArc * 0.72);
 
-      // Expanding ocean pressure shockwave & heat rings
-      const rwP = Math.min(1, fx.age / 2.6);
-      fx.shockRing.scale.setScalar(1.0 + rwP * 18.5);
-      fx.matRing.opacity = Math.max(0, (1 - rwP) * (1 - rwP) * 0.88);
-      fx.heatRing.scale.setScalar(1.0 + rwP * 13.0);
-      fx.matHeat.opacity = Math.max(0, (1 - rwP) * 0.78);
+      // 5. Primary fireball rises & cools into the glowing underbelly
+      const fbP = Math.min(1, fx.age / 4.8);
+      fx.fireDome.scale.set(1.0 + fbP * 4.5, 1.0 + fbP * 5.0, 1.0 + fbP * 4.5);
+      fx.fireDome.position.y = fbP * 76.0 * s;
+      fx.matFire.opacity = Math.max(0, (1 - fbP) * 0.94);
+      fx.matFire.color.setHex(fbP < 0.30 ? 0xff7b1c : (fbP < 0.65 ? 0xd93008 : 0x3a0f08));
 
-      // Tumbling burning hull/turret debris splashing into the ocean!
+      // Molten orange-red glow inside the mushroom cap underbelly
+      const emP = Math.min(1, fx.age / (fx.maxAge * 0.58));
+      fx.emberCore.scale.set((1.1 + p * 3.8) * 1.45, (0.8 + p * 2.0) * 0.58, (1.1 + p * 3.8) * 1.45);
+      fx.emberCore.position.y = (26 + p * 126) * s;
+      fx.matUnder.opacity = Math.max(0, (1 - emP) * 0.85);
+
+      // 6. Towering pitch-black mushroom stem & 9-lobe boiling cap (rises up to ~540m on Sovetsky Soyuz!)
+      fx.smokeStem.scale.set(1.0 + p * 1.8, 0.5 + p * 3.6, 1.0 + p * 1.8);
+      fx.smokeStem.position.y = (16 + p * 68) * s;
+      fx.matStem.opacity = p < 0.08 ? (p / 0.08) * 0.90 : Math.max(0, (1 - Math.pow(p, 1.6)) * 0.92);
+
+      fx.capGrp.position.y = (34 + p * 134) * s;
+      const capSpread = 1.0 + p * 3.6;
+      const capFade = p < 0.07 ? (p / 0.07) * 0.94 : Math.max(0, (1 - Math.pow(p, 1.7)) * 0.94);
+      fx.matCapDark.opacity = capFade;
+      fx.matCapSoot.opacity = capFade * 0.92;
+      for (let li = 0; li < fx.smokeLobes.length; li++) {
+        const lb = fx.smokeLobes[li];
+        lb.mesh.position.set(lb.bx * capSpread, lb.by * (1.0 + p * 2.1), lb.bz * capSpread);
+        const lSc = lb.rSz * (1.0 + p * 2.9);
+        lb.mesh.scale.set(lSc * 1.22, lSc * 0.78, lSc * 1.22);
+      }
+
+      // 7. Mach-1 ocean shockwave & heat rings racing outward!
+      const rwP = Math.min(1, fx.age / 3.4);
+      fx.shockRing.scale.setScalar(1.0 + rwP * 24.0);
+      fx.matRing.opacity = Math.max(0, (1 - rwP) * (1 - rwP) * 0.92);
+      fx.heatRing.scale.setScalar(1.0 + rwP * 16.0);
+      fx.matHeat.opacity = Math.max(0, (1 - rwP) * 0.84);
+
+      // 8. Flaming steel debris chunks with soot trails splashing into the ocean!
       for (let di = 0; di < fx.debris.length; di++) {
         const dObj = fx.debris[di];
         if (dObj.splashed) continue;
@@ -1446,23 +1574,31 @@ Object.assign(KK.BoatManager.prototype, {
         dObj.mesh.rotation.x += dObj.rx * dt;
         dObj.mesh.rotation.y += dObj.ry * dt;
         dObj.mesh.rotation.z += dObj.rz * dt;
+        if (dObj.hot && game && game.particles && Math.random() < dt * 10) {
+          game.particles.emitRGB(
+            fx.gx + dObj.mesh.position.x, seaL + 1.2 + dObj.mesh.position.y, fx.gz + dObj.mesh.position.z,
+            0, 2.0, 0, 0.14, 0.12, 0.12, 2.4 * Math.min(1.6, s), 0.5, 1.8
+          );
+        }
         if (dObj.mesh.position.y < -1.5) {
           dObj.splashed = true;
           dObj.mesh.visible = false;
           if (game && game.particles) {
-            game.particles.emitWaterSplash(fx.gx + dObj.mesh.position.x, seaL + 0.8, fx.gz + dObj.mesh.position.z, 5.5 * s);
+            game.particles.emitWaterSplash(fx.gx + dObj.mesh.position.x, seaL + 0.8, fx.gz + dObj.mesh.position.z, 6.5 * Math.min(2.2, s));
           }
         }
       }
 
       if (fx.age >= fx.maxAge) {
         this.scene.remove(fx.grp);
-        fx.flashDome.geometry.dispose(); fx.fireDome.geometry.dispose();
-        fx.smokeStem.geometry.dispose(); fx.smokeCap.geometry.dispose();
+        fx.flashDome.geometry.dispose(); fx.wilsonDome.geometry.dispose(); fx.fireJet.geometry.dispose();
+        fx.waterSkirt.geometry.dispose(); fx.fireDome.geometry.dispose(); fx.emberCore.geometry.dispose();
+        fx.smokeStem.geometry.dispose(); fx.lobeGeo.dispose();
         fx.shockRing.geometry.dispose(); fx.heatRing.geometry.dispose();
         fx.debGeo.dispose(); fx.debMatHot.dispose(); fx.debMatDark.dispose();
-        fx.matFlash.dispose(); fx.matFire.dispose(); fx.matStem.dispose();
-        fx.matCap.dispose(); fx.matRing.dispose(); fx.matHeat.dispose();
+        fx.matFlash.dispose(); fx.matWilson.dispose(); fx.matJet.dispose(); fx.matSkirt.dispose();
+        fx.matFire.dispose(); fx.matUnder.dispose(); fx.matStem.dispose();
+        fx.matCapDark.dispose(); fx.matCapSoot.dispose(); fx.matRing.dispose(); fx.matHeat.dispose();
         this._navalCatFx.splice(i, 1);
       }
     }
