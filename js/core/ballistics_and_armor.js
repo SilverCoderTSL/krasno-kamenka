@@ -503,6 +503,7 @@ Object.assign(KK.Game.prototype, {
     this.turretPopSpinX = 0;
     this.turretPopSpinZ = 0;
     this.turretPopBounced = false;
+    this._tankGunBlownOff = false;
     this.cookoffJetTimer = 0;
     this._cookoffPopCd = 0;
     this._trkAlreadySnapped = {};
@@ -512,6 +513,163 @@ Object.assign(KK.Game.prototype, {
     if (resetAmmoRacks) {
       this.ammoRackLIntact = true;
       this.ammoRackRIntact = true;
+    }
+  },
+
+  // Plane-scale catastrophic tank ammo-rack explosion: huge masking 3D fireball + shockwave + dense black smoke veil
+  // that conceals the vehicle then clears to reveal the blackened burnt wreck, with a ~42% chance to rip the tank apart
+  // (flying severed main gun barrel, torn armor slabs, spinning roadwheels & hatches!).
+  _spawnTankCatastrophicExplosion(gx, gy, gz, opts = {}) {
+    if (!this.scene || !this.world) return;
+    if (!this._tankCatFx) this._tankCatFx = [];
+    const ripApart = !!opts.ripApart;
+
+    // 1. Huge plane-scale particle fireball + dense opaque black smoke cloud that masks the entire tank!
+    if (this.particles) {
+      const wx = this.weather ? this.weather.weather : "clear";
+      this.particles.emitCrashBurst(gx, gy + 1.8, gz, 9.5, "rock", wx);
+      this.particles.emitCrashBurst(gx, gy + 4.8, gz, 6.8, "sand", wx);
+      for (let k = 0; k < 56; k++) {
+        const ang = Math.random() * Math.PI * 2;
+        const spd = 4 + Math.random() * 34;
+        const isCore = k < 14;
+        const isFire = k < 34;
+        this.particles.emitRGB(
+          gx + (Math.random() - 0.5) * 5.2, gy + 1.4 + Math.random() * 3.8, gz + (Math.random() - 0.5) * 5.2,
+          Math.cos(ang) * spd, (isFire ? 8 : 5) + Math.random() * (isFire ? 24 : 14), Math.sin(ang) * spd,
+          isCore ? 1.0 : (isFire ? 1.0 : 0.10),
+          isCore ? 0.96 : (isFire ? (0.30 + Math.random() * 0.45) : 0.10),
+          isCore ? 0.72 : (isFire ? 0.05 : 0.11),
+          isCore ? 2.4 : (isFire ? (3.8 + Math.random() * 2.8) : (5.2 + Math.random() * 3.5)),
+          isFire ? -4.5 : 1.8,
+          isCore ? 3.8 : (isFire ? 3.4 : 5.4)
+        );
+      }
+    }
+
+    // 2. Volumetric 3D expanding fireball dome + ground pressure shockwave ring + masking dark smoke cloud!
+    const fxGrp = new THREE.Group();
+    this.world.toLocal(gx, gy + 1.6, gz, fxGrp.position);
+
+    const matCore = new THREE.MeshBasicMaterial({ color: 0xfff3c4, transparent: true, opacity: 0.96, depthWrite: false });
+    const fireCore = new THREE.Mesh(new THREE.SphereGeometry(2.4, 14, 10), matCore);
+    fxGrp.add(fireCore);
+
+    const matOuter = new THREE.MeshBasicMaterial({ color: 0xff5a12, transparent: true, opacity: 0.88, depthWrite: false });
+    const fireOuter = new THREE.Mesh(new THREE.SphereGeometry(3.2, 14, 10), matOuter);
+    fxGrp.add(fireOuter);
+
+    const matSmoke = new THREE.MeshBasicMaterial({ color: 0x161618, transparent: true, opacity: 0.92, depthWrite: false });
+    const smokeShroud = new THREE.Mesh(new THREE.SphereGeometry(3.8, 12, 10), matSmoke);
+    smokeShroud.position.y = 1.2;
+    fxGrp.add(smokeShroud);
+
+    const matRing = new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.82, side: THREE.DoubleSide, depthWrite: false });
+    const shockRing = new THREE.Mesh(new THREE.RingGeometry(1.8, 3.1, 24), matRing);
+    shockRing.rotation.x = -Math.PI * 0.5;
+    shockRing.position.y = -1.2;
+    fxGrp.add(shockRing);
+
+    this.scene.add(fxGrp);
+    this._tankCatFx.push({ kind: "blast", grp: fxGrp, gx, gy, gz, fireCore, fireOuter, smokeShroud, shockRing, age: 0, maxAge: 3.6 });
+
+    // 3. Catastrophic rip-apart debris (~42% chance — gun barrel, torn armor slabs, spinning roadwheels & cupola!)
+    if (ripApart) {
+      const matChar = new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.92, metalness: 0.45 });
+      const matSteel = new THREE.MeshStandardMaterial({ color: 0x383a3e, roughness: 0.72, metalness: 0.78 });
+      const spawnChunk = (mesh, speedH, speedV, lifeSec = 10.0) => {
+        const ang = Math.random() * Math.PI * 2;
+        this.world.toLocal(gx, gy + 1.8, gz, mesh.position);
+        this.scene.add(mesh);
+        this._tankCatFx.push({
+          kind: "debris", mesh,
+          gx: gx + (Math.random() - 0.5) * 1.4, gy: gy + 1.8 + Math.random() * 0.8, gz: gz + (Math.random() - 0.5) * 1.4,
+          vx: Math.cos(ang) * speedH, vy: speedV, vz: Math.sin(ang) * speedH,
+          rx: (Math.random() - 0.5) * 9, ry: (Math.random() - 0.5) * 9, rz: (Math.random() - 0.5) * 9,
+          bounced: false, age: 0, maxAge: lifeSec
+        });
+      };
+
+      const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 4.4, 8), matSteel);
+      brl.rotation.x = Math.PI * 0.5;
+      spawnChunk(brl, 10 + Math.random() * 9, 13 + Math.random() * 8, 12.0);
+
+      for (let a = 0; a < 4; a++) {
+        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.1 + Math.random() * 0.9, 0.12, 0.9 + Math.random() * 0.8), matChar);
+        spawnChunk(plate, 9 + Math.random() * 14, 11 + Math.random() * 12, 11.0);
+      }
+
+      for (let w = 0; w < 5; w++) {
+        const whl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12), matChar);
+        whl.rotation.z = Math.PI * 0.5;
+        spawnChunk(whl, 11 + Math.random() * 15, 8 + Math.random() * 10, 11.0);
+      }
+
+      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.24, 10), matChar);
+      spawnChunk(cup, 8 + Math.random() * 10, 16 + Math.random() * 9, 10.0);
+    }
+  },
+
+  _updateTankCatastrophicFx(dt) {
+    if (!this._tankCatFx || this._tankCatFx.length === 0) return;
+    for (let i = this._tankCatFx.length - 1; i >= 0; i--) {
+      const fx = this._tankCatFx[i];
+      fx.age += dt;
+      if (fx.kind === "blast") {
+        const t = fx.age;
+        this.world.toLocal(fx.gx, fx.gy + 1.6, fx.gz, fx.grp.position);
+        const fCore = Math.min(1, t / 0.85);
+        fx.fireCore.scale.setScalar(1.0 + fCore * 4.4);
+        fx.fireCore.material.opacity = Math.max(0, 0.96 * (1.0 - Math.pow(Math.min(1, t / 0.95), 1.6)));
+        const fOut = Math.min(1, t / 1.55);
+        fx.fireOuter.scale.setScalar(1.0 + fOut * 3.8);
+        fx.fireOuter.position.y = t * 2.2;
+        fx.fireOuter.material.opacity = Math.max(0, 0.88 * (1.0 - Math.pow(Math.min(1, t / 1.65), 1.4)));
+        const fSmk = Math.min(1, t / 2.2);
+        fx.smokeShroud.scale.setScalar(0.9 + fSmk * 3.6);
+        fx.smokeShroud.position.y = 1.0 + t * 3.4;
+        fx.smokeShroud.material.opacity = t < 0.25 ? (t / 0.25) * 0.92 : Math.max(0, 0.92 * (1.0 - (t - 0.25) / 3.35));
+        const fRing = Math.min(1, t / 0.58);
+        fx.shockRing.scale.setScalar(1.0 + fRing * 9.5);
+        fx.shockRing.material.opacity = Math.max(0, 0.82 * (1.0 - fRing));
+        if (t >= fx.maxAge) {
+          this.scene.remove(fx.grp);
+          fx.grp.traverse((o) => { if (o.geometry) o.geometry.dispose(); if (o.material) o.material.dispose(); });
+          this._tankCatFx.splice(i, 1);
+        }
+      } else if (fx.kind === "debris") {
+        fx.vy -= 21.0 * dt;
+        fx.gx += fx.vx * dt;
+        fx.gy += fx.vy * dt;
+        fx.gz += fx.vz * dt;
+        fx.mesh.rotation.x += fx.rx * dt;
+        fx.mesh.rotation.y += fx.ry * dt;
+        fx.mesh.rotation.z += fx.rz * dt;
+        const gh = this.world.getTerrainInfo ? this.world.getTerrainInfo(fx.gx, fx.gz, false).height : 0;
+        if (fx.gy <= gh + 0.22 && fx.vy < 0) {
+          fx.gy = gh + 0.22;
+          if (!fx.bounced && Math.abs(fx.vy) > 4.5) {
+            fx.bounced = true;
+            fx.vy = Math.abs(fx.vy) * 0.34;
+            fx.vx *= 0.48; fx.vz *= 0.48;
+            fx.rx *= 0.45; fx.ry *= 0.45; fx.rz *= 0.45;
+            if (this.particles) this.particles.emitCrashBurst(fx.gx, gh + 0.2, fx.gz, 1.1, "rock", this.weather ? this.weather.weather : "clear");
+          } else {
+            fx.vy = 0; fx.vx *= Math.exp(-6 * dt); fx.vz *= Math.exp(-6 * dt);
+            fx.rx *= Math.exp(-6 * dt); fx.ry *= Math.exp(-6 * dt); fx.rz *= Math.exp(-6 * dt);
+          }
+        }
+        this.world.toLocal(fx.gx, fx.gy, fx.gz, fx.mesh.position);
+        if (fx.age < 3.5 && this.particles && Math.random() < dt * 14) {
+          this.particles.emitRGB(fx.gx, fx.gy, fx.gz, (Math.random() - 0.5) * 1.4, 2.2, (Math.random() - 0.5) * 1.4, 0.14, 0.14, 0.15, 0.65, 1.4, 0.9);
+        }
+        if (fx.age >= fx.maxAge) {
+          this.scene.remove(fx.mesh);
+          if (fx.mesh.geometry) fx.mesh.geometry.dispose();
+          if (fx.mesh.material) fx.mesh.material.dispose();
+          this._tankCatFx.splice(i, 1);
+        }
+      }
     }
   },
 
@@ -963,24 +1121,20 @@ Object.assign(KK.Game.prototype, {
             else if (sideKey === "side") modsHit.push("FUEL TANK", "CAROUSEL");
             else modsHit.push("DRIVER", "TRANSMISSION");
             if (ammoRackKill) {
+              const ripApart = Math.random() < 0.42;
               pat.ammoRacked = true;
               const angPop = Math.random() * Math.PI * 2;
-              const latSpd = 3.2 + Math.random() * 4.2;
+              const latSpd = 2.8 + Math.random() * 3.2;
               pat.turretPopVx = Math.cos(angPop) * latSpd;
               pat.turretPopVz = Math.sin(angPop) * latSpd;
-              pat.turretPopVy = 29.0 + Math.random() * 7.5;
-              pat.turretPopSpinX = (Math.random() < 0.5 ? -1 : 1) * (3.6 + Math.random() * 3.0);
-              pat.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (2.8 + Math.random() * 2.8);
+              pat.turretPopVy = 14.5 + Math.random() * 5.0;
+              pat.turretPopSpinX = (Math.random() < 0.5 ? -1 : 1) * (1.3 + Math.random() * 1.7);
+              pat.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (1.1 + Math.random() * 1.5);
               pat.turretPopBounced = false;
               pat.cookoffTimer = 6.5;
               pat._cookoffPopCd = 0.45;
-              if (this.particles) {
-                this.particles.emitCrashBurst(pat.gx, (pat.gy || 0) + 2.0, pat.gz, 5.4, "rock", this.weather ? this.weather.weather : "clear");
-                this.particles.emitCrashBurst(pat.gx, (pat.gy || 0) + 4.8, pat.gz, 4.2, "sand", this.weather ? this.weather.weather : "clear");
-                for (let sk = 0; sk < 36; sk++) {
-                  const ang = Math.random() * Math.PI * 2, spd = 7 + Math.random() * 19;
-                  this.particles.emitRGB(pat.gx, (pat.gy || 0) + 1.8, pat.gz, Math.cos(ang) * spd, 12 + Math.random() * 19, Math.sin(ang) * spd, 1.0, 0.72 - Math.random() * 0.38, 0.12, 0.92, -11.5, 1.65);
-                }
+              if (this._spawnTankCatastrophicExplosion) {
+                this._spawnTankCatastrophicExplosion(pat.gx, pat.gy || 0, pat.gz, { ripApart });
               }
               if (this.audio && this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(1.0);
               if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
@@ -2017,41 +2171,36 @@ Object.assign(KK.Game.prototype, {
         const isHarRackHit = (spec.id === "harimau" && ((zone === "TURRET" && hitLocalPt.z < -0.15) || (Math.abs(hitLocalPt.z) < 1.5 && hitLocalPt.y < 1.75 && zone !== "REAR" && zone !== "TRACKS")));
         const isTmRackHit = (spec.isTonkMuseum && ((zone === "SIDE" && Math.abs(hitLocalPt.z) < 1.8) || (zone === "TURRET" && hitLocalPt.z < -0.2)));
         if ((isT72RackHit || isHarRackHit || isTmRackHit) && !this.turretPopActive && t72AmmoLeft > 0) {
+          const ripApart = Math.random() < 0.42;
           this.turretPopActive = true;
+          this._tankGunBlownOff = ripApart;
           const popAng = Math.random() * Math.PI * 2;
-          const latSpd = 3.6 + Math.random() * 4.2;
+          const latSpd = 3.0 + Math.random() * 3.2;
           this.turretPopX = 0; this.turretPopY = 0; this.turretPopZ = 0;
           this.turretPopVx = Math.cos(popAng) * latSpd;
-          this.turretPopVy = 30.5 + Math.random() * 6.5;
+          this.turretPopVy = 15.0 + Math.random() * 5.0;
           this.turretPopVz = Math.sin(popAng) * latSpd;
-          this.turretPopSpinX = (Math.random() < 0.5 ? -1 : 1) * (3.8 + Math.random() * 3.2);
-          this.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (2.8 + Math.random() * 3.0);
+          this.turretPopSpinX = (Math.random() < 0.5 ? -1 : 1) * (1.4 + Math.random() * 1.4);
+          this.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 1.4);
           this.turretPopBounced = false;
           vs.burnedOut = true;
           vs.t72HeAmmo = 0; vs.t72ApAmmo = 0; vs.t72ThermAmmo = 0; vs.t72CoaxAmmo = 0;
           this.cookoffJetTimer = 6.8;
           this._cookoffPopCd = 0.42;
           cookoffKind = "cosmonaut";
-          this.cameraShake = Math.max(this.cameraShake || 0, 2.2);
-          if (this.particles) {
-            this.particles.emitCrashBurst(vx, vy + 2.0, vz, 5.6, "rock", this.weather ? this.weather.weather : "clear");
-            this.particles.emitCrashBurst(vx, vy + 4.8, vz, 4.4, "sand", this.weather ? this.weather.weather : "clear");
-            // Blinding white-orange core flash + soaring glowing shrapnel
-            for (let sk = 0; sk < 38; sk++) {
-              const ang = Math.random() * Math.PI * 2;
-              const spd = 7 + Math.random() * 22;
-              this.particles.emitRGB(
-                vx, vy + 1.8, vz,
-                Math.cos(ang) * spd, 12 + Math.random() * 20, Math.sin(ang) * spd,
-                1.0, sk < 10 ? 0.95 : (0.50 + Math.random() * 0.35), sk < 10 ? 0.65 : 0.10,
-                0.95 + Math.random() * 0.7, -11.5, sk < 10 ? 2.4 : 1.7
-              );
-            }
+          this.cameraShake = Math.max(this.cameraShake || 0, 2.8);
+          if (this._spawnTankCatastrophicExplosion) {
+            this._spawnTankCatastrophicExplosion(vx, vy, vz, { ripApart, isPlayer: true });
           }
           if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(155);
           if (this.audio && this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(1.0);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
-          if (this.ui) this.ui.toast("💥 CATASTROPHIC AMMO RACK DETONATION!! Turret blown clear — hull gutted!", true);
+          if (this.ui) this.ui.toast(
+            ripApart
+              ? "💥 CATASTROPHIC AMMO DETONATION!! Tank ripped apart — barrel & armor blown off!"
+              : "💥 CATASTROPHIC AMMO RACK DETONATION!! Turret blown clear — hull gutted!",
+            true
+          );
         } else if (is140 && zone === "TURRET" && hitLocalPt.z < -0.10) {
           const hitLeft = (hitLocalPt.x < 0);
           const throughBoth = isAp && Math.abs(toShooterL.x) > 0.75;

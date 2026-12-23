@@ -2608,7 +2608,10 @@ Object.assign(KK.VehicleBuilder, {
             effGunRotX = effGunRotX * (1.0 - levelBlend);
           }
           if (tankGunPitch) tankGunPitch.rotation.x = effGunRotX;
-          if (tankBarrelSlide) tankBarrelSlide.position.z = -(state.barrelRecoil || 0) * 0.68;
+          if (tankBarrelSlide) {
+            tankBarrelSlide.position.z = -(state.barrelRecoil || 0) * 0.68;
+            tankBarrelSlide.visible = !state.gunBlownOff;
+          }
           if (tankMainFlash) tankMainFlash.visible = (state.tankFlashTimer || 0) > 0;
           if (tankCoaxFlash) tankCoaxFlash.visible = (state.coaxFlashTimer || 0) > 0;
         }

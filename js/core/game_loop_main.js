@@ -1018,13 +1018,14 @@ Object.assign(KK.Game.prototype, {
         lwrEl.classList.toggle("hidden", this.lwrAlertTimer <= 0);
       }
     }
+    if (this._updateTankCatastrophicFx) this._updateTankCatastrophicFx(dt);
     if (this.turretPopActive) {
       this.turretPopX += (this.turretPopVx || 0) * dt;
       this.turretPopY += this.turretPopVy * dt;
       this.turretPopZ += (this.turretPopVz || 0) * dt;
-      this.turretPopVy -= 19.6 * dt;
-      this.turretPopPitch += (this.turretPopSpinX || 3.8) * dt;
-      this.turretPopRoll += (this.turretPopSpinZ || 2.9) * dt;
+      this.turretPopVy -= 24.0 * dt;
+      this.turretPopPitch += (this.turretPopSpinX || 2.1) * dt;
+      this.turretPopRoll += (this.turretPopSpinZ || 1.7) * dt;
       // Trail black soot & embers off the tumbling severed turret in mid-air!
       if (this.vehicle && this.particles && Math.random() < dt * 28) {
         const vp = this.vehicle.pos;
@@ -1293,7 +1294,7 @@ Object.assign(KK.Game.prototype, {
     }
     const hasLocalPassenger = localPassengerCount > 0;
     this.vehicleRig.updateVisuals(dt, {
-      ammoRackLIntact: this.ammoRackLIntact, ammoRackRIntact: this.ammoRackRIntact, tankModules: this.tankModules, bm21Rockets: this.vehicle.vState.bm21Rockets, turretPopX: this.turretPopX || 0, turretPopY: this.turretPopY, turretPopZ: this.turretPopZ || 0, turretPopPitch: this.turretPopPitch, turretPopRoll: this.turretPopRoll, burnedOut: !!this.vehicle.vState.burnedOut, brakeHeat: this.vehicle.brakeHeat || 0, windshieldMud: this.windshieldMud || 0, timeOfDay: this.weather ? this.weather.timeOfDay : 12, engineRunning: this.vehicle.engineRunning, rpm: this.vehicle.rpm, gear: this.vehicle.gear, hasPassenger: hasLocalPassenger, passengerCount: localPassengerCount, glassHp: this.vehicle.vState.health.glass !== undefined ? this.vehicle.vState.health.glass : 100, trackL: this.vehicle.vState.health.trackL !== undefined ? this.vehicle.vState.health.trackL : 100, trackR: this.vehicle.vState.health.trackR !== undefined ? this.vehicle.vState.health.trackR : 100,
+      ammoRackLIntact: this.ammoRackLIntact, ammoRackRIntact: this.ammoRackRIntact, tankModules: this.tankModules, bm21Rockets: this.vehicle.vState.bm21Rockets, turretPopX: this.turretPopX || 0, turretPopY: this.turretPopY, turretPopZ: this.turretPopZ || 0, turretPopPitch: this.turretPopPitch, turretPopRoll: this.turretPopRoll, burnedOut: !!this.vehicle.vState.burnedOut, gunBlownOff: !!this._tankGunBlownOff, brakeHeat: this.vehicle.brakeHeat || 0, windshieldMud: this.windshieldMud || 0, timeOfDay: this.weather ? this.weather.timeOfDay : 12, engineRunning: this.vehicle.engineRunning, rpm: this.vehicle.rpm, gear: this.vehicle.gear, hasPassenger: hasLocalPassenger, passengerCount: localPassengerCount, glassHp: this.vehicle.vState.health.glass !== undefined ? this.vehicle.vState.health.glass : 100, trackL: this.vehicle.vState.health.trackL !== undefined ? this.vehicle.vState.health.trackL : 100, trackR: this.vehicle.vState.health.trackR !== undefined ? this.vehicle.vState.health.trackR : 100,
       wheelOffsets: this.vehicle.wheels.map((w) => w.visualOffsetY),
       wheelSpins: this.vehicle.wheels.map((w) => w.spinAngle),
       blownTires: this.vehicle.vState.blownTires,
@@ -1961,6 +1962,7 @@ Object.assign(KK.Game.prototype, {
       }
       // Swept direct-hit check against cars, tanks, police patrols, NPC traffic, remote vehicles & buildings!
       let vehDirect = null;
+      let hitOwnVeh = false;
       if (!fortDirect && !cHit.hit) {
         // 1. Police / Militia / OMON BTR / Spetsnaz T-72B patrols
         if (this.militiaPatrols && this.militiaPatrols.length > 0) {
@@ -2005,7 +2007,6 @@ Object.assign(KK.Game.prototype, {
           }
         }
         // 4. Local vehicle (allow on-foot RPG-7V to hit own tank from 2.5m+; skip first 0.22s only when firing from inside vehicle)
-        let hitOwnVeh = false;
         if (!vehDirect && this.vehicle && (!rk.isOwner || rk.age > 0.22 || (this.onFoot && rk.age > 0.02))) {
           const lRad = (this.vehicle.spec && this.vehicle.spec.isTracked) ? 4.4 : 2.9;
           const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, this.vehicle.pos.x, this.vehicle.pos.y + 1.2, this.vehicle.pos.z, lRad);

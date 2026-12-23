@@ -1102,23 +1102,19 @@ Object.assign(KK.Game.prototype, {
           pat.deadTimer = pat.isTank ? 18.0 : 9.0;
           if (pat.isTank && !pat.ammoRacked) {
             pat.ammoRacked = true;
+            const ripApart = Math.random() < 0.42;
             const angPop = Math.random() * Math.PI * 2;
-            const latSpd = 3.2 + Math.random() * 4.0;
+            const latSpd = 2.8 + Math.random() * 3.2;
             pat.turretPopVx = Math.cos(angPop) * latSpd;
             pat.turretPopVz = Math.sin(angPop) * latSpd;
-            pat.turretPopVy = 28.0 + Math.random() * 7.5;
-            pat.turretPopSpinX = (Math.random() < 0.5 ? -1 : 1) * (3.5 + Math.random() * 3.0);
-            pat.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (2.6 + Math.random() * 2.8);
+            pat.turretPopVy = 14.5 + Math.random() * 5.0;
+            pat.turretPopSpinX = (Math.random() < 0.5 ? -1 : 1) * (1.6 + Math.random() * 1.4);
+            pat.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (1.3 + Math.random() * 1.4);
             pat.turretPopBounced = false;
             pat.cookoffTimer = 6.5;
-            pat._cookoffPopCd = 0.45;
-            if (this.particles) {
-              this.particles.emitCrashBurst(pat.gx, pat.gy + 2.0, pat.gz, 5.2, "rock", this.weather ? this.weather.weather : "clear");
-              this.particles.emitCrashBurst(pat.gx, pat.gy + 4.8, pat.gz, 4.0, "sand", this.weather ? this.weather.weather : "clear");
-              for (let sk = 0; sk < 32; sk++) {
-                const a = Math.random() * Math.PI * 2, s = 6 + Math.random() * 18;
-                this.particles.emitRGB(pat.gx, pat.gy + 1.9, pat.gz, Math.cos(a) * s, 11 + Math.random() * 18, Math.sin(a) * s, 1.0, 0.72 - Math.random() * 0.35, 0.14, 0.9, -11.5, 1.5);
-              }
+            pat._cookoffPopCd = 0.55;
+            if (this._spawnTankCatastrophicExplosion) {
+              this._spawnTankCatastrophicExplosion(pat.gx, pat.gy, pat.gz, { ripApart });
             }
             if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
           } else if (this.particles) {
@@ -1421,7 +1417,7 @@ Object.assign(KK.Game.prototype, {
             p._origTurZ = tp.position.z;
           }
           if (!p._turretSettled) {
-            p.turretPopVy = (p.turretPopVy !== undefined ? p.turretPopVy : 28) - 19.6 * dt;
+            p.turretPopVy = (p.turretPopVy !== undefined ? p.turretPopVy : 16) - 24.0 * dt;
             tp.position.x += (p.turretPopVx || 0) * dt;
             tp.position.y += p.turretPopVy * dt;
             tp.position.z += (p.turretPopVz || 0) * dt;
