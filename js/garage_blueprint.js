@@ -672,42 +672,76 @@ KK.GarageBlueprint = {
     }).join("");
 
     const filterBtn = (fid, lbl) => `<button class="sub-tab-btn ${filter === fid ? "active" : ""}" onclick="window.__GAME__.ui.bpFilter='${fid}'; window.__GAME__.ui.renderGarage();">${lbl}</button>`;
-    const inspectorHtml = this._renderInspector(ui, selId, vs, spec);
 
-    const legendHtml = KK.BRAND_ORDER.map((bid) => {
-      const b = KK.BRANDS[bid];
-      const cnt = brandCounts[bid] || 0;
-      return `<span class="bp-legend-item" style="border-color:${b.color};color:${b.color};" title="${b.name} — ${this._materialName(bid)} | Perf ${Math.round(b.perfMult * 100)}% | Wear ${b.wearMult}x">
-        <span class="bp-dot" style="background:${b.color};"></span><b>${b.short}</b> <span class="muted">(${cnt})</span>
-      </span>`;
-    }).join("");
-
-    const quickPills = [
-      { id: "engine_swap",     lbl: "⚙️ Engine" },
-      { id: "exhaustManifold", lbl: "🔥 Turbo" },
-      { id: "radiator",        lbl: "❄️ Radiator" },
-      { id: "gearboxGears",    lbl: "⚡ Gearbox" },
-      { id: "transferCase",    lbl: "🛞 4WD/Diff" },
-      { id: "shockFL",         lbl: "🔩 Shocks" },
-      { id: "tieRods",         lbl: "🎯 Steering" },
-      { id: "brakeSystem",     lbl: "🛑 Brakes" },
-      { id: "tires_psi",       lbl: "⭕ Tires & PSI" },
-      { id: "addon_front",     lbl: "🛡 Front Add-ons" },
-      { id: "addon_roof",      lbl: "🔦 Roof / Snorkel" }
-    ];
-    const quickPillsHtml = quickPills.map((qp) => {
-      let hp = 100;
-      if (qp.id === "engine_swap") hp = Math.round(KK.getEngineOverallHealth(vs));
-      else if (qp.id === "tires_psi") {
-        const arr = vs.tiresHP || [100];
-        hp = Math.round(arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length));
-      } else if (vs.parts && vs.parts[qp.id]) {
-        hp = Math.round(vs.parts[qp.id].hp);
+    // 4 Clean CPM2 Part Categories (replaces 11-pill clutter)
+    const CAT_MAP = {
+      engine: [
+        { id: "engine_swap", lbl: "Engine Swap" },
+        { id: "exhaustManifold", lbl: "Turbo / Exh" },
+        { id: "radiator", lbl: "Cooling" },
+        { id: "pistons", lbl: "Internals" }
+      ],
+      drivetrain: [
+        { id: "gearboxGears", lbl: "Gearbox" },
+        { id: "transferCase", lbl: "4WD / Diffs" },
+        { id: "clutchPack", lbl: "Clutch" },
+        { id: "driveshaft", lbl: "Driveshaft" }
+      ],
+      chassis: [
+        { id: "tires_psi", lbl: spec.isTracked ? "Tracks" : "Tires" },
+        { id: "shockFL", lbl: "Shocks" },
+        { id: "tieRods", lbl: "Steering" },
+        { id: "brakeSystem", lbl: "Brakes" }
+      ],
+      addons: [
+        { id: "addon_front", lbl: "Front / Armor" },
+        { id: "addon_roof", lbl: "Roof / Gear" }
+      ]
+    };
+    const catOfMod = (mid) => {
+      for (const [ck, arr] of Object.entries(CAT_MAP)) {
+        if (arr.some((p) => p.id === mid)) return ck;
       }
-      const cls = (selId === qp.id ? " active" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
-      const tutPulse = (qp.id === "tires_psi" && window.__GAME__ && !window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4) ? " tut-highlight-pulse" : "";
-      return `<button class="bp-pill${cls}${tutPulse}" data-mod="${qp.id}" onclick="window.__GAME__.ui.selectBlueprintModule('${qp.id}')">${qp.lbl}</button>`;
+      if (mid && mid.startsWith("addon_")) return "addons";
+      if (mid && (mid.startsWith("shock") || mid === "coilSprings" || mid === "antiRollBar" || mid === "wheelHubs" || mid === "brakePads")) return "chassis";
+      if (mid === "flywheel" || mid === "rearDiff") return "drivetrain";
+      return "engine";
+    };
+    const activeCat = ui.bpCategory || catOfMod(selId);
+    const catParts = CAT_MAP[activeCat] || CAT_MAP.engine;
+    const activeModId = catParts.some((p) => p.id === selId) ? selId : catParts[0].id;
+    if (ui.selectedModuleId !== activeModId) ui.selectedModuleId = activeModId;
+
+    const getModHp = (mid) => {
+      if (mid === "engine_swap") return Math.round(KK.getEngineOverallHealth(vs));
+      if (mid === "tires_psi") {
+        const arr = vs.tiresHP || [100];
+        return Math.round(arr.reduce((a, b) => a + b, 0) / Math.max(1, arr.length));
+      }
+      return (vs.parts && vs.parts[mid]) ? Math.round(vs.parts[mid].hp) : 100;
+    };
+
+    const catTabsHtml = [
+      { id: "engine", lbl: "ENGINE" },
+      { id: "drivetrain", lbl: "DRIVETRAIN" },
+      { id: "chassis", lbl: "CHASSIS" },
+      { id: "addons", lbl: "ADD-ONS" }
+    ].map((c) => {
+      const minHp = Math.min(...(CAT_MAP[c.id] || []).map((p) => getModHp(p.id)));
+      const stCls = minHp < 40 ? " crit" : (minHp < 75 ? " warn" : "");
+      const tutP = (c.id === "chassis" && window.__GAME__ && !window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4) ? " tut-highlight-pulse" : "";
+      const firstId = CAT_MAP[c.id][0].id;
+      return `<button class="cpm-subtab${activeCat === c.id ? " active" : ""}${stCls}${tutP}" onclick="window.__GAME__.ui.bpCategory='${c.id}'; window.__GAME__.ui.selectBlueprintModule('${firstId}'); window.__GAME__.ui.renderGarage();">${c.lbl}</button>`;
     }).join("");
+
+    const partStripHtml = catParts.map((qp) => {
+      const hp = getModHp(qp.id);
+      const cls = (activeModId === qp.id ? " active" : "") + (hp < 40 ? " crit" : (hp < 75 ? " warn" : ""));
+      const tutPulse = (qp.id === "tires_psi" && window.__GAME__ && !window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4) ? " tut-highlight-pulse" : "";
+      return `<button class="cpm-part-btn${cls}${tutPulse}" data-mod="${qp.id}" onclick="window.__GAME__.ui.selectBlueprintModule('${qp.id}'); window.__GAME__.ui.renderGarage();">${qp.lbl}${hp < 95 ? ` <span style="opacity:0.8;">${hp}%</span>` : ""}</button>`;
+    }).join("");
+
+    const inspectorHtml = this._renderInspector(ui, activeModId, vs, spec);
 
     return `
       ${(() => {
@@ -733,66 +767,58 @@ KK.GarageBlueprint = {
           { key: "cooling",      ico: "❄️", lbl: "COOLING",    pct: coolPct, warn: (h.mudClog || 0) > 35 ? "CLOGGED" : "" },
           { key: "drivetrain",   ico: "⚡", lbl: "DRIVETRAIN", pct: drvtPct, warn: "" },
           { key: "suspension",   ico: "🛞", lbl: "SUSPENSION", pct: suspPct, warn: Math.abs(h.tieRodBias || 0) > 0.02 ? "BENT" : "" },
-          { key: "body_lights",  ico: "💡", lbl: "BODY/GLASS", pct: bodyPct, warn: (h.glass ?? 100) < 55 ? "CRACKED" : "" },
+          { key: "body_lights",  ico: "💡", lbl: "BODY",       pct: bodyPct, warn: (h.glass ?? 100) < 55 ? "CRACKED" : "" },
           { key: "tires_tracks", ico: spec.isTracked ? "🛡️" : "⭕", lbl: spec.isTracked ? "TRACKS" : "TIRES", pct: tirePct, warn: blownCnt > 0 ? (blownCnt + " FLAT") : "" }
         ];
         const brokenCount = cards.filter((c) => c.pct < 92 || c.warn).length;
+        const showGrid = (ui.bpRepairOpen !== undefined) ? !!ui.bpRepairOpen : (brokenCount > 0);
         return `
-        <div class="vfix-panel">
-          <div class="vfix-head">
-            <span class="vfix-title">${brokenCount === 0 ? "✅ ALL SYSTEMS 100% HEALTHY" : `⚠️ ${brokenCount} SYSTEM${brokenCount > 1 ? "S" : ""} NEED REPAIR`}</span>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${vs.vehicleId === "t72" ? `<button class="btn warn small" onclick="window.__GAME__.ui.selectBlueprintModule('addon_roof')">☢ T-72B CLASSIFIED UPGRADES</button>` : ""}
-              ${brokenCount > 0 ? `<button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">🔧 FIX ALL ($${totalRepairCost.toLocaleString()})</button>` : ""}
-            </div>
+        <div class="cpm-repair-bar ${brokenCount > 0 ? "has-dmg" : ""}">
+          <span style="color:${brokenCount === 0 ? "#2de08b" : "#fde047"};">${brokenCount === 0 ? "✓ ALL 6 SYSTEMS 100% HEALTHY" : `⚠️ ${brokenCount} SYSTEM${brokenCount > 1 ? "S" : ""} DAMAGED`}</span>
+          <div style="display:flex;gap:6px;align-items:center;">
+            ${vs.vehicleId === "t72" ? `<button class="btn warn small" onclick="window.__GAME__.ui.bpCategory='addons'; window.__GAME__.ui.selectBlueprintModule('addon_roof'); window.__GAME__.ui.renderGarage();">☢ T-72B KITS</button>` : ""}
+            <button class="btn small ghost" onclick="window.__GAME__.ui.bpRepairOpen=${!showGrid}; window.__GAME__.ui.renderGarage();">${showGrid ? "HIDE SYSTEMS ▲" : "SYSTEMS ▼"}</button>
           </div>
-          <div class="vfix-grid">
-            ${cards.map((c) => {
-              const col = c.pct >= 80 ? "#2de08b" : (c.pct >= 45 ? "#ffd166" : "#ff3b5c");
-              const isBad = c.pct < 92 || !!c.warn;
-              const repMult = (window.__GAME__ && window.__GAME__.getEffectiveRepairMult) ? window.__GAME__.getEffectiveRepairMult(spec) : (spec.repairCostMult || 1.0);
-              const estCost = Math.max(10, Math.round(((100 - c.pct) * 4.5 + (c.warn ? 80 : 0)) * repMult));
-              return `<div class="vfix-card ${c.pct < 45 || c.warn ? "crit" : (isBad ? "warn" : "ok")}">
-                <div class="vfix-row">
-                  <span class="vfix-ico">${c.ico}</span>
-                  <span class="vfix-lbl">${c.lbl}</span>
-                  <span class="vfix-pct" style="color:${col};">${c.warn || (c.pct + "%")}</span>
-                </div>
-                <div class="vfix-bar"><div class="vfix-fill" style="width:${Math.max(4, c.pct)}%;background:${col};"></div></div>
-                ${isBad
-                  ? `<button class="btn primary small vfix-btn" onclick="window.__GAME__.garageRepairSystem('${c.key}', ${estCost})">FIX ($${estCost})</button>`
-                  : `<div class="vfix-ok">✓ OK</div>`}
-              </div>`;
-            }).join("")}
-          </div>
-        </div>`;
+        </div>
+        ${showGrid ? `
+        <div class="vfix-grid" style="margin-bottom:8px;">
+          ${cards.map((c) => {
+            const col = c.pct >= 80 ? "#2de08b" : (c.pct >= 45 ? "#ffd166" : "#ff3b5c");
+            const isBad = c.pct < 92 || !!c.warn;
+            const repMult = (window.__GAME__ && window.__GAME__.getEffectiveRepairMult) ? window.__GAME__.getEffectiveRepairMult(spec) : (spec.repairCostMult || 1.0);
+            const estCost = Math.max(10, Math.round(((100 - c.pct) * 4.5 + (c.warn ? 80 : 0)) * repMult));
+            return `<div class="vfix-card ${c.pct < 45 || c.warn ? "crit" : (isBad ? "warn" : "ok")}">
+              <div class="vfix-row">
+                <span class="vfix-ico">${c.ico}</span>
+                <span class="vfix-lbl">${c.lbl}</span>
+                <span class="vfix-pct" style="color:${col};">${c.warn || (c.pct + "%")}</span>
+              </div>
+              <div class="vfix-bar"><div class="vfix-fill" style="width:${Math.max(4, c.pct)}%;background:${col};"></div></div>
+              ${isBad
+                ? `<button class="btn primary small vfix-btn" onclick="window.__GAME__.garageRepairSystem('${c.key}', ${estCost})">FIX $${estCost}</button>`
+                : `<div class="vfix-ok">✓ OK</div>`}
+            </div>`;
+          }).join("")}
+        </div>` : ""}`;
       })()}
-
-      ${this.viewMode === "2d" ? `<div class="bp-legend-bar">
-        <span class="small muted" style="font-weight:700;">MATERIAL / BRAND KEY:</span>
-        ${legendHtml}
-      </div>` : ""}
 
       <div class="bp-layout">
         <div class="bp-canvas-panel">
           <div class="bp-filter-row" style="justify-content:space-between;align-items:center;gap:6px;">
-            <div style="display:flex;gap:5px;flex-wrap:wrap;">
-              <button class="btn small ${this.viewMode === "3d" ? "accent" : ""}" onclick="KK.GarageBlueprint.setViewMode('3d')">🩻 3D X-RAY</button>
-              <button class="btn small ${this.viewMode === "2d" ? "primary" : ""}" onclick="KK.GarageBlueprint.setViewMode('2d')">📐 2D BLUEPRINT</button>
-            </div>
-            ${this.viewMode === "2d" ? `
+            ${this.viewMode === "3d" ? `
+            <div style="display:flex;gap:4px;flex-wrap:wrap;">
+              <button id="gx-btn-shell" class="btn small gx-tog ${this._xrayShellOn ? "active" : ""}" onclick="KK.GarageBlueprint.toggleXrayShell()">X-RAY</button>
+              <button id="gx-btn-hood" class="btn small gx-tog ${this._xrayHoodOpen ? "active" : ""}" onclick="KK.GarageBlueprint.toggleXrayHood()">HOOD</button>
+              <button id="gx-btn-spin" class="btn small gx-tog ${this._xrayAutoSpin ? "active" : ""}" onclick="KK.GarageBlueprint.toggleAutoSpin()">SPIN</button>
+            </div>` : `
             <div style="display:flex;gap:4px;flex-wrap:wrap;">
               ${filterBtn("all", "ALL")}
               ${filterBtn("engine", "ENG")}
               ${filterBtn("transmission", "DRVT")}
               ${filterBtn("suspension", "SUSP")}
               ${filterBtn("addons", "ADD")}
-            </div>` : `
-            <div style="display:flex;gap:4px;flex-wrap:wrap;">
-              <button id="gx-btn-shell" class="btn small gx-tog ${this._xrayShellOn ? "active" : ""}" onclick="KK.GarageBlueprint.toggleXrayShell()">🩻 X-RAY</button>
-              <button id="gx-btn-hood" class="btn small gx-tog ${this._xrayHoodOpen ? "active" : ""}" onclick="KK.GarageBlueprint.toggleXrayHood()">🔓 HOOD</button>
-              <button id="gx-btn-spin" class="btn small gx-tog ${this._xrayAutoSpin ? "active" : ""}" onclick="KK.GarageBlueprint.toggleAutoSpin()">🔄 SPIN</button>
             </div>`}
+            <button class="btn small ghost" title="Toggle 2D Blueprint Diagram" onclick="KK.GarageBlueprint.setViewMode('${this.viewMode === "3d" ? "2d" : "3d"}')">${this.viewMode === "3d" ? "📐 2D" : "🩻 3D"}</button>
           </div>
 
           <div class="bp-svg-wrap" style="${this.viewMode === "3d" ? "position:relative;padding:0;background:transparent;border:none;" : ""}">
@@ -802,14 +828,12 @@ KK.GarageBlueprint = {
                 <div id="gbp-xray-pins" class="gx-pins-layer"></div>
                 <div id="gbp-3d-tip" class="gx-hover-tip"></div>
                 <div class="gx-cam-bar">
-                  <button class="gx-cam-btn ${this._xrayFocusPreset === "all" ? "active" : ""}" data-preset="all" onclick="KK.GarageBlueprint.setCameraPreset('all')">🌐 FULL</button>
-                  <button class="gx-cam-btn ${this._xrayFocusPreset === "engine" ? "active" : ""}" data-preset="engine" onclick="KK.GarageBlueprint.setCameraPreset('engine')">⚙️ ENGINE</button>
-                  <button class="gx-cam-btn ${this._xrayFocusPreset === "drivetrain" ? "active" : ""}" data-preset="drivetrain" onclick="KK.GarageBlueprint.setCameraPreset('drivetrain')">⚡ DRIVETRAIN</button>
-                  <button class="gx-cam-btn ${this._xrayFocusPreset === "suspension" ? "active" : ""}" data-preset="suspension" onclick="KK.GarageBlueprint.setCameraPreset('suspension')">🛞 SUSPENSION</button>
+                  <button class="gx-cam-btn ${this._xrayFocusPreset === "all" ? "active" : ""}" data-preset="all" onclick="KK.GarageBlueprint.setCameraPreset('all')">FULL</button>
+                  <button class="gx-cam-btn ${this._xrayFocusPreset === "engine" ? "active" : ""}" data-preset="engine" onclick="KK.GarageBlueprint.setCameraPreset('engine')">ENGINE</button>
+                  <button class="gx-cam-btn ${this._xrayFocusPreset === "drivetrain" ? "active" : ""}" data-preset="drivetrain" onclick="KK.GarageBlueprint.setCameraPreset('drivetrain')">DRVT</button>
+                  <button class="gx-cam-btn ${this._xrayFocusPreset === "suspension" ? "active" : ""}" data-preset="suspension" onclick="KK.GarageBlueprint.setCameraPreset('suspension')">SUSP</button>
                 </div>
               </div>
-              <div class="bp-quick-pills">${quickPillsHtml}</div>
-              <div class="small muted" style="text-align:center;margin-top:5px;font-family:monospace;">Drag to Orbit • Scroll to Zoom • Click 3D Parts, Pins, or Quick Pills</div>
             ` : `
             <svg viewBox="0 0 420 580" class="bp-svg">
               <defs>
@@ -828,11 +852,10 @@ KK.GarageBlueprint = {
               ${wheelsSvg}
 
               ${isTank ? `
-                <!-- T-72B ARMORED HULL, CAST DOME TURRET & 125mm 2A46M BARREL -->
                 <rect x="68" y="64" width="284" height="466" rx="14" fill="rgba(34, 46, 28, 0.76)" stroke="#6b8e4e" stroke-width="2.4"/>
                 <circle cx="210" cy="272" r="88" fill="rgba(48, 66, 38, 0.35)" stroke="#85b865" stroke-width="2.2" stroke-dasharray="6 3"/>
                 <rect x="202" y="10" width="16" height="190" rx="4" fill="rgba(120, 145, 110, 0.42)" stroke="#a3c98a" stroke-width="1.6"/>
-                <text x="210" y="52" text-anchor="middle" fill="#a3c98a" font-family="monospace" font-size="8" font-weight="800">125mm 2A46M</text>
+                <text x="210" y="52" text-anchor="middle" fill="#a3c98a" font-family="monospace" font-size="8" font-weight="800">${spec.gunName || "MAIN GUN"}</text>
               ` : `
                 <path d="M 102 48 Q 210 18 318 48 L 350 96 L 356 492 Q 354 548 310 554 L 110 554 Q 66 548 64 492 L 70 96 Z"
                       fill="rgba(22, 34, 48, 0.72)" stroke="#3b5875" stroke-width="2.2"/>
@@ -845,11 +868,12 @@ KK.GarageBlueprint = {
               ${svgNodes}
             </svg>`}
           </div>
-          ${this.viewMode === "2d" ? `<div class="small muted" style="text-align:center;margin-top:4px;">Click any module on the car to inspect, repair, swap material quality, or tune!</div>` : ""}
         </div>
 
-        <div id="bp-inspector-panel" class="bp-inspector-panel">
-          ${inspectorHtml}
+        <div class="bp-inspector-panel">
+          <div class="cpm-subtabs">${catTabsHtml}</div>
+          <div class="cpm-part-strip">${partStripHtml}</div>
+          <div id="bp-inspector-panel">${inspectorHtml}</div>
         </div>
       </div>`;
   },
@@ -860,44 +884,38 @@ KK.GarageBlueprint = {
 
     if (mod.kind === "swap") {
       const compatList = spec.compatibleEngines || Object.keys(KK.ENGINES);
-      const maxBoost = vs.upgrades.twinTurboKit ? 30 : (vs.upgrades.turboKit ? 24 : (curEng.stockTurbo ? (curEng.stockBoostPsi || 14) : 0));
       return `
         <div class="insp-head" style="border-color:#00e5ff;">
           <div>
-            <div class="insp-kicker" style="color:#00e5ff;">POWERPLANT CORE &amp; FORCED INDUCTION</div>
+            <div class="insp-kicker" style="color:#00e5ff;">ENGINE &amp; FORCED INDUCTION</div>
             <h4>${curEng.name}</h4>
           </div>
           <span class="badge">${curEng.fuelType.toUpperCase()}</span>
         </div>
         <div class="insp-metrics">
-          <div><span>Stock Power</span><b>${curEng.stockHp} HP</b></div>
-          <div><span>Base Torque</span><b>${curEng.baseTorqueNm} Nm</b></div>
-          <div><span>Redline</span><b>${curEng.redlineRpm} RPM</b></div>
-          <div><span>Engine Health</span><b style="color:${this._hpColor(KK.getEngineOverallHealth(vs))}">${KK.getEngineOverallHealth(vs).toFixed(0)}%</b></div>
+          <div><span>Power</span><b>${curEng.stockHp} HP</b></div>
+          <div><span>Torque</span><b>${curEng.baseTorqueNm} Nm</b></div>
+          <div><span>Redline</span><b>${curEng.redlineRpm}</b></div>
+          <div><span>Health</span><b style="color:${this._hpColor(KK.getEngineOverallHealth(vs))}">${KK.getEngineOverallHealth(vs).toFixed(0)}%</b></div>
         </div>
         <div class="insp-section">
-          <div class="slider-group">
-            <label>Turbo Boost Pressure: <b id="val-boost">${vs.tuning.boostPsi.toFixed(1)} PSI</b> ${maxBoost === 0 ? "(Install Turbo below)" : ""}</label>
-            <input type="range" min="0" max="${Math.max(1, maxBoost)}" step="0.5" value="${vs.tuning.boostPsi}" ${maxBoost === 0 ? "disabled" : ""}
-              oninput="window.__GAME__.setTune('boostPsi', parseFloat(this.value))" />
-          </div>
-          <div class="btn-row" style="margin-top:6px;">
+          <div class="btn-row">
             ${!vs.upgrades.turboKit && !vs.upgrades.twinTurboKit ? `<button class="btn accent small" onclick="window.__GAME__.buyUpgrade('turboKit')">+ SINGLE TURBO ($${KK.UPGRADES.turboKit.price.toLocaleString()})</button>` : ""}
             ${vs.upgrades.twinTurboKit
-              ? `<span class="tag-ok">✓ TWIN-TURBO ACTIVE</span><button class="btn warn small" onclick="window.__GAME__.detuneTwinTurbo()">DETUNE / REMOVE TT</button>`
+              ? `<span class="tag-ok">✓ TWIN-TURBO</span><button class="btn warn small" onclick="window.__GAME__.detuneTwinTurbo()">REMOVE TT</button>`
               : (curEng.fuelType === "petrol"
-                  ? `<button class="btn warn small" onclick="window.__GAME__.buyUpgrade('twinTurboKit')">${(vs.stowedUpgrades && vs.stowedUpgrades.twinTurboKit) ? "RE-INSTALL TWIN-TURBO (FREE)" : `+ TWIN-TURBO 30 PSI ($${KK.UPGRADES.twinTurboKit.price.toLocaleString()})`}</button>`
-                  : `<span class="small muted" style="padding:4px 6px;">TWIN-TURBO: PETROL ONLY</span>`)}
+                  ? `<button class="btn warn small" onclick="window.__GAME__.buyUpgrade('twinTurboKit')">${(vs.stowedUpgrades && vs.stowedUpgrades.twinTurboKit) ? "RE-INSTALL TT (FREE)" : `+ TWIN-TURBO ($${KK.UPGRADES.twinTurboKit.price.toLocaleString()})`}</button>`
+                  : `<span class="small muted" style="padding:4px 6px;">TT: PETROL ONLY</span>`)}
           </div>
         </div>
         <div class="insp-section">
-          <div class="insp-sec-title">COMPATIBLE ENGINE SWAPS</div>
-          <div class="upgrade-list" style="max-height:245px;">
+          <div class="insp-sec-title">ENGINE SWAPS</div>
+          <div class="upgrade-list" style="max-height:260px;">
             ${compatList.map((eid) => {
               const e = KK.ENGINES[eid]; if (!e) return "";
               const inst = (vs.engineId === eid), isFac = (spec.stockEngineId === eid);
               return `<div class="upg-row ${inst ? "installed" : ""}">
-                <div><b>${e.name}</b> ${isFac ? '<span class="badge">FACTORY</span>' : ''}
+                <div><b>${e.name}</b> ${isFac ? '<span class="badge">STOCK</span>' : ''}
                   <div class="small muted">${e.stockHp} HP • ${e.baseTorqueNm} Nm • ${e.redlineRpm} RPM</div></div>
                 ${inst ? `<span class="tag-ok">ACTIVE</span>` : `<button class="btn accent small" onclick="window.__GAME__.installEngine('${eid}')">$${isFac ? 0 : e.price.toLocaleString()}</button>`}
               </div>`;
@@ -911,7 +929,7 @@ KK.GarageBlueprint = {
       return `
         <div class="insp-head" style="border-color:#2de08b;">
           <div>
-            <div class="insp-kicker" style="color:#2de08b;">CHASSIS EXPEDITION HARDWARE</div>
+            <div class="insp-kicker" style="color:#2de08b;">HARDWARE &amp; ADD-ONS</div>
             <h4>${mod.label}</h4>
           </div>
         </div>
@@ -920,44 +938,18 @@ KK.GarageBlueprint = {
             ${uids.map((uid) => {
               const u = KK.UPGRADES[uid], has = !!vs.upgrades[uid];
               return `<div class="upg-row ${has ? "installed" : ""}">
-                <div><b>${(spec.isTracked && uid === "ledLightbar") ? "OU-3GK Turret-Mounted Xenon Searchlight ([K])" : u.name}</b><div class="small muted">${(spec.isTracked && uid === "ledLightbar") ? "Armored turret spotlight with volumetric beam that sweeps with your tank turret (visible on LAN!)" : u.desc}</div></div>
+                <div><b>${(spec.isTracked && uid === "ledLightbar") ? "OU-3GK Turret Searchlight ([K])" : u.name}</b>
+                <div class="small muted">${(spec.isTracked && uid === "ledLightbar") ? "Turret-mounted xenon spotlight." : u.desc}</div></div>
                 ${has
-                  ? `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('${uid}')">${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "RE-INSTALL (FREE)" : "DETUNE / REMOVE"}</button>`
+                  ? `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('${uid}')">${(vs.stowedUpgrades && vs.stowedUpgrades[uid]) ? "MOUNT" : "REMOVE"}</button>`
                   : `<button class="btn accent small" onclick="window.__GAME__.buyUpgrade('${uid}')">$${u.price.toLocaleString()}</button>`}
               </div>`;
             }).join("")}
           </div>
-        </div>
-        <div class="info-box small" style="margin-top:10px;">
-          ${vs.vehicleId === "pzkpfw_140_2" ? `
-          <div style="margin-bottom:8px;padding:8px;background:#1a1012;border:1px solid #d62828;border-radius:6px;">
-            <b style="color:#ff5c77;">PzKpfw 140-II "EISENKOLOSS" — QUAD-TRACK LAND DREADNOUGHT</b><br/>
-            • <b>Twin 140mm Rh-140/56 ETC:</b> APFSDS ${vs.p140ApAmmo || 0}/28 | HESH ${vs.p140HeshAmmo || 0}/20 | THERM ${vs.p140ThermAmmo || 0}/16 | RLG-140K ${vs.p140RlgAmmo || 0}/16<br/>
-            • <b>6-Tube 122mm Siege Rockets:</b> ${vs.p140SiegeRockets || 0}/18 &nbsp;|&nbsp; <b>6-Barrel 30mm CIWS:</b> ${vs.p140AutoAmmo || 0}/600 rds<br/>
-            • <b>Defense:</b> Donnerschild A8 Heavy APS • Cast Elliptical Glacis • Built-In Siege Dozer<br/>
-            <button class="btn primary small" style="margin-top:6px;" onclick="window.__GAME__.resupplyTankAmmo()">💣 RESUPPLY ALL EISENKOLOSS ORDNANCE (FREE)</button>
-          </div>` : (vs.vehicleId === "pzkpfw_140a4" ? `
-          <div style="margin-bottom:8px;padding:8px;background:#1a1012;border:1px solid #d62828;border-radius:6px;">
-            <b style="color:#ff5c77;">PzKpfw 140A4 "SCHRECKENSFÜRST" — SILVER DIRECTIVE SYSTEMS</b><br/>
-            • <b>140mm Rh-140/56 ETC:</b> APFSDS ${vs.p140ApAmmo || 0}/14 | HESH ${vs.p140HeshAmmo || 0}/10 | THERM ${vs.p140ThermAmmo || 0}/8 | RLG-140K ${vs.p140RlgAmmo || 0}/8<br/>
-            • <b>Remote 40mm AutoKanone:</b> ${vs.p140AutoAmmo || 0}/240 rds &nbsp;|&nbsp; <b>APS:</b> Donnerschild A7 (EMP-Immune)<br/>
-            • <b>Optics:</b> Zielfalken-IV Tri-Band FLIR + Crimson RED NVD (<b>[Z]</b>)<br/>
-            <button class="btn primary small" style="margin-top:6px;" onclick="window.__GAME__.resupplyTankAmmo()">💣 RESUPPLY 140mm &amp; 40mm ORDNANCE (FREE)</button>
-          </div>` : (vs.vehicleId === "t72" ? `
-          <div style="margin-bottom:8px;padding:8px;background:#101a12;border:1px solid #6b8e4e;border-radius:6px;">
-            <b style="color:#a3c98a;">T-72B ARMORED SYSTEMS &amp; ORDNANCE</b><br/>
-            • <b>125mm 3OF26 HE-Frag:</b> ${vs.t72HeAmmo || 0}/18 rds &nbsp;|&nbsp; <b>3BM42 APFSDS:</b> ${vs.t72ApAmmo || 0}/14 rds${vs.upgrades.t72SeismicFcs ? ` &nbsp;|&nbsp; <b style="color:#ff7b1c;">3BK-THERM:</b> ${vs.t72ThermAmmo || 0}/10 rds` : ""}<br/>
-            • <b>14.5mm Roof Heavy MG:</b> ${vs.t72CoaxAmmo || 0}/300 rds &nbsp;|&nbsp; <b>81mm Tucha Smoke:</b> ${vs.t72SmokeCharges || 0}/4 salvos<br/>
-            • <b>Optics:</b> 1A40 Laser Rangefinder + FLIR White-Hot Thermal + 1PN51 Green NVG (<b>[Z]</b>)<br/>
-            <button class="btn primary small" style="margin-top:6px;" onclick="window.__GAME__.resupplyTankAmmo()">💣 RESUPPLY ALL SHELLS &amp; SMOKE ($1,800)</button>
-          </div>` : ""))}
-          <b>Headlight Integrity:</b> Left ${Math.round(vs.health.headlightL ?? 100)}% • Right ${Math.round(vs.health.headlightR ?? 100)}%<br/>
-          <i>Installing a Steel Bullbar cuts tree, boulder, deer &amp; Yeti front-end damage by 65%!</i>
         </div>`;
     }
 
     if (mod.kind === "tires") {
-      const t = vs.tuning;
       const curComp = KK.TIRE_COMPOUNDS[vs.tireCompound] || KK.TIRE_COMPOUNDS.all_terrain;
       const curBr   = KK.TIRE_BRANDS[vs.tireBrand] || KK.TIRE_BRANDS.volgaworks;
       const wheelCards = spec.wheels.map((wDef, i) => {
@@ -965,7 +957,7 @@ KK.GarageBlueprint = {
         const hp = Math.round((vs.tiresHP && vs.tiresHP[i] !== undefined) ? vs.tiresHP[i] : 100);
         return `<div class="tire-mini-chip ${blown ? "blown" : ""}">
           <b>${wDef.id}</b>
-          <span style="color:${blown ? '#ff3b5c' : this._hpColor(hp)};">${blown ? "BLOWN!" : hp + "%"}</span>
+          <span style="color:${blown ? '#ff3b5c' : this._hpColor(hp)};">${blown ? "FLAT" : hp + "%"}</span>
         </div>`;
       }).join("");
 
@@ -991,7 +983,7 @@ KK.GarageBlueprint = {
             <strong style="color:${tb.color};font-size:12px;">${tb.name}</strong>
             ${isCur ? `<span class="tag-ok" style="font-size:10px;">MOUNTED</span>` : `<b style="color:#ffd166;font-size:12px;">$${price.toLocaleString()}</b>`}
           </div>
-          <div class="small muted">Grip <b>${Math.round(tb.gripMult * 100)}%</b> • Puncture Resist <b>${Math.round(tb.punctureResist * 100)}%</b> • ${tb.desc}</div>
+          <div class="small muted">Grip <b>${Math.round(tb.gripMult * 100)}%</b> • Puncture Resist <b>${Math.round(tb.punctureResist * 100)}%</b></div>
         </div>`;
       }).join("");
 
@@ -999,40 +991,19 @@ KK.GarageBlueprint = {
         <div class="insp-head" style="border-color:${curBr.color};">
           <div>
             <div class="insp-kicker" style="color:${curBr.color};">${curBr.name.toUpperCase()} • ${curComp.short}</div>
-            <h4>Tires, Compounds &amp; Brands</h4>
+            <h4>${spec.isTracked ? "Tracks &amp; Grousers" : "Tires &amp; Compounds"}</h4>
           </div>
-          <span class="badge">SPARES: ${vs.spareTires || 0}</span>
+          ${!spec.isTracked ? (!vs.upgrades.mudTires
+            ? `<button class="btn accent small ${(!window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4) ? "tut-highlight-pulse" : ""}" onclick="window.__GAME__.buyUpgrade('mudTires')">+ 37" TIRES ($${KK.UPGRADES.mudTires.price.toLocaleString()})</button>`
+            : `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('mudTires')">${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? 'MOUNT 37"' : 'REMOVE 37"'}</button>`) : ""}
         </div>
-        <div class="tire-chip-grid">${wheelCards}</div>
+        ${!spec.isTracked ? `<div class="tire-chip-grid">${wheelCards}</div>` : ""}
         <div class="insp-section">
-          <div class="slider-group">
-            <label>Front PSI: <b id="val-fpsi">${t.frontPsi}</b> | Rear PSI: <b id="val-rpsi">${t.rearPsi}</b> <span class="small muted">(12=Mud/Sand, 34=Tarmac)</span></label>
-            <div style="display:flex;gap:6px;">
-              <input type="range" min="10" max="42" step="1" value="${t.frontPsi}" oninput="document.getElementById('val-fpsi').textContent=this.value; window.__GAME__.setTune('frontPsi', parseFloat(this.value))" />
-              <input type="range" min="10" max="42" step="1" value="${t.rearPsi}" oninput="document.getElementById('val-rpsi').textContent=this.value; window.__GAME__.setTune('rearPsi', parseFloat(this.value))" />
-            </div>
-          </div>
-          <div class="slider-group" style="margin-top:6px;">
-            <label>Tire Size Scale: <b id="val-tsize">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b> <span class="small muted">(78% Stance — 100% Stock — 130% Monster)</span></label>
-            <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" />
-          </div>
-          <div class="slider-group" style="margin-top:6px;">
-            <label>Wheel Offset / Track Width: <b id="val-woff">${Math.round((t.wheelOffset || 0) * 100) >= 0 ? "+" : ""}${Math.round((t.wheelOffset || 0) * 100)} cm</b> <span class="small muted">(−16 Tucked / 0 Flush / +18 Wide)</span></label>
-            <input type="range" min="-0.16" max="0.18" step="0.01" value="${(t.wheelOffset || 0).toFixed(2)}" oninput="const cm=Math.round(parseFloat(this.value)*100); document.getElementById('val-woff').textContent=(cm>=0?'+':'')+cm+' cm'; window.__GAME__.setTune('wheelOffset', parseFloat(this.value))" />
-          </div>
-          <div class="btn-row" style="margin-top:6px;">
-            <button class="btn primary small" onclick="window.__GAME__.garageRestockTires()">FRESH TIRES + SPARES ($${(window.__GAME__ && window.__GAME__.getTireRestockCost) ? window.__GAME__.getTireRestockCost() : 300})</button>
-            ${!vs.upgrades.mudTires
-              ? `<button class="btn accent small ${(!window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4) ? "tut-highlight-pulse" : ""}" onclick="window.__GAME__.buyUpgrade('mudTires')">👉 37" OVERSIZE LIFT TIRES ($${KK.UPGRADES.mudTires.price.toLocaleString()})</button>`
-              : `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('mudTires')">${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? 'MOUNT 37" TIRES (FREE)' : 'REMOVE 37" TIRES'}</button>`}
-          </div>
-        </div>
-        <div class="insp-section">
-          <div class="insp-sec-title">1. SELECT TREAD COMPOUND (SURFACE SPECIALIZATION)</div>
+          <div class="insp-sec-title">TREAD COMPOUND</div>
           <div class="insp-brand-list">${compCards}</div>
         </div>
         <div class="insp-section">
-          <div class="insp-sec-title">2. SELECT TIRE BRAND (GRIP &amp; ROCK-PUNCTURE RESISTANCE)</div>
+          <div class="insp-sec-title">TIRE BRAND</div>
           <div class="insp-brand-list">${brandCards}</div>
         </div>`;
     }
@@ -1045,106 +1016,29 @@ KK.GarageBlueprint = {
     const repMult = (window.__GAME__ && window.__GAME__.getEffectiveRepairMult) ? window.__GAME__.getEffectiveRepairMult(spec) : (spec.repairCostMult || 1.0);
     const repCost = Math.max(5, Math.ceil((100 - hp) * (def.basePrice * 0.008) * repMult));
 
-    let contextWidget = "";
+    // Hardware-only upgrades (all tuning sliders live exclusively in TUNING & DYNO!)
+    let hwButtons = "";
     if (mod.id === "exhaustManifold" || mod.id === "intercooler") {
-      const maxB = vs.upgrades.twinTurboKit ? 30 : (vs.upgrades.turboKit ? 24 : (curEng.stockTurbo ? (curEng.stockBoostPsi || 14) : 0));
-      contextWidget = `
-        <div class="insp-section">
-          <div class="insp-sec-title">TURBO &amp; BOOST CONTROL</div>
-          <div class="slider-group">
-            <label>Boost Pressure: <b id="val-boost">${vs.tuning.boostPsi.toFixed(1)} PSI</b></label>
-            <input type="range" min="0" max="${Math.max(1, maxB)}" step="0.5" value="${vs.tuning.boostPsi}" ${maxB === 0 ? "disabled" : ""}
-              oninput="window.__GAME__.setTune('boostPsi', parseFloat(this.value))" />
-          </div>
-          <div class="btn-row" style="margin-top:6px;">
-            ${!vs.upgrades.turboKit && !vs.upgrades.twinTurboKit ? `<button class="btn accent small" onclick="window.__GAME__.buyUpgrade('turboKit')">SINGLE TURBO ($${KK.UPGRADES.turboKit.price.toLocaleString()})</button>` : ""}
-            ${vs.upgrades.twinTurboKit
-              ? `<span class="tag-ok">✓ TWIN-TURBO ACTIVE</span><button class="btn warn small" onclick="window.__GAME__.detuneTwinTurbo()">DETUNE / REMOVE TT</button>`
-              : (curEng.fuelType === "petrol"
-                  ? `<button class="btn warn small" onclick="window.__GAME__.buyUpgrade('twinTurboKit')">${(vs.stowedUpgrades && vs.stowedUpgrades.twinTurboKit) ? "RE-INSTALL TWIN-TURBO (FREE)" : `TWIN-TURBO 30 PSI ($${KK.UPGRADES.twinTurboKit.price.toLocaleString()})`}</button>`
-                  : `<span class="small muted" style="padding:4px 6px;">TWIN-TURBO: PETROL ONLY</span>`)}
-          </div>
-        </div>`;
+      hwButtons = `<div class="btn-row" style="margin-bottom:8px;">
+        ${!vs.upgrades.turboKit && !vs.upgrades.twinTurboKit ? `<button class="btn accent small" onclick="window.__GAME__.buyUpgrade('turboKit')">+ SINGLE TURBO ($${KK.UPGRADES.turboKit.price.toLocaleString()})</button>` : ""}
+        ${vs.upgrades.twinTurboKit
+          ? `<span class="tag-ok">✓ TWIN-TURBO</span><button class="btn warn small" onclick="window.__GAME__.detuneTwinTurbo()">REMOVE TT</button>`
+          : (curEng.fuelType === "petrol"
+              ? `<button class="btn warn small" onclick="window.__GAME__.buyUpgrade('twinTurboKit')">${(vs.stowedUpgrades && vs.stowedUpgrades.twinTurboKit) ? "RE-INSTALL TT" : `+ TWIN-TURBO ($${KK.UPGRADES.twinTurboKit.price.toLocaleString()})`}</button>`
+              : "")}
+      </div>`;
     } else if (mod.id === "gearboxGears" || mod.id === "transferCase") {
-      const isAwdCar = (spec.driveType === "AWD_FULL" && spec.wheels && spec.wheels.length === 4);
-      const curAwdF = (typeof vs.tuning.awdFrontBias === "number") ? vs.tuning.awdFrontBias : (spec.id === "evo" ? 0.45 : (spec.id === "wrx" ? 0.35 : 0.25));
-      const awdFPct = Math.round(curAwdF * 100);
-      const awdSplitHtml = isAwdCar ? `
-          <div class="slider-group" style="margin-top:8px;">
-            <label>AWD Center Torque Split: <b id="val-awdsplit">${typeof vs.tuning.awdFrontBias === "number" ? (awdFPct + "% F / " + (100 - awdFPct) + "% R") : "AUTO (Factory)"}</b></label>
-            <input type="range" min="0.10" max="0.50" step="0.05" value="${curAwdF.toFixed(2)}"
-              oninput="const p=Math.round(parseFloat(this.value)*100); document.getElementById('val-awdsplit').textContent=p+'% F / '+(100-p)+'% R'; window.__GAME__.setTune('awdFrontBias', parseFloat(this.value))" />
-            <div class="small muted" style="display:flex;justify-content:space-between;margin-top:2px;">
-              <span>10% F (Drift)</span>
-              <a href="javascript:void(0)" style="color:#00e5ff;" onclick="window.__GAME__.setTune('awdFrontBias', null); document.getElementById('val-awdsplit').textContent='AUTO (Factory)';">Reset Auto</a>
-              <span>50/50 (Grip)</span>
-            </div>
-          </div>` : "";
-      contextWidget = `
-        <div class="insp-section">
-          <div class="insp-sec-title">DRIVETRAIN &amp; DIFF LOCKS</div>
-          <div class="slider-group">
-            <label>Final Drive Ratio: <b id="val-fd">${vs.tuning.finalDrive.toFixed(2)} : 1</b></label>
-            <input type="range" min="2.80" max="7.50" step="0.05" value="${vs.tuning.finalDrive}" oninput="window.__GAME__.setTune('finalDrive', parseFloat(this.value))" />
-          </div>
-          ${awdSplitHtml}
-          ${!vs.upgrades.diffLocks ? `<button class="btn accent small" style="margin-top:6px;" onclick="window.__GAME__.buyUpgrade('diffLocks')">INSTALL AIR DIFF LOCKS ($${KK.UPGRADES.diffLocks.price.toLocaleString()})</button>` : `<div class="tag-ok" style="margin-top:6px;">✓ FRONT &amp; REAR DIFF LOCKS ([2]/[3])</div>`}
-        </div>`;
+      hwButtons = !vs.upgrades.diffLocks
+        ? `<div style="margin-bottom:8px;"><button class="btn accent small" onclick="window.__GAME__.buyUpgrade('diffLocks')">+ AIR DIFF LOCKS ($${KK.UPGRADES.diffLocks.price.toLocaleString()})</button></div>`
+        : `<div class="tag-ok" style="margin-bottom:8px;">✓ DIFF LOCKS INSTALLED ([2]/[3])</div>`;
     } else if (mod.id === "coilSprings" || mod.id.startsWith("shock")) {
-      const maxLift = vs.upgrades.hdSuspension ? 0.28 : 0.16;
-      contextWidget = `
-        <div class="insp-section">
-          <div class="insp-sec-title">QUICK SUSPENSION ADJUSTMENT</div>
-          <div class="slider-group">
-            <label>Ride Height / Lift: <b id="val-rh">${(vs.tuning.rideHeight * 100).toFixed(0)} cm</b></label>
-            <input type="range" min="-0.08" max="${maxLift}" step="0.01" value="${vs.tuning.rideHeight}" oninput="document.getElementById('val-rh').textContent=(this.value*100).toFixed(0)+' cm'; window.__GAME__.setTune('rideHeight', parseFloat(this.value))" />
-          </div>
-          <div class="slider-group">
-            <label>Stiffness: <b id="val-stiff">${(vs.tuning.springStiffness * 100).toFixed(0)}%</b> | Rebound: <b id="val-damp">${(vs.tuning.damperRebound * 100).toFixed(0)}%</b></label>
-            <div style="display:flex;gap:6px;">
-              <input type="range" min="0.50" max="2.20" step="0.05" value="${vs.tuning.springStiffness}" oninput="document.getElementById('val-stiff').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('springStiffness', parseFloat(this.value))" />
-              <input type="range" min="0.40" max="2.20" step="0.05" value="${vs.tuning.damperRebound}" oninput="document.getElementById('val-damp').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('damperRebound', parseFloat(this.value))" />
-            </div>
-          </div>
-          ${!vs.upgrades.hdSuspension ? `<button class="btn accent small" style="margin-top:6px;" onclick="window.__GAME__.buyUpgrade('hdSuspension')">EXTENDED +28cm LIFT KIT ($${KK.UPGRADES.hdSuspension.price.toLocaleString()})</button>` : `<span class="tag-ok" style="margin-top:6px;">✓ EXTENDED LIFT KIT OWNED</span>`}
-        </div>`;
-    } else if (mod.id === "tieRods" || mod.id === "antiRollBar") {
-      const hasWingAero = (typeof spec.aeroDownforceCl === "number" && spec.aeroDownforceCl >= 0.15);
-      const aeroTrimVal = (typeof vs.tuning.aeroTrim === "number") ? vs.tuning.aeroTrim : 1.0;
-      const aeroPct = Math.round(aeroTrimVal * 100);
-      const aeroHtml = hasWingAero ? `
-          <div class="slider-group" style="margin-top:8px;">
-            <label>Aero Wing Angle: <b id="val-aero">${aeroPct}%</b> (${aeroPct < 90 ? "Speed" : (aeroPct > 110 ? "Cornering" : "Balanced")})</label>
-            <input type="range" min="0.50" max="1.50" step="0.05" value="${aeroTrimVal.toFixed(2)}"
-              oninput="const p=Math.round(parseFloat(this.value)*100); document.getElementById('val-aero').textContent=p+'%'; window.__GAME__.setTune('aeroTrim', parseFloat(this.value))" />
-            <div class="small muted" style="display:flex;justify-content:space-between;margin-top:2px;"><span>50% (Top Speed)</span><span>150% (Max Grip)</span></div>
-          </div>` : "";
-      contextWidget = `
-        <div class="insp-section">
-          <div class="insp-sec-title">ALIGNMENT, DRIFT ANGLE &amp; AERO</div>
-          <div class="slider-group">
-            <label>Camber: <b id="val-camb">${vs.tuning.camberDeg.toFixed(1)}°</b> | Toe: <b id="val-toe">${vs.tuning.toeDeg.toFixed(1)}°</b> | Roll Bar: <b id="val-arb">${Math.round(vs.tuning.antiRoll * 100)}%</b></label>
-            <div style="display:flex;gap:6px;">
-              <input type="range" min="-8.0" max="4.0" step="0.5" value="${vs.tuning.camberDeg}" oninput="document.getElementById('val-camb').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('camberDeg', parseFloat(this.value))" />
-              <input type="range" min="-3.0" max="3.0" step="0.2" value="${vs.tuning.toeDeg}" oninput="document.getElementById('val-toe').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('toeDeg', parseFloat(this.value))" />
-              <input type="range" min="0.30" max="2.20" step="0.05" value="${vs.tuning.antiRoll}" oninput="document.getElementById('val-arb').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('antiRoll', parseFloat(this.value))" />
-            </div>
-          </div>
-          ${aeroHtml}
-          ${!spec.isTracked ? (!vs.upgrades.driftAngleKit ? `<button class="btn accent small" style="margin-top:6px;" onclick="window.__GAME__.buyUpgrade('driftAngleKit')">INSTALL 62° DRIFT ANGLE KIT ($${KK.UPGRADES.driftAngleKit.price.toLocaleString()})</button>` : `<div class="tag-ok" style="margin-top:6px;">✓ 62° DRIFT ANGLE KIT INSTALLED</div>`) : ""}
-        </div>`;
-    } else if (mod.id === "brakeSystem") {
-      const bbPct = Math.round((typeof vs.tuning.brakeBias === "number" ? vs.tuning.brakeBias : 0.68) * 100);
-      contextWidget = `
-        <div class="insp-section">
-          <div class="insp-sec-title">BRAKE BIAS (FRONT / REAR BALANCE)</div>
-          <div class="slider-group">
-            <label>Front Bias: <b id="val-bb">${bbPct}% F / ${100 - bbPct}% R</b></label>
-            <input type="range" min="0.45" max="0.85" step="0.01" value="${(bbPct / 100).toFixed(2)}"
-              oninput="const p=Math.round(parseFloat(this.value)*100); document.getElementById('val-bb').textContent=p+'% F / '+(100-p)+'% R'; window.__GAME__.setTune('brakeBias', parseFloat(this.value))" />
-          </div>
-          <div class="small muted" style="margin-top:4px;">More Front = stable straight braking • More Rear = sharper trail-braking turn-in</div>
-        </div>`;
+      hwButtons = !vs.upgrades.hdSuspension
+        ? `<div style="margin-bottom:8px;"><button class="btn accent small" onclick="window.__GAME__.buyUpgrade('hdSuspension')">+ 28cm LIFT KIT ($${KK.UPGRADES.hdSuspension.price.toLocaleString()})</button></div>`
+        : `<div class="tag-ok" style="margin-bottom:8px;">✓ +28cm LIFT KIT INSTALLED</div>`;
+    } else if ((mod.id === "tieRods" || mod.id === "antiRollBar") && !spec.isTracked) {
+      hwButtons = !vs.upgrades.driftAngleKit
+        ? `<div style="margin-bottom:8px;"><button class="btn accent small" onclick="window.__GAME__.buyUpgrade('driftAngleKit')">+ 62° DRIFT ANGLE KIT ($${KK.UPGRADES.driftAngleKit.price.toLocaleString()})</button></div>`
+        : `<div class="tag-ok" style="margin-bottom:8px;">✓ 62° DRIFT ANGLE KIT INSTALLED</div>`;
     }
 
     const brandCards = KK.BRAND_ORDER.map((bid) => {
@@ -1166,30 +1060,28 @@ KK.GarageBlueprint = {
     return `
       <div class="insp-head" style="border-color:${br.color};">
         <div>
-          <div class="insp-kicker" style="color:${br.color};">${def.sub.toUpperCase()} • ${br.name.toUpperCase()}</div>
+          <div class="insp-kicker" style="color:${br.color};">${br.name.toUpperCase()} • ${this._materialName(cur.brand)}</div>
           <h4>${def.name}</h4>
         </div>
-        <span class="badge" style="color:${br.color};border:1px solid ${br.color};">${this._materialName(cur.brand)}</span>
+        ${hp < 99 ? `<button class="btn primary small" onclick="window.__GAME__.repairSinglePart('${mod.id}', ${repCost})">FIX $${repCost}</button>` : `<span class="tag-ok">100%</span>`}
       </div>
-      <p class="small muted" style="margin:6px 0 8px 0;">${def.effect}</p>
-
-      <div class="insp-hp-box">
-        <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:4px;">
-          <span class="small"><b>Condition:</b> <b style="color:${hpCol};">${hp.toFixed(0)}%</b> &nbsp;|&nbsp; Effective Output: <b>${Math.round(KK.getPartPerf(vs, mod.id) * 100)}%</b></span>
-          ${hp < 99 ? `<button class="btn primary small" onclick="window.__GAME__.repairSinglePart('${mod.id}', ${repCost})">REPAIR $${repCost}</button>` : `<span class="tag-ok">100% MINT</span>`}
+      <div class="insp-hp-box" style="margin-top:6px;">
+        <div style="display:flex;justify-content:space-between;margin-bottom:4px;font-size:11px;">
+          <span>HP <b style="color:${hpCol};">${hp.toFixed(0)}%</b></span>
+          <span>Output <b>${Math.round(KK.getPartPerf(vs, mod.id) * 100)}%</b></span>
         </div>
-        <div class="bar-bg" style="height:8px;"><div class="bar-fill" style="width:${hp}%;background:${hpCol};"></div></div>
+        <div class="bar-bg" style="height:6px;"><div class="bar-fill" style="width:${hp}%;background:${hpCol};"></div></div>
       </div>
 
-      ${contextWidget}
+      ${hwButtons}
 
       <div class="insp-section">
-        <div class="insp-sec-title">SWAP AFTERMARKET BRAND &amp; MATERIAL QUALITY</div>
+        <div class="insp-sec-title">PART QUALITY</div>
         <div class="insp-brand-list">${brandCards}</div>
       </div>
 
       <div class="insp-section" style="border-top:1px solid #223244;padding-top:8px;">
-        <div class="small muted" style="margin-bottom:5px;"><b>Batch Install Entire ${def.cat.toUpperCase()} Group (${catParts.length} parts):</b></div>
+        <div class="small muted" style="margin-bottom:5px;"><b>Upgrade All ${def.cat.toUpperCase()} (${catParts.length}):</b></div>
         <div class="btn-row">
           ${KK.BRAND_ORDER.map((bid) => {
             const b = KK.BRANDS[bid];
@@ -1197,7 +1089,7 @@ KK.GarageBlueprint = {
             for (const cp of catParts) if (vs.parts[cp.id].brand !== bid) sum += KK.getPartPrice(cp.id, bid);
             if (sum === 0) return "";
             return `<button class="btn small" style="border:1px solid ${b.color};color:${b.color};background:#101822;"
-              onclick="window.__GAME__.installCategoryBrand('${def.cat}','${bid}')">${b.short} ALL ($${sum.toLocaleString()})</button>`;
+              onclick="window.__GAME__.installCategoryBrand('${def.cat}','${bid}')">${b.short} $${sum.toLocaleString()}</button>`;
           }).join("")}
         </div>
       </div>`;
@@ -1205,8 +1097,7 @@ KK.GarageBlueprint = {
 
   renderCosmeticsStudio(ui, vs, spec) {
     const g = ui.game;
-    const t = vs.tuning;
-    const maxLift = vs.upgrades.hdSuspension ? 0.28 : 0.16;
+    const isTank = !!spec.isTracked;
     const curRim = vs.rimStyle || (KK.getDefaultRimStyle ? KK.getDefaultRimStyle(vs.vehicleId) : "sport5");
     const curFinish = (vs.paintFinish && KK.PAINT_FINISHES && KK.PAINT_FINISHES[vs.paintFinish]) ? vs.paintFinish : "gloss";
     const finishList = Object.values(KK.PAINT_FINISHES || {});
@@ -1228,130 +1119,119 @@ KK.GarageBlueprint = {
     const caliperSwatches = ["#dc2626", "#f59e0b", "#22c55e", "#00e5ff", "#e2e8f0", "#7c3aed"];
     const rimList = Object.values(KK.RIM_STYLES || {});
 
+    // Tank-aware Exterior sub-tabs (tanks only show PAINT — zero dead rim/plate controls!)
+    const extTab = isTank ? "paint" : (ui.extSubTab || "paint");
+    const extTabsHtml = isTank ? "" : `
+      <div class="cpm-subtabs">
+        <button class="cpm-subtab ${extTab === "paint" ? "active" : ""}" onclick="window.__GAME__.ui.extSubTab='paint'; window.__GAME__.ui.renderGarage();">PAINT</button>
+        <button class="cpm-subtab ${extTab === "wheels" ? "active" : ""}" onclick="window.__GAME__.ui.extSubTab='wheels'; window.__GAME__.ui.renderGarage();">WHEELS</button>
+        <button class="cpm-subtab ${extTab === "plate" ? "active" : ""}" onclick="window.__GAME__.ui.extSubTab='plate'; window.__GAME__.ui.renderGarage();">PLATE</button>
+      </div>`;
+
+    let panelHtml = "";
+    if (extTab === "paint") {
+      panelHtml = `
+        <div class="cos-card">
+          <div class="cos-card-title">
+            <span>BODY COLOR ${g.wantedStars > 0 ? "<b style='color:#ff5c77;'>• CLEARS WANTED</b>" : ""}</span>
+            <input type="color" value="${vs.paintColor}" oninput="window.__GAME__.setPaintColor(this.value, true)" onchange="window.__GAME__.setPaintColor(this.value, false)" style="width:36px;height:22px;cursor:pointer;border:none;background:transparent;" title="Custom Paint Color" />
+          </div>
+          <div class="swatch-row">
+            ${paintSwatches.map((sw) => `<button class="color-swatch ${(vs.paintColor || "").toLowerCase() === sw.hex ? "active" : ""}" style="background:${sw.hex};" title="${sw.name}" onclick="window.__GAME__.setPaintColor('${sw.hex}'); this.parentNode.querySelectorAll('.color-swatch').forEach(b=>b.classList.remove('active')); this.classList.add('active');"></button>`).join("")}
+          </div>
+        </div>
+        <div class="cos-card">
+          <div class="cos-card-title">
+            <span>FINISH</span>
+            <span id="val-pfinish-cos" class="small muted">${(KK.PAINT_FINISHES && KK.PAINT_FINISHES[curFinish]) ? KK.PAINT_FINISHES[curFinish].name : curFinish}</span>
+          </div>
+          <div class="finish-grid">
+            ${finishList.map((fn) => `<button class="finish-chip ${curFinish === fn.id ? "active" : ""}" data-finish="${fn.id}" title="${fn.desc || fn.name}" onclick="window.__GAME__.setPaintFinish('${fn.id}'); this.parentNode.querySelectorAll('.finish-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active'); const lbl=document.getElementById('val-pfinish-cos'); if(lbl) lbl.textContent='${fn.name}';"><span class="finish-orb finish-orb-${fn.id}"></span><span class="finish-lbl">${fn.name}</span></button>`).join("")}
+          </div>
+        </div>`;
+    } else if (extTab === "wheels") {
+      panelHtml = `
+        <div class="cos-card">
+          <div class="cos-card-title">
+            <span>RIM STYLE</span>
+            <span id="val-rimstyle-cos" class="small muted">${(KK.RIM_STYLES && KK.RIM_STYLES[curRim]) ? KK.RIM_STYLES[curRim].name : curRim}</span>
+          </div>
+          <div class="rim-grid">
+            ${rimList.map((r) => `<button class="rim-chip ${curRim === r.id ? "active" : ""}" onclick="window.__GAME__.setRimStyle('${r.id}'); this.parentNode.querySelectorAll('.rim-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active'); const lbl=document.getElementById('val-rimstyle-cos'); if(lbl) lbl.textContent='${r.name.replace(/'/g, "\\'")}';">${r.name}</button>`).join("")}
+          </div>
+        </div>
+        <div class="cos-card">
+          <div class="cos-card-title"><span>RIM &amp; CALIPER COLOR</span></div>
+          <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
+            <div>
+              <div class="small muted" style="margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
+                <span>Rims</span>
+                <input id="cos-rim-picker" type="color" value="${vs.rimColor || "#c8d0d8"}" oninput="window.__GAME__.setRimColor(this.value, true)" onchange="window.__GAME__.setRimColor(this.value, false)" style="width:28px;height:18px;cursor:pointer;" />
+              </div>
+              <div class="swatch-row">
+                ${rimSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setRimColor('${hex}', false)"></button>`).join("")}
+              </div>
+            </div>
+            <div>
+              <div class="small muted" style="margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
+                <span>Calipers</span>
+                <input id="cos-caliper-picker" type="color" value="${vs.caliperColor || "#d92626"}" oninput="window.__GAME__.setCaliperColor(this.value, true)" onchange="window.__GAME__.setCaliperColor(this.value, false)" style="width:28px;height:18px;cursor:pointer;" />
+              </div>
+              <div class="swatch-row">
+                ${caliperSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setCaliperColor('${hex}', false)"></button>`).join("")}
+              </div>
+            </div>
+          </div>
+        </div>`;
+    } else {
+      panelHtml = `
+        <div class="cos-card">
+          <div class="cos-card-title">
+            <span>LICENSE PLATE</span>
+            <button class="btn small" onclick="window.__GAME__.resetLicensePlate()">↺ STOCK</button>
+          </div>
+          <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
+            <input id="cos-plate-input" type="text" maxlength="9"
+              value="${(vs.customPlate || "").replace(/"/g, "&quot;")}"
+              placeholder="${(g.vehicleRig && g.vehicleRig.defaultPlateText) ? g.vehicleRig.defaultPlateText : "KK-452"}"
+              onkeydown="event.stopPropagation()" onkeyup="event.stopPropagation()"
+              oninput="window.__GAME__.setLicensePlate(this.value, undefined, true)"
+              onchange="window.__GAME__.setLicensePlate(this.value, undefined, false)"
+              style="flex:1;background:#10151c;color:#f2f6fb;border:1px solid #304254;border-radius:6px;padding:6px 10px;font-family:monospace;font-weight:700;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;outline:none;" />
+          </div>
+          <div style="display:flex;gap:6px;flex-wrap:wrap;">
+            ${[
+              { id: "white", label: "CLASSIC", bg: "#f2f4f7", fg: "#111418" },
+              { id: "black", label: "BLACKOUT", bg: "#14171d", fg: "#f4f7fb" },
+              { id: "gold",  label: "VIP GOLD", bg: "#e8c452", fg: "#16120a" },
+              { id: "red",   label: "DIPLOMAT", bg: "#b51d29", fg: "#ffffff" },
+              { id: "green", label: "MILITARY", bg: "#293b26", fg: "#e8eee2" }
+            ].map((ps) => `<button class="rim-chip plate-style-chip ${(vs.plateStyle || "white") === ps.id ? "active" : ""}" data-pstyle="${ps.id}" onclick="window.__GAME__.setLicensePlate(undefined, '${ps.id}', false); this.parentNode.querySelectorAll('.plate-style-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active');" style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:${ps.bg};border:1px solid rgba(255,255,255,0.35);display:inline-block;"></span>${ps.label}</button>`).join("")}
+          </div>
+        </div>`;
+    }
+
     return `
       <div class="cosmetics-layout">
         <div>
-          <div class="bp-filter-row" style="justify-content:space-between;align-items:center;gap:6px;margin-bottom:6px;">
-            <span class="small" style="font-family:monospace;color:#00e5ff;font-weight:800;">✨ LIVE 3D PAINT &amp; FITMENT SHOWROOM</span>
-            <div style="display:flex;gap:4px;">
-              <button id="gx-btn-lights" class="btn small gx-tog ${this._xrayLightsOn ? "active" : ""}" onclick="KK.GarageBlueprint.toggleShowroomLights()">💡 LIGHTS</button>
-              <button id="gx-btn-spin" class="btn small gx-tog ${this._xrayAutoSpin ? "active" : ""}" onclick="KK.GarageBlueprint.toggleAutoSpin()">🔄 SPIN</button>
-            </div>
+          <div class="bp-filter-row" style="justify-content:flex-end;gap:4px;margin-bottom:6px;">
+            <button id="gx-btn-lights" class="btn small gx-tog ${this._xrayLightsOn ? "active" : ""}" onclick="KK.GarageBlueprint.toggleShowroomLights()">LIGHTS</button>
+            <button id="gx-btn-spin" class="btn small gx-tog ${this._xrayAutoSpin ? "active" : ""}" onclick="KK.GarageBlueprint.toggleAutoSpin()">SPIN</button>
           </div>
           <div class="gx-stage">
             <div id="gbp-xray-holder" class="gx-canvas-holder"></div>
             <div class="gx-cam-bar">
-              <button class="gx-cam-btn active" data-preset="showroom" onclick="KK.GarageBlueprint.setCameraPreset('showroom')">✨ 3/4 VIEW</button>
-              <button class="gx-cam-btn" data-preset="wheels" onclick="KK.GarageBlueprint.setCameraPreset('wheels')">🛞 WHEELS</button>
-              <button class="gx-cam-btn" data-preset="side" onclick="KK.GarageBlueprint.setCameraPreset('side')">📐 SIDE</button>
-              <button class="gx-cam-btn" data-preset="rear" onclick="KK.GarageBlueprint.setCameraPreset('rear')">🔦 REAR</button>
+              <button class="gx-cam-btn active" data-preset="showroom" onclick="KK.GarageBlueprint.setCameraPreset('showroom')">3/4</button>
+              <button class="gx-cam-btn" data-preset="wheels" onclick="KK.GarageBlueprint.setCameraPreset('wheels')">WHEELS</button>
+              <button class="gx-cam-btn" data-preset="side" onclick="KK.GarageBlueprint.setCameraPreset('side')">SIDE</button>
+              <button class="gx-cam-btn" data-preset="rear" onclick="KK.GarageBlueprint.setCameraPreset('rear')">REAR</button>
             </div>
           </div>
-          <div class="small muted" style="text-align:center;margin-top:6px;font-family:monospace;">Drag to Orbit • Scroll to Zoom • Changes Apply Live</div>
         </div>
 
         <div class="cosmetics-panel">
-          <div class="cos-card">
-            <div class="cos-card-title">
-              <span>🎨 BODY PAINT ${g.wantedStars > 0 ? "<b style='color:#ff5c77;'>• PAY 'N' SPRAY CLEARS WANTED!</b>" : ""}</span>
-              <input type="color" value="${vs.paintColor}" oninput="window.__GAME__.setPaintColor(this.value, true)" onchange="window.__GAME__.setPaintColor(this.value, false)" style="width:36px;height:22px;cursor:pointer;border:none;background:transparent;" title="Custom Paint Color" />
-            </div>
-            <div class="swatch-row">
-              ${paintSwatches.map((sw) => `<button class="color-swatch ${(vs.paintColor || "").toLowerCase() === sw.hex ? "active" : ""}" style="background:${sw.hex};" title="${sw.name}" onclick="window.__GAME__.setPaintColor('${sw.hex}'); this.parentNode.querySelectorAll('.color-swatch').forEach(b=>b.classList.remove('active')); this.classList.add('active');"></button>`).join("")}
-            </div>
-          </div>
-
-          <div class="cos-card">
-            <div class="cos-card-title">
-              <span>✨ PAINT MATERIAL (${finishList.length} FINISHES)</span>
-              <span id="val-pfinish-cos" class="small muted">${(KK.PAINT_FINISHES && KK.PAINT_FINISHES[curFinish]) ? KK.PAINT_FINISHES[curFinish].name : curFinish}</span>
-            </div>
-            <div class="finish-grid">
-              ${finishList.map((fn) => `<button class="finish-chip ${curFinish === fn.id ? "active" : ""}" data-finish="${fn.id}" title="${fn.desc || fn.name}" onclick="window.__GAME__.setPaintFinish('${fn.id}'); this.parentNode.querySelectorAll('.finish-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active'); const lbl=document.getElementById('val-pfinish-cos'); if(lbl) lbl.textContent='${fn.name}';"><span class="finish-orb finish-orb-${fn.id}"></span><span class="finish-lbl">${fn.name}</span></button>`).join("")}
-            </div>
-          </div>
-
-          <div class="cos-card">
-            <div class="cos-card-title">
-              <span>🛞 RIM STYLE (${rimList.length} DESIGNS)</span>
-              <span id="val-rimstyle-cos" class="small muted">${(KK.RIM_STYLES && KK.RIM_STYLES[curRim]) ? KK.RIM_STYLES[curRim].name : curRim}</span>
-            </div>
-            <div class="rim-grid">
-              ${rimList.map((r) => `<button class="rim-chip ${curRim === r.id ? "active" : ""}" onclick="window.__GAME__.setRimStyle('${r.id}'); this.parentNode.querySelectorAll('.rim-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active'); const lbl=document.getElementById('val-rimstyle-cos'); if(lbl) lbl.textContent='${r.name.replace(/'/g, "\\'")}';">${r.name}</button>`).join("")}
-            </div>
-          </div>
-
-          <div class="cos-card">
-            <div class="cos-card-title"><span>✨ RIM &amp; BRAKE CALIPER FINISH</span></div>
-            <div style="display:grid;grid-template-columns:1fr 1fr;gap:10px;">
-              <div>
-                <div class="small muted" style="margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
-                  <span>Rim Color</span>
-                  <input id="cos-rim-picker" type="color" value="${vs.rimColor || "#c8d0d8"}" oninput="window.__GAME__.setRimColor(this.value, true)" onchange="window.__GAME__.setRimColor(this.value, false)" style="width:28px;height:18px;cursor:pointer;" />
-                </div>
-                <div class="swatch-row">
-                  ${rimSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setRimColor('${hex}', false)"></button>`).join("")}
-                </div>
-              </div>
-              <div>
-                <div class="small muted" style="margin-bottom:5px;display:flex;justify-content:space-between;align-items:center;">
-                  <span>Brake Caliper</span>
-                  <input id="cos-caliper-picker" type="color" value="${vs.caliperColor || "#d92626"}" oninput="window.__GAME__.setCaliperColor(this.value, true)" onchange="window.__GAME__.setCaliperColor(this.value, false)" style="width:28px;height:18px;cursor:pointer;" />
-                </div>
-                <div class="swatch-row">
-                  ${caliperSwatches.map((hex) => `<button class="color-swatch" style="width:20px;height:20px;background:${hex};" onclick="window.__GAME__.setCaliperColor('${hex}', false)"></button>`).join("")}
-                </div>
-              </div>
-            </div>
-          </div>
-
-          <div class="cos-card">
-            <div class="cos-card-title">
-              <span>🪪 CUSTOM LICENSE PLATE</span>
-              <button class="btn small" onclick="window.__GAME__.resetLicensePlate()">↺ FACTORY</button>
-            </div>
-            <div style="display:flex;gap:8px;align-items:center;margin-bottom:8px;">
-              <input id="cos-plate-input" type="text" maxlength="9"
-                value="${(vs.customPlate || "").replace(/"/g, "&quot;")}"
-                placeholder="${(g.vehicleRig && g.vehicleRig.defaultPlateText) ? g.vehicleRig.defaultPlateText : "KK-452"}"
-                onkeydown="event.stopPropagation()" onkeyup="event.stopPropagation()"
-                oninput="window.__GAME__.setLicensePlate(this.value, undefined, true)"
-                onchange="window.__GAME__.setLicensePlate(this.value, undefined, false)"
-                style="flex:1;background:#10151c;color:#f2f6fb;border:1px solid #304254;border-radius:6px;padding:6px 10px;font-family:monospace;font-weight:700;font-size:14px;letter-spacing:1.5px;text-transform:uppercase;outline:none;" />
-            </div>
-            <div style="display:flex;gap:6px;flex-wrap:wrap;">
-              ${[
-                { id: "white", label: "CLASSIC", bg: "#f2f4f7", fg: "#111418" },
-                { id: "black", label: "BLACKOUT", bg: "#14171d", fg: "#f4f7fb" },
-                { id: "gold",  label: "VIP GOLD", bg: "#e8c452", fg: "#16120a" },
-                { id: "red",   label: "DIPLOMAT", bg: "#b51d29", fg: "#ffffff" },
-                { id: "green", label: "MILITARY", bg: "#293b26", fg: "#e8eee2" }
-              ].map((ps) => `<button class="rim-chip plate-style-chip ${(vs.plateStyle || "white") === ps.id ? "active" : ""}" data-pstyle="${ps.id}" onclick="window.__GAME__.setLicensePlate(undefined, '${ps.id}', false); this.parentNode.querySelectorAll('.plate-style-chip').forEach(b=>b.classList.remove('active')); this.classList.add('active');" style="display:inline-flex;align-items:center;gap:5px;"><span style="width:10px;height:10px;border-radius:2px;background:${ps.bg};border:1px solid rgba(255,255,255,0.35);display:inline-block;"></span>${ps.label}</button>`).join("")}
-            </div>
-          </div>
-
-          <div class="cos-card">
-            <div class="cos-card-title">
-              <span>📏 LIVE STANCE &amp; FITMENT</span>
-              <button class="btn small" onclick="window.__GAME__.resetSuspensionDefaults()">↺ FACTORY</button>
-            </div>
-            <div class="slider-group">
-              <label>Tire Size Scale: <b id="val-tsize-cos">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b> <span class="small muted">(78% Stance — 130% Monster)</span></label>
-              <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize-cos').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" />
-            </div>
-            <div class="slider-group">
-              <label>Wheel Offset / Track: <b id="val-woff-cos">${Math.round((t.wheelOffset || 0) * 100) >= 0 ? "+" : ""}${Math.round((t.wheelOffset || 0) * 100)} cm</b></label>
-              <input type="range" min="-0.16" max="0.18" step="0.01" value="${(t.wheelOffset || 0).toFixed(2)}" oninput="const cm=Math.round(parseFloat(this.value)*100); document.getElementById('val-woff-cos').textContent=(cm>=0?'+':'')+cm+' cm'; window.__GAME__.setTune('wheelOffset', parseFloat(this.value))" />
-            </div>
-            <div class="slider-group">
-              <label>Ride Height / Lift: <b id="val-rh-cos">${(t.rideHeight * 100).toFixed(0)} cm</b></label>
-              <input type="range" min="-0.08" max="${maxLift}" step="0.01" value="${t.rideHeight}" oninput="document.getElementById('val-rh-cos').textContent=(this.value*100).toFixed(0)+' cm'; window.__GAME__.setTune('rideHeight', parseFloat(this.value))" />
-            </div>
-            <div class="slider-group" style="margin-bottom:0;">
-              <label>Wheel Camber: <b id="val-camb-cos">${t.camberDeg.toFixed(1)}°</b></label>
-              <input type="range" min="-8.0" max="4.0" step="0.5" value="${t.camberDeg}" oninput="document.getElementById('val-camb-cos').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('camberDeg', parseFloat(this.value))" />
-            </div>
-          </div>
+          ${extTabsHtml}
+          ${panelHtml}
         </div>
       </div>`;
   },
@@ -1359,73 +1239,140 @@ KK.GarageBlueprint = {
   renderTuningStudio(ui, vs, spec) {
     const curEng = KK.ENGINES[vs.engineId];
     const t = vs.tuning;
+    const isTank = !!spec.isTracked;
     const maxLift = vs.upgrades.hdSuspension ? 0.28 : 0.16;
     const maxBoost = vs.upgrades.twinTurboKit ? 30 : (vs.upgrades.turboKit ? 24 : (curEng.stockTurbo ? (curEng.stockBoostPsi || 14) : 0));
+    const tuneTab = ui.tuneSubTab || "stance";
 
     const gearsHtml = t.gears.map((gr, idx) =>
       `<div class="gear-box"><label>G${idx + 1}: <b id="val-gear-${idx}">${gr.toFixed(2)}</b></label>
        <input type="range" min="0.55" max="8.20" step="0.05" value="${gr}" oninput="document.getElementById('val-gear-${idx}').textContent=parseFloat(this.value).toFixed(2); window.__GAME__.setGearRatio(${idx}, parseFloat(this.value))" /></div>`
     ).join("");
 
-    return `
-      <div class="preset-strip">
-        <span class="small" style="font-weight:800;color:#00e5ff;">⚡ 1-CLICK TUNING PRESETS:</span>
-        <button class="btn small" onclick="window.__GAME__.applyTuningPreset('stock')">🏭 FACTORY STOCK</button>
-        <button class="btn small primary" onclick="window.__GAME__.applyTuningPreset('tarmac')">🏁 TARMAC / DRIFT</button>
-        <button class="btn small accent" onclick="window.__GAME__.applyTuningPreset('mud')">🪵 DEEP MUD CRAWL</button>
-        <button class="btn small warn" onclick="window.__GAME__.applyTuningPreset('dune')">🏜 DESERT DUNE RAID</button>
-        <button class="btn small" style="margin-left:auto;" onclick="window.__GAME__.resetSuspensionDefaults()">↺ RESET SUSPENSION</button>
-      </div>
+    const bbPct = Math.round((typeof t.brakeBias === "number" ? t.brakeBias : 0.68) * 100);
+    const isAwdCar = (spec.driveType === "AWD_FULL" && spec.wheels && spec.wheels.length === 4);
+    const curAwdF = (typeof t.awdFrontBias === "number") ? t.awdFrontBias : (spec.id === "evo" ? 0.45 : (spec.id === "wrx" ? 0.35 : 0.25));
+    const awdFPct = Math.round(curAwdF * 100);
+    const hasWingAero = (typeof spec.aeroDownforceCl === "number" && spec.aeroDownforceCl >= 0.15);
+    const aeroTrimVal = (typeof t.aeroTrim === "number") ? t.aeroTrim : 1.0;
+    const aeroPct = Math.round(aeroTrimVal * 100);
 
-      <div class="two-col" style="grid-template-columns: 375px 1fr;gap:14px;">
-        <div>
-          <h4>LIVE DYNO TELEMETRY &amp; POWER</h4>
-          <canvas id="dyno-canvas" width="370" height="175"></canvas>
-          <div class="slider-group" style="margin-top:8px;">
-            <label>Turbo Boost Pressure: <b id="val-boost">${t.boostPsi.toFixed(1)} PSI</b> ${maxBoost === 0 ? "(No Turbo Installed)" : ""}</label>
+    let rightPanel = "";
+    if (tuneTab === "power") {
+      rightPanel = `
+        <div class="cos-card">
+          <div class="cos-card-title"><span>BOOST &amp; FINAL DRIVE</span></div>
+          <div class="slider-group">
+            <label>Turbo Boost: <b id="val-boost">${t.boostPsi.toFixed(1)} PSI</b> ${maxBoost === 0 ? "(Stock N/A)" : ""}</label>
             <input type="range" min="0" max="${Math.max(1, maxBoost)}" step="0.5" value="${t.boostPsi}" ${maxBoost === 0 ? "disabled" : ""}
               oninput="window.__GAME__.setTune('boostPsi', parseFloat(this.value))" />
           </div>
-
-          <h4 style="margin-top:12px;">GEARBOX RATIOS (${t.gears.length}-SPD)</h4>
-          <div class="slider-group">
-            <label>Final Drive (Crawl ↔ Top Speed): <b id="val-fd">${t.finalDrive.toFixed(2)} : 1</b></label>
+          <div class="slider-group" style="margin-bottom:0;">
+            <label>Final Drive: <b id="val-fd">${t.finalDrive.toFixed(2)} : 1</b></label>
             <input type="range" min="2.80" max="7.50" step="0.05" value="${t.finalDrive}" oninput="window.__GAME__.setTune('finalDrive', parseFloat(this.value))" />
           </div>
+        </div>
+        <div class="cos-card">
+          <div class="cos-card-title"><span>GEAR RATIOS (${t.gears.length}-SPD)</span></div>
           <div class="gears-grid">${gearsHtml}</div>
+        </div>`;
+    } else if (tuneTab === "handling") {
+      rightPanel = `
+        <div class="cos-card">
+          <div class="cos-card-title"><span>BRAKE BALANCE</span></div>
+          <div class="slider-group" style="margin-bottom:0;">
+            <label>Front / Rear Bias: <b id="val-bb">${bbPct}% F / ${100 - bbPct}% R</b></label>
+            <input type="range" min="0.45" max="0.85" step="0.01" value="${(bbPct / 100).toFixed(2)}"
+              oninput="const p=Math.round(parseFloat(this.value)*100); document.getElementById('val-bb').textContent=p+'% F / '+(100-p)+'% R'; window.__GAME__.setTune('brakeBias', parseFloat(this.value))" />
+          </div>
+        </div>
+        ${isAwdCar ? `
+        <div class="cos-card">
+          <div class="cos-card-title">
+            <span>AWD TORQUE SPLIT</span>
+            <button class="btn small ghost" onclick="window.__GAME__.setTune('awdFrontBias', null); document.getElementById('val-awdsplit').textContent='AUTO';">AUTO</button>
+          </div>
+          <div class="slider-group" style="margin-bottom:0;">
+            <label>Split: <b id="val-awdsplit">${typeof t.awdFrontBias === "number" ? (awdFPct + "% F / " + (100 - awdFPct) + "% R") : "AUTO"}</b></label>
+            <input type="range" min="0.10" max="0.50" step="0.05" value="${curAwdF.toFixed(2)}"
+              oninput="const p=Math.round(parseFloat(this.value)*100); document.getElementById('val-awdsplit').textContent=p+'% F / '+(100-p)+'% R'; window.__GAME__.setTune('awdFrontBias', parseFloat(this.value))" />
+          </div>
+        </div>` : ""}
+        ${hasWingAero ? `
+        <div class="cos-card">
+          <div class="cos-card-title"><span>AERO WING ANGLE</span></div>
+          <div class="slider-group" style="margin-bottom:0;">
+            <label>Downforce: <b id="val-aero">${aeroPct}%</b></label>
+            <input type="range" min="0.50" max="1.50" step="0.05" value="${aeroTrimVal.toFixed(2)}"
+              oninput="document.getElementById('val-aero').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('aeroTrim', parseFloat(this.value))" />
+          </div>
+        </div>` : ""}`;
+    } else {
+      rightPanel = `
+        <div class="cos-card">
+          <div class="cos-card-title">
+            <span>SUSPENSION &amp; LIVE STANCE</span>
+            <button class="btn small" onclick="window.__GAME__.resetSuspensionDefaults()">↺ RESET</button>
+          </div>
+          <div class="tune-card-grid">
+            <div class="slider-group"><label>Ride Height: <b id="val-rh">${(t.rideHeight * 100).toFixed(0)} cm</b></label>
+              <input type="range" min="-0.08" max="${maxLift}" step="0.01" value="${t.rideHeight}" oninput="document.getElementById('val-rh').textContent=(this.value*100).toFixed(0)+' cm'; window.__GAME__.setTune('rideHeight', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Stiffness: <b id="val-stiff">${(t.springStiffness * 100).toFixed(0)}%</b></label>
+              <input type="range" min="0.50" max="2.20" step="0.05" value="${t.springStiffness}" oninput="document.getElementById('val-stiff').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('springStiffness', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Rebound: <b id="val-damp">${(t.damperRebound * 100).toFixed(0)}%</b></label>
+              <input type="range" min="0.40" max="2.20" step="0.05" value="${t.damperRebound}" oninput="document.getElementById('val-damp').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('damperRebound', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Anti-Roll: <b id="val-arb">${(t.antiRoll * 100).toFixed(0)}%</b></label>
+              <input type="range" min="0.30" max="2.20" step="0.05" value="${t.antiRoll}" oninput="document.getElementById('val-arb').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('antiRoll', parseFloat(this.value))" /></div>
+            ${!isTank ? `
+            <div class="slider-group"><label>Camber: <b id="val-camb">${t.camberDeg.toFixed(1)}°</b></label>
+              <input type="range" min="-8.0" max="4.0" step="0.5" value="${t.camberDeg}" oninput="document.getElementById('val-camb').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('camberDeg', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Toe: <b id="val-toe">${t.toeDeg.toFixed(1)}°</b></label>
+              <input type="range" min="-3.0" max="3.0" step="0.2" value="${t.toeDeg}" oninput="document.getElementById('val-toe').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('toeDeg', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Tire Size: <b id="val-tsize-tune">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b></label>
+              <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize-tune').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Wheel Offset: <b id="val-woff-tune">${Math.round((t.wheelOffset || 0) * 100) >= 0 ? "+" : ""}${Math.round((t.wheelOffset || 0) * 100)} cm</b></label>
+              <input type="range" min="-0.16" max="0.18" step="0.01" value="${(t.wheelOffset || 0).toFixed(2)}" oninput="const cm=Math.round(parseFloat(this.value)*100); document.getElementById('val-woff-tune').textContent=(cm>=0?'+':'')+cm+' cm'; window.__GAME__.setTune('wheelOffset', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Front PSI: <b id="val-fpsi">${t.frontPsi}</b></label>
+              <input type="range" min="10" max="42" step="1" value="${t.frontPsi}" oninput="document.getElementById('val-fpsi').textContent=this.value; window.__GAME__.setTune('frontPsi', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Rear PSI: <b id="val-rpsi">${t.rearPsi}</b></label>
+              <input type="range" min="10" max="42" step="1" value="${t.rearPsi}" oninput="document.getElementById('val-rpsi').textContent=this.value; window.__GAME__.setTune('rearPsi', parseFloat(this.value))" /></div>
+            ` : ""}
+          </div>
+        </div>`;
+    }
+
+    return `
+      <div class="preset-strip" style="margin-bottom:8px;">
+        <span class="small" style="font-weight:800;color:#38bdf8;">PRESETS:</span>
+        <button class="btn small" onclick="window.__GAME__.applyTuningPreset('stock')">STOCK</button>
+        <button class="btn small primary" onclick="window.__GAME__.applyTuningPreset('tarmac')">TARMAC</button>
+        <button class="btn small accent" onclick="window.__GAME__.applyTuningPreset('mud')">MUD</button>
+        <button class="btn small warn" onclick="window.__GAME__.applyTuningPreset('dune')">DUNE</button>
+      </div>
+
+      <div class="cpm-tune-layout">
+        <div>
+          <div class="gx-stage" style="height:260px;">
+            <div id="gbp-xray-holder" class="gx-canvas-holder"></div>
+            <div class="gx-cam-bar">
+              <button class="gx-cam-btn active" data-preset="showroom" onclick="KK.GarageBlueprint.setCameraPreset('showroom')">3/4</button>
+              <button class="gx-cam-btn" data-preset="wheels" onclick="KK.GarageBlueprint.setCameraPreset('wheels')">WHEELS</button>
+              <button class="gx-cam-btn" data-preset="side" onclick="KK.GarageBlueprint.setCameraPreset('side')">SIDE</button>
+              <button class="gx-cam-btn" data-preset="rear" onclick="KK.GarageBlueprint.setCameraPreset('rear')">REAR</button>
+            </div>
+          </div>
+          <div class="cpm-dyno-wrap">
+            <canvas id="dyno-canvas" width="420" height="145"></canvas>
+          </div>
         </div>
 
         <div>
-          <h4>SUSPENSION GEOMETRY, STANCE &amp; TIRE PRESSURE</h4>
-          <div class="tune-card-grid">
-            <div class="slider-group"><label>Ride Height / Lift Kit: <b id="val-rh">${(t.rideHeight * 100).toFixed(0)} cm</b></label>
-              <input type="range" min="-0.08" max="${maxLift}" step="0.01" value="${t.rideHeight}" oninput="document.getElementById('val-rh').textContent=(this.value*100).toFixed(0)+' cm'; window.__GAME__.setTune('rideHeight', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Spring Stiffness: <b id="val-stiff">${(t.springStiffness * 100).toFixed(0)}%</b></label>
-              <input type="range" min="0.50" max="2.20" step="0.05" value="${t.springStiffness}" oninput="document.getElementById('val-stiff').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('springStiffness', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Damper Rebound: <b id="val-damp">${(t.damperRebound * 100).toFixed(0)}%</b></label>
-              <input type="range" min="0.40" max="2.20" step="0.05" value="${t.damperRebound}" oninput="document.getElementById('val-damp').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('damperRebound', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Anti-Roll Bar: <b id="val-arb">${(t.antiRoll * 100).toFixed(0)}%</b></label>
-              <input type="range" min="0.30" max="2.20" step="0.05" value="${t.antiRoll}" oninput="document.getElementById('val-arb').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('antiRoll', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Wheel Camber: <b id="val-camb">${t.camberDeg.toFixed(1)}°</b></label>
-              <input type="range" min="-8.0" max="4.0" step="0.5" value="${t.camberDeg}" oninput="document.getElementById('val-camb').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('camberDeg', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Wheel Toe Angle: <b id="val-toe">${t.toeDeg.toFixed(1)}°</b></label>
-              <input type="range" min="-3.0" max="3.0" step="0.2" value="${t.toeDeg}" oninput="document.getElementById('val-toe').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('toeDeg', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Front Tire PSI: <b id="val-fpsi">${t.frontPsi} PSI</b></label>
-              <input type="range" min="10" max="42" step="1" value="${t.frontPsi}" oninput="document.getElementById('val-fpsi').textContent=this.value+' PSI'; window.__GAME__.setTune('frontPsi', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Rear Tire PSI: <b id="val-rpsi">${t.rearPsi} PSI</b></label>
-              <input type="range" min="10" max="42" step="1" value="${t.rearPsi}" oninput="document.getElementById('val-rpsi').textContent=this.value+' PSI'; window.__GAME__.setTune('rearPsi', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Tire Size Scale: <b id="val-tsize-tune">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b></label>
-              <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize-tune').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Wheel Offset / Track: <b id="val-woff-tune">${Math.round((t.wheelOffset || 0) * 100) >= 0 ? "+" : ""}${Math.round((t.wheelOffset || 0) * 100)} cm</b></label>
-              <input type="range" min="-0.16" max="0.18" step="0.01" value="${(t.wheelOffset || 0).toFixed(2)}" oninput="const cm=Math.round(parseFloat(this.value)*100); document.getElementById('val-woff-tune').textContent=(cm>=0?'+':'')+cm+' cm'; window.__GAME__.setTune('wheelOffset', parseFloat(this.value))" /></div>
+          <div class="cpm-subtabs">
+            <button class="cpm-subtab ${tuneTab === "stance" ? "active" : ""}" onclick="window.__GAME__.ui.tuneSubTab='stance'; window.__GAME__.ui.renderGarage();">SUSPENSION &amp; STANCE</button>
+            <button class="cpm-subtab ${tuneTab === "power" ? "active" : ""}" onclick="window.__GAME__.ui.tuneSubTab='power'; window.__GAME__.ui.renderGarage();">POWER &amp; GEARS</button>
+            <button class="cpm-subtab ${tuneTab === "handling" ? "active" : ""}" onclick="window.__GAME__.ui.tuneSubTab='handling'; window.__GAME__.ui.renderGarage();">HANDLING</button>
           </div>
-
-          <div class="info-box small" style="margin-top:10px;line-height:1.55;">
-            <b>Straight-Line vs. Drift Tuning Guide (GT-R / WRX / Evo):</b><br/>
-            • <b>200+ km/h Straight-Line Stability:</b> Mount <b>Apex Semi-Slick Sport</b> tires (<b>Kurogane/Valkyrie</b>), set <b>Camber -1° to -2°</b>, <b>Toe 0.0°</b>, <b>PSI 32–36</b>, and keep your <b>Tie-Rods</b> repaired to 100% (bent tie-rods pull hard at speed!).<br/>
-            • <b>Controlled Drifting:</b> Tap <b>[Space]</b> handbrake above 20 km/h on entry, or raise Rear PSI slightly above Front PSI.<br/>
-            • <b>Snow / Mud / Sand:</b> Swap to <b>Arctic Studded</b>, <b>Mud M/T</b>, or <b>Sand Paddle</b> compounds with <b>Boreal 10-Ply</b> or <b>Valkyrie Kevlar</b> sidewalls (stops mountain rock blowouts!) and air down to <b>12–16 PSI</b>.
-          </div>
+          ${rightPanel}
         </div>
       </div>`;
   }

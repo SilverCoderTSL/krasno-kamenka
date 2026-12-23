@@ -3391,3 +3391,85 @@ body.gfx-low *::after {
   border-radius: 5px; padding: 3px 6px; font-family: monospace; font-size: 12px;
 }
 
+/* ============================================================================
+   v32.20.0 CPM2-INSPIRED STREAMLINED GARAGE UI
+   ============================================================================ */
+.cpm-service-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 10px; flex-wrap: wrap;
+  padding: 6px 12px; margin-bottom: 10px; border-radius: 8px;
+  background: rgba(11, 18, 28, 0.92); border: 1px solid rgba(56, 189, 248, 0.24);
+}
+.cpm-rig-meta { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+.cpm-rig-meta strong { font-size: 13px; color: #f8fafc; letter-spacing: 0.3px; }
+.cpm-pill {
+  font-family: monospace; font-size: 10.5px; font-weight: 800; padding: 2px 7px; border-radius: 4px;
+  background: rgba(30, 41, 59, 0.85); border: 1px solid rgba(148, 163, 184, 0.22); color: #cbd5e1;
+}
+.cpm-service-btns { display: flex; align-items: center; gap: 6px; flex-wrap: wrap; }
+
+/* Compact CPM2 Vehicle Cards with Visual Spec Bars */
+.cpm-veh-card {
+  display: flex; flex-direction: column; gap: 7px; padding: 10px 11px; border-radius: 8px;
+  background: rgba(13, 21, 32, 0.92); border: 1px solid rgba(148, 163, 184, 0.18);
+  transition: border-color 0.14s ease, transform 0.14s ease;
+}
+.cpm-veh-card:hover { border-color: rgba(56, 189, 248, 0.55); transform: translateY(-1px); }
+.cpm-veh-card.selected { border-color: #2de08b; box-shadow: 0 0 12px rgba(45, 224, 139, 0.22); }
+.cpm-veh-top { display: flex; align-items: center; justify-content: space-between; gap: 6px; }
+.cpm-veh-title { display: flex; align-items: center; gap: 7px; min-width: 0; }
+.cpm-veh-title strong { font-size: 13px; color: #f8fafc; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpm-veh-sub { font-size: 10.5px; color: #94a3b8; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+.cpm-spec-bars { display: grid; grid-template-columns: repeat(3, 1fr); gap: 6px; }
+.cpm-sbar { display: flex; flex-direction: column; gap: 2px; }
+.cpm-sbar-row { display: flex; justify-content: space-between; font-family: monospace; font-size: 9.5px; color: #94a3b8; }
+.cpm-sbar-row b { color: #e2e8f0; }
+.cpm-sbar-track { height: 4px; border-radius: 2px; background: rgba(255, 255, 255, 0.09); overflow: hidden; }
+.cpm-sbar-fill { height: 100%; border-radius: 2px; }
+.cpm-veh-foot { display: flex; align-items: center; justify-content: space-between; gap: 6px; margin-top: auto; padding-top: 4px; border-top: 1px solid rgba(148, 163, 184, 0.12); }
+.cpm-veh-tags { display: flex; gap: 4px; font-family: monospace; font-size: 10px; color: #94a3b8; }
+
+/* Segmented CPM2 Sub-Tabs */
+.cpm-subtabs {
+  display: flex; gap: 4px; padding: 3px; border-radius: 7px; margin-bottom: 8px;
+  background: rgba(8, 13, 21, 0.9); border: 1px solid rgba(148, 163, 184, 0.18);
+}
+.cpm-subtab {
+  flex: 1; text-align: center; padding: 6px 8px; border-radius: 5px; border: none; cursor: pointer;
+  background: transparent; color: #94a3b8; font-family: monospace; font-size: 11px; font-weight: 800;
+  letter-spacing: 0.4px; transition: background 0.12s ease, color 0.12s ease;
+}
+.cpm-subtab:hover { color: #e2e8f0; background: rgba(56, 189, 248, 0.10); }
+.cpm-subtab.active { background: #0e7490; color: #ffffff; box-shadow: 0 0 8px rgba(56, 189, 248, 0.35); }
+.cpm-subtab.warn { color: #fde047; }
+.cpm-subtab.crit { color: #fca5a5; }
+
+/* Compact Part Selector Strip inside Category */
+.cpm-part-strip { display: flex; gap: 5px; flex-wrap: wrap; margin-bottom: 8px; }
+.cpm-part-btn {
+  padding: 4px 9px; border-radius: 5px; border: 1px solid rgba(148, 163, 184, 0.24);
+  background: rgba(15, 23, 36, 0.9); color: #cbd5e1; font-size: 11px; font-weight: 700; cursor: pointer;
+}
+.cpm-part-btn:hover { border-color: #38bdf8; color: #fff; }
+.cpm-part-btn.active { background: rgba(14, 165, 233, 0.24); border-color: #38bdf8; color: #fff; }
+.cpm-part-btn.warn { border-color: #fbbf24; }
+.cpm-part-btn.crit { border-color: #f43f5e; color: #fecdd3; }
+
+/* Collapsible Smart Repair Bar */
+.cpm-repair-bar {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px; flex-wrap: wrap;
+  padding: 5px 10px; margin-bottom: 8px; border-radius: 6px;
+  background: rgba(11, 18, 28, 0.85); border: 1px solid rgba(45, 224, 139, 0.28);
+  font-size: 11px; font-weight: 800;
+}
+.cpm-repair-bar.has-dmg { border-color: rgba(251, 191, 36, 0.55); background: rgba(34, 24, 10, 0.65); }
+
+/* Live 3D + Dyno Tuning Layout */
+.cpm-tune-layout { display: grid; grid-template-columns: 1.05fr 1fr; gap: 12px; align-items: start; }
+@media (max-width: 960px) { .cpm-tune-layout { grid-template-columns: 1fr; } }
+.cpm-dyno-wrap {
+  margin-top: 8px; padding: 6px 8px; border-radius: 8px;
+  background: rgba(10, 16, 24, 0.92); border: 1px solid rgba(56, 189, 248, 0.22);
+}
+.cpm-dyno-wrap canvas { width: 100%; height: auto; display: block; border-radius: 4px; }
+
+

@@ -131,7 +131,7 @@ Object.assign(KK.UIManager.prototype, {
         </div>
         <div style="display:flex;gap:8px;flex-wrap:wrap;">
           ${this.garageTab !== "blueprint" || this.selectedModuleId !== "tires_psi"
-            ? `<button class="btn primary small tut-highlight-pulse" onclick="window.__GAME__.ui.garageTab='blueprint'; window.__GAME__.ui.selectedModuleId='tires_psi'; document.querySelectorAll('.garage-tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab==='blueprint')); window.__GAME__.ui.renderGarage();">👇 JUMP TO TIRES PANEL</button>`
+            ? `<button class="btn primary small tut-highlight-pulse" onclick="window.__GAME__.ui.garageTab='blueprint'; window.__GAME__.ui.bpCategory='chassis'; window.__GAME__.ui.selectedModuleId='tires_psi'; document.querySelectorAll('.garage-tab-btn').forEach(b=>b.classList.toggle('active',b.dataset.tab==='blueprint')); window.__GAME__.ui.renderGarage();">👇 JUMP TO TIRES PANEL</button>`
             : ""}
           ${!vs.upgrades.mudTires
             ? `<button class="btn accent small tut-highlight-pulse" onclick="window.__GAME__.buyUpgrade('mudTires')">👉 BUY 37" LIFT TIRES ($${KK.UPGRADES.mudTires.price.toLocaleString()})</button>`
@@ -163,31 +163,35 @@ Object.assign(KK.UIManager.prototype, {
     const isRookie = g.isRookieProtected ? g.isRookieProtected() : false;
     const reliefSt = g.canClaimReliefGrant ? g.canClaimReliefGrant() : { eligible: false, cooldownSec: 0 };
 
-    // Persistent Unified Service Strip across ALL Garage tabs
+    // Persistent Slim CPM2 Service Bar (only shows actionable buttons — zero clutter!)
+    const needsWash = dirtPct >= 5;
+    const needsRepair = totalRepairCost > 0 && avgHp < 99;
+    const needsFuel = vs.fuel < spec.fuelCapacity * 0.98 && fuelCost > 0;
     const serviceStripHtml = `
-      <div class="garage-service-strip">
-        <div class="garage-rig-summary">
+      <div class="cpm-service-bar">
+        <div class="cpm-rig-meta">
           <strong>${spec.name}</strong>
-          <span class="small muted">• ${curEng ? curEng.name : ""} • Avg HP: <b style="color:${avgCol};">${avgHp}%</b> • Lights L:${hlL}% R:${hlR}%</span>
-          ${isBukhanka ? `<span class="badge" style="background:#1a3626;color:#4ade80;border:1px solid #2de08b66;">🔧 SOVIET SURPLUS (-82%)</span>` : ""}
-          ${isRookie ? `<span class="badge" style="background:#1c2d42;color:#38bdf8;border:1px solid #38bdf866;">🛡 ROOKIE INS. (-50%)</span>` : ""}
+          <span class="cpm-pill" style="color:${avgCol};border-color:${avgCol}44;">HP ${avgHp}%</span>
+          <span class="cpm-pill">⛽ ${Math.round((vs.fuel / Math.max(1, spec.fuelCapacity)) * 100)}%</span>
+          ${isBukhanka ? `<span class="cpm-pill" style="color:#4ade80;border-color:#2de08b44;">SURPLUS -82%</span>` : ""}
+          ${isRookie ? `<span class="cpm-pill" style="color:#38bdf8;border-color:#38bdf844;">ROOKIE -50%</span>` : ""}
         </div>
-        <div class="garage-service-actions">
-          ${reliefSt.eligible ? `<button class="btn accent small tut-highlight-pulse" onclick="window.__GAME__.claimReliefGrant()">🏛 +$2,500 RELIEF GRANT</button>` : ""}
-          <button class="btn primary small" onclick="window.__GAME__.washVehicle()">🧼 WASH (${dirtPct}% • $${washCost})</button>
-          <button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">🔧 OVERHAUL ($${totalRepairCost.toLocaleString()})</button>
-          <button class="btn small" onclick="window.__GAME__.garageRefuel(${fuelCost})">⛽ ${vs.fuel.toFixed(0)}/${spec.fuelCapacity}L ($${fuelCost})</button>
-          <button class="btn small" onclick="window.__GAME__.garageRestockTires()">⭕ SPARES (${vs.spareTires || 0} • $${tireCost})</button>
-          ${isArmedActive ? `<button class="btn primary small" onclick="window.__GAME__.resupplyTankAmmo()">💣 ORDNANCE ${(spec && spec.isSchreckensfurst) ? "(FREE)" : "($1,800)"}</button>` : ""}
+        <div class="cpm-service-btns">
+          ${reliefSt.eligible ? `<button class="btn accent small tut-highlight-pulse" onclick="window.__GAME__.claimReliefGrant()">+$2,500 GRANT</button>` : ""}
+          ${needsWash ? `<button class="btn primary small" onclick="window.__GAME__.washVehicle()">🧼 WASH $${washCost}</button>` : ""}
+          ${needsRepair ? `<button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">🔧 REPAIR ALL $${totalRepairCost.toLocaleString()}</button>` : ""}
+          ${needsFuel ? `<button class="btn small" onclick="window.__GAME__.garageRefuel(${fuelCost})">⛽ FUEL $${fuelCost}</button>` : ""}
+          ${!spec.isTracked ? `<button class="btn small" onclick="window.__GAME__.garageRestockTires()" title="Restock Fresh Tires & Spares">⭕ SPARES (${vs.spareTires || 0})</button>` : ""}
+          ${isArmedActive ? `<button class="btn primary small" onclick="window.__GAME__.resupplyTankAmmo()">💣 AMMO ${(spec && spec.isSchreckensfurst) ? "FREE" : "$1,800"}</button>` : ""}
         </div>
       </div>`;
 
-    // Unmount 3D canvas whenever switching to non-3D tabs
-    if (this.garageTab !== "blueprint" && this.garageTab !== "cosmetics") {
+    // Unmount 3D canvas only on Fleet tab (Parts, Exterior & Tuning all use live 3D preview!)
+    if (this.garageTab !== "blueprint" && this.garageTab !== "cosmetics" && this.garageTab !== "tuning") {
       if (KK.GarageBlueprint && KK.GarageBlueprint.unmount3D) KK.GarageBlueprint.unmount3D();
     }
 
-    // 1. MANUFACTURER DEALERSHIP & PERSONAL GARAGE TAB
+    // 1. GARAGE / SHOP (CPM2 Compact Visual Spec-Bar Vehicle Picker)
     if (this.garageTab === "fleet") {
       const sb = this.selectedBrand;
       const gSearch = (this.garageSearch || "").trim().toLowerCase();
@@ -209,34 +213,59 @@ Object.assign(KK.UIManager.prototype, {
         const ownedState = g.ownedVehicles[vid];
         const installedEng = ownedState ? (KK.ENGINES[ownedState.engineId] || eng) : eng;
         const mfr = KK.MANUFACTURERS[s.brand];
-        return `<div class="card ${active ? "selected" : ""}">
-          <div class="card-head">
-            <div style="display:flex;align-items:center;gap:7px;">
+        const hpVal = installedEng ? (installedEng.stockHp || 150) : 150;
+        const tqVal = installedEng ? (installedEng.baseTorqueNm || 250) : 250;
+        const hpPct = Math.min(100, Math.round((hpVal / 1200) * 100));
+        const tqPct = Math.min(100, Math.round((tqVal / 2600) * 100));
+        const wtPct = Math.min(100, Math.round(((s.massKg || 2000) / 65000) * 100));
+        const massTxt = s.massKg >= 10000 ? (s.massKg / 1000).toFixed(1) + "t" : s.massKg + "kg";
+        const drvLbl = s.isTracked ? "TRACKED" : (s.driveType || "4WD").replace("_FULL", "").replace("_PART", "");
+        return `<div class="cpm-veh-card ${active ? "selected" : ""}" title="${(s.desc || "").replace(/"/g, "&quot;")}">
+          <div class="cpm-veh-top">
+            <div class="cpm-veh-title">
               ${mfr ? `<span class="mini-brand-logo">${mfr.logoSvg}</span>` : ""}
               <strong>${s.name}</strong>
             </div>
-            <span class="badge">${s.category}</span>
+            ${active ? `<span class="tag-ok" style="font-size:10px;">ACTIVE</span>` : (owned ? `<span class="cpm-pill" style="color:#2de08b;">OWNED</span>` : `<span class="cpm-pill" style="color:#ffd166;">$${s.price.toLocaleString()}</span>`)}
           </div>
-          <p class="small muted">${s.desc}</p>
-          <div class="stat-row"><span>Engine: <b style="color:#00e5ff;">${installedEng.layout}</b></span></div>
-          <div class="stat-row"><span>Power: <b>${installedEng.stockHp} HP / ${installedEng.baseTorqueNm} Nm</b></span><span>Steer: <b>${s.maxSteerDeg}°</b></span></div>
-          <div class="stat-row"><span>Susp: <b style="color:#ffd166;">${s.suspensionType.split("(")[0].trim()}</b></span></div>
-          <div class="stat-row"><span>Mass: <b>${s.massKg} kg</b></span><span>Bed: <b>${s.cargoSlots}</b></span><span>Gears: <b>${s.defaultGears.length}-Spd</b></span></div>
-          <div class="card-actions">${active ? `<span class="tag-ok">✓ ACTIVE RIG</span>` : (owned
-            ? `<button class="btn primary" onclick="window.__GAME__.switchVehicle('${vid}')">SELECT RIG</button>`
-            : `<button class="btn accent" onclick="window.__GAME__.buyVehicle('${vid}')">BUY $${s.price.toLocaleString()}</button>`)}</div></div>`;
+          <div class="cpm-veh-sub">${s.category} • ${installedEng ? installedEng.layout : ""}</div>
+          <div class="cpm-spec-bars">
+            <div class="cpm-sbar">
+              <div class="cpm-sbar-row"><span>HP</span><b>${hpVal}</b></div>
+              <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, hpPct)}%;background:#38bdf8;"></div></div>
+            </div>
+            <div class="cpm-sbar">
+              <div class="cpm-sbar-row"><span>NM</span><b>${tqVal}</b></div>
+              <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, tqPct)}%;background:#fbbf24;"></div></div>
+            </div>
+            <div class="cpm-sbar">
+              <div class="cpm-sbar-row"><span>MASS</span><b>${massTxt}</b></div>
+              <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, wtPct)}%;background:#a78bfa;"></div></div>
+            </div>
+          </div>
+          <div class="cpm-veh-foot">
+            <div class="cpm-veh-tags">
+              <span>${drvLbl}</span>
+              <span>•</span>
+              <span>${s.defaultGears.length}G</span>
+              ${s.cargoSlots > 0 ? `<span>• ${s.cargoSlots}📦</span>` : (s.gunName ? `<span>• ${s.gunName}</span>` : "")}
+            </div>
+            <div>${active ? "" : (owned
+              ? `<button class="btn primary small" onclick="window.__GAME__.switchVehicle('${vid}')">DRIVE</button>`
+              : `<button class="btn accent small" onclick="window.__GAME__.buyVehicle('${vid}')">BUY</button>`)}</div>
+          </div>
+        </div>`;
       };
 
       let html = `
         <div class="sub-tabs" style="margin-bottom:10px;">
-          <button class="sub-tab-btn ${sb === null ? "active" : ""}" onclick="window.__GAME__.ui.selectedBrand=null; window.__GAME__.ui.renderGarage();">🏢 BRAND DEALERSHIPS</button>
-          <button class="sub-tab-btn ${sb === "owned" ? "active" : ""}" onclick="window.__GAME__.ui.selectedBrand='owned'; window.__GAME__.ui.renderGarage();">🔑 MY GARAGE (${Object.keys(g.ownedVehicles).length})</button>
-          <button class="sub-tab-btn ${sb === "all" ? "active" : ""}" onclick="window.__GAME__.ui.selectedBrand='all'; window.__GAME__.ui.renderGarage();">🚘 ALL ${Object.keys(KK.VEHICLES).length} VEHICLES</button>
-          ${sb && sb !== "owned" && sb !== "all" && KK.MANUFACTURERS[sb] ? `<span class="badge" style="margin-left:auto;">SHOWROOM: ${KK.MANUFACTURERS[sb].name.toUpperCase()}</span>` : ""}
+          <button class="sub-tab-btn ${sb === "owned" ? "active" : ""}" onclick="window.__GAME__.ui.selectedBrand='owned'; window.__GAME__.ui.renderGarage();">MY GARAGE (${Object.keys(g.ownedVehicles).length})</button>
+          <button class="sub-tab-btn ${sb === null ? "active" : ""}" onclick="window.__GAME__.ui.selectedBrand=null; window.__GAME__.ui.renderGarage();">DEALERSHIPS</button>
+          <button class="sub-tab-btn ${sb === "all" ? "active" : ""}" onclick="window.__GAME__.ui.selectedBrand='all'; window.__GAME__.ui.renderGarage();">ALL (${Object.keys(KK.VEHICLES).length})</button>
+          ${sb && sb !== "owned" && sb !== "all" && KK.MANUFACTURERS[sb] ? `<span class="badge" style="margin-left:auto;">${KK.MANUFACTURERS[sb].name.toUpperCase()}</span>` : ""}
         </div>`;
 
       if (sb === null) {
-        // Clickable Manufacturer Brand Cards with Custom SVG Logos!
         const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
         html += `<div class="brand-dealer-grid">`;
         for (const bid of Object.keys(KK.MANUFACTURERS)) {
@@ -250,7 +279,6 @@ Object.assign(KK.UIManager.prototype, {
               <div class="brand-logo-wrap">${m.logoSvg}</div>
               <div class="brand-dealer-name">${m.name}</div>
               <div class="small muted">${m.country} • ${models.length} model${models.length > 1 ? "s" : ""}</div>
-              <div class="small" style="color:${m.color};margin-top:2px;">${m.tagline}</div>
               ${ownedCnt > 0 ? `<span class="tag-ok" style="margin-top:4px;">${ownedCnt} OWNED</span>` : ""}
             </div>`;
         }
@@ -260,22 +288,22 @@ Object.assign(KK.UIManager.prototype, {
         const classChip = (cid, lbl) => `<button class="btn small ${gClass === cid ? "primary" : ""}" onclick="window.__GAME__.ui.garageClassFilter='${cid}'; window.__GAME__.ui.renderGarage();">${lbl}</button>`;
         html += `
           <div class="garage-filter-bar">
-            <input id="garage-search-input" type="text" class="admin-search" placeholder="Search vehicles, brands, engines..." value="${this.garageSearch || ""}"
+            <input id="garage-search-input" type="text" class="admin-search" placeholder="Search vehicles..." value="${this.garageSearch || ""}"
               oninput="window.__GAME__.ui.garageSearch=this.value; window.__GAME__.ui.renderGarage(); const el=document.getElementById('garage-search-input'); if(el){el.focus(); el.setSelectionRange(el.value.length, el.value.length);}" />
             <div class="garage-filter-chips">
               ${classChip("all", "ALL")}
               ${classChip("offroad", "4×4")}
               ${classChip("truck", "TRUCK")}
-              ${classChip("sport", "RALLY/SPORT")}
-              ${classChip("supercar", "SUPERCAR")}
+              ${classChip("sport", "SPORT")}
+              ${classChip("supercar", "SUPER")}
               ${classChip("military", "MILITARY")}
             </div>
             <select style="padding:5px 8px;background:#101820;color:#e2e8f0;border:1px solid #334155;border-radius:5px;font-size:11px;font-weight:700;"
               onchange="window.__GAME__.ui.garageSort=this.value; window.__GAME__.ui.renderGarage();">
-              <option value="price_asc" ${gSort === "price_asc" ? "selected" : ""}>Sort: Price ↑</option>
-              <option value="price_desc" ${gSort === "price_desc" ? "selected" : ""}>Sort: Price ↓</option>
-              <option value="hp_desc" ${gSort === "hp_desc" ? "selected" : ""}>Sort: Power ↓</option>
-              <option value="name_asc" ${gSort === "name_asc" ? "selected" : ""}>Sort: A–Z</option>
+              <option value="price_asc" ${gSort === "price_asc" ? "selected" : ""}>Price ↑</option>
+              <option value="price_desc" ${gSort === "price_desc" ? "selected" : ""}>Price ↓</option>
+              <option value="hp_desc" ${gSort === "hp_desc" ? "selected" : ""}>Power ↓</option>
+              <option value="name_asc" ${gSort === "name_asc" ? "selected" : ""}>A–Z</option>
             </select>
           </div>`;
 
@@ -307,13 +335,13 @@ Object.assign(KK.UIManager.prototype, {
 
         html += list.length > 0
           ? `<div class="fleet-grid">` + list.map(renderVehicleCard).join("") + `</div>`
-          : `<div class="info-box muted" style="text-align:center;padding:24px;">No vehicles match your filter. Try clearing the search or switching class!</div>`;
+          : `<div class="info-box muted" style="text-align:center;padding:24px;">No vehicles match your filter.</div>`;
       }
       body.innerHTML = tutBannerHtml + serviceStripHtml + html;
       return;
     }
 
-    // 2. INTERACTIVE 3D X-RAY & 2D CAR BLUEPRINT WORKBENCH TAB
+    // 2. PARTS & REPAIR (Live 3D X-Ray + 4 Clean CPM2 Categories + Secondary 2D Toggle)
     if (this.garageTab === "blueprint" || this.garageTab === "engine" || this.garageTab === "transmission" || this.garageTab === "suspension") {
       if (this.garageTab !== "blueprint") this.garageTab = "blueprint";
       body.innerHTML = tutBannerHtml + serviceStripHtml + KK.GarageBlueprint.renderWorkbench(this, vs, spec, totalRepairCost, fuelCost);
@@ -321,16 +349,17 @@ Object.assign(KK.UIManager.prototype, {
       return;
     }
 
-    // 3. LIVE 3D PAINT, RIMS & STANCE SHOWROOM TAB
+    // 3. EXTERIOR (Live 3D Showroom + Clean Sub-Tabs, Tank-Aware)
     if (this.garageTab === "cosmetics") {
       body.innerHTML = tutBannerHtml + serviceStripHtml + KK.GarageBlueprint.renderCosmeticsStudio(this, vs, spec);
       if (KK.GarageBlueprint.mount3D) KK.GarageBlueprint.mount3D(vs, spec, null, { showroom: true });
       return;
     }
 
-    // 4. UNIFIED TUNING STUDIO, LIVE DYNO & 1-CLICK PRESETS TAB
+    // 4. TUNING & DYNO (Live 3D Stance/Fitment Preview + Live Dyno + Zero Duplicate Sliders)
     if (this.garageTab === "tuning") {
       body.innerHTML = tutBannerHtml + serviceStripHtml + KK.GarageBlueprint.renderTuningStudio(this, vs, spec);
+      if (KK.GarageBlueprint.mount3D) KK.GarageBlueprint.mount3D(vs, spec, null, { showroom: true });
       this.drawDynoChart();
       return;
     }
