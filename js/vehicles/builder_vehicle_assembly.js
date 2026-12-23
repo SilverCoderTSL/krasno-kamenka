@@ -348,16 +348,18 @@ Object.assign(KK.VehicleBuilder, {
       corsair_ss:     [0,     0.565, -2.445],
     };
     const fPlate = new THREE.Mesh(new THREE.PlaneGeometry(0.52, 0.15), plateMat);
-    if (!NO_FRONT_PLATE.has(vehicleId)) {
+    if (!spec.isTracked && !NO_FRONT_PLATE.has(vehicleId)) {
       const fp = FRONT_PLATE_POS[vehicleId] || [0, 0.48, halfLen + 0.18];
       fPlate.position.set(fp[0], fp[1], fp[2]);
       chassis.add(fPlate);
     }
     const rPlate = fPlate.clone();
     rPlate.rotation.y = Math.PI;
-    const rp = REAR_PLATE_POS[vehicleId] || [0, 0.58, -halfLen - 0.12];
-    rPlate.position.set(rp[0], rp[1], rp[2]);
-    chassis.add(rPlate);
+    if (!spec.isTracked) {
+      const rp = REAR_PLATE_POS[vehicleId] || [0, 0.58, -halfLen - 0.12];
+      rPlate.position.set(rp[0], rp[1], rp[2]);
+      chassis.add(rPlate);
+    }
 
     // HEADLIGHTS & GLOW SPRITES
     const glowWarmMat = new THREE.SpriteMaterial({
@@ -370,7 +372,7 @@ Object.assign(KK.VehicleBuilder, {
     const hlGlows = [];
     for (const sx of [-1, 1]) {
       const sideLensMat = (sx < 0) ? matHeadlightL : matHeadlightR;
-      if (vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica" && vehicleId !== "stallion_gt" && vehicleId !== "valford_v150" && vehicleId !== "valford_tauron" && vehicleId !== "corsair_ss" && vehicleId !== "bowline_silvano1500" && vehicleId !== "bowline_malibay") {
+      if (!spec.isTracked && !spec.isTonkMuseum && vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica" && vehicleId !== "stallion_gt" && vehicleId !== "valford_v150" && vehicleId !== "valford_tauron" && vehicleId !== "corsair_ss" && vehicleId !== "bowline_silvano1500" && vehicleId !== "bowline_malibay") {
         if (roundHL) {
           const bezel = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 0.06, 14), matChrome);
           bezel.rotation.x = Math.PI / 2; bezel.position.set(sx * hlSpread, hlY, hlZ); chassis.add(bezel);
@@ -388,13 +390,13 @@ Object.assign(KK.VehicleBuilder, {
     }
 
     // Taillights (Skip default square taillights on cars/tanks with bespoke LED taillights!)
-    if (!spec.isSchreckensfurst && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "dacia_sandero" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "nsx_typer" && vehicleId !== "delica" && vehicleId !== "stallion_gt" && vehicleId !== "valford_v150" && vehicleId !== "valford_tauron" && vehicleId !== "corsair_ss" && vehicleId !== "bowline_silvano1500" && vehicleId !== "bowline_malibay") {
+    if (!spec.isTracked && !spec.isSchreckensfurst && !spec.isTonkMuseum && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "dacia_sandero" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "nsx_typer" && vehicleId !== "delica" && vehicleId !== "stallion_gt" && vehicleId !== "valford_v150" && vehicleId !== "valford_tauron" && vehicleId !== "corsair_ss" && vehicleId !== "bowline_silvano1500" && vehicleId !== "bowline_malibay") {
       const tlL = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.08), matTaillightL);
       tlL.position.set(-halfW * 0.72, 0.72, -halfLen - 0.04); chassis.add(tlL);
       const tlR = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.18, 0.08), matTaillightR);
       tlR.position.set(halfW * 0.72, 0.72, -halfLen - 0.04); chassis.add(tlR);
     }
-    if (!spec.isSchreckensfurst && vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica" && vehicleId !== "stallion_gt" && vehicleId !== "valford_v150" && vehicleId !== "valford_tauron" && vehicleId !== "corsair_ss" && vehicleId !== "bowline_silvano1500" && vehicleId !== "bowline_malibay") {
+    if (!spec.isTracked && !spec.isSchreckensfurst && !spec.isTonkMuseum && vehicleId !== "nsx_typer" && vehicleId !== "gtr_r35" && vehicleId !== "gr_gt" && vehicleId !== "adder_vx" && vehicleId !== "porsche_dakar" && vehicleId !== "wrx" && vehicleId !== "evo" && vehicleId !== "fortuner" && vehicleId !== "hilux" && vehicleId !== "patrol_y61" && vehicleId !== "lc100" && vehicleId !== "rangerover" && vehicleId !== "jeep_wrangler" && vehicleId !== "mega_cruiser" && vehicleId !== "uaz452" && vehicleId !== "toyota_coaster" && vehicleId !== "jimny" && vehicleId !== "toroferro_v10" && vehicleId !== "toroferro_v12" && vehicleId !== "dacia_sandero" && vehicleId !== "delica" && vehicleId !== "stallion_gt" && vehicleId !== "valford_v150" && vehicleId !== "valford_tauron" && vehicleId !== "corsair_ss" && vehicleId !== "bowline_silvano1500" && vehicleId !== "bowline_malibay") {
       const revL = new THREE.Mesh(new THREE.BoxGeometry(0.16, 0.12, 0.08), matReverse);
       revL.position.set(-halfW * 0.45, 0.72, -halfLen - 0.04); chassis.add(revL);
       const revR = revL.clone(); revR.position.x = halfW * 0.45; chassis.add(revR);
@@ -2740,18 +2742,20 @@ Object.assign(KK.VehicleBuilder, {
             shM.visible = (s < totalS) && (isLeftRack ? rackLOn : rackROn);
           }
           const rRem = state.t72ReloadTimer || 0, rTot = state.t72ReloadTotal || 4.8;
-          const ramShellBaseZ = p140XrayAnim.ramShellBaseZ !== undefined ? p140XrayAnim.ramShellBaseZ : -1.25;
-          const ramRodBaseZ = p140XrayAnim.ramRodBaseZ !== undefined ? p140XrayAnim.ramRodBaseZ : -2.05;
-          const ramStroke = p140XrayAnim.ramStroke !== undefined ? p140XrayAnim.ramStroke : 1.45;
-          if (rRem > 0) {
-            const frac = Math.max(0, Math.min(1, 1.0 - rRem / rTot));
-            p140XrayAnim.ramShell.visible = (frac > 0.18 && frac < 0.88);
-            const push = frac > 0.35 ? Math.min(1, (frac - 0.35) / 0.45) : 0;
-            p140XrayAnim.ramShell.position.z = ramShellBaseZ + push * ramStroke;
-            p140XrayAnim.ramRod.position.z = ramRodBaseZ + Math.sin(push * Math.PI) * (ramStroke * 0.82);
-          } else {
-            p140XrayAnim.ramShell.visible = false;
-            p140XrayAnim.ramRod.position.z = ramRodBaseZ;
+          if (p140XrayAnim.hasAutoloader !== false && p140XrayAnim.ramShell && p140XrayAnim.ramRod) {
+            const ramShellBaseZ = p140XrayAnim.ramShellBaseZ !== undefined ? p140XrayAnim.ramShellBaseZ : -1.25;
+            const ramRodBaseZ = p140XrayAnim.ramRodBaseZ !== undefined ? p140XrayAnim.ramRodBaseZ : -2.05;
+            const ramStroke = p140XrayAnim.ramStroke !== undefined ? p140XrayAnim.ramStroke : 1.45;
+            if (rRem > 0) {
+              const frac = Math.max(0, Math.min(1, 1.0 - rRem / rTot));
+              p140XrayAnim.ramShell.visible = (frac > 0.18 && frac < 0.88);
+              const push = frac > 0.35 ? Math.min(1, (frac - 0.35) / 0.45) : 0;
+              p140XrayAnim.ramShell.position.z = ramShellBaseZ + push * ramStroke;
+              p140XrayAnim.ramRod.position.z = ramRodBaseZ + Math.sin(push * Math.PI) * (ramStroke * 0.82);
+            } else {
+              p140XrayAnim.ramShell.visible = false;
+              p140XrayAnim.ramRod.position.z = ramRodBaseZ;
+            }
           }
         }
 

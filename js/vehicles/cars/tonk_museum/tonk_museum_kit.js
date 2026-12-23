@@ -1,9 +1,9 @@
 // ============================================================================
-// KRASNO-KAMENKA — THE TONK MUSEUM SHARED HISTORICAL KIT (KK.TonkMuseumKit)
-// Authentic matte historical steel paints (US Olive Drab, Soviet 4BO Green,
-// 1943 Tunisia Dunkelgelb, 1944 3-Tone Ambush, British Bronze/NATO Green,
-// Desert Dorchester Sand), stenciled museum markings, hollow gun bores,
-// live closed-loop tracks, and clean War Thunder 3D cutaway X-Ray helpers.
+// KRASNO-KAMENKA — THE TONK MUSEUM SHARED WAR-THUNDER KIT (KK.TonkMuseumKit)
+// Authentic historical matte steel paints, stencils, hollow bores, live tracks,
+// museum-grade exterior fitting builders (tow cables, shackles, pioneer tools,
+// slatted engine grilles, vision-block cupolas, baffled muzzle brakes), and
+// full War Thunder Human-Crew Interior X-Ray builder (ZERO autoloaders!).
 // ============================================================================
 (function () {
   "use strict";
@@ -56,7 +56,6 @@
       g.globalAlpha = 1.0;
     }
 
-    // Subtle rolled/cast steel grain & weld seams
     g.strokeStyle = "rgba(18, 20, 16, 0.35)";
     g.lineWidth = 2;
     g.strokeRect(4, 4, 504, 248);
@@ -161,51 +160,217 @@
     }
   }
 
-  function buildSimpleXray(tankTurretPivot, tankGunPitch, opts) {
-    const matXEng = new THREE.MeshStandardMaterial({ color: 0xee7722, emissive: 0x7a3408, emissiveIntensity: 0.45, roughness: 0.4, metalness: 0.65 });
-    const matXCrew = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0c4a6e, emissiveIntensity: 0.45, roughness: 0.45, metalness: 0.35 });
-    const matXBreech = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.4, roughness: 0.38, metalness: 0.72 });
-    const matXAmmo = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.5, roughness: 0.32, metalness: 0.75 });
-    const matXRam = new THREE.MeshStandardMaterial({ color: 0xff3b5c, emissive: 0x991b1b, emissiveIntensity: 0.6, roughness: 0.3, metalness: 0.6 });
+  // ==========================================================================
+  // MUSEUM-GRADE EXTERIOR DETAIL HELPERS
+  // ==========================================================================
+  function addTowShackles(parent, matSteel, xSpread, y, z, flip = 1) {
+    const shGeo = new THREE.TorusGeometry(0.085, 0.024, 6, 10, Math.PI * 1.25);
+    for (const sx of [-1, 1]) {
+      const m = new THREE.Mesh(shGeo, matSteel);
+      m.position.set(sx * xSpread, y, z);
+      m.rotation.z = flip > 0 ? -Math.PI * 0.62 : Math.PI * 0.38;
+      m.castShadow = true;
+      parent.add(m);
+    }
+  }
+
+  function addTowCable(parent, matSteelDk, x, y, zStart, zEnd) {
+    const len = Math.abs(zEnd - zStart);
+    const cz = (zStart + zEnd) * 0.5;
+    parent.add(makeCyl(0.024, 0.024, len, 6, matSteelDk, x, y, cz, Math.PI * 0.5, 0, 0));
+    const eyeGeo = new THREE.TorusGeometry(0.065, 0.020, 6, 10);
+    for (const ez of [zStart, zEnd]) {
+      const e = new THREE.Mesh(eyeGeo, matSteelDk);
+      e.position.set(x, y, ez);
+      e.rotation.x = Math.PI * 0.5;
+      parent.add(e);
+    }
+  }
+
+  function addPioneerTools(parent, matWood, matSteelDk, x, y, z) {
+    // Entrenching shovel + axe + prybar clamped to hull flank/fender
+    parent.add(makeCyl(0.018, 0.018, 0.88, 6, matWood, x, y, z, Math.PI * 0.5, 0, 0));
+    parent.add(makeBox(0.03, 0.16, 0.22, matSteelDk, x, y, z + 0.50));
+    parent.add(makeCyl(0.016, 0.016, 0.72, 6, matWood, x, y + 0.08, z - 0.15, Math.PI * 0.5, 0, 0));
+    parent.add(makeBox(0.03, 0.12, 0.16, matSteelDk, x, y + 0.12, z + 0.22));
+  }
+
+  function addSlattedEngineDeck(parent, matDark, matSteelDk, w, l, y, z, nSlats = 6) {
+    parent.add(makeBox(w, 0.06, l, matDark, 0, y, z));
+    const slatW = w * 0.44;
+    const step = (l * 0.86) / Math.max(1, nSlats);
+    for (let i = 0; i < nSlats; i++) {
+      const sz = (z + l * 0.40) - i * step;
+      parent.add(makeBox(slatW, 0.04, step * 0.52, matSteelDk, -w * 0.24, y + 0.04, sz));
+      parent.add(makeBox(slatW, 0.04, step * 0.52, matSteelDk,  w * 0.24, y + 0.04, sz));
+    }
+  }
+
+  function addCupolaWithVisionBlocks(parent, matTurret, matGlass, matDark, x, y, z, rad = 0.34, h = 0.24, nBlocks = 6) {
+    const grp = new THREE.Group();
+    grp.position.set(x, y, z);
+    grp.add(makeCyl(rad, rad * 1.05, h, 16, matTurret, 0, h * 0.5, 0));
+    grp.add(makeCyl(rad * 0.92, rad * 0.92, 0.05, 16, matDark, 0, h + 0.02, 0)); // Hinged hatch lid
+    for (let i = 0; i < nBlocks; i++) {
+      const a = (i / nBlocks) * Math.PI * 2;
+      const vb = makeBox(0.11, 0.055, 0.04, matGlass, Math.sin(a) * rad, h * 0.65, Math.cos(a) * rad, 0, a, 0);
+      grp.add(vb);
+    }
+    parent.add(grp);
+    return grp;
+  }
+
+  function addBaffledMuzzleBrake(parent, matSteelDk, matTrack, rOut, rIn, len, zStart) {
+    const mb = makeHollow(rOut, rIn, len, matSteelDk, 14);
+    mb.position.z = zStart;
+    parent.add(mb);
+    parent.add(makeBox(rOut * 2.15, rOut * 0.58, len * 0.22, matTrack, 0, 0, zStart + len * 0.32));
+    parent.add(makeBox(rOut * 2.15, rOut * 0.58, len * 0.22, matTrack, 0, 0, zStart + len * 0.72));
+  }
+
+  function addWhipAntenna(parent, matSteelDk, x, y, z, len = 2.45) {
+    const ant = new THREE.Group();
+    ant.position.set(x, y, z);
+    ant.add(makeCyl(0.032, 0.042, 0.14, 8, matSteelDk, 0, 0.07, 0));
+    ant.add(makeCyl(0.008, 0.018, len, 6, matSteelDk, 0, 0.14 + len * 0.5, 0));
+    parent.add(ant);
+    return ant;
+  }
+
+  function addSmokeCluster(parent, matSteelDk, sx, x, y, z, count = 4) {
+    for (let sm = 0; sm < count; sm++) {
+      parent.add(makeCyl(0.036, 0.036, 0.28, 8, matSteelDk, sx * (x + sm * 0.045), y + sm * 0.025, z - sm * 0.11, 0.52, sx * 0.42, 0));
+    }
+  }
+
+  // ==========================================================================
+  // FULL WAR-THUNDER-GRADE HUMAN-CREW 3D CUTAWAY X-RAY (ZERO AUTOLOADERS!)
+  // ==========================================================================
+  function _makeCrewMember(matCrew, matHelmet, x, y, z, seated = true) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    // Pelvis / legs
+    if (seated) {
+      g.add(makeBox(0.32, 0.14, 0.34, matCrew, 0, 0.07, 0.06));
+      g.add(makeBox(0.11, 0.32, 0.12, matCrew, -0.10, -0.06, 0.24, 0.25, 0, 0));
+      g.add(makeBox(0.11, 0.32, 0.12, matCrew,  0.10, -0.06, 0.24, 0.25, 0, 0));
+    } else {
+      g.add(makeBox(0.30, 0.46, 0.20, matCrew, 0, -0.14, 0));
+    }
+    // Torso & shoulders
+    g.add(makeBox(0.36, 0.44, 0.22, matCrew, 0, 0.34, -0.02));
+    // Arms
+    g.add(makeBox(0.10, 0.34, 0.10, matCrew, -0.22, 0.30, 0.10, -0.65, 0, 0));
+    g.add(makeBox(0.10, 0.34, 0.10, matCrew,  0.22, 0.30, 0.10, -0.65, 0, 0));
+    // Head + Tanker Helmet
+    g.add(makeCyl(0.10, 0.09, 0.18, 10, matCrew, 0, 0.64, 0.0));
+    g.add(makeCyl(0.12, 0.115, 0.11, 10, matHelmet, 0, 0.70, 0.0));
+    return g;
+  }
+
+  function buildWarThunderXray(tankTurretPivot, tankGunPitch, opts) {
+    const matXEng    = new THREE.MeshStandardMaterial({ color: 0xee7722, emissive: 0x7a3408, emissiveIntensity: 0.48, roughness: 0.40, metalness: 0.65 });
+    const matXTrans  = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.44, roughness: 0.42, metalness: 0.68 });
+    const matXRad    = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0e7490, emissiveIntensity: 0.42, roughness: 0.44, metalness: 0.55 });
+    const matXFuel   = new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.42, roughness: 0.42, metalness: 0.35 });
+    const matXCrew   = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.48, roughness: 0.48, metalness: 0.25 });
+    const matXHelm   = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.52, roughness: 0.38, metalness: 0.40 });
+    const matXBreech = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.45, roughness: 0.38, metalness: 0.72 });
+    const matXDrive  = new THREE.MeshStandardMaterial({ color: 0x2de08b, emissive: 0x047857, emissiveIntensity: 0.45, roughness: 0.38, metalness: 0.65 });
+    const matXAmmo   = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.55, roughness: 0.30, metalness: 0.78 });
 
     const xrayRoot = new THREE.Group();
-    xrayRoot.add(makeBox(opts.engW || 1.35, opts.engH || 0.68, opts.engL || 1.75, matXEng, 0, opts.engY || 1.15, opts.engZ || -1.65));
-    xrayRoot.add(makeBox(opts.crewW || 1.48, opts.crewH || 0.66, opts.crewL || 1.25, matXCrew, 0, opts.crewY || 1.18, opts.crewZ || 1.45));
 
+    // 1. Rear Engine Block + Twin Radiators / Cooling Fans + Internal Fuel Tanks
+    const eY = opts.engY || 1.12, eZ = opts.engZ || -1.85;
+    xrayRoot.add(makeBox(opts.engW || 1.18, opts.engH || 0.68, opts.engL || 1.65, matXEng, 0, eY, eZ));
+    for (const sx of [-1, 1]) {
+      // Twin radiators / fan housings flanking engine
+      xrayRoot.add(makeBox(0.32, 0.48, (opts.engL || 1.65) * 0.72, matXRad, sx * ((opts.engW || 1.18) * 0.5 + 0.22), eY + 0.04, eZ));
+      // Internal hull fuel tanks
+      xrayRoot.add(makeBox(0.36, 0.44, 1.15, matXFuel, sx * ((opts.engW || 1.18) * 0.5 + 0.24), eY - 0.04, eZ + 1.05));
+    }
+
+    // 2. Historically Accurate Transmission (Front on Sherman/Panther/Tiger, Rear on T-34/Centurion/Chieftain/Leopard/Challenger!)
+    if (opts.frontTrans) {
+      const fz = opts.frontTransZ || 2.15;
+      xrayRoot.add(makeBox(1.62, 0.44, 0.62, matXTrans, 0, 0.88, fz));
+      // Central driveshaft running under fighting compartment floor from rear engine to front transmission!
+      const dsLen = Math.abs(fz - eZ);
+      xrayRoot.add(makeCyl(0.065, 0.065, dsLen, 8, matXTrans, 0, 0.82, (fz + eZ) * 0.5, Math.PI * 0.5, 0, 0));
+    } else {
+      const rz = eZ - (opts.engL || 1.65) * 0.5 - 0.34;
+      xrayRoot.add(makeBox(1.74, 0.42, 0.54, matXTrans, 0, 0.92, rz));
+    }
+
+    // 3. Hull Crew (Driver + Optional Bow MG/Radio Operator on 5-man WW2 tanks)
+    const drvX = opts.driverX !== undefined ? opts.driverX : -0.52;
+    const drvZ = opts.driverZ !== undefined ? opts.driverZ : 1.55;
+    const drvY = opts.driverY !== undefined ? opts.driverY : 0.92;
+    xrayRoot.add(_makeCrewMember(matXCrew, matXHelm, drvX, drvY, drvZ, true));
+    if (opts.hasBowGunner) {
+      xrayRoot.add(_makeCrewMember(matXCrew, matXHelm, -drvX, drvY, drvZ, true));
+    }
+
+    // 4. Hull Sponson / Wet-Stowage Floor Ammo Racks
+    const rackShells = [];
+    const sLen = opts.shellLen || 0.72;
+    const hullRacks = opts.hullRacks || [];
+    for (const hr of hullRacks) {
+      for (let i = 0; i < (hr.count || 8); i++) {
+        const col = i % (hr.cols || 4);
+        const row = Math.floor(i / (hr.cols || 4));
+        const sh = makeCyl(0.038, 0.038, sLen, 7, matXAmmo, hr.x + col * (hr.dx || 0.11), hr.y + row * (hr.dy || 0.11), hr.z, Math.PI * 0.5, 0, 0);
+        xrayRoot.add(sh);
+        rackShells.push(sh);
+      }
+    }
+
+    // 5. Turret Cutaway Group (Synced to tankTurretPivot!)
     const turX = new THREE.Group();
     turX.position.copy(tankTurretPivot.position);
 
+    // Turret Traverse Drive Motor & Horizontal Gear Ring
+    turX.add(makeCyl(0.16, 0.18, 0.32, 10, matXDrive, 0.58, 0.16, 0.52));
+
+    // Gun Pivot, Breech, Recoil Cradle & Coaxial Machine Gun
     const gunPivotX = new THREE.Group();
     gunPivotX.position.copy(tankGunPitch.position);
     const breechX = new THREE.Group();
-    const bZ = opts.breechBaseZ !== undefined ? opts.breechBaseZ : -0.52;
+    const bZ = opts.breechBaseZ !== undefined ? opts.breechBaseZ : -0.56;
     breechX.position.set(0, 0, bZ);
-    breechX.add(makeBox(0.38, 0.34, opts.breechL || 0.92, matXBreech, 0, 0, 0));
+    breechX.add(makeBox(0.38, 0.34, opts.breechL || 0.96, matXBreech, 0, 0, 0));
+    breechX.add(makeCyl(0.055, 0.055, 0.62, 8, matXDrive, -0.22, -0.14, 0.18, Math.PI * 0.5, 0, 0)); // Vertical elevation cylinder
+    breechX.add(makeBox(0.08, 0.10, 0.78, matXBreech, 0.28, 0.02, 0.22)); // Coaxial MG receiver
     gunPivotX.add(breechX);
     turX.add(gunPivotX);
 
-    const rackShells = [];
-    const nPerSide = opts.shellsPerSide || 8;
-    const rX = opts.rackX || 0.48;
-    const rY = opts.rackY || 0.30;
-    const rZ = opts.rackZ || -0.78;
-    const sLen = opts.shellLen || 0.72;
-    for (let side = -1; side <= 1; side += 2) {
-      for (let r = 0; r < nPerSide; r++) {
-        const col = r % 2, row = Math.floor(r / 2);
-        const shM = makeCyl(0.040, 0.040, sLen, 7, matXAmmo, side * (rX + col * 0.14), rY + row * 0.12, rZ, Math.PI * 0.5, 0, 0);
-        turX.add(shM);
-        rackShells.push(shM);
+    // Turret Crew: Gunner, Commander, and HUMAN LOADER (NO Autoloader!)
+    const gSide = opts.gunnerSide !== undefined ? opts.gunnerSide : -1;
+    turX.add(_makeCrewMember(matXCrew, matXHelm, gSide * 0.50, 0.02,  0.34, true));  // Gunner
+    turX.add(_makeCrewMember(matXCrew, matXHelm, gSide * 0.48, 0.16, -0.44, true));  // Commander
+    turX.add(_makeCrewMember(matXCrew, matXHelm, -gSide * 0.52, 0.04, -0.12, false)); // Human Loader!
+
+    // Turret Ready-Rack / Bustle Ammo (Depletes shell-by-shell as you fire!)
+    const turRacks = opts.turretRacks || [
+      { x: -0.48, y: 0.28, z: -0.92, count: 6, cols: 3, dx: 0.13, dy: 0.12 },
+      { x:  0.22, y: 0.28, z: -0.92, count: 6, cols: 3, dx: 0.13, dy: 0.12 }
+    ];
+    for (const tr of turRacks) {
+      for (let i = 0; i < (tr.count || 6); i++) {
+        const col = i % (tr.cols || 3);
+        const row = Math.floor(i / (tr.cols || 3));
+        const sh = makeCyl(0.038, 0.038, sLen, 7, matXAmmo, tr.x + col * (tr.dx || 0.12), tr.y + row * (tr.dy || 0.12), tr.z, Math.PI * 0.5, 0, 0);
+        turX.add(sh);
+        rackShells.push(sh);
       }
     }
-    const ramShell = makeCyl(0.044, 0.044, sLen, 7, matXRam, 0, tankGunPitch.position.y, rZ, Math.PI * 0.5, 0, 0);
-    ramShell.visible = false;
-    const ramRod = makeCyl(0.028, 0.028, sLen, 6, matXBreech, 0, tankGunPitch.position.y, rZ - 0.32, Math.PI * 0.5, 0, 0);
-    turX.add(ramShell, ramRod);
 
     return {
-      xrayRoot, turX, breechX, gunPivotX, rackShells, ramShell, ramRod,
-      breechBaseZ: bZ, ramShellBaseZ: rZ, ramRodBaseZ: rZ - 0.32, ramStroke: 0.90
+      hasAutoloader: false,
+      xrayRoot, turX, breechX, gunPivotX, rackShells,
+      ramShell: null, ramRod: null,
+      breechBaseZ: bZ
     };
   }
 
@@ -219,6 +384,15 @@
     makeBore,
     buildClosedTrackSide,
     registerShellMats,
-    buildSimpleXray
+    addTowShackles,
+    addTowCable,
+    addPioneerTools,
+    addSlattedEngineDeck,
+    addCupolaWithVisionBlocks,
+    addBaffledMuzzleBrake,
+    addWhipAntenna,
+    addSmokeCluster,
+    buildWarThunderXray,
+    buildSimpleXray: buildWarThunderXray
   };
 })();

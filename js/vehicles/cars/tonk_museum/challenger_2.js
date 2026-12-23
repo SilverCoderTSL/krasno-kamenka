@@ -1,9 +1,9 @@
 // ============================================================================
-// FV4034 Challenger 2 (1998) — The Tonk Museum Flagship (Bovington Exhibit)
-// 100% Historically Accurate Modern British Dorchester-Armored MBT!
-// • Sharp Low-Slung Dorchester Hull + Full Composite Side Skirts + Rear Drums
-// • Unmistakable Angular Faceted Chobham/Dorchester Wedge Turret (_buildFacetedMesh)
-// • Armored TOGS II Thermal Sight Box Above Mantlet + 120mm L30A1 Rifled Gun
+// FV4034 Challenger 2 (1998) — War-Thunder 1:1 Flagship Blueprint v2
+// Exact Real-World Dimensions: 8.33m Hull L × 3.52m W × 2.49m Roof H (6.60m L30A1)
+// • Low-Slung Dorchester Hull + Segmented Chobham Skirts + Rear External Drums
+// • Sleek Faceted Dorchester Wedge Turret + TOGS II Barbette + Commander CITV + GPMG
+// • Full 4-Man War Thunder Interior X-Ray (Perkins CV12 + Rear Trans — ZERO Autoloader!)
 // ============================================================================
 KK.VehicleBuilder.registerCar("tm_challenger_2", function(ctx) {
   const {
@@ -18,49 +18,60 @@ KK.VehicleBuilder.registerCar("tm_challenger_2", function(ctx) {
   } = ctx;
 
   plateText = "CHALLY 2";
-  hlY = 1.44; hlZ = 3.74; hlSpread = 1.34; roundHL = false;
+  hlY = 1.40; hlZ = 3.98; hlSpread = 1.34; roundHL = false;
 
   const TM = KK.TonkMuseumKit;
   const M = TM.createMaterials("desert_sand", 199802);
-  const { matHull, matTurret, matDark, matSteel, matSteelDk, matTrack, matGlass } = M;
+  const { matHull, matTurret, matDark, matSteel, matSteelDk, matTrack, matRubber, matWood, matGlass } = M;
   matMainBarrelHot = M.matBarrelHot;
 
-  // 1. WATERTIGHT LOW-SLUNG DORCHESTER CHALLENGER 2 HULL (_extrudeSideProfile)
+  // 1. EXACT 1:1 8.33m × 3.52m DORCHESTER CHALLENGER 2 HULL (Hull Roof y = 1.56m!)
   const hullShape = new THREE.Shape();
-  hullShape.moveTo(-3.54, 0.52);
-  hullShape.lineTo( 3.04, 0.52);
-  hullShape.lineTo( 3.92, 1.06); // Sharp low-slung Dorchester lower/upper glacis beak
-  hullShape.lineTo( 2.02, 1.66); // Steeply sloped Chobham upper glacis!
-  hullShape.lineTo(-3.76, 1.66);
-  hullShape.lineTo(-3.84, 1.12);
+  hullShape.moveTo(-3.84, 0.48);
+  hullShape.lineTo( 3.30, 0.48);
+  hullShape.lineTo( 4.17, 1.02); // Exact 8.33m low-slung Dorchester nose beak!
+  hullShape.lineTo( 2.18, 1.56); // Steeply sloped Dorchester upper glacis!
+  hullShape.lineTo(-4.06, 1.56);
+  hullShape.lineTo(-4.16, 1.06);
   hullShape.closePath();
   chassis.add(this._extrudeSideProfile(hullShape, 2.34, matHull, 0.02, 0.02));
 
-  // Heavy Composite Dorchester Side Skirts + Dual Rear External Fuel Drums + Louvres
+  // Segmented Composite Dorchester Side Skirts, Dual Rear External Fuel Drums & Louvres
   for (const sx of [-1, 1]) {
-    chassis.add(TM.makeBox(0.76, 0.08, 7.45, matHull, sx * 1.44, 1.24, 0.02));
-    chassis.add(TM.makeBox(0.11, 0.68, 7.25, matHull, sx * 1.80, 0.96, 0.02));
-    chassis.add(TM.makeCyl(0.24, 0.24, 0.72, 12, matHull, sx * 0.92, 1.38, -4.08, 0, 0, Math.PI * 0.5));
+    chassis.add(TM.makeBox(0.76, 0.07, 8.05, matHull, sx * 1.44, 1.22, 0.00));
+    for (let s = -3; s <= 3; s++) {
+      chassis.add(TM.makeBox(0.11, 0.66, 1.08, matHull, sx * 1.80, 0.94, s * 1.12));
+    }
+    chassis.add(TM.makeBox(0.72, 0.06, 0.50, matRubber, sx * 1.44, 1.12, 4.16, 0.36, 0, 0));
+    // Signature Twin Rear External Jettisonable Fuel Drums!
+    chassis.add(TM.makeCyl(0.24, 0.24, 0.78, 12, matHull, sx * 0.94, 1.32, -4.40, 0, 0, Math.PI * 0.5));
+    chassis.add(TM.makeBox(0.12, 0.34, 0.38, matSteelDk, sx * 0.94, 1.32, -4.16));
   }
-  chassis.add(TM.makeBox(2.24, 0.08, 2.65, matDark, 0, 1.69, -2.25));
+  TM.addTowShackles(chassis, matSteel, 1.10, 1.02, 4.20, 1);
+  TM.addTowShackles(chassis, matSteel, 1.10, 1.10, -4.18, -1);
+  TM.addTowCable(chassis, matSteelDk, 0.0, 1.60, -3.92, -2.85);
+  TM.addSlattedEngineDeck(chassis, matDark, matSteelDk, 2.26, 2.85, 1.59, -2.42, 8);
+  // Center Driver Armored Hood + Periscope
+  chassis.add(TM.makeBox(0.56, 0.12, 0.46, matDark, 0.0, 1.60, 2.38));
+  chassis.add(TM.makeBox(0.36, 0.05, 0.05, matGlass, 0.0, 1.62, 2.62));
   for (const [sx, hlM] of [[-1.34, matHeadlightL], [1.34, matHeadlightR]]) {
-    chassis.add(TM.makeBox(0.36, 0.16, 0.16, matDark, sx, 1.44, 3.64));
-    chassis.add(TM.makeBox(0.28, 0.10, 0.06, hlM, sx, 1.44, 3.72));
+    chassis.add(TM.makeBox(0.36, 0.16, 0.16, matDark, sx, 1.40, 3.92));
+    chassis.add(TM.makeBox(0.28, 0.10, 0.06, hlM, sx, 1.40, 4.00));
   }
-  chassis.add(TM.makeBox(0.24, 0.10, 0.06, matTaillightL, -1.36, 1.38, -3.84));
-  chassis.add(TM.makeBox(0.24, 0.10, 0.06, matTaillightR,  1.36, 1.38, -3.84));
+  chassis.add(TM.makeBox(0.22, 0.09, 0.06, matTaillightL, -1.38, 1.34, -4.16));
+  chassis.add(TM.makeBox(0.22, 0.09, 0.06, matTaillightR,  1.38, 1.34, -4.16));
 
   // 2. LIVE CLOSED-LOOP TRACKS & 6 HYDROGAS ROADWHEELS PER SIDE
   const trackSprockets = [], trackIdlers = [], roadWheelsL = [], roadWheelsR = [];
   for (const sx of [-1, 1]) {
     const tx = sx * 1.42;
-    const spr = TM.makeCyl(0.40, 0.40, 0.62, 14, matSteel, tx, 0.82, -3.44, 0, 0, Math.PI * 0.5);
-    const idl = TM.makeCyl(0.38, 0.38, 0.60, 14, matSteelDk, tx, 0.82,  3.44, 0, 0, Math.PI * 0.5);
+    const spr = TM.makeCyl(0.40, 0.40, 0.62, 14, matSteel, tx, 0.80, -3.62, 0, 0, Math.PI * 0.5);
+    const idl = TM.makeCyl(0.38, 0.38, 0.60, 14, matSteelDk, tx, 0.80,  3.62, 0, 0, Math.PI * 0.5);
     chassis.add(spr, idl);
     trackSprockets.push(spr); trackIdlers.push(idl);
     const rwList = sx < 0 ? roadWheelsL : roadWheelsR;
     for (let w = 0; w < 6; w++) {
-      const wz = -2.75 + w * 1.10;
+      const wz = -2.92 + w * 1.168;
       const wg = new THREE.Group();
       wg.position.set(tx, 0.47, wz);
       wg.userData.wheelR = 0.42;
@@ -72,28 +83,27 @@ KK.VehicleBuilder.registerCar("tm_challenger_2", function(ctx) {
     }
   }
 
-  // 3. ANGULAR FACETED DORCHESTER CHALLENGER 2 TURRET + TOGS II + 120mm L30A1
+  // 3. SLEEK FACETED DORCHESTER CHALLENGER 2 TURRET (Exact 2.49m Roof H!) + TOGS II + 6.60m L30A1
   tankTurretPivot = new THREE.Group();
-  tankTurretPivot.position.set(0, 1.66, 0.14);
+  tankTurretPivot.position.set(0, 1.56, 0.18);
   chassis.add(tankTurretPivot);
 
-  tankTurretPivot.add(TM.makeCyl(1.32, 1.38, 0.12, 22, matSteelDk, 0, 0.05, 0));
-  // Unmistakable Angular Sloped Dorchester Wedge Turret (3-ring faceted polyhedron!)
+  tankTurretPivot.add(TM.makeCyl(1.34, 1.40, 0.10, 22, matSteelDk, 0, 0.04, 0));
   const c2Verts = [
-    [-0.68, 0.08,  2.14], [ 0.68, 0.08,  2.14],
-    [-1.58, 0.08,  0.62], [ 1.58, 0.08,  0.62],
-    [-1.48, 0.08, -1.65], [ 1.48, 0.08, -1.65],
-    [-1.24, 0.16, -2.55], [ 1.24, 0.16, -2.55],
+    [-0.70, 0.06,  2.22], [ 0.70, 0.06,  2.22],
+    [-1.60, 0.06,  0.64], [ 1.60, 0.06,  0.64],
+    [-1.50, 0.06, -1.72], [ 1.50, 0.06, -1.72],
+    [-1.26, 0.16, -2.66], [ 1.26, 0.16, -2.66],
 
-    [-0.64, 0.50,  2.36], [ 0.64, 0.50,  2.36],
-    [-1.68, 0.52,  0.68], [ 1.68, 0.52,  0.68],
-    [-1.56, 0.52, -1.65], [ 1.56, 0.52, -1.65],
-    [-1.30, 0.52, -2.62], [ 1.30, 0.52, -2.62],
+    [-0.66, 0.48,  2.44], [ 0.66, 0.48,  2.44],
+    [-1.70, 0.50,  0.70], [ 1.70, 0.50,  0.70],
+    [-1.58, 0.50, -1.72], [ 1.58, 0.50, -1.72],
+    [-1.32, 0.50, -2.74], [ 1.32, 0.50, -2.74],
 
-    [-0.58, 0.88,  1.62], [ 0.58, 0.88,  1.62],
-    [-1.34, 0.90,  0.54], [ 1.34, 0.90,  0.54],
-    [-1.28, 0.90, -1.62], [ 1.28, 0.90, -1.62],
-    [-1.08, 0.90, -2.48], [ 1.08, 0.90, -2.48]
+    [-0.60, 0.90,  1.68], [ 0.60, 0.90,  1.68],
+    [-1.36, 0.92,  0.56], [ 1.36, 0.92,  0.56],
+    [-1.30, 0.92, -1.68], [ 1.30, 0.92, -1.68],
+    [-1.10, 0.92, -2.58], [ 1.10, 0.92, -2.58]
   ];
   const c2Faces = [
     [0, 1, 9, 8], [8, 9, 17, 16],
@@ -109,38 +119,44 @@ KK.VehicleBuilder.registerCar("tm_challenger_2", function(ctx) {
   ];
   tankTurretPivot.add(this._buildFacetedMesh(c2Verts, c2Faces, matTurret, 0.26));
 
-  // Signature Challenger 2 Commander Panoramic Sight (Right Roof) + 10x Smoke Dischargers + Bustle Bins
-  tankTurretPivot.add(TM.makeCyl(0.20, 0.24, 0.28, 12, matHull, 0.62, 1.04, 0.24));
+  // Commander Panoramic Sight (Right Roof), Loader's 7.62mm L37A2 GPMG (Left Roof), Bustle Bins, 10x Smoke
+  tankTurretPivot.add(TM.makeCyl(0.20, 0.24, 0.26, 12, matHull, 0.62, 1.05, 0.24));
   tankTurretPivot.add(TM.makeBox(0.32, 0.22, 0.30, matDark, 0.62, 1.24, 0.24));
   tankTurretPivot.add(TM.makeBox(0.22, 0.12, 0.05, matGlass, 0.62, 1.24, 0.40));
+  // Loader's Pintle 7.62mm GPMG
+  tankTurretPivot.add(TM.makeCyl(0.24, 0.26, 0.08, 12, matHull, -0.58, 0.96, -0.34));
+  tankTurretPivot.add(TM.makeBox(0.10, 0.10, 0.48, matSteelDk, -0.58, 1.18, -0.18));
+  tankTurretPivot.add(TM.makeCyl(0.016, 0.018, 0.62, 6, matSteelDk, -0.58, 1.19, 0.32, Math.PI * 0.5, 0, 0));
+  // Rear Bustle Stowage Basket & Side Bins
+  tankTurretPivot.add(TM.makeBox(2.15, 0.38, 0.46, matDark, 0, 0.58, -2.86));
+  const ant1 = TM.addWhipAntenna(tankTurretPivot, matSteelDk, -0.96, 0.94, -2.38, 2.65);
+  const ant2 = TM.addWhipAntenna(tankTurretPivot, matSteelDk,  0.96, 0.94, -2.38, 2.65);
   for (const sx of [-1, 1]) {
-    tankTurretPivot.add(TM.makeBox(0.22, 0.36, 1.52, matHull, sx * 1.56, 0.56, -0.78));
-    for (let sm = 0; sm < 5; sm++) {
-      tankTurretPivot.add(TM.makeCyl(0.036, 0.036, 0.26, 8, matSteelDk, sx * (1.16 + sm * 0.04), 0.78, 1.18 - sm * 0.12, 0.52, sx * 0.42, 0));
-    }
+    tankTurretPivot.add(TM.makeBox(0.22, 0.36, 1.56, matHull, sx * 1.58, 0.54, -0.82));
+    TM.addSmokeCluster(tankTurretPivot, matSteelDk, sx, 1.18, 0.78, 1.20, 5);
   }
 
-  // Iconic Armored TOGS II Thermal Sight Box Directly Above Mantlet + 120mm L30A1 Rifled Gun!
+  // Iconic Armored TOGS II Thermal Sight Barbette Above Mantlet + 6.60m 120mm L30A1
   tankGunPitch = new THREE.Group();
-  tankGunPitch.position.set(0, 0.52, 2.02);
+  tankGunPitch.position.set(0, 0.50, 2.08);
   tankTurretPivot.add(tankGunPitch);
-  tankGunPitch.add(TM.makeBox(0.56, 0.30, 0.62, matHull, 0, 0.32, 0.20)); // TOGS II Armored Barbette!
-  tankGunPitch.add(TM.makeBox(0.40, 0.16, 0.05, matGlass, 0, 0.32, 0.52));
+  tankGunPitch.add(TM.makeBox(0.56, 0.30, 0.64, matHull, 0, 0.32, 0.22));
+  tankGunPitch.add(TM.makeBox(0.40, 0.16, 0.05, matGlass, 0, 0.32, 0.55));
 
   tankBarrelSlide = new THREE.Group();
   tankGunPitch.add(tankBarrelSlide);
-  tankBarrelSlide.add(TM.makeHollow(0.150, 0.062, 1.65, matTurret, 14));
-  const brl120 = TM.makeHollow(0.106, 0.062, 4.95, matMainBarrelHot, 14);
-  brl120.position.z = 1.55;
+  tankBarrelSlide.add(TM.makeHollow(0.150, 0.062, 1.68, matTurret, 14));
+  const brl120 = TM.makeHollow(0.106, 0.062, 5.05, matMainBarrelHot, 14);
+  brl120.position.z = 1.58;
   tankBarrelSlide.add(brl120);
-  tankBarrelSlide.add(TM.makeBore(0.062, 5.95, 0.45));
+  tankBarrelSlide.add(TM.makeBore(0.062, 6.05, 0.45));
   const evac120 = TM.makeHollow(0.178, 0.104, 0.80, matTurret, 14);
-  evac120.position.set(0, 0.02, 3.18);
+  evac120.position.set(0, 0.02, 3.24);
   tankBarrelSlide.add(evac120);
-  tankBarrelSlide.add(TM.makeBox(0.035, 0.14, 0.07, matSteel, 0, 0.16, 6.38)); // MRS Fin
+  tankBarrelSlide.add(TM.makeBox(0.035, 0.14, 0.07, matSteel, 0, 0.16, 6.50)); // MRS Fin
 
   tankMainFlash = new THREE.Group();
-  tankMainFlash.position.set(0, 0, 6.62);
+  tankMainFlash.position.set(0, 0, 6.76);
   const fCone = new THREE.Mesh(new THREE.ConeGeometry(0.76, 3.1, 10), new THREE.MeshBasicMaterial({ color: 0xffb703, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false }));
   fCone.rotation.x = Math.PI * 0.5; fCone.position.z = 1.40;
   tankMainFlash.add(fCone);
@@ -153,17 +169,32 @@ KK.VehicleBuilder.registerCar("tm_challenger_2", function(ctx) {
   tankCoaxFlash.visible = false;
   tankGunPitch.add(tankCoaxFlash);
 
-  TM.registerShellMats(chassis, [matHull, matTurret, matDark, matSteel, matSteelDk, matTrack, matMainBarrelHot]);
-  p140XrayAnim = TM.buildSimpleXray(tankTurretPivot, tankGunPitch, {
-    engW: 1.56, engH: 0.68, engL: 2.25, engY: 1.12, engZ: -2.28,
-    crewW: 1.58, crewH: 0.62, crewL: 1.48, crewY: 1.10, crewZ: 1.72,
-    breechBaseZ: -0.62, shellsPerSide: 12, rackX: 0.48, rackY: 0.26, rackZ: -1.35, shellLen: 0.94
+  TM.registerShellMats(chassis, [matHull, matTurret, matDark, matSteel, matSteelDk, matTrack, matRubber, matWood, matMainBarrelHot]);
+  // Full 4-Man War Thunder Interior X-Ray (Perkins CV12 + Rear Trans + Two-Piece Wet Bins — ZERO Autoloader!)
+  p140XrayAnim = TM.buildWarThunderXray(tankTurretPivot, tankGunPitch, {
+    engW: 1.54, engH: 0.66, engL: 2.35, engY: 1.06, engZ: -2.42,
+    frontTrans: false,
+    hasBowGunner: false, driverX: 0.0, driverY: 0.84, driverZ: 2.38,
+    gunnerSide: 1, breechBaseZ: -0.64, shellLen: 0.92,
+    hullRacks: [
+      { x: -0.96, y: 0.90, z: 1.88, count: 10, cols: 2, dx: 0.13, dy: 0.11 },
+      { x:  0.78, y: 0.90, z: 1.88, count: 10, cols: 2, dx: 0.13, dy: 0.11 }
+    ],
+    turretRacks: [
+      { x: -0.52, y: 0.28, z: -1.48, count: 8, cols: 4, dx: 0.13, dy: 0.12 },
+      { x:  0.16, y: 0.28, z: -1.48, count: 8, cols: 4, dx: 0.13, dy: 0.12 }
+    ]
   });
 
   trackSys = {
-    left: TM.buildClosedTrackSide(root, { sx: -1, tx: -1.42, trackW: 0.64, matTrack, matGrouser: matSteelDk, zF: 3.44, zFN: 3.78, zR: -3.44, zRT: -3.78, yTop: 1.18, yFrontBot: 0.46, yRearBot: 0.46 }),
-    right: TM.buildClosedTrackSide(root, { sx:  1, tx:  1.42, trackW: 0.64, matTrack, matGrouser: matSteelDk, zF: 3.44, zFN: 3.78, zR: -3.44, zRT: -3.78, yTop: 1.18, yFrontBot: 0.46, yRearBot: 0.46 }),
-    sprockets: trackSprockets, idlers: trackIdlers, roadWheelsL, roadWheelsR
+    left: TM.buildClosedTrackSide(root, { sx: -1, tx: -1.42, trackW: 0.65, matTrack, matGrouser: matSteelDk, zF: 3.62, zFN: 3.96, zR: -3.62, zRT: -3.96, yTop: 1.18, yFrontBot: 0.46, yRearBot: 0.46 }),
+    right: TM.buildClosedTrackSide(root, { sx:  1, tx:  1.42, trackW: 0.65, matTrack, matGrouser: matSteelDk, zF: 3.62, zFN: 3.96, zR: -3.62, zRT: -3.96, yTop: 1.18, yFrontBot: 0.46, yRearBot: 0.46 }),
+    sprockets: trackSprockets, idlers: trackIdlers, roadWheelsL, roadWheelsR,
+    updateExtra(dt, speed) {
+      const t = performance.now() * 0.001;
+      const sw = -(Math.sin(t * 2.8) * 0.025 + Math.min(0.14, Math.abs(speed || 0) * 0.004));
+      ant1.rotation.x = sw; ant2.rotation.x = sw;
+    }
   };
 
   cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, false) : null;
@@ -171,5 +202,5 @@ KK.VehicleBuilder.registerCar("tm_challenger_2", function(ctx) {
 });
 
 if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) {
-  KK.CockpitBuilder.registerConfig("tm_challenger_2", { arch: "military", style: "military_apc", rhd: true, beltY: 1.66, roofY: 2.12, seatZ: -1.40, yFloor: 1.00, cabW: 2.08, windZ: 2.15, windY: 1.72, windTilt: -0.22, special: "t72_periscope" });
+  KK.CockpitBuilder.registerConfig("tm_challenger_2", { arch: "military", style: "military_apc", rhd: true, beltY: 1.56, roofY: 2.02, seatZ: -1.40, yFloor: 0.96, cabW: 2.08, windZ: 2.35, windY: 1.62, windTilt: -0.22, special: "t72_periscope" });
 }

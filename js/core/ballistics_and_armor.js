@@ -74,9 +74,10 @@ Object.assign(KK.Game.prototype, {
   },
 
   resupplyTankAmmo() {
-    if (!this.ownedVehicles.t72 && !this.ownedVehicles.bm21 && !this.ownedVehicles.shilka && !this.ownedVehicles.pzkpfw_140a4 && !this.ownedVehicles.pzkpfw_140_2 && !this.ownedVehicles.pzkpfw_maus_m && !this.ownedVehicles.pzkpfw_tiger_m && !this.ownedVehicles.pzkpfw_kingtiger_m && !this.ownedVehicles.harimau && !this.ownedVehicles.komodo_std && !this.ownedVehicles.komodo_turret && !this.ownedVehicles.btr80) return;
+    const hasTmOwned = Object.keys(this.ownedVehicles || {}).some((k) => KK.VEHICLES[k] && KK.VEHICLES[k].isTonkMuseum);
+    if (!hasTmOwned && !this.ownedVehicles.t72 && !this.ownedVehicles.bm21 && !this.ownedVehicles.shilka && !this.ownedVehicles.pzkpfw_140a4 && !this.ownedVehicles.pzkpfw_140_2 && !this.ownedVehicles.pzkpfw_maus_m && !this.ownedVehicles.pzkpfw_tiger_m && !this.ownedVehicles.pzkpfw_kingtiger_m && !this.ownedVehicles.harimau && !this.ownedVehicles.komodo_std && !this.ownedVehicles.komodo_turret && !this.ownedVehicles.btr80) return;
     const cost = (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) ? 0 : 1800;
-    if (this.money < cost) { this.ui.toast(`Need $${cost.toLocaleString()} to resupply Soviet armored ordnance!`, true); return; }
+    if (this.money < cost) { this.ui.toast(`Need $${cost.toLocaleString()} to resupply armored ordnance!`, true); return; }
     this.money -= cost;
     if (this.ownedVehicles.t72) {
       const tSt = this.ownedVehicles.t72;
@@ -89,6 +90,15 @@ Object.assign(KK.Game.prototype, {
     if (this.ownedVehicles.komodo_std) this.ownedVehicles.komodo_std.btrAmmo = 400;
     if (this.ownedVehicles.komodo_turret) this.ownedVehicles.komodo_turret.btrAmmo = 180;
     if (this.ownedVehicles.harimau) { const h = this.ownedVehicles.harimau; h.t72HeAmmo = 22; h.t72ApAmmo = 16; h.t72CoaxAmmo = 400; h.t72SmokeCharges = 6; }
+    for (const k of Object.keys(this.ownedVehicles || {})) {
+      const spK = KK.VEHICLES[k];
+      if (spK && spK.isTonkMuseum) {
+        const tmSt = this.ownedVehicles[k];
+        tmSt.t72ApAmmo = 35; tmSt.t72HeAmmo = 25; tmSt.t72CoaxAmmo = 600;
+        tmSt.t72SmokeCharges = spK.hasSmoke ? 6 : 0;
+        tmSt._tmAmmoInited = true;
+      }
+    }
     this.ammoRackLIntact = true; this.ammoRackRIntact = true;
     if (this.ownedVehicles.pzkpfw_140a4) { const p = this.ownedVehicles.pzkpfw_140a4; p.p140ApAmmo = 14; p.p140HeshAmmo = 10; p.p140ThermAmmo = 8; p.p140RlgAmmo = 8; p.p140AutoAmmo = 240; }
     if (this.ownedVehicles.pzkpfw_140_2) { const e = this.ownedVehicles.pzkpfw_140_2; e.p140ApAmmo = 28; e.p140HeshAmmo = 20; e.p140ThermAmmo = 16; e.p140RlgAmmo = 16; e.p140SiegeRockets = 18; e.p140AutoAmmo = 600; }
@@ -96,8 +106,13 @@ Object.assign(KK.Game.prototype, {
     if (this.ownedVehicles.pzkpfw_tiger_m) { const t = this.ownedVehicles.pzkpfw_tiger_m; t.p140ApAmmo = 20; t.p140HeshAmmo = 14; t.p140ThermAmmo = 10; t.p140RlgAmmo = 10; t.p140AutoAmmo = 350; }
     if (this.ownedVehicles.pzkpfw_kingtiger_m) { const kt = this.ownedVehicles.pzkpfw_kingtiger_m; kt.p140ApAmmo = 24; kt.p140HeshAmmo = 16; kt.p140ThermAmmo = 12; kt.p140RlgAmmo = 12; kt.p140AutoAmmo = 400; }
     const curVs = this.vehicle.vState;
+    const curSp = this.vehicle && this.vehicle.spec;
     let toastMsg = "Armored Ordnance Resupplied (-$1,800)!";
-    if (curVs.vehicleId === "komodo_turret") {
+    if (curSp && curSp.isTonkMuseum) {
+      curVs.t72ApAmmo = 35; curVs.t72HeAmmo = 25; curVs.t72CoaxAmmo = 600;
+      curVs.t72SmokeCharges = curSp.hasSmoke ? 6 : 0;
+      toastMsg = `${curSp.gunName} RESUPPLIED: 35x ${curSp.ammoLabelAP}, 25x ${curSp.ammoLabelHE}, 600x Coax (-$1,800)!`;
+    } else if (curVs.vehicleId === "komodo_turret") {
       curVs.btrAmmo = 180;
       toastMsg = "RESUPPLIED KOMODO CPWS 30mm: 180 rds (-$1,800)!";
     } else if (curVs.vehicleId === "komodo_std") {

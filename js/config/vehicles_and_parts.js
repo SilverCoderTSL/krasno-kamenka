@@ -1267,7 +1267,7 @@ KK.VEHICLES = {
     price: 145000, isTracked: true, customRoadWheels: true, rearEngine: true, isTonkMuseum: true,
     nvdMode: null, hasFcs: false, hasSmoke: true, gunName: "76mm M1A2", gunCaliberMm: 76, coaxCaliberMm: 12.7, reloadSec: 5.5, ammoLabelAP: "M62 APCBC", ammoLabelHE: "M42 HE",
     color: "#4a533b", accentColor: "#e6e2cf", massKg: 33600, cargoSlots: 0, enclosedCargo: true,
-    bodyLen: 6.20, bodyWidth: 2.98, bodyHeight: 2.95, cogOffsetY: 0.42, intakeHeight: 2.20,
+    bodyLen: 6.27, bodyWidth: 2.99, bodyHeight: 2.97, cogOffsetY: 0.42, intakeHeight: 2.20,
     fuelCapacity: 560, stockEngineId: "gm_6046_diesel",
     compatibleEngines: ["gm_6046_diesel", "v2_34_diesel"],
     driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
@@ -1276,18 +1276,18 @@ KK.VEHICLES = {
     baseSpringK: 265000, baseDamperC: 32000, baseAntiRoll: 135000, maxSteerDeg: 35, brakeForce: 340000,
     bedOffset: { x: 0, y: 1.7, z: -2.0 },
     wheels: [
-      { id: "L1", x: -1.16, y: 0.42, z:  2.05, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "R1", x:  1.16, y: 0.42, z:  2.05, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "L2", x: -1.16, y: 0.42, z:  1.23, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "R2", x:  1.16, y: 0.42, z:  1.23, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "L3", x: -1.16, y: 0.42, z:  0.41, steer: false, axle: "mid"    },
-      { id: "R3", x:  1.16, y: 0.42, z:  0.41, steer: false, axle: "mid"    },
-      { id: "L4", x: -1.16, y: 0.42, z: -0.41, steer: false, axle: "mid2"   },
-      { id: "R4", x:  1.16, y: 0.42, z: -0.41, steer: false, axle: "mid2"   },
-      { id: "L5", x: -1.16, y: 0.42, z: -1.23, steer: false, axle: "rear"   },
-      { id: "R5", x:  1.16, y: 0.42, z: -1.23, steer: false, axle: "rear"   },
-      { id: "L6", x: -1.16, y: 0.42, z: -2.05, steer: true,  steerScale: -0.6, axle: "rear2"  },
-      { id: "R6", x:  1.16, y: 0.42, z: -2.05, steer: true,  steerScale: -0.6, axle: "rear2"  }
+      { id: "L1", x: -1.16, y: 0.42, z:  2.180, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.16, y: 0.42, z:  2.180, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.16, y: 0.42, z:  1.308, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.16, y: 0.42, z:  1.308, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.16, y: 0.42, z:  0.436, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.16, y: 0.42, z:  0.436, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.16, y: 0.42, z: -0.436, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.16, y: 0.42, z: -0.436, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.16, y: 0.42, z: -1.308, steer: false, axle: "rear"   },
+      { id: "R5", x:  1.16, y: 0.42, z: -1.308, steer: false, axle: "rear"   },
+      { id: "L6", x: -1.16, y: 0.42, z: -2.180, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R6", x:  1.16, y: 0.42, z: -2.180, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
     desc: 'Authentic 1944 M4A2(76)W HVSS Sherman "Fury" from The Tank Museum, Bovington! 33.6T, GM 6046 410 HP twin-diesel, 76mm M1A2 gun (M62 APCBC / M42 HE), .50 cal pintle MG, single-axis WW2 vertical gyrostabilizer & -10° gun depression. Pure 1944 steel — no NVD.'
   },
@@ -1297,7 +1297,7 @@ KK.VEHICLES = {
     price: 175000, isTracked: true, customRoadWheels: true, rearEngine: true, isTonkMuseum: true,
     nvdMode: null, hasFcs: false, hasSmoke: false, gunName: "85mm ZiS-S-53", gunCaliberMm: 85, coaxCaliberMm: 7.62, reloadSec: 6.8, ammoLabelAP: "BR-365A APHE", ammoLabelHE: "O-365K HE",
     color: "#3f4c34", accentColor: "#d9d4c0", massKg: 32000, cargoSlots: 0, enclosedCargo: true,
-    bodyLen: 6.10, bodyWidth: 3.00, bodyHeight: 2.70, cogOffsetY: 0.38, intakeHeight: 2.05,
+    bodyLen: 6.10, bodyWidth: 3.00, bodyHeight: 2.72, cogOffsetY: 0.38, intakeHeight: 2.05,
     fuelCapacity: 540, stockEngineId: "v2_34_diesel",
     compatibleEngines: ["v2_34_diesel", "gm_6046_diesel"],
     driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
@@ -1306,18 +1306,18 @@ KK.VEHICLES = {
     baseSpringK: 255000, baseDamperC: 30000, baseAntiRoll: 128000, maxSteerDeg: 36, brakeForce: 340000,
     bedOffset: { x: 0, y: 1.5, z: -2.0 },
     wheels: [
-      { id: "L1", x: -1.20, y: 0.45, z:  2.05, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "R1", x:  1.20, y: 0.45, z:  2.05, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "L2", x: -1.20, y: 0.45, z:  1.23, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "R2", x:  1.20, y: 0.45, z:  1.23, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "L3", x: -1.20, y: 0.45, z:  0.41, steer: false, axle: "mid"    },
-      { id: "R3", x:  1.20, y: 0.45, z:  0.41, steer: false, axle: "mid"    },
-      { id: "L4", x: -1.20, y: 0.45, z: -0.41, steer: false, axle: "mid2"   },
-      { id: "R4", x:  1.20, y: 0.45, z: -0.41, steer: false, axle: "mid2"   },
-      { id: "L5", x: -1.20, y: 0.45, z: -1.23, steer: false, axle: "rear"   },
-      { id: "R5", x:  1.20, y: 0.45, z: -1.23, steer: false, axle: "rear"   },
-      { id: "L6", x: -1.20, y: 0.45, z: -2.05, steer: true,  steerScale: -0.6, axle: "rear2"  },
-      { id: "R6", x:  1.20, y: 0.45, z: -2.05, steer: true,  steerScale: -0.6, axle: "rear2"  }
+      { id: "L1", x: -1.20, y: 0.45, z:  2.120, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.20, y: 0.45, z:  2.120, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.20, y: 0.45, z:  1.272, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.20, y: 0.45, z:  1.272, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.20, y: 0.45, z:  0.424, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.20, y: 0.45, z:  0.424, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.20, y: 0.45, z: -0.424, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.20, y: 0.45, z: -0.424, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.20, y: 0.45, z: -1.272, steer: false, axle: "rear"   },
+      { id: "R5", x:  1.20, y: 0.45, z: -1.272, steer: false, axle: "rear"   },
+      { id: "L6", x: -1.20, y: 0.45, z: -2.120, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R6", x:  1.20, y: 0.45, z: -2.120, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
     desc: 'Authentic 1944 Soviet T-34/85 from The Tank Museum! 32T, 500 HP V-2-34 V12 diesel, blistering 55 km/h Christie off-road agility, 45mm @ 60° sloped glacis, 85mm ZiS-S-53 cannon with devastating BR-365A APHEBC shells. Pure 1944 4BO green — no stabilizer, no NVD.'
   },
@@ -1336,20 +1336,20 @@ KK.VEHICLES = {
     baseSpringK: 340000, baseDamperC: 40000, baseAntiRoll: 175000, maxSteerDeg: 35, brakeForce: 440000,
     bedOffset: { x: 0, y: 1.8, z: -2.2 },
     wheels: [
-      { id: "L1", x: -1.32, y: 0.46, z:  2.35, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "R1", x:  1.32, y: 0.46, z:  2.35, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "L2", x: -1.32, y: 0.46, z:  1.56, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "R2", x:  1.32, y: 0.46, z:  1.56, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "L3", x: -1.32, y: 0.46, z:  0.78, steer: false, axle: "mid"    },
-      { id: "R3", x:  1.32, y: 0.46, z:  0.78, steer: false, axle: "mid"    },
-      { id: "L4", x: -1.32, y: 0.46, z:  0.00, steer: false, axle: "mid2"   },
-      { id: "R4", x:  1.32, y: 0.46, z:  0.00, steer: false, axle: "mid2"   },
-      { id: "L5", x: -1.32, y: 0.46, z: -0.78, steer: false, axle: "mid3"   },
-      { id: "R5", x:  1.32, y: 0.46, z: -0.78, steer: false, axle: "mid3"   },
-      { id: "L6", x: -1.32, y: 0.46, z: -1.56, steer: false, axle: "rear"   },
-      { id: "R6", x:  1.32, y: 0.46, z: -1.56, steer: false, axle: "rear"   },
-      { id: "L7", x: -1.32, y: 0.46, z: -2.35, steer: true,  steerScale: -0.6, axle: "rear2"  },
-      { id: "R7", x:  1.32, y: 0.46, z: -2.35, steer: true,  steerScale: -0.6, axle: "rear2"  }
+      { id: "L1", x: -1.32, y: 0.46, z:  2.420, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.32, y: 0.46, z:  2.420, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.32, y: 0.46, z:  1.613, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.32, y: 0.46, z:  1.613, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.32, y: 0.46, z:  0.807, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.32, y: 0.46, z:  0.807, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.32, y: 0.46, z:  0.000, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.32, y: 0.46, z:  0.000, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.32, y: 0.46, z: -0.807, steer: false, axle: "mid3"   },
+      { id: "R5", x:  1.32, y: 0.46, z: -0.807, steer: false, axle: "mid3"   },
+      { id: "L6", x: -1.32, y: 0.46, z: -1.613, steer: false, axle: "rear"   },
+      { id: "R6", x:  1.32, y: 0.46, z: -1.613, steer: false, axle: "rear"   },
+      { id: "L7", x: -1.32, y: 0.46, z: -2.420, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R7", x:  1.32, y: 0.46, z: -2.420, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
     desc: 'Authentic 1944 PzKpfw V Panther Ausf. G (Bovington REME-built exhibit)! 44.8T, 700 HP Maybach HL230 V12, 55 km/h top speed, 80mm @ 55° sloped glacis (140mm LOS), chin-mantlet turret & laser-flat 75mm KwK 42 L/70 cannon. Pure 1944 steel — no stabilizer, no NVD.'
   },
@@ -1359,7 +1359,7 @@ KK.VEHICLES = {
     price: 265000, isTracked: true, customRoadWheels: true, rearEngine: true, isTonkMuseum: true,
     nvdMode: null, hasFcs: false, hasSmoke: false, gunName: "88mm KwK 36 L/56", gunCaliberMm: 88, coaxCaliberMm: 7.92, reloadSec: 7.4, ammoLabelAP: "PzGr.39 APCBC", ammoLabelHE: "Sprgr. HE",
     color: "#a8986b", accentColor: "#242420", massKg: 57000, cargoSlots: 0, enclosedCargo: true,
-    bodyLen: 6.32, bodyWidth: 3.56, bodyHeight: 2.95, cogOffsetY: 0.40, intakeHeight: 2.35,
+    bodyLen: 6.31, bodyWidth: 3.56, bodyHeight: 2.93, cogOffsetY: 0.40, intakeHeight: 2.35,
     fuelCapacity: 540, stockEngineId: "maybach_hl210",
     compatibleEngines: ["maybach_hl210", "maybach_hl230"],
     driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
@@ -1368,20 +1368,20 @@ KK.VEHICLES = {
     baseSpringK: 410000, baseDamperC: 48000, baseAntiRoll: 215000, maxSteerDeg: 36, brakeForce: 510000,
     bedOffset: { x: 0, y: 1.8, z: -2.2 },
     wheels: [
-      { id: "L1", x: -1.44, y: 0.46, z:  2.25, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "R1", x:  1.44, y: 0.46, z:  2.25, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "L2", x: -1.44, y: 0.46, z:  1.50, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "R2", x:  1.44, y: 0.46, z:  1.50, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "L3", x: -1.44, y: 0.46, z:  0.75, steer: false, axle: "mid"    },
-      { id: "R3", x:  1.44, y: 0.46, z:  0.75, steer: false, axle: "mid"    },
-      { id: "L4", x: -1.44, y: 0.46, z:  0.00, steer: false, axle: "mid2"   },
-      { id: "R4", x:  1.44, y: 0.46, z:  0.00, steer: false, axle: "mid2"   },
-      { id: "L5", x: -1.44, y: 0.46, z: -0.75, steer: false, axle: "mid3"   },
-      { id: "R5", x:  1.44, y: 0.46, z: -0.75, steer: false, axle: "mid3"   },
-      { id: "L6", x: -1.44, y: 0.46, z: -1.50, steer: false, axle: "rear"   },
-      { id: "R6", x:  1.44, y: 0.46, z: -1.50, steer: false, axle: "rear"   },
-      { id: "L7", x: -1.44, y: 0.46, z: -2.25, steer: true,  steerScale: -0.6, axle: "rear2"  },
-      { id: "R7", x:  1.44, y: 0.46, z: -2.25, steer: true,  steerScale: -0.6, axle: "rear2"  }
+      { id: "L1", x: -1.44, y: 0.46, z:  2.320, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.44, y: 0.46, z:  2.320, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.44, y: 0.46, z:  1.547, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.44, y: 0.46, z:  1.547, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.44, y: 0.46, z:  0.773, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.44, y: 0.46, z:  0.773, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.44, y: 0.46, z:  0.000, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.44, y: 0.46, z:  0.000, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.44, y: 0.46, z: -0.773, steer: false, axle: "mid3"   },
+      { id: "R5", x:  1.44, y: 0.46, z: -0.773, steer: false, axle: "mid3"   },
+      { id: "L6", x: -1.44, y: 0.46, z: -1.547, steer: false, axle: "rear"   },
+      { id: "R6", x:  1.44, y: 0.46, z: -1.547, steer: false, axle: "rear"   },
+      { id: "L7", x: -1.44, y: 0.46, z: -2.320, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R7", x:  1.44, y: 0.46, z: -2.320, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
     desc: 'World-famous 1943 Tiger 131 — the only running Tiger I on Earth, preserved at Bovington! 57T, 650 HP Maybach HL210 V12, 100mm vertical hull, horseshoe turret, Feifel air filters & iconic 88mm KwK 36 L/56. Pure 1943 Tunisia RAL 8000 Dunkelgelb — zero modern gadgets.'
   },
@@ -1391,7 +1391,7 @@ KK.VEHICLES = {
     price: 340000, isTracked: true, customRoadWheels: true, rearEngine: true, isTonkMuseum: true,
     nvdMode: "green_ir", hasFcs: false, hasSmoke: true, gunName: "105mm L7A1", gunCaliberMm: 105, coaxCaliberMm: 12.7, reloadSec: 6.8, ammoLabelAP: "L28A1 APDS", ammoLabelHE: "L35 HESH",
     color: "#3d4635", accentColor: "#252922", massKg: 51800, cargoSlots: 0, enclosedCargo: true,
-    bodyLen: 7.56, bodyWidth: 3.39, bodyHeight: 2.98, cogOffsetY: 0.40, intakeHeight: 2.35,
+    bodyLen: 7.55, bodyWidth: 3.39, bodyHeight: 3.01, cogOffsetY: 0.40, intakeHeight: 2.35,
     fuelCapacity: 1037, stockEngineId: "rr_meteor_v12",
     compatibleEngines: ["rr_meteor_v12", "leyland_l60"],
     driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
@@ -1400,18 +1400,18 @@ KK.VEHICLES = {
     baseSpringK: 390000, baseDamperC: 45000, baseAntiRoll: 195000, maxSteerDeg: 35, brakeForce: 490000,
     bedOffset: { x: 0, y: 1.8, z: -2.4 },
     wheels: [
-      { id: "L1", x: -1.36, y: 0.45, z:  2.42, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "R1", x:  1.36, y: 0.45, z:  2.42, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "L2", x: -1.36, y: 0.45, z:  1.45, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "R2", x:  1.36, y: 0.45, z:  1.45, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "L3", x: -1.36, y: 0.45, z:  0.48, steer: false, axle: "mid"    },
-      { id: "R3", x:  1.36, y: 0.45, z:  0.48, steer: false, axle: "mid"    },
-      { id: "L4", x: -1.36, y: 0.45, z: -0.48, steer: false, axle: "mid2"   },
-      { id: "R4", x:  1.36, y: 0.45, z: -0.48, steer: false, axle: "mid2"   },
-      { id: "L5", x: -1.36, y: 0.45, z: -1.45, steer: false, axle: "rear"   },
-      { id: "R5", x:  1.36, y: 0.45, z: -1.45, steer: false, axle: "rear"   },
-      { id: "L6", x: -1.36, y: 0.45, z: -2.42, steer: true,  steerScale: -0.6, axle: "rear2"  },
-      { id: "R6", x:  1.36, y: 0.45, z: -2.42, steer: true,  steerScale: -0.6, axle: "rear2"  }
+      { id: "L1", x: -1.36, y: 0.45, z:  2.620, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.36, y: 0.45, z:  2.620, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.36, y: 0.45, z:  1.572, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.36, y: 0.45, z:  1.572, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.36, y: 0.45, z:  0.524, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.36, y: 0.45, z:  0.524, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.36, y: 0.45, z: -0.524, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.36, y: 0.45, z: -0.524, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.36, y: 0.45, z: -1.572, steer: false, axle: "rear"   },
+      { id: "R5", x:  1.36, y: 0.45, z: -1.572, steer: false, axle: "rear"   },
+      { id: "L6", x: -1.36, y: 0.45, z: -2.620, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R6", x:  1.36, y: 0.45, z: -2.620, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
     desc: 'Bovington\'s iconic Centurion Mk 13 — the world\'s first true Universal MBT! 51.8T, 650 HP Rolls-Royce Meteor V12, legendary 105mm L7A1 rifled gun (APDS / HESH), full 2-axis stabilizer, .50 cal ranging MG, 12x smoke launchers & Gen-1 Active IR Green Night Vision [Z]!'
   },
@@ -1430,18 +1430,18 @@ KK.VEHICLES = {
     baseSpringK: 420000, baseDamperC: 48000, baseAntiRoll: 210000, maxSteerDeg: 35, brakeForce: 530000,
     bedOffset: { x: 0, y: 1.8, z: -2.4 },
     wheels: [
-      { id: "L1", x: -1.40, y: 0.46, z:  2.45, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "R1", x:  1.40, y: 0.46, z:  2.45, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "L2", x: -1.40, y: 0.46, z:  1.47, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "R2", x:  1.40, y: 0.46, z:  1.47, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "L3", x: -1.40, y: 0.46, z:  0.49, steer: false, axle: "mid"    },
-      { id: "R3", x:  1.40, y: 0.46, z:  0.49, steer: false, axle: "mid"    },
-      { id: "L4", x: -1.40, y: 0.46, z: -0.49, steer: false, axle: "mid2"   },
-      { id: "R4", x:  1.40, y: 0.46, z: -0.49, steer: false, axle: "mid2"   },
-      { id: "L5", x: -1.40, y: 0.46, z: -1.47, steer: false, axle: "rear"   },
-      { id: "R5", x:  1.40, y: 0.46, z: -1.47, steer: false, axle: "rear"   },
-      { id: "L6", x: -1.40, y: 0.46, z: -2.45, steer: true,  steerScale: -0.6, axle: "rear2"  },
-      { id: "R6", x:  1.40, y: 0.46, z: -2.45, steer: true,  steerScale: -0.6, axle: "rear2"  }
+      { id: "L1", x: -1.40, y: 0.46, z:  2.650, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.40, y: 0.46, z:  2.650, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.40, y: 0.46, z:  1.590, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.40, y: 0.46, z:  1.590, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.40, y: 0.46, z:  0.530, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.40, y: 0.46, z:  0.530, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.40, y: 0.46, z: -0.530, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.40, y: 0.46, z: -0.530, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.40, y: 0.46, z: -1.590, steer: false, axle: "rear"   },
+      { id: "R5", x:  1.40, y: 0.46, z: -1.590, steer: false, axle: "rear"   },
+      { id: "L6", x: -1.40, y: 0.46, z: -2.650, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R6", x:  1.40, y: 0.46, z: -2.650, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
     desc: 'Authentic Cold War FV4201 Chieftain Mk 10 "Stillbrew" from Bovington! 55T hull-down fortress with 750 HP Leyland L60, 120mm L11A5 rifled cannon (L23 APFSDS / L31 HESH), Stillbrew composite turret cheeks, -10° depression, 2-axis stabilizer, LF2 laser rangefinder & Green NVD [Z]!'
   },
@@ -1460,20 +1460,20 @@ KK.VEHICLES = {
     baseSpringK: 335000, baseDamperC: 38000, baseAntiRoll: 170000, maxSteerDeg: 36, brakeForce: 450000,
     bedOffset: { x: 0, y: 1.7, z: -2.4 },
     wheels: [
-      { id: "L1", x: -1.36, y: 0.45, z:  2.46, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "R1", x:  1.36, y: 0.45, z:  2.46, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "L2", x: -1.36, y: 0.45, z:  1.64, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "R2", x:  1.36, y: 0.45, z:  1.64, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "L3", x: -1.36, y: 0.45, z:  0.82, steer: false, axle: "mid"    },
-      { id: "R3", x:  1.36, y: 0.45, z:  0.82, steer: false, axle: "mid"    },
-      { id: "L4", x: -1.36, y: 0.45, z:  0.00, steer: false, axle: "mid2"   },
-      { id: "R4", x:  1.36, y: 0.45, z:  0.00, steer: false, axle: "mid2"   },
-      { id: "L5", x: -1.36, y: 0.45, z: -0.82, steer: false, axle: "mid3"   },
-      { id: "R5", x:  1.36, y: 0.45, z: -0.82, steer: false, axle: "mid3"   },
-      { id: "L6", x: -1.36, y: 0.45, z: -1.64, steer: false, axle: "rear"   },
-      { id: "R6", x:  1.36, y: 0.45, z: -1.64, steer: false, axle: "rear"   },
-      { id: "L7", x: -1.36, y: 0.45, z: -2.46, steer: true,  steerScale: -0.6, axle: "rear2"  },
-      { id: "R7", x:  1.36, y: 0.45, z: -2.46, steer: true,  steerScale: -0.6, axle: "rear2"  }
+      { id: "L1", x: -1.36, y: 0.45, z:  2.560, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.36, y: 0.45, z:  2.560, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.36, y: 0.45, z:  1.707, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.36, y: 0.45, z:  1.707, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.36, y: 0.45, z:  0.853, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.36, y: 0.45, z:  0.853, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.36, y: 0.45, z:  0.000, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.36, y: 0.45, z:  0.000, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.36, y: 0.45, z: -0.853, steer: false, axle: "mid3"   },
+      { id: "R5", x:  1.36, y: 0.45, z: -0.853, steer: false, axle: "mid3"   },
+      { id: "L6", x: -1.36, y: 0.45, z: -1.707, steer: false, axle: "rear"   },
+      { id: "R6", x:  1.36, y: 0.45, z: -1.707, steer: false, axle: "rear"   },
+      { id: "L7", x: -1.36, y: 0.45, z: -2.560, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R7", x:  1.36, y: 0.45, z: -2.560, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
     desc: 'Authentic 1987 Bundeswehr Leopard 1A5 from The Tank Museum! 42.4T speed demon powered by an 830 HP MTU V10 (65 km/h!), 105mm L7A3 rifled gun (DM33 APFSDS / HESH), 2-axis stabilizer, EMES-18 Digital FCS & Gen-1 Thermal Imaging [Z]!'
   },
@@ -1483,7 +1483,7 @@ KK.VEHICLES = {
     price: 680000, isTracked: true, customRoadWheels: true, rearEngine: true, isTonkMuseum: true,
     nvdMode: "thermal", hasFcs: true, hasSmoke: true, gunName: "120mm L30A1", gunCaliberMm: 120, coaxCaliberMm: 7.62, reloadSec: 6.0, ammoLabelAP: "L27A1 APFSDS", ammoLabelHE: "L31A7 HESH",
     color: "#c2ab7f", accentColor: "#383428", massKg: 64000, cargoSlots: 0, enclosedCargo: true,
-    bodyLen: 8.30, bodyWidth: 3.52, bodyHeight: 2.55, cogOffsetY: 0.36, intakeHeight: 2.30,
+    bodyLen: 8.33, bodyWidth: 3.52, bodyHeight: 2.49, cogOffsetY: 0.36, intakeHeight: 2.30,
     fuelCapacity: 1592, stockEngineId: "perkins_cv12",
     compatibleEngines: ["perkins_cv12", "mtu_mb838"],
     driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
@@ -1492,18 +1492,18 @@ KK.VEHICLES = {
     baseSpringK: 470000, baseDamperC: 54000, baseAntiRoll: 245000, maxSteerDeg: 35, brakeForce: 600000,
     bedOffset: { x: 0, y: 1.8, z: -2.7 },
     wheels: [
-      { id: "L1", x: -1.42, y: 0.47, z:  2.75, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "R1", x:  1.42, y: 0.47, z:  2.75, steer: true,  steerScale:  1.0, axle: "front"  },
-      { id: "L2", x: -1.42, y: 0.47, z:  1.65, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "R2", x:  1.42, y: 0.47, z:  1.65, steer: true,  steerScale:  0.6, axle: "front2" },
-      { id: "L3", x: -1.42, y: 0.47, z:  0.55, steer: false, axle: "mid"    },
-      { id: "R3", x:  1.42, y: 0.47, z:  0.55, steer: false, axle: "mid"    },
-      { id: "L4", x: -1.42, y: 0.47, z: -0.55, steer: false, axle: "mid2"   },
-      { id: "R4", x:  1.42, y: 0.47, z: -0.55, steer: false, axle: "mid2"   },
-      { id: "L5", x: -1.42, y: 0.47, z: -1.65, steer: false, axle: "rear"   },
-      { id: "R5", x:  1.42, y: 0.47, z: -1.65, steer: false, axle: "rear"   },
-      { id: "L6", x: -1.42, y: 0.47, z: -2.75, steer: true,  steerScale: -0.6, axle: "rear2"  },
-      { id: "R6", x:  1.42, y: 0.47, z: -2.75, steer: true,  steerScale: -0.6, axle: "rear2"  }
+      { id: "L1", x: -1.42, y: 0.47, z:  2.920, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.42, y: 0.47, z:  2.920, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.42, y: 0.47, z:  1.752, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  1.42, y: 0.47, z:  1.752, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -1.42, y: 0.47, z:  0.584, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.42, y: 0.47, z:  0.584, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.42, y: 0.47, z: -0.584, steer: false, axle: "mid2"   },
+      { id: "R4", x:  1.42, y: 0.47, z: -0.584, steer: false, axle: "mid2"   },
+      { id: "L5", x: -1.42, y: 0.47, z: -1.752, steer: false, axle: "rear"   },
+      { id: "R5", x:  1.42, y: 0.47, z: -1.752, steer: false, axle: "rear"   },
+      { id: "L6", x: -1.42, y: 0.47, z: -2.920, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R6", x:  1.42, y: 0.47, z: -2.920, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
     desc: 'Bovington\'s modern flagship FV4034 Challenger 2! 64T Dorchester/Chobham composite fortress, 1,200 HP Perkins CV12 twin-turbo V12 (59 km/h), 120mm L30A1 rifled gun (L27A1 CHARM 3 APFSDS / L31A7 HESH), 2-axis stabilizer, TOGS II Thermal Imaging [Z], Digital FCS & Boiling Vessel!'
   },
@@ -2015,11 +2015,19 @@ KK.ensurePartsInitialized = function(vState) {
   }
   if (vState.upgrades && typeof vState.upgrades.btrTurret === "undefined") vState.upgrades.btrTurret = false;
   if (typeof vState.btrAmmo !== "number") vState.btrAmmo = (vState.upgrades && vState.upgrades.btrTurret) ? 120 : 0;
-  if (typeof vState.t72HeAmmo !== "number") vState.t72HeAmmo = (vState.vehicleId === "t72") ? 18 : 0;
-  if (typeof vState.t72ApAmmo !== "number") vState.t72ApAmmo = (vState.vehicleId === "t72") ? 14 : 0;
-  if (typeof vState.t72CoaxAmmo !== "number") vState.t72CoaxAmmo = (vState.vehicleId === "t72") ? 300 : 0;
-  if (typeof vState.t72SmokeCharges !== "number") vState.t72SmokeCharges = (vState.vehicleId === "t72") ? 4 : 0;
-  if (!vState.t72ShellType) vState.t72ShellType = "he";
+  const _spInit = KK.VEHICLES[vState.vehicleId];
+  const _isTmInit = !!(_spInit && _spInit.isTonkMuseum);
+  if (typeof vState.t72HeAmmo !== "number") vState.t72HeAmmo = (vState.vehicleId === "t72") ? 18 : (_isTmInit ? 25 : 0);
+  if (typeof vState.t72ApAmmo !== "number") vState.t72ApAmmo = (vState.vehicleId === "t72") ? 14 : (_isTmInit ? 35 : 0);
+  if (typeof vState.t72CoaxAmmo !== "number") vState.t72CoaxAmmo = (vState.vehicleId === "t72") ? 300 : (_isTmInit ? 600 : 0);
+  if (typeof vState.t72SmokeCharges !== "number") vState.t72SmokeCharges = (vState.vehicleId === "t72") ? 4 : ((_isTmInit && _spInit.hasSmoke) ? 6 : 0);
+  if (!vState.t72ShellType) vState.t72ShellType = _isTmInit ? "ap" : "he";
+  if (_isTmInit && vState.t72HeAmmo === 0 && vState.t72ApAmmo === 0 && vState.t72CoaxAmmo === 0 && !vState._tmAmmoInited) {
+    vState.t72ApAmmo = 35; vState.t72HeAmmo = 25; vState.t72CoaxAmmo = 600;
+    vState.t72SmokeCharges = _spInit.hasSmoke ? 6 : 0;
+    vState.t72ShellType = "ap";
+    vState._tmAmmoInited = true;
+  }
   if (typeof vState.t72ThermAmmo !== "number") vState.t72ThermAmmo = (vState.vehicleId === "t72" && vState.upgrades && vState.upgrades.t72SeismicFcs) ? 10 : 0;
   if (typeof vState.bm21Rockets !== "number") vState.bm21Rockets = (vState.vehicleId === "bm21") ? 40 : 0;
   if (!vState.bm21FireMode) vState.bm21FireMode = "single"; // single | salvo
@@ -2087,6 +2095,8 @@ KK.createDefaultVehicleState = function(vehicleId) {
   };
   if (spec.id === "harimau") {
     st.t72HeAmmo = 22; st.t72ApAmmo = 16; st.t72CoaxAmmo = 400; st.t72SmokeCharges = 6; st.t72ShellType = "he";
+  } else if (spec.isTonkMuseum) {
+    st.t72ApAmmo = 35; st.t72HeAmmo = 25; st.t72CoaxAmmo = 600; st.t72SmokeCharges = spec.hasSmoke ? 6 : 0; st.t72ShellType = "ap"; st._tmAmmoInited = true;
   } else if (spec.id === "komodo_turret") {
     st.btrAmmo = 180;
   } else if (spec.id === "komodo_std") {

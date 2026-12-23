@@ -852,6 +852,9 @@ Object.assign(KK.PlaneManager.prototype, {
     }
 
     const W = window.innerWidth, H = window.innerHeight;
+    const camFwdR = this._tmpV2;
+    const toTgtR = this._tmpV3;
+    camera.getWorldDirection(camFwdR);
     let cIdx = 0;
     for (let i = 0; i < list.length; i++) {
       const t = list[i];
@@ -859,8 +862,9 @@ Object.assign(KK.PlaneManager.prototype, {
       if (cIdx >= this._radarContactEls.length) break;
       const el = this._radarContactEls[cIdx];
       this.world.toLocal(t.gx, t.gy, t.gz, this._tmpV1);
+      const inFrontC = toTgtR.copy(this._tmpV1).sub(camera.position).dot(camFwdR) > 0.5;
       this._tmpV1.project(camera);
-      if (this._tmpV1.z < 1.0 && Math.abs(this._tmpV1.x) <= 0.98 && Math.abs(this._tmpV1.y) <= 0.98) {
+      if (inFrontC && Math.abs(this._tmpV1.x) <= 0.98 && Math.abs(this._tmpV1.y) <= 0.98) {
         const sx = (this._tmpV1.x * 0.5 + 0.5) * W;
         const sy = (-this._tmpV1.y * 0.5 + 0.5) * H;
         el.style.transform = `translate3d(${sx.toFixed(1)}px, ${sy.toFixed(1)}px, 0)`;
@@ -879,8 +883,8 @@ Object.assign(KK.PlaneManager.prototype, {
     if (this._lockBeepCd > 0) this._lockBeepCd -= dt;
     if (locked) {
       this.world.toLocal(locked.gx, locked.gy, locked.gz, this._tmpV1);
+      const inFront = toTgtR.copy(this._tmpV1).sub(camera.position).dot(camFwdR) > 0.5;
       this._tmpV1.project(camera);
-      const inFront = (this._tmpV1.z < 1.0);
       const onScreen = inFront && Math.abs(this._tmpV1.x) <= 0.95 && Math.abs(this._tmpV1.y) <= 0.95;
 
       if (onScreen) {

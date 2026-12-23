@@ -177,6 +177,9 @@ Object.assign(KK.BoatManager.prototype, {
 
     const W = window.innerWidth, H = window.innerHeight;
     const vProj = this._tmpNavProj || (this._tmpNavProj = new THREE.Vector3());
+    const vCamFwd = this._tmpNavCamFwd || (this._tmpNavCamFwd = new THREE.Vector3());
+    const vToTgt = this._tmpNavToTgt || (this._tmpNavToTgt = new THREE.Vector3());
+    camera.getWorldDirection(vCamFwd);
     if (planes._radarLeadEl) planes._radarLeadEl.classList.add("hidden");
     const leadLine = document.getElementById("wt-lead-line");
     if (leadLine) leadLine.setAttribute("opacity", "0");
@@ -188,8 +191,9 @@ Object.assign(KK.BoatManager.prototype, {
       const t = tgts[i];
       if (locked && t.id === locked.id) continue;
       this.world.toLocal(t.gx, t.gy, t.gz, vProj);
+      const inFrontC = vToTgt.copy(vProj).sub(camera.position).dot(vCamFwd) > 0.5;
       vProj.project(camera);
-      if (vProj.z < 1.0 && Math.abs(vProj.x) <= 0.96 && Math.abs(vProj.y) <= 0.96) {
+      if (inFrontC && Math.abs(vProj.x) <= 0.96 && Math.abs(vProj.y) <= 0.96) {
         const sx = (vProj.x * 0.5 + 0.5) * W;
         const sy = (-vProj.y * 0.5 + 0.5) * H;
         const el = els[ci++];
@@ -203,8 +207,8 @@ Object.assign(KK.BoatManager.prototype, {
     // 2. Project the main 3D Lock-On Square (#radar-lock-box) over the [SHIFT]-locked target!
     if (locked && planes._radarBoxEl) {
       this.world.toLocal(locked.gx, locked.gy, locked.gz, vProj);
+      const inFront = vToTgt.copy(vProj).sub(camera.position).dot(vCamFwd) > 0.5;
       vProj.project(camera);
-      const inFront = vProj.z < 1.0;
       const onScreen = inFront && Math.abs(vProj.x) <= 0.96 && Math.abs(vProj.y) <= 0.96;
       if (onScreen) {
         const sx = (vProj.x * 0.5 + 0.5) * W;
