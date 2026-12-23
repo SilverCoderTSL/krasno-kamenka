@@ -5,7 +5,7 @@
 Object.assign(KK.BoatManager.prototype, {
   getNavalRadarRange(boat) {
     if (!boat) return 2500;
-    return boat.id === "sovetsky_soyuz" ? 8500 : (boat.id === "marat" ? 6000 : (boat.id === "liberty" ? 3800 : 2800));
+    return boat.id === "sovetsky_soyuz" ? 8500 : (boat.id === "lun_ekranoplan" ? 7500 : (boat.id === "marat" ? 6000 : (boat.id === "liberty" ? 3800 : 2800)));
   },
 
   collectNavalRadarTargets(boat, game) {

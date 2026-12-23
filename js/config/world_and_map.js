@@ -266,6 +266,19 @@ KK.BOATS = {
     helmLocal: { x: 0, y: 28.4, z: 36.0 },
     bays: [],
     desc: "DEV-ONLY: 65,000-ton planned-but-scrapped Project 23 Soviet Super-Battleship! 269m clipper-bow colossus with 3× Triple 406mm (16-inch) B-37 superfiring turrets, 6× Twin 152mm secondaries, stern Kor-2 catapult seaplane & 7-bulkhead armored citadel!"
+  },
+  lun_ekranoplan: {
+    id: "lun_ekranoplan", name: "Project 903 'Lun' Ekranoplan (Caspian Sea Monster)", price: 880000,
+    isEkranoplan: true,
+    topSpeedKmh: 500, accelMs2: 26.0, len: 73.8, width: 44.0, seats: 15,
+    maxPayloadKg: 0, maxCarMassKg: 0,
+    maxHp: 3200, compartments: 5, massScale: 0.12, turnRate: 0.42, hullWaveDamp: 0.18, capsizeRad: 1.15,
+    armed: true, gunName: "6× P-270 Moskit ASM + 2× Twin 23mm GSh-23L", gunCal: 380, gunRpm: 24, gunAmmo: 360, missileAmmo: 24,
+    amphibious: false, deckY: 3.6, deckZ: 0.0,
+    walkBounds: { minX: -2.8, maxX: 2.8, minZ: -20.0, maxZ: 22.0 },
+    helmLocal: { x: 0, y: 8.65, z: 22.8 },
+    bays: [],
+    desc: "1:1 Museum-grade 73.8m Soviet Project 903 'Lun' Ground-Effect Ekranoplan! 8× nose NK-87 turbofans skim 5m above the waves at 500 km/h on a Wing-In-Ground-Effect air cushion, firing 6× dorsal P-270 'Moskit' supersonic anti-ship missiles [LMB / SHIFT Lock] & twin 23mm GSh-23L turrets [N]!"
   }
 };
 KK.CHUNK_SIZE = 180;

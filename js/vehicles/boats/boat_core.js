@@ -350,9 +350,9 @@ KK.BoatManager = class BoatManager {
       const centerZ = pierLipZ + (boatSpec.id === "sovetsky_soyuz" ? 260.0 : 195.0);
       return { x: pt.x + centerZ * s, z: pt.z + centerZ * c, yaw: yaw };
     }
-    if (boatSpec && boatSpec.id === "liberty") {
-      // 112m Liberty Ship spawns well offshore in deep open water facing out to sea!
-      const centerZ = pierLipZ + 128.0;
+    if (boatSpec && (boatSpec.id === "liberty" || boatSpec.id === "lun_ekranoplan")) {
+      // 112m Liberty Ship & 73.8m × 44m Lun-Class Ekranoplan spawn well offshore in open water facing out to sea!
+      const centerZ = pierLipZ + (boatSpec.id === "lun_ekranoplan" ? 120.0 : 128.0);
       return { x: pt.x + centerZ * s, z: pt.z + centerZ * c, yaw: yaw };
     }
     if (boatSpec && (boatSpec.id === "zubr" || boatSpec.id === "serna")) {
@@ -1484,6 +1484,10 @@ KK.BoatManager = class BoatManager {
       // Flooding progressively lowers freeboard!
       const floodSink = b.floodLevel * (sp.deckY * 0.68);
       const trimSink = loadRatio * (sp.amphibious ? 0.35 : 0.42) + floodSink;
+      const isWig = !!sp.isEkranoplan;
+      const wigFrac = isWig ? Math.max(0, Math.min(1, ((b.speedKmh || 0) - 85) / 115)) : 0;
+      const wigAlt  = isWig ? (wigFrac * (4.8 + Math.min(2.8, Math.max(0, ((b.speedKmh || 0) - 200) / 150) * 2.4))) : 0;
+      b.wigAlt = wigAlt;
       if (sp.amphibious) {
         const maxSlopeH = seaL + 22.0;
         if (tiCenter.height <= maxSlopeH) { b.gx = nextX; b.gz = nextZ; }
@@ -1491,18 +1495,23 @@ KK.BoatManager = class BoatManager {
         const cushionLift = -0.85 * (1.0 - b.cushionAnim);
         b.gy = Math.max(seaL, tiCenter.height) + 0.30 + cushionLift - trimSink + rogueSwell * 0.78 * b.cushionAnim;
       } else {
-        if (maxHullGroundH < seaL + 0.45) {
+        const clearanceY = seaL + 0.45 + (isWig ? wigAlt * 0.75 : 0);
+        if (maxHullGroundH < clearanceY) {
           b.gx = nextX; b.gz = nextZ;
         } else {
           // Grounding impact: bounce off shoal/island and scrape keel if hitting fast!
           if (spd > 5.5 && b._groundScrapeCd <= 0) {
             b._groundScrapeCd = 2.0;
-            this.applyBoatDamage(b, spd * 3.2, { breachRate: 0.04, source: "SHOAL GROUNDING" });
+            this.applyBoatDamage(b, spd * (isWig ? 1.8 : 3.2), { breachRate: 0.04, source: isWig ? "TERRAIN IMPACT" : "SHOAL GROUNDING" });
             if (audio && audio.playImpact) audio.playImpact(0.75);
           }
           b.vx *= -0.20; b.vz *= -0.20;
         }
-        b.gy = seaL - trimSink + rogueSwell;
+        const targetGy = isWig
+          ? (Math.max(seaL, maxHullGroundH * wigFrac) + wigAlt - trimSink * (1.0 - wigFrac * 0.85) + rogueSwell * (1.0 - wigFrac * 0.78))
+          : (seaL - trimSink + rogueSwell);
+        if (isWig) b.gy += (targetGy - (b.gy || seaL)) * Math.min(1, dt * 4.5);
+        else b.gy = targetGy;
       }
 
       const lim = KK.HALF_WORLD - 400;
@@ -1519,9 +1528,11 @@ KK.BoatManager = class BoatManager {
       b.shockRoll = (b.shockRoll || 0) * shockDecay;
       b.shockPitch = (b.shockPitch || 0) * shockDecay;
 
-      const bowLift = Math.min(0.11, (b.speedKmh / 145) * 0.09);
-      const wavePitchAmp = 0.025 + roughness * 0.088 * hullWaveDamp;
-      const waveRollAmp = roughness * 0.165 * hullWaveDamp;
+      const bowLift = isWig
+        ? (0.045 * Math.sin(wigFrac * Math.PI) + 0.025 * wigFrac)
+        : Math.min(0.11, (b.speedKmh / 145) * 0.09);
+      const wavePitchAmp = (0.025 + roughness * 0.088 * hullWaveDamp) * (1.0 - wigFrac * 0.82);
+      const waveRollAmp = roughness * 0.165 * hullWaveDamp * (1.0 - wigFrac * 0.78);
       const crossWindRoll = (!b.isBeached && (windX !== 0 || windZ !== 0))
         ? Math.max(-0.34, Math.min(0.34, (windX * Math.cos(b.yaw) - windZ * Math.sin(b.yaw)) * 0.0085 * hullWaveDamp))
         : 0;
@@ -1531,7 +1542,9 @@ KK.BoatManager = class BoatManager {
         Math.sin(this.wavePhase * 1.15 + b.gz * 0.025) * wavePitchAmp +
         Math.cos(this.chopPhase * 0.72 + b.gx * 0.038) * wavePitchAmp * 0.42 - bowLift
       );
-      const bankRoll = b.rudderAngle * Math.min(0.18, (b.speedKmh / 95) * 0.15) * (sp.id === "strela" ? 1.35 : 0.45);
+      const bankRoll = isWig
+        ? (-b.rudderAngle * Math.min(0.32, (b.speedKmh / 240) * 0.28))
+        : (b.rudderAngle * Math.min(0.18, (b.speedKmh / 95) * 0.15) * (sp.id === "strela" ? 1.35 : 0.45));
       const stormRoll = b.isBeached ? 0 : (Math.sin(this.chopPhase * 0.92 + b.gx * 0.035) * waveRollAmp + crossWindRoll);
       const maxRollLim = (sp.capsizeRad || 1.05) + 0.25;
       const targetPitch = Math.max(-0.65, Math.min(0.65, wavePitch + floodTrimPitch + b.shockPitch));
@@ -1540,7 +1553,7 @@ KK.BoatManager = class BoatManager {
       b.roll  += (targetRoll  - b.roll)  * Math.min(1, dt * 6.5);
 
       // Real Capsize check in extreme seas / cryptid hits!
-      if (!b.isBeached && Math.abs(b.roll) > (sp.capsizeRad || 1.05)) {
+      if (!b.isBeached && !isWig && Math.abs(b.roll) > (sp.capsizeRad || 1.05)) {
         b.capsized = true;
         b.sinking = true;
         const g = window._kkGame;
@@ -1620,6 +1633,42 @@ KK.BoatManager = class BoatManager {
             this.boatLocalToWorld(b, fx, fy, fz, this._tmpV);
             const sz = b.id === "sovetsky_soyuz" ? (4.4 + th * 2.4) : (b.id === "marat" ? (3.2 + th * 1.8) : (2.2 + th * 1.4));
             particles.emitRGB(this._tmpV.x, this._tmpV.y, this._tmpV.z, -nFwdX * 4.2 + (Math.random() - 0.5) * 1.8, 5.2 + th * 3.4, -nFwdZ * 4.2 + (Math.random() - 0.5) * 1.8, 0.18, 0.19, 0.21, sz, 0, 3.8);
+          }
+        }
+      }
+
+      // Project 903 Lun-Class Ekranoplan: 8× NK-87 turbofan glow cones & roaring WIG ocean spray rooster tail!
+      if (sp.isEkranoplan && b.mesh && b.mesh.visible) {
+        const absT = b.anchored ? 0 : Math.min(1.0, Math.abs(throttle) + (b.speedKmh || 0) / 360);
+        const absList = b.mesh.userData && b.mesh.userData.lunAfterburners;
+        if (absList) {
+          const glowOp = absT > 0.18 ? Math.min(0.82, (absT - 0.15) * 0.95) : 0.0;
+          const flick = 0.85 + Math.random() * 0.30;
+          for (let ai = 0; ai < absList.length; ai++) {
+            const ab = absList[ai];
+            ab.visible = glowOp > 0.02;
+            if (ab.visible) {
+              ab.material.opacity = glowOp * flick;
+              ab.scale.set(1.0, 0.65 + absT * 0.95 * flick, 1.0);
+            }
+          }
+        }
+        if (particles && !b.anchored && (b.speedKmh || 0) > 25) {
+          b._lunSprayCd = (b._lunSprayCd || 0) - dt;
+          if (b._lunSprayCd <= 0) {
+            b._lunSprayCd = 0.045;
+            const sprayInt = Math.min(1.0, (b.speedKmh || 0) / 220);
+            // Massive twin sea-skim spray plumes behind the wingtip hydro-skis & 8-engine wash
+            for (const s of [-1, 1]) {
+              this.boatLocalToWorld(b, s * 11.0, 0.5, -18.0, this._tmpV);
+              particles.emitRGB(
+                this._tmpV.x, seaL + 1.2 + Math.random() * 1.4, this._tmpV.z,
+                -nFwdX * (16 + sprayInt * 24) + s * Math.cos(b.yaw) * (4 + sprayInt * 6),
+                2.5 + sprayInt * 6.5,
+                -nFwdZ * (16 + sprayInt * 24) - s * Math.sin(b.yaw) * (4 + sprayInt * 6),
+                0.86, 0.94, 1.0, 3.6 + sprayInt * 3.4, -3.2, 1.35
+              );
+            }
           }
         }
       }

@@ -166,6 +166,66 @@ Object.assign(KK.BoatManager.prototype, {
       };
     }
 
+    const isMissileGroup = !!(guns[0] && guns[0].isMissileTube);
+    if (isMissileGroup) {
+      boat.gunCd = 0.65;
+      const tIdx = (boat._moskitTubeIdx || 0) % guns.length;
+      boat._moskitTubeIdx = (tIdx + 1) % guns.length;
+      const tube = guns[tIdx];
+      boat.gunAmmo = Math.max(0, (boat.gunAmmo || 1) - 1);
+
+      this.boatLocalToWorld(boat, tube.localPos.x, tube.localPos.y, tube.localPos.z, this._tmpV);
+      const ox = this._tmpV.x, oy = this._tmpV.y, oz = this._tmpV.z;
+      const lockedTgt = (boat === this.activeBoat && game) ? this.getLockedNavalTarget(boat, game) : null;
+      const launchYaw = boat.yaw || 0;
+      const launchPitch = 0.28; // +16° dorsal tube launch angle
+      const cP = Math.cos(launchPitch);
+      const dx = Math.sin(launchYaw) * cP, dy = Math.sin(launchPitch), dz = Math.cos(launchYaw) * cP;
+      const initSpd = Math.max(125, Math.hypot(boat.vx || 0, boat.vz || 0) + 95);
+
+      // Build 5.6m 3D P-270 Moskit (SS-N-22 Sunburn) supersonic ramjet missile mesh
+      const mGrp = new THREE.Group();
+      const bodyM = new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.45 });
+      const noseM = new THREE.MeshStandardMaterial({ color: 0xdc2626, roughness: 0.32, metalness: 0.35 });
+      const finM  = new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.48, metalness: 0.55 });
+      const plmM  = new THREE.MeshBasicMaterial({ color: 0xff9f1c, transparent: true, opacity: 0.92, blending: THREE.AdditiveBlending, depthWrite: false });
+      const cyl = new THREE.Mesh(new THREE.CylinderGeometry(0.38, 0.42, 4.6, 10), bodyM);
+      cyl.rotation.x = Math.PI * 0.5; mGrp.add(cyl);
+      const nose = new THREE.Mesh(new THREE.ConeGeometry(0.38, 1.45, 10), noseM);
+      nose.rotation.x = Math.PI * 0.5; nose.position.z = 3.0; mGrp.add(nose);
+      for (let fi = 0; fi < 4; fi++) {
+        const fin = new THREE.Mesh(new THREE.BoxGeometry(1.75, 0.08, 0.95), finM);
+        fin.rotation.z = (fi * Math.PI) * 0.5 + Math.PI * 0.25;
+        fin.position.z = -1.65; mGrp.add(fin);
+      }
+      const plume = new THREE.Mesh(new THREE.ConeGeometry(0.55, 3.8, 8), plmM);
+      plume.rotation.x = -Math.PI * 0.5; plume.position.z = -4.2; mGrp.add(plume);
+
+      this.world.toLocal(ox, oy, oz, mGrp.position);
+      mGrp.lookAt(mGrp.position.x + dx * 10, mGrp.position.y + dy * 10, mGrp.position.z + dz * 10);
+      this.scene.add(mGrp);
+
+      const aimYaw = Math.atan2(aimDir.x, aimDir.z);
+      this.activeNavalShells.push({
+        mesh: mGrp, fromPlayer: true, shellType: "AP", cal: 420,
+        isMoskit: true, age: 0, targetId: lockedTgt ? lockedTgt.id : null,
+        aimYaw, spd: initSpd, maxSpd: 340,
+        gx: ox, gy: oy, gz: oz,
+        vx: dx * initSpd, vy: dy * initSpd, vz: dz * initSpd,
+        life: 24.0, smokeCd: 0
+      });
+
+      this._spawnNavalMuzzleBlast(ox, oy, oz, dx, dy, dz, 320, game ? game.particles : null);
+      if (game) {
+        game.camShake = Math.max(game.camShake || 0, 0.42);
+        if (game.audio) {
+          if (game.audio.playMissileLaunch) game.audio.playMissileLaunch(1.0);
+          else if (game.audio.playTank125mmBlast) game.audio.playTank125mmBlast(155);
+        }
+      }
+      return true;
+    }
+
     const isRippleBB = (activeGroup === "main" && (guns[0].cal || 0) >= 200 && guns.length > 1);
     let firedAny = false;
     let totalBarrelsFired = 0;
@@ -398,16 +458,52 @@ Object.assign(KK.BoatManager.prototype, {
       const sh = this.activeNavalShells[i];
       const prevGx = sh.gx, prevGy = sh.gy, prevGz = sh.gz;
       sh.life -= dt;
-      sh.gx += sh.vx * dt;
-      sh.gy += (sh.vy - 0.5 * 12.5 * dt) * dt;
-      sh.gz += sh.vz * dt;
-      sh.vy -= 12.5 * dt;
+      if (sh.isMoskit) {
+        sh.age = (sh.age || 0) + dt;
+        sh.spd = Math.min(sh.maxSpd || 340, (sh.spd || 160) + 185 * dt);
+        let curLen = Math.hypot(sh.vx, sh.vy, sh.vz) || 1;
+        let dX = sh.vx / curLen, dY = sh.vy / curLen, dZ = sh.vz / curLen;
+        if (sh.age > 0.45) {
+          // Active radar homing toward locked naval/fortress/Yamato target, or sea-skimming along aimed bearing!
+          let tgt = null;
+          if (sh.targetId && this.navalRadarTargets) {
+            tgt = this.navalRadarTargets.find((t) => t.id === sh.targetId) || null;
+          }
+          let desX = Math.sin(sh.aimYaw || 0), desY = 0, desZ = Math.cos(sh.aimYaw || 0);
+          if (tgt) {
+            const tdx = tgt.gx - sh.gx, tdz = tgt.gz - sh.gz;
+            const dH = Math.hypot(tdx, tdz) || 1;
+            const skimY = dH > 420 ? Math.max(seaL + 9.5, tgt.gy + 2.0) : tgt.gy;
+            const tdy = skimY - sh.gy;
+            const d3 = Math.hypot(tdx, tdy, tdz) || 1;
+            desX = tdx / d3; desY = tdy / d3; desZ = tdz / d3;
+          } else {
+            const skimY = seaL + 10.5;
+            desY = Math.max(-0.35, Math.min(0.35, (skimY - sh.gy) * 0.04));
+            const dl = Math.hypot(desX, desY, desZ) || 1;
+            desX /= dl; desY /= dl; desZ /= dl;
+          }
+          const steer = Math.min(1, dt * 4.8);
+          dX += (desX - dX) * steer;
+          dY += (desY - dY) * steer;
+          dZ += (desZ - dZ) * steer;
+          const nl = Math.hypot(dX, dY, dZ) || 1;
+          dX /= nl; dY /= nl; dZ /= nl;
+        }
+        sh.vx = dX * sh.spd; sh.vy = dY * sh.spd; sh.vz = dZ * sh.spd;
+        sh.gx += sh.vx * dt; sh.gy += sh.vy * dt; sh.gz += sh.vz * dt;
+      } else {
+        sh.gx += sh.vx * dt;
+        sh.gy += (sh.vy - 0.5 * 12.5 * dt) * dt;
+        sh.gz += sh.vz * dt;
+        sh.vy -= 12.5 * dt;
+      }
       this.world.toLocal(sh.gx, sh.gy, sh.gz, sh.mesh.position);
       sh.mesh.lookAt(sh.mesh.position.x + sh.vx, sh.mesh.position.y + sh.vy, sh.mesh.position.z + sh.vz);
       sh.smokeCd -= dt;
       if (sh.smokeCd <= 0 && game && game.particles) {
-        sh.smokeCd = 0.04;
-        game.particles.emitRGB(sh.gx, sh.gy, sh.gz, 0, 0.3, 0, 0.9, 0.85, 0.78, 0.55, 0, 0.85);
+        sh.smokeCd = sh.isMoskit ? 0.018 : 0.04;
+        game.particles.emitRGB(sh.gx, sh.gy, sh.gz, 0, 0.3, 0, sh.isMoskit ? 0.96 : 0.9, sh.isMoskit ? 0.94 : 0.85, sh.isMoskit ? 0.90 : 0.78, sh.isMoskit ? 1.85 : 0.55, 0, sh.isMoskit ? 1.9 : 0.85);
       }
 
       let exploded = (sh.life <= 0);

@@ -4,6 +4,9 @@
 // ============================================================================
 Object.assign(KK.BoatManager.prototype, {
   _buildBoatMesh(boatId) {
+    if (boatId === "lun_ekranoplan" && this._buildLunEkranoplanMesh) {
+      return this._buildLunEkranoplanMesh();
+    }
     const grp = new THREE.Group();
     const fans = [];
     const radars = [];

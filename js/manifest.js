@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.20.9";
+  const VER = "32.21.0";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -152,6 +152,7 @@
     [
       "js/vehicles/boats/boat_core.js",
       "js/vehicles/boats/boat_mesh_builder.js",
+      "js/vehicles/boats/lun_ekranoplan.js",
       "js/vehicles/boats/boat_radar_hud.js",
       "js/vehicles/boats/boat_combat.js",
       "js/vehicles/planes/plane_core.js",
