@@ -1027,11 +1027,11 @@ Object.assign(KK.PlaneManager.prototype, {
     if (game.audio && game.audio.updateSeekerGrowl) {
       game.audio.updateSeekerGrowl(isAamMode, aamLocked, this.lockProgress || 0);
     }
-    if (ccipEl) {
+    {
       const wm = ap ? (ap.weaponMode || "CANNON") : "CANNON";
       const showCcip = !!(showPlaneHud && !ap.onGround && (wm === "BOMB" || wm === "ROCKET"));
       if (showCcip) {
-        // Exact-match ballistic CCIP ground/water impact point (matches bomb g=19.62 / rocket g=4.5!)
+        // Exact-match Verlet ballistic CCIP ground/water impact point (matches bomb g=19.62 / rocket g=4.5, up to 24s / 5500m alt!)
         const seaLvl = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
         let bx = ap.gx, by = ap.gy - 1.6, bz = ap.gz;
         let bvx = ap.vx || 0, bvy = (ap.vy || 0) - 2.5, bvz = ap.vz || 0;
@@ -1041,53 +1041,84 @@ Object.assign(KK.PlaneManager.prototype, {
           bvx = this._tmpFwd.x * rs; bvy = this._tmpFwd.y * rs; bvz = this._tmpFwd.z * rs;
         }
         let hitGround = false;
-        const stepT = wm === "BOMB" ? 0.14 : 0.10;
+        let hitTof = 0;
+        const stepT = wm === "BOMB" ? 0.12 : 0.08;
+        const maxSteps = wm === "BOMB" ? 200 : 85;
         const grav  = wm === "BOMB" ? 19.62 : 4.5;
-        for (let s = 0; s < 64; s++) {
+        let prevX = bx, prevY = by, prevZ = bz;
+        let prevTh = Math.max(seaLvl, this.world.getTerrainInfo(bx, bz, false).height);
+        for (let s = 1; s <= maxSteps; s++) {
+          prevX = bx; prevY = by; prevZ = bz;
+          bx += bvx * stepT;
+          by += (bvy - 0.5 * grav * stepT) * stepT;
+          bz += bvz * stepT;
           bvy -= grav * stepT;
-          bx += bvx * stepT; by += bvy * stepT; bz += bvz * stepT;
           const th = Math.max(seaLvl, this.world.getTerrainInfo(bx, bz, false).height);
-          if (by <= th + 0.5) { by = th + 0.5; hitGround = true; break; }
+          if (by <= th + 0.4) {
+            const dPrev = prevY - (prevTh + 0.4);
+            const dCur  = by - (th + 0.4);
+            const frac  = (dPrev > 0 && dPrev !== dCur) ? Math.max(0, Math.min(1, dPrev / (dPrev - dCur))) : 1.0;
+            bx = prevX + (bx - prevX) * frac;
+            bz = prevZ + (bz - prevZ) * frac;
+            by = Math.max(seaLvl, this.world.getTerrainInfo(bx, bz, false).height) + 0.4;
+            hitTof = (s - 1 + frac) * stepT;
+            hitGround = true;
+            break;
+          }
+          prevTh = th;
         }
         if (hitGround) {
-          // 3D World Ground Bomb Sight Reticle (glowing War Thunder arcade/RB ground ring!)
+          // 3D World Ground Bomb Sight Cursor (depthTest:false so it NEVER clips under hills/slopes, 40m blast-radius outer ring!)
           if (wm === "BOMB") {
             if (!this._bombGroundReticle) {
               const rg = new THREE.Group();
-              const rMat = new THREE.MeshBasicMaterial({ color: 0x38f29e, side: THREE.DoubleSide, transparent: true, opacity: 0.78, depthWrite: false });
-              const oMat = new THREE.MeshBasicMaterial({ color: 0x38f29e, side: THREE.DoubleSide, transparent: true, opacity: 0.34, depthWrite: false });
-              const outer = new THREE.Mesh(new THREE.RingGeometry(15.0, 16.8, 36), oMat);
-              outer.rotation.x = -Math.PI * 0.5; rg.add(outer);
-              const inner = new THREE.Mesh(new THREE.RingGeometry(3.4, 4.4, 24), rMat);
-              inner.rotation.x = -Math.PI * 0.5; rg.add(inner);
-              const dot = new THREE.Mesh(new THREE.CircleGeometry(1.1, 14), rMat);
-              dot.rotation.x = -Math.PI * 0.5; rg.add(dot);
-              const bar1 = new THREE.Mesh(new THREE.PlaneGeometry(16.0, 0.7), rMat);
-              bar1.rotation.x = -Math.PI * 0.5; rg.add(bar1);
-              const bar2 = new THREE.Mesh(new THREE.PlaneGeometry(0.7, 16.0), rMat);
-              bar2.rotation.x = -Math.PI * 0.5; rg.add(bar2);
+              const rMat = new THREE.MeshBasicMaterial({ color: 0x38f29e, side: THREE.DoubleSide, transparent: true, opacity: 0.92, depthTest: false, depthWrite: false });
+              const oMat = new THREE.MeshBasicMaterial({ color: 0x38f29e, side: THREE.DoubleSide, transparent: true, opacity: 0.45, depthTest: false, depthWrite: false });
+              const dMat = new THREE.MeshBasicMaterial({ color: 0xfef08a, side: THREE.DoubleSide, transparent: true, opacity: 0.95, depthTest: false, depthWrite: false });
+              // Outer 40m blast-radius ring + mid target ring + inner bullseye
+              const blast = new THREE.Mesh(new THREE.RingGeometry(38.0, 40.5, 48), oMat);
+              blast.rotation.x = -Math.PI * 0.5; blast.renderOrder = 950; rg.add(blast);
+              const mid = new THREE.Mesh(new THREE.RingGeometry(13.5, 15.8, 36), rMat);
+              mid.rotation.x = -Math.PI * 0.5; mid.renderOrder = 951; rg.add(mid);
+              const dot = new THREE.Mesh(new THREE.CircleGeometry(2.6, 16), dMat);
+              dot.rotation.x = -Math.PI * 0.5; dot.renderOrder = 952; rg.add(dot);
+              // 4 bold crosshair ticks pointing inward to bullseye
+              for (const [tx, tz, bw, bh] of [[24, 0, 18, 1.8], [-24, 0, 18, 1.8], [0, 24, 1.8, 18], [0, -24, 1.8, 18]]) {
+                const tk = new THREE.Mesh(new THREE.PlaneGeometry(bw, bh), rMat);
+                tk.rotation.x = -Math.PI * 0.5; tk.position.set(tx, 0.1, tz); tk.renderOrder = 951; rg.add(tk);
+              }
+              // Subtle vertical drop-point beacon stem so cursor is readable at shallow dive angles
+              const stem = new THREE.Mesh(new THREE.CylinderGeometry(0.45, 0.9, 18.0, 8), oMat);
+              stem.position.y = 9.0; stem.renderOrder = 949; rg.add(stem);
+              rg.renderOrder = 950;
               this.scene.add(rg);
               this._bombGroundReticle = rg;
             }
             this._bombGroundReticle.visible = true;
-            this.world.toLocal(bx, by + 0.55, bz, this._bombGroundReticle.position);
-            const pulse = 1.0 + Math.sin(performance.now() * 0.008) * 0.06;
-            this._bombGroundReticle.scale.set(pulse, 1, pulse);
+            this.world.toLocal(bx, by + 0.35, bz, this._bombGroundReticle.position);
+            const distCam = Math.hypot(bx - ap.gx, by - ap.gy, bz - ap.gz);
+            const altSc = Math.max(0.65, Math.min(2.2, distCam / 750));
+            const pulse = 1.0 + Math.sin(performance.now() * 0.008) * 0.04;
+            this._bombGroundReticle.scale.set(altSc * pulse, altSc, altSc * pulse);
           } else if (this._bombGroundReticle) {
             this._bombGroundReticle.visible = false;
           }
-          this.world.toLocal(bx, by, bz, this._tmpV2);
-          this._tmpV2.project(camera);
-          if (this._tmpV2.z < 1.0 && Math.abs(this._tmpV2.x) <= 0.96 && Math.abs(this._tmpV2.y) <= 0.96) {
-            ccipEl.style.transform = `translate3d(${((this._tmpV2.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-this._tmpV2.y * 0.5 + 0.5) * H).toFixed(1)}px, 0)`;
-            ccipEl.classList.remove("hidden");
-          } else { ccipEl.classList.add("hidden"); }
+          if (ccipEl) {
+            this.world.toLocal(bx, by, bz, this._tmpV2);
+            this._tmpV2.project(camera);
+            if (this._tmpV2.z < 1.0 && Math.abs(this._tmpV2.x) <= 0.96 && Math.abs(this._tmpV2.y) <= 0.96) {
+              ccipEl.style.transform = `translate3d(${((this._tmpV2.x * 0.5 + 0.5) * W).toFixed(1)}px, ${((-this._tmpV2.y * 0.5 + 0.5) * H).toFixed(1)}px, 0)`;
+              const tofTxt = wm === "BOMB" ? `⊕ ${hitTof.toFixed(1)}s` : "⊕";
+              if (ccipEl.textContent !== tofTxt) ccipEl.textContent = tofTxt;
+              ccipEl.classList.remove("hidden");
+            } else { ccipEl.classList.add("hidden"); }
+          }
         } else {
-          ccipEl.classList.add("hidden");
+          if (ccipEl) ccipEl.classList.add("hidden");
           if (this._bombGroundReticle) this._bombGroundReticle.visible = false;
         }
       } else {
-        ccipEl.classList.add("hidden");
+        if (ccipEl) ccipEl.classList.add("hidden");
         if (this._bombGroundReticle) this._bombGroundReticle.visible = false;
       }
     }
@@ -2073,13 +2104,13 @@ Object.assign(KK.PlaneManager.prototype, {
       }
 
       if (m.kind === "BOMB") {
+        m.gx += m.vx * dt; m.gy += (m.vy - 0.5 * 19.62 * dt) * dt; m.gz += m.vz * dt;
         m.vy -= 19.62 * dt;
-        m.gx += m.vx * dt; m.gy += m.vy * dt; m.gz += m.vz * dt;
         this.world.toLocal(m.gx, m.gy, m.gz, m.mesh.position);
         m.mesh.lookAt(m.mesh.position.x + m.vx, m.mesh.position.y + m.vy, m.mesh.position.z + m.vz);
       } else if (m.kind === "ROCKET") {
+        m.gx += m.vx * dt; m.gy += (m.vy - 0.5 * 4.5 * dt) * dt; m.gz += m.vz * dt;
         m.vy -= 4.5 * dt;
-        m.gx += m.vx * dt; m.gy += m.vy * dt; m.gz += m.vz * dt;
         this.world.toLocal(m.gx, m.gy, m.gz, m.mesh.position);
         m.mesh.lookAt(m.mesh.position.x + m.vx, m.mesh.position.y + m.vy, m.mesh.position.z + m.vz);
       } else {
