@@ -815,6 +815,11 @@ Object.assign(KK.Game.prototype, {
   _releasePoliceRig(tier, builtObj) {
     if (!builtObj || !builtObj.rig || !builtObj.rig.root) return;
     builtObj.rig.root.visible = false;
+    const tp = builtObj.rig.tankTurretPivot || builtObj.rig.armorTurretPivot;
+    if (tp && builtObj.rig.root.userData && builtObj.rig.root.userData._origTurPos) {
+      tp.position.copy(builtObj.rig.root.userData._origTurPos);
+      tp.rotation.set(0, 0, 0);
+    }
     if (!this._policeRigPool) this._policeRigPool = {};
     const vid = builtObj.vid || ((tier === true) ? "btr80" : ((tier === false) ? "jimny" : (tier || "jimny")));
     const pool = this._policeRigPool[vid] || (this._policeRigPool[vid] = []);
@@ -851,6 +856,11 @@ Object.assign(KK.Game.prototype, {
       const reused = pool.pop();
       reused.rig.root.position.set(0, 0, 0);
       reused.rig.root.rotation.set(0, 0, 0);
+      const tp = reused.rig.tankTurretPivot || reused.rig.armorTurretPivot;
+      if (tp && reused.rig.root.userData && reused.rig.root.userData._origTurPos) {
+        tp.position.copy(reused.rig.root.userData._origTurPos);
+        tp.rotation.set(0, 0, 0);
+      }
       reused.rig.root.visible = true;
       return reused;
     }
@@ -994,6 +1004,8 @@ Object.assign(KK.Game.prototype, {
     const tag = KK.VehicleBuilder.createNameSprite(tagLbl, tagCol);
     tag.position.set(0, isKomodo ? 3.55 : (isRover ? 2.75 : (isZolotoy ? 2.25 : (isTank ? 3.8 : (isHeavy ? 3.45 : 2.65)))), 0);
     rig.root.add(tag);
+    const tpInit = rig.tankTurretPivot || rig.armorTurretPivot;
+    if (tpInit) rig.root.userData._origTurPos = tpInit.position.clone();
     this.scene.add(rig.root);
 
     return { rig, matLightB, matLightR, spec: KK.VEHICLES[vid], vid };
@@ -1406,7 +1418,11 @@ Object.assign(KK.Game.prototype, {
     for (let i = this.militiaPatrols.length - 1; i >= 0; i--) {
       const p = this.militiaPatrols[i];
       const rootObj = p.rig ? p.rig.root : null;
-      if (p.dead) {
+      if (p.dead || p.ammoRacked || p.hp <= 0) {
+        if (!p.dead) {
+          p.dead = true;
+          if (!(p.deadTimer > 0)) p.deadTimer = p.isTank ? 18.0 : 9.0;
+        }
         p.deadTimer -= dt;
         p.spd *= Math.exp(-3.5 * dt);
         const tp = p.rig && (p.rig.tankTurretPivot || p.rig.armorTurretPivot);
@@ -1941,7 +1957,7 @@ Object.assign(KK.Game.prototype, {
 
       p.fireCd -= dt;
       const zolShootRange = p.isZolotoyUnit ? 85 : 56;
-      const canShoot = !this.playerDead && ((p.isTank && dist < 195 && Math.abs(tDiff) < 0.22) || (p.isHeavy && dist < 145 && Math.abs(tDiff) < 0.25) || (!p.isHeavy && !p.isTank && this.wantedStars >= 2 && dist < zolShootRange));
+      const canShoot = !this.playerDead && !p.dead && !p.ammoRacked && p.hp > 0 && ((p.isTank && dist < 195 && Math.abs(tDiff) < 0.22) || (p.isHeavy && dist < 145 && Math.abs(tDiff) < 0.25) || (!p.isHeavy && !p.isTank && this.wantedStars >= 2 && dist < zolShootRange));
       if (canShoot && p.fireCd <= 0) {
         if (p.isTank) {
           p.fireCd = 4.4 + Math.random() * 1.4;

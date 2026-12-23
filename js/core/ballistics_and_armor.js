@@ -1141,7 +1141,12 @@ Object.assign(KK.Game.prototype, {
             } else if (this.audio && this.audio.playArmorClang) {
               this.audio.playArmorClang(cal, false);
             }
-            if (this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(pat.gx, pat.gy || 0, pat.gz, cal >= 100 ? 6.0 : 3.5, effDmg);
+            if (this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(pat.gx, typeof pat.gy === "number" ? pat.gy : 0, pat.gz, cal >= 100 ? 6.0 : 3.5, effDmg);
+            if (ammoRackKill && !pat.dead) {
+              pat.hp = 0;
+              pat.dead = true;
+              pat.deadTimer = 18.0;
+            }
             const killed = pat.dead || pat.hp <= 0;
             if (killed && this.planes && this.planes.showCritBanner) {
               const cash = pat.isTank ? 3500 : 1800;
