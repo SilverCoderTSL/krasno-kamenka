@@ -1780,7 +1780,8 @@ Object.assign(KK.Game.prototype, {
       }
     }
 
-    if (isArmed) {
+    const _tankDead = !!(this.turretPopActive || (this.vehicle && this.vehicle.vState && this.vehicle.vState.burnedOut));
+    if (isArmed && !_tankDead) {
       const is140T = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
       const isModTank = (is140T || curVid === "harimau" || (isTmTank && !!(this.vehicle.spec && this.vehicle.spec.hasFcs)));
       const fcsActive = !!(this.fcsLaserOn && (isModTank || curVid === "t72"));

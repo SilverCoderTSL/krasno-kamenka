@@ -905,6 +905,12 @@ KK.BoatManager = class BoatManager {
       boat.sinking = true;
       boat.capsized = Math.abs(boat.roll || 0) > 0.65;
       if (g && g.ui) g.ui.toast(`🚨 ${boat.spec.name.toUpperCase()} FATALLY BREACHED — ABANDON SHIP!`, true);
+      if (!boat._sinkDetonated && this.triggerNavalCatastrophicExplosion) {
+        boat._sinkDetonated = true;
+        this.triggerNavalCatastrophicExplosion(boat.gx, Math.max(this.world.seaLevel || -32, boat.gy || -32), boat.gz, boat.spec, {
+          isMagDet: !!opts.isMagDet, sourceBoat: boat, game: g, broadcast: true
+        });
+      }
     }
   }
 
@@ -943,6 +949,7 @@ KK.BoatManager = class BoatManager {
   repairBoatAtPort(boat, game = null) {
     if (!boat) return false;
     this._initBoatVitalState(boat);
+    boat._sinkDetonated = false;
     boat.pitch = 0; boat.roll = 0;
     boat.shockRoll = 0; boat.shockPitch = 0;
     if (boat.mesh) boat.mesh.visible = true;
@@ -1455,6 +1462,12 @@ KK.BoatManager = class BoatManager {
         b.sinking = true;
         const g = window._kkGame;
         if (g && g.ui) g.ui.toast(`🚨 ${sp.name.toUpperCase()} IS SINKING (${b.floodLevel >= 0.90 ? "FLOODED" : "HULL DESTROYED"})!`, true);
+        if (!b._sinkDetonated && this.triggerNavalCatastrophicExplosion) {
+          b._sinkDetonated = true;
+          this.triggerNavalCatastrophicExplosion(b.gx, Math.max(seaL, b.gy || seaL), b.gz, sp, {
+            isMagDet: false, sourceBoat: b, game: g, broadcast: true
+          });
+        }
       }
 
       const payloadKg = this.getPayloadKg(b, remotePlayersMap);
@@ -1626,6 +1639,12 @@ KK.BoatManager = class BoatManager {
         b.sinking = true;
         const g = window._kkGame;
         if (g && g.ui) g.ui.toast(`🌊 ${sp.name.toUpperCase()} CAPSIZED IN HEAVY SEAS!`, true);
+        if (!b._sinkDetonated && this.triggerNavalCatastrophicExplosion) {
+          b._sinkDetonated = true;
+          this.triggerNavalCatastrophicExplosion(b.gx, Math.max(seaL, b.gy || seaL), b.gz, sp, {
+            isMagDet: false, sourceBoat: b, game: g, broadcast: true
+          });
+        }
       }
 
       this.world.toLocal(b.gx, b.gy, b.gz, b.mesh.position);

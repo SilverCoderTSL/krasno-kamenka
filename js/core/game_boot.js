@@ -883,6 +883,12 @@ KK.Game = class Game {
       onBoatHit: (msg) => {
         if (this.boats && this.boats.applyRemoteNavalHit) this.boats.applyRemoteNavalHit(msg, this);
       },
+      onBoatDetonate: (msg) => {
+        if (this.boats && this.boats.triggerNavalCatastrophicExplosion) {
+          const sp = (KK.BOATS && msg.boatId && KK.BOATS[msg.boatId]) ? KK.BOATS[msg.boatId] : { len: msg.len || 120, width: 20, isBattleship: !!msg.isBB, name: msg.name || "WARSHIP" };
+          this.boats.triggerNavalCatastrophicExplosion(msg.x, msg.y, msg.z, sp, { isMagDet: !!msg.isMagDet, game: this, broadcast: false, noAoE: true });
+        }
+      },
       onBountyEvent: (msg) => {
         if (this._applyBountyEvent) this._applyBountyEvent(msg);
       },

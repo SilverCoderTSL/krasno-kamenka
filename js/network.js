@@ -1304,6 +1304,9 @@ KK.LanNetwork = class LanNetwork {
       case "boat_hit":
         if (msg.targetPeerId === this.peerId && this.cb.onBoatHit) this.cb.onBoatHit(msg);
         break;
+      case "boat_detonate":
+        if (msg.peerId !== this.peerId && this.cb.onBoatDetonate) this.cb.onBoatDetonate(msg);
+        break;
       case "bounty_event":
         if (this.cb.onBountyEvent) this.cb.onBountyEvent(msg);
         break;
