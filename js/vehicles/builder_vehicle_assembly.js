@@ -1275,14 +1275,14 @@ Object.assign(KK.VehicleBuilder, {
       ringX.rotation.x = Math.PI / 2; ringX.position.set(0, ringY, ringZ);
       regXMesh(ringX, "turretRing", 21); xrayGroup.add(ringX);
 
-      if (spec.id !== "komodo_recon") {
+      if (spec.id !== "komodo_recon" && !(spec.isTonkMuseum && !spec.hasFcs)) {
         const lwsX = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.26), lwsMat);
         lwsX.position.set(spec.isSchreckensfurst ? -0.68 : -0.46, isCustom140 ? 1.05 : (spec.isSchreckensfurst ? 1.44 : (spec.id === "btr80" ? 0.92 : 0.88)), spec.isSchreckensfurst ? 0.15 : 0.18);
         addXrayEdges(lwsX); regXMesh(lwsX, "lwsSensor", 21); modTurX.add(lwsX);
       }
 
       let secPivotX = null;
-      const hasSecGun = (!spec.isShilka && spec.id !== "komodo_recon");
+      const hasSecGun = (!spec.isShilka && spec.id !== "komodo_recon" && !spec.isTonkMuseum);
       if (hasSecGun) {
         secPivotX = new THREE.Group();
         if (p140RwsPivot && p140RwsGunPitch) {
@@ -3071,6 +3071,8 @@ Object.assign(KK.VehicleBuilder, {
     rig.shilkaMuzzleTips = _ctx.shilkaMuzzleTips || null;
     rig.shilkaSamTips = _ctx.shilkaSamTips || null;
     rig.shilkaSamMissiles = _ctx.shilkaSamMissiles || null;
+    rig.tankCoaxFlash = tankCoaxFlash || null;
+    rig.tankGunPitch = tankGunPitch || null;
     rig.applyUpgrades(vState);
     return rig;
   }

@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.19.0";
+  const VER = "32.19.1";
 
   const LAYERS = [
     // Layer 0: Core Services & Config

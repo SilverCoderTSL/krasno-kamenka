@@ -91,7 +91,7 @@ Object.assign(KK.Game.prototype, {
     const v = this.vehicle, vs = v.vState, sp = v.spec;
     // v20.0 TRUE ARMOR ENGINE INTEGRATION (PzKpfw 140A4 Near-Invulnerable Fortress, MBTs Immune to Small Arms/14.5mm!)
     const is140 = !!(sp.isSchreckensfurst || sp.id === "pzkpfw_140a4");
-    const isMbt = !!(sp.id === "t72" || sp.id === "harimau");
+    const isMbt = !!(sp.id === "t72" || sp.id === "harimau" || sp.isTonkMuseum || (sp.isTracked && !sp.isShilka));
     const isApc = !!(sp.id === "btr80" || sp.id === "komodo_std" || sp.id === "komodo_turret" || sp.id === "shilka" || sp.id === "bm21");
 
     if (is140 && calMm < 45) {
@@ -102,7 +102,7 @@ Object.assign(KK.Game.prototype, {
     if (isMbt && calMm < 20) {
       if (this.particles) this.particles.emitCrashBurst(hx, hy, hz, 0.30, "rock", this.weather ? this.weather.weather : "clear");
       if (this.audio && this.audio.playImpact) this.audio.playImpact(0.30);
-      return { tag: "RICOCHET • MBT ARMOR", crit: false, ricochet: true };
+      return { tag: "RICOCHET • TANK ARMOR", crit: false, ricochet: true };
     }
     if (isApc && calMm < 12.7) {
       if (this.particles) this.particles.emitCrashBurst(hx, hy, hz, 0.28, "rock", this.weather ? this.weather.weather : "clear");
@@ -116,7 +116,7 @@ Object.assign(KK.Game.prototype, {
     if (this.particles) this.particles.emitCrashBurst(hx, hy, hz, 0.48, "rock", this.weather ? this.weather.weather : "clear");
     if (this.audio && this.audio.playImpact) this.audio.playImpact(Math.min(0.85, 0.30 + calMm * 0.025));
 
-    let tag = is140 ? "140A4 COMPOSITE HELD (-3%)" : `CAR BODY -${Math.round(dmg * 0.30 * mult)}`;
+    let tag = is140 ? "140A4 COMPOSITE HELD (-3%)" : (isMbt ? `TANK ARMOR -${Math.round(dmg * 0.30 * mult)}` : `CAR BODY -${Math.round(dmg * 0.30 * mult)}`);
     let crit = false;
     const hitLabels = [];
 
@@ -233,8 +233,9 @@ Object.assign(KK.Game.prototype, {
       tag = hitLabels.slice(0, 2).join(" + ") + " SPALL!";
     }
     if (v.applyExternalImpulse) {
-      const imp = Math.min(2.4, (0.35 + calMm * 0.08) * (is140 ? 0.12 : (isMbt ? 0.30 : 1.0)));
-      v.applyExternalImpulse(rx * imp, 0.15 * mult, rz * imp, (Math.random() - 0.5) * 0.3 * mult);
+      const imp = Math.min(2.4, (0.35 + calMm * 0.08) * (is140 ? 0.08 : (isMbt ? 0.14 : 1.0)));
+      const yImp = is140 ? 0.01 : (isMbt ? 0.02 : 0.15 * mult);
+      v.applyExternalImpulse(rx * imp, yImp, rz * imp, (Math.random() - 0.5) * (isMbt || is140 ? 0.04 : 0.3 * mult));
     }
     if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(vs);
     return { tag, crit, ricochet: false };

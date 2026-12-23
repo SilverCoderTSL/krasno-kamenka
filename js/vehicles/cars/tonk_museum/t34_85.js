@@ -98,42 +98,64 @@ KK.VehicleBuilder.registerCar("tm_t34_85", function(ctx) {
     }
   }
 
-  // 3. SMOOTH CAST 3-MAN T-34/85 TURRET (Total Height 2.72m!) + 4.64m 85mm ZiS-S-53
+  // 3. AUTHENTIC 1944 FACTORY-183 SLOPED CAST T-34/85 TURRET (Total Height 2.72m!) + 4.64m 85mm ZiS-S-53
   tankTurretPivot = new THREE.Group();
-  tankTurretPivot.position.set(0, 1.66, 0.32);
+  tankTurretPivot.position.set(0, 1.66, 0.34);
   chassis.add(tankTurretPivot);
 
-  tankTurretPivot.add(TM.makeCyl(1.04, 1.10, 0.10, 20, matSteelDk, 0, 0.04, 0));
-  const tShape = new THREE.Shape();
-  tShape.moveTo(-0.56,  1.22);
-  tShape.lineTo( 0.56,  1.22);
-  tShape.quadraticCurveTo( 1.22,  0.55,  1.16, -0.35);
-  tShape.quadraticCurveTo( 1.04, -1.48,  0.00, -1.54);
-  tShape.quadraticCurveTo(-1.04, -1.48, -1.16, -0.35);
-  tShape.quadraticCurveTo(-1.22,  0.55, -0.56,  1.22);
-  tShape.closePath();
-  const tGeo = new THREE.ExtrudeGeometry(tShape, { depth: 0.72, bevelEnabled: true, bevelThickness: 0.12, bevelSize: 0.12, bevelSegments: 3 });
-  tGeo.rotateX(Math.PI * 0.5);
-  const tCore = new THREE.Mesh(tGeo, matTurret);
-  tCore.position.set(0, 0.84, 0);
-  tCore.castShadow = true; tCore.receiveShadow = true;
-  tankTurretPivot.add(tCore);
+  // Turret ring race collar
+  tankTurretPivot.add(TM.makeCyl(1.04, 1.12, 0.10, 20, matSteelDk, 0, 0.04, 0));
 
-  // Commander Vision Cupola + Dual Mushroom Roof Ventilators + Handrails + Whip Antenna
-  TM.addCupolaWithVisionBlocks(tankTurretPivot, matTurret, matGlass, matDark, -0.34, 0.90, -0.32, 0.32, 0.20, 5);
-  tankTurretPivot.add(TM.makeCyl(0.11, 0.13, 0.08, 10, matTurret,  0.34, 0.96, -0.78));
-  tankTurretPivot.add(TM.makeCyl(0.11, 0.13, 0.08, 10, matTurret, -0.18, 0.96, -1.04));
-  const ant = TM.addWhipAntenna(tankTurretPivot, matSteelDk, 0.68, 0.92, -0.82, 2.35);
+  // True 3D sloped cast T-34/85 hexagonal/teardrop turret: wide lower skirt (2.18m) tapering steeply inward (~24 deg) to compact flat roof (1.44m)
+  const turVerts = [
+    // Bottom ring (y = 0.08) — wide cast base with pinched nose & overhanging bustle
+    [-0.50, 0.08,  1.24], [ 0.50, 0.08,  1.24], // 0, 1: narrow front nose base
+    [-1.08, 0.08,  0.42], [ 1.08, 0.08,  0.42], // 2, 3: wide front cheek base
+    [-1.04, 0.08, -0.58], [ 1.04, 0.08, -0.58], // 4, 5: mid-rear base
+    [-0.78, 0.22, -1.58], [ 0.78, 0.22, -1.58], // 6, 7: overhanging rear bustle bottom
+    // Roof ring (y = 0.86) — noticeably narrower sloped-in cast roof
+    [-0.42, 0.84,  1.06], [ 0.42, 0.84,  1.06], // 8, 9: narrow front roof brow
+    [-0.74, 0.86,  0.34], [ 0.74, 0.86,  0.34], // 10, 11: sloped-in cheek roof
+    [-0.72, 0.86, -0.54], [ 0.72, 0.86, -0.54], // 12, 13: mid-rear roof
+    [-0.56, 0.84, -1.48], [ 0.56, 0.84, -1.48]  // 14, 15: rear bustle roof
+  ];
+  const turFaces = [
+    [0, 1, 9, 8],       // Front mantlet face
+    [0, 8, 10, 2],      // Left front cheek (steeply sloped)
+    [2, 10, 12, 4],     // Left mid flank
+    [4, 12, 14, 6],     // Left bustle flank
+    [1, 3, 11, 9],      // Right front cheek
+    [3, 5, 13, 11],     // Right mid flank
+    [5, 7, 15, 13],     // Right bustle flank
+    [6, 14, 15, 7],     // Rear bustle plate
+    [8, 9, 11, 10],     // Front roof
+    [10, 11, 13, 12],   // Mid roof
+    [12, 13, 15, 14],   // Rear roof
+    [0, 2, 3, 1], [2, 4, 5, 3], [4, 6, 7, 5] // Underside
+  ];
+  tankTurretPivot.add(this._buildFacetedMesh(turVerts, turFaces, matTurret, 0.25));
+
+  // Distinctive bulging cast Soviet side turret blisters + pistol ports + handrails + tactical number "24"
   for (const sx of [-1, 1]) {
-    tankTurretPivot.add(TM.makeBox(0.04, 0.34, 0.72, matNum, sx * 1.18, 0.48, -0.42));
-    tankTurretPivot.add(TM.makeCyl(0.016, 0.016, 1.12, 6, matSteelDk, sx * 1.22, 0.72, -0.35, Math.PI * 0.5, 0, 0));
+    tankTurretPivot.add(TM.makeBox(0.04, 0.28, 0.64, matNum, sx * 0.90, 0.48, -0.14, 0, 0, sx * 0.34));
+    tankTurretPivot.add(TM.makeCyl(0.045, 0.045, 0.06, 8, matDark, sx * 0.88, 0.50, -0.78, 0, 0, Math.PI * 0.5)); // Pistol port
+    tankTurretPivot.add(TM.makeCyl(0.016, 0.016, 1.05, 6, matSteelDk, sx * 0.86, 0.72, -0.28, Math.PI * 0.5, 0, 0)); // Desantniki handrail
   }
 
+  // Tall Cast 1944 Soviet Commander Cupola (aft-left) + Loader Hatch (front-right) + Twin Rear Mushroom Ventilators + Whip Antenna
+  TM.addCupolaWithVisionBlocks(tankTurretPivot, matTurret, matGlass, matDark, -0.30, 0.86, -0.44, 0.34, 0.24, 5);
+  tankTurretPivot.add(TM.makeCyl(0.24, 0.26, 0.06, 12, matDark, 0.32, 0.88, -0.05)); // Loader circular hatch
+  tankTurretPivot.add(TM.makeCyl(0.11, 0.13, 0.09, 10, matTurret,  0.28, 0.90, -0.96)); // Rear ventilator dome 1
+  tankTurretPivot.add(TM.makeCyl(0.11, 0.13, 0.09, 10, matTurret, -0.24, 0.90, -1.14)); // Rear ventilator dome 2
+  const ant = TM.addWhipAntenna(tankTurretPivot, matSteelDk, 0.54, 0.86, -0.68, 2.35);
+
   tankGunPitch = new THREE.Group();
-  tankGunPitch.position.set(0, 0.48, 1.22);
+  tankGunPitch.position.set(0, 0.46, 1.24);
   tankTurretPivot.add(tankGunPitch);
-  tankGunPitch.add(TM.makeCyl(0.28, 0.28, 0.98, 14, matTurret, 0, 0, 0.10, 0, 0, Math.PI * 0.5));
-  tankGunPitch.add(TM.makeCyl(0.025, 0.025, 0.42, 6, matSteelDk, 0.26, 0, 0.34, Math.PI * 0.5, 0, 0));
+  // Iconic T-34/85 cast S-53 rounded-box mantlet collar + armored recuperator shroud
+  tankGunPitch.add(TM.makeBox(0.84, 0.44, 0.26, matTurret, 0, 0, 0.04));
+  tankGunPitch.add(TM.makeCyl(0.22, 0.24, 0.82, 12, matTurret, 0, 0, 0.12, 0, 0, Math.PI * 0.5));
+  tankGunPitch.add(TM.makeCyl(0.024, 0.024, 0.46, 6, matSteelDk, 0.26, 0, 0.34, Math.PI * 0.5, 0, 0)); // Coax DTM MG barrel
 
   tankBarrelSlide = new THREE.Group();
   tankGunPitch.add(tankBarrelSlide);

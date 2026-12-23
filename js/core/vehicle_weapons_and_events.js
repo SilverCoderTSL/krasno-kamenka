@@ -476,6 +476,14 @@ Object.assign(KK.Game.prototype, {
       const qW = new THREE.Quaternion();
       this.vehicleRig.p140RwsGunPitch.getWorldQuaternion(qW);
       aimDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qW).normalize();
+    } else if (isTmCx && this.vehicleRig && this.vehicleRig.tankCoaxFlash && this.vehicleRig.tankGunPitch) {
+      this.vehicleRig.root.updateMatrixWorld(true);
+      const tipL = new THREE.Vector3();
+      this.vehicleRig.tankCoaxFlash.getWorldPosition(tipL);
+      muzzleG = new THREE.Vector3(tipL.x + this.world.originX, tipL.y, tipL.z + this.world.originZ);
+      const qW = new THREE.Quaternion();
+      this.vehicleRig.tankGunPitch.getWorldQuaternion(qW);
+      aimDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qW).normalize();
     } else if (isTmCx) {
       const mzTm = this._getActiveMuzzleTransform();
       muzzleG = mzTm.pivotWorld.clone().addScaledVector(mzTm.dirWorld, 1.1);
