@@ -1182,6 +1182,13 @@ Object.assign(KK.Game.prototype, {
         if (this.showCombatHitmarker) this.showCombatHitmarker("crit", `HIT ${hit.rp.callsign || "PLAYER"}`);
       }
     }
+    // Check all naval vessels (local spawned ships, remote PvP ships & enemy AI warships)
+    if (this.boats && this.boats.raycastBoatHit) {
+      const bHit = this.boats.raycastBoatHit(ox, oy, oz, dx, dy, dz, bestT, { cal, dmg, label, game: this });
+      if (bHit && bHit.hit && bHit.t <= bestT) {
+        return bHit;
+      }
+    }
     return hit;
   },
 

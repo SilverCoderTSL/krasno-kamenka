@@ -1377,6 +1377,12 @@ Object.assign(KK.Game.prototype, {
         if (ownPlHit && ownPlHit.t < bestT) { bestT = ownPlHit.t; hitEntity = { kind: "own_plane", ownPlHit }; }
       }
 
+      // 2E3. Check Naval Vessels (Spawned ships, Remote PvP ships & Enemy AI warships!)
+      if (this.boats && this.boats.raycastBoatHit) {
+        const boatRay = this.boats.raycastBoatHit(ox, oy, oz, rx, ry, rz, bestT, { cal: calMm, dmg: dmgVal, label: w.name, game: this, isSmallArms: true, dryRun: true });
+        if (boatRay && boatRay.hit && boatRay.t < bestT) { bestT = boatRay.t; hitEntity = { kind: "boat", rx, ry, rz }; }
+      }
+
       // 2F. Check NPC Traffic Cars & Armed NPC Car Drivers closer than terrain!
       if (this.entities && this.entities.npcTraffic) {
         const trList = this.entities.npcTraffic;
@@ -1440,6 +1446,14 @@ Object.assign(KK.Game.prototype, {
         const mObj = (hitEntity.ownPlHit.plane.modules && hitEntity.ownPlHit.modKey) ? hitEntity.ownPlHit.plane.modules[hitEntity.ownPlHit.modKey] : null;
         bestHitKind = (mObj && mObj.hp <= 0) ? "crit" : "pen";
         bestHitTag = mObj ? `${mObj.label} (${Math.round(Math.max(0, mObj.hp))}%)` : "AIRFRAME HIT";
+      } else if (hitEntity && hitEntity.kind === "boat") {
+        const bRes = (this.boats && this.boats.raycastBoatHit)
+          ? this.boats.raycastBoatHit(ox, oy, oz, hitEntity.rx, hitEntity.ry, hitEntity.rz, bestT + 2.0, { cal: calMm, dmg: dmgVal, label: w.name, game: this, isSmallArms: true })
+          : null;
+        if (bRes && bRes.hit) {
+          bestHitKind = bRes.isKill ? "kill" : (bRes.isBounce ? "bounce" : (bRes.isNonPen ? "nonpen" : "pen"));
+          bestHitTag = bRes.isKill ? "VESSEL SINKING!" : (bRes.markerText || "SHIP HIT");
+        }
       } else if (hitEntity && hitEntity.kind === "animal") {
         if (this.aiEntities && this.aiEntities.hitAnimalAt) {
           const aRes = this.aiEntities.hitAnimalAt(hx, hy, hz, 2.8, dmgVal, w.name);

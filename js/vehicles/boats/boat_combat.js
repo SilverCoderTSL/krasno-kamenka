@@ -1466,5 +1466,256 @@ Object.assign(KK.BoatManager.prototype, {
         this._navalCatFx.splice(i, 1);
       }
     }
+  },
+
+  // Ray-vs-OBB intersection for any land/air/infantry weapon (tanks, autocannons, MGs, hand arms, rockets) vs all ships!
+  raycastBoatHit(ox, oy, oz, dx, dy, dz, maxDist, opts = {}) {
+    if (!this.world) return null;
+    const seaL = this.world.seaLevel !== undefined ? this.world.seaLevel : -32;
+    const game = opts.game || window._kkGame || null;
+    const cal = Number(opts.cal) || 7.62;
+    const rawDmg = Number(opts.dmg) || 12;
+    const label = opts.label || `${cal}mm`;
+    const isSmallArms = !!opts.isSmallArms || cal < 20;
+    const dryRun = !!opts.dryRun;
+
+    const testObb = (cx, cy, cz, yaw, halfW, halfL, minY, maxY) => {
+      const rx0 = ox - cx, rz0 = oz - cz;
+      const cY = Math.cos(-(yaw || 0)), sY = Math.sin(-(yaw || 0));
+      const lx0 = rx0 * cY + rz0 * sY, lz0 = -rx0 * sY + rz0 * cY;
+      const ldx = dx * cY + dz * sY, ldz = -dx * sY + dz * cY;
+      let tMin = 0.8, tMax = maxDist;
+      const slab = (p0, dp, lo, hi) => {
+        if (Math.abs(dp) < 1e-6) return (p0 >= lo && p0 <= hi);
+        let t1 = (lo - p0) / dp, t2 = (hi - p0) / dp;
+        if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; }
+        tMin = Math.max(tMin, t1); tMax = Math.min(tMax, t2);
+        return tMin <= tMax;
+      };
+      if (!slab(lx0, ldx, -halfW, halfW)) return null;
+      if (!slab(lz0, ldz, -halfL, halfL)) return null;
+      if (!slab(oy, dy, minY, maxY)) return null;
+      const t = tMin;
+      if (t < 0.8 || t > maxDist) return null;
+      return {
+        t,
+        hx: ox + dx * t, hy: oy + dy * t, hz: oz + dz * t,
+        locX: lx0 + ldx * t, locZ: lz0 + ldz * t
+      };
+    };
+
+    let best = null;
+    // 1. Local spawned ships
+    if (this.spawnedBoats && this.spawnedBoats.length > 0) {
+      for (let i = 0; i < this.spawnedBoats.length; i++) {
+        const b = this.spawnedBoats[i];
+        if (!b || b.sunk) continue;
+        const sp = b.spec || {};
+        const hw = Math.max(2.6, (sp.width || 6) * 0.56);
+        const hl = Math.max(5.0, (sp.len || 14) * 0.52);
+        const minY = (b.gy || seaL) - 2.5;
+        const maxY = (b.gy || seaL) + (sp.deckY || 3) + (sp.isBattleship ? 22 : (sp.isEkranoplan ? 14 : 9));
+        const h = testObb(b.gx, b.gy || seaL, b.gz, b.yaw, hw, hl, minY, maxY);
+        if (h && (!best || h.t < best.t)) best = { kind: "local", boat: b, sp, hw, hl, ...h };
+      }
+    }
+    // 2. Remote multiplayer PvP ships
+    if (this.remoteBoats && this.remoteBoats.size > 0) {
+      for (const [pid, rb] of this.remoteBoats.entries()) {
+        if (!rb || rb.sunk) continue;
+        const sp = rb.spec || {};
+        const hw = Math.max(2.6, (sp.width || 6) * 0.56);
+        const hl = Math.max(5.0, (sp.len || 14) * 0.52);
+        const minY = (rb.gy || seaL) - 2.5;
+        const maxY = (rb.gy || seaL) + (sp.deckY || 3) + (sp.isBattleship ? 22 : (sp.isEkranoplan ? 14 : 9));
+        const h = testObb(rb.gx, rb.gy || seaL, rb.gz, rb.yaw, hw, hl, minY, maxY);
+        if (h && (!best || h.t < best.t)) best = { kind: "remote", pid, boat: rb, sp, hw, hl, ...h };
+      }
+    }
+    // 3. Enemy AI warships
+    if (this.enemyBoats && this.enemyBoats.length > 0) {
+      for (let i = 0; i < this.enemyBoats.length; i++) {
+        const eb = this.enemyBoats[i];
+        if (!eb || eb.sinking) continue;
+        const hw = eb.heavy ? 7.0 : 4.8;
+        const hl = (eb.len || 38) * 0.54;
+        const h = testObb(eb.gx, eb.gy || seaL, eb.gz, eb.yaw, hw, hl, seaL - 2.5, (eb.gy || seaL) + (eb.heavy ? 12 : 8));
+        if (h && (!best || h.t < best.t)) best = { kind: "enemy", eb, sp: { name: eb.name, len: eb.len || 38, width: hw * 2, armorBeltMm: eb.heavy ? 45 : 22, deckY: 3.5 }, hw, hl, ...h };
+      }
+    }
+    if (!best) return null;
+    if (dryRun) return { hit: true, t: best.t, x: best.hx, y: best.hy, z: best.hz };
+
+    const isAP = /ap|sabot|heat|atgm|rpg/i.test(label) || (cal >= 75 && !/he\b|therm/i.test(label));
+    const fakeShell = { cal, shellType: isAP ? "AP" : "HE", isMoskit: false, vx: dx * 900, vz: dz * 900 };
+    const tgtObj = best.kind === "enemy" ? { gx: best.eb.gx, gy: best.eb.gy, gz: best.eb.gz, yaw: best.eb.yaw, hp: best.eb.hp, maxHp: best.eb.maxHp, spec: best.sp } : best.boat;
+    const res = this._resolveNavalArmorHit(fakeShell, tgtObj, best.locX, best.locZ, best.hy, best.hl, seaL);
+
+    // Override damage scaling cleanly for land/infantry weapons (small arms chip light boats / superstructure, bounce off thick battleship belts!)
+    let effDmg = res.effDmg;
+    if (isSmallArms) {
+      const belt = best.sp.armorBeltMm || 15;
+      if (belt >= 50 && res.sideKey !== "turret") {
+        effDmg = Math.max(1, Math.round(rawDmg * 0.08));
+        res.isNonPen = true;
+        res.verdict = "NON-PENETRATION (ARMORED HULL)";
+        res.markerText = `RICOCHET (${belt}mm BELT)`;
+        res.breachRate = 0;
+        res.fireChance = 0;
+      } else {
+        effDmg = Math.max(2, Math.round(rawDmg * (belt >= 30 ? 0.35 : 0.85)));
+        res.breachRate = belt < 20 ? 0.004 : 0;
+        res.fireChance = belt < 25 ? 0.04 : 0.01;
+        res.markerText = `${best.sp.name ? best.sp.name.split(" ")[0].toUpperCase() : "SHIP"} -${effDmg}`;
+      }
+    } else if (cal >= 75) {
+      // Tank cannons & ATGMs scale nicely with their real rawDmg
+      effDmg = Math.max(res.isBounce ? 15 : 40, Math.round((res.effDmg / Math.max(1, cal >= 100 ? 88 : 36)) * rawDmg * 0.92));
+    } else {
+      // 20-40mm autocannons
+      effDmg = Math.max(res.isBounce ? 4 : 10, Math.round(rawDmg * (res.isBounce ? 0.12 : (res.isNonPen ? 0.28 : 0.72))));
+    }
+
+    const compCount = (best.boat && best.boat.compartments && best.boat.compartments.length) || best.sp.compartments || 4;
+    const normZ = 0.5 - (best.locZ / Math.max(1, best.hl * 2));
+    const hitComp = Math.max(0, Math.min(compCount - 1, Math.floor(normZ * compCount)));
+    const rollSign = best.locX >= 0 ? -1 : 1;
+    let isKill = false;
+    let tgtName = best.sp.name || (best.boat && best.boat.id ? best.boat.id.toUpperCase() : "VESSEL");
+
+    if (best.kind === "local") {
+      this.applyBoatDamage(best.boat, effDmg, {
+        breachComp: hitComp, multiComp: 1,
+        breachRate: res.breachRate, fireChance: res.fireChance,
+        rollKick: isSmallArms ? 0 : (rollSign * res.rollMag * 0.65),
+        isMagDet: res.isMagDet, source: label, game
+      });
+      isKill = !!best.boat.sinking;
+      if (res.isMagDet && !isKill) {
+        this.triggerNavalCatastrophicExplosion(best.hx, Math.max(seaL, best.hy), best.hz, best.sp, { isMagDet: true, sourceBoat: best.boat, game, broadcast: true });
+      }
+    } else if (best.kind === "remote") {
+      const rp = game && game.network && game.network.remotePlayers && game.network.remotePlayers.get(best.pid);
+      tgtName = `${(rp && rp.callsign) ? rp.callsign + " • " : ""}${tgtName}`;
+      if (game && game.network && game.network.mode !== "offline" && game.network.send) {
+        game.network.send({
+          type: "boat_hit", targetPeerId: best.pid, dmg: effDmg,
+          breachComp: hitComp, multiComp: 1,
+          breachRate: +res.breachRate.toFixed(3), fireChance: +res.fireChance.toFixed(2),
+          rollKick: isSmallArms ? 0 : +(rollSign * res.rollMag * 0.65).toFixed(3),
+          source: `${(game.network.callsign || "PLAYER")} ${label}`
+        });
+      }
+      isKill = (best.boat.hp !== undefined && best.boat.hp - effDmg <= 0) || !!best.boat.sinking;
+      if (res.isMagDet || isKill) {
+        this.triggerNavalCatastrophicExplosion(best.hx, Math.max(seaL, best.hy), best.hz, best.sp, { isMagDet: res.isMagDet, sourceRemotePeerId: best.pid, game, broadcast: true });
+      }
+    } else if (best.kind === "enemy") {
+      best.eb.hp -= effDmg;
+      if (best.eb.hp <= 0) {
+        isKill = true;
+        best.eb.sinking = true;
+        this.triggerNavalCatastrophicExplosion(best.eb.gx, seaL, best.eb.gz, best.sp, { isMagDet: res.isMagDet, sourceEnemy: best.eb, game, broadcast: true });
+      }
+    }
+
+    if (game) {
+      if (game.particles) {
+        game.particles.emitCrashBurst(best.hx, Math.max(seaL + 0.5, best.hy), best.hz, isSmallArms ? 0.45 : (cal >= 75 ? 2.4 : 1.1), "rock", "clear");
+      }
+      if (!isSmallArms && game.showCombatHitmarker) {
+        game.showCombatHitmarker(isKill ? "kill" : (res.isBounce ? "bounce" : (res.isNonPen ? "nonpen" : "pen")), isKill ? "VESSEL SINKING!" : `${tgtName.split(" ")[0]} • ${res.markerText}`);
+      }
+      if (cal >= 20 && game.showTankHitCam) {
+        game.showTankHitCam({
+          verdict: isKill ? "VESSEL SINKING" : res.verdict, isKill, targetName: tgtName,
+          zone: res.zoneLbl, penMm: res.penMm, effMm: res.effMm, angleDeg: res.angleDeg,
+          sideKey: res.sideKey, modules: res.modules
+        });
+      }
+    }
+    return { hit: true, kind: "boat", t: best.t, x: best.hx, y: best.hy, z: best.hz, label: tgtName, effDmg, isKill, isBounce: res.isBounce, isNonPen: res.isNonPen, markerText: res.markerText };
+  },
+
+  // Explosive splash damage against ships (BM-21 Grad rockets, RPG-7V, ATGMs, tank HE shells)
+  applyNavalExplosionAt(gx, gy, gz, radius, dmg, opts = {}) {
+    if (!this.world || radius <= 0 || dmg <= 0) return false;
+    const seaL = this.world.seaLevel !== undefined ? this.world.seaLevel : -32;
+    const game = opts.game || window._kkGame || null;
+    const source = opts.source || "EXPLOSIVE BLAST";
+    let anyHit = false;
+
+    const obbDist = (bx, by, bz, yaw, hw, hl, deckTop) => {
+      const dxB = gx - bx, dzB = gz - bz;
+      const cY = Math.cos(-(yaw || 0)), sY = Math.sin(-(yaw || 0));
+      const lx = dxB * cY + dzB * sY, lz = -dxB * sY + dzB * cY;
+      const cx = Math.max(-hw, Math.min(hw, lx));
+      const cz = Math.max(-hl, Math.min(hl, lz));
+      const cy = Math.max(seaL - 2.0, Math.min(deckTop, gy));
+      return { d: Math.hypot(lx - cx, gy - cy, lz - cz), lx, lz };
+    };
+
+    if (this.spawnedBoats) {
+      for (const b of this.spawnedBoats) {
+        if (!b || b.sunk) continue;
+        const sp = b.spec || {};
+        const hw = Math.max(3, (sp.width || 6) * 0.55), hl = Math.max(5, (sp.len || 14) * 0.52);
+        const od = obbDist(b.gx, b.gy || seaL, b.gz, b.yaw, hw, hl, (b.gy || seaL) + (sp.deckY || 4) + 12);
+        if (od.d <= radius) {
+          anyHit = true;
+          const f = Math.max(0.22, 1.0 - od.d / (radius + 2));
+          const eff = Math.round(dmg * f);
+          const compCount = (b.compartments && b.compartments.length) || sp.compartments || 4;
+          const hitComp = Math.max(0, Math.min(compCount - 1, Math.floor((0.5 - od.lz / Math.max(1, hl * 2)) * compCount)));
+          this.applyBoatDamage(b, eff, {
+            breachComp: hitComp, multiComp: 1,
+            breachRate: +(0.022 * f).toFixed(3), fireChance: Math.min(0.65, 0.25 + f * 0.35),
+            rollKick: (od.lx >= 0 ? -1 : 1) * 0.09 * f, source, game
+          });
+        }
+      }
+    }
+    if (this.remoteBoats && game && game.network && game.network.mode !== "offline" && game.network.send) {
+      for (const [pid, rb] of this.remoteBoats.entries()) {
+        if (!rb || rb.sunk) continue;
+        const sp = rb.spec || {};
+        const hw = Math.max(3, (sp.width || 6) * 0.55), hl = Math.max(5, (sp.len || 14) * 0.52);
+        const od = obbDist(rb.gx, rb.gy || seaL, rb.gz, rb.yaw, hw, hl, (rb.gy || seaL) + (sp.deckY || 4) + 12);
+        if (od.d <= radius) {
+          anyHit = true;
+          const f = Math.max(0.22, 1.0 - od.d / (radius + 2));
+          const eff = Math.round(dmg * f);
+          const compCount = sp.compartments || 4;
+          const hitComp = Math.max(0, Math.min(compCount - 1, Math.floor((0.5 - od.lz / Math.max(1, hl * 2)) * compCount)));
+          game.network.send({
+            type: "boat_hit", targetPeerId: pid, dmg: eff,
+            breachComp: hitComp, multiComp: 1,
+            breachRate: +(0.022 * f).toFixed(3), fireChance: +Math.min(0.65, 0.25 + f * 0.35).toFixed(2),
+            rollKick: +((od.lx >= 0 ? -1 : 1) * 0.09 * f).toFixed(3),
+            source: `${(game.network.callsign || "PLAYER")} ${source}`
+          });
+        }
+      }
+    }
+    if (this.enemyBoats) {
+      for (const eb of this.enemyBoats) {
+        if (!eb || eb.sinking) continue;
+        const hw = eb.heavy ? 7.0 : 4.8, hl = (eb.len || 38) * 0.54;
+        const od = obbDist(eb.gx, eb.gy || seaL, eb.gz, eb.yaw, hw, hl, (eb.gy || seaL) + 10);
+        if (od.d <= radius) {
+          anyHit = true;
+          const f = Math.max(0.25, 1.0 - od.d / (radius + 2));
+          eb.hp -= Math.round(dmg * f);
+          if (eb.hp <= 0) {
+            eb.sinking = true;
+            this.triggerNavalCatastrophicExplosion(eb.gx, seaL, eb.gz, { len: eb.len || 38, width: hw * 2, isBattleship: false, name: eb.name }, { isMagDet: false, sourceEnemy: eb, game, broadcast: true });
+          }
+        }
+      }
+    }
+    if (anyHit && game && game.showCombatHitmarker) {
+      game.showCombatHitmarker("pen", `${source} SHIP HIT!`);
+    }
+    return anyHit;
   }
 });

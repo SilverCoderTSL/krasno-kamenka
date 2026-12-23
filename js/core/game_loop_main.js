@@ -1685,6 +1685,7 @@ Object.assign(KK.Game.prototype, {
         }
         if (!gndGm && this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(gm.gx, hitY, gm.gz, 18.0, 460);
         if (this.aiFortress && this.aiFortress.applyExplosionAt) this.aiFortress.applyExplosionAt(gm.gx, hitY, gm.gz, 22.0, 480, this);
+        if (this.boats && this.boats.applyNavalExplosionAt) this.boats.applyNavalExplosionAt(gm.gx, hitY, gm.gz, 20.0, 480, { source: "140mm ATGM HEAT", game: this });
         const gmPkt = {
           type: "cannon_fire", shell: "rlg140", cal: 140,
           x0: +(gm.gx - curV.x * 12).toFixed(1), y0: +(hitY - curV.y * 12).toFixed(1), z0: +(gm.gz - curV.z * 12).toFixed(1),
@@ -2019,6 +2020,15 @@ Object.assign(KK.Game.prototype, {
             vehDirect = { x: rk.gx, y: rk.gy, z: rk.gz };
           }
         }
+        // 6. Ships (direct hull impact for RPG-7V & BM-21 Grad rockets!)
+        if (!vehDirect && this.boats && this.boats.raycastBoatHit) {
+          const rdx = rk.gx - prevGx, rdy = rk.gy - prevGy, rdz = rk.gz - prevGz;
+          const rLen = Math.hypot(rdx, rdy, rdz);
+          if (rLen > 0.05) {
+            const bDirect = this.boats.raycastBoatHit(prevGx, prevGy, prevGz, rdx / rLen, rdy / rLen, rdz / rLen, rLen + 1.2, { dryRun: true });
+            if (bDirect && bDirect.hit) vehDirect = { x: bDirect.x, y: bDirect.y, z: bDirect.z };
+          }
+        }
       }
       if (vehDirect) {
         rk.gx = vehDirect.x; rk.gy = vehDirect.y; rk.gz = vehDirect.z;
@@ -2030,6 +2040,9 @@ Object.assign(KK.Game.prototype, {
         this.particles.emitCrashBurst(rk.gx, hitY + 4.5, rk.gz, rk.isRpg ? 2.2 : 3.2, "sand", this.weather.weather);
         if (rk.isOwner && this.aiFortress && this.aiFortress.applyExplosionAt) {
           this.aiFortress.applyExplosionAt(rk.gx, hitY, rk.gz, rk.isRpg ? 18.0 : 24.0, rk.isRpg ? 240 : 195, this);
+        }
+        if (rk.isOwner && this.boats && this.boats.applyNavalExplosionAt) {
+          this.boats.applyNavalExplosionAt(rk.gx, hitY, rk.gz, rk.isRpg ? 16.0 : 24.0, rk.isRpg ? 340 : 280, { source: rk.isRpg ? "RPG-7V HEAT" : "BM-21 122mm ROCKET", game: this });
         }
         if (rk.isOwner && this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(rk.gx, hitY, rk.gz, 18.0, rk.isRpg ? 280 : 180);
         // Also blast nearby NPC traffic cars & ambient Zolotoy Police cars!
