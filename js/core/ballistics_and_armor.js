@@ -161,9 +161,10 @@ Object.assign(KK.Game.prototype, {
       }
       return;
     }
-    if (this.vehicle.vState.vehicleId !== "t72" && this.vehicle.vState.vehicleId !== "harimau") return;
+    const isTmSh = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum);
+    if (this.vehicle.vState.vehicleId !== "t72" && this.vehicle.vState.vehicleId !== "harimau" && !isTmSh) return;
     const vs = this.vehicle.vState;
-    const isHar = (vs.vehicleId === "harimau");
+    const isHar = (vs.vehicleId === "harimau" || isTmSh);
     const order = (!isHar && vs.upgrades.t72SeismicFcs) ? ["ap", "he", "therm"] : ["ap", "he"];
     const nextIdx = (order.indexOf(vs.t72ShellType) + 1) % order.length;
     vs.t72ShellType = order[nextIdx];
@@ -183,8 +184,9 @@ Object.assign(KK.Game.prototype, {
       }
       return false;
     }
-    if (vid === "t72" || vid === "harimau") {
-      const isHar = (vid === "harimau");
+    const isTmSl = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum);
+    if (vid === "t72" || vid === "harimau" || isTmSl) {
+      const isHar = (vid === "harimau" || isTmSl);
       const slots = (!isHar && vs.upgrades && vs.upgrades.t72SeismicFcs) ? ["ap", "he", "therm"] : ["ap", "he"];
       if (slotNum >= 1 && slotNum <= slots.length) {
         vs.t72ShellType = slots[slotNum - 1];
@@ -200,17 +202,36 @@ Object.assign(KK.Game.prototype, {
     if (this.onFoot || this.ridingWithPeerId) return;
     const apNow = this.planes && this.planes.activePlane;
     const vs = this.vehicle.vState;
+    const sp = this.vehicle && this.vehicle.spec;
+    if (!apNow && sp && sp.isTonkMuseum) {
+      if (!sp.nvdMode) {
+        this.ui.toast(`Historical ${sp.name} — WW2 Daylight Optics only (No NVD/Thermal)!`, true);
+        return;
+      }
+      if (sp.nvdMode === "green_ir") {
+        this.thermalMode = (this.thermalMode === 2) ? 0 : 2;
+        this.audio.playThermalClick();
+        this._applyThermalVisuals();
+        this.ui.toast(this.thermalMode === 2 ? "Optics: GEN-1 ACTIVE IR GREEN NVD" : "Optics: DAYLIGHT");
+        return;
+      }
+      this.thermalMode = (this.thermalMode + 1) % 3;
+      this.audio.playThermalClick();
+      this._applyThermalVisuals();
+      this.ui.toast(["Optics: DAYLIGHT", "Optics: THERMAL IMAGING (TOGS/EMES)", "Optics: GREEN NIGHT-VISION"][this.thermalMode]);
+      return;
+    }
     const hasOptic = (apNow && apNow.spec && apNow.spec.military) ||
-      (vs.vehicleId === "t72" || vs.vehicleId === "harimau" || vs.vehicleId === "komodo_recon" || vs.vehicleId === "komodo_turret" || vs.vehicleId === "shilka" || (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)) ||
+      (vs.vehicleId === "t72" || vs.vehicleId === "harimau" || vs.vehicleId === "komodo_recon" || vs.vehicleId === "komodo_turret" || vs.vehicleId === "shilka" || (sp && sp.isSchreckensfurst)) ||
       (vs.vehicleId === "btr80" && !!vs.upgrades.btrTurret);
     if (!hasOptic) {
-      this.ui.toast("Thermal / IR Optics [Z] are installed on Military Jets, T-72B, Shilka, Harimau, 140A4 & rearmed BTR-80!", true);
+      this.ui.toast("Thermal / IR Optics [Z] are installed on Military Jets, Cold War/Modern Tanks & rearmed BTR-80!", true);
       return;
     }
     this.thermalMode = (this.thermalMode + 1) % 3;
     this.audio.playThermalClick();
     this._applyThermalVisuals();
-    const is140 = !apNow && !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
+    const is140 = !apNow && !!(sp && sp.isSchreckensfurst);
     this.ui.toast(is140 ? ["Optics: DAYLIGHT", "Optics: TRI-BAND FLIR THERMAL", "Optics: CRIMSON RED NVD"][this.thermalMode] : ["Optics: DAYLIGHT", "Optics: FLIR WHITE-HOT THERMAL", "Optics: GREEN NIGHT-VISION"][this.thermalMode]);
   },
 
@@ -257,8 +278,10 @@ Object.assign(KK.Game.prototype, {
   },
 
   launchT72Smoke() {
-    if (this.onFoot || (this.vehicle.vState.vehicleId !== "t72" && this.vehicle.vState.vehicleId !== "harimau")) return;
+    const isTmSm = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum && this.vehicle.spec.hasSmoke);
+    if (this.onFoot || (this.vehicle.vState.vehicleId !== "t72" && this.vehicle.vState.vehicleId !== "harimau" && !isTmSm)) return;
     const vs = this.vehicle.vState;
+    if (isTmSm && vs.t72SmokeCharges === undefined) vs.t72SmokeCharges = 6;
     if ((vs.t72SmokeCharges || 0) <= 0) {
       this.ui.toast("Out of 81mm Tucha Smoke Grenades! Resupply at a Town Garage!", true); return;
     }
@@ -1112,6 +1135,30 @@ Object.assign(KK.Game.prototype, {
     }
     if (id === "t72") {
       return { front: (hasK5 ? 560 : 460) + sturmAdd, turret: (hasK5 ? 640 : 540) + sturmAdd, turretFront: (hasK5 ? 640 : 540) + sturmAdd, turretSide: (hasK5 ? 240 : 190) + sturmAdd * 0.5, turretRear: 95, sideFront: 120 + sturmAdd * 0.4, sideRear: 80, rear: 50, roof: 45, belly: 35, hasEra: hasK5 || hasSturm };
+    }
+    if (id === "tm_sherman_fury") {
+      return { front: 93, turret: 89, turretFront: 89, turretSide: 64, turretRear: 64, sideFront: 38, sideRear: 38, rear: 38, roof: 25, belly: 25, hasEra: false };
+    }
+    if (id === "tm_t34_85") {
+      return { front: 90, turret: 90, turretFront: 90, turretSide: 75, turretRear: 52, sideFront: 45, sideRear: 45, rear: 40, roof: 20, belly: 20, hasEra: false };
+    }
+    if (id === "tm_panther_g") {
+      return { front: 140, turret: 110, turretFront: 110, turretSide: 45, turretRear: 45, sideFront: 50, sideRear: 40, rear: 40, roof: 16, belly: 16, hasEra: false };
+    }
+    if (id === "tm_tiger_131") {
+      return { front: 102, turret: 120, turretFront: 120, turretSide: 82, turretRear: 82, sideFront: 82, sideRear: 62, rear: 82, roof: 26, belly: 26, hasEra: false };
+    }
+    if (id === "tm_centurion_mk13") {
+      return { front: 145, turret: 152, turretFront: 152, turretSide: 89, turretRear: 89, sideFront: 51, sideRear: 51, rear: 38, roof: 29, belly: 25, hasEra: false };
+    }
+    if (id === "tm_chieftain_mk10") {
+      return { front: 275, turret: 360, turretFront: 360, turretSide: 140, turretRear: 65, sideFront: 65, sideRear: 50, rear: 38, roof: 35, belly: 28, hasEra: false };
+    }
+    if (id === "tm_leopard_1a5") {
+      return { front: 140, turret: 110, turretFront: 110, turretSide: 60, turretRear: 50, sideFront: 45, sideRear: 35, rear: 30, roof: 25, belly: 20, hasEra: false };
+    }
+    if (id === "tm_challenger_2") {
+      return { front: 620, turret: 740, turretFront: 740, turretSide: 280, turretRear: 110, sideFront: 160, sideRear: 95, rear: 65, roof: 55, belly: 45, hasEra: false };
     }
     if (id === "harimau") {
       return { front: 210 + sturmAdd, turret: 230 + sturmAdd, turretFront: 230 + sturmAdd, turretSide: 105 + sturmAdd * 0.4, turretRear: 60, sideFront: 95 + sturmAdd * 0.4, sideRear: 65, rear: 45, roof: 35, belly: 30, hasEra: hasSturm };

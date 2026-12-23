@@ -512,7 +512,7 @@ Object.assign(KK.Game.prototype, {
 
     // Smooth FOV zoom when holding Right-Click Gunner Aim in rearmed BTR-80!
     const aVid = this.vehicle.vState.vehicleId;
-    const isTankAim = (aVid === "t72" || aVid === "harimau" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst));
+    const isTankAim = (aVid === "t72" || aVid === "harimau" || !!(this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum)));
     const isBm21Aim = (aVid === "bm21");
     const isShilkaAim = (aVid === "shilka");
     const aimingGunner = (!this.onFoot && !this.ridingWithPeerId && !this.ui.activeModal && this.mouseAimHeld &&

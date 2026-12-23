@@ -34,7 +34,8 @@ Object.assign(KK.Game.prototype, {
       const vid = this.vehicle ? this.vehicle.vState.vehicleId : "";
       const inGroundVeh = !this.onFoot && !this.ridingWithPeerId && !(this.planes && this.planes.activePlane) && !(this.boats && this.boats.activeBoat);
       const isP140 = (inGroundVeh && !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst));
-      const isT72 = (inGroundVeh && (vid === "t72" || vid === "harimau" || isP140));
+      const isTm = (inGroundVeh && !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum));
+      const isT72 = (inGroundVeh && (vid === "t72" || vid === "harimau" || isP140 || isTm));
       const isBm21 = (inGroundVeh && vid === "bm21");
       const isShilka = (inGroundVeh && vid === "shilka");
       const isArmedBtr = (inGroundVeh && (vid === "komodo_turret" || vid === "komodo_std" || (vid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
@@ -523,7 +524,8 @@ Object.assign(KK.Game.prototype, {
         }
         // v18.3 Garage is strictly [F] only — [G] is exclusively military/flare!
         const vidG = this.vehicle.vState.vehicleId;
-        if (!this.onFoot && (vidG === "t72" || vidG === "harimau")) this.launchT72Smoke();
+        const isTmSm = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum && this.vehicle.spec.hasSmoke);
+        if (!this.onFoot && (vidG === "t72" || vidG === "harimau" || isTmSm)) this.launchT72Smoke();
         else if (!this.onFoot && this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) this.triggerDonnerschildAps();
         else if (!this.onFoot && vidG === "shilka") {
           this.shilkaRadarOn = !this.shilkaRadarOn;
@@ -614,7 +616,7 @@ Object.assign(KK.Game.prototype, {
       else if (code === "KeyZ") this.cycleThermalVision();
       else if (code === "KeyR") {
         const vidR = this.vehicle.vState.vehicleId;
-        if (vidR === "t72" || vidR === "harimau" || vidR === "bm21" || (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)) this.toggleT72ShellType();
+        if (vidR === "t72" || vidR === "harimau" || vidR === "bm21" || (this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum))) this.toggleT72ShellType();
         else this.toggleStrapCargo();
       }
       else if (code === "KeyI") {

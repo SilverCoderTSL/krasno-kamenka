@@ -68,29 +68,29 @@ KK.VehicleBuilder.registerCar("pzkpfw_kingtiger_m", function(ctx) {
   // ==========================================================================
   // Lower hull armored tub tucked cleanly between the 0.80m tracks (x = ±1.02m)
   const lowerShape = new THREE.Shape();
-  lowerShape.moveTo(-3.26, 0.56);
+  lowerShape.moveTo(-2.96, 0.56); // Authentic Tiger II tucked-in rear belly (outward overhang above!)
   lowerShape.lineTo( 2.66, 0.56);
   lowerShape.lineTo( 3.58, 1.18); // Sharp Tiger II nose beak
   lowerShape.lineTo( 3.58, 1.24);
-  lowerShape.lineTo(-3.46, 1.24);
+  lowerShape.lineTo(-3.24, 1.24);
   lowerShape.closePath();
   const lowerTub = this._extrudeSideProfile(lowerShape, 2.02, matArmorDk, 0.02, 0.02);
   chassis.add(lowerTub);
 
-  // Upper sloped hull superstructure: 50° front glacis, 25° inward-sloped sides, 40° rear
+  // Upper sloped hull superstructure: 50° front glacis, 25° inward-sloped sides, authentic 30° OUTWARD-overhanging rear!
   const hVerts = [
     // Bottom belt ring (y = 1.20)
     [-1.70, 1.20,  3.58], [ 1.70, 1.20,  3.58], // 0,1 nose beak
     [-1.72, 1.20,  2.10], [ 1.72, 1.20,  2.10], // 2,3 front fender shoulder
-    [-1.72, 1.20, -3.46], [ 1.72, 1.20, -3.46], // 4,5 rear lower corner
-    // Roof deck ring (y = 1.88, tapered inward ~25° on sides!)
+    [-1.72, 1.20, -3.14], [ 1.72, 1.20, -3.14], // 4,5 tucked-in rear lower corner
+    // Roof deck ring (y = 1.88, tapered inward ~25° on sides, overhanging OUTWARD at rear!)
     [-1.40, 1.88,  2.12], [ 1.40, 1.88,  2.12], // 6,7 top of 50° upper glacis
-    [-1.40, 1.88, -3.02], [ 1.40, 1.88, -3.02]  // 8,9 rear deck edge
+    [-1.40, 1.88, -3.52], [ 1.40, 1.88, -3.52]  // 8,9 outward-overhanging Tiger II rear deck edge!
   ];
   const hFaces = [
     [0, 1, 7, 6],   // 50° upper glacis
     [6, 7, 9, 8],   // flat roof deck
-    [4, 8, 9, 5],   // 40° sloped rear plate
+    [4, 8, 9, 5],   // authentic 30° outward-overhanging rear plate
     [0, 6, 2],      // left front glacis cheek
     [2, 6, 8, 4],   // left 25° sloped upper hull side
     [1, 3, 7],      // right front glacis cheek
@@ -110,14 +110,14 @@ KK.VehicleBuilder.registerCar("pzkpfw_kingtiger_m", function(ctx) {
   chassis.add(makeBox(0.52, 0.14, 0.36, matArmorDk, -0.66, 1.94, 1.86));
   chassis.add(makeBox(0.34, 0.06, 0.05, matOptic, -0.66, 1.95, 2.05));
 
-  // Rear Engine Deck w/ Iconic 4 Circular Tiger II Cooling Fan Grilles + Twin Armored Exhausts
-  chassis.add(makeBox(2.58, 0.10, 2.52, matArmorDk, 0, 1.91, -1.70));
+  // Rear Engine Deck w/ Iconic 4 Circular Tiger II Cooling Fan Grilles + Twin Armored Exhausts under overhang
+  chassis.add(makeBox(2.58, 0.10, 2.62, matArmorDk, 0, 1.91, -1.92));
   for (const fx of [-0.66, 0.66]) {
-    chassis.add(makeCyl(0.42, 0.42, 0.06, 16, matSteelDk, fx, 1.97, -1.24));
-    chassis.add(makeCyl(0.42, 0.42, 0.06, 16, matSteelDk, fx, 1.97, -2.22));
+    chassis.add(makeCyl(0.42, 0.42, 0.06, 16, matSteelDk, fx, 1.97, -1.42));
+    chassis.add(makeCyl(0.42, 0.42, 0.06, 16, matSteelDk, fx, 1.97, -2.44));
   }
   for (const sx of [-0.52, 0.52]) {
-    chassis.add(makeCyl(0.12, 0.14, 0.84, 10, matSteelDk, sx, 1.44, -3.44, 0.56, 0, 0));
+    chassis.add(makeCyl(0.12, 0.14, 0.84, 10, matSteelDk, sx, 1.36, -3.38, -0.46, 0, 0));
   }
 
   // Side Fenders, Sloped Mudguards & Segmented NERA Side Skirts

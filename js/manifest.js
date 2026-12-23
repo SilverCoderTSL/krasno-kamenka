@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.17.0";
+  const VER = "32.18.0";
 
   const LAYERS = [
     // Layer 0: Core Services & Config
@@ -111,6 +111,15 @@
       "js/vehicles/cars/silver_directive/pzkpfw_maus_m.js",
       "js/vehicles/cars/silver_directive/pzkpfw_tiger_m.js",
       "js/vehicles/cars/silver_directive/pzkpfw_kingtiger_m.js",
+      "js/vehicles/cars/tonk_museum/tonk_museum_kit.js",
+      "js/vehicles/cars/tonk_museum/sherman_fury.js",
+      "js/vehicles/cars/tonk_museum/t34_85.js",
+      "js/vehicles/cars/tonk_museum/panther_g.js",
+      "js/vehicles/cars/tonk_museum/tiger_131.js",
+      "js/vehicles/cars/tonk_museum/centurion_mk13.js",
+      "js/vehicles/cars/tonk_museum/chieftain_mk10.js",
+      "js/vehicles/cars/tonk_museum/leopard_1a5.js",
+      "js/vehicles/cars/tonk_museum/challenger_2.js",
       "js/vehicles/cars/subaru/wrx.js",
       "js/vehicles/cars/suzuki/jimny.js",
       "js/vehicles/cars/toyota/fortuner.js",

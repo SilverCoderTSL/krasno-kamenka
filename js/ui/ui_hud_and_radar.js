@@ -982,7 +982,7 @@ Object.assign(KK.UIManager.prototype, {
     // DEDICATED BOTTOM-RIGHT MILITARY / TANK INTERFACE (inside #hud-dash) & STANDALONE ON-FOOT PANEL (#hud-foot-panel)
     const vid = vs.vehicleId;
     const isFootGun = !!(game.onFoot && !game.ridingWithPeerId);
-    const isMil = !game.onFoot && (vid === "t72" || vid === "harimau" || !!(game.vehicle && game.vehicle.spec && game.vehicle.spec.isSchreckensfurst) || vid === "bm21" || vid === "shilka" || (vid === "btr80" && !!vs.upgrades.btrTurret));
+    const isMil = !game.onFoot && (vid === "t72" || vid === "harimau" || !!(game.vehicle && game.vehicle.spec && (game.vehicle.spec.isSchreckensfurst || game.vehicle.spec.isTonkMuseum)) || vid === "bm21" || vid === "shilka" || (vid === "btr80" && !!vs.upgrades.btrTurret));
     setCls("hud-military-panel", "hidden", !isMil);
     if (isFootGun && !game.photoMode) {
       const para = game.playerParachute;
@@ -1086,6 +1086,25 @@ Object.assign(KK.UIManager.prototype, {
           </div>
           <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
           <div class="mil-sub">[R] Shell • Coax MG: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}</div>`;
+      } else if (game.vehicle && game.vehicle.spec && game.vehicle.spec.isTonkMuseum) {
+        const tmSp = game.vehicle.spec;
+        if (vs.t72ApAmmo === undefined) { vs.t72ApAmmo = 28; vs.t72HeAmmo = 22; vs.t72CoaxAmmo = 450; vs.t72SmokeCharges = tmSp.hasSmoke ? 6 : 0; }
+        const curSh = vs.t72ShellType || "ap";
+        const shells = [
+          [1, "ap", tmSp.ammoLabelAP || "AP", vs.t72ApAmmo || 0],
+          [2, "he", tmSp.ammoLabelHE || "HE", vs.t72HeAmmo || 0]
+        ];
+        const rRem = game.t72ReloadTimer || 0, rTot = game.t72ReloadTotal || tmSp.reloadSec || 6.5;
+        const rPct = rRem > 0 ? Math.max(0, Math.min(100, (1 - rRem / rTot) * 100)) : 100;
+        const optLbl = !tmSp.nvdMode ? "WW2 OPTIC" : (tmSp.nvdMode === "green_ir" ? (thMode === 2 ? "IR-GREEN" : "DAY") : ["DAY", "THERMAL", "GREEN NVD"][thMode]);
+        htmlM = `
+          <div class="mil-row-top">
+            <span class="mil-title" style="color:#d4b475;">${tmSp.gunName || "MAIN GUN"}</span>
+            <div class="mil-bar-wrap"><div class="mil-bar-fill" style="width:${rPct.toFixed(0)}%;background:${rRem > 0 ? "#ffb703" : "#2de08b"};"></div><span>${rRem > 0 ? "LOAD " + rRem.toFixed(1) + "s" : "READY"}</span></div>
+            ${lockPill}
+          </div>
+          <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
+          <div class="mil-sub">[R] Shell • Coax ${tmSp.coaxCaliberMm || 7.62}mm: <b>${vs.t72CoaxAmmo || 0}</b>${tmSp.hasSmoke ? ` • Smoke [G]: <b>${vs.t72SmokeCharges || 0}</b>` : ""} • <b>${optLbl}</b></div>`;
       } else if (vid === "bm21") {
         const fm = vs.bm21FireMode === "salvo" ? "10-ROCKET SALVO" : "SINGLE SHOT";
         htmlM = `

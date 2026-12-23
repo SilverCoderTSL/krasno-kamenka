@@ -296,7 +296,12 @@ Object.assign(KK.Game.prototype, {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
     if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) { this.fireP140MainCannon(); return; }
-    if (vs.vehicleId !== "t72" && vs.vehicleId !== "harimau") return;
+    const isTm = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum);
+    if (vs.vehicleId !== "t72" && vs.vehicleId !== "harimau" && !isTm) return;
+    if (isTm && vs.t72ApAmmo === undefined) {
+      vs.t72ApAmmo = 28; vs.t72HeAmmo = 22; vs.t72CoaxAmmo = 450;
+      vs.t72SmokeCharges = this.vehicle.spec.hasSmoke ? 6 : 0;
+    }
     if (this.turretPopActive || vs.burnedOut) {
       if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
       return;
@@ -308,15 +313,17 @@ Object.assign(KK.Game.prototype, {
       return;
     }
     if (this.t72ReloadTimer > 0) return;
-    const shell = (vs.t72ShellType === "therm" && vs.upgrades.t72SeismicFcs) ? "therm" : (vs.t72ShellType === "ap" ? "ap" : "he");
+    const shell = (!isTm && vs.t72ShellType === "therm" && vs.upgrades.t72SeismicFcs) ? "therm" : (vs.t72ShellType === "ap" ? "ap" : "he");
     const ammoKey = shell === "therm" ? "t72ThermAmmo" : (shell === "ap" ? "t72ApAmmo" : "t72HeAmmo");
     if ((vs[ammoKey] || 0) <= 0) {
-      this.ui.toast(`OUT OF 125mm ${shell.toUpperCase()} SHELLS! Press [1/2/3] to switch shell or Resupply at a Town Garage!`, true);
+      const calLbl = isTm ? `${this.vehicle.spec.gunCaliberMm || 88}mm` : "125mm";
+      this.ui.toast(`OUT OF ${calLbl} ${shell.toUpperCase()} SHELLS! Press [R] to switch shell or Resupply at a Town Garage!`, true);
       return;
     }
     vs[ammoKey]--;
     const brPenT = this.tankModules ? (1.0 + Math.max(0, (100 - this.tankModules.gunBreech) / 100) * 0.85) : 1.0;
-    this.t72ReloadTotal = +(((vs.vehicleId === "harimau") ? 5.0 : (vs.upgrades.t72SeismicFcs ? 4.8 : 6.5)) * brPenT).toFixed(2);
+    const baseReload = isTm ? (this.vehicle.spec.reloadSec || 6.5) : ((vs.vehicleId === "harimau") ? 5.0 : (vs.upgrades.t72SeismicFcs ? 4.8 : 6.5));
+    this.t72ReloadTotal = +(baseReload * brPenT).toFixed(2);
     this.t72ReloadTimer = this.t72ReloadTotal;
     this.t72BarrelRecoil = 1.0;
     this.t72MainFlash = 0.16;
@@ -341,7 +348,7 @@ Object.assign(KK.Game.prototype, {
       aimDir.x += (Math.random() - 0.5) * spr; aimDir.y += (Math.random() - 0.5) * spr; aimDir.z += (Math.random() - 0.5) * spr;
       aimDir.normalize();
     }
-    const tankCalNow = (vs.vehicleId === "harimau") ? 105 : 125;
+    const tankCalNow = isTm ? (this.vehicle.spec.gunCaliberMm || 88) : ((vs.vehicleId === "harimau") ? 105 : 125);
     const wallT = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(rayStartT.x, rayStartT.y, rayStartT.z, aimDir.x, aimDir.y, aimDir.z, maxRange) : null;
     let effMaxT = wallT ? wallT.t : maxRange;
@@ -447,11 +454,13 @@ Object.assign(KK.Game.prototype, {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
     if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) { this.fireP140AutoKanone40mm(); return; }
-    if ((vs.vehicleId !== "t72" && vs.vehicleId !== "harimau") || this.t72CoaxCd > 0) return;
+    const isTmCx = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum);
+    if ((vs.vehicleId !== "t72" && vs.vehicleId !== "harimau" && !isTmCx) || this.t72CoaxCd > 0) return;
+    if (isTmCx && vs.t72CoaxAmmo === undefined) vs.t72CoaxAmmo = 450;
     if (this.turretPopActive || vs.burnedOut) return;
-    if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast("🚫 SECONDARY 14.5mm BARREL SILENCED! Repair [F]!", true); return; }
+    if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast("🚫 SECONDARY COAX BARREL SILENCED! Repair [F]!", true); return; }
     if ((vs.t72CoaxAmmo || 0) <= 0) {
-      this.ui.toast("OUT OF 14.5mm SECONDARY AMMO! Resupply at a Town Garage!", true); return;
+      this.ui.toast("OUT OF COAX MG AMMO! Resupply at a Town Garage!", true); return;
     }
     this.t72CoaxCd = 0.16;
     this.t72CoaxFlash = 0.08;
@@ -467,6 +476,10 @@ Object.assign(KK.Game.prototype, {
       const qW = new THREE.Quaternion();
       this.vehicleRig.p140RwsGunPitch.getWorldQuaternion(qW);
       aimDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qW).normalize();
+    } else if (isTmCx) {
+      const mzTm = this._getActiveMuzzleTransform();
+      muzzleG = mzTm.pivotWorld.clone().addScaledVector(mzTm.dirWorld, 1.1);
+      aimDir = mzTm.dirWorld.clone();
     } else {
       muzzleG = new THREE.Vector3(0.58, 2.96, 0.18).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
       aimDir = this._getBarrelAimWorldDir(this.p140RwsYaw);
@@ -502,7 +515,7 @@ Object.assign(KK.Game.prototype, {
     }
     if (hitDistCx === limCx && !hitRemoteCx) endPt.y -= dropCx(limCx);
     if (hitWallCx) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, 0.55, "rock", this.weather.weather);
-    const coaxCal = (vs.vehicleId === "harimau") ? 7.62 : 14.5;
+    const coaxCal = isTmCx ? (this.vehicle.spec.coaxCaliberMm || 7.62) : ((vs.vehicleId === "harimau") ? 7.62 : 14.5);
     if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDistCx, v0Cx, gCx, 0xffd166, 0.055);
     else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.055);
     this.audio.playKPVTShot(coaxCal, 0);

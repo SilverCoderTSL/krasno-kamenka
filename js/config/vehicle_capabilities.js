@@ -83,6 +83,70 @@
       minPitch: -0.10, maxPitch: 0.28,
       mainCaliberMm: 125, secondaryCaliberMm: 12.7
     },
+    tm_sherman_fury: {
+      isArmored: true, isTank: true, isHeavyMbt: false,
+      hasTurret: true, hasRws: false, hasStabilizer: true,
+      turretYawRate: 0.42, turretFrozenYawRate: 0.48,
+      turretPitchRate: 0.34, turretFrozenPitchRate: 0.38,
+      minPitch: -0.175, maxPitch: 0.436,
+      mainCaliberMm: 76, secondaryCaliberMm: 12.7
+    },
+    tm_t34_85: {
+      isArmored: true, isTank: true, isHeavyMbt: false,
+      hasTurret: true, hasRws: false, hasStabilizer: false,
+      turretYawRate: 0.44, turretFrozenYawRate: 0.48,
+      turretPitchRate: 0.30, turretFrozenPitchRate: 0.34,
+      minPitch: -0.087, maxPitch: 0.384,
+      mainCaliberMm: 85, secondaryCaliberMm: 7.62
+    },
+    tm_panther_g: {
+      isArmored: true, isTank: true, isHeavyMbt: false,
+      hasTurret: true, hasRws: false, hasStabilizer: false,
+      turretYawRate: 0.35, turretFrozenYawRate: 0.42,
+      turretPitchRate: 0.28, turretFrozenPitchRate: 0.32,
+      minPitch: -0.140, maxPitch: 0.314,
+      mainCaliberMm: 75, secondaryCaliberMm: 7.92
+    },
+    tm_tiger_131: {
+      isArmored: true, isTank: true, isHeavyMbt: true,
+      hasTurret: true, hasRws: false, hasStabilizer: false,
+      turretYawRate: 0.22, turretFrozenYawRate: 0.28,
+      turretPitchRate: 0.24, turretFrozenPitchRate: 0.28,
+      minPitch: -0.140, maxPitch: 0.262,
+      mainCaliberMm: 88, secondaryCaliberMm: 7.92
+    },
+    tm_centurion_mk13: {
+      isArmored: true, isTank: true, isHeavyMbt: true,
+      hasTurret: true, hasRws: false, hasStabilizer: true,
+      turretYawRate: 0.42, turretFrozenYawRate: 0.52,
+      turretPitchRate: 0.32, turretFrozenPitchRate: 0.38,
+      minPitch: -0.175, maxPitch: 0.349,
+      mainCaliberMm: 105, secondaryCaliberMm: 12.7
+    },
+    tm_chieftain_mk10: {
+      isArmored: true, isTank: true, isHeavyMbt: true,
+      hasTurret: true, hasRws: false, hasStabilizer: true,
+      turretYawRate: 0.44, turretFrozenYawRate: 0.54,
+      turretPitchRate: 0.34, turretFrozenPitchRate: 0.40,
+      minPitch: -0.175, maxPitch: 0.349,
+      mainCaliberMm: 120, secondaryCaliberMm: 7.62
+    },
+    tm_leopard_1a5: {
+      isArmored: true, isTank: true, isHeavyMbt: false,
+      hasTurret: true, hasRws: false, hasStabilizer: true,
+      turretYawRate: 0.58, turretFrozenYawRate: 0.68,
+      turretPitchRate: 0.42, turretFrozenPitchRate: 0.48,
+      minPitch: -0.157, maxPitch: 0.349,
+      mainCaliberMm: 105, secondaryCaliberMm: 7.62
+    },
+    tm_challenger_2: {
+      isArmored: true, isTank: true, isHeavyMbt: true,
+      hasTurret: true, hasRws: false, hasStabilizer: true,
+      turretYawRate: 0.62, turretFrozenYawRate: 0.74,
+      turretPitchRate: 0.44, turretFrozenPitchRate: 0.52,
+      minPitch: -0.175, maxPitch: 0.349,
+      mainCaliberMm: 120, secondaryCaliberMm: 7.62
+    },
     harimau: {
       isArmored: true, isTank: true, isHeavyMbt: false,
       hasTurret: true, hasRws: true, hasStabilizer: true,

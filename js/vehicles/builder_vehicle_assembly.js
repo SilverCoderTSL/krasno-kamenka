@@ -875,7 +875,7 @@ Object.assign(KK.VehicleBuilder, {
       return m;
     };
 
-    if (spec.isSchreckensfurst && p140XrayAnim) {
+    if ((spec.isSchreckensfurst || spec.isTonkMuseum) && p140XrayAnim) {
       if (p140XrayAnim.xrayRoot) {
         p140XrayAnim.xrayRoot.visible = true;
         xrayGroup.add(p140XrayAnim.xrayRoot);
