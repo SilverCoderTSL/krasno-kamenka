@@ -1532,10 +1532,18 @@ KK.BoatManager = class BoatManager {
       }
 
       const hullWaveDamp = sp.hullWaveDamp || (sp.id === "zubr" ? 0.65 : (sp.id === "serna" ? 0.78 : (sp.id === "patrol" ? 1.05 : 1.28)));
-      const primaryAmp = (sp.id === "strela" ? 0.24 : 0.16) * (1.0 + roughness * 4.6 * hullWaveDamp);
+      // Size-dynamic seakeeping: small boats bob briskly on every ripple; 180–270m battleships have slow, heavy, damped ocean inertia!
+      const shipLen = Math.max(8, sp.len || 16);
+      const sizeBobScale  = Math.max(0.10, Math.min(1.15, Math.pow(18.0 / shipLen, 0.78)));
+      const sizeFreqScale = Math.max(0.26, Math.min(1.05, Math.sqrt(18.0 / shipLen)));
+      const sizeRespRate  = Math.max(1.8, Math.min(7.0, 2.0 + sizeBobScale * 4.8));
+      const effWavePhase  = this.wavePhase * sizeFreqScale;
+      const effChopPhase  = this.chopPhase * sizeFreqScale;
+
+      const primaryAmp = (sp.id === "strela" ? 0.24 : 0.16) * (0.28 + 0.72 * sizeBobScale) * (1.0 + roughness * 4.2 * hullWaveDamp);
       const rogueSwell = b.isBeached ? 0.0 : (
-        Math.sin(this.wavePhase + b.gx * 0.032 + b.gz * 0.018) * primaryAmp +
-        Math.sin(this.chopPhase * 0.85 - b.gx * 0.055 + b.gz * 0.048) * (primaryAmp * 0.42 * Math.min(1.0, roughness))
+        Math.sin(effWavePhase + b.gx * 0.032 + b.gz * 0.018) * primaryAmp +
+        Math.sin(effChopPhase * 0.85 - b.gx * 0.055 + b.gz * 0.048) * (primaryAmp * 0.42 * Math.min(1.0, roughness))
       );
 
       // Flooding progressively lowers freeboard!
@@ -1588,27 +1596,27 @@ KK.BoatManager = class BoatManager {
 
       const bowLift = isWig
         ? (0.045 * Math.sin(wigFrac * Math.PI) + 0.025 * wigFrac)
-        : Math.min(0.11, (b.speedKmh / 145) * 0.09);
-      const wavePitchAmp = (0.025 + roughness * 0.088 * hullWaveDamp) * (1.0 - wigFrac * 0.82);
-      const waveRollAmp = roughness * 0.165 * hullWaveDamp * (1.0 - wigFrac * 0.78);
+        : Math.min(0.11, (b.speedKmh / 145) * 0.09) * sizeBobScale;
+      const wavePitchAmp = (0.025 * sizeBobScale + roughness * 0.088 * hullWaveDamp * (0.35 + 0.65 * sizeBobScale)) * (1.0 - wigFrac * 0.82);
+      const waveRollAmp  = roughness * 0.165 * hullWaveDamp * (0.45 + 0.55 * sizeBobScale) * (1.0 - wigFrac * 0.78);
       const crossWindRoll = (!b.isBeached && (windX !== 0 || windZ !== 0))
         ? Math.max(-0.34, Math.min(0.34, (windX * Math.cos(b.yaw) - windZ * Math.sin(b.yaw)) * 0.0085 * hullWaveDamp))
         : 0;
       const floodTrimPitch = (fwdFlood - aftFlood) * 0.16;
       const floodListRoll = b.floodLevel * 0.28 * (Math.sin(b.yaw * 2.0) >= 0 ? 1 : -1);
       const wavePitch = b.isBeached ? 0 : (
-        Math.sin(this.wavePhase * 1.15 + b.gz * 0.025) * wavePitchAmp +
-        Math.cos(this.chopPhase * 0.72 + b.gx * 0.038) * wavePitchAmp * 0.42 - bowLift
+        Math.sin(effWavePhase * 1.15 + b.gz * 0.025) * wavePitchAmp +
+        Math.cos(effChopPhase * 0.72 + b.gx * 0.038) * wavePitchAmp * 0.42 - bowLift
       );
       const bankRoll = isWig
         ? (-b.rudderAngle * Math.min(0.32, (b.speedKmh / 240) * 0.28))
-        : (b.rudderAngle * Math.min(0.18, (b.speedKmh / 95) * 0.15) * (sp.id === "strela" ? 1.35 : 0.45));
-      const stormRoll = b.isBeached ? 0 : (Math.sin(this.chopPhase * 0.92 + b.gx * 0.035) * waveRollAmp + crossWindRoll);
+        : (b.rudderAngle * Math.min(0.18, (b.speedKmh / 95) * 0.15) * (sp.id === "strela" ? 1.35 : (0.45 * (0.35 + 0.65 * sizeBobScale))));
+      const stormRoll = b.isBeached ? 0 : (Math.sin(effChopPhase * 0.92 + b.gx * 0.035) * waveRollAmp + crossWindRoll);
       const maxRollLim = (sp.capsizeRad || 1.05) + 0.25;
       const targetPitch = Math.max(-0.65, Math.min(0.65, wavePitch + floodTrimPitch + b.shockPitch));
       const targetRoll = Math.max(-maxRollLim, Math.min(maxRollLim, bankRoll + stormRoll + floodListRoll + b.shockRoll));
-      b.pitch += (targetPitch - b.pitch) * Math.min(1, dt * 6.5);
-      b.roll  += (targetRoll  - b.roll)  * Math.min(1, dt * 6.5);
+      b.pitch += (targetPitch - b.pitch) * Math.min(1, dt * sizeRespRate);
+      b.roll  += (targetRoll  - b.roll)  * Math.min(1, dt * sizeRespRate);
 
       // Real Capsize check in extreme seas / cryptid hits!
       if (!b.isBeached && !isWig && Math.abs(b.roll) > (sp.capsizeRad || 1.05)) {
