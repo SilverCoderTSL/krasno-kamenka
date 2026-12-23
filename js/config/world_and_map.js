@@ -272,7 +272,7 @@ KK.BOATS = {
     isEkranoplan: true,
     topSpeedKmh: 500, accelMs2: 26.0, len: 73.8, width: 44.0, seats: 15,
     maxPayloadKg: 0, maxCarMassKg: 0,
-    maxHp: 3200, compartments: 5, massScale: 0.12, turnRate: 0.42, hullWaveDamp: 0.18, capsizeRad: 1.15,
+    maxHp: 950, compartments: 5, massScale: 0.12, turnRate: 0.42, hullWaveDamp: 0.18, capsizeRad: 1.15,
     armed: true, gunName: "6× P-270 Moskit ASM + 2× Twin 23mm GSh-23L", gunCal: 380, gunRpm: 24, gunAmmo: 360, missileAmmo: 24,
     amphibious: false, deckY: 3.6, deckZ: 0.0,
     walkBounds: { minX: -2.8, maxX: 2.8, minZ: -20.0, maxZ: 22.0 },

@@ -52,16 +52,18 @@ Object.assign(KK.BoatManager.prototype, {
   },
 
   _fireSingleTurretSalvo(boat, gun, aimDir, shellType, game) {
-    if (!boat || !gun || (boat.gunAmmo || 0) <= 0 || boat.sinking || boat.sunk) return { fired: 0, cal: 0 };
+    if (!boat || !gun || boat.sinking || boat.sunk) return { fired: 0, cal: 0 };
     const sp = boat.spec;
     const cal = gun.cal || (gun.isMain ? (sp.gunCal || 127) : (sp.id === "liberty" ? 76 : (sp.gunCal || 30)));
+    const isAAFire = (shellType === "VT" || gun.group === "aa" || cal <= 105);
+    const isFreeFlak = (gun.group === "aa" || shellType === "VT");
+    if (!isFreeFlak && (boat.gunAmmo || 0) <= 0) return { fired: 0, cal: 0 };
     const numBarrels = Math.max(1, gun.barrels || 1);
     const bSpread = gun.barrelSpread || 0;
     const bLen = gun.barrelLen || 3.0;
     const tracerColors = { HE: 0xffb703, AP: 0x38bdf8, VT: 0xfef08a };
 
     gun.recoil = 1.0;
-    const isAAFire = (shellType === "VT" || gun.group === "aa" || cal <= 105);
     const maxElevF = isAAFire ? 1.48 : 0.78;
     this.boatLocalToWorld(boat, gun.localPos.x, gun.localPos.y, gun.localPos.z, this._tmpV);
     const baseOx = this._tmpV.x, baseOy = this._tmpV.y + 0.5, baseOz = this._tmpV.z;
@@ -93,8 +95,10 @@ Object.assign(KK.BoatManager.prototype, {
 
     let fired = 0;
     for (let bi = 0; bi < numBarrels; bi++) {
-      if ((boat.gunAmmo || 0) <= 0) break;
-      boat.gunAmmo--;
+      if (!isFreeFlak) {
+        if ((boat.gunAmmo || 0) <= 0) break;
+        boat.gunAmmo--;
+      }
       fired++;
 
       const latOff = numBarrels === 3 ? (bi - 1) * bSpread : (numBarrels === 2 ? (bi === 0 ? -bSpread * 0.5 : bSpread * 0.5) : 0);
@@ -137,13 +141,6 @@ Object.assign(KK.BoatManager.prototype, {
   fireBoatWeapon(boat, aimDir, game) {
     if (!boat || !boat.spec || !boat.spec.armed || boat.sinking || boat.sunk) return false;
     if (boat.gunCd > 0) return false;
-    if ((boat.gunAmmo || 0) <= 0) {
-      if (game && game.ui && (!boat._emptyAmmoAt || performance.now() - boat._emptyAmmoAt > 3000)) {
-        boat._emptyAmmoAt = performance.now();
-        game.ui.toast("⚓ Deck gun magazines EMPTY — rearm at any Harbor!", true);
-      }
-      return false;
-    }
     const sp = boat.spec;
     const allGuns = boat.deckGuns || [];
     if (!allGuns.length) return false;
@@ -152,8 +149,16 @@ Object.assign(KK.BoatManager.prototype, {
     if (!guns.length) return false;
 
     const shellType = activeGroup === "aa" ? "VT" : (boat.shellType || "HE");
+    const isFreeFlak = (activeGroup === "aa" || shellType === "VT");
+    if (!isFreeFlak && (boat.gunAmmo || 0) <= 0) {
+      if (game && game.ui && (!boat._emptyAmmoAt || performance.now() - boat._emptyAmmoAt > 3000)) {
+        boat._emptyAmmoAt = performance.now();
+        game.ui.toast("⚓ Deck gun magazines EMPTY — rearm at any Harbor!", true);
+      }
+      return false;
+    }
     const grpRpm = guns[0].rpm || sp.gunRpm || 26;
-    boat.gunCd = Math.max(0.11, 60.0 / Math.max(10, grpRpm));
+    boat.gunCd = Math.max(0.08, 60.0 / Math.max(10, grpRpm));
     if (!this.activeNavalShells) this.activeNavalShells = [];
     if (!this._pendingSalvos) this._pendingSalvos = [];
     if (!this._navalShellGeo) {
@@ -377,6 +382,87 @@ Object.assign(KK.BoatManager.prototype, {
         if (ps.delay <= 0) {
           this._fireSingleTurretSalvo(ps.boat, ps.gun, ps.aimDir, ps.shellType, game);
           this._pendingSalvos.splice(i, 1);
+        }
+      }
+    }
+
+    // 0a2. Autonomous AI Auto-Flak / CIWS Turrets (like military An-225 — infinite ammo, automatic tracking & rapid fire vs UCAV drones & bandit jets!)
+    if (ap && !ap.sinking && !ap.sunk && ap.spec && ap.spec.armed && ap.deckGuns && ap.deckGuns.length > 0 && game) {
+      const aaGuns = ap.deckGuns.filter((g) => g.group === "aa");
+      if (aaGuns.length > 0) {
+        let bestAir = null, bestD = 1450;
+        if (game.aiFortress && game.aiFortress.drones) {
+          for (let di = 0; di < game.aiFortress.drones.length; di++) {
+            const dr = game.aiFortress.drones[di];
+            if (!dr || dr.dead) continue;
+            const d = Math.hypot(dr.gx - ap.gx, dr.gy - ap.gy, dr.gz - ap.gz);
+            if (d < bestD) { bestD = d; bestAir = { gx: dr.gx, gy: dr.gy, gz: dr.gz, vx: dr.vx || 0, vy: dr.vy || 0, vz: dr.vz || 0 }; }
+          }
+        }
+        if (this.world && this.world.reconJets) {
+          for (let ji = 0; ji < this.world.reconJets.length; ji++) {
+            const j = this.world.reconJets[ji];
+            if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
+            const d = Math.hypot(j.gx - ap.gx, j.gy - ap.gy, j.gz - ap.gz);
+            if (d < bestD) { bestD = d; bestAir = { gx: j.gx, gy: j.gy, gz: j.gz, vx: j.vx || 0, vy: j.vy || 0, vz: j.vz || 0 }; }
+          }
+        }
+        if (bestAir) {
+          ap._autoAaCd = (ap._autoAaCd || 0) - dt;
+          if (!this.activeNavalShells) this.activeNavalShells = [];
+          const manualAA = (ap.weaponGroup === "aa");
+          for (let gi = 0; gi < aaGuns.length; gi++) {
+            const g = aaGuns[gi];
+            this.boatLocalToWorld(ap, g.localPos.x, g.localPos.y, g.localPos.z, this._tmpV);
+            const ox = this._tmpV.x, oy = this._tmpV.y + 0.4, oz = this._tmpV.z;
+            const sol = this.computeNavalFcsSolution ? this.computeNavalFcsSolution(ap, bestAir, g.cal || 23, true, { x: ox, y: oy, z: oz }, (g.barrelLen || 2.8) * 0.9) : null;
+            if (!sol) continue;
+            // Slew AA turret autonomously when player isn't manually aiming AA group
+            if (!manualAA && g.yawPiv) {
+              let diff = (sol.worldYaw - (ap.yaw || 0)) - g.yawPiv.rotation.y;
+              while (diff > Math.PI) diff -= Math.PI * 2;
+              while (diff < -Math.PI) diff += Math.PI * 2;
+              const stepY = (g.traverseRate || 1.2) * dt;
+              g.yawPiv.rotation.y += Math.max(-stepY, Math.min(stepY, diff));
+              if (g.pitchPiv) {
+                const pDiff = (-sol.elevPitch) - g.pitchPiv.rotation.x;
+                const stepP = (g.elevRate || 1.2) * dt;
+                g.pitchPiv.rotation.x += Math.max(-stepP, Math.min(stepP, pDiff));
+              }
+            }
+          }
+          if (ap._autoAaCd <= 0) {
+            ap._autoAaCd = 0.14;
+            const g = aaGuns[(ap._autoAaIdx = ((ap._autoAaIdx || 0) + 1) % aaGuns.length)];
+            this.boatLocalToWorld(ap, g.localPos.x, g.localPos.y, g.localPos.z, this._tmpV);
+            const ox = this._tmpV.x, oy = this._tmpV.y + 0.4, oz = this._tmpV.z;
+            const sol = this.computeNavalFcsSolution ? this.computeNavalFcsSolution(ap, bestAir, g.cal || 23, true, { x: ox, y: oy, z: oz }, (g.barrelLen || 2.8) * 0.9) : null;
+            if (sol) {
+              g.recoil = 0.85;
+              const cP = Math.cos(sol.elevPitch);
+              const rx = Math.sin(sol.worldYaw) * cP + (Math.random() - 0.5) * 0.014;
+              const ry = Math.sin(sol.elevPitch) + (Math.random() - 0.5) * 0.010;
+              const rz = Math.cos(sol.worldYaw) * cP + (Math.random() - 0.5) * 0.014;
+              const rl = Math.hypot(rx, ry, rz) || 1;
+              const dx = rx / rl, dy = ry / rl, dz = rz / rl;
+              const bLen = g.barrelLen || 2.8;
+              const mx = ox + dx * bLen, my = oy + dy * bLen, mz = oz + dz * bLen;
+              const cal = g.cal || 23;
+              const mesh = (KK.OrdnanceMeshFactory && KK.OrdnanceMeshFactory.createShellMesh)
+                ? KK.OrdnanceMeshFactory.createShellMesh(cal, { scale: 0.48, bodyColor: 0x262d36, tracerColor: 0xfef08a })
+                : new THREE.Mesh(this._navalShellGeo || (this._navalShellGeo = new THREE.SphereGeometry(0.42, 7, 6)), (this._navalShellMats && this._navalShellMats.VT) || new THREE.MeshBasicMaterial({ color: 0xfef08a }));
+              this.world.toLocal(mx, my, mz, mesh.position);
+              mesh.lookAt(mesh.position.x + dx * 10, mesh.position.y + dy * 10, mesh.position.z + dz * 10);
+              this.scene.add(mesh);
+              this.activeNavalShells.push({
+                mesh, fromPlayer: true, shellType: "VT", cal,
+                gx: mx, gy: my, gz: mz,
+                vx: dx * 720 + (ap.vx || 0), vy: dy * 720, vz: dz * 720 + (ap.vz || 0),
+                life: 4.5, smokeCd: 0
+              });
+              if (game.audio && game.audio.playPlaneCannon) game.audio.playPlaneCannon(cal, false, 0, 0.48, false);
+            }
+          }
         }
       }
     }

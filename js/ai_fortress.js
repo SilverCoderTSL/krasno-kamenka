@@ -2537,8 +2537,17 @@ KK.AiFortressSystem = class AiFortressSystem {
           if (game.triggerShellShock) game.triggerShellShock(sh.kind === "coast" ? 0.95 : 0.42, sh.kind === "coast");
           if (sh.kind === "coast" && game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(1.0);
           if (game.particles) game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, sh.kind === "coast" ? 4.6 : 1.6, "rock", game.weather ? game.weather.weather : "clear");
-          if (ab.hp !== undefined) ab.hp = Math.max(5, ab.hp - (sh.kind === "coast" ? 26 : (sh.kind === "mg" ? 4 : 10)));
-          if (sh.kind === "coast" && game.ui) game.ui.toast("💥 BASTION-140 203mm BATTERY SLAMMED YOUR VESSEL!", true);
+          const bDmg = sh.kind === "coast" ? 210 : (sh.kind === "mg" ? 14 : 42);
+          if (game.boats && game.boats.applyBoatDamage) {
+            game.boats.applyBoatDamage(ab, bDmg, {
+              breachRate: sh.kind === "coast" ? 0.11 : (sh.kind === "aa" ? 0.035 : 0.01),
+              fireChance: sh.kind === "coast" ? 0.45 : (sh.kind === "aa" ? 0.18 : 0.05),
+              source: sh.kind === "coast" ? "BASTION-140 203mm" : (sh.kind === "aa" ? "BASTION-140 37mm AA" : "BASTION-140 MG"),
+              game
+            });
+          } else if (ab.hp !== undefined) {
+            ab.hp = Math.max(0, ab.hp - bDmg);
+          }
         }
       }
 
