@@ -2562,10 +2562,36 @@ Object.assign(KK.VehicleBuilder, {
         if (tankTurretPivot) {
           if (typeof state.turretYaw === "number") tankTurretPivot.rotation.y = state.turretYaw;
           if (state.turretPopY !== undefined && tankTurretPivot) {
-            if (tankTurretPivot.userData._baseY === undefined) tankTurretPivot.userData._baseY = tankTurretPivot.position.y;
+            if (tankTurretPivot.userData._baseY === undefined) {
+              tankTurretPivot.userData._baseX = tankTurretPivot.position.x;
+              tankTurretPivot.userData._baseY = tankTurretPivot.position.y;
+              tankTurretPivot.userData._baseZ = tankTurretPivot.position.z;
+            }
+            tankTurretPivot.position.x = tankTurretPivot.userData._baseX + (state.turretPopX || 0);
             tankTurretPivot.position.y = tankTurretPivot.userData._baseY + (state.turretPopY || 0);
+            tankTurretPivot.position.z = tankTurretPivot.userData._baseZ + (state.turretPopZ || 0);
             tankTurretPivot.rotation.x = state.turretPopPitch || 0;
             tankTurretPivot.rotation.z = state.turretPopRoll || 0;
+          }
+          // Visibly char/blacken gutted hull & turret when burnedOut (restored cleanly on repair!)
+          const isCharredNow = !!state.burnedOut;
+          if (isCharredNow !== !!chassis.userData._isCharred) {
+            chassis.userData._isCharred = isCharredNow;
+            for (const m of shellMaterials) {
+              if (!m || !m.color) continue;
+              if (isCharredNow) {
+                if (!m.userData) m.userData = {};
+                if (m.userData._origHex === undefined) {
+                  m.userData._origHex = m.color.getHex();
+                  m.userData._origRough = m.roughness;
+                }
+                m.color.setHex(m.userData._origHex).multiplyScalar(0.24);
+                m.roughness = 0.96;
+              } else if (m.userData && m.userData._origHex !== undefined) {
+                m.color.setHex(m.userData._origHex);
+                if (m.userData._origRough !== undefined) m.roughness = m.userData._origRough;
+              }
+            }
           }
           if (p140RwsPivot && typeof state.rwsYaw === "number") p140RwsPivot.rotation.y = state.rwsYaw - (state.turretYaw || 0);
           if (p140RwsGunPitch && typeof state.rwsPitch === "number") p140RwsGunPitch.rotation.x = -Math.max(-0.175, Math.min(0.96, state.rwsPitch));
@@ -3065,6 +3091,7 @@ Object.assign(KK.VehicleBuilder, {
       }
     };
     rig.armorTurretPivot = tankTurretPivot || btrTurretPivot || shilkaTurretPivot || gradTurretPivot || null;
+    rig.tankTurretPivot = tankTurretPivot || null;
     rig.armorChassis = chassis;
     rig.cockpitGrp = (cockpit && cockpit.cockpitGrp) ? cockpit.cockpitGrp : null;
     rig.shilkaGunPitch = shilkaGunPitch || null;

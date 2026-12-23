@@ -1099,8 +1099,31 @@ Object.assign(KK.Game.prototype, {
         pat.hp -= dmg * Math.max(0.35, 1.0 - d / (radius + 3.4));
         if (pat.hp <= 0) {
           pat.dead = true;
-          pat.deadTimer = 7.5;
-          if (this.particles) this.particles.emitCrashBurst(pat.gx, pat.gy + 1.5, pat.gz, pat.isTank ? 3.2 : 2.4, "rock", this.weather ? this.weather.weather : "clear");
+          pat.deadTimer = pat.isTank ? 18.0 : 9.0;
+          if (pat.isTank && !pat.ammoRacked) {
+            pat.ammoRacked = true;
+            const angPop = Math.random() * Math.PI * 2;
+            const latSpd = 3.2 + Math.random() * 4.0;
+            pat.turretPopVx = Math.cos(angPop) * latSpd;
+            pat.turretPopVz = Math.sin(angPop) * latSpd;
+            pat.turretPopVy = 28.0 + Math.random() * 7.5;
+            pat.turretPopSpinX = (Math.random() < 0.5 ? -1 : 1) * (3.5 + Math.random() * 3.0);
+            pat.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (2.6 + Math.random() * 2.8);
+            pat.turretPopBounced = false;
+            pat.cookoffTimer = 6.5;
+            pat._cookoffPopCd = 0.45;
+            if (this.particles) {
+              this.particles.emitCrashBurst(pat.gx, pat.gy + 2.0, pat.gz, 5.2, "rock", this.weather ? this.weather.weather : "clear");
+              this.particles.emitCrashBurst(pat.gx, pat.gy + 4.8, pat.gz, 4.0, "sand", this.weather ? this.weather.weather : "clear");
+              for (let sk = 0; sk < 32; sk++) {
+                const a = Math.random() * Math.PI * 2, s = 6 + Math.random() * 18;
+                this.particles.emitRGB(pat.gx, pat.gy + 1.9, pat.gz, Math.cos(a) * s, 11 + Math.random() * 18, Math.sin(a) * s, 1.0, 0.72 - Math.random() * 0.35, 0.14, 0.9, -11.5, 1.5);
+              }
+            }
+            if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
+          } else if (this.particles) {
+            this.particles.emitCrashBurst(pat.gx, pat.gy + 1.5, pat.gz, pat.isTank ? 3.2 : 2.4, "rock", this.weather ? this.weather.weather : "clear");
+          }
           if (this.audio && this.audio.playTank125mmBlast) {
             const lpP = this._getLiveListenerPos ? this._getLiveListenerPos() : this.vehicle.pos;
             this.audio.playTank125mmBlast(pat.isTank ? 125 : 95, Math.hypot(pat.gx - lpP.x, pat.gz - lpP.z));
@@ -1112,7 +1135,7 @@ Object.assign(KK.Game.prototype, {
             else this.progression.unlock("cop_breaker");
           }
           this.addWantedStars(1, `Destroyed ${pat.isTank ? "Spetsnaz K-72B" : (pat.isHeavy ? "OMON VTR-80" : "Militsiya J-40")}`);
-          this.ui.toast(`💥 ${pat.isTank ? "SPETSNAZ T-72B" : (pat.isHeavy ? "OMON VTR-80" : "MILITSIYA JIMNY")} DISABLED! Grab the cash drop!`, true);
+          this.ui.toast(`💥 ${pat.isTank ? "SPETSNAZ T-72B AMMO RACK DETONATED!" : (pat.isHeavy ? "OMON VTR-80" : "MILITSIYA JIMNY") + " DISABLED!"} Grab the cash drop!`, true);
         }
       }
     }
@@ -1390,29 +1413,79 @@ Object.assign(KK.Game.prototype, {
       if (p.dead) {
         p.deadTimer -= dt;
         p.spd *= Math.exp(-3.5 * dt);
-        if (p.ammoRacked && p.rig && p.rig.tankTurretPivot) {
-          const tp = p.rig.tankTurretPivot;
-          if (p._origTurY === undefined) p._origTurY = tp.position.y;
-          p.turretPopVy = (p.turretPopVy !== undefined ? p.turretPopVy : 22) - 20.0 * dt;
-          tp.position.y = Math.max(p._origTurY - 0.6, tp.position.y + p.turretPopVy * dt);
-          if (tp.position.y > p._origTurY - 0.5) {
-            tp.rotation.x += dt * 3.8;
-            tp.rotation.z += dt * 2.9;
+        const tp = p.rig && (p.rig.tankTurretPivot || p.rig.armorTurretPivot);
+        if (p.ammoRacked && tp) {
+          if (p._origTurY === undefined) {
+            p._origTurX = tp.position.x;
+            p._origTurY = tp.position.y;
+            p._origTurZ = tp.position.z;
+          }
+          if (!p._turretSettled) {
+            p.turretPopVy = (p.turretPopVy !== undefined ? p.turretPopVy : 28) - 19.6 * dt;
+            tp.position.x += (p.turretPopVx || 0) * dt;
+            tp.position.y += p.turretPopVy * dt;
+            tp.position.z += (p.turretPopVz || 0) * dt;
+            tp.rotation.x += (p.turretPopSpinX || 3.8) * dt;
+            tp.rotation.z += (p.turretPopSpinZ || 2.9) * dt;
+            const floorY = p._origTurY - 1.35;
+            if (tp.position.y < floorY && p.turretPopVy < 0) {
+              tp.position.y = floorY;
+              if (!p.turretPopBounced && Math.abs(p.turretPopVy) > 7.5) {
+                p.turretPopBounced = true;
+                p.turretPopVy = Math.abs(p.turretPopVy) * 0.28;
+                p.turretPopVx = (p.turretPopVx || 0) * 0.42;
+                p.turretPopVz = (p.turretPopVz || 0) * 0.42;
+                p.turretPopSpinX = (p.turretPopSpinX || 3.8) * 0.45;
+                p.turretPopSpinZ = (p.turretPopSpinZ || 2.9) * 0.45;
+                if (this.particles) {
+                  this.particles.emitCrashBurst(p.gx + tp.position.x, p.gy + 0.3, p.gz + tp.position.z, 2.6, "rock", this.weather ? this.weather.weather : "clear");
+                }
+                if (this.audio && this.audio.playArmorClang) this.audio.playArmorClang(140, false);
+              } else {
+                p.turretPopVy = 0; p.turretPopVx = 0; p.turretPopVz = 0;
+                p._turretSettled = true;
+              }
+            }
           }
           if (p.cookoffTimer > 0) {
             p.cookoffTimer -= dt;
-            if (this.particles && Math.random() < dt * 24) {
-              this.particles.emitRGB(p.gx, p.gy + 1.8, p.gz, (Math.random() - 0.5) * 1.8, 12 + Math.random() * 10, (Math.random() - 0.5) * 1.8, 1.0, 0.55 + Math.random() * 0.35, 0.12, 0.85, 2.0, 0.75);
+            const cInt = Math.min(1.0, p.cookoffTimer / 2.2);
+            if (this.particles) {
+              // Roaring white-orange pressurized blowtorch flame pillar
+              for (let f = 0; f < 2; f++) {
+                this.particles.emitRGB(
+                  p.gx + (Math.random() - 0.5) * 0.65, p.gy + 1.9, p.gz + (Math.random() - 0.5) * 0.65,
+                  (Math.random() - 0.5) * 2.2, 14.0 + Math.random() * 12.0 * cInt, (Math.random() - 0.5) * 2.2,
+                  1.0, 0.86 - f * 0.28, 0.38 - f * 0.18, 0.65, 2.8, 1.2 + f * 0.35
+                );
+              }
+              if (Math.random() < dt * 24) {
+                this.particles.emitRGB(p.gx, p.gy + 3.2, p.gz, (Math.random() - 0.5) * 2.8, 8.5 + Math.random() * 4.5, (Math.random() - 0.5) * 2.8, 0.11, 0.11, 0.12, 1.3, 2.0, 2.2);
+              }
             }
+            p._cookoffPopCd = (p._cookoffPopCd || 0) - dt;
+            if (p._cookoffPopCd <= 0 && p.cookoffTimer > 0.6) {
+              p._cookoffPopCd = 0.45 + Math.random() * 0.65;
+              if (this.particles) {
+                for (let sp = 0; sp < 12; sp++) {
+                  const a = Math.random() * Math.PI * 2, s = 5 + Math.random() * 13;
+                  this.particles.emitRGB(p.gx, p.gy + 2.0, p.gz, Math.cos(a) * s, 9 + Math.random() * 15, Math.sin(a) * s, 1.0, 0.72, 0.16, 0.65, -11.0, 0.9);
+                }
+              }
+              if (this.audio && this.audio.playImpact) this.audio.playImpact(0.65);
+            }
+          } else if (this.particles && Math.random() < dt * 14) {
+            // Persistent smoldering open-ring wreck fire
+            this.particles.emitRGB(p.gx + (Math.random() - 0.5) * 0.8, p.gy + 1.8, p.gz + (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.2, 4.0 + Math.random() * 2.5, (Math.random() - 0.5) * 1.2, 1.0, 0.40, 0.06, 0.72, 1.2, 1.1);
           }
         }
-        if (this.particles && Math.random() < dt * 9) {
-          this.particles.emitRGB(p.gx, p.gy + 1.4, p.gz, (Math.random() - 0.5) * 1.4, 4.2, (Math.random() - 0.5) * 1.4, 0.22, 0.22, 0.22, 0.65, 1.4, 1.3);
+        if (this.particles && Math.random() < dt * 11) {
+          this.particles.emitRGB(p.gx, p.gy + 1.6, p.gz, (Math.random() - 0.5) * 1.6, 4.6, (Math.random() - 0.5) * 1.6, 0.14, 0.14, 0.15, 0.85, 1.5, 1.6);
         }
         if (p.deadTimer <= 0) {
-          if (p.ammoRacked && p.rig && p.rig.tankTurretPivot && p._origTurY !== undefined) {
-            p.rig.tankTurretPivot.position.y = p._origTurY;
-            p.rig.tankTurretPivot.rotation.set(0, 0, 0);
+          if (p.ammoRacked && tp && p._origTurY !== undefined) {
+            tp.position.set(p._origTurX || 0, p._origTurY, p._origTurZ || 0);
+            tp.rotation.set(0, 0, 0);
           }
           if (p._built) this._releasePoliceRig(p.tier || "jimny", p._built);
           else if (rootObj) { this.scene.remove(rootObj); if (this._disposeObject3D) this._disposeObject3D(rootObj); }

@@ -1019,22 +1019,96 @@ Object.assign(KK.Game.prototype, {
       }
     }
     if (this.turretPopActive) {
+      this.turretPopX += (this.turretPopVx || 0) * dt;
       this.turretPopY += this.turretPopVy * dt;
-      this.turretPopVy -= 14.5 * dt;
-      this.turretPopPitch += 2.2 * dt;
-      this.turretPopRoll += 1.6 * dt;
-      if (this.turretPopY < 0.2 && this.turretPopVy < 0) {
-        this.turretPopY = 0.2; this.turretPopVy = 0; this.turretPopActive = false;
+      this.turretPopZ += (this.turretPopVz || 0) * dt;
+      this.turretPopVy -= 19.6 * dt;
+      this.turretPopPitch += (this.turretPopSpinX || 3.8) * dt;
+      this.turretPopRoll += (this.turretPopSpinZ || 2.9) * dt;
+      // Trail black soot & embers off the tumbling severed turret in mid-air!
+      if (this.vehicle && this.particles && Math.random() < dt * 28) {
+        const vp = this.vehicle.pos;
+        this.particles.emitRGB(
+          vp.x + this.turretPopX, vp.y + 1.8 + this.turretPopY, vp.z + this.turretPopZ,
+          (Math.random() - 0.5) * 2.5, 1.5 + Math.random() * 2.5, (Math.random() - 0.5) * 2.5,
+          0.16, 0.16, 0.16, 0.72, 1.8, 1.2
+        );
+      }
+      const floorY = -1.35; // Grounds beside the hull
+      if (this.turretPopY < floorY && this.turretPopVy < 0) {
+        this.turretPopY = floorY;
+        if (!this.turretPopBounced && Math.abs(this.turretPopVy) > 7.5) {
+          // Violent metallic ground slam + spark/dirt shockwave + heavy bounce!
+          this.turretPopBounced = true;
+          this.turretPopVy = Math.abs(this.turretPopVy) * 0.28;
+          this.turretPopVx *= 0.42;
+          this.turretPopVz *= 0.42;
+          this.turretPopSpinX *= 0.45;
+          this.turretPopSpinZ *= 0.45;
+          if (this.vehicle && this.particles) {
+            const vp = this.vehicle.pos;
+            this.particles.emitCrashBurst(vp.x + this.turretPopX, vp.y + 0.3, vp.z + this.turretPopZ, 2.8, "rock", this.weather ? this.weather.weather : "clear");
+            for (let k = 0; k < 14; k++) {
+              const a = Math.random() * Math.PI * 2, s = 4 + Math.random() * 9;
+              this.particles.emitRGB(vp.x + this.turretPopX, vp.y + 0.4, vp.z + this.turretPopZ, Math.cos(a) * s, 3 + Math.random() * 6, Math.sin(a) * s, 1.0, 0.78, 0.24, 0.45, -10, 0.8);
+            }
+          }
+          if (this.audio && this.audio.playArmorClang) this.audio.playArmorClang(140, false);
+          this.cameraShake = Math.max(this.cameraShake || 0, 0.85);
+        } else {
+          this.turretPopVy = 0; this.turretPopVx = 0; this.turretPopVz = 0;
+          this.turretPopActive = false;
+        }
       }
     }
     if (this.cookoffJetTimer > 0 && this.vehicle && this.particles) {
       this.cookoffJetTimer = Math.max(0, this.cookoffJetTimer - dt);
       const vp = this.vehicle.pos;
-      this.particles.emitRGB(
-        vp.x + (Math.random() - 0.5) * 0.8, vp.y + 2.3, vp.z + (Math.random() - 0.5) * 0.8,
-        (Math.random() - 0.5) * 2.5, 11.0 + Math.random() * 6.0, (Math.random() - 0.5) * 2.5,
-        1.0, 0.72, 0.18, 0.55, 1.5, 1.4
-      );
+      const intensity = Math.min(1.0, this.cookoffJetTimer / 2.2);
+      // 1. Blinding white-hot pressurized blowtorch core erupting from open turret ring
+      for (let f = 0; f < 3; f++) {
+        this.particles.emitRGB(
+          vp.x + (Math.random() - 0.5) * 0.65, vp.y + 1.9, vp.z + (Math.random() - 0.5) * 0.65,
+          (Math.random() - 0.5) * 2.4, 15.0 + Math.random() * 12.0 * intensity, (Math.random() - 0.5) * 2.4,
+          1.0, 0.88 - f * 0.22, 0.42 - f * 0.16, 0.55 + Math.random() * 0.35, 3.0, 1.15 + f * 0.35
+        );
+      }
+      // 2. Towering oily black propellant smoke plume
+      if (Math.random() < dt * 28) {
+        this.particles.emitRGB(
+          vp.x + (Math.random() - 0.5) * 1.1, vp.y + 3.2, vp.z + (Math.random() - 0.5) * 1.1,
+          (Math.random() - 0.5) * 3.0, 8.5 + Math.random() * 5.0, (Math.random() - 0.5) * 3.0,
+          0.11, 0.11, 0.12, 1.35, 2.2, 2.2
+        );
+      }
+      // 3. Random secondary ammo propellant pop-off bursts!
+      this._cookoffPopCd = (this._cookoffPopCd || 0) - dt;
+      if (this._cookoffPopCd <= 0 && this.cookoffJetTimer > 0.6) {
+        this._cookoffPopCd = 0.45 + Math.random() * 0.65;
+        for (let sp = 0; sp < 14; sp++) {
+          const a = Math.random() * Math.PI * 2, s = 5 + Math.random() * 14;
+          this.particles.emitRGB(vp.x, vp.y + 2.1, vp.z, Math.cos(a) * s, 9 + Math.random() * 16, Math.sin(a) * s, 1.0, 0.72, 0.18, 0.65, -11.0, 0.95);
+        }
+        if (this.audio && this.audio.playImpact) this.audio.playImpact(0.75);
+        this.cameraShake = Math.max(this.cameraShake || 0, 0.42);
+      }
+    } else if (this.vehicle && this.vehicle.vState && this.vehicle.vState.burnedOut && this.particles) {
+      // Finality: persistent smoldering wreck fire & thick black smoke rising from gutted hull
+      const vp = this.vehicle.pos;
+      if (Math.random() < dt * 16) {
+        this.particles.emitRGB(
+          vp.x + (Math.random() - 0.5) * 0.9, vp.y + 1.8, vp.z + (Math.random() - 0.5) * 0.9,
+          (Math.random() - 0.5) * 1.2, 3.8 + Math.random() * 3.0, (Math.random() - 0.5) * 1.2,
+          1.0, 0.38 + Math.random() * 0.25, 0.06, 0.75, 1.2, 1.1
+        );
+      }
+      if (Math.random() < dt * 12) {
+        this.particles.emitRGB(
+          vp.x + (Math.random() - 0.5) * 1.2, vp.y + 2.4, vp.z + (Math.random() - 0.5) * 1.2,
+          (Math.random() - 0.5) * 1.8, 4.5 + Math.random() * 2.5, (Math.random() - 0.5) * 1.8,
+          0.12, 0.12, 0.13, 1.8, 1.6, 2.0
+        );
+      }
     }
     if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isTracked && !this.onFoot && !activePlaneNow && !activeBoatNow) {
       const curYaw = this.btrTurretYaw || 0;
@@ -1219,7 +1293,7 @@ Object.assign(KK.Game.prototype, {
     }
     const hasLocalPassenger = localPassengerCount > 0;
     this.vehicleRig.updateVisuals(dt, {
-      ammoRackLIntact: this.ammoRackLIntact, ammoRackRIntact: this.ammoRackRIntact, tankModules: this.tankModules, bm21Rockets: this.vehicle.vState.bm21Rockets, turretPopY: this.turretPopY, turretPopPitch: this.turretPopPitch, turretPopRoll: this.turretPopRoll, brakeHeat: this.vehicle.brakeHeat || 0, windshieldMud: this.windshieldMud || 0, timeOfDay: this.weather ? this.weather.timeOfDay : 12, engineRunning: this.vehicle.engineRunning, rpm: this.vehicle.rpm, gear: this.vehicle.gear, hasPassenger: hasLocalPassenger, passengerCount: localPassengerCount, glassHp: this.vehicle.vState.health.glass !== undefined ? this.vehicle.vState.health.glass : 100, trackL: this.vehicle.vState.health.trackL !== undefined ? this.vehicle.vState.health.trackL : 100, trackR: this.vehicle.vState.health.trackR !== undefined ? this.vehicle.vState.health.trackR : 100,
+      ammoRackLIntact: this.ammoRackLIntact, ammoRackRIntact: this.ammoRackRIntact, tankModules: this.tankModules, bm21Rockets: this.vehicle.vState.bm21Rockets, turretPopX: this.turretPopX || 0, turretPopY: this.turretPopY, turretPopZ: this.turretPopZ || 0, turretPopPitch: this.turretPopPitch, turretPopRoll: this.turretPopRoll, burnedOut: !!this.vehicle.vState.burnedOut, brakeHeat: this.vehicle.brakeHeat || 0, windshieldMud: this.windshieldMud || 0, timeOfDay: this.weather ? this.weather.timeOfDay : 12, engineRunning: this.vehicle.engineRunning, rpm: this.vehicle.rpm, gear: this.vehicle.gear, hasPassenger: hasLocalPassenger, passengerCount: localPassengerCount, glassHp: this.vehicle.vState.health.glass !== undefined ? this.vehicle.vState.health.glass : 100, trackL: this.vehicle.vState.health.trackL !== undefined ? this.vehicle.vState.health.trackL : 100, trackR: this.vehicle.vState.health.trackR !== undefined ? this.vehicle.vState.health.trackR : 100,
       wheelOffsets: this.vehicle.wheels.map((w) => w.visualOffsetY),
       wheelSpins: this.vehicle.wheels.map((w) => w.spinAngle),
       blownTires: this.vehicle.vState.blownTires,
