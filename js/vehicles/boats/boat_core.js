@@ -872,21 +872,23 @@ KK.BoatManager = class BoatManager {
 
     // Breach watertight compartment(s) -> progressive flooding, list & sinking!
     const comps = boat.compartments || [];
-    if (comps.length > 0 && (opts.breachRate > 0 || amount >= 18)) {
+    if (comps.length > 0 && (opts.breachRate > 0 || (opts.breachRate === undefined && amount >= 35))) {
       const hitCount = Math.min(comps.length, Math.max(1, opts.multiComp || 1));
-      const addBreach = opts.breachRate || Math.min(0.14, amount / (boat.maxHp * 1.4));
-      for (let hi = 0; hi < hitCount; hi++) {
-        const ci = (hi === 0 && opts.breachComp !== undefined && opts.breachComp >= 0 && opts.breachComp < comps.length)
-          ? opts.breachComp
-          : Math.floor(Math.random() * comps.length);
-        comps[ci].breach = Math.min(0.36, (comps[ci].breach || 0) + addBreach);
-        comps[ci].flood = Math.min(1.0, (comps[ci].flood || 0) + addBreach * 1.35);
+      const addBreach = opts.breachRate !== undefined ? opts.breachRate : Math.min(0.06, amount / (boat.maxHp * 3.5));
+      if (addBreach > 0) {
+        for (let hi = 0; hi < hitCount; hi++) {
+          const ci = (hi === 0 && opts.breachComp !== undefined && opts.breachComp >= 0 && opts.breachComp < comps.length)
+            ? opts.breachComp
+            : Math.floor(Math.random() * comps.length);
+          comps[ci].breach = Math.min(0.16, (comps[ci].breach || 0) + addBreach);
+          comps[ci].flood = Math.min(1.0, (comps[ci].flood || 0) + addBreach * 0.75);
+        }
       }
     }
     if (opts.engineDmg > 0) boat.engineHp = Math.max(0, (boat.engineHp || 100) - opts.engineDmg);
     if (opts.rudderDmg > 0) boat.rudderHp = Math.max(0, (boat.rudderHp || 100) - opts.rudderDmg);
     if (opts.fireChance && Math.random() < opts.fireChance) {
-      boat.fireLevel = Math.min(1.0, (boat.fireLevel || 0) + 0.32);
+      boat.fireLevel = Math.min(1.0, (boat.fireLevel || 0) + 0.24);
     }
     if (opts.rollKick || opts.pitchKick || opts.pushX || opts.pushZ) {
       this.applyWaveShock(boat, opts.pushX || 0, opts.pushZ || 0, opts.rollKick || 0, opts.pitchKick || 0, true);
@@ -925,16 +927,16 @@ KK.BoatManager = class BoatManager {
       if (g && g.ui) g.ui.toast(`🔧 Damage Control reloading (${Math.ceil(boat.dcRepairCd)}s)...`);
       return false;
     }
-    boat.dcRepairCd = 12.0;
+    boat.dcRepairCd = 10.0;
     boat.fireLevel = 0;
     for (let i = 0; i < (boat.compartments || []).length; i++) {
       boat.compartments[i].breach = 0;
-      boat.compartments[i].flood = Math.max(0, boat.compartments[i].flood - 0.18);
+      boat.compartments[i].flood = Math.max(0, boat.compartments[i].flood - 0.28);
     }
-    boat.hp = Math.min(boat.maxHp, boat.hp + boat.maxHp * 0.18);
-    boat.engineHp = Math.min(100, (boat.engineHp || 0) + 28);
-    boat.rudderHp = Math.min(100, (boat.rudderHp || 0) + 32);
-    if (g && g.ui) g.ui.toast("🔧 DAMAGE CONTROL TEAM: Breaches welded, fires extinguished, +18% hull patched!");
+    boat.hp = Math.min(boat.maxHp, boat.hp + boat.maxHp * 0.22);
+    boat.engineHp = Math.min(100, (boat.engineHp || 0) + 32);
+    boat.rudderHp = Math.min(100, (boat.rudderHp || 0) + 36);
+    if (g && g.ui) g.ui.toast("🔧 DAMAGE CONTROL TEAM: Breaches welded, fires extinguished, +22% hull patched!");
     return true;
   }
 
@@ -1415,7 +1417,7 @@ KK.BoatManager = class BoatManager {
       const comps = b.compartments || [];
       let totalFlood = 0;
       let fwdFlood = 0, aftFlood = 0;
-      const pumpPower = (b.bilgePumpOn && (b.engineHp || 0) > 10) ? 0.048 : 0.0;
+      const pumpPower = (b.bilgePumpOn && (b.engineHp || 0) > 10) ? 0.065 : 0.0;
       // Leaving the cargo ramp unlocked/open [U] in rough seas causes green-water downflooding!
       if (!b.deckLocked && !b.isBeached && roughness > 0.35 && comps.length > 0) {
         const rampComp = (b.id === "patrol" || b.id === "liberty") ? (comps.length - 1) : 0;

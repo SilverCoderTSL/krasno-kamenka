@@ -739,42 +739,39 @@ Object.assign(KK.BoatManager.prototype, {
           const topY  = (tb.gy || seaL) + (tSp.deckY || 5) + (tSp.isBattleship ? 22 : (tSp.isEkranoplan ? 14 : 10));
           if (Math.abs(locX) <= halfW && Math.abs(locZ) <= halfL && hy <= topY && hy >= seaL - 4.0) {
             exploded = true;
-            const isCitadel = Math.abs(locZ) < halfL * 0.42;
-            const isMagDet = (sh.isMoskit && isCitadel) || (sh.cal >= 380 && sh.shellType === "AP" && isCitadel && Math.random() < 0.38);
-            const rawDmg = sh.isMoskit ? 980 : (sh.cal >= 380 ? 780 : (sh.cal >= 200 ? 520 : (sh.cal >= 100 ? (sh.shellType === "AP" ? 260 : 195) : 95)));
-            const effDmg = isMagDet ? Math.max(rawDmg * 2.4, (tb.maxHp || 1000) * 0.65) : rawDmg;
-            const compCount = (tb.compartments && tb.compartments.length) || 4;
+            const res = this._resolveNavalArmorHit(sh, tb, locX, locZ, hy, halfL, seaL);
+            const compCount = (tb.compartments && tb.compartments.length) || tSp.compartments || 4;
             const normZ = 0.5 - (locZ / Math.max(1, halfL * 2));
             const hitComp = Math.max(0, Math.min(compCount - 1, Math.floor(normZ * compCount)));
             const rollSign = locX >= 0 ? -1 : 1;
-            this.applyBoatDamage(tb, effDmg, {
+            this.applyBoatDamage(tb, res.effDmg, {
               breachComp: hitComp,
-              multiComp: (sh.isMoskit || sh.cal >= 300) ? 2 : 1,
-              breachRate: isMagDet ? 0.28 : (sh.isMoskit ? 0.20 : (sh.cal >= 200 ? 0.14 : 0.06)),
-              fireChance: sh.isMoskit ? 0.85 : (sh.shellType === "HE" ? 0.65 : 0.35),
-              rollKick: rollSign * (sh.isMoskit ? 0.24 : (sh.cal >= 300 ? 0.16 : 0.08)),
+              multiComp: res.multiComp,
+              breachRate: res.breachRate,
+              fireChance: res.fireChance,
+              rollKick: rollSign * res.rollMag,
               source: sh.isMoskit ? "P-270 MOSKIT ASM" : `${sh.cal}mm ${sh.shellType}`,
               game
             });
             const sinkingNow = !!tb.sinking;
-            const zoneLbl = isCitadel ? "CITADEL / MAGAZINES" : (locZ > 0 ? "BOW COMPARTMENT" : "STERN / BOILERS");
             if (game && game.particles) {
-              game.particles.emitCrashBurst(hx, Math.max(seaL + 1.5, hy), hz, isMagDet ? 6.5 : (sh.cal >= 200 ? 4.8 : 2.6), "rock", "clear");
+              game.particles.emitCrashBurst(hx, Math.max(seaL + 1.5, hy), hz, res.isMagDet ? 6.2 : (res.isBounce ? 1.8 : (sh.cal >= 200 ? 4.2 : 2.4)), "rock", "clear");
             }
             if (game && game.audio && game.audio.playArtilleryExplosion) {
-              game.audio.playArtilleryExplosion(isMagDet || sh.isMoskit ? 1.2 : (sh.cal >= 200 ? 1.0 : 0.72));
+              game.audio.playArtilleryExplosion(res.isMagDet || sh.isMoskit ? 1.15 : (res.isBounce ? 0.45 : (sh.cal >= 200 ? 0.92 : 0.65)));
             }
             if (game && game.showCombatHitmarker) {
-              game.showCombatHitmarker(sinkingNow ? "kill" : "pen", isMagDet ? "MAGAZINE DETONATION!" : (sinkingNow ? "VESSEL SINKING!" : `${sh.isMoskit ? "MOSKIT" : sh.cal + "mm"} HIT!`));
+              game.showCombatHitmarker(
+                sinkingNow ? "kill" : (res.isBounce ? "bounce" : (res.isNonPen ? "nonpen" : "pen")),
+                sinkingNow ? (res.isMagDet ? "MAGAZINE DETONATION!" : "VESSEL SINKING!") : res.markerText
+              );
             }
             if (game && game.showTankHitCam) {
               game.showTankHitCam({
-                verdict: sinkingNow ? (isMagDet ? "MAGAZINE DETONATION" : "VESSEL SINKING") : "PENETRATION",
-                isKill: sinkingNow, targetName: tSp.name || tb.id.toUpperCase(), zone: zoneLbl,
-                penMm: sh.isMoskit ? 850 : (sh.cal >= 380 ? 680 : (sh.cal >= 200 ? 460 : 180)),
-                effMm: tSp.isBattleship ? 340 : (tSp.id === "liberty" ? 55 : 28), angleDeg: 22,
-                sideKey: isCitadel ? "side" : (locZ > 0 ? "front" : "rear"),
-                modules: isMagDet ? ["MAGAZINE", "BOILERS", "HULL BREACH"] : (isCitadel ? ["BOILERS", "FLOODING"] : ["SUPERSTRUCTURE", "FIRE"])
+                verdict: sinkingNow ? (res.isMagDet ? "MAGAZINE DETONATION" : "VESSEL SINKING") : res.verdict,
+                isKill: sinkingNow, targetName: tSp.name || tb.id.toUpperCase(), zone: res.zoneLbl,
+                penMm: res.penMm, effMm: res.effMm, angleDeg: res.angleDeg,
+                sideKey: res.sideKey, modules: res.modules
               });
             }
             break;
@@ -800,10 +797,7 @@ Object.assign(KK.BoatManager.prototype, {
           const topY  = (rb.gy || seaL) + (rSp.deckY || 5) + (rSp.isBattleship ? 22 : (rSp.isEkranoplan ? 14 : 10));
           if (Math.abs(locX) <= halfW && Math.abs(locZ) <= halfL && hy <= topY && hy >= seaL - 4.0) {
             exploded = true;
-            const isCitadel = Math.abs(locZ) < halfL * 0.42;
-            const isMagDet = (sh.isMoskit && isCitadel) || (sh.cal >= 380 && sh.shellType === "AP" && isCitadel && Math.random() < 0.35);
-            const rawDmg = sh.isMoskit ? 980 : (sh.cal >= 380 ? 780 : (sh.cal >= 200 ? 520 : (sh.cal >= 100 ? (sh.shellType === "AP" ? 260 : 195) : 95)));
-            const effDmg = Math.round(isMagDet ? Math.max(rawDmg * 2.2, (rb.maxHp || 1000) * 0.55) : rawDmg);
+            const res = this._resolveNavalArmorHit(sh, rb, locX, locZ, hy, halfL, seaL);
             const compCount = (rSp.compartments || 4);
             const normZ = 0.5 - (locZ / Math.max(1, halfL * 2));
             const hitComp = Math.max(0, Math.min(compCount - 1, Math.floor(normZ * compCount)));
@@ -814,33 +808,34 @@ Object.assign(KK.BoatManager.prototype, {
               game.network.send({
                 type: "boat_hit",
                 targetPeerId: pid,
-                dmg: effDmg,
+                dmg: res.effDmg,
                 breachComp: hitComp,
-                multiComp: (sh.isMoskit || sh.cal >= 300) ? 2 : 1,
-                breachRate: +(isMagDet ? 0.26 : (sh.isMoskit ? 0.19 : (sh.cal >= 200 ? 0.13 : 0.05))).toFixed(3),
-                fireChance: +(sh.isMoskit ? 0.85 : (sh.shellType === "HE" ? 0.65 : 0.35)).toFixed(2),
-                rollKick: +(rollSign * (sh.isMoskit ? 0.24 : (sh.cal >= 300 ? 0.16 : 0.08))).toFixed(3),
+                multiComp: res.multiComp,
+                breachRate: +res.breachRate.toFixed(3),
+                fireChance: +res.fireChance.toFixed(2),
+                rollKick: +(rollSign * res.rollMag).toFixed(3),
                 source: `${(game.network.callsign || "PLAYER")} ${sh.isMoskit ? "P-270 MOSKIT" : sh.cal + "mm " + sh.shellType}`
               });
             }
-            const zoneLbl = isCitadel ? "CITADEL / MAGAZINES" : (locZ > 0 ? "BOW COMPARTMENT" : "STERN / BOILERS");
+            const estKill = (rb.hp !== undefined && rb.hp - res.effDmg <= 0) || !!rb.sinking;
             if (game && game.particles) {
-              game.particles.emitCrashBurst(hx, Math.max(seaL + 1.5, hy), hz, isMagDet ? 6.5 : (sh.cal >= 200 ? 4.8 : 2.6), "rock", "clear");
+              game.particles.emitCrashBurst(hx, Math.max(seaL + 1.5, hy), hz, res.isMagDet ? 6.2 : (res.isBounce ? 1.8 : (sh.cal >= 200 ? 4.2 : 2.4)), "rock", "clear");
             }
             if (game && game.audio && game.audio.playArtilleryExplosion) {
-              game.audio.playArtilleryExplosion(isMagDet || sh.isMoskit ? 1.2 : (sh.cal >= 200 ? 1.0 : 0.72));
+              game.audio.playArtilleryExplosion(res.isMagDet || sh.isMoskit ? 1.15 : (res.isBounce ? 0.45 : (sh.cal >= 200 ? 0.92 : 0.65)));
             }
             if (game && game.showCombatHitmarker) {
-              game.showCombatHitmarker(isMagDet ? "kill" : "pen", isMagDet ? "PVP MAGAZINE DETONATION!" : `PVP ${sh.isMoskit ? "MOSKIT" : sh.cal + "mm"} HIT!`);
+              game.showCombatHitmarker(
+                estKill ? "kill" : (res.isBounce ? "bounce" : (res.isNonPen ? "nonpen" : "pen")),
+                estKill ? (res.isMagDet ? "PVP MAGAZINE DETONATION!" : "PVP VESSEL SINKING!") : `PVP ${res.markerText}`
+              );
             }
             if (game && game.showTankHitCam) {
               game.showTankHitCam({
-                verdict: isMagDet ? "MAGAZINE DETONATION" : "PENETRATION",
-                isKill: isMagDet, targetName: tgtLbl, zone: zoneLbl,
-                penMm: sh.isMoskit ? 850 : (sh.cal >= 380 ? 680 : (sh.cal >= 200 ? 460 : 180)),
-                effMm: rSp.isBattleship ? 340 : (rSp.id === "liberty" ? 55 : 28), angleDeg: 22,
-                sideKey: isCitadel ? "side" : (locZ > 0 ? "front" : "rear"),
-                modules: isMagDet ? ["MAGAZINE", "BOILERS", "HULL BREACH"] : (isCitadel ? ["BOILERS", "FLOODING"] : ["SUPERSTRUCTURE", "FIRE"])
+                verdict: estKill ? (res.isMagDet ? "MAGAZINE DETONATION" : "VESSEL SINKING") : res.verdict,
+                isKill: estKill, targetName: tgtLbl, zone: res.zoneLbl,
+                penMm: res.penMm, effMm: res.effMm, angleDeg: res.angleDeg,
+                sideKey: res.sideKey, modules: res.modules
               });
             }
             break;
@@ -1001,5 +996,106 @@ Object.assign(KK.BoatManager.prototype, {
       if (game.particles) game.particles.emitCrashBurst(ab.gx, (ab.gy || -32) + (ab.spec.deckY || 4) + 1.5, ab.gz, dmg >= 400 ? 5.2 : 2.8, "rock", "clear");
       if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(dmg >= 400 ? 1.1 : 0.8);
     }
+  },
+
+  _resolveNavalArmorHit(sh, tb, locX, locZ, hy, halfL, seaL) {
+    const sp = tb.spec || {};
+    const deckTop = (tb.gy || seaL) + (sp.deckY || 4.0);
+    const isSuperstructure = hy > deckTop + 3.8;
+    const isCitadel = !isSuperstructure && Math.abs(locZ) < halfL * 0.36;
+    const cal = sh.cal || 127;
+    const isAP = sh.shellType === "AP" || !!sh.isMoskit;
+
+    // Calculate horizontal impact angle against target hull broadside normal (0° = flat broadside, 90° = bow/stern grazing)
+    const shSpdH = Math.hypot(sh.vx || 0, sh.vz || 0) || 1;
+    const shDirX = (sh.vx || 0) / shSpdH, shDirZ = (sh.vz || 0) / shSpdH;
+    const normX = Math.cos(tb.yaw || 0), normZ = -Math.sin(tb.yaw || 0);
+    const cosInc = Math.min(1, Math.max(0.05, Math.abs(shDirX * normX + shDirZ * normZ)));
+    const angleDeg = Math.round(Math.acos(cosInc) * (180 / Math.PI));
+
+    // Armor thickness by hit zone (Main Belt vs Bow/Stern vs Superstructure)
+    const baseBelt = sp.armorBeltMm || (sp.isBattleship ? 260 : (sp.id === "liberty" ? 55 : 22));
+    const zoneArmor = isSuperstructure ? Math.max(12, baseBelt * 0.25) : (isCitadel ? baseBelt : Math.max(16, baseBelt * 0.48));
+    const effMm = Math.round(zoneArmor / Math.max(0.28, cosInc));
+
+    // Shell penetration (mm RHA)
+    const penMm = sh.isMoskit ? 560
+      : (cal >= 380 ? (isAP ? 620 : 140)
+      : (cal >= 200 ? (isAP ? 440 : 105)
+      : (cal >= 140 ? (isAP ? 210 : 60)
+      : (cal >= 100 ? (isAP ? 165 : 48)
+      : (cal >= 70 ? 78 : 38)))));
+
+    // Base per-shell damage scaled for tactical 4-8 salvo battleship duels
+    const baseDmg = sh.isMoskit ? 540
+      : (cal >= 380 ? (isAP ? 265 : 215)
+      : (cal >= 200 ? (isAP ? 175 : 145)
+      : (cal >= 100 ? (isAP ? 88 : 72)
+      : (cal >= 70 ? 36 : 16))));
+
+    const maxHp = tb.maxHp || sp.maxHp || 1000;
+    const curHp = tb.hp !== undefined ? tb.hp : maxHp;
+    const hpRatio = curHp / Math.max(1, maxHp);
+
+    // 1) Ricochet off heavily angled armored belt (>64° off broadside normal)
+    const isBounce = !sh.isMoskit && isAP && !isSuperstructure && zoneArmor >= 50 && angleDeg > 64;
+    // 2) Non-penetration / shatter against thick belt armor
+    const isNonPen = !isBounce && penMm < effMm * 0.85;
+    // 3) Clean citadel penetration & rare earned magazine detonation (only on damaged ships <45% HP at clean broadside!)
+    const isCitadelPen = !isBounce && !isNonPen && isCitadel && isAP && penMm >= effMm * 1.10 && angleDeg < 50;
+    const isMagDet = isCitadelPen && hpRatio < 0.45 && angleDeg < 42 && Math.random() < (sh.isMoskit ? 0.12 : (cal >= 300 ? 0.05 : 0.015));
+
+    let effDmg = baseDmg;
+    let verdict = "PENETRATION";
+    let markerText = `${sh.isMoskit ? "MOSKIT" : cal + "mm"} PEN!`;
+    let breachRate = sh.isMoskit ? 0.042 : (cal >= 380 ? 0.030 : (cal >= 200 ? 0.022 : (cal >= 100 ? 0.014 : 0.006)));
+    let fireChance = sh.isMoskit ? 0.45 : (sh.shellType === "HE" ? 0.36 : 0.14);
+    let rollMag = sh.isMoskit ? 0.14 : (cal >= 300 ? 0.08 : 0.035);
+    let modules = isSuperstructure ? ["SUPERSTRUCTURE", "FIRE"] : (isCitadel ? ["BOILERS", "FLOODING"] : ["BULKHEAD", "FLOODING"]);
+
+    if (isBounce) {
+      effDmg = Math.round(baseDmg * 0.10);
+      verdict = "RICOCHET (ANGLED BELT)";
+      markerText = `RICOCHET (${angleDeg}°)`;
+      breachRate = 0;
+      fireChance = 0;
+      rollMag *= 0.2;
+      modules = ["DEFLECTED"];
+    } else if (isNonPen) {
+      effDmg = Math.round(baseDmg * (sh.shellType === "HE" ? 0.38 : 0.22));
+      verdict = sh.shellType === "HE" ? "HE SPLASH / SUPERSTRUCTURE" : "NON-PENETRATION";
+      markerText = sh.shellType === "HE" ? `HE SPLASH (${cal}mm)` : `NON-PEN (${effMm}mm BELT)`;
+      breachRate = sh.shellType === "HE" ? 0.005 : 0;
+      fireChance = sh.shellType === "HE" ? 0.32 : 0.04;
+      rollMag *= 0.35;
+      modules = sh.shellType === "HE" ? ["SUPERSTRUCTURE", "FIRE"] : ["BELT ARMOR"];
+    } else if (isMagDet) {
+      effDmg = Math.round(Math.max(baseDmg * 2.2, maxHp * 0.32));
+      verdict = "MAGAZINE DETONATION";
+      markerText = "MAGAZINE DETONATION!";
+      breachRate = 0.065;
+      fireChance = 0.85;
+      rollMag *= 1.65;
+      modules = ["MAGAZINE", "BOILERS", "HULL BREACH"];
+    } else if (isCitadelPen) {
+      effDmg = Math.round(baseDmg * 1.35);
+      verdict = "CITADEL PENETRATION";
+      markerText = `CITADEL! (${sh.isMoskit ? "MOSKIT" : cal + "mm"})`;
+      breachRate *= 1.25;
+      modules = ["CITADEL", "BOILERS", "FLOODING"];
+    } else if (isSuperstructure) {
+      effDmg = Math.round(baseDmg * 0.72);
+      breachRate = 0;
+      modules = ["SUPERSTRUCTURE", "FIRE"];
+    }
+
+    const zoneLbl = isSuperstructure ? "SUPERSTRUCTURE / BRIDGE" : (isCitadel ? "ARMORED CITADEL BELT" : (locZ > 0 ? "BOW COMPARTMENT" : "STERN / STEERING"));
+    const sideKey = isSuperstructure ? "turret" : (isCitadel ? "side" : (locZ > 0 ? "front" : "rear"));
+    return {
+      effDmg, penMm, effMm, angleDeg, verdict, markerText, zoneLbl, sideKey, modules,
+      isBounce, isNonPen, isCitadelPen, isMagDet,
+      multiComp: isMagDet ? 2 : 1,
+      breachRate, fireChance, rollMag
+    };
   }
 });
