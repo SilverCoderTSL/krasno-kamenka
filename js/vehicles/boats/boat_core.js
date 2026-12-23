@@ -117,7 +117,7 @@ KK.BoatManager = class BoatManager {
       geo.setAttribute("color", new THREE.BufferAttribute(col, 3));
       const mat = new THREE.MeshBasicMaterial({
         map: tex, vertexColors: true, transparent: true, opacity,
-        side: THREE.DoubleSide, depthWrite: false, blending: THREE.NormalBlending
+        side: THREE.DoubleSide, depthWrite: false, blending: THREE.AdditiveBlending
       });
       const mesh = new THREE.Mesh(geo, mat);
       mesh.frustumCulled = false;
@@ -1930,8 +1930,9 @@ KK.BoatManager = class BoatManager {
             fillRibbon(wk.wash, 0);
             fillRibbon(wk.kelvinL, -1);
             fillRibbon(wk.kelvinR, 1);
-            wk.texWash.offset.y = (wk.texWash.offset.y - dt * (0.4 + spdF * 1.1)) % 1.0;
-            wk.texKelvin.offset.y = (wk.texKelvin.offset.y - dt * (0.5 + spdF * 1.4)) % 1.0;
+            // Center prop-wash drifts gently backward away from stern (+uv); Kelvin crests stay anchored to ocean surface!
+            wk.texWash.offset.y = (wk.texWash.offset.y + dt * (0.18 + spdF * 0.32)) % 1.0;
+            wk.texKelvin.offset.y = (wk.texKelvin.offset.y + dt * (0.04 + spdF * 0.08)) % 1.0;
           } else {
             wk.grp.visible = false;
           }
