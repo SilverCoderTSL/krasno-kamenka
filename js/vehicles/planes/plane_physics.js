@@ -1235,32 +1235,44 @@ Object.assign(KK.PlaneManager.prototype, {
         this._updateCockpitInstruments(p, ud, stepDt, inLocalCockpit, isActive, ctrlRoll, ctrlPitch, ctrlYaw, game);
       }
 
-      // Live Module Damage Visual FX (#60): Per-Engine 3D Nozzle Smoke/Fire with Exhaust Velocity!
+      // Live Module Damage Visual FX (#60): Per-Engine 3D Nozzle Smoke/Fire aligned to exact 3D exhaust ends!
       if (game && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
-        const isAn225S = (p.id === "an225" || p.id === "an225_mil");
-        const isIl76S = (p.id === "il76");
-        const engOffsets = isAn225S
-          ? [["engine1", 12.6, -1.6, 1.8], ["engine2", 19.6, -1.8, -1.2], ["engine3", 26.8, -2.0, -4.4], ["engine4", -12.6, -1.6, 1.8], ["engine5", -19.6, -1.8, -1.2], ["engine6", -26.8, -2.0, -4.4]]
-          : (isIl76S
-            ? [["engine1", 6.2, -1.2, 1.2], ["engine2", 11.2, -1.4, -0.6], ["engine3", -6.2, -1.2, 1.2], ["engine4", -11.2, -1.4, -0.6]]
-            : (p.isTwinEng
-              ? [["engineL", 1.8, -0.2, -(sp.length || 14) * 0.34], ["engineR", -1.8, -0.2, -(sp.length || 14) * 0.34]]
-              : [["engineL", 0, 0.1, -(sp.length || 11) * 0.32]]));
+        const EXHAUST_TABLE = {
+          an225:        [["engine1", 30.04, 1.33, -2.20], ["engine2", 21.25, 1.72, 1.10], ["engine3", 12.46, 2.13, 4.40], ["engine4", -12.46, 2.13, 4.40], ["engine5", -21.25, 1.72, 1.10], ["engine6", -30.04, 1.33, -2.20]],
+          an225_mil:    [["engine1", 30.04, 1.33, -2.20], ["engine2", 21.25, 1.72, 1.10], ["engine3", 12.46, 2.13, 4.40], ["engine4", -12.46, 2.13, 4.40], ["engine5", -21.25, 1.72, 1.10], ["engine6", -30.04, 1.33, -2.20]],
+          il76:         [["engine1", 14.50, 0.86, -1.42], ["engine2", 8.11, 1.11, 0.98], ["engine3", -8.11, 1.11, 0.98], ["engine4", -14.50, 0.86, -1.42]],
+          sokol700:     [["engineL", 1.88, 0.96, -7.75], ["engineR", -1.88, 0.96, -7.75]],
+          su25:         [["engineL", 1.12, 0.38, -5.55], ["engineR", -1.12, 0.38, -5.55]],
+          f15e:         [["engineL", 0.86, 0.42, -8.50], ["engineR", -0.86, 0.42, -8.50]],
+          su34:         [["engineL", 1.34, 0.22, -9.55], ["engineR", -1.34, 0.22, -9.55]],
+          falke140:     [["engineL", 0.84, 0.36, -7.55], ["engineR", -0.84, 0.36, -7.55]],
+          f205e:        [["engineL", 1.18, 0.68, -10.35], ["engineR", -1.18, 0.68, -10.35]],
+          an2:          [["engineL", 0, 0.40, 3.95]],
+          pelikan:      [["engineL", 0, 0.72, 3.35]],
+          mi8:          [["engineL", 2.18, 1.82, -0.45], ["engineR", -2.18, 1.82, -0.45]],
+          mi24:         [["engineL", 1.25, 1.45, -0.65], ["engineR", -1.25, 1.45, -0.65]],
+          ka52_dev:     [["engineL", 1.70, 1.10, -0.85], ["engineR", -1.70, 1.10, -0.85]],
+          uh60_zolotoy: [["engineL", 1.15, 1.28, -1.15], ["engineR", -1.15, 1.28, -1.15]]
+        };
+        const engOffsets = EXHAUST_TABLE[p.id] || (p.isTwinEng
+          ? [["engineL", 1.2, 0.45, -(sp.length || 14) * 0.46], ["engineR", -1.2, 0.45, -(sp.length || 14) * 0.46]]
+          : [["engineL", 0, 0.45, -(sp.length || 11) * 0.42]]);
         this._tmpRight.set(1, 0, 0).applyQuaternion(p.quat);
         this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
         this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat);
         for (let ei = 0; ei < engOffsets.length; ei++) {
           const [ek, exL, eyL, ezL] = engOffsets[ei];
           const modE = mods && mods[ek];
+          if (modE && modE.wing && mods[modE.wing] && mods[modE.wing].hp <= 0) continue;
           const eFrac = modE ? Math.max(0, (modE.hp || 0) / Math.max(1, modE.max || modE.maxHp || 100)) : 1.0;
           if ((eFrac < 0.72 || (p.fireLevel || 0) > 0.05) && Math.random() < (eFrac < 0.30 || (p.fireLevel || 0) > 0.1 ? 0.78 : 0.42)) {
             const isFire = eFrac < 0.28 || (p.fireLevel || 0) > 0.1;
             const sx = p.gx + this._tmpRight.x * exL + this._tmpUp.x * eyL + this._tmpFwd.x * ezL;
             const sy = p.gy + this._tmpRight.y * exL + this._tmpUp.y * eyL + this._tmpFwd.y * ezL;
             const sz = p.gz + this._tmpRight.z * exL + this._tmpUp.z * eyL + this._tmpFwd.z * ezL;
-            const exhVx = (p.vx || 0) * 0.35 - this._tmpFwd.x * 16 + (Math.random() - 0.5) * 2.5;
-            const exhVy = (p.vy || 0) * 0.35 - this._tmpFwd.y * 16 + 1.6 + Math.random() * 1.4;
-            const exhVz = (p.vz || 0) * 0.35 - this._tmpFwd.z * 16 + (Math.random() - 0.5) * 2.5;
+            const exhVx = (p.vx || 0) * 0.35 - this._tmpFwd.x * 16 + (Math.random() - 0.5) * 1.8;
+            const exhVy = (p.vy || 0) * 0.35 - this._tmpFwd.y * 16 + 0.6 + Math.random() * 0.9;
+            const exhVz = (p.vz || 0) * 0.35 - this._tmpFwd.z * 16 + (Math.random() - 0.5) * 1.8;
             game.particles.emitRGB(sx, sy, sz, exhVx, exhVy, exhVz, isFire ? 1.0 : 0.16, isFire ? 0.40 : 0.16, isFire ? 0.06 : 0.18, isFire ? 2.4 : 2.1, 0.2, 2.6);
           }
         }
@@ -1296,10 +1308,12 @@ Object.assign(KK.PlaneManager.prototype, {
         if (p.smokeCd <= 0) {
           p.smokeCd = 0.024;
           const rgb = this.getSmokeRgb(p.smokeColorId);
+          this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
           this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat);
-          const sx = p.gx - this._tmpFwd.x * (sp.length * 0.52);
-          const sy = p.gy - this._tmpFwd.y * (sp.length * 0.52);
-          const sz = p.gz - this._tmpFwd.z * (sp.length * 0.52);
+          const tailY = (p.id === "an225" || p.id === "an225_mil") ? 2.2 : (p.id === "il76" ? 1.2 : 0.42);
+          const sx = p.gx + this._tmpUp.x * tailY - this._tmpFwd.x * (sp.length * 0.52);
+          const sy = p.gy + this._tmpUp.y * tailY - this._tmpFwd.y * (sp.length * 0.52);
+          const sz = p.gz + this._tmpUp.z * tailY - this._tmpFwd.z * (sp.length * 0.52);
           game.particles.emitRGB(sx, sy, sz, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.4, rgb[0], rgb[1], rgb[2], 2.2, 0.0, 2.8);
         }
       }
