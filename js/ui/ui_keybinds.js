@@ -62,11 +62,20 @@ window.KK = window.KK || {};
     { id: "flt_card",   cat: "aviation", keys: ["H"],                label: "Flight Controls Card",      desc: "Show or hide compact military flight card" },
 
     // Naval & Vessel Helm
-    { id: "nav_helm",   cat: "naval",    keys: ["W", "A", "S", "D"], label: "Vessel Throttle & Rudder",  desc: "Steer boats, landing barges, and hovercraft" },
-    { id: "nav_ramp",   cat: "naval",    keys: ["U"],                label: "Barge Ramp / Deck Lock",    desc: "Lower or raise drive-on barge ramp (Serna / Zubr)" },
+    { id: "nav_helm",   cat: "naval",    keys: ["W", "A", "S", "D"], label: "Vessel Throttle & Rudder",  desc: "Steer boats, Liberty ship, battleships, and hovercraft" },
+    { id: "nav_fire",   cat: "naval",    keys: ["LMB"],              label: "Fire Deck Guns / Broadside",desc: "Fire selected naval battery (ripple salvo on battleships)" },
+    { id: "nav_sight",  cat: "naval",    keys: ["RMB"],              label: "Director Sight (Hold)",     desc: "War Thunder naval binocular sight (Scroll to Zoom)" },
+    { id: "nav_lock",   cat: "naval",    keys: ["SHIFT"],            label: "Radar Lock / FCS Track",    desc: "Cycle & auto-track radar targets with ballistic lead" },
+    { id: "nav_wpn",    cat: "naval",    keys: ["N"],                label: "Switch Weapon Group",       desc: "Cycle Main Battery / Secondary / Anti-Air guns" },
+    { id: "nav_shell",  cat: "naval",    keys: ["R"],                label: "Cycle Shell Type",          desc: "Switch HE / AP / HE-VT proximity flak ammunition" },
+    { id: "nav_bilge",  cat: "naval",    keys: ["B"],                label: "Toggle Bilge Pumps",        desc: "Pump out compartment flooding from hull breaches" },
+    { id: "nav_dcp",    cat: "naval",    keys: ["T"],                label: "Damage Control / Fire",     desc: "Extinguish deck fires and patch active hull breaches" },
+    { id: "nav_xray",   cat: "naval",    keys: ["X", ";"],           label: "Ship X-Ray / Armor Viewer", desc: "Hold X for live internal X-Ray or press ; for Armor Viewer" },
     { id: "nav_anchor", cat: "naval",    keys: ["P"],                label: "Drop / Weigh Anchor",       desc: "Anchor vessel or dump hovercraft air cushion" },
+    { id: "nav_ramp",   cat: "naval",    keys: ["U"],                label: "Barge Ramp / Deck Lock",    desc: "Lower or raise drive-on barge ramp (Serna / Zubr)" },
     { id: "nav_cruise", cat: "naval",    keys: ["7"],                label: "Naval Autopilot Cruise",    desc: "Maintain steady open-sea cruising speed" },
     { id: "nav_deck",   cat: "naval",    keys: ["SPACE"],            label: "Walk On Boat Deck",         desc: "Leave helm to walk deck and manage parked rigs" },
+    { id: "nav_lights", cat: "naval",    keys: ["L", "K"],           label: "Nav Lights / Searchlight",  desc: "Toggle vessel navigation lights or bow spotlight" },
 
     // On-Foot & Interaction
     { id: "interact",   cat: "onfoot",   keys: ["F"],                label: "Universal Interact",        desc: "Enter/exit vehicles, Garage, Warehouse, Armory, Port, Hangar, Gas" },
