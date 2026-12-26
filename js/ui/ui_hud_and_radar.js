@@ -756,8 +756,18 @@ Object.assign(KK.UIManager.prototype, {
       const hdg = Math.round(((Math.atan2(Math.sin(activeBoat.yaw), -Math.cos(activeBoat.yaw)) * 180 / Math.PI) + 360) % 360);
       const thr = activeBoat.throttleCmd || 0;
       const boatCr = !!(game.boatCruiseOn && !activeBoat.anchored);
+      const getTeleLabel = (t, bst) => {
+        if (bst && t > 0.4) return "FLANK";
+        if (t >= 0.85) return "FULL AHEAD";
+        if (t >= 0.60) return "3/4 AHEAD";
+        if (t >= 0.35) return "1/2 AHEAD";
+        if (t > 0.08)  return "1/4 AHEAD";
+        if (t <= -0.50) return "FULL ASTERN";
+        if (t < -0.08)  return "HALF ASTERN";
+        return "ALL STOP";
+      };
       const tele = activeBoat.anchored ? (sp.amphibious ? "CUSHION OFF" : "ANCHORED")
-        : (boatCr ? `CRUISE ${Math.round((game.boatCruiseKmh || 0) / 1.852)}K` : (thr > 0.1 ? (activeBoat.boostCmd ? "FLANK" : "AHEAD") : (thr < -0.1 ? "ASTERN" : "STOP")));
+        : (boatCr ? `CRUISE ${Math.round((game.boatCruiseKmh || 0) / 1.852)}K` : getTeleLabel(thr, activeBoat.boostCmd));
       const depthTxt = activeBoat.isBeached ? "BEACHED" : (activeBoat.waterDepth < 3.5 ? `SHOAL ${activeBoat.waterDepth.toFixed(1)}m` : `${Math.round(activeBoat.waterDepth)}m`);
       const loadT = (game.boats.getPayloadKg(activeBoat, game.network ? game.network.remotePlayers : null) / 1000).toFixed(1);
       const maxT = Math.round((sp.maxPayloadKg || 0) / 1000);
@@ -791,13 +801,17 @@ Object.assign(KK.UIManager.prototype, {
         }).join("");
         setHtml("helm-compartments", cHtml);
       }
-      // Naval Shell Bar ([1] HE-FRAG / [2] SAP-AP / [3] HE-VT)
+      // Unified Naval Weapon Bar ([1] HE / [2] AP / [3] AA-VT / [4] SEC)
       setCls("helm-weapons-strip", "hidden", !sp.armed);
       if (sp.armed) {
         const shNow = activeBoat.shellType || "HE";
-        setCls("helm-shell-he", "active", shNow === "HE");
-        setCls("helm-shell-ap", "active", shNow === "AP");
-        setCls("helm-shell-vt", "active", shNow === "VT");
+        const wgNow = activeBoat.weaponGroup || "main";
+        const hasSec = !!(game.boats && game.boats.getAvailableWeaponGroups && game.boats.getAvailableWeaponGroups(activeBoat).includes("secondary"));
+        setCls("helm-shell-he", "active", shNow === "HE" && wgNow !== "secondary");
+        setCls("helm-shell-ap", "active", shNow === "AP" && wgNow !== "secondary");
+        setCls("helm-shell-vt", "active", shNow === "VT" || wgNow === "aa");
+        setCls("helm-shell-sec", "hidden", !hasSec);
+        setCls("helm-shell-sec", "active", wgNow === "secondary");
         setHtml("helm-ammo-cnt", `RDS <b>${activeBoat.gunAmmo ?? 0}</b>`);
       }
       // Naval Director Binocular Sight Overlay (RMB)

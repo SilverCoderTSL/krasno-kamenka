@@ -994,6 +994,34 @@ KK.BoatManager = class BoatManager {
     return true;
   }
 
+  // Unified [1-4] Combat Weapon Slot Selector (matches Tanks & Planes!)
+  // [1] Main HE-FRAG | [2] Main SAP-AP | [3] AA Flak (HE-VT) | [4] Secondary Battery
+  selectNavalWeaponSlot(boat, slotNum, audio = null) {
+    if (!boat || !boat.spec || !boat.spec.armed) return false;
+    const groups = this.getAvailableWeaponGroups(boat);
+    if (slotNum === 1) {
+      boat.weaponGroup = groups.includes("main") ? "main" : groups[0];
+      boat.shellType = "HE";
+    } else if (slotNum === 2) {
+      boat.weaponGroup = groups.includes("main") ? "main" : groups[0];
+      boat.shellType = "AP";
+    } else if (slotNum === 3) {
+      boat.weaponGroup = groups.includes("aa") ? "aa" : (groups.includes("main") ? "main" : groups[0]);
+      boat.shellType = "VT";
+    } else if (slotNum === 4) {
+      if (groups.includes("secondary")) {
+        boat.weaponGroup = "secondary";
+        if (boat.shellType === "VT") boat.shellType = "HE";
+      } else {
+        return false;
+      }
+    } else {
+      return false;
+    }
+    if (audio && audio.playThermalClick) audio.playThermalClick();
+    return true;
+  }
+
   applyWaveShock(boat, pushX = 0, pushZ = 0, rollKick = 0, pitchKick = 0, allowCapsize = false) {
     if (!boat) return;
     const massScale = (boat.spec && boat.spec.massScale) || (boat.id === "zubr" ? 0.36 : (boat.id === "serna" ? 0.56 : (boat.id === "patrol" ? 0.92 : 1.25)));
@@ -1349,11 +1377,33 @@ KK.BoatManager = class BoatManager {
       const isPiloted = (this.activeBoat === b);
       const sp = b.spec;
       let throttle = 0, steer = 0, boost = false;
+      const useTelegraph = !!(sp.len >= 30 && !sp.amphibious && !sp.isEkranoplan);
       if (isPiloted && input) {
-        throttle = (input.throttle || 0) - (input.brake || 0);
+        const rawThr = (input.throttle || 0) - (input.brake || 0);
         steer = input.steer || 0;
         boost = !!input.boost;
-        if ((input.brake || 0) > 0.12 && b.cruiseOn) b.cruiseOn = false;
+        if (useTelegraph) {
+          if (b.telegraphCmd === undefined) b.telegraphCmd = 0;
+          if (input.handbrake) {
+            b.telegraphCmd = 0;
+            if (b.cruiseOn) b.cruiseOn = false;
+          } else if (Math.abs(rawThr) > 0.05) {
+            const prevT = b.telegraphCmd;
+            const rate = rawThr > 0 ? 0.72 : 0.88;
+            let nextT = Math.max(-0.75, Math.min(1.0, prevT + rawThr * rate * dt));
+            // Gentle detent at ALL STOP (0.0) when reversing across zero
+            if ((prevT > 0.04 && nextT < 0) || (prevT < -0.04 && nextT > 0)) nextT = 0;
+            b.telegraphCmd = nextT;
+            if (rawThr < -0.12 && b.cruiseOn) b.cruiseOn = false;
+          }
+          throttle = b.telegraphCmd;
+        } else {
+          throttle = rawThr;
+          if ((input.brake || 0) > 0.12 && b.cruiseOn) b.cruiseOn = false;
+        }
+      } else if (useTelegraph && b.telegraphCmd !== undefined && !b.anchored && !b.sinking && !b.sunk) {
+        // Large ships hold their set telegraph order when player steps onto the deck!
+        throttle = b.telegraphCmd;
       }
       // v18.1 HANDS-OFF SHIP CRUISE CONTROL: Continues cruising automatically even after leaving the helm!
       if (b.cruiseOn) {
@@ -1480,20 +1530,34 @@ KK.BoatManager = class BoatManager {
 
       const fwdX = Math.sin(b.yaw), fwdZ = Math.cos(b.yaw);
       const fwdSpd = b.vx * fwdX + b.vz * fwdZ;
-      // Smooth rudder angle + rotational angular inertia (damaged rudder reduces turning!)
+      const isPlaningHull = !!(sp.id === "strela" || sp.id === "patrol");
+      const isHeavyShip   = !!(sp.len >= 40 && !sp.amphibious && !sp.isEkranoplan);
+
+      // 1. Propeller Shaft RPM Spool-Up Inertia (massive warships build thrust smoothly!)
+      const shaftSpoolRate = sp.len > 100 ? 0.58 : (sp.len > 35 ? 1.15 : 3.4);
+      const targetShaft = b.anchored ? 0 : throttle;
+      b.shaftThrust = (b.shaftThrust || 0) + (targetShaft - (b.shaftThrust || 0)) * Math.min(1, dt * shaftSpoolRate);
+
+      // 2. Flow-Driven Rudder Authority + Prop-Wash (no spinning in place at 0 knots!)
       const rudMult = 0.30 + 0.70 * Math.max(0, Math.min(1, (b.rudderHp || 100) / 100));
       const baseTurnRate = sp.turnRate || (sp.amphibious ? 0.65 : (sp.id === "strela" ? 1.45 : (sp.id === "serna" ? 0.72 : 1.0)));
-      const steerAuth = sp.amphibious ? 1.0 : Math.min(1.0, Math.abs(fwdSpd) / 5.0 + 0.34);
-      b.rudderAngle = (b.rudderAngle || 0) + (steer - (b.rudderAngle || 0)) * Math.min(1, dt * (sp.len > 45 ? 2.4 : 5.5));
-      const tgtAngVel = b.rudderAngle * baseTurnRate * rudMult * steerAuth * (fwdSpd >= -0.5 ? 1 : -1);
-      b.angVel = (b.angVel || 0) + (tgtAngVel - (b.angVel || 0)) * Math.min(1, dt * (sp.len > 45 ? 1.8 : 4.8));
+      const propWashAuth = Math.abs(b.shaftThrust) * 0.14;
+      const flowAuth = Math.min(1.0, Math.abs(fwdSpd) / (sp.len > 60 ? 8.5 : 5.0));
+      const steerAuth = sp.amphibious ? 1.0 : Math.min(1.0, 0.08 + flowAuth * 0.85 + propWashAuth);
+      b.rudderAngle = (b.rudderAngle || 0) + (steer - (b.rudderAngle || 0)) * Math.min(1, dt * (sp.len > 80 ? 1.6 : (sp.len > 45 ? 2.4 : 5.5)));
+      const tgtAngVel = b.rudderAngle * baseTurnRate * rudMult * steerAuth * (fwdSpd >= -0.4 ? 1 : -1);
+      b.angVel = (b.angVel || 0) + (tgtAngVel - (b.angVel || 0)) * Math.min(1, dt * (sp.len > 80 ? 1.25 : (sp.len > 45 ? 1.8 : 4.8)));
       b.yaw += b.angVel * dt;
 
+      // 3. Thrust + True Quadratic Hydrodynamic Drag (v²) + Planing Transition + Turning Speed Bleed
       const nFwdX = Math.sin(b.yaw), nFwdZ = Math.cos(b.yaw);
-      if (Math.abs(throttle) > 0.01) {
-        const accel = sp.accelMs2 * weightAccelMult * (boost ? 1.26 : 1.0);
-        b.vx += nFwdX * throttle * accel * dt;
-        b.vz += nFwdZ * throttle * accel * dt;
+      const curSpd = Math.hypot(b.vx, b.vz);
+      const planingFrac = isPlaningHull ? Math.max(0, Math.min(1, (curSpd - 9.5) / 8.0)) : 0;
+      if (Math.abs(b.shaftThrust) > 0.005) {
+        const revMult = b.shaftThrust < 0 ? 0.62 : 1.0;
+        const accel = sp.accelMs2 * weightAccelMult * revMult * (boost ? 1.26 : 1.0) * (1.0 + planingFrac * 0.16);
+        b.vx += nFwdX * b.shaftThrust * accel * dt;
+        b.vz += nFwdZ * b.shaftThrust * accel * dt;
       }
 
       // Cyclonic hurricane wind drift & crosswind yaw buffeting!
@@ -1509,12 +1573,21 @@ KK.BoatManager = class BoatManager {
         }
       }
 
-      const drag = Math.exp(-dt * (sp.amphibious ? 0.62 : (sp.len > 60 ? 0.42 : 0.90)));
-      b.vx *= drag; b.vz *= drag;
+      // Quadratic hydrodynamic drag (ships coast realistically at low speed, hit real wave resistance at hull speed!)
+      const linDrag = sp.amphibious ? 0.45 : (sp.len > 100 ? 0.075 : (sp.len > 40 ? 0.14 : (0.34 - planingFrac * 0.12)));
+      const quadDrag = (curSpd / Math.max(6, maxMs)) * (sp.amphibious ? 0.35 : (sp.len > 100 ? 0.26 : (sp.len > 40 ? 0.36 : (0.58 - planingFrac * 0.18))));
+      const turnBleedDrag = Math.abs(b.rudderAngle || 0) * (curSpd / Math.max(6, maxMs)) * (isHeavyShip ? 0.34 : 0.24);
+      const anchorDrag = b.anchored ? 1.85 : 0;
+      const totalDrag = Math.exp(-dt * (linDrag + quadDrag + turnBleedDrag + anchorDrag));
+      b.vx *= totalDrag;
+      b.vz *= totalDrag;
+
+      // Realistic Stern Swing / Drift Angle (keel lateral resistance scales with hull length!)
       if (!sp.amphibious) {
         const rightX = Math.cos(b.yaw), rightZ = -Math.sin(b.yaw);
         const latV = b.vx * rightX + b.vz * rightZ;
-        const latKill = Math.min(1, dt * (hInt > 0.25 && !inEye ? 2.6 : 3.8));
+        const baseLatRate = sp.len > 100 ? 1.35 : (sp.len > 40 ? 2.05 : 3.35);
+        const latKill = Math.min(1, dt * (hInt > 0.25 && !inEye ? baseLatRate * 0.72 : baseLatRate));
         b.vx -= rightX * latV * latKill;
         b.vz -= rightZ * latV * latKill;
       }
@@ -1527,10 +1600,10 @@ KK.BoatManager = class BoatManager {
       const nextZ = b.gz + b.vz * dt;
       const tiCenter = this.world.getTerrainInfo(nextX, nextZ, false);
       let maxHullGroundH = tiCenter.height;
+      const hl = Math.max(4, (sp.len || 16) * 0.44), hw = Math.max(1.8, (sp.width || 5) * 0.42);
+      const fX = Math.sin(b.yaw), fZ = Math.cos(b.yaw);
+      const rX = Math.cos(b.yaw), rZ = -Math.sin(b.yaw);
       if (!sp.amphibious && sp.len > 12) {
-        const hl = sp.len * 0.44, hw = sp.width * 0.42;
-        const fX = Math.sin(b.yaw), fZ = Math.cos(b.yaw);
-        const rX = Math.cos(b.yaw), rZ = -Math.sin(b.yaw);
         const hBow  = this.world.getTerrainInfo(nextX + fX * hl, nextZ + fZ * hl, false).height;
         const hStn  = this.world.getTerrainInfo(nextX - fX * hl, nextZ - fZ * hl, false).height;
         const hPort = this.world.getTerrainInfo(nextX - rX * hw, nextZ - rZ * hw, false).height;
@@ -1556,10 +1629,15 @@ KK.BoatManager = class BoatManager {
       const effChopPhase  = this.chopPhase * sizeFreqScale;
 
       const primaryAmp = (sp.id === "strela" ? 0.24 : 0.16) * (0.28 + 0.72 * sizeBobScale) * (1.0 + roughness * 4.2 * hullWaveDamp);
-      const rogueSwell = b.isBeached ? 0.0 : (
-        Math.sin(effWavePhase + b.gx * 0.032 + b.gz * 0.018) * primaryAmp +
-        Math.sin(effChopPhase * 0.85 - b.gx * 0.055 + b.gz * 0.048) * (primaryAmp * 0.42 * Math.min(1.0, roughness))
+      const sampleWaveAt = (wx, wz) => (
+        Math.sin(effWavePhase + wx * 0.032 + wz * 0.018) * primaryAmp +
+        Math.sin(effChopPhase * 0.85 - wx * 0.055 + wz * 0.048) * (primaryAmp * 0.42 * Math.min(1.0, roughness))
       );
+      const wBow  = b.isBeached ? 0 : sampleWaveAt(b.gx + fX * hl, b.gz + fZ * hl);
+      const wStn  = b.isBeached ? 0 : sampleWaveAt(b.gx - fX * hl, b.gz - fZ * hl);
+      const wPort = b.isBeached ? 0 : sampleWaveAt(b.gx - rX * hw, b.gz - rZ * hw);
+      const wStbd = b.isBeached ? 0 : sampleWaveAt(b.gx + rX * hw, b.gz + rZ * hw);
+      const rogueSwell = b.isBeached ? 0.0 : ((wBow + wStn + wPort + wStbd) * 0.25);
 
       // Flooding progressively lowers freeboard!
       const floodSink = b.floodLevel * (sp.deckY * 0.68);
@@ -1571,7 +1649,7 @@ KK.BoatManager = class BoatManager {
       if (sp.amphibious) {
         const maxSlopeH = seaL + 22.0;
         if (tiCenter.height <= maxSlopeH) { b.gx = nextX; b.gz = nextZ; }
-        else { b.vx *= -0.22; b.vz *= -0.22; }
+        else { b.vx *= Math.exp(-dt * 4.5); b.vz *= Math.exp(-dt * 4.5); }
         const cushionLift = -0.85 * (1.0 - b.cushionAnim);
         b.gy = Math.max(seaL, tiCenter.height) + 0.30 + cushionLift - trimSink + rogueSwell * 0.78 * b.cushionAnim;
       } else {
@@ -1579,13 +1657,15 @@ KK.BoatManager = class BoatManager {
         if (maxHullGroundH < clearanceY) {
           b.gx = nextX; b.gz = nextZ;
         } else {
-          // Grounding impact: bounce off shoal/island and scrape keel if hitting fast!
+          // Progressive shoal grounding drag instead of arcadey pinball bounce!
           if (spd > 5.5 && b._groundScrapeCd <= 0) {
             b._groundScrapeCd = 2.0;
             this.applyBoatDamage(b, spd * (isWig ? 1.8 : 3.2), { breachRate: 0.04, source: isWig ? "TERRAIN IMPACT" : "SHOAL GROUNDING" });
             if (audio && audio.playImpact) audio.playImpact(0.75);
           }
-          b.vx *= -0.20; b.vz *= -0.20;
+          const gDamp = Math.exp(-dt * 5.2);
+          b.vx *= gDamp; b.vz *= gDamp;
+          if (b.telegraphCmd && b.telegraphCmd > 0) b.telegraphCmd = 0;
         }
         const surfH = Math.max(seaL, maxHullGroundH);
         const targetGy = isWig
@@ -1600,6 +1680,13 @@ KK.BoatManager = class BoatManager {
       b.gz = Math.max(-lim, Math.min(lim, b.gz));
       b.speedKmh = Math.hypot(b.vx, b.vz) * 3.6;
 
+      // Dynamic Bow-Slam Spray when cutting through wave crests at speed!
+      if (!b.isBeached && !isWig && particles && fwdSpd > 6.5 && wBow > 0.24 && (b._bowSprayCd || 0) <= 0) {
+        b._bowSprayCd = 0.22;
+        particles.emitWaterSplash(b.gx + fX * hl * 0.96, seaL + 0.65, b.gz + fZ * hl * 0.96, Math.min(3.2, 0.8 + (fwdSpd / 16) * (0.7 + roughness)));
+      }
+      if (b._bowSprayCd > 0) b._bowSprayCd -= dt;
+
       const targetRamp = b.deckLocked ? 0.0 : 1.0;
       b.rampAnim += (targetRamp - b.rampAnim) * Math.min(1, dt * 3.4);
       if (b.rampPivot) b.rampPivot.rotation.x = b.rampRestRotX + (b.rampOpenRotX - b.rampRestRotX) * b.rampAnim;
@@ -1609,24 +1696,24 @@ KK.BoatManager = class BoatManager {
       b.shockRoll = (b.shockRoll || 0) * shockDecay;
       b.shockPitch = (b.shockPitch || 0) * shockDecay;
 
+      // 4. 4-Point Wave Seakeeping + Authentic Inward (Planing) vs. Outward (Displacement Warship) Turn Heel!
       const bowLift = isWig
         ? (0.045 * Math.sin(wigFrac * Math.PI) + 0.025 * wigFrac)
-        : Math.min(0.11, (b.speedKmh / 145) * 0.09) * sizeBobScale;
-      const wavePitchAmp = (0.025 * sizeBobScale + roughness * 0.088 * hullWaveDamp * (0.35 + 0.65 * sizeBobScale)) * (1.0 - wigFrac * 0.82);
-      const waveRollAmp  = roughness * 0.165 * hullWaveDamp * (0.45 + 0.55 * sizeBobScale) * (1.0 - wigFrac * 0.78);
+        : (isPlaningHull ? (0.04 + planingFrac * 0.085) : (Math.min(0.06, (b.speedKmh / 145) * 0.05) * sizeBobScale));
       const crossWindRoll = (!b.isBeached && (windX !== 0 || windZ !== 0))
         ? Math.max(-0.34, Math.min(0.34, (windX * Math.cos(b.yaw) - windZ * Math.sin(b.yaw)) * 0.0085 * hullWaveDamp))
         : 0;
       const floodTrimPitch = (fwdFlood - aftFlood) * 0.16;
       const floodListRoll = b.floodLevel * 0.28 * (Math.sin(b.yaw * 2.0) >= 0 ? 1 : -1);
-      const wavePitch = b.isBeached ? 0 : (
-        Math.sin(effWavePhase * 1.15 + b.gz * 0.025) * wavePitchAmp +
-        Math.cos(effChopPhase * 0.72 + b.gx * 0.038) * wavePitchAmp * 0.42 - bowLift
-      );
-      const bankRoll = isWig
-        ? (-b.rudderAngle * Math.min(0.32, (b.speedKmh / 240) * 0.28))
-        : (b.rudderAngle * Math.min(0.18, (b.speedKmh / 95) * 0.15) * (sp.id === "strela" ? 1.35 : (0.45 * (0.35 + 0.65 * sizeBobScale))));
-      const stormRoll = b.isBeached ? 0 : (Math.sin(effChopPhase * 0.92 + b.gx * 0.035) * waveRollAmp + crossWindRoll);
+      const geomWavePitch = b.isBeached ? 0 : Math.atan2(wStn - wBow, Math.max(8, hl * 2.0)) * (1.0 - wigFrac * 0.82) * Math.min(1.4, 0.75 + hullWaveDamp * 0.35);
+      const geomWaveRoll  = b.isBeached ? 0 : Math.atan2(wPort - wStbd, Math.max(3, hw * 2.0)) * (1.0 - wigFrac * 0.78) * Math.min(1.35, 0.55 + hullWaveDamp * 0.45);
+      const wavePitch = geomWavePitch - bowLift;
+      // Planing boats & WIG bank INWARD into turns; heavy displacement warships heel OUTWARD from centrifugal force!
+      const spdFrac = Math.min(1.15, (b.speedKmh || 0) / Math.max(25, sp.topSpeedKmh || 55));
+      const bankRoll = (isWig || isPlaningHull)
+        ? (-b.rudderAngle * Math.min(0.28, spdFrac * (isWig ? 0.26 : 0.22)))
+        : (b.rudderAngle * Math.min(0.14, spdFrac * 0.11) * (isHeavyShip ? 1.15 : 0.65));
+      const stormRoll = b.isBeached ? 0 : (geomWaveRoll + crossWindRoll);
       const maxRollLim = (sp.capsizeRad || 1.05) + 0.25;
       const targetPitch = Math.max(-0.65, Math.min(0.65, wavePitch + floodTrimPitch + b.shockPitch));
       const targetRoll = Math.max(-maxRollLim, Math.min(maxRollLim, bankRoll + stormRoll + floodListRoll + b.shockRoll));

@@ -343,7 +343,7 @@ Object.assign(KK.Game.prototype, {
         if (!acted) this.toggleOnFoot();
       }
       // 2. DEDICATED FLIGHT KEYBINDS (Space = Flaps / Wheel Brake | G = Gear | B = Flares | L = Lights | U = Cargo Ramp | V = VTOL / Load-Unload Car | N = Mouse-Aim/Keyboard | C = Cam | Alt = Free-Look | H = Controls Card | Shift = Target | 1-5 = Wpn!)
-      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyU" || code === "KeyV" || code === "KeyN" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3" || code === "Digit4" || code === "Digit5")) {
+      else if (this.planes && this.planes.activePlane && (code === "Space" || code === "KeyG" || code === "KeyB" || code === "KeyL" || code === "KeyU" || code === "KeyV" || code === "KeyN" || code === "KeyC" || code === "KeyH" || code === "KeyE" || code === "KeyR" || code === "ShiftLeft" || code === "ShiftRight" || code === "Digit1" || code === "Digit2" || code === "Digit3" || code === "Digit4" || code === "Digit5")) {
         const apK = this.planes.activePlane;
         if (code === "Space") {
           e.preventDefault();
@@ -419,6 +419,9 @@ Object.assign(KK.Game.prototype, {
         else if (code === "Digit5" && !e.repeat && apK.spec.military) {
           this.planes.cycleWeaponMode(apK, 0, this.ui, this.audio, "ROCKET");
         }
+        else if (code === "KeyR" && !e.repeat && apK.spec.military) {
+          this.planes.cycleWeaponMode(apK, 1, this.ui, this.audio);
+        }
         else if (code === "KeyC" && !e.repeat) {
           this.planeCamMode = (this.planeCamMode + 1) % 2;
           this.camOrbitYaw = 0; this.camOrbitPitch = 0;
@@ -443,6 +446,42 @@ Object.assign(KK.Game.prototype, {
       // 2B. ZSU-23-4 SHILKA AA RADAR TARGET CYCLING [SHIFT]
       else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && !this.onFoot && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat) && this.vehicle && this.vehicle.vState.vehicleId === "shilka" && this.planes) {
         this.planes.cycleRadarTarget(this, true);
+        return;
+      }
+      // 2C. UNIFIED COMBAT WEAPON SLOTS [1-5] FOR SHIPS & TANKS (matches Planes [1-5] + [R]!)
+      else if (!e.repeat && !this.onFoot && !this.ridingWithPeerId && (code === "Digit1" || code === "Digit2" || code === "Digit3" || code === "Digit4" || code === "Digit5")) {
+        const slotN = Number(code.charAt(5));
+        if (this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
+          if (this.boats.selectNavalWeaponSlot && this.boats.selectNavalWeaponSlot(this.boats.activeBoat, slotN, this.audio)) return;
+        } else if (this.vehicle && this.selectTankShellSlot && this.selectTankShellSlot(slotN)) {
+          return;
+        }
+        // Not an armed ship or multi-shell tank -> fall through to civilian car Digit1-5 actions below
+        if (code === "Digit1") this.toggleTrailerHitch();
+        else if (code === "Digit2") {
+          if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "front")) {
+            this.ui.toast(this.vehicle.spec.driveType === "RWD" ? "RWD vehicle has no front differential!" : "Tracked drive has no axle diff locks!", true);
+          } else if (!(this.vehicle.spec.hasFactoryFrontLock || this.vehicle.vState.upgrades.diffLocks)) {
+            this.ui.toast("Buy Air Diff Locks at a Town Garage!", true);
+          } else {
+            this.vehicle.frontLock = !this.vehicle.frontLock;
+            this.ui.toast("Front Diff Lock [2]: " + (this.vehicle.frontLock ? "LOCKED" : "OPEN"));
+          }
+        } else if (code === "Digit3") {
+          if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "rear")) {
+            this.ui.toast(this.vehicle.spec.driveType === "FWD" ? "FWD vehicle has no rear differential!" : "Tracked drive has no axle diff locks!", true);
+          } else if (!(this.vehicle.spec.hasFactoryRearLock || this.vehicle.vState.upgrades.diffLocks)) {
+            this.ui.toast("Buy Air Diff Locks at a Town Garage!", true);
+          } else {
+            this.vehicle.rearLock = !this.vehicle.rearLock;
+            this.ui.toast("Rear Diff Lock [3]: " + (this.vehicle.rearLock ? "LOCKED" : "OPEN"));
+          }
+        } else if (code === "Digit4") {
+          this.vehicle.autoShift = !this.vehicle.autoShift;
+          this.ui.toast("Transmission [4]: " + (this.vehicle.autoShift ? "AUTOMATIC" : "MANUAL (Q=Down, E=Up)"));
+        } else if (code === "Digit5") {
+          this.toggleCarCarrierLoad();
+        }
         return;
       }
       // 2. ON-FOOT INVENTORY [E] | IN-CAR MANUAL GEAR UP [E] (ONLY when in Manual mode!)

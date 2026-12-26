@@ -191,7 +191,9 @@ Object.assign(KK.Game.prototype, {
     const vs = this.vehicle.vState;
     const vid = vs.vehicleId;
     if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {
-      const slots = ["ap140", "hesh140", "therm140", "rlg140"];
+      const slots = vid === "pzkpfw_140_2"
+        ? ["ap140", "hesh140", "therm140", "rlg140", "siege122"]
+        : ["ap140", "hesh140", "therm140", "rlg140"];
       if (slotNum >= 1 && slotNum <= slots.length) {
         vs.p140ShellType = slots[slotNum - 1];
         if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
