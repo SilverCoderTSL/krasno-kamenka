@@ -578,6 +578,7 @@ Object.assign(KK.Game.prototype, {
       ownedTrailers: this.ownedTrailers,
       ownedBoats: this.ownedBoats,
       ownedPlanes: this.ownedPlanes || {},
+      planeLoadouts: this.planeLoadouts || {},
       ownedWeapons: this.ownedWeapons || { mosin: { mag: 5, reserve: 30 } },
       characterProfile: this.characterProfile || KK.DEFAULT_CHARACTER,
       playerArmor: Math.round(this.playerArmor || 0),
@@ -619,6 +620,9 @@ Object.assign(KK.Game.prototype, {
     }
     if (d.ownedPlanes && typeof d.ownedPlanes === "object") {
       this.ownedPlanes = Object.assign({ an2: false, pelikan: false, sokol700: false, su25: false, f15e: false, falke140: false }, d.ownedPlanes);
+    }
+    if (d.planeLoadouts && typeof d.planeLoadouts === "object") {
+      this.planeLoadouts = Object.assign({}, d.planeLoadouts);
     }
     if (d.progression && this.progression) {
       this.progression.loadSave(d.progression);

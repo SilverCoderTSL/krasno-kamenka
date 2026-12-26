@@ -537,8 +537,10 @@ Object.assign(KK.PlaneManager.prototype, {
           const gAbs = Math.abs(p.gLoad || 1.0);
           const energyRet = sp.energyRetention || 0.80;
           const gBleedDrag = (!p.onGround && gAbs > 1.45) ? Math.pow(gAbs - 1.35, 1.55) * (4.6 - energyRet * 1.9) : 0.0;
-          const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - flapDrag - dmgDrag);
-          const heavyAccelMult = isMriyaMass ? 0.46 : (isIl76Mass ? 0.68 : 1.0);
+          const ordDrag = Math.min(0.28, p.ordnanceDrag || 0); // Internal bays contribute 0.000 drag!
+          const ordMassMult = Math.max(0.80, 1.0 - (p.ordnanceMassKg || 0) / 28000);
+          const effMaxMs = maxMs * Math.max(0.35, 1.0 - gearDrag - flapDrag - dmgDrag - ordDrag * 0.55);
+          const heavyAccelMult = (isMriyaMass ? 0.46 : (isIl76Mass ? 0.68 : 1.0)) * ordMassMult;
           // Fixed Bug #1: use sp.maxKmh (not sp.maxSpeedKmh!)
           const ceilM = sp.serviceCeilingM || (sp.devOnly || (sp.maxKmh || 0) >= 2400 ? 26000 : (sp.military ? 18500 : ((sp.wingspan || 16) > 35 ? 13500 : 7500)));
           p.serviceCeilingM = ceilM;
@@ -556,7 +558,7 @@ Object.assign(KK.PlaneManager.prototype, {
           const thrustAcc = (p.fuel > 0 && !p.ceilingFlameout ? p.throttle * (sp.accel || 24) * heavyAccelMult * avgEngFrac * airDensMult : 0);
           const vRatio = p.speedMs / Math.max(1, effMaxMs);
           // Quadratic parasitic drag (v²): gliding & boom-and-zoom dives retain speed realistically!
-          const aeroDrag = (vRatio * vRatio) * (sp.accel || 24) * (0.94 + gearDrag + flapDrag + dmgDrag) * (1.16 - energyRet * 0.26);
+          const aeroDrag = (vRatio * vRatio) * (sp.accel || 24) * (0.94 + gearDrag + flapDrag + dmgDrag + ordDrag * 1.35) * (1.16 - energyRet * 0.26);
           const gravAcc = p.onGround ? 0 : (-this._tmpFwd.y * 9.81);
           const totalAcc = thrustAcc - aeroDrag - gBleedDrag - rudderSlipDrag - airbrakeDrag - wheelBrakeDrag + gravAcc;
 

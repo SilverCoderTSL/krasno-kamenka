@@ -936,6 +936,9 @@ KK.PlaneManager = class PlaneManager {
     };
     this.spawnedPlanes.push(plane);
     this.lastPlane = plane;
+    if (KK.PlaneHardpoints && KK.PlaneHardpoints.hasHardpoints(plane.id)) {
+      KK.PlaneHardpoints.initPlaneLoadout(plane, typeof window !== "undefined" ? window.__GAME__ : null);
+    }
     if (audio && audio.playWrench) audio.playWrench();
     if (ui) ui.toast(`✈ ${sp.name} rolled onto ${strip.name} runway! Walk up & press [F] or click BOARD!`);
     return plane;
@@ -1185,11 +1188,15 @@ KK.PlaneManager = class PlaneManager {
     }
     const fSpec = plane.fortressSpec || (plane.mesh && plane.mesh.userData && plane.mesh.userData.fortressSpec);
     plane.ammoCannon = plane.spec.ammoCannon || 0;
-    plane.ammoAAM = plane.spec.ammoAAM || 0;
-    plane.ammoAGM = (fSpec && fSpec.ammoAGM !== undefined) ? Math.max(plane.spec.ammoAGM || 0, fSpec.ammoAGM) : (plane.spec.ammoAGM || 0);
-    plane.ammoBombs = plane.spec.ammoBombs || 0;
-    plane.ammoRockets = plane.spec.ammoRockets || 0;
-    plane.ammoOrdnance = plane.ammoAAM + plane.ammoAGM;
+    if (KK.PlaneHardpoints && KK.PlaneHardpoints.hasHardpoints(plane.id)) {
+      KK.PlaneHardpoints.initPlaneLoadout(plane, typeof window !== "undefined" ? window.__GAME__ : null);
+    } else {
+      plane.ammoAAM = plane.spec.ammoAAM || 0;
+      plane.ammoAGM = (fSpec && fSpec.ammoAGM !== undefined) ? Math.max(plane.spec.ammoAGM || 0, fSpec.ammoAGM) : (plane.spec.ammoAGM || 0);
+      plane.ammoBombs = plane.spec.ammoBombs || 0;
+      plane.ammoRockets = plane.spec.ammoRockets || 0;
+      plane.ammoOrdnance = plane.ammoAAM + plane.ammoAGM;
+    }
     plane.flares = plane.spec.flaresMax || 0;
     plane.fireLevel = 0;
     plane.engineTemp = 44;

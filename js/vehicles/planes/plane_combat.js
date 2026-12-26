@@ -32,10 +32,12 @@ Object.assign(KK.PlaneManager.prototype, {
   cycleWeaponMode(plane, dir = 1, ui = null, audio = null, forceMode = null) {
     if (!plane || !plane.spec.military) return;
     const modes = ["CANNON"];
-    if ((plane.spec.ammoAAM || 0) > 0 || (plane.ammoAAM || 0) > 0) modes.push("AAM");
-    if ((plane.spec.ammoAGM || 0) > 0 || (plane.ammoAGM || 0) > 0) modes.push("AGM");
-    if ((plane.spec.ammoBombs || 0) > 0 || (plane.ammoBombs || 0) > 0) modes.push("BOMB");
-    if ((plane.spec.ammoRockets || 0) > 0 || (plane.ammoRockets || 0) > 0) modes.push("ROCKET");
+    const hasHp = Array.isArray(plane.hardpoints) && plane.hardpoints.length > 0;
+    const hpHas = (k) => hasHp && plane.hardpoints.some((h) => h.kind === k);
+    if (hpHas("AAM") || (plane.ammoAAM || 0) > 0 || (!hasHp && (plane.spec.ammoAAM || 0) > 0)) modes.push("AAM");
+    if (hpHas("AGM") || (plane.ammoAGM || 0) > 0 || (!hasHp && (plane.spec.ammoAGM || 0) > 0)) modes.push("AGM");
+    if (hpHas("BOMB") || (plane.ammoBombs || 0) > 0 || (!hasHp && (plane.spec.ammoBombs || 0) > 0)) modes.push("BOMB");
+    if (hpHas("ROCKET") || (plane.ammoRockets || 0) > 0 || (!hasHp && (plane.spec.ammoRockets || 0) > 0)) modes.push("ROCKET");
     if (forceMode && modes.includes(forceMode)) {
       plane.weaponMode = forceMode;
     } else if (forceMode) {
@@ -118,10 +120,22 @@ Object.assign(KK.PlaneManager.prototype, {
       if (game && game.ui) game.ui.toast("💣 Bomb bays EMPTY — rearm at any Airstrip!", true);
       return;
     }
-    plane.ammoBombs--;
+    let firedSt = null;
+    if (KK.PlaneHardpoints && Array.isArray(plane.hardpoints)) {
+      firedSt = KK.PlaneHardpoints.consumeOrdnance(plane, "BOMB");
+    } else {
+      plane.ammoBombs--;
+    }
     plane.ordnanceCd = 0.38;
     const mesh = this._buildBombMesh();
-    const gx = plane.gx, gy = plane.gy - 1.6, gz = plane.gz;
+    this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
+    this._tmpRight.set(1, 0, 0).applyQuaternion(plane.quat).normalize();
+    const lx = firedSt ? firedSt.pos[0] : 0;
+    const ly = firedSt ? (firedSt.pos[1] - 0.55) : -1.6;
+    const lz = firedSt ? firedSt.pos[2] : 0;
+    const gx = plane.gx + this._tmpRight.x * lx + this._tmpFwd.x * lz;
+    const gy = plane.gy + ly;
+    const gz = plane.gz + this._tmpRight.z * lx + this._tmpFwd.z * lz;
     this.world.toLocal(gx, gy, gz, mesh.position);
     this.scene.add(mesh);
     this.activeMissiles.push({
@@ -140,14 +154,21 @@ Object.assign(KK.PlaneManager.prototype, {
       if (game && game.ui) game.ui.toast("🔥 Rocket pods EMPTY — rearm at any Airstrip!", true);
       return;
     }
-    plane.ammoRockets--;
+    let firedSt = null;
+    if (KK.PlaneHardpoints && Array.isArray(plane.hardpoints)) {
+      firedSt = KK.PlaneHardpoints.consumeOrdnance(plane, "ROCKET");
+    } else {
+      plane.ammoRockets--;
+    }
     plane.ordnanceCd = 0.14;
     this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
     this._tmpRight.set(1, 0, 0).applyQuaternion(plane.quat).normalize();
-    const side = (plane.ammoRockets % 2 === 0 ? 1 : -1) * 2.6;
-    const gx = plane.gx + this._tmpRight.x * side + this._tmpFwd.x * 2.5;
-    const gy = plane.gy + this._tmpRight.y * side + this._tmpFwd.y * 2.5 - 0.5;
-    const gz = plane.gz + this._tmpRight.z * side + this._tmpFwd.z * 2.5;
+    const side = firedSt ? firedSt.pos[0] : ((plane.ammoRockets % 2 === 0 ? 1 : -1) * 2.6);
+    const fwdOff = firedSt ? (firedSt.pos[2] + 1.4) : 2.5;
+    const yOff = firedSt ? (firedSt.pos[1] - 0.15) : -0.5;
+    const gx = plane.gx + this._tmpRight.x * side + this._tmpFwd.x * fwdOff;
+    const gy = plane.gy + this._tmpRight.y * side + this._tmpFwd.y * fwdOff + yOff;
+    const gz = plane.gz + this._tmpRight.z * side + this._tmpFwd.z * fwdOff;
     const mesh = new THREE.Mesh(
       new THREE.CylinderGeometry(0.08, 0.09, 1.6, 6),
       new THREE.MeshBasicMaterial({ color: 0xffb703 })
@@ -2042,20 +2063,29 @@ Object.assign(KK.PlaneManager.prototype, {
       else kind = "AAM";
     }
 
+    let firedSt = null;
     if (kind === "AAM") {
       if (plane.ammoAAM <= 0) {
         plane.ordnanceCd = 0.4;
         if (game && game.ui) game.ui.toast(`${plane.spec.aamName || "AAM"} empty! Switch mode [1/2/3] or rearm at Hangar.`, true);
         return;
       }
-      plane.ammoAAM--;
+      if (KK.PlaneHardpoints && Array.isArray(plane.hardpoints)) {
+        firedSt = KK.PlaneHardpoints.consumeOrdnance(plane, "AAM");
+      } else {
+        plane.ammoAAM--;
+      }
     } else {
       if (plane.ammoAGM <= 0) {
         plane.ordnanceCd = 0.4;
         if (game && game.ui) game.ui.toast(`${plane.spec.agmName || "AGM"} empty! Switch mode [1/2/3] or rearm at Hangar.`, true);
         return;
       }
-      plane.ammoAGM--;
+      if (KK.PlaneHardpoints && Array.isArray(plane.hardpoints)) {
+        firedSt = KK.PlaneHardpoints.consumeOrdnance(plane, "AGM");
+      } else {
+        plane.ammoAGM--;
+      }
     }
     plane.ammoOrdnance = plane.ammoAAM + plane.ammoAGM;
     plane.ordnanceCd = 0.85;
@@ -2063,10 +2093,12 @@ Object.assign(KK.PlaneManager.prototype, {
 
     this._tmpFwd.set(0, 0, 1).applyQuaternion(plane.quat).normalize();
     this._tmpRight.set(1, 0, 0).applyQuaternion(plane.quat).normalize();
-    const side = (plane.ammoOrdnance % 2 === 0) ? 1 : -1;
-    const ox = plane.gx + this._tmpRight.x * side * 3.4 + this._tmpFwd.x * 2.5;
-    const oy = plane.gy - 0.85;
-    const oz = plane.gz + this._tmpRight.z * side * 3.4 + this._tmpFwd.z * 2.5;
+    const lx = firedSt ? firedSt.pos[0] : ((plane.ammoOrdnance % 2 === 0 ? 1 : -1) * 3.4);
+    const ly = firedSt ? (firedSt.pos[1] - 0.35) : -0.85;
+    const lz = firedSt ? (firedSt.pos[2] + 1.2) : 2.5;
+    const ox = plane.gx + this._tmpRight.x * lx + this._tmpFwd.x * lz;
+    const oy = plane.gy + this._tmpRight.y * lx + this._tmpFwd.y * lz + ly;
+    const oz = plane.gz + this._tmpRight.z * lx + this._tmpFwd.z * lz;
     const initSpd = Math.max(195, plane.speedMs + 95);
     const vx = this._tmpFwd.x * initSpd, vy = this._tmpFwd.y * initSpd, vz = this._tmpFwd.z * initSpd;
 

@@ -978,9 +978,175 @@ Object.assign(KK.UIManager.prototype, {
       </div>`;
   },
 
+  openHangarLoadout(planeId) {
+    if (!KK.PlaneHardpoints || !KK.PlaneHardpoints.hasHardpoints(planeId)) return;
+    this.hangarLoadoutPlaneId = planeId;
+    const cfg = KK.PlaneHardpoints.getConfig(planeId);
+    this.hangarSelectedStation = (cfg && cfg.stations && cfg.stations[0]) ? cfg.stations[0].id : null;
+    if (this.hangarMirrorMode === undefined) this.hangarMirrorMode = true;
+    this.renderHangar();
+  },
+
+  setHangarStationStore(planeId, stationId, storeId) {
+    const g = this.game;
+    if (!KK.PlaneHardpoints || !KK.PlaneHardpoints.hasHardpoints(planeId)) return;
+    const cfg = KK.PlaneHardpoints.getConfig(planeId);
+    const map = KK.PlaneHardpoints.getSavedLoadout(g, planeId);
+    const st = cfg.stations.find((s) => s.id === stationId);
+    if (!st || !st.allowed.includes(storeId)) return;
+    map[st.id] = storeId;
+    if (this.hangarMirrorMode !== false && st.pair) {
+      const pSt = cfg.stations.find((s) => s.id === st.pair);
+      if (pSt && pSt.allowed.includes(storeId)) map[pSt.id] = storeId;
+    }
+    KK.PlaneHardpoints.setSavedLoadout(g, planeId, map);
+    if (g.audio && g.audio.playThermalClick) g.audio.playThermalClick();
+    this.renderHangar();
+  },
+
+  applyHangarPreset(planeId, presetId) {
+    const g = this.game;
+    if (!KK.PlaneHardpoints) return;
+    KK.PlaneHardpoints.applyPreset(g, planeId, presetId);
+    if (g.audio && g.audio.playWrench) g.audio.playWrench();
+    this.renderHangar();
+  },
+
+  _renderHangarLoadout(el, planeId) {
+    const g = this.game;
+    const sp = KK.PLANES[planeId];
+    const cfg = KK.PlaneHardpoints.getConfig(planeId);
+    if (!sp || !cfg) { this.hangarLoadoutPlaneId = null; this.renderHangar(); return; }
+    const map = KK.PlaneHardpoints.getSavedLoadout(g, planeId);
+    const stats = KK.PlaneHardpoints.computeLoadoutStats(planeId, map);
+    const mirrorOn = this.hangarMirrorMode !== false;
+    const selId = this.hangarSelectedStation || cfg.stations[0].id;
+    const selSt = cfg.stations.find((s) => s.id === selId) || cfg.stations[0];
+    const selPairId = (mirrorOn && selSt && selSt.pair) ? selSt.pair : null;
+    const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
+    const owned = !!(g.ownedPlanes && g.ownedPlanes[planeId]) || (sp.devOnly && isDev);
+
+    // Top-down SVG blueprint silhouettes by airframe shape
+    const svgPaths = {
+      stealth: `<path d="M50 8 L58 24 L92 58 L92 66 L60 56 L58 76 L72 86 L72 91 L54 84 L50 92 L46 84 L28 91 L28 86 L42 76 L40 56 L8 66 L8 58 L42 24 Z" fill="rgba(56,189,248,0.10)" stroke="rgba(125,211,252,0.55)" stroke-width="1.2"/>`,
+      fighter: `<path d="M50 7 L56 26 L90 54 L90 62 L58 55 L58 78 L74 87 L74 92 L54 86 L50 90 L46 86 L26 92 L26 87 L42 78 L42 55 L10 62 L10 54 L44 26 Z" fill="rgba(56,189,248,0.10)" stroke="rgba(125,211,252,0.55)" stroke-width="1.2"/>`,
+      attack:  `<path d="M50 10 L56 28 L94 46 L94 56 L57 54 L55 78 L69 86 L69 91 L52 86 L50 92 L48 86 L31 91 L31 86 L45 78 L43 54 L6 56 L6 46 L44 28 Z" fill="rgba(56,189,248,0.10)" stroke="rgba(125,211,252,0.55)" stroke-width="1.2"/>`,
+      heli:    `<path d="M50 14 L57 26 L57 44 L86 46 L86 54 L57 56 L53 84 L62 88 L62 92 L50 90 L38 92 L38 88 L47 84 L43 56 L14 54 L14 46 L43 44 L43 26 Z" fill="rgba(56,189,248,0.10)" stroke="rgba(125,211,252,0.55)" stroke-width="1.2"/><circle cx="50" cy="46" r="24" fill="none" stroke="rgba(148,163,184,0.22)" stroke-dasharray="3 3" stroke-width="0.9"/>`,
+      heavy:   `<path d="M50 6 L57 20 L57 36 L96 50 L96 58 L57 52 L56 78 L76 86 L76 92 L54 87 L50 92 L46 87 L24 92 L24 86 L44 78 L43 52 L4 58 L4 50 L43 36 L43 20 Z" fill="rgba(56,189,248,0.10)" stroke="rgba(125,211,252,0.55)" stroke-width="1.2"/>`
+    };
+    const bayOverlay = stats.hasInternalBays
+      ? `<rect x="36" y="34" width="28" height="34" rx="4" fill="rgba(6,182,212,0.14)" stroke="#22d3ee" stroke-dasharray="3 2" stroke-width="1.1"/><text x="50" y="32" text-anchor="middle" fill="#22d3ee" font-size="3.6" font-weight="800" letter-spacing="0.5">INTERNAL BAY · 0 DRAG</text>`
+      : "";
+
+    const nodesHtml = cfg.stations.map((st) => {
+      const sid = map[st.id] || "empty";
+      const store = KK.PlaneHardpoints.STORES[sid] || KK.PlaneHardpoints.STORES.empty;
+      const isSel = st.id === selId;
+      const isPair = st.id === selPairId;
+      const isLoaded = sid !== "empty";
+      return `<button class="hp-node ${st.internal ? "internal" : "external"} ${isLoaded ? "loaded" : ""} ${isSel ? "selected" : ""} ${isPair ? "paired" : ""}"
+        style="left:${st.ui[0]}%;top:${st.ui[1]}%;--hp-col:${store.color};"
+        title="${st.label}: ${store.name}${st.internal ? " (Internal Bay — 0% Drag)" : ""}"
+        onclick="window.__GAME__.ui.hangarSelectedStation='${st.id}'; window.__GAME__.ui.renderHangar();">
+        <span class="hp-node-id">${st.id}${st.internal ? "·B" : ""}</span>
+        <b class="hp-node-val">${store.badge}</b>
+      </button>`;
+    }).join("");
+
+    const presetsHtml = Object.entries(cfg.presets || {}).map(([pid, pObj]) => {
+      return `<button class="btn small ghost hp-preset-btn" onclick="window.__GAME__.ui.applyHangarPreset('${planeId}', '${pid}')">${pObj.name}</button>`;
+    }).join("");
+
+    const curStoreId = map[selSt.id] || "empty";
+    const storePickerHtml = selSt.allowed.map((sid) => {
+      const s = KK.PlaneHardpoints.STORES[sid];
+      if (!s) return "";
+      const active = sid === curStoreId;
+      const dragVal = selSt.internal ? 0 : +(s.drag * (selSt.dragMult !== undefined ? selSt.dragMult : 1.0) * 100).toFixed(1);
+      const dragTag = sid === "empty"
+        ? `<span class="hp-drag-zero">0% DRAG</span>`
+        : (selSt.internal
+          ? `<span class="hp-drag-zero">🛡 0% DRAG (BAY)</span>`
+          : `<span class="hp-drag-ext">+${dragVal}% DRAG</span>`);
+      return `<button class="hp-store-opt ${active ? "active" : ""}" style="--hp-col:${s.color};"
+        onclick="window.__GAME__.ui.setHangarStationStore('${planeId}', '${selSt.id}', '${sid}')">
+        <div class="hp-store-top">
+          <strong>${s.short}</strong>
+          ${dragTag}
+        </div>
+        <div class="hp-store-sub">${s.name} ${s.massKg > 0 ? `• ${s.massKg} kg` : ""}</div>
+      </button>`;
+    }).join("");
+
+    const dragPct = +(stats.externalDrag * 100).toFixed(1);
+    const dragLabel = dragPct <= 0.01
+      ? `<b style="color:#2de08b;">0.0% (${stats.internalLoaded > 0 ? "STEALTH CLEAN" : "CLEAN"})</b>`
+      : `<b style="color:${dragPct > 12 ? "#ff5c77" : "#fbbf24"};">+${dragPct}% EXT DRAG</b>`;
+
+    el.innerHTML = `
+      <div class="cpm-service-bar" style="margin-bottom:10px;">
+        <div class="cpm-service-left">
+          <button class="btn small ghost" onclick="window.__GAME__.ui.hangarLoadoutPlaneId=null; window.__GAME__.ui.renderHangar();">← BACK TO HANGAR</button>
+          <strong style="color:#38bdf8;">⚙ ${sp.name} — HARDPOINTS &amp; BAYS</strong>
+        </div>
+        <div style="display:flex;gap:6px;align-items:center;flex-wrap:wrap;">
+          <button class="btn small ${mirrorOn ? "primary" : "ghost"}" onclick="window.__GAME__.ui.hangarMirrorMode=${!mirrorOn}; window.__GAME__.ui.renderHangar();" title="Automatically mirror left/right wing & bay changes">
+            ${mirrorOn ? "⇄ MIRROR L↔R: ON" : "⇄ MIRROR L↔R: OFF"}
+          </button>
+          ${owned ? `<button class="btn accent small" onclick="window.__GAME__.ui.hangarLoadoutPlaneId=null; window.__GAME__.summonPlaneFromHangar('${planeId}', true)">✈ FLY WITH LOADOUT</button>` : ""}
+        </div>
+      </div>
+
+      <div class="hp-presets-row">
+        <span class="small muted" style="font-weight:700;letter-spacing:0.5px;">QUICK PRESETS:</span>
+        ${presetsHtml}
+      </div>
+
+      <div class="hp-workspace">
+        <div class="hp-blueprint-panel">
+          <div class="hp-bp-head">
+            <span>CLICK ANY PYLON OR BAY TO EQUIP</span>
+            <span class="hp-legend"><i class="dot-bay"></i>Internal Bay (0 Drag) <i class="dot-ext"></i>External Pylon</span>
+          </div>
+          <div class="hp-blueprint-stage">
+            <svg viewBox="0 0 100 100" class="hp-plane-svg" preserveAspectRatio="xMidYMid meet">
+              ${svgPaths[cfg.shape] || svgPaths.fighter}
+              ${bayOverlay}
+            </svg>
+            ${nodesHtml}
+          </div>
+        </div>
+
+        <div class="hp-picker-panel">
+          <div class="hp-picker-head">
+            <div>
+              <div class="hp-picker-title">${selSt.label}${selPairId ? " + Mirror Pair" : ""}</div>
+              <div class="small muted">${selSt.internal ? "🛡 Internal Weapons Bay — Zero parasitic drag penalty!" : (selSt.dragMult < 0.8 ? "⚡ Conformal CFT Rack — Low-drag semi-recessed mount" : "⚡ External Underwing Pylon — Adds aerodynamic drag when loaded")}</div>
+            </div>
+            <span class="cpm-pill" style="color:${selSt.internal ? "#22d3ee" : "#fbbf24"};">${selSt.id}</span>
+          </div>
+          <div class="hp-store-list">${storePickerHtml}</div>
+        </div>
+      </div>
+
+      <div class="hp-telemetry-bar">
+        <div class="hp-tel-item"><span>AAM</span><b style="color:#38bdf8;">${stats.ammoAAM}</b></div>
+        <div class="hp-tel-item"><span>AGM</span><b style="color:#f97316;">${stats.ammoAGM}</b></div>
+        <div class="hp-tel-item"><span>BOMBS</span><b style="color:#eab308;">${stats.ammoBombs}</b></div>
+        <div class="hp-tel-item"><span>ROCKETS</span><b style="color:#ef4444;">${stats.ammoRockets}</b></div>
+        ${stats.fuelBonus > 0 ? `<div class="hp-tel-item"><span>DROP TANKS</span><b style="color:#2de08b;">+${stats.fuelBonus}L</b></div>` : ""}
+        <div class="hp-tel-item"><span>PAYLOAD</span><b>${stats.massKg.toLocaleString()} kg</b></div>
+        <div class="hp-tel-item"><span>DRAG PENALTY</span>${dragLabel}</div>
+      </div>`;
+  },
+
   renderHangar() {
     const el = document.getElementById("hangar-content");
     if (!el) return;
+    if (this.hangarLoadoutPlaneId && KK.PlaneHardpoints && KK.PlaneHardpoints.hasHardpoints(this.hangarLoadoutPlaneId)) {
+      this._renderHangarLoadout(el, this.hangarLoadoutPlaneId);
+      return;
+    }
     const g = this.game;
     const stripObj = g.activeHangarStrip;
     const strip = stripObj ? stripObj.strip : (KK.AIRSTRIPS && KK.AIRSTRIPS[0]);
@@ -1033,10 +1199,20 @@ Object.assign(KK.UIManager.prototype, {
       const effPrice = sp.devOnly ? 0 : Math.round(sp.price * discMult);
       const spawned = g.planes && g.planes.spawnedPlanes.find((p) => p.id === pid);
       const spdPct = Math.min(100, Math.round(((sp.maxKmh || 300) / 2400) * 100));
-      const fuelPct = Math.min(100, Math.round(((sp.fuelCapacity || 2000) / 12000) * 100));
-      const armCnt = (sp.ammoAAM || 0) + (sp.ammoAGM || 0) + (sp.ammoBombs || 0) + (sp.ammoRockets || 0);
+      const hasHp = !!(KK.PlaneHardpoints && KK.PlaneHardpoints.hasHardpoints(pid));
+      const hpStats = hasHp ? KK.PlaneHardpoints.computeLoadoutStats(pid, KK.PlaneHardpoints.getSavedLoadout(g, pid)) : null;
+      const fuelCap = (sp.fuelCapacity || 2000) + (hpStats ? hpStats.fuelBonus : 0);
+      const fuelPct = Math.min(100, Math.round((fuelCap / 12000) * 100));
+      const armCnt = hpStats
+        ? (hpStats.ammoAAM + hpStats.ammoAGM + hpStats.ammoBombs + hpStats.ammoRockets)
+        : ((sp.ammoAAM || 0) + (sp.ammoAGM || 0) + (sp.ammoBombs || 0) + (sp.ammoRockets || 0));
       const armPct = sp.military ? Math.min(100, Math.max(15, Math.round((armCnt / 60) * 100))) : Math.min(100, Math.round((((sp.passengerSeats || 0) + 1) / 12) * 100));
       const featTag = sp.vtol ? "VTOL" : (sp.amphibious ? "AMPHIB" : (sp.slingTransport ? "SLING" : (sp.cargoTransport ? "AIRLIFT" : (sp.isHelicopter ? "ROTOR" : "FIXED"))));
+      const hpTag = hpStats
+        ? (hpStats.hasInternalBays && hpStats.externalDrag <= 0.001
+          ? `• <span style="color:#22d3ee;">BAY 0% DRAG</span>`
+          : `• ${hpStats.totalStations} PYLONS`)
+        : (sp.military ? `• ${sp.cannonName ? sp.cannonName.split(" ")[0] : "ARMED"}` : `• ${(sp.passengerSeats || 0) + 1}P`);
       return `<div class="cpm-veh-card ${spawned ? "selected" : ""}" title="${(sp.desc || "").replace(/"/g, "&quot;")}">
         <div class="cpm-veh-top">
           <div class="cpm-veh-title"><strong>${sp.name}</strong></div>
@@ -1050,7 +1226,7 @@ Object.assign(KK.UIManager.prototype, {
             <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, spdPct)}%;background:#38bdf8;"></div></div>
           </div>
           <div class="cpm-sbar">
-            <div class="cpm-sbar-row"><span>FUEL</span><b>${sp.fuelCapacity || 2000}L</b></div>
+            <div class="cpm-sbar-row"><span>FUEL</span><b>${fuelCap}L</b></div>
             <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, fuelPct)}%;background:#2de08b;"></div></div>
           </div>
           <div class="cpm-sbar">
@@ -1061,11 +1237,12 @@ Object.assign(KK.UIManager.prototype, {
         <div class="cpm-veh-foot">
           <div class="cpm-veh-tags">
             <span>${featTag}</span>
-            ${sp.military ? `<span>• ${sp.cannonName ? sp.cannonName.split(" ")[0] : "ARMED"}</span>` : `<span>• ${(sp.passengerSeats || 0) + 1}P</span>`}
+            <span>${hpTag}</span>
           </div>
           <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
             ${owned
               ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">FLY</button>
+                 ${hasHp ? `<button class="btn small" style="border-color:rgba(56,189,248,0.5);color:#7dd3fc;" onclick="window.__GAME__.ui.openHangarLoadout('${pid}')">⚙ LOADOUT</button>` : ""}
                  <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT</button>
                  ${sp.cargoTransport ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnPlane('${pid}')">${sp.slingTransport ? "SLING" : "LOAD"}</button>` : ""}
                  ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">REARM</button>` : ""}`

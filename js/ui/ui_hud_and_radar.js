@@ -646,11 +646,21 @@ Object.assign(KK.UIManager.prototype, {
       setCls("flt-weapons-strip", "hidden", !isArmed);
       if (isArmed) {
         const curWm = activePlane.weaponMode || "CANNON";
-        const modeLabels = { CANNON: "GUNS", AAM: "AAM", AGM: "AGM", BOMB: "BOMBS", ROCKET: "ROCKETS" };
+        const modeLabels = {
+          CANNON: sp.cannonName ? sp.cannonName.split(" ").slice(0, 2).join(" ") : "GUNS",
+          AAM: sp.aamName || "AAM",
+          AGM: sp.agmName || "AGM",
+          BOMB: sp.bombName || "BOMBS",
+          ROCKET: sp.rocketName || "ROCKETS"
+        };
         setTxt("flt-wpn-mode", modeLabels[curWm] || curWm);
         const isLocked = !!(game.planes && game.planes.lockedTargetId);
         setTxt("flt-lock-state", isLocked ? "LOCKED" : (curWm === "BOMB" || curWm === "ROCKET" ? "CCIP" : "SEARCH"));
         setCls("flt-lock-state", "locked", isLocked);
+        const ordDragPct = +((activePlane.ordnanceDrag || 0) * 100).toFixed(1);
+        const hasBayLoaded = Array.isArray(activePlane.hardpoints) && activePlane.hardpoints.some((h) => h.internal && h.rounds > 0);
+        setTxt("flt-drag-pill", ordDragPct > 0.05 ? `DRAG +${ordDragPct}%` : (hasBayLoaded ? "BAY · 0% DRAG" : "CLEAN"));
+        setCls("flt-drag-pill", "ext", ordDragPct > 0.05);
         const setChip = (id, keyN, lbl, val, isSel, show = true) => {
           const el = getEl(id);
           if (!el) return;
@@ -662,12 +672,39 @@ Object.assign(KK.UIManager.prototype, {
             el.innerHTML = html;
           }
         };
+        const hasHp = Array.isArray(activePlane.hardpoints) && activePlane.hardpoints.length > 0;
+        const hpHasKind = (k) => hasHp && activePlane.hardpoints.some((h) => h.kind === k);
         setChip("flt-ammo-gun", "1", "GUN", activePlane.ammoCannon || 0, curWm === "CANNON", true);
-        setChip("flt-ammo-aam", "2", "AA", activePlane.ammoAAM || 0, curWm === "AAM", (sp.ammoAAM || 0) > 0 || (activePlane.ammoAAM || 0) > 0);
-        setChip("flt-ammo-agm", "3", "AG", activePlane.ammoAGM || 0, curWm === "AGM", (sp.ammoAGM || 0) > 0 || (activePlane.ammoAGM || 0) > 0);
-        setChip("flt-ammo-bmb", "4", "BMB", activePlane.ammoBombs || 0, curWm === "BOMB", (sp.ammoBombs || 0) > 0 || (activePlane.ammoBombs || 0) > 0);
-        setChip("flt-ammo-rkt", "5", "RKT", activePlane.ammoRockets || 0, curWm === "ROCKET", (sp.ammoRockets || 0) > 0 || (activePlane.ammoRockets || 0) > 0);
+        setChip("flt-ammo-aam", "2", "AA", activePlane.ammoAAM || 0, curWm === "AAM", hpHasKind("AAM") || (activePlane.ammoAAM || 0) > 0 || (!hasHp && (sp.ammoAAM || 0) > 0));
+        setChip("flt-ammo-agm", "3", "AG", activePlane.ammoAGM || 0, curWm === "AGM", hpHasKind("AGM") || (activePlane.ammoAGM || 0) > 0 || (!hasHp && (sp.ammoAGM || 0) > 0));
+        setChip("flt-ammo-bmb", "4", "BMB", activePlane.ammoBombs || 0, curWm === "BOMB", hpHasKind("BOMB") || (activePlane.ammoBombs || 0) > 0 || (!hasHp && (sp.ammoBombs || 0) > 0));
+        setChip("flt-ammo-rkt", "5", "RKT", activePlane.ammoRockets || 0, curWm === "ROCKET", hpHasKind("ROCKET") || (activePlane.ammoRockets || 0) > 0 || (!hasHp && (sp.ammoRockets || 0) > 0));
         setChip("flt-ammo-flr", "", "FLR", activePlane.flares || 0, false, true);
+
+        const pyEl = getEl("flt-pylon-ribbon");
+        if (pyEl) {
+          if (hasHp) {
+            setCls("flt-pylon-ribbon", "hidden", false);
+            const kCols = { AAM: "#38bdf8", AGM: "#f97316", BOMB: "#eab308", ROCKET: "#ef4444", FUEL: "#2de08b" };
+            let pHtml = "";
+            for (let hi = 0; hi < activePlane.hardpoints.length; hi++) {
+              const hp = activePlane.hardpoints[hi];
+              if (hp.storeId === "empty") continue;
+              const loaded = (hp.kind === "FUEL") || (hp.rounds > 0);
+              const isAct = loaded && hp.kind === curWm;
+              const col = kCols[hp.kind] || "#94a3b8";
+              const cnt = hp.kind === "FUEL" ? "F" : hp.rounds;
+              pHtml += `<span class="flt-pylon-pip ${hp.internal ? "bay" : ""} ${loaded ? "loaded" : ""} ${isAct ? "active-kind" : ""}" style="--pip-col:${col};" title="${hp.label}${hp.internal ? " (Internal Bay)" : ""}">${hp.internal ? "B" : hp.id}:${cnt}</span>`;
+            }
+            if (!pHtml) pHtml = `<span class="flt-pylon-pip">ALL STATIONS CLEAN</span>`;
+            if (pyEl._lastPylonHtml !== pHtml) {
+              pyEl._lastPylonHtml = pHtml;
+              pyEl.innerHTML = pHtml;
+            }
+          } else {
+            setCls("flt-pylon-ribbon", "hidden", true);
+          }
+        }
       }
 
       setTxt("hud-coords", `${(activePlane.gx / 1000).toFixed(2)}km, ${(activePlane.gz / 1000).toFixed(2)}km | AIRBORNE`);
