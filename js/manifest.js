@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.25.0";
+  const VER = "32.26.0";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -200,6 +200,7 @@
       "js/ui/ui_keybinds.js",
       "js/map_ui.js",
       "js/start_menu.js",
+      "js/ui/silhouette_cache.js",
       "js/ui/ui_core.js",
       "js/ui/ui_modals.js",
       "js/ui/ui_hud_and_radar.js"

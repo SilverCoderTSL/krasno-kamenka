@@ -229,6 +229,7 @@ Object.assign(KK.UIManager.prototype, {
             ${active ? `<span class="tag-ok" style="font-size:10px;">ACTIVE</span>` : (owned ? `<span class="cpm-pill" style="color:#2de08b;">OWNED</span>` : `<span class="cpm-pill" style="color:#ffd166;">$${s.price.toLocaleString()}</span>`)}
           </div>
           <div class="cpm-veh-sub">${s.category} • ${installedEng ? installedEng.layout : ""}</div>
+          ${KK.SilhouetteCache ? KK.SilhouetteCache.renderTag("car", vid, s.name) : ""}
           <div class="cpm-spec-bars">
             <div class="cpm-sbar">
               <div class="cpm-sbar-row"><span>HP</span><b>${hpVal}</b></div>
@@ -946,76 +947,125 @@ Object.assign(KK.UIManager.prototype, {
     const strip = stripObj ? stripObj.strip : (KK.AIRSTRIPS && KK.AIRSTRIPS[0]);
     const discMult = (g.progression && g.progression.getCostDiscountMult) ? g.progression.getCostDiscountMult() : 1.0;
     const curSmoke = (g.planes && g.planes.smokeColorId) || "cyan";
+    const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
+
+    if (!this.hangarTab) this.hangarTab = "all";
+    if (!this.hangarClassFilter) this.hangarClassFilter = "all";
+    if (!this.hangarSort) this.hangarSort = "price_asc";
+    const hSearch = (this.hangarSearch || "").trim().toLowerCase();
 
     const smokeSwatches = (KK.SMOKE_COLORS || []).map((c) => `
       <button class="smoke-swatch ${curSmoke === c.id ? "active" : ""}" style="background:${c.hex};color:${c.hex};"
         title="Aerobatic Smoke: ${c.name}" onclick="window.__GAME__.setPlaneSmokeColor('${c.id}')"></button>`).join("");
 
-    const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
-    const companyMeta = {
-      antonov_kb: { name: "Krasno-Antonov Heavy Bureau", sub: "Strategic Airlifters & Utility", color: "#38bdf8" },
-      mil_kamov:  { name: "Oblast Rotorcraft Works", sub: "Transport, Gunship & Police Helicopters", color: "#10b981" },
-      sukhoi_okb: { name: "Sokol & Sukhoi Tactical Design", sub: "Strike, Interceptors & Light Jets", color: "#f59e0b" },
-      directive:  { name: "Silver Directive Skunkworks", sub: "Classified & Experimental Prototypes", color: "#ef4444" }
+    const classifyPlane = (sp) => {
+      if (sp.isHelicopter) return "heli";
+      if (sp.military) return "combat";
+      if (sp.cargoTransport) return "cargo";
+      return "civil";
     };
-    const planeCompany = (pid, sp) => {
-      if (sp.company && companyMeta[sp.company]) return sp.company;
-      if (pid === "an2" || pid === "il76" || pid === "an225" || pid === "an225_mil" || pid === "pelikan") return "antonov_kb";
-      if (sp.isHelicopter) return pid === "ka52_dev" ? "directive" : "mil_kamov";
-      if (pid === "falke140" || pid === "f205e" || sp.devOnly) return "directive";
-      return "sukhoi_okb";
-    };
-    const groups = { antonov_kb: [], mil_kamov: [], sukhoi_okb: [], directive: [] };
-    for (const pid of (KK.PLANE_ORDER || [])) {
-      const sp = KK.PLANES[pid];
-      if (!sp || (sp.devOnly && !isDev)) continue;
-      const cid = planeCompany(pid, sp);
-      if (!groups[cid]) groups[cid] = [];
-      groups[cid].push({ pid, sp });
-    }
 
-    const groupedHtml = Object.keys(groups).map((cid) => {
-      const list = groups[cid];
-      if (!list || list.length === 0) return "";
-      const meta = companyMeta[cid] || { name: cid, sub: "", color: "#38bdf8" };
-      const cardsHtml = list.map(({ pid, sp }) => {
-        const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
-        const effPrice = sp.devOnly ? 0 : Math.round(sp.price * discMult);
-        const spawned = g.planes && g.planes.spawnedPlanes.find((p) => p.id === pid);
-        const featTxt = sp.slingTransport ? `🪝 Sling Hoist [V] (${((sp.slingMaxKg || 35000) / 1000).toFixed(0)}t)` : (sp.cargoTransport ? (sp.rampType === "nose" ? "🚛 Nose Visor [U] • Airlift [V]" : "🚛 Rear Ramp [U] • Airlift [V]") : (sp.vtol ? "VTOL [V]" : (sp.amphibious ? "Amphibious" : (sp.retractableGear ? "Retract Gear [G]" : "Fixed STOL"))));
-        const actionsHtml = owned
-          ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">🛫 FLY</button>
-             ${sp.cargoTransport ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnPlane('${pid}')">${sp.slingTransport ? "🪝 SLING RIG" : "🚛 LOAD RIG"}</button>` : ""}
-             <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT</button>
-             ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">🔧 REARM</button>` : ""}`
-          : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">UNLOCK ($${effPrice.toLocaleString()})</button>`;
-        return KK.UICatalogTemplate.renderCatalogCard({
-          title: `✈ ${sp.name}`,
-          subtitle: sp.role,
-          desc: sp.desc + (sp.military ? `<div style="color:#ffbe0b;margin-top:4px;">⚔ ${sp.cannonName || "Cannon"} • ${sp.ordnanceName || "Ordnance"}</div>` : ""),
-          badge: sp.military ? "MILITARY" : (sp.isHelicopter ? "ROTORCRAFT" : "CIVILIAN"),
-          badgeStyle: sp.military ? "border-color:#ff5c77;color:#ff8fa3;" : "",
-          active: !!spawned,
-          stats: [
-            KK.UICatalogTemplate.renderStatBar("Max Speed", `${sp.maxKmh} km/h`, Math.min(100, (sp.maxKmh / 2400) * 100), "#38bdf8"),
-            KK.UICatalogTemplate.renderStatBar("Seats / Fuel", `${(sp.passengerSeats || 0) + 1} • ${sp.fuelCapacity || 2000}L`, Math.min(100, ((sp.fuelCapacity || 2000) / 12000) * 100), "#2de08b"),
-            `<div class="small" style="grid-column:1/-1;color:#ffd166;">${featTxt}</div>`
-          ],
-          actionsHtml
-        });
-      }).join("");
-      return KK.UICatalogTemplate.renderCompanyHeader(meta.name, list.length, meta.sub, meta.color) + `<div class="hangar-grid">${cardsHtml}</div>`;
+    const allPids = (KK.PLANE_ORDER || []).filter((pid) => {
+      const sp = KK.PLANES[pid];
+      return sp && (!sp.devOnly || isDev);
+    });
+    const ownedCount = allPids.filter((pid) => !!(g.ownedPlanes && g.ownedPlanes[pid]) || (KK.PLANES[pid].devOnly && isDev)).length;
+
+    let filtered = allPids.filter((pid) => {
+      const sp = KK.PLANES[pid];
+      const isOwned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
+      if (this.hangarTab === "owned" && !isOwned) return false;
+      if (this.hangarClassFilter !== "all" && classifyPlane(sp) !== this.hangarClassFilter) return false;
+      if (hSearch && !`${sp.name} ${sp.role || ""} ${sp.desc || ""}`.toLowerCase().includes(hSearch)) return false;
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      const pa = KK.PLANES[a], pb = KK.PLANES[b];
+      if (this.hangarSort === "price_desc") return (pb.price || 0) - (pa.price || 0);
+      if (this.hangarSort === "speed_desc") return (pb.maxKmh || 0) - (pa.maxKmh || 0);
+      if (this.hangarSort === "name_asc") return (pa.name || "").localeCompare(pb.name || "");
+      return (pa.price || 0) - (pb.price || 0);
+    });
+
+    const cardsHtml = filtered.map((pid) => {
+      const sp = KK.PLANES[pid];
+      const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
+      const effPrice = sp.devOnly ? 0 : Math.round(sp.price * discMult);
+      const spawned = g.planes && g.planes.spawnedPlanes.find((p) => p.id === pid);
+      const spdPct = Math.min(100, Math.round(((sp.maxKmh || 300) / 2400) * 100));
+      const fuelPct = Math.min(100, Math.round(((sp.fuelCapacity || 2000) / 12000) * 100));
+      const armCnt = (sp.ammoAAM || 0) + (sp.ammoAGM || 0) + (sp.ammoBombs || 0) + (sp.ammoRockets || 0);
+      const armPct = sp.military ? Math.min(100, Math.max(15, Math.round((armCnt / 60) * 100))) : Math.min(100, Math.round((((sp.passengerSeats || 0) + 1) / 12) * 100));
+      const featTag = sp.vtol ? "VTOL" : (sp.amphibious ? "AMPHIB" : (sp.slingTransport ? "SLING" : (sp.cargoTransport ? "AIRLIFT" : (sp.isHelicopter ? "ROTOR" : "FIXED"))));
+      return `<div class="cpm-veh-card ${spawned ? "selected" : ""}" title="${(sp.desc || "").replace(/"/g, "&quot;")}">
+        <div class="cpm-veh-top">
+          <div class="cpm-veh-title"><strong>${sp.name}</strong></div>
+          ${spawned ? `<span class="tag-ok" style="font-size:10px;">ON TARMAC</span>` : (owned ? `<span class="cpm-pill" style="color:#2de08b;">OWNED</span>` : `<span class="cpm-pill" style="color:#ffd166;">$${effPrice.toLocaleString()}</span>`)}
+        </div>
+        <div class="cpm-veh-sub">${sp.role || "Aircraft"} ${sp.military ? "• COMBAT" : "• CIVIL"}</div>
+        ${KK.SilhouetteCache ? KK.SilhouetteCache.renderTag("plane", pid, sp.name) : ""}
+        <div class="cpm-spec-bars">
+          <div class="cpm-sbar">
+            <div class="cpm-sbar-row"><span>MAX</span><b>${sp.maxKmh} km/h</b></div>
+            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, spdPct)}%;background:#38bdf8;"></div></div>
+          </div>
+          <div class="cpm-sbar">
+            <div class="cpm-sbar-row"><span>FUEL</span><b>${sp.fuelCapacity || 2000}L</b></div>
+            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, fuelPct)}%;background:#2de08b;"></div></div>
+          </div>
+          <div class="cpm-sbar">
+            <div class="cpm-sbar-row"><span>${sp.military ? "ORD" : "SEATS"}</span><b>${sp.military ? (armCnt + " rds") : ((sp.passengerSeats || 0) + 1)}</b></div>
+            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, armPct)}%;background:${sp.military ? "#ff5c77" : "#a78bfa"};"></div></div>
+          </div>
+        </div>
+        <div class="cpm-veh-foot">
+          <div class="cpm-veh-tags">
+            <span>${featTag}</span>
+            ${sp.military ? `<span>• ${sp.cannonName ? sp.cannonName.split(" ")[0] : "ARMED"}</span>` : `<span>• ${(sp.passengerSeats || 0) + 1}P</span>`}
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+            ${owned
+              ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">FLY</button>
+                 <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT</button>
+                 ${sp.cargoTransport ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnPlane('${pid}')">${sp.slingTransport ? "SLING" : "LOAD"}</button>` : ""}
+                 ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">REARM</button>` : ""}`
+              : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">BUY</button>`}
+          </div>
+        </div>
+      </div>`;
     }).join("");
 
+    const chips = [
+      ["all", "ALL"], ["combat", "FIGHTER / CAS"], ["heli", "HELICOPTER"], ["cargo", "CARGO"], ["civil", "CIVIL / PROP"]
+    ].map(([id, lbl]) => `<button class="btn small ${this.hangarClassFilter === id ? "primary" : "ghost"}" onclick="window.__GAME__.ui.hangarClassFilter='${id}'; window.__GAME__.ui.renderHangar();">${lbl}</button>`).join("");
+
     el.innerHTML = `
-      <div class="admin-card" style="margin-bottom:10px;padding:10px 14px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div><b>✈ ${strip ? strip.name.toUpperCase() : "AIRFIELD HANGAR"}</b> <span class="small muted">• Cash: <b style="color:#2de08b;">$${Math.floor(g.money).toLocaleString()}</b></span></div>
+      <div class="cpm-service-bar" style="margin-bottom:10px;">
+        <div class="cpm-service-left">
+          <strong style="color:#38bdf8;">✈ ${strip ? strip.name.toUpperCase() : "AIRFIELD HANGAR"}</strong>
+          <span class="cpm-pill" style="color:#2de08b;">$${Math.floor(g.money).toLocaleString()}</span>
+        </div>
         <div class="smoke-bar" style="margin:0;padding:0;background:none;border:none;">
           <b class="small" style="color:#ffd166;">SMOKE [,]:</b>
           ${smokeSwatches}
         </div>
       </div>
-      ${groupedHtml}`;
+      <div class="sub-tabs" style="margin-bottom:10px;">
+        <button class="sub-tab-btn ${this.hangarTab === "owned" ? "active" : ""}" onclick="window.__GAME__.ui.hangarTab='owned'; window.__GAME__.ui.renderHangar();">MY HANGAR (${ownedCount})</button>
+        <button class="sub-tab-btn ${this.hangarTab === "all" ? "active" : ""}" onclick="window.__GAME__.ui.hangarTab='all'; window.__GAME__.ui.renderHangar();">ALL AIRCRAFT (${allPids.length})</button>
+      </div>
+      <div class="unified-filter-bar">
+        <input type="text" class="admin-search" style="max-width:220px;" placeholder="Search aircraft..." value="${(this.hangarSearch || "").replace(/"/g, "&quot;")}" oninput="window.__GAME__.ui.hangarSearch=this.value; window.__GAME__.ui.renderHangar();" />
+        <div class="unified-chip-row">${chips}</div>
+        <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.hangarSort=this.value; window.__GAME__.ui.renderHangar();">
+          <option value="price_asc" ${this.hangarSort === "price_asc" ? "selected" : ""}>Price ↑</option>
+          <option value="price_desc" ${this.hangarSort === "price_desc" ? "selected" : ""}>Price ↓</option>
+          <option value="speed_desc" ${this.hangarSort === "speed_desc" ? "selected" : ""}>Speed ↓</option>
+          <option value="name_asc" ${this.hangarSort === "name_asc" ? "selected" : ""}>Name A-Z</option>
+        </select>
+      </div>
+      <div class="fleet-grid">${cardsHtml || `<div class="small muted" style="padding:18px;">No aircraft match the current filter.</div>`}</div>`;
   },
 
   renderHarbor() {
@@ -1029,67 +1079,123 @@ Object.assign(KK.UIManager.prototype, {
     const portName = portInfo && portInfo.port ? portInfo.port.name : "Ocean Port";
     const owned = g.ownedBoats || {};
     const curRig = g.vehicle ? g.vehicle.spec : null;
-
     const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
-    let cards = "";
-    for (const bid of Object.keys(KK.BOATS || {})) {
+
+    if (!this.harborTab) this.harborTab = "all";
+    if (!this.harborClassFilter) this.harborClassFilter = "all";
+    if (!this.harborSort) this.harborSort = "price_asc";
+    const bSearch = (this.harborSearch || "").trim().toLowerCase();
+
+    const classifyBoat = (b) => {
+      if (b.isBattleship || b.armed) return "warship";
+      if ((b.maxPayloadKg || 0) > 0) return "cargo";
+      return "craft";
+    };
+
+    const allBids = Object.keys(KK.BOATS || {}).filter((bid) => {
       const b = KK.BOATS[bid];
-      if (!b) continue;
-      if (b.devOnly && !isDev) continue;
+      return b && (!b.devOnly || isDev);
+    });
+    const ownedCount = allBids.filter((bid) => !!owned[bid] || (!!KK.BOATS[bid].devOnly && isDev)).length;
+
+    let filtered = allBids.filter((bid) => {
+      const b = KK.BOATS[bid];
+      const isOwned = !!owned[bid] || (!!b.devOnly && isDev);
+      if (this.harborTab === "owned" && !isOwned) return false;
+      if (this.harborClassFilter !== "all" && classifyBoat(b) !== this.harborClassFilter) return false;
+      if (bSearch && !`${b.name} ${b.desc || ""} ${b.gunName || ""}`.toLowerCase().includes(bSearch)) return false;
+      return true;
+    });
+
+    filtered.sort((a, b) => {
+      const ba = KK.BOATS[a], bb = KK.BOATS[b];
+      if (this.harborSort === "price_desc") return (bb.price || 0) - (ba.price || 0);
+      if (this.harborSort === "speed_desc") return (bb.topSpeedKmh || 0) - (ba.topSpeedKmh || 0);
+      if (this.harborSort === "hp_desc") return (bb.maxHp || 0) - (ba.maxHp || 0);
+      return (ba.price || 0) - (bb.price || 0);
+    });
+
+    const cardsHtml = filtered.map((bid) => {
+      const b = KK.BOATS[bid];
       const isOwned = !!owned[bid] || (!!b.devOnly && isDev);
       const spawned = g.boats ? g.boats.spawnedBoats.find((x) => x.id === bid) : null;
-      const curLoadT = spawned ? (g.boats.getPayloadKg(spawned, g.network ? g.network.remotePlayers : null) / 1000).toFixed(1) : "0.0";
       const maxT = Math.round((b.maxPayloadKg || 0) / 1000);
-      const bayCnt = (b.bays || []).length;
-      const carCap = maxT > 0
-        ? `${maxT}t Payload (${bayCnt} Bay${bayCnt === 1 ? "" : "s"}${spawned ? ` • Loaded: ${curLoadT}t` : ""})`
-        : (b.isBattleship ? "Capital Warship (Armored Deck)" : "1 Person Only (No Vehicles)");
-      const amphTag = b.amphibious ? ' <span style="color:#2de08b;font-weight:800;">• AMPHIBIOUS</span>' : "";
-      const devTag = b.devOnly ? ' <span style="color:#ffd166;font-weight:900;background:rgba(255,209,102,0.14);padding:1px 6px;border-radius:4px;border:1px solid rgba(255,209,102,0.45);">★ DEV-ONLY • PROJECT 23</span>' : "";
-      const armedTag = b.armed ? ` <span style="color:#ff9f1c;font-weight:800;">• ARMED (${b.gunName || "DECK GUNS"})</span>` : "";
       const maxHp = (spawned && spawned.maxHp) || b.maxHp || 200;
       const curHp = spawned ? Math.max(0, Math.round(spawned.hp ?? maxHp)) : maxHp;
       const hpPct = Math.round((curHp / Math.max(1, maxHp)) * 100);
       const needsRepair = !!(spawned && (spawned.sunk || spawned.sinking || curHp < maxHp || (spawned.floodLevel || 0) > 0.02 || (b.armed && (spawned.gunAmmo || 0) < (b.gunAmmo || 0))));
-      const statusTag = spawned
-        ? (spawned.sunk || spawned.sinking
-          ? ' <span style="color:#ff4d4f;font-weight:800;">• SUNK (SALVAGE REQUIRED)</span>'
-          : (hpPct < 100 ? ` <span style="color:#ffd166;font-weight:800;">• HULL ${hpPct}%</span>` : ' <span style="color:#2de08b;font-weight:700;">• HULL 100%</span>'))
-        : "";
-      cards += `
-        <div class="card" style="padding:12px;border:1px solid ${b.devOnly ? '#ffd166' : (isOwned ? '#2de08b' : '#2b3e52')};margin-bottom:10px;">
-          <div style="display:flex;justify-content:space-between;align-items:center;gap:10px;">
-            <div>
-              <b style="font-size:15px;color:#f0f6fc;">${b.name}</b> <span class="small muted">(${b.len}m × ${b.width}m)</span>${devTag}${amphTag}${armedTag}${statusTag}
-              <div class="small muted" style="margin-top:3px;">${b.desc}</div>
-              <div class="small" style="margin-top:5px;color:#80faff;">
-                Top Speed: <b>${b.topSpeedKmh} km/h (${Math.round(b.topSpeedKmh / 1.852)} kts)</b> &nbsp;|&nbsp; Hull: <b>${maxHp} HP (${b.compartments || 3} Bulkheads)</b> &nbsp;|&nbsp; Deck: <b>${carCap}</b>
-              </div>
-            </div>
-            <div style="display:flex;flex-direction:column;gap:6px;min-width:195px;align-items:flex-end;">
-              ${isOwned
-                ? `<button class="btn primary small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', false)">SUMMON TO WATER</button>
-                   <button class="btn accent small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', true)">SUMMON &amp; BOARD HELM</button>
-                   ${needsRepair ? `<button class="btn warn small" onclick="window.__GAME__.repairBoatAtHarbor('${bid}')">${(spawned.sunk || spawned.sinking) ? "SALVAGE &amp; REFLOAT" : "REPAIR &amp; REARM"}</button>` : ""}
-                   ${spawned && !spawned.sunk && maxT > 0 && curRig ? `<button class="btn small" onclick="window.__GAME__.mountCurrentCarOnBoat('${bid}')">LOAD ${curRig.name.split(' ')[0].toUpperCase()} ON DECK</button>` : ""}`
-                : `<button class="btn warn small" onclick="window.__GAME__.buyBoat('${bid}')">UNLOCK ($${b.price.toLocaleString()})</button>`}
-            </div>
+      const spdPct = Math.min(100, Math.round(((b.topSpeedKmh || 40) / 105) * 100));
+      const hullBarPct = Math.min(100, Math.round((maxHp / 6500) * 100));
+      const lenPct = Math.min(100, Math.round(((b.len || 10) / 260) * 100));
+      const classLbl = b.isBattleship ? "BATTLESHIP" : (b.armed ? "WARSHIP" : (maxT > 0 ? `FERRY (${maxT}t)` : "CRAFT"));
+      return `<div class="cpm-veh-card ${spawned ? "selected" : ""}" title="${(b.desc || "").replace(/"/g, "&quot;")}">
+        <div class="cpm-veh-top">
+          <div class="cpm-veh-title"><strong>${b.name}</strong></div>
+          ${spawned
+            ? `<span class="tag-ok" style="font-size:10px;${(spawned.sunk || spawned.sinking) ? "color:#ff4d4f;border-color:#ff4d4f;" : ""}">${(spawned.sunk || spawned.sinking) ? "SUNK" : `IN WATER ${hpPct}%`}</span>`
+            : (isOwned ? `<span class="cpm-pill" style="color:#2de08b;">OWNED</span>` : `<span class="cpm-pill" style="color:#ffd166;">$${b.price.toLocaleString()}</span>`)}
+        </div>
+        <div class="cpm-veh-sub">${classLbl} • ${b.len}m × ${b.width}m ${b.armed ? `• ${b.gunName || "ARMED"}` : ""}</div>
+        ${KK.SilhouetteCache ? KK.SilhouetteCache.renderTag("boat", bid, b.name) : ""}
+        <div class="cpm-spec-bars">
+          <div class="cpm-sbar">
+            <div class="cpm-sbar-row"><span>SPEED</span><b>${Math.round(b.topSpeedKmh / 1.852)} kts</b></div>
+            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, spdPct)}%;background:#38bdf8;"></div></div>
           </div>
-        </div>`;
-    }
+          <div class="cpm-sbar">
+            <div class="cpm-sbar-row"><span>HULL</span><b>${maxHp} HP</b></div>
+            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, hullBarPct)}%;background:#2de08b;"></div></div>
+          </div>
+          <div class="cpm-sbar">
+            <div class="cpm-sbar-row"><span>LENGTH</span><b>${b.len}m</b></div>
+            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, lenPct)}%;background:#fbbf24;"></div></div>
+          </div>
+        </div>
+        <div class="cpm-veh-foot">
+          <div class="cpm-veh-tags">
+            <span>${b.compartments || 3} BLK</span>
+            ${b.amphibious ? `<span>• AMPHIB</span>` : ""}
+            ${maxT > 0 ? `<span>• ${maxT}t DECK</span>` : ""}
+          </div>
+          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+            ${isOwned
+              ? `<button class="btn primary small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', true)">BOARD</button>
+                 <button class="btn small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', false)">LAUNCH</button>
+                 ${needsRepair ? `<button class="btn warn small" onclick="window.__GAME__.repairBoatAtHarbor('${bid}')">${(spawned.sunk || spawned.sinking) ? "SALVAGE" : "REPAIR"}</button>` : ""}
+                 ${spawned && !spawned.sunk && maxT > 0 && curRig ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnBoat('${bid}')">LOAD RIG</button>` : ""}`
+              : `<button class="btn accent small" onclick="window.__GAME__.buyBoat('${bid}')">BUY</button>`}
+          </div>
+        </div>
+      </div>`;
+    }).join("");
+
+    const chips = [
+      ["all", "ALL"], ["warship", "WARSHIPS"], ["cargo", "CARGO / FERRY"], ["craft", "PATROL / CRAFT"]
+    ].map(([id, lbl]) => `<button class="btn small ${this.harborClassFilter === id ? "primary" : "ghost"}" onclick="window.__GAME__.ui.harborClassFilter='${id}'; window.__GAME__.ui.renderHarbor();">${lbl}</button>`).join("");
 
     el.innerHTML = `
-      <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:10px;">
-        <div>
-          <b style="font-size:16px;color:#00e5ff;">⚓ ${portName.toUpperCase()}</b>
-          <div class="small muted">Summoned vessels launch anchored in harbor water — your vehicle stays parked safely on shore!</div>
+      <div class="cpm-service-bar" style="margin-bottom:10px;">
+        <div class="cpm-service-left">
+          <strong style="color:#00e5ff;">⚓ ${portName.toUpperCase()}</strong>
+          <span class="cpm-pill" style="color:#2de08b;">$${Math.floor(g.money).toLocaleString()}</span>
         </div>
-        <div style="font-family:monospace;font-size:15px;color:#2de08b;font-weight:800;">$${Math.floor(g.money).toLocaleString()}</div>
+        <div class="small muted">Summoned vessels anchor in harbor water • Rig stays parked on shore</div>
       </div>
-      ${cards}
-      <div class="small muted" style="margin-top:6px;">
-        <b>Helm Controls:</b> [W/S] Throttle • [A/D] Rudder • [Shift] Flank • [P] Anchor/Cushion • [SPACE] Walk/Helm • [U] Deck Lock/Ramp • [X] Naval X-Ray • [B] Bilge Pump • [T] Damage Control • [R] Switch Shells • [RMB] Director Binoculars • [LMB] Broadside • [G] Decoy Flare • [L] Nav Lights • [K] Searchlight • [H] Foghorn
-      </div>`;
+      <div class="sub-tabs" style="margin-bottom:10px;">
+        <button class="sub-tab-btn ${this.harborTab === "owned" ? "active" : ""}" onclick="window.__GAME__.ui.harborTab='owned'; window.__GAME__.ui.renderHarbor();">MY FLEET (${ownedCount})</button>
+        <button class="sub-tab-btn ${this.harborTab === "all" ? "active" : ""}" onclick="window.__GAME__.ui.harborTab='all'; window.__GAME__.ui.renderHarbor();">ALL VESSELS (${allBids.length})</button>
+      </div>
+      <div class="unified-filter-bar">
+        <input type="text" class="admin-search" style="max-width:220px;" placeholder="Search ships..." value="${(this.harborSearch || "").replace(/"/g, "&quot;")}" oninput="window.__GAME__.ui.harborSearch=this.value; window.__GAME__.ui.renderHarbor();" />
+        <div class="unified-chip-row">${chips}</div>
+        <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.harborSort=this.value; window.__GAME__.ui.renderHarbor();">
+          <option value="price_asc" ${this.harborSort === "price_asc" ? "selected" : ""}>Price ↑</option>
+          <option value="price_desc" ${this.harborSort === "price_desc" ? "selected" : ""}>Price ↓</option>
+          <option value="speed_desc" ${this.harborSort === "speed_desc" ? "selected" : ""}>Speed ↓</option>
+          <option value="hp_desc" ${this.harborSort === "hp_desc" ? "selected" : ""}>Hull HP ↓</option>
+        </select>
+      </div>
+      <div class="fleet-grid">${cardsHtml || `<div class="small muted" style="padding:18px;">No vessels match the current filter.</div>`}</div>`;
   },
 
   renderContracts() {

@@ -437,7 +437,18 @@ Object.assign(KK.PlaneManager.prototype, {
             const heavyInertia = isMriyaClass ? 0.30 : (isIl76Class ? 0.46 : ((sp.wingspan || 14) > 24 ? 0.65 : 1.0));
             // Real G-LOC / Blackout control authority loss
             if (p.glocTimer === undefined) p.glocTimer = 0;
-            if (p.glocTimer > 0) p.glocTimer = Math.max(0, p.glocTimer - stepDt);
+            if (p.glocRecoveryCd === undefined) p.glocRecoveryCd = 0;
+            if (p.glocRecoveryCd > 0) p.glocRecoveryCd = Math.max(0, p.glocRecoveryCd - stepDt);
+            if (p.glocTimer > 0) {
+              p.glocTimer = Math.max(0, p.glocTimer - stepDt);
+              if (p.glocTimer <= 0) {
+                // Pilot regains consciousness: clear blackout & grant 4s grace so G-LOC never loops infinitely
+                p.glocRecoveryCd = 4.0;
+                p.pilotGStamina = Math.max(p.pilotGStamina || 0, 0.58);
+                p.blackoutLevel = 0.42;
+                p.redoutLevel = 0.25;
+              }
+            }
             const maxGLocVisual = Math.max(p.blackoutLevel || 0, p.redoutLevel || 0);
             const gCtrlScale = p.glocTimer > 0
               ? 0.0
@@ -500,7 +511,7 @@ Object.assign(KK.PlaneManager.prototype, {
               p.redoutLevel = Math.max(0.0, p.redoutLevel - 0.65 * stepDt);
             }
             // Trigger full G-LOC unconsciousness when stamina bottoms out or blackout/redout saturates
-            if (p.glocTimer <= 0 && (p.blackoutLevel >= 0.94 || p.redoutLevel >= 0.94 || (p.pilotGStamina <= 0.03 && Math.abs(p.gLoad) > 5.5))) {
+            if (p.glocTimer <= 0 && p.glocRecoveryCd <= 0 && (p.blackoutLevel >= 0.94 || p.redoutLevel >= 0.94 || (p.pilotGStamina <= 0.03 && Math.abs(p.gLoad) > 5.5))) {
               p.glocTimer = 2.8;
               p.blackoutLevel = 1.0;
               if (isActive && game && game.audio && game.audio.playGStrain) game.audio.playGStrain(1.0);
