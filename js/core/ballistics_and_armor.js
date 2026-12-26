@@ -1690,6 +1690,11 @@ Object.assign(KK.Game.prototype, {
     const tip = this._elArmorTip || (this._elArmorTip = document.getElementById("armor-viewer-tooltip"));
     const activeBoat = (this.boats && this.boats.activeBoat && !this.onFoot) ? this.boats.activeBoat : null;
     if (!tip || !this.armorViewerActive || (!activeBoat && !this.vehicleRig) || !this.camera) return;
+    const mp = this._armorMousePx || { x: 0, y: 0 };
+    const cp = this.camera.position, cq = this.camera.quaternion;
+    const sig = `${Math.round(mp.x)},${Math.round(mp.y)}|${cp.x.toFixed(2)},${cp.y.toFixed(2)},${cp.z.toFixed(2)}|${cq.x.toFixed(3)},${cq.y.toFixed(3)},${cq.z.toFixed(3)}|${this._paShellId || ""}|${this._paRangeM || 500}|${activeBoat ? activeBoat.id : (this.activeVehicleId || "")}`;
+    if (this._lastArmorRaySig === sig) return;
+    this._lastArmorRaySig = sig;
     const res = this._raycastArmorViewerHit();
     if (!res) { tip.classList.add("hidden"); return; }
     const { zoneName, ev, isBoat, boat } = res;
@@ -1711,8 +1716,8 @@ Object.assign(KK.Game.prototype, {
       this._lastArmorTipHtml = html;
       tip.innerHTML = html;
     }
-    tip.style.left = Math.min(window.innerWidth - 285, this._armorMousePx.x + 16) + "px";
-    tip.style.top = Math.min(window.innerHeight - 165, this._armorMousePx.y + 16) + "px";
+    tip.style.left = Math.min(window.innerWidth - 285, mp.x + 16) + "px";
+    tip.style.top = Math.min(window.innerHeight - 165, mp.y + 16) + "px";
     tip.classList.remove("hidden");
   },
 

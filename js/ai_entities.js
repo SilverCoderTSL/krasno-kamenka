@@ -979,17 +979,25 @@ KK.EntityManager = class EntityManager {
 
   updateWinchLine(vehicle, remotePlayersMap) {
     if (!vehicle.winch.active) { this.winchGroup.visible = false; return; }
+    if (!this._wAnchorG) {
+      this._wAnchorG = new THREE.Vector3();
+      this._wLocalAtt = new THREE.Vector3();
+      this._wStartG = new THREE.Vector3();
+      this._wStartL = new THREE.Vector3();
+      this._wEndL = new THREE.Vector3();
+      this._wDir = new THREE.Vector3();
+    }
     let anchorG = vehicle.winch.anchorPos;
     if (vehicle.winch.targetPeerId && remotePlayersMap) {
       const rp = remotePlayersMap.get(vehicle.winch.targetPeerId);
-      if (rp) anchorG = new THREE.Vector3(rp.gx, rp.gy + 0.8, rp.gz);
+      if (rp) anchorG = this._wAnchorG.set(rp.gx, rp.gy + 0.8, rp.gz);
     }
     if (!anchorG) { this.winchGroup.visible = false; return; }
     this.winchGroup.visible = true;
-    const localAtt = vehicle.winch.localAttach || new THREE.Vector3(0, 0.62, vehicle.spec.bodyLen * 0.5);
-    const startG = localAtt.clone().applyQuaternion(vehicle.quat).add(vehicle.pos);
-    const startL = this.world.toLocal(startG.x, startG.y, startG.z, new THREE.Vector3());
-    const endL = this.world.toLocal(anchorG.x, anchorG.y, anchorG.z, new THREE.Vector3());
+    const localAtt = vehicle.winch.localAttach || this._wLocalAtt.set(0, 0.62, vehicle.spec.bodyLen * 0.5);
+    const startG = this._wStartG.copy(localAtt).applyQuaternion(vehicle.quat).add(vehicle.pos);
+    const startL = this.world.toLocal(startG.x, startG.y, startG.z, this._wStartL);
+    const endL = this.world.toLocal(anchorG.x, anchorG.y, anchorG.z, this._wEndL);
     const dist = startL.distanceTo(endL);
     const sagAmp = Math.max(0.08, Math.min(2.4, (vehicle.winch.length - dist) * 0.18));
 
@@ -1002,7 +1010,7 @@ KK.EntityManager = class EntityManager {
         startL.z + (endL.z - startL.z) * t
       );
     }
-    const dir = new THREE.Vector3();
+    const dir = this._wDir;
     for (let s = 0; s < 12; s++) {
       const a = this._winchPts[s], b = this._winchPts[s + 1];
       dir.subVectors(b, a);

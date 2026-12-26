@@ -418,10 +418,11 @@ Object.assign(KK.Game.prototype, {
             ? KK.CockpitBuilder.getPassengerSeats(rp.vehicleId)
             : [{ x: 0.42, y: 1.05, z: 0.10 }];
           const seat = seats[Math.min(seats.length - 1, Math.max(0, (this.ridingSeatIdx || 0)))] || { x: 0.42, y: 1.05, z: 0.10 };
-          const eyeOff = new THREE.Vector3(seat.x, (seat.y || 1.05) + 0.18, (seat.z || 0.10) + 0.05).applyQuaternion(rp.quat);
+          const eyeOff = (this._tmpPassEye || (this._tmpPassEye = new THREE.Vector3()))
+            .set(seat.x, (seat.y || 1.05) + 0.18, (seat.z || 0.10) + 0.05).applyQuaternion(rp.quat);
           this.camera.position.set(focusLocal.x + eyeOff.x, focusLocal.y + eyeOff.y, focusLocal.z + eyeOff.z);
           this.camera.up.set(0, 1, 0).applyQuaternion(rp.quat);
-          const lookDir = new THREE.Vector3(
+          const lookDir = (this._tmpPassLook || (this._tmpPassLook = new THREE.Vector3())).set(
             Math.sin(this.camOrbitYaw) * Math.cos(this.camOrbitPitch),
             Math.sin(this.camOrbitPitch),
             Math.cos(this.camOrbitYaw) * Math.cos(this.camOrbitPitch)

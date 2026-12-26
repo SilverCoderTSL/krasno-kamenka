@@ -2975,6 +2975,9 @@ KK.World = class World {
         }
         vOff += count;
         if (mesh.parent) mesh.parent.remove(mesh);
+        if (mesh.userData && mesh.userData.disposeGeo && mesh.geometry) {
+          mesh.geometry.dispose();
+        }
       }
 
       const mergedGeo = new THREE.BufferGeometry();
@@ -2987,6 +2990,7 @@ KK.World = class World {
       const mergedMesh = new THREE.Mesh(mergedGeo, bk.mat);
       mergedMesh.castShadow = !!(opts && opts.castShadow);
       mergedMesh.receiveShadow = !!(opts && opts.receiveShadow);
+      mergedMesh.userData.disposeGeo = true;
       mergedMesh.matrixAutoUpdate = false;
       mergedMesh.updateMatrix();
       rootGrp.add(mergedMesh);

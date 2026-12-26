@@ -690,26 +690,30 @@ Object.assign(KK.Game.prototype, {
         const fz = apN ? apN.gz : (abN ? abN.gz : (this.onFoot && this.playerFoot ? this.playerFoot.z : this.vehicle.pos.z));
         const anchors = this.world.settlementLightAnchors;
         const maxR2 = 240 * 240;
-        const top = [];
+        const topA = this._nightTopA || (this._nightTopA = new Array(poolLen));
+        const topD = this._nightTopD || (this._nightTopD = new Float64Array(poolLen));
+        let topCnt = 0;
         for (let i = 0; i < anchors.length; i++) {
           const a = anchors[i];
           const dx = a.x - fx, dz = a.z - fz;
           const d2 = dx * dx + dz * dz;
           if (d2 > maxR2) continue;
-          if (top.length < poolLen) {
-            top.push({ a, d2 });
-            if (top.length === poolLen) top.sort((u, v) => u.d2 - v.d2);
-          } else if (d2 < top[poolLen - 1].d2) {
-            top[poolLen - 1] = { a, d2 };
-            top.sort((u, v) => u.d2 - v.d2);
+          if (topCnt < poolLen || d2 < topD[poolLen - 1]) {
+            let pos = topCnt < poolLen ? topCnt++ : poolLen - 1;
+            while (pos > 0 && d2 < topD[pos - 1]) {
+              topD[pos] = topD[pos - 1];
+              topA[pos] = topA[pos - 1];
+              pos--;
+            }
+            topD[pos] = d2;
+            topA[pos] = a;
           }
         }
-        top.sort((u, v) => u.d2 - v.d2);
         const ox = this.world.originX, oz = this.world.originZ;
         for (let li = 0; li < poolLen; li++) {
           const pl = this._cityNightLightPool[li];
-          if (li < top.length) {
-            const { a, d2 } = top[li];
+          if (li < topCnt) {
+            const a = topA[li], d2 = topD[li];
             const fade = Math.max(0, Math.min(1, (240 - Math.sqrt(d2)) / 55));
             pl.position.set(a.x - ox, a.y, a.z - oz);
             pl.color.setHex(a.color || 0xffd28a);
@@ -885,7 +889,9 @@ Object.assign(KK.Game.prototype, {
     const focusVx = postPlaneNow ? postPlaneNow.vx : (ridingPlaneEntry ? ridingPlaneEntry.vx : (activeBoatNow ? activeBoatNow.vx : (this.onFoot ? 0 : this.vehicle.vel.x)));
     const focusVz = postPlaneNow ? postPlaneNow.vz : (ridingPlaneEntry ? ridingPlaneEntry.vz : (activeBoatNow ? activeBoatNow.vz : (this.onFoot ? 0 : this.vehicle.vel.z)));
     const inAviationNow = !!(postPlaneNow || ridingPlaneEntry);
-    const desiredFar = inAviationNow ? (KK.LOW_END_LOD ? 7500 : 14500) : (KK.LOW_END_LOD ? 2000 : 4800);
+    const desiredFar = inAviationNow
+      ? (this._presetAirFar || (KK.LOW_END_LOD ? 7500 : 14500))
+      : (this._presetGroundFar || (KK.LOW_END_LOD ? 2000 : 4800));
     // Keep camera.near ultra-tight (0.06m) in 1st-person cockpit cam so steering wheel & dash NEVER clip!
     const desiredNear = inAviationNow ? (this.planeCamMode === 1 ? 0.08 : 0.5) : (this.camMode === 3 ? 0.06 : (this.camMode === 2 ? 0.22 : 0.38));
     if (Math.abs(this.camera.far - desiredFar) > 100 || Math.abs(this.camera.near - desiredNear) > 0.05) {
@@ -1293,77 +1299,129 @@ Object.assign(KK.Game.prototype, {
       }
     }
     const hasLocalPassenger = localPassengerCount > 0;
-    this.vehicleRig.updateVisuals(dt, {
-      ammoRackLIntact: this.ammoRackLIntact, ammoRackRIntact: this.ammoRackRIntact, tankModules: this.tankModules, bm21Rockets: this.vehicle.vState.bm21Rockets, turretPopX: this.turretPopX || 0, turretPopY: this.turretPopY, turretPopZ: this.turretPopZ || 0, turretPopPitch: this.turretPopPitch, turretPopRoll: this.turretPopRoll, burnedOut: !!this.vehicle.vState.burnedOut, gunBlownOff: !!this._tankGunBlownOff, brakeHeat: this.vehicle.brakeHeat || 0, windshieldMud: this.windshieldMud || 0, timeOfDay: this.weather ? this.weather.timeOfDay : 12, engineRunning: this.vehicle.engineRunning, rpm: this.vehicle.rpm, gear: this.vehicle.gear, hasPassenger: hasLocalPassenger, passengerCount: localPassengerCount, glassHp: this.vehicle.vState.health.glass !== undefined ? this.vehicle.vState.health.glass : 100, trackL: this.vehicle.vState.health.trackL !== undefined ? this.vehicle.vState.health.trackL : 100, trackR: this.vehicle.vState.health.trackR !== undefined ? this.vehicle.vState.health.trackR : 100,
-      wheelOffsets: this.vehicle.wheels.map((w) => w.visualOffsetY),
-      wheelSpins: this.vehicle.wheels.map((w) => w.spinAngle),
-      blownTires: this.vehicle.vState.blownTires,
-      steerAngle: this.vehicle.steerAngle, camberDeg: this.vehicle.vState.tuning.camberDeg, toeDeg: this.vehicle.vState.tuning.toeDeg, wheelOffset: this.vehicle.vState.tuning.wheelOffset || 0,
-      headlights: this.vehicle.headlights, lightbar: this.vehicle.lightbar, hasLightbar: !!(this.vehicle.vState.upgrades.ledLightbar && !(this.vehicle.vState.stowedUpgrades && this.vehicle.vState.stowedUpgrades.ledLightbar)), headlightL: this.vehicle.vState.health.headlightL, headlightR: this.vehicle.vState.health.headlightR, lightbarHp: this.vehicle.vState.health.lightbar, taillightL: this.vehicle.vState.health.taillightL, taillightR: this.vehicle.vState.health.taillightR, apsFlashTimer: this.apsFlashTimer, isSchreckensfurst: !!this.vehicle.spec.isSchreckensfurst, braking: this.vehicle.braking,
-      reversing: this.vehicle.reversing, hazards: false, hoodOpen: this.vehicle.hoodOpen,
-      smokeLevel: Math.max(0, smokeLvl), dirtLevel: this.vehicle.vState.dirtLevel, snowLevel: this.vehicle.vState.snowLevel || 0,
-      backfireTimer: this.vehicle.backfireTimer, cargoTilt: this.vehicle.cargoTilt, rideHeight: this.vehicle.vState.tuning.rideHeight,
-      xrayActive: this.xrayActive,
-      inCockpitCam: (!this.onFoot && !this.ridingWithPeerId && this.camMode === 3),
-      isEmpty: this.onFoot || !!this.ridingWithPeerId,
-      hasBtrTurret: (this.vehicle.vState.vehicleId === "komodo_turret" || this.vehicle.vState.vehicleId === "komodo_std" || !!this.vehicle.vState.upgrades.btrTurret),
-      turretYaw: this.btrTurretYaw,
-      rwsYaw: this.p140RwsYaw,
-      rwsPitch: this.p140RwsPitch,
-      gunPitch: this.btrAimPitch,
-      barrelRecoil: this.t72BarrelRecoil,
-      tankFlashTimer: this.t72MainFlash,
-      coaxFlashTimer: this.t72CoaxFlash,
-      t72ReloadTimer: this.t72ReloadTimer,
-      t72ReloadTotal: this.t72ReloadTotal,
-      t72TotalShells: this.vehicle.spec.isSchreckensfurst ? ((this.vehicle.vState.p140ApAmmo || 0) + (this.vehicle.vState.p140HeshAmmo || 0) + (this.vehicle.vState.p140ThermAmmo || 0) + (this.vehicle.vState.p140RlgAmmo || 0)) : ((this.vehicle.vState.t72HeAmmo || 0) + (this.vehicle.vState.t72ApAmmo || 0) + (this.vehicle.vState.t72ThermAmmo || 0)),
-      t72ShellType: this.vehicle.vState.t72ShellType,
-      p140ShellType: this.vehicle.vState.p140ShellType,
-      p140AutoAmmo: this.vehicle.vState.p140AutoAmmo || 0,
-      t72CoaxAmmo: this.vehicle.vState.t72CoaxAmmo || 0,
-      thermalMode: this.thermalMode || 0,
-      barrelHeat: this.barrelHeat || 0, autoBarrelHeat: this.autoBarrelHeat || 0,
-      egtTemp: this.vehicle.egtTemp || 320,
-      waterDepth: this.vehicle.inWaterDepth || 0,
-      hasT72Snorkel: !!this.vehicle.vState.upgrades.t72Snorkel,
-      t72Upgrades: this.vehicle.vState.upgrades,
-      stowedUpgrades: this.vehicle.vState.stowedUpgrades,
-      gradFlashTimer: this.gradFlashTimer,
-      shilkaRadarOn: this.shilkaRadarOn,
-      shilkaActiveBarrel: this.shilkaActiveBarrel,
-      shilkaFlashTimer: this.shilkaFlashTimer,
-      btrFlashTimer: this.btrFlashTimer,
-      wipersOn: this.wipersOn,
-      rpm: this.vehicle.rpm,
-      redlineRpm: (KK.ENGINES[this.vehicle.vState.engineId] || KK.ENGINES.umz_24).redlineRpm,
-      speedKmh: this.vehicle.speedKmh,
-      gear: this.vehicle.gear,
-      boostPsi: this.vehicle.boostPsi,
-      coolantTemp: this.vehicle.coolantTemp,
-      fuelFrac: this.vehicle.vState.fuel / Math.max(1, this.vehicle.spec.fuelCapacity),
-      driveMode: this.vehicle.driveMode,
-      frontLock: this.vehicle.frontLock,
-      rearLock: this.vehicle.rearLock,
-      hasBlown: !!(this.vehicle.vState.blownTires && this.vehicle.vState.blownTires.some(Boolean)),
-      empGlitch: this.empGlitchTimer,
-      empKind: this.empKind,
-      xrayHealth: {
-        engine: (this.vehicle.vState.parts.pistons.hp + this.vehicle.vState.parts.headGasket.hp + this.vehicle.vState.parts.crankshaft.hp) / 3,
-        radiator: this.vehicle.vState.parts.radiator.hp,
-        intercooler: this.vehicle.vState.parts.intercooler.hp,
-        gearbox: (this.vehicle.vState.parts.gearboxGears.hp + this.vehicle.vState.parts.clutchPack.hp) / 2,
-        transfer: this.vehicle.vState.parts.transferCase.hp,
-        driveshaft: this.vehicle.vState.parts.driveshaft.hp,
-        tieRods: this.vehicle.vState.parts.tieRods.hp,
-        shockFL: this.vehicle.vState.parts.shockFL ? this.vehicle.vState.parts.shockFL.hp : 100,
-        shockFR: this.vehicle.vState.parts.shockFR ? this.vehicle.vState.parts.shockFR.hp : 100,
-        shockRL: this.vehicle.vState.parts.shockRL ? this.vehicle.vState.parts.shockRL.hp : 100,
-        shockRR: this.vehicle.vState.parts.shockRR ? this.vehicle.vState.parts.shockRR.hp : 100,
-        brakePads: this.vehicle.vState.parts.brakeSystem ? this.vehicle.vState.parts.brakeSystem.hp : 100,
-        brakeSystem: this.vehicle.vState.parts.brakeSystem ? this.vehicle.vState.parts.brakeSystem.hp : 100,
-        shocksAvg: (this.vehicle.vState.parts.shockFL.hp + this.vehicle.vState.parts.shockFR.hp + this.vehicle.vState.parts.shockRL.hp + this.vehicle.vState.parts.shockRR.hp) / 4
-      }
-    });
+    const veh = this.vehicle, vsV = veh.vState, spV = veh.spec, prtV = vsV.parts;
+    const wLen = veh.wheels.length;
+    let wOffs = this._vehWheelOffsets;
+    let wSpins = this._vehWheelSpins;
+    if (!wOffs || wOffs.length !== wLen) {
+      wOffs = this._vehWheelOffsets = new Array(wLen);
+      wSpins = this._vehWheelSpins = new Array(wLen);
+    }
+    for (let wi = 0; wi < wLen; wi++) {
+      wOffs[wi] = veh.wheels[wi].visualOffsetY;
+      wSpins[wi] = veh.wheels[wi].spinAngle;
+    }
+    const xh = this._vehXrayHealth || (this._vehXrayHealth = {});
+    xh.engine = (prtV.pistons.hp + prtV.headGasket.hp + prtV.crankshaft.hp) / 3;
+    xh.radiator = prtV.radiator.hp;
+    xh.intercooler = prtV.intercooler.hp;
+    xh.gearbox = (prtV.gearboxGears.hp + prtV.clutchPack.hp) / 2;
+    xh.transfer = prtV.transferCase.hp;
+    xh.driveshaft = prtV.driveshaft.hp;
+    xh.tieRods = prtV.tieRods.hp;
+    xh.shockFL = prtV.shockFL ? prtV.shockFL.hp : 100;
+    xh.shockFR = prtV.shockFR ? prtV.shockFR.hp : 100;
+    xh.shockRL = prtV.shockRL ? prtV.shockRL.hp : 100;
+    xh.shockRR = prtV.shockRR ? prtV.shockRR.hp : 100;
+    xh.brakePads = prtV.brakeSystem ? prtV.brakeSystem.hp : 100;
+    xh.brakeSystem = xh.brakePads;
+    xh.shocksAvg = (xh.shockFL + xh.shockFR + xh.shockRL + xh.shockRR) * 0.25;
+
+    const vis = this._vehVisState || (this._vehVisState = {});
+    vis.ammoRackLIntact = this.ammoRackLIntact;
+    vis.ammoRackRIntact = this.ammoRackRIntact;
+    vis.tankModules = this.tankModules;
+    vis.bm21Rockets = vsV.bm21Rockets;
+    vis.turretPopX = this.turretPopX || 0;
+    vis.turretPopY = this.turretPopY;
+    vis.turretPopZ = this.turretPopZ || 0;
+    vis.turretPopPitch = this.turretPopPitch;
+    vis.turretPopRoll = this.turretPopRoll;
+    vis.burnedOut = !!vsV.burnedOut;
+    vis.gunBlownOff = !!this._tankGunBlownOff;
+    vis.brakeHeat = veh.brakeHeat || 0;
+    vis.windshieldMud = this.windshieldMud || 0;
+    vis.timeOfDay = this.weather ? this.weather.timeOfDay : 12;
+    vis.engineRunning = veh.engineRunning;
+    vis.rpm = veh.rpm;
+    vis.gear = veh.gear;
+    vis.hasPassenger = hasLocalPassenger;
+    vis.passengerCount = localPassengerCount;
+    vis.glassHp = vsV.health.glass !== undefined ? vsV.health.glass : 100;
+    vis.trackL = vsV.health.trackL !== undefined ? vsV.health.trackL : 100;
+    vis.trackR = vsV.health.trackR !== undefined ? vsV.health.trackR : 100;
+    vis.wheelOffsets = wOffs;
+    vis.wheelSpins = wSpins;
+    vis.blownTires = vsV.blownTires;
+    vis.steerAngle = veh.steerAngle;
+    vis.camberDeg = vsV.tuning.camberDeg;
+    vis.toeDeg = vsV.tuning.toeDeg;
+    vis.wheelOffset = vsV.tuning.wheelOffset || 0;
+    vis.headlights = veh.headlights;
+    vis.lightbar = veh.lightbar;
+    vis.hasLightbar = !!(vsV.upgrades.ledLightbar && !(vsV.stowedUpgrades && vsV.stowedUpgrades.ledLightbar));
+    vis.headlightL = vsV.health.headlightL;
+    vis.headlightR = vsV.health.headlightR;
+    vis.lightbarHp = vsV.health.lightbar;
+    vis.taillightL = vsV.health.taillightL;
+    vis.taillightR = vsV.health.taillightR;
+    vis.apsFlashTimer = this.apsFlashTimer;
+    vis.isSchreckensfurst = !!spV.isSchreckensfurst;
+    vis.braking = veh.braking;
+    vis.reversing = veh.reversing;
+    vis.hazards = false;
+    vis.hoodOpen = veh.hoodOpen;
+    vis.smokeLevel = Math.max(0, smokeLvl);
+    vis.dirtLevel = vsV.dirtLevel;
+    vis.snowLevel = vsV.snowLevel || 0;
+    vis.backfireTimer = veh.backfireTimer;
+    vis.cargoTilt = veh.cargoTilt;
+    vis.rideHeight = vsV.tuning.rideHeight;
+    vis.xrayActive = this.xrayActive;
+    vis.inCockpitCam = (!this.onFoot && !this.ridingWithPeerId && this.camMode === 3);
+    vis.isEmpty = this.onFoot || !!this.ridingWithPeerId;
+    vis.hasBtrTurret = (vsV.vehicleId === "komodo_turret" || vsV.vehicleId === "komodo_std" || !!vsV.upgrades.btrTurret);
+    vis.turretYaw = this.btrTurretYaw;
+    vis.rwsYaw = this.p140RwsYaw;
+    vis.rwsPitch = this.p140RwsPitch;
+    vis.gunPitch = this.btrAimPitch;
+    vis.barrelRecoil = this.t72BarrelRecoil;
+    vis.tankFlashTimer = this.t72MainFlash;
+    vis.coaxFlashTimer = this.t72CoaxFlash;
+    vis.t72ReloadTimer = this.t72ReloadTimer;
+    vis.t72ReloadTotal = this.t72ReloadTotal;
+    vis.t72TotalShells = spV.isSchreckensfurst ? ((vsV.p140ApAmmo || 0) + (vsV.p140HeshAmmo || 0) + (vsV.p140ThermAmmo || 0) + (vsV.p140RlgAmmo || 0)) : ((vsV.t72HeAmmo || 0) + (vsV.t72ApAmmo || 0) + (vsV.t72ThermAmmo || 0));
+    vis.t72ShellType = vsV.t72ShellType;
+    vis.p140ShellType = vsV.p140ShellType;
+    vis.p140AutoAmmo = vsV.p140AutoAmmo || 0;
+    vis.t72CoaxAmmo = vsV.t72CoaxAmmo || 0;
+    vis.thermalMode = this.thermalMode || 0;
+    vis.barrelHeat = this.barrelHeat || 0;
+    vis.autoBarrelHeat = this.autoBarrelHeat || 0;
+    vis.egtTemp = veh.egtTemp || 320;
+    vis.waterDepth = veh.inWaterDepth || 0;
+    vis.hasT72Snorkel = !!vsV.upgrades.t72Snorkel;
+    vis.t72Upgrades = vsV.upgrades;
+    vis.stowedUpgrades = vsV.stowedUpgrades;
+    vis.gradFlashTimer = this.gradFlashTimer;
+    vis.shilkaRadarOn = this.shilkaRadarOn;
+    vis.shilkaActiveBarrel = this.shilkaActiveBarrel;
+    vis.shilkaFlashTimer = this.shilkaFlashTimer;
+    vis.btrFlashTimer = this.btrFlashTimer;
+    vis.wipersOn = this.wipersOn;
+    vis.redlineRpm = (KK.ENGINES[vsV.engineId] || KK.ENGINES.umz_24).redlineRpm;
+    vis.speedKmh = veh.speedKmh;
+    vis.boostPsi = veh.boostPsi;
+    vis.coolantTemp = veh.coolantTemp;
+    vis.fuelFrac = vsV.fuel / Math.max(1, spV.fuelCapacity);
+    vis.driveMode = veh.driveMode;
+    vis.frontLock = veh.frontLock;
+    vis.rearLock = veh.rearLock;
+    vis.hasBlown = !!(vsV.blownTires && vsV.blownTires.some(Boolean));
+    vis.empGlitch = this.empGlitchTimer;
+    vis.empKind = this.empKind;
+    vis.xrayHealth = xh;
+    this.vehicleRig.updateVisuals(dt, vis);
 
     if (this.onFoot) {
       this.world.toLocal(this.playerFoot.x, this.playerFoot.y, this.playerFoot.z, this.localAvatar.position);
@@ -1634,7 +1692,10 @@ Object.assign(KK.Game.prototype, {
           this.apsFlashTimer = 0.45;
           if (this.audio.playApsIntercept) this.audio.playApsIntercept();
           this.particles.emitCrashBurst(pr.gx, pr.gy, pr.gz, 1.3, "rock", this.weather.weather);
-          this.scene.remove(pr.mesh);
+          if (pr.mesh) {
+            this.scene.remove(pr.mesh);
+            if (this._disposeObject3D) this._disposeObject3D(pr.mesh);
+          }
           this.cryptids.projectiles.splice(i, 1);
         }
       }
@@ -1858,8 +1919,15 @@ Object.assign(KK.Game.prototype, {
         while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
         this.turretSlewErrorDeg = Math.abs(dy * 180 / Math.PI);
 
-        const vCapsLoop = KK.getVehicleCaps ? KK.getVehicleCaps(this.vehicle.spec || curVid) : null;
-        const upgModsLoop = KK.UpgradeRegistry ? KK.UpgradeRegistry.computeModifiers(this.vehicle.vState, this.vehicle.spec) : null;
+        const nowCapsMs = performance.now();
+        if (this._cachedCapsVid !== curVid || !this._cachedCapsTime || (nowCapsMs - this._cachedCapsTime) > 500) {
+          this._cachedCapsVid = curVid;
+          this._cachedCapsTime = nowCapsMs;
+          this._cachedVCaps = KK.getVehicleCaps ? KK.getVehicleCaps(this.vehicle.spec || curVid) : null;
+          this._cachedUpgMods = KK.UpgradeRegistry ? KK.UpgradeRegistry.computeModifiers(this.vehicle.vState, this.vehicle.spec) : null;
+        }
+        const vCapsLoop = this._cachedVCaps;
+        const upgModsLoop = this._cachedUpgMods;
         // 100% Consistent Mechanical Turret Traverse Speed (never snaps or jumps speeds!)
         const fcsMult = ((curVid === "t72" && this.vehicle.vState.upgrades.t72SeismicFcs) ? 1.42 : 1.0) * (upgModsLoop ? upgModsLoop.turretSlewMult : 1.0);
         const ringHp = (this.tankModules && this.tankModules.turretRing !== undefined) ? this.tankModules.turretRing : 100;
@@ -2135,8 +2203,10 @@ Object.assign(KK.Game.prototype, {
         if (rldArc) {
           const totR = Math.max(0.5, this.t72ReloadTotal || 5.5);
           const frac = this.t72ReloadTimer > 0 ? Math.max(0, Math.min(1, 1.0 - this.t72ReloadTimer / totR)) : 1.0;
-          rldArc.style.strokeDashoffset = (201.06 * (1.0 - frac)).toFixed(1);
-          rldArc.style.stroke = this.t72ReloadTimer > 0 ? "#fbbf24" : "#34d399";
+          const dashStr = (201.06 * (1.0 - frac)).toFixed(1);
+          const strokeCol = this.t72ReloadTimer > 0 ? "#fbbf24" : "#34d399";
+          if (rldArc._lastDash !== dashStr) { rldArc._lastDash = dashStr; rldArc.style.strokeDashoffset = dashStr; }
+          if (rldArc._lastStroke !== strokeCol) { rldArc._lastStroke = strokeCol; rldArc.style.stroke = strokeCol; }
         }
 
         // Physical Barrel-Bore Lag Circle (shows mechanical turret slew catching up to aim crosshair!)
@@ -2151,12 +2221,15 @@ Object.assign(KK.Game.prototype, {
             );
             bPt.project(this.camera);
             if (bPt.z < 1 && Math.abs(bPt.x) <= 0.98 && Math.abs(bPt.y) <= 0.98) {
-              brlEl.style.left = ((bPt.x * 0.5 + 0.5) * window.innerWidth) + "px";
-              brlEl.style.top  = ((-bPt.y * 0.5 + 0.5) * window.innerHeight) + "px";
-              brlEl.classList.toggle("aligned", (this.turretSlewErrorDeg || 0) < 1.8);
-              brlEl.classList.remove("hidden");
+              const bLeft = ((bPt.x * 0.5 + 0.5) * window.innerWidth).toFixed(1) + "px";
+              const bTop  = ((-bPt.y * 0.5 + 0.5) * window.innerHeight).toFixed(1) + "px";
+              if (brlEl._lastLeft !== bLeft) { brlEl._lastLeft = bLeft; brlEl.style.left = bLeft; }
+              if (brlEl._lastTop !== bTop) { brlEl._lastTop = bTop; brlEl.style.top = bTop; }
+              const isAl = (this.turretSlewErrorDeg || 0) < 1.8;
+              if (brlEl._lastAl !== isAl) { brlEl._lastAl = isAl; brlEl.classList.toggle("aligned", isAl); }
+              if (brlEl._lastHid !== false) { brlEl._lastHid = false; brlEl.classList.remove("hidden"); }
             } else {
-              brlEl.classList.add("hidden");
+              if (brlEl._lastHid !== true) { brlEl._lastHid = true; brlEl.classList.add("hidden"); }
             }
           }
         }
@@ -2168,13 +2241,18 @@ Object.assign(KK.Game.prototype, {
         const fcsLwrTxt = this._elFcsLwr || (this._elFcsLwr = document.getElementById("fcs-hud-lwr"));
         if (fcsModeTxt) {
           const limTag = this.fcsPitchClamped ? ` ⚠ ${this.fcsPitchClamped}` : "";
-          fcsModeTxt.textContent = this.fcsLaserOn ? `STAB: ON [${rngTxt}]${limTag}` : `STAB: OFF [\`] • ${rngTxt}`;
+          const mStr = this.fcsLaserOn ? `STAB: ON [${rngTxt}]${limTag}` : `STAB: OFF [\`] • ${rngTxt}`;
+          if (fcsModeTxt._lastTxt !== mStr) { fcsModeTxt._lastTxt = mStr; fcsModeTxt.textContent = mStr; }
         }
         if (fcsZoomTxt) {
           const zLabels = ["2.0×", "4.0×", "8.0×", "12.0×"];
-          fcsZoomTxt.textContent = `ZOOM ${zLabels[this.gunnerZoomIdx !== undefined ? this.gunnerZoomIdx : 1] || "4.0×"}`;
+          const zStr = `ZOOM ${zLabels[this.gunnerZoomIdx !== undefined ? this.gunnerZoomIdx : 1] || "4.0×"}`;
+          if (fcsZoomTxt._lastTxt !== zStr) { fcsZoomTxt._lastTxt = zStr; fcsZoomTxt.textContent = zStr; }
         }
-        if (fcsLwrTxt) fcsLwrTxt.textContent = (this.lwrAlertTimer > 0) ? `⚠ LWR: ${this.lwrAlertBearing}` : "";
+        if (fcsLwrTxt) {
+          const lStr = (this.lwrAlertTimer > 0) ? `⚠ LWR: ${this.lwrAlertBearing}` : "";
+          if (fcsLwrTxt._lastTxt !== lStr) { fcsLwrTxt._lastTxt = lStr; fcsLwrTxt.textContent = lStr; }
+        }
 
         let leadShown = false;
         if ((isDigFcs || curVid === "t72" || (this.vehicle && this.vehicle.spec && this.vehicle.spec.hasFcs)) && this.fcsLaserOn && this.camera) {
@@ -2691,7 +2769,10 @@ Object.assign(KK.Game.prototype, {
       }
       if (rp.trailer) {
         if (!rp.trailerRig || rp.trailerRig.spec.id !== rp.trailer.id) {
-          if (rp.trailerRig) this.scene.remove(rp.trailerRig.root);
+          if (rp.trailerRig) {
+            this.scene.remove(rp.trailerRig.root);
+            if (this._disposeObject3D) this._disposeObject3D(rp.trailerRig.root);
+          }
           rp.trailerRig = KK.TrailerBuilder.buildTrailer(rp.trailer.id);
           rp.trailerRig._lastCc = -1;
           this.scene.add(rp.trailerRig.root);
@@ -2716,6 +2797,7 @@ Object.assign(KK.Game.prototype, {
         }
       } else if (rp.trailerRig) {
         this.scene.remove(rp.trailerRig.root);
+        if (this._disposeObject3D) this._disposeObject3D(rp.trailerRig.root);
         rp.trailerRig = null;
       }
     }
@@ -2926,15 +3008,15 @@ Object.assign(KK.Game.prototype, {
                 let lbl = child.name ? `Scene:${child.name.slice(0, 12)}` : "Scene Other";
                 if (this.vehicleRig && child === this.vehicleRig.root) lbl = "Player Vehicle";
                 else if (this.localAvatar && child === this.localAvatar) lbl = "Player Avatar";
-                else if (this.planes && ((this.planes.activePlane && this.planes.activePlane.mesh === child) || (this.planes.list && this.planes.list.some(pl => pl && pl.mesh === child)) || (this.planes.planes && this.planes.planes.some(pl => pl && pl.mesh === child)))) lbl = "Aircraft/Helis";
-                else if (this.boats && ((this.boats.boats && this.boats.boats.some(bt => bt && bt.mesh === child)) || (this.boats.list && this.boats.list.some(bt => bt && bt.mesh === child)))) lbl = "Boats/Ships";
+                else if (this.planes && ((this.planes.activePlane && this.planes.activePlane.mesh === child) || (this.planes.spawnedPlanes && this.planes.spawnedPlanes.some(pl => pl && pl.mesh === child)))) lbl = "Aircraft/Helis";
+                else if (this.boats && ((this.boats.spawnedBoats && this.boats.spawnedBoats.some(bt => bt && bt.mesh === child)) || (this.boats.enemyBoats && this.boats.enemyBoats.some(bt => bt && bt.mesh === child)))) lbl = "Boats/Ships";
                 else if (this.entities && this.entities.npcTraffic && this.entities.npcTraffic.some(tc => tc && tc.rig && tc.rig.root === child)) lbl = "NPC Traffic";
-                else if (this.entities && ((this.entities.animals && this.entities.animals.some(a => a && a.mesh === child)) || (this.entities.townNpcs && this.entities.townNpcs.some(p => p && p.mesh === child)))) lbl = "Wildlife & NPCs";
+                else if ((this.entities && ((this.entities.deers && this.entities.deers.some(a => a && a.mesh === child)) || (this.entities.goats && this.entities.goats.some(a => a && a.mesh === child)) || (this.entities.camels && this.entities.camels.some(a => a && a.mesh === child)))) || (this.townNpcs && this.townNpcs.npcs && this.townNpcs.npcs.some(p => p && p.mesh === child))) lbl = "Wildlife & NPCs";
                 else if (this.weather && (child === this.weather.skyDome || child === this.weather.cloudGroup || child === this.weather.rainLines || child === this.weather.snowPoints || child === this.weather.sunRayGroup || child === this.weather.stars || child === this.weather.sunOrb || child === this.weather.moonOrb)) lbl = "Weather & Sky";
                 else if (this.aiFortress && child === this.aiFortress.group) lbl = "Bastion-140";
                 else if (this.particles && child === this.particles.points) lbl = "Particles";
-                else if (this.police && Array.isArray(this.police.cars) && this.police.cars.some(pc => pc && pc.rig && pc.rig.root === child)) lbl = "Police Cars";
-                else if (this.cryptids && Array.isArray(this.cryptids.entities) && this.cryptids.entities.some(ce => ce && ce.mesh === child)) lbl = "Cryptids";
+                else if (Array.isArray(this.militiaPatrols) && this.militiaPatrols.some(pc => pc && pc.rig && pc.rig.root === child)) lbl = "Police Cars";
+                else if (this.cryptids && Array.isArray(this.cryptids.allList) && this.cryptids.allList.some(ce => ce && ce.mesh === child)) lbl = "Cryptids";
                 else if (this.savannaMechas && Array.isArray(this.savannaMechas.mechas) && this.savannaMechas.mechas.some(mc => mc && mc.root === child && mc.faction === "krasno")) lbl = "Krasno Mechas";
                 else if (this.savannaMechas && Array.isArray(this.savannaMechas.mechas) && this.savannaMechas.mechas.some(mc => mc && mc.root === child)) lbl = "Savanna Mechas";
                 else if (this.krasnoMechas && Array.isArray(this.krasnoMechas.mechas) && this.krasnoMechas.mechas.some(mc => mc && mc.root === child)) lbl = "Krasno Mechas";

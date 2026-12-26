@@ -154,8 +154,10 @@ Object.assign(KK.Game.prototype, {
       KK.CHUNK_RADIUS = 3;
       this.particles.setQuality("high");
     }
+    this._presetGroundFar = p === "potato" ? 1500 : (p === "low" ? 2100 : (p === "med" ? 3400 : 4800));
+    this._presetAirFar    = p === "potato" ? 5500 : (p === "low" ? 7500 : (p === "med" ? 11000 : 14500));
     if (this.camera) {
-      this.camera.far = p === "potato" ? 1500 : (p === "low" ? 2100 : (p === "med" ? 3400 : 4800));
+      this.camera.far = this._presetGroundFar;
       this.camera.updateProjectionMatrix();
     }
     this._savePerfOpts();

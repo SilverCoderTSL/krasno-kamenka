@@ -654,9 +654,13 @@ Object.assign(KK.UIManager.prototype, {
         const setChip = (id, keyN, lbl, val, isSel, show = true) => {
           const el = getEl(id);
           if (!el) return;
-          el.classList.toggle("hidden", !show);
-          el.classList.toggle("active", !!isSel);
-          el.innerHTML = keyN ? `<small>${keyN}</small>${lbl} <b>${val}</b>` : `${lbl} <b>${val}</b>`;
+          setCls(id, "hidden", !show);
+          setCls(id, "active", !!isSel);
+          const html = keyN ? `<small>${keyN}</small>${lbl} <b>${val}</b>` : `${lbl} <b>${val}</b>`;
+          if (el._lastChipHtml !== html) {
+            el._lastChipHtml = html;
+            el.innerHTML = html;
+          }
         };
         setChip("flt-ammo-gun", "1", "GUN", activePlane.ammoCannon || 0, curWm === "CANNON", true);
         setChip("flt-ammo-aam", "2", "AA", activePlane.ammoAAM || 0, curWm === "AAM", (sp.ammoAAM || 0) > 0 || (activePlane.ammoAAM || 0) > 0);
@@ -891,10 +895,14 @@ Object.assign(KK.UIManager.prototype, {
         if (ledWrap && ledWrap.children) {
           const redFlash = spRpmNorm > 0.93 && (Math.floor(performance.now() / 85) % 2 === 0);
           for (let li = 0; li < ledWrap.children.length; li++) {
+            const led = ledWrap.children[li];
             const on = redFlash || spRpmNorm >= (0.48 + li * 0.052);
             const c = !on ? "rgba(255,255,255,0.10)" : (li >= 7 ? "#ff1744" : (li >= 4 ? "#ffd166" : "#00f0ff"));
-            ledWrap.children[li].style.background = c;
-            ledWrap.children[li].style.boxShadow = on ? `0 0 8px ${c}` : "none";
+            if (led._lastBg !== c) {
+              led._lastBg = c;
+              led.style.background = c;
+              led.style.boxShadow = on ? `0 0 8px ${c}` : "none";
+            }
           }
         }
       }
