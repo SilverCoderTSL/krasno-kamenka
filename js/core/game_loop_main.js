@@ -1388,6 +1388,7 @@ Object.assign(KK.Game.prototype, {
     vis.barrelRecoil = this.t72BarrelRecoil;
     vis.tankFlashTimer = this.t72MainFlash;
     vis.coaxFlashTimer = this.t72CoaxFlash;
+    vis.roofMgFlashTimer = this.roofMgFlash || 0;
     vis.t72ReloadTimer = this.t72ReloadTimer;
     vis.t72ReloadTotal = this.t72ReloadTotal;
     vis.t72TotalShells = spV.isSchreckensfurst ? ((vsV.p140ApAmmo || 0) + (vsV.p140HeshAmmo || 0) + (vsV.p140ThermAmmo || 0) + (vsV.p140RlgAmmo || 0)) : ((vsV.t72HeAmmo || 0) + (vsV.t72ApAmmo || 0) + (vsV.t72ThermAmmo || 0));
@@ -1873,6 +1874,8 @@ Object.assign(KK.Game.prototype, {
     if (this.t72MainFlash > 0) this.t72MainFlash = Math.max(0, this.t72MainFlash - dt);
     if (this.t72CoaxCd > 0) this.t72CoaxCd = Math.max(0, this.t72CoaxCd - dt);
     if (this.t72CoaxFlash > 0) this.t72CoaxFlash = Math.max(0, this.t72CoaxFlash - dt);
+    if (this.roofMgCd > 0) this.roofMgCd = Math.max(0, this.roofMgCd - dt);
+    if (this.roofMgFlash > 0) this.roofMgFlash = Math.max(0, this.roofMgFlash - dt);
 
     if (this.gradFireCd > 0) this.gradFireCd = Math.max(0, this.gradFireCd - dt);
     if (this.gradFlashTimer > 0) this.gradFlashTimer = Math.max(0, this.gradFlashTimer - dt);

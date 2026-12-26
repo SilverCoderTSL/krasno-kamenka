@@ -1460,7 +1460,7 @@ KK.VEHICLES = {
     id: "tm_t55", brand: "tonk_museum", name: "T-55A (Model 1962)", category: "36T Cold War Soviet Medium MBT (Tonk Museum)",
     suspensionType: "Torsion-Bar Suspension (10 Starfish Roadwheels w/ Iconic 1-2 Gap)",
     price: 315000, isTracked: true, customRoadWheels: true, rearEngine: true, isTonkMuseum: true,
-    nvdMode: "green_ir", hasFcs: false, hasSmoke: true, gunName: "100mm D-10T2S", gunCaliberMm: 100, coaxCaliberMm: 7.62, reloadSec: 6.6, ammoLabelAP: "3BM8 APDS", ammoLabelHE: "3OF412 HE-FRAG",
+    nvdMode: "green_ir", hasFcs: false, hasSmoke: true, hasDualMg: true, gunName: "100mm D-10T2S", gunCaliberMm: 100, coaxCaliberMm: 7.62, roofMgCaliberMm: 12.7, roofMgName: "12.7mm DShK", reloadSec: 6.6, ammoLabelAP: "3BM8 APDS", ammoLabelHE: "3OF412 HE-FRAG",
     color: "#4b583c", accentColor: "#232a1e", massKg: 36000, cargoSlots: 0, enclosedCargo: true,
     bodyLen: 6.04, bodyWidth: 3.27, bodyHeight: 2.40, cogOffsetY: 0.34, intakeHeight: 1.95,
     fuelCapacity: 960, stockEngineId: "v84ms_v12",
@@ -1482,13 +1482,13 @@ KK.VEHICLES = {
       { id: "L5", x: -1.32, y: 0.44, z: -1.98, steer: true,  steerScale: -0.6, axle: "rear2"  },
       { id: "R5", x:  1.32, y: 0.44, z: -1.98, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
-    desc: 'The most-produced tank in history — Soviet T-55A (1962)! Low-slung 36T hull, cast dome turret, 100mm D-10T2S gun w/ muzzle bore evacuator, 2-axis stabilizer, Luna IR searchlight, rear fuel drums & Active IR Night Vision [Z]!'
+    desc: 'The most-produced tank in history — Soviet T-55A (1962)! Battle-weathered cast dome turret, 100mm D-10T2S gun, 2-axis stabilizer, dual working 7.62mm SGMT Coax + +55° AA 12.7mm DShK Roof MG [Shift], Luna IR & Night Vision [Z]!'
   },
   tm_m48_patton: {
     id: "tm_m48_patton", brand: "tonk_museum", name: "M48A3 Patton (1964)", category: "47.2T Cold War US Medium MBT (Tonk Museum)",
     suspensionType: "Heavy Torsion-Bar Suspension (12 Roadwheels & 5 Return Rollers)",
     price: 330000, isTracked: true, customRoadWheels: true, rearEngine: true, isTonkMuseum: true,
-    nvdMode: "green_ir", hasFcs: false, hasSmoke: true, gunName: "90mm M41", gunCaliberMm: 90, coaxCaliberMm: 12.7, reloadSec: 6.4, ammoLabelAP: "M332 HVAP / AP", ammoLabelHE: "M71 HE",
+    nvdMode: "green_ir", hasFcs: false, hasSmoke: true, hasDualMg: true, gunName: "90mm M41", gunCaliberMm: 90, coaxCaliberMm: 7.62, roofMgCaliberMm: 12.7, roofMgName: "12.7mm M2HB", reloadSec: 6.4, ammoLabelAP: "M332 HVAP / AP", ammoLabelHE: "M71 HE",
     color: "#545e45", accentColor: "#262b21", massKg: 47200, cargoSlots: 0, enclosedCargo: true,
     bodyLen: 6.88, bodyWidth: 3.63, bodyHeight: 3.10, cogOffsetY: 0.42, intakeHeight: 2.25,
     fuelCapacity: 1460, stockEngineId: "rr_meteor_v12",
@@ -1512,7 +1512,7 @@ KK.VEHICLES = {
       { id: "L6", x: -1.44, y: 0.45, z: -2.45, steer: true,  steerScale: -0.6, axle: "rear2"  },
       { id: "R6", x:  1.44, y: 0.45, z: -2.45, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
-    desc: 'Classic American Cold War M48A3 Patton! Cast elliptical boat hull, rounded cast turret w/ stereoscopic rangefinder ears, tall M1 .50-cal cupola, 90mm M41 gun w/ T-shaped muzzle brake & AN/VSS-1 Xenon IR Night Vision [Z]!'
+    desc: 'Classic American Cold War M48A3 Patton! Battle-weathered cast boat hull & turret, 90mm M41 gun w/ T-brake, dual working 7.62mm M73 Coax + articulated M1 Cupola .50-cal M2HB Roof MG [Shift], bustle basket & AN/VSS-1 IR [Z]!'
   },
   tm_chieftain_mk10: {
     id: "tm_chieftain_mk10", brand: "tonk_museum", name: 'FV4201 Chieftain Mk 10 "Stillbrew"', category: "55T Cold War British Heavy MBT (Bovington Exhibit)",

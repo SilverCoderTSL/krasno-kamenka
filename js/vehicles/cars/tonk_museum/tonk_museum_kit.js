@@ -18,6 +18,57 @@
     };
   }
 
+  function makeArmorBumpTex(kind = "cast", seed = 101) {
+    const key = `tm_bump_${kind}_${seed}`;
+    if (_texCache.has(key)) return _texCache.get(key);
+    const cv = document.createElement("canvas");
+    cv.width = 512; cv.height = 256;
+    const g = cv.getContext("2d");
+    const rand = seededRand(seed ^ 0x51a7);
+    g.fillStyle = "#808080";
+    g.fillRect(0, 0, 512, 256);
+
+    if (kind === "cast") {
+      // Foundry sand-cast steel pitting & pebbled grain
+      for (let i = 0; i < 2400; i++) {
+        const v = 104 + Math.floor(rand() * 48);
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        const r = 0.8 + rand() * 2.2;
+        g.fillRect(rand() * 512, rand() * 256, r, r);
+      }
+      // Subtle cast mold seam + shell-graze dings
+      g.strokeStyle = "rgba(185,185,185,0.45)";
+      g.lineWidth = 2.2;
+      g.beginPath(); g.moveTo(0, 128); g.lineTo(512, 128); g.stroke();
+      for (let i = 0; i < 22; i++) {
+        const dx = rand() * 512, dy = rand() * 256;
+        g.fillStyle = "rgba(45,45,45,0.55)";
+        g.beginPath(); g.arc(dx, dy, 1.5 + rand() * 3.5, 0, Math.PI * 2); g.fill();
+      }
+    } else {
+      // Rolled homogeneous armor plate seams, weld beads & fine scratches
+      for (let i = 0; i < 900; i++) {
+        const v = 114 + Math.floor(rand() * 28);
+        g.fillStyle = `rgb(${v},${v},${v})`;
+        g.fillRect(rand() * 512, rand() * 256, 2 + rand() * 6, 1 + rand() * 2);
+      }
+      g.strokeStyle = "rgba(60,60,60,0.65)";
+      g.lineWidth = 2;
+      g.strokeRect(4, 4, 504, 248);
+      g.beginPath(); g.moveTo(256, 4); g.lineTo(256, 252); g.stroke();
+      // Weld bead ripples along plate borders
+      for (let x = 8; x < 504; x += 7) {
+        g.fillStyle = "rgba(210,210,210,0.42)";
+        g.fillRect(x, 3, 4, 3);
+        g.fillRect(x, 250, 4, 3);
+      }
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    _texCache.set(key, tex);
+    return tex;
+  }
+
   function makeHistoricalPaintTex(scheme = "olive_drab", seed = 101) {
     const key = `tm_paint_${scheme}_${seed}`;
     if (_texCache.has(key)) return _texCache.get(key);
@@ -27,8 +78,8 @@
     const rand = seededRand(seed);
 
     const palettes = {
-      olive_drab:  ["#495339", "#3f4831", "#525d42"],
-      soviet_4bo:  ["#3f4d34", "#35412b", "#4a5a3d"],
+      olive_drab:  ["#495339", "#3c452e", "#586346"],
+      soviet_4bo:  ["#3f4d34", "#333f29", "#4f5f41"],
       dunkelgelb:  ["#b5a06d", "#a5905e", "#c2ae7a"],
       panther_3t:  ["#b8a26d", "#5b6944", "#704231"],
       brit_green:  ["#3a4332", "#31392a", "#444e3b"],
@@ -48,31 +99,101 @@
         g.fill();
       }
     } else {
-      for (let i = 0; i < 24; i++) {
+      // Sun-faded blotches & field repaint modulation
+      for (let i = 0; i < 34; i++) {
         g.fillStyle = rand() > 0.5 ? pal[1] : pal[2];
-        g.globalAlpha = 0.22;
-        g.fillRect(rand() * 512, rand() * 256, 36 + rand() * 80, 18 + rand() * 44);
+        g.globalAlpha = 0.24;
+        g.beginPath();
+        g.ellipse(rand() * 512, rand() * 256, 26 + rand() * 74, 14 + rand() * 38, rand() * Math.PI, 0, Math.PI * 2);
+        g.fill();
       }
       g.globalAlpha = 1.0;
     }
 
-    g.strokeStyle = "rgba(18, 20, 16, 0.35)";
-    g.lineWidth = 2;
+    // Panel edge wear & dark primer/steel chipping
+    g.strokeStyle = "rgba(18, 20, 16, 0.42)";
+    g.lineWidth = 2.5;
     g.strokeRect(4, 4, 504, 248);
-    for (let i = 0; i < 90; i++) {
-      g.strokeStyle = rand() > 0.5 ? "rgba(235,230,210,0.09)" : "rgba(15,15,12,0.18)";
-      g.lineWidth = 1;
+    for (let i = 0; i < 140; i++) {
+      const r = rand();
+      g.strokeStyle = r > 0.65 ? "rgba(225,220,200,0.14)" : (r > 0.28 ? "rgba(18,19,17,0.34)" : "rgba(115,62,28,0.28)");
+      g.lineWidth = 0.8 + rand() * 1.4;
       const sx = rand() * 512, sy = rand() * 256;
-      g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + (rand() - 0.5) * 26, sy + (rand() - 0.5) * 12); g.stroke();
+      g.beginPath(); g.moveTo(sx, sy); g.lineTo(sx + (rand() - 0.5) * 32, sy + (rand() - 0.5) * 14); g.stroke();
     }
-    const grime = g.createLinearGradient(0, 180, 0, 256);
-    grime.addColorStop(0, "rgba(38, 30, 20, 0)");
-    grime.addColorStop(1, "rgba(38, 30, 20, 0.36)");
+    // Vertical rainwater rust & oil streaks
+    for (let i = 0; i < 36; i++) {
+      const rx = rand() * 512, ry = 14 + rand() * 140, rh = 24 + rand() * 68;
+      const st = g.createLinearGradient(0, ry, 0, ry + rh);
+      st.addColorStop(0, rand() > 0.45 ? "rgba(92,48,22,0.26)" : "rgba(16,18,15,0.28)");
+      st.addColorStop(1, "rgba(20,18,15,0)");
+      g.fillStyle = st;
+      g.fillRect(rx, ry, 2 + rand() * 4, rh);
+    }
+    // Fine metallic paint chips along worn ridges
+    for (let i = 0; i < 85; i++) {
+      g.fillStyle = rand() > 0.35 ? "rgba(38,42,45,0.42)" : "rgba(112,68,34,0.32)";
+      g.fillRect(rand() * 512, rand() * 256, 1.5 + rand() * 4.5, 1 + rand() * 2.5);
+    }
+    // Lower-hull dried mud & dust gradient
+    const grime = g.createLinearGradient(0, 168, 0, 256);
+    grime.addColorStop(0, "rgba(58, 46, 30, 0)");
+    grime.addColorStop(0.55, "rgba(58, 46, 30, 0.24)");
+    grime.addColorStop(1, "rgba(44, 34, 22, 0.52)");
     g.fillStyle = grime;
-    g.fillRect(0, 180, 512, 76);
+    g.fillRect(0, 168, 512, 88);
 
     const tex = new THREE.CanvasTexture(cv);
     tex.wrapS = THREE.RepeatWrapping; tex.wrapT = THREE.RepeatWrapping;
+    tex.colorSpace = THREE.SRGBColorSpace;
+    _texCache.set(key, tex);
+    return tex;
+  }
+
+  // Painted-on weathered turret wrap (marks curved cast turrets directly — zero floating slabs!)
+  function makeTurretWrapTex(scheme = "soviet_4bo", seed = 101, markingText = "55", fgHex = "#ece7d8") {
+    const key = `tm_twrap_${scheme}_${seed}_${markingText}`;
+    if (_texCache.has(key)) return _texCache.get(key);
+    const baseTex = makeHistoricalPaintTex(scheme, seed);
+    const cv = document.createElement("canvas");
+    cv.width = 1024; cv.height = 512;
+    const g = cv.getContext("2d");
+    const rand = seededRand(seed ^ 0x9931);
+    // Tile base weathered paint across the spherical UV wrap
+    g.drawImage(baseTex.image, 0, 0, 512, 256, 0, 0, 512, 256);
+    g.drawImage(baseTex.image, 0, 0, 512, 256, 512, 0, 512, 256);
+    g.drawImage(baseTex.image, 0, 0, 512, 256, 0, 256, 512, 256);
+    g.drawImage(baseTex.image, 0, 0, 512, 256, 512, 256, 512, 256);
+
+    // Subtle soot darkening near roof hatch & lower turret ring dust
+    const ringDust = g.createLinearGradient(0, 380, 0, 512);
+    ringDust.addColorStop(0, "rgba(42,34,24,0)");
+    ringDust.addColorStop(1, "rgba(38,30,20,0.44)");
+    g.fillStyle = ringDust;
+    g.fillRect(0, 380, 1024, 132);
+
+    if (markingText) {
+      g.save();
+      g.font = "900 54px monospace";
+      g.textAlign = "center";
+      g.textBaseline = "middle";
+      g.fillStyle = fgHex;
+      g.globalAlpha = 0.84;
+      // On Three.js SphereGeometry, u=0.0/0.5 are ±X turret flanks, v~0.62 is mid-cheek
+      for (const ux of [248, 776]) {
+        g.fillText(markingText, ux, 315);
+        // Distress / chip the stenciled paint so it looks field-worn!
+        g.globalAlpha = 0.55;
+        for (let c = 0; c < 42; c++) {
+          g.fillStyle = c % 3 === 0 ? "rgba(28,32,24,0.65)" : "rgba(65,76,52,0.60)";
+          g.fillRect(ux - 75 + rand() * 150, 286 + rand() * 58, 2 + rand() * 7, 1.5 + rand() * 4);
+        }
+        g.fillStyle = fgHex;
+        g.globalAlpha = 0.84;
+      }
+      g.restore();
+    }
+    const tex = new THREE.CanvasTexture(cv);
     tex.colorSpace = THREE.SRGBColorSpace;
     _texCache.set(key, tex);
     return tex;
@@ -102,12 +223,18 @@
     return tex;
   }
 
-  function createMaterials(scheme = "olive_drab", seed = 101) {
+  function createMaterials(scheme = "olive_drab", seed = 101, opts = null) {
     const tex = makeHistoricalPaintTex(scheme, seed);
+    const bumpHull = makeArmorBumpTex(opts && opts.castHull ? "cast" : "rolled", seed);
+    const bumpTur = makeArmorBumpTex(opts && opts.castTurret ? "cast" : "rolled", seed + 7);
+    const turTex = (opts && opts.turretMarking)
+      ? makeTurretWrapTex(scheme, seed, opts.turretMarking, opts.markingColor || "#ece7d8")
+      : tex;
     return {
-      matHull: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.72, metalness: 0.24 }),
-      matTurret: new THREE.MeshStandardMaterial({ map: tex, roughness: 0.70, metalness: 0.26 }),
-      matDark: new THREE.MeshStandardMaterial({ color: 0x1e211d, roughness: 0.78, metalness: 0.38 }),
+      matHull: new THREE.MeshStandardMaterial({ map: tex, bumpMap: bumpHull, bumpScale: (opts && opts.castHull) ? 0.045 : 0.025, roughness: 0.78, metalness: 0.24 }),
+      matTurret: new THREE.MeshStandardMaterial({ map: turTex, bumpMap: bumpTur, bumpScale: (opts && opts.castTurret) ? 0.052 : 0.028, roughness: 0.76, metalness: 0.26 }),
+      matTurretPlain: new THREE.MeshStandardMaterial({ map: tex, bumpMap: bumpTur, bumpScale: (opts && opts.castTurret) ? 0.045 : 0.025, roughness: 0.76, metalness: 0.26 }),
+      matDark: new THREE.MeshStandardMaterial({ color: 0x1e211d, roughness: 0.80, metalness: 0.36 }),
       matSteel: new THREE.MeshStandardMaterial({ color: 0x454a4f, roughness: 0.48, metalness: 0.72 }),
       matSteelDk: new THREE.MeshStandardMaterial({ color: 0x25282b, roughness: 0.58, metalness: 0.64 }),
       matTrack: new THREE.MeshStandardMaterial({ color: 0x1a1b19, roughness: 0.92, metalness: 0.26 }),

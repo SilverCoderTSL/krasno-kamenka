@@ -142,6 +142,7 @@ Object.assign(KK.VehicleBuilder, {
       p140RwsPivot,
       p140RwsGunPitch,
       p140RwsMuzzleTip,
+      roofMgFlash: null,
       matMainBarrelHot,
       matAutoBarrelHot,
       plateText,
@@ -150,6 +151,7 @@ Object.assign(KK.VehicleBuilder, {
       hlSpread,
       roundHL
     };
+    let roofMgFlash = null;
     const _carBuilder = this._carBuilders && this._carBuilders[vehicleId];
     if (_carBuilder) {
       _carBuilder.call(this, _ctx);
@@ -183,6 +185,7 @@ Object.assign(KK.VehicleBuilder, {
         p140RwsPivot,
         p140RwsGunPitch,
         p140RwsMuzzleTip,
+        roofMgFlash,
         matMainBarrelHot,
         matAutoBarrelHot,
         plateText,
@@ -2732,6 +2735,7 @@ Object.assign(KK.VehicleBuilder, {
           }
           if (tankMainFlash) tankMainFlash.visible = (state.tankFlashTimer || 0) > 0;
           if (tankCoaxFlash) tankCoaxFlash.visible = (state.coaxFlashTimer || 0) > 0;
+          if (roofMgFlash) roofMgFlash.visible = (state.roofMgFlashTimer || 0) > 0;
         }
 
         // Gold-standard PzKpfw 140A4 live per-frame animation hook (fans, FLIR mast scan, whip antenna sway, LWS/APS LEDs)

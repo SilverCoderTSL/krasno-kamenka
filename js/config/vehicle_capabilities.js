@@ -125,17 +125,19 @@
     },
     tm_t55: {
       isArmored: true, isTank: true, isHeavyMbt: false,
-      hasTurret: true, hasRws: false, hasStabilizer: true,
+      hasTurret: true, hasRws: true, hasStabilizer: true,
       turretYawRate: 0.45, turretFrozenYawRate: 0.54,
       turretPitchRate: 0.34, turretFrozenPitchRate: 0.40,
+      rwsYawRate: 1.85, rwsPitchRate: 1.25,
       minPitch: -0.087, maxPitch: 0.314,
-      mainCaliberMm: 100, secondaryCaliberMm: 7.62
+      mainCaliberMm: 100, secondaryCaliberMm: 12.7
     },
     tm_m48_patton: {
       isArmored: true, isTank: true, isHeavyMbt: true,
-      hasTurret: true, hasRws: false, hasStabilizer: false,
+      hasTurret: true, hasRws: true, hasStabilizer: false,
       turretYawRate: 0.48, turretFrozenYawRate: 0.56,
       turretPitchRate: 0.34, turretFrozenPitchRate: 0.40,
+      rwsYawRate: 1.85, rwsPitchRate: 1.25,
       minPitch: -0.157, maxPitch: 0.332,
       mainCaliberMm: 90, secondaryCaliberMm: 12.7
     },

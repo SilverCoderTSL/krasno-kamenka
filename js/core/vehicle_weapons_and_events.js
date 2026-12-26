@@ -449,19 +449,112 @@ Object.assign(KK.Game.prototype, {
     this.network.send(pktT);
   },
 
-  // SECONDARY: T-72B ROOF-MOUNTED 14.5mm HEAVY MACHINE GUN (Middle-Click OR Hold [Shift]!)
+  // SHARED BALLISTIC TRACER & HITSCAN HELPER FOR TANK COAXIAL & ROOF HEAVY MGs
+  _fireTankMgBullet(muzzleG, aimDir, calMm, tracerCol, tracerRad, hitLabel, footDmg) {
+    const vs = this.vehicle.vState;
+    const v0Cx = calMm >= 12 ? 860 : 820, gCx = 9.81;
+    const dropCx = (d) => { const t = d / v0Cx; return 0.5 * gCx * t * t; };
+    const maxRange = calMm >= 12 ? 320 : 240;
+    const wallCx = (this.world && this.world.raycastBuildingColliders)
+      ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, maxRange) : null;
+    let limCx = wallCx ? wallCx.t : maxRange;
+    let endPt = wallCx ? new THREE.Vector3(wallCx.x, wallCx.y, wallCx.z) : muzzleG.clone().addScaledVector(aimDir, maxRange);
+    let hitRemoteCx = null;
+    const obbCx = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx);
+    if (obbCx) { limCx = obbCx.t; endPt.set(obbCx.x, obbCx.y, obbCx.z); hitRemoteCx = obbCx; }
+    const mHitCx = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, calMm, this.particles, this.audio) : null;
+    if (mHitCx) { limCx = mHitCx.t; endPt.set(mHitCx.x, mHitCx.y, mHitCx.z); hitRemoteCx = null; }
+    const fHitCx = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, calMm >= 12 ? 26 : 16, calMm, this) : null;
+    if (fHitCx) { limCx = fHitCx.t; endPt.set(fHitCx.x, fHitCx.y, fHitCx.z); hitRemoteCx = null; }
+    let hitFootCx = null;
+    const gHitCx = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, calMm, footDmg, hitLabel);
+    if (gHitCx) { limCx = gHitCx.t; endPt.set(gHitCx.x, gHitCx.y, gHitCx.z); hitRemoteCx = null; if (gHitCx.kind === "remote_foot") hitFootCx = gHitCx; }
+    let hitWallCx = !!wallCx && limCx === wallCx.t;
+    let hitDistCx = limCx;
+    for (let s = 2.5; s < limCx; s += 4.5) {
+      const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s - dropCx(s), rz = muzzleG.z + aimDir.z * s;
+      let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, !!(vs.upgrades && vs.upgrades.t72AcousticJammer)); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, calMm);
+      if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, calMm >= 12 ? 20 : 12, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; this.particles.emitCrashBurst(rx, ry, rz, 0.7, "rock", this.weather.weather); break; }
+      const gh = this.world.getTerrainInfo(rx, rz, false).height;
+      if (ry <= gh) { endPt.set(rx, gh, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.5, "rock", this.weather.weather); break; }
+    }
+    if (hitDistCx === limCx && !hitRemoteCx) endPt.y -= dropCx(limCx);
+    if (hitWallCx) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, 0.55, "rock", this.weather.weather);
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDistCx, v0Cx, gCx, tracerCol, tracerRad);
+    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, tracerCol, tracerRad);
+    this.audio.playKPVTShot(calMm, 0);
+    if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.fatApeFarm.triggerRage(this.ui, this.audio);
+    const pktCx = {
+      type: "weapon_fire", cal: calMm,
+      x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
+      ox: +muzzleG.x.toFixed(1), oy: +muzzleG.y.toFixed(1), oz: +muzzleG.z.toFixed(1),
+      x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
+    };
+    if (hitRemoteCx && hitRemoteCx.rp) {
+      pktCx.hp = hitRemoteCx.rp.peerId;
+      pktCx.hlx = +hitRemoteCx.lx.toFixed(2); pktCx.hly = +hitRemoteCx.ly.toFixed(2); pktCx.hlz = +hitRemoteCx.lz.toFixed(2);
+      pktCx.hpart = hitRemoteCx.part;
+      pktCx.hnx = +hitRemoteCx.nx.toFixed(2); pktCx.hny = +hitRemoteCx.ny.toFixed(2); pktCx.hnz = +hitRemoteCx.nz.toFixed(2);
+    }
+    if (hitFootCx && hitFootCx.pid) { pktCx.hitPid = hitFootCx.pid; pktCx.hitDmg = footDmg; }
+    this.network.send(pktCx);
+  },
+
+  // SECONDARY: TANK COAXIAL & ROOF HEAVY MACHINE GUNS (Middle-Click OR Hold [Shift]!)
   fireT72Coax145() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) { this.fireP140AutoKanone40mm(); return; }
-    const isTmCx = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum);
-    if ((vs.vehicleId !== "t72" && vs.vehicleId !== "harimau" && !isTmCx) || this.t72CoaxCd > 0) return;
-    if (isTmCx && vs.t72CoaxAmmo === undefined) vs.t72CoaxAmmo = 450;
+    const spec = this.vehicle && this.vehicle.spec;
+    if (spec && spec.isSchreckensfurst) { this.fireP140AutoKanone40mm(); return; }
+    const isTmCx = !!(spec && spec.isTonkMuseum);
+    const isDualMg = !!(spec && spec.hasDualMg);
+    if (vs.vehicleId !== "t72" && vs.vehicleId !== "harimau" && !isTmCx) return;
+    if (isTmCx && vs.t72CoaxAmmo === undefined) vs.t72CoaxAmmo = isDualMg ? 900 : 450;
     if (this.turretPopActive || vs.burnedOut) return;
-    if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast("🚫 SECONDARY COAX BARREL SILENCED! Repair [F]!", true); return; }
+    if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast("🚫 SECONDARY MG SILENCED! Repair [F]!", true); return; }
     if ((vs.t72CoaxAmmo || 0) <= 0) {
-      this.ui.toast("OUT OF COAX MG AMMO! Resupply at a Town Garage!", true); return;
+      this.ui.toast("OUT OF MG AMMO! Resupply at a Town Garage!", true); return;
     }
+
+    // EXPERIMENTAL WAR-THUNDER DUAL MG: Simultaneous 7.62mm Coaxial MG + Articulated +55° AA Roof 12.7mm Heavy MG!
+    if (isDualMg && this.vehicleRig) {
+      this.vehicleRig.root.updateMatrixWorld(true);
+      // 1) Coaxial 7.62mm MG (fires fast along main gun when aiming within main gun elevation envelope)
+      const rwsPitchDiff = Math.abs((this.p140RwsPitch || 0) - (this.btrAimPitch || 0));
+      if (this.t72CoaxCd <= 0 && rwsPitchDiff < 0.24 && this.vehicleRig.tankCoaxFlash && this.vehicleRig.tankGunPitch && vs.t72CoaxAmmo > 0) {
+        this.t72CoaxCd = 0.095;
+        this.t72CoaxFlash = 0.055;
+        this.autoBarrelHeat = Math.min(1.0, this.autoBarrelHeat + 0.032);
+        vs.t72CoaxAmmo--;
+        const tipL = new THREE.Vector3();
+        this.vehicleRig.tankCoaxFlash.getWorldPosition(tipL);
+        const muzzleG = new THREE.Vector3(tipL.x + this.world.originX, tipL.y, tipL.z + this.world.originZ);
+        const qW = new THREE.Quaternion();
+        this.vehicleRig.tankGunPitch.getWorldQuaternion(qW);
+        const aimDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qW).normalize();
+        this._fireTankMgBullet(muzzleG, aimDir, spec.coaxCaliberMm || 7.62, 0xffe066, 0.042, "Coaxial 7.62mm MG", 24);
+      }
+      // 2) Articulated Roof 12.7mm Heavy AA MG (DShK / M2HB — independently tracks up to +55° AA!)
+      if ((this.roofMgCd || 0) <= 0 && this.vehicleRig.p140RwsMuzzleTip && this.vehicleRig.p140RwsGunPitch && vs.t72CoaxAmmo > 0) {
+        this.roofMgCd = 0.165;
+        this.roofMgFlash = 0.085;
+        this.autoBarrelHeat = Math.min(1.0, this.autoBarrelHeat + 0.055);
+        vs.t72CoaxAmmo--;
+        const tipR = new THREE.Vector3();
+        this.vehicleRig.p140RwsMuzzleTip.getWorldPosition(tipR);
+        const muzzleR = new THREE.Vector3(tipR.x + this.world.originX, tipR.y, tipR.z + this.world.originZ);
+        const qR = new THREE.Quaternion();
+        this.vehicleRig.p140RwsGunPitch.getWorldQuaternion(qR);
+        const aimR = new THREE.Vector3(0, 0, 1).applyQuaternion(qR).normalize();
+        this._fireTankMgBullet(muzzleR, aimR, spec.roofMgCaliberMm || 12.7, 0xff9f1c, 0.068, spec.roofMgName || "Roof 12.7mm MG", 44);
+      }
+      return;
+    }
+
+    if (this.t72CoaxCd > 0) return;
     this.t72CoaxCd = 0.16;
     this.t72CoaxFlash = 0.08;
     this.autoBarrelHeat = Math.min(1.0, this.autoBarrelHeat + 0.068);
@@ -492,56 +585,8 @@ Object.assign(KK.Game.prototype, {
       muzzleG = new THREE.Vector3(0.58, 2.96, 0.18).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
       aimDir = this._getBarrelAimWorldDir(this.p140RwsYaw);
     }
-    const v0Cx = 840, gCx = 9.81;
-    const dropCx = (d) => { const t = d / v0Cx; return 0.5 * gCx * t * t; };
-    const wallCx = (this.world && this.world.raycastBuildingColliders)
-      ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, 240) : null;
-    let limCx = wallCx ? wallCx.t : 240;
-    let endPt = wallCx ? new THREE.Vector3(wallCx.x, wallCx.y, wallCx.z) : muzzleG.clone().addScaledVector(aimDir, 240);
-    let hitRemoteCx = null;
-    const obbCx = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx);
-    if (obbCx) { limCx = obbCx.t; endPt.set(obbCx.x, obbCx.y, obbCx.z); hitRemoteCx = obbCx; }
-    const mHitCx = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, 14.5, this.particles, this.audio) : null;
-    if (mHitCx) { limCx = mHitCx.t; endPt.set(mHitCx.x, mHitCx.y, mHitCx.z); hitRemoteCx = null; }
-    const fHitCx = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, 26, 14.5, this) : null;
-    if (fHitCx) { limCx = fHitCx.t; endPt.set(fHitCx.x, fHitCx.y, fHitCx.z); hitRemoteCx = null; }
-    let hitFootCx = null;
-    const gHitCx = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limCx, 14.5, 42, "Tank Coax MG");
-    if (gHitCx) { limCx = gHitCx.t; endPt.set(gHitCx.x, gHitCx.y, gHitCx.z); hitRemoteCx = null; if (gHitCx.kind === "remote_foot") hitFootCx = gHitCx; }
-    let hitRes = { hit: false };
-    let hitWallCx = !!wallCx && limCx === wallCx.t;
-    let hitDistCx = limCx;
-    for (let s = 2.5; s < limCx; s += 4.5) {
-      const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s - dropCx(s), rz = muzzleG.z + aimDir.z * s;
-      let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, !!(vs.upgrades && vs.upgrades.t72AcousticJammer)); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 14);
-      if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; break; }
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitDistCx = s; hitRes = cHit; hitRemoteCx = null; hitWallCx = false; this.particles.emitCrashBurst(rx, ry, rz, 0.7, "rock", this.weather.weather); break; }
-      const gh = this.world.getTerrainInfo(rx, rz, false).height;
-      if (ry <= gh) { endPt.set(rx, gh, rz); hitDistCx = s; hitRemoteCx = null; hitWallCx = false; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.5, "rock", this.weather.weather); break; }
-    }
-    if (hitDistCx === limCx && !hitRemoteCx) endPt.y -= dropCx(limCx);
-    if (hitWallCx) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, 0.55, "rock", this.weather.weather);
-    const coaxCal = isTmCx ? (this.vehicle.spec.coaxCaliberMm || 7.62) : ((vs.vehicleId === "harimau") ? 7.62 : 14.5);
-    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDistCx, v0Cx, gCx, 0xffd166, 0.055);
-    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.055);
-    this.audio.playKPVTShot(coaxCal, 0);
-    if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.fatApeFarm.triggerRage(this.ui, this.audio);
-    const pktCx = {
-      type: "weapon_fire", cal: coaxCal,
-      x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
-      ox: +muzzleG.x.toFixed(1), oy: +muzzleG.y.toFixed(1), oz: +muzzleG.z.toFixed(1),
-      x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
-    };
-    if (hitRemoteCx && hitRemoteCx.rp) {
-      pktCx.hp = hitRemoteCx.rp.peerId;
-      pktCx.hlx = +hitRemoteCx.lx.toFixed(2); pktCx.hly = +hitRemoteCx.ly.toFixed(2); pktCx.hlz = +hitRemoteCx.lz.toFixed(2);
-      pktCx.hpart = hitRemoteCx.part;
-      pktCx.hnx = +hitRemoteCx.nx.toFixed(2); pktCx.hny = +hitRemoteCx.ny.toFixed(2); pktCx.hnz = +hitRemoteCx.nz.toFixed(2);
-    }
-    if (hitFootCx && hitFootCx.pid) { pktCx.hitPid = hitFootCx.pid; pktCx.hitDmg = 38; }
-    this.network.send(pktCx);
+    const coaxCal = isTmCx ? (spec.coaxCaliberMm || 7.62) : ((vs.vehicleId === "harimau") ? 7.62 : 14.5);
+    this._fireTankMgBullet(muzzleG, aimDir, coaxCal, 0xffd166, 0.055, "Tank Coax MG", 38);
   },
 
   fireBtrTurret() {
