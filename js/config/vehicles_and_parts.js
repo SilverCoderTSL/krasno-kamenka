@@ -64,6 +64,7 @@ KK.RIM_STYLES = {
   centerlock:  { id: "centerlock",  name: "GT3 Centerlock Hex-Nut" }
 };
 KK.getDefaultRimStyle = function(vid) {
+  if (vid === "humvee" || vid === "humvee_recon" || vid === "humvee_turret") return "humvee_mil";
   if (vid === "kamaz" || vid === "ural" || vid === "maz537" || vid === "btr80" || vid === "komodo_std" || vid === "komodo_recon" || vid === "komodo_turret" || vid === "uaz_buhanka" || vid === "lc79") return "steel_mil";
   if (vid === "gtr_r35" || vid === "gr_gt" || vid === "adder_vx") return "split_y10";
   if (vid === "wrx") return "ce28n";
@@ -769,6 +770,46 @@ KK.VEHICLES = {
       { id: "RR", x:  1.09, y: 0.28, z: -1.65, steer: false, axle: "rear"  }
     ],
     desc: "Ultra-wide 2.18m military beast with 6.5L V8 Diesel, portal axles, twin lockers, brush guard & almost zero rollover risk on cliff switchbacks!"
+  },
+  humvee_recon: {
+    id: "humvee_recon", brand: "amgeneral", name: 'Ironforge M1114 "Scout" 4x4 (Recon)', category: "Ultra-Wide Thermal Recon 4x4",
+    suspensionType: "Up-Armored Portal-Axle Geared Hubs + Heavy Independent Double-Wishbone",
+    price: 54000, color: "#4c5840", accentColor: "#1d221b", massKg: 3420, cargoSlots: 4, enclosedCargo: true,
+    bodyLen: 4.72, bodyWidth: 2.18, bodyHeight: 1.76, cogOffsetY: 0.24, intakeHeight: 1.52,
+    fuelCapacity: 135, stockEngineId: "detroit_65v8",
+    compatibleEngines: ["detroit_65v8", "toyota_1vd", "rover_ajv8", "nissan_vr38", "kamaz_740"],
+    driveType: "4WD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true, factoryRearLsd: true, factoryFrontLsd: true,
+    defaultFinalDrive: 4.56, defaultGears: [3.85, 2.24, 1.44, 1.00, 0.78],
+    wheelRadius: 0.50, wheelWidth: 0.34, restLength: 0.55, maxTravel: 0.45,
+    baseSpringK: 72000, baseDamperC: 8100, baseAntiRoll: 16800, maxSteerDeg: 37, brakeForce: 36000,
+    bedOffset: { x: 0, y: 0.92, z: -1.46 },
+    wheels: [
+      { id: "FL", x: -1.09, y: 0.28, z:  1.65, steer: true,  axle: "front" },
+      { id: "FR", x:  1.09, y: 0.28, z:  1.65, steer: true,  axle: "front" },
+      { id: "RL", x: -1.09, y: 0.28, z: -1.65, steer: false, axle: "rear"  },
+      { id: "RR", x:  1.09, y: 0.28, z: -1.65, steer: false, axle: "rear"  }
+    ],
+    desc: "Up-armored M1114 Scout Reconnaissance HMMWV! Roof-mounted FLIR/EO surveillance mast, twin VHF whip antennas, SATCOM array, LWR & built-in Thermal / NVG [Z]!"
+  },
+  humvee_turret: {
+    id: "humvee_turret", brand: "amgeneral", name: 'Ironforge M1151 "Gun-Truck" (25mm RWS)', category: "Ultra-Wide Armed Combat 4x4",
+    suspensionType: "Heavy-Armor Portal-Axle Geared Hubs + Reinforced Double-Wishbone",
+    price: 78000, color: "#3f4a3c", accentColor: "#191e18", massKg: 3750, cargoSlots: 3, enclosedCargo: true,
+    bodyLen: 4.72, bodyWidth: 2.18, bodyHeight: 1.76, cogOffsetY: 0.28, intakeHeight: 1.52,
+    fuelCapacity: 130, stockEngineId: "detroit_65v8",
+    compatibleEngines: ["detroit_65v8", "toyota_1vd", "rover_ajv8", "nissan_vr38", "kamaz_740"],
+    driveType: "4WD_FULL", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true, factoryRearLsd: true, factoryFrontLsd: true,
+    defaultFinalDrive: 4.56, defaultGears: [3.85, 2.24, 1.44, 1.00, 0.78],
+    wheelRadius: 0.50, wheelWidth: 0.34, restLength: 0.55, maxTravel: 0.44,
+    baseSpringK: 78000, baseDamperC: 8800, baseAntiRoll: 18500, maxSteerDeg: 36, brakeForce: 39000,
+    bedOffset: { x: 0, y: 0.92, z: -1.46 },
+    wheels: [
+      { id: "FL", x: -1.09, y: 0.28, z:  1.65, steer: true,  axle: "front" },
+      { id: "FR", x:  1.09, y: 0.28, z:  1.65, steer: true,  axle: "front" },
+      { id: "RL", x: -1.09, y: 0.28, z: -1.65, steer: false, axle: "rear"  },
+      { id: "RR", x:  1.09, y: 0.28, z: -1.65, steer: false, axle: "rear"  }
+    ],
+    desc: "Up-armored M1151 Gun-Truck HMMWV with a 360° armored gunner turret & 25mm CROWS RWS autocannon (240 rds)! Right-click toggle scope, Left-click fire & FLIR [Z]!"
   },
   gtr_r35: {
     id: "gtr_r35", brand: "nissan", name: 'Travolt Garuda PT-R TRAMO', category: "Twin-Turbo AWD Track Supercar",
@@ -2101,6 +2142,8 @@ KK.createDefaultVehicleState = function(vehicleId) {
     st.btrAmmo = 180;
   } else if (spec.id === "komodo_std") {
     st.btrAmmo = 300;
+  } else if (spec.id === "humvee_turret") {
+    st.btrAmmo = 240;
   }
   return KK.ensurePartsInitialized(st);
 };

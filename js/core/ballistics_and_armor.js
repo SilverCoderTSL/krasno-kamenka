@@ -237,7 +237,7 @@ Object.assign(KK.Game.prototype, {
       return;
     }
     const hasOptic = (apNow && apNow.spec && apNow.spec.military) ||
-      (vs.vehicleId === "t72" || vs.vehicleId === "harimau" || vs.vehicleId === "komodo_recon" || vs.vehicleId === "komodo_turret" || vs.vehicleId === "shilka" || (sp && sp.isSchreckensfurst)) ||
+      (vs.vehicleId === "t72" || vs.vehicleId === "harimau" || vs.vehicleId === "komodo_recon" || vs.vehicleId === "komodo_turret" || vs.vehicleId === "humvee_recon" || vs.vehicleId === "humvee_turret" || vs.vehicleId === "shilka" || (sp && sp.isSchreckensfurst)) ||
       (vs.vehicleId === "btr80" && !!vs.upgrades.btrTurret);
     if (!hasOptic) {
       this.ui.toast("Thermal / IR Optics [Z] are installed on Military Jets, Cold War/Modern Tanks & rearmed BTR-80!", true);
@@ -366,6 +366,9 @@ Object.assign(KK.Game.prototype, {
     } else if (vid === "komodo_std") {
       pivotLocal = new THREE.Vector3(Math.sin(yaw) * 0.54, 2.69, -0.22 + Math.cos(yaw) * 0.54);
       barrelLen = 2.08;
+    } else if (vid === "humvee_turret") {
+      pivotLocal = new THREE.Vector3(Math.sin(yaw) * 0.14, 2.44, -0.10 + Math.cos(yaw) * 0.14);
+      barrelLen = 2.18;
     } else if (vid === "t72") {
       // Exact T-72B trunnion: turret(0,1.62,0.16) + gunPitch(0,0.44,1.56 rotated by yaw) -> tip +4.43m along barrel!
       pivotLocal = new THREE.Vector3(Math.sin(yaw) * 1.56, 2.06, 0.16 + Math.cos(yaw) * 1.56);
@@ -677,7 +680,7 @@ Object.assign(KK.Game.prototype, {
   _handleIncomingLwrPing(msg) {
     if (!this.vehicle || this.onFoot || !msg) return;
     const vid = this.vehicle.vState ? this.vehicle.vState.vehicleId : "";
-    const hasLwr = (!!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vid === "harimau" || vid === "t72" || vid === "shilka" || vid === "btr80" || vid === "komodo_turret");
+    const hasLwr = (!!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vid === "harimau" || vid === "t72" || vid === "shilka" || vid === "btr80" || vid === "komodo_turret" || vid === "humvee_recon" || vid === "humvee_turret");
     if (!hasLwr) return;
     if (this.tankModules && this.tankModules.lwsSensor < 25) return;
     const dx = (msg.sx || 0) - this.vehicle.pos.x;
@@ -1376,7 +1379,7 @@ Object.assign(KK.Game.prototype, {
     if (id === "bm21") {
       return { front: 18, turret: 14, turretFront: 14, turretSide: 12, turretRear: 10, sideFront: 12, sideRear: 10, rear: 10, roof: 8, belly: 10, hasEra: false };
     }
-    if (id === "btr80" || id === "komodo_turret" || id === "komodo_std" || id === "komodo_recon") {
+    if (id === "btr80" || id === "komodo_turret" || id === "komodo_std" || id === "komodo_recon" || id === "humvee_recon" || id === "humvee_turret") {
       return { front: 26, turret: 22, turretFront: 22, turretSide: 16, turretRear: 14, sideFront: 16, sideRear: 14, rear: 12, roof: 10, belly: 10, hasEra: false };
     }
     return { front: 6, turret: 6, turretFront: 6, turretSide: 6, turretRear: 5, sideFront: 6, sideRear: 6, rear: 6, roof: 5, belly: 5, hasEra: false };

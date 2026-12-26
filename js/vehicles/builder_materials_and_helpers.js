@@ -523,6 +523,8 @@ Object.assign(KK.VehicleBuilder, {
       mega_cruiser   : { x: 0, y: 0.58, z: -1.66, w: 1.26, h: 0.88, l: 1.28, cols: 2, rows: 3, tiers: 1, open: false },
       hilux          : { x: 0, y: 0.65, z: -1.68, w: 1.14, h: 0.72, l: 1.46, cols: 2, rows: 3, tiers: 1, open: true },
       humvee         : { x: 0, y: 0.92, z: -1.46, w: 1.44, h: 0.76, l: 1.48, cols: 2, rows: 3, tiers: 1, open: true },
+      humvee_recon   : { x: 0, y: 0.92, z: -1.46, w: 1.44, h: 0.76, l: 1.36, cols: 2, rows: 2, tiers: 1, open: false },
+      humvee_turret  : { x: 0, y: 0.92, z: -1.46, w: 1.40, h: 0.72, l: 1.18, cols: 2, rows: 2, tiers: 1, open: false },
       kamaz          : { x: 0, y: 1.16, z: -1.45, w: 2.12, h: 1.24, l: 4.20, cols: 2, rows: 5, tiers: 1, open: true },
       maz537         : { x: 0, y: 1.47, z: -2.42, w: 2.42, h: 1.36, l: 4.00, cols: 2, rows: 4, tiers: 2, open: true },
       lambo_tractor  : { x: 0, y: 1.50, z: -1.78, w: 1.42, h: 0.95, l: 1.06, cols: 2, rows: 2, tiers: 1, open: true },
@@ -1143,7 +1145,7 @@ Object.assign(KK.VehicleBuilder, {
 
   // v15.6 MODULAR HOOD-CULLED ENGINE BAY (0 Draw Calls While Hood Is Closed!)
   _buildEngineBay(vehicleId, vState, spec, hoodPivot, engLayout = null) {
-    if (spec && (spec.isTracked || spec.id === "btr80" || spec.id === "komodo_std" || spec.id === "komodo_recon" || spec.id === "komodo_turret")) {
+    if (spec && (spec.isTracked || spec.id === "btr80" || spec.id === "komodo_std" || spec.id === "komodo_recon" || spec.id === "komodo_turret" || spec.id === "humvee_recon" || spec.id === "humvee_turret")) {
       return null;
     }
     const L = engLayout || this._getEngineLayout(vehicleId, spec, hoodPivot);

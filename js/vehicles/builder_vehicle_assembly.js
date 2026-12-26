@@ -41,7 +41,7 @@ Object.assign(KK.VehicleBuilder, {
     const matChrome = new THREE.MeshStandardMaterial({ color: 0xdce3eb, roughness: 0.18, metalness: 0.88 });
     const matSpring = new THREE.MeshStandardMaterial({ color: 0xe63946, roughness: 0.42, metalness: 0.25 });
     const matTire = new THREE.MeshStandardMaterial({ color: cleanTireColor.clone(), roughness: 0.95, metalness: 0.03, side: THREE.DoubleSide });
-    const rimHex = (vehicleId === "nsx_typer") ? 0xf4f6f8 : ((vehicleId === "porsche_dakar") ? 0xa3854c : ((vehicleId === "wrx") ? 0xd4af37 : ((vehicleId === "adder_vx") ? 0x6f7680 : ((vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0x14171c : ((vehicleId === "fortuner" || vehicleId === "hilux" || vehicleId === "patrol_y61" || vehicleId === "lc100" || vehicleId === "rangerover" || vehicleId === "jeep_wrangler" || vehicleId === "dacia_sandero") ? 0xd8dfe8 : ((vehicleId === "evo") ? 0x24282e : ((vehicleId === "humvee" || vehicleId === "btr80" || vehicleId === "maz537") ? 0x454a3d : 0xadb6c0)))))));
+    const rimHex = (vehicleId === "nsx_typer") ? 0xf4f6f8 : ((vehicleId === "porsche_dakar") ? 0xa3854c : ((vehicleId === "wrx") ? 0xd4af37 : ((vehicleId === "adder_vx") ? 0x6f7680 : ((vehicleId === "gtr_r35" || vehicleId === "gr_gt" || vehicleId === "toroferro_v10" || vehicleId === "toroferro_v12") ? 0x14171c : ((vehicleId === "fortuner" || vehicleId === "hilux" || vehicleId === "patrol_y61" || vehicleId === "lc100" || vehicleId === "rangerover" || vehicleId === "jeep_wrangler" || vehicleId === "dacia_sandero") ? 0xd8dfe8 : ((vehicleId === "evo") ? 0x24282e : ((vehicleId === "humvee" || vehicleId === "humvee_recon" || vehicleId === "humvee_turret" || vehicleId === "btr80" || vehicleId === "maz537") ? 0x454a3d : 0xadb6c0)))))));
     const defaultRimHex = rimHex;
     const matRim = new THREE.MeshStandardMaterial({ color: rimHex, roughness: 0.28, metalness: 0.72 });
     if (vState && vState.rimColor) matRim.color.set(vState.rimColor);
@@ -340,6 +340,8 @@ Object.assign(KK.VehicleBuilder, {
       delica:         [0,     0.730, -2.222],
       gtr_r35:        [0,     0.585, -2.377],
       humvee:         [0,     0.580, -2.504],
+      humvee_recon:   [0,     0.580, -2.504],
+      humvee_turret:  [0,     0.580, -2.504],
       stallion_gt:    [0,     0.550, -2.405],
       valford_tauron: [0,     0.420, -2.615],
       valford_v150:   [0,     0.490, -3.040],
@@ -1298,7 +1300,7 @@ Object.assign(KK.VehicleBuilder, {
     }
 
     let combatXrayMods = null;
-    const isArmoredX = (spec.isTracked || spec.id === "btr80" || spec.id === "komodo_turret" || spec.id === "komodo_std" || spec.id === "komodo_recon");
+    const isArmoredX = (spec.isTracked || spec.id === "btr80" || spec.id === "komodo_turret" || spec.id === "komodo_std" || spec.id === "komodo_recon" || spec.id === "humvee_recon" || spec.id === "humvee_turret");
     if (isArmoredX) {
       const ringMat = makeXrayMat(0x2de08b, 0.92);
       const lwsMat  = makeXrayMat(0x2de08b, 0.92);
@@ -2145,7 +2147,7 @@ Object.assign(KK.VehicleBuilder, {
         if (state.tuning && typeof state.tuning.wheelOffset === "number") {
           this.setWheelOffset(state.tuning.wheelOffset);
         }
-        if (btrGunGroup) btrGunGroup.visible = (vehicleId === "komodo_turret" || vehicleId === "komodo_std") || (!!state.upgrades.btrTurret && !stw.btrTurret);
+        if (btrGunGroup) btrGunGroup.visible = (vehicleId === "komodo_turret" || vehicleId === "komodo_std" || vehicleId === "humvee_turret") || (!!state.upgrades.btrTurret && !stw.btrTurret);
         if (tankUpgVisuals && state.upgrades) {
           tankUpgVisuals.snorkel.visible = !!state.upgrades.t72Snorkel && !stw.t72Snorkel;
           tankUpgVisuals.emp.visible     = !!state.upgrades.t72EmpShield && !stw.t72EmpShield;
@@ -2611,7 +2613,7 @@ Object.assign(KK.VehicleBuilder, {
 
         if (cockpit && (!cockpit.cockpitGrp || cockpit.cockpitGrp.visible)) cockpit.update(dt, state);
         if (btrTurretPivot) {
-          if (btrGunGroup) btrGunGroup.visible = (vehicleId === "komodo_turret" || vehicleId === "komodo_std") || (state.hasBtrTurret !== undefined ? !!state.hasBtrTurret : btrGunGroup.visible);
+          if (btrGunGroup) btrGunGroup.visible = (vehicleId === "komodo_turret" || vehicleId === "komodo_std" || vehicleId === "humvee_turret") || (state.hasBtrTurret !== undefined ? !!state.hasBtrTurret : btrGunGroup.visible);
           if (typeof state.turretYaw === "number") btrTurretPivot.rotation.y = state.turretYaw;
           if (btrGunGroup && typeof state.gunPitch === "number") btrGunGroup.rotation.x = -Math.max(-0.14, Math.min(0.55, state.gunPitch));
           if (btrMuzzleFlash) btrMuzzleFlash.visible = (state.btrFlashTimer || 0) > 0;

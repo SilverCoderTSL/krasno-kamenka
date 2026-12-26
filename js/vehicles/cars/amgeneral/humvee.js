@@ -1,5 +1,5 @@
-// Auto-modularized vehicle builder: humvee (Ironforge M998 Tactical 4x4)
-KK.VehicleBuilder.registerCar("humvee", function(ctx) {
+// Auto-modularized vehicle builder: humvee, humvee_recon, humvee_turret (Ironforge M998 / M1114 Scout / M1151 Gun-Truck)
+KK.VehicleBuilder.registerCar(["humvee", "humvee_recon", "humvee_turret"], function(ctx) {
   const {
     vehicleId,
     vState,
@@ -90,7 +90,10 @@ KK.VehicleBuilder.registerCar("humvee", function(ctx) {
       // Mushroom-Cap Snorkel, Split Flat Windshield, 4 X-Stamped Armored Doors,
       // Roof Gunner Turret Ring, Iconic Slant-Back Rear & Military Tail/Pintle!
       // ======================================================================
-      plateText = "IF-M998"; roundHL = true; hlY = 0.90; hlZ = 2.26; hlSpread = 0.56;
+      plateText = vehicleId === "humvee_recon" ? "IF-1114" : (vehicleId === "humvee_turret" ? "IF-1151" : "IF-M998");
+      const isHumveeRecon = (vehicleId === "humvee_recon");
+      const isHumveeTurret = (vehicleId === "humvee_turret");
+      roundHL = true; hlY = 0.90; hlZ = 2.26; hlSpread = 0.56;
       const w = spec.bodyWidth || 2.14;
       const hwBody = w * 0.50;
 
@@ -305,10 +308,102 @@ KK.VehicleBuilder.registerCar("humvee", function(ctx) {
 
         const tRing = new THREE.Mesh(new THREE.TorusGeometry(0.46, 0.055, 10, 22), matSteel);
         tRing.rotation.x = Math.PI / 2; tRing.position.set(0, hRoofY + 0.045, -0.10); chassis.add(tRing);
-        const tHatch = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.43, 0.045, 18), matPaint);
-        tHatch.position.set(0, hRoofY + 0.042, -0.10); chassis.add(tHatch);
-        const tHatchBar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.028, 0.055), matArmorDk);
-        tHatchBar.position.set(0, hRoofY + 0.068, -0.10); chassis.add(tHatchBar);
+        if (!isHumveeTurret) {
+          const tHatch = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.43, 0.045, 18), matPaint);
+          tHatch.position.set(0, hRoofY + 0.042, -0.10); chassis.add(tHatch);
+          const tHatchBar = new THREE.Mesh(new THREE.BoxGeometry(0.84, 0.028, 0.055), matArmorDk);
+          tHatchBar.position.set(0, hRoofY + 0.068, -0.10); chassis.add(tHatchBar);
+        }
+
+        // VARIANT B: M1114 "SCOUT" RECONNAISSANCE (FLIR/EO Mast + SATCOM Dome + Twin Whip Antennas)
+        if (isHumveeRecon) {
+          const mastBase = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.22, 0.14, 14), matArmorDk);
+          mastBase.position.set(0, hRoofY + 0.12, -0.10); chassis.add(mastBase);
+          const mastPole = new THREE.Mesh(new THREE.CylinderGeometry(0.065, 0.085, 0.92, 12), matSteel);
+          mastPole.position.set(0, hRoofY + 0.62, -0.10); chassis.add(mastPole);
+          const flirYoke = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.08, 0.22), matArmorDk);
+          flirYoke.position.set(0, hRoofY + 1.08, -0.10); chassis.add(flirYoke);
+          const flirPod = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.28, 0.34), matPaint);
+          flirPod.position.set(0, hRoofY + 1.24, -0.08); chassis.add(flirPod);
+          const matLens = new THREE.MeshStandardMaterial({ color: 0x0ea5e9, emissive: 0x0284c7, emissiveIntensity: 0.72, roughness: 0.12, metalness: 0.85 });
+          const lensL = new THREE.Mesh(new THREE.CylinderGeometry(0.075, 0.075, 0.04, 14), matLens);
+          lensL.rotation.x = Math.PI / 2; lensL.position.set(-0.085, hRoofY + 1.24, 0.10); chassis.add(lensL);
+          const lensR = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.04, 12), matLens);
+          lensR.rotation.x = Math.PI / 2; lensR.position.set(0.085, hRoofY + 1.25, 0.10); chassis.add(lensR);
+          // Rear SATCOM Dome & Twin VHF Whip Antennas
+          const satBase = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 0.07, 16), matArmorDk);
+          satBase.position.set(0.42, hRoofY + 0.03, -0.60); chassis.add(satBase);
+          const satDome = new THREE.Mesh(new THREE.SphereGeometry(0.23, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.55), matPaint);
+          satDome.position.set(0.42, hRoofY + 0.06, -0.60); chassis.add(satDome);
+          for (const ax of [-0.78, 0.78]) {
+            const antBase = new THREE.Mesh(new THREE.CylinderGeometry(0.035, 0.042, 0.10, 8), matMatteBlk);
+            antBase.position.set(ax, 1.24, -2.14); chassis.add(antBase);
+            const whip = new THREE.Mesh(new THREE.CylinderGeometry(0.008, 0.015, 1.75, 6), matSteel);
+            whip.position.set(ax, 2.12, -2.16); whip.rotation.x = -0.06; chassis.add(whip);
+          }
+        }
+
+        // VARIANT C: M1151 "GUN-TRUCK" (360° Armored OGPK Gunner Shield + Live 25mm CROWS RWS Turret!)
+        if (isHumveeTurret) {
+          btrTurretPivot = new THREE.Group();
+          btrTurretPivot.position.set(0, hRoofY + 0.06, -0.10);
+          chassis.add(btrTurretPivot);
+
+          // 5-Sided Up-Armored OGPK Gunner Turret Shield w/ Ballistic Glass Slits
+          const shieldRing = new THREE.Mesh(new THREE.CylinderGeometry(0.50, 0.52, 0.12, 18), matArmorDk);
+          shieldRing.position.y = 0.06; btrTurretPivot.add(shieldRing);
+          const shieldAngles = [0, 0.95, -0.95, 2.05, -2.05];
+          for (let si = 0; si < shieldAngles.length; si++) {
+            const ang = shieldAngles[si];
+            const isFront = (si === 0);
+            const pGrp = new THREE.Group();
+            pGrp.rotation.y = ang;
+            const plate = new THREE.Mesh(new THREE.BoxGeometry(isFront ? 0.62 : 0.48, isFront ? 0.54 : 0.46, 0.045), matPaint);
+            plate.position.set(0, isFront ? 0.34 : 0.30, 0.48);
+            plate.rotation.x = -0.14;
+            pGrp.add(plate);
+            const glassSlit = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.09, 0.055), matMilGlass);
+            glassSlit.position.set(0, 0.46, 0.47);
+            glassSlit.rotation.x = -0.14;
+            pGrp.add(glassSlit);
+            btrTurretPivot.add(pGrp);
+          }
+
+          // Live Pitching 25mm CROWS RWS Weapon Mount
+          btrGunGroup = new THREE.Group();
+          btrGunGroup.position.set(0, 0.64, 0.06);
+          btrTurretPivot.add(btrGunGroup);
+
+          const cradle = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.64), matArmorDk);
+          cradle.position.set(0, 0, 0.12); btrGunGroup.add(cradle);
+          const ammoBox = new THREE.Mesh(new THREE.BoxGeometry(0.22, 0.26, 0.36), matPaint);
+          ammoBox.position.set(-0.22, -0.02, 0.08); btrGunGroup.add(ammoBox);
+          const rwsOptic = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.20, 0.26), matArmorDk);
+          rwsOptic.position.set(0.22, 0.05, 0.14); btrGunGroup.add(rwsOptic);
+          const matRwsLens = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0284c7, emissiveIntensity: 0.7, roughness: 0.15, metalness: 0.8 });
+          const rwsLens = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 0.03, 12), matRwsLens);
+          rwsLens.rotation.x = Math.PI / 2; rwsLens.position.set(0.22, 0.05, 0.28); btrGunGroup.add(rwsLens);
+
+          const brlJacket = new THREE.Mesh(new THREE.CylinderGeometry(0.058, 0.068, 0.48, 12), matSteel);
+          brlJacket.rotation.x = Math.PI / 2; brlJacket.position.set(0, 0.02, 0.64); btrGunGroup.add(brlJacket);
+          const brlTube = new THREE.Mesh(new THREE.CylinderGeometry(0.034, 0.044, 1.38, 12), matSteel);
+          brlTube.rotation.x = Math.PI / 2; brlTube.position.set(0, 0.02, 1.36); btrGunGroup.add(brlTube);
+          const muzzleBrake = new THREE.Mesh(new THREE.BoxGeometry(0.11, 0.08, 0.20), matArmorDk);
+          muzzleBrake.position.set(0, 0.02, 2.06); btrGunGroup.add(muzzleBrake);
+
+          btrMuzzleFlash = new THREE.Mesh(
+            new THREE.ConeGeometry(0.22, 0.72, 8),
+            new THREE.MeshBasicMaterial({ color: 0xffd166, transparent: true, opacity: 0.88 })
+          );
+          btrMuzzleFlash.rotation.x = Math.PI / 2;
+          btrMuzzleFlash.position.set(0, 0.02, 2.48);
+          btrMuzzleFlash.visible = false;
+          btrGunGroup.add(btrMuzzleFlash);
+
+          btrMuzzleTip = new THREE.Object3D();
+          btrMuzzleTip.position.set(0, 0.02, 2.18);
+          btrGunGroup.add(btrMuzzleTip);
+        }
 
         // ICONIC M1025/M1043 SLANT-BACK REAR ARMOR DECK (z = -0.78 .. -2.28)
         const sbTop = [
@@ -491,4 +586,8 @@ KK.VehicleBuilder.registerCar("humvee", function(ctx) {
     roundHL
   });
 });
-if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) KK.CockpitBuilder.registerConfig("humvee", { arch: "military", style: "military_apc",   rhd: false, beltY: 1.14, roofY: 1.74, seatZ:  0.10, yFloor: 0.78, cabW: 1.88, windZ: 0.72, windY: 1.46, windTilt: -0.30, splitWind: true });
+if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) {
+  KK.CockpitBuilder.registerConfig("humvee",        { arch: "military", style: "military_apc", rhd: false, beltY: 1.14, roofY: 1.74, seatZ: 0.10, yFloor: 0.78, cabW: 1.88, windZ: 0.72, windY: 1.46, windTilt: -0.30, splitWind: true });
+  KK.CockpitBuilder.registerConfig("humvee_recon",  { arch: "military", style: "military_apc", rhd: false, beltY: 1.14, roofY: 1.74, seatZ: 0.10, yFloor: 0.78, cabW: 1.88, windZ: 0.72, windY: 1.46, windTilt: -0.30, splitWind: true });
+  KK.CockpitBuilder.registerConfig("humvee_turret", { arch: "military", style: "military_apc", rhd: false, beltY: 1.14, roofY: 1.74, seatZ: 0.10, yFloor: 0.78, cabW: 1.88, windZ: 0.72, windY: 1.46, windTilt: -0.30, splitWind: true });
+}

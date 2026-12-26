@@ -517,7 +517,7 @@ Object.assign(KK.Game.prototype, {
     const isBm21Aim = (aVid === "bm21");
     const isShilkaAim = (aVid === "shilka");
     const aimingGunner = (!this.onFoot && !this.ridingWithPeerId && !this.ui.activeModal && this.mouseAimHeld &&
-                          (isTankAim || isBm21Aim || isShilkaAim || aVid === "komodo_turret" || aVid === "komodo_std" || (aVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
+                          (isTankAim || isBm21Aim || isShilkaAim || aVid === "komodo_turret" || aVid === "komodo_std" || aVid === "humvee_turret" || (aVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
     const speedFovBoost = Math.min(14, Math.max(0, ((this.vehicle.speedKmh || 0) - 85) / 11));
     const gzIdx = Math.max(0, Math.min(3, this.gunnerZoomIdx !== undefined ? this.gunnerZoomIdx : 1));
     const tankFovs = [34, 18, 9.5, 6.0];
@@ -552,6 +552,7 @@ Object.assign(KK.Game.prototype, {
       else if (isBm21Aim)   opticLocal = rotTur(0, 2.36, -2.05,  0.00, 1.24, 1.70); // Clears BM-21 cab & 40-tube rack!
       else if (aVid === "komodo_turret") opticLocal = rotTur(0, 2.15, -0.32,  0.42, 0.92, 0.85);
       else if (aVid === "komodo_std")    opticLocal = rotTur(0, 2.15, -0.22,  0.00, 0.82, 0.62);
+      else if (aVid === "humvee_turret") opticLocal = rotTur(0, 1.80, -0.10,  0.22, 0.72, 0.42);
       else                  opticLocal = rotTur(0, 2.02,  0.92,  0.30, 0.76, 1.22); // Clears BTR-80 turret 360°!
       const opticPos = opticLocal.applyQuaternion(this.vehicle.quat).add(focusLocal);
 

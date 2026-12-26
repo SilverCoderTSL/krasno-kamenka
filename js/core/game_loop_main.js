@@ -1380,7 +1380,7 @@ Object.assign(KK.Game.prototype, {
     vis.xrayActive = this.xrayActive;
     vis.inCockpitCam = (!this.onFoot && !this.ridingWithPeerId && this.camMode === 3);
     vis.isEmpty = this.onFoot || !!this.ridingWithPeerId;
-    vis.hasBtrTurret = (vsV.vehicleId === "komodo_turret" || vsV.vehicleId === "komodo_std" || !!vsV.upgrades.btrTurret);
+    vis.hasBtrTurret = (vsV.vehicleId === "komodo_turret" || vsV.vehicleId === "komodo_std" || vsV.vehicleId === "humvee_turret" || !!vsV.upgrades.btrTurret);
     vis.turretYaw = this.btrTurretYaw;
     vis.rwsYaw = this.p140RwsYaw;
     vis.rwsPitch = this.p140RwsPitch;
@@ -1849,7 +1849,7 @@ Object.assign(KK.Game.prototype, {
     const isT72 = (inGroundArmedNow && (curVid === "t72" || curVid === "harimau" || isTmTank || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)));
     const isBm21 = (inGroundArmedNow && curVid === "bm21");
     const isShilka = (inGroundArmedNow && curVid === "shilka");
-    const isArmedBtr = (inGroundArmedNow && (curVid === "komodo_turret" || curVid === "komodo_std" || (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
+    const isArmedBtr = (inGroundArmedNow && (curVid === "komodo_turret" || curVid === "komodo_std" || curVid === "humvee_turret" || (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
     const isArmed = isT72 || isBm21 || isShilka || isArmedBtr;
     if (!isArmed) {
       this.mouseAimHeld = false; this.mouseFireHeld = false; this.coaxFireHeld = false;
@@ -1857,7 +1857,7 @@ Object.assign(KK.Game.prototype, {
     const hasOpticNow = !this.onFoot && !this.ridingWithPeerId && (
       (activePlaneNow && activePlaneNow.spec && activePlaneNow.spec.military) ||
       (!inBoatHelm && (
-        curVid === "t72" || curVid === "harimau" || curVid === "komodo_recon" || curVid === "komodo_turret" ||
+        curVid === "t72" || curVid === "harimau" || curVid === "komodo_recon" || curVid === "komodo_turret" || curVid === "humvee_recon" || curVid === "humvee_turret" ||
         curVid === "shilka" || !!(this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || (this.vehicle.spec.isTonkMuseum && this.vehicle.spec.nvdMode))) ||
         (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)
       ))
@@ -1888,7 +1888,7 @@ Object.assign(KK.Game.prototype, {
         this.barrelSmokeCd = 0.085;
         const vidS = this.vehicle.vState.vehicleId;
         const smkInt = Math.min(1.0, this.barrelSmokeTimer / 3.5);
-        if (vidS === "t72" || vidS === "harimau" || isTmTank || vidS === "komodo_turret" || vidS === "komodo_std" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vidS === "bm21" || vidS === "shilka" || (vidS === "btr80" && this.vehicle.vState.upgrades.btrTurret)) {
+        if (vidS === "t72" || vidS === "harimau" || isTmTank || vidS === "komodo_turret" || vidS === "komodo_std" || vidS === "humvee_turret" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vidS === "bm21" || vidS === "shilka" || (vidS === "btr80" && this.vehicle.vState.upgrades.btrTurret)) {
           const mzS = this._getActiveMuzzleTransform();
           const dW = mzS.dirWorld;
           this.particles.emitBarrelSmoke(mzS.tipWorld.x, mzS.tipWorld.y, mzS.tipWorld.z, dW.x, dW.y, dW.z, smkInt);
@@ -2419,6 +2419,10 @@ Object.assign(KK.Game.prototype, {
           } else if (curVid === "komodo_std") {
             const vs = this.vehicle.vState;
             ammoEl.textContent = `KOMODO CUPOLA • LRF: ${rngTxt}  |  12.7mm SMB-2 HMG: ${vs.btrAmmo || 0} rds`;
+          } else if (curVid === "humvee_turret") {
+            const vs = this.vehicle.vState;
+            const thLbl = ["DAY", "FLIR THERMAL", "GREEN NVG"][this.thermalMode || 0];
+            ammoEl.textContent = `CROWS-II RWS • LRF: ${rngTxt}  |  25mm M242: ${vs.btrAmmo || 0} rds  |  ${thLbl} [Z]`;
           } else if (isT72) {
             const vs = this.vehicle.vState;
             const shLbl = vs.t72ShellType === "therm" ? `3BK-THERM (${vs.t72ThermAmmo || 0})` : (vs.t72ShellType === "ap" ? `3BM42 APFSDS (${vs.t72ApAmmo || 0})` : `3OF26 HE-FRAG (${vs.t72HeAmmo || 0})`);
