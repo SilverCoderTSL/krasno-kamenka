@@ -492,3 +492,79 @@
   gap: 4px;
   flex-wrap: wrap;
 }
+
+/* ============================================================================
+   PHASE 7: MODERNIZED FREIGHT DISPATCH BOARD & PER-UNIT PAYOUT CARDS
+   ============================================================================ */
+.ct-cap-banner {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: 10px;
+  padding: 10px 14px;
+  border-radius: 10px;
+  background: linear-gradient(135deg, rgba(16, 30, 48, 0.92), rgba(10, 18, 30, 0.96));
+  border: 1px solid rgba(56, 189, 248, 0.28);
+  margin-bottom: 10px;
+}
+.ct-dispatch-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(310px, 1fr));
+  gap: 10px;
+}
+.ct-dispatch-card {
+  display: flex;
+  flex-direction: column;
+  gap: 7px;
+  padding: 11px 13px;
+  border-radius: 10px;
+  background: rgba(13, 21, 34, 0.92);
+  border: 1px solid rgba(148, 163, 184, 0.20);
+  transition: border-color 0.18s ease, transform 0.15s ease;
+}
+.ct-dispatch-card:hover {
+  border-color: rgba(56, 189, 248, 0.55);
+  transform: translateY(-1px);
+}
+.ct-dispatch-card.at-spot {
+  border-color: rgba(45, 224, 139, 0.55);
+  background: linear-gradient(180deg, rgba(16, 40, 38, 0.85), rgba(12, 20, 30, 0.94));
+}
+.ct-route-bar {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  font-size: 12px;
+  font-weight: 800;
+  color: #f1f5f9;
+}
+.ct-route-arrow {
+  color: #38bdf8;
+  margin: 0 4px;
+}
+.ct-meta-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+  font-size: 11px;
+  color: #94a3b8;
+}
+.ct-payout-strip {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+  padding: 6px 9px;
+  border-radius: 7px;
+  background: rgba(45, 224, 139, 0.10);
+  border: 1px solid rgba(45, 224, 139, 0.28);
+  font-size: 11.5px;
+}
+.ct-payout-strip.warn {
+  background: rgba(255, 190, 11, 0.10);
+  border-color: rgba(255, 190, 11, 0.35);
+}

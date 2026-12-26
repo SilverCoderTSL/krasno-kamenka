@@ -592,8 +592,47 @@ Object.assign(KK.UIManager.prototype, {
       { id: "pepel_czd_airlift", title: "☢ Dead-Zone Isotope Airlift (Chernograd-0 -> CZD Airfield)", fromTown: 14, toTown: 38, cargoType: "contraband", units: 3, reward: 115000, desc: "High-hazard tunnel sprint through the East Mountain Tunnel from Chernograd-0 Bunker to CZD Air Freight Hub. Watch for Plakuchiy after dusk!" },
       { id: "pepel_unit4_rods", title: "☢ Spent Core Rods Extraction (Unit-4 Reactor -> Chernograd-0)", fromTown: 39, toTown: 14, cargoType: "fragile", units: 3, reward: 145000, desc: "Haul hot spent graphite fuel canisters out of Vostochny Unit-4 through the North Reactor Pass Tunnel into Chernograd-0 Bunker!" },
       { id: "pepel_lead_convoy", title: "☢ Containment Lead-Shielding Convoy (Borey Port -> Unit-4 Reactor)", fromTown: 12, toTown: 39, cargoType: "generator", units: 4, reward: 220000, desc: "Massive cross-sea heavy hazard run bringing lead shielding plates from Borey Port straight to Vostochny Unit-4's breached core!" },
-      { id: "pepel_cherenkov_vip", title: "☢ Black-Market Cherenkov Isotope Run (Unit-4 Reactor -> Zolotoy City)", fromTown: 39, toTown: 11, cargoType: "contraband", units: 4, reward: 265000, desc: "The highest-paying contraband haul in the archipelago! Extract glowing Unit-4 isotopes from Ostrov Pepel-140 and deliver them to Zolotoy Mega-City!" }
+      { id: "pepel_cherenkov_vip", title: "☢ Black-Market Cherenkov Isotope Run (Unit-4 Reactor -> Zolotoy City)", fromTown: 39, toTown: 11, cargoType: "contraband", units: 4, reward: 265000, desc: "The highest-paying contraband haul in the archipelago! Extract glowing Unit-4 isotopes from Ostrov Pepel-140 and deliver them to Zolotoy Mega-City!" },
+      // Phase 7: Expanded Regional & Hub-to-Hub Freight Network (60+ total routes!)
+      { id: "east_to_rzhavsk", title: "East Outpost -> Rzhavsk Parts Shuttle", fromTown: 1, toTown: 2, cargoType: "standard", units: 3, reward: 11400, desc: "Regional repair parts shuttle from Kamenka Outpost East down to Rzhavsk Basin." },
+      { id: "rzhavsk_to_hq", title: "Rzhavsk Scrap & Salvage Return", fromTown: 2, toTown: 0, cargoType: "standard", units: 4, reward: 16800, desc: "Backhaul industrial steel drums & salvaged axles from Rzhavsk back to Kamenka HQ." },
+      { id: "rzhavsk_to_gorge", title: "Basin Diesel Tanker Run -> Krasny Gorge", fromTown: 2, toTown: 3, cargoType: "fuel_drums", units: 4, reward: 24000, desc: "Deliver refined diesel barrels from Rzhavsk Depot up to Krasny Gorge Relay." },
+      { id: "gorge_to_hq", title: "Krasny Gorge Ore Samples -> HQ", fromTown: 3, toTown: 0, cargoType: "fragile", units: 3, reward: 25500, desc: "Assayed geological samples from Krasny Gorge back to Kamenka HQ." },
+      { id: "gorge_to_klyuchi", title: "Gorge -> Klyuchi Alpine Clinic Supply", fromTown: 3, toTown: 5, cargoType: "medical", units: 3, reward: 28500, desc: "Urgent cold-chain clinic crates up the mountain road to Klyuchi." },
+      { id: "cherny_to_hq", title: "Cherny Les Timber Mill -> Kamenka HQ", fromTown: 4, toTown: 0, cargoType: "logs", units: 4, reward: 28000, desc: "Fresh-cut taiga logs hauled straight from Cherny Les lumberyard to HQ." },
+      { id: "cherny_to_volchya", title: "Taiga Generator Support -> Volchya", fromTown: 4, toTown: 7, cargoType: "generator", units: 3, reward: 42000, desc: "Heavy backup generators for Volchya Frontier Outpost." },
+      { id: "klyuchi_to_hq", title: "Klyuchi Mountain Spring Kegs -> HQ", fromTown: 5, toTown: 0, cargoType: "beer", units: 4, reward: 22000, desc: "High-altitude craft brew kegs heading down the switchbacks to Kamenka HQ." },
+      { id: "klyuchi_to_vulkan", title: "Seismic Sensors -> Mt. Vulkan Caldera", fromTown: 5, toTown: 9, cargoType: "fragile", units: 3, reward: 36000, desc: "Delicate volcanic tremor sensors bound for the Mt. Vulkan monitoring camp." },
+      { id: "sands_to_hq", title: "Red Sands Refinery Drums -> HQ", fromTown: 6, toTown: 0, cargoType: "fuel_drums", units: 4, reward: 32000, desc: "Desert refinery fuel drums crossing Red Sands back to Kamenka HQ." },
+      { id: "sands_to_volchya", title: "Red Sands -> Volchya Supply Convoy", fromTown: 6, toTown: 7, cargoType: "standard", units: 4, reward: 29000, desc: "Dry rations and spare tires for Volchya Outpost." },
+      { id: "volchya_to_hq", title: "Volchya Frontier Return Freight -> HQ", fromTown: 7, toTown: 0, cargoType: "standard", units: 4, reward: 44000, desc: "Long-haul frontier return cargo from Volchya back to Kamenka HQ." },
+      { id: "vulkan_to_hq", title: "Geothermal Core Samples -> Kamenka HQ", fromTown: 9, toTown: 0, cargoType: "fragile", units: 3, reward: 39000, desc: "Pressurized volcanic core samples from Mt. Vulkan to HQ labs." },
+      { id: "port_hq_to_savanna", title: "Kamenka HQ -> Savanna Marina Express", fromTown: 0, toTown: 19, cargoType: "standard", units: 4, reward: 96000, desc: "Cross-sea container freight from Mainland HQ to Zolotoy Savanna Marina." },
+      { id: "palma_to_nelayan", title: "Palma Bay -> Kampung Nelayan Coastal Run", fromTown: 10, toTown: 22, cargoType: "standard", units: 3, reward: 16500, desc: "Coastal island provisions from Palma Bay Port to Kampung Nelayan." },
+      { id: "palma_to_bambu", title: "Palma Bay -> Bukit Bambu Diesel Supply", fromTown: 10, toTown: 24, cargoType: "fuel_drums", units: 3, reward: 21000, desc: "Generator diesel barrels up the Tropika jungle road to Bukit Bambu." },
+      { id: "palma_to_zolotoy", title: "Palma Bay -> Zolotoy City Spice Export", fromTown: 10, toTown: 11, cargoType: "spices_rice", units: 4, reward: 88000, desc: "Maritime spice & coffee export across the strait to Zolotoy Metropolis." },
+      { id: "danau_to_palma", title: "Danau Merah Highland Coffee -> Palma Bay", fromTown: 16, toTown: 10, cargoType: "spices_rice", units: 3, reward: 24000, desc: "Downhill volcanic-soil coffee harvest back to Palma Bay export dock." },
+      { id: "bambu_to_palma", title: "Bukit Bambu Timber Logs -> Palma Bay", fromTown: 24, toTown: 10, cargoType: "logs", units: 4, reward: 27000, desc: "Tropical hardwood logs down to Palma Bay shipyard." },
+      { id: "zolotoy_to_solnechny", title: "Zolotoy City -> Solnechny Luxury Freight", fromTown: 11, toTown: 17, cargoType: "fragile", units: 3, reward: 26000, desc: "Express luxury electronics & glasswork out to Solnechny Villas." },
+      { id: "zolotoy_to_steppe", title: "Zolotoy City -> Steppe Logistics Parts", fromTown: 11, toTown: 18, cargoType: "generator", units: 4, reward: 34000, desc: "Heavy turbine parts from Zolotoy Industrial Ring to Steppe Logistics." },
+      { id: "zolotoy_to_marina", title: "Zolotoy City -> Savanna Marina Bunkering", fromTown: 11, toTown: 19, cargoType: "fuel_drums", units: 4, reward: 22000, desc: "Marine bunker fuel drums to Savanna Marina piers." },
+      { id: "zolotoy_to_hq", title: "Zolotoy City -> Kamenka HQ High-Tech Cargo", fromTown: 11, toTown: 0, cargoType: "fragile", units: 4, reward: 118000, desc: "Precision avionics & industrial crates back across the ocean to Mainland HQ." },
+      { id: "marina_to_zolotoy", title: "Savanna Marina -> Zolotoy City Import", fromTown: 19, toTown: 11, cargoType: "standard", units: 4, reward: 21000, desc: "Freshly unloaded harbor containers bound for Zolotoy Downtown." },
+      { id: "steppe_to_zolotoy", title: "Steppe Logistics -> Zolotoy City Grain & Parts", fromTown: 18, toTown: 11, cargoType: "standard", units: 4, reward: 24500, desc: "Bulk regional freight along the Savanna highway into Zolotoy." },
+      { id: "borey_to_hq", title: "Borey Arctic Port -> Kamenka HQ Cryo-Freight", fromTown: 12, toTown: 0, cargoType: "medical", units: 3, reward: 108000, desc: "Polar maritime crossing delivering cryo-preserved supplies to Mainland HQ." },
+      { id: "kholodnyy_to_borey", title: "Kholodnyy Peak -> Borey Port Radar Cores", fromTown: 21, toTown: 12, cargoType: "fragile", units: 3, reward: 37500, desc: "Careful downhill ice-road haul of decommissioned radar transceivers." },
+      { id: "rempah_to_palma", title: "Pulau Rempah -> Palma Bay Clove Harvest", fromTown: 26, toTown: 10, cargoType: "spices_rice", units: 4, reward: 52000, desc: "Short inter-island spice ferry to Palma Bay." },
+      { id: "batu_south_to_north", title: "Desa Karang -> Pulau Batu Api North Port", fromTown: 28, toTown: 27, cargoType: "standard", units: 3, reward: 20500, desc: "Return basalt-ridge haul to Batu Api North harbor." },
+      { id: "coral_to_zolotoy", title: "Coral Cay -> Zolotoy Underground Contraband", fromTown: 13, toTown: 11, cargoType: "contraband", units: 4, reward: 112000, desc: "High-risk smuggler freight from Coral Cay straight into Zolotoy." },
+      { id: "czd_to_chernograd", title: "☢ CZD Airfield -> Chernograd-0 Rad-Suits", fromTown: 38, toTown: 14, cargoType: "medical", units: 3, reward: 98000, desc: "Emergency radiation suits & potassium iodide through the East Tunnel." },
+      { id: "chernograd_to_unit4", title: "☢ Chernograd-0 -> Unit-4 Coolant Drums", fromTown: 14, toTown: 39, cargoType: "fuel_drums", units: 4, reward: 136000, desc: "Heavy borated coolant barrels hauled straight into Unit-4 Sarcophagus." }
     ];
+    // Normalize realistic per-unit rate & max capacity on every contract
+    for (let i = 0; i < this.availableContracts.length; i++) {
+      const ct = this.availableContracts[i];
+      if (!ct.ratePerUnit) ct.ratePerUnit = Math.round(ct.reward / Math.max(1, ct.units || 1));
+      if (!ct.maxUnits) ct.maxUnits = Math.max(12, Math.min(20, (ct.units || 3) * 4));
+    }
   },
 
   getTownIsland(townId) {
@@ -1202,245 +1241,185 @@ Object.assign(KK.UIManager.prototype, {
     const el = document.getElementById("contracts-content");
     if (!el) return;
     const g = this.game, active = g.activeContract;
+    const vSpec = g.vehicle ? g.vehicle.spec : null;
+    const tr = g.trailer;
+    const hasCargoTr = !!(tr && tr.hitched && tr.spec && tr.spec.cargoSlots > 0);
+    const hasLogTr = !!(tr && tr.hitched && tr.spec && tr.spec.canCarryLogs);
+    const baseVehSlots = vSpec ? (vSpec.cargoSlots || 0) : 0;
+    const baseTrSlots = hasCargoTr ? (tr.spec.cargoSlots || 0) : 0;
+    const totalRigSlots = baseVehSlots + baseTrSlots;
+
+    const myPos = (g._getLiveListenerPos) ? g._getLiveListenerPos() : { x: g.vehicle.pos.x, z: g.vehicle.pos.z };
+
+    // Identify nearest town/hub for "AVAILABLE HERE" spot-based pickup
+    let nearestTown = KK.TOWNS[0];
+    let nearestTownIdx = 0;
+    let nearestDistM = Infinity;
+    for (let ti = 0; ti < KK.TOWNS.length; ti++) {
+      const tw = KK.TOWNS[ti];
+      if (!tw) continue;
+      const d = Math.hypot(tw.x - myPos.x, tw.z - myPos.z);
+      if (d < nearestDistM) { nearestDistM = d; nearestTown = tw; nearestTownIdx = ti; }
+    }
+
     let html = "";
     if (active) {
       const orig = KK.TOWNS[active.fromTown] || KK.TOWNS[0];
       const dest = active.toBar ? { name: KK.CAPTAIN_SLOW_BAR.name, x: KK.CAPTAIN_SLOW_BAR.dockX, z: KK.CAPTAIN_SLOW_BAR.dockZ } : KK.TOWNS[active.toTown];
       const target = active.pickedUp ? dest : orig;
       const distKm = (Math.hypot(target.x - g.vehicle.pos.x, target.z - g.vehicle.pos.z) / 1000).toFixed(2);
-      const loadedCnt = g.vehicle.cargoCount + (g.trailer && g.trailer.hitched ? g.trailer.cargoCount : 0);
+      const loadedCnt = g.vehicle.cargoCount + (tr && tr.hitched ? tr.cargoCount : 0);
+      const rateU = active.ratePerUnit || Math.round(active.reward / Math.max(1, active.units || 1));
+      const liveEst = Math.round(rateU * Math.max(1, loadedCnt || totalRigSlots));
       const stepTxt = active.pickedUp
-        ? `<span style="color:#2de08b;">STEP 2/2 — IN TRANSIT TO ${dest.name.toUpperCase()}</span> (${distKm} km) • Loaded: ${loadedCnt}/${active.units} • Integrity: ${g.vehicle.cargoIntegrity.toFixed(0)}%`
-        : `<span style="color:#ffd166;">STEP 1/2 — DRIVE TO ${orig.name.toUpperCase()} DOCK &amp; PRESS [F] TO LOAD CARGO!</span> (${distKm} km)`;
-      html += `<div class="active-contract-banner"><div><b>ACTIVE CONTRACT: ${active.title} ($${active.reward.toLocaleString()})</b>
+        ? `<span style="color:#2de08b;">IN TRANSIT → ${dest.name.toUpperCase()}</span> (${distKm} km) • Loaded: <b>${loadedCnt} units</b> • Est: <b>$${liveEst.toLocaleString()}</b> • Integrity: ${g.vehicle.cargoIntegrity.toFixed(0)}%`
+        : `<span style="color:#ffd166;">PICKUP AT ${orig.name.toUpperCase()} DOCK [F]</span> (${distKm} km) • Rate: <b>$${rateU.toLocaleString()}/unit</b>`;
+      html += `<div class="active-contract-banner"><div><b>ACTIVE HAUL: ${active.title}</b>
         <div class="small">${stepTxt}</div></div>
         <div style="display:flex;gap:8px;">
           <button class="btn primary small" onclick="window.__GAME__.setWaypoint(${target.x}, ${target.z}, '${String(target.name || "").replace(/['\\]/g, "")}'); window.__GAME__.ui.closeModal();">PIN GPS</button>
           <button class="btn warn small" onclick="window.__GAME__.abandonContract()">ABANDON</button>
         </div></div>`;
     }
-    const curTr = g.trailer;
-    html += `<div class="service-bar" style="border-color:#c47d1e;margin-bottom:12px;">
-      <div><b>HITCHABLE TRAILERS (Press [1] to Hitch/Unhitch):</b>
-        <div class="small muted">${curTr ? (curTr.spec.name + (curTr.hitched ? " — HITCHED ✓" : " — UNHITCHED")) : "No trailer spawned — buy & hitch a Log Trailer to haul Giant Logs in ANY car!"}</div>
-      </div>
-      <div class="btn-row" style="margin-left:auto;">
-        ${Object.values(KK.TRAILERS).map((tr) => {
-          const owned = !!(g.ownedTrailers && g.ownedTrailers[tr.id]);
-          return `<button class="btn small ${owned ? "primary" : "accent"}" onclick="window.__GAME__.buyOrSpawnTrailer('${tr.id}')">${owned ? "SPAWN & HITCH " : "BUY $" + tr.price.toLocaleString() + " "}${tr.id === "log_trailer" ? "LOG TRAILER" : (tr.id === "support_trailer" ? "FUEL & REPAIR TRAILER" : (tr.id === "car_carrier" ? "CAR-CARRIER [5]" : "FLATBED TRAILER"))}</button>`;
-        }).join("")}
-        ${curTr ? `<button class="btn small warn" onclick="window.__GAME__.despawnTrailer()">STORE TRAILER</button>` : ""}
-      </div>
-    </div>`;
-    const filterMode = this.contractFilter || "all";
-    const sortMode   = this.contractSort   || "val_desc";
-    const selIsland     = this.contractIsland     || "all";
-    const selFromIsland = this.contractFromIsland || "all";
-    const selToIsland   = this.contractToIsland   || "all";
-    const selFromTown   = this.contractFromTown   || "all";
-    const selToTown     = this.contractToTown     || "all";
-    const myPos = (g._getLiveListenerPos) ? g._getLiveListenerPos() : { x: g.vehicle.pos.x, z: g.vehicle.pos.z };
+
+    // Rig Capacity + Nearest Spot + Compact Trailer Bar
+    html += `
+      <div class="ct-cap-banner">
+        <div>
+          <div style="font-size:12px;font-weight:800;color:#e2e8f0;">
+            📦 YOUR CAPACITY: <span style="color:${totalRigSlots > 0 ? "#2de08b" : "#ff5c77"};">${totalRigSlots} UNIT${totalRigSlots === 1 ? "" : "S"}</span>
+            <span class="small muted">(${vSpec ? vSpec.name : "Rig"}: ${baseVehSlots}${hasCargoTr ? ` + ${tr.spec.name}: ${baseTrSlots}` : ""})</span>
+          </div>
+          <div class="small muted" style="margin-top:2px;">
+            📍 Nearest Hub: <b style="color:#38bdf8;">${nearestTown.name}</b> (${(nearestDistM / 1000).toFixed(2)} km) • Bigger rigs &amp; hitched trailers haul more units and pay proportionally more!
+          </div>
+        </div>
+        <div style="display:flex;gap:5px;flex-wrap:wrap;align-items:center;">
+          ${Object.values(KK.TRAILERS).map((tSpec) => {
+            const owned = !!(g.ownedTrailers && g.ownedTrailers[tSpec.id]);
+            const lbl = tSpec.id === "log_trailer" ? "LOG (+4)" : (tSpec.id === "flatbed_trailer" ? "FLATBED (+6)" : (tSpec.id === "support_trailer" ? "SUPPORT" : "CARRIER"));
+            return `<button class="btn small ${owned ? "primary" : "accent"}" onclick="window.__GAME__.buyOrSpawnTrailer('${tSpec.id}')" title="${tSpec.name}">${owned ? "HITCH " : "$" + tSpec.price.toLocaleString() + " "}${lbl}</button>`;
+          }).join("")}
+          ${tr ? `<button class="btn small warn" onclick="window.__GAME__.despawnTrailer()">STORE</button>` : ""}
+        </div>
+      </div>`;
+
+    const filterMode = this.contractFilter || "here";
+    const sortMode   = this.contractSort   || "payout_desc";
+    const cSearch    = (this.contractSearch || "").trim().toLowerCase();
     const rawList = (g && !g.tutorialComplete)
       ? this.availableContracts.filter((ct) => ct.id === "starter_bridge")
       : this.availableContracts;
 
+    const cargoIcons = {
+      standard: "📦", fuel_drums: "⛽", fragile: "🧪", medical: "🏥",
+      generator: "⚡", logs: "🪵", beer: "🍺", spices_rice: "🌶️",
+      contraband: "☢️", einheit_core: "🛡️"
+    };
+
     const enriched = rawList.map((c) => {
       const tFrom = KK.TOWNS[c.fromTown] || KK.TOWNS[0];
       const tTo = c.toBar ? { id: "bar", name: "Captain Slow's Pub", x: KK.CAPTAIN_SLOW_BAR.dockX, z: KK.CAPTAIN_SLOW_BAR.dockZ } : (KK.TOWNS[c.toTown] || KK.TOWNS[1]);
-      const fromKey = String(c.fromTown);
-      const toKey   = c.toBar ? "bar" : String(c.toTown);
       const islFrom = this.getTownIsland(c.fromTown);
       const islTo   = this.getTownIsland(c.toBar ? 0 : c.toTown);
       const isInter = (islFrom.id !== islTo.id);
       const distKm  = Math.max(0.1, Math.hypot(tTo.x - tFrom.x, tTo.z - tFrom.z) / 1000);
       const pickupKm = Math.hypot(tFrom.x - myPos.x, tFrom.z - myPos.z) / 1000;
-      const ratePerKm = c.reward / distKm;
-      return { c, tFrom, tTo, fromKey, toKey, islFrom, islTo, isInter, distKm, pickupKm, ratePerKm };
+      const cDef = KK.CARGO_TYPES[c.cargoType] || KK.CARGO_TYPES.standard;
+      const ratePerUnit = c.ratePerUnit || Math.round(c.reward / Math.max(1, c.units || 1));
+      const maxUnits = c.maxUnits || 16;
+      const canLogs = !cDef.requiresTrailerOrHeavy || !!(vSpec && vSpec.canCarryLogsInBed) || hasLogTr;
+      const effVehSlots = (cDef.requiresTrailerOrHeavy && !(vSpec && vSpec.canCarryLogsInBed)) ? 0 : baseVehSlots;
+      const myUnits = canLogs ? Math.min(maxUnits, effVehSlots + baseTrSlots) : 0;
+      const myPayout = Math.round(myUnits * ratePerUnit);
+      const atSpot = (c.fromTown === nearestTownIdx || pickupKm <= 1.2);
+      return { c, cDef, tFrom, tTo, islFrom, islTo, isInter, distKm, pickupKm, ratePerUnit, maxUnits, canLogs, myUnits, myPayout, atSpot };
     });
 
+    const hereItems  = enriched.filter((e) => e.atSpot);
     const intraItems = enriched.filter((e) => !e.isInter);
     const interItems = enriched.filter((e) =>  e.isInter);
-    const scopeItems = filterMode === "all" ? enriched : (filterMode === "inter" ? interItems : intraItems);
+    let cList = filterMode === "here"
+      ? (hereItems.length > 0 ? hereItems : enriched.slice().sort((a, b) => a.pickupKm - b.pickupKm).slice(0, 8))
+      : (filterMode === "intra" ? intraItems : (filterMode === "inter" ? interItems : enriched));
 
-    // Build unique sorted island & town option lists for the current scope
-    const collectMap = (arr, getKey, getObj) => {
-      const map = new Map();
-      for (const it of arr) {
-        const k = getKey(it);
-        if (!map.has(k)) map.set(k, { key: k, obj: getObj(it), count: 0 });
-        map.get(k).count++;
-      }
-      return Array.from(map.values()).sort((a, b) => a.obj.name.localeCompare(b.obj.name));
-    };
-
-    const intraIslands = collectMap(intraItems, (e) => e.islFrom.id, (e) => e.islFrom);
-    const fromIslands  = collectMap(scopeItems, (e) => e.islFrom.id, (e) => e.islFrom);
-    const toIslands    = collectMap(scopeItems, (e) => e.islTo.id,   (e) => e.islTo);
-
-    const fromTownPool = filterMode === "intra"
-      ? (selIsland === "all" ? intraItems : intraItems.filter((e) => e.islFrom.id === selIsland))
-      : (selFromIsland === "all" ? scopeItems : scopeItems.filter((e) => e.islFrom.id === selFromIsland));
-    const toTownPool = filterMode === "intra"
-      ? (selIsland === "all" ? intraItems : intraItems.filter((e) => e.islTo.id === selIsland))
-      : (selToIsland === "all" ? scopeItems : scopeItems.filter((e) => e.islTo.id === selToIsland));
-
-    const fromTowns = collectMap(fromTownPool, (e) => e.fromKey, (e) => ({ name: e.tFrom.name }));
-    const toTowns   = collectMap(toTownPool,   (e) => e.toKey,   (e) => ({ name: e.tTo.name }));
-
-    let cList = scopeItems.filter((e) => {
-      if (filterMode === "intra") {
-        if (selIsland !== "all" && e.islFrom.id !== selIsland) return false;
-      } else {
-        if (selFromIsland !== "all" && e.islFrom.id !== selFromIsland) return false;
-        if (selToIsland !== "all" && e.islTo.id !== selToIsland) return false;
-      }
-      if (selFromTown !== "all" && e.fromKey !== selFromTown) return false;
-      if (selToTown !== "all" && e.toKey !== selToTown) return false;
-      return true;
-    });
+    if (cSearch) {
+      cList = cList.filter((e) => `${e.c.title} ${e.tFrom.name} ${e.tTo.name} ${e.cDef.name} ${e.islFrom.name} ${e.islTo.name}`.toLowerCase().includes(cSearch));
+    }
 
     cList.sort((a, b) => {
-      if (sortMode === "val_asc")    return a.c.reward - b.c.reward;
-      if (sortMode === "dist_asc")   return a.distKm - b.distKm;
-      if (sortMode === "dist_desc")  return b.distKm - a.distKm;
-      if (sortMode === "pickup_asc") return a.pickupKm - b.pickupKm;
-      if (sortMode === "rate_desc")  return b.ratePerKm - a.ratePerKm;
-      return b.c.reward - a.c.reward; // val_desc default
+      if (sortMode === "unit_desc")   return b.ratePerUnit - a.ratePerUnit;
+      if (sortMode === "pickup_asc")  return a.pickupKm - b.pickupKm;
+      if (sortMode === "dist_asc")    return a.distKm - b.distKm;
+      return (b.myPayout - a.myPayout) || (b.ratePerUnit - a.ratePerUnit);
     });
 
-    const hasSubFilter = (filterMode === "intra" ? selIsland !== "all" : (selFromIsland !== "all" || selToIsland !== "all")) || selFromTown !== "all" || selToTown !== "all";
-
-    let subFilterHtml = "";
-    if (filterMode === "intra") {
-      subFilterHtml = `
-        <div class="ct-subfilter-row">
-          <span class="ct-filter-lbl">ISLAND:</span>
-          <div class="ct-island-chips">
-            <button class="ct-island-chip ${selIsland === "all" ? "active" : ""}" onclick="window.__GAME__.ui.setContractIsland('all')">ALL ISLANDS (${intraItems.length})</button>
-            ${intraIslands.map((isl) => `
-              <button class="ct-island-chip ${selIsland === isl.key ? "active" : ""}" style="${selIsland === isl.key ? "" : "border-color:" + isl.obj.color + "44;color:" + isl.obj.color + ";"}" onclick="window.__GAME__.ui.setContractIsland('${isl.key}')">${isl.obj.badge} (${isl.count})</button>
-            `).join("")}
-          </div>
-        </div>
-        <div class="ct-subfilter-row">
-          <div class="ct-route-field">
-            <span class="ct-filter-lbl">START:</span>
-            <select class="ct-select" onchange="window.__GAME__.ui.setContractFromTown(this.value)">
-              <option value="all"${selFromTown === "all" ? " selected" : ""}>Any Starting Town</option>
-              ${fromTowns.map((t) => `<option value="${t.key}"${selFromTown === t.key ? " selected" : ""}>${t.obj.name} (${t.count})</option>`).join("")}
-            </select>
-          </div>
-          <div class="ct-route-field">
-            <span class="ct-filter-lbl">DEST:</span>
-            <select class="ct-select" onchange="window.__GAME__.ui.setContractToTown(this.value)">
-              <option value="all"${selToTown === "all" ? " selected" : ""}>Any Destination</option>
-              ${toTowns.map((t) => `<option value="${t.key}"${selToTown === t.key ? " selected" : ""}>${t.obj.name} (${t.count})</option>`).join("")}
-            </select>
-          </div>
-          ${hasSubFilter ? `<button class="btn small warn" style="margin-left:auto;" onclick="window.__GAME__.ui.resetContractSubFilters()">✕ RESET FILTERS</button>` : ""}
-        </div>`;
-    } else {
-      subFilterHtml = `
-        <div class="ct-subfilter-row">
-          <div class="ct-route-field">
-            <span class="ct-filter-lbl">FROM ISLAND:</span>
-            <select class="ct-select" onchange="window.__GAME__.ui.setContractFromIsland(this.value)">
-              <option value="all"${selFromIsland === "all" ? " selected" : ""}>Any Origin Island</option>
-              ${fromIslands.map((isl) => `<option value="${isl.key}"${selFromIsland === isl.key ? " selected" : ""}>${isl.obj.name} (${isl.count})</option>`).join("")}
-            </select>
-          </div>
-          <div class="ct-route-field">
-            <span class="ct-filter-lbl">START POINT:</span>
-            <select class="ct-select" onchange="window.__GAME__.ui.setContractFromTown(this.value)">
-              <option value="all"${selFromTown === "all" ? " selected" : ""}>Any Starting Town</option>
-              ${fromTowns.map((t) => `<option value="${t.key}"${selFromTown === t.key ? " selected" : ""}>${t.obj.name} (${t.count})</option>`).join("")}
-            </select>
-          </div>
-          <button class="btn small" title="Swap Starting Point &amp; Destination" onclick="window.__GAME__.ui.swapContractRouteFilters()">⇄ SWAP</button>
-          <div class="ct-route-field">
-            <span class="ct-filter-lbl">TO ISLAND:</span>
-            <select class="ct-select" onchange="window.__GAME__.ui.setContractToIsland(this.value)">
-              <option value="all"${selToIsland === "all" ? " selected" : ""}>Any Destination Island</option>
-              ${toIslands.map((isl) => `<option value="${isl.key}"${selToIsland === isl.key ? " selected" : ""}>${isl.obj.name} (${isl.count})</option>`).join("")}
-            </select>
-          </div>
-          <div class="ct-route-field">
-            <span class="ct-filter-lbl">DESTINATION:</span>
-            <select class="ct-select" onchange="window.__GAME__.ui.setContractToTown(this.value)">
-              <option value="all"${selToTown === "all" ? " selected" : ""}>Any Destination Town</option>
-              ${toTowns.map((t) => `<option value="${t.key}"${selToTown === t.key ? " selected" : ""}>${t.obj.name} (${t.count})</option>`).join("")}
-            </select>
-          </div>
-          ${hasSubFilter ? `<button class="btn small warn" style="margin-left:auto;" onclick="window.__GAME__.ui.resetContractSubFilters()">✕ RESET</button>` : ""}
-        </div>`;
-    }
-
     html += `
-    <div class="ct-filter-panel">
-      <div class="ct-filter-row">
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <span class="ct-filter-lbl" style="margin-right:2px;">SCOPE:</span>
-          <div class="kk-seg">
-            <button class="kk-seg-btn ${filterMode === "all" ? "active amber" : ""}" onclick="window.__GAME__.ui.setContractFilter('all')">ALL (${enriched.length})</button>
-            <button class="kk-seg-btn ${filterMode === "intra" ? "active" : ""}" onclick="window.__GAME__.ui.setContractFilter('intra')">INTRA-ISLAND (${intraItems.length})</button>
-            <button class="kk-seg-btn ${filterMode === "inter" ? "active amber" : ""}" onclick="window.__GAME__.ui.setContractFilter('inter')">INTER-ISLAND (${interItems.length})</button>
-          </div>
-        </div>
-        <div style="display:flex;flex-wrap:wrap;gap:6px;align-items:center;">
-          <span class="ct-filter-lbl" style="margin-right:2px;">SORT:</span>
-          <div class="kk-seg">
-            <button class="kk-seg-btn ${sortMode === "val_desc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('val_desc')">Value ↓</button>
-            <button class="kk-seg-btn ${sortMode === "val_asc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('val_asc')">Value ↑</button>
-            <button class="kk-seg-btn ${sortMode === "dist_asc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('dist_asc')">Dist ↑</button>
-            <button class="kk-seg-btn ${sortMode === "dist_desc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('dist_desc')">Dist ↓</button>
-            <button class="kk-seg-btn ${sortMode === "pickup_asc" ? "active" : ""}" onclick="window.__GAME__.ui.setContractSort('pickup_asc')">Nearest</button>
-            <button class="kk-seg-btn ${sortMode === "rate_desc" ? "active amber" : ""}" onclick="window.__GAME__.ui.setContractSort('rate_desc')">$/km</button>
-          </div>
-        </div>
+      <div class="sub-tabs" style="margin-bottom:8px;">
+        <button class="sub-tab-btn ${filterMode === "here" ? "active" : ""}" onclick="window.__GAME__.ui.setContractFilter('here')">📍 AVAILABLE HERE (${hereItems.length})</button>
+        <button class="sub-tab-btn ${filterMode === "all" ? "active" : ""}" onclick="window.__GAME__.ui.setContractFilter('all')">ALL ROUTES (${enriched.length})</button>
+        <button class="sub-tab-btn ${filterMode === "intra" ? "active" : ""}" onclick="window.__GAME__.ui.setContractFilter('intra')">LOCAL (${intraItems.length})</button>
+        <button class="sub-tab-btn ${filterMode === "inter" ? "active" : ""}" onclick="window.__GAME__.ui.setContractFilter('inter')">SEA / INTER-ISLAND (${interItems.length})</button>
       </div>
-      ${subFilterHtml}
-    </div>
-    <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-      <h4 style="margin:0;">${filterMode === "intra" ? "INTRA-ISLAND OVERLAND CONTRACTS (Same Landmass)" : (filterMode === "inter" ? "INTER-ISLAND CROSS-OCEAN CONTRACTS (Boat / Ferry / Air)" : "ALL SOLO &amp; SHARED DISPATCH CONTRACTS")}</h4>
-      <span class="small muted">Showing ${cList.length} of ${scopeItems.length} contract${scopeItems.length === 1 ? "" : "s"}</span>
-    </div>
-    <div class="fleet-grid">`;
+      <div class="unified-filter-bar">
+        <input type="text" class="admin-search" style="max-width:240px;" placeholder="Search town, island, cargo..." value="${(this.contractSearch || "").replace(/"/g, "&quot;")}" oninput="window.__GAME__.ui.contractSearch=this.value; window.__GAME__.ui.renderContracts();" />
+        <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.setContractSort(this.value)">
+          <option value="payout_desc" ${sortMode === "payout_desc" ? "selected" : ""}>Your Payout ↓</option>
+          <option value="unit_desc" ${sortMode === "unit_desc" ? "selected" : ""}>Rate ($/Unit) ↓</option>
+          <option value="pickup_asc" ${sortMode === "pickup_asc" ? "selected" : ""}>Nearest Pickup ↑</option>
+          <option value="dist_asc" ${sortMode === "dist_asc" ? "selected" : ""}>Shortest Route ↑</option>
+        </select>
+      </div>
+      <div class="ct-dispatch-grid">`;
+
     if (cList.length === 0) {
-      html += `<div class="card" style="grid-column:1/-1;text-align:center;padding:24px;">
-        <b>No contracts match this route filter.</b>
-        <div class="small muted" style="margin:6px 0 12px 0;">Try clearing your island or origin/destination selection to view available hauls.</div>
-        <div><button class="btn primary small" onclick="window.__GAME__.ui.resetContractSubFilters()">RESET ROUTE FILTERS</button></div>
+      html += `<div class="card" style="grid-column:1/-1;text-align:center;padding:22px;">
+        <b>No freight routes match your search.</b>
+        <div style="margin-top:8px;"><button class="btn primary small" onclick="window.__GAME__.ui.contractSearch=''; window.__GAME__.ui.setContractFilter('all');">SHOW ALL ROUTES</button></div>
       </div>`;
     }
+
     for (const item of cList) {
-      const { c, tFrom, tTo, islFrom, islTo, isInter, distKm, pickupKm, ratePerKm } = item;
-      const cDef = KK.CARGO_TYPES[c.cargoType] || KK.CARGO_TYPES.standard;
-      const routeTag = isInter
-        ? `<span style="display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;background:rgba(249,115,22,0.22);color:#fdba74;border:1px solid rgba(249,115,22,0.5);">INTER-ISLAND</span>`
-        : `<span style="display:inline-block;padding:2px 7px;border-radius:5px;font-size:10px;font-weight:800;background:rgba(45,224,139,0.16);color:#6ee7b7;border:1px solid rgba(45,224,139,0.45);">INTRA-ISLAND</span>`;
-      const islandLine = isInter
-        ? `<span style="color:${islFrom.color};font-weight:700;">${islFrom.badge}</span> <span class="muted">➔</span> <span style="color:${islTo.color};font-weight:700;">${islTo.badge}</span>`
-        : `<span style="color:${islFrom.color};font-weight:700;">${islFrom.badge}</span>`;
-      html += `<div class="card" style="border-color:${isInter ? "rgba(249,115,22,0.38)" : "rgba(45,224,139,0.28)"};">
-        <div class="card-head"><strong>${c.title}</strong><span class="badge">$${c.reward.toLocaleString()}</span></div>
-        <div style="display:flex;justify-content:space-between;align-items:center;gap:6px;flex-wrap:wrap;margin:4px 0 6px 0;font-size:11px;">
-          <div>${routeTag} ${islandLine}</div>
-          <span class="small" style="color:#ffd166;font-weight:700;">$${Math.round(ratePerKm).toLocaleString()}/km</span>
+      const { c, cDef, tFrom, tTo, islFrom, islTo, isInter, distKm, pickupKm, ratePerUnit, maxUnits, canLogs, myUnits, myPayout, atSpot } = item;
+      const ico = cargoIcons[c.cargoType] || "📦";
+      const totalKg = myUnits * (cDef.massPerUnitKg || 250);
+      const massTxt = totalKg >= 1000 ? `${(totalKg / 1000).toFixed(1)}t` : `${totalKg}kg`;
+      const isRightHere = pickupKm <= 0.08;
+      const pickupTag = isRightHere
+        ? `<span style="color:#2de08b;font-weight:800;">● AT DOCK</span>`
+        : `<span style="color:${atSpot ? "#38bdf8" : "#94a3b8"};">${pickupKm.toFixed(1)} km to pickup</span>`;
+      const payoutStrip = !canLogs
+        ? `<div class="ct-payout-strip warn"><span>🪵 Needs Log Trailer or KamAZ</span><b style="color:#ffd166;">$${ratePerUnit.toLocaleString()}/u</b></div>`
+        : (myUnits <= 0
+          ? `<div class="ct-payout-strip warn"><span>⚠ 0 Cargo Slots — Switch Rig / Hitch Trailer</span><b style="color:#ffd166;">$${ratePerUnit.toLocaleString()}/u</b></div>`
+          : `<div class="ct-payout-strip"><span>YOUR HAUL: <b style="color:#f8fafc;">${myUnits}u</b> <span class="muted">(${massTxt})</span></span><b style="color:#2de08b;font-size:13px;">$${myPayout.toLocaleString()}</b></div>`);
+      html += `<div class="ct-dispatch-card ${atSpot ? "at-spot" : ""}">
+        <div class="ct-route-bar">
+          <span>${tFrom.name}<span class="ct-route-arrow">➔</span>${tTo.name}</span>
+          <span class="cpm-pill" style="color:${isInter ? "#fdba74" : "#38bdf8"};">${distKm.toFixed(1)} km</span>
         </div>
-        <p class="small muted" style="margin-top:0;">${c.desc}</p>
-        <div class="stat-row"><span>From: <b>${tFrom.name}</b></span><span>To: <b>${tTo.name}</b></span></div>
-        <div class="stat-row"><span>Route: <b>${distKm.toFixed(1)} km</b></span><span>Pickup: <b>${pickupKm.toFixed(1)} km away</b></span><span>Weight: <b>${c.units * cDef.massPerUnitKg} kg</b></span></div>
-        <div class="stat-row"><span>Cargo: <b>${c.units}x ${cDef.name}</b></span></div>
-        <div class="card-actions"><button class="btn primary small" onclick="window.__GAME__.acceptContract('${c.id}', false)">ACCEPT SOLO</button>
-        <button class="btn accent small" onclick="window.__GAME__.acceptContract('${c.id}', true)">LAUNCH LAN CONVOY (+35%)</button></div></div>`;
+        <div class="ct-meta-row">
+          <span>${ico} <b>${cDef.name}</b> • ${cDef.massPerUnitKg} kg/u • <b style="color:#ffd166;">$${ratePerUnit.toLocaleString()}/unit</b> (max ${maxUnits}u)</span>
+        </div>
+        <div class="ct-meta-row">
+          <span>${isInter ? `${islFrom.badge} ➔ ${islTo.badge}` : islFrom.badge}</span>
+          ${pickupTag}
+        </div>
+        ${payoutStrip}
+        <div style="display:flex;gap:6px;margin-top:2px;">
+          <button class="btn primary small" style="flex:1;" onclick="window.__GAME__.acceptContract('${c.id}', false)">${isRightHere ? "📦 LOAD HERE" : "ACCEPT"}</button>
+          <button class="btn accent small" onclick="window.__GAME__.acceptContract('${c.id}', true)" title="Launch LAN Co-op Convoy (+35%)">CONVOY +35%</button>
+        </div>
+      </div>`;
     }
     html += `</div>`;
+
     if (g.network.convoys.length > 0) {
       html += `<h4 style="margin-top:14px;">ACTIVE LAN CO-OP CONVOYS</h4><div class="upgrade-list">`;
       for (const cv of g.network.convoys) {
         const tTo = KK.TOWNS[cv.toTown] || KK.TOWNS[1];
         html += `<div class="upg-row"><div><b>${cv.title}</b> (${cv.participants.length} driver(s) | ${cv.completedBy.length} delivered)
-          <div class="small muted">To: ${tTo.name} | Shared Payout: $${Math.round(cv.reward * 1.35).toLocaleString()}</div></div>
+          <div class="small muted">To: ${tTo.name} | Shared Bonus: +35%</div></div>
           <button class="btn primary small" onclick="window.__GAME__.joinLanConvoy('${cv.id}')">JOIN CONVOY</button></div>`;
       }
       html += `</div>`;
