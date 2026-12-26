@@ -2145,11 +2145,51 @@ Object.assign(KK.Game.prototype, {
             if (h && (!rk.isOwner || rk.age > 0.14)) { vehDirect = h; break; }
           }
         }
-        // 4. Local vehicle (allow on-foot RPG-7V to hit own tank from 2.5m+; skip first 0.22s only when firing from inside vehicle)
+        // 4. Local vehicle (exact hull + turret OBB ray-box intersection so RPG self-tests hit the exact armor plate aimed at!)
+        let hitOwnObb = null;
         if (!vehDirect && this.vehicle && (!rk.isOwner || rk.age > 0.22 || (this.onFoot && rk.age > 0.02))) {
-          const lRad = (this.vehicle.spec && this.vehicle.spec.isTracked) ? 4.4 : 2.9;
-          const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, this.vehicle.pos.x, this.vehicle.pos.y + 1.2, this.vehicle.pos.z, lRad);
-          if (h && (!rk.isOwner || (this.onFoot ? rk.age > 0.02 : rk.age > 0.18))) { vehDirect = h; hitOwnVeh = true; }
+          const spL = this.vehicle.spec || {};
+          const invQ = this._tmpQ1.copy(this.vehicle.quat).invert();
+          const p0L = this._tmpV1.set(prevGx - this.vehicle.pos.x, prevGy - this.vehicle.pos.y, prevGz - this.vehicle.pos.z).applyQuaternion(invQ);
+          const p1L = this._tmpV2.set(rk.gx - this.vehicle.pos.x, rk.gy - this.vehicle.pos.y, rk.gz - this.vehicle.pos.z).applyQuaternion(invQ);
+          const dL = this._tmpV3.copy(p1L).sub(p0L);
+          const testBox = (minX, maxX, minY, maxY, minZ, maxZ, part) => {
+            let tMin = 0, tMax = 1, hitAx = -1, hitSign = 0;
+            const axes = [
+              [p0L.x, dL.x, minX, maxX, 0],
+              [p0L.y, dL.y, minY, maxY, 1],
+              [p0L.z, dL.z, minZ, maxZ, 2]
+            ];
+            for (let ai = 0; ai < 3; ai++) {
+              const [o, d, bMin, bMax, ax] = axes[ai];
+              if (Math.abs(d) < 1e-6) {
+                if (o < bMin || o > bMax) return null;
+              } else {
+                let t1 = (bMin - o) / d, t2 = (bMax - o) / d, sgn = -1;
+                if (t1 > t2) { const tmp = t1; t1 = t2; t2 = tmp; sgn = 1; }
+                if (t1 > tMin) { tMin = t1; hitAx = ax; hitSign = sgn; }
+                if (t2 < tMax) tMax = t2;
+                if (tMin > tMax) return null;
+              }
+            }
+            const lx = p0L.x + dL.x * tMin, ly = p0L.y + dL.y * tMin, lz = p0L.z + dL.z * tMin;
+            const nx = hitAx === 0 ? hitSign : 0, ny = hitAx === 1 ? hitSign : 0, nz = hitAx === 2 ? hitSign : 0;
+            return { t: tMin, lx, ly, lz, nx, ny, nz, part };
+          };
+          const hW = (spL.bodyWidth || 2.8) * 0.5, hL = (spL.bodyLen || 5.5) * 0.5;
+          const hullTop = spL.isTracked ? Math.min(1.75, (spL.bodyHeight || 2.4) * 0.68) : (spL.bodyHeight || 1.8);
+          let bestB = testBox(-hW, hW, 0.25, hullTop, -hL, hL, "hull");
+          if (spL.isTracked) {
+            const turW = hW * 0.72, turL = hL * 0.54, turTop = (spL.bodyHeight || 2.6) + 0.25;
+            const tHit = testBox(-turW, turW, hullTop - 0.15, turTop, -turL, turL, "turret");
+            if (tHit && (!bestB || tHit.t < bestB.t)) bestB = tHit;
+          }
+          if (bestB && (!rk.isOwner || (this.onFoot ? rk.age > 0.02 : rk.age > 0.18))) {
+            const wHit = this._tmpV4.set(bestB.lx, bestB.ly, bestB.lz).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
+            vehDirect = { x: wHit.x, y: wHit.y, z: wHit.z };
+            hitOwnVeh = true;
+            hitOwnObb = bestB;
+          }
         }
         // 5. Buildings
         if (!vehDirect && this.world && this.world.getBuildingCollision) {
@@ -2205,7 +2245,7 @@ Object.assign(KK.Game.prototype, {
           this.audio.playArtilleryExplosion(Math.max(0.16, 1.0 - dPlayer / 950));
           this.cameraShake = Math.max(this.cameraShake, Math.max(0, 1.0 - dPlayer / 360) * 1.15);
         }
-        const ownHitInfo = hitOwnVeh ? { selfDirect: true, hitPeerId: (this.network && this.network.peerId) || "self" } : null;
+        const ownHitInfo = hitOwnVeh ? Object.assign({ selfDirect: true, hitPeerId: (this.network && this.network.peerId) || "self" }, hitOwnObb || {}) : null;
         this._applyIncomingOrdnanceDamage(rk.gx, hitY, rk.gz, rk.isRpg ? "heat" : "rocket122", rk.isRpg ? 85 : 122, rk.isOwner, rk.ox, rk.oy, rk.oz, rk.shooterPeerId || null, ownHitInfo);
         if (rk.isOwner) {
           if (!cHit.hit) {

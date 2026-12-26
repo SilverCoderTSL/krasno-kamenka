@@ -1852,16 +1852,17 @@ Object.assign(KK.Game.prototype, {
     const isAp     = (shell === "ap" || shell === "ap140");
     const isHesh   = (shell === "hesh140" || shell === "hesh");
     const isTherm  = (shell === "therm" || shell === "therm140");
-    const isRocket = (shell === "rocket122" || shell === "rlg140" || shell === "heat");
-    const isHe     = (shell === "he" || isHesh || isRocket);
-    const isAuto   = (shell === "auto40" || shell === "auto30" || shell === "auto23" || shell === "mg" || (!isAp && !isHe && !isTherm && caliberMm <= 45));
+    const isHeat   = (shell === "heat");
+    const isRocket = (shell === "rocket122" || shell === "rlg140" || isHeat);
+    const isHe     = (shell === "he" || isHesh || shell === "rocket122" || shell === "rlg140");
+    const isAuto   = (shell === "auto40" || shell === "auto30" || shell === "auto23" || shell === "mg" || (!isAp && !isHe && !isHeat && !isTherm && caliberMm <= 45));
     if (isAp && fromSelf) return;
     if (isDirectHit) {
       if (dist > 28.0 || dy > 14.0) return;
     } else {
       const hullApRad = Math.max(4.6, (spec.bodyLen || 6.5) * 0.65);
-      const maxRad = isAp ? hullApRad : (isTherm ? 32.0 : (shell === "rocket122" ? 30.0 : (caliberMm >= 180 ? 28.0 : (isHe ? 19.0 : (caliberMm >= 35 ? 6.2 : 4.2)))));
-      if (dist > maxRad || dy > (isAp ? 4.2 : 12.0)) return;
+      const maxRad = (isAp || isHeat) ? hullApRad : (isTherm ? 32.0 : (shell === "rocket122" ? 30.0 : (caliberMm >= 180 ? 28.0 : (isHe ? 19.0 : (caliberMm >= 35 ? 6.2 : 4.2)))));
+      if (dist > maxRad || dy > ((isAp || isHeat) ? 4.2 : 12.0)) return;
     }
 
     const vCaps = KK.getVehicleCaps ? KK.getVehicleCaps(spec) : null;
@@ -2046,33 +2047,35 @@ Object.assign(KK.Game.prototype, {
       : (isAuto ? Math.min(8.0, Math.max(0, overmatchRatio - 1.0) * 6.0) : 0);
     const impactAngleDeg = Math.max(0, rawAngleDeg - normDeg);
     const effCosTheta = Math.cos(impactAngleDeg * (Math.PI / 180));
-    const fullSlopeFactor = 1.0 / Math.max(0.32, effCosTheta);
+    const fullSlopeFactor = 1.0 / Math.max(0.28, effCosTheta);
     // HESH plastic explosive squashes onto angled steel — ignores HALF of the slope angling bonus!
     const effSlopeFactor = isHesh ? (1.0 + (fullSlopeFactor - 1.0) * 0.5) : fullSlopeFactor;
     const upgModsArm = KK.UpgradeRegistry ? KK.UpgradeRegistry.computeModifiers(vs, spec) : null;
-    const effArmorMm = (zoneRha + (upgModsArm ? upgModsArm.armorBonusMm : 0)) * effSlopeFactor;
+    const baseArmorMm = (zoneRha + (upgModsArm ? upgModsArm.armorBonusMm : 0)) * effSlopeFactor;
 
     const shotRangeM = Math.hypot(hx - origX, hy - origY, hz - origZ);
     const keFalloff = isAp ? Math.max(0.45, 1.0 - 0.11 * (shotRangeM / 1000)) : 1.0;
     const rawWeaponPen = (caliberMm >= 200) ? (isAp ? 1150 : 285)
       : (caliberMm >= 140) ? (isAp ? 920 : (isHesh ? 210 : (isTherm ? 110 : 65)))
-      : (caliberMm >= 120 ? (isAp ? 540 : (shell === "heat" ? 600 : 52))
+      : (caliberMm >= 120 ? (isAp ? 540 : (isHeat ? 600 : 52))
       : (caliberMm >= 100 ? (isAp ? 440 : 48)
-      : (shell === "heat" || caliberMm >= 80 ? 280
+      : (isHeat || caliberMm >= 80 ? 320
       : (caliberMm >= 35 ? 145
       : (caliberMm >= 28 ? 82
       : (caliberMm >= 20 ? 48
       : (caliberMm >= 14 ? 32 : 20)))))));
     const weaponPenMm = rawWeaponPen * keFalloff;
 
-    // 4. KONTAKT-5 / STURM ERA PER-SIDE REACTIVE DETONATION (Degrades BOTH CE & KE APFSDS!)
+    // 4. KONTAKT-5 / STURM ERA PER-SIDE REACTIVE DETONATION (Matches evaluateArmorHit: +115mm KE / +360mm HEAT / +180mm HE!)
     let eraTriggered = false;
     let eraDmgMult = 1.0;
+    let eraBonusMm = 0;
     if (!this._eraCharges) this._resetEraCharges();
-    if (hasEra && !fromSelf && eraFace && this._eraCharges[eraFace] > 0 && (isHe || isHesh || isTherm || isRocket || isAp)) {
+    if (hasEra && eraFace && this._eraCharges[eraFace] > 0 && (isHe || isHeat || isHesh || isTherm || isRocket || isAp)) {
       this._eraCharges[eraFace]--;
       eraTriggered = true;
-      eraDmgMult = isAp ? 0.78 : 0.45; // Cuts KE pen by 22%, CE/HE/HEAT by 55%!
+      eraBonusMm = isAp ? 115 : (isHeat ? 360 : 180);
+      eraDmgMult = isAp ? 0.80 : 0.48;
       if (this.particles) {
         this.particles.emitCrashBurst(hx, hy + 0.4, hz, 1.35, "rock", this.weather.weather);
         for (let k = 0; k < 14; k++) {
@@ -2089,18 +2092,18 @@ Object.assign(KK.Game.prototype, {
       if (this.ui) this.ui.toast(`⚡ ERA DETONATED (${eraFace.toUpperCase()})! (${this._eraCharges[eraFace]} left)`);
     }
 
-    const effPenMm = weaponPenMm * eraDmgMult;
+    const effArmorMm = baseArmorMm + eraBonusMm;
+    const effPenMm = weaponPenMm;
     const hlth = vs.health;
 
-    // 5. AUTO-RICOCHET & HEAVY MBT NON-PENETRATION (with caliber overmatch & exposed track/optic chip!)
-    // Overmatch >= 1.75x (e.g. 140mm vs <80mm plate) NEVER auto-ricochets!
-    // Massive 180mm+ coastal/naval HE shells ALWAYS inflict overpressure concussion instead of bouncing harmlessly!
+    // 5. AUTO-RICOCHET & HEAVY MBT NON-PENETRATION (with caliber overmatch, HEAT oblique bounce & exposed track/optic chip!)
     const apRicochetAngle = (overmatchRatio >= 1.75) ? 89 : (overmatchRatio >= 1.15 ? 81 : 76);
     const heOverpressure = (caliberMm >= 180 && (isHe || isTherm));
     const apObliqueBounce = isAp && isArmored && (rawAngleDeg > apRicochetAngle || effPenMm < effArmorMm);
+    const heatObliqueBounce = isHeat && isArmored && (rawAngleDeg > 80 || effPenMm < effArmorMm);
     const heNonPen = ((isHe || isTherm) && isArmored && !heOverpressure) && (effPenMm < effArmorMm * 0.92);
     const autoBounce = isAuto && (effPenMm < effArmorMm * 0.92);
-    if (apObliqueBounce || heNonPen || autoBounce) {
+    if (apObliqueBounce || heatObliqueBounce || heNonPen || autoBounce) {
       let trackSnapped = false;
       if (isAuto && isTank && (zone === "TRACKS" || (isSideHit && hitH < 1.15))) {
         const tKey = sideSign < 0 ? "trackL" : "trackR";
@@ -2185,13 +2188,13 @@ Object.assign(KK.Game.prototype, {
     // LOCATION-ACCURATE DAMAGEABLE MODULES & AMMO STOWAGE COOK-OFFS (Direct hits only for carousel/rack detonation!)
     let cookoffKind = null;
     if (isArmored && caliberMm >= 20) {
+      const tYawRel = (this.btrTurretYaw || 0);
+      const ctR = Math.cos(-tYawRel), stR = Math.sin(-tYawRel);
+      const tLocX = hitLocalPt.x * ctR - hitLocalPt.z * stR;
+      const tLocZ = hitLocalPt.x * stR + hitLocalPt.z * ctR;
       if (zone === "TURRET" || zone === "ROOF") {
         this.tankModules.turretRing = Math.max(0, this.tankModules.turretRing - dmg * 0.90);
         this.tankModules.gunBreech  = Math.max(0, this.tankModules.gunBreech  - dmg * 0.72);
-        const tYawRel = (this.btrTurretYaw || 0);
-        const ctR = Math.cos(-tYawRel), stR = Math.sin(-tYawRel);
-        const tLocX = hitLocalPt.x * ctR - hitLocalPt.z * stR;
-        const tLocZ = hitLocalPt.x * stR + hitLocalPt.z * ctR;
         if (Math.abs(tLocX) < 0.75 && tLocZ > 0.2) {
           this.tankModules.gunBarrel = Math.max(0, this.tankModules.gunBarrel - dmg * 0.95);
         }
@@ -2200,8 +2203,8 @@ Object.assign(KK.Game.prototype, {
       }
       if (caliberMm >= 80 && dmg > 14 && (isDirectHit || dist < 4.8)) {
         const t72AmmoLeft = (vs.t72HeAmmo || 0) + (vs.t72ApAmmo || 0) + (vs.t72ThermAmmo || 0);
-        const isT72RackHit = (spec.id === "t72" && hitLocalPt.y < 1.85 && Math.abs(hitLocalPt.z) < 1.75 && zone !== "REAR" && zone !== "TRACKS" && zone !== "TURRET");
-        const isTmRackHit = (spec.isTonkMuseum && ((zone === "SIDE" && Math.abs(hitLocalPt.z) < 1.8) || (zone === "TURRET" && hitLocalPt.z < -0.2)));
+        const isT72RackHit = (spec.id === "t72" && hitLocalPt.y < 1.85 && Math.abs(hitLocalPt.z) < 1.75 && zone !== "REAR" && zone !== "TURRET");
+        const isTmRackHit = (spec.isTonkMuseum && ((zone === "SIDE" && Math.abs(hitLocalPt.z) < 1.8) || (zone === "TURRET" && tLocZ < -0.2)));
         const ammoFillFrac = Math.min(1.0, t72AmmoLeft / 24);
         const rackCookChance = 0.28 + 0.72 * ammoFillFrac;
         if ((isT72RackHit || isTmRackHit) && !this.turretPopActive && t72AmmoLeft > 0 && Math.random() < rackCookChance) {
@@ -2235,8 +2238,8 @@ Object.assign(KK.Game.prototype, {
               : "💥 CATASTROPHIC AMMO RACK DETONATION!! Turret blown clear — hull gutted!",
             true
           );
-        } else if (is140 && zone === "TURRET" && hitLocalPt.z < -0.10) {
-          const hitLeft = (hitLocalPt.x < 0);
+        } else if (is140 && zone === "TURRET" && tLocZ < -0.10) {
+          const hitLeft = (tLocX < 0);
           const throughBoth = isAp && Math.abs(toShooterL.x) > 0.75;
           const halve140 = () => {
             vs.p140ApAmmo = Math.floor((vs.p140ApAmmo || 0) * 0.5);
@@ -2269,7 +2272,7 @@ Object.assign(KK.Game.prototype, {
           if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(155);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
           if (this.ui) this.ui.toast("💥 BM-21 GRAD ROCKET RACK DETONATED!! MASSIVE SECONDARY EXPLOSION!", true);
-        } else if ((spec.id === "harimau" && t72AmmoLeft > 0 && zone === "TURRET" && hitLocalPt.z < -0.1) || ((spec.id === "shilka" || spec.id === "komodo_turret") && zone === "TURRET")) {
+        } else if ((spec.id === "harimau" && t72AmmoLeft > 0 && zone === "TURRET" && tLocZ < -0.1) || ((spec.id === "shilka" || spec.id === "komodo_turret") && zone === "TURRET")) {
           vs.t72HeAmmo = 0; vs.t72ApAmmo = 0; vs.t72ThermAmmo = 0; vs.shilkaAmmo = 0; vs.btrAmmo = 0;
           this.cookoffJetTimer = 3.5; cookoffKind = "blowout";
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
@@ -2378,26 +2381,52 @@ Object.assign(KK.Game.prototype, {
       }
     }
 
-    // Phase 4: Real Tank Crew Damage (Driver/Gunner/Loader/Commander) & Normal Car Driver Penetration Damage
-    if (!this.onFoot && dmg > 4) {
+    // Phase 4: Real 3D Spall-Cone Tank Crew Damage (works on ALL penetrating zones & on-foot RPG self-tests!) & Car Driver Damage
+    if (dmg > 4) {
       if (isTank && this.tankCrew) {
         const tc = this.tankCrew;
         const hasLoader = !!(spec.isTonkMuseum || spec.id === "pzkpfw_maus_m" || spec.id === "pzkpfw_tiger_m" || spec.id === "pzkpfw_kingtiger_m");
-        const cDmg = dmg * (caliberMm >= 80 ? 1.85 : 1.15);
-        if (zone === "TURRET") {
-          const turPool = hasLoader ? ["gunner", "loader", "commander"] : ["gunner", "commander"];
-          const primary = sideSign < 0 ? "gunner" : (hasLoader && Math.random() < 0.5 ? "loader" : "commander");
-          tc[primary] = Math.max(0, (tc[primary] !== undefined ? tc[primary] : 100) - cDmg);
-          if (caliberMm >= 75) {
-            const sec = turPool.find((r) => r !== primary && tc[r] > 0);
-            if (sec) tc[sec] = Math.max(0, tc[sec] - cDmg * 0.45);
+        const isRearCap = (spec.id === "pzkpfw_140a4" || spec.id === "pzkpfw_140_2");
+        // Crew seat positions in vehicle-local space (matches X-Ray stations!)
+        const seats = isRearCap
+          ? [
+              { role: "driver",    x: -0.52, y: 1.05, z: -2.05 },
+              { role: "gunner",    x:  0.00, y: 1.08, z: -2.05 },
+              { role: "commander", x:  0.52, y: 1.08, z: -2.05 }
+            ]
+          : [
+              { role: "driver",    x: spec.id === "tm_m48_patton" ? 0.0 : -0.52, y: 0.92, z: 1.65 },
+              { role: "gunner",    x: -0.50, y: 1.82, z:  0.34 },
+              { role: "commander", x:  0.48, y: 1.94, z: -0.38 },
+              ...(hasLoader ? [{ role: "loader", x: 0.52, y: 1.84, z: -0.10 }] : [])
+            ];
+        // Spall cone travels into the hull opposite to toShooterL
+        const sDirX = -toShooterL.x, sDirY = -toShooterL.y, sDirZ = -toShooterL.z;
+        const baseCDmg = dmg * (caliberMm >= 80 ? 1.85 : 1.15) * (isHeat ? 1.15 : 1.0);
+        let anyCrewHit = false;
+        for (let si = 0; si < seats.length; si++) {
+          const st = seats[si];
+          const dx = st.x - hitLocalPt.x, dy = st.y - hitLocalPt.y, dz = st.z - hitLocalPt.z;
+          const distS = Math.hypot(dx, dy, dz);
+          if (distS > 3.6) continue;
+          const invD = 1 / Math.max(0.05, distS);
+          const forwardDot = (dx * sDirX + dy * sDirY + dz * sDirZ) * invD;
+          // Direct spall cone (forwardDot > 0.35) or close internal overpressure/fragmentation (<1.15m)
+          if (forwardDot > 0.35 || distS < 1.15) {
+            const coneW = Math.max(0.28, (forwardDot > 0.35 ? (0.45 + 0.55 * forwardDot) : 0.40) * Math.max(0.25, 1.0 - distS / 4.2));
+            tc[st.role] = Math.max(0, (tc[st.role] !== undefined ? tc[st.role] : 100) - baseCDmg * coneW);
+            anyCrewHit = true;
           }
-        } else if (zone === "FRONT" || zone === "SIDE") {
-          tc.driver = Math.max(0, (tc.driver !== undefined ? tc.driver : 100) - cDmg);
-          if (caliberMm >= 75 && hasLoader && tc.loader > 0) {
-            tc.loader = Math.max(0, tc.loader - cDmg * 0.40);
-          } else if (caliberMm >= 75 && tc.commander > 0) {
-            tc.commander = Math.max(0, tc.commander - cDmg * 0.35);
+        }
+        // Fallback: if penetrating shot missed all cones slightly, clip nearest crewman lightly
+        if (!anyCrewHit && zone !== "REAR") {
+          let nearSt = seats[0], nearD = Infinity;
+          for (const st of seats) {
+            const d = Math.hypot(st.x - hitLocalPt.x, st.y - hitLocalPt.y, st.z - hitLocalPt.z);
+            if (d < nearD) { nearD = d; nearSt = st; }
+          }
+          if (nearSt && nearD < 3.8) {
+            tc[nearSt.role] = Math.max(0, (tc[nearSt.role] !== undefined ? tc[nearSt.role] : 100) - baseCDmg * 0.45);
           }
         }
         const aliveCnt = (tc.driver > 0 ? 1 : 0) + (tc.gunner > 0 ? 1 : 0) + (tc.commander > 0 ? 1 : 0) + (hasLoader && tc.loader > 0 ? 1 : 0);
@@ -2409,7 +2438,7 @@ Object.assign(KK.Game.prototype, {
           if (tc.driver <= 0) { tc.swapTimer = 5.0; tc.swapRole = "driver"; }
           else if (tc.gunner <= 0) { tc.swapTimer = 5.0; tc.swapRole = "gunner"; }
         }
-      } else if (!isTank && !isArmored && this.damageLocalPlayer) {
+      } else if (!this.onFoot && !isTank && !isArmored && this.damageLocalPlayer) {
         // Penetrating hit into a civilian car cab hurts the driver directly!
         const cabDmg = Math.max(4, Math.min(42, Math.round(dmg * 0.48)));
         this.damageLocalPlayer(cabDmg, `${Math.round(caliberMm)}mm ${shell.toUpperCase()}`, null, false);

@@ -2599,11 +2599,14 @@ Object.assign(KK.VehicleBuilder, {
             return 0xff2a3c;
           };
           const occupied = !state.isEmpty;
+          const showTankCrew = occupied || !!spec.isTracked;
+          const crewEm = occupied ? 0.45 : 0.28;
           if (xrayCrew.driver) {
-            xrayCrew.driver.grp.visible = occupied;
-            if (occupied) {
+            const showDrv = spec.isTracked ? showTankCrew : occupied;
+            xrayCrew.driver.grp.visible = showDrv;
+            if (showDrv) {
               const dHp = spec.isTracked ? (state.tankCrew ? state.tankCrew.driver : 100) : (state.driverHp !== undefined ? state.driverHp : 100);
-              setXCol(xrayCrew.driver.mat, crewColor(dHp), dHp <= 0 ? 0.12 : 0.45);
+              setXCol(xrayCrew.driver.mat, crewColor(dHp), dHp <= 0 ? 0.12 : crewEm);
             }
           }
           if (xrayCrew.passenger) {
@@ -2611,28 +2614,28 @@ Object.assign(KK.VehicleBuilder, {
             if (state.hasPassenger) setXCol(xrayCrew.passenger.mat, 0x38bdf8, 0.45);
           }
           if (xrayCrew.gunner) {
-            xrayCrew.gunner.grp.visible = occupied;
-            if (occupied) {
+            xrayCrew.gunner.grp.visible = showTankCrew;
+            if (showTankCrew) {
               const gHp = state.tankCrew ? state.tankCrew.gunner : 100;
-              setXCol(xrayCrew.gunner.mat, crewColor(gHp), gHp <= 0 ? 0.12 : 0.45);
+              setXCol(xrayCrew.gunner.mat, crewColor(gHp), gHp <= 0 ? 0.12 : crewEm);
             }
           }
           if (xrayCrew.commander) {
-            xrayCrew.commander.grp.visible = occupied;
-            if (occupied) {
+            xrayCrew.commander.grp.visible = showTankCrew;
+            if (showTankCrew) {
               const cHp = state.tankCrew ? state.tankCrew.commander : 100;
-              setXCol(xrayCrew.commander.mat, crewColor(cHp), cHp <= 0 ? 0.12 : 0.45);
+              setXCol(xrayCrew.commander.mat, crewColor(cHp), cHp <= 0 ? 0.12 : crewEm);
             }
           }
           if (xrayCrew.loader) {
-            xrayCrew.loader.grp.visible = occupied;
-            if (occupied) {
+            xrayCrew.loader.grp.visible = showTankCrew;
+            if (showTankCrew) {
               const lHp = state.tankCrew ? state.tankCrew.loader : 100;
-              setXCol(xrayCrew.loader.mat, crewColor(lHp), lHp <= 0 ? 0.12 : 0.45);
+              setXCol(xrayCrew.loader.mat, crewColor(lHp), lHp <= 0 ? 0.12 : crewEm);
             }
           }
           if (xrayCrew.bowGunner && xrayCrew.bowGunner.grp) {
-            xrayCrew.bowGunner.grp.visible = occupied;
+            xrayCrew.bowGunner.grp.visible = showTankCrew;
           }
           matSpring.color.setHex(hColor(xh.shocksAvg));
         } else {
