@@ -527,7 +527,8 @@ Object.assign(KK.PlaneManager.prototype, {
       }
     }
 
-    // Destroy the aircraft mesh & remove from world (must re-summon at an Airstrip Hangar!)
+    // Destroy the aircraft mesh & contrail ribbons & remove from world (must re-summon at an Airstrip Hangar!)
+    if (this._disposePlaneContrails) this._disposePlaneContrails(plane);
     this.scene.remove(plane.mesh);
     this._disposePlaneMesh(plane.mesh);
     const idx = this.spawnedPlanes.indexOf(plane);

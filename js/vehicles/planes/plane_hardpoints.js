@@ -365,9 +365,7 @@
       // Exterior materials
       matPylon:  new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.45 }),
       matAam:    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.35 }),
-      matAamTip: new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.3, metalness: 0.5 }),
       matAgm:    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.42, metalness: 0.4 }),
-      matAgmTip: new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.35, metalness: 0.35 }),
       matBomb:   new THREE.MeshStandardMaterial({ color: 0x3f4f3c, roughness: 0.62, metalness: 0.3 }),
       matPod:    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.55 }),
       matTank:   new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.4 }),
@@ -385,6 +383,7 @@
       matXTank:  new THREE.MeshStandardMaterial({ color: 0x2de08b, emissive: 0x059669, emissiveIntensity: 0.62, roughness: 0.3, metalness: 0.2 }),
 
       // Shared geometries
+      geoUnitBox: new THREE.BoxGeometry(1, 1, 1),
       geoPylon:  new THREE.BoxGeometry(0.11, 0.28, 1.35),
       geoAam:    new THREE.CylinderGeometry(0.065, 0.072, 2.35, 8),
       geoAgm:    new THREE.CylinderGeometry(0.125, 0.135, 2.85, 8),
@@ -398,6 +397,14 @@
     _sharedAssets.geoBomb.rotateX(Math.PI * 0.5);
     _sharedAssets.geoPod.rotateX(Math.PI * 0.5);
     _sharedAssets.geoTank.rotateX(Math.PI * 0.5);
+    // Tag all shared assets so _disposePlaneMesh & SilhouetteCache never dispose them!
+    for (const k in _sharedAssets) {
+      const obj = _sharedAssets[k];
+      if (obj) {
+        if (!obj.userData) obj.userData = {};
+        obj.userData.shared = true;
+      }
+    }
     return _sharedAssets;
   }
 
@@ -678,12 +685,13 @@
       if (xrayParent && Array.isArray(cfg.bays)) {
         for (let bi = 0; bi < cfg.bays.length; bi++) {
           const b = cfg.bays[bi];
-          const bGeo = new THREE.BoxGeometry(b.size[0], b.size[1], b.size[2]);
-          const bBox = new THREE.Mesh(bGeo, a.matXBay);
+          const bBox = new THREE.Mesh(a.geoUnitBox, a.matXBay);
           bBox.position.set(b.pos[0], b.pos[1], b.pos[2]);
+          bBox.scale.set(b.size[0], b.size[1], b.size[2]);
           xrayGrp.add(bBox);
-          const bWire = new THREE.Mesh(bGeo, a.matXBayFrame);
+          const bWire = new THREE.Mesh(a.geoUnitBox, a.matXBayFrame);
           bWire.position.set(b.pos[0], b.pos[1], b.pos[2]);
+          bWire.scale.set(b.size[0], b.size[1], b.size[2]);
           xrayGrp.add(bWire);
         }
       }

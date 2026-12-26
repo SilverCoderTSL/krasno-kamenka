@@ -784,12 +784,12 @@ KK.PlaneManager = class PlaneManager {
     const keepThH = this._matThermalHot || null;
     const keepThW = this._matThermalWarm || null;
     rootObj.traverse((o) => {
-      if (o.geometry && typeof o.geometry.dispose === "function") o.geometry.dispose();
+      if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && typeof o.geometry.dispose === "function") o.geometry.dispose();
       if (o.material) {
         const mats = Array.isArray(o.material) ? o.material : [o.material];
         for (let i = 0; i < mats.length; i++) {
           const m = mats[i];
-          if (!m || m === keepXray || m === keepThH || m === keepThW || (this._sharedVisualMats && this._sharedVisualMats.has(m))) continue;
+          if (!m || (m.userData && m.userData.shared) || m === keepXray || m === keepThH || m === keepThW || (this._sharedVisualMats && this._sharedVisualMats.has(m))) continue;
           if (m.map && m.map !== keepTex && m.map !== keepDmg && typeof m.map.dispose === "function") m.map.dispose();
           if (typeof m.dispose === "function") m.dispose();
         }
@@ -826,6 +826,7 @@ KK.PlaneManager = class PlaneManager {
     if (existingIdx >= 0) {
       const old = this.spawnedPlanes[existingIdx];
       if (this.activePlane === old) this.activePlane = null;
+      if (this._disposePlaneContrails) this._disposePlaneContrails(old);
       this.scene.remove(old.mesh);
       this._disposePlaneMesh(old.mesh);
       this.spawnedPlanes.splice(existingIdx, 1);

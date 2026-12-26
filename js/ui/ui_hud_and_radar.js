@@ -147,10 +147,9 @@ Object.assign(KK.UIManager.prototype, {
       rctx.strokeStyle = "rgba(148, 163, 184, 0.16)"; rctx.lineWidth = 1;
       rctx.beginPath(); rctx.arc(cx, cy, R * 0.5, 0, Math.PI * 2); rctx.stroke();
 
-      const worldToRadar = (gx, gz) => {
-        const dx = gx - px, dz = gz - pz, cosH = Math.cos(headRad), sinH = Math.sin(headRad);
-        return [cx + ((dx * cosH + dz * sinH) / radarRange) * R, cy + ((-dx * sinH + dz * cosH) / radarRange) * R];
-      };
+      const cosH = Math.cos(headRad), sinH = Math.sin(headRad), invRangeR = R / radarRange;
+      const radX = (gx, gz) => cx + ((gx - px) * cosH + (gz - pz) * sinH) * invRangeR;
+      const radY = (gx, gz) => cy + (-(gx - px) * sinH + (gz - pz) * cosH) * invRangeR;
       // Draw Great Krasnaya Continuous Canyon River on Mini-Radar!
       if (game.world.riverSegments && game.world.riverSegments.length > 0) {
         rctx.strokeStyle = "rgba(36, 148, 198, 0.85)";
@@ -162,16 +161,15 @@ Object.assign(KK.UIManager.prototype, {
           const rs = game.world.riverSegments[ri];
           if (Math.abs(rs.x0 - px) > rivLim && Math.abs(rs.x1 - px) > rivLim) continue;
           if (Math.abs(rs.z0 - pz) > rivLim && Math.abs(rs.z1 - pz) > rivLim) continue;
-          const [x0, y0] = worldToRadar(rs.x0, rs.z0), [x1, y1] = worldToRadar(rs.x1, rs.z1);
-          rctx.moveTo(x0, y0); rctx.lineTo(x1, y1);
+          rctx.moveTo(radX(rs.x0, rs.z0), radY(rs.x0, rs.z0));
+          rctx.lineTo(radX(rs.x1, rs.z1), radY(rs.x1, rs.z1));
         }
         rctx.stroke();
       }
       rctx.fillStyle = "rgba(38, 130, 175, 0.55)";
       for (const rv of KK.RIVERS) {
         if (Math.hypot(rv.x - px, rv.z - pz) > radarRange + rv.rx) continue;
-        const [rx, ry] = worldToRadar(rv.x, rv.z);
-        rctx.beginPath(); rctx.arc(rx, ry, Math.max(4, (rv.rx / radarRange) * R), 0, Math.PI * 2); rctx.fill();
+        rctx.beginPath(); rctx.arc(radX(rv.x, rv.z), radY(rv.x, rv.z), Math.max(4, rv.rx * invRangeR), 0, Math.PI * 2); rctx.fill();
       }
       rctx.strokeStyle = "#b89f78"; rctx.lineWidth = 2.4; rctx.beginPath();
       const rdLim = radarRange + 1000;
@@ -179,8 +177,8 @@ Object.assign(KK.UIManager.prototype, {
         const seg = game.world.roadSegments[si];
         if (Math.abs(seg.x0 - px) > rdLim && Math.abs(seg.x1 - px) > rdLim) continue;
         if (Math.abs(seg.z0 - pz) > rdLim && Math.abs(seg.z1 - pz) > rdLim) continue;
-        const [x0, y0] = worldToRadar(seg.x0, seg.z0), [x1, y1] = worldToRadar(seg.x1, seg.z1);
-        rctx.moveTo(x0, y0); rctx.lineTo(x1, y1);
+        rctx.moveTo(radX(seg.x0, seg.z0), radY(seg.x0, seg.z0));
+        rctx.lineTo(radX(seg.x1, seg.z1), radY(seg.x1, seg.z1));
       }
       rctx.stroke();
 
@@ -189,14 +187,13 @@ Object.assign(KK.UIManager.prototype, {
         for (const a of KK.AIRSTRIPS) {
           if (Math.hypot(a.x - px, a.z - pz) > radarRange + a.len) continue;
           const sY = Math.sin(a.yaw || 0), cY = Math.cos(a.yaw || 0);
-          const [ax0, ay0] = worldToRadar(a.x - sY * a.len * 0.5, a.z - cY * a.len * 0.5);
-          const [ax1, ay1] = worldToRadar(a.x + sY * a.len * 0.5, a.z + cY * a.len * 0.5);
+          const x0a = a.x - sY * a.len * 0.5, z0a = a.z - cY * a.len * 0.5;
+          const x1a = a.x + sY * a.len * 0.5, z1a = a.z + cY * a.len * 0.5;
           rctx.strokeStyle = a.isInternational ? "#ffd166" : "#00f0ff";
           rctx.lineWidth = a.isInternational ? 4.2 : 3.0;
-          rctx.beginPath(); rctx.moveTo(ax0, ay0); rctx.lineTo(ax1, ay1); rctx.stroke();
-          const [acx, acy] = worldToRadar(a.x, a.z);
+          rctx.beginPath(); rctx.moveTo(radX(x0a, z0a), radY(x0a, z0a)); rctx.lineTo(radX(x1a, z1a), radY(x1a, z1a)); rctx.stroke();
           rctx.fillStyle = "#ffd166"; rctx.font = "bold 9px monospace"; rctx.textAlign = "center";
-          rctx.fillText("✈", acx, acy + 3);
+          rctx.fillText("✈", radX(a.x, a.z), radY(a.x, a.z) + 3);
         }
       }
 
@@ -213,8 +210,10 @@ Object.assign(KK.UIManager.prototype, {
             const padT = (radarRange + 420) / lenB;
             const t0 = Math.max(0, tNear - padT);
             const t1 = Math.min(1, tNear + padT);
-            const [bx0, by0] = worldToRadar(mbRad.startX + dxB * t0, mbRad.startZ + dzB * t0);
-            const [bx1, by1] = worldToRadar(mbRad.startX + dxB * t1, mbRad.startZ + dzB * t1);
+            const bx0 = radX(mbRad.startX + dxB * t0, mbRad.startZ + dzB * t0);
+            const by0 = radY(mbRad.startX + dxB * t0, mbRad.startZ + dzB * t0);
+            const bx1 = radX(mbRad.startX + dxB * t1, mbRad.startZ + dzB * t1);
+            const by1 = radY(mbRad.startX + dxB * t1, mbRad.startZ + dzB * t1);
             const rLen = Math.hypot(bx1 - bx0, by1 - by0);
             if (rLen > 0.5) {
               const rnx = -(by1 - by0) / rLen;
@@ -244,37 +243,33 @@ Object.assign(KK.UIManager.prototype, {
       if (KK.RIVER_FORDS) {
         for (const fd of KK.RIVER_FORDS) {
           if (Math.hypot(fd.x - px, fd.z - pz) > radarRange) continue;
-          const [fx, fy] = worldToRadar(fd.x, fd.z);
-          rctx.fillStyle = "#48cae4"; rctx.beginPath(); rctx.arc(fx, fy, 3.6, 0, Math.PI * 2); rctx.fill();
+          rctx.fillStyle = "#48cae4"; rctx.beginPath(); rctx.arc(radX(fd.x, fd.z), radY(fd.x, fd.z), 3.6, 0, Math.PI * 2); rctx.fill();
         }
       }
       for (const br of KK.BRIDGES) {
         if (Math.hypot(br.x - px, br.z - pz) > radarRange) continue;
-        const [bx, by] = worldToRadar(br.x, br.z); rctx.fillStyle = "#ff9f1c"; rctx.fillRect(bx - 3, by - 3, 6, 6);
+        rctx.fillStyle = "#ff9f1c"; rctx.fillRect(radX(br.x, br.z) - 3, radY(br.x, br.z) - 3, 6, 6);
       }
       for (const tw of KK.TOWNS) {
         if (Math.hypot(tw.x - px, tw.z - pz) > radarRange) continue;
-        const [tx, ty] = worldToRadar(tw.x, tw.z); rctx.fillStyle = "#2de08b"; rctx.beginPath(); rctx.arc(tx, ty, 4.2, 0, Math.PI * 2); rctx.fill();
+        rctx.fillStyle = "#2de08b"; rctx.beginPath(); rctx.arc(radX(tw.x, tw.z), radY(tw.x, tw.z), 4.2, 0, Math.PI * 2); rctx.fill();
       }
-        if (KK.FAT_APE_FARM && Math.hypot(KK.FAT_APE_FARM.x - px, KK.FAT_APE_FARM.z - pz) < radarRange) {
-        const [cfx, cfy] = worldToRadar(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z);
-        rctx.fillStyle = "#80ed99"; rctx.beginPath(); rctx.arc(cfx, cfy, 5.2, 0, Math.PI * 2); rctx.fill();
+      if (KK.FAT_APE_FARM && Math.hypot(KK.FAT_APE_FARM.x - px, KK.FAT_APE_FARM.z - pz) < radarRange) {
+        rctx.fillStyle = "#80ed99"; rctx.beginPath(); rctx.arc(radX(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z), radY(KK.FAT_APE_FARM.x, KK.FAT_APE_FARM.z), 5.2, 0, Math.PI * 2); rctx.fill();
       }
       if (KK.CAPTAIN_SLOW_BAR && Math.hypot(KK.CAPTAIN_SLOW_BAR.x - px, KK.CAPTAIN_SLOW_BAR.z - pz) < radarRange) {
-        const [jbx, jby] = worldToRadar(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z);
-        rctx.fillStyle = "#ffb703"; rctx.beginPath(); rctx.arc(jbx, jby, 4.8, 0, Math.PI * 2); rctx.fill();
+        rctx.fillStyle = "#ffb703"; rctx.beginPath(); rctx.arc(radX(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z), radY(KK.CAPTAIN_SLOW_BAR.x, KK.CAPTAIN_SLOW_BAR.z), 4.8, 0, Math.PI * 2); rctx.fill();
       }
       for (const lm of KK.LANDMARKS) {
         if (Math.hypot(lm.x - px, lm.z - pz) > radarRange) continue;
-        const [lx, ly] = worldToRadar(lm.x, lm.z); rctx.fillStyle = "#ffbe0b"; rctx.beginPath(); rctx.arc(lx, ly, 4.0, 0, Math.PI * 2); rctx.fill();
+        rctx.fillStyle = "#ffbe0b"; rctx.beginPath(); rctx.arc(radX(lm.x, lm.z), radY(lm.x, lm.z), 4.0, 0, Math.PI * 2); rctx.fill();
       }
       // v20.0 OBLAST FLASHING RED/BLUE POLICE BLIPS, VISION CONES, ROADBLOCKS & CASH DROPS ON MINI-RADAR!
       const polBlink = Math.floor(performance.now() / 220) % 2 === 0;
       const drawRadarPol = (gxP, gzP, yawP, isHeavy, isTank) => {
         if (Math.hypot(gxP - px, gzP - pz) > radarRange) return;
-        const [pxR, pyR] = worldToRadar(gxP, gzP);
         rctx.save();
-        rctx.translate(pxR, pyR);
+        rctx.translate(radX(gxP, gzP), radY(gxP, gzP));
         rctx.rotate(-(yawP || 0) - headRad + Math.PI);
         rctx.fillStyle = polBlink ? "rgba(255, 42, 72, 0.28)" : "rgba(30, 168, 255, 0.28)";
         rctx.beginPath(); rctx.moveTo(0, 0); rctx.arc(0, 0, isTank ? 22 : 16, -Math.PI * 0.5 - 0.42, -Math.PI * 0.5 + 0.42); rctx.closePath(); rctx.fill();
@@ -294,15 +289,13 @@ Object.assign(KK.UIManager.prototype, {
       if (game.policeRoadblocks) {
         for (const rb of game.policeRoadblocks) {
           if (Math.hypot(rb.gx - px, rb.gz - pz) > radarRange) continue;
-          const [rxR, ryR] = worldToRadar(rb.gx, rb.gz);
-          rctx.fillStyle = "#ff5722"; rctx.fillRect(rxR - 4, ryR - 2.5, 8, 5);
+          rctx.fillStyle = "#ff5722"; rctx.fillRect(radX(rb.gx, rb.gz) - 4, radY(rb.gx, rb.gz) - 2.5, 8, 5);
         }
       }
       if (game.cashDrops) {
         for (const cd of game.cashDrops) {
           if (Math.hypot(cd.gx - px, cd.gz - pz) > radarRange) continue;
-          const [cxR, cyR] = worldToRadar(cd.gx, cd.gz);
-          rctx.fillStyle = "#22c55e"; rctx.beginPath(); rctx.arc(cxR, cyR, 3.2, 0, Math.PI * 2); rctx.fill();
+          rctx.fillStyle = "#22c55e"; rctx.beginPath(); rctx.arc(radX(cd.gx, cd.gz), radY(cd.gx, cd.gz), 3.2, 0, Math.PI * 2); rctx.fill();
         }
       }
       if (game.network && game.network.remotePlayers) {
@@ -310,13 +303,12 @@ Object.assign(KK.UIManager.prototype, {
           const rxP = rp.onFoot ? (rp.footX || rp.gx) : rp.gx;
           const rzP = rp.onFoot ? (rp.footZ || rp.gz) : rp.gz;
           if (Math.hypot(rxP - px, rzP - pz) > radarRange) continue;
-          const [pxR, pyR] = worldToRadar(rxP, rzP);
           rctx.fillStyle = (rp.bounty > 0 || rp.wantedStars > 0) ? "#ff3b5c" : "#00f5d4";
-          rctx.beginPath(); rctx.arc(pxR, pyR, (rp.bounty > 0) ? 4.5 : 3.5, 0, Math.PI * 2); rctx.fill();
+          rctx.beginPath(); rctx.arc(radX(rxP, rzP), radY(rxP, rzP), (rp.bounty > 0) ? 4.5 : 3.5, 0, Math.PI * 2); rctx.fill();
         }
       }
       if (game.waypoint) {
-        let [wx, wy] = worldToRadar(game.waypoint.x, game.waypoint.z);
+        let wx = radX(game.waypoint.x, game.waypoint.z), wy = radY(game.waypoint.x, game.waypoint.z);
         const dCenter = Math.hypot(wx - cx, wy - cy);
         if (dCenter > R - 6) { wx = cx + ((wx - cx) / dCenter) * (R - 6); wy = cy + ((wy - cy) / dCenter) * (R - 6); }
         const flOn = (game.radarFlashTimer > 0) && (Math.floor(game.radarFlashTimer * 5) % 2 === 0);
@@ -324,7 +316,7 @@ Object.assign(KK.UIManager.prototype, {
         rctx.beginPath(); rctx.arc(wx, wy, flOn ? 7.0 : 5.2, 0, Math.PI * 2); rctx.fill();
         rctx.strokeStyle = "#c084fc"; rctx.lineWidth = flOn ? 2.5 : 1.4; rctx.stroke();
       }
-      const [nx, ny] = worldToRadar(px, pz - radarRange * 0.88);
+      const nx = radX(px, pz - radarRange * 0.88), ny = radY(px, pz - radarRange * 0.88);
       rctx.fillStyle = "#ff5c77"; rctx.font = "bold 10px monospace"; rctx.textAlign = "center"; rctx.fillText("N", nx, ny + 3);
       rctx.fillStyle = "#ffffff"; rctx.beginPath();
       rctx.moveTo(cx, cy - 6); rctx.lineTo(cx + 4.5, cy + 5); rctx.lineTo(cx, cy + 2.5); rctx.lineTo(cx - 4.5, cy + 5); rctx.closePath(); rctx.fill();
@@ -348,7 +340,10 @@ Object.assign(KK.UIManager.prototype, {
     const isTracked = !!(game && game.vehicle && game.vehicle.spec && game.vehicle.spec.isTracked);
     const inCabCam = (!game.onFoot && !game.ridingWithPeerId && !(game.planes && game.planes.activePlane) && !(game.boats && game.boats.activeBoat) && (game.camMode === 1 || game.camMode === 3));
     const showCrack = inCabCam && !isTracked && glassHp < 55;
-    cv.classList.toggle("hidden", !showCrack);
+    if (this._lastShowCrack !== showCrack) {
+      this._lastShowCrack = showCrack;
+      cv.classList.toggle("hidden", !showCrack);
+    }
     if (!showCrack) { this._lastDrawnCrackTier = -1; return; }
 
     const tier = glassHp < 20 ? 2 : 1;
@@ -357,7 +352,7 @@ Object.assign(KK.UIManager.prototype, {
     if (!resized && this._lastDrawnCrackTier === tier) return;
     this._lastDrawnCrackTier = tier;
 
-    const c2d = cv.getContext("2d");
+    const c2d = this._windshieldCtx || (this._windshieldCtx = cv.getContext("2d"));
     const cw = cv.width, ch = cv.height;
     c2d.clearRect(0, 0, cw, ch);
     const drawWeb = (cx, cy, maxR, rays, rings) => {
@@ -582,12 +577,9 @@ Object.assign(KK.UIManager.prototype, {
 
       const isHeli = !!sp.isHelicopter;
       const isMil = !!sp.military && !isHeli;
-      const hudFlt = getEl("hud-flight");
-      if (hudFlt) {
-        hudFlt.classList.toggle("flt-theme-heli", isHeli);
-        hudFlt.classList.toggle("flt-theme-mil", isMil);
-        hudFlt.classList.toggle("flt-theme-civil", !isHeli && !isMil);
-      }
+      setCls("hud-flight", "flt-theme-heli", isHeli);
+      setCls("hud-flight", "flt-theme-mil", isMil);
+      setCls("hud-flight", "flt-theme-civil", !isHeli && !isMil);
       const ceilM = activePlane.serviceCeilingM || (sp.serviceCeilingM || (isHeli ? 6200 : (sp.devOnly || (sp.maxKmh || 0) >= 2400 ? 26000 : (sp.military ? 18500 : ((sp.wingspan || 16) > 35 ? 13500 : 7500)))));
       const altNow = Math.max(0, activePlane.gy || activePlane.agl || 0);
       const ceilFrac = altNow / Math.max(1000, ceilM);
@@ -712,7 +704,8 @@ Object.assign(KK.UIManager.prototype, {
       setTxt("hud-time", game.weather.getTimeString());
       setTxt("hud-weather", game.weather.weather.toUpperCase());
       setTxt("hud-biome", game.world.getBiomeName(activePlane.gx, activePlane.gz));
-      setTxt("hud-account-pill", "👤 " + ((game.network && game.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER"));
+      const fltCs = (game.network && game.network.callsign) || (this._cachedFallbackCallsign !== undefined ? this._cachedFallbackCallsign : (this._cachedFallbackCallsign = (localStorage.getItem("kk_callsign") || "DRIVER")));
+      setTxt("hud-account-pill", "👤 " + fltCs);
       setCls("hud-cargo-box", "hidden", true);
       if (game.waypoint) {
         const dx = game.waypoint.x - activePlane.gx, dz = game.waypoint.z - activePlane.gz;
@@ -815,11 +808,9 @@ Object.assign(KK.UIManager.prototype, {
         setHtml("helm-ammo-cnt", `RDS <b>${activeBoat.gunAmmo ?? 0}</b>`);
       }
       // Naval Director Binocular Sight Overlay (RMB)
-      const navSightEl = getEl("naval-sight-overlay");
-      if (navSightEl) {
-        const showNavS = !!(game.navalSightOn && sp.armed && !game.ui.activeModal);
-        navSightEl.classList.toggle("hidden", !showNavS);
-        if (showNavS) {
+      const showNavS = !!(game.navalSightOn && sp.armed && !game.ui.activeModal);
+      setCls("naval-sight-overlay", "hidden", !showNavS);
+      if (showNavS) {
           const lockedNav = game.boats && game.boats.lockedNavalTarget;
           let nearTgt = null, nearD = 4500;
           if (lockedNav) {
@@ -851,7 +842,6 @@ Object.assign(KK.UIManager.prototype, {
           setTxt("naval-turret-lbl", (activeBoat.gunCd || 0) > 0.05
             ? `RELOAD ${activeBoat.gunCd.toFixed(1)}s`
             : (slewErr > 5 ? `SLEWING ${slewErr}°` : (lockedNav ? "FCS ON TARGET" : "SALVO READY")));
-        }
       }
 
       setTxt("hud-coords", `${(activeBoat.gx / 1000).toFixed(2)}km, ${(activeBoat.gz / 1000).toFixed(2)}km | SEA HELM`);
@@ -859,7 +849,8 @@ Object.assign(KK.UIManager.prototype, {
       setTxt("hud-time", game.weather.getTimeString());
       setTxt("hud-weather", game.weather.weather.toUpperCase());
       setTxt("hud-biome", game.world.getBiomeName(activeBoat.gx, activeBoat.gz));
-      setTxt("hud-account-pill", "👤 " + ((game.network && game.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER"));
+      const boatCs = (game.network && game.network.callsign) || (this._cachedFallbackCallsign !== undefined ? this._cachedFallbackCallsign : (this._cachedFallbackCallsign = (localStorage.getItem("kk_callsign") || "DRIVER")));
+      setTxt("hud-account-pill", "👤 " + boatCs);
       setCls("hud-cargo-box", "hidden", true);
       if (game.waypoint) {
         const dx = game.waypoint.x - activeBoat.gx, dz = game.waypoint.z - activeBoat.gz;
@@ -1026,8 +1017,7 @@ Object.assign(KK.UIManager.prototype, {
     this.drawShilkaRadar(game);
     const warns = [];
     if (!game.onFoot) {
-      const blownList = (vs.blownTires || []).map((b, i) => b ? spec.wheels[i].id : null).filter(Boolean);
-      if (blownList.length > 0) warns.push(`FLAT TIRE`);
+      if (vs.blownTires && vs.blownTires.some(Boolean)) warns.push("FLAT TIRE");
       if (vs.burnedOut) warns.push("BURNED OUT");
       else if (v.hydrolocked) warns.push("HYDROLOCKED");
       else if (engOverall < 18) warns.push("ENGINE DEAD");

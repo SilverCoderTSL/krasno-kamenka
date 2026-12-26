@@ -23,7 +23,7 @@ KK.VehicleBuilder.registerCar("tm_m48_patton", function(ctx) {
   hlY = 1.42; hlZ = 3.18; hlSpread = 1.06; roundHL = true;
 
   const TM = KK.TonkMuseumKit;
-  const M = TM.createMaterials("us_od", 196448);
+  const M = TM.createMaterials("olive_drab", 196448);
   const { matHull, matTurret, matDark, matSteel, matSteelDk, matTrack, matWood, matGlass } = M;
   matMainBarrelHot = M.matBarrelHot;
   const matNum = new THREE.MeshStandardMaterial({

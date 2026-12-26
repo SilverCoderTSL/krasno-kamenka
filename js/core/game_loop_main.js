@@ -1460,17 +1460,17 @@ Object.assign(KK.Game.prototype, {
           this._elTankCrewHud = crewHud;
         }
         const hasLdr = !!(spV.isTonkMuseum || spV.id === "pzkpfw_maus_m" || spV.id === "pzkpfw_tiger_m" || spV.id === "pzkpfw_kingtiger_m");
-        const pill = (lbl, hp) => {
-          const col = hp <= 0 ? "#64748b" : (hp > 65 ? "#2de08b" : (hp > 32 ? "#ffbe0b" : "#ff3b5c"));
-          const bg  = hp <= 0 ? "rgba(100,116,139,0.18)" : (hp > 65 ? "rgba(45,224,139,0.14)" : (hp > 32 ? "rgba(255,190,11,0.18)" : "rgba(255,59,92,0.22)"));
-          return `<span style="padding:2px 5px;border-radius:4px;background:${bg};color:${col};border:1px solid ${col}55;">${lbl}${hp <= 0 ? "✕" : ""}</span>`;
-        };
-        const statusTag = tc.incapacitated
-          ? `<span style="color:#ff3b5c;margin-left:4px;">CREW KO [E]</span>`
-          : (tc.swapTimer > 0 ? `<span style="color:#fbbf24;margin-left:4px;">SWAP ${tc.swapTimer.toFixed(1)}s</span>` : "");
         const hudSig = `${Math.round(tc.driver / 10)}|${Math.round(tc.gunner / 10)}|${Math.round(tc.commander / 10)}|${hasLdr ? Math.round(tc.loader / 10) : -1}|${tc.incapacitated ? 1 : 0}|${tc.swapTimer > 0 ? tc.swapTimer.toFixed(1) : 0}`;
         if (crewHud._lastSig !== hudSig) {
           crewHud._lastSig = hudSig;
+          const pill = (lbl, hp) => {
+            const col = hp <= 0 ? "#64748b" : (hp > 65 ? "#2de08b" : (hp > 32 ? "#ffbe0b" : "#ff3b5c"));
+            const bg  = hp <= 0 ? "rgba(100,116,139,0.18)" : (hp > 65 ? "rgba(45,224,139,0.14)" : (hp > 32 ? "rgba(255,190,11,0.18)" : "rgba(255,59,92,0.22)"));
+            return `<span style="padding:2px 5px;border-radius:4px;background:${bg};color:${col};border:1px solid ${col}55;">${lbl}${hp <= 0 ? "✕" : ""}</span>`;
+          };
+          const statusTag = tc.incapacitated
+            ? `<span style="color:#ff3b5c;margin-left:4px;">CREW KO [E]</span>`
+            : (tc.swapTimer > 0 ? `<span style="color:#fbbf24;margin-left:4px;">SWAP ${tc.swapTimer.toFixed(1)}s</span>` : "");
           crewHud.innerHTML = `<span style="color:#94a3b8;">CREW</span>${pill("DRV", tc.driver)}${pill("GNR", tc.gunner)}${hasLdr ? pill("LDR", tc.loader) : ""}${pill("CMD", tc.commander)}${statusTag}`;
         }
         if (crewHud._lastVis !== true) { crewHud._lastVis = true; crewHud.style.display = "flex"; }
@@ -2481,7 +2481,8 @@ Object.assign(KK.Game.prototype, {
       empEl.classList.toggle("rad", this.empKind === "radiation");
       empEl.classList.toggle("sonic", this.empKind === "sonic");
     }
-    if (this.flareCount < 6 && this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z)) this.flareCount = 6;
+    const nearbyTownHit = this.world ? this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z) : null;
+    if (this.flareCount < 6 && nearbyTownHit) this.flareCount = 6;
     {
       const curEngSpec = KK.ENGINES[this.vehicle.vState.engineId];
       const inPlaneNow = !!(this.planes && this.planes.activePlane);
@@ -2498,7 +2499,7 @@ Object.assign(KK.Game.prototype, {
         const dC = Math.hypot(this.vehicle.pos.x - KK.ZOLOTOY_CITY.cx, this.vehicle.pos.z - KK.ZOLOTOY_CITY.cz);
         if (dC < 950) envEchoVal = Math.max(envEchoVal, 0.22 + Math.max(0, 1 - dC / 950) * 0.42);
       }
-      if (this.world && this.world.getNearbyTownInteraction(this.vehicle.pos.x, this.vehicle.pos.z)) {
+      if (nearbyTownHit) {
         envEchoVal = Math.max(envEchoVal, 0.36);
       }
       if (this.vehicle.pos.y > 45) {
@@ -2600,25 +2601,41 @@ Object.assign(KK.Game.prototype, {
     const footBoltNet = (this._gunBoltTimer > 0 && this._gunBoltTotal > 0) ? Math.max(0, Math.min(1, 1.0 - this._gunBoltTimer / this._gunBoltTotal)) : 0;
     const forceCharNow = !!this._forceCharSync;
     if (this._forceCharSync) this._forceCharSync = false;
-    this.network.broadcastPlayerState(dt, this.vehicle, this.playerFoot, this.onFoot, this.trailer, this.wipersOn, !!this.timedWork, this.btrTurretYaw, this.carriedByPeerId, forceCharNow, this.barrelHeat, this.p140RwsYaw, this.p140RwsPitch, this.btrAimPitch, this.autoBarrelHeat, this.boats ? this.boats.activeBoat : null, myBoatMount, {
-      turretPopY: this.turretPopY, turretPopPitch: this.turretPopPitch, turretPopRoll: this.turretPopRoll,
-      cookoff: this.cookoffJetTimer > 0, reloadFrac: rFracNet, ridingWithPeerId: this.ridingWithPeerId || null, ridingPlanePeerId: this.ridingPlanePeerId || null,
-      charProfile: this.characterProfile || KK.DEFAULT_CHARACTER,
-      eqWeapon: this.equippedWeaponId || null,
-      footReloadFrac: footReloadNet,
-      footBoltFrac: footBoltNet,
-      footAiming: !!this.footAiming,
-      footAimPitch: this.footAimPitch || 0,
-      footEmote: (this.onFootEmoteTimer > 0 ? this.onFootEmote : null),
-      parachuting: !!(this.playerParachute && this.playerParachute.active),
-      chuteOpen: !!(this.playerParachute && this.playerParachute.deployed),
-      wantedStars: this.wantedStars || 0,
-      playerHp: this.playerHp !== undefined ? this.playerHp : 100,
-      bounty: this.playerBounty || 0,
-      playerDead: !!this.playerDead,
-      knockRagdoll: !!this._knockRagdoll,
-      inTutorial: !this.tutorialComplete
-    }, postPlaneNow, this.getLocalProfileSummary());
+    const isOnlineNet = !!(this.network && this.network.mode && this.network.mode !== "offline");
+    let netExtra = this._netExtraState;
+    if (!netExtra) netExtra = this._netExtraState = {};
+    netExtra.turretPopY = this.turretPopY;
+    netExtra.turretPopPitch = this.turretPopPitch;
+    netExtra.turretPopRoll = this.turretPopRoll;
+    netExtra.cookoff = this.cookoffJetTimer > 0;
+    netExtra.reloadFrac = rFracNet;
+    netExtra.ridingWithPeerId = this.ridingWithPeerId || null;
+    netExtra.ridingPlanePeerId = this.ridingPlanePeerId || null;
+    netExtra.charProfile = this.characterProfile || KK.DEFAULT_CHARACTER;
+    netExtra.eqWeapon = this.equippedWeaponId || null;
+    netExtra.footReloadFrac = footReloadNet;
+    netExtra.footBoltFrac = footBoltNet;
+    netExtra.footAiming = !!this.footAiming;
+    netExtra.footAimPitch = this.footAimPitch || 0;
+    netExtra.footEmote = (this.onFootEmoteTimer > 0 ? this.onFootEmote : null);
+    netExtra.parachuting = !!(this.playerParachute && this.playerParachute.active);
+    netExtra.chuteOpen = !!(this.playerParachute && this.playerParachute.deployed);
+    netExtra.wantedStars = this.wantedStars || 0;
+    netExtra.playerHp = this.playerHp !== undefined ? this.playerHp : 100;
+    netExtra.bounty = this.playerBounty || 0;
+    netExtra.playerDead = !!this.playerDead;
+    netExtra.knockRagdoll = !!this._knockRagdoll;
+    netExtra.inTutorial = !this.tutorialComplete;
+    let profSummary = null;
+    if (isOnlineNet) {
+      const nowProfMs = performance.now();
+      if (!this._cachedProfSummary || nowProfMs - (this._cachedProfSummaryAt || 0) >= 1000) {
+        this._cachedProfSummary = this.getLocalProfileSummary();
+        this._cachedProfSummaryAt = nowProfMs;
+      }
+      profSummary = this._cachedProfSummary;
+    }
+    this.network.broadcastPlayerState(dt, this.vehicle, this.playerFoot, this.onFoot, this.trailer, this.wipersOn, !!this.timedWork, this.btrTurretYaw, this.carriedByPeerId, forceCharNow, this.barrelHeat, this.p140RwsYaw, this.p140RwsPitch, this.btrAimPitch, this.autoBarrelHeat, this.boats ? this.boats.activeBoat : null, myBoatMount, netExtra, postPlaneNow, profSummary);
     const lerpF = 1.0 - Math.exp(-11.0 * dt);
     const nowLoopMs = performance.now();
     for (const rp of this.network.remotePlayers.values()) {

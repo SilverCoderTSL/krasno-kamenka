@@ -449,14 +449,15 @@ Object.assign(KK.Game.prototype, {
         return;
       }
       // 2C. UNIFIED COMBAT WEAPON SLOTS [1-5] FOR SHIPS & TANKS (matches Planes [1-5] + [R]!)
-      else if (!e.repeat && !this.onFoot && !this.ridingWithPeerId && (code === "Digit1" || code === "Digit2" || code === "Digit3" || code === "Digit4" || code === "Digit5")) {
+      else if (!this.onFoot && !this.ridingWithPeerId && (code === "Digit1" || code === "Digit2" || code === "Digit3" || code === "Digit4" || code === "Digit5")) {
+        if (e.repeat) return;
         const slotN = Number(code.charAt(5));
         if (this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed) {
           if (this.boats.selectNavalWeaponSlot && this.boats.selectNavalWeaponSlot(this.boats.activeBoat, slotN, this.audio)) return;
         } else if (this.vehicle && this.selectTankShellSlot && this.selectTankShellSlot(slotN)) {
           return;
         }
-        // Not an armed ship or multi-shell tank -> fall through to civilian car Digit1-5 actions below
+        // Not an armed ship or multi-shell tank -> civilian car Digit1-5 actions
         if (code === "Digit1") this.toggleTrailerHitch();
         else if (code === "Digit2") {
           if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "front")) {
@@ -505,7 +506,13 @@ Object.assign(KK.Game.prototype, {
       else if (code === "Tab") { e.preventDefault(); this.ui.openModal("players"); }
       else if (code === "F8") { e.preventDefault(); this.togglePhotoMode(); }
       else if (code === "F9" || code === "Digit9") { e.preventDefault(); this.captureScreenshot(); }
-      else if (code === "KeyT") { if (!this.vehicle.winch.active) this.attachWinch(); }
+      else if (code === "KeyT") {
+        if (!this.onFoot && this.boats && this.boats.activeBoat) {
+          if (!e.repeat) this.boats.triggerDamageControl(this.boats.activeBoat, this);
+          return;
+        }
+        if (!this.vehicle.winch.active) this.attachWinch();
+      }
       else if (code === "Space" && this.boats && (this.boats.activeBoat || this.walkingOnBoat)) {
         e.preventDefault();
         if (!e.repeat) this.toggleShipHelm();
@@ -586,10 +593,6 @@ Object.assign(KK.Game.prototype, {
         }
         return;
       }
-      else if (code === "KeyT" && !e.repeat && !this.onFoot && this.boats && this.boats.activeBoat) {
-        this.boats.triggerDamageControl(this.boats.activeBoat, this);
-        return;
-      }
       // 4. ON-FOOT PLAYER ACTIONS: Reload [R], Flashlight [L], Jump [Space], Parachute Pull [Space], Radio [.]
       else if (code === "Period" && !e.repeat) {
         this.cycleRadioStation();
@@ -645,10 +648,6 @@ Object.assign(KK.Game.prototype, {
         }
         this.vehicle.gear = Math.max(-1, this.vehicle.gear - 1);
       }
-      else if (code === "Digit4") {
-        this.vehicle.autoShift = !this.vehicle.autoShift;
-        this.ui.toast("Transmission [4]: " + (this.vehicle.autoShift ? "AUTOMATIC" : "MANUAL (Q=Down, E=Up)"));
-      }
       else if (code === "Digit6") {
         this.toggleActiveSnorkel();
       }
@@ -702,10 +701,6 @@ Object.assign(KK.Game.prototype, {
         }
         // #21 Parking brake icon on dash shows state without toast spam
       }
-      else if (code === "Digit1") {
-        this.toggleTrailerHitch();
-      }
-      else if (code === "Digit5") this.toggleCarCarrierLoad();
       else if (code === "KeyC") {
         if (this.boats && this.boats.activeBoat) {
           this.boatCamMode = (this.boatCamMode + 1) % 2;
@@ -722,11 +717,7 @@ Object.assign(KK.Game.prototype, {
         this.audio.playWrench();
       }
       else if (code === "KeyL") {
-        if (this.onFoot && !this.ridingWithPeerId) {
-          this.toggleFlashlight();
-        } else {
-          this.vehicle.headlights = !this.vehicle.headlights;
-        }
+        this.vehicle.headlights = !this.vehicle.headlights;
       }
       else if (code === "KeyK") {
         const isTankSL = !!this.vehicle.spec.isTracked;
@@ -746,26 +737,6 @@ Object.assign(KK.Game.prototype, {
           const idx = modes.indexOf(this.vehicle.driveMode);
           this.vehicle.driveMode = modes[(idx + 1) % modes.length];
           this.ui.toast("Transfer Case [V]: " + this.vehicle.driveMode);
-        }
-      }
-      else if (code === "Digit2") {
-        if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "front")) {
-          this.ui.toast(this.vehicle.spec.driveType === "RWD" ? "RWD vehicle has no front differential!" : "Tracked drive has no axle diff locks!", true);
-        } else if (!(this.vehicle.spec.hasFactoryFrontLock || this.vehicle.vState.upgrades.diffLocks)) {
-          this.ui.toast("Buy Air Diff Locks at a Town Garage!", true);
-        } else {
-          this.vehicle.frontLock = !this.vehicle.frontLock;
-          this.ui.toast("Front Diff Lock [2]: " + (this.vehicle.frontLock ? "LOCKED" : "OPEN"));
-        }
-      }
-      else if (code === "Digit3") {
-        if (KK.canLockAxle && !KK.canLockAxle(this.vehicle.spec, "rear")) {
-          this.ui.toast(this.vehicle.spec.driveType === "FWD" ? "FWD vehicle has no rear differential!" : "Tracked drive has no axle diff locks!", true);
-        } else if (!(this.vehicle.spec.hasFactoryRearLock || this.vehicle.vState.upgrades.diffLocks)) {
-          this.ui.toast("Buy Air Diff Locks at a Town Garage!", true);
-        } else {
-          this.vehicle.rearLock = !this.vehicle.rearLock;
-          this.ui.toast("Rear Diff Lock [3]: " + (this.vehicle.rearLock ? "LOCKED" : "OPEN"));
         }
       }
       else if (code === "KeyU") { this.vehicle.flipUpright(this.world); }
@@ -1234,7 +1205,6 @@ Object.assign(KK.Game.prototype, {
     if (this.money < b.price) { this.ui.toast(`Need $${b.price.toLocaleString()} to unlock ${b.name}!`, true); return; }
     this.money -= b.price;
     this.ownedBoats[boatId] = true;
-    this._saveProgress();
     if (this.audio) this.audio.playCash();
     this._saveProgress(true);
     this.ui.renderHarbor();
@@ -1984,7 +1954,7 @@ Object.assign(KK.Game.prototype, {
 
   toggleFlashlight(forceState) {
     if (!this.onFoot) {
-      if (this.ui) this.ui.toast("Step out of your vehicle [Q] to use your handheld flashlight!", true);
+      if (this.ui) this.ui.toast("Step out of your vehicle [F] to use your handheld flashlight!", true);
       return;
     }
     this.flashlightOn = (typeof forceState === "boolean") ? forceState : !this.flashlightOn;

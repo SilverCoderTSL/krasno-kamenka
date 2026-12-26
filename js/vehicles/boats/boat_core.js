@@ -1595,20 +1595,29 @@ KK.BoatManager = class BoatManager {
       const effMaxMs = maxMs + (hInt > 0.1 && !inEye ? 7.5 * hInt : 0);
       if (spd > effMaxMs) { b.vx *= effMaxMs / spd; b.vz *= effMaxMs / spd; }
 
-      // MULTI-POINT HULL TERRAIN COLLISION (Bow, Stern, Port, Starboard + Center — stops big ships clipping islands!)
+      // MULTI-POINT HULL TERRAIN COLLISION (skip 5-point queries on motionless anchored unpiloted ships!)
       const nextX = b.gx + b.vx * dt;
       const nextZ = b.gz + b.vz * dt;
-      const tiCenter = this.world.getTerrainInfo(nextX, nextZ, false);
-      let maxHullGroundH = tiCenter.height;
       const hl = Math.max(4, (sp.len || 16) * 0.44), hw = Math.max(1.8, (sp.width || 5) * 0.42);
-      const fX = Math.sin(b.yaw), fZ = Math.cos(b.yaw);
+      const fX = nFwdX, fZ = nFwdZ;
       const rX = Math.cos(b.yaw), rZ = -Math.sin(b.yaw);
-      if (!sp.amphibious && sp.len > 12) {
-        const hBow  = this.world.getTerrainInfo(nextX + fX * hl, nextZ + fZ * hl, false).height;
-        const hStn  = this.world.getTerrainInfo(nextX - fX * hl, nextZ - fZ * hl, false).height;
-        const hPort = this.world.getTerrainInfo(nextX - rX * hw, nextZ - rZ * hw, false).height;
-        const hStbd = this.world.getTerrainInfo(nextX + rX * hw, nextZ + rZ * hw, false).height;
-        maxHullGroundH = Math.max(maxHullGroundH, hBow, hStn, hPort, hStbd);
+      let tiCenter = null;
+      let maxHullGroundH = seaL - 10;
+      if (b.anchored && spd < 0.06 && !isPiloted && b._cachedCenterGroundH !== undefined) {
+        maxHullGroundH = b._cachedHullGroundH;
+        tiCenter = { height: b._cachedCenterGroundH };
+      } else {
+        tiCenter = this.world.getTerrainInfo(nextX, nextZ, false);
+        maxHullGroundH = tiCenter.height;
+        if (!sp.amphibious && sp.len > 12) {
+          const hBow  = this.world.getTerrainInfo(nextX + fX * hl, nextZ + fZ * hl, false).height;
+          const hStn  = this.world.getTerrainInfo(nextX - fX * hl, nextZ - fZ * hl, false).height;
+          const hPort = this.world.getTerrainInfo(nextX - rX * hw, nextZ - rZ * hw, false).height;
+          const hStbd = this.world.getTerrainInfo(nextX + rX * hw, nextZ + rZ * hw, false).height;
+          maxHullGroundH = Math.max(maxHullGroundH, hBow, hStn, hPort, hStbd);
+        }
+        b._cachedCenterGroundH = tiCenter.height;
+        b._cachedHullGroundH = maxHullGroundH;
       }
       b.waterDepth = Math.max(0, seaL - tiCenter.height);
       b.isBeached = maxHullGroundH >= seaL - 0.5;
@@ -1629,14 +1638,19 @@ KK.BoatManager = class BoatManager {
       const effChopPhase  = this.chopPhase * sizeFreqScale;
 
       const primaryAmp = (sp.id === "strela" ? 0.24 : 0.16) * (0.28 + 0.72 * sizeBobScale) * (1.0 + roughness * 4.2 * hullWaveDamp);
-      const sampleWaveAt = (wx, wz) => (
-        Math.sin(effWavePhase + wx * 0.032 + wz * 0.018) * primaryAmp +
-        Math.sin(effChopPhase * 0.85 - wx * 0.055 + wz * 0.048) * (primaryAmp * 0.42 * Math.min(1.0, roughness))
-      );
-      const wBow  = b.isBeached ? 0 : sampleWaveAt(b.gx + fX * hl, b.gz + fZ * hl);
-      const wStn  = b.isBeached ? 0 : sampleWaveAt(b.gx - fX * hl, b.gz - fZ * hl);
-      const wPort = b.isBeached ? 0 : sampleWaveAt(b.gx - rX * hw, b.gz - rZ * hw);
-      const wStbd = b.isBeached ? 0 : sampleWaveAt(b.gx + rX * hw, b.gz + rZ * hw);
+      const chopAmp = primaryAmp * 0.42 * Math.min(1.0, roughness);
+      const chopP85 = effChopPhase * 0.85;
+      let wBow = 0, wStn = 0, wPort = 0, wStbd = 0;
+      if (!b.isBeached && (!b.mesh || b.mesh.visible)) {
+        const bx1 = b.gx + fX * hl, bz1 = b.gz + fZ * hl;
+        const bx2 = b.gx - fX * hl, bz2 = b.gz - fZ * hl;
+        const bx3 = b.gx - rX * hw, bz3 = b.gz - rZ * hw;
+        const bx4 = b.gx + rX * hw, bz4 = b.gz + rZ * hw;
+        wBow  = Math.sin(effWavePhase + bx1 * 0.032 + bz1 * 0.018) * primaryAmp + Math.sin(chopP85 - bx1 * 0.055 + bz1 * 0.048) * chopAmp;
+        wStn  = Math.sin(effWavePhase + bx2 * 0.032 + bz2 * 0.018) * primaryAmp + Math.sin(chopP85 - bx2 * 0.055 + bz2 * 0.048) * chopAmp;
+        wPort = Math.sin(effWavePhase + bx3 * 0.032 + bz3 * 0.018) * primaryAmp + Math.sin(chopP85 - bx3 * 0.055 + bz3 * 0.048) * chopAmp;
+        wStbd = Math.sin(effWavePhase + bx4 * 0.032 + bz4 * 0.018) * primaryAmp + Math.sin(chopP85 - bx4 * 0.055 + bz4 * 0.048) * chopAmp;
+      }
       const rogueSwell = b.isBeached ? 0.0 : ((wBow + wStn + wPort + wStbd) * 0.25);
 
       // Flooding progressively lowers freeboard!
@@ -1981,8 +1995,8 @@ KK.BoatManager = class BoatManager {
 
             const fillRibbon = (rib, mode) => {
               const pArr = rib.pos, uArr = rib.uv, cArr = rib.col;
-              for (let i = 0; i < wk.maxPts; i++) {
-                const pt = wk.trail[Math.min(i, n - 1)];
+              for (let i = 0; i < n; i++) {
+                const pt = wk.trail[i];
                 const isLive = (i === 0 && spdF > 0.02);
                 const px = isLive ? sternX : pt.x;
                 const pz = isLive ? sternZ : pt.z;
@@ -2097,7 +2111,19 @@ KK.BoatManager = class BoatManager {
   removeRemoteBoat(peerId) {
     const rb = this.remoteBoats.get(peerId);
     if (rb) {
-      this.scene.remove(rb.mesh);
+      if (rb.mesh) {
+        rb.mesh.traverse((o) => {
+          if (o.geometry && !(o.geometry.userData && o.geometry.userData.shared)) o.geometry.dispose();
+          if (o.material) {
+            const mats = Array.isArray(o.material) ? o.material : [o.material];
+            for (let i = 0; i < mats.length; i++) {
+              const m = mats[i];
+              if (m && !(m.userData && m.userData.shared) && m.dispose) m.dispose();
+            }
+          }
+        });
+        this.scene.remove(rb.mesh);
+      }
       this.remoteBoats.delete(peerId);
     }
   }

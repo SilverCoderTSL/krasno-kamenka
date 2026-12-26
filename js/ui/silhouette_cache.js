@@ -62,13 +62,43 @@
       }
     },
 
-    _disposeTemp(root) {
-      if (!root) return;
-      root.traverse((o) => {
-        if (o.isMesh && o.geometry && typeof o.geometry.dispose === "function") {
-          o.geometry.dispose();
-        }
-      });
+    _disposeTemp(root, origMats) {
+      if (root) {
+        root.traverse((o) => {
+          if (o.isMesh && o.geometry && !(o.geometry.userData && o.geometry.userData.shared) && typeof o.geometry.dispose === "function") {
+            o.geometry.dispose();
+          }
+        });
+      }
+      if (origMats) {
+        origMats.forEach((m) => {
+          if (!m || m === this._silMat || (m.userData && m.userData.shared)) return;
+          if (typeof m.dispose === "function") m.dispose();
+        });
+      }
+    },
+
+    _releaseRenderer() {
+      if (this._idleTimer) { clearTimeout(this._idleTimer); this._idleTimer = 0; }
+      if (this._silMat && typeof this._silMat.dispose === "function") this._silMat.dispose();
+      if (this._renderer) {
+        try {
+          this._renderer.dispose();
+          if (this._renderer.forceContextLoss) this._renderer.forceContextLoss();
+        } catch (_) {}
+      }
+      this._renderer = null;
+      this._scene = null;
+      this._cam = null;
+      this._silMat = null;
+    },
+
+    _scheduleIdleRelease() {
+      if (this._idleTimer) clearTimeout(this._idleTimer);
+      this._idleTimer = setTimeout(() => {
+        this._idleTimer = 0;
+        if (this._queue.length === 0) this._releaseRenderer();
+      }, 6000);
     },
 
     _buildStubCarState(vid) {
@@ -149,7 +179,7 @@
       }
       if (!root) return null;
 
-      // Hide X-Ray internals, helper cones, afterburner flames, and apply sleek blueprint silhouette material
+      // Hide X-Ray internals, helper cones, afterburner flames, and track original materials for safe disposal
       if (root.userData) {
         if (root.userData.internalGroup) root.userData.internalGroup.visible = false;
         if (root.userData.navLightsGroup) root.userData.navLightsGroup.visible = false;
@@ -160,8 +190,16 @@
         }
       }
 
+      const origMats = new Set();
       root.traverse((o) => {
         if (!o) return;
+        if (o.isMesh && o.material) {
+          if (Array.isArray(o.material)) {
+            for (let mi = 0; mi < o.material.length; mi++) origMats.add(o.material[mi]);
+          } else {
+            origMats.add(o.material);
+          }
+        }
         if (
           o.name === "xrayGroup" ||
           o.name === "internalGroup" ||
@@ -187,7 +225,7 @@
       const box = this._computeVisibleBox(root);
       if (box.isEmpty()) {
         this._scene.remove(root);
-        this._disposeTemp(root);
+        this._disposeTemp(root, origMats);
         return null;
       }
 
@@ -227,7 +265,7 @@
       const url = this._renderer.domElement.toDataURL("image/png");
 
       this._scene.remove(root);
-      this._disposeTemp(root);
+      this._disposeTemp(root, origMats);
 
       this._cache[key] = url;
       return url;
@@ -249,9 +287,7 @@
 
     _drain() {
       this._rafId = 0;
-      const t0 = performance.now();
-      let rendered = 0;
-      while (this._queue.length > 0 && rendered < 2 && (performance.now() - t0) < 14) {
+      if (this._queue.length > 0) {
         const item = this._queue.shift();
         delete this._pending[item.key];
         const url = this._renderOne(item.kind, item.id);
@@ -262,10 +298,11 @@
             imgs[i].classList.add("loaded");
           }
         }
-        rendered++;
       }
       if (this._queue.length > 0) {
         this._rafId = requestAnimationFrame(() => this._drain());
+      } else {
+        this._scheduleIdleRelease();
       }
     },
 

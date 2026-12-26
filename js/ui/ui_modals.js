@@ -3,108 +3,7 @@
 // ============================================================================
 window.KK = window.KK || {};
 
-// ============================================================================
-// SHARED CATALOG & MODAL UI TEMPLATE (#21, #63, #64)
-// Centralized modern card/company-group renderer shared by Garage, Hangar & Harbor
-// ============================================================================
-KK.UICatalogTemplate = {
-  renderStatBar(label, valueText, pct, color = "#38bdf8") {
-    const p = Math.max(0, Math.min(100, Math.round(pct || 0)));
-    return `
-      <div style="display:flex;flex-direction:column;gap:3px;">
-        <div style="display:flex;justify-content:space-between;font-size:11px;color:#94a3b8;">
-          <span>${label}</span><b style="color:#f1f5f9;">${valueText}</b>
-        </div>
-        <div style="height:5px;border-radius:999px;background:rgba(148,163,184,0.16);overflow:hidden;">
-          <div style="width:${p}%;height:100%;background:${color};border-radius:999px;"></div>
-        </div>
-      </div>`;
-  },
-
-  renderCompanyHeader(companyName, count, subtitle = "", badgeColor = "#38bdf8") {
-    return `
-      <div class="admin-card-title" style="margin:14px 0 8px;padding:6px 10px;border-left:3px solid ${badgeColor};background:rgba(15,23,42,0.55);border-radius:6px;display:flex;justify-content:space-between;align-items:center;">
-        <span><b>${companyName}</b>${subtitle ? ` <span class="small muted" style="font-weight:400;">— ${subtitle}</span>` : ""}</span>
-        <span class="small muted">${count} ${count === 1 ? "model" : "models"}</span>
-      </div>`;
-  },
-
-  renderCatalogCard(opts) {
-    const badgeHtml = opts.badge
-      ? `<span class="tag-ok" style="font-size:10px;${opts.badgeStyle || ""}">${opts.badge}</span>`
-      : "";
-    const statsHtml = Array.isArray(opts.stats) && opts.stats.length
-      ? `<div style="display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:6px 10px;margin:8px 0;">${opts.stats.join("")}</div>`
-      : "";
-    return `
-      <div class="admin-card" style="padding:12px;display:flex;flex-direction:column;justify-content:space-between;gap:8px;${opts.active ? "border-color:rgba(56,189,248,0.65);box-shadow:0 0 0 1px rgba(56,189,248,0.28);" : ""}">
-        <div>
-          <div style="display:flex;justify-content:space-between;align-items:flex-start;gap:8px;">
-            <div>
-              <b style="font-size:14px;color:#f8fafc;">${opts.title}</b>
-              ${opts.subtitle ? `<div class="small muted">${opts.subtitle}</div>` : ""}
-            </div>
-            ${badgeHtml}
-          </div>
-          ${opts.desc ? `<div class="small muted" style="margin-top:6px;line-height:1.35;">${opts.desc}</div>` : ""}
-          ${statsHtml}
-        </div>
-        <div class="btn-row" style="margin-top:4px;">${opts.actionsHtml || ""}</div>
-      </div>`;
-  }
-};
-
 Object.assign(KK.UIManager.prototype, {
-  // ==========================================================================
-  // HELPER: RENDER CPM2 BRANDED PART ROW WITH WEAR BAR & 5-BRAND SELECTOR
-  // ==========================================================================
-  _renderPartRow(partId, vs) {
-    const def = KK.PARTS_CATALOG[partId];
-    const cur = vs.parts[partId];
-    const br = KK.BRANDS[cur.brand] || KK.BRANDS.volgaworks;
-    const hp = Math.max(0, Math.min(100, cur.hp));
-    const col = hp < 30 ? "#ef476f" : (hp < 65 ? "#ffd166" : "#06d6a0");
-    const repairCost = Math.ceil((100 - hp) * (def.basePrice * 0.008));
-
-    const brandButtons = KK.BRAND_ORDER.map((bid) => {
-      const b = KK.BRANDS[bid];
-      const price = KK.getPartPrice(partId, bid);
-      const isCur = (cur.brand === bid);
-      return `<button class="brand-btn ${isCur ? "current" : ""}" style="border-color:${b.color};color:${isCur ? "#fff" : b.color};background:${isCur ? b.color + "33" : "#111922"}"
-        title="${b.name}: Perf ${Math.round(b.perfMult * 100)}% | Wear ${b.wearMult}x | ${b.desc}"
-        onclick="window.__GAME__.installBrandedPart('${partId}','${bid}')">
-        ${b.short} $${price.toLocaleString()}
-      </button>`;
-    }).join("");
-
-    return `
-      <div class="part-card">
-        <div class="part-top">
-          <div>
-            <b>${def.name}</b>
-            <span class="brand-tag" style="border-color:${br.color};color:${br.color};">${br.name}</span>
-            <div class="small muted">${def.effect}</div>
-          </div>
-          <div class="part-hp-wrap">
-            <div class="bar-bg" style="width:110px;"><div class="bar-fill" style="width:${hp}%;background:${col}"></div></div>
-            <b style="color:${col};font-family:monospace;font-size:12px;">${hp.toFixed(0)}%</b>
-            ${hp < 99 ? `<button class="btn small primary" onclick="window.__GAME__.repairSinglePart('${partId}', ${repairCost})">FIX $${repairCost}</button>` : ""}
-          </div>
-        </div>
-        <div class="brand-row">${brandButtons}</div>
-      </div>`;
-  },
-
-  _renderBrandLegend() {
-    return `<div class="brand-legend">
-      ${KK.BRAND_ORDER.map((bid) => {
-        const b = KK.BRANDS[bid];
-        return `<span class="legend-chip" style="border-color:${b.color};color:${b.color};" title="${b.desc}">
-          <b>${b.short}</b> (${Math.round(b.perfMult * 100)}% Perf / ${b.wearMult}x Wear)
-        </span>`;
-      }).join("")}
-    </div>`;
-  },
 
   // ==========================================================================
   // REVAMPED CPM2 GARAGE: FLEET | ENGINE | TRANSMISSION | SUSPENSION
@@ -643,7 +542,6 @@ Object.assign(KK.UIManager.prototype, {
     if (id === 11 || (id >= 17 && id <= 19)) return { id: "savanna", name: "Zolotoy Savanna", badge: "🏙️ SAVANNA", color: "#ffd166" };
     if (id === 12 || id === 20 || id === 21) return { id: "arctic", name: "Severnyy Arctic", badge: "❄️ ARCTIC", color: "#93c5fd" };
     if (id === 13) return { id: "coral_cay", name: "Coral Cay", badge: "🏝️ CORAL CAY", color: "#22d3ee" };
-    if (id === 14) return { id: "site140", name: "Site-140 Isle", badge: "☢️ SITE-140", color: "#a3e635" };
     if (id === 26) return { id: "rempah", name: "Pulau Rempah", badge: "🌶️ PULAU REMPAH", color: "#34d399" };
     if (id === 27 || id === 28) return { id: "batu_api", name: "Pulau Batu Api", badge: "🌋 BATU API", color: "#fb923c" };
     if (id === 29) return { id: "kelapa", name: "Pulau Kelapa", badge: "🥥 PULAU KELAPA", color: "#6ee7b7" };
@@ -653,61 +551,6 @@ Object.assign(KK.UIManager.prototype, {
 
   setContractFilter(f) {
     this.contractFilter = f || "all";
-    this.contractIsland = "all";
-    this.contractFromIsland = "all";
-    this.contractToIsland = "all";
-    this.contractFromTown = "all";
-    this.contractToTown = "all";
-    this.renderContracts();
-  },
-
-  setContractIsland(islId) {
-    this.contractIsland = islId || "all";
-    this.contractFromTown = "all";
-    this.contractToTown = "all";
-    this.renderContracts();
-  },
-
-  setContractFromIsland(islId) {
-    this.contractFromIsland = islId || "all";
-    this.contractFromTown = "all";
-    this.renderContracts();
-  },
-
-  setContractToIsland(islId) {
-    this.contractToIsland = islId || "all";
-    this.contractToTown = "all";
-    this.renderContracts();
-  },
-
-  setContractFromTown(townKey) {
-    this.contractFromTown = townKey || "all";
-    this.renderContracts();
-  },
-
-  setContractToTown(townKey) {
-    this.contractToTown = townKey || "all";
-    this.renderContracts();
-  },
-
-  swapContractRouteFilters() {
-    const fi = this.contractFromIsland || "all";
-    const ti = this.contractToIsland || "all";
-    const ft = this.contractFromTown || "all";
-    const tt = this.contractToTown || "all";
-    this.contractFromIsland = ti;
-    this.contractToIsland = fi;
-    this.contractFromTown = tt;
-    this.contractToTown = ft;
-    this.renderContracts();
-  },
-
-  resetContractSubFilters() {
-    this.contractIsland = "all";
-    this.contractFromIsland = "all";
-    this.contractToIsland = "all";
-    this.contractFromTown = "all";
-    this.contractToTown = "all";
     this.renderContracts();
   },
 
@@ -1272,7 +1115,7 @@ Object.assign(KK.UIManager.prototype, {
         <button class="sub-tab-btn ${this.hangarTab === "all" ? "active" : ""}" onclick="window.__GAME__.ui.hangarTab='all'; window.__GAME__.ui.renderHangar();">ALL AIRCRAFT (${allPids.length})</button>
       </div>
       <div class="unified-filter-bar">
-        <input type="text" class="admin-search" style="max-width:220px;" placeholder="Search aircraft..." value="${(this.hangarSearch || "").replace(/"/g, "&quot;")}" oninput="window.__GAME__.ui.hangarSearch=this.value; window.__GAME__.ui.renderHangar();" />
+        <input id="hangar-search-input" type="text" class="admin-search" style="max-width:220px;" placeholder="Search aircraft..." value="${(this.hangarSearch || "").replace(/"/g, "&quot;")}" oninput="const p=this.selectionStart; window.__GAME__.ui.hangarSearch=this.value; window.__GAME__.ui.renderHangar(); const el=document.getElementById('hangar-search-input'); if(el){el.focus(); const pos=p!=null?p:el.value.length; el.setSelectionRange(pos, pos);}" />
         <div class="unified-chip-row">${chips}</div>
         <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.hangarSort=this.value; window.__GAME__.ui.renderHangar();">
           <option value="price_asc" ${this.hangarSort === "price_asc" ? "selected" : ""}>Price ↑</option>
@@ -1402,7 +1245,7 @@ Object.assign(KK.UIManager.prototype, {
         <button class="sub-tab-btn ${this.harborTab === "all" ? "active" : ""}" onclick="window.__GAME__.ui.harborTab='all'; window.__GAME__.ui.renderHarbor();">ALL VESSELS (${allBids.length})</button>
       </div>
       <div class="unified-filter-bar">
-        <input type="text" class="admin-search" style="max-width:220px;" placeholder="Search ships..." value="${(this.harborSearch || "").replace(/"/g, "&quot;")}" oninput="window.__GAME__.ui.harborSearch=this.value; window.__GAME__.ui.renderHarbor();" />
+        <input id="harbor-search-input" type="text" class="admin-search" style="max-width:220px;" placeholder="Search ships..." value="${(this.harborSearch || "").replace(/"/g, "&quot;")}" oninput="const p=this.selectionStart; window.__GAME__.ui.harborSearch=this.value; window.__GAME__.ui.renderHarbor(); const el=document.getElementById('harbor-search-input'); if(el){el.focus(); const pos=p!=null?p:el.value.length; el.setSelectionRange(pos, pos);}" />
         <div class="unified-chip-row">${chips}</div>
         <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.harborSort=this.value; window.__GAME__.ui.renderHarbor();">
           <option value="price_asc" ${this.harborSort === "price_asc" ? "selected" : ""}>Price ↑</option>
@@ -1539,7 +1382,7 @@ Object.assign(KK.UIManager.prototype, {
         <button class="sub-tab-btn ${filterMode === "inter" ? "active" : ""}" onclick="window.__GAME__.ui.setContractFilter('inter')">SEA / INTER-ISLAND (${interItems.length})</button>
       </div>
       <div class="unified-filter-bar">
-        <input type="text" class="admin-search" style="max-width:240px;" placeholder="Search town, island, cargo..." value="${(this.contractSearch || "").replace(/"/g, "&quot;")}" oninput="window.__GAME__.ui.contractSearch=this.value; window.__GAME__.ui.renderContracts();" />
+        <input id="contract-search-input" type="text" class="admin-search" style="max-width:240px;" placeholder="Search town, island, cargo..." value="${(this.contractSearch || "").replace(/"/g, "&quot;")}" oninput="const p=this.selectionStart; window.__GAME__.ui.contractSearch=this.value; window.__GAME__.ui.renderContracts(); const el=document.getElementById('contract-search-input'); if(el){el.focus(); const pos=p!=null?p:el.value.length; el.setSelectionRange(pos, pos);}" />
         <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.setContractSort(this.value)">
           <option value="payout_desc" ${sortMode === "payout_desc" ? "selected" : ""}>Your Payout ↓</option>
           <option value="unit_desc" ${sortMode === "unit_desc" ? "selected" : ""}>Rate ($/Unit) ↓</option>

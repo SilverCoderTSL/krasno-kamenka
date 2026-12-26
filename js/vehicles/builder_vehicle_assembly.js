@@ -2854,7 +2854,13 @@ Object.assign(KK.VehicleBuilder, {
             if (p140XrayAnim.breechX.material) {
               setXCol(p140XrayAnim.breechX.material, brCol);
             } else if (p140XrayAnim.breechX.traverse) {
-              p140XrayAnim.breechX.traverse((ch) => { if (ch.isMesh && ch.material) setXCol(ch.material, brCol); });
+              let bMeshes = p140XrayAnim.breechX.userData._breechMeshes;
+              if (!bMeshes) {
+                bMeshes = [];
+                p140XrayAnim.breechX.traverse((ch) => { if (ch.isMesh && ch.material) bMeshes.push(ch); });
+                p140XrayAnim.breechX.userData._breechMeshes = bMeshes;
+              }
+              for (let bm = 0; bm < bMeshes.length; bm++) setXCol(bMeshes[bm].material, brCol);
             }
           }
         }
@@ -3049,9 +3055,8 @@ Object.assign(KK.VehicleBuilder, {
           if (typeof trackSys.updateExtra === "function") {
             trackSys.updateExtra(dt, state.speedKmh || 0, state.steer || 0, state, chassisLiftY, wheelAssemblies);
           }
-          const tankAnimFn = _ctx.t72Anim || _ctx.harimauAnim;
-          if (tankAnimFn) {
-            tankAnimFn(dt || 0.016, { speed: state.speed || 0, accel: 0, skipWheels: true });
+          if (_ctx.t72Anim) {
+            _ctx.t72Anim(dt || 0.016, { speed: state.speed || 0, accel: 0, skipWheels: true });
           }
         }
 
@@ -3073,20 +3078,10 @@ Object.assign(KK.VehicleBuilder, {
         for (let i = 0; i < wheelAssemblies.length; i++) {
           const wa = wheelAssemblies[i];
           const sideSign = wa.def.x < 0 ? -1 : 1;
-          const CAR_WHEEL_ALIGN = {
-            stallion_gt:         { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
-            valford_v150:        { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
-            valford_tauron:      { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
-            corsair_ss:          { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
-            bowline_silvano1500: { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 },
-            bowline_malibay:     { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 }
-          };
-          const wAlign = CAR_WHEEL_ALIGN[vehicleId] || { dx: 0.0, dy: 0.0, dz: 0.0, suspScale: 1.0 };
-          const rawSuspY = (state.wheelOffsets && state.wheelOffsets[i] !== undefined) ? state.wheelOffsets[i] : -spec.restLength * 0.45;
-          const suspY = rawSuspY * wAlign.suspScale + wAlign.dy;
+          const suspY = (state.wheelOffsets && state.wheelOffsets[i] !== undefined) ? state.wheelOffsets[i] : -spec.restLength * 0.45;
           const effOffX = (!spec.isTracked && typeof state.wheelOffset === "number") ? Math.max(-0.18, Math.min(0.20, state.wheelOffset)) : curWheelOffset;
           const effWx = wa.def.x + sideSign * effOffX;
-          wa.mount.position.set(effWx + sideSign * wAlign.dx, wa.def.y + suspY, wa.def.z + wAlign.dz);
+          wa.mount.position.set(effWx, wa.def.y + suspY, wa.def.z);
           const stScale = wa.def.steerScale !== undefined ? wa.def.steerScale : 1.0;
           if (spec.isTracked) {
             wa.steerPivot.rotation.y = 0;

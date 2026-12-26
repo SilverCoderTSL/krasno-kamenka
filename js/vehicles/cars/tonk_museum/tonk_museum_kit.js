@@ -268,16 +268,27 @@
     return g;
   }
 
+  let _xrayShared = null;
+  function _getXraySharedMats() {
+    if (_xrayShared) return _xrayShared;
+    const tag = (m) => { m.userData.shared = true; return m; };
+    _xrayShared = {
+      matXEng:   tag(new THREE.MeshStandardMaterial({ color: 0xee7722, emissive: 0x7a3408, emissiveIntensity: 0.48, roughness: 0.40, metalness: 0.65 })),
+      matXTrans: tag(new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.44, roughness: 0.42, metalness: 0.68 })),
+      matXRad:   tag(new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0e7490, emissiveIntensity: 0.42, roughness: 0.44, metalness: 0.55 })),
+      matXFuel:  tag(new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.42, roughness: 0.42, metalness: 0.35 })),
+      matXCrew:  tag(new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.48, roughness: 0.48, metalness: 0.25 })),
+      matXHelm:  tag(new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.52, roughness: 0.38, metalness: 0.40 })),
+      matXAmmo:  tag(new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.55, roughness: 0.30, metalness: 0.78 }))
+    };
+    return _xrayShared;
+  }
+
   function buildWarThunderXray(tankTurretPivot, tankGunPitch, opts) {
-    const matXEng    = new THREE.MeshStandardMaterial({ color: 0xee7722, emissive: 0x7a3408, emissiveIntensity: 0.48, roughness: 0.40, metalness: 0.65 });
-    const matXTrans  = new THREE.MeshStandardMaterial({ color: 0xf59e0b, emissive: 0x78350f, emissiveIntensity: 0.44, roughness: 0.42, metalness: 0.68 });
-    const matXRad    = new THREE.MeshStandardMaterial({ color: 0x22d3ee, emissive: 0x0e7490, emissiveIntensity: 0.42, roughness: 0.44, metalness: 0.55 });
-    const matXFuel   = new THREE.MeshStandardMaterial({ color: 0x3b82f6, emissive: 0x1d4ed8, emissiveIntensity: 0.42, roughness: 0.42, metalness: 0.35 });
-    const matXCrew   = new THREE.MeshStandardMaterial({ color: 0x38bdf8, emissive: 0x0369a1, emissiveIntensity: 0.48, roughness: 0.48, metalness: 0.25 });
-    const matXHelm   = new THREE.MeshStandardMaterial({ color: 0x7dd3fc, emissive: 0x0284c7, emissiveIntensity: 0.52, roughness: 0.38, metalness: 0.40 });
+    const { matXEng, matXTrans, matXRad, matXFuel, matXCrew, matXHelm, matXAmmo } = _getXraySharedMats();
+    // Per-tank dynamic X-Ray materials (recolored live by gunBreech/gunBarrel damage)
     const matXBreech = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.45, roughness: 0.38, metalness: 0.72 });
     const matXDrive  = new THREE.MeshStandardMaterial({ color: 0x2de08b, emissive: 0x047857, emissiveIntensity: 0.45, roughness: 0.38, metalness: 0.65 });
-    const matXAmmo   = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.55, roughness: 0.30, metalness: 0.78 });
 
     const xrayRoot = new THREE.Group();
 
@@ -375,6 +386,11 @@
       { x:  0.22, y: 0.28, z: -0.92, count: 6, cols: 3, dx: 0.13, dy: 0.12 }
     ];
     buildRackShells(turX, turRacks);
+
+    // Internal X-Ray meshes never need shadow map passes
+    const disableShadows = (o) => { if (o.isMesh) { o.castShadow = false; o.receiveShadow = false; } };
+    xrayRoot.traverse(disableShadows);
+    turX.traverse(disableShadows);
 
     return {
       hasAutoloader: false,

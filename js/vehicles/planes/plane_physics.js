@@ -419,7 +419,7 @@ Object.assign(KK.PlaneManager.prototype, {
               this._tmpQ2.setFromAxisAngle(this._tmpRight.set(1, 0, 0), dp);
               p.quat.multiply(this._tmpQ2).normalize();
             }
-            p.angRoll = 0; p.angPitch = 0; p.angYaw = 0; p.gLoad = 1.0;
+            p.angRoll = 0; p.angPitch = 0; p.angYaw = 0; p.gLoad = 1.0; p.glocTimer = 0;
             p.pilotGStamina = Math.min(1.0, (p.pilotGStamina !== undefined ? p.pilotGStamina : 1.0) + stepDt * 0.45);
             p.blackoutLevel = Math.max(0, (p.blackoutLevel || 0) - stepDt * 1.5);
             p.redoutLevel = Math.max(0, (p.redoutLevel || 0) - stepDt * 1.5);
@@ -1271,7 +1271,7 @@ Object.assign(KK.PlaneManager.prototype, {
 
       // Live Module Damage Visual FX (#60): Per-Engine 3D Nozzle Smoke/Fire aligned to exact 3D exhaust ends!
       if (game && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
-        const EXHAUST_TABLE = {
+        const EXHAUST_TABLE = this._exhaustTable || (this._exhaustTable = {
           an225:        [["engine1", 30.04, 1.33, -2.20], ["engine2", 21.25, 1.72, 1.10], ["engine3", 12.46, 2.13, 4.40], ["engine4", -12.46, 2.13, 4.40], ["engine5", -21.25, 1.72, 1.10], ["engine6", -30.04, 1.33, -2.20]],
           an225_mil:    [["engine1", 30.04, 1.33, -2.20], ["engine2", 21.25, 1.72, 1.10], ["engine3", 12.46, 2.13, 4.40], ["engine4", -12.46, 2.13, 4.40], ["engine5", -21.25, 1.72, 1.10], ["engine6", -30.04, 1.33, -2.20]],
           il76:         [["engine1", 14.50, 0.86, -1.42], ["engine2", 8.11, 1.11, 0.98], ["engine3", -8.11, 1.11, 0.98], ["engine4", -14.50, 0.86, -1.42]],
@@ -1287,7 +1287,7 @@ Object.assign(KK.PlaneManager.prototype, {
           mi24:         [["engineL", 1.25, 1.45, -0.65], ["engineR", -1.25, 1.45, -0.65]],
           ka52_dev:     [["engineL", 1.70, 1.10, -0.85], ["engineR", -1.70, 1.10, -0.85]],
           uh60_zolotoy: [["engineL", 1.15, 1.28, -1.15], ["engineR", -1.15, 1.28, -1.15]]
-        };
+        });
         const engOffsets = EXHAUST_TABLE[p.id] || (p.isTwinEng
           ? [["engineL", 1.2, 0.45, -(sp.length || 14) * 0.46], ["engineR", -1.2, 0.45, -(sp.length || 14) * 0.46]]
           : [["engineL", 0, 0.45, -(sp.length || 11) * 0.42]]);
@@ -1348,7 +1348,7 @@ Object.assign(KK.PlaneManager.prototype, {
           this._tmpRight.set(1, 0, 0).applyQuaternion(p.quat);
           this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
           this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat);
-          const WINGTIP_SMOKE = {
+          const WINGTIP_SMOKE = this._wingtipSmokeTable || (this._wingtipSmokeTable = {
             an225:        [43.6, 2.55, -8.5],
             an225_mil:    [43.6, 2.55, -8.5],
             il76:         [17.6, 2.15, -3.6],
@@ -1363,7 +1363,7 @@ Object.assign(KK.PlaneManager.prototype, {
             mi24:         [3.35, 0.25,  0.45],
             uh60_zolotoy: [2.95, 0.22,  0.85],
             ka52_dev:     [3.65, 0.18,  0.15]
-          };
+          });
           const wt = WINGTIP_SMOKE[p.id];
           if (sp.isHelicopter && !wt) {
             // Utility heli (Mi-8) without stub wings -> tail boom tip
@@ -1845,6 +1845,17 @@ Object.assign(KK.PlaneManager.prototype, {
     return this._contrailMat;
   },
 
+  _disposePlaneContrails(plane) {
+    if (!plane || !Array.isArray(plane._contrailRibbons)) return;
+    for (let i = 0; i < plane._contrailRibbons.length; i++) {
+      const rib = plane._contrailRibbons[i];
+      if (!rib) continue;
+      if (rib.mesh && rib.mesh.parent) rib.mesh.parent.remove(rib.mesh);
+      if (rib.geo && typeof rib.geo.dispose === "function") rib.geo.dispose();
+    }
+    plane._contrailRibbons = null;
+  },
+
   _createContrailRibbon(maxPts) {
     const mat = this._getContrailMat();
     if (!mat) return null;
@@ -1855,12 +1866,11 @@ Object.assign(KK.PlaneManager.prototype, {
     const uvArr  = new Float32Array(maxPts * vertsPerPt * 2);
     const idxArr = [];
     for (let i = 0; i < maxPts; i++) {
-      const u = (i / Math.max(1, maxPts - 1)) * 6.0;
       const base = i * 4;
-      uvArr[(base + 0) * 2] = u; uvArr[(base + 0) * 2 + 1] = 0;
-      uvArr[(base + 1) * 2] = u; uvArr[(base + 1) * 2 + 1] = 1;
-      uvArr[(base + 2) * 2] = u; uvArr[(base + 2) * 2 + 1] = 0;
-      uvArr[(base + 3) * 2] = u; uvArr[(base + 3) * 2 + 1] = 1;
+      uvArr[(base + 0) * 2 + 1] = 0;
+      uvArr[(base + 1) * 2 + 1] = 1;
+      uvArr[(base + 2) * 2 + 1] = 0;
+      uvArr[(base + 3) * 2 + 1] = 1;
       if (i < maxPts - 1) {
         const a = base, b = base + 4;
         // Horizontal ribbon strip
@@ -1874,6 +1884,7 @@ Object.assign(KK.PlaneManager.prototype, {
     geo.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
     geo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
     geo.setIndex(idxArr);
+    geo.setDrawRange(0, 0);
     const mesh = new THREE.Mesh(geo, mat);
     mesh.frustumCulled = false;
     mesh.visible = false;
@@ -1881,9 +1892,9 @@ Object.assign(KK.PlaneManager.prototype, {
     if (this.scene) this.scene.add(mesh);
     const pts = [];
     for (let i = 0; i < maxPts; i++) {
-      pts.push({ gx: 0, gy: 0, gz: 0, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, age: 99, active: false });
+      pts.push({ gx: 0, gy: 0, gz: 0, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, u: 0, age: 99, active: false });
     }
-    return { mesh, geo, posArr, colArr, pts, maxPts, sampleCd: 0 };
+    return { mesh, geo, posArr, colArr, uvArr, pts, maxPts, totalDist: 0, count: 0 };
   },
 
   _updatePlaneContrails(p, engOffsets, mods, stepDt, game) {
@@ -1892,21 +1903,24 @@ Object.assign(KK.PlaneManager.prototype, {
     // Only jet / afterburner aircraft form high-altitude engine contrails
     if (sp.engineType !== "jet" && sp.engineType !== "afterburner") return;
 
-    const MAX_PTS = 48;
-    const MAX_AGE = 5.4;
-    if (!p._contrailRibbons) {
-      p._contrailRibbons = [];
-      for (let i = 0; i < engOffsets.length; i++) {
-        p._contrailRibbons.push(this._createContrailRibbon(MAX_PTS));
-      }
-    }
-
     // Smooth altitude condensation ramp: starts at 380m MSL, full bright contrails at 760m+ MSL
     const altFrac = Math.max(0, Math.min(1, ((p.gy || 0) - 380) / 380));
     const speedOk = !p.onGround && !p.crashed && (p.speedKmh || 0) > 190 && (p.fuel || 0) > 0 && (p.throttle || 0) > 0.10;
+    // Lazy-allocate contrail ribbons ONLY when aircraft climbs into contrail altitude!
+    if (!p._contrailRibbons) {
+      if (!speedOk || altFrac <= 0.02) return;
+      p._contrailRibbons = [];
+      for (let i = 0; i < engOffsets.length; i++) {
+        p._contrailRibbons.push(this._createContrailRibbon(48));
+      }
+    }
+
+    const MAX_PTS = 48;
+    const MAX_AGE = 5.4;
     const isHeavy = (p.id === "an225" || p.id === "an225_mil" || p.id === "il76");
     const baseW = isHeavy ? 0.85 : 0.36;
-    const expandW = isHeavy ? 5.6 : 3.2;
+    const expandW = isHeavy ? 5.4 : 3.1;
+    const stepDist = isHeavy ? 11.0 : 7.0;
 
     if (!this._tmpContrailLocal) this._tmpContrailLocal = new THREE.Vector3();
     const loc = this._tmpContrailLocal;
@@ -1920,79 +1934,92 @@ Object.assign(KK.PlaneManager.prototype, {
       const eFrac = modE ? Math.max(0, (modE.hp || 0) / Math.max(1, modE.max || modE.maxHp || 100)) : 1.0;
       const emitting = speedOk && altFrac > 0.02 && !wingDead && eFrac > 0.15;
 
-      // Age existing points
-      let anyAlive = false;
-      for (let i = 0; i < MAX_PTS; i++) {
+      // Age existing points and prune expired tail
+      let activeCount = 0;
+      for (let i = 0; i < rib.count; i++) {
         const pt = rib.pts[i];
-        if (pt.active) {
-          pt.age += stepDt;
-          // Gentle atmospheric dispersion drift
-          pt.gy += stepDt * 0.25;
-          if (pt.age >= MAX_AGE) pt.active = false;
-          else anyAlive = true;
-        }
+        pt.age += stepDt;
+        pt.gy += stepDt * 0.22;
+        if (pt.age < MAX_AGE) activeCount = i + 1;
+        else pt.active = false;
       }
+      rib.count = activeCount;
 
-      // Sample a new point right behind the engine nozzle (with realistic 1.6m condensation gap)
-      rib.sampleCd -= stepDt;
       if (emitting) {
         const gapZ = ezL - (isHeavy ? 2.6 : 1.6);
         const nx = p.gx + this._tmpRight.x * exL + this._tmpUp.x * eyL + this._tmpFwd.x * gapZ;
         const ny = p.gy + this._tmpRight.y * exL + this._tmpUp.y * eyL + this._tmpFwd.y * gapZ;
         const nz = p.gz + this._tmpRight.z * exL + this._tmpUp.z * eyL + this._tmpFwd.z * gapZ;
-        if (rib.sampleCd <= 0) {
-          rib.sampleCd = 0.085;
-          // Shift points down the trail
-          for (let i = MAX_PTS - 1; i > 0; i--) {
-            const dst = rib.pts[i], src = rib.pts[i - 1];
-            dst.gx = src.gx; dst.gy = src.gy; dst.gz = src.gz;
-            dst.rx = src.rx; dst.ry = src.ry; dst.rz = src.rz;
-            dst.ux = src.ux; dst.uy = src.uy; dst.uz = src.uz;
-            dst.age = src.age; dst.active = src.active;
+
+        if (rib.count === 0) {
+          const h = rib.pts[0];
+          h.gx = nx; h.gy = ny; h.gz = nz;
+          h.rx = this._tmpRight.x; h.ry = this._tmpRight.y; h.rz = this._tmpRight.z;
+          h.ux = this._tmpUp.x;    h.uy = this._tmpUp.y;    h.uz = this._tmpUp.z;
+          h.u = rib.totalDist; h.age = 0; h.active = true;
+          rib.count = 1;
+        } else {
+          // Measure world distance from anchor point (pts[1] if present, else pts[0])
+          const anchor = rib.count > 1 ? rib.pts[1] : rib.pts[0];
+          const dMoved = Math.hypot(nx - anchor.gx, ny - anchor.gy, nz - anchor.gz);
+          if (dMoved >= stepDist) {
+            const newCount = Math.min(MAX_PTS, rib.count + 1);
+            for (let i = newCount - 1; i > 0; i--) {
+              const dst = rib.pts[i], src = rib.pts[i - 1];
+              dst.gx = src.gx; dst.gy = src.gy; dst.gz = src.gz;
+              dst.rx = src.rx; dst.ry = src.ry; dst.rz = src.rz;
+              dst.ux = src.ux; dst.uy = src.uy; dst.uz = src.uz;
+              dst.u = src.u; dst.age = src.age; dst.active = src.active;
+            }
+            rib.totalDist += dMoved / 38.0;
+            rib.count = newCount;
           }
+          // Head point ALWAYS tracks live nozzle smoothly with world-locked UV (ZERO jitter!)
+          const h = rib.pts[0];
+          const hPrev = rib.count > 1 ? rib.pts[1] : h;
+          const segD = Math.hypot(nx - hPrev.gx, ny - hPrev.gy, nz - hPrev.gz);
+          h.gx = nx; h.gy = ny; h.gz = nz;
+          h.rx = this._tmpRight.x; h.ry = this._tmpRight.y; h.rz = this._tmpRight.z;
+          h.ux = this._tmpUp.x;    h.uy = this._tmpUp.y;    h.uz = this._tmpUp.z;
+          h.u = hPrev.u + segD / 38.0;
+          h.age = 0; h.active = true;
         }
-        const h = rib.pts[0];
-        h.gx = nx; h.gy = ny; h.gz = nz;
-        h.rx = this._tmpRight.x; h.ry = this._tmpRight.y; h.rz = this._tmpRight.z;
-        h.ux = this._tmpUp.x;    h.uy = this._tmpUp.y;    h.uz = this._tmpUp.z;
-        h.age = 0; h.active = true;
-        anyAlive = true;
       }
 
-      if (!anyAlive) {
+      if (rib.count < 2) {
         rib.mesh.visible = false;
         continue;
       }
       rib.mesh.visible = true;
+      rib.geo.setDrawRange(0, (rib.count - 1) * 12);
 
       const posArr = rib.posArr;
       const colArr = rib.colArr;
+      const uvArr  = rib.uvArr;
       const thrBoost = 0.65 + 0.35 * Math.min(1.15, p.throttle || 0.5);
       const peakBr = Math.min(1.0, (0.45 + 0.55 * altFrac) * thrBoost);
-      let lastGx = rib.pts[0].gx, lastGy = rib.pts[0].gy, lastGz = rib.pts[0].gz;
 
-      for (let i = 0; i < MAX_PTS; i++) {
+      for (let i = 0; i < rib.count; i++) {
         const pt = rib.pts[i];
-        if (pt.active) {
-          lastGx = pt.gx; lastGy = pt.gy; lastGz = pt.gz;
-        }
-        const lifeT = pt.active ? Math.min(1.0, pt.age / MAX_AGE) : 1.0;
-        const w = pt.active ? (baseW + Math.pow(lifeT, 0.72) * expandW) : 0.001;
-        // Fade in quickly behind nozzle, then smoothly dissolve into sky
-        const fadeIn = Math.min(1.0, i / 2.2);
-        const fadeOut = Math.pow(Math.max(0, 1.0 - lifeT), 1.45);
-        const br = pt.active ? (peakBr * fadeIn * fadeOut) : 0.0;
+        const lifeT = Math.min(1.0, pt.age / MAX_AGE);
+        const w = baseW + (lifeT * (0.45 + 0.55 * lifeT)) * expandW;
+        const fadeIn = Math.min(1.0, i / 1.8);
+        const fadeOut = (1.0 - lifeT) * (1.0 - lifeT);
+        const br = peakBr * fadeIn * fadeOut;
 
-        this.world.toLocal(lastGx, lastGy, lastGz, loc);
+        this.world.toLocal(pt.gx, pt.gy, pt.gz, loc);
         const vBase = i * 12;
-        // Horizontal quad vertices
         posArr[vBase + 0] = loc.x - pt.rx * w; posArr[vBase + 1] = loc.y - pt.ry * w; posArr[vBase + 2] = loc.z - pt.rz * w;
         posArr[vBase + 3] = loc.x + pt.rx * w; posArr[vBase + 4] = loc.y + pt.ry * w; posArr[vBase + 5] = loc.z + pt.rz * w;
-        // Vertical quad vertices
         posArr[vBase + 6] = loc.x - pt.ux * w; posArr[vBase + 7] = loc.y - pt.uy * w; posArr[vBase + 8] = loc.z - pt.uz * w;
         posArr[vBase + 9] = loc.x + pt.ux * w; posArr[vBase + 10] = loc.y + pt.uy * w; posArr[vBase + 11] = loc.z + pt.uz * w;
 
-        // Slight crisp ice-blue tint as contrail ages
+        const uBase = i * 8;
+        uvArr[uBase + 0] = pt.u;
+        uvArr[uBase + 2] = pt.u;
+        uvArr[uBase + 4] = pt.u;
+        uvArr[uBase + 6] = pt.u;
+
         const cr = br * (0.96 - lifeT * 0.06);
         const cg = br * (0.98 - lifeT * 0.03);
         const cb = br;
@@ -2005,6 +2032,7 @@ Object.assign(KK.PlaneManager.prototype, {
       }
       rib.geo.attributes.position.needsUpdate = true;
       rib.geo.attributes.color.needsUpdate = true;
+      rib.geo.attributes.uv.needsUpdate = true;
     }
   }
 });
