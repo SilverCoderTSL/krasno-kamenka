@@ -241,16 +241,7 @@ KK.PLANE_BUILDERS.uh60_zolotoy = function buildUh60ZolotoyMesh(pm, sp) {
     wGrp.add(tYaw);
     gunTurrets.push({ yawPivot: tYaw, pitchPivot: tPitch, spinGroup, muzzles: [mzNode], maxAz: 0.45, minEl: -0.62, maxEl: 0.24 });
 
-    const hPylon = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.38, 1.05), matDark);
-    hPylon.position.set(sx * 2.88, fY + 0.08, 0.32); wGrp.add(hPylon);
-    for (const [hx, hy] of [[-0.12, -0.14], [0.12, -0.14], [-0.12, -0.34], [0.12, -0.34]]) {
-      const hf = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 1.72, 10), matDark);
-      hf.rotation.x = Math.PI * 0.5; hf.position.set(sx * 2.88 + hx, fY + hy, 0.36); wGrp.add(hf);
-      const hfBand = new THREE.Mesh(new THREE.CylinderGeometry(0.076, 0.076, 0.12, 10), matGold);
-      hfBand.rotation.x = Math.PI * 0.5; hfBand.position.set(sx * 2.88 + hx, fY + hy, 0.92); wGrp.add(hfBand);
-      const hfNose = new THREE.Mesh(new THREE.SphereGeometry(0.072, 8, 6), matGold);
-      hfNose.position.set(sx * 2.88 + hx, fY + hy, 1.22); wGrp.add(hfNose);
-    }
+    // Dynamic ESSS hardpoint ordnance mounted via KK.PlaneHardpoints (M134 miniguns preserved!)
     exteriorGroup.add(wGrp);
     if (sx > 0) wingMeshesL.push(wGrp); else wingMeshesR.push(wGrp);
   }

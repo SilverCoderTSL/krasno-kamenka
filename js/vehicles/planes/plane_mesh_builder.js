@@ -1480,16 +1480,7 @@ Object.assign(KK.PlaneManager.prototype, {
         const flap = addWingTrailingSurface(s * 0.92, 0.96, 0.55, s, 3.25, 1.15, 6.25, 1.75, 0.16, 0.54, 0.46, 0.09, su25WingMat, -s * 0.045);
         airbrakes.push({ mesh: flap, axis: "x", openAngle: -0.62 });
 
-        // Heavy CAS Loadout: Inner B-8M1 Rocket Pod + Mid Kh-25ML AGM + Outer R-60 AAM
-        const rktPylon = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.36, 1.35), su25DarkMat);
-        rktPylon.position.set(s * 2.55, 0.56, 0.15); exteriorGroup.add(rktPylon);
-        const rktPod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.22, 2.25, 12), su25Metal);
-        rktPod.rotation.x = Math.PI * 0.5; rktPod.position.set(s * 2.55, 0.24, 0.15); exteriorGroup.add(rktPod);
-        const rktFace = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.06, 12), su25Throat);
-        rktFace.rotation.x = Math.PI * 0.5; rktFace.position.set(s * 2.55, 0.24, 1.28); exteriorGroup.add(rktFace);
-
-        addUnderwingMissile(s * 4.25, 0.18, -0.48, "agm");
-        addUnderwingMissile(s * 5.85, 0.10, -1.05, "aam");
+        // Dynamic underwing ordnance mounted via KK.PlaneHardpoints (clean wings!)
 
         // Swept horizontal stabilizers
         const hSt = this._makeExtrudedWing(1.65, 0.78, 2.65, 0.85, 0.14, su25WingMat);
@@ -1734,25 +1725,7 @@ Object.assign(KK.PlaneManager.prototype, {
         ], 14, f15Sub);
         cft.position.x = s * 1.72; exteriorGroup.add(cft);
 
-        for (const bz of [0.85, -0.95, -2.75]) {
-          const bGrp = new THREE.Group();
-          bGrp.position.set(s * 1.98, 0.02, bz);
-          const stub = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.08, 0.55), f15Burnt);
-          stub.position.set(-s * 0.14, 0.10, 0); bGrp.add(stub);
-          const bombBody = new THREE.Mesh(new THREE.CylinderGeometry(0.115, 0.115, 1.35, 10), f15Olive);
-          bombBody.rotation.x = Math.PI * 0.5; bGrp.add(bombBody);
-          const bombNose = new THREE.Mesh(new THREE.ConeGeometry(0.115, 0.34, 10), f15Olive);
-          bombNose.rotation.x = Math.PI * 0.5; bombNose.position.z = 0.84; bGrp.add(bombNose);
-          const yBand = new THREE.Mesh(new THREE.CylinderGeometry(0.118, 0.118, 0.09, 10), f15YelBnd);
-          yBand.rotation.x = Math.PI * 0.5; yBand.position.z = 0.54; bGrp.add(yBand);
-          const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.06, 0.32, 8), f15Olive);
-          tailCone.rotation.x = Math.PI * 0.5; tailCone.position.z = -0.82; bGrp.add(tailCone);
-          for (let fi = 0; fi < 2; fi++) {
-            const bFin = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.022, 0.28), f15Burnt);
-            bFin.rotation.z = fi * Math.PI * 0.5; bFin.position.z = -0.84; bGrp.add(bFin);
-          }
-          exteriorGroup.add(bGrp);
-        }
+        // CFT stores are now mounted dynamically via PlaneHardpoints.rebuildOrdnanceVisuals
 
         // LANTIRN pods
         const podGrp = new THREE.Group();
@@ -1776,18 +1749,7 @@ Object.assign(KK.PlaneManager.prototype, {
         const flap = addWingTrailingSurface(s * 1.68, 0.70, 0.22, s, 4.78, 1.32, 5.25, 2.68, 0.12, 0.50, 0.48, 0.075, f15Sub);
         airbrakes.push({ mesh: flap, axis: "x", openAngle: -0.58 });
 
-        // Drop tank + missiles
-        const tankPylon = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.42, 1.85), f15Sub);
-        tankPylon.position.set(s * 3.35, 0.34, -0.35); exteriorGroup.add(tankPylon);
-        const dropTank = this._makeLoftedFuselage([
-          [ 1.85, 0.04, 0.03, 0.03, 0.03, 0.1],
-          [ 0.95, 0.04, 0.28, 0.28, 0.28, 0.1],
-          [-1.55, 0.04, 0.28, 0.28, 0.28, 0.1],
-          [-2.55, 0.04, 0.04, 0.04, 0.04, 0.1]
-        ], 14, f15Skin);
-        dropTank.position.set(s * 3.35, 0.0, -0.35); exteriorGroup.add(dropTank);
-        addUnderwingMissile(s * 3.68, 0.26, -0.35, "aam");
-        addUnderwingMissile(s * 4.85, 0.26, -1.18, "aam");
+        // Underwing drop tanks & AAMs are mounted dynamically via PlaneHardpoints.rebuildOrdnanceVisuals
 
         // Twin tail booms + asymmetric vertical fins + flush rudders
         const boom = this._makeLoftedFuselage([
@@ -2062,18 +2024,7 @@ Object.assign(KK.PlaneManager.prototype, {
         const elev = addWingTrailingSurface(s * 1.76, 0.50, -7.45, s, 2.42, 0.92, 3.15, 1.38, 0.10, 0.92, 0.42, 0.09, suTopMat);
         elevators.push({ mesh: elev, isCanard: false });
 
-        // Heavy Russian Strike Loadout: Inner PTB-3000 Drop Tank + Kh-31 AGM + R-77 AAM
-        const tankPylon = new THREE.Mesh(new THREE.BoxGeometry(0.14, 0.44, 1.95), suBellyMat);
-        tankPylon.position.set(s * 3.15, 0.24, -0.25); exteriorGroup.add(tankPylon);
-        const dropTank = this._makeLoftedFuselage([
-          [ 2.05, -0.12, 0.03, 0.03, 0.03, 0.1],
-          [ 1.05, -0.12, 0.30, 0.30, 0.30, 0.1],
-          [-1.65, -0.12, 0.30, 0.30, 0.30, 0.1],
-          [-2.65, -0.12, 0.04, 0.04, 0.04, 0.1]
-        ], 14, suRadomeMat);
-        dropTank.position.set(s * 3.15, 0.0, -0.25); exteriorGroup.add(dropTank);
-        addUnderwingMissile(s * 4.55, 0.14, -1.05, "agm");
-        addUnderwingMissile(s * 5.85, 0.14, -1.85, "aam");
+        // Underwing stores are mounted dynamically via PlaneHardpoints.rebuildOrdnanceVisuals
 
         // Bare-Metal Heat-Blued AL-31F-M1 Nozzles (14 Petals + Actuator Rods)
         const nozGrp = new THREE.Group();
@@ -2263,8 +2214,7 @@ Object.assign(KK.PlaneManager.prototype, {
         const rud = addFinTrailingRudder(s * 1.32, 0.84, -5.45, 2.68, 1.04, 3.25, 1.58, 0.38, 0.11, falkeSub, -s * 0.40);
         rudders.push(rud);
 
-        addUnderwingMissile(s * 3.85, 0.08, -1.15, "aam");
-        addUnderwingMissile(s * 2.55, 0.06, -0.55, "agm");
+        // Underwing stores are mounted dynamically via PlaneHardpoints.rebuildOrdnanceVisuals
 
         // Serrated stealth TVC nozzles with glowing cyan inner core ring
         const nozPiv = new THREE.Group();
@@ -2477,26 +2427,7 @@ Object.assign(KK.PlaneManager.prototype, {
         const tipBladeDn = this._makeExtrudedTailFin(1.45, 0.32, 0.52, 0.65, 0.045, matStealthDk);
         tipBladeDn.position.set(s * 8.22, 0.40, -3.05); tipBladeDn.rotation.z = s * (Math.PI - 0.62); exteriorGroup.add(tipBladeDn);
 
-        // Heavy canted underwing strike pods with seeker cones, collars & cruciform fins
-        for (const [px, pz, scaleP] of [[3.35, 0.25, 1.08], [5.05, -0.55, 0.95]]) {
-          const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.56, 1.65), matStealthDk);
-          pylon.position.set(s * px, 0.22, pz); pylon.rotation.z = s * 0.10; exteriorGroup.add(pylon);
-          const strikePod = this._makeLoftedFuselage([
-            [pz + 2.55 * scaleP, -0.18, 0.02, 0.02, 0.02, 0.8],
-            [pz + 1.00 * scaleP, -0.18, 0.35 * scaleP, 0.35 * scaleP, 0.35 * scaleP, 0.5],
-            [pz - 1.55 * scaleP, -0.18, 0.33 * scaleP, 0.33 * scaleP, 0.33 * scaleP, 0.5],
-            [pz - 2.75 * scaleP, -0.18, 0.05, 0.05, 0.05, 0.8]
-          ], 14, matStealthDk);
-          strikePod.position.x = s * px; exteriorGroup.add(strikePod);
-          const collarBand = new THREE.Mesh(new THREE.TorusGeometry(0.34 * scaleP, 0.022, 6, 14), matMetal205);
-          collarBand.position.set(s * px, -0.18, pz + 0.85 * scaleP); exteriorGroup.add(collarBand);
-          for (let fi = 0; fi < 2; fi++) {
-            const pFin = new THREE.Mesh(new THREE.BoxGeometry(0.88 * scaleP, 0.03, 0.48), matStealth);
-            pFin.position.set(s * px, -0.18, pz - 1.95 * scaleP);
-            pFin.rotation.z = fi * Math.PI * 0.5 + Math.PI * 0.25;
-            exteriorGroup.add(pFin);
-          }
-        }
+        // Underwing stores are mounted dynamically via PlaneHardpoints.rebuildOrdnanceVisuals
 
         // Strongly canted V-tails + flush Edelklinge sword insignia + flush rudders
         const vFin = this._makeExtrudedTailFin(3.15, 1.15, 4.25, 2.02, 0.16, matStealth);

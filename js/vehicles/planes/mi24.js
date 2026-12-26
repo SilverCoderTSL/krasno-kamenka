@@ -200,25 +200,7 @@ KK.PLANE_BUILDERS.mi24 = function buildMi24Mesh(pm, sp) {
     wPivot.add(wing);
     wGrp.add(wPivot);
 
-    for (const [px, py] of [[1.85, -0.14], [2.88, -0.36]]) {
-      const pylon = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.44, 1.20), matCamoB);
-      pylon.position.set(sx * px, fY + py + 0.28, 0.45); wGrp.add(pylon);
-      const pod = new THREE.Mesh(new THREE.CylinderGeometry(0.25, 0.25, 1.82, 14), matCamoB);
-      pod.rotation.x = Math.PI * 0.5; pod.position.set(sx * px, fY + py, 0.52); wGrp.add(pod);
-      const podCone = new THREE.Mesh(new THREE.ConeGeometry(0.25, 0.42, 12), matTi);
-      podCone.rotation.x = Math.PI * 0.5; podCone.position.set(sx * px, fY + py, 1.64); wGrp.add(podCone);
-      const podFace = new THREE.Mesh(new THREE.CylinderGeometry(0.21, 0.21, 0.06, 12), matDark);
-      podFace.rotation.x = Math.PI * 0.5; podFace.position.set(sx * px, fY + py, 1.44); wGrp.add(podFace);
-    }
-
-    const tipRack = new THREE.Mesh(new THREE.BoxGeometry(0.44, 0.14, 1.28), matDark);
-    tipRack.position.set(sx * 3.68, fY - 0.14, 0.14); wGrp.add(tipRack);
-    for (const mx of [-0.14, 0.14]) {
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.088, 0.088, 2.02, 10), matCamoC);
-      tube.rotation.x = Math.PI * 0.5; tube.position.set(sx * 3.68 + mx, fY - 0.30, 0.18); wGrp.add(tube);
-      const mTip = new THREE.Mesh(new THREE.ConeGeometry(0.088, 0.26, 8), matTipYel);
-      mTip.rotation.x = Math.PI * 0.5; mTip.position.set(sx * 3.68 + mx, fY - 0.30, 1.30); wGrp.add(mTip);
-    }
+    // Dynamic hardpoint ordnance mounted via KK.PlaneHardpoints (clean stub wings!)
     exteriorGroup.add(wGrp);
     if (sx > 0) wingMeshesL.push(wGrp); else wingMeshesR.push(wGrp);
   }

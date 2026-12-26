@@ -97,25 +97,25 @@
     };
   }
 
-  // Authentic per-aircraft hardpoint & internal bay configurations
+  // Authentic per-aircraft hardpoint & internal bay configurations (calibrated flush to wing undersides & fuselage bays!)
   const AIRCRAFT_CONFIGS = {
-    // 1. K-25SM "Grach" (Su-25SM) — 10 underwing pylons (2 outboard AAM + 8 heavy CAS pylons)
+    // 1. K-25SM "Grach" (Su-25SM) — 10 underwing pylons (high anhedral wing y=0.86, rotZ=-0.045)
     su25: {
       shape: "attack",
       stations: [
-        ...pairStations("W5", "Outboard Rail", 5.65, -0.22, -0.85, 40, 56, {
+        ...pairStations("W5", "Outboard Rail", 5.85, 0.38, -1.02, 40, 56, {
           allowed: ["empty", "aam_1", "aam_2"], defaultStore: "aam_2"
         }),
-        ...pairStations("W4", "Outer Wing", 4.65, -0.32, -0.55, 32, 54, {
+        ...pairStations("W4", "Outer Wing", 4.85, 0.42, -0.68, 32, 54, {
           allowed: ["empty", "aam_1", "agm_1", "rocket_10", "rocket_20", "bomb_1"], defaultStore: "rocket_20"
         }),
-        ...pairStations("W3", "Mid Wing", 3.65, -0.38, -0.25, 24, 52, {
+        ...pairStations("W3", "Mid Wing", 3.85, 0.47, -0.35, 24, 52, {
           allowed: ["empty", "agm_1", "agm_2", "bomb_1", "bomb_2", "rocket_20", "fuel_tank"], defaultStore: "agm_2"
         }),
-        ...pairStations("W2", "Inner Wing", 2.65, -0.42, 0.05, 16, 50, {
+        ...pairStations("W2", "Inner Wing", 2.85, 0.51, -0.05, 16, 50, {
           allowed: ["empty", "agm_1", "agm_2", "bomb_1", "bomb_2", "rocket_20", "fuel_tank"], defaultStore: "agm_2"
         }),
-        ...pairStations("W1", "Root Pylon", 1.65, -0.46, 0.25, 9, 48, {
+        ...pairStations("W1", "Root Pylon", 1.85, 0.56, 0.25, 9, 48, {
           allowed: ["empty", "bomb_1", "bomb_2", "agm_1", "fuel_tank"], defaultStore: "bomb_2"
         })
       ],
@@ -128,23 +128,23 @@
       }
     },
 
-    // 2. Z-15E "Steppe Eagle" (F-15E Strike Eagle) — 4 wing + 4 low-drag CFT conformal racks + 1 centerline
+    // 2. Z-15E "Steppe Eagle" (F-15E Strike Eagle) — wing y=0.62, CFT belly y≈0.04
     f15e: {
       shape: "fighter",
       stations: [
-        ...pairStations("W2", "Outer Wing", 4.55, -0.28, -1.05, 36, 56, {
+        ...pairStations("W2", "Outer Wing", 4.65, 0.40, -1.15, 36, 56, {
           allowed: ["empty", "aam_1", "aam_2", "rocket_10"], defaultStore: "aam_2"
         }),
-        ...pairStations("W1", "Inner Wing", 3.15, -0.38, -0.45, 25, 52, {
+        ...pairStations("W1", "Inner Wing", 3.25, 0.40, -0.45, 25, 52, {
           allowed: ["empty", "aam_2", "agm_1", "agm_2", "bomb_1", "bomb_2", "rocket_10", "fuel_tank"], defaultStore: "aam_2"
         }),
-        ...pairStations("CFT2", "CFT Aft Rack", 1.55, -0.58, -1.65, 13, 62, {
+        ...pairStations("CFT2", "CFT Aft Rack", 1.72, -0.06, -1.75, 13, 62, {
           dragMult: 0.45, allowed: ["empty", "agm_1", "agm_2", "bomb_1", "bomb_2", "aam_1"], defaultStore: "agm_2"
         }),
-        ...pairStations("CFT1", "CFT Fwd Rack", 1.55, -0.58, 0.55, 13, 44, {
+        ...pairStations("CFT1", "CFT Fwd Rack", 1.72, -0.06, 0.65, 13, 44, {
           dragMult: 0.45, allowed: ["empty", "agm_1", "bomb_1", "bomb_2", "aam_2"], defaultStore: "bomb_2"
         }),
-        centerStation("CL", "Centerline Heavy", 0, -0.68, -0.35, 50, 56, {
+        centerStation("CL", "Centerline Heavy", 0, -0.22, -0.45, 50, 56, {
           allowed: ["empty", "bomb_2", "agm_2", "fuel_tank"], defaultStore: "fuel_tank"
         })
       ],
@@ -157,26 +157,26 @@
       }
     },
 
-    // 3. K-34 "Utkonos" (Su-34 Fullback) — 10 heavy stations (2 wingtip + 6 wing + 2 tandem centerline)
+    // 3. K-34 "Utkonos" (Su-34 Fullback) — wing y=0.54, underside y≈0.44
     su34: {
       shape: "fighter",
       stations: [
-        ...pairStations("WT", "Wingtip AAM", 6.25, -0.18, -2.45, 42, 62, {
+        ...pairStations("WT", "Wingtip AAM", 6.05, 0.32, -2.05, 42, 62, {
           allowed: ["empty", "aam_1", "aam_2"], defaultStore: "aam_2"
         }),
-        ...pairStations("W3", "Outer Wing", 4.75, -0.32, -1.65, 32, 58, {
+        ...pairStations("W3", "Outer Wing", 4.85, 0.30, -1.45, 32, 58, {
           allowed: ["empty", "aam_1", "aam_2", "agm_1", "rocket_20", "bomb_1"], defaultStore: "rocket_20"
         }),
-        ...pairStations("W2", "Mid Wing", 3.45, -0.40, -0.95, 23, 54, {
+        ...pairStations("W2", "Mid Wing", 3.55, 0.30, -0.85, 23, 54, {
           allowed: ["empty", "agm_1", "agm_2", "bomb_1", "bomb_2", "rocket_20", "fuel_tank"], defaultStore: "agm_2"
         }),
-        ...pairStations("W1", "Inner Wing", 2.15, -0.46, -0.25, 14, 50, {
+        ...pairStations("W1", "Inner Wing", 2.35, 0.30, -0.25, 14, 50, {
           allowed: ["empty", "agm_2", "bomb_2", "fuel_tank"], defaultStore: "agm_2"
         }),
-        centerStation("CL1", "Centerline Fwd", 0, -0.72, 0.85, 50, 44, {
+        centerStation("CL1", "Centerline Fwd", 0, -0.24, 0.85, 50, 44, {
           allowed: ["empty", "bomb_2", "agm_2", "fuel_tank"], defaultStore: "bomb_2"
         }),
-        centerStation("CL2", "Centerline Aft", 0, -0.72, -2.15, 50, 64, {
+        centerStation("CL2", "Centerline Aft", 0, -0.24, -2.15, 50, 64, {
           allowed: ["empty", "bomb_2", "agm_2", "aam_2"], defaultStore: "bomb_2"
         })
       ],
@@ -189,27 +189,25 @@
       }
     },
 
-    // 4. EINHEIT-Sky "Falke-140" Stealth VTOL — 4 ZERO-DRAG INTERNAL BAYS + 4 optional Beast Mode wing pylons
+    // 4. EINHEIT-Sky "Falke-140" Stealth VTOL — wing y=0.46, internal bays inside fuselage y=0.14..0.24
     falke140: {
       shape: "stealth",
       bays: [
-        { label: "L/R Side AAM Bays", pos: [-1.15, -0.28, 0.35], size: [0.52, 0.45, 3.2] },
-        { label: "R Side AAM Bay",    pos: [1.15, -0.28, 0.35],  size: [0.52, 0.45, 3.2] },
-        { label: "Main Internal Bay", pos: [0, -0.42, -0.25],    size: [1.55, 0.52, 4.1] }
+        { label: "L Side AAM Bay",    pos: [-1.15, 0.24, 0.35], size: [0.52, 0.45, 3.2] },
+        { label: "R Side AAM Bay",    pos: [1.15, 0.24, 0.35],  size: [0.52, 0.45, 3.2] },
+        { label: "Main Internal Bay", pos: [0, 0.14, -0.25],    size: [1.55, 0.52, 4.1] }
       ],
       stations: [
-        // Internal Stealth Bays (ZERO DRAG!)
-        ...pairStations("IBS", "Side Stealth Bay", 1.12, -0.28, 0.35, 13, 44, {
+        ...pairStations("IBS", "Side Stealth Bay", 1.12, 0.24, 0.35, 13, 44, {
           internal: true, allowed: ["empty", "aam_1", "aam_2"], defaultStore: "aam_2"
         }),
-        ...pairStations("IBM", "Main Internal Bay", 0.46, -0.44, -0.25, 6, 56, {
+        ...pairStations("IBM", "Main Internal Bay", 0.46, 0.14, -0.25, 6, 56, {
           internal: true, allowed: ["empty", "aam_2", "agm_1", "agm_2", "bomb_1", "bomb_2"], defaultStore: "agm_2"
         }),
-        // External Beast Mode Pylons (default empty for pure stealth!)
-        ...pairStations("W1", "Inner Wing (EXT)", 2.75, -0.32, -0.55, 25, 54, {
+        ...pairStations("W1", "Inner Wing (EXT)", 2.75, 0.23, -0.55, 25, 54, {
           allowed: ["empty", "aam_2", "agm_2", "bomb_2", "rocket_10", "fuel_tank"], defaultStore: "empty"
         }),
-        ...pairStations("W2", "Outer Wing (EXT)", 4.35, -0.24, -1.25, 37, 60, {
+        ...pairStations("W2", "Outer Wing (EXT)", 4.35, 0.23, -1.25, 37, 60, {
           allowed: ["empty", "aam_1", "aam_2", "agm_1", "rocket_10"], defaultStore: "empty"
         })
       ],
@@ -223,30 +221,28 @@
       }
     },
 
-    // 5. Mehrzweckbomber F-205E "Edelklinge" (Dev Stealth Sovereign) — 6 ZERO-DRAG INTERNAL BAYS + 4 Beast Mode wing pylons
+    // 5. Mehrzweckbomber F-205E "Edelklinge" — wing y=0.48, internal bays inside fuselage y=0.16..0.28
     f205e: {
       shape: "stealth",
       bays: [
-        { label: "L Side AAM Bay",     pos: [-1.45, -0.25, 1.0],  size: [0.58, 0.48, 3.8] },
-        { label: "R Side AAM Bay",     pos: [1.45, -0.25, 1.0],   size: [0.58, 0.48, 3.8] },
-        { label: "Main Ventral Bay",   pos: [0, -0.45, -0.35],    size: [2.10, 0.62, 5.4] }
+        { label: "L Side AAM Bay",     pos: [-1.45, 0.28, 1.0],  size: [0.58, 0.48, 3.8] },
+        { label: "R Side AAM Bay",     pos: [1.45, 0.28, 1.0],   size: [0.58, 0.48, 3.8] },
+        { label: "Main Ventral Bay",   pos: [0, 0.16, -0.35],    size: [2.10, 0.62, 5.4] }
       ],
       stations: [
-        // 6 Internal Stealth Bays (ZERO DRAG!)
-        ...pairStations("IBS", "Side AAM Bay", 1.42, -0.26, 1.0, 14, 40, {
+        ...pairStations("IBS", "Side AAM Bay", 1.42, 0.28, 1.0, 14, 40, {
           internal: true, allowed: ["empty", "aam_2", "aam_4"], defaultStore: "aam_4"
         }),
-        ...pairStations("IBF", "Main Bay Fwd", 0.58, -0.46, 0.95, 6, 48, {
+        ...pairStations("IBF", "Main Bay Fwd", 0.58, 0.16, 0.95, 6, 48, {
           internal: true, allowed: ["empty", "aam_4", "agm_2", "agm_4", "bomb_2"], defaultStore: "agm_4"
         }),
-        ...pairStations("IBA", "Main Bay Aft", 0.58, -0.46, -1.65, 6, 62, {
+        ...pairStations("IBA", "Main Bay Aft", 0.58, 0.16, -1.65, 6, 62, {
           internal: true, allowed: ["empty", "aam_4", "agm_4", "bomb_2", "rocket_20"], defaultStore: "bomb_2"
         }),
-        // 4 External Beast Mode Pylons (default empty for pure Mach 2.4 stealth!)
-        ...pairStations("W1", "Inner Wing (EXT)", 3.35, -0.32, -0.85, 26, 55, {
+        ...pairStations("W1", "Inner Wing (EXT)", 3.35, 0.25, -0.55, 26, 55, {
           allowed: ["empty", "aam_4", "agm_4", "bomb_2", "rocket_20", "fuel_tank"], defaultStore: "empty"
         }),
-        ...pairStations("W2", "Outer Wing (EXT)", 5.25, -0.22, -1.85, 39, 63, {
+        ...pairStations("W2", "Outer Wing (EXT)", 5.15, 0.25, -1.45, 39, 63, {
           allowed: ["empty", "aam_2", "aam_4", "agm_2", "rocket_20"], defaultStore: "empty"
         })
       ],
@@ -260,17 +256,17 @@
       }
     },
 
-    // 6. Oblast M-24P "Krokodil" (Mi-24P) — 6 stub-wing stations
+    // 6. Oblast M-24P "Krokodil" (Mi-24P) — anhedral stub wing (y drops outboard: 0.36 -> 0.16 -> -0.04)
     mi24: {
       shape: "heli",
       stations: [
-        ...pairStations("S3", "Wingtip ATGM", 3.25, 0.25, 0.45, 36, 48, {
+        ...pairStations("S3", "Wingtip ATGM", 3.45, -0.04, 0.24, 36, 48, {
           allowed: ["empty", "agm_2", "agm_4", "aam_2"], defaultStore: "agm_4"
         }),
-        ...pairStations("S2", "Outer Stub", 2.45, 0.15, 0.55, 25, 50, {
+        ...pairStations("S2", "Outer Stub", 2.55, 0.16, 0.44, 25, 50, {
           allowed: ["empty", "rocket_20", "rocket_10", "aam_2", "agm_2", "bomb_1"], defaultStore: "rocket_20"
         }),
-        ...pairStations("S1", "Inner Stub", 1.65, 0.10, 0.65, 15, 52, {
+        ...pairStations("S1", "Inner Stub", 1.65, 0.36, 0.52, 15, 52, {
           allowed: ["empty", "bomb_2", "bomb_1", "rocket_20", "agm_2", "fuel_tank"], defaultStore: "bomb_2"
         })
       ],
@@ -283,14 +279,14 @@
       }
     },
 
-    // 7. Z-60 "Nighthawk Sovereign" (UH-60 Gunship) — 4 ESSS stub-wing stations
+    // 7. Z-60 "Nighthawk Sovereign" (UH-60 Gunship) — ESSS wing y=0.53, z=0.45 (clears M134 minigun at x=1.85!)
     uh60_zolotoy: {
       shape: "heli",
       stations: [
-        ...pairStations("E2", "Outer ESSS", 2.85, 0.22, 0.85, 32, 48, {
+        ...pairStations("E2", "Outer ESSS", 3.05, 0.30, 0.38, 32, 48, {
           allowed: ["empty", "aam_2", "agm_4", "rocket_10"], defaultStore: "agm_4"
         }),
-        ...pairStations("E1", "Inner ESSS", 1.85, 0.16, 0.95, 19, 50, {
+        ...pairStations("E1", "Inner ESSS", 2.38, 0.30, 0.42, 19, 50, {
           allowed: ["empty", "rocket_10", "rocket_20", "agm_4", "aam_2", "fuel_tank"], defaultStore: "rocket_20"
         })
       ],
@@ -303,17 +299,17 @@
       }
     },
 
-    // 8. Directive K-52M "Kaiman" (Dev Coaxial Gunship) — 6 stealth stub-wing stations
+    // 8. Directive K-52M "Kaiman" (Dev Coaxial Gunship) — anhedral stub wing (y drops outboard: 0.10 -> 0.01 -> -0.06)
     ka52_dev: {
       shape: "heli",
       stations: [
-        ...pairStations("K3", "Wingtip AAM", 3.55, 0.18, 0.15, 38, 48, {
+        ...pairStations("K3", "Wingtip AAM", 3.35, -0.06, -0.05, 38, 48, {
           allowed: ["empty", "aam_2", "aam_4", "agm_4"], defaultStore: "aam_4"
         }),
-        ...pairStations("K2", "Outer Stub", 2.65, 0.10, 0.25, 26, 50, {
+        ...pairStations("K2", "Outer Stub", 2.65, 0.01, 0.12, 26, 50, {
           allowed: ["empty", "agm_4", "rocket_20", "aam_2"], defaultStore: "agm_4"
         }),
-        ...pairStations("K1", "Inner Stub", 1.75, 0.04, 0.35, 15, 52, {
+        ...pairStations("K1", "Inner Stub", 1.75, 0.10, 0.25, 15, 52, {
           allowed: ["empty", "agm_4", "bomb_2", "rocket_20", "fuel_tank"], defaultStore: "rocket_20"
         })
       ],
@@ -326,24 +322,24 @@
       }
     },
 
-    // 9. AN-225V "Valkyrie" Heavy Gunship — 4 INTERNAL ROTARY BOMB/MISSILE BAYS + 4 Heavy Wing Pylons
+    // 9. AN-225V "Valkyrie" Heavy Gunship — high anhedral wing (y≈3.70 inner, 3.20 outer) + fuselage rotary bays y=0.65
     an225_mil: {
       shape: "heavy",
       bays: [
-        { label: "Fwd Internal Rotary Bay", pos: [0, -1.65, 9.5],  size: [4.2, 1.8, 12.0] },
-        { label: "Aft Internal Rotary Bay", pos: [0, -1.65, -4.5], size: [4.2, 1.8, 12.0] }
+        { label: "Fwd Internal Rotary Bay", pos: [0, 0.65, 9.5],  size: [4.2, 1.8, 12.0] },
+        { label: "Aft Internal Rotary Bay", pos: [0, 0.65, -4.5], size: [4.2, 1.8, 12.0] }
       ],
       stations: [
-        ...pairStations("IBF", "Fwd Rotary Bay", 1.35, -1.65, 9.5, 10, 40, {
+        ...pairStations("IBF", "Fwd Rotary Bay", 1.35, 0.65, 9.5, 10, 40, {
           internal: true, allowed: ["empty", "agm_4", "bomb_2", "aam_4"], defaultStore: "agm_4"
         }),
-        ...pairStations("IBA", "Aft Rotary Bay", 1.35, -1.65, -4.5, 10, 58, {
+        ...pairStations("IBA", "Aft Rotary Bay", 1.35, 0.65, -4.5, 10, 58, {
           internal: true, allowed: ["empty", "agm_4", "bomb_2", "aam_4"], defaultStore: "bomb_2"
         }),
-        ...pairStations("W1", "Inner Wing", 14.5, -1.25, 2.5, 26, 48, {
+        ...pairStations("W1", "Inner Wing", 14.5, 3.70, 2.5, 26, 48, {
           allowed: ["empty", "agm_4", "bomb_2", "aam_4", "rocket_20"], defaultStore: "agm_4"
         }),
-        ...pairStations("W2", "Outer Wing", 24.5, -1.45, -1.5, 40, 54, {
+        ...pairStations("W2", "Outer Wing", 24.5, 3.20, -1.5, 40, 54, {
           allowed: ["empty", "aam_4", "agm_4", "rocket_20"], defaultStore: "aam_4"
         })
       ],
@@ -357,18 +353,24 @@
     }
   };
 
-  // Shared geometries & materials for 3D external ordnance + X-Ray bays/missiles
+  // Shared geometries & materials for crisp multi-part 3D external ordnance + X-Ray bays/missiles
   let _sharedAssets = null;
   function getSharedAssets() {
     if (_sharedAssets || typeof THREE === "undefined") return _sharedAssets;
+    const rotZ = (g) => { g.rotateX(Math.PI * 0.5); return g; };
     _sharedAssets = {
       // Exterior materials
-      matPylon:  new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.55, metalness: 0.45 }),
-      matAam:    new THREE.MeshStandardMaterial({ color: 0xe2e8f0, roughness: 0.35, metalness: 0.35 }),
-      matAgm:    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.42, metalness: 0.4 }),
-      matBomb:   new THREE.MeshStandardMaterial({ color: 0x3f4f3c, roughness: 0.62, metalness: 0.3 }),
-      matPod:    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.48, metalness: 0.55 }),
-      matTank:   new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45, metalness: 0.4 }),
+      matPylon:  new THREE.MeshStandardMaterial({ color: 0x334155, roughness: 0.52, metalness: 0.48 }),
+      matDark:   new THREE.MeshStandardMaterial({ color: 0x1e242b, roughness: 0.55, metalness: 0.65 }),
+      matSeeker: new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.14, metalness: 0.88 }),
+      matAam:    new THREE.MeshStandardMaterial({ color: 0xe6ebf2, roughness: 0.34, metalness: 0.32 }),
+      matBandY:  new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.40, metalness: 0.20 }),
+      matBandB:  new THREE.MeshStandardMaterial({ color: 0x2563eb, roughness: 0.40, metalness: 0.20 }),
+      matBandO:  new THREE.MeshStandardMaterial({ color: 0xf97316, roughness: 0.42, metalness: 0.20 }),
+      matAgm:    new THREE.MeshStandardMaterial({ color: 0x94a3b8, roughness: 0.40, metalness: 0.42 }),
+      matBomb:   new THREE.MeshStandardMaterial({ color: 0x3f4f3c, roughness: 0.64, metalness: 0.28 }),
+      matPod:    new THREE.MeshStandardMaterial({ color: 0x475569, roughness: 0.46, metalness: 0.56 }),
+      matTank:   new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.42, metalness: 0.42 }),
 
       // X-Ray materials (visible inside internalGroup when [X] X-Ray is active!)
       matXBay:   new THREE.MeshStandardMaterial({
@@ -382,21 +384,42 @@
       matXPod:   new THREE.MeshStandardMaterial({ color: 0xef4444, emissive: 0xb91c1c, emissiveIntensity: 0.72, roughness: 0.3, metalness: 0.2 }),
       matXTank:  new THREE.MeshStandardMaterial({ color: 0x2de08b, emissive: 0x059669, emissiveIntensity: 0.62, roughness: 0.3, metalness: 0.2 }),
 
-      // Shared geometries
-      geoUnitBox: new THREE.BoxGeometry(1, 1, 1),
-      geoPylon:  new THREE.BoxGeometry(0.11, 0.28, 1.35),
-      geoAam:    new THREE.CylinderGeometry(0.065, 0.072, 2.35, 8),
-      geoAgm:    new THREE.CylinderGeometry(0.125, 0.135, 2.85, 8),
-      geoBomb:   new THREE.CylinderGeometry(0.175, 0.165, 2.15, 10),
-      geoPod:    new THREE.CylinderGeometry(0.20, 0.20, 1.85, 10),
-      geoTank:   new THREE.CylinderGeometry(0.26, 0.24, 3.25, 12)
+      // Shared multi-part geometries (all oriented along +Z forward)
+      geoUnitBox:  new THREE.BoxGeometry(1, 1, 1),
+      geoPylon:    new THREE.BoxGeometry(0.10, 0.28, 1.38),
+      geoPylonBar: new THREE.BoxGeometry(0.32, 0.055, 0.92),
+      // AAM (AIM-120 / R-77 / AIM-9X style)
+      geoAamBody:  rotZ(new THREE.CylinderGeometry(0.068, 0.072, 2.05, 12)),
+      geoAamNose:  rotZ(new THREE.ConeGeometry(0.068, 0.42, 12)),
+      geoAamBand:  rotZ(new THREE.CylinderGeometry(0.073, 0.073, 0.10, 12)),
+      geoAamNoz:   rotZ(new THREE.CylinderGeometry(0.052, 0.064, 0.16, 10)),
+      geoAamFin:   new THREE.BoxGeometry(0.46, 0.016, 0.32),
+      geoAamCan:   new THREE.BoxGeometry(0.30, 0.014, 0.20),
+      geoAamRail:  new THREE.BoxGeometry(0.045, 0.06, 1.85),
+      // AGM (AGM-65 Maverick / Kh-29T style)
+      geoAgmBody:  rotZ(new THREE.CylinderGeometry(0.125, 0.132, 2.35, 12)),
+      geoAgmNose:  new THREE.SphereGeometry(0.125, 12, 8),
+      geoAgmBand:  rotZ(new THREE.CylinderGeometry(0.134, 0.134, 0.12, 12)),
+      geoAgmWing:  new THREE.BoxGeometry(0.76, 0.022, 0.88),
+      geoAgmFin:   new THREE.BoxGeometry(0.58, 0.020, 0.32),
+      // Bomb (Mk-82 / FAB-500 style)
+      geoBombBody: rotZ(new THREE.CylinderGeometry(0.165, 0.165, 1.35, 14)),
+      geoBombNose: rotZ(new THREE.ConeGeometry(0.165, 0.48, 14)),
+      geoBombTail: rotZ(new THREE.CylinderGeometry(0.165, 0.085, 0.46, 12)),
+      geoBombBand: rotZ(new THREE.CylinderGeometry(0.170, 0.170, 0.11, 14)),
+      geoBombFin:  new THREE.BoxGeometry(0.48, 0.022, 0.36),
+      // Rocket Pod (B-8M1 / LAU-131 style)
+      geoPodBody:  rotZ(new THREE.CylinderGeometry(0.205, 0.195, 1.65, 14)),
+      geoPodNose:  rotZ(new THREE.ConeGeometry(0.205, 0.38, 14)),
+      geoPodFace:  rotZ(new THREE.CylinderGeometry(0.18, 0.18, 0.05, 12)),
+      geoPodRing:  rotZ(new THREE.CylinderGeometry(0.215, 0.215, 0.07, 14)),
+      // Drop Tank (Streamlined supersonic tank)
+      geoTankBody: rotZ(new THREE.CylinderGeometry(0.25, 0.24, 2.15, 14)),
+      geoTankNose: rotZ(new THREE.ConeGeometry(0.25, 0.85, 14)),
+      geoTankTail: rotZ(new THREE.ConeGeometry(0.24, 0.78, 14)),
+      geoTankFin:  new THREE.BoxGeometry(0.66, 0.022, 0.42)
     };
-    // Rotate cylinders along Z (forward axis of planes)
-    _sharedAssets.geoAam.rotateX(Math.PI * 0.5);
-    _sharedAssets.geoAgm.rotateX(Math.PI * 0.5);
-    _sharedAssets.geoBomb.rotateX(Math.PI * 0.5);
-    _sharedAssets.geoPod.rotateX(Math.PI * 0.5);
-    _sharedAssets.geoTank.rotateX(Math.PI * 0.5);
+    _sharedAssets.geoTankTail.rotateX(Math.PI);
     // Tag all shared assets so _disposePlaneMesh & SilhouetteCache never dispose them!
     for (const k in _sharedAssets) {
       const obj = _sharedAssets[k];
@@ -411,20 +434,72 @@
   function buildStoreUnitMesh(kind, isXray) {
     const a = getSharedAssets();
     if (!a) return null;
+    const g = new THREE.Group();
+    const addM = (geo, mat, x, y, z, rz = 0) => {
+      const m = new THREE.Mesh(geo, mat);
+      m.position.set(x, y, z);
+      if (rz) m.rotation.z = rz;
+      g.add(m);
+      return m;
+    };
     if (kind === "AAM") {
-      return new THREE.Mesh(a.geoAam, isXray ? a.matXAam : a.matAam);
+      const mMain = isXray ? a.matXAam : a.matAam;
+      const mTrim = isXray ? a.matXAam : a.matDark;
+      addM(a.geoAamBody, mMain, 0, 0, 0);
+      addM(a.geoAamNose, isXray ? a.matXAam : a.matSeeker, 0, 0, 1.23);
+      addM(a.geoAamNoz,  mTrim, 0, 0, -1.10);
+      if (!isXray) {
+        addM(a.geoAamBand, a.matBandY, 0, 0, 0.55);
+        addM(a.geoAamBand, a.matBandB, 0, 0, -0.15);
+        addM(a.geoAamRail, a.matPylon, 0, 0.09, 0);
+      }
+      addM(a.geoAamCan, mTrim, 0, 0,  0.58, Math.PI * 0.25);
+      addM(a.geoAamCan, mTrim, 0, 0,  0.58, -Math.PI * 0.25);
+      addM(a.geoAamFin, mTrim, 0, 0, -0.88, Math.PI * 0.25);
+      addM(a.geoAamFin, mTrim, 0, 0, -0.88, -Math.PI * 0.25);
+      return g;
     }
     if (kind === "AGM") {
-      return new THREE.Mesh(a.geoAgm, isXray ? a.matXAgm : a.matAgm);
+      const mMain = isXray ? a.matXAgm : a.matAgm;
+      const mTrim = isXray ? a.matXAgm : a.matDark;
+      addM(a.geoAgmBody, mMain, 0, 0, 0);
+      addM(a.geoAgmNose, isXray ? a.matXAgm : a.matSeeker, 0, 0, 1.18);
+      if (!isXray) addM(a.geoAgmBand, a.matBandO, 0, 0, 0.65);
+      addM(a.geoAgmWing, mTrim, 0, 0, -0.12, Math.PI * 0.25);
+      addM(a.geoAgmWing, mTrim, 0, 0, -0.12, -Math.PI * 0.25);
+      addM(a.geoAgmFin,  mTrim, 0, 0, -1.04, Math.PI * 0.25);
+      addM(a.geoAgmFin,  mTrim, 0, 0, -1.04, -Math.PI * 0.25);
+      return g;
     }
     if (kind === "BOMB") {
-      return new THREE.Mesh(a.geoBomb, isXray ? a.matXBomb : a.matBomb);
+      const mMain = isXray ? a.matXBomb : a.matBomb;
+      const mTrim = isXray ? a.matXBomb : a.matDark;
+      addM(a.geoBombBody, mMain, 0, 0, 0);
+      addM(a.geoBombNose, mMain, 0, 0, 0.91);
+      addM(a.geoBombTail, mMain, 0, 0, -0.90);
+      if (!isXray) addM(a.geoBombBand, a.matBandY, 0, 0, 0.52);
+      addM(a.geoBombFin, mTrim, 0, 0, -0.98, 0);
+      addM(a.geoBombFin, mTrim, 0, 0, -0.98, Math.PI * 0.5);
+      return g;
     }
     if (kind === "ROCKET") {
-      return new THREE.Mesh(a.geoPod, isXray ? a.matXPod : a.matPod);
+      const mMain = isXray ? a.matXPod : a.matPod;
+      const mTrim = isXray ? a.matXPod : a.matDark;
+      addM(a.geoPodBody, mMain, 0, 0, 0);
+      addM(a.geoPodNose, mTrim, 0, 0, 1.01);
+      addM(a.geoPodFace, mTrim, 0, 0, 0.83);
+      addM(a.geoPodRing, mTrim, 0, 0,  0.42);
+      addM(a.geoPodRing, mTrim, 0, 0, -0.42);
+      return g;
     }
     if (kind === "FUEL") {
-      return new THREE.Mesh(a.geoTank, isXray ? a.matXTank : a.matTank);
+      const mMain = isXray ? a.matXTank : a.matTank;
+      const mTrim = isXray ? a.matXTank : a.matPylon;
+      addM(a.geoTankBody, mMain, 0, 0, 0);
+      addM(a.geoTankNose, mMain, 0, 0,  1.50);
+      addM(a.geoTankTail, mMain, 0, 0, -1.46);
+      addM(a.geoTankFin,  mTrim, 0, 0, -1.32, 0);
+      return g;
     }
     return null;
   }
@@ -710,7 +785,14 @@
           stGrp.position.set(hp.pos[0], hp.pos[1], hp.pos[2]);
           const pylon = new THREE.Mesh(a.geoPylon, a.matPylon);
           pylon.position.y = 0.04;
+          pylon.userData.shared = true;
           stGrp.add(pylon);
+          if (offsets.length > 1) {
+            const bar = new THREE.Mesh(a.geoPylonBar, a.matPylon);
+            bar.position.y = -0.06;
+            bar.userData.shared = true;
+            stGrp.add(bar);
+          }
           for (let k = 0; k < offsets.length; k++) {
             const um = buildStoreUnitMesh(hp.kind, false);
             if (!um) continue;

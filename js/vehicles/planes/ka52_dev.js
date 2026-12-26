@@ -195,28 +195,7 @@ KK.PLANE_BUILDERS.ka52_dev = function buildKa52DevMesh(pm, sp) {
     wPivot.add(wing);
     wGrp.add(wPivot);
 
-    const p1 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.42, 1.15), matDark);
-    p1.position.set(sx * 1.85, fY + 0.02, 0.25); wGrp.add(p1);
-    const rPod = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.24, 1.75, 14), matSlate);
-    rPod.rotation.x = Math.PI * 0.5; rPod.position.set(sx * 1.85, fY - 0.26, 0.32); wGrp.add(rPod);
-    const rCone = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.38, 12), matCrim);
-    rCone.rotation.x = Math.PI * 0.5; rCone.position.set(sx * 1.85, fY - 0.26, 1.38); wGrp.add(rCone);
-
-    const p2 = new THREE.Mesh(new THREE.BoxGeometry(0.10, 0.42, 1.25), matDark);
-    p2.position.set(sx * 2.88, fY - 0.06, 0.12); wGrp.add(p2);
-    for (let vi = 0; vi < 6; vi++) {
-      const col = (vi % 3) - 1;
-      const row = Math.floor(vi / 3);
-      const tube = new THREE.Mesh(new THREE.CylinderGeometry(0.072, 0.072, 1.92, 8), matDark);
-      tube.rotation.x = Math.PI * 0.5;
-      tube.position.set(sx * 2.88 + col * 0.16, fY - 0.28 - row * 0.16, 0.18);
-      wGrp.add(tube);
-      const tip = new THREE.Mesh(new THREE.ConeGeometry(0.072, 0.22, 8), matGold);
-      tip.rotation.x = Math.PI * 0.5;
-      tip.position.set(sx * 2.88 + col * 0.16, fY - 0.28 - row * 0.16, 1.24);
-      wGrp.add(tip);
-    }
-
+    // Dynamic stub-wing ordnance mounted via KK.PlaneHardpoints (wingtip ECM pod preserved!)
     const tipPod = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 1.35, 10), matCrim);
     tipPod.rotation.x = Math.PI * 0.5; tipPod.position.set(sx * 3.68, fY - 0.04, -0.05); wGrp.add(tipPod);
 

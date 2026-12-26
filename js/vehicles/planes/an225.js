@@ -1910,24 +1910,7 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     wOutPivot.add(podMid);
     wOutPivot.add(podOut);
 
-    for (const [agmX, agmZ] of [[s * 8.2, 0.65], [s * 16.8, -2.65]]) {
-      const agmPylon = new THREE.Mesh(new THREE.BoxGeometry(0.28, 1.35, 1.95), matTi);
-      agmPylon.position.set(agmX, -1.05, agmZ);
-      wInPivot.add(agmPylon);
-      const agmRack = new THREE.Mesh(new THREE.BoxGeometry(1.18, 0.42, 3.85), matDark);
-      agmRack.position.set(agmX, -1.82, agmZ);
-      wInPivot.add(agmRack);
-      for (const mx of [-0.36, 0, 0.36]) {
-        const mBody = new THREE.Mesh(new THREE.CylinderGeometry(0.14, 0.14, 3.65, 8), matBelly);
-        mBody.rotation.x = Math.PI * 0.5;
-        mBody.position.set(agmX + mx, -1.96, agmZ + 0.15);
-        wInPivot.add(mBody);
-        const mTip = new THREE.Mesh(new THREE.ConeGeometry(0.14, 0.48, 8), matYellow);
-        mTip.rotation.x = Math.PI * 0.5;
-        mTip.position.set(agmX + mx, -1.96, agmZ + 2.20);
-        wInPivot.add(mTip);
-      }
-    }
+    // Dynamic heavy wing & rotary bay ordnance mounted via KK.PlaneHardpoints
     wOutGrp.add(wOutPivot);
     exteriorGroup.add(wOutGrp);
     if (s > 0) wingOutMeshesL.push(wOutGrp); else wingOutMeshesR.push(wOutGrp);
