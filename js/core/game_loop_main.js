@@ -1000,7 +1000,7 @@ Object.assign(KK.Game.prototype, {
     this.vehicleRig.root.quaternion.copy(this.vehicle.quat);
     this.vehicleRig.root.updateMatrixWorld(true);
     const engHp = KK.getEngineOverallHealth(this.vehicle.vState);
-    const smokeLvl = this.vehicle.vState.burnedOut ? 1.0 : Math.max(0, (this.vehicle.coolantTemp - 112) / 18, (38 - engHp) / 38);
+    const smokeLvl = this.vehicle.vState.burnedOut ? 1.0 : Math.max(0, (this.vehicle.coolantTemp - 112) / 18, this.vehicle.engineRunning ? ((38 - engHp) / 38) : 0);
     if (KK.RaceTimer) KK.RaceTimer.update(this, dt);
     if (!this.onFoot && !(this.boats && this.boats.activeBoat)) {
       if (this.audio && this.audio.updateTireSlip) {
@@ -1376,7 +1376,7 @@ Object.assign(KK.Game.prototype, {
     vis.reversing = veh.reversing;
     vis.hazards = false;
     vis.hoodOpen = veh.hoodOpen;
-    vis.smokeLevel = Math.max(0, smokeLvl, (!spV.isTracked && (vsV.health.body !== undefined ? vsV.health.body : 100) <= 0) ? 0.65 : 0);
+    vis.smokeLevel = Math.max(0, smokeLvl);
     vis.dirtLevel = vsV.dirtLevel;
     vis.snowLevel = vsV.snowLevel || 0;
     vis.backfireTimer = veh.backfireTimer;

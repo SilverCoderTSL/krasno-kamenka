@@ -1657,7 +1657,7 @@ KK.LanNetwork = class LanNetwork {
         if (autoBarrelHeat > 0.05) pkt.abh = +autoBarrelHeat.toFixed(2);
         if (vehicle.backfireTimer > 0) pkt.bf = 1;
         const engHp = KK.getEngineOverallHealth(vehicle.vState);
-        const smoke = vehicle.vState.burnedOut ? 1.0 : Math.max(0, (vehicle.coolantTemp - 112) / 18, (38 - engHp) / 38);
+        const smoke = vehicle.vState.burnedOut ? 1.0 : Math.max(0, (vehicle.coolantTemp - 112) / 18, vehicle.engineRunning ? ((38 - engHp) / 38) : 0);
         if (smoke > 0.1) pkt.smk = +smoke.toFixed(2);
         if (vehicle.vState.burnedOut) pkt.brn = 1;
       }
