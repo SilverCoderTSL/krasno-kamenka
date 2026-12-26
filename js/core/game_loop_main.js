@@ -2103,6 +2103,7 @@ Object.assign(KK.Game.prototype, {
       // Swept direct-hit check against cars, tanks, police patrols, NPC traffic, remote vehicles & buildings!
       let vehDirect = null;
       let hitOwnVeh = false;
+      let hitOwnObb = null;
       if (!fortDirect && !cHit.hit) {
         // 1. Police / Militia / OMON BTR / Spetsnaz T-72B patrols
         if (this.militiaPatrols && this.militiaPatrols.length > 0) {
@@ -2147,7 +2148,6 @@ Object.assign(KK.Game.prototype, {
           }
         }
         // 4. Local vehicle (exact hull + turret OBB ray-box intersection so RPG self-tests hit the exact armor plate aimed at!)
-        let hitOwnObb = null;
         if (!vehDirect && this.vehicle && (!rk.isOwner || rk.age > 0.22 || (this.onFoot && rk.age > 0.02))) {
           const spL = this.vehicle.spec || {};
           const invQ = this._tmpQ1.copy(this.vehicle.quat).invert();
