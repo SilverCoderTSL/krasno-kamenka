@@ -1239,35 +1239,56 @@ Object.assign(KK.VehicleBuilder, {
       addXPart("trackL", new THREE.BoxGeometry(0.54, 0.72, trkLen), -trkX, 0.48, 0);
       addXPart("trackR", new THREE.BoxGeometry(0.54, 0.72, trkLen),  trkX, 0.48, 0);
 
-      // Universal humanoid X-Ray crew for ALL tracked tanks (Dev tanks, Harimau, T-72, Shilka, Tonk Museum)
-      const _makeTankCrew = (roleKey, px, py, pz, sc, parent) => {
-        const pMat = makeXrayMat(0x2de08b, 0.80);
-        xrayParts[roleKey] = pMat;
-        const g = new THREE.Group();
-        g.position.set(px, py, pz);
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34 * sc, 0.46 * sc, 0.20 * sc), pMat);
-        torso.position.set(0, 0.34 * sc, 0); regXMesh(torso, roleKey, 21); g.add(torso);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.12 * sc, 10, 8), pMat);
-        head.position.set(0, 0.68 * sc, 0); regXMesh(head, roleKey, 21); g.add(head);
-        for (const sx of [-1, 1]) {
-          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11 * sc, 0.11 * sc, 0.34 * sc), pMat);
-          leg.position.set(sx * 0.10 * sc, 0.10 * sc, 0.14 * sc); regXMesh(leg, roleKey, 21); g.add(leg);
+      // Universal humanoid X-Ray crew for ALL tracked tanks (reuse Tonk Museum crewRefs so ZERO duplicate operators!)
+      if (p140XrayAnim && p140XrayAnim.crewRefs) {
+        const cr = p140XrayAnim.crewRefs;
+        if (cr.driver)    { xrayCrew.driver = cr.driver;       xrayParts.crewDriver = cr.driver.mat; }
+        if (cr.gunner)    { xrayCrew.gunner = cr.gunner;       xrayParts.crewGunner = cr.gunner.mat; }
+        if (cr.commander) { xrayCrew.commander = cr.commander; xrayParts.crewCommander = cr.commander.mat; }
+        if (cr.loader)    { xrayCrew.loader = cr.loader;       xrayParts.crewLoader = cr.loader.mat; }
+        if (cr.bowGunner) { xrayCrew.bowGunner = cr.bowGunner; }
+      } else {
+        const _makeTankCrew = (roleKey, px, py, pz, sc, parent) => {
+          const pMat = makeXrayMat(0x2de08b, 0.80);
+          xrayParts[roleKey] = pMat;
+          const g = new THREE.Group();
+          g.position.set(px, py, pz);
+          const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34 * sc, 0.46 * sc, 0.20 * sc), pMat);
+          torso.position.set(0, 0.34 * sc, 0); regXMesh(torso, roleKey, 21); g.add(torso);
+          const head = new THREE.Mesh(new THREE.SphereGeometry(0.12 * sc, 10, 8), pMat);
+          head.position.set(0, 0.68 * sc, 0); regXMesh(head, roleKey, 21); g.add(head);
+          for (const sx of [-1, 1]) {
+            const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11 * sc, 0.11 * sc, 0.34 * sc), pMat);
+            leg.position.set(sx * 0.10 * sc, 0.10 * sc, 0.14 * sc); regXMesh(leg, roleKey, 21); g.add(leg);
+          }
+          parent.add(g);
+          return { grp: g, mat: pMat, roleKey };
+        };
+        const turParent = (p140XrayAnim && p140XrayAnim.turX)
+          ? p140XrayAnim.turX
+          : ((tankXrayAnim && tankXrayAnim.turretXray) ? tankXrayAnim.turretXray : xrayGroup);
+        // Lore-accurate Rear Armored Crew Capsule for BOTH PzKpfw 140A4 and twin-cannon PzKpfw 140-2!
+        const isRearCrew140 = (spec.id === "pzkpfw_140a4" || spec.id === "pzkpfw_140_2");
+        if (isRearCrew140) {
+          const capZ = spec.id === "pzkpfw_140_2" ? -2.45 : -2.15;
+          const capMat = makeXrayMat(0x38bdf8, 0.24);
+          const capBox = new THREE.Mesh(new THREE.BoxGeometry(1.76, 0.94, 1.38), capMat);
+          capBox.position.set(0, 1.24, capZ);
+          addXrayEdges(capBox); regXMesh(capBox, "crewCapsule", 20); xrayGroup.add(capBox);
+          xrayCrew.driver    = _makeTankCrew("crewDriver",     0.00, 0.88, capZ + 0.26, 0.96, xrayGroup);
+          xrayCrew.gunner    = _makeTankCrew("crewGunner",    -0.52, 0.88, capZ - 0.16, 0.94, xrayGroup);
+          xrayCrew.commander = _makeTankCrew("crewCommander",  0.52, 0.88, capZ - 0.16, 0.94, xrayGroup);
+        } else {
+          const drvZ = (spec.bodyLen || 6.4) * 0.24;
+          const drvX = (spec.id === "t72") ? 0 : -0.52;
+          xrayCrew.driver    = _makeTankCrew("crewDriver",    drvX, 0.78, drvZ, 0.96, xrayGroup);
+          xrayCrew.gunner    = _makeTankCrew("crewGunner",   -0.50, 0.05,  0.12, 0.94, turParent);
+          xrayCrew.commander = _makeTankCrew("crewCommander", 0.50, 0.12, -0.18, 0.94, turParent);
+          const hasLoader = !!(spec.id === "pzkpfw_maus_m" || spec.id === "pzkpfw_tiger_m" || spec.id === "pzkpfw_kingtiger_m");
+          if (hasLoader) {
+            xrayCrew.loader = _makeTankCrew("crewLoader", -0.48, 0.08, -0.52, 0.94, turParent);
+          }
         }
-        parent.add(g);
-        return { grp: g, mat: pMat, roleKey };
-      };
-      const turParent = (p140XrayAnim && p140XrayAnim.turX)
-        ? p140XrayAnim.turX
-        : ((tankXrayAnim && tankXrayAnim.turretXray) ? tankXrayAnim.turretXray : xrayGroup);
-      const isRearCrew140 = (spec.id === "pzkpfw_140a4");
-      const drvZ = isRearCrew140 ? -1.95 : ((spec.bodyLen || 6.4) * 0.24);
-      const drvX = (spec.id === "t72" || isRearCrew140) ? 0 : -0.52;
-      xrayCrew.driver    = _makeTankCrew("crewDriver",    drvX, isRearCrew140 ? 0.88 : 0.78, drvZ, 0.96, xrayGroup);
-      xrayCrew.gunner    = _makeTankCrew("crewGunner",    isRearCrew140 ? -0.52 : -0.50, isRearCrew140 ? 0.88 : 0.05, isRearCrew140 ? -2.25 : 0.12, 0.94, isRearCrew140 ? xrayGroup : turParent);
-      xrayCrew.commander = _makeTankCrew("crewCommander", isRearCrew140 ?  0.52 :  0.50, isRearCrew140 ? 0.88 : 0.12, isRearCrew140 ? -2.25 : -0.18, 0.94, isRearCrew140 ? xrayGroup : turParent);
-      const hasLoader = !!(spec.isTonkMuseum || spec.id === "pzkpfw_maus_m" || spec.id === "pzkpfw_tiger_m" || spec.id === "pzkpfw_kingtiger_m");
-      if (hasLoader) {
-        xrayCrew.loader = _makeTankCrew("crewLoader", -0.48, 0.08, -0.52, 0.94, turParent);
       }
     }
 
@@ -2606,6 +2627,9 @@ Object.assign(KK.VehicleBuilder, {
               const lHp = state.tankCrew ? state.tankCrew.loader : 100;
               setXCol(xrayCrew.loader.mat, crewColor(lHp), lHp <= 0 ? 0.12 : 0.45);
             }
+          }
+          if (xrayCrew.bowGunner && xrayCrew.bowGunner.grp) {
+            xrayCrew.bowGunner.grp.visible = occupied;
           }
           matSpring.color.setHex(hColor(xh.shocksAvg));
         } else {

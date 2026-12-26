@@ -303,28 +303,44 @@
       xrayRoot.add(makeBox(1.74, 0.42, 0.54, matXTrans, 0, 0.92, rz));
     }
 
-    // 3. Hull Crew (Driver + Optional Bow MG/Radio Operator on 5-man WW2 tanks)
+    // 3. Hull Crew (Driver + Optional Bow MG/Radio Operator on 5-man WW2 tanks) — per-role materials for live X-Ray damage coloring!
+    const mkRoleMat = () => matXCrew.clone();
     const drvX = opts.driverX !== undefined ? opts.driverX : -0.52;
     const drvZ = opts.driverZ !== undefined ? opts.driverZ : 1.55;
     const drvY = opts.driverY !== undefined ? opts.driverY : 0.92;
-    xrayRoot.add(_makeCrewMember(matXCrew, matXHelm, drvX, drvY, drvZ, true));
+    const mDrv = mkRoleMat();
+    const drvGrp = _makeCrewMember(mDrv, matXHelm, drvX, drvY, drvZ, true);
+    xrayRoot.add(drvGrp);
+    let bowGrp = null;
     if (opts.hasBowGunner) {
-      xrayRoot.add(_makeCrewMember(matXCrew, matXHelm, -drvX, drvY, drvZ, true));
+      bowGrp = _makeCrewMember(mkRoleMat(), matXHelm, -drvX, drvY, drvZ, true);
+      xrayRoot.add(bowGrp);
     }
 
-    // 4. Hull Sponson / Wet-Stowage Floor Ammo Racks
+    // 4. Historical Hull Sponson / Wet-Stowage Floor / Front-Hull Ammo Racks
+    // Supports longitudinal (dz), transverse (rotY = Math.PI/2), or vertical (vertical: true) stowage!
     const rackShells = [];
     const sLen = opts.shellLen || 0.72;
-    const hullRacks = opts.hullRacks || [];
-    for (const hr of hullRacks) {
-      for (let i = 0; i < (hr.count || 8); i++) {
-        const col = i % (hr.cols || 4);
-        const row = Math.floor(i / (hr.cols || 4));
-        const sh = makeCyl(0.038, 0.038, sLen, 7, matXAmmo, hr.x + col * (hr.dx || 0.11), hr.y + row * (hr.dy || 0.11), hr.z, Math.PI * 0.5, 0, 0);
-        xrayRoot.add(sh);
-        rackShells.push(sh);
+    const buildRackShells = (parent, rackList) => {
+      for (const hr of rackList) {
+        const cnt = hr.count || 8;
+        const cols = hr.cols || 4;
+        const rx = hr.vertical ? 0 : Math.PI * 0.5;
+        const ry = hr.rotY || 0;
+        const useLen = hr.len || sLen;
+        for (let i = 0; i < cnt; i++) {
+          const col = i % cols;
+          const row = Math.floor(i / cols);
+          const sx = hr.x + col * (hr.dx || 0) + row * (hr.rxStep || 0);
+          const sy = hr.y + row * (hr.dy || 0);
+          const sz = hr.z + col * (hr.dz || 0) + row * (hr.rzStep || 0);
+          const sh = makeCyl(0.038, 0.038, useLen, 7, matXAmmo, sx, sy, sz, rx, ry, 0);
+          parent.add(sh);
+          rackShells.push(sh);
+        }
       }
-    }
+    };
+    buildRackShells(xrayRoot, opts.hullRacks || []);
 
     // 5. Turret Cutaway Group (Synced to tankTurretPivot!)
     const turX = new THREE.Group();
@@ -345,32 +361,33 @@
     gunPivotX.add(breechX);
     turX.add(gunPivotX);
 
-    // Turret Crew: Gunner, Commander, and HUMAN LOADER (NO Autoloader!)
+    // Turret Crew: Single Gunner, Commander, and HUMAN LOADER (wired directly to xrayCrew — zero duplicates!)
     const gSide = opts.gunnerSide !== undefined ? opts.gunnerSide : -1;
-    turX.add(_makeCrewMember(matXCrew, matXHelm, gSide * 0.50, 0.02,  0.34, true));  // Gunner
-    turX.add(_makeCrewMember(matXCrew, matXHelm, gSide * 0.48, 0.16, -0.44, true));  // Commander
-    turX.add(_makeCrewMember(matXCrew, matXHelm, -gSide * 0.52, 0.04, -0.12, false)); // Human Loader!
+    const mGun = mkRoleMat(), mCmd = mkRoleMat(), mLdr = mkRoleMat();
+    const gunGrp = _makeCrewMember(mGun, matXHelm, gSide * 0.50, 0.02,  0.34, true);
+    const cmdGrp = _makeCrewMember(mCmd, matXHelm, gSide * 0.48, 0.16, -0.44, true);
+    const ldrGrp = _makeCrewMember(mLdr, matXHelm, -gSide * 0.52, 0.04, -0.12, false);
+    turX.add(gunGrp, cmdGrp, ldrGrp);
 
     // Turret Ready-Rack / Bustle Ammo (Depletes shell-by-shell as you fire!)
-    const turRacks = opts.turretRacks || [
+    const turRacks = opts.turretRacks !== undefined ? opts.turretRacks : [
       { x: -0.48, y: 0.28, z: -0.92, count: 6, cols: 3, dx: 0.13, dy: 0.12 },
       { x:  0.22, y: 0.28, z: -0.92, count: 6, cols: 3, dx: 0.13, dy: 0.12 }
     ];
-    for (const tr of turRacks) {
-      for (let i = 0; i < (tr.count || 6); i++) {
-        const col = i % (tr.cols || 3);
-        const row = Math.floor(i / (tr.cols || 3));
-        const sh = makeCyl(0.038, 0.038, sLen, 7, matXAmmo, tr.x + col * (tr.dx || 0.12), tr.y + row * (tr.dy || 0.12), tr.z, Math.PI * 0.5, 0, 0);
-        turX.add(sh);
-        rackShells.push(sh);
-      }
-    }
+    buildRackShells(turX, turRacks);
 
     return {
       hasAutoloader: false,
       xrayRoot, turX, breechX, gunPivotX, rackShells,
       ramShell: null, ramRod: null,
-      breechBaseZ: bZ
+      breechBaseZ: bZ,
+      crewRefs: {
+        driver:    { grp: drvGrp, mat: mDrv, roleKey: "crewDriver" },
+        gunner:    { grp: gunGrp, mat: mGun, roleKey: "crewGunner" },
+        commander: { grp: cmdGrp, mat: mCmd, roleKey: "crewCommander" },
+        loader:    { grp: ldrGrp, mat: mLdr, roleKey: "crewLoader" },
+        bowGunner: bowGrp ? { grp: bowGrp } : null
+      }
     };
   }
 

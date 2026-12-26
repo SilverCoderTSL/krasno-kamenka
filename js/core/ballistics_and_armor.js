@@ -1364,6 +1364,12 @@ Object.assign(KK.Game.prototype, {
     if (id === "tm_centurion_mk13") {
       return { front: 145, turret: 152, turretFront: 152, turretSide: 89, turretRear: 89, sideFront: 51, sideRear: 51, rear: 38, roof: 29, belly: 25, hasEra: false };
     }
+    if (id === "tm_t55") {
+      return { front: 190, turret: 205, turretFront: 205, turretSide: 130, turretRear: 65, sideFront: 80, sideRear: 80, rear: 45, roof: 30, belly: 20, hasEra: false };
+    }
+    if (id === "tm_m48_patton") {
+      return { front: 175, turret: 178, turretFront: 178, turretSide: 76, turretRear: 51, sideFront: 76, sideRear: 51, rear: 35, roof: 25, belly: 25, hasEra: false };
+    }
     if (id === "tm_chieftain_mk10") {
       return { front: 275, turret: 360, turretFront: 360, turretSide: 140, turretRear: 65, sideFront: 65, sideRear: 50, rear: 38, roof: 35, belly: 28, hasEra: false };
     }

@@ -169,14 +169,13 @@ KK.VehicleBuilder.registerCar("tm_panther_g", function(ctx) {
     frontTrans: true, frontTransZ: 2.45,
     hasBowGunner: true, driverX: -0.56, driverY: 1.02, driverZ: 1.65,
     gunnerSide: -1, breechBaseZ: -0.54, shellLen: 0.78,
+    // Historical Panther Ausf. G: 79-82 rounds lining BOTH entire hull sponsons (no turret bustle rack!)
     hullRacks: [
-      { x: -1.16, y: 1.24, z: 0.15, count: 12, cols: 3, dx: 0.10, dy: 0.10 },
-      { x:  0.88, y: 1.24, z: 0.15, count: 12, cols: 3, dx: 0.10, dy: 0.10 }
+      { x: -1.16, y: 1.20, z: 1.32, count: 28, cols: 14, dx: 0, dz: -0.18, dy: 0.12, rotY: Math.PI * 0.5, len: 0.78 },
+      { x:  1.16, y: 1.20, z: 1.32, count: 28, cols: 14, dx: 0, dz: -0.18, dy: 0.12, rotY: Math.PI * 0.5, len: 0.78 },
+      { x: -0.45, y: 0.72, z: 0.20, count: 6,  cols: 3,  dx: 0.12, dy: 0.10, len: 0.78 }
     ],
-    turretRacks: [
-      { x: -0.44, y: 0.28, z: -1.10, count: 6, cols: 3, dx: 0.12, dy: 0.11 },
-      { x:  0.22, y: 0.28, z: -1.10, count: 6, cols: 3, dx: 0.12, dy: 0.11 }
-    ]
+    turretRacks: []
   });
 
   trackSys = {

@@ -174,14 +174,12 @@ KK.VehicleBuilder.registerCar("tm_sherman_fury", function(ctx) {
     frontTrans: true, frontTransZ: 2.38,
     hasBowGunner: true, driverX: -0.54, driverY: 1.06, driverZ: 1.62,
     gunnerSide: -1, breechBaseZ: -0.48, shellLen: 0.64,
+    // Historical M4A3(76)W Easy Eight: armored wet-stowage racks low on the hull floor beneath the turret basket!
     hullRacks: [
-      { x: -0.58, y: 0.76, z: 0.05, count: 12, cols: 4, dx: 0.11, dy: 0.10 },
-      { x:  0.22, y: 0.76, z: 0.05, count: 12, cols: 4, dx: 0.11, dy: 0.10 }
+      { x: -0.62, y: 0.68, z:  0.72, count: 18, cols: 6, dx: 0, dz: -0.22, rxStep: 0.11, vertical: true, len: 0.62 },
+      { x:  0.38, y: 0.68, z:  0.72, count: 18, cols: 6, dx: 0, dz: -0.22, rxStep: 0.11, vertical: true, len: 0.62 }
     ],
-    turretRacks: [
-      { x: -0.36, y: 0.26, z: -0.96, count: 6, cols: 3, dx: 0.12, dy: 0.11 },
-      { x:  0.14, y: 0.26, z: -0.96, count: 6, cols: 3, dx: 0.12, dy: 0.11 }
-    ]
+    turretRacks: []
   });
 
   trackSys = {

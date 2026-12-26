@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.31.1";
+  const VER = "32.32.0";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -124,6 +124,8 @@
       "js/vehicles/cars/tonk_museum/panther_g.js",
       "js/vehicles/cars/tonk_museum/tiger_131.js",
       "js/vehicles/cars/tonk_museum/centurion_mk13.js",
+      "js/vehicles/cars/tonk_museum/t55.js",
+      "js/vehicles/cars/tonk_museum/m48_patton.js",
       "js/vehicles/cars/tonk_museum/chieftain_mk10.js",
       "js/vehicles/cars/tonk_museum/leopard_1a5.js",
       "js/vehicles/cars/tonk_museum/challenger_2.js",

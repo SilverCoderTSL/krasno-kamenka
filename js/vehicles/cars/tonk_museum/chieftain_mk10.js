@@ -146,13 +146,14 @@ KK.VehicleBuilder.registerCar("tm_chieftain_mk10", function(ctx) {
     frontTrans: false,
     hasBowGunner: false, driverX: 0.0, driverY: 0.86, driverZ: 2.02,
     gunnerSide: 1, breechBaseZ: -0.62, shellLen: 0.90,
+    // Historical Chieftain Mk 10: two-piece 120mm — pressurized wet propellant bins LOW in hull floor + projectile stowage
     hullRacks: [
-      { x: -0.92, y: 0.94, z: 1.65, count: 10, cols: 2, dx: 0.13, dy: 0.12 },
-      { x:  0.76, y: 0.94, z: 1.65, count: 10, cols: 2, dx: 0.13, dy: 0.12 }
+      { x: -0.88, y: 0.72, z: 1.55, count: 16, cols: 4, dx: 0.12, dy: 0.11, len: 0.62 }, // Wet charge bin L
+      { x:  0.46, y: 0.72, z: 1.55, count: 16, cols: 4, dx: 0.12, dy: 0.11, len: 0.62 }, // Wet charge bin R
+      { x: -0.96, y: 0.94, z: 0.45, count: 12, cols: 6, dx: 0, dz: -0.18, dy: 0.12, rotY: Math.PI * 0.5, len: 0.68 }
     ],
     turretRacks: [
-      { x: -0.46, y: 0.28, z: -1.32, count: 6, cols: 3, dx: 0.13, dy: 0.12 },
-      { x:  0.20, y: 0.28, z: -1.32, count: 6, cols: 3, dx: 0.13, dy: 0.12 }
+      { x: -0.48, y: 0.24, z: -1.24, count: 8, cols: 4, dx: 0.12, dy: 0.11, len: 0.64 } // Inert projectiles only
     ]
   });
 

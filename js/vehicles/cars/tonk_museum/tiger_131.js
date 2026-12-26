@@ -169,14 +169,13 @@ KK.VehicleBuilder.registerCar("tm_tiger_131", function(ctx) {
     frontTrans: true, frontTransZ: 2.32,
     hasBowGunner: true, driverX: -0.68, driverY: 1.04, driverZ: 1.72,
     gunnerSide: -1, breechBaseZ: -0.58, shellLen: 0.80,
+    // Historical Tiger I: 92 rounds stowed horizontally along BOTH hull sponsons & floor (zero turret rack!)
     hullRacks: [
-      { x: -1.38, y: 1.30, z: 0.15, count: 14, cols: 2, dx: 0.12, dy: 0.11 },
-      { x:  1.24, y: 1.30, z: 0.15, count: 14, cols: 2, dx: 0.12, dy: 0.11 }
+      { x: -1.34, y: 1.24, z: 1.28, count: 24, cols: 12, dx: 0, dz: -0.20, dy: 0.13, rotY: Math.PI * 0.5, len: 0.82 },
+      { x:  1.34, y: 1.24, z: 1.28, count: 24, cols: 12, dx: 0, dz: -0.20, dy: 0.13, rotY: Math.PI * 0.5, len: 0.82 },
+      { x: -0.52, y: 0.74, z: 0.10, count: 8,  cols: 4,  dx: 0.12, dy: 0.11, len: 0.82 }
     ],
-    turretRacks: [
-      { x: -0.62, y: 0.28, z: -0.66, count: 6, cols: 2, dx: 0.12, dy: 0.12 },
-      { x:  0.48, y: 0.28, z: -0.66, count: 6, cols: 2, dx: 0.12, dy: 0.12 }
-    ]
+    turretRacks: []
   });
 
   trackSys = {

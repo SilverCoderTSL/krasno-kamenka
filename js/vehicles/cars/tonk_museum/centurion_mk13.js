@@ -154,12 +154,13 @@ KK.VehicleBuilder.registerCar("tm_centurion_mk13", function(ctx) {
     frontTrans: false,
     hasBowGunner: false, driverX: 0.56, driverY: 0.92, driverZ: 2.08,
     gunnerSide: 1, breechBaseZ: -0.58, shellLen: 0.84,
+    // Historical Centurion Mk 13: massive front-left hull main bin beside driver + hull floor stowage
     hullRacks: [
-      { x: -0.78, y: 0.98, z: 2.02, count: 16, cols: 4, dx: 0.12, dy: 0.12 } // Famous front-left Centurion ammo bin!
+      { x: -0.86, y: 0.88, z: 2.02, count: 28, cols: 7, dx: 0.11, dy: 0.11, len: 0.88 },
+      { x: -0.48, y: 0.68, z: 0.35, count: 12, cols: 4, dx: 0.12, dy: 0.10, len: 0.88 }
     ],
     turretRacks: [
-      { x: -0.44, y: 0.30, z: -1.16, count: 6, cols: 3, dx: 0.13, dy: 0.12 },
-      { x:  0.18, y: 0.30, z: -1.16, count: 6, cols: 3, dx: 0.13, dy: 0.12 }
+      { x: -0.36, y: 0.28, z: -1.16, count: 6, cols: 3, dx: 0.13, dy: 0.12, len: 0.88 }
     ]
   });
 
