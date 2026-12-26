@@ -156,6 +156,10 @@ KK.Game = class Game {
     // Zero-GC scratch math objects for hot loops
     this._tmpQ1 = new THREE.Quaternion();
     this._tmpQ2 = new THREE.Quaternion();
+    this._tmpV1 = new THREE.Vector3();
+    this._tmpV2 = new THREE.Vector3();
+    this._tmpV3 = new THREE.Vector3();
+    this._tmpV4 = new THREE.Vector3();
     this._tmpEuler = new THREE.Euler(0, 0, 0, "YXZ");
     this._tmpLeadW = new THREE.Vector3();
     this._tmpLoopV1 = new THREE.Vector3();
