@@ -1397,6 +1397,7 @@ Object.assign(KK.Game.prototype, {
     vis.t72ReloadTimer = this.t72ReloadTimer;
     vis.t72ReloadTotal = this.t72ReloadTotal;
     vis.t72TotalShells = spV.isSchreckensfurst ? ((vsV.p140ApAmmo || 0) + (vsV.p140HeshAmmo || 0) + (vsV.p140ThermAmmo || 0) + (vsV.p140RlgAmmo || 0)) : ((vsV.t72HeAmmo || 0) + (vsV.t72ApAmmo || 0) + (vsV.t72ThermAmmo || 0));
+    vis.t72MaxShells = spV.isSchreckensfurst ? 44 : (spV.isTonkMuseum ? 60 : (spV.id === "harimau" ? 38 : 32));
     vis.t72ShellType = vsV.t72ShellType;
     vis.p140ShellType = vsV.p140ShellType;
     vis.p140AutoAmmo = vsV.p140AutoAmmo || 0;

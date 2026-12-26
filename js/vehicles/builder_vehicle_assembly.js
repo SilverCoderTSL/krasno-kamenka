@@ -2769,8 +2769,10 @@ Object.assign(KK.VehicleBuilder, {
           const frac = rRem > 0 ? (rElapsed / rTot) : 0;
 
           const totalShells = state.t72TotalShells !== undefined ? state.t72TotalShells : 22;
+          const maxC = Math.max(22, state.t72MaxShells || 32);
+          const visC = totalShells <= 0 ? 0 : Math.min(22, Math.round((totalShells / maxC) * 22));
           for (let s = 0; s < tankXrayAnim.carouselShells.length; s++) {
-            tankXrayAnim.carouselShells[s].visible = (s < Math.min(22, totalShells));
+            tankXrayAnim.carouselShells[s].visible = (s < visC);
           }
 
           tankXrayAnim.breechX.position.z = -0.60 - (state.barrelRecoil || 0) * 0.52;
@@ -2908,6 +2910,8 @@ Object.assign(KK.VehicleBuilder, {
           const rackLOn = (state.ammoRackLIntact !== false);
           const rackROn = (state.ammoRackRIntact !== false);
           const nShells = p140XrayAnim.rackShells.length;
+          const maxS = Math.max(totalS, state.t72MaxShells || nShells);
+          const visShells = (totalS <= 0) ? 0 : (maxS > nShells ? Math.min(nShells, Math.round((totalS / maxS) * nShells)) : Math.min(nShells, totalS));
           if (nShells > 0 && !p140XrayAnim._wtSorted) {
             p140XrayAnim._wtSorted = true;
             // Ready-rack shells (turret bustle / higher Y) stay first (index 0..k-1) so reserve hull racks deplete first!
@@ -2922,7 +2926,7 @@ Object.assign(KK.VehicleBuilder, {
             const shM = p140XrayAnim.rackShells[s];
             const isLeftRack = (shM.position.x < 0);
             const rackIntact = (spec.isSchreckensfurst ? (isLeftRack ? rackLOn : rackROn) : true);
-            shM.visible = (s < totalS) && rackIntact;
+            shM.visible = (s < visShells) && rackIntact;
           }
           const rRem = state.t72ReloadTimer || 0, rTot = state.t72ReloadTotal || 4.8;
           if (p140XrayAnim.hasAutoloader !== false && p140XrayAnim.ramShell && p140XrayAnim.ramRod) {

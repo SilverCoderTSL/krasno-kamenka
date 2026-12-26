@@ -464,16 +464,19 @@
       for (const hr of rackList) {
         const cnt = hr.count || 8;
         const cols = hr.cols || 4;
-        const rx = hr.vertical ? 0 : Math.PI * 0.5;
-        const ry = hr.rotY || 0;
-        const useLen = hr.len || sLen;
+        const isTransverse = !hr.vertical && Math.abs(hr.rotY || 0) > 0.1;
+        const rx = hr.vertical ? 0 : (isTransverse ? 0 : Math.PI * 0.5);
+        const ry = 0;
+        const rz = isTransverse ? Math.PI * 0.5 : 0;
+        const rawLen = hr.len || sLen;
+        const useLen = isTransverse ? Math.min(rawLen, 0.54) : rawLen;
         for (let i = 0; i < cnt; i++) {
           const col = i % cols;
           const row = Math.floor(i / cols);
           const sx = hr.x + col * (hr.dx || 0) + row * (hr.rxStep || 0);
           const sy = hr.y + row * (hr.dy || 0);
           const sz = hr.z + col * (hr.dz || 0) + row * (hr.rzStep || 0);
-          const sh = makeCyl(0.038, 0.038, useLen, 7, matXAmmo, sx, sy, sz, rx, ry, 0);
+          const sh = makeCyl(0.022, 0.038, useLen, 7, matXAmmo, sx, sy, sz, rx, ry, rz);
           parent.add(sh);
           rackShells.push(sh);
         }
