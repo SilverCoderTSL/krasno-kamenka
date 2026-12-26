@@ -549,14 +549,15 @@ Object.assign(KK.Game.prototype, {
     const vs = this.vehicle.vState;
     const isKomodo30 = (vs.vehicleId === "komodo_turret");
     const isKomodoMg = (vs.vehicleId === "komodo_std");
-    if (!isKomodo30 && !isKomodoMg && (vs.vehicleId !== "btr80" || !vs.upgrades.btrTurret)) return;
+    const isHumvee25 = (vs.vehicleId === "humvee_turret");
+    if (!isKomodo30 && !isKomodoMg && !isHumvee25 && (vs.vehicleId !== "btr80" || !vs.upgrades.btrTurret)) return;
     if (this.btrFireCd > 0) return;
     if ((vs.btrAmmo || 0) <= 0) {
-      this.ui.toast(isKomodo30 ? "OUT OF 30mm AMMO! Resupply at any Town Garage!" : (isKomodoMg ? "OUT OF 12.7mm HMG AMMO! Resupply at any Town Garage!" : "OUT OF 14.5mm AMMO! Visit Buttons on his Desert Mesa to reload ($600)!"), true);
+      this.ui.toast(isKomodo30 ? "OUT OF 30mm AMMO! Resupply at any Town Garage!" : (isHumvee25 ? "OUT OF 25mm AMMO! Resupply at any Town Garage!" : (isKomodoMg ? "OUT OF 12.7mm HMG AMMO! Resupply at any Town Garage!" : "OUT OF 14.5mm AMMO! Visit Buttons on his Desert Mesa to reload ($600)!")), true);
       return;
     }
-    this.btrFireCd = isKomodoMg ? 0.115 : (isKomodo30 ? 0.21 : 0.20);
-    this.btrFlashTimer = isKomodoMg ? 0.065 : 0.095;
+    this.btrFireCd = isKomodoMg ? 0.115 : (isHumvee25 ? 0.165 : (isKomodo30 ? 0.21 : 0.20));
+    this.btrFlashTimer = isKomodoMg ? 0.065 : (isHumvee25 ? 0.08 : 0.095);
     vs.btrAmmo--;
 
     let muzzleLocal, aimDir;
@@ -569,12 +570,15 @@ Object.assign(KK.Game.prototype, {
       this.vehicleRig.btrGunGroup.getWorldQuaternion(qBarW);
       aimDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qBarW).normalize();
     } else {
-      muzzleLocal = new THREE.Vector3(0, 2.48, (isKomodo30 || isKomodoMg) ? 0.20 : 0.92).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
+      muzzleLocal = new THREE.Vector3(0, 2.48, (isKomodo30 || isKomodoMg || isHumvee25) ? 0.20 : 0.92).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
       aimDir = this._getBarrelAimWorldDir();
     }
 
     const maxRange = 240;
-    const v0Btr = isKomodo30 ? 880 : 840, gBtr = 9.81;
+    const calMm = isKomodo30 ? 30 : (isHumvee25 ? 25 : 14.5);
+    const dmgHit = isKomodo30 ? 68 : (isHumvee25 ? 56 : 42);
+    const wpnName = isKomodo30 ? "30mm Autocannon" : (isHumvee25 ? "25mm M242 CROWS" : "14.5mm KPVT");
+    const v0Btr = isKomodo30 ? 880 : (isHumvee25 ? 920 : 840), gBtr = 9.81;
     const dropBtr = (d) => { const t = d / v0Btr; return 0.5 * gBtr * t * t; };
     const wallBtr = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, maxRange) : null;
@@ -583,12 +587,12 @@ Object.assign(KK.Game.prototype, {
     let hitRemoteBtr = null;
     const obbBtr = this._raycastRemotePlayersOBB(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr);
     if (obbBtr) { limBtr = obbBtr.t; endPt.set(obbBtr.x, obbBtr.y, obbBtr.z); hitRemoteBtr = obbBtr; }
-    const mHitBtr = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, isKomodo30 ? 30 : 14.5, this.particles, this.audio) : null;
+    const mHitBtr = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, calMm, this.particles, this.audio) : null;
     if (mHitBtr) { limBtr = mHitBtr.t; endPt.set(mHitBtr.x, mHitBtr.y, mHitBtr.z); hitRemoteBtr = null; }
-    const fHitBtr = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, isKomodo30 ? 55 : 26, isKomodo30 ? 30 : 14.5, this) : null;
+    const fHitBtr = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, isKomodo30 ? 55 : (isHumvee25 ? 44 : 26), calMm, this) : null;
     if (fHitBtr) { limBtr = fHitBtr.t; endPt.set(fHitBtr.x, fHitBtr.y, fHitBtr.z); hitRemoteBtr = null; }
     let hitFootBtr = null;
-    const gHitBtr = this._raycastGroundCombatTargets(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, isKomodo30 ? 30 : 14.5, isKomodo30 ? 68 : 42, isKomodo30 ? "30mm Autocannon" : "14.5mm KPVT");
+    const gHitBtr = this._raycastGroundCombatTargets(muzzleLocal.x, muzzleLocal.y, muzzleLocal.z, aimDir.x, aimDir.y, aimDir.z, limBtr, calMm, dmgHit, wpnName);
     if (gHitBtr) { limBtr = gHitBtr.t; endPt.set(gHitBtr.x, gHitBtr.y, gHitBtr.z); hitRemoteBtr = null; if (gHitBtr.kind === "remote_foot") hitFootBtr = gHitBtr; }
     let hitRes = { hit: false };
     let hitWallBtr = !!wallBtr && limBtr === wallBtr.t;

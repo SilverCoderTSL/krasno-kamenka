@@ -1327,14 +1327,15 @@ Object.assign(KK.VehicleBuilder, {
       ringX.rotation.x = Math.PI / 2; ringX.position.set(0, ringY, ringZ);
       regXMesh(ringX, "turretRing", 21); xrayGroup.add(ringX);
 
-      if (spec.id !== "komodo_recon" && !(spec.isTonkMuseum && !spec.hasFcs)) {
+      const isReconUnarmed = (spec.id === "komodo_recon" || spec.id === "humvee_recon");
+      if (!isReconUnarmed && !(spec.isTonkMuseum && !spec.hasFcs)) {
         const lwsX = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.22, 0.26), lwsMat);
         lwsX.position.set(spec.isSchreckensfurst ? -0.68 : -0.46, isCustom140 ? 1.05 : (spec.isSchreckensfurst ? 1.44 : (spec.id === "btr80" ? 0.92 : 0.88)), spec.isSchreckensfurst ? 0.15 : 0.18);
         addXrayEdges(lwsX); regXMesh(lwsX, "lwsSensor", 21); modTurX.add(lwsX);
       }
 
       let secPivotX = null;
-      const hasSecGun = (!spec.isShilka && spec.id !== "komodo_recon" && !spec.isTonkMuseum);
+      const hasSecGun = (!spec.isShilka && !isReconUnarmed && !spec.isTonkMuseum);
       if (hasSecGun) {
         secPivotX = new THREE.Group();
         if (p140RwsPivot && p140RwsGunPitch) {
@@ -1350,7 +1351,7 @@ Object.assign(KK.VehicleBuilder, {
         } else {
           secPivotX.position.set(spec.isSchreckensfurst ? 0.62 : 0.45, 1.32, 0.18);
         }
-        const secLen = spec.isSchreckensfurst ? 2.45 : (spec.id === "btr80" ? 2.38 : (spec.id === "komodo_turret" ? 2.15 : 1.48));
+        const secLen = spec.isSchreckensfurst ? 2.45 : (spec.id === "btr80" ? 2.38 : (spec.id === "komodo_turret" ? 2.15 : (spec.id === "humvee_turret" ? 2.08 : 1.48)));
         const secBarX = new THREE.Mesh(new THREE.CylinderGeometry(0.040, 0.052, secLen, 8), secMat);
         secBarX.rotation.x = Math.PI / 2; secBarX.position.set(0, 0, secLen * 0.5 + 0.06);
         regXMesh(secBarX, "secBarrel", 21); secPivotX.add(secBarX);
@@ -1362,7 +1363,7 @@ Object.assign(KK.VehicleBuilder, {
       }
 
       let lightAmmoBoxX = null;
-      if (!spec.isTracked && spec.id !== "komodo_recon") {
+      if (!spec.isTracked && !isReconUnarmed) {
         lightAmmoBoxX = new THREE.Mesh(new THREE.BoxGeometry(0.56, 0.36, 0.56), ammoMat);
         lightAmmoBoxX.position.set(0, spec.id === "btr80" ? 0.48 : -0.18, spec.id === "btr80" ? -0.32 : -0.12);
         addXrayEdges(lightAmmoBoxX); regXMesh(lightAmmoBoxX, "ammoRack", 21); modTurX.add(lightAmmoBoxX);

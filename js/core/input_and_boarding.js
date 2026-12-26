@@ -38,7 +38,7 @@ Object.assign(KK.Game.prototype, {
       const isT72 = (inGroundVeh && (vid === "t72" || vid === "harimau" || isP140 || isTm));
       const isBm21 = (inGroundVeh && vid === "bm21");
       const isShilka = (inGroundVeh && vid === "shilka");
-      const isArmedBtr = (inGroundVeh && (vid === "komodo_turret" || vid === "komodo_std" || (vid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
+      const isArmedBtr = (inGroundVeh && (vid === "komodo_turret" || vid === "komodo_std" || vid === "humvee_turret" || (vid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
       const isArmed = isT72 || isBm21 || isShilka || isArmedBtr;
 
       const requestLock = () => {
