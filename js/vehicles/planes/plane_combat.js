@@ -901,9 +901,25 @@ Object.assign(KK.PlaneManager.prototype, {
     return true;
   },
 
-  hideRadarHUD() {
+  hideRadarHUD(game) {
     if (!this._ensureRadarDom()) return;
     if (this._radarOverlayEl) this._radarOverlayEl.classList.add("hidden");
+    const aimCircle = this._wtAimEl || (this._wtAimEl = document.getElementById("wt-aim-circle"));
+    const noseCross = this._wtNoseEl || (this._wtNoseEl = document.getElementById("wt-nose-crosshair"));
+    const seekerOut = this._wtSeekerOutEl || (this._wtSeekerOutEl = document.getElementById("wt-seeker-outer"));
+    const ccipEl    = this._wtCcipEl || (this._wtCcipEl = document.getElementById("wt-ccip-pip"));
+    const glocEl    = this._wtGlocEl || (this._wtGlocEl = document.getElementById("wt-gloc-vignette"));
+    const leadLine  = this._wtLeadLineEl || (this._wtLeadLineEl = document.getElementById("wt-lead-line"));
+    if (aimCircle) aimCircle.classList.add("hidden");
+    if (noseCross) noseCross.classList.add("hidden");
+    if (seekerOut) { seekerOut.classList.add("hidden"); seekerOut.classList.remove("locked"); }
+    if (ccipEl) ccipEl.classList.add("hidden");
+    if (glocEl) glocEl.style.opacity = "0";
+    if (leadLine) leadLine.setAttribute("opacity", "0");
+    this.lockedTargetId = null;
+    this.lockProgress = 0;
+    const aud = (game && game.audio) || (window.game && window.game.audio);
+    if (aud && aud.updateSeekerGrowl) aud.updateSeekerGrowl(false, false, 0);
   },
 
   updateRadarHUD(camera, game, dt, mode = "plane") {
@@ -912,7 +928,7 @@ Object.assign(KK.PlaneManager.prototype, {
     const isShilka = (mode === "shilka");
     const isManpads = (mode === "manpads");
     if (!isShilka && !isManpads && (!ap || !ap.spec.military)) {
-      this._radarOverlayEl.classList.add("hidden");
+      this.hideRadarHUD(game);
       return;
     }
     this._radarOverlayEl.classList.remove("hidden");
