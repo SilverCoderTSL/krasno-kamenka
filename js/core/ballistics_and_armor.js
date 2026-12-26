@@ -2262,7 +2262,23 @@ Object.assign(KK.Game.prototype, {
         }
       }
     }
-    hlth.body = Math.max(4, (hlth.body !== undefined ? hlth.body : 100) - dmg * 0.85);
+    hlth.body = Math.max(0, (hlth.body !== undefined ? hlth.body : 100) - dmg * 0.85);
+    if (isArmored && !isTank && !vs.burnedOut && (hlth.body <= 0 || (caliberMm >= 80 && dmg >= 34 && isDirectHit))) {
+      vs.burnedOut = true;
+      vs.btrAmmo = 0;
+      hlth.body = 0;
+      this.cookoffJetTimer = 4.4;
+      cookoffKind = "armored_burnout";
+      this.cameraShake = Math.max(this.cameraShake || 0, 2.3);
+      if (this._spawnTankCatastrophicExplosion) {
+        this._spawnTankCatastrophicExplosion(vx, vy, vz, { ripApart: false, isPlayer: true });
+      } else if (this.particles) {
+        this.particles.emitCrashBurst(vx, vy + 1.6, vz, 3.8, "rock", this.weather ? this.weather.weather : "clear");
+      }
+      if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(125);
+      if (this.audio && this.audio.playArtilleryExplosion) this.audio.playArtilleryExplosion(0.85);
+      if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
+    }
     const p = vs.parts;
     let trackSnapped = false;
     let breechShock = false;

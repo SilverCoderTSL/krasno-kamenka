@@ -376,8 +376,20 @@ KK.UIManager = class UIManager {
   }
 
   toast(msg, isWarn = false) {
+    if (!msg) return;
     const el = document.getElementById("toast-banner");
     if (!el) return;
+    const now = performance.now();
+    const key = String(msg).replace(/\d+(\.\d+)?/g, "#").slice(0, 64);
+    if (!this._toastCooldowns) this._toastCooldowns = new Map();
+    const lastT = this._toastCooldowns.get(key) || 0;
+    if (now - lastT < 1500) return;
+    this._toastCooldowns.set(key, now);
+    if (this._toastCooldowns.size > 60) {
+      for (const [k, t] of this._toastCooldowns.entries()) {
+        if (now - t > 4000) this._toastCooldowns.delete(k);
+      }
+    }
     el.textContent = msg;
     el.className = "toast-banner show" + (isWarn ? " warn" : "");
     clearTimeout(this.toastTimeout);

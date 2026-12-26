@@ -576,6 +576,18 @@ KK.VehiclePhysics = class VehiclePhysics {
     }
     if (this.misfireTimer > 0) throttle *= (minFuelIgnHp < 15 ? 0.08 : 0.25);
 
+    // Non-explosive "Wrecked Frame" consequences when civilian car body HP reaches 0%
+    const bodyHpNow = (vs.health && vs.health.body !== undefined) ? vs.health.body : 100;
+    const isCivWrecked = !spec.isTracked && !spec.isArmored && bodyHpNow <= 0;
+    if (isCivWrecked) {
+      throttle *= 0.46; // Limp-mode power/speed cap (~46%) — drivable to a garage or field repair
+      if (this.headlights) this.headlights = false; // Electrical harness sheared
+      if (this.lightbar) this.lightbar = false;
+      if (Math.abs(this.speedKmh || 0) > 12) {
+        this.steerAngle = Math.max(-0.65, Math.min(0.65, (this.steerAngle || 0) + 0.045 * dt));
+      }
+    }
+
     this.braking = brake > 0.1 || handbrake;
     if (this.brakeHeat === undefined) this.brakeHeat = 0;
     const brakeHpNow = parts.brakeSystem ? parts.brakeSystem.hp : 100;

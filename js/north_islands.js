@@ -962,7 +962,6 @@ KK.NorthIslandsManager = class NorthIslandsManager {
             if (wt === "rpg") {
               h.fireCd = 4.6 + Math.random() * 1.4;
               this._launchRpgRocket(h.gx, h.gy + 1.5, h.gz, px, py + 0.9, pz, audio);
-              if (ui && d < 120) ui.toast("🚀 INCOMING RPG-7! Evasive maneuvers!", true);
             } else if (wt === "pkm") {
               h.fireCd = 0.28 + Math.random() * 0.16;
               const spread = (Math.random() - 0.5) * 3.4;

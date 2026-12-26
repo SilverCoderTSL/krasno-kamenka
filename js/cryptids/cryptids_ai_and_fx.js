@@ -1154,7 +1154,6 @@ Object.assign(KK.CryptidManager.prototype, {
           this.cameraShakeOut = Math.max(this.cameraShakeOut, 0.96);
           this.empTrigger = { dur: 3.4, kind: "sonic" };
           vehicle.applyExternalImpulse((Math.random() - 0.5) * 6.0, 1.4, (Math.random() - 0.5) * 6.0, (Math.random() > 0.5 ? 1 : -1) * 2.4);
-          if (ui) ui.toast("📢 HULL RESONANCE! Klaxon Stalker's scream rattled your 140A4 optics & aim!", true);
         } else {
           const sShake = hasAcousticJam ? 0.52 : 1.18;
           const sDur = hasEmpShield ? 2.2 : (hasAcousticJam ? 3.2 : 6.0);
@@ -1166,7 +1165,6 @@ Object.assign(KK.CryptidManager.prototype, {
             vehicle.engineRunning = false;
             vehicle.rpm = 0;
             if (vehicle.headlights) vehicle.headlights = false;
-            if (ui) ui.toast("📢 SIREN SONIC BLAST KILLED YOUR IGNITION! Crank [I] or go dark!", true);
           }
         }
         vehicle.vState.health.body = Math.max(5, vehicle.vState.health.body - Math.round(6 * (isP140 ? 0.45 : k5Dmg)));
@@ -1840,7 +1838,6 @@ Object.assign(KK.CryptidManager.prototype, {
           if (ap && dGz < 145 && (py - gz.gy) < 120) {
             this.cameraShakeOut = Math.max(this.cameraShakeOut, 0.92);
             ap.rollRate = (ap.rollRate || 0) + (Math.random() > 0.5 ? 1 : -1) * 1.9;
-            if (ui) ui.toast("☢ KAIJU ROAR SHOCKWAVE! Severe turbulence near Kamen-Kaiju!", true);
           }
         } else {
           audio.playStagedCue("godzilla_hum", 0.35 + prox * 0.5);
@@ -1849,7 +1846,6 @@ Object.assign(KK.CryptidManager.prototype, {
       }
       if (ap && gz.state === "beam_charge" && gz._airWarnCd !== true) {
         gz._airWarnCd = true;
-        if (ui) ui.toast("⚠ KAIJU PLASMA BEAM LOCKED ON AIRCRAFT! Pull high-G evasive turn!", true);
       } else if (gz.state !== "beam_charge") {
         gz._airWarnCd = false;
       }

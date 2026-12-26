@@ -1371,7 +1371,7 @@ Object.assign(KK.Game.prototype, {
     vis.reversing = veh.reversing;
     vis.hazards = false;
     vis.hoodOpen = veh.hoodOpen;
-    vis.smokeLevel = Math.max(0, smokeLvl);
+    vis.smokeLevel = Math.max(0, smokeLvl, (!spV.isTracked && (vsV.health.body !== undefined ? vsV.health.body : 100) <= 0) ? 0.65 : 0);
     vis.dirtLevel = vsV.dirtLevel;
     vis.snowLevel = vsV.snowLevel || 0;
     vis.backfireTimer = veh.backfireTimer;

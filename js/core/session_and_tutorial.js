@@ -403,7 +403,6 @@ Object.assign(KK.Game.prototype, {
           };
         }
         this._setBridgeIntroBanner("⚠ KEEP CRANKING [I] — KRASNO-01 IS SCRAMBLING FROM HQ!");
-        if (this.ui) this.ui.toast("📻 DISPATCH: HANG TIGHT! FEEL THE GROUND SHAKING?! KRASNO-01 IS SPRINTING IN FROM HQ!", true);
       }
     } else if (bi.phase === "rush") {
       advanceStalkerFarBank();

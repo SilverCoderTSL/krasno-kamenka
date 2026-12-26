@@ -630,7 +630,8 @@ Object.assign(KK.Game.prototype, {
       vs.health.trackL = 100; vs.health.trackR = 100; this._trkAlreadySnapped = {}; vs.health.glass = 100;
       this._resetEraCharges();
       this._resetTankCombatState(false);
-      if (vs.burnedOut) { vs.burnedOut = false; vs.fuel = Math.max(vs.fuel || 0, 28); vs.health.body = Math.max(vs.health.body || 4, 45); }
+      if (vs.burnedOut) { vs.burnedOut = false; vs.fuel = Math.max(vs.fuel || 0, 28); vs.health.body = Math.max(vs.health.body || 0, 45); }
+      else if ((vs.health.body !== undefined ? vs.health.body : 100) <= 10) { vs.health.body = 35; }
       this.vehicle.hydrolocked = false; this.vehicle.engineRunning = true;
       for (const id of ["airFilter", "fuelRails", "fuelInjectors", "sparkPlugs", "pistons", "crankshaft", "camshaft", "headGasket"]) {
         p[id].hp = Math.max(p[id].hp, 65);

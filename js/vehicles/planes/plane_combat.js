@@ -1680,9 +1680,7 @@ Object.assign(KK.PlaneManager.prototype, {
       game.cameraShake = Math.max(game.cameraShake || 0, modObj.hp <= 0 ? 0.72 : 0.42);
       if (game.audio && game.audio.playFlakBurst) game.audio.playFlakBurst(0.92);
       if (game.progression) game.progression.unlock("plane_hit_first");
-      if (game.ui) {
-        game.ui.toast(`⚠ ${modObj.label.toUpperCase()} HIT by ${sourceName}! (${Math.round(modObj.hp)}%)${extraNote}`, true);
-      }
+      // Damage is shown on the aircraft HUD/X-ray without spamming toasts on every hit
       // Realistic catastrophic failure triggers -> Mid-air split-in-two breakup (no instant ground teleport!)
       if (mods.pilot && mods.pilot.hp <= 0) {
         this._triggerPlaneBreakup(ap, `PILOT KNOCKED OUT BY ${sourceName}`, game);

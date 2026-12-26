@@ -1111,7 +1111,7 @@ Object.assign(KK.Game.prototype, {
         pat.hp -= dmg * Math.max(0.35, 1.0 - d / (radius + 3.4));
         if (pat.hp <= 0) {
           pat.dead = true;
-          pat.deadTimer = pat.isTank ? 18.0 : 9.0;
+          pat.deadTimer = pat.isTank ? 18.0 : 0.28;
           if (pat.isTank && !pat.ammoRacked) {
             pat.ammoRacked = true;
             const ripApart = Math.random() < 0.42;
@@ -1129,12 +1129,20 @@ Object.assign(KK.Game.prototype, {
               this._spawnTankCatastrophicExplosion(pat.gx, pat.gy, pat.gz, { ripApart });
             }
             if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
-          } else if (this.particles) {
-            this.particles.emitCrashBurst(pat.gx, pat.gy + 1.5, pat.gz, pat.isTank ? 3.2 : 2.4, "rock", this.weather ? this.weather.weather : "clear");
+          } else {
+            // Fiery vehicle explosion so destruction is unmistakable, then cleanly remove vehicle
+            if (this._spawnTankCatastrophicExplosion) {
+              this._spawnTankCatastrophicExplosion(pat.gx, pat.gy, pat.gz, { ripApart: false });
+            } else if (this.particles) {
+              this.particles.emitCrashBurst(pat.gx, pat.gy + 1.4, pat.gz, 3.8, "rock", this.weather ? this.weather.weather : "clear");
+              this.particles.emitCrashBurst(pat.gx, pat.gy + 2.8, pat.gz, 2.8, "sand", this.weather ? this.weather.weather : "clear");
+            }
           }
           if (this.audio && this.audio.playTank125mmBlast) {
             const lpP = this._getLiveListenerPos ? this._getLiveListenerPos() : this.vehicle.pos;
-            this.audio.playTank125mmBlast(pat.isTank ? 125 : 95, Math.hypot(pat.gx - lpP.x, pat.gz - lpP.z));
+            const distP = Math.hypot(pat.gx - lpP.x, pat.gz - lpP.z);
+            this.audio.playTank125mmBlast(pat.isTank ? 125 : 105, distP);
+            if (this.audio.playArtilleryExplosion && distP < 180) this.audio.playArtilleryExplosion(Math.max(0.25, 1.0 - distP / 180));
           }
           this._spawnCashDrop(pat.gx, pat.gy, pat.gz, pat.isTank ? 1200 : (pat.isHeavy ? 650 : 350));
           if (this.progression) {
@@ -1143,7 +1151,6 @@ Object.assign(KK.Game.prototype, {
             else this.progression.unlock("cop_breaker");
           }
           this.addWantedStars(1, `Destroyed ${pat.isTank ? "Spetsnaz K-72B" : (pat.isHeavy ? "OMON VTR-80" : "Militsiya J-40")}`);
-          this.ui.toast(`💥 ${pat.isTank ? "SPETSNAZ T-72B AMMO RACK DETONATED!" : (pat.isHeavy ? "OMON VTR-80" : "MILITSIYA JIMNY") + " DISABLED!"} Grab the cash drop!`, true);
         }
       }
     }
