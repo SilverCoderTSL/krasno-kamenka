@@ -1340,14 +1340,18 @@ Object.assign(KK.Game.prototype, {
       }
 
       // 2C. Check Wildlife closer than terrain
-      if (this.aiEntities && this.aiEntities.animals) {
-        for (const an of this.aiEntities.animals) {
-          if (an.dead) continue;
-          const vx = an.gx - ox, vy = (an.gy + 0.9) - oy, vz = an.gz - oz;
-          const proj = vx * rx + vy * ry + vz * rz;
-          if (proj < 0.8 || proj > bestT) continue;
-          const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
-          if (perp2 < 1.6 * 1.6) { bestT = proj; hitEntity = { kind: "animal", an }; }
+      if (this.entities) {
+        const wLists = [this.entities.deers, this.entities.goats, this.entities.camels];
+        for (const arr of wLists) {
+          if (!arr) continue;
+          for (const an of arr) {
+            if (!an || an._tierDisabled || an.deadTimer > 0) continue;
+            const vx = an.gx - ox, vy = ((an.gy || oy) + 0.9) - oy, vz = an.gz - oz;
+            const proj = vx * rx + vy * ry + vz * rz;
+            if (proj < 0.8 || proj > bestT) continue;
+            const perp2 = (vx - rx * proj) ** 2 + (vy - ry * proj) ** 2 + (vz - rz * proj) ** 2;
+            if (perp2 < 1.6 * 1.6) { bestT = proj; hitEntity = { kind: "animal", an }; }
+          }
         }
       }
 
@@ -1455,8 +1459,8 @@ Object.assign(KK.Game.prototype, {
           bestHitTag = bRes.isKill ? "VESSEL SINKING!" : (bRes.markerText || "SHIP HIT");
         }
       } else if (hitEntity && hitEntity.kind === "animal") {
-        if (this.aiEntities && this.aiEntities.hitAnimalAt) {
-          const aRes = this.aiEntities.hitAnimalAt(hx, hy, hz, 2.8, dmgVal, w.name);
+        if (this.entities && this.entities.hitAnimalAt) {
+          const aRes = this.entities.hitAnimalAt(hx, hy, hz, 2.8, dmgVal, w.name);
           bestHitKind = (aRes && aRes.killed) ? "crit" : "pen";
           bestHitTag = (aRes && aRes.killed) ? `${aRes.label} DOWN` : `HIT -${dmgVal}`;
         }

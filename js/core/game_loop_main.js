@@ -1976,9 +1976,9 @@ Object.assign(KK.Game.prototype, {
           }
         }
         // 2. NPC Traffic cars (including ambient Zolotoy Police Lambos)
-        if (!vehDirect && this.aiEntities && this.aiEntities.npcCars) {
-          for (const nc of this.aiEntities.npcCars) {
-            if (!nc || nc.exploded) continue;
+        if (!vehDirect && this.entities && this.entities.npcTraffic) {
+          for (const nc of this.entities.npcTraffic) {
+            if (!nc || nc.exploded || nc.deadTimer > 0) continue;
             const h = _segHitsSphere(prevGx, prevGy, prevGz, rk.gx, rk.gy, rk.gz, nc.gx, nc.gy + 1.15, nc.gz, 2.7);
             if (h) { vehDirect = h; break; }
           }
@@ -2046,15 +2046,15 @@ Object.assign(KK.Game.prototype, {
         }
         if (rk.isOwner && this._damageMilitiaPatrolsAt) this._damageMilitiaPatrolsAt(rk.gx, hitY, rk.gz, 18.0, rk.isRpg ? 280 : 180);
         // Also blast nearby NPC traffic cars & ambient Zolotoy Police cars!
-        if (rk.isOwner && this.aiEntities && this.aiEntities.npcCars) {
-          for (const nc of this.aiEntities.npcCars) {
-            if (!nc || nc.exploded) continue;
+        if (rk.isOwner && this.entities && this.entities.npcTraffic) {
+          for (const nc of this.entities.npcTraffic) {
+            if (!nc || nc.exploded || nc.deadTimer > 0) continue;
             const dNc = Math.hypot(nc.gx - rk.gx, nc.gz - rk.gz);
             if (dNc < 14.0 && Math.abs((nc.gy + 1.0) - hitY) < 9.0) {
               const dmgNc = (rk.isRpg ? 260 : 220) * Math.max(0.35, 1.0 - dNc / 15.0);
               nc.hp = (nc.hp !== undefined ? nc.hp : 100) - dmgNc;
-              if (nc.hp <= 0 && this.aiEntities._explodeNpcTrafficCar) {
-                this.aiEntities._explodeNpcTrafficCar(nc, this, rk.isRpg ? "RPG-7V HEAT" : "122mm Rocket");
+              if (nc.hp <= 0 && this.entities._explodeNpcTrafficCar) {
+                this.entities._explodeNpcTrafficCar(nc, this, rk.isRpg ? "RPG-7V HEAT" : "122mm Rocket");
               }
             }
           }
@@ -2177,7 +2177,7 @@ Object.assign(KK.Game.prototype, {
         if (fcsLwrTxt) fcsLwrTxt.textContent = (this.lwrAlertTimer > 0) ? `⚠ LWR: ${this.lwrAlertBearing}` : "";
 
         let leadShown = false;
-        if ((isDigFcs || curVid === "t72") && this.fcsLaserOn && this.camera) {
+        if ((isDigFcs || curVid === "t72" || (this.vehicle && this.vehicle.spec && this.vehicle.spec.hasFcs)) && this.fcsLaserOn && this.camera) {
           const cDirF = this._tmpCamDir; this.camera.getWorldDirection(cDirF);
           const cOrigF = this._tmpCamOrig.set(this.camera.position.x + this.world.originX, this.camera.position.y, this.camera.position.z + this.world.originZ);
           const tgtL = this._raycastFcsTargets(cOrigF.x, cOrigF.y, cOrigF.z, cDirF.x, cDirF.y, cDirF.z, 1200);

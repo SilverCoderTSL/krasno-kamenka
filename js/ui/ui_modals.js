@@ -1369,7 +1369,7 @@ Object.assign(KK.UIManager.prototype, {
       { act: "radiator",     ico: "❄️", lbl: "COOLING",    pct: coolPct, tag: (h.mudClog || 0) > 35 ? "MUD CLOG" : "", btn: "CLEAN (FREE)" },
       { act: "transmission", ico: "⚡", lbl: "GEARBOX",    pct: trnPct,  tag: "", btn: "PATCH (FREE)" },
       { act: "suspension",   ico: "🛞", lbl: "STEER/SUSP", pct: suspPct, tag: bendDeg > 0.5 ? `BENT ${bendDeg.toFixed(0)}°` : "", btn: "ALIGN (FREE)" },
-      { act: "tires",        ico: v.spec.isTracked ? "🛡️" : "⭕", lbl: v.spec.isTracked ? "TRACKS" : `TIRES (${vs.spareTires || 0} SPARE)`, pct: tirePct, tag: blownCnt > 0 ? `${blownCnt} FLAT` : "", btn: v.spec.isTracked ? "FIX TRACK" : "SWAP" },
+      { act: v.spec.isTracked ? "tracks" : "tires", ico: v.spec.isTracked ? "🛡️" : "⭕", lbl: v.spec.isTracked ? "TRACKS" : `TIRES (${vs.spareTires || 0} SPARE)`, pct: tirePct, tag: v.spec.isTracked ? (tirePct <= 15 ? "SNAPPED" : (tirePct < 50 ? "DAMAGED" : "")) : (blownCnt > 0 ? `${blownCnt} FLAT` : ""), btn: v.spec.isTracked ? "FIX TRACK" : "SWAP" },
       { act: "fuel",         ico: "⛽", lbl: `FUEL (${(vs.fuel || 0).toFixed(0)}L)`, pct: fuelPct, tag: fuelPct < 20 ? "LOW" : "", btn: `+18L ($${jerryCost})` }
     ];
 

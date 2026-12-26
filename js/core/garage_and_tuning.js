@@ -235,7 +235,7 @@ Object.assign(KK.Game.prototype, {
   },
 
   setRimColor(hex, skipSave = false) {
-    if (!hex || !this.vehicle || !this.vehicle.vState) return;
+    if (!hex || !this.vehicle || !this.vehicle.vState || (this.vehicle.spec && this.vehicle.spec.isTracked)) return;
     this.vehicle.vState.rimColor = hex;
     if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(this.vehicle.vState);
     if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
@@ -245,7 +245,7 @@ Object.assign(KK.Game.prototype, {
   },
 
   setCaliperColor(hex, skipSave = false) {
-    if (!hex || !this.vehicle || !this.vehicle.vState) return;
+    if (!hex || !this.vehicle || !this.vehicle.vState || (this.vehicle.spec && this.vehicle.spec.isTracked)) return;
     this.vehicle.vState.caliperColor = hex;
     if (this.vehicleRig && this.vehicleRig.applyUpgrades) this.vehicleRig.applyUpgrades(this.vehicle.vState);
     if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
@@ -287,7 +287,7 @@ Object.assign(KK.Game.prototype, {
   },
 
   setRimStyle(rimId) {
-    if (!KK.RIM_STYLES || !KK.RIM_STYLES[rimId] || !this.vehicle || !this.vehicle.vState) return;
+    if (!KK.RIM_STYLES || !KK.RIM_STYLES[rimId] || !this.vehicle || !this.vehicle.vState || (this.vehicle.spec && this.vehicle.spec.isTracked)) return;
     this.vehicle.vState.rimStyle = rimId;
     this._rebuildActiveVehicleMesh();
     if (KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, true);
@@ -588,6 +588,21 @@ Object.assign(KK.Game.prototype, {
 
   doFieldRepair(part) {
     const vs = this.vehicle.vState, p = vs.parts;
+    if (part === "tires" && this.vehicle.spec.isTracked) part = "tracks";
+    if (part === "tracks") {
+      const tL = vs.health.trackL ?? 100, tR = vs.health.trackR ?? 100;
+      if (tL >= 99 && tR >= 99) { this.ui.toast("Both tracks are already intact!"); return; }
+      this.ui.closeModal();
+      const trackSteps = [
+        { label: "Jacking hull & aligning broken track links...", dur: 1.8, sfx: "wrench" },
+        { label: "Driving steel track pins with sledgehammer...", dur: 2.4, sfx: "impact" },
+        { label: "Tensioning idler wheel & testing drive sprocket...", dur: 1.6, sfx: "wrench" }
+      ];
+      this.startTimedWork("ROADSIDE TRACK REPAIR", trackSteps, () => {
+        this._finishFieldRepair("tracks");
+      });
+      return;
+    }
     if (part === "tires") {
       const flatIdx = (vs.blownTires || []).findIndex(Boolean);
       if (flatIdx < 0) { this.ui.toast("All tires are already inflated!"); return; }
@@ -637,6 +652,11 @@ Object.assign(KK.Game.prototype, {
         p[id].hp = Math.max(p[id].hp, 65);
       }
       this.ui.toast("Hammered tie-rod straight & patched shocks/brakes to 65%!");
+    } else if (part === "tracks") {
+      vs.health.trackL = 100;
+      vs.health.trackR = 100;
+      this._trkAlreadySnapped = {};
+      this.ui.toast("Re-pinned & tensioned tank tracks to 100%!");
     } else if (part === "tires") {
       let swapped = 0;
       for (let i = 0; i < vs.blownTires.length; i++) {
@@ -1117,6 +1137,7 @@ Object.assign(KK.Game.prototype, {
   },
 
   installTireCompound(compId) {
+    if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isTracked) return;
     const tc = KK.TIRE_COMPOUNDS[compId]; if (!tc) return;
     const vs = this.vehicle.vState;
     if (vs.tireCompound === compId) return;
@@ -1138,6 +1159,7 @@ Object.assign(KK.Game.prototype, {
   },
 
   installTireBrand(brandId) {
+    if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isTracked) return;
     const tb = KK.TIRE_BRANDS[brandId]; if (!tb) return;
     const vs = this.vehicle.vState;
     if (vs.tireBrand === brandId) return;

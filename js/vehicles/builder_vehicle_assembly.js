@@ -2626,7 +2626,12 @@ Object.assign(KK.VehicleBuilder, {
           });
         }
 
-        if (tankXrayAnim && state.xrayActive) {
+        if (typeof _ctx.harimauAnim === "function") {
+          const spd = typeof state.speed === "number" ? state.speed : ((state.speedKmh || 0) / 3.6);
+          _ctx.harimauAnim(dt, { speed: spd, skipWheels: true });
+        }
+
+        if (tankXrayAnim && typeof tankXrayAnim === "object" && tankXrayAnim.turretXray && state.xrayActive) {
           if (tankTurretPivot) {
             tankXrayAnim.turretXray.position.copy(tankTurretPivot.position);
             tankXrayAnim.turretXray.rotation.copy(tankTurretPivot.rotation);

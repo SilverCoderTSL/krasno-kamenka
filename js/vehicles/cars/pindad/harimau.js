@@ -1173,23 +1173,10 @@ KK.VehicleBuilder.registerCar("harimau", function(ctx) {
       xrayTurretGroup.add(head);
     }
 
-    // Smooth X-Ray toggle transition
-    let _xrayMix = 0;
-    tankXrayAnim = (dt = 0.016, active = false) => {
-      const target = active ? 1 : 0;
-      _xrayMix += (target - _xrayMix) * Math.min(1, dt * 8);
-      if (Math.abs(target - _xrayMix) < 0.005) _xrayMix = target;
-
-      const showXr = _xrayMix > 0.01;
-      xrayHullGroup.visible = showXr;
-      xrayTurretGroup.visible = showXr;
-
-      const shellOpacity = 1.0 - _xrayMix * 0.80;
-      for (const m of armorShellMats) {
-        m.opacity = shellOpacity;
-        m.depthWrite = _xrayMix < 0.25;
-      }
-    };
+    // Keep tankXrayAnim null so builder_vehicle_assembly.js uses its p140XrayAnim rig cleanly
+    // (harimau's own xrayHullGroup/xrayTurretGroup stay hidden to avoid duplicate X-ray geometry)
+    xrayHullGroup.visible = false;
+    xrayTurretGroup.visible = false;
 
     // =========================================================================
     // 9. DYNAMIC ANIMATIONS (WHEELS, FANS, CITV SCAN & WIRE ANTENNA FLEX)

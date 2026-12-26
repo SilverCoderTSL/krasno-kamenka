@@ -303,8 +303,8 @@ KK.GarageBlueprint = {
         if (pinLayer) pinLayer.appendChild(el);
         pins.push({ mesh: m, modId, el, label: modLabels[modId] || modId, hp });
       }
-      // Also add a tire pin anchored to the rear-right wheel if not already present (wheeled vehicles)
-      if (!usedMods.has("tires_psi") && rig.wheelAssemblies && rig.wheelAssemblies.length > 0) {
+      // Also add a tire pin anchored to the rear-right wheel if not already present (wheeled vehicles only)
+      if (!spec.isTracked && !usedMods.has("tires_psi") && rig.wheelAssemblies && rig.wheelAssemblies.length > 0) {
         const wRef = rig.wheelAssemblies[rig.wheelAssemblies.length - 1];
         if (wRef && wRef.mount) {
           const hp = this._getModHp(vs, "tires_psi");
@@ -950,6 +950,34 @@ KK.GarageBlueprint = {
     }
 
     if (mod.kind === "tires") {
+      if (spec.isTracked) {
+        const tL = Math.round(vs.health.trackL ?? 100);
+        const tR = Math.round(vs.health.trackR ?? 100);
+        return `
+          <div class="insp-head" style="border-color:#4aa3df;">
+            <div>
+              <div class="insp-kicker" style="color:#4aa3df;">ARMORED RUNNING GEAR • STEEL TRACK SHOES</div>
+              <h4>Tracks &amp; Grousers</h4>
+            </div>
+          </div>
+          <div class="tire-chip-grid" style="grid-template-columns:repeat(2,1fr);">
+            <div class="tire-mini-chip ${tL <= 15 ? "blown" : ""}">
+              <b>LEFT TRACK</b>
+              <span style="color:${tL <= 15 ? "#ff3b5c" : this._hpColor(tL)};">${tL <= 15 ? "SNAPPED" : tL + "%"}</span>
+            </div>
+            <div class="tire-mini-chip ${tR <= 15 ? "blown" : ""}">
+              <b>RIGHT TRACK</b>
+              <span style="color:${tR <= 15 ? "#ff3b5c" : this._hpColor(tR)};">${tR <= 15 ? "SNAPPED" : tR + "%"}</span>
+            </div>
+          </div>
+          <div class="insp-section">
+            <div class="insp-sec-title">TRACK SYSTEM</div>
+            <div class="small muted" style="padding:6px 2px;line-height:1.45;">
+              Forged manganese-steel track links with heavy torsion-bar suspension. Tire compounds and civilian wheel rims do not apply to tracked armored vehicles. Use Garage Repair or Roadside Field Repair [F] to re-pin snapped tracks.
+            </div>
+          </div>`;
+      }
+
       const curComp = KK.TIRE_COMPOUNDS[vs.tireCompound] || KK.TIRE_COMPOUNDS.all_terrain;
       const curBr   = KK.TIRE_BRANDS[vs.tireBrand] || KK.TIRE_BRANDS.volgaworks;
       const wheelCards = spec.wheels.map((wDef, i) => {
@@ -991,13 +1019,13 @@ KK.GarageBlueprint = {
         <div class="insp-head" style="border-color:${curBr.color};">
           <div>
             <div class="insp-kicker" style="color:${curBr.color};">${curBr.name.toUpperCase()} • ${curComp.short}</div>
-            <h4>${spec.isTracked ? "Tracks &amp; Grousers" : "Tires &amp; Compounds"}</h4>
+            <h4>Tires &amp; Compounds</h4>
           </div>
-          ${!spec.isTracked ? (!vs.upgrades.mudTires
+          ${!vs.upgrades.mudTires
             ? `<button class="btn accent small ${(!window.__GAME__.tutorialComplete && window.__GAME__.tutorialStep === 4) ? "tut-highlight-pulse" : ""}" onclick="window.__GAME__.buyUpgrade('mudTires')">+ 37" TIRES ($${KK.UPGRADES.mudTires.price.toLocaleString()})</button>`
-            : `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('mudTires')">${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? 'MOUNT 37"' : 'REMOVE 37"'}</button>`) : ""}
+            : `<button class="btn small ${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? "primary" : "warn"}" onclick="window.__GAME__.toggleStowUpgrade('mudTires')">${(vs.stowedUpgrades && vs.stowedUpgrades.mudTires) ? 'MOUNT 37"' : 'REMOVE 37"'}</button>`}
         </div>
-        ${!spec.isTracked ? `<div class="tire-chip-grid">${wheelCards}</div>` : ""}
+        <div class="tire-chip-grid">${wheelCards}</div>
         <div class="insp-section">
           <div class="insp-sec-title">TREAD COMPOUND</div>
           <div class="insp-brand-list">${compCards}</div>
@@ -1222,7 +1250,7 @@ KK.GarageBlueprint = {
             <div id="gbp-xray-holder" class="gx-canvas-holder"></div>
             <div class="gx-cam-bar">
               <button class="gx-cam-btn active" data-preset="showroom" onclick="KK.GarageBlueprint.setCameraPreset('showroom')">3/4</button>
-              <button class="gx-cam-btn" data-preset="wheels" onclick="KK.GarageBlueprint.setCameraPreset('wheels')">WHEELS</button>
+              ${isTank ? "" : `<button class="gx-cam-btn" data-preset="wheels" onclick="KK.GarageBlueprint.setCameraPreset('wheels')">WHEELS</button>`}
               <button class="gx-cam-btn" data-preset="side" onclick="KK.GarageBlueprint.setCameraPreset('side')">SIDE</button>
               <button class="gx-cam-btn" data-preset="rear" onclick="KK.GarageBlueprint.setCameraPreset('rear')">REAR</button>
             </div>
@@ -1356,7 +1384,7 @@ KK.GarageBlueprint = {
             <div id="gbp-xray-holder" class="gx-canvas-holder"></div>
             <div class="gx-cam-bar">
               <button class="gx-cam-btn active" data-preset="showroom" onclick="KK.GarageBlueprint.setCameraPreset('showroom')">3/4</button>
-              <button class="gx-cam-btn" data-preset="wheels" onclick="KK.GarageBlueprint.setCameraPreset('wheels')">WHEELS</button>
+              ${isTank ? "" : `<button class="gx-cam-btn" data-preset="wheels" onclick="KK.GarageBlueprint.setCameraPreset('wheels')">WHEELS</button>`}
               <button class="gx-cam-btn" data-preset="side" onclick="KK.GarageBlueprint.setCameraPreset('side')">SIDE</button>
               <button class="gx-cam-btn" data-preset="rear" onclick="KK.GarageBlueprint.setCameraPreset('rear')">REAR</button>
             </div>

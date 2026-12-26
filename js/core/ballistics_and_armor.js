@@ -1719,8 +1719,11 @@ Object.assign(KK.Game.prototype, {
   toggleFcsLaser() {
     if (!this.vehicle || this.onFoot) return;
     const vid = this.vehicle.vState.vehicleId;
-    if (!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) && vid !== "harimau" && vid !== "t72") {
-      this.ui.toast("FCS & 2-Axis Gun Stabilizer is equipped on PzKpfw 140A4, Harimau & T-72B!", true);
+    const spec = this.vehicle.spec;
+    const caps = (KK.getVehicleCaps && spec) ? KK.getVehicleCaps(vid, spec) : null;
+    const hasStab = !!(spec && (spec.isSchreckensfurst || spec.hasFcs)) || vid === "harimau" || vid === "t72" || !!(caps && caps.hasStabilizer);
+    if (!hasStab) {
+      this.ui.toast("FCS & Gun Stabilizer is only equipped on stabilized tanks!", true);
       return;
     }
     this.fcsLaserOn = !this.fcsLaserOn;
@@ -2180,9 +2183,8 @@ Object.assign(KK.Game.prototype, {
       if (caliberMm >= 80 && dmg > 14 && (isDirectHit || dist < 4.8)) {
         const t72AmmoLeft = (vs.t72HeAmmo || 0) + (vs.t72ApAmmo || 0) + (vs.t72ThermAmmo || 0);
         const isT72RackHit = (spec.id === "t72" && hitLocalPt.y < 1.85 && Math.abs(hitLocalPt.z) < 1.75 && zone !== "REAR" && zone !== "TRACKS" && zone !== "TURRET");
-        const isHarRackHit = (spec.id === "harimau" && ((zone === "TURRET" && hitLocalPt.z < -0.15) || (Math.abs(hitLocalPt.z) < 1.5 && hitLocalPt.y < 1.75 && zone !== "REAR" && zone !== "TRACKS")));
         const isTmRackHit = (spec.isTonkMuseum && ((zone === "SIDE" && Math.abs(hitLocalPt.z) < 1.8) || (zone === "TURRET" && hitLocalPt.z < -0.2)));
-        if ((isT72RackHit || isHarRackHit || isTmRackHit) && !this.turretPopActive && t72AmmoLeft > 0) {
+        if ((isT72RackHit || isTmRackHit) && !this.turretPopActive && t72AmmoLeft > 0) {
           const ripApart = Math.random() < 0.42;
           this.turretPopActive = true;
           this._tankGunBlownOff = ripApart;
@@ -2247,8 +2249,8 @@ Object.assign(KK.Game.prototype, {
           if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(155);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
           if (this.ui) this.ui.toast("💥 BM-21 GRAD ROCKET RACK DETONATED!! MASSIVE SECONDARY EXPLOSION!", true);
-        } else if ((spec.id === "harimau" && zone === "TURRET" && hitLocalPt.z < -0.1) || ((spec.id === "shilka" || spec.id === "komodo_turret") && zone === "TURRET")) {
-          vs.t72HeAmmo = 0; vs.t72ApAmmo = 0; vs.shilkaAmmo = 0; vs.btrAmmo = 0;
+        } else if ((spec.id === "harimau" && t72AmmoLeft > 0 && zone === "TURRET" && hitLocalPt.z < -0.1) || ((spec.id === "shilka" || spec.id === "komodo_turret") && zone === "TURRET")) {
+          vs.t72HeAmmo = 0; vs.t72ApAmmo = 0; vs.t72ThermAmmo = 0; vs.shilkaAmmo = 0; vs.btrAmmo = 0;
           this.cookoffJetTimer = 3.5; cookoffKind = "blowout";
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
           if (this.ui) this.ui.toast("🔥 AMMO RACK BLOW-OUT! Crew survived — all ammo cooked off!", true);

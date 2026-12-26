@@ -598,8 +598,8 @@ Object.assign(KK.Game.prototype, {
       const rx = muzzleLocal.x + aimDir.x * s;
       const ry = muzzleLocal.y + aimDir.y * s - dropBtr(s);
       const rz = muzzleLocal.z + aimDir.z * s;
-      if (this.aiEntities && this.aiEntities.hitAnimalAt) {
-        const aHit = this.aiEntities.hitAnimalAt(rx, ry, rz, 3.6, 85, "gunfire");
+      if (this.entities && this.entities.hitAnimalAt) {
+        const aHit = this.entities.hitAnimalAt(rx, ry, rz, 3.6, 85, "gunfire");
         if (aHit) {
           endPt.set(rx, ry, rz); hitDistBtr = s; hitRemoteBtr = null; hitWallBtr = false;
           if (aHit.killed) this.ui.toast(`🎯 ${aHit.label} eliminated!`);

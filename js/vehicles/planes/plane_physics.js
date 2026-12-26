@@ -170,9 +170,13 @@ Object.assign(KK.PlaneManager.prototype, {
             p.lowFuelWarned = true;
             if (game && game.ui) game.ui.toast(`⛽ LOW FUEL (<18%)! Land at any Airstrip Hangar or AZS Station to refuel!`, true);
           }
+          if (p.fuel > 0.5 && p.fuelExhaustedWarned) p.fuelExhaustedWarned = false;
           if (p.fuel <= 0) {
             if (p.vtolMode) p.vtolMode = false;
-            if (game && game.ui) game.ui.toast(`⚠ FUEL EXHAUSTED — ENGINE FLAMEOUT! Glide carefully to an emergency landing!`, true);
+            if (!p.fuelExhaustedWarned) {
+              p.fuelExhaustedWarned = true;
+              if (game && game.ui) game.ui.toast(`⚠ FUEL EXHAUSTED — ENGINE FLAMEOUT! Glide carefully to an emergency landing!`, true);
+            }
           }
         }
 
