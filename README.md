@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.16.0 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.22.1 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -26,8 +26,67 @@ npx serve .
 | **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `L` Flashlight · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
 | **Armor & Turrets** | `LMB` Cannon · `RMB` Gunner Sight (`Scroll` 2×–12× Zoom) · `R` Switch Ammo · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Protection Analysis (Click Plate to Sim 3D X-Ray Shot) · `` ` `` LRF/FCS · `MMB` Turret Freeze |
 | **Aviation** | `Arrow Keys` / `Mouse` (`N` Switch KB/Mouse) · `Alt` Free-Look · `W/S` Throttle / WEP · `A/D` Rudder / Roll · `Space` Flaps / Airbrake · `G` Gear · `V` VTOL · `1-5` Guns/AAM/AGM/Bombs/Rockets · `B` Flares |
-| **Naval** | `W/A/S/D` Helm · `LMB` Broadside Salvo · `RMB` Naval Director Binoculars (`Scroll` 2×/4×/8× Zoom) · `R` Switch Shells (HE-FRAG / SAP-AP / HE-VT) · `X` Naval X-Ray · `B` Bilge Pump · `T` Damage Control · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `G` Decoy Flare |
+| **Naval** | `W/A/S/D` Helm · `LMB` Broadside / Missiles · `RMB` Naval Director Binoculars (`Scroll` 2×/4×/8× Zoom) · `Shift` Fire-Control Radar Lock · `N` Switch Battery (Main / Secondary / AA) · `R` Switch Shells (HE / AP / VT) · `X` Naval X-Ray · `;` Armor Viewer · `B` Bilge Pump · `T` Damage Control · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `G` Decoy Flare |
 | **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.22.0 – v32.22.1 ONLINE — Combined-Arms vs. Ships & Apocalyptic IRL Naval Explosions
+
+- **Class-Scaled IRL Catastrophic Naval Explosions (`v32.22.1`):** Magazine detonations and fatal sinkings/capsizes now unleash vessel-scaled multi-stage explosions (from ~38m fuel blasts on speedboats to **375m *HMS Barham*-scale** columns on *Marat* and **540m *IJN Yamato*-scale** mushroom clouds on *Sovetsky Soyuz*), complete with blinding screen flash, vertical cordite fire-jet, Wilson condensation vapor dome, water-column base skirt, boiling 9-lobe black mushroom cap with molten underbelly, Mach-1 ocean shockwave rings, flaming steel debris, WebAudio sub-bass pressure thump, multiplayer `boat_detonate` sync, and massive AoE shockwave damage to nearby ships, tanks, planes, Bastion-140, and ocean cryptids.
+- **Full Combined-Arms vs. Ships (`v32.22.0`):** Added universal naval OBB raycast & explosive splash APIs (`raycastBoatHit`, `applyNavalExplosionAt`) so **all tank cannons, 20–40mm autocannons, coax MGs, BTRs, ZSU-23-4 Shilka, ATGMs, RPG-7V, BM-21 Grad 122mm rockets, and infantry hand arms** can hit and damage local, PvP multiplayer, and AI warships with realistic belt-armor ricochets, sparks, War Thunder Hit-Cam, and sinking.
+
+---
+
+## What's New in v32.21.0 – v32.21.9 ONLINE — Project 903 "Lun" Ekranoplan, Full Naval PvP Sync & Tactical Rebalance
+
+- **Playable Project 903 "Lun" Ekranoplan ("Caspian Sea Monster") (`v32.21.0`, `v32.21.2`):** 1:1 73.8m × 44.0m Soviet Wing-In-Ground-Effect monster with 8× nose NK-87 turbofans, stepped V-hull, 500 km/h sea-skimming WIG cushion physics, 6× dorsal 9.4m 4-intake **P-270 "Moskit" (SS-N-22 Sunburn)** supersonic anti-ship missiles, twin 23mm GSh-23L turrets, and full Naval X-Ray (`[X]`).
+- **Full Naval PvP Multiplayer Sync & Ship-vs-Ship Combat (`v32.21.6` – `v32.21.8`):**
+  - Enabled ship-vs-ship combat between local spawned vessels and full multiplayer PvP (`boat_fire`, `boat_hit`, `boat_detonate`, `[SHIFT]` radar lock on remote players, and live synced pitch/roll/list/fire/turret yaw/sinking).
+  - Rebalanced naval PvP for tactical **5–8+ salvo duels** with real hull-angling ricochets (`>64°` off broadside), ship `armorBeltMm` checks (`420mm` Soyuz, `225mm` Marat), rare earned magazine detonations (`<45%` HP broadside citadel), scaled warship HP, controlled flooding, and buffed `[B]` Bilge Pumps & `[T]`/`[R]` Damage Control.
+- **Dynamic Waves, Curved Kelvin Wake, Infinite Auto-Flak & Burnt-Out Tank Fix (`v32.21.1`, `v32.21.3` – `v32.21.5`, `v32.21.9`):**
+  - Revamped ship wake into curved world-space prop-wash & diverging Kelvin V-wave ribbons with `AdditiveBlending` fade and bow-cut spray.
+  - Scaled ship wave bobbing, pitch/roll, and swell period dynamically by vessel length.
+  - Made ship/ekranoplan AA flak infinite & autonomous against air threats, removed Bastion-140 ship/ekranoplan HP invincibility clamp, and froze tank turrets/RWS/weapons when burned out or turret-popped.
+
+---
+
+## What's New in v32.20.0 – v32.20.9 ONLINE — CPM2 Garage UI, Catastrophic Turret-Toss, 3D Bomb CCIP & Battleship FCS
+
+- **CPM2-Inspired Garage UI Overhaul (`v32.20.0`):** Slim actionable service bar, compact visual spec-bar vehicle cards, 4-category Parts & Repair with collapsible systems and a secondary 2D schematic toggle, tank-aware Exterior sub-tabs, and live 3D + Dyno Tuning with zero duplicate sliders.
+- **Catastrophic Tank Ammo-Rack Explosions & Turret-Toss (`v32.20.1` – `v32.20.3`):** Plane-scale masking fireballs, 3D ballistic turret-toss with ground-slam bounce, roaring blowtorch ammo cook-offs, blackened wreck charring, random hull rip-apart (severed barrel/wheels/plates), fixed police T-72B turret-pop & dead-tank firing bug, and fixed rocket `hitOwnVeh` crash.
+- **Aviation & Naval Precision Upgrades (`v32.20.4` – `v32.20.9`):**
+  - Aligned aircraft engine smoke/fire directly to exact 3D exhaust nozzle ends, overhauled 5-layer plane autocannon audio, and upgraded the **3D ground-projected CCIP bomb cursor** (`depthTest: false`, 24s Verlet sim, 40m blast ring, single clean cursor in `BOMB` mode).
+  - Fixed battleship radar FCS parabolic lead math, 20m muzzle-offset overshoot, Yamato velocity lead, Verlet shell physics, swept Bastion-140 direct hits, and updated in-game naval controls menus.
+
+---
+
+## What's New in v32.18.0 – v32.19.3 ONLINE — "The Tonk Museum" (8 Historic Bovington Tanks) & War-Thunder 1:1 Overhaul
+
+- **New Dealership — "The Tonk Museum" (`v32.18.0`):** Added **8 historically accurate, non-modernized Bovington Tank Museum vehicles** (*Tiger 131*, *Panther Ausf. G*, *T-34/85*, *M4A2E8 Sherman*, *Centurion Mk 10*, *Chieftain Mk 10*, *Challenger 1*, and *TOG II* / historic lineup) with period-authentic optics, guns, and perks.
+- **War-Thunder 1:1 Accuracy, Radar Fix & Armor Analyzer (`v32.19.0` – `v32.19.3`):**
+  - Fixed naval/air radar target boxes vanishing at certain angles (far-clip frustum fix), removed duplicate headlights/license plates, sculpted authentic sloped T-34/85 turret, fixed coax MG muzzle origin, added full human-crew & ammo X-Rays, and prevented small arms from treating tanks like cars.
+  - Upgraded the **`[;]` Armor Analyzer** with all 8 museum shells, live penetration bar, armor material readout, and X-Ray toggle; enabled RPG-7V self-damage & Hit-Cam on own tanks; and synced front-end version badges directly from `js/manifest.js`.
+
+---
+
+## What's New in v32.14.0 – v32.17.0 ONLINE — Silver Directive Dev Super-Heavy Tanks & Trophy/Arena-M APS
+
+- **Silver Directive Dev-Only Super-Heavy Lineup (`v32.14.0`, `v32.15.0`, `v32.16.0`):** Added **PzKpfw 140-II *Eisenkoloss*** (118-ton quad-track twin-140mm land dreadnought), **PzKpfw VIII *Maus-M*** (modernized super-heavy), **Tiger I-M**, and **Königstiger-M**, all upgraded to 140A4 gold-standard detail with working X-Ray (`[X]`), Thermal/Crimson NVD (`[Z]`), FCS, and rear-engine layouts.
+- **Hard-Kill Trophy/Arena-M APS & Major Geometry Rework (`v32.15.0`, `v32.17.0`):** Replaced the basic blue APS bubble with directional hard-kill Trophy/Arena-M radar & interceptor counter-blasts, fixed quad-track crashes, and rebuilt hull glacis slopes, track fitment, turret angles, and internal X-Ray ammo racks across all 4 Silver Directive dev tanks.
+
+---
+
+## What's New in v32.13.0 – v32.13.1 ONLINE — Modularity & Decoupling Architecture
+
+- **Clean Modular Engine Architecture:** Introduced `EventBus`, `CombatRegistry`, `VehicleCapabilities`, `InputRouter`, `StateContainers`, plug-and-play `KK.UpgradeRegistry` unified stat modifier pipeline, a **4-module naval split** (`boat_core.js`, `boat_mesh_builder.js`, `boat_combat.js`, `boat_radar_hud.js`), and the layered sequential `js/manifest.js` script loader.
+
+---
+
+## What's New in v32.11.0 – v32.12.5 ONLINE — Naval Fire-Control Radar, Sovetsky Soyuz Remodel & FPS Batching
+
+- **Naval Fire-Control Radar & Battery Switching (`v32.11.0`, `v32.12.0` – `v32.12.3`):** Added Surface/Air PPI radar with **`[SHIFT]` target lock**, 3D on-screen radar brackets, parabolic auto-lead FCS turret tracking, IRL slow turret traverse, **`[N]` Main / Secondary / AA battery switching**, working 1st-person bridge helm, 8.5 km *Sovetsky Soyuz* radar reach, and **HE-VT proximity flak airbursts** against Bastion-140 UCAV drones.
+- **Museum-Grade *Sovetsky Soyuz* Remodel & 10× FPS Optimization (`v32.10.1` – `v32.11.3`):** Rebuilt *Sovetsky Soyuz* with polygonal 406mm/152mm/100mm/37mm turrets, Redut-K radar, ripple broadsides, 3D muzzle fireballs, and `[;]` Naval Protection Analysis; batched battleship draw calls from `600+` down to `~50` with zero PointLight stutter; and enabled reliable hits & Hit-Cam against the immortal *IJN Yamato*, Kraken, Megalodon, and Bastion-140 fortress.
 
 ---
 
