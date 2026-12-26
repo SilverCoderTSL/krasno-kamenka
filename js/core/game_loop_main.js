@@ -1420,8 +1420,65 @@ Object.assign(KK.Game.prototype, {
     vis.hasBlown = !!(vsV.blownTires && vsV.blownTires.some(Boolean));
     vis.empGlitch = this.empGlitchTimer;
     vis.empKind = this.empKind;
+    vis.driverHp = this.playerHp !== undefined ? this.playerHp : 100;
+    vis.tankCrew = this.tankCrew;
     vis.xrayHealth = xh;
     this.vehicleRig.updateVisuals(dt, vis);
+
+    // Phase 4: Tick Tank Crew Swap Timer, Mobility/Reload Effects & Compact Tank Crew Mini-HUD
+    if (this.tankCrew) {
+      const tc = this.tankCrew;
+      const inTracked = !!(spV && spV.isTracked && !this.onFoot && !this.ridingWithPeerId);
+      if (inTracked) {
+        if (tc.swapTimer > 0 && !tc.incapacitated) {
+          tc.swapTimer = Math.max(0, tc.swapTimer - dt);
+          if (tc.swapTimer <= 0 && tc.swapRole) {
+            const hasLdr = !!(spV.isTonkMuseum || spV.id === "pzkpfw_maus_m" || spV.id === "pzkpfw_tiger_m" || spV.id === "pzkpfw_kingtiger_m");
+            let donor = null;
+            if (hasLdr && tc.loader > 0 && tc.swapRole !== "loader") donor = "loader";
+            else if (tc.commander > 0 && tc.swapRole !== "commander") donor = "commander";
+            else if (tc.gunner > 0 && tc.swapRole === "driver") donor = "gunner";
+            if (donor) {
+              tc[tc.swapRole] = Math.min(80, Math.max(45, tc[donor]));
+              tc[donor] = 0;
+            }
+            tc.swapRole = null;
+          }
+        }
+        // Driver KO'd or Crew Incapacitated -> freeze mobility cleanly
+        if ((tc.driver <= 0 || tc.incapacitated) && veh && veh.vel) {
+          veh.vel.x *= Math.exp(-4.5 * dt);
+          veh.vel.z *= Math.exp(-4.5 * dt);
+        }
+        // Compact bottom-left Tank Crew Mini-HUD (dirty-checked, zero toast spam!)
+        let crewHud = this._elTankCrewHud || (this._elTankCrewHud = document.getElementById("tank-crew-hud"));
+        if (!crewHud) {
+          crewHud = document.createElement("div");
+          crewHud.id = "tank-crew-hud";
+          crewHud.style.cssText = "position:fixed;left:14px;bottom:148px;z-index:26;display:flex;align-items:center;gap:6px;padding:5px 8px;border-radius:8px;background:rgba(10,15,24,0.78);border:1px solid rgba(148,163,184,0.28);font:700 10px/1 monospace;color:#e2e8f0;pointer-events:none;backdrop-filter:blur(4px);";
+          document.body.appendChild(crewHud);
+          this._elTankCrewHud = crewHud;
+        }
+        const hasLdr = !!(spV.isTonkMuseum || spV.id === "pzkpfw_maus_m" || spV.id === "pzkpfw_tiger_m" || spV.id === "pzkpfw_kingtiger_m");
+        const pill = (lbl, hp) => {
+          const col = hp <= 0 ? "#64748b" : (hp > 65 ? "#2de08b" : (hp > 32 ? "#ffbe0b" : "#ff3b5c"));
+          const bg  = hp <= 0 ? "rgba(100,116,139,0.18)" : (hp > 65 ? "rgba(45,224,139,0.14)" : (hp > 32 ? "rgba(255,190,11,0.18)" : "rgba(255,59,92,0.22)"));
+          return `<span style="padding:2px 5px;border-radius:4px;background:${bg};color:${col};border:1px solid ${col}55;">${lbl}${hp <= 0 ? "✕" : ""}</span>`;
+        };
+        const statusTag = tc.incapacitated
+          ? `<span style="color:#ff3b5c;margin-left:4px;">CREW KO [E]</span>`
+          : (tc.swapTimer > 0 ? `<span style="color:#fbbf24;margin-left:4px;">SWAP ${tc.swapTimer.toFixed(1)}s</span>` : "");
+        const hudSig = `${Math.round(tc.driver / 10)}|${Math.round(tc.gunner / 10)}|${Math.round(tc.commander / 10)}|${hasLdr ? Math.round(tc.loader / 10) : -1}|${tc.incapacitated ? 1 : 0}|${tc.swapTimer > 0 ? tc.swapTimer.toFixed(1) : 0}`;
+        if (crewHud._lastSig !== hudSig) {
+          crewHud._lastSig = hudSig;
+          crewHud.innerHTML = `<span style="color:#94a3b8;">CREW</span>${pill("DRV", tc.driver)}${pill("GNR", tc.gunner)}${hasLdr ? pill("LDR", tc.loader) : ""}${pill("CMD", tc.commander)}${statusTag}`;
+        }
+        if (crewHud._lastVis !== true) { crewHud._lastVis = true; crewHud.style.display = "flex"; }
+      } else if (this._elTankCrewHud && this._elTankCrewHud._lastVis !== false) {
+        this._elTankCrewHud._lastVis = false;
+        this._elTankCrewHud.style.display = "none";
+      }
+    }
 
     if (this.onFoot) {
       this.world.toLocal(this.playerFoot.x, this.playerFoot.y, this.playerFoot.z, this.localAvatar.position);
@@ -1933,7 +1990,11 @@ Object.assign(KK.Game.prototype, {
         const ringHp = (this.tankModules && this.tankModules.turretRing !== undefined) ? this.tankModules.turretRing : 100;
         const ringMult = ringHp <= 5 ? 0.14 : (0.28 + 0.72 * (ringHp / 100));
         const baseYawRate = vCapsLoop ? vCapsLoop.turretYawRate : (is140T ? 0.70 : (curVid === "t72" ? 0.42 : (isShilka ? 1.68 : (isBm21 ? 0.36 : 0.88))));
-        const maxYawRate = baseYawRate * fcsMult * ringMult;
+        const tcTur = this.tankCrew;
+        const gunnerMult = (tcTur && this.vehicle && this.vehicle.spec && this.vehicle.spec.isTracked)
+          ? ((tcTur.gunner <= 0 || tcTur.incapacitated) ? 0.0 : (tcTur.commander <= 0 ? 0.65 : 1.0))
+          : 1.0;
+        const maxYawRate = baseYawRate * fcsMult * ringMult * gunnerMult;
         const maxStep = maxYawRate * dt;
         if (Math.abs(dy) <= maxStep) this.btrTurretYaw = (this.btrTurretYaw || 0) + dy;
         else this.btrTurretYaw = (this.btrTurretYaw || 0) + Math.sign(dy) * maxStep;

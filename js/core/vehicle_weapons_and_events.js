@@ -302,7 +302,7 @@ Object.assign(KK.Game.prototype, {
       vs.t72ApAmmo = 28; vs.t72HeAmmo = 22; vs.t72CoaxAmmo = 450;
       vs.t72SmokeCharges = this.vehicle.spec.hasSmoke ? 6 : 0;
     }
-    if (this.turretPopActive || vs.burnedOut) {
+    if (this.turretPopActive || vs.burnedOut || (this.tankCrew && (this.tankCrew.gunner <= 0 || this.tankCrew.incapacitated))) {
       if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
       return;
     }

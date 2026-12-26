@@ -178,7 +178,7 @@
     floorColor: 0x101318,
     driverSeatOffset: 0.10,
     gaugeInterval: 0.10,
-    eyeY: (cfg) => cfg.roofY - 0.155,
+    eyeY: (cfg) => cfg.roofY - 0.085,
     createGauge: createGtrGaugeCanvas,
 
     buildInterior(cCtx) {
@@ -191,73 +191,72 @@
       const matRedGlow   = new THREE.MeshBasicMaterial({ color: 0xff2233 });
       const gtrShiftLedMat = new THREE.MeshBasicMaterial({ color: 0x241418 });
 
-      // 1. Sculpted R35 Alcantara Dashboard with Carbon Upper Cowl & Red Stitch
-      const nDashY = dashY - 0.068;
-      const nDashZ = dashZ - 0.04;
-      const dashBase = new THREE.Mesh(new THREE.BoxGeometry(w * 0.92, 0.135, 0.22), matAlcan);
-      dashBase.position.set(0, nDashY, nDashZ + 0.08); cockpitGrp.add(dashBase);
-      const dashCowl = new THREE.Mesh(new THREE.BoxGeometry(w * 0.90, 0.026, 0.20), matCarbon);
-      dashCowl.position.set(0, nDashY + 0.070, nDashZ + 0.07); cockpitGrp.add(dashCowl);
-      const redStitch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.90, 0.011, 0.014), matNismoRed);
-      redStitch.position.set(0, nDashY + 0.058, nDashZ - 0.032); cockpitGrp.add(redStitch);
+      // 1. Sculpted R35 Alcantara Dashboard with Carbon Upper Cowl & Red Stitch (raised & clip-free)
+      const nDashY = dashY - 0.025;
+      const nDashZ = dashZ - 0.02;
+      const dashBase = new THREE.Mesh(new THREE.BoxGeometry(w * 0.86, 0.125, 0.20), matAlcan);
+      dashBase.position.set(0, nDashY, nDashZ + 0.09); cockpitGrp.add(dashBase);
+      const dashCowl = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 0.024, 0.18), matCarbon);
+      dashCowl.position.set(0, nDashY + 0.065, nDashZ + 0.08); cockpitGrp.add(dashCowl);
+      const redStitch = new THREE.Mesh(new THREE.BoxGeometry(w * 0.84, 0.010, 0.012), matNismoRed);
+      redStitch.position.set(0, nDashY + 0.054, nDashZ - 0.014); cockpitGrp.add(redStitch);
 
       // Driver-Side Sculpted Gauge Binnacle + Shift LED Bar
-      const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.145, 0.14), matAlcan);
-      binnacle.position.set(drvX, nDashY + 0.120, nDashZ + 0.01); cockpitGrp.add(binnacle);
-      const hoodLip = new THREE.Mesh(new THREE.BoxGeometry(0.51, 0.016, 0.065), matCarbon);
-      hoodLip.position.set(drvX, nDashY + 0.194, nDashZ - 0.045); cockpitGrp.add(hoodLip);
-      const shiftBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.013, 0.015), gtrShiftLedMat);
-      shiftBar.position.set(drvX, nDashY + 0.205, nDashZ - 0.068); cockpitGrp.add(shiftBar);
+      const binnacle = new THREE.Mesh(new THREE.BoxGeometry(0.47, 0.140, 0.13), matAlcan);
+      binnacle.position.set(drvX, nDashY + 0.115, nDashZ + 0.02); cockpitGrp.add(binnacle);
+      const hoodLip = new THREE.Mesh(new THREE.BoxGeometry(0.49, 0.015, 0.060), matCarbon);
+      hoodLip.position.set(drvX, nDashY + 0.186, nDashZ - 0.032); cockpitGrp.add(hoodLip);
+      const shiftBar = new THREE.Mesh(new THREE.BoxGeometry(0.18, 0.012, 0.014), gtrShiftLedMat);
+      shiftBar.position.set(drvX, nDashY + 0.197, nDashZ - 0.052); cockpitGrp.add(shiftBar);
 
       let gaugeSys = null;
       if (isLocal) {
         gaugeSys = createGtrGaugeCanvas();
-        const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.455, 0.130), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
-        gPlane.position.set(drvX, nDashY + 0.122, nDashZ - 0.064);
-        gPlane.rotation.y = Math.PI; gPlane.rotation.x = 0.07;
+        const gPlane = new THREE.Mesh(new THREE.PlaneGeometry(0.440, 0.126), new THREE.MeshBasicMaterial({ map: gaugeSys.tex }));
+        gPlane.position.set(drvX, nDashY + 0.116, nDashZ - 0.048);
+        gPlane.rotation.y = Math.PI; gPlane.rotation.x = 0.06;
         cockpitGrp.add(gPlane);
       }
 
       // 2. Recessed Center Polyphony Digital MFD Pod + Flanking Round Turbine Vents
-      const mfdBezel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.165, 0.045), matCarbon);
-      mfdBezel.position.set(0, nDashY + 0.142, nDashZ + 0.038);
+      const mfdBezel = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.150, 0.040), matCarbon);
+      mfdBezel.position.set(0, nDashY + 0.128, nDashZ + 0.045);
       mfdBezel.rotation.x = 0.08; cockpitGrp.add(mfdBezel);
-      const mfdTrim = new THREE.Mesh(new THREE.BoxGeometry(0.292, 0.014, 0.052), matNismoRed);
-      mfdTrim.position.set(0, 0.086, 0); mfdBezel.add(mfdTrim);
+      const mfdTrim = new THREE.Mesh(new THREE.BoxGeometry(0.272, 0.012, 0.046), matNismoRed);
+      mfdTrim.position.set(0, 0.078, 0); mfdBezel.add(mfdTrim);
 
       let mfdSys = null;
       if (isLocal) {
         mfdSys = createPolyphonyMfdCanvas();
-        const mfdScr = new THREE.Mesh(new THREE.PlaneGeometry(0.252, 0.140), new THREE.MeshBasicMaterial({ map: mfdSys.tex }));
-        mfdScr.position.set(0, 0, -0.024); mfdScr.rotation.y = Math.PI;
+        const mfdScr = new THREE.Mesh(new THREE.PlaneGeometry(0.236, 0.130), new THREE.MeshBasicMaterial({ map: mfdSys.tex }));
+        mfdScr.position.set(0, 0, -0.022); mfdScr.rotation.y = Math.PI;
         mfdBezel.add(mfdScr);
       }
 
-      // Flush metallic turbine air vents (zero clipping!)
-      for (const vx of [-0.195, 0.195]) {
-        const ventRing = new THREE.Mesh(new THREE.TorusGeometry(0.030, 0.006, 8, 16), matBrushedAl);
-        ventRing.position.set(vx, nDashY + 0.030, nDashZ - 0.036); cockpitGrp.add(ventRing);
-        const ventCore = new THREE.Mesh(new THREE.CylinderGeometry(0.025, 0.025, 0.012, 12), matAlcan);
+      // Flush metallic turbine air vents cleanly seated on dash face
+      for (const vx of [-0.185, 0.185]) {
+        const ventRing = new THREE.Mesh(new THREE.TorusGeometry(0.027, 0.0055, 8, 16), matBrushedAl);
+        ventRing.position.set(vx, nDashY + 0.024, nDashZ - 0.016); cockpitGrp.add(ventRing);
+        const ventCore = new THREE.Mesh(new THREE.CylinderGeometry(0.022, 0.022, 0.010, 12), matAlcan);
         ventCore.rotation.x = Math.PI / 2;
-        ventCore.position.set(vx, nDashY + 0.030, nDashZ - 0.032); cockpitGrp.add(ventCore);
+        ventCore.position.set(vx, nDashY + 0.024, nDashZ - 0.013); cockpitGrp.add(ventCore);
       }
 
-      // 3. Carbon Center Tunnel & Angled R35 R-Mode Waterfall Console
-      const tunnel = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.21, 1.08), matAlcan);
-      tunnel.position.set(0, yF + 0.105, zC + 0.08); cockpitGrp.add(tunnel);
-      const consoleTrim = new THREE.Mesh(new THREE.BoxGeometry(0.26, 0.020, 0.78), matCarbon);
-      consoleTrim.position.set(0, yF + 0.212, zC + 0.08); cockpitGrp.add(consoleTrim);
+      // 3. Carbon Center Tunnel & Angled R35 R-Mode Waterfall Console (clean separation, zero clipping)
+      const tunnel = new THREE.Mesh(new THREE.BoxGeometry(0.28, 0.185, 0.80), matAlcan);
+      tunnel.position.set(0, yF + 0.092, zC - 0.02); cockpitGrp.add(tunnel);
+      const consoleTrim = new THREE.Mesh(new THREE.BoxGeometry(0.23, 0.016, 0.64), matCarbon);
+      consoleTrim.position.set(0, yF + 0.186, zC + 0.02); cockpitGrp.add(consoleTrim);
 
-      const waterfall = new THREE.Mesh(new THREE.BoxGeometry(0.27, 0.29, 0.050), matGunmetal);
-      waterfall.position.set(0, yF + 0.285, dashZ - 0.06);
-      waterfall.rotation.x = 0.40; cockpitGrp.add(waterfall);
+      const waterfall = new THREE.Mesh(new THREE.BoxGeometry(0.24, 0.21, 0.042), matGunmetal);
+      waterfall.position.set(0, yF + 0.265, nDashZ - 0.01);
+      waterfall.rotation.x = 0.34; cockpitGrp.add(waterfall);
 
       const wfCv = document.createElement("canvas");
       wfCv.width = 256; wfCv.height = 256;
       const wctx = wfCv.getContext("2d");
       wctx.fillStyle = "#141820"; wctx.fillRect(0, 0, 256, 256);
       wctx.strokeStyle = "#3a4454"; wctx.lineWidth = 4; wctx.strokeRect(4, 4, 248, 248);
-      // Iconic 3 GT-R Setup Switches (TRANS / SUSP / VDC-R)
       const swLbls = ["TRANS", "SUSP", "VDC-R"];
       for (let k = 0; k < 3; k++) {
         const sx = 22 + k * 74;
@@ -268,7 +267,6 @@
         wctx.fillStyle = "#e2e8f0"; wctx.font = "bold 11px monospace";
         wctx.fillText(swLbls[k], sx + 32, 66);
       }
-      // Dual-zone Climate & Bose Audio block
       wctx.fillStyle = "#0c1118"; wctx.fillRect(18, 96, 220, 46);
       wctx.fillStyle = "#ff9f43"; wctx.font = "bold 15px monospace"; wctx.textAlign = "center";
       wctx.fillText("20.5°C  AUTO  20.5°C", 128, 125);
@@ -279,29 +277,29 @@
       }
       wctx.fillStyle = "#94a3b8"; wctx.font = "bold 10px monospace";
       wctx.fillText("NISMO // TAKUMI BUILT", 128, 236);
-      const wfFace = new THREE.Mesh(new THREE.PlaneGeometry(0.248, 0.268), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wfCv) }));
-      wfFace.position.set(0, 0, -0.027); wfFace.rotation.y = Math.PI;
+      const wfFace = new THREE.Mesh(new THREE.PlaneGeometry(0.220, 0.192), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(wfCv) }));
+      wfFace.position.set(0, 0, -0.023); wfFace.rotation.y = Math.PI;
       waterfall.add(wfFace);
 
-      // Iconic Red Push-Button ENGINE START on the Carbon Center Console (cleanly visible!)
-      const startBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.026, 0.028, 0.012, 16), matBrushedAl);
-      startBezel.position.set(0, yF + 0.226, zC + 0.30); cockpitGrp.add(startBezel);
-      const startBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.020, 0.020, 0.018, 16), matRedGlow);
-      startBtn.position.set(0, yF + 0.230, zC + 0.30); cockpitGrp.add(startBtn);
+      // Iconic Red Push-Button ENGINE START on the Carbon Center Console (clear of waterfall & shifter)
+      const startBezel = new THREE.Mesh(new THREE.CylinderGeometry(0.023, 0.025, 0.010, 16), matBrushedAl);
+      startBezel.position.set(0, yF + 0.198, zC + 0.22); cockpitGrp.add(startBezel);
+      const startBtn = new THREE.Mesh(new THREE.CylinderGeometry(0.018, 0.018, 0.015, 16), matRedGlow);
+      startBtn.position.set(0, yF + 0.201, zC + 0.22); cockpitGrp.add(startBtn);
 
       // Short GR6 Dual-Clutch Shifter + Carbon Gate
-      const gatePlate = new THREE.Mesh(new THREE.BoxGeometry(0.125, 0.012, 0.155), matBrushedAl);
-      gatePlate.position.set(0, yF + 0.224, zC + 0.14); cockpitGrp.add(gatePlate);
-      const shiftBoot = new THREE.Mesh(new THREE.ConeGeometry(0.048, 0.068, 8), matAlcan);
-      shiftBoot.position.set(0, yF + 0.252, zC + 0.14); cockpitGrp.add(shiftBoot);
+      const gatePlate = new THREE.Mesh(new THREE.BoxGeometry(0.115, 0.010, 0.135), matBrushedAl);
+      gatePlate.position.set(0, yF + 0.197, zC + 0.07); cockpitGrp.add(gatePlate);
+      const shiftBoot = new THREE.Mesh(new THREE.ConeGeometry(0.044, 0.058, 8), matAlcan);
+      shiftBoot.position.set(0, yF + 0.222, zC + 0.07); cockpitGrp.add(shiftBoot);
       const shifterPivot = new THREE.Group();
-      shifterPivot.position.set(0, yF + 0.220, zC + 0.14);
-      const shifterStick = new THREE.Mesh(new THREE.CylinderGeometry(0.011, 0.015, 0.125, 8), matGunmetal);
-      shifterStick.position.set(0, 0.062, 0); shifterPivot.add(shifterStick);
-      const dctKnob = new THREE.Mesh(new THREE.BoxGeometry(0.046, 0.064, 0.052), matAlcan);
-      dctKnob.position.set(0, 0.138, 0); shifterPivot.add(dctKnob);
-      const dctCap = new THREE.Mesh(new THREE.BoxGeometry(0.040, 0.014, 0.044), matNismoRed);
-      dctCap.position.set(0, 0.172, 0); shifterPivot.add(dctCap);
+      shifterPivot.position.set(0, yF + 0.195, zC + 0.07);
+      const shifterStick = new THREE.Mesh(new THREE.CylinderGeometry(0.010, 0.014, 0.115, 8), matGunmetal);
+      shifterStick.position.set(0, 0.058, 0); shifterPivot.add(shifterStick);
+      const dctKnob = new THREE.Mesh(new THREE.BoxGeometry(0.042, 0.058, 0.048), matAlcan);
+      dctKnob.position.set(0, 0.128, 0); shifterPivot.add(dctKnob);
+      const dctCap = new THREE.Mesh(new THREE.BoxGeometry(0.036, 0.012, 0.040), matNismoRed);
+      dctCap.position.set(0, 0.160, 0); shifterPivot.add(dctCap);
       cockpitGrp.add(shifterPivot);
 
       // Takumi Builder Plaque behind shifter
@@ -315,37 +313,37 @@
       plCtx.fillText("GT-R R35 NISMO", 128, 30);
       plCtx.fillStyle = "#e2e8f0"; plCtx.font = "bold 15px monospace";
       plCtx.fillText("VR38DETT // TAKUMI", 128, 68);
-      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.14, 0.054), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(plCv) }));
+      const plaque = new THREE.Mesh(new THREE.PlaneGeometry(0.13, 0.050), new THREE.MeshBasicMaterial({ map: new THREE.CanvasTexture(plCv) }));
       plaque.rotation.set(-Math.PI / 2, 0, Math.PI);
-      plaque.position.set(0, yF + 0.226, zC - 0.04); cockpitGrp.add(plaque);
+      plaque.position.set(0, yF + 0.198, zC - 0.10); cockpitGrp.add(plaque);
 
       // 4. Drilled Brushed-Aluminum Racing Pedals
       for (let p = 0; p < 2; p++) {
-        const ped = new THREE.Mesh(new THREE.BoxGeometry(0.056, 0.088, 0.014), matBrushedAl);
-        ped.position.set(drvX - 0.06 + p * 0.115, yF + 0.10, dashZ + 0.08);
+        const ped = new THREE.Mesh(new THREE.BoxGeometry(0.054, 0.084, 0.014), matBrushedAl);
+        ped.position.set(drvX - 0.055 + p * 0.110, yF + 0.10, dashZ + 0.06);
         ped.rotation.x = -0.34; cockpitGrp.add(ped);
       }
 
-      // 5. Carbon Interior Door Cards with Red Alcantara Armrests & Silver Handles
+      // 5. Carbon Interior Door Cards with Red Alcantara Armrests (tucked cleanly inside body shell)
       for (const sx of [-1, 1]) {
-        const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.045, 0.31, 1.16), matCarbon);
-        doorCard.position.set(sx * (w * 0.45), yF + 0.20, zC + 0.02); cockpitGrp.add(doorCard);
-        const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.070, 0.054, 0.64), matNismoRed);
-        armRest.position.set(sx * (w * 0.43), yF + 0.22, zC - 0.02); cockpitGrp.add(armRest);
-        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.018, 0.026, 0.10), matBrushedAl);
-        handle.position.set(sx * (w * 0.415), yF + 0.28, zC + 0.22); cockpitGrp.add(handle);
+        const doorCard = new THREE.Mesh(new THREE.BoxGeometry(0.038, 0.28, 0.90), matCarbon);
+        doorCard.position.set(sx * (w * 0.425), yF + 0.20, zC - 0.02); cockpitGrp.add(doorCard);
+        const armRest = new THREE.Mesh(new THREE.BoxGeometry(0.062, 0.048, 0.54), matNismoRed);
+        armRest.position.set(sx * (w * 0.408), yF + 0.22, zC - 0.04); cockpitGrp.add(armRest);
+        const handle = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.024, 0.09), matBrushedAl);
+        handle.position.set(sx * (w * 0.395), yF + 0.28, zC + 0.16); cockpitGrp.add(handle);
       }
 
       // 6. Frameless Rearview Mirror & Passenger Knee Bolster
-      const mirrorStalk = new THREE.Mesh(new THREE.BoxGeometry(0.016, 0.055, 0.016), matGunmetal);
-      mirrorStalk.position.set(0, cfg.roofY - 0.058, 0.085); cockpitGrp.add(mirrorStalk);
-      const rearMirror = new THREE.Mesh(new THREE.BoxGeometry(0.195, 0.044, 0.020), matAlcan);
-      rearMirror.position.set(0, cfg.roofY - 0.092, 0.072); cockpitGrp.add(rearMirror);
-      const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.180, 0.035), new THREE.MeshBasicMaterial({ color: 0x7ea6be }));
-      mirrorGlass.rotation.y = Math.PI; mirrorGlass.position.set(0, cfg.roofY - 0.092, 0.060); cockpitGrp.add(mirrorGlass);
+      const mirrorStalk = new THREE.Mesh(new THREE.BoxGeometry(0.015, 0.050, 0.015), matGunmetal);
+      mirrorStalk.position.set(0, cfg.roofY - 0.052, 0.10); cockpitGrp.add(mirrorStalk);
+      const rearMirror = new THREE.Mesh(new THREE.BoxGeometry(0.185, 0.040, 0.018), matAlcan);
+      rearMirror.position.set(0, cfg.roofY - 0.082, 0.09); cockpitGrp.add(rearMirror);
+      const mirrorGlass = new THREE.Mesh(new THREE.PlaneGeometry(0.172, 0.032), new THREE.MeshBasicMaterial({ color: 0x7ea6be }));
+      mirrorGlass.rotation.y = Math.PI; mirrorGlass.position.set(0, cfg.roofY - 0.082, 0.079); cockpitGrp.add(mirrorGlass);
 
-      const pasBolster = new THREE.Mesh(new THREE.BoxGeometry(0.46, 0.052, 0.095), matNismoRed);
-      pasBolster.position.set(pasX, dashY - 0.07, dashZ - 0.02); cockpitGrp.add(pasBolster);
+      const pasBolster = new THREE.Mesh(new THREE.BoxGeometry(0.42, 0.048, 0.085), matNismoRed);
+      pasBolster.position.set(pasX, nDashY - 0.035, nDashZ - 0.01); cockpitGrp.add(pasBolster);
 
       let _mfdAccum = 0;
       return {

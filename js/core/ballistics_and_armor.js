@@ -491,6 +491,7 @@ Object.assign(KK.Game.prototype, {
   _resetTankCombatState(resetAmmoRacks = true) {
     if (this.armorViewerActive) this.toggleArmorViewer();
     this.tankModules = { turretRing: 100, gunBreech: 100, gunBarrel: 100, lwsSensor: 100, secBarrel: 100 };
+    this.tankCrew = { driver: 100, gunner: 100, commander: 100, loader: 100, swapTimer: 0, swapRole: null, incapacitated: false };
     this.turretPopActive = false;
     this.turretPopX = 0;
     this.turretPopY = 0;
@@ -2189,7 +2190,9 @@ Object.assign(KK.Game.prototype, {
         const t72AmmoLeft = (vs.t72HeAmmo || 0) + (vs.t72ApAmmo || 0) + (vs.t72ThermAmmo || 0);
         const isT72RackHit = (spec.id === "t72" && hitLocalPt.y < 1.85 && Math.abs(hitLocalPt.z) < 1.75 && zone !== "REAR" && zone !== "TRACKS" && zone !== "TURRET");
         const isTmRackHit = (spec.isTonkMuseum && ((zone === "SIDE" && Math.abs(hitLocalPt.z) < 1.8) || (zone === "TURRET" && hitLocalPt.z < -0.2)));
-        if ((isT72RackHit || isTmRackHit) && !this.turretPopActive && t72AmmoLeft > 0) {
+        const ammoFillFrac = Math.min(1.0, t72AmmoLeft / 24);
+        const rackCookChance = 0.28 + 0.72 * ammoFillFrac;
+        if ((isT72RackHit || isTmRackHit) && !this.turretPopActive && t72AmmoLeft > 0 && Math.random() < rackCookChance) {
           const ripApart = Math.random() < 0.42;
           this.turretPopActive = true;
           this._tankGunBlownOff = ripApart;
@@ -2360,7 +2363,44 @@ Object.assign(KK.Game.prototype, {
       } else if (vs.blownTires && vs.blownTires.length > 0 && Math.random() < 0.55) {
         const wi = Math.floor(Math.random() * vs.blownTires.length);
         vs.blownTires[wi] = true;
-        if (this.ui) this.ui.toast("💥 TIRE SHOT OUT! Swap spare or Field Repair [X]!", true);
+      }
+    }
+
+    // Phase 4: Real Tank Crew Damage (Driver/Gunner/Loader/Commander) & Normal Car Driver Penetration Damage
+    if (!this.onFoot && dmg > 4) {
+      if (isTank && this.tankCrew) {
+        const tc = this.tankCrew;
+        const hasLoader = !!(spec.isTonkMuseum || spec.id === "pzkpfw_maus_m" || spec.id === "pzkpfw_tiger_m" || spec.id === "pzkpfw_kingtiger_m");
+        const cDmg = dmg * (caliberMm >= 80 ? 1.85 : 1.15);
+        if (zone === "TURRET") {
+          const turPool = hasLoader ? ["gunner", "loader", "commander"] : ["gunner", "commander"];
+          const primary = sideSign < 0 ? "gunner" : (hasLoader && Math.random() < 0.5 ? "loader" : "commander");
+          tc[primary] = Math.max(0, (tc[primary] !== undefined ? tc[primary] : 100) - cDmg);
+          if (caliberMm >= 75) {
+            const sec = turPool.find((r) => r !== primary && tc[r] > 0);
+            if (sec) tc[sec] = Math.max(0, tc[sec] - cDmg * 0.45);
+          }
+        } else if (zone === "FRONT" || zone === "SIDE") {
+          tc.driver = Math.max(0, (tc.driver !== undefined ? tc.driver : 100) - cDmg);
+          if (caliberMm >= 75 && hasLoader && tc.loader > 0) {
+            tc.loader = Math.max(0, tc.loader - cDmg * 0.40);
+          } else if (caliberMm >= 75 && tc.commander > 0) {
+            tc.commander = Math.max(0, tc.commander - cDmg * 0.35);
+          }
+        }
+        const aliveCnt = (tc.driver > 0 ? 1 : 0) + (tc.gunner > 0 ? 1 : 0) + (tc.commander > 0 ? 1 : 0) + (hasLoader && tc.loader > 0 ? 1 : 0);
+        if (aliveCnt <= 1) {
+          tc.incapacitated = true;
+          tc.swapTimer = 0;
+          tc.swapRole = null;
+        } else if (tc.swapTimer <= 0) {
+          if (tc.driver <= 0) { tc.swapTimer = 5.0; tc.swapRole = "driver"; }
+          else if (tc.gunner <= 0) { tc.swapTimer = 5.0; tc.swapRole = "gunner"; }
+        }
+      } else if (!isTank && !isArmored && this.damageLocalPlayer) {
+        // Penetrating hit into a civilian car cab hurts the driver directly!
+        const cabDmg = Math.max(4, Math.min(42, Math.round(dmg * 0.48)));
+        this.damageLocalPlayer(cabDmg, `${Math.round(caliberMm)}mm ${shell.toUpperCase()}`, null, false);
       }
     }
 

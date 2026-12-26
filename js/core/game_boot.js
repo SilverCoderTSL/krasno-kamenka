@@ -30,6 +30,7 @@ KK.Game = class Game {
     this.lwrAlertTimer = 0;
     this.lwrAlertBearing = "";
     this.tankModules = { turretRing: 100, gunBreech: 100, gunBarrel: 100, lwsSensor: 100, secBarrel: 100 };
+    this.tankCrew = { driver: 100, gunner: 100, commander: 100, loader: 100, swapTimer: 0, swapRole: null, incapacitated: false };
     this.ammoRackLIntact = true;
     this.ammoRackRIntact = true;
     this.cookoffJetTimer = 0;

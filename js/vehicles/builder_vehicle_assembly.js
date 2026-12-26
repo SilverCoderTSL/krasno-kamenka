@@ -850,6 +850,7 @@ Object.assign(KK.VehicleBuilder, {
     };
 
     const xrayParts = {};
+    const xrayCrew = {};
     const xrayMeshes = [];
     const xrayModMap = {
       engine: "engine_swap", radiator: "radiator", intercooler: "intercooler",
@@ -1196,17 +1197,35 @@ Object.assign(KK.VehicleBuilder, {
       fuelTankX.position.set(0, Math.max(0.34, L.axleY + 0.10), fuelZ);
       addXrayEdges(fuelTankX); regXMesh(fuelTankX, "fuelTank", 20); xrayGroup.add(fuelTankX);
 
-      if (cockpitCfg && cockpitCfg.seatPos) {
-        const sp = cockpitCfg.seatPos;
-        const drvMat = makeXrayMat(0x64d2ff, 0.42);
-        const drvGrp = new THREE.Group();
-        drvGrp.position.set(sp.x, sp.y, sp.z);
-        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34, 0.46, 0.20), drvMat);
-        torso.position.set(0, 0.34, -0.06); torso.rotation.x = -0.14; torso.renderOrder = 19; drvGrp.add(torso);
-        const head = new THREE.Mesh(new THREE.SphereGeometry(0.115, 10, 8), drvMat);
-        head.position.set(0, 0.68, -0.10); head.renderOrder = 19; drvGrp.add(head);
-        xrayGroup.add(drvGrp);
-      }
+      const _makeXrayPerson = (roleKey, px, py, pz, sc = 1.0, parent = xrayGroup) => {
+        const pMat = makeXrayMat(0x2de08b, 0.78);
+        xrayParts[roleKey] = pMat;
+        const g = new THREE.Group();
+        g.position.set(px, py, pz);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.32 * sc, 0.44 * sc, 0.19 * sc), pMat);
+        torso.position.set(0, 0.34 * sc, -0.05 * sc); torso.rotation.x = -0.14; regXMesh(torso, roleKey, 20); g.add(torso);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.112 * sc, 10, 8), pMat);
+        head.position.set(0, 0.67 * sc, -0.09 * sc); regXMesh(head, roleKey, 20); g.add(head);
+        for (const sx of [-1, 1]) {
+          const thigh = new THREE.Mesh(new THREE.BoxGeometry(0.11 * sc, 0.11 * sc, 0.34 * sc), pMat);
+          thigh.position.set(sx * 0.095 * sc, 0.12 * sc, 0.12 * sc); regXMesh(thigh, roleKey, 20); g.add(thigh);
+          const shin = new THREE.Mesh(new THREE.BoxGeometry(0.095 * sc, 0.32 * sc, 0.10 * sc), pMat);
+          shin.position.set(sx * 0.095 * sc, -0.04 * sc, 0.28 * sc); shin.rotation.x = 0.22; regXMesh(shin, roleKey, 20); g.add(shin);
+          const arm = new THREE.Mesh(new THREE.BoxGeometry(0.085 * sc, 0.085 * sc, 0.30 * sc), pMat);
+          arm.position.set(sx * 0.20 * sc, 0.42 * sc, 0.12 * sc); arm.rotation.x = 0.18; regXMesh(arm, roleKey, 20); g.add(arm);
+        }
+        parent.add(g);
+        return { grp: g, mat: pMat, roleKey };
+      };
+
+      const yF_x = (cockpitCfg && cockpitCfg.yFloor !== undefined) ? cockpitCfg.yFloor : Math.max(0.36, L.axleY + 0.14);
+      const zC_x = (cockpitCfg && cockpitCfg.seatZ !== undefined) ? cockpitCfg.seatZ : -0.10;
+      const cabW_x = (cockpitCfg && cockpitCfg.cabW !== undefined) ? cockpitCfg.cabW : (spec.bodyWidth * 0.78);
+      const drvX_x = ((cockpitCfg && cockpitCfg.rhd) ? -1 : 1) * cabW_x * 0.25;
+      const pasX_x = -drvX_x;
+      xrayCrew.driver = _makeXrayPerson("crewDriver", drvX_x, yF_x + 0.12, zC_x, 0.95, xrayGroup);
+      xrayCrew.passenger = _makeXrayPerson("crewPassenger", pasX_x, yF_x + 0.12, zC_x, 0.95, xrayGroup);
+      xrayCrew.passenger.grp.visible = false;
 
       xrayParts._suspList = [];
       xrayParts._brakeList = [];
@@ -1217,6 +1236,37 @@ Object.assign(KK.VehicleBuilder, {
       const trkX = (spec.wheels && spec.wheels.length > 0) ? Math.abs(spec.wheels[0].x) : ((spec.bodyWidth || 3.2) * 0.44);
       addXPart("trackL", new THREE.BoxGeometry(0.54, 0.72, trkLen), -trkX, 0.48, 0);
       addXPart("trackR", new THREE.BoxGeometry(0.54, 0.72, trkLen),  trkX, 0.48, 0);
+
+      // Universal humanoid X-Ray crew for ALL tracked tanks (Dev tanks, Harimau, T-72, Shilka, Tonk Museum)
+      const _makeTankCrew = (roleKey, px, py, pz, sc, parent) => {
+        const pMat = makeXrayMat(0x2de08b, 0.80);
+        xrayParts[roleKey] = pMat;
+        const g = new THREE.Group();
+        g.position.set(px, py, pz);
+        const torso = new THREE.Mesh(new THREE.BoxGeometry(0.34 * sc, 0.46 * sc, 0.20 * sc), pMat);
+        torso.position.set(0, 0.34 * sc, 0); regXMesh(torso, roleKey, 21); g.add(torso);
+        const head = new THREE.Mesh(new THREE.SphereGeometry(0.12 * sc, 10, 8), pMat);
+        head.position.set(0, 0.68 * sc, 0); regXMesh(head, roleKey, 21); g.add(head);
+        for (const sx of [-1, 1]) {
+          const leg = new THREE.Mesh(new THREE.BoxGeometry(0.11 * sc, 0.11 * sc, 0.34 * sc), pMat);
+          leg.position.set(sx * 0.10 * sc, 0.10 * sc, 0.14 * sc); regXMesh(leg, roleKey, 21); g.add(leg);
+        }
+        parent.add(g);
+        return { grp: g, mat: pMat, roleKey };
+      };
+      const turParent = (p140XrayAnim && p140XrayAnim.turX)
+        ? p140XrayAnim.turX
+        : ((tankXrayAnim && tankXrayAnim.turretXray) ? tankXrayAnim.turretXray : xrayGroup);
+      const isRearCrew140 = (spec.id === "pzkpfw_140a4");
+      const drvZ = isRearCrew140 ? -1.95 : ((spec.bodyLen || 6.4) * 0.24);
+      const drvX = (spec.id === "t72" || isRearCrew140) ? 0 : -0.52;
+      xrayCrew.driver    = _makeTankCrew("crewDriver",    drvX, isRearCrew140 ? 0.88 : 0.78, drvZ, 0.96, xrayGroup);
+      xrayCrew.gunner    = _makeTankCrew("crewGunner",    isRearCrew140 ? -0.52 : -0.50, isRearCrew140 ? 0.88 : 0.05, isRearCrew140 ? -2.25 : 0.12, 0.94, isRearCrew140 ? xrayGroup : turParent);
+      xrayCrew.commander = _makeTankCrew("crewCommander", isRearCrew140 ?  0.52 :  0.50, isRearCrew140 ? 0.88 : 0.12, isRearCrew140 ? -2.25 : -0.18, 0.94, isRearCrew140 ? xrayGroup : turParent);
+      const hasLoader = !!(spec.isTonkMuseum || spec.id === "pzkpfw_maus_m" || spec.id === "pzkpfw_tiger_m" || spec.id === "pzkpfw_kingtiger_m");
+      if (hasLoader) {
+        xrayCrew.loader = _makeTankCrew("crewLoader", -0.48, 0.08, -0.52, 0.94, turParent);
+      }
     }
 
     let gradXrayAnim = null;
@@ -2513,6 +2563,47 @@ Object.assign(KK.VehicleBuilder, {
           if (xrayParts.tieRods)     setXCol(xrayParts.tieRods,     hColor(xh.tieRods));
           if (xrayParts.trackL)      setXCol(xrayParts.trackL,      hColor(state.trackL !== undefined ? state.trackL : 100));
           if (xrayParts.trackR)      setXCol(xrayParts.trackR,      hColor(state.trackR !== undefined ? state.trackR : 100));
+          // Universal X-Ray Driver, Shotgun Passenger & Tank Crew (hidden when out of vehicle!)
+          const crewColor = (hp) => {
+            const v = (hp === undefined || hp === null) ? 100 : hp;
+            if (v <= 0) return 0x262a33;
+            if (v > 65) return 0x2de08b;
+            if (v > 32) return 0xffbe0b;
+            return 0xff2a3c;
+          };
+          const occupied = !state.isEmpty;
+          if (xrayCrew.driver) {
+            xrayCrew.driver.grp.visible = occupied;
+            if (occupied) {
+              const dHp = spec.isTracked ? (state.tankCrew ? state.tankCrew.driver : 100) : (state.driverHp !== undefined ? state.driverHp : 100);
+              setXCol(xrayCrew.driver.mat, crewColor(dHp), dHp <= 0 ? 0.12 : 0.45);
+            }
+          }
+          if (xrayCrew.passenger) {
+            xrayCrew.passenger.grp.visible = !!state.hasPassenger;
+            if (state.hasPassenger) setXCol(xrayCrew.passenger.mat, 0x38bdf8, 0.45);
+          }
+          if (xrayCrew.gunner) {
+            xrayCrew.gunner.grp.visible = occupied;
+            if (occupied) {
+              const gHp = state.tankCrew ? state.tankCrew.gunner : 100;
+              setXCol(xrayCrew.gunner.mat, crewColor(gHp), gHp <= 0 ? 0.12 : 0.45);
+            }
+          }
+          if (xrayCrew.commander) {
+            xrayCrew.commander.grp.visible = occupied;
+            if (occupied) {
+              const cHp = state.tankCrew ? state.tankCrew.commander : 100;
+              setXCol(xrayCrew.commander.mat, crewColor(cHp), cHp <= 0 ? 0.12 : 0.45);
+            }
+          }
+          if (xrayCrew.loader) {
+            xrayCrew.loader.grp.visible = occupied;
+            if (occupied) {
+              const lHp = state.tankCrew ? state.tankCrew.loader : 100;
+              setXCol(xrayCrew.loader.mat, crewColor(lHp), lHp <= 0 ? 0.12 : 0.45);
+            }
+          }
           matSpring.color.setHex(hColor(xh.shocksAvg));
         } else {
           matSpring.color.setHex(0xe63946);
@@ -2731,8 +2822,13 @@ Object.assign(KK.VehicleBuilder, {
           if (tankXrayAnim && tankXrayAnim.breechX && tankXrayAnim.breechX.material) {
             setXCol(tankXrayAnim.breechX.material, hColor(Math.min(mods.gunBreech ?? 100, mods.gunBarrel ?? 100)));
           }
-          if (p140XrayAnim && p140XrayAnim.breechX && p140XrayAnim.breechX.material) {
-            setXCol(p140XrayAnim.breechX.material, hColor(Math.min(mods.gunBreech ?? 100, mods.gunBarrel ?? 100)));
+          if (p140XrayAnim && p140XrayAnim.breechX) {
+            const brCol = hColor(Math.min(mods.gunBreech ?? 100, mods.gunBarrel ?? 100));
+            if (p140XrayAnim.breechX.material) {
+              setXCol(p140XrayAnim.breechX.material, brCol);
+            } else if (p140XrayAnim.breechX.traverse) {
+              p140XrayAnim.breechX.traverse((ch) => { if (ch.isMesh && ch.material) setXCol(ch.material, brCol); });
+            }
           }
         }
 
@@ -2767,13 +2863,26 @@ Object.assign(KK.VehicleBuilder, {
           const breechBaseZ = p140XrayAnim.breechBaseZ !== undefined ? p140XrayAnim.breechBaseZ : -0.68;
           p140XrayAnim.breechX.position.z = breechBaseZ - (state.barrelRecoil || 0) * 0.52;
           if (tankGunPitch && p140XrayAnim.gunPivotX) p140XrayAnim.gunPivotX.rotation.x = tankGunPitch.rotation.x;
-          const totalS = state.t72TotalShells !== undefined ? state.t72TotalShells : 40;
+          // War Thunder-style individual shell depletion (hull/reserve racks empty first, ready-rack stays loaded until last rounds)
+          const totalS = Math.max(0, state.t72TotalShells !== undefined ? state.t72TotalShells : p140XrayAnim.rackShells.length);
           const rackLOn = (state.ammoRackLIntact !== false);
           const rackROn = (state.ammoRackRIntact !== false);
-          for (let s = 0; s < p140XrayAnim.rackShells.length; s++) {
+          const nShells = p140XrayAnim.rackShells.length;
+          if (nShells > 0 && !p140XrayAnim._wtSorted) {
+            p140XrayAnim._wtSorted = true;
+            // Ready-rack shells (turret bustle / higher Y) stay first (index 0..k-1) so reserve hull racks deplete first!
+            p140XrayAnim.rackShells.sort((a, b) => {
+              const aTur = (a.parent === p140XrayAnim.turX) ? 0 : 1;
+              const bTur = (b.parent === p140XrayAnim.turX) ? 0 : 1;
+              if (aTur !== bTur) return aTur - bTur;
+              return (a.position.x - b.position.x) || (a.position.y - b.position.y);
+            });
+          }
+          for (let s = 0; s < nShells; s++) {
             const shM = p140XrayAnim.rackShells[s];
             const isLeftRack = (shM.position.x < 0);
-            shM.visible = (s < totalS) && (isLeftRack ? rackLOn : rackROn);
+            const rackIntact = (spec.isSchreckensfurst ? (isLeftRack ? rackLOn : rackROn) : true);
+            shM.visible = (s < totalS) && rackIntact;
           }
           const rRem = state.t72ReloadTimer || 0, rTot = state.t72ReloadTotal || 4.8;
           if (p140XrayAnim.hasAutoloader !== false && p140XrayAnim.ramShell && p140XrayAnim.ramRod) {
