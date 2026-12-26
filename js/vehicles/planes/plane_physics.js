@@ -1313,6 +1313,8 @@ Object.assign(KK.PlaneManager.prototype, {
         if (fuelTankFrac < 0.65 && p.fuel > 0 && Math.random() < 0.38) {
           game.particles.emitRGB(p.gx, p.gy - 0.5, p.gz, (Math.random() - 0.5) * 1.2, -0.4, (Math.random() - 0.5) * 1.2, 0.90, 0.95, 1.0, 1.35, -0.2, 1.9);
         }
+        // High-Altitude Volumetric Engine Contrail Ribbons (sourced from each live jet engine!)
+        this._updatePlaneContrails(p, engOffsets, mods, stepDt, game);
       }
 
       // High-G Wingtip Condensation Ribbons (when pulling tight high-speed maneuvers!)
@@ -1337,18 +1339,52 @@ Object.assign(KK.PlaneManager.prototype, {
         }
       }
 
+      // Aerobatic / Cosmetic Smoke [,]: streams cleanly from BOTH wingtips (or stub-wing tips on gunships)!
       if (p.smokeOn && game && game.particles) {
         p.smokeCd -= stepDt;
         if (p.smokeCd <= 0) {
-          p.smokeCd = 0.024;
+          p.smokeCd = 0.019;
           const rgb = this.getSmokeRgb(p.smokeColorId);
+          this._tmpRight.set(1, 0, 0).applyQuaternion(p.quat);
           this._tmpUp.set(0, 1, 0).applyQuaternion(p.quat);
           this._tmpFwd.set(0, 0, 1).applyQuaternion(p.quat);
-          const tailY = (p.id === "an225" || p.id === "an225_mil") ? 2.2 : (p.id === "il76" ? 1.2 : 0.42);
-          const sx = p.gx + this._tmpUp.x * tailY - this._tmpFwd.x * (sp.length * 0.52);
-          const sy = p.gy + this._tmpUp.y * tailY - this._tmpFwd.y * (sp.length * 0.52);
-          const sz = p.gz + this._tmpUp.z * tailY - this._tmpFwd.z * (sp.length * 0.52);
-          game.particles.emitRGB(sx, sy, sz, (Math.random() - 0.5) * 1.4, (Math.random() - 0.5) * 1.0, (Math.random() - 0.5) * 1.4, rgb[0], rgb[1], rgb[2], 2.2, 0.0, 2.8);
+          const WINGTIP_SMOKE = {
+            an225:        [43.6, 2.55, -8.5],
+            an225_mil:    [43.6, 2.55, -8.5],
+            il76:         [17.6, 2.15, -3.6],
+            sokol700:     [9.4,  0.35, -2.4],
+            su25:         [7.0,  0.22, -1.6],
+            f15e:         [6.35, 0.28, -3.2],
+            su34:         [7.15, 0.18, -3.6],
+            falke140:     [6.65, 0.20, -2.8],
+            f205e:        [7.9,  0.24, -3.6],
+            an2:          [8.8,  1.25,  0.4],
+            pelikan:      [7.1,  1.10, -0.2],
+            mi24:         [3.35, 0.25,  0.45],
+            uh60_zolotoy: [2.95, 0.22,  0.85],
+            ka52_dev:     [3.65, 0.18,  0.15]
+          };
+          const wt = WINGTIP_SMOKE[p.id];
+          if (sp.isHelicopter && !wt) {
+            // Utility heli (Mi-8) without stub wings -> tail boom tip
+            const sx = p.gx + this._tmpUp.x * 1.15 - this._tmpFwd.x * (sp.length * 0.48);
+            const sy = p.gy + this._tmpUp.y * 1.15 - this._tmpFwd.y * (sp.length * 0.48);
+            const sz = p.gz + this._tmpUp.z * 1.15 - this._tmpFwd.z * (sp.length * 0.48);
+            game.particles.emitRGB(sx, sy, sz, (Math.random() - 0.5) * 1.1, (Math.random() - 0.5) * 0.8, (Math.random() - 0.5) * 1.1, rgb[0], rgb[1], rgb[2], 1.85, 0.0, 2.9);
+          } else {
+            const halfSpan = wt ? wt[0] : (sp.wingspan * 0.48);
+            const tipY     = wt ? wt[1] : 0.28;
+            const tipZ     = wt ? wt[2] : (-sp.length * 0.16);
+            const pSize    = (p.id === "an225" || p.id === "an225_mil") ? 3.2 : (p.id === "il76" ? 2.4 : 1.55);
+            for (const side of [-1, 1]) {
+              if (side === 1 && wLFrac <= 0) continue;
+              if (side === -1 && wRFrac <= 0) continue;
+              const sx = p.gx + this._tmpRight.x * halfSpan * side + this._tmpUp.x * tipY + this._tmpFwd.x * tipZ;
+              const sy = p.gy + this._tmpRight.y * halfSpan * side + this._tmpUp.y * tipY + this._tmpFwd.y * tipZ;
+              const sz = p.gz + this._tmpRight.z * halfSpan * side + this._tmpUp.z * tipY + this._tmpFwd.z * tipZ;
+              game.particles.emitRGB(sx, sy, sz, (Math.random() - 0.5) * 0.9, (Math.random() - 0.5) * 0.7, (Math.random() - 0.5) * 0.9, rgb[0], rgb[1], rgb[2], pSize, 0.0, 3.2);
+            }
+          }
         }
       }
 
@@ -1756,5 +1792,219 @@ Object.assign(KK.PlaneManager.prototype, {
       }
     }
     return flyList;
+  },
+
+  // ==========================================================================
+  // v32.29.0 HIGH-ALTITUDE VOLUMETRIC ENGINE CONTRAILS
+  // Crossed dual-plane 3D ice-crystal vapor ribbons sourced from each jet
+  // engine exhaust nozzle above 380m MSL (smooth ramp to full density at 760m).
+  // ==========================================================================
+  _getContrailMat() {
+    if (this._contrailMat) return this._contrailMat;
+    if (typeof THREE === "undefined") return null;
+    const cv = document.createElement("canvas");
+    cv.width = 256;
+    cv.height = 64;
+    const ctx = cv.getContext("2d");
+    // Feathered wispy ice-vapor ribbon (transparent at lateral edges, dense sunlit core)
+    const grad = ctx.createLinearGradient(0, 0, 0, 64);
+    grad.addColorStop(0.00, "rgba(255,255,255,0.00)");
+    grad.addColorStop(0.18, "rgba(232,244,255,0.22)");
+    grad.addColorStop(0.42, "rgba(248,252,255,0.72)");
+    grad.addColorStop(0.50, "rgba(255,255,255,0.92)");
+    grad.addColorStop(0.58, "rgba(248,252,255,0.72)");
+    grad.addColorStop(0.82, "rgba(232,244,255,0.22)");
+    grad.addColorStop(1.00, "rgba(255,255,255,0.00)");
+    ctx.fillStyle = grad;
+    ctx.fillRect(0, 0, 256, 64);
+    // Subtle organic condensation wisps along ribbon length
+    for (let i = 0; i < 48; i++) {
+      const x = Math.random() * 256;
+      const y = 16 + Math.random() * 32;
+      const r = 6 + Math.random() * 14;
+      const g2 = ctx.createRadialGradient(x, y, 1, x, y, r);
+      g2.addColorStop(0, "rgba(255,255,255,0.22)");
+      g2.addColorStop(1, "rgba(255,255,255,0.0)");
+      ctx.fillStyle = g2;
+      ctx.beginPath();
+      ctx.arc(x, y, r, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    const tex = new THREE.CanvasTexture(cv);
+    tex.wrapS = THREE.RepeatWrapping;
+    tex.wrapT = THREE.ClampToEdgeWrapping;
+    this._contrailMat = new THREE.MeshBasicMaterial({
+      map: tex,
+      transparent: true,
+      opacity: 0.72,
+      depthWrite: false,
+      side: THREE.DoubleSide,
+      vertexColors: true,
+      blending: THREE.AdditiveBlending
+    });
+    return this._contrailMat;
+  },
+
+  _createContrailRibbon(maxPts) {
+    const mat = this._getContrailMat();
+    if (!mat) return null;
+    // Two crossed quads per segment (horizontal + vertical) so ribbon is volumetric from all angles
+    const vertsPerPt = 4; // 2 horiz + 2 vert
+    const posArr = new Float32Array(maxPts * vertsPerPt * 3);
+    const colArr = new Float32Array(maxPts * vertsPerPt * 3);
+    const uvArr  = new Float32Array(maxPts * vertsPerPt * 2);
+    const idxArr = [];
+    for (let i = 0; i < maxPts; i++) {
+      const u = (i / Math.max(1, maxPts - 1)) * 6.0;
+      const base = i * 4;
+      uvArr[(base + 0) * 2] = u; uvArr[(base + 0) * 2 + 1] = 0;
+      uvArr[(base + 1) * 2] = u; uvArr[(base + 1) * 2 + 1] = 1;
+      uvArr[(base + 2) * 2] = u; uvArr[(base + 2) * 2 + 1] = 0;
+      uvArr[(base + 3) * 2] = u; uvArr[(base + 3) * 2 + 1] = 1;
+      if (i < maxPts - 1) {
+        const a = base, b = base + 4;
+        // Horizontal ribbon strip
+        idxArr.push(a + 0, a + 1, b + 0, a + 1, b + 1, b + 0);
+        // Vertical ribbon strip
+        idxArr.push(a + 2, a + 3, b + 2, a + 3, b + 3, b + 2);
+      }
+    }
+    const geo = new THREE.BufferGeometry();
+    geo.setAttribute("position", new THREE.BufferAttribute(posArr, 3));
+    geo.setAttribute("color", new THREE.BufferAttribute(colArr, 3));
+    geo.setAttribute("uv", new THREE.BufferAttribute(uvArr, 2));
+    geo.setIndex(idxArr);
+    const mesh = new THREE.Mesh(geo, mat);
+    mesh.frustumCulled = false;
+    mesh.visible = false;
+    mesh.renderOrder = 3;
+    if (this.scene) this.scene.add(mesh);
+    const pts = [];
+    for (let i = 0; i < maxPts; i++) {
+      pts.push({ gx: 0, gy: 0, gz: 0, rx: 1, ry: 0, rz: 0, ux: 0, uy: 1, uz: 0, age: 99, active: false });
+    }
+    return { mesh, geo, posArr, colArr, pts, maxPts, sampleCd: 0 };
+  },
+
+  _updatePlaneContrails(p, engOffsets, mods, stepDt, game) {
+    if (!p || !p.spec || !this.scene || !this.world) return;
+    const sp = p.spec;
+    // Only jet / afterburner aircraft form high-altitude engine contrails
+    if (sp.engineType !== "jet" && sp.engineType !== "afterburner") return;
+
+    const MAX_PTS = 48;
+    const MAX_AGE = 5.4;
+    if (!p._contrailRibbons) {
+      p._contrailRibbons = [];
+      for (let i = 0; i < engOffsets.length; i++) {
+        p._contrailRibbons.push(this._createContrailRibbon(MAX_PTS));
+      }
+    }
+
+    // Smooth altitude condensation ramp: starts at 380m MSL, full bright contrails at 760m+ MSL
+    const altFrac = Math.max(0, Math.min(1, ((p.gy || 0) - 380) / 380));
+    const speedOk = !p.onGround && !p.crashed && (p.speedKmh || 0) > 190 && (p.fuel || 0) > 0 && (p.throttle || 0) > 0.10;
+    const isHeavy = (p.id === "an225" || p.id === "an225_mil" || p.id === "il76");
+    const baseW = isHeavy ? 0.85 : 0.36;
+    const expandW = isHeavy ? 5.6 : 3.2;
+
+    if (!this._tmpContrailLocal) this._tmpContrailLocal = new THREE.Vector3();
+    const loc = this._tmpContrailLocal;
+
+    for (let ei = 0; ei < engOffsets.length; ei++) {
+      const rib = p._contrailRibbons[ei];
+      if (!rib) continue;
+      const [ek, exL, eyL, ezL] = engOffsets[ei];
+      const modE = mods && mods[ek];
+      const wingDead = !!(modE && modE.wing && mods[modE.wing] && mods[modE.wing].hp <= 0);
+      const eFrac = modE ? Math.max(0, (modE.hp || 0) / Math.max(1, modE.max || modE.maxHp || 100)) : 1.0;
+      const emitting = speedOk && altFrac > 0.02 && !wingDead && eFrac > 0.15;
+
+      // Age existing points
+      let anyAlive = false;
+      for (let i = 0; i < MAX_PTS; i++) {
+        const pt = rib.pts[i];
+        if (pt.active) {
+          pt.age += stepDt;
+          // Gentle atmospheric dispersion drift
+          pt.gy += stepDt * 0.25;
+          if (pt.age >= MAX_AGE) pt.active = false;
+          else anyAlive = true;
+        }
+      }
+
+      // Sample a new point right behind the engine nozzle (with realistic 1.6m condensation gap)
+      rib.sampleCd -= stepDt;
+      if (emitting) {
+        const gapZ = ezL - (isHeavy ? 2.6 : 1.6);
+        const nx = p.gx + this._tmpRight.x * exL + this._tmpUp.x * eyL + this._tmpFwd.x * gapZ;
+        const ny = p.gy + this._tmpRight.y * exL + this._tmpUp.y * eyL + this._tmpFwd.y * gapZ;
+        const nz = p.gz + this._tmpRight.z * exL + this._tmpUp.z * eyL + this._tmpFwd.z * gapZ;
+        if (rib.sampleCd <= 0) {
+          rib.sampleCd = 0.085;
+          // Shift points down the trail
+          for (let i = MAX_PTS - 1; i > 0; i--) {
+            const dst = rib.pts[i], src = rib.pts[i - 1];
+            dst.gx = src.gx; dst.gy = src.gy; dst.gz = src.gz;
+            dst.rx = src.rx; dst.ry = src.ry; dst.rz = src.rz;
+            dst.ux = src.ux; dst.uy = src.uy; dst.uz = src.uz;
+            dst.age = src.age; dst.active = src.active;
+          }
+        }
+        const h = rib.pts[0];
+        h.gx = nx; h.gy = ny; h.gz = nz;
+        h.rx = this._tmpRight.x; h.ry = this._tmpRight.y; h.rz = this._tmpRight.z;
+        h.ux = this._tmpUp.x;    h.uy = this._tmpUp.y;    h.uz = this._tmpUp.z;
+        h.age = 0; h.active = true;
+        anyAlive = true;
+      }
+
+      if (!anyAlive) {
+        rib.mesh.visible = false;
+        continue;
+      }
+      rib.mesh.visible = true;
+
+      const posArr = rib.posArr;
+      const colArr = rib.colArr;
+      const thrBoost = 0.65 + 0.35 * Math.min(1.15, p.throttle || 0.5);
+      const peakBr = Math.min(1.0, (0.45 + 0.55 * altFrac) * thrBoost);
+      let lastGx = rib.pts[0].gx, lastGy = rib.pts[0].gy, lastGz = rib.pts[0].gz;
+
+      for (let i = 0; i < MAX_PTS; i++) {
+        const pt = rib.pts[i];
+        if (pt.active) {
+          lastGx = pt.gx; lastGy = pt.gy; lastGz = pt.gz;
+        }
+        const lifeT = pt.active ? Math.min(1.0, pt.age / MAX_AGE) : 1.0;
+        const w = pt.active ? (baseW + Math.pow(lifeT, 0.72) * expandW) : 0.001;
+        // Fade in quickly behind nozzle, then smoothly dissolve into sky
+        const fadeIn = Math.min(1.0, i / 2.2);
+        const fadeOut = Math.pow(Math.max(0, 1.0 - lifeT), 1.45);
+        const br = pt.active ? (peakBr * fadeIn * fadeOut) : 0.0;
+
+        this.world.toLocal(lastGx, lastGy, lastGz, loc);
+        const vBase = i * 12;
+        // Horizontal quad vertices
+        posArr[vBase + 0] = loc.x - pt.rx * w; posArr[vBase + 1] = loc.y - pt.ry * w; posArr[vBase + 2] = loc.z - pt.rz * w;
+        posArr[vBase + 3] = loc.x + pt.rx * w; posArr[vBase + 4] = loc.y + pt.ry * w; posArr[vBase + 5] = loc.z + pt.rz * w;
+        // Vertical quad vertices
+        posArr[vBase + 6] = loc.x - pt.ux * w; posArr[vBase + 7] = loc.y - pt.uy * w; posArr[vBase + 8] = loc.z - pt.uz * w;
+        posArr[vBase + 9] = loc.x + pt.ux * w; posArr[vBase + 10] = loc.y + pt.uy * w; posArr[vBase + 11] = loc.z + pt.uz * w;
+
+        // Slight crisp ice-blue tint as contrail ages
+        const cr = br * (0.96 - lifeT * 0.06);
+        const cg = br * (0.98 - lifeT * 0.03);
+        const cb = br;
+        for (let k = 0; k < 4; k++) {
+          const cbIdx = vBase + k * 3;
+          colArr[cbIdx + 0] = cr;
+          colArr[cbIdx + 1] = cg;
+          colArr[cbIdx + 2] = cb;
+        }
+      }
+      rib.geo.attributes.position.needsUpdate = true;
+      rib.geo.attributes.color.needsUpdate = true;
+    }
   }
 });
