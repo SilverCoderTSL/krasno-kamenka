@@ -464,6 +464,9 @@ Object.assign(KK.Game.prototype, {
       const retEl = this._elAimReticle || (this._elAimReticle = document.getElementById("aim-reticle"));
       if (retEl) retEl.classList.toggle("hidden", !(isAimingGun || (this.pointerLocked && !!this.equippedWeaponId)));
 
+      const isCrouching = !!(this.footCrouching || (this.keys && this.keys.ControlLeft)) && !isParachuting;
+      this._crouchCamDrop = (this._crouchCamDrop || 0) + ((isCrouching ? 0.46 : 0) - (this._crouchCamDrop || 0)) * Math.min(1, dt * 14);
+      const cDrop = this._crouchCamDrop;
       const elev = this.camOrbitPitch;
       const r = isAimingGun ? 2.05 : ((isParachuting ? 8.6 : 5.4) * this.camZoom);
       const horiz = Math.cos(elev) * r;
@@ -473,13 +476,13 @@ Object.assign(KK.Game.prototype, {
       const rightX = -Math.cos(this.camOrbitYaw) * shoulderR;
       const rightZ =  Math.sin(this.camOrbitYaw) * shoulderR;
       const desX = -Math.sin(this.camOrbitYaw) * horiz + rightX;
-      const desY = (isAimingGun ? 1.42 : (isParachuting ? 2.40 : 1.43)) + Math.sin(elev) * r;
+      const desY = ((isAimingGun ? 1.42 : (isParachuting ? 2.40 : 1.43)) - cDrop) + Math.sin(elev) * r;
       const desZ = -Math.cos(this.camOrbitYaw) * horiz + rightZ;
       this._camOffsetSmooth.x += (desX - this._camOffsetSmooth.x) * fAlpha;
       this._camOffsetSmooth.y += (desY - this._camOffsetSmooth.y) * fAlpha;
       this._camOffsetSmooth.z += (desZ - this._camOffsetSmooth.z) * fAlpha;
       let fX = focusLocal.x + this._camOffsetSmooth.x, fY = focusLocal.y + this._camOffsetSmooth.y, fZ = focusLocal.z + this._camOffsetSmooth.z;
-      const footRefY = (this.playerFoot && this.playerFoot.y !== undefined) ? (this.playerFoot.y + 1.65) : Infinity;
+      const footRefY = (this.playerFoot && this.playerFoot.y !== undefined) ? (this.playerFoot.y + 1.65 - cDrop) : Infinity;
       const gY = this.world.getTerrainInfo(fX + this.world.originX, fZ + this.world.originZ, false, footRefY).height + 0.45;
       if (fY < gY) fY = gY;
       if (this.world.getOverheadCeilingAt && this.playerFoot && this.playerFoot.y !== undefined) {
@@ -500,13 +503,13 @@ Object.assign(KK.Game.prototype, {
         const aimDirZ = Math.cos(this.camOrbitYaw) * Math.cos(effElev);
         this.camera.lookAt(
           focusLocal.x + rightX + aimDirX * 80,
-          focusLocal.y + 1.40 + aimDirY * 80,
+          focusLocal.y + (1.40 - cDrop) + aimDirY * 80,
           focusLocal.z + rightZ + aimDirZ * 80
         );
       } else {
         this._gunRecoilKick = (this._gunRecoilKick || 0) * Math.exp(-14.0 * dt);
         const lookUpBias = elev < -0.05 ? ((-elev - 0.05) * 11.0) : 0;
-        this.camera.lookAt(focusLocal.x, focusLocal.y + (isParachuting ? 2.02 : 1.34) + lookUpBias, focusLocal.z);
+        this.camera.lookAt(focusLocal.x, focusLocal.y + ((isParachuting ? 2.02 : 1.34) - cDrop) + lookUpBias, focusLocal.z);
       }
       return;
     }

@@ -541,8 +541,8 @@ KK.AvatarBuilder = {
 
     let tag = null;
     if (!(opts && opts.hideTag)) {
-      tag = KK.VehicleBuilder.createNameSprite(callsign, "#ffd166");
-      tag.position.set(0, 2.08 * hScale, 0); root.add(tag);
+      tag = KK.VehicleBuilder.createNameSprite(callsign, "#ffd166", { scaleX: 1.15, scaleY: 0.22 });
+      tag.position.set(0, 1.98 * hScale, 0); root.add(tag);
     }
 
     const builderRef = this;
@@ -557,7 +557,7 @@ KK.AvatarBuilder = {
     };
 
     root.userData = {
-      bodyGrp, pelvis, torsoPiv, headPiv, armL, elbowL, armR, elbowR, legL, kneeL, legR, kneeR, armorVest,
+      bodyGrp, pelvis, torsoPiv, headPiv, armL, elbowL, armR, elbowR, legL, kneeL, legR, kneeR, armorVest, tag, hScale,
       heldCrate, wrench, weaponMount, tag, paraPack, parachuteCanopy, thermalMats,
       recoilKick: 0, muzzleTimer: 0, ejectTimer: 0,
       dispose() {
@@ -759,6 +759,17 @@ KK.AvatarBuilder = {
           );
           legL.rotation.set(hipL, 0, -0.02 * mb);
           legR.rotation.set(hipR, 0,  0.02 * mb);
+        } else if (ex && ex.isCrouching) {
+          const stride = isMoving ? Math.sin(walkPhase * 1.15) : 0;
+          const bob = isMoving ? Math.abs(Math.cos(walkPhase * 1.15)) * 0.035 : Math.sin(now * 2.2) * 0.008;
+          pelvis.position.set(0, 0.50 + bob, 0);
+          pelvis.rotation.set(0, stride * 0.08, 0);
+          torsoPiv.rotation.set(0.22, -stride * 0.08, 0);
+          headPiv.rotation.set(-0.14, 0, 0);
+          legL.rotation.set(-0.68 + stride * 0.36, 0, -0.05);
+          legR.rotation.set(-0.68 - stride * 0.36, 0,  0.05);
+          kneeL.rotation.x = 1.24 - Math.max(0, stride) * 0.25;
+          kneeR.rotation.x = 1.24 - Math.max(0, -stride) * 0.25;
         } else {
           const breath = Math.sin(now * 2.3);
           pelvis.position.set(0, 0.78 + breath * 0.010, 0);
@@ -770,6 +781,7 @@ KK.AvatarBuilder = {
           kneeL.rotation.x *= 0.80;
           kneeR.rotation.x *= 0.80;
         }
+        if (tag) tag.position.y = ((ex && ex.isCrouching) ? 1.54 : 1.98) * hScale;
 
         // Reset weapon mount cleanly inside handR (child of elbowR at y=-0.26!) before applying firearm / reload / bolt choreography!
         weaponMount.position.set(0, -0.26, 0.08);

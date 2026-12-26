@@ -83,7 +83,8 @@ window.KK = window.KK || {};
     { id: "inventory",  cat: "onfoot",   keys: ["E"],                label: "On-Foot Inventory",         desc: "Equip firearms, medkits, flashlight, and gear" },
     { id: "shoot_ads",  cat: "onfoot",   keys: ["LMB", "RMB"],       label: "Shoot / Aim Down Sights",   desc: "Fire equipped weapon or aim down sights" },
     { id: "reload",     cat: "onfoot",   keys: ["R"],                label: "Reload Weapon",             desc: "Reload current firearm magazine" },
-    { id: "emotes",     cat: "onfoot",   keys: ["RMB"],              label: "Radial Emote Wheel",        desc: "Right-click while unarmed on foot for emotes" },
+    { id: "crouch",     cat: "onfoot",   keys: ["C", "CTRL"],      label: "Crouch (Toggle / Hold)",  desc: "Lower profile, reduce weapon recoil & spread on foot" },
+    { id: "emotes",     cat: "onfoot",   keys: ["B", "RMB"],       label: "Radial Emote Wheel",        desc: "Press [B] (or Right-Click unarmed) on foot for 6-slice emotes" },
 
     // Camera & Interface
     { id: "camera",     cat: "menus",    keys: ["C"],                label: "Cycle Camera View",         desc: "Chase / Hood / Convoy / First-Person Cockpit (Scroll to Zoom)" },

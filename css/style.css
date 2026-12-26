@@ -1270,55 +1270,67 @@ body:has(#sea-threat-banner:not(.hidden)) #surreal-echo-banner {
    v18.5 ROBLOX-STYLE RADIAL INTERACTION CIRCLE, GUN SHOP & UNIVERSE INTRO UI
    ============================================================================ */
 .radial-emote-wheel {
-  position: fixed; left: 50%; top: 50%; width: 236px; height: 236px;
+  position: fixed; left: 50%; top: 50%; width: 276px; height: 276px;
   transform: translate(-50%, -50%); z-index: 80; pointer-events: auto;
-  animation: radialPopIn 0.16s cubic-bezier(0.22, 1, 0.36, 1);
+  animation: radialPopIn 0.14s cubic-bezier(0.22, 1, 0.36, 1);
 }
 .radial-emote-wheel.hidden { display: none !important; }
 @keyframes radialPopIn {
-  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.74); }
+  0% { opacity: 0; transform: translate(-50%, -50%) scale(0.84); }
   100% { opacity: 1; transform: translate(-50%, -50%) scale(1); }
 }
 .radial-ring {
-  position: absolute; inset: 14px; border-radius: 50%;
-  background: radial-gradient(circle, rgba(9, 16, 26, 0.55) 28%, rgba(8, 17, 28, 0.88) 72%, rgba(0, 229, 255, 0.18) 100%);
-  border: 2px solid rgba(0, 229, 255, 0.62);
-  box-shadow: 0 0 32px rgba(0, 229, 255, 0.28), inset 0 0 24px rgba(0, 0, 0, 0.72);
-  backdrop-filter: blur(8px);
+  position: absolute; inset: 12px; border-radius: 50%;
+  background: radial-gradient(circle, rgba(11, 16, 25, 0.70) 26%, rgba(11, 16, 25, 0.92) 74%, rgba(245, 158, 11, 0.08) 100%);
+  border: 1px solid rgba(148, 163, 184, 0.28);
+  box-shadow: 0 18px 42px rgba(0, 0, 0, 0.65), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  backdrop-filter: blur(12px);
 }
 .radial-item {
-  position: absolute; width: 76px; height: 64px; border-radius: 14px;
-  background: rgba(14, 24, 38, 0.94); border: 1.5px solid rgba(110, 170, 215, 0.45);
-  color: #f1f5f9; font-family: monospace; cursor: pointer;
+  position: absolute; width: 78px; height: 58px; border-radius: 10px;
+  left: 50%; top: 50%; margin-left: -39px; margin-top: -29px;
+  background: rgba(15, 22, 34, 0.92); border: 1px solid rgba(148, 163, 184, 0.22);
+  color: #e2e8f0; font-family: var(--kk-mono, monospace); cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 2px;
-  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.55);
-  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease;
+  box-shadow: 0 6px 16px rgba(0, 0, 0, 0.48), inset 0 1px 0 rgba(255, 255, 255, 0.06);
+  transition: transform 0.12s ease, border-color 0.12s ease, background 0.12s ease, color 0.12s ease;
 }
-.radial-item span { font-size: 22px; line-height: 1; }
-.radial-item b { font-size: 10.5px; letter-spacing: 0.7px; }
+.radial-item small {
+  position: absolute; top: 4px; left: 6px; font-size: 9px; font-weight: 700; color: rgba(148, 163, 184, 0.72);
+}
+.radial-item span { font-size: 19px; line-height: 1; }
+.radial-item b { font-size: 10px; letter-spacing: 0.75px; font-weight: 800; }
 .radial-item:hover {
-  border-color: #00f5ff; background: rgba(0, 145, 175, 0.42);
-  transform: scale(1.1); box-shadow: 0 0 18px rgba(0, 245, 255, 0.48);
+  border-color: rgba(245, 158, 11, 0.65);
+  background: linear-gradient(145deg, rgba(245, 158, 11, 0.24), rgba(15, 22, 34, 0.96));
+  color: #fef3c7;
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.28);
 }
-.radial-top    { left: 50%; top: 0; transform: translateX(-50%); }
-.radial-top:hover { transform: translateX(-50%) scale(1.1); }
-.radial-bottom { left: 50%; bottom: 0; transform: translateX(-50%); }
-.radial-bottom:hover { transform: translateX(-50%) scale(1.1); }
-.radial-left   { left: 0; top: 50%; transform: translateY(-50%); }
-.radial-left:hover { transform: translateY(-50%) scale(1.1); }
-.radial-right  { right: 0; top: 50%; transform: translateY(-50%); }
-.radial-right:hover { transform: translateY(-50%) scale(1.1); }
+/* Symmetrical 6-slice ring (radius 98px, 60° spacing) */
+.radial-s0 { transform: translate(0px, -98px); }
+.radial-s1 { transform: translate(85px, -49px); }
+.radial-s2 { transform: translate(85px,  49px); }
+.radial-s3 { transform: translate(0px,  98px); }
+.radial-s4 { transform: translate(-85px,  49px); }
+.radial-s5 { transform: translate(-85px, -49px); }
+.radial-s0:hover { transform: translate(0px, -98px) scale(1.08); }
+.radial-s1:hover { transform: translate(85px, -49px) scale(1.08); }
+.radial-s2:hover { transform: translate(85px,  49px) scale(1.08); }
+.radial-s3:hover { transform: translate(0px,  98px) scale(1.08); }
+.radial-s4:hover { transform: translate(-85px,  49px) scale(1.08); }
+.radial-s5:hover { transform: translate(-85px, -49px) scale(1.08); }
 .radial-center {
-  position: absolute; left: 50%; top: 50%; width: 72px; height: 72px; border-radius: 50%;
+  position: absolute; left: 50%; top: 50%; width: 68px; height: 68px; border-radius: 50%;
   transform: translate(-50%, -50%);
-  background: linear-gradient(145deg, rgba(255, 183, 3, 0.24), rgba(12, 22, 34, 0.96));
-  border: 2px solid #ffd166; color: #fff6d6; font-family: monospace; cursor: pointer;
+  background: rgba(15, 22, 34, 0.96);
+  border: 1px solid rgba(245, 158, 11, 0.55); color: #fcd34d; font-family: var(--kk-mono, monospace); cursor: pointer;
   display: flex; flex-direction: column; align-items: center; justify-content: center; gap: 1px;
-  box-shadow: 0 0 18px rgba(255, 209, 102, 0.34);
+  box-shadow: 0 0 18px rgba(245, 158, 11, 0.20), inset 0 1px 0 rgba(255, 255, 255, 0.08);
+  transition: transform 0.12s ease, border-color 0.12s ease;
 }
-.radial-center span { font-size: 20px; line-height: 1; }
-.radial-center small { font-size: 9px; font-weight: 900; letter-spacing: 0.4px; }
-.radial-center:hover { transform: translate(-50%, -50%) scale(1.09); border-color: #ffffff; }
+.radial-center span { font-size: 18px; line-height: 1; }
+.radial-center small { font-size: 8.5px; font-weight: 800; letter-spacing: 0.6px; }
+.radial-center:hover { transform: translate(-50%, -50%) scale(1.08); border-color: #fbbf24; color: #ffffff; }
 
 /* Town Gun Shop Cards */
 .gunshop-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(290px, 1fr)); gap: 10px; }

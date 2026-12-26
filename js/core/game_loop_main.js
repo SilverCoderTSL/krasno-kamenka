@@ -10,7 +10,7 @@ Object.assign(KK.Game.prototype, {
     const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.paintFinish) fakeState.paintFinish = rp.paintFinish; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle; if (rp.customPlate) fakeState.customPlate = rp.customPlate; if (rp.plateStyle) fakeState.plateStyle = rp.plateStyle;
     rp.rig = KK.VehicleBuilder.buildVehicle(rp.vehicleId, fakeState, false);
     rp.rig.root.traverse((o) => { if (o.isMesh) o.frustumCulled = false; });
-    const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4"); tag.position.set(0, 3.1, 0); rp.rig.root.add(tag);
+    const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4", { scaleX: 1.85, scaleY: 0.36 }); tag.position.set(0, 2.85, 0); rp.rig.root.add(tag); rp.vehTag = tag;
     this.scene.add(rp.rig.root);
     rp.avatar = KK.VehicleBuilder.buildHumanAvatar(rp.callsign, 0x3a86ff, rp.charProfile || null);
     rp._charSig = rp.charProfile ? JSON.stringify(rp.charProfile) : "";
@@ -23,7 +23,7 @@ Object.assign(KK.Game.prototype, {
     if (rp.rig) { this.scene.remove(rp.rig.root); this._disposeObject3D(rp.rig.root); }
     const fakeState = KK.createDefaultVehicleState(rp.vehicleId); fakeState.paintColor = rp.paintColor; if (rp.paintFinish) fakeState.paintFinish = rp.paintFinish; if (rp.rimStyle) fakeState.rimStyle = rp.rimStyle; if (rp.customPlate) fakeState.customPlate = rp.customPlate; if (rp.plateStyle) fakeState.plateStyle = rp.plateStyle;
     rp.rig = KK.VehicleBuilder.buildVehicle(rp.vehicleId, fakeState, false);
-    const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4"); tag.position.set(0, 3.1, 0); rp.rig.root.add(tag);
+    const tag = KK.VehicleBuilder.createNameSprite(rp.callsign, "#00f5d4", { scaleX: 1.85, scaleY: 0.36 }); tag.position.set(0, 2.85, 0); rp.rig.root.add(tag); rp.vehTag = tag;
     this.scene.add(rp.rig.root);
   },
 
@@ -465,8 +465,11 @@ Object.assign(KK.Game.prototype, {
     } else if (this.onFoot && !this.playerDead && !this.ridingWithPeerId && !this.ridingPlanePeerId && !this.timedWork && !modalOpen) {
       const moveF = (this.keys.KeyW || this.keys.ArrowUp ? 1 : 0) - (this.keys.KeyS || this.keys.ArrowDown ? 1 : 0);
       const moveS = (this.keys.KeyD || this.keys.ArrowRight ? 1 : 0) - (this.keys.KeyA || this.keys.ArrowLeft ? 1 : 0);
-      const spd = (this.keys.ShiftLeft || this.keys.ShiftRight) ? 7.6 : 4.2;
       const isMoving = Math.abs(moveF) > 0.05 || Math.abs(moveS) > 0.05;
+      const wantSprint = !!(this.keys.ShiftLeft || this.keys.ShiftRight) && isMoving;
+      if (wantSprint && this.footCrouching) this.footCrouching = false;
+      const isCrouching = !wantSprint && !!(this.footCrouching || this.keys.ControlLeft);
+      const spd = isCrouching ? 2.15 : (wantSprint ? 7.6 : 4.2);
 
       if (this.walkingOnBoat && this.boats) {
         // Walk freely in boat-local coordinates on a moving ship deck!
@@ -524,9 +527,10 @@ Object.assign(KK.Game.prototype, {
         if (this.world && this.world.getNearbyBuildingColliders) {
           const bCols = this.world.getNearbyBuildingColliders(this.playerFoot.x, this.playerFoot.z);
           const fRad = 0.42;
+          const fHead = isCrouching ? 1.12 : 1.75;
           for (let bi = 0; bi < bCols.length; bi++) {
             const b = bCols[bi];
-            if (this.playerFoot.y > b.yMax || this.playerFoot.y + 1.75 < b.yMin) continue;
+            if (this.playerFoot.y > b.yMax || this.playerFoot.y + fHead < b.yMin) continue;
             const cx = Math.max(b.minX, Math.min(b.maxX, this.playerFoot.x));
             const cz = Math.max(b.minZ, Math.min(b.maxZ, this.playerFoot.z));
             const dx = this.playerFoot.x - cx, dz = this.playerFoot.z - cz;
@@ -644,6 +648,7 @@ Object.assign(KK.Game.prototype, {
           isAiming: this.footAiming,
           aimPitch: this.footAimPitch,
           isJumping: this._footJumpY > 0.08,
+          isCrouching,
           hasArmor: (this.playerArmor || 0) > 0,
           armorTier: this.playerArmorTier || null,
           flashlightOn: !!this.flashlightOn
@@ -2620,6 +2625,7 @@ Object.assign(KK.Game.prototype, {
     netExtra.footBoltFrac = footBoltNet;
     netExtra.footAiming = !!this.footAiming;
     netExtra.footAimPitch = this.footAimPitch || 0;
+    netExtra.footCrouch = !!(this.footCrouching || (this.keys && this.keys.ControlLeft));
     netExtra.footEmote = (this.onFootEmoteTimer > 0 ? this.onFootEmote : null);
     netExtra.parachuting = !!(this.playerParachute && this.playerParachute.active);
     netExtra.chuteOpen = !!(this.playerParachute && this.playerParachute.deployed);
@@ -2696,6 +2702,19 @@ Object.assign(KK.Game.prototype, {
       const rpDistSq = (rp.gx - focusGx) ** 2 + (rp.gz - focusGz) ** 2;
       const rpHideForMode = !!(rp.onFoot || rp.plane || rp.boat);
       const rpVisibleNow = (rpDistSq < 1440000) && !rpHideForMode; // Cull >1.2 km or when on foot / in plane / boat
+      const fovScaleTag = Math.max(0.20, Math.min(1.10, Math.tan(((this.camera ? this.camera.fov : 62) * Math.PI) / 360) / 0.6009));
+      const tagAimFade = (this.footAiming || this.mouseAimHeld || this.navalSightOn) ? 0.16 : 0.90;
+      if (rp.vehTag) {
+        const bx = rp.vehTag.userData._baseScaleX || 1.85, by = rp.vehTag.userData._baseScaleY || 0.36;
+        rp.vehTag.scale.set(bx * fovScaleTag, by * fovScaleTag, 1);
+        if (rp.vehTag.material) rp.vehTag.material.opacity = tagAimFade;
+      }
+      if (rp.avatar && rp.avatar.userData && rp.avatar.userData.tag) {
+        const aTag = rp.avatar.userData.tag;
+        const bx = aTag.userData._baseScaleX || 1.15, by = aTag.userData._baseScaleY || 0.22;
+        aTag.scale.set(bx * fovScaleTag, by * fovScaleTag, 1);
+        if (aTag.material) aTag.material.opacity = tagAimFade;
+      }
       if (rp.rig) {
         rp.rig.root.visible = rpVisibleNow;
         if (rpVisibleNow) {

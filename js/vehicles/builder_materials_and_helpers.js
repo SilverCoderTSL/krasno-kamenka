@@ -408,20 +408,34 @@ Object.assign(KK.VehicleBuilder, {
     return tex;
   },
 
-  createNameSprite(text, color = "#ffffff") {
+  createNameSprite(text, color = "#ffffff", opts = null) {
     const canvas = document.createElement("canvas");
-    canvas.width = 256; canvas.height = 64;
+    canvas.width = 512; canvas.height = 96;
     const ctx = canvas.getContext("2d");
-    ctx.fillStyle = "rgba(10, 14, 20, 0.72)";
-    ctx.fillRect(8, 12, 240, 40);
-    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.strokeRect(8, 12, 240, 40);
-    ctx.fillStyle = color; ctx.font = "bold 24px monospace";
+    const lbl = String(text || "").slice(0, 18);
+    ctx.font = "700 34px system-ui, -apple-system, 'Segoe UI', monospace";
+    const tw = Math.min(440, Math.max(130, ctx.measureText(lbl).width + 44));
+    const rx = (512 - tw) * 0.5, ry = 18, rh = 60, rad = 16;
+    ctx.fillStyle = "rgba(10, 15, 24, 0.78)";
+    ctx.beginPath();
+    ctx.moveTo(rx + rad, ry); ctx.lineTo(rx + tw - rad, ry); ctx.quadraticCurveTo(rx + tw, ry, rx + tw, ry + rad);
+    ctx.lineTo(rx + tw, ry + rh - rad); ctx.quadraticCurveTo(rx + tw, ry + rh, rx + tw - rad, ry + rh);
+    ctx.lineTo(rx + rad, ry + rh); ctx.quadraticCurveTo(rx, ry + rh, rx, ry + rh - rad);
+    ctx.lineTo(rx, ry + rad); ctx.quadraticCurveTo(rx, ry, rx + rad, ry); ctx.closePath();
+    ctx.fill();
+    ctx.strokeStyle = color; ctx.lineWidth = 3; ctx.stroke();
+    ctx.fillStyle = color;
     ctx.textAlign = "center"; ctx.textBaseline = "middle";
-    ctx.fillText(text.slice(0, 16), 128, 33);
+    ctx.fillText(lbl, 256, 49);
     const tex = new THREE.CanvasTexture(canvas);
-    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const depthTest = !!(opts && opts.depthTest);
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest, opacity: 0.92 });
     const spr = new THREE.Sprite(mat);
-    spr.scale.set(3.2, 0.8, 1);
+    const sx = (opts && opts.scaleX) || 1.55;
+    const sy = (opts && opts.scaleY) || 0.30;
+    spr.scale.set(sx, sy, 1);
+    spr.userData._baseScaleX = sx;
+    spr.userData._baseScaleY = sy;
     return spr;
   },
 

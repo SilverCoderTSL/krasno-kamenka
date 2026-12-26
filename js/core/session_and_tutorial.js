@@ -1091,7 +1091,8 @@ Object.assign(KK.Game.prototype, {
     if (this.progression) this.progression.unlock("mosin_shot");
     const dmgVal = w.damage || 35;
     const calMm = (this.equippedWeaponId === "toz34") ? 18.5 : (parseFloat(String(w.caliber || "7.62")) || 7.62);
-    const recoilAmt = dmgVal >= 70 ? 0.055 : (w.pellets > 1 ? 0.065 : (w.auto ? 0.022 : 0.032));
+    const isCrouched = !!(this.footCrouching || (this.keys && this.keys.ControlLeft));
+    const recoilAmt = (dmgVal >= 70 ? 0.055 : (w.pellets > 1 ? 0.065 : (w.auto ? 0.022 : 0.032))) * (isCrouched ? 0.62 : 1.0);
 
     this.playerFoot.yaw = this.camOrbitYaw;
     this.footAimPitch = Math.max(-1.05, Math.min(1.15, -this.camOrbitPitch));
@@ -1100,7 +1101,7 @@ Object.assign(KK.Game.prototype, {
       this.localAvatar.rotation.y = this.playerFoot.yaw;
       if (this.localAvatar.userData.animate) {
         this.localAvatar.userData.animate(this.playerFoot.walkPhase || 0, false, false, false, false, this.equippedWeaponId, {
-          isAiming: this.footAiming, aimPitch: this.footAimPitch, isJumping: this._footJumpY > 0.08
+          isAiming: this.footAiming, aimPitch: this.footAimPitch, isJumping: this._footJumpY > 0.08, isCrouching: isCrouched
         });
       }
     }
@@ -1118,7 +1119,7 @@ Object.assign(KK.Game.prototype, {
       const cp = Math.cos(this.footAimPitch || 0), sp = Math.sin(this.footAimPitch || 0);
       barrelDir.set(sinY * cp, sp, cosY * cp).normalize();
       ox = this.playerFoot.x + sinY * 0.65 - cosY * 0.24;
-      oy = this.playerFoot.y + 1.38;
+      oy = this.playerFoot.y + (isCrouched ? 0.96 : 1.38);
       oz = this.playerFoot.z + cosY * 0.65 + sinY * 0.24;
     }
 
@@ -1226,7 +1227,7 @@ Object.assign(KK.Game.prototype, {
     }
 
     const pellets = w.pellets || 1;
-    const spread = (w.spread || 0.01) * (this.footAiming ? 0.22 : 0.85);
+    const spread = (w.spread || 0.01) * (this.footAiming ? 0.22 : 0.85) * (isCrouched ? 0.65 : 1.0);
     let bestHitTag = null;
     let bestHitKind = null;
     let netEndPt = null;

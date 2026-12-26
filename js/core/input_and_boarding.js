@@ -609,9 +609,17 @@ Object.assign(KK.Game.prototype, {
           e.preventDefault();
           this.boardNearbyFriendVehicle();
         }
+        else if (code === "KeyC" && !e.repeat && !this.ridingWithPeerId && !this.ridingPlanePeerId) {
+          this.footCrouching = !this.footCrouching;
+        }
+        else if (code === "KeyB" && !e.repeat && !this.ridingWithPeerId && !this.ridingPlanePeerId) {
+          if (this._radialWheelOpen) this.closeRadialEmoteWheel();
+          else this.openRadialEmoteWheel(window.innerWidth * 0.5, window.innerHeight * 0.5);
+        }
         else if (code === "KeyR") this.reloadEquippedWeapon();
         else if (code === "KeyH" && !e.repeat) this.startArmoryHoldup();
         else if (code === "Space" && !e.repeat) {
+          this.footCrouching = false;
           if (this.playerParachute && this.playerParachute.active) {
             const pa = this.playerParachute;
             if (!pa.deployed) {
