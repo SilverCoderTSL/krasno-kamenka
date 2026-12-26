@@ -688,7 +688,8 @@ Object.assign(KK.UIManager.prototype, {
       const fltWarns = [];
       if ((activePlane.fireLevel || 0) > 0.05) fltWarns.push("🔥 ENGINE FIRE! CUT THROTTLE [S] & DIVE TO EXTINGUISH!");
       if ((activePlane.overspeedSec || 0) > 0.25) fltWarns.push("⚠ OVERSPEED — REDUCE THROTTLE! WING FLUTTER!");
-      if ((activePlane.pilotGStamina !== undefined ? activePlane.pilotGStamina : 1) < 0.28) fltWarns.push("⚠ G-LOC BLACKOUT — EASE STICK!");
+      if ((activePlane.glocTimer || 0) > 0) fltWarns.push(`⚫ G-LOC UNCONSCIOUS (${activePlane.glocTimer.toFixed(1)}s) — CONTROLS LOCKED!`);
+      else if ((activePlane.pilotGStamina !== undefined ? activePlane.pilotGStamina : 1) < 0.28) fltWarns.push("⚠ G-LOC BLACKOUT — EASE STICK!");
       if (engTemp >= 104) fltWarns.push(`🔥 ENGINE OVERHEAT (${engTemp}°C) — EASE WEP!`);
       if (activePlane.ceilingFlameout) fltWarns.push("🔥 ENGINE FLAMEOUT — DESCEND BELOW SERVICE CEILING!");
       else if (ceilFrac >= 0.92) fltWarns.push(`⚠ APPROACHING SERVICE CEILING (${Math.round(ceilM)}m) — THIN AIR!`);

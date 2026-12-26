@@ -732,6 +732,50 @@ Object.assign(KK.PlaneManager.prototype, {
       game.aiFortress.appendRadarTargets(out, originX, originY, originZ, maxRange, airOnly, passSector);
     }
 
+    // v32.24.0 Naval Fleet Surface Contacts (Enemy Warships, Spawned Boats, Remote Player Ships)
+    if (!airOnly && game && game.boats) {
+      const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+      const shipRange = Math.max(maxRange, 6200);
+      const pushShip = (b, src, idPrefix) => {
+        if (!b || b.sunk || b.dead || (b.hp !== undefined && b.hp <= 0)) return;
+        const bx = b.gx !== undefined ? b.gx : (b.x || 0);
+        const bz = b.gz !== undefined ? b.gz : (b.z || 0);
+        const by = seaL + ((b.spec && b.spec.length > 60) ? 10.5 : 4.5);
+        const d = Math.hypot(bx - originX, by - originY, bz - originZ);
+        if (d <= shipRange && passSector(bx, bz)) {
+          const hdg = b.heading || b.yaw || 0;
+          const spd = b.spd !== undefined ? b.spd : (b.speedMs || 0);
+          out.push({
+            id: idPrefix + (b.id || b.peerId || Math.round(bx)),
+            kind: "SURF",
+            source: src,
+            name: (b.name || (b.spec && b.spec.name) || "WARSHIP").toUpperCase(),
+            gx: bx, gy: by, gz: bz,
+            vx: b.vx !== undefined ? b.vx : Math.sin(hdg) * spd,
+            vy: 0,
+            vz: b.vz !== undefined ? b.vz : Math.cos(hdg) * spd,
+            dist: d,
+            hp: b.hp || 100,
+            maxHp: b.maxHp || (b.spec && b.spec.maxHp) || 100,
+            ref: b,
+            peerId: b.peerId || null
+          });
+        }
+      };
+      if (Array.isArray(game.boats.enemyBoats)) {
+        for (let i = 0; i < game.boats.enemyBoats.length; i++) pushShip(game.boats.enemyBoats[i], "enemy_boat", "eship:");
+      }
+      if (Array.isArray(game.boats.spawnedBoats)) {
+        for (let i = 0; i < game.boats.spawnedBoats.length; i++) {
+          const sb = game.boats.spawnedBoats[i];
+          if (sb && sb !== game.boats.activeBoat) pushShip(sb, "spawned_boat", "sship:");
+        }
+      }
+      if (game.boats.remoteBoats && typeof game.boats.remoteBoats.forEach === "function") {
+        game.boats.remoteBoats.forEach((rb) => pushShip(rb, "remote_boat", "rship:"));
+      }
+    }
+
     out.sort((a, b) => a.dist - b.dist);
     return out;
   },
@@ -768,17 +812,49 @@ Object.assign(KK.PlaneManager.prototype, {
     const ox = ap ? ap.gx : (onFoot ? game.playerFoot.x : (game && game.vehicle ? game.vehicle.pos.x : 0));
     const oy = ap ? ap.gy : (onFoot ? (game.playerFoot.y + 1.65) : (game && game.vehicle ? game.vehicle.pos.y + 2.2 : 0));
     const oz = ap ? ap.gz : (onFoot ? game.playerFoot.z : (game && game.vehicle ? game.vehicle.pos.z : 0));
-    const list = this._collectRadarTargets(game, ox, oy, oz, airOnly ? 2800 : 4800, airOnly);
+    const list = this._collectRadarTargets(game, ox, oy, oz, airOnly ? 2800 : 5400, airOnly);
     if (list.length === 0) {
       this.lockedTargetId = null;
       this.lockProgress = 0;
-      if (game && game.ui) game.ui.toast("📡 RADAR: No targets in range.", true);
       return null;
+    }
+    // Boresight Acquisition Circle Lock: prioritize targets inside the screen-center acquisition circle!
+    const cam = game && game.camera;
+    if (cam && this.world) {
+      const camFwd = this._tmpV2;
+      const toTgt = this._tmpV3;
+      cam.getWorldDirection(camFwd);
+      const inCircle = [];
+      const wm = ap ? (ap.weaponMode || "CANNON") : "AAM";
+      const wantKind = wm === "AAM" ? "AIR" : (wm === "AGM" ? "SURFACE" : null);
+      for (let i = 0; i < list.length; i++) {
+        const t = list[i];
+        this.world.toLocal(t.gx, t.gy, t.gz, this._tmpV1);
+        if (toTgt.copy(this._tmpV1).sub(cam.position).dot(camFwd) <= 0.5) continue;
+        this._tmpV1.project(cam);
+        if (this._tmpV1.z >= 1.0) continue;
+        const ndcR = Math.hypot(this._tmpV1.x, this._tmpV1.y);
+        if (ndcR <= 0.28) {
+          const kindMatch = !wantKind || (wantKind === "AIR" ? t.kind === "AIR" : (t.kind === "GND" || t.kind === "SURF" || t.kind === "KAIJU"));
+          inCircle.push({ t, score: ndcR + (kindMatch ? 0 : 0.18) });
+        }
+      }
+      if (inCircle.length > 0) {
+        inCircle.sort((a, b) => a.score - b.score);
+        const curInIdx = inCircle.findIndex((x) => x.t.id === this.lockedTargetId);
+        const pick = (curInIdx >= 0 && inCircle.length > 1)
+          ? inCircle[(curInIdx + 1) % inCircle.length].t
+          : inCircle[0].t;
+        this.lockedTargetId = pick.id;
+        this.lockProgress = 0.85;
+        if (game && game.audio && game.audio.playRadarCycle) game.audio.playRadarCycle();
+        return pick;
+      }
     }
     const curIdx = list.findIndex((t) => t.id === this.lockedTargetId);
     const next = list[(curIdx + 1) % list.length];
     this.lockedTargetId = next.id;
-    this.lockProgress = 0.25;
+    this.lockProgress = 0.35;
     if (game && game.audio && game.audio.playRadarCycle) game.audio.playRadarCycle();
     return next;
   },
@@ -1015,18 +1091,20 @@ Object.assign(KK.PlaneManager.prototype, {
         noseCross.classList.add("hidden");
       }
     }
-    const isAamMode = !!(showPlaneHud && ap.spec.military && (ap.weaponMode || "CANNON") === "AAM" && (ap.ammoAAM || 0) > 0);
-    const aamLocked = !!(isAamMode && locked && this.lockProgress >= 0.95);
+    const wmNow = ap ? (ap.weaponMode || "CANNON") : "CANNON";
+    const isRadarWpn = !!(showPlaneHud && ap.spec.military && ((wmNow === "AAM" && (ap.ammoAAM || 0) > 0) || (wmNow === "AGM" && (ap.ammoAGM || 0) > 0)));
+    const isAamMode = !!(showPlaneHud && ap.spec.military && wmNow === "AAM" && (ap.ammoAAM || 0) > 0);
+    const seekerLocked = !!(isRadarWpn && locked && this.lockProgress >= 0.95);
     if (seekerOut) {
-      if (isAamMode) {
+      if (isRadarWpn) {
         seekerOut.classList.remove("hidden");
-        seekerOut.classList.toggle("locked", aamLocked);
+        seekerOut.classList.toggle("locked", seekerLocked);
       } else {
         seekerOut.classList.add("hidden");
       }
     }
     if (game.audio && game.audio.updateSeekerGrowl) {
-      game.audio.updateSeekerGrowl(isAamMode, aamLocked, this.lockProgress || 0);
+      game.audio.updateSeekerGrowl(isRadarWpn, seekerLocked, this.lockProgress || 0);
     }
     {
       const wm = ap ? (ap.weaponMode || "CANNON") : "CANNON";
@@ -1959,7 +2037,7 @@ Object.assign(KK.PlaneManager.prototype, {
     else if (plane.missileMode === "AGM") kind = "AGM";
     else {
       if (locked && locked.kind === "AIR" && plane.ammoAAM > 0) kind = "AAM";
-      else if (locked && (locked.kind === "GND" || locked.kind === "KAIJU") && plane.ammoAGM > 0) kind = "AGM";
+      else if (locked && (locked.kind === "GND" || locked.kind === "SURF" || locked.kind === "KAIJU") && plane.ammoAGM > 0) kind = "AGM";
       else if (plane.ammoAGM > 0) kind = "AGM";
       else kind = "AAM";
     }
@@ -1992,7 +2070,7 @@ Object.assign(KK.PlaneManager.prototype, {
     const initSpd = Math.max(195, plane.speedMs + 95);
     const vx = this._tmpFwd.x * initSpd, vy = this._tmpFwd.y * initSpd, vz = this._tmpFwd.z * initSpd;
 
-    const guideTarget = (locked && (locked.kind === "KAIJU" || (kind === "AAM" && locked.kind === "AIR") || (kind === "AGM" && locked.kind === "GND"))) ? locked : null;
+    const guideTarget = (locked && (locked.kind === "KAIJU" || (kind === "AAM" && locked.kind === "AIR") || (kind === "AGM" && (locked.kind === "GND" || locked.kind === "SURF")))) ? locked : null;
     this._spawnGuidedMissile(ox, oy, oz, vx, vy, vz, kind, guideTarget, true, game);
 
     if (game && game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(kind === "AAM");
@@ -2088,6 +2166,12 @@ Object.assign(KK.PlaneManager.prototype, {
           ty = (ref.gy || 0) + (m.targetRef.source === "fortress_inst" ? 3.0 : 0);
           tz = ref.gz || 0;
           tgtValid = true;
+        } else if ((m.targetRef.source === "enemy_boat" || m.targetRef.source === "spawned_boat" || m.targetRef.source === "remote_boat") && ref && !ref.sunk && !ref.dead && (ref.hp === undefined || ref.hp > 0)) {
+          const seaL0 = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
+          tx = ref.gx !== undefined ? ref.gx : (ref.x || 0);
+          tz = ref.gz !== undefined ? ref.gz : (ref.z || 0);
+          ty = seaL0 + ((ref.spec && ref.spec.length > 60) ? 9.5 : 4.0);
+          tgtValid = true;
         }
       }
 
@@ -2148,27 +2232,70 @@ Object.assign(KK.PlaneManager.prototype, {
       }
 
       const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-      const gh = Math.max(seaL, this.world.getTerrainInfo(m.gx, m.gz, false).height);
+      const thM = this.world.getTerrainInfo(m.gx, m.gz, false).height;
+      const gh = Math.max(seaL, thM);
       let detonated = (m.gy <= gh + 0.4 || m.life <= 0);
       let directTarget = null;
       if (!detonated && tgtValid && tx !== null) {
-        const prox = (m.targetRef && (m.targetRef.kind === "KAIJU" || m.targetRef.source === "ocean_cryptid")) ? 32.0 : ((m.targetRef && m.targetRef.source === "mecha") ? 22.0 : (m.kind === "AAM" ? 16.5 : 12.5));
+        const prox = (m.targetRef && (m.targetRef.kind === "KAIJU" || m.targetRef.source === "ocean_cryptid"))
+          ? 32.0
+          : ((m.targetRef && m.targetRef.kind === "SURF")
+            ? 22.0
+            : ((m.targetRef && m.targetRef.source === "mecha") ? 22.0 : (m.kind === "AAM" ? 16.5 : 12.5)));
         if (Math.hypot(tx - m.gx, ty - m.gy, tz - m.gz) < prox) {
           detonated = true;
           directTarget = m.targetRef;
         }
       }
+      if (!detonated && m.fromLocal && game && game.boats && game.boats.raycastBoatHit && (m.kind === "BOMB" || m.kind === "AGM" || m.kind === "ROCKET")) {
+        const stepLen = Math.hypot(m.vx * dt, m.vy * dt, m.vz * dt);
+        if (stepLen > 0.1) {
+          const oxB = m.gx - m.vx * dt, oyB = m.gy - m.vy * dt, ozB = m.gz - m.vz * dt;
+          const bHit = game.boats.raycastBoatHit(oxB, oyB, ozB, (m.vx * dt) / stepLen, (m.vy * dt) / stepLen, (m.vz * dt) / stepLen, stepLen + 2.0, {
+            caliberMm: m.kind === "BOMB" ? 406 : (m.kind === "AGM" ? 203 : 80),
+            shellType: "HE",
+            dmg: m.kind === "BOMB" ? 780 : (m.kind === "AGM" ? 460 : 140),
+            source: m.kind === "BOMB" ? "AIR-DROPPED BOMB" : (m.kind === "AGM" ? "ANTI-SHIP AGM" : "AIR ROCKET"),
+            game
+          });
+          if (bHit && bHit.hit) {
+            m.gx = bHit.x; m.gy = bHit.y; m.gz = bHit.z;
+            detonated = true;
+            if (game.showCombatHitmarker) game.showCombatHitmarker(bHit.isKill ? "kill" : "crit", bHit.isKill ? "WARSHIP SUNK!" : `${m.kind} DIRECT HIT!`);
+          }
+        }
+      }
 
       if (detonated) {
         const hitY = Math.max(gh + 0.5, m.gy);
+        const hitWaterM = (thM <= seaL + 0.3 && m.gy <= seaL + 2.5);
         const blastScale = m.kind === "BOMB" ? 7.8 : (m.kind === "AGM" ? 4.8 : (m.kind === "ROCKET" ? 2.6 : 3.6));
         if (game && game.particles) {
-          game.particles.emitCrashBurst(m.gx, hitY, m.gz, blastScale, "rock", game.weather ? game.weather.weather : "clear");
+          if (hitWaterM) {
+            game.particles.emitWaterSplash(m.gx, seaL + 1.0, m.gz, m.kind === "BOMB" ? 13.0 : (m.kind === "AGM" ? 7.5 : 4.0));
+          } else {
+            game.particles.emitCrashBurst(m.gx, hitY, m.gz, blastScale, "rock", game.weather ? game.weather.weather : "clear");
+          }
         }
         if (game && game.audio && game.audio.playArtilleryExplosion) {
           game.audio.playArtilleryExplosion(m.kind === "BOMB" ? 1.15 : (m.kind === "AGM" ? 0.85 : 0.65));
         }
+        if (!hitWaterM && m.gy <= thM + 4.0 && this.world && this.world.addCrater && (m.kind === "BOMB" || m.kind === "AGM" || m.kind === "ROCKET")) {
+          const crR = m.kind === "BOMB" ? 13.5 : (m.kind === "AGM" ? 7.5 : 4.0);
+          const crD = m.kind === "BOMB" ? 3.4  : (m.kind === "AGM" ? 2.0 : 1.1);
+          if (this.world.addCrater(m.gx, m.gz, crR, crD) && m.fromLocal && game && game.network && game.network.send) {
+            game.network.send({ type: "crater_add", x: m.gx, z: m.gz, r: crR, d: crD });
+          }
+        }
         if (m.fromLocal && game) {
+          if (game.boats && game.boats.applyNavalExplosionAt && (m.kind === "BOMB" || m.kind === "AGM" || m.kind === "ROCKET")) {
+            const nRad = m.kind === "BOMB" ? 48.0 : (m.kind === "AGM" ? 34.0 : 16.0);
+            const nDmg = m.kind === "BOMB" ? 680  : (m.kind === "AGM" ? 440  : 140);
+            game.boats.applyNavalExplosionAt(m.gx, hitY, m.gz, nRad, nDmg, {
+              source: m.kind === "BOMB" ? "AIR-DROPPED BOMB" : (m.kind === "AGM" ? "ANTI-SHIP AGM" : "AIR ROCKET"),
+              game
+            });
+          }
           if (m.kind === "BOMB" || m.kind === "ROCKET") {
             const rad = m.kind === "BOMB" ? 40.0 : 14.0;
             const dmg = m.kind === "BOMB" ? 700 : 140;

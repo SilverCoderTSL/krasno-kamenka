@@ -938,7 +938,27 @@ Object.assign(KK.BoatManager.prototype, {
             game.particles.emitWaterSplash(sh.gx, seaL + (isBBSh ? 9.5 : 4.5), sh.gz, isBBSh ? 8.5 : (sh.cal >= 100 ? 4.2 : 2.2));
             if (isBBSh) game.particles.emitWaterSplash(sh.gx, seaL + 16.5, sh.gz, 5.2);
           } else {
-            game.particles.emitCrashBurst(sh.gx, iy, sh.gz, sh.cal >= 200 ? 6.2 : (sh.cal >= 100 ? 3.2 : 1.6), "rock", "clear");
+            const isBBSh = sh.cal >= 300;
+            const isCrSh = sh.cal >= 150;
+            game.particles.emitCrashBurst(sh.gx, iy, sh.gz, isBBSh ? 9.5 : (isCrSh ? 5.8 : (sh.cal >= 100 ? 3.4 : 1.8)), "rock", "clear");
+            if (isBBSh) {
+              game.particles.emitCrashBurst(sh.gx, iy + 5.0, sh.gz, 6.8, "sand", "clear");
+            }
+          }
+        }
+        if (!hitWater && this.world && this.world.addCrater) {
+          const crR = sh.cal >= 400 ? 16.5 : (sh.cal >= 300 ? 13.5 : (sh.cal >= 150 ? 9.5 : (sh.cal >= 100 ? 6.5 : 3.8)));
+          const crD = sh.cal >= 400 ? 4.4  : (sh.cal >= 300 ? 3.5  : (sh.cal >= 150 ? 2.5 : (sh.cal >= 100 ? 1.8 : 1.0)));
+          if (this.world.addCrater(sh.gx, sh.gz, crR, crD) && sh.fromPlayer && game && game.network && game.network.send) {
+            game.network.send({ type: "crater_add", x: sh.gx, z: sh.gz, r: crR, d: crD });
+          }
+          if (game && game.audio && game.audio.playArtilleryExplosion) {
+            const lp = game._getLiveListenerPos ? game._getLiveListenerPos() : (game.vehicle ? game.vehicle.pos : null);
+            const distM = lp ? Math.hypot(sh.gx - lp.x, sh.gz - lp.z) : 120;
+            if (distM < 900) {
+              const vol = Math.max(0.18, Math.min(1.15, (sh.cal >= 300 ? 1.15 : 0.72) * (1.0 - distM / 950)));
+              game.audio.playArtilleryExplosion(vol);
+            }
           }
         }
         if (sh.fromPlayer && game) {

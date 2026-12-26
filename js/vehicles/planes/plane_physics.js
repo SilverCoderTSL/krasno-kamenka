@@ -435,10 +435,21 @@ Object.assign(KK.PlaneManager.prototype, {
               + ((mods && mods.avionics && avionicsFrac < 0.40) ? Math.sin(performance.now() * 0.009) * 0.12 : 0);
 
             const heavyInertia = isMriyaClass ? 0.30 : (isIl76Class ? 0.46 : ((sp.wingspan || 14) > 24 ? 0.65 : 1.0));
+            // Real G-LOC / Blackout control authority loss
+            if (p.glocTimer === undefined) p.glocTimer = 0;
+            if (p.glocTimer > 0) p.glocTimer = Math.max(0, p.glocTimer - stepDt);
+            const maxGLocVisual = Math.max(p.blackoutLevel || 0, p.redoutLevel || 0);
+            const gCtrlScale = p.glocTimer > 0
+              ? 0.0
+              : (maxGLocVisual > 0.55 ? Math.max(0.16, 1.0 - (maxGLocVisual - 0.55) * 1.85) : 1.0);
+            const effRoll  = ctrlRoll  * gCtrlScale;
+            const effPitch = ctrlPitch * gCtrlScale;
+            const effYaw   = ctrlYaw   * gCtrlScale;
+
             const rollCtrlScale = (0.45 + 0.55 * wingLiftFrac) * tvcAgilMult;
-            const tRollRate  = ctrlRoll * (sp.rollRate || 2.2) * ctrlAuth * rollCtrlScale + wingRollTorque;
-            const tPitchRate = ctrlPitch * (sp.pitchRate || 1.5) * ctrlAuth * tailAuth * flapTurnBoost * tvcAgilMult + tailFlutter;
-            const tYawRate   = ctrlYaw * (sp.turnRate || 1.1) * 0.72 * ctrlAuth * tailAuth + engYawPull;
+            const tRollRate  = effRoll  * (sp.rollRate || 2.2) * ctrlAuth * rollCtrlScale + wingRollTorque;
+            const tPitchRate = effPitch * (sp.pitchRate || 1.5) * ctrlAuth * tailAuth * flapTurnBoost * tvcAgilMult + tailFlutter;
+            const tYawRate   = effYaw   * (sp.turnRate || 1.1) * 0.72 * ctrlAuth * tailAuth + engYawPull;
 
             p.angRoll  += (tRollRate  - p.angRoll)  * Math.min(1, stepDt * 7.8 * heavyInertia);
             p.angPitch += (tPitchRate - p.angPitch) * Math.min(1, stepDt * 7.2 * heavyInertia);
@@ -447,7 +458,7 @@ Object.assign(KK.PlaneManager.prototype, {
             this._tmpQ2.setFromEuler(this._tmpE.set(p.angPitch * stepDt, p.angYaw * stepDt, p.angRoll * stepDt, "YXZ"));
             p.quat.multiply(this._tmpQ2).normalize();
 
-            if (input.autopilotHold) {
+            if (input.autopilotHold && p.glocTimer <= 0) {
               this._tmpE.setFromQuaternion(p.quat, "YXZ");
               this._tmpE.z *= Math.exp(-2.4 * stepDt);
               this._tmpE.x *= Math.exp(-1.5 * stepDt);
@@ -481,12 +492,18 @@ Object.assign(KK.PlaneManager.prototype, {
               p.pilotGStamina = Math.min(1.0, p.pilotGStamina + 0.26 * stepDt);
             }
             // Gradual blackout (positive G fatigue) and separate gradual redout (strong negative G < -2.35G only!)
-            const tgtBlack = p.gLoad > 2.5 ? Math.max(0, Math.min(1, (0.76 - p.pilotGStamina) / 0.76)) : 0;
-            p.blackoutLevel += (tgtBlack - p.blackoutLevel) * (1.0 - Math.exp(-(tgtBlack > p.blackoutLevel ? 2.2 : 1.8) * stepDt));
+            const tgtBlack = p.glocTimer > 0 ? 1.0 : (p.gLoad > 2.5 ? Math.max(0, Math.min(1, (0.76 - p.pilotGStamina) / 0.76)) : 0);
+            p.blackoutLevel += (tgtBlack - p.blackoutLevel) * (1.0 - Math.exp(-(tgtBlack > p.blackoutLevel ? 2.4 : 1.8) * stepDt));
             if (p.gLoad < -2.35) {
               p.redoutLevel = Math.min(1.0, p.redoutLevel + ((-p.gLoad - 2.30) * 0.28) * stepDt);
             } else {
               p.redoutLevel = Math.max(0.0, p.redoutLevel - 0.65 * stepDt);
+            }
+            // Trigger full G-LOC unconsciousness when stamina bottoms out or blackout/redout saturates
+            if (p.glocTimer <= 0 && (p.blackoutLevel >= 0.94 || p.redoutLevel >= 0.94 || (p.pilotGStamina <= 0.03 && Math.abs(p.gLoad) > 5.5))) {
+              p.glocTimer = 2.8;
+              p.blackoutLevel = 1.0;
+              if (isActive && game && game.audio && game.audio.playGStrain) game.audio.playGStrain(1.0);
             }
             // Over-G structural stress warning & buffet above aircraft G-limit
             if (p.gLoad > gLimP || p.gLoad < gLimN) {

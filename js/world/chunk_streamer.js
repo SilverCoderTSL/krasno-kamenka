@@ -300,7 +300,7 @@ Object.assign(KK.World.prototype, {
     for (const tw of KK.TOWNS) if (Math.hypot(gx - tw.x, gz - tw.z) < 95) return false;
     for (const br of KK.BRIDGES) if (Math.hypot(gx - br.x, gz - br.z) < 42) return false;
     this.craters.push({ x: gx, z: gz, r: radius, d: depth });
-    if (this.craters.length > 120) this.craters.shift();
+    if (this.craters.length > 160) this.craters.shift();
     this._invalidateChunksNear(gx, gz, radius + 12);
     return true;
   },
