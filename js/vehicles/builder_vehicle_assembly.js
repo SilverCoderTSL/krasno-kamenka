@@ -2941,7 +2941,7 @@ Object.assign(KK.VehicleBuilder, {
 
         if (trackSys && typeof trackSys.update === "function" && !state.skipTracks) {
           trackSys.update(dt, state.speedKmh || 0, state.steer || 0, state);
-        } else if (trackSys && trackSys.left && trackSys.right && !state.skipTracks && (wheelAssemblies.length === 12 || wheelAssemblies.length === 14)) {
+        } else if (trackSys && trackSys.left && trackSys.right && !state.skipTracks && (wheelAssemblies.length >= 8 && wheelAssemblies.length % 2 === 0)) {
           const zAxis = _trkZAxis;
           const updateClosedTrack = (sideObj, isRight) => {
             const trkHp = isRight ? (state.trackR !== undefined ? state.trackR : 100) : (state.trackL !== undefined ? state.trackL : 100);
@@ -2997,6 +2997,9 @@ Object.assign(KK.VehicleBuilder, {
                 seg.scale.set(1, 1, len + 0.16);
                 seg.quaternion.setFromUnitVectors(zAxis, _trkDir.normalize());
               }
+            }
+            for (let s = nSeg; s < sideObj.loopSpans.length; s++) {
+              sideObj.loopSpans[s].visible = false;
             }
 
             const scrollDist = (avgSpin * 0.44);

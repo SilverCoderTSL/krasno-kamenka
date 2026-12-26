@@ -78,8 +78,9 @@
     const rand = seededRand(seed);
 
     const palettes = {
-      olive_drab:  ["#495339", "#3c452e", "#586346"],
-      soviet_4bo:  ["#3f4d34", "#333f29", "#4f5f41"],
+      olive_drab:   ["#495339", "#3c452e", "#586346"],
+      us_patton_od: ["#56563b", "#464730", "#686949"],
+      soviet_4bo:   ["#3a4e30", "#2f4026", "#49603d"],
       dunkelgelb:  ["#b5a06d", "#a5905e", "#c2ae7a"],
       panther_3t:  ["#b8a26d", "#5b6944", "#704231"],
       brit_green:  ["#3a4332", "#31392a", "#444e3b"],

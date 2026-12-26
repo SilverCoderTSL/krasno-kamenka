@@ -115,14 +115,25 @@ KK.VehicleBuilder.registerCar("tm_t55", function(ctx) {
 
   // 2. LIVE TORSION-BAR TRACKS & 5 SCULPTED STARFISH ROADWHEELS (ICONIC 1-2 GAP!)
   const trackSprockets = [], trackIdlers = [], roadWheelsL = [], roadWheelsR = [];
-  const wheelZs = [2.16, 0.90, -0.06, -1.02, -1.98];
+  // Back-to-front order so syncRoadWheels maps 1:1 to spec.wheels[L5..L1]
+  const wheelZs = [-1.98, -1.02, -0.06, 0.90, 2.16];
   for (const sx of [-1, 1]) {
     const tx = sx * 1.32;
     const spr = new THREE.Group();
     spr.position.set(tx, 0.76, -2.74);
-    spr.add(TM.makeCyl(0.36, 0.36, 0.54, 14, matSteel, 0, 0, 0, 0, 0, Math.PI * 0.5));
-    spr.add(TM.makeCyl(0.15, 0.15, 0.60, 10, matSteelDk, 0, 0, 0, 0, 0, Math.PI * 0.5));
-    const idl = TM.makeCyl(0.34, 0.34, 0.52, 14, matSteelDk, tx, 0.76, 2.76, 0, 0, Math.PI * 0.5);
+    spr.add(TM.makeCyl(0.35, 0.35, 0.54, 14, matSteel, 0, 0, 0, 0, 0, Math.PI * 0.5));
+    spr.add(TM.makeCyl(0.16, 0.16, 0.60, 10, matSteelDk, 0, 0, 0, 0, 0, Math.PI * 0.5));
+    for (let t = 0; t < 10; t++) {
+      const a = (t / 10) * Math.PI * 2;
+      spr.add(TM.makeBox(0.58, 0.06, 0.08, matSteelDk, 0, Math.sin(a) * 0.36, Math.cos(a) * 0.36, a, 0, 0));
+    }
+    const idl = new THREE.Group();
+    idl.position.set(tx, 0.76, 2.76);
+    idl.add(TM.makeCyl(0.33, 0.33, 0.52, 14, matSteelDk, 0, 0, 0, 0, 0, Math.PI * 0.5));
+    for (let spk = 0; spk < 4; spk++) {
+      const a = (spk / 4) * Math.PI * 2;
+      idl.add(TM.makeBox(0.56, 0.06, 0.24, matSteel, 0, Math.sin(a) * 0.15, Math.cos(a) * 0.15, a, 0, 0));
+    }
     chassis.add(spr, idl);
     trackSprockets.push(spr); trackIdlers.push(idl);
     const rwList = sx < 0 ? roadWheelsL : roadWheelsR;
@@ -130,15 +141,15 @@ KK.VehicleBuilder.registerCar("tm_t55", function(ctx) {
       const wg = new THREE.Group();
       wg.position.set(tx, 0.44, wheelZs[w]);
       wg.userData.wheelR = 0.405;
-      // Rubber tire band + recessed steel dish + 5 iconic starfish radial ribs + bolted hubcap
+      // Rubber tire band + recessed dark dish + 5 bold Soviet starfish spokes + bolted steel hubcap
       wg.add(TM.makeCyl(0.405, 0.405, 0.50, 18, matTrack, 0, 0, 0, 0, 0, Math.PI * 0.5));
       wg.add(TM.makeCyl(0.335, 0.335, 0.46, 16, matDark,  0, 0, 0, 0, 0, Math.PI * 0.5));
-      wg.add(TM.makeCyl(0.320, 0.320, 0.52, 16, matHull,  0, 0, 0, 0, 0, Math.PI * 0.5));
+      wg.add(TM.makeCyl(0.310, 0.310, 0.50, 16, matHull,  0, 0, 0, 0, 0, Math.PI * 0.5));
       for (let spk = 0; spk < 5; spk++) {
         const a = (spk / 5) * Math.PI * 2;
-        wg.add(TM.makeBox(0.55, 0.068, 0.25, matSteelDk, 0, Math.sin(a) * 0.16, Math.cos(a) * 0.16, a, 0, 0));
+        wg.add(TM.makeBox(0.56, 0.085, 0.26, matSteel, 0, Math.sin(a) * 0.16, Math.cos(a) * 0.16, a, 0, 0));
       }
-      wg.add(TM.makeCyl(0.105, 0.115, 0.57, 10, matSteel, 0, 0, 0, 0, 0, Math.PI * 0.5));
+      wg.add(TM.makeCyl(0.11, 0.12, 0.58, 10, matSteelDk, 0, 0, 0, 0, 0, Math.PI * 0.5));
       chassis.add(wg);
       rwList.push(wg);
     }
@@ -261,8 +272,8 @@ KK.VehicleBuilder.registerCar("tm_t55", function(ctx) {
   });
 
   trackSys = {
-    left:  TM.buildClosedTrackSide(root, { sx: -1, tx: -1.32, trackW: 0.58, matTrack, matGrouser: matSteelDk, zF: 2.76, zFN: 3.00, zR: -2.74, zRT: -2.98, yTop: 1.02, yFrontBot: 0.44, yRearBot: 0.44 }),
-    right: TM.buildClosedTrackSide(root, { sx:  1, tx:  1.32, trackW: 0.58, matTrack, matGrouser: matSteelDk, zF: 2.76, zFN: 3.00, zR: -2.74, zRT: -2.98, yTop: 1.02, yFrontBot: 0.44, yRearBot: 0.44 }),
+    left:  TM.buildClosedTrackSide(root, { sx: -1, tx: -1.32, trackW: 0.58, matTrack, matGrouser: matSteelDk, zF: 2.76, zFN: 3.00, zR: -2.74, zRT: -2.98, yTop: 0.94, yFrontBot: 0.44, yRearBot: 0.44 }),
+    right: TM.buildClosedTrackSide(root, { sx:  1, tx:  1.32, trackW: 0.58, matTrack, matGrouser: matSteelDk, zF: 2.76, zFN: 3.00, zR: -2.74, zRT: -2.98, yTop: 0.94, yFrontBot: 0.44, yRearBot: 0.44 }),
     sprockets: trackSprockets, idlers: trackIdlers, roadWheelsL, roadWheelsR,
     updateExtra(dt, speed) {
       const t = performance.now() * 0.001;
