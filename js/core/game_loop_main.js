@@ -1900,7 +1900,8 @@ Object.assign(KK.Game.prototype, {
       this.t72ReloadTimer = Math.max(0, this.t72ReloadTimer - dt);
       if (this.t72ReloadTimer === 0 && this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
     }
-    if (this.t72BarrelRecoil > 0) this.t72BarrelRecoil = Math.max(0, this.t72BarrelRecoil - dt * 1.45);
+    if (this.t72BarrelRecoil > 0) this.t72BarrelRecoil = Math.max(0, this.t72BarrelRecoil - dt * 2.25);
+    if (this._ratteManualFlakCd > 0) this._ratteManualFlakCd = Math.max(0, this._ratteManualFlakCd - dt);
     if (this.t72MainFlash > 0) this.t72MainFlash = Math.max(0, this.t72MainFlash - dt);
     if (this.t72CoaxCd > 0) this.t72CoaxCd = Math.max(0, this.t72CoaxCd - dt);
     if (this.t72CoaxFlash > 0) this.t72CoaxFlash = Math.max(0, this.t72CoaxFlash - dt);
@@ -2077,6 +2078,7 @@ Object.assign(KK.Game.prototype, {
       if (isArmedBtr && this.mouseFireHeld) this.fireBtrTurret();
       if (isShilka && this.mouseFireHeld) this.fireShilka23mm();
       if (isBm21 && this.mouseFireHeld && this.vehicle.vState.bm21FireMode === "single") this.launchSingleBm21Rocket();
+      if (curVid === "p1000_ratte" && this.mouseFireHeld && (this.ratteWeaponGroup === "secondary" || this.ratteWeaponGroup === "aa")) this.fireP140MainCannon();
       if (isBm21 && this.gradSalvoLeft > 0) {
         this.gradSalvoCd -= dt;
         if (this.gradSalvoCd <= 0) {
@@ -3050,6 +3052,13 @@ Object.assign(KK.Game.prototype, {
         }
       }
       if (Array.isArray(this.vehicleRig.ratteAaTurrets) && this.vehicleRig.ratteAaTurrets.length > 0) {
+        if (this.ratteWeaponGroup === "aa") {
+          for (let ai = 0; ai < this.vehicleRig.ratteAaTurrets.length; ai++) {
+            const at = this.vehicleRig.ratteAaTurrets[ai];
+            if (at && at.yawPiv) at.yawPiv.rotation.y = this.btrTurretYaw || 0;
+            if (at && at.pitchPiv) at.pitchPiv.rotation.x = -Math.max(-0.10, Math.min(1.42, this.btrAimPitch || 0));
+          }
+        } else {
         const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 6.2, vz = this.vehicle.pos.z;
         let bestAir = null, bestD = 2400;
         if (this.aiFortress && this.aiFortress.drones) {
@@ -3107,6 +3116,7 @@ Object.assign(KK.Game.prototype, {
               this.planes._destroyPatrolJet(bestAir.obj, this, "RATTE 37mm AUTO-FLAK");
             }
           }
+        }
         }
       }
     }

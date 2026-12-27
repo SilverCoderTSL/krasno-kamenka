@@ -2742,7 +2742,7 @@ Object.assign(KK.VehicleBuilder, {
           }
           if (tankGunPitch) tankGunPitch.rotation.x = effGunRotX;
           if (tankBarrelSlide) {
-            tankBarrelSlide.position.z = -(state.barrelRecoil || 0) * 0.68;
+            tankBarrelSlide.position.z = -(state.barrelRecoil || 0) * 0.38;
             tankBarrelSlide.visible = !state.gunBlownOff;
           }
           if (tankMainFlash) tankMainFlash.visible = (state.tankFlashTimer || 0) > 0;

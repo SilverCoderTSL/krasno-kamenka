@@ -254,20 +254,25 @@ KK.VehiclePhysics = class VehiclePhysics {
   //   • Firing RIGHT rolls tank LEFT  so LEFT  suspension squishes deep!
   applyRecoilTorque(gunDirWorld, linearKick = 2.1, pitchKick = 1.25, rollKick = 2.35) {
     const recoilWorld = this._tmpV1.copy(gunDirWorld).normalize().negate();
-    // 1. Linear pushback strictly along the recoil line (horizontal component so hull doesn't uniformly squat!)
-    this.vel.x += recoilWorld.x * linearKick;
-    this.vel.z += recoilWorld.z * linearKick;
+    // Realistic mass-scaled hydro-pneumatic recoil absorption:
+    // Heavy MBTs (45-65t) get a crisp 2-4 deg suspension squat; superheavies (Maus 188t / Ratte 1000t) barely shudder!
+    const massKg = Math.max(1800, (this.spec && this.spec.massKg) ? this.spec.massKg : 42000);
+    const massScale = Math.max(0.16, Math.min(1.15, Math.sqrt(42000 / massKg)));
+    const effLinear = linearKick * 0.16 * massScale;
+    const effPitch  = pitchKick  * 0.24 * massScale;
+    const effRoll   = rollKick   * 0.20 * massScale;
 
-    // 2. Transform recoil into vehicle local frame to compute exact directional pitch & roll torque!
+    // 1. Subtle linear pushback along the recoil line
+    this.vel.x += recoilWorld.x * effLinear;
+    this.vel.z += recoilWorld.z * effLinear;
+
+    // 2. Transform recoil into vehicle local frame to compute exact directional pitch & roll torque
     const invQ = this._invQuat.copy(this.quat).invert();
     const recLocal = this._tmpV2.copy(recoilWorld).applyQuaternion(invQ);
-    // Right-hand rule with lever = (0, +1, 0): lever x (rx, ry, rz) = (rz, 0, -rx)
-    //   • Fire forward (+Z -> rz = -1): localAng.x = -pitchKick -> nose lifts (+Y), rear squishes (-Y)!
-    //   • Fire to +X side (rx = -1):    localAng.z = +rollKick  -> +X lifts (+Y), -X squishes (-Y)!
     const localAngKick = this._tmpV3.set(
-      recLocal.z * pitchKick,
+      recLocal.z * effPitch,
       0,
-      -recLocal.x * rollKick
+      -recLocal.x * effRoll
     ).applyQuaternion(this.quat);
     this.angVel.add(localAngKick);
   }

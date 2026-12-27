@@ -4,9 +4,66 @@
 window.KK = window.KK || {};
 
 Object.assign(KK.Game.prototype, {
+  fireRatteManualFlak() {
+    if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
+    if (!this.vehicle || !this.vehicle.vState || this.vehicle.vState.vehicleId !== "p1000_ratte") return;
+    if ((this._ratteManualFlakCd || 0) > 0) return;
+    this._ratteManualFlakCd = 0.095;
+    const aaList = (this.vehicleRig && Array.isArray(this.vehicleRig.ratteAaTurrets)) ? this.vehicleRig.ratteAaTurrets : [];
+    const idx = (this._ratteManualFlakIdx = ((this._ratteManualFlakIdx || 0) + 1) % Math.max(1, aaList.length));
+    const at = aaList[idx];
+    let muzzleG;
+    if (at && at.pitchPiv) {
+      this.vehicleRig.root.updateMatrixWorld(true);
+      const tw = new THREE.Vector3();
+      at.pitchPiv.getWorldPosition(tw);
+      muzzleG = new THREE.Vector3(tw.x + this.world.originX, tw.y + 0.15, tw.z + this.world.originZ);
+    } else {
+      muzzleG = new THREE.Vector3(0, 5.8, -3.5).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
+    }
+    const rawDir = this._getBarrelAimWorldDir();
+    const aimDir = this._getConvergedAimDir ? this._getConvergedAimDir(muzzleG, 2400, rawDir) : rawDir.clone();
+    aimDir.x += (Math.random() - 0.5) * 0.012;
+    aimDir.y += (Math.random() - 0.5) * 0.012;
+    aimDir.z += (Math.random() - 0.5) * 0.012;
+    aimDir.normalize();
+
+    const maxRng = 2400;
+    let lim = maxRng;
+    let endPt = muzzleG.clone().addScaledVector(aimDir, maxRng);
+    const wall = (this.world && this.world.raycastBuildingColliders)
+      ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, maxRng) : null;
+    if (wall) { lim = wall.t; endPt.set(wall.x, wall.y, wall.z); }
+    const airHit = (this.planes && this.planes.checkAirTargetRayHit)
+      ? this.planes.checkAirTargetRayHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim, 14.0, 37, 52, this, true) : null;
+    if (airHit) { lim = airHit.t; endPt.set(airHit.x, airHit.y, airHit.z); }
+    const fHit = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim, 56, 37, this) : null;
+    if (fHit) { lim = fHit.t; endPt.set(fHit.x, fHit.y, fHit.z); }
+    const gHit = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim, 37, 68, "Ratte 37mm Flak");
+    if (gHit) { lim = gHit.t; endPt.set(gHit.x, gHit.y, gHit.z); }
+    if (this._spawnTracerBeam) this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffb703, 0.11);
+    if (this.particles && (airHit || fHit || gHit || wall)) {
+      this.particles.emitCrashBurst(endPt.x, endPt.y, endPt.z, 1.4, "rock", this.weather.weather);
+    }
+    if (this.audio && this.audio.playPlaneCannon) this.audio.playPlaneCannon(37, false, 0, 0.55, false);
+    this.cameraShake = Math.max(this.cameraShake, 0.05);
+    if (this.network && this.network.send) {
+      this.network.send({
+        type: "weapon_fire", cal: 37,
+        x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
+        ox: +muzzleG.x.toFixed(1), oy: +muzzleG.y.toFixed(1), oz: +muzzleG.z.toFixed(1),
+        x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)
+      });
+    }
+  },
+
   fireP140MainCannon() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
+    if (vs.vehicleId === "p1000_ratte") {
+      if (this.ratteWeaponGroup === "secondary") { this.fireP140AutoKanone40mm(); return; }
+      if (this.ratteWeaponGroup === "aa") { this.fireRatteManualFlak(); return; }
+    }
     const isEisen = (vs.vehicleId === "pzkpfw_140_2" || vs.vehicleId === "p1000_ratte");
     const isSdTank = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
     if (!isSdTank || this.t72ReloadTimer > 0) return;

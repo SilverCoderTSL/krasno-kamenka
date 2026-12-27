@@ -550,6 +550,20 @@ Object.assign(KK.Game.prototype, {
           if (this.boats.cycleWeaponGroup) this.boats.cycleWeaponGroup(this.boats.activeBoat, this.ui, this.audio);
           return;
         }
+        if (!this.onFoot && !this.ridingWithPeerId && this.vehicle && this.vehicle.vState && this.vehicle.vState.vehicleId === "p1000_ratte") {
+          const groups = ["main", "secondary", "aa"];
+          const cur = this.ratteWeaponGroup || "main";
+          const next = groups[(groups.indexOf(cur) + 1) % groups.length];
+          this.ratteWeaponGroup = next;
+          if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+          const labels = {
+            main: "MAIN TWIN-280mm SCHARNHORST BATTERY [LMB]",
+            secondary: "STERN TWIN-128mm MAUS BATTERY [LMB]",
+            aa: "4× TWIN-37mm ANTI-AIR FLAK BATTERY [LMB]"
+          };
+          if (this.ui) this.ui.toast(`🎯 [N] RATTE ACTIVE BATTERY: ${labels[next]}`);
+          return;
+        }
         const gPos = this.onFoot ? { x: this.playerFoot.x, z: this.playerFoot.z } : { x: this.vehicle.pos.x, z: this.vehicle.pos.z };
         if (this.world && this.world.tryTogglePepelBastionGate) {
           this.world.tryTogglePepelBastionGate(gPos.x, gPos.z, this);
