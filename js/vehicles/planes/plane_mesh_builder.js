@@ -4,10 +4,57 @@
 window.KK = window.KK || {};
 
 Object.assign(KK.PlaneManager.prototype, {
+  _batchAircraftExterior(root) {
+    if (!root || !root.userData || root.userData._exteriorMerged || !KK.mergeStaticGroup) return root;
+    const ud = root.userData;
+    const ext = ud.exteriorGroup;
+    if (!ext) return root;
+    const _skip = new Set();
+    const _addAll = (a) => {
+      if (!a) return;
+      if (Array.isArray(a)) { for (let i = 0; i < a.length; i++) if (a[i]) _skip.add(a[i]); }
+      else _skip.add(a);
+    };
+    _addAll(ud.props); _addAll(ud.afterburners); _addAll(ud.vtolNozzles); _addAll(ud.vtolDoors);
+    _addAll(ud.ailerons); _addAll(ud.elevators); _addAll(ud.rudders); _addAll(ud.airbrakes);
+    _addAll(ud.wingMeshesL); _addAll(ud.wingMeshesR); _addAll(ud.wingOutMeshesL); _addAll(ud.wingOutMeshesR);
+    _addAll(ud.tailMeshes); _addAll(ud.gearLegs); _addAll(ud.pilotBodyMeshes);
+    _addAll(ud.cannonRecoilMeshes); _addAll(ud.cannonMuzzleFlashes);
+    if (ud.gearGroup) _skip.add(ud.gearGroup);
+    if (ud.navLightsGroup) _skip.add(ud.navLightsGroup);
+    if (ud.cargoRampPivot) _skip.add(ud.cargoRampPivot);
+    if (ud.noseVisorPivot) _skip.add(ud.noseVisorPivot);
+    if (ud.mainRotor) _skip.add(ud.mainRotor);
+    if (ud.mainRotorUpper) _skip.add(ud.mainRotorUpper);
+    if (ud.tailRotor) _skip.add(ud.tailRotor);
+    if (ud.gunTurrets) {
+      for (let i = 0; i < ud.gunTurrets.length; i++) {
+        const t = ud.gunTurrets[i];
+        if (t && t.yawPivot) _skip.add(t.yawPivot);
+        if (t && t.pitchPivot) _skip.add(t.pitchPivot);
+      }
+    }
+    if (ud.damageVisuals) {
+      for (const k in ud.damageVisuals) if (ud.damageVisuals[k]) _skip.add(ud.damageVisuals[k]);
+    }
+    if (ud.cockpitRig) {
+      const cr = ud.cockpitRig;
+      for (const k of ["stickPivot", "stickPivotR", "throttlePivot", "rudderL", "rudderR", "horizonBarPivot", "yokePivot", "yokePivotR"]) {
+        if (cr[k]) _skip.add(cr[k]);
+      }
+    }
+    KK.mergeStaticGroup(ext, _skip, { castShadow: true, receiveShadow: true, noVcCollapse: true });
+    if (ud.gearGroup && (!ud.gearLegs || ud.gearLegs.length === 0)) {
+      KK.mergeStaticGroup(ud.gearGroup, null, { castShadow: false, receiveShadow: true, noVcCollapse: true });
+    }
+    ud._exteriorMerged = true;
+    return root;
+  },
+
   _buildAircraftMesh(planeId) {
     const sp = (KK.PLANES && KK.PLANES[planeId]) || KK.PLANES.an2;
     if (KK.PLANE_BUILDERS && typeof KK.PLANE_BUILDERS[planeId] === "function") {
-      return KK.PLANE_BUILDERS[planeId](this, sp);
+      return this._batchAircraftExterior(KK.PLANE_BUILDERS[planeId](this, sp));
     }
     const root = new THREE.Group();
     const exteriorGroup = new THREE.Group();
@@ -2730,6 +2777,6 @@ Object.assign(KK.PlaneManager.prototype, {
       cannonRecoilMeshes,
       cannonMuzzleFlashes
     };
-    return root;
+    return this._batchAircraftExterior(root);
   }
 });

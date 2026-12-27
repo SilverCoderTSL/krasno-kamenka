@@ -1003,9 +1003,22 @@ Object.assign(KK.Game.prototype, {
     }
     this.particles.update(dt);
 
-    this.world.toLocal(this.vehicle.pos.x, this.vehicle.pos.y, this.vehicle.pos.z, this.vehicleRig.root.position);
-    this.vehicleRig.root.quaternion.copy(this.vehicle.quat);
-    this.vehicleRig.root.updateMatrixWorld(true);
+    const _actPln = this.planes && this.planes.activePlane;
+    const _actBt  = this.boats && this.boats.activeBoat;
+    let _vehVis = true;
+    if (_actPln) {
+      const _dvx = this.vehicle.pos.x - _actPln.gx, _dvz = this.vehicle.pos.z - _actPln.gz;
+      if (_dvx * _dvx + _dvz * _dvz > 900 * 900) _vehVis = false;
+    } else if (_actBt) {
+      const _dvx = this.vehicle.pos.x - _actBt.gx, _dvz = this.vehicle.pos.z - _actBt.gz;
+      if (_dvx * _dvx + _dvz * _dvz > 900 * 900) _vehVis = false;
+    }
+    if (this.vehicleRig.root.visible !== _vehVis) this.vehicleRig.root.visible = _vehVis;
+    if (_vehVis) {
+      this.world.toLocal(this.vehicle.pos.x, this.vehicle.pos.y, this.vehicle.pos.z, this.vehicleRig.root.position);
+      this.vehicleRig.root.quaternion.copy(this.vehicle.quat);
+      this.vehicleRig.root.updateMatrixWorld(true);
+    }
     const engHp = KK.getEngineOverallHealth(this.vehicle.vState);
     const smokeLvl = this.vehicle.vState.burnedOut ? 1.0 : Math.max(0, (this.vehicle.coolantTemp - 112) / 18, this.vehicle.engineRunning ? ((38 - engHp) / 38) : 0);
     if (KK.RaceTimer) KK.RaceTimer.update(this, dt);

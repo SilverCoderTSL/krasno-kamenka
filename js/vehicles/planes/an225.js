@@ -149,6 +149,9 @@ KK._buildAn225Turbofan = function (engineKey) {
     holder.add(bl);
     bladesGrp.add(holder);
   }
+  if (KK.mergeStaticGroup) {
+    KK.mergeStaticGroup(bladesGrp, null, { castShadow: false, receiveShadow: false, noVcCollapse: true });
+  }
   fanGrp.add(bladesGrp);
 
   // Motion-blur fan disc (cross-fades in at medium/high RPM)
@@ -1395,6 +1398,8 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     if (cargoRampPivot) _skip.add(cargoRampPivot);
     if (noseVisorPivot) _skip.add(noseVisorPivot);
     KK.mergeStaticGroup(exteriorGroup, _skip, { castShadow: true, receiveShadow: true });
+    if (gearGroup) KK.mergeStaticGroup(gearGroup, null, { castShadow: false, receiveShadow: true });
+    root.userData._exteriorMerged = true;
   }
   return root;
 };
@@ -2742,6 +2747,8 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     if (noseVisorPivot) _skip.add(noseVisorPivot);
     if (gunTurrets) for (const t of gunTurrets) { if (t.yawPivot) _skip.add(t.yawPivot); if (t.pitchPivot) _skip.add(t.pitchPivot); }
     KK.mergeStaticGroup(exteriorGroup, _skip, { castShadow: true, receiveShadow: true });
+    if (gearGroup) KK.mergeStaticGroup(gearGroup, null, { castShadow: false, receiveShadow: true });
+    root.userData._exteriorMerged = true;
   }
   return root;
 };

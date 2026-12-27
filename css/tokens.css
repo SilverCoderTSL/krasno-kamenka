@@ -8,8 +8,8 @@
   --kk-surface-strong: rgba(8, 12, 19, 0.94);
   --kk-surface-elevated: rgba(16, 23, 35, 0.88);
   --kk-surface-hover: rgba(24, 35, 52, 0.92);
-  --kk-glass: rgba(10, 15, 23, 0.76);
-  --kk-glass-blur: 14px;
+  --kk-glass: rgba(10, 15, 23, 0.86);
+  --kk-glass-blur: 0px;
 
   /* Hairline Borders */
   --kk-border: rgba(148, 163, 184, 0.17);
