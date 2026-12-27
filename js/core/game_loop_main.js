@@ -2694,14 +2694,14 @@ Object.assign(KK.Game.prototype, {
         );
       }
     }
+    const lPos = this._tmpLPos || (this._tmpLPos = { x: 0, y: 0, z: 0 });
+    if (activePlaneNow) { lPos.x = activePlaneNow.gx; lPos.y = activePlaneNow.gy; lPos.z = activePlaneNow.gz; }
+    else if (this.onFoot) { lPos.x = this.playerFoot.x; lPos.y = this.playerFoot.y; lPos.z = this.playerFoot.z; }
+    else { lPos.x = this.vehicle.pos.x; lPos.y = this.vehicle.pos.y; lPos.z = this.vehicle.pos.z; }
+    const lRight = this._tmpLRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
     this._remEngAudioAccum = (this._remEngAudioAccum || 0) + dt;
     if (this._remEngAudioAccum >= 0.04) {
       this._remEngAudioAccum = 0;
-      const lPos = this._tmpLPos || (this._tmpLPos = { x: 0, y: 0, z: 0 });
-      if (activePlaneNow) { lPos.x = activePlaneNow.gx; lPos.y = activePlaneNow.gy; lPos.z = activePlaneNow.gz; }
-      else if (this.onFoot) { lPos.x = this.playerFoot.x; lPos.y = this.playerFoot.y; lPos.z = this.playerFoot.z; }
-      else { lPos.x = this.vehicle.pos.x; lPos.y = this.vehicle.pos.y; lPos.z = this.vehicle.pos.z; }
-      const lRight = this._tmpLRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
       this.audio.updateRemoteEngines(this.network.remotePlayers, lPos, lRight, this.entities ? this.entities.npcTraffic : null);
     }
     if (this.planes && _syncedFlyList) {
