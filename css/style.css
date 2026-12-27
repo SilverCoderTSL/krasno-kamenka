@@ -1915,11 +1915,11 @@ body.gfx-low *::after {
   z-index: 9999;
   display: flex;
   flex-direction: column;
-  justify-content: space-between;
+  justify-content: flex-end;
   padding: clamp(20px, 4vw, 44px);
   background: #05080d;
   overflow: hidden;
-  transition: opacity 0.42s ease;
+  transition: opacity 0.45s ease;
 }
 .kk-boot-loader.hidden {
   opacity: 0;
@@ -1938,54 +1938,30 @@ body.gfx-low *::after {
   height: 100%;
   object-fit: cover;
   opacity: 0;
-  transform: scale(1.04);
-  transition: opacity 1.15s ease-in-out;
+  transform: scale(1.01) translate3d(0, 0, 0);
+  transition: opacity 1.35s cubic-bezier(0.4, 0, 0.2, 1);
   will-change: opacity, transform;
+  z-index: 0;
+}
+.kk-boot-slide.kb-run {
+  animation: kkBootKenBurns 11s linear forwards;
 }
 .kk-boot-slide.active {
   opacity: 1;
-  animation: kkBootKenBurns 9.5s ease-out forwards;
+  z-index: 1;
 }
 @keyframes kkBootKenBurns {
-  0%   { transform: scale(1.03) translate3d(0%, 0%, 0); }
-  100% { transform: scale(1.11) translate3d(-1.4%, -0.8%, 0); }
+  0%   { transform: scale(1.01) translate3d(0%, 0%, 0); }
+  100% { transform: scale(1.075) translate3d(-1.0%, -0.5%, 0); }
 }
 .kk-boot-vignette {
   position: absolute;
   inset: 0;
   z-index: 1;
   background:
-    linear-gradient(180deg, rgba(4, 8, 14, 0.72) 0%, rgba(4, 8, 14, 0.14) 36%, rgba(4, 8, 14, 0.25) 62%, rgba(4, 8, 14, 0.88) 100%),
-    linear-gradient(90deg, rgba(4, 8, 14, 0.78) 0%, rgba(4, 8, 14, 0.22) 48%, rgba(4, 8, 14, 0.12) 100%);
+    linear-gradient(180deg, rgba(4, 8, 14, 0.22) 0%, rgba(4, 8, 14, 0.06) 45%, rgba(4, 8, 14, 0.84) 100%),
+    linear-gradient(90deg, rgba(4, 8, 14, 0.58) 0%, rgba(4, 8, 14, 0.14) 50%, rgba(4, 8, 14, 0.06) 100%);
   pointer-events: none;
-}
-.kk-boot-loc-box {
-  position: relative;
-  z-index: 2;
-  max-width: min(560px, 88vw);
-  font-family: "Inter", "Segoe UI", system-ui, sans-serif;
-  text-shadow: 0 2px 14px rgba(0, 0, 0, 0.85);
-}
-.kk-boot-loc-kicker {
-  font-family: monospace;
-  font-size: 11px;
-  letter-spacing: 2.4px;
-  font-weight: 800;
-  color: #38bdf8;
-  margin-bottom: 6px;
-}
-.kk-boot-loc-title {
-  font-size: clamp(22px, 3vw, 34px);
-  font-weight: 900;
-  letter-spacing: 1.2px;
-  color: #f8fafc;
-  line-height: 1.08;
-  margin-bottom: 6px;
-}
-.kk-boot-loc-sub {
-  font-size: 13px;
-  color: #cbd5e1;
-  font-weight: 500;
 }
 .kk-boot-card {
   position: relative;

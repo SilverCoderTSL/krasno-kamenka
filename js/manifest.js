@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.40.0";
+  const VER = "32.40.1";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -15,7 +15,7 @@
   const _badge = document.querySelector(".sm-ver-badge");
   if (_badge) _badge.textContent = _verFull;
 
-  // Instant Key-Art Loading Slideshow (runs at 0ms while scripts download; auto-cleans when boot finishes)
+  // Silky Key-Art Loading Slideshow (decodes next image before cross-fade; keeps outgoing motion during fade-out)
   (function initBootSlideshow() {
     const loaderEl = document.getElementById("kk-boot-loader");
     const imgA = document.getElementById("kk-boot-slide-a");
@@ -25,43 +25,32 @@
     const SLIDES = [
       {
         src: `assets/loading/bastion140.webp?v=${VER}`,
-        title: "BASTION-140 // IRON CITADEL",
-        sub: "S-400 SAM Umbrella • Pantsir CIWS • Scrambled Ace Interceptors • $7,000,000 Vault",
         tip: "TIP: Dive below 115m AGL or notch 90° + flares to break S-400 radar-guided SAM lock. Destroy the EW Jammer first to restore long-range radar."
       },
       {
         src: `assets/loading/zolotoy_city.webp?v=${VER}`,
-        title: "ZOLOTOY CITY // BURJ MAHIBA",
-        sub: "828m Megatower • 6-Lane Savanna Mega-Bridge • Grand Prix & Nordschleife Circuits",
         tip: "TIP: Tune tire compound, front/rear springs, ARBs & camber in the Garage Tuning tab — Track Slicks maximize tarmac grip while Drift Compound slides smoothly."
       },
       {
         src: `assets/loading/an225_arctic.webp?v=${VER}`,
-        title: "NORTHERN ARCHIPELAGO // ARCTIC FJORD",
-        sub: "1:1 Scale 6-Engine Krasno-225 Airlifter • Drive-In Cargo Hold • Northern Airbases",
         tip: "TIP: Press [U] to open the Krasno-225 nose visor & ramp, drive tanks or trucks straight into the hold, and airlift them across the 200km Oblast."
       },
       {
         src: `assets/loading/krasno_offroad.webp?v=${VER}`,
-        title: "KRASNO-KAMENKA // MAINLAND TAIGA",
-        sub: "Deep Mud Physics • Diff Locks & Winch • Heavy Hauling Contracts & Rural Villages",
         tip: "TIP: Engage AWD [V], lock differentials [2/3], and air down your tires in the Garage when tackling deep taiga mud bogs with heavy cargo."
       },
       {
         src: `assets/loading/naval_fleet.webp?v=${VER}`,
-        title: "OBLAST SEA // NAVAL TASK FORCE",
-        sub: "Guided-Missile Cruisers • Battleships • Anti-Ship P-270 Moskit & HE-VT Flak",
         tip: "TIP: Switch to HE-VT Flak [N] on naval warships to swat hostile UCAV drones and low-flying fighters out of the sky while shelling coastal batteries."
       }
     ];
 
-    const locTitle = document.getElementById("kk-boot-loc-title");
-    const locSub = document.getElementById("kk-boot-loc-sub");
     const tipEl = document.getElementById("kk-boot-tip");
     const dotsEl = document.getElementById("kk-boot-dots");
 
     let cur = Math.floor(Math.random() * SLIDES.length);
     let frontA = true;
+    let swapToken = 0;
     const dots = [];
 
     if (dotsEl) {
@@ -76,21 +65,39 @@
 
     function showSlide(idx) {
       const s = SLIDES[idx];
+      const token = ++swapToken;
       const nextImg = frontA ? imgA : imgB;
       const prevImg = frontA ? imgB : imgA;
-      frontA = !frontA;
+
+      const commit = () => {
+        if (token !== swapToken) return;
+        frontA = !frontA;
+        // Start fresh Ken Burns motion on incoming image, fade it in smoothly over the outgoing image
+        nextImg.classList.remove("kb-run", "active");
+        void nextImg.offsetWidth;
+        nextImg.classList.add("kb-run");
+        requestAnimationFrame(() => {
+          if (token !== swapToken) return;
+          nextImg.classList.add("active");
+          // Keep .kb-run on prevImg while it fades out so it NEVER snaps back to scale(1.01)!
+          prevImg.classList.remove("active");
+        });
+        if (tipEl) tipEl.textContent = s.tip;
+        for (let i = 0; i < dots.length; i++) dots[i].classList.toggle("active", i === idx);
+        // Preload next slide quietly
+        const preload = new Image();
+        preload.src = SLIDES[(idx + 1) % SLIDES.length].src;
+      };
+
       nextImg.src = s.src;
-      nextImg.classList.remove("active");
-      void nextImg.offsetWidth; // restart Ken Burns keyframe cleanly
-      nextImg.classList.add("active");
-      prevImg.classList.remove("active");
-      if (locTitle) locTitle.textContent = s.title;
-      if (locSub) locSub.textContent = s.sub;
-      if (tipEl) tipEl.textContent = s.tip;
-      for (let i = 0; i < dots.length; i++) dots[i].classList.toggle("active", i === idx);
-      // Preload next slide quietly
-      const preload = new Image();
-      preload.src = SLIDES[(idx + 1) % SLIDES.length].src;
+      if (typeof nextImg.decode === "function") {
+        nextImg.decode().then(commit, commit);
+      } else if (nextImg.complete) {
+        commit();
+      } else {
+        nextImg.onload = commit;
+        nextImg.onerror = commit;
+      }
     }
 
     showSlide(cur);
@@ -101,7 +108,7 @@
       }
       cur = (cur + 1) % SLIDES.length;
       showSlide(cur);
-    }, 3600);
+    }, 5200);
   })();
 
   const LAYERS = [
