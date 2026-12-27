@@ -269,12 +269,12 @@ Object.assign(KK.World.prototype, {
     const fr = this._cullFrustum;
     for (const ch of this.chunks.values()) {
       if (!ch || !ch.group) continue;
-      if (ch.cx === pcx && ch.cz === pcz) {
+      if (pcx !== undefined && Math.abs(ch.cx - pcx) <= 1 && Math.abs(ch.cz - pcz) <= 1) {
         ch.group.visible = true;
         continue;
       }
       sph.center.set(ch.group.position.x - ox, ch._cullMidY || 0, ch.group.position.z - oz);
-      sph.radius = ch._cullRad || 195;
+      sph.radius = ch._cullRad || 235;
       ch.group.visible = fr.intersectsSphere(sph);
     }
   },
@@ -2064,7 +2064,7 @@ Object.assign(KK.World.prototype, {
     if (!Number.isFinite(_minH)) { _minH = -40; _maxH = 80; }
     const _topH = _maxH + 45; // 45m headroom for tallest Siberian pines / cliffs
     const _cullMidY = (_minH + _topH) * 0.5;
-    const _cullRad = Math.hypot(size * 0.72, (_topH - _minH) * 0.5) + 14;
+    const _cullRad = Math.hypot(size * 0.72, (_topH - _minH) * 0.5) + 52;
     this.rootGroup.add(group);
     this._activeRoadSegs = null;
     this._inChunkBuild = false;
