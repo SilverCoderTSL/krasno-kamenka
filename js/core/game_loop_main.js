@@ -3017,9 +3017,12 @@ Object.assign(KK.Game.prototype, {
         const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 3.4, vz = this.vehicle.pos.z;
         for (let mi = this.planes.activeMissiles.length - 1; mi >= 0; mi--) {
           const m = this.planes.activeMissiles[mi];
-          if (!m || m.fromPlayer) continue;
-          const dm = Math.hypot(m.gx - vx, m.gy - vy, m.gz - vz);
-          if (dm < 1450) {
+          if (!m || m.fromLocal || m.fromPlayer || m.isOwner) continue;
+          const dxM = m.gx - vx, dyM = m.gy - vy, dzM = m.gz - vz;
+          const dm = Math.hypot(dxM, dyM, dzM);
+          // Only intercept incoming hostile missiles closing toward the Pantsir (never outbound/friendly!)
+          const closingDot = dxM * (m.vx || 0) + dyM * (m.vy || 0) + dzM * (m.vz || 0);
+          if (dm < 1450 && closingDot < 0) {
             this._pantsirCiwsCd = 0.22;
             if (this._spawnTracerBeam) this._spawnTracerBeam(vx, vy, vz, m.gx, m.gy, m.gz, 0x38bdf8, 0.085);
             if (this.particles) this.particles.emitCrashBurst(m.gx, m.gy, m.gz, 2.2, "rock", this.weather ? this.weather.weather : "clear");
