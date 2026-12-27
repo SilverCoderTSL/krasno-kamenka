@@ -406,13 +406,22 @@ Object.assign(KK.BoatManager.prototype, {
     if (ap && !ap.sinking && !ap.sunk && ap.spec && ap.spec.armed && ap.deckGuns && ap.deckGuns.length > 0 && game) {
       const aaGuns = ap.deckGuns.filter((g) => g.group === "aa");
       if (aaGuns.length > 0) {
-        let bestAir = null, bestD = 1450;
+        const maxAaCal = aaGuns.reduce((mx, g) => Math.max(mx, g.cal || 23), 23);
+        let bestAir = null, bestD = maxAaCal >= 75 ? 2600 : 1850;
         if (game.aiFortress && game.aiFortress.drones) {
           for (let di = 0; di < game.aiFortress.drones.length; di++) {
             const dr = game.aiFortress.drones[di];
-            if (!dr || dr.dead) continue;
+            if (!dr || dr.dead || dr._standby) continue;
             const d = Math.hypot(dr.gx - ap.gx, dr.gy - ap.gy, dr.gz - ap.gz);
             if (d < bestD) { bestD = d; bestAir = { gx: dr.gx, gy: dr.gy, gz: dr.gz, vx: dr.vx || 0, vy: dr.vy || 0, vz: dr.vz || 0 }; }
+          }
+        }
+        if (game.aiFortress && game.aiFortress.interceptors) {
+          for (let ji = 0; ji < game.aiFortress.interceptors.length; ji++) {
+            const jt = game.aiFortress.interceptors[ji];
+            if (!jt || jt.dead) continue;
+            const d = Math.hypot(jt.gx - ap.gx, jt.gy - ap.gy, jt.gz - ap.gz);
+            if (d < bestD) { bestD = d; bestAir = { gx: jt.gx, gy: jt.gy, gz: jt.gz, vx: jt.vx || 0, vy: jt.vy || 0, vz: jt.vz || 0 }; }
           }
         }
         if (this.world && this.world.reconJets) {
@@ -645,34 +654,67 @@ Object.assign(KK.BoatManager.prototype, {
         game.particles.emitRGB(sh.gx, sh.gy, sh.gz, 0, 0.3, 0, sh.isMoskit ? 0.96 : 0.9, sh.isMoskit ? 0.94 : 0.85, sh.isMoskit ? 0.90 : 0.78, sh.isMoskit ? 1.85 : 0.55, 0, sh.isMoskit ? 1.9 : 0.85);
       }
 
+      const prevShX = sh.gx - (sh.vx || 0) * dt;
+      const prevShY = sh.gy - (sh.vy || 0) * dt;
+      const prevShZ = sh.gz - (sh.vz || 0) * dt;
       let exploded = (sh.life <= 0);
       let hitWater = false;
 
-      // HE-VT Proximity Flak Airburst vs Enemy AI Patrol Jets & Bastion-140 UCAV Drones!
-      if (!exploded && sh.fromPlayer && sh.shellType === "VT") {
+      // Swept-segment hit detection vs Enemy AI Patrol Jets, Bastion-140 UCAV Drones & Scrambled Interceptors!
+      // Works with VT proximity flak (44m airburst) AND direct HE/AP naval shells (20m fuse/impact)!
+      if (!exploded && sh.fromPlayer && !sh.isMoskit) {
+        const isVt = (sh.shellType === "VT");
+        const airRad = isVt ? 44 : (sh.cal >= 200 ? 24 : 18);
+        const airRadSq = airRad * airRad;
+        const segDistSqAir = (tx, ty, tz) => {
+          const abx = sh.gx - prevShX, aby = sh.gy - prevShY, abz = sh.gz - prevShZ;
+          const apx = tx - prevShX, apy = ty - prevShY, apz = tz - prevShZ;
+          const abLenSq = abx * abx + aby * aby + abz * abz;
+          let t = abLenSq > 1e-6 ? ((apx * abx + apy * aby + apz * abz) / abLenSq) : 0;
+          if (t < 0) t = 0; else if (t > 1) t = 1;
+          const cx = prevShX + abx * t - tx, cy = prevShY + aby * t - ty, cz = prevShZ + abz * t - tz;
+          return cx * cx + cy * cy + cz * cz;
+        };
         if (this.world && this.world.reconJets) {
           for (const j of this.world.reconJets) {
             if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
-            if (Math.hypot(sh.gx - j.gx, sh.gy - j.gy, sh.gz - j.gz) < 38) {
+            if (segDistSqAir(j.gx, j.gy, j.gz) < airRadSq) {
               exploded = true;
               if (game && game.particles) game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 2.8, "rock", "clear");
-              if (game && game.planes && game.planes._destroyPatrolJet) game.planes._destroyPatrolJet(j, game, "NAVAL HE-VT FLAK");
+              if (game && game.planes && game.planes._destroyPatrolJet) game.planes._destroyPatrolJet(j, game, isVt ? "NAVAL HE-VT FLAK" : "NAVAL GUNFIRE");
               break;
             }
           }
         }
         if (!exploded && game && game.aiFortress && game.aiFortress.drones) {
           for (const dr of game.aiFortress.drones) {
-            if (!dr || dr.dead) continue;
-            if (Math.hypot(sh.gx - dr.gx, sh.gy - dr.gy, sh.gz - dr.gz) < 42) {
+            if (!dr || dr.dead || dr._standby) continue;
+            if (segDistSqAir(dr.gx, dr.gy, dr.gz) < airRadSq) {
               exploded = true;
               if (game.particles) {
                 game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 3.2, "rock", "clear");
                 game.particles.emitRGB(sh.gx, sh.gy, sh.gz, 0, 1.5, 0, 0.14, 0.14, 0.16, 4.2, 0, 2.4);
               }
               if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(0.72);
-              if (game.aiFortress.damageTarget) game.aiFortress.damageTarget(dr.id, sh.cal >= 90 ? 115 : 68, game, false);
-              if (game.showCombatHitmarker) game.showCombatHitmarker(dr.dead ? "kill" : "crit", dr.dead ? "UCAV DRONE DESTROYED!" : "HE-VT FLAK AIRBURST!");
+              const airDmg = sh.cal >= 200 ? 450 : (sh.cal >= 90 ? 155 : 88);
+              if (game.aiFortress.damageTarget) game.aiFortress.damageTarget(dr.id, airDmg, game, false);
+              if (game.showCombatHitmarker) game.showCombatHitmarker(dr.dead ? "kill" : "crit", dr.dead ? `${dr.label} DESTROYED!` : (isVt ? "HE-VT FLAK AIRBURST!" : "NAVAL AIR HIT!"));
+              break;
+            }
+          }
+        }
+        if (!exploded && game && game.aiFortress && game.aiFortress.interceptors) {
+          for (const jt of game.aiFortress.interceptors) {
+            if (!jt || jt.dead) continue;
+            if (segDistSqAir(jt.gx, jt.gy, jt.gz) < airRadSq) {
+              exploded = true;
+              if (game.particles) {
+                game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 3.4, "rock", "clear");
+                game.particles.emitRGB(sh.gx, sh.gy, sh.gz, 0, 1.5, 0, 0.14, 0.14, 0.16, 4.4, 0, 2.4);
+              }
+              if (game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(0.76);
+              const airDmg = sh.cal >= 200 ? 520 : (sh.cal >= 90 ? 145 : 82);
+              if (game.aiFortress.damageInterceptor) game.aiFortress.damageInterceptor(jt, airDmg, game);
               break;
             }
           }

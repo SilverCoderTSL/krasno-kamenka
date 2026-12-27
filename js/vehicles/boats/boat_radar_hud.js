@@ -76,12 +76,18 @@ Object.assign(KK.BoatManager.prototype, {
           addTgt(`fort_pb_${pb.id || i}`, pb.label || "PILLBOX", "GND", pb.gx, pb.gy, pb.gz, 0, 0, 0, pb.hp, pb.maxHp);
         }
       }
-      const hasAAF = !!(boat.deckGuns && boat.deckGuns.some((g) => g.group === "aa" || g.cal <= 40));
-      if (hasAAF && fort.drones) {
+      if (fort.drones) {
         for (let i = 0; i < fort.drones.length; i++) {
           const dr = fort.drones[i];
-          if (!dr || dr.dead) continue;
+          if (!dr || dr.dead || dr._standby) continue;
           addTgt(`fort_dr_${dr.id || i}`, dr.label || "UCAV DRONE", "AIR", dr.gx, dr.gy, dr.gz, dr.vx || 0, dr.vy || 0, dr.vz || 0, dr.hp || 100, dr.maxHp || 100);
+        }
+      }
+      if (fort.interceptors) {
+        for (let i = 0; i < fort.interceptors.length; i++) {
+          const jt = fort.interceptors[i];
+          if (!jt || jt.dead) continue;
+          addTgt(`fort_jt_${jt.id || i}`, jt.label || "INTERCEPTOR", "AIR", jt.gx, jt.gy, jt.gz, jt.vx || 0, jt.vy || 0, jt.vz || 0, jt.hp || 340, jt.maxHp || 340);
         }
       }
     }
@@ -99,8 +105,7 @@ Object.assign(KK.BoatManager.prototype, {
         addTgt(`cryp_${i}_${c.kind}`, c.kind === "godzilla" ? "KAIJU" : c.kind.toUpperCase(), "KAIJU", c.gx, (c.gy || 0) + 8.0, c.gz, 0, 0, 0, 100, 100);
       }
     }
-    const hasAA = !!(boat.deckGuns && boat.deckGuns.some((g) => g.group === "aa" || g.cal <= 40));
-    if (hasAA && game.world && game.world.reconJets) {
+    if (game.world && game.world.reconJets) {
       for (let i = 0; i < game.world.reconJets.length; i++) {
         const j = game.world.reconJets[i];
         if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
@@ -131,13 +136,26 @@ Object.assign(KK.BoatManager.prototype, {
       if (game && game.ui) game.ui.toast("📡 NAVAL RADAR UNLOCKED — Manual Turret Aim");
       return null;
     }
-    const next = tgts[curIdx + 1];
+    let next = tgts[curIdx + 1];
+    // On fresh lock (no current target), prefer whichever target is closest to the player's camera crosshair (within ~18°)
+    if (curIdx < 0 && game && game.camera && this.world) {
+      const camFwd = this._tmpNavCamFwd || (this._tmpNavCamFwd = new THREE.Vector3());
+      const vLoc = this._tmpNavProj || (this._tmpNavProj = new THREE.Vector3());
+      const vDir = this._tmpNavToTgt || (this._tmpNavToTgt = new THREE.Vector3());
+      game.camera.getWorldDirection(camFwd);
+      let bestDot = 0.95; // ~18 deg cone
+      for (let i = 0; i < tgts.length; i++) {
+        this.world.toLocal(tgts[i].gx, tgts[i].gy, tgts[i].gz, vLoc);
+        const dot = vDir.copy(vLoc).sub(game.camera.position).normalize().dot(camFwd);
+        if (dot > bestDot) {
+          bestDot = dot;
+          next = tgts[i];
+        }
+      }
+    }
     this.lockedNavalTargetId = next.id;
     this.lockedNavalTarget = next;
-    if (next.kind === "AIR" && boat.weaponGroup !== "aa" && this.getAvailableWeaponGroups(boat).includes("aa")) {
-      boat.weaponGroup = "aa";
-      boat.shellType = "VT";
-    }
+    // Never auto-switch weaponGroup to AA on lock — keep the player's chosen gun group!
     if (game && game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
     if (game && game.ui) {
       game.ui.toast(`📡 RADAR LOCK [SHIFT]: ${next.name} • ${Math.round(next.dist)}m — FCS AUTO-TRACKING!`);
