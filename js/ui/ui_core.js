@@ -303,6 +303,14 @@ KK.UIManager = class UIManager {
     bindQuick("qbtn-cam", cycleCam);
 
     // Naval Vessel Actions
+    bindQuick("qbtn-boat-bilge", () => {
+      const ab = this.game.boats && this.game.boats.activeBoat;
+      if (ab && typeof this.game.boats.toggleBilgePump === "function") this.game.boats.toggleBilgePump(ab, this.game);
+    });
+    bindQuick("qbtn-boat-dc", () => {
+      const ab = this.game.boats && this.game.boats.activeBoat;
+      if (ab && typeof this.game.boats.triggerDamageControl === "function") this.game.boats.triggerDamageControl(ab, this.game);
+    });
     bindQuick("qbtn-boat-ramp", () => {
       const ab = this.game.boats && this.game.boats.activeBoat;
       if (ab && typeof this.game.boats.toggleRamp === "function") this.game.boats.toggleRamp(ab, this);

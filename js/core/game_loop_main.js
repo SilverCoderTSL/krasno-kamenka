@@ -2970,9 +2970,10 @@ Object.assign(KK.Game.prototype, {
       } else if (this.onFoot && this.equippedWeaponId === "igla" && !modalOpen) {
         this.planes.updateRadarHUD(this.camera, this, dt, "manpads");
       } else if (!this.onFoot && !modalOpen && this.boats && this.boats.activeBoat && this.boats.activeBoat.spec && this.boats.activeBoat.spec.armed && this.boats.updateNavalRadarHUD) {
+        if (this.planes.hidePlaneOnlyReticles) this.planes.hidePlaneOnlyReticles(this);
         this.boats.updateNavalRadarHUD(this.camera, this, this.planes);
       } else {
-        this.planes.hideRadarHUD();
+        this.planes.hideRadarHUD(this);
       }
     }
 

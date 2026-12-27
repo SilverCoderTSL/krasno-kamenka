@@ -491,7 +491,16 @@ Object.assign(KK.UIManager.prototype, {
       setCls("qbtn-diffs", "on", !!(veh.frontLock || veh.rearLock));
       setCls("qbtn-winch", "on", !!(veh.winch && veh.winch.active));
     } else if (showBoatBtns && activeBoat) {
-      setCls("qbtn-boat-ramp", "on", !activeBoat.deckLocked);
+      const hasCargoRamp = !!((activeBoat.spec && activeBoat.spec.maxPayloadKg) > 0);
+      const floodNow = (activeBoat.floodLevel || 0) > 0.06;
+      const fireNow = (activeBoat.fireLevel || 0) > 0.05;
+      const dcReady = (activeBoat.dcRepairCd || 0) <= 0.05;
+      setCls("qbtn-boat-bilge", "on", !!activeBoat.bilgePumpOn);
+      setCls("qbtn-boat-bilge", "warn", floodNow && !activeBoat.bilgePumpOn);
+      setCls("qbtn-boat-dc", "warn", (fireNow || floodNow) && dcReady);
+      setCls("qbtn-boat-dc", "on", !dcReady);
+      setCls("qbtn-boat-ramp", "hidden", !hasCargoRamp);
+      setCls("qbtn-boat-ramp", "on", hasCargoRamp && !activeBoat.deckLocked);
       setCls("qbtn-boat-anchor", "warn", !!activeBoat.anchored);
       setCls("qbtn-boat-lights", "on", !!activeBoat.navLightsOn);
     } else if (showPlaneBtns && activePlane) {
@@ -769,13 +778,38 @@ Object.assign(KK.UIManager.prototype, {
       const floodPct = Math.round((activeBoat.floodLevel || 0) * 100);
       const ammoTxt = sp.armed ? ` | GUNS: ${activeBoat.gunAmmo ?? 0}` : "";
 
-      setTxt("helm-vessel-name", `⚓ ${sp.name.toUpperCase()} • HULL ${hpPct}%${floodPct > 0 ? ` • FLOOD ${floodPct}%` : ""}${ammoTxt}`);
+      setTxt("helm-vessel-name", `⚓ ${sp.name.toUpperCase()}`);
       setTxt("helm-telegraph", activeBoat.sinking ? "SINKING!" : tele);
+      setTxt("helm-hp-pct", `${hpPct}%`);
+      setStyle("helm-hp-bar", "width", `${Math.max(0, Math.min(100, hpPct))}%`);
+      setStyle("helm-hp-bar", "background", hpPct <= 28 ? "#ef4444" : (hpPct <= 58 ? "#f59e0b" : "linear-gradient(90deg, #10b981, #34d399)"));
+      setStyle("helm-hp-pct", "color", hpPct <= 28 ? "#ff4d6d" : (hpPct <= 58 ? "#fbbf24" : "#34d399"));
+
+      const bilgeOn = !!activeBoat.bilgePumpOn;
+      const firePct = Math.round((activeBoat.fireLevel || 0) * 100);
+      const dcCd = Math.max(0, activeBoat.dcRepairCd || 0);
+      setHtml("helm-bilge-pill", bilgeOn
+        ? (floodPct > 0 ? `💧 PUMPING <small>B</small>` : `💧 BILGE: ON <small>B</small>`)
+        : `💧 BILGE: OFF <small>B</small>`);
+      setCls("helm-bilge-pill", "on", bilgeOn);
+      setCls("helm-bilge-pill", "warn", !bilgeOn && floodPct >= 8);
+
+      setHtml("helm-dc-pill", dcCd > 0.1
+        ? `🔧 CD ${Math.ceil(dcCd)}s <small>T</small>`
+        : (firePct > 5 ? `🔥 FIRE ${firePct}% <small>T</small>` : `🔧 REPAIR <small>T</small>`));
+      setCls("helm-dc-pill", "ready", dcCd <= 0.1 && firePct <= 5 && floodPct < 15);
+      setCls("helm-dc-pill", "cd", dcCd > 0.1);
+      setCls("helm-dc-pill", "warn", dcCd <= 0.1 && (firePct > 5 || floodPct >= 15 || hpPct <= 40));
+
+      setTxt("helm-flood-pill", `🌊 ${floodPct}%`);
+      setCls("helm-flood-pill", "warn", floodPct >= 15);
+      setCls("helm-flood-pill", "on", floodPct > 0 && floodPct < 15);
+
       setTxt("helm-kts", String(kts));
       setTxt("helm-kmh", `${Math.round(activeBoat.speedKmh || 0)} KM/H`);
       setTxt("helm-hdg", `HDG ${String(hdg).padStart(3, "0")}°`);
       setTxt("helm-depth", depthTxt);
-      setTxt("helm-payload", maxT > 0 ? `${loadT}/${maxT}t` : "SOLO 1P");
+      setTxt("helm-payload", maxT > 0 ? `${loadT}/${maxT}t` : "WARSHIP");
       setTxt("helm-lock", maxT > 0 ? (activeBoat.deckLocked ? "LOCKED" : "OPEN") : "N/A");
       setStyle("helm-lock", "color", activeBoat.deckLocked ? "#ffd166" : "#2de08b");
       setTxt("helm-anchor", sp.amphibious ? (activeBoat.anchored ? "DUMPED" : "HOVER") : (activeBoat.anchored ? "DROPPED" : "WEIGHED"));

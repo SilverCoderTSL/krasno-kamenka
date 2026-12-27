@@ -901,25 +901,37 @@ Object.assign(KK.PlaneManager.prototype, {
     return true;
   },
 
-  hideRadarHUD(game) {
-    if (!this._ensureRadarDom()) return;
-    if (this._radarOverlayEl) this._radarOverlayEl.classList.add("hidden");
+  hidePlaneOnlyReticles(game) {
     const aimCircle = this._wtAimEl || (this._wtAimEl = document.getElementById("wt-aim-circle"));
     const noseCross = this._wtNoseEl || (this._wtNoseEl = document.getElementById("wt-nose-crosshair"));
     const seekerOut = this._wtSeekerOutEl || (this._wtSeekerOutEl = document.getElementById("wt-seeker-outer"));
     const ccipEl    = this._wtCcipEl || (this._wtCcipEl = document.getElementById("wt-ccip-pip"));
     const glocEl    = this._wtGlocEl || (this._wtGlocEl = document.getElementById("wt-gloc-vignette"));
     const leadLine  = this._wtLeadLineEl || (this._wtLeadLineEl = document.getElementById("wt-lead-line"));
+    const rwrEl     = this._radarRwrEl || (this._radarRwrEl = document.getElementById("radar-rwr-banner"));
     if (aimCircle) aimCircle.classList.add("hidden");
     if (noseCross) noseCross.classList.add("hidden");
     if (seekerOut) { seekerOut.classList.add("hidden"); seekerOut.classList.remove("locked"); }
     if (ccipEl) ccipEl.classList.add("hidden");
     if (glocEl) glocEl.style.opacity = "0";
     if (leadLine) leadLine.setAttribute("opacity", "0");
+    if (rwrEl) rwrEl.classList.add("hidden");
+    const aud = (game && game.audio) || (window.__GAME__ && window.__GAME__.audio) || (window.game && window.game.audio);
+    if (aud && aud.updateSeekerGrowl) aud.updateSeekerGrowl(false, false, 0);
+  },
+
+  hideRadarHUD(game) {
+    if (!this._ensureRadarDom()) return;
+    if (this._radarOverlayEl) this._radarOverlayEl.classList.add("hidden");
+    if (this._radarBoxEl) this._radarBoxEl.classList.add("hidden");
+    if (this._radarLeadEl) this._radarLeadEl.classList.add("hidden");
+    if (this._radarOffEl) this._radarOffEl.classList.add("hidden");
+    if (this._radarContactEls) {
+      for (let i = 0; i < this._radarContactEls.length; i++) this._radarContactEls[i].classList.add("hidden");
+    }
+    this.hidePlaneOnlyReticles(game);
     this.lockedTargetId = null;
     this.lockProgress = 0;
-    const aud = (game && game.audio) || (window.game && window.game.audio);
-    if (aud && aud.updateSeekerGrowl) aud.updateSeekerGrowl(false, false, 0);
   },
 
   updateRadarHUD(camera, game, dt, mode = "plane") {
