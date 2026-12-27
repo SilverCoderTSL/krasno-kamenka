@@ -2010,21 +2010,14 @@ Object.assign(KK.Game.prototype, {
                 if (dm < bestD && closingDot < 0) { bestD = dm; tx = m.gx; ty = m.gy; tz = m.gz; }
               }
             }
-            // Priority 2: radar-locked target (with ballistic lead if available), else nearest radar contact
+            // Priority 2: radar-locked target, else nearest radar contact (direct track — AA cannons are hitscan!)
             if (tx === null && this.planes) {
               const lk = (this.planes.getLockedTarget && this.planes.getLockedTarget())
                 || (Array.isArray(this.planes.radarTargets) && this.planes.radarTargets.length > 0 ? this.planes.radarTargets[0] : null);
               if (lk && Number.isFinite(lk.gx) && Number.isFinite(lk.gz)) {
-                const lead = (this.planes.computeRadarLeadDir && lk.id === this.planes.lockedTargetId)
-                  ? this.planes.computeRadarLeadDir(vx, vy, vz, 960, 9.81, 3200) : null;
-                if (lead && Number.isFinite(lead.dx) && Number.isFinite(lead.dy) && Number.isFinite(lead.dz)) {
-                  camDir.set(lead.dx, lead.dy, lead.dz).normalize();
-                  tx = 1; // flag camDir already populated
-                } else {
-                  tx = lk.gx;
-                  ty = Number.isFinite(lk.gy) ? lk.gy : (vy + 25);
-                  tz = lk.gz;
-                }
+                tx = lk.gx;
+                ty = Number.isFinite(lk.gy) ? lk.gy : (vy + 25);
+                tz = lk.gz;
               }
             }
             if (tx !== null && ty !== null && tz !== null) {

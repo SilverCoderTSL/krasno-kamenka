@@ -228,8 +228,8 @@
       hasTurret: true, hasStabilizer: true, hasAaRadar: true,
       hasAaCannon: true, aaCannonCal: 30, aaCannonAmmoMax: 2000, aaFireCd: 0.055, aaBarrels: 4, aaRange: 3200, aaV0: 1120, aaAirDmg: 36, aaGndDmg: 78, aaLabel: "PANTSIR-S1M AEGIS", aaGunLabel: "QUAD-30mm 2A38M",
       hasSamLauncher: true, samAmmoMax: 12, samRange: 7800, samSpeed: 310, samFireCd: 0.48, samName: "57E6M HYPER-SAM",
-      turretYawRate: 2.45, turretFrozenYawRate: 2.45,
-      turretPitchRate: 1.85, turretFrozenPitchRate: 1.85,
+      turretYawRate: 4.5, turretFrozenYawRate: 4.5,
+      turretPitchRate: 3.6, turretFrozenPitchRate: 3.6,
       minPitch: -0.10, maxPitch: 1.48,
       mainCaliberMm: 30, secondaryCaliberMm: 0
     },

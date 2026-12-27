@@ -1195,7 +1195,8 @@ Object.assign(KK.Game.prototype, {
     } else {
       aimDir = this._getBarrelAimWorldDir();
     }
-    const spread = cal >= 40 ? 0.011 : (cal <= 15 ? 0.019 : 0.015);
+    const isPantsir = (vs.vehicleId === "pantsir_dev");
+    const spread = isPantsir ? 0.004 : (cal >= 40 ? 0.011 : (cal <= 15 ? 0.019 : 0.015));
     aimDir.x += (Math.random() - 0.5) * spread;
     aimDir.y += (Math.random() - 0.5) * spread;
     aimDir.z += (Math.random() - 0.5) * spread;
@@ -1204,16 +1205,26 @@ Object.assign(KK.Game.prototype, {
     const shRange = caps.aaRange || 1650;
     const v0Sh = caps.aaV0 || 980, gSh = 9.81;
     const dropSh = (d) => { const t = d / v0Sh; return 0.5 * gSh * t * t; };
-    const leadSh = (caps.hasAaRadar && this.shilkaRadarOn && this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v0Sh, gSh, shRange) : null;
-    if (leadSh) {
-      // Only apply radar lead micro-assist when barrels are actually aimed within ~14 deg of the lead point!
-      const alignDot = aimDir.x * leadSh.dx + aimDir.y * leadSh.dy + aimDir.z * leadSh.dz;
-      if (alignDot > 0.97) {
-        aimDir.set(leadSh.dx, leadSh.dy, leadSh.dz);
-        aimDir.x += (Math.random() - 0.5) * 0.008;
-        aimDir.y += (Math.random() - 0.5) * 0.008;
-        aimDir.z += (Math.random() - 0.5) * 0.008;
-        aimDir.normalize();
+    if (caps.hasAaRadar && this.shilkaRadarOn && this.planes) {
+      const lkTgt = (this.planes.getLockedTarget && this.planes.getLockedTarget())
+        || (isPantsir && Array.isArray(this.planes.radarTargets) && this.planes.radarTargets.length > 0 ? this.planes.radarTargets[0] : null);
+      if (lkTgt && Number.isFinite(lkTgt.gx) && Number.isFinite(lkTgt.gz)) {
+        const tyT = Number.isFinite(lkTgt.gy) ? lkTgt.gy : (muzzleG.y + 20);
+        const dxT = lkTgt.gx - muzzleG.x, dyT = tyT - muzzleG.y, dzT = lkTgt.gz - muzzleG.z;
+        const dT = Math.hypot(dxT, dyT, dzT);
+        if (dT > 1 && dT <= shRange) {
+          const ndx = dxT / dT, ndy = dyT / dT, ndz = dzT / dT;
+          const alignDot = aimDir.x * ndx + aimDir.y * ndy + aimDir.z * ndz;
+          // Pantsir radar FCS snaps cleanly within ~25 deg; Shilka micro-assists within ~16 deg
+          if (alignDot > (isPantsir ? 0.90 : 0.96)) {
+            const fcsSpread = isPantsir ? 0.0022 : 0.0055;
+            aimDir.set(
+              ndx + (Math.random() - 0.5) * fcsSpread,
+              ndy + (Math.random() - 0.5) * fcsSpread,
+              ndz + (Math.random() - 0.5) * fcsSpread
+            ).normalize();
+          }
+        }
       }
     }
     const wallSh = (this.world && this.world.raycastBuildingColliders)
@@ -1223,7 +1234,7 @@ Object.assign(KK.Game.prototype, {
     let hitRemoteSh = null;
     const obbSh = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh);
     if (obbSh) { limSh = obbSh.t; endPt.set(obbSh.x, obbSh.y, obbSh.z); hitRemoteSh = obbSh; }
-    const airHitRad = cal >= 40 ? 12.5 : (cal >= 23 ? 9.5 : 7.0);
+    const airHitRad = isPantsir ? 16.0 : (cal >= 40 ? 12.5 : (cal >= 23 ? 9.5 : 7.0));
     const airDmg = caps.aaAirDmg || 24;
     const gndDmg = caps.aaGndDmg || 52;
     const airHitSh = this.planes ? this.planes.checkAirTargetRayHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, airHitRad, cal, airDmg, this, true) : null;
