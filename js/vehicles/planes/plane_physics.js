@@ -1873,7 +1873,7 @@ Object.assign(KK.PlaneManager.prototype, {
     this._contrailMat = new THREE.MeshBasicMaterial({
       map: tex,
       transparent: true,
-      opacity: 0.72,
+      opacity: 0.92,
       depthWrite: false,
       side: THREE.DoubleSide,
       vertexColors: true,
@@ -1940,9 +1940,14 @@ Object.assign(KK.PlaneManager.prototype, {
     // Only jet / afterburner aircraft form high-altitude engine contrails
     if (sp.engineType !== "jet" && sp.engineType !== "afterburner") return;
 
-    // Smooth altitude condensation ramp: starts at 380m MSL, full bright contrails at 760m+ MSL
-    const altFrac = Math.max(0, Math.min(1, ((p.gy || 0) - 380) / 380));
-    const speedOk = !p.onGround && !p.crashed && (p.speedKmh || 0) > 190 && (p.fuel || 0) > 0 && (p.throttle || 0) > 0.10;
+    const isAn225 = (p.id === "an225" || p.id === "an225_mil");
+    const isHeavy = (isAn225 || p.id === "il76");
+    // Heavy multi-engine airlifters form visible vapor trails lower (200m+ MSL, full at 460m+ MSL); fighters start at 340m MSL
+    const altStart = isHeavy ? 200 : 340;
+    const altSpan  = isHeavy ? 260 : 340;
+    const altFrac = Math.max(0, Math.min(1, ((p.gy || 0) - altStart) / altSpan));
+    const minSpd = isHeavy ? 160 : 190;
+    const speedOk = !p.onGround && !p.crashed && (p.speedKmh || 0) > minSpd && (p.fuel || 0) > 0 && (p.throttle || 0) > 0.10;
     // Lazy-allocate contrail ribbons ONLY when aircraft climbs into contrail altitude!
     if (!p._contrailRibbons) {
       if (!speedOk || altFrac <= 0.02) return;
@@ -1953,11 +1958,10 @@ Object.assign(KK.PlaneManager.prototype, {
     }
 
     const MAX_PTS = 48;
-    const MAX_AGE = 5.4;
-    const isHeavy = (p.id === "an225" || p.id === "an225_mil" || p.id === "il76");
-    const baseW = isHeavy ? 0.85 : 0.36;
-    const expandW = isHeavy ? 5.4 : 3.1;
-    const stepDist = isHeavy ? 11.0 : 7.0;
+    const MAX_AGE = isAn225 ? 7.2 : (isHeavy ? 6.2 : 5.4);
+    const baseW = isAn225 ? 1.65 : (isHeavy ? 1.05 : 0.42);
+    const expandW = isAn225 ? 8.2 : (isHeavy ? 5.8 : 3.3);
+    const stepDist = isAn225 ? 9.5 : (isHeavy ? 10.5 : 7.0);
 
     if (!this._tmpContrailLocal) this._tmpContrailLocal = new THREE.Vector3();
     const loc = this._tmpContrailLocal;
