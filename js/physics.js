@@ -585,8 +585,6 @@ KK.VehiclePhysics = class VehiclePhysics {
     const isCivWrecked = !spec.isTracked && !spec.isArmored && bodyHpNow <= 0;
     if (isCivWrecked) {
       throttle *= 0.46; // Limp-mode power/speed cap (~46%) — drivable to a garage or field repair
-      if (this.headlights) this.headlights = false; // Electrical harness sheared
-      if (this.lightbar) this.lightbar = false;
       if (Math.abs(this.speedKmh || 0) > 12) {
         this.steerAngle = Math.max(-0.65, Math.min(0.65, (this.steerAngle || 0) + 0.045 * dt));
       }

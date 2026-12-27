@@ -342,8 +342,9 @@ Object.assign(KK.Game.prototype, {
       const retB = this._elAimReticle || (this._elAimReticle = document.getElementById("aim-reticle"));
       if (retB && !retB.classList.contains("hidden")) retB.classList.add("hidden");
       const b = this.boats.activeBoat;
-      // Smooth vertical target independently of wave bob so sailing feels buttery-smooth!
-      const rawY = focusLocal.y;
+      const boatFocus = this.world.toLocal(b.gx, b.gy + (b.spec.deckY || 2.0), b.gz, this._tmpBoatFocus || (this._tmpBoatFocus = new THREE.Vector3()));
+      // Smooth vertical target independently of wave bob so sailing & WIG cruising feel buttery-smooth!
+      const rawY = boatFocus.y;
       if (this._boatCamSmoothY === null || Math.abs(rawY - this._boatCamSmoothY) > 12) this._boatCamSmoothY = rawY;
       this._boatCamSmoothY += (rawY - this._boatCamSmoothY) * (1.0 - Math.exp(-5.0 * dt));
       const baseY = this._boatCamSmoothY;
@@ -361,11 +362,12 @@ Object.assign(KK.Game.prototype, {
         // MODE 1: WORKING FIRST-PERSON BRIDGE HELM OR WAR THUNDER NAVAL DIRECTOR BINOCULARS!
         const hl = (b.id === "sovetsky_soyuz") ? { x: 0, y: navSight ? 38.5 : 29.8, z: 33.4 }
           : (b.id === "marat" ? { x: 0, y: navSight ? 29.0 : 20.9, z: 35.6 }
+          : (b.id === "lun_ekranoplan" ? { x: 0, y: navSight ? 10.5 : 7.8, z: 24.5 }
           : (b.id === "liberty" ? { x: 0, y: navSight ? 16.5 : 12.75, z: 2.35 }
           : (b.id === "zubr" ? { x: 7.8, y: navSight ? 12.2 : 9.85, z: 8.6 }
           : (b.id === "serna" ? { x: 0, y: navSight ? 6.8 : 4.90, z: -10.4 }
           : (b.id === "patrol" ? { x: 0, y: navSight ? 4.8 : 3.22, z: 2.8 }
-          : { x: 0, y: 1.55, z: -0.5 })))));
+          : { x: 0, y: 1.55, z: -0.5 }))))));
         const eyeW = this.boats.boatLocalToWorld(b, hl.x, hl.y, hl.z);
         const eyeL = this.world.toLocal(eyeW.x, eyeW.y, eyeW.z, this._tmpBoatEye);
         const lookYaw = b.yaw + this.camOrbitYaw;
@@ -380,7 +382,7 @@ Object.assign(KK.Game.prototype, {
       }
 
       // MODE 0: WIDE HELM CHASE CAM (scales gracefully up to 269m super-battleships!)
-      const lookX = focusLocal.x, lookY = baseY + (b.spec.isBattleship ? 9.5 : 2.0), lookZ = focusLocal.z;
+      const lookX = boatFocus.x, lookY = baseY + (b.spec.isBattleship ? 9.5 : 2.0), lookZ = boatFocus.z;
       const dist = (b.spec.isBattleship
         ? (Math.min(185, b.spec.len * 0.70) + 18.0)
         : (Math.min(46, b.spec.len * 0.90) + 9.0)) * this.camZoom;
@@ -395,9 +397,9 @@ Object.assign(KK.Game.prototype, {
       this._boatCamOffsetSmooth.y += (offY - this._boatCamOffsetSmooth.y) * bAlpha;
       this._boatCamOffsetSmooth.z += (offZ - this._boatCamOffsetSmooth.z) * bAlpha;
       this.camera.position.set(
-        focusLocal.x + this._boatCamOffsetSmooth.x,
+        boatFocus.x + this._boatCamOffsetSmooth.x,
         baseY + this._boatCamOffsetSmooth.y,
-        focusLocal.z + this._boatCamOffsetSmooth.z
+        boatFocus.z + this._boatCamOffsetSmooth.z
       );
       this.camera.lookAt(lookX, lookY, lookZ);
       return;

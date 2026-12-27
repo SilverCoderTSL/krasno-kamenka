@@ -878,15 +878,16 @@ Object.assign(KK.Game.prototype, {
       this.playerFoot.yaw = ridingPlaneEntry.yaw || 0;
     }
     const postPlaneNow = this.planes ? this.planes.activePlane : null;
-    const focusGx = postPlaneNow ? postPlaneNow.gx : (ridingPlaneEntry ? ridingPlaneEntry.gx : (activeBoatNow ? activeBoatNow.gx : (ridingPeer ? ridingPeer.gx : (this.onFoot ? this.playerFoot.x : this.vehicle.pos.x))));
-    const focusGz = postPlaneNow ? postPlaneNow.gz : (ridingPlaneEntry ? ridingPlaneEntry.gz : (activeBoatNow ? activeBoatNow.gz : (ridingPeer ? ridingPeer.gz : (this.onFoot ? this.playerFoot.z : this.vehicle.pos.z))));
-    const focusGy = postPlaneNow ? postPlaneNow.gy : (ridingPlaneEntry ? ridingPlaneEntry.gy : (activeBoatNow ? (activeBoatNow.gy + (activeBoatNow.spec.deckY || 2.0)) : (ridingPeer ? ridingPeer.gy : (this.onFoot ? this.playerFoot.y : this.vehicle.pos.y))));
+    let focusGx = postPlaneNow ? postPlaneNow.gx : (ridingPlaneEntry ? ridingPlaneEntry.gx : (activeBoatNow ? activeBoatNow.gx : (ridingPeer ? ridingPeer.gx : (this.onFoot ? this.playerFoot.x : this.vehicle.pos.x))));
+    let focusGz = postPlaneNow ? postPlaneNow.gz : (ridingPlaneEntry ? ridingPlaneEntry.gz : (activeBoatNow ? activeBoatNow.gz : (ridingPeer ? ridingPeer.gz : (this.onFoot ? this.playerFoot.z : this.vehicle.pos.z))));
+    let focusGy = postPlaneNow ? postPlaneNow.gy : (ridingPlaneEntry ? ridingPlaneEntry.gy : (activeBoatNow ? (activeBoatNow.gy + (activeBoatNow.spec.deckY || 2.0)) : (ridingPeer ? ridingPeer.gy : (this.onFoot ? this.playerFoot.y : this.vehicle.pos.y))));
     const hEff = (this.hazards && this.hazards.getHurricaneEffectAt) ? this.hazards.getHurricaneEffectAt(focusGx, focusGz) : null;
     const seaDread = (this.oceanCryptids && this.oceanCryptids.seaDreadLevel) || 0;
     const shift = this.world.checkFloatingOrigin(focusGx, focusGz);
     if (shift) {
       this.camPosSmooth.x += shift.dx; this.camPosSmooth.z += shift.dz;
       if (postPlaneNow && postPlaneNow.mesh) this.world.toLocal(postPlaneNow.gx, postPlaneNow.gy, postPlaneNow.gz, postPlaneNow.mesh.position);
+      if (this.planes && this.planes.syncContrailsOriginShift) this.planes.syncContrailsOriginShift(shift.dx, shift.dz);
       if (this.renderer && this.renderer.shadowMap && this.renderer.shadowMap.enabled) {
         this.renderer.shadowMap.needsUpdate = true;
       }
@@ -955,6 +956,12 @@ Object.assign(KK.Game.prototype, {
         seaDread,
         weather: this.weather ? this.weather.weather : "clear"
       });
+      if (this.boats.activeBoat) {
+        const abPost = this.boats.activeBoat;
+        focusGx = abPost.gx;
+        focusGz = abPost.gz;
+        focusGy = abPost.gy + (abPost.spec.deckY || 2.0);
+      }
       if (this.boats.updateRemoteBoats) this.boats.updateRemoteBoats(dt, this.network.remotePlayers, this.particles);
       // Weld local car onto remote friend's boat deck at 60 FPS!
       if (this.remoteBoatMount) {

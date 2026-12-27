@@ -274,11 +274,11 @@ Object.assign(KK.VehicleBuilder, {
 
     const gTex = this._getGroundGlowTex();
     const hlGroundGlow = new THREE.Mesh(
-      new THREE.PlaneGeometry(spec.bodyWidth * 2.2, 8.5),
-      new THREE.MeshBasicMaterial({ map: gTex, color: 0xfff4d6, transparent: true, opacity: 0.34, blending: THREE.AdditiveBlending, depthWrite: false })
+      new THREE.PlaneGeometry(spec.bodyWidth * 1.9, 7.2),
+      new THREE.MeshBasicMaterial({ map: gTex, color: 0xfff4d6, transparent: true, opacity: 0.16, blending: THREE.AdditiveBlending, depthWrite: false, polygonOffset: true, polygonOffsetFactor: -2, polygonOffsetUnits: -2 })
     );
     hlGroundGlow.rotation.x = -Math.PI / 2;
-    hlGroundGlow.position.set(0, 0.08, halfLen + 4.4);
+    hlGroundGlow.position.set(0, 0.14, halfLen + 4.0);
     hlGroundGlow.visible = false;
     chassis.add(hlGroundGlow);
 
@@ -741,9 +741,9 @@ Object.assign(KK.VehicleBuilder, {
     let spotL = null, spotR = null, ledSpot = null, remoteHeadLight = null;
     if (!isStaticProp) {
       if (isLocal) {
-        spotL = new THREE.SpotLight(0xfff6dc, 0, 195, Math.PI / 2.55, 0.44, 0.68);
-        spotL.position.set(0, hlY + 0.16, hlZ + 0.30);
-        spotL.target.position.set(0, -1.65, hlZ + 46);
+        spotL = new THREE.SpotLight(0xfff6dc, 0, 175, Math.PI / 3.35, 0.78, 1.12);
+        spotL.position.set(0, hlY + 0.34, hlZ + 0.35);
+        spotL.target.position.set(0, -0.85, hlZ + 52);
         chassis.add(spotL); chassis.add(spotL.target);
         spotR = null;
 
@@ -3074,7 +3074,6 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
 
-        hlGroundGlow.visible = !!state.headlights;
         blGroundGlow.visible = !!state.braking && isLocal;
         const bfOn = !!(state.backfireTimer && state.backfireTimer > 0);
         for (let fi = 0; fi < flameMeshes.length; fi++) {
@@ -3186,10 +3185,11 @@ Object.assign(KK.VehicleBuilder, {
             }
           }
         }
+        hlGroundGlow.visible = hlActiveL || hlActiveR;
         ledGlow.visible = lbOn;
         if (tankSearchBeam) tankSearchBeam.visible = lbOn;
-        if (spotL) { const iL = hlOn ? (8.2 * Math.max(flickL, flickR) * (0.55 + 0.45 * ((flickL + flickR) * 0.5))) : 0; spotL.intensity = iL; }
-        if (spotR) { const iR = hlOn ? (8.2 * flickR) : 0; spotR.intensity = iR; }
+        if (spotL) { const iL = hlOn ? (3.6 * Math.max(flickL, flickR) * (0.55 + 0.45 * ((flickL + flickR) * 0.5))) : 0; spotL.intensity = iL; }
+        if (spotR) { const iR = hlOn ? (3.6 * flickR) : 0; spotR.intensity = iR; }
         if (ledSpot) { const iB = lbOn ? (isTurretSearchlight ? (isLocal ? 11.5 : 8.0) : (isLocal ? 10.2 : 7.2)) : 0; ledSpot.intensity = iB; }
         if (remoteHeadLight) { const iH = lbOn ? 3.2 : (hlOn ? ((flickL + flickR) * 1.15) : 0); remoteHeadLight.intensity = iH; }
 

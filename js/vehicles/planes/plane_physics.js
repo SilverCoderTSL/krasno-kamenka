@@ -1962,27 +1962,37 @@ Object.assign(KK.PlaneManager.prototype, {
           // Measure world distance from anchor point (pts[1] if present, else pts[0])
           const anchor = rib.count > 1 ? rib.pts[1] : rib.pts[0];
           const dMoved = Math.hypot(nx - anchor.gx, ny - anchor.gy, nz - anchor.gz);
-          if (dMoved >= stepDist) {
-            const newCount = Math.min(MAX_PTS, rib.count + 1);
-            for (let i = newCount - 1; i > 0; i--) {
-              const dst = rib.pts[i], src = rib.pts[i - 1];
-              dst.gx = src.gx; dst.gy = src.gy; dst.gz = src.gz;
-              dst.rx = src.rx; dst.ry = src.ry; dst.rz = src.rz;
-              dst.ux = src.ux; dst.uy = src.uy; dst.uz = src.uz;
-              dst.u = src.u; dst.age = src.age; dst.active = src.active;
+          if (dMoved > 85) {
+            // Re-entered contrail altitude/throttle after flying far away — start a fresh ribbon instead of stretching across the sky!
+            const h0 = rib.pts[0];
+            h0.gx = nx; h0.gy = ny; h0.gz = nz;
+            h0.rx = this._tmpRight.x; h0.ry = this._tmpRight.y; h0.rz = this._tmpRight.z;
+            h0.ux = this._tmpUp.x;    h0.uy = this._tmpUp.y;    h0.uz = this._tmpUp.z;
+            h0.u = rib.totalDist; h0.age = 0; h0.active = true;
+            rib.count = 1;
+          } else {
+            if (dMoved >= stepDist) {
+              const newCount = Math.min(MAX_PTS, rib.count + 1);
+              for (let i = newCount - 1; i > 0; i--) {
+                const dst = rib.pts[i], src = rib.pts[i - 1];
+                dst.gx = src.gx; dst.gy = src.gy; dst.gz = src.gz;
+                dst.rx = src.rx; dst.ry = src.ry; dst.rz = src.rz;
+                dst.ux = src.ux; dst.uy = src.uy; dst.uz = src.uz;
+                dst.u = src.u; dst.age = src.age; dst.active = src.active;
+              }
+              rib.totalDist += dMoved / 38.0;
+              rib.count = newCount;
             }
-            rib.totalDist += dMoved / 38.0;
-            rib.count = newCount;
+            // Head point ALWAYS tracks live nozzle smoothly with world-locked UV (ZERO jitter!)
+            const h = rib.pts[0];
+            const hPrev = rib.count > 1 ? rib.pts[1] : h;
+            const segD = Math.hypot(nx - hPrev.gx, ny - hPrev.gy, nz - hPrev.gz);
+            h.gx = nx; h.gy = ny; h.gz = nz;
+            h.rx = this._tmpRight.x; h.ry = this._tmpRight.y; h.rz = this._tmpRight.z;
+            h.ux = this._tmpUp.x;    h.uy = this._tmpUp.y;    h.uz = this._tmpUp.z;
+            h.u = hPrev.u + segD / 38.0;
+            h.age = 0; h.active = true;
           }
-          // Head point ALWAYS tracks live nozzle smoothly with world-locked UV (ZERO jitter!)
-          const h = rib.pts[0];
-          const hPrev = rib.count > 1 ? rib.pts[1] : h;
-          const segD = Math.hypot(nx - hPrev.gx, ny - hPrev.gy, nz - hPrev.gz);
-          h.gx = nx; h.gy = ny; h.gz = nz;
-          h.rx = this._tmpRight.x; h.ry = this._tmpRight.y; h.rz = this._tmpRight.z;
-          h.ux = this._tmpUp.x;    h.uy = this._tmpUp.y;    h.uz = this._tmpUp.z;
-          h.u = hPrev.u + segD / 38.0;
-          h.age = 0; h.active = true;
         }
       }
 
@@ -2033,6 +2043,25 @@ Object.assign(KK.PlaneManager.prototype, {
       rib.geo.attributes.position.needsUpdate = true;
       rib.geo.attributes.color.needsUpdate = true;
       rib.geo.attributes.uv.needsUpdate = true;
+    }
+  },
+
+  syncContrailsOriginShift(dx, dz) {
+    if (!this.spawnedPlanes || (!dx && !dz)) return;
+    for (let pi = 0; pi < this.spawnedPlanes.length; pi++) {
+      const p = this.spawnedPlanes[pi];
+      if (!p || !Array.isArray(p._contrailRibbons)) continue;
+      for (let ri = 0; ri < p._contrailRibbons.length; ri++) {
+        const rib = p._contrailRibbons[ri];
+        if (!rib || !rib.mesh || !rib.mesh.visible || rib.count < 2) continue;
+        const posArr = rib.posArr;
+        const vEnd = rib.count * 12;
+        for (let vi = 0; vi < vEnd; vi += 3) {
+          posArr[vi] += dx;
+          posArr[vi + 2] += dz;
+        }
+        rib.geo.attributes.position.needsUpdate = true;
+      }
     }
   }
 });
