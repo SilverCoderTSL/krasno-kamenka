@@ -506,13 +506,14 @@ KK.MapController = class MapController {
       if (KK.AI_FORTRESS) {
         const ft = KK.AI_FORTRESS;
         const fort = this.game && this.game.aiFortress;
-        const aliveCnt = (fort && fort.getAliveDefenseCount) ? fort.getAliveDefenseCount() : 15;
+        const aliveCnt = (fort && fort.getAliveDefenseCount) ? fort.getAliveDefenseCount() : 22;
+        const totCnt = (fort && fort.getTotalDefenseCount) ? fort.getTotalDefenseCount() : 22;
         const rStr = (fort && fort.getRebuildTimeString) ? fort.getRebuildTimeString() : "15:00";
         const subTxt = aliveCnt > 0
-          ? `Rogue AI Citadel • ${aliveCnt}/15 Defenses Online (3 SAM • 7 AA • 5 Coastal • Patrol Drones) • $5,000,000 Gold Vault!`
+          ? `Iron Citadel • ${aliveCnt}/${totCnt} Defenses Online (S-400 • CIWS • EW • Radar • Ace Interceptors • Tiered UCAVs) • $7,000,000 Gold Vault!`
           : (fort && fort.goldClaimed
-            ? `VAULT EXTRACTED! Bastion-140 AI defenses & $5M vault rebuild in ${rStr}`
-            : `ALL DEFENSES DESTROYED! Land at Central Vault for $5,000,000 Gold (Rebuilds in ${rStr})`);
+            ? `VAULT EXTRACTED! Bastion-140 Iron Citadel & $7M vault rebuild in ${rStr}`
+            : `ALL DEFENSES DESTROYED! Hold Central Vault 10s for $7,000,000 Gold (Rebuilds in ${rStr})`);
         list.push({
           type: "zone", priority: 109,
           x: ft.cx, z: ft.cz,

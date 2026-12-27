@@ -20,21 +20,22 @@ KK.AiFortressSystem = class AiFortressSystem {
   constructor(scene, world) {
     this.scene = scene;
     this.world = world;
-    const cfg = KK.AI_FORTRESS || { cx: 2000, cz: -67500, radius: 2100, plateauY: 22.0, wallRadius: 1520, rewardCash: 5000000 };
+    const cfg = KK.AI_FORTRESS || { cx: 2000, cz: -67500, radius: 2100, plateauY: 22.0, wallRadius: 1520, rewardCash: 7000000 };
     this.cx = cfg.cx;
     this.cz = cfg.cz;
     this.radius = cfg.radius;
     this.plateauY = cfg.plateauY;
     this.wallRadius = cfg.wallRadius;
-    this.rewardCash = cfg.rewardCash || 5000000;
+    this.rewardCash = cfg.rewardCash || 7000000;
 
     this.root = new THREE.Group();
     this.root.visible = false;
     this.scene.add(this.root);
 
-    this.installations = []; // 3 SAM + 7 AA + 5 Coastal = 15 core vault-locking defenses
+    this.installations = []; // 22 core defenses: 2 S-400 + 3 CIWS + 1 EW + 1 Radar + 3 SAM + 7 AA + 5 Coastal
     this.pillboxes = [];     // 6 D-Day Beachhead MG Pillbox Bunkers (anti-infantry & light veh!)
-    this.drones = [];        // 4 patrolling autonomous UCAV combat drones
+    this.drones = [];        // 6 Tiered Autonomous UCAV Combat Drones (T1 Orlan-X, T2 Okhotnik-S, T3 Reaper-X)
+    this.interceptors = [];  // Scrambled Ace Interceptor Wing (full module damage + flares!)
     this.spotlights = [];    // 8 volumetric tracking searchlights
     this.activeShells = [];  // Coastal 203mm, AA 37mm flak, MG tracers & barrage mortars
     this.beachFires = [];    // Smoldering D-Day beachhead smoke points
@@ -43,6 +44,11 @@ KK.AiFortressSystem = class AiFortressSystem {
     this.vaultUnlocked = false;
     this.goldClaimed = false;
     this.resetTimer = 0;
+    this._extractActive = false;
+    this._extractTimer = 0;
+    this._defcon3Triggered = false;
+    this._defcon2Triggered = false;
+    this._defcon1Triggered = false;
     this._syncAccum = 0;
     this._smokeAccum = 0;
     this._barrageCd = 2.2;
@@ -873,11 +879,19 @@ KK.AiFortressSystem = class AiFortressSystem {
 
       let radarDish = null;
       let statusLed = null;
+      let emitterRing = null;
       const muzzleTips = [];
       const muzzleFlashes = [];
       const barrelMeshes = [];
 
-      if (kind === "sam") {
+      if ((kind === "s400" || kind === "ciws" || kind === "radar" || kind === "ew") && this._buildCitadelInstallationGeometry) {
+        const res = this._buildCitadelInstallationGeometry(kind, turret, barrelPiv, muzzleTips, muzzleFlashes, barrelMeshes, {
+          matConc, matConcDk, matArmor, matGun, matRust, matRed, matAmber, matCyan, matMuzzleFlash, matSlitVoid
+        });
+        radarDish = res.radarDish;
+        statusLed = res.statusLed;
+        emitterRing = res.emitterRing;
+      } else if (kind === "sam") {
         // Hardened WW2/Cold-War flak-rocket casemate launcher w/ blast shield & rusty gantry rails
         const housing = new THREE.Mesh(new THREE.BoxGeometry(9.2, 5.0, 11.4), matArmor);
         housing.position.y = 2.5; turret.add(housing);
@@ -1055,22 +1069,35 @@ KK.AiFortressSystem = class AiFortressSystem {
         bounty,
         yaw: Math.atan2(lx, lz),
         pitch: -0.2,
-        grp, turret, barrelPiv, muzzleTips, muzzleFlashes, barrelMeshes, radarDish, statusLed
+        grp, turret, barrelPiv, muzzleTips, muzzleFlashes, barrelMeshes, radarDish, statusLed, emitterRing
       });
     };
 
-    // 15 CORE DEFENSES: 3 SAM Batteries + 7 AA Flak Towers + 5 203mm Coastal Artillery Guns
+    // 22 CORE DEFENSES:
+    //   2x S-400 Long-Range High-Alt SAM + 3x Pantsir CIWS + 1x Early-Warning Radar + 1x EW Jammer
+    //   + 3x Bastion SAM + 7x WWII AA Flak + 5x 203mm Coastal Artillery Guns
+    for (let i = 0; i < 2; i++) {
+      const a = (i / 2) * Math.PI * 2 + 0.18;
+      addInstallation(`s400_${i + 1}`, "s400", `S-400 TRIUMF-${i + 1}`, Math.sin(a) * 340, Math.cos(a) * 340, 480, 6800, 6.2, 8.8, 22000);
+    }
+    for (let i = 0; i < 3; i++) {
+      const a = (i / 3) * Math.PI * 2 + 1.58;
+      addInstallation(`ciws_${i + 1}`, "ciws", `PANTSIR CIWS-${i + 1}`, Math.sin(a) * 440, Math.cos(a) * 440, 340, 2150, 0.9, 1.5, 18000);
+    }
+    addInstallation("radar_1", "radar", "EARLY-WARNING RADAR DOME", 230, -190, 520, 0, 99, 99, 25000);
+    addInstallation("ew_1", "ew", "KRASUKHA-4 EW JAMMER", -230, -190, 420, 0, 99, 99, 24000);
+
     for (let i = 0; i < 3; i++) {
       const a = (i / 3) * Math.PI * 2 + 0.55;
-      addInstallation(`sam_${i + 1}`, "sam", `BASTION SAM-${i + 1}`, Math.sin(a) * 540, Math.cos(a) * 540, 320, 3200, 7.0, 10.2, 14000);
+      addInstallation(`sam_${i + 1}`, "sam", `BASTION SAM-${i + 1}`, Math.sin(a) * 600, Math.cos(a) * 600, 360, 3600, 6.2, 9.0, 14000);
     }
     for (let i = 0; i < 7; i++) {
       const a = (i / 7) * Math.PI * 2 + 0.22;
-      addInstallation(`aa_${i + 1}`, "aa", `BASTION AA-${i + 1}`, Math.sin(a) * 980, Math.cos(a) * 980, 240, 2350, 1.5, 2.5, 9500);
+      addInstallation(`aa_${i + 1}`, "aa", `BASTION AA-${i + 1}`, Math.sin(a) * 980, Math.cos(a) * 980, 260, 2550, 1.35, 2.2, 9500);
     }
     for (let i = 0; i < 5; i++) {
       const a = (i / 5) * Math.PI * 2 + 0.62;
-      addInstallation(`coast_${i + 1}`, "coast", `COASTAL GUN-${i + 1}`, Math.sin(a) * 1480, Math.cos(a) * 1480, 380, 2750, 3.4, 5.2, 12500);
+      addInstallation(`coast_${i + 1}`, "coast", `COASTAL GUN-${i + 1}`, Math.sin(a) * 1480, Math.cos(a) * 1480, 400, 2950, 3.2, 4.8, 12500);
     }
 
     // 4. 8 VOLUMETRIC TRACKING SPOTLIGHTS
@@ -1093,31 +1120,31 @@ KK.AiFortressSystem = class AiFortressSystem {
       this.spotlights.push({ piv, lx, lz, gx: this.cx + lx, gy: gy + 12, gz: this.cz + lz, baseAng: a, phase: i * 0.85 });
     }
 
-    // 5. 4 PATROLLING AUTONOMOUS AI COMBAT DRONES
-    const matDrone = new THREE.MeshStandardMaterial({ color: 0x161920, roughness: 0.48, metalness: 0.68 });
-    const matDroneTrim = new THREE.MeshBasicMaterial({ color: 0xff2b44 });
-    const matDroneGlow = new THREE.MeshBasicMaterial({ color: 0xff6b1a, transparent: true, opacity: 0.85, blending: THREE.AdditiveBlending });
-    for (let i = 0; i < 4; i++) {
-      const dGrp = new THREE.Group();
-      const fuse = new THREE.Mesh(new THREE.ConeGeometry(1.45, 9.2, 5), matDrone);
-      fuse.rotation.x = Math.PI * 0.5; dGrp.add(fuse);
-      const wing = new THREE.Mesh(new THREE.BoxGeometry(13.5, 0.36, 3.6), matDrone);
-      wing.position.set(0, 0, -0.8); dGrp.add(wing);
-      const trim = new THREE.Mesh(new THREE.BoxGeometry(13.7, 0.14, 0.35), matDroneTrim);
-      trim.position.set(0, 0.12, 0.9); dGrp.add(trim);
-      const eye = new THREE.Mesh(new THREE.SphereGeometry(0.58, 8, 8), matDroneTrim);
-      eye.position.set(0, 0.35, 3.2); dGrp.add(eye);
-      const exh = new THREE.Mesh(new THREE.ConeGeometry(0.52, 2.8, 8), matDroneGlow);
-      exh.rotation.x = -Math.PI * 0.5; exh.position.set(0, 0, -5.6); dGrp.add(exh);
+    // 5. 6 UPGRADED 3-TIER AUTONOMOUS UCAV COMBAT DRONES
+    //    Tier 1 (2x): ORLAN-X Scout/Harasser | Tier 2 (2x): OKHOTNIK-S Strike (Flares + AAMs)
+    //    Tier 3 (2x): REAPER-X Heavy Command (Standby until DEFCON 2! Twin AAM Salvos + 6 Flares)
+    const droneRoster = [
+      { tier: 1, name: "ORLAN-X RECON-1",   hp: 160, spd: 158, flares: 0, bounty: 12000, xp: 300, standby: false },
+      { tier: 1, name: "ORLAN-X RECON-2",   hp: 160, spd: 158, flares: 0, bounty: 12000, xp: 300, standby: false },
+      { tier: 2, name: "OKHOTNIK-S STRIKE-1", hp: 280, spd: 174, flares: 3, bounty: 18000, xp: 450, standby: false },
+      { tier: 2, name: "OKHOTNIK-S STRIKE-2", hp: 280, spd: 174, flares: 3, bounty: 18000, xp: 450, standby: false },
+      { tier: 3, name: "REAPER-X COMMAND-1", hp: 420, spd: 192, flares: 6, bounty: 26000, xp: 650, standby: true },
+      { tier: 3, name: "REAPER-X COMMAND-2", hp: 420, spd: 192, flares: 6, bounty: 26000, xp: 650, standby: true }
+    ];
+    for (let i = 0; i < droneRoster.length; i++) {
+      const cfgD = droneRoster[i];
+      const dGrp = this._buildTieredDroneMesh ? this._buildTieredDroneMesh(cfgD.tier) : new THREE.Group();
+      dGrp.visible = !cfgD.standby;
       this.scene.add(dGrp);
 
-      const orbitAng = (i / 4) * Math.PI * 2;
-      const orbitR = 1350 + (i % 2) * 420;
-      const orbitAlt = 200 + i * 38;
+      const orbitAng = (i / droneRoster.length) * Math.PI * 2;
+      const orbitR = 1280 + (cfgD.tier - 1) * 340;
+      const orbitAlt = 210 + i * 48;
       const roleMode = (i % 2 === 0) ? "flank" : "intercept";
       this.drones.push({
         id: `drone_${i + 1}`,
-        label: `AI UCAV DRONE-${i + 1}`,
+        tier: cfgD.tier,
+        label: `[T${cfgD.tier}] ${cfgD.name}`,
         mesh: dGrp,
         gx: this.cx + Math.sin(orbitAng) * orbitR,
         gy: orbitAlt,
@@ -1130,8 +1157,13 @@ KK.AiFortressSystem = class AiFortressSystem {
         roleMode,
         tacticState: "patrol", // "patrol" | "dive_attack" | "break_off"
         tacticTimer: 1.5 + i * 0.7,
-        hp: 105, maxHp: 105, dead: false, respawnTimer: 0,
-        gunCd: 1.4 + i * 0.4, mslCd: 8.5 + i * 2.5
+        hp: cfgD.hp, maxHp: cfgD.hp,
+        baseSpd: cfgD.spd,
+        flaresLeft: cfgD.flares, maxFlares: cfgD.flares, flareCd: 0,
+        bounty: cfgD.bounty, xp: cfgD.xp,
+        _standby: cfgD.standby,
+        dead: cfgD.standby, respawnTimer: 0,
+        gunCd: 1.2 + i * 0.35, mslCd: 7.5 + i * 2.0
       });
     }
 
@@ -1150,17 +1182,20 @@ KK.AiFortressSystem = class AiFortressSystem {
   }
 
   appendRadarTargets(out, originX, originY, originZ, maxRange, airOnly = false, passSector = null) {
+    const jammed = this.isRadarJammed ? this.isRadarJammed(originX, originZ) : false;
     if (!airOnly) {
       for (let i = 0; i < this.installations.length; i++) {
         const inst = this.installations[i];
         if (inst.dead) continue;
         const d = Math.hypot(inst.gx - originX, inst.gy - originY, inst.gz - originZ);
-        if (d <= Math.max(maxRange, 5200) && (!passSector || passSector(inst.gx, inst.gz))) {
+        // EW Jammer suppresses distant radar locks (>2.4 km) EXCEPT the EW Jammer itself (Home-on-Jam!)
+        const effLim = (jammed && inst.kind !== "ew") ? 2400 : Math.max(maxRange, 6400);
+        if (d <= effLim && (!passSector || passSector(inst.gx, inst.gz))) {
           out.push({
             id: "fort:" + inst.id,
             kind: "GND",
             source: "fortress_inst",
-            name: inst.label,
+            name: (jammed && inst.kind === "ew") ? `${inst.label} [HOME-ON-JAM]` : inst.label,
             gx: inst.gx, gy: inst.gy + 3.0, gz: inst.gz,
             vx: 0, vy: 0, vz: 0,
             dist: d, hp: inst.hp, maxHp: inst.maxHp, ref: inst
@@ -1201,9 +1236,10 @@ KK.AiFortressSystem = class AiFortressSystem {
     }
     for (let i = 0; i < this.drones.length; i++) {
       const dr = this.drones[i];
-      if (dr.dead) continue;
+      if (dr.dead || dr._standby) continue;
       const d = Math.hypot(dr.gx - originX, dr.gy - originY, dr.gz - originZ);
-      if (d <= Math.max(maxRange, 5200) && (!passSector || passSector(dr.gx, dr.gz))) {
+      const dLim = jammed ? 3400 : Math.max(maxRange, 5600);
+      if (d <= dLim && (!passSector || passSector(dr.gx, dr.gz))) {
         out.push({
           id: "fort:" + dr.id,
           kind: "AIR",
@@ -1213,6 +1249,24 @@ KK.AiFortressSystem = class AiFortressSystem {
           vx: dr.vx || 0, vy: dr.vy || 0, vz: dr.vz || 0,
           dist: d, hp: dr.hp, maxHp: dr.maxHp, ref: dr
         });
+      }
+    }
+    if (this.interceptors) {
+      for (let i = 0; i < this.interceptors.length; i++) {
+        const jet = this.interceptors[i];
+        if (jet.dead) continue;
+        const d = Math.hypot(jet.gx - originX, jet.gy - originY, jet.gz - originZ);
+        if (d <= Math.max(maxRange, 11500) && (!passSector || passSector(jet.gx, jet.gz))) {
+          out.push({
+            id: "fort:" + jet.id,
+            kind: "AIR",
+            source: "fortress_interceptor",
+            name: jet.label,
+            gx: jet.gx, gy: jet.gy, gz: jet.gz,
+            vx: jet.vx || 0, vy: jet.vy || 0, vz: jet.vz || 0,
+            dist: d, hp: jet.hp, maxHp: jet.maxHp, ref: jet
+          });
+        }
       }
     }
   }
@@ -1226,7 +1280,7 @@ KK.AiFortressSystem = class AiFortressSystem {
       const proj = vx * dx + vy * dy + vz * dz;
       if (proj < 2 || proj > bestT) continue;
       const px = vx - dx * proj, py = vy - dy * proj, pz = vz - dz * proj;
-      const rad = inst.kind === "coast" ? 14.0 : 11.0;
+      const rad = inst.kind === "coast" ? 14.0 : (inst.kind === "radar" || inst.kind === "s400" ? 13.0 : 11.0);
       if (px * px + py * py + pz * pz <= rad * rad) {
         bestT = proj;
         const clampedT = Math.min(proj, maxDist);
@@ -1248,19 +1302,38 @@ KK.AiFortressSystem = class AiFortressSystem {
     }
     for (let i = 0; i < this.drones.length; i++) {
       const dr = this.drones[i];
-      if (dr.dead) continue;
+      if (dr.dead || dr._standby) continue;
       const vx = dr.gx - ox, vy = dr.gy - oy, vz = dr.gz - oz;
       const proj = vx * dx + vy * dy + vz * dz;
       if (proj < 2 || proj > bestT) continue;
       const px = vx - dx * proj, py = vy - dy * proj, pz = vz - dz * proj;
-      if (px * px + py * py + pz * pz <= 11.0 * 11.0) {
+      if (px * px + py * py + pz * pz <= 11.5 * 11.5) {
         bestT = proj;
         const clampedT = Math.min(proj, maxDist);
         best = { kind: "drone", obj: dr, t: clampedT, x: ox + dx * clampedT, y: oy + dy * clampedT, z: oz + dz * clampedT };
       }
     }
+    if (this.interceptors) {
+      for (let i = 0; i < this.interceptors.length; i++) {
+        const jet = this.interceptors[i];
+        if (jet.dead) continue;
+        const vx = jet.gx - ox, vy = jet.gy - oy, vz = jet.gz - oz;
+        const proj = vx * dx + vy * dy + vz * dz;
+        if (proj < 2 || proj > bestT) continue;
+        const px = vx - dx * proj, py = vy - dy * proj, pz = vz - dz * proj;
+        if (px * px + py * py + pz * pz <= 13.5 * 13.5) {
+          bestT = proj;
+          const clampedT = Math.min(proj, maxDist);
+          best = { kind: "interceptor", obj: jet, t: clampedT, x: ox + dx * clampedT, y: oy + dy * clampedT, z: oz + dz * clampedT };
+        }
+      }
+    }
     if (!best) return null;
-    this.damageTarget(best.obj.id, dmg, game, false);
+    if (best.kind === "interceptor" && this.damageInterceptor) {
+      this.damageInterceptor(best.obj, dmg, game);
+    } else {
+      this.damageTarget(best.obj.id, dmg, game, false);
+    }
     if (game && game.particles) {
       game.particles.emitCrashBurst(best.x, best.y, best.z, calMm >= 100 ? 2.8 : 1.3, "rock", game.weather ? game.weather.weather : "clear");
     }
@@ -1289,11 +1362,22 @@ KK.AiFortressSystem = class AiFortressSystem {
     }
     for (let i = 0; i < this.drones.length; i++) {
       const dr = this.drones[i];
-      if (dr.dead) continue;
+      if (dr.dead || dr._standby) continue;
       const d = Math.hypot(dr.gx - gx, dr.gy - gy, dr.gz - gz);
       if (d <= radius + 13.0) {
         this.damageTarget(dr.id, dmg, game, false);
         anyHit = true;
+      }
+    }
+    if (this.interceptors && this.damageInterceptor) {
+      for (let i = 0; i < this.interceptors.length; i++) {
+        const jet = this.interceptors[i];
+        if (jet.dead) continue;
+        const d = Math.hypot(jet.gx - gx, jet.gy - gy, jet.gz - gz);
+        if (d <= radius + 15.0) {
+          this.damageInterceptor(jet, dmg * 0.72, game);
+          anyHit = true;
+        }
       }
     }
     return anyHit;
@@ -1343,13 +1427,15 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
       if (game && game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(0.8);
       if (grantReward && game) {
-        game.money = (game.money || 0) + 12000;
+        const dCash = target.bounty || 12000;
+        const dXp = target.xp || 320;
+        game.money = (game.money || 0) + dCash;
         if (game.progression) {
-          game.progression.addXp(320, `Shot down ${target.label}`);
+          game.progression.addXp(dXp, `Shot down ${target.label}`);
           game.progression.unlock("fortress_drone");
         }
         if (game.planes && game.planes.showCritBanner) {
-          game.planes.showCritBanner("💥 TARGET DESTROYED", "kill", `${target.label}  •  +$12,000  •  +320 XP`);
+          game.planes.showCritBanner("💥 TARGET DESTROYED", "kill", `${target.label}  •  +$${dCash.toLocaleString()}  •  +${dXp} XP`);
         }
       }
     } else if (isPillbox) {
@@ -1386,24 +1472,29 @@ KK.AiFortressSystem = class AiFortressSystem {
         });
       }
       if (target.statusLed) target.statusLed.visible = false;
+      if (target.emitterRing) target.emitterRing.visible = false;
       if (game && game.particles) {
         game.particles.emitCrashBurst(target.gx, target.gy + 4, target.gz, 6.2, "rock", game.weather ? game.weather.weather : "clear");
       }
       if (game && game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(1.1);
       const rem = this.getAliveDefenseCount();
+      const tot = this.getTotalDefenseCount ? this.getTotalDefenseCount() : this.installations.length;
       if (grantReward && game) {
         game.money = (game.money || 0) + (target.bounty || 10000);
         if (game.progression) {
-          game.progression.addXp(400, `Destroyed ${target.label}`);
-          if (target.kind === "sam") game.progression.unlock("fortress_sam");
-          else if (target.kind === "aa") game.progression.unlock("fortress_aa");
+          game.progression.addXp(450, `Destroyed ${target.label}`);
+          if (target.kind === "sam" || target.kind === "s400") game.progression.unlock("fortress_sam");
+          else if (target.kind === "aa" || target.kind === "ciws") game.progression.unlock("fortress_aa");
           else if (target.kind === "coast") game.progression.unlock("fortress_coast");
         }
       }
       if (rem === 0 && !this.vaultUnlocked) {
         this._unlockGoldVault(game);
       } else if (grantReward && game && game.planes && game.planes.showCritBanner) {
-        game.planes.showCritBanner("💥 TARGET DESTROYED", "kill", `${target.label}  •  +$${(target.bounty || 10000).toLocaleString()}  •  ${rem}/15 DEFENSES LEFT`);
+        let extra = `${rem}/${tot} DEFENSES LEFT`;
+        if (target.kind === "radar") extra = "S-400 RANGE HALVED!";
+        else if (target.kind === "ew") extra = "RADAR JAMMING CLEARED!";
+        game.planes.showCritBanner("💥 TARGET DESTROYED", "kill", `${target.label}  •  +$${(target.bounty || 10000).toLocaleString()}  •  ${extra}`);
       }
     }
   }
@@ -1421,7 +1512,8 @@ KK.AiFortressSystem = class AiFortressSystem {
     if (game && game.progression) game.progression.unlock("fortress_clear");
     if (game && game.ui && !this._vaultNotified) {
       this._vaultNotified = true;
-      game.ui.toast("🏆 BASTION-140 NEUTRALIZED! ALL 15 DEFENSES DESTROYED! Extract $5,000,000 at the Central Vault before defenses rebuild in 15:00!", false);
+      const tot = this.getTotalDefenseCount ? this.getTotalDefenseCount() : this.installations.length;
+      game.ui.toast(`🏆 BASTION-140 NEUTRALIZED! ALL ${tot} DEFENSES DESTROYED! Hold at the Central Vault for 10s to extract $7,000,000 before rebuild in 15:00!`, false);
     }
   }
 
@@ -1434,15 +1526,19 @@ KK.AiFortressSystem = class AiFortressSystem {
 
   getVaultPrompt(px, py, pz) {
     const d = Math.hypot(px - this.cx, pz - this.cz);
-    if (d > 48) return null;
+    if (d > 52) return null;
     if (this.goldClaimed) {
       return { canClaim: false, label: `🏆 BASTION-140 VAULT EXTRACTED! AI Fortress rebuilds in ${this.getRebuildTimeString()}` };
     }
     if (!this.vaultUnlocked) {
       const rem = this.getAliveDefenseCount();
-      return { canClaim: false, label: `🔒 VAULT SHIELD LOCKED — Destroy all ${rem}/15 Fortress Defenses to unlock $5,000,000 Gold!` };
+      const tot = this.getTotalDefenseCount ? this.getTotalDefenseCount() : this.installations.length;
+      return { canClaim: false, label: `🔒 VAULT SHIELD LOCKED — Destroy all ${rem}/${tot} Fortress Defenses to unlock $7,000,000 Gold!` };
     }
-    return { canClaim: true, label: `🏆 PRESS [F] TO EXTRACT $5,000,000 GOLD BULLION! (AI Rebuild: ${this.getRebuildTimeString()})` };
+    if (this._extractActive) {
+      return { canClaim: false, label: `⏳ EXTRACTING $7,000,000 GOLD BULLION... ${Math.max(0, this._extractTimer).toFixed(1)}s — HOLD POSITION!` };
+    }
+    return { canClaim: true, label: `🏆 PRESS [F] TO BEGIN 10s EXTRACTION OF $7,000,000 GOLD! (AI Rebuild: ${this.getRebuildTimeString()})` };
   }
 
   tryClaimGoldVault(game) {
@@ -1458,16 +1554,18 @@ KK.AiFortressSystem = class AiFortressSystem {
     }
     if (!this.vaultUnlocked) {
       const rem = this.getAliveDefenseCount();
-      if (game.ui) game.ui.toast(`🔒 AI SHIELD ACTIVE! Destroy remaining ${rem}/15 defenses first!`, true);
+      const tot = this.getTotalDefenseCount ? this.getTotalDefenseCount() : this.installations.length;
+      if (game.ui) game.ui.toast(`🔒 AI SHIELD ACTIVE! Destroy remaining ${rem}/${tot} defenses first!`, true);
       return true;
     }
     if (ap && !ap.onGround && ap.agl > 18) {
-      if (game.ui) game.ui.toast("🛬 Land or hover low (<18m) over the Gold Vault to extract the $5,000,000 bullion!", true);
+      if (game.ui) game.ui.toast("🛬 Land or hover low (<18m) over the Gold Vault to extract the $7,000,000 bullion!", true);
       return true;
     }
-    this._applyGoldClaim(game, (game.network && game.network.callsign) || "RAIDER", false);
-    if (game.network && game.network.mode !== "offline") {
-      game.network.send({ type: "fortress_claim", callsign: game.network.callsign || "RAIDER" });
+    if (!this._extractActive) {
+      this._extractActive = true;
+      this._extractTimer = 10.0;
+      if (game.ui) game.ui.toast("⏳ VAULT EXTRACTION STARTED! Hold the pad for 10 seconds to secure $7,000,000!", true);
     }
     return true;
   }
@@ -1475,6 +1573,8 @@ KK.AiFortressSystem = class AiFortressSystem {
   _applyGoldClaim(game, claimerName, fromRemote = false) {
     if (this.goldClaimed) return;
     this.goldClaimed = true;
+    this._extractActive = false;
+    this._extractTimer = 0;
     if (this.resetTimer <= 0) this.resetTimer = 900.0;
     if (this.goldPileGroup) this.goldPileGroup.visible = false;
     if (this._goldCollider) this._goldCollider.yMax = this._goldCollider.yMin - 10;
@@ -1487,15 +1587,15 @@ KK.AiFortressSystem = class AiFortressSystem {
       if (inRaidZone) {
         game.money = (game.money || 0) + this.rewardCash;
         if (game.progression) {
-          game.progression.addXp(2500, "Extracted Bastion-140 $5M Gold Vault");
+          game.progression.addXp(4000, "Extracted Bastion-140 $7M Gold Vault");
           game.progression.unlock("fortress_gold");
         }
         if (game.audio && game.audio.playCash) game.audio.playCash();
         if (game.ui) {
-          game.ui.toast(`💰🏆 ${claimerName} EXTRACTED BASTION-140 GOLD VAULT! +$5,000,000 CASH & +2,500 XP!`);
+          game.ui.toast(`💰🏆 ${claimerName} EXTRACTED BASTION-140 GOLD VAULT! +$${this.rewardCash.toLocaleString()} CASH & +4,000 XP!`);
         }
       } else if (game.ui) {
-        game.ui.toast(`🏆 ${claimerName} raided Bastion-140 and extracted the $5,000,000 Gold Vault!`);
+        game.ui.toast(`🏆 ${claimerName} raided Bastion-140 and extracted the $${this.rewardCash.toLocaleString()} Gold Vault!`);
       }
     }
   }
@@ -1504,6 +1604,11 @@ KK.AiFortressSystem = class AiFortressSystem {
     this.vaultUnlocked = false;
     this.goldClaimed = false;
     this._vaultNotified = false;
+    this._extractActive = false;
+    this._extractTimer = 0;
+    this._defcon3Triggered = false;
+    this._defcon2Triggered = false;
+    this._defcon1Triggered = false;
     this.resetTimer = 0;
     if (this.vaultShield) this.vaultShield.visible = true;
     if (this.goldPileGroup) this.goldPileGroup.visible = true;
@@ -1519,6 +1624,7 @@ KK.AiFortressSystem = class AiFortressSystem {
         });
       }
       if (inst.statusLed) inst.statusLed.visible = true;
+      if (inst.emitterRing) inst.emitterRing.visible = true;
     }
     for (const pb of this.pillboxes) {
       pb.dead = false;
@@ -1532,10 +1638,23 @@ KK.AiFortressSystem = class AiFortressSystem {
       if (pb.statusLed) pb.statusLed.visible = true;
     }
     for (const dr of this.drones) {
-      dr.dead = false; dr.hp = dr.maxHp; dr.respawnTimer = 0;
+      const standby = (dr.tier === 3);
+      dr._standby = standby;
+      dr.dead = standby;
+      dr.hp = dr.maxHp;
+      dr.flaresLeft = dr.maxFlares || 0;
+      dr.respawnTimer = 0;
+      if (dr.mesh) dr.mesh.visible = !standby;
+    }
+    if (this.interceptors) {
+      for (const jet of this.interceptors) {
+        if (jet.mesh && jet.mesh.parent) jet.mesh.parent.remove(jet.mesh);
+      }
+      this.interceptors.length = 0;
     }
     if (game && game.ui) {
-      game.ui.toast("☠ BASTION-140 ROGUE AI REBUILT ALL 15 DEFENSES, BEACH BUNKERS & RESTOCKED THE $5,000,000 GOLD VAULT!", true);
+      const tot = this.getTotalDefenseCount ? this.getTotalDefenseCount() : this.installations.length;
+      game.ui.toast(`☠ BASTION-140 IRON CITADEL REBUILT ALL ${tot} DEFENSES, INTERCEPTOR WING & RESTOCKED THE $7,000,000 GOLD VAULT!`, true);
     }
   }
 
@@ -1941,22 +2060,46 @@ KK.AiFortressSystem = class AiFortressSystem {
     const pvz = ap ? (ap.vz || 0) : (ab ? (ab.vz || 0) : (game.onFoot ? 0 : (game.vehicle.vel.z || 0)));
 
     const distToIsland = Math.hypot(px - this.cx, pz - this.cz);
-    const showFort = distToIsland < 6800;
+    const showFort = distToIsland < 8400;
     if (this.root.visible !== showFort) this.root.visible = showFort;
     if (showFort) {
       this.world.toLocal(this.cx, 0, this.cz, this.root.position);
     }
 
-    if (distToIsland < 3100 && !this._warnedApproach && !this.vaultUnlocked) {
+    if (distToIsland < 6800 && !this._warnedApproach && !this.vaultUnlocked) {
       this._warnedApproach = true;
       const alive = this.getAliveDefenseCount();
+      const tot = this.getTotalDefenseCount ? this.getTotalDefenseCount() : this.installations.length;
+      const ewWarn = (this.isEwJammerAlive && this.isEwJammerAlive()) ? " • EW RADAR JAMMING!" : "";
       if (game.ui) {
-        game.ui.toast(`☠ ENTERING BASTION-140 D-DAY ASSAULT ZONE! (${alive}/15 Defenses + Beach Bunkers + Drones Active • $5M Gold Vault Inside!)`, true);
+        game.ui.toast(`☠ ENTERING BASTION-140 IRON CITADEL! (${alive}/${tot} Defenses • S-400 + CIWS + Ace Interceptors${ewWarn} • $7M Vault!)`, true);
       }
-    } else if (distToIsland > 4200) {
+    } else if (distToIsland > 8200) {
       this._warnedApproach = false;
       this._warnedBeach = false;
     }
+
+    // 10-Second Hold-to-Extract Vault Countdown
+    if (this._extractActive && this.vaultUnlocked && !this.goldClaimed) {
+      const distVault = Math.hypot(px - this.cx, pz - this.cz);
+      const lowEnough = !ap || ap.onGround || ap.agl <= 20;
+      if (distVault <= 54 && lowEnough && !game.playerDead) {
+        this._extractTimer -= stepDt;
+        if (this._extractTimer <= 0) {
+          this._applyGoldClaim(game, (game.network && game.network.callsign) || "RAIDER", false);
+          if (game.network && game.network.mode !== "offline") {
+            game.network.send({ type: "fortress_claim", callsign: game.network.callsign || "RAIDER" });
+          }
+        }
+      } else {
+        this._extractActive = false;
+        this._extractTimer = 0;
+        if (game.ui) game.ui.toast("⚠ Vault extraction interrupted — stay within 50m & <20m AGL to extract $7,000,000!", true);
+      }
+    }
+
+    if (this._updateDefconEscalation) this._updateDefconEscalation(distToIsland, game);
+    if (showFort && this._updateCiwsInterception) this._updateCiwsInterception(stepDt, game);
 
     const onSouthernApproach = (!ap && (pz - this.cz) > 850 && Math.abs(px - this.cx) < 520 && distToIsland < 2300);
     if (onSouthernApproach && !this._warnedBeach && !this.vaultUnlocked) {
@@ -2074,26 +2217,34 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
     }
 
-    // Update 15 Core Defense Installations (Coordinated AA Curtains + Altitude/Speed Leading + Staggered SAMs)
+    // Update 22 Core Defense Installations (S-400 High-Alt Umbrella + CIWS + Radar/EW + AA Curtains + Coastal + SAMs)
     const ignoreFallingWreck = !!(ap && ap.brokenUp);
-    if (showFort && distToIsland < 3600 && !ignoreFallingWreck) {
+    if (showFort && distToIsland < 7600 && !ignoreFallingWreck) {
       const playerAirborne = !!(ap && (!ap.onGround || ap.agl > 6));
       const playerOnSeaOrLand = !playerAirborne;
       const pSpeed = Math.hypot(pvx, pvy, pvz);
       const lowAltStrafer = !!(playerAirborne && ap && ap.agl < 130 && pSpeed > 55);
+      const radarOnline = this.isRadarDomeAlive ? this.isRadarDomeAlive() : true;
       this._samSalvoTimer = Math.max(0, this._samSalvoTimer - stepDt);
 
-      // Count active AA & SAM units for air-raid desperation boost
+      // Count active AA, CIWS, SAM & S-400 units for air-raid desperation boost
       let aliveAirDef = 0;
       for (let k = 0; k < this.installations.length; k++) {
-        if (!this.installations[k].dead && (this.installations[k].kind === "aa" || this.installations[k].kind === "sam")) aliveAirDef++;
+        const kd = this.installations[k].kind;
+        if (!this.installations[k].dead && (kd === "aa" || kd === "sam" || kd === "s400" || kd === "ciws")) aliveAirDef++;
       }
-      const airDesperation = playerAirborne ? Math.max(0, Math.min(1, 1.0 - aliveAirDef / 10.0)) : 0;
+      const airDesperation = playerAirborne ? Math.max(0, Math.min(1, 1.0 - aliveAirDef / 15.0)) : 0;
 
       for (let i = 0; i < this.installations.length; i++) {
         const inst = this.installations[i];
         if (inst.dead) continue;
-        if (inst.radarDish) inst.radarDish.rotation.y += stepDt * (playerAirborne ? 4.4 : 2.4);
+        if (inst.radarDish) inst.radarDish.rotation.y += stepDt * (inst.kind === "radar" ? 1.65 : (playerAirborne ? 4.4 : 2.4));
+        if (inst.emitterRing) {
+          inst.emitterRing.rotation.y -= stepDt * 3.2;
+          const sc = 1.0 + Math.sin(performance.now() * 0.008) * 0.14;
+          inst.emitterRing.scale.set(sc, 1.0, sc);
+        }
+        if (inst.kind === "radar" || inst.kind === "ew") continue;
         if (inst.recoilOff > 0) {
           inst.recoilOff = Math.max(0, inst.recoilOff - stepDt * (inst.kind === "coast" ? 3.2 : 7.5));
           if (inst.barrelMeshes) {
@@ -2111,24 +2262,32 @@ KK.AiFortressSystem = class AiFortressSystem {
 
         const dx = px - inst.gx, dy = py - inst.gy, dz = pz - inst.gz;
         const dist = Math.hypot(dx, dy, dz);
-        const effRange = (inst.kind === "aa" && playerAirborne) ? 2850 : inst.range;
+        let effRange = inst.range;
+        if (inst.kind === "aa" && playerAirborne) effRange = 2950;
+        else if (inst.kind === "s400") effRange = radarOnline ? 6800 : 3400;
         if (dist > effRange) continue;
+
+        // S-400 requires player to be airborne above radar horizon (115m AGL) unless close (<2.2 km)!
+        if (inst.kind === "s400" && (!playerAirborne || (ap && ap.agl < 115 && dist > 2200))) continue;
 
         const validTarget = (inst.kind === "coast") ? playerOnSeaOrLand : (playerAirborne || dist < 1350);
         if (!validTarget) continue;
 
         // Low-altitude strafers get faster slew response; high-altitude aircraft get steady curtain tracking
-        const slewBoost = (inst.kind === "aa" && playerAirborne) ? (lowAltStrafer ? 7.2 : 5.6) * (1.0 + airDesperation * 0.35) : (inst.kind === "aa" ? 5.2 : 2.8);
+        const isRapidAA = (inst.kind === "aa" || inst.kind === "ciws");
+        const slewBoost = (isRapidAA && playerAirborne) ? (lowAltStrafer ? 7.8 : 6.0) * (1.0 + airDesperation * 0.35) : (isRapidAA ? 5.6 : 2.8);
         const tgtYaw = Math.atan2(dx, dz);
         let dY = tgtYaw - inst.yaw;
         while (dY > Math.PI) dY -= Math.PI * 2;
         while (dY < -Math.PI) dY += Math.PI * 2;
         inst.yaw += dY * Math.min(1, stepDt * slewBoost);
         inst.turret.rotation.y = inst.yaw;
-        const horiz = Math.hypot(dx, dz) || 1;
-        const tgtPitch = -Math.max(-0.18, Math.min(1.26, Math.atan2(dy, horiz)));
-        inst.pitch += (tgtPitch - inst.pitch) * Math.min(1, stepDt * (playerAirborne ? 5.2 : 4.0));
-        inst.barrelPiv.rotation.x = inst.pitch;
+        if (inst.kind !== "s400") {
+          const horiz = Math.hypot(dx, dz) || 1;
+          const tgtPitch = -Math.max(-0.18, Math.min(1.26, Math.atan2(dy, horiz)));
+          inst.pitch += (tgtPitch - inst.pitch) * Math.min(1, stepDt * (playerAirborne ? 5.2 : 4.0));
+          inst.barrelPiv.rotation.x = inst.pitch;
+        }
 
         if (inst.burstLeft > 0) {
           inst.burstCd -= stepDt;
@@ -2157,12 +2316,13 @@ KK.AiFortressSystem = class AiFortressSystem {
               }
               if (dist < 2500) this._playWw2Sound("coast_fire", 1.0 + escalation * 0.2, dist, game);
             } else {
-              inst.burstCd = Math.max(0.05, (0.085 - escalation * 0.02) * (1.0 - airDesperation * 0.18));
-              const projSpd = playerAirborne ? 740 : 680;
+              const isCiws = (inst.kind === "ciws");
+              inst.burstCd = isCiws ? 0.045 : Math.max(0.05, (0.085 - escalation * 0.02) * (1.0 - airDesperation * 0.18));
+              const projSpd = isCiws ? 880 : (playerAirborne ? 740 : 680);
               const tof = dist / projSpd;
               // Curtain/box-barrage bias: alternate leading ahead vs slightly behind flight path on air targets
-              const curtainBias = (playerAirborne && !lowAltStrafer) ? (((i + inst.burstLeft) % 2 === 0 ? 1.04 : 0.90)) : 0.98;
-              const spread = (playerAirborne ? (lowAltStrafer ? 0.013 : 0.022) : 0.022) * (1.0 - escalation * 0.22) * (1.0 - airDesperation * 0.18);
+              const curtainBias = (playerAirborne && !lowAltStrafer && !isCiws) ? (((i + inst.burstLeft) % 2 === 0 ? 1.04 : 0.90)) : 0.98;
+              const spread = (isCiws ? 0.011 : (playerAirborne ? (lowAltStrafer ? 0.013 : 0.022) : 0.022)) * (1.0 - escalation * 0.22) * (1.0 - airDesperation * 0.18);
               const lx = (px + pvx * tof * curtainBias) - mz.x;
               const ly = (py + pvy * tof * curtainBias) - mz.y;
               const lz = (pz + pvz * tof * curtainBias) - mz.z;
@@ -2188,39 +2348,42 @@ KK.AiFortressSystem = class AiFortressSystem {
 
         inst.fireCd -= stepDt;
         if (inst.fireCd <= 0) {
-          const cdMult = (1.0 - escalation * 0.25) * (playerAirborne ? (1.0 - airDesperation * 0.25) : 1.0);
+          const radarSlow = (!radarOnline && (inst.kind === "s400" || inst.kind === "sam")) ? 1.40 : 1.0;
+          const cdMult = (1.0 - escalation * 0.25) * (playerAirborne ? (1.0 - airDesperation * 0.25) : 1.0) * radarSlow;
           inst.fireCd = (inst.fireCdMin + Math.random() * (inst.fireCdMax - inst.fireCdMin)) * cdMult;
-          if (inst.kind === "sam" && ap && game.planes && game.planes._spawnGuidedMissile) {
-            // Stagger SAM launches slightly so incoming missiles force real flare/maneuver discipline
+          if ((inst.kind === "sam" || inst.kind === "s400") && ap && game.planes && game.planes._spawnGuidedMissile) {
             if (this._samSalvoTimer > 0 && i !== this._lastSamIdx) {
               inst.fireCd = 0.65 + Math.random() * 0.55;
               continue;
             }
-            this._samSalvoTimer = Math.max(1.1, 2.2 - airDesperation * 0.9);
+            const isS400 = (inst.kind === "s400");
+            this._samSalvoTimer = Math.max(1.0, (isS400 ? 2.4 : 2.1) - airDesperation * 0.85);
             this._lastSamIdx = i;
             const mz = this._getMuzzleWorldPos(inst);
-            const mSpd = 205 + airDesperation * 25;
-            const leadT = Math.min(2.2, dist / 340);
+            const mSpd = isS400 ? 295 : (215 + airDesperation * 25);
+            const leadT = Math.min(2.6, dist / (isS400 ? 520 : 340));
             const txS = px + pvx * leadT;
             const tyS = py + pvy * leadT;
             const tzS = pz + pvz * leadT;
             const sdx = txS - mz.x, sdy = tyS - mz.y, sdz = tzS - mz.z;
             const dl = Math.hypot(sdx, sdy, sdz) || 1;
             const tgtObj = { id: "__LOCAL_PLANE__", source: "local_plane", ref: ap };
-            game.planes._spawnGuidedMissile(mz.x, mz.y, mz.z, (sdx / dl) * mSpd, Math.max(0.22, sdy / dl) * mSpd, (sdz / dl) * mSpd, "AAM", tgtObj, false, game);
+            game.planes._spawnGuidedMissile(mz.x, mz.y, mz.z, (sdx / dl) * mSpd, Math.max(isS400 ? 0.52 : 0.22, sdy / dl) * mSpd, (sdz / dl) * mSpd, "AAM", tgtObj, false, game);
             const lastM = game.planes.activeMissiles[game.planes.activeMissiles.length - 1];
             if (lastM) {
-              lastM.maxSpd = 425 + airDesperation * 35;
-              lastM.turnRate = 3.85 + airDesperation * 0.45;
-              lastM.life = 11.0;
+              lastM.maxSpd = isS400 ? 680 : (435 + airDesperation * 35);
+              lastM.turnRate = isS400 ? 4.55 : (3.85 + airDesperation * 0.45);
+              lastM.life = isS400 ? 17.5 : 11.5;
               lastM._fortressSam = true;
+              if (isS400) lastM._radarGuided = true;
             }
             if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(true);
-            // Multi-missile RWR triangles + alarm tone handle incoming SAM warning (#7, #50)
-          } else if (inst.kind === "aa") {
-            // AA turrets check cover LOS when shooting ground infantry; coordinate bursts on aircraft
+            if (isS400 && game.planes.showCritBanner) {
+              game.planes.showCritBanner("🚨 S-400 RADAR MISSILE LAUNCH!", "warn", "DIVE <115m AGL OR NOTCH 90° + CHAFF!");
+            }
+          } else if (inst.kind === "aa" || inst.kind === "ciws") {
             if (playerAirborne || this._hasLOS(inst.gx, inst.gy + 2, inst.gz, px, py, pz)) {
-              inst.burstLeft = (playerAirborne ? (lowAltStrafer ? 8 : 7) : 6) + Math.floor(Math.random() * 3);
+              inst.burstLeft = (inst.kind === "ciws" ? 10 : (playerAirborne ? (lowAltStrafer ? 8 : 7) : 6)) + Math.floor(Math.random() * 3);
               inst.burstCd = 0.03;
             }
           } else if (inst.kind === "coast") {
@@ -2312,15 +2475,20 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
     }
 
-    // Update 4 Patrolling Autonomous AI Combat Drones
+    // Update 6 Upgraded 3-Tier Autonomous UCAV Combat Drones
     for (let i = 0; i < this.drones.length; i++) {
       const dr = this.drones[i];
+      if (dr._standby) {
+        if (dr.mesh) dr.mesh.visible = false;
+        continue;
+      }
       if (dr.dead) {
         dr.mesh.visible = false;
         if (isAuth && !this.vaultUnlocked && aliveCnt > 0) {
           dr.respawnTimer -= stepDt;
           if (dr.respawnTimer <= 0) {
             dr.dead = false; dr.hp = dr.maxHp;
+            dr.flaresLeft = dr.maxFlares || 0;
             dr.gx = this.cx + Math.sin(dr.orbitAng) * dr.orbitR;
             dr.gy = dr.orbitAlt;
             dr.gz = this.cz + Math.cos(dr.orbitAng) * dr.orbitR;
@@ -2330,27 +2498,60 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
 
       if (isAuth) {
+        // Tier 2 & Tier 3 UCAVs deploy defensive countermeasure flares against incoming player AAMs!
+        if ((dr.flaresLeft || 0) > 0) {
+          dr.flareCd = Math.max(0, (dr.flareCd || 0) - stepDt);
+          if (dr.flareCd <= 0 && game.planes && Array.isArray(game.planes.activeMissiles)) {
+            for (let mi = 0; mi < game.planes.activeMissiles.length; mi++) {
+              const m = game.planes.activeMissiles[mi];
+              if (!m || !m.fromPlayer || m.kind !== "AAM" || m.spoofedByFlare) continue;
+              if (m.targetRef && m.targetRef.ref === dr) {
+                if (Math.hypot(m.gx - dr.gx, m.gy - dr.gy, m.gz - dr.gz) < 760) {
+                  dr.flaresLeft--;
+                  dr.flareCd = (dr.tier >= 3) ? 3.2 : 4.8;
+                  if (Math.random() < (dr.tier >= 3 ? 0.72 : 0.58)) {
+                    m.spoofedByFlare = true;
+                    m.targetRef = null;
+                  }
+                  if (game.particles) {
+                    for (let f = 0; f < 3; f++) {
+                      game.particles.emitRGB(
+                        dr.gx + (Math.random() - 0.5) * 3, dr.gy - 1.2, dr.gz + (Math.random() - 0.5) * 3,
+                        (Math.random() - 0.5) * 14, -7 - Math.random() * 5, (Math.random() - 0.5) * 14,
+                        1.0, 0.90, 0.52, 1.9, -3.5, 1.9
+                      );
+                    }
+                  }
+                  break;
+                }
+              }
+            }
+          }
+        }
+
         const dPlayer = Math.hypot(px - dr.gx, pz - dr.gz);
         const dP3Now = Math.hypot(px - dr.gx, py - dr.gy, pz - dr.gz);
-        const engaging = (!ignoreFallingWreck && distToIsland < 3100 && dPlayer < 2800 && !this.vaultUnlocked);
+        const engageLim = (dr.tier >= 3) ? 4800 : ((dr.tier === 2) ? 3900 : 3200);
+        const engaging = (!ignoreFallingWreck && distToIsland < engageLim + 600 && dPlayer < engageLim && !this.vaultUnlocked);
 
         // Tactical state machine: patrol -> dive_attack -> break_off
         dr.tacticTimer -= stepDt;
         if (!engaging) {
           dr.tacticState = "patrol";
-        } else if (dr.tacticState === "patrol" && dP3Now < 1550 && dr.tacticTimer <= 0) {
+        } else if (dr.tacticState === "patrol" && dP3Now < 1750 && dr.tacticTimer <= 0) {
           dr.tacticState = "dive_attack";
           dr.tacticTimer = 2.6 + Math.random() * 1.4;
-        } else if (dr.tacticState === "dive_attack" && (dP3Now < 210 || dr.tacticTimer <= 0)) {
+        } else if (dr.tacticState === "dive_attack" && (dP3Now < 220 || dr.tacticTimer <= 0)) {
           dr.tacticState = "break_off";
-          dr.tacticTimer = 2.2 + Math.random() * 1.2;
+          dr.tacticTimer = 2.0 + Math.random() * 1.1;
           dr.orbitDir *= -1;
         } else if (dr.tacticState === "break_off" && dr.tacticTimer <= 0) {
           dr.tacticState = "patrol";
-          dr.tacticTimer = 1.4 + Math.random() * 1.2;
+          dr.tacticTimer = 1.2 + Math.random() * 1.0;
         }
 
-        const spd = !engaging ? 86 : (dr.tacticState === "dive_attack" ? (152 + escalation * 18) : (dr.tacticState === "break_off" ? 142 : 128));
+        const tierSpd = dr.baseSpd || 158;
+        const spd = !engaging ? 92 : (dr.tacticState === "dive_attack" ? (tierSpd + escalation * 20) : (dr.tacticState === "break_off" ? tierSpd * 0.94 : tierSpd * 0.84));
         let goalX, goalY, goalZ;
         if (engaging && dr.tacticState === "dive_attack") {
           const leadT = Math.min(1.4, dP3Now / 420);
@@ -2372,7 +2573,7 @@ KK.AiFortressSystem = class AiFortressSystem {
           const ringR = dr.roleMode === "flank" ? 310 : 410;
           goalX = px + Math.sin(offsetAng) * ringR;
           goalZ = pz + Math.cos(offsetAng) * ringR;
-          goalY = Math.max(this.plateauY + 95, Math.min(720, py + (flankSign > 0 ? 55 : 15)));
+          goalY = Math.max(this.plateauY + 95, Math.min(1200, py + (flankSign > 0 ? 55 : 15)));
         } else {
           dr.orbitAng += dr.orbitDir * (spd / dr.orbitR) * stepDt;
           goalX = this.cx + Math.sin(dr.orbitAng) * dr.orbitR;
@@ -2385,11 +2586,11 @@ KK.AiFortressSystem = class AiFortressSystem {
         let dYaw = wantYaw - dr.yaw;
         while (dYaw > Math.PI) dYaw -= Math.PI * 2;
         while (dYaw < -Math.PI) dYaw += Math.PI * 2;
-        const turnRate = (dr.tacticState === "break_off" ? 2.25 : 1.75) * (1.0 + escalation * 0.25);
+        const turnRate = (dr.tacticState === "break_off" ? 2.35 : 1.85) * (1.0 + escalation * 0.25 + ((dr.tier || 1) - 1) * 0.14);
         dr.yaw += dYaw * Math.min(1, stepDt * turnRate);
-        dr.roll = Math.max(-0.92, Math.min(0.92, -dYaw * 1.35));
-        const wantPitch = Math.max(-0.52, Math.min(0.48, -Math.atan2(toY, Math.hypot(toX, toZ) || 1)));
-        dr.pitch += (wantPitch - dr.pitch) * Math.min(1, stepDt * 2.1);
+        dr.roll = Math.max(-0.96, Math.min(0.96, -dYaw * 1.38));
+        const wantPitch = Math.max(-0.56, Math.min(0.52, -Math.atan2(toY, Math.hypot(toX, toZ) || 1)));
+        dr.pitch += (wantPitch - dr.pitch) * Math.min(1, stepDt * 2.2);
 
         const cp = Math.cos(dr.pitch);
         dr.vx = Math.sin(dr.yaw) * cp * spd;
@@ -2399,7 +2600,7 @@ KK.AiFortressSystem = class AiFortressSystem {
         dr.gy = Math.max(this._groundY(dr.gx, dr.gz) + 28, dr.gy + dr.vy * stepDt);
         dr.gz += dr.vz * stepDt;
 
-        if (engaging && dP3Now < 1650 && dr.tacticState !== "break_off") {
+        if (engaging && dP3Now < 1850 && dr.tacticState !== "break_off") {
           const toPx = px - dr.gx, toPy = py - dr.gy, toPz = pz - dr.gz;
           const dP3 = Math.hypot(toPx, toPy, toPz) || 1;
           const fwdDot = (dr.vx * toPx + dr.vy * toPy + dr.vz * toPz) / (spd * dP3);
@@ -2407,10 +2608,10 @@ KK.AiFortressSystem = class AiFortressSystem {
           dr.mslCd -= stepDt;
           const fireCone = (dr.tacticState === "dive_attack") ? 0.58 : 0.70;
           if (fwdDot > fireCone && dr.gunCd <= 0) {
-            dr.gunCd = ((dr.tacticState === "dive_attack" ? 0.42 : 0.62) + Math.random() * 0.28) * (1.0 - escalation * 0.22);
-            const sSpd = 690;
+            dr.gunCd = ((dr.tacticState === "dive_attack" ? 0.36 : 0.54) + Math.random() * 0.22) * (1.0 - escalation * 0.22);
+            const sSpd = 720;
             const tofD = dP3 / sSpd;
-            const spr = (dr.tacticState === "dive_attack" ? 0.011 : 0.016) * (1.0 - escalation * 0.2);
+            const spr = (dr.tacticState === "dive_attack" ? 0.010 : 0.015) * (1.0 - escalation * 0.2);
             const lxD = (px + pvx * tofD * 0.98) - dr.gx;
             const lyD = (py + pvy * tofD * 0.98) - dr.gy;
             const lzD = (pz + pvz * tofD * 0.98) - dr.gz;
@@ -2423,15 +2624,19 @@ KK.AiFortressSystem = class AiFortressSystem {
             this._fireFortressShell(dr.gx + (dr.vx / spd) * 4.8, dr.gy - 0.5, dr.gz + (dr.vz / spd) * 4.8, (rx / rl) * sSpd, (ry / rl) * sSpd, (rz / rl) * sSpd, "aa", game, fuseD);
             if (dP3 < 1500) this._playWw2Sound("flak_fire", 0.72, dP3, game);
           }
-          if (ap && fwdDot > 0.72 && dr.mslCd <= 0 && dP3 > 260 && dP3 < 1550) {
-            dr.mslCd = (9.5 + Math.random() * 3.5) * (1.0 - escalation * 0.2);
+          // Tier 2 fires single AAM; Tier 3 REAPER-X fires twin AAM salvos!
+          if ((dr.tier || 1) >= 2 && ap && fwdDot > 0.70 && dr.mslCd <= 0 && dP3 > 280 && dP3 < 2200) {
+            dr.mslCd = ((dr.tier >= 3 ? 7.8 : 9.2) + Math.random() * 3.0) * (1.0 - escalation * 0.2);
             if (game.planes && game.planes._spawnGuidedMissile) {
               const tgtObj = { id: "__LOCAL_PLANE__", source: "local_plane", ref: ap };
-              game.planes._spawnGuidedMissile(dr.gx, dr.gy - 1.5, dr.gz, (toPx / dP3) * 210, (toPy / dP3) * 210, (toPz / dP3) * 210, "AAM", tgtObj, false, game);
-              const lastM = game.planes.activeMissiles[game.planes.activeMissiles.length - 1];
-              if (lastM) { lastM.maxSpd = 420; lastM.turnRate = 3.8; lastM.life = 10.5; lastM._fortressSam = true; }
+              const salvo = (dr.tier >= 3) ? 2 : 1;
+              for (let s = 0; s < salvo; s++) {
+                const off = (s === 0 ? -1 : 1) * 2.4;
+                game.planes._spawnGuidedMissile(dr.gx + off, dr.gy - 1.5, dr.gz, (toPx / dP3) * 225, (toPy / dP3) * 225, (toPz / dP3) * 225, "AAM", tgtObj, false, game);
+                const lastM = game.planes.activeMissiles[game.planes.activeMissiles.length - 1];
+                if (lastM) { lastM.maxSpd = dr.tier >= 3 ? 470 : 430; lastM.turnRate = dr.tier >= 3 ? 4.1 : 3.85; lastM.life = 11.5; lastM._fortressSam = true; }
+              }
               if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(true);
-              // Multi-missile RWR triangles + alarm tone handle incoming drone missile warning (#7, #50)
             }
           }
         }
@@ -2442,6 +2647,11 @@ KK.AiFortressSystem = class AiFortressSystem {
         this.world.toLocal(dr.gx, dr.gy, dr.gz, dr.mesh.position);
         dr.mesh.rotation.set(dr.pitch, dr.yaw, dr.roll, "YXZ");
       }
+    }
+
+    // Update Scrambled Ace Interceptor Wing (Full Module Damage + 12 km Pursuit)
+    if (this._updateInterceptors) {
+      this._updateInterceptors(stepDt, px, py, pz, pvx, pvy, pvz, distToIsland, showFort, game);
     }
 
     // ========================================================================

@@ -588,7 +588,7 @@ KK.ACHIEVEMENTS = [
   { id: "fortress_coast",   cat: "Fortress",    name: "Shore Bombardment",     icon: "💣", xp: 360, cash: 12500, desc: "Destroy a Bastion-140 Heavy Coastal Artillery Gun." },
   { id: "fortress_drone",   cat: "Fortress",    name: "Drone Swatter",         icon: "🛸", xp: 340, cash: 12000, desc: "Shoot down a patrolling Bastion-140 AI UCAV Combat Drone." },
   { id: "fortress_clear",   cat: "Fortress",    name: "Citadel Breaker",       icon: "🏰", xp: 900, cash: 65000, desc: "Neutralize all 15 defense installations on Bastion-140!" },
-  { id: "fortress_gold",    cat: "Fortress",    name: "Five Million in Gold",  icon: "🏆", xp: 1500, cash: 100000, desc: "Extract the $5,000,000 Gold Bullion Vault from Bastion-140!" }
+  { id: "fortress_gold",    cat: "Fortress",    name: "Seven Million in Gold", icon: "🏆", xp: 2000, cash: 150000, desc: "Extract the $7,000,000 Gold Bullion Vault from Bastion-140 Iron Citadel!" }
 ];
 
 // ============================================================================

@@ -2210,7 +2210,7 @@ Object.assign(KK.PlaneManager.prototype, {
           tz = ref.gz || 0;
           ty = (ref.gy !== undefined ? ref.gy : this.world.getTerrainInfo(tx, tz, false).height) + 1.5;
           tgtValid = true;
-        } else if ((m.targetRef.source === "fortress_inst" || m.targetRef.source === "fortress_drone") && ref && !ref.dead) {
+        } else if ((m.targetRef.source === "fortress_inst" || m.targetRef.source === "fortress_drone" || m.targetRef.source === "fortress_interceptor") && ref && !ref.dead) {
           tx = ref.gx || 0;
           ty = (ref.gy || 0) + (m.targetRef.source === "fortress_inst" ? 3.0 : 0);
           tz = ref.gz || 0;
@@ -2224,16 +2224,34 @@ Object.assign(KK.PlaneManager.prototype, {
         }
       }
 
-      if (m.kind === "AAM" && this.activeFlares.length > 0 && !m.spoofedByFlare && m.life < 10.8) {
+      // S-400 Radar-Guided SAMs lose lock if player dives below 115m AGL radar horizon!
+      if (m._radarGuided && !m.spoofedByFlare && m.targetRef && m.targetRef.source === "local_plane" && this.activePlane && this.activePlane.agl < 115) {
+        m.spoofedByFlare = true;
+        m.targetRef = null;
+        tgtValid = false;
+      }
+
+      if (m.kind === "AAM" && this.activeFlares.length > 0 && !m.spoofedByFlare && m.life < 16.8) {
         const ecmMod = (this.activePlane && this.activePlane.modules && this.activePlane.modules.ecmPod) ? this.activePlane.modules.ecmPod : null;
         const flareSpoofR = (ecmMod && ecmMod.hp < 40) ? 45 : (ecmMod && ecmMod.hp > 70 ? 125 : 95);
-        for (let f = 0; f < this.activeFlares.length; f++) {
-          const fl = this.activeFlares[f];
-          if (Math.hypot(fl.gx - m.gx, fl.gy - m.gy, fl.gz - m.gz) < flareSpoofR) {
-            m.spoofedByFlare = true;
-            m.targetRef = null;
-            tx = fl.gx; ty = fl.gy; tz = fl.gz; tgtValid = true;
-            break;
+        // S-400 radar-guided missiles ignore straight-line IR flares — player must NOTCH (fly ~90 deg perpendicular) while popping chaff/flares!
+        let canDecoy = true;
+        if (m._radarGuided && this.activePlane) {
+          this._tmpFwd.set(0, 0, 1).applyQuaternion(this.activePlane.quat);
+          const mdx = m.gx - this.activePlane.gx, mdy = m.gy - this.activePlane.gy, mdz = m.gz - this.activePlane.gz;
+          const mdl = Math.hypot(mdx, mdy, mdz) || 1;
+          const aspect = Math.abs((this._tmpFwd.x * mdx + this._tmpFwd.y * mdy + this._tmpFwd.z * mdz) / mdl);
+          canDecoy = (aspect < 0.42);
+        }
+        if (canDecoy) {
+          for (let f = 0; f < this.activeFlares.length; f++) {
+            const fl = this.activeFlares[f];
+            if (Math.hypot(fl.gx - m.gx, fl.gy - m.gy, fl.gz - m.gz) < flareSpoofR) {
+              m.spoofedByFlare = true;
+              m.targetRef = null;
+              tx = fl.gx; ty = fl.gy; tz = fl.gz; tgtValid = true;
+              break;
+            }
           }
         }
       }
@@ -2356,6 +2374,10 @@ Object.assign(KK.PlaneManager.prototype, {
           }
           if (directTarget && directTarget.source === "patrol_jet") {
             this._destroyPatrolJet(directTarget.ref, game, m.kind === "AAM" ? "AAM SEEKER" : "AGM");
+          } else if (directTarget && directTarget.source === "fortress_interceptor" && directTarget.ref) {
+            if (game.aiFortress && game.aiFortress.damageInterceptor) {
+              game.aiFortress.damageInterceptor(directTarget.ref, m.kind === "AAM" ? 155 : 210, game);
+            }
           } else if (directTarget && directTarget.source === "fortress_drone" && directTarget.ref) {
             if (game.aiFortress && game.aiFortress.damageTarget && directTarget.ref.id) {
               game.aiFortress.damageTarget(directTarget.ref.id, 9999, game, false);

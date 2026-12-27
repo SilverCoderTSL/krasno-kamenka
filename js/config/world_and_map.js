@@ -35,7 +35,7 @@ KK.AI_FORTRESS = {
   radius: 2100,
   plateauY: 22.0,    // Flat central vault / landing plateau elevation
   wallRadius: 1520,  // Towering perimeter fortress curtain wall radius
-  rewardCash: 5000000
+  rewardCash: 7000000
 };
 
 KK.AIRSTRIPS = [
