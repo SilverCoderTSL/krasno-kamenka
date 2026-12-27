@@ -166,10 +166,33 @@ KK.PORTS = [
   { id: "port_vostok_staging", name: "Outpost Vostok Assault Pier", x: -2480, z: -65800, dirAng: 0.0, islandId: 11, nearTownId: 37, portTownId: 37 }
 ];
 
+KK.SHIP_MANUFACTURERS = {
+  baltic_verf: {
+    id: "baltic_verf", name: "Baltic Ironclad Shipyards", country: "USSR / Russia", tagline: "Heavy Dreadnoughts & Super-Battleships", color: "#ef4444",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,5 70,17 62,43 18,43 10,17" fill="#1e1416" stroke="#ef4444" stroke-width="2.8"/><path d="M22 29 L58 29 L52 36 L28 36 Z" fill="#cbd5e1"/><rect x="33" y="19" width="14" height="10" fill="#ef4444"/><line x1="25" y1="22" x2="36" y2="22" stroke="#ffd166" stroke-width="2.4"/><line x1="44" y1="22" x2="55" y2="22" stroke="#ffd166" stroke-width="2.4"/></svg>`
+  },
+  caspian_ekrano: {
+    id: "caspian_ekrano", name: "Caspian WIG Design Bureau", country: "USSR / Caspian", tagline: "500 km/h Ground-Effect Sea Monsters", color: "#f59e0b",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="8" y="9" width="64" height="32" rx="6" fill="#21190c" stroke="#f59e0b" stroke-width="2.8"/><path d="M16 32 Q32 27 40 32 T64 32" fill="none" stroke="#38bdf8" stroke-width="2.2"/><polygon points="40,12 62,25 40,22 18,25" fill="#fbbf24"/></svg>`
+  },
+  atlantic_liberty: {
+    id: "atlantic_liberty", name: "Krasnaya-Atlantic Maritime", country: "Allied / Convoy", tagline: "Ocean-Going Liberty Freighters", color: "#94a3b8",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="33" ry="18" fill="#18202c" stroke="#94a3b8" stroke-width="2.8"/><path d="M20 27 L60 27 L55 34 L25 34 Z" fill="#cbd5e1"/><rect x="35" y="16" width="10" height="11" fill="#e2e8f0"/><rect x="37" y="12" width="6" height="5" fill="#ef4444"/></svg>`
+  },
+  krasnaya_yard: {
+    id: "krasnaya_yard", name: "Krasnaya Marine Works", country: "Oblast", tagline: "Harbor Patrol Craft & Offshore Hydroplanes", color: "#38bdf8",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="9" y="9" width="62" height="32" rx="10" fill="#0d1e2e" stroke="#38bdf8" stroke-width="2.8"/><path d="M18 30 L56 30 L64 23 L32 23 Z" fill="#38bdf8"/><text x="40" y="20" text-anchor="middle" fill="#e0f2fe" font-family="monospace" font-size="7.5" font-weight="900">KMW</text></svg>`
+  },
+  severny_naval: {
+    id: "severny_naval", name: "Severny Amphibious Works", country: "USSR / Russia", tagline: "Heavy Tank Barges & LCAC Hovercraft", color: "#2ec4b6",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="12,10 68,10 72,25 68,40 12,40 8,25" fill="#0e2424" stroke="#2ec4b6" stroke-width="2.8"/><rect x="20" y="25" width="40" height="8" rx="3" fill="#2ec4b6"/><rect x="28" y="16" width="24" height="9" fill="#99f6e4"/></svg>`
+  }
+};
+
 // v15.2 REALISTIC FULL-SCALE OCEAN VESSELS, MULTI-VEHICLE DECK BAYS, NAVAL X-RAY & WW2 LIBERTY SHIP!
 KK.BOATS = {
   patrol: {
-    id: "patrol", name: "Krasnaya Utility Patrol Boat", price: 24000,
+    id: "patrol", brand: "krasnaya_yard", name: "Krasnaya Utility Patrol Boat", price: 24000,
     topSpeedKmh: 94, accelMs2: 12.5, len: 14.8, width: 5.0, seats: 6,
     maxPayloadKg: 4500, maxCarMassKg: 4500,
     maxHp: 350, armorBeltMm: 12, compartments: 3, massScale: 0.92, turnRate: 0.86, hullWaveDamp: 1.0, capsizeRad: 1.02,
@@ -180,7 +203,7 @@ KK.BOATS = {
     desc: "14.8m × 5.0m twin-outboard harbor patrol craft. 3 watertight compartments, Naval X-Ray [X], bilge pump [B] & mounts 1 light 4x4 (up to 4.5t)."
   },
   strela: {
-    id: "strela", name: "Strela-X1 Offshore Speedboat", price: 38000,
+    id: "strela", brand: "krasnaya_yard", name: "Strela-X1 Offshore Speedboat", price: 38000,
     topSpeedKmh: 155, accelMs2: 22.0, len: 9.4, width: 2.5, seats: 1,
     maxPayloadKg: 0, maxCarMassKg: 0,
     maxHp: 180, armorBeltMm: 8, compartments: 2, massScale: 1.25, turnRate: 1.08, hullWaveDamp: 1.22, capsizeRad: 0.92,
@@ -191,7 +214,7 @@ KK.BOATS = {
     desc: "9.4m × 2.5m blistering 155 km/h hydroplane racing speedboat! Fast & fragile — watch beam seas in Cat 3–5 hurricanes!"
   },
   serna: {
-    id: "serna", name: "Projekt 11770 'Serna' Tank Landing Barge", price: 68000,
+    id: "serna", brand: "severny_naval", name: "Projekt 11770 'Serna' Tank Landing Barge", price: 68000,
     topSpeedKmh: 68, accelMs2: 7.5, len: 28.0, width: 9.2, seats: 8,
     maxPayloadKg: 75000, maxCarMassKg: 75000,
     maxHp: 750, armorBeltMm: 24, compartments: 4, massScale: 0.56, turnRate: 0.62, hullWaveDamp: 0.62, capsizeRad: 1.08,
@@ -206,7 +229,7 @@ KK.BOATS = {
     desc: "28m × 9.2m heavy steel landing craft with hydraulic bow ramp (keep locked [U] in rough seas!). Carries 1 MBT (75t) OR 2 cars."
   },
   zubr: {
-    id: "zubr", name: "Projekt 12322 'Zubr' LCAC Hovercraft", price: 165000,
+    id: "zubr", brand: "severny_naval", name: "Projekt 12322 'Zubr' LCAC Hovercraft", price: 165000,
     topSpeedKmh: 105, accelMs2: 11.8, len: 52.0, width: 22.0, seats: 12,
     maxPayloadKg: 150000, maxCarMassKg: 150000,
     maxHp: 1400, armorBeltMm: 35, compartments: 4, massScale: 0.36, turnRate: 0.54, hullWaveDamp: 0.36, capsizeRad: 1.15,
@@ -225,7 +248,7 @@ KK.BOATS = {
     desc: "52m × 22m amphibious Soviet assault hovercraft! 150-TON / 6-BAY deck, functional Twin 30mm AK-630 CIWS [LMB] & full Naval X-Ray [X]!"
   },
   liberty: {
-    id: "liberty", name: "EC2-S-C1 'SS Krasnaya Liberty' (WW2 Liberty Ship)", price: 285000,
+    id: "liberty", brand: "atlantic_liberty", name: "EC2-S-C1 'SS Krasnaya Liberty' (WW2 Liberty Ship)", price: 285000,
     topSpeedKmh: 36, accelMs2: 3.8, len: 112.0, width: 16.8, seats: 24,
     maxPayloadKg: 250000, maxCarMassKg: 250000,
     maxHp: 2600, armorBeltMm: 55, compartments: 5, massScale: 0.18, turnRate: 0.28, hullWaveDamp: 0.22, capsizeRad: 1.18,
@@ -242,7 +265,7 @@ KK.BOATS = {
     desc: "Museum-grade 112m WW2 EC2-S-C1 Liberty-Class Cargo Ship! Animated 3-cyl triple-expansion steam engine & twin boilers in X-Ray [X], 5 watertight compartments, 250t vehicle deck & functional 5\"/38 + 3\"/50 deck guns [LMB]!"
   },
   marat: {
-    id: "marat", name: "Soviet Battleship 'Marat' (Gangut-Class Dreadnought, 1931)", price: 1250000,
+    id: "marat", brand: "baltic_verf", name: "Soviet Battleship 'Marat' (Gangut-Class Dreadnought, 1931)", price: 1250000,
     isBattleship: true,
     topSpeedKmh: 43, accelMs2: 3.1, len: 184.0, width: 27.0, seats: 48,
     maxPayloadKg: 0, maxCarMassKg: 0,
@@ -255,7 +278,7 @@ KK.BOATS = {
     desc: "Historic 1911/1931 Soviet Baltic Fleet Gangut-class dreadnought! 184m armored steel hull, 4× Triple 305mm (12-inch) rotating turrets (12-gun broadside!), iconic curved-cap forward funnel, teak deck & full animated Battleship X-Ray [X]!"
   },
   sovetsky_soyuz: {
-    id: "sovetsky_soyuz", name: "Project 23 'Sovetsky Soyuz' (Scrapped 1938 Super-Battleship)", price: 0,
+    id: "sovetsky_soyuz", brand: "baltic_verf", name: "Project 23 'Sovetsky Soyuz' (Scrapped 1938 Super-Battleship)", price: 0,
     devOnly: true, isBattleship: true,
     topSpeedKmh: 54, accelMs2: 3.6, len: 269.0, width: 38.9, seats: 64,
     maxPayloadKg: 0, maxCarMassKg: 0,
@@ -268,7 +291,7 @@ KK.BOATS = {
     desc: "DEV-ONLY: 65,000-ton planned-but-scrapped Project 23 Soviet Super-Battleship! 269m clipper-bow colossus with 3× Triple 406mm (16-inch) B-37 superfiring turrets, 6× Twin 152mm secondaries, stern Kor-2 catapult seaplane & 7-bulkhead armored citadel!"
   },
   lun_ekranoplan: {
-    id: "lun_ekranoplan", name: "Project 903 'Lun' Ekranoplan (Caspian Sea Monster)", price: 880000,
+    id: "lun_ekranoplan", brand: "caspian_ekrano", name: "Project 903 'Lun' Ekranoplan (Caspian Sea Monster)", price: 880000,
     isEkranoplan: true,
     topSpeedKmh: 500, accelMs2: 26.0, len: 73.8, width: 44.0, seats: 15,
     maxPayloadKg: 0, maxCarMassKg: 0,

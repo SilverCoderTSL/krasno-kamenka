@@ -95,7 +95,7 @@ Object.assign(KK.UIManager.prototype, {
       const sb = this.selectedBrand;
       const gSearch = (this.garageSearch || "").trim().toLowerCase();
       const gClass = this.garageClassFilter || "all";
-      const gSort = this.garageSort || "price_asc";
+      const gSort = this.garageSort || "name_asc";
 
       const classifyVeh = (v) => {
         const c = (v.category || "").toLowerCase();
@@ -167,8 +167,11 @@ Object.assign(KK.UIManager.prototype, {
 
       if (sb === null) {
         const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
+        const sortedBrandIds = Object.keys(KK.MANUFACTURERS).sort((a, b) =>
+          (KK.MANUFACTURERS[a].name || a).localeCompare(KK.MANUFACTURERS[b].name || b)
+        );
         html += `<div class="brand-dealer-grid">`;
-        for (const bid of Object.keys(KK.MANUFACTURERS)) {
+        for (const bid of sortedBrandIds) {
           const m = KK.MANUFACTURERS[bid];
           if (m.devOnly && !isDev) continue;
           const models = Object.values(KK.VEHICLES).filter((v) => v.brand === bid && (!v.devOnly || isDev) && (!v.secretUnlock || !!g.ownedVehicles[v.id]));
@@ -997,10 +1000,11 @@ Object.assign(KK.UIManager.prototype, {
     const curSmoke = (g.planes && g.planes.smokeColorId) || "cyan";
     const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
 
-    if (!this.hangarTab) this.hangarTab = "all";
+    if (!this.hangarTab) this.hangarTab = "brands";
     if (!this.hangarClassFilter) this.hangarClassFilter = "all";
-    if (!this.hangarSort) this.hangarSort = "price_asc";
+    if (!this.hangarSort) this.hangarSort = "name_asc";
     const hSearch = (this.hangarSearch || "").trim().toLowerCase();
+    const planeMfrs = KK.PLANE_MANUFACTURERS || {};
 
     const smokeSwatches = (KK.SMOKE_COLORS || []).map((c) => `
       <button class="smoke-swatch ${curSmoke === c.id ? "active" : ""}" style="background:${c.hex};color:${c.hex};"
@@ -1019,85 +1023,129 @@ Object.assign(KK.UIManager.prototype, {
     });
     const ownedCount = allPids.filter((pid) => !!(g.ownedPlanes && g.ownedPlanes[pid]) || (KK.PLANES[pid].devOnly && isDev)).length;
 
-    let filtered = allPids.filter((pid) => {
-      const sp = KK.PLANES[pid];
-      const isOwned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
-      if (this.hangarTab === "owned" && !isOwned) return false;
-      if (this.hangarClassFilter !== "all" && classifyPlane(sp) !== this.hangarClassFilter) return false;
-      if (hSearch && !`${sp.name} ${sp.role || ""} ${sp.desc || ""}`.toLowerCase().includes(hSearch)) return false;
-      return true;
-    });
+    const hTab = this.hangarTab;
+    const isPlaneBrandView = !!(hTab && hTab !== "all" && hTab !== "owned" && hTab !== "brands" && planeMfrs[hTab]);
 
-    filtered.sort((a, b) => {
-      const pa = KK.PLANES[a], pb = KK.PLANES[b];
-      if (this.hangarSort === "price_desc") return (pb.price || 0) - (pa.price || 0);
-      if (this.hangarSort === "speed_desc") return (pb.maxKmh || 0) - (pa.maxKmh || 0);
-      if (this.hangarSort === "name_asc") return (pa.name || "").localeCompare(pb.name || "");
-      return (pa.price || 0) - (pb.price || 0);
-    });
+    let bodyHtml = "";
+    if (hTab === "brands") {
+      const sortedPlaneMfrs = Object.keys(planeMfrs).sort((a, b) =>
+        (planeMfrs[a].name || a).localeCompare(planeMfrs[b].name || b)
+      );
+      bodyHtml = `<div class="brand-dealer-grid">`;
+      for (const bid of sortedPlaneMfrs) {
+        const m = planeMfrs[bid];
+        if (m.devOnly && !isDev) continue;
+        const models = allPids.filter((pid) => KK.PLANES[pid] && KK.PLANES[pid].brand === bid);
+        if (models.length === 0) continue;
+        const ownedCnt = models.filter((pid) => !!(g.ownedPlanes && g.ownedPlanes[pid]) || (KK.PLANES[pid].devOnly && isDev)).length;
+        bodyHtml += `
+          <div class="brand-dealer-card" style="border-color:${m.color}66;" onclick="window.__GAME__.ui.hangarTab='${bid}'; window.__GAME__.ui.renderHangar();">
+            <div class="brand-logo-wrap">${m.logoSvg}</div>
+            <div class="brand-dealer-name">${m.name}</div>
+            <div class="small muted">${m.country} • ${models.length} aircraft</div>
+            ${ownedCnt > 0 ? `<span class="tag-ok" style="margin-top:4px;">${ownedCnt} OWNED</span>` : ""}
+          </div>`;
+      }
+      bodyHtml += `</div>`;
+    } else {
+      let filtered = allPids.filter((pid) => {
+        const sp = KK.PLANES[pid];
+        const isOwned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
+        if (hTab === "owned" && !isOwned) return false;
+        if (isPlaneBrandView && sp.brand !== hTab) return false;
+        if (this.hangarClassFilter !== "all" && classifyPlane(sp) !== this.hangarClassFilter) return false;
+        if (hSearch && !`${sp.name} ${sp.role || ""} ${sp.desc || ""} ${sp.brand || ""}`.toLowerCase().includes(hSearch)) return false;
+        return true;
+      });
 
-    const cardsHtml = filtered.map((pid) => {
-      const sp = KK.PLANES[pid];
-      const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
-      const effPrice = sp.devOnly ? 0 : Math.round(sp.price * discMult);
-      const spawned = g.planes && g.planes.spawnedPlanes.find((p) => p.id === pid);
-      const spdPct = Math.min(100, Math.round(((sp.maxKmh || 300) / 2400) * 100));
-      const hasHp = !!(KK.PlaneHardpoints && KK.PlaneHardpoints.hasHardpoints(pid));
-      const hpStats = hasHp ? KK.PlaneHardpoints.computeLoadoutStats(pid, KK.PlaneHardpoints.getSavedLoadout(g, pid)) : null;
-      const fuelCap = (sp.fuelCapacity || 2000) + (hpStats ? hpStats.fuelBonus : 0);
-      const fuelPct = Math.min(100, Math.round((fuelCap / 12000) * 100));
-      const armCnt = hpStats
-        ? (hpStats.ammoAAM + hpStats.ammoAGM + hpStats.ammoBombs + hpStats.ammoRockets)
-        : ((sp.ammoAAM || 0) + (sp.ammoAGM || 0) + (sp.ammoBombs || 0) + (sp.ammoRockets || 0));
-      const armPct = sp.military ? Math.min(100, Math.max(15, Math.round((armCnt / 60) * 100))) : Math.min(100, Math.round((((sp.passengerSeats || 0) + 1) / 12) * 100));
-      const featTag = sp.vtol ? "VTOL" : (sp.amphibious ? "AMPHIB" : (sp.slingTransport ? "SLING" : (sp.cargoTransport ? "AIRLIFT" : (sp.isHelicopter ? "ROTOR" : "FIXED"))));
-      const hpTag = hpStats
-        ? (hpStats.hasInternalBays && hpStats.externalDrag <= 0.001
-          ? `• <span style="color:#22d3ee;">BAY 0% DRAG</span>`
-          : `• ${hpStats.totalStations} PYLONS`)
-        : (sp.military ? `• ${sp.cannonName ? sp.cannonName.split(" ")[0] : "ARMED"}` : `• ${(sp.passengerSeats || 0) + 1}P`);
-      return `<div class="cpm-veh-card ${spawned ? "selected" : ""}" title="${(sp.desc || "").replace(/"/g, "&quot;")}">
-        <div class="cpm-veh-top">
-          <div class="cpm-veh-title"><strong>${sp.name}</strong></div>
-          ${spawned ? `<span class="tag-ok" style="font-size:10px;">ON TARMAC</span>` : (owned ? `<span class="cpm-pill" style="color:#2de08b;">OWNED</span>` : `<span class="cpm-pill" style="color:#ffd166;">$${effPrice.toLocaleString()}</span>`)}
-        </div>
-        <div class="cpm-veh-sub">${sp.role || "Aircraft"} ${sp.military ? "• COMBAT" : "• CIVIL"}</div>
-        ${KK.SilhouetteCache ? KK.SilhouetteCache.renderTag("plane", pid, sp.name) : ""}
-        <div class="cpm-spec-bars">
-          <div class="cpm-sbar">
-            <div class="cpm-sbar-row"><span>MAX</span><b>${sp.maxKmh} km/h</b></div>
-            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, spdPct)}%;background:#38bdf8;"></div></div>
-          </div>
-          <div class="cpm-sbar">
-            <div class="cpm-sbar-row"><span>FUEL</span><b>${fuelCap}L</b></div>
-            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, fuelPct)}%;background:#2de08b;"></div></div>
-          </div>
-          <div class="cpm-sbar">
-            <div class="cpm-sbar-row"><span>${sp.military ? "ORD" : "SEATS"}</span><b>${sp.military ? (armCnt + " rds") : ((sp.passengerSeats || 0) + 1)}</b></div>
-            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, armPct)}%;background:${sp.military ? "#ff5c77" : "#a78bfa"};"></div></div>
-          </div>
-        </div>
-        <div class="cpm-veh-foot">
-          <div class="cpm-veh-tags">
-            <span>${featTag}</span>
-            <span>${hpTag}</span>
-          </div>
-          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            ${owned
-              ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">FLY</button>
-                 ${hasHp ? `<button class="btn small" style="border-color:rgba(56,189,248,0.5);color:#7dd3fc;" onclick="window.__GAME__.ui.openHangarLoadout('${pid}')">⚙ LOADOUT</button>` : ""}
-                 <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT</button>
-                 ${sp.cargoTransport ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnPlane('${pid}')">${sp.slingTransport ? "SLING" : "LOAD"}</button>` : ""}
-                 ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">REARM</button>` : ""}`
-              : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">BUY</button>`}
-          </div>
-        </div>
-      </div>`;
-    }).join("");
+      filtered.sort((a, b) => {
+        const pa = KK.PLANES[a], pb = KK.PLANES[b];
+        if (this.hangarSort === "price_desc") return (pb.price || 0) - (pa.price || 0);
+        if (this.hangarSort === "speed_desc") return (pb.maxKmh || 0) - (pa.maxKmh || 0);
+        if (this.hangarSort === "name_asc") return (pa.name || "").localeCompare(pb.name || "");
+        return (pa.price || 0) - (pb.price || 0);
+      });
 
-    const chips = [
-      ["all", "ALL"], ["combat", "FIGHTER / CAS"], ["heli", "HELICOPTER"], ["cargo", "CARGO"], ["civil", "CIVIL / PROP"]
-    ].map(([id, lbl]) => `<button class="btn small ${this.hangarClassFilter === id ? "primary" : "ghost"}" onclick="window.__GAME__.ui.hangarClassFilter='${id}'; window.__GAME__.ui.renderHangar();">${lbl}</button>`).join("");
+      const cardsHtml = filtered.map((pid) => {
+        const sp = KK.PLANES[pid];
+        const mfr = sp.brand ? planeMfrs[sp.brand] : null;
+        const owned = !!(g.ownedPlanes && g.ownedPlanes[pid]) || (sp.devOnly && isDev);
+        const effPrice = sp.devOnly ? 0 : Math.round(sp.price * discMult);
+        const spawned = g.planes && g.planes.spawnedPlanes.find((p) => p.id === pid);
+        const spdPct = Math.min(100, Math.round(((sp.maxKmh || 300) / 2400) * 100));
+        const hasHp = !!(KK.PlaneHardpoints && KK.PlaneHardpoints.hasHardpoints(pid));
+        const hpStats = hasHp ? KK.PlaneHardpoints.computeLoadoutStats(pid, KK.PlaneHardpoints.getSavedLoadout(g, pid)) : null;
+        const fuelCap = (sp.fuelCapacity || 2000) + (hpStats ? hpStats.fuelBonus : 0);
+        const fuelPct = Math.min(100, Math.round((fuelCap / 12000) * 100));
+        const armCnt = hpStats
+          ? (hpStats.ammoAAM + hpStats.ammoAGM + hpStats.ammoBombs + hpStats.ammoRockets)
+          : ((sp.ammoAAM || 0) + (sp.ammoAGM || 0) + (sp.ammoBombs || 0) + (sp.ammoRockets || 0));
+        const armPct = sp.military ? Math.min(100, Math.max(15, Math.round((armCnt / 60) * 100))) : Math.min(100, Math.round((((sp.passengerSeats || 0) + 1) / 12) * 100));
+        const featTag = sp.vtol ? "VTOL" : (sp.amphibious ? "AMPHIB" : (sp.slingTransport ? "SLING" : (sp.cargoTransport ? "AIRLIFT" : (sp.isHelicopter ? "ROTOR" : "FIXED"))));
+        const hpTag = hpStats
+          ? (hpStats.hasInternalBays && hpStats.externalDrag <= 0.001
+            ? `• <span style="color:#22d3ee;">BAY 0% DRAG</span>`
+            : `• ${hpStats.totalStations} PYLONS`)
+          : (sp.military ? `• ${sp.cannonName ? sp.cannonName.split(" ")[0] : "ARMED"}` : `• ${(sp.passengerSeats || 0) + 1}P`);
+        return `<div class="cpm-veh-card ${spawned ? "selected" : ""}" title="${(sp.desc || "").replace(/"/g, "&quot;")}">
+          <div class="cpm-veh-top">
+            <div class="cpm-veh-title">
+              ${mfr ? `<span class="mini-brand-logo">${mfr.logoSvg}</span>` : ""}
+              <strong>${sp.name}</strong>
+            </div>
+            ${spawned ? `<span class="tag-ok" style="font-size:10px;">ON TARMAC</span>` : (owned ? `<span class="cpm-pill" style="color:#2de08b;">OWNED</span>` : `<span class="cpm-pill" style="color:#ffd166;">$${effPrice.toLocaleString()}</span>`)}
+          </div>
+          <div class="cpm-veh-sub">${sp.role || "Aircraft"} ${sp.military ? "• COMBAT" : "• CIVIL"}</div>
+          ${KK.SilhouetteCache ? KK.SilhouetteCache.renderTag("plane", pid, sp.name) : ""}
+          <div class="cpm-spec-bars">
+            <div class="cpm-sbar">
+              <div class="cpm-sbar-row"><span>MAX</span><b>${sp.maxKmh} km/h</b></div>
+              <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, spdPct)}%;background:#38bdf8;"></div></div>
+            </div>
+            <div class="cpm-sbar">
+              <div class="cpm-sbar-row"><span>FUEL</span><b>${fuelCap}L</b></div>
+              <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, fuelPct)}%;background:#2de08b;"></div></div>
+            </div>
+            <div class="cpm-sbar">
+              <div class="cpm-sbar-row"><span>${sp.military ? "ORD" : "SEATS"}</span><b>${sp.military ? (armCnt + " rds") : ((sp.passengerSeats || 0) + 1)}</b></div>
+              <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, armPct)}%;background:${sp.military ? "#ff5c77" : "#a78bfa"};"></div></div>
+            </div>
+          </div>
+          <div class="cpm-veh-foot">
+            <div class="cpm-veh-tags">
+              <span>${featTag}</span>
+              <span>${hpTag}</span>
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+              ${owned
+                ? `<button class="btn primary small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', true)">FLY</button>
+                   ${hasHp ? `<button class="btn small" style="border-color:rgba(56,189,248,0.5);color:#7dd3fc;" onclick="window.__GAME__.ui.openHangarLoadout('${pid}')">⚙ LOADOUT</button>` : ""}
+                   <button class="btn small" onclick="window.__GAME__.summonPlaneFromHangar('${pid}', false)">ROLL OUT</button>
+                   ${sp.cargoTransport ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnPlane('${pid}')">${sp.slingTransport ? "SLING" : "LOAD"}</button>` : ""}
+                   ${spawned ? `<button class="btn accent small" onclick="window.__GAME__.planes.rearmAndRepair(window.__GAME__.planes.spawnedPlanes.find(x=>x.id==='${pid}'), window.__GAME__.ui, window.__GAME__.audio)">REARM</button>` : ""}`
+                : `<button class="btn accent small" onclick="window.__GAME__.buyPlane('${pid}')">BUY</button>`}
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+
+      const chips = [
+        ["all", "ALL"], ["combat", "FIGHTER / CAS"], ["heli", "HELICOPTER"], ["cargo", "CARGO"], ["civil", "CIVIL / PROP"]
+      ].map(([id, lbl]) => `<button class="btn small ${this.hangarClassFilter === id ? "primary" : "ghost"}" onclick="window.__GAME__.ui.hangarClassFilter='${id}'; window.__GAME__.ui.renderHangar();">${lbl}</button>`).join("");
+
+      bodyHtml = `
+        <div class="unified-filter-bar">
+          <input id="hangar-search-input" type="text" class="admin-search" style="max-width:220px;" placeholder="Search aircraft..." value="${(this.hangarSearch || "").replace(/"/g, "&quot;")}" oninput="const p=this.selectionStart; window.__GAME__.ui.hangarSearch=this.value; window.__GAME__.ui.renderHangar(); const el=document.getElementById('hangar-search-input'); if(el){el.focus(); const pos=p!=null?p:el.value.length; el.setSelectionRange(pos, pos);}" />
+          <div class="unified-chip-row">${chips}</div>
+          <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.hangarSort=this.value; window.__GAME__.ui.renderHangar();">
+            <option value="name_asc" ${this.hangarSort === "name_asc" ? "selected" : ""}>Name A–Z</option>
+            <option value="price_asc" ${this.hangarSort === "price_asc" ? "selected" : ""}>Price ↑</option>
+            <option value="price_desc" ${this.hangarSort === "price_desc" ? "selected" : ""}>Price ↓</option>
+            <option value="speed_desc" ${this.hangarSort === "speed_desc" ? "selected" : ""}>Speed ↓</option>
+          </select>
+        </div>
+        <div class="fleet-grid">${cardsHtml || `<div class="small muted" style="padding:18px;">No aircraft match the current filter.</div>`}</div>`;
+    }
 
     el.innerHTML = `
       <div class="cpm-service-bar" style="margin-bottom:10px;">
@@ -1111,20 +1159,12 @@ Object.assign(KK.UIManager.prototype, {
         </div>
       </div>
       <div class="sub-tabs" style="margin-bottom:10px;">
-        <button class="sub-tab-btn ${this.hangarTab === "owned" ? "active" : ""}" onclick="window.__GAME__.ui.hangarTab='owned'; window.__GAME__.ui.renderHangar();">MY HANGAR (${ownedCount})</button>
-        <button class="sub-tab-btn ${this.hangarTab === "all" ? "active" : ""}" onclick="window.__GAME__.ui.hangarTab='all'; window.__GAME__.ui.renderHangar();">ALL AIRCRAFT (${allPids.length})</button>
+        <button class="sub-tab-btn ${hTab === "owned" ? "active" : ""}" onclick="window.__GAME__.ui.hangarTab='owned'; window.__GAME__.ui.renderHangar();">MY HANGAR (${ownedCount})</button>
+        <button class="sub-tab-btn ${hTab === "brands" ? "active" : ""}" onclick="window.__GAME__.ui.hangarTab='brands'; window.__GAME__.ui.renderHangar();">MANUFACTURERS</button>
+        <button class="sub-tab-btn ${hTab === "all" ? "active" : ""}" onclick="window.__GAME__.ui.hangarTab='all'; window.__GAME__.ui.renderHangar();">ALL AIRCRAFT (${allPids.length})</button>
+        ${isPlaneBrandView ? `<span class="badge" style="margin-left:auto;">${planeMfrs[hTab].name.toUpperCase()}</span>` : ""}
       </div>
-      <div class="unified-filter-bar">
-        <input id="hangar-search-input" type="text" class="admin-search" style="max-width:220px;" placeholder="Search aircraft..." value="${(this.hangarSearch || "").replace(/"/g, "&quot;")}" oninput="const p=this.selectionStart; window.__GAME__.ui.hangarSearch=this.value; window.__GAME__.ui.renderHangar(); const el=document.getElementById('hangar-search-input'); if(el){el.focus(); const pos=p!=null?p:el.value.length; el.setSelectionRange(pos, pos);}" />
-        <div class="unified-chip-row">${chips}</div>
-        <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.hangarSort=this.value; window.__GAME__.ui.renderHangar();">
-          <option value="price_asc" ${this.hangarSort === "price_asc" ? "selected" : ""}>Price ↑</option>
-          <option value="price_desc" ${this.hangarSort === "price_desc" ? "selected" : ""}>Price ↓</option>
-          <option value="speed_desc" ${this.hangarSort === "speed_desc" ? "selected" : ""}>Speed ↓</option>
-          <option value="name_asc" ${this.hangarSort === "name_asc" ? "selected" : ""}>Name A-Z</option>
-        </select>
-      </div>
-      <div class="fleet-grid">${cardsHtml || `<div class="small muted" style="padding:18px;">No aircraft match the current filter.</div>`}</div>`;
+      ${bodyHtml}`;
   },
 
   renderHarbor() {
@@ -1140,10 +1180,11 @@ Object.assign(KK.UIManager.prototype, {
     const curRig = g.vehicle ? g.vehicle.spec : null;
     const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
 
-    if (!this.harborTab) this.harborTab = "all";
+    if (!this.harborTab) this.harborTab = "brands";
     if (!this.harborClassFilter) this.harborClassFilter = "all";
-    if (!this.harborSort) this.harborSort = "price_asc";
+    if (!this.harborSort) this.harborSort = "name_asc";
     const bSearch = (this.harborSearch || "").trim().toLowerCase();
+    const shipMfrs = KK.SHIP_MANUFACTURERS || {};
 
     const classifyBoat = (b) => {
       if (b.isBattleship || b.armed) return "warship";
@@ -1157,80 +1198,126 @@ Object.assign(KK.UIManager.prototype, {
     });
     const ownedCount = allBids.filter((bid) => !!owned[bid] || (!!KK.BOATS[bid].devOnly && isDev)).length;
 
-    let filtered = allBids.filter((bid) => {
-      const b = KK.BOATS[bid];
-      const isOwned = !!owned[bid] || (!!b.devOnly && isDev);
-      if (this.harborTab === "owned" && !isOwned) return false;
-      if (this.harborClassFilter !== "all" && classifyBoat(b) !== this.harborClassFilter) return false;
-      if (bSearch && !`${b.name} ${b.desc || ""} ${b.gunName || ""}`.toLowerCase().includes(bSearch)) return false;
-      return true;
-    });
+    const hbTab = this.harborTab;
+    const isShipBrandView = !!(hbTab && hbTab !== "all" && hbTab !== "owned" && hbTab !== "brands" && shipMfrs[hbTab]);
 
-    filtered.sort((a, b) => {
-      const ba = KK.BOATS[a], bb = KK.BOATS[b];
-      if (this.harborSort === "price_desc") return (bb.price || 0) - (ba.price || 0);
-      if (this.harborSort === "speed_desc") return (bb.topSpeedKmh || 0) - (ba.topSpeedKmh || 0);
-      if (this.harborSort === "hp_desc") return (bb.maxHp || 0) - (ba.maxHp || 0);
-      return (ba.price || 0) - (bb.price || 0);
-    });
+    let bodyHtml = "";
+    if (hbTab === "brands") {
+      const sortedShipMfrs = Object.keys(shipMfrs).sort((a, b) =>
+        (shipMfrs[a].name || a).localeCompare(shipMfrs[b].name || b)
+      );
+      bodyHtml = `<div class="brand-dealer-grid">`;
+      for (const bid of sortedShipMfrs) {
+        const m = shipMfrs[bid];
+        if (m.devOnly && !isDev) continue;
+        const models = allBids.filter((vid) => KK.BOATS[vid] && KK.BOATS[vid].brand === bid);
+        if (models.length === 0) continue;
+        const ownedCnt = models.filter((vid) => !!owned[vid] || (!!KK.BOATS[vid].devOnly && isDev)).length;
+        bodyHtml += `
+          <div class="brand-dealer-card" style="border-color:${m.color}66;" onclick="window.__GAME__.ui.harborTab='${bid}'; window.__GAME__.ui.renderHarbor();">
+            <div class="brand-logo-wrap">${m.logoSvg}</div>
+            <div class="brand-dealer-name">${m.name}</div>
+            <div class="small muted">${m.country} • ${models.length} vessel${models.length > 1 ? "s" : ""}</div>
+            ${ownedCnt > 0 ? `<span class="tag-ok" style="margin-top:4px;">${ownedCnt} OWNED</span>` : ""}
+          </div>`;
+      }
+      bodyHtml += `</div>`;
+    } else {
+      let filtered = allBids.filter((bid) => {
+        const b = KK.BOATS[bid];
+        const isOwned = !!owned[bid] || (!!b.devOnly && isDev);
+        if (hbTab === "owned" && !isOwned) return false;
+        if (isShipBrandView && b.brand !== hbTab) return false;
+        if (this.harborClassFilter !== "all" && classifyBoat(b) !== this.harborClassFilter) return false;
+        if (bSearch && !`${b.name} ${b.desc || ""} ${b.gunName || ""} ${b.brand || ""}`.toLowerCase().includes(bSearch)) return false;
+        return true;
+      });
 
-    const cardsHtml = filtered.map((bid) => {
-      const b = KK.BOATS[bid];
-      const isOwned = !!owned[bid] || (!!b.devOnly && isDev);
-      const spawned = g.boats ? g.boats.spawnedBoats.find((x) => x.id === bid) : null;
-      const maxT = Math.round((b.maxPayloadKg || 0) / 1000);
-      const maxHp = (spawned && spawned.maxHp) || b.maxHp || 200;
-      const curHp = spawned ? Math.max(0, Math.round(spawned.hp ?? maxHp)) : maxHp;
-      const hpPct = Math.round((curHp / Math.max(1, maxHp)) * 100);
-      const needsRepair = !!(spawned && (spawned.sunk || spawned.sinking || curHp < maxHp || (spawned.floodLevel || 0) > 0.02 || (b.armed && (spawned.gunAmmo || 0) < (b.gunAmmo || 0))));
-      const spdPct = Math.min(100, Math.round(((b.topSpeedKmh || 40) / 105) * 100));
-      const hullBarPct = Math.min(100, Math.round((maxHp / 6500) * 100));
-      const lenPct = Math.min(100, Math.round(((b.len || 10) / 260) * 100));
-      const classLbl = b.isBattleship ? "BATTLESHIP" : (b.armed ? "WARSHIP" : (maxT > 0 ? `FERRY (${maxT}t)` : "CRAFT"));
-      return `<div class="cpm-veh-card ${spawned ? "selected" : ""}" title="${(b.desc || "").replace(/"/g, "&quot;")}">
-        <div class="cpm-veh-top">
-          <div class="cpm-veh-title"><strong>${b.name}</strong></div>
-          ${spawned
-            ? `<span class="tag-ok" style="font-size:10px;${(spawned.sunk || spawned.sinking) ? "color:#ff4d4f;border-color:#ff4d4f;" : ""}">${(spawned.sunk || spawned.sinking) ? "SUNK" : `IN WATER ${hpPct}%`}</span>`
-            : (isOwned ? `<span class="cpm-pill" style="color:#2de08b;">OWNED</span>` : `<span class="cpm-pill" style="color:#ffd166;">$${b.price.toLocaleString()}</span>`)}
-        </div>
-        <div class="cpm-veh-sub">${classLbl} • ${b.len}m × ${b.width}m ${b.armed ? `• ${b.gunName || "ARMED"}` : ""}</div>
-        ${KK.SilhouetteCache ? KK.SilhouetteCache.renderTag("boat", bid, b.name) : ""}
-        <div class="cpm-spec-bars">
-          <div class="cpm-sbar">
-            <div class="cpm-sbar-row"><span>SPEED</span><b>${Math.round(b.topSpeedKmh / 1.852)} kts</b></div>
-            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, spdPct)}%;background:#38bdf8;"></div></div>
-          </div>
-          <div class="cpm-sbar">
-            <div class="cpm-sbar-row"><span>HULL</span><b>${maxHp} HP</b></div>
-            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, hullBarPct)}%;background:#2de08b;"></div></div>
-          </div>
-          <div class="cpm-sbar">
-            <div class="cpm-sbar-row"><span>LENGTH</span><b>${b.len}m</b></div>
-            <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, lenPct)}%;background:#fbbf24;"></div></div>
-          </div>
-        </div>
-        <div class="cpm-veh-foot">
-          <div class="cpm-veh-tags">
-            <span>${b.compartments || 3} BLK</span>
-            ${b.amphibious ? `<span>• AMPHIB</span>` : ""}
-            ${maxT > 0 ? `<span>• ${maxT}t DECK</span>` : ""}
-          </div>
-          <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
-            ${isOwned
-              ? `<button class="btn primary small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', true)">BOARD</button>
-                 <button class="btn small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', false)">LAUNCH</button>
-                 ${needsRepair ? `<button class="btn warn small" onclick="window.__GAME__.repairBoatAtHarbor('${bid}')">${(spawned.sunk || spawned.sinking) ? "SALVAGE" : "REPAIR"}</button>` : ""}
-                 ${spawned && !spawned.sunk && maxT > 0 && curRig ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnBoat('${bid}')">LOAD RIG</button>` : ""}`
-              : `<button class="btn accent small" onclick="window.__GAME__.buyBoat('${bid}')">BUY</button>`}
-          </div>
-        </div>
-      </div>`;
-    }).join("");
+      filtered.sort((a, b) => {
+        const ba = KK.BOATS[a], bb = KK.BOATS[b];
+        if (this.harborSort === "price_desc") return (bb.price || 0) - (ba.price || 0);
+        if (this.harborSort === "speed_desc") return (bb.topSpeedKmh || 0) - (ba.topSpeedKmh || 0);
+        if (this.harborSort === "hp_desc") return (bb.maxHp || 0) - (ba.maxHp || 0);
+        if (this.harborSort === "name_asc") return (ba.name || "").localeCompare(bb.name || "");
+        return (ba.price || 0) - (bb.price || 0);
+      });
 
-    const chips = [
-      ["all", "ALL"], ["warship", "WARSHIPS"], ["cargo", "CARGO / FERRY"], ["craft", "PATROL / CRAFT"]
-    ].map(([id, lbl]) => `<button class="btn small ${this.harborClassFilter === id ? "primary" : "ghost"}" onclick="window.__GAME__.ui.harborClassFilter='${id}'; window.__GAME__.ui.renderHarbor();">${lbl}</button>`).join("");
+      const cardsHtml = filtered.map((bid) => {
+        const b = KK.BOATS[bid];
+        const mfr = b.brand ? shipMfrs[b.brand] : null;
+        const isOwned = !!owned[bid] || (!!b.devOnly && isDev);
+        const spawned = g.boats ? g.boats.spawnedBoats.find((x) => x.id === bid) : null;
+        const maxT = Math.round((b.maxPayloadKg || 0) / 1000);
+        const maxHp = (spawned && spawned.maxHp) || b.maxHp || 200;
+        const curHp = spawned ? Math.max(0, Math.round(spawned.hp ?? maxHp)) : maxHp;
+        const hpPct = Math.round((curHp / Math.max(1, maxHp)) * 100);
+        const needsRepair = !!(spawned && (spawned.sunk || spawned.sinking || curHp < maxHp || (spawned.floodLevel || 0) > 0.02 || (b.armed && (spawned.gunAmmo || 0) < (b.gunAmmo || 0))));
+        const spdPct = Math.min(100, Math.round(((b.topSpeedKmh || 40) / 105) * 100));
+        const hullBarPct = Math.min(100, Math.round((maxHp / 6500) * 100));
+        const lenPct = Math.min(100, Math.round(((b.len || 10) / 260) * 100));
+        const classLbl = b.isBattleship ? "BATTLESHIP" : (b.armed ? "WARSHIP" : (maxT > 0 ? `FERRY (${maxT}t)` : "CRAFT"));
+        return `<div class="cpm-veh-card ${spawned ? "selected" : ""}" title="${(b.desc || "").replace(/"/g, "&quot;")}">
+          <div class="cpm-veh-top">
+            <div class="cpm-veh-title">
+              ${mfr ? `<span class="mini-brand-logo">${mfr.logoSvg}</span>` : ""}
+              <strong>${b.name}</strong>
+            </div>
+            ${spawned
+              ? `<span class="tag-ok" style="font-size:10px;${(spawned.sunk || spawned.sinking) ? "color:#ff4d4f;border-color:#ff4d4f;" : ""}">${(spawned.sunk || spawned.sinking) ? "SUNK" : `IN WATER ${hpPct}%`}</span>`
+              : (isOwned ? `<span class="cpm-pill" style="color:#2de08b;">OWNED</span>` : `<span class="cpm-pill" style="color:#ffd166;">$${b.price.toLocaleString()}</span>`)}
+          </div>
+          <div class="cpm-veh-sub">${classLbl} • ${b.len}m × ${b.width}m ${b.armed ? `• ${b.gunName || "ARMED"}` : ""}</div>
+          ${KK.SilhouetteCache ? KK.SilhouetteCache.renderTag("boat", bid, b.name) : ""}
+          <div class="cpm-spec-bars">
+            <div class="cpm-sbar">
+              <div class="cpm-sbar-row"><span>SPEED</span><b>${Math.round(b.topSpeedKmh / 1.852)} kts</b></div>
+              <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, spdPct)}%;background:#38bdf8;"></div></div>
+            </div>
+            <div class="cpm-sbar">
+              <div class="cpm-sbar-row"><span>HULL</span><b>${maxHp} HP</b></div>
+              <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, hullBarPct)}%;background:#2de08b;"></div></div>
+            </div>
+            <div class="cpm-sbar">
+              <div class="cpm-sbar-row"><span>LENGTH</span><b>${b.len}m</b></div>
+              <div class="cpm-sbar-track"><div class="cpm-sbar-fill" style="width:${Math.max(8, lenPct)}%;background:#fbbf24;"></div></div>
+            </div>
+          </div>
+          <div class="cpm-veh-foot">
+            <div class="cpm-veh-tags">
+              <span>${b.compartments || 3} BLK</span>
+              ${b.amphibious ? `<span>• AMPHIB</span>` : ""}
+              ${maxT > 0 ? `<span>• ${maxT}t DECK</span>` : ""}
+            </div>
+            <div style="display:flex;gap:4px;flex-wrap:wrap;justify-content:flex-end;">
+              ${isOwned
+                ? `<button class="btn primary small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', true)">BOARD</button>
+                   <button class="btn small" onclick="window.__GAME__.summonAndOptionallyBoardBoat('${bid}', false)">LAUNCH</button>
+                   ${needsRepair ? `<button class="btn warn small" onclick="window.__GAME__.repairBoatAtHarbor('${bid}')">${(spawned.sunk || spawned.sinking) ? "SALVAGE" : "REPAIR"}</button>` : ""}
+                   ${spawned && !spawned.sunk && maxT > 0 && curRig ? `<button class="btn accent small" onclick="window.__GAME__.mountCurrentCarOnBoat('${bid}')">LOAD RIG</button>` : ""}`
+                : `<button class="btn accent small" onclick="window.__GAME__.buyBoat('${bid}')">BUY</button>`}
+            </div>
+          </div>
+        </div>`;
+      }).join("");
+
+      const chips = [
+        ["all", "ALL"], ["warship", "WARSHIPS"], ["cargo", "CARGO / FERRY"], ["craft", "PATROL / CRAFT"]
+      ].map(([id, lbl]) => `<button class="btn small ${this.harborClassFilter === id ? "primary" : "ghost"}" onclick="window.__GAME__.ui.harborClassFilter='${id}'; window.__GAME__.ui.renderHarbor();">${lbl}</button>`).join("");
+
+      bodyHtml = `
+        <div class="unified-filter-bar">
+          <input id="harbor-search-input" type="text" class="admin-search" style="max-width:220px;" placeholder="Search ships..." value="${(this.harborSearch || "").replace(/"/g, "&quot;")}" oninput="const p=this.selectionStart; window.__GAME__.ui.harborSearch=this.value; window.__GAME__.ui.renderHarbor(); const el=document.getElementById('harbor-search-input'); if(el){el.focus(); const pos=p!=null?p:el.value.length; el.setSelectionRange(pos, pos);}" />
+          <div class="unified-chip-row">${chips}</div>
+          <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.harborSort=this.value; window.__GAME__.ui.renderHarbor();">
+            <option value="name_asc" ${this.harborSort === "name_asc" ? "selected" : ""}>Name A–Z</option>
+            <option value="price_asc" ${this.harborSort === "price_asc" ? "selected" : ""}>Price ↑</option>
+            <option value="price_desc" ${this.harborSort === "price_desc" ? "selected" : ""}>Price ↓</option>
+            <option value="speed_desc" ${this.harborSort === "speed_desc" ? "selected" : ""}>Speed ↓</option>
+            <option value="hp_desc" ${this.harborSort === "hp_desc" ? "selected" : ""}>Hull HP ↓</option>
+          </select>
+        </div>
+        <div class="fleet-grid">${cardsHtml || `<div class="small muted" style="padding:18px;">No vessels match the current filter.</div>`}</div>`;
+    }
 
     el.innerHTML = `
       <div class="cpm-service-bar" style="margin-bottom:10px;">
@@ -1241,20 +1328,12 @@ Object.assign(KK.UIManager.prototype, {
         <div class="small muted">Summoned vessels anchor in harbor water • Rig stays parked on shore</div>
       </div>
       <div class="sub-tabs" style="margin-bottom:10px;">
-        <button class="sub-tab-btn ${this.harborTab === "owned" ? "active" : ""}" onclick="window.__GAME__.ui.harborTab='owned'; window.__GAME__.ui.renderHarbor();">MY FLEET (${ownedCount})</button>
-        <button class="sub-tab-btn ${this.harborTab === "all" ? "active" : ""}" onclick="window.__GAME__.ui.harborTab='all'; window.__GAME__.ui.renderHarbor();">ALL VESSELS (${allBids.length})</button>
+        <button class="sub-tab-btn ${hbTab === "owned" ? "active" : ""}" onclick="window.__GAME__.ui.harborTab='owned'; window.__GAME__.ui.renderHarbor();">MY FLEET (${ownedCount})</button>
+        <button class="sub-tab-btn ${hbTab === "brands" ? "active" : ""}" onclick="window.__GAME__.ui.harborTab='brands'; window.__GAME__.ui.renderHarbor();">SHIPYARDS</button>
+        <button class="sub-tab-btn ${hbTab === "all" ? "active" : ""}" onclick="window.__GAME__.ui.harborTab='all'; window.__GAME__.ui.renderHarbor();">ALL VESSELS (${allBids.length})</button>
+        ${isShipBrandView ? `<span class="badge" style="margin-left:auto;">${shipMfrs[hbTab].name.toUpperCase()}</span>` : ""}
       </div>
-      <div class="unified-filter-bar">
-        <input id="harbor-search-input" type="text" class="admin-search" style="max-width:220px;" placeholder="Search ships..." value="${(this.harborSearch || "").replace(/"/g, "&quot;")}" oninput="const p=this.selectionStart; window.__GAME__.ui.harborSearch=this.value; window.__GAME__.ui.renderHarbor(); const el=document.getElementById('harbor-search-input'); if(el){el.focus(); const pos=p!=null?p:el.value.length; el.setSelectionRange(pos, pos);}" />
-        <div class="unified-chip-row">${chips}</div>
-        <select class="admin-select" style="margin-left:auto;" onchange="window.__GAME__.ui.harborSort=this.value; window.__GAME__.ui.renderHarbor();">
-          <option value="price_asc" ${this.harborSort === "price_asc" ? "selected" : ""}>Price ↑</option>
-          <option value="price_desc" ${this.harborSort === "price_desc" ? "selected" : ""}>Price ↓</option>
-          <option value="speed_desc" ${this.harborSort === "speed_desc" ? "selected" : ""}>Speed ↓</option>
-          <option value="hp_desc" ${this.harborSort === "hp_desc" ? "selected" : ""}>Hull HP ↓</option>
-        </select>
-      </div>
-      <div class="fleet-grid">${cardsHtml || `<div class="small muted" style="padding:18px;">No vessels match the current filter.</div>`}</div>`;
+      ${bodyHtml}`;
   },
 
   renderContracts() {

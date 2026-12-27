@@ -217,9 +217,40 @@ KK.SMOKE_COLORS = [
   { id: "blue",    name: "Royal Cobalt",  hex: "#3b82f6", rgb: [0.23, 0.51, 0.96] }
 ];
 
+KK.PLANE_MANUFACTURERS = {
+  einheit_sky: {
+    id: "einheit_sky", name: "EINHEIT-Sky Defense", country: "Savanna", tagline: "Next-Gen VTOL & Stealth Avionics", color: "#00e5ff",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,5 70,25 40,45 10,25" fill="#0d1b2a" stroke="#00e5ff" stroke-width="2.8"/><polygon points="40,12 56,28 40,24 24,28" fill="#00e5ff"/><text x="40" y="39" text-anchor="middle" fill="#e0f7ff" font-family="monospace" font-size="6.8" font-weight="900">EINHEIT</text></svg>`
+  },
+  korshun_okb: {
+    id: "korshun_okb", name: "Korshun Aviation OKB", country: "USSR / Russia", tagline: "Armored Frontline Strike & Attack Jets", color: "#4b7bec",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="8" y="8" width="64" height="34" rx="5" fill="#131c2e" stroke="#4b7bec" stroke-width="2.8"/><polygon points="40,11 62,31 46,27 40,36 34,27 18,31" fill="#4b7bec"/><text x="40" y="40" text-anchor="middle" fill="#dbeafe" font-family="monospace" font-size="6.5" font-weight="900">KORSHUN</text></svg>`
+  },
+  krasno_okb: {
+    id: "krasno_okb", name: "Krasno-Aero OKB", country: "USSR / Oblast", tagline: "Bush STOL Legends & Strategic Super-Lifters", color: "#558c52",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><ellipse cx="40" cy="25" rx="34" ry="18" fill="#162418" stroke="#558c52" stroke-width="2.8"/><path d="M16 25 L40 15 L64 25 L40 22 Z" fill="#85b87e"/><text x="40" y="37" text-anchor="middle" fill="#dce6dc" font-family="monospace" font-size="7.2" font-weight="900">KRASNO-OKB</text></svg>`
+  },
+  oblast_air: {
+    id: "oblast_air", name: "Oblast Heavy Airworks", country: "USSR / Russia", tagline: "Heavy Airlifters & Armored Gunship Rotors", color: "#2563eb",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="10,12 70,12 64,38 16,38" fill="#111d36" stroke="#3b82f6" stroke-width="2.8"/><line x1="18" y1="21" x2="62" y2="21" stroke="#93c5fd" stroke-width="3"/><circle cx="40" cy="21" r="4" fill="#ef4444"/><text x="40" y="34" text-anchor="middle" fill="#e2e8f0" font-family="monospace" font-size="7" font-weight="900">OBLAST AIR</text></svg>`
+  },
+  silver_aero: {
+    id: "silver_aero", name: "Silver Directive Skunkworks", country: "Imperium", tagline: "Classified Dev-Exclusive Apex Airframes", color: "#d62828", devOnly: true,
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><polygon points="40,4 72,18 62,44 18,44 8,18" fill="#14181e" stroke="#e2e8f0" stroke-width="2.8"/><polygon points="40,10 58,34 40,27 22,34" fill="#d62828"/></svg>`
+  },
+  tropika_aero: {
+    id: "tropika_aero", name: "Tropika Seaplane Works", country: "Tropika", tagline: "Archipelago Amphibious Floatplanes", color: "#00b4d8",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><rect x="8" y="9" width="64" height="32" rx="14" fill="#0b2533" stroke="#00b4d8" stroke-width="2.8"/><path d="M18 30 Q30 24 40 30 T62 30" fill="none" stroke="#48cae4" stroke-width="2.5"/><polygon points="40,13 54,23 26,23" fill="#ffd166"/></svg>`
+  },
+  zolotoy_aero: {
+    id: "zolotoy_aero", name: "Zolotoy Aerospace", country: "Savanna", tagline: "Executive BizJets & Metropolitan Air Defense", color: "#d4a017",
+    logoSvg: `<svg viewBox="0 0 80 50" width="56" height="36"><path d="M16 9 L64 9 L58 34 L40 45 L22 34 Z" fill="#1b1912" stroke="#d4a017" stroke-width="2.8"/><polygon points="40,14 55,27 40,23 25,27" fill="#ffd166"/><text x="40" y="36" text-anchor="middle" fill="#f8fafc" font-family="monospace" font-size="7" font-weight="900">ZOLOTOY</text></svg>`
+  }
+};
+
 KK.PLANES = {
   an2: {
-    id: "an2", name: 'Krasno-2 "Kukuruznik"', role: "Civilian STOL Bush Biplane",
+    id: "an2", brand: "krasno_okb", name: 'Krasno-2 "Kukuruznik"', role: "Civilian STOL Bush Biplane",
     military: false, engineType: "prop", price: 18000,
     maxKmh: 245, cruiseKmh: 195, stallKmh: 58, takeoffKmh: 76, accel: 16,
     vneKmh: 330, cornerKmh: 155, gLimitPos: 4.5, gLimitNeg: -2.0, energyRetention: 0.62, camDist: 20,
@@ -233,7 +264,7 @@ KK.PLANES = {
     desc: "Legendary Soviet bush biplane. Ultra-forgiving STOL takeoff on short gravel strips like Coral Cay!"
   },
   pelikan: {
-    id: "pelikan", name: 'Tropika TP-2 "Pelikan" Floatplane', role: "Civilian Amphibious Seaplane",
+    id: "pelikan", brand: "tropika_aero", name: 'Tropika TP-2 "Pelikan" Floatplane', role: "Civilian Amphibious Seaplane",
     military: false, engineType: "prop", price: 46000,
     maxKmh: 315, cruiseKmh: 255, stallKmh: 74, takeoffKmh: 94, accel: 20,
     vneKmh: 410, cornerKmh: 195, gLimitPos: 5.0, gLimitNeg: -2.2, energyRetention: 0.68, camDist: 19,
@@ -247,7 +278,7 @@ KK.PLANES = {
     desc: "Tropikan archipelago floatplane — lands smoothly on BOTH runways AND open ocean, rivers, or Crater Lake!"
   },
   sokol700: {
-    id: "sokol700", name: 'Zolotoy "Sokol-700" BizJet', role: "Civilian Supersonic-Class Executive Jet",
+    id: "sokol700", brand: "zolotoy_aero", name: 'Zolotoy "Sokol-700" BizJet', role: "Civilian Supersonic-Class Executive Jet",
     military: false, engineType: "jet", price: 135000,
     maxKmh: 790, cruiseKmh: 640, stallKmh: 138, takeoffKmh: 175, accel: 38,
     vneKmh: 960, cornerKmh: 480, gLimitPos: 6.0, gLimitNeg: -2.5, energyRetention: 0.84, camDist: 26,
@@ -261,7 +292,7 @@ KK.PLANES = {
     desc: "Flagship Zolotoy Savanna twin-turbofan executive jet. Crosses the entire 100 km sea gap in minutes!"
   },
   su25: {
-    id: "su25", name: 'K-25SM "Grach" Attack Jet', role: "IRL Military Close-Air-Support Attack Jet",
+    id: "su25", brand: "korshun_okb", name: 'K-25SM "Grach" Attack Jet', role: "IRL Military Close-Air-Support Attack Jet",
     military: true, engineType: "jet", price: 295000,
     maxKmh: 950, cruiseKmh: 760, stallKmh: 150, takeoffKmh: 190, accel: 46,
     vneKmh: 1120, cornerKmh: 540, gLimitPos: 7.5, gLimitNeg: -3.0, energyRetention: 0.78, camDist: 23,
@@ -279,7 +310,7 @@ KK.PLANES = {
     desc: "Armored Soviet ground-attack beast with titanium cockpit tub, 30mm GSh-30-2 autocannon, 6× FAB-500 bombs, 40× S-8 rockets, 8× Kh-29T AGMs & 4× R-60M AAMs!"
   },
   f15e: {
-    id: "f15e", name: 'Z-15E "Steppe Eagle"', role: "IRL Military Twin-Engine Strike Fighter",
+    id: "f15e", brand: "zolotoy_aero", name: 'Z-15E "Steppe Eagle"', role: "IRL Military Twin-Engine Strike Fighter",
     military: true, engineType: "afterburner", price: 410000,
     maxKmh: 1460, cruiseKmh: 1080, stallKmh: 162, takeoffKmh: 205, accel: 68,
     vneKmh: 1780, cornerKmh: 840, gLimitPos: 9.5, gLimitNeg: -3.5, energyRetention: 0.93, camDist: 25,
@@ -297,7 +328,7 @@ KK.PLANES = {
     desc: "Iconic Mach 1.3+ twin-tail boom-and-zoom strike fighter! Twin afterburners, 20mm rotary cannon, 6× Mk.83 bombs, 28× Hydra rockets, 8× Z-120 AAMs & 6× Z-65 AGMs!"
   },
   su34: {
-    id: "su34", name: 'K-34 "Utkonos" Strike Bomber', role: "IRL Military Twin-Seat Fighter-Bomber",
+    id: "su34", brand: "korshun_okb", name: 'K-34 "Utkonos" Strike Bomber', role: "IRL Military Twin-Seat Fighter-Bomber",
     military: true, engineType: "afterburner", price: 485000,
     maxKmh: 1420, cruiseKmh: 1040, stallKmh: 158, takeoffKmh: 200, accel: 64,
     vneKmh: 1680, cornerKmh: 780, gLimitPos: 8.5, gLimitNeg: -3.2, energyRetention: 0.89, camDist: 28,
@@ -315,7 +346,7 @@ KK.PLANES = {
     desc: "Legendary Frontier duckbill-nose side-by-side strike bomber! Huge 11,200L range, 8× FAB-500 bombs, 40× S-8 rockets, 6× R-77 AAMs & 10× Kh-59 AGMs!"
   },
   falke140: {
-    id: "falke140", name: 'EINHEIT-Sky "Falke-140" VTOL', role: "Savanna Military VTOL Strike Fighter",
+    id: "falke140", brand: "einheit_sky", name: 'EINHEIT-Sky "Falke-140" VTOL', role: "Savanna Military VTOL Strike Fighter",
     military: true, engineType: "afterburner", price: 560000,
     maxKmh: 1320, cruiseKmh: 980, stallKmh: 120, takeoffKmh: 155, accel: 62,
     vneKmh: 1620, cornerKmh: 720, gLimitPos: 10.0, gLimitNeg: -4.0, energyRetention: 0.87, camDist: 24,
@@ -333,7 +364,7 @@ KK.PLANES = {
     desc: "Southern Defense Pact agile VTOL dogfighter! High-AoA delta turning, 4× GBU-32 bombs, 8× AAM + 8× AGM smart missiles & VTOL Hover [V]!"
   },
   f205e: {
-    id: "f205e", name: 'Mehrzweckbomber F-205 E "Edelklinge"', role: "Dev-Exclusive Deep Penetration Strike & Air Superiority Fighter",
+    id: "f205e", brand: "silver_aero", name: 'Mehrzweckbomber F-205 E "Edelklinge"', role: "Dev-Exclusive Deep Penetration Strike & Air Superiority Fighter",
     military: true, devOnly: true, engineType: "afterburner", price: 0,
     maxKmh: 2880, cruiseKmh: 1680, stallKmh: 112, takeoffKmh: 145, accel: 112,
     vneKmh: 3350, cornerKmh: 1180, gLimitPos: 12.0, gLimitNeg: -5.0, energyRetention: 0.96, camDist: 28,
@@ -352,7 +383,7 @@ KK.PLANES = {
     desc: "The Silver Directive's apex Mach 2.4+ stealth strike & air-superiority sovereign (Dev-Only: Silver)! Burnt-orange stealth canopy, twin 35mm rail-autocannons, 24× Hyper-AAMs, 24× Penetrator AGMs, 8× heavy bombs, VTOL & 160 flares!"
   },
   il76: {
-    id: "il76", name: 'Oblast IL-76 "Kandid"', role: "Heavy Soviet 4-Engine Strategic Vehicle & Cargo Airlifter",
+    id: "il76", brand: "oblast_air", name: 'Oblast IL-76 "Kandid"', role: "Heavy Soviet 4-Engine Strategic Vehicle & Cargo Airlifter",
     military: false, cargoTransport: true, rampType: "rear", enginesCount: 4, engineType: "jet", price: 195000,
     maxKmh: 850, cruiseKmh: 760, stallKmh: 145, takeoffKmh: 185, accel: 30,
     vneKmh: 960, cornerKmh: 440, gLimitPos: 4.0, gLimitNeg: -1.5, energyRetention: 0.80, camDist: 44,
@@ -367,7 +398,7 @@ KK.PLANES = {
     desc: "Iconic Soviet 4-jet strategic airlifter! Glazed navigator's nose, T-tail, rear clamshell ramp [U] & cargo hold capable of airlifting cars, delivery trucks & tanks [V] across the Oblast!"
   },
   an225: {
-    id: "an225", name: 'Krasno-225 "Mechta" (KK-82060)', role: "Super-Heavy 6-Engine Strategic Airlifter — World's Largest Aircraft (1:1 IRL Scale)",
+    id: "an225", brand: "krasno_okb", name: 'Krasno-225 "Mechta" (KK-82060)', role: "Super-Heavy 6-Engine Strategic Airlifter — World's Largest Aircraft (1:1 IRL Scale)",
     military: false, cargoTransport: true, rampType: "nose", enginesCount: 6, engineType: "jet", price: 440000,
     maxKmh: 850, cruiseKmh: 780, stallKmh: 155, takeoffKmh: 195, accel: 28,
     vneKmh: 940, cornerKmh: 420, gLimitPos: 3.5, gLimitNeg: -1.2, energyRetention: 0.82, camDist: 86,
@@ -382,7 +413,7 @@ KK.PLANES = {
     desc: "TRUE 1:1 IRL SCALE (88.4m wingspan, 84m length, 43.35m × 6.4m × 4.4m hollow hold)! Hinged nose visor & ramp [U], twin H-tail, 6 individual D-18T turbofans & 4-section modular wings!"
   },
   mi8: {
-    id: "mi8", name: 'Oblast M-8MT Utility Helicopter', role: "Soviet Twin-Turbine Heavy Transport & Crane Helicopter",
+    id: "mi8", brand: "oblast_air", name: 'Oblast M-8MT Utility Helicopter', role: "Soviet Twin-Turbine Heavy Transport & Crane Helicopter",
     military: false, isHelicopter: true, cargoTransport: true, slingTransport: true,
     slingMaxKg: 35000, slingLength: 5.8, slingAttachY: -0.78, slingAttachZ: 0.65,
     engineType: "prop", price: 115000,
@@ -397,7 +428,7 @@ KK.PLANES = {
     desc: "Legendary Soviet workhorse twin-turbine crane helicopter! 5-blade main rotor, 16 passenger seats, vertical hover ([W/S] Collective, [Space] Auto-Hover) & heavy underslung cargo sling [V] capable of airlifting 1 car, truck, APC, or light/medium tank up to 35t!"
   },
   mi24: {
-    id: "mi24", name: 'Oblast M-24P "Krokodil" Gunship', role: "Soviet Armored Flying-Tank Attack Helicopter",
+    id: "mi24", brand: "oblast_air", name: 'Oblast M-24P "Krokodil" Gunship', role: "Soviet Armored Flying-Tank Attack Helicopter",
     military: true, isHelicopter: true, engineType: "prop", price: 325000,
     maxKmh: 335, cruiseKmh: 280, stallKmh: 0, takeoffKmh: 0, accel: 34, camDist: 24,
     turnRate: 1.55, pitchRate: 1.50, rollRate: 1.95,
@@ -414,7 +445,7 @@ KK.PLANES = {
     desc: "The feared Soviet 'Crocodile' Flying Tank! Faceted tandem armored cockpit, starboard twin 30mm GSh-30-2K autocannon, 40× S-8 rockets, 4× FAB-250 bombs, 8× Shturm ATGMs & 4× R-60M AAMs!"
   },
   uh60_zolotoy: {
-    id: "uh60_zolotoy", name: 'Z-60 "Nighthawk Sovereign" (Zolotoy Task Force)', role: "Western Stealth Metropolitan Tactical Police Gunship",
+    id: "uh60_zolotoy", brand: "zolotoy_aero", name: 'Z-60 "Nighthawk Sovereign" (Zolotoy Task Force)', role: "Western Stealth Metropolitan Tactical Police Gunship",
     military: true, isHelicopter: true, isPoliceHeli: true, engineType: "prop", price: 365000,
     maxKmh: 315, cruiseKmh: 270, stallKmh: 0, takeoffKmh: 0, accel: 36, camDist: 23,
     turnRate: 1.72, pitchRate: 1.62, rollRate: 2.15,
@@ -431,7 +462,7 @@ KK.PLANES = {
     desc: "Flagship Western helicopter of the Zolotoy Metropolitan Task Force! Emerald-obsidian stealth livery, flashing police strobes, canted 20° tail rotor, twin rotary cannons, 28× Hydra rockets & 8× Z-114 ATGMs!"
   },
   ka52_dev: {
-    id: "ka52_dev", name: 'Directive K-52M "Kaiman" (Silver Directive Dev)', role: "Dev-Exclusive Coaxial Stealth Reconnaissance & Heavy Attack Gunship",
+    id: "ka52_dev", brand: "silver_aero", name: 'Directive K-52M "Kaiman" (Silver Directive Dev)', role: "Dev-Exclusive Coaxial Stealth Reconnaissance & Heavy Attack Gunship",
     military: true, devOnly: true, isHelicopter: true, isCoaxial: true, engineType: "prop", price: 0,
     maxKmh: 385, cruiseKmh: 315, stallKmh: 0, takeoffKmh: 0, accel: 46, camDist: 23,
     turnRate: 2.15, pitchRate: 1.95, rollRate: 2.45,
