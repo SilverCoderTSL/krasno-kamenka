@@ -2002,9 +2002,12 @@ Object.assign(KK.Game.prototype, {
               let bestD = 1450;
               for (let mi = 0; mi < this.planes.activeMissiles.length; mi++) {
                 const m = this.planes.activeMissiles[mi];
-                if (!m || m.fromPlayer || m.fromLocal) continue;
-                const dm = Math.hypot(m.gx - vx, m.gy - vy, m.gz - vz);
-                if (dm < bestD) { bestD = dm; tx = m.gx; ty = m.gy; tz = m.gz; }
+                if (!m || m.fromPlayer || m.fromLocal || m.isOwner) continue;
+                if (!Number.isFinite(m.gx) || !Number.isFinite(m.gy) || !Number.isFinite(m.gz)) continue;
+                const dxM = m.gx - vx, dyM = m.gy - vy, dzM = m.gz - vz;
+                const dm = Math.hypot(dxM, dyM, dzM);
+                const closingDot = dxM * (m.vx || 0) + dyM * (m.vy || 0) + dzM * (m.vz || 0);
+                if (dm < bestD && closingDot < 0) { bestD = dm; tx = m.gx; ty = m.gy; tz = m.gz; }
               }
             }
             // Priority 2: radar-locked target (with ballistic lead if available), else nearest radar contact
@@ -2014,21 +2017,27 @@ Object.assign(KK.Game.prototype, {
               if (lk && Number.isFinite(lk.gx) && Number.isFinite(lk.gz)) {
                 const lead = (this.planes.computeRadarLeadDir && lk.id === this.planes.lockedTargetId)
                   ? this.planes.computeRadarLeadDir(vx, vy, vz, 960, 9.81, 3200) : null;
-                if (lead) {
-                  camDir.copy(lead).normalize();
+                if (lead && Number.isFinite(lead.dx) && Number.isFinite(lead.dy) && Number.isFinite(lead.dz)) {
+                  camDir.set(lead.dx, lead.dy, lead.dz).normalize();
                   tx = 1; // flag camDir already populated
                 } else {
-                  tx = lk.gx; ty = lk.gy; tz = lk.gz;
+                  tx = lk.gx;
+                  ty = Number.isFinite(lk.gy) ? lk.gy : (vy + 25);
+                  tz = lk.gz;
                 }
               }
             }
             if (tx !== null && ty !== null && tz !== null) {
-              camDir.set(tx - vx, ty - vy, tz - vz).normalize();
+              const dLen = Math.hypot(tx - vx, ty - vy, tz - vz);
+              if (dLen > 0.01) camDir.set((tx - vx) / dLen, (ty - vy) / dLen, (tz - vz) / dLen);
+              else tx = null;
             }
-            if (tx !== null) {
+            if (tx !== null && Number.isFinite(camDir.x) && Number.isFinite(camDir.y) && Number.isFinite(camDir.z)) {
               const localRad = this._tmpLocalAim.copy(camDir).applyQuaternion(invQuat);
-              pantsirTargetYaw = Math.atan2(localRad.x, localRad.z);
-              pantsirTargetPitch = Math.max(minP, Math.min(maxP, Math.asin(Math.max(-0.99, Math.min(0.99, localRad.y)))));
+              const ny = Math.atan2(localRad.x, localRad.z);
+              const np = Math.max(minP, Math.min(maxP, Math.asin(Math.max(-0.99, Math.min(0.99, localRad.y)))));
+              pantsirTargetYaw = Number.isFinite(ny) ? ny : 0;
+              pantsirTargetPitch = Number.isFinite(np) ? np : 0.22;
             } else {
               // Radar ON with no contacts: elevated ready stance facing forward
               pantsirTargetYaw = 0;
@@ -2039,6 +2048,8 @@ Object.assign(KK.Game.prototype, {
             pantsirTargetYaw = 0;
             pantsirTargetPitch = 0.08;
           }
+          if (!Number.isFinite(this.btrTurretYaw)) this.btrTurretYaw = 0;
+          if (!Number.isFinite(this.btrAimPitch)) this.btrAimPitch = 0.08;
         } else if (fcsActive && this.mouseAimHeld) {
           // 2-Axis Gyro-Stabilized World Aim Direction (decoupled from hull pitch/roll/yaw bumps!)
           camDir.set(
