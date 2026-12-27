@@ -1,4 +1,4 @@
-# Krasno-Kamenka Oblast v32.22.1 ONLINE — Open-World Sandbox
+# Krasno-Kamenka Oblast v32.42.0 ONLINE — Open-World Sandbox
 
 > **▶ [Play Instantly in Your Browser — https://silvercodertsl.github.io/krasno-kamenka/](https://silvercodertsl.github.io/krasno-kamenka/)**
 
@@ -24,10 +24,51 @@ npx serve .
 | **Driving** | `W/A/S/D` Drive/Steer · `Space` Handbrake · `P` Park · `V` 2H/4H/4L · `1` Trailer Hitch · `2/3` Front/Rear Diff Locks · `4` Auto/Manual · `I` Ignition · `T/Y` Winch/Cut · `U` Flip Rig · `X` 3D X-Ray |
 | **Racetracks** | Drive into the cyan **Start Circle** & press `G` (or click **GO**) for a personal 5→1 launch countdown |
 | **On-Foot & Combat** | `F` Interact · `Shift+F` Exit / Parachute Eject · `E` Inventory · `L` Flashlight · `LMB/RMB` Shoot / ADS · `R` Reload · `RMB` (unarmed) Emote Wheel |
-| **Armor & Turrets** | `LMB` Cannon · `RMB` Gunner Sight (`Scroll` 2×–12× Zoom) · `R` Switch Ammo · `Shift` Roof MG / 40mm · `Z` FLIR/NVD · `G` Smoke/APS/Radar · `;` Protection Analysis (Click Plate to Sim 3D X-Ray Shot) · `` ` `` LRF/FCS · `MMB` Turret Freeze |
+| **Armor, AA & SAMs** | `LMB` Main Cannon / AA Gun / SAM · `Q` Launch Ground-to-Air SAM · `RMB` Gunner Sight (`Scroll` 2×–12× Zoom) · `R` Switch Ammo · `Shift` Air Radar Lock / Roof MG · `Z` FLIR/NVD · `G` Smoke / APS / AA Radar · `;` Protection Analysis · `` ` `` LRF/FCS · `MMB` Turret Freeze |
 | **Aviation** | `Arrow Keys` / `Mouse` (`N` Switch KB/Mouse) · `Alt` Free-Look · `W/S` Throttle / WEP · `A/D` Rudder / Roll · `Space` Flaps / Airbrake · `G` Gear · `V` VTOL · `1-5` Guns/AAM/AGM/Bombs/Rockets · `B` Flares |
-| **Naval** | `W/A/S/D` Helm · `LMB` Broadside / Missiles · `RMB` Naval Director Binoculars (`Scroll` 2×/4×/8× Zoom) · `Shift` Fire-Control Radar Lock · `N` Switch Battery (Main / Secondary / AA) · `R` Switch Shells (HE / AP / VT) · `X` Naval X-Ray · `;` Armor Viewer · `B` Bilge Pump · `T` Damage Control · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `G` Decoy Flare |
-| **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+| **Naval** | `W/A/S/D` Helm · `LMB` Broadside / Missiles · `RMB` Naval Director Binoculars (`Scroll` 2×/4×/8× Zoom) · `Shift` Fire-Control Radar Lock (Crosshair-Priority) · `N` Switch Battery (Main / Secondary / AA) · `R` Switch Shells (HE / AP / VT) · `X` Naval X-Ray · `;` Armor Viewer · `B` Bilge Pump · `T` Damage Control · `U` Barge Ramp · `P` Anchor · `Space` Walk Deck · `G` Decoy Flare |
+| **Camera & Menus** | `C` / `Scroll` Camera / Zoom (works for passengers too) · `M` Full-Screen 200 km Map · `J` Contracts · `O` Command Center · `TAB` Lobby · `F2` Perf Log · `F3` Perf HUD · `F8` Photo Mode · `F9` Screenshot |
+
+---
+
+## What's New in v32.42.0 ONLINE — 6 New Anti-Air / SAM Vehicles & Amphibious Landkreuzer P.1000 "Ratte"
+
+- **Starter & Mid-Tier Ground Anti-Air Fleet (Purchasable in Garage):**
+  - **Oregga Taurus N70 ZPU-2 AA (`hilux_aa` — $55k):** Lifted 4×4 technical with a 360° bed-mounted **Twin 14.5mm Heavy AA MG** (500 rds, `+85°` elevation, spiderweb AA ring sight, splinter shield).
+  - **Oregga Taurus N70 SAM-Technical (`hilux_sam` — $85k):** Mobile pedestal **Quad Strela-2M IR SAM** technical (4 depleting tubes, 3.4 km `[Shift]` optical lock, `[LMB]`/`[Q]` launch).
+  - **Oregga Mammoth "Type-93" Kin-SAM (`megacruiser_sam` — $240k):** JGSDF 3-tone woodland camo 4WS Mega Cruiser carrying twin **4-cell square SAM pods (8 depleting Type-91 missiles)** flanking a central **EO/IR + laser tracking sensor box** (5.2 km lock, FLIR `[Z]`).
+  - **M42 "Duster" Twin-40mm SPAAG (`tm_m42_duster` — $118k, *The Tonk Museum*):** Tracked M41 Bulldog chassis with open-top gun tub and alternating **Twin 40mm M2A1 Bofors** flak cannons (240 rds, `+85°` elevation, manual optical sight — keeping the hidden Shilka relic king of the skies).
+- **Dev-Exclusive Silver Directive Flagships:**
+  - **Pantsir-S1M "Silver Aegis" 8×8 (`pantsir_dev`):** Heavy 8×8 armored complex with **Quad 30mm 2A38M autocannons** (2,000 rds, 3.2 km radar lead), **12× 57E6M Hyper-SAMs** (7.8 km lock), 360° AESA radar `[G]`, FLIR `[Z]`, and **Active CIWS Point-Defense** that shoots down incoming enemy missiles.
+  - **Landkreuzer P.1000 "Ratte" (`p1000_ratte`):** Colossal 26.8m **amphibious** triple-track land-battleship powered by 16,000 HP Twin U-Boat Marine Diesels (~55 km/h on land, swims ocean beaches), armed with **Twin 280mm Scharnhorst Naval Main Guns (`[LMB]`)**, **2× Rear Maus 128mm/75mm Turrets**, and **4× Autonomous Mid-Deck Twin-37mm Auto-Flak Turrets**.
+
+---
+
+## What's New in v32.41.0 – v32.41.4 ONLINE — Major 60 FPS Draw-Call Overhaul, Ship HUD Revamp & Combat QoL
+
+- **60 FPS Rendering & Draw-Call Overhaul (`v32.41.1`, `v32.41.4`):**
+  - Collapsed **~2,200 unmerged Bastion-140 meshes → ~100 batched draw calls**, batched **M48A3 Patton** static hull/turret/wheel meshes (~296 shadow casters → ~25 while preserving X-Ray), batched **An-225** turbofan blades (**132 → 6 draw calls**) & gear, added universal `_batchAircraftExterior` for every plane/helicopter, distance-culled parked ground vehicles during air/naval combat, set `MED` shadow stride to `2`, and removed per-frame live HUD `backdrop-filter: blur(...)` D3D11 compositor stalls.
+- **Ship HUD Revamp & Battleship Anti-Air Fixes (`v32.41.0`, `v32.41.3`):**
+  - Overhauled Ship HUD with a live Hull bar, clickable **`💧 BILGE [B]`**, **`🔧 REPAIR [T]`**, **`🌊 FLOOD %`** strip, and Quick Dock buttons; cleared all plane HUD remnants on bailout/ship handoff; and moved the red `TARGET DESTROYED` banner cleanly to the left side.
+  - Enabled battleship radar lock (`[Shift]` crosshair-priority), extended heavy auto-flak range to 2.6 km, added swept-segment air-hit detection against Bastion-140 drones & interceptors, and stopped radar lock from forcibly switching your gun group to AA.
+- **Precision Vision-Blur QoL (`v32.41.2`):** Gated `#shellshock-overlay` vision blur strictly to actual player injury, pilot/crew hits, or real armor/hull penetration — near-misses and ricochets keep their audio & shake without blurring your screen.
+
+---
+
+## What's New in v32.39.0 – v32.40.2 ONLINE — Bastion-140: Iron Citadel ($7,000,000 Raid) & Cinematic Loading Slideshow
+
+- **Bastion-140: Iron Citadel ($7,000,000 Raid) (`v32.39.0`, `v32.40.2`):**
+  - Expanded Bastion-140 into a 22-defense fortress with **2× S-400 Triumf** high-altitude SAM batteries, **3× Pantsir CIWS** domes that actively intercept incoming AGMs/bombs/rockets, an **Early-Warning Radar Dome**, a **Krasukha-4 EW Jammer** (Home-on-Jam), **6 upgraded 3-tier UCAV drones**, a scrambled **Ace Interceptor Wing** with full module damage & countermeasure flares, **DEFCON 3 → 1 escalation**, and a 10-second hold-to-extract **$7,000,000 gold vault**.
+  - Switched drones, interceptors, and CIWS to MG tracers and added pooled fortress shells & altitude-culled cover checks.
+- **Cinematic Loading Screen Slideshow (`v32.40.0`, `v32.40.1`):** Replaced the plain boot screen with a smooth, decode-first Ken Burns WebP slideshow with tactical tips and zero snap jitter.
+
+---
+
+## What's New in v32.35.0 – v32.38.4 ONLINE — Realistic Car Physics, 3D Ordnance Hardpoints, Patton CAD Rebuild & Hangars
+
+- **Realistic Car Physics, Tire Compounds & Front/Rear Tuning (`v32.37.0`, `v32.37.1`):** Overhauled Pacejka tire grip/slip curves, surface/wetness/temperature dynamics, independent front/rear spring/ARB/camber/brake-bias tuning, and fixed headlight glare, contrail origin flicker, and ekranoplan camera jitter.
+- **Manufacturer Hangars & Alphabetical Car Garage (`v32.38.0` – `v32.38.4`):** Alphabetized the car dealership, organized Plane & Ship Hangars by manufacturer, revamped **An-225 / `an225_mil`** turbofans (anti-strobe motion-blur disc + safety spiral) & heavy contrails, throttled `manifest.js` to 12 concurrent fetches with automatic 503 retry, and removed duplicate blue kill toasts.
+- **Armor, Crew, 3D Hardpoints & M48A3 Patton Rebuild (`v32.35.0` – `v32.36.6`):** Unified HEAT/ERA/spall-cone ballistics, RPG OBB self-hit, visible shot-by-shot X-Ray ammo rack depletion, 3D underwing aircraft ordnance models, and a dev-tank-grade lofted CAD rebuild of the **M48A3 Patton**.
 
 ---
 
