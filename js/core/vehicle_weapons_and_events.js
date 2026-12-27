@@ -1158,8 +1158,8 @@ Object.assign(KK.Game.prototype, {
     const vs = this.vehicle.vState;
     const caps = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vs.vehicleId) : null;
     if (!caps || !caps.isAaVehicle) return;
-    // Pure-SAM vehicles (Hilux-SAM, Mega Cruiser Type-93) fire SAMs on [LMB] too!
-    if (!caps.hasAaCannon) {
+    // Pure-SAM vehicles (Hilux-SAM, Mega Cruiser Type-93) OR hybrid AA/SAM toggled to SAM mode [N] fire SAMs on [LMB]!
+    if (!caps.hasAaCannon || (caps.hasSamLauncher && this.aaWeaponMode === "sam")) {
       if (caps.hasSamLauncher) this.fireShilkaSAM();
       return;
     }
@@ -1206,11 +1206,15 @@ Object.assign(KK.Game.prototype, {
     const dropSh = (d) => { const t = d / v0Sh; return 0.5 * gSh * t * t; };
     const leadSh = (caps.hasAaRadar && this.shilkaRadarOn && this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v0Sh, gSh, shRange) : null;
     if (leadSh) {
-      aimDir.set(leadSh.dx, leadSh.dy, leadSh.dz);
-      aimDir.x += (Math.random() - 0.5) * 0.008;
-      aimDir.y += (Math.random() - 0.5) * 0.008;
-      aimDir.z += (Math.random() - 0.5) * 0.008;
-      aimDir.normalize();
+      // Only apply radar lead micro-assist when barrels are actually aimed within ~14 deg of the lead point!
+      const alignDot = aimDir.x * leadSh.dx + aimDir.y * leadSh.dy + aimDir.z * leadSh.dz;
+      if (alignDot > 0.97) {
+        aimDir.set(leadSh.dx, leadSh.dy, leadSh.dz);
+        aimDir.x += (Math.random() - 0.5) * 0.008;
+        aimDir.y += (Math.random() - 0.5) * 0.008;
+        aimDir.z += (Math.random() - 0.5) * 0.008;
+        aimDir.normalize();
+      }
     }
     const wallSh = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, Math.min(shRange, 800)) : null;

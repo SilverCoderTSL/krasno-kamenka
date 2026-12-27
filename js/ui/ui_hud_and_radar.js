@@ -1062,7 +1062,7 @@ Object.assign(KK.UIManager.prototype, {
     // DEDICATED BOTTOM-RIGHT MILITARY / TANK INTERFACE (inside #hud-dash) & STANDALONE ON-FOOT PANEL (#hud-foot-panel)
     const vid = vs.vehicleId;
     const isFootGun = !!(game.onFoot && !game.ridingWithPeerId);
-    const isMil = !game.onFoot && (vid === "t72" || vid === "harimau" || !!(game.vehicle && game.vehicle.spec && (game.vehicle.spec.isSchreckensfurst || game.vehicle.spec.isTonkMuseum)) || vid === "bm21" || vid === "shilka" || (vid === "btr80" && !!vs.upgrades.btrTurret));
+    const isMil = !game.onFoot && (vid === "t72" || vid === "harimau" || !!(game.vehicle && game.vehicle.spec && (game.vehicle.spec.isSchreckensfurst || game.vehicle.spec.isTonkMuseum || game.vehicle.spec.isAaVehicle)) || vid === "bm21" || vid === "shilka" || (vid === "btr80" && !!vs.upgrades.btrTurret));
     setCls("hud-military-panel", "hidden", !isMil);
     if (isFootGun && !game.photoMode) {
       const para = game.playerParachute;
@@ -1166,6 +1166,36 @@ Object.assign(KK.UIManager.prototype, {
           </div>
           <div class="mil-chips">${shells.map(([n, id, nm, cnt]) => `<span class="mil-chip clickable ${curSh === id ? "active" : ""}" onclick="window.__GAME__ && window.__GAME__.selectTankShellSlot(${n})">${nm} <b>${cnt}</b></span>`).join("")}</div>
           <div class="mil-sub">[R] Shell • Coax MG: <b>${vs.t72CoaxAmmo || 0}</b> • Smoke: <b>${vs.t72SmokeCharges || 0}</b> • ${thLbl}</div>`;
+      } else if (vid === "shilka" || (game.vehicle && game.vehicle.spec && game.vehicle.spec.isAaVehicle)) {
+        const cAA = KK.getVehicleCaps ? KK.getVehicleCaps(vid) : null;
+        const thLbl = ["DAY", "FLIR", "NVG"][thMode];
+        const chips = [];
+        const samModeActive = !!(cAA && cAA.hasSamLauncher && (!cAA.hasAaCannon || game.aaWeaponMode === "sam"));
+        if (cAA && cAA.hasAaCannon) {
+          chips.push(`<span class="mil-chip ${!samModeActive ? "active" : ""}">${cAA.aaGunLabel || "AA"} <b>${vs.shilkaAmmo || 0}/${cAA.aaCannonAmmoMax || 800}</b></span>`);
+        }
+        if (cAA && cAA.hasSamLauncher) {
+          const sMax = cAA.samAmmoMax || 4;
+          const sCnt = (vs.shilkaSamAmmo !== undefined) ? vs.shilkaSamAmmo : sMax;
+          chips.push(`<span class="mil-chip ${samModeActive ? "active" : ""}">🚀 ${cAA.samName || "SAM"} <b>${sCnt}/${sMax}</b></span>`);
+        }
+        if (cAA && cAA.hasAaRadar) {
+          chips.push(`<span class="mil-chip ${game.shilkaRadarOn ? "active" : ""}">RADAR ${game.shilkaRadarOn ? "ON" : "OFF"}</span>`);
+        }
+        if (cAA && cAA.hasCiwsDefense) {
+          chips.push(`<span class="mil-chip ${game.shilkaRadarOn ? "active" : ""}">🛡️ CIWS</span>`);
+        }
+        chips.push(`<span class="mil-chip">${thLbl}</span>`);
+        const hints = [];
+        if (cAA && cAA.hasAaCannon && cAA.hasSamLauncher) hints.push("[LMB] Fire • [Q] Launch SAM • [N] Swap Gun/SAM");
+        else if (cAA && cAA.hasSamLauncher) hints.push("[LMB / Q] Launch SAM");
+        else hints.push("[LMB] Fire AA");
+        if (cAA && (cAA.hasAaRadar || cAA.hasOpticalLock)) hints.push("[Shift] Lock Air");
+        if (cAA && cAA.hasAaRadar) hints.push("[G] Radar");
+        htmlM = `
+          <div class="mil-row-top"><span class="mil-title" style="color:#38bdf8;">${(cAA && cAA.aaLabel) || "ANTI-AIR SYSTEM"}</span>${lockPill}</div>
+          <div class="mil-chips">${chips.join("")}</div>
+          <div class="mil-sub">${hints.join(" • ")}</div>`;
       } else if (game.vehicle && game.vehicle.spec && game.vehicle.spec.isTonkMuseum) {
         const tmSp = game.vehicle.spec;
         if (vs.t72ApAmmo === undefined) { vs.t72ApAmmo = 28; vs.t72HeAmmo = 22; vs.t72CoaxAmmo = 450; vs.t72SmokeCharges = tmSp.hasSmoke ? 6 : 0; }
@@ -1190,11 +1220,6 @@ Object.assign(KK.UIManager.prototype, {
         htmlM = `
           <div class="mil-row-top"><span class="mil-title">BM-21 GRAD 122mm</span>${lockPill}</div>
           <div class="mil-chips"><span class="mil-chip active">ROCKETS <b>${vs.bm21Rockets || 0}/40</b></span><span class="mil-chip">${fm}</span></div>`;
-      } else if (vid === "shilka") {
-        const thLbl = ["DAY", "FLIR", "NVG"][thMode];
-        htmlM = `
-          <div class="mil-row-top"><span class="mil-title">ZSU-23-4 QUAD-23mm</span>${lockPill}</div>
-          <div class="mil-chips"><span class="mil-chip active">23mm <b>${vs.shilkaAmmo || 0}/800</b></span><span class="mil-chip ${game.shilkaRadarOn ? "active" : ""}">RADAR ${game.shilkaRadarOn ? "ON" : "OFF"}</span><span class="mil-chip">${thLbl}</span></div>`;
       } else {
         const thLbl = ["DAY", "FLIR", "NVG"][thMode];
         htmlM = `
