@@ -1183,8 +1183,9 @@ Object.assign(KK.Game.prototype, {
   _recallVehicleToActiveGarage(onlyIfFar = true, showToast = true) {
     const bay = this._getActiveGarageBay();
     if (!bay || !this.vehicle) return false;
+    const isOversizedRatte = !!(this.vehicle.vState && this.vehicle.vState.vehicleId === "p1000_ratte");
     const dist = Math.hypot(this.vehicle.pos.x - bay.x, this.vehicle.pos.z - bay.z);
-    if (onlyIfFar && dist < 30) return false;
+    if (onlyIfFar && dist < 30 && !isOversizedRatte) return false;
     // Safely clear any cross-island boat/trailer attachments and deliver vehicle to THIS garage!
     if (this.boats) {
       if (this.boats.activeBoat) this.boats.activeBoat = null;
@@ -1196,13 +1197,16 @@ Object.assign(KK.Game.prototype, {
     this.carriedByPeerId = null;
     this.ridingWithPeerId = null;
     this.ridingPlanePeerId = null;
-    // Offset slightly from player if standing right on the bay center
+    // Offset slightly from player if standing right on the bay center — or place oversized 35m Ratte outside the garage yard!
     let sx = bay.x, sz = bay.z;
-    if (this.onFoot && Math.hypot(this.playerFoot.x - sx, this.playerFoot.z - sz) < 3.6) {
+    if (isOversizedRatte) {
+      sx = bay.x + 28.0;
+      sz = bay.z + 24.0;
+    } else if (this.onFoot && Math.hypot(this.playerFoot.x - sx, this.playerFoot.z - sz) < 3.6) {
       sx += 4.2; sz += 1.2;
     }
     const ty = this.world.getTerrainInfo(sx, sz, true).height;
-    this.vehicle.pos.set(sx, ty + 1.15, sz);
+    this.vehicle.pos.set(sx, ty + (isOversizedRatte ? 1.55 : 1.15), sz);
     this.vehicle.vel.set(0, 0, 0);
     this.vehicle.angVel.set(0, 0, 0);
     this.vehicle.quat.identity();

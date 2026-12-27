@@ -359,7 +359,20 @@ Object.assign(KK.Game.prototype, {
     ).normalize();
 
     let pivotLocal, barrelLen, evacLen = 0;
-    if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {
+    if (vid === "p1000_ratte" && this.vehicleRig && this.vehicleRig.tankMainFlash && this.vehicleRig.tankGunPitch) {
+      this.vehicleRig.root.updateMatrixWorld(true);
+      const tipS = new THREE.Vector3();
+      const pivS = new THREE.Vector3();
+      const qGP  = new THREE.Quaternion();
+      this.vehicleRig.tankMainFlash.getWorldPosition(tipS);
+      this.vehicleRig.tankGunPitch.getWorldPosition(pivS);
+      this.vehicleRig.tankGunPitch.getWorldQuaternion(qGP);
+      const dirW = new THREE.Vector3(0, 0, 1).applyQuaternion(qGP).normalize();
+      const tipWorld   = new THREE.Vector3(tipS.x + this.world.originX, tipS.y, tipS.z + this.world.originZ);
+      const pivotWorld = new THREE.Vector3(pivS.x + this.world.originX, pivS.y, pivS.z + this.world.originZ);
+      const evacWorld  = pivotWorld.clone().addScaledVector(dirW, 6.2);
+      return { tipWorld, evacWorld, pivotWorld, dirWorld: dirW };
+    } else if (this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) {
       pivotLocal = new THREE.Vector3(Math.sin(yaw) * 2.08, 2.16, -0.38 + Math.cos(yaw) * 2.08);
       barrelLen = 6.35;
       evacLen = 3.08;

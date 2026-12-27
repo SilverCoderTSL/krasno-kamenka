@@ -1,16 +1,15 @@
 // ============================================================================
 // js/vehicles/cars/silver_directive/p1000_ratte.js — LANDKREUZER P.1000 "RATTE"
-// Museum-Grade Silver Directive Amphibious Land-Battleship:
-//   • Sculpted Watertight _extrudeSideProfile Dreadnought Hull (26.8m × 10.6m)
-//     in Winter-Basalt Hex-Splinter Camo + Stenciled Silver Directive Decals
-//   • Faceted Scharnhorst-Class Twin 280mm SK C/34 Main Turret w/ Hollow Bores,
-//     Rangefinder Ears, Catwalks & 4-Corner Donnerschild Hard-Kill APS [LMB]
-//   • 2× Authentic Sculpted PzKpfw VIII Maus 128mm/75mm Stern Turrets (reusing
-//     the exact sloped-cheek + curved-shield Maus geometry!) [RMB to Fire!]
-//   • 4× Mid-Deck Autonomous Twin-37mm Anti-Air Flak Turrets
-//   • Full Multi-Deck 3D Cutaway X-Ray [X]: Twin MAN V12 U-Boat Diesels,
-//     Electric Traction Motors, Bridge Crew, 28× Depleting 280mm Shells & Rammer
-//   • Full KK.mergeStaticGroup(..., { noVcCollapse: true }) batching for 60 FPS
+// True 1:1 IRL Krupp Blueprint Dimensions: 35.0m × 14.0m × 11.0m (1,000 Tons)
+//   • Sculpted Watertight _extrudeSideProfile Dreadnought Hull in Winter-Basalt
+//     Hex-Splinter Camo + Stenciled Silver Directive Decals
+//   • Live Suspension-Following 3.6m-Wide Animated Closed-Loop Battleship Tracks
+//     (SDK.buildClosedTrackSide) + 14 Giant Spinning Roadwheels (ZERO floating!)
+//   • Faceted Scharnhorst-Class Twin 280mm SK C/34 Main Turret (15.6m hollow
+//     barrels) w/ Rangefinder Ears, Catwalks & Donnerschild Hard-Kill APS [LMB]
+//   • 2× Full 1:1 Scale Sculpted PzKpfw VIII Maus 128mm/75mm Stern Turrets [RMB/N]
+//   • 4× Mid-Deck Twin-37mm Anti-Air Flak Turrets (Auto-Defense + Manual [N])
+//   • Full Multi-Deck 3D Cutaway X-Ray [X] + Static Batching for 60 FPS
 // ============================================================================
 window.KK = window.KK || {};
 KK.VehicleBuilder = KK.VehicleBuilder || {};
@@ -36,7 +35,7 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
   const matLws     = new THREE.MeshBasicMaterial({ color: 0xffb703 });
   const matApsLed  = new THREE.MeshBasicMaterial({ color: 0xe63946 });
   const matDecal   = new THREE.MeshStandardMaterial({
-    map: SDK ? SDK.makeSideDecalTex("P.1000 RATTE", "LANDKREUZER • SILVER DIRECTIVE") : null,
+    map: SDK ? SDK.makeSideDecalTex("P.1000 RATTE", "LANDKREUZER • 1,000T") : null,
     roughness: 0.48, metalness: 0.30
   });
   const matMausDecal = new THREE.MeshStandardMaterial({
@@ -62,247 +61,225 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
     SDK ? SDK.makeBoreLinerZ(rIn, len, zOff) : new THREE.Object3D();
 
   // =========================================================================
-  // 1. SCULPTED MONOLITHIC DREADNOUGHT HULL (26.8m × 10.6m)
+  // 1. TRUE 1:1 IRL DREADNOUGHT HULL (35.0m × 14.0m, Ground at y = -1.00m!)
   // =========================================================================
-  // Central watertight armored hull core (between triple-track sponsons)
+  // Central watertight armored hull core (width 5.40m between 3.60m-wide track bays)
   const coreShape = new THREE.Shape();
-  coreShape.moveTo(-11.40, 1.05);
-  coreShape.lineTo( 10.20, 1.05);
-  coreShape.lineTo( 13.10, 2.55); // Lower prow beak
-  coreShape.lineTo(  9.40, 4.68); // Steep 52° battleship upper glacis
-  coreShape.lineTo(-11.80, 4.68); // Flat main armored deck (y = 4.68m)
-  coreShape.lineTo(-12.70, 3.10); // Sloped stern plate
+  coreShape.moveTo(-15.20,  0.20);
+  coreShape.lineTo( 13.80,  0.20);
+  coreShape.lineTo( 17.45,  2.10); // Lower prow beak
+  coreShape.lineTo( 12.60,  4.85); // Steep 52° battleship upper glacis
+  coreShape.lineTo(-15.80,  4.85); // Flat main armored deck (5.85m above ground)
+  coreShape.lineTo(-17.10,  2.65); // Sloped stern plate
   coreShape.closePath();
-  chassis.add(this._extrudeSideProfile(coreShape, 4.20, matGlacis, 0.04, 0.04));
+  chassis.add(this._extrudeSideProfile(coreShape, 5.40, matGlacis, 0.05, 0.05));
 
-  // Full-width upper armored citadel bridging cleanly over triple-track sponsons (width 10.20m)
+  // Full-width upper armored citadel bridging cleanly over the 3.6m tracks (width 13.60m)
   const deckShape = new THREE.Shape();
-  deckShape.moveTo(-12.70, 2.55);
-  deckShape.lineTo( 13.10, 2.55);
-  deckShape.lineTo(  9.40, 4.68);
-  deckShape.lineTo(-11.80, 4.68);
+  deckShape.moveTo(-17.10,  2.10);
+  deckShape.lineTo( 17.45,  2.10);
+  deckShape.lineTo( 12.60,  4.85);
+  deckShape.lineTo(-15.80,  4.85);
   deckShape.closePath();
-  chassis.add(this._extrudeSideProfile(deckShape, 10.20, matGlacis, 0.04, 0.04));
+  chassis.add(this._extrudeSideProfile(deckShape, 13.60, matGlacis, 0.05, 0.05));
 
-  // Stepped forward barbette casemate supporting the Scharnhorst 280mm turret
+  // Stepped forward barbette casemate supporting the 1:1 Scharnhorst 280mm turret
   const barbShape = new THREE.Shape();
-  barbShape.moveTo(-2.40, 4.65);
-  barbShape.lineTo( 9.20, 4.65);
-  barbShape.lineTo( 8.20, 5.42);
-  barbShape.lineTo(-1.80, 5.42);
+  barbShape.moveTo(-3.20, 4.80);
+  barbShape.lineTo(12.20, 4.80);
+  barbShape.lineTo(10.80, 5.85);
+  barbShape.lineTo(-2.40, 5.85);
   barbShape.closePath();
-  chassis.add(this._extrudeSideProfile(barbShape, 8.60, matTurret, 0.03, 0.03));
+  chassis.add(this._extrudeSideProfile(barbShape, 11.40, matTurret, 0.04, 0.04));
 
-  // Flush full-height outer armored side skirts + NERA applique + mud cutouts + decals + boarding ladders
+  // Flush full-height outer armored side skirts dropping to y = -0.25m (0.75m ground clearance!)
   const wallShape = new THREE.Shape();
-  wallShape.moveTo(-12.20, 1.48);
-  wallShape.lineTo( 12.10, 1.48);
-  wallShape.lineTo( 13.10, 2.55);
-  wallShape.lineTo(  9.40, 4.68);
-  wallShape.lineTo(-11.80, 4.68);
-  wallShape.lineTo(-12.70, 3.10);
+  wallShape.moveTo(-16.10, -0.25);
+  wallShape.lineTo( 16.00, -0.25);
+  wallShape.lineTo( 17.45,  2.10);
+  wallShape.lineTo( 12.60,  4.85);
+  wallShape.lineTo(-15.80,  4.85);
+  wallShape.lineTo(-17.10,  2.65);
   wallShape.closePath();
-  const wallProto = this._extrudeSideProfile(wallShape, 0.24, matSkirt, 0.02, 0.02);
+  const wallProto = this._extrudeSideProfile(wallShape, 0.34, matSkirt, 0.03, 0.03);
 
   for (const sx of [-1, 1]) {
     const wall = wallProto.clone();
-    wall.position.x = sx * 5.14;
+    wall.position.x = sx * 6.82;
     chassis.add(wall);
 
-    // Signature Maus/Ratte mud-ejection cutouts along lower side armor
+    // Signature Maus/Ratte mud-ejection cutouts along lower side skirt
     for (let m = -4; m <= 4; m++) {
-      chassis.add(makeBox(0.28, 0.42, 0.96, matArmorDk, sx * 5.15, 1.72, m * 2.45));
+      chassis.add(makeBox(0.38, 0.56, 1.35, matArmorDk, sx * 6.84, 0.12, m * 3.30));
     }
-    // Flush Silver Directive NERA blocks along full flanks
+    // Flush Silver Directive NERA blocks along full 32m flanks
     for (let n = -4; n <= 4; n++) {
-      chassis.add(makeBox(0.14, 1.05, 2.15, matNERA, sx * 5.30, 3.25, n * 2.45));
+      chassis.add(makeBox(0.18, 1.35, 2.95, matNERA, sx * 7.02, 2.85, n * 3.30));
     }
-    // Crimson tactical belt stripe + Stenciled P.1000 RATTE hull decal
-    chassis.add(makeBox(0.08, 0.34, 20.60, matCrimson, sx * 5.38, 4.25, -0.50));
-    chassis.add(makeBox(0.06, 0.96, 4.40, matDecal, sx * 5.40, 3.25, 2.60));
-    chassis.add(makeBox(0.06, 0.96, 4.40, matDecal, sx * 5.40, 3.25, -6.20));
+    // Crimson tactical belt stripe + Stenciled P.1000 RATTE hull decals
+    chassis.add(makeBox(0.10, 0.44, 27.60, matCrimson, sx * 7.12, 4.25, -0.80));
+    chassis.add(makeBox(0.08, 1.25, 5.80, matDecal, sx * 7.14, 2.85, 3.60));
+    chassis.add(makeBox(0.08, 1.25, 5.80, matDecal, sx * 7.14, 2.85, -8.40));
 
-    // Side boarding ladders (2 per flank)
-    for (const lz of [6.4, -2.0]) {
-      chassis.add(makeBox(0.16, 3.20, 0.08, matSteel, sx * 5.42, 3.05, lz - 0.28));
-      chassis.add(makeBox(0.16, 3.20, 0.08, matSteel, sx * 5.42, 3.05, lz + 0.28));
-      for (let ry = 1.75; ry <= 4.45; ry += 0.45) {
-        chassis.add(makeBox(0.18, 0.06, 0.56, matSteel, sx * 5.42, ry, lz));
+    // Side boarding ladders (2 per flank — iconic 1:1 blueprint scale reference!)
+    for (const lz of [8.5, -2.8]) {
+      chassis.add(makeBox(0.18, 4.60, 0.10, matSteel, sx * 7.18, 2.40, lz - 0.32));
+      chassis.add(makeBox(0.18, 4.60, 0.10, matSteel, sx * 7.18, 2.40, lz + 0.32));
+      for (let ry = 0.45; ry <= 4.55; ry += 0.46) {
+        chassis.add(makeBox(0.20, 0.07, 0.64, matSteel, sx * 7.18, ry, lz));
       }
     }
 
-    // 3 Parallel Continuous Heavy Track Bands per side (6 tracks total!)
-    chassis.add(makeBox(3.02, 0.22, 23.60, matArmorDk, sx * 3.65, 2.38, -0.10));
-    for (const tOff of [-0.92, 0.0, 0.92]) {
-      const tx = sx * 3.65 + tOff;
-      chassis.add(makeBox(0.76, 0.18, 20.80, matTrack, tx, 0.16, -0.10));
-      chassis.add(makeBox(0.76, 0.16, 22.80, matTrack, tx, 2.02, -0.10));
-      chassis.add(makeBox(0.76, 0.18, 2.65, matTrack, tx, 1.04,  11.15, -0.68, 0, 0));
-      chassis.add(makeBox(0.76, 0.18, 2.65, matTrack, tx, 1.04, -11.35,  0.68, 0, 0));
-    }
+    // Track bay roof armor liner above the 3.60m-wide live closed-loop tracks
+    chassis.add(makeBox(3.85, 0.28, 31.20, matArmorDk, sx * 4.75, 2.02, -0.10));
 
     // Heavy front tow shackles, armored headlights & stern taillights
-    chassis.add(makeBox(0.32, 0.36, 0.54, matSteel, sx * 3.20, 2.62, 13.05));
-    chassis.add(makeBox(0.56, 0.28, 0.22, matArmorDk, sx * 3.75, 3.92, 11.45));
-    chassis.add(makeBox(0.44, 0.18, 0.12, sx < 0 ? matHeadlightL : matHeadlightR, sx * 3.75, 3.92, 11.56));
-    chassis.add(makeBox(0.52, 0.24, 0.12, sx < 0 ? matTaillightL : matTaillightR, sx * 3.75, 3.85, -12.35));
+    chassis.add(makeBox(0.42, 0.48, 0.72, matSteel, sx * 4.20, 2.15, 17.40));
+    chassis.add(makeBox(0.72, 0.34, 0.28, matArmorDk, sx * 4.95, 3.85, 15.25));
+    chassis.add(makeBox(0.58, 0.22, 0.14, sx < 0 ? matHeadlightL : matHeadlightR, sx * 4.95, 3.85, 15.40));
+    chassis.add(makeBox(0.68, 0.30, 0.14, sx < 0 ? matTaillightL : matTaillightR, sx * 4.95, 3.75, -16.65));
   }
 
   // Forward armored bridge vision slits & periscope brow
-  chassis.add(makeBox(5.60, 0.42, 0.26, matArmorDk, 0, 5.05, 8.75));
-  chassis.add(makeBox(4.80, 0.16, 0.10, matOptic, 0, 5.05, 8.88));
-  for (const dx of [-2.10, 0, 2.10]) {
-    chassis.add(makeCyl(0.36, 0.40, 0.14, 12, matArmorDk, dx, 5.48, 8.05));
+  chassis.add(makeBox(7.40, 0.54, 0.32, matArmorDk, 0, 5.35, 11.65));
+  chassis.add(makeBox(6.40, 0.22, 0.12, matOptic, 0, 5.35, 11.82));
+  for (const dx of [-2.80, 0, 2.80]) {
+    chassis.add(makeCyl(0.45, 0.50, 0.18, 12, matArmorDk, dx, 5.92, 10.65));
   }
 
-  // Mid-deck twin U-Boat Marine Diesel louvered cooling bays & stern exhaust stacks
-  chassis.add(makeBox(4.80, 0.16, 8.80, matArmorDk, 0, 4.72, -4.40));
-  for (const sx of [-1.15, 1.15]) {
-    for (let gz = -1.4; gz >= -7.4; gz -= 1.0) {
-      chassis.add(makeBox(1.75, 0.12, 0.72, matSteelDk, sx, 4.80, gz));
-      chassis.add(makeBox(1.65, 0.06, 0.10, matSteel, sx, 4.86, gz));
+  // Mid-deck twin MAN U-Boat Marine Diesel louvered cooling bays & stern exhaust stacks
+  chassis.add(makeBox(6.40, 0.22, 11.60, matArmorDk, 0, 4.92, -5.80));
+  for (const sx of [-1.55, 1.55]) {
+    for (let gz = -1.6; gz >= -9.8; gz -= 1.35) {
+      chassis.add(makeBox(2.35, 0.16, 0.96, matSteelDk, sx, 5.02, gz));
+      chassis.add(makeBox(2.20, 0.08, 0.14, matSteel, sx, 5.10, gz));
     }
   }
-  for (let ex = -2.4; ex <= 2.45; ex += 1.2) {
-    chassis.add(makeCyl(0.28, 0.34, 2.45, 10, matSteelDk, ex, 3.45, -12.65));
+  for (let ex = -3.2; ex <= 3.25; ex += 1.6) {
+    chassis.add(makeCyl(0.36, 0.42, 3.20, 10, matSteelDk, ex, 3.45, -17.05));
   }
 
   // 14 Giant Spinning Roadwheel Assemblies (7 per side) + Front Idlers & Rear Sprockets
+  // Note: builder_vehicle_assembly.js syncs roadWheelsL/R Y directly to live physics wheelAssemblies!
   const roadWheelsL = [], roadWheelsR = [], trackSprockets = [], trackIdlers = [];
   for (const sx of [-1, 1]) {
-    const spr = makeCyl(0.82, 0.82, 2.74, 14, matSteel, sx * 3.65, 1.55, -10.85, 0, 0, Math.PI * 0.5);
-    const idl = makeCyl(0.80, 0.80, 2.72, 14, matSteelDk, sx * 3.65, 1.55,  10.85, 0, 0, Math.PI * 0.5);
+    const tx = sx * 4.75;
+    const spr = makeCyl(0.98, 0.98, 3.52, 16, matSteel,   tx, 0.95, -14.55, 0, 0, Math.PI * 0.5);
+    const idl = makeCyl(0.95, 0.95, 3.50, 16, matSteelDk, tx, 0.95,  14.55, 0, 0, Math.PI * 0.5);
     chassis.add(spr, idl);
     trackSprockets.push(spr);
     trackIdlers.push(idl);
 
     const rwList = sx < 0 ? roadWheelsL : roadWheelsR;
     for (let w = 0; w < 7; w++) {
-      const wz = -9.20 + w * 3.06;
+      const wz = -12.30 + w * 4.10;
       const wg = new THREE.Group();
-      wg.position.set(sx * 3.65, 0.96, wz);
-      wg.userData.wheelR = 0.92;
-      wg.add(makeCyl(0.90, 0.90, 2.68, 16, matSteelDk, 0, 0, 0, 0, 0, Math.PI * 0.5));
-      wg.add(makeCyl(0.70, 0.70, 2.74, 14, matGlacis,  0, 0, 0, 0, 0, Math.PI * 0.5));
-      wg.add(makeCyl(0.28, 0.30, 2.84, 10, matSteel,   0, 0, 0, 0, 0, Math.PI * 0.5));
+      wg.position.set(tx, 0.05, wz);
+      wg.userData.wheelR = 1.05;
+      wg.add(makeCyl(1.02, 1.02, 3.44, 16, matSteelDk, 0, 0, 0, 0, 0, Math.PI * 0.5));
+      wg.add(makeCyl(0.78, 0.78, 3.50, 14, matGlacis,  0, 0, 0, 0, 0, Math.PI * 0.5));
+      wg.add(makeCyl(0.34, 0.36, 3.62, 10, matSteel,   0, 0, 0, 0, 0, Math.PI * 0.5));
       chassis.add(wg);
       rwList.push(wg);
     }
   }
 
   // =========================================================================
-  // 2. FACETED SCHARNHORST-CLASS TWIN 280mm SK C/34 BATTLESHIP TURRET [LMB]
+  // 2. 1:1 SCHARNHORST-CLASS TWIN 280mm SK C/34 BATTLESHIP TURRET [LMB]
+  //    (Roof reaches y = 9.85m -> 10.85m-11.0m above ground = exact 1:1!)
   // =========================================================================
   const tankTurretPivot = new THREE.Group();
-  tankTurretPivot.position.set(0, 5.42, 3.45);
+  tankTurretPivot.position.set(0, 5.85, 4.65);
   chassis.add(tankTurretPivot);
 
-  tankTurretPivot.add(makeCyl(3.95, 4.22, 0.38, 24, matArmorDk, 0, 0.19, 0));
+  tankTurretPivot.add(makeCyl(5.15, 5.48, 0.48, 24, matArmorDk, 0, 0.24, 0));
 
-  // Steeply sloped faceted battleship turret house (true Scharnhorst C/34 geometry!)
+  // Steeply sloped faceted battleship turret house
   const tVerts = [
-    // Base ring (y = 0.28)
-    [-3.15, 0.28,  4.35], [ 3.15, 0.28,  4.35], // 0,1 front base
-    [-3.85, 0.28,  1.20], [ 3.85, 0.28,  1.20], // 2,3 mid-front base
-    [-3.75, 0.28, -4.65], [ 3.75, 0.28, -4.65], // 4,5 rear bustle base
-    // Mid-shoulder ring (y = 2.05)
-    [-2.70, 2.05,  3.55], [ 2.70, 2.05,  3.55], // 6,7 front shoulder
-    [-3.20, 2.05,  1.10], [ 3.20, 2.05,  1.10], // 8,9 mid shoulder
-    [-3.10, 2.05, -4.20], [ 3.10, 2.05, -4.20], // 10,11 rear shoulder
-    // Sloped top deck ring (y = 2.95)
-    [-2.10, 2.95,  2.35], [ 2.10, 2.95,  2.35], // 12,13 front roof
-    [-2.45, 2.95, -3.75], [ 2.45, 2.95, -3.75]  // 14,15 rear roof
+    [-4.10, 0.35,  5.65], [ 4.10, 0.35,  5.65],
+    [-5.05, 0.35,  1.55], [ 5.05, 0.35,  1.55],
+    [-4.90, 0.35, -6.10], [ 4.90, 0.35, -6.10],
+    [-3.50, 2.65,  4.60], [ 3.50, 2.65,  4.60],
+    [-4.20, 2.65,  1.45], [ 4.20, 2.65,  1.45],
+    [-4.05, 2.65, -5.50], [ 4.05, 2.65, -5.50],
+    [-2.75, 3.85,  3.05], [ 2.75, 3.85,  3.05],
+    [-3.20, 3.85, -4.90], [ 3.20, 3.85, -4.90]
   ];
   const tFaces = [
-    [0, 1, 7, 6],     // sloped frontal battleship face
-    [6, 7, 13, 12],   // upper frontal roof glacis
-    [0, 6, 8, 2],     // left front cheek
-    [2, 8, 10, 4],    // left flank
-    [1, 3, 9, 7],     // right front cheek
-    [3, 5, 11, 9],    // right flank
-    [6, 12, 14, 10],  // left upper bevel
-    [8, 6, 10, 8],
-    [7, 11, 15, 13],  // right upper bevel
-    [4, 10, 11, 5],   // lower stern face
-    [10, 14, 15, 11], // upper stern bevel
-    [12, 13, 15, 14], // flat roof deck
-    [0, 2, 3, 1],     // underside
-    [2, 4, 5, 3]
+    [0, 1, 7, 6], [6, 7, 13, 12],
+    [0, 6, 8, 2], [2, 8, 10, 4],
+    [1, 3, 9, 7], [3, 5, 11, 9],
+    [6, 12, 14, 10], [8, 6, 10, 8], [7, 11, 15, 13],
+    [4, 10, 11, 5], [10, 14, 15, 11],
+    [12, 13, 15, 14], [0, 2, 3, 1], [2, 4, 5, 3]
   ];
   tankTurretPivot.add(this._buildFacetedMesh(tVerts, tFaces, matTurret, 0.25));
 
   for (const sx of [-1, 1]) {
-    // Crimson tactical chevron + Stenciled turret flank decal
-    tankTurretPivot.add(makeBox(0.10, 0.28, 5.40, matCrimson, sx * 3.55, 1.48, -1.55, 0, 0, sx * 0.34));
-    tankTurretPivot.add(makeBox(0.08, 0.72, 3.20, matDecal, sx * 3.50, 1.15, -1.55, 0, 0, sx * 0.34));
-    // Stereoscopic battleship optical rangefinder "ears"
-    tankTurretPivot.add(makeCyl(0.42, 0.46, 1.75, 12, matSteel, sx * 3.45, 2.25, 1.05, 0, 0, Math.PI * 0.5));
-    tankTurretPivot.add(makeBox(0.28, 0.36, 0.28, matOptic, sx * 4.25, 2.25, 1.32));
-    // Turret catwalk handrails
-    tankTurretPivot.add(makeBox(0.08, 0.58, 5.80, matSteel, sx * 3.92, 0.78, -1.55));
+    tankTurretPivot.add(makeBox(0.14, 0.36, 7.10, matCrimson, sx * 4.65, 1.92, -2.00, 0, 0, sx * 0.34));
+    tankTurretPivot.add(makeBox(0.10, 0.94, 4.20, matDecal, sx * 4.58, 1.48, -2.00, 0, 0, sx * 0.34));
+    tankTurretPivot.add(makeCyl(0.55, 0.60, 2.30, 12, matSteel, sx * 4.50, 2.95, 1.35, 0, 0, Math.PI * 0.5));
+    tankTurretPivot.add(makeBox(0.36, 0.46, 0.36, matOptic, sx * 5.55, 2.95, 1.72));
+    tankTurretPivot.add(makeBox(0.10, 0.76, 7.60, matSteel, sx * 5.15, 1.02, -2.00));
   }
-  // Roof NERA pad, Commander Cupola & Zielfalken CITV
-  tankTurretPivot.add(makeBox(3.80, 0.14, 5.40, matNERA, 0, 3.00, -0.75));
-  tankTurretPivot.add(makeCyl(0.68, 0.78, 0.48, 16, matTurret, 1.25, 3.26, -0.85));
-  tankTurretPivot.add(makeBox(0.66, 0.48, 0.68, matArmorDk, -1.15, 3.30, -0.35));
-  tankTurretPivot.add(makeBox(0.48, 0.20, 0.08, matOptic, -1.15, 3.32, 0.02));
+  tankTurretPivot.add(makeBox(4.95, 0.18, 7.10, matNERA, 0, 3.92, -0.95));
+  tankTurretPivot.add(makeCyl(0.88, 1.02, 0.62, 16, matTurret, 1.62, 4.26, -1.10));
+  tankTurretPivot.add(makeBox(0.86, 0.62, 0.88, matArmorDk, -1.50, 4.30, -0.45));
+  tankTurretPivot.add(makeBox(0.62, 0.26, 0.10, matOptic, -1.50, 4.32, 0.02));
 
   // 4-Corner Donnerschild A9 AESA Radar Panels + Hard-Kill APS Burst Rig
-  const apsCorners = [[-2.35, 2.98, 2.15], [2.35, 2.98, 2.15], [-2.55, 2.98, -3.55], [2.55, 2.98, -3.55]];
+  const apsCorners = [[-3.05, 3.90, 2.80], [3.05, 3.90, 2.80], [-3.35, 3.90, -4.65], [3.35, 3.90, -4.65]];
   for (const [ax, ay, az] of apsCorners) {
     const pod = new THREE.Group();
     pod.position.set(ax, ay, az);
     pod.rotation.y = Math.atan2(Math.sign(ax), Math.sign(az));
-    pod.add(makeBox(0.48, 0.34, 0.26, matArmorDk, 0, 0, 0));
-    pod.add(makeBox(0.36, 0.22, 0.06, matSteel, 0, 0, 0.14));
-    pod.add(makeBox(0.22, 0.06, 0.06, matApsLed, 0, 0.09, 0.15));
-    pod.add(makeCyl(0.075, 0.075, 0.48, 8, matSteelDk, -0.12, 0.26, 0.06, 0.55, 0, 0));
-    pod.add(makeCyl(0.075, 0.075, 0.48, 8, matSteelDk,  0.12, 0.26, 0.06, 0.55, 0, 0));
-    pod.add(makeCyl(0.065, 0.065, 0.08, 8, matLws, 0, 0.26, -0.10));
+    pod.add(makeBox(0.62, 0.44, 0.34, matArmorDk, 0, 0, 0));
+    pod.add(makeBox(0.46, 0.28, 0.08, matSteel, 0, 0, 0.18));
+    pod.add(makeBox(0.28, 0.08, 0.08, matApsLed, 0, 0.12, 0.19));
+    pod.add(makeCyl(0.095, 0.095, 0.62, 8, matSteelDk, -0.16, 0.34, 0.08, 0.55, 0, 0));
+    pod.add(makeCyl(0.095, 0.095, 0.62, 8, matSteelDk,  0.16, 0.34, 0.08, 0.55, 0, 0));
+    pod.add(makeCyl(0.085, 0.085, 0.10, 8, matLws, 0, 0.34, -0.14));
     tankTurretPivot.add(pod);
   }
   const p140ApsFlash = SDK ? SDK.buildHardKillApsRig(apsCorners) : new THREE.Group();
   p140ApsFlash.visible = false;
   tankTurretPivot.add(p140ApsFlash);
 
-  // Elevating Twin 280mm SK C/34 Naval Guns (Hollow Extruded Bores!)
+  // Elevating 1:1 Twin 280mm SK C/34 Naval Guns (15.6m L/54.5 Hollow Barrels, spaced ±1.58m!)
   const tankGunPitch = new THREE.Group();
-  tankGunPitch.position.set(0, 1.48, 3.85);
+  tankGunPitch.position.set(0, 1.92, 5.05);
   tankTurretPivot.add(tankGunPitch);
 
-  tankGunPitch.add(makeBox(4.45, 1.42, 1.15, matArmorDk, 0, 0, 0.15));
+  tankGunPitch.add(makeBox(5.80, 1.85, 1.48, matArmorDk, 0, 0, 0.20));
   const tankBarrelSlide = new THREE.Group();
   tankGunPitch.add(tankBarrelSlide);
-  for (const sx of [-1.22, 1.22]) {
+  for (const sx of [-1.58, 1.58]) {
     const brl = new THREE.Group();
     brl.position.set(sx, 0, 0);
-    // Heavy naval blast sleeve
-    brl.add(makeHollow(0.48, 0.22, 2.25, matNERA, 14));
-    // Tapered hollow 280mm battleship barrel
-    const mainTube = makeHollow(0.34, 0.17, 10.20, matMainBarrelHot, 16);
-    mainTube.position.z = 2.15;
+    brl.add(makeHollow(0.62, 0.28, 2.95, matNERA, 14));
+    const mainTube = makeHollow(0.42, 0.21, 13.40, matMainBarrelHot, 16);
+    mainTube.position.z = 2.80;
     brl.add(mainTube);
-    brl.add(makeBore(0.17, 11.40, 0.90));
-    // Mid-barrel reinforcing jacket & flanged muzzle collar
-    const jacket = makeHollow(0.42, 0.33, 2.40, matTurret, 14);
-    jacket.position.z = 4.20;
+    brl.add(makeBore(0.21, 14.90, 1.20));
+    const jacket = makeHollow(0.54, 0.41, 3.15, matTurret, 14);
+    jacket.position.z = 5.45;
     brl.add(jacket);
-    const collar = makeHollow(0.39, 0.18, 0.52, matSteel, 14);
-    collar.position.z = 11.88;
+    const collar = makeHollow(0.49, 0.22, 0.68, matSteel, 14);
+    collar.position.z = 15.55;
     brl.add(collar);
     tankBarrelSlide.add(brl);
   }
 
-  // Colossal dual-barrel 280mm muzzle flash
+  // Colossal dual-barrel 280mm muzzle flash (exact tip at z = 16.45m!)
   const tankMainFlash = new THREE.Group();
-  tankMainFlash.position.set(0, 0, 12.65);
+  tankMainFlash.position.set(0, 0, 16.45);
   const matMFlash = new THREE.MeshBasicMaterial({ color: 0xffa62b, transparent: true, opacity: 0.94, blending: THREE.AdditiveBlending, depthWrite: false });
   const matFCore  = new THREE.MeshBasicMaterial({ color: 0xffffff, transparent: true, opacity: 0.96, blending: THREE.AdditiveBlending, depthWrite: false });
-  for (const sx of [-1.22, 1.22]) {
-    const fc = new THREE.Mesh(new THREE.ConeGeometry(1.75, 6.8, 10), matMFlash);
-    fc.rotation.x = Math.PI * 0.5; fc.position.set(sx, 0, 3.0);
-    const fSp = new THREE.Mesh(new THREE.SphereGeometry(1.05, 8, 8), matFCore);
-    fSp.position.set(sx, 0, 0.6);
+  for (const sx of [-1.58, 1.58]) {
+    const fc = new THREE.Mesh(new THREE.ConeGeometry(2.15, 8.2, 10), matMFlash);
+    fc.rotation.x = Math.PI * 0.5; fc.position.set(sx, 0, 3.6);
+    const fSp = new THREE.Mesh(new THREE.SphereGeometry(1.30, 8, 8), matFCore);
+    fSp.position.set(sx, 0, 0.7);
     tankMainFlash.add(fc, fSp);
   }
   tankMainFlash.visible = false;
@@ -315,23 +292,18 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
   tankGunPitch.add(tankCoaxFlash);
 
   // =========================================================================
-  // 3. 2× AUTHENTIC SCULPTED PzKpfw VIII MAUS 128mm STERN TURRETS! [RMB]
-  //    (Exact sloped-cheek + seamless curved-shield geometry from pzkpfw_maus_m!)
+  // 3. 2× FULL 1:1 SCALE SCULPTED PzKpfw VIII MAUS 128mm STERN TURRETS!
+  //    (Exact 1:1 Maus-M geometry from pzkpfw_maus_m.js — sits cleanly on 14m stern!)
   // =========================================================================
   const self = this;
   function buildMausSternTurret(posX, posY, posZ) {
     const yawPiv = new THREE.Group();
     yawPiv.position.set(posX, posY, posZ);
-    yawPiv.rotation.y = Math.PI; // Default stern-facing watch!
+    yawPiv.rotation.y = Math.PI;
     chassis.add(yawPiv);
 
-    const turScale = new THREE.Group();
-    turScale.scale.set(0.86, 0.86, 0.86);
-    yawPiv.add(turScale);
+    yawPiv.add(makeCyl(1.52, 1.62, 0.22, 20, matSteelDk, 0, 0.11, 0));
 
-    turScale.add(makeCyl(1.52, 1.62, 0.18, 20, matSteelDk, 0, 0.08, 0));
-
-    // Exact Maus-M sloped faceted turret body (26°-28° inward side taper!)
     const mVerts = [
       [-1.48, 0.08,  1.88], [ 1.48, 0.08,  1.88],
       [-1.62, 0.08, -0.15], [ 1.62, 0.08, -0.15],
@@ -344,9 +316,8 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
       [0, 6, 8, 2], [2, 8, 10, 4], [1, 3, 9, 7], [3, 5, 11, 9],
       [4, 10, 11, 5], [6, 7, 9, 8], [8, 9, 11, 10], [0, 2, 3, 1], [2, 4, 5, 3]
     ];
-    turScale.add(self._buildFacetedMesh(mVerts, mFaces, matTurret, 0.26));
+    yawPiv.add(self._buildFacetedMesh(mVerts, mFaces, matTurret, 0.26));
 
-    // Exact seamless curved cast-steel Maus front shield (zero exposed caps!)
     const cfVerts = [], cfFaces = [], nArc = 7;
     for (let i = 0; i <= nArc; i++) {
       const u = i / nArc;
@@ -364,22 +335,20 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
     cfFaces.push([0, 2, 3, 1]);
     const topI = nArc * 4;
     cfFaces.push([topI, topI + 1, topI + 3, topI + 2]);
-    turScale.add(self._buildFacetedMesh(cfVerts, cfFaces, matTurret, 0.26));
+    yawPiv.add(self._buildFacetedMesh(cfVerts, cfFaces, matTurret, 0.26));
 
-    // Side decals, crimson chevrons, roof NERA pad & smoke dischargers
     for (const sx of [-1, 1]) {
-      turScale.add(makeBox(0.05, 0.36, 1.62, matMausDecal, sx * 1.35, 0.68, -0.55, 0, 0, sx * 0.42));
-      turScale.add(makeBox(0.05, 0.18, 1.18, matCrimson, sx * 1.24, 0.96, 0.55, 0, 0, sx * 0.42));
+      yawPiv.add(makeBox(0.05, 0.36, 1.62, matMausDecal, sx * 1.35, 0.68, -0.55, 0, 0, sx * 0.42));
+      yawPiv.add(makeBox(0.05, 0.18, 1.18, matCrimson, sx * 1.24, 0.96, 0.55, 0, 0, sx * 0.42));
       for (let sm = 0; sm < 3; sm++) {
-        turScale.add(makeCyl(0.044, 0.044, 0.34, 8, matSteelDk, sx * (1.12 + sm * 0.04), 1.06 + sm * 0.03, 1.28 - sm * 0.16, 0.52, sx * 0.36, 0));
+        yawPiv.add(makeCyl(0.044, 0.044, 0.34, 8, matSteelDk, sx * (1.12 + sm * 0.04), 1.06 + sm * 0.03, 1.28 - sm * 0.16, 0.52, sx * 0.36, 0));
       }
     }
-    turScale.add(makeBox(1.88, 0.08, 3.45, matNERA, 0, 1.32, -0.45));
+    yawPiv.add(makeBox(1.88, 0.08, 3.45, matNERA, 0, 1.32, -0.45));
 
-    // Elevating 128mm KwK 44 + Coaxial 75mm Barrel Assembly (Hollow Bores + Recoil + Flash!)
     const pitchPiv = new THREE.Group();
     pitchPiv.position.set(0, 0.68, 2.18);
-    turScale.add(pitchPiv);
+    yawPiv.add(pitchPiv);
 
     pitchPiv.add(makeCyl(0.46, 0.46, 1.42, 16, matArmorDk, 0, 0, 0.12, 0, 0, Math.PI * 0.5));
 
@@ -410,9 +379,9 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
 
     const flashMesh = new THREE.Group();
     flashMesh.position.set(-0.18, 0, 7.75);
-    const mfCone = new THREE.Mesh(new THREE.ConeGeometry(0.85, 3.4, 9), matMFlash);
-    mfCone.rotation.x = Math.PI * 0.5; mfCone.position.z = 1.55;
-    const mfCore = new THREE.Mesh(new THREE.SphereGeometry(0.50, 8, 8), matFCore);
+    const mfCone = new THREE.Mesh(new THREE.ConeGeometry(0.95, 3.8, 9), matMFlash);
+    mfCone.rotation.x = Math.PI * 0.5; mfCone.position.z = 1.75;
+    const mfCore = new THREE.Mesh(new THREE.SphereGeometry(0.56, 8, 8), matFCore);
     flashMesh.add(mfCone, mfCore);
     flashMesh.visible = false;
     pitchPiv.add(flashMesh);
@@ -420,35 +389,35 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
     if (KK.mergeStaticGroup) {
       KK.mergeStaticGroup(barrelSlide, null, { castShadow: false, receiveShadow: true, noVcCollapse: true });
       KK.mergeStaticGroup(pitchPiv, new Set([barrelSlide, muzzleTip, flashMesh]), { castShadow: false, receiveShadow: true, noVcCollapse: true });
-      KK.mergeStaticGroup(turScale, new Set([pitchPiv]), { castShadow: true, receiveShadow: true, noVcCollapse: true });
+      KK.mergeStaticGroup(yawPiv, new Set([pitchPiv]), { castShadow: true, receiveShadow: true, noVcCollapse: true });
     }
     return { yawPiv, pitchPiv, barrelSlide, muzzleTip, flashMesh, recoil: 0, flashTimer: 0 };
   }
 
   const ratteRearTurrets = [
-    buildMausSternTurret(-2.85, 4.68, -9.25),
-    buildMausSternTurret( 2.85, 4.68, -9.25)
+    buildMausSternTurret(-3.85, 4.85, -12.35),
+    buildMausSternTurret( 3.85, 4.85, -12.35)
   ];
 
   // =========================================================================
-  // 4. 4× MID-DECK AUTONOMOUS TWIN-37mm AUTO-FLAK AA TURRETS
+  // 4. 4× MID-DECK TWIN-37mm ANTI-AIR FLAK TURRETS
   // =========================================================================
   const ratteAaTurrets = [];
-  for (const sx of [-3.45, 3.45]) {
-    for (const az of [-2.45, -5.65]) {
+  for (const sx of [-4.55, 4.55]) {
+    for (const az of [-3.20, -7.45]) {
       const yawPiv = new THREE.Group();
-      yawPiv.position.set(sx, 4.68, az);
+      yawPiv.position.set(sx, 4.85, az);
       chassis.add(yawPiv);
 
-      yawPiv.add(makeCyl(1.05, 1.18, 0.38, 12, matArmorDk, 0, 0.19, 0));
-      yawPiv.add(makeBox(1.58, 0.78, 1.76, matTurret, 0, 0.74, -0.05));
-      yawPiv.add(makeBox(1.62, 0.10, 1.45, matCrimson, 0, 1.02, -0.05));
+      yawPiv.add(makeCyl(1.25, 1.40, 0.46, 12, matArmorDk, 0, 0.23, 0));
+      yawPiv.add(makeBox(1.88, 0.92, 2.08, matTurret, 0, 0.88, -0.05));
+      yawPiv.add(makeBox(1.94, 0.12, 1.75, matCrimson, 0, 1.22, -0.05));
 
       const pitchPiv = new THREE.Group();
-      pitchPiv.position.set(0, 0.86, 0.65);
+      pitchPiv.position.set(0, 1.02, 0.78);
       yawPiv.add(pitchPiv);
-      for (const bx of [-0.28, 0.28]) {
-        pitchPiv.add(makeCyl(0.055, 0.078, 2.55, 8, matAutoBarrelHot, bx, 0, 1.25, Math.PI * 0.5, 0, 0));
+      for (const bx of [-0.34, 0.34]) {
+        pitchPiv.add(makeCyl(0.065, 0.092, 3.05, 8, matAutoBarrelHot, bx, 0, 1.50, Math.PI * 0.5, 0, 0));
       }
       if (KK.mergeStaticGroup) {
         KK.mergeStaticGroup(pitchPiv, null, { castShadow: false, receiveShadow: true, noVcCollapse: true });
@@ -459,7 +428,7 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
   }
 
   // =========================================================================
-  // 5. FULL MULTI-DECK BATTLESHIP 3D CUTAWAY X-RAY [X] (p140XrayAnim!)
+  // 5. FULL 1:1 MULTI-DECK BATTLESHIP 3D CUTAWAY X-RAY [X] (p140XrayAnim!)
   // =========================================================================
   if (SDK && SDK.registerShellMats) {
     SDK.registerShellMats(chassis, [
@@ -475,70 +444,61 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
   const matXRam    = new THREE.MeshStandardMaterial({ color: 0xff3b5c, emissive: 0x991b1b, emissiveIntensity: 0.62, roughness: 0.30, metalness: 0.60 });
 
   const xrayRoot = new THREE.Group();
-  // Twin colossal MAN V12Z32/44 U-Boat Marine Diesel Engines (side-by-side in mid-rear engine room)
-  for (const sx of [-1.45, 1.45]) {
-    xrayRoot.add(makeBox(1.85, 1.95, 6.20, matXEng, sx, 2.55, -3.60));
+  for (const sx of [-1.95, 1.95]) {
+    xrayRoot.add(makeBox(2.40, 2.45, 8.10, matXEng, sx, 2.15, -4.80));
     for (let cy = 0; cy < 6; cy++) {
-      xrayRoot.add(makeCyl(0.32, 0.34, 0.65, 8, matXEng, sx - 0.52, 3.68, -1.20 - cy * 0.96, 0, 0,  0.32));
-      xrayRoot.add(makeCyl(0.32, 0.34, 0.65, 8, matXEng, sx + 0.52, 3.68, -1.20 - cy * 0.96, 0, 0, -0.32));
+      xrayRoot.add(makeCyl(0.40, 0.42, 0.85, 8, matXEng, sx - 0.68, 3.60, -1.60 - cy * 1.25, 0, 0,  0.32));
+      xrayRoot.add(makeCyl(0.40, 0.42, 0.85, 8, matXEng, sx + 0.68, 3.60, -1.60 - cy * 1.25, 0, 0, -0.32));
     }
-    // Electric traction generators + stern final drive motors
-    xrayRoot.add(makeCyl(0.78, 0.78, 2.25, 14, matXElec, sx * 1.45, 2.15, -9.85, 0, 0, Math.PI * 0.5));
-    // Rear Maus turret barbette baskets + 128mm ammo drums
-    xrayRoot.add(makeCyl(1.15, 1.15, 2.20, 12, matXBreech, sx * 1.96, 3.35, -9.25));
-    xrayRoot.add(makeBox(1.25, 0.95, 1.65, matXAmmo, sx * 1.96, 2.10, -7.85));
+    xrayRoot.add(makeCyl(1.02, 1.02, 2.90, 14, matXElec, sx * 1.45, 1.65, -13.10, 0, 0, Math.PI * 0.5));
+    xrayRoot.add(makeCyl(1.45, 1.45, 2.85, 12, matXBreech, sx * 1.98, 3.10, -12.35));
+    xrayRoot.add(makeBox(1.65, 1.25, 2.15, matXAmmo, sx * 1.98, 1.65, -10.35));
   }
-  // Forward armored bridge & helm crew compartment (4 crew stations)
-  xrayRoot.add(makeBox(4.20, 1.35, 2.40, matXCrew, 0, 3.35, 8.20));
-  for (const cx of [-1.50, -0.50, 0.50, 1.50]) {
-    xrayRoot.add(makeCyl(0.28, 0.32, 1.15, 8, matXCrew, cx, 3.55, 8.35));
+  xrayRoot.add(makeBox(5.50, 1.75, 3.10, matXCrew, 0, 3.15, 10.80));
+  for (const cx of [-1.95, -0.65, 0.65, 1.95]) {
+    xrayRoot.add(makeCyl(0.36, 0.42, 1.45, 8, matXCrew, cx, 3.45, 11.00));
   }
-  // Main 280mm deep barbette armored hoist cylinder beneath forward Scharnhorst turret
-  xrayRoot.add(makeCyl(2.85, 2.95, 3.45, 16, matXBreech, 0, 3.25, 3.45));
-  // 4× Mid-deck Flak 37mm ready-ammo bins
-  for (const sx of [-3.45, 3.45]) {
-    for (const az of [-2.45, -5.65]) {
-      xrayRoot.add(makeBox(0.95, 0.95, 0.95, matXAmmo, sx, 3.85, az));
+  xrayRoot.add(makeCyl(3.75, 3.85, 4.45, 16, matXBreech, 0, 3.05, 4.65));
+  for (const sx of [-4.55, 4.55]) {
+    for (const az of [-3.20, -7.45]) {
+      xrayRoot.add(makeBox(1.25, 1.25, 1.25, matXAmmo, sx, 3.65, az));
     }
   }
   if (KK.mergeStaticGroup) {
     KK.mergeStaticGroup(xrayRoot, null, { castShadow: false, receiveShadow: false, noVcCollapse: true });
   }
 
-  // Main Turret Live X-Ray Group (tracks turret yaw, gun pitch, recoil, 28 depleting 280mm shells & rammer!)
   const turX = new THREE.Group();
   turX.position.copy(tankTurretPivot.position);
 
   const gunPivotX = new THREE.Group();
-  gunPivotX.position.set(0, 1.48, 3.85);
+  gunPivotX.position.set(0, 1.92, 5.05);
   const breechX = new THREE.Group();
-  breechX.position.set(0, 0, -1.65);
-  for (const sx of [-1.22, 1.22]) {
-    breechX.add(makeBox(0.96, 0.92, 2.65, matXBreech, sx, 0, 0));
-    breechX.add(makeCyl(0.24, 0.24, 2.40, 10, matXElec, sx, -0.62, 0.15, Math.PI * 0.5, 0, 0)); // Hydraulic recoil cylinders
+  breechX.position.set(0, 0, -2.15);
+  for (const sx of [-1.58, 1.58]) {
+    breechX.add(makeBox(1.25, 1.18, 3.45, matXBreech, sx, 0, 0));
+    breechX.add(makeCyl(0.32, 0.32, 3.10, 10, matXElec, sx, -0.80, 0.20, Math.PI * 0.5, 0, 0));
   }
   gunPivotX.add(breechX);
   turX.add(gunPivotX);
 
-  // 28× Colossal 280mm Brass Naval Shells in Twin Ready Magazines (visibly deplete as you fire!)
   const rackShells = [];
   for (const side of [-1, 1]) {
     for (let r = 0; r < 14; r++) {
       const col = r % 2, row = Math.floor(r / 2) % 4, depth = Math.floor(r / 8);
-      const shM = makeCyl(0.145, 0.145, 1.95, 8, matXAmmo, side * (1.85 + col * 0.36), 0.72 + row * 0.36, -1.85 - depth * 1.15, Math.PI * 0.5, 0, 0);
+      const shM = makeCyl(0.185, 0.185, 2.55, 8, matXAmmo, side * (2.40 + col * 0.46), 0.92 + row * 0.46, -2.40 - depth * 1.50, Math.PI * 0.5, 0, 0);
       turX.add(shM);
       rackShells.push(shM);
     }
   }
-  // Animated 280mm Hydraulic Autoloader Rammer
-  const ramShell = makeCyl(0.155, 0.155, 2.05, 8, matXRam, 0, 1.48, -1.55, Math.PI * 0.5, 0, 0);
+  const ramShell = makeCyl(0.20, 0.20, 2.65, 8, matXRam, 0, 1.92, -2.00, Math.PI * 0.5, 0, 0);
   ramShell.visible = false;
-  const ramRod = makeCyl(0.095, 0.095, 2.45, 8, matXBreech, 0, 1.48, -3.15, Math.PI * 0.5, 0, 0);
+  const ramRod = makeCyl(0.125, 0.125, 3.20, 8, matXBreech, 0, 1.92, -4.10, Math.PI * 0.5, 0, 0);
   turX.add(ramShell, ramRod);
 
   const p140XrayAnim = {
     xrayRoot, turX, breechX, gunPivotX, rackShells, ramShell, ramRod,
-    breechBaseZ: -1.65, ramShellBaseZ: -1.55, ramRodBaseZ: -3.15, ramStroke: 2.35
+    breechBaseZ: -2.15, ramShellBaseZ: -2.00, ramRodBaseZ: -4.10, ramStroke: 3.05
   };
 
   // Batch static hull, main turret, barrels & roadwheels for locked 60 FPS!
@@ -558,7 +518,16 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
     KK.mergeStaticGroup(chassis, hullSkip, { castShadow: true, receiveShadow: true, noVcCollapse: true });
   }
 
+  // LIVE SUSPENSION-FOLLOWING 3.60m-WIDE BATTLESHIP CLOSED-LOOP TRACKS (Hugs ground!)
+  const trkOpts = {
+    trackW: 3.60, matTrack, matGrouser: matSteelDk,
+    zF: 14.55, zFN: 15.65, zR: -14.55, zRT: -15.65,
+    yTop: 1.75, yFrontBot: 0.05, yRearBot: 0.05,
+    nSpans: 32, nCleats: 72, spanH: 0.24, spanL: 1.45, cleatH: 0.14, cleatL: 0.28
+  };
   const trackSys = {
+    left:  SDK && SDK.buildClosedTrackSide ? SDK.buildClosedTrackSide(root, Object.assign({ sx: -1, tx: -4.75 }, trkOpts)) : null,
+    right: SDK && SDK.buildClosedTrackSide ? SDK.buildClosedTrackSide(root, Object.assign({ sx:  1, tx:  4.75 }, trkOpts)) : null,
     sprockets: trackSprockets, idlers: trackIdlers, roadWheelsL, roadWheelsR, rollersL: [], rollersR: []
   };
 
@@ -567,13 +536,13 @@ KK.VehicleBuilder.registerCar("p1000_ratte", function (ctx) {
     cockpit, tankTurretPivot, tankGunPitch, tankBarrelSlide, tankMainFlash, tankCoaxFlash,
     p140ApsFlash, p140XrayAnim, trackSys, matMainBarrelHot, matAutoBarrelHot,
     ratteRearTurrets, ratteAaTurrets,
-    plateText: "P1000-RT", hlY: 3.92, hlZ: 11.60, hlSpread: 3.75, roundHL: false
+    plateText: "P1000-RT", hlY: 3.85, hlZ: 15.45, hlSpread: 4.95, roundHL: false
   });
 });
 
 if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) {
   KK.CockpitBuilder.registerConfig("p1000_ratte", {
     arch: "military", style: "military_apc", rhd: false,
-    beltY: 4.85, roofY: 5.85, seatZ: 6.50, yFloor: 3.85, cabW: 3.80, windZ: 8.70, windY: 5.05, windTilt: -0.15, special: "t72_periscope"
+    beltY: 5.15, roofY: 6.25, seatZ: 8.60, yFloor: 3.95, cabW: 4.80, windZ: 11.60, windY: 5.35, windTilt: -0.15, special: "t72_periscope"
   });
 }

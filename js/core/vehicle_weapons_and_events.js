@@ -223,9 +223,17 @@ Object.assign(KK.Game.prototype, {
     }
     const beamCol = sh === "ap140" ? 0x7df9ff : (sh === "therm140" ? 0xff4500 : 0xffbe0b);
     if (twinSalvo && this._spawnBallisticTracerArc) {
-      const rightB = new THREE.Vector3(1, 0, 0).applyQuaternion(this.vehicle.quat).normalize();
-      for (const off of [-0.34, 0.34]) {
-        this._spawnBallisticTracerArc(mz.tipWorld.x + rightB.x * off, mz.tipWorld.y, mz.tipWorld.z + rightB.z * off, convDir140.x, convDir140.y, convDir140.z, hitDist140, v0140, g140, beamCol, 0.24);
+      const isRatteMain = (vs.vehicleId === "p1000_ratte");
+      let rightB = new THREE.Vector3(1, 0, 0).applyQuaternion(this.vehicle.quat).normalize();
+      if (isRatteMain && this.vehicleRig && this.vehicleRig.tankTurretPivot) {
+        const qTur = new THREE.Quaternion();
+        this.vehicleRig.tankTurretPivot.getWorldQuaternion(qTur);
+        rightB.set(1, 0, 0).applyQuaternion(qTur).normalize();
+      }
+      const bHalf = isRatteMain ? 1.58 : 0.34;
+      const bRad  = isRatteMain ? 0.34 : 0.24;
+      for (const off of [-bHalf, bHalf]) {
+        this._spawnBallisticTracerArc(mz.tipWorld.x + rightB.x * off, mz.tipWorld.y, mz.tipWorld.z + rightB.z * off, convDir140.x, convDir140.y, convDir140.z, hitDist140, v0140, g140, beamCol, bRad);
       }
     } else if (this._spawnBallisticTracerArc) {
       this._spawnBallisticTracerArc(mz.tipWorld.x, mz.tipWorld.y, mz.tipWorld.z, convDir140.x, convDir140.y, convDir140.z, hitDist140, v0140, g140, beamCol, 0.22);
