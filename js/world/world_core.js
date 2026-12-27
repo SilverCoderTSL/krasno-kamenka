@@ -2631,6 +2631,7 @@ KK.World = class World {
     if (this.megaBridgeGroup) skipSet.add(this.megaBridgeGroup);
     if (this.zolotoyCityGroup) skipSet.add(this.zolotoyCityGroup);
     if (this.zolotoyAirportGroup) skipSet.add(this.zolotoyAirportGroup);
+    if (this.waterMeshes) { for (const wm of this.waterMeshes) if (wm) skipSet.add(wm); }
     if (this.reconJets) { for (const j of this.reconJets) if (j && j.mesh) skipSet.add(j.mesh); }
     const box = new THREE.Box3();
     const center = new THREE.Vector3();
@@ -3132,7 +3133,7 @@ KK.World = class World {
     this.matTermite   = new THREE.MeshLambertMaterial({ color: 0x9c5a34 });
     this.geoSavGrass  = new THREE.ConeGeometry(0.68, 1.45, 5);
     this.geoTermite   = new THREE.ConeGeometry(1.15, 2.8, 7);
-    this.matWater = new THREE.MeshLambertMaterial({ color: 0x1b6278, emissive: 0x07202a, transparent: true, opacity: 0.78 });
+    this.matWater = new THREE.MeshLambertMaterial({ color: 0x1b6278, emissive: 0x07202a, transparent: true, opacity: 0.78, side: THREE.DoubleSide });
 
     // Shared reusable geometries (zero GPU leaks!)
     // TALLER TOWERING SIBERIAN TAIGA PINES (22m base height -> 21m to 40m tall!)
