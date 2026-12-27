@@ -2357,14 +2357,17 @@ Object.assign(KK.PlaneManager.prototype, {
           if (directTarget && directTarget.source === "patrol_jet") {
             this._destroyPatrolJet(directTarget.ref, game, m.kind === "AAM" ? "AAM SEEKER" : "AGM");
           } else if (directTarget && directTarget.source === "fortress_drone" && directTarget.ref) {
-            directTarget.ref.hp = 0;
-            if (game.aiFortress && game.aiFortress.applyExplosionAt) {
-              game.aiFortress.applyExplosionAt(m.gx, hitY, m.gz, 20.0, 320, game);
+            if (game.aiFortress && game.aiFortress.damageTarget && directTarget.ref.id) {
+              game.aiFortress.damageTarget(directTarget.ref.id, 9999, game, false);
+            } else if (game.aiFortress && game.aiFortress.applyExplosionAt) {
+              game.aiFortress.applyExplosionAt(m.gx, hitY, m.gz, 20.0, 9999, game);
+            } else {
+              directTarget.ref.hp = 0;
+              game.money = (game.money || 0) + 12000;
+              if (game.progression && game.progression.addXp) game.progression.addXp(320, "Destroyed UCAV Drone");
+              if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "DRONE SPLASHED!");
+              this.showCritBanner("💥 TARGET DESTROYED", "kill", "UCAV DRONE  •  +$12,000  •  +320 XP");
             }
-            game.money = (game.money || 0) + 1800;
-            if (game.progression && game.progression.addXp) game.progression.addXp(120, "Destroyed UCAV Drone");
-            if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "DRONE SPLASHED!");
-            this.showCritBanner("💥 TARGET DESTROYED", "kill", "UCAV DRONE  •  +$1,800  •  +120 XP");
           } else if (directTarget && directTarget.source === "local_spawned_plane" && directTarget.ref) {
             this.damageLocalPlane(directTarget.ref, 85, m.kind === "AAM" ? "MANPADS / AAM" : "AGM", game);
             if (game.showCombatHitmarker) game.showCombatHitmarker("kill", "AIRCRAFT HIT!");

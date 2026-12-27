@@ -1348,7 +1348,9 @@ KK.AiFortressSystem = class AiFortressSystem {
           game.progression.addXp(320, `Shot down ${target.label}`);
           game.progression.unlock("fortress_drone");
         }
-        if (game.ui) game.ui.toast(`💥 ${target.label} DESTROYED! +$12,000 & +320 XP!`);
+        if (game.planes && game.planes.showCritBanner) {
+          game.planes.showCritBanner("💥 TARGET DESTROYED", "kill", `${target.label}  •  +$12,000  •  +320 XP`);
+        }
       }
     } else if (isPillbox) {
       if (target.turret) {
@@ -1368,7 +1370,9 @@ KK.AiFortressSystem = class AiFortressSystem {
       if (grantReward && game) {
         game.money = (game.money || 0) + (target.bounty || 5500);
         if (game.progression) game.progression.addXp(180, `Cleared ${target.label}`);
-        if (game.ui) game.ui.toast(`💥 BUNKER CLEARED: ${target.label}! +$${(target.bounty || 5500).toLocaleString()} & +180 XP!`);
+        if (game.planes && game.planes.showCritBanner) {
+          game.planes.showCritBanner("💥 TARGET DESTROYED", "kill", `${target.label} CLEARED  •  +$${(target.bounty || 5500).toLocaleString()}  •  +180 XP`);
+        }
       }
     } else {
       if (target.turret) {
@@ -1398,8 +1402,8 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
       if (rem === 0 && !this.vaultUnlocked) {
         this._unlockGoldVault(game);
-      } else if (grantReward && game && game.ui) {
-        game.ui.toast(`💥 ${target.label} DESTROYED! +$${(target.bounty || 10000).toLocaleString()} • ${rem}/15 Defenses Left!`);
+      } else if (grantReward && game && game.planes && game.planes.showCritBanner) {
+        game.planes.showCritBanner("💥 TARGET DESTROYED", "kill", `${target.label}  •  +$${(target.bounty || 10000).toLocaleString()}  •  ${rem}/15 DEFENSES LEFT`);
       }
     }
   }
