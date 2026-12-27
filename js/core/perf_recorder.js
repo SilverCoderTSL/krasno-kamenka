@@ -227,7 +227,7 @@ KK.PerfRecorder = class PerfRecorder {
         else if (g.entities && g.entities.npcTraffic && g.entities.npcTraffic.some(tc => tc && tc.rig && tc.rig.root === child)) lbl = "NPC Traffic";
         else if (g.entities && ((g.entities.deers && g.entities.deers.some(a => a && a.mesh === child)) || (g.entities.townNpcs && g.entities.townNpcs.some(p => p && p.mesh === child)))) lbl = "Wildlife & NPCs";
         else if (g.weather && (child === g.weather.skyDome || child === g.weather.cloudGroup || child === g.weather.rainLines || child === g.weather.snowPoints || child === g.weather.sunRayGroup || child === g.weather.stars || child === g.weather.sunOrb || child === g.weather.moonOrb)) lbl = "Weather & Sky";
-        else if (g.aiFortress && child === g.aiFortress.group) lbl = "Bastion-140";
+        else if (g.aiFortress && (child === g.aiFortress.root || child === g.aiFortress.group || (g.aiFortress.drones && g.aiFortress.drones.some(dr => dr && dr.mesh === child)) || (g.aiFortress.interceptors && g.aiFortress.interceptors.some(jt => jt && jt.mesh === child)))) lbl = "Bastion-140";
         else if (g.particles && child === g.particles.points) lbl = "Particles";
         else if (g.police && Array.isArray(g.police.cars) && g.police.cars.some(pc => pc && pc.rig && pc.rig.root === child)) lbl = "Police Cars";
         else if (g.cryptids && Array.isArray(g.cryptids.entities) && g.cryptids.entities.some(ce => ce && ce.mesh === child)) lbl = "Cryptids";

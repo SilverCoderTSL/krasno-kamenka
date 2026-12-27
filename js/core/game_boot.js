@@ -173,7 +173,7 @@ KK.Game = class Game {
     this._tmpLookLocal = new THREE.Vector3();
     this._tmpMuzzle = new THREE.Vector3();
     this._tmpBarrelDir = new THREE.Vector3();
-    this._shadowStride = (_bootGfx === "potato" || _bootGfx === "low") ? 2 : 1;
+    this._shadowStride = (_bootGfx === "potato" || _bootGfx === "low" || _bootGfx === "med") ? 2 : 1;
     this._gunRecoilKick = 0;
     this._driveSwayX = 0;
   }

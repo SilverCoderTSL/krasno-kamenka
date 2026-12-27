@@ -2882,7 +2882,7 @@ KK.World = class World {
       if (!g.attributes || !g.attributes.position) return;
 
       const mat = o.material;
-      if (canVcCollapse(mat)) {
+      if (!(opts && opts.noVcCollapse) && canVcCollapse(mat)) {
         const isBasic = (mat.type === "MeshBasicMaterial");
         const rgh = typeof mat.roughness === "number" ? mat.roughness : 0.85;
         const met = typeof mat.metalness === "number" ? mat.metalness : 0.08;

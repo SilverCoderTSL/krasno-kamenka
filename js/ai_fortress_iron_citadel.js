@@ -393,6 +393,9 @@ window.KK = window.KK || {};
         eye.position.set(0, 0.36, 6.4); dGrp.add(eye);
       }
 
+      if (KK.mergeStaticGroup) {
+        KK.mergeStaticGroup(dGrp, null, { castShadow: false, receiveShadow: false });
+      }
       return dGrp;
     },
 
@@ -465,6 +468,9 @@ window.KK = window.KK || {};
       }
       root.add(tailGrp);
 
+      if (KK.mergeStaticGroup) {
+        KK.mergeStaticGroup(root, new Set(abCones), { castShadow: false, receiveShadow: false });
+      }
       root.userData = { wingGroups, tailGrp, abCones };
       return root;
     },

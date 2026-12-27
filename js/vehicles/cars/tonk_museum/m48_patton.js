@@ -544,6 +544,25 @@ KK.VehicleBuilder.registerCar("tm_m48_patton", function(ctx) {
 
   TM.registerShellMats(chassis, [matHull, matCastTurret, matTurretPlain, matUsDecal, matDark, matSteel, matSteelDk, matTrack, matWood, matCanvas, matBrass, matOpticGreen, matMainBarrelHot]);
 
+  // v32.41.1 PERF: Batch static exterior meshes (with noVcCollapse so X-Ray shell transparency stays 100% intact!)
+  if (KK.mergeStaticGroup) {
+    const _mWheel = (list) => {
+      for (let i = 0; i < list.length; i++) {
+        KK.mergeStaticGroup(list[i], null, { castShadow: false, receiveShadow: true, noVcCollapse: true });
+      }
+    };
+    _mWheel(trackSprockets);
+    _mWheel(trackIdlers);
+    _mWheel(roadWheelsL);
+    _mWheel(roadWheelsR);
+    _mWheel(rollersL);
+    _mWheel(rollersR);
+    KK.mergeStaticGroup(p140RwsPivot, new Set([p140RwsGunPitch]), { castShadow: false, receiveShadow: true, noVcCollapse: true });
+    KK.mergeStaticGroup(tankTurretPivot, new Set([tankGunPitch, p140RwsPivot, ant]), { castShadow: true, receiveShadow: true, noVcCollapse: true });
+    const hullSkip = new Set([tankTurretPivot, ...trackSprockets, ...trackIdlers, ...roadWheelsL, ...roadWheelsR, ...rollersL, ...rollersR]);
+    KK.mergeStaticGroup(chassis, hullSkip, { castShadow: true, receiveShadow: true, noVcCollapse: true });
+  }
+
   // Historical M48A3 4-Man X-Ray: Center Driver Flanked by Twin Front Hull Racks + Turret Bustle Ready Rack
   p140XrayAnim = TM.buildWarThunderXray(tankTurretPivot, tankGunPitch, {
     engW: 1.48, engH: 0.66, engL: 1.85, engY: 1.08, engZ: -1.92,

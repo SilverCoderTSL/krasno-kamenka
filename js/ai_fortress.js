@@ -1167,6 +1167,66 @@ KK.AiFortressSystem = class AiFortressSystem {
       });
     }
 
+    // v32.41.1 PERF: Collapse ~2,200 unmerged Bastion-140 static meshes (trenches, sandbags, boulders,
+    // blast walls, ruins, hedgehogs, barbettes, gold bars & static turret/barrel/radar assemblies) into
+    // ~100 batched draw calls! Eliminates the 2,498-draw-call WebGL CPU bottleneck during fortress raids.
+    if (KK.mergeStaticGroup) {
+      const rootSkip = new Set();
+      if (this.vaultShield) rootSkip.add(this.vaultShield);
+      if (this.goldPileGroup) {
+        rootSkip.add(this.goldPileGroup);
+        const goldSkip = new Set();
+        if (this.goldBeacon) goldSkip.add(this.goldBeacon);
+        if (this.goldHalo) goldSkip.add(this.goldHalo);
+        KK.mergeStaticGroup(this.goldPileGroup, goldSkip, { castShadow: false, receiveShadow: false });
+      }
+      for (let i = 0; i < this.spotlights.length; i++) {
+        if (this.spotlights[i] && this.spotlights[i].piv) rootSkip.add(this.spotlights[i].piv);
+      }
+      for (let i = 0; i < this.pillboxes.length; i++) {
+        const pb = this.pillboxes[i];
+        if (!pb || !pb.turret) continue;
+        rootSkip.add(pb.turret);
+        const pbSkip = new Set();
+        if (pb.statusLed) pbSkip.add(pb.statusLed);
+        if (pb.barrelMeshes) for (let j = 0; j < pb.barrelMeshes.length; j++) pbSkip.add(pb.barrelMeshes[j]);
+        if (pb.muzzleFlashes) for (let j = 0; j < pb.muzzleFlashes.length; j++) pbSkip.add(pb.muzzleFlashes[j]);
+        KK.mergeStaticGroup(pb.turret, pbSkip, { castShadow: false, receiveShadow: true });
+      }
+      for (let i = 0; i < this.installations.length; i++) {
+        const inst = this.installations[i];
+        if (!inst || !inst.turret) continue;
+        rootSkip.add(inst.turret);
+        const tSkip = new Set();
+        if (inst.barrelPiv) tSkip.add(inst.barrelPiv);
+        if (inst.radarDish) tSkip.add(inst.radarDish);
+        if (inst.statusLed) tSkip.add(inst.statusLed);
+        if (inst.emitterRing) tSkip.add(inst.emitterRing);
+        KK.mergeStaticGroup(inst.turret, tSkip, { castShadow: false, receiveShadow: true });
+        if (inst.radarDish) {
+          const rSkip = inst.emitterRing ? new Set([inst.emitterRing]) : null;
+          KK.mergeStaticGroup(inst.radarDish, rSkip, { castShadow: false, receiveShadow: true });
+        }
+        if (inst.barrelPiv) {
+          const bpSkip = new Set();
+          if (inst.barrelMeshes) {
+            for (let j = 0; j < inst.barrelMeshes.length; j++) {
+              const bm = inst.barrelMeshes[j];
+              bpSkip.add(bm);
+              if (bm && bm.isGroup) {
+                const bmSkip = new Set();
+                if (inst.muzzleFlashes) for (let k = 0; k < inst.muzzleFlashes.length; k++) bmSkip.add(inst.muzzleFlashes[k]);
+                KK.mergeStaticGroup(bm, bmSkip, { castShadow: false, receiveShadow: true });
+              }
+            }
+          }
+          if (inst.muzzleFlashes) for (let j = 0; j < inst.muzzleFlashes.length; j++) bpSkip.add(inst.muzzleFlashes[j]);
+          KK.mergeStaticGroup(inst.barrelPiv, bpSkip, { castShadow: false, receiveShadow: true });
+        }
+      }
+      KK.mergeStaticGroup(this.root, rootSkip, { castShadow: false, receiveShadow: true });
+    }
+
     // Rebuild world spatial hash once so player/vehicles physically collide with all new cover!
     if (this.world && typeof this.world._buildBuildingSpatialGrid === "function") {
       this.world._buildBuildingSpatialGrid();
