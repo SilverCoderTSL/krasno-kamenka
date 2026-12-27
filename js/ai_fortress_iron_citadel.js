@@ -543,7 +543,7 @@ window.KK = window.KK || {};
         // Fire visual rotary 30mm tracer burst toward the incoming missile
         const mz = this._getMuzzleWorldPos(inst);
         const dl = Math.hypot(dx, dy, dz) || 1;
-        this._fireFortressShell(mz.x, mz.y, mz.z, (dx / dl) * 880, (dy / dl) * 880, (dz / dl) * 880, "aa", game, Math.max(40, bestD * 0.92));
+        this._fireFortressShell(mz.x, mz.y, mz.z, (dx / dl) * 920, (dy / dl) * 920, (dz / dl) * 920, "mg", game, 0);
         inst.flashTimer = 0.08;
         if (inst.muzzleFlashes) {
           for (let f = 0; f < inst.muzzleFlashes.length; f++) {
@@ -727,17 +727,17 @@ window.KK = window.KK || {};
         // Visual damage FX: engine fire/smoke & wing fuel vapor!
         jet.smokeCd -= stepDt;
         if (jet.smokeCd <= 0 && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
-          jet.smokeCd = 0.065;
+          jet.smokeCd = 0.14;
           if (engAvg < 0.65) {
             const onFire = engAvg < 0.35;
             game.particles.emitRGB(
               jet.gx, jet.gy, jet.gz,
               (Math.random() - 0.5) * 2, 0.8, (Math.random() - 0.5) * 2,
               onFire ? 1.0 : 0.16, onFire ? 0.38 : 0.16, onFire ? 0.06 : 0.18,
-              onFire ? 2.4 : 2.1, 0.1, 2.2
+              onFire ? 2.2 : 1.9, 0.1, 1.8
             );
           } else if (wingAvg < 0.6) {
-            game.particles.emitRGB(jet.gx, jet.gy, jet.gz, 0, 0.2, 0, 0.88, 0.92, 0.98, 1.35, -0.1, 1.4);
+            game.particles.emitRGB(jet.gx, jet.gy, jet.gz, 0, 0.2, 0, 0.88, 0.92, 0.98, 1.25, -0.1, 1.1);
           }
         }
         // Toggle damaged engine afterburner cone off if engine is dead
@@ -763,11 +763,11 @@ window.KK = window.KK || {};
                   m.targetRef = null;
                 }
                 if (game.particles) {
-                  for (let f = 0; f < 4; f++) {
+                  for (let f = 0; f < 3; f++) {
                     game.particles.emitRGB(
                       jet.gx + (Math.random() - 0.5) * 4, jet.gy - 1.5, jet.gz + (Math.random() - 0.5) * 4,
                       (Math.random() - 0.5) * 18, -8 - Math.random() * 6, (Math.random() - 0.5) * 18,
-                      1.0, 0.92, 0.55, 2.2, -4.0, 2.2
+                      1.0, 0.92, 0.55, 2.0, -4.0, 1.8
                     );
                   }
                 }
@@ -833,30 +833,31 @@ window.KK = window.KK || {};
         jet.vy = -Math.sin(jet.pitch) * spd;
         jet.vz = Math.cos(jet.yaw) * cp * spd;
         jet.gx += jet.vx * stepDt;
-        jet.gy = Math.max(this._groundY(jet.gx, jet.gz) + 42, jet.gy + jet.vy * stepDt);
+        const nextJy = jet.gy + jet.vy * stepDt;
+        jet.gy = (nextJy > this.plateauY + 65) ? nextJy : Math.max(this._groundY(jet.gx, jet.gz) + 42, nextJy);
         jet.gz += jet.vz * stepDt;
 
-        // Weapons: 30mm nose cannon + BVR/dogfight AAMs!
+        // Weapons: 30mm nose autocannon tracers (MG, no flak clouds!) + BVR/dogfight AAMs!
         if (engaging && jet.tacticState !== "break_off") {
           const toPx = px - jet.gx, toPy = py - jet.gy, toPz = pz - jet.gz;
           const fwdDot = (jet.vx * toPx + jet.vy * toPy + jet.vz * toPz) / (spd * dP3);
           jet.gunCd -= stepDt;
           jet.mslCd -= stepDt;
           if (dP3 < 1950 && fwdDot > 0.78 && jet.gunCd <= 0) {
-            jet.gunCd = jet.isAce ? 0.24 : 0.36;
-            const sSpd = 840;
+            jet.gunCd = jet.isAce ? 0.16 : 0.24;
+            const sSpd = 920;
             const tof = dP3 / sSpd;
             const lx = (px + pvx * tof * 0.96) - jet.gx;
             const ly = (py + pvy * tof * 0.96) - jet.gy;
             const lz = (pz + pvz * tof * 0.96) - jet.gz;
             const ll = Math.hypot(lx, ly, lz) || 1;
-            const spr = jet.isAce ? 0.009 : 0.014;
+            const spr = jet.isAce ? 0.008 : 0.013;
             const rx = lx / ll + (Math.random() - 0.5) * spr * 2;
             const ry = ly / ll + (Math.random() - 0.5) * spr * 2;
             const rz = lz / ll + (Math.random() - 0.5) * spr * 2;
             const rl = Math.hypot(rx, ry, rz) || 1;
-            this._fireFortressShell(jet.gx + (jet.vx / spd) * 7.5, jet.gy - 0.6, jet.gz + (jet.vz / spd) * 7.5, (rx / rl) * sSpd, (ry / rl) * sSpd, (rz / rl) * sSpd, "aa", game, ap ? Math.max(80, dP3 * 0.98) : 0);
-            if (dP3 < 1600) this._playWw2Sound("flak_fire", 0.78, dP3, game);
+            this._fireFortressShell(jet.gx + (jet.vx / spd) * 7.5, jet.gy - 0.6, jet.gz + (jet.vz / spd) * 7.5, (rx / rl) * sSpd, (ry / rl) * sSpd, (rz / rl) * sSpd, "mg", game, 0);
+            if (dP3 < 1600) this._playWw2Sound("mg_rip", 0.78, dP3, game);
           }
           if (ap && dP3 > 480 && dP3 < 4600 && fwdDot > 0.72 && jet.mslCd <= 0 && game.planes && game.planes._spawnGuidedMissile) {
             jet.mslCd = jet.isAce ? (6.5 + Math.random() * 2.5) : (9.5 + Math.random() * 3.5);

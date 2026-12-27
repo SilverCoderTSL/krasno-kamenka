@@ -1773,6 +1773,11 @@ KK.AiFortressSystem = class AiFortressSystem {
     const atten = Math.max(0.05, Math.min(1.0, 1.0 - dist / 2600));
     const vol = Math.max(0.02, Math.min(1.0, intensity * atten));
     if (vol <= 0.025) return;
+    const nowMs = performance.now();
+    if (!this._sfxLastMs) this._sfxLastMs = {};
+    const minGap = (kind === "mg_rip" || kind === "flak_fire" || kind === "flak_burst") ? 85 : 55;
+    if (nowMs - (this._sfxLastMs[kind] || 0) < minGap) return;
+    this._sfxLastMs[kind] = nowMs;
 
     // Prefer dedicated game.audio hooks when present, but layer procedural WW2 foley & delayed echoes
     if (game && game.audio) {
@@ -1975,12 +1980,19 @@ KK.AiFortressSystem = class AiFortressSystem {
   }
 
   _fireFortressShell(ox, oy, oz, vx, vy, vz, kind, game, fuseDist = 0) {
-    if (this.activeShells.length >= 135) return;
+    if (this.activeShells.length >= 72) return;
     const col = kind === "coast" ? 0xff7b1c : (kind === "mg" ? 0xffb833 : 0xff331a);
-    const mesh = this._buildShellMesh(kind);
+    if (!this._shellPool) this._shellPool = { coast: [], aa: [], mg: [] };
+    const pool = this._shellPool[kind] || (this._shellPool[kind] = []);
+    let mesh = pool.length > 0 ? pool.pop() : null;
+    if (!mesh) {
+      mesh = this._buildShellMesh(kind);
+      this.scene.add(mesh);
+    } else {
+      mesh.visible = true;
+    }
     this.world.toLocal(ox, oy, oz, mesh.position);
     mesh.lookAt(mesh.position.x + vx, mesh.position.y + vy, mesh.position.z + vz);
-    this.scene.add(mesh);
     this.activeShells.push({
       mesh, kind,
       gx: ox, gy: oy, gz: oz,
@@ -1988,60 +2000,43 @@ KK.AiFortressSystem = class AiFortressSystem {
       traveled: 0,
       smokeAccum: 0,
       fuseDist: fuseDist || 0,
-      life: kind === "coast" ? 8.5 : (kind === "mg" ? 2.1 : 3.8),
+      life: kind === "coast" ? 8.5 : (kind === "mg" ? 2.2 : 3.4),
       nearMissDone: false,
       whistleDone: false
     });
-    // Dirty muzzle blast & cordite smoke puff at barrel tip
-    if (game && game.particles) {
+    // Lean muzzle blast puff (avoid particle flooding during intense AA/MG fire!)
+    if (game && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
       const spd = Math.hypot(vx, vy, vz) || 1;
       const nx = vx / spd, ny = vy / spd, nz = vz / spd;
       if (kind === "coast") {
-        game.particles.emitRGB(ox, oy, oz, nx * 14, ny * 14 + 2.5, nz * 14, 1.0, 0.55, 0.14, 7.5, 0.2, 0.32);
-        for (let p = 0; p < 4; p++) {
-          game.particles.emitRGB(
-            ox + (Math.random() - 0.5) * 3.0, oy + (Math.random() - 0.5) * 2.5, oz + (Math.random() - 0.5) * 3.0,
-            nx * (6 + Math.random() * 8) + (Math.random() - 0.5) * 6,
-            ny * (6 + Math.random() * 8) + 2.2,
-            nz * (6 + Math.random() * 8) + (Math.random() - 0.5) * 6,
-            0.22, 0.21, 0.20, 6.2 + Math.random() * 2.8, -0.35, 2.4
-          );
-        }
-      } else if (kind === "aa") {
-        game.particles.emitRGB(ox, oy, oz, nx * 10, ny * 10 + 1.2, nz * 10, 1.0, 0.48, 0.12, 3.6, 0.1, 0.20);
-        game.particles.emitRGB(ox, oy, oz, nx * 4 + (Math.random() - 0.5) * 3, ny * 4 + 1.5, nz * 4 + (Math.random() - 0.5) * 3, 0.28, 0.27, 0.26, 3.2, -0.2, 1.35);
-      } else if (Math.random() < 0.45) {
-        game.particles.emitRGB(ox, oy, oz, nx * 5, ny * 5 + 0.8, nz * 5, 0.42, 0.40, 0.36, 1.35, -0.15, 0.65);
+        game.particles.emitRGB(ox, oy, oz, nx * 14, ny * 14 + 2.5, nz * 14, 1.0, 0.55, 0.14, 7.2, 0.2, 0.28);
+        game.particles.emitRGB(ox, oy, oz, nx * 6, ny * 6 + 2.0, nz * 6, 0.22, 0.21, 0.20, 6.0, -0.35, 1.8);
+      } else if (kind === "aa" && Math.random() < 0.40) {
+        game.particles.emitRGB(ox, oy, oz, nx * 8, ny * 8 + 1.2, nz * 8, 1.0, 0.48, 0.12, 3.2, 0.1, 0.18);
       }
     }
-    if (game && game._spawnTracerBeam) {
-      const tLen = kind === "coast" ? 28 : (kind === "mg" ? 18 : 24);
+    if (kind === "coast" && game && game._spawnTracerBeam) {
       const spd = Math.hypot(vx, vy, vz) || 1;
-      game._spawnTracerBeam(ox, oy, oz, ox + (vx / spd) * tLen, oy + (vy / spd) * tLen, oz + (vz / spd) * tLen, col, kind === "coast" ? 0.14 : (kind === "mg" ? 0.065 : 0.085));
+      game._spawnTracerBeam(ox, oy, oz, ox + (vx / spd) * 28, oy + (vy / spd) * 28, oz + (vz / spd) * 28, col, 0.12);
     }
   }
 
   _spawnFlakCloud(gx, gy, gz, game) {
     if (!game || !game.particles) return;
-    // Blinding incandescent orange-white shrapnel core + hot sparks
-    game.particles.emitRGB(gx, gy, gz, 0, 0.3, 0, 1.0, 0.68, 0.22, 7.4, 0.0, 0.24);
-    for (let s = 0; s < 5; s++) {
-      game.particles.emitRGB(
-        gx, gy, gz,
-        (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 26, (Math.random() - 0.5) * 26,
-        1.0, 0.45, 0.10, 1.6, -9.8, 0.55
-      );
-    }
-    // Thick, dirty charcoal-black WW2 flak smoke puffs that hang & drift in the sky
-    for (let k = 0; k < 8; k++) {
-      const spread = (k < 3) ? 4.2 : 9.5;
-      const shade = 0.05 + Math.random() * 0.06;
+    const nowMs = performance.now();
+    if (nowMs - (this._lastFlakCloudMs || 0) < 85) return;
+    this._lastFlakCloudMs = nowMs;
+    // Crisp incandescent flak flash core + 3 punchy dark smoke puffs (prevents GPU overdraw tanking FPS!)
+    game.particles.emitRGB(gx, gy, gz, 0, 0.3, 0, 1.0, 0.68, 0.22, 6.2, 0.0, 0.20);
+    for (let k = 0; k < 3; k++) {
+      const spread = (k === 0) ? 2.8 : 6.2;
+      const shade = 0.06 + Math.random() * 0.05;
       game.particles.emitRGB(
         gx + (Math.random() - 0.5) * spread,
         gy + (Math.random() - 0.5) * spread,
         gz + (Math.random() - 0.5) * spread,
-        (Math.random() - 0.5) * 2.4, 0.6 + Math.random() * 1.4, (Math.random() - 0.5) * 2.4,
-        shade, shade, shade + 0.01, 9.2 + Math.random() * 5.2, 0.04, 6.8 + Math.random() * 2.6
+        (Math.random() - 0.5) * 1.8, 0.5 + Math.random() * 1.0, (Math.random() - 0.5) * 1.8,
+        shade, shade, shade + 0.01, 6.2 + Math.random() * 2.4, 0.04, 2.4 + Math.random() * 0.8
       );
     }
   }
@@ -2317,8 +2312,8 @@ KK.AiFortressSystem = class AiFortressSystem {
               if (dist < 2500) this._playWw2Sound("coast_fire", 1.0 + escalation * 0.2, dist, game);
             } else {
               const isCiws = (inst.kind === "ciws");
-              inst.burstCd = isCiws ? 0.045 : Math.max(0.05, (0.085 - escalation * 0.02) * (1.0 - airDesperation * 0.18));
-              const projSpd = isCiws ? 880 : (playerAirborne ? 740 : 680);
+              inst.burstCd = isCiws ? 0.055 : Math.max(0.06, (0.09 - escalation * 0.02) * (1.0 - airDesperation * 0.18));
+              const projSpd = isCiws ? 920 : (playerAirborne ? 740 : 680);
               const tof = dist / projSpd;
               // Curtain/box-barrage bias: alternate leading ahead vs slightly behind flight path on air targets
               const curtainBias = (playerAirborne && !lowAltStrafer && !isCiws) ? (((i + inst.burstLeft) % 2 === 0 ? 1.04 : 0.90)) : 0.98;
@@ -2331,8 +2326,8 @@ KK.AiFortressSystem = class AiFortressSystem {
               const ry = ly / ll + (Math.random() - 0.5) * spread * 2;
               const rz = lz / ll + (Math.random() - 0.5) * spread * 2;
               const rl = Math.hypot(rx, ry, rz) || 1;
-              const fuseD = playerAirborne ? Math.max(70, dist * (0.93 + Math.random() * 0.15)) : 0;
-              this._fireFortressShell(mz.x, mz.y, mz.z, (rx / rl) * projSpd, (ry / rl) * projSpd, (rz / rl) * projSpd, "aa", game, fuseD);
+              const fuseD = (!isCiws && playerAirborne) ? Math.max(70, dist * (0.93 + Math.random() * 0.15)) : 0;
+              this._fireFortressShell(mz.x, mz.y, mz.z, (rx / rl) * projSpd, (ry / rl) * projSpd, (rz / rl) * projSpd, isCiws ? "mg" : "aa", game, fuseD);
               inst.recoilOff = 0.85;
               inst.flashTimer = 0.055;
               if (inst.muzzleFlashes) {
@@ -2340,7 +2335,7 @@ KK.AiFortressSystem = class AiFortressSystem {
                 inst.muzzleFlashes[fIdx].visible = true;
                 inst.muzzleFlashes[fIdx].rotation.z = Math.random() * Math.PI * 2;
               }
-              if (dist < 1850) this._playWw2Sound("flak_fire", 0.92 + escalation * 0.2 + airDesperation * 0.15, dist, game);
+              if (dist < 1850) this._playWw2Sound(isCiws ? "mg_rip" : "flak_fire", 0.92 + escalation * 0.2 + airDesperation * 0.15, dist, game);
             }
           }
           continue;
@@ -2597,7 +2592,8 @@ KK.AiFortressSystem = class AiFortressSystem {
         dr.vy = -Math.sin(dr.pitch) * spd;
         dr.vz = Math.cos(dr.yaw) * cp * spd;
         dr.gx += dr.vx * stepDt;
-        dr.gy = Math.max(this._groundY(dr.gx, dr.gz) + 28, dr.gy + dr.vy * stepDt);
+        const nextDrY = dr.gy + dr.vy * stepDt;
+        dr.gy = (nextDrY > this.plateauY + 55) ? nextDrY : Math.max(this._groundY(dr.gx, dr.gz) + 28, nextDrY);
         dr.gz += dr.vz * stepDt;
 
         if (engaging && dP3Now < 1850 && dr.tacticState !== "break_off") {
@@ -2608,10 +2604,11 @@ KK.AiFortressSystem = class AiFortressSystem {
           dr.mslCd -= stepDt;
           const fireCone = (dr.tacticState === "dive_attack") ? 0.58 : 0.70;
           if (fwdDot > fireCone && dr.gunCd <= 0) {
-            dr.gunCd = ((dr.tacticState === "dive_attack" ? 0.36 : 0.54) + Math.random() * 0.22) * (1.0 - escalation * 0.22);
-            const sSpd = 720;
+            // Fast realistic aircraft machine-gun / 20mm autocannon tracers (NO flak clouds!)
+            dr.gunCd = ((dr.tacticState === "dive_attack" ? 0.16 : 0.26) + Math.random() * 0.10) * (1.0 - escalation * 0.20);
+            const sSpd = 840;
             const tofD = dP3 / sSpd;
-            const spr = (dr.tacticState === "dive_attack" ? 0.010 : 0.015) * (1.0 - escalation * 0.2);
+            const spr = (dr.tacticState === "dive_attack" ? 0.009 : 0.014) * (1.0 - escalation * 0.2);
             const lxD = (px + pvx * tofD * 0.98) - dr.gx;
             const lyD = (py + pvy * tofD * 0.98) - dr.gy;
             const lzD = (pz + pvz * tofD * 0.98) - dr.gz;
@@ -2620,9 +2617,8 @@ KK.AiFortressSystem = class AiFortressSystem {
             const ry = lyD / llD + (Math.random() - 0.5) * spr * 2;
             const rz = lzD / llD + (Math.random() - 0.5) * spr * 2;
             const rl = Math.hypot(rx, ry, rz) || 1;
-            const fuseD = ap ? Math.max(65, dP3 * (0.95 + Math.random() * 0.12)) : 0;
-            this._fireFortressShell(dr.gx + (dr.vx / spd) * 4.8, dr.gy - 0.5, dr.gz + (dr.vz / spd) * 4.8, (rx / rl) * sSpd, (ry / rl) * sSpd, (rz / rl) * sSpd, "aa", game, fuseD);
-            if (dP3 < 1500) this._playWw2Sound("flak_fire", 0.72, dP3, game);
+            this._fireFortressShell(dr.gx + (dr.vx / spd) * 4.8, dr.gy - 0.5, dr.gz + (dr.vz / spd) * 4.8, (rx / rl) * sSpd, (ry / rl) * sSpd, (rz / rl) * sSpd, "mg", game, 0);
+            if (dP3 < 1500) this._playWw2Sound("mg_rip", 0.72, dP3, game);
           }
           // Tier 2 fires single AAM; Tier 3 REAPER-X fires twin AAM salvos!
           if ((dr.tier || 1) >= 2 && ap && fwdDot > 0.70 && dr.mslCd <= 0 && dP3 > 280 && dP3 < 2200) {
@@ -2655,41 +2651,46 @@ KK.AiFortressSystem = class AiFortressSystem {
     }
 
     // ========================================================================
-    // UPDATE ACTIVE FORTRESS SHELLS — COVER BLOCKING + SWEPT HIT DETECTION!
+    // UPDATE ACTIVE FORTRESS SHELLS — POOLED + ALTITUDE-CULLED COVER & TERRAIN!
     // ========================================================================
+    const coverCeilY = this.plateauY + 38.0;
+    const terrainCheckY = this.plateauY + 42.0;
     for (let i = this.activeShells.length - 1; i >= 0; i--) {
       const sh = this.activeShells[i];
       sh.life -= stepDt;
       const prevGx = sh.gx, prevGy = sh.gy, prevGz = sh.gz;
       if (sh.kind === "coast") sh.vy -= 18.0 * stepDt;
-      else if (sh.kind === "mg") sh.vy -= 3.5 * stepDt;
+      else if (sh.kind === "mg") sh.vy -= 2.2 * stepDt;
       const stepX = sh.vx * stepDt, stepY = sh.vy * stepDt, stepZ = sh.vz * stepDt;
       sh.gx += stepX; sh.gy += stepY; sh.gz += stepZ;
       sh.traveled += Math.hypot(stepX, stepY, stepZ);
       this.world.toLocal(sh.gx, sh.gy, sh.gz, sh.mesh.position);
-      sh.mesh.lookAt(sh.mesh.position.x + sh.vx, sh.mesh.position.y + sh.vy, sh.mesh.position.z + sh.vz);
+      if (sh.kind === "coast") {
+        sh.mesh.lookAt(sh.mesh.position.x + sh.vx, sh.mesh.position.y + sh.vy, sh.mesh.position.z + sh.vz);
+      }
 
-      // In-flight WW2 shell smoke wake (thick sooty trail on 203mm shells, thin grey cordite trail on 37mm AA)
-      if (game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
+      // Throttled in-flight shell smoke wake (skip for fast MG tracers to save GPU fill-rate)
+      if (sh.kind !== "mg" && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
         sh.smokeAccum += stepDt;
-        if (sh.kind === "coast" && sh.smokeAccum >= 0.045) {
+        if (sh.kind === "coast" && sh.smokeAccum >= 0.09) {
           sh.smokeAccum = 0;
           game.particles.emitRGB(
             sh.gx + (Math.random() - 0.5) * 0.6, sh.gy + (Math.random() - 0.5) * 0.6, sh.gz + (Math.random() - 0.5) * 0.6,
             (Math.random() - 0.5) * 1.4, 0.9 + Math.random() * 0.8, (Math.random() - 0.5) * 1.4,
-            0.16, 0.15, 0.14, 2.3 + Math.random() * 1.1, 0.05, 1.45
+            0.16, 0.15, 0.14, 2.2 + Math.random() * 0.9, 0.05, 1.15
           );
-        } else if (sh.kind === "aa" && sh.smokeAccum >= 0.075 && sh.traveled > 35) {
+        } else if (sh.kind === "aa" && sh.smokeAccum >= 0.18 && sh.traveled > 40) {
           sh.smokeAccum = 0;
           game.particles.emitRGB(
             sh.gx, sh.gy, sh.gz,
             (Math.random() - 0.5) * 0.8, 0.4, (Math.random() - 0.5) * 0.8,
-            0.34, 0.34, 0.36, 1.15, 0.02, 0.65
+            0.34, 0.34, 0.36, 1.05, 0.02, 0.48
           );
         }
       }
 
-      const segDistToPlayer = Math.sqrt(this._segDistSqToPoint(prevGx, prevGy, prevGz, sh.gx, sh.gy, sh.gz, px, py, pz));
+      const segDistSqToPlayer = this._segDistSqToPoint(prevGx, prevGy, prevGz, sh.gx, sh.gy, sh.gz, px, py, pz);
+      const segDistToPlayer = (segDistSqToPlayer < 265 * 265) ? Math.sqrt(segDistSqToPlayer) : 9999;
 
       if (!sh.whistleDone && sh.kind === "coast" && sh.vy < -4 && segDistToPlayer < 175.0) {
         sh.whistleDone = true;
@@ -2706,26 +2707,36 @@ KK.AiFortressSystem = class AiFortressSystem {
 
       let hit = false;
 
-      // 0. PHYSICAL COVER INTERCEPTION (Boulders, Trenches, Concrete Walls & Ruined Houses stop bullets & shells!)
-      const coverHit = (sh.traveled > 14.0) ? this._checkCoverSegmentHit(prevGx, prevGy, prevGz, sh.gx, sh.gy, sh.gz) : null;
+      // 0. PHYSICAL COVER INTERCEPTION — SKIP COMPLETELY FOR HIGH-ALTITUDE AIRBORNE SHELLS (massive CPU win!)
+      const nearCoverAlt = (prevGy <= coverCeilY || sh.gy <= coverCeilY);
+      const coverHit = (nearCoverAlt && sh.traveled > 14.0) ? this._checkCoverSegmentHit(prevGx, prevGy, prevGz, sh.gx, sh.gy, sh.gz) : null;
       if (coverHit) {
         hit = true;
-        if (game.particles && segDistToPlayer < 260) {
+        if (game.particles && segDistToPlayer < 240) {
           if (sh.kind === "coast") {
             game.particles.emitCrashBurst(coverHit.x, coverHit.y, coverHit.z, 3.8, "rock", game.weather ? game.weather.weather : "clear");
             if (segDistToPlayer < 140) this._playWw2Sound("heavy_thud", Math.max(0.35, 1.0 - segDistToPlayer / 140), segDistToPlayer, game);
             if (segDistToPlayer < 35) game.cameraShake = Math.max(game.cameraShake || 0, 0.55);
           } else {
-            // Concrete / granite spark & dust chip off cover right in front of you!
-            game.particles.emitRGB(coverHit.x, coverHit.y, coverHit.z, (Math.random() - 0.5) * 4, 2.5 + Math.random() * 2.5, (Math.random() - 0.5) * 4, 0.85, 0.82, 0.76, sh.kind === "aa" ? 1.8 : 1.1, -6.0, 0.65);
+            game.particles.emitRGB(coverHit.x, coverHit.y, coverHit.z, (Math.random() - 0.5) * 4, 2.5 + Math.random() * 2.5, (Math.random() - 0.5) * 4, 0.85, 0.82, 0.76, sh.kind === "aa" ? 1.6 : 1.0, -6.0, 0.55);
           }
         }
       }
 
-      // 1. Swept Proximity Hit against Active Plane + WWII Flak Airburst Cloud!
-      if (!hit && ap && sh.kind === "aa") {
-        const dApSq = this._segDistSqToPoint(prevGx, prevGy, prevGz, sh.gx, sh.gy, sh.gz, ap.gx, ap.gy, ap.gz);
-        if (dApSq < 15.5 * 15.5) {
+      // 1. Swept Proximity Hit against Active Plane (WWII Flak Airburst OR Drone/Interceptor/CIWS Machine Gun!)
+      if (!hit && ap && (sh.kind === "aa" || sh.kind === "mg")) {
+        const dApSq = segDistSqToPlayer;
+        if (sh.kind === "mg") {
+          if (dApSq < 11.5 * 11.5) {
+            hit = true;
+            game.planes.damageLocalPlane(11, "ENEMY AIRCRAFT / CIWS CANNON", game);
+            this._playWw2Sound("bullet_crack", 0.95, 6, game);
+            if (game.particles) {
+              game.particles.emitRGB(sh.gx, sh.gy, sh.gz, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, 1.0, 0.78, 0.28, 1.8, -6.0, 0.35);
+            }
+            if (game.triggerShellShock) game.triggerShellShock(0.42, false);
+          }
+        } else if (dApSq < 15.5 * 15.5) {
           hit = true;
           this._spawnFlakCloud(sh.gx, sh.gy, sh.gz, game);
           game.planes.damageLocalPlane(22, "BASTION-140 37mm FLAK", game);
@@ -2800,52 +2811,59 @@ KK.AiFortressSystem = class AiFortressSystem {
         }
       }
 
-      // 5. Terrain / Ocean Impact — Cover Walls/Boulders/Trenches shield 75% of 203mm splash!
-      const gh = Math.max(seaL, this.world.getTerrainInfo(sh.gx, sh.gz, false).height);
-      if (!hit && (sh.gy <= gh || sh.life <= 0)) {
-        hit = true;
-        if (sh.kind === "coast") {
-          const dImpact = Math.hypot(sh.gx - px, sh.gz - pz);
-          if (game.onFoot && game.playerFoot && dImpact < 26.0 && game.damageLocalPlayer) {
-            const shielded = !!this._checkCoverSegmentHit(sh.gx, gh + 1.2, sh.gz, game.playerFoot.x, game.playerFoot.y + 1.0, game.playerFoot.z);
-            const coverMult = shielded ? 0.25 : 1.0;
-            const splashFrac = Math.max(0.25, 1.0 - dImpact / 26.0) * coverMult;
-            const outA = Math.atan2(game.playerFoot.x - sh.gx, game.playerFoot.z - sh.gz);
-            game.damageLocalPlayer(
-              Math.round(68 * splashFrac),
-              shielded ? "203mm BLAST (SHIELDED BY COVER)" : "BASTION-140 203mm ARTILLERY BLAST",
-              { x: Math.sin(outA) * (11 * splashFrac), y: 8.5 * splashFrac, z: Math.cos(outA) * (11 * splashFrac) },
-              true
-            );
-          } else if (!ap && !ab && !game.onFoot && game.vehicle && dImpact < 26.0 && game._applyIncomingOrdnanceDamage) {
-            game._applyIncomingOrdnanceDamage(sh.gx, gh + 0.5, sh.gz, "he", 203, false, sh.gx - sh.vx * 0.5, sh.gy - sh.vy * 0.5, sh.gz - sh.vz * 0.5, null);
-          }
+      // 5. Terrain / Ocean Impact — SKIP expensive getTerrainInfo() for high-altitude shells!
+      let gh = seaL;
+      if (!hit && (sh.gy <= terrainCheckY || sh.life <= 0)) {
+        if (sh.gy <= terrainCheckY) gh = Math.max(seaL, this.world.getTerrainInfo(sh.gx, sh.gz, false).height);
+        if (sh.gy <= gh || sh.life <= 0) {
+          hit = true;
+          if (sh.kind === "coast") {
+            const dImpact = Math.hypot(sh.gx - px, sh.gz - pz);
+            if (game.onFoot && game.playerFoot && dImpact < 26.0 && game.damageLocalPlayer) {
+              const shielded = !!this._checkCoverSegmentHit(sh.gx, gh + 1.2, sh.gz, game.playerFoot.x, game.playerFoot.y + 1.0, game.playerFoot.z);
+              const coverMult = shielded ? 0.25 : 1.0;
+              const splashFrac = Math.max(0.25, 1.0 - dImpact / 26.0) * coverMult;
+              const outA = Math.atan2(game.playerFoot.x - sh.gx, game.playerFoot.z - sh.gz);
+              game.damageLocalPlayer(
+                Math.round(68 * splashFrac),
+                shielded ? "203mm BLAST (SHIELDED BY COVER)" : "BASTION-140 203mm ARTILLERY BLAST",
+                { x: Math.sin(outA) * (11 * splashFrac), y: 8.5 * splashFrac, z: Math.cos(outA) * (11 * splashFrac) },
+                true
+              );
+            } else if (!ap && !ab && !game.onFoot && game.vehicle && dImpact < 26.0 && game._applyIncomingOrdnanceDamage) {
+              game._applyIncomingOrdnanceDamage(sh.gx, gh + 0.5, sh.gz, "he", 203, false, sh.gx - sh.vx * 0.5, sh.gy - sh.vy * 0.5, sh.gz - sh.vz * 0.5, null);
+            }
 
-          if (dImpact < 160.0) {
-            const prox = Math.max(0.2, 1.0 - dImpact / 160.0);
-            if (dImpact < 54.0) {
-              game.cameraShake = Math.max(game.cameraShake || 0, prox * 1.25);
-              if (game.triggerShellShock) game.triggerShellShock(Math.min(1.0, 0.45 + prox * 0.65), dImpact < 28.0);
-            }
-            this._playWw2Sound("heavy_thud", Math.min(1.0, 0.45 + prox * 0.65), dImpact, game);
-          }
-          if (game.particles) {
-            const isWater = (sh.gy <= seaL + 1.2);
-            if (isWater) {
-              for (let k = 0; k < 14; k++) {
-                game.particles.emitRGB(sh.gx + (Math.random() - 0.5) * 4.5, seaL + 1.2, sh.gz + (Math.random() - 0.5) * 4.5, (Math.random() - 0.5) * 9, 18 + Math.random() * 24, (Math.random() - 0.5) * 9, 0.86, 0.96, 1.0, 3.8, -9.5, 2.4);
+            if (dImpact < 160.0) {
+              const prox = Math.max(0.2, 1.0 - dImpact / 160.0);
+              if (dImpact < 54.0) {
+                game.cameraShake = Math.max(game.cameraShake || 0, prox * 1.25);
+                if (game.triggerShellShock) game.triggerShellShock(Math.min(1.0, 0.45 + prox * 0.65), dImpact < 28.0);
               }
-            } else {
-              game.particles.emitCrashBurst(sh.gx, gh + 0.6, sh.gz, 4.6, "rock", game.weather ? game.weather.weather : "clear");
+              this._playWw2Sound("heavy_thud", Math.min(1.0, 0.45 + prox * 0.65), dImpact, game);
             }
+            if (game.particles) {
+              const isWater = (sh.gy <= seaL + 1.2);
+              if (isWater) {
+                for (let k = 0; k < 6; k++) {
+                  game.particles.emitRGB(sh.gx + (Math.random() - 0.5) * 4.5, seaL + 1.2, sh.gz + (Math.random() - 0.5) * 4.5, (Math.random() - 0.5) * 9, 18 + Math.random() * 24, (Math.random() - 0.5) * 9, 0.86, 0.96, 1.0, 3.8, -9.5, 2.0);
+                }
+              } else {
+                game.particles.emitCrashBurst(sh.gx, gh + 0.6, sh.gz, 4.2, "rock", game.weather ? game.weather.weather : "clear");
+              }
+            }
+          } else if (sh.kind === "mg" && game.particles && segDistToPlayer < 140) {
+            game.particles.emitRGB(sh.gx, gh + 0.4, sh.gz, (Math.random() - 0.5) * 2, 2.6 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.72, 0.64, 0.48, 1.1, -6.5, 0.65);
           }
-        } else if (sh.kind === "mg" && game.particles && segDistToPlayer < 160) {
-          game.particles.emitRGB(sh.gx, gh + 0.4, sh.gz, (Math.random() - 0.5) * 2, 2.6 + Math.random() * 2, (Math.random() - 0.5) * 2, 0.72, 0.64, 0.48, 1.1, -6.5, 0.75);
         }
       }
 
       if (hit) {
-        this.scene.remove(sh.mesh);
+        sh.mesh.visible = false;
+        if (!this._shellPool) this._shellPool = { coast: [], aa: [], mg: [] };
+        const pool = this._shellPool[sh.kind] || (this._shellPool[sh.kind] = []);
+        if (pool.length < 48) pool.push(sh.mesh);
+        else this.scene.remove(sh.mesh);
         this.activeShells.splice(i, 1);
       }
     }
