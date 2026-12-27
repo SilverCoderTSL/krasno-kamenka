@@ -13,7 +13,7 @@ KK.VehicleBuilder = KK.VehicleBuilder || {};
     // Reuse the full 1:1 Oregga Taurus N70 pickup chassis & cockpit!
     const baseFn = KK.VehicleBuilder._carBuilders && KK.VehicleBuilder._carBuilders.hilux;
     if (typeof baseFn === "function") {
-      baseFn(ctx);
+      baseFn.call(this, ctx);
     }
     const { chassis, matDark, matMetal } = ctx;
     const matCrate = new THREE.MeshStandardMaterial({ color: 0x4b5336, roughness: 0.88, metalness: 0.14 });
@@ -47,7 +47,7 @@ KK.VehicleBuilder = KK.VehicleBuilder || {};
 
   // 1. HILUX-AA (TWIN 14.5mm KPV / ZPU-2 HEAVY ANTI-AIR MG)
   KK.VehicleBuilder.registerCar("hilux_aa", function (ctx) {
-    const { matCrate, matSteel, matGun } = buildHiluxTechnicalBase(ctx);
+    const { matCrate, matSteel, matGun } = buildHiluxTechnicalBase.call(this, ctx);
     const { chassis } = ctx;
     const matOlive = new THREE.MeshStandardMaterial({ color: 0x454c37, roughness: 0.76, metalness: 0.30 });
     const matBrass = new THREE.MeshStandardMaterial({ color: 0xb89640, roughness: 0.38, metalness: 0.84 });
@@ -155,7 +155,7 @@ KK.VehicleBuilder = KK.VehicleBuilder || {};
 
   // 2. HILUX-SAM (QUAD STRELA-2M IR GROUND-TO-AIR SAM PEDESTAL)
   KK.VehicleBuilder.registerCar("hilux_sam", function (ctx) {
-    const { matSteel, matGun } = buildHiluxTechnicalBase(ctx);
+    const { matSteel, matGun } = buildHiluxTechnicalBase.call(this, ctx);
     const { chassis } = ctx;
     const matTube  = new THREE.MeshStandardMaterial({ color: 0x3b4a30, roughness: 0.72, metalness: 0.28 });
     const matRed   = new THREE.MeshStandardMaterial({ color: 0xb91c1c, roughness: 0.45, metalness: 0.35 });
@@ -234,6 +234,12 @@ KK.VehicleBuilder = KK.VehicleBuilder || {};
     }
     shilkaGunPitch.add(rackStatic);
 
-    Object.assign(ctx, { shilkaTurretPivot, shilkaGunPitch, shilkaSamTips, shilkaSamMissiles });
+    Object.assign(ctx, { shilkaTurretPivot, shilkaGunPitch, shilkaSamTips, shilkaSamMissiles, plateText: "STRELA-2" });
   });
+
+  if (KK.CockpitBuilder && KK.CockpitBuilder.registerConfig) {
+    const hiluxCockpit = { arch: "overland", style: "overland_util", rhd: true, beltY: 1.01, roofY: 1.64, seatZ: 0.22, yFloor: 0.56, cabW: 1.56, windZ: 0.90, windY: 1.33, windTilt: -0.66, dashDrop: 0.065, dashBack: 0.05 };
+    KK.CockpitBuilder.registerConfig("hilux_aa", Object.assign({}, hiluxCockpit));
+    KK.CockpitBuilder.registerConfig("hilux_sam", Object.assign({}, hiluxCockpit));
+  }
 })();

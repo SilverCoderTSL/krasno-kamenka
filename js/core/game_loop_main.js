@@ -3029,8 +3029,17 @@ Object.assign(KK.Game.prototype, {
       if (Array.isArray(this.vehicleRig.ratteRearTurrets)) {
         for (let ri = 0; ri < this.vehicleRig.ratteRearTurrets.length; ri++) {
           const rt = this.vehicleRig.ratteRearTurrets[ri];
-          if (rt && rt.yawPiv) rt.yawPiv.rotation.y = this.btrTurretYaw || 0;
-          if (rt && rt.pitchPiv) rt.pitchPiv.rotation.x = -(this.btrAimPitch || 0);
+          if (!rt) continue;
+          if (rt.yawPiv) rt.yawPiv.rotation.y = this.btrTurretYaw || 0;
+          if (rt.pitchPiv) rt.pitchPiv.rotation.x = -(this.btrAimPitch || 0);
+          if (rt.recoil > 0) {
+            rt.recoil = Math.max(0, rt.recoil - dt * 2.2);
+            if (rt.barrelSlide) rt.barrelSlide.position.z = -rt.recoil * 0.58;
+          }
+          if (rt.flashTimer > 0) {
+            rt.flashTimer = Math.max(0, rt.flashTimer - dt);
+            if (rt.flashMesh) rt.flashMesh.visible = rt.flashTimer > 0;
+          }
         }
       }
       if (Array.isArray(this.vehicleRig.ratteAaTurrets) && this.vehicleRig.ratteAaTurrets.length > 0) {

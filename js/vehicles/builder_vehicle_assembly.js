@@ -2676,10 +2676,11 @@ Object.assign(KK.VehicleBuilder, {
           if (shilkaBarrels && shilkaFlashes) {
             const activeIdx = state.shilkaActiveBarrel;
             const flOn = (state.shilkaFlashTimer || 0) > 0;
-            for (let b = 0; b < 4; b++) {
+            const bCount = shilkaBarrels.length;
+            for (let b = 0; b < bCount; b++) {
               const kick = (flOn && activeIdx === b) ? -0.18 : 0;
               shilkaBarrels[b].position.z += (kick - shilkaBarrels[b].position.z) * Math.min(1, dt * 28);
-              shilkaFlashes[b].visible = (flOn && activeIdx === b);
+              if (shilkaFlashes[b]) shilkaFlashes[b].visible = (flOn && activeIdx === b);
             }
           }
         }

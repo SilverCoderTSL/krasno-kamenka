@@ -300,4 +300,5 @@
   KK.getVehicleCaps = function (specOrId) {
     return KK.VehicleCapabilities.get(specOrId);
   };
+  KK.getVehicleCapabilities = KK.getVehicleCaps;
 })();

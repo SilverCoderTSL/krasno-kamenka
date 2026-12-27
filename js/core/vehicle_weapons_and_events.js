@@ -199,18 +199,38 @@ Object.assign(KK.Game.prototype, {
   fireP140AutoKanone40mm() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    const isEisen = (vs.vehicleId === "pzkpfw_140_2" || vs.vehicleId === "p1000_ratte");
+    const isRatte = (vs.vehicleId === "p1000_ratte");
+    const isEisen = (vs.vehicleId === "pzkpfw_140_2");
     const isSdTank = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
     if (!isSdTank || this.t72CoaxCd > 0) return;
-    if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast(isEisen ? "🚫 30mm ROTARY CIWS SILENCED! Repair [F]!" : "🚫 40mm AUTOKANONE BARREL SILENCED! Repair [F]!", true); return; }
+    if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast(isRatte ? "🚫 STERN MAUS 128mm TURRETS SILENCED! Repair [F]!" : (isEisen ? "🚫 30mm ROTARY CIWS SILENCED! Repair [F]!" : "🚫 40mm AUTOKANONE BARREL SILENCED! Repair [F]!"), true); return; }
     if ((vs.p140AutoAmmo || 0) <= 0) return;
-    this.t72CoaxCd = isEisen ? 0.068 : 0.22;
-    this.t72CoaxFlash = isEisen ? 0.055 : 0.09;
-    this.autoBarrelHeat = Math.min(1.0, this.autoBarrelHeat + (isEisen ? 0.032 : 0.095));
+    this.t72CoaxCd = isRatte ? 0.52 : (isEisen ? 0.068 : 0.22);
+    this.t72CoaxFlash = isRatte ? 0.16 : (isEisen ? 0.055 : 0.09);
+    this.autoBarrelHeat = Math.min(1.0, this.autoBarrelHeat + (isRatte ? 0.14 : (isEisen ? 0.032 : 0.095)));
     vs.p140AutoAmmo--;
 
     let muzzleG, aimDir;
-    if (this.vehicleRig && this.vehicleRig.p140RwsMuzzleTip && this.vehicleRig.p140RwsGunPitch) {
+    if (isRatte && this.vehicleRig && Array.isArray(this.vehicleRig.ratteRearTurrets) && this.vehicleRig.ratteRearTurrets.length > 0) {
+      const rList = this.vehicleRig.ratteRearTurrets;
+      const rIdx = (this._ratteMausIdx = ((this._ratteMausIdx || 0) + 1) % rList.length);
+      const rt = rList[rIdx];
+      this.vehicleRig.root.updateMatrixWorld(true);
+      const tipLocalScene = new THREE.Vector3();
+      if (rt.muzzleTip) rt.muzzleTip.getWorldPosition(tipLocalScene);
+      else rt.pitchPiv.getWorldPosition(tipLocalScene);
+      muzzleG = new THREE.Vector3(tipLocalScene.x + this.world.originX, tipLocalScene.y, tipLocalScene.z + this.world.originZ);
+      const qPitchW = new THREE.Quaternion();
+      rt.pitchPiv.getWorldQuaternion(qPitchW);
+      const rawDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qPitchW).normalize();
+      aimDir = this._getConvergedAimDir ? this._getConvergedAimDir(muzzleG, 1150, rawDir) : rawDir;
+      rt.recoil = 1.0;
+      rt.flashTimer = 0.16;
+      if (rt.flashMesh) rt.flashMesh.visible = true;
+      if (this.particles && this.particles.emitMuzzleShockwave) {
+        this.particles.emitMuzzleShockwave(muzzleG, aimDir, this.world, this.weather.weather, 1.35, false);
+      }
+    } else if (this.vehicleRig && this.vehicleRig.p140RwsMuzzleTip && this.vehicleRig.p140RwsGunPitch) {
       this.vehicleRig.root.updateMatrixWorld(true);
       const tipLocalScene = new THREE.Vector3();
       this.vehicleRig.p140RwsMuzzleTip.getWorldPosition(tipLocalScene);
@@ -233,9 +253,9 @@ Object.assign(KK.Game.prototype, {
       aimDir.z += (Math.random() - 0.5) * 0.011;
       aimDir.normalize();
     }
-    const maxRange40 = isEisen ? 850 : 680;
-    const calSec = isEisen ? 30 : 40;
-    const v040 = isEisen ? 1050 : 900, g40 = 9.81;
+    const maxRange40 = isRatte ? 1150 : (isEisen ? 850 : 680);
+    const calSec = isRatte ? 128 : (isEisen ? 30 : 40);
+    const v040 = isRatte ? 1020 : (isEisen ? 1050 : 900), g40 = 9.81;
     const drop40 = (d) => { const t = d / v040; return 0.5 * g40 * t * t; };
     const wall40 = (this.world && this.world.raycastBuildingColliders)
       ? this.world.raycastBuildingColliders(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, maxRange40) : null;
@@ -250,31 +270,36 @@ Object.assign(KK.Game.prototype, {
     }
     const mHit40 = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, calSec, this.particles, this.audio) : null;
     if (mHit40) { lim40 = mHit40.t; endPt.set(mHit40.x, mHit40.y, mHit40.z); hitRemote40 = null; }
-    const fHit40 = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, isEisen ? 46 : 68, calSec, this) : null;
+    const fHit40 = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, isRatte ? 185 : (isEisen ? 46 : 68), calSec, this) : null;
     if (fHit40) { lim40 = fHit40.t; endPt.set(fHit40.x, fHit40.y, fHit40.z); hitRemote40 = null; }
     let hitFoot40 = null;
-    const gHit40 = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, calSec, isEisen ? 64 : 95, isEisen ? "30mm Rotary CIWS" : "40mm AutoKanone");
+    const gHit40 = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, lim40, calSec, isRatte ? 190 : (isEisen ? 64 : 95), isRatte ? "Maus 128mm Stern Battery" : (isEisen ? "30mm Rotary CIWS" : "40mm AutoKanone"));
     if (gHit40) { lim40 = gHit40.t; endPt.set(gHit40.x, gHit40.y, gHit40.z); hitRemote40 = null; if (gHit40.kind === "remote_foot") hitFoot40 = gHit40; }
     let hitWallOrGround40 = !!wall40 && lim40 === wall40.t;
     let hitDist40 = lim40;
     for (let s = 2.5; s < lim40; s += 4.5) {
       const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s - drop40(s), rz = muzzleG.z + aimDir.z * s;
-      let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, true, calSec); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, isEisen ? 22 : 28);
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; this.particles.emitCrashBurst(rx, ry, rz, 1.1, "rock", this.weather.weather); break; }
+      let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, true, calSec); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, isRatte ? 58 : (isEisen ? 22 : 28));
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; this.particles.emitCrashBurst(rx, ry, rz, isRatte ? 2.1 : 1.1, "rock", this.weather.weather); break; }
       if (this.skinwalker && this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network).hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.5, this, false)) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 42, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, isRatte ? 6.5 : 4.5, this, false)) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, isRatte ? 120 : 42, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
-      if (ry <= gh) { endPt.set(rx, gh, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; this.particles.emitCrashBurst(rx, gh + 0.3, rz, 0.9, "rock", this.weather.weather); break; }
+      if (ry <= gh) { endPt.set(rx, gh, rz); hitDist40 = s; hitRemote40 = null; hitWallOrGround40 = false; this.particles.emitCrashBurst(rx, gh + 0.3, rz, isRatte ? 2.2 : 0.9, "rock", this.weather.weather); break; }
     }
     if (hitDist40 === lim40 && !hitRemote40) endPt.y -= drop40(lim40);
-    if (hitWallOrGround40) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, 1.0, "rock", this.weather.weather);
-    const ciwsCol = isEisen ? 0xff4d1c : 0xff9f1c;
-    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDist40, v040, g40, ciwsCol, isEisen ? 0.085 : 0.11);
-    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, ciwsCol, isEisen ? 0.085 : 0.11);
-    if (isEisen && this.audio.playShilka23mm) this.audio.playShilka23mm();
+    if (hitWallOrGround40) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, isRatte ? 2.2 : 1.0, "rock", this.weather.weather);
+    if (isRatte && !fHit40 && this.aiFortress && this.aiFortress.applyExplosionAt) {
+      this.aiFortress.applyExplosionAt(endPt.x, endPt.y, endPt.z, 14.0, 145, this);
+    }
+    const ciwsCol = isRatte ? 0xffbe0b : (isEisen ? 0xff4d1c : 0xff9f1c);
+    const trRad = isRatte ? 0.19 : (isEisen ? 0.085 : 0.11);
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDist40, v040, g40, ciwsCol, trRad);
+    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, ciwsCol, trRad);
+    if (isRatte && this.audio.play140mmEtcBlast) this.audio.play140mmEtcBlast();
+    else if (isEisen && this.audio.playShilka23mm) this.audio.playShilka23mm();
     else if (this.audio.play40mmAutoKanone) this.audio.play40mmAutoKanone();
-    this.cameraShake = Math.max(this.cameraShake, isEisen ? 0.08 : 0.12);
+    this.cameraShake = Math.max(this.cameraShake, isRatte ? 0.42 : (isEisen ? 0.08 : 0.12));
     if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.fatApeFarm.triggerRage(this.ui, this.audio);
     const pkt40 = {
       type: "weapon_fire", cal: calSec,
