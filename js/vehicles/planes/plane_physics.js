@@ -1070,7 +1070,24 @@ Object.assign(KK.PlaneManager.prototype, {
             const ek = pr.userData && pr.userData.engineKey;
             const eMod = (ek && mods && mods[ek]) ? mods[ek] : null;
             const eMult = eMod ? (eMod.hp > 0 ? (0.25 + 0.75 * (eMod.hp / (eMod.max || 100))) : 0.04) : (avgEngFrac > 0.02 ? 1.0 : 0.05);
-            pr.rotation.z += baseSpd * eMult;
+            if (pr.userData && pr.userData.isTurbofan) {
+              const rpmFrac = Math.max(0, Math.min(1, (p.fuel > 0 ? (0.06 + p.throttle * 0.94) : 0) * eMult));
+              // Cap visual spin below 60Hz Nyquist strobe threshold so spinner spiral reads smoothly
+              pr.rotation.z += (0.75 + rpmFrac * 7.6) * stepDt;
+              const blurOp = Math.max(0, Math.min(0.92, (rpmFrac - 0.16) * 1.25));
+              if (pr.userData.blurDisc && pr.userData.blurMat) {
+                pr.userData.blurDisc.visible = blurOp > 0.02;
+                pr.userData.blurMat.opacity = blurOp;
+                if (blurOp > 0.02) pr.userData.blurDisc.rotation.z -= (2.4 + rpmFrac * 5.2) * stepDt;
+              }
+              if (pr.userData.bladeMat) {
+                const bladeOp = Math.max(0.14, 1.0 - Math.max(0, rpmFrac - 0.22) * 1.25);
+                pr.userData.bladeMat.opacity = bladeOp;
+                if (pr.userData.bladesGrp) pr.userData.bladesGrp.visible = bladeOp > 0.16;
+              }
+            } else {
+              pr.rotation.z += baseSpd * eMult;
+            }
           }
         }
         if (ud.mainRotor) {
@@ -1694,7 +1711,27 @@ Object.assign(KK.PlaneManager.prototype, {
           }
           if (ud.props) {
             const pSpin = (isRemOcc || rThr > 0.05 || remSpd > 6) ? dt * (2 + rThr * 28) : 0;
-            if (pSpin > 0) for (const pr of ud.props) pr.rotation.z += pSpin;
+            if (pSpin > 0) {
+              const remRpm = Math.max(0, Math.min(1, 0.08 + rThr * 0.92));
+              const remBlur = Math.max(0, Math.min(0.92, (remRpm - 0.16) * 1.25));
+              const remBlade = Math.max(0.14, 1.0 - Math.max(0, remRpm - 0.22) * 1.25);
+              for (const pr of ud.props) {
+                if (pr.userData && pr.userData.isTurbofan) {
+                  pr.rotation.z += (0.75 + remRpm * 7.6) * dt;
+                  if (pr.userData.blurDisc && pr.userData.blurMat) {
+                    pr.userData.blurDisc.visible = remBlur > 0.02;
+                    pr.userData.blurMat.opacity = remBlur;
+                    if (remBlur > 0.02) pr.userData.blurDisc.rotation.z -= (2.4 + remRpm * 5.2) * dt;
+                  }
+                  if (pr.userData.bladeMat) {
+                    pr.userData.bladeMat.opacity = remBlade;
+                    if (pr.userData.bladesGrp) pr.userData.bladesGrp.visible = remBlade > 0.16;
+                  }
+                } else {
+                  pr.rotation.z += pSpin;
+                }
+              }
+            }
           }
           if (ud.afterburners) {
             const abVis = (isRemOcc || rThr > 0.35) && rThr > 0.35;

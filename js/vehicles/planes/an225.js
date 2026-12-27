@@ -22,6 +22,148 @@
 window.KK = window.KK || {};
 KK.PLANE_BUILDERS = KK.PLANE_BUILDERS || {};
 
+// Shared anti-strobe D-18T turbofan assembly (22 satin radially-pitched blades + safety-spiral spinner + high-RPM motion-blur disc)
+KK._getAn225FanAssets = function () {
+  if (KK._an225FanAssets) return KK._an225FanAssets;
+
+  // 1. Matte dark charcoal spinner cone texture with classic subtle white safety spiral
+  const spCv = document.createElement("canvas");
+  spCv.width = 256; spCv.height = 256;
+  const spCtx = spCv.getContext("2d");
+  spCtx.fillStyle = "#1d2229";
+  spCtx.fillRect(0, 0, 256, 256);
+  // Subtle metallic shading band near base
+  const spGrad = spCtx.createLinearGradient(0, 0, 0, 256);
+  spGrad.addColorStop(0.0, "#2b323d");
+  spGrad.addColorStop(0.5, "#1d2229");
+  spGrad.addColorStop(1.0, "#14181e");
+  spCtx.fillStyle = spGrad;
+  spCtx.fillRect(0, 0, 256, 256);
+  // Diagonal wrap -> clean single spiral on ConeGeometry UV
+  spCtx.strokeStyle = "#cbd5e1";
+  spCtx.lineWidth = 14;
+  spCtx.lineCap = "round";
+  spCtx.beginPath();
+  spCtx.moveTo(-20, 215);
+  spCtx.lineTo(276, 48);
+  spCtx.stroke();
+  const spinnerTex = new THREE.CanvasTexture(spCv);
+  spinnerTex.wrapS = THREE.RepeatWrapping;
+  spinnerTex.minFilter = THREE.LinearFilter;
+
+  // 2. Smooth radial motion-blur fan disc texture (eliminates 60Hz Nyquist black/white flicker at high RPM)
+  const blCv = document.createElement("canvas");
+  blCv.width = 256; blCv.height = 256;
+  const blCtx = blCv.getContext("2d");
+  const cx = 128, cy = 128;
+  const radG = blCtx.createRadialGradient(cx, cy, 34, cx, cy, 124);
+  radG.addColorStop(0.00, "rgba(26, 31, 38, 0.0)");
+  radG.addColorStop(0.14, "rgba(38, 45, 54, 0.92)");
+  radG.addColorStop(0.42, "rgba(62, 72, 84, 0.88)");
+  radG.addColorStop(0.76, "rgba(48, 56, 66, 0.86)");
+  radG.addColorStop(0.95, "rgba(30, 36, 44, 0.82)");
+  radG.addColorStop(1.00, "rgba(20, 24, 30, 0.0)");
+  blCtx.fillStyle = radG;
+  blCtx.beginPath();
+  blCtx.arc(cx, cy, 124, 0, Math.PI * 2);
+  blCtx.fill();
+
+  // Soft low-contrast radial brushed sheen bands (never harsh black/white)
+  for (let i = 0; i < 36; i++) {
+    const a0 = (i / 36) * Math.PI * 2;
+    const a1 = a0 + (Math.PI * 2) / 72;
+    blCtx.fillStyle = (i % 2 === 0) ? "rgba(148, 163, 184, 0.11)" : "rgba(15, 20, 28, 0.14)";
+    blCtx.beginPath();
+    blCtx.moveTo(cx, cy);
+    blCtx.arc(cx, cy, 120, a0, a1);
+    blCtx.closePath();
+    blCtx.fill();
+  }
+  // Subtle concentric turbine shroud rings
+  blCtx.strokeStyle = "rgba(148, 163, 184, 0.16)";
+  blCtx.lineWidth = 2;
+  for (const r of [54, 78, 102]) {
+    blCtx.beginPath();
+    blCtx.arc(cx, cy, r, 0, Math.PI * 2);
+    blCtx.stroke();
+  }
+  const blurTex = new THREE.CanvasTexture(blCv);
+  blurTex.minFilter = THREE.LinearFilter;
+
+  KK._an225FanAssets = {
+    spinnerMat: new THREE.MeshStandardMaterial({ map: spinnerTex, roughness: 0.50, metalness: 0.30 }),
+    hubMat:     new THREE.MeshStandardMaterial({ color: 0x1c222a, roughness: 0.62, metalness: 0.35 }),
+    bladeGeo:   new THREE.BoxGeometry(0.155, 0.78, 0.032),
+    spinGeo:    new THREE.ConeGeometry(0.35, 0.78, 18),
+    hubGeo:     new THREE.CylinderGeometry(0.37, 0.39, 0.16, 18),
+    blurGeo:    new THREE.CircleGeometry(1.11, 28),
+    blurTex
+  };
+  return KK._an225FanAssets;
+};
+
+KK._buildAn225Turbofan = function (engineKey) {
+  const a = KK._getAn225FanAssets();
+  const fanGrp = new THREE.Group();
+  fanGrp.position.z = 2.52;
+  fanGrp.userData.engineKey = engineKey;
+  fanGrp.userData.isTurbofan = true;
+
+  // Satin matte titanium blades (cloned per-fan so blade opacity smoothly cross-fades with the motion-blur disc)
+  const bladeMat = new THREE.MeshStandardMaterial({
+    color: 0x3b4450,
+    roughness: 0.56,
+    metalness: 0.44,
+    transparent: true,
+    opacity: 1.0
+  });
+  const blurMat = new THREE.MeshStandardMaterial({
+    map: a.blurTex,
+    roughness: 0.52,
+    metalness: 0.38,
+    transparent: true,
+    opacity: 0.0,
+    depthWrite: false
+  });
+
+  // Rotating hub + safety-spiral nose cone
+  const spin = new THREE.Mesh(a.spinGeo, a.spinnerMat);
+  spin.rotation.x = Math.PI * 0.5;
+  spin.position.z = 0.34;
+  fanGrp.add(spin);
+
+  const hub = new THREE.Mesh(a.hubGeo, a.hubMat);
+  hub.rotation.x = Math.PI * 0.5;
+  hub.position.z = -0.02;
+  fanGrp.add(hub);
+
+  // 22 wide-chord blades, each cleanly pitched around its OWN radial axis (no lopsided specular flash!)
+  const bladesGrp = new THREE.Group();
+  const BLADE_COUNT = 22;
+  for (let b = 0; b < BLADE_COUNT; b++) {
+    const holder = new THREE.Group();
+    holder.rotation.z = (b / BLADE_COUNT) * Math.PI * 2;
+    const bl = new THREE.Mesh(a.bladeGeo, bladeMat);
+    bl.position.set(0, 0.70, 0);
+    bl.rotation.y = 0.44;
+    holder.add(bl);
+    bladesGrp.add(holder);
+  }
+  fanGrp.add(bladesGrp);
+
+  // Motion-blur fan disc (cross-fades in at medium/high RPM)
+  const blurDisc = new THREE.Mesh(a.blurGeo, blurMat);
+  blurDisc.position.z = 0.05;
+  blurDisc.visible = false;
+  fanGrp.add(blurDisc);
+
+  fanGrp.userData.bladesGrp = bladesGrp;
+  fanGrp.userData.bladeMat = bladeMat;
+  fanGrp.userData.blurDisc = blurDisc;
+  fanGrp.userData.blurMat = blurMat;
+  return fanGrp;
+};
+
 KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
   const root = new THREE.Group();
   const exteriorGroup = new THREE.Group();
@@ -532,17 +674,7 @@ KK.PLANE_BUILDERS.an225 = function buildAn225Mesh(pm, sp) {
     backing.position.z = 1.50; nGrp.add(backing);
     const lip = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.135, 8, 22), matChrome);
     lip.position.z = 3.15; nGrp.add(lip);
-    const fanGrp = new THREE.Group();
-    fanGrp.position.z = 2.52;
-    fanGrp.userData.engineKey = engineKey;
-    const spin = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.80, 12), matChrome);
-    spin.rotation.x = Math.PI * 0.5; spin.position.z = 0.30; fanGrp.add(spin);
-    for (let b = 0; b < 14; b++) {
-      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.17, 1.08, 0.048), matTi);
-      const a = (b / 14) * Math.PI * 2;
-      bl.position.set(Math.cos(a) * 0.54, Math.sin(a) * 0.54, 0);
-      bl.rotation.z = a; bl.rotation.y = 0.36; fanGrp.add(bl);
-    }
+    const fanGrp = KK._buildAn225Turbofan(engineKey);
     nGrp.add(fanGrp);
     props.push(fanGrp);
     const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.66, 1.55, 16), matTi);
@@ -1838,17 +1970,7 @@ KK.PLANE_BUILDERS.an225_mil = function buildAn225MilMesh(pm, sp) {
     backing.position.z = 1.50; nGrp.add(backing);
     const lip = new THREE.Mesh(new THREE.TorusGeometry(1.16, 0.135, 8, 22), matChrome);
     lip.position.z = 3.15; nGrp.add(lip);
-    const fanGrp = new THREE.Group();
-    fanGrp.position.z = 2.52;
-    fanGrp.userData.engineKey = engineKey;
-    const spin = new THREE.Mesh(new THREE.ConeGeometry(0.36, 0.80, 12), matChrome);
-    spin.rotation.x = Math.PI * 0.5; spin.position.z = 0.30; fanGrp.add(spin);
-    for (let b = 0; b < 14; b++) {
-      const bl = new THREE.Mesh(new THREE.BoxGeometry(0.17, 1.08, 0.048), matTi);
-      const a = (b / 14) * Math.PI * 2;
-      bl.position.set(Math.cos(a) * 0.54, Math.sin(a) * 0.54, 0);
-      bl.rotation.z = a; bl.rotation.y = 0.36; fanGrp.add(bl);
-    }
+    const fanGrp = KK._buildAn225Turbofan(engineKey);
     nGrp.add(fanGrp);
     props.push(fanGrp);
     const exh = new THREE.Mesh(new THREE.CylinderGeometry(0.84, 0.66, 1.55, 16), matTi);
