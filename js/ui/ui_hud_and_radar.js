@@ -1187,8 +1187,8 @@ Object.assign(KK.UIManager.prototype, {
         }
         chips.push(`<span class="mil-chip">${thLbl}</span>`);
         const hints = [];
-        if (cAA && cAA.hasAaCannon && cAA.hasSamLauncher) hints.push("[LMB] Fire • [Q] Launch SAM • [N] Swap Gun/SAM");
-        else if (cAA && cAA.hasSamLauncher) hints.push("[LMB / Q] Launch SAM");
+        if (cAA && cAA.hasAaCannon && cAA.hasSamLauncher) hints.push("[LMB] Fire • [R] Swap Gun/SAM");
+        else if (cAA && cAA.hasSamLauncher) hints.push("[LMB] Launch SAM");
         else hints.push("[LMB] Fire AA");
         if (cAA && (cAA.hasAaRadar || cAA.hasOpticalLock)) hints.push("[Shift] Lock Air");
         if (cAA && cAA.hasAaRadar) hints.push("[G] Radar");

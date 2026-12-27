@@ -564,18 +564,6 @@ Object.assign(KK.Game.prototype, {
           if (this.ui) this.ui.toast(`🎯 [N] RATTE ACTIVE BATTERY: ${labels[next]}`);
           return;
         }
-        const _aaCapN = (!this.onFoot && !this.ridingWithPeerId && this.vehicle && KK.getVehicleCaps)
-          ? KK.getVehicleCaps(this.vehicle.vState.vehicleId) : null;
-        if (_aaCapN && _aaCapN.isAaVehicle && _aaCapN.hasAaCannon && _aaCapN.hasSamLauncher) {
-          this.aaWeaponMode = (this.aaWeaponMode === "sam") ? "cannon" : "sam";
-          if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
-          if (this.ui) {
-            this.ui.toast(this.aaWeaponMode === "sam"
-              ? `🚀 [N] ${_aaCapN.aaLabel || "AA"}: ${_aaCapN.samName || "SAM"} SELECTED [LMB / Q]`
-              : `🔫 [N] ${_aaCapN.aaLabel || "AA"}: ${_aaCapN.aaGunLabel || "AUTOCANNON"} SELECTED [LMB] • [Q] SAM`);
-          }
-          return;
-        }
         const gPos = this.onFoot ? { x: this.playerFoot.x, z: this.playerFoot.z } : { x: this.vehicle.pos.x, z: this.vehicle.pos.z };
         if (this.world && this.world.tryTogglePepelBastionGate) {
           this.world.tryTogglePepelBastionGate(gPos.x, gPos.z, this);
@@ -673,12 +661,6 @@ Object.assign(KK.Game.prototype, {
         return;
       }
       else if (code === "KeyQ") {
-        const _aaCapQ = (!this.onFoot && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat) && this.vehicle && KK.getVehicleCapabilities)
-          ? KK.getVehicleCapabilities(this.vehicle.vState.vehicleId) : null;
-        if (_aaCapQ && _aaCapQ.hasSamLauncher) {
-          this.fireShilkaSAM();
-          return;
-        }
         if (this.vehicle.autoShift) {
           const nowMs = performance.now();
           if (nowMs > (this._autoShiftHintUntil || 0)) {
@@ -695,8 +677,22 @@ Object.assign(KK.Game.prototype, {
       else if (code === "KeyZ") this.cycleThermalVision();
       else if (code === "KeyR") {
         const vidR = this.vehicle.vState.vehicleId;
-        if (vidR === "t72" || vidR === "harimau" || vidR === "bm21" || (this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum))) this.toggleT72ShellType();
-        else this.toggleStrapCargo();
+        const _aaCapR = KK.getVehicleCaps ? KK.getVehicleCaps(vidR) : null;
+        if (_aaCapR && _aaCapR.isAaVehicle && _aaCapR.hasAaCannon && _aaCapR.hasSamLauncher) {
+          if (!e.repeat) {
+            this.aaWeaponMode = (this.aaWeaponMode === "sam") ? "cannon" : "sam";
+            if (this.audio && this.audio.playThermalClick) this.audio.playThermalClick();
+            if (this.ui) {
+              this.ui.toast(this.aaWeaponMode === "sam"
+                ? `🚀 [R] ${_aaCapR.aaLabel || "AA"}: ${_aaCapR.samName || "SAM"} SELECTED [LMB]`
+                : `🔫 [R] ${_aaCapR.aaLabel || "AA"}: ${_aaCapR.aaGunLabel || "AUTOCANNON"} SELECTED [LMB]`);
+            }
+          }
+        } else if (vidR === "t72" || vidR === "harimau" || vidR === "bm21" || (this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum))) {
+          this.toggleT72ShellType();
+        } else {
+          this.toggleStrapCargo();
+        }
       }
       else if (code === "KeyI") {
         if (!e.repeat) this.toggleVehicleIgnition();
