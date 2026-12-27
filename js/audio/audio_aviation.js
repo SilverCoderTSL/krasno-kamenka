@@ -717,6 +717,7 @@ Object.assign(KK.AudioEngine.prototype, {
 
   playMissileLaunch(isAam = true) {
     if (!this.started || this.muted || !this.noiseBuf) return;
+    if (this._acquireCombatVoice && !this._acquireCombatVoice("msl_launch", 32, 240, true)) return;
     const t = this.ctx.currentTime;
     const src = this.ctx.createBufferSource(); src.buffer = this.noiseBuf;
     const flt = this.ctx.createBiquadFilter(); flt.type = "bandpass";
@@ -726,6 +727,7 @@ Object.assign(KK.AudioEngine.prototype, {
     const g = this.ctx.createGain();
     g.gain.setValueAtTime(0.32, t); g.gain.exponentialRampToValueAtTime(0.001, t + 0.72);
     src.connect(flt); flt.connect(g); g.connect(this.weaponBus || this.master);
+    if (this._disconnectOnEnd) this._disconnectOnEnd(src, [flt, g]);
     src.start(t, this._aviNoiseOffset(0.74), 0.74);
   },
 
@@ -733,7 +735,7 @@ Object.assign(KK.AudioEngine.prototype, {
     if (!this.started || this.muted) return;
     const t = this.ctx.currentTime;
     const dst = this.mechBus || this.compressor || this.master;
-    const u = Math.max(0, Math.min(1, urgency));
+    const u = Math.max(0, Math.min(1, Number.isFinite(Number(urgency)) ? Number(urgency) : 0.5));
     const baseHz = 1320 + u * 680;
     const highHz = 1780 + u * 860;
     const stepT = 0.085 - u * 0.032;
@@ -744,15 +746,18 @@ Object.assign(KK.AudioEngine.prototype, {
       g.gain.setValueAtTime(0.068 + u * 0.038, t + k * stepT);
       g.gain.exponentialRampToValueAtTime(0.001, t + k * stepT + 0.062);
       osc.connect(g); g.connect(dst);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(osc, [g]);
       osc.start(t + k * stepT); osc.stop(t + k * stepT + 0.066);
     }
   },
 
   playFlakBurst(intensity = 0.6) {
     if (!this.started || this.muted || !this.noiseBuf) return;
+    const safeInt = Number.isFinite(Number(intensity)) ? Math.max(0.08, Number(intensity)) : 0.6;
+    if (this._acquireCombatVoice && !this._acquireCombatVoice("flak_burst", 35, 220, safeInt > 0.65)) return;
     const t = this.ctx.currentTime;
     const jit = 0.88 + Math.random() * 0.24;
-    const v = Math.min(0.72, 0.56 * intensity);
+    const v = Math.max(0.04, Math.min(0.72, 0.56 * safeInt));
     const out = this.gunBus || this.weaponBus || this.master;
 
     // 1. Deep terrifying 88mm/100mm AA cannon shockwave thump (#49)
@@ -763,6 +768,7 @@ Object.assign(KK.AudioEngine.prototype, {
     subG.gain.setValueAtTime(v * 0.85, t);
     subG.gain.exponentialRampToValueAtTime(0.001, t + 0.28);
     sub.connect(subG); subG.connect(out);
+    if (this._disconnectOnEnd) this._disconnectOnEnd(sub, [subG]);
     sub.start(t); sub.stop(t + 0.30);
 
     // 2. Sharp metallic shrapnel airburst crack
@@ -773,6 +779,7 @@ Object.assign(KK.AudioEngine.prototype, {
       g.gain.setValueAtTime(v * 1.05, t);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.075);
       snap.connect(hp); hp.connect(g); g.connect(out);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(snap, [hp, g]);
     }
     // 3. Heavy concussive air-burst roar + echoing sky tail
     const src = this._spawnWeaponNoise(t + 0.006, 0.62, false, jit);
@@ -784,6 +791,7 @@ Object.assign(KK.AudioEngine.prototype, {
       g.gain.setValueAtTime(v * 1.1, t + 0.006);
       g.gain.exponentialRampToValueAtTime(0.001, t + 0.60);
       src.connect(flt); flt.connect(g); g.connect(out);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(src, [flt, g]);
     }
   },
 

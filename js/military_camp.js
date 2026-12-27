@@ -149,6 +149,7 @@ KK.MilitaryCamp = class MilitaryCamp {
             try { rig.updateVisuals(0.016, { rideHeight: 0, speedKmh: 0, steerAngle: 0, engineRunning: false, headlightsOn: false, dirtLevel: 0.85, turretYaw: 0.42, aimPitch: -0.06 }); } catch (_) {}
           }
           rig.root.position.set(0, 0.42, 0);
+          if (KK.mergeStaticGroup) KK.mergeStaticGroup(rig.root, null, { castShadow: false, receiveShadow: true });
           t72.add(rig.root);
           builtRealT72 = true;
         }
@@ -449,6 +450,7 @@ KK.SecretRelicSite = class SecretRelicSite {
             try { rig.updateVisuals(0.016, { rideHeight: 0, speedKmh: 0, steerAngle: 0, engineRunning: false, headlightsOn: false, dirtLevel: 0.85, turretYaw: 0.35, aimPitch: 0.22 }); } catch (_) {}
           }
           rig.root.position.set(0, this.isBm21 ? 0.52 : 0.40, 0);
+          if (KK.mergeStaticGroup) KK.mergeStaticGroup(rig.root, null, { castShadow: false, receiveShadow: true });
           rel.add(rig.root);
           builtReal = true;
         }

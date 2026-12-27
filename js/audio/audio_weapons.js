@@ -17,23 +17,23 @@ Object.assign(KK.AudioEngine.prototype, {
     return src;
   },
 
-  // Distance attenuation + atmospheric high-frequency air-absorption filter for weapons
+  // Distance attenuation + shared pre-built air-absorption buses (ZERO per-shot BiquadFilterNode leaks!)
   _weaponDistanceOut(distMeters = 0, maxDist = 720, refDist = 42) {
-    const d = Math.max(0, Number(distMeters) || 0);
+    const rawD = Number(distMeters);
+    const d = Number.isFinite(rawD) ? Math.max(0, rawD) : 0;
     if (d >= maxDist) return null;
     const baseOut = this.gunBus || this.weaponBus || this.master;
     const atten = (1.0 / (1.0 + Math.pow(d / refDist, 1.12))) * Math.max(0, 1.0 - Math.pow(d / maxDist, 3.0));
-    if (atten < 0.015) return null;
+    if (!Number.isFinite(atten) || atten < 0.015) return null;
     const closeFrac = Math.max(0, 1.0 - d / (refDist * 1.4));
-    if (d <= 8) return { node: baseOut, atten, closeFrac };
-    const airLP = this.ctx.createBiquadFilter();
-    airLP.type = "lowpass";
-    // Realistic air absorption: 13kHz up close -> ~1.1kHz at far range
     const frac = Math.min(1.0, d / maxDist);
-    airLP.frequency.value = Math.max(950, 13000 * Math.pow(0.085, frac));
-    airLP.Q.value = 0.55;
-    airLP.connect(baseOut);
-    return { node: airLP, atten, closeFrac };
+    let node = baseOut;
+    if (d > 8) {
+      if (frac > 0.65 && this.gunBusDistant) node = this.gunBusDistant;
+      else if (frac > 0.30 && this.gunBusFar) node = this.gunBusFar;
+      else if (this.gunBusMid) node = this.gunBusMid;
+    }
+    return { node, atten, closeFrac };
   },
 
   // Fixed-frequency inharmonic steel modal partials (authentic forged steel / breech / bolt / casing ring — no synth-tom pitch sweeps!)
@@ -46,6 +46,7 @@ Object.assign(KK.AudioEngine.prototype, {
       g.gain.setValueAtTime(Math.max(0.0005, baseVol * amp), startTime);
       g.gain.exponentialRampToValueAtTime(0.0005, startTime + dur);
       osc.connect(g); g.connect(dest);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(osc, [g]);
       osc.start(startTime); osc.stop(startTime + dur + 0.015);
     }
   },
@@ -54,10 +55,12 @@ Object.assign(KK.AudioEngine.prototype, {
   // Distinct acoustic identity per caliber class with per-shot jitter & zero-GC randomized noise!
   playKPVTShot(caliberMm = 14.5, distMeters = 0) {
     if (!this.started || !this.ctx || !this.master || this.muted || !this.noiseBuf) return;
-    const cal = Math.max(7.0, Math.min(45, caliberMm || 14.5));
+    const cal = Math.max(7.0, Math.min(45, Number.isFinite(Number(caliberMm)) ? Number(caliberMm) : 14.5));
     // Dispatch 40mm AutoKanone and 23mm Shilka to their dedicated voices if invoked via playKPVTShot
     if (cal >= 36) { this.play40mmAutoKanone(distMeters); return; }
     if (cal >= 21 && cal <= 26) { this.playShilka23mm(distMeters); return; }
+    const isClose = (Number(distMeters) || 0) < 25;
+    if (this._acquireCombatVoice && !this._acquireCombatVoice(isClose ? "kpvt_p" : "kpvt_d", isClose ? 20 : 42, 120, isClose)) return;
 
     const is30 = cal >= 26;
     const isLightCoax = cal < 10.5;
@@ -65,11 +68,10 @@ Object.assign(KK.AudioEngine.prototype, {
     if (!dOut) return;
 
     const now = this.ctx.currentTime;
-    const gritCurve = this._weaponGritCurve || (this._makeWarmSaturation ? this._makeWarmSaturation(11) : null);
     const jit = 0.94 + Math.random() * 0.12;
     const ampJit = 0.92 + Math.random() * 0.16;
     const scale = Math.pow(cal / 14.5, 0.44);
-    const vol = Math.min(1.05, (is30 ? 0.88 : (isLightCoax ? 0.56 : 0.74)) * scale) * dOut.atten * ampJit;
+    const vol = Math.max(0.002, Math.min(1.05, (is30 ? 0.88 : (isLightCoax ? 0.56 : 0.74)) * scale) * dOut.atten * ampJit);
 
     // 1. Razor supersonic muzzle-brake crack (0-26ms — hits BEFORE the body for crisp transient snap!)
     const crackDur = is30 ? 0.042 : (isLightCoax ? 0.022 : 0.030);
@@ -81,9 +83,10 @@ Object.assign(KK.AudioEngine.prototype, {
       g.gain.setValueAtTime(vol * 1.05, now);
       g.gain.exponentialRampToValueAtTime(0.001, now + crackDur);
       crackSrc.connect(hp); hp.connect(g); g.connect(dOut.node);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(crackSrc, [hp, g]);
     }
 
-    // 2. Saturated propellant muzzle bark (asymmetric grit — tears the air instead of smooth white noise)
+    // 2. Saturated propellant muzzle bark (weaponSat on weaponBus provides analog grit with 0 per-shot WaveShaper alloc!)
     const barkDur = (is30 ? 0.175 : (isLightCoax ? 0.082 : 0.125)) * (0.94 + Math.random() * 0.12);
     const barkSrc = this._spawnWeaponNoise(now + 0.003, barkDur + 0.02, false, 0.92 + Math.random() * 0.16);
     if (barkSrc) {
@@ -91,12 +94,11 @@ Object.assign(KK.AudioEngine.prototype, {
       bp.frequency.setValueAtTime((is30 ? 1420 : (isLightCoax ? 2250 : 1850)) * jit, now + 0.003);
       bp.frequency.exponentialRampToValueAtTime(is30 ? 220 : (isLightCoax ? 440 : 310), now + barkDur);
       bp.Q.value = is30 ? 0.78 : 0.68;
-      const sh = this.ctx.createWaveShaper();
-      if (gritCurve) sh.curve = gritCurve;
       const g = this.ctx.createGain();
-      g.gain.setValueAtTime(vol * (is30 ? 0.92 : 0.80), now + 0.003);
+      g.gain.setValueAtTime(vol * (is30 ? 0.96 : 0.84), now + 0.003);
       g.gain.exponentialRampToValueAtTime(0.001, now + barkDur);
-      barkSrc.connect(bp); bp.connect(sh); sh.connect(g); g.connect(dOut.node);
+      barkSrc.connect(bp); bp.connect(g); g.connect(dOut.node);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(barkSrc, [bp, g]);
     }
 
     // 3. Tight pneumatic gas-cylinder / chest-punch body (delayed 5ms so crack pokes cleanly above!)
@@ -517,8 +519,10 @@ Object.assign(KK.AudioEngine.prototype, {
   // v22.7 DEVASTATING 122mm GRAD ARTILLERY DETONATION + ROLLING VALLEY THUNDER ECHO!
   playArtilleryExplosion(distFactor = 1.0) {
     if (!this.started || !this.ctx || this.muted) return;
+    const df = Number.isFinite(Number(distFactor)) ? Number(distFactor) : 0.8;
+    if (this._acquireCombatVoice && !this._acquireCombatVoice("arty_exp", 42, 360, df > 0.7)) return;
     const t = this.ctx.currentTime;
-    const v = Math.max(0.14, Math.min(1.0, distFactor));
+    const v = Math.max(0.14, Math.min(1.0, df));
     const out = this.gunBus || this.weaponBus || this.master;
 
     // Supersonic detonation whip-crack
@@ -528,6 +532,7 @@ Object.assign(KK.AudioEngine.prototype, {
       const cg = this.ctx.createGain();
       cg.gain.setValueAtTime(0.85 * v, t); cg.gain.exponentialRampToValueAtTime(0.001, t + 0.16);
       cr.connect(cf); cf.connect(cg); cg.connect(out);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(cr, [cf, cg]);
     }
 
     // Tectonic 122mm HE sub-bass shockwave
@@ -535,7 +540,9 @@ Object.assign(KK.AudioEngine.prototype, {
     sub.frequency.setValueAtTime(88, t); sub.frequency.exponentialRampToValueAtTime(15, t + 1.35);
     const sg = this.ctx.createGain();
     sg.gain.setValueAtTime(0.96 * v, t); sg.gain.exponentialRampToValueAtTime(0.001, t + 1.55);
-    sub.connect(sg); sg.connect(out); sub.start(t); sub.stop(t + 1.60);
+    sub.connect(sg); sg.connect(out);
+    if (this._disconnectOnEnd) this._disconnectOnEnd(sub, [sg]);
+    sub.start(t); sub.stop(t + 1.60);
 
     // Primary blast roar + delayed rolling mountain echo (randomized offsets prevent salvo phasing!)
     for (const [del, f0, f1, dur, vol] of [[0.0, 2200, 120, 1.95, 0.92 * v], [0.42, 620, 80, 2.25, 0.42 * v]]) {
@@ -548,6 +555,7 @@ Object.assign(KK.AudioEngine.prototype, {
         rg.gain.setValueAtTime(0.01, st); rg.gain.linearRampToValueAtTime(vol, st + 0.03);
         rg.gain.exponentialRampToValueAtTime(0.001, st + dur + 0.08);
         roar.connect(rf); rf.connect(rg); rg.connect(out);
+        if (this._disconnectOnEnd) this._disconnectOnEnd(roar, [rf, rg]);
       }
     }
   },
@@ -555,11 +563,13 @@ Object.assign(KK.AudioEngine.prototype, {
   // v22.5 QUAD-23mm SHILKA ZSU-23-4 AUTOCANNON (Staggered Dual-Barrel Ripping Bark + High-ROF Rotary Feed Chatter!)
   playShilka23mm(distMeters = 0) {
     if (!this.started || !this.ctx || !this.master || this.muted || !this.noiseBuf) return;
+    const isClose = (Number(distMeters) || 0) < 25;
+    if (this._acquireCombatVoice && !this._acquireCombatVoice(isClose ? "shilka_p" : "shilka_d", isClose ? 26 : 48, 130, isClose)) return;
     const dOut = this._weaponDistanceOut(distMeters, 880, 52);
     if (!dOut) return;
 
     const now = this.ctx.currentTime;
-    const vol = 0.78 * dOut.atten * (0.93 + Math.random() * 0.14);
+    const vol = Math.max(0.002, 0.78 * dOut.atten * (0.93 + Math.random() * 0.14));
 
     // Staggered quad-barrel pair (0ms + 17ms micro-offset) creates the unmistakable ZSU-23-4 ripping buzzsaw!
     const offsets = [0.0, 0.017 + Math.random() * 0.006];
@@ -577,21 +587,21 @@ Object.assign(KK.AudioEngine.prototype, {
         g.gain.setValueAtTime(vol * 0.96 * bScale, st);
         g.gain.exponentialRampToValueAtTime(0.001, st + 0.028);
         cr.connect(hp); hp.connect(g); g.connect(dOut.node);
+        if (this._disconnectOnEnd) this._disconnectOnEnd(cr, [hp, g]);
       }
 
-      // 2. Aggressive saturated 23mm muzzle-brake bark
+      // 2. Aggressive saturated 23mm muzzle-brake bark (weaponSat handles grit with 0 per-shot WaveShaper alloc!)
       const bk = this._spawnWeaponNoise(st + 0.002, 0.125, false, jit);
       if (bk) {
         const bp = this.ctx.createBiquadFilter(); bp.type = "bandpass";
         bp.frequency.setValueAtTime(1920 * jit, st + 0.002);
         bp.frequency.exponentialRampToValueAtTime(340, st + 0.11);
         bp.Q.value = 0.88;
-        const sh = this.ctx.createWaveShaper();
-        if (this._weaponGritCurve) sh.curve = this._weaponGritCurve;
         const g = this.ctx.createGain();
-        g.gain.setValueAtTime(vol * 0.78 * bScale, st + 0.002);
+        g.gain.setValueAtTime(vol * 0.82 * bScale, st + 0.002);
         g.gain.exponentialRampToValueAtTime(0.001, st + 0.115);
-        bk.connect(bp); bp.connect(sh); sh.connect(g); g.connect(dOut.node);
+        bk.connect(bp); bp.connect(g); g.connect(dOut.node);
+        if (this._disconnectOnEnd) this._disconnectOnEnd(bk, [bp, g]);
       }
 
       // 3. Punchy pneumatic 23mm recoil thump
@@ -603,6 +613,7 @@ Object.assign(KK.AudioEngine.prototype, {
       tg.gain.setValueAtTime(vol * 0.72 * bScale, st + 0.004);
       tg.gain.exponentialRampToValueAtTime(0.001, st + 0.105);
       th.connect(lp); lp.connect(tg); tg.connect(dOut.node);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(th, [lp, tg]);
       th.start(st + 0.004); th.stop(st + 0.115);
     }
 
@@ -1459,15 +1470,16 @@ Object.assign(KK.AudioEngine.prototype, {
 
   playPlaneCannon(cal = 25, isCockpit = false, pan = 0, vol = 1.0, isRail = false) {
     if (!this.started || !this.ctx || this.muted) return;
+    if (this._acquireCombatVoice && !this._acquireCombatVoice("plane_can", 24, 130, true)) return;
     const now = this.ctx.currentTime;
     const out = this.gunBus || this.weaponBus || this.master;
     const dry = this.weaponDryBus || this.master;
     const isHeavy = (cal >= 28 || isRail);
     const isRotary = (!isRail && cal <= 21);
-    const gritCurve = this._weaponGritCurve || (this._makeWarmSaturation ? this._makeWarmSaturation(12) : null);
     const jit = 0.93 + Math.random() * 0.14;
     const ampJit = 0.92 + Math.random() * 0.16;
-    const gainScale = (isCockpit ? 0.78 : 1.05) * Math.max(0.25, Math.min(1.25, vol)) * ampJit;
+    const safeVol = Number.isFinite(Number(vol)) ? Number(vol) : 1.0;
+    const gainScale = (isCockpit ? 0.78 : 1.05) * Math.max(0.25, Math.min(1.25, safeVol)) * ampJit;
 
     // 1. Sharp supersonic muzzle-brake crack (0-42ms transient bite)
     const crackDur = isHeavy ? 0.046 : (isRotary ? 0.028 : 0.036);
@@ -1480,9 +1492,10 @@ Object.assign(KK.AudioEngine.prototype, {
       cg.gain.setValueAtTime((isCockpit ? 0.62 : 0.95) * gainScale, now);
       cg.gain.exponentialRampToValueAtTime(0.001, now + crackDur);
       crackSrc.connect(hp); hp.connect(cg); cg.connect(out);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(crackSrc, [hp, cg]);
     }
 
-    // 2. Heavy saturated propellant muzzle bark (tearing low-mid cannon roar, NOT a pebble click!)
+    // 2. Heavy saturated propellant muzzle bark (weaponSat handles analog grit with 0 per-shot WaveShaper alloc!)
     const barkDur = (isHeavy ? 0.21 : (isRotary ? 0.125 : 0.165)) * (0.94 + Math.random() * 0.12);
     const barkSrc = this._spawnWeaponNoise ? this._spawnWeaponNoise(now + 0.002, barkDur + 0.025, false, 0.88 + Math.random() * 0.18) : null;
     if (barkSrc) {
@@ -1491,12 +1504,11 @@ Object.assign(KK.AudioEngine.prototype, {
       bp.frequency.setValueAtTime((isHeavy ? 1180 : (isRotary ? 1580 : 1360)) * jit, now + 0.002);
       bp.frequency.exponentialRampToValueAtTime(isHeavy ? 165 : (isRotary ? 250 : 210), now + barkDur);
       bp.Q.value = isHeavy ? 0.68 : 0.76;
-      const sh = this.ctx.createWaveShaper();
-      if (gritCurve) sh.curve = gritCurve;
       const bg = this.ctx.createGain();
-      bg.gain.setValueAtTime((isHeavy ? 0.96 : 0.84) * gainScale, now + 0.002);
+      bg.gain.setValueAtTime((isHeavy ? 1.00 : 0.88) * gainScale, now + 0.002);
       bg.gain.exponentialRampToValueAtTime(0.001, now + barkDur);
-      barkSrc.connect(bp); bp.connect(sh); sh.connect(bg); bg.connect(out);
+      barkSrc.connect(bp); bp.connect(bg); bg.connect(out);
+      if (this._disconnectOnEnd) this._disconnectOnEnd(barkSrc, [bp, bg]);
     }
 
     // 3. Chest-thumping cannon breech / fuselage sub-bass percussion (28-145Hz)
@@ -1514,6 +1526,7 @@ Object.assign(KK.AudioEngine.prototype, {
     pGain.gain.setValueAtTime((isCockpit ? 0.95 : (isHeavy ? 0.92 : 0.78)) * gainScale, now + 0.003);
     pGain.gain.exponentialRampToValueAtTime(0.001, now + bodyDur + 0.015);
     body.connect(lp); lp.connect(pGain); pGain.connect(out);
+    if (this._disconnectOnEnd) this._disconnectOnEnd(body, [lp, pGain]);
     body.start(now + 0.003); body.stop(now + bodyDur + 0.025);
 
     // 4. Mechanical steel breech / rotary-barrel clack (stronger inside cockpit)

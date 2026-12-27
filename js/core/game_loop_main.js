@@ -1990,7 +1990,56 @@ Object.assign(KK.Game.prototype, {
         }
 
         const camDir = this._tmpCamDir;
-        if (fcsActive && this.mouseAimHeld) {
+        let pantsirAutoMode = false;
+        let pantsirTargetYaw = 0, pantsirTargetPitch = 0.08;
+        if (curVid === "pantsir_dev") {
+          pantsirAutoMode = true;
+          if (this.shilkaRadarOn) {
+            const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 3.4, vz = this.vehicle.pos.z;
+            let tx = null, ty = null, tz = null;
+            // Priority 1: nearest incoming hostile missile within CIWS range (1450m)
+            if (this.planes && Array.isArray(this.planes.activeMissiles) && this.planes.activeMissiles.length > 0) {
+              let bestD = 1450;
+              for (let mi = 0; mi < this.planes.activeMissiles.length; mi++) {
+                const m = this.planes.activeMissiles[mi];
+                if (!m || m.fromPlayer || m.fromLocal) continue;
+                const dm = Math.hypot(m.gx - vx, m.gy - vy, m.gz - vz);
+                if (dm < bestD) { bestD = dm; tx = m.gx; ty = m.gy; tz = m.gz; }
+              }
+            }
+            // Priority 2: radar-locked target (with ballistic lead if available), else nearest radar contact
+            if (tx === null && this.planes) {
+              const lk = (this.planes.getLockedTarget && this.planes.getLockedTarget())
+                || (Array.isArray(this.planes.radarTargets) && this.planes.radarTargets.length > 0 ? this.planes.radarTargets[0] : null);
+              if (lk && Number.isFinite(lk.gx) && Number.isFinite(lk.gz)) {
+                const lead = (this.planes.computeRadarLeadDir && lk.id === this.planes.lockedTargetId)
+                  ? this.planes.computeRadarLeadDir(vx, vy, vz, 960, 9.81, 3200) : null;
+                if (lead) {
+                  camDir.copy(lead).normalize();
+                  tx = 1; // flag camDir already populated
+                } else {
+                  tx = lk.gx; ty = lk.gy; tz = lk.gz;
+                }
+              }
+            }
+            if (tx !== null && ty !== null && tz !== null) {
+              camDir.set(tx - vx, ty - vy, tz - vz).normalize();
+            }
+            if (tx !== null) {
+              const localRad = this._tmpLocalAim.copy(camDir).applyQuaternion(invQuat);
+              pantsirTargetYaw = Math.atan2(localRad.x, localRad.z);
+              pantsirTargetPitch = Math.max(minP, Math.min(maxP, Math.asin(Math.max(-0.99, Math.min(0.99, localRad.y)))));
+            } else {
+              // Radar ON with no contacts: elevated ready stance facing forward
+              pantsirTargetYaw = 0;
+              pantsirTargetPitch = 0.22;
+            }
+          } else {
+            // Radar OFF: stow turret cleanly forward
+            pantsirTargetYaw = 0;
+            pantsirTargetPitch = 0.08;
+          }
+        } else if (fcsActive && this.mouseAimHeld) {
           // 2-Axis Gyro-Stabilized World Aim Direction (decoupled from hull pitch/roll/yaw bumps!)
           camDir.set(
             Math.sin(this.fcsWorldYaw) * Math.cos(this.fcsWorldPitch),
@@ -2005,7 +2054,7 @@ Object.assign(KK.Game.prototype, {
           }
         }
         const localAim = this._tmpLocalAim.copy(camDir).applyQuaternion(invQuat);
-        const targetYaw = (!fcsActive && this.mouseAimHeld) ? this.camOrbitYaw : Math.atan2(localAim.x, localAim.z);
+        const targetYaw = pantsirAutoMode ? pantsirTargetYaw : ((!fcsActive && this.mouseAimHeld) ? this.camOrbitYaw : Math.atan2(localAim.x, localAim.z));
         let dy = targetYaw - (this.btrTurretYaw || 0);
         while (dy > Math.PI) dy -= Math.PI * 2; while (dy < -Math.PI) dy += Math.PI * 2;
         this.turretSlewErrorDeg = Math.abs(dy * 180 / Math.PI);
@@ -2054,8 +2103,8 @@ Object.assign(KK.Game.prototype, {
         }
 
         // Consistent Mechanical Barrel Elevation Speed (hull bumps are already gyro-cancelled above when FCS is ON!)
-        if (fcsActive || !this.mouseAimHeld) {
-          const rawLocalP = Math.asin(Math.max(-0.99, Math.min(0.99, localAim.y)));
+        if (pantsirAutoMode || fcsActive || !this.mouseAimHeld) {
+          const rawLocalP = pantsirAutoMode ? pantsirTargetPitch : Math.asin(Math.max(-0.99, Math.min(0.99, localAim.y)));
           const targetPitch = Math.max(minP, Math.min(maxP, rawLocalP));
           this.fcsPitchClamped = fcsActive
             ? (rawLocalP < minP - 0.015 ? "DEP LIMIT" : (rawLocalP > maxP + 0.015 ? "ELEV LIMIT" : ""))
@@ -2613,36 +2662,48 @@ Object.assign(KK.Game.prototype, {
       }
       this._prevAudioVy = curVy;
 
-      this.audio.updateEngine(
-        this.vehicle.rpm,
-        driveInput.throttle,
-        this.vehicle.boostPsi,
-        curEngSpec,
-        this.vehicle.engineRunning && !inBoatHelm && !(this.planes && this.planes.activePlane) && !this.ridingPlanePeerId,
-        this.onFoot,
-        this.weather.weather,
-        !!this.vehicle.vState.upgrades.twinTurboKit,
-        !!this.vehicle.spec.isTracked,
-        this.vehicle.speedKmh,
-        dt,
-        {
-          vehicleId: this.vehicle.spec.id,
-          inPlane: !!(this.planes && this.planes.activePlane) || !!this.ridingPlanePeerId,
-          inCockpitCam: inCockpitNow,
-          envEcho: envEchoVal,
-          distToCar,
-          coolantTemp: this.vehicle.coolantTemp,
-          egtTemp: this.vehicle.egtTemp,
-          brakeHeat: this.vehicle.brakeHeat || 0,
-          braking: !!this.vehicle.braking,
-          atLimiter: !!(this.vehicle.engineRunning && driveInput.throttle > 0.40 && curEngSpec && this.vehicle.rpm >= curEngSpec.redlineRpm * 0.965),
-          misfire: (this.vehicle.misfireTimer || 0) > 0,
-        }
-      );
+      this._engAudioAccum = (this._engAudioAccum || 0) + dt;
+      if (this._engAudioAccum >= 0.033) {
+        const engDt = this._engAudioAccum;
+        this._engAudioAccum = 0;
+        const eo = this._engAudioOpts || (this._engAudioOpts = {});
+        eo.vehicleId = this.vehicle.spec.id;
+        eo.inPlane = !!(this.planes && this.planes.activePlane) || !!this.ridingPlanePeerId;
+        eo.inCockpitCam = inCockpitNow;
+        eo.envEcho = envEchoVal;
+        eo.distToCar = distToCar;
+        eo.coolantTemp = this.vehicle.coolantTemp;
+        eo.egtTemp = this.vehicle.egtTemp;
+        eo.brakeHeat = this.vehicle.brakeHeat || 0;
+        eo.braking = !!this.vehicle.braking;
+        eo.atLimiter = !!(this.vehicle.engineRunning && driveInput.throttle > 0.40 && curEngSpec && this.vehicle.rpm >= curEngSpec.redlineRpm * 0.965);
+        eo.misfire = (this.vehicle.misfireTimer || 0) > 0;
+        this.audio.updateEngine(
+          this.vehicle.rpm,
+          driveInput.throttle,
+          this.vehicle.boostPsi,
+          curEngSpec,
+          this.vehicle.engineRunning && !inBoatHelm && !(this.planes && this.planes.activePlane) && !this.ridingPlanePeerId,
+          this.onFoot,
+          this.weather.weather,
+          !!this.vehicle.vState.upgrades.twinTurboKit,
+          !!this.vehicle.spec.isTracked,
+          this.vehicle.speedKmh,
+          engDt,
+          eo
+        );
+      }
     }
-    const lPos = activePlaneNow ? { x: activePlaneNow.gx, y: activePlaneNow.gy, z: activePlaneNow.gz } : (this.onFoot ? { x: this.playerFoot.x, y: this.playerFoot.y, z: this.playerFoot.z } : this.vehicle.pos);
-    const lRight = this._tmpLRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
-    this.audio.updateRemoteEngines(this.network.remotePlayers, lPos, lRight, this.entities ? this.entities.npcTraffic : null);
+    this._remEngAudioAccum = (this._remEngAudioAccum || 0) + dt;
+    if (this._remEngAudioAccum >= 0.04) {
+      this._remEngAudioAccum = 0;
+      const lPos = this._tmpLPos || (this._tmpLPos = { x: 0, y: 0, z: 0 });
+      if (activePlaneNow) { lPos.x = activePlaneNow.gx; lPos.y = activePlaneNow.gy; lPos.z = activePlaneNow.gz; }
+      else if (this.onFoot) { lPos.x = this.playerFoot.x; lPos.y = this.playerFoot.y; lPos.z = this.playerFoot.z; }
+      else { lPos.x = this.vehicle.pos.x; lPos.y = this.vehicle.pos.y; lPos.z = this.vehicle.pos.z; }
+      const lRight = this._tmpLRight.set(1, 0, 0).applyQuaternion(this.camera.quaternion);
+      this.audio.updateRemoteEngines(this.network.remotePlayers, lPos, lRight, this.entities ? this.entities.npcTraffic : null);
+    }
     if (this.planes && _syncedFlyList) {
       // Re-sync remote plane local meshes if world floating-origin shifted this frame (zero passenger jump!)
       for (const entryP of this.planes.remotePlanes.values()) {
@@ -3224,6 +3285,7 @@ Object.assign(KK.Game.prototype, {
         syncL(this.vehicleRig.remoteHeadLight);
       }
       const _tRnd0 = _rec ? performance.now() : 0;
+      if (this.world && this.world.cullChunksToCamera) this.world.cullChunksToCamera(this.camera);
       this.renderer.render(this.scene, this.camera);
       if (_rec) _rec.markStage("webgl_render", performance.now() - _tRnd0);
     }

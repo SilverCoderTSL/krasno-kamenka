@@ -14,7 +14,7 @@ Object.assign(KK.Game.prototype, {
     }
     if (!this._tracerPool) {
       this._tracerPool = [];
-      for (let i = 0; i < 48; i++) {
+      for (let i = 0; i < 96; i++) {
         const m = new THREE.Mesh(
           this._tracerUnitGeo,
           new THREE.MeshBasicMaterial({ color: 0xffbe0b, transparent: true, opacity: 0.94 })
@@ -31,6 +31,7 @@ Object.assign(KK.Game.prototype, {
     const dir = this._tracerDir.subVectors(p1, p0);
     const len = Math.max(1, dir.length());
     let mesh = null;
+    let stolen = false;
     for (let i = 0; i < this._tracerPool.length; i++) {
       const idx = (this._tracerPoolCursor + i) % this._tracerPool.length;
       if (!this._tracerPool[idx].visible) {
@@ -42,15 +43,25 @@ Object.assign(KK.Game.prototype, {
     if (!mesh) {
       mesh = this._tracerPool[this._tracerPoolCursor];
       this._tracerPoolCursor = (this._tracerPoolCursor + 1) % this._tracerPool.length;
+      stolen = true;
     }
     mesh.material.color.setHex(colorHex);
     mesh.scale.set(rad, len, rad);
     mesh.position.copy(p0).addScaledVector(dir, 0.5);
     mesh.quaternion.setFromUnitVectors(this._tracerUp, dir.normalize());
     mesh.visible = true;
-    mesh.userData._tracerLife = rad > 0.1 ? 0.24 : 0.14;
+    const newLife = rad > 0.1 ? 0.24 : 0.14;
+    mesh.userData._tracerLife = newLife;
     mesh.userData._pooledTracer = true;
-    this.tracers.push({ mesh, life: mesh.userData._tracerLife });
+    if (stolen) {
+      let updated = false;
+      for (let i = 0; i < this.tracers.length; i++) {
+        if (this.tracers[i].mesh === mesh) { this.tracers[i].life = newLife; updated = true; break; }
+      }
+      if (!updated) this.tracers.push({ mesh, life: newLife });
+    } else {
+      this.tracers.push({ mesh, life: newLife });
+    }
   },
 
   _spawnBallisticTracerArc(x0, y0, z0, dx, dy, dz, dist, v0 = 850, grav = 9.81, colorHex = 0xffbe0b, rad = 0.055) {
@@ -298,14 +309,14 @@ Object.assign(KK.Game.prototype, {
   },
 
   _spawnSmokeScreenAt(gx, gy, gz, yaw) {
-    const matSmoke = new THREE.MeshStandardMaterial({ color: 0xdce4eb, transparent: true, opacity: 0.72, roughness: 1.0, depthWrite: false });
     const geo = this._smokeCloudGeo || (this._smokeCloudGeo = new THREE.SphereGeometry(2.6, 8, 7));
     for (let i = -2; i <= 2; i++) {
       const ang = yaw + i * 0.24;
       const dist = 10 + Math.abs(i) * 2.5;
       const sx = gx + Math.sin(ang) * dist, sz = gz + Math.cos(ang) * dist;
       const sy = this.world.getTerrainInfo(sx, sz, false).height + 2.4;
-      const m = new THREE.Mesh(geo, matSmoke.clone());
+      const mat = new THREE.MeshLambertMaterial({ color: 0xdce4eb, transparent: true, opacity: 0.72, depthWrite: false });
+      const m = new THREE.Mesh(geo, mat);
       this.scene.add(m);
       this.smokeClouds.push({ gx: sx, gy: sy, gz: sz, scale: 0.6, life: 16.0, maxLife: 16.0, mesh: m });
     }
@@ -611,14 +622,23 @@ Object.assign(KK.Game.prototype, {
 
     // 3. Catastrophic rip-apart debris (~42% chance — gun barrel, torn armor slabs, spinning roadwheels & cupola!)
     if (ripApart) {
-      const matChar = new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.92, metalness: 0.45 });
-      const matSteel = new THREE.MeshStandardMaterial({ color: 0x383a3e, roughness: 0.72, metalness: 0.78 });
+      if (!this._tankDebrisAssets) {
+        this._tankDebrisAssets = {
+          matChar: new THREE.MeshStandardMaterial({ color: 0x1c1d1f, roughness: 0.92, metalness: 0.45 }),
+          matSteel: new THREE.MeshStandardMaterial({ color: 0x383a3e, roughness: 0.72, metalness: 0.78 }),
+          geoBarrel: new THREE.CylinderGeometry(0.085, 0.115, 4.4, 8),
+          geoPlate: new THREE.BoxGeometry(1.0, 0.12, 1.0),
+          geoWheel: new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12),
+          geoCupola: new THREE.CylinderGeometry(0.36, 0.38, 0.24, 10)
+        };
+      }
+      const da = this._tankDebrisAssets;
       const spawnChunk = (mesh, speedH, speedV, lifeSec = 10.0) => {
         const ang = Math.random() * Math.PI * 2;
         this.world.toLocal(gx, gy + 1.8, gz, mesh.position);
         this.scene.add(mesh);
         this._tankCatFx.push({
-          kind: "debris", mesh,
+          kind: "debris", mesh, sharedAssets: true,
           gx: gx + (Math.random() - 0.5) * 1.4, gy: gy + 1.8 + Math.random() * 0.8, gz: gz + (Math.random() - 0.5) * 1.4,
           vx: Math.cos(ang) * speedH, vy: speedV, vz: Math.sin(ang) * speedH,
           rx: (Math.random() - 0.5) * 9, ry: (Math.random() - 0.5) * 9, rz: (Math.random() - 0.5) * 9,
@@ -626,22 +646,23 @@ Object.assign(KK.Game.prototype, {
         });
       };
 
-      const brl = new THREE.Mesh(new THREE.CylinderGeometry(0.085, 0.115, 4.4, 8), matSteel);
+      const brl = new THREE.Mesh(da.geoBarrel, da.matSteel);
       brl.rotation.x = Math.PI * 0.5;
       spawnChunk(brl, 10 + Math.random() * 9, 13 + Math.random() * 8, 12.0);
 
       for (let a = 0; a < 4; a++) {
-        const plate = new THREE.Mesh(new THREE.BoxGeometry(1.1 + Math.random() * 0.9, 0.12, 0.9 + Math.random() * 0.8), matChar);
+        const plate = new THREE.Mesh(da.geoPlate, da.matChar);
+        plate.scale.set(1.1 + Math.random() * 0.9, 1.0, 0.9 + Math.random() * 0.8);
         spawnChunk(plate, 9 + Math.random() * 14, 11 + Math.random() * 12, 11.0);
       }
 
       for (let w = 0; w < 5; w++) {
-        const whl = new THREE.Mesh(new THREE.CylinderGeometry(0.42, 0.42, 0.28, 12), matChar);
+        const whl = new THREE.Mesh(da.geoWheel, da.matChar);
         whl.rotation.z = Math.PI * 0.5;
         spawnChunk(whl, 11 + Math.random() * 15, 8 + Math.random() * 10, 11.0);
       }
 
-      const cup = new THREE.Mesh(new THREE.CylinderGeometry(0.36, 0.38, 0.24, 10), matChar);
+      const cup = new THREE.Mesh(da.geoCupola, da.matChar);
       spawnChunk(cup, 8 + Math.random() * 10, 16 + Math.random() * 9, 10.0);
     }
   },
@@ -701,8 +722,10 @@ Object.assign(KK.Game.prototype, {
         }
         if (fx.age >= fx.maxAge) {
           this.scene.remove(fx.mesh);
-          if (fx.mesh.geometry) fx.mesh.geometry.dispose();
-          if (fx.mesh.material) fx.mesh.material.dispose();
+          if (!fx.sharedAssets) {
+            if (fx.mesh.geometry) fx.mesh.geometry.dispose();
+            if (fx.mesh.material) fx.mesh.material.dispose();
+          }
           this._tankCatFx.splice(i, 1);
         }
       }
@@ -2621,7 +2644,12 @@ Object.assign(KK.Game.prototype, {
         const sh = this.aiFortress.activeShells[i];
         if (Math.hypot(sh.gx - this.vehicle.pos.x, sh.gz - this.vehicle.pos.z) < 52) {
           if (this.particles) this.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, 2.1, "rock", this.weather.weather);
-          if (sh.mesh) this.scene.remove(sh.mesh);
+          if (sh.mesh) {
+            sh.mesh.visible = false;
+            const pool = this.aiFortress._shellPool && this.aiFortress._shellPool[sh.kind];
+            if (pool && pool.length < 48) pool.push(sh.mesh);
+            else this.scene.remove(sh.mesh);
+          }
           this.aiFortress.activeShells.splice(i, 1);
           intercepted++;
         }

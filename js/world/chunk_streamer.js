@@ -244,8 +244,39 @@ Object.assign(KK.World.prototype, {
     chunk.cx = cx;
     chunk.cz = cz;
     chunk._intKey = intKey;
+    if (chunk.mesh && this._lastClutterCx !== undefined) {
+      chunk.mesh.receiveShadow = !this._lastClutterAirborne && Math.abs(cx - this._lastClutterCx) <= 1 && Math.abs(cz - this._lastClutterCz) <= 1;
+    }
     this.chunks.set(key, chunk);
     this._chunkIntMap.set(intKey, chunk);
+  },
+
+  cullChunksToCamera(camera) {
+    if (!camera || !this.chunks || this.chunks.size === 0) return;
+    if (!this._cullFrustum) {
+      this._cullFrustum = new THREE.Frustum();
+      this._cullProjMat = new THREE.Matrix4();
+      this._cullSphere = new THREE.Sphere();
+    }
+    camera.updateMatrixWorld();
+    this._cullProjMat.multiplyMatrices(camera.projectionMatrix, camera.matrixWorldInverse);
+    this._cullFrustum.setFromProjectionMatrix(this._cullProjMat);
+    const ox = this.originX || 0;
+    const oz = this.originZ || 0;
+    const pcx = this._lastClutterCx;
+    const pcz = this._lastClutterCz;
+    const sph = this._cullSphere;
+    const fr = this._cullFrustum;
+    for (const ch of this.chunks.values()) {
+      if (!ch || !ch.group) continue;
+      if (ch.cx === pcx && ch.cz === pcz) {
+        ch.group.visible = true;
+        continue;
+      }
+      sph.center.set(ch.group.position.x - ox, ch._cullMidY || 0, ch.group.position.z - oz);
+      sph.radius = ch._cullRad || 195;
+      ch.group.visible = fr.intersectsSphere(sph);
+    }
   },
 
   _removeChunk(key, chunk) {
@@ -295,20 +326,75 @@ Object.assign(KK.World.prototype, {
 
   setMilCampLocation(gx, gz) { this.setSecretCampPad("t72", gx, gz); },
 
+  _rebuildCraterBuckets() {
+    const b = new Map();
+    const cs = KK.CHUNK_SIZE || 180;
+    for (let i = 0; i < this.craters.length; i++) {
+      const c = this.craters[i];
+      const pad = c.r * 1.45;
+      const minCx = Math.floor((c.x - pad) / cs);
+      const maxCx = Math.floor((c.x + pad) / cs);
+      const minCz = Math.floor((c.z - pad) / cs);
+      const maxCz = Math.floor((c.z + pad) / cs);
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        for (let cz = minCz; cz <= maxCz; cz++) {
+          const k = (cx + 32768) * 65536 + (cz + 32768);
+          let arr = b.get(k);
+          if (!arr) { arr = []; b.set(k, arr); }
+          arr.push(c);
+        }
+      }
+    }
+    this._craterBuckets = b;
+  },
+
   addCrater(gx, gz, radius = 6.0, depth = 1.8) {
     // Don't carve inside town garages/docks or bridges
     for (const tw of KK.TOWNS) if (Math.hypot(gx - tw.x, gz - tw.z) < 95) return false;
     for (const br of KK.BRIDGES) if (Math.hypot(gx - br.x, gz - br.z) < 42) return false;
-    this.craters.push({ x: gx, z: gz, r: radius, d: depth });
-    if (this.craters.length > 160) this.craters.shift();
+    const c = { x: gx, z: gz, r: radius, d: depth };
+    this.craters.push(c);
+    if (this.craters.length > 160) {
+      this.craters.shift();
+      this._rebuildCraterBuckets();
+    } else if (this._craterBuckets) {
+      const cs = KK.CHUNK_SIZE || 180;
+      const pad = c.r * 1.45;
+      const minCx = Math.floor((c.x - pad) / cs);
+      const maxCx = Math.floor((c.x + pad) / cs);
+      const minCz = Math.floor((c.z - pad) / cs);
+      const maxCz = Math.floor((c.z + pad) / cs);
+      for (let cx = minCx; cx <= maxCx; cx++) {
+        for (let cz = minCz; cz <= maxCz; cz++) {
+          const k = (cx + 32768) * 65536 + (cz + 32768);
+          let arr = this._craterBuckets.get(k);
+          if (!arr) { arr = []; this._craterBuckets.set(k, arr); }
+          arr.push(c);
+        }
+      }
+    } else {
+      this._rebuildCraterBuckets();
+    }
     this._invalidateChunksNear(gx, gz, radius + 12);
     return true;
   },
 
   _getCraterOffsetInto(gx, gz, out) {
     let off = 0, scorch = 0;
-    for (let i = 0; i < this.craters.length; i++) {
-      const c = this.craters[i];
+    if (!this.craters || this.craters.length === 0) {
+      out.off = 0; out.scorch = 0;
+      return out;
+    }
+    if (!this._craterBuckets) this._rebuildCraterBuckets();
+    const cs = KK.CHUNK_SIZE || 180;
+    const k = (Math.floor(gx / cs) + 32768) * 65536 + (Math.floor(gz / cs) + 32768);
+    const list = this._craterBuckets.get(k);
+    if (!list) {
+      out.off = 0; out.scorch = 0;
+      return out;
+    }
+    for (let i = 0; i < list.length; i++) {
+      const c = list[i];
       const dx = gx - c.x, dz = gz - c.z;
       const lim = c.r * 1.42;
       if (dx > lim || dx < -lim || dz > lim || dz < -lim) continue;
@@ -370,6 +456,7 @@ Object.assign(KK.World.prototype, {
       for (const ch of this.chunks.values()) {
         if (!ch || !ch.group) continue;
         const nearPlayer = !airborne && Math.abs(ch.cx - pcx) <= 1 && Math.abs(ch.cz - pcz) <= 1;
+        if (ch.mesh) ch.mesh.receiveShadow = nearPlayer;
         const chld = ch.group.children;
         for (let ci = 0; ci < chld.length; ci++) {
           if (chld[ci].userData && chld[ci].userData._isClutter) chld[ci].visible = nearPlayer;
@@ -1964,13 +2051,26 @@ Object.assign(KK.World.prototype, {
       group.updateMatrixWorld(true);
       const _cSkip = new Set();
       if (mesh) _cSkip.add(mesh);
-      this._mergeStaticGroupByMaterial(group, _cSkip, { castShadow: false, receiveShadow: true });
+      this._mergeStaticGroupByMaterial(group, _cSkip, { castShadow: false, receiveShadow: false });
     }
+    let _minH = Infinity, _maxH = -Infinity;
+    if (heights && heights.length) {
+      for (let hi = 0; hi < heights.length; hi += 4) {
+        const hv = heights[hi];
+        if (hv < _minH) _minH = hv;
+        if (hv > _maxH) _maxH = hv;
+      }
+    }
+    if (!Number.isFinite(_minH)) { _minH = -40; _maxH = 80; }
+    const _topH = _maxH + 45; // 45m headroom for tallest Siberian pines / cliffs
+    const _cullMidY = (_minH + _topH) * 0.5;
+    const _cullRad = Math.hypot(size * 0.72, (_topH - _minH) * 0.5) + 14;
     this.rootGroup.add(group);
     this._activeRoadSegs = null;
     this._inChunkBuild = false;
     return {
       group, mesh, heights,
+      _cullMidY, _cullRad,
       surfaceCodes: meta ? meta.surfaceCodes : null,
       mudDepths: (meta && meta.hasMud) ? meta.mudDepths : null,
       potholeDepths: (meta && meta.hasPotholes) ? meta.potholeDepths : null,

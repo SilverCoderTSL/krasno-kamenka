@@ -2631,7 +2631,6 @@ KK.World = class World {
     if (this.megaBridgeGroup) skipSet.add(this.megaBridgeGroup);
     if (this.zolotoyCityGroup) skipSet.add(this.zolotoyCityGroup);
     if (this.zolotoyAirportGroup) skipSet.add(this.zolotoyAirportGroup);
-    if (this.waterMeshes) { for (const wm of this.waterMeshes) if (wm) skipSet.add(wm); }
     if (this.reconJets) { for (const j of this.reconJets) if (j && j.mesh) skipSet.add(j.mesh); }
     const box = new THREE.Box3();
     const center = new THREE.Vector3();
@@ -3133,7 +3132,7 @@ KK.World = class World {
     this.matTermite   = new THREE.MeshLambertMaterial({ color: 0x9c5a34 });
     this.geoSavGrass  = new THREE.ConeGeometry(0.68, 1.45, 5);
     this.geoTermite   = new THREE.ConeGeometry(1.15, 2.8, 7);
-    this.matWater = new THREE.MeshStandardMaterial({ color: 0x1b6278, roughness: 0.18, metalness: 0.22, transparent: true, opacity: 0.76, side: THREE.DoubleSide });
+    this.matWater = new THREE.MeshLambertMaterial({ color: 0x1b6278, emissive: 0x07202a, transparent: true, opacity: 0.78 });
 
     // Shared reusable geometries (zero GPU leaks!)
     // TALLER TOWERING SIBERIAN TAIGA PINES (22m base height -> 21m to 40m tall!)
@@ -3175,19 +3174,19 @@ KK.World = class World {
     this.geoRock = new THREE.DodecahedronGeometry(1.0, 0);
 
     // Breakable Roadside Fence Geometries & Materials (Wood Ranch Fence + Metal Highway Guardrail!)
-    this.matFenceWood  = new THREE.MeshStandardMaterial({ color: 0x7c5838, roughness: 0.92 });
-    this.matFenceMetal = new THREE.MeshStandardMaterial({ color: 0x9aa4ae, roughness: 0.45, metalness: 0.65 });
-    this.matBrokenSlab = new THREE.MeshStandardMaterial({ color: 0x5c5f61, roughness: 0.92 });
+    this.matFenceWood  = new THREE.MeshLambertMaterial({ color: 0x7c5838 });
+    this.matFenceMetal = new THREE.MeshLambertMaterial({ color: 0x9aa4ae });
+    this.matBrokenSlab = new THREE.MeshLambertMaterial({ color: 0x5c5f61 });
     this.geoFencePost  = new THREE.BoxGeometry(0.16, 1.35, 0.16);
     // v17.5 Zero-FPS-Hit Instanced Ground Wildflowers (Taiga, Valley, Savanna & Tropics!)
     this.geoFlowerStem  = new THREE.BoxGeometry(0.06, 0.32, 0.06);
     this.geoFlowerPetal = new THREE.DodecahedronGeometry(0.18, 0);
-    this.matFlowerStem  = new THREE.MeshStandardMaterial({ color: 0x3b6e34, roughness: 0.92 });
-    this.matFlPurple    = new THREE.MeshStandardMaterial({ color: 0xa855f7, roughness: 0.72 });
-    this.matFlBlue      = new THREE.MeshStandardMaterial({ color: 0x38bdf8, roughness: 0.72 });
-    this.matFlYellow    = new THREE.MeshStandardMaterial({ color: 0xfacc15, roughness: 0.70 });
-    this.matFlWhite     = new THREE.MeshStandardMaterial({ color: 0xf8fafc, roughness: 0.75 });
-    this.matFlRed       = new THREE.MeshStandardMaterial({ color: 0xf43f5e, roughness: 0.68 });
+    this.matFlowerStem  = new THREE.MeshLambertMaterial({ color: 0x3b6e34 });
+    this.matFlPurple    = new THREE.MeshLambertMaterial({ color: 0xa855f7 });
+    this.matFlBlue      = new THREE.MeshLambertMaterial({ color: 0x38bdf8 });
+    this.matFlYellow    = new THREE.MeshLambertMaterial({ color: 0xfacc15 });
+    this.matFlWhite     = new THREE.MeshLambertMaterial({ color: 0xf8fafc });
+    this.matFlRed       = new THREE.MeshLambertMaterial({ color: 0xf43f5e });
     this.geoFenceRailW = new THREE.BoxGeometry(5.6, 0.14, 0.10);
     this.geoGuardRail  = new THREE.BoxGeometry(5.8, 0.34, 0.14);
     this.geoBrokenSlab = new THREE.BoxGeometry(3.4, 0.35, 2.2);

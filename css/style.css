@@ -1910,24 +1910,14 @@ body:has(#sea-threat-banner:not(.hidden)) #surreal-echo-banner {
    PRODUCTION PERFORMANCE: Eliminate live WebGL backdrop-filter compositor stalls,
    Boot Loader & F3 Perf HUD
    ============================================================================ */
-#hud *,
-#hud *::before,
-#hud *::after,
-.hud-panel,
-.quick-controls-dock,
-.quick-controls-popover,
-.plane-controls-card,
-#boat-helm-hud,
-#sea-threat-banner,
-#modal-overlay,
-body.gfx-low *,
-body.gfx-low *::before,
-body.gfx-low *::after {
+*:not(#shellshock-overlay),
+*:not(#shellshock-overlay)::before,
+*:not(#shellshock-overlay)::after {
   backdrop-filter: none !important;
   -webkit-backdrop-filter: none !important;
 }
 .hud-panel { background: rgba(10, 15, 22, 0.88); }
-.cpm-svg { filter: none !important; }
+.cpm-svg, .sport-svg { filter: none !important; }
 
 .kk-boot-loader {
   position: fixed;

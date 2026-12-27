@@ -2358,9 +2358,10 @@ Object.assign(KK.World.prototype, {
       geo.setAttribute("position", new THREE.BufferAttribute(positions, 3));
       geo.setIndex(indices);
       geo.computeVertexNormals();
+      geo.computeBoundingSphere();
       const ribbon = new THREE.Mesh(geo, this.matWater);
-      ribbon.receiveShadow = true;
-      ribbon.frustumCulled = false;
+      ribbon.receiveShadow = false;
+      ribbon.frustumCulled = true;
       this.rootGroup.add(ribbon);
       this.waterMeshes.push(ribbon);
     }

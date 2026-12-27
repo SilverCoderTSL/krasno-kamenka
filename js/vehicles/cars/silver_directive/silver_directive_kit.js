@@ -293,24 +293,20 @@
     const geoSpan = new THREE.BoxGeometry(trackW, opts.spanH || 0.10, opts.spanL || 0.72);
     const geoCleat = new THREE.BoxGeometry(trackW + 0.04, opts.cleatH || 0.065, opts.cleatL || 0.14);
 
-    const loopSpans = [];
-    const cleats = [];
-    for (let k = 0; k < nSpans; k++) {
-      const seg = new THREE.Mesh(geoSpan, matTrack);
-      seg.castShadow = false;
-      seg.receiveShadow = true;
-      root.add(seg);
-      loopSpans.push(seg);
-    }
-    for (let c = 0; c < nCleats; c++) {
-      const cl = new THREE.Mesh(geoCleat, matGrouser);
-      cl.castShadow = false;
-      cl.receiveShadow = false;
-      root.add(cl);
-      cleats.push(cl);
-    }
+    const spanInst = new THREE.InstancedMesh(geoSpan, matTrack, nSpans);
+    spanInst.castShadow = false;
+    spanInst.receiveShadow = true;
+    spanInst.frustumCulled = false;
+    root.add(spanInst);
+
+    const cleatInst = new THREE.InstancedMesh(geoCleat, matGrouser, nCleats);
+    cleatInst.castShadow = false;
+    cleatInst.receiveShadow = false;
+    cleatInst.frustumCulled = false;
+    root.add(cleatInst);
+
     return {
-      sx, tx, loopSpans, cleats,
+      sx, tx, spanInst, cleatInst, nSpans, nCleats,
       zF: opts.zF, zFN: opts.zFN, zR: opts.zR, zRT: opts.zRT,
       yTop: opts.yTop, yFrontBot: opts.yFrontBot, yRearBot: opts.yRearBot
     };

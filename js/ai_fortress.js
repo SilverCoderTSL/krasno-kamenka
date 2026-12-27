@@ -1708,7 +1708,12 @@ KK.AiFortressSystem = class AiFortressSystem {
     }
     if (this.interceptors) {
       for (const jet of this.interceptors) {
-        if (jet.mesh && jet.mesh.parent) jet.mesh.parent.remove(jet.mesh);
+        if (jet.mesh) {
+          if (jet.mesh.parent) jet.mesh.parent.remove(jet.mesh);
+          jet.mesh.traverse((ch) => {
+            if (ch.isMesh && ch.geometry) ch.geometry.dispose();
+          });
+        }
       }
       this.interceptors.length = 0;
     }
@@ -1830,36 +1835,40 @@ KK.AiFortressSystem = class AiFortressSystem {
   }
 
   _playWw2Sound(kind, intensity = 1.0, dist = 120, game = null) {
+    if (game && game.audio && game.audio.muted) return;
     const atten = Math.max(0.05, Math.min(1.0, 1.0 - dist / 2600));
     const vol = Math.max(0.02, Math.min(1.0, intensity * atten));
     if (vol <= 0.025) return;
     const nowMs = performance.now();
     if (!this._sfxLastMs) this._sfxLastMs = {};
-    const minGap = (kind === "mg_rip" || kind === "flak_fire" || kind === "flak_burst") ? 85 : 55;
+    const minGap = (kind === "mg_rip" || kind === "flak_fire" || kind === "flak_burst") ? 95 : 65;
     if (nowMs - (this._sfxLastMs[kind] || 0) < minGap) return;
     this._sfxLastMs[kind] = nowMs;
 
-    // Prefer dedicated game.audio hooks when present, but layer procedural WW2 foley & delayed echoes
-    if (game && game.audio) {
+    // Route through dedicated KK.AudioEngine (compressed, distance-filtered, voice-budgeted) and RETURN so we don't double-spawn raw ctx.destination synths!
+    if (game && game.audio && game.audio.started) {
       if (kind === "coast_fire" && game.audio.playTank125mmBlast) {
-        game.audio.playTank125mmBlast(155, dist);
+        game.audio.playTank125mmBlast(155, dist); return;
       } else if (kind === "flak_fire" && game.audio.playFlakBurst) {
-        game.audio.playFlakBurst(Math.max(0.25, vol * 0.85));
+        game.audio.playFlakBurst(Math.max(0.25, vol * 0.85)); return;
       } else if (kind === "flak_burst" && game.audio.playFlakBurst) {
-        game.audio.playFlakBurst(Math.max(0.32, vol));
+        game.audio.playFlakBurst(Math.max(0.32, vol)); return;
       } else if (kind === "mg_rip" && game.audio.playKPVTShot) {
-        game.audio.playKPVTShot(12.7, dist);
+        game.audio.playKPVTShot(12.7, dist); return;
       } else if (kind === "shell_whistle" && game.audio.playShellWhistle) {
-        game.audio.playShellWhistle(203);
+        game.audio.playShellWhistle(203); return;
       } else if (kind === "bullet_crack" && game.audio.playBulletCrack) {
-        game.audio.playBulletCrack(intensity > 0.7);
+        game.audio.playBulletCrack(intensity > 0.7); return;
       } else if (kind === "heavy_thud" && game.audio.playArtilleryExplosion) {
-        game.audio.playArtilleryExplosion(Math.max(0.35, vol));
+        game.audio.playArtilleryExplosion(Math.max(0.35, vol)); return;
+      } else if (kind === "echo_rumble") {
+        // KK.AudioEngine weaponReverb already provides outdoor valley echo
+        return;
       }
     }
 
     const ctx = this._ensureAudioCtx(game);
-    if (!ctx || ctx.state === "suspended") return;
+    if (!ctx || ctx.state !== "running") return;
     const now = ctx.currentTime;
     const noise = this._getNoiseBuffer(ctx);
 
@@ -1985,9 +1994,9 @@ KK.AiFortressSystem = class AiFortressSystem {
 
   _getMuzzleWorldPos(inst) {
     if (inst && inst.muzzleTips && inst.muzzleTips.length > 0) {
-      this.root.updateMatrixWorld(true);
       const tip = inst.muzzleTips[(inst._muzzleIdx || 0) % inst.muzzleTips.length];
       inst._muzzleIdx = ((inst._muzzleIdx || 0) + 1) % inst.muzzleTips.length;
+      tip.updateWorldMatrix(true, false);
       tip.getWorldPosition(this._tmpV1);
       return {
         x: this._tmpV1.x + (this.world ? this.world.originX : 0),
@@ -2214,10 +2223,14 @@ KK.AiFortressSystem = class AiFortressSystem {
     // Fortress desperation/escalation: 0.0 when all 15 defenses stand -> 1.0 when down to last few defenses
     const escalation = Math.max(0, Math.min(1, 1.0 - aliveCnt / 15.0));
 
-    // Track last-known player position for suppressive fire when diving into cover
-    const playerExposed = this._hasLOS(px, py + 22, pz, px, py, pz) || (px - this.cx > 0 ? this._hasLOS(px + 28, py + 12, pz, px, py, pz) : this._hasLOS(px - 28, py + 12, pz, px, py, pz));
+    // Track last-known player position for suppressive fire when diving into cover (only within 2200m, throttled to 5Hz)
     if (distToIsland < 2200) {
-      if (playerExposed) {
+      this._losCheckAccum = (this._losCheckAccum || 0) + stepDt;
+      if (this._losCheckAccum >= 0.20) {
+        this._losCheckAccum = 0;
+        this._lastPlayerExposed = this._hasLOS(px, py + 22, pz, px, py, pz) || (px - this.cx > 0 ? this._hasLOS(px + 28, py + 12, pz, px, py, pz) : this._hasLOS(px - 28, py + 12, pz, px, py, pz));
+      }
+      if (this._lastPlayerExposed) {
         this._lastSeenPos = { x: px, y: py, z: pz };
         this._lastSeenAge = 0;
       } else {
@@ -2512,7 +2525,7 @@ KK.AiFortressSystem = class AiFortressSystem {
 
     // Smoke columns from destroyed installations, cleared bunkers, and smoldering D-Day beach wrecks
     this._smokeAccum += stepDt;
-    if (showFort && this._smokeAccum >= 0.22 && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
+    if (showFort && distToIsland < 1800 && this._smokeAccum >= 0.28 && game.particles && (!game.perfOpts || game.perfOpts.fxTrails !== false)) {
       this._smokeAccum = 0;
       for (let i = 0; i < this.installations.length; i++) {
         const inst = this.installations[i];

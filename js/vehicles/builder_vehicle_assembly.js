@@ -1870,6 +1870,13 @@ Object.assign(KK.VehicleBuilder, {
         }
         }
         this._optimizeStaticChassis(spinGroup, new Set([rotorDisc]));
+        if (KK.mergeStaticGroup) {
+          if (tireRubberGroup) KK.mergeStaticGroup(tireRubberGroup, null, { castShadow: false, receiveShadow: false, noVcCollapse: true });
+          const _spinSkip = new Set();
+          if (tireRubberGroup) _spinSkip.add(tireRubberGroup);
+          if (rotorDisc) _spinSkip.add(rotorDisc);
+          KK.mergeStaticGroup(spinGroup, _spinSkip, { castShadow: false, receiveShadow: false, noVcCollapse: true });
+        }
       }
 
       const caliper = new THREE.Mesh(new THREE.BoxGeometry(0.075, wRad * 0.26, wRad * 0.19), matBrake);
@@ -2961,11 +2968,21 @@ Object.assign(KK.VehicleBuilder, {
           trackSys.update(dt, state.speedKmh || 0, state.steer || 0, state);
         } else if (trackSys && trackSys.left && trackSys.right && !state.skipTracks && (wheelAssemblies.length >= 8 && wheelAssemblies.length % 2 === 0)) {
           const zAxis = _trkZAxis;
+          const _trkMat = trackSys._trkMat || (trackSys._trkMat = new THREE.Matrix4());
+          const _trkPos = trackSys._trkPos || (trackSys._trkPos = new THREE.Vector3());
+          const _trkQuat = trackSys._trkQuat || (trackSys._trkQuat = new THREE.Quaternion());
+          const _trkScl = trackSys._trkScl || (trackSys._trkScl = new THREE.Vector3(1, 1, 1));
           const updateClosedTrack = (sideObj, isRight) => {
             const trkHp = isRight ? (state.trackR !== undefined ? state.trackR : 100) : (state.trackL !== undefined ? state.trackL : 100);
             const trkIntact = trkHp >= 15;
-            if (sideObj.loopSpans) { for (let s = 0; s < sideObj.loopSpans.length; s++) sideObj.loopSpans[s].visible = trkIntact; }
-            if (sideObj.cleats) { for (let c = 0; c < sideObj.cleats.length; c++) sideObj.cleats[c].visible = trkIntact; }
+            const useInst = !!(sideObj.spanInst && sideObj.cleatInst);
+            if (useInst) {
+              sideObj.spanInst.visible = trkIntact;
+              sideObj.cleatInst.visible = trkIntact;
+            } else {
+              if (sideObj.loopSpans) { for (let s = 0; s < sideObj.loopSpans.length; s++) sideObj.loopSpans[s].visible = trkIntact; }
+              if (sideObj.cleats) { for (let c = 0; c < sideObj.cleats.length; c++) sideObj.cleats[c].visible = trkIntact; }
+            }
             if (!trkIntact) return;
             const tx = sideObj.tx;
             const cy = chassisLiftY;
@@ -2992,6 +3009,19 @@ Object.assign(KK.VehicleBuilder, {
               avgBounce += wy;
             }
             avgSpin /= perSide;
+
+            // Skip matrix recomputation when track spin & suspension are completely static
+            if (sideObj._trkInit &&
+                Math.abs(avgSpin - sideObj._lastSpin) < 1e-4 &&
+                Math.abs(avgBounce - sideObj._lastBounce) < 1e-4 &&
+                Math.abs(cy - sideObj._lastCy) < 1e-4) {
+              return;
+            }
+            sideObj._trkInit = true;
+            sideObj._lastSpin = avgSpin;
+            sideObj._lastBounce = avgBounce;
+            sideObj._lastCy = cy;
+
             const topSag = Math.sin(avgSpin * 2.5) * 0.025 + Math.max(-0.04, Math.min(0.04, (avgBounce / perSide) * 0.08));
             _trkLoopPool[nSeg++].set(tx, yRearBot + cy, zR - 0.04);
             _trkLoopPool[nSeg++].set(tx, (yTop - 0.32) + cy, zRT);
@@ -3009,20 +3039,35 @@ Object.assign(KK.VehicleBuilder, {
               const len = Math.max(0.08, _trkDir.length());
               segLens[s] = len;
               totalPerim += len;
-              const seg = sideObj.loopSpans[s];
-              if (seg) {
-                seg.position.copy(a).addScaledVector(_trkDir, 0.5);
-                seg.scale.set(1, 1, len + 0.16);
-                seg.quaternion.setFromUnitVectors(zAxis, _trkDir.normalize());
+              if (useInst) {
+                if (s < sideObj.nSpans) {
+                  _trkPos.copy(a).addScaledVector(_trkDir, 0.5);
+                  _trkScl.set(1, 1, len + 0.16);
+                  _trkQuat.setFromUnitVectors(zAxis, _trkDir.normalize());
+                  _trkMat.compose(_trkPos, _trkQuat, _trkScl);
+                  sideObj.spanInst.setMatrixAt(s, _trkMat);
+                }
+              } else {
+                const seg = sideObj.loopSpans[s];
+                if (seg) {
+                  seg.position.copy(a).addScaledVector(_trkDir, 0.5);
+                  seg.scale.set(1, 1, len + 0.16);
+                  seg.quaternion.setFromUnitVectors(zAxis, _trkDir.normalize());
+                }
               }
             }
-            for (let s = nSeg; s < sideObj.loopSpans.length; s++) {
-              sideObj.loopSpans[s].visible = false;
+            if (useInst) {
+              sideObj.spanInst.count = Math.min(nSeg, sideObj.nSpans);
+              sideObj.spanInst.instanceMatrix.needsUpdate = true;
+            } else {
+              for (let s = nSeg; s < sideObj.loopSpans.length; s++) {
+                sideObj.loopSpans[s].visible = false;
+              }
             }
 
             const scrollDist = (avgSpin * 0.44);
-            const cleats = sideObj.cleats;
-            const nC = cleats.length;
+            const nC = useInst ? sideObj.nCleats : sideObj.cleats.length;
+            _trkScl.set(1, 1, 1);
             for (let c = 0; c < nC; c++) {
               let targetD = (((c / nC) * totalPerim - scrollDist) % totalPerim + totalPerim) % totalPerim;
               let sIdx = 0;
@@ -3032,11 +3077,19 @@ Object.assign(KK.VehicleBuilder, {
               }
               const a = _trkLoopPool[sIdx], b = _trkLoopPool[(sIdx + 1) % nSeg];
               const frac = Math.max(0, Math.min(1, targetD / Math.max(0.05, segLens[sIdx])));
-              const cl = cleats[c];
-              cl.position.lerpVectors(a, b, frac);
               _trkDir.copy(b).sub(a).normalize();
-              cl.quaternion.setFromUnitVectors(zAxis, _trkDir);
+              if (useInst) {
+                _trkPos.lerpVectors(a, b, frac);
+                _trkQuat.setFromUnitVectors(zAxis, _trkDir);
+                _trkMat.compose(_trkPos, _trkQuat, _trkScl);
+                sideObj.cleatInst.setMatrixAt(c, _trkMat);
+              } else {
+                const cl = sideObj.cleats[c];
+                cl.position.lerpVectors(a, b, frac);
+                cl.quaternion.setFromUnitVectors(zAxis, _trkDir);
+              }
             }
+            if (useInst) sideObj.cleatInst.instanceMatrix.needsUpdate = true;
           };
           updateClosedTrack(trackSys.left, false);
           updateClosedTrack(trackSys.right, true);

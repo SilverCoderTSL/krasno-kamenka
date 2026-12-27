@@ -1433,6 +1433,7 @@ KK.SavannaMechaManager = class SavannaMechaManager {
 
         const dP = Math.hypot(m.gx - playerGx, m.gz - playerGz);
         m.root.visible = dP < 2400;
+        if (!m.root.visible) continue;
         if (dP < 750) activeProx = Math.max(activeProx, Math.pow(1.0 - dP / 750, 1.25));
 
         // DYNAMIC TERRAIN-DETECTING 2-BONE IK (SPRINT / PATROL / PLANTED FIRING STANCE!)

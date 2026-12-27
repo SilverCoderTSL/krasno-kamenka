@@ -113,6 +113,7 @@ Object.assign(KK.Game.prototype, {
   setGraphicsPreset(preset, silent = false) {
     const p = ["potato", "low", "med", "high"].includes(preset) ? preset : "high";
     this.gfxPreset = p;
+    if (this.world) this.world.gfxPreset = p;
     if (!silent) {
       this._userChoseGfx = true;
       this._lowFpsSec = 0; this._autoPerfApplied = false; this._autoPerfStage2 = false;
@@ -146,7 +147,7 @@ Object.assign(KK.Game.prototype, {
       KK.LOW_END_LOD = false;
       Object.assign(this.perfOpts, { resScale: 1.0, shadows: true, weatherFx: true, cityDetail: true, fxTrails: true, screenShake: true });
       this._shadowStride = 1;
-      if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.type = KK.IS_INTEGRATED_GPU ? THREE.PCFShadowMap : THREE.PCFSoftShadowMap;
+      if (this.renderer && this.renderer.shadowMap) this.renderer.shadowMap.type = THREE.PCFShadowMap;
       if (this.weather && this.weather.sunLight && this.weather.sunLight.shadow) {
         this.weather.sunLight.shadow.mapSize.set(2048, 2048);
         if (this.weather.sunLight.shadow.map) { this.weather.sunLight.shadow.map.dispose(); this.weather.sunLight.shadow.map = null; }

@@ -176,10 +176,39 @@ KK.AudioEngine = class AudioEngine {
     this.gunBus.gain.value = 1.0;
     this.gunBus.connect(this.weaponBus);
 
-    // PROCEDURAL STEREO OUTDOOR BALLISTIC VALLEY ECHO (85ms pre-delay + treeline/ridge slaps + 2.8s rolling canyon thunder!)
+    // Pre-built shared distance-band air-absorption buses (ZERO per-shot BiquadFilterNode allocations or fan-in leaks!)
+    const makeDistBus = (freq) => {
+      const lp = this.ctx.createBiquadFilter();
+      lp.type = "lowpass";
+      lp.frequency.value = freq;
+      lp.Q.value = 0.55;
+      lp.connect(this.gunBus);
+      return lp;
+    };
+    this.gunBusMid = makeDistBus(5600);
+    this.gunBusFar = makeDistBus(2400);
+    this.gunBusDistant = makeDistBus(1150);
+
+    // Global combat voice budget & auto-resume watchdog
+    this._combatVoiceCount = 0;
+    this._combatSfxLastMs = Object.create(null);
+    const tryResume = () => {
+      if (this.ctx && (this.ctx.state === "suspended" || this.ctx.state === "interrupted")) {
+        this.ctx.resume().catch(() => {});
+      }
+    };
+    if (typeof document !== "undefined") {
+      document.addEventListener("visibilitychange", () => { if (!document.hidden) tryResume(); });
+    }
+    if (typeof window !== "undefined") {
+      window.addEventListener("pointerdown", tryResume, { passive: true });
+      window.addEventListener("keydown", tryResume, { passive: true });
+    }
+
+    // PROCEDURAL STEREO OUTDOOR BALLISTIC VALLEY ECHO (fed POST-weaponComp so heavy combat stays booming without pinning master compressor!)
     this.weaponEchoIn = this.ctx.createGain();
-    this.weaponEchoIn.gain.value = this.muted ? 0 : this.volume * this.weaponVol * 0.72;
-    this.gunBus.connect(this.weaponEchoIn);
+    this.weaponEchoIn.gain.value = this.muted ? 0 : this.volume * this.weaponVol * 0.58;
+    this.weaponComp.connect(this.weaponEchoIn);
 
     this.weaponReverbLP = this.ctx.createBiquadFilter();
     this.weaponReverbLP.type = "lowpass";
@@ -188,15 +217,15 @@ KK.AudioEngine = class AudioEngine {
 
     this.weaponReverbHP = this.ctx.createBiquadFilter();
     this.weaponReverbHP.type = "highpass";
-    this.weaponReverbHP.frequency.value = 65;
+    this.weaponReverbHP.frequency.value = 70;
 
     this.weaponReverbGain = this.ctx.createGain();
-    this.weaponReverbGain.gain.value = 0.85;
+    this.weaponReverbGain.gain.value = 0.74;
 
     if (typeof this.ctx.createConvolver === "function") {
       this.weaponReverb = this.ctx.createConvolver();
       const sr = this.ctx.sampleRate;
-      const irDur = 2.8;
+      const irDur = 2.2;
       const irLen = Math.floor(sr * irDur);
       const irBuf = this.ctx.createBuffer(2, irLen, sr);
       for (let ch = 0; ch < 2; ch++) {
@@ -204,33 +233,29 @@ KK.AudioEngine = class AudioEngine {
         let lpState = 0;
         // Distinct L/R outdoor terrain reflections (treeline, hills, distant valley walls — 110ms..860ms)
         const taps = ch === 0
-          ? [[0.115, 0.36], [0.225, 0.34], [0.385, 0.30], [0.590, 0.25], [0.860, 0.19]]
-          : [[0.145, 0.36], [0.275, 0.34], [0.455, 0.29], [0.680, 0.24], [0.960, 0.18]];
+          ? [[0.115, 0.36], [0.225, 0.34], [0.385, 0.29], [0.590, 0.23], [0.840, 0.17]]
+          : [[0.145, 0.36], [0.275, 0.34], [0.455, 0.28], [0.670, 0.22], [0.920, 0.16]];
         for (const [tSec, amp] of taps) {
           const idx = Math.floor(tSec * sr);
-          // Smeared 42ms outdoor reflection burst (lowpassed so it sounds like terrain, not metallic clicks)
-          const smLen = Math.floor(0.042 * sr);
+          const smLen = Math.floor(0.040 * sr);
           let tLp = 0;
           const tAlpha = Math.max(0.08, 0.28 - tSec * 0.20);
           for (let k = 0; k < smLen && idx + k < irLen; k++) {
             const env = Math.sin((k / smLen) * Math.PI) * amp;
             tLp += tAlpha * ((Math.random() * 2 - 1) - tLp);
-            outCh[idx + k] += tLp * env * 1.35;
+            outCh[idx + k] += tLp * env * 1.32;
           }
         }
-        // Diffused rolling outdoor valley tail (starts after 85ms pre-delay so dry crack stays razor-sharp!)
         const preDelay = Math.floor(0.085 * sr);
         for (let i = preDelay; i < irLen; i++) {
           const tSec = (i - preDelay) / sr;
-          // Energy-balanced outdoor decay that genuinely rolls out to 2.5s+
-          const envIn = Math.min(1.0, tSec / 0.14);
-          const decay = envIn * (Math.exp(-tSec * 1.15) * 0.55 + Math.exp(-tSec * 0.58) * 0.45);
+          const envIn = Math.min(1.0, tSec / 0.13);
+          const decay = envIn * (Math.exp(-tSec * 1.35) * 0.55 + Math.exp(-tSec * 0.78) * 0.45);
           const undulate = 0.80 + 0.20 * Math.sin(tSec * (ch === 0 ? 8.4 : 7.1) + ch * 1.9);
           const raw = (Math.random() * 2 - 1);
-          const alpha = Math.max(0.045, 0.26 * Math.exp(-tSec * 0.85));
+          const alpha = Math.max(0.048, 0.26 * Math.exp(-tSec * 0.88));
           lpState += alpha * (raw - lpState);
-          // Compensate 1-pole LP attenuation by 1/sqrt(alpha) so late valley rumble stays audible!
-          outCh[i] += (lpState / Math.sqrt(alpha)) * decay * undulate * 0.28;
+          outCh[i] += (lpState / Math.sqrt(alpha)) * decay * undulate * 0.26;
         }
       }
       this.weaponReverb.buffer = irBuf;
@@ -1053,7 +1078,7 @@ KK.AudioEngine = class AudioEngine {
     if (this.engineBus) this.engineBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.engineVol * 0.68, t, 0.04);
     if (this.weaponBus) this.weaponBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.weaponVol * 0.86, t, 0.04);
     if (this.weaponDryBus) this.weaponDryBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.weaponVol * 0.92, t, 0.04);
-    if (this.weaponEchoIn) this.weaponEchoIn.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.weaponVol * 0.72, t, 0.04);
+    if (this.weaponEchoIn) this.weaponEchoIn.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.weaponVol * 0.58, t, 0.04);
     if (this.radioBus) this.radioBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.radioVol * 0.78, t, 0.04);
     if (this.mechBus) this.mechBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * 1.15, t, 0.04);
     if (this.turboBus) this.turboBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.engineVol * 1.15, t, 0.04);
@@ -1061,8 +1086,36 @@ KK.AudioEngine = class AudioEngine {
     if (this._planeNodes && this._planeNodes.planeBus) this._planeNodes.planeBus.gain.setTargetAtTime(this.muted ? 0 : this.volume * this.engineVol * 1.05, t, 0.04);
   }
 
+  _disconnectOnEnd(src, nodes) {
+    if (!src) return;
+    src.onended = () => {
+      try { src.disconnect(); } catch (_) {}
+      if (nodes) {
+        for (let i = 0; i < nodes.length; i++) {
+          try { if (nodes[i]) nodes[i].disconnect(); } catch (_) {}
+        }
+      }
+      src.onended = null;
+    };
+  }
+
+  _acquireCombatVoice(key, minGapMs = 25, durMs = 160, priority = false) {
+    if (!this.started || !this.ctx || this.muted || this.ctx.state !== "running") return false;
+    const nowMs = performance.now();
+    if (!this._combatSfxLastMs) this._combatSfxLastMs = Object.create(null);
+    if (minGapMs > 0 && nowMs - (this._combatSfxLastMs[key] || 0) < minGapMs) return false;
+    const cap = priority ? 96 : 64;
+    if ((this._combatVoiceCount || 0) >= cap) return false;
+    this._combatSfxLastMs[key] = nowMs;
+    this._combatVoiceCount = (this._combatVoiceCount || 0) + 1;
+    setTimeout(() => { this._combatVoiceCount = Math.max(0, (this._combatVoiceCount || 1) - 1); }, Math.max(60, Math.min(600, durMs)));
+    return true;
+  }
+
   setVolume(val) {
-    this.volume = Math.max(0, Math.min(1.0, val));
+    const v = Number(val);
+    if (!Number.isFinite(v)) return;
+    this.volume = Math.max(0, Math.min(1.0, v));
     this._applyBusVolumes();
     this._saveAudioMix();
   }

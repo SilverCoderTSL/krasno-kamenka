@@ -76,38 +76,49 @@ Object.assign(KK.PlaneManager.prototype, {
         fin:   new THREE.MeshStandardMaterial({ color: 0x2a3327, roughness: 0.65, metalness: 0.45 })
       };
     }
+    if (!this._bombSharedGeos) {
+      this._bombSharedGeos = {
+        body: new THREE.CylinderGeometry(0.24, 0.26, 1.45, 12),
+        nose: new THREE.ConeGeometry(0.24, 0.72, 12),
+        fuze: new THREE.CylinderGeometry(0.045, 0.075, 0.18, 8),
+        band: new THREE.CylinderGeometry(0.248, 0.248, 0.16, 12),
+        tail: new THREE.CylinderGeometry(0.11, 0.26, 0.75, 12),
+        fin:  new THREE.BoxGeometry(0.035, 0.62, 0.52),
+        shroud: new THREE.CylinderGeometry(0.30, 0.30, 0.24, 14, 1, true)
+      };
+    }
     const m = this._bombSharedMats;
+    const g = this._bombSharedGeos;
     const grp = new THREE.Group();
     // Nose along +Z so lookAt(vel) points nose forward along trajectory!
-    const body = new THREE.Mesh(new THREE.CylinderGeometry(0.24, 0.26, 1.45, 12), m.olive);
+    const body = new THREE.Mesh(g.body, m.olive);
     body.rotation.x = Math.PI * 0.5;
     grp.add(body);
-    const nose = new THREE.Mesh(new THREE.ConeGeometry(0.24, 0.72, 12), m.olive);
+    const nose = new THREE.Mesh(g.nose, m.olive);
     nose.rotation.x = Math.PI * 0.5;
     nose.position.z = 1.08;
     grp.add(nose);
-    const fuze = new THREE.Mesh(new THREE.CylinderGeometry(0.045, 0.075, 0.18, 8), m.steel);
+    const fuze = new THREE.Mesh(g.fuze, m.steel);
     fuze.rotation.x = Math.PI * 0.5;
     fuze.position.z = 1.46;
     grp.add(fuze);
-    const heBand = new THREE.Mesh(new THREE.CylinderGeometry(0.248, 0.248, 0.16, 12), m.band);
+    const heBand = new THREE.Mesh(g.band, m.band);
     heBand.rotation.x = Math.PI * 0.5;
     heBand.position.z = 0.55;
     grp.add(heBand);
-    const tailCone = new THREE.Mesh(new THREE.CylinderGeometry(0.11, 0.26, 0.75, 12), m.olive);
+    const tailCone = new THREE.Mesh(g.tail, m.olive);
     tailCone.rotation.x = Math.PI * 0.5;
     tailCone.position.z = -1.08;
     grp.add(tailCone);
     // 4 cruciform tail stabilizer fins + circular box-fin shroud
-    const finGeo = new THREE.BoxGeometry(0.035, 0.62, 0.52);
-    const finV = new THREE.Mesh(finGeo, m.fin);
+    const finV = new THREE.Mesh(g.fin, m.fin);
     finV.position.z = -1.32;
     grp.add(finV);
-    const finH = new THREE.Mesh(finGeo, m.fin);
+    const finH = new THREE.Mesh(g.fin, m.fin);
     finH.rotation.z = Math.PI * 0.5;
     finH.position.z = -1.32;
     grp.add(finH);
-    const shroud = new THREE.Mesh(new THREE.CylinderGeometry(0.30, 0.30, 0.24, 14, 1, true), m.fin);
+    const shroud = new THREE.Mesh(g.shroud, m.fin);
     shroud.rotation.x = Math.PI * 0.5;
     shroud.position.z = -1.44;
     grp.add(shroud);
@@ -139,7 +150,7 @@ Object.assign(KK.PlaneManager.prototype, {
     this.world.toLocal(gx, gy, gz, mesh.position);
     this.scene.add(mesh);
     this.activeMissiles.push({
-      mesh, kind: "BOMB", fromLocal: true, targetRef: null,
+      mesh, kind: "BOMB", fromLocal: true, fromPlayer: true, targetRef: null,
       gx, gy, gz,
       vx: plane.vx || 0, vy: (plane.vy || 0) - 2.5, vz: plane.vz || 0,
       spd: Math.hypot(plane.vx || 0, plane.vy || 0, plane.vz || 0),
@@ -169,16 +180,18 @@ Object.assign(KK.PlaneManager.prototype, {
     const gx = plane.gx + this._tmpRight.x * side + this._tmpFwd.x * fwdOff;
     const gy = plane.gy + this._tmpRight.y * side + this._tmpFwd.y * fwdOff + yOff;
     const gz = plane.gz + this._tmpRight.z * side + this._tmpFwd.z * fwdOff;
-    const mesh = new THREE.Mesh(
-      new THREE.CylinderGeometry(0.08, 0.09, 1.6, 6),
-      new THREE.MeshBasicMaterial({ color: 0xffb703 })
-    );
+    const pa = this._getSharedProjectileAssets();
+    if (!pa.rocketGeo) {
+      pa.rocketGeo = new THREE.CylinderGeometry(0.08, 0.09, 1.6, 6);
+      pa.rocketMat = new THREE.MeshBasicMaterial({ color: 0xffb703 });
+    }
+    const mesh = new THREE.Mesh(pa.rocketGeo, pa.rocketMat);
     mesh.rotation.x = Math.PI * 0.5;
     this.world.toLocal(gx, gy, gz, mesh.position);
     this.scene.add(mesh);
     const rSpd = (plane.speedMs || 120) + 340;
     this.activeMissiles.push({
-      mesh, kind: "ROCKET", fromLocal: true, targetRef: null,
+      mesh, kind: "ROCKET", fromLocal: true, fromPlayer: true, targetRef: null,
       gx, gy, gz,
       vx: this._tmpFwd.x * rSpd, vy: this._tmpFwd.y * rSpd, vz: this._tmpFwd.z * rSpd,
       spd: rSpd, maxSpd: rSpd + 120, accel: 90, turnRate: 0, life: 6.5, smokeCd: 0.02
@@ -422,22 +435,25 @@ Object.assign(KK.PlaneManager.prototype, {
         movedCount++;
       }
 
-      // Compact charred torn bulkhead cap at the severed tail joint (no awkward giant orange sphere!)
-      const charMat = new THREE.MeshStandardMaterial({ color: 0x1b1512, emissive: 0x7c2200, emissiveIntensity: 0.75, roughness: 0.95 });
-      const seamCap = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.64, 0.35, 8), charMat);
+      // Compact charred torn bulkhead cap at the severed tail joint (shared assets = zero GPU leak!)
+      const pa = this._getSharedProjectileAssets();
+      if (!pa.breakupCharMat) {
+        pa.breakupCharMat = new THREE.MeshStandardMaterial({ color: 0x1b1512, emissive: 0x7c2200, emissiveIntensity: 0.75, roughness: 0.95 });
+        pa.breakupSeamGeo = new THREE.CylinderGeometry(0.58, 0.64, 0.35, 8);
+      }
+      const seamCap = new THREE.Mesh(pa.breakupSeamGeo, pa.breakupCharMat);
       seamCap.rotation.x = Math.PI * 0.5;
       seamCap.position.set(0, 0.12, splitZ + 0.15);
       plane.mesh.add(seamCap);
 
       if (movedCount === 0) {
         // Fallback tail-section hull block if mesh hierarchy was merged
-        const pa = this._getSharedProjectileAssets();
         const fallbackTail = new THREE.Mesh(pa.debrisGeos[3], pa.debrisMatBody);
         fallbackTail.scale.set(1.6, 1.4, 2.2);
         fallbackTail.position.set(0, 0, splitZ - 2.4);
         rearHalfGrp.add(fallbackTail);
       }
-      const rearSeam = new THREE.Mesh(new THREE.CylinderGeometry(0.58, 0.64, 0.35, 8), charMat);
+      const rearSeam = new THREE.Mesh(pa.breakupSeamGeo, pa.breakupCharMat);
       rearSeam.rotation.x = Math.PI * 0.5;
       rearSeam.position.set(0, 0.12, splitZ - 0.15);
       rearHalfGrp.add(rearSeam);
@@ -2181,6 +2197,7 @@ Object.assign(KK.PlaneManager.prototype, {
       targetId: targetObj ? targetObj.id : null,
       targetRef: targetObj || null,
       fromLocal,
+      fromPlayer: !!fromLocal,
       life: isAam ? 12.5 : 14.0,
       smokeCd: 0,
       spoofedByFlare: false

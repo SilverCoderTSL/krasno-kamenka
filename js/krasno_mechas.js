@@ -552,6 +552,7 @@ window.KK = window.KK || {};
 
         const dP = Math.hypot(m.gx - playerGx, m.gz - playerGz);
         m.root.visible = dP < 2400;
+        if (!m.root.visible && !m.introState) continue;
         if (dP < 550) maxActiveProx = Math.max(maxActiveProx, Math.pow(1.0 - dP / 550, 1.25));
 
         let isMoving = false;
