@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.38.1";
+  const VER = "32.38.2";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -230,13 +230,96 @@
   ];
 
   const parent = document.body || document.head || document.documentElement;
+  const FILES = [];
   for (let l = 0; l < LAYERS.length; l++) {
     const group = LAYERS[l];
-    for (let i = 0; i < group.length; i++) {
+    for (let i = 0; i < group.length; i++) FILES.push(group[i]);
+  }
+
+  // file:// fallback (fetch is blocked by CORS on file://)
+  if (window.location && window.location.protocol === "file:") {
+    for (let i = 0; i < FILES.length; i++) {
       const s = document.createElement("script");
-      s.src = `${group[i]}?v=${VER}`;
+      s.src = `${FILES[i]}?v=${VER}`;
       s.async = false;
       parent.appendChild(s);
     }
+    return;
   }
+
+  // HTTP/HTTPS: Concurrency-limited fetch pool + automatic retry on transient 503/429/network errors,
+  // executing scripts in strict deterministic manifest order with sourceURL preserved for stack traces.
+  const MAX_CONCURRENT = 12;
+  const RETRY_DELAYS_MS = [350, 850, 1750, 3200];
+  const total = FILES.length;
+  const sources = new Array(total);
+  let nextFetch = 0;
+  let nextExec = 0;
+  let loadedCount = 0;
+  let failed = false;
+
+  const bootStage = document.getElementById("kk-boot-stage");
+  const bootFill = document.getElementById("kk-boot-bar-fill");
+
+  function updateBootProgress() {
+    if (failed) return;
+    if (bootStage) bootStage.textContent = `Loading modules (${loadedCount}/${total})...`;
+    if (bootFill) bootFill.style.width = `${Math.min(35, Math.round((loadedCount / total) * 35))}%`;
+  }
+
+  function flushReady() {
+    while (!failed && nextExec < total && typeof sources[nextExec] === "string") {
+      const url = `${FILES[nextExec]}?v=${VER}`;
+      const code = sources[nextExec];
+      sources[nextExec] = null;
+      nextExec++;
+      const s = document.createElement("script");
+      s.textContent = `${code}\n//# sourceURL=${url}`;
+      parent.appendChild(s);
+    }
+  }
+
+  async function fetchScriptWithRetry(path) {
+    const url = `${path}?v=${VER}`;
+    let lastErr = null;
+    for (let attempt = 0; attempt <= RETRY_DELAYS_MS.length; attempt++) {
+      try {
+        const res = await fetch(url, { credentials: "same-origin" });
+        if (res.ok) return await res.text();
+        lastErr = new Error(`HTTP ${res.status} loading ${path}`);
+      } catch (err) {
+        lastErr = err;
+      }
+      if (attempt < RETRY_DELAYS_MS.length) {
+        const delay = RETRY_DELAYS_MS[attempt] + Math.floor(Math.random() * 180);
+        await new Promise((r) => setTimeout(r, delay));
+      }
+    }
+    throw lastErr || new Error(`Failed to load ${path}`);
+  }
+
+  async function worker() {
+    while (!failed) {
+      const idx = nextFetch++;
+      if (idx >= total) return;
+      try {
+        const text = await fetchScriptWithRetry(FILES[idx]);
+        if (failed) return;
+        sources[idx] = text;
+        loadedCount++;
+        updateBootProgress();
+        flushReady();
+      } catch (err) {
+        failed = true;
+        console.error("[KK Manifest Loader Error]", err);
+        if (bootStage) {
+          bootStage.textContent = `Failed to load ${FILES[idx]} (server busy) — please refresh!`;
+        }
+        return;
+      }
+    }
+  }
+
+  const workers = Math.min(MAX_CONCURRENT, total);
+  for (let w = 0; w < workers; w++) worker();
 })();
