@@ -1992,54 +1992,48 @@ Object.assign(KK.Game.prototype, {
         const camDir = this._tmpCamDir;
         let pantsirAutoMode = false;
         let pantsirTargetYaw = 0, pantsirTargetPitch = 0.08;
-        if (curVid === "pantsir_dev") {
+        if (curVid === "pantsir_dev" && this.shilkaRadarOn) {
           pantsirAutoMode = true;
-          if (this.shilkaRadarOn) {
-            const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 3.4, vz = this.vehicle.pos.z;
-            let tx = null, ty = null, tz = null;
-            // Priority 1: nearest incoming hostile missile within CIWS range (1450m)
-            if (this.planes && Array.isArray(this.planes.activeMissiles) && this.planes.activeMissiles.length > 0) {
-              let bestD = 1450;
-              for (let mi = 0; mi < this.planes.activeMissiles.length; mi++) {
-                const m = this.planes.activeMissiles[mi];
-                if (!m || m.fromPlayer || m.fromLocal || m.isOwner) continue;
-                if (!Number.isFinite(m.gx) || !Number.isFinite(m.gy) || !Number.isFinite(m.gz)) continue;
-                const dxM = m.gx - vx, dyM = m.gy - vy, dzM = m.gz - vz;
-                const dm = Math.hypot(dxM, dyM, dzM);
-                const closingDot = dxM * (m.vx || 0) + dyM * (m.vy || 0) + dzM * (m.vz || 0);
-                if (dm < bestD && closingDot < 0) { bestD = dm; tx = m.gx; ty = m.gy; tz = m.gz; }
-              }
+          const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 3.4, vz = this.vehicle.pos.z;
+          let tx = null, ty = null, tz = null;
+          // Priority 1: nearest incoming hostile missile within CIWS range (1450m)
+          if (this.planes && Array.isArray(this.planes.activeMissiles) && this.planes.activeMissiles.length > 0) {
+            let bestD = 1450;
+            for (let mi = 0; mi < this.planes.activeMissiles.length; mi++) {
+              const m = this.planes.activeMissiles[mi];
+              if (!m || m.fromPlayer || m.fromLocal || m.isOwner) continue;
+              if (!Number.isFinite(m.gx) || !Number.isFinite(m.gy) || !Number.isFinite(m.gz)) continue;
+              const dxM = m.gx - vx, dyM = m.gy - vy, dzM = m.gz - vz;
+              const dm = Math.hypot(dxM, dyM, dzM);
+              const closingDot = dxM * (m.vx || 0) + dyM * (m.vy || 0) + dzM * (m.vz || 0);
+              if (dm < bestD && closingDot < 0) { bestD = dm; tx = m.gx; ty = m.gy; tz = m.gz; }
             }
-            // Priority 2: radar-locked target, else nearest radar contact (direct track — AA cannons are hitscan!)
-            if (tx === null && this.planes) {
-              const lk = (this.planes.getLockedTarget && this.planes.getLockedTarget())
-                || (Array.isArray(this.planes.radarTargets) && this.planes.radarTargets.length > 0 ? this.planes.radarTargets[0] : null);
-              if (lk && Number.isFinite(lk.gx) && Number.isFinite(lk.gz)) {
-                tx = lk.gx;
-                ty = Number.isFinite(lk.gy) ? lk.gy : (vy + 25);
-                tz = lk.gz;
-              }
+          }
+          // Priority 2: radar-locked target, else nearest radar contact (direct track — AA cannons are hitscan!)
+          if (tx === null && this.planes) {
+            const lk = (this.planes.getLockedTarget && this.planes.getLockedTarget())
+              || (Array.isArray(this.planes.radarTargets) && this.planes.radarTargets.length > 0 ? this.planes.radarTargets[0] : null);
+            if (lk && Number.isFinite(lk.gx) && Number.isFinite(lk.gz)) {
+              tx = lk.gx;
+              ty = Number.isFinite(lk.gy) ? lk.gy : (vy + 25);
+              tz = lk.gz;
             }
-            if (tx !== null && ty !== null && tz !== null) {
-              const dLen = Math.hypot(tx - vx, ty - vy, tz - vz);
-              if (dLen > 0.01) camDir.set((tx - vx) / dLen, (ty - vy) / dLen, (tz - vz) / dLen);
-              else tx = null;
-            }
-            if (tx !== null && Number.isFinite(camDir.x) && Number.isFinite(camDir.y) && Number.isFinite(camDir.z)) {
-              const localRad = this._tmpLocalAim.copy(camDir).applyQuaternion(invQuat);
-              const ny = Math.atan2(localRad.x, localRad.z);
-              const np = Math.max(minP, Math.min(maxP, Math.asin(Math.max(-0.99, Math.min(0.99, localRad.y)))));
-              pantsirTargetYaw = Number.isFinite(ny) ? ny : 0;
-              pantsirTargetPitch = Number.isFinite(np) ? np : 0.22;
-            } else {
-              // Radar ON with no contacts: elevated ready stance facing forward
-              pantsirTargetYaw = 0;
-              pantsirTargetPitch = 0.22;
-            }
+          }
+          if (tx !== null && ty !== null && tz !== null) {
+            const dLen = Math.hypot(tx - vx, ty - vy, tz - vz);
+            if (dLen > 0.01) camDir.set((tx - vx) / dLen, (ty - vy) / dLen, (tz - vz) / dLen);
+            else tx = null;
+          }
+          if (tx !== null && Number.isFinite(camDir.x) && Number.isFinite(camDir.y) && Number.isFinite(camDir.z)) {
+            const localRad = this._tmpLocalAim.copy(camDir).applyQuaternion(invQuat);
+            const ny = Math.atan2(localRad.x, localRad.z);
+            const np = Math.max(minP, Math.min(maxP, Math.asin(Math.max(-0.99, Math.min(0.99, localRad.y)))));
+            pantsirTargetYaw = Number.isFinite(ny) ? ny : 0;
+            pantsirTargetPitch = Number.isFinite(np) ? np : 0.22;
           } else {
-            // Radar OFF: stow turret cleanly forward
+            // Radar ON with no contacts: elevated ready stance facing forward
             pantsirTargetYaw = 0;
-            pantsirTargetPitch = 0.08;
+            pantsirTargetPitch = 0.22;
           }
           if (!Number.isFinite(this.btrTurretYaw)) this.btrTurretYaw = 0;
           if (!Number.isFinite(this.btrAimPitch)) this.btrAimPitch = 0.08;
