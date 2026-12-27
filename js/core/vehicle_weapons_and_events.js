@@ -7,7 +7,7 @@ Object.assign(KK.Game.prototype, {
   fireP140MainCannon() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    const isEisen = (vs.vehicleId === "pzkpfw_140_2");
+    const isEisen = (vs.vehicleId === "pzkpfw_140_2" || vs.vehicleId === "p1000_ratte");
     const isSdTank = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
     if (!isSdTank || this.t72ReloadTimer > 0) return;
     if (this.tankModules && this.tankModules.gunBarrel < 15) { this.ui.toast("🚫 140mm BARREL DESTROYED! Repair at front hood [F] or Garage!", true); return; }
@@ -199,7 +199,7 @@ Object.assign(KK.Game.prototype, {
   fireP140AutoKanone40mm() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    const isEisen = (vs.vehicleId === "pzkpfw_140_2");
+    const isEisen = (vs.vehicleId === "pzkpfw_140_2" || vs.vehicleId === "p1000_ratte");
     const isSdTank = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst);
     if (!isSdTank || this.t72CoaxCd > 0) return;
     if (this.tankModules && this.tankModules.secBarrel < 20) { this.ui.toast(isEisen ? "🚫 30mm ROTARY CIWS SILENCED! Repair [F]!" : "🚫 40mm AUTOKANONE BARREL SILENCED! Repair [F]!", true); return; }
@@ -992,21 +992,24 @@ Object.assign(KK.Game.prototype, {
     });
   },
 
-  // ZSU-23-4 "SHILKA" QUAD-23mm CRYPTID SHREDDER!
+  // GROUND AA / SAM LAUNCHER (Shilka Igla, Hilux Strela-2M, Mega Cruiser Type-93 Kin-SAM, Pantsir-S1M 57E6M!)
   fireShilkaSAM() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle && this.vehicle.vState;
-    if (!vs || vs.vehicleId !== "shilka") return;
+    if (!vs) return;
+    const caps = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vs.vehicleId) : null;
+    if (!caps || !caps.hasSamLauncher) return;
     if ((this.shilkaSamCd || 0) > 0) return;
-    if (vs.shilkaSamAmmo === undefined) vs.shilkaSamAmmo = 4;
+    const samMax = caps.samAmmoMax || 4;
+    if (vs.shilkaSamAmmo === undefined) vs.shilkaSamAmmo = samMax;
     if (vs.shilkaSamAmmo <= 0) {
-      this.ui.toast("ZSU-23-4M4 SHILKA OUT OF IGLA SAMs (0/4)! Resupply at any Town Garage!", true);
+      this.ui.toast(`${caps.aaLabel || "SAM"} OUT OF ${caps.samName || "SAM"}s (0/${samMax})! Resupply at any Town Garage!`, true);
       return;
     }
     if (!this.planes || !this.planes._spawnGuidedMissile) return;
-    const tubeIdx = Math.max(0, Math.min(3, 4 - vs.shilkaSamAmmo));
+    const tubeIdx = Math.max(0, Math.min(samMax - 1, samMax - vs.shilkaSamAmmo));
     vs.shilkaSamAmmo--;
-    this.shilkaSamCd = 0.85;
+    this.shilkaSamCd = caps.samFireCd || 0.85;
 
     let muzzleG;
     let aimDir;
@@ -1019,7 +1022,7 @@ Object.assign(KK.Game.prototype, {
       muzzleG = new THREE.Vector3(tipW.x + this.world.originX, tipW.y, tipW.z + this.world.originZ);
       aimDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qW).normalize();
     } else {
-      muzzleG = new THREE.Vector3(tubeIdx < 2 ? -1.44 : 1.44, 2.35, 0.8).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
+      muzzleG = new THREE.Vector3(tubeIdx % 2 === 0 ? -0.9 : 0.9, 2.35, 0.2).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
       aimDir = this._getBarrelAimWorldDir();
     }
     if (this.vehicleRig && this.vehicleRig.shilkaSamMissiles && this.vehicleRig.shilkaSamMissiles[tubeIdx]) {
@@ -1027,17 +1030,19 @@ Object.assign(KK.Game.prototype, {
     }
 
     let guideTgt = this.planes.getLockedTarget ? this.planes.getLockedTarget() : null;
+    const samRng = caps.samRange || 4200;
     if ((!guideTgt || guideTgt.kind !== "AIR") && Array.isArray(this.planes.radarTargets)) {
       let bestDot = 0.25;
       for (const t of this.planes.radarTargets) {
         if (t.kind !== "AIR") continue;
         const dx = t.gx - muzzleG.x, dy = t.gy - muzzleG.y, dz = t.gz - muzzleG.z;
         const dl = Math.hypot(dx, dy, dz) || 1;
+        if (dl > samRng) continue;
         const dot = (dx * aimDir.x + dy * aimDir.y + dz * aimDir.z) / dl;
         if (dot > bestDot) { bestDot = dot; guideTgt = t; }
       }
     }
-    const mSpd = 215;
+    const mSpd = caps.samSpeed || 215;
     const mvx = aimDir.x * mSpd, mvy = aimDir.y * mSpd, mvz = aimDir.z * mSpd;
     this.planes._spawnGuidedMissile(muzzleG.x, muzzleG.y, muzzleG.z, mvx, mvy, mvz, "AAM", guideTgt, true, this);
     if (this.audio && this.audio.playMissileLaunch) this.audio.playMissileLaunch(true);
@@ -1046,8 +1051,8 @@ Object.assign(KK.Game.prototype, {
     }
     if (this.ui) {
       this.ui.toast(guideTgt
-        ? `🚀 SHILKA IGLA SAM (${vs.shilkaSamAmmo}/4) — Tracking ${guideTgt.name}!`
-        : `🚀 SHILKA IGLA SAM (${vs.shilkaSamAmmo}/4) — Unguided (press [Shift] to lock air target)`);
+        ? `🚀 ${caps.samName || "SAM"} (${vs.shilkaSamAmmo}/${samMax}) — Tracking ${guideTgt.name}!`
+        : `🚀 ${caps.samName || "SAM"} (${vs.shilkaSamAmmo}/${samMax}) — Unguided (press [Shift] to lock air target)`);
     }
     if (this.network && this.network.send) {
       this.network.send({
@@ -1061,13 +1066,23 @@ Object.assign(KK.Game.prototype, {
   fireShilka23mm() {
     if (this.onFoot || this.ridingWithPeerId || this.ui.activeModal) return;
     const vs = this.vehicle.vState;
-    if (vs.vehicleId !== "shilka" || this.shilkaFireCd > 0) return;
-    if ((vs.shilkaAmmo || 0) <= 0) {
-      this.ui.toast("ZSU-23-4 SHILKA OUT OF 23mm AMMO! Resupply at any Town Garage ($1,800)!", true); return;
+    const caps = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vs.vehicleId) : null;
+    if (!caps || !caps.isAaVehicle) return;
+    // Pure-SAM vehicles (Hilux-SAM, Mega Cruiser Type-93) fire SAMs on [LMB] too!
+    if (!caps.hasAaCannon) {
+      if (caps.hasSamLauncher) this.fireShilkaSAM();
+      return;
     }
-    this.shilkaFireCd = 0.085; // Blistering ~12 rounds/sec alternating quad autocannon!
-    this.shilkaFlashTimer = 0.075;
-    this.shilkaActiveBarrel = (this.shilkaActiveBarrel + 1) % 4;
+    if (this.shilkaFireCd > 0) return;
+    const cal = caps.aaCannonCal || 23;
+    const ammoMax = caps.aaCannonAmmoMax || 800;
+    const barrels = Math.max(1, caps.aaBarrels || 4);
+    if ((vs.shilkaAmmo || 0) <= 0) {
+      this.ui.toast(`${caps.aaLabel || "AA"} OUT OF ${cal}mm AMMO (0/${ammoMax})! Resupply at any Town Garage!`, true); return;
+    }
+    this.shilkaFireCd = caps.aaFireCd || 0.085;
+    this.shilkaFlashTimer = Math.min(0.11, (caps.aaFireCd || 0.085) * 0.88);
+    this.shilkaActiveBarrel = (this.shilkaActiveBarrel + 1) % barrels;
     vs.shilkaAmmo--;
 
     let muzzleG;
@@ -1078,7 +1093,7 @@ Object.assign(KK.Game.prototype, {
       mTip.getWorldPosition(tipW);
       muzzleG = new THREE.Vector3(tipW.x + this.world.originX, tipW.y, tipW.z + this.world.originZ);
     } else {
-      const bOff = [[-0.34, 0.12], [0.34, 0.12], [-0.34, -0.12], [0.34, -0.12]][this.shilkaActiveBarrel];
+      const bOff = [[-0.34, 0.12], [0.34, 0.12], [-0.34, -0.12], [0.34, -0.12]][this.shilkaActiveBarrel % 4];
       muzzleG = new THREE.Vector3(bOff[0], 1.92 + bOff[1], 3.80).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
     }
     let aimDir;
@@ -1090,17 +1105,17 @@ Object.assign(KK.Game.prototype, {
     } else {
       aimDir = this._getBarrelAimWorldDir();
     }
-    aimDir.x += (Math.random() - 0.5) * 0.016;
-    aimDir.y += (Math.random() - 0.5) * 0.016;
-    aimDir.z += (Math.random() - 0.5) * 0.016;
+    const spread = cal >= 40 ? 0.011 : (cal <= 15 ? 0.019 : 0.015);
+    aimDir.x += (Math.random() - 0.5) * spread;
+    aimDir.y += (Math.random() - 0.5) * spread;
+    aimDir.z += (Math.random() - 0.5) * spread;
     aimDir.normalize();
 
-    const shRange = 1650;
-    const v0Sh = 980, gSh = 9.81;
+    const shRange = caps.aaRange || 1650;
+    const v0Sh = caps.aaV0 || 980, gSh = 9.81;
     const dropSh = (d) => { const t = d / v0Sh; return 0.5 * gSh * t * t; };
-    const leadSh = (this.shilkaRadarOn && this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v0Sh, gSh, shRange) : null;
+    const leadSh = (caps.hasAaRadar && this.shilkaRadarOn && this.planes && this.planes.computeRadarLeadDir) ? this.planes.computeRadarLeadDir(muzzleG.x, muzzleG.y, muzzleG.z, v0Sh, gSh, shRange) : null;
     if (leadSh) {
-      // Radar-tracked auto-lead: automatically aims quad-23mm at tracked aircraft, drones, or players!
       aimDir.set(leadSh.dx, leadSh.dy, leadSh.dz);
       aimDir.x += (Math.random() - 0.5) * 0.008;
       aimDir.y += (Math.random() - 0.5) * 0.008;
@@ -1114,19 +1129,21 @@ Object.assign(KK.Game.prototype, {
     let hitRemoteSh = null;
     const obbSh = this._raycastRemotePlayersOBB(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh);
     if (obbSh) { limSh = obbSh.t; endPt.set(obbSh.x, obbSh.y, obbSh.z); hitRemoteSh = obbSh; }
-    // ZSU-23-4 SHILKA PROXIMITY-FLAK ANTI-AIR INTERCEPT (Shreds Jets & Drones up to 1.65km!)
-    const airHitSh = this.planes ? this.planes.checkAirTargetRayHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, 9.5, 23, 24, this, true) : null;
+    const airHitRad = cal >= 40 ? 12.5 : (cal >= 23 ? 9.5 : 7.0);
+    const airDmg = caps.aaAirDmg || 24;
+    const gndDmg = caps.aaGndDmg || 52;
+    const airHitSh = this.planes ? this.planes.checkAirTargetRayHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, airHitRad, cal, airDmg, this, true) : null;
     if (airHitSh) {
       limSh = airHitSh.t;
       endPt.set(airHitSh.x, airHitSh.y, airHitSh.z);
       hitRemoteSh = (airHitSh.kind === "remote_plane") ? { rp: airHitSh.rp, lx: 0, ly: 0, lz: 0, part: "hull", nx: 0, ny: 1, nz: 0 } : null;
     }
-    const mHitSh = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, 23, this.particles, this.audio) : null;
+    const mHitSh = this.savannaMechas ? this.savannaMechas.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, cal, this.particles, this.audio) : null;
     if (mHitSh) { limSh = mHitSh.t; endPt.set(mHitSh.x, mHitSh.y, mHitSh.z); hitRemoteSh = null; }
-    const fHitSh = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, 34, 23, this) : null;
+    const fHitSh = this.aiFortress ? this.aiFortress.checkProjectileHit(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, limSh, Math.round(airDmg * 1.45), cal, this) : null;
     if (fHitSh) { limSh = fHitSh.t; endPt.set(fHitSh.x, fHitSh.y, fHitSh.z); hitRemoteSh = null; }
     let hitFootSh = null;
-    const gHitSh = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, Math.min(limSh, 420), 23, 52, "ZSU-23-4 Shilka 23mm");
+    const gHitSh = this._raycastGroundCombatTargets(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, Math.min(limSh, 420), cal, gndDmg, `${caps.aaLabel || "AA"} ${cal}mm`);
     if (gHitSh) { limSh = gHitSh.t; endPt.set(gHitSh.x, gHitSh.y, gHitSh.z); hitRemoteSh = null; if (gHitSh.kind === "remote_foot") hitFootSh = gHitSh; }
     let hitRes = { hit: false };
     let hitWallSh = !!wallSh && limSh === wallSh.t;
@@ -1134,25 +1151,28 @@ Object.assign(KK.Game.prototype, {
     const groundCheckLim = Math.min(limSh, 420);
     for (let s = 2.5; s < groundCheckLim; s += 4.5) {
       const rx = muzzleG.x + aimDir.x * s, ry = muzzleG.y + aimDir.y * s - dropSh(s), rz = muzzleG.z + aimDir.z * s;
-      let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, true, 23); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, 18);
+      let cHit = this.cryptids.applyBulletHit(rx, ry, rz, this.audio, cal >= 20, cal); if (!cHit.hit) cHit = this._hitOceanCryptids(rx, ry, rz, cal >= 30 ? 28 : 18);
       if (!cHit.hit && this.skinwalker) this.skinwalker.applyHit(rx, ry, rz, this.audio, this.network);
-      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, 4.2, this, false)) { endPt.set(rx, ry, rz); hitDistSh = s; hitRemoteSh = null; hitWallSh = false; break; }
-      if (this._applyTreeBallistics(rx, ry, rz, 20, 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDistSh = s; hitRemoteSh = null; hitWallSh = false; break; }
-      if (cHit.hit) { endPt.set(rx, ry, rz); hitDistSh = s; hitRes = cHit; hitRemoteSh = null; hitWallSh = false; this.particles.emitCrashBurst(rx, ry, rz, 0.85, "rock", this.weather.weather); break; }
+      if (this.gasStations && this.gasStations.checkProjectileHit(rx, ry, rz, cal >= 35 ? 6.0 : 4.2, this, false)) { endPt.set(rx, ry, rz); hitDistSh = s; hitRemoteSh = null; hitWallSh = false; break; }
+      if (this._applyTreeBallistics(rx, ry, rz, Math.max(14, cal), 0, aimDir.x, aimDir.z).hit) { endPt.set(rx, ry, rz); hitDistSh = s; hitRemoteSh = null; hitWallSh = false; break; }
+      if (cHit.hit) { endPt.set(rx, ry, rz); hitDistSh = s; hitRes = cHit; hitRemoteSh = null; hitWallSh = false; this.particles.emitCrashBurst(rx, ry, rz, cal >= 35 ? 1.45 : 0.85, "rock", this.weather.weather); break; }
       const gh = this.world.getTerrainInfo(rx, rz, false).height;
-      if (ry <= gh) { endPt.set(rx, gh, rz); hitDistSh = s; hitRemoteSh = null; hitWallSh = false; this.particles.emitCrashBurst(rx, gh + 0.25, rz, 0.55, "rock", this.weather.weather); break; }
+      if (ry <= gh) { endPt.set(rx, gh, rz); hitDistSh = s; hitRemoteSh = null; hitWallSh = false; this.particles.emitCrashBurst(rx, gh + 0.25, rz, cal >= 35 ? 1.15 : 0.55, "rock", this.weather.weather); break; }
     }
     if (hitDistSh === limSh && !hitRemoteSh && !airHitSh) endPt.y -= dropSh(limSh);
-    if (hitWallSh) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, 0.65, "rock", this.weather.weather);
+    if (hitWallSh) this.particles.emitCrashBurst(endPt.x, endPt.y + 0.2, endPt.z, cal >= 35 ? 1.1 : 0.65, "rock", this.weather.weather);
 
-    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDistSh, v0Sh, gSh, 0xffd166, 0.068);
-    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, 0xffd166, 0.068);
-    this.audio.playShilka23mm();
-    this.cameraShake = Math.max(this.cameraShake, 0.08);
+    const trCol = cal >= 40 ? 0xff7b29 : (cal >= 30 ? 0x38bdf8 : 0xffd166);
+    const trW = cal >= 40 ? 0.105 : (cal <= 15 ? 0.048 : 0.068);
+    if (this._spawnBallisticTracerArc) this._spawnBallisticTracerArc(muzzleG.x, muzzleG.y, muzzleG.z, aimDir.x, aimDir.y, aimDir.z, hitDistSh, v0Sh, gSh, trCol, trW);
+    else this._spawnTracerBeam(muzzleG.x, muzzleG.y, muzzleG.z, endPt.x, endPt.y, endPt.z, trCol, trW);
+    if (cal >= 38 && this.audio.playPlaneCannon) this.audio.playPlaneCannon(40, false, 0, 0.88, false);
+    else if (this.audio.playShilka23mm) this.audio.playShilka23mm();
+    this.cameraShake = Math.max(this.cameraShake, cal >= 40 ? 0.18 : 0.08);
     const mzSh = this._getActiveMuzzleTransform();
-    this.vehicle.applyRecoilTorque(mzSh.dirWorld, 0.20, 0.12, 0.22);
+    this.vehicle.applyRecoilTorque(mzSh.dirWorld, cal >= 40 ? 0.42 : 0.20, 0.12, 0.22);
     if (this.shilkaActiveBarrel % 2 === 0) {
-      this.particles.emitMuzzleShockwave(mzSh.tipWorld, mzSh.dirWorld, this.world, this.weather.weather, 0.38, false);
+      this.particles.emitMuzzleShockwave(mzSh.tipWorld, mzSh.dirWorld, this.world, this.weather.weather, cal >= 40 ? 0.62 : 0.38, false);
     }
     this.barrelSmokeTimer = Math.max(this.barrelSmokeTimer, 3.4);
     this.barrelHeat = Math.min(1.0, this.barrelHeat + 0.055);
@@ -1160,7 +1180,7 @@ Object.assign(KK.Game.prototype, {
     if (this.fatApeFarm && this.fatApeFarm.isInsideSanctuary(endPt.x, endPt.z, 25)) this.fatApeFarm.triggerRage(this.ui, this.audio);
 
     const pktSh = {
-      type: "weapon_fire", cal: 23,
+      type: "weapon_fire", cal,
       x0: +muzzleG.x.toFixed(1), y0: +muzzleG.y.toFixed(1), z0: +muzzleG.z.toFixed(1),
       ox: +muzzleG.x.toFixed(1), oy: +muzzleG.y.toFixed(1), oz: +muzzleG.z.toFixed(1),
       x1: +endPt.x.toFixed(1), y1: +endPt.y.toFixed(1), z1: +endPt.z.toFixed(1)

@@ -37,7 +37,8 @@ Object.assign(KK.Game.prototype, {
       const isTm = (inGroundVeh && !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum));
       const isT72 = (inGroundVeh && (vid === "t72" || vid === "harimau" || isP140 || isTm));
       const isBm21 = (inGroundVeh && vid === "bm21");
-      const isShilka = (inGroundVeh && vid === "shilka");
+      const _aaCapM = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vid) : null;
+      const isShilka = (inGroundVeh && (vid === "shilka" || !!(_aaCapM && _aaCapM.isAaVehicle)));
       const isArmedBtr = (inGroundVeh && (vid === "komodo_turret" || vid === "komodo_std" || vid === "humvee_turret" || (vid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
       const isArmed = isT72 || isBm21 || isShilka || isArmedBtr;
 
@@ -443,10 +444,13 @@ Object.assign(KK.Game.prototype, {
         if (this.boats.cycleNavalRadarTarget) this.boats.cycleNavalRadarTarget(this);
         return;
       }
-      // 2B. ZSU-23-4 SHILKA AA RADAR TARGET CYCLING [SHIFT]
-      else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && !this.onFoot && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat) && this.vehicle && this.vehicle.vState.vehicleId === "shilka" && this.planes) {
-        this.planes.cycleRadarTarget(this, true);
-        return;
+      // 2B. GROUND AA / SAM RADAR & OPTICAL TARGET CYCLING [SHIFT]
+      else if ((code === "ShiftLeft" || code === "ShiftRight") && !e.repeat && !this.onFoot && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat) && this.vehicle && this.planes) {
+        const _aaCapSh = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(this.vehicle.vState.vehicleId) : null;
+        if (_aaCapSh && (_aaCapSh.hasAaRadar || _aaCapSh.hasOpticalLock)) {
+          this.planes.cycleRadarTarget(this, true);
+          return;
+        }
       }
       // 2C. UNIFIED COMBAT WEAPON SLOTS [1-5] FOR SHIPS & TANKS (matches Planes [1-5] + [R]!)
       else if (!this.onFoot && !this.ridingWithPeerId && (code === "Digit1" || code === "Digit2" || code === "Digit3" || code === "Digit4" || code === "Digit5")) {
@@ -571,9 +575,10 @@ Object.assign(KK.Game.prototype, {
         // v18.3 Garage is strictly [F] only — [G] is exclusively military/flare!
         const vidG = this.vehicle.vState.vehicleId;
         const isTmSm = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum && this.vehicle.spec.hasSmoke);
+        const _aaCapG = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vidG) : null;
         if (!this.onFoot && (vidG === "t72" || vidG === "harimau" || isTmSm)) this.launchT72Smoke();
         else if (!this.onFoot && this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) this.triggerDonnerschildAps();
-        else if (!this.onFoot && vidG === "shilka") {
+        else if (!this.onFoot && _aaCapG && _aaCapG.hasAaRadar) {
           this.shilkaRadarOn = !this.shilkaRadarOn;
           this.audio.playThermalClick();
         } else {
@@ -642,7 +647,9 @@ Object.assign(KK.Game.prototype, {
         return;
       }
       else if (code === "KeyQ") {
-        if (!this.onFoot && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat) && this.vehicle && this.vehicle.vState.vehicleId === "shilka") {
+        const _aaCapQ = (!this.onFoot && !this.ridingWithPeerId && !(this.boats && this.boats.activeBoat) && this.vehicle && KK.getVehicleCapabilities)
+          ? KK.getVehicleCapabilities(this.vehicle.vState.vehicleId) : null;
+        if (_aaCapQ && _aaCapQ.hasSamLauncher) {
           this.fireShilkaSAM();
           return;
         }

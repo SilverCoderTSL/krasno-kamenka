@@ -3258,6 +3258,8 @@ Object.assign(KK.VehicleBuilder, {
     rig.shilkaMuzzleTips = _ctx.shilkaMuzzleTips || null;
     rig.shilkaSamTips = _ctx.shilkaSamTips || null;
     rig.shilkaSamMissiles = _ctx.shilkaSamMissiles || null;
+    rig.ratteRearTurrets = _ctx.ratteRearTurrets || null;
+    rig.ratteAaTurrets = _ctx.ratteAaTurrets || null;
     rig.tankCoaxFlash = tankCoaxFlash || null;
     rig.tankGunPitch = tankGunPitch || null;
     rig.applyUpgrades(vState);

@@ -1874,11 +1874,12 @@ Object.assign(KK.Game.prototype, {
     if (this.btrFireCd > 0) this.btrFireCd = Math.max(0, this.btrFireCd - dt);
     if (this.btrFlashTimer > 0) this.btrFlashTimer = Math.max(0, this.btrFlashTimer - dt);
     const curVid = this.vehicle.vState.vehicleId;
+    const _curCaps = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(curVid) : null;
     const inGroundArmedNow = !this.onFoot && !this.ridingWithPeerId && !modalOpen && !activePlaneNow && !activeBoatNow;
     const isTmTank = !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isTonkMuseum);
     const isT72 = (inGroundArmedNow && (curVid === "t72" || curVid === "harimau" || isTmTank || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst)));
     const isBm21 = (inGroundArmedNow && curVid === "bm21");
-    const isShilka = (inGroundArmedNow && curVid === "shilka");
+    const isShilka = (inGroundArmedNow && (curVid === "shilka" || !!(_curCaps && _curCaps.isAaVehicle)));
     const isArmedBtr = (inGroundArmedNow && (curVid === "komodo_turret" || curVid === "komodo_std" || curVid === "humvee_turret" || (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
     const isArmed = isT72 || isBm21 || isShilka || isArmedBtr;
     if (!isArmed) {
@@ -1888,7 +1889,7 @@ Object.assign(KK.Game.prototype, {
       (activePlaneNow && activePlaneNow.spec && activePlaneNow.spec.military) ||
       (!inBoatHelm && (
         curVid === "t72" || curVid === "harimau" || curVid === "komodo_recon" || curVid === "komodo_turret" || curVid === "humvee_recon" || curVid === "humvee_turret" ||
-        curVid === "shilka" || !!(this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || (this.vehicle.spec.isTonkMuseum && this.vehicle.spec.nvdMode))) ||
+        curVid === "shilka" || curVid === "pantsir_dev" || curVid === "megacruiser_sam" || !!(this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || (this.vehicle.spec.isTonkMuseum && this.vehicle.spec.nvdMode))) ||
         (curVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)
       ))
     );
@@ -1920,7 +1921,7 @@ Object.assign(KK.Game.prototype, {
         this.barrelSmokeCd = 0.085;
         const vidS = this.vehicle.vState.vehicleId;
         const smkInt = Math.min(1.0, this.barrelSmokeTimer / 3.5);
-        if (vidS === "t72" || vidS === "harimau" || isTmTank || vidS === "komodo_turret" || vidS === "komodo_std" || vidS === "humvee_turret" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vidS === "bm21" || vidS === "shilka" || (vidS === "btr80" && this.vehicle.vState.upgrades.btrTurret)) {
+        if (vidS === "t72" || vidS === "harimau" || isTmTank || vidS === "komodo_turret" || vidS === "komodo_std" || vidS === "humvee_turret" || !!(this.vehicle && this.vehicle.spec && this.vehicle.spec.isSchreckensfurst) || vidS === "bm21" || isShilka || (vidS === "btr80" && this.vehicle.vState.upgrades.btrTurret)) {
           const mzS = this._getActiveMuzzleTransform();
           const dW = mzS.dirWorld;
           this.particles.emitBarrelSmoke(mzS.tipWorld.x, mzS.tipWorld.y, mzS.tipWorld.z, dW.x, dW.y, dW.z, smkInt);
@@ -1937,7 +1938,7 @@ Object.assign(KK.Game.prototype, {
       const isModTank = (is140T || curVid === "harimau" || (isTmTank && !!(this.vehicle.spec && this.vehicle.spec.hasFcs)));
       const fcsActive = !!(this.fcsLaserOn && (isModTank || curVid === "t72"));
       const minP = isModTank ? -0.175 : (curVid === "t72" ? -0.12 : (isBm21 ? -0.06 : -0.14));
-      const maxP = isModTank ? 0.38 : (curVid === "t72" ? 0.35 : (isShilka ? 1.48 : (isBm21 ? 0.76 : 0.55)));
+      const maxP = (_curCaps && _curCaps.isAaVehicle) ? (_curCaps.maxPitch || 1.48) : (isModTank ? (_curCaps && _curCaps.maxPitch ? _curCaps.maxPitch : 0.38) : (curVid === "t72" ? 0.35 : (isBm21 ? 0.76 : 0.55)));
       const invQuat = this._tmpInvQuat.copy(this.vehicle.quat).invert();
 
       if (this.turretFrozen && fcsActive) {
@@ -2507,9 +2508,18 @@ Object.assign(KK.Game.prototype, {
             const estRng = Math.round((112 * 112 * Math.sin(2 * Math.max(0.05, this.btrAimPitch))) / 26.0);
             ammoEl.textContent = `BM-21 GRAD • ELEV ${pitchDeg}° • EST RANGE ~${estRng}m  |  ${this.vehicle.vState.bm21Rockets || 0}/40 ROCKETS [${(this.vehicle.vState.bm21FireMode || "single").toUpperCase()}]`;
           } else if (isShilka) {
-            const thLbl = ["DAY", "FLIR THERMAL", "1PN51 NVG"][this.thermalMode || 0];
-            const samCnt = (this.vehicle.vState.shilkaSamAmmo !== undefined) ? this.vehicle.vState.shilkaSamAmmo : 4;
-            ammoEl.textContent = `ZSU-23-4M4 SHILKA • LRF ${rngTxt}  |  QUAD-23mm: ${this.vehicle.vState.shilkaAmmo || 0}/800  |  IGLA SAM: ${samCnt}/4 [Q]  |  ${thLbl} [Z]`;
+            const cAA = _curCaps || {};
+            const parts = [`${cAA.aaLabel || "SHILKA"} • LRF ${rngTxt}`];
+            if (cAA.hasAaCannon) parts.push(`${cAA.aaGunLabel || "23mm"}: ${this.vehicle.vState.shilkaAmmo || 0}/${cAA.aaCannonAmmoMax || 800}`);
+            if (cAA.hasSamLauncher) {
+              const sMax = cAA.samAmmoMax || 4;
+              const samCnt = (this.vehicle.vState.shilkaSamAmmo !== undefined) ? this.vehicle.vState.shilkaSamAmmo : sMax;
+              parts.push(`${cAA.samName || "SAM"}: ${samCnt}/${sMax} ${cAA.hasAaCannon ? "[Q]" : "[LMB/Q]"}`);
+            }
+            if (cAA.hasAaRadar) parts.push(`RADAR: ${this.shilkaRadarOn ? "ON" : "OFF"} [G]`);
+            if (cAA.hasAaRadar || cAA.hasOpticalLock) parts.push("[SHIFT] LOCK");
+            if (hasOpticNow) parts.push(`${["DAY", "FLIR THERMAL", "1PN51 NVG"][this.thermalMode || 0]} [Z]`);
+            ammoEl.textContent = parts.join("  |  ");
           } else {
             ammoEl.textContent = `BPU-1 LRF: ${rngTxt}  |  KPVT 14.5mm • ${this.vehicle.vState.btrAmmo || 0}/120 RDS`;
           }
@@ -2974,11 +2984,12 @@ Object.assign(KK.Game.prototype, {
     if (this._ctxPromptAccum >= 0.10) { this._ctxPromptAccum = 0; this._updateContextPrompt(); }
     this._updateCamera(dt, focusLocal);
 
-    // v19.2 3D-to-2D Tracking Radar HUD Box + Dynamic Ballistic Lead Pipper (Warplanes & ZSU-23-4 Shilka!)
+    // v19.2 3D-to-2D Tracking Radar HUD Box + Dynamic Ballistic Lead Pipper (Warplanes & Radar/Optical AA!)
     if (this.planes) {
+      const _hasGroundLockHud = !!(isShilka && _curCaps && (_curCaps.hasAaRadar || _curCaps.hasOpticalLock));
       if (activePlaneNow && activePlaneNow.spec.military && !modalOpen) {
         this.planes.updateRadarHUD(this.camera, this, dt, "plane");
-      } else if (isShilka && !modalOpen) {
+      } else if (_hasGroundLockHud && !modalOpen) {
         this.planes.updateRadarHUD(this.camera, this, dt, "shilka");
       } else if (this.onFoot && this.equippedWeaponId === "igla" && !modalOpen) {
         this.planes.updateRadarHUD(this.camera, this, dt, "manpads");
@@ -2987,6 +2998,100 @@ Object.assign(KK.Game.prototype, {
         this.boats.updateNavalRadarHUD(this.camera, this, this.planes);
       } else {
         this.planes.hideRadarHUD(this);
+      }
+    }
+
+    // v32.42.0 PANTSIR-S1M ACTIVE CIWS POINT-DEFENSE (intercepts incoming hostile missiles when radar is ON!)
+    if (inGroundArmedNow && _curCaps && _curCaps.hasCiwsDefense && this.shilkaRadarOn && this.planes && Array.isArray(this.planes.activeMissiles) && this.planes.activeMissiles.length > 0) {
+      this._pantsirCiwsCd = Math.max(0, (this._pantsirCiwsCd || 0) - dt);
+      if (this._pantsirCiwsCd <= 0) {
+        const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 3.4, vz = this.vehicle.pos.z;
+        for (let mi = this.planes.activeMissiles.length - 1; mi >= 0; mi--) {
+          const m = this.planes.activeMissiles[mi];
+          if (!m || m.fromPlayer) continue;
+          const dm = Math.hypot(m.gx - vx, m.gy - vy, m.gz - vz);
+          if (dm < 1450) {
+            this._pantsirCiwsCd = 0.22;
+            if (this._spawnTracerBeam) this._spawnTracerBeam(vx, vy, vz, m.gx, m.gy, m.gz, 0x38bdf8, 0.085);
+            if (this.particles) this.particles.emitCrashBurst(m.gx, m.gy, m.gz, 2.2, "rock", this.weather ? this.weather.weather : "clear");
+            if (this.audio && this.audio.playShilka23mm) this.audio.playShilka23mm();
+            if (m.mesh && m.mesh.parent) m.mesh.parent.remove(m.mesh);
+            this.planes.activeMissiles.splice(mi, 1);
+            if (this.showCombatHitmarker) this.showCombatHitmarker("crit", "🛡️ PANTSIR CIWS INTERCEPTED MISSILE!");
+            break;
+          }
+        }
+      }
+    }
+
+    // v32.42.0 LANDKREUZER P.1000 RATTE — 4x AUTONOMOUS TWIN-37mm AUTO-FLAK TURRETS + REAR MAUS TURRET TRACKING!
+    if (inGroundArmedNow && curVid === "p1000_ratte" && this.vehicleRig) {
+      if (Array.isArray(this.vehicleRig.ratteRearTurrets)) {
+        for (let ri = 0; ri < this.vehicleRig.ratteRearTurrets.length; ri++) {
+          const rt = this.vehicleRig.ratteRearTurrets[ri];
+          if (rt && rt.yawPiv) rt.yawPiv.rotation.y = this.btrTurretYaw || 0;
+          if (rt && rt.pitchPiv) rt.pitchPiv.rotation.x = -(this.btrAimPitch || 0);
+        }
+      }
+      if (Array.isArray(this.vehicleRig.ratteAaTurrets) && this.vehicleRig.ratteAaTurrets.length > 0) {
+        const vx = this.vehicle.pos.x, vy = this.vehicle.pos.y + 6.2, vz = this.vehicle.pos.z;
+        let bestAir = null, bestD = 2400;
+        if (this.aiFortress && this.aiFortress.drones) {
+          for (let di = 0; di < this.aiFortress.drones.length; di++) {
+            const dr = this.aiFortress.drones[di];
+            if (!dr || dr.dead || dr._standby) continue;
+            const d = Math.hypot(dr.gx - vx, dr.gy - vy, dr.gz - vz);
+            if (d < bestD) { bestD = d; bestAir = { kind: "drone", obj: dr, gx: dr.gx, gy: dr.gy, gz: dr.gz }; }
+          }
+        }
+        if (this.aiFortress && this.aiFortress.interceptors) {
+          for (let ji = 0; ji < this.aiFortress.interceptors.length; ji++) {
+            const jt = this.aiFortress.interceptors[ji];
+            if (!jt || jt.dead) continue;
+            const d = Math.hypot(jt.gx - vx, jt.gy - vy, jt.gz - vz);
+            if (d < bestD) { bestD = d; bestAir = { kind: "interceptor", obj: jt, gx: jt.gx, gy: jt.gy, gz: jt.gz }; }
+          }
+        }
+        if (this.world && this.world.reconJets) {
+          for (let ji = 0; ji < this.world.reconJets.length; ji++) {
+            const j = this.world.reconJets[ji];
+            if (!j || j.dead || !j.mesh || !j.mesh.visible) continue;
+            const d = Math.hypot(j.gx - vx, j.gy - vy, j.gz - vz);
+            if (d < bestD) { bestD = d; bestAir = { kind: "jet", obj: j, gx: j.gx, gy: j.gy, gz: j.gz }; }
+          }
+        }
+        if (bestAir) {
+          const dxA = bestAir.gx - vx, dyA = bestAir.gy - vy, dzA = bestAir.gz - vz;
+          const wYaw = Math.atan2(dxA, dzA) - (this.vehicle.yaw || 0);
+          const wPitch = Math.max(0.05, Math.min(1.42, Math.atan2(dyA, Math.hypot(dxA, dzA) || 1)));
+          for (let ai = 0; ai < this.vehicleRig.ratteAaTurrets.length; ai++) {
+            const at = this.vehicleRig.ratteAaTurrets[ai];
+            if (at && at.yawPiv) at.yawPiv.rotation.y = wYaw;
+            if (at && at.pitchPiv) at.pitchPiv.rotation.x = -wPitch;
+          }
+          this._ratteFlakCd = Math.max(0, (this._ratteFlakCd || 0) - dt);
+          if (this._ratteFlakCd <= 0) {
+            this._ratteFlakCd = 0.16;
+            const tIdx = (this._ratteFlakIdx = ((this._ratteFlakIdx || 0) + 1) % this.vehicleRig.ratteAaTurrets.length);
+            const at = this.vehicleRig.ratteAaTurrets[tIdx];
+            let ox = vx, oy = vy, oz = vz;
+            if (at && at.yawPiv) {
+              const tw = new THREE.Vector3();
+              at.yawPiv.getWorldPosition(tw);
+              ox = tw.x + this.world.originX; oy = tw.y + 0.5; oz = tw.z + this.world.originZ;
+            }
+            if (this._spawnTracerBeam) this._spawnTracerBeam(ox, oy, oz, bestAir.gx, bestAir.gy, bestAir.gz, 0xffb703, 0.09);
+            if (this.particles) this.particles.emitCrashBurst(bestAir.gx, bestAir.gy, bestAir.gz, 1.8, "rock", "clear");
+            if (this.audio && this.audio.playPlaneCannon) this.audio.playPlaneCannon(37, false, 0, 0.45, false);
+            if (bestAir.kind === "drone" && this.aiFortress && this.aiFortress.damageTarget) {
+              this.aiFortress.damageTarget(bestAir.obj.id, 46, this, false);
+            } else if (bestAir.kind === "interceptor" && this.aiFortress && this.aiFortress.damageInterceptor) {
+              this.aiFortress.damageInterceptor(bestAir.obj, 42, this);
+            } else if (bestAir.kind === "jet" && this.planes && this.planes._destroyPatrolJet) {
+              this.planes._destroyPatrolJet(bestAir.obj, this, "RATTE 37mm AUTO-FLAK");
+            }
+          }
+        }
       }
     }
 

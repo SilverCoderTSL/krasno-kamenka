@@ -174,12 +174,73 @@
       mainCaliberMm: 105, secondaryCaliberMm: 12.7
     },
     shilka: {
-      isArmored: true, isTank: true,
+      isArmored: true, isTank: true, isAaVehicle: true,
       hasTurret: true, hasStabilizer: true, hasAaRadar: true,
+      hasAaCannon: true, aaCannonCal: 23, aaCannonAmmoMax: 800, aaFireCd: 0.085, aaBarrels: 4, aaRange: 1650, aaV0: 980, aaAirDmg: 24, aaGndDmg: 52, aaLabel: "ZSU-23-4M4 SHILKA", aaGunLabel: "QUAD-23mm",
+      hasSamLauncher: true, samAmmoMax: 4, samRange: 4200, samSpeed: 215, samFireCd: 0.85, samName: "IGLA SAM",
       turretYawRate: 1.68, turretFrozenYawRate: 1.68,
       turretPitchRate: 1.38, turretFrozenPitchRate: 1.38,
       minPitch: -0.07, maxPitch: 1.48,
       mainCaliberMm: 23, secondaryCaliberMm: 0
+    },
+    hilux_aa: {
+      isArmored: false, isTank: false, isAaVehicle: true,
+      hasTurret: true, hasStabilizer: false, hasAaRadar: false,
+      hasAaCannon: true, aaCannonCal: 14.5, aaCannonAmmoMax: 500, aaFireCd: 0.105, aaBarrels: 2, aaRange: 1350, aaV0: 940, aaAirDmg: 17, aaGndDmg: 32, aaLabel: "TAURUS ZPU-2", aaGunLabel: "TWIN-14.5mm AA",
+      hasSamLauncher: false,
+      turretYawRate: 2.15, turretFrozenYawRate: 2.15,
+      turretPitchRate: 1.65, turretFrozenPitchRate: 1.65,
+      minPitch: -0.10, maxPitch: 1.48,
+      mainCaliberMm: 14.5, secondaryCaliberMm: 0
+    },
+    hilux_sam: {
+      isArmored: false, isTank: false, isAaVehicle: true,
+      hasTurret: true, hasStabilizer: false, hasAaRadar: false, hasOpticalLock: true,
+      hasAaCannon: false,
+      hasSamLauncher: true, samAmmoMax: 4, samRange: 3400, samSpeed: 205, samFireCd: 0.95, samName: "STRELA-2M SAM", aaLabel: "TAURUS SAM-TECH",
+      turretYawRate: 1.85, turretFrozenYawRate: 1.85,
+      turretPitchRate: 1.45, turretFrozenPitchRate: 1.45,
+      minPitch: -0.05, maxPitch: 1.35,
+      mainCaliberMm: 72, secondaryCaliberMm: 0
+    },
+    megacruiser_sam: {
+      isArmored: false, isTank: false, isAaVehicle: true,
+      hasTurret: true, hasStabilizer: true, hasAaRadar: false, hasOpticalLock: true,
+      hasAaCannon: false,
+      hasSamLauncher: true, samAmmoMax: 8, samRange: 5200, samSpeed: 255, samFireCd: 0.72, samName: "TYPE-91 KIN-SAM", aaLabel: "MAMMOTH TYPE-93",
+      turretYawRate: 2.10, turretFrozenYawRate: 2.10,
+      turretPitchRate: 1.65, turretFrozenPitchRate: 1.65,
+      minPitch: -0.08, maxPitch: 1.40,
+      mainCaliberMm: 80, secondaryCaliberMm: 0
+    },
+    tm_m42_duster: {
+      isArmored: true, isTank: true, isAaVehicle: true,
+      hasTurret: true, hasStabilizer: false, hasAaRadar: false,
+      hasAaCannon: true, aaCannonCal: 40, aaCannonAmmoMax: 240, aaFireCd: 0.24, aaBarrels: 2, aaRange: 1750, aaV0: 880, aaAirDmg: 58, aaGndDmg: 72, aaLabel: "M42 DUSTER", aaGunLabel: "TWIN-40mm BOFORS",
+      hasSamLauncher: false,
+      turretYawRate: 1.15, turretFrozenYawRate: 1.15,
+      turretPitchRate: 0.92, turretFrozenPitchRate: 0.92,
+      minPitch: -0.05, maxPitch: 1.48,
+      mainCaliberMm: 40, secondaryCaliberMm: 0
+    },
+    pantsir_dev: {
+      isArmored: true, isTank: false, isAaVehicle: true, hasCiwsDefense: true,
+      hasTurret: true, hasStabilizer: true, hasAaRadar: true,
+      hasAaCannon: true, aaCannonCal: 30, aaCannonAmmoMax: 2000, aaFireCd: 0.055, aaBarrels: 4, aaRange: 3200, aaV0: 1120, aaAirDmg: 36, aaGndDmg: 78, aaLabel: "PANTSIR-S1M AEGIS", aaGunLabel: "QUAD-30mm 2A38M",
+      hasSamLauncher: true, samAmmoMax: 12, samRange: 7800, samSpeed: 310, samFireCd: 0.48, samName: "57E6M HYPER-SAM",
+      turretYawRate: 2.45, turretFrozenYawRate: 2.45,
+      turretPitchRate: 1.85, turretFrozenPitchRate: 1.85,
+      minPitch: -0.10, maxPitch: 1.48,
+      mainCaliberMm: 30, secondaryCaliberMm: 0
+    },
+    p1000_ratte: {
+      isArmored: true, isTank: true, isHeavyMbt: true, isRatte: true, hasAutoFlak: true,
+      hasTurret: true, hasRws: true, hasStabilizer: true,
+      turretYawRate: 0.42, turretFrozenYawRate: 0.50,
+      turretPitchRate: 0.34, turretFrozenPitchRate: 0.40,
+      rwsYawRate: 1.15, rwsPitchRate: 0.85,
+      minPitch: -0.14, maxPitch: 0.52,
+      mainCaliberMm: 280, secondaryCaliberMm: 128
     },
     bm21: {
       isArmored: false, isTank: false,

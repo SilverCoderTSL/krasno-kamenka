@@ -129,13 +129,14 @@ Object.assign(KK.Game.prototype, {
     } else if (curVs.vehicleId === "bm21") {
       curVs.bm21Rockets = 40;
       toastMsg = "BM-21 GRAD Reloaded: 40x 122mm Rockets (-$1,800)!";
-    } else if (curVs.vehicleId === "shilka") {
-      curVs.shilkaAmmo = 800;
-      curVs.shilkaSamAmmo = 4;
+    } else if (curVs.vehicleId === "shilka" || (KK.getVehicleCapabilities && KK.getVehicleCapabilities(curVs.vehicleId) && KK.getVehicleCapabilities(curVs.vehicleId).isAaVehicle)) {
+      const cR = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(curVs.vehicleId) : null;
+      if (cR && cR.hasAaCannon) curVs.shilkaAmmo = cR.aaCannonAmmoMax || 800;
+      if (cR && cR.hasSamLauncher) curVs.shilkaSamAmmo = cR.samAmmoMax || 4;
       if (this.vehicleRig && this.vehicleRig.shilkaSamMissiles) {
         for (const m of this.vehicleRig.shilkaSamMissiles) m.visible = true;
       }
-      toastMsg = "ZSU-23-4 SHILKA Reloaded: 800x Quad-23mm (-$1,800)!";
+      toastMsg = `${(cR && cR.aaLabel) || "AA"} FULL RESUPPLY${curVs.vehicleId === "pantsir_dev" ? " (FREE)" : " (-$1,800)"}!`;
     } else if (curVs.vehicleId === "pzkpfw_140a4") {
       curVs.p140ApAmmo = 14; curVs.p140HeshAmmo = 10; curVs.p140ThermAmmo = 8; curVs.p140RlgAmmo = 8; curVs.p140AutoAmmo = 240;
       toastMsg = "PzKpfw 140A4 FULL RESUPPLY: 14x APFSDS, 10x HESH, 8x Thermo, 8x RLG-140K & 240x 40mm (FREE)!";
@@ -145,6 +146,9 @@ Object.assign(KK.Game.prototype, {
     } else if (curVs.vehicleId === "pzkpfw_maus_m") {
       curVs.p140ApAmmo = 28; curVs.p140HeshAmmo = 20; curVs.p140ThermAmmo = 16; curVs.p140RlgAmmo = 16; curVs.p140AutoAmmo = 450;
       toastMsg = "PzKpfw VIII MAUS-M FULL RESUPPLY: 128mm KwK 44/M ETC + 450x 30mm RWS (FREE)!";
+    } else if (curVs.vehicleId === "p1000_ratte") {
+      curVs.p140ApAmmo = 64; curVs.p140HeshAmmo = 48; curVs.p140ThermAmmo = 32; curVs.p140RlgAmmo = 32; curVs.p140SiegeRockets = 40; curVs.p140AutoAmmo = 1200;
+      toastMsg = "LANDKREUZER P.1000 RATTE FULL RESUPPLY: Twin-280mm Battleship Shells + Rear Maus 128mm + Auto-Flak (FREE)!";
     }
     this._resetEraCharges();
     this.audio.playCash(); this.audio.playWrench();
@@ -1382,7 +1386,13 @@ Object.assign(KK.Game.prototype, {
     if (id === "harimau") {
       return { front: 210 + sturmAdd, turret: 230 + sturmAdd, turretFront: 230 + sturmAdd, turretSide: 105 + sturmAdd * 0.4, turretRear: 60, sideFront: 95 + sturmAdd * 0.4, sideRear: 65, rear: 45, roof: 35, belly: 30, hasEra: hasSturm };
     }
-    if (id === "shilka") {
+    if (id === "p1000_ratte") {
+      return { front: 380, turret: 420, turretFront: 420, turretSide: 280, turretRear: 220, sideFront: 260, sideRear: 220, rear: 180, roof: 150, belly: 120, hasEra: true };
+    }
+    if (id === "pantsir_dev") {
+      return { front: 55, turret: 48, turretFront: 48, turretSide: 32, turretRear: 24, sideFront: 32, sideRear: 24, rear: 20, roof: 18, belly: 18, hasEra: false };
+    }
+    if (id === "shilka" || id === "tm_m42_duster") {
       return { front: 28, turret: 24, turretFront: 24, turretSide: 18, turretRear: 15, sideFront: 18, sideRear: 16, rear: 15, roof: 12, belly: 10, hasEra: false };
     }
     if (id === "bm21") {

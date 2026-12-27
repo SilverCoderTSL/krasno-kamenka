@@ -498,6 +498,13 @@ KK.ENGINES = {
     throttleResp: 9.2, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 28, antiLag: false,
     soundProfile: { subWave: "sawtooth", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.40, bodyMult: 0.88, growlMult: 2.15, subLvl: 0.98, bodyLvl: 0.62, growlLvl: 0.52, filterBase: 95, filterMax: 780, wobbleHz: 18.0, wobbleAmt: 0.22, airLvl: 0.135, warmth: 14 }
   },
+  ratte_quad_diesel: {
+    id: "ratte_quad_diesel", name: "2x MAN V12Z32/44 U-Boat Marine Diesel (16,000 HP)", layout: "Twin 24-Cyl Battleship Diesel-Electric Drive",
+    price: 450000, fuelType: "diesel", stockHp: 16000, baseTorqueNm: 58000,
+    peakTorqueRpm: 950, redlineRpm: 2000, idleRpm: 360, basePitch: 0.28, heatRate: 0.26,
+    throttleResp: 8.6, stockTurbo: true, isTwinTurbo: true, stockBoostPsi: 34, antiLag: false,
+    soundProfile: { subWave: "sawtooth", bodyWave: "triangle", growlWave: "sawtooth", subMult: 0.34, bodyMult: 0.78, growlMult: 1.95, subLvl: 1.0, bodyLvl: 0.68, growlLvl: 0.58, filterBase: 82, filterMax: 720, wobbleHz: 14.0, wobbleAmt: 0.26, airLvl: 0.16, warmth: 18 }
+  },
   gm_6046_diesel: {
     id: "gm_6046_diesel", name: "GM 6046 Twin-6-71 Diesel (410 HP)", layout: "13.9L Twin Inline-6 Two-Stroke Diesel",
     price: 18000, fuelType: "diesel", stockHp: 410, baseTorqueNm: 1480,
@@ -714,6 +721,48 @@ KK.VEHICLES = {
       { id: "RR", x:  0.785, y: 0.24, z: -1.445, steer: false, axle: "rear"  }
     ],
     desc: "True 1:1 Wide-Body 7th-Gen GCC Double-Cab 4x4 Oregga Taurus! 5,255 × 1,835 × 1,810 mm, 3,085 mm wheelbase, iconic red & gold desert side stripes, chrome mirrors & step bumper, steel cab headache rack, bold red OREGGA tailgate & unbreakable open cargo bed!"
+  },
+  hilux_aa: {
+    id: "hilux_aa", brand: "toyota", name: "Oregga Taurus N70 ZPU-2 AA", category: "4x4 Technical w/ Twin 14.5mm Anti-Air MG",
+    suspensionType: "Heavy-Duty Reinforced Technical Leaf Springs + Roll-Bar Gun Mount",
+    price: 55000, isAaVehicle: true,
+    color: "#c9b994", accentColor: "#2c3128", massKg: 2340, cargoSlots: 0, enclosedCargo: false,
+    bodyLen: 5.255, bodyWidth: 1.835, bodyHeight: 2.35, cogOffsetY: 0.22, intakeHeight: 1.12,
+    fuelCapacity: 90, stockEngineId: "toyota_1gd",
+    compatibleEngines: ["toyota_1gd", "toyota_1hz", "toyota_1vd", "toyota_2jz"],
+    driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
+    defaultFinalDrive: 3.91, defaultGears: [4.31, 2.33, 1.44, 1.00, 0.84, 0.70],
+    wheelRadius: 0.385, wheelWidth: 0.265, restLength: 0.45, maxTravel: 0.34,
+    baseSpringK: 54000, baseDamperC: 6800, baseAntiRoll: 15200, maxSteerDeg: 47, agileSteer: true, brakeForce: 29000,
+    bedOffset: { x: 0, y: 0.68, z: -1.68 },
+    wheels: [
+      { id: "FL", x: -0.785, y: 0.24, z:  1.640, steer: true,  axle: "front" },
+      { id: "FR", x:  0.785, y: 0.24, z:  1.640, steer: true,  axle: "front" },
+      { id: "RL", x: -0.785, y: 0.24, z: -1.445, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.785, y: 0.24, z: -1.445, steer: false, axle: "rear"  }
+    ],
+    desc: "Affordable starter anti-air technical! Lifted 4x4 Oregga Taurus pickup fitted with a 360° bed-mounted Twin 14.5mm KPV Heavy AA Machine Gun (500 rds, +85° elevation). Fast shoot-and-scoot drone hunter — watch out for return fire!"
+  },
+  hilux_sam: {
+    id: "hilux_sam", brand: "toyota", name: "Oregga Taurus N70 SAM-Technical", category: "4x4 Technical w/ Quad Strela-2M SAMs",
+    suspensionType: "Heavy-Duty Reinforced Technical Leaf Springs + Pedestal SAM Turret",
+    price: 85000, isAaVehicle: true,
+    color: "#6b7054", accentColor: "#262b22", massKg: 2420, cargoSlots: 0, enclosedCargo: false,
+    bodyLen: 5.255, bodyWidth: 1.835, bodyHeight: 2.42, cogOffsetY: 0.22, intakeHeight: 1.12,
+    fuelCapacity: 90, stockEngineId: "toyota_1gd",
+    compatibleEngines: ["toyota_1gd", "toyota_1hz", "toyota_1vd", "toyota_2jz"],
+    driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: false,
+    defaultFinalDrive: 3.91, defaultGears: [4.31, 2.33, 1.44, 1.00, 0.84, 0.70],
+    wheelRadius: 0.385, wheelWidth: 0.265, restLength: 0.45, maxTravel: 0.34,
+    baseSpringK: 55000, baseDamperC: 6900, baseAntiRoll: 15500, maxSteerDeg: 47, agileSteer: true, brakeForce: 29500,
+    bedOffset: { x: 0, y: 0.68, z: -1.68 },
+    wheels: [
+      { id: "FL", x: -0.785, y: 0.24, z:  1.640, steer: true,  axle: "front" },
+      { id: "FR", x:  0.785, y: 0.24, z:  1.640, steer: true,  axle: "front" },
+      { id: "RL", x: -0.785, y: 0.24, z: -1.445, steer: false, axle: "rear"  },
+      { id: "RR", x:  0.785, y: 0.24, z: -1.445, steer: false, axle: "rear"  }
+    ],
+    desc: "Entry-level mobile surface-to-air missile technical! Equipped with a 4-tube Strela-2M IR SAM pedestal launcher (3.4 km lock range). Press [Shift] to acquire an air target and [LMB] or [Q] to launch!"
   },
   wrx: {
     id: "wrx", brand: "subaru", name: "2004 Sabeeru Boxer STR (SB-4)", category: "AWD Rally Express Legend",
@@ -1029,6 +1078,27 @@ KK.VEHICLES = {
     ],
     desc: "True 1:1 BXD20 Oregga Mammoth! 5,090 × 2,170 × 2,075 mm, massive 3,395 mm wheelbase, 420 mm portal-axle clearance, TRUE 4-Wheel Counter-Steering, recessed rectangular twin headlights, front recovery winch, aluminum expedition rack & swing-out 37\" rear spare!"
   },
+  megacruiser_sam: {
+    id: "megacruiser_sam", brand: "toyota", name: 'Oregga Mammoth "Type-93" Kin-SAM', category: "4WS Military SAM Carrier (8x Type-91 Missiles)",
+    suspensionType: "Portal-Hub Independent Double-Wishbone + Rear-Axle 4WS Counter-Steering",
+    price: 240000, isAaVehicle: true,
+    color: "#3f4d36", accentColor: "#242920", massKg: 3580, cargoSlots: 0, enclosedCargo: false,
+    bodyLen: 5.09, bodyWidth: 2.17, bodyHeight: 2.65, cogOffsetY: 0.24, intakeHeight: 1.62,
+    fuelCapacity: 145, stockEngineId: "toyota_15b",
+    compatibleEngines: ["toyota_15b", "toyota_1vd", "nissan_tb48", "rover_ajv8", "nissan_vr38"],
+    driveType: "4WD_PART", defaultDriveMode: "4H", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 4.56, defaultGears: [4.25, 2.38, 1.48, 1.00, 0.78],
+    wheelRadius: 0.465, wheelWidth: 0.325, restLength: 0.56, maxTravel: 0.44,
+    baseSpringK: 76000, baseDamperC: 8800, baseAntiRoll: 19500, maxSteerDeg: 44, agileSteer: true, brakeForce: 39500,
+    bedOffset: { x: 0, y: 0.62, z: -1.66 },
+    wheels: [
+      { id: "FL", x: -0.895, y: 0.28, z:  1.755, steer: true, steerScale:  1.00, axle: "front" },
+      { id: "FR", x:  0.895, y: 0.28, z:  1.755, steer: true, steerScale:  1.00, axle: "front" },
+      { id: "RL", x: -0.895, y: 0.28, z: -1.640, steer: true, steerScale: -0.32, axle: "rear"  },
+      { id: "RR", x:  0.895, y: 0.28, z: -1.640, steer: true, steerScale: -0.32, axle: "rear"  }
+    ],
+    desc: "JGSDF Type-93 'Closed Arrow' Short-Range SAM on the 4WS Oregga Mammoth! Carries 8x high-G Type-91 Optical/IR Ground-to-Air Missiles in twin 4-cell pods flanking a central EO/IR thermal-tracking head (5.2 km lock). Press [Shift] to lock & [LMB]/[Q] to fire!"
+  },
   lambo_tractor: {
     id: "lambo_tractor", brand: "lamborghini", name: "Toroferro R8.270 (Fat Ape's Tractor)", category: "Comically Giant Agricultural Beast",
     suspensionType: "Heavy Front Pivoting Beam + Colossal 2-Meter Rear Agricultural Lugs",
@@ -1328,6 +1398,63 @@ KK.VEHICLES = {
     ],
     desc: 'Modernized Silver Directive PzKpfw VI Ausf. B Königstiger-M (Dev-Only: Silver)! Steeply sloped 50-deg Tiger II glacis & angular Henschel turret upgraded with 2,600 HP Twin-V12 Marine Diesel, ultra-long hollow 88mm KwK 43/M ETC L/71, roof 30mm RWS, Winter-Basalt NERA armor, Zielfalken CITV & Donnerschild A9 Hard-Kill APS!'
   },
+  pantsir_dev: {
+    id: "pantsir_dev", brand: "silver_directive", name: 'Pantsir-S1M "Silver Aegis" 8x8', category: "32T Dev-Exclusive Hybrid CIWS & Hyper-SAM Complex",
+    suspensionType: "Heavy 8x8 Armored Tactical Independent Torsion-Bar Chassis",
+    price: 0, secretUnlock: true, devOnly: true, isAaVehicle: true, rearEngine: false, empImmune: true,
+    color: "#22272f", accentColor: "#e63946", massKg: 32000, cargoSlots: 0, enclosedCargo: true,
+    bodyLen: 10.60, bodyWidth: 2.75, bodyHeight: 4.15, cogOffsetY: 0.42, intakeHeight: 2.45,
+    fuelCapacity: 980, stockEngineId: "mdv16_diesel",
+    compatibleEngines: ["mdv16_diesel", "mdv24_marine", "kamaz_740"],
+    driveType: "AWD_FULL", defaultDriveMode: "AWD", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 5.40, defaultGears: [6.20, 4.10, 2.75, 1.92, 1.38, 1.00, 0.76],
+    wheelRadius: 0.62, wheelWidth: 0.46, restLength: 0.62, maxTravel: 0.46,
+    baseSpringK: 245000, baseDamperC: 29500, baseAntiRoll: 120000, maxSteerDeg: 38, agileSteer: true, brakeForce: 320000,
+    bedOffset: { x: 0, y: 1.85, z: -2.0 },
+    wheels: [
+      { id: "L1", x: -1.16, y: 0.62, z:  3.55, steer: true,  steerScale:  1.00, axle: "front"  },
+      { id: "R1", x:  1.16, y: 0.62, z:  3.55, steer: true,  steerScale:  1.00, axle: "front"  },
+      { id: "L2", x: -1.16, y: 0.62, z:  1.65, steer: true,  steerScale:  0.65, axle: "front2" },
+      { id: "R2", x:  1.16, y: 0.62, z:  1.65, steer: true,  steerScale:  0.65, axle: "front2" },
+      { id: "L3", x: -1.16, y: 0.62, z: -1.65, steer: false, axle: "rear"   },
+      { id: "R3", x:  1.16, y: 0.62, z: -1.65, steer: false, axle: "rear"   },
+      { id: "L4", x: -1.16, y: 0.62, z: -3.55, steer: true,  steerScale: -0.35, axle: "rear2"  },
+      { id: "R4", x:  1.16, y: 0.62, z: -3.55, steer: true,  steerScale: -0.35, axle: "rear2"  }
+    ],
+    desc: 'Dev-Exclusive Silver Directive Air-Defense Fortress! Armored 8x8 chassis mounting Quad-Barrel 30mm 2A38M autocannons (2,000 rds, 3.2 km radar lead), 12x 57E6M Mach-3.5 Radar SAMs (7.8 km lock [Q]), 360° AESA Radar [G], FLIR [Z] & Active CIWS Point-Defense that intercepts incoming missiles!'
+  },
+  p1000_ratte: {
+    id: "p1000_ratte", brand: "silver_directive", name: 'Landkreuzer P.1000 "Ratte"', category: "1,000T Dev-Exclusive Amphibious Land-Battleship",
+    suspensionType: "Colossal Triple-Band Battleship Track Pods (14 Heavy Suspension Stations)",
+    price: 0, secretUnlock: true, devOnly: true, isTracked: true, customRoadWheels: true, rearEngine: true,
+    isSchreckensfurst: true, isRatte: true, amphibious: true, empImmune: true,
+    color: "#2b323b", accentColor: "#e63946", massKg: 520000, cargoSlots: 0, enclosedCargo: true,
+    bodyLen: 26.8, bodyWidth: 10.6, bodyHeight: 8.6, cogOffsetY: 0.65, intakeHeight: 6.20,
+    fuelCapacity: 24000, stockEngineId: "ratte_quad_diesel",
+    compatibleEngines: ["ratte_quad_diesel", "maus_hybrid_2800", "mdv24_marine"],
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 4.85, defaultGears: [6.40, 4.30, 2.95, 2.05, 1.45, 1.05, 0.78],
+    wheelRadius: 0.92, wheelWidth: 2.65, restLength: 1.05, maxTravel: 0.72,
+    baseSpringK: 2650000, baseDamperC: 310000, baseAntiRoll: 1550000, maxSteerDeg: 28, brakeForce: 3200000,
+    bedOffset: { x: 0, y: 5.2, z: -8.5 },
+    wheels: [
+      { id: "L1", x: -3.65, y: 0.96, z:  9.60, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  3.65, y: 0.96, z:  9.60, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -3.65, y: 0.96, z:  6.40, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "R2", x:  3.65, y: 0.96, z:  6.40, steer: true,  steerScale:  0.6, axle: "front2" },
+      { id: "L3", x: -3.65, y: 0.96, z:  3.20, steer: false, axle: "mid"    },
+      { id: "R3", x:  3.65, y: 0.96, z:  3.20, steer: false, axle: "mid"    },
+      { id: "L4", x: -3.65, y: 0.96, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "R4", x:  3.65, y: 0.96, z:  0.00, steer: false, axle: "mid2"   },
+      { id: "L5", x: -3.65, y: 0.96, z: -3.20, steer: false, axle: "mid3"   },
+      { id: "R5", x:  3.65, y: 0.96, z: -3.20, steer: false, axle: "mid3"   },
+      { id: "L6", x: -3.65, y: 0.96, z: -6.40, steer: false, axle: "rear"   },
+      { id: "R6", x:  3.65, y: 0.96, z: -6.40, steer: false, axle: "rear"   },
+      { id: "L7", x: -3.65, y: 0.96, z: -9.60, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R7", x:  3.65, y: 0.96, z: -9.60, steer: true,  steerScale: -0.6, axle: "rear2"  }
+    ],
+    desc: 'Colossal Dev-Exclusive Amphibious Land-Battleship! 27m triple-track dreadnought powered by 16,000 HP Twin U-Boat Marine Diesels (~55 km/h on land, swims ocean beaches!). Armed with Twin 280mm Scharnhorst Naval Main Guns [LMB], Twin Rear 128mm Maus Turrets [Q], and 4x Autonomous Twin-37mm Auto-Flak AA Turrets!'
+  },
   tm_sherman_fury: {
     id: "tm_sherman_fury", brand: "tonk_museum", name: 'M4A2(76)W HVSS Sherman "Fury" (1944)', category: "33.6T WW2 US Medium Tank (Bovington Exhibit)",
     suspensionType: "HVSS Horizontal Volute Spring Suspension (12 Roadwheels)",
@@ -1539,6 +1666,33 @@ KK.VEHICLES = {
       { id: "R6", x:  1.44, y: 0.45, z: -2.45, steer: true,  steerScale: -0.6, axle: "rear2"  }
     ],
     desc: 'Classic American Cold War M48A3 Patton! Battle-weathered cast boat hull & turret, 90mm M41 gun w/ T-brake, dual working 7.62mm M73 Coax + articulated M1 Cupola .50-cal M2HB Roof MG [Shift], bustle basket & AN/VSS-1 IR [Z]!'
+  },
+  tm_m42_duster: {
+    id: "tm_m42_duster", brand: "tonk_museum", name: 'M42 "Duster" Twin-40mm SPAAG', category: "22.6T Cold War US Open-Top Twin-40mm AA (Tonk Museum)",
+    suspensionType: "Walker Bulldog Torsion-Bar Suspension (10 Roadwheels)",
+    price: 118000, isTracked: true, customRoadWheels: true, rearEngine: true, isAaVehicle: true,
+    color: "#4d563c", accentColor: "#262b1f", massKg: 22600, cargoSlots: 0, enclosedCargo: false,
+    bodyLen: 6.35, bodyWidth: 3.22, bodyHeight: 2.84, cogOffsetY: 0.38, intakeHeight: 1.95,
+    fuelCapacity: 530, stockEngineId: "gm_6046_diesel",
+    compatibleEngines: ["gm_6046_diesel", "v2_34_diesel", "kamaz_740"],
+    driveType: "TRACKED", defaultDriveMode: "TRK", hasFactoryRearLock: true, hasFactoryFrontLock: true,
+    defaultFinalDrive: 5.45, defaultGears: [6.20, 4.10, 2.75, 1.92, 1.36, 0.98],
+    wheelRadius: 0.39, wheelWidth: 0.54, restLength: 0.52, maxTravel: 0.42,
+    baseSpringK: 180000, baseDamperC: 21500, baseAntiRoll: 96000, maxSteerDeg: 35, brakeForce: 215000,
+    bedOffset: { x: 0, y: 1.5, z: -2.0 },
+    wheels: [
+      { id: "L1", x: -1.32, y: 0.42, z:  2.05, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "R1", x:  1.32, y: 0.42, z:  2.05, steer: true,  steerScale:  1.0, axle: "front"  },
+      { id: "L2", x: -1.32, y: 0.42, z:  1.02, steer: true,  steerScale:  0.5, axle: "front2" },
+      { id: "R2", x:  1.32, y: 0.42, z:  1.02, steer: true,  steerScale:  0.5, axle: "front2" },
+      { id: "L3", x: -1.32, y: 0.42, z:  0.00, steer: false, axle: "mid"    },
+      { id: "R3", x:  1.32, y: 0.42, z:  0.00, steer: false, axle: "mid"    },
+      { id: "L4", x: -1.32, y: 0.42, z: -1.02, steer: false, axle: "rear"   },
+      { id: "R4", x:  1.32, y: 0.42, z: -1.02, steer: false, axle: "rear"   },
+      { id: "L5", x: -1.32, y: 0.42, z: -2.05, steer: true,  steerScale: -0.6, axle: "rear2"  },
+      { id: "R5", x:  1.32, y: 0.42, z: -2.05, steer: true,  steerScale: -0.6, axle: "rear2"  }
+    ],
+    desc: 'Classic Vietnam-era M42 "Duster" Twin-40mm Bofors Self-Propelled Anti-Aircraft Gun! Heavy-hitting alternating 40mm flak shells (240 rds, +85° elevation) on a nimble M41 Bulldog chassis — manual optical sight (no radar or SAMs, keeping the hidden Shilka relic king of the skies!).'
   },
   tm_chieftain_mk10: {
     id: "tm_chieftain_mk10", brand: "tonk_museum", name: 'FV4201 Chieftain Mk 10 "Stillbrew"', category: "55T Cold War British Heavy MBT (Bovington Exhibit)",
@@ -2156,17 +2310,20 @@ KK.ensurePartsInitialized = function(vState) {
   if (typeof vState.t72ThermAmmo !== "number") vState.t72ThermAmmo = (vState.vehicleId === "t72" && vState.upgrades && vState.upgrades.t72SeismicFcs) ? 10 : 0;
   if (typeof vState.bm21Rockets !== "number") vState.bm21Rockets = (vState.vehicleId === "bm21") ? 40 : 0;
   if (!vState.bm21FireMode) vState.bm21FireMode = "single"; // single | salvo
-  if (typeof vState.shilkaAmmo !== "number") vState.shilkaAmmo = (vState.vehicleId === "shilka") ? 800 : 0;
+  const _aaCapInit = KK.getVehicleCapabilities ? KK.getVehicleCapabilities(vState.vehicleId) : null;
+  if (typeof vState.shilkaAmmo !== "number") vState.shilkaAmmo = (_aaCapInit && _aaCapInit.hasAaCannon) ? (_aaCapInit.aaCannonAmmoMax || 800) : ((vState.vehicleId === "shilka") ? 800 : 0);
+  if (typeof vState.shilkaSamAmmo !== "number") vState.shilkaSamAmmo = (_aaCapInit && _aaCapInit.hasSamLauncher) ? (_aaCapInit.samAmmoMax || 4) : ((vState.vehicleId === "shilka") ? 4 : 0);
   const isEisen = (vState.vehicleId === "pzkpfw_140_2");
+  const isRatte = (vState.vehicleId === "p1000_ratte");
   const isMaus = (vState.vehicleId === "pzkpfw_maus_m");
   const isTigerM = (vState.vehicleId === "pzkpfw_tiger_m" || vState.vehicleId === "pzkpfw_kingtiger_m");
-  const isP140Fam = (vState.vehicleId === "pzkpfw_140a4" || isEisen || isMaus || isTigerM);
-  if (typeof vState.p140ApAmmo !== "number") vState.p140ApAmmo = (isEisen || isMaus) ? 28 : (isP140Fam ? 14 : 0);
-  if (typeof vState.p140HeshAmmo !== "number") vState.p140HeshAmmo = (isEisen || isMaus) ? 20 : (isP140Fam ? 10 : 0);
-  if (typeof vState.p140ThermAmmo !== "number") vState.p140ThermAmmo = (isEisen || isMaus) ? 16 : (isP140Fam ? 8 : 0);
-  if (typeof vState.p140RlgAmmo !== "number") vState.p140RlgAmmo = isEisen ? 16 : (isP140Fam ? 8 : 0);
-  if (typeof vState.p140SiegeRockets !== "number") vState.p140SiegeRockets = isEisen ? 18 : 0;
-  if (typeof vState.p140AutoAmmo !== "number") vState.p140AutoAmmo = isEisen ? 600 : (isMaus ? 450 : (isP140Fam ? 240 : 0));
+  const isP140Fam = (vState.vehicleId === "pzkpfw_140a4" || isEisen || isMaus || isTigerM || isRatte);
+  if (typeof vState.p140ApAmmo !== "number") vState.p140ApAmmo = isRatte ? 64 : ((isEisen || isMaus) ? 28 : (isP140Fam ? 14 : 0));
+  if (typeof vState.p140HeshAmmo !== "number") vState.p140HeshAmmo = isRatte ? 48 : ((isEisen || isMaus) ? 20 : (isP140Fam ? 10 : 0));
+  if (typeof vState.p140ThermAmmo !== "number") vState.p140ThermAmmo = isRatte ? 32 : ((isEisen || isMaus) ? 16 : (isP140Fam ? 8 : 0));
+  if (typeof vState.p140RlgAmmo !== "number") vState.p140RlgAmmo = isRatte ? 32 : (isEisen ? 16 : (isP140Fam ? 8 : 0));
+  if (typeof vState.p140SiegeRockets !== "number") vState.p140SiegeRockets = isRatte ? 40 : (isEisen ? 18 : 0);
+  if (typeof vState.p140AutoAmmo !== "number") vState.p140AutoAmmo = isRatte ? 1200 : (isEisen ? 600 : (isMaus ? 450 : (isP140Fam ? 240 : 0)));
   if (!vState.p140ShellType) vState.p140ShellType = "ap140";
   if (isP140Fam && vState.upgrades) {
     vState.upgrades.ledLightbar = true;

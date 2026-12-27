@@ -641,7 +641,7 @@ Object.assign(KK.Game.prototype, {
     // 5. Outside Chase / Wide Convoy Cam (360° Orbit + Mouse-Wheel Zoom + Full Upward Look!)
     this.camera.up.set(0, 1, 0);
     const isGiant = (this.vehicle.spec.id === "kamaz" || this.vehicle.spec.id === "btr80" || this.vehicle.spec.id === "maz537" || this.vehicle.spec.id === "lambo_tractor" || this.vehicle.spec.id === "t72" || this.vehicle.spec.id === "bm21" || this.vehicle.spec.id === "shilka");
-    const baseRadius = (this.camMode === 2 ? 15.5 : (this.vehicle.spec.id === "pzkpfw_maus_m" ? 15.6 : (this.vehicle.spec.id === "pzkpfw_140_2" ? 14.4 : (this.vehicle.spec.id === "pzkpfw_140a4" ? 12.6 : (this.vehicle.spec.id === "toyota_coaster" ? 10.8 : (this.vehicle.spec.id === "t72" ? 10.6 : (isGiant ? 12.2 : 8.2))))))) * this.camZoom;
+    const baseRadius = (this.camMode === 2 ? 15.5 : (this.vehicle.spec.id === "p1000_ratte" ? 29.5 : (this.vehicle.spec.id === "pzkpfw_maus_m" ? 15.6 : (this.vehicle.spec.id === "pzkpfw_140_2" ? 14.4 : (this.vehicle.spec.id === "pantsir_dev" ? 13.8 : (this.vehicle.spec.id === "pzkpfw_140a4" ? 12.6 : (this.vehicle.spec.id === "toyota_coaster" ? 10.8 : (this.vehicle.spec.id === "t72" ? 10.6 : (isGiant ? 12.2 : 8.2))))))))) * this.camZoom;
     const baseYaw = Math.atan2(fwd.x, fwd.z) + this.camOrbitYaw;
     const elev = this.camOrbitPitch;
     const horizDist = Math.cos(elev) * baseRadius;
