@@ -57,7 +57,7 @@ Object.assign(KK.UIManager.prototype, {
     const hlL = Math.round(vs.health.headlightL ?? 100);
     const hlR = Math.round(vs.health.headlightR ?? 100);
     const curEng = KK.ENGINES[vs.engineId] || KK.ENGINES[spec.stockEngineId];
-    const isArmedActive = !!(spec.isTracked || ["t72", "bm21", "shilka", "pzkpfw_140a4", "harimau", "komodo_std", "komodo_turret", "btr80"].includes(vs.vehicleId));
+    const isArmedActive = !!(spec.isTracked || spec.isAaVehicle || spec.isSchreckensfurst || spec.isTonkMuseum || ["t72", "bm21", "shilka", "pzkpfw_140a4", "harimau", "komodo_std", "komodo_turret", "humvee_turret", "btr80"].includes(vs.vehicleId));
     const isBukhanka = (vs.vehicleId === "uaz452");
     const isRookie = g.isRookieProtected ? g.isRookieProtected() : false;
     const reliefSt = g.canClaimReliefGrant ? g.canClaimReliefGrant() : { eligible: false, cooldownSec: 0 };
@@ -81,7 +81,7 @@ Object.assign(KK.UIManager.prototype, {
           ${needsRepair ? `<button class="btn accent small" onclick="window.__GAME__.garageFullRepair(${totalRepairCost})">🔧 REPAIR ALL $${totalRepairCost.toLocaleString()}</button>` : ""}
           ${needsFuel ? `<button class="btn small" onclick="window.__GAME__.garageRefuel(${fuelCost})">⛽ FUEL $${fuelCost}</button>` : ""}
           ${!spec.isTracked ? `<button class="btn small" onclick="window.__GAME__.garageRestockTires()" title="Restock Fresh Tires & Spares">⭕ SPARES (${vs.spareTires || 0})</button>` : ""}
-          ${isArmedActive ? `<button class="btn primary small" onclick="window.__GAME__.resupplyTankAmmo()">💣 AMMO ${(spec && spec.isSchreckensfurst) ? "FREE" : "$1,800"}</button>` : ""}
+          ${isArmedActive ? `<button class="btn primary small" onclick="window.__GAME__.resupplyTankAmmo()">💣 AMMO ${(spec && (spec.isSchreckensfurst || spec.devOnly)) ? "FREE" : "$1,800"}</button>` : ""}
         </div>
       </div>`;
 

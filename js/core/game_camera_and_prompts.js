@@ -516,11 +516,12 @@ Object.assign(KK.Game.prototype, {
       return;
     }
 
-    // Smooth FOV zoom when holding Right-Click Gunner Aim in rearmed BTR-80!
+    // Smooth FOV zoom when holding Right-Click Gunner Aim in armed ground vehicles!
     const aVid = this.vehicle.vState.vehicleId;
-    const isTankAim = (aVid === "t72" || aVid === "harimau" || !!(this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum)));
+    const _camCaps = KK.getVehicleCaps ? KK.getVehicleCaps(aVid) : null;
+    const isShilkaAim = (aVid === "shilka" || !!(_camCaps && _camCaps.isAaVehicle));
+    const isTankAim = (!isShilkaAim && (aVid === "t72" || aVid === "harimau" || !!(this.vehicle && this.vehicle.spec && (this.vehicle.spec.isSchreckensfurst || this.vehicle.spec.isTonkMuseum))));
     const isBm21Aim = (aVid === "bm21");
-    const isShilkaAim = (aVid === "shilka");
     const aimingGunner = (!this.onFoot && !this.ridingWithPeerId && !this.ui.activeModal && this.mouseAimHeld &&
                           (isTankAim || isBm21Aim || isShilkaAim || aVid === "komodo_turret" || aVid === "komodo_std" || aVid === "humvee_turret" || (aVid === "btr80" && !!this.vehicle.vState.upgrades.btrTurret)));
     const speedFovBoost = Math.min(14, Math.max(0, ((this.vehicle.speedKmh || 0) - 85) / 11));
@@ -547,11 +548,17 @@ Object.assign(KK.Game.prototype, {
         cz - ox * sinY + oz * cosY
       );
       let opticLocal;
-      if (aVid === "pzkpfw_maus_m")     opticLocal = rotTur(0, 2.22, -1.18, -0.82, 1.92, 2.55);
+      if (aVid === "p1000_ratte")             opticLocal = rotTur(0, 5.85, 4.65, -1.50, 4.45, 5.85);
+      else if (aVid === "pzkpfw_maus_m")      opticLocal = rotTur(0, 2.22, -1.18, -0.82, 1.92, 2.55);
       else if (aVid === "pzkpfw_tiger_m")     opticLocal = rotTur(0, 1.92, 0.18, -0.58, 1.54, 1.85);
       else if (aVid === "pzkpfw_kingtiger_m") opticLocal = rotTur(0, 1.92, 0.08, -0.58, 1.60, 2.10);
-      else if (aVid === "pzkpfw_140_2") opticLocal = rotTur(0, 2.02, 0.12, -0.96, 1.38, 2.65);
-      else if (aVid === "pzkpfw_140a4") opticLocal = rotTur(0, 1.80, -0.45, -0.58, 1.06, 2.25);
+      else if (aVid === "pzkpfw_140_2")       opticLocal = rotTur(0, 2.02, 0.12, -0.96, 1.38, 2.65);
+      else if (aVid === "pzkpfw_140a4")       opticLocal = rotTur(0, 1.80, -0.45, -0.58, 1.06, 2.25);
+      else if (aVid === "pantsir_dev")        opticLocal = rotTur(0, 1.62, -2.15,  0.72, 1.85, 1.55);
+      else if (aVid === "megacruiser_sam")    opticLocal = rotTur(0, 2.04, -1.26,  0.00, 0.96, 0.95);
+      else if (aVid === "tm_m42_duster")      opticLocal = rotTur(0, 1.50,  0.10,  0.00, 1.06, 1.08);
+      else if (aVid === "hilux_aa")           opticLocal = rotTur(0, 1.38, -1.62,  0.00, 0.98, 0.72);
+      else if (aVid === "hilux_sam")          opticLocal = rotTur(0, 1.38, -1.62,  0.00, 0.94, 0.65);
       else if (isTankAim)          opticLocal = rotTur(0, 1.62,  0.16, -0.46, 0.96, 1.82); // Clears T-72B & Harimau turret front cheek 360°!
       else if (isShilkaAim) opticLocal = rotTur(0, 1.50, -0.05,  0.00, 0.96, 1.52); // Clears Shilka turret & radar 360°!
       else if (isBm21Aim)   opticLocal = rotTur(0, 2.36, -2.05,  0.00, 1.24, 1.70); // Clears BM-21 cab & 40-tube rack!
@@ -641,7 +648,7 @@ Object.assign(KK.Game.prototype, {
     // 5. Outside Chase / Wide Convoy Cam (360° Orbit + Mouse-Wheel Zoom + Full Upward Look!)
     this.camera.up.set(0, 1, 0);
     const isGiant = (this.vehicle.spec.id === "kamaz" || this.vehicle.spec.id === "btr80" || this.vehicle.spec.id === "maz537" || this.vehicle.spec.id === "lambo_tractor" || this.vehicle.spec.id === "t72" || this.vehicle.spec.id === "bm21" || this.vehicle.spec.id === "shilka");
-    const baseRadius = (this.camMode === 2 ? 15.5 : (this.vehicle.spec.id === "p1000_ratte" ? 29.5 : (this.vehicle.spec.id === "pzkpfw_maus_m" ? 15.6 : (this.vehicle.spec.id === "pzkpfw_140_2" ? 14.4 : (this.vehicle.spec.id === "pantsir_dev" ? 13.8 : (this.vehicle.spec.id === "pzkpfw_140a4" ? 12.6 : (this.vehicle.spec.id === "toyota_coaster" ? 10.8 : (this.vehicle.spec.id === "t72" ? 10.6 : (isGiant ? 12.2 : 8.2))))))))) * this.camZoom;
+    const baseRadius = (this.camMode === 2 ? 15.5 : (this.vehicle.spec.id === "p1000_ratte" ? 38.0 : (this.vehicle.spec.id === "pzkpfw_maus_m" ? 15.6 : (this.vehicle.spec.id === "pzkpfw_140_2" ? 14.4 : (this.vehicle.spec.id === "pantsir_dev" ? 13.8 : (this.vehicle.spec.id === "pzkpfw_140a4" ? 12.6 : (this.vehicle.spec.id === "toyota_coaster" ? 10.8 : (this.vehicle.spec.id === "t72" ? 10.6 : (isGiant ? 12.2 : 8.2))))))))) * this.camZoom;
     const baseYaw = Math.atan2(fwd.x, fwd.z) + this.camOrbitYaw;
     const elev = this.camOrbitPitch;
     const horizDist = Math.cos(elev) * baseRadius;

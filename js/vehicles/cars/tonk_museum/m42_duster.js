@@ -188,9 +188,48 @@ KK.VehicleBuilder.registerCar("tm_m42_duster", function (ctx) {
     }
   };
 
+  // 4. MODELED 3D X-RAY CUTAWAY [X] (Engine, Crew, Twin 40mm Breeches & 20x Depleting 40mm Brass Clips!)
+  const matXEng    = new THREE.MeshStandardMaterial({ color: 0xee7722, emissive: 0x7a3408, emissiveIntensity: 0.48, roughness: 0.40, metalness: 0.65 });
+  const matXCrew   = new THREE.MeshStandardMaterial({ color: 0x4ade80, emissive: 0x166534, emissiveIntensity: 0.45, roughness: 0.45, metalness: 0.35 });
+  const matXBreech = new THREE.MeshStandardMaterial({ color: 0x94a3b8, emissive: 0x334155, emissiveIntensity: 0.42, roughness: 0.38, metalness: 0.72 });
+  const matXAmmo   = new THREE.MeshStandardMaterial({ color: 0xfacc15, emissive: 0x854d0e, emissiveIntensity: 0.52, roughness: 0.32, metalness: 0.75 });
+
+  const xrayRoot = new THREE.Group();
+  xrayRoot.add(TM.makeBox(1.42, 0.68, 1.48, matXEng, 0, 1.02, -1.78));       // Continental AOS-895 engine
+  xrayRoot.add(TM.makeBox(1.56, 0.42, 0.52, matXBreech, 0, 0.92, -2.62));    // Allison cross-drive transmission
+  xrayRoot.add(TM.makeBox(0.54, 0.58, 0.64, matXCrew, -0.58, 1.04, 1.65));   // Driver station
+  const rackShells = [];
+  // 12x Hull side-sponsor 40mm ready-ammo clip boxes + 8x Turret-rim 40mm clips = 20 depleting clips!
+  for (const sx of [-0.92, 0.92]) {
+    for (let c = 0; c < 6; c++) {
+      const clipH = TM.makeBox(0.24, 0.28, 0.24, matXAmmo, sx, 1.05, 0.85 - c * 0.34);
+      xrayRoot.add(clipH);
+      rackShells.push(clipH);
+    }
+  }
+  const turX = new THREE.Group();
+  turX.position.copy(shilkaTurretPivot.position);
+  for (const sx of [-0.66, 0.66]) {
+    turX.add(TM.makeBox(0.36, 0.52, 0.36, matXCrew, sx, 0.48, -0.26));
+    for (let tc = 0; tc < 4; tc++) {
+      const clipT = TM.makeBox(0.12, 0.32, 0.14, matXAmmo, sx * 1.48, 0.42, 0.45 - tc * 0.22);
+      turX.add(clipT);
+      rackShells.push(clipT);
+    }
+  }
+  const gunPivotX = new THREE.Group();
+  gunPivotX.position.copy(shilkaGunPitch.position);
+  const breechX = new THREE.Group();
+  for (const sx of [-0.24, 0.24]) {
+    breechX.add(TM.makeBox(0.22, 0.24, 0.86, matXBreech, sx, 0, -0.05));
+  }
+  gunPivotX.add(breechX);
+  turX.add(gunPivotX);
+  const p140XrayAnim = { xrayRoot, turX, breechX, gunPivotX, rackShells, hasAutoloader: false, breechBaseZ: 0 };
+
   const cockpit = KK.CockpitBuilder ? KK.CockpitBuilder.buildCockpit(chassis, vehicleId, spec, isLocal, false) : null;
   Object.assign(ctx, {
-    cockpit, shilkaTurretPivot, shilkaGunPitch, shilkaBarrels, shilkaFlashes, shilkaMuzzleTips, trackSys,
+    cockpit, shilkaTurretPivot, shilkaGunPitch, shilkaBarrels, shilkaFlashes, shilkaMuzzleTips, trackSys, p140XrayAnim,
     plateText: "US-M42", hlY: 1.36, hlZ: 2.74, hlSpread: 1.18, roundHL: true
   });
 });

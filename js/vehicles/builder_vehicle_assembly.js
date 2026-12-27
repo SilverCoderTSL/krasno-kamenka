@@ -2905,15 +2905,17 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
         if (p140XrayAnim && state.xrayActive) {
-          if (tankTurretPivot) {
-            p140XrayAnim.turX.position.copy(tankTurretPivot.position);
-            p140XrayAnim.turX.rotation.copy(tankTurretPivot.rotation);
+          const xTurPiv = tankTurretPivot || shilkaTurretPivot;
+          const xGunPiv = tankGunPitch || shilkaGunPitch;
+          if (xTurPiv) {
+            p140XrayAnim.turX.position.copy(xTurPiv.position);
+            p140XrayAnim.turX.rotation.copy(xTurPiv.rotation);
           } else {
             p140XrayAnim.turX.rotation.y = typeof state.turretYaw === "number" ? state.turretYaw : 0;
           }
           const breechBaseZ = p140XrayAnim.breechBaseZ !== undefined ? p140XrayAnim.breechBaseZ : -0.68;
-          p140XrayAnim.breechX.position.z = breechBaseZ - (state.barrelRecoil || 0) * 0.52;
-          if (tankGunPitch && p140XrayAnim.gunPivotX) p140XrayAnim.gunPivotX.rotation.x = tankGunPitch.rotation.x;
+          p140XrayAnim.breechX.position.z = breechBaseZ - (state.barrelRecoil || 0) * 0.34;
+          if (xGunPiv && p140XrayAnim.gunPivotX) p140XrayAnim.gunPivotX.rotation.x = xGunPiv.rotation.x;
           // War Thunder-style individual shell depletion (hull/reserve racks empty first, ready-rack stays loaded until last rounds)
           const totalS = Math.max(0, state.t72TotalShells !== undefined ? state.t72TotalShells : p140XrayAnim.rackShells.length);
           const rackLOn = (state.ammoRackLIntact !== false);
