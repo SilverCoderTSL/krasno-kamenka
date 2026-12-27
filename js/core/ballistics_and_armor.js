@@ -1828,10 +1828,6 @@ Object.assign(KK.Game.prototype, {
     if (this.onFoot && !this.playerDead) {
       const dExpF = Math.hypot(hx - this.playerFoot.x, hz - this.playerFoot.z);
       const expRad = caliberMm >= 100 ? 18.0 : (caliberMm >= 80 ? 10.0 : (caliberMm >= 23 ? 8.5 : 4.0));
-      if (dExpF < expRad + 12) {
-        const prox = Math.max(0, 1.0 - dExpF / (expRad + 12));
-        this.triggerShellShock(Math.min(1.0, 0.45 + prox * 0.65), dExpF < expRad);
-      }
       if (dExpF < expRad) {
         const splashDmg = (caliberMm >= 100 ? 95 : 42) * Math.max(0.25, 1.0 - dExpF / expRad);
         const kAng = Math.atan2(this.playerFoot.x - hx, this.playerFoot.z - hz);
@@ -2184,6 +2180,10 @@ Object.assign(KK.Game.prototype, {
     if ((is140 || isTank || isArmored) && this.audio) {
       if (this.audio.playArmorClang) this.audio.playArmorClang(caliberMm, false);
       if (caliberMm >= 90 && this.audio.playConcussionMuffle) this.audio.playConcussionMuffle();
+    }
+    // Vision blur ONLY on actual armor penetration / overpressure while inside the vehicle (never on ricochet/non-pen!)
+    if (!this.onFoot && !(this.planes && this.planes.activePlane) && !(this.boats && this.boats.activeBoat) && this.triggerShellShock && dmg >= 8) {
+      this.triggerShellShock(Math.min(1.0, 0.48 + Math.min(0.52, dmg * 0.012)), caliberMm >= 80 || dmg >= 28);
     }
     // LOCATION-ACCURATE DAMAGEABLE MODULES & AMMO STOWAGE COOK-OFFS (Direct hits only for carousel/rack detonation!)
     let cookoffKind = null;

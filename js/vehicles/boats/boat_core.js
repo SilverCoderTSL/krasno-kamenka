@@ -872,9 +872,11 @@ KK.BoatManager = class BoatManager {
 
     // Breach watertight compartment(s) -> progressive flooding, list & sinking!
     const comps = boat.compartments || [];
+    let majorBreach = !!(opts.penetration || opts.isMagDet);
     if (comps.length > 0 && (opts.breachRate > 0 || (opts.breachRate === undefined && amount >= 35))) {
       const hitCount = Math.min(comps.length, Math.max(1, opts.multiComp || 1));
       const addBreach = opts.breachRate !== undefined ? opts.breachRate : Math.min(0.06, amount / (boat.maxHp * 3.5));
+      if (addBreach >= 0.05) majorBreach = true;
       if (addBreach > 0) {
         for (let hi = 0; hi < hitCount; hi++) {
           const ci = (hi === 0 && opts.breachComp !== undefined && opts.breachComp >= 0 && opts.breachComp < comps.length)
@@ -884,6 +886,10 @@ KK.BoatManager = class BoatManager {
           comps[ci].flood = Math.min(1.0, (comps[ci].flood || 0) + addBreach * 0.75);
         }
       }
+    }
+    const _gBoat = opts.game || window._kkGame || null;
+    if (majorBreach && boat === this.activeBoat && _gBoat && _gBoat.triggerShellShock) {
+      _gBoat.triggerShellShock(opts.isMagDet ? 1.0 : 0.72, !!opts.isMagDet || amount >= 120);
     }
     if (opts.engineDmg > 0) boat.engineHp = Math.max(0, (boat.engineHp || 100) - opts.engineDmg);
     if (opts.rudderDmg > 0) boat.rudderHp = Math.max(0, (boat.rudderHp || 100) - opts.rudderDmg);

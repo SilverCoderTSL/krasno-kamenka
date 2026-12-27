@@ -807,8 +807,8 @@ KK.Game = class Game {
               const proj = vx * rdx + vy * rdy + vz * rdz;
               if (proj > 0.5 && proj < sLen) {
                 const perp = Math.hypot(vx - rdx * proj, vy - rdy * proj, vz - rdz * proj);
-                if (perp < 4.5) {
-                  this.triggerShellShock(perp < 1.8 ? 0.65 : 0.30, perp < 1.8);
+                if (perp < 4.5 && this.audio && this.audio.playBulletCrack) {
+                  this.audio.playBulletCrack(perp < 1.8);
                 }
               }
             }

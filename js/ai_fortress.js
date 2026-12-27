@@ -2762,7 +2762,6 @@ KK.AiFortressSystem = class AiFortressSystem {
         if (sh.kind === "mg") {
           this._playWw2Sound("bullet_crack", segDistToPlayer < 8.0 ? 0.95 : 0.55, segDistToPlayer, game);
         }
-        if (game.triggerShellShock) game.triggerShellShock(segDistToPlayer < 10 ? 0.55 : 0.28, segDistToPlayer < 9);
       }
 
       let hit = false;
@@ -2794,19 +2793,16 @@ KK.AiFortressSystem = class AiFortressSystem {
             if (game.particles) {
               game.particles.emitRGB(sh.gx, sh.gy, sh.gz, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, (Math.random() - 0.5) * 14, 1.0, 0.78, 0.28, 1.8, -6.0, 0.35);
             }
-            if (game.triggerShellShock) game.triggerShellShock(0.42, false);
           }
         } else if (dApSq < 15.5 * 15.5) {
           hit = true;
           this._spawnFlakCloud(sh.gx, sh.gy, sh.gz, game);
           game.planes.damageLocalPlane(22, "BASTION-140 37mm FLAK", game);
-          if (game.triggerShellShock) game.triggerShellShock(0.88, true);
         } else if (sh.fuseDist > 0 && sh.traveled >= sh.fuseDist) {
           hit = true;
           this._spawnFlakCloud(sh.gx, sh.gy, sh.gz, game);
           if (dApSq < 36.0 * 36.0) {
             game.planes.damageLocalPlane(11, "BASTION-140 FLAK SHRAPNEL", game);
-            if (game.triggerShellShock) game.triggerShellShock(0.55, false);
           }
           if (segDistToPlayer < 1200) this._playWw2Sound("flak_burst", 0.85, segDistToPlayer, game);
         }
@@ -2819,7 +2815,6 @@ KK.AiFortressSystem = class AiFortressSystem {
         if (dAbSq < radAb * radAb) {
           hit = true;
           game.cameraShake = Math.max(game.cameraShake || 0, sh.kind === "coast" ? 1.05 : 0.45);
-          if (game.triggerShellShock) game.triggerShellShock(sh.kind === "coast" ? 0.95 : 0.42, sh.kind === "coast");
           if (sh.kind === "coast" && game.audio && game.audio.playArtilleryExplosion) game.audio.playArtilleryExplosion(1.0);
           if (game.particles) game.particles.emitCrashBurst(sh.gx, sh.gy, sh.gz, sh.kind === "coast" ? 4.6 : 1.6, "rock", game.weather ? game.weather.weather : "clear");
           const bDmg = sh.kind === "coast" ? 210 : (sh.kind === "mg" ? 14 : 42);
@@ -2827,6 +2822,7 @@ KK.AiFortressSystem = class AiFortressSystem {
             game.boats.applyBoatDamage(ab, bDmg, {
               breachRate: sh.kind === "coast" ? 0.11 : (sh.kind === "aa" ? 0.035 : 0.01),
               fireChance: sh.kind === "coast" ? 0.45 : (sh.kind === "aa" ? 0.18 : 0.05),
+              penetration: sh.kind === "coast",
               source: sh.kind === "coast" ? "BASTION-140 203mm" : (sh.kind === "aa" ? "BASTION-140 37mm AA" : "BASTION-140 MG"),
               game
             });
@@ -2842,7 +2838,6 @@ KK.AiFortressSystem = class AiFortressSystem {
         const footRad = sh.kind === "coast" ? 14.0 : (sh.kind === "mg" ? 2.4 : 4.2);
         if (dFootSq < footRad * footRad) {
           hit = true;
-          if (game.triggerShellShock) game.triggerShellShock(sh.kind === "mg" ? 0.55 : 1.0, sh.kind !== "mg");
           if (game.damageLocalPlayer) {
             const outA = Math.atan2(game.playerFoot.x - sh.gx, game.playerFoot.z - sh.gz);
             const dmgVal = sh.kind === "coast" ? 72 : (sh.kind === "mg" ? 14 : 28);
@@ -2862,7 +2857,6 @@ KK.AiFortressSystem = class AiFortressSystem {
         const vehRad = sh.kind === "coast" ? 15.0 : (sh.kind === "mg" ? 3.8 : 8.0);
         if (dVehSq < vehRad * vehRad) {
           hit = true;
-          if (game.triggerShellShock) game.triggerShellShock(sh.kind === "coast" ? 1.0 : 0.62, sh.kind !== "mg");
           if (game._applyIncomingOrdnanceDamage) {
             const cal = sh.kind === "coast" ? 203 : (sh.kind === "mg" ? 14.5 : 37);
             const shType = sh.kind === "coast" ? "he" : (sh.kind === "mg" ? "mg" : "auto37");
@@ -2898,7 +2892,6 @@ KK.AiFortressSystem = class AiFortressSystem {
               const prox = Math.max(0.2, 1.0 - dImpact / 160.0);
               if (dImpact < 54.0) {
                 game.cameraShake = Math.max(game.cameraShake || 0, prox * 1.25);
-                if (game.triggerShellShock) game.triggerShellShock(Math.min(1.0, 0.45 + prox * 0.65), dImpact < 28.0);
               }
               this._playWw2Sound("heavy_thud", Math.min(1.0, 0.45 + prox * 0.65), dImpact, game);
             }

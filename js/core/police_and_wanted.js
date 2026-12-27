@@ -2083,9 +2083,9 @@ Object.assign(KK.Game.prototype, {
             { x: rxB * (p.isTank ? 12 : 6), y: p.isTank ? 5.5 : 2.2, z: rzB * (p.isTank ? 12 : 6) }
           );
         } else {
-          // Near-miss shell shock & tinnitus when bullets crack past your head!
-          if (this.onFoot && footPerp < 5.5) {
-            this.triggerShellShock(footPerp < 2.2 ? 0.78 : 0.38, footPerp < 2.2);
+          // Near-miss bullet crack audio only (no vision blur until actually hurt!)
+          if (this.onFoot && footPerp < 5.5 && this.audio && this.audio.playBulletCrack) {
+            this.audio.playBulletCrack(footPerp < 2.2);
           }
           if (this.particles) {
             this.particles.emitCrashBurst(hxB, hyB + 0.15, hzB, p.isTank ? 1.8 : 0.35, "rock", this.weather ? this.weather.weather : "clear");

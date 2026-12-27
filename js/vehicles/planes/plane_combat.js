@@ -1806,6 +1806,9 @@ Object.assign(KK.PlaneManager.prototype, {
     const modObj = mods[hitKey];
     if (game) {
       game.cameraShake = Math.max(game.cameraShake || 0, modObj.hp <= 0 ? 0.72 : 0.42);
+      if (ap === this.activePlane && hitKey === "pilot" && game.triggerShellShock) {
+        game.triggerShellShock(Math.min(1.0, 0.55 + modDmg * 0.01), modObj.hp <= 40);
+      }
       if (game.audio && game.audio.playFlakBurst) game.audio.playFlakBurst(0.92);
       if (game.progression) game.progression.unlock("plane_hit_first");
       // Damage is shown on the aircraft HUD/X-ray without spamming toasts on every hit
