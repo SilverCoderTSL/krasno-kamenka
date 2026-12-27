@@ -2222,12 +2222,12 @@ Object.assign(KK.Game.prototype, {
     }
     // LOCATION-ACCURATE DAMAGEABLE MODULES & AMMO STOWAGE COOK-OFFS (Direct hits only for carousel/rack detonation!)
     let cookoffKind = null;
-    if (isArmored && caliberMm >= 20) {
+    if ((isArmored || (spec && spec.isAaVehicle)) && caliberMm >= 20) {
       const tYawRel = (this.btrTurretYaw || 0);
       const ctR = Math.cos(-tYawRel), stR = Math.sin(-tYawRel);
       const tLocX = hitLocalPt.x * ctR - hitLocalPt.z * stR;
       const tLocZ = hitLocalPt.x * stR + hitLocalPt.z * ctR;
-      if (zone === "TURRET" || zone === "ROOF") {
+      if (isArmored && (zone === "TURRET" || zone === "ROOF")) {
         this.tankModules.turretRing = Math.max(0, this.tankModules.turretRing - dmg * 0.90);
         this.tankModules.gunBreech  = Math.max(0, this.tankModules.gunBreech  - dmg * 0.72);
         if (Math.abs(tLocX) < 0.75 && tLocZ > 0.2) {
@@ -2236,11 +2236,14 @@ Object.assign(KK.Game.prototype, {
         if (Math.random() < 0.35) this.tankModules.lwsSensor = Math.max(0, this.tankModules.lwsSensor - 65);
         if (Math.random() < 0.32) this.tankModules.secBarrel = Math.max(0, this.tankModules.secBarrel - 70);
       }
+      const aaAmmoLeft = (vs.shilkaAmmo || 0) + (vs.shilkaSamAmmo || 0);
       if (caliberMm >= 80 && dmg > 14 && (isDirectHit || dist < 4.8)) {
-        const t72AmmoLeft = (vs.t72HeAmmo || 0) + (vs.t72ApAmmo || 0) + (vs.t72ThermAmmo || 0);
+        const t72AmmoLeft = (spec.id === "tm_m42_duster")
+          ? (vs.shilkaAmmo || 0)
+          : ((vs.t72HeAmmo || 0) + (vs.t72ApAmmo || 0) + (vs.t72ThermAmmo || 0));
         const isT72RackHit = (spec.id === "t72" && hitLocalPt.y < 1.85 && Math.abs(hitLocalPt.z) < 1.75 && zone !== "REAR" && zone !== "TURRET");
         const isTmRackHit = (spec.isTonkMuseum && ((zone === "SIDE" && Math.abs(hitLocalPt.z) < 1.8) || (zone === "TURRET" && tLocZ < -0.2)));
-        const ammoFillFrac = Math.min(1.0, t72AmmoLeft / 24);
+        const ammoFillFrac = Math.min(1.0, t72AmmoLeft / (spec.id === "tm_m42_duster" ? 120 : 24));
         const rackCookChance = 0.28 + 0.72 * ammoFillFrac;
         if ((isT72RackHit || isTmRackHit) && !this.turretPopActive && t72AmmoLeft > 0 && Math.random() < rackCookChance) {
           const ripApart = Math.random() < 0.42;
@@ -2256,7 +2259,7 @@ Object.assign(KK.Game.prototype, {
           this.turretPopSpinZ = (Math.random() < 0.5 ? -1 : 1) * (1.2 + Math.random() * 1.4);
           this.turretPopBounced = false;
           vs.burnedOut = true;
-          vs.t72HeAmmo = 0; vs.t72ApAmmo = 0; vs.t72ThermAmmo = 0; vs.t72CoaxAmmo = 0;
+          vs.t72HeAmmo = 0; vs.t72ApAmmo = 0; vs.t72ThermAmmo = 0; vs.t72CoaxAmmo = 0; vs.shilkaAmmo = 0;
           this.cookoffJetTimer = 6.8;
           this._cookoffPopCd = 0.42;
           cookoffKind = "cosmonaut";
@@ -2307,6 +2310,17 @@ Object.assign(KK.Game.prototype, {
           if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(155);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
           if (this.ui) this.ui.toast("💥 BM-21 GRAD ROCKET RACK DETONATED!! MASSIVE SECONDARY EXPLOSION!", true);
+        } else if (spec.isAaVehicle && aaAmmoLeft > 0 && (zone === "TURRET" || zone === "ROOF" || hitLocalPt.z < -0.4)) {
+          vs.shilkaAmmo = 0; vs.shilkaSamAmmo = 0;
+          if (this.vehicleRig && this.vehicleRig.shilkaSamMissiles) {
+            for (const m of this.vehicleRig.shilkaSamMissiles) m.visible = false;
+          }
+          this.cookoffJetTimer = 4.2; cookoffKind = "grad";
+          this.cameraShake = Math.max(this.cameraShake || 0, 2.2);
+          if (this.particles) this.particles.emitCrashBurst(vx, vy + 2.0, vz, 2.8, "rock", this.weather.weather);
+          if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(125);
+          if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
+          if (this.ui) this.ui.toast("💥 SAM / AA AMMO RACK DETONATED!! Ordnance cooked off!", true);
         } else if ((spec.id === "harimau" && t72AmmoLeft > 0 && zone === "TURRET" && tLocZ < -0.1) || ((spec.id === "shilka" || spec.id === "komodo_turret") && zone === "TURRET")) {
           vs.t72HeAmmo = 0; vs.t72ApAmmo = 0; vs.t72ThermAmmo = 0; vs.shilkaAmmo = 0; vs.btrAmmo = 0;
           this.cookoffJetTimer = 3.5; cookoffKind = "blowout";

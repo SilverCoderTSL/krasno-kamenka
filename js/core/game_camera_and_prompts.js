@@ -548,13 +548,13 @@ Object.assign(KK.Game.prototype, {
         cz - ox * sinY + oz * cosY
       );
       let opticLocal;
-      if (aVid === "p1000_ratte")             opticLocal = rotTur(0, 5.85, 4.65, -1.50, 4.45, 5.85);
+      if (aVid === "p1000_ratte")             opticLocal = rotTur(0, 5.85, 4.65, -1.50, 4.60, 6.25);
       else if (aVid === "pzkpfw_maus_m")      opticLocal = rotTur(0, 2.22, -1.18, -0.82, 1.92, 2.55);
       else if (aVid === "pzkpfw_tiger_m")     opticLocal = rotTur(0, 1.92, 0.18, -0.58, 1.54, 1.85);
       else if (aVid === "pzkpfw_kingtiger_m") opticLocal = rotTur(0, 1.92, 0.08, -0.58, 1.60, 2.10);
       else if (aVid === "pzkpfw_140_2")       opticLocal = rotTur(0, 2.02, 0.12, -0.96, 1.38, 2.65);
       else if (aVid === "pzkpfw_140a4")       opticLocal = rotTur(0, 1.80, -0.45, -0.58, 1.06, 2.25);
-      else if (aVid === "pantsir_dev")        opticLocal = rotTur(0, 1.62, -2.15,  0.72, 1.85, 1.55);
+      else if (aVid === "pantsir_dev")        opticLocal = rotTur(0, 1.62, -2.15,  0.72, 2.15, 1.75);
       else if (aVid === "megacruiser_sam")    opticLocal = rotTur(0, 2.04, -1.26,  0.00, 0.96, 0.95);
       else if (aVid === "tm_m42_duster")      opticLocal = rotTur(0, 1.50,  0.10,  0.00, 1.06, 1.08);
       else if (aVid === "hilux_aa")           opticLocal = rotTur(0, 1.38, -1.62,  0.00, 0.98, 0.72);
