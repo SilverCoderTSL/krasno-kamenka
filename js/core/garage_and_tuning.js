@@ -326,18 +326,27 @@ Object.assign(KK.Game.prototype, {
   },
 
   setTune(key, val) {
-    this.vehicle.vState.tuning[key] = val; this._saveProgress();
+    const t = this.vehicle.vState.tuning;
+    t[key] = val;
+    if (key === "springStiffnessF" || key === "springStiffnessR") {
+      t.springStiffness = +(((t.springStiffnessF ?? 1.0) + (t.springStiffnessR ?? 1.0)) * 0.5).toFixed(2);
+    } else if (key === "antiRollF" || key === "antiRollR") {
+      t.antiRoll = +(((t.antiRollF ?? 1.0) + (t.antiRollR ?? 1.0)) * 0.5).toFixed(2);
+    } else if (key === "camberDegF" || key === "camberDegR") {
+      t.camberDeg = +(((t.camberDegF ?? -0.5) + (t.camberDegR ?? -0.5)) * 0.5).toFixed(1);
+    }
+    this._saveProgress();
     if (key === "tireSizeScale" && this.vehicleRig && this.vehicleRig.setTireSizeScale) {
       this.vehicleRig.setTireSizeScale(val);
     }
     if (key === "wheelOffset" && this.vehicleRig && this.vehicleRig.setWheelOffset) {
       this.vehicleRig.setWheelOffset(val);
     }
-    if ((key === "tireSizeScale" || key === "wheelOffset") && KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) {
+    if ((key === "tireSizeScale" || key === "wheelOffset" || key === "camberDegF" || key === "camberDegR" || key === "rideHeight") && KK.GarageBlueprint && KK.GarageBlueprint.refreshRigVisuals) {
       KK.GarageBlueprint.refreshRigVisuals(this.vehicle.vState, false);
     }
-    const bEl = document.getElementById("val-boost"); if (bEl) bEl.textContent = this.vehicle.vState.tuning.boostPsi.toFixed(1) + " PSI";
-    const fdEl = document.getElementById("val-fd"); if (fdEl) fdEl.textContent = this.vehicle.vState.tuning.finalDrive.toFixed(2) + " : 1";
+    const bEl = document.getElementById("val-boost"); if (bEl) bEl.textContent = t.boostPsi.toFixed(1) + " PSI";
+    const fdEl = document.getElementById("val-fd"); if (fdEl) fdEl.textContent = t.finalDrive.toFixed(2) + " : 1";
     if (document.getElementById("dyno-canvas")) this.ui.drawDynoChart();
   },
 
@@ -369,30 +378,43 @@ Object.assign(KK.Game.prototype, {
 
     if (preset === "stock") {
       Object.assign(vs.tuning, {
-        rideHeight: 0, springStiffness: 1.0, damperRebound: 1.0, antiRoll: 1.0,
-        camberDeg: -0.5, toeDeg: 0.0, frontPsi: 30, rearPsi: 30,
+        rideHeight: 0, springStiffness: 1.0, springStiffnessF: 1.0, springStiffnessR: 1.0,
+        damperBump: 1.0, damperRebound: 1.0, antiRoll: 1.0, antiRollF: 1.0, antiRollR: 1.0,
+        camberDeg: -0.5, camberDegF: -0.5, camberDegR: -0.5, toeDeg: 0.0, frontPsi: 30, rearPsi: 30,
         finalDrive: def.finalDrive, gears: def.gears.slice()
       });
       this.ui.toast("Applied Factory Stock setup!");
     } else if (preset === "tarmac") {
       Object.assign(vs.tuning, {
-        rideHeight: -0.06, springStiffness: 1.65, damperRebound: 1.55, antiRoll: 1.85,
-        camberDeg: -3.5, toeDeg: 0.4, frontPsi: 34, rearPsi: 36,
-        finalDrive: Math.max(2.90, +(def.finalDrive * 0.86).toFixed(2)),
+        rideHeight: -0.06, springStiffness: 1.60, springStiffnessF: 1.65, springStiffnessR: 1.55,
+        damperBump: 1.45, damperRebound: 1.60, antiRoll: 1.75, antiRollF: 1.80, antiRollR: 1.70,
+        camberDeg: -2.5, camberDegF: -2.8, camberDegR: -2.2, toeDeg: 0.2, frontPsi: 30, rearPsi: 30,
+        finalDrive: Math.max(2.90, +(def.finalDrive * 0.88).toFixed(2)),
         boostPsi: maxBoost
       });
-      this.ui.toast("Applied Krasny-Ring Tarmac / Drift setup! (Low, stiff, high PSI, max boost)");
+      this.ui.toast("Applied Track Grip setup! (Low, balanced F/R camber, 30 PSI, max boost)");
+    } else if (preset === "drift") {
+      Object.assign(vs.tuning, {
+        rideHeight: -0.05, springStiffness: 1.45, springStiffnessF: 1.70, springStiffnessR: 1.20,
+        damperBump: 1.35, damperRebound: 1.50, antiRoll: 1.50, antiRollF: 1.85, antiRollR: 1.15,
+        camberDeg: -2.3, camberDegF: -3.8, camberDegR: -0.8, toeDeg: -0.4, frontPsi: 30, rearPsi: 38,
+        finalDrive: Math.min(6.20, +(def.finalDrive * 1.12).toFixed(2)),
+        boostPsi: maxBoost
+      });
+      this.ui.toast("Applied Drift setup! (Front bite -3.8° camber, 38 PSI rear breakaway, short gears)");
     } else if (preset === "mud") {
       Object.assign(vs.tuning, {
-        rideHeight: maxLift, springStiffness: 0.82, damperRebound: 0.85, antiRoll: 0.55,
-        camberDeg: 0.0, toeDeg: 0.0, frontPsi: 12, rearPsi: 12,
+        rideHeight: maxLift, springStiffness: 0.82, springStiffnessF: 0.82, springStiffnessR: 0.82,
+        damperBump: 0.80, damperRebound: 0.85, antiRoll: 0.55, antiRollF: 0.55, antiRollR: 0.55,
+        camberDeg: 0.0, camberDegF: 0.0, camberDegR: 0.0, toeDeg: 0.0, frontPsi: 12, rearPsi: 12,
         finalDrive: Math.min(7.40, +(def.finalDrive * 1.24).toFixed(2))
       });
       this.ui.toast("Applied Deep Mud Crawler setup! (Max lift, soft articulation, 12 PSI, short gears)");
     } else if (preset === "dune") {
       Object.assign(vs.tuning, {
-        rideHeight: Math.min(maxLift, 0.18), springStiffness: 1.15, damperRebound: 1.35, antiRoll: 0.90,
-        camberDeg: -1.0, toeDeg: 0.0, frontPsi: 16, rearPsi: 16,
+        rideHeight: Math.min(maxLift, 0.18), springStiffness: 1.15, springStiffnessF: 1.15, springStiffnessR: 1.15,
+        damperBump: 1.25, damperRebound: 1.40, antiRoll: 0.90, antiRollF: 0.90, antiRollR: 0.90,
+        camberDeg: -1.0, camberDegF: -1.0, camberDegR: -1.0, toeDeg: 0.0, frontPsi: 16, rearPsi: 16,
         finalDrive: def.finalDrive, boostPsi: maxBoost
       });
       this.ui.toast("Applied Desert Dune Raid setup! (High travel, 16 PSI sand bite, max boost)");
@@ -411,7 +433,11 @@ Object.assign(KK.Game.prototype, {
 
   resetSuspensionDefaults() {
     const def = KK.createDefaultVehicleState(this.vehicle.vState.vehicleId).tuning;
-    Object.assign(this.vehicle.vState.tuning, { rideHeight: def.rideHeight, springStiffness: def.springStiffness, damperRebound: def.damperRebound, antiRoll: def.antiRoll, camberDeg: def.camberDeg, toeDeg: def.toeDeg, frontPsi: def.frontPsi, rearPsi: def.rearPsi });
+    Object.assign(this.vehicle.vState.tuning, {
+      rideHeight: def.rideHeight, springStiffness: def.springStiffness, springStiffnessF: def.springStiffnessF, springStiffnessR: def.springStiffnessR,
+      damperBump: def.damperBump, damperRebound: def.damperRebound, antiRoll: def.antiRoll, antiRollF: def.antiRollF, antiRollR: def.antiRollR,
+      camberDeg: def.camberDeg, camberDegF: def.camberDegF, camberDegR: def.camberDegR, toeDeg: def.toeDeg, frontPsi: def.frontPsi, rearPsi: def.rearPsi
+    });
     this._saveProgress(); this.ui.renderGarage(); this.ui.toast("Suspension reset to factory spec.");
   },
 

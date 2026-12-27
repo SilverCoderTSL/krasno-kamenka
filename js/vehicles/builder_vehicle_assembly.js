@@ -3086,23 +3086,30 @@ Object.assign(KK.VehicleBuilder, {
           }
         }
 
-        const camberRad = ((state.camberDeg || 0) * Math.PI) / 180;
+        const camberRadF = (((typeof state.camberDegF === "number" ? state.camberDegF : (state.camberDeg || 0)) * Math.PI) / 180);
+        const camberRadR = (((typeof state.camberDegR === "number" ? state.camberDegR : (state.camberDeg || 0)) * Math.PI) / 180);
         const toeRad = ((state.toeDeg || 0) * Math.PI) / 180;
+        const spdKmhV = state.speedKmh || 0;
 
         for (let i = 0; i < wheelAssemblies.length; i++) {
           const wa = wheelAssemblies[i];
           const sideSign = wa.def.x < 0 ? -1 : 1;
+          const isFrontW = (wa.def.axle === "front" || wa.def.axle === "front2");
           const suspY = (state.wheelOffsets && state.wheelOffsets[i] !== undefined) ? state.wheelOffsets[i] : -spec.restLength * 0.45;
           const effOffX = (!spec.isTracked && typeof state.wheelOffset === "number") ? Math.max(-0.18, Math.min(0.20, state.wheelOffset)) : curWheelOffset;
           const effWx = wa.def.x + sideSign * effOffX;
           wa.mount.position.set(effWx, wa.def.y + suspY, wa.def.z);
-          const stScale = wa.def.steerScale !== undefined ? wa.def.steerScale : 1.0;
+          let stScale = wa.def.steerScale !== undefined ? wa.def.steerScale : 1.0;
+          if (spec.hasRearAxleSteer && !isFrontW && wa.def.steer) {
+            const rasB = Math.max(0, Math.min(1, (spdKmhV - 48) / 47));
+            stScale = -0.10 + rasB * 0.145;
+          }
           if (spec.isTracked) {
             wa.steerPivot.rotation.y = 0;
             wa.camberPivot.rotation.z = 0;
           } else {
             wa.steerPivot.rotation.y = (wa.def.steer ? (state.steerAngle || 0) * stScale : 0) + sideSign * toeRad * (wa.def.steer ? 1 : 0.4);
-            wa.camberPivot.rotation.z = -sideSign * camberRad;
+            wa.camberPivot.rotation.z = -sideSign * (isFrontW ? camberRadF : camberRadR);
           }
           if (state.wheelSpins && state.wheelSpins[i] !== undefined) wa.spinGroup.rotation.x = state.wheelSpins[i];
           if (wa.tireRubberGroup) {

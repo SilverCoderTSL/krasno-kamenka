@@ -1359,7 +1359,10 @@ Object.assign(KK.Game.prototype, {
     vis.wheelSpins = wSpins;
     vis.blownTires = vsV.blownTires;
     vis.steerAngle = veh.steerAngle;
+    vis.speedKmh = veh.speedKmh;
     vis.camberDeg = vsV.tuning.camberDeg;
+    vis.camberDegF = typeof vsV.tuning.camberDegF === "number" ? vsV.tuning.camberDegF : vsV.tuning.camberDeg;
+    vis.camberDegR = typeof vsV.tuning.camberDegR === "number" ? vsV.tuning.camberDegR : vsV.tuning.camberDeg;
     vis.toeDeg = vsV.tuning.toeDeg;
     vis.wheelOffset = vsV.tuning.wheelOffset || 0;
     vis.headlights = veh.headlights;

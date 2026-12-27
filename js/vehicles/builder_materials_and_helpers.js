@@ -288,13 +288,27 @@ Object.assign(KK.VehicleBuilder, {
     ctx.fillStyle = "#b8bdc5";
     ctx.fillRect(0, y0, 512, h);
 
-    if (cid === "street_sport") {
-      // PILOT SPORT CUP 2 SEMI-SLICK: Wide slick shoulders + 4 deep rain channels + crisp asymmetric sipes!
-      ctx.fillStyle = "#2b3038";
-      for (const gy of [y0 + 30, y0 + 56, y0 + 78, y0 + 104]) ctx.fillRect(0, gy, 512, 7);
+    if (cid === "track_slick") {
+      // CIRCUIT RACING SLICK: Smooth high-grip competition rubber with subtle heat-cycle sheen & twin wear dimples
+      ctx.fillStyle = "#c2c7cf";
+      ctx.fillRect(0, y0, 512, h);
+      ctx.fillStyle = "#9da3ad";
+      ctx.fillRect(0, y0 + 6, 512, 3);
+      ctx.fillRect(0, y1 - 9, 512, 3);
+      ctx.fillStyle = "#363c46";
+      for (let x = 16; x < 512; x += 64) {
+        ctx.beginPath(); ctx.arc(x, y0 + 38, 3.0, 0, Math.PI * 2); ctx.fill();
+        ctx.beginPath(); ctx.arc(x + 32, y1 - 38, 3.0, 0, Math.PI * 2); ctx.fill();
+      }
+    } else if (cid === "street_sport" || cid === "drift_compound" || cid === "street_touring") {
+      // SEMI-SLICK / DRIFT / STREET TOURING: Circumferential rain channels + shoulder sipes
+      ctx.fillStyle = cid === "drift_compound" ? "#343942" : "#2b3038";
+      const grooves = cid === "street_touring" ? [y0 + 24, y0 + 50, y0 + 76, y0 + 102] : [y0 + 30, y0 + 56, y0 + 78, y0 + 104];
+      for (const gy of grooves) ctx.fillRect(0, gy, 512, cid === "street_touring" ? 8 : 7);
       ctx.strokeStyle = "#3a404a";
-      ctx.lineWidth = 3.5;
-      for (let x = 0; x < 512; x += 32) {
+      ctx.lineWidth = cid === "street_touring" ? 3.0 : 3.5;
+      const stepX = cid === "street_touring" ? 24 : 32;
+      for (let x = 0; x < 512; x += stepX) {
         ctx.beginPath(); ctx.moveTo(x, y0 + 6); ctx.lineTo(x + 14, y0 + 28); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x + 16, y0 + 108); ctx.lineTo(x + 30, y0 + 130); ctx.stroke();
         ctx.beginPath(); ctx.moveTo(x + 8, y0 + 38); ctx.lineTo(x + 18, y0 + 54); ctx.stroke();

@@ -148,7 +148,7 @@ KK.VehiclePhysics = class VehiclePhysics {
 
     let handlingClass = spec && spec.handlingClass;
     if (!handlingClass) {
-      if (id === "gtr_r35" || id === "gr_gt" || id === "adder_vx" || id === "porsche_dakar" || id === "toroferro_v10" || id === "toroferro_v12" || id === "nsx_typer") {
+      if (id === "gtr_r35" || id === "gr_gt" || id === "adder_vx" || id === "porsche_dakar" || id === "toroferro_v10" || id === "toroferro_v12" || id === "nsx_typer" || id === "stallion_gt" || id === "corsair_ss") {
         handlingClass = "sport";
       } else if (id === "wrx" || id === "evo") {
         handlingClass = "rally";
@@ -168,11 +168,13 @@ KK.VehiclePhysics = class VehiclePhysics {
       else awdSystem = "standard";
     }
 
-    let aeroCd = (spec && typeof spec.aeroCd === "number") ? spec.aeroCd : null;
+    let aeroCd = (spec && typeof spec.aeroCd === "number")
+      ? spec.aeroCd
+      : ((spec && typeof spec.aeroDrag === "number") ? spec.aeroDrag : null);
     if (aeroCd === null) {
       if (id === "uaz452" || id === "kamaz" || id === "humvee") aeroCd = 0.78;
-      else if (id === "gr_gt" || id === "nsx_typer" || id === "toroferro_v10" || id === "toroferro_v12") aeroCd = 0.28;
-      else if (id === "wrx" || id === "evo" || id === "gtr_r35" || id === "adder_vx") aeroCd = 0.34;
+      else if (id === "gr_gt" || id === "nsx_typer" || id === "toroferro_v10" || id === "toroferro_v12" || id === "porsche_dakar") aeroCd = 0.28;
+      else if (id === "wrx" || id === "evo" || id === "gtr_r35" || id === "adder_vx" || id === "stallion_gt" || id === "corsair_ss") aeroCd = 0.34;
       else aeroCd = 0.55;
     }
 
@@ -184,6 +186,7 @@ KK.VehiclePhysics = class VehiclePhysics {
     const relaxLen = (spec && typeof spec.relaxLen === "number") ? spec.relaxLen : (isTracked ? 0.12 : (isSportTrack ? 0.28 : (isRallySport ? 0.34 : 0.42)));
     const bumpDampMult = (spec && typeof spec.bumpDampMult === "number") ? spec.bumpDampMult : 0.72;
     const reboundDampMult = (spec && typeof spec.reboundDampMult === "number") ? spec.reboundDampMult : 1.32;
+    const hasRearAxleSteer = !!(spec && spec.hasRearAxleSteer);
 
     return {
       handlingClass,
@@ -202,6 +205,7 @@ KK.VehiclePhysics = class VehiclePhysics {
       relaxLen,
       bumpDampMult,
       reboundDampMult,
+      hasRearAxleSteer,
       grouserFloor: (spec && typeof spec.grouserFloor === "number") ? spec.grouserFloor : (isHeavyMbt ? 1.88 : 1.56),
       trackDragMult: (spec && typeof spec.trackDragMult === "number") ? spec.trackDragMult : (isHeavyMbt ? 0.18 : 0.28),
       trackTorqueBoost: (spec && typeof spec.trackTorqueBoost === "number") ? spec.trackTorqueBoost : (isHeavyMbt ? 1.42 : (isTracked ? 1.24 : 1.0)),
@@ -621,6 +625,19 @@ KK.VehiclePhysics = class VehiclePhysics {
       ? 4.0
       : (clutchHpNow < 25 ? (1.42 + (25 - clutchHpNow) * 0.065) : (1.0 + (100 - clutchHpNow) * 0.0055));
     const wheelRpm = (Math.abs(fwdSpeed) / (2 * Math.PI * wheelRad)) * 60;
+    // Couple engine RPM to actual integrated driven-wheel angular velocity (w.omega) for authentic wheelspin & burnouts!
+    let drivenOmegaSum = 0, drivenOmegaCnt = 0;
+    for (let wi = 0; wi < this.wheels.length; wi++) {
+      const wTmp = this.wheels[wi];
+      const wAxTmp = wTmp.def.axle;
+      const wFrontTmp = (wAxTmp === "front" || wAxTmp === "front2");
+      if (isAllWheel || (isFWD ? wFrontTmp : !wFrontTmp)) {
+        drivenOmegaSum += Math.abs(wTmp.omega || 0);
+        drivenOmegaCnt++;
+      }
+    }
+    const avgDrivenWheelRpm = (drivenOmegaCnt > 0 && !isTracked) ? (drivenOmegaSum / drivenOmegaCnt) * 9.54929659 : wheelRpm;
+    const effDriveWheelRpm = Math.max(wheelRpm, avgDrivenWheelRpm);
     let targetRpm = 0;
     if (this.engineRunning) {
       if (this.gear === 0) {
@@ -633,10 +650,7 @@ KK.VehiclePhysics = class VehiclePhysics {
           ? Math.max(850, (eng.peakTorqueRpm - eng.idleRpm) * 0.55) * Math.max(0.25, 1.0 - absSpd / 10.0)
           : 850;
         const stallFloor = eng.idleRpm + throttle * stallBoost;
-        const wheelSpinRpm = (this.wheelSlipRatio > 0.015 && throttle > 0.08)
-          ? (eng.idleRpm + (effRedline - eng.idleRpm) * Math.min(0.87, 0.30 + 0.57 * this.wheelSlipRatio) * Math.pow(throttle, 0.75))
-          : 0;
-        targetRpm = Math.max(stallFloor, wheelRpm * totalRatio * clutchSlip, wheelSpinRpm);
+        targetRpm = Math.max(stallFloor, effDriveWheelRpm * totalRatio * clutchSlip);
       }
       if (this.startFlareTimer > 0) {
         this.startFlareTimer = Math.max(0, this.startFlareTimer - dt);
@@ -685,8 +699,8 @@ KK.VehiclePhysics = class VehiclePhysics {
       this._hbHoldTime = 0;
     }
 
-    if (this.autoShift && this.gear > 0 && this.engineRunning) {
-      // v16.3 Antilag Launch Control (Brake + Throttle at standstill — fires multi-tip flames & pops!)
+    // Antilag Launch Control & Sharp Rev-Limiter Bounce (works in BOTH Auto and Manual!)
+    if (this.engineRunning && this.gear > 0) {
       if (launchHeld) {
         const lcTarget = effRedline * 0.68;
         this.rpm = lcTarget + Math.sin(performance.now() * 0.09) * 320;
@@ -698,11 +712,13 @@ KK.VehiclePhysics = class VehiclePhysics {
           this.emit("backfire", { pos: lcTail, backDir: forward.clone().negate() });
         }
       }
-      // v16.0 Sharp Rev-Limiter Bounce at Redline!
       if (this.rpm >= effRedline * 0.985 && throttle > 0.4) {
         this.rpm = effRedline * (0.94 + Math.random() * 0.045);
         if (this.backfireTimer <= 0 && Math.random() < dt * 11.0) { this.backfireTimer = 0.12; this.justBackfired = true; }
       }
+    }
+
+    if (this.autoShift && this.gear > 0 && this.engineRunning) {
       if (this.rpm > effRedline * 0.91 && this.gear < gears.length && throttle > 0.2 && (this.wheelSlipRatio < 0.55 || wheelRpm * totalRatio > effRedline * 0.82)) {
         this.gear++;
         this.angVel.x -= 0.22 * throttle;
@@ -746,7 +762,9 @@ KK.VehiclePhysics = class VehiclePhysics {
       const radEff = Math.max(0.015, radPerf * pumpPerf) * (1.0 - hlth.mudClog * 0.006);
       const fanAirflow = this.coolantTemp > 92 ? 1.25 : 0.72;
       const airflow = Math.max(fanAirflow, 0.78 + Math.min(1.45, this.speedKmh / 36));
-      const heatIn = (0.55 + load * 6.0 + (radHpFrac < 0.20 ? (3.5 + load * 4.5) : 0)) * eng.heatRate;
+      // High-HP torque stress (>620 Nm) builds extra thermal & drivetrain load under hard pulls — tamed by upgraded cooling/drivetrain
+      const torqueStress = isTracked ? 0 : Math.max(0, (out.torqueNm - 620) / 700);
+      const heatIn = (0.55 + load * 6.0 + torqueStress * baseLoad * 2.2 + (radHpFrac < 0.20 ? (3.5 + load * 4.5) : 0)) * eng.heatRate;
       const heatOut = Math.max(0, this.coolantTemp - 74) * 0.34 * radEff * airflow;
       const targetFloor = this.coolantTemp < 80 ? (82 - this.coolantTemp) * 0.14 : 0;
       this.coolantTemp = Math.max(32, Math.min(148, this.coolantTemp + (heatIn - heatOut + targetFloor) * dt));
@@ -755,24 +773,25 @@ KK.VehiclePhysics = class VehiclePhysics {
       const targetEgt = 255 + baseLoad * 335 + (overBoost * 9.5) / Math.max(0.18, realIcEff) + (icHpFrac < 0.15 ? 160 * baseLoad : 0);
       this.egtTemp += (targetEgt - this.egtTemp) * Math.min(1, dt * 1.25);
 
-      // Toned-down passive normal-cruising wear (~40% gentler) while keeping abuse damage impactful
+      // Toned-down passive normal-cruising wear while keeping high-HP pulls & abuse meaningful
       const driveWear = (0.0033 + load * 0.0132) * dt;
+      const drvStressMult = (throttle > 0.65) ? (1.0 + torqueStress * 0.55) : 1.0;
       this._wearPart("sparkPlugs", driveWear * 1.15);
       this._wearPart("fuelInjectors", driveWear * 0.75);
       this._wearPart("fuelRails", driveWear * 0.40);
       this._wearPart("waterPump", driveWear * 0.60);
       this._wearPart("camshaft", driveWear * (0.45 + (rpmFrac > 0.88 ? 1.25 : 0)));
       this._wearPart("crankshaft", driveWear * (0.35 + (rpmFrac > 0.92 ? 1.50 : 0)));
-      this._wearPart("pistons", driveWear * (0.40 + overBoost * 0.075));
+      this._wearPart("pistons", driveWear * (0.40 + overBoost * 0.075 + torqueStress * 0.25));
       this._wearPart("exhaustManifold", driveWear * (0.45 + overBoost * 0.092));
       this._wearPart("intercooler", driveWear * (0.30 + overBoost * 0.058));
-      this._wearPart("flywheel", driveWear * 0.45);
-      this._wearPart("gearboxGears", driveWear * 0.55);
+      this._wearPart("flywheel", driveWear * 0.45 * drvStressMult);
+      this._wearPart("gearboxGears", driveWear * 0.55 * drvStressMult);
       if (!isRWDOnly && !isFWD) {
         const tfWearMult = isLowRange ? 0.95 : (isAllWheel ? 0.52 : 0.14);
-        this._wearPart("transferCase", driveWear * tfWearMult);
+        this._wearPart("transferCase", driveWear * tfWearMult * drvStressMult);
       }
-      this._wearPart("driveshaft", driveWear * 0.50);
+      this._wearPart("driveshaft", driveWear * 0.50 * drvStressMult);
       this._wearPart("wheelHubs", (this.speedKmh / 85) * 0.0072 * dt);
 
       if (this.coolantTemp > 110) {
@@ -793,8 +812,8 @@ KK.VehiclePhysics = class VehiclePhysics {
         this._wearPart("headGasket", (this.egtTemp - 935) * 0.008 * dt);
         this._wearPart("exhaustManifold", (this.egtTemp - 935) * 0.012 * dt);
       }
-      if (throttle > 0.85 && this.speedKmh < 5 && this.gear > 0) {
-        this._wearPart("clutchPack", 0.16 * dt);
+      if (throttle > 0.85 && this.speedKmh < 18 && this.gear > 0) {
+        this._wearPart("clutchPack", 0.14 * (1.0 + torqueStress * 0.65) * dt);
       }
       if ((brake > 0.25 || handbrake) && this.speedKmh > 10) {
         const heatWear = 1.0 + Math.max(0, (this.brakeHeat || 0) - 0.35) * 2.2;
@@ -851,8 +870,12 @@ KK.VehiclePhysics = class VehiclePhysics {
       : (clutchHpNow < 25 ? (0.05 + 0.55 * ((clutchHpNow - 10) / 15)) : 1.0);
     const shaftAlive = driveshaftHp < 10 ? 0.0 : (driveshaftHp < 25 ? (0.25 + 0.75 * ((driveshaftHp - 10) / 15)) : 1.0);
     const gearAlive = gearboxHp < 8 ? (0.06 * (gearboxHp / 8)) : (gearboxHp < 22 ? (0.06 + 0.64 * ((gearboxHp - 8) / 14)) : 1.0);
-    // Healthy (transEff=1.0) -> 1.23 (identical to before); destroyed (0% HP) -> 0.0!
-    const rawWheelTorqueTotal = out.torqueNm * totalRatio * Math.max(0, 0.08 + 1.15 * transEff) * clutchTransmit * shaftAlive * gearAlive;
+    // Realistic drivetrain efficiency: 2WD ~88%, AWD/4WD ~85% stock, up to ~94% with billet race internals (no phantom >100% power gain!)
+    const baseDrvEff = isTracked ? 1.0 : ((isRWDOnly || isFWD) ? 0.88 : 0.85);
+    const transHealth = Math.min(1.0, transEff);
+    const transBonus = Math.max(0, Math.min(0.08, (transEff - 1.0) * 0.22));
+    const effDrv = (0.06 + (baseDrvEff - 0.06) * transHealth) + transBonus;
+    const rawWheelTorqueTotal = out.torqueNm * totalRatio * effDrv * clutchTransmit * shaftAlive * gearAlive;
     // Phase 1: Real Engine Compression Braking (off-throttle in gear — scales naturally with RPM & 4L low-range!)
     let engineBrakeTorqueTotal = 0;
     if (this.engineRunning && this.gear !== 0 && !launchHeld && throttle < 0.06 && !handbrake && !shaftSnapped) {
@@ -939,10 +962,18 @@ KK.VehiclePhysics = class VehiclePhysics {
 
         const sId = shockPartIds[i] || "shockRL";
         const shockPerf = KK.getPartPerf(vs, sId);
-        const kSpring = spec.baseSpringK * tun.springStiffness * (0.25 + 0.75 * springPartMult);
-        // Phase 4A: 4-Way Split Damping (Slow/Fast Bump & Rebound with high-speed blow-off valve!)
-        const cBase = spec.baseDamperC * tun.damperRebound * (0.08 + 0.92 * shockPerf);
-        const cSlow = (compVel >= 0) ? (cBase * prof.bumpDampMult) : (cBase * prof.reboundDampMult); // Rebound ~1.83x firmer than bump
+        const isFrontSusp = (w.def.axle === "front" || w.def.axle === "front2");
+        const springTun = isFrontSusp
+          ? (typeof tun.springStiffnessF === "number" ? tun.springStiffnessF : tun.springStiffness)
+          : (typeof tun.springStiffnessR === "number" ? tun.springStiffnessR : tun.springStiffness);
+        const kSpring = spec.baseSpringK * springTun * (0.25 + 0.75 * springPartMult);
+        // Phase 4A: 4-Way Split Damping with independent Bump & Rebound tuning + high-speed blow-off valve!
+        const dampBumpTun = (typeof tun.damperBump === "number") ? tun.damperBump : tun.damperRebound;
+        const dampRebTun  = (typeof tun.damperRebound === "number") ? tun.damperRebound : 1.0;
+        const cBase = spec.baseDamperC * (0.08 + 0.92 * shockPerf);
+        const cSlow = (compVel >= 0)
+          ? (cBase * prof.bumpDampMult * dampBumpTun)
+          : (cBase * prof.reboundDampMult * dampRebTun);
         const kneeVel = 1.45; // m/s high-speed blow-off threshold for sharp kerb/pothole hits
         const absCv = Math.abs(compVel);
         const damperF = (absCv <= kneeVel)
@@ -1053,7 +1084,11 @@ KK.VehiclePhysics = class VehiclePhysics {
     for (let i = 0; i < this.wheels.length; i += 2) {
       const wL = this.wheels[i], wR = this.wheels[i + 1];
       if (!wL || !wR) continue;
-      const arbForce = (wL.compression - wR.compression) * spec.baseAntiRoll * tun.antiRoll * (0.12 + 0.88 * arbPartMult);
+      const isFrontArb = (wL.def.axle === "front" || wL.def.axle === "front2");
+      const arbTun = isFrontArb
+        ? (typeof tun.antiRollF === "number" ? tun.antiRollF : tun.antiRoll)
+        : (typeof tun.antiRollR === "number" ? tun.antiRollR : tun.antiRoll);
+      const arbForce = (wL.compression - wR.compression) * spec.baseAntiRoll * arbTun * (0.12 + 0.88 * arbPartMult);
       if (wL.grounded) wheelForcesY[i] = Math.max(0, wheelForcesY[i] + arbForce);
       if (wR.grounded) wheelForcesY[i + 1] = Math.max(0, wheelForcesY[i + 1] - arbForce);
     }
@@ -1076,10 +1111,14 @@ KK.VehiclePhysics = class VehiclePhysics {
     const rearBrakePerWheel  = (spec.brakeForce * (1.0 - brakeBias) / Math.max(1, rearWheelCnt)) * hydBrakeEff;
     const hbRearBaseBrake    = (spec.brakeForce * 0.50 / Math.max(1, rearWheelCnt)) * mechHbEff;
     const hbFrontBaseBrake   = (spec.brakeForce * 0.50 / Math.max(1, frontWheelCnt)) * hydBrakeEff;
+    const tCompMeta = KK.TIRE_COMPOUNDS[vs.tireCompound] || KK.TIRE_COMPOUNDS.all_terrain;
+    const optTireC = tCompMeta.optTemp || 82;
     const getTireTempGrip = (tC) => {
-      if (tC < 65) return 0.93 + Math.max(0, (tC - 30) / 35) * 0.07;        // Cold: 0.93 -> 1.00
-      if (tC <= 105) return 1.00 + Math.sin(((tC - 65) / 40) * Math.PI) * 0.06; // Optimal: up to 1.06 sticky!
-      return Math.max(0.86, 1.00 - (tC - 105) * 0.0045);                     // Overheated: greasy down to 0.86
+      const lowC = optTireC - 22;
+      const highC = optTireC + 24;
+      if (tC < lowC) return 0.92 + Math.max(0, (tC - 25) / Math.max(15, lowC - 25)) * 0.08;
+      if (tC <= highC) return 1.00 + Math.sin(((tC - lowC) / Math.max(20, highC - lowC)) * Math.PI) * 0.06;
+      return Math.max(0.84, 1.00 - (tC - highC) * 0.005);
     };
     const tempGripF = isTracked ? 1.0 : getTireTempGrip(this.tireTempF || 35);
     const tempGripR = isTracked ? 1.0 : getTireTempGrip(this.tireTempR || 35);
@@ -1133,10 +1172,15 @@ KK.VehiclePhysics = class VehiclePhysics {
       const patchVel = this._patchVel.crossVectors(this.angVel, rWorld).add(this.vel);
 
       const sideSign = w.def.x < 0 ? -1 : 1;
-      const stScale = w.def.steerScale !== undefined ? w.def.steerScale : 1.0;
+      let stScale = w.def.steerScale !== undefined ? w.def.steerScale : 1.0;
+      // Speed-sensitive Rear-Axle Steer (e.g. Porsche 99X): counter-steers <50 km/h for agility, steers in-phase >70 km/h for stability!
+      if (prof.hasRearAxleSteer && isRear && w.def.steer) {
+        const rasBlend = Math.max(0, Math.min(1, (this.speedKmh - 48) / 47));
+        stScale = -0.10 + rasBlend * 0.145; // -0.10 -> +0.045
+      }
       let baseSteer = w.def.steer ? (this.steerAngle * stScale) : 0;
-      // Phase 2: True Ackermann steering geometry (inner wheel turns sharper to eliminate low-speed scrub!)
-      if (w.def.steer && !isTracked && Math.abs(baseSteer) > 0.002) {
+      // Phase 2: True Ackermann steering geometry (front wheels only — inner wheel turns sharper to eliminate low-speed scrub!)
+      if (w.def.steer && isFrontAxle && !isTracked && Math.abs(baseSteer) > 0.002) {
         const halfTrack = frontTrackW * 0.5 * ackermannPct;
         const turnR = wheelbase / Math.tan(Math.abs(baseSteer));
         const isInner = (baseSteer * sideSign) > 0;
@@ -1160,42 +1204,48 @@ KK.VehiclePhysics = class VehiclePhysics {
       const hubHp = parts.wheelHubs ? parts.wheelHubs.hp : 100;
       const hubBearingDrag = hubHp < 25 ? (25 - hubHp) * 0.0065 : 0;
       let mu = 0.78, rollingDrag = (0.018 / Math.max(0.25, hubPartMult)) + hubBearingDrag + Math.max(0, (28 - psi) * 0.0014);
+      const mudUpgradeScale = (vs.tireCompound === "mud_terrain") ? 0.45 : 1.0;
 
       if (w.surface === "race_tarmac" || w.surface === "tarmac_line") {
-        mu = 1.28 * (psi < 18 ? 0.88 : 1.0); // Glassy high-grip proving grounds tarmac!
-        rollingDrag = 0.009 + hubBearingDrag;
+        mu = 1.04; // High-grip proving grounds / circuit tarmac
+        rollingDrag = 0.009 + hubBearingDrag + Math.max(0, (28 - psi) * 0.0008);
       } else if (w.surface === "kerb") {
-        mu = 1.12;
+        mu = 0.92;
       } else if (w.surface === "bad_road") {
-        mu = 0.44 + Math.max(0, (30 - psi) / 22) * 0.25 + (mudTiresActive ? 0.24 : 0);
+        mu = 0.44 + Math.max(0, (30 - psi) / 22) * 0.25 + (mudTiresActive ? 0.24 * mudUpgradeScale : 0);
         rollingDrag += 0.26;
-      } else if (w.surface === "asphalt") mu = 1.08 * (psi < 18 ? 0.85 : 1.0);
-      else if (w.surface === "pavement" || w.surface === "sidewalk") { mu = 1.05 * (psi < 18 ? 0.88 : 1.0); rollingDrag = 0.012 + hubBearingDrag; }
-      else if (w.surface === "wood") mu = 0.90;
-      else if (w.surface === "gravel") mu = 0.86;
-      else if (w.surface === "shale") mu = 0.68;
+      } else if (w.surface === "asphalt") {
+        mu = 0.94;
+      } else if (w.surface === "pavement" || w.surface === "sidewalk") {
+        mu = 0.91;
+        rollingDrag = 0.012 + hubBearingDrag + Math.max(0, (28 - psi) * 0.0009);
+      } else if (w.surface === "wood") mu = 0.84;
+      else if (w.surface === "gravel") mu = 0.82;
+      else if (w.surface === "shale") mu = 0.66;
       else if (w.surface === "volcanic") {
-        mu = 0.72 + Math.max(0, (32 - psi) / 22) * 0.22 + (mudTiresActive ? 0.14 : 0);
+        mu = 0.70 + Math.max(0, (32 - psi) / 22) * 0.22 + (mudTiresActive ? 0.14 * mudUpgradeScale : 0);
         rollingDrag += 0.05;
       } else if (w.surface === "sand") {
-        mu = 0.62 + Math.max(0, (32 - psi) / 22) * 0.28 + (mudTiresActive ? 0.16 : 0);
+        mu = 0.60 + Math.max(0, (32 - psi) / 22) * 0.28 + (mudTiresActive ? 0.16 * mudUpgradeScale : 0);
         rollingDrag += 0.08 + (cMods ? cMods.quicksand * 0.45 : 0) + w.sinkDepth * 1.85;
       } else if (w.surface === "mud") {
         // LETHAL MUD BOGS: High-PSI street tires & open diffs bog down hard!
         // Air down to 12 PSI, lock diffs [2]/[3], use 4L [V], Mud-Tires, or a 6x6/8x8 to conquer!
         const heavyBonus = (spec.driveType === "8WD_FULL" || spec.driveType === "6WD_FULL" || spec.driveType === "6WD_LOCK") ? 0.24 : 0.0;
         const lowPsiBonus = Math.max(0, (30 - psi) / 20) * 0.36;
-        const mudTireBonus = mudTiresActive ? 0.42 : 0.0;
+        const mudTireBonus = mudTiresActive ? (0.42 * mudUpgradeScale) : 0.0;
         mu = 0.17 + lowPsiBonus + mudTireBonus + heavyBonus;
         const sinkDrag = (mudTiresActive || heavyBonus > 0) ? 0.28 : 0.62;
         rollingDrag += sinkDrag + w.mudDepth * 0.78 + w.sinkDepth * 2.6;
       } else if (w.surface === "rock") {
-        mu = 0.74 + Math.max(0, (32 - psi) / 22) * 0.25 + (mudTiresActive ? 0.15 : 0);
+        mu = 0.72 + Math.max(0, (32 - psi) / 22) * 0.25 + (mudTiresActive ? 0.15 * mudUpgradeScale : 0);
       }
 
       const iceFactor = cMods && cMods.ice > 0 ? (1.0 - cMods.ice * 0.72) : 1.0;
       const wBlown = !!(vs.blownTires && vs.blownTires[i]);
       const wTireHp = (vs.tiresHP && vs.tiresHP[i] !== undefined) ? vs.tiresHP[i] : 100;
+      const tCompObj = tCompMeta;
+      const tBrndObj = KK.TIRE_BRANDS[vs.tireBrand] || KK.TIRE_BRANDS.volgaworks;
       if (wBlown) {
         mu *= 0.34; // Bare metal rim skids violently!
         rollingDrag += 0.38;
@@ -1206,8 +1256,8 @@ KK.VehiclePhysics = class VehiclePhysics {
         rollingDrag += 0.10;
       } else if (this.speedKmh > 12) {
         // Gentle realistic tire wear on rough rocky/volcanic/shale trails
-        const surfWear = (w.surface === "volcanic" || w.surface === "rock") ? 0.055 : (w.surface === "shale" ? 0.028 : 0.010);
-        this._damageTire(i, surfWear * (this.speedKmh / 50) * dt, "wear");
+        const surfWear = (w.surface === "volcanic" || w.surface === "rock") ? 0.055 : (w.surface === "shale" ? 0.028 : 0.008);
+        this._damageTire(i, surfWear * (this.speedKmh / 50) * (tCompObj.wearRate || 1.0) * dt, "wear");
       }
       const isTarmacSurf = (w.surface === "asphalt" || w.surface === "race_tarmac" || w.surface === "tarmac_line" || w.surface === "kerb" || w.surface === "pavement" || w.surface === "sidewalk");
       const isRainyWeather = (weatherName === "rain" || weatherName === "storm" || weatherName === "hurricane");
@@ -1216,13 +1266,28 @@ KK.VehiclePhysics = class VehiclePhysics {
         const heavyRain = (weatherName === "storm" || weatherName === "hurricane");
         const hydroSpeed = Math.max(0, (this.speedKmh - (heavyRain ? 55 : 70)) / 140);
         const hydroLoss = Math.min(heavyRain ? 0.24 : 0.18, hydroSpeed * (heavyRain ? 0.24 : 0.18));
-        wetTarmacFactor = Math.max(0.38, (heavyRain ? 0.56 : 0.68) - hydroLoss);
+        wetTarmacFactor = Math.max(0.28, ((heavyRain ? 0.58 : 0.72) - hydroLoss) * (tCompObj.wetMult || 1.0));
+      }
+      // Realistic Tarmac PSI curve: optimal 28-32 PSI; low PSI adds launch bite but softens cornering; high PSI (>33) shrinks patch for crisper/driftier breakaway!
+      let psiLongMult = 1.0, psiLatMult = 1.0, psiStiffMult = 1.0;
+      if (isTarmacSurf && !isTracked) {
+        if (psi < 28) {
+          const under = 28 - psi;
+          psiLongMult = psi >= 18 ? (1.0 + Math.min(0.035, (28 - psi) * 0.005)) : Math.max(0.84, 1.0 - (18 - psi) * 0.018);
+          psiLatMult = Math.max(0.80, 1.0 - under * 0.006 - Math.max(0, 18 - psi) * 0.012);
+          psiStiffMult = Math.max(0.76, 1.0 - under * 0.014);
+        } else if (psi > 32) {
+          const over = psi - 32;
+          psiLongMult = Math.max(0.86, 1.0 - over * 0.011);
+          psiLatMult = Math.max(0.86, 1.0 - over * 0.012);
+          psiStiffMult = Math.min(1.08, 1.0 + over * 0.008);
+        }
+      } else if (!isTracked && psi < 16) {
+        psiStiffMult = 0.80;
       }
       const tireCondGrip = wTireHp < 12 ? (0.24 + 0.36 * (wTireHp / 12)) : (0.55 + 0.45 * (wTireHp / 100));
       mu *= weatherGrip * wetTarmacFactor * iceFactor * tireCondGrip * (0.55 + 0.45 * hubPartMult);
 
-      const tCompObj = KK.TIRE_COMPOUNDS[vs.tireCompound] || KK.TIRE_COMPOUNDS.all_terrain;
-      const tBrndObj = KK.TIRE_BRANDS[vs.tireBrand] || KK.TIRE_BRANDS.volgaworks;
       const surfGripKey = (w.surface === "tarmac_line" || w.surface === "kerb") ? "race_tarmac" : ((w.surface === "pavement" || w.surface === "sidewalk") ? "asphalt" : (w.surface || "dirt"));
       const compGripMult = (tCompObj.grip && tCompObj.grip[surfGripKey]) ? tCompObj.grip[surfGripKey] : 1.0;
       const tireCompTotal = compGripMult * (tBrndObj.gripMult || 1.0);
@@ -1239,17 +1304,28 @@ KK.VehiclePhysics = class VehiclePhysics {
         mu *= tireCompTotal;
       }
 
-      // Phase 4C: Dynamic camber gain under compression on independent-suspension cars (solid-axle off-roaders stay static)
+      // Phase 4C: Signed Dynamic Camber (front/rear split! Negative camber up to -3.2° boosts cornering; positive or extreme stance camber loses grip!)
       const isIndepSusp = prof.indepSusp;
       const compFrac = Math.min(1.0, w.compression / Math.max(0.08, effectiveMaxTravel));
-      const dynCamberDeg = tun.camberDeg - (isIndepSusp ? compFrac * 1.85 : 0);
-      const camberAbs = Math.abs(dynCamberDeg);
+      const baseCamber = isFrontAxle
+        ? (typeof tun.camberDegF === "number" ? tun.camberDegF : tun.camberDeg)
+        : (typeof tun.camberDegR === "number" ? tun.camberDegR : tun.camberDeg);
+      const dynCamberDeg = baseCamber - (isIndepSusp ? compFrac * 1.85 : 0);
+      let camberLatMult = 1.0;
+      if (dynCamberDeg < 0) {
+        const neg = -dynCamberDeg;
+        if (neg <= 3.2) camberLatMult = 1.0 + (neg / 3.2) * 0.065;
+        else camberLatMult = Math.max(0.76, 1.065 - (neg - 3.2) * 0.042);
+      } else if (dynCamberDeg > 0) {
+        camberLatMult = Math.max(0.72, 1.0 - dynCamberDeg * 0.036);
+      }
+      const camberLongMult = Math.max(0.74, 1.0 - Math.abs(dynCamberDeg) * 0.026);
       const tTempMult = isFrontAxle ? tempGripF : tempGripR;
       // Phase 3: Tire Load Sensitivity (diminishing grip returns under heavy vertical load -> real weight-transfer balance!)
       const loadRatio = Math.max(0.25, Math.min(2.8, fN / Math.max(100, nominalLoad)));
       const loadSensMult = isTracked ? 1.0 : Math.pow(loadRatio, -loadSensK);
-      const longMu = mu * tTempMult * loadSensMult * Math.max(0.75, 1.0 - camberAbs * 0.025);
-      const latMu = mu * tTempMult * loadSensMult * (1.0 + Math.min(3.5, camberAbs) * 0.022);
+      const longMu = mu * tTempMult * loadSensMult * camberLongMult * psiLongMult;
+      const latMu = mu * tTempMult * loadSensMult * camberLatMult * psiLatMult;
 
       // Authentic Open Diff vs. Factory LSD vs. Locked Diff + Slip-Reactive AWD Torque Split!
       const axleLocked = isTracked || (isFrontAxle ? this.frontLock : this.rearLock);
@@ -1371,7 +1447,7 @@ KK.VehiclePhysics = class VehiclePhysics {
         // Strong rear lockup + assistive front hold only at low speed / non-FWD
         brakeF += isRear ? (hbRearBaseBrake * 3.4) : (Math.abs(vLong) < 4.5 ? hbFrontBaseBrake * 1.8 : (isFWD ? 0 : hbFrontBaseBrake * 0.45));
       }
-      const maxLong = fN * longMu * (isTracked ? (handbrake ? 2.1 : 1.85) : (handbrake ? 1.55 : 1.28));
+      const maxLong = fN * longMu * (isTracked ? (handbrake ? 2.1 : 1.85) : (handbrake ? 1.38 : 1.06));
       const brakeFade = (this.brakeHeat > 0.85) ? (1.0 - (this.brakeHeat - 0.85) * 2.2) : 1.0;
       const thisRadW = wheelRad * (w.def.radiusScale || 1.0);
       let wheelBrakeLocked = false;
@@ -1427,8 +1503,8 @@ KK.VehiclePhysics = class VehiclePhysics {
           }
         }
 
-        // Longitudinal Pacejka curve (peaks ~11-13% slip, progressive falloff into smoky burnouts/skids!)
-        const longC = 1.65;
+        // Longitudinal Pacejka curve (peaks ~11-13% slip, progressive ~0.83 post-peak so RWD wheelspin is smoky & fun without bogging on keyboard!)
+        const longC = 1.38;
         const longB = (w.surface === "race_tarmac" || w.surface === "asphalt") ? 10.5 : 7.5;
         const fLongTire = maxLong * Math.sin(longC * Math.atan(longB * kappa));
         const fRoll = -vLong * rollingDrag * (fN * 0.055);
@@ -1497,13 +1573,13 @@ KK.VehiclePhysics = class VehiclePhysics {
       // v6.1 + Phase 6: Normalized axle tire grip (data-driven staggered rear tire capacity)
       const frontBite = isFrontAxle ? 1.00 : prof.staggeredRearGrip;
       const wetStiffMult = (isTarmacSurf && isRainyWeather) ? (weatherName === "rain" ? 0.66 : 0.54) : 1.0;
-      const baseStiff = isTracked ? 11.5 : ((w.surface === "race_tarmac" ? 8.8 : (w.surface === "asphalt" ? 7.4 : 5.0)) * (psi < 16 ? 0.80 : 1.0) * wetStiffMult);
+      const baseStiff = isTracked ? 11.5 : ((w.surface === "race_tarmac" ? 8.8 : (w.surface === "asphalt" ? 7.4 : 5.0)) * psiStiffMult * wetStiffMult);
       const cornerStiff = baseStiff * frontBite;
 
-      // Pacejka-style slip-angle lateral force curve (C = 1.62 gives realistic post-peak progressive drift falloff!)
-      const pacejkaC = isTracked ? 1.25 : 1.62;
+      // Pacejka-style slip-angle lateral force curve (Drift compound uses softer C=1.46 for forgiving progressive breakaway!)
+      const pacejkaC = isTracked ? 1.25 : (tCompObj.pacejkaC || 1.62);
       const pacejkaB = Math.max(3.8, Math.min(13.0, cornerStiff * 0.92));
-      const maxLat = fN * latMu * (isTracked ? 1.95 : 1.12) * frontBite * hbDriftScale;
+      const maxLat = fN * latMu * (isTracked ? 1.95 : 1.04) * frontBite * hbDriftScale;
       const rawPacejkaLat = -maxLat * Math.sin(pacejkaC * Math.atan(pacejkaB * slipAngle));
       const maxStopLat = (Math.abs(vLat) * (fN / 9.81) / Math.max(dt, 0.004)) * 0.65;
       let fLat = Math.abs(rawPacejkaLat) > maxStopLat ? Math.sign(rawPacejkaLat) * maxStopLat : rawPacejkaLat;
@@ -1548,6 +1624,16 @@ KK.VehiclePhysics = class VehiclePhysics {
       } else if (w.flatSpot > 0 && wTireHp >= 99) {
         w.flatSpot = 0; // Freshly repaired/swapped tire clears flat-spot
       }
+      // Gentle burnout & drift tire wear (accelerates when tires overheat >110°C; allows several minutes of fun drifting!)
+      if (!isTracked && !wBlown && wTireHp > 2) {
+        const slipWear = (wSlip > 0.14 ? (wSlip - 0.14) * 0.24 : 0)
+          + ((Math.abs(slipAngle) > 0.24 && this.speedKmh > 25) ? Math.min(0.28, (Math.abs(slipAngle) - 0.24) * 0.26) : 0);
+        if (slipWear > 0.005) {
+          const axleTemp = isFrontAxle ? (this.tireTempF || 35) : (this.tireTempR || 35);
+          const overheatWear = axleTemp > 108 ? (1.0 + (axleTemp - 108) * 0.035) : 1.0;
+          this._damageTire(i, slipWear * overheatWear * (tCompObj.wearRate || 1.0) * dt, "burnout");
+        }
+      }
       // Phase X-2: Soft-terrain rutting — wheelspin digs into mud/sand; airing down & crawling smoothly climbs out!
       if ((w.surface === "mud" || w.surface === "sand") && !isTracked) {
         const floatFactor = Math.max(0.25, (psi - 10) / 22) * (mudTiresActive ? 0.55 : 1.0);
@@ -1561,8 +1647,8 @@ KK.VehiclePhysics = class VehiclePhysics {
         w.sinkDepth = Math.max(0, (w.sinkDepth || 0) - 0.35 * dt);
       }
 
-      // Accumulate per-axle tire heat from rolling flex, sliding, wheelspin, and brake lockups!
-      const wHeat = (Math.abs(vLong) * 0.06) + (Math.abs(vLat) * 0.52) + (wSlip * 12.5) + (wheelBrakeLocked ? 14.0 : 0) + ((handbrake && isRear && this.speedKmh > 12) ? 9.0 : 0);
+      // Accumulate per-axle tire heat from rolling flex, sliding, wheelspin, and brake lockups (scaled by compound heatRate)!
+      const wHeat = ((Math.abs(vLong) * 0.06) + (Math.abs(vLat) * 0.52) + (wSlip * 12.5) + (wheelBrakeLocked ? 14.0 : 0) + ((handbrake && isRear && this.speedKmh > 12) ? 9.0 : 0)) * (tCompObj.heatRate || 1.0);
       if (isFrontAxle) tireHeatInputF += wHeat;
       else tireHeatInputR += wHeat;
     }

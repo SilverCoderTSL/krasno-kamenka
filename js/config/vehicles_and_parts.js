@@ -4,33 +4,59 @@
 window.KK = window.KK || {};
 
 KK.TIRE_COMPOUNDS = {
+  street_touring: {
+    id: "street_touring", name: "Street Touring Radial (S/T)", short: "STREET", price: 650,
+    grip: { race_tarmac: 1.00, asphalt: 1.00, gravel: 0.86, dirt: 0.78, mud: 0.52, sand: 0.64, snow: 0.66, bad_road: 0.78 },
+    wetMult: 1.06, heatRate: 0.88, wearRate: 0.82, optTemp: 72,
+    punctureResist: 0.16, dragMult: 0.92,
+    desc: "Quiet all-season street radial with dependable rain grip and long tread life."
+  },
   all_terrain: {
     id: "all_terrain", name: "All-Terrain Overland (A/T)", short: "A/T", price: 0,
-    grip: { race_tarmac: 1.00, asphalt: 1.00, gravel: 1.05, dirt: 1.05, mud: 1.00, sand: 1.05, snow: 1.02, bad_road: 1.04 },
-    punctureResist: 0.15, dragMult: 1.00,
+    grip: { race_tarmac: 0.95, asphalt: 0.96, gravel: 1.04, dirt: 1.05, mud: 1.00, sand: 1.04, snow: 1.02, bad_road: 1.04 },
+    wetMult: 1.00, heatRate: 0.92, wearRate: 0.88, optTemp: 70,
+    punctureResist: 0.22, dragMult: 1.00,
     desc: "Balanced all-rounder for mixed tarmac, gravel, and moderate trails."
   },
+  drift_compound: {
+    id: "drift_compound", name: "Formula Drift Hard-Compound (DRIFT)", short: "DRIFT", price: 1650,
+    grip: { race_tarmac: 0.91, asphalt: 0.90, gravel: 0.82, dirt: 0.74, mud: 0.48, sand: 0.60, snow: 0.56, bad_road: 0.70 },
+    wetMult: 0.88, heatRate: 0.66, wearRate: 0.72, optTemp: 96, pacejkaC: 1.46,
+    punctureResist: 0.18, dragMult: 0.94,
+    desc: "Hard-shoulder drift rubber with progressive breakaway, forgiving slide control & slow overheating."
+  },
   street_sport: {
-    id: "street_sport", name: "Apex Semi-Slick Sport (Tarmac)", short: "SPORT", price: 1850,
-    grip: { race_tarmac: 1.24, asphalt: 1.20, gravel: 0.92, dirt: 0.84, mud: 0.62, sand: 0.72, snow: 0.65, bad_road: 0.75 },
-    punctureResist: 0.10, dragMult: 0.86,
-    desc: "Razor-sharp asphalt & Krasny-Ring grip with maximum high-speed stability!"
+    id: "street_sport", name: "Apex Semi-Slick Sport (R-SPEC)", short: "SPORT", price: 1850,
+    grip: { race_tarmac: 1.14, asphalt: 1.12, gravel: 0.86, dirt: 0.78, mud: 0.54, sand: 0.66, snow: 0.58, bad_road: 0.72 },
+    wetMult: 0.90, heatRate: 1.06, wearRate: 1.12, optTemp: 82,
+    punctureResist: 0.12, dragMult: 0.88,
+    desc: "Razor-sharp asphalt & Krasny-Ring grip with crisp turn-in and strong braking bite."
+  },
+  track_slick: {
+    id: "track_slick", name: "Circuit Racing Slick (SLICK)", short: "SLICK", price: 3400,
+    grip: { race_tarmac: 1.28, asphalt: 1.22, gravel: 0.68, dirt: 0.60, mud: 0.34, sand: 0.46, snow: 0.36, bad_road: 0.54 },
+    wetMult: 0.60, heatRate: 1.24, wearRate: 1.45, optTemp: 92,
+    punctureResist: 0.08, dragMult: 0.84,
+    desc: "Maximum dry-tarmac competition grip! Sketchy in rain and off-road — keep them warm."
   },
   mud_terrain: {
     id: "mud_terrain", name: "Deep-Lug Mud Bogger (M/T)", short: "MUD M/T", price: 2400,
-    grip: { race_tarmac: 0.90, asphalt: 0.92, gravel: 1.12, dirt: 1.18, mud: 1.46, sand: 1.10, snow: 1.15, bad_road: 1.28 },
+    grip: { race_tarmac: 0.86, asphalt: 0.88, gravel: 1.12, dirt: 1.18, mud: 1.44, sand: 1.10, snow: 1.14, bad_road: 1.26 },
+    wetMult: 0.96, heatRate: 1.02, wearRate: 0.95, optTemp: 66,
     punctureResist: 0.48, dragMult: 1.14,
     desc: "Massive sidewall lugs chew through Black Timber bogs & Hell-Road craters!"
   },
   snow_studded: {
     id: "snow_studded", name: "Arctic Carbide-Studded Snow", short: "STUDDED", price: 2300,
-    grip: { race_tarmac: 0.92, asphalt: 0.94, gravel: 1.08, dirt: 1.05, mud: 1.08, sand: 0.95, snow: 1.52, bad_road: 1.14 },
+    grip: { race_tarmac: 0.88, asphalt: 0.90, gravel: 1.08, dirt: 1.05, mud: 1.08, sand: 0.95, snow: 1.50, bad_road: 1.14 },
+    wetMult: 1.02, heatRate: 0.96, wearRate: 1.05, optTemp: 55,
     punctureResist: 0.42, dragMult: 1.08,
     desc: "Tungsten studs bite icy Razorback Switchbacks & snowy northern climbs!"
   },
   desert_paddle: {
     id: "desert_paddle", name: "Liwa Sand-Dune Paddle & Aramid", short: "SAND", price: 2150,
-    grip: { race_tarmac: 0.88, asphalt: 0.90, gravel: 1.04, dirt: 1.08, mud: 1.12, sand: 1.48, snow: 1.04, bad_road: 1.12 },
+    grip: { race_tarmac: 0.84, asphalt: 0.86, gravel: 1.04, dirt: 1.08, mud: 1.12, sand: 1.48, snow: 1.04, bad_road: 1.12 },
+    wetMult: 0.90, heatRate: 0.94, wearRate: 0.92, optTemp: 74,
     punctureResist: 0.45, dragMult: 1.06,
     desc: "Wide flotation tread floats effortlessly across Red Sands Desert dunes!"
   }
@@ -130,11 +156,11 @@ KK.PAINT_FINISHES = {
 };
 
 KK.TIRE_BRANDS = {
-  krasnyscrap: { id: "krasnyscrap", name: "KrasnyScrap Retreads",   short: "KRASNY",   color: "#c6946b", gripMult: 0.92, punctureResist: 0.00, wearMult: 1.55, priceMult: 0.45, desc: "Cheap recapped Soviet rubber. Blows easily on sharp mountain rocks." },
+  krasnyscrap: { id: "krasnyscrap", name: "KrasnyScrap Surplus",    short: "KRASNY",   color: "#c6946b", gripMult: 0.93, punctureResist: 0.00, wearMult: 1.55, priceMult: 0.45, desc: "Cheap recapped Soviet rubber. Blows easily on sharp mountain rocks." },
   volgaworks:  { id: "volgaworks",  name: "VolgaWorks OEM Rubber",  short: "VOLGA",    color: "#9db4c4", gripMult: 1.00, punctureResist: 0.18, wearMult: 1.00, priceMult: 1.00, desc: "Dependable factory radial tires." },
-  boreal:      { id: "boreal",      name: "Boreal Expedition 10-Ply",short: "BOREAL",  color: "#2ec4b6", gripMult: 1.06, punctureResist: 0.58, wearMult: 0.45, priceMult: 1.65, desc: "Steel-belted Siberian 10-ply sidewalls — laughs at sharp rocks & potholes!" },
-  kurogane:    { id: "kurogane",    name: "Kurogane R-Spec",        short: "KUROGANE", color: "#ffb703", gripMult: 1.14, punctureResist: 0.38, wearMult: 0.82, priceMult: 2.10, desc: "Sticky Japanese rally/track compound with crisp turn-in bite." },
-  valkyrie:    { id: "valkyrie",    name: "Valkyrie Aramid Pro",    short: "VALKYRIE", color: "#ff4d6d", gripMult: 1.20, punctureResist: 0.74, wearMult: 0.52, priceMult: 3.10, desc: "Military Aramid-woven apex rubber — extreme grip and near-unpoppable!" }
+  boreal:      { id: "boreal",      name: "Boreal Expedition 10-Ply",short: "BOREAL",  color: "#2ec4b6", gripMult: 1.03, punctureResist: 0.58, wearMult: 0.45, priceMult: 1.65, desc: "Steel-belted Siberian 10-ply sidewalls — laughs at sharp rocks & potholes!" },
+  kurogane:    { id: "kurogane",    name: "Kurogane R-Spec",        short: "KUROGANE", color: "#ffb703", gripMult: 1.07, punctureResist: 0.38, wearMult: 0.85, priceMult: 2.10, desc: "Sticky Japanese rally/track compound with crisp turn-in bite." },
+  valkyrie:    { id: "valkyrie",    name: "Valkyrie Aramid Pro",    short: "VALKYRIE", color: "#ff4d6d", gripMult: 1.11, punctureResist: 0.74, wearMult: 0.55, priceMult: 3.10, desc: "Military Aramid-woven apex rubber — high grip and near-unpoppable!" }
 };
 
 // ============================================================================
@@ -1114,7 +1140,7 @@ KK.VEHICLES = {
     fuelCapacity: 64, stockEngineId: "porsche_f6_tt",
     compatibleEngines: ["porsche_f6_tt", "nissan_vr38", "toyota_g40e", "toro_v10"],
     driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
-    engineLayout: "rear", aeroDownforceCl: 0.88, aeroRearBias: 0.62,
+    engineLayout: "rear", aeroDownforceCl: 0.88, aeroRearBias: 0.62, aeroCd: 0.29, hasRearAxleSteer: true, staggeredRearGrip: 1.09,
     defaultFinalDrive: 3.72, defaultGears: [3.65, 2.32, 1.65, 1.26, 1.00, 0.82, 0.68],
     wheelRadius: 0.352, wheelWidth: 0.28, restLength: 0.34, maxTravel: 0.22,
     baseSpringK: 54000, baseDamperC: 6400, baseAntiRoll: 21500, maxSteerDeg: 40, agileSteer: true, brakeForce: 36000, aeroDrag: 0.29,
@@ -1122,8 +1148,8 @@ KK.VEHICLES = {
     wheels: [
       { id: "FL", x: -0.765, y: 0.22, z:  1.250, steer: true,  steerScale:  1.00, axle: "front", radiusScale: 0.975 },
       { id: "FR", x:  0.765, y: 0.22, z:  1.250, steer: true,  steerScale:  1.00, axle: "front", radiusScale: 0.975 },
-      { id: "RL", x: -0.785, y: 0.22, z: -1.207, steer: true,  steerScale: -0.18, axle: "rear",  radiusScale: 1.025 },
-      { id: "RR", x:  0.785, y: 0.22, z: -1.207, steer: true,  steerScale: -0.18, axle: "rear",  radiusScale: 1.025 }
+      { id: "RL", x: -0.785, y: 0.22, z: -1.207, steer: true,  steerScale: -0.10, axle: "rear",  radiusScale: 1.025 },
+      { id: "RR", x:  0.785, y: 0.22, z: -1.207, steer: true,  steerScale: -0.10, axle: "rear",  radiusScale: 1.025 }
     ],
     desc: "True 1:1 99X Donneripp RS-3! 4,570 × 1,852 × 1,279 mm (1,479 kg), screaming 9,000 RPM rear-mounted flat-6, swan-neck RS-3 carbon wing, twin hood nostrils, Matrix LED frog-eye headlights, center-exit twin exhausts & staggered 20/21-inch bronze centerlock forged wheels!"
   },
@@ -1831,11 +1857,11 @@ KK.VEHICLES = {
     id: "stallion_gt", brand: "valford", name: "2019 Valford Stallion GT (5.0L V8)", category: "American V8 Fastback Muscle Coupe",
     suspensionType: "Independent MacPherson Front + Integral-Link Rear (Sport-Tuned RWD)",
     price: 36500, color: "#1d4ed8", accentColor: "#11161f", massKg: 1680, cargoSlots: 1, enclosedCargo: true,
-    bodyLen: 4.78, bodyWidth: 1.91, bodyHeight: 1.38, cogOffsetY: 0.14, intakeHeight: 0.85,
+    bodyLen: 4.78, bodyWidth: 1.91, bodyHeight: 1.38, cogOffsetY: 0.04, intakeHeight: 0.85,
     fuelCapacity: 61, stockEngineId: "valford_50v8",
     compatibleEngines: ["valford_50v8", "valford_35tt", "bowline_62v8", "toyota_g40e", "dagger_v10_84"],
     driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
-    engineLayout: "front", aeroDownforceCl: 0.24, aeroRearBias: 0.54,
+    handlingClass: "sport", engineLayout: "front", aeroDownforceCl: 0.24, aeroRearBias: 0.54,
     defaultFinalDrive: 3.73, defaultGears: [3.24, 2.10, 1.42, 1.00, 0.81, 0.62],
     wheelRadius: 0.345, wheelWidth: 0.265, restLength: 0.35, maxTravel: 0.24,
     baseSpringK: 52000, baseDamperC: 6500, baseAntiRoll: 24500, maxSteerDeg: 40, agileSteer: true, brakeForce: 33000, aeroCd: 0.33,
@@ -1892,11 +1918,11 @@ KK.VEHICLES = {
     id: "corsair_ss", brand: "bowline", name: "2019 Bowline Corsair SS (6.2L V8)", category: "American Small-Block V8 Muscle Coupe",
     suspensionType: "Alpha-Chassis Dual-Pivot Strut Front + 5-Link Independent Rear",
     price: 37000, color: "#eab308", accentColor: "#11151c", massKg: 1670, cargoSlots: 1, enclosedCargo: true,
-    bodyLen: 4.78, bodyWidth: 1.90, bodyHeight: 1.35, cogOffsetY: 0.13, intakeHeight: 0.84,
+    bodyLen: 4.78, bodyWidth: 1.90, bodyHeight: 1.35, cogOffsetY: 0.03, intakeHeight: 0.84,
     fuelCapacity: 72, stockEngineId: "bowline_62v8",
     compatibleEngines: ["bowline_62v8", "valford_50v8", "bowline_20t", "toyota_g40e", "dagger_v10_84"],
     driveType: "RWD", defaultDriveMode: "RWD", hasFactoryRearLock: true, hasFactoryFrontLock: false, factoryRearLsd: true,
-    engineLayout: "front", aeroDownforceCl: 0.26, aeroRearBias: 0.55,
+    handlingClass: "sport", engineLayout: "front", aeroDownforceCl: 0.26, aeroRearBias: 0.55,
     defaultFinalDrive: 3.73, defaultGears: [2.66, 1.78, 1.30, 1.00, 0.74, 0.50],
     wheelRadius: 0.345, wheelWidth: 0.275, restLength: 0.34, maxTravel: 0.23,
     baseSpringK: 54000, baseDamperC: 6700, baseAntiRoll: 26000, maxSteerDeg: 40, agileSteer: true, brakeForce: 33500, aeroCd: 0.33,
@@ -2106,7 +2132,7 @@ KK.ensurePartsInitialized = function(vState) {
   if (typeof vState.health.headlightR !== "number") vState.health.headlightR = 100;
   if (!vState.tireCompound || !KK.TIRE_COMPOUNDS[vState.tireCompound]) {
     vState.tireCompound = (vState.upgrades && vState.upgrades.mudTires) ? "mud_terrain"
-      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "adder_vx" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "street_sport" : "all_terrain");
+      : ((vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "adder_vx" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12" || vState.vehicleId === "stallion_gt" || vState.vehicleId === "corsair_ss") ? "street_sport" : "all_terrain");
   }
   if (!vState.tireBrand || !KK.TIRE_BRANDS[vState.tireBrand]) {
     vState.tireBrand = (vState.vehicleId === "gtr_r35" || vState.vehicleId === "gr_gt" || vState.vehicleId === "adder_vx" || vState.vehicleId === "porsche_dakar" || vState.vehicleId === "wrx" || vState.vehicleId === "evo" || vState.vehicleId === "nsx_typer" || vState.vehicleId === "toroferro_v10" || vState.vehicleId === "toroferro_v12") ? "kurogane"
@@ -2163,6 +2189,20 @@ KK.ensurePartsInitialized = function(vState) {
   if (vState.tuning && (typeof vState.tuning.brakeBias !== "number" || !Number.isFinite(vState.tuning.brakeBias))) vState.tuning.brakeBias = 0.68;
   if (vState.tuning && (typeof vState.tuning.aeroTrim !== "number" || !Number.isFinite(vState.tuning.aeroTrim))) vState.tuning.aeroTrim = 1.0;
   if (vState.tuning && vState.tuning.awdFrontBias !== null && typeof vState.tuning.awdFrontBias !== "number") vState.tuning.awdFrontBias = null;
+  if (vState.tuning) {
+    const t = vState.tuning;
+    const baseSpr = (typeof t.springStiffness === "number" && Number.isFinite(t.springStiffness)) ? t.springStiffness : 1.0;
+    const baseArb = (typeof t.antiRoll === "number" && Number.isFinite(t.antiRoll)) ? t.antiRoll : 1.0;
+    const baseReb = (typeof t.damperRebound === "number" && Number.isFinite(t.damperRebound)) ? t.damperRebound : 1.0;
+    const baseCam = (typeof t.camberDeg === "number" && Number.isFinite(t.camberDeg)) ? t.camberDeg : -0.5;
+    if (typeof t.springStiffnessF !== "number" || !Number.isFinite(t.springStiffnessF)) t.springStiffnessF = baseSpr;
+    if (typeof t.springStiffnessR !== "number" || !Number.isFinite(t.springStiffnessR)) t.springStiffnessR = baseSpr;
+    if (typeof t.damperBump !== "number" || !Number.isFinite(t.damperBump)) t.damperBump = baseReb;
+    if (typeof t.antiRollF !== "number" || !Number.isFinite(t.antiRollF)) t.antiRollF = baseArb;
+    if (typeof t.antiRollR !== "number" || !Number.isFinite(t.antiRollR)) t.antiRollR = baseArb;
+    if (typeof t.camberDegF !== "number" || !Number.isFinite(t.camberDegF)) t.camberDegF = baseCam;
+    if (typeof t.camberDegR !== "number" || !Number.isFinite(t.camberDegR)) t.camberDegR = baseCam;
+  }
   if (vState.upgrades) {
     if (typeof vState.upgrades.driftAngleKit === "undefined") vState.upgrades.driftAngleKit = false;
     for (const uk of ["t72Snorkel", "t72EmpShield", "t72AcousticJammer", "t72Kontakt5", "t72SeismicFcs"]) {
@@ -2186,8 +2226,10 @@ KK.createDefaultVehicleState = function(vehicleId) {
     tuning: {
       boostPsi: eng.stockTurbo ? (eng.stockBoostPsi || 12) : 0,
       finalDrive: spec.defaultFinalDrive, gears: spec.defaultGears.slice(),
-      rideHeight: 0.0, springStiffness: 1.0, damperRebound: 1.0, antiRoll: 1.0,
-      camberDeg: -0.5, toeDeg: 0.0, frontPsi: 30, rearPsi: 30, tireSizeScale: 1.0, wheelOffset: 0.0, brakeBias: 0.68, aeroTrim: 1.0, awdFrontBias: null
+      rideHeight: 0.0, springStiffness: 1.0, springStiffnessF: 1.0, springStiffnessR: 1.0,
+      damperBump: 1.0, damperRebound: 1.0, antiRoll: 1.0, antiRollF: 1.0, antiRollR: 1.0,
+      camberDeg: -0.5, camberDegF: -0.5, camberDegR: -0.5, toeDeg: 0.0,
+      frontPsi: 30, rearPsi: 30, tireSizeScale: 1.0, wheelOffset: 0.0, brakeBias: 0.68, aeroTrim: 1.0, awdFrontBias: null
     },
     health: { mudClog: 0, tieRodBias: 0.0, tires: 100, body: 100, headlightL: 100, headlightR: 100, lightbar: 100, taillightL: 100, taillightR: 100, trackL: 100, trackR: 100, glass: 100 },
     parts: {}, fuel: spec.fuelCapacity
@@ -2245,12 +2287,21 @@ KK.computeEngineOutput = function(vState, rpm, throttle, currentBoostPsi) {
   const normRpm = Math.max(0, Math.min(1.0, (rpm - eng.idleRpm) / (effectiveRedline - eng.idleRpm)));
   const peakNorm = (eng.peakTorqueRpm - eng.idleRpm) / (effectiveRedline - eng.idleRpm);
   const dist = normRpm - peakNorm;
-  const curve = Math.max(0.32, 1.0 - (dist * dist) * (dist < 0 ? 1.7 : 2.1));
+  // Engine-character torque curve: diesels pull flat down low, high-rev NA builds top-end, standard petrols stay balanced
+  const isDiesel = eng.fuelType === "diesel";
+  const isHighRevNa = !isDiesel && !eng.stockTurbo && eng.redlineRpm >= 7200;
+  const lowDrop = isDiesel ? 1.15 : (isHighRevNa ? 1.85 : 1.55);
+  const highDrop = isDiesel ? 2.35 : (isHighRevNa ? 1.55 : 1.95);
+  const curve = Math.max(0.32, 1.0 - (dist * dist) * (dist < 0 ? lowDrop : highDrop));
   const stockB = eng.stockTurbo ? (eng.stockBoostPsi || 12) : 0;
   const extraBoost = Math.max(0, currentBoostPsi - stockB);
-  const ttBonus = (vState.upgrades.twinTurboKit || eng.isTwinTurbo) ? 1.08 : 1.0;
-  const boostMult = (1.0 + extraBoost * 0.044 * Math.max(0.25, exhaustMult)) * ttBonus;
-  const totalPartsMult = (0.14 + 0.86 * fuelAirMult) * (0.10 + 0.90 * internalsMult);
+  const ttBonus = (vState.upgrades.twinTurboKit || eng.isTwinTurbo) ? 1.06 : 1.0;
+  // Realistic capped part + boost scaling (~2.7x max on built TT instead of runaway 5x stacking)
+  const boostGain = Math.min(1.05, extraBoost * 0.032 * Math.max(0.25, Math.min(1.22, exhaustMult)));
+  const boostMult = (1.0 + boostGain) * ttBonus;
+  const partsHealth = Math.min(1.0, fuelAirMult) * Math.min(1.0, internalsMult);
+  const partsUpgradeBonus = Math.max(0, (fuelAirMult - 1.0) * 0.36 + (internalsMult - 1.0) * 0.42);
+  const totalPartsMult = (0.12 + 0.88 * partsHealth) * (1.0 + partsUpgradeBonus);
   const torqueNm = eng.baseTorqueNm * curve * boostMult * totalPartsMult * Math.max(0, throttle);
   const hp = (torqueNm * rpm) / 7127.0;
   return { torqueNm, hp, redline: effectiveRedline, idle: eng.idleRpm, limiter: false };

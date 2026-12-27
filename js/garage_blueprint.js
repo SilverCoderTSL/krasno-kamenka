@@ -433,6 +433,7 @@ KK.GarageBlueprint = {
         }
       }
       if (liveRig.updateVisuals) {
+        const lt = liveVs.tuning || {};
         liveRig.updateVisuals(dt, {
           xrayActive: this._xrayMode === "showroom" ? false : this._xrayShellOn,
           hoodOpen: this._xrayMode === "showroom" ? false : this._xrayHoodOpen,
@@ -440,6 +441,11 @@ KK.GarageBlueprint = {
           rpm: 920,
           rideHeight: this._xrayRideHeight,
           wheelOffsets: eqOffsets,
+          camberDeg: lt.camberDeg || 0,
+          camberDegF: typeof lt.camberDegF === "number" ? lt.camberDegF : (lt.camberDeg || 0),
+          camberDegR: typeof lt.camberDegR === "number" ? lt.camberDegR : (lt.camberDeg || 0),
+          toeDeg: lt.toeDeg || 0,
+          wheelOffset: lt.wheelOffset || 0,
           parts: liveVs.parts,
           health: liveVs.health,
           tiresHP: liveVs.tiresHP,
@@ -1336,6 +1342,14 @@ KK.GarageBlueprint = {
           </div>
         </div>` : ""}`;
     } else {
+      const sprF = typeof t.springStiffnessF === "number" ? t.springStiffnessF : t.springStiffness;
+      const sprR = typeof t.springStiffnessR === "number" ? t.springStiffnessR : t.springStiffness;
+      const dmpB = typeof t.damperBump === "number" ? t.damperBump : t.damperRebound;
+      const dmpR = typeof t.damperRebound === "number" ? t.damperRebound : 1.0;
+      const arbF = typeof t.antiRollF === "number" ? t.antiRollF : t.antiRoll;
+      const arbR = typeof t.antiRollR === "number" ? t.antiRollR : t.antiRoll;
+      const camF = typeof t.camberDegF === "number" ? t.camberDegF : t.camberDeg;
+      const camR = typeof t.camberDegR === "number" ? t.camberDegR : t.camberDeg;
       rightPanel = `
         <div class="cos-card">
           <div class="cos-card-title">
@@ -1345,17 +1359,25 @@ KK.GarageBlueprint = {
           <div class="tune-card-grid">
             <div class="slider-group"><label>Ride Height: <b id="val-rh">${(t.rideHeight * 100).toFixed(0)} cm</b></label>
               <input type="range" min="-0.08" max="${maxLift}" step="0.01" value="${t.rideHeight}" oninput="document.getElementById('val-rh').textContent=(this.value*100).toFixed(0)+' cm'; window.__GAME__.setTune('rideHeight', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Stiffness: <b id="val-stiff">${(t.springStiffness * 100).toFixed(0)}%</b></label>
-              <input type="range" min="0.50" max="2.20" step="0.05" value="${t.springStiffness}" oninput="document.getElementById('val-stiff').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('springStiffness', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Rebound: <b id="val-damp">${(t.damperRebound * 100).toFixed(0)}%</b></label>
-              <input type="range" min="0.40" max="2.20" step="0.05" value="${t.damperRebound}" oninput="document.getElementById('val-damp').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('damperRebound', parseFloat(this.value))" /></div>
-            <div class="slider-group"><label>Anti-Roll: <b id="val-arb">${(t.antiRoll * 100).toFixed(0)}%</b></label>
-              <input type="range" min="0.30" max="2.20" step="0.05" value="${t.antiRoll}" oninput="document.getElementById('val-arb').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('antiRoll', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Bump Damp: <b id="val-bump">${(dmpB * 100).toFixed(0)}%</b></label>
+              <input type="range" min="0.40" max="2.20" step="0.05" value="${dmpB}" oninput="document.getElementById('val-bump').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('damperBump', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Front Springs: <b id="val-stiff-f">${(sprF * 100).toFixed(0)}%</b></label>
+              <input type="range" min="0.50" max="2.20" step="0.05" value="${sprF}" oninput="document.getElementById('val-stiff-f').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('springStiffnessF', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Rear Springs: <b id="val-stiff-r">${(sprR * 100).toFixed(0)}%</b></label>
+              <input type="range" min="0.50" max="2.20" step="0.05" value="${sprR}" oninput="document.getElementById('val-stiff-r').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('springStiffnessR', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Rebound Damp: <b id="val-damp">${(dmpR * 100).toFixed(0)}%</b></label>
+              <input type="range" min="0.40" max="2.20" step="0.05" value="${dmpR}" oninput="document.getElementById('val-damp').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('damperRebound', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Front ARB: <b id="val-arb-f">${(arbF * 100).toFixed(0)}%</b></label>
+              <input type="range" min="0.30" max="2.20" step="0.05" value="${arbF}" oninput="document.getElementById('val-arb-f').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('antiRollF', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Rear ARB: <b id="val-arb-r">${(arbR * 100).toFixed(0)}%</b></label>
+              <input type="range" min="0.30" max="2.20" step="0.05" value="${arbR}" oninput="document.getElementById('val-arb-r').textContent=Math.round(this.value*100)+'%'; window.__GAME__.setTune('antiRollR', parseFloat(this.value))" /></div>
             ${!isTank ? `
-            <div class="slider-group"><label>Camber: <b id="val-camb">${t.camberDeg.toFixed(1)}°</b></label>
-              <input type="range" min="-8.0" max="4.0" step="0.5" value="${t.camberDeg}" oninput="document.getElementById('val-camb').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('camberDeg', parseFloat(this.value))" /></div>
             <div class="slider-group"><label>Toe: <b id="val-toe">${t.toeDeg.toFixed(1)}°</b></label>
               <input type="range" min="-3.0" max="3.0" step="0.2" value="${t.toeDeg}" oninput="document.getElementById('val-toe').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('toeDeg', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Front Camber: <b id="val-camb-f">${camF.toFixed(1)}°</b></label>
+              <input type="range" min="-8.0" max="4.0" step="0.5" value="${camF}" oninput="document.getElementById('val-camb-f').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('camberDegF', parseFloat(this.value))" /></div>
+            <div class="slider-group"><label>Rear Camber: <b id="val-camb-r">${camR.toFixed(1)}°</b></label>
+              <input type="range" min="-8.0" max="4.0" step="0.5" value="${camR}" oninput="document.getElementById('val-camb-r').textContent=parseFloat(this.value).toFixed(1)+'°'; window.__GAME__.setTune('camberDegR', parseFloat(this.value))" /></div>
             <div class="slider-group"><label>Tire Size: <b id="val-tsize-tune">${Math.round((t.tireSizeScale || 1.0) * 100)}%</b></label>
               <input type="range" min="0.78" max="1.30" step="0.02" value="${(t.tireSizeScale || 1.0).toFixed(2)}" oninput="document.getElementById('val-tsize-tune').textContent=Math.round(parseFloat(this.value)*100)+'%'; window.__GAME__.setTune('tireSizeScale', parseFloat(this.value))" /></div>
             <div class="slider-group"><label>Wheel Offset: <b id="val-woff-tune">${Math.round((t.wheelOffset || 0) * 100) >= 0 ? "+" : ""}${Math.round((t.wheelOffset || 0) * 100)} cm</b></label>
@@ -1373,7 +1395,8 @@ KK.GarageBlueprint = {
       <div class="preset-strip" style="margin-bottom:8px;">
         <span class="small" style="font-weight:800;color:#38bdf8;">PRESETS:</span>
         <button class="btn small" onclick="window.__GAME__.applyTuningPreset('stock')">STOCK</button>
-        <button class="btn small primary" onclick="window.__GAME__.applyTuningPreset('tarmac')">TARMAC</button>
+        <button class="btn small primary" onclick="window.__GAME__.applyTuningPreset('tarmac')">GRIP</button>
+        <button class="btn small danger" onclick="window.__GAME__.applyTuningPreset('drift')">DRIFT</button>
         <button class="btn small accent" onclick="window.__GAME__.applyTuningPreset('mud')">MUD</button>
         <button class="btn small warn" onclick="window.__GAME__.applyTuningPreset('dune')">DUNE</button>
       </div>
