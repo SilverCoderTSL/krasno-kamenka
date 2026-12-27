@@ -905,7 +905,8 @@ Object.assign(KK.VehicleBuilder, {
 
       const torsionMat = makeXrayMat(0x2de08b, 0.90);
       xrayParts.tieRods = torsionMat;
-      for (let k = 0; k < 7; k++) {
+      const nTorsion1 = Math.min(7, Math.floor((spec.wheels ? spec.wheels.length : 0) / 2));
+      for (let k = 0; k < nTorsion1; k++) {
         const tz = spec.wheels[k * 2].z;
         const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.052, 0.052, 3.18, 6), torsionMat);
         bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.80, tz);
@@ -954,7 +955,8 @@ Object.assign(KK.VehicleBuilder, {
 
       const torsionMat = makeXrayMat(0x2de08b, 0.90);
       xrayParts.tieRods = torsionMat;
-      for (let k = 0; k < 6; k++) {
+      const nTorsion2 = Math.min(6, Math.floor((spec.wheels ? spec.wheels.length : 0) / 2));
+      for (let k = 0; k < nTorsion2; k++) {
         const tz = spec.wheels[k * 2].z;
         const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 2.74, 6), torsionMat);
         bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.76, tz);
@@ -1009,7 +1011,8 @@ Object.assign(KK.VehicleBuilder, {
 
       const torsionMat = makeXrayMat(0x2de08b, 0.90);
       xrayParts.tieRods = torsionMat;
-      for (let k = 0; k < 6; k++) {
+      const nTorsion3 = Math.min(6, Math.floor((spec.wheels ? spec.wheels.length : 0) / 2));
+      for (let k = 0; k < nTorsion3; k++) {
         const tz = spec.wheels[k * 2].z;
         const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.044, 0.044, 2.46, 6), torsionMat);
         bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.70, tz);
@@ -1081,7 +1084,8 @@ Object.assign(KK.VehicleBuilder, {
 
       const torsionMat = makeXrayMat(0x2de08b, 0.90);
       xrayParts.tieRods = torsionMat;
-      for (let k = 0; k < 6; k++) {
+      const nTorsion4 = Math.min(6, Math.floor((spec.wheels ? spec.wheels.length : 0) / 2));
+      for (let k = 0; k < nTorsion4; k++) {
         const tz = spec.wheels[k * 2].z;
         const bar = new THREE.Mesh(new THREE.CylinderGeometry(0.048, 0.048, 2.86, 6), torsionMat);
         bar.rotation.z = Math.PI / 2; bar.position.set(0, 0.74, tz);
