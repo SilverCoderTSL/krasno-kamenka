@@ -802,11 +802,6 @@ Object.assign(KK.Game.prototype, {
     this.network.send(pktBtr);
   },
 
-  _getEngineBayWorldPos(vehicle) {
-    const zSign = vehicle.spec.rearEngine ? -0.46 : 0.52;
-    return new THREE.Vector3(0, 0.5, vehicle.spec.bodyLen * zSign).applyQuaternion(vehicle.quat).add(vehicle.pos);
-  },
-
   _isAtEngineBay(fx, fz, vehicle) {
     const rel = new THREE.Vector3(fx - vehicle.pos.x, 0, fz - vehicle.pos.z);
     rel.applyQuaternion(vehicle.quat.clone().invert());

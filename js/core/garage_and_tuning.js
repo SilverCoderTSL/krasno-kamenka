@@ -910,8 +910,6 @@ Object.assign(KK.Game.prototype, {
     else this.ui.toast(`Joined LAN Convoy "${cv.title}"! Meet at ${orig.name} dock & press [F] to load!`);
   },
 
-  autoLoadAtDock() { this.pickupContractCargo(); },
-
   abandonContract() {
     this.activeContract = null; this.activeConvoyId = null; this.vehicle.cargoCount = 0;
     this.vehicleRig.setCargoVisual(0, "standard", true);

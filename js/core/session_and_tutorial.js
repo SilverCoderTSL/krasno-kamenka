@@ -985,13 +985,6 @@ Object.assign(KK.Game.prototype, {
     if (this.ui.activeModal === "account") this.ui.renderAccountModal();
   },
 
-  logoutAccount() {
-    this.account = null;
-    try { localStorage.removeItem("kk_oblast_account_v5"); } catch (e) {}
-    this.ui.toast("Logged out — playing as Guest (local save).");
-    this.ui.renderAccountModal();
-  },
-
   // ==========================================================================
   // v18.5 CHARACTER CUSTOMIZATION, HANDHELD FIREARMS & RADIAL INTERACTION WHEEL
   // ==========================================================================

@@ -181,10 +181,6 @@ Object.assign(KK.Game.prototype, {
     if (this.ui.activeModal === "env") this.ui.renderEnvControls();
   },
 
-  setAudioVolume(val) {
-    this.audio.setVolume(val);
-  },
-
   toggleAudioMute() {
     this.audio.muted = !this.audio.muted;
     this.audio.setVolume(this.audio.volume);
@@ -534,13 +530,6 @@ Object.assign(KK.Game.prototype, {
     let bonus = Math.min(0.25, Math.floor(d / 100000) * 0.01);
     if (d >= 5000000) bonus += 0.05;
     return 1.0 + bonus;
-  },
-
-  getCharityDiscountMult() {
-    const d = this.charityDonated || 0;
-    if (d >= 3000000) return 0.90;
-    if (d >= 500000) return 0.95;
-    return 1.0;
   },
 
   getCharityRank() {

@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.60.1";
+  const VER = "32.60.2";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -318,6 +318,7 @@
       "js/savanna_mechas.js",
       "js/krasno_mechas.js",
       "js/ai_fortress.js",
+      "js/ai_fortress_meshes.js",
       "js/ai_fortress_iron_citadel.js",
       "js/north_islands.js",
       "js/network.js"
@@ -333,6 +334,8 @@
       "js/ui/silhouette_cache.js",
       "js/ui/ui_core.js",
       "js/ui/ui_modals.js",
+      "js/ui/ui_modals_hangar_harbor.js",
+      "js/ui/ui_modals_world_and_settings.js",
       "js/ui/ui_hud_and_radar.js"
     ],
 
@@ -353,6 +356,7 @@
       "js/core/vehicle_weapons_and_events.js",
       "js/core/rescue_and_world_events.js",
       "js/core/game_loop_main.js",
+      "js/core/game_loop_helpers.js",
       "js/core/game_camera_and_prompts.js",
       "js/tracks/race_timer.js",
       "js/live_trailer.js",

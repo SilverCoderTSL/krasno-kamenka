@@ -15,37 +15,6 @@ Object.assign(KK.Game.prototype, {
     return prev - next;
   },
 
-  // v18.3 GUNFIRE DAMAGE TO TIRES, HEADLIGHTS, GLASS & TANK TRACKS (unified wrapper)
-  applyGunfireHitToLocalVehicle(hx, hy, hz, caliber = 14) {
-    if (!this.vehicle || !this.vehicle.vState) return;
-    const d = Math.hypot(hx - this.vehicle.pos.x, hz - this.vehicle.pos.z);
-    const hitRad = (this.vehicle.spec.bodyLen || 4.6) * 0.62 + (caliber >= 35 ? 3.2 : 0.8);
-    if (d > hitRad) return;
-    if (caliber >= 12.7 && this._applyIncomingOrdnanceDamage) {
-      const shellKind = caliber >= 35 ? "auto40" : (caliber >= 28 ? "auto30" : (caliber >= 20 ? "auto23" : "mg"));
-      this._applyIncomingOrdnanceDamage(hx, hy, hz, shellKind, caliber, false, undefined, undefined, undefined, null, { selfDirect: true });
-      return;
-    }
-    const vs = this.vehicle.vState;
-    const hlth = vs.health;
-    const dmg = caliber >= 100 ? 65 : (caliber >= 30 ? 32 : 16);
-    this.applyVehicleBodyDamage(dmg * 0.35, 5);
-    hlth.glass = Math.max(0, (hlth.glass !== undefined ? hlth.glass : 100) - dmg * 1.1);
-    if (Math.random() < 0.55) {
-      if (Math.random() < 0.5) hlth.headlightL = 0; else hlth.headlightR = 0;
-    }
-    if (this.vehicle.spec.isTracked) {
-      if (Math.random() < 0.5) hlth.trackL = Math.max(0, (hlth.trackL !== undefined ? hlth.trackL : 100) - dmg * 1.3);
-      else hlth.trackR = Math.max(0, (hlth.trackR !== undefined ? hlth.trackR : 100) - dmg * 1.3);
-      if (hlth.trackL < 15 || hlth.trackR < 15) this.ui.toast("💥 TANK TRACK SNAPPED BY GUNFIRE! Repair with [X] Field Repair!", true);
-    } else if (vs.blownTires && vs.blownTires.length > 0 && Math.random() < 0.65) {
-      const wi = Math.floor(Math.random() * vs.blownTires.length);
-      vs.blownTires[wi] = true;
-      this.ui.toast("💥 TIRE SHOT OUT! Swap spare or Field Repair [X]!", true);
-    }
-    if (this.audio) this.audio.playImpact(0.75);
-  },
-
   // ==========================================================================
   // v19.9 SELF & ENEMY GUN DAMAGE TO LOCAL VEHICLE (Tires, Glass, Engine, Body)
   // ==========================================================================
