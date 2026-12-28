@@ -1540,27 +1540,41 @@ KK.StartMenu = class StartMenu {
   }
 
   randomizeCharacter() {
+    const cat = KK.AVATAR_CATALOG || {};
+    const pick = (arr) => arr[Math.floor(Math.random() * arr.length)];
     const genders = ["male", "female"];
     const gender = genders[Math.floor(Math.random() * 2)];
-    const faces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === gender);
-    const faceId = faces.length ? faces[Math.floor(Math.random() * faces.length)].id : "m_stoic";
-    const shirts = ["#d96b27", "#2b59c3", "#2a9d8f", "#c1121f", "#5a4d41", "#7209b7", "#e9c46a", "#3a5a40"];
+    const faces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === gender || f.gender === "any");
+    const faceId = faces.length ? pick(faces).id : "m_smirk";
+    const cols = ["#d96b27", "#2b59c3", "#2a9d8f", "#c1121f", "#5a4d41", "#7209b7", "#e9c46a", "#3a5a40", "#1e293b", "#ec4899", "#38bdf8", "#f8fafc"];
     const pants = ["#1f2937", "#2b3a4a", "#3d342c", "#1e3a5f", "#2f3e46", "#374151"];
-    const hairs = ["#1f1510", "#3b2314", "#6b3e26", "#c49a52", "#9e3b24", "#1b1d24", "#b8c0cc"];
+    const hairs = ["#1f1510", "#3b2314", "#6b3e26", "#c49a52", "#9e3b24", "#1b1d24", "#b8c0cc", "#38bdf8", "#ec4899", "#a855f7"];
     const skins = ["#f4ceb6", "#e6b89c", "#d49b76", "#b57c56", "#8c593b"];
+    const accents = ["#38bdf8", "#f43f5e", "#facc15", "#2de08b", "#c084fc", "#fb923c"];
     const tops = (KK.SHIRT_PATTERNS && KK.SHIRT_PATTERNS[gender]) || [];
     const bots = (KK.PANTS_PATTERNS && KK.PANTS_PATTERNS[gender]) || [];
     this.game.applyCharacterProfile({
       gender,
+      bodyType: pick(cat.bodyTypes || [{ id: "r15" }]).id,
       faceId,
-      shirtColor: shirts[Math.floor(Math.random() * shirts.length)],
-      pantsColor: pants[Math.floor(Math.random() * pants.length)],
-      shirtPattern: tops.length ? tops[Math.floor(Math.random() * tops.length)].id : undefined,
-      pantsPattern: bots.length ? bots[Math.floor(Math.random() * bots.length)].id : undefined,
-      hairColor: hairs[Math.floor(Math.random() * hairs.length)],
-      skinColor: skins[Math.floor(Math.random() * skins.length)],
-      height: +(0.90 + Math.random() * 0.22).toFixed(2),
-      width: +(0.88 + Math.random() * 0.24).toFixed(2)
+      hairStyle: pick(cat.hairStyles || [{ id: "spiky" }]).id,
+      outerwear: pick(cat.outerwear || [{ id: "hoodie" }]).id,
+      hatStyle: pick(cat.hats || [{ id: "none" }]).id,
+      eyewear: Math.random() < 0.6 ? pick(cat.eyewear || [{ id: "none" }]).id : "none",
+      backItem: Math.random() < 0.75 ? pick(cat.backItems || [{ id: "none" }]).id : "none",
+      neckItem: Math.random() < 0.6 ? pick(cat.neckItems || [{ id: "none" }]).id : "none",
+      shirtColor: pick(cols),
+      outerwearColor: pick(cols),
+      pantsColor: pick(pants),
+      shoeColor: pick(cols),
+      hatColor: pick(cols),
+      accentColor: pick(accents),
+      shirtPattern: tops.length ? pick(tops).id : undefined,
+      pantsPattern: bots.length ? pick(bots).id : undefined,
+      hairColor: pick(hairs),
+      skinColor: pick(skins),
+      height: +(0.90 + Math.random() * 0.20).toFixed(2),
+      width: +(0.88 + Math.random() * 0.22).toFixed(2)
     });
     this._refreshStageAvatar();
     this.renderTab();
@@ -2480,12 +2494,13 @@ KK.StartMenu = class StartMenu {
     }
 
     // =========================================================================
-    // TAB 2: CHARACTER CREATOR (CAMERA ZOOMS IN ON 3D AVATAR LIVE!)
+    // TAB 2: KRASNO-BLOX CHARACTER CREATOR (CAMERA ZOOMS IN ON 3D AVATAR LIVE!)
     // =========================================================================
     if (this.activeTab === "character") {
-      const p = g.characterProfile || KK.DEFAULT_CHARACTER;
+      const p = Object.assign({}, KK.DEFAULT_CHARACTER || {}, g.characterProfile || {});
+      const cat = KK.AVATAR_CATALOG || {};
       const gender = p.gender === "female" ? "female" : "male";
-      const genderFaces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === gender);
+      const genderFaces = (KK.CHARACTER_FACES || []).filter((f) => f.gender === gender || f.gender === "any");
       const faceTiles = genderFaces.map((f) => {
         const url = this._getFaceThumbUrl(f.id, p.skinColor);
         const act = (p.faceId === f.id);
@@ -2496,20 +2511,60 @@ KK.StartMenu = class StartMenu {
           </div>`;
       }).join("");
 
+      const renderChips = (field, items, fallback) => (items || []).map((it) => {
+        const cur = p[field] || fallback;
+        const act = (cur === it.id);
+        return `<button class="btn small ${act ? "primary" : ""}" onclick="window.__GAME__.startMenu.updateCharField('${field}','${it.id}',true)">${it.icon ? it.icon + " " : ""}${it.name}</button>`;
+      }).join("");
+
       body.innerHTML = `
         <div class="sm-section-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span class="sm-lbl" style="margin:0;color:#38bdf8;">LIVE 3D COURIER CUSTOMIZER</span>
-            <button class="btn small" onclick="window.__GAME__.startMenu.randomizeCharacter()">RANDOMIZE</button>
-          </div>
-          <label class="sm-lbl">BODY TYPE</label>
-          <div class="sm-gender-row">
-            <button class="sm-gender-btn ${gender === "male" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','male',true)">MALE</button>
-            <button class="sm-gender-btn ${gender === "female" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','female',true)">FEMALE</button>
+            <span class="sm-lbl" style="margin:0;color:#38bdf8;">KRASNO-BLOX 3D AVATAR STUDIO</span>
+            <button class="btn primary small" onclick="window.__GAME__.startMenu.randomizeCharacter()">🎲 RANDOMIZE DRIP</button>
           </div>
 
-          <label class="sm-lbl">FACE</label>
+          <label class="sm-lbl">BODY TYPE &amp; SILHOUETTE</label>
+          <div class="sm-chip-wrap" style="margin-bottom:6px;">
+            ${renderChips("bodyType", cat.bodyTypes, "r15")}
+          </div>
+          <div class="sm-gender-row">
+            <button class="sm-gender-btn ${gender === "male" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','male',true)">CLASSIC / MASC</button>
+            <button class="sm-gender-btn ${gender === "female" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','female',true)">CURVED / FEM</button>
+          </div>
+
+          <label class="sm-lbl">HAIR STYLE (10 SCULPTED STYLES)</label>
+          <div class="sm-chip-wrap">
+            ${renderChips("hairStyle", cat.hairStyles, "spiky")}
+          </div>
+
+          <label class="sm-lbl">FACE EXPRESSION (${genderFaces.length})</label>
           <div class="sm-face-grid">${faceTiles}</div>
+
+          <label class="sm-lbl">3D OUTERWEAR / JACKET</label>
+          <div class="sm-chip-wrap">
+            ${renderChips("outerwear", cat.outerwear, "hoodie")}
+          </div>
+
+          <label class="sm-lbl">HEADWEAR / HATS (${(cat.hats || []).length})</label>
+          <div class="sm-chip-wrap">
+            ${renderChips("hatStyle", cat.hats, "none")}
+          </div>
+
+          <label class="sm-lbl">EYEWEAR &amp; FACE GEAR</label>
+          <div class="sm-chip-wrap">
+            ${renderChips("eyewear", cat.eyewear, "none")}
+          </div>
+
+          <label class="sm-lbl">BACK GEAR &amp; WINGS</label>
+          <div class="sm-chip-wrap">
+            ${renderChips("backItem", cat.backItems, "none")}
+          </div>
+
+          <label class="sm-lbl">NECK &amp; SHOULDER BUDDY</label>
+          <div class="sm-chip-wrap">
+            ${renderChips("neckItem", cat.neckItems, "none")}
+          </div>
 
           <label class="sm-lbl">TOP PATTERN</label>
           <div class="sm-chip-wrap">
@@ -2529,27 +2584,16 @@ KK.StartMenu = class StartMenu {
             }).join("")}
           </div>
 
-          <label class="sm-lbl">HEADWEAR</label>
-          <div class="sm-chip-wrap">
-            ${[
-              { id: "none", name: "None" },
-              { id: "ushanka", name: "Ushanka" },
-              { id: "cap", name: "Cap" },
-              { id: "beanie", name: "Beanie" }
-            ].map((ht) => {
-              const curHat = p.hatStyle || "none";
-              const act = (curHat === ht.id);
-              return `<button class="btn small ${act ? "primary" : ""}" onclick="window.__GAME__.startMenu.updateCharField('hatStyle','${ht.id}',true)">${ht.name}</button>`;
-            }).join("")}
-          </div>
-
-          <label class="sm-lbl">PALETTE</label>
+          <label class="sm-lbl">COLOR PALETTE</label>
           <div class="sm-color-row">
-            <label class="sm-color-pill"><span>Shirt</span><input type="color" value="${p.shirtColor || "#d96b27"}" oninput="window.__GAME__.startMenu.updateCharField('shirtColor',this.value,false)" /></label>
-            <label class="sm-color-pill"><span>Pants</span><input type="color" value="${p.pantsColor || "#24303c"}" oninput="window.__GAME__.startMenu.updateCharField('pantsColor',this.value,false)" /></label>
             <label class="sm-color-pill"><span>Hair</span><input type="color" value="${p.hairColor || "#2a1d15"}" oninput="window.__GAME__.startMenu.updateCharField('hairColor',this.value,false)" /></label>
-            <label class="sm-color-pill"><span>Hat</span><input type="color" value="${p.hatColor || "#2a313b"}" oninput="window.__GAME__.startMenu.updateCharField('hatColor',this.value,false)" /></label>
             <label class="sm-color-pill"><span>Skin</span><input type="color" value="${p.skinColor || "#e6b89c"}" onchange="window.__GAME__.startMenu.updateCharField('skinColor',this.value,true)" /></label>
+            <label class="sm-color-pill"><span>Shirt</span><input type="color" value="${p.shirtColor || "#d96b27"}" oninput="window.__GAME__.startMenu.updateCharField('shirtColor',this.value,false)" /></label>
+            <label class="sm-color-pill"><span>Jacket</span><input type="color" value="${p.outerwearColor || "#1e293b"}" oninput="window.__GAME__.startMenu.updateCharField('outerwearColor',this.value,false)" /></label>
+            <label class="sm-color-pill"><span>Pants</span><input type="color" value="${p.pantsColor || "#24303c"}" oninput="window.__GAME__.startMenu.updateCharField('pantsColor',this.value,false)" /></label>
+            <label class="sm-color-pill"><span>Shoes</span><input type="color" value="${p.shoeColor || "#ef4444"}" oninput="window.__GAME__.startMenu.updateCharField('shoeColor',this.value,false)" /></label>
+            <label class="sm-color-pill"><span>Hat</span><input type="color" value="${p.hatColor || "#ef4444"}" oninput="window.__GAME__.startMenu.updateCharField('hatColor',this.value,false)" /></label>
+            <label class="sm-color-pill"><span>Neon</span><input type="color" value="${p.accentColor || "#38bdf8"}" oninput="window.__GAME__.startMenu.updateCharField('accentColor',this.value,false)" /></label>
           </div>
 
           <div class="sm-slider-row">
