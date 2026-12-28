@@ -82,11 +82,11 @@ window.KK = window.KK || {};
       this._buildWaterPark();
       this._buildAmbientLife();
 
-      // Solid colliders for roundabout center islands, Blossom Lane arch pillars, gatehouse roof pillars,
-      // Café/Mart interior counters & shelves, Beach Stage DJ console, Tipping Bucket tower & Lazy River island!
-      for (const rx of [-128, 128]) {
-        this._addIslandCollider(rx - 5.6, rx + 5.6, -5.6, 5.6, 0, 5.5, true);
-      }
+      // True circular roundabout center colliders (zero wonky square corners!)
+      this.roundaboutCircles = [
+        { lx: -128, lz: 0, r: 6.4 },
+        { lx: 128, lz: 0, r: 6.4 }
+      ];
       const archX = (this.cfg.blossomStartX || -780) + 20;
       this._addIslandCollider(archX - 0.6, archX + 0.6, -8.8, -7.6, 0, 6.5, true);
       this._addIslandCollider(archX - 0.6, archX + 0.6, 7.6, 8.8, 0, 6.5, true);
@@ -131,13 +131,15 @@ window.KK = window.KK || {};
       this._addBox(holder, thick + 0.06, 0.10, doorW + 0.12, this.mats.darkMetal, 0, doorH, 0);
       extGrp.add(holder);
 
-      // Solid colliders for left & right piers (doorway stays walkable when open!)
+      // Solid colliders for left & right piers (expand ONLY along wall thickness, never shrinking doorway!)
       const ux = dx / (len || 1), uz = dz / (len || 1);
+      const horiz = Math.abs(dx) >= Math.abs(dz);
+      const padX = horiz ? 0 : 0.15, padZ = horiz ? 0.15 : 0;
       if (sideLen > 0.25) {
         const p1x = mx - ux * (doorW * 0.5), p1z = mz - uz * (doorW * 0.5);
         const p2x = mx + ux * (doorW * 0.5), p2z = mz + uz * (doorW * 0.5);
-        this._addIslandCollider(Math.min(x0, p1x) - 0.22, Math.max(x0, p1x) + 0.22, Math.min(z0, p1z) - 0.22, Math.max(z0, p1z) + 0.22, yBase, yBase + wallH, true);
-        this._addIslandCollider(Math.min(p2x, x1) - 0.22, Math.max(p2x, x1) + 0.22, Math.min(p2z, z1) - 0.22, Math.max(p2z, z1) + 0.22, yBase, yBase + wallH, true);
+        this._addIslandCollider(Math.min(x0, p1x) - padX, Math.max(x0, p1x) + padX, Math.min(z0, p1z) - padZ, Math.max(z0, p1z) + padZ, yBase, yBase + wallH, true);
+        this._addIslandCollider(Math.min(p2x, x1) - padX, Math.max(p2x, x1) + padX, Math.min(p2z, z1) - padZ, Math.max(p2z, z1) + padZ, yBase, yBase + wallH, true);
       }
 
       const pivot = new THREE.Group();
@@ -368,10 +370,10 @@ window.KK = window.KK || {};
       this._addIslandCollider(bStart, bEnd, -8.2, -7.1, -1, 6, true);
       this._addIslandCollider(bStart, bEnd, 7.1, 8.2, -1, 6, true);
 
-      // West Mainland Approach Road (-385 .. -352) + Island Entry Road (-224 .. -128)
+      // West Mainland Approach Road (-385 .. -352) + Island Entry Road (-224 .. -142, meets roundabout rim cleanly!)
       this._addBox(grp, 36, 0.16, 12.2, this.mats.asphaltPlain, -368, 0.06, 0);
-      this._addBox(grp, 98, 0.16, 12.2, this.mats.asphaltPlain, -176, 0.06, 0);
-      for (let x = -216; x <= -138; x += 10) {
+      this._addBox(grp, 82, 0.16, 12.2, this.mats.asphaltPlain, -183, 0.06, 0);
+      for (let x = -216; x <= -148; x += 10) {
         this._addBox(grp, 5.0, 0.18, 0.22, this.mats.heliMark, x, 0.07, 0);
       }
 
@@ -438,10 +440,10 @@ window.KK = window.KK || {};
       const intGrp = new THREE.Group();
       const dynGrp = new THREE.Group();
 
-      // Lakeside Ring Road connecting West Cul-de-Sac (-128) & East Cul-de-Sac (+128) to South Waterfront (lz = +68)
+      // Lakeside Ring Road connecting West & East Roundabouts (starting cleanly at roundabout rim lz=+14.5!) to South Waterfront (lz = +68)
       this._addBox(grp, 266, 0.14, 9.6, this.mats.asphaltPlain, 0, 0.05, 68);
-      this._addBox(grp, 9.6, 0.14, 72, this.mats.asphaltPlain, -128, 0.05, 34);
-      this._addBox(grp, 9.6, 0.14, 72, this.mats.asphaltPlain, 128, 0.05, 34);
+      this._addBox(grp, 9.6, 0.14, 54, this.mats.asphaltPlain, -128, 0.05, 41.5);
+      this._addBox(grp, 9.6, 0.14, 54, this.mats.asphaltPlain, 128, 0.05, 41.5);
 
       // Continuous Travertine Waterfront Promenade (lx: -128..+128, lz: +73..+108)
       this._addBox(grp, 256, 0.20, 34, this.mats.paverWarm, 0, 0.09, 90);
@@ -1042,6 +1044,29 @@ window.KK = window.KK || {};
           if (lx < -210.0) vehicle.pos.x = this.cfg.x - 211.0 - vRad;
           else vehicle.pos.x = this.cfg.x - 209.0 + vRad;
           if (vehicle.vel) { vehicle.vel.x *= -0.1; vehicle.vel.z *= 0.3; }
+        }
+      }
+
+      // 0B. Smooth Circular Roundabout Center Islands (zero wonky square corners!)
+      if (this.roundaboutCircles) {
+        for (let i = 0; i < this.roundaboutCircles.length; i++) {
+          const rc = this.roundaboutCircles[i];
+          const dxC = lx - rc.lx, dzC = lz - rc.lz;
+          const distC = Math.hypot(dxC, dzC);
+          const minR = rc.r + vRad;
+          if (distC < minR) {
+            const nx = distC > 0.01 ? dxC / distC : 1;
+            const nz = distC > 0.01 ? dzC / distC : 0;
+            vehicle.pos.x = this.cfg.x + rc.lx + nx * minR;
+            vehicle.pos.z = this.cfg.z + rc.lz + nz * minR;
+            if (vehicle.vel) {
+              const vn = vehicle.vel.x * nx + vehicle.vel.z * nz;
+              if (vn < 0) {
+                vehicle.vel.x -= nx * vn * 1.15;
+                vehicle.vel.z -= nz * vn * 1.15;
+              }
+            }
+          }
         }
       }
 

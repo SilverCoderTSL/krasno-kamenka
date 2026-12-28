@@ -308,9 +308,9 @@ KK.HousingDistrict = class HousingDistrict {
       }
     }
 
-    // North & South Travertine Paver Sidewalks + Raised Curbs
+    // North & South Travertine Paver Sidewalks + Raised Curbs (stop cleanly at roundabout aprons ±111m!)
     for (const sz of [-7.5, 7.5]) {
-      this._addBox(grp, streetLen, 0.22, 3.2, this.mats.sidewalk, 0, 0.08, sz);
+      this._addBox(grp, 222, 0.22, 3.2, this.mats.sidewalk, 0, 0.08, sz);
     }
 
     // Revamped Smooth 32-Segment Circular Roundabouts at West (-128) & East (+128) Ends!
@@ -483,8 +483,8 @@ KK.HousingDistrict = class HousingDistrict {
     this._addStylizedTree(baseGrp, -17.2, 0.08, -16.0, 1.15, true);
     this._addStylizedTree(baseGrp, 17.2, 0.08, -16.2, 1.05, true);
 
-    // Sleek Modern Cedar & Steel Plot Sign + Mailbox right by the front curb
-    this._addBox(baseGrp, 0.16, 1.65, 0.16, this.mats.darkMetal, -4.4, 0.84, 21.8);
+    // Sleek Modern Cedar & Steel Plot Sign + Mailbox right by the front curb (post stops cleanly under sign!)
+    this._addBox(baseGrp, 0.14, 0.98, 0.14, this.mats.darkMetal, -4.4, 0.49, 21.8);
     this._addBox(baseGrp, 1.68, 0.82, 0.10, this.mats.cedarSiding, -4.4, 1.38, 21.8);
     this._addBox(baseGrp, 1.54, 0.06, 0.16, this.mats.ledWarm, -4.4, 1.78, 21.8);
     this._addBox(baseGrp, 0.32, 0.28, 0.52, this.mats.darkMetal, -2.6, 1.14, 21.8);
@@ -573,7 +573,9 @@ KK.HousingDistrict = class HousingDistrict {
   // Wall segment with a real cut-out framed glass window + flush interior curtains!
   _addWallWithWindow(extGrp, intGrp, wallMat, x0, z0, x1, z1, yBase, wallH, winW = 2.0, winH = 1.45, sillH = 0.85, addCollider = null) {
     const dx = x1 - x0, dz = z1 - z0;
-    const len = Math.hypot(dx, dz) + 0.22; // +thick overlap seals corners 100% airtight!
+    const rawLen = Math.hypot(dx, dz);
+    const isInt = (wallMat === this.mats.intWall);
+    const len = isInt ? Math.max(0.2, rawLen - 0.22) : (rawLen + (Math.abs(dx) >= Math.abs(dz) ? 0.22 : -0.02));
     const ang = Math.atan2(dx, dz);
     const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
     const thick = 0.22;
@@ -628,7 +630,8 @@ KK.HousingDistrict = class HousingDistrict {
   _addWallWithDoor(plot, extGrp, dynGrp, wallMat, x0, z0, x1, z1, yBase, wallH, doorW = 1.35, doorH = 2.25, label = "Front Door", addCollider = null) {
     const dx = x1 - x0, dz = z1 - z0;
     const rawLen = Math.hypot(dx, dz);
-    const len = rawLen + 0.22; // +thick overlap seals corners 100% airtight!
+    const isInt = (wallMat === this.mats.intWall);
+    const len = isInt ? Math.max(doorW + 0.3, rawLen - 0.22) : (rawLen + (Math.abs(dx) >= Math.abs(dz) ? 0.22 : -0.02));
     const ang = Math.atan2(dx, dz);
     const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
     const thick = 0.22;
@@ -666,10 +669,12 @@ KK.HousingDistrict = class HousingDistrict {
 
     const p1xD = mx - ux * (doorW * 0.5), p1zD = mz - uz * (doorW * 0.5);
     const p2xD = mx + ux * (doorW * 0.5), p2zD = mz + uz * (doorW * 0.5);
+    const horizD = Math.abs(dx) >= Math.abs(dz);
+    const dPadX = horizD ? 0.02 : 0.14, dPadZ = horizD ? 0.14 : 0.02;
     const doorObj = {
       pivot, baseRotY: ang, open: false, openFrac: 0, label,
-      minX: Math.min(p1xD, p2xD) - 0.18, maxX: Math.max(p1xD, p2xD) + 0.18,
-      minZ: Math.min(p1zD, p2zD) - 0.18, maxZ: Math.max(p1zD, p2zD) + 0.18,
+      minX: Math.min(p1xD, p2xD) - dPadX, maxX: Math.max(p1xD, p2xD) + dPadX,
+      minZ: Math.min(p1zD, p2zD) - dPadZ, maxZ: Math.max(p1zD, p2zD) + dPadZ,
       minY: yBase, maxY: yBase + doorH
     };
     plot.doors.push(doorObj);
@@ -682,7 +687,7 @@ KK.HousingDistrict = class HousingDistrict {
         : `${doorObj.open ? "🚪 [F] Close" : "🚪 [F] Open"} ${label}`
     });
 
-    // Add wall colliders ONLY for the solid left/right piers (doorway itself is walkable!)
+    // Add wall colliders ONLY for the solid left/right piers (doorway itself stays 100% full width!)
     if (addCollider && sideLen > 0.25) {
       const p1x = mx - ux * (doorW * 0.5), p1z = mz - uz * (doorW * 0.5);
       const p2x = mx + ux * (doorW * 0.5), p2z = mz + uz * (doorW * 0.5);
@@ -693,7 +698,9 @@ KK.HousingDistrict = class HousingDistrict {
 
   _addSolidWall(extGrp, wallMat, x0, z0, x1, z1, yBase, wallH, addCollider = null) {
     const dx = x1 - x0, dz = z1 - z0;
-    const len = Math.hypot(dx, dz) + 0.22; // +thick overlap seals corners 100% airtight!
+    const rawLen = Math.hypot(dx, dz);
+    const isInt = (wallMat === this.mats.intWall);
+    const len = isInt ? Math.max(0.2, rawLen - 0.22) : (rawLen + (Math.abs(dx) >= Math.abs(dz) ? 0.22 : -0.02));
     const ang = Math.atan2(dx, dz);
     const mx = (x0 + x1) * 0.5, mz = (z0 + z1) * 0.5;
     const holder = new THREE.Group();
@@ -1085,9 +1092,12 @@ KK.HousingDistrict = class HousingDistrict {
     houseGrp.add(extGrp, intGrp, dynGrp);
 
     const addCollider = (x0, z0, x1, z1, minY, maxY) => {
+      const horiz = Math.abs(x1 - x0) >= Math.abs(z1 - z0);
+      const padX = horiz ? 0 : 0.14;
+      const padZ = horiz ? 0.14 : 0;
       plot.wallBoxes.push({
-        minX: Math.min(x0, x1) - 0.24, maxX: Math.max(x0, x1) + 0.24,
-        minZ: Math.min(z0, z1) - 0.24, maxZ: Math.max(z0, z1) + 0.24,
+        minX: Math.min(x0, x1) - padX, maxX: Math.max(x0, x1) + padX,
+        minZ: Math.min(z0, z1) - padZ, maxZ: Math.max(z0, z1) + padZ,
         minY, maxY
       });
     };
@@ -1457,14 +1467,29 @@ KK.HousingDistrict = class HousingDistrict {
   resolveWallCollision(playerFoot) {
     if (!playerFoot || Math.abs(playerFoot.x - this.cfg.x) > 375 || Math.abs(playerFoot.z - this.cfg.z) > 225) return;
     if (playerFoot.slideRide || playerFoot.diveArc) return;
-    const pRad = 0.42;
+    const pRad = 0.36;
     const relY = (playerFoot.y || this.baseH) - this.baseH;
 
-    // 1. Resort Island Building Walls, Café, Gatehouse, Water Park Tower, Closed Island Doors & Bridge Guardrails
+    // 1. Resort Island Building Walls, Circular Roundabouts, Café, Gatehouse, Water Park Tower, Closed Island Doors & Bridge Guardrails
     if (this.islandColliders && this.islandColliders.length > 0) {
       let lx = playerFoot.x - this.cfg.x;
       let lz = playerFoot.z - this.cfg.z;
       let hit = false;
+      if (this.roundaboutCircles) {
+        for (let i = 0; i < this.roundaboutCircles.length; i++) {
+          const rc = this.roundaboutCircles[i];
+          const dxC = lx - rc.lx, dzC = lz - rc.lz;
+          const distC = Math.hypot(dxC, dzC);
+          const minR = rc.r + pRad;
+          if (distC < minR) {
+            const nx = distC > 0.01 ? dxC / distC : 1;
+            const nz = distC > 0.01 ? dzC / distC : 0;
+            lx = rc.lx + nx * minR;
+            lz = rc.lz + nz * minR;
+            hit = true;
+          }
+        }
+      }
       const pushBox = (c) => {
         if (relY + 1.5 < c.minY || relY > c.maxY - 0.15) return;
         if (lx > c.minX - pRad && lx < c.maxX + pRad && lz > c.minZ - pRad && lz < c.maxZ + pRad) {
@@ -1853,19 +1878,10 @@ KK.HousingDistrict = class HousingDistrict {
       if (!plot.houseGroup) continue;
       const dPlot = Math.hypot(pGx - plot.gx, pGz - plot.gz);
 
-      // Per-Home Radio: strictly plays ONLY inside the house premises & cuts immediately when outside!
-      if (dPlot < 16 && (plot.radioStation || 0) > 0) {
+      // Per-Home Radio: plays across the entire 42x42m house plot (house, pool, garage & driveway) & cuts cleanly outside the plot!
+      if (dPlot < 31 && (plot.radioStation || 0) > 0) {
         const pl = this._worldToPlotLocal(plot, pGx, pGz);
-        const hw = plot.variantId === "palace" ? 11.4
-          : (plot.variantId === "mansion" ? 10.6
-          : (plot.variantId === "estate" ? 9.2
-          : (plot.variantId === "villa" ? 8.0
-          : (plot.variantId === "cottage" ? 7.2
-          : (plot.variantId === "townhouse" ? 6.8 : 5.2)))));
-        const hd = plot.variantId === "palace" ? 6.8
-          : (plot.variantId === "mansion" || plot.variantId === "estate" ? 6.4
-          : (plot.variantId === "villa" ? 5.8 : (plot.variantId === "dacha" ? 4.2 : 5.2)));
-        if (Math.abs(pl.x) <= hw + 1.2 && Math.abs(pl.z) <= hd + 1.2) {
+        if (Math.abs(pl.x) <= 21.5 && Math.abs(pl.z) <= 21.5) {
           plotRadio = plot.radioStation;
         }
       }
