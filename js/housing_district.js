@@ -179,6 +179,12 @@ KK.HousingDistrict = class HousingDistrict {
     const tvGtrTex = loader.load("assets/tv/ch_gtr.jpg" + verQ);
     const tvPolTex = loader.load("assets/tv/ch_politics.jpg" + verQ);
 
+    // Load 5 Custom Mood Posters (Synthwave, Cozy Rainy Cabin, Alpine Minimalist, Midnight JDM, Retro Cosmonaut)
+    this.posterMats = [1, 2, 3, 4, 5].map((n) => {
+      const pTex = loader.load(`assets/posters/poster_${n}.jpg` + verQ);
+      return new THREE.MeshLambertMaterial({ map: pTex, emissive: 0x222222, emissiveMap: pTex });
+    });
+
     this.tex = { woodTex, cedarTex, tileTex, paverTex, lawnTex, roofTex, stuccoTex, solarTex, rugTex, signTex };
 
     this.mats = {
@@ -816,6 +822,21 @@ KK.HousingDistrict = class HousingDistrict {
     parent.add(g);
   }
 
+  _addPoster(parent, x, y, z, ry, posterIdx = 0, w = 0.88, h = 1.32) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = ry;
+    this._addBox(g, w + 0.12, h + 0.12, 0.04, this.mats.darkMetal, 0, 0, 0);
+    this._addBox(g, w + 0.05, h + 0.05, 0.048, this.mats.windowFrame, 0, 0, 0.005);
+    const pMat = (this.posterMats && this.posterMats.length)
+      ? this.posterMats[((posterIdx | 0) % this.posterMats.length + this.posterMats.length) % this.posterMats.length]
+      : this.mats.artA;
+    const plane = new THREE.Mesh(new THREE.PlaneGeometry(w, h), pMat);
+    plane.position.set(0, 0, 0.032);
+    g.add(plane);
+    parent.add(g);
+  }
+
   _addCouch(plot, intGrp, x, yFloor, z, ry, label = "Sofa", isModern = false) {
     const g = new THREE.Group();
     g.position.set(x, yFloor, z);
@@ -1236,6 +1257,15 @@ KK.HousingDistrict = class HousingDistrict {
     const y1 = 0.28; // Raised foundation floor height
     const fH = 3.05; // Cozy 3.05m ceiling height (1:1 human scale!)
 
+    // Shuffled 5-mood poster deck per house so every room has varied, lively wall art!
+    const posterDeck = [0, 1, 2, 3, 4];
+    for (let pi = posterDeck.length - 1; pi > 0; pi--) {
+      const pj = Math.floor(Math.random() * (pi + 1));
+      const tmp = posterDeck[pi]; posterDeck[pi] = posterDeck[pj]; posterDeck[pj] = tmp;
+    }
+    let posterCursor = 0;
+    const nextPoster = () => posterDeck[(posterCursor++) % posterDeck.length];
+
     if (vid === "dacha") {
       // ── TIER 1: COZY A-FRAME TIMBER CABIN (Dramatic Steep Triangle Peak + Glass Gable + Stone Hearth!) ──
       const hw = 5.0, hd = 4.2;
@@ -1265,13 +1295,15 @@ KK.HousingDistrict = class HousingDistrict {
       this._addBox(extGrp, 0.12, 2.2, 0.14, accentMat, 0, y1 + fH + 1.15, hd + 0.06);
       this._addBox(extGrp, 4.5, 0.12, 0.14, accentMat, 0, y1 + fH + 0.10, hd + 0.06);
 
-      // Living & Kitchenette (West side)
+      // Living & Kitchenette (West side) — Posters & Mirror cleanly on solid wall segments (z = ±2.4, clear of z=0 door!)
       this._addBox(intGrp, 3.4, 0.04, 2.6, this.mats.rugWarm, -2.4, y1 + 0.03, 0.9);
       this._addCouch(plot, intGrp, -2.4, y1, 1.8, Math.PI, "A-Frame Sofa", false);
       this._addFloorLamp(intGrp, -4.2, y1, 2.2);
       this._addPottedPlant(intGrp, -4.3, y1, -1.6, 0.85);
-      this._addWallArt(intGrp, 0.65, y1 + 1.8, 0.6, -Math.PI * 0.5, 1.1, 0.78, this.mats.artB);
-      this._addWallMirror(intGrp, 0.95, y1 + 1.65, 1.4, Math.PI * 0.5, 0.85, 1.25);
+      this._addPoster(intGrp, 0.67, y1 + 1.75, 2.4, -Math.PI * 0.5, nextPoster());
+      this._addPoster(intGrp, 0.67, y1 + 1.75, -2.4, -Math.PI * 0.5, nextPoster());
+      this._addWallMirror(intGrp, 0.93, y1 + 1.65, 2.4, Math.PI * 0.5, 0.85, 1.25);
+      this._addPoster(intGrp, 0.93, y1 + 1.75, -2.4, Math.PI * 0.5, nextPoster());
       this._addTvStand(plot, intGrp, dynGrp, -2.4, y1, -0.5, 0);
       this._addKitchenSet(plot, intGrp, -2.2, y1, -3.4, 0, "Woodstove Kitchen", false);
       this._addRoomCeilingLamp(plot, dynGrp, "living", "Living Room", -2.2, y1 + fH, 0.2, -0.9, hd - 0.16, y1);
@@ -1316,24 +1348,26 @@ KK.HousingDistrict = class HousingDistrict {
       this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, 2.6, 1.50, 0.80, addCollider);
       this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, 2.6, 1.50, 0.80, addCollider);
 
-      // Interior partitions for 2 Bedrooms on East side + flat interior ceiling + flush mirror!
+      // Interior partitions for 2 Bedrooms on East side + flat interior ceiling + flush mirror on solid z=0 wall!
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 1.5, 0, 1.5, hd, y1, fH, 1.2, 2.2, "Bedroom 1 Door", addCollider);
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 1.5, -hd, 1.5, 0, y1, fH, 1.2, 2.2, "Bedroom 2 Door", addCollider);
       this._addSolidWall(extGrp, this.mats.intWall, 1.5, 0, hw, 0, y1, fH, addCollider);
       this._addBox(extGrp, hw * 2 - 0.1, 0.14, hd * 2 - 0.1, this.mats.intCeiling, 0, y1 + fH + 0.04, 0);
-      this._addWallMirror(intGrp, 1.66, y1 + 1.65, 3.6, Math.PI * 0.5, 0.90, 1.30);
+      this._addWallMirror(intGrp, 4.2, y1 + 1.65, 0.13, 0, 0.95, 1.35);
+      this._addPoster(intGrp, 4.2, y1 + 1.75, -0.13, Math.PI, nextPoster());
       this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y1 + fH, 2.7);
       // Cross-Gable Dormer Accent over the West Living Wing!
       this._addBox(extGrp, 4.6, 1.5, 2.4, wallMat, -3.4, y1 + fH + 0.75, hd - 1.2);
       this._addBox(extGrp, 3.4, 1.0, 0.10, this.mats.glass, -3.4, y1 + fH + 0.85, hd + 0.02);
       this._addBox(extGrp, 5.0, 0.18, 2.8, roofMat, -3.4, y1 + fH + 1.55, hd - 1.1);
 
-      // Living + Kitchen (West half)
+      // Living + Kitchen (West half) — Posters cleanly on solid wall segments (z = +0.9 and z = -1.0, clear of doors!)
       this._addBox(intGrp, 4.0, 0.04, 3.0, this.mats.rugCool, -3.4, y1 + 0.03, 1.6);
       this._addCouch(plot, intGrp, -3.4, y1, 2.8, Math.PI, "Family Sofa", false);
       this._addFloorLamp(intGrp, -5.8, y1, 3.0);
       this._addPottedPlant(intGrp, -6.1, y1, -0.5, 0.95);
-      this._addWallArt(intGrp, 1.34, y1 + 1.8, 2.2, -Math.PI * 0.5, 1.3, 0.85, this.mats.artA);
+      this._addPoster(intGrp, 1.37, y1 + 1.75, 0.9, -Math.PI * 0.5, nextPoster());
+      this._addPoster(intGrp, 1.37, y1 + 1.75, -1.0, -Math.PI * 0.5, nextPoster());
       this._addTvStand(plot, intGrp, dynGrp, -3.4, y1, -0.1, 0);
       this._addKitchenSet(plot, intGrp, -3.4, y1, -4.3, 0, "Cottage Kitchen", false);
       this._addRoomCeilingLamp(plot, dynGrp, "living", "Living & Kitchen", -3.0, y1 + fH, 0.2, -1.2, hd - 0.16, y1);
@@ -1580,29 +1614,43 @@ KK.HousingDistrict = class HousingDistrict {
         this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, hw - 4.4, -hd, hw - 4.4, 1.0, y1, fH, 1.2, 2.2, "Downstairs Suite Door", addCollider);
         this._addSolidWall(extGrp, this.mats.intWall, hw - 4.4, 1.0, hw, 1.0, y1, fH, addCollider);
         this._addBed(plot, intGrp, hw - 2.1, y1, -hd + 2.4, 0, "Ground Guest Suite", this.mats.bedBlanketC);
-        this._addWallArt(intGrp, hw - 4.24, y1 + 1.8, -2.0, Math.PI * 0.5, 1.2, 0.8, this.mats.artA);
-        this._addWallMirror(intGrp, hw - 4.56, y1 + 1.65, -0.8, -Math.PI * 0.5, 0.90, 1.35);
+        // Cleanly placed on 100% solid South partition wall (z = 1.0, ZERO doors!)
+        this._addPoster(intGrp, hw - 2.2, y1 + 1.75, 0.87, Math.PI, nextPoster());
+        this._addWallMirror(intGrp, hw - 2.2, y1 + 1.65, 1.13, 0, 0.95, 1.38);
         this._addRoomCeilingLamp(plot, dynGrp, "bed3", "Ground Suite", hw - 2.2, y1 + fH, -1.8, hw - 4.2, 0.7, y1);
+      } else {
+        // Townhouse ground floor solid front wall accents (far clear of center front door!)
+        this._addPoster(intGrp, -hw + 2.4, y1 + 1.75, hd - 0.13, Math.PI, nextPoster());
+        this._addWallMirror(intGrp, hw - 2.4, y1 + 1.65, hd - 0.13, Math.PI, 0.92, 1.35);
       }
 
-      // FULLY ENCLOSED Upstairs Bedrooms (Sealed Partitions + Hallway!)
-      this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 0.4, -hd, 0.4, 0.5, y2, fH, 1.2, 2.2, "Master Suite Door", addCollider);
-      this._addSolidWall(extGrp, this.mats.intWall, 0.4, 0.5, hw, 0.5, y2, fH, addCollider);
-      this._addBed(plot, intGrp, hw - 2.4, y2, -hd + 2.4, 0, "Upstairs Master Suite", this.mats.bedBlanketA);
-      this._addWallMirror(intGrp, 0.56, y2 + 1.65, -2.6, Math.PI * 0.5, 0.95, 1.40);
+      // ── WIDE-OPEN UPSTAIRS FLOORPLAN (2.4m–9.5m Unobstructed Hallways from Stairs to Every Room & Balcony!) ──
+      // Bedroom 1: North-East Master Suite (x: 1.6 .. hw, z: -hd .. -1.1) — leaves wide 2.2m center hall to Side Balcony!
+      this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 1.6, -hd, 1.6, -1.1, y2, fH, 1.25, 2.2, "Master Suite Door", addCollider);
+      this._addSolidWall(extGrp, this.mats.intWall, 1.6, -1.1, hw, -1.1, y2, fH, addCollider);
+      this._addBed(plot, intGrp, hw - 2.2, y2, -hd + 2.1, 0, "Upstairs Master Suite", this.mats.bedBlanketA);
+      this._addWallMirror(intGrp, 1.6 + (hw - 1.6) * 0.5, y2 + 1.65, -1.23, Math.PI, 0.98, 1.40);
+      this._addPoster(intGrp, 1.6 + (hw - 1.6) * 0.5, y2 + 1.75, -0.97, 0, nextPoster());
       this._addPottedPlant(intGrp, hw - 1.0, y2, -hd + 0.9, 0.85, this.mats.windowFrame);
-      this._addRoomCeilingLamp(plot, dynGrp, "bed1", "Master Suite", hw - 2.6, y2 + fH, -2.0, 0.7, 0.2, y2);
+      this._addRoomCeilingLamp(plot, dynGrp, "bed1", "Master Suite", hw - 2.4, y2 + fH, (-hd - 1.1) * 0.5, 1.9, -1.4, y2);
 
-      // Enclosed Bedroom 2 on North-West upstairs
-      this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, -4.0, 0.5, 0.4, 0.5, y2, fH, 1.2, 2.2, "Bedroom 2 Door", addCollider);
-      this._addSolidWall(extGrp, this.mats.intWall, -4.0, -hd, -4.0, 0.5, y2, fH, addCollider);
-      this._addBed(plot, intGrp, -1.8, y2, -hd + 2.4, 0, "Upstairs Bedroom 2", this.mats.bedBlanketB);
-      this._addRoomCeilingLamp(plot, dynGrp, "bed2", "Bedroom 2", -1.8, y2 + fH, -1.8, -0.2, 0.2, y2);
+      // Bedroom 2: South-East Suite (x: 1.6 .. hw, z: 1.1 .. hd) — completely open stair landing & front balcony access!
+      this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 1.6, 1.1, 1.6, hd, y2, fH, 1.25, 2.2, "Bedroom 2 Door", addCollider);
+      this._addSolidWall(extGrp, this.mats.intWall, 1.6, 1.1, hw, 1.1, y2, fH, addCollider);
+      this._addBed(plot, intGrp, hw - 2.2, y2, hd - 2.1, Math.PI, "Upstairs Bedroom 2", this.mats.bedBlanketB);
+      this._addPoster(intGrp, 1.6 + (hw - 1.6) * 0.5, y2 + 1.75, 1.23, 0, nextPoster());
+      this._addPoster(intGrp, 1.6 + (hw - 1.6) * 0.5, y2 + 1.75, 0.97, Math.PI, nextPoster());
+      this._addRoomCeilingLamp(plot, dynGrp, "bed2", "Bedroom 2", hw - 2.4, y2 + fH, (1.1 + hd) * 0.5, 1.9, 1.4, y2);
 
+      // Bedroom 4 (Estate / Mansion / Palace where hw >= 9.0): North-Center Suite with 2.3m–3.9m wide stair corridor!
       if (isEstate) {
-        this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 2.4, 0.5, 2.4, hd, y2, fH, 1.2, 2.2, "Bedroom 4 Door", addCollider);
-        this._addBed(plot, intGrp, hw - 2.4, y2, hd - 2.4, Math.PI, "Upstairs Bedroom 4", this.mats.bedBlanketD);
-        this._addRoomCeilingLamp(plot, dynGrp, "bed4", "Bedroom 4", hw - 2.4, y2 + fH, hd - 2.4, 2.6, hd - 0.5, y2);
+        this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, -4.1, -1.1, -1.1, -1.1, y2, fH, 1.2, 2.2, "Bedroom 4 Door", addCollider);
+        this._addSolidWall(extGrp, this.mats.intWall, -4.1, -hd, -4.1, -1.1, y2, fH, addCollider);
+        this._addSolidWall(extGrp, this.mats.intWall, -1.1, -hd, -1.1, -1.1, y2, fH, addCollider);
+        this._addBed(plot, intGrp, -2.6, y2, -hd + 2.1, 0, "Upstairs Bedroom 4", this.mats.bedBlanketD);
+        this._addPoster(intGrp, -1.23, y2 + 1.75, -hd + 2.6, -Math.PI * 0.5, nextPoster());
+        this._addPoster(intGrp, -4.23, y2 + 1.75, -hd + 2.6, -Math.PI * 0.5, nextPoster());
+        this._addRoomCeilingLamp(plot, dynGrp, "bed4", "Bedroom 4", -2.6, y2 + fH, (-hd - 1.1) * 0.5, -1.4, -1.4, y2);
       }
       if (isPalace) {
         // 5th Luxury Suite on Ground Floor South-East of Imperial Palace!
