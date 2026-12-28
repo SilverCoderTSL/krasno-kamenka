@@ -1021,11 +1021,12 @@ KK.AvatarBuilder = {
     let currentWeaponMesh = null;
     let currentWeaponId = null;
 
-    // Apply Character Height, Width & Krasno-Blox Body Type Presets cleanly!
-    const bt = prof.bodyType || "r15";
-    const btH = bt === "chibi" ? 0.85 : (bt === "tall" ? 1.12 : 1.0);
-    const btW = bt === "athletic" ? 1.08 : (bt === "tall" ? 0.90 : (bt === "chibi" ? 1.06 : 1.0));
-    if (bt === "chibi") headPiv.scale.set(1.22, 1.22, 1.22);
+    // Apply Character Height, Width & Stylized Body Presets cleanly!
+    const bt = prof.bodyType || "standard";
+    const isCompact = (bt === "compact" || bt === "chibi");
+    const btH = isCompact ? 0.86 : (bt === "tall" ? 1.10 : 1.0);
+    const btW = bt === "athletic" ? 1.08 : (bt === "tall" ? 0.91 : (isCompact ? 1.04 : 1.0));
+    if (isCompact) headPiv.scale.set(1.18, 1.18, 1.18);
     const hScale = Math.max(0.76, Math.min(1.25, (Number(prof.height) || 1.0) * btH));
     const wScale = Math.max(0.76, Math.min(1.28, (Number(prof.width)  || 1.0) * btW));
     bodyGrp.scale.set(wScale * 0.94, hScale * 0.92, wScale * 0.94);

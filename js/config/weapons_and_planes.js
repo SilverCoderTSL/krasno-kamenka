@@ -32,10 +32,10 @@ KK.CHARACTER_FACES = [
 
 KK.AVATAR_CATALOG = {
   bodyTypes: [
-    { id: "r15",      name: "Roblox R15",   icon: "🧱" },
-    { id: "athletic", name: "Hero Tapered", icon: "💪" },
-    { id: "chibi",    name: "Cute Chibi",   icon: "🧸" },
-    { id: "tall",     name: "Tall Slim",    icon: "🦒" }
+    { id: "standard", name: "Standard",    icon: "🧍" },
+    { id: "athletic", name: "Athletic",    icon: "💪" },
+    { id: "compact",  name: "Compact",     icon: "✨" },
+    { id: "tall",     name: "Tall & Lean", icon: "⬆️" }
   ],
   hairStyles: [
     { id: "spiky",     name: "Anime Spiky" },
@@ -152,7 +152,7 @@ KK.PANTS_PATTERNS = {
 };
 KK.DEFAULT_CHARACTER = {
   gender: "male",
-  bodyType: "r15",
+  bodyType: "standard",
   faceId: "m_smirk",
   hairStyle: "spiky",
   outerwear: "hoodie",

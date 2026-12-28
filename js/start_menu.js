@@ -2526,11 +2526,11 @@ KK.StartMenu = class StartMenu {
       if (subTab === "body") {
         tabBody = `
           <label class="sm-lbl">BODY PRESET</label>
-          <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("bodyType", cat.bodyTypes, "r15")}</div>
-          <label class="sm-lbl">SILHOUETTE</label>
+          <div class="sm-chip-wrap" style="margin-bottom:8px;">${renderChips("bodyType", cat.bodyTypes, "standard")}</div>
+          <label class="sm-lbl">FRAME</label>
           <div class="sm-gender-row" style="margin-bottom:10px;">
-            <button class="sm-gender-btn ${gender === "male" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','male',true)">CLASSIC / MASC</button>
-            <button class="sm-gender-btn ${gender === "female" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','female',true)">CURVED / FEM</button>
+            <button class="sm-gender-btn ${gender === "male" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','male',true)">MASCULINE</button>
+            <button class="sm-gender-btn ${gender === "female" ? "active" : ""}" onclick="window.__GAME__.startMenu.updateCharField('gender','female',true)">FEMININE</button>
           </div>
           <div class="sm-slider-row">
             <div class="sm-slider-box">
@@ -2603,7 +2603,7 @@ KK.StartMenu = class StartMenu {
       body.innerHTML = `
         <div class="sm-section-card">
           <div style="display:flex;justify-content:space-between;align-items:center;margin-bottom:8px;">
-            <span class="sm-lbl" style="margin:0;color:#38bdf8;">KRASNO-BLOX STUDIO</span>
+            <span class="sm-lbl" style="margin:0;color:#38bdf8;">OBLAST AVATAR STUDIO</span>
             <button class="btn primary small" onclick="window.__GAME__.startMenu.randomizeCharacter()">🎲 RANDOMIZE</button>
           </div>
           <div style="display:grid;grid-template-columns:repeat(3,1fr);gap:4px;margin-bottom:10px;">

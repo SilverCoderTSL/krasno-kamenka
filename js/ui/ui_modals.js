@@ -512,7 +512,7 @@ Object.assign(KK.UIManager.prototype, {
       hatColor: pick(cols),
       accentColor: pick(["#38bdf8", "#f43f5e", "#facc15", "#2de08b", "#c084fc", "#fb923c"])
     });
-    this.toast("🎲 Randomized Krasno-Blox Drip!");
+    this.toast("🎲 Randomized Character Outfit!");
   },
 
   _wardrobeOutfitSlot(slotIdx, mode) {
@@ -545,7 +545,7 @@ Object.assign(KK.UIManager.prototype, {
 
     const tabBar = `
       <div style="display:flex;gap:8px;margin-bottom:12px;">
-        <button class="btn small ${tab === "wardrobe" ? "primary" : ""}" onclick="window.__GAME__.ui._accountTab='wardrobe'; window.__GAME__.ui.renderAccountModal();">🎨 KRASNO-BLOX WARDROBE</button>
+        <button class="btn small ${tab === "wardrobe" ? "primary" : ""}" onclick="window.__GAME__.ui._accountTab='wardrobe'; window.__GAME__.ui.renderAccountModal();">🎨 WARDROBE STUDIO</button>
         <button class="btn small ${tab === "profile" ? "primary" : ""}" onclick="window.__GAME__.ui._accountTab='profile'; window.__GAME__.ui.renderAccountModal();">👤 CALLSIGN &amp; LEADERBOARD</button>
       </div>`;
 
@@ -580,10 +580,10 @@ Object.assign(KK.UIManager.prototype, {
       let panelHtml = "";
       if (subTab === "body") {
         panelHtml = `
-          ${lbl("Body Type Preset")}
-          ${mkChips("bodyType", cat.bodyTypes, "r15")}
-          ${lbl("Silhouette")}
-          ${mkChips("gender", [{ id: "male", name: "Classic / Masc" }, { id: "female", name: "Curved / Fem" }], "male")}`;
+          ${lbl("Body Preset")}
+          ${mkChips("bodyType", cat.bodyTypes, "standard")}
+          ${lbl("Frame")}
+          ${mkChips("gender", [{ id: "male", name: "Masculine" }, { id: "female", name: "Feminine" }], "male")}`;
       } else if (subTab === "face") {
         panelHtml = `
           ${lbl(`Face Expressions (${faces.length})`)}
