@@ -735,13 +735,13 @@ KK.BUTTONS_MESA = {
 KK.HOUSING_DISTRICT = {
   id: "kamenka_pines",
   name: "Kamenka Pines Neighborhood",
-  x: -780,
-  z: -860,
+  x: 980,
+  z: 920,
   radius: 175,
   streetHalfLen: 120,
   plotSpacingX: 48,
   rowOffsetZ: 34,
-  desc: "Peaceful 10-plot Mainland residential neighborhood on Solnechnaya Street — claim a plot, build 5 walk-in house variants (1 to 4 bedrooms), cook meals for your [E] Inventory, toggle room lights, swim, and host parties!"
+  desc: "Peaceful flat lowland 10-plot Mainland residential neighborhood on Solnechnaya Boulevard — claim a plot, build 5 walk-in homey & gen-future modern house variants (1 to 4 bedrooms), cook meals for your [E] Inventory, toggle room lights, swim, and host parties!"
 };
 
 KK.HOUSE_VARIANTS = {

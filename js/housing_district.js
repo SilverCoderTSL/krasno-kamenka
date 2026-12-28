@@ -9,7 +9,7 @@ KK.HousingDistrict = class HousingDistrict {
   constructor(scene, world) {
     this.scene = scene;
     this.world = world;
-    this.cfg = KK.HOUSING_DISTRICT || { x: -780, z: -860, radius: 175, streetHalfLen: 120, plotSpacingX: 48, rowOffsetZ: 34 };
+    this.cfg = KK.HOUSING_DISTRICT || { x: 980, z: 920, radius: 175, streetHalfLen: 120, plotSpacingX: 48, rowOffsetZ: 34 };
     this.baseH = (this.cfg._baseH !== undefined)
       ? this.cfg._baseH
       : (world ? world.getTerrainInfo(this.cfg.x, this.cfg.z, false).height : 4.0);
@@ -20,7 +20,7 @@ KK.HousingDistrict = class HousingDistrict {
     else scene.add(this.rootGroup);
 
     // 1 single shared interior warm bounce PointLight (ZERO per-house PointLights -> 60 FPS!)
-    this.sharedRoomLight = new THREE.PointLight(0xffe4b5, 0, 16, 1.5);
+    this.sharedRoomLight = new THREE.PointLight(0xffe4b5, 0, 18, 1.45);
     this.sharedRoomLight.visible = true;
     this.rootGroup.add(this.sharedRoomLight);
 
@@ -42,145 +42,292 @@ KK.HousingDistrict = class HousingDistrict {
   }
 
   _initSharedAssets() {
-    // Cozy warm wood-plank floor texture
+    // Warm Scandinavian oak plank floor texture
     const woodTex = this._makeCanvasTex((ctx, w, h) => {
-      ctx.fillStyle = "#9c7048";
+      ctx.fillStyle = "#b08458";
       ctx.fillRect(0, 0, w, h);
       for (let i = 0; i < 8; i++) {
         const y = i * (h / 8);
-        ctx.fillStyle = i % 2 === 0 ? "#a5784f" : "#8f6540";
+        ctx.fillStyle = i % 2 === 0 ? "#ba8e62" : "#a3784d";
         ctx.fillRect(0, y, w, h / 8 - 1);
-        ctx.fillStyle = "#6c4829";
+        ctx.fillStyle = "#7a5634";
         ctx.fillRect(0, y + h / 8 - 1, w, 1);
+        ctx.fillRect(((i * 47) % w), y, 1, h / 8);
       }
-    }, 128, 128, 3, 3);
+    }, 128, 128, 4, 4);
 
-    // Warm cream/sage kitchen tile texture
+    // Warm horizontal cedar architectural siding texture
+    const cedarTex = this._makeCanvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#a56e43";
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 12; i++) {
+        const y = i * (h / 12);
+        ctx.fillStyle = i % 3 === 0 ? "#b3794c" : (i % 3 === 1 ? "#9d663c" : "#aa7246");
+        ctx.fillRect(0, y, w, h / 12 - 1);
+        ctx.fillStyle = "#6c4223";
+        ctx.fillRect(0, y + h / 12 - 1, w, 1.2);
+      }
+    }, 128, 128, 2, 2);
+
+    // Subtle warm travertine / porcelain kitchen & deck tile
     const tileTex = this._makeCanvasTex((ctx, w, h) => {
-      ctx.fillStyle = "#e6dfd3";
+      ctx.fillStyle = "#ebe5db";
       ctx.fillRect(0, 0, w, h);
       const s = w / 4;
       for (let r = 0; r < 4; r++) {
         for (let c = 0; c < 4; c++) {
-          ctx.fillStyle = (r + c) % 2 === 0 ? "#ebe4d8" : "#d6cdc0";
+          ctx.fillStyle = (r + c) % 2 === 0 ? "#f2ece2" : "#e3dbd0";
           ctx.fillRect(c * s + 1, r * s + 1, s - 2, s - 2);
         }
       }
-    }, 128, 128, 3, 3);
+    }, 128, 128, 4, 4);
 
-    // Asphalt road texture
-    const roadTex = this._makeCanvasTex((ctx, w, h) => {
-      ctx.fillStyle = "#2d3238";
+    // Architectural stone paver texture for driveways, walkways & pool decks
+    const paverTex = this._makeCanvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#8a929a";
       ctx.fillRect(0, 0, w, h);
-      ctx.fillStyle = "#e2b842";
-      ctx.fillRect(w * 0.48, 8, w * 0.04, h * 0.42);
-      ctx.fillRect(w * 0.48, h * 0.62, w * 0.04, h * 0.30);
-    }, 128, 128, 1, 14);
+      const rows = 4, cols = 4;
+      const rw = w / cols, rh = h / rows;
+      for (let r = 0; r < rows; r++) {
+        const off = (r % 2) * (rw * 0.5);
+        for (let c = -1; c <= cols; c++) {
+          ctx.fillStyle = ((r + c) % 2 === 0) ? "#aeb5bc" : "#9ea6ae";
+          ctx.fillRect(c * rw + off + 1.5, r * rh + 1.5, rw - 3, rh - 3);
+        }
+      }
+    }, 128, 128, 5, 5);
+
+    // Manicured striped suburban lawn texture
+    const lawnTex = this._makeCanvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#487c41";
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 4; i++) {
+        ctx.fillStyle = i % 2 === 0 ? "#4f8647" : "#42733c";
+        ctx.fillRect(i * (w / 4), 0, w / 4, h);
+      }
+    }, 128, 128, 4, 4);
+
+    // Standing-seam modern roof texture
+    const roofTex = this._makeCanvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#ffffff";
+      ctx.fillRect(0, 0, w, h);
+      ctx.fillStyle = "rgba(0,0,0,0.22)";
+      for (let i = 0; i < 8; i++) ctx.fillRect(i * (w / 8), 0, 2, h);
+    }, 128, 128, 4, 2);
+
+    // Subtle modern stucco texture (tinted by wallColor!)
+    const stuccoTex = this._makeCanvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#f7f5f0";
+      ctx.fillRect(0, 0, w, h);
+      for (let i = 0; i < 180; i++) {
+        const x = (i * 37) % w, y = (i * 73) % h;
+        ctx.fillStyle = i % 2 === 0 ? "rgba(0,0,0,0.035)" : "rgba(255,255,255,0.06)";
+        ctx.fillRect(x, y, 3, 3);
+      }
+    }, 128, 128, 3, 2);
+
+    // Gen-future photovoltaic solar panel array texture
+    const solarTex = this._makeCanvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#0f1e36";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 1.5;
+      for (let i = 0; i <= 4; i++) {
+        ctx.beginPath(); ctx.moveTo(i * (w / 4), 0); ctx.lineTo(i * (w / 4), h); ctx.stroke();
+        ctx.beginPath(); ctx.moveTo(0, i * (h / 4)); ctx.lineTo(w, i * (h / 4)); ctx.stroke();
+      }
+    }, 128, 128, 3, 2);
+
+    // Cozy woven geometric rug texture
+    const rugTex = this._makeCanvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#b55a45";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#f4e6d2";
+      ctx.lineWidth = 4;
+      ctx.strokeRect(8, 8, w - 16, h - 16);
+      ctx.strokeStyle = "#e8c088";
+      ctx.lineWidth = 2;
+      ctx.strokeRect(18, 18, w - 36, h - 36);
+    }, 128, 128, 1, 1);
+
+    // Illuminated Entrance Monument Sign ("KAMENKA PINES")
+    const signTex = this._makeCanvasTex((ctx, w, h) => {
+      ctx.fillStyle = "#18212b";
+      ctx.fillRect(0, 0, w, h);
+      ctx.strokeStyle = "#38bdf8";
+      ctx.lineWidth = 6;
+      ctx.strokeRect(6, 6, w - 12, h - 12);
+      ctx.fillStyle = "#f8fafc";
+      ctx.font = "900 44px monospace";
+      ctx.textAlign = "center";
+      ctx.fillText("KAMENKA PINES", w * 0.5, h * 0.54);
+      ctx.fillStyle = "#7dd3fc";
+      ctx.font = "700 20px monospace";
+      ctx.fillText("SOLNECHNAYA BOULEVARD  •  10 PLOTS", w * 0.5, h * 0.80);
+    }, 512, 128, 1, 1);
+
+    this.tex = { woodTex, cedarTex, tileTex, paverTex, lawnTex, roofTex, stuccoTex, solarTex, rugTex, signTex };
 
     this.mats = {
-      road: new THREE.MeshLambertMaterial({ map: roadTex }),
-      asphaltPlain: new THREE.MeshLambertMaterial({ color: 0x333940 }),
-      sidewalk: new THREE.MeshLambertMaterial({ color: 0x9aa2a8 }),
-      grassPad: new THREE.MeshLambertMaterial({ color: 0x3d6b3c }),
+      asphaltPlain: new THREE.MeshLambertMaterial({ color: 0x2c323a }),
+      sidewalk: new THREE.MeshLambertMaterial({ map: paverTex, color: 0xd8dce0 }),
+      paverWarm: new THREE.MeshLambertMaterial({ map: paverTex, color: 0xe6dfd3 }),
+      grassPad: new THREE.MeshLambertMaterial({ map: lawnTex }),
       woodFloor: new THREE.MeshLambertMaterial({ map: woodTex }),
+      cedarSiding: new THREE.MeshLambertMaterial({ map: cedarTex }),
       tileFloor: new THREE.MeshLambertMaterial({ map: tileTex }),
-      intWall: new THREE.MeshLambertMaterial({ color: 0xf4eee2 }),
-      intTrim: new THREE.MeshLambertMaterial({ color: 0xdfd4c3 }),
+      solarPanel: new THREE.MeshLambertMaterial({ map: solarTex, emissive: 0x082f49 }),
+      intWall: new THREE.MeshLambertMaterial({ color: 0xf7f2e8 }),
+      intAccentWall: new THREE.MeshLambertMaterial({ color: 0xdfe7e3 }),
+      intTrim: new THREE.MeshLambertMaterial({ color: 0xe5dccd }),
       baseboard: new THREE.MeshLambertMaterial({ color: 0x6b4c34 }),
-      glass: new THREE.MeshLambertMaterial({ color: 0xaad4eb, transparent: true, opacity: 0.42 }),
+      glass: new THREE.MeshLambertMaterial({ color: 0x9cd6f0, transparent: true, opacity: 0.36 }),
+      glassDark: new THREE.MeshLambertMaterial({ color: 0x5288a8, transparent: true, opacity: 0.44 }),
       windowFrame: new THREE.MeshLambertMaterial({ color: 0xf8fafc }),
-      curtain: new THREE.MeshLambertMaterial({ color: 0xe9d5c0 }),
-      doorWood: new THREE.MeshLambertMaterial({ color: 0x6f472b }),
+      mullionBlack: new THREE.MeshLambertMaterial({ color: 0x161b22 }),
+      curtain: new THREE.MeshLambertMaterial({ color: 0xf0e4d6 }),
+      doorWood: new THREE.MeshLambertMaterial({ color: 0x7c4e2d }),
+      doorModern: new THREE.MeshLambertMaterial({ color: 0x2a313a }),
       brass: new THREE.MeshLambertMaterial({ color: 0xe6b84c }),
-      darkMetal: new THREE.MeshLambertMaterial({ color: 0x262b30 }),
-      chrome: new THREE.MeshLambertMaterial({ color: 0xcbd5e1 }),
-      counter: new THREE.MeshLambertMaterial({ color: 0xd8d2c7 }),
-      cabinet: new THREE.MeshLambertMaterial({ color: 0x6c8070 }),
-      sofaFabric: new THREE.MeshLambertMaterial({ color: 0x4b6b8a }),
-      bedFrame: new THREE.MeshLambertMaterial({ color: 0x5c3d28 }),
+      darkMetal: new THREE.MeshLambertMaterial({ color: 0x1f252d }),
+      chrome: new THREE.MeshLambertMaterial({ color: 0xdbe4ee }),
+      counter: new THREE.MeshLambertMaterial({ color: 0xf3f0ea }),
+      cabinet: new THREE.MeshLambertMaterial({ color: 0x546e63 }),
+      cabinetModern: new THREE.MeshLambertMaterial({ color: 0x2d3748 }),
+      sofaFabric: new THREE.MeshLambertMaterial({ color: 0x45637d }),
+      sofaCream: new THREE.MeshLambertMaterial({ color: 0xe7dfd2 }),
+      pillowGold: new THREE.MeshLambertMaterial({ color: 0xe2a84b }),
+      pillowSage: new THREE.MeshLambertMaterial({ color: 0x6b9080 }),
+      bedFrame: new THREE.MeshLambertMaterial({ color: 0x64432b }),
       bedSheet: new THREE.MeshLambertMaterial({ color: 0xf8fafc }),
       bedBlanketA: new THREE.MeshLambertMaterial({ color: 0x3b6e8c }),
-      bedBlanketB: new THREE.MeshLambertMaterial({ color: 0x9a4c56 }),
+      bedBlanketB: new THREE.MeshLambertMaterial({ color: 0xa4545e }),
       bedBlanketC: new THREE.MeshLambertMaterial({ color: 0x4d7c5c }),
       bedBlanketD: new THREE.MeshLambertMaterial({ color: 0x8b6b3e }),
-      rugWarm: new THREE.MeshLambertMaterial({ color: 0xa64b3c }),
-      rugCool: new THREE.MeshLambertMaterial({ color: 0x3f657a }),
+      rugWarm: new THREE.MeshLambertMaterial({ map: rugTex }),
+      rugCool: new THREE.MeshLambertMaterial({ map: rugTex, color: 0x89b4c4 }),
+      artA: new THREE.MeshLambertMaterial({ color: 0x3b82f6 }),
+      artB: new THREE.MeshLambertMaterial({ color: 0xd97706 }),
+      foliage: new THREE.MeshLambertMaterial({ color: 0x2f6e38 }),
+      foliageLight: new THREE.MeshLambertMaterial({ color: 0x458b46 }),
+      hedge: new THREE.MeshLambertMaterial({ color: 0x2a5c32 }),
+      terracotta: new THREE.MeshLambertMaterial({ color: 0xb85d3b }),
+      stoneWall: new THREE.MeshLambertMaterial({ color: 0x8b867e }),
       poolTile: new THREE.MeshLambertMaterial({ color: 0x38bdf8, emissive: 0x0b4a6f }),
       poolWater: new THREE.MeshLambertMaterial({ color: 0x22d3ee, emissive: 0x0e7490, transparent: true, opacity: 0.72, side: THREE.DoubleSide }),
       lampOff: new THREE.MeshLambertMaterial({ color: 0xdbe4ec }),
-      lampOn: new THREE.MeshBasicMaterial({ color: 0xfff3c4 }),
+      lampOn: new THREE.MeshBasicMaterial({ color: 0xfff1c9 }),
+      ledWarm: new THREE.MeshBasicMaterial({ color: 0xffebb8 }),
+      ledCyan: new THREE.MeshBasicMaterial({ color: 0x38bdf8 }),
       tvOff: new THREE.MeshLambertMaterial({ color: 0x111827 }),
       tvOn: new THREE.MeshBasicMaterial({ color: 0x60a5fa }),
       fireGlow: new THREE.MeshBasicMaterial({ color: 0xff7b29 }),
       signPost: new THREE.MeshLambertMaterial({ color: 0x523823 }),
       signBoard: new THREE.MeshLambertMaterial({ color: 0xfef3c7 }),
-      heliPad: new THREE.MeshLambertMaterial({ color: 0x334155 }),
-      heliMark: new THREE.MeshBasicMaterial({ color: 0xfacc15 })
+      monumentSign: new THREE.MeshBasicMaterial({ map: signTex }),
+      heliPad: new THREE.MeshLambertMaterial({ color: 0x27313f }),
+      heliMark: new THREE.MeshBasicMaterial({ color: 0xfacc15 }),
+      crosswalk: new THREE.MeshLambertMaterial({ color: 0xe2e8f0 })
     };
+  }
+
+  _addStylizedTree(parent, x, y, z, scale = 1.0, isPine = true) {
+    // Trunk
+    const trunk = new THREE.Mesh(new THREE.CylinderGeometry(0.14 * scale, 0.22 * scale, 2.2 * scale, 6), this.mats.bedFrame);
+    trunk.position.set(x, y + 1.1 * scale, z);
+    parent.add(trunk);
+    if (isPine) {
+      for (let i = 0; i < 3; i++) {
+        const rad = (1.55 - i * 0.36) * scale;
+        const h = (1.9 - i * 0.15) * scale;
+        const cone = new THREE.Mesh(new THREE.ConeGeometry(rad, h, 7), i === 2 ? this.mats.foliageLight : this.mats.foliage);
+        cone.position.set(x, y + (2.3 + i * 1.05) * scale, z);
+        parent.add(cone);
+      }
+    } else {
+      const crown = new THREE.Mesh(new THREE.DodecahedronGeometry(1.45 * scale, 0), this.mats.foliageLight);
+      crown.position.set(x, y + 3.0 * scale, z);
+      parent.add(crown);
+    }
+  }
+
+  _addPottedPlant(parent, x, y, z, scale = 1.0, potMat = null) {
+    const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.24 * scale, 0.17 * scale, 0.38 * scale, 8), potMat || this.mats.terracotta);
+    pot.position.set(x, y + 0.19 * scale, z);
+    parent.add(pot);
+    const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.32 * scale, 0), this.mats.foliageLight);
+    bush.position.set(x, y + 0.56 * scale, z);
+    parent.add(bush);
+    const bush2 = new THREE.Mesh(new THREE.DodecahedronGeometry(0.22 * scale, 0), this.mats.foliage);
+    bush2.position.set(x + 0.12 * scale, y + 0.72 * scale, z - 0.08 * scale);
+    parent.add(bush2);
   }
 
   _buildStreetGrid() {
     const grp = new THREE.Group();
     const streetLen = 250;
-    // Main East-West paved avenue ("Solnechnaya Street")
-    const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(streetLen, 0.14, 11.5), this.mats.asphaltPlain);
+    // Main East-West paved boulevard ("Solnechnaya Boulevard")
+    const mainRoad = new THREE.Mesh(new THREE.BoxGeometry(streetLen, 0.14, 11.8), this.mats.asphaltPlain);
     mainRoad.position.set(0, 0.05, 0);
     mainRoad.receiveShadow = true;
     grp.add(mainRoad);
 
     // Dashed yellow centerlines
     for (let x = -114; x <= 114; x += 10) {
-      const dash = new THREE.Mesh(new THREE.BoxGeometry(5.2, 0.16, 0.22), this.mats.heliMark);
-      dash.position.set(x, 0.055, 0);
-      grp.add(dash);
+      this._addBox(grp, 5.2, 0.16, 0.22, this.mats.heliMark, x, 0.055, 0);
     }
-
-    // North & South Sidewalks + Curbs
-    for (const sz of [-7.4, 7.4]) {
-      const sw = new THREE.Mesh(new THREE.BoxGeometry(streetLen, 0.22, 3.2), this.mats.sidewalk);
-      sw.position.set(0, 0.08, sz);
-      sw.receiveShadow = true;
-      grp.add(sw);
-    }
-
-    // East & West Cul-de-Sac Turnaround Pads
-    for (const ex of [-128, 128]) {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(13.5, 13.5, 0.14, 18), this.mats.asphaltPlain);
-      pad.position.set(ex, 0.05, 0);
-      grp.add(pad);
-      const island = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 5.0, 0.34, 14), this.mats.grassPad);
-      island.position.set(ex, 0.14, 0);
-      grp.add(island);
-    }
-
-    // South-East Connector Road leading out of the neighborhood toward Kamenka HQ
-    const conn = new THREE.Mesh(new THREE.BoxGeometry(11.0, 0.14, 65), this.mats.asphaltPlain);
-    conn.position.set(126, 0.05, 38);
-    grp.add(conn);
-
-    // Neighborhood Streetlamps along the sidewalk (emissive lanterns, 0 PointLights!)
-    for (let x = -108; x <= 108; x += 36) {
-      for (const sz of [-8.6, 8.6]) {
-        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.10, 0.14, 5.4, 6), this.mats.darkMetal);
-        pole.position.set(x, 2.7, sz);
-        grp.add(pole);
-        const arm = new THREE.Mesh(new THREE.BoxGeometry(0.12, 0.12, 1.3), this.mats.darkMetal);
-        arm.position.set(x, 5.3, sz > 0 ? sz - 0.55 : sz + 0.55);
-        grp.add(arm);
-        const bulb = new THREE.Mesh(new THREE.BoxGeometry(0.38, 0.18, 0.55), this.mats.lampOn);
-        bulb.position.set(x, 5.18, sz > 0 ? sz - 1.05 : sz + 1.05);
-        grp.add(bulb);
+    // Crisp white crosswalks at both ends of the boulevard
+    for (const cx of [-116, 116]) {
+      for (let cz = -4.2; cz <= 4.2; cz += 1.4) {
+        this._addBox(grp, 2.8, 0.16, 0.65, this.mats.crosswalk, cx, 0.056, cz);
       }
     }
 
-    // Neighborhood Welcome Sign at East Entrance
-    const archL = new THREE.Mesh(new THREE.BoxGeometry(0.45, 4.6, 0.45), this.mats.signPost);
-    archL.position.set(120, 2.3, 14);
-    const archR = archL.clone();
-    archR.position.set(132, 2.3, 14);
-    const archTop = new THREE.Mesh(new THREE.BoxGeometry(13.0, 1.1, 0.42), this.mats.signBoard);
-    archTop.position.set(126, 4.4, 14);
-    grp.add(archL, archR, archTop);
+    // North & South Travertine Paver Sidewalks + Raised Curbs
+    for (const sz of [-7.5, 7.5]) {
+      this._addBox(grp, streetLen, 0.22, 3.2, this.mats.sidewalk, 0, 0.08, sz);
+    }
+
+    // East & West Landscaped Cul-de-Sac Turnaround Pads with Centerpiece Pines & Warm Ring Light
+    for (const ex of [-128, 128]) {
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(14.0, 14.0, 0.14, 20), this.mats.asphaltPlain);
+      pad.position.set(ex, 0.05, 0);
+      grp.add(pad);
+      const curb = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.4, 0.30, 16), this.mats.paverWarm);
+      curb.position.set(ex, 0.14, 0);
+      grp.add(curb);
+      const island = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.8, 0.36, 16), this.mats.grassPad);
+      island.position.set(ex, 0.16, 0);
+      grp.add(island);
+      this._addStylizedTree(grp, ex, 0.30, 0, 1.35, true);
+      this._addStylizedTree(grp, ex - 2.1, 0.30, 1.5, 0.85, false);
+      this._addStylizedTree(grp, ex + 2.0, 0.30, -1.6, 0.90, false);
+    }
+
+    // North-West Connector Road leading cleanly toward Outpost East & Kamenka HQ!
+    this._addBox(grp, 11.2, 0.14, 72, this.mats.asphaltPlain, -126, 0.05, -42);
+
+    // Sleek Modern Boulevard Streetlamps & Planter Trees (emissive LED heads, 0 PointLights!)
+    for (let x = -108; x <= 108; x += 36) {
+      for (const sz of [-8.8, 8.8]) {
+        const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 5.4, 6), this.mats.darkMetal);
+        pole.position.set(x, 2.7, sz);
+        grp.add(pole);
+        this._addBox(grp, 0.12, 0.10, 1.45, this.mats.darkMetal, x, 5.35, sz > 0 ? sz - 0.65 : sz + 0.65);
+        this._addBox(grp, 0.44, 0.10, 0.72, this.mats.ledWarm, x, 5.26, sz > 0 ? sz - 1.15 : sz + 1.15);
+      }
+      // Boulevard trees between plots along sidewalk verge
+      if (x > -100 && x < 100) {
+        this._addStylizedTree(grp, x + 18, 0.16, -10.8, 0.95, (x % 72 === 0));
+        this._addStylizedTree(grp, x + 18, 0.16, 10.8, 0.95, (x % 72 !== 0));
+      }
+    }
+
+    // Gen-Future Illuminated Stone & Cedar "KAMENKA PINES" Entrance Monument at West Boulevard Entry
+    this._addBox(grp, 1.4, 2.2, 7.6, this.mats.stoneWall, -118, 1.1, -15.5);
+    this._addBox(grp, 0.25, 1.55, 6.4, this.mats.monumentSign, -117.25, 1.25, -15.5);
+    this._addBox(grp, 1.55, 0.12, 7.8, this.mats.cedarSiding, -118, 2.24, -15.5);
+    this._addBox(grp, 0.16, 0.08, 6.6, this.mats.ledCyan, -117.22, 0.42, -15.5);
 
     if (KK.mergeStaticGroup) {
       KK.mergeStaticGroup(grp, null, { castShadow: false, receiveShadow: true });
@@ -254,31 +401,43 @@ KK.HousingDistrict = class HousingDistrict {
 
   _buildPlotBase(plot) {
     const baseGrp = new THREE.Group();
-    // Clean manicured lot lawn (42m x 42m)
-    const lawn = new THREE.Mesh(new THREE.BoxGeometry(42, 0.10, 42), this.mats.grassPad);
-    lawn.position.set(0, 0.04, 0);
-    baseGrp.add(lawn);
+    // Clean manicured striped suburban lawn (42m x 42m)
+    this._addBox(baseGrp, 42, 0.10, 42, this.mats.grassPad, 0, 0.04, 0);
 
-    // Paved driveway apron connecting to Solnechnaya Street (local +Z = street side)
-    const drive = new THREE.Mesh(new THREE.BoxGeometry(8.5, 0.14, 24), this.mats.asphaltPlain);
-    drive.position.set(11.5, 0.06, 14.5);
-    baseGrp.add(drive);
+    // Architectural stone-paver driveway apron connecting to Solnechnaya Boulevard (local +Z = street side)
+    this._addBox(baseGrp, 8.6, 0.14, 24, this.mats.paverWarm, 11.5, 0.06, 14.5);
+    // Modern EV / curb accent edge strips along driveway
+    this._addBox(baseGrp, 0.18, 0.16, 24, this.mats.stoneWall, 7.1, 0.07, 14.5);
+    this._addBox(baseGrp, 0.18, 0.16, 24, this.mats.stoneWall, 15.9, 0.07, 14.5);
 
-    // Front walkway from sidewalk to front porch
-    const walk = new THREE.Mesh(new THREE.BoxGeometry(2.6, 0.15, 14), this.mats.sidewalk);
-    walk.position.set(0, 0.07, 17.5);
-    baseGrp.add(walk);
+    // Warm travertine front walkway from sidewalk to front porch
+    this._addBox(baseGrp, 2.8, 0.15, 15, this.mats.paverWarm, 0, 0.07, 17.0);
 
-    // Plot Mailbox & "FOR SALE / PLOT #X" Sign right by the front curb
-    const post = new THREE.Mesh(new THREE.BoxGeometry(0.18, 1.55, 0.18), this.mats.signPost);
-    post.position.set(-4.2, 0.78, 21.8);
-    const board = new THREE.Mesh(new THREE.BoxGeometry(1.45, 0.72, 0.10), this.mats.signBoard);
-    board.position.set(-4.2, 1.35, 21.8);
-    const mbox = new THREE.Mesh(new THREE.BoxGeometry(0.32, 0.28, 0.52), this.mats.darkMetal);
-    mbox.position.set(-2.6, 1.12, 21.8);
-    const mpost = new THREE.Mesh(new THREE.CylinderGeometry(0.06, 0.06, 1.1, 6), this.mats.signPost);
-    mpost.position.set(-2.6, 0.55, 21.8);
-    baseGrp.add(post, board, mbox, mpost);
+    // Glowing warm solar garden path bollards lining the front walkway (magic at dusk/night!)
+    for (const bz of [12.5, 16.5, 20.5]) {
+      for (const bx of [-1.75, 1.75]) {
+        this._addBox(baseGrp, 0.12, 0.56, 0.12, this.mats.darkMetal, bx, 0.30, bz);
+        this._addBox(baseGrp, 0.14, 0.14, 0.14, this.mats.ledWarm, bx, 0.62, bz);
+      }
+    }
+
+    // Neat front yard low boxwood garden hedges + corner landscaping trees
+    this._addBox(baseGrp, 13.5, 0.72, 0.85, this.mats.hedge, -11.5, 0.40, 20.2);
+    this._addBox(baseGrp, 0.85, 0.72, 34.0, this.mats.hedge, -20.2, 0.40, 2.0);
+    this._addBox(baseGrp, 0.85, 0.72, 34.0, this.mats.hedge, 20.2, 0.40, 2.0);
+    this._addStylizedTree(baseGrp, -16.8, 0.08, 16.5, 0.92, false);
+    this._addStylizedTree(baseGrp, -17.2, 0.08, -16.0, 1.15, true);
+    this._addStylizedTree(baseGrp, 17.2, 0.08, -16.2, 1.05, true);
+
+    // Sleek Modern Cedar & Steel Plot Sign + Mailbox right by the front curb
+    this._addBox(baseGrp, 0.16, 1.65, 0.16, this.mats.darkMetal, -4.4, 0.84, 21.8);
+    this._addBox(baseGrp, 1.65, 0.78, 0.12, this.mats.cedarSiding, -4.4, 1.38, 21.8);
+    this._addBox(baseGrp, 1.48, 0.56, 0.14, this.mats.signBoard, -4.4, 1.38, 21.8);
+    this._addBox(baseGrp, 1.50, 0.06, 0.16, this.mats.ledWarm, -4.4, 1.72, 21.8);
+    this._addBox(baseGrp, 0.32, 0.28, 0.52, this.mats.darkMetal, -2.6, 1.14, 21.8);
+    const mpost = new THREE.Mesh(new THREE.CylinderGeometry(0.055, 0.055, 1.12, 6), this.mats.darkMetal);
+    mpost.position.set(-2.6, 0.56, 21.8);
+    baseGrp.add(mpost);
 
     if (KK.mergeStaticGroup) {
       KK.mergeStaticGroup(baseGrp, null, { castShadow: false, receiveShadow: true });
@@ -497,14 +656,46 @@ KK.HousingDistrict = class HousingDistrict {
     });
   }
 
-  _addCouch(plot, intGrp, x, yFloor, z, ry, label = "Sofa") {
+  _addFloorLamp(parent, x, yFloor, z) {
+    const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.03, 0.03, 1.55, 6), this.mats.darkMetal);
+    pole.position.set(x, yFloor + 0.78, z);
+    parent.add(pole);
+    const base = new THREE.Mesh(new THREE.CylinderGeometry(0.20, 0.22, 0.06, 10), this.mats.darkMetal);
+    base.position.set(x, yFloor + 0.03, z);
+    parent.add(base);
+    const shade = new THREE.Mesh(new THREE.CylinderGeometry(0.16, 0.24, 0.34, 10), this.mats.ledWarm);
+    shade.position.set(x, yFloor + 1.62, z);
+    parent.add(shade);
+  }
+
+  _addWallArt(parent, x, y, z, ry, w = 1.25, h = 0.85, artMat = null) {
+    const g = new THREE.Group();
+    g.position.set(x, y, z);
+    g.rotation.y = ry;
+    this._addBox(g, w + 0.10, h + 0.10, 0.06, this.mats.darkMetal, 0, 0, 0);
+    this._addBox(g, w, h, 0.08, artMat || this.mats.artA, 0, 0, 0.01);
+    parent.add(g);
+  }
+
+  _addCouch(plot, intGrp, x, yFloor, z, ry, label = "Sofa", isModern = false) {
     const g = new THREE.Group();
     g.position.set(x, yFloor, z);
     g.rotation.y = ry;
-    this._addBox(g, 2.45, 0.42, 0.92, this.mats.sofaFabric, 0, 0.24, 0);
-    this._addBox(g, 2.45, 0.62, 0.22, this.mats.sofaFabric, 0, 0.68, -0.36);
-    this._addBox(g, 0.22, 0.52, 0.92, this.mats.sofaFabric, -1.14, 0.46, 0);
-    this._addBox(g, 0.22, 0.52, 0.92, this.mats.sofaFabric, 1.14, 0.46, 0);
+    const fab = isModern ? this.mats.sofaCream : this.mats.sofaFabric;
+    this._addBox(g, 2.55, 0.42, 0.94, fab, 0, 0.24, 0);
+    this._addBox(g, 2.55, 0.62, 0.22, fab, 0, 0.68, -0.36);
+    this._addBox(g, 0.22, 0.52, 0.94, fab, -1.18, 0.46, 0);
+    this._addBox(g, 0.22, 0.52, 0.94, fab, 1.18, 0.46, 0);
+    // Cozy accent throw pillows
+    this._addBox(g, 0.38, 0.36, 0.14, this.mats.pillowGold, -0.78, 0.62, -0.18, 0.18);
+    this._addBox(g, 0.38, 0.36, 0.14, this.mats.pillowSage, 0.78, 0.62, -0.18, -0.18);
+    // Warm wooden coffee table in front of sofa
+    this._addBox(g, 1.35, 0.08, 0.72, isModern ? this.mats.counter : this.mats.bedFrame, 0, 0.42, 1.18);
+    for (const lx of [-0.56, 0.56]) {
+      for (const lz of [0.92, 1.44]) {
+        this._addBox(g, 0.06, 0.40, 0.06, this.mats.darkMetal, lx, 0.20, lz);
+      }
+    }
     intGrp.add(g);
 
     const wP = this._plotLocalToWorld(plot, x, yFloor + 0.48, z);
@@ -514,25 +705,41 @@ KK.HousingDistrict = class HousingDistrict {
     });
   }
 
-  _addKitchenSet(plot, intGrp, x, yFloor, z, ry, label = "Kitchen Stove") {
+  _addKitchenSet(plot, intGrp, x, yFloor, z, ry, label = "Kitchen Stove", isModern = false) {
     const g = new THREE.Group();
     g.position.set(x, yFloor, z);
     g.rotation.y = ry;
-    // Lower cabinets + countertop
-    this._addBox(g, 3.4, 0.88, 0.76, this.mats.cabinet, 0, 0.44, 0);
-    this._addBox(g, 3.48, 0.08, 0.82, this.mats.counter, 0, 0.90, 0);
-    // Stove burners + cooking pot!
-    this._addBox(g, 0.88, 0.06, 0.68, this.mats.darkMetal, -0.6, 0.96, 0);
+    const cabMat = isModern ? this.mats.cabinetModern : this.mats.cabinet;
+    // Lower cabinets + quartz countertop + warm under-cabinet LED strip
+    this._addBox(g, 3.6, 0.88, 0.78, cabMat, 0, 0.44, 0);
+    this._addBox(g, 3.68, 0.08, 0.84, this.mats.counter, 0, 0.90, 0);
+    this._addBox(g, 2.7, 0.04, 0.06, this.mats.ledWarm, 0.1, 1.72, -0.26);
+    // Induction / gas stove burners + stainless cooking pot + range hood!
+    this._addBox(g, 0.92, 0.06, 0.68, this.mats.darkMetal, -0.6, 0.96, 0);
     const pot = new THREE.Mesh(new THREE.CylinderGeometry(0.18, 0.16, 0.22, 10), this.mats.chrome);
     pot.position.set(-0.6, 1.09, 0);
     g.add(pot);
+    this._addBox(g, 0.92, 0.22, 0.54, this.mats.chrome, -0.6, 2.02, -0.10);
+    this._addBox(g, 0.34, 0.80, 0.34, this.mats.chrome, -0.6, 2.52, -0.18);
     // Sink basin + faucet
-    this._addBox(g, 0.72, 0.05, 0.52, this.mats.chrome, 0.75, 0.95, 0);
+    this._addBox(g, 0.74, 0.05, 0.52, this.mats.chrome, 0.78, 0.95, 0);
     // Upper wall cabinets
-    this._addBox(g, 2.8, 0.78, 0.42, this.mats.cabinet, 0.1, 2.15, -0.18);
-    // Fridge beside counter
-    this._addBox(g, 0.86, 2.05, 0.82, this.mats.windowFrame, -2.25, 1.02, 0);
-    this._addBox(g, 0.06, 0.55, 0.06, this.mats.chrome, -1.92, 1.35, 0.44);
+    this._addBox(g, 2.1, 0.78, 0.42, cabMat, 0.65, 2.15, -0.18);
+    // Stainless / matte smart fridge beside counter
+    this._addBox(g, 0.88, 2.10, 0.84, isModern ? this.mats.chrome : this.mats.windowFrame, -2.35, 1.05, 0);
+    this._addBox(g, 0.06, 0.60, 0.06, this.mats.darkMetal, -2.02, 1.38, 0.45);
+    if (isModern) {
+      // Sleek modern kitchen island + 2 barstools!
+      this._addBox(g, 2.5, 0.90, 0.92, cabMat, 0.1, 0.45, 1.85);
+      this._addBox(g, 2.66, 0.08, 1.06, this.mats.counter, 0.1, 0.93, 1.85);
+      this._addBox(g, 2.4, 0.05, 0.06, this.mats.ledWarm, 0.1, 0.86, 2.34);
+      for (const sx of [-0.55, 0.75]) {
+        const leg = new THREE.Mesh(new THREE.CylinderGeometry(0.04, 0.04, 0.62, 6), this.mats.darkMetal);
+        leg.position.set(sx, 0.31, 2.55);
+        g.add(leg);
+        this._addBox(g, 0.40, 0.08, 0.40, this.mats.cedarSiding, sx, 0.65, 2.55);
+      }
+    }
     intGrp.add(g);
 
     const wP = this._plotLocalToWorld(plot, x - 0.5, yFloor + 1.0, z);
@@ -546,11 +753,12 @@ KK.HousingDistrict = class HousingDistrict {
     const g = new THREE.Group();
     g.position.set(x, yFloor, z);
     g.rotation.y = ry;
-    this._addBox(g, 1.85, 0.54, 0.52, this.mats.bedFrame, 0, 0.27, 0);
-    this._addBox(g, 1.55, 0.92, 0.08, this.mats.darkMetal, 0, 1.04, 0);
+    this._addBox(g, 2.05, 0.48, 0.52, this.mats.cedarSiding, 0, 0.24, 0);
+    this._addBox(g, 1.72, 1.00, 0.08, this.mats.darkMetal, 0, 1.04, 0);
+    this._addBox(g, 1.60, 0.05, 0.06, this.mats.ledWarm, 0, 0.52, 0.22);
     intGrp.add(g);
 
-    const scr = new THREE.Mesh(new THREE.BoxGeometry(1.42, 0.78, 0.04), plot.tvOn ? this.mats.tvOn : this.mats.tvOff);
+    const scr = new THREE.Mesh(new THREE.BoxGeometry(1.58, 0.86, 0.04), plot.tvOn ? this.mats.tvOn : this.mats.tvOff);
     scr.position.set(x + Math.sin(ry) * 0.04, yFloor + 1.04, z + Math.cos(ry) * 0.04);
     scr.rotation.y = ry;
     dynGrp.add(scr);
@@ -564,12 +772,12 @@ KK.HousingDistrict = class HousingDistrict {
   }
 
   _addBackyardBbq(plot, extGrp, x, yFloor, z) {
-    this._addBox(extGrp, 1.25, 0.92, 0.72, this.mats.darkMetal, x, yFloor + 0.46, z);
-    this._addBox(extGrp, 1.05, 0.08, 0.56, this.mats.fireGlow, x, yFloor + 0.94, z);
-    // Picnic table nearby
-    this._addBox(extGrp, 2.2, 0.12, 1.1, this.mats.bedFrame, x + 2.6, yFloor + 0.76, z);
-    this._addBox(extGrp, 2.2, 0.10, 0.36, this.mats.bedFrame, x + 2.6, yFloor + 0.42, z - 0.85);
-    this._addBox(extGrp, 2.2, 0.10, 0.36, this.mats.bedFrame, x + 2.6, yFloor + 0.42, z + 0.85);
+    this._addBox(extGrp, 1.35, 0.94, 0.74, this.mats.darkMetal, x, yFloor + 0.47, z);
+    this._addBox(extGrp, 1.12, 0.08, 0.56, this.mats.fireGlow, x, yFloor + 0.96, z);
+    // Warm cedar picnic table nearby
+    this._addBox(extGrp, 2.2, 0.12, 1.1, this.mats.cedarSiding, x + 2.6, yFloor + 0.76, z);
+    this._addBox(extGrp, 2.2, 0.10, 0.36, this.mats.cedarSiding, x + 2.6, yFloor + 0.42, z - 0.85);
+    this._addBox(extGrp, 2.2, 0.10, 0.36, this.mats.cedarSiding, x + 2.6, yFloor + 0.42, z + 0.85);
 
     const wP = this._plotLocalToWorld(plot, x, yFloor + 0.9, z);
     plot.interactables.push({
@@ -584,8 +792,9 @@ KK.HousingDistrict = class HousingDistrict {
   }
 
   _addBackyardPool(plot, extGrp, x, z, w, d, withDivingBoard = false) {
-    // Raised stone pool deck surround + glowing turquoise basin
-    this._addBox(extGrp, w + 3.4, 0.24, d + 3.4, this.mats.sidewalk, x, 0.12, z);
+    // Raised travertine stone pool deck surround + glowing infinity LED coping + turquoise basin
+    this._addBox(extGrp, w + 4.2, 0.24, d + 4.2, this.mats.paverWarm, x, 0.12, z);
+    this._addBox(extGrp, w + 0.28, 0.06, d + 0.28, this.mats.ledCyan, x, 0.245, z);
     this._addBox(extGrp, w, 0.16, d, this.mats.poolTile, x, 0.08, z);
     const water = new THREE.Mesh(new THREE.PlaneGeometry(w - 0.2, d - 0.2), this.mats.poolWater);
     water.rotation.x = -Math.PI * 0.5;
@@ -597,30 +806,56 @@ KK.HousingDistrict = class HousingDistrict {
       this._addBox(extGrp, 0.50, 0.42, 0.50, this.mats.chrome, x, 0.32, z + d * 0.5 + 1.0);
     }
 
-    // 2 Poolside Loungers (sittable!)
+    // Modern Cedar Pergola + Cozy Sunken Fire-Pit Lounge beside the pool!
+    const fpX = x + w * 0.5 + 3.8, fpZ = z;
+    this._addBox(extGrp, 4.2, 0.22, 4.2, this.mats.paverWarm, fpX, 0.11, fpZ);
+    const pit = new THREE.Mesh(new THREE.CylinderGeometry(0.72, 0.82, 0.42, 12), this.mats.stoneWall);
+    pit.position.set(fpX, 0.42, fpZ);
+    extGrp.add(pit);
+    const ember = new THREE.Mesh(new THREE.CylinderGeometry(0.52, 0.52, 0.12, 10), this.mats.fireGlow);
+    ember.position.set(fpX, 0.62, fpZ);
+    extGrp.add(ember);
+    // 4 modern pergola posts + cedar slat canopy
+    for (const px of [-1.9, 1.9]) {
+      for (const pz of [-1.9, 1.9]) {
+        this._addBox(extGrp, 0.16, 2.9, 0.16, this.mats.darkMetal, fpX + px, 1.65, fpZ + pz);
+      }
+    }
+    for (let sl = -1.6; sl <= 1.6; sl += 0.45) {
+      this._addBox(extGrp, 3.9, 0.08, 0.14, this.mats.cedarSiding, fpX, 3.12, fpZ + sl);
+    }
+
+    // 2 Poolside Loungers (sittable!) + potted palms/cypresses
     for (const sx of [-w * 0.35, w * 0.35]) {
-      const lx = x + sx, lz = z - d * 0.5 - 1.15;
-      this._addBox(extGrp, 0.82, 0.28, 1.95, this.mats.windowFrame, lx, 0.32, lz);
-      this._addBox(extGrp, 0.78, 0.12, 1.85, this.mats.sofaFabric, lx, 0.48, lz);
+      const lx = x + sx, lz = z - d * 0.5 - 1.25;
+      this._addBox(extGrp, 0.86, 0.28, 2.0, this.mats.cedarSiding, lx, 0.32, lz);
+      this._addBox(extGrp, 0.80, 0.12, 1.9, this.mats.sofaCream, lx, 0.48, lz);
       const lW = this._plotLocalToWorld(plot, lx, 0.55, lz);
       plot.interactables.push({
         type: "seat", plot, label: "Pool Lounger", x: lW.x, y: lW.y, z: lW.z, yaw: plot.rotY, radius: 2.2,
         getLabel: () => `🏖️ [F] Relax on Pool Lounger`
       });
     }
+    this._addPottedPlant(extGrp, x - w * 0.5 - 1.4, 0.24, z - d * 0.5 - 1.2, 1.25, this.mats.windowFrame);
+    this._addPottedPlant(extGrp, x - w * 0.5 - 1.4, 0.24, z + d * 0.5 + 1.2, 1.25, this.mats.windowFrame);
 
     plot.poolBox = { minX: x - w * 0.5, maxX: x + w * 0.5, minZ: z - d * 0.5, maxZ: z + d * 0.5, waterY: this.baseH + 0.26 };
   }
 
-  _addStaircase(plot, extGrp, x, y0, y1, zStart, zEnd, stairW = 1.65) {
+  _addStaircase(plot, extGrp, x, y0, y1, zStart, zEnd, stairW = 1.65, isModern = false) {
     const steps = 10;
     const dz = (zEnd - zStart) / steps;
     const dy = (y1 - y0) / steps;
     for (let s = 0; s < steps; s++) {
-      this._addBox(extGrp, stairW, dy * (s + 1), Math.abs(dz) + 0.04, this.mats.bedFrame, x, y0 + dy * (s + 1) * 0.5, zStart + dz * (s + 0.5));
+      this._addBox(extGrp, stairW, dy * (s + 1), Math.abs(dz) + 0.04, isModern ? this.mats.cedarSiding : this.mats.bedFrame, x, y0 + dy * (s + 1) * 0.5, zStart + dz * (s + 0.5));
     }
-    // Handrail
-    this._addBox(extGrp, 0.08, 0.95, Math.abs(zEnd - zStart), this.mats.baseboard, x + stairW * 0.5, (y0 + y1) * 0.5 + 0.45, (zStart + zEnd) * 0.5);
+    // Sleek glass balustrade with brushed steel handrail on modern homes!
+    if (isModern) {
+      this._addBox(extGrp, 0.05, 0.92, Math.abs(zEnd - zStart), this.mats.glass, x + stairW * 0.5, (y0 + y1) * 0.5 + 0.46, (zStart + zEnd) * 0.5);
+      this._addBox(extGrp, 0.08, 0.06, Math.abs(zEnd - zStart), this.mats.chrome, x + stairW * 0.5, (y0 + y1) * 0.5 + 0.94, (zStart + zEnd) * 0.5);
+    } else {
+      this._addBox(extGrp, 0.08, 0.95, Math.abs(zEnd - zStart), this.mats.baseboard, x + stairW * 0.5, (y0 + y1) * 0.5 + 0.45, (zStart + zEnd) * 0.5);
+    }
     plot.floorZones.push({
       kind: "stair",
       minX: x - stairW * 0.55, maxX: x + stairW * 0.55,
@@ -673,9 +908,12 @@ KK.HousingDistrict = class HousingDistrict {
     if (opts.locked !== undefined) plot.locked = !!opts.locked;
     if (opts.partyOn !== undefined) plot.partyOn = !!opts.partyOn;
 
-    const wallMat = new THREE.MeshLambertMaterial({ color: plot.wallColor });
-    const accentMat = new THREE.MeshLambertMaterial({ color: plot.accentColor });
-    const roofMat = new THREE.MeshLambertMaterial({ color: plot.roofColor });
+    const wallMat = new THREE.MeshLambertMaterial({
+      color: plot.wallColor,
+      map: vid === "dacha" ? this.tex.cedarTex : this.tex.stuccoTex
+    });
+    const accentMat = new THREE.MeshLambertMaterial({ color: plot.accentColor, map: this.tex.cedarTex });
+    const roofMat = new THREE.MeshLambertMaterial({ color: plot.roofColor, map: this.tex.roofTex });
 
     const houseGrp = new THREE.Group();
     const extGrp = new THREE.Group();
@@ -697,11 +935,18 @@ KK.HousingDistrict = class HousingDistrict {
     if (vid === "dacha") {
       // ── VARIANT 1: COZY COUNTRY DACHA (10m x 8m, 1 Bedroom) ──
       const hw = 5.0, hd = 4.0;
-      this._addBox(extGrp, hw * 2 + 0.4, 0.28, hd * 2 + 0.4, this.mats.sidewalk, 0, 0.14, 0);
+      this._addBox(extGrp, hw * 2 + 0.4, 0.28, hd * 2 + 0.4, this.mats.stoneWall, 0, 0.14, 0);
       this._addBox(extGrp, hw * 2 - 0.2, 0.06, hd * 2 - 0.2, this.mats.woodFloor, 0, y1, 0);
-      // Front timber porch
-      this._addBox(extGrp, 6.2, 0.24, 2.6, this.mats.bedFrame, 0, 0.12, hd + 1.3);
-      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 2.6, y: y1 });
+      // Warm timber front porch with covered columns & cozy lantern!
+      this._addBox(extGrp, 6.4, 0.24, 2.8, this.mats.cedarSiding, 0, 0.12, hd + 1.4);
+      this._addBox(extGrp, 6.6, 0.16, 2.9, roofMat, 0, y1 + fH - 0.15, hd + 1.4);
+      for (const px of [-2.8, 2.8]) {
+        this._addBox(extGrp, 0.20, fH - 0.2, 0.20, this.mats.bedFrame, px, y1 + (fH - 0.2) * 0.5, hd + 2.55);
+      }
+      this._addBox(extGrp, 0.22, 0.28, 0.22, this.mats.ledWarm, -1.1, y1 + 2.1, hd + 0.18);
+      this._addPottedPlant(extGrp, -2.0, 0.24, hd + 2.1, 1.0);
+      this._addPottedPlant(extGrp, 2.0, 0.24, hd + 2.1, 1.0);
+      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 2.8, y: y1 });
 
       // Exterior walls (front door + windows)
       this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.35, 2.25, "Dacha Front Door", addCollider);
@@ -713,10 +958,13 @@ KK.HousingDistrict = class HousingDistrict {
       this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y1 + fH, 2.2);
 
       // Living & Kitchenette (West side)
-      this._addBox(intGrp, 3.2, 0.04, 2.4, this.mats.rugWarm, -2.4, y1 + 0.03, 0.8);
-      this._addCouch(plot, intGrp, -2.4, y1, 1.8, Math.PI, "Dacha Sofa");
-      this._addTvStand(plot, intGrp, dynGrp, -2.4, y1, -0.4, 0);
-      this._addKitchenSet(plot, intGrp, -2.2, y1, -3.4, 0, "Woodstove Kitchen");
+      this._addBox(intGrp, 3.4, 0.04, 2.6, this.mats.rugWarm, -2.4, y1 + 0.03, 0.9);
+      this._addCouch(plot, intGrp, -2.4, y1, 1.8, Math.PI, "Dacha Sofa", false);
+      this._addFloorLamp(intGrp, -4.2, y1, 2.2);
+      this._addPottedPlant(intGrp, -4.3, y1, -1.6, 0.85);
+      this._addWallArt(intGrp, 0.65, y1 + 1.8, 0.6, -Math.PI * 0.5, 1.1, 0.78, this.mats.artB);
+      this._addTvStand(plot, intGrp, dynGrp, -2.4, y1, -0.5, 0);
+      this._addKitchenSet(plot, intGrp, -2.2, y1, -3.4, 0, "Woodstove Kitchen", false);
       this._addRoomCeilingLamp(plot, dynGrp, "living", "Living Room", -2.2, y1 + fH, 0.2, -0.9, hd - 0.16, y1);
 
       // Bedroom 1 (East side)
@@ -729,14 +977,22 @@ KK.HousingDistrict = class HousingDistrict {
     } else if (vid === "cottage") {
       // ── VARIANT 2: KAMENKA FAMILY COTTAGE (14m x 10m, 2 Bedrooms + Carport + BBQ) ──
       const hw = 7.0, hd = 5.0;
-      this._addBox(extGrp, hw * 2 + 0.4, 0.28, hd * 2 + 0.4, this.mats.sidewalk, 0, 0.14, 0);
+      this._addBox(extGrp, hw * 2 + 0.4, 0.28, hd * 2 + 0.4, this.mats.stoneWall, 0, 0.14, 0);
       this._addBox(extGrp, hw * 2 - 0.2, 0.06, hd * 2 - 0.2, this.mats.woodFloor, 0, y1, 0);
       this._addBox(extGrp, 5.4, 0.07, 4.4, this.mats.tileFloor, -4.1, y1 + 0.01, -2.6);
-      this._addBox(extGrp, 6.8, 0.24, 2.5, this.mats.sidewalk, 0, 0.12, hd + 1.25);
-      // Side Carport
-      this._addBox(extGrp, 5.4, 0.18, 7.6, roofMat, hw + 2.8, y1 + fH - 0.1, 0.5);
+      this._addBox(extGrp, 7.0, 0.24, 2.7, this.mats.paverWarm, 0, 0.12, hd + 1.35);
+      // Covered cottage porch canopy + porch sconces + potted greenery
+      this._addBox(extGrp, 7.2, 0.16, 2.8, roofMat, 0, y1 + fH - 0.12, hd + 1.35);
+      for (const px of [-3.2, 3.2]) this._addBox(extGrp, 0.22, fH - 0.15, 0.22, this.mats.windowFrame, px, y1 + (fH - 0.15) * 0.5, hd + 2.5);
+      this._addBox(extGrp, 0.20, 0.26, 0.20, this.mats.ledWarm, -1.2, y1 + 2.1, hd + 0.18);
+      this._addBox(extGrp, 0.20, 0.26, 0.20, this.mats.ledWarm, 1.2, y1 + 2.1, hd + 0.18);
+      this._addPottedPlant(extGrp, -2.3, 0.24, hd + 2.1, 1.05);
+      this._addPottedPlant(extGrp, 2.3, 0.24, hd + 2.1, 1.05);
+      // Side Carport with warm LED strip
+      this._addBox(extGrp, 5.4, 0.18, 7.8, roofMat, hw + 2.8, y1 + fH - 0.1, 0.5);
+      this._addBox(extGrp, 4.8, 0.05, 0.12, this.mats.ledWarm, hw + 2.8, y1 + fH - 0.20, 4.1);
       for (const cz of [-2.8, 3.8]) this._addBox(extGrp, 0.24, fH, 0.24, accentMat, hw + 5.2, y1 + fH * 0.5, cz);
-      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 2.5, y: y1 });
+      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 2.7, y: y1 });
 
       // Exterior walls
       this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.4, 2.25, "Cottage Front Door", addCollider);
@@ -752,10 +1008,13 @@ KK.HousingDistrict = class HousingDistrict {
       this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y1 + fH, 2.6);
 
       // Living + Kitchen (West half)
-      this._addBox(intGrp, 3.8, 0.04, 2.8, this.mats.rugCool, -3.2, y1 + 0.03, 1.8);
-      this._addCouch(plot, intGrp, -3.4, y1, 2.8, Math.PI, "Family Sofa");
-      this._addTvStand(plot, intGrp, dynGrp, -3.4, y1, 0.1, 0);
-      this._addKitchenSet(plot, intGrp, -3.4, y1, -4.3, 0, "Cottage Kitchen");
+      this._addBox(intGrp, 4.0, 0.04, 3.0, this.mats.rugCool, -3.4, y1 + 0.03, 1.6);
+      this._addCouch(plot, intGrp, -3.4, y1, 2.8, Math.PI, "Family Sofa", false);
+      this._addFloorLamp(intGrp, -5.8, y1, 3.0);
+      this._addPottedPlant(intGrp, -6.1, y1, -0.5, 0.95);
+      this._addWallArt(intGrp, 1.34, y1 + 1.8, 2.2, -Math.PI * 0.5, 1.3, 0.85, this.mats.artA);
+      this._addTvStand(plot, intGrp, dynGrp, -3.4, y1, -0.1, 0);
+      this._addKitchenSet(plot, intGrp, -3.4, y1, -4.3, 0, "Cottage Kitchen", false);
       this._addRoomCeilingLamp(plot, dynGrp, "living", "Living & Kitchen", -3.0, y1 + fH, 0.2, -1.2, hd - 0.16, y1);
 
       // 2 Bedrooms (East half)
@@ -768,75 +1027,111 @@ KK.HousingDistrict = class HousingDistrict {
       this._addBackyardBbq(plot, extGrp, -2.5, 0.06, -hd - 4.8);
 
     } else {
-      // ── 2-STORY VARIANTS: TOWNHOUSE (2 Bed), MODERN VILLA (3 Bed + Pool), MEGA-ESTATE (4 Bed + Pool + DJ + Helipad) ──
+      // ── 2-STORY GEN-FUTURE VARIANTS: TOWNHOUSE (2 Bed), MODERN VILLA (3 Bed + Pool), MEGA-ESTATE (4 Bed + Pool + DJ + Helipad) ──
       const isEstate = (vid === "estate");
       const isVilla = (vid === "villa");
+      const isGenFuture = (isVilla || isEstate);
       const hw = isEstate ? 9.0 : (isVilla ? 7.8 : 6.6);
       const hd = isEstate ? 6.2 : (isVilla ? 5.6 : 5.0);
       const y2 = y1 + fH + 0.18;
 
       // Ground & 2nd-floor slabs (leaving stairwell opening at x: -hw+0.6 .. -hw+2.4, z: -2.2 .. 2.2)
-      this._addBox(extGrp, hw * 2 + 0.4, 0.28, hd * 2 + 0.4, this.mats.sidewalk, 0, 0.14, 0);
+      this._addBox(extGrp, hw * 2 + 0.5, 0.28, hd * 2 + 0.5, this.mats.darkMetal, 0, 0.14, 0);
       this._addBox(extGrp, hw * 2 - 0.2, 0.06, hd * 2 - 0.2, this.mats.woodFloor, 0, y1, 0);
-      this._addBox(extGrp, 6.2, 0.07, 4.6, this.mats.tileFloor, -hw + 5.4, y1 + 0.01, -hd + 2.4);
-      this._addBox(extGrp, 7.6, 0.24, 2.6, this.mats.sidewalk, 0, 0.12, hd + 1.3);
+      this._addBox(extGrp, 6.4, 0.07, 4.8, this.mats.tileFloor, -hw + 5.4, y1 + 0.01, -hd + 2.4);
+      // Warm travertine front entry terrace + recessed LED step glow + potted cypresses
+      this._addBox(extGrp, 8.2, 0.24, 2.8, this.mats.paverWarm, 0, 0.12, hd + 1.4);
+      this._addBox(extGrp, 7.8, 0.05, 0.08, this.mats.ledWarm, 0, 0.22, hd + 2.78);
+      this._addPottedPlant(extGrp, -3.2, 0.24, hd + 2.1, 1.15, this.mats.windowFrame);
+      this._addPottedPlant(extGrp, 3.2, 0.24, hd + 2.1, 1.15, this.mats.windowFrame);
 
       // 2nd Floor Deck (split around stairwell opening on West side)
       const stX = -hw + 1.45;
-      this._addBox(extGrp, (hw * 2) - 2.6, 0.20, hd * 2 - 0.1, this.mats.woodFloor, 1.3, y2 - 0.08, 0);
-      this._addBox(extGrp, 2.6, 0.20, hd - 2.3, this.mats.woodFloor, stX, y2 - 0.08, -hd + (hd - 2.3) * 0.5);
-      this._addBox(extGrp, 2.6, 0.20, hd - 2.3, this.mats.woodFloor, stX, y2 - 0.08, hd - (hd - 2.3) * 0.5);
+      this._addBox(extGrp, (hw * 2) - 2.6, 0.22, hd * 2 - 0.1, this.mats.woodFloor, 1.3, y2 - 0.09, 0);
+      this._addBox(extGrp, 2.6, 0.22, hd - 2.3, this.mats.woodFloor, stX, y2 - 0.09, -hd + (hd - 2.3) * 0.5);
+      this._addBox(extGrp, 2.6, 0.22, hd - 2.3, this.mats.woodFloor, stX, y2 - 0.09, hd - (hd - 2.3) * 0.5);
 
-      // Front 2nd-floor balcony
-      this._addBox(extGrp, 6.4, 0.18, 2.1, this.mats.sidewalk, 1.2, y2 - 0.08, hd + 1.05);
-      this._addBox(extGrp, 6.4, 0.95, 0.10, this.mats.glass, 1.2, y2 + 0.48, hd + 2.05);
+      // Front 2nd-floor cantilevered glass balcony with brushed steel rail & warm soffit LED strip!
+      this._addBox(extGrp, 7.2, 0.20, 2.2, this.mats.darkMetal, 1.2, y2 - 0.09, hd + 1.1);
+      this._addBox(extGrp, 7.0, 0.05, 0.10, this.mats.ledWarm, 1.2, y2 - 0.20, hd + 2.1);
+      this._addBox(extGrp, 7.2, 0.96, 0.08, this.mats.glass, 1.2, y2 + 0.48, hd + 2.15);
+      this._addBox(extGrp, 7.24, 0.07, 0.12, this.mats.chrome, 1.2, y2 + 0.98, hd + 2.15);
 
-      // Walkable Floor Zones + Staircase
-      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 2.6, y: y1 });
-      plot.floorZones.push({ kind: "flat", minX: -hw + 2.5, maxX: hw, minZ: -hd, maxZ: hd + 2.1, y: y2 });
+      // Architectural vertical cedar louver privacy screens flanking the front facade!
+      if (isGenFuture) {
+        for (let lv = 0; lv < 5; lv++) {
+          this._addBox(extGrp, 0.14, fH * 2 + 0.2, 0.36, this.mats.cedarSiding, -hw + 0.6 + lv * 0.42, y1 + fH, hd + 0.26);
+          this._addBox(extGrp, 0.14, fH * 2 + 0.2, 0.36, this.mats.cedarSiding, hw - 0.6 - lv * 0.42, y1 + fH, hd + 0.26);
+        }
+        // Gen-Future EV Charger Bollard on the driveway!
+        this._addBox(extGrp, 0.32, 1.35, 0.24, this.mats.darkMetal, hw + 2.2, 0.68, hd + 1.6);
+        this._addBox(extGrp, 0.18, 0.45, 0.26, this.mats.ledCyan, hw + 2.2, 0.95, hd + 1.6);
+      }
+
+      // Walkable Floor Zones + Modern Glass-Balustrade Staircase
+      plot.floorZones.push({ kind: "flat", minX: -hw, maxX: hw, minZ: -hd, maxZ: hd + 2.8, y: y1 });
+      plot.floorZones.push({ kind: "flat", minX: -hw + 2.5, maxX: hw, minZ: -hd, maxZ: hd + 2.2, y: y2 });
       plot.floorZones.push({ kind: "flat", minX: -hw, maxX: -hw + 2.6, minZ: -hd, maxZ: -2.0, y: y2 });
       plot.floorZones.push({ kind: "flat", minX: -hw, maxX: -hw + 2.6, minZ: 2.0, maxZ: hd, y: y2 });
-      this._addStaircase(plot, extGrp, stX, y1, y2, 2.0, -2.0, 1.75);
+      this._addStaircase(plot, extGrp, stX, y1, y2, 2.0, -2.0, 1.75, isGenFuture);
 
-      // Ground Floor Exterior Walls (front + back patio door + big windows)
-      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.5, 2.3, "Main Entrance Door", addCollider);
+      // Ground Floor Exterior Walls (wide panoramic modern windows!)
+      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y1, fH, 1.55, 2.32, "Main Entrance Door", addCollider);
       if (vDef.hasPool) {
-        this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, -hd, hw, -hd, y1, fH, 2.2, 2.35, "Pool Patio Door", addCollider);
+        this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, -hd, hw, -hd, y1, fH, 2.4, 2.38, "Pool Patio Door", addCollider);
       } else {
-        this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, hw, -hd, y1, fH, 3.2, 1.6, 0.75, addCollider);
+        this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, hw, -hd, y1, fH, 4.2, 2.1, 0.45, addCollider);
       }
-      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, 2.8, 1.6, 0.75, addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, 2.8, 1.6, 0.75, addCollider);
+      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y1, fH, isGenFuture ? 4.4 : 3.0, isGenFuture ? 2.15 : 1.65, isGenFuture ? 0.42 : 0.72, addCollider);
+      this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y1, fH, isGenFuture ? 4.4 : 3.0, isGenFuture ? 2.15 : 1.65, isGenFuture ? 0.42 : 0.72, addCollider);
 
-      // 2nd Floor Exterior Walls
-      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y2, fH, 1.6, 2.25, "Balcony Door", addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, hw, -hd, y2, fH, 3.4, 1.6, 0.8, addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y2, fH, 2.6, 1.5, 0.8, addCollider);
-      this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y2, fH, 2.6, 1.5, 0.8, addCollider);
+      // 2nd Floor Exterior Walls (panoramic glass!)
+      this._addWallWithDoor(plot, extGrp, dynGrp, wallMat, -hw, hd, hw, hd, y2, fH, 1.65, 2.28, "Balcony Door", addCollider);
+      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, hw, -hd, y2, fH, isGenFuture ? 5.2 : 3.6, isGenFuture ? 2.15 : 1.65, isGenFuture ? 0.42 : 0.75, addCollider);
+      this._addWallWithWindow(extGrp, intGrp, wallMat, -hw, -hd, -hw, hd, y2, fH, isGenFuture ? 4.2 : 2.8, isGenFuture ? 2.1 : 1.55, isGenFuture ? 0.45 : 0.78, addCollider);
+      this._addWallWithWindow(extGrp, intGrp, wallMat, hw, -hd, hw, hd, y2, fH, isGenFuture ? 4.2 : 2.8, isGenFuture ? 2.1 : 1.55, isGenFuture ? 0.45 : 0.78, addCollider);
 
-      // Roof (Pitched for Townhouse, Modern Flat Architectural Roof + Parapet for Villa & Estate!)
+      // Roof (Pitched for Townhouse, Gen-Future Cantilevered Flat Roof + Warm LED Soffits + Solar Array for Villa & Estate!)
       if (vid === "townhouse") {
         this._addPitchedRoof(extGrp, roofMat, accentMat, 0, 0, hw * 2, hd * 2, y2 + fH, 2.5);
       } else {
         const yRoof = y2 + fH;
-        this._addBox(extGrp, hw * 2 + 1.2, 0.34, hd * 2 + 1.2, roofMat, 0, yRoof + 0.17, 0);
-        // Architectural cedar/dark accent overhang beams
-        this._addBox(extGrp, hw * 2 + 1.4, 0.24, 0.35, accentMat, 0, yRoof + 0.44, hd + 0.55);
-        this._addBox(extGrp, hw * 2 + 1.4, 0.24, 0.35, accentMat, 0, yRoof + 0.44, -hd - 0.55);
-        // Rooftop Helipad on Mega-Estate!
-        if (vDef.hasHelipad) {
-          this._addBox(extGrp, 10.5, 0.14, 9.5, this.mats.heliPad, 0, yRoof + 0.40, 0);
-          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, -1.6, yRoof + 0.42, 0);
-          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, 1.6, yRoof + 0.42, 0);
-          this._addBox(extGrp, 3.4, 0.16, 0.55, this.mats.heliMark, 0, yRoof + 0.42, 0);
+        // Deep cantilevered architectural overhang + warm cedar soffit + perimeter LED light line!
+        this._addBox(extGrp, hw * 2 + 2.2, 0.36, hd * 2 + 2.2, roofMat, 0, yRoof + 0.18, 0);
+        this._addBox(extGrp, hw * 2 + 2.0, 0.08, hd * 2 + 2.0, this.mats.cedarSiding, 0, yRoof - 0.02, 0);
+        // Perimeter warm recessed architectural LED strips under eaves (0 GPU light cost, stunning at dusk/night!)
+        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, this.mats.ledWarm, 0, yRoof - 0.05, hd + 0.92);
+        this._addBox(extGrp, hw * 2 + 1.9, 0.06, 0.10, this.mats.ledWarm, 0, yRoof - 0.05, -hd - 0.92);
+        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, this.mats.ledWarm, -hw - 0.92, yRoof - 0.05, 0);
+        this._addBox(extGrp, 0.10, 0.06, hd * 2 + 1.9, this.mats.ledWarm, hw + 0.92, yRoof - 0.05, 0);
+        // Sleek parapet fascia trim
+        this._addBox(extGrp, hw * 2 + 2.3, 0.22, 0.24, this.mats.darkMetal, 0, yRoof + 0.46, hd + 1.0);
+        this._addBox(extGrp, hw * 2 + 2.3, 0.22, 0.24, this.mats.darkMetal, 0, yRoof + 0.46, -hd - 1.0);
+        // Rooftop Solar Panel Array (gen-future!)
+        if (!vDef.hasHelipad) {
+          this._addBox(extGrp, 5.8, 0.12, 3.4, this.mats.solarPanel, -3.2, yRoof + 0.44, -1.2);
+          this._addBox(extGrp, 5.8, 0.12, 3.4, this.mats.solarPanel, 3.2, yRoof + 0.44, -1.2);
+        } else {
+          // Illuminated Rooftop Helipad + Flanking Solar Panels on Mega-Estate!
+          this._addBox(extGrp, 10.5, 0.14, 9.5, this.mats.heliPad, 0, yRoof + 0.42, 0);
+          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, -1.6, yRoof + 0.44, 0);
+          this._addBox(extGrp, 0.55, 0.16, 4.2, this.mats.heliMark, 1.6, yRoof + 0.44, 0);
+          this._addBox(extGrp, 3.4, 0.16, 0.55, this.mats.heliMark, 0, yRoof + 0.44, 0);
+          for (const cx of [-5.0, 5.0]) {
+            for (const cz of [-4.4, 4.4]) {
+              this._addBox(extGrp, 0.35, 0.18, 0.35, this.mats.ledCyan, cx, yRoof + 0.50, cz);
+            }
+          }
         }
       }
 
-      // Ground Floor Living Hall + Kitchen
-      this._addBox(intGrp, 4.8, 0.04, 3.4, this.mats.rugWarm, 1.2, y1 + 0.03, 1.6);
-      this._addCouch(plot, intGrp, 1.2, y1, 2.8, Math.PI, "Lounge Sofa");
-      this._addTvStand(plot, intGrp, dynGrp, 1.2, y1, -0.3, 0);
-      this._addKitchenSet(plot, intGrp, -hw + 5.6, y1, -hd + 0.65, 0, isEstate ? "Chef's Kitchen" : "Island Kitchen");
+      // Ground Floor Living Hall + Modern Island Kitchen + Cozy Decor
+      this._addBox(intGrp, 5.2, 0.04, 3.6, isGenFuture ? this.mats.rugCool : this.mats.rugWarm, 1.2, y1 + 0.03, 1.6);
+      this._addCouch(plot, intGrp, 1.2, y1, 2.8, Math.PI, "Lounge Sofa", isGenFuture);
+      this._addFloorLamp(intGrp, 3.2, y1, 3.0);
+      this._addPottedPlant(intGrp, -1.2, y1, 2.8, 1.0, this.mats.windowFrame);
+      this._addTvStand(plot, intGrp, dynGrp, 1.2, y1, -0.4, 0);
+      this._addKitchenSet(plot, intGrp, -hw + 5.6, y1, -hd + 0.65, 0, isEstate ? "Chef's Kitchen" : "Island Kitchen", isGenFuture);
       this._addRoomCeilingLamp(plot, dynGrp, "living", "Main Hall", 1.2, y1 + fH, 1.2, -1.2, hd - 0.16, y1);
 
       // Ground-floor Guest Bedroom (Villa = Bed 3, Estate = Bed 4)
@@ -844,12 +1139,14 @@ KK.HousingDistrict = class HousingDistrict {
         this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, hw - 4.4, -hd, hw - 4.4, 1.0, y1, fH, 1.2, 2.2, "Downstairs Suite Door", addCollider);
         this._addSolidWall(extGrp, this.mats.intWall, hw - 4.4, 1.0, hw, 1.0, y1, fH, addCollider);
         this._addBed(plot, intGrp, hw - 2.1, y1, -hd + 2.4, 0, "Ground Guest Suite", this.mats.bedBlanketC);
+        this._addWallArt(intGrp, hw - 4.24, y1 + 1.8, -2.0, Math.PI * 0.5, 1.2, 0.8, this.mats.artA);
         this._addRoomCeilingLamp(plot, dynGrp, "bed3", "Ground Suite", hw - 2.2, y1 + fH, -1.8, hw - 4.2, 0.7, y1);
       }
 
       // Upstairs Bedrooms (Townhouse: 2, Villa: 2 upstairs = 3 total, Estate: 3 upstairs = 4 total!)
       this._addWallWithDoor(plot, extGrp, dynGrp, this.mats.intWall, 0.4, -hd, 0.4, 0.5, y2, fH, 1.2, 2.2, "Master Suite Door", addCollider);
       this._addBed(plot, intGrp, hw - 2.4, y2, -hd + 2.4, 0, "Upstairs Master Suite", this.mats.bedBlanketA);
+      this._addPottedPlant(intGrp, hw - 1.0, y2, -hd + 0.9, 0.85, this.mats.windowFrame);
       this._addRoomCeilingLamp(plot, dynGrp, "bed1", "Master Suite", hw - 2.6, y2 + fH, -2.0, 0.7, 0.2, y2);
 
       this._addBed(plot, intGrp, -1.8, y2, -hd + 2.4, 0, "Upstairs Bedroom 2", this.mats.bedBlanketB);
@@ -860,7 +1157,7 @@ KK.HousingDistrict = class HousingDistrict {
         this._addRoomCeilingLamp(plot, dynGrp, "bed4", "Bedroom 4", hw - 2.4, y2 + fH, hd - 2.4, hw - 4.0, hd - 0.3, y2);
       }
 
-      // Backyard Pool & BBQ on Villa / Estate
+      // Backyard Infinity Pool, Cedar Pergola Fire-Pit & BBQ on Villa / Estate
       if (vDef.hasPool) {
         this._addBackyardPool(plot, extGrp, 0, -hd - 6.8, isEstate ? 12.0 : 9.0, isEstate ? 6.4 : 5.2, isEstate);
         this._addBackyardBbq(plot, extGrp, hw - 2.0, 0.06, -hd - 2.6);
@@ -871,7 +1168,8 @@ KK.HousingDistrict = class HousingDistrict {
       // DJ Booth & Party String Lights (Mega-Estate — plus any house can host parties!)
       if (vDef.hasDj) {
         const djX = -hw + 2.2, djZ = -hd - 3.2;
-        this._addBox(extGrp, 2.2, 1.15, 0.9, this.mats.darkMetal, djX, 0.58, djZ);
+        this._addBox(extGrp, 2.3, 1.15, 0.92, this.mats.darkMetal, djX, 0.58, djZ);
+        this._addBox(extGrp, 2.1, 0.08, 0.08, this.mats.ledCyan, djX, 0.96, djZ - 0.47);
         this._addBox(extGrp, 1.9, 0.14, 0.6, this.mats.tvOn, djX, 1.20, djZ);
         const djW = this._plotLocalToWorld(plot, djX, 1.0, djZ);
         plot.interactables.push({
