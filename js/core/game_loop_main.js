@@ -472,7 +472,55 @@ Object.assign(KK.Game.prototype, {
       const homeSpdMult = this.getHomeSprintMult ? this.getHomeSprintMult() : 1.0;
       const spd = (isCrouching ? 2.15 : (wantSprint ? 7.6 : 4.2)) * homeSpdMult;
 
-      if (this.playerFoot && this.playerFoot.seated) {
+      if (this.playerFoot && this.playerFoot.slideRide) {
+        const sr = this.playerFoot.slideRide;
+        sr.t += dt / sr.dur;
+        if (sr.t >= 1.0) {
+          const last = sr.pts[sr.pts.length - 1];
+          this.playerFoot.x = sr.originX + last.x;
+          this.playerFoot.y = sr.originY + last.y;
+          this.playerFoot.z = sr.originZ + last.z + 2.2;
+          this.playerFoot.slideRide = null;
+          this._footJumpVy = 0; this._footWasAirborne = false; this._footFallStartY = null;
+          if (this.particles && this.particles.spawnWaterSplash) {
+            this.particles.spawnWaterSplash(this.playerFoot.x, this.playerFoot.y + 0.3, this.playerFoot.z, 18);
+          }
+          if (this.audio && this.audio.playImpact) this.audio.playImpact(0.28);
+          this.homeBuffs = this.homeBuffs || {};
+          this.homeBuffs.poolRefreshed = 480;
+          this.ui.toast(`💦 SPLASHDOWN off ${sr.name}! (+14% Adrenaline Sprint for 8m)`);
+        } else {
+          const fIdx = sr.t * (sr.pts.length - 1);
+          const i0 = Math.floor(fIdx), i1 = Math.min(sr.pts.length - 1, i0 + 1);
+          const frac = fIdx - i0;
+          const p0 = sr.pts[i0], p1 = sr.pts[i1];
+          this.playerFoot.x = sr.originX + p0.x + (p1.x - p0.x) * frac;
+          this.playerFoot.y = sr.originY + p0.y + (p1.y - p0.y) * frac;
+          this.playerFoot.z = sr.originZ + p0.z + (p1.z - p0.z) * frac;
+          this.playerFoot.yaw = Math.atan2(p1.x - p0.x, p1.z - p0.z);
+        }
+      } else if (this.playerFoot && this.playerFoot.diveArc) {
+        const da = this.playerFoot.diveArc;
+        da.t += dt / da.dur;
+        if (da.t >= 1.0) {
+          this.playerFoot.x = da.ex; this.playerFoot.y = da.ey; this.playerFoot.z = da.ez;
+          this.playerFoot.diveArc = null;
+          this._footJumpVy = 0; this._footWasAirborne = false; this._footFallStartY = null;
+          if (this.particles && this.particles.spawnWaterSplash) {
+            this.particles.spawnWaterSplash(da.ex, da.ey + 0.4, da.ez, 24);
+          }
+          if (this.audio && this.audio.playImpact) this.audio.playImpact(0.35);
+          this.homeBuffs = this.homeBuffs || {};
+          this.homeBuffs.poolRefreshed = 480;
+          this.ui.toast("💦 10/10 CANNONBALL SPLASH! (+14% Sprint & Refreshed!)");
+        } else {
+          const u = da.t;
+          this.playerFoot.x = da.sx + (da.ex - da.sx) * u;
+          this.playerFoot.z = da.sz + (da.ez - da.sz) * u;
+          this.playerFoot.y = da.sy * (1 - u * u) + da.ey * (u * u) + Math.sin(u * Math.PI) * 2.4;
+          this.playerFoot.yaw = Math.atan2(da.ex - da.sx, da.ez - da.sz);
+        }
+      } else if (this.playerFoot && this.playerFoot.seated) {
         if (isMoving || this.keys.Space) {
           this.playerFoot.seated = null;
         } else {
@@ -483,8 +531,8 @@ Object.assign(KK.Game.prototype, {
         }
       }
 
-      if (this.playerFoot && this.playerFoot.seated) {
-        // Seated on house couch/chair — skip ground gravity & movement until [WASD] or [Space]
+      if (this.playerFoot && (this.playerFoot.seated || this.playerFoot.slideRide || this.playerFoot.diveArc)) {
+        // Seated or riding water slide / high-dive — skip normal ground gravity & movement
       } else if (this.walkingOnBoat && this.boats) {
         // Walk freely in boat-local coordinates on a moving ship deck!
         const wb = this.walkingOnBoat;
@@ -1766,6 +1814,9 @@ Object.assign(KK.Game.prototype, {
     }
     if (this.housingDistrict && (runSlowPoi || (KK.HOUSING_DISTRICT && nearSq450(KK.HOUSING_DISTRICT.x, KK.HOUSING_DISTRICT.z)))) {
       this.housingDistrict.update(runSlowPoi && !(KK.HOUSING_DISTRICT && nearSq450(KK.HOUSING_DISTRICT.x, KK.HOUSING_DISTRICT.z)) ? poiDt : dt, focusGx, focusGz, this);
+    }
+    if (this.housingDistrict && this.housingDistrict.resolveVehicleCollision && !this.onFoot && this.vehicle) {
+      this.housingDistrict.resolveVehicleCollision(this.vehicle);
     }
     if (this.homeBuffs) {
       if (this.homeBuffs.wellRested > 0) this.homeBuffs.wellRested = Math.max(0, this.homeBuffs.wellRested - dt);
@@ -3245,7 +3296,7 @@ Object.assign(KK.Game.prototype, {
         isNight: this.weather.isNight,
         biomes: this.world.getBiomeWeights(focusGx, focusGz),
         riverDist: rcAud.seg ? rcAud.dist : 999,
-        inSanctuary: this.fatApeFarm.isInsideSanctuary(focusGx, focusGz) || this.buttonsMesa.isInsideSanctuary(focusGx, focusGz),
+        inSanctuary: this.fatApeFarm.isInsideSanctuary(focusGx, focusGz) || this.buttonsMesa.isInsideSanctuary(focusGx, focusGz) || !!(this.housingDistrict && this.housingDistrict.isInsideSanctuary && this.housingDistrict.isInsideSanctuary(focusGx, focusGz)),
         threatNear: this.cryptids.anyThreatNear,
         sandwormDist: this.cryptids.sandwormDist,
         sandwormActive: this.cryptids.sandwormActive,

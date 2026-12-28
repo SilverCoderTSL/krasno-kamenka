@@ -1123,12 +1123,33 @@ KK.World = class World {
     if (KK.HOUSING_DISTRICT && KK.HOUSING_DISTRICT._baseH !== undefined) {
       const hd = KK.HOUSING_DISTRICT;
       const dxH = Math.abs(gx - hd.x), dzH = Math.abs(gz - hd.z);
-      const exH = Math.max(0, dxH - 142), ezH = Math.max(0, dzH - 84);
-      const dH = Math.hypot(exH, ezH);
-      if (dH < 64) {
-        const blend = dH <= 0 ? 1.0 : Math.max(0, 1.0 - dH / 64.0);
-        const s = blend * blend * (3 - 2 * blend);
-        h = h * (1 - s) + hd._baseH * s;
+      const ihx = hd.islandHalfX || 232, ihz = hd.islandHalfZ || 112;
+      if (dxH < ihx + 180 && dzH < ihz + 180) {
+        const exH = Math.max(0, dxH - ihx), ezH = Math.max(0, dzH - ihz);
+        const dEdge = Math.hypot(exH, ezH);
+        const wY = hd._baseH - (hd.lagoonWaterDrop || 2.2);
+        if (dEdge <= 0) {
+          h = hd._baseH;
+        } else if (dEdge < 18) {
+          // Gentle sandy island beach sloping into the turquoise lagoon
+          const u = dEdge / 18.0;
+          const s = u * u * (3 - 2 * u);
+          h = hd._baseH * (1 - s) + (wY - 1.2) * s;
+        } else if (dEdge < 92) {
+          // Deep turquoise lagoon ring surrounding the entire island!
+          const edgeDrop = Math.min(1, Math.min(dEdge - 18, 92 - dEdge) / 14.0);
+          h = wY - 1.2 - edgeDrop * 2.6;
+        } else if (dEdge < 116) {
+          // Outer sandy shoreline rising smoothly back up to mainland level
+          const u = (dEdge - 92) / 24.0;
+          const s = u * u * (3 - 2 * u);
+          h = (wY - 1.2) * (1 - s) + hd._baseH * s;
+        } else if (dEdge < 176) {
+          // Smoothstep blend from outer lagoon rim back to natural lowland meadow
+          const u = 1.0 - (dEdge - 116) / 60.0;
+          const s = u * u * (3 - 2 * u);
+          h = h * (1 - s) + hd._baseH * s;
+        }
       }
     }
     if (KK.BUTTONS_MESA && KK.BUTTONS_MESA._baseH !== undefined) {
@@ -1802,6 +1823,27 @@ KK.World = class World {
       }
     }
 
+    // 3B. Ostrov Solnechny Surrounding Turquoise Lagoon & Golden Sandy Beaches
+    if (KK.HOUSING_DISTRICT && KK.HOUSING_DISTRICT._baseH !== undefined) {
+      const hd = KK.HOUSING_DISTRICT;
+      const dxH = Math.abs(gx - hd.x), dzH = Math.abs(gz - hd.z);
+      const ihx = hd.islandHalfX || 232, ihz = hd.islandHalfZ || 112;
+      if (dxH < ihx + 122 && dzH < ihz + 122) {
+        const exH = Math.max(0, dxH - ihx), ezH = Math.max(0, dzH - ihz);
+        const dEdge = Math.hypot(exH, ezH);
+        if (dEdge > 2 && dEdge < 118) {
+          const wY = hd._baseH - (hd.lagoonWaterDrop || 2.2);
+          waterSurfaceY = Math.max(waterSurfaceY, wY);
+          if (h < wY) {
+            waterDepth = Math.max(waterDepth, wY - h);
+            surface = waterDepth < 0.85 ? "sand" : "mud";
+          } else if (dEdge < 18 || dEdge > 90) {
+            surface = "sand";
+          }
+        }
+      }
+    }
+
     // 4. Mud Bogs (never spoil shallow cobble river fords!)
     const fordMudChk = this._getRiverFordInfoInto(gx, gz, this._fordOut);
     if (fordMudChk.blend < 0.25) {
@@ -1876,6 +1918,36 @@ KK.World = class World {
         mudDepth = 0;
         potholeDepth = 0;
         onBridge = true;
+      }
+
+      // Layer Ostrov Solnechny Arch Bridge (West Lagoon Crossing) & East Wooden Lagoon Pier!
+      if (KK.HOUSING_DISTRICT && KK.HOUSING_DISTRICT._baseH !== undefined) {
+        const hd = KK.HOUSING_DISTRICT;
+        const lxH = gx - hd.x, lzH = gz - hd.z;
+        const bStart = hd.bridgeStartX !== undefined ? hd.bridgeStartX : -352;
+        const bEnd = hd.bridgeEndX !== undefined ? hd.bridgeEndX : -224;
+        if (lxH >= bStart - 4 && lxH <= bEnd + 4 && Math.abs(lzH) < 7.8) {
+          const tB = Math.max(0, Math.min(1, (lxH - bStart) / Math.max(1, bEnd - bStart)));
+          const deckY = hd._baseH + 0.14 + Math.sin(tB * Math.PI) * (hd.bridgeArchH || 3.6);
+          if (refY >= deckY - 3.2 && deckY >= h - 0.35) {
+            h = deckY;
+            surface = Math.abs(lzH) < 0.28 ? "tarmac_line" : "asphalt";
+            waterDepth = 0;
+            mudDepth = 0;
+            potholeDepth = 0;
+            onBridge = true;
+          }
+        } else if (lxH >= 220 && lxH <= 272 && Math.abs(lzH) < 3.8) {
+          const pierY = hd._baseH - 0.35;
+          if (refY >= pierY - 2.2 && pierY >= h - 0.35) {
+            h = pierY;
+            surface = "wood";
+            waterDepth = 0;
+            mudDepth = 0;
+            potholeDepth = 0;
+            onBridge = true;
+          }
+        }
       }
 
       // Layer exact analytical Bridge Deck cleanly on top (and allow BTR-80 swimming underneath!)

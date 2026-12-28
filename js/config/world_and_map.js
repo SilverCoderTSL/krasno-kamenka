@@ -734,14 +734,20 @@ KK.BUTTONS_MESA = {
 // ============================================================================
 KK.HOUSING_DISTRICT = {
   id: "kamenka_pines",
-  name: "Kamenka Pines Neighborhood",
+  name: "Ostrov Solnechny (Kamenka Pines Island)",
   x: 980,
   z: 920,
-  radius: 175,
+  radius: 345,
+  islandHalfX: 232,
+  islandHalfZ: 112,
+  lagoonWaterDrop: 2.2,
+  bridgeStartX: -352,
+  bridgeEndX: -224,
+  bridgeArchH: 3.6,
   streetHalfLen: 120,
   plotSpacingX: 48,
   rowOffsetZ: 34,
-  desc: "Peaceful flat lowland 10-plot Mainland residential neighborhood on Solnechnaya Boulevard — claim a plot, build 5 walk-in homey & gen-future modern house variants (1 to 4 bedrooms), cook meals for your [E] Inventory, toggle room lights, swim, and host parties!"
+  desc: "Ostrov Solnechny — Private Resort Island & Mini Brookhaven RP Haven surrounded by a turquoise lagoon! Cross the Solnechnaya Arch Bridge to claim 10 walk-in house plots (5 variants), ride Aqua-Kamenka Water Park slides & lazy river, visit Kamenka Café & Bakery, and host beach parties!"
 };
 
 KK.HOUSE_VARIANTS = {
@@ -780,6 +786,18 @@ KK.FOOD_RECIPES = {
     buffLabel: "CAFFEINATED (+24% Sprint, Clears Shellshock)",
     desc: "Freshly brewed stove espresso. Drink anywhere from [E] Inventory for +24% sprint speed & instant shellshock recovery (8m)."
   },
+  croissant: {
+    id: "croissant", name: "Warm Butter Croissant", icon: "🥐", cost: 25, maxStack: 6,
+    durSec: 540, healHp: 45, maxHp: 110, sprintMult: 1.12, payMult: 1.10, dmgResist: 0.08,
+    buffLabel: "BAKERY FRESH (+12% Sprint, +10% Pay)",
+    desc: "Flaky golden Kamenka Café pastry. Restores +45 HP (up to 110 HP) + +12% sprint & +10% delivery pay for 9 minutes."
+  },
+  gelato: {
+    id: "gelato", name: "Lagoon Berry Gelato", icon: "🍨", cost: 30, maxStack: 6,
+    durSec: 480, healHp: 40, maxHp: 110, sprintMult: 1.28, payMult: 1.05, dmgResist: 0.05,
+    buffLabel: "SUGAR RUSH (+28% Sprint, Clears Shellshock)",
+    desc: "Chilled Aqua-Kamenka boardwalk gelato! +28% sprint speed & instant refresh for 8 minutes."
+  },
   borscht: {
     id: "borscht", name: "Babushka's Borscht", icon: "🍲", cost: 40, maxStack: 6,
     durSec: 720, healHp: 65, maxHp: 125, sprintMult: 1.05, payMult: 1.05, dmgResist: 0.15,
@@ -799,7 +817,7 @@ KK.FOOD_RECIPES = {
     desc: "Fire-grilled skewers. Full 125 HP overheal + +15% sprint + +18% delivery pay + +25% damage resistance for 15 minutes!"
   }
 };
-KK.FOOD_RECIPE_ORDER = ["coffee", "borscht", "pelmeni", "shashlik"];
+KK.FOOD_RECIPE_ORDER = ["coffee", "croissant", "gelato", "borscht", "pelmeni", "shashlik"];
 
 // ============================================================================
 // TIRE COMPOUNDS & BRANDS (Tunable in Garage [G] -> 2D Blueprint -> Tires!)

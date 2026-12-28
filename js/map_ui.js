@@ -907,24 +907,50 @@ KK.MapController = class MapController {
       }
       if (KK.HOUSING_DISTRICT) {
         const hd = KK.HOUSING_DISTRICT, [hx, hy] = this._toPx(hd.x, hd.z, W, H);
-        const rPx = Math.max(8, (hd.radius / spanX) * W);
-        ctx.fillStyle = "rgba(56, 189, 248, 0.22)"; ctx.beginPath(); ctx.arc(hx, hy, rPx, 0, Math.PI * 2); ctx.fill();
-        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.2; ctx.stroke();
-        // When zoomed in, draw Solnechnaya Street & all 10 claimable house plots!
-        if (this.zoom >= 5 && this.game && this.game.housingDistrict && this.game.housingDistrict.plots) {
-          const [sx0, sy0] = this._toPx(hd.x - 125, hd.z, W, H);
-          const [sx1, sy1] = this._toPx(hd.x + 125, hd.z, W, H);
+        const ihx = hd.islandHalfX || 232, ihz = hd.islandHalfZ || 112;
+        const lagW = Math.max(18, ((ihx + 102) * 2 / spanX) * W);
+        const lagH = Math.max(12, ((ihz + 102) * 2 / spanX) * W);
+        const islW = Math.max(12, ((ihx * 2) / spanX) * W);
+        const islH = Math.max(8, ((ihz * 2) / spanX) * W);
+        // Turquoise surrounding lagoon
+        ctx.fillStyle = "rgba(22, 194, 213, 0.36)";
+        ctx.strokeStyle = "#38bdf8"; ctx.lineWidth = 2.0;
+        ctx.beginPath(); ctx.ellipse(hx, hy, lagW * 0.5, lagH * 0.5, 0, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+        // Lush green Ostrov Solnechny island core
+        ctx.fillStyle = "rgba(74, 158, 86, 0.72)";
+        ctx.strokeStyle = "#fde68a"; ctx.lineWidth = 1.6;
+        ctx.fillRect(hx - islW * 0.5, hy - islH * 0.5, islW, islH);
+        ctx.strokeRect(hx - islW * 0.5, hy - islH * 0.5, islW, islH);
+        // West Solnechnaya Arch Bridge
+        const [bx0, by0] = this._toPx(hd.x + (hd.bridgeStartX || -352), hd.z, W, H);
+        const [bx1, by1] = this._toPx(hd.x + (hd.bridgeEndX || -224), hd.z, W, H);
+        ctx.strokeStyle = "#f8fafc"; ctx.lineWidth = Math.max(2.6, (14 / spanX) * W);
+        ctx.beginPath(); ctx.moveTo(bx0, by0); ctx.lineTo(bx1, by1); ctx.stroke();
+        // When zoomed in, draw Solnechnaya Boulevard, 10 plots, Water Park & Café!
+        if (this.zoom >= 4.5 && this.game && this.game.housingDistrict && this.game.housingDistrict.plots) {
+          const [sx0, sy0] = this._toPx(hd.x - 220, hd.z, W, H);
+          const [sx1, sy1] = this._toPx(hd.x + 135, hd.z, W, H);
           ctx.strokeStyle = "#94a3b8"; ctx.lineWidth = Math.max(2, (11 / spanX) * W);
           ctx.beginPath(); ctx.moveTo(sx0, sy0); ctx.lineTo(sx1, sy1); ctx.stroke();
           const pW = Math.max(4, (36 / spanX) * W), pH = Math.max(3, (30 / spanX) * W);
           for (const pl of this.game.housingDistrict.plots) {
             const [plx, ply] = this._toPx(pl.gx, pl.gz, W, H);
-            ctx.fillStyle = pl.variantId ? (pl.ownerIsLocal ? "rgba(45, 224, 139, 0.72)" : "rgba(255, 209, 102, 0.72)") : "rgba(56, 189, 248, 0.35)";
+            ctx.fillStyle = pl.variantId ? (pl.ownerIsLocal ? "rgba(45, 224, 139, 0.78)" : "rgba(255, 209, 102, 0.78)") : "rgba(56, 189, 248, 0.40)";
             ctx.strokeStyle = pl.variantId ? "#ffffff" : "#38bdf8";
             ctx.lineWidth = 1.2;
             ctx.fillRect(plx - pW * 0.5, ply - pH * 0.5, pW, pH);
             ctx.strokeRect(plx - pW * 0.5, ply - pH * 0.5, pW, pH);
           }
+          // East Aqua-Kamenka Water Park marker
+          const [wpx, wpy] = this._toPx(hd.x + 182, hd.z, W, H);
+          ctx.fillStyle = "rgba(14, 165, 233, 0.65)";
+          ctx.beginPath(); ctx.arc(wpx, wpy, Math.max(5, (34 / spanX) * W), 0, Math.PI * 2); ctx.fill();
+          ctx.fillStyle = "#e0f2fe"; ctx.font = "bold 9px monospace";
+          ctx.fillText("🌊 WATER PARK", wpx - 32, wpy + 3);
+          // South Boardwalk Café marker
+          const [cfx, cfy] = this._toPx(hd.x - 76, hd.z + 88, W, H);
+          ctx.fillStyle = "#fcd34d"; ctx.font = "bold 9px monospace";
+          ctx.fillText("☕ CAFÉ", cfx - 18, cfy + 3);
         }
       }
       for (const tz of (KK.SMOOTH_TARMAC_ZONES || [])) {

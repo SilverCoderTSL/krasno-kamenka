@@ -28,6 +28,7 @@ KK.HousingDistrict = class HousingDistrict {
     this._initSharedAssets();
     this._buildStreetGrid();
     this._initPlots();
+    if (this._initResortIsland) this._initResortIsland();
   }
 
   _makeCanvasTex(drawFn, w = 128, h = 128, repX = 2, repY = 2) {
@@ -304,8 +305,8 @@ KK.HousingDistrict = class HousingDistrict {
       this._addStylizedTree(grp, ex + 2.0, 0.30, -1.6, 0.90, false);
     }
 
-    // North-West Connector Road leading cleanly toward Outpost East & Kamenka HQ!
-    this._addBox(grp, 11.2, 0.14, 72, this.mats.asphaltPlain, -126, 0.05, -42);
+    // East Travertine Promenade connecting East Cul-de-Sac directly into Aqua-Kamenka Water Park!
+    this._addBox(grp, 18, 0.18, 12.0, this.mats.paverWarm, 142, 0.08, 0);
 
     // Sleek Modern Boulevard Streetlamps & Planter Trees (emissive LED heads, 0 PointLights!)
     for (let x = -108; x <= 108; x += 36) {
@@ -554,13 +555,22 @@ KK.HousingDistrict = class HousingDistrict {
     this._addBox(pivot, 0.16, 0.06, 0.12, this.mats.brass, 0, 1.05, doorW - 0.18);
     dynGrp.add(pivot);
 
-    const doorObj = { pivot, baseRotY: ang, open: false, openFrac: 0, label };
+    const p1xD = mx - ux * (doorW * 0.5), p1zD = mz - uz * (doorW * 0.5);
+    const p2xD = mx + ux * (doorW * 0.5), p2zD = mz + uz * (doorW * 0.5);
+    const doorObj = {
+      pivot, baseRotY: ang, open: false, openFrac: 0, label,
+      minX: Math.min(p1xD, p2xD) - 0.18, maxX: Math.max(p1xD, p2xD) + 0.18,
+      minZ: Math.min(p1zD, p2zD) - 0.18, maxZ: Math.max(p1zD, p2zD) + 0.18,
+      minY: yBase, maxY: yBase + doorH
+    };
     plot.doors.push(doorObj);
 
     const dW = this._plotLocalToWorld(plot, mx, yBase + 1.1, mz);
     plot.interactables.push({
       type: "door", plot, doorObj, x: dW.x, y: dW.y, z: dW.z, radius: 2.6,
-      getLabel: () => `${doorObj.open ? "🚪 [F] Close" : "🚪 [F] Open"} ${label}`
+      getLabel: () => (plot.locked && !plot.ownerIsLocal)
+        ? `🔔 [F] Ring Doorbell (${plot.customName || ("Plot #" + plot.id)} — Locked)`
+        : `${doorObj.open ? "🚪 [F] Close" : "🚪 [F] Open"} ${label}`
     });
 
     // Add wall colliders ONLY for the solid left/right piers (doorway itself is walkable!)
@@ -647,6 +657,19 @@ KK.HousingDistrict = class HousingDistrict {
     // Nightstand + table lamp
     this._addBox(g, 0.56, 0.56, 0.52, this.mats.bedFrame, 1.32, 0.28, -0.82);
     this._addBox(g, 0.26, 0.26, 0.26, this.mats.lampOn, 1.32, 0.72, -0.82);
+    // Cozy Master Bedroom Wardrobe ([F] Change Outfit / Character Customizer!)
+    if (bedName && bedName.toLowerCase().includes("master")) {
+      this._addBox(g, 1.15, 2.05, 0.58, this.mats.cedarSiding, -1.65, 1.02, -0.82);
+      this._addBox(g, 0.06, 0.42, 0.06, this.mats.brass, -1.52, 1.10, -0.50);
+      this._addBox(g, 0.06, 0.42, 0.06, this.mats.brass, -1.78, 1.10, -0.50);
+      const wx = x + Math.cos(ry) * (-1.65) + Math.sin(ry) * (-0.82);
+      const wz = z - Math.sin(ry) * (-1.65) + Math.cos(ry) * (-0.82);
+      const wrW = this._plotLocalToWorld(plot, wx, yFloor + 1.0, wz);
+      plot.interactables.push({
+        type: "wardrobe", plot, x: wrW.x, y: wrW.y, z: wrW.z, radius: 2.3,
+        getLabel: () => `👔 [F] Open Bedroom Wardrobe (Change Outfit & Colors)`
+      });
+    }
     intGrp.add(g);
 
     const wP = this._plotLocalToWorld(plot, x, yFloor + 0.65, z);
@@ -1208,8 +1231,19 @@ KK.HousingDistrict = class HousingDistrict {
   // WALKABLE FLOORS, STAIRS, WALL COLLISIONS & POOL DETECTION
   // ==========================================================================
   getFloorHeightAt(gx, gz, curY) {
-    if (Math.abs(gx - this.cfg.x) > 155 || Math.abs(gz - this.cfg.z) > 95) return null;
+    if (Math.abs(gx - this.cfg.x) > 375 || Math.abs(gz - this.cfg.z) > 225) return null;
     let bestY = null;
+    // 1. Check Resort Island Floor Zones (Café, Beach Stage, 12m Slide Launch Deck!)
+    if (this.islandFloorZones && this.islandFloorZones.length > 0) {
+      const lx = gx - this.cfg.x, lz = gz - this.cfg.z;
+      for (let i = 0; i < this.islandFloorZones.length; i++) {
+        const fz = this.islandFloorZones[i];
+        if (lx < fz.minX || lx > fz.maxX || lz < fz.minZ || lz > fz.maxZ) continue;
+        const fy = this.baseH + fz.y;
+        if (fy <= curY + 1.35 && (bestY === null || fy > bestY)) bestY = fy;
+      }
+    }
+    // 2. Check House Plot Floors & Walkable Staircases
     for (let i = 0; i < this.plots.length; i++) {
       const plot = this.plots[i];
       if (!plot.variantId || plot.floorZones.length === 0) continue;
@@ -1235,9 +1269,45 @@ KK.HousingDistrict = class HousingDistrict {
   }
 
   resolveWallCollision(playerFoot) {
-    if (!playerFoot || Math.abs(playerFoot.x - this.cfg.x) > 155 || Math.abs(playerFoot.z - this.cfg.z) > 95) return;
+    if (!playerFoot || Math.abs(playerFoot.x - this.cfg.x) > 375 || Math.abs(playerFoot.z - this.cfg.z) > 225) return;
+    if (playerFoot.slideRide || playerFoot.diveArc) return;
     const pRad = 0.42;
     const relY = (playerFoot.y || this.baseH) - this.baseH;
+
+    // 1. Resort Island Building Walls, Café, Gatehouse, Water Park Tower, Closed Island Doors & Bridge Guardrails
+    if (this.islandColliders && this.islandColliders.length > 0) {
+      let lx = playerFoot.x - this.cfg.x;
+      let lz = playerFoot.z - this.cfg.z;
+      let hit = false;
+      const pushBox = (c) => {
+        if (relY + 1.5 < c.minY || relY > c.maxY - 0.15) return;
+        if (lx > c.minX - pRad && lx < c.maxX + pRad && lz > c.minZ - pRad && lz < c.maxZ + pRad) {
+          const penL = Math.abs(lx - (c.minX - pRad));
+          const penR = Math.abs((c.maxX + pRad) - lx);
+          const penN = Math.abs(lz - (c.minZ - pRad));
+          const penS = Math.abs((c.maxZ + pRad) - lz);
+          const m = Math.min(penL, penR, penN, penS);
+          if (m === penL) lx = c.minX - pRad;
+          else if (m === penR) lx = c.maxX + pRad;
+          else if (m === penN) lz = c.minZ - pRad;
+          else lz = c.maxZ + pRad;
+          hit = true;
+        }
+      };
+      for (let i = 0; i < this.islandColliders.length; i++) pushBox(this.islandColliders[i]);
+      if (this.islandDoors) {
+        for (let i = 0; i < this.islandDoors.length; i++) {
+          const dr = this.islandDoors[i];
+          if (dr.openFrac < 0.35) pushBox(dr);
+        }
+      }
+      if (hit) {
+        playerFoot.x = this.cfg.x + lx;
+        playerFoot.z = this.cfg.z + lz;
+      }
+    }
+
+    // 2. All 10 House Plots (Exterior Walls, Interior Room Partitions & Closed Doors!)
     for (let i = 0; i < this.plots.length; i++) {
       const plot = this.plots[i];
       if (!plot.variantId || plot.wallBoxes.length === 0) continue;
@@ -1260,6 +1330,25 @@ KK.HousingDistrict = class HousingDistrict {
           pushed = true;
         }
       }
+      if (plot.doors) {
+        for (let d = 0; d < plot.doors.length; d++) {
+          const dr = plot.doors[d];
+          if (dr.openFrac >= 0.35 || dr.minX === undefined) continue;
+          if (relY + 1.5 < dr.minY || relY > dr.maxY - 0.15) continue;
+          if (loc.x > dr.minX - pRad && loc.x < dr.maxX + pRad && loc.z > dr.minZ - pRad && loc.z < dr.maxZ + pRad) {
+            const penL = Math.abs(loc.x - (dr.minX - pRad));
+            const penR = Math.abs((dr.maxX + pRad) - loc.x);
+            const penN = Math.abs(loc.z - (dr.minZ - pRad));
+            const penS = Math.abs((dr.maxZ + pRad) - loc.z);
+            const m = Math.min(penL, penR, penN, penS);
+            if (m === penL) loc.x = dr.minX - pRad;
+            else if (m === penR) loc.x = dr.maxX + pRad;
+            else if (m === penN) loc.z = dr.minZ - pRad;
+            else loc.z = dr.maxZ + pRad;
+            pushed = true;
+          }
+        }
+      }
       if (pushed) {
         const w = this._plotLocalToWorld(plot, loc.x, 0, loc.z);
         playerFoot.x = w.x;
@@ -1269,7 +1358,11 @@ KK.HousingDistrict = class HousingDistrict {
   }
 
   isInAnyPool(gx, gz) {
-    if (Math.abs(gx - this.cfg.x) > 155 || Math.abs(gz - this.cfg.z) > 95) return false;
+    if (Math.abs(gx - this.cfg.x) > 250 || Math.abs(gz - this.cfg.z) > 150) return false;
+    // Check Water Park Splashdown & Dive Pools
+    const lx = gx - this.cfg.x, lz = gz - this.cfg.z;
+    if (lx >= 162 && lx <= 186 && lz >= -3 && lz <= 11) return true;
+    if (lx >= 197 && lx <= 211 && lz >= -12 && lz <= 4) return true;
     for (let i = 0; i < this.plots.length; i++) {
       const plot = this.plots[i];
       if (!plot.poolBox) continue;
@@ -1285,8 +1378,21 @@ KK.HousingDistrict = class HousingDistrict {
   // NEARBY [F] INTERACTION DISCOVERY & EXECUTION
   // ==========================================================================
   findNearestInteractable(gx, gy, gz) {
-    if (Math.abs(gx - this.cfg.x) > 155 || Math.abs(gz - this.cfg.z) > 95) return null;
+    if (Math.abs(gx - this.cfg.x) > 375 || Math.abs(gz - this.cfg.z) > 225) return null;
     let best = null, bestD = Infinity;
+
+    // 1. Check Resort Island Interactables (Water Slides, High-Dive, Café, Gatehouse, Beach Stage, Pier Fireworks!)
+    if (this.islandInteractables) {
+      for (let i = 0; i < this.islandInteractables.length; i++) {
+        const it = this.islandInteractables[i];
+        const dy = Math.abs((gy + 1.0) - it.y);
+        if (dy > 2.6) continue;
+        const d = Math.hypot(gx - it.x, gz - it.z);
+        if (d <= it.radius && d < bestD) { bestD = d; best = it; }
+      }
+    }
+
+    // 2. Check All 10 House Plots
     for (let i = 0; i < this.plots.length; i++) {
       const plot = this.plots[i];
       if (Math.abs(gx - plot.gx) > 28 || Math.abs(gz - plot.gz) > 28) continue;
@@ -1306,6 +1412,91 @@ KK.HousingDistrict = class HousingDistrict {
   interact(item, game) {
     if (!item || !game) return false;
     const plot = item.plot;
+
+    // ── RESORT ISLAND & WATER PARK INTERACTABLES ──
+    if (item.type === "island_door") {
+      item.doorObj.open = !item.doorObj.open;
+      if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
+      return true;
+    }
+    if (item.type === "security_gate") {
+      this.gateOpen = !this.gateOpen;
+      if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
+      if (game.ui) game.ui.toast(`🚧 Ostrov Solnechny Security Gate ${this.gateOpen ? "RAISED (Open)" : "LOWERED (Closed)"}`);
+      return true;
+    }
+    if (item.type === "cafe_counter") {
+      game._activeKitchenLabel = "Kamenka Café & Aqua-Kamenka Bakery";
+      if (game.ui && game.ui.openModal) game.ui.openModal("kitchen");
+      return true;
+    }
+    if (item.type === "beach_party_dj") {
+      this.beachPartyOn = !this.beachPartyOn;
+      if (this.beachStageLights) this.beachStageLights.visible = this.beachPartyOn;
+      if (this.beachPartyOn) {
+        game.homeBuffs = game.homeBuffs || {};
+        game.homeBuffs.partyHype = 720;
+        if (this.launchFireworksSalvo) this.launchFireworksSalvo(76, 102, 5);
+        if (game.ui) game.ui.toast("🎉 ISLAND BEACH PARTY STARTED! Lights + Fireworks + +20% Delivery Pay (12m)!");
+        if (game.network && game.network.send) {
+          game.network.send({ type: "chat_msg", sender: "OSTROV SOLNECHNY", text: `🎉 ${game.network.callsign || "A player"} started a BEACH PARTY at Solnechny Boardwalk Stage!`, system: true });
+        }
+      } else if (game.ui) {
+        game.ui.toast("Island beach party ended.");
+      }
+      return true;
+    }
+    if (item.type === "climb_slide_tower") {
+      if (game.playerFoot) {
+        game.playerFoot.x = item.destX;
+        game.playerFoot.y = item.destY;
+        game.playerFoot.z = item.destZ;
+        if (game.ui) game.ui.toast("🪜 Climbed to the 12m Slide Launch Deck! Pick Blue Spiral or Orange Turbo Drop!");
+      }
+      return true;
+    }
+    if (item.type === "water_slide") {
+      if (game.playerFoot) {
+        game.playerFoot.seated = null;
+        game.playerFoot.slideRide = {
+          name: item.slideName,
+          pts: item.pts,
+          t: 0,
+          dur: item.slideName.includes("Spiral") ? 4.4 : 2.8,
+          originX: this.cfg.x,
+          originY: this.baseH,
+          originZ: this.cfg.z
+        };
+        if (game.ui) game.ui.toast(`🌊 WOOHOO! Riding ${item.slideName}!`);
+      }
+      return true;
+    }
+    if (item.type === "high_dive") {
+      if (game.playerFoot) {
+        game.playerFoot.seated = null;
+        game.playerFoot.diveArc = {
+          sx: item.startX, sy: item.startY, sz: item.startZ,
+          ex: item.endX, ey: item.endY, ez: item.endZ,
+          t: 0, dur: 1.55
+        };
+        if (game.ui) game.ui.toast("🤸 CANNONBALL from the 12m High-Dive Tower!");
+      }
+      return true;
+    }
+    if (item.type === "launch_fireworks") {
+      if (this.launchFireworksSalvo) this.launchFireworksSalvo(268, 0, 6);
+      if (game.ui) game.ui.toast("🎆 Lagoon Beach Fireworks launched over Ostrov Solnechny!");
+      return true;
+    }
+    if (item.type === "wardrobe") {
+      if (game.ui && game.ui.openModal) {
+        game.ui.openModal("account");
+        game.ui.toast("👔 Wardrobe opened — customize your character outfit & colors!");
+      }
+      return true;
+    }
+
+    // ── HOUSE PLOT INTERACTABLES ──
     if (item.type === "plot_sign") {
       game._activeHousePlotId = plot.id;
       if (game.ui && game.ui.openModal) game.ui.openModal("house_plot");
@@ -1313,7 +1504,8 @@ KK.HousingDistrict = class HousingDistrict {
     }
     if (item.type === "door") {
       if (plot.locked && !plot.ownerIsLocal) {
-        if (game.ui) game.ui.toast(`🔒 Plot #${plot.id} is locked by ${plot.ownerName}!`, true);
+        if (game.audio && game.audio.playCash) game.audio.playCash();
+        if (game.ui) game.ui.toast(`🔔 Ding-dong! Rang doorbell at ${plot.customName || ("Plot #" + plot.id)} (Locked by ${plot.ownerName})`);
         return true;
       }
       item.doorObj.open = !item.doorObj.open;
@@ -1383,9 +1575,10 @@ KK.HousingDistrict = class HousingDistrict {
     if (plot.partyOn) {
       game.homeBuffs = game.homeBuffs || {};
       game.homeBuffs.partyHype = 600;
-      if (game.ui) game.ui.toast(`🎉 HOUSE PARTY STARTED AT PLOT #${plot.id}! (+20% Party Hype Buff!)`);
+      if (this.launchFireworksSalvo) this.launchFireworksSalvo(plot.lx, plot.lz, 4);
+      if (game.ui) game.ui.toast(`🎉 HOUSE PARTY STARTED AT ${plot.customName || ("PLOT #" + plot.id)}! (+20% Party Hype Buff!)`);
       if (game.network && game.network.send) {
-        game.network.send({ type: "chat_msg", sender: "KAMENKA PINES", text: `🎉 ${game.network.callsign || "A player"} is throwing a HOUSE PARTY at Plot #${plot.id}! Pull up!`, system: true });
+        game.network.send({ type: "chat_msg", sender: "OSTROV SOLNECHNY", text: `🎉 ${game.network.callsign || "A player"} is throwing a HOUSE PARTY at ${plot.customName || ("Plot #" + plot.id)}! Pull up!`, system: true });
       }
     } else if (game.ui) {
       game.ui.toast(`Plot #${plot.id} house party ended.`);
@@ -1393,7 +1586,7 @@ KK.HousingDistrict = class HousingDistrict {
   }
 
   // ==========================================================================
-  // PER-FRAME UPDATE (Door Animations, 85m Interior LOD, Shared Room Light, Pool Buff)
+  // PER-FRAME UPDATE (Door Animations, 85m Interior LOD, Shared Room Light, Pool & Resort!)
   // ==========================================================================
   update(dt, focusGx, focusGz, game) {
     const distDistrict = Math.hypot(focusGx - this.cfg.x, focusGz - this.cfg.z);
@@ -1403,6 +1596,8 @@ KK.HousingDistrict = class HousingDistrict {
       this.sharedRoomLight.intensity = 0;
       return;
     }
+
+    if (this._updateResortIsland) this._updateResortIsland(dt, focusGx, focusGz, game);
 
     let litX = 0, litY = 0, litZ = 0, litFound = false;
     const pGx = (game && game.onFoot && game.playerFoot) ? game.playerFoot.x : focusGx;
