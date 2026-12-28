@@ -115,6 +115,31 @@ KK.ParticleSystem = class ParticleSystem {
     this.cr[i] = r; this.cg[i] = g; this.cb[i] = b;
   }
 
+  // Zero-GC Water Splash Plume & Mist Burst (Pools, Slides, High-Dive, Water Cannon, Tipping Bucket, Misters!)
+  spawnWaterSplash(gx, gy, gz, count = 16) {
+    if (this.budget <= 0) return;
+    const n = Math.max(2, Math.min(40, count | 0));
+    const isBig = n >= 16;
+    for (let k = 0; k < n; k++) {
+      const ang = (k / n) * Math.PI * 2 + (Math.random() - 0.5) * 0.45;
+      const spd = (isBig ? 1.6 : 0.8) + Math.random() * (isBig ? 4.4 : 2.1);
+      const vx = Math.cos(ang) * spd;
+      const vz = Math.sin(ang) * spd;
+      const vy = (isBig ? 2.8 : 1.4) + Math.random() * (isBig ? 6.2 : 2.8);
+      const isFoam = (k % 2 === 0);
+      const r = isFoam ? 0.92 : 0.36;
+      const g = isFoam ? 0.98 : 0.88;
+      const b = 1.0;
+      const life = (isBig ? 0.55 : 0.36) + Math.random() * 0.35;
+      this.emitRGB(
+        gx + (Math.random() - 0.5) * 0.6,
+        gy + Math.random() * 0.25,
+        gz + (Math.random() - 0.5) * 0.6,
+        vx, vy, vz, r, g, b, life, -11.5, 0.85
+      );
+    }
+  }
+
   emitWheelSpray(wheels, vehicle, weather, dt) {
     if (this.budget <= 0) return;
     this.emitCooldown -= dt;
