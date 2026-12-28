@@ -651,11 +651,28 @@ KK.AvatarBuilder = {
       wingL = makeAngelWing(1);
       wingR = makeAngelWing(-1);
     } else if (backItem === "cyber_wings") {
+      // UPGRADED HOLOGRAPHIC CYBER-MECHA WINGS (Titanium Articulated Spine + Thruster Nodes + 5 Translucent Neon Energy Blades!)
+      const matHolo = trackOwned(new THREE.MeshBasicMaterial({
+        color: prof.accentColor || "#38bdf8", transparent: true, opacity: 0.72, side: THREE.DoubleSide
+      }));
       const makeCyberWing = (s) => {
         const wPiv = new THREE.Group();
-        wPiv.position.set(s * 0.10, 0.48, backZ - 0.03);
-        for (let b = 0; b < 4; b++) {
-          addPartBox(wPiv, 0.50 - b * 0.08, 0.065, 0.025, matAccentGlow, s * (0.28 - b * 0.03), 0.14 - b * 0.12, -0.05, 0, -s * 0.34, s * (0.34 - b * 0.22));
+        wPiv.position.set(s * 0.09, 0.50, backZ - 0.02);
+        // Dark titanium mechanical shoulder mount & articulated upper/lower wing struts
+        addPartBox(wPiv, 0.10, 0.14, 0.07, SMat.polTrim, s * 0.05, 0.02, 0);
+        addPartBox(wPiv, 0.05, 0.05, 0.08, matAccentGlow, s * 0.05, 0.02, -0.01); // glowing core node
+        addPartBox(wPiv, 0.42, 0.048, 0.042, SMat.polTrim, s * 0.24, 0.16, -0.05, 0, -s * 0.30, s * 0.44);
+        addPartBox(wPiv, 0.36, 0.038, 0.036, SMat.wrench,  s * 0.50, 0.24, -0.13, 0, -s * 0.42, s * 0.04);
+        // 5 swept translucent holographic energy feather-blades + glowing edge ribs!
+        for (let b = 0; b < 5; b++) {
+          const u = b / 4;
+          const bLen = 0.58 - u * 0.20;
+          const bx = s * (0.56 - u * 0.28);
+          const by = 0.18 - u * 0.42;
+          const bz = -0.14 + u * 0.07;
+          const rz = s * (0.26 - u * 0.78);
+          addPartBox(wPiv, bLen, 0.085, 0.014, matHolo, bx, by, bz, 0, -s * (0.36 - u * 0.12), rz);
+          addPartBox(wPiv, bLen * 0.92, 0.018, 0.022, matAccentGlow, bx, by + 0.036, bz, 0, -s * (0.36 - u * 0.12), rz);
         }
         torsoPiv.add(wPiv);
         return wPiv;
@@ -719,20 +736,32 @@ KK.AvatarBuilder = {
         noz.position.set(s * 0.12, 0.12, backZ - 0.12); torsoPiv.add(noz);
       }
     } else if (backItem === "shark_fin") {
-      const fin = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.14, 0.46, 4)), matAccent);
-      fin.position.set(0, 0.42, backZ - 0.12);
-      fin.rotation.x = -0.85;
-      fin.scale.set(0.32, 1.0, 1.15);
-      torsoPiv.add(fin);
+      // Sculpted Curved Dorsal Shark Fin (sweeps UP and BACK naturally!)
+      const finMat = trackOwned(new THREE.MeshStandardMaterial({ color: 0x64748b, roughness: 0.45 }));
+      const finGrp = new THREE.Group();
+      finGrp.position.set(0, 0.34, backZ - 0.04);
+      const baseFin = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.14, 0.34, 4)), finMat);
+      baseFin.scale.set(0.28, 1.0, 1.35);
+      baseFin.position.set(0, 0.12, -0.06);
+      baseFin.rotation.x = -0.35; // tilts cleanly UP & slightly BACK
+      const tipFin = new THREE.Mesh(trackOwned(new THREE.ConeGeometry(0.085, 0.26, 4)), finMat);
+      tipFin.scale.set(0.24, 1.0, 1.20);
+      tipFin.position.set(0, 0.28, -0.17);
+      tipFin.rotation.x = -0.82; // graceful swept-back shark tip!
+      finGrp.add(baseFin, tipFin);
+      torsoPiv.add(finGrp);
     }
 
     // ── 5 NECK & SHOULDER BUDDY FLAIR (Cleanly Seated Outside Outerwear!) ──
     let shibaTail = null;
     const neckItem = prof.neckItem || "none";
     if (neckItem === "chain") {
-      const ch = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.145, 0.018, 6, 14)), SMat.polGold);
-      ch.rotation.x = Math.PI * 0.40; ch.position.set(0, 0.59, 0.09); torsoPiv.add(ch);
-      addPartBox(torsoPiv, 0.072, 0.072, 0.024, SMat.polGold, 0, 0.45, frontZ + 0.02);
+      // Properly draped Gold Chain: wraps UP behind collar & hangs DOWN across the front chest!
+      const ch = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.165, 0.017, 6, 16)), SMat.polGold);
+      ch.rotation.x = Math.PI * 0.68;
+      ch.position.set(0, 0.56, 0.035);
+      torsoPiv.add(ch);
+      addPartBox(torsoPiv, 0.072, 0.072, 0.024, SMat.polGold, 0, 0.44, frontZ + 0.02, 0, 0, Math.PI * 0.25);
     } else if (neckItem === "scarf") {
       const sc = new THREE.Mesh(trackOwned(new THREE.TorusGeometry(0.155, 0.048, 8, 14)), matAccent);
       sc.rotation.x = Math.PI * 0.5; sc.position.set(0, 0.66, 0); torsoPiv.add(sc);
