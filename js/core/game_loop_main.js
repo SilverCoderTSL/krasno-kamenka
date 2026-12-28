@@ -520,6 +520,15 @@ Object.assign(KK.Game.prototype, {
           this.playerFoot.y = da.sy * (1 - u * u) + da.ey * (u * u) + Math.sin(u * Math.PI) * 2.4;
           this.playerFoot.yaw = Math.atan2(da.ex - da.sx, da.ez - da.sz);
         }
+      } else if (this.playerFoot && this.playerFoot.sleeping) {
+        if (isMoving || this.keys.Space) {
+          this.playerFoot.sleeping = null;
+        } else {
+          this.playerFoot.x = this.playerFoot.sleeping.x;
+          this.playerFoot.y = this.playerFoot.sleeping.y;
+          this.playerFoot.z = this.playerFoot.sleeping.z;
+          this.playerFoot.yaw = this.playerFoot.sleeping.yaw;
+        }
       } else if (this.playerFoot && this.playerFoot.seated) {
         if (isMoving || this.keys.Space) {
           this.playerFoot.seated = null;
@@ -531,7 +540,7 @@ Object.assign(KK.Game.prototype, {
         }
       }
 
-      if (this.playerFoot && (this.playerFoot.seated || this.playerFoot.slideRide || this.playerFoot.diveArc)) {
+      if (this.playerFoot && (this.playerFoot.seated || this.playerFoot.sleeping || this.playerFoot.slideRide || this.playerFoot.diveArc)) {
         // Seated or riding water slide / high-dive — skip normal ground gravity & movement
       } else if (this.walkingOnBoat && this.boats) {
         // Walk freely in boat-local coordinates on a moving ship deck!
@@ -695,6 +704,7 @@ Object.assign(KK.Game.prototype, {
         }
       }
       if (this.playerFoot.repairingTimer > 0) this.playerFoot.repairingTimer -= dt;
+      if (this.playerFoot.cookingTimer > 0) this.playerFoot.cookingTimer = Math.max(0, this.playerFoot.cookingTimer - dt);
       // Live vertical gun & flashlight pitch tracking!
       const tgtPitch = (this.equippedWeaponId || this.flashlightOn) ? Math.max(-1.05, Math.min(1.15, -this.camOrbitPitch)) : 0;
       this.footAimPitch += (tgtPitch - this.footAimPitch) * Math.min(1, dt * 18);
@@ -717,6 +727,9 @@ Object.assign(KK.Game.prototype, {
           aimPitch: this.footAimPitch,
           isJumping: this._footJumpY > 0.08,
           isCrouching,
+          isSitting: !!this.playerFoot.seated,
+          isSleeping: !!this.playerFoot.sleeping,
+          isCooking: (this.playerFoot.cookingTimer || 0) > 0,
           hasArmor: (this.playerArmor || 0) > 0,
           armorTier: this.playerArmorTier || null,
           flashlightOn: !!this.flashlightOn

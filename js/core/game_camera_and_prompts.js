@@ -181,6 +181,9 @@ Object.assign(KK.Game.prototype, {
         else if (dTruck < 6.5) prompt = "[F] Enter Your Rig  •  [T] Hook Winch";
         else if (nearFrCar) prompt = `[Shift+V] Ride Shotgun with ${nearFrCar.callsign}${nearFrCar.onFoot ? "  •  [F] Co-op Pit Crew" : ""}`;
       }
+      if (!prompt && this.playerFoot && this.playerFoot.sleeping) {
+        prompt = `🛏️ Sleeping in ${this.playerFoot.sleeping.label || "Bed"} — Move [WASD] or press [Space] to get up`;
+      }
       if (!prompt && this.playerFoot && this.playerFoot.seated) {
         prompt = `🛋️ Sitting on ${this.playerFoot.seated.label || "Seat"} — Move [WASD] or press [Space] to stand up`;
       }

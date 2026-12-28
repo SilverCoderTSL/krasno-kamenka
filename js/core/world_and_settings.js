@@ -656,6 +656,7 @@ Object.assign(KK.Game.prototype, {
       if (cost > 0) this.money -= cost;
     }
     this.foodInventory[recipeId] = cur + 1;
+    if (this.playerFoot) this.playerFoot.cookingTimer = 2.6;
     if (this.audio && this.audio.playCash) this.audio.playCash();
     this.ui.toast(`🍳 Cooked ${rec.icon} ${rec.name}! Stored in [E] Inventory (${cur + 1}/${maxStack}) — eat anywhere outside!`);
     this._saveProgress(true);

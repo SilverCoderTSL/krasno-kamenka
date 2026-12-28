@@ -20,9 +20,13 @@ KK.HousingDistrict = class HousingDistrict {
     else scene.add(this.rootGroup);
 
     // 1 single shared interior warm bounce PointLight (ZERO per-house PointLights -> 60 FPS!)
-    this.sharedRoomLight = new THREE.PointLight(0xffe4b5, 0, 18, 1.45);
+    this.sharedRoomLight = new THREE.PointLight(0xffe4b5, 0, 22, 1.35);
     this.sharedRoomLight.visible = true;
     this.rootGroup.add(this.sharedRoomLight);
+    // Warm golden outdoor street/plaza night light (tracks player across Ostrov Solnechny at night — 0 shader recompiles!)
+    this.islandNightLight = new THREE.PointLight(0xffd28a, 0, 88, 1.25);
+    this.islandNightLight.visible = true;
+    this.rootGroup.add(this.islandNightLight);
     this.activePlotRadioStation = 0;
 
     this.plots = [];
@@ -309,26 +313,49 @@ KK.HousingDistrict = class HousingDistrict {
       this._addBox(grp, streetLen, 0.22, 3.2, this.mats.sidewalk, 0, 0.08, sz);
     }
 
-    // East & West Landscaped Cul-de-Sac Turnaround Pads with Centerpiece Pines & Warm Ring Light
+    // Revamped Smooth 32-Segment Circular Roundabouts at West (-128) & East (+128) Ends!
     for (const ex of [-128, 128]) {
-      const pad = new THREE.Mesh(new THREE.CylinderGeometry(14.0, 14.0, 0.14, 20), this.mats.asphaltPlain);
-      pad.position.set(ex, 0.05, 0);
+      const outerApron = new THREE.Mesh(new THREE.CylinderGeometry(17.8, 18.0, 0.12, 32), this.mats.sidewalk);
+      outerApron.position.set(ex, 0.04, 0);
+      grp.add(outerApron);
+      const pad = new THREE.Mesh(new THREE.CylinderGeometry(16.4, 16.4, 0.16, 32), this.mats.asphaltPlain);
+      pad.position.set(ex, 0.06, 0);
       grp.add(pad);
-      const curb = new THREE.Mesh(new THREE.CylinderGeometry(5.2, 5.4, 0.30, 16), this.mats.paverWarm);
-      curb.position.set(ex, 0.14, 0);
+      // Clean circular dashed white roundabout lane markings (12 segments around r=11.4m)
+      for (let d = 0; d < 12; d++) {
+        const ang = (d / 12) * Math.PI * 2;
+        this._addBox(grp, 2.2, 0.04, 0.24, this.mats.crosswalk, ex + Math.cos(ang) * 11.4, 0.15, Math.sin(ang) * 11.4, -ang + Math.PI * 0.5);
+      }
+      // Raised circular stone curb + glowing warm LED ring + flowerbed + centerpiece lantern obelisk!
+      const curb = new THREE.Mesh(new THREE.CylinderGeometry(6.2, 6.5, 0.34, 28), this.mats.paverWarm);
+      curb.position.set(ex, 0.18, 0);
       grp.add(curb);
-      const island = new THREE.Mesh(new THREE.CylinderGeometry(4.6, 4.8, 0.36, 16), this.mats.grassPad);
-      island.position.set(ex, 0.16, 0);
+      const glowRing = new THREE.Mesh(new THREE.RingGeometry(6.15, 6.45, 28), this.mats.ledWarm);
+      glowRing.rotation.x = -Math.PI * 0.5;
+      glowRing.position.set(ex, 0.36, 0);
+      grp.add(glowRing);
+      const island = new THREE.Mesh(new THREE.CylinderGeometry(5.6, 5.8, 0.42, 24), this.mats.grassPad);
+      island.position.set(ex, 0.22, 0);
       grp.add(island);
-      this._addStylizedTree(grp, ex, 0.30, 0, 1.35, true);
-      this._addStylizedTree(grp, ex - 2.1, 0.30, 1.5, 0.85, false);
-      this._addStylizedTree(grp, ex + 2.0, 0.30, -1.6, 0.90, false);
+      // Ornamental flower ring around centerpiece
+      const flMats = [this.mats.blossomPink, this.mats.flowerGold, this.mats.flowerViolet];
+      for (let f = 0; f < 8; f++) {
+        const fa = (f / 8) * Math.PI * 2;
+        const bush = new THREE.Mesh(new THREE.DodecahedronGeometry(0.65, 0), flMats[f % flMats.length]);
+        bush.position.set(ex + Math.cos(fa) * 3.8, 0.58, Math.sin(fa) * 3.8);
+        grp.add(bush);
+      }
+      // Glowing lantern obelisk centerpiece
+      this._addBox(grp, 1.4, 0.7, 1.4, this.mats.stoneWall, ex, 0.70, 0);
+      this._addBox(grp, 0.55, 3.4, 0.55, this.mats.darkMetal, ex, 2.75, 0);
+      this._addBox(grp, 0.85, 0.95, 0.85, this.mats.ledWarm, ex, 4.65, 0);
+      this._addBox(grp, 1.05, 0.16, 1.05, this.mats.darkMetal, ex, 5.20, 0);
     }
 
-    // East Travertine Promenade connecting East Cul-de-Sac directly into Aqua-Kamenka Water Park!
-    this._addBox(grp, 18, 0.18, 12.0, this.mats.paverWarm, 142, 0.08, 0);
+    // East Travertine Promenade connecting East Roundabout directly into Aqua-Kamenka Water Park!
+    this._addBox(grp, 22, 0.18, 12.0, this.mats.paverWarm, 144, 0.08, 0);
 
-    // Sleek Modern Boulevard Streetlamps & Planter Trees (emissive LED heads, 0 PointLights!)
+    // Sleek Modern Boulevard Streetlamps, Festive Overhead String Lights & Planter Trees!
     for (let x = -108; x <= 108; x += 36) {
       for (const sz of [-8.8, 8.8]) {
         const pole = new THREE.Mesh(new THREE.CylinderGeometry(0.09, 0.13, 5.4, 6), this.mats.darkMetal);
@@ -336,6 +363,12 @@ KK.HousingDistrict = class HousingDistrict {
         grp.add(pole);
         this._addBox(grp, 0.12, 0.10, 1.45, this.mats.darkMetal, x, 5.35, sz > 0 ? sz - 0.65 : sz + 0.65);
         this._addBox(grp, 0.44, 0.10, 0.72, this.mats.ledWarm, x, 5.26, sz > 0 ? sz - 1.15 : sz + 1.15);
+      }
+      // Festive glowing warm bulb garlands strung across the boulevard at every lamp pair!
+      for (let bi = -3; bi <= 3; bi++) {
+        const bz = bi * 2.2;
+        const sag = (1 - (bi * bi) / 10) * 0.55;
+        this._addBox(grp, 0.22, 0.22, 0.22, (Math.abs(bi) % 2 === 0) ? this.mats.ledWarm : this.mats.ledCyan, x, 5.1 - sag, bz);
       }
       // Boulevard trees between plots along sidewalk verge
       if (x > -100 && x < 100) {
@@ -1738,6 +1771,10 @@ KK.HousingDistrict = class HousingDistrict {
       return true;
     }
     if (item.type === "bed") {
+      if (game.playerFoot) {
+        game.playerFoot.seated = null;
+        game.playerFoot.sleeping = { x: item.x, y: item.y + 0.06, z: item.z, yaw: item.yaw || 0, label: item.bedName || "Bed" };
+      }
       game.playerHp = Math.max(game.playerHp || 100, 100);
       game._shellShockTimer = 0;
       game.shellshockTimer = 0;
@@ -1747,7 +1784,7 @@ KK.HousingDistrict = class HousingDistrict {
         game.weather.setEnvironment(7.5, game.weather.weather, game.weather.timeScale);
       }
       if (game.audio && game.audio.playCash) game.audio.playCash();
-      if (game.ui) game.ui.toast(`🛏️ Rested in ${item.bedName}! Full HP + WELL-RESTED (+15% Delivery Pay for 15m)`);
+      if (game.ui) game.ui.toast(`🛏️ Lying down in ${item.bedName}! Full HP + WELL-RESTED (+15% Pay) • Move [WASD] or [Space] to get up!`);
       return true;
     }
     if (item.type === "stove") {
@@ -1877,19 +1914,39 @@ KK.HousingDistrict = class HousingDistrict {
     }
     this.activePlotRadioStation = plotRadio;
 
-    // Warm bounce light inside Kamenka Café (-76, +88) or Solnechny 24/7 Mini-Mart (-114, +88) at night!
+    // Warm bounce light inside Kamenka Café (-76, +88), Solnechny 24/7 Mini-Mart (-114, +88), or Town Garage (+36, +88)!
+    const lxP = pGx - this.cfg.x, lzP = pGz - this.cfg.z;
     if (!litFound) {
-      const lxP = pGx - this.cfg.x, lzP = pGz - this.cfg.z;
       if (Math.abs(lxP - (-76)) < 9.5 && Math.abs(lzP - 88) < 6.5) {
         litFound = true; litX = -76; litY = 2.8; litZ = 88;
       } else if (Math.abs(lxP - (-114)) < 9.5 && Math.abs(lzP - 88) < 6.5) {
         litFound = true; litX = -114; litY = 2.8; litZ = 88;
+      } else if (Math.abs(lxP - 36) < 9.5 && Math.abs(lzP - 88) < 6.5) {
+        litFound = true; litX = 36; litY = 3.4; litZ = 88;
+      }
+    }
+
+    // Warm Golden Night Streetlamp & Festive Plaza Illumination across Ostrov Solnechny (never pitch-black at night!)
+    const tod = (game && game.weather && typeof game.weather.timeOfDay === "number") ? game.weather.timeOfDay : 12;
+    const isNightGlow = (tod < 6.5 || tod > 17.6);
+    const inTownBounds = lxP > -800 && lxP < 320 && Math.abs(lzP) < 220;
+
+    if (this.islandNightLight) {
+      if (isNightGlow && inTownBounds) {
+        this.islandNightLight.position.set(lxP, 9.5, lzP);
+        this.islandNightLight.intensity = 2.9;
+      } else {
+        this.islandNightLight.intensity = 0;
       }
     }
 
     if (litFound) {
       this.sharedRoomLight.position.set(litX, litY, litZ);
-      this.sharedRoomLight.intensity = 1.65;
+      this.sharedRoomLight.intensity = isNightGlow ? 2.2 : 1.45;
+    } else if (isNightGlow && inTownBounds) {
+      // Secondary warm festive fill light slightly ahead of player along the boulevard/boardwalk
+      this.sharedRoomLight.position.set(lxP + 16, 7.2, lzP);
+      this.sharedRoomLight.intensity = 1.85;
     } else {
       this.sharedRoomLight.intensity = 0;
     }

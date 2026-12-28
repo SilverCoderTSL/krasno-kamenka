@@ -1628,6 +1628,56 @@ Object.assign(KK.UIManager.prototype, {
       </div>`;
   },
 
+  _invSilhouetteSvg(kind, color = "#e2e8f0") {
+    const s = (paths) => `<svg viewBox="0 0 48 48" width="100%" height="100%" fill="none" xmlns="http://www.w3.org/2000/svg">${paths}</svg>`;
+    switch (kind) {
+      case "pistol":
+        return s(`<path d="M10 17h26v6H24l-2 4h-5l-3 10H9l3-14H10v-6z" fill="${color}"/><rect x="36" y="18" width="4" height="3" fill="${color}" opacity="0.7"/>`);
+      case "rifle":
+        return s(`<path d="M4 25l8-3h24l2-2h6v3h-6l-2 2H26l1 7h-4l-1-7h-6l-5 6H5l-1-6z" fill="${color}"/><rect x="19" y="18" width="10" height="2.5" rx="1" fill="${color}" opacity="0.7"/>`);
+      case "shotgun":
+        return s(`<path d="M4 26l9-4h28v3H21l-3 3h-5l-5 5H4v-7z" fill="${color}"/><rect x="20" y="25" width="14" height="3" rx="1" fill="${color}" opacity="0.75"/>`);
+      case "heavy":
+        return s(`<path d="M4 23h30l3-2h7v5h-7l-3-1H25v8h-7v-8H11l-4 5H4v-7z" fill="${color}"/><rect x="14" y="17" width="14" height="3" rx="1" fill="${color}" opacity="0.75"/>`);
+      case "launcher":
+        return s(`<path d="M5 21h32l6-3v12l-6-3H5v-6z" fill="${color}"/><rect x="18" y="27" width="4" height="8" rx="1" fill="${color}" opacity="0.8"/><rect x="28" y="27" width="4" height="7" rx="1" fill="${color}" opacity="0.8"/>`);
+      case "coffee":
+        return s(`<path d="M12 18h18v14a7 7 0 01-7 7h-4a7 7 0 01-7-7V18z" fill="${color}"/><path d="M30 21h4a4 4 0 010 8h-4" stroke="${color}" stroke-width="3.2"/><path d="M16 11c0 2 2 2 2 4M22 10c0 2 2 2 2 4" stroke="${color}" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>`);
+      case "croissant":
+        return s(`<path d="M9 28c2-9 10-14 15-14s13 5 15 14c-4 3-9 2-15 2s-11 1-15-2z" fill="${color}"/><path d="M18 16l-2 13M30 16l2 13" stroke="#0f172a" stroke-width="2.2" opacity="0.55"/>`);
+      case "gelato":
+        return s(`<circle cx="24" cy="17" r="9" fill="${color}"/><path d="M16 23h16l-8 19-8-19z" fill="${color}" opacity="0.78"/>`);
+      case "borscht":
+        return s(`<path d="M8 23h32a16 14 0 01-32 0z" fill="${color}"/><rect x="16" y="37" width="16" height="3" rx="1.5" fill="${color}" opacity="0.8"/><path d="M17 13c0 3 2 3 2 6M24 11c0 3 2 3 2 6M31 13c0 3 2 3 2 6" stroke="${color}" stroke-width="2.2" stroke-linecap="round" opacity="0.75"/>`);
+      case "pelmeni":
+        return s(`<ellipse cx="24" cy="31" rx="17" ry="6" fill="${color}" opacity="0.45"/><path d="M12 27c2-6 8-6 10 0H12zM21 25c2-6 8-6 10 0H21zM27 28c2-6 8-6 10 0H27z" fill="${color}"/>`);
+      case "shashlik":
+        return s(`<line x1="8" y1="39" x2="40" y2="9" stroke="${color}" stroke-width="2.6" stroke-linecap="round"/><rect x="13" y="25" width="7" height="7" rx="2" transform="rotate(-45 16.5 28.5)" fill="${color}"/><rect x="21" y="17" width="7" height="7" rx="2" transform="rotate(-45 24.5 20.5)" fill="${color}"/><rect x="29" y="10" width="6" height="6" rx="2" transform="rotate(-45 32 13)" fill="${color}"/>`);
+      case "pancakes":
+        return s(`<ellipse cx="24" cy="33" rx="15" ry="4.5" fill="${color}" opacity="0.75"/><ellipse cx="24" cy="27" rx="14" ry="4.5" fill="${color}" opacity="0.88"/><ellipse cx="24" cy="21" rx="13" ry="4.5" fill="${color}"/><rect x="21" y="15" width="6" height="4" rx="1" fill="#fde047"/>`);
+      case "feast":
+        return s(`<ellipse cx="24" cy="34" rx="17" ry="5" fill="${color}" opacity="0.45"/><path d="M12 29c0-9 6-14 14-14 7 0 11 5 11 12 0 4-3 6-7 6H16c-2.5 0-4-1.5-4-4z" fill="${color}"/><circle cx="38" cy="20" r="3" fill="${color}" opacity="0.8"/>`);
+      case "groceries":
+        return s(`<path d="M12 18h24l-2 22H14L12 18z" fill="${color}"/><path d="M17 18v-4a7 7 0 0114 0v4" stroke="${color}" stroke-width="2.8"/><circle cx="19" cy="14" r="3" fill="#22c55e"/><circle cx="29" cy="15" r="2.6" fill="#ef4444"/>`);
+      case "flashlight":
+        return s(`<path d="M10 20h17l6-4v16l-6-4H10v-8z" fill="${color}"/><path d="M35 18l7-3M35 24h8M35 30l7 3" stroke="#fde047" stroke-width="2.4" stroke-linecap="round"/>`);
+      case "flare":
+        return s(`<rect x="20" y="18" width="8" height="22" rx="2" fill="${color}"/><path d="M24 6l3 7 6-2-4 5 5 3-7-1-3 4-3-4-7 1 5-3-4-5 6 2 3-7z" fill="#fb923c"/>`);
+      case "tire":
+        return s(`<circle cx="24" cy="24" r="15" stroke="${color}" stroke-width="6"/><circle cx="24" cy="24" r="5" fill="${color}" opacity="0.75"/>`);
+      case "jerrycan":
+        return s(`<path d="M14 14h14l6 6v20H14V14z" fill="${color}"/><rect x="17" y="9" width="9" height="4" rx="1" fill="${color}" opacity="0.8"/><path d="M19 23l10 10M29 23L19 33" stroke="#0f172a" stroke-width="2.6" opacity="0.5"/>`);
+      case "wrench":
+        return s(`<path d="M31 9a8 8 0 00-7 11L11 33a3 3 0 104 4l13-13a8 8 0 0011-7l-5 5-4-4 5-5a7 7 0 00-4-4z" fill="${color}"/>`);
+      case "armor":
+        return s(`<path d="M14 10h6l4 4 4-4h6l4 8-4 4v16H14V22l-4-4 4-8z" fill="${color}"/>`);
+      case "crate":
+        return s(`<rect x="10" y="10" width="28" height="28" rx="3" stroke="${color}" stroke-width="3.2" fill="${color}" fill-opacity="0.25"/><path d="M12 12l24 24M36 12L12 36" stroke="${color}" stroke-width="2.6"/>`);
+      default:
+        return s(`<rect x="12" y="12" width="24" height="24" rx="4" fill="${color}"/>`);
+    }
+  },
+
   renderInventory() {
     const el = document.getElementById("inventory-content");
     if (!el) return;
@@ -1635,109 +1685,192 @@ Object.assign(KK.UIManager.prototype, {
     const carrying = g.playerFoot && g.playerFoot.carryingCrate ? g.playerFoot.carryingCrate.cargoType : null;
     const owned = g.ownedWeapons || { mosin: { mag: 5, reserve: 30 } };
     const eqId = g.equippedWeaponId || null;
-    const eqDef = eqId && KK.WEAPONS ? KK.WEAPONS[eqId] : null;
-    const eqSt = eqId ? owned[eqId] : null;
     const nearTown = g.world && g.playerFoot ? g.world.getNearbyTownInteraction(g.playerFoot.x, g.playerFoot.z) : null;
-
-    const weaponRows = Object.keys(owned).map((wid) => {
-      const w = KK.WEAPONS && KK.WEAPONS[wid];
-      const st = owned[wid];
-      if (!w || !st) return "";
-      const isEq = (eqId === wid);
-      return `
-        <div class="upg-row ${isEq ? "installed" : ""}">
-          <div>
-            <b style="color:${isEq ? "#2de08b" : "#f8fafc"};">🔫 ${w.name}</b>
-            <span class="badge" style="margin-left:6px;border-color:#ffd166;color:#ffd166;">${w.caliber}</span>
-            <div class="small muted">${w.category} • Mag: <b style="color:#ffd166;">${st.mag}/${w.magSize}</b> • Reserve: <b style="color:#80faff;">${st.reserve} rds</b> • DMG ${w.damage || 30}${w.pellets > 1 ? "×" + w.pellets : ""}</div>
-          </div>
-          <div style="display:flex;gap:5px;align-items:center;">
-            ${isEq
-              ? `<button class="btn small" onclick="window.__GAME__.reloadEquippedWeapon(); window.__GAME__.ui.renderInventory();">🔄 RELOAD</button>
-                 <button class="btn warn small" onclick="window.__GAME__.equipWeapon(null)">HOLSTER</button>`
-              : `<button class="btn primary small" onclick="window.__GAME__.equipWeapon('${wid}')">EQUIP</button>`}
-          </div>
-        </div>`;
-    }).join("");
-
     const foodInv = g.foodInventory || {};
     const hb = g.homeBuffs || {};
+
     const activeBuffTags = [];
     if (hb.food && hb.food.timer > 0) activeBuffTags.push(`${hb.food.icon || "🍲"} ${hb.food.name}: ${hb.food.label} (${Math.ceil(hb.food.timer / 60)}m)`);
     if ((hb.wellRested || 0) > 0) activeBuffTags.push(`🛏️ Well-Rested +15% Pay (${Math.ceil(hb.wellRested / 60)}m)`);
     if ((hb.partyHype || 0) > 0) activeBuffTags.push(`🎉 Party Hype +20% Pay (${Math.ceil(hb.partyHype / 60)}m)`);
     if ((hb.poolRefreshed || 0) > 0) activeBuffTags.push(`🏊 Pool Refresh +14% Sprint (${Math.ceil(hb.poolRefreshed / 60)}m)`);
 
-    const foodRows = (KK.FOOD_RECIPE_ORDER || []).map((rid) => {
+    // Build unified Minecraft-style item slot list!
+    const items = [];
+    for (const wid of Object.keys(owned)) {
+      const w = KK.WEAPONS && KK.WEAPONS[wid];
+      const st = owned[wid];
+      if (!w || !st) continue;
+      const isEq = (eqId === wid);
+      const sil = (wid === "makarov" || wid === "deagle" || w.category === "Pistol") ? "pistol"
+        : ((wid === "toz34" || wid === "saiga" || w.category === "Shotgun") ? "shotgun"
+        : ((wid === "pkm" || wid === "mg3" || w.category === "Heavy") ? "heavy"
+        : ((wid === "rpg7" || wid === "igla" || w.category === "Launcher") ? "launcher" : "rifle")));
+      items.push({
+        key: "w_" + wid, cat: "weapons", name: w.name, badge: `${st.mag}/${st.reserve}`,
+        sub: `${w.caliber} • DMG ${w.damage || 30}${w.pellets > 1 ? "×" + w.pellets : ""}`,
+        desc: `${w.category} — Mag ${st.mag}/${w.magSize}, Reserve ${st.reserve} rds. [LMB] Fire • [RMB] Aim • [R] Reload.`,
+        sil, color: isEq ? "#2de08b" : "#ffd166", active: isEq,
+        actions: isEq
+          ? `<button class="btn small" onclick="window.__GAME__.reloadEquippedWeapon(); window.__GAME__.ui.renderInventory();">🔄 RELOAD</button>
+             <button class="btn warn small" onclick="window.__GAME__.equipWeapon(null)">HOLSTER</button>`
+          : `<button class="btn primary small" onclick="window.__GAME__.equipWeapon('${wid}')">🔫 EQUIP</button>`
+      });
+    }
+
+    for (const rid of (KK.FOOD_RECIPE_ORDER || [])) {
       const rec = KK.FOOD_RECIPES && KK.FOOD_RECIPES[rid];
-      if (!rec) return "";
+      if (!rec) continue;
       const qty = foodInv[rid] || 0;
-      return `
-        <div class="upg-row ${qty > 0 ? "installed" : ""}">
-          <div>
-            <b style="color:${qty > 0 ? "#2de08b" : "#94a3b8"};">${rec.icon} ${rec.name}</b>
-            <span class="badge" style="margin-left:6px;border-color:${qty > 0 ? "#2de08b" : "#475569"};color:${qty > 0 ? "#2de08b" : "#94a3b8"};">${qty} / ${rec.maxStack || 6}</span>
-            <div class="small muted">${rec.buffLabel} • Lasts ${Math.round((rec.durSec || 300) / 60)}m${rec.healHp ? ` • +${rec.healHp} HP` : ""}</div>
-          </div>
-          <button class="btn ${qty > 0 ? "primary" : ""} small" onclick="window.__GAME__.eatFoodItem('${rid}')" ${qty <= 0 ? "disabled" : ""}>🍽️ EAT</button>
-        </div>`;
-    }).join("");
+      if (qty <= 0) continue;
+      items.push({
+        key: "f_" + rid, cat: "food", name: rec.name, badge: `x${qty}`,
+        sub: `${rec.buffLabel} (${Math.round((rec.durSec || 300) / 60)}m)`,
+        desc: `${rec.desc} Stack: ${qty}/${rec.maxStack || 6}.`,
+        sil: rid, color: "#38bdf8", active: false,
+        actions: `<button class="btn primary small" onclick="window.__GAME__.eatFoodItem('${rid}')">🍽️ EAT NOW</button>`
+      });
+    }
+
+    if ((g.groceryCount || 0) > 0) {
+      items.push({
+        key: "g_groceries", cat: "food", name: "Fresh Mart Groceries", badge: `x${g.groceryCount}`,
+        sub: "Solnechny 24/7 Mini-Mart Ingredients",
+        desc: "Use at your Home Kitchen stove to cook Gourmet Berry Pancakes & Grandma's Sunday Feast!",
+        sil: "groceries", color: "#34d399", active: false,
+        actions: `<span class="tag-ok">COOK AT HOME STOVE</span>`
+      });
+    }
+
+    if ((g.playerArmor || 0) > 0) {
+      items.push({
+        key: "t_armor", cat: "gear", name: `Body Armor (${Math.round(g.playerArmor)}/${Math.round(g.playerArmorMax || 100)})`, badge: `${Math.round(g.playerArmor)}%`,
+        sub: g.playerArmorTier ? g.playerArmorTier.toUpperCase() : "TACTICAL VEST",
+        desc: "Absorbs ballistic & cryptid damage while on foot.",
+        sil: "armor", color: "#60a5fa", active: true,
+        actions: `<span class="tag-ok">WORN</span>`
+      });
+    }
+
+    items.push({
+      key: "t_flashlight", cat: "gear", name: "Tactical LED Flashlight", badge: g.flashlightOn ? "ON" : "OFF",
+      sub: "95m Beam • Toggle [L] on foot",
+      desc: "High-output tactical beam for exploring dark roads, ruins & forests on foot.",
+      sil: "flashlight", color: g.flashlightOn ? "#fde047" : "#94a3b8", active: !!g.flashlightOn,
+      actions: `<button class="btn ${g.flashlightOn ? "warn" : "primary"} small" onclick="window.__GAME__.toggleFlashlight(); window.__GAME__.ui.renderInventory();">${g.flashlightOn ? "🔦 TURN OFF [L]" : "🔦 TURN ON [L]"}</button>`
+    });
+
+    items.push({
+      key: "t_flares", cat: "gear", name: "Road Flares", badge: `x${g.flareCount || 0}`,
+      sub: "Repels Skinwalkers • Press [G]",
+      desc: "Illuminates dense fog/night, lures Vulkan T-Rex & repels Skinwalkers. Restocks in towns.",
+      sil: "flare", color: "#fb923c", active: false,
+      actions: `<button class="btn accent small" onclick="window.__GAME__.throwRoadFlare(); window.__GAME__.ui.renderInventory();" ${(g.flareCount || 0) <= 0 ? "disabled" : ""}>🔥 THROW FLARE [G]</button>`
+    });
+
+    items.push({
+      key: "t_spares", cat: "gear", name: "Spare Tires", badge: `x${vs.spareTires || 0}`,
+      sub: "Stored on Vehicle Rack",
+      desc: "Walk beside any blown wheel & press [F] to mount a fresh tire.",
+      sil: "tire", color: "#cbd5e1", active: false,
+      actions: `<span class="tag-ok">${vs.spareTires || 0}x READY</span>`
+    });
+
+    items.push({
+      key: "t_jerrycan", cat: "gear", name: "Emergency Jerrycan (+18L)", badge: "$120",
+      sub: "Engine Bay Refuel",
+      desc: "Walk to your vehicle's engine bay & press [F] to refuel or patch.",
+      sil: "jerrycan", color: "#f87171", active: false,
+      actions: `<span class="tag-ok">FIELD USE</span>`
+    });
+
+    items.push({
+      key: "t_wrench", cat: "gear", name: "Soviet Field Wrench Kit", badge: "TOOL",
+      sub: "Roadside Repair Kit",
+      desc: "Patches engine, radiator, lights, tie-rods & hydrolock in the field.",
+      sil: "wrench", color: "#94a3b8", active: false,
+      actions: `<span class="tag-ok">EQUIPPED</span>`
+    });
+
+    if (carrying) {
+      items.push({
+        key: "t_crate", cat: "gear", name: `Cargo Crate (${carrying.toUpperCase()})`, badge: "HELD",
+        sub: "Walk to Truck Bed & Press [F]",
+        desc: "Currently carried in hands. Walk to your vehicle bed and press [F] to load.",
+        sil: "crate", color: "#f59e0b", active: true,
+        actions: `<span class="tag-ok">IN HANDS</span>`
+      });
+    }
+
+    const tab = this._invTab || "all";
+    const filtered = tab === "all" ? items : items.filter((it) => it.cat === tab);
+    if (!this._invSelectedKey || !filtered.some((it) => it.key === this._invSelectedKey)) {
+      this._invSelectedKey = filtered.length > 0 ? filtered[0].key : null;
+    }
+    const sel = filtered.find((it) => it.key === this._invSelectedKey) || null;
+    const minSlots = Math.max(24, Math.ceil(filtered.length / 6) * 6);
+
+    let gridHtml = "";
+    for (let i = 0; i < minSlots; i++) {
+      const it = filtered[i];
+      if (it) {
+        const isSel = sel && sel.key === it.key;
+        gridHtml += `
+          <button type="button" onclick="window.__GAME__.ui._invSelectedKey='${it.key}'; window.__GAME__.ui.renderInventory();"
+            title="${it.name}"
+            style="position:relative;aspect-ratio:1/1;background:${isSel ? "rgba(56,189,248,0.22)" : "rgba(15,23,42,0.88)"};
+            border:2px solid ${isSel ? "#38bdf8" : (it.active ? "#2de08b" : "#334155")};
+            box-shadow:inset 2px 2px 0 rgba(0,0,0,0.65), inset -2px -2px 0 rgba(255,255,255,0.06);
+            border-radius:6px;padding:8px;cursor:pointer;display:flex;align-items:center;justify-content:center;transition:border-color 0.12s;">
+            <div style="width:42px;height:42px;pointer-events:none;">${this._invSilhouetteSvg(it.sil, it.color)}</div>
+            ${it.active ? `<span style="position:absolute;top:4px;left:5px;width:7px;height:7px;border-radius:50%;background:#2de08b;box-shadow:0 0 6px #2de08b;"></span>` : ""}
+            <span style="position:absolute;bottom:3px;right:5px;font-family:monospace;font-size:11px;font-weight:800;color:#f8fafc;text-shadow:1px 1px 0 #000;">${it.badge}</span>
+          </button>`;
+      } else {
+        gridHtml += `
+          <div style="aspect-ratio:1/1;background:rgba(10,16,28,0.55);border:2px solid #1e293b;
+            box-shadow:inset 2px 2px 0 rgba(0,0,0,0.55), inset -2px -2px 0 rgba(255,255,255,0.03);
+            border-radius:6px;"></div>`;
+      }
+    }
+
+    const tabBtn = (id, lbl) => `
+      <button type="button" class="btn small ${tab === id ? "primary" : "ghost"}"
+        onclick="window.__GAME__.ui._invTab='${id}'; window.__GAME__.ui.renderInventory();">${lbl}</button>`;
 
     el.innerHTML = `
-      <div class="info-box small" style="margin-bottom:10px;display:flex;justify-content:space-between;align-items:center;gap:10px;flex-wrap:wrap;">
-        <div>
-          <b>🎒 FIELD EXPEDITION PACK &amp; ARMORY</b> — ${eqDef
-            ? `In Hand: <b style="color:#2de08b;">${eqDef.name}</b> (${eqSt.mag}/${eqSt.reserve} rds) • <b>[LMB]</b> Fire • <b>[RMB]</b> Aim (ADS) • <b>[R]</b> Reload`
-            : `Select a firearm below and click <b>EQUIP</b> to put it in your hand! (Hands-free <b>[RMB]</b> opens Interaction Circle)`}
+      <div class="info-box small" style="margin-bottom:8px;display:flex;justify-content:space-between;align-items:center;gap:8px;flex-wrap:wrap;">
+        <div style="display:flex;gap:6px;flex-wrap:wrap;">
+          ${tabBtn("all", `🎒 ALL (${items.length})`)}
+          ${tabBtn("weapons", `🔫 WEAPONS (${Object.keys(owned).length})`)}
+          ${tabBtn("food", `🍲 FOOD & MART`)}
+          ${tabBtn("gear", `🔧 TOOLS & GEAR`)}
         </div>
-        ${nearTown
-          ? `<button class="btn accent small" onclick="window.__GAME__.ui.openModal('gunshop');">🔫 OPEN GUN SHOP</button>`
-          : `<span class="small muted">Visit the crimson <b>GUN SHOP &amp; ARMORY</b> cabin in ANY town/village</span>`}
+        ${nearTown ? `<button class="btn accent small" onclick="window.__GAME__.ui.openModal('gunshop');">🔫 GUN SHOP</button>` : ""}
       </div>
-      <div class="small" style="color:#2de08b;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">🍲 COOKED MEALS &amp; FIELD BOOSTS (COOK AT HOME STOVE/BBQ, EAT ANYWHERE!)</div>
-      ${activeBuffTags.length > 0 ? `<div class="info-box small" style="margin-bottom:6px;border-color:#2de08b;color:#a7f3d0;"><b>✨ ACTIVE BOOSTS:</b> ${activeBuffTags.join(" &nbsp;•&nbsp; ")}</div>` : ""}
-      <div class="upgrade-list" style="margin-bottom:12px;">${foodRows}</div>
-      <div class="small" style="color:#ffd166;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">FIREARMS (${Object.keys(owned).length} / ${(KK.WEAPON_ORDER || []).length || 7} OWNED)</div>
-      <div class="upgrade-list" style="margin-bottom:12px;">${weaponRows}</div>
-      <div class="small" style="color:#80faff;font-weight:800;margin:6px 0 5px 0;letter-spacing:0.6px;">FIELD SUPPLIES &amp; TOOLS</div>
-      <div class="upgrade-list">
-        <div class="upg-row ${g.flashlightOn ? "installed" : ""}">
-          <div>
-            <b style="color:${g.flashlightOn ? "#ffd166" : "#f8fafc"};">🔦 Tactical LED Flashlight</b>
-            <span class="badge" style="margin-left:6px;border-color:${g.flashlightOn ? "#2de08b" : "#64748b"};color:${g.flashlightOn ? "#2de08b" : "#94a3b8"};">${g.flashlightOn ? "ON" : "OFF"}</span>
-            <div class="small muted">High-output 95m beam for exploring dark settlements, forests &amp; ruins on foot. Press <b>[L]</b> anytime on foot to toggle.</div>
-          </div>
-          <button class="btn ${g.flashlightOn ? "warn" : "primary"} small" onclick="window.__GAME__.toggleFlashlight(); window.__GAME__.ui.renderInventory();">${g.flashlightOn ? "🔦 TURN OFF [L]" : "🔦 TURN ON [L]"}</button>
+      ${activeBuffTags.length > 0 ? `<div class="info-box small" style="margin-bottom:8px;border-color:#2de08b;color:#a7f3d0;"><b>✨ ACTIVE BOOSTS:</b> ${activeBuffTags.join(" &nbsp;•&nbsp; ")}</div>` : ""}
+      <div style="display:grid;grid-template-columns:minmax(0,1.45fr) minmax(220px,1fr);gap:12px;align-items:start;">
+        <div style="display:grid;grid-template-columns:repeat(6,minmax(0,1fr));gap:6px;padding:8px;background:rgba(8,13,24,0.72);border:2px solid #334155;border-radius:8px;">
+          ${gridHtml}
         </div>
-        <div class="upg-row">
-          <div><b>🔥 Road Flares (${g.flareCount || 0} remaining)</b>
-            <div class="small muted">Illuminates dense fog/night, lures Vulkan T-Rex &amp; repels Skinwalkers. Restocks in towns.</div>
-          </div>
-          <button class="btn accent small" onclick="window.__GAME__.throwRoadFlare(); window.__GAME__.ui.renderInventory();" ${(g.flareCount || 0) <= 0 ? "disabled" : ""}>THROW FLARE [G]</button>
-        </div>
-        <div class="upg-row">
-          <div><b>🛞 Spare Tires (${vs.spareTires || 0} stored on rig)</b>
-            <div class="small muted">Walk beside any blown wheel &amp; press [F] to mount a fresh tire.</div>
-          </div>
-          <span class="tag-ok">${vs.spareTires || 0}x READY</span>
-        </div>
-        <div class="upg-row">
-          <div><b>⛽ Emergency Field Jerrycan (+18L)</b>
-            <div class="small muted">Walk strictly to the vehicle's Front or Rear engine bay &amp; press [F] to refuel/repair.</div>
-          </div>
-          <span class="tag-ok">$120 / USE</span>
-        </div>
-        <div class="upg-row">
-          <div><b>🔧 Soviet Field Wrench Kit</b>
-            <div class="small muted">Patches engine, radiator, headlights/roof/taillights, tie-rods &amp; hydrolock in the field.</div>
-          </div>
-          <span class="tag-ok">EQUIPPED</span>
-        </div>
-        <div class="upg-row">
-          <div><b>📦 Hands / Carried Cargo</b>
-            <div class="small muted">${carrying ? "Holding crate (" + carrying.toUpperCase() + ") — walk to truck bed & press [F] to load." : "Hands empty."}</div>
-          </div>
-          <span class="small muted">${carrying ? "HOLDING" : "EMPTY"}</span>
+        <div class="info-box small" style="min-height:220px;display:flex;flex-direction:column;justify-content:space-between;gap:10px;border-color:#38bdf8;">
+          ${sel ? `
+            <div>
+              <div style="display:flex;align-items:center;gap:10px;margin-bottom:8px;">
+                <div style="width:54px;height:54px;padding:6px;background:rgba(15,23,42,0.9);border:2px solid ${sel.color};border-radius:8px;flex-shrink:0;">
+                  ${this._invSilhouetteSvg(sel.sil, sel.color)}
+                </div>
+                <div>
+                  <div style="font-weight:800;font-size:14px;color:${sel.color};">${sel.name}</div>
+                  <div class="small" style="color:#80faff;">${sel.sub}</div>
+                </div>
+              </div>
+              <div class="small muted" style="line-height:1.45;">${sel.desc}</div>
+            </div>
+            <div style="display:flex;gap:6px;flex-wrap:wrap;padding-top:8px;border-top:1px solid rgba(255,255,255,0.10);">
+              ${sel.actions}
+            </div>
+          ` : `<div class="small muted" style="padding:18px;text-align:center;">No items in this category yet! Cook meals at home or shop at the Gun Shop &amp; 24/7 Mini-Mart.</div>`}
         </div>
       </div>`;
   },

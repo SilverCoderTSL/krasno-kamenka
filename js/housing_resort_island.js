@@ -81,6 +81,30 @@ window.KK = window.KK || {};
       this._buildBoardwalkPlaza();
       this._buildWaterPark();
       this._buildAmbientLife();
+
+      // Solid colliders for roundabout center islands, Blossom Lane arch pillars, gatehouse roof pillars,
+      // Café/Mart interior counters & shelves, Beach Stage DJ console, Tipping Bucket tower & Lazy River island!
+      for (const rx of [-128, 128]) {
+        this._addIslandCollider(rx - 5.6, rx + 5.6, -5.6, 5.6, 0, 5.5, true);
+      }
+      const archX = (this.cfg.blossomStartX || -780) + 20;
+      this._addIslandCollider(archX - 0.6, archX + 0.6, -8.8, -7.6, 0, 6.5, true);
+      this._addIslandCollider(archX - 0.6, archX + 0.6, 7.6, 8.8, 0, 6.5, true);
+      // West Security Gatehouse south roof pillars (gx = -210, gz = 7.6)
+      this._addIslandCollider(-213.0, -212.2, 7.2, 8.0, 0, 4.5, true);
+      this._addIslandCollider(-207.8, -207.0, 7.2, 8.0, 0, 4.5, true);
+      // Café interior espresso counter (-76 + 5.2 = -70.8, z: 88 ± 3.9)
+      this._addIslandCollider(-71.5, -70.1, 84.1, 91.9, 0, 2.2, false);
+      // 24/7 Mini-Mart interior shelves & checkout counter (-114, 88)
+      this._addIslandCollider(-118.2, -117.0, 86.2, 91.8, 0, 2.2, false);
+      this._addIslandCollider(-114.6, -113.4, 86.2, 91.8, 0, 2.2, false);
+      this._addIslandCollider(-109.9, -108.5, 85.5, 91.3, 0, 2.2, false);
+      // Beachfront Stage DJ console (76, 96.2)
+      this._addIslandCollider(74.4, 77.6, 95.5, 96.9, 0.9, 2.4, false);
+      // Water Park Tipping Bucket tower (154, 22.4), Lifeguard chair base (192, 4) & Lazy River center island (184, 28)
+      this._addIslandCollider(153.5, 154.5, 21.9, 22.9, 0, 8.0, true);
+      this._addIslandCollider(191.2, 192.8, 3.2, 4.8, 0, 2.4, true);
+      this._addIslandCollider(175.5, 192.5, 19.5, 36.5, 0, 4.5, true);
     },
 
     _addIslandCollider(minX, maxX, minZ, maxZ, minY = -1, maxY = 8, vehicleSolid = true) {

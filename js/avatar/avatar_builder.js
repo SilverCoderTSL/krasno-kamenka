@@ -1227,6 +1227,49 @@ KK.AvatarBuilder = {
           }
         }
 
+        // RP Life Poses: Sitting, Sleeping & Cooking Animations!
+        if (ex && ex.isSleeping) {
+          const slp = Math.sin(now * 1.6);
+          pelvis.position.set(0, 0.22, 0);
+          pelvis.rotation.set(-Math.PI * 0.5, 0, 0);
+          torsoPiv.rotation.set(slp * 0.025, 0, 0);
+          headPiv.rotation.set(0.12, 0.18, 0.14);
+          legL.rotation.set(0.06, 0, -0.05);
+          legR.rotation.set(0.10, 0,  0.06);
+          kneeL.rotation.x = 0.12;
+          kneeR.rotation.x = 0.18;
+          armL.rotation.set(-0.22, 0, -0.18);
+          elbowL.rotation.set(-0.55, 0, 0);
+          armR.rotation.set(-0.28, 0,  0.18);
+          elbowR.rotation.set(-0.65, 0, 0);
+          if (tag) tag.position.y = 0.95 * hScale;
+        } else if (ex && ex.isSitting) {
+          const brS = Math.sin(now * 1.9);
+          pelvis.position.set(0, 0.36, 0.04);
+          pelvis.rotation.set(0, 0, 0);
+          torsoPiv.rotation.set(-0.08 + brS * 0.02, 0, 0);
+          headPiv.rotation.set(0.04, Math.sin(now * 0.7) * 0.12, 0);
+          legL.rotation.set(-1.48, 0, -0.08);
+          legR.rotation.set(-1.48, 0,  0.08);
+          kneeL.rotation.x = 1.48;
+          kneeR.rotation.x = 1.48;
+          if (!currentWeaponMesh) {
+            armL.rotation.set(-0.48, -0.15, -0.12);
+            elbowL.rotation.set(-0.72, 0, 0);
+            armR.rotation.set(-0.48,  0.15,  0.12);
+            elbowR.rotation.set(-0.72, 0, 0);
+          }
+          if (tag) tag.position.y = 1.48 * hScale;
+        } else if (ex && ex.isCooking && !currentWeaponMesh) {
+          const stir = now * 9.5;
+          torsoPiv.rotation.set(0.12, Math.sin(stir * 0.5) * 0.10, 0);
+          headPiv.rotation.set(0.26, Math.sin(stir * 0.5) * 0.08, 0);
+          armR.rotation.set(-0.88 + Math.sin(stir) * 0.14, 0.15 + Math.cos(stir) * 0.16, 0.08);
+          elbowR.rotation.set(-0.78 + Math.cos(stir) * 0.14, 0, 0);
+          armL.rotation.set(-0.72 + Math.sin(stir * 0.5) * 0.10, -0.22, -0.10);
+          elbowL.rotation.set(-0.84, 0, 0);
+        }
+
         heldCrate.visible = !!carrying && !emoteActive;
         wrench.visible = !!repairing && !emoteActive;
       }
