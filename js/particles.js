@@ -78,6 +78,7 @@ KK.ParticleSystem = class ParticleSystem {
   setQuality(mode) {
     this.quality = mode;
     if (mode === "off") this.budget = 0;
+    else if (mode === "potato") this.budget = 32;
     else if (mode === "low") this.budget = 65;
     else if (mode === "high") this.budget = 240;
     else this.budget = 145;

@@ -122,13 +122,13 @@ Object.assign(KK.Game.prototype, {
 
     if (p === "potato") {
       KK.LOW_END_LOD = true;
-      Object.assign(this.perfOpts, { resScale: 0.65, shadows: false, weatherFx: false, cityDetail: false, fxTrails: false, screenShake: false });
+      Object.assign(this.perfOpts, { resScale: 0.55, shadows: false, weatherFx: false, cityDetail: false, fxTrails: false, screenShake: false });
       this._shadowStride = 2;
       KK.CHUNK_RADIUS = 1;
-      this.particles.setQuality("low");
+      this.particles.setQuality("potato");
     } else if (p === "low") {
       KK.LOW_END_LOD = true;
-      Object.assign(this.perfOpts, { resScale: 0.85, shadows: false, weatherFx: true, cityDetail: true, fxTrails: false, screenShake: true });
+      Object.assign(this.perfOpts, { resScale: 0.80, shadows: false, weatherFx: true, cityDetail: true, fxTrails: false, screenShake: true });
       this._shadowStride = 2;
       KK.CHUNK_RADIUS = 2;
       this.particles.setQuality("low");
@@ -155,8 +155,8 @@ Object.assign(KK.Game.prototype, {
       KK.CHUNK_RADIUS = 3;
       this.particles.setQuality("high");
     }
-    this._presetGroundFar = p === "potato" ? 1500 : (p === "low" ? 2100 : (p === "med" ? 3400 : 4800));
-    this._presetAirFar    = p === "potato" ? 5500 : (p === "low" ? 7500 : (p === "med" ? 11000 : 14500));
+    this._presetGroundFar = p === "potato" ? 1050 : (p === "low" ? 1900 : (p === "med" ? 3400 : 4800));
+    this._presetAirFar    = p === "potato" ? 4200 : (p === "low" ? 7000 : (p === "med" ? 11000 : 14500));
     if (this.camera) {
       this.camera.far = this._presetGroundFar;
       this.camera.updateProjectionMatrix();
@@ -169,10 +169,68 @@ Object.assign(KK.Game.prototype, {
       const fz = ab ? ab.gz : this.vehicle.pos.z;
       this.world.updateChunks(fx, fz, true);
     }
+    if (this._applyPotatoFastShaders) this._applyPotatoFastShaders(p === "potato");
     if (!silent) {
       this.ui.toast(`Graphics Preset: ${p.toUpperCase()} (PixelRatio ${this.renderer.getPixelRatio().toFixed(2)} • Shadows ${this.renderer.shadowMap.enabled ? "ON" : "OFF"} • Radius ${KK.CHUNK_RADIUS})`);
       if (this.ui.activeModal === "env" && this.ui.renderEnvControls) this.ui.renderEnvControls();
     }
+  },
+
+  // Downgrades eligible MeshStandardMaterial -> cached MeshLambertMaterial on POTATO preset to slash PBR fragment cost on integrated GPUs
+  _applyPotatoFastShaders(enable) {
+    if (!this.scene || typeof THREE === "undefined" || !THREE.MeshLambertMaterial) return;
+    if (!this._potatoMatCache) this._potatoMatCache = new WeakMap();
+    const cache = this._potatoMatCache;
+    const toLambert = (m) => {
+      if (!m || !m.isMeshStandardMaterial) return m;
+      if (m.userData && m.userData._noPotatoSwap) return m;
+      // Preserve custom onBeforeCompile shaders (terrain triplanar, dynamic dirt, water)
+      if (m.onBeforeCompile && m.onBeforeCompile !== THREE.Material.prototype.onBeforeCompile) return m;
+      let lm = cache.get(m);
+      if (!lm) {
+        lm = new THREE.MeshLambertMaterial({
+          color: m.color ? m.color.clone() : 0xffffff,
+          map: m.map || null,
+          emissive: m.emissive ? m.emissive.clone() : 0x000000,
+          emissiveIntensity: m.emissiveIntensity !== undefined ? m.emissiveIntensity : 1.0,
+          transparent: !!m.transparent,
+          opacity: m.opacity !== undefined ? m.opacity : 1.0,
+          side: m.side !== undefined ? m.side : THREE.FrontSide,
+          vertexColors: !!m.vertexColors,
+          alphaTest: m.alphaTest || 0,
+          depthWrite: m.depthWrite !== undefined ? m.depthWrite : true,
+          polygonOffset: !!m.polygonOffset,
+          polygonOffsetFactor: m.polygonOffsetFactor || 0,
+          polygonOffsetUnits: m.polygonOffsetUnits || 0,
+          fog: m.fog !== undefined ? m.fog : true
+        });
+        cache.set(m, lm);
+      }
+      return lm;
+    };
+    this.scene.traverse((obj) => {
+      if (!obj || !obj.isMesh || !obj.material) return;
+      if (enable) {
+        if (obj.userData && obj.userData._potatoOrigMat) return; // already swapped
+        if (Array.isArray(obj.material)) {
+          let changed = false;
+          const next = obj.material.map((m) => { const lm = toLambert(m); if (lm !== m) changed = true; return lm; });
+          if (changed) {
+            obj.userData._potatoOrigMat = obj.material;
+            obj.material = next;
+          }
+        } else {
+          const lm = toLambert(obj.material);
+          if (lm !== obj.material) {
+            obj.userData._potatoOrigMat = obj.material;
+            obj.material = lm;
+          }
+        }
+      } else if (obj.userData && obj.userData._potatoOrigMat) {
+        obj.material = obj.userData._potatoOrigMat;
+        delete obj.userData._potatoOrigMat;
+      }
+    });
   },
 
   setParticleQuality(mode) {

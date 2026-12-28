@@ -3141,11 +3141,13 @@ Object.assign(KK.Game.prototype, {
           } else if (this._autoPerfApplied && !this._autoPerfStage2 && this._lowFpsSec > 12.0 && this._fpsSmooth < 20) {
             this._autoPerfStage2 = true;
             KK.LOW_END_LOD = true;
+            if (document && document.body) document.body.classList.add("gfx-low");
             if (this.renderer) {
               this.renderer.shadowMap.enabled = false;
-              if (this.renderer.getPixelRatio() > 0.75) this.renderer.setPixelRatio(0.75);
+              if (this.renderer.getPixelRatio() > 0.65) this.renderer.setPixelRatio(0.65);
             }
-            if (this.particles && this.particles.setQuality) this.particles.setQuality("low");
+            if (this.particles && this.particles.setQuality) this.particles.setQuality("potato");
+            if (this._applyPotatoFastShaders) this._applyPotatoFastShaders(true);
           }
         } else {
           this._lowFpsSec = Math.max(0, (this._lowFpsSec || 0) - dt * 0.5);
@@ -3153,11 +3155,21 @@ Object.assign(KK.Game.prototype, {
       }
     }
 
+    // Periodic Potato Fast-Shader sweep for newly streamed chunks & spawned vehicles (every 2.5s only in POTATO)
+    if (this.gfxPreset === "potato" && this._applyPotatoFastShaders) {
+      this._potatoSweepAccum = (this._potatoSweepAccum || 0) + dt;
+      if (this._potatoSweepAccum >= 2.5) {
+        this._potatoSweepAccum = 0;
+        this._applyPotatoFastShaders(true);
+      }
+    }
+
     if (!this.perfOpts || this.perfOpts.weatherFx !== false) {
       this.ui.updateWindshieldOverlay(dt, this);
     }
     this._hudAccum += dt;
-    if (this._hudAccum >= 0.05) { this._hudAccum = 0; this.ui.updateHUD(this); }
+    const hudInterval = this.gfxPreset === "potato" ? 0.10 : (this.gfxPreset === "low" ? 0.075 : 0.05);
+    if (this._hudAccum >= hudInterval) { this._hudAccum = 0; this.ui.updateHUD(this); }
     // Keep shadowMap.needsUpdate rock-steady while driving; only stride at high flight altitudes (>350m AGL)
     const highFlightShad = !!(this.planes && this.planes.activePlane && (this.planes.activePlane.agl || 0) > 350);
     const dynStride = highFlightShad ? 4 : 1;

@@ -82,10 +82,11 @@ KK.Game = class Game {
     const _useAA = (_bootGfx !== "potato" && _bootGfx !== "low" && !_isIntegratedGpu);
     if (_bootGfx === "potato" || _bootGfx === "low") {
       KK.LOW_END_LOD = true;
+      if (document && document.body) document.body.classList.add("gfx-low");
     }
     this.renderer = new THREE.WebGLRenderer({ canvas: this.canvas, antialias: _useAA, powerPreference: "high-performance", stencil: false });
     this.renderer.setSize(window.innerWidth, window.innerHeight);
-    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _bootGfx === "low" ? 0.85 : (_bootGfx === "potato" ? 0.65 : 1.0)));
+    this.renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, _bootGfx === "low" ? 0.80 : (_bootGfx === "potato" ? 0.55 : 1.0)));
     this.renderer.shadowMap.enabled = (_bootGfx !== "potato" && _bootGfx !== "low");
     this.renderer.shadowMap.type = THREE.PCFShadowMap;
     this.renderer.shadowMap.autoUpdate = false;

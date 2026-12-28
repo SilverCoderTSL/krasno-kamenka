@@ -1918,6 +1918,12 @@ body:has(#sea-threat-banner:not(.hidden)) #surreal-echo-banner {
 }
 .hud-panel { background: rgba(10, 15, 22, 0.88); }
 .cpm-svg, .sport-svg { filter: none !important; }
+body.gfx-low .hud-panel,
+body.gfx-low .sm-rig-card,
+body.gfx-low .modal-card,
+body.gfx-low .mil-chip { box-shadow: none !important; text-shadow: none !important; }
+body.gfx-low * { animation-duration: 0.01ms !important; }
+body.gfx-low .kk-boot-loader, body.gfx-low .kk-boot-loader * { animation-duration: revert !important; }
 
 .kk-boot-loader {
   position: fixed;

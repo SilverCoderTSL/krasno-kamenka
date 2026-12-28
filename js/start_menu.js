@@ -821,34 +821,42 @@ KK.StartMenu = class StartMenu {
     const camera = new THREE.PerspectiveCamera(35, w / h, 0.1, 100);
     camera.position.set(3.4, 1.9, 4.8);
 
-    // Rich Garage Lighting Rig (Overhead halide key + Class-Colored Rim & Accent lights)
-    const hemi = new THREE.HemisphereLight(0xd4e4ff, 0x161a24, 0.92);
+    // Rich Garage Lighting Rig (Overhead halide key + Class-Colored Rim & Accent lights; lightweight 2-light rig on low-end GPUs)
+    const _lowStage = !!(KK.LOW_END_LOD || KK.IS_INTEGRATED_GPU);
+    const hemi = new THREE.HemisphereLight(0xd4e4ff, 0x161a24, _lowStage ? 1.32 : 0.92);
     scene.add(hemi);
 
-    const keyLight = new THREE.DirectionalLight(0xfff1dc, 1.55);
+    const keyLight = new THREE.DirectionalLight(0xfff1dc, _lowStage ? 1.85 : 1.55);
     keyLight.position.set(5, 11, 7);
     scene.add(keyLight);
     this._stageKeyLight = keyLight;
 
-    const rimLight = new THREE.DirectionalLight(0xff9f1c, 1.25);
+    const rimLight = new THREE.DirectionalLight(0xff9f1c, _lowStage ? 0.95 : 1.25);
     rimLight.position.set(-9, 5.5, -7);
     scene.add(rimLight);
     this._stageRimLight = rimLight;
 
-    const overheadLight = new THREE.PointLight(0xfff5e4, 1.55, 24, 1.4);
-    overheadLight.position.set(0, 5.6, 0.4);
-    scene.add(overheadLight);
-    this._stageOverheadLight = overheadLight;
+    if (!_lowStage) {
+      const overheadLight = new THREE.PointLight(0xfff5e4, 1.55, 24, 1.4);
+      overheadLight.position.set(0, 5.6, 0.4);
+      scene.add(overheadLight);
+      this._stageOverheadLight = overheadLight;
 
-    const accentLight = new THREE.PointLight(0x00f0ff, 1.35, 22, 1.4);
-    accentLight.position.set(5.2, 2.8, 4.2);
-    scene.add(accentLight);
-    this._stageAccentLight = accentLight;
+      const accentLight = new THREE.PointLight(0x00f0ff, 1.35, 22, 1.4);
+      accentLight.position.set(5.2, 2.8, 4.2);
+      scene.add(accentLight);
+      this._stageAccentLight = accentLight;
 
-    const backBounceLight = new THREE.PointLight(0xff9f1c, 0.95, 18, 1.5);
-    backBounceLight.position.set(-5.0, 2.5, -5.5);
-    scene.add(backBounceLight);
-    this._stageBackBounce = backBounceLight;
+      const backBounceLight = new THREE.PointLight(0xff9f1c, 0.95, 18, 1.5);
+      backBounceLight.position.set(-5.0, 2.5, -5.5);
+      scene.add(backBounceLight);
+      this._stageBackBounce = backBounceLight;
+    } else {
+      const dummyLt = { color: { setHex() {} }, intensity: 0 };
+      this._stageOverheadLight = dummyLt;
+      this._stageAccentLight = dummyLt;
+      this._stageBackBounce = dummyLt;
+    }
 
     this._moodPrimaryMats = [];
     this._moodSecondaryMats = [];

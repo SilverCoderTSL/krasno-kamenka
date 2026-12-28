@@ -445,6 +445,39 @@ test("Automatic directional APS intercepts incoming HE/rockets on closest corner
   assert.strictEqual(gTank.vehicle.vState.t72SmokeCharges, 5, "Expected 5/6 smoke charges remaining");
 });
 
+test("_applyPotatoFastShaders swaps static PBR to Lambert, skips custom shaders, and restores cleanly", () => {
+  class BaseMat { onBeforeCompile() {} }
+  class StdMat extends BaseMat { constructor(o) { super(); Object.assign(this, o); this.isMeshStandardMaterial = true; } }
+  class LamMat extends BaseMat { constructor(o) { super(); Object.assign(this, o); this.isMeshLambertMaterial = true; } }
+  const psb = {
+    window: null,
+    console,
+    Math,
+    THREE: { Material: BaseMat, MeshStandardMaterial: StdMat, MeshLambertMaterial: LamMat, FrontSide: 0 },
+    KK: { Game: function Game() {} }
+  };
+  psb.window = psb;
+  vm.createContext(psb);
+  vm.runInContext(fs.readFileSync(path.join(root, "js/core/world_and_settings.js"), "utf8"), psb, { filename: "js/core/world_and_settings.js" });
+
+  const stdRegular = new StdMat({ color: { clone: () => 0xff0000 }, opacity: 1 });
+  const stdCustom = new StdMat({ color: { clone: () => 0x00ff00 }, opacity: 1 });
+  stdCustom.onBeforeCompile = () => {}; // custom terrain/water shader must be preserved
+
+  const m1 = { isMesh: true, material: stdRegular, userData: {} };
+  const m2 = { isMesh: true, material: stdCustom, userData: {} };
+  const g = new psb.KK.Game();
+  g.scene = { traverse(fn) { fn(m1); fn(m2); } };
+
+  g._applyPotatoFastShaders(true);
+  assert.strictEqual(m1.material.isMeshLambertMaterial, true, "Expected static PBR mesh to swap to Lambert on POTATO");
+  assert.strictEqual(m2.material, stdCustom, "Expected custom onBeforeCompile shader material to be untouched");
+
+  g._applyPotatoFastShaders(false);
+  assert.strictEqual(m1.material, stdRegular, "Expected original PBR material to restore when leaving POTATO");
+  assert.strictEqual(m1.userData._potatoOrigMat, undefined, "Expected _potatoOrigMat marker to clear on restore");
+});
+
 if (process.exitCode) {
   console.error("\nCONTRACT CHECK FAILED.");
   process.exit(1);

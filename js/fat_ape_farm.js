@@ -861,7 +861,7 @@ KK.FatApeFarm = class FatApeFarm {
     if (this.world.registerStaticCullGroup) {
       const farmSkip = new Set();
       if (this.windmillRotor) farmSkip.add(this.windmillRotor);
-      if (this.buntingFlags) for (const bf of this.buntingFlags) if (bf) farmSkip.add(bf);
+      if (this.buntingFlags) for (const bf of this.buntingFlags) if (bf) farmSkip.add(bf.mesh || bf);
       this.world.registerStaticCullGroup(grp, this.cfg.x, this.cfg.z, 1900, farmSkip);
     }
   }
