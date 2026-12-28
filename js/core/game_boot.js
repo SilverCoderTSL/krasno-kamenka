@@ -596,6 +596,21 @@ KK.Game = class Game {
           }
         }
       },
+      onHouseEvent: (msg) => {
+        if (this.housingDistrict && this.housingDistrict.applyRemoteHouseEvent) {
+          this.housingDistrict.applyRemoteHouseEvent(msg, this);
+        }
+      },
+      onHouseSnapshot: (msg) => {
+        if (this.housingDistrict && this.housingDistrict.applyNetworkSnapshot) {
+          this.housingDistrict.applyNetworkSnapshot(msg, this);
+        }
+      },
+      onDjPartySync: (msg) => {
+        if (this.housingDistrict && msg && msg.state && this.housingDistrict.setBeachPartyState) {
+          this.housingDistrict.setBeachPartyState(Object.assign({}, msg.state, { _fromNet: true }), this);
+        }
+      },
       onMechaSync: (msg) => {
         if (!this.network.isHost && msg.data && this.savannaMechas) {
           const ab = this.boats ? this.boats.activeBoat : null;
@@ -959,8 +974,21 @@ KK.Game = class Game {
         this.ui.toast(`BRIDGE PLANK SNAPPED on ${msg.bridgeName || msg.bridgeId}!`, true);
       },
       onBridgeRepair: () => { this.world.repairAllBridges(); this.ui.toast("All snapped bridges have been rebuilt!"); },
-      onChat: (msg) => this.ui.addChatLine(msg.sender || "DRIVER", msg.text || "", !!msg.system),
-      onRemoteSpawn: (rp) => this._spawnRemoteVisuals(rp),
+      onChat: (msg) => {
+        this.ui.addChatLine(msg.sender || "DRIVER", msg.text || "", !!msg.system);
+        if (!msg.system && msg.peerId && this.showSpeechBubble) {
+          this.showSpeechBubble(msg.peerId, msg.text || "");
+        }
+      },
+      onRemoteSpawn: (rp) => {
+        this._spawnRemoteVisuals(rp);
+        if (this.housingDistrict && this.housingDistrict.getNetworkSnapshot && this.network && this.network.sendHouseSnapshot) {
+          const snap = this.housingDistrict.getNetworkSnapshot();
+          if ((snap.plots && snap.plots.length > 0) || (snap.beachParty && snap.beachParty.on)) {
+            this.network.sendHouseSnapshot(snap.plots, snap.beachParty);
+          }
+        }
+      },
       onRemoteVehicleChange: (rp) => this._rebuildRemoteRig(rp),
       onPeerLeft: (pid, cs) => {
         const rp = this.network.remotePlayers.get(pid);

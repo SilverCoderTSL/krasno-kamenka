@@ -15,7 +15,8 @@ Object.assign(KK.Game.prototype, {
     rp.avatar = KK.VehicleBuilder.buildHumanAvatar(rp.callsign, 0x3a86ff, rp.charProfile || null);
     rp._charSig = rp.charProfile ? JSON.stringify(rp.charProfile) : "";
     rp.avatar.visible = !!(rp.onFoot && !rp.ridingWithPeerId && !rp.ridingPlanePeerId && !rp.plane && !rp.boat);
-    rp.rig.root.visible = !rp.avatar.visible && !rp.plane && !rp.boat;
+    rp.rig.root.visible = !rp.plane && !rp.boat;
+    if (rp.vehTag) rp.vehTag.visible = !rp.onFoot;
     this.scene.add(rp.avatar);
   },
 
@@ -27,6 +28,97 @@ Object.assign(KK.Game.prototype, {
     this.scene.add(rp.rig.root);
   },
 
+  showSpeechBubble(peerId, rawText) {
+    const txt = String(rawText || "").trim().slice(0, 64);
+    if (!txt || !this.scene || !window.THREE) return;
+    if (!this._speechBubbles) this._speechBubbles = new Map();
+    const key = peerId || "local";
+    const old = this._speechBubbles.get(key);
+    if (old && old.sprite) {
+      if (old.sprite.parent) old.sprite.parent.remove(old.sprite);
+      if (old.sprite.material) {
+        if (old.sprite.material.map) old.sprite.material.map.dispose();
+        old.sprite.material.dispose();
+      }
+    }
+    const cv = document.createElement("canvas");
+    cv.width = 512; cv.height = 128;
+    const ctx = cv.getContext("2d");
+    ctx.clearRect(0, 0, 512, 128);
+    ctx.font = "bold 28px system-ui, -apple-system, sans-serif";
+    const tw = Math.min(468, ctx.measureText(txt).width + 44);
+    const bx = (512 - tw) * 0.5;
+    const by = 18, bh = 74, r = 22;
+    ctx.fillStyle = "rgba(15, 23, 42, 0.88)";
+    ctx.strokeStyle = "rgba(56, 189, 248, 0.92)";
+    ctx.lineWidth = 4;
+    ctx.beginPath();
+    ctx.moveTo(bx + r, by);
+    ctx.lineTo(bx + tw - r, by);
+    ctx.quadraticCurveTo(bx + tw, by, bx + tw, by + r);
+    ctx.lineTo(bx + tw, by + bh - r);
+    ctx.quadraticCurveTo(bx + tw, by + bh, bx + tw - r, by + bh);
+    ctx.lineTo(256 + 14, by + bh);
+    ctx.lineTo(256, by + bh + 18);
+    ctx.lineTo(256 - 14, by + bh);
+    ctx.lineTo(bx + r, by + bh);
+    ctx.quadraticCurveTo(bx, by + bh, bx, by + bh - r);
+    ctx.lineTo(bx, by + r);
+    ctx.quadraticCurveTo(bx, by, bx + r, by);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = "#f8fafc";
+    ctx.textAlign = "center";
+    ctx.textBaseline = "middle";
+    ctx.fillText(txt, 256, by + bh * 0.5, tw - 32);
+
+    const tex = new THREE.CanvasTexture(cv);
+    tex.minFilter = THREE.LinearFilter;
+    const mat = new THREE.SpriteMaterial({ map: tex, transparent: true, depthTest: false });
+    const spr = new THREE.Sprite(mat);
+    spr.scale.set(2.35, 0.58, 1);
+    spr.renderOrder = 20;
+    this.scene.add(spr);
+    this._speechBubbles.set(key, { sprite: spr, ttl: 5.5 });
+  },
+
+  _updateSpeechBubbles(dt) {
+    if (!this._speechBubbles || this._speechBubbles.size === 0) return;
+    for (const [key, b] of this._speechBubbles.entries()) {
+      b.ttl -= dt;
+      if (b.ttl <= 0) {
+        if (b.sprite.parent) b.sprite.parent.remove(b.sprite);
+        if (b.sprite.material) {
+          if (b.sprite.material.map) b.sprite.material.map.dispose();
+          b.sprite.material.dispose();
+        }
+        this._speechBubbles.delete(key);
+        continue;
+      }
+      if (b.sprite.material) b.sprite.material.opacity = b.ttl < 0.8 ? Math.max(0, b.ttl / 0.8) : 1.0;
+      let gx = 0, gy = 0, gz = 0, ok = false;
+      if (key === "local") {
+        if (this.onFoot && this.playerFoot) {
+          gx = this.playerFoot.x; gy = this.playerFoot.y + 2.45; gz = this.playerFoot.z; ok = true;
+        } else if (this.vehicle && this.vehicle.pos) {
+          gx = this.vehicle.pos.x; gy = this.vehicle.pos.y + 3.45; gz = this.vehicle.pos.z; ok = true;
+        }
+      } else if (this.network && this.network.remotePlayers) {
+        const rp = this.network.remotePlayers.get(key);
+        if (rp) {
+          if (rp.onFoot && rp._visFootX !== undefined) {
+            gx = rp._visFootX; gy = rp._visFootY + 2.45; gz = rp._visFootZ; ok = true;
+          } else {
+            gx = rp.gx; gy = rp.gy + 3.45; gz = rp.gz; ok = true;
+          }
+        }
+      }
+      b.sprite.visible = ok;
+      if (ok && this.world) this.world.toLocal(gx, gy, gz, b.sprite.position);
+    }
+  },
+
   _loop(now) {
     requestAnimationFrame(this._loop);
     if (document.hidden) { this.lastTime = now; return; }
@@ -35,6 +127,7 @@ Object.assign(KK.Game.prototype, {
     if (elapsedMs < 15.2) return;
     const dt = Math.min(0.05, elapsedMs / 1000);
     this.lastTime = now;
+    if (this._updateSpeechBubbles) this._updateSpeechBubbles(dt);
     const _rec = (this._perfRec && this._perfRec.active) ? this._perfRec : null;
     const _frameT0 = _rec ? performance.now() : 0;
 
@@ -2890,6 +2983,11 @@ Object.assign(KK.Game.prototype, {
     netExtra.footAiming = !!this.footAiming;
     netExtra.footAimPitch = this.footAimPitch || 0;
     netExtra.footCrouch = !!(this.footCrouching || (this.keys && this.keys.ControlLeft));
+    netExtra.isSitting = !!(this.playerFoot && (this.playerFoot.seated || this.playerFoot.lazyTube));
+    netExtra.isSleeping = !!(this.playerFoot && this.playerFoot.sleeping);
+    netExtra.isCooking = !!(this.playerFoot && (this.playerFoot.cookingTimer || 0) > 0);
+    netExtra.isJumping = !!(this.playerFoot && !this.playerFoot.onGround && !this.playerFoot.seated && !this.playerFoot.sleeping && !this.playerFoot.lazyTube);
+    netExtra.lazyTube = !!(this.playerFoot && this.playerFoot.lazyTube);
     netExtra.footEmote = (this.onFootEmoteTimer > 0 ? this.onFootEmote : null);
     netExtra.parachuting = !!(this.playerParachute && this.playerParachute.active);
     netExtra.chuteOpen = !!(this.playerParachute && this.playerParachute.deployed);
@@ -2964,11 +3062,12 @@ Object.assign(KK.Game.prototype, {
         if (otherP.peerId !== rp.peerId && otherP.ridingWithPeerId === rp.peerId) rpPasCnt++;
       }
       const rpDistSq = (rp.gx - focusGx) ** 2 + (rp.gz - focusGz) ** 2;
-      const rpHideForMode = !!(rp.onFoot || rp.plane || rp.boat);
-      const rpVisibleNow = (rpDistSq < 1440000) && !rpHideForMode; // Cull >1.2 km or when on foot / in plane / boat
+      const rpHideForMode = !!(rp.plane || rp.boat);
+      const rpVisibleNow = (rpDistSq < 1440000) && !rpHideForMode; // Keep parked cars visible when player is on foot!
       const fovScaleTag = Math.max(0.20, Math.min(1.10, Math.tan(((this.camera ? this.camera.fov : 62) * Math.PI) / 360) / 0.6009));
       const tagAimFade = (this.footAiming || this.mouseAimHeld || this.navalSightOn) ? 0.16 : 0.90;
       if (rp.vehTag) {
+        rp.vehTag.visible = !rp.onFoot;
         const bx = rp.vehTag.userData._baseScaleX || 1.85, by = rp.vehTag.userData._baseScaleY || 0.36;
         rp.vehTag.scale.set(bx * fovScaleTag, by * fovScaleTag, 1);
         if (rp.vehTag.material) rp.vehTag.material.opacity = tagAimFade;
@@ -3032,14 +3131,12 @@ Object.assign(KK.Game.prototype, {
       if (this.remoteDustEnabled && !rp.onFoot && Math.hypot(rp.gx - this.vehicle.pos.x, rp.gz - this.vehicle.pos.z) < 260) {
         this.particles.emitRemoteWheelSpray(rp, this.world, this.weather.weather, dt);
       }
-      if (rp.charProfile) {
-        const sig = JSON.stringify(rp.charProfile);
-        if (rp._charSig !== sig) {
-          rp._charSig = sig;
-          if (rp.avatar) { this.scene.remove(rp.avatar); if (this._disposeObject3D) this._disposeObject3D(rp.avatar); }
-          rp.avatar = KK.VehicleBuilder.buildHumanAvatar(rp.callsign, 0x3a86ff, rp.charProfile);
-          this.scene.add(rp.avatar);
-        }
+      if (rp._cpDirty && rp.charProfile) {
+        rp._cpDirty = false;
+        if (rp.avatar) { this.scene.remove(rp.avatar); if (this._disposeObject3D) this._disposeObject3D(rp.avatar); }
+        rp.avatar = KK.VehicleBuilder.buildHumanAvatar(rp.callsign, 0x3a86ff, rp.charProfile);
+        rp._tubeMesh = null;
+        this.scene.add(rp.avatar);
       }
       if (rp.avatar) {
         const showStanding = !!(rp.onFoot && !rp.ridingWithPeerId && !rp.ridingPlanePeerId && !rp.plane && !rp.boat);
@@ -3051,8 +3148,15 @@ Object.assign(KK.Game.prototype, {
           rp._visFootX += (rp.footX - rp._visFootX) * fLerp;
           rp._visFootY += (rp.footY - rp._visFootY) * fLerp;
           rp._visFootZ += (rp.footZ - rp._visFootZ) * fLerp;
+          const rpBits = rp.rpFlags || 0;
+          const rpSit   = !!(rpBits & 1);
+          const rpSleep = !!(rpBits & 2);
+          const rpCook  = !!(rpBits & 4);
+          const rpJump  = !!(rpBits & 8);
+          const rpCrouch= !!(rpBits & 16);
+          const rpTube  = !!(rpBits & 32);
           const moveSpd = Math.hypot(rp._visFootX - prevFX, rp._visFootZ - prevFZ) / Math.max(0.008, dt);
-          const isRemMoving = moveSpd > 0.35 && !rp.parachuting;
+          const isRemMoving = moveSpd > 0.35 && !rp.parachuting && !rpSit && !rpSleep;
           if (isRemMoving) rp._walkPhase = (rp._walkPhase || 0) + dt * Math.min(9.5, moveSpd) * 2.2;
           this.world.toLocal(rp._visFootX, rp._visFootY, rp._visFootZ, rp.avatar.position);
           const showRagPose = !!(rp.playerDead || rp.isRagdoll);
@@ -3061,6 +3165,18 @@ Object.assign(KK.Game.prototype, {
           } else {
             rp.avatar.rotation.set(0, rp.footYaw, 0);
           }
+          // Show floating Lazy River Donut Tube on remote players when riding the lazy river!
+          if (rpTube && !rp._tubeMesh) {
+            if (!this._sharedRemoteTubeGeo) {
+              this._sharedRemoteTubeGeo = new THREE.TorusGeometry(0.56, 0.20, 10, 20);
+              this._sharedRemoteTubeMat = new THREE.MeshStandardMaterial({ color: 0xf472b6, roughness: 0.32 });
+            }
+            rp._tubeMesh = new THREE.Mesh(this._sharedRemoteTubeGeo, this._sharedRemoteTubeMat);
+            rp._tubeMesh.rotation.x = Math.PI * 0.5;
+            rp._tubeMesh.position.set(0, 0.14, 0.10);
+            rp.avatar.add(rp._tubeMesh);
+          }
+          if (rp._tubeMesh) rp._tubeMesh.visible = rpTube;
           if (rp.avatar.userData && rp.avatar.userData.animate) {
             rp.avatar.userData.animate(
               rp._walkPhase || 0,
@@ -3070,6 +3186,7 @@ Object.assign(KK.Game.prototype, {
               moveSpd > 5.4,
               rp.eqWeapon || null,
               {
+                dt,
                 reloadFrac: rp.footReloadFrac || 0,
                 boltFrac: rp.footBoltFrac || 0,
                 isAiming: !!rp.footAiming,
@@ -3077,7 +3194,12 @@ Object.assign(KK.Game.prototype, {
                 parachuting: !!rp.parachuting,
                 chuteOpen: !!rp.chuteOpen,
                 emote: rp.footEmote || null,
-                isDead: showRagPose
+                isDead: showRagPose,
+                isSitting: rpSit,
+                isSleeping: rpSleep,
+                isCooking: rpCook,
+                isJumping: rpJump,
+                isCrouching: rpCrouch
               }
             );
           }

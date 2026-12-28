@@ -178,6 +178,7 @@ KK.UIManager = class UIManager {
           if (txt) {
             this.game.network.send({ type: "chat_msg", sender: this.game.network.callsign, text: txt });
             this.addChatLine(this.game.network.callsign, txt, false);
+            if (this.game.showSpeechBubble) this.game.showSpeechBubble("local", txt);
             chatIn.value = "";
           }
           chatIn.blur();

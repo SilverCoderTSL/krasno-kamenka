@@ -2250,9 +2250,16 @@ KK.HousingDistrict = class HousingDistrict {
       if (plot.locked && !plot.ownerIsLocal) {
         if (game.audio && game.audio.playCash) game.audio.playCash();
         if (game.ui) game.ui.toast(`🔔 Ding-dong! Rang doorbell at ${plot.customName || ("Plot #" + plot.id)} (Locked by ${plot.ownerName})`);
+        if (game.network && game.network.sendHouseEvent) {
+          game.network.sendHouseEvent(plot.id, "doorbell", { caller: game.network.callsign || "A visitor" });
+        }
         return true;
       }
       item.doorObj.open = !item.doorObj.open;
+      const dIdx = plot.doors ? plot.doors.indexOf(item.doorObj) : -1;
+      if (dIdx >= 0 && game.network && game.network.sendHouseEvent) {
+        game.network.sendHouseEvent(plot.id, "door", { idx: dIdx, open: !!item.doorObj.open });
+      }
       if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
       return true;
     }
@@ -2264,6 +2271,9 @@ KK.HousingDistrict = class HousingDistrict {
       for (let i = 0; i < arr.length; i++) {
         arr[i].bulb.material = isOn ? this.mats.lampOn : this.mats.lampOff;
       }
+      if (game.network && game.network.sendHouseEvent) {
+        game.network.sendHouseEvent(plot.id, "light", { rk, on: isOn });
+      }
       if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
       if (game.ui) game.ui.toast(`💡 ${item.roomName} lights ${isOn ? "ON" : "OFF"}`);
       return true;
@@ -2273,6 +2283,9 @@ KK.HousingDistrict = class HousingDistrict {
       if (plot.tvScreenMesh && this.tvChannelMats) {
         plot.tvScreenMesh.material = this.tvChannelMats[plot.tvChannel] || this.mats.tvOff;
       }
+      if (game.network && game.network.sendHouseEvent) {
+        game.network.sendHouseEvent(plot.id, "tv", { ch: plot.tvChannel });
+      }
       if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
       const chName = (this.tvChannelNames && this.tvChannelNames[plot.tvChannel]) || "OFF";
       if (game.ui) game.ui.toast(`📺 Living Room TV → ${chName}`);
@@ -2281,6 +2294,9 @@ KK.HousingDistrict = class HousingDistrict {
     if (item.type === "home_radio") {
       const rNames = KK.RADIO_STATION_NAMES || ["OFF", "Daybreak - White Bat Audio", "Icon - White Bat Audio", "Scorched Earth - White Bat Audio", "Second Chance - White Bat Audio", "Sleepless - White Bat Audio", "Solara - White Bat Audio"];
       plot.radioStation = ((plot.radioStation || 0) + 1) % rNames.length;
+      if (game.network && game.network.sendHouseEvent) {
+        game.network.sendHouseEvent(plot.id, "radio", { station: plot.radioStation });
+      }
       if (game.audio && game.audio.playThermalClick) game.audio.playThermalClick();
       if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) {
         game.audio.stepRadioBeat(0, plot.radioStation);
@@ -2328,11 +2344,14 @@ KK.HousingDistrict = class HousingDistrict {
     return false;
   }
 
-  toggleParty(plotId, game) {
+  toggleParty(plotId, game, fromNet = false) {
     const plot = this.plots.find((p) => p.id === plotId);
     if (!plot || !plot.variantId) return;
     plot.partyOn = !plot.partyOn;
     if (plot.partyLightsGrp) plot.partyLightsGrp.visible = plot.partyOn;
+    if (!fromNet && game && game.network && game.network.sendHouseEvent) {
+      game.network.sendHouseEvent(plot.id, "party", { on: plot.partyOn, station: plot.partyOn ? (plot.radioStation > 0 ? plot.radioStation : 6) : plot.radioStation });
+    }
     if (plot.partyOn) {
       game.homeBuffs = game.homeBuffs || {};
       game.homeBuffs.partyHype = 600;
@@ -2341,16 +2360,17 @@ KK.HousingDistrict = class HousingDistrict {
         game.audio.stepRadioBeat(0, plot.radioStation);
       }
       if (this.launchFireworksSalvo) this.launchFireworksSalvo(plot.lx, plot.lz, 4);
-      if (game.ui) game.ui.toast(`🎉 HOUSE PARTY STARTED AT ${plot.customName || ("PLOT #" + plot.id)}! Music + Lights + +20% Party Hype Buff!`);
-      if (game.network && game.network.send) {
+      if (!fromNet && game.ui) game.ui.toast(`🎉 HOUSE PARTY STARTED AT ${plot.customName || ("PLOT #" + plot.id)}! Music + Lights + +20% Party Hype Buff!`);
+      if (!fromNet && game.network && game.network.send) {
         game.network.send({ type: "chat_msg", sender: "OSTROV SOLNECHNY", text: `🎉 ${game.network.callsign || "A player"} is throwing a HOUSE PARTY at ${plot.customName || ("Plot #" + plot.id)}! Pull up!`, system: true });
       }
-    } else if (game.ui) {
+    } else if (!fromNet && game.ui) {
       game.ui.toast(`Plot #${plot.id} house party ended.`);
     }
   }
 
   setBeachPartyState(opts = {}, game = null) {
+    const fromNet = !!opts._fromNet;
     const prevOn = !!this.beachPartyOn;
     if (opts.on !== undefined) this.beachPartyOn = !!opts.on;
     if (opts.station !== undefined) this.beachPartyStation = Math.max(1, Math.min(6, opts.station | 0));
@@ -2373,6 +2393,14 @@ KK.HousingDistrict = class HousingDistrict {
       }
     }
     if (this.beachStageLights) this.beachStageLights.visible = this.beachPartyOn;
+    if (!fromNet && game && game.network && game.network.sendDjPartySync) {
+      game.network.sendDjPartySync({
+        on: !!this.beachPartyOn,
+        station: this.beachPartyStation || 2,
+        echo: this.beachPartyEcho !== false,
+        theme: this.beachPartyTheme || 0
+      });
+    }
     const st = this.beachPartyStation || 2;
     if (this.beachPartyOn) {
       if (game) {
@@ -2386,8 +2414,8 @@ KK.HousingDistrict = class HousingDistrict {
         }
         if (!prevOn) {
           if (this.launchFireworksSalvo) this.launchFireworksSalvo(76, 102, 5);
-          if (game.ui) game.ui.toast("🎉 BEACH PARTY LIVE! Stadium Echo PA + Lights + Fireworks + +20% Pay (12m)!");
-          if (game.network && game.network.send) {
+          if (!fromNet && game.ui) game.ui.toast("🎉 BEACH PARTY LIVE! Stadium Echo PA + Lights + Fireworks + +20% Pay (12m)!");
+          if (!fromNet && game.network && game.network.send) {
             game.network.send({ type: "chat_msg", sender: "OSTROV SOLNECHNY", text: `🎉 ${game.network.callsign || "A player"} started a BEACH PARTY at Solnechny Stage!`, system: true });
           }
         }
@@ -2397,7 +2425,108 @@ KK.HousingDistrict = class HousingDistrict {
       this.activeBeachPartyEcho = false;
       if (game.audio && game.audio.stepRadioBeat && !(game.radioStation > 0)) game.audio.stepRadioBeat(0, 0);
       if (game.audio && game.audio.setRadioEcho) game.audio.setRadioEcho(false);
-      if (prevOn && game.ui) game.ui.toast("Beach party ended.");
+      if (!fromNet && prevOn && game.ui) game.ui.toast("Beach party ended.");
+    }
+  }
+
+  getNetworkSnapshot() {
+    const plots = [];
+    for (let i = 0; i < this.plots.length; i++) {
+      const p = this.plots[i];
+      if (!p || !p.variantId) continue;
+      plots.push({
+        id: p.id,
+        variantId: p.variantId,
+        ownerName: p.ownerName || "Player",
+        wallColor: p.wallColor,
+        accentColor: p.accentColor,
+        roofColor: p.roofColor,
+        locked: !!p.locked,
+        partyOn: !!p.partyOn,
+        tvChannel: p.tvChannel || 0,
+        radioStation: p.radioStation || 0,
+        lightsOn: Object.assign({}, p.lightsOn || {})
+      });
+    }
+    return {
+      plots,
+      beachParty: {
+        on: !!this.beachPartyOn,
+        station: this.beachPartyStation || 2,
+        echo: this.beachPartyEcho !== false,
+        theme: this.beachPartyTheme || 0
+      }
+    };
+  }
+
+  applyNetworkSnapshot(snap, game) {
+    if (!snap) return;
+    if (Array.isArray(snap.plots)) {
+      for (let i = 0; i < snap.plots.length; i++) {
+        const sp = snap.plots[i];
+        const existing = this.plots.find((p) => p.id === sp.id);
+        if (existing && existing.ownerIsLocal && existing.variantId) continue;
+        this.applyRemoteHouseEvent({ plotId: sp.id, action: "set_house", data: sp }, game);
+      }
+    }
+    if (snap.beachParty) {
+      this.setBeachPartyState(Object.assign({}, snap.beachParty, { _fromNet: true }), game);
+    }
+  }
+
+  applyRemoteHouseEvent(msg, game) {
+    if (!msg || !msg.plotId) return;
+    const plot = this.plots.find((p) => p.id === msg.plotId);
+    if (!plot) return;
+    const d = msg.data || {};
+    if (msg.action === "set_house") {
+      this.setPlotHouse(plot.id, {
+        variantId: d.variantId,
+        ownerName: d.ownerName || "Friend",
+        ownerIsLocal: false,
+        wallColor: d.wallColor,
+        accentColor: d.accentColor,
+        roofColor: d.roofColor,
+        locked: !!d.locked,
+        partyOn: !!d.partyOn
+      });
+      if (d.tvChannel !== undefined) {
+        plot.tvChannel = d.tvChannel;
+        if (plot.tvScreenMesh && this.tvChannelMats) plot.tvScreenMesh.material = this.tvChannelMats[plot.tvChannel] || this.mats.tvOff;
+      }
+      if (d.radioStation !== undefined) plot.radioStation = d.radioStation;
+      if (d.lightsOn && typeof d.lightsOn === "object") {
+        for (const rk of Object.keys(d.lightsOn)) {
+          plot.lightsOn[rk] = !!d.lightsOn[rk];
+          const arr = plot.lampMeshes[rk] || [];
+          for (let i = 0; i < arr.length; i++) arr[i].bulb.material = plot.lightsOn[rk] ? this.mats.lampOn : this.mats.lampOff;
+        }
+      }
+    } else if (msg.action === "clear") {
+      if (!plot.ownerIsLocal) this.clearPlot(plot.id);
+    } else if (msg.action === "door") {
+      if (plot.doors && plot.doors[d.idx]) plot.doors[d.idx].open = !!d.open;
+    } else if (msg.action === "light") {
+      plot.lightsOn[d.rk] = !!d.on;
+      const arr = plot.lampMeshes[d.rk] || [];
+      for (let i = 0; i < arr.length; i++) arr[i].bulb.material = d.on ? this.mats.lampOn : this.mats.lampOff;
+    } else if (msg.action === "tv") {
+      plot.tvChannel = d.ch || 0;
+      if (plot.tvScreenMesh && this.tvChannelMats) plot.tvScreenMesh.material = this.tvChannelMats[plot.tvChannel] || this.mats.tvOff;
+    } else if (msg.action === "radio") {
+      plot.radioStation = d.station || 0;
+    } else if (msg.action === "lock") {
+      plot.locked = !!d.locked;
+    } else if (msg.action === "party") {
+      plot.partyOn = !!d.on;
+      if (d.station !== undefined) plot.radioStation = d.station;
+      if (plot.partyLightsGrp) plot.partyLightsGrp.visible = plot.partyOn;
+      if (plot.partyOn && this.launchFireworksSalvo) this.launchFireworksSalvo(plot.lx, plot.lz, 4);
+    } else if (msg.action === "doorbell") {
+      if (plot.ownerIsLocal && game) {
+        if (game.audio && game.audio.playCash) game.audio.playCash();
+        if (game.ui) game.ui.toast(`🔔 ${d.caller || "Someone"} is ringing your doorbell at Plot #${plot.id}!`);
+      }
     }
   }
 

@@ -721,13 +721,14 @@ Object.assign(KK.Game.prototype, {
       const op = this.housingDistrict.plots[i];
       if (op.id !== plotId && op.ownerIsLocal && op.variantId) {
         this.housingDistrict.clearPlot(op.id);
+        if (this.network && this.network.sendHouseEvent) this.network.sendHouseEvent(op.id, "clear", null);
       }
     }
     const wallColor = (this._houseColorDraft && this._houseColorDraft.wall) || plot.wallColor || vDef.defaultWall;
     const accentColor = (this._houseColorDraft && this._houseColorDraft.accent) || plot.accentColor || vDef.defaultAccent;
     const roofColor = (this._houseColorDraft && this._houseColorDraft.roof) || plot.roofColor || vDef.defaultRoof;
     const myName = (this.network && this.network.callsign) || (this.account && this.account.username) || "YOU";
-    this.housingDistrict.setPlotHouse(plotId, {
+    const houseOpts = {
       variantId,
       ownerName: myName,
       ownerIsLocal: true,
@@ -736,7 +737,9 @@ Object.assign(KK.Game.prototype, {
       roofColor,
       locked: !!plot.locked,
       partyOn: !!plot.partyOn
-    });
+    };
+    this.housingDistrict.setPlotHouse(plotId, houseOpts);
+    if (this.network && this.network.sendHouseEvent) this.network.sendHouseEvent(plotId, "set_house", houseOpts);
     this.savedHousePlot = { plotId, variantId, wallColor, accentColor, roofColor };
     if (this.audio && this.audio.playCash) this.audio.playCash();
     this.ui.toast(`🏡 Built ${vDef.name} on Plot #${plotId}! Walk inside & press [F] on doors, lights, beds & stove!`);
@@ -756,7 +759,7 @@ Object.assign(KK.Game.prototype, {
     const wallColor = kind === "wall" ? hexColor : plot.wallColor;
     const accentColor = kind === "accent" ? hexColor : plot.accentColor;
     const roofColor = kind === "roof" ? hexColor : plot.roofColor;
-    this.housingDistrict.setPlotHouse(plotId, {
+    const houseOpts = {
       variantId: plot.variantId,
       ownerName: plot.ownerName,
       ownerIsLocal: true,
@@ -765,7 +768,9 @@ Object.assign(KK.Game.prototype, {
       roofColor,
       locked: plot.locked,
       partyOn: plot.partyOn
-    });
+    };
+    this.housingDistrict.setPlotHouse(plotId, houseOpts);
+    if (this.network && this.network.sendHouseEvent) this.network.sendHouseEvent(plotId, "set_house", houseOpts);
     this.savedHousePlot = { plotId, variantId: plot.variantId, wallColor, accentColor, roofColor };
     this._saveProgress(true);
     if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
@@ -776,6 +781,7 @@ Object.assign(KK.Game.prototype, {
     const plot = this.housingDistrict.plots.find((p) => p.id === plotId);
     if (!plot || !plot.variantId || !plot.ownerIsLocal) return;
     plot.locked = !plot.locked;
+    if (this.network && this.network.sendHouseEvent) this.network.sendHouseEvent(plotId, "lock", { locked: plot.locked });
     this.ui.toast(plot.locked ? `🔒 Plot #${plotId} doors LOCKED` : `🔓 Plot #${plotId} doors UNLOCKED (Friends Welcome!)`);
     if (this.ui && this.ui.activeModal === "house_plot" && this.ui.renderHousePlotModal) this.ui.renderHousePlotModal();
   },
@@ -791,6 +797,7 @@ Object.assign(KK.Game.prototype, {
     const plot = this.housingDistrict.plots.find((p) => p.id === plotId);
     if (!plot || !plot.ownerIsLocal) return;
     this.housingDistrict.clearPlot(plotId);
+    if (this.network && this.network.sendHouseEvent) this.network.sendHouseEvent(plotId, "clear", null);
     if (this.savedHousePlot && this.savedHousePlot.plotId === plotId) this.savedHousePlot = null;
     this.ui.toast(`Cleared Plot #${plotId} (your unlocked house blueprints stay owned!).`);
     this._saveProgress(true);

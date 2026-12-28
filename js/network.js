@@ -1220,6 +1220,15 @@ KK.LanNetwork = class LanNetwork {
       case "pepel_bastion_gate":
         if (msg.peerId !== this.peerId && this.cb.onBastionGateToggle) this.cb.onBastionGateToggle(msg);
         break;
+      case "house_event":
+        if (msg.peerId !== this.peerId && this.cb.onHouseEvent) this.cb.onHouseEvent(msg);
+        break;
+      case "house_snapshot":
+        if (msg.peerId !== this.peerId && this.cb.onHouseSnapshot) this.cb.onHouseSnapshot(msg);
+        break;
+      case "dj_party_sync":
+        if (msg.peerId !== this.peerId && this.cb.onDjPartySync) this.cb.onDjPartySync(msg);
+        break;
       case "mecha_sync":
         if (this.cb.onMechaSync) this.cb.onMechaSync(msg);
         break;
@@ -1382,8 +1391,8 @@ KK.LanNetwork = class LanNetwork {
         _rxTime: performance.now(), _planeRxTime: pkt.plane ? performance.now() : 0,
         _predX: pkt.x || 0, _predY: pkt.y || 5, _predZ: pkt.z || 0,
         vehicleId: pkt.vid || "uaz452", paintColor: pkt.col || "#5b6d5b", paintFinish: pkt.pf || "gloss", rimStyle: pkt.rim || "", customPlate: pkt.pl || "", plateStyle: pkt.pls || "white", glassHp: typeof pkt.gl === "number" ? pkt.gl : 100,
-        onFoot: !!pkt.foot, footX: pkt.fx || 0, footY: pkt.fy || 5, footZ: pkt.fz || 0, footYaw: pkt.fyaw || 0,
-        charProfile: pkt.cp || null, eqWeapon: pkt.ew || null, footReloadFrac: pkt.fr || 0, footBoltFrac: pkt.fb || 0, footAiming: !!pkt.fa, footAimPitch: pkt.fp || 0, footEmote: pkt.em || null, parachuting: !!pkt.pa, chuteOpen: !!pkt.po, wantedStars: pkt.wst || 0, playerHp: pkt.php !== undefined ? pkt.php : 100, bounty: pkt.bnt || 0, playerDead: (pkt.rag === 1), isRagdoll: !!pkt.rag,
+        onFoot: !!pkt.foot, footX: pkt.fx || 0, footY: pkt.fy || 5, footZ: pkt.fz || 0, footYaw: pkt.fyaw || 0, rpFlags: pkt.rp || 0,
+        charProfile: pkt.cp || null, _cpSig: pkt.cp ? JSON.stringify(pkt.cp) : "", _cpDirty: !!pkt.cp, eqWeapon: pkt.ew || null, footReloadFrac: pkt.fr || 0, footBoltFrac: pkt.fb || 0, footAiming: !!pkt.fa, footAimPitch: pkt.fp || 0, footEmote: pkt.em || null, parachuting: !!pkt.pa, chuteOpen: !!pkt.po, wantedStars: pkt.wst || 0, playerHp: pkt.php !== undefined ? pkt.php : 100, bounty: pkt.bnt || 0, playerDead: (pkt.rag === 1), isRagdoll: !!pkt.rag,
         wheelOffsets: pkt.wo || [], wheelSpins: pkt.ws || [], blownTires: pkt.bt || [], steerAngle: pkt.st || 0,
         headlights: !!pkt.hl, lightbar: !!pkt.lb, hasLightbar: !!pkt.ulb, headlightL: pkt.hll !== undefined ? pkt.hll : 100, headlightR: pkt.hlr !== undefined ? pkt.hlr : 100, engOn: pkt.eng !== undefined ? !!pkt.eng : true, rpm: pkt.rpm || 800, engineId: pkt.eid || null, throttle: pkt.thr || 0, hornActive: !!pkt.hrn, rwsYaw: pkt.rwsy !== undefined ? pkt.rwsy : (pkt.tyaw || 0), rwsPitch: pkt.rwsp || 0, gunPitch: pkt.gp || 0, autoBarrelHeat: pkt.abh || 0, wipersOn: !!pkt.wp, repairing: !!pkt.rep, hasBtrTurret: !!pkt.btur, turretYaw: pkt.tyaw || 0, carriedByPeerId: pkt.cbp || null, ridingWithPeerId: pkt.rwp || null, ridingPlanePeerId: pkt.rpp || null, braking: !!pkt.br,
         smokeLevel: pkt.smk || 0, trackL: pkt.tl !== undefined ? pkt.tl : 100, trackR: pkt.trh !== undefined ? pkt.trh : 100, turretPopY: pkt.tpy || 0, turretPopPitch: pkt.tpp || 0, turretPopRoll: pkt.tpr || 0, cookoff: !!pkt.cof, burnedOut: !!pkt.brn, reloadFrac: pkt.rf || 0, dirtLevel: pkt.dirt || 0, snowLevel: pkt.snw || 0, backfireTimer: pkt.bf || 0, coolantTemp: pkt.etmp !== undefined ? pkt.etmp : 82, egtTemp: pkt.egt !== undefined ? pkt.egt : 320, barrelHeat: pkt.bh || 0,
@@ -1424,7 +1433,15 @@ KK.LanNetwork = class LanNetwork {
       entry.onFoot = !!pkt.foot;
       if (pkt.fx !== undefined) { entry.footX = pkt.fx; entry.footY = pkt.fy; entry.footZ = pkt.fz; entry.footYaw = pkt.fyaw || 0; }
       else if (pkt.x !== undefined && !entry.onFoot) { entry.footX = pkt.x; entry.footY = pkt.y; entry.footZ = pkt.z; }
-      if (pkt.cp) entry.charProfile = pkt.cp;
+      entry.rpFlags = pkt.rp || 0;
+      if (pkt.cp) {
+        const cpSig = JSON.stringify(pkt.cp);
+        if (cpSig !== entry._cpSig) {
+          entry._cpSig = cpSig;
+          entry.charProfile = pkt.cp;
+          entry._cpDirty = true;
+        }
+      }
       entry.eqWeapon = pkt.ew || null;
       entry.footReloadFrac = pkt.fr || 0;
       entry.footBoltFrac = pkt.fb || 0;
@@ -1681,6 +1698,14 @@ KK.LanNetwork = class LanNetwork {
         if (combatSync.playerDead) pkt.rag = 1;
         else if (combatSync.knockRagdoll) pkt.rag = 2;
         if (combatSync.playerHp !== undefined) pkt.php = Math.round(combatSync.playerHp);
+        const rpBits =
+          (combatSync.isSitting ? 1 : 0) |
+          (combatSync.isSleeping ? 2 : 0) |
+          (combatSync.isCooking ? 4 : 0) |
+          (combatSync.isJumping ? 8 : 0) |
+          (combatSync.footCrouch ? 16 : 0) |
+          (combatSync.lazyTube ? 32 : 0);
+        if (rpBits) pkt.rp = rpBits;
       }
     }
     if (repairing) pkt.rep = 1;
@@ -1716,5 +1741,20 @@ KK.LanNetwork = class LanNetwork {
   sendBastionGateToggle(bastionId, gateOpen) {
     if (!this.connected || !bastionId) return;
     this.send({ type: "pepel_bastion_gate", bastionId, gateOpen: !!gateOpen });
+  }
+
+  sendHouseEvent(plotId, action, data = null) {
+    if (!this.connected || this.mode === "offline") return;
+    this.send({ type: "house_event", plotId, action, data, _noDrop: true });
+  }
+
+  sendHouseSnapshot(plots, beachParty = null) {
+    if (!this.connected || this.mode === "offline") return;
+    this.send({ type: "house_snapshot", plots, beachParty, _noDrop: true });
+  }
+
+  sendDjPartySync(state) {
+    if (!this.connected || this.mode === "offline" || !state) return;
+    this.send({ type: "dj_party_sync", state, _noDrop: true });
   }
 };
