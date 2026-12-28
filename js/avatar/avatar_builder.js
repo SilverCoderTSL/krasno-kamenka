@@ -19,21 +19,21 @@ KK.AvatarBuilder = {
         headBotCap:new G.SphereGeometry(0.156, 14, 8, 0, Math.PI * 2, Math.PI * 0.5, Math.PI * 0.5),
         faceArc:   new G.CylinderGeometry(0.160, 0.160, 0.22, 12, 1, true, -0.82, 1.64),
         hairTuft:  new G.SphereGeometry(0.10, 10, 8),
-        hairCap:   new G.SphereGeometry(0.168, 14, 10, 0, Math.PI * 2, 0, Math.PI * 0.58),
+        hairCap:   new G.SphereGeometry(0.174, 16, 10, 0, Math.PI * 2, 0, Math.PI * 0.56),
         hairTop:   new G.BoxGeometry(0.32, 0.11, 0.32),
         hairBackM: new G.BoxGeometry(0.31, 0.22, 0.10),
         hairBackF: new G.BoxGeometry(0.31, 0.44, 0.10),
         sideLock:  new G.BoxGeometry(0.06, 0.30, 0.12),
         hipsM:     new G.BoxGeometry(0.38, 0.18, 0.24),
         torsoM:    new G.CylinderGeometry(0.29, 0.21, 0.62, 6),
-        hipsF:     new G.CylinderGeometry(0.16, 0.23, 0.22, 8),
-        waistF:    new G.CylinderGeometry(0.145, 0.16, 0.24, 8),
-        chestF:    new G.CylinderGeometry(0.215, 0.145, 0.28, 8),
+        hipsF:     new G.CylinderGeometry(0.155, 0.195, 0.19, 14),
+        waistF:    new G.CylinderGeometry(0.150, 0.160, 0.25, 14),
+        chestF:    new G.CylinderGeometry(0.195, 0.150, 0.31, 14),
         collar:    new G.CylinderGeometry(0.115, 0.135, 0.065, 10),
         shCapM:    new G.SphereGeometry(0.15 * 0.62, 8, 6),
-        shCapF:    new G.SphereGeometry(0.12 * 0.62, 8, 6),
+        shCapF:    new G.SphereGeometry(0.085, 10, 8),
         beltM:     new G.BoxGeometry(0.44, 0.065, 0.27),
-        beltF:     new G.BoxGeometry(0.35, 0.065, 0.23),
+        beltF:     new G.CylinderGeometry(0.168, 0.176, 0.065, 14),
         buckle:    new G.BoxGeometry(0.08, 0.072, 0.03),
         armUpperM: new G.BoxGeometry(0.15, 0.28, 0.16),
         armForeM:  new G.BoxGeometry(0.15 * 0.94, 0.28, 0.15),
@@ -249,7 +249,7 @@ KK.AvatarBuilder = {
         hat.position.set(0, 0.25, 0); headPiv.add(hat);
       } else {
         const hair = new THREE.Mesh(SGeo.hairCap, mHair);
-        hair.position.set(0, 0.24, -0.01); headPiv.add(hair);
+        hair.position.set(0, 0.255, -0.004); headPiv.add(hair);
       }
 
       const armL = new THREE.Group(); armL.position.set(isFem ? -0.24 : -0.28, 0.56, 0); torsoPiv.add(armL);
@@ -334,14 +334,14 @@ KK.AvatarBuilder = {
     pelvis.add(torsoPiv);
 
     if (isFem) {
-      // Female Hourglass Silhouette: Flared Hips + Tapered Waist + Contoured Upper Chest!
+      // Natural Contoured Female Silhouette (14-seg smooth hips/waist/chest reaching collar height y=0.64 with zero gap or flare!)
       // Rotate CylinderGeometry by PI so texture center (u=0.5) faces +Z front instead of -Z back!
       const hips = new THREE.Mesh(SGeo.hipsF, matPants);
-      hips.scale.set(1.18, 1, 0.78); hips.position.y = 0.04; hips.rotation.y = Math.PI; hips.castShadow = true; pelvis.add(hips);
+      hips.scale.set(1.12, 1, 0.78); hips.position.y = 0.035; hips.rotation.y = Math.PI; hips.castShadow = true; pelvis.add(hips);
       const waist = new THREE.Mesh(SGeo.waistF, matShirt);
-      waist.scale.set(1.12, 1, 0.74); waist.position.y = 0.22; waist.rotation.y = Math.PI; waist.castShadow = true; torsoPiv.add(waist);
+      waist.scale.set(1.10, 1, 0.76); waist.position.y = 0.21; waist.rotation.y = Math.PI; waist.castShadow = true; torsoPiv.add(waist);
       const chest = new THREE.Mesh(SGeo.chestF, matShirt);
-      chest.scale.set(1.14, 1, 0.80); chest.position.y = 0.46; chest.rotation.y = Math.PI; chest.castShadow = true; torsoPiv.add(chest);
+      chest.scale.set(1.12, 1, 0.80); chest.position.y = 0.485; chest.rotation.y = Math.PI; chest.castShadow = true; torsoPiv.add(chest);
     } else {
       // Male Trapezoid Silhouette: Broad Athletic Shoulders Tapering Cleanly Down to Waist!
       const hips = new THREE.Mesh(SGeo.hipsM, matPants);
@@ -416,104 +416,109 @@ KK.AvatarBuilder = {
       };
       const addBaseCap = (scaleY = 0.92, backDepth = 1.0) => {
         const cap = new THREE.Mesh(SGeo.hairCap, matHair);
-        cap.position.set(0, hatCoversCrown ? 0.258 : 0.275, -0.008);
-        cap.scale.set(hatCoversCrown ? 0.95 : 1.02, hatCoversCrown ? scaleY * 0.72 : scaleY, hatCoversCrown ? 0.96 : 1.04);
+        // Keep hair cap radially clear of 0.156m headCyl and vertically clear of 0.3835m headTop (both with & without hats!)
+        cap.position.set(0, hatCoversCrown ? 0.278 : 0.285, -0.004);
+        cap.scale.set(
+          hatCoversCrown ? 0.985 : 1.03,
+          hatCoversCrown ? Math.max(0.70, scaleY * 0.76) : Math.max(0.88, scaleY * 0.94),
+          hatCoversCrown ? 0.985 : 1.03
+        );
         headPiv.add(cap);
-        // Smooth rounded back-of-head volume (zero boxy slab!)
-        addTuft(0, 0.215, -0.115, 1.52, 1.25 * backDepth, 0.85, 0, 0, 0, true);
-        // Clean tapered sideburns
+        // Wide rounded back-of-head volume (half-width 0.172m > 0.156m skull -> zero rear/side skin poke-through!)
+        addTuft(0, 0.215, -0.125, 1.72, 1.30 * backDepth, 0.90, 0, 0, 0, true);
+        // Clean tapered sideburns outside 0.156m cylinder
         for (const s of [-1, 1]) {
-          addTuft(s * 0.148, 0.23, -0.02, 0.34, 0.82, 0.62, 0, 0, s * 0.08, true);
+          addTuft(s * 0.158, 0.23, -0.02, 0.36, 0.84, 0.66, 0, 0, s * 0.08, true);
         }
       };
 
       if (hairStyle === "spiky") {
         // Layered Swept Messy Hair (tucks crown spikes cleanly when wearing a hat!)
         addBaseCap(0.95, 1.0);
-        // Layered side-swept bangs framing the forehead
-        addTuft(-0.075, 0.310, 0.132, 0.72, 0.40, 0.48, 0.22, -0.25, 0.42, false);
-        addTuft( 0.015, 0.306, 0.144, 0.62, 0.44, 0.44, 0.28,  0.10, -0.22, false);
-        addTuft( 0.095, 0.302, 0.122, 0.68, 0.40, 0.46, 0.20,  0.28, -0.45, true);
+        // Layered side-swept bangs framing the forehead (clear of 0.156m forehead)
+        addTuft(-0.075, 0.318, 0.144, 0.74, 0.40, 0.50, 0.22, -0.25, 0.42, false);
+        addTuft( 0.015, 0.314, 0.154, 0.64, 0.44, 0.46, 0.28,  0.10, -0.22, false);
+        addTuft( 0.095, 0.310, 0.136, 0.70, 0.40, 0.48, 0.20,  0.28, -0.45, true);
         if (!hatCoversCrown) {
-          addTuft(-0.085, 0.385,  0.03, 0.85, 0.58, 1.10, -0.25, -0.30,  0.42, false);
-          addTuft( 0.005, 0.400,  0.01, 0.82, 0.62, 1.22, -0.18,  0.05, -0.12, false);
-          addTuft( 0.095, 0.380,  0.02, 0.85, 0.56, 1.08, -0.24,  0.32, -0.44, false);
-          addTuft(-0.120, 0.335, -0.06, 0.72, 0.55, 0.95,  0.22, -0.45,  0.52, true);
-          addTuft( 0.120, 0.335, -0.06, 0.72, 0.55, 0.95,  0.22,  0.45, -0.52, true);
-          addTuft( 0.000, 0.345, -0.12, 0.95, 0.62, 0.90,  0.35,  0.00,  0.00, true);
+          addTuft(-0.085, 0.392,  0.03, 0.85, 0.58, 1.10, -0.25, -0.30,  0.42, false);
+          addTuft( 0.005, 0.406,  0.01, 0.82, 0.62, 1.22, -0.18,  0.05, -0.12, false);
+          addTuft( 0.095, 0.388,  0.02, 0.85, 0.56, 1.08, -0.24,  0.32, -0.44, false);
+          addTuft(-0.125, 0.340, -0.06, 0.74, 0.55, 0.95,  0.22, -0.45,  0.52, true);
+          addTuft( 0.125, 0.340, -0.06, 0.74, 0.55, 0.95,  0.22,  0.45, -0.52, true);
+          addTuft( 0.000, 0.350, -0.125, 0.98, 0.62, 0.92,  0.35,  0.00,  0.00, true);
         }
       } else if (hairStyle === "curtains") {
         // Fluffy Middle-Parted Curtain Hair!
         addBaseCap(1.02, 1.05);
         if (!hatCoversCrown) {
-          addTuft(-0.085, 0.365, 0.03, 0.96, 0.68, 1.28,  0.08, -0.18,  0.32, false);
-          addTuft( 0.085, 0.365, 0.03, 0.96, 0.68, 1.28,  0.08,  0.18, -0.32, false);
+          addTuft(-0.085, 0.372, 0.03, 0.96, 0.68, 1.28,  0.08, -0.18,  0.32, false);
+          addTuft( 0.085, 0.372, 0.03, 0.96, 0.68, 1.28,  0.08,  0.18, -0.32, false);
         }
         // Soft curved curtain bangs sweeping away from center part
-        addTuft(-0.098, 0.292, 0.128, 0.68, 0.76, 0.56, 0.16, -0.22,  0.36, false);
-        addTuft( 0.098, 0.292, 0.128, 0.68, 0.76, 0.56, 0.16,  0.22, -0.36, false);
+        addTuft(-0.102, 0.298, 0.140, 0.70, 0.76, 0.58, 0.16, -0.22,  0.36, false);
+        addTuft( 0.102, 0.298, 0.140, 0.70, 0.76, 0.58, 0.16,  0.22, -0.36, false);
         // Fluffy layered side waves
         for (const s of [-1, 1]) {
-          addTuft(s * 0.158, 0.225,  0.02, 0.52, 1.05, 0.86, 0.05, 0, s * 0.14, false);
-          addTuft(s * 0.145, 0.175, -0.06, 0.54, 0.85, 0.76, 0, 0, s * 0.12, true);
+          addTuft(s * 0.168, 0.225,  0.02, 0.54, 1.05, 0.88, 0.05, 0, s * 0.14, false);
+          addTuft(s * 0.156, 0.175, -0.06, 0.56, 0.85, 0.78, 0, 0, s * 0.12, true);
         }
       } else if (hairStyle === "ponytail") {
         // Sleek High Ponytail w/ Swept Side Bangs & Multi-Layered Flowing Tail!
         addBaseCap(0.94, 0.95);
-        addTuft(-0.06, 0.312, 0.135, 0.92, 0.40, 0.46, 0.18, -0.18,  0.24, false);
-        addTuft( 0.08, 0.310, 0.125, 0.72, 0.38, 0.44, 0.16,  0.22, -0.28, true);
+        addTuft(-0.06, 0.320, 0.146, 0.92, 0.40, 0.48, 0.18, -0.18,  0.24, false);
+        addTuft( 0.08, 0.318, 0.138, 0.74, 0.38, 0.46, 0.16,  0.22, -0.28, true);
         const tie = new THREE.Mesh(SGeo.tieTorus, matAccent);
-        tie.position.set(0, hatCoversCrown ? 0.26 : 0.30, -0.175); headPiv.add(tie);
+        tie.position.set(0, hatCoversCrown ? 0.26 : 0.30, -0.185); headPiv.add(tie);
         const pOff = hatCoversCrown ? -0.04 : 0;
-        addTuft(0, 0.275 + pOff, -0.235, 0.80, 0.95, 0.85,  0.42, 0, 0, false);
-        addTuft(0, 0.165 + pOff, -0.265, 0.72, 1.15, 0.72,  0.14, 0, 0, false);
-        addTuft(0, 0.045 + pOff, -0.255, 0.48, 0.95, 0.52, -0.12, 0, 0, true);
+        addTuft(0, 0.275 + pOff, -0.242, 0.80, 0.95, 0.85,  0.42, 0, 0, false);
+        addTuft(0, 0.165 + pOff, -0.272, 0.72, 1.15, 0.72,  0.14, 0, 0, false);
+        addTuft(0, 0.045 + pOff, -0.262, 0.48, 0.95, 0.52, -0.12, 0, 0, true);
       } else if (hairStyle === "pigtails") {
         // Cute Twin Tails w/ Soft Fringe & Sculpted Flowing Twin Puffs!
         addBaseCap(0.94, 0.92);
-        addTuft(-0.07, 0.310, 0.135, 0.76, 0.42, 0.45, 0.18, -0.15,  0.22, false);
-        addTuft( 0.07, 0.310, 0.135, 0.76, 0.42, 0.45, 0.18,  0.15, -0.22, false);
+        addTuft(-0.07, 0.318, 0.146, 0.78, 0.42, 0.46, 0.18, -0.15,  0.22, false);
+        addTuft( 0.07, 0.318, 0.146, 0.78, 0.42, 0.46, 0.18,  0.15, -0.22, false);
         const pOff = hatCoversCrown ? -0.04 : 0;
         for (const s of [-1, 1]) {
           const tie = new THREE.Mesh(SGeo.pigTieTorus, matAccent);
-          tie.position.set(s * 0.175, 0.295 + pOff, -0.04); tie.rotation.y = Math.PI * 0.5; headPiv.add(tie);
-          addTuft(s * 0.225, 0.255 + pOff, -0.05, 0.65, 0.88, 0.65, 0, 0,  s * 0.32, false);
-          addTuft(s * 0.250, 0.145 + pOff, -0.06, 0.58, 1.05, 0.58, 0, 0,  s * 0.10, false);
-          addTuft(s * 0.240, 0.040 + pOff, -0.05, 0.40, 0.82, 0.42, 0, 0, -s * 0.10, true);
+          tie.position.set(s * 0.182, 0.295 + pOff, -0.04); tie.rotation.y = Math.PI * 0.5; headPiv.add(tie);
+          addTuft(s * 0.232, 0.255 + pOff, -0.05, 0.65, 0.88, 0.65, 0, 0,  s * 0.32, false);
+          addTuft(s * 0.256, 0.145 + pOff, -0.06, 0.58, 1.05, 0.58, 0, 0,  s * 0.10, false);
+          addTuft(s * 0.246, 0.040 + pOff, -0.05, 0.40, 0.82, 0.42, 0, 0, -s * 0.10, true);
         }
       } else if (hairStyle === "bob") {
         // Stylish Rounded Chin-Length Bob w/ Soft Curved Fringe!
         addBaseCap(0.98, 1.15);
-        addTuft(0, 0.312, 0.136, 1.32, 0.40, 0.46, 0.16, 0, 0, false);
+        addTuft(0, 0.320, 0.148, 1.36, 0.40, 0.48, 0.16, 0, 0, false);
         for (const s of [-1, 1]) {
-          addTuft(s * 0.162, 0.205,  0.01, 0.58, 1.32, 1.15, 0, 0, -s * 0.10, false);
-          addTuft(s * 0.142, 0.105, -0.02, 0.56, 0.78, 1.05, 0, 0, -s * 0.22, true);
+          addTuft(s * 0.172, 0.205,  0.01, 0.60, 1.32, 1.18, 0, 0, -s * 0.10, false);
+          addTuft(s * 0.154, 0.105, -0.02, 0.58, 0.78, 1.08, 0, 0, -s * 0.20, true);
         }
-        addTuft(0, 0.125, -0.132, 1.48, 0.92, 0.76, 0.12, 0, 0, true);
+        addTuft(0, 0.125, -0.142, 1.62, 0.94, 0.82, 0.12, 0, 0, true);
       } else if (hairStyle === "long_wavy") {
         // Cascading Multi-Tier Flowing Long Waves!
         addBaseCap(1.0, 1.10);
-        addTuft(-0.07, 0.312, 0.136, 0.88, 0.42, 0.46, 0.18, -0.22,  0.28, false);
-        addTuft( 0.08, 0.310, 0.132, 0.78, 0.42, 0.46, 0.18,  0.22, -0.28, false);
+        addTuft(-0.07, 0.320, 0.148, 0.90, 0.42, 0.48, 0.18, -0.22,  0.28, false);
+        addTuft( 0.08, 0.318, 0.144, 0.80, 0.42, 0.48, 0.18,  0.22, -0.28, false);
         for (const s of [-1, 1]) {
-          addTuft(s * 0.162, 0.19,  0.03, 0.54, 1.25, 0.76, 0, 0, s * 0.08, false);
-          addTuft(s * 0.165, 0.03,  0.04, 0.48, 1.18, 0.64, 0.12, 0, -s * 0.08, true);
+          addTuft(s * 0.172, 0.19,  0.03, 0.56, 1.25, 0.78, 0, 0, s * 0.08, false);
+          addTuft(s * 0.175, 0.03,  0.04, 0.50, 1.18, 0.66, 0.12, 0, -s * 0.08, true);
         }
         for (const bx of [-0.105, 0, 0.105]) {
           const isMid = (bx === 0);
-          addTuft(bx,  0.14, -0.145, isMid ? 0.90 : 0.75, 1.20, 0.70, 0.06, 0, 0, !isMid);
-          addTuft(bx, -0.02, -0.158, isMid ? 0.86 : 0.72, 1.25, 0.65, 0.08, 0, 0, false);
-          addTuft(bx, -0.16, -0.150, isMid ? 0.68 : 0.55, 0.95, 0.52, -0.05, 0, 0, true);
+          addTuft(bx,  0.14, -0.154, isMid ? 0.94 : 0.78, 1.20, 0.74, 0.06, 0, 0, !isMid);
+          addTuft(bx, -0.02, -0.168, isMid ? 0.88 : 0.74, 1.25, 0.68, 0.08, 0, 0, false);
+          addTuft(bx, -0.16, -0.160, isMid ? 0.70 : 0.58, 0.95, 0.54, -0.05, 0, 0, true);
         }
       } else if (hairStyle === "mohawk") {
         // Sculpted Swept-Back Punk Rocker Crest (tucks top spikes under hats, keeps nape crest!)
         const mohawkPts = [
-          [0, 0.375,  0.10, 0.42, 0.78, 0.68, -0.32],
-          [0, 0.410,  0.03, 0.46, 0.92, 0.78, -0.28],
-          [0, 0.405, -0.04, 0.46, 0.90, 0.78, -0.22],
-          [0, 0.365, -0.11, 0.44, 0.80, 0.74, -0.10],
-          [0, 0.285, -0.15, 0.40, 0.76, 0.62,  0.20],
-          [0, 0.195, -0.16, 0.34, 0.68, 0.54,  0.28]
+          [0, 0.382,  0.10, 0.42, 0.78, 0.68, -0.32],
+          [0, 0.415,  0.03, 0.46, 0.92, 0.78, -0.28],
+          [0, 0.410, -0.04, 0.46, 0.90, 0.78, -0.22],
+          [0, 0.370, -0.115, 0.44, 0.80, 0.74, -0.10],
+          [0, 0.285, -0.160, 0.40, 0.76, 0.62,  0.20],
+          [0, 0.195, -0.168, 0.34, 0.68, 0.54,  0.28]
         ];
         const startIdx = hatCoversCrown ? 4 : 0;
         for (let mi = startIdx; mi < mohawkPts.length; mi++) {
@@ -525,19 +530,19 @@ KK.AvatarBuilder = {
         if (hatCoversCrown) {
           addBaseCap(0.86, 1.05);
           const lowPuffs = [
-            [-0.17, 0.24, -0.02], [0.17, 0.24, -0.02],
-            [-0.13, 0.22, -0.13], [0.13, 0.22, -0.13], [0.0, 0.20, -0.16]
+            [-0.175, 0.24, -0.02], [0.175, 0.24, -0.02],
+            [-0.135, 0.22, -0.135], [0.135, 0.22, -0.135], [0.0, 0.20, -0.168]
           ];
           for (let pi = 0; pi < lowPuffs.length; pi++) {
             const [px, py, pz] = lowPuffs[pi];
             addTuft(px, py, pz, 0.95, 0.85, 0.95, 0, 0, 0, pi % 2 === 0);
           }
         } else {
-          addTuft(0, 0.30, -0.03, 2.05, 1.95, 2.00, 0, 0, 0, true);
+          addTuft(0, 0.305, -0.025, 2.08, 1.98, 2.04, 0, 0, 0, true);
           const puffs = [
-            [-0.12, 0.38,  0.06], [0.12, 0.38,  0.06], [0.0, 0.43,  0.00],
-            [-0.17, 0.28, -0.02], [0.17, 0.28, -0.02], [-0.11, 0.36, -0.13],
-            [ 0.11, 0.36, -0.13], [0.0,  0.24, -0.16]
+            [-0.12, 0.385,  0.06], [0.12, 0.385,  0.06], [0.0, 0.435,  0.00],
+            [-0.175, 0.28, -0.02], [0.175, 0.28, -0.02], [-0.11, 0.36, -0.135],
+            [ 0.11, 0.36, -0.135], [0.0,  0.24, -0.168]
           ];
           for (let pi = 0; pi < puffs.length; pi++) {
             const [px, py, pz] = puffs[pi];
@@ -548,14 +553,14 @@ KK.AvatarBuilder = {
         // Classic Clean Taper Cut (Smooth Rounded Dome + Soft Swept Quiff!)
         addBaseCap(0.92, 0.95);
         if (!hatCoversCrown) {
-          addTuft(-0.03, 0.338, 0.105, 1.15, 0.48, 0.68, -0.15, -0.12, 0.16, false);
-          addTuft( 0.06, 0.330, 0.095, 0.85, 0.42, 0.60, -0.10,  0.15, -0.18, true);
+          addTuft(-0.03, 0.344, 0.112, 1.15, 0.48, 0.68, -0.15, -0.12, 0.16, false);
+          addTuft( 0.06, 0.336, 0.102, 0.85, 0.42, 0.60, -0.10,  0.15, -0.18, true);
         }
         if (isFem) {
           for (const s of [-1, 1]) {
-            addTuft(s * 0.152, 0.18, 0.01, 0.48, 1.15, 0.72, 0, 0, s * 0.08, false);
+            addTuft(s * 0.166, 0.18, 0.01, 0.50, 1.15, 0.76, 0, 0, s * 0.08, false);
           }
-          addTuft(0, 0.10, -0.135, 1.42, 1.15, 0.70, 0, 0, 0, true);
+          addTuft(0, 0.10, -0.146, 1.56, 1.15, 0.76, 0, 0, 0, true);
         }
       }
     }
@@ -752,35 +757,35 @@ KK.AvatarBuilder = {
       addThermalMat(matTrim);
       addThermalMat(matBadge);
       addThermalMat(matEpaulet);
-      const chestZ = isFem ? 0.125 : 0.142;
+      const chestZ = isFem ? 0.148 : 0.142;
       // Metallic Police Shield Badge on left chest
       const badge = new THREE.Mesh(SGeo.unitBox, matBadge);
       badge.scale.set(0.068, 0.082, 0.022);
-      badge.position.set(0.095, 0.44, chestZ); torsoPiv.add(badge);
+      badge.position.set(0.095, 0.46, chestZ); torsoPiv.add(badge);
       // Nameplate on right chest
       const nameTag = new THREE.Mesh(SGeo.unitBox, matBadge);
       nameTag.scale.set(0.075, 0.024, 0.018);
-      nameTag.position.set(-0.095, 0.44, chestZ); torsoPiv.add(nameTag);
+      nameTag.position.set(-0.095, 0.46, chestZ); torsoPiv.add(nameTag);
       // Officer Necktie
       const tie = new THREE.Mesh(SGeo.unitBox, matTrim);
       tie.scale.set(0.045, 0.28, 0.02);
-      tie.position.set(0, 0.44, chestZ - 0.002); torsoPiv.add(tie);
+      tie.position.set(0, 0.46, chestZ - 0.002); torsoPiv.add(tie);
       // Shoulder Epaulets
-      for (const sx of [-0.18, 0.18]) {
+      for (const sx of (isFem ? [-0.155, 0.155] : [-0.18, 0.18])) {
         const ep = new THREE.Mesh(SGeo.unitBox, matEpaulet);
-        ep.scale.set(0.11, 0.026, 0.065);
-        ep.position.set(sx, 0.635, 0); torsoPiv.add(ep);
+        ep.scale.set(0.10, 0.026, 0.065);
+        ep.position.set(sx, 0.642, 0); torsoPiv.add(ep);
       }
       // Shoulder Radio + Hip Holster
       const radio = new THREE.Mesh(SGeo.unitBox, matTrim);
       radio.scale.set(0.055, 0.11, 0.045);
-      radio.position.set(0.16, 0.50, chestZ - 0.01); torsoPiv.add(radio);
+      radio.position.set(isFem ? 0.145 : 0.16, 0.51, chestZ - 0.006); torsoPiv.add(radio);
       const holster = new THREE.Mesh(SGeo.unitBox, matTrim);
       holster.scale.set(0.075, 0.18, 0.11);
       holster.position.set(-0.22, -0.02, 0.02); torsoPiv.add(holster);
     }
 
-    const shoulderX = isFem ? 0.27 : 0.33;
+    const shoulderX = isFem ? 0.245 : 0.33;
     // ── 6 ZERO-CLIP LAYERED 3D OUTERWEAR STYLES (Matching Sleeves, 3D Cuffs & Tapered Torsos!) ──
     const outerStyle = prof.outerwear || (isNpc ? "none" : "hoodie");
     const matOuter = trackOwned(new THREE.MeshStandardMaterial({ color: prof.outerwearColor || "#1e293b", roughness: 0.78 }));
@@ -799,29 +804,35 @@ KK.AvatarBuilder = {
     const collar = new THREE.Mesh(SGeo.collar, (outerStyle === "hoodie" || outerStyle === "puffer") ? matOuter : matShirt);
     collar.position.set(0, 0.64, 0); collar.castShadow = true; torsoPiv.add(collar);
     const belt = new THREE.Mesh(isFem ? SGeo.beltF : SGeo.beltM, SMat.belt);
-    belt.position.set(0, 0.03, 0); belt.castShadow = true; torsoPiv.add(belt);
+    if (isFem) {
+      belt.scale.set(1.13, 1, 0.80);
+      belt.position.set(0, 0.06, 0);
+    } else {
+      belt.position.set(0, 0.03, 0);
+    }
+    belt.castShadow = true; torsoPiv.add(belt);
     const buckle = new THREE.Mesh(SGeo.buckle, SMat.buckle);
-    buckle.position.set(0, 0.03, (isFem ? 0.12 : 0.14)); torsoPiv.add(buckle);
+    buckle.position.set(0, isFem ? 0.06 : 0.03, (isFem ? 0.142 : 0.14)); torsoPiv.add(buckle);
 
-    // Exact outer clearance envelopes beyond torsoM (0.615w x 0.394d) & chestF (0.49w x 0.344d) — ZERO poke-through!
-    const oW = isFem ? 0.50 : 0.62;
-    const oD = isFem ? 0.34 : 0.40;
+    // Exact outer clearance envelopes beyond torsoM (0.615w x 0.394d) & chestF (0.437w x 0.312d) — ZERO poke-through!
+    const oW = isFem ? 0.48 : 0.62;
+    const oD = isFem ? 0.33 : 0.40;
     const frontZ = oD * 0.50 + 0.015;
     if (outerStyle === "hoodie") {
       // Tapered 3D Hoodie shell hugging torso silhouette with +0.025m clean clearance!
       const hShell = new THREE.Mesh(
-        trackOwned(new THREE.CylinderGeometry(isFem ? 0.242 : 0.312, isFem ? 0.205 : 0.236, 0.61, 8)),
+        trackOwned(new THREE.CylinderGeometry(isFem ? 0.218 : 0.312, isFem ? 0.205 : 0.236, 0.60, 12)),
         matOuter
       );
-      hShell.scale.set(isFem ? 1.14 : 1.08, 1, isFem ? 0.82 : 0.72);
+      hShell.scale.set(isFem ? 1.14 : 1.08, 1, isFem ? 0.84 : 0.72);
       hShell.position.set(0, 0.35, 0); hShell.castShadow = true; torsoPiv.add(hShell);
-      const hemRib = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(isFem ? 0.215 : 0.242, isFem ? 0.215 : 0.242, 0.065, 8)), matOuter);
-      hemRib.scale.set(isFem ? 1.14 : 1.08, 1, isFem ? 0.82 : 0.72);
+      const hemRib = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(isFem ? 0.212 : 0.242, isFem ? 0.216 : 0.242, 0.065, 12)), matOuter);
+      hemRib.scale.set(isFem ? 1.14 : 1.08, 1, isFem ? 0.84 : 0.72);
       hemRib.position.set(0, 0.065, 0); torsoPiv.add(hemRib);
-      addPartBox(torsoPiv, oW * 0.56, 0.17, 0.045, matOuter, 0, 0.19, frontZ - 0.01);
-      addPartBox(torsoPiv, 0.32, 0.16, 0.18, matOuter, 0, 0.62, -oD * 0.42 - 0.04, -0.22); // folded hood behind neck
-      addPartBox(torsoPiv, 0.018, 0.18, 0.018, SMat.whiteSole, -0.06, 0.49, frontZ + 0.01);
-      addPartBox(torsoPiv, 0.018, 0.18, 0.018, SMat.whiteSole,  0.06, 0.49, frontZ + 0.01);
+      addPartBox(torsoPiv, oW * 0.56, 0.17, 0.045, matOuter, 0, 0.19, frontZ - 0.006);
+      addPartBox(torsoPiv, 0.30, 0.16, 0.17, matOuter, 0, 0.62, -oD * 0.42 - 0.04, -0.22); // folded hood behind neck
+      addPartBox(torsoPiv, 0.018, 0.18, 0.018, SMat.whiteSole, -0.055, 0.49, frontZ + 0.01);
+      addPartBox(torsoPiv, 0.018, 0.18, 0.018, SMat.whiteSole,  0.055, 0.49, frontZ + 0.01);
     } else if (outerStyle === "varsity") {
       // Open Varsity / Bomber Jacket cleanly wrapping torso sides & back while showing shirt in front center!
       for (const s of [-1, 1]) {
@@ -833,12 +844,12 @@ KK.AvatarBuilder = {
     } else if (outerStyle === "puffer") {
       // 4 Stacked Quilted Rounded Puffer Baffles hugging torso with zero poke-through!
       for (let b = 0; b < 4; b++) {
-        const rB = (isFem ? 0.225 : 0.268) + b * 0.015;
-        const baf = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(rB, rB * 0.97, 0.125, 10)), matOuter);
-        baf.scale.set(isFem ? 1.15 : 1.08, 1, isFem ? 0.84 : 0.74);
+        const rB = (isFem ? 0.212 : 0.268) + b * 0.012;
+        const baf = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(rB, rB * 0.97, 0.125, 12)), matOuter);
+        baf.scale.set(isFem ? 1.15 : 1.08, 1, isFem ? 0.85 : 0.74);
         baf.position.set(0, 0.15 + b * 0.132, 0); baf.castShadow = true; torsoPiv.add(baf);
       }
-      const pCol = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.16, 0.18, 0.09, 10)), matOuter);
+      const pCol = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(0.155, 0.175, 0.09, 10)), matOuter);
       pCol.position.set(0, 0.66, -0.01); torsoPiv.add(pCol);
     } else if (outerStyle === "trench") {
       // Open Long Trench Coat panels cleanly outside torso + flared lower coat tails!
@@ -846,11 +857,11 @@ KK.AvatarBuilder = {
         addPartBox(torsoPiv, oW * 0.35, 0.90, oD * 0.96, matOuter, s * (oW * 0.35), 0.19, 0);
       }
       addPartBox(torsoPiv, oW * 0.98, 0.90, 0.07, matOuter, 0, 0.19, -oD * 0.48);
-      addPartBox(torsoPiv, 0.36, 0.10, 0.26, matOuter, 0, 0.65, -0.02);
+      addPartBox(torsoPiv, 0.34, 0.10, 0.25, matOuter, 0, 0.65, -0.02);
     } else if (outerStyle === "swim") {
-      const band = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(isFem ? 0.22 : 0.275, isFem ? 0.21 : 0.26, 0.09, 8)), matAccent);
-      band.scale.set(isFem ? 1.15 : 1.08, 1, isFem ? 0.82 : 0.72);
-      band.position.set(0, 0.42, 0); torsoPiv.add(band);
+      const band = new THREE.Mesh(trackOwned(new THREE.CylinderGeometry(isFem ? 0.205 : 0.275, isFem ? 0.195 : 0.26, 0.09, 12)), matAccent);
+      band.scale.set(isFem ? 1.14 : 1.08, 1, isFem ? 0.83 : 0.72);
+      band.position.set(0, 0.44, 0); torsoPiv.add(band);
     }
 
     // ── 9 3D BACK ACCESSORIES (Detailed Angel Wings, Holographic Cyber Wings, Dev Sovereign Aura, Strapped Backpack & Guitar, Animated Jetpack!) ──
@@ -1225,8 +1236,8 @@ KK.AvatarBuilder = {
     // ── 5 WAIST / HIP GEAR ACCESSORIES (Attached to Pelvis!) ──
     let plushCharm = null;
     const waistItem = prof.waistItem || "none";
-    const hipW = isFem ? 0.21 : 0.23;
-    const hipD = isFem ? 0.13 : 0.15;
+    const hipW = isFem ? 0.225 : 0.23;
+    const hipD = isFem ? 0.158 : 0.15;
     if (waistItem === "utility_belt") {
       for (const s of [-1, 1]) {
         addPartBox(pelvis, 0.075, 0.105, 0.065, SMat.nvgHelmet, s * (hipW * 0.72), 0.02, hipD + 0.02);
@@ -1502,7 +1513,7 @@ KK.AvatarBuilder = {
     const armR = _armR.arm, elbowR = _armR.elbow, handR = _armR.hand;
 
     // Articulated Legs with Knee Joints + Detailed Streetwear Sneakers (custom color, toe-cap, tongue & laces!)
-    const legX = isFem ? 0.13 : 0.14;
+    const legX = isFem ? 0.115 : 0.14;
     const thighGeo = isFem ? SGeo.thighF : SGeo.thighM;
     const shinGeo  = isFem ? SGeo.shinF  : SGeo.shinM;
     const bootGeo  = isFem ? SGeo.bootF  : SGeo.bootM;
