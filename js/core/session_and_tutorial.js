@@ -3,6 +3,47 @@
 // ============================================================================
 window.KK = window.KK || {};
 
+// In-memory private closure for Developer Access (never persisted to localStorage, non-writable gate)
+(function () {
+  let _armed = false;
+  let _verified = false;
+  try { localStorage.removeItem("kk_dev_verified_v1"); } catch (_) {}
+
+  const gate = Object.freeze({
+    isArmed: () => _armed || _verified,
+    isVerified: () => _verified,
+    unlockWithHash: (hashed, targetHash) => {
+      if (!_armed || !hashed || !targetHash || hashed !== targetHash) return false;
+      _verified = true;
+      return true;
+    },
+    lock: () => {
+      _verified = false;
+      _armed = false;
+    }
+  });
+  try {
+    Object.defineProperty(window.KK, "_devGate", { value: gate, writable: false, configurable: false, enumerable: false });
+  } catch (_) {
+    window.KK._devGate = gate;
+  }
+
+  window.addEventListener("keydown", (e) => {
+    if (e.ctrlKey && e.shiftKey && e.altKey && (e.code === "KeyK" || String(e.key || "").toLowerCase() === "k") && !e.repeat) {
+      e.preventDefault();
+      _armed = !_armed;
+      const g = window.__GAME__;
+      if (g) {
+        if (g.startMenu && g.startMenu.isOpen) g.startMenu.renderTab();
+        if (g.ui && g.ui.activeModal === "env") g.ui.renderEnvControls();
+        if (g.ui && g.ui.toast) {
+          g.ui.toast(_armed ? "🔑 Dev Access Console ARMED (open Identity tab or [O] Menu)." : "🔒 Dev Access Console hidden.");
+        }
+      }
+    }
+  });
+})();
+
 Object.assign(KK.Game.prototype, {
   // ==========================================================================
   // v18.3 UNDERTALE-STYLE DEV TUTORIAL SYSTEM (HQ <-> KAMENKA OUTPOST EAST)
@@ -779,18 +820,18 @@ Object.assign(KK.Game.prototype, {
     if (this.startMenu && this.startMenu.isOpen) this.startMenu.renderTab();
   },
 
+  isDevPanelArmed() {
+    return !!(KK._devGate && KK._devGate.isArmed());
+  },
+
   isDevVerifiedUser() {
-    if (this.isDevVerified) return true;
-    try {
-      if (localStorage.getItem("kk_dev_verified_v1") === "1") {
-        this.isDevVerified = true;
-        return true;
-      }
-    } catch (_) {}
-    return !!(this.account && this.account.isDev && this.account.username && this.account.username.toLowerCase() === "silver");
+    return !!(KK._devGate && KK._devGate.isVerified());
   },
 
   async verifyDevCode(devKey) {
+    if (!KK._devGate || !KK._devGate.isArmed()) {
+      return { ok: false, error: "Developer console is locked." };
+    }
     const raw = String(devKey || "").trim();
     if (!raw) return { ok: false, error: "Enter a developer access code." };
     const salt = (this.network && this.network._devKeySalt) || "kk-dev-v14:";
@@ -802,11 +843,10 @@ Object.assign(KK.Game.prototype, {
       const buf = await window.crypto.subtle.digest("SHA-256", new TextEncoder().encode(salt + raw));
       hashed = Array.from(new Uint8Array(buf)).map((b) => b.toString(16).padStart(2, "0")).join("");
     }
-    if (hashed !== targetHash) {
+    if (!KK._devGate.unlockWithHash(hashed, targetHash)) {
       return { ok: false, error: "Invalid developer access code." };
     }
-    this.isDevVerified = true;
-    try { localStorage.setItem("kk_dev_verified_v1", "1"); } catch (_) {}
+    try { localStorage.removeItem("kk_dev_verified_v1"); } catch (_) {}
     this._syncDevFlagshipAccess();
     this._saveProgress(true);
     if (this.ui) {
@@ -821,7 +861,7 @@ Object.assign(KK.Game.prototype, {
   },
 
   revokeDevAccess() {
-    this.isDevVerified = false;
+    if (KK._devGate) KK._devGate.lock();
     try { localStorage.removeItem("kk_dev_verified_v1"); } catch (_) {}
     this._syncDevFlagshipAccess();
     this._saveProgress(true);

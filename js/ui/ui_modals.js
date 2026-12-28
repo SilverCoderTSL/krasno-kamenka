@@ -2754,7 +2754,7 @@ Object.assign(KK.UIManager.prototype, {
               </div>`).join("")}
           </div>
         </div>
-        ${(isDev || String((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "").trim().toLowerCase() === "silver") ? `
+        ${(isDev || (g.isDevPanelArmed && g.isDevPanelArmed())) ? `
         <div class="admin-card" style="border-color:${isDev ? 'rgba(34,197,94,0.45)' : 'rgba(245,158,11,0.35)'};">
           <div style="display:flex;justify-content:space-between;align-items:center;flex-wrap:wrap;gap:8px;">
             <div>
@@ -2775,7 +2775,7 @@ Object.assign(KK.UIManager.prototype, {
         </div>` : ""}`;
     }
 
-    const canSeeDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser()) || String((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "").trim().toLowerCase() === "silver";
+    const canSeeDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser()) || !!(g.isDevPanelArmed && g.isDevPanelArmed());
     el.innerHTML = `
       <div class="cmd-shell">
         <nav class="cmd-nav" aria-label="Command Center Sections">

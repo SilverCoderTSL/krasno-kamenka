@@ -447,9 +447,8 @@ KK.LanNetwork = class LanNetwork {
       return { ok: false, error: "Invalid Secret Dev Key!" };
     }
     for (const k of Object.keys(db)) {
-      if (k !== key && db[k]) db[k].isDev = false;
+      if (db[k]) db[k].isDev = false;
     }
-    acc.isDev = true;
     this._saveAccountsDb(db);
     return { ok: true, username: acc.username, isDev: true };
   }

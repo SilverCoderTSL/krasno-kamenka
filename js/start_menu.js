@@ -2894,7 +2894,7 @@ KK.StartMenu = class StartMenu {
       const rawCs = String((g.network && g.network.callsign) || localStorage.getItem("kk_callsign") || "DRIVER");
       const curCs = rawCs.replace(/"/g, "&quot;");
       const isDev = !!(g.isDevVerifiedUser && g.isDevVerifiedUser());
-      const showDevBox = isDev || rawCs.trim().toLowerCase() === "silver";
+      const showDevBox = isDev || !!(g.isDevPanelArmed && g.isDevPanelArmed());
       body.innerHTML = `
         <div class="sm-universe-banner">
           <img class="sm-universe-avatar-icon" src="${thumbUrl}" alt="Avatar" />
@@ -2913,7 +2913,7 @@ KK.StartMenu = class StartMenu {
           <div style="display:flex;flex-direction:column;gap:8px;">
             <div>
               <label class="sm-lbl">RADIO CALLSIGN</label>
-              <input id="sm-acc-user" class="sm-input" type="text" maxlength="18" value="${curCs}" placeholder="Choose your callsign..." oninput="const d=document.getElementById('sm-dev-access-wrap'); if(d){const ok=(this.value.trim().toLowerCase()==='silver' || ${isDev ? 'true' : 'false'}); d.style.display=ok?'':'none';}" />
+              <input id="sm-acc-user" class="sm-input" type="text" maxlength="18" value="${curCs}" placeholder="Choose your callsign..." />
             </div>
             <div class="small muted">No account or server needed — your progress stays right in this browser and carries into P2P rooms.</div>
           </div>
