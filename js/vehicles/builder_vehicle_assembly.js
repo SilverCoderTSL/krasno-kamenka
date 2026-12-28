@@ -2287,113 +2287,57 @@ Object.assign(KK.VehicleBuilder, {
       },
 
       setArmorViewerMode(active, profile) {
-        const tmpCol = new THREE.Color();
-        const colorForMm = (mm) => {
-          if (mm >= 800) tmpCol.setHex(0xa855f7);
-          else if (mm >= 450) tmpCol.setHex(0xef4444);
-          else if (mm >= 180) tmpCol.setHex(0xf97316);
-          else if (mm >= 60)  tmpCol.setHex(0xfacc15);
-          else tmpCol.setHex(0x22c55e);
-          return tmpCol;
-        };
-        const p = profile || { front: 24, turret: 24, sideFront: 16, sideRear: 12, rear: 12, roof: 10, belly: 10 };
-        root.updateMatrixWorld(true);
         const activeTurret = tankTurretPivot || btrTurretPivot || shilkaTurretPivot || gradTurretPivot || null;
         const hullRef = chassis || root;
-        const invHull = new THREE.Matrix4().copy(hullRef.matrixWorld).invert();
-        const invTurret = activeTurret ? new THREE.Matrix4().copy(activeTurret.matrixWorld).invert() : null;
-        const toLocal = new THREE.Matrix4();
-        const vPos = new THREE.Vector3();
-        const halfW = (spec.bodyWidth || 3.2) * 0.42;
-        const halfL = (spec.bodyLen || 6.2) * 0.34;
-        const is140 = !!spec.isSchreckensfurst;
-        const hullRoofY = is140 ? 1.56 : (spec.isTracked ? 1.52 : 1.72);
-        const turRoofY  = is140 ? 0.78 : (spec.isTracked ? 0.68 : 0.62);
-        const turSideW  = is140 ? 1.05 : Math.max(0.65, halfW * 0.56);
-        const turRearZ  = is140 ? -1.15 : -Math.max(0.75, halfL * 0.45);
-        const turFrontZ = is140 ? 1.05 : Math.max(0.65, halfL * 0.38);
-
-        const isHierarchyVisible = (obj) => {
-          let cur = obj;
-          while (cur) {
-            if (!cur.visible) return false;
-            if (cur === root) return true;
-            cur = cur.parent;
-          }
-          return true;
-        };
-        const isUnderTurret = (obj) => {
-          if (!activeTurret) return false;
-          let cur = obj;
-          while (cur) {
-            if (cur === activeTurret) return true;
-            if (cur === root) return false;
-            cur = cur.parent;
-          }
-          return false;
-        };
 
         if (active) {
-          if (!this._sharedArmorMat) {
-            this._sharedArmorMat = new THREE.MeshStandardMaterial({
-              vertexColors: true, roughness: 0.42, metalness: 0.22, side: THREE.DoubleSide
+          if (!this._ghostArmorMat) {
+            this._ghostArmorMat = new THREE.MeshStandardMaterial({
+              color: 0x1e293b,
+              emissive: 0x0f172a,
+              emissiveIntensity: 0.35,
+              roughness: 0.7,
+              metalness: 0.25,
+              transparent: true,
+              opacity: 0.16,
+              depthWrite: false
             });
           }
+          if (this._armorPlatesRig) {
+            this._armorPlatesRig.dispose();
+            this._armorPlatesRig = null;
+          }
+          if (KK.ArmorPlatesBuilder && KK.ArmorPlatesBuilder.buildVehicleArmorPlates) {
+            this._armorPlatesRig = KK.ArmorPlatesBuilder.buildVehicleArmorPlates(spec, profile, hullRef, activeTurret);
+            this.armorPlates = this._armorPlatesRig.plates;
+          } else {
+            this.armorPlates = [];
+          }
+        } else {
+          if (this._armorPlatesRig) {
+            this._armorPlatesRig.dispose();
+            this._armorPlatesRig = null;
+          }
+          this.armorPlates = [];
         }
 
         root.traverse((obj) => {
-          if (!obj.isMesh || !obj.material || !obj.geometry) return;
+          if (!obj.isMesh || !obj.material) return;
+          if (obj.userData && (obj.userData.isArmorPlate || obj.userData.isArmorPlateEdge)) return;
           if (active) {
-            const m0 = Array.isArray(obj.material) ? obj.material[0] : obj.material;
-            if (!isHierarchyVisible(obj) || !m0 || (m0.transparent && (m0.opacity === undefined || m0.opacity < 0.85)) || m0.blending === THREE.AdditiveBlending || m0.depthWrite === false) return;
-            if (obj.renderOrder >= 10) return;
-            if (obj.geometry.boundingSphere === null) obj.geometry.computeBoundingSphere();
-            if (obj.geometry.boundingSphere && obj.geometry.boundingSphere.radius < 0.08) return;
-
             if (!obj.userData._origArmorMat) {
               obj.userData._origArmorMat = obj.material;
-              obj.userData._origArmorGeo = obj.geometry;
             }
-            const gClone = obj.userData._origArmorGeo.index ? obj.userData._origArmorGeo.toNonIndexed() : obj.userData._origArmorGeo.clone();
-            const posAttr = gClone.getAttribute("position");
-            if (!posAttr) return;
-            const cols = new Float32Array(posAttr.count * 3);
-            const inTurret = isUnderTurret(obj);
-            toLocal.multiplyMatrices(inTurret ? invTurret : invHull, obj.matrixWorld);
-            for (let vi = 0; vi < posAttr.count; vi++) {
-              vPos.fromBufferAttribute(posAttr, vi).applyMatrix4(toLocal);
-              let mm = p.front;
-              if (inTurret) {
-                if (vPos.y > turRoofY) mm = p.roof;
-                else if (vPos.z < turRearZ) mm = p.turretRear !== undefined ? p.turretRear : p.turret;
-                else if (Math.abs(vPos.x) > turSideW && vPos.z < turFrontZ) mm = p.turretSide !== undefined ? p.turretSide : p.turret;
-                else mm = p.turretFront !== undefined ? p.turretFront : p.turret;
-              } else {
-                if (vPos.y < 0.56) mm = p.belly;
-                else if (vPos.y > hullRoofY && vPos.z < halfL * 0.52) mm = p.roof;
-                else if (Math.abs(vPos.x) > halfW) mm = (vPos.z >= 0) ? p.sideFront : p.sideRear;
-                else if (vPos.z < -halfL) mm = p.rear;
-                else mm = p.front;
-              }
-              const c = colorForMm(mm);
-              cols[vi * 3] = c.r; cols[vi * 3 + 1] = c.g; cols[vi * 3 + 2] = c.b;
-            }
-            gClone.setAttribute("color", new THREE.BufferAttribute(cols, 3));
-            gClone.computeBoundingSphere();
-            obj.geometry = gClone;
-            obj.material = this._sharedArmorMat;
+            obj.material = this._ghostArmorMat;
           } else if (obj.userData._origArmorMat) {
-            if (obj.geometry && obj.geometry !== obj.userData._origArmorGeo) obj.geometry.dispose();
-            obj.geometry = obj.userData._origArmorGeo;
             obj.material = obj.userData._origArmorMat;
             delete obj.userData._origArmorMat;
-            delete obj.userData._origArmorGeo;
           }
         });
 
-        if (!active && this._sharedArmorMat) {
-          this._sharedArmorMat.dispose();
-          this._sharedArmorMat = null;
+        if (!active && this._ghostArmorMat) {
+          this._ghostArmorMat.dispose();
+          this._ghostArmorMat = null;
         }
       },
 

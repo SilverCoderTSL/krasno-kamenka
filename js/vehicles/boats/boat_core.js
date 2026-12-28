@@ -820,44 +820,47 @@ KK.BoatManager = class BoatManager {
     boat.internalGroup.visible = want;
   }
 
-  setBoatArmorViewerMode(boat, on) {
+  setBoatArmorViewerMode(boat, on, profile = null) {
     if (!boat || !boat.exteriorGroup) return;
     const want = !!on;
     boat.armorViewerOn = want;
     if (want && boat.xrayOn) this.setBoatXray(boat, false);
-    if (!this._boatArmorMats) {
-      const mk = (hex, em) => new THREE.MeshStandardMaterial({ color: hex, emissive: em, emissiveIntensity: 0.25, roughness: 0.45, metalness: 0.35 });
-      this._boatArmorMats = {
-        heavy:  mk(0xef4444, 0x7f1d1d), // 300–495mm Main Turrets / Citadel Belt / Conning Tower
-        medium: mk(0xf59e0b, 0x78350f), // 100–255mm Armored Deck / Barbettes / Marat Belt
-        light:  mk(0x22c55e, 0x14532d), // 18–75mm Steel Hull / Superstructure
-        thin:   mk(0x38bdf8, 0x0c4a6e)  // 6–16mm Unarmored Craft / Fiberglass
-      };
+    if (!this._boatGhostArmorMat) {
+      this._boatGhostArmorMat = new THREE.MeshStandardMaterial({
+        color: 0x1e293b,
+        emissive: 0x0f172a,
+        emissiveIntensity: 0.35,
+        roughness: 0.72,
+        metalness: 0.25,
+        transparent: true,
+        opacity: 0.16,
+        depthWrite: false
+      });
     }
-    const sp = boat.spec || { deckY: 2.0 };
-    const isSoyuz = boat.id === "sovetsky_soyuz";
-    const isMarat = boat.id === "marat";
-    const isBB = isSoyuz || isMarat;
-    const deckY = sp.deckY || 2.0;
-    const gunPivs = new Set((boat.deckGuns || []).map((g) => g.yawPiv).filter(Boolean));
+    if (want) {
+      if (boat._armorPlatesRig) {
+        boat._armorPlatesRig.dispose();
+        boat._armorPlatesRig = null;
+      }
+      if (KK.ArmorPlatesBuilder && KK.ArmorPlatesBuilder.buildBoatArmorPlates) {
+        boat._armorPlatesRig = KK.ArmorPlatesBuilder.buildBoatArmorPlates(boat, profile);
+        boat.armorPlates = boat._armorPlatesRig.plates;
+      } else {
+        boat.armorPlates = [];
+      }
+    } else {
+      if (boat._armorPlatesRig) {
+        boat._armorPlatesRig.dispose();
+        boat._armorPlatesRig = null;
+      }
+      boat.armorPlates = [];
+    }
     boat.exteriorGroup.traverse((o) => {
       if (!o.isMesh) return;
+      if (o.userData && (o.userData.isArmorPlate || o.userData.isArmorPlateEdge)) return;
       if (want) {
         if (!o.userData._baseMat) o.userData._baseMat = o.material;
-        let isTur = false;
-        let cur = o;
-        while (cur && cur !== boat.exteriorGroup) {
-          if (gunPivs.has(cur)) { isTur = true; break; }
-          cur = cur.parent;
-        }
-        if (isBB) {
-          if (isTur) o.material = this._boatArmorMats.heavy;
-          else if (o.position.y > deckY + 6.0) o.material = o.position.z > 0 ? (isSoyuz ? this._boatArmorMats.heavy : this._boatArmorMats.medium) : this._boatArmorMats.light;
-          else if (o.position.y >= deckY - 0.5) o.material = this._boatArmorMats.medium;
-          else o.material = isSoyuz ? this._boatArmorMats.heavy : this._boatArmorMats.medium;
-        } else {
-          o.material = (boat.id === "liberty" || boat.id === "zubr" || boat.id === "serna") ? this._boatArmorMats.light : this._boatArmorMats.thin;
-        }
+        o.material = this._boatGhostArmorMat;
       } else if (o.userData._baseMat) {
         o.material = o.userData._baseMat;
       }

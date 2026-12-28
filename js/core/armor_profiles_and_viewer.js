@@ -236,15 +236,33 @@ Object.assign(KK.Game.prototype, {
     return { belt: 10, turret: 10, barbette: 10, deck: 8, conning: 12, bowStern: 8, superstruct: 6, hasEra: false };
   },
 
+  _setHoveredArmorPlate(mesh) {
+    const prev = this._hoveredArmorPlate || null;
+    if (prev === mesh) return;
+    if (prev && prev.material && prev.userData && prev.userData.armorPlate) {
+      const pm = prev.userData.armorPlate;
+      prev.material.emissiveIntensity = pm.baseEmissiveIntensity !== undefined ? pm.baseEmissiveIntensity : 0.16;
+      prev.material.opacity = pm.baseOpacity !== undefined ? pm.baseOpacity : 0.84;
+    }
+    this._hoveredArmorPlate = mesh || null;
+    if (mesh && mesh.material && mesh.userData && mesh.userData.armorPlate) {
+      mesh.material.emissiveIntensity = 0.72;
+      mesh.material.opacity = 0.98;
+    }
+  },
+
   toggleArmorViewer() {
     const activeBoat = (this.boats && this.boats.activeBoat && !this.onFoot) ? this.boats.activeBoat : null;
     if (!activeBoat && (!this.vehicle || !this.vehicleRig || !this.vehicleRig.setArmorViewerMode)) return;
     this.armorViewerActive = !this.armorViewerActive;
+    this._setHoveredArmorPlate(null);
+    this._lastArmorRaySig = "";
     if (!this._paShellId) this._paShellId = activeBoat ? (activeBoat.id === "sovetsky_soyuz" ? "nav406" : (activeBoat.id === "marat" ? "nav305" : "nav127")) : "3bm42";
     if (!this._paRangeM) this._paRangeM = 500;
     if (activeBoat) {
       this._armorViewerBoat = this.armorViewerActive ? activeBoat : null;
-      if (this.boats.setBoatArmorViewerMode) this.boats.setBoatArmorViewerMode(activeBoat, this.armorViewerActive);
+      const navalProf = this._getNavalArmorProfile(activeBoat);
+      if (this.boats.setBoatArmorViewerMode) this.boats.setBoatArmorViewerMode(activeBoat, this.armorViewerActive, navalProf);
       if (this.armorViewerActive && activeBoat.spec && activeBoat.spec.isBattleship) {
         const wantSh = activeBoat.id === "sovetsky_soyuz" ? "nav406" : "nav305";
         this._paShellId = wantSh;
@@ -258,7 +276,7 @@ Object.assign(KK.Game.prototype, {
       }
     } else {
       if (this._armorViewerBoat && this.boats && this.boats.setBoatArmorViewerMode) {
-        this.boats.setBoatArmorViewerMode(this._armorViewerBoat, false);
+        this.boats.setBoatArmorViewerMode(this._armorViewerBoat, false, null);
       }
       this._armorViewerBoat = null;
       const prof = this._getArmorProfile(this.vehicle.spec, this.vehicle.vState);
@@ -277,58 +295,21 @@ Object.assign(KK.Game.prototype, {
 
   _raycastArmorViewerHit() {
     if (!this.armorViewerActive || !this.camera) return null;
+    const ndc = this.pointerLocked
+      ? (this._tmpArmorCenterNdc || (this._tmpArmorCenterNdc = new THREE.Vector2(0, 0)))
+      : this._armorMouseNdc;
+    this._armorRaycaster.setFromCamera(ndc, this.camera);
+
     const activeBoat = (this.boats && this.boats.activeBoat && !this.onFoot) ? this.boats.activeBoat : null;
-    if (activeBoat && activeBoat.exteriorGroup) {
+    if (activeBoat && Array.isArray(activeBoat.armorPlates) && activeBoat.armorPlates.length > 0) {
       activeBoat.mesh.updateMatrixWorld(true);
-      this._armorRaycaster.setFromCamera(this._armorMouseNdc, this.camera);
-      const rawHits = this._armorRaycaster.intersectObject(activeBoat.exteriorGroup, true);
-      const hit = rawHits.find((h) => {
-        const o = h.object;
-        if (!o || !o.visible || o.renderOrder >= 10) return false;
-        const m0 = Array.isArray(o.material) ? o.material[0] : o.material;
-        return !!(m0 && !m0.transparent && m0.depthWrite !== false);
-      });
+      const hits = this._armorRaycaster.intersectObjects(activeBoat.armorPlates, false);
+      const hit = hits.find((h) => h && h.object && h.object.visible && h.object.userData && h.object.userData.armorPlate);
       if (!hit) return null;
+      const meta = hit.object.userData.armorPlate;
       const localPt = this._tmpArmPt || (this._tmpArmPt = new THREE.Vector3());
       localPt.copy(hit.point);
       activeBoat.mesh.worldToLocal(localPt);
-
-      const sp = activeBoat.spec || { len: 20, width: 6, deckY: 2.0 };
-      const prof = this._getNavalArmorProfile(activeBoat);
-      const deckY = sp.deckY || 2.0;
-      const halfL = (sp.len || 20) * 0.5;
-      const halfW = (sp.width || 6) * 0.5;
-      let inTurret = false;
-      if (activeBoat.deckGuns) {
-        for (const dg of activeBoat.deckGuns) {
-          if (!dg.yawPiv) continue;
-          let cur = hit.object;
-          while (cur) {
-            if (cur === dg.yawPiv) { inTurret = true; break; }
-            if (cur === activeBoat.mesh) break;
-            cur = cur.parent;
-          }
-          if (inTurret) break;
-        }
-      }
-      let zoneName = "MAIN ARMORED BELT", nominal = prof.belt, sideKey = "side";
-      if (inTurret) {
-        zoneName = sp.isBattleship ? "MAIN BATTERY TURRET ARMOR" : "DECK GUN SHIELD";
-        nominal = prof.turret;
-        sideKey = "turret";
-      } else if (localPt.y > deckY + (sp.isBattleship ? 6.0 : 2.2)) {
-        zoneName = localPt.z > 0 ? "ARMORED CONNING TOWER / BRIDGE" : "SUPERSTRUCTURE / FUNNELS";
-        nominal = localPt.z > 0 ? prof.conning : prof.superstruct;
-        sideKey = "turret";
-      } else if (localPt.y >= deckY - 0.5 && Math.abs(localPt.x) < halfW * 0.88) {
-        zoneName = sp.isBattleship ? "ARMORED CITADEL DECK" : "WEATHER DECK";
-        nominal = prof.deck;
-        sideKey = "rear";
-      } else if (Math.abs(localPt.z) > halfL * 0.62) {
-        zoneName = localPt.z > 0 ? "BOW HULL PLATING" : "STERN HULL / STEERING GEAR";
-        nominal = prof.bowStern;
-        sideKey = localPt.z > 0 ? "front" : "rear";
-      }
 
       let angleDeg = 0;
       const worldN = (this._tmpArmN || (this._tmpArmN = new THREE.Vector3())).set(0, 1, 0);
@@ -338,75 +319,26 @@ Object.assign(KK.Game.prototype, {
         const cosT = Math.max(0.15, Math.min(1.0, Math.abs(worldN.dot(viewDir))));
         angleDeg = Math.acos(cosT) * (180 / Math.PI);
       }
-      const ev = this.evaluateArmorHit(nominal, angleDeg, this._paShellId || "nav305", this._paRangeM || 500, false, null);
-      return { hit, localPt: localPt.clone(), worldN: worldN.clone(), zoneName, inTurret, sideKey, ev, isBoat: true, boat: activeBoat };
+      const ev = this.evaluateArmorHit(meta.nominalMm, angleDeg, this._paShellId || "nav305", this._paRangeM || 500, false, null);
+      return {
+        hit, localPt: localPt.clone(), worldN: worldN.clone(),
+        zoneName: meta.name, inTurret: meta.sideKey === "turret",
+        sideKey: meta.sideKey || "side", ev, isBoat: true, boat: activeBoat
+      };
     }
 
-    if (!this.vehicleRig) return null;
+    if (!this.vehicleRig || !Array.isArray(this.vehicleRig.armorPlates) || this.vehicleRig.armorPlates.length === 0) return null;
     this.vehicleRig.root.updateMatrixWorld(true);
-    this._armorRaycaster.setFromCamera(this._armorMouseNdc, this.camera);
-    const rawHits = this._armorRaycaster.intersectObject(this.vehicleRig.root, true);
-    const rootObj = this.vehicleRig.root;
-    const isHierarchyVisible = (obj) => {
-      let cur = obj;
-      while (cur) {
-        if (!cur.visible) return false;
-        if (cur === rootObj) return true;
-        cur = cur.parent;
-      }
-      return true;
-    };
-    const hit = rawHits.find((h) => {
-      const o = h.object;
-      if (!o || !isHierarchyVisible(o) || o.renderOrder >= 10) return false;
-      const m0 = Array.isArray(o.material) ? o.material[0] : o.material;
-      return !!(m0 && !m0.transparent && m0.depthWrite !== false);
-    });
+    const hits = this._armorRaycaster.intersectObjects(this.vehicleRig.armorPlates, false);
+    const hit = hits.find((h) => h && h.object && h.object.visible && h.object.userData && h.object.userData.armorPlate);
     if (!hit) return null;
 
+    const meta = hit.object.userData.armorPlate;
     const sp = this.vehicle.spec;
     const prof = this._getArmorProfile(sp, this.vehicle.vState);
-    const activeTurret = this.vehicleRig.armorTurretPivot || null;
-    const hullRef = this.vehicleRig.armorChassis || rootObj;
-    let inTurret = false;
-    if (activeTurret) {
-      let cur = hit.object;
-      while (cur) {
-        if (cur === activeTurret) { inTurret = true; break; }
-        if (cur === rootObj) break;
-        cur = cur.parent;
-      }
-    }
     const localPt = this._tmpArmPt || (this._tmpArmPt = new THREE.Vector3());
     localPt.copy(hit.point);
-    (inTurret ? activeTurret : hullRef).worldToLocal(localPt);
-
-    const halfW = (sp.bodyWidth || 3.2) * 0.42;
-    const halfL = (sp.bodyLen || 6.2) * 0.34;
-    const is140 = !!sp.isSchreckensfurst;
-    const hullRoofY = is140 ? 1.56 : (sp.isTracked ? 1.52 : 1.72);
-    const turRoofY  = is140 ? 0.78 : (sp.isTracked ? 0.68 : 0.62);
-    const turSideW  = is140 ? 1.05 : Math.max(0.65, halfW * 0.56);
-    const turRearZ  = is140 ? -1.15 : -Math.max(0.75, halfL * 0.45);
-    const turFrontZ = is140 ? 1.05 : Math.max(0.65, halfL * 0.38);
-
-    let zoneName = "FRONT GLACIS", nominal = prof.front, eraFace = "front", sideKey = "front";
-    if (inTurret) {
-      sideKey = "turret";
-      if (localPt.y > turRoofY) { zoneName = "TURRET ROOF"; nominal = prof.roof; eraFace = null; }
-      else if (localPt.z < turRearZ) { zoneName = "TURRET REAR / BUSTLE"; nominal = prof.turretRear; eraFace = null; }
-      else if (Math.abs(localPt.x) > turSideW && localPt.z < turFrontZ) { zoneName = "TURRET SIDE"; nominal = prof.turretSide; eraFace = "side"; }
-      else { zoneName = "TURRET FRONT / MANTLET"; nominal = prof.turretFront; eraFace = "front"; }
-    } else {
-      if (localPt.y < 0.56) { zoneName = "BELLY PLATE"; nominal = prof.belly; eraFace = null; }
-      else if (localPt.y > hullRoofY && localPt.z < halfL * 0.52) { zoneName = "HULL ROOF / ENGINE DECK"; nominal = prof.roof; eraFace = null; sideKey = "rear"; }
-      else if (Math.abs(localPt.x) > halfW) {
-        zoneName = localPt.z >= 0 ? "FRONT-SIDE HULL" : "REAR-SIDE HULL";
-        nominal = localPt.z >= 0 ? prof.sideFront : prof.sideRear;
-        eraFace = localPt.z >= 0 ? "side" : null;
-        sideKey = "side";
-      } else if (localPt.z < -halfL) { zoneName = "REAR HULL / ENGINE DECK"; nominal = prof.rear; eraFace = null; sideKey = "rear"; }
-    }
+    (this.vehicleRig.armorChassis || this.vehicleRig.root).worldToLocal(localPt);
 
     let angleDeg = 0;
     const worldN = (this._tmpArmN || (this._tmpArmN = new THREE.Vector3())).set(0, 1, 0);
@@ -416,8 +348,14 @@ Object.assign(KK.Game.prototype, {
       const cosT = Math.max(0.15, Math.min(1.0, Math.abs(worldN.dot(viewDir))));
       angleDeg = Math.acos(cosT) * (180 / Math.PI);
     }
-    const ev = this.evaluateArmorHit(nominal, angleDeg, this._paShellId || "3bm42", this._paRangeM || 500, prof.hasEra, eraFace);
-    return { hit, localPt: localPt.clone(), worldN: worldN.clone(), zoneName, inTurret, sideKey, ev, isBoat: false };
+    // If hovering an ERA brick directly, nominalMm already includes its +115mm base bonus; otherwise apply ERA via evaluateArmorHit
+    const useEraFlag = !meta.isEra && !!prof.hasEra && !!meta.eraFace;
+    const ev = this.evaluateArmorHit(meta.nominalMm, angleDeg, this._paShellId || "3bm42", this._paRangeM || 500, useEraFlag, meta.eraFace);
+    return {
+      hit, localPt: localPt.clone(), worldN: worldN.clone(),
+      zoneName: meta.name, inTurret: meta.sideKey === "turret",
+      sideKey: meta.sideKey || "front", ev, isBoat: false
+    };
   },
 
   // v32.8.0 CLICK-TO-SIMULATE 3D X-RAY PROTECTION ANALYSIS SHOT (TANKS & SHIPS!)
@@ -444,7 +382,7 @@ Object.assign(KK.Game.prototype, {
         this._paSimTimeout = setTimeout(() => {
           if (this.boats && this.boats.setBoatXray) this.boats.setBoatXray(boat, false);
           if (this.armorViewerActive && this.boats && this.boats.setBoatArmorViewerMode) {
-            this.boats.setBoatArmorViewerMode(boat, true);
+            this.boats.setBoatArmorViewerMode(boat, true, this._getNavalArmorProfile(boat));
           }
         }, 3200);
       } else if (this.vehicleRig && this.vehicleRig.setXrayMode) {
@@ -513,12 +451,15 @@ Object.assign(KK.Game.prototype, {
     const tip = this._elArmorTip || (this._elArmorTip = document.getElementById("armor-viewer-tooltip"));
     const activeBoat = (this.boats && this.boats.activeBoat && !this.onFoot) ? this.boats.activeBoat : null;
     if (!tip || !this.armorViewerActive || (!activeBoat && !this.vehicleRig) || !this.camera) return;
-    const mp = this._armorMousePx || { x: 0, y: 0 };
+    const mp = this.pointerLocked
+      ? { x: window.innerWidth * 0.5, y: window.innerHeight * 0.5 }
+      : (this._armorMousePx || { x: 0, y: 0 });
     const cp = this.camera.position, cq = this.camera.quaternion;
-    const sig = `${Math.round(mp.x)},${Math.round(mp.y)}|${cp.x.toFixed(2)},${cp.y.toFixed(2)},${cp.z.toFixed(2)}|${cq.x.toFixed(3)},${cq.y.toFixed(3)},${cq.z.toFixed(3)}|${this._paShellId || ""}|${this._paRangeM || 500}|${activeBoat ? activeBoat.id : (this.activeVehicleId || "")}`;
+    const sig = `${this.pointerLocked ? 1 : 0}|${Math.round(mp.x)},${Math.round(mp.y)}|${cp.x.toFixed(2)},${cp.y.toFixed(2)},${cp.z.toFixed(2)}|${cq.x.toFixed(3)},${cq.y.toFixed(3)},${cq.z.toFixed(3)}|${this._paShellId || ""}|${this._paRangeM || 500}|${activeBoat ? activeBoat.id : (this.activeVehicleId || "")}`;
     if (this._lastArmorRaySig === sig) return;
     this._lastArmorRaySig = sig;
     const res = this._raycastArmorViewerHit();
+    this._setHoveredArmorPlate(res ? res.hit.object : null);
     if (!res) { tip.classList.add("hidden"); return; }
     const { zoneName, ev, isBoat, boat } = res;
     const matLbl = this._getArmorMaterialName(this.vehicle ? this.vehicle.spec : null, isBoat, boat);

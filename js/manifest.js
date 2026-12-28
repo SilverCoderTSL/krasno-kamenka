@@ -6,7 +6,7 @@
 // ============================================================================
 (function () {
   "use strict";
-  const VER = "32.59.6";
+  const VER = "32.60.0";
   window.__KK_MANIFEST_VER__ = VER;
   const _verFull = "v" + VER + " ONLINE";
   document.title = "Krasno-Kamenka Oblast " + _verFull + " — Oblast Free-Roam Edition";
@@ -347,6 +347,7 @@
       "js/core/player_health_and_bounty.js",
       "js/core/police_and_wanted.js",
       "js/core/world_and_settings.js",
+      "js/core/armor_plates_builder.js",
       "js/core/armor_profiles_and_viewer.js",
       "js/core/ballistics_and_armor.js",
       "js/core/vehicle_weapons_and_events.js",

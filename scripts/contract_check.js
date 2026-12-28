@@ -278,6 +278,56 @@ test("Modular PlaneModels, BoatModels, and HouseModels registries register all m
   }
 });
 
+test("KK.ArmorPlatesBuilder builds discrete 3D plates for tanks (with ERA/turret) and battleships", () => {
+  class Obj3D {
+    constructor() { this.children = []; this.position = { set() {} }; this.rotation = { set() {} }; this.userData = {}; this.visible = true; }
+    add(c) { this.children.push(c); c.parent = this; }
+    remove(c) { this.children = this.children.filter((x) => x !== c); }
+    traverse(fn) { fn(this); this.children.forEach((c) => c.traverse && c.traverse(fn)); }
+  }
+  class Geo { dispose() {} }
+  class Mat { constructor(o) { Object.assign(this, o); } dispose() {} }
+  const apSb = {
+    window: null,
+    Math,
+    THREE: {
+      DoubleSide: 2,
+      Group: Obj3D,
+      Mesh: class extends Obj3D { constructor(g, m) { super(); this.geometry = g; this.material = m; this.isMesh = true; } },
+      LineSegments: class extends Obj3D { constructor(g, m) { super(); this.geometry = g; this.material = m; } },
+      BoxGeometry: Geo,
+      CylinderGeometry: Geo,
+      EdgesGeometry: Geo,
+      MeshStandardMaterial: Mat,
+      LineBasicMaterial: Mat
+    },
+    KK: {}
+  };
+  apSb.window = apSb;
+  vm.createContext(apSb);
+  vm.runInContext(fs.readFileSync(path.join(root, "js/config/vehicle_capabilities.js"), "utf8"), apSb);
+  vm.runInContext(fs.readFileSync(path.join(root, "js/core/armor_plates_builder.js"), "utf8"), apSb);
+
+  const hull = new Obj3D(), turret = new Obj3D();
+  const t72Rig = apSb.KK.ArmorPlatesBuilder.buildVehicleArmorPlates(
+    { id: "t72", isTracked: true, bodyWidth: 3.5, bodyHeight: 1.5, bodyLen: 6.9 },
+    { front: 560, turretFront: 640, turretSide: 240, turretRear: 95, sideFront: 120, sideRear: 80, rear: 50, roof: 45, belly: 35, hasEra: true },
+    hull, turret
+  );
+  assert(t72Rig.plates.length >= 15, `Expected >=15 T-72 armor plates, got ${t72Rig.plates.length}`);
+  assert(t72Rig.plates.some((p) => p.userData.armorPlate.isEra), "Expected T-72 ERA plates");
+  assert(t72Rig.plates.every((p) => p.userData.armorPlate.nominalMm > 0 && p.userData.armorPlate.name), "All plates need name & nominalMm");
+
+  const bbMesh = new Obj3D(), turPiv = new Obj3D();
+  const soyuzRig = apSb.KK.ArmorPlatesBuilder.buildBoatArmorPlates(
+    { id: "sovetsky_soyuz", mesh: bbMesh, spec: { len: 269, width: 38.9, deckY: 9.5, isBattleship: true }, deckGuns: [{ yawPiv: turPiv }] },
+    { belt: 420, turret: 495, barbette: 425, deck: 155, conning: 425, bowStern: 75, superstruct: 50 }
+  );
+  assert(soyuzRig.plates.length >= 12, `Expected >=12 battleship armor plates, got ${soyuzRig.plates.length}`);
+  assert(soyuzRig.plates.some((p) => p.userData.armorPlate.name.includes("BELT")), "Expected battleship belt plate");
+  assert(soyuzRig.plates.some((p) => p.userData.armorPlate.name.includes("BARBETTE")), "Expected battleship barbette plate");
+});
+
 if (process.exitCode) {
   console.error("\nCONTRACT CHECK FAILED.");
   process.exit(1);

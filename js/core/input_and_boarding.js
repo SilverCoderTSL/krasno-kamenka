@@ -96,9 +96,9 @@ Object.assign(KK.Game.prototype, {
           this.isDraggingMouse = true;
           return;
         }
-        if (this.armorViewerActive && !this.pointerLocked) {
+        if (this.armorViewerActive) {
           if (this.simulateProtectionShot && this.simulateProtectionShot()) return;
-          this.isDraggingMouse = true;
+          if (!this.pointerLocked) this.isDraggingMouse = true;
           return;
         }
         if (!this.pointerLocked && this.canvas.requestPointerLock) {
