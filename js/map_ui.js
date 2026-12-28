@@ -1385,11 +1385,14 @@ KK.MapController = class MapController {
     const [vx, vy] = this._toPx(curPx, curPz, W, H);
     if (this.game.waypoint) {
       const [wx, wy] = this._toPx(this.game.waypoint.x, this.game.waypoint.z, W, H);
-      ctx.strokeStyle = "rgba(0, 245, 212, 0.55)"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
+      ctx.strokeStyle = "rgba(168, 85, 247, 0.65)"; ctx.lineWidth = 2; ctx.setLineDash([6, 5]);
       ctx.beginPath(); ctx.moveTo(vx, vy); ctx.lineTo(wx, wy); ctx.stroke();
       ctx.setLineDash([]);
-      ctx.strokeStyle = "#00f5d4"; ctx.lineWidth = 2.6;
-      ctx.beginPath(); ctx.arc(wx, wy, 9.5, 0, Math.PI * 2); ctx.stroke();
+      ctx.fillStyle = "rgba(168, 85, 247, 0.30)";
+      ctx.strokeStyle = "#c084fc"; ctx.lineWidth = 2.6;
+      ctx.beginPath(); ctx.arc(wx, wy, 9.5, 0, Math.PI * 2); ctx.fill(); ctx.stroke();
+      ctx.fillStyle = "#a855f7";
+      ctx.beginPath(); ctx.arc(wx, wy, 3.6, 0, Math.PI * 2); ctx.fill();
     }
 
     let headAng = 0;

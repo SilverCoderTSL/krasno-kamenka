@@ -114,7 +114,7 @@ Object.assign(KK.UIManager.prototype, {
         }
       }
       for (const rp of game.network.remotePlayers.values()) plotMarker(rp.gx, rp.gz, rp.callsign, "#ffd166", false);
-      if (game.waypoint) plotMarker(game.waypoint.x, game.waypoint.z, "GPS", "#00f5d4", true);
+      if (game.waypoint) plotMarker(game.waypoint.x, game.waypoint.z, "GPS", "#c084fc", true);
 
       ctx.fillStyle = "#ff4d6d";
       ctx.beginPath(); ctx.moveTo(W * 0.5, 2); ctx.lineTo(W * 0.5 - 5, 9); ctx.lineTo(W * 0.5 + 5, 9); ctx.closePath(); ctx.fill();
