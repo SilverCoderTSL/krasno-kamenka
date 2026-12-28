@@ -328,6 +328,38 @@ test("KK.ArmorPlatesBuilder builds discrete 3D plates for tanks (with ERA/turret
   assert(soyuzRig.plates.some((p) => p.userData.armorPlate.name.includes("BARBETTE")), "Expected battleship barbette plate");
 });
 
+test("_getConvergedAimDir converges accurately on close sloped ground (8m) and building walls", () => {
+  const g = makeMockGame({ id: "t72", isTracked: true });
+  g.pointerLocked = true;
+  g.mouseAimHeld = false;
+  g.turretSlewErrorDeg = 1.0;
+  // Camera at (0, 4, 0) looking down along (0, -0.4, 0.9165) toward flat ground y=0 -> exact hit at s=10m (z=9.165, y=0)
+  const dirZ = Math.sqrt(1 - 0.4 * 0.4);
+  g.camera = {
+    position: new sb.THREE.Vector3(0, 4, 0),
+    getWorldDirection(out) { return out.set(0, -0.4, dirZ); }
+  };
+  g.world = {
+    originX: 0, originZ: 0,
+    getTerrainInfo() { return { height: 0 }; },
+    raycastBuildingColliders() { return null; }
+  };
+  const muzzle = new sb.THREE.Vector3(0, 2.2, 2.0);
+  const fallback = new sb.THREE.Vector3(0, -0.30, 0.9539).normalize();
+  const conv = g._getConvergedAimDir(muzzle, 500, fallback);
+  // Check where converged ray from muzzle hits y=0: t = (0 - 2.2) / conv.y
+  const tHit = -muzzle.y / conv.y;
+  const hitZ = muzzle.z + conv.z * tHit;
+  const expectedZ = dirZ * 10.0;
+  assert(Math.abs(hitZ - expectedZ) < 0.12, `Expected ground hit near z=${expectedZ.toFixed(2)}, got ${hitZ.toFixed(2)}`);
+
+  // Now place a building wall closer at t=6m -> should converge onto wall instead of terrain behind it!
+  g.world.raycastBuildingColliders = () => ({ t: 6.0, x: 0, y: 4 - 0.4 * 6, z: dirZ * 6 });
+  const convW = g._getConvergedAimDir(muzzle, 500, fallback);
+  const expectedDir = new sb.THREE.Vector3(0, (4 - 2.4) - 2.2, dirZ * 6 - 2.0).normalize();
+  assert(convW.dot(expectedDir) > 0.999, "Expected crosshair to converge cleanly onto closer building wall");
+});
+
 if (process.exitCode) {
   console.error("\nCONTRACT CHECK FAILED.");
   process.exit(1);

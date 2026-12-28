@@ -438,31 +438,89 @@ Object.assign(KK.Game.prototype, {
     return { tipWorld, evacWorld, pivotWorld, dirWorld };
   },
 
-  // True Gunner Optic Zeroing: converges barrel shot onto exact crosshair target (zero parallax miss!)
+  // True Gunner & 3rd-Person Crosshair Convergence: exact ground/bridge/building/target raycast (zero parallax miss!)
   _getConvergedAimDir(rayOrig, maxRange, fallbackDir) {
-    if (!this.mouseAimHeld || !this.camera || (this.turretSlewErrorDeg || 0) > 6.0) return fallbackDir;
+    if ((!this.mouseAimHeld && !this.pointerLocked) || !this.camera || (this.turretSlewErrorDeg || 0) > 10.0) return fallbackDir;
     const cDir = new THREE.Vector3();
     this.camera.getWorldDirection(cDir);
-    const cOrigX = this.camera.position.x + this.world.originX;
+    const oxW = (this.world && this.world.originX) || 0;
+    const ozW = (this.world && this.world.originZ) || 0;
+    const cOrigX = this.camera.position.x + oxW;
     const cOrigY = this.camera.position.y;
-    const cOrigZ = this.camera.position.z + this.world.originZ;
+    const cOrigZ = this.camera.position.z + ozW;
+
+    let bestT = maxRange;
     let aimX = cOrigX + cDir.x * maxRange;
     let aimY = cOrigY + cDir.y * maxRange;
     let aimZ = cOrigZ + cDir.z * maxRange;
-    const obbC = this._raycastRemotePlayersOBB(cOrigX, cOrigY, cOrigZ, cDir.x, cDir.y, cDir.z, maxRange);
-    if (obbC) {
-      aimX = obbC.x; aimY = obbC.y; aimZ = obbC.z;
-    } else {
-      for (let s = 12; s <= maxRange; s += 10) {
-        const tx = cOrigX + cDir.x * s, ty = cOrigY + cDir.y * s, tz = cOrigZ + cDir.z * s;
-        const gh = this.world.getTerrainInfo(tx, tz, false).height;
-        if (ty <= gh) { aimX = tx; aimY = gh; aimZ = tz; break; }
+
+    // 1. Remote players (exact OBB)
+    if (this._raycastRemotePlayersOBB) {
+      const obbC = this._raycastRemotePlayersOBB(cOrigX, cOrigY, cOrigZ, cDir.x, cDir.y, cDir.z, bestT);
+      if (obbC && obbC.t > 1.5 && obbC.t < bestT) {
+        bestT = obbC.t; aimX = obbC.x; aimY = obbC.y; aimZ = obbC.z;
       }
     }
+
+    // 2. Buildings / solid structures
+    if (this.world && this.world.raycastBuildingColliders) {
+      const wallC = this.world.raycastBuildingColliders(cOrigX, cOrigY, cOrigZ, cDir.x, cDir.y, cDir.z, bestT);
+      if (wallC && wallC.t > 1.5 && wallC.t < bestT) {
+        bestT = wallC.t; aimX = wallC.x; aimY = wallC.y; aimZ = wallC.z;
+      }
+    }
+
+    // 3. Active Police / Militia Patrols
+    if (Array.isArray(this.militiaPatrols) && this.militiaPatrols.length > 0) {
+      for (let pi = 0; pi < this.militiaPatrols.length; pi++) {
+        const p = this.militiaPatrols[pi];
+        if (!p || p.dead) continue;
+        const px = p.gx - cOrigX, py = (p.gy + 1.15) - cOrigY, pz = p.gz - cOrigZ;
+        const proj = px * cDir.x + py * cDir.y + pz * cDir.z;
+        if (proj < 2.0 || proj >= bestT) continue;
+        const rad = p.isTank ? 3.4 : (p.isHeavy ? 2.9 : 2.2);
+        const perp2 = (px - cDir.x * proj) ** 2 + (py - cDir.y * proj) ** 2 + (pz - cDir.z * proj) ** 2;
+        if (perp2 <= rad * rad) {
+          bestT = proj;
+          aimX = cOrigX + cDir.x * proj;
+          aimY = cOrigY + cDir.y * proj;
+          aimZ = cOrigZ + cDir.z * proj;
+        }
+      }
+    }
+
+    // 4. Precision Ground & Bridge Raycast (2m start, 4m coarse step + 6-step binary search => ~0.06m accuracy!)
+    if (this.world && this.world.getTerrainInfo) {
+      const step = 4.0;
+      let prevS = 2.0;
+      for (let s = 2.0; s <= bestT; s += step) {
+        const tx = cOrigX + cDir.x * s, ty = cOrigY + cDir.y * s, tz = cOrigZ + cDir.z * s;
+        const gh = this.world.getTerrainInfo(tx, tz, true).height;
+        if (ty <= gh) {
+          let lo = prevS, hi = s;
+          for (let it = 0; it < 6; it++) {
+            const mid = (lo + hi) * 0.5;
+            const mx = cOrigX + cDir.x * mid, my = cOrigY + cDir.y * mid, mz = cOrigZ + cDir.z * mid;
+            const mGh = this.world.getTerrainInfo(mx, mz, true).height;
+            if (my <= mGh) hi = mid; else lo = mid;
+          }
+          const hitS = (lo + hi) * 0.5;
+          if (hitS < bestT) {
+            bestT = hitS;
+            aimX = cOrigX + cDir.x * hitS;
+            aimZ = cOrigZ + cDir.z * hitS;
+            aimY = this.world.getTerrainInfo(aimX, aimZ, true).height;
+          }
+          break;
+        }
+        prevS = s;
+      }
+    }
+
     const conv = new THREE.Vector3(aimX - rayOrig.x, aimY - rayOrig.y, aimZ - rayOrig.z);
     if (conv.lengthSq() < 1.0) return fallbackDir;
     conv.normalize();
-    if (conv.dot(fallbackDir) < 0.955) return fallbackDir; // Respect physical barrel traverse/depression limits
+    if (conv.dot(fallbackDir) < 0.90) return fallbackDir; // Respect physical barrel traverse/depression limits
     return conv;
   },
 

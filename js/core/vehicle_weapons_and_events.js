@@ -624,7 +624,8 @@ Object.assign(KK.Game.prototype, {
         const muzzleG = new THREE.Vector3(tipL.x + this.world.originX, tipL.y, tipL.z + this.world.originZ);
         const qW = new THREE.Quaternion();
         this.vehicleRig.tankGunPitch.getWorldQuaternion(qW);
-        const aimDir = new THREE.Vector3(0, 0, 1).applyQuaternion(qW).normalize();
+        const rawCoax = new THREE.Vector3(0, 0, 1).applyQuaternion(qW).normalize();
+        const aimDir = this._getConvergedAimDir ? this._getConvergedAimDir(muzzleG, 450, rawCoax) : rawCoax;
         this._fireTankMgBullet(muzzleG, aimDir, spec.coaxCaliberMm || 7.62, 0xffe066, 0.042, "Coaxial 7.62mm MG", 24);
       }
       // 2) Articulated Roof 12.7mm Heavy AA MG (DShK / M2HB — independently tracks up to +55° AA!)
@@ -638,7 +639,8 @@ Object.assign(KK.Game.prototype, {
         const muzzleR = new THREE.Vector3(tipR.x + this.world.originX, tipR.y, tipR.z + this.world.originZ);
         const qR = new THREE.Quaternion();
         this.vehicleRig.p140RwsGunPitch.getWorldQuaternion(qR);
-        const aimR = new THREE.Vector3(0, 0, 1).applyQuaternion(qR).normalize();
+        const rawR = new THREE.Vector3(0, 0, 1).applyQuaternion(qR).normalize();
+        const aimR = this._getConvergedAimDir ? this._getConvergedAimDir(muzzleR, 650, rawR) : rawR;
         this._fireTankMgBullet(muzzleR, aimR, spec.roofMgCaliberMm || 12.7, 0xff9f1c, 0.068, spec.roofMgName || "Roof 12.7mm MG", 44);
       }
       return;
@@ -675,6 +677,7 @@ Object.assign(KK.Game.prototype, {
       muzzleG = new THREE.Vector3(0.58, 2.96, 0.18).applyQuaternion(this.vehicle.quat).add(this.vehicle.pos);
       aimDir = this._getBarrelAimWorldDir(this.p140RwsYaw);
     }
+    if (this._getConvergedAimDir) aimDir = this._getConvergedAimDir(muzzleG, 550, aimDir);
     const coaxCal = isTmCx ? (spec.coaxCaliberMm || 7.62) : ((vs.vehicleId === "harimau") ? 7.62 : 14.5);
     this._fireTankMgBullet(muzzleG, aimDir, coaxCal, 0xffd166, 0.055, "Tank Coax MG", 38);
   },
@@ -710,6 +713,7 @@ Object.assign(KK.Game.prototype, {
     }
 
     const maxRange = 240;
+    if (this._getConvergedAimDir) aimDir = this._getConvergedAimDir(muzzleLocal, maxRange, aimDir);
     const calMm = isKomodo30 ? 30 : (isHumvee25 ? 25 : 14.5);
     const dmgHit = isKomodo30 ? 68 : (isHumvee25 ? 56 : 42);
     const wpnName = isKomodo30 ? "30mm Autocannon" : (isHumvee25 ? "25mm M242 CROWS" : "14.5mm KPVT");
@@ -1195,6 +1199,8 @@ Object.assign(KK.Game.prototype, {
     } else {
       aimDir = this._getBarrelAimWorldDir();
     }
+    const shRange = caps.aaRange || 1650;
+    if (this._getConvergedAimDir) aimDir = this._getConvergedAimDir(muzzleG, Math.min(shRange, 900), aimDir);
     const isPantsir = (vs.vehicleId === "pantsir_dev");
     const spread = isPantsir ? 0.004 : (cal >= 40 ? 0.011 : (cal <= 15 ? 0.019 : 0.015));
     aimDir.x += (Math.random() - 0.5) * spread;
@@ -1202,7 +1208,6 @@ Object.assign(KK.Game.prototype, {
     aimDir.z += (Math.random() - 0.5) * spread;
     aimDir.normalize();
 
-    const shRange = caps.aaRange || 1650;
     const v0Sh = caps.aaV0 || 980, gSh = 9.81;
     const dropSh = (d) => { const t = d / v0Sh; return 0.5 * gSh * t * t; };
     if (caps.hasAaRadar && this.shilkaRadarOn && this.planes) {
