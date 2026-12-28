@@ -478,6 +478,48 @@ test("_applyPotatoFastShaders swaps static PBR to Lambert, skips custom shaders,
   assert.strictEqual(m1.userData._potatoOrigMat, undefined, "Expected _potatoOrigMat marker to clear on restore");
 });
 
+test("KK.BastionTacticalBrain classifies MP multi-domain raiders, assigns role targets, leads curves, and adapts doctrines", () => {
+  const bSb = { window: null, console, Math, THREE: sb.THREE, KK: { VEHICLES: { t72: { isTracked: true } } } };
+  bSb.window = bSb;
+  vm.createContext(bSb);
+  vm.runInContext(fs.readFileSync(path.join(root, "js/ai_fortress_brain.js"), "utf8"), bSb, { filename: "js/ai_fortress_brain.js" });
+
+  const mockFort = { cx: 2000, cz: -67500, plateauY: 22, vaultUnlocked: false, getAliveDefenseCount: () => 12 };
+  const brain = new bSb.KK.BastionTacticalBrain(mockFort);
+
+  // MP scenario: local player in battleship, peer_jet in high-alt jet, peer_vostok staging at Outpost Vostok
+  const mockGame = {
+    playerDead: false,
+    onFoot: false,
+    boats: { activeBoat: { gx: 2000, gy: -30, gz: -64800, vx: 12, vz: 0, spec: { isBattleship: true } } },
+    planes: { activePlane: null },
+    vehicle: { pos: { x: 0, y: 0, z: 0 }, vel: { x: 0, y: 0, z: 0 }, spec: {} },
+    network: {
+      remotePlayers: new Map([
+        ["peer_jet", { gx: 2600, gy: 420, gz: -66200, vx: 180, vy: 0, vz: -40, planeId: "f15e" }],
+        ["peer_vostok", { gx: -3400, gy: 6, gz: -65700, vx: 0, vy: 0, vz: 0, onFoot: true }]
+      ])
+    }
+  };
+  brain._scanAllRaiders(0.2, mockGame);
+  assert.strictEqual(brain.raiders.length, 3, `Expected 3 classified raiders, got ${brain.raiders.length}`);
+  assert.strictEqual(brain.pickTargetForRole("anti_ship", 0, 0, 0, 0, 0, 0).id, "__LOCAL__", "Expected anti_ship role to target battleship");
+  assert.strictEqual(brain.pickTargetForRole("anti_air", 0, 0, 0, 0, 0, 0).id, "peer_jet", "Expected anti_air role to target jet");
+  assert.strictEqual(brain.pickTargetForRole("vostok_strike", 0, 0, 0, 0, 0, 0).id, "peer_vostok", "Expected vostok_strike role to target Outpost Vostok stager");
+
+  // 2nd-order curved lead should lead further ahead than pure 1st-order when accelerating
+  const lead = brain.computePredictiveLead({ gx: 1000, gy: 200, gz: 0, vx: 100, vy: 0, vz: 0, ax: 20, ay: 0, az: 0, speed: 100 }, 0, 0, 0, 500, 4.0);
+  const linearX = 1000 + 100 * lead.tof;
+  assert(lead.tx > linearX + 5, `Expected 2nd-order lead (${lead.tx.toFixed(1)}) > linear (${linearX.toFixed(1)})`);
+
+  // Adaptive doctrine switch on APS detection + persistent tier upgrade on raid clear
+  brain.recordApsIntercept();
+  brain.recordApsIntercept();
+  assert.strictEqual(brain.activeDoctrine, "APS_SATURATION", "Expected 2 APS intercepts to trigger APS_SATURATION doctrine");
+  brain.recordRaidCleared();
+  assert.strictEqual(brain.memory.adaptationTier, 1, "Expected raid clear to advance Adaptation Tier to 1");
+});
+
 if (process.exitCode) {
   console.error("\nCONTRACT CHECK FAILED.");
   process.exit(1);

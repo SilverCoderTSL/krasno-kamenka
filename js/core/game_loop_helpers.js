@@ -239,6 +239,9 @@ Object.assign(KK.Game.prototype, {
             else this.scene.remove(sh.mesh);
           }
           this.aiFortress.activeShells.splice(bestThreat.idx, 1);
+          if (this.aiFortress && this.aiFortress.brain && this.aiFortress.brain.recordApsIntercept) {
+            this.aiFortress.brain.recordApsIntercept();
+          }
         } else if (bestThreat.kind === "missile") {
           const ms = bestThreat.obj;
           if (ms.mesh) {

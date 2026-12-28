@@ -783,9 +783,14 @@ window.KK = window.KK || {};
           }
         }
 
-        // Pursuit up to 12,000 m from Bastion-140! (Punishes standoff camping!)
+        // Pursuit up to 12,000 m from Bastion-140! (Punishes standoff camping & splits targets in MP!)
+        const brainTgt = (this.brain && this.brain.pickTargetForRole)
+          ? this.brain.pickTargetForRole(i % 2 === 0 ? "anti_air" : (this.brain.activeDoctrine === "ANTI_SHIP_STRIKE" ? "anti_ship" : "anti_air"), px, py, pz, pvx, pvy, pvz)
+          : null;
+        const tPx = brainTgt ? brainTgt.gx : px, tPy = brainTgt ? brainTgt.gy : py, tPz = brainTgt ? brainTgt.gz : pz;
+        const tVx = brainTgt ? brainTgt.vx : pvx, tVy = brainTgt ? brainTgt.vy : pvy, tVz = brainTgt ? brainTgt.vz : pvz;
         const engaging = !playerDead && distPlayer2D < 12000;
-        const dP3 = Math.hypot(px - jet.gx, py - jet.gy, pz - jet.gz) || 1;
+        const dP3 = Math.hypot(tPx - jet.gx, tPy - jet.gy, tPz - jet.gz) || 1;
         jet.tacticTimer -= stepDt;
         if (!engaging) {
           jet.tacticState = "patrol";
@@ -802,19 +807,23 @@ window.KK = window.KK || {};
         const spd = !engaging ? Math.max(110, baseSpd * 0.65) : (jet.tacticState === "break_off" ? baseSpd * 1.05 : baseSpd);
         let goalX, goalY, goalZ;
         if (engaging && jet.tacticState === "break_off") {
-          const bAng = Math.atan2(jet.gx - px, jet.gz - pz) + jet.orbitDir * 1.1;
-          goalX = px + Math.sin(bAng) * 900;
-          goalZ = pz + Math.cos(bAng) * 900;
-          goalY = Math.max(this.plateauY + 240, py + 160);
+          const bAng = Math.atan2(jet.gx - tPx, jet.gz - tPz) + jet.orbitDir * 1.1;
+          goalX = tPx + Math.sin(bAng) * 900;
+          goalZ = tPz + Math.cos(bAng) * 900;
+          goalY = Math.max(this.plateauY + 240, tPy + 160);
         } else if (engaging) {
           const leadT = Math.min(2.0, dP3 / 520);
-          const flankOff = (jet.tacticState === "dogfight") ? (jet.orbitDir * 160) : 0;
-          const pHead = Math.atan2(pvx, pvz);
-          goalX = px + pvx * leadT + Math.cos(pHead) * flankOff;
-          goalY = Math.max(this.plateauY + 120, py + pvy * leadT + (jet.isAce ? 35 : 15));
-          goalZ = pz + pvz * leadT - Math.sin(pHead) * flankOff;
+          // Paired Wingman Pincer: Even jet = Bait (head-on/high); Odd jet = 90-deg Flanker cutting across turn!
+          const isFlanker = (i % 2 === 1);
+          const isLowFlush = !!(this.brain && this.brain.activeDoctrine === "LOW_ALT_FLUSH");
+          const flankOff = isFlanker ? (jet.orbitDir * 240) : ((jet.tacticState === "dogfight") ? (jet.orbitDir * 110) : 0);
+          const pHead = Math.atan2(tVx, tVz);
+          goalX = tPx + tVx * leadT + Math.cos(pHead) * flankOff;
+          goalY = Math.max(this.plateauY + (isLowFlush ? 75 : 120), tPy + tVy * leadT + (isLowFlush ? -15 : (isFlanker ? 18 : 65)));
+          goalZ = tPz + tVz * leadT - Math.sin(pHead) * flankOff;
         } else {
-          const orbA = (performance.now() * 0.00018 * jet.orbitDir) + i * 1.57;
+          const prefAng = (this.brain && this.brain.getPreferredApproachAngle) ? this.brain.getPreferredApproachAngle() : 0;
+          const orbA = prefAng + (performance.now() * 0.00018 * jet.orbitDir) + i * 1.57;
           goalX = this.cx + Math.sin(orbA) * 1650;
           goalZ = this.cz + Math.cos(orbA) * 1650;
           goalY = this.plateauY + 340 + i * 65;
@@ -843,19 +852,20 @@ window.KK = window.KK || {};
         jet.gy = (nextJy > this.plateauY + 65) ? nextJy : Math.max(this._groundY(jet.gx, jet.gz) + 42, nextJy);
         jet.gz += jet.vz * stepDt;
 
-        // Weapons: 30mm nose autocannon tracers (MG, no flak clouds!) + BVR/dogfight AAMs!
+        // Weapons: 30mm nose autocannon tracers (2nd-order predictive lead!) + BVR/dogfight AAMs!
         if (engaging && jet.tacticState !== "break_off") {
-          const toPx = px - jet.gx, toPy = py - jet.gy, toPz = pz - jet.gz;
+          const toPx = tPx - jet.gx, toPy = tPy - jet.gy, toPz = tPz - jet.gz;
           const fwdDot = (jet.vx * toPx + jet.vy * toPy + jet.vz * toPz) / (spd * dP3);
           jet.gunCd -= stepDt;
           jet.mslCd -= stepDt;
           if (dP3 < 1950 && fwdDot > 0.78 && jet.gunCd <= 0) {
             jet.gunCd = jet.isAce ? 0.16 : 0.24;
             const sSpd = 920;
+            const leadJ = (this.brain && brainTgt) ? this.brain.computePredictiveLead(brainTgt, jet.gx, jet.gy, jet.gz, sSpd, 2.2) : null;
             const tof = dP3 / sSpd;
-            const lx = (px + pvx * tof * 0.96) - jet.gx;
-            const ly = (py + pvy * tof * 0.96) - jet.gy;
-            const lz = (pz + pvz * tof * 0.96) - jet.gz;
+            const lx = (leadJ ? leadJ.tx : (tPx + tVx * tof * 0.96)) - jet.gx;
+            const ly = (leadJ ? leadJ.ty : (tPy + tVy * tof * 0.96)) - jet.gy;
+            const lz = (leadJ ? leadJ.tz : (tPz + tVz * tof * 0.96)) - jet.gz;
             const ll = Math.hypot(lx, ly, lz) || 1;
             const spr = jet.isAce ? 0.008 : 0.013;
             const rx = lx / ll + (Math.random() - 0.5) * spr * 2;

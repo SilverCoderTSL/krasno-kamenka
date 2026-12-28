@@ -68,6 +68,7 @@ KK.AiFortressSystem = class AiFortressSystem {
     this._lastStepDt = 0.016;
 
     this._buildFortress();
+    this.brain = KK.BastionTacticalBrain ? new KK.BastionTacticalBrain(this) : null;
   }
 
   _groundY(gx, gz) {
@@ -276,9 +277,31 @@ KK.AiFortressSystem = class AiFortressSystem {
         }
       }
     }
+    if (this.brain && Array.isArray(this.brain.kamikazes)) {
+      for (let i = 0; i < this.brain.kamikazes.length; i++) {
+        const km = this.brain.kamikazes[i];
+        if (km.dead) continue;
+        const d = Math.hypot(km.gx - originX, km.gy - originY, km.gz - originZ);
+        if (d <= Math.max(maxRange, 7200) && (!passSector || passSector(km.gx, km.gz))) {
+          out.push({
+            id: "fort:km_" + i,
+            kind: "AIR",
+            source: "fortress_kamikaze",
+            name: "GERAN-140 KAMIKAZE",
+            gx: km.gx, gy: km.gy, gz: km.gz,
+            vx: km.vx || 0, vy: km.vy || 0, vz: km.vz || 0,
+            dist: d, hp: km.hp, maxHp: km.maxHp, ref: km
+          });
+        }
+      }
+    }
   }
 
   checkProjectileHit(ox, oy, oz, dx, dy, dz, maxDist, dmg, calMm, game) {
+    if (this.brain && this.brain.checkKamikazeHit) {
+      const kmHit = this.brain.checkKamikazeHit(ox, oy, oz, dx, dy, dz, maxDist, dmg, game);
+      if (kmHit) return kmHit;
+    }
     let bestT = maxDist + 14.0, best = null;
     for (let i = 0; i < this.installations.length; i++) {
       const inst = this.installations[i];
@@ -495,6 +518,7 @@ KK.AiFortressSystem = class AiFortressSystem {
           else if (target.kind === "coast") game.progression.unlock("fortress_coast");
         }
       }
+      if (this.brain && this.brain.recordDefenseDestroyed) this.brain.recordDefenseDestroyed(target.kind);
       if (rem === 0 && !this.vaultUnlocked) {
         this._unlockGoldVault(game);
       } else if (grantReward && game && game.planes && game.planes.showCritBanner) {
@@ -510,6 +534,7 @@ KK.AiFortressSystem = class AiFortressSystem {
     this.vaultUnlocked = true;
     this.goldClaimed = false;
     this.resetTimer = 900.0;
+    if (this.brain && this.brain.recordRaidCleared) this.brain.recordRaidCleared();
     if (this.vaultShield) this.vaultShield.visible = false;
     if (this.goldBeacon) this.goldBeacon.visible = true;
     for (let i = 0; i < this.drones.length; i++) {
@@ -1111,6 +1136,7 @@ KK.AiFortressSystem = class AiFortressSystem {
 
     if (this._updateDefconEscalation) this._updateDefconEscalation(distToIsland, game);
     if (showFort && this._updateCiwsInterception) this._updateCiwsInterception(stepDt, game);
+    if (this.brain && this.brain.update) this.brain.update(stepDt, distToIsland, game);
 
     const onSouthernApproach = (!ap && (pz - this.cz) > 850 && Math.abs(px - this.cx) < 520 && distToIsland < 2300);
     if (onSouthernApproach && !this._warnedBeach && !this.vaultUnlocked) {
@@ -1136,7 +1162,8 @@ KK.AiFortressSystem = class AiFortressSystem {
 
     const isNight = !!(game.weather && (game.weather.isNight || game.weather.timeOfDay < 6.4 || game.weather.timeOfDay > 19.2));
     const aliveCnt = this.getAliveDefenseCount();
-    const lightsActive = showFort && aliveCnt > 0 && (isNight || distToIsland < 2450);
+    const emconDark = !!(this.brain && this.brain.emconActive);
+    const lightsActive = showFort && aliveCnt > 0 && !emconDark && (isNight || distToIsland < 2450);
     const nowSec = performance.now() * 0.001;
     for (let i = 0; i < this.spotlights.length; i++) {
       const sl = this.spotlights[i];
@@ -1202,26 +1229,34 @@ KK.AiFortressSystem = class AiFortressSystem {
       }
     }
 
-    // D-DAY STEPPING "WALKING" ARTILLERY BARRAGE ON SOUTHERN BEACHHEAD
+    // D-DAY ARTILLERY BARRAGE — ADAPTS TO COVER-BRACKETING WHEN RAIDER CAMPS!
     const seaL = KK.SEA_LEVEL !== undefined ? KK.SEA_LEVEL : -32.0;
-    if (showFort && aliveCnt > 0 && distToIsland < 2450 && !ap) {
+    if (showFort && aliveCnt > 0 && !emconDark && distToIsland < 2450 && !ap) {
       this._barrageCd -= stepDt;
       if (this._barrageCd <= 0) {
-        const paceScale = 1.0 - escalation * 0.32;
-        this._barrageCd = (onSouthernApproach ? (1.15 + Math.random() * 1.25) : (2.7 + Math.random() * 2.0)) * paceScale;
+        const coverBracket = !!(this.brain && this.brain.activeDoctrine === "COVER_BRACKET_FLUSH");
+        const paceScale = 1.0 - escalation * 0.32 - (coverBracket ? 0.18 : 0);
+        this._barrageCd = (onSouthernApproach ? (1.15 + Math.random() * 1.25) : (2.7 + Math.random() * 2.0)) * Math.max(0.45, paceScale);
 
-        // Advance walking barrage step forward toward player's beach/bluff line
-        this._walkStepIdx = (this._walkStepIdx + 1) % 7;
-        if (this._walkStepIdx === 0) this._walkLaneSign *= -1;
-        const walkAdvanceZ = -110 + this._walkStepIdx * 28; // walks forward (-Z toward citadel) in stepped waves
-        const lateralSweep = this._walkLaneSign * ((this._walkStepIdx - 3) * 22 + (Math.random() - 0.5) * 26);
-
-        const tx = px + lateralSweep;
-        const tz = pz + walkAdvanceZ;
-        const spawnX = this.cx + lateralSweep * 1.4 + (Math.random() - 0.5) * 260;
+        let tx, tz;
+        if (coverBracket && this.brain) {
+          // Drop converging high-angle plunging 203mm shells directly on the cover-camping raider!
+          const campTgt = this.brain.pickTargetForRole("anti_cover", px, py, pz, pvx, pvy, pvz);
+          tx = campTgt.gx + (Math.random() - 0.5) * 26;
+          tz = campTgt.gz + (Math.random() - 0.5) * 26;
+        } else {
+          // Advance walking barrage step forward toward player's beach/bluff line
+          this._walkStepIdx = (this._walkStepIdx + 1) % 7;
+          if (this._walkStepIdx === 0) this._walkLaneSign *= -1;
+          const walkAdvanceZ = -110 + this._walkStepIdx * 28;
+          const lateralSweep = this._walkLaneSign * ((this._walkStepIdx - 3) * 22 + (Math.random() - 0.5) * 26);
+          tx = px + lateralSweep;
+          tz = pz + walkAdvanceZ;
+        }
+        const spawnX = this.cx + (Math.random() - 0.5) * 260;
         const spawnZ = this.cz + 650;
-        const spawnY = this.plateauY + 95;
-        const tof = 2.45 + Math.random() * 0.65;
+        const spawnY = this.plateauY + (coverBracket ? 155 : 95);
+        const tof = (coverBracket ? 2.15 : 2.45) + Math.random() * 0.55;
         const ty = Math.max(seaL, this._groundY(tx, tz));
         const vxB = (tx - spawnX) / tof;
         const vzB = (tz - spawnZ) / tof;
@@ -1249,6 +1284,7 @@ KK.AiFortressSystem = class AiFortressSystem {
         if (!this.installations[k].dead && (kd === "aa" || kd === "sam" || kd === "s400" || kd === "ciws")) aliveAirDef++;
       }
       const airDesperation = playerAirborne ? Math.max(0, Math.min(1, 1.0 - aliveAirDef / 15.0)) : 0;
+      const localRaiderObj = (this.brain && this.brain.raiders) ? (this.brain.raiders.find((r) => r.isLocal) || null) : null;
 
       for (let i = 0; i < this.installations.length; i++) {
         const inst = this.installations[i];
@@ -1275,12 +1311,22 @@ KK.AiFortressSystem = class AiFortressSystem {
           }
         }
 
-        const dx = px - inst.gx, dy = py - inst.gy, dz = pz - inst.gz;
+        // Multi-domain squad tasking: coastal batteries prioritize naval/armor; AA/SAM prioritize air
+        const instTgt = (this.brain && this.brain.pickTargetForRole && this.brain.raiders.length > 1)
+          ? this.brain.pickTargetForRole(inst.kind === "coast" ? (i % 2 === 0 ? "anti_ship" : "anti_armor") : "anti_air", px, py, pz, pvx, pvy, pvz)
+          : localRaiderObj;
+        const tPx = instTgt ? instTgt.gx : px, tPy = instTgt ? instTgt.gy : py, tPz = instTgt ? instTgt.gz : pz;
+        const tVx = instTgt ? instTgt.vx : pvx, tVy = instTgt ? instTgt.vy : pvy, tVz = instTgt ? instTgt.vz : pvz;
+
+        const dx = tPx - inst.gx, dy = tPy - inst.gy, dz = tPz - inst.gz;
         const dist = Math.hypot(dx, dy, dz);
         let effRange = inst.range;
         if (inst.kind === "aa" && playerAirborne) effRange = 2950;
         else if (inst.kind === "s400") effRange = radarOnline ? 6800 : 3400;
         if (dist > effRange) continue;
+
+        // During EMCON Silent Ambush, hold fire to lure raiders closer!
+        if (emconDark) continue;
 
         // S-400 requires player to be airborne above radar horizon (115m AGL) unless close (<2.2 km)!
         if (inst.kind === "s400" && (!playerAirborne || (ap && ap.agl < 115 && dist > 2200))) continue;
@@ -1310,14 +1356,15 @@ KK.AiFortressSystem = class AiFortressSystem {
             inst.burstLeft--;
             const mz = this._getMuzzleWorldPos(inst);
             if (inst.kind === "coast") {
-              inst.burstCd = 0.34;
+              inst.burstCd = (this.brain && this.brain.activeDoctrine === "APS_SATURATION") ? 0.24 : 0.34;
               const shSpd = 360;
-              const tof = dist / shSpd;
-              const errX = (Math.random() - 0.5) * 16;
-              const errZ = (Math.random() - 0.5) * 16;
-              const tx = px + pvx * tof * 0.94 + errX;
-              const tz = pz + pvz * tof * 0.94 + errZ;
-              const ty = Math.max(seaL, py);
+              const leadC = (this.brain && instTgt) ? this.brain.computePredictiveLead(instTgt, mz.x, mz.y, mz.z, shSpd, 4.2) : null;
+              const tof = leadC ? leadC.tof : (dist / shSpd);
+              const errX = (Math.random() - 0.5) * 14;
+              const errZ = (Math.random() - 0.5) * 14;
+              const tx = (leadC ? leadC.tx : (tPx + tVx * tof * 0.94)) + errX;
+              const tz = (leadC ? leadC.tz : (tPz + tVz * tof * 0.94)) + errZ;
+              const ty = Math.max(seaL, tPy);
               const vxS = (tx - mz.x) / Math.max(0.35, tof);
               const vzS = (tz - mz.z) / Math.max(0.35, tof);
               const vyS = (ty - mz.y + 0.5 * 18.0 * tof * tof) / Math.max(0.35, tof);
@@ -1332,15 +1379,15 @@ KK.AiFortressSystem = class AiFortressSystem {
               if (dist < 2500) this._playWw2Sound("coast_fire", 1.0 + escalation * 0.2, dist, game);
             } else {
               const isCiws = (inst.kind === "ciws");
-              inst.burstCd = isCiws ? 0.055 : Math.max(0.06, (0.09 - escalation * 0.02) * (1.0 - airDesperation * 0.18));
+              const lowFlush = !!(this.brain && this.brain.activeDoctrine === "LOW_ALT_FLUSH");
+              inst.burstCd = isCiws ? 0.055 : Math.max(0.055, (0.09 - escalation * 0.02 - (lowFlush ? 0.015 : 0)) * (1.0 - airDesperation * 0.18));
               const projSpd = isCiws ? 920 : (playerAirborne ? 740 : 680);
-              const tof = dist / projSpd;
-              // Curtain/box-barrage bias: alternate leading ahead vs slightly behind flight path on air targets
-              const curtainBias = (playerAirborne && !lowAltStrafer && !isCiws) ? (((i + inst.burstLeft) % 2 === 0 ? 1.04 : 0.90)) : 0.98;
-              const spread = (isCiws ? 0.011 : (playerAirborne ? (lowAltStrafer ? 0.013 : 0.022) : 0.022)) * (1.0 - escalation * 0.22) * (1.0 - airDesperation * 0.18);
-              const lx = (px + pvx * tof * curtainBias) - mz.x;
-              const ly = (py + pvy * tof * curtainBias) - mz.y;
-              const lz = (pz + pvz * tof * curtainBias) - mz.z;
+              const leadA = (this.brain && instTgt) ? this.brain.computePredictiveLead(instTgt, mz.x, mz.y, mz.z, projSpd, 2.8) : null;
+              const tof = leadA ? leadA.tof : (dist / projSpd);
+              const spread = (isCiws ? 0.011 : (playerAirborne ? (lowAltStrafer || lowFlush ? 0.012 : 0.020) : 0.020)) * (1.0 - escalation * 0.22) * (1.0 - airDesperation * 0.18);
+              const lx = (leadA ? leadA.tx : (tPx + tVx * tof * 0.98)) - mz.x;
+              const ly = (leadA ? leadA.ty : (tPy + tVy * tof * 0.98)) - mz.y;
+              const lz = (leadA ? leadA.tz : (tPz + tVz * tof * 0.98)) - mz.z;
               const ll = Math.hypot(lx, ly, lz) || 1;
               const rx = lx / ll + (Math.random() - 0.5) * spread * 2;
               const ry = ly / ll + (Math.random() - 0.5) * spread * 2;
@@ -1392,17 +1439,18 @@ KK.AiFortressSystem = class AiFortressSystem {
               lastM._fortressSam = true;
               if (isS400) lastM._radarGuided = true;
             }
+            if (this.brain && this.brain.queueDoubleTapSam) this.brain.queueDoubleTapSam(i, ap, dist);
             if (game.audio && game.audio.playMissileLaunch) game.audio.playMissileLaunch(true);
             if (isS400 && game.planes.showCritBanner) {
               game.planes.showCritBanner("🚨 S-400 RADAR MISSILE LAUNCH!", "warn", "DIVE <115m AGL OR NOTCH 90° + CHAFF!");
             }
           } else if (inst.kind === "aa" || inst.kind === "ciws") {
-            if (playerAirborne || this._hasLOS(inst.gx, inst.gy + 2, inst.gz, px, py, pz)) {
+            if (playerAirborne || this._hasLOS(inst.gx, inst.gy + 2, inst.gz, tPx, tPy, tPz)) {
               inst.burstLeft = (inst.kind === "ciws" ? 10 : (playerAirborne ? (lowAltStrafer ? 8 : 7) : 6)) + Math.floor(Math.random() * 3);
               inst.burstCd = 0.03;
             }
           } else if (inst.kind === "coast") {
-            inst.burstLeft = 2;
+            inst.burstLeft = (this.brain && this.brain.activeDoctrine === "APS_SATURATION") ? 3 : 2;
             inst.burstCd = 0.04;
           }
         }
