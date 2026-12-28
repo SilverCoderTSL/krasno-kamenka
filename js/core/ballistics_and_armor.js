@@ -1171,7 +1171,8 @@ Object.assign(KK.Game.prototype, {
             });
           } else {
             const baseEffDmg = Math.round(dmg * (ev.penAtRange > ev.effArmor * 1.4 ? 2.4 : 1.65));
-            const ammoRackKill = !!(pat.isTank && cal >= 75 && (sideKey === "side" || zName === "LOWER GLACIS" || (sideKey === "front" && relY < 1.35) || (pat.hp - baseEffDmg <= 0)) && ev.penAtRange > ev.effArmor * 0.98);
+            const autoRackChance = cal >= 75 ? 1.0 : (cal >= 35 ? 0.48 : 0.30);
+            const ammoRackKill = !!(pat.isTank && cal >= 20 && (sideKey === "side" || zName === "LOWER GLACIS" || (sideKey === "front" && relY < 1.35) || (pat.hp - baseEffDmg <= 0)) && ev.penAtRange > ev.effArmor * 0.98 && Math.random() < autoRackChance);
             const effDmg = ammoRackKill ? (pat.hp * 4 + 2500) : baseEffDmg;
             const modsHit = [];
             if (ammoRackKill) modsHit.push("AMMO RACK", "TURRET POP");
@@ -2223,13 +2224,14 @@ Object.assign(KK.Game.prototype, {
 
     // 6. PENETRATION & DISTINCT SHELL / MODULE DAMAGE!
     const falloff = (isAp || isDirectHit) ? 1.0 : Math.max(0.18, 1.0 - (dist / Math.max(6, isTherm ? 32.0 : (caliberMm >= 180 ? 28.0 : 19.0))));
-    const calMult = Math.pow(Math.max(14, caliberMm) / 125.0, 1.35);
-    let armorMult = Math.max(heOverpressure ? 0.36 : 0.18, Math.min(1.25, effPenMm / Math.max(10, effArmorMm)));
+    const calMult = isAuto ? 1.0 : Math.pow(Math.max(14, caliberMm) / 125.0, 1.35);
+    const maxArmMult = (!isArmored && !isTank) ? 1.45 : 1.25;
+    let armorMult = Math.max(heOverpressure ? 0.36 : 0.18, Math.min(maxArmMult, effPenMm / Math.max(10, effArmorMm)));
     if (is140) armorMult = Math.min(armorMult, isTherm ? 0.58 : (heOverpressure ? 0.42 : (isHe ? 0.44 : 0.78)));
     else if (isTank) armorMult = Math.min(armorMult, isTherm ? 0.78 : (heOverpressure ? 0.68 : (isHe ? 0.64 : 1.05)));
     armorMult *= eraDmgMult;
 
-    const baseDmg = isTherm ? 78 : (isHesh ? 64 : (isHe ? 54 : (isAp ? 58 : (caliberMm >= 35 ? 22 : (caliberMm >= 28 ? 15 : (caliberMm >= 20 ? 11 : 7))))));
+    const baseDmg = isTherm ? 78 : (isHesh ? 64 : (isHe ? 54 : (isAp ? 58 : (caliberMm >= 35 ? 24 : (caliberMm >= 28 ? 17 : (caliberMm >= 20 ? 13 : (caliberMm >= 12 ? 9 : 6)))))));
     const dmg = baseDmg * calMult * falloff * armorMult;
     if (heOverpressure && isTank && this.ui) {
       this.ui.toast(`💥 ${Math.round(caliberMm)}mm COASTAL ARTILLERY OVERPRESSURE HIT!`, true);
@@ -2260,14 +2262,17 @@ Object.assign(KK.Game.prototype, {
         if (Math.random() < 0.32) this.tankModules.secBarrel = Math.max(0, this.tankModules.secBarrel - 70);
       }
       const aaAmmoLeft = (vs.shilkaAmmo || 0) + (vs.shilkaSamAmmo || 0);
-      if (caliberMm >= 80 && dmg > 14 && (isDirectHit || dist < 4.8)) {
+      const canIgniteAmmo = (caliberMm >= 80 && dmg > 14 && (isDirectHit || dist < 4.8)) ||
+        (isAuto && caliberMm >= 20 && dmg > 7 && isDirectHit);
+      if (canIgniteAmmo) {
+        const autoIgniteScale = isAuto ? (caliberMm >= 35 ? 0.52 : 0.36) : 1.0;
         const t72AmmoLeft = (spec.id === "tm_m42_duster")
           ? (vs.shilkaAmmo || 0)
           : ((vs.t72HeAmmo || 0) + (vs.t72ApAmmo || 0) + (vs.t72ThermAmmo || 0));
         const isT72RackHit = (spec.id === "t72" && hitLocalPt.y < 1.85 && Math.abs(hitLocalPt.z) < 1.75 && zone !== "REAR" && zone !== "TURRET");
         const isTmRackHit = (spec.isTonkMuseum && ((zone === "SIDE" && Math.abs(hitLocalPt.z) < 1.8) || (zone === "TURRET" && tLocZ < -0.2)));
         const ammoFillFrac = Math.min(1.0, t72AmmoLeft / (spec.id === "tm_m42_duster" ? 120 : 24));
-        const rackCookChance = 0.28 + 0.72 * ammoFillFrac;
+        const rackCookChance = (0.28 + 0.72 * ammoFillFrac) * autoIgniteScale;
         if ((isT72RackHit || isTmRackHit) && !this.turretPopActive && t72AmmoLeft > 0 && Math.random() < rackCookChance) {
           const ripApart = Math.random() < 0.42;
           this.turretPopActive = true;
@@ -2299,7 +2304,7 @@ Object.assign(KK.Game.prototype, {
               : "💥 CATASTROPHIC AMMO RACK DETONATION!! Turret blown clear — hull gutted!",
             true
           );
-        } else if (is140 && zone === "TURRET" && tLocZ < -0.10) {
+        } else if (is140 && zone === "TURRET" && tLocZ < -0.10 && Math.random() < autoIgniteScale) {
           const hitLeft = (tLocX < 0);
           const throughBoth = isAp && Math.abs(toShooterL.x) > 0.75;
           const halve140 = () => {
@@ -2325,7 +2330,7 @@ Object.assign(KK.Game.prototype, {
             if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
             if (this.ui) this.ui.toast("🔥 RIGHT BLOW-OUT RACK COOK-OFF! 50% ammo lost — Left rack still operational!", true);
           }
-        } else if (spec.id === "bm21" && (vs.bm21Rockets || 0) > 0 && hitLocalPt.z < 0.2 && hitLocalPt.y > 1.15) {
+        } else if (spec.id === "bm21" && (vs.bm21Rockets || 0) > 0 && hitLocalPt.z < 0.2 && hitLocalPt.y > 1.15 && Math.random() < autoIgniteScale) {
           vs.bm21Rockets = 0;
           vs.burnedOut = true;
           this.cookoffJetTimer = 4.5; cookoffKind = "grad";
@@ -2333,7 +2338,7 @@ Object.assign(KK.Game.prototype, {
           if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(155);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
           if (this.ui) this.ui.toast("💥 BM-21 GRAD ROCKET RACK DETONATED!! MASSIVE SECONDARY EXPLOSION!", true);
-        } else if (spec.isAaVehicle && aaAmmoLeft > 0 && (zone === "TURRET" || zone === "ROOF" || hitLocalPt.z < -0.4)) {
+        } else if (spec.isAaVehicle && aaAmmoLeft > 0 && (zone === "TURRET" || zone === "ROOF" || hitLocalPt.z < -0.4) && Math.random() < autoIgniteScale) {
           vs.shilkaAmmo = 0; vs.shilkaSamAmmo = 0;
           if (this.vehicleRig && this.vehicleRig.shilkaSamMissiles) {
             for (const m of this.vehicleRig.shilkaSamMissiles) m.visible = false;
@@ -2344,7 +2349,7 @@ Object.assign(KK.Game.prototype, {
           if (this.audio && this.audio.playTank125mmBlast) this.audio.playTank125mmBlast(125);
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
           if (this.ui) this.ui.toast("💥 SAM / AA AMMO RACK DETONATED!! Ordnance cooked off!", true);
-        } else if ((spec.id === "harimau" && t72AmmoLeft > 0 && zone === "TURRET" && tLocZ < -0.1) || ((spec.id === "shilka" || spec.id === "komodo_turret") && zone === "TURRET")) {
+        } else if (((spec.id === "harimau" && t72AmmoLeft > 0 && zone === "TURRET" && tLocZ < -0.1) || ((spec.id === "shilka" || spec.id === "komodo_turret") && zone === "TURRET")) && Math.random() < autoIgniteScale) {
           vs.t72HeAmmo = 0; vs.t72ApAmmo = 0; vs.t72ThermAmmo = 0; vs.shilkaAmmo = 0; vs.btrAmmo = 0;
           this.cookoffJetTimer = 3.5; cookoffKind = "blowout";
           if (this.audio && this.audio.playCookoffJet) this.audio.playCookoffJet();
@@ -2432,13 +2437,26 @@ Object.assign(KK.Game.prototype, {
         this.vehicle._damageTire(Math.floor(Math.random() * this.vehicle.wheels.length), 68 * falloff, "shrapnel");
       }
     } else {
-      // Autocannons (23/30/40mm) & 14.5mm penetrating light armor (BTR/Komodo/Shilka/civilian)
+      // Autocannons (23/30/40mm) & 14.5mm penetrating light armor & thin civilian sheet-metal cars!
       if (p) {
-        const autoTargets = zone === "REAR"
-          ? ["radiator", "pistons", "headGasket"]
-          : (zone === "SIDE" ? ["gearboxGears", "transferCase", "fuelInjectors"] : ["radiator", "intercooler", "tieRods"]);
+        let autoTargets;
+        if (!isArmored && !isTank) {
+          // Thin-skinned cars suffer heavy internal spall across engine/drivetrain/fuel!
+          autoTargets = zone === "REAR"
+            ? ["fuelInjectors", "driveshaft", "shockRL", "shockRR", "brakeSystem"]
+            : (zone === "SIDE"
+              ? ["gearboxGears", "transferCase", "driveshaft", "clutchPack", "fuelInjectors", "pistons"]
+              : ["radiator", "intercooler", "pistons", "headGasket", "crankshaft", "sparkPlugs", "tieRods"]);
+          if (zone === "FRONT") this.vehicle.coolantTemp = Math.min(132, (this.vehicle.coolantTemp || 85) + Math.min(14, dmg * 0.45));
+          if (zone === "SIDE" || zone === "REAR") vs.fuel = Math.max(0, (vs.fuel || 0) - Math.min(10, dmg * 0.22));
+        } else {
+          autoTargets = zone === "REAR"
+            ? ["radiator", "pistons", "headGasket", "crankshaft"]
+            : (zone === "SIDE" ? ["gearboxGears", "transferCase", "driveshaft", "fuelInjectors"] : ["radiator", "intercooler", "pistons", "tieRods"]);
+        }
+        const spallMult = (!isArmored && !isTank) ? 1.15 : 0.90;
         for (const id of autoTargets) {
-          if (p[id]) p[id].hp = Math.max(4, p[id].hp - dmg * 0.85);
+          if (p[id]) p[id].hp = Math.max(4, p[id].hp - dmg * spallMult);
         }
       }
       hlth.glass = Math.max(0, (hlth.glass !== undefined ? hlth.glass : 100) - Math.min(45, dmg * 1.4));
@@ -2447,9 +2465,13 @@ Object.assign(KK.Game.prototype, {
         const tKey = sideSign < 0 ? "trackL" : "trackR";
         hlth[tKey] = Math.max(0, (hlth[tKey] !== undefined ? hlth[tKey] : 100) - dmg * 1.6);
         if ((hlth[tKey] !== undefined ? hlth[tKey] : 100) < 15 && !this._trkAlreadySnapped?.[tKey]) { trackSnapped = true; if (!this._trkAlreadySnapped) this._trkAlreadySnapped = {}; this._trkAlreadySnapped[tKey] = true; }
-      } else if (vs.blownTires && vs.blownTires.length > 0 && Math.random() < 0.55) {
-        const wi = Math.floor(Math.random() * vs.blownTires.length);
-        vs.blownTires[wi] = true;
+      } else if (vs.blownTires && vs.blownTires.length > 0) {
+        // Blow tyres primarily on low wheel-level hits instead of every hood/roof hit
+        const isLowWheelHit = (hitLocalPt.y < 0.72 || zone === "TRACKS");
+        if (Math.random() < (isLowWheelHit ? 0.42 : 0.12)) {
+          const wi = Math.floor(Math.random() * vs.blownTires.length);
+          vs.blownTires[wi] = true;
+        }
       }
     }
 
@@ -2517,11 +2539,18 @@ Object.assign(KK.Game.prototype, {
       }
     }
 
-    // Physical blast impulse (none on pinpoint APFSDS!)
-    if (!isAp) {
+    // Physical blast impulse (heavy HE/Thermobaric ordnance only, mass-scaled so autocannons NEVER fling tanks!)
+    if (!isAp && !isAuto && caliberMm >= 75) {
       const ang = Math.atan2(vx - hx, vz - hz);
-      const imp = (isTherm ? 28 : (isHe ? 18 : 5)) * falloff * eraDmgMult * (isTank ? 0.42 : 1.0);
-      this.vehicle.applyExternalImpulse(Math.sin(ang) * imp, imp * 0.45, Math.cos(ang) * imp, (Math.random() - 0.5) * 3.2 * falloff);
+      const massKg = Math.max(1500, (spec && spec.massKg) || 2600);
+      const massScale = Math.min(1.0, 2600 / massKg);
+      const imp = (isTherm ? 24 : (isHe ? 15 : 8)) * falloff * eraDmgMult * massScale * (isTank ? 0.55 : 1.0);
+      this.vehicle.applyExternalImpulse(
+        Math.sin(ang) * imp,
+        imp * (isTank ? 0.14 : 0.35),
+        Math.cos(ang) * imp,
+        (Math.random() - 0.5) * 2.4 * falloff * massScale
+      );
     }
     this.cameraShake = Math.max(this.cameraShake, Math.min(1.1, 0.35 + falloff * 0.7));
     if (this.audio && this.audio.playImpact) this.audio.playImpact(Math.min(1.0, 0.45 + falloff * 0.55));
